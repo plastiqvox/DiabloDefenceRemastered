@@ -27,13 +27,13 @@ public sealed record RunSnapshot(int Format, ulong Seed, string StartActId, stri
     /// 액트 1 보스 방 문 단계의 계단 저장(<c>RunSession.CanSuspend</c> — 다음 액트가 있으면 열림)으로 판 2 저장을 해 둔 사용자는 그 판 하나를 잃는다(8.3, 6.20 ⑮ 가 받아들임).
     /// 4 — <c>StatKey.BlinkDistance</c>(2026-11-13 순간이동 1칸·96px 시작, 숙련이 거리를 늘림). 옛 판 3 의 계단 저장은 같은 식으로 버려진다.
     /// </summary>
-    public const int CurrentFormat = 5;
+    public const int CurrentFormat = 6;
 
     /// <summary>
     /// <see cref="CurrentFormat"/> 의 모양 지문(v0.8.1, R41) — <see cref="ComputeShapeFingerprint"/> 가 이 값이어야 한다(시험). WP3·WP4 가 <c>RunStats</c> 조각에 멤버를 더하거나
     /// 짐 모양을 바꾸면 계산 값이 달라져 시험이 깨진다 → 고치는 사람이 <see cref="CurrentFormat"/> 을 올리고 이 값을 새 계산 값으로 바꾼다(옛 저장은 버려진다).
     /// </summary>
-    public const string ShapeFingerprint = "b8df6b56";   // 5: RunStats.Shards·DeathDefiance(2026-11-15 영구 성장) (4 = "5bf3231e" — StatKey.BlinkDistance, 3 = "505f4283" — 보스 묶음 B 순간이동 키 셋·RunStats.Blinks, 2 = "4bf0bbef" — v0.9 WP1g)
+    public const string ShapeFingerprint = "c3e9aa44";   // 6: StatKey.MaxMana·ManaRegen(2026-11-15 마나) (5 = "b8df6b56" — RunStats.Shards·DeathDefiance(2026-11-15 영구 성장) (4 = "5bf3231e" — StatKey.BlinkDistance, 3 = "505f4283" — 보스 묶음 B 순간이동 키 셋·RunStats.Blinks, 2 = "4bf0bbef" — v0.9 WP1g)
 
     /// <summary>모양 지문에 드는 형(<see cref="RunSnapshot"/> 에서 닿는 형 전부).</summary>
     public static IReadOnlyList<Type> ShapeTypes { get; } =

@@ -8,6 +8,11 @@
     { "path": "sfx\\misc\\firimp2.wav" },
     { "path": "sfx\\misc\\elecimp1.wav" },
     { "path": "sfx\\misc\\bfire.wav" },
+    // 새 주문(2026-11-15 — 원본 probe files 로 확인): 라이트닝·체인 lning1, 노바 nova, 파이어 월 wallloop, 가디언 grdlanch
+    { "path": "sfx\\misc\\lning1.wav" },
+    { "path": "sfx\\misc\\nova.wav" },
+    { "path": "sfx\\misc\\wallloop.wav" },
+    { "path": "sfx\\misc\\grdlanch.wav" },
     { "path": "monsters\\skelaxe\\sklaxa1.wav" },
     { "path": "monsters\\skelaxe\\sklaxa2.wav" },
     { "path": "monsters\\skelaxe\\sklaxh1.wav" },

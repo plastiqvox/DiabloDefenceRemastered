@@ -28,7 +28,7 @@ public sealed record TargetingParams
 /// <summary>조준 다섯 종 등록·공용 도우미.</summary>
 public static class Targetings
 {
-    public static readonly string[] Ids = ["nearest", "random_in_radius", "facing", "densest", "none"];
+    public static readonly string[] Ids = ["nearest", "random_in_radius", "facing", "densest", "none", "locked"];
 
     public static ITargeting Create(string id, float radius) => id switch
     {
@@ -37,6 +37,7 @@ public static class Targetings
         "facing" => new FacingTargeting(radius),
         "densest" => new DensestTargeting(radius),
         "none" => new NoTargeting(),
+        "locked" => new LockedTargeting(radius),
         _ => throw new ArgumentException($"모르는 조준 '{id}'", nameof(id)),
     };
 
@@ -187,5 +188,28 @@ internal sealed class NoTargeting : ITargeting
         point = origin;
         target = EntityId.None;
         return AimResult.None;
+    }
+}
+
+/// <summary>
+/// 잡은 대상(2026-11-15 — 키로 쓰는 주문, 키보드·게임패드로 조준 "타게팅으로 하는건?"): <c>Hero.TargetId</c> 가 조준할 수 있는 적이면 그 자리,
+/// 아니면 <c>nearest</c> 와 같음(대상 잡기는 <c>TargetLockSystem</c> 이 매 틱 고친다).
+/// </summary>
+internal sealed class LockedTargeting(float radius) : ITargeting
+{
+    private readonly NearestTargeting _nearest = new(radius);
+
+    public string Id => "locked";
+    public float Radius => radius;
+
+    public AimResult Aim(World world, Vector2 origin, int shotIndex, out Vector2 point, out EntityId target)
+    {
+        if (world.Enemies.Get(world.Hero.TargetId) is { IsTargetable: true } e)
+        {
+            point = e.Pos;
+            target = e.Id;
+            return AimResult.Target;
+        }
+        return _nearest.Aim(world, origin, shotIndex, out point, out target);
     }
 }

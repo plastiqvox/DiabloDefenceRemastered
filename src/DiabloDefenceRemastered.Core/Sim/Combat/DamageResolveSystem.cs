@@ -82,6 +82,18 @@ public sealed class DamageResolveSystem : ISimSystem
         {
             if (hero.InvulnTime > 0f && (r.Flags & DamageFlags.IgnoreInvuln) == 0) return;
             var applied = world.Options.God ? 0 : DamageMath.ToHero(DamageMath.Round(r.Amount), DamageMath.Round(hero.Stats[StatKey.Armor]));
+            // 마나 실드(2026-11-15 패시브): 피해 중 mana_shield 비율(상한 0.8)을 남은 마나로 대신 받음 — 마나를 쓴 것이라 회복 대기도 처음부터
+            var shield = MathF.Min(0.8f, hero.Stats[StatKey.ManaShield]);
+            if (shield > 0f && applied > 0 && hero.Mana >= 1f)
+            {
+                var absorbed = (int)MathF.Min(MathF.Floor(applied * shield), MathF.Floor(hero.Mana));
+                if (absorbed > 0)
+                {
+                    applied -= absorbed;
+                    hero.Mana -= absorbed;
+                    hero.ManaIdle = 0f;
+                }
+            }
             hero.Hp -= applied;
             hero.InvulnTime = world.Defs.Rules.Hero?.InvulnAfterHit ?? 0.25f;
             hero.HitFlashTime = HitFlash;

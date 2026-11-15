@@ -93,6 +93,7 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
         var command = Decide(world);
         if (ShouldDrink(world)) command = command with { Buttons = command.Buttons | CommandButtons.Drink };
         if (ShouldBlink(world, out var blink)) command = command with { Move = blink, Buttons = command.Buttons | CommandButtons.Blink };
+        command = command with { Buttons = command.Buttons | SpellButtons(world) };   // 2026-11-15 키로 쓰는 주문: 대상이 있고 쓸 수 있으면 누름
         return command;
     }
 
@@ -536,6 +537,21 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
             RewardKind.WeaponCards => 6,
             _ => 7,
         };
+    }
+
+    /// <summary>자동 조작 주문(2026-11-15): 잡은 대상이 있으면 쓸 수 있는(쿨·마나) active 칸의 주문 키를 모두 누름 — 마나를 남겨 두지 않는 단순 규칙.</summary>
+    private static CommandButtons SpellButtons(World world)
+    {
+        var hero = world.Hero;
+        if (hero.TargetId == EntityId.None) return CommandButtons.None;
+        var b = CommandButtons.None;
+        for (var i = 0; i < WeaponSlots.SlotCount; i++)
+        {
+            if (!Weapons.WeaponsSystem.CanCast(hero, hero.Weapons[i])) continue;
+            var key = Weapons.WeaponsSystem.SpellIndex(hero, i);
+            if (key >= 0) b |= Weapons.WeaponsSystem.SpellButtons[key];
+        }
+        return b;
     }
 
     private static int ShrineOrder(string id) =>

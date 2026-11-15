@@ -31,6 +31,8 @@ public partial struct WeaponPatternState
     public float Angle;
     public int Counter;
     public bool Active;
+    /// <summary>설치형(가디언 <c>turret</c>, 2026-11-15)의 자리.</summary>
+    public Vector2 Pos;
 }
 
 /// <summary>무기 칸 하나 (설계서 5.3). Def 가 null 이면 빈 칸.</summary>
@@ -126,6 +128,13 @@ public sealed partial class Hero
     public AnimClock Anim;
     public float Hp;
     public float MaxHp;
+    /// <summary>마나(2026-11-15 — 기력 방식). 방마다 가득 찬 채로 시작(<see cref="ManaReady"/> 거짓이면 첫 계산에서 채움).</summary>
+    public float Mana;
+    public bool ManaReady;
+    /// <summary>마지막으로 마나를 쓴 뒤 지난 시간(초) — <c>rules.hero.mana_delay</c> 를 넘어야 찬다.</summary>
+    public float ManaIdle;
+    /// <summary>잡은 대상(2026-11-15 — 키로 쓰는 주문의 조준 <c>locked</c>). 없으면 <see cref="EntityId.None"/>.</summary>
+    public EntityId TargetId;
     public bool Dead;
     public float InvulnTime;
     /// <summary>냉기 둔화 남은 시간(2026-11-14, 기획 9.3 냉기 강화 — <c>DamageFlags.Chill</c> 피해가 들어가면 <c>rules.hero.chill.duration</c> 으로 채움, 이동 × <c>move_mul</c>).</summary>

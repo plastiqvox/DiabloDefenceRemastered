@@ -34,6 +34,12 @@ public enum StatKey : byte
     [JsonStringEnumMemberName("blink_recharge_pct")] BlinkRechargePct,
     /// <summary>순간이동 거리(px) — 거리 = max(<c>min_distance</c>, <c>rules.hero.blink.distance</c> + 값). 숙련 Lv1·4 가 +24(2026-11-13 사용자 결정 — 첫 거리가 길다).</summary>
     [JsonStringEnumMemberName("blink_distance")] BlinkDistance,
+    /// <summary>최대 마나(2026-11-15 — 기력처럼 빠르게 차는 작은 통, 키로 쓰는 주문이 씀).</summary>
+    [JsonStringEnumMemberName("max_mana")] MaxMana,
+    /// <summary>마나 회복(초당 — 마지막으로 쓴 뒤 <c>rules.hero.mana_delay</c> 초가 지나야 참).</summary>
+    [JsonStringEnumMemberName("mana_regen")] ManaRegen,
+    /// <summary>마나 실드(2026-11-15 패시브): 받는 피해 중 이 비율을 마나로 대신 받는다(마나가 남아 있는 만큼, 상한 0.8).</summary>
+    [JsonStringEnumMemberName("mana_shield")] ManaShield,
 }
 
 /// <summary>
@@ -72,7 +78,7 @@ public enum StatSources : byte
 
 public static class StatKeys
 {
-    public const int Count = 20;
+    public const int Count = 23;   // 2026-11-15 max_mana·mana_regen·mana_shield 더함
     public const int EnemyCount = 6;
 
     private static readonly Dictionary<string, StatKey> HeroByName = BuildNames<StatKey>();

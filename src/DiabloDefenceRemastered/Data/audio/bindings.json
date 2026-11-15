@@ -7,7 +7,14 @@
     "weapons": {
       "magic_missile": { "fire": "snd_cbolt" },
       "fireball":      { "fire": "snd_fbolt" },
-      "arcane_orbit":  { "fire": "snd_holybolt" }
+      "arcane_orbit":  { "fire": "snd_holybolt" },
+      // 새 주문(2026-11-15). 가디언은 세울 때 한 번(포탑 불 탄은 맞음 소리 fx_fire_explosion 만)
+      "lightning":       { "fire": "snd_lightning" },
+      "chain_lightning": { "fire": "snd_lightning" },
+      "nova":            { "fire": "snd_nova" },
+      "fire_wall":       { "fire": "snd_fire_wall" },
+      "charged_bolt":    { "fire": "snd_cbolt" },
+      "guardian":        { "fire": "snd_guardian" }
     },
     "projectiles": {
       "pj_enemy_arrow": { "fire": "snd_bfire" },

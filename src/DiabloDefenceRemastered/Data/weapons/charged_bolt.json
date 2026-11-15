@@ -1,0 +1,21 @@
+// 차지드 볼트 — 자동 발사(2026-11-15). 가까운 적 쪽으로 여러 갈래로 퍼지는 작은 전기(패턴 fan, 무료). 그림 miniltng(매직 미사일과 같은 원작 그림).
+{
+  "weapons": [
+    { "id": "charged_bolt", "name": "차지드 볼트", "icon": { "sprite": "icon_charged_bolt" }, "cast_clip": "cast_lightning",
+      "pattern": "fan", "targeting": { "type": "nearest", "radius": 320 }, "projectile": "pj_charged_bolt",
+      "max_level": 8,
+      "base": { "speed": 240, "range": 300, "knockback": 10 },
+      "levels": {
+        "damage":   [7, 8, 9, 10, 11, 12, 14, 16],
+        "cooldown": [1.4, 1.3, 1.2, 1.2, 1.1, 1.0, 1.0, 0.9],
+        "count":    [3, 3, 4, 4, 5, 5, 6, 7],
+        "pierce":   [1, 1, 1, 1, 1, 2, 2, 2],
+        "spread":   [40, 40, 50, 50, 60, 60, 70, 80] } }
+  ],
+  "projectiles": [
+    { "id": "pj_charged_bolt", "sprite": "miniltng", "scale": 0.6, "blend": "additive",
+      "radius": 6, "turn_rate": 0, "range": 300, "blocked_by_obstacles": true, "pierce": 1,
+      "hit_effect": "fx_bolt_hit",
+      "light": { "color": [140, 170, 255], "radius": 70, "intensity": 0.5, "height": 30 } }
+  ]
+}

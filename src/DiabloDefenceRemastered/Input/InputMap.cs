@@ -64,6 +64,8 @@ public sealed class InputMap
         if (Hit(Keys.D1) || Hit(Keys.NumPad1)) pressed |= UiButtons.Choice1;
         if (Hit(Keys.D2) || Hit(Keys.NumPad2)) pressed |= UiButtons.Choice2;
         if (Hit(Keys.D3) || Hit(Keys.NumPad3)) pressed |= UiButtons.Choice3;
+        if (Hit(Keys.D4) || Hit(Keys.NumPad4)) pressed |= UiButtons.Choice4;   // 주문 칸 4(2026-11-15)
+        if (Hit(Keys.E)) pressed |= UiButtons.TargetNext;                        // 대상 바꾸기(2026-11-15)
         if (Hit(Keys.R)) pressed |= UiButtons.Reroll;
         if (Hit(Keys.X)) pressed |= UiButtons.Skip;
         if (Hit(Keys.Tab)) pressed |= UiButtons.Minimap;

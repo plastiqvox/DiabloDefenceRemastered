@@ -38,6 +38,8 @@ public readonly record struct WeaponStats
     public float Rotation { get; init; }
     public float Range { get; init; }
     public float BounceRange { get; init; }
+    /// <summary>장판을 한 줄로(2026-11-15 파이어 월 — <c>base.line</c> 1): 주인공 → 대상과 수직인 줄에 반경 × 1.6 간격으로.</summary>
+    public bool Line { get; init; }
 
     /// <summary>그림 크기 배율 1 + area_pct(기획 13.2 "그림 크기만").</summary>
     public float AreaMul { get; init; }
@@ -100,6 +102,7 @@ public readonly record struct WeaponStats
             Rotation = src.Get("rotation", 0f),
             Range = src.Get("range", 0f),
             BounceRange = src.Get("bounce_range", 200f),
+            Line = src.Get("line", 0f) > 0f,
             AreaMul = areaMul,
             DamagePct = stats[StatKey.DamagePct],
             CritChance = stats[StatKey.CritChance],

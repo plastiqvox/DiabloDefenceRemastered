@@ -41,7 +41,14 @@ public sealed class KeyboardMouseSource(AppServices app) : IInputSource
         if (move == Vector2.Zero && f.MouseDown && f.MouseInWindow && ScreenToWorld(f.MouseScreen) is { } target)
             move = Toward(world.Hero.Pos, target);
         var blink = f.IsPressed(UiButtons.Blink) ? CommandButtons.Blink : CommandButtons.None;
-        return new PlayerCommand(move, drink | blink);
+        // 2026-11-15 주문 칸 1~4(키로 쓰는 주문)·E 대상 바꾸기 — 판에서는 숫자 키가 창 고르기가 아니라 주문
+        var spells = CommandButtons.None;
+        if (f.IsPressed(UiButtons.Choice1)) spells |= CommandButtons.Spell1;
+        if (f.IsPressed(UiButtons.Choice2)) spells |= CommandButtons.Spell2;
+        if (f.IsPressed(UiButtons.Choice3)) spells |= CommandButtons.Spell3;
+        if (f.IsPressed(UiButtons.Choice4)) spells |= CommandButtons.Spell4;
+        if (f.IsPressed(UiButtons.TargetNext)) spells |= CommandButtons.TargetNext;
+        return new PlayerCommand(move, drink | blink | spells);
     }
 
     /// <summary>주인공 → 커서 단위 벡터(데드존 안이면 0).</summary>

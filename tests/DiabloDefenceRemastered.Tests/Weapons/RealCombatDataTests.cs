@@ -61,11 +61,43 @@ public class RealCombatDataTests
         Assert.Empty(ctx.Errors);
     }
 
+    /// <summary>
+    /// 2026-11-15 사용자 결정 "마법들은 기본적으로 광원효과": 주인공 무기(weapons/*.json 전부)의 투사체·맞은 자리 이펙트·무기 이펙트는 모두 빛(<c>light</c>)이 있다.
+    /// 새 주문을 더할 때 빛을 빠뜨리면 여기서 걸린다.
+    /// </summary>
+    [Fact]
+    public void RealWeapons_AllSpellVisuals_HaveLight()
+    {
+        var files = Directory.GetFiles(Path.Combine(RealData.Dir, "weapons"), "*.json").Select(p => "weapons/" + Path.GetFileName(p)).ToList();
+        var effects = ((JsonArray)RealData.Read("effects/common.json")["effects"]!).ToDictionary(e => (string)e!["id"]!, e => e!["light"] is not null);
+        var used = new HashSet<string>();
+        foreach (var f in files)
+        {
+            var doc = RealData.Read(f);
+            foreach (var w in (JsonArray)doc["weapons"]!)
+                if (EffectId(w!["effect"]) is { } id) used.Add(id);
+            foreach (var p in doc["projectiles"] as JsonArray ?? [])
+            {
+                Assert.True(p!["light"] is not null, $"{f}: 투사체 {p["id"]} 에 light 가 없다");
+                if (EffectId(p["hit_effect"]) is { } hit) used.Add(hit);
+            }
+        }
+        foreach (var id in used)
+            Assert.True(effects.GetValueOrDefault(id), $"이펙트 {id} 에 light 가 없다(주인공 마법이 씀)");
+
+        static string? EffectId(JsonNode? n) => n switch
+        {
+            null => null,
+            JsonObject o => (string?)o["effect"],
+            _ => (string?)n,
+        };
+    }
+
     [Fact]
     public void RealPassives_Pickups_DropTables_Rewards_Hero_ReferencesResolve()
     {
         var passives = RealData.Kind<PassiveDef>("passives.json", "passives");
-        Assert.Equal(["vitality", "arcane_power", "field_runner", "blink_mastery", "trait_arcane_affinity"], passives.Select(p => p.Id));   // 보스 묶음 B: 순간이동 숙련
+        Assert.Equal(["vitality", "arcane_power", "concentration", "mana_shield", "field_runner", "blink_mastery", "trait_arcane_affinity"], passives.Select(p => p.Id));   // 보스 묶음 B: 순간이동 숙련, 2026-11-15 마나
         Assert.DoesNotContain(passives, p => p.Blessing);                                           // v0.8 E — 축복은 MVP 데이터 밖
         var trait = Assert.Single(passives, p => p.Trait);
         Assert.Equal(0.05f, trait.PerLevel[StatKey.CooldownPct], 5);

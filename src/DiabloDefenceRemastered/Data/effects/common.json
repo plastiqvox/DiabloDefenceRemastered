@@ -3,8 +3,9 @@
 // 원작 DiabloDefence exe PNG(sprites/missiles.json 의 exe_*) 와 매직 미사일 그림으로 대신한다. 큰 폭발 bigexp·불화살 폭발 firarwex 는 가져온다(v0.9 플레이 관찰). WP0 이 표에 넣으면 WP5 가 sprite·frames 를 기획 표대로 바꾼다.
 {
   "effects": [
-    // 기획: 번개 lghning 1~8 ×0.35. 대체: 차지드 볼트 miniltng 8프레임
-    { "id": "fx_bolt_hit", "sprite": "miniltng", "frames": [1, 8], "loop": false, "frame_time": 0.04, "scale": 0.5, "blend": "alpha" },
+    // 기획: 번개 lghning 1~8 ×0.35. 대체: 차지드 볼트 miniltng 8프레임. 맞은 자리 빛(2026-11-15 사용자 결정 "마법들은 기본적으로 광원효과" — 주인공 마법이 쓰는 투사체·이펙트는 모두 light, 테스트가 지킴)
+    { "id": "fx_bolt_hit", "sprite": "miniltng", "frames": [1, 8], "loop": false, "frame_time": 0.04, "scale": 0.5, "blend": "alpha",
+      "light": { "color": [150, 185, 255], "radius_mul": 4.0, "duration": 0.25 } },
     // 보스 묶음 B(기획 v0.9.5 3절·열린 질문 58, 설계서 6.20 ㉑): 순간이동 떠난 자리·도착 자리 = 차지드 볼트 miniltng 를 푸르게(원작 순간이동 그림은 다음 가져오기 때)
     { "id": "fx_blink", "sprite": "miniltng", "frames": [1, 8], "loop": false, "frame_time": 0.03, "scale": 0.9, "tint": [170, 200, 255], "blend": "additive" },
     // 기획: 큰 폭발 bigexp 1~16(칸 160), 반경에 맞춤(그림 반폭 최대 약 68px — 배율 1 일 때 덮는 반경 68), 빛·흔들림
@@ -13,11 +14,17 @@
       "light": { "color": [255, 160, 80], "radius_mul": 1.5, "duration": 0.3 },
       "shake": { "px": 1, "duration": 0.08 } },
     // 기획: 불화살 폭발 firarwex 1~6(칸 64) ×0.6
-    { "id": "fx_spark", "sprite": "firarwex", "frames": [1, 6], "loop": false, "frame_time": 0.05, "scale": 0.6, "blend": "alpha" },
+    { "id": "fx_spark", "sprite": "firarwex", "frames": [1, 6], "loop": false, "frame_time": 0.05, "scale": 0.6, "blend": "alpha",
+      "light": { "color": [255, 160, 80], "radius_mul": 3.0, "duration": 0.25 } },
     { "id": "fx_warning_line", "procedural": "warning_line", "tint": [255, 40, 40], "alpha": 0.35 },
     // 단계 2(wp4 — 이번에 한해 이 파일은 wp4). 기획 13.7: 붉은 원 예고(코드 그림 — 그리기가 telegraph 원으로 그림), 붉은색 α0.35. 블랙애시 불비
     { "id": "fx_warning_circle", "procedural": "warning_circle", "tint": [255, 40, 40], "alpha": 0.35 },
     // 기획 13.7: 산 웅덩이 acidpud1 1~9(생김, 한 번) → acidpud2 1~4(유지 반복), 반경에 맞춤 — 로트피스트 독 웅덩이. fit_radius 는 첫 값(그림 반폭 어림) — 미리보기로 맞춘다
+    // 새 주문(2026-11-15): 파이어 월 장판 하나 = 불길 하나(솟음 firewal1 → 타오름 firewal2 반복, 가산 + 불빛), 가디언 = 나타남 guard1 → 서서 쏨 guard2 반복
+    { "id": "fx_fire_wall", "sprite": "firewal2", "frames": [1, 13], "loop": true, "frame_time": 0.06,
+      "intro": { "sprite": "firewal1", "frames": [1, 13] }, "scale": 0.8, "blend": "additive", "light": { "color": [255, 140, 60], "radius_mul": 3.0 } },
+    { "id": "fx_guardian", "sprite": "guard2", "frames": [1, 14], "loop": true, "frame_time": 0.07,
+      "intro": { "sprite": "guard1", "frames": [1, 15] }, "scale": 0.9, "blend": "alpha", "light": { "color": [255, 160, 80], "radius_mul": 20.0 } },
     { "id": "fx_poison_pool", "sprite": "acidpud2", "frames": [1, 4], "loop": true, "frame_time": 0.1,
       "intro": { "sprite": "acidpud1", "frames": [1, 9] }, "fit_radius": 40, "blend": "alpha" },
     // 포탈(2026-11-15 사용자 결정 "둘레 문을 없애고 출구는 포탈, 적은 붉은 포탈에서"): 열림(16) 한 번 → 유지(16) 반복. 출구 푸른 포탈은 방이 끝날 때까지 그리기가 반복하고,

@@ -5,7 +5,7 @@
     "hero": {
       "class": "sorcerer",                                    // 고른 직업이 없을 때(MVP·--hero 없음·저장 없음, 6.16)
       "invuln_after_hit": 0.25,                               // 기획 4.1 피격 무적
-      "stats": { "max_hp": 100, "move_speed": 95, "armor": 0, "regen": 0, "pickup_radius": 80 },   // 모든 직업의 기본값 = 마법사 값(기획 4.1 — v0.9 획득 반경 60 → 80, 11.7)
+      "stats": { "max_hp": 100, "move_speed": 95, "armor": 0, "regen": 0, "pickup_radius": 80, "max_mana": 100, "mana_regen": 35 },   // 마나 2026-11-15 기력 방식(작은 통·빠른 회복)   // 모든 직업의 기본값 = 마법사 값(기획 4.1 — v0.9 획득 반경 60 → 80, 11.7)
       "crowd_slow": { "touching": 3, "mul": 0.6 },            // 닿은 적 3 이상이면 이동 ×0.6(기획 4.1)
       "chill": { "move_mul": 0.65, "duration": 2.0, "tint": [120, 180, 255] },   // 냉기 강화 우두머리에게 맞으면 2초 이동 ×0.65(기획 9.3, 2026-11-14) — 다시 맞으면 시간만 채움
       "potions": { "slots": 2, "slots_max": 5, "heal_pct": 0.40, "durations": [5.0, 3.5, 2.0], "bot_threshold": 0.35 },   // 물약 칸(기획 v0.9.2 11.5 — 열린 질문 51 답): Q 로 한 병 = 최대 체력 40% 를 5초(페핀 3.5·2초), 칸 2(페핀 5까지). 2026-11-13 사용자 요청 "회복 속도를 더 늦게" — 3·2·1.2초에서 늘림
@@ -42,7 +42,9 @@
         { "id": "stat_precision", "name": "정밀",   "weight": 80,  "stats": { "crit_chance": 0.04 }, "icon": { "sprite": "MagicMissileICon", "tint": [255, 220, 120] } },
         { "id": "stat_fortitude", "name": "강인",   "weight": 80,  "stats": { "armor": 2 },          "icon": { "sprite": "IncHealth", "tint": [190, 190, 190] } },
         { "id": "stat_recovery",  "name": "회복력", "weight": 70,  "stats": { "regen": 0.4 },        "icon": { "sprite": "IncHealth", "tint": [150, 255, 150] } },
-        { "id": "stat_reach",     "name": "범위",   "weight": 70,  "stats": { "area_pct": 0.08 },    "icon": { "sprite": "MagicMissileICon", "tint": [255, 180, 90] } }
+        { "id": "stat_reach",     "name": "범위",   "weight": 70,  "stats": { "area_pct": 0.08 },    "icon": { "sprite": "MagicMissileICon", "tint": [255, 180, 90] } },
+        { "id": "stat_mana",      "name": "마력",   "weight": 80,  "stats": { "max_mana": 15 },      "icon": { "sprite": "IncMana" } },
+        { "id": "stat_focus",     "name": "집중",   "weight": 80,  "stats": { "mana_regen": 6 },     "icon": { "sprite": "IncMana", "tint": [150, 200, 255] } }
       ],
       "stat_labels": {
         "damage": { "label": "피해" }, "tick_damage": { "label": "틱 피해" }, "cooldown": { "label": "쿨", "unit": "s" },
@@ -50,7 +52,8 @@
         "radius": { "label": "반경" }, "orbit_radius": { "label": "회전 반경" }, "duration": { "label": "지속", "unit": "s" },
         "max_hp": { "label": "최대 체력" }, "damage_pct": { "label": "피해", "format": "pct" }, "cooldown_pct": { "label": "쿨 감소", "format": "pct" },
         "move_pct": { "label": "이동", "format": "pct" }, "pickup_pct": { "label": "획득 반경", "format": "pct" },
-        "regen": { "label": "초당 회복" }, "area_pct": { "label": "범위", "format": "pct" },
+        "regen": { "label": "초당 회복" }, "area_pct": { "label": "폭발·장판·구체 범위", "format": "pct" },
+        "max_mana": { "label": "최대 마나" }, "mana_regen": { "label": "마나 회복" }, "mana_shield": { "label": "마나 실드", "format": "pct" },
         "crit_chance": { "label": "치명", "format": "pct" }, "armor": { "label": "방어" }, "knockback_taken_pct": { "label": "받는 넉백", "format": "pct" },
         "blink_charges": { "label": "순간이동 칸" }, "blink_cast": { "label": "순간이동 시전", "unit": "s" }, "blink_recharge_pct": { "label": "순간이동 충전", "format": "pct" },
         "blink_distance": { "label": "순간이동 거리" }

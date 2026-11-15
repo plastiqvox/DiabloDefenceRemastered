@@ -9,6 +9,11 @@
     { "id": "snd_cbolt",    "files": ["d1/sound/sfx/misc/cbolt.wav"],    "category": "weapon_fire" },
     { "id": "snd_fbolt",    "files": ["d1/sound/sfx/misc/fbolt1.wav"],   "category": "weapon_fire" },
     { "id": "snd_holybolt", "files": ["d1/sound/sfx/misc/holybolt.wav"], "category": "weapon_fire" },
+    // 새 주문(2026-11-15): 라이트닝·체인 라이트닝, 노바, 파이어 월(원작 불벽 소리 — 길어서 작게), 가디언 세움. 차지드 볼트는 원작대로 cbolt(snd_cbolt)
+    { "id": "snd_lightning", "files": ["d1/sound/sfx/misc/lning1.wav"],   "category": "weapon_fire" },
+    { "id": "snd_nova",      "files": ["d1/sound/sfx/misc/nova.wav"],     "category": "weapon_fire" },
+    { "id": "snd_fire_wall", "files": ["d1/sound/sfx/misc/wallloop.wav"], "category": "weapon_fire", "volume": 0.6 },
+    { "id": "snd_guardian",  "files": ["d1/sound/sfx/misc/grdlanch.wav"], "category": "weapon_fire" },
     // 무기 맞음: 불 계열 / 번개·비전 계열. 같은 소리 반복이 덜 거슬리게 ±5%
     { "id": "snd_firimp",   "files": ["d1/sound/sfx/misc/firimp2.wav"],  "category": "weapon_hit", "pitch_jitter": 0.05 },
     { "id": "snd_elecimp",  "files": ["d1/sound/sfx/misc/elecimp1.wav"], "category": "weapon_hit", "pitch_jitter": 0.05 },

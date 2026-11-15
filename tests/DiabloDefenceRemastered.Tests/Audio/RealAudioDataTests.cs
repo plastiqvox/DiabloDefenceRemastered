@@ -70,7 +70,9 @@ public class RealAudioDataTests
             "$.sound_bindings.projectiles.pj_fire_arrow", "$.sound_bindings.projectiles.pj_sk_orb", "$.sound_bindings.projectiles.pj_sk_orb_big",
             "$.sound_bindings.rewards.reward_chest", "$.sound_bindings.rewards.reward_healer", "$.sound_bindings.rewards.reward_smith",
             "$.sound_bindings.rewards.reward_tome", "$.sound_bindings.rewards.reward_witch",
-            "$.sound_bindings.weapons.arcane_orbit", "$.sound_bindings.weapons.fireball", "$.sound_bindings.weapons.magic_missile",
+            "$.sound_bindings.weapons.arcane_orbit", "$.sound_bindings.weapons.chain_lightning", "$.sound_bindings.weapons.charged_bolt",
+            "$.sound_bindings.weapons.fire_wall", "$.sound_bindings.weapons.fireball", "$.sound_bindings.weapons.guardian",
+            "$.sound_bindings.weapons.lightning", "$.sound_bindings.weapons.magic_missile", "$.sound_bindings.weapons.nova",
         ];
         Assert.All(ctx.Errors, e => Assert.Equal(DataSeverity.Error, e.Severity));
         Assert.All(ctx.Errors, e => Assert.EndsWith("가 없다", e.Message));

@@ -37,7 +37,7 @@ public interface IRunSetup
 }
 
 [Flags]
-public enum CommandButtons : ushort
+public enum CommandButtons : uint
 {
     None = 0,
     Pause = 1 << 0,
@@ -65,6 +65,13 @@ public enum CommandButtons : ushort
     /// 못 하면(칸 0·시전 중·그 방향 24px 미만) <c>CueKind.BlinkDenied</c>. 한 번짜리 버튼이라 프레임의 첫 틱에만 넣는다(3.2). 사람 입력·자동 조작·재생이 같은 길이다.
     /// </summary>
     Blink = 1 << 11,
+    /// <summary>주문 칸 1~4(2026-11-15 — 키로 쓰는 무기 <c>active</c>, 무기 칸 순서의 N 번째. 사람 1~4, 자동 조작은 대상이 있고 쓸 수 있을 때). 한 번짜리 버튼.</summary>
+    Spell1 = 1 << 12,
+    Spell2 = 1 << 13,
+    Spell3 = 1 << 14,
+    Spell4 = 1 << 15,
+    /// <summary>잡은 대상을 다음으로 가까운 적으로 바꿈(2026-11-15 — 사람 E). 한 번짜리 버튼.</summary>
+    TargetNext = 1u << 16,
 }
 
 /// <summary>

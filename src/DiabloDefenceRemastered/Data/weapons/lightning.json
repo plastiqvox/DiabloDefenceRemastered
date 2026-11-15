@@ -1,0 +1,22 @@
+// 라이트닝 — 키로 쓰는 주문(2026-11-15 사용자 결정 "스킬 늘리기", "강한 주문만 키·마나"). 잡은 대상 쪽으로 빠르게 관통하는 번개 한 줄기.
+// 그림 lghning·아이콘 icon_lightning(원작 SpellIcon Lightning).
+{
+  "weapons": [
+    { "id": "lightning", "name": "라이트닝", "icon": { "sprite": "icon_lightning" }, "cast_clip": "cast_lightning", "active": true, "mana_cost": 15,
+      "pattern": "fan", "targeting": { "type": "locked", "radius": 480 }, "projectile": "pj_lightning",
+      "max_level": 8,
+      "base": { "speed": 950, "range": 520, "knockback": 10 },
+      "levels": {
+        "damage":   [22, 26, 30, 34, 40, 46, 54, 64],
+        "cooldown": [0.35, 0.35, 0.32, 0.32, 0.3, 0.3, 0.28, 0.25],
+        "count":    [1, 1, 1, 1, 1, 1, 1, 1],
+        "pierce":   [6, 7, 8, 9, 10, 11, 12, 99],
+        "spread":   [0, 0, 0, 0, 0, 0, 0, 0] } }
+  ],
+  "projectiles": [
+    { "id": "pj_lightning", "sprite": "lghning", "scale": 0.9, "blend": "additive",
+      "radius": 10, "turn_rate": 0, "range": 520, "blocked_by_obstacles": true, "pierce": 6,
+      "hit_effect": "fx_bolt_hit",
+      "light": { "color": [150, 190, 255], "radius": 140, "intensity": 1.0, "height": 40 } }
+  ]
+}

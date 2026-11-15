@@ -7,7 +7,7 @@ using Rectangle = Microsoft.Xna.Framework.Rectangle;
 namespace DiabloDefenceRemastered.UI;
 
 /// <summary>
-/// 체력 구슬 원작 그림을 <b>둥글게</b> 오려 둔 텍스처(기획 12.1 V12). 조작판(<c>ui_panel8</c>)의 구슬 칸을 네모로 잘라 그리면 판의 돌 무늬·악마 조각이 모서리에 붙어
+/// 체력·마나 구슬 원작 그림을 <b>둥글게</b> 오려 둔 텍스처(기획 12.1 V12). 조작판(<c>ui_panel8</c>)의 구슬 칸을 네모로 잘라 그리면 판의 돌 무늬·악마 조각이 모서리에 붙어
 /// "오려 붙인" 느낌이 나서(사용자 관찰), 칸 하나를 구슬 원(<see cref="Center"/>·<see cref="Radius"/>, 칸 좌표) 밖은 투명하게 만든 텍스처로 한 번 굽는다.
 /// 가장자리 1px 은 덮인 비율만큼 부드럽게(premultiplied — 네 성분 모두 곱함). 원본 텍스처가 바뀌면(자원 다시 읽기) 다시 굽는다.
 /// </summary>
@@ -17,7 +17,8 @@ public static class OrbArt
     public static readonly Vector2 Center = new(42f, 45f);
     public const float Radius = 41f;
 
-    private static Baked? _full;
+    /// <summary>구운 구슬 — 조작판 칸마다(체력·마나, 2026-11-15 마나 구슬).</summary>
+    private static readonly Dictionary<RectI, Baked> Cache = [];
 
     private sealed record Baked(Texture2D Source, Texture2D Texture, int Scale);
 
@@ -26,7 +27,9 @@ public static class OrbArt
     {
         full = null!;
         scale = 1;
-        if (Bake(app, "ui_panel8", orbCell, ref _full) is not { } f) return false;
+        Cache.TryGetValue(orbCell, out var cached);
+        if (Bake(app, "ui_panel8", orbCell, ref cached) is not { } f) return false;
+        Cache[orbCell] = f;
         (full, scale) = (f.Texture, f.Scale);
         return true;
     }

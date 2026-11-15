@@ -10,6 +10,16 @@
     { "out": "d1/icons/arcane_orbit", "cel": "ctrlpan\\spelicon.cel", "width": 56, "layers": [ { "frame": 42 } ] },
     { "out": "d1/icons/fireball", "cel": "ctrlpan\\spelicon.cel", "width": 56, "layers": [ { "frame": 12 } ] },
     { "out": "d1/icons/magic_missile", "cel": "ctrlpan\\spelicon.cel", "width": 56, "layers": [ { "frame": 39 } ] },
-    { "out": "d1/icons/teleport", "cel": "ctrlpan\\spelicon.cel", "width": 56, "layers": [ { "frame": 24 } ] }
+    { "out": "d1/icons/teleport", "cel": "ctrlpan\\spelicon.cel", "width": 56, "layers": [ { "frame": 24 } ] },
+    // 새 주문(2026-11-15 — DevilutionX SpellIcon 순서 + 1): 라이트닝 3·파이어 월 6·노바 11·마나 실드 13·체인 라이트닝 16·가디언(둠 서펀트) 18·
+    // 차지드 볼트는 39 를 매직 미사일이 이미 써서 플래시 4·정신 집중 = 앉은 사람 21(51 은 F8 단축키 글자라 아님 — probe cel --sheet 확인)
+    { "out": "d1/icons/lightning", "cel": "ctrlpan\\spelicon.cel", "width": 56, "layers": [ { "frame": 3 } ] },
+    { "out": "d1/icons/fire_wall", "cel": "ctrlpan\\spelicon.cel", "width": 56, "layers": [ { "frame": 6 } ] },
+    { "out": "d1/icons/nova", "cel": "ctrlpan\\spelicon.cel", "width": 56, "layers": [ { "frame": 11 } ] },
+    { "out": "d1/icons/mana_shield", "cel": "ctrlpan\\spelicon.cel", "width": 56, "layers": [ { "frame": 13 } ] },
+    { "out": "d1/icons/chain_lightning", "cel": "ctrlpan\\spelicon.cel", "width": 56, "layers": [ { "frame": 16 } ] },
+    { "out": "d1/icons/guardian", "cel": "ctrlpan\\spelicon.cel", "width": 56, "layers": [ { "frame": 18 } ] },
+    { "out": "d1/icons/charged_bolt", "cel": "ctrlpan\\spelicon.cel", "width": 56, "layers": [ { "frame": 4 } ] },
+    { "out": "d1/icons/concentration", "cel": "ctrlpan\\spelicon.cel", "width": 56, "layers": [ { "frame": 21 } ] }
   ]
 }

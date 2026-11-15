@@ -33,7 +33,7 @@ public static class FirePatterns
 {
     public static readonly IReadOnlyList<IFirePattern> All =
     [
-        new HomingPattern(), new StraightExplodePattern(), new OrbitPattern(), new RicochetPattern(), new FanPattern(), new GroundPoolPattern(),
+        new HomingPattern(), new StraightExplodePattern(), new OrbitPattern(), new RicochetPattern(), new FanPattern(), new GroundPoolPattern(), new TurretPattern(),
     ];
 
     public static IFirePattern Get(string id)
@@ -326,10 +326,14 @@ internal sealed class GroundPoolPattern : IFirePattern
         var origin = world.Hero.Pos;
         var point = origin;
         aim?.Aim(world, origin, 0, out point, out _);
+        var dir = FirePatterns.Dir(origin, point, world.Hero.Facing);
+        var across = new Vector2(-dir.Y, dir.X);
         for (var i = 0; i < stats.Count; i++)
         {
             var at = point;
-            if (i > 0)
+            if (stats.Line)
+                at += across * ((i - (stats.Count - 1) * 0.5f) * stats.Radius * 1.6f);   // 파이어 월(2026-11-15): 대상 자리에 수직 한 줄
+            else if (i > 0)
             {
                 var a = MathF.Tau * (i - 1) / Math.Max(1, stats.Count - 1);
                 at += new Vector2(MathF.Cos(a), MathF.Sin(a)) * stats.Radius;
@@ -338,5 +342,60 @@ internal sealed class GroundPoolPattern : IFirePattern
                            stats.Damage, stats.DamagePct, stats.CritChance, stats.AreaMul);
         }
         return stats.Count > 0;
+    }
+}
+
+/// <summary>
+/// 설치형(2026-11-15 가디언 — 사용자 결정 "자동 발사 스킬"): 쏘면 주인공 → 조준 자리 쪽으로 최대 <c>base.place</c>(기본 80)px 떨어진 곳에 <c>duration</c> 초 동안 서서,
+/// <c>burst_interval</c> 마다 그 자리에서 가장 가까운 적(<c>base.range</c> 안)에게 투사체를 쏜다. 켜진 동안 쿨이 흐르지 않는다(사라진 뒤 쿨).
+/// 그림은 피해 없는 작은 장판(무기 <c>effect</c> — 나타남 → 서서 쏨 반복)으로 그린다.
+/// </summary>
+internal sealed class TurretPattern : IFirePattern
+{
+    public string Id => "turret";
+    public IReadOnlyList<string> LevelKeys { get; } = ["damage", "duration", "cooldown"];
+    public IReadOnlyList<string> NullableKeys { get; } = [];
+    public string? CountKey => null;
+    public IReadOnlyList<string> AreaKeys { get; } = [];
+    public IReadOnlyList<string> DurationKeys { get; } = ["duration"];
+    public bool HoldsCooldownWhileActive => true;
+
+    public bool Fire(World world, int slotIndex, ref WeaponSlot slot, in WeaponStats stats)
+    {
+        var def = slot.Def!;
+        var origin = world.Hero.Pos;
+        var point = Targetings.FacingPoint(world, origin, 1f);
+        FirePatterns.TargetingOf(def)?.Aim(world, origin, 0, out point, out _);
+        var dir = FirePatterns.Dir(origin, point, world.Hero.Facing);
+        var place = MathF.Min(Vector2.Distance(origin, point), def.Base.TryGetValue("place", out var pl) ? pl : 80f);
+        var at = origin + dir * place;
+        if (world.Arena is { } arena && !arena.Iso.IsInsideMap(at)) at = origin;
+        slot.Pattern.Active = true;
+        slot.Pattern.Pos = at;
+        slot.Pattern.Timer = stats.Duration;
+        slot.Pattern.BurstTimer = 0.3f;   // 나타나는 동안 잠깐 뒤 첫 발
+        HeroShots.Pool(world, slotIndex, def.Effect, at, 4f, stats.Duration, 999f, 0f, 0f, 0f);
+        return true;
+    }
+
+    public void Tick(World world, int slotIndex, ref WeaponSlot slot, in WeaponStats stats)
+    {
+        if (!slot.Pattern.Active) return;
+        slot.Pattern.Timer -= World.Dt;
+        if (slot.Pattern.Timer <= 0f)
+        {
+            slot.Pattern.Active = false;
+            return;
+        }
+        slot.Pattern.BurstTimer -= World.Dt;
+        if (slot.Pattern.BurstTimer > 0f) return;
+        slot.Pattern.BurstTimer = MathF.Max(0.1f, stats.BurstInterval);
+        var from = slot.Pattern.Pos;
+        var range = stats.Range > 0f ? stats.Range : 360f;
+        if (Targetings.Create("nearest", range).Aim(world, from, 0, out var point, out _) != AimResult.Target) return;
+        var p = HeroShots.Spawn(world, slotIndex, slot.Def!, stats, from, FirePatterns.Dir(from, point, Vector2.UnitY), stats.Speed);
+        p.Motion = MotionKind.Straight;
+        p.PierceLeft = Math.Max(1, stats.Pierce);
+        if (stats.Range > 0f) p.RangeLeft = stats.Range;
     }
 }

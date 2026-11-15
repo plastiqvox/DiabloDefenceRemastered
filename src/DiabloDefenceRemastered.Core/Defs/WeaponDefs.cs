@@ -10,6 +10,13 @@ namespace DiabloDefenceRemastered.Core.Defs;
 /// </summary>
 public sealed record WeaponDef : IDef
 {
+    /// <summary>
+    /// 키로 쓰는 주문(2026-11-15 사용자 결정 "파이어볼은 키입력으로 사용하게", "강한 주문만 키·마나"): 쿨이 차도 저절로 쏘지 않고
+    /// 주문 칸 키(무기 칸 순서의 N 번째 active, 1~4)를 누르면 <see cref="ManaCost"/> 를 내고 잡은 대상(조준 <c>locked</c>)에게 쏜다.
+    /// </summary>
+    public bool Active { get; init; }
+    /// <summary>키로 쓸 때 드는 마나.</summary>
+    public float ManaCost { get; init; }
     /// <summary>영구 해금 전엔 보상 후보에 나오지 않음(2026-11-15 — <c>rules.meta.upgrades[].unlocks</c>).</summary>
     public bool MetaLocked { get; init; }
     public required string Id { get; init; }

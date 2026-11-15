@@ -1119,10 +1119,35 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var p = f.HeroDraw - f.Camera + new Vector2(-16, 6);
             _ui.Fill(new RectF(p.X, p.Y, p.X + 32, p.Y + 4), Rgb.Black, 0.7f);
             _ui.Fill(new RectF(p.X, p.Y, p.X + 32 * hp, p.Y + 4), new Rgb(200, 30, 30), 0.95f);
+            // 마나(2026-11-15 기력 방식 — 늘 눈앞에서 보게 체력 막대 바로 아래 얇은 푸른 막대). 차는 중이면 밝게
+            var maxMana = hero.Stats[StatKey.MaxMana];
+            if (maxMana > 0f)
+            {
+                var mp = Math.Clamp(hero.Mana / maxMana, 0f, 1f);
+                var regen = hero.ManaIdle >= (w.Defs.Rules.Hero?.ManaDelay ?? 0.6f) && mp < 1f;
+                _ui.Fill(new RectF(p.X, p.Y + 5, p.X + 32, p.Y + 8), Rgb.Black, 0.7f);
+                _ui.Fill(new RectF(p.X, p.Y + 5, p.X + 32 * mp, p.Y + 8), regen ? new Rgb(110, 170, 255) : new Rgb(60, 110, 230), 0.95f);
+            }
+        }
+        // 잡은 대상 표시(2026-11-15 — 키로 쓰는 주문이 이 적에게): 발밑 아래 붉은 꺾쇠 둘
+        if (w.Enemies.Get(hero.TargetId) is { IsAlive: true } target && HasActiveSpell(hero))
+        {
+            var tp = Vector2.Lerp(target.PrevPos, target.Pos, _alphaInterp) - f.Camera;
+            var r = MathF.Max(10f, target.Radius) + 4f;
+            var c = new Rgb(255, 80, 60);
+            _ui.Fill(new RectF(tp.X - r, tp.Y + 2, tp.X - r + 6, tp.Y + 4), c, 0.9f);
+            _ui.Fill(new RectF(tp.X + r - 6, tp.Y + 2, tp.X + r, tp.Y + 4), c, 0.9f);
+            _ui.Fill(new RectF(tp.X - 2, tp.Y + r * 0.5f + 2, tp.X + 2, tp.Y + r * 0.5f + 5), c, 0.9f);
         }
         DrawRewardOsd(f, art);
         DrawGateIcons(f, art);
         _ui.End();
+    }
+
+    private static bool HasActiveSpell(Hero hero)
+    {
+        for (var i = 0; i < WeaponSlots.SlotCount; i++) if (hero.Weapons[i].Def is { Active: true }) return true;
+        return false;
     }
 
     /// <summary>

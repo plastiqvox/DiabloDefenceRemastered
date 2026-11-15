@@ -25,6 +25,8 @@ public enum UiButtons : uint
     Drink = 1 << 15,      // Q — 물약 마시기(v0.9.1 V9, 기획 3절). 판 명령 CommandButtons.Drink 로 간다(단계 2 wp6 — WP1h 요청)
     Blink = 1 << 16,      // Space — 순간이동(보스 묶음 B, 6.20 ⑳). Confirm 과 함께 눌림 — 창이 열려 있으면 창 고르기, 판에서만 CommandButtons.Blink 로 간다
     Console = 1 << 17,    // ` — 치트 콘솔(2026-11-15 임시, 퀘이크처럼)
+    Choice4 = 1 << 18,    // 4 — 판에서는 주문 칸 4(2026-11-15)
+    TargetNext = 1 << 19, // E — 잡은 대상 바꾸기(2026-11-15)
 }
 
 /// <summary>

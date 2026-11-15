@@ -263,6 +263,10 @@ public sealed record HeroRulesDef
     /// <summary>고른 직업이 없을 때 쓰는 직업(MVP·<c>--hero</c> 없음·저장 없음 → <c>sorcerer</c>). <c>requires</c> 가 빈 기본 직업이어야 한다(13.5-20).</summary>
     public required DefRef<HeroClassDef> Class { get; init; }
     public float InvulnAfterHit { get; init; } = 0.25f;
+    /// <summary>마나를 쓴 뒤 회복이 시작되기까지(초, 2026-11-15 기력 방식).</summary>
+    public float ManaDelay { get; init; } = 0.6f;
+    /// <summary>잡은 대상을 놓는 거리(px) — 넘으면 다시 가장 가까운 적.</summary>
+    public float TargetRange { get; init; } = 480f;
     /// <summary>모든 직업의 기본 능력치(기획 4.1 표). 직업 <c>stats</c> 가 키별로 덮어쓴다.</summary>
     public IReadOnlyDictionary<StatKey, float> Stats { get; init; } = new Dictionary<StatKey, float>();
     public CrowdSlowDef? CrowdSlow { get; init; }

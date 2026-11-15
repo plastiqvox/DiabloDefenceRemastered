@@ -1463,6 +1463,15 @@ public interface ITargeting   // nearest / random_in_radius / facing / densest /
   **고른 직업의 그림 묶음**(`World.HeroClass.Sprites`)에서 재생(재생 중이면 그대로, 움직이면 바로 걷기). 그림은 보여 주기만 한다 — 발동 시각·피해는 쿨다운이 정하고 클립 길이·이벤트 프레임은 규칙에 쓰지 않는다(직업마다 시전 길이가 달라도 결과가 같다, 기획 4.5).
   애니메이션은 주인공 상태라 렌더가 그냥 읽는다. 발동 한 번에 신호 `WeaponFired` 하나(7.9, 여러 발이어도 하나).
 - 진화 무기의 추가 효과(`on_hit`/`on_explode`/`on_crit`)는 `PartKind.WeaponEffect` 부품 목록이다(6.8). 투사체·장판이 그 순간에 목록 순서대로 부른다.
+- (2026-11-15, 기획 5.0) **키 주문·마나·대상 고정**:
+  - `WeaponsSystem.Tick` 이 먼저 `TargetLockSystem.Tick`(대상 고정 — `Hero.TargetId`)을 부른다. 단계 하나에 시스템 하나 규칙이라 따로 단계를 두지 않고 `Weapons` 안에서 돈다.
+    지금 대상이 조준 가능하고 `rules.hero.target_range` 안이면 그대로, 아니면 가장 가까운 적. 명령 `CommandButtons.TargetNext`(키 `E`)면 거리순 다음.
+  - 마나 회복(`RegenMana`): `Hero.ManaIdle` 이 `mana_delay` 를 넘으면 초당 `mana_regen`. 마나를 쓰면(주문·마나 실드) `ManaIdle = 0`. `Hero.ManaReady` 가 처음 한 번만 가득 채운다(`HeroStats.Recompute`).
+  - `WeaponDef.Active` 칸은 `CastActive` 로 간다: 쿨을 줄이고, 그 칸의 `CommandButtons.Spell1..4`(칸 중 키 주문만 센 순번 — `WeaponsSystem.SpellIndex`)가 눌렸고 `CanCast`(쿨 끝·마나 ≥ `mana_cost`)면 쏜다.
+    `CommandButtons` 는 비트 16개를 넘어 `uint` 다(`Spell1..4` = 12..15, `TargetNext` = 16).
+  - 조준 `locked` = `Hero.TargetId`(조준 불가면 `nearest`). 패턴 `turret` = `WeaponPatternState.Pos` 에 포탑(그림은 피해 0 장판이 이펙트를 들고 감)을 두고 `base.burst_interval` 마다 가까운 적에게 투사체.
+  - 마나 실드는 `DamageResolveSystem.ToHero` 에서 피해의 `min(0.8, mana_shield)` 를 남은 마나로 대신 받는다(내림, 마나보다 많이 받지 않음).
+  - 자동 조작(`AutoplayPolicy.SpellButtons`)은 대상이 있으면 쓸 수 있는 키 주문 키를 모두 누른다 — 밸런스 측정이 키 주문을 쓰게.
 
 ### 5.4 투사체
 

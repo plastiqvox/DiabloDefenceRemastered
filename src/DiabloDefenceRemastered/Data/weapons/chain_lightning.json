@@ -1,0 +1,20 @@
+// 체인 라이트닝 — 키로 쓰는 주문(2026-11-15). 잡은 대상에 맞고 가까운 적으로 튀는 번개(패턴 ricochet).
+{
+  "weapons": [
+    { "id": "chain_lightning", "meta_locked": true, "name": "체인 라이트닝", "icon": { "sprite": "icon_chain_lightning" }, "cast_clip": "cast_lightning", "active": true, "mana_cost": 20,
+      "pattern": "ricochet", "targeting": { "type": "locked", "radius": 480 }, "projectile": "pj_chain_lightning",
+      "max_level": 8,
+      "base": { "speed": 700, "range": 480, "bounce_range": 220, "knockback": 0 },
+      "levels": {
+        "damage":   [18, 20, 24, 26, 30, 34, 38, 44],
+        "bounces":  [3, 4, 4, 5, 5, 6, 7, 8],
+        "cooldown": [0.6, 0.6, 0.55, 0.55, 0.5, 0.5, 0.45, 0.4],
+        "count":    [1, 1, 1, 1, 1, 1, 1, 1] } }
+  ],
+  "projectiles": [
+    { "id": "pj_chain_lightning", "sprite": "lghning", "scale": 0.7, "blend": "additive",
+      "radius": 8, "turn_rate": 0, "range": 480, "blocked_by_obstacles": true, "pierce": 1,
+      "hit_effect": "fx_bolt_hit",
+      "light": { "color": [150, 190, 255], "radius": 120, "intensity": 0.9, "height": 40 } }
+  ]
+}

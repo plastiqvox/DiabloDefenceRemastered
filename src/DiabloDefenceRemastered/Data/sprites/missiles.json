@@ -18,10 +18,27 @@
     { "id": "portal2",  "source": "atlas", "file": "d1/missiles/portal2.png",  "frame": [96, 128], "directions": 1, "frames": 16, "origin": [48, 112] },
     { "id": "rportal1", "source": "atlas", "file": "d1/missiles/rportal1.png", "frame": [96, 128], "directions": 1, "frames": 16, "origin": [48, 112] },
     { "id": "rportal2", "source": "atlas", "file": "d1/missiles/rportal2.png", "frame": [96, 128], "directions": 1, "frames": 16, "origin": [48, 112] },
+    // 새 주문(2026-11-15): 라이트닝 lghning(8, 96 — 라이트닝·체인·노바), 파이어 월 firewal1(솟음)·firewal2(타오름, 13, 128 — 바닥에 선 그림),
+    // 가디언 guard1(나타남 15)·guard2(서서 쏨 14)·guard3(사라짐 3, 96 — 바닥에 선 그림). 칸·프레임 = 원본 probe cl2
+    { "id": "lghning",  "source": "atlas", "file": "d1/missiles/lghning.png",  "frame": [96, 96], "directions": 1, "frames": 8,  "origin": [48, 48] },
+    { "id": "firewal1", "source": "atlas", "file": "d1/missiles/firewal1.png", "frame": [128, 128], "directions": 1, "frames": 13, "origin": [64, 112] },
+    { "id": "firewal2", "source": "atlas", "file": "d1/missiles/firewal2.png", "frame": [128, 128], "directions": 1, "frames": 13, "origin": [64, 112] },
+    { "id": "guard1",   "source": "atlas", "file": "d1/missiles/guard1.png",   "frame": [96, 96], "directions": 1, "frames": 15, "origin": [48, 84] },
+    { "id": "guard2",   "source": "atlas", "file": "d1/missiles/guard2.png",   "frame": [96, 96], "directions": 1, "frames": 14, "origin": [48, 84] },
+    { "id": "guard3",   "source": "atlas", "file": "d1/missiles/guard3.png",   "frame": [96, 96], "directions": 1, "frames": 3,  "origin": [48, 84] },
 
     { "id": "icon_magic_missile", "source": "grid", "file": "d1/icons/magic_missile.png", "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
     { "id": "icon_fireball",      "source": "grid", "file": "d1/icons/fireball.png",      "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
     { "id": "icon_arcane_orbit",  "source": "grid", "file": "d1/icons/arcane_orbit.png",  "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
+    // 새 주문 아이콘(2026-11-15 — Table/icons.json)
+    { "id": "icon_lightning",       "source": "grid", "file": "d1/icons/lightning.png",       "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
+    { "id": "icon_fire_wall",       "source": "grid", "file": "d1/icons/fire_wall.png",       "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
+    { "id": "icon_nova",            "source": "grid", "file": "d1/icons/nova.png",            "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
+    { "id": "icon_mana_shield",     "source": "grid", "file": "d1/icons/mana_shield.png",     "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
+    { "id": "icon_chain_lightning", "source": "grid", "file": "d1/icons/chain_lightning.png", "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
+    { "id": "icon_guardian",        "source": "grid", "file": "d1/icons/guardian.png",        "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
+    { "id": "icon_charged_bolt",    "source": "grid", "file": "d1/icons/charged_bolt.png",    "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
+    { "id": "icon_concentration",   "source": "grid", "file": "d1/icons/concentration.png",   "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
     // 주인공 순간이동(HUD 칸·순간이동 숙련 아이콘 — 원작 순간이동 마법 아이콘)
     { "id": "icon_teleport",      "source": "grid", "file": "d1/icons/teleport.png",      "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
 

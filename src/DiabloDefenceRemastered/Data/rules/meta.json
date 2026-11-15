@@ -22,7 +22,20 @@
         { "id": "meta_unlock_orbit", "name": "비전 구체 해금", "desc": "보상 후보에 '비전 구체'가 나옴", "category": "unlock",
           "costs": [40], "unlocks": ["arcane_orbit"], "icon": { "sprite": "MagicMissileICon", "tint": [200, 160, 255] } },
         { "id": "meta_unlock_runner", "name": "질주 해금", "desc": "보상 후보에 '질주'가 나옴", "category": "unlock",
-          "costs": [30], "unlocks": ["field_runner"], "icon": { "sprite": "FieldRunner", "tint": [200, 160, 255] } }
+          "costs": [30], "unlocks": ["field_runner"], "icon": { "sprite": "FieldRunner", "tint": [200, 160, 255] } },
+        // 새 주문 해금(2026-11-15 스킬 늘리기 — 처음엔 매직 미사일·파이어볼·라이트닝·차지드 볼트·정신 집중만)
+        { "id": "meta_unlock_chain", "name": "체인 라이트닝 해금", "desc": "보상 후보에 '체인 라이트닝'(키 주문)이 나옴", "category": "unlock",
+          "costs": [50], "unlocks": ["chain_lightning"], "icon": { "sprite": "icon_chain_lightning" } },
+        { "id": "meta_unlock_nova", "name": "노바 해금", "desc": "보상 후보에 '노바'(키 주문)가 나옴", "category": "unlock",
+          "costs": [60], "unlocks": ["nova"], "icon": { "sprite": "icon_nova" } },
+        { "id": "meta_unlock_fire_wall", "name": "파이어 월 해금", "desc": "보상 후보에 '파이어 월'(키 주문)이 나옴", "category": "unlock",
+          "costs": [60], "unlocks": ["fire_wall"], "icon": { "sprite": "icon_fire_wall" } },
+        { "id": "meta_unlock_guardian", "name": "가디언 해금", "desc": "보상 후보에 '가디언'(자동)이 나옴", "category": "unlock",
+          "costs": [50], "unlocks": ["guardian"], "icon": { "sprite": "icon_guardian" } },
+        { "id": "meta_unlock_mana_shield", "name": "마나 실드 해금", "desc": "보상 후보에 '마나 실드'(패시브)가 나옴", "category": "unlock",
+          "costs": [40], "unlocks": ["mana_shield"], "icon": { "sprite": "icon_mana_shield" } },
+        { "id": "meta_mana", "name": "깊은 마력", "desc": "최대 마나 +10", "category": "stats",
+          "costs": [20, 40, 70], "stats": { "max_mana": 10 }, "icon": { "sprite": "IncMana" } }
       ]
     }
   }

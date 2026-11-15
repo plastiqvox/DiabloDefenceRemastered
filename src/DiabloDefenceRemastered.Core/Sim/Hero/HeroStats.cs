@@ -43,6 +43,10 @@ public static class HeroStats
         hero.MaxHp = max;
         hero.Hp = MathF.Min(hero.Hp, max);
         HeroBlink.OnMaxChanged(hero, blinkMax, HeroBlink.MaxCharges(world));
+        // 마나(2026-11-15 기력 방식): 처음 계산(방 시작)에는 가득, 그 뒤엔 최대를 넘지 않게
+        var maxMana = MathF.Max(0f, s[StatKey.MaxMana]);
+        if (!hero.ManaReady) { hero.Mana = maxMana; hero.ManaReady = maxMana > 0f; }
+        else hero.Mana = MathF.Min(hero.Mana, maxMana);
         world.Combat.StatsDirty = false;
     }
 
