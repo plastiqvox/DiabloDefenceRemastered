@@ -103,4 +103,44 @@ public class ActiveSpellTests
         Step(t);
         Assert.Equal(EntityId.None, w.Hero.TargetId);
     }
+
+    /// <summary>시전 시간(2026-11-15 "캐스팅 모션", "시전 중 제자리"): 누른 틱에 마나·쿨을 내고 제자리, 시전이 끝나는 틱에 쏜다. 순간이동은 시전을 끊는다.</summary>
+    [Fact]
+    public void CastTime_PaysOnPress_HoldsStill_FiresAtEnd_BlinkCancels()
+    {
+        var t = World();
+        var w = t.World;
+        w.Hero.Weapons[0].Def = ActiveFireball() with { CastTime = 0.3f };
+        t.AddEnemy(w.Hero.Pos + new Vector2(200f, 0f));
+        Step(t);
+
+        Step(t, CommandButtons.Spell1);
+        Assert.Equal(75f, w.Hero.Mana, 3);                            // 누른 틱에 냄
+        Assert.Equal(0, w.Hero.SpellCastSlot);
+        Assert.Equal(0, Shots(w));
+        var start = w.Hero.Pos;
+        for (var i = 0; i < 10; i++)
+        {
+            w.Command = new PlayerCommand(new Vector2(1f, 0f), CommandButtons.None);   // 걸으려 해도 제자리
+            t.Step();
+        }
+        Assert.Equal(start, w.Hero.Pos);
+        Assert.Equal(0, Shots(w));
+        var ticks = 10;
+        while (w.Hero.SpellCastSlot >= 0 && ticks < 40) { Step(t); ticks++; }
+        Assert.InRange(ticks, 17, 19);                                 // 0.3초(18틱) 시전
+        Assert.Equal(1, Shots(w));                                     // 끝나는 틱에 쏨
+
+        // 시전 중 순간이동 → 끊김(HeroBlink 가 CancelCast — 낸 마나는 돌려주지 않고 쏘지도 않음)
+        w.Hero.Weapons[0].Cooldown = 0f;
+        Step(t, CommandButtons.Spell1);
+        Assert.Equal(0, w.Hero.SpellCastSlot);
+        var mana = w.Hero.Mana;
+        var before = Shots(w);
+        WeaponsSystem.CancelCast(w.Hero);
+        for (var i = 0; i < 30; i++) Step(t);
+        Assert.Equal(-1, w.Hero.SpellCastSlot);
+        Assert.True(Shots(w) <= before);
+        Assert.True(w.Hero.Mana <= mana + 50f * 0.5f + 1e-3f);         // 돌려받지 않음(대기 0.6초 뒤 회복만)
+    }
 }

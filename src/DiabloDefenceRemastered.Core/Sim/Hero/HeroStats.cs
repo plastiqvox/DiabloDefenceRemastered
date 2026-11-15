@@ -89,6 +89,97 @@ public static class HeroPotions
     /// <summary>물약 칸이 찼나(체력 물약 줍기 — 가득이면 안 집힘).</summary>
     public static bool Full(World world) => world.Hero.Potions >= Capacity(world);
 
+    // 2026-11-15 마나·회복 물약: 마나 칸 = 체력 칸 수, 회복 칸 = rules.hero.potions.rejuv_slots
+    public static int RejuvCapacity(World world) => world.Defs.Rules.Hero?.Potions?.RejuvSlots ?? 0;
+    public static void AddMana(World world, int count) => world.Hero.ManaPotions = Math.Min(Capacity(world), world.Hero.ManaPotions + Math.Max(0, count));
+    public static void AddRejuv(World world, int count) => world.Hero.RejuvPotions = Math.Min(RejuvCapacity(world), world.Hero.RejuvPotions + Math.Max(0, count));
+    public static bool FullMana(World world) => world.Hero.ManaPotions >= Capacity(world);
+    public static bool FullRejuv(World world) => world.Hero.RejuvPotions >= RejuvCapacity(world);
+
+    /// <summary>
+    /// 보상 물약 <paramref name="count"/> 병(2026-11-15 — 보물 상자): 병마다 <paramref name="rejuvChance"/> 확률로 회복 물약(회복 칸이 가득이면 아님),
+    /// 아니면 체력·마나 물약 중 적게 가진 쪽(같으면 체력, 그쪽이 가득이면 다른 쪽, 둘 다 가득이면 빠짐).
+    /// </summary>
+    public static void AddLacking(World world, int count, float rejuvChance)
+    {
+        var hero = world.Hero;
+        for (var i = 0; i < count; i++)
+        {
+            if (rejuvChance > 0f && world.Rng.Drop.Chance(rejuvChance) && !FullRejuv(world))
+            {
+                AddRejuv(world, 1);
+                continue;
+            }
+            var manaFirst = hero.ManaPotions < hero.Potions;
+            if (manaFirst) { if (!FullMana(world)) AddMana(world, 1); else Add(world, 1); }     // 가득이면 Add 가 칸에서 잘라 빠짐
+            else { if (!Full(world)) Add(world, 1); else AddMana(world, 1); }
+        }
+    }
+
+    /// <summary>마셔도 되는 때(선택 대기 없음 ∧ 상인 창 닫힘 ∧ 규칙 있음).</summary>
+    private static bool CanDrinkNow(World world) =>
+        world.Defs.Rules.Hero?.Potions is not null && world.AwaitingChoice == ChoiceKind.None
+        && !(world.Progression is { } p && (p.PendingLevelUps > 0 || p.PendingChests > 0 || p.PendingRewards > 0))
+        && world.Room?.Shop is not { Open: true };
+
+    private static float MaxMana(Hero hero) => MathF.Max(0f, hero.Stats[StatKey.MaxMana]);
+
+    /// <summary>
+    /// 마나 물약(2026-11-15 키 <c>F</c> — <c>CommandButtons.DrinkMana</c>): 마나 &lt; 최대 ∧ 마나 회복 중 아님이면 마나 물약 −1(없으면 회복 물약 −1 — "회복은 대신"),
+    /// 최대 마나 × <c>mana_pct</c>(회복 물약이면 체력도 × <c>heal_pct</c>)를 체력 물약과 같은 시간에 걸쳐. 아니면 못 함.
+    /// </summary>
+    public static bool DrinkMana(World world)
+    {
+        var hero = world.Hero;
+        if (!CanDrinkNow(world) || hero.ManaHeal.Active || hero.Mana >= MaxMana(hero) || hero.ManaPotions + hero.RejuvPotions <= 0)
+        {
+            Denied(world);
+            return false;
+        }
+        if (hero.ManaPotions > 0) hero.ManaPotions--;
+        else return Rejuv(world);
+        StartMana(world);
+        world.RunStats.PotionsDrunk++;
+        world.Presentation.Cue(new CueEvent(world.Tick, CueKind.PotionDrink, hero.Pos, null));
+        return true;
+    }
+
+    /// <summary>
+    /// 회복 물약 키(2026-11-15 사용자 결정 "ASD 로 포션 단축키" — 사람 D, <c>CommandButtons.DrinkRejuv</c>): 회복 물약이 있고 체력·마나 중 하나라도 모자라며
+    /// 그쪽이 차는 중이 아니면 한 병. 아니면 못 함.
+    /// </summary>
+    public static bool DrinkRejuv(World world)
+    {
+        var hero = world.Hero;
+        var hpNeed = hero.Hp < hero.MaxHp && !hero.Heal.Active;
+        var manaNeed = hero.Mana < MaxMana(hero) && !hero.ManaHeal.Active;
+        if (!CanDrinkNow(world) || hero.RejuvPotions <= 0 || !(hpNeed || manaNeed))
+        {
+            Denied(world);
+            return false;
+        }
+        return Rejuv(world);
+    }
+
+    /// <summary>회복 물약 한 병(D 키, 또는 체력 물약·마나 물약이 없을 때 대신): 체력·마나 둘 다 — 이미 차는 중인 쪽은 그대로 둠.</summary>
+    private static bool Rejuv(World world)
+    {
+        var hero = world.Hero;
+        hero.RejuvPotions--;
+        if (!hero.Heal.Active && hero.Hp < hero.MaxHp) StartHeal(world);
+        if (!hero.ManaHeal.Active && hero.Mana < MaxMana(hero)) StartMana(world);
+        world.RunStats.PotionsDrunk++;
+        world.Presentation.Cue(new CueEvent(world.Tick, CueKind.PotionDrink, hero.Pos, null));
+        return true;
+    }
+
+    private static int DurationTicks(World world) =>
+        (int)MathF.Round(world.Defs.Rules.Hero!.Potions!.Duration(world.Hero.PotionSpeedLevel) * World.TicksPerSecond, MidpointRounding.AwayFromZero);
+
+    private static void StartHeal(World world) => world.Hero.Heal = HealOverTime.Start(world.Hero.MaxHp * world.Defs.Rules.Hero!.Potions!.HealPct, DurationTicks(world));
+
+    private static void StartMana(World world) => world.Hero.ManaHeal = HealOverTime.Start(MaxMana(world.Hero) * world.Defs.Rules.Hero!.Potions!.ManaPct, DurationTicks(world));
+
     /// <summary>
     /// <c>CommandButtons.Drink</c> 를 받은 틱(<c>HeroControl</c> 차례): 선택 대기 없음 ∧ 상인 창 닫힘 ∧ 회복 중 아님 ∧ 물약 &gt; 0 ∧ 체력 &lt; 최대면
     /// 물약 −1, <c>Hero.Heal</c> = 최대 체력 × <c>heal_pct</c> 를 <c>round(durations[빠른 물약 단계] × 60)</c> 틱에 걸쳐, <c>RunStats.PotionsDrunk</c> +1, <c>CueKind.PotionDrink</c>.
@@ -100,11 +191,13 @@ public static class HeroPotions
         var rules = world.Defs.Rules.Hero?.Potions;
         var waiting = world.AwaitingChoice != ChoiceKind.None
             || world.Progression is { } p && (p.PendingLevelUps > 0 || p.PendingChests > 0 || p.PendingRewards > 0);
-        if (rules is null || waiting || world.Room?.Shop is { Open: true } || hero.Heal.Active || hero.Potions <= 0 || hero.Hp >= hero.MaxHp)
+        // 2026-11-15: 체력 물약이 없으면 회복 물약을 대신(체력·마나 둘 다)
+        if (rules is null || waiting || world.Room?.Shop is { Open: true } || hero.Heal.Active || hero.Potions + hero.RejuvPotions <= 0 || hero.Hp >= hero.MaxHp)
         {
             Denied(world);
             return false;
         }
+        if (hero.Potions <= 0) return Rejuv(world);
         hero.Potions--;
         var ticks = (int)MathF.Round(rules.Duration(hero.PotionSpeedLevel) * World.TicksPerSecond, MidpointRounding.AwayFromZero);
         hero.Heal = HealOverTime.Start(hero.MaxHp * rules.HealPct, ticks);
@@ -120,6 +213,12 @@ public static class HeroPotions
     public static void StepHeal(World world)
     {
         var hero = world.Hero;
+        if (hero.ManaHeal.Active)
+        {
+            var (mana, nextMana) = hero.ManaHeal.Step();
+            hero.ManaHeal = nextMana;
+            hero.Mana = MathF.Min(MaxMana(hero), hero.Mana + mana);
+        }
         if (!hero.Heal.Active) return;
         var (amount, next) = hero.Heal.Step();
         hero.Heal = next;

@@ -6,9 +6,9 @@
   "rewards": [
     { "id": "reward_tome", "name": "마법서", "kind": "weapon_cards", "object": "obj_tome", "icon": { "sprite": "obj_book1", "frame": 2 },
       "cards": { "owned_weapon": 100, "new_weapon": 100, "owned_passive": 70, "new_passive": 70 }, "skip": { "heal": 10 } },   // 2026-11-15: 레벨업이 능력치 카드라 패시브도 여기서
-    // v0.9.1 V8: 상자에 닿으면 열리고 책(pk_book)이 떨어짐 → 책에 닿으면 꾸러미(무기 +1·체력 물약 1·금화). 물약 1 = 기획 11.4 v0.9.1
+    // v0.9.1 V8: 상자에 닿으면 열리고 책(pk_book)이 떨어짐 → 책에 닿으면 꾸러미(무기 +1·물약 1·금화). 물약 1 = 기획 11.4 v0.9.1
     { "id": "reward_chest", "name": "보물 상자", "kind": "weapon_bundle", "object": "obj_chest", "icon": { "sprite": "obj_chest1", "frame": 1 }, "drop": "pk_book",
-      "bundle": { "weapon_levels": 1, "potions": 1, "gold": [30, 60] } },
+      "bundle": { "weapon_levels": 1, "potions": 1, "rejuv_chance": 0.1, "gold": [30, 60] } },   // 2026-11-15: 물약 = 체력·마나 중 적게 가진 쪽, 10% 회복 물약
     // v0.9 V1: 그 문을 지나 다음 방에 들어오는 첫 틱에 회복(방 안 물체 없음 — 양은 rules.rooms.rewards.heal_amount, v0.9.4). 문 위 아이콘 = 붉은 물약(7.11)
     { "id": "reward_potion", "name": "회복", "kind": "heal_next_room", "icon": { "sprite": "item_fbttlebr", "frame": 16 } },
     // v0.9 V3·V5·V11: 정리 뒤 보상 자리에 상인이 선다(상인 창 — 6.19). 문 위 그림은 상인 그림 한 프레임(가져오기 전 코드 그림)

@@ -345,6 +345,19 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 _additive.Add(new GlowDraw(light, new RectI(0, 0, light.Width, light.Height), new RectF(c.X - half, c.Y - half, c.X + half, c.Y + half), BlinkGlow, BlinkGlowAlpha));
             }
         }
+        // 키 주문 시전(2026-11-15 사용자 결정 "강한 상위 마법일수록 모션이 크게"): 시전이 끝나 갈수록 몸 덧칠·둘레 빛이 차오르고,
+        // 둘레 빛의 최대 크기는 시전 시간(센 주문일수록 김)에 비례 — 원소 색(불 주황·번개 파랑·그 밖 보라)
+        else if (!hero.Dead && hero.SpellCast > 0f && hero.SpellCastTotal > 0f)
+        {
+            var (color, p, size) = CastGlow(hero);
+            _glows.Add(new GlowDraw(h.Pages[page], src, dest, color, 0.2f + 0.4f * p));
+            if (_lightTex is { } light)
+            {
+                var c = dest.Center;
+                var half = size * (0.45f + 0.55f * p);
+                _additive.Add(new GlowDraw(light, new RectI(0, 0, light.Width, light.Height), new RectF(c.X - half, c.Y - half, c.X + half, c.Y + half), color, 0.3f + 0.5f * p));
+            }
+        }
         else if (hero.HitFlashTime > 0f) _glows.Add(new GlowDraw(h.Pages[page], src, dest, Rgb.White, 0.8f));
         // 냉기 둔화(2026-11-14, 기획 9.3): 둔화 동안 몸에 하늘색 덧칠 + 둘레 빛(순간이동 덧칠과 같은 방식 — 붉은 옷 위에서도 보이게)
         else if (!hero.Dead && hero.ChillTime > 0f && f.World.Defs.Rules.Hero?.Chill is { } chill)
@@ -870,6 +883,12 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 f.ShortLights.Add(new PointLight(pos, 48f * (fx.Scale ?? 1f) * pl.RadiusMul, pl.Color, 1f));
         if (ArrivalPortal(f) is { } arrive && arrive.Fx.Effect.Def.Light is { } al)
             f.ShortLights.Add(new PointLight(arrive.Pos, 48f * arrive.Scale * al.RadiusMul, al.Color, arrive.Scale));
+        // 키 주문 시전 빛(2026-11-15): 주인공 자리에서 시전이 끝나 갈수록 커지는 점 빛 — 센 주문(긴 시전)일수록 크게
+        if (f.World.Hero is { Dead: false, SpellCast: > 0f, SpellCastTotal: > 0f } caster)
+        {
+            var (color, p, size) = CastGlow(caster);
+            f.ShortLights.Add(new PointLight(Vector2.Lerp(caster.PrevPos, caster.Pos, _alphaInterp), size * 2f * (0.4f + 0.6f * p), color, 0.5f + 0.6f * p, 40f));
+        }
         // 날아가는 투사체 빛(2026-11-13): 바닥 자리 위 light.height 에 뜬 점 빛 — 셰이더 빛이 3D 거리로 바닥·벽에 비춘다
         foreach (var p in f.World.Projectiles.Items)
         {
@@ -1130,7 +1149,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             }
         }
         // 잡은 대상 표시(2026-11-15 — 키로 쓰는 주문이 이 적에게): 발밑 아래 붉은 꺾쇠 둘
-        if (w.Enemies.Get(hero.TargetId) is { IsAlive: true } target && HasActiveSpell(hero))
+        if (w.Enemies.Get(hero.TargetId) is { IsAlive: true } target)   // 2026-11-15: 키 주문이 없어도 늘(대상 전환 안내와 함께 보이게)
         {
             var tp = Vector2.Lerp(target.PrevPos, target.Pos, _alphaInterp) - f.Camera;
             var r = MathF.Max(10f, target.Radius) + 4f;
@@ -1138,16 +1157,28 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _ui.Fill(new RectF(tp.X - r, tp.Y + 2, tp.X - r + 6, tp.Y + 4), c, 0.9f);
             _ui.Fill(new RectF(tp.X + r - 6, tp.Y + 2, tp.X + r, tp.Y + 4), c, 0.9f);
             _ui.Fill(new RectF(tp.X - 2, tp.Y + r * 0.5f + 2, tp.X + 2, tp.Y + r * 0.5f + 5), c, 0.9f);
+            // 대상 전환 키(2026-11-15 "콘솔 게임들처럼"): 바꿀 다른 적이 있으면 꺾쇠 오른쪽에 작은 S 키
+            if (Core.Sim.Weapons.TargetLockSystem.HasOtherTarget(w))
+                UI.Ui.Keycap(_ui, new RectF(tp.X + r + 4, tp.Y - 4, tp.X + r + 18, tp.Y + 10), UI.Hud.TargetKey, 0.9f);
         }
         DrawRewardOsd(f, art);
         DrawGateIcons(f, art);
         _ui.End();
     }
 
-    private static bool HasActiveSpell(Hero hero)
+    /// <summary>키 주문 시전 빛: 색(시전 그림 원소), 진행 0..1, 둘레 빛 최대 반폭(시전 0.15초 ≈ 36, 0.6초 이상 ≈ 90).</summary>
+    private static (Rgb Color, float Progress, float Size) CastGlow(Hero hero)
     {
-        for (var i = 0; i < WeaponSlots.SlotCount; i++) if (hero.Weapons[i].Def is { Active: true }) return true;
-        return false;
+        var def = hero.SpellCastSlot >= 0 ? hero.Weapons[hero.SpellCastSlot].Def : null;
+        var color = def?.CastClip switch
+        {
+            ClipKind.CastFire => new Rgb(255, 140, 60),
+            ClipKind.CastLightning => new Rgb(150, 190, 255),
+            _ => new Rgb(200, 160, 255),
+        };
+        var p = Math.Clamp(1f - hero.SpellCast / hero.SpellCastTotal, 0f, 1f);
+        var tier = Math.Clamp(hero.SpellCastTotal / 0.6f, 0f, 1f);
+        return (color, p, 24f + 66f * tier);
     }
 
     /// <summary>

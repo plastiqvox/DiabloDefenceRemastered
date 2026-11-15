@@ -536,8 +536,13 @@ public sealed record DevOptions
         }
         if (open is { } slots)
         {
-            if (Weapons.Count > slots.Weapons) Bad($"--weapons {Weapons.Count}개가 시작 액트(액트 {actNumber})의 열린 무기 칸 {slots.Weapons} 보다 많다");
-            if (Passives.Count > slots.Passives) Bad($"--passives {Passives.Count}개가 시작 액트(액트 {actNumber})의 열린 패시브 칸 {slots.Passives} 보다 많다");
+            // 2026-11-15 줄 단위: 키 주문 ≤ 액티브 줄, 자동 무기 + 패시브 ≤ 패시브 줄
+            var actives = Weapons.Count(w => defs.Weapons.TryGet(w.Id, out var d) && d.Active);
+            var autos = Weapons.Count - actives;
+            var activeCap = Math.Min(slots.Weapons, WeaponSlots.ActiveSlots);
+            if (actives > activeCap) Bad($"--weapons 키 주문 {actives}개가 시작 액트(액트 {actNumber})의 액티브 칸 {activeCap} 보다 많다");
+            if (autos + Passives.Count > slots.Passives)
+                Bad($"--weapons 자동 무기 {autos}개 + --passives {Passives.Count}개가 시작 액트(액트 {actNumber})의 패시브 칸 {slots.Passives} 보다 많다");
         }
         return errors;
     }

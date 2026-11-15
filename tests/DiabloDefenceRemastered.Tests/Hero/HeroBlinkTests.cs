@@ -91,6 +91,21 @@ public sealed class HeroBlinkTests
         Assert.True(t.World.Nav.Clearance(t.Hero.Pos) >= t.Hero.Radius);
     }
 
+    /// <summary>2026-11-15 사용자 결정 "텔레포트하면 벽 넘게": 얇은 벽 너머가 걸어서 닿는 같은 공간이면 넘어 끝까지(160), 막힌 주머니면 벽 앞에서 멈춘다.</summary>
+    [Fact]
+    public void ThinWall_PassesOver_UnlessSealedBeyond()
+    {
+        var t = World(nav: w => new ThinWallNav(w.Nav, w.MapSize.X * 0.5f + 60f, 24f, sealedBeyond: false));
+        var start = t.Hero.Pos;
+        PressAndRun(t, Right, 9);
+        Assert.Equal(start.X + 160f, t.Hero.Pos.X, 3);
+
+        var s = World(nav: w => new ThinWallNav(w.Nav, w.MapSize.X * 0.5f + 60f, 24f, sealedBeyond: true));
+        var start2 = s.Hero.Pos;
+        PressAndRun(s, Right, 9);
+        Assert.Equal(start2.X + 44f, s.Hero.Pos.X, 3);                // 벽 x = +60, 몸 반경 14 → 4px 마다 마지막 자리 +44
+    }
+
     [Fact]
     public void Under24px_DeniedKeepsCharge()
     {

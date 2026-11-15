@@ -88,6 +88,7 @@ public class RewardTests
         var t = Fresh();
         var w = t.World;
         w.Hero.WeaponSlotsOpen = 2;
+        w.Hero.PassiveSlotsOpen = 0;                                // 2026-11-15: 꽉 찬 줄도 새 카드가 나와(교체) — 줄 칸이 0 이어야 새 카드 0장
         CombatKit.SetWeapon(w, 0, CombatKit.Mm, 8);
         CombatKit.SetWeapon(w, 1, CombatKit.Fb, 8);
         Assert.False(w.Progression!.RewardAvailable(R(w, TestDefs.RewardTomeId)));
@@ -116,7 +117,7 @@ public class RewardTests
         var max = w.Hero.MaxHp;
         Pick(t, R(w, TestDefs.RewardChestId));
         Assert.Equal(max + 5, w.Hero.MaxHp);                        // 올릴 무기 없음 → 단련
-        Assert.Equal(2, w.Hero.Potions);
+        Assert.Equal((1, 1), (w.Hero.Potions, w.Hero.ManaPotions));   // 2026-11-15: 물약은 적게 가진 쪽 — 마나
     }
 
     /// <summary>v0.9.1(6.19 "물약 칸"): 물약 칸이 가득이면 상자의 물약은 빠진다 — 마시지 않는다(v0.8 은 넘치면 그 자리에서 마심). 회복 문·상인은 거르기가 <c>RewardDraw</c> 라 늘 참.</summary>
@@ -127,9 +128,10 @@ public class RewardTests
         var w = t.World;
         CombatKit.SetWeapon(w, 0, CombatKit.Mm, 3);                 // 올릴 무기가 있게(없으면 단련이 체력 +5)
         w.Hero.Potions = 2;
+        w.Hero.ManaPotions = 2;                                     // 2026-11-15: 마나 칸도 가득이어야 빠짐
         w.Hero.Hp = 60f;
         Pick(t, R(w, TestDefs.RewardChestId));
-        Assert.Equal(2, w.Hero.Potions);
+        Assert.Equal((2, 2), (w.Hero.Potions, w.Hero.ManaPotions));   // 둘 다 가득 → 빠짐
         Assert.Equal(60f, w.Hero.Hp);
         Assert.True(w.Progression!.RewardAvailable(R(w, TestDefs.RewardPotionId)));
         Assert.True(w.Progression.RewardAvailable(R(w, TestDefs.RewardSmithId)));
@@ -306,6 +308,7 @@ public class RewardTests
         var t = CombatKit.World(CombatKit.Defs(extraWeapons: [a, b]));
         var w = t.World;
         w.Hero.WeaponSlotsOpen = 5;
+        w.Hero.PassiveSlotsOpen = 5;                                // 시험 무기는 자동 무기 — 패시브 줄에 든다(2026-11-15)
         new Core.Sim.Heroes.HeroRunSetup().Apply(w, new RunOptions
         {
             Weapons = [new(CombatKit.Mm, 1), new(CombatKit.Fb, 1), new(CombatKit.Orbit, 1), new("t_w4", 1), new("t_w5", 1)],
@@ -322,14 +325,33 @@ public class RewardTests
         }));
     }
 
+    /// <summary>
+    /// 2026-11-15 사용자 결정 "꽉 차면 교체": 줄이 꽉 차도 새 무기 카드가 나오고, 고르면 그 줄의 칸 하나를 버리고 받는다 —
+    /// 교체 칸을 주면 그 칸, 안 주면 그 줄에서 레벨이 가장 낮은 칸. 줄 칸이 0 이면 새 카드가 없다.
+    /// </summary>
     [Fact]
-    public void LevelUp_NewWeaponOnlyInOpenSlots()
+    public void RowFull_NewWeaponStillOffered_ChoosingReplaces()
     {
         var t = CombatKit.World();
         var w = t.World;
-        w.Hero.WeaponSlotsOpen = 1;                                 // 시작 무기 하나로 꽉 참
-        ((ProgressionService)w.Progression!).AddXp(5);
-        Assert.DoesNotContain(w.Progression.Offer().Cards, c => c.Kind == CardKind.NewWeapon);
+        w.Hero.PassiveSlotsOpen = 1;                                // 시작 무기(자동) 하나로 패시브 줄이 꽉 참
+        var p = (ProgressionService)w.Progression!;
+        p.AddXp(5);
+        var offer = p.Offer();
+        var i = offer.Cards.ToList().FindIndex(c => c.Kind == CardKind.NewWeapon);
+        Assert.True(i >= 0);
+        var card = offer.Cards[i];
+        var options = p.ReplaceOptions(card);
+        var only = Assert.Single(options);
+        Assert.Equal(new ReplaceTarget(false, 0), only.Target);
+        Assert.Equal(CombatKit.Mm, w.Hero.Weapons[0].Def!.Id);
+        p.Choose(i);
+        Assert.Equal(card.Id, w.Hero.Weapons[0].Def!.Id);           // 버린 자리에 들어감
+        Assert.Equal(-1, Core.Sim.Progression.Build.WeaponSlotOf(w.Hero, CombatKit.Mm));
+
+        w.Hero.PassiveSlotsOpen = 0;                                // 줄 칸 0 → 새 카드 없음
+        p.AddXp(50);
+        Assert.DoesNotContain(p.Offer().Cards, c => c.Kind is CardKind.NewWeapon or CardKind.NewPassive);
     }
 
     // ── RoomCleared ──────────────────────────────────────────────

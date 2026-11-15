@@ -23,6 +23,13 @@ public sealed class LevelUpOverlay(GameFlow flow, World world, bool reward) : IS
     private int _focus;
     private bool _signaled;
     private bool _done;
+    // 교체 단계(2026-11-15 사용자 결정 "꽉 차면 교체"): 고른 카드의 줄이 꽉 찼으면 그 줄의 칸 중 버릴 것을 고른다. −1 = 카드 고르는 중
+    private int _pending = -1;
+    private IReadOnlyList<ReplaceOption> _replace = [];
+
+    /// <summary>교체 칸을 고르는 중(카드 <see cref="PendingCard"/> 를 받으려고).</summary>
+    public bool Replacing => _pending >= 0;
+    public LevelUpCard? PendingCard => _pending >= 0 ? _offer.Cards[_pending] : null;
 
     public bool PausesBelow => true;
     public bool DrawsBelow => true;
@@ -56,6 +63,11 @@ public sealed class LevelUpOverlay(GameFlow flow, World world, bool reward) : IS
             flow.Signal(reward ? "reward" : "levelup");
         }
         if (Age < LockTicks) return;
+        if (Replacing)
+        {
+            ReplaceTick(input);
+            return;
+        }
 
         var n = _offer.Cards.Count;
         if (n > 0)
@@ -81,16 +93,57 @@ public sealed class LevelUpOverlay(GameFlow flow, World world, bool reward) : IS
     {
         if (_done || Age < LockTicks || !bot.Ready(this)) return;
         var pick = bot.PickCard(_offer);
-        if (pick >= 0 && pick < _offer.Cards.Count) Choose(pick);
+        if (pick >= 0 && pick < _offer.Cards.Count) Choose(pick, auto: true);   // 자동 조작은 교체 창 없이 — 그 줄에서 레벨이 가장 낮은 칸(Build.DefaultReplace)
         else Skip();
     }
 
-    /// <summary>카드 하나 고르기(창을 닫는다 — 대기가 더 남았으면 <c>PlayScene</c> 이 다음 앱 틱에 다시 연다).</summary>
-    public void Choose(int index)
+    /// <summary>
+    /// 카드 하나 고르기(창을 닫는다 — 대기가 더 남았으면 <c>PlayScene</c> 이 다음 앱 틱에 다시 연다).
+    /// 보상 창에서 그 카드의 줄이 꽉 찼으면 닫지 않고 교체 단계로(<paramref name="auto"/> 면 기본 교체로 바로).
+    /// </summary>
+    public void Choose(int index, bool auto = false)
     {
         if (_done) return;
+        if (reward && !auto && (uint)index < (uint)_offer.Cards.Count && _progression.ReplaceOptions(_offer.Cards[index]) is { Count: > 0 } options)
+        {
+            _pending = index;
+            _replace = options;
+            _focus = 0;
+            flow.App.Audio?.PlayUi("menu_select");
+            return;
+        }
         if (reward) _progression.ChooseReward(index);
         else _progression.Choose(index);
+        Close();
+    }
+
+    /// <summary>교체 단계 입력: 1~4·방향키+Enter·클릭 = 그 칸을 버리고 받기, Esc·X = 카드 고르기로 돌아감.</summary>
+    private void ReplaceTick(InputFrame input)
+    {
+        var n = _replace.Count;
+        var before = _focus;
+        if (input.IsPressed(UiButtons.Left) || input.IsPressed(UiButtons.Up)) _focus = (_focus + n - 1) % n;
+        if (input.IsPressed(UiButtons.Right) || input.IsPressed(UiButtons.Down)) _focus = (_focus + 1) % n;
+        var hovered = flow.MouseVirtual(input) is { } m ? CardAt(m, n) : -1;
+        if (hovered >= 0) _focus = hovered;
+        if (_focus != before) flow.App.Audio?.PlayUi("menu_move");
+        if (input.IsPressed(UiButtons.Cancel) || input.IsPressed(UiButtons.Skip))
+        {
+            _focus = _pending;
+            _pending = -1;
+            _replace = [];
+            flow.App.Audio?.PlayUi("menu_move");
+            return;
+        }
+        var pick = -1;
+        if (input.IsPressed(UiButtons.Choice1)) pick = 0;
+        else if (input.IsPressed(UiButtons.Choice2)) pick = 1;
+        else if (input.IsPressed(UiButtons.Choice3)) pick = 2;
+        else if (input.IsPressed(UiButtons.Choice4)) pick = 3;
+        else if (input.IsPressed(UiButtons.Confirm)) pick = _focus;
+        else if (input.IsPressed(UiButtons.Click) && hovered >= 0) pick = hovered;
+        if (pick < 0 || pick >= n || _done) return;
+        _progression.ChooseReward(_pending, _replace[pick].Target);
         Close();
     }
 
@@ -147,6 +200,12 @@ public sealed class LevelUpOverlay(GameFlow flow, World world, bool reward) : IS
         if (flow.Canvas is not { } c) return;
         c.Begin(rc);
         Ui.Dim(c);
+        if (Replacing)
+        {
+            DrawReplace(c);
+            c.End();
+            return;
+        }
         Ui.Centered(c, RunText.OfferTitle(_offer.Source), Theme.Width / 2, 110, Theme.TitleText, Theme.Gold);
         var rise = Math.Clamp(Age / (float)RiseTicks, 0f, 1f);
         var n = _offer.Cards.Count;
@@ -176,5 +235,36 @@ public sealed class LevelUpOverlay(GameFlow flow, World world, bool reward) : IS
         Ui.Centered(c, $"[R] 재추첨 ({_offer.RerollsLeft})", Theme.Width / 2 - 140, bottom, Theme.BodyText, _offer.RerollsLeft > 0 ? Theme.Text : Theme.Grey);
         Ui.Centered(c, RunText.SkipLine(SkipHeal), Theme.Width / 2 + 140, bottom, Theme.BodyText, Theme.Text);
         c.End();
+    }
+
+    /// <summary>교체 단계: 위에 새로 받을 카드(작게), 가운데 그 줄의 지금 칸들(버릴 것을 고름), 아래 돌아가기 안내.</summary>
+    private void DrawReplace(Rendering.UiCanvas c)
+    {
+        var card = _offer.Cards[_pending];
+        var row = card.Kind == CardKind.NewWeapon && world.Defs.Weapons.TryGet(card.Id, out var wd) && wd.Active ? "액티브" : "패시브";
+        Ui.Centered(c, $"{row} 칸이 꽉 찼다 — 버릴 것을 고르라", Theme.Width / 2, 80, Theme.TitleText, Theme.Gold);
+        // 새로 받을 것
+        var newBox = new RectF(Theme.Width / 2 - 130, 124, Theme.Width / 2 + 130, 176);
+        Ui.Panel(c, newBox);
+        Ui.Outline(c, newBox, Theme.Gold);
+        Ui.Icon(c, world.Defs, card.Icon, new RectF(newBox.X0 + 8, newBox.Y0 + 6, newBox.X0 + 48, newBox.Y0 + 46));
+        c.Text("새로 받음", new Vector2(newBox.X0 + 58, newBox.Y0 + 6), Theme.SmallText, Theme.TextDim);
+        c.Text(card.Name, new Vector2(newBox.X0 + 58, newBox.Y0 + 22), Theme.BodyText, Theme.Text);
+        // 버릴 후보
+        var n = _replace.Count;
+        for (var i = 0; i < n; i++)
+        {
+            var o = _replace[i];
+            var r = CardRect(i, n);
+            r = new RectF(r.X0, r.Y0 + 40, r.X1, r.Y0 + 40 + 96);
+            Ui.Panel(c, r);
+            c.Fill(new RectF(r.X0, r.Y0, r.X1, r.Y0 + 6), o.Target.Passive ? Theme.PassiveBand : Theme.WeaponBand);
+            if (i == _focus) Ui.Outline(c, r, Theme.Red);
+            Ui.Icon(c, world.Defs, o.Icon, new RectF(r.X0 + 10, r.Y0 + 14, r.X0 + 58, r.Y0 + 62));
+            c.Text($"[{i + 1}] {o.Name}", new Vector2(r.X0 + 66, r.Y0 + 16), Theme.BodyText, Theme.Text);
+            c.Text($"Lv {o.Level}", new Vector2(r.X0 + 66, r.Y0 + 38), Theme.SmallText, Theme.TextDim);
+            if (i == _focus) c.Text("버림", new Vector2(r.X0 + 12, r.Y0 + 70), Theme.SmallText, Theme.Red);
+        }
+        Ui.Centered(c, "[Esc] 카드 고르기로 돌아가기", Theme.Width / 2, Theme.Height / 2 + 150, Theme.BodyText, Theme.Text);
     }
 }

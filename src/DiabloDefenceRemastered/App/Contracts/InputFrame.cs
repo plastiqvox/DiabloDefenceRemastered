@@ -25,8 +25,10 @@ public enum UiButtons : uint
     Drink = 1 << 15,      // Q — 물약 마시기(v0.9.1 V9, 기획 3절). 판 명령 CommandButtons.Drink 로 간다(단계 2 wp6 — WP1h 요청)
     Blink = 1 << 16,      // Space — 순간이동(보스 묶음 B, 6.20 ⑳). Confirm 과 함께 눌림 — 창이 열려 있으면 창 고르기, 판에서만 CommandButtons.Blink 로 간다
     Console = 1 << 17,    // ` — 치트 콘솔(2026-11-15 임시, 퀘이크처럼)
-    Choice4 = 1 << 18,    // 4 — 판에서는 주문 칸 4(2026-11-15)
-    TargetNext = 1 << 19, // E — 잡은 대상 바꾸기(2026-11-15)
+    Choice4 = 1 << 18,    // 4 — 창에서 넷째 고르기(교체 창 — 2026-11-15. 판의 주문 칸은 QWER 로 옮김)
+    TargetNext = 1 << 19, // F — 잡은 대상 바꾸기(2026-11-15, E → S → F)
+    DrinkMana = 1 << 20,  // S — 마나 물약(2026-11-15, 없으면 회복 물약). 판 명령 CommandButtons.DrinkMana
+    DrinkRejuv = 1 << 21, // D — 회복 물약(2026-11-15). 판 명령 CommandButtons.DrinkRejuv
 }
 
 /// <summary>
@@ -49,6 +51,12 @@ public sealed class InputFrame
 
     public bool IsPressed(UiButtons button) => (Pressed & button) != 0;
 
+    /// <summary>
+    /// 누르고 있는 주문 키(비트 0..3 = Q·W·E·R → 액티브 칸 1~4, 2026-11-15 사용자 결정 "방향키 이동, QWER 주문"). 이동처럼 누르는 동안 계속 —
+    /// 쿨·시전 중에 눌러 둬도 되는 대로 시전한다.
+    /// </summary>
+    public int SpellsHeld { get; set; }
+
     /// <summary>이번 프레임에 새로 친 글자(영문 소문자·숫자·띄어쓰기 — 치트 콘솔용). 한 번만 일어나는 값이라 <see cref="ClearPressed"/> 가 같이 비운다.</summary>
     public string Typed { get; set; } = "";
 
@@ -65,6 +73,7 @@ public sealed class InputFrame
         MouseInWindow = false;
         MouseDown = false;
         Pressed = UiButtons.None;
+        SpellsHeld = 0;
         Typed = "";
     }
 }

@@ -30,16 +30,18 @@ public sealed class InputMap
     }
 
     /// <summary>
-    /// 키 상태 둘(이번·앞)과 마우스로 프레임 하나를 만든다. 이동은 WASD·방향키(8방향, 대각선 정규화), 반대 키를 같이 누르면 그 축은 0.
+    /// 키 상태 둘(이번·앞)과 마우스로 프레임 하나를 만든다. 이동은 방향키(8방향, 대각선 정규화), 반대 키를 같이 누르면 그 축은 0.
+    /// <para>2026-11-15 사용자 결정 "방향키로 이동하고 QWER ASDF 로 스킬": WASD 이동을 없애고 Q W E R = 액티브 칸 1~4(누르고 있는 동안 — <see cref="InputFrame.SpellsHeld"/>),
+    /// A 체력·S 마나·D 회복 물약(사용자 결정 "ASD 로 포션 단축키"), F 대상 바꾸기("다른 콘솔 게임처럼" — 처음엔 E, 그다음 S), 순간이동은 Space 만.</para>
     /// </summary>
     public static void Map(InputFrame frame, KeyboardState keys, KeyboardState prev, bool leftDown, bool prevLeftDown, Point mouse, Point windowSize)
     {
         var x = 0f;
         var y = 0f;
-        if (keys.IsKeyDown(Keys.A) || keys.IsKeyDown(Keys.Left)) x -= 1f;
-        if (keys.IsKeyDown(Keys.D) || keys.IsKeyDown(Keys.Right)) x += 1f;
-        if (keys.IsKeyDown(Keys.W) || keys.IsKeyDown(Keys.Up)) y -= 1f;
-        if (keys.IsKeyDown(Keys.S) || keys.IsKeyDown(Keys.Down)) y += 1f;
+        if (keys.IsKeyDown(Keys.Left)) x -= 1f;
+        if (keys.IsKeyDown(Keys.Right)) x += 1f;
+        if (keys.IsKeyDown(Keys.Up)) y -= 1f;
+        if (keys.IsKeyDown(Keys.Down)) y += 1f;
         var move = new Vector2(x, y);
         frame.Move = move.LengthSquared() > 1f ? Vector2.Normalize(move) : move;
 
@@ -49,14 +51,14 @@ public sealed class InputMap
 
         var pressed = UiButtons.None;
         bool Hit(Keys k) => keys.IsKeyDown(k) && !prev.IsKeyDown(k);
-        if (Hit(Keys.W) || Hit(Keys.Up)) pressed |= UiButtons.Up;
-        if (Hit(Keys.S) || Hit(Keys.Down)) pressed |= UiButtons.Down;
-        if (Hit(Keys.A) || Hit(Keys.Left)) pressed |= UiButtons.Left;
-        if (Hit(Keys.D) || Hit(Keys.Right)) pressed |= UiButtons.Right;
+        if (Hit(Keys.Up)) pressed |= UiButtons.Up;
+        if (Hit(Keys.Down)) pressed |= UiButtons.Down;
+        if (Hit(Keys.Left)) pressed |= UiButtons.Left;
+        if (Hit(Keys.Right)) pressed |= UiButtons.Right;
         var alt = keys.IsKeyDown(Keys.LeftAlt) || keys.IsKeyDown(Keys.RightAlt);
         if (Hit(Keys.Enter) && alt) pressed |= UiButtons.Fullscreen;
         else if (Hit(Keys.Enter) || Hit(Keys.Space)) pressed |= UiButtons.Confirm;
-        if (Hit(Keys.Space)) pressed |= UiButtons.Blink;   // 보스 묶음 B(6.20 ⑳): Space 는 Confirm 과 Blink 둘 다(Enter 는 Confirm 만) — 창이면 창이, 판이면 순간이동이 받는다
+        if (Hit(Keys.Space)) pressed |= UiButtons.Blink;   // 보스 묶음 B(6.20 ⑳): Space 는 Confirm 과 Blink 둘 다(Enter 는 Confirm 만) — 창이면 창이, 판이면 순간이동이 받는다(2026-11-15 잠깐 D 도 — 다시 Space 만)
         if (Hit(Keys.F11)) pressed |= UiButtons.Fullscreen;
         if (Hit(Keys.Escape)) pressed |= UiButtons.Pause | UiButtons.Cancel;
         if (Hit(Keys.P)) pressed |= UiButtons.Pause;
@@ -64,12 +66,20 @@ public sealed class InputMap
         if (Hit(Keys.D1) || Hit(Keys.NumPad1)) pressed |= UiButtons.Choice1;
         if (Hit(Keys.D2) || Hit(Keys.NumPad2)) pressed |= UiButtons.Choice2;
         if (Hit(Keys.D3) || Hit(Keys.NumPad3)) pressed |= UiButtons.Choice3;
-        if (Hit(Keys.D4) || Hit(Keys.NumPad4)) pressed |= UiButtons.Choice4;   // 주문 칸 4(2026-11-15)
-        if (Hit(Keys.E)) pressed |= UiButtons.TargetNext;                        // 대상 바꾸기(2026-11-15)
-        if (Hit(Keys.R)) pressed |= UiButtons.Reroll;
+        if (Hit(Keys.D4) || Hit(Keys.NumPad4)) pressed |= UiButtons.Choice4;   // 교체 창 넷째 칸
+        if (Hit(Keys.F)) pressed |= UiButtons.TargetNext;                        // 대상 바꾸기(2026-11-15 — F)
+        if (Hit(Keys.R)) pressed |= UiButtons.Reroll;                            // 창에서만 — 판에서 R 은 주문 칸 4(SpellsHeld)
         if (Hit(Keys.X)) pressed |= UiButtons.Skip;
         if (Hit(Keys.Tab)) pressed |= UiButtons.Minimap;
-        if (Hit(Keys.Q)) pressed |= UiButtons.Drink;
+        if (Hit(Keys.A)) pressed |= UiButtons.Drink;
+        if (Hit(Keys.S)) pressed |= UiButtons.DrinkMana;
+        if (Hit(Keys.D)) pressed |= UiButtons.DrinkRejuv;
+        var held = 0;
+        if (keys.IsKeyDown(Keys.Q)) held |= 1;
+        if (keys.IsKeyDown(Keys.W)) held |= 2;
+        if (keys.IsKeyDown(Keys.E)) held |= 4;
+        if (keys.IsKeyDown(Keys.R)) held |= 8;
+        frame.SpellsHeld = held;
         if (Hit(Keys.OemTilde)) pressed |= UiButtons.Console;   // 치트 콘솔(2026-11-15 임시)
         if (leftDown && !prevLeftDown && frame.MouseInWindow) pressed |= UiButtons.Click;
         frame.Pressed = pressed;

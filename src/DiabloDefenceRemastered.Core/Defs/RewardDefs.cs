@@ -70,8 +70,13 @@ public sealed record RewardSkipDef
 public sealed record RewardBundleDef
 {
     public int WeaponLevels { get; init; } = 1;
-    /// <summary>체력 물약 수(v0.9.1 — 물약 칸, 6.19). 칸이 가득이면 넘는 만큼은 빠진다(마시지 않는다).</summary>
+    /// <summary>
+    /// 물약 수(v0.9.1 — 물약 칸, 6.19). 칸이 가득이면 넘는 만큼은 빠진다(마시지 않는다).
+    /// 2026-11-15 마나 물약: 한 병마다 체력·마나 물약 중 적게 가진 쪽(같으면 체력, 그쪽이 가득이면 다른 쪽) — <see cref="RejuvChance"/> 확률로 대신 회복 물약.
+    /// </summary>
     public int Potions { get; init; }
+    /// <summary>물약 한 병이 회복 물약이 될 확률(2026-11-15, 상자 0.1 — 회복 칸이 가득이면 그냥 체력·마나).</summary>
+    public float RejuvChance { get; init; }
     /// <summary>[최소, 최대] × 액트 <c>gold_scale</c>. null 이면 금화 없음.</summary>
     public int[]? Gold { get; init; }
 }

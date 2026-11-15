@@ -8,7 +8,7 @@
                "exits": { "three_chance": 0.4 },
                "area_scale": { "reference": "cathedral_arena", "min": 0.6, "max": 1.0 },
                "reward_spot": { "distance": 100, "spacing": 40, "clearance": 30 }, "fallback_reward": "reward_chest",
-               "stairs": { "weapon_slots": 1, "passive_slots": 1 },
+               "stairs": { "weapon_slots": 0, "passive_slots": 0 },   // 2026-11-15 사용자 결정 "액티브 4, 패시브 4 만" — 액트가 올라도 칸을 늘리지 않음(꽉 차면 교체)
                "autoplay_door_skip": 20,
                // 문 보상 뽑기(v0.9 — 설계서 6.19, 기획 11.4·11.7 첫 값): 회복 문 빠짐 75%·보장 40%·저체력 50% 미만이면 가중 30, 상인 = 액트 1 3번 방 문부터·액트마다 2번·보장 액트 1 4번·액트 2 5번 방 문
                // heal_amount: 회복 문이 채우는 양 = 최대 체력 × 0.5(2026-11-12 사용자 결정 — 전부가 아니라 일부)

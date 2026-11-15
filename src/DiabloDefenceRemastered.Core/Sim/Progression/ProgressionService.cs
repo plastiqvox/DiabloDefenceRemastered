@@ -170,10 +170,10 @@ public sealed class ProgressionService(World world) : IProgression
         var count = world.Defs.Rules.LevelUp?.Cards ?? 3;
         var pool = RewardPool(pending.Reward);
         var picked = Build.Draw(world.Rng.LevelUp, pool, count);
-        // 2026-11-15: 레벨업이 능력치 카드라 무기는 마법서에서만 — 무기가 하나뿐이면 새 무기 카드 하나를 보장(예전 레벨업 2·3 보장의 몫)
-        if (pending.Reward.Kind == RewardKind.WeaponCards && WeaponCount(world.Hero) <= 1 && !picked.Exists(c => c.Kind == CardKind.NewWeapon))
+        // 2026-11-15: 레벨업이 능력치 카드라 무기는 마법서에서만 — 키 주문(액티브 줄)이 비었으면 새 키 주문 카드 하나를 보장(예전 레벨업 2·3 보장의 몫)
+        if (pending.Reward.Kind == RewardKind.WeaponCards && Build.ActiveCount(world.Hero) == 0 && !picked.Exists(IsNewActive))
         {
-            var fresh = pool.FindAll(c => c.Kind == CardKind.NewWeapon);
+            var fresh = pool.FindAll(IsNewActive);
             if (fresh.Count > 0)
             {
                 var one = Build.Draw(world.Rng.LevelUp, fresh, 1)[0];
@@ -187,12 +187,7 @@ public sealed class ProgressionService(World world) : IProgression
         return new LevelUpOffer(S.Level, cards, S.RerollsLeft, pending.Source, pending.Reward);   // v0.9: 창이 건너뛰기 문구·성소 카드 둘째 줄에 씀
     }
 
-    private static int WeaponCount(Hero hero)
-    {
-        var n = 0;
-        for (var i = 0; i < WeaponSlots.SlotCount; i++) if (hero.Weapons[i].Def is not null) n++;
-        return n;
-    }
+    private bool IsNewActive(Candidate c) => c.Kind == CardKind.NewWeapon && world.Defs.Weapons.TryGet(c.Id, out var w) && w.Active;
 
     /// <summary>보상 창 후보: 마법서 = 무기·패시브 카드(<c>cards</c> 가중 — 2026-11-15 패시브 더함), 매혹의 성소 = <c>pick_max_level</c> 이하 진화 아닌 가진 무기.</summary>
     private List<Candidate> RewardPool(RewardDef reward)
@@ -212,13 +207,28 @@ public sealed class ProgressionService(World world) : IProgression
         return pool;
     }
 
-    public void ChooseReward(int index)
+    public void ChooseReward(int index) => ChooseReward(index, null);
+
+    public IReadOnlyList<ReplaceOption> ReplaceOptions(LevelUpCard card)
+    {
+        if (!Build.NeedsReplace(world, card)) return [];
+        var hero = world.Hero;
+        var list = new List<ReplaceOption>();
+        foreach (var t in Build.ReplaceTargets(world, card))
+        {
+            if (t.Passive && hero.Passives[t.Slot].Def is { } p) list.Add(new ReplaceOption(t, p.Name, p.Icon, hero.Passives[t.Slot].Level));
+            else if (!t.Passive && hero.Weapons[t.Slot].Def is { } w) list.Add(new ReplaceOption(t, w.Name, w.Icon, hero.Weapons[t.Slot].Level));
+        }
+        return list;
+    }
+
+    public void ChooseReward(int index, ReplaceTarget? replace)
     {
         var offer = RewardOffer();
         if ((uint)index >= (uint)offer.Cards.Count) throw new ArgumentOutOfRangeException(nameof(index));
         var pending = S.Rewards[0];
         var levels = pending.Reward.Shrine?.PickWeapon is > 0 and var n ? n : 1;
-        Build.Apply(world, offer.Cards[index], levels);
+        Build.Apply(world, offer.Cards[index], levels, replace);
         EndReward();
     }
 
@@ -294,7 +304,7 @@ public sealed class ProgressionService(World world) : IProgression
                 var (slot, gold) = source is { RewardStage: RewardPickupStage.Dropped } dropped ? (dropped.RewardChosen, dropped.Value) : RollBundle(reward);
                 if (slot >= 0 && Build.Upgradable(world.Hero.Weapons[slot])) Build.AddWeaponLevels(world, slot, bundle.WeaponLevels);
                 else Build.Temper(world);
-                if (bundle.Potions > 0) HeroPotions.Add(world, bundle.Potions);   // v0.9.1: 물약 칸(가득이면 빠짐)
+                if (bundle.Potions > 0) HeroPotions.AddLacking(world, bundle.Potions, bundle.RejuvChance);   // 2026-11-15: 체력·마나 중 적은 쪽(가끔 회복 물약), 가득이면 빠짐
                 Wallet.Earn(world, gold);                                         // v0.9: 지갑과 얻은 금화 둘 다
                 break;
             }

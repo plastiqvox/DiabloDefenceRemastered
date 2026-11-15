@@ -253,7 +253,7 @@ public sealed class RunSession
             var merchant = merchantRef.IsBound ? merchantRef.Def : _defs.Merchants.Get(merchantRef.Id);
             var hero = world.Hero;
             room.Shop = ShopStock.Create(merchant, act.ActNumber, plan.Number, Run.Seed, _defs,
-                                         new ShopPotions(hero.Potions, hero.PotionSlotsLevel, hero.PotionSpeedLevel));
+                                         new ShopPotions(hero.Potions, hero.PotionSlotsLevel, hero.PotionSpeedLevel, hero.ManaPotions));
             Run.MerchantRoomsThisAct++;
             Run.LastRoomWasMerchant = true;
             Run.MeetMerchant(merchant.Id);

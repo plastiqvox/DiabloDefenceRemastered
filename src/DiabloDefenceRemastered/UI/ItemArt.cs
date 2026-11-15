@@ -30,13 +30,19 @@ public static class ItemArt
     }
 
     /// <summary>체력 물약 그림(없으면 코드 물약 — 둥근 병 + 목).</summary>
-    public static void Potion(UiCanvas c, AppServices app, RectF box, float alpha)
+    public static void Potion(UiCanvas c, AppServices app, RectF box, float alpha) => Potion(c, app, PotionSprite, Theme.Red, box, alpha);
+
+    /// <summary>마나·회복 물약 인벤토리 그림(2026-11-15 — 원작 objcurs 51 파란 병·28 붉은·파란 줄무늬 병).</summary>
+    public const string ManaPotionSprite = "inv_potion_mana", RejuvPotionSprite = "inv_potion_rejuv";
+
+    /// <summary>물약 그림 <paramref name="sprite"/>(없으면 코드 물약 — 둥근 병 + 목, 액체 <paramref name="liquid"/>).</summary>
+    public static void Potion(UiCanvas c, AppServices app, string sprite, Rgb liquid, RectF box, float alpha)
     {
-        if (FitSprite(c, app, PotionSprite, 1, box, Rgb.White, alpha)) return;
+        if (FitSprite(c, app, sprite, 1, box, Rgb.White, alpha)) return;
         var center = box.Center;
         var r = MathF.Min(box.Width, box.Height) * 0.3f;
         c.Fill(new RectF(center.X - r * 0.3f, center.Y - r * 1.6f, center.X + r * 0.3f, center.Y - r * 0.6f), new Rgb(160, 140, 120), alpha);
-        c.Disc(center + new Vector2(0f, r * 0.3f), r, Theme.Red, alpha);
+        c.Disc(center + new Vector2(0f, r * 0.3f), r, liquid, alpha);
     }
 
     /// <summary>금화 아이콘(원작 exe <c>GoldIcon</c>, 없으면 금색 동그라미).</summary>

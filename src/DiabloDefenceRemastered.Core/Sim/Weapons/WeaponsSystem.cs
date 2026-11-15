@@ -98,14 +98,51 @@ public sealed class WeaponsSystem : ISimSystem
     private static void CastActive(World world, Hero hero, int i, ref WeaponSlot slot, WeaponDef def, IFirePattern pattern, in WeaponStats stats)
     {
         if (slot.Cooldown > 0f && !float.IsPositiveInfinity(slot.Cooldown)) slot.Cooldown = MathF.Max(0f, slot.Cooldown - World.Dt);
+        // 시전 중인 칸(2026-11-15 CastTime): 끝나는 틱에 쏜다
+        if (hero.SpellCastSlot == i)
+        {
+            hero.SpellCast -= World.Dt;
+            if (hero.SpellCast > 1e-5f) return;
+            hero.SpellCast = 0f;
+            hero.SpellCastSlot = -1;
+            Release(world, hero, i, ref slot, def, pattern, stats);
+            return;
+        }
         var key = SpellIndex(hero, i);
         if (key < 0 || (world.Command.Buttons & SpellButtons[key]) == 0) return;
-        if (!CanCast(hero, slot)) return;
-        slot.Pattern.Counter = 0;
-        if (!pattern.Fire(world, i, ref slot, stats)) return;
+        // 다른 주문 시전·순간이동 시전 중에는 새로 시작하지 않는다
+        if (hero.SpellCastSlot >= 0 || hero.BlinkCast > 0f || !CanCast(hero, slot)) return;
+        // 누른 틱에 마나·쿨을 낸다(시전 중 다시 누르기·다른 칸과 겹치기 방지)
         hero.Mana -= def.ManaCost;
         hero.ManaIdle = 0f;
         slot.Cooldown = stats.HasCooldown ? stats.Cooldown : 0f;
+        if (def.CastTime <= 0f)
+        {
+            Release(world, hero, i, ref slot, def, pattern, stats);
+            return;
+        }
+        hero.SpellCast = hero.SpellCastTotal = def.CastTime;
+        hero.SpellCastSlot = i;
+        hero.Anim.Play(def.CastClip, loop: false);
+    }
+
+    /// <summary>시전이 끝나 쏜다. 쏠 대상이 없어 못 쏘면(유도형 등) 낸 마나·쿨을 돌려준다.</summary>
+    private static void Release(World world, Hero hero, int i, ref WeaponSlot slot, WeaponDef def, IFirePattern pattern, in WeaponStats stats)
+    {
+        slot.Pattern.Counter = 0;
+        if (!pattern.Fire(world, i, ref slot, stats))
+        {
+            hero.Mana = MathF.Min(MathF.Max(0f, hero.Stats[StatKey.MaxMana]), hero.Mana + def.ManaCost);
+            slot.Cooldown = 0f;
+            return;
+        }
         Fired(world, hero, def);
+    }
+
+    /// <summary>시전을 끊는다(순간이동 — 2026-11-15). 낸 마나·쿨은 돌려주지 않는다.</summary>
+    public static void CancelCast(Hero hero)
+    {
+        hero.SpellCast = 0f;
+        hero.SpellCastSlot = -1;
     }
 }

@@ -129,4 +129,60 @@ public class PotionDrinkTests
         Assert.False(w.Hero.Heal.Active);
         Assert.True(w.Hero.Hp > 90f);
     }
+
+    /// <summary>
+    /// 2026-11-15 마나·회복 물약: <c>DrinkMana</c>(F) = 마나 물약 한 병 → 최대 마나 × mana_pct 를 체력 물약과 같은 시간에. 해당 물약이 없으면 회복 물약이 대신(체력·마나 둘 다).
+    /// 둘 다 없으면 못 함.
+    /// </summary>
+    [Fact]
+    public void ManaPotion_AndRejuvFallback_BothKeys()
+    {
+        var t = World(10f, 0);
+        var w = t.World;
+        w.Combat.Mods[(int)StatKey.MaxMana] = 100f;
+        Core.Sim.Heroes.HeroStats.Recompute(w);
+        w.Hero.Mana = 10f;
+        w.Hero.ManaPotions = 1;
+        w.Hero.RejuvPotions = 1;
+        var drinkMana = new PlayerCommand(Vector2.Zero, CommandButtons.DrinkMana);
+
+        t.AppTick(drinkMana);                                                            // 마나 물약
+        Assert.Equal((0, 1), (w.Hero.ManaPotions, w.Hero.RejuvPotions));
+        Assert.True(w.Hero.ManaHeal.Active);
+        for (var i = 0; i < 200; i++) t.AppTick();
+        Assert.True(w.Hero.Mana >= 10f + 60f - 1e-3f);                                   // 0.6 × 100
+
+        t.AppTick(Drink);                                                                // 체력 물약 0 → 회복 물약이 대신
+        Assert.Equal(0, w.Hero.RejuvPotions);
+        Assert.True(w.Hero.Heal.Active);
+        Assert.True(w.Hero.ManaHeal.Active);                                             // 마나도 가득이 아니면 같이
+
+        for (var i = 0; i < 200; i++) t.AppTick();
+        w.Hero.Mana = 5f;
+        t.AppTick(drinkMana);                                                            // 둘 다 없음 → 못 함
+        Assert.False(w.Hero.ManaHeal.Active);
+        Assert.NotEmpty(ShopKit.Cues(w, CueKind.PotionDenied));
+    }
+
+    /// <summary>2026-11-15 보물 상자 물약: 체력·마나 중 적게 가진 쪽(같으면 체력, 가득이면 다른 쪽, 둘 다 가득이면 빠짐), 확률로 회복 물약(회복 칸이 가득이면 아님).</summary>
+    [Fact]
+    public void BundlePotion_GivesLackingKind_RejuvByChance()
+    {
+        var w = World(50f, 0).World;
+        Core.Sim.Heroes.HeroPotions.AddLacking(w, 1, 0f);
+        Assert.Equal((1, 0), (w.Hero.Potions, w.Hero.ManaPotions));                     // 같음(0·0) → 체력
+        Core.Sim.Heroes.HeroPotions.AddLacking(w, 1, 0f);
+        Assert.Equal((1, 1), (w.Hero.Potions, w.Hero.ManaPotions));                     // 마나가 적음 → 마나
+        w.Hero.Potions = 1;
+        w.Hero.ManaPotions = 2;                                                          // 칸 2: 마나 가득
+        Core.Sim.Heroes.HeroPotions.AddLacking(w, 1, 0f);
+        Assert.Equal((2, 2), (w.Hero.Potions, w.Hero.ManaPotions));
+        Core.Sim.Heroes.HeroPotions.AddLacking(w, 1, 0f);                                // 둘 다 가득 → 빠짐
+        Assert.Equal((2, 2, 0), (w.Hero.Potions, w.Hero.ManaPotions, w.Hero.RejuvPotions));
+        Core.Sim.Heroes.HeroPotions.AddLacking(w, 1, 1f);                                // 확률 1 → 회복 물약
+        Assert.Equal(1, w.Hero.RejuvPotions);
+        w.Hero.Potions = 0;
+        Core.Sim.Heroes.HeroPotions.AddLacking(w, 1, 1f);                                // 회복 칸 가득 → 모자란 쪽
+        Assert.Equal((1, 1), (w.Hero.Potions, w.Hero.RejuvPotions));
+    }
 }

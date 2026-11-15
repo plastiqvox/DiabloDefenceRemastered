@@ -9,6 +9,15 @@ public enum CardKind : byte { NewWeapon, WeaponUpgrade, NewPassive, PassiveUpgra
 public sealed record LevelUpCard(CardKind Kind, string Id, string Name, IconDef? Icon, int FromLevel, int ToLevel, IReadOnlyList<string> Lines);
 
 /// <summary>
+/// 교체로 버릴 칸(2026-11-15 사용자 결정 "꽉 차면 교체"): <paramref name="Passive"/> 면 패시브 그릇 <paramref name="Slot"/>, 아니면 무기 그릇 <paramref name="Slot"/>
+/// (액티브 줄 = 키 주문, 패시브 줄 = 자동 무기 + 패시브).
+/// </summary>
+public readonly record struct ReplaceTarget(bool Passive, int Slot);
+
+/// <summary>교체 창 한 칸(버릴 후보): 대상·이름·아이콘·레벨.</summary>
+public sealed record ReplaceOption(ReplaceTarget Target, string Name, IconDef? Icon, int Level);
+
+/// <summary>
 /// 선택 창의 출처(v0.7 → v0.8, 6.18). 보상 창은 레벨업 오버레이를 재사용한다 — 마법서 = 무기 카드만,
 /// <see cref="Shrine"/>(v0.8) = 매혹의 성소의 무기 고르기 창(<c>pick_weapon</c> — 축복 창이 아님, 카드 = <c>pick_max_level</c> 이하 진화 아닌 무기).
 /// </summary>
@@ -66,6 +75,13 @@ public interface IProgression
     /// </summary>
     LevelUpOffer RewardOffer();
     void ChooseReward(int index);
+    /// <summary>
+    /// 교체하며 고르기(2026-11-15 "꽉 차면 교체"): 카드가 들어갈 줄이 꽉 찼으면 <paramref name="replace"/> 칸을 버리고 받는다(null 이면 그 줄에서 레벨이 가장 낮은 칸).
+    /// 기본 구현 = 교체 칸 없이 고르기(시험용 가짜 진행).
+    /// </summary>
+    void ChooseReward(int index, ReplaceTarget? replace) => ChooseReward(index);
+    /// <summary>카드를 받으려면 버릴 칸을 골라야 하면 그 후보(그 줄의 지금 칸들), 아니면 빈 목록.</summary>
+    IReadOnlyList<ReplaceOption> ReplaceOptions(LevelUpCard card) => [];
     /// <summary>재추첨 수는 레벨업과 나눠 쓴다(기획 4.4).</summary>
     void RerollReward();
     /// <summary>보상의 <c>skip</c>(v0.8: 회복만 — 금화 없앰).</summary>

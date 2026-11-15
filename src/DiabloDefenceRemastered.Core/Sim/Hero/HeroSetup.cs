@@ -68,8 +68,12 @@ public sealed class HeroRunSetup : IRunSetup
         }
         if (options.Weapons.Count > 0)
         {
-            if (options.Weapons.Count > hero.WeaponSlotsOpen)
-                throw new ArgumentException($"--weapons {options.Weapons.Count}개 — 열린 무기 칸 {hero.WeaponSlotsOpen}개를 넘는다");
+            // 2026-11-15 줄 단위: 키 주문 ≤ 액티브 줄(상한 4), 자동 무기 ≤ 패시브 줄(패시브와 함께 — --passives 쪽이 남은 칸을 본다)
+            var actives = options.Weapons.Count(w => world.Defs.Weapons.Get(w.Id).Active);
+            if (actives > Math.Min(hero.WeaponSlotsOpen, WeaponSlots.ActiveSlots))
+                throw new ArgumentException($"--weapons 키 주문 {actives}개 — 열린 액티브 칸 {Math.Min(hero.WeaponSlotsOpen, WeaponSlots.ActiveSlots)}개를 넘는다");
+            if (options.Weapons.Count - actives > hero.PassiveSlotsOpen)
+                throw new ArgumentException($"--weapons 자동 무기 {options.Weapons.Count - actives}개 — 열린 패시브 칸 {hero.PassiveSlotsOpen}개를 넘는다");
             for (var i = 0; i < WeaponSlots.SlotCount; i++) hero.Weapons[i] = new WeaponSlot { MaxedAtTick = -1 };
             for (var i = 0; i < options.Weapons.Count; i++)
             {
@@ -102,7 +106,8 @@ public sealed class HeroRunSetup : IRunSetup
                 }
                 else
                 {
-                    if (p >= hero.PassiveSlotsOpen) throw new ArgumentException($"--passives — 열린 패시브 칸 {hero.PassiveSlotsOpen}개를 넘는다");
+                    if (Build.PassiveRowCount(hero) >= hero.PassiveSlotsOpen)
+                        throw new ArgumentException($"--passives — 열린 패시브 칸 {hero.PassiveSlotsOpen}개(자동 무기와 함께)를 넘는다");
                     hero.Passives[p++] = slot;
                 }
             }

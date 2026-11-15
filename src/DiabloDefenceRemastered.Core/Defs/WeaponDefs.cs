@@ -17,6 +17,11 @@ public sealed record WeaponDef : IDef
     public bool Active { get; init; }
     /// <summary>키로 쓸 때 드는 마나.</summary>
     public float ManaCost { get; init; }
+    /// <summary>
+    /// 키 주문 시전 시간(초, 2026-11-15 사용자 결정 "캐스팅 모션", "강한 상위 마법일수록 모션이 크게", "시전 중 제자리"). 누른 틱에 마나·쿨을 내고
+    /// 이 시간 동안 제자리에서 시전 그림 → 끝나는 틱에 쏜다. 0 이면 누른 틱에 바로.
+    /// </summary>
+    public float CastTime { get; init; }
     /// <summary>영구 해금 전엔 보상 후보에 나오지 않음(2026-11-15 — <c>rules.meta.upgrades[].unlocks</c>).</summary>
     public bool MetaLocked { get; init; }
     public required string Id { get; init; }
@@ -131,7 +136,7 @@ public sealed record EvolutionDef : IDef
 /// v0.9.1(V9, 6.19 "물약 칸"): <see cref="PotionStack"/>(JSON <c>potion_stack</c>) = 체력 물약 — 닿으면 물약 칸에 하나 쌓인다(바로 마시지 않음). 칸이 가득이면 안 집힌다(그대로 남음).
 /// v0.8 까지의 <c>heal</c>(닿는 순간 <c>amount</c> 회복)을 바꿨다 — 6.19 의 <c>PickupEffect.PotionStack</c> 은 이 열거형 값이다(13장 WP1g 구현 기록).
 /// </summary>
-public enum PickupKind : byte { Xp, Gold, PotionStack, Surge, Magnet, Chest, Reward }
+public enum PickupKind : byte { Xp, Gold, PotionStack, Surge, Magnet, Chest, Reward, ManaPotionStack, RejuvPotionStack }   // 끝 둘 2026-11-15 마나·회복 물약
 
 /// <summary>획득물 <c>pickups[]</c> (기획 11.1). 경험치 보석은 드롭 표가 아니라 규칙(죽으면 항상 1개).</summary>
 public sealed record PickupDef : IDef

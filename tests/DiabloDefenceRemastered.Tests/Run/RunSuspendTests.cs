@@ -129,11 +129,11 @@ public class RunSuspendTests
     {
         var rules = RoomActs.Defs().Rules;
         Assert.Equal((4, 4), RunSlots.OpenAt(1, rules));
-        Assert.Equal((5, 5), RunSlots.OpenAt(2, rules));
-        Assert.Equal((6, 6), RunSlots.OpenAt(3, rules));
-        Assert.Equal((6, 6), RunSlots.OpenAt(4, rules));             // 상한 6 = 그릇
+        Assert.Equal((4, 5), RunSlots.OpenAt(2, rules));             // 무기 칸 = 액티브 줄 상한 4(2026-11-15)
+        Assert.Equal((4, 6), RunSlots.OpenAt(3, rules));
+        Assert.Equal((4, 6), RunSlots.OpenAt(4, rules));             // 패시브 상한 6 = 그릇
         Assert.Equal((4, 4), RunSlots.OpenAt(0, rules));
-        Assert.Equal(6, WeaponSlots.SlotCount);
+        Assert.Equal(8, WeaponSlots.SlotCount);
         Assert.Equal(6, PassiveSlots.SlotCount);
     }
 
@@ -147,13 +147,13 @@ public class RunSuspendTests
         ToBossRoom(s, RoomPhase.Exit);
         s.Advance();                                                  // 계단
         Assert.Equal(2, s.Run.Act.ActNumber);
-        Assert.Equal((5, 5), (s.World.Hero.WeaponSlotsOpen, s.World.Hero.PassiveSlotsOpen));
-        Assert.Equal((5, 5), (s.Run.Carry!.WeaponSlotsOpen, s.Run.Carry.PassiveSlotsOpen));
+        Assert.Equal((4, 5), (s.World.Hero.WeaponSlotsOpen, s.World.Hero.PassiveSlotsOpen));   // 무기(액티브) 칸 상한 4 — 2026-11-15
+        Assert.Equal((4, 5), (s.Run.Carry!.WeaponSlotsOpen, s.Run.Carry.PassiveSlotsOpen));
 
         // RunStart 를 액트 2 1번 방으로 준 판 = 보통 판의 액트 2 (v0.8.1 — v0.8 은 계단을 안 지나 4칸)
         var direct = Session(defs, carry: new FakeHeroCarry(), act: RoomActs.Act2Id);
         Assert.Equal(2, direct.Run.Act.ActNumber);
-        Assert.Equal((5, 5), (direct.World.Hero.WeaponSlotsOpen, direct.World.Hero.PassiveSlotsOpen));
+        Assert.Equal((4, 5), (direct.World.Hero.WeaponSlotsOpen, direct.World.Hero.PassiveSlotsOpen));
     }
 
     [Fact]
@@ -241,7 +241,7 @@ public class RunSuspendTests
         var resumedCarry = new FakeHeroCarry();
         var resumed = new RunSession(defs, Modules(resumedCarry), loaded, RunOptions.Default);
         Assert.Equal(1, resumedCarry.Restores);
-        Assert.Equal((5, 5), (resumed.World.Hero.WeaponSlotsOpen, resumed.World.Hero.PassiveSlotsOpen));   // 계단 보상이 짐에
+        Assert.Equal((4, 5), (resumed.World.Hero.WeaponSlotsOpen, resumed.World.Hero.PassiveSlotsOpen));   // 계단 보상이 짐에(무기 칸 상한 4)
         var resumedColumns = new List<string>();
         PlayToEnd(resumed, resumedColumns);
         Assert.NotEmpty(uncutColumns);
@@ -504,12 +504,12 @@ public class RunSuspendTests
     }
 
     [Fact]
-    public void ShapeFingerprint_MatchesCurrentFormat_DamageByWeaponIsSix()
+    public void ShapeFingerprint_MatchesCurrentFormat_DamageByWeaponIsEight()
     {
         // 짐·RunStats(조각 포함)·FairnessCounters·RoomRecord·RunDepth·RunSnapshot 의 공개 멤버를 바꾸면 깨진다 → RunSnapshot.CurrentFormat 과 ShapeFingerprint 를 함께 올린다
-        Assert.Equal(6, RunSnapshot.CurrentFormat);   // 6: StatKey 마나 둘, 5: RunStats.Shards·DeathDefiance(영구 성장), 4: StatKey.BlinkDistance, 3 = 보스 묶음 B: StatKey 순간이동 키 셋(CarriedStat)·RunStats.Blinks (2 = v0.9 WP1g: 짐 장비·지갑·물약 칸·만렙 순번, GoldSpent·PotionsDrunk, RoomRecord 새 열, MerchantsMet)
+        Assert.Equal(8, RunSnapshot.CurrentFormat);   // 8: 짐 마나·회복 물약, 7: 무기 그릇 8, 6: StatKey 마나 둘, 5: RunStats.Shards·DeathDefiance(영구 성장), 4: StatKey.BlinkDistance, 3 = 보스 묶음 B: StatKey 순간이동 키 셋(CarriedStat)·RunStats.Blinks (2 = v0.9 WP1g: 짐 장비·지갑·물약 칸·만렙 순번, GoldSpent·PotionsDrunk, RoomRecord 새 열, MerchantsMet)
         Assert.Equal(RunSnapshot.ShapeFingerprint, RunSnapshot.ComputeShapeFingerprint());
-        Assert.Equal(6, new RunStats().DamageByWeapon.Length);
+        Assert.Equal(8, new RunStats().DamageByWeapon.Length);   // 2026-11-15 액티브 4 + 자동 4
         Assert.Null(typeof(RunStats).GetField("WeaponSlotCount"));    // v0.8.1: 상수 없앰
     }
 

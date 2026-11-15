@@ -7,7 +7,7 @@
       "per_level": { "damage_pct": 0.10 } },
     // 마나 패시브(2026-11-15 — 기력 방식 마나와 짝): 정신 집중 = 회복·최대, 마나 실드 = 받는 피해 일부를 마나로
     { "id": "concentration", "name": "정신 집중", "icon": { "sprite": "icon_concentration" }, "max_level": 5,
-      "per_level": { "mana_regen": 8, "max_mana": 10 } },
+      "per_level": { "mana_regen": 3, "max_mana": 10 } },
     { "id": "mana_shield", "meta_locked": true, "name": "마나 실드", "icon": { "sprite": "icon_mana_shield" }, "max_level": 5,
       "per_level": { "mana_shield": 0.12 } },
     { "id": "field_runner", "name": "질주", "meta_locked": true, "icon": { "sprite": "FieldRunner" }, "max_level": 5,

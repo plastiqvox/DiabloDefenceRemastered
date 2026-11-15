@@ -39,6 +39,9 @@
     { "id": "inv_composite_staff",  "source": "atlas", "file": "d1/inv/composite_staff.png",   "frame": [56, 84], "directions": 1, "frames": 1, "origin": [28, 42] },
     { "id": "inv_war_staff",        "source": "atlas", "file": "d1/inv/war_staff.png",         "frame": [56, 84], "directions": 1, "frames": 1, "origin": [28, 42] },
     { "id": "inv_ring",             "source": "atlas", "file": "d1/inv/ring.png",              "frame": [28, 28], "directions": 1, "frames": 1, "origin": [14, 14] },
-    { "id": "inv_potion_healing",   "source": "atlas", "file": "d1/inv/potion_healing.png",    "frame": [28, 28], "directions": 1, "frames": 1, "origin": [14, 14] }
+    { "id": "inv_potion_healing",   "source": "atlas", "file": "d1/inv/potion_healing.png",    "frame": [28, 28], "directions": 1, "frames": 1, "origin": [14, 14] },
+    // 마나 물약(objcurs 51)·회복 물약(28 — 붉은·파란 줄무늬) 2026-11-15
+    { "id": "inv_potion_mana",      "source": "atlas", "file": "d1/inv/potion_mana.png",       "frame": [28, 28], "directions": 1, "frames": 1, "origin": [14, 14] },
+    { "id": "inv_potion_rejuv",     "source": "atlas", "file": "d1/inv/potion_rejuv.png",      "frame": [28, 28], "directions": 1, "frames": 1, "origin": [14, 14] }
   ]
 }

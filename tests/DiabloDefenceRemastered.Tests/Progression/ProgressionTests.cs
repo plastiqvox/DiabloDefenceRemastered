@@ -65,8 +65,8 @@ public class ProgressionTests
     {
         var t = CombatKit.World();
         var w = t.World;
-        w.Hero.WeaponSlotsOpen = 1;
-        w.Hero.PassiveSlotsOpen = 1;
+        w.Hero.WeaponSlotsOpen = 0;
+        w.Hero.PassiveSlotsOpen = 0;                                // 2026-11-15: 꽉 찬 줄도 새 카드가 나와(교체) — 줄 칸이 0 이어야 채움 카드만
         CombatKit.SetWeapon(w, 0, CombatKit.Mm, 8);
         w.Hero.Passives[0] = new PassiveSlot { Def = w.Defs.Passives.Get(CombatKit.Power), Level = 5 };
         P(w).AddXp(5);

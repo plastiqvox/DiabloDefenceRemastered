@@ -441,11 +441,11 @@ internal static class DataRules
                 Gate(rooms.Gates.BossEntry, ".gates.boss_entry");
                 Gate(rooms.Gates.SingleExit, ".gates.single_exit");
 
-                // 시작 칸 수 + stairs × (액트 수 − 1) ≤ 6
+                // 시작 칸 수 + stairs × (액트 수 − 1) ≤ 액티브 줄 4(2026-11-15 — 무기 칸 = 키 주문 줄, 키 Q W E R)·패시브 6
                 var acts = Math.Max(1, ActCount());
                 var lv = defs.Rules.LevelUp ?? new LevelUpRulesDef();
-                if (lv.WeaponSlots + rooms.Stairs.WeaponSlots * (acts - 1) > WeaponSlots.SlotCount)
-                    RuleErr("rooms", ".stairs.weapon_slots", $"무기 칸 {lv.WeaponSlots} + {rooms.Stairs.WeaponSlots} × (액트 {acts} − 1) > {WeaponSlots.SlotCount}(13.5-23 ④)");
+                if (lv.WeaponSlots + rooms.Stairs.WeaponSlots * (acts - 1) > WeaponSlots.ActiveSlots)
+                    RuleErr("rooms", ".stairs.weapon_slots", $"무기 칸 {lv.WeaponSlots} + {rooms.Stairs.WeaponSlots} × (액트 {acts} − 1) > {WeaponSlots.ActiveSlots}(13.5-23 ④)");
                 if (lv.PassiveSlots + rooms.Stairs.PassiveSlots * (acts - 1) > PassiveSlots.SlotCount)
                     RuleErr("rooms", ".stairs.passive_slots", $"패시브 칸 {lv.PassiveSlots} + {rooms.Stairs.PassiveSlots} × (액트 {acts} − 1) > {PassiveSlots.SlotCount}(13.5-23 ④)");
             }

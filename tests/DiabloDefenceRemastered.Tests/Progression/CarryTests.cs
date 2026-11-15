@@ -46,7 +46,7 @@ public class CarryTests
         w.Combat.Shrines.Add(TestDefs.RewardShrineId);
         w.Combat.StatsDirty = true;
         w.Hero.Potions = 1;
-        w.Hero.WeaponSlotsOpen = 5;
+        w.Hero.WeaponSlotsOpen = 4;   // 무기(액티브) 칸 상한 4 — 2026-11-15
         w.Hero.PassiveSlotsOpen = 5;
         t.Step();
         w.Hero.Hp = 61f;
@@ -83,7 +83,7 @@ public class CarryTests
         Assert.True(b.Hero.Passives[0].IsEmpty);
         Assert.Equal(2, b.Hero.Passives[1].Level);
         Assert.Equal((6, 7, 1), (b.Combat.Level, b.Combat.Xp, b.Combat.RerollsLeft));
-        Assert.Equal((5, 5, 1), (b.Hero.WeaponSlotsOpen, b.Hero.PassiveSlotsOpen, b.Hero.Potions));
+        Assert.Equal((4, 5, 1), (b.Hero.WeaponSlotsOpen, b.Hero.PassiveSlotsOpen, b.Hero.Potions));
         Assert.Equal(61f, b.Hero.Hp);
         Assert.Equal(a.Hero.MaxHp, b.Hero.MaxHp);
         for (var i = 0; i < StatKeys.Count; i++) Assert.Equal(a.Hero.Stats[(StatKey)i], b.Hero.Stats[(StatKey)i]);
@@ -308,7 +308,7 @@ public class CarryTests
         Assert.NotNull(loaded.Carry);
         Assert.Contains(loaded.Carry!.Weapons, x => x.Id.Length > 0);
         var resumed = new RunSession(defs, Modules(), loaded, RunOptions.Default);
-        Assert.Equal((5, 5), (resumed.World.Hero.WeaponSlotsOpen, resumed.World.Hero.PassiveSlotsOpen));
+        Assert.Equal((4, 5), (resumed.World.Hero.WeaponSlotsOpen, resumed.World.Hero.PassiveSlotsOpen));   // 무기 칸 상한 4
         PlayToEnd(resumed);
 
         Assert.Equal(RunOutcome.Victory, uncut.World.Outcome);

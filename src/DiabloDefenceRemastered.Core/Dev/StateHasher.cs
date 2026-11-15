@@ -34,6 +34,9 @@ public static class StateHasher
         h.Int(hero.PotionSlotsLevel); h.Int(hero.PotionSpeedLevel); h.Int(hero.Gold); h.Int(hero.Heal.TicksLeft); h.F(hero.Heal.Remaining);
         // 보스 묶음 B(6.20 ㉒ — WP3 이음새): 순간이동 칸·충전·시전·방향·도착 무적
         h.Int(hero.BlinkCharges); h.F(hero.BlinkRecharge); h.F(hero.BlinkCast); h.V2(hero.BlinkDir); h.F(hero.BlinkInvulnTime);
+        // 2026-11-15: 마나·잡은 대상·키 주문 시전
+        h.F(hero.Mana); h.F(hero.ManaIdle); h.Int((int)hero.TargetId.Key); h.F(hero.SpellCast); h.Int(hero.SpellCastSlot);
+        h.Int(hero.ManaPotions); h.Int(hero.RejuvPotions); h.Int(hero.ManaHeal.TicksLeft); h.F(hero.ManaHeal.Remaining);
         foreach (var item in hero.Equipment)
         {
             h.Str(item?.BaseId);

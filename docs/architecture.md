@@ -1472,6 +1472,14 @@ public interface ITargeting   // nearest / random_in_radius / facing / densest /
   - 조준 `locked` = `Hero.TargetId`(조준 불가면 `nearest`). 패턴 `turret` = `WeaponPatternState.Pos` 에 포탑(그림은 피해 0 장판이 이펙트를 들고 감)을 두고 `base.burst_interval` 마다 가까운 적에게 투사체.
   - 마나 실드는 `DamageResolveSystem.ToHero` 에서 피해의 `min(0.8, mana_shield)` 를 남은 마나로 대신 받는다(내림, 마나보다 많이 받지 않음).
   - 자동 조작(`AutoplayPolicy.SpellButtons`)은 대상이 있으면 쓸 수 있는 키 주문 키를 모두 누른다 — 밸런스 측정이 키 주문을 쓰게.
+  - (시전) `WeaponDef.CastTime` 이 있으면 누른 틱에 마나·쿨을 내고 `Hero.SpellCast`·`SpellCastTotal`·`SpellCastSlot` 을 채운 뒤, 남은 시간이 0 이 되는 틱에 `Release`(패턴 `Fire`, 못 쏘면 마나·쿨 반환).
+    `HeroControlSystem` 은 시전 중이면 이동을 무시하고 대상 쪽을 보며 시전 클립을 시전 시간에 맞춰 빠르게(늘이지는 않음) 돈다. `HeroBlink` 가 시작할 때 `WeaponsSystem.CancelCast`.
+    렌더는 `CastGlow`(원소 색·진행·시전 시간 비례 크기)로 몸 덧칠·둘레 빛·점 빛.
+  - (칸 두 줄 — 2026-11-15) 무기 그릇 8(`WeaponSlots.SlotCount`, `ActiveSlots` 4). 줄은 세어서 정한다: 액티브 줄 = `Active` 무기(칸 수 `WeaponSlotsOpen`, 상한 4, 그릇 순서 = 키 Q W E R),
+    패시브 줄 = 자동 무기 + 패시브(칸 수 `PassiveSlotsOpen`). `Build.FirstEmptyWeapon(hero, def)` 는 키 주문을 마지막 키 주문 뒤 빈자리에 넣어 키가 밀리지 않게 한다.
+    줄이 꽉 차도 후보에 새 카드를 넣고, `IProgression.ReplaceOptions(card)` 가 버릴 후보를, `ChooseReward(index, ReplaceTarget?)` 가 그 칸을 비우고(시전 끊기·그 칸의 투사체·장판 지우기) 받는다 —
+    무기끼리는 버린 자리에 넣어 키 자리를 지킨다. 교체 칸이 없으면 `Build.DefaultReplace`(그 줄에서 레벨이 가장 낮은 칸). 레벨업 창(`LevelUpOverlay`)은 보상 창에서 교체 단계로 바뀐다.
+  - 입력(앱): 방향키 이동, Q W E R = `InputFrame.SpellsHeld`(누르고 있는 동안 → `CommandButtons.Spell1..4`), A 체력·S 마나·D 회복 물약, F 대상 바꾸기, Space 순간이동, 숫자 1~4 = 창 고르기(사용자 결정 "ASD 로 포션 단축키, 텔포는 스페이스").
 
 ### 5.4 투사체
 

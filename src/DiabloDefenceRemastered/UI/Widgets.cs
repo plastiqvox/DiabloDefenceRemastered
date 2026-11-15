@@ -141,6 +141,20 @@ public static class Ui
         c.Text(text, new Vector2(centerX - s.X / 2, y), size, color, alpha);
     }
 
+    /// <summary>
+    /// 키 모양 버튼 안내(2026-11-15 사용자 결정 "콘솔 게임들처럼 화면에 표시"): 그림자 → 어두운 키 바탕 → 위 밝은 줄 → 금빛 테 → 가운데 글자.
+    /// </summary>
+    public static void Keycap(UiCanvas c, RectF r, string key, float alpha = 1f)
+    {
+        c.Fill(new RectF(r.X0, r.Y0 + 2, r.X1, r.Y1 + 2), Theme.Black, 0.55f * alpha);
+        c.Fill(r, new Rgb(36, 30, 24), 0.95f * alpha);
+        c.Fill(new RectF(r.X0 + 1, r.Y0 + 1, r.X1 - 1, r.Y0 + 2), new Rgb(130, 108, 72), alpha);
+        Outline(c, r, Theme.Gold, alpha);
+        var size = r.Height * 0.7f;
+        var s = c.MeasureText(key, size);
+        c.Text(key, new Vector2(r.Center.X - s.X / 2, r.Center.Y - s.Y / 2), size, Theme.Text, alpha);
+    }
+
     /// <summary>오른쪽 맞춘 글자.</summary>
     public static void Right(UiCanvas c, string text, float rightX, float y, float size, Rgb color, float alpha = 1f)
     {

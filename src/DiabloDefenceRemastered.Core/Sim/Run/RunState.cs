@@ -60,6 +60,9 @@ public sealed record HeroCarry
     /// <summary>물약 칸의 체력 물약 수(v0.9.1 V9 — v0.8 의 <c>Belt</c> 를 바꿈, <c>Hero.Potions</c>). 마시는 중인 회복은 짐에 넣지 않는다 —
     /// 방 사이에는 WP3 이 시간 효과(<see cref="Effects"/>)로 넘기고, 계단 문을 나가는 틱에는 <c>RunSession</c> 이 바로 채운다(6.19 "계단 저장").</summary>
     public int Potions { get; init; }
+    /// <summary>마나 물약·회복 물약 수(2026-11-15 — <c>Hero.ManaPotions</c>·<c>RejuvPotions</c>). 마나는 방마다 가득이라 마시는 중인 마나 회복은 넘기지 않는다.</summary>
+    public int ManaPotions { get; init; }
+    public int RejuvPotions { get; init; }
     /// <summary>물약 주머니 단계(v0.9.1 V11 — <c>Hero.PotionSlotsLevel</c>).</summary>
     public int PotionSlotsLevel { get; init; }
     /// <summary>빠른 물약 단계(v0.9.1 V11 — <c>Hero.PotionSpeedLevel</c>).</summary>

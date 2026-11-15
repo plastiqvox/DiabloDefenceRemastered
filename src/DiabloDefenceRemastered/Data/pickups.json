@@ -13,7 +13,13 @@
     // v0.9.1(V9 — 설계서 6.19): 체력 물약은 닿으면 물약 칸에 쌓임(potion_stack — 회복량은 rules.hero.potions), 칸이 가득이면 안 집힘
     { "id": "healing_potion", "kind": "potion_stack", "draw": { "sprite": "HealingPotion", "scale": 0.5 }, "magnet": false, "skip_when_full": true,
       "floor": { "sprite": "item_fbttlebr" } },
-    { "id": "mana_surge", "kind": "surge", "amount": 0.5, "duration": 8, "draw": { "sprite": "ManaPotion", "scale": 0.5 }, "magnet": false, "floor": { "sprite": "item_fbttlebb" } },
+    // 마나 물약·회복 물약(2026-11-15 사용자 결정 "마나 포션도 헬스 포션처럼, 둘 다 회복하는 포션도"): 체력 물약과 같은 규칙(가득이면 안 집힘). 바닥 = 원작 파란·노란 병
+    { "id": "mana_potion", "kind": "mana_potion_stack", "draw": { "sprite": "ManaPotion", "scale": 0.5 }, "magnet": false, "skip_when_full": true,
+      "floor": { "sprite": "item_fbttlebb" } },
+    { "id": "rejuv_potion", "kind": "rejuv_potion_stack", "draw": { "sprite": "HealingPotion", "scale": 0.5, "tint": [255, 220, 90] }, "magnet": false, "skip_when_full": true,
+      "floor": { "sprite": "item_fbttleby" } },
+    // 마력 폭주: 파란 병은 마나 물약이 쓰므로 주황 병으로(2026-11-15)
+    { "id": "mana_surge", "kind": "surge", "amount": 0.5, "duration": 8, "draw": { "sprite": "ManaPotion", "scale": 0.5, "tint": [255, 150, 60] }, "magnet": false, "floor": { "sprite": "item_fbttleor" } },
     { "id": "magnet_rune", "kind": "magnet", "draw": { "sprite": "MagicMissileExplosion", "scale": 0.3, "tint": [255, 210, 90], "frame": 1 }, "magnet": false },
     { "id": "elite_chest", "kind": "chest", "draw": { "sprite": "Gold", "scale": 1.2 }, "magnet": false },
     // 문 보상 물체(v0.8 — draw 대체 그림: 마법서 = 매직 미사일 아이콘, 보물 상자 = 금화 아이콘). floor = 원작 물체(v0.9.1 V8): 책 받침 위 펼친 책(2), 닫힌 상자(1 — 열리면 그리기가 3)

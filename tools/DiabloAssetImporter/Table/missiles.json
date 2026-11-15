@@ -40,6 +40,9 @@
     { "out": "d1/items/goldflip", "cl2": "items\\goldflip.cel", "width": 96, "shadow_alpha": 0.5 },
     { "out": "d1/items/fbttlebr", "cl2": "items\\fbttlebr.cel", "width": 96, "shadow_alpha": 0.5 },
     { "out": "d1/items/fbttlebb", "cl2": "items\\fbttlebb.cel", "width": 96, "shadow_alpha": 0.5 },
+    // 2026-11-15 마나·회복 물약: 파란 병(fbttlebb)은 마나 물약, 노란 병 fbttleby = 회복 물약, 주황 병 fbttleor = 마력 폭주 — probe cel --sheet 로 색 확인
+    { "out": "d1/items/fbttleby", "cl2": "items\\fbttleby.cel", "width": 96, "shadow_alpha": 0.5 },
+    { "out": "d1/items/fbttleor", "cl2": "items\\fbttleor.cel", "width": 96, "shadow_alpha": 0.5 },
     // 경험치 보석(기획 v0.9.3 11.1·열린 질문 55, 설계서 6.9 "보석 그림"): 마법의 돌 rock 20프레임, 칸 96×96(다른 바닥 아이템의 160 과 다름), 색인 0·135~254.
     // 회색 돌이라 곱하기 색(tint)이 그대로 먹는다 — 회색조 변종을 두지 않음. 쓰는 것은 마지막 프레임 20 하나.
     // 출처: 원본 확인(probe files·probe cel --sheet — 머리 20/20, 1~127 픽셀 0개)
@@ -83,6 +86,9 @@
     { "out": "d1/inv/composite_staff", "cl2": "data\\inv\\objcurs.cel", "width": 56, "frames": [178, 178] },
     { "out": "d1/inv/war_staff",       "cl2": "data\\inv\\objcurs.cel", "width": 56, "frames": [136, 136] },
     { "out": "d1/inv/ring",            "cl2": "data\\inv\\objcurs.cel", "width": 28, "frames": [24, 24] },
-    { "out": "d1/inv/potion_healing",  "cl2": "data\\inv\\objcurs.cel", "width": 28, "frames": [44, 44] }
+    { "out": "d1/inv/potion_healing",  "cl2": "data\\inv\\objcurs.cel", "width": 28, "frames": [44, 44] },
+    // 2026-11-15: 마나 물약 51(파란 병)·회복 물약 28(붉은·파란 줄무늬 병) — probe cel --sheet 로 눈 확인
+    { "out": "d1/inv/potion_mana",     "cl2": "data\\inv\\objcurs.cel", "width": 28, "frames": [51, 51] },
+    { "out": "d1/inv/potion_rejuv",    "cl2": "data\\inv\\objcurs.cel", "width": 28, "frames": [28, 28] }
   ]
 }

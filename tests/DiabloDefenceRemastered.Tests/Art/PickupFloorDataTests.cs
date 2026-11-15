@@ -40,7 +40,7 @@ public class PickupFloorDataTests
     public void GoldPotionSurge_FloorItems_FullDropAnim()
     {
         var defs = RealArtDefs.Defs;
-        foreach (var (id, sprite, frames) in new[] { ("gold", "item_goldflip", 10), ("healing_potion", "item_fbttlebr", 16), ("mana_surge", "item_fbttlebb", 16) })
+        foreach (var (id, sprite, frames) in new[] { ("gold", "item_goldflip", 10), ("healing_potion", "item_fbttlebr", 16), ("mana_surge", "item_fbttleor", 16), ("mana_potion", "item_fbttlebb", 16), ("rejuv_potion", "item_fbttleby", 16) })
         {
             var floor = defs.Pickups.Get(id).Floor!;
             Assert.Equal(sprite, floor.Sprite.Id);

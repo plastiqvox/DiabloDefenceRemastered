@@ -321,6 +321,12 @@ public sealed record PotionRulesDef
     public required IReadOnlyList<float> Durations { get; init; }
     /// <summary>자동 조작이 마시는 체력 비율(0.35 — WP4).</summary>
     public required float BotThreshold { get; init; }
+    /// <summary>마나 물약 한 병 = 최대 마나 × 이 값(2026-11-15, 첫 값 0.6 — 회복 물약은 체력 <see cref="HealPct"/>·마나 이 값 둘 다). 시간은 체력과 같은 <see cref="Durations"/>.</summary>
+    public float ManaPct { get; init; } = 0.6f;
+    /// <summary>회복 물약 칸 수(2026-11-15, 1 — 물약 주머니로 늘지 않음).</summary>
+    public int RejuvSlots { get; init; } = 1;
+    /// <summary>자동 조작이 마나 물약을 마시는 마나 비율(키 주문이 있을 때, 0.2).</summary>
+    public float BotManaThreshold { get; init; } = 0.2f;
 
     /// <summary>물약 주머니 단계 <paramref name="slotsLevel"/> 의 칸 수(<see cref="SlotsMax"/> 에서 자름).</summary>
     public int Capacity(int slotsLevel) => Math.Min(SlotsMax, Slots + Math.Max(0, slotsLevel));

@@ -40,4 +40,16 @@ public sealed class TargetLockSystem : ISimSystem
                 if (enemies[_sorted[k].Index].Id == hero.TargetId) { pick = (k + 1) % _sorted.Count; break; }
         hero.TargetId = enemies[_sorted[pick].Index].Id;
     }
+
+    /// <summary>바꿀 다른 대상이 있나(범위 안 조준 가능한 적 중 지금 대상 말고 하나 이상) — 화면의 대상 전환 안내(2026-11-15)가 읽는다.</summary>
+    public static bool HasOtherTarget(World world)
+    {
+        var hero = world.Hero;
+        if (hero.Dead) return false;
+        var range = world.Defs.Rules.Hero?.TargetRange ?? 480f;
+        var r2 = range * range;
+        foreach (var e in world.Enemies.Items)
+            if (e.IsTargetable && e.Id != hero.TargetId && Vector2.DistanceSquared(e.Pos, hero.Pos) <= r2) return true;
+        return false;
+    }
 }

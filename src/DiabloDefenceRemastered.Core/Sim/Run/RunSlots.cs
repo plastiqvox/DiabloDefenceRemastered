@@ -17,7 +17,7 @@ public static class RunSlots
         ArgumentNullException.ThrowIfNull(rooms);
         levelUp ??= new LevelUpRulesDef();
         var steps = Math.Max(0, actNumber - 1);
-        return (Math.Min(WeaponSlots.SlotCount, levelUp.WeaponSlots + steps * rooms.Stairs.WeaponSlots),
+        return (Math.Min(WeaponSlots.ActiveSlots, levelUp.WeaponSlots + steps * rooms.Stairs.WeaponSlots),   // 무기 칸 = 액티브 줄(2026-11-15, 상한 4)
                 Math.Min(PassiveSlots.SlotCount, levelUp.PassiveSlots + steps * rooms.Stairs.PassiveSlots));
     }
 

@@ -35,18 +35,18 @@ public sealed class KeyboardMouseSource(AppServices app) : IInputSource
     {
         if (Frame is not { } f) return PlayerCommand.None;
         var drink = f.IsPressed(UiButtons.Drink) ? CommandButtons.Drink : CommandButtons.None;
+        if (f.IsPressed(UiButtons.DrinkMana)) drink |= CommandButtons.DrinkMana;    // S — 마나 물약(2026-11-15)
+        if (f.IsPressed(UiButtons.DrinkRejuv)) drink |= CommandButtons.DrinkRejuv;  // D — 회복 물약
         if (world.Room?.Shop is { Open: true } shop && Shop is { } window)
             return new PlayerCommand(Vector2.Zero, window.Buttons(f, MouseVirtual?.Invoke(f), shop) | drink);   // 순간이동 없음 — Space 는 창 고르기
         var move = f.Move;
         if (move == Vector2.Zero && f.MouseDown && f.MouseInWindow && ScreenToWorld(f.MouseScreen) is { } target)
             move = Toward(world.Hero.Pos, target);
         var blink = f.IsPressed(UiButtons.Blink) ? CommandButtons.Blink : CommandButtons.None;
-        // 2026-11-15 주문 칸 1~4(키로 쓰는 주문)·E 대상 바꾸기 — 판에서는 숫자 키가 창 고르기가 아니라 주문
+        // 2026-11-15 액티브 칸 1~4 = Q W E R(누르고 있는 동안)·S 대상 바꾸기
         var spells = CommandButtons.None;
-        if (f.IsPressed(UiButtons.Choice1)) spells |= CommandButtons.Spell1;
-        if (f.IsPressed(UiButtons.Choice2)) spells |= CommandButtons.Spell2;
-        if (f.IsPressed(UiButtons.Choice3)) spells |= CommandButtons.Spell3;
-        if (f.IsPressed(UiButtons.Choice4)) spells |= CommandButtons.Spell4;
+        for (var i = 0; i < Core.Sim.Weapons.WeaponsSystem.SpellButtons.Length; i++)
+            if ((f.SpellsHeld & (1 << i)) != 0) spells |= Core.Sim.Weapons.WeaponsSystem.SpellButtons[i];
         if (f.IsPressed(UiButtons.TargetNext)) spells |= CommandButtons.TargetNext;
         return new PlayerCommand(move, drink | blink | spells);
     }

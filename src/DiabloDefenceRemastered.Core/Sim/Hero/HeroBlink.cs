@@ -71,9 +71,30 @@ public static class HeroBlink
     /// <summary>거리 = max(<c>min_distance</c>, <c>distance</c> + <c>blink_distance</c>).</summary>
     public static float Distance(Hero hero, BlinkRulesDef rules) => MathF.Max(rules.MinDistance, rules.Distance + hero.Stats[StatKey.BlinkDistance]);
 
-    /// <summary><paramref name="from"/> 에서 <paramref name="dir"/> 로 <see cref="Distance"/> 만큼 갈 수 있는 자리(내비가 없으면 제자리).</summary>
-    public static Vector2 Destination(World world, Vector2 from, Vector2 dir, BlinkRulesDef rules) =>
-        world.Nav is { } nav ? PlacementResolver.Throw(nav, from, dir, Distance(world.Hero, rules), world.Hero.Radius) : from;
+    /// <summary>벽 넘기 도착 자리가 지금 자리에서 걸어서 닿아야 하는 길 길이 상한(px) — 막힌 칸·맵 밖 주머니에 숨지 못하게.</summary>
+    public const float MaxWalkBack = 2000f;
+
+    /// <summary>
+    /// <paramref name="from"/> 에서 <paramref name="dir"/> 로 <see cref="Distance"/> 만큼 갈 자리(내비가 없으면 제자리).
+    /// 2026-11-15 사용자 결정 "텔레포트하면 벽 넘게": 먼 끝부터 4px 씩 당기며 설 수 있고(맵 안·몸 반경 clearance) 지금 자리에서 걸어서 닿는(같은 공간 — 길 ≤ <see cref="MaxWalkBack"/>) 첫 자리.
+    /// 그런 자리가 <c>min_distance</c> 밖에 없으면 예전처럼 벽 앞 마지막 자리(<c>PlacementResolver.Throw</c>).
+    /// </summary>
+    public static Vector2 Destination(World world, Vector2 from, Vector2 dir, BlinkRulesDef rules)
+    {
+        if (world.Nav is not { } nav) return from;
+        var r = world.Hero.Radius;
+        var dist = Distance(world.Hero, rules);
+        var d = MathX.NormalizeOr(dir, Vector2.Zero);
+        if (d != Vector2.Zero)
+            for (var s = dist; s >= rules.MinDistance; s -= PlacementResolver.ThrowStep)
+            {
+                var p = from + d * s;
+                if (!nav.IsInsideMap(p) || nav.Clearance(p) < r) continue;
+                if (!float.IsFinite(nav.PathLength(p, from, r, MaxWalkBack))) continue;
+                return p;
+            }
+        return PlacementResolver.Throw(nav, from, dir, dist, r);
+    }
 
     /// <summary>
     /// <c>HeroControl</c> 차례(물약 다음, 이동 의도 앞). 참이면 이번 틱은 순간이동이 이동을 쥔다(시전 중·도착 틱 — 이동 의도 <c>Hold</c>, 방향 = <c>BlinkDir</c>).
@@ -122,6 +143,7 @@ public static class HeroBlink
                     hero.BlinkDir = dir;
                     hero.Facing = dir;
                     world.RunStats.Blinks++;
+                    Weapons.WeaponsSystem.CancelCast(hero);   // 키 주문 시전 중이면 끊는다(2026-11-15 — 피하기가 먼저)
                     var cast = CastTime(hero, rules);
                     if (cast <= Eps)
                     {

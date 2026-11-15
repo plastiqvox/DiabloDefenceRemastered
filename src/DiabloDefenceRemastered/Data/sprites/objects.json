@@ -14,6 +14,9 @@
     { "id": "item_goldflip", "source": "atlas", "file": "d1/items/goldflip.png", "frame": [96, 160], "directions": 1, "frames": 10, "origin": [44, 155] },
     { "id": "item_fbttlebr", "source": "atlas", "file": "d1/items/fbttlebr.png", "frame": [96, 160], "directions": 1, "frames": 16, "origin": [47, 143] },
     { "id": "item_fbttlebb", "source": "atlas", "file": "d1/items/fbttlebb.png", "frame": [96, 160], "directions": 1, "frames": 16, "origin": [47, 143] },
+    // 회복 물약 노란 병·마력 폭주 주황 병(2026-11-15 — 파란 병은 마나 물약)
+    { "id": "item_fbttleby", "source": "atlas", "file": "d1/items/fbttleby.png", "frame": [96, 160], "directions": 1, "frames": 16, "origin": [47, 143] },
+    { "id": "item_fbttleor", "source": "atlas", "file": "d1/items/fbttleor.png", "frame": [96, 160], "directions": 1, "frames": 16, "origin": [47, 143] },
     // 경험치 보석(영혼석·큰 영혼석 — 기획 v0.9.3 11.1): 마법의 돌, 칸 96×96, 20프레임 중 마지막(20) 하나만 쓴다(획득물 floor.frame). 회색 돌이라 색 곱하기가 그대로 먹는다
     { "id": "item_rock",     "source": "atlas", "file": "d1/items/rock.png",     "frame": [96, 96],  "directions": 1, "frames": 20, "origin": [44, 53] },
     // 방 안 물체: 6프레임 — 1 닫힘, 2 열림(내용 있음), 3 열림(빔), 4~6 은 같은 셋의 반대 방향. 상자는 닫힘 1 → 열림(빔) 3(그리기 — 두 단계 보상), 책 받침은 펼친 책 2

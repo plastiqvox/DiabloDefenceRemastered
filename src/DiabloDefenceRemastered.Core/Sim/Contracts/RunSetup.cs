@@ -72,6 +72,10 @@ public enum CommandButtons : uint
     Spell4 = 1 << 15,
     /// <summary>잡은 대상을 다음으로 가까운 적으로 바꿈(2026-11-15 — 사람 E). 한 번짜리 버튼.</summary>
     TargetNext = 1u << 16,
+    /// <summary>마나 물약 마시기(2026-11-15 — 사람 S, 없으면 회복 물약). 한 번짜리 버튼.</summary>
+    DrinkMana = 1u << 17,
+    /// <summary>회복 물약 마시기(2026-11-15 — 사람 D, 체력·마나 둘 다). 한 번짜리 버튼.</summary>
+    DrinkRejuv = 1u << 18,
 }
 
 /// <summary>

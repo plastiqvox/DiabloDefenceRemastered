@@ -33,6 +33,8 @@ public sealed class HeroControlSystem : ISimSystem
         if (regen > 0f && hero.Hp < hero.MaxHp) hero.Hp = MathF.Min(hero.MaxHp, hero.Hp + regen * World.Dt);
         // v0.9.1 물약 칸(6.19): 마시기는 이 틱부터 회복 — 서서히 회복은 단계와 상관없이 판 틱마다(시간 효과 시계가 아님)
         if ((world.Command.Buttons & CommandButtons.Drink) != 0 && world.Outcome == RunOutcome.Running) HeroPotions.Drink(world);
+        if ((world.Command.Buttons & CommandButtons.DrinkMana) != 0 && world.Outcome == RunOutcome.Running) HeroPotions.DrinkMana(world);
+        if ((world.Command.Buttons & CommandButtons.DrinkRejuv) != 0 && world.Outcome == RunOutcome.Running) HeroPotions.DrinkRejuv(world);
         HeroPotions.StepHeal(world);
 
         var crowd = world.Defs.Rules.Hero?.CrowdSlow;
@@ -45,6 +47,17 @@ public sealed class HeroControlSystem : ISimSystem
             var weaponCast = IsCastClip(hero.Anim.Clip) && !hero.Anim.Done;
             if (hero.BlinkCast > 0f) Animate(world, hero, weaponCast ? hero.Anim.Clip : ClipKind.CastMagic, loop: false);
             else Animate(world, hero, weaponCast ? hero.Anim.Clip : ClipKind.Idle, loop: !weaponCast);
+            return;
+        }
+
+        // 키 주문 시전 중(2026-11-15 사용자 결정 "시전 중 제자리"): 이동 입력 무시, 대상 쪽을 보고 그 주문의 시전 그림 —
+        // 짧은 시전은 그림을 시전 시간 안에 끝나게 빨리, 긴(센) 주문은 원래 속도로 다 보여 준다
+        if (hero.SpellCast > 0f && hero.SpellCastSlot >= 0 && hero.Weapons[hero.SpellCastSlot].Def is { } spell)
+        {
+            hero.Intent = MoveIntent.Hold;
+            if (world.Enemies.TryGet(hero.TargetId, out var target) && Vector2.DistanceSquared(target.Pos, hero.Pos) > 1f)
+                hero.Facing = Vector2.Normalize(target.Pos - hero.Pos);
+            Animate(world, hero, spell.CastClip, loop: false, fitSeconds: hero.SpellCastTotal);
             return;
         }
 
@@ -68,13 +81,15 @@ public sealed class HeroControlSystem : ISimSystem
     private static bool IsCastClip(ClipKind clip) => clip is ClipKind.CastFire or ClipKind.CastLightning or ClipKind.CastMagic or ClipKind.Attack;
 
     /// <summary>클립 고르기·진행. 고른 직업의 그림 묶음이 없으면(시험 월드) 클립 이름만 바꾼다.</summary>
-    private static void Animate(World world, Hero hero, ClipKind clip, bool loop)
+    private static void Animate(World world, Hero hero, ClipKind clip, bool loop, float fitSeconds = 0f)
     {
         if (hero.Anim.Clip != clip || (hero.Anim.Done && loop)) hero.Anim.Play(clip, loop);
         if (world.HeroClass?.Sprites is not { IsBound: true } setRef) return;
         var set = setRef.Def;
         if (set.Clips.Get(clip) is not { } def || !def.Sprite.IsBound) return;
         var rate = clip == ClipKind.Walk ? AnimClock.WalkRate(hero.Facing * hero.MoveSpeed, set.BaseSpeed) : 1f;
+        // 시전 그림을 fitSeconds 안에 끝냄(빨라지기만 — 원래보다 느리게 늘이지 않음)
+        if (fitSeconds > 0f) rate = MathF.Max(1f, def.Sprite.Def.Frames * (def.FrameTime ?? set.FrameTime) / fitSeconds);
         hero.Anim.Rate = rate;
         hero.Anim.Advance(World.Dt, def.FrameTime ?? set.FrameTime, def.Sprite.Def.Frames);
     }

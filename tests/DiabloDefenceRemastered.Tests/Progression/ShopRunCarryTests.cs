@@ -64,14 +64,14 @@ public class ShopRunCarryTests
         w.Hero.Weapons[0].MaxedAtTick = 50;                                             // 칸 0 이 나중, 칸 1 이 먼저
         w.Hero.Weapons[1].MaxedAtTick = 10;
         var carry = new HeroCarrier().Capture(w);
-        Assert.Equal([1, 0, -1, -1, -1, -1], carry.MaxedAtTick);
+        Assert.Equal([1, 0, -1, -1, -1, -1, -1, -1], carry.MaxedAtTick);
 
         var w2 = CombatKit.World(seed: 2).World;                                         // 새 방 — Tick 0
         new HeroCarrier().Restore(w2, carry);
         Assert.Equal(2, w2.Combat.MaxedBase);
         Build.AddWeaponLevels(w2, 2, 1);                                                // 새 방 첫 틱에 만렙
         Assert.Equal(w2.Tick + 2, w2.Hero.Weapons[2].MaxedAtTick);
-        Assert.Equal([1, 0, 2, -1, -1, -1], new HeroCarrier().Capture(w2).MaxedAtTick); // 순서가 칸 순서로 섞이지 않음(v0.9 WP1g 는 0·0 으로 칸 2 가 칸 0 앞)
+        Assert.Equal([1, 0, 2, -1, -1, -1, -1, -1], new HeroCarrier().Capture(w2).MaxedAtTick); // 순서가 칸 순서로 섞이지 않음(v0.9 WP1g 는 0·0 으로 칸 2 가 칸 0 앞)
     }
 
     // ── 실제 모듈 + RunSession ───────────────────────────────────

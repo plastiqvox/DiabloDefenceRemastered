@@ -205,7 +205,7 @@ public sealed class UiPreviewScene(AppServices app) : IScene
         if (!defs.Merchants.TryGet(merchantId, out var m)) return;
         var hero = _world!.Hero;
         _merchant = m;
-        _shop = ShopStock.Create(m, act, room, seed, defs, new ShopPotions(hero.Potions, hero.PotionSlotsLevel, hero.PotionSpeedLevel));
+        _shop = ShopStock.Create(m, act, room, seed, defs, new ShopPotions(hero.Potions, hero.PotionSlotsLevel, hero.PotionSpeedLevel, hero.ManaPotions));
         _shop.Open = true;
         _shopWindow.Sync(null);
         _shopWindow.Sync(_shop);

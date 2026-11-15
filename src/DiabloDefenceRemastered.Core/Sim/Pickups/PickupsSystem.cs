@@ -193,6 +193,14 @@ public sealed class PickupsSystem : ISimSystem
                 if (HeroPotions.Full(world)) return false;
                 HeroPotions.Add(world, 1);
                 break;
+            case PickupKind.ManaPotionStack:   // 2026-11-15 마나 물약 — 체력 물약과 같은 규칙(가득이면 안 집힘)
+                if (HeroPotions.FullMana(world)) return false;
+                HeroPotions.AddMana(world, 1);
+                break;
+            case PickupKind.RejuvPotionStack:  // 2026-11-15 회복 물약(체력·마나 둘 다)
+                if (HeroPotions.FullRejuv(world)) return false;
+                HeroPotions.AddRejuv(world, 1);
+                break;
             case PickupKind.Surge:
                 world.Combat.SurgeTicks = Math.Max(1, MathX.SecondsToTicks(def.Duration ?? 0f, World.Dt));
                 world.Combat.SurgePct = def.Amount ?? 0f;
