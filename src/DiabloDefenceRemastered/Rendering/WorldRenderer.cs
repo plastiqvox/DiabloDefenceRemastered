@@ -498,6 +498,11 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var fogA = f.Fog ? FogMath.PosAlpha(w.Visibility, c.Pos, f.StageTick, f.HeroDraw) : 1f;
             if (fogA <= 0f) continue;
             var set = c.Sprites;
+            if (c.Vanish)
+            {
+                DrawVanish(batch, f, c, fogA);
+                continue;
+            }
             var clip = set.Clips.Die;
             if (clip is null) continue;
             var anim = new AnimClock { Clip = ClipKind.Die, Time = (f.StageTick - c.Tick) * World.Dt, Rate = 1f, Loop = false };
@@ -505,6 +510,43 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var a = fogA * Math.Clamp(c.Alpha <= 0f ? 1f : c.Alpha, 0f, 1f);
             DrawUnit(batch, h.Pages[page], src, dest, c.Tint == default ? Rgb.White : c.Tint, a);
             f.Shapes.Add(new ShapeDraw(h.Pages[page], new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, c.Pos, a, false, true, FogShape: true));
+        }
+    }
+
+    /// <summary>무너진 적이 사라지는 시간(초) — 2026-11-15 사용자 결정 "연기처럼 사라지는건?".</summary>
+    public const float VanishTime = 0.7f;
+    private static readonly Rgb VanishGrey = new(150, 145, 140);
+    private static readonly Rgb SmokeColor = new(85, 80, 76);   // 빛 곱하기 뒤라 어둠 속에서도 보임 — 어둡게
+
+    /// <summary>
+    /// 무너짐(정리 안전장치·보스 처치 — <c>KillCause.Collapse</c>)으로 사라지는 적: 시체 대신 선 그림이 잿빛으로 바래며 <see cref="VanishTime"/> 동안 흐려지고,
+    /// 그 자리에 연기 덩이 넷(빛 텍스처, 알파 — 7층)이 위로 피어오르며 퍼진다. 덩이 자리·크기는 죽은 틱·자리 해시라 프레임마다 같다.
+    /// </summary>
+    private void DrawVanish(SpriteBatch batch, WorldFrame f, in CorpseSpawned c, float fogA)
+    {
+        var age = (f.StageTick - c.Tick) * World.Dt;
+        if (age >= VanishTime) return;
+        var t = age / VanishTime;
+        var anim = new AnimClock { Clip = ClipKind.Idle, Time = 0f, Rate = 0f, Loop = false };
+        if (UnitFrame(c.Sprites, ClipKind.Idle, anim, c.Facing, c.Variant, c.Scale, c.Pos, out var h, out var page, out var src, out var dest))
+        {
+            var baseTint = c.Tint == default ? Rgb.White : c.Tint;
+            var tint = new Rgb((byte)MathX.Lerp(baseTint.R, VanishGrey.R, MathF.Min(1f, t * 2f)), (byte)MathX.Lerp(baseTint.G, VanishGrey.G, MathF.Min(1f, t * 2f)),
+                               (byte)MathX.Lerp(baseTint.B, VanishGrey.B, MathF.Min(1f, t * 2f)));
+            var a = fogA * Math.Clamp(c.Alpha <= 0f ? 1f : c.Alpha, 0f, 1f) * (1f - t) * (1f - t);
+            DrawUnit(batch, h.Pages[page], src, dest, tint, a);
+        }
+        if (_lightTex is not { } puff) return;
+        var key = StableHash.Of((uint)c.Tick, (uint)(int)c.Pos.X, (uint)(int)c.Pos.Y);
+        var size = 26f * c.Scale;
+        for (var i = 0; i < 4; i++)
+        {
+            var hx = StableHash.ToSigned(StableHash.Of(key, (uint)i, 1u));
+            var hy = StableHash.ToUnit(StableHash.Of(key, (uint)i, 2u));
+            var pos = c.Pos + new Vector2(hx * 14f * c.Scale, -10f - hy * 30f * c.Scale - age * 40f);
+            var s = size * (0.7f + 0.9f * t + 0.3f * hy);
+            var pa = fogA * 0.35f * MathF.Sin(MathF.PI * MathF.Min(1f, t * 1.2f));
+            _alpha7.Add(new GlowDraw(puff, new RectI(0, 0, puff.Width, puff.Height), new RectF(pos.X - s, pos.Y - s * 0.8f, pos.X + s, pos.Y + s * 0.8f), SmokeColor, pa));
         }
     }
 

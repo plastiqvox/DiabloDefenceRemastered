@@ -17,7 +17,7 @@ public readonly record struct DamageNumber(int Tick, EntityId Target, Vector2 Po
 /// <paramref name="Enemy"/> 는 죽음 소리 연결(<c>enemies.&lt;id&gt;</c> → 그림 묶음, 7.9), <paramref name="Variant"/> 는 시체 그림의 TRN 변종 페이지.
 /// </summary>
 public readonly record struct CorpseSpawned(int Tick, EnemyDef Enemy, SpriteSetDef Sprites, string Variant, Vector2 Pos, Vector2 Facing, Rgb Tint,
-                                            float Scale, float Alpha, Rgb GlowColor, float GlowAlpha, DeathStyle Death);
+                                            float Scale, float Alpha, Rgb GlowColor, float GlowAlpha, DeathStyle Death, bool Vanish = false);
 
 /// <summary>화면 흔들림. 지금 남은 것 중 가장 센 것을 쓴다(7.2).</summary>
 public readonly record struct ShakeEvent(int Tick, float Px, float Duration);

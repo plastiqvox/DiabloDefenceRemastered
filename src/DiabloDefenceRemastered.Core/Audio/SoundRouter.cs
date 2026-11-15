@@ -45,7 +45,7 @@ public sealed class SoundRouter(GameDefs defs)
         foreach (ref readonly var fx in buffer.Effects.AsSpan())
             if (TryEffect(fx, out var r)) mixer.Request(r);
         foreach (ref readonly var corpse in buffer.Corpses.AsSpan())
-            if (TryCorpse(corpse, out var r)) mixer.Request(r);
+            if (!corpse.Vanish && TryCorpse(corpse, out var r)) mixer.Request(r);   // 무너짐(연기처럼 사라짐)은 죽음 소리 없음 — 한꺼번에 수십 마리
     }
 
     /// <summary>신호 하나 → 요청. 연결이 없거나 대상 형이 맞지 않으면 거짓.</summary>
