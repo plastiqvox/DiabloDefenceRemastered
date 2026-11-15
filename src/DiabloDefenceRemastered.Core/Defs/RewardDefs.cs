@@ -50,6 +50,9 @@ public sealed record RewardCardsDef
 {
     public float OwnedWeapon { get; init; }
     public float NewWeapon { get; init; }
+    /// <summary>가진 패시브 강화·새 패시브 가중(2026-11-15 — 레벨업이 능력치 카드가 되어 패시브도 방 보상에서 얻음).</summary>
+    public float OwnedPassive { get; init; }
+    public float NewPassive { get; init; }
 }
 
 /// <summary>보상 창 건너뛰기(6.18) — 회복(체력 값). v0.8: 금화(<c>gold</c>)는 없앴다.</summary>

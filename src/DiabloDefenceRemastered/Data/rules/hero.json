@@ -31,12 +31,25 @@
         { "id": "filler_temper", "name": "단련", "heal": 5, "stats": { "max_hp": 5 }, "icon": { "sprite": "IncHealth", "tint": [200, 200, 200] } }
       ],
       "temper": "filler_temper",                              // 0장 보상·보물 상자에 올릴 무기 없음·정예 상자 빈 강화(기획 4.4·11.1·11.4)
+      // 능력치 카드(2026-11-15 사용자 결정 "레벨은 스텟을 성장시키는걸로" — 3장 중 하나, 판 끝까지 쌓임). 무기·패시브는 방 보상(마법서)에서만.
+      // 아이콘 그림이 적어 색조로 가른다. 쿨 감소는 DamageMath.CooldownCap 에서 멈춘다
+      "stat_cards": [
+        { "id": "stat_strength",  "name": "힘",     "weight": 100, "stats": { "damage_pct": 0.08 },  "icon": { "sprite": "MagicMissileICon", "tint": [255, 140, 110] } },
+        { "id": "stat_vitality",  "name": "활력",   "weight": 100, "heal": 15, "stats": { "max_hp": 15 }, "icon": { "sprite": "IncHealth" } },
+        { "id": "stat_dexterity", "name": "민첩",   "weight": 90,  "stats": { "cooldown_pct": 0.04 }, "icon": { "sprite": "IncMana", "tint": [190, 210, 255] } },
+        { "id": "stat_swiftness", "name": "기민",   "weight": 80,  "stats": { "move_pct": 0.05 },   "icon": { "sprite": "FieldRunner" } },
+        { "id": "stat_precision", "name": "정밀",   "weight": 80,  "stats": { "crit_chance": 0.04 }, "icon": { "sprite": "MagicMissileICon", "tint": [255, 220, 120] } },
+        { "id": "stat_fortitude", "name": "강인",   "weight": 80,  "stats": { "armor": 2 },          "icon": { "sprite": "IncHealth", "tint": [190, 190, 190] } },
+        { "id": "stat_recovery",  "name": "회복력", "weight": 70,  "stats": { "regen": 0.4 },        "icon": { "sprite": "IncHealth", "tint": [150, 255, 150] } },
+        { "id": "stat_reach",     "name": "범위",   "weight": 70,  "stats": { "area_pct": 0.08 },    "icon": { "sprite": "MagicMissileICon", "tint": [255, 180, 90] } }
+      ],
       "stat_labels": {
         "damage": { "label": "피해" }, "tick_damage": { "label": "틱 피해" }, "cooldown": { "label": "쿨", "unit": "s" },
         "count": { "label": "발 수" }, "pierce": { "label": "관통" }, "speed": { "label": "속도" },
         "radius": { "label": "반경" }, "orbit_radius": { "label": "회전 반경" }, "duration": { "label": "지속", "unit": "s" },
         "max_hp": { "label": "최대 체력" }, "damage_pct": { "label": "피해", "format": "pct" }, "cooldown_pct": { "label": "쿨 감소", "format": "pct" },
         "move_pct": { "label": "이동", "format": "pct" }, "pickup_pct": { "label": "획득 반경", "format": "pct" },
+        "regen": { "label": "초당 회복" }, "area_pct": { "label": "범위", "format": "pct" },
         "crit_chance": { "label": "치명", "format": "pct" }, "armor": { "label": "방어" }, "knockback_taken_pct": { "label": "받는 넉백", "format": "pct" },
         "blink_charges": { "label": "순간이동 칸" }, "blink_cast": { "label": "순간이동 시전", "unit": "s" }, "blink_recharge_pct": { "label": "순간이동 충전", "format": "pct" },
         "blink_distance": { "label": "순간이동 거리" }

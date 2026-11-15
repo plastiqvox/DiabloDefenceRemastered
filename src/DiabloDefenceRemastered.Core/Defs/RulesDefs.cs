@@ -361,6 +361,11 @@ public sealed record LevelUpRulesDef
     public IReadOnlyList<int> GuaranteeNewWeaponAt { get; init; } = [];
     public IReadOnlyList<FillerCardDef> Fillers { get; init; } = [];
     /// <summary>
+    /// 능력치 카드(2026-11-15 사용자 결정 "레벨은 스텟을 성장시키는걸로" — 능력치 카드 3장 중 하나). 있으면 레벨업 창은 이 목록에서만 <see cref="Cards"/> 장을 가중 뽑기하고
+    /// 무기·패시브는 방 보상(마법서)에서만 얻는다. 고른 능력치는 채움 카드처럼 판 끝까지 쌓인다(짐 <c>Mods</c>). 비어 있으면 예전 무기·패시브 레벨업.
+    /// </summary>
+    public IReadOnlyList<FillerCardDef> StatCards { get; init; } = [];
+    /// <summary>
     /// <c>단련</c> 채움 카드 ID(v0.8, 6.10 — <see cref="Fillers"/> 안에 있어야 함, 13.5-1). 0장 보상·보물 상자에 올릴 무기 없음·정예 상자 빈 강화가 쓴다(WP3).
     /// </summary>
     public string? Temper { get; init; }
@@ -387,6 +392,8 @@ public sealed record FillerCardDef
     /// <summary>고를 때마다 판 끝까지 더하는 능력치(v0.8 — <c>단련</c> max_hp +5).</summary>
     public IReadOnlyDictionary<StatKey, float> Stats { get; init; } = new Dictionary<StatKey, float>();
     public IconDef? Icon { get; init; }
+    /// <summary>능력치 카드 뽑기 가중(<see cref="LevelUpRulesDef.StatCards"/> 에서만 — 2026-11-15).</summary>
+    public float Weight { get; init; } = 1f;
 }
 
 public enum StatFormat : byte { Abs, Pct }

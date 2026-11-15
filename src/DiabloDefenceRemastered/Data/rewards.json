@@ -5,7 +5,7 @@
 {
   "rewards": [
     { "id": "reward_tome", "name": "마법서", "kind": "weapon_cards", "object": "obj_tome", "icon": { "sprite": "obj_book1", "frame": 2 },
-      "cards": { "owned_weapon": 100, "new_weapon": 100 }, "skip": { "heal": 10 } },
+      "cards": { "owned_weapon": 100, "new_weapon": 100, "owned_passive": 70, "new_passive": 70 }, "skip": { "heal": 10 } },   // 2026-11-15: 레벨업이 능력치 카드라 패시브도 여기서
     // v0.9.1 V8: 상자에 닿으면 열리고 책(pk_book)이 떨어짐 → 책에 닿으면 꾸러미(무기 +1·체력 물약 1·금화). 물약 1 = 기획 11.4 v0.9.1
     { "id": "reward_chest", "name": "보물 상자", "kind": "weapon_bundle", "object": "obj_chest", "icon": { "sprite": "obj_chest1", "frame": 1 }, "drop": "pk_book",
       "bundle": { "weapon_levels": 1, "potions": 1, "gold": [30, 60] } },

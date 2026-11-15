@@ -47,8 +47,15 @@ public sealed class ProgressionService(World world) : IProgression
     {
         var rules = world.Defs.Rules.LevelUp ?? new LevelUpRulesDef();
         var forLevel = S.Level - S.PendingLevelUps + 1;
-        var pool = Build.LevelUpCandidates(world, rules.Weights);
         var rng = world.Rng.LevelUp;
+        // 2026-11-15 사용자 결정 "레벨은 스텟을 성장시키는걸로": 능력치 카드가 있으면 그것만 뽑는다(무기·패시브는 방 보상에서만)
+        if (rules.StatCards.Count > 0)
+        {
+            var stats = new List<LevelUpCard>(rules.Cards);
+            foreach (var c in Build.Draw(rng, Build.StatCandidates(world), rules.Cards)) stats.Add(Build.Card(world, c));
+            return new LevelUpOffer(forLevel, stats, S.RerollsLeft);
+        }
+        var pool = Build.LevelUpCandidates(world, rules.Weights);
         var picked = Build.Draw(rng, pool, rules.Cards);
         // 초반 보장(기획 4.4): 그 레벨의 창에 새 무기 카드 하나 이상(무기 칸이 남아 있으면)
         if (rules.GuaranteeNewWeaponAt.Contains(forLevel) && !picked.Exists(c => c.Kind == CardKind.NewWeapon))
@@ -163,7 +170,7 @@ public sealed class ProgressionService(World world) : IProgression
         return new LevelUpOffer(S.Level, cards, S.RerollsLeft, pending.Source, pending.Reward);   // v0.9: 창이 건너뛰기 문구·성소 카드 둘째 줄에 씀
     }
 
-    /// <summary>보상 창 후보: 마법서 = 무기 카드(<c>cards</c> 가중), 매혹의 성소 = <c>pick_max_level</c> 이하 진화 아닌 가진 무기.</summary>
+    /// <summary>보상 창 후보: 마법서 = 무기·패시브 카드(<c>cards</c> 가중 — 2026-11-15 패시브 더함), 매혹의 성소 = <c>pick_max_level</c> 이하 진화 아닌 가진 무기.</summary>
     private List<Candidate> RewardPool(RewardDef reward)
     {
         var pool = new List<Candidate>();
@@ -177,6 +184,7 @@ public sealed class ProgressionService(World world) : IProgression
         }
         var cards = reward.Cards ?? new RewardCardsDef { OwnedWeapon = 100, NewWeapon = 100 };
         Build.WeaponCandidates(world, pool, cards.OwnedWeapon, cards.NewWeapon);
+        Build.PassiveCandidates(world, pool, cards.OwnedPassive, cards.NewPassive);   // 2026-11-15: 패시브도 방 보상에서
         return pool;
     }
 

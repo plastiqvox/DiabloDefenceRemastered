@@ -85,12 +85,27 @@ internal static class Build
     {
         var list = new List<Candidate>();
         WeaponCandidates(world, list, w.OwnedWeapon, w.NewWeapon);
+        PassiveCandidates(world, list, w.OwnedPassive, w.NewPassive);
+        return list;
+    }
+
+    /// <summary>패시브 카드 후보(레벨업 예전 방식·마법서 공통 — 2026-11-15 마법서도 패시브를 줌).</summary>
+    public static void PassiveCandidates(World world, List<Candidate> list, float owned, float fresh)
+    {
         var hero = world.Hero;
         for (var i = 0; i < PassiveSlots.SlotCount; i++)
-            if (hero.Passives[i].Def is { } p && hero.Passives[i].Level < p.MaxLevel) list.Add(new Candidate(CardKind.PassiveUpgrade, p.Id, w.OwnedPassive));
-        if (FirstEmptyPassive(hero) >= 0)
+            if (owned > 0f && hero.Passives[i].Def is { } p && hero.Passives[i].Level < p.MaxLevel) list.Add(new Candidate(CardKind.PassiveUpgrade, p.Id, owned));
+        if (fresh > 0f && FirstEmptyPassive(hero) >= 0)
             foreach (var p in world.Defs.Passives.All)
-                if (Selectable(world, p) && PassiveSlotOf(hero, p.Id) < 0) list.Add(new Candidate(CardKind.NewPassive, p.Id, w.NewPassive));
+                if (Selectable(world, p) && PassiveSlotOf(hero, p.Id) < 0) list.Add(new Candidate(CardKind.NewPassive, p.Id, fresh));
+    }
+
+    /// <summary>능력치 카드 후보(<c>rules.level_up.stat_cards</c> — 가중 <c>weight</c>).</summary>
+    public static List<Candidate> StatCandidates(World world)
+    {
+        var list = new List<Candidate>();
+        if (world.Defs.Rules.LevelUp is { } rules)
+            foreach (var s in rules.StatCards) list.Add(new Candidate(CardKind.Filler, s.Id, s.Weight));
         return list;
     }
 
@@ -220,6 +235,8 @@ internal static class Build
     {
         if (id is null || world.Defs.Rules.LevelUp is not { } rules) return null;
         foreach (var f in rules.Fillers)
+            if (f.Id == id) return f;
+        foreach (var f in rules.StatCards)
             if (f.Id == id) return f;
         return null;
     }
