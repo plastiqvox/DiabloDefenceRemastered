@@ -42,6 +42,9 @@ public static class DamageMath
     public static float EnemyCooldown(float cooldown, float attackCooldownPctSum)
         => cooldown * MathF.Max(EnemyCooldownFloor, 1f + attackCooldownPctSum);
 
+    /// <summary>방 순번 배율(2026-11-15): a × (1 + 방마다 × 방 자리) — a = 액트 배율(<c>hp[0]</c>·<c>damage[0]</c>).</summary>
+    public static float RoomMul(float[] ab, float perRoom, int roomIndex) => (ab.Length > 0 ? ab[0] : 1f) * (1f + perRoom * Math.Max(0, roomIndex));
+
     /// <summary>시간 체력 배율 a + b × t(난이도 분).</summary>
     public static float TimeHpMul(StageScaling s, float minutes) => Linear(s.Hp, minutes);
 

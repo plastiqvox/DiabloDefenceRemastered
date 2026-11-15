@@ -167,6 +167,13 @@ public sealed record StageScaling
 {
     public float[] Hp { get; init; } = [1f, 0f];
     public float[] Damage { get; init; } = [1f, 0f];
+    /// <summary>
+    /// 방 순번 성장(2026-11-15 사용자 결정 "몹들은 스테이지를 넘길수록 쎄져야", "방 순번 + 액트 배율"): 둘 중 하나라도 0 이 아니면 방 월드의 배율 =
+    /// <c>hp[0]</c>(액트 배율) × (1 + <see cref="RoomHp"/> × 방 자리(0 부터)), 피해도 같은 식. 방 안 시간(분) 성장은 쓰지 않는다. 방 없는 월드는 예전 시간 식.
+    /// </summary>
+    public float RoomHp { get; init; }
+    public float RoomDamage { get; init; }
+    public bool ByRoom => RoomHp != 0f || RoomDamage != 0f;
 }
 
 /// <summary>

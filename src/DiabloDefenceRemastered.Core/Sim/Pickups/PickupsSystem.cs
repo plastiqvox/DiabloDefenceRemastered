@@ -31,7 +31,12 @@ public sealed class DeathRewardsSystem : ISimSystem
                 _ => null,
             };
             var xp = (int)MathF.Round(def.Xp * (rank?.Xp ?? 1f), MidpointRounding.AwayFromZero);
-            if (xp > 0) DropGem(world, k.Pos, xp);
+            // 2026-11-15 사용자 결정 "경험치 보석을 없애기": xp_on_kill 이면 처치 순간 바로 경험치(보석을 줍는 동선 없음), 아니면 예전 보석
+            if (xp > 0)
+            {
+                if (world.Defs.Rules.LevelUp?.XpOnKill == true) (world.Progression as ProgressionService)?.AddXp(xp);
+                else DropGem(world, k.Pos, xp);
+            }
             var table = rank?.DropTable?.Def ?? def.DropTable?.Def;
             if (table is not null) Roll(world, table, k.Pos);
         }

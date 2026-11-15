@@ -27,7 +27,9 @@
                     "unit_min_light": 0.6, "lights": [] },
       // 바닥 핏웅덩이(2026-11-15 사용자 결정 "기존의 피타일은 제거하고 핏웅덩이 몇군데"·"방마다 미리 몇군데") — 표시 전용, 셰이더 BloodPool.fx
       "blood_pools": { "min": 2, "max": 4, "radius_min": 28, "radius_max": 48, "min_gap": 180, "gate_margin": 110 },
-      "scaling": { "hp": [1.0, 0.08], "damage": [1.0, 0.03] },
+      // 적 성장(2026-11-15 사용자 결정 "방 순번 + 액트 배율"): 방마다 체력 +15%·피해 +7%(방 9 = 체력 ×2.2·피해 ×1.56). hp[0]·damage[0] = 액트 배율(액트 1 = 1).
+      // 방 안 시간 성장(hp[1]·damage[1])은 room_* 가 있으면 쓰지 않는다 — 방 없는 월드(개발 아레나)만
+      "scaling": { "hp": [1.0, 0.08], "damage": [1.0, 0.03], "room_hp": 0.15, "room_damage": 0.07 },
       "elite_chance": { "from": "02:00", "at": "00:30", "chance": 0.25 },
       "spawn_intervals": [
         { "from": "00:00", "to": "01:00", "max_alive": 25,  "per_second": 0.8, "weights": { "skeleton": 100 } },

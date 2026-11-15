@@ -10,7 +10,7 @@ namespace DiabloDefenceRemastered.Tests.Progression;
 /// </summary>
 public class StatCardTests
 {
-    private static GameDefs WithStatCards()
+    private static GameDefs WithStatCards(bool xpOnKill = false)
     {
         var d = CombatKit.Defs();
         var rules = d.Rules.LevelUp! with
@@ -25,7 +25,7 @@ public class StatCardTests
         };
         return new GameDefs
         {
-            Rules = d.Rules with { LevelUp = rules },
+            Rules = d.Rules with { LevelUp = rules with { XpOnKill = xpOnKill } },
             Sprites = d.Sprites, SpriteSets = d.SpriteSets, Effects = d.Effects, Projectiles = d.Projectiles,
             Weapons = d.Weapons, Passives = d.Passives, HeroClasses = d.HeroClasses,
             Tilesets = d.Tilesets, Maps = d.Maps, Stages = d.Stages, Enemies = d.Enemies, Rewards = d.Rewards, Pickups = d.Pickups,
@@ -67,6 +67,29 @@ public class StatCardTests
         }
         Assert.True(w.Combat.Mods[(int)StatKey.MaxHp] >= 20f);
         Assert.Equal(max + w.Combat.Mods[(int)StatKey.MaxHp], w.Hero.MaxHp);
+    }
+
+    /// <summary>경험치 보석 없애기(2026-11-15 — <c>xp_on_kill</c>): 처치 순간 경험치가 바로 들어오고 보석은 떨어지지 않는다. 끄면 예전처럼 보석.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void XpOnKill_GivesXpDirectly_NoGem(bool direct)
+    {
+        var t = CombatKit.World(WithStatCards(direct));
+        var w = t.World;
+        var e = t.AddEnemy(w.Hero.Pos + new Vector2(200f, 0f));
+        var xp = w.RunStats.XpCollected;
+        e.Dead = true;
+        e.KillCause = KillCause.Damage;
+        t.Step();
+        var gems = 0;
+        for (var i = 0; i < w.Pickups.Count; i++) if (!w.Pickups[i].Removed && w.Pickups[i].Def.Kind == PickupKind.Xp) gems++;
+        if (direct)
+        {
+            Assert.Equal(0, gems);
+            Assert.True(w.RunStats.XpCollected > xp);
+        }
+        else Assert.True(gems > 0);
     }
 
     [Fact]

@@ -365,6 +365,8 @@ public sealed record LevelUpRulesDef
     /// 무기·패시브는 방 보상(마법서)에서만 얻는다. 고른 능력치는 채움 카드처럼 판 끝까지 쌓인다(짐 <c>Mods</c>). 비어 있으면 예전 무기·패시브 레벨업.
     /// </summary>
     public IReadOnlyList<FillerCardDef> StatCards { get; init; } = [];
+    /// <summary>처치 순간 경험치를 바로 준다(2026-11-15 사용자 결정 "경험치 보석을 없애기") — 거짓이면 예전처럼 경험치 보석을 떨어뜨림.</summary>
+    public bool XpOnKill { get; init; }
     /// <summary>
     /// <c>단련</c> 채움 카드 ID(v0.8, 6.10 — <see cref="Fillers"/> 안에 있어야 함, 13.5-1). 0장 보상·보물 상자에 올릴 무기 없음·정예 상자 빈 강화가 쓴다(WP3).
     /// </summary>

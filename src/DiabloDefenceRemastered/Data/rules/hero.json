@@ -22,6 +22,7 @@
     ],
     "level_up": {
       "cards": 3,
+      "xp_on_kill": true,                                     // 2026-11-15 사용자 결정 "경험치 보석을 없애기" — 처치 순간 바로 경험치
       "weights": { "owned_weapon": 100, "owned_passive": 100, "new_weapon": 70, "new_passive": 70 },
       "weapon_slots": 4, "passive_slots": 4,                  // 판 시작(액트 1) 칸 수 — 계단마다 rules.rooms.stairs 만큼 +, 상한 6
       "rerolls": 3, "skip_heal": 10, "input_lock": 0.4,
