@@ -532,6 +532,7 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
             RewardKind.WeaponBundle => 2,
             RewardKind.Merchant when hero.Gold >= MerchantGold => 2,   // v0.9(기획 15절): 금화 ≥ 150 이면 보물 상자와 같은 순위(첫 값)
             RewardKind.Shrine => 3 + ShrineOrder(reward.Id),
+            RewardKind.MetaShards => 5,   // 영구 재화(2026-11-15) — 생존에는 상관없어 강화 뒤, 쓸모없는 마법서보다 앞
             RewardKind.WeaponCards => 6,
             _ => 7,
         };

@@ -467,6 +467,8 @@ internal static class DataRules
             if (r.Kind != RewardKind.Shrine && r.Shrine is not null) Err("rewards", r.Id, ".shrine", $"shrine 칸은 shrine 보상에만 쓴다({Snake(r.Kind)}, 13.5-23 ④)");
             if (r.Kind == RewardKind.Shrine && r.Shrine is null) Err("rewards", r.Id, ".shrine", "shrine 보상에 성소 효과(shrine)가 없다(13.5-23 ④)");
             if (r.Kind != RewardKind.WeaponCards && r.Cards is not null) Err("rewards", r.Id, ".cards", $"cards 칸은 weapon_cards 보상에만 쓴다({Snake(r.Kind)}, 13.5-23 ④)");
+            if (r.Kind == RewardKind.MetaShards && r.Shards is null) Err("rewards", r.Id, ".shards", "meta_shards 보상에 양(shards)이 없다");
+            if (r.Kind != RewardKind.MetaShards && r.Shards is not null) Err("rewards", r.Id, ".shards", $"shards 칸은 meta_shards 보상에만 쓴다({Snake(r.Kind)})");
             if (r.Drop is { IsBound: true } drop && drop.Def.Kind != PickupKind.Reward)
                 Err("rewards", r.Id, ".drop", $"떨어지는 물체 {drop.Id} 의 kind 가 reward 가 아니다(6.19)");
             if (r.Drop is not null && r.Object is null) Err("rewards", r.Id, ".drop", "drop 은 방 안 물체(object)가 있는 보상에만 쓴다(6.19)");

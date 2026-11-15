@@ -14,6 +14,8 @@ public sealed class DamageResolveSystem : ISimSystem
     public const float KnockbackDuration = 0.15f;
     /// <summary>번쩍임 시간(초).</summary>
     public const float HitFlash = 0.1f;
+    /// <summary>죽음 거부로 되살아날 때 체력(최대 × 값)·무적(초) — 2026-11-15 영구 해금.</summary>
+    public const float DefianceHeal = 0.5f, DefianceInvuln = 2f;
     /// <summary>받는 넉백 % 하한(기획 4.1).</summary>
     public const float KnockbackTakenFloor = -0.8f;
 
@@ -91,6 +93,15 @@ public sealed class DamageResolveSystem : ISimSystem
             world.Presentation.Damage(new DamageNumber(world.Tick, EntityId.Hero, hero.Pos, applied, false, true));
             world.Presentation.Cue(new CueEvent(world.Tick, CueKind.HeroHurt, hero.Pos, null));
             if (bodyHit) CountHiddenHit(world, r.Attacker);
+            // 죽음 거부(2026-11-15 영구 해금): 하나 쓰고 최대 체력의 DefianceHeal 로 되살아나 잠시 무적
+            if (hero.Hp <= 0f && world.RunStats.DeathDefiance > 0)
+            {
+                world.RunStats.DeathDefiance--;
+                hero.Hp = MathF.Max(1f, hero.MaxHp * DefianceHeal);
+                hero.InvulnTime = MathF.Max(hero.InvulnTime, DefianceInvuln);
+                world.Presentation.Cue(new CueEvent(world.Tick, CueKind.HealOnEnter, hero.Pos, null));
+                return;
+            }
             if (hero.Hp <= 0f)
             {
                 hero.Hp = 0f;

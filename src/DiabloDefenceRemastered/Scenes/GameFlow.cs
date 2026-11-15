@@ -158,7 +158,9 @@ public sealed class GameFlow : IAppSignals
             act = Defs.Stages.TryGet(id, out var s) ? s : throw new InvalidOperationException($"--stage {id}: 없는 액트");
         else
             act = RunPlanner.Root(Defs) ?? throw new InvalidOperationException("뿌리 액트가 없다(스테이지 데이터 없음)");
-        return new RunStart(seed, act, hero, o.Run, index);
+        // 영구 해금 단계(2026-11-15 — 저장 파일)를 판 옵션에 실어 첫 방 효과·잠긴 스킬 거르기에 씀
+        var ranks = o.MetaPreset is { } preset ? Core.Sim.Progression.MetaProgress.Preset(Defs.Rules.Meta, preset) : App.Save.MetaRanks;   // --meta 는 측정용
+        return new RunStart(seed, act, hero, o.Run with { MetaRanks = ranks }, index);
     }
 
     /// <summary>다시 하기의 새 씨앗(결정적 — 같은 씨앗의 자동 실행이 같은 두 번째 판을 돈다).</summary>

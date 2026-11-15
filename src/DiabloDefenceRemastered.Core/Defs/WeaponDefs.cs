@@ -10,6 +10,8 @@ namespace DiabloDefenceRemastered.Core.Defs;
 /// </summary>
 public sealed record WeaponDef : IDef
 {
+    /// <summary>영구 해금 전엔 보상 후보에 나오지 않음(2026-11-15 — <c>rules.meta.upgrades[].unlocks</c>).</summary>
+    public bool MetaLocked { get; init; }
     public required string Id { get; init; }
     public string Name { get; init; } = "";
     public IconDef? Icon { get; init; }
@@ -71,6 +73,8 @@ public sealed record WeaponOverrideDef
 /// <summary>패시브 <c>passives[]</c>. per_level 키 ∈ <see cref="StatKey"/>(13.5-9).</summary>
 public sealed record PassiveDef : IDef
 {
+    /// <summary>영구 해금 전엔 보상 후보에 나오지 않음(2026-11-15 — <c>rules.meta.upgrades[].unlocks</c>).</summary>
+    public bool MetaLocked { get; init; }
     public required string Id { get; init; }
     public string Name { get; init; } = "";
     public IconDef? Icon { get; init; }

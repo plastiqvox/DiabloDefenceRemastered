@@ -22,7 +22,7 @@ public sealed class TitleScene(GameFlow flow) : IScene
     private string? _notice;
     private long _enterTick;
 
-    private enum Item { Continue, NewGame, Settings, Quit, ConfirmNew, ConfirmBack }
+    private enum Item { Continue, NewGame, Meta, Settings, Quit, ConfirmNew, ConfirmBack }
     private readonly List<Item> _items = [];
 
     public bool PausesBelow => false;
@@ -64,6 +64,7 @@ public sealed class TitleScene(GameFlow flow) : IScene
         {
             if (_saved is { } s) Add(Item.Continue, $"이어 하기 ({ActName(s.NextActId)})");
             Add(Item.NewGame, "새 게임");
+            if (flow.App.Defs.Rules.Meta is not null) Add(Item.Meta, "성장");   // 영구 성장(2026-11-15 — 마을 허브 전까지 임시 화면)
             Add(Item.Settings, "설정");
             Add(Item.Quit, "종료");
         }
@@ -116,6 +117,9 @@ public sealed class TitleScene(GameFlow flow) : IScene
             case Item.ConfirmBack:
                 _confirming = false;
                 BuildMenu();
+                break;
+            case Item.Meta:
+                _stack?.Push(new MetaOverlay(flow));
                 break;
             case Item.Settings:
                 _stack?.Push(new SettingsOverlay(flow));

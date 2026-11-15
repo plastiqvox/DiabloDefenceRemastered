@@ -21,13 +21,14 @@ namespace DiabloDefenceRemastered.Scenes;
 /// <item>페핀 — 주머니 다 올림·칸 가득.</item>
 /// <item>일시정지 빌드·장비 목록, 순간이동 1/2 "못 함"(칸 테 붉음 — 보스 묶음 B).</item>
 /// <item>결과 화면(<c>얻은 금화 · 쓴 금화</c>·장비 여섯 칸).</item>
+/// <item>영구 성장 화면(2026-11-15 — 마을 전 임시).</item>
 /// </list>
 /// 쪽이 바뀔 때 <c>PREVIEW ui page=&lt;k&gt; …</c> 로그 한 줄.
 /// </summary>
 public sealed class UiPreviewScene(AppServices app) : IScene
 {
     public const int PageTicks = 60;
-    public const int Pages = 10;
+    public const int Pages = 11;
 
     private readonly GameFlow _flow = GameFlow.Of(app);
     private readonly Hud _hud = new(app);
@@ -36,6 +37,9 @@ public sealed class UiPreviewScene(AppServices app) : IScene
     private ShopState? _shop;
     private MerchantDef? _merchant;
     private ResultScene? _result;
+    /// <summary>11쪽 영구 성장 화면(2026-11-15 — 저장이 메모리면 재화 0·단계 0).</summary>
+    private MetaOverlay? _meta;
+    private SceneStack? _stack;
     private int _page = -1;
     private long _now;
 
@@ -44,6 +48,7 @@ public sealed class UiPreviewScene(AppServices app) : IScene
 
     public void Enter(SceneStack stack)
     {
+        _stack = stack;
         (app.Art as ArtServices)?.PreloadAll();
         _world = new World(app.Defs, app.Options.Seed, null, _flow.DefaultHero());
         _hud.Attach(_world);
@@ -79,6 +84,7 @@ public sealed class UiPreviewScene(AppServices app) : IScene
         6 => "shop_healer",
         7 => "shop_healer_maxed",
         8 => "pause_equipment",
+        10 => "meta",
         _ => "result",
     };
 
@@ -104,6 +110,7 @@ public sealed class UiPreviewScene(AppServices app) : IScene
         _shop = null;
         _merchant = null;
         _result = null;
+        _meta = null;
         switch (page)
         {
             case 0:
@@ -161,6 +168,10 @@ public sealed class UiPreviewScene(AppServices app) : IScene
                 hero.Potions = 5;
                 hero.PotionSpeedLevel = 1;
                 OpenShop("healer", act: 2, room: 5, seed: 1);
+                break;
+            case 10:
+                _meta = new MetaOverlay(_flow);
+                if (_stack is not null) _meta.Enter(_stack);
                 break;
             case 8:
                 hero.Hp = 100f;
@@ -237,6 +248,11 @@ public sealed class UiPreviewScene(AppServices app) : IScene
     public void Draw(RenderContext rc, float alpha)
     {
         rc.Device.Clear(new Color(34, 30, 28));
+        if (_meta is not null)
+        {
+            _meta.Draw(rc, 1f);
+            return;
+        }
         if (_result is not null)
         {
             _result.Draw(rc, 1f);

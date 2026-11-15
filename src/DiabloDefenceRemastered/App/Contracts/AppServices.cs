@@ -64,6 +64,14 @@ public interface ISaveService
     /// <summary>타이틀 한 줄(WP6)의 시작 액트 × 직업 최고 기록. 없으면 null.</summary>
     RunRecord? BestRecord(string startActId, string heroClassId);
 
+    // ── 영구 성장(2026-11-15 — 재화·해금 단계, save.json meta_shards·meta_ranks) ──
+    int MetaShards { get; }
+    IReadOnlyDictionary<string, int> MetaRanks { get; }
+    /// <summary>판이 끝날 때(죽어도) 모은 재화를 더한다.</summary>
+    void AddMetaShards(int amount);
+    /// <summary>해금 단계·남은 재화를 바꾼다(사기).</summary>
+    void SetMeta(IReadOnlyDictionary<string, int> ranks, int shards);
+
     // ── 계단 저장(v0.8, 8.3 — 계약 WP1f, 구현 WP7·화면 WP6) ─────────────────────────
     // 칸 하나, 파일 run.json(save.json 과 따로 — 깨져도 기록·설정과 무관). 개발 옵션 실행은 --save-dir 가 없으면 읽지도 쓰지도 않는다.
 
@@ -201,6 +209,8 @@ public sealed record AppOptions
     public AutoplayVisit AutoplayVisit { get; init; }
     /// <summary>--preview 대상(sprites / enemies / effects / tiles / blend / fog).</summary>
     public string? Preview { get; init; }
+    /// <summary>--meta none|half|max(2026-11-15 밸런스 측정) — 영구 해금 단계를 저장 대신 이 묶음으로.</summary>
+    public string? MetaPreset { get; init; }
     /// <summary>--debug-nav 층(grid / flow / astar / shapes / entries / tiles / sight, 빈 목록 = 끔, "all" = 전부).</summary>
     public IReadOnlyList<string> DebugNav { get; init; } = [];
     /// <summary>

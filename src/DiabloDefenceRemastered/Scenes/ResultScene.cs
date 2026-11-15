@@ -11,7 +11,7 @@ public readonly record struct WeaponDamageLine(WeaponDef Weapon, float Damage, f
 /// </summary>
 public sealed record ResultSummary(RunResult Result, ulong Seed, StageDef StartAct, HeroClassDef? Hero, StageDef ReachedAct,
                                    IReadOnlyList<RoomRecord> Rooms, IReadOnlyList<WeaponDamageLine> Weapons, RunRecord? Previous,
-                                   int GoldSpent = 0, IReadOnlyList<EquipItem?>? Equipment = null)
+                                   int GoldSpent = 0, IReadOnlyList<EquipItem?>? Equipment = null, int Shards = 0)
 {
     /// <summary>
     /// 판 끝 정산 뒤 값으로 결과를 만든다(8.3): <c>HeroClassId = World.HeroClass.Id</c>(없으면 <c>rules.hero.class</c>), 깊이 = <c>RunState.Depth</c>·그 액트,
@@ -38,7 +38,7 @@ public sealed record ResultSummary(RunResult Result, ulong Seed, StageDef StartA
         }
         var previous = heroId.Length > 0 ? flow.App.Save.BestRecord(run.StartAct.Id, heroId) : null;
         return new ResultSummary(result, run.Seed, run.StartAct, hero, run.Act.Act, [.. run.Rooms], weapons, previous,
-                                 run.Stats.GoldSpent, [.. lastWorld.Hero.Equipment]);
+                                 run.Stats.GoldSpent, [.. lastWorld.Hero.Equipment], run.Stats.Shards);
     }
 
     public bool NewRecord => RunText.IsNewRecord(Previous, Result);
@@ -74,6 +74,7 @@ public sealed class ResultScene(GameFlow flow, ResultSummary summary) : IScene
         flow.LogScene("Result");
         flow.Log.Info(RunLog.Result(summary.Result, summary.Seed, summary.GoldSpent));
         if (summary.Result.HeroClassId.Length > 0) flow.App.Save.RecordResult(summary.Result);
+        flow.App.Save.AddMetaShards(summary.Shards);   // 영구 재화(2026-11-15) — 죽어도 모은 만큼 남음
         flow.App.Audio?.PlayMusic("title");
         flow.Signal("result");
     }
@@ -122,6 +123,7 @@ public sealed class ResultScene(GameFlow flow, ResultSummary summary) : IScene
         Row("레벨", r.Level.ToString(System.Globalization.CultureInfo.InvariantCulture));
         Row("처치", RunText.Number(r.Kills));
         Row("금화", $"얻은 금화 {RunText.Number(r.Gold)} · 쓴 금화 {RunText.Number(summary.GoldSpent)}");
+        if (flow.App.Defs.Rules.Meta is { } meta) Row(meta.Currency.Name, $"+{RunText.Number(summary.Shards)} · 보유 {RunText.Number(flow.App.Save.MetaShards)}");
         // 장비 여섯 칸(기획 12.4 v0.9 — HUD 장비 줄과 같은 그림)
         c.Text("장비", new Vector2(240, y), Theme.BodyText, Theme.TextDim);
         Hud.DrawEquipmentRow(c, flow.App, summary.Equipment ?? new EquipItem?[6], 400, y, 20, 24);

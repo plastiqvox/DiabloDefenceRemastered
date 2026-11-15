@@ -20,17 +20,19 @@
         { "kind": "elite",  "from": "07:30", "to": "08:30", "number": 7, "floor": 3, "miniboss": "blackash" },
         { "kind": "normal", "from": "08:30", "to": "10:00", "number": 8, "floor": 4 },
         { "kind": "boss",   "from": "10:00",                "number": 9, "floor": 4, "boss": "skeleton_king" } ],
-      "rewards": { "weights": { "reward_tome": 30, "reward_chest": 30, "reward_potion": 15, "reward_smith": 8, "reward_witch": 8, "reward_healer": 6 },
+      "rewards": { "weights": { "reward_tome": 30, "reward_chest": 30, "reward_potion": 15, "reward_smith": 8, "reward_witch": 8, "reward_healer": 6, "reward_shards": 25 },
                    "first_room": "reward_tome", "gold_scale": 1.0 },
       "lighting": { "ambient": [200, 200, 215], "darkness": 0.87,     // 2026-11-13 사용자 요청 "더 어둡게"·"아직도 환하다" — 0.5 → 0.72(주변 밝기 0.39 → 0.22). 2026-11-15 "좀더 시야를 좁게 어둡게" — 0.72 → 0.82(0.22 → 0.14), 다시 "좀더 시야 좁게하고 어둡게" 0.87(0.10)
                     "hero_light": { "color": [255, 240, 220], "radius": 380, "draw_scale": 0.8 },   // draw_scale 0.8(2026-11-15 "시야 좁게" — 그리는 빛만 304px, 판정 380 그대로). 시야 반경(10.7) — 2026-11-13 사용자 요청 "시야를 줄여" 420 → 380(검사 하한 13.5-15 — 원거리 적 kite 띠 + 여유가 빛 안이어야 함)
                     "unit_min_light": 0.6, "lights": [] },
       // 바닥 핏웅덩이(2026-11-15 사용자 결정 "기존의 피타일은 제거하고 핏웅덩이 몇군데"·"방마다 미리 몇군데") — 표시 전용, 셰이더 BloodPool.fx
       "blood_pools": { "min": 2, "max": 4, "radius_min": 28, "radius_max": 48, "min_gap": 180, "gate_margin": 110 },
-      // 적 성장(2026-11-15 사용자 결정 "방 순번 + 액트 배율"): 방마다 체력 +15%·피해 +7%(방 9 = 체력 ×2.2·피해 ×1.56). hp[0]·damage[0] = 액트 배율(액트 1 = 1).
+      // 적 성장(2026-11-15 사용자 결정 "방 순번 + 액트 배율"): 방마다 체력 +8%·피해 +4%(방 9 = 체력 ×1.64·피해 ×1.32 — 처음 +15%·+7% 는 자동 조작이 2~4번 방에서 죽어 낮춤).
+      // hp[0]·damage[0] = 액트 배율(액트 1 = 1, 액트가 바뀔 때 크게 — 밸런스 방향 2026-11-15).
       // 방 안 시간 성장(hp[1]·damage[1])은 room_* 가 있으면 쓰지 않는다 — 방 없는 월드(개발 아레나)만
-      "scaling": { "hp": [1.0, 0.08], "damage": [1.0, 0.03], "room_hp": 0.15, "room_damage": 0.07 },
-      "elite_chance": { "from": "02:00", "at": "00:30", "chance": 0.25 },
+      "scaling": { "hp": [1.0, 0.08], "damage": [1.0, 0.03], "room_hp": 0.08, "room_damage": 0.04 },
+      // 정예 무리 시작 02:00 → 04:00(2026-11-15 밸런스 측정 — 3번 방부터 정예가 나와 새 저장 판이 3~4번 방에서 몰려 죽었다, 이제 5번 방부터)
+      "elite_chance": { "from": "04:00", "at": "00:30", "chance": 0.25 },
       "spawn_intervals": [
         { "from": "00:00", "to": "01:00", "max_alive": 25,  "per_second": 0.8, "weights": { "skeleton": 100 } },
         { "from": "01:00", "to": "02:00", "max_alive": 45,  "per_second": 1.3, "weights": { "skeleton": 70, "zombie": 30 } },

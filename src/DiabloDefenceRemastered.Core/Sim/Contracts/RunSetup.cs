@@ -26,6 +26,8 @@ public sealed record RunOptions
     /// --boss-hp(v0.9.4, 6.20 ⑩ — 계약): 정의 rank 가 miniboss·boss 인 적이 생길 때 체력 = 최대 × 값((0, 1]). 첫 틱의 페이즈 처리가 문턱대로 넘긴다(탄막 확인용).
     /// </summary>
     public float? BossHp { get; init; }
+    /// <summary>영구 해금 단계(2026-11-15 — 저장 <c>meta_ranks</c>, 해금 ID → 단계). 첫 방에 효과를 적용하고(<c>MetaProgress.ApplyStart</c>), 방마다 잠긴 스킬 거르기에 쓴다.</summary>
+    public IReadOnlyDictionary<string, int> MetaRanks { get; init; } = new Dictionary<string, int>(StringComparer.Ordinal);
 }
 
 /// <summary>개발 옵션 적용. 월드를 만들고 첫 틱 전에 등록 순서대로 부른다.</summary>

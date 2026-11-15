@@ -209,7 +209,7 @@ public class ContractV08Tests
     {
         Assert.False(Enum.GetNames<CueKind>().Contains("BeltPotion"));   // v0.9.1 WP1g 에 없앰(PotionDrink)
         Assert.Equal(["Evolution", "WeaponUpgrade", "PassiveUpgrade", "Temper"], Enum.GetNames<ChestItemKind>());
-        Assert.Equal(["WeaponCards", "WeaponBundle", "HealNextRoom", "Shrine", "Merchant"], Enum.GetNames<RewardKind>());   // v0.9 WP1g
+        Assert.Equal(["WeaponCards", "WeaponBundle", "HealNextRoom", "Shrine", "Merchant", "MetaShards"], Enum.GetNames<RewardKind>());   // v0.9 WP1g, MetaShards 2026-11-15 영구 재화
         Assert.NotNull(typeof(IProgression).GetProperty(nameof(IProgression.PicksLeft)));
         Assert.NotNull(typeof(IHeroCarry).GetMethod(nameof(IHeroCarry.Validate)));
         var hero = new Hero { WeaponSlotsOpen = 5, PassiveSlotsOpen = 5, Potions = 2 };

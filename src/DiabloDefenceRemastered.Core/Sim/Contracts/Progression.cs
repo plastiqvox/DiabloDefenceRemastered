@@ -126,4 +126,8 @@ public sealed partial class RunStats
     public float DamageTaken { get; set; }
     /// <summary>무기 칸별 준 피해 합계(결과 화면). 길이 = <see cref="WeaponSlots.SlotCount"/>(6, v0.8.1 — v0.8 은 4 로 남아 5번째 칸이 범위 밖이었다).</summary>
     public float[] DamageByWeapon { get; set; } = new float[WeaponSlots.SlotCount];
+    /// <summary>이 판에 모은 영구 재화(2026-11-15 — 보상 <c>meta_shards</c>). 판이 끝나면(죽어도) 저장 파일에 더한다.</summary>
+    public int Shards { get; set; }
+    /// <summary>남은 죽음 거부(2026-11-15 영구 해금) — 체력이 0 이 되면 하나 쓰고 되살아난다.</summary>
+    public int DeathDefiance { get; set; }
 }

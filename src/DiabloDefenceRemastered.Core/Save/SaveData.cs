@@ -16,6 +16,10 @@ public sealed record SaveData
 
     public int Version { get; init; } = CurrentVersion;
     public int TotalGold { get; init; }
+    /// <summary>쓰지 않은 영구 재화(2026-11-15 — 판이 끝나면 <c>RunStats.Shards</c> 를 더함).</summary>
+    public int MetaShards { get; init; }
+    /// <summary>영구 해금 단계(해금 ID → 단계, 2026-11-15). 쓸 때 서수 정렬.</summary>
+    public IReadOnlyDictionary<string, int> MetaRanks { get; init; } = new Dictionary<string, int>(StringComparer.Ordinal);
     public string? LastHero { get; init; }
     public SettingsData Settings { get; init; } = new();
     /// <summary><c>records.&lt;시작 액트&gt;.&lt;직업&gt;</c>. 키 순서는 쓸 때 서수 정렬(같은 내용 같은 바이트).</summary>

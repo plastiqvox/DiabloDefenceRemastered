@@ -54,6 +54,8 @@ public sealed class RunSession
         // --room 으로 그 방부터면 앞 방 RewardOrder 의 첫 칸(상태 거르기 없이 — 앞 방이 없으므로, v0.8: 정예·보스 방도 덤으로 같음) [해석]
         var reward = index == 0 ? FirstRoomReward(plan) : FirstOrNull(plan.Rooms[index - 1].RewardOrder);
         World = Enter(index, reward, startClock, start.Options, carry: null);
+        // 영구 성장(2026-11-15): 새 판의 첫 방에 한 번 — 능력치·시작 물약·재추첨·죽음 거부. 그 뒤 방은 짐으로 넘어감
+        Progression.MetaProgress.ApplyStart(World);
     }
 
     /// <summary>

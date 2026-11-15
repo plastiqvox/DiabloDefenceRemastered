@@ -56,6 +56,25 @@ public sealed class SaveBook
     public SettingsData Settings => _data.Settings;
     public int TotalGold => _data.TotalGold;
     public string? LastHero => _data.LastHero;
+    public int MetaShards => _data.MetaShards;
+    public IReadOnlyDictionary<string, int> MetaRanks => _data.MetaRanks;
+
+    /// <summary>영구 재화 더하기(판 끝 — 죽어도, 2026-11-15).</summary>
+    public void AddMetaShards(int amount)
+    {
+        if (amount <= 0) return;
+        _data = _data with { MetaShards = _data.MetaShards + amount };
+        Write();
+    }
+
+    /// <summary>영구 해금 단계·남은 재화 바꾸기(사기 — 계산은 <c>MetaProgress.Buy</c>).</summary>
+    public void SetMeta(IReadOnlyDictionary<string, int> ranks, int shards)
+    {
+        var sorted = new SortedDictionary<string, int>(StringComparer.Ordinal);
+        foreach (var (k, v) in ranks) if (v > 0) sorted[k] = v;
+        _data = _data with { MetaRanks = new Dictionary<string, int>(sorted, StringComparer.Ordinal), MetaShards = Math.Max(0, shards) };
+        Write();
+    }
 
     public void SaveSettings(SettingsData settings)
     {
@@ -272,6 +291,8 @@ public sealed class SaveBook
         {
             Version = Math.Max(version, SaveData.CurrentVersion),
             TotalGold = Math.Max(0, Int(root, "total_gold") ?? 0),
+            MetaShards = Math.Max(0, Int(root, "meta_shards") ?? 0),
+            MetaRanks = ReadRanks(root["meta_ranks"]),
             LastHero = root["last_hero"] is JsonValue lh && lh.TryGetValue<string>(out var s) ? s : null,
             Settings = settings,
             Records = Freeze(records),
@@ -328,6 +349,16 @@ public sealed class SaveBook
 
     private static int? Int(JsonObject o, string key) =>
         o[key] is JsonValue v && v.TryGetValue<int>(out var i) ? i : (int?)null;
+
+    /// <summary>영구 해금 단계 읽기(2026-11-15) — 숫자가 아닌 값·0 이하는 버림.</summary>
+    private static IReadOnlyDictionary<string, int> ReadRanks(JsonNode? node)
+    {
+        var d = new Dictionary<string, int>(StringComparer.Ordinal);
+        if (node is JsonObject o)
+            foreach (var (k, v) in o)
+                if (v is JsonValue jv && jv.TryGetValue<int>(out var r) && r > 0) d[k] = r;
+        return d;
+    }
 
     private static Dictionary<string, Dictionary<string, RecordData>> Copy(IReadOnlyDictionary<string, IReadOnlyDictionary<string, RecordData>> src)
     {

@@ -5,7 +5,7 @@
       "per_level": { "max_hp": 20 }, "on_acquire": { "heal": 20 } },
     { "id": "arcane_power", "name": "마력 증폭", "icon": { "sprite": "IncMana" }, "max_level": 5,
       "per_level": { "damage_pct": 0.10 } },
-    { "id": "field_runner", "name": "질주", "icon": { "sprite": "FieldRunner" }, "max_level": 5,
+    { "id": "field_runner", "name": "질주", "meta_locked": true, "icon": { "sprite": "FieldRunner" }, "max_level": 5,
       "per_level": { "move_pct": 0.08, "pickup_pct": 0.20 } },
     // 순간이동 숙련(기획 v0.9.5 6절 V21, 설계서 6.20 ⑯ — 2026-11-13 사용자 결정: 1칸·짧은 거리에서 시작해 숙련으로 자람): 레벨마다 다른 효과 levels[k] = Lv(k+1) 에 더함.
     // 거리 120 → 2칸 → 충전 5.1초 → 거리 144 → 시전 0.05초. 아이콘은 원작 순간이동 마법 아이콘

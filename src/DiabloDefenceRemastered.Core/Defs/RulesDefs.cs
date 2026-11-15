@@ -10,6 +10,8 @@ public sealed record RulesDef
     public HeroRulesDef? Hero { get; init; }
     public IReadOnlyList<XpCurveSegment> XpCurve { get; init; } = [];
     public LevelUpRulesDef? LevelUp { get; init; }
+    /// <summary>영구 성장(2026-11-15 — <c>rules/meta.json</c>). 없으면 영구 성장 없음.</summary>
+    public MetaRulesDef? Meta { get; init; }
     public LevelUpPushDef? LevelUpPush { get; init; }
     public RanksDef? Ranks { get; init; }
     /// <summary>적 정의 검사 기준(예고 필수 판정, 6.5·6.14 의 13.5-13).</summary>

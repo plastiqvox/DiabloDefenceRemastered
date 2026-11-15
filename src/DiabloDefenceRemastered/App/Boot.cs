@@ -136,6 +136,7 @@ public static class Boot
         HeroClass = o.Hero,
         AutoplayVisit = o.AutoplayVisit,
         Preview = o.Preview,
+        MetaPreset = o.Meta,
         DebugNav = o.DebugNav,
         Reveal = o.Reveal,
         TimeScale = o.TimeScale,

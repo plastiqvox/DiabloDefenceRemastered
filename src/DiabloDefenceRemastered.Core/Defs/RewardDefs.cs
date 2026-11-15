@@ -6,7 +6,7 @@ namespace DiabloDefenceRemastered.Core.Defs;
 /// v0.9: v0.8 의 <c>belt_potions</c>(허리띠 물약)를 없애고 <see cref="HealNextRoom"/>(회복 문 — 그 문을 지나 다음 방에 들어오는 첫 틱에 회복, 사용자 결정 V1 — 양은 2026-11-12 사용자 결정으로 체력 전부에서 최대 체력 × <c>rules.rooms.rewards.heal_amount</c>(0.5))·
 /// <see cref="Merchant"/>(상인 방 — 정리 뒤 보상 자리에 상인이 선다, V3·V11)를 더했다.
 /// </summary>
-public enum RewardKind : byte { WeaponCards, WeaponBundle, HealNextRoom, Shrine, Merchant }
+public enum RewardKind : byte { WeaponCards, WeaponBundle, HealNextRoom, Shrine, Merchant, MetaShards }
 
 /// <summary>
 /// 문 보상 <c>rewards[]</c> (v0.7 → v0.8 WP1f → v0.9 WP1g, 설계서 6.18·6.19, 기획 11.4·13.1). 파일 <c>Data/rewards.json</c> 은 WP3 소유.
@@ -42,6 +42,8 @@ public sealed record RewardDef : IDef
     /// 올릴 무기는 여는 틱에 정해 <c>Pickup.RewardChosen</c>(6.19 "보상 물체 둘레 아이콘"). null 이면 한 번 닿기로 받는다.
     /// </summary>
     public DefRef<PickupDef>? Drop { get; init; }
+    /// <summary><c>meta_shards</c>(2026-11-15 영구 재화 — 사용자 결정 "방 보상 선택지로"): 주우면 이 판에 모은 영구 재화 +양(<see cref="RewardShardsDef.Amount"/>).</summary>
+    public RewardShardsDef? Shards { get; init; }
     public IReadOnlyList<ContentBundle> Requires { get; init; } = [];
 }
 
@@ -88,4 +90,22 @@ public sealed record ShrineDef
     public int PickMaxLevel { get; init; }
     /// <summary>판 끝까지 가는 능력치 더하기(짐 <c>Mods</c>).</summary>
     public IReadOnlyDictionary<StatKey, float> Stats { get; init; } = new Dictionary<StatKey, float>();
+}
+
+/// <summary>
+/// 영구 재화 보상의 양(2026-11-15): round((<see cref="Base"/> + <see cref="PerRoom"/> × 방 자리) × 방 종류 배율). 깊은 방일수록, 정예·보스 방은 더 많다.
+/// 모은 양은 판 기록(<c>RunStats.Shards</c>)에 쌓이고 판이 끝나면(죽어도) 저장 파일로 들어간다.
+/// </summary>
+public sealed record RewardShardsDef
+{
+    public float Base { get; init; } = 10f;
+    public float PerRoom { get; init; } = 2f;
+    public float EliteMul { get; init; } = 1.5f;
+    public float BossMul { get; init; } = 2f;
+
+    public int Amount(int roomIndex, RoomKind kind)
+    {
+        var mul = kind switch { RoomKind.Elite => EliteMul, RoomKind.Boss => BossMul, _ => 1f };
+        return (int)MathF.Round((Base + PerRoom * Math.Max(0, roomIndex)) * mul, MidpointRounding.AwayFromZero);
+    }
 }

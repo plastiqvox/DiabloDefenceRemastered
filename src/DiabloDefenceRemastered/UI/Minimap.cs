@@ -167,6 +167,7 @@ public sealed class Minimap(AppServices app) : IWorldBound
         RewardKind.HealNextRoom => Theme.Red,
         RewardKind.Merchant => Theme.Gold,   // v0.9: 상인 색은 WP6 이 고름
         RewardKind.Shrine => Theme.PassiveBand,
+        RewardKind.MetaShards => new Rgb(190, 150, 255),   // 2026-11-15 영구 재화 — 연보라
         _ => Theme.Grey,
     };
 

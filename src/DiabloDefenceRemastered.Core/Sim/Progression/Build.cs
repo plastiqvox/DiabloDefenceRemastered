@@ -97,7 +97,7 @@ internal static class Build
             if (owned > 0f && hero.Passives[i].Def is { } p && hero.Passives[i].Level < p.MaxLevel) list.Add(new Candidate(CardKind.PassiveUpgrade, p.Id, owned));
         if (fresh > 0f && FirstEmptyPassive(hero) >= 0)
             foreach (var p in world.Defs.Passives.All)
-                if (Selectable(world, p) && PassiveSlotOf(hero, p.Id) < 0) list.Add(new Candidate(CardKind.NewPassive, p.Id, fresh));
+                if (Selectable(world, p) && PassiveSlotOf(hero, p.Id) < 0 && (!p.MetaLocked || MetaProgress.Unlocked(world, p.Id))) list.Add(new Candidate(CardKind.NewPassive, p.Id, fresh));
     }
 
     /// <summary>능력치 카드 후보(<c>rules.level_up.stat_cards</c> — 가중 <c>weight</c>).</summary>
@@ -117,7 +117,7 @@ internal static class Build
             if (Upgradable(hero.Weapons[i])) list.Add(new Candidate(CardKind.WeaponUpgrade, hero.Weapons[i].Def!.Id, owned));
         if (FirstEmptyWeapon(hero) >= 0)
             foreach (var w in world.Defs.Weapons.All)
-                if (Selectable(world, w) && WeaponSlotOf(hero, w.Id) < 0) list.Add(new Candidate(CardKind.NewWeapon, w.Id, fresh));
+                if (Selectable(world, w) && WeaponSlotOf(hero, w.Id) < 0 && (!w.MetaLocked || MetaProgress.Unlocked(world, w.Id))) list.Add(new Candidate(CardKind.NewWeapon, w.Id, fresh));
     }
 
     /// <summary>가중 비복원 뽑기 <paramref name="count"/> 장(가중 0 이하는 빠짐). 순서 = 뽑힌 순서.</summary>

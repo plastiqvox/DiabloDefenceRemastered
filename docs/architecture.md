@@ -3931,6 +3931,7 @@ public interface ISaveService
 | `--log-ticks <csv>` | 틱 시간 기록(10.3) |
 | `--log-hash <csv>` | 스테이지 틱 60마다 `act, room, stage_tick, room_hash, run_hash`(3.4 `StateHasher.Room`·`Run` — v0.7.1: 방마다 스테이지 틱이 0 부터라 `act`·`room` 이 있어야 행이 겹치지 않고, 앱 틱은 `--time-scale` 비교를 흐리므로 넣지 않음) |
 | `--save-dir <폴더>` | 8.3 |
+| `--meta none\|half\|max` | (2026-11-15 영구 성장 밸런스 측정) 영구 해금 단계를 저장 대신 묶음으로 — half = 해금마다 최대의 절반(올림). 개발 옵션 실행. `tools/balance-sweep.sh` 가 씀 |
 
 - **사용자 데이터 보호**(brief 7절): 개발 옵션(`--autoplay`·`--stage`·`--room`·`--map`·`--capture*`·`--preview`·`--validate-data`·`--stress`·`--reveal`·`--god`·`--level`·`--weapons`·`--passives`·`--hero` 중 하나라도 — v0.5.1 에 다섯, v0.6 에 `--hero`, v0.7 에 `--room`·`--map` 을 더함)이 있고 `--save-dir` 가 없으면
   저장 파일을 **읽지도 쓰지도 않고** 기본값으로 시작한다(창 모드, 기록 없음). `--window` 는 저장된 전체 화면 설정보다 늘 우선한다. 같은 조건이면 소리도 기본 무음이다.

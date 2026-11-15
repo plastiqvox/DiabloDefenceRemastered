@@ -14,6 +14,9 @@
     // v0.9 V3·V5·V11: 정리 뒤 보상 자리에 상인이 선다(상인 창 — 6.19). 문 위 그림은 상인 그림 한 프레임(가져오기 전 코드 그림)
     { "id": "reward_smith",  "name": "그리스월드 — 방어구",   "kind": "merchant", "merchant": "smith" },
     { "id": "reward_witch",  "name": "아드리아 — 지팡이·반지", "kind": "merchant", "merchant": "witch" },
-    { "id": "reward_healer", "name": "페핀 — 물약",           "kind": "merchant", "merchant": "healer" }
+    { "id": "reward_healer", "name": "페핀 — 물약",           "kind": "merchant", "merchant": "healer" },
+    // 영구 재화(2026-11-15 사용자 결정 "로그라이트 — 영구 재화를 방 보상 선택지로"): 양 = (base + per_room × 방 자리) × 정예 1.5·보스 2. 죽어도 남음(rules/meta.json 에서 씀)
+    { "id": "reward_shards", "name": "영혼의 파편", "kind": "meta_shards", "object": "obj_shards", "icon": { "sprite": "IncMana", "tint": [200, 160, 255] },
+      "shards": { "base": 10, "per_room": 3, "elite_mul": 1.5, "boss_mul": 2 } }
   ]
 }

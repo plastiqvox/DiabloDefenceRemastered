@@ -18,6 +18,23 @@ public class RewardTests
         t.Step();
     }
 
+    /// <summary>
+    /// 2026-11-15: 레벨업이 능력치 카드라 무기는 마법서에서만 — 무기가 하나뿐이면 마법서 창에 새 무기 카드가 늘 하나 이상(씨앗 여럿).
+    /// </summary>
+    [Fact]
+    public void Tome_OneWeapon_AlwaysOffersNewWeapon()
+    {
+        for (ulong seed = 1; seed <= 20; seed++)
+        {
+            var t = Fresh(seed: seed);
+            var w = t.World;
+            CombatKit.SetWeapon(w, 0, CombatKit.Mm, 1);
+            Pick(t, R(w, TestDefs.RewardTomeId));
+            var offer = w.Progression!.RewardOffer();
+            Assert.Contains(offer.Cards, c => c.Kind == CardKind.NewWeapon);
+        }
+    }
+
     private static TestWorld Fresh(GameDefs? defs = null, ulong seed = 1)
     {
         var t = CombatKit.World(defs, seed);

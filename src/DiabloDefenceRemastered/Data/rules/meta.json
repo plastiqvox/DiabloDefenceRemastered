@@ -1,0 +1,29 @@
+// 영구 성장 (2026-11-15 사용자 결정 "로그라이트 요소 — 영구 재화로 하데스처럼 계속 죽어가면서 성장해서 끝까지 깨는 걸로",
+// 재화는 "방 보상 선택지로"(rewards.json reward_shards), 강화는 "하데스처럼 여러 가지 선택지를 해금"). 쓰는 곳은 마을(트리스트럼) 허브 — 그 전까지 타이틀의 임시 '성장' 화면.
+// 단계 수 = costs 길이. 효과는 단계 × 값으로 새 판의 첫 방에 한 번(능력치는 판 끝까지). unlocks 는 1단계부터 그 무기·패시브(meta_locked)를 보상 후보에 넣는다.
+// category: stats(능력치)·start(시작 이점)·defiance(죽음 거부)·unlock(해금) — 마을이 생기면 NPC 배정에 쓴다.
+{
+  "rules": {
+    "meta": {
+      "currency": { "name": "영혼의 파편", "icon": { "sprite": "IncMana", "tint": [200, 160, 255] } },
+      "upgrades": [
+        { "id": "meta_vitality", "name": "강철 육체", "desc": "최대 체력 +10", "category": "stats",
+          "costs": [15, 30, 50, 80, 120], "stats": { "max_hp": 10 }, "icon": { "sprite": "IncHealth" } },
+        { "id": "meta_power", "name": "마력 연마", "desc": "피해 +5%", "category": "stats",
+          "costs": [20, 40, 70, 110, 160], "stats": { "damage_pct": 0.05 }, "icon": { "sprite": "MagicMissileICon", "tint": [255, 140, 110] } },
+        { "id": "meta_swift", "name": "바람걸음", "desc": "이동 +3%", "category": "stats",
+          "costs": [15, 35, 60], "stats": { "move_pct": 0.03 }, "icon": { "sprite": "FieldRunner" } },
+        { "id": "meta_potions", "name": "물약 주머니", "desc": "시작 체력 물약 +1", "category": "start",
+          "costs": [20, 50], "potions": 1, "icon": { "sprite": "IncHealth", "tint": [255, 120, 120] } },
+        { "id": "meta_rerolls", "name": "운명 다시 쓰기", "desc": "재추첨 +1", "category": "start",
+          "costs": [25, 50, 90], "rerolls": 1, "icon": { "sprite": "IncMana", "tint": [190, 210, 255] } },
+        { "id": "meta_defiance", "name": "죽음 거부", "desc": "죽어도 체력 50% 로 되살아남(단계마다 한 번)", "category": "defiance",
+          "costs": [60, 150], "death_defiance": 1, "icon": { "sprite": "IncHealth", "tint": [255, 230, 150] } },
+        { "id": "meta_unlock_orbit", "name": "비전 구체 해금", "desc": "보상 후보에 '비전 구체'가 나옴", "category": "unlock",
+          "costs": [40], "unlocks": ["arcane_orbit"], "icon": { "sprite": "MagicMissileICon", "tint": [200, 160, 255] } },
+        { "id": "meta_unlock_runner", "name": "질주 해금", "desc": "보상 후보에 '질주'가 나옴", "category": "unlock",
+          "costs": [30], "unlocks": ["field_runner"], "icon": { "sprite": "FieldRunner", "tint": [200, 160, 255] } }
+      ]
+    }
+  }
+}

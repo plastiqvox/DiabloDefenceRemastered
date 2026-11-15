@@ -86,6 +86,12 @@ public sealed class ProgressionService(World world) : IProgression
         EndLevelUp();
     }
 
+    /// <summary>재추첨 수 더하기(영구 해금 시작 이점 — <c>MetaProgress.ApplyStart</c>).</summary>
+    public void AddRerolls(int n)
+    {
+        if (n > 0) S.RerollsLeft += n;
+    }
+
     public void Reroll()
     {
         Offer();
@@ -164,10 +170,28 @@ public sealed class ProgressionService(World world) : IProgression
         var count = world.Defs.Rules.LevelUp?.Cards ?? 3;
         var pool = RewardPool(pending.Reward);
         var picked = Build.Draw(world.Rng.LevelUp, pool, count);
+        // 2026-11-15: 레벨업이 능력치 카드라 무기는 마법서에서만 — 무기가 하나뿐이면 새 무기 카드 하나를 보장(예전 레벨업 2·3 보장의 몫)
+        if (pending.Reward.Kind == RewardKind.WeaponCards && WeaponCount(world.Hero) <= 1 && !picked.Exists(c => c.Kind == CardKind.NewWeapon))
+        {
+            var fresh = pool.FindAll(c => c.Kind == CardKind.NewWeapon);
+            if (fresh.Count > 0)
+            {
+                var one = Build.Draw(world.Rng.LevelUp, fresh, 1)[0];
+                if (picked.Count >= count && picked.Count > 0) picked[^1] = one;
+                else picked.Add(one);
+            }
+        }
         var levels = pending.Reward.Shrine?.PickWeapon is > 0 and var n ? n : 1;
         var cards = new List<LevelUpCard>(picked.Count);
         foreach (var c in picked) cards.Add(Build.Card(world, c, levels));
         return new LevelUpOffer(S.Level, cards, S.RerollsLeft, pending.Source, pending.Reward);   // v0.9: 창이 건너뛰기 문구·성소 카드 둘째 줄에 씀
+    }
+
+    private static int WeaponCount(Hero hero)
+    {
+        var n = 0;
+        for (var i = 0; i < WeaponSlots.SlotCount; i++) if (hero.Weapons[i].Def is not null) n++;
+        return n;
     }
 
     /// <summary>보상 창 후보: 마법서 = 무기·패시브 카드(<c>cards</c> 가중 — 2026-11-15 패시브 더함), 매혹의 성소 = <c>pick_max_level</c> 이하 진화 아닌 가진 무기.</summary>
@@ -276,6 +300,11 @@ public sealed class ProgressionService(World world) : IProgression
             }
             case RewardKind.Shrine:
                 CollectShrine(reward);
+                break;
+            case RewardKind.MetaShards:
+                // 영구 재화(2026-11-15): 이 방 자리·종류로 양을 정해 판 기록에 쌓음(판이 끝나면 저장 파일로)
+                if (reward.Shards is { } shards && world.Room is { } room)
+                    world.RunStats.Shards += shards.Amount(room.Plan.Index, room.Plan.Kind);
                 break;
         }
         S.StatsDirty = true;
