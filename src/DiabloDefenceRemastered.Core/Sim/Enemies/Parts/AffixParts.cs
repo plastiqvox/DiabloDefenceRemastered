@@ -96,3 +96,75 @@ public sealed class TeleportAbility(TeleportAbilityParams p) : IAbilityPart
 
     public void Interrupt(in EnemyCtx ctx, ref PartSlot slot, ref ActionState action, InterruptReason why) => _teleport.Interrupt(ctx, ref action);
 }
+
+// ── hostile_aura ───────────────────────────────────────────────────
+
+public sealed record HostileAuraParams
+{
+    public float Radius { get; init; } = 220f;
+    /// <summary>펄스 간격(초)·펄스 기본 피해(그 적의 damage 배율·버프를 거침, 0 이면 펄스 없음)·주인공 자리에 낼 이펙트.</summary>
+    public float Interval { get; init; } = 1.5f;
+    public float Damage { get; init; }
+    public EffectRef? HitEffect { get; init; }
+    /// <summary>참이면 반경 안 주인공을 늘 냉기 둔화(<c>rules.hero.chill</c> — 홀리 프리즈).</summary>
+    public bool Chill { get; init; }
+    /// <summary>반경 안 주인공의 방어를 이만큼 깎음(컨빅션).</summary>
+    public float ArmorDown { get; init; }
+}
+
+/// <summary>
+/// 주인공을 해치는 오라(2026-11-18 사용자 "오라 스킬은 유니크 몹들이 쓰는 걸로" — 디아2 성기사 오라): 반경 안에 주인공이 있으면
+/// <c>interval</c> 마다 펄스 피해(홀리 파이어·홀리 쇼크), 늘 냉기 둔화(홀리 프리즈), 방어 감소(컨빅션). 펄스는 오라에 들어온 뒤 첫 간격이 지나야 — 들어오자마자 맞지 않게.
+/// </summary>
+public sealed class HostileAura(HostileAuraParams p) : IAuraPart
+{
+    public HostileAuraParams Params => p;
+
+    public void Tick(in EnemyCtx ctx, ref PartSlot slot)
+    {
+        var w = ctx.World;
+        var hero = w.Hero;
+        if (hero.Dead || Vector2.DistanceSquared(hero.Pos, ctx.Self.Pos) > p.Radius * p.Radius)
+        {
+            slot.Timer = 0f;
+            return;
+        }
+        if (p.Chill && w.Defs.Rules.Hero?.Chill is not null) hero.ChillTime = MathF.Max(hero.ChillTime, 0.25f);
+        if (p.ArmorDown > 0f)
+        {
+            hero.AuraArmorDown = MathF.Max(hero.AuraArmorDown, p.ArmorDown);
+            hero.AuraArmorTime = 0.25f;
+        }
+        if (p.Damage <= 0f) return;
+        slot.Timer += World.Dt;
+        if (slot.Timer < p.Interval) return;
+        slot.Timer -= p.Interval;
+        w.Damage.ToHero(ctx.Self.Id, ctx.FinalDamage(p.Damage));
+        EnemyFx.Effect(w, p.HitEffect, hero.Pos, 0f);
+    }
+}
+
+// ── thorns ─────────────────────────────────────────────────────────
+
+public sealed record ThornsParams
+{
+    /// <summary>되돌려 주는 기본 피해(그 적의 damage 배율을 거침 — 주인공 무기 피해 비율이 아니라 고정: 한 방이 큰 주문에 죽지 않게).</summary>
+    public float Damage { get; init; } = 4f;
+    /// <summary>한 번 되돌린 뒤 다시까지(초) — 주인공 무기가 초당 여러 번 맞히므로 꼭 둔다.</summary>
+    public float Cooldown { get; init; } = 0.6f;
+    public EffectRef? HitEffect { get; init; }
+}
+
+/// <summary>손즈 오라(2026-11-18 유니크 오라): 이 적이 맞으면(쿨 지나면) 주인공에게 가시 피해를 되돌린다(거리 무관 — 원작처럼 때린 쪽이 다침).</summary>
+public sealed class Thorns(ThornsParams p) : IHurtHookPart
+{
+    public ThornsParams Params => p;
+
+    public void OnHurt(in EnemyCtx ctx, ref PartSlot slot, in HitLanded hit)
+    {
+        if (slot.Cooldown > 0f || hit.Applied <= 0 || ctx.World.Hero.Dead) return;
+        slot.Cooldown = p.Cooldown;
+        ctx.World.Damage.ToHero(ctx.Self.Id, ctx.FinalDamage(p.Damage));
+        EnemyFx.Effect(ctx.World, p.HitEffect, ctx.World.Hero.Pos, 0f);
+    }
+}

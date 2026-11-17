@@ -27,12 +27,29 @@
       "behaviors_add": [ { "type": "spark_on_hurt", "projectile": "pj_spark", "count": 3, "cooldown": 0.5, "damage": 5 } ] },
 
     // ── 우두머리 전용: 오라(aura — 하나만). 반경 안 일반 정의 적(졸개·정예·자기)에게 버프, 발밑 고리 = 버프 foot_ring ──
-    { "id": "aura_might", "name": "힘의", "label": "힘의 오라", "ranks": ["unique"], "group": "aura", "glow": [255, 90, 70],
+    // 2026-11-18 사용자 "오라 스킬도 가져오자, 오라 스킬은 유니크 몹이 쓰는 걸로": overlay = 디아2 오라 그림(오라 주인 발밑에 늘), 주인공을 해치는 오라 다섯 더함
+    { "id": "aura_might", "name": "힘의", "label": "힘의 오라", "ranks": ["unique"], "group": "aura", "glow": [255, 90, 70], "overlay": "fx_aura_might",
       "behaviors_add": [ { "type": "command_aura", "radius": 220, "buff": "aura_might", "include_self": true } ] },
-    { "id": "aura_fanatic", "name": "광신의", "label": "광신의 오라", "ranks": ["unique"], "group": "aura", "glow": [255, 210, 90],
+    { "id": "aura_fanatic", "name": "광신의", "label": "광신의 오라", "ranks": ["unique"], "group": "aura", "glow": [255, 210, 90], "overlay": "fx_aura_fanatic",
       "behaviors_add": [ { "type": "command_aura", "radius": 220, "buff": "aura_fanatic", "include_self": true } ] },
-    { "id": "aura_defiance", "name": "저항의", "label": "저항의 오라", "ranks": ["unique"], "group": "aura", "glow": [120, 200, 255],
+    { "id": "aura_defiance", "name": "저항의", "label": "저항의 오라", "ranks": ["unique"], "group": "aura", "glow": [120, 200, 255], "overlay": "fx_aura_defiance",
       "behaviors_add": [ { "type": "command_aura", "radius": 220, "buff": "aura_defiance", "include_self": true } ] },
+    // ── 주인공을 해치는 오라(hostile_aura·thorns — 피해는 그 적의 damage 배율을 거침) ──
+    // 홀리 파이어: 반경 안 주인공에게 1.5초마다 불 펄스
+    { "id": "aura_holy_fire", "name": "성화의", "label": "홀리 파이어", "ranks": ["unique"], "group": "aura", "glow": [255, 140, 60], "overlay": "fx_aura_holyfire",
+      "behaviors_add": [ { "type": "hostile_aura", "radius": 200, "interval": 1.5, "damage": 4, "hit_effect": "fx_hit_holyfire" } ] },
+    // 홀리 프리즈: 반경 안 주인공을 늘 냉기 둔화(rules.hero.chill)
+    { "id": "aura_holy_freeze", "name": "성빙의", "label": "홀리 프리즈", "ranks": ["unique"], "group": "aura", "glow": [140, 200, 255], "overlay": "fx_aura_holyfreeze",
+      "behaviors_add": [ { "type": "hostile_aura", "radius": 220, "chill": true } ] },
+    // 홀리 쇼크: 2초마다 센 번개 펄스
+    { "id": "aura_holy_shock", "name": "성뢰의", "label": "홀리 쇼크", "ranks": ["unique"], "group": "aura", "glow": [190, 210, 255], "overlay": "fx_aura_holyshock",
+      "behaviors_add": [ { "type": "hostile_aura", "radius": 200, "interval": 2.0, "damage": 6, "hit_effect": "fx_hit_holyshock" } ] },
+    // 컨빅션: 반경 안 주인공 방어 −5
+    { "id": "aura_conviction", "name": "확신의", "label": "컨빅션", "ranks": ["unique"], "group": "aura", "glow": [200, 120, 255], "overlay": "fx_aura_conviction",
+      "behaviors_add": [ { "type": "hostile_aura", "radius": 260, "armor_down": 5 } ] },
+    // 손즈: 이 적을 때리면(0.6초마다) 가시 피해가 되돌아옴
+    { "id": "aura_thorns", "name": "가시의", "label": "손즈", "ranks": ["unique"], "group": "aura", "glow": [220, 200, 160], "overlay": "fx_aura_thorns",
+      "behaviors_add": [ { "type": "thorns", "damage": 4, "cooldown": 0.6, "hit_effect": "fx_hit_thorns" } ] },
 
     // ── 우두머리 전용: 그 밖 ──
     // 순간이동: 주인공이 200~900px 이면 7s 마다 주인공 둘레 150~210 에 예고 원 0.6s 뒤 나타남

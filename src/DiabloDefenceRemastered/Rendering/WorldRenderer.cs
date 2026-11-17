@@ -438,6 +438,15 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         // 독(2026-11-18 네크로맨서): 초록 덧칠, 느리게 맥동
         if (e.PoisonTime > 0f && e.HitFlashTime <= 0f)
             _glows.Add(new GlowDraw(tex, src, dest, PoisonTint, (0.3f + 0.1f * MathF.Sin(f.StageTick * 0.3f + e.Id.Slot)) * fogA));
+        // 우두머리 오라(2026-11-18): 접두사 overlay — 발밑에 디아2 오라 그림을 늘 돌림(가산)
+        for (var i = 0; i < AffixSlots.MaxAffixes; i++)
+            if (e.AffixIdx[i] >= 0 && w.Defs.Affixes[e.AffixIdx[i]].Overlay is { } aura)
+            {
+                var start = _glows.Count;
+                var adef = aura.Effect.Def;
+                CollectEffect(adef, f.StageTick * World.Dt, draw, aura.Scale ?? adef.Scale ?? 1f, aura.Tint ?? adef.Tint, Vector2.Zero, 0, _glows);
+                for (var k = start; k < _glows.Count; k++) _glows[k] = _glows[k] with { Alpha = _glows[k].Alpha * fogA };
+            }
         // 저주(2026-11-18 네크로맨서): 머리 위 디아2 저주 그림(원점이 발 — 그림이 머리 위에 그려져 있다), 끝나기 1초 전부터 흐려짐
         if (e.CurseTime > 0f && e.CurseFx is { } curse)
         {

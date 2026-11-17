@@ -147,6 +147,8 @@ public sealed partial class Hero
     public float InvulnTime;
     /// <summary>냉기 둔화 남은 시간(2026-11-14, 기획 9.3 냉기 강화 — <c>DamageFlags.Chill</c> 피해가 들어가면 <c>rules.hero.chill.duration</c> 으로 채움, 이동 × <c>move_mul</c>).</summary>
     public float ChillTime;
+    /// <summary>컨빅션 오라(2026-11-18 유니크 오라 — <c>hostile_aura</c> 의 armor_down): 받는 피해 계산의 방어에서 뺄 값·남은 시간(오라 안이면 매 틱 다시 채움).</summary>
+    public float AuraArmorDown, AuraArmorTime;
     public float HitFlashTime;
     public MoveIntent Intent;
     public float MoveSpeed;

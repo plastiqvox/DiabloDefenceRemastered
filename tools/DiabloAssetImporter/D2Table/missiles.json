@@ -28,7 +28,19 @@
     { "out": "d2/missiles/poisonnova",         "dcc": "data\\global\\missiles\\poisonNova.dcc" },
     { "out": "d2/missiles/corpseexplode",      "dcc": "data\\global\\missiles\\CorpseExplodeGuts.dcc" },
     { "out": "d2/missiles/corpseexplodepoison", "dcc": "data\\global\\missiles\\CorpseExplodeGutsPoison.dcc" },
-    { "out": "d2/missiles/poisonsparks",       "dcc": "data\\global\\missiles\\PoisonSparks.dcc" }
+    { "out": "d2/missiles/poisonsparks",       "dcc": "data\\global\\missiles\\PoisonSparks.dcc" },
+    // 유니크 몬스터 오라(2026-11-18 사용자 "오라 스킬은 유니크 몹들이 쓰는 걸로") — 원본 overlay.txt 의 *Back(발밑·몸 뒤) 그림과 맞음 그림
+    { "out": "d2/overlays/aura_might",      "dcc": "data\\global\\overlays\\AuraMightBack.dcc",     "pad_to_origin": true },
+    { "out": "d2/overlays/aura_defiance",   "dcc": "data\\global\\overlays\\AuraDefianceBack.dcc",  "pad_to_origin": true },
+    { "out": "d2/overlays/aura_fanatic",    "dcc": "data\\global\\overlays\\Fanatacism_Back.dcc",   "pad_to_origin": true },
+    { "out": "d2/overlays/aura_holyfire",   "dcc": "data\\global\\overlays\\AuraHolyFireBack.dcc",  "pad_to_origin": true },
+    { "out": "d2/overlays/aura_holyfreeze", "dcc": "data\\global\\overlays\\HolyFreeze.dcc",        "pad_to_origin": true },
+    { "out": "d2/overlays/aura_holyshock",  "dcc": "data\\global\\overlays\\HolyShock_back.dcc",    "pad_to_origin": true },
+    { "out": "d2/overlays/aura_thorns",     "dcc": "data\\global\\overlays\\AuraThornsBack.dcc",    "pad_to_origin": true },
+    { "out": "d2/overlays/aura_conviction", "dcc": "data\\global\\overlays\\Conviction.dcc",        "pad_to_origin": true },
+    { "out": "d2/overlays/hit_holyfire",    "dcc": "data\\global\\overlays\\AuraHolyFireHit.dcc",   "pad_to_origin": true },
+    { "out": "d2/overlays/hit_holyshock",   "dcc": "data\\global\\overlays\\ShockHitSm.dcc",        "pad_to_origin": true },
+    { "out": "d2/overlays/hit_thorns",      "dcc": "data\\global\\overlays\\AuraThornsHit.dcc",     "pad_to_origin": true }
   ],
   // 소리(d2sfx.mpq — 이름은 원본 data\global\excel\sounds.txt 의 FileName). 프로즌 오브 전용 소리는 표에 없어 얼음 화살(icebolt1)
   "sounds": [

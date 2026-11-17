@@ -188,6 +188,8 @@ public sealed record AffixDef : IDef
     public float? Alpha { get; init; }
     /// <summary>몸에 지닌 빛(불꽃·냉기·번개 강화 — 셰이더 빛, 정의 <c>light</c> 가 없을 때).</summary>
     public CarriedLightDef? Light { get; init; }
+    /// <summary>발밑에 늘 도는 그림(2026-11-18 우두머리 오라 — 디아2 오라 그림, 반복 이펙트). 없으면 없음. 그리기만.</summary>
+    public EffectRef? Overlay { get; init; }
     /// <summary>주인공을 맞히면 냉기 둔화(<c>DamageFlags.Chill</c>, 근접·이 적의 탄 모두).</summary>
     public bool Chill { get; init; }
     /// <summary><c>shoot_projectile</c> 한 번에 더 쏘는 탄 수(다중 사격 — 부채꼴).</summary>
