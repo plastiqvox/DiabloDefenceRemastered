@@ -1,0 +1,24 @@
+// 디아2 마법 그림 가져오기 표(2026-11-17 사용자 요청 "디아2 주문도 가져오기" — d2 명령, D2Command). 원본 d2data.mpq(필요하면 d2exp.mpq)를 읽기만 한다.
+// 그림 이름은 원본 data\global\excel\missiles.txt 의 CelFile 열(probe text 로 확인). 출력은 Assets/d2/ — d1 manifest·표 해시와 무관.
+// 첫 묶음: 프로즌 오브(FrozenOrb·FrozenOrbBolt·FrozenOrbExplode), 메테오(Meteor·MeteorTail·MeteorCenter·MeteorExplode·MeteorFire), 블레스드 해머
+{
+  "palette": "data\\global\\palette\\act1\\pal.dat",
+  "missiles": [
+    { "out": "d2/missiles/iceorb",          "dcc": "data\\global\\missiles\\IceOrb.dcc" },
+    { "out": "d2/missiles/icebolt",         "dcc": "data\\global\\missiles\\IceBolt.dcc" },
+    { "out": "d2/missiles/iceorbexplode",   "dcc": "data\\global\\missiles\\IceOrbExplode.dcc" },
+    { "out": "d2/missiles/meteor",          "dcc": "data\\global\\missiles\\Meteor.dcc" },
+    { "out": "d2/missiles/meteortail",      "dcc": "data\\global\\missiles\\MeteorTail.dcc" },
+    { "out": "d2/missiles/meteortarget",    "dcc": "data\\global\\missiles\\MeteorTargetIndicator.dcc" },
+    { "out": "d2/missiles/exparrowexplode", "dcc": "data\\global\\missiles\\ExpArrowExplode.dcc" },
+    { "out": "d2/missiles/groundfire",      "dcc": "data\\global\\missiles\\groundFireMedium.dcc" },
+    { "out": "d2/missiles/blessedhammer",   "dcc": "data\\global\\missiles\\blessedhammer.dcc" }
+  ],
+  // 소리(d2sfx.mpq — 이름은 원본 data\global\excel\sounds.txt 의 FileName). 프로즌 오브 전용 소리는 표에 없어 얼음 화살(icebolt1)
+  "sounds": [
+    { "out": "d2/sound/icebolt1.wav",      "path": "data\\global\\sfx\\skill\\sorceress\\icebolt1.wav" },
+    { "out": "d2/sound/meteorlaunch.wav",  "path": "data\\global\\sfx\\skill\\sorceress\\meteorlaunch.wav" },
+    { "out": "d2/sound/meteorimpact.wav",  "path": "data\\global\\sfx\\skill\\sorceress\\meteorimpact.wav" },
+    { "out": "d2/sound/hammerlaunch1.wav", "path": "data\\global\\sfx\\skill\\paladin\\hammerlaunch1.wav" }
+  ]
+}

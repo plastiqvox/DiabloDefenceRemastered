@@ -1,0 +1,89 @@
+using DiabloDefenceRemastered.Core.Sim.Weapons;
+using DiabloDefenceRemastered.Tests.Combat;
+
+namespace DiabloDefenceRemastered.Tests.Weapons;
+
+/// <summary>
+/// 디아2 주문용 투사체 동작(2026-11-17): 자식 뿌리기(<c>emit</c> — 프로즌 오브), 지연 낙하(패턴 <c>meteor</c>), 나선(패턴 <c>spiral</c> — 블레스드 해머). 합성 정의.
+/// </summary>
+public class D2SpellTests
+{
+    private static readonly ProjectileDef PjBolt = CombatKit.Projectile("t_pj_bolt", 4f, 300f, range: 100f);
+    private static readonly ProjectileDef PjOrb = CombatKit.Projectile("t_pj_forb", 10f, range: 200f) with
+    {
+        Emit = new EmitDef { Projectile = DefRef<ProjectileDef>.To(PjBolt), Interval = 0.1f, Count = 2, EndCount = 4 },
+    };
+    private static readonly ProjectileDef PjMeteor = CombatKit.Projectile("t_pj_met", 4f, lifetime: 1f, blocked: false, explosion: new ExplosionDef());
+    private static readonly ProjectileDef PjHammer = CombatKit.Projectile("t_pj_ham", 8f, lifetime: 2f, blocked: false);
+
+    private static float?[] Row(float v) => [v, v, v, v, v, v, v, v];
+
+    private static WeaponDef Weapon(string id, string pattern, ProjectileDef pj, Dictionary<string, float> b, Dictionary<string, float?[]> levels) => CombatKit.Fireball() with
+    {
+        Id = id, Pattern = pattern, Projectile = DefRef<ProjectileDef>.To(pj), Targeting = Targetings.Part("nearest", 450f), Base = b, Levels = levels,
+    };
+
+    private static TestWorld World(WeaponDef w)
+    {
+        var t = CombatKit.World();
+        CombatKit.ClearWeapons(t.World);
+        t.World.Hero.Weapons[0] = new WeaponSlot { Def = w, Level = 1, MaxedAtTick = -1 };
+        return t;
+    }
+
+    private static int Count(World w, ProjectileDef def) => w.Projectiles.Items.ToArray().Count(p => !p.Removed && p.Def == def);
+
+    [Fact]
+    public void Emit_OrbSpawnsChildrenWhileFlying_RingAtEnd_OrbNeverHits()
+    {
+        var w = Weapon("t_forb", "fan", PjOrb, new() { ["speed"] = 100, ["range"] = 200 },
+            new() { ["damage"] = Row(10), ["cooldown"] = Row(99), ["count"] = Row(1), ["pierce"] = Row(1), ["spread"] = Row(0) });
+        var t = World(w);
+        var e = t.AddEnemy(t.World.Hero.Pos + new Vector2(0f, 400f));      // 멀리(조준만) — 오브 길 위에는 없음
+        t.Step(15);
+        Assert.Equal(1, Count(t.World, PjOrb));
+        Assert.True(Count(t.World, PjBolt) >= 2);
+        Assert.All(t.World.Projectiles.Items.ToArray().Where(p => p.Def == PjBolt), p => Assert.Equal(0, p.WeaponSlot));   // 자식은 무기 칸을 잇는다
+        t.Step(110);                                                       // 사거리 200 / 100px/s = 2초 → 끝, 고리 4개
+        Assert.Equal(0, Count(t.World, PjOrb));
+        Assert.True(Count(t.World, PjBolt) >= 4);
+        Assert.True(e.Hp > 0f);
+    }
+
+    [Fact]
+    public void Meteor_WaitsLifetimeAtTarget_ThenExplodes()
+    {
+        var w = Weapon("t_met", "meteor", PjMeteor, new() { ["lifetime"] = 0.5f },
+            new() { ["damage"] = Row(30), ["radius"] = Row(40), ["cooldown"] = Row(99), ["count"] = Row(1) });
+        var t = World(w);
+        var e = t.AddEnemy(t.World.Hero.Pos + new Vector2(200f, 0f));
+        var hp = e.Hp;
+        t.Step(3);
+        var m = Assert.Single(t.World.Projectiles.Items.ToArray(), p => !p.Removed && p.Def == PjMeteor);
+        Assert.True(Vector2.Distance(m.Pos, e.Pos) < 1f);                 // 대상 자리에
+        Assert.Equal(hp, e.Hp);                                            // 아직 안 맞음
+        t.Step(40);
+        Assert.Equal(0, Count(t.World, PjMeteor));
+        Assert.True(e.Hp < hp);                                            // 터짐
+    }
+
+    [Fact]
+    public void Spiral_RadiusGrowsAndTurnsAroundCastPoint()
+    {
+        var w = Weapon("t_ham", "spiral", PjHammer, new() { ["speed"] = 60, ["rotation"] = 180, ["lifetime"] = 2 },
+            new() { ["damage"] = Row(10), ["count"] = Row(2), ["cooldown"] = Row(99) });
+        var t = World(w);
+        t.AddEnemy(t.World.Hero.Pos + new Vector2(300f, 0f));
+        var center = t.World.Hero.Pos;
+        t.Step(2);
+        var hammers = t.World.Projectiles.Items.ToArray().Where(p => !p.Removed && p.Def == PjHammer).ToList();
+        Assert.Equal(2, hammers.Count);
+        var r0 = Vector2.Distance(hammers[0].Pos, center);
+        var a0 = MathF.Atan2(hammers[0].Pos.Y - center.Y, hammers[0].Pos.X - center.X);
+        t.Step(30);
+        var r1 = Vector2.Distance(hammers[0].Pos, center);
+        var a1 = MathF.Atan2(hammers[0].Pos.Y - center.Y, hammers[0].Pos.X - center.X);
+        Assert.True(r1 > r0 + 20f);                                        // 0.5초 × 60px/s
+        Assert.True(MathF.Abs(a1 - a0) > 0.5f);                           // 0.5초 × 180°/s = 90°
+    }
+}

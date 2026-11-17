@@ -104,6 +104,28 @@ public class ActiveSpellTests
         Assert.Equal(EntityId.None, w.Hero.TargetId);
     }
 
+    [Fact]
+    public void TargetNext_CyclesFacingSideByDistance_SkipsBehind()
+    {
+        // 2026-11-18 "f 를 눌렀을 때 바라보는 방향에서 가까운 순으로": 동쪽을 볼 때 뒤(서쪽)의 더 가까운 적은 건너뜀
+        var t = World();
+        var w = t.World;
+        var behind = t.AddEnemy(w.Hero.Pos + new Vector2(-50f, 0f));
+        var front1 = t.AddEnemy(w.Hero.Pos + new Vector2(100f, 0f));
+        var front2 = t.AddEnemy(w.Hero.Pos + new Vector2(300f, 20f));
+        Step(t);
+        Assert.Equal(behind.Id, w.Hero.TargetId);                      // 저절로 잡을 때는 가장 가까운 적
+        w.Hero.Facing = new Vector2(1f, 0f);
+        Step(t, CommandButtons.TargetNext);
+        Assert.Equal(front1.Id, w.Hero.TargetId);
+        w.Hero.Facing = new Vector2(1f, 0f);
+        Step(t, CommandButtons.TargetNext);
+        Assert.Equal(front2.Id, w.Hero.TargetId);
+        w.Hero.Facing = new Vector2(1f, 0f);
+        Step(t, CommandButtons.TargetNext);
+        Assert.Equal(front1.Id, w.Hero.TargetId);                      // 끝이면 앞쪽 처음 — 뒤는 건너뜀
+    }
+
     /// <summary>시전 시간(2026-11-15 "캐스팅 모션", "시전 중 제자리"): 누른 틱에 마나·쿨을 내고 제자리, 시전이 끝나는 틱에 쏜다. 순간이동은 시전을 끊는다.</summary>
     [Fact]
     public void CastTime_PaysOnPress_HoldsStill_FiresAtEnd_BlinkCancels()

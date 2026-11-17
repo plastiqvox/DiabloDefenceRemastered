@@ -29,6 +29,12 @@ public static class ProjectileMotion
                 p.OrbitAngle += p.AngularSpeed * dt;
                 PlaceOrbit(p, world.Hero.Pos);
                 break;
+            case MotionKind.Spiral:
+                // 나선(2026-11-17 블레스드 해머): 쏜 자리를 돌며 반경이 늘어남 — 궤도와 같은 자리 계산, 중심만 고정
+                p.OrbitAngle += p.AngularSpeed * dt;
+                p.OrbitRadius += p.RadialSpeed * dt;
+                PlaceOrbit(p, p.SpiralCenter);
+                break;
             default:
                 p.Pos += p.Vel * dt;
                 break;
@@ -81,6 +87,7 @@ public sealed class ProjectilesSystem : ISimSystem
             p.Age += World.Dt;
             var from = p.Pos;
             ProjectileMotion.Move(world, p);
+            if (p.Faction == Faction.Hero && p.Def.Emit is { } emit) EmitTick(world, p, emit);
             var to = p.Pos;
 
             var blocked = false;
@@ -122,6 +129,7 @@ public sealed class ProjectilesSystem : ISimSystem
     /// <summary>주인공 투사체의 맞음. 끝났으면 참(그때 <c>p.Pos</c> = 맞은 자리).</summary>
     private static bool HitEnemies(World world, Projectile p, Vector2 from, Vector2 to)
     {
+        if (p.NoHit || p.Def.Emit is not null) return false;   // 운반체(오브)·지연 폭발(메테오 표시)은 맞히지 않는다
         var buf = world.Combat.Query;
         var enemies = world.Enemies;
         if (p.Motion == MotionKind.Orbit)
@@ -234,6 +242,30 @@ public sealed class ProjectilesSystem : ISimSystem
     {
         if (p.Faction == Faction.Hero && p.ExplodeRadius > 0f) Explode(world, p, p.Pos);
         if (p.Def.OnEnd is { } onEnd) CombatSpawner.OnEndHazard(world, p, onEnd);
+        if (p.Faction == Faction.Hero && p.Def.Emit is { EndCount: > 0 } emit) Emit(world, p, emit, emit.EndCount, 0f);
+    }
+
+    /// <summary>자식 뿌리기 시간(<c>ProjectileDef.Emit</c> — 2026-11-17 프로즌 오브): 쏜 다음 틱부터 <c>interval</c> 마다.</summary>
+    private static void EmitTick(World world, Projectile p, EmitDef emit)
+    {
+        p.EmitTimer -= World.Dt;
+        while (p.EmitTimer <= 1e-6f)
+        {
+            Emit(world, p, emit, emit.Count, p.EmitIndex * emit.Spin);
+            p.EmitIndex++;
+            p.EmitTimer += MathF.Max(World.Dt, emit.Interval);
+        }
+    }
+
+    /// <summary><paramref name="count"/> 개를 같은 간격으로(시작 각 <paramref name="startDeg"/>). 자식은 다음 틱부터 움직이고 다시 뿌리지 않는다.</summary>
+    private static void Emit(World world, Projectile p, EmitDef emit, int count, float startDeg)
+    {
+        var child = emit.Projectile.Def;
+        for (var k = 0; k < count; k++)
+        {
+            var a = (startDeg + 360f * k / Math.Max(1, count)) * MathX.DegToRad;
+            HeroShots.SpawnChild(world, p, child, p.Pos, new Vector2(MathF.Cos(a), MathF.Sin(a)), p.Damage * emit.DamageMul);
+        }
     }
 
     private static void Explode(World world, Projectile p, Vector2 at)

@@ -39,6 +39,39 @@ public static class HeroShots
         return p;
     }
 
+    /// <summary>
+    /// 투사체가 뿌린 자식 투사체(2026-11-17 — <c>ProjectileDef.Emit</c>): 부모의 무기 칸·피해 배율·치명·밀침을 잇고, 사거리·관통·속도는 자식 정의(속도 없으면 300).
+    /// </summary>
+    public static Projectile SpawnChild(World world, Projectile parent, ProjectileDef def, Vector2 origin, Vector2 dir, float damage)
+    {
+        Cap(world, Faction.Hero, world.Defs.Rules.Caps?.HeroProjectiles ?? DefaultHeroCap);
+        var p = world.Projectiles.Add();
+        var speed = def.Speed ?? 300f;
+        p.Def = def;
+        p.Faction = Faction.Hero;
+        p.Pos = p.PrevPos = origin;
+        p.Speed = speed;
+        p.Vel = dir * speed;
+        p.Radius = def.Radius;
+        p.Tint = def.Tint;
+        p.Scale = def.Scale;
+        p.Age = 0f;
+        p.RangeLeft = def.Range ?? float.PositiveInfinity;
+        var life = def.Lifetime ?? (float.IsPositiveInfinity(p.RangeLeft) ? FallbackLifetime : float.PositiveInfinity);
+        p.TimeLeft = p.Duration = life;
+        p.Owner = EntityId.None;
+        p.WeaponSlot = parent.WeaponSlot;
+        p.SpawnTick = world.Tick;
+        p.Damage = damage;
+        p.DamagePct = parent.DamagePct;
+        p.CritChance = parent.CritChance;
+        p.Knockback = parent.Knockback * 0.5f;
+        p.Weapon = parent.Weapon;
+        p.Motion = MotionKind.Straight;
+        p.PierceLeft = Math.Max(1, def.Pierce);
+        return p;
+    }
+
     /// <summary>주인공 쪽 장판(지옥불 장판·진화 <c>ground_pool</c> 효과). 틱은 만든 다음 틱부터.</summary>
     public static Hazard Pool(World world, int slotIndex, EffectRef? effect, Vector2 pos, float radius, float duration, float tickInterval,
                               float tickDamage, float damagePct, float critChance, float effectScale = 1f)

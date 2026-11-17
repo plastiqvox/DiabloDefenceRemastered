@@ -60,7 +60,7 @@ public class RealAudioDataTests
         // 다른 묶음이 정의를 넣으면 사라질 오류(합친 뒤 실제 데이터 시험이 0 을 본다). 이 목록 = 다른 묶음에 넘길 ID
         string[] pending =
         [
-            "$.sound_bindings.effects.fx_bolt_hit", "$.sound_bindings.effects.fx_fire_explosion", "$.sound_bindings.effects.fx_portal_red",
+            "$.sound_bindings.effects.fx_bolt_hit", "$.sound_bindings.effects.fx_fire_explosion", "$.sound_bindings.effects.fx_meteor_explode", "$.sound_bindings.effects.fx_portal_red",
             "$.sound_bindings.enemies.skeleton_king",
             "$.sound_bindings.hero.sorcerer",
             "$.sound_bindings.music.stage_cathedral",
@@ -70,10 +70,10 @@ public class RealAudioDataTests
             "$.sound_bindings.projectiles.pj_fire_arrow", "$.sound_bindings.projectiles.pj_sk_orb", "$.sound_bindings.projectiles.pj_sk_orb_big",
             "$.sound_bindings.rewards.reward_chest", "$.sound_bindings.rewards.reward_healer", "$.sound_bindings.rewards.reward_smith",
             "$.sound_bindings.rewards.reward_tome", "$.sound_bindings.rewards.reward_witch",
-            "$.sound_bindings.weapons.arcane_orbit", "$.sound_bindings.weapons.blood_star", "$.sound_bindings.weapons.chain_lightning", "$.sound_bindings.weapons.charged_bolt",
-            "$.sound_bindings.weapons.fire_wall", "$.sound_bindings.weapons.fireball", "$.sound_bindings.weapons.firebolt", "$.sound_bindings.weapons.flame_wave",
+            "$.sound_bindings.weapons.arcane_orbit", "$.sound_bindings.weapons.blessed_hammer", "$.sound_bindings.weapons.blood_star", "$.sound_bindings.weapons.chain_lightning", "$.sound_bindings.weapons.charged_bolt",
+            "$.sound_bindings.weapons.fire_wall", "$.sound_bindings.weapons.fireball", "$.sound_bindings.weapons.firebolt", "$.sound_bindings.weapons.flame_wave", "$.sound_bindings.weapons.frozen_orb",
             "$.sound_bindings.weapons.guardian", "$.sound_bindings.weapons.inferno",
-            "$.sound_bindings.weapons.lightning", "$.sound_bindings.weapons.lightning_wall", "$.sound_bindings.weapons.magic_missile", "$.sound_bindings.weapons.nova",
+            "$.sound_bindings.weapons.lightning", "$.sound_bindings.weapons.lightning_wall", "$.sound_bindings.weapons.magic_missile", "$.sound_bindings.weapons.meteor", "$.sound_bindings.weapons.nova",
             "$.sound_bindings.weapons.stone_curse",
         ];
         Assert.All(ctx.Errors, e => Assert.Equal(DataSeverity.Error, e.Severity));

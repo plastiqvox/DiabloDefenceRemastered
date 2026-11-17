@@ -21,7 +21,11 @@
       "inferno":         { "fire": "snd_fbolt" },
       "blood_star":      { "fire": "snd_blood_star" },
       "lightning_wall":  { "fire": "snd_lightning" },
-      "stone_curse":     { "fire": "snd_stone_curse" }
+      "stone_curse":     { "fire": "snd_stone_curse" },
+      // 디아2 주문(2026-11-17) — 디아2 소리(Assets/d2/sound)
+      "frozen_orb":      { "fire": "snd_d2_frozen_orb" },
+      "meteor":          { "fire": "snd_d2_meteor" },
+      "blessed_hammer":  { "fire": "snd_d2_hammer" }
     },
     "projectiles": {
       "pj_enemy_arrow": { "fire": "snd_bfire" },
@@ -37,6 +41,7 @@
     "effects": {
       "fx_fire_explosion": "snd_firimp",
       "fx_bolt_hit":       "snd_elecimp",
+      "fx_meteor_explode": "snd_d2_meteor_impact",
       "fx_portal_red":     "snd_portal_red"
     },
     "sprite_sets": {

@@ -68,6 +68,33 @@ internal static class ProbeCommand
                     output.Write(System.Text.Encoding.Latin1.GetString(bytes));
                     return 0;
                 }
+                case "dcc":
+                {
+                    // 디아2 DCC(2026-11-17): 방향·프레임·방향 상자. --sheet 면 방향마다 한 줄(act1 팔레트 — data\global\palette\act1\pal.dat, BGR)
+                    var p = o.Positional.ElementAtOrDefault(1) ?? throw new UsageException("probe dcc <경로>");
+                    var bytes = mpq.Read(p) ?? throw new UsageException($"{p} 없음");
+                    var dirs = Dcc.Decode(bytes);
+                    output.WriteLine($"{p}: 방향 {dirs.Count}, 프레임 {dirs[0].Frames.Count}");
+                    for (var d = 0; d < dirs.Count; d++)
+                        output.WriteLine($"  방향 {d}: 상자 ({dirs[d].BoxX}, {dirs[d].BoxY}) {dirs[d].Width}×{dirs[d].Height}");
+                    if (o.Get("--sheet") is { } dccSheet)
+                    {
+                        var full = Path.GetFullPath(dccSheet);
+                        if (RepoPaths.CheckOutput(Path.GetDirectoryName(full)!) is { } bad) throw new UsageException(bad);
+                        var pal = D2Palette(mpq.Read(@"data\global\palette\act1\pal.dat") ?? throw new UsageException("act1 팔레트 없음"));
+                        int cw = dirs.Max(x => x.Width) + 4, ch = dirs.Max(x => x.Height) + 4, cols = dirs[0].Frames.Count;
+                        var sheet = new RgbaImage(cw * cols, ch * dirs.Count);
+                        for (var y = 0; y < sheet.Height; y++)
+                            for (var x = 0; x < sheet.Width; x++)
+                                sheet.Set(x, y, 30, 30, 30, 255);
+                        for (var d = 0; d < dirs.Count; d++)
+                            for (var f = 0; f < dirs[d].Frames.Count; f++)
+                                sheet.DrawOver(RgbaImage.FromIndexed(dirs[d].Frames[f], pal, null, null), f * cw + 2, d * ch + 2);
+                        File.WriteAllBytes(full, Png.Encode(sheet));
+                        output.WriteLine($"격자 {full}");
+                    }
+                    return 0;
+                }
                 case "cl2":
                 {
                     var p = o.Positional.ElementAtOrDefault(1) ?? throw new UsageException("probe cl2 <경로>");
@@ -166,6 +193,20 @@ internal static class ProbeCommand
     /// <c>probe cel --sheet &lt;png&gt;</c>: 프레임 전부를 한 줄 10칸 격자로(칸 = 가장 큰 프레임, 어두운 바탕, l1.pal) — 표의 프레임 번호를 눈으로 고를 때.
     /// 줄 r·칸 c 가 프레임 10r + c + 1 이다. 원작 그림이 든 파일이라 저장소 밖에만 쓴다(1.4 출력 경로 검사).
     /// </summary>
+    /// <summary>디아2 팔레트(<c>pal.dat</c> — 256 × B,G,R)를 RGB 팔레트로.</summary>
+    internal static Palette D2Palette(byte[] bgr)
+    {
+        if (bgr.Length < 768) throw new InvalidDataException($"디아2 팔레트 크기 {bgr.Length} < 768");
+        var rgb = new byte[768];
+        for (var i = 0; i < 256; i++)
+        {
+            rgb[i * 3] = bgr[i * 3 + 2];
+            rgb[i * 3 + 1] = bgr[i * 3 + 1];
+            rgb[i * 3 + 2] = bgr[i * 3];
+        }
+        return Palette.Read(rgb);
+    }
+
     private static void SaveCelSheet(string path, IReadOnlyList<ReadOnlyMemory<byte>> frames, int? width, Palette pal, TextWriter output)
     {
         var full = Path.GetFullPath(path);

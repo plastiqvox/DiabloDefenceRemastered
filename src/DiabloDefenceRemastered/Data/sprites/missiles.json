@@ -30,6 +30,16 @@
     { "id": "inferno",  "source": "atlas", "file": "d1/missiles/inferno.png",  "frame": [96, 96], "directions": 1, "frames": 20, "origin": [48, 48] },
     { "id": "flare",    "source": "atlas", "file": "d1/missiles/flare.png",    "frame": [128, 128], "directions": 1, "frames": 16, "origin": [64, 64] },
     { "id": "flareexp", "source": "atlas", "file": "d1/missiles/flareexp.png", "frame": [128, 128], "directions": 1, "frames": 7,  "origin": [64, 64] },
+    // 디아2 주문(2026-11-17 — 가져오기 d2 명령, D2Table/missiles.json). 칸·프레임 = d2 명령 출력. 날아가는 것(오브·얼음 조각·해머)은 칸 가운데,
+    // 바닥에 서는 것(터짐·바닥 불·떨어질 자리·떨어지는 돌)은 디아2 땅 자리(d2 명령 origin)
+    { "id": "d2_iceorb",          "source": "atlas", "file": "d2/missiles/iceorb.png",          "frame": [54, 53],   "directions": 1,  "frames": 16, "origin": [27, 26] },
+    { "id": "d2_icebolt",         "source": "atlas", "file": "d2/missiles/icebolt.png",         "frame": [92, 55],   "directions": 16, "frames": 6,  "origin": [46, 27] },
+    { "id": "d2_iceorbexplode",   "source": "atlas", "file": "d2/missiles/iceorbexplode.png",   "frame": [230, 191], "directions": 1,  "frames": 18, "origin": [111, 113] },
+    { "id": "d2_meteortail",      "source": "atlas", "file": "d2/missiles/meteortail.png",      "frame": [77, 125],  "directions": 1,  "frames": 12, "origin": [49, 125] },
+    { "id": "d2_meteortarget",    "source": "atlas", "file": "d2/missiles/meteortarget.png",    "frame": [112, 74],  "directions": 1,  "frames": 17, "origin": [56, 43] },
+    { "id": "d2_exparrowexplode", "source": "atlas", "file": "d2/missiles/exparrowexplode.png", "frame": [208, 174], "directions": 1,  "frames": 16, "origin": [108, 123] },
+    { "id": "d2_groundfire",      "source": "atlas", "file": "d2/missiles/groundfire.png",      "frame": [66, 136],  "directions": 1,  "frames": 37, "origin": [33, 125] },
+    { "id": "d2_blessedhammer",   "source": "atlas", "file": "d2/missiles/blessedhammer.png",   "frame": [36, 38],   "directions": 16, "frames": 6,  "origin": [18, 19] },
 
     { "id": "icon_magic_missile", "source": "grid", "file": "d1/icons/magic_missile.png", "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
     { "id": "icon_fireball",      "source": "grid", "file": "d1/icons/fireball.png",      "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },

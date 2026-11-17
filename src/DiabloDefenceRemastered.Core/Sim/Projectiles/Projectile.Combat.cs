@@ -3,7 +3,7 @@ using System.Runtime.CompilerServices;
 namespace DiabloDefenceRemastered.Core.Sim;
 
 /// <summary>투사체 궤적(설계서 5.4) — 뜨거운 반복이라 가상 호출 대신 열거형 + switch. 새 궤적 = 값 하나 + 함수 하나.</summary>
-public enum MotionKind : byte { Straight, Homing, Orbit, Ricochet }
+public enum MotionKind : byte { Straight, Homing, Orbit, Ricochet, Spiral }
 
 /// <summary>맞은 적 목록 16칸(관통·튕김이 같은 적을 두 번 때리지 않게, 넘치면 가장 오래된 것부터 덮음 — 5.4).</summary>
 [InlineArray(Capacity)]
@@ -53,6 +53,14 @@ public sealed partial class Projectile
     public bool SightGated;
     /// <summary>적 쪽 <c>on_end</c> 장판의 틱 피해(쏜 적의 배율로 발사 순간에 굳힌 최종 값, 5.2).</summary>
     public float OnEndDamage;
+    /// <summary>적을 맞히지 않음(메테오 표시처럼 수명이 끝나야 터지는 것 — 2026-11-17).</summary>
+    public bool NoHit;
+    /// <summary>자식 뿌리기(<c>ProjectileDef.Emit</c>): 다음까지 남은 초·지금까지 뿌린 횟수.</summary>
+    public float EmitTimer;
+    public int EmitIndex;
+    /// <summary>나선(<see cref="MotionKind.Spiral"/>): 중심(쏜 자리)·반경 늘어나는 속도(px/s). 각·반경·각속도는 궤도 칸을 같이 쓴다.</summary>
+    public Vector2 SpiralCenter;
+    public float RadialSpeed;
 
     /// <summary>이 적을 이미 맞혔나.</summary>
     public bool HasHit(EntityId id)
@@ -88,5 +96,10 @@ public sealed partial class Projectile
         Weapon = null;
         SightGated = false;
         OnEndDamage = 0f;
+        NoHit = false;
+        EmitTimer = 0f;
+        EmitIndex = 0;
+        SpiralCenter = Vector2.Zero;
+        RadialSpeed = 0f;
     }
 }

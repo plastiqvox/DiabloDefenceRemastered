@@ -1,0 +1,24 @@
+// 메테오 — 키 주문, 서클 5(2026-11-17 디아2 주문). 잡은 대상 자리에 떨어질 자리 표시가 뜨고 lifetime 초 뒤 돌이 떨어져 반경 폭발 + 그 자리에 불 장판(on_explode).
+// 패턴 meteor(표시 투사체는 맞히지 않음), 떨어지는 돌은 투사체 정의 fall 로 그리기만. 그림 디아2 MeteorTargetIndicator·MeteorTail·ExpArrowExplode·groundFireMedium.
+// 아이콘은 디아2 아이콘(DC6)을 아직 못 읽어 파이어볼 아이콘을 붉게.
+{
+  "weapons": [
+    { "id": "meteor", "circle": 5, "name": "메테오", "icon": { "sprite": "icon_fireball", "tint": [255, 140, 90] }, "cast_clip": "cast_fire", "active": true, "mana_cost": 50, "cast_time": 1.0,
+      "pattern": "meteor", "targeting": { "type": "locked", "radius": 480 }, "projectile": "pj_meteor",
+      "max_level": 8,
+      "base": { "lifetime": 1.2, "knockback": 45 },
+      "levels": {
+        "damage":   [150, 170, 195, 220, 250, 280, 315, 360],
+        "radius":   [70, 70, 75, 75, 80, 85, 90, 100],
+        "cooldown": [7, 7, 6.6, 6.6, 6.2, 6.2, 5.8, 5.5],
+        "count":    [1, 1, 1, 1, 1, 1, 1, 1] },
+      "on_explode": [ { "type": "ground_pool", "effect": "fx_meteor_fire", "tick_damage": 14, "radius": 45, "duration": 3, "tick": 0.5 } ] }
+  ],
+  "projectiles": [
+    { "id": "pj_meteor", "sprite": "d2_meteortarget", "scale": 0.8, "blend": "additive",
+      "radius": 4, "turn_rate": 0, "lifetime": 1.2, "blocked_by_obstacles": false, "pierce": 1,
+      "explosion": { "damage_mul": 1.0, "effect": "fx_meteor_explode" },
+      "fall": { "sprite": "d2_meteortail", "height": 320, "scale": 1.0, "blend": "additive" },
+      "light": { "fx": "embers", "color": [255, 140, 60], "radius": 90, "intensity": 0.5, "height": 10 } }
+  ]
+}

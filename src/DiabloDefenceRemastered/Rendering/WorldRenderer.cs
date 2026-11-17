@@ -935,6 +935,12 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             if (p.Removed || p.Def.Light is not { } pl) continue;
             f.ShortLights.Add(new PointLight(Vector2.Lerp(p.PrevPos, p.Pos, _alphaInterp), pl.Radius * (p.Scale > 0f ? p.Scale : 1f), pl.Color, pl.Intensity, pl.Height));
             if (ProjectileSprite(p) is { } draw) Stamp(f, draw, pl.Color, pl.Intensity * ProjectileStampGain);
+            // 떨어지는 돌(메테오)도 빛 — 내려올수록 바닥이 밝아짐
+            if (FallSprite(p) is { } fall)
+            {
+                f.ShortLights.Add(new PointLight(fall.Dest.Center, pl.Radius * 1.5f, pl.Color, pl.Intensity * 1.5f, 40f));
+                Stamp(f, fall, pl.Color, pl.Intensity * ProjectileStampGain);
+            }
         }
         // 몸에서 빛을 내는 적(불타는 해골 — 2026-11-13): 어둠 속에서 다가오는 게 바닥·벽에 비쳐 보인다
         // 우두머리 불꽃·냉기·번개 강화(2026-11-14)는 접두사 light — 정의 빛이 없을 때
@@ -978,17 +984,24 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     /// <summary>그림 모양 빛을 빛 곱하기 뒤 한 번 더 가산하는 세기(밝은 바닥도 물들게).</summary>
     private const float StampEmissive = 0.35f;
 
-    /// <summary>반복 포탈(출구·도착) 그림 모양 빛 + 발밑 빛 고리(바닥 빛 — 예고 빛과 같은 길, 약하게). 적 붉은 포탈은 표시 이펙트라 일반 경로로 찍힌다.</summary>
+    /// <summary>
+    /// 반복 포탈(출구·도착) 그림 모양 빛 — 바닥에 눕힘(2026-11-18 사용자 관찰 "포탈 광원이 어색함"): 서 있는 문 그림을 그대로 찍으면 바닥에 세로 빛 기둥이 생겨
+    /// 그림을 가로 그대로·세로 <see cref="PortalFloorSquash"/> 배로 눌러 발 자리를 가운데로 찍는다(문에서 바닥으로 번지는 타원 빛). 예고 셰이더로 그리던 발밑 고리는 위험 표시처럼 일렁여 뺐다.
+    /// </summary>
     private void PortalLight(WorldFrame f, EffectDef def, EffectLightDef light, float age, Vector2 pos, float scale, Rgb tint, float k)
     {
         _scratch.Clear();
         CollectEffect(def, age, pos, scale, tint, Vector2.Zero, 0, _scratch);
-        foreach (var d in _scratch) Stamp(f, d, light.Color, k * EffectStampGain);
-        if (light.Fx == LightFx.Portal) f.GroundLights.Add(new GroundLight(false, pos, pos, 34f * scale, 0f, light.Color, PortalFloorLight * k));
+        foreach (var d in _scratch)
+        {
+            var hw = d.Dest.Width * 0.5f;
+            var hh = d.Dest.Height * PortalFloorSquash * 0.5f;
+            Stamp(f, d with { Dest = new RectF(pos.X - hw, pos.Y - hh, pos.X + hw, pos.Y + hh) }, light.Color, k * EffectStampGain);
+        }
     }
 
-    /// <summary>포탈 발밑 빛 고리 세기.</summary>
-    private const float PortalFloorLight = 0.3f;
+    /// <summary>포탈 그림 모양 빛을 바닥에 눕힐 때 세로 배율.</summary>
+    private const float PortalFloorSquash = 0.35f;
 
     /// <summary>빛점 하나(가산): 빛 색 번짐(크기 × <see cref="ParticleGlow"/>) + <paramref name="core"/> 면 흰 심.</summary>
     private void Mote(Primitives prim, Vector2 pos, float size, Rgb color, float a, bool core)
@@ -1071,6 +1084,22 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         f.LightStamps.Add(new LightStamp(d.Texture, new Rectangle(d.Src.X0, d.Src.Y0, d.Src.Width, d.Src.Height), Grow(d.Dest, StampGrow), c));
     }
 
+    /// <summary>
+    /// 떨어지는 그림(<c>ProjectileDef.Fall</c> — 2026-11-17 디아2 메테오): 수명 비율 t 만큼 내려와 끝에 투사체 자리. 프레임은 나이로 반복. 없거나 다 내려왔으면 null.
+    /// </summary>
+    private GlowDraw? FallSprite(Projectile p)
+    {
+        if (p.Def.Fall is not { } fall || p.Duration <= 0f || float.IsPositiveInfinity(p.Duration)) return null;
+        var t = Math.Clamp((p.Age + _alphaInterp * World.Dt) / p.Duration, 0f, 1f);
+        if (t >= 1f) return null;
+        var sprite = fall.Sprite.Def;
+        if (!Art.TryGetSprite(sprite, "", out var h)) return null;
+        var pos = ArtScale.RoundToTarget(Vector2.Lerp(p.PrevPos, p.Pos, _alphaInterp) - new Vector2(0f, fall.Height * (1f - t)), _scale);
+        var frame1 = 1 + (int)(p.Age / ProjectileFrameTime) % Math.Max(1, sprite.Frames);
+        if (!Art.Source(sprite, h, 0, frame1, out var page, out var src, out var dest, pos, fall.Scale)) return null;
+        return new GlowDraw(h.Pages[page], src, dest, Rgb.White, 1f);
+    }
+
     /// <summary>투사체 그림 한 장(7층과 같은 계산 — 속도 방향 열, 나이 프레임, 배율). 그림이 없으면 null.</summary>
     private GlowDraw? ProjectileSprite(Projectile p)
     {
@@ -1105,6 +1134,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         // 투사체(속도 방향 열, 주인공 투사체는 가산 한 겹 더, 적 투사체는 붉은 테)
         foreach (var p in w.Projectiles.Items)
         {
+            if (!p.Removed && FallSprite(p) is { } fall) (p.Def.Fall!.Blend == BlendKind.Additive ? _additive : _alpha7).Add(fall);
             if (p.Removed || ProjectileSprite(p) is not { } draw) continue;
             var dest = draw.Dest;
             (p.Def.Blend == BlendKind.Additive ? _additive : _alpha7).Add(draw);

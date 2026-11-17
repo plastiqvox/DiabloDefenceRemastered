@@ -1,0 +1,96 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using DiabloAssetImporter.Bake;
+using DiabloAssetImporter.Cli;
+using DiabloAssetImporter.Formats;
+using DiabloAssetImporter.Imaging;
+using DiabloAssetImporter.Mpq;
+using DiabloAssetImporter.Pipeline;
+
+namespace DiabloAssetImporter.Commands;
+
+/// <summary>
+/// <c>d2 --d2data &lt;d2data.mpq&gt; [--d2exp &lt;d2exp.mpq&gt;]</c> (2026-11-17 사용자 요청 "디아2 주문도 가져오기"): 표 <c>D2Table/missiles.json</c> 의 DCC 를 풀어
+/// <c>Assets/&lt;out&gt;.png</c>·<c>.json</c>(d1 과 같은 그림판 형식)으로 쓴다. 원본은 읽기만.
+/// <list type="bullet">
+/// <item><c>d2/</c> 는 <c>d1/</c> 밖이라 가져오기 manifest·표 해시와 무관 — 게임 시작 검사는 파일이 있는지만 본다(원작 exe PNG 와 같은 취급).</item>
+/// <item>방향 순서: 디아2 파일 순서(남서·북서·북동·남동·남·서·북·동, 16방향이면 사이 방향 여덟)를 게임 열 순서(남에서 시계 방향 — <c>FacingMath</c>)로 바꾼다.</item>
+/// <item>방향마다 상자가 달라 모든 방향을 한 칸(합친 상자)에 놓는다. 원점 = 디아2 땅 자리(0, 0) — 출력 줄의 <c>origin</c> 을 그림 정의에 적는다.</item>
+/// <item>팔레트 = 표의 <c>palette</c>(디아2 <c>pal.dat</c>, B·G·R).</item>
+/// </list>
+/// </summary>
+internal static class D2Command
+{
+    /// <summary>게임 열 → 디아2 방향 번호(16방향).</summary>
+    private static readonly int[] Map16 = [4, 8, 0, 9, 5, 10, 1, 11, 6, 12, 2, 13, 7, 14, 3, 15];
+    /// <summary>게임 열 → 디아2 방향 번호(8방향).</summary>
+    private static readonly int[] Map8 = [4, 0, 5, 1, 6, 2, 7, 3];
+
+    public static int Run(Options o, string cwd, TextWriter output)
+    {
+        o.Allow("--d2data", "--d2exp", "--d2sfx");
+        var root = ImportCommand.FindRoot(cwd) ?? throw new UsageException("저장소 뿌리를 찾을 수 없다");
+        var dataPath = o.Get("--d2data") ?? throw new UsageException("--d2data <d2data.mpq> 를 준다");
+        using var data = MpqSource.Open(dataPath);
+        using var exp = o.Get("--d2exp") is { } e ? MpqSource.Open(e) : null;
+        using var sfx = o.Get("--d2sfx") is { } s ? MpqSource.Open(s) : null;
+        byte[] Read(string p) => exp?.Read(p) ?? data.Read(p) ?? sfx?.Read(p) ?? throw new UsageException($"{p} 가 디아2 MPQ 에 없다");
+
+        var tablePath = Path.Combine(root, "tools", "DiabloAssetImporter", "D2Table", "missiles.json");
+        var table = JsonNode.Parse(File.ReadAllText(tablePath), null,
+            new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true })!;
+        var pal = ProbeCommand.D2Palette(Read((string)table["palette"]!));
+        var assets = RepoPaths.AssetsDir(root);
+        foreach (var entry in (JsonArray)table["missiles"]!)
+        {
+            var outName = (string)entry!["out"]!;
+            var dirs = Dcc.Decode(Read((string)entry["dcc"]!));
+            var gx = dirs.Min(d => d.BoxX);
+            var gy = dirs.Min(d => d.BoxY);
+            var gw = dirs.Max(d => d.BoxX + d.Width) - gx;
+            var gh = dirs.Max(d => d.BoxY + d.Height) - gy;
+            var map = dirs.Count switch { 16 => Map16, 8 => Map8, _ => [.. Enumerable.Range(0, dirs.Count)] };
+            var frames = dirs[0].Frames.Count;
+            var images = new List<IndexedImage>(dirs.Count * frames);
+            foreach (var col in map)
+            {
+                var d = dirs[col];
+                foreach (var f in d.Frames)
+                {
+                    var img = new IndexedImage(gw, gh);
+                    var ox = d.BoxX - gx;
+                    var oy = d.BoxY - gy;
+                    for (var y = 0; y < d.Height; y++)
+                    {
+                        Array.Copy(f.Index, y * d.Width, img.Index, (y + oy) * gw + ox, d.Width);
+                        Array.Copy(f.Opaque, y * d.Width, img.Opaque, (y + oy) * gw + ox, d.Width);
+                    }
+                    images.Add(img);
+                }
+            }
+            var action = new UnitBaker.DecodedAction("default", new Int2(gw, gh), dirs.Count, frames, images, null);
+            var sheet = UnitBaker.Bake([action], pal, [null], null, outName);
+            var page0 = outName + ".png";
+            for (var p = 0; p < sheet.VariantPages[0].Count; p++)
+                Write(assets, SpriteMeta.PageFile(page0, p), Png.Encode(sheet.VariantPages[0][p]));
+            Write(assets, SpriteMeta.MetaFile(page0), AssetJson.Serialize(sheet.Meta));
+            output.WriteLine($"{outName}: 방향 {dirs.Count} 프레임 {frames} 칸 [{gw}, {gh}] origin [{-gx}, {-gy}]");
+        }
+        // 소리(2026-11-18 사용자 "소리도 디아2 꺼 써도 돼"): 원본 WAV → 16비트 PCM(d1 과 같은 변환). d2sfx.mpq 가 있어야 한다
+        foreach (var entry in table["sounds"] as JsonArray ?? [])
+        {
+            var outName = (string)entry!["out"]!;
+            var c = Wav.ToPcm16(Read((string)entry["path"]!));
+            Write(assets, outName, c.Bytes);
+            output.WriteLine($"{outName}: {c.Rate}Hz {c.Channels}ch {c.Samples} 표본");
+        }
+        return 0;
+    }
+
+    private static void Write(string assets, string rel, byte[] bytes)
+    {
+        var full = Path.Combine(assets, rel.Replace('/', Path.DirectorySeparatorChar));
+        Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+        File.WriteAllBytes(full, bytes);
+    }
+}

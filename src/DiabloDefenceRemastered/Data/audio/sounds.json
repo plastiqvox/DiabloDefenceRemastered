@@ -17,6 +17,11 @@
     // 디아1 주문 1묶음(2026-11-17): 플레임 웨이브, 스톤 커스, 블러드 스타. 라이트닝 월은 snd_lightning, 인페르노는 전용 소리가 없어 snd_fbolt
     { "id": "snd_flame_wave",  "files": ["d1/sound/sfx/misc/flamwave.wav"], "category": "weapon_fire" },
     { "id": "snd_stone_curse", "files": ["d1/sound/sfx/misc/scurse.wav"],   "category": "weapon_fire" },
+    // 디아2 주문(2026-11-18 "소리도 디아2 꺼 써도 돼" — 가져오기 d2 명령, Assets/d2/sound). 프로즌 오브 전용 소리는 원본 표에 없어 얼음 화살
+    { "id": "snd_d2_frozen_orb",    "files": ["d2/sound/icebolt1.wav"],      "category": "weapon_fire" },
+    { "id": "snd_d2_meteor",        "files": ["d2/sound/meteorlaunch.wav"],  "category": "weapon_fire" },
+    { "id": "snd_d2_meteor_impact", "files": ["d2/sound/meteorimpact.wav"],  "category": "weapon_hit", "pitch_jitter": 0.05 },
+    { "id": "snd_d2_hammer",        "files": ["d2/sound/hammerlaunch1.wav"], "category": "weapon_fire" },
     { "id": "snd_blood_star",  "files": ["d1/sound/sfx/misc/blodstar.wav"], "category": "weapon_fire" },
     // 무기 맞음: 불 계열 / 번개·비전 계열. 같은 소리 반복이 덜 거슬리게 ±5%
     { "id": "snd_firimp",   "files": ["d1/sound/sfx/misc/firimp2.wav"],  "category": "weapon_hit", "pitch_jitter": 0.05 },

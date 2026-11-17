@@ -34,6 +34,7 @@ public static class FirePatterns
     public static readonly IReadOnlyList<IFirePattern> All =
     [
         new HomingPattern(), new StraightExplodePattern(), new OrbitPattern(), new RicochetPattern(), new FanPattern(), new GroundPoolPattern(), new TurretPattern(),
+        new MeteorPattern(), new SpiralPattern(),
     ];
 
     public static IFirePattern Get(string id)
@@ -150,6 +151,76 @@ internal sealed class StraightExplodePattern : IFirePattern
             p.ExplodeRadius = stats.Radius;
             p.ExplodeDamage = stats.Damage;
             if (stats.Range > 0f) p.RangeLeft = stats.Range;
+        }
+        return stats.Count > 0;
+    }
+}
+
+/// <summary>
+/// 지연 낙하(2026-11-17 디아2 메테오): 조준 자리에 맞히지 않는 표시 투사체를 두고 <c>lifetime</c> 초 뒤 그 자리에서 폭발(반경 <c>radius</c>, + 무기 <c>on_explode</c> — 불 장판).
+/// 떨어지는 돌은 투사체 정의 <c>fall</c> 로 그리기만.
+/// </summary>
+internal sealed class MeteorPattern : IFirePattern
+{
+    public string Id => "meteor";
+    public IReadOnlyList<string> LevelKeys { get; } = ["damage", "radius", "cooldown", "count"];
+    public IReadOnlyList<string> NullableKeys { get; } = [];
+    public string? CountKey => "count";
+    public IReadOnlyList<string> AreaKeys { get; } = ["radius"];
+    public IReadOnlyList<string> DurationKeys { get; } = [];
+
+    public bool Fire(World world, int slotIndex, ref WeaponSlot slot, in WeaponStats stats)
+    {
+        var def = slot.Def!;
+        var aim = FirePatterns.TargetingOf(def);
+        var origin = world.Hero.Pos;
+        for (var i = 0; i < stats.Count; i++)
+        {
+            var point = Targetings.FacingPoint(world, origin, 1f);
+            aim?.Aim(world, origin, i, out point, out _);
+            var p = HeroShots.Spawn(world, slotIndex, def, stats with { Lifetime = MathF.Max(World.Dt, stats.Lifetime > 0f ? stats.Lifetime : 1f) }, point, new Vector2(0f, 1f), 0f);
+            p.Motion = MotionKind.Straight;
+            p.NoHit = true;
+            p.RangeLeft = float.PositiveInfinity;
+            p.ExplodeRadius = stats.Radius;
+            p.ExplodeDamage = stats.Damage;
+        }
+        return stats.Count > 0;
+    }
+}
+
+/// <summary>
+/// 나선(2026-11-17 디아2 블레스드 해머): 쏜 자리를 중심으로 <c>count</c> 개가 같은 간격에서 시작해 <c>rotation</c>°/초로 돌며 반경이 <c>speed</c> px/초로 커진다.
+/// 장애물을 지나고(투사체 정의 blocked_by_obstacles 거짓), 관통하며 같은 적은 한 번, <c>lifetime</c> 초 뒤 끝.
+/// </summary>
+internal sealed class SpiralPattern : IFirePattern
+{
+    public string Id => "spiral";
+    public IReadOnlyList<string> LevelKeys { get; } = ["damage", "count", "cooldown"];
+    public IReadOnlyList<string> NullableKeys { get; } = [];
+    public string? CountKey => "count";
+    public IReadOnlyList<string> AreaKeys { get; } = [];
+    public IReadOnlyList<string> DurationKeys { get; } = [];
+
+    public bool Fire(World world, int slotIndex, ref WeaponSlot slot, in WeaponStats stats)
+    {
+        var def = slot.Def!;
+        var origin = world.Hero.Pos;
+        var facing = world.Hero.Facing.LengthSquared() > 1e-6f ? world.Hero.Facing : new Vector2(0f, 1f);
+        var start = MathF.Atan2(facing.Y, facing.X);
+        for (var i = 0; i < stats.Count; i++)
+        {
+            var p = HeroShots.Spawn(world, slotIndex, def, stats with { Lifetime = stats.Lifetime > 0f ? stats.Lifetime : 2f }, origin, facing, stats.Speed);
+            p.Motion = MotionKind.Spiral;
+            p.SpiralCenter = origin;
+            p.OrbitAngle = start + MathF.Tau * i / Math.Max(1, stats.Count);
+            p.OrbitRadius = 8f;
+            p.AngularSpeed = stats.Rotation * MathX.DegToRad;
+            p.RadialSpeed = stats.Speed;
+            p.PierceLeft = int.MaxValue;
+            p.RangeLeft = float.PositiveInfinity;
+            ProjectileMotion.PlaceOrbit(p, origin);
+            p.PrevPos = p.Pos;
         }
         return stats.Count > 0;
     }

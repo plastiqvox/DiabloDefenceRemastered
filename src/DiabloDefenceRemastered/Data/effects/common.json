@@ -26,6 +26,16 @@
     { "id": "fx_guardian", "sprite": "guard2", "frames": [1, 14], "loop": true, "frame_time": 0.07,
       "intro": { "sprite": "guard1", "frames": [1, 15] }, "scale": 0.9, "blend": "alpha", "light": { "color": [255, 160, 80], "radius_mul": 20.0 } },
     // 디아1 주문 1묶음(2026-11-17): 라이트닝 월 장판 하나 = 번개 기둥(lghning 반복, 가산 + 푸른 빛), 블러드 스타 터짐 flareexp, 스톤 커스 = 큰 폭발 bigexp 를 잿빛으로(원작은 투사체 그림 없이 적이 굳음)
+    // 디아2 주문(2026-11-17): 프로즌 오브 터짐·얼음 조각 맞음(같은 그림 작게), 메테오 터짐·바닥 불(장판 — 반복)
+    { "id": "fx_iceorb_explode", "sprite": "d2_iceorbexplode", "frames": [1, 18], "loop": false, "frame_time": 0.04, "scale": 0.7, "blend": "additive",
+      "light": { "fx": "frost", "color": [120, 160, 255], "radius_mul": 3.0, "duration": 0.4 } },
+    { "id": "fx_ice_hit", "sprite": "d2_iceorbexplode", "frames": [1, 18], "loop": false, "frame_time": 0.025, "scale": 0.22, "blend": "additive",
+      "light": { "fx": "frost", "color": [120, 170, 255], "radius_mul": 3.0, "duration": 0.2 } },
+    { "id": "fx_meteor_explode", "sprite": "d2_exparrowexplode", "frames": [1, 16], "loop": false, "frame_time": 0.045, "fit_radius": 90, "blend": "additive",
+      "light": { "fx": "embers", "color": [255, 178, 64], "radius_mul": 2.0, "duration": 0.5 },
+      "shake": { "px": 3, "duration": 0.2 } },
+    { "id": "fx_meteor_fire", "sprite": "d2_groundfire", "frames": [1, 37], "loop": true, "frame_time": 0.05, "scale": 0.7, "blend": "additive",
+      "light": { "fx": "embers", "color": [255, 160, 70], "radius_mul": 3.0 } },
     { "id": "fx_lightning_wall", "sprite": "lghning", "frames": [1, 8], "loop": true, "frame_time": 0.05,
       "scale": 0.7, "blend": "additive", "light": { "fx": "arcs", "color": [150, 190, 255], "radius_mul": 3.0 } },
     { "id": "fx_blood_star_hit", "sprite": "flareexp", "frames": [1, 7], "loop": false, "frame_time": 0.05, "scale": 0.6, "blend": "additive",

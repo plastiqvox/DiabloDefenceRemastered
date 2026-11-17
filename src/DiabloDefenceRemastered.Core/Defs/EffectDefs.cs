@@ -106,6 +106,35 @@ public sealed record ProjectileDef : IDef
     public float? HeroHitRadius { get; init; }
     /// <summary>날아가는 동안 내는 빛(2026-11-13 — 셰이더 빛이 바닥·벽에 비춤). 없으면 빛 없음. 그리기만 바뀐다.</summary>
     public CarriedLightDef? Light { get; init; }
+    /// <summary>
+    /// 날아가며 자식 투사체를 뿌림(2026-11-17 디아2 프로즌 오브 — 주인공 쪽만). 있으면 이 투사체는 적을 맞히지 않는 운반체다(피해는 자식이).
+    /// </summary>
+    public EmitDef? Emit { get; init; }
+    /// <summary>떨어지는 그림(2026-11-17 디아2 메테오 — 그리기 전용): 수명 동안 이 그림이 위에서 투사체 자리로 내려온다.</summary>
+    public FallDef? Fall { get; init; }
+}
+
+/// <summary>
+/// 자식 투사체 뿌리기: <see cref="Interval"/> 초마다 <see cref="Count"/> 개(같은 간격), 뿌릴 때마다 시작 각이 <see cref="Spin"/>° 씩 돈다.
+/// 끝날 때 <see cref="EndCount"/> 개를 고리로 한 번 더. 자식 피해 = 무기 피해 × <see cref="DamageMul"/>, 속도 = 자식 정의 speed(없으면 300).
+/// </summary>
+public sealed record EmitDef
+{
+    public required DefRef<ProjectileDef> Projectile { get; init; }
+    public float Interval { get; init; } = 0.1f;
+    public int Count { get; init; } = 1;
+    public float Spin { get; init; } = 137.5f;
+    public float DamageMul { get; init; } = 1f;
+    public int EndCount { get; init; }
+}
+
+/// <summary>떨어지는 그림: <see cref="Height"/> px 위에서 수명 끝에 투사체 자리로(배율 <see cref="Scale"/>, 혼합 <see cref="Blend"/>).</summary>
+public sealed record FallDef
+{
+    public required DefRef<SpriteDef> Sprite { get; init; }
+    public float Height { get; init; } = 260f;
+    public float Scale { get; init; } = 1f;
+    public BlendKind Blend { get; init; } = BlendKind.Additive;
 }
 
 /// <summary>들고 다니는 빛(투사체·적 몸, 2026-11-13): 색·반경(px)·세기·바닥에서 뜬 높이(px — 셰이더 빛의 3D 거리).</summary>
