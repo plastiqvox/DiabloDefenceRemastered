@@ -50,6 +50,7 @@ public static class EnemyFactory
             cdPct += Stat(a.Stats, EnemyStatKey.AttackCooldownPct);
             immunities |= Immunities.FromNames(a.Immunities);
             if (a.Chill) hitFlags |= DamageFlags.Chill;
+            if (a.Amplify) hitFlags |= DamageFlags.Amplify;   // 저주받은(2026-11-18)
             extraShots += Math.Max(0, a.ExtraShots);
         }
         e.HitFlags = hitFlags;

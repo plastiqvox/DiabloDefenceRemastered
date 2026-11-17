@@ -149,6 +149,9 @@ public sealed partial class Hero
     public float ChillTime;
     /// <summary>컨빅션 오라(2026-11-18 유니크 오라 — <c>hostile_aura</c> 의 armor_down): 받는 피해 계산의 방어에서 뺄 값·남은 시간(오라 안이면 매 틱 다시 채움).</summary>
     public float AuraArmorDown, AuraArmorTime;
+    /// <summary>앰플리파이 데미지 저주(2026-11-18 "저주받은" 우두머리에게 맞음): 남은 시간·건 틱(머리 위 그림). 받는 피해 × (1 + <c>Elements.HeroAmplify</c>).</summary>
+    public float AmplifyTime;
+    public int AmplifyTick;
     public float HitFlashTime;
     public MoveIntent Intent;
     public float MoveSpeed;

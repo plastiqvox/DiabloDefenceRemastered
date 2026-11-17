@@ -24,7 +24,7 @@
     // 번개 강화: 맞을 때(0.5s 마다) 사방 전기 탄 3
     { "id": "lightning_enchanted", "name": "번개 치는", "label": "번개 강화", "ranks": ["unique"], "group": "enchant",
       "glow": [200, 220, 255], "light": { "color": [190, 210, 255], "radius": 110, "intensity": 0.8, "height": 50 },
-      "behaviors_add": [ { "type": "spark_on_hurt", "projectile": "pj_spark", "count": 3, "cooldown": 0.5, "damage": 5 } ] },
+      "behaviors_add": [ { "type": "spark_on_hurt", "projectile": "pj_spark", "count": 5, "cooldown": 0.5, "damage": 4 } ] },
 
     // ── 우두머리 전용: 오라(aura — 하나만). 반경 안 일반 정의 적(졸개·정예·자기)에게 버프, 발밑 고리 = 버프 foot_ring ──
     // 2026-11-18 사용자 "오라 스킬도 가져오자, 오라 스킬은 유니크 몹이 쓰는 걸로": overlay = 디아2 오라 그림(오라 주인 발밑에 늘), 주인공을 해치는 오라 다섯 더함
@@ -34,6 +34,9 @@
       "behaviors_add": [ { "type": "command_aura", "radius": 220, "buff": "aura_fanatic", "include_self": true } ] },
     { "id": "aura_defiance", "name": "저항의", "label": "저항의 오라", "ranks": ["unique"], "group": "aura", "glow": [120, 200, 255], "overlay": "fx_aura_defiance",
       "behaviors_add": [ { "type": "command_aura", "radius": 220, "buff": "aura_defiance", "include_self": true } ] },
+    // 저주받은(2026-11-18 사용자 "앰플리파이어도 — 유니크 몹에", 디아2 Cursed): 맞으면 주인공에게 앰플리파이 데미지 3초(받는 피해 +33%, 머리 위 저주 그림 — Elements.HeroAmplify)
+    { "id": "cursed", "name": "저주받은", "label": "저주", "ranks": ["unique"], "group": "enchant", "amplify": true, "glow": [200, 80, 200],
+      "light": { "color": [190, 90, 210], "radius": 100, "intensity": 0.6, "height": 50 } },
     // ── 주인공을 해치는 오라(hostile_aura·thorns — 피해는 그 적의 damage 배율을 거침) ──
     // 홀리 파이어: 반경 안 주인공에게 1.5초마다 불 펄스
     { "id": "aura_holy_fire", "name": "성화의", "label": "홀리 파이어", "ranks": ["unique"], "group": "aura", "glow": [255, 140, 60], "overlay": "fx_aura_holyfire",

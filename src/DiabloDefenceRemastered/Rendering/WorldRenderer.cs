@@ -380,6 +380,13 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 _additive.Add(new GlowDraw(light, new RectI(0, 0, light.Width, light.Height), new RectF(c.X - half, c.Y - half, c.X + half, c.Y + half), chill.Tint, ChillGlowAlpha));
             }
         }
+        // 앰플리파이 데미지(2026-11-18 "저주받은" 우두머리에게 맞음): 머리 위 디아2 저주 그림(적 저주와 같은 그림), 끝나기 1초 전부터 흐려짐 — 덧칠 사슬과 따로
+        if (!hero.Dead && hero.AmplifyTime > 0f && f.World.Defs.Effects.TryGet("fx_curse_amplify", out var amp))
+        {
+            var start = _glows.Count;
+            CollectEffect(amp, (f.StageTick - hero.AmplifyTick) * World.Dt, f.HeroDraw, amp.Scale ?? 1f, amp.Tint, Vector2.Zero, 0, _glows);
+            for (var i = start; i < _glows.Count; i++) _glows[i] = _glows[i] with { Alpha = _glows[i].Alpha * MathF.Min(1f, hero.AmplifyTime) };
+        }
     }
 
     private const float ChillGlowAlpha = 0.45f;

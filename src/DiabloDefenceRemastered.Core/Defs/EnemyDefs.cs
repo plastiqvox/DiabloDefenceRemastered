@@ -192,6 +192,8 @@ public sealed record AffixDef : IDef
     public EffectRef? Overlay { get; init; }
     /// <summary>주인공을 맞히면 냉기 둔화(<c>DamageFlags.Chill</c>, 근접·이 적의 탄 모두).</summary>
     public bool Chill { get; init; }
+    /// <summary>주인공을 맞히면 앰플리파이 데미지 저주(<c>DamageFlags.Amplify</c> — 2026-11-18 "저주받은", 근접·이 적의 탄 모두).</summary>
+    public bool Amplify { get; init; }
     /// <summary><c>shoot_projectile</c> 한 번에 더 쏘는 탄 수(다중 사격 — 부채꼴).</summary>
     public int ExtraShots { get; init; }
 

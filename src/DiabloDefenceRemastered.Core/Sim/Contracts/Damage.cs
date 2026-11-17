@@ -26,6 +26,8 @@ public enum DamageFlags : byte
     Burn = 16,
     /// <summary>독 원소의 독 틱(2026-11-18 네크로맨서) — 원소는 독, 맞은 뒤 처리를 다시 하지 않는다.</summary>
     Poison = 32,
+    /// <summary>맞으면 주인공에게 앰플리파이 데미지 저주(2026-11-18 우두머리 "저주받은" 접두사 — <c>hit_flags</c>). 피해가 실제로 들어갔을 때만.</summary>
+    Amplify = 64,
 }
 
 /// <summary>

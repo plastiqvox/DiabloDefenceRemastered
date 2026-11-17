@@ -112,6 +112,12 @@ public sealed class DamageResolveSystem : ISimSystem
             hero.HitFlashTime = HitFlash;
             // 냉기 강화(2026-11-14, 기획 9.3): 들어간 피해에만 — 피격 무적으로 버린 요청은 둔화도 없다
             if ((r.Flags & DamageFlags.Chill) != 0 && world.Defs.Rules.Hero?.Chill is { } chill) hero.ChillTime = MathF.Max(hero.ChillTime, chill.Duration);
+            // 저주받은(2026-11-18): 맞으면 앰플리파이 데미지 — 다시 맞으면 시간만 새로(그림은 처음부터)
+            if ((r.Flags & DamageFlags.Amplify) != 0 && applied > 0)
+            {
+                if (hero.AmplifyTime <= 0f) hero.AmplifyTick = world.Tick;
+                hero.AmplifyTime = Weapons.Elements.HeroAmplifyTime;
+            }
             world.RunStats.DamageTaken += applied;
             world.Events.Current.HeroDamaged.Add(new HeroDamaged(r.Attacker, applied, (int)MathF.Ceiling(MathF.Max(0f, hero.Hp))));
             world.Events.Current.HitLanded.Add(new HitLanded(r.Attacker, EntityId.Hero, applied));

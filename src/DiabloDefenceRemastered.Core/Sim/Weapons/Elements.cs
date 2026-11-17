@@ -115,9 +115,16 @@ public static class Elements
         e.CurseFx = null;
     }
 
-    /// <summary>적 → 주인공 피해 배율(위큰·디크레피파이 저주). 공격한 적이 없으면 1.</summary>
-    public static float EnemyDamageMul(World w, in DamageRequest r) =>
-        r.From == Faction.Enemy && w.Enemies.TryGet(r.Attacker, out var a) && a.CurseTime > 0f ? 1f - a.CurseWeaken : 1f;
+    /// <summary>주인공에게 걸린 앰플리파이 데미지(2026-11-18 "저주받은" 우두머리): 받는 피해 증가·시간.</summary>
+    public const float HeroAmplify = 0.33f, HeroAmplifyTime = 3f;
+
+    /// <summary>적 → 주인공 피해 배율: 위큰·디크레피파이(공격한 적의 저주) × 주인공 앰플리파이 데미지.</summary>
+    public static float EnemyDamageMul(World w, in DamageRequest r)
+    {
+        var m = r.From == Faction.Enemy && w.Enemies.TryGet(r.Attacker, out var a) && a.CurseTime > 0f ? 1f - a.CurseWeaken : 1f;
+        if (w.Hero.AmplifyTime > 0f) m *= 1f + HeroAmplify;
+        return m;
+    }
 
     /// <summary>시간 줄이기·탐 틱(요청은 같은 틱 DamageResolve 가 처리).</summary>
     public static void Tick(World w)

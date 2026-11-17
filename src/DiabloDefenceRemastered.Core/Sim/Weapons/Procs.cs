@@ -197,6 +197,7 @@ public static class Procs
         if (hero.ElectrocuteCooldown > 0f) hero.ElectrocuteCooldown -= dt;
         if (hero.CometCooldown > 0f) hero.CometCooldown -= dt;
         if (hero.AuraArmorTime > 0f && (hero.AuraArmorTime -= dt) <= 0f) hero.AuraArmorDown = 0f;   // 컨빅션 오라(2026-11-18)
+        if (hero.AmplifyTime > 0f) hero.AmplifyTime -= dt;   // 저주받은(2026-11-18)
         Elements.Tick(w);   // 원소 시간·탐 틱(2026-11-18)
         var list = hero.PendingProcs;
         for (var i = list.Count - 1; i >= 0; i--)

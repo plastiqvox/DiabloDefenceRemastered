@@ -42,6 +42,28 @@ public sealed class AuraTests
     }
 
     [Fact]
+    public void CursedHit_AmplifiesNextDamageToHero()
+    {
+        // 실제 피해 처리(CombatKit 월드) — 공격자 없이 표시만 실어 보냄(실제 게임은 접두사 → 그 적 hit_flags → 근접·탄 요청)
+        var t = Combat.CombatKit.World();
+        Combat.CombatKit.ClearWeapons(t.World);
+        var hero = t.World.Hero;
+        hero.Hp = hero.MaxHp = 1000f;
+        t.World.Damage.ToHero(EntityId.None, 30f);
+        t.Step();
+        var plain = 1000f - hero.Hp;
+        t.Step(30);                                                          // 피격 무적이 지나게
+        t.World.Damage.ToHero(EntityId.None, 30f, flags: DamageFlags.Amplify);
+        t.Step();
+        Assert.True(hero.AmplifyTime > 0f);
+        var before = hero.Hp;
+        t.Step(30);
+        t.World.Damage.ToHero(EntityId.None, 30f);
+        t.Step();
+        Assert.True(before - hero.Hp > plain * 1.2f);                       // +33%(방어 반올림 여유)
+    }
+
+    [Fact]
     public void Thorns_HittingTheEnemyHurtsHero()
     {
         var (t, e) = One(B("thorns", new ThornsParams { Damage = 4f, Cooldown = 0.5f }), 300f);
