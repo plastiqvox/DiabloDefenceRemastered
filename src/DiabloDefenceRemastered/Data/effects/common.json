@@ -41,6 +41,13 @@
       "light": { "fx": "dust", "color": [230, 225, 205], "radius_mul": 2.5, "duration": 0.2 } },
     { "id": "fx_bonespirit_explode", "sprite": "d2_bonespiritexplode", "frames": [1, 13], "loop": false, "frame_time": 0.04, "scale": 0.8, "blend": "additive",
       "light": { "fx": "arcane", "color": [235, 230, 215], "radius_mul": 3.0, "duration": 0.35 } },
+    // 네크로맨서 독·시체 폭발(2026-11-18)
+    { "id": "fx_corpse_explode", "sprite": "d2_corpseexplode", "frames": [1, 13], "loop": false, "frame_time": 0.045, "fit_radius": 90, "blend": "alpha",
+      "light": { "fx": "embers", "color": [255, 178, 64], "radius_mul": 2.0, "duration": 0.4 }, "shake": { "px": 2, "duration": 0.12 } },
+    { "id": "fx_poison_explode", "sprite": "d2_corpseexplodepoison", "frames": [1, 13], "loop": false, "frame_time": 0.045, "fit_radius": 80, "blend": "additive",
+      "light": { "fx": "poison", "color": [120, 230, 90], "radius_mul": 2.0, "duration": 0.4 } },
+    { "id": "fx_poison_hit", "sprite": "d2_poisonsparks", "frames": [1, 31], "loop": false, "frame_time": 0.02, "scale": 0.5, "blend": "additive",
+      "light": { "fx": "poison", "color": [120, 230, 90], "radius_mul": 2.5, "duration": 0.25 } },
     // 네크로맨서 저주(2026-11-18): 걸린 적 머리 위 반복 그림(그리기가 저주 동안 적 발 자리에)
     { "id": "fx_curse_amplify",   "sprite": "d2_curseamplify",   "frames": [1, 24], "loop": true, "frame_time": 0.06, "blend": "additive", "light": { "fx": "none", "color": [200, 80, 200], "radius_mul": 1.0 } },
     { "id": "fx_curse_weaken",    "sprite": "d2_curseweaken",    "frames": [1, 24], "loop": true, "frame_time": 0.06, "blend": "additive", "light": { "fx": "none", "color": [200, 80, 200], "radius_mul": 1.0 } },

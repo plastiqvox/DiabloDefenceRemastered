@@ -1,0 +1,14 @@
+// 코프스 익스플로전 — 키 주문, 서클 3, 불(2026-11-18 네크로맨서). 잡은 대상 자리에서 가장 가까운 시체(160px 안)를 터뜨려 반경 안 적 모두에게
+// damage + 시체 최대 체력 × 60%(패턴 corpse_explosion). 시체가 없으면 못 쏨(마나·쿨을 돌려줌). 그림 디아2 CorpseExplodeGuts. 아이콘은 파이어볼 아이콘을 짙은 붉은색으로.
+{
+  "weapons": [
+    { "id": "corpse_explosion", "circle": 3, "element": "fire", "name": "코프스 익스플로전", "icon": { "sprite": "icon_fireball", "tint": [200, 70, 60] }, "cast_clip": "cast_magic", "active": true, "mana_cost": 20, "cast_time": 0.35,
+      "pattern": "corpse_explosion", "targeting": { "type": "locked", "radius": 480 }, "effect": "fx_corpse_explode",
+      "max_level": 8,
+      "base": { "corpse_pct": 0.6, "corpse_range": 160, "knockback": 40 },
+      "levels": {
+        "damage":   [15, 18, 21, 24, 28, 32, 36, 40],
+        "radius":   [80, 85, 90, 95, 100, 105, 110, 120],
+        "cooldown": [1.2, 1.2, 1.1, 1.1, 1.0, 1.0, 0.9, 0.8] } }
+  ]
+}

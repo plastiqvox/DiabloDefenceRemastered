@@ -435,6 +435,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         else if (e.SlowTime > 0f) _glows.Add(new GlowDraw(tex, src, dest, SlowTint, (0.2f + 0.5f * e.SlowPct) * fogA));
         if (e.BurnTime > 0f && e.HitFlashTime <= 0f)
             _glows.Add(new GlowDraw(tex, src, dest, BurnTint, (0.3f + 0.15f * MathF.Sin(f.StageTick * 0.9f + e.Id.Slot)) * fogA));
+        // 독(2026-11-18 네크로맨서): 초록 덧칠, 느리게 맥동
+        if (e.PoisonTime > 0f && e.HitFlashTime <= 0f)
+            _glows.Add(new GlowDraw(tex, src, dest, PoisonTint, (0.3f + 0.1f * MathF.Sin(f.StageTick * 0.3f + e.Id.Slot)) * fogA));
         // 저주(2026-11-18 네크로맨서): 머리 위 디아2 저주 그림(원점이 발 — 그림이 머리 위에 그려져 있다), 끝나기 1초 전부터 흐려짐
         if (e.CurseTime > 0f && e.CurseFx is { } curse)
         {
@@ -446,7 +449,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     }
 
     private static readonly Rgb StunTint = new(255, 230, 90), SlowTint = new(110, 170, 255), ShieldTint = new(255, 215, 120);
-    private static readonly Rgb BurnTint = new(255, 120, 40), FrozenTint = new(150, 220, 255);
+    private static readonly Rgb BurnTint = new(255, 120, 40), FrozenTint = new(150, 220, 255), PoisonTint = new(110, 230, 80);
 
     /// <summary>보간 값(PlayScene 이 <see cref="Draw"/> 에 넘긴 alpha) — 그리는 함수들이 같은 값을 쓰게 프레임 머리에서 넣는다.</summary>
     private float _alphaInterp;
@@ -1115,7 +1118,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     /// <summary>투사체 그림 한 장(7층과 같은 계산 — 속도 방향 열, 나이 프레임, 배율). 그림이 없으면 null.</summary>
     private GlowDraw? ProjectileSprite(Projectile p)
     {
-        var sprite = p.Def.Sprite.Def;
+        // 쫓는 소환수(골렘)가 서 있으면(속도가 방향만) 공격 그림 — 2026-11-18
+        var sprite = p.Motion == MotionKind.Chase && p.Def.AttackSprite is { } atk && p.Vel.LengthSquared() < 1f ? atk.Def : p.Def.Sprite.Def;
         if (!Art.TryGetSprite(sprite, "", out var h)) return null;
         var pos = ArtScale.RoundToTarget(Vector2.Lerp(p.PrevPos, p.Pos, _alphaInterp), _scale);
         var dir = sprite.Directions > 1 && p.Vel.LengthSquared() > 1e-6f ? FacingMath.ToColumn(p.Vel, sprite.Directions) : 0;

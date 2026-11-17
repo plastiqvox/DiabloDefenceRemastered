@@ -22,6 +22,12 @@ public sealed class CombatState
     public readonly List<int> Chests = [];
     /// <summary>대기 중인 보상 창(주운 순서).</summary>
     public readonly List<PendingReward> Rewards = [];
+    /// <summary>
+    /// 이 방의 시체(2026-11-18 네크로맨서 시체 폭발 — 적이 죽은 자리·그 적의 최대 체력, 죽은 순서). 상한 <see cref="CorpseCap"/>(넘치면 오래된 것부터 버림).
+    /// 그리기의 시체(FxSystem)와 따로 — 시체를 터뜨려도 그림 시체는 남는다.
+    /// </summary>
+    public readonly List<(Vector2 Pos, float MaxHp)> Corpses = [];
+    public const int CorpseCap = 48;
     /// <summary>판 끝까지 가는 능력치 더하기(<c>단련</c>·성소 대가 — 짐 <c>Mods</c>). <see cref="StatKey"/> 번호로.</summary>
     public readonly float[] Mods = new float[StatKeys.Count];
     /// <summary>이 판에 받은 성소 ID(짐 <c>Shrines</c>).</summary>

@@ -34,7 +34,7 @@ public static class FirePatterns
     public static readonly IReadOnlyList<IFirePattern> All =
     [
         new HomingPattern(), new StraightExplodePattern(), new OrbitPattern(), new RicochetPattern(), new FanPattern(), new GroundPoolPattern(), new TurretPattern(),
-        new MeteorPattern(), new SpiralPattern(), new CursePattern(),
+        new MeteorPattern(), new SpiralPattern(), new CursePattern(), new CorpseExplosionPattern(), new SummonPattern(),
     ];
 
     public static IFirePattern Get(string id)
@@ -219,6 +219,86 @@ internal sealed class CursePattern : IFirePattern
             if (!e.IsTargetable || Vector2.Distance(e.Pos, point) > stats.Radius + e.Radius) continue;
             Elements.Curse(world, e, stats.Duration, B("amp_pct"), B("weaken_pct"), B("resist_down"), B("slow_pct"), def.Effect?.Effect.Def);
         }
+        return true;
+    }
+}
+
+/// <summary>
+/// 시체 폭발(2026-11-18 네크로맨서 — 코프스·포이즌 익스플로전): 조준 자리에서 <c>corpse_range</c>(기본 160) 안 가장 가까운 시체(<c>CombatState.Corpses</c>)를 터뜨려
+/// 반경 <c>radius</c> 안 적 모두에게 <c>damage</c> + 시체 최대 체력 × <c>corpse_pct</c>(원소는 무기 — 독이면 대부분 독 틱). 터짐 그림 = 무기 <c>effect</c>.
+/// 시체가 없으면 못 쏨(마나·쿨을 돌려줌).
+/// </summary>
+internal sealed class CorpseExplosionPattern : IFirePattern
+{
+    public string Id => "corpse_explosion";
+    public IReadOnlyList<string> LevelKeys { get; } = ["damage", "radius", "cooldown"];
+    public IReadOnlyList<string> NullableKeys { get; } = [];
+    public string? CountKey => null;
+    public IReadOnlyList<string> AreaKeys { get; } = ["radius"];
+    public IReadOnlyList<string> DurationKeys { get; } = [];
+
+    public bool Fire(World world, int slotIndex, ref WeaponSlot slot, in WeaponStats stats)
+    {
+        var def = slot.Def!;
+        var aim = FirePatterns.TargetingOf(def);
+        var origin = world.Hero.Pos;
+        var point = Targetings.FacingPoint(world, origin, 1f);
+        aim?.Aim(world, origin, 0, out point, out _);
+        var corpses = world.Combat.Corpses;
+        var range = def.Base.GetValueOrDefault("corpse_range", 160f);
+        var best = -1;
+        var bestD = range * range;
+        for (var i = 0; i < corpses.Count; i++)
+        {
+            var d = Vector2.DistanceSquared(corpses[i].Pos, point);
+            if (d <= bestD) { bestD = d; best = i; }
+        }
+        if (best < 0) return false;
+        var (pos, maxHp) = corpses[best];
+        corpses.RemoveAt(best);
+        var amount = stats.Damage + maxHp * def.Base.GetValueOrDefault("corpse_pct", 0f);
+        var buf = world.Combat.Query;
+        var n = Math.Min(world.Spatial.Query(pos, stats.Radius + Projectiles.ProjectilesSystem.MaxEnemyRadius, buf), buf.Length);
+        for (var k = 0; k < n; k++)
+        {
+            var e = world.Enemies[buf[k]];
+            if (!e.IsTargetable || Vector2.Distance(e.Pos, pos) > stats.Radius + e.Radius) continue;
+            var dir = e.Pos - pos;
+            world.Damage.ToEnemy(e.Id, amount, stats.DamagePct, stats.CritChance, (sbyte)slotIndex,
+                                 dir.LengthSquared() > 1e-6f ? Vector2.Normalize(dir) : new Vector2(0f, 1f), stats.Knockback);
+        }
+        if (def.Effect is { } fx) Combat.CombatFx.Effect(world, fx, pos, stats.Radius, default);
+        return true;
+    }
+}
+
+/// <summary>
+/// 소환(2026-11-18 네크로맨서 골렘 — 사용자 "골렘만 만들자"): 주인공 앞에 쫓는 투사체 하나(<see cref="MotionKind.Chase"/>)를 <c>duration</c> 초 — 가까운 적에게 걸어가
+/// 붙어서 반경 안 적 모두를 <c>hit_interval</c> 초마다 <c>damage</c>. 같은 무기 칸의 앞 소환수는 지운다(한 마리). 적은 소환수를 공격하지 않는다(아군 엔티티가 아님).
+/// </summary>
+internal sealed class SummonPattern : IFirePattern
+{
+    public string Id => "summon";
+    public IReadOnlyList<string> LevelKeys { get; } = ["damage", "duration", "cooldown"];
+    public IReadOnlyList<string> NullableKeys { get; } = [];
+    public string? CountKey => null;
+    public IReadOnlyList<string> AreaKeys { get; } = [];
+    public IReadOnlyList<string> DurationKeys { get; } = ["duration"];
+
+    public bool Fire(World world, int slotIndex, ref WeaponSlot slot, in WeaponStats stats)
+    {
+        var def = slot.Def!;
+        var store = world.Projectiles;
+        for (var i = store.Count - 1; i >= 0; i--)
+            if (!store[i].Removed && store[i].Motion == MotionKind.Chase && store[i].WeaponSlot == slotIndex) store.RemoveAt(i);
+        var hero = world.Hero;
+        var facing = hero.Facing.LengthSquared() > 1e-6f ? Vector2.Normalize(hero.Facing) : new Vector2(0f, 1f);
+        var p = HeroShots.Spawn(world, slotIndex, def, stats with { Lifetime = MathF.Max(1f, stats.Duration) }, hero.Pos + facing * 40f, facing, stats.Speed);
+        p.Motion = MotionKind.Chase;
+        p.RangeLeft = float.PositiveInfinity;
+        p.PierceLeft = int.MaxValue;
+        p.HitInterval = stats.HitInterval;
+        p.Vel = facing * 1e-2f;
         return true;
     }
 }

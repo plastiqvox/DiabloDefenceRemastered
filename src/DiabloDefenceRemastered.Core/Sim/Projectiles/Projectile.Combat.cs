@@ -3,7 +3,7 @@ using System.Runtime.CompilerServices;
 namespace DiabloDefenceRemastered.Core.Sim;
 
 /// <summary>투사체 궤적(설계서 5.4) — 뜨거운 반복이라 가상 호출 대신 열거형 + switch. 새 궤적 = 값 하나 + 함수 하나.</summary>
-public enum MotionKind : byte { Straight, Homing, Orbit, Ricochet, Spiral }
+public enum MotionKind : byte { Straight, Homing, Orbit, Ricochet, Spiral, Chase }
 
 /// <summary>맞은 적 목록 16칸(관통·튕김이 같은 적을 두 번 때리지 않게, 넘치면 가장 오래된 것부터 덮음 — 5.4).</summary>
 [InlineArray(Capacity)]

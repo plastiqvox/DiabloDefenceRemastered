@@ -46,6 +46,11 @@
     { "id": "d2_bonespear",         "source": "atlas", "file": "d2/missiles/bonespear.png",         "frame": [80, 57],   "directions": 16, "frames": 6,  "origin": [40, 28] },
     { "id": "d2_bonespirit",        "source": "atlas", "file": "d2/missiles/bonespirit.png",        "frame": [141, 132], "directions": 8,  "frames": 8,  "origin": [71, 66] },
     { "id": "d2_bonespiritexplode", "source": "atlas", "file": "d2/missiles/bonespiritexplode.png", "frame": [128, 113], "directions": 1,  "frames": 13, "origin": [62, 100] },
+    // 네크로맨서 독·시체 폭발(2026-11-18): 포이즌 노바(32방향, 칸 가운데), 시체 폭발·독 시체 폭발(4방향 = 변형 — 첫 방향만), 독 불티(8 — 첫 방향)
+    { "id": "d2_poisonnova",          "source": "atlas", "file": "d2/missiles/poisonnova.png",          "frame": [236, 118], "directions": 32, "frames": 30, "origin": [118, 59] },
+    { "id": "d2_corpseexplode",       "source": "atlas", "file": "d2/missiles/corpseexplode.png",       "frame": [240, 134], "directions": 4,  "frames": 13, "origin": [123, 63] },
+    { "id": "d2_corpseexplodepoison", "source": "atlas", "file": "d2/missiles/corpseexplodepoison.png", "frame": [240, 134], "directions": 4,  "frames": 13, "origin": [123, 63] },
+    { "id": "d2_poisonsparks",        "source": "atlas", "file": "d2/missiles/poisonsparks.png",        "frame": [58, 77],   "directions": 8,  "frames": 31, "origin": [30, 76] },
     // 네크로맨서 저주(2026-11-18) — 머리 위 그림, 원점 = 디아2 발 자리
     { "id": "d2_curseamplify",   "source": "atlas", "file": "d2/overlays/curseamplify.png",   "frame": [71, 121], "directions": 1, "frames": 24, "origin": [27, 120] },
     { "id": "d2_curseweaken",    "source": "atlas", "file": "d2/overlays/curseweaken.png",    "frame": [64, 122], "directions": 1, "frames": 24, "origin": [35, 121] },

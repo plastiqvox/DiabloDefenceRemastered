@@ -64,6 +64,10 @@ public sealed class DamageResolveSystem : ISimSystem
                 e.Dead = true;
                 e.KillCause = KillCause.Damage;
                 e.KilledBy = r.Attacker;
+                // 시체(2026-11-18 네크로맨서 시체 폭발): 죽은 자리·최대 체력
+                var corpses = world.Combat.Corpses;
+                if (corpses.Count >= Progression.CombatState.CorpseCap) corpses.RemoveAt(0);
+                corpses.Add((e.Pos, e.MaxHp));
                 if (r.From == Faction.Hero) Weapons.Procs.OnKill(world);   // 마나 흡수
             }
         }

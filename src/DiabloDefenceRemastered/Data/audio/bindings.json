@@ -34,7 +34,12 @@
       "weaken":          { "fire": "snd_d2_weaken" },
       "amplify_damage":  { "fire": "snd_d2_amplify" },
       "lower_resist":    { "fire": "snd_d2_cursecast" },
-      "decrepify":       { "fire": "snd_d2_decrepify" }
+      "decrepify":       { "fire": "snd_d2_decrepify" },
+      // 네크로맨서 독·시체 폭발(2026-11-18)
+      "poison_nova":      { "fire": "snd_d2_poisonnova" },
+      "corpse_explosion": { "fire": "snd_d2_corpseexplode" },
+      "poison_explosion": { "fire": "snd_d2_corpseexplode" },
+      "golem":            { "fire": "snd_guardian" }
     },
     "projectiles": {
       "pj_enemy_arrow": { "fire": "snd_bfire" },

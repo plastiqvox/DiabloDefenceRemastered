@@ -6,6 +6,9 @@
 // file 은 가져오기 표(WP0) 출력 이름 d1/monsters/<원작 폴더>.png 를 따른다(13.5-10 이 표와 대조).
 {
   "sprites": [
+    // 골렘(2026-11-18 네크로맨서 소환 — 원작 마법사 골렘): golem{w,a} 칸 96×96, 8방향, 16·12프레임 — 소환 투사체 그림(걷기)·공격 그림
+    { "id": "golem_walk",   "source": "atlas", "file": "d1/monsters/golem.png", "action": "walk",   "frame": [96, 96], "directions": 8, "frames": 16, "origin": [48, 80] },
+    { "id": "golem_attack", "source": "atlas", "file": "d1/monsters/golem.png", "action": "attack", "frame": [96, 96], "directions": 8, "frames": 12, "origin": [48, 80] },
     // monsters\skelaxe\sklax{n,w,a,d}.cl2 — 출처: 원본 확인(칸 128×96, 8방향, 프레임 12·8·13·17)
     { "id": "skelaxe_idle",   "source": "atlas", "file": "d1/monsters/skelaxe.png", "action": "idle",   "frame": [128, 96], "directions": 8, "frames": 12, "origin": [64, 80] },
     { "id": "skelaxe_walk",   "source": "atlas", "file": "d1/monsters/skelaxe.png", "action": "walk",   "frame": [128, 96], "directions": 8, "frames": 8,  "origin": [64, 80] },

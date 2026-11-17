@@ -291,7 +291,7 @@ internal static class Build
     }
 
     /// <summary>원소 이름(카드 — 2026-11-18).</summary>
-    public static string ElementName(Element e) => e switch { Element.Fire => "불", Element.Lightning => "번개", Element.Cold => "냉기", _ => "비전" };
+    public static string ElementName(Element e) => e switch { Element.Fire => "불", Element.Lightning => "번개", Element.Cold => "냉기", Element.Poison => "독", _ => "비전" };
 
     /// <summary>카드 문구 "피해 14 → 18"(레벨 표 두 행을 <c>stat_labels</c> 로, 바뀐 키만, 최대 두 줄 — 6.10).</summary>
     private static IReadOnlyList<string> WeaponLines(World world, WeaponDef w, int from, int to)

@@ -104,6 +104,53 @@ public class ElementTests
     }
 
     [Fact]
+    public void Poison_SmallHitThenLongDamageOverTime()
+    {
+        var (t, e) = World(Element.Poison);
+        var before = e.Hp;
+        Hit(t, e, 100f);
+        Assert.Equal(100f * Elements.PoisonInstant, before - e.Hp, 1);   // 맞는 순간 25%
+        t.Step((int)(Elements.PoisonTime * Core.Sim.World.TicksPerSecond) + 10);
+        Assert.True(before - e.Hp >= 100f * (Elements.PoisonInstant + Elements.PoisonShare) * 0.9f);
+        Assert.True(e.PoisonTime <= 0f);
+    }
+
+    [Fact]
+    public void CorpseExplosion_UsesCorpseLeftByKill_NoCorpseRefunds()
+    {
+        var ce = CombatKit.Fireball() with
+        {
+            Id = "t_ce", Pattern = "corpse_explosion", Active = true, ManaCost = 10f, Targeting = Targetings.Part("nearest", 450f), Element = Element.Fire,
+            Base = new Dictionary<string, float> { ["corpse_pct"] = 1f, ["corpse_range"] = 200f },
+            Levels = new Dictionary<string, float?[]> { ["damage"] = [5, 5, 5, 5, 5, 5, 5, 5], ["radius"] = [80, 80, 80, 80, 80, 80, 80, 80], ["cooldown"] = [1, 1, 1, 1, 1, 1, 1, 1] },
+        };
+        var t = CombatKit.World();
+        CombatKit.ClearWeapons(t.World);
+        t.World.Hero.Weapons[0] = new WeaponSlot { Def = ce, Level = 1, MaxedAtTick = -1 };
+        t.World.Combat.Mods[(int)StatKey.MaxMana] = 100f;
+        Core.Sim.Heroes.HeroStats.Recompute(t.World);
+        t.World.Hero.Mana = 50f;
+        var victim = t.AddEnemy(t.World.Hero.Pos + new Vector2(150f, 0f));
+        var other = t.AddEnemy(t.World.Hero.Pos + new Vector2(170f, 0f));
+        other.Hp = other.MaxHp = 10000f;
+        // 시체가 없을 때: 못 쏘고 마나를 돌려줌
+        t.World.Command = new PlayerCommand(Vector2.Zero, CommandButtons.Spell1);
+        t.Step();
+        t.World.Command = PlayerCommand.None;
+        Assert.Equal(50f, t.World.Hero.Mana, 0);
+        // 죽이면 시체가 남는다
+        t.World.Damage.ToEnemy(victim.Id, 99999f, 0f, 0f, -1);
+        t.Step();
+        var corpse = Assert.Single(t.World.Combat.Corpses);
+        var hp = other.Hp;
+        t.World.Command = new PlayerCommand(Vector2.Zero, CommandButtons.Spell1);
+        t.Step(2);
+        t.World.Command = PlayerCommand.None;
+        Assert.Empty(t.World.Combat.Corpses);                                // 쓴 시체는 사라짐
+        Assert.True(hp - other.Hp >= corpse.MaxHp);                          // 시체 최대 체력 × 100% 이상
+    }
+
+    [Fact]
     public void RealData_EverySpellHasElement_BurningDeadResistsFire()
     {
         foreach (var f in Directory.GetFiles(Path.Combine(RealData.Dir, "weapons"), "*.json"))

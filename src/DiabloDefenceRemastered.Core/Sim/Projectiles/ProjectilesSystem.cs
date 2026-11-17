@@ -29,6 +29,9 @@ public static class ProjectileMotion
                 p.OrbitAngle += p.AngularSpeed * dt;
                 PlaceOrbit(p, world.Hero.Pos);
                 break;
+            case MotionKind.Chase:
+                Chase(world, p, dt);
+                break;
             case MotionKind.Spiral:
                 // 나선(2026-11-17 블레스드 해머): 쏜 자리를 돌며 반경이 늘어남 — 궤도와 같은 자리 계산, 중심만 고정
                 p.OrbitAngle += p.AngularSpeed * dt;
@@ -39,6 +42,42 @@ public static class ProjectileMotion
                 p.Pos += p.Vel * dt;
                 break;
         }
+    }
+
+    /// <summary>소환수가 적을 찾는 반경(px)·적이 없을 때 주인공 곁에 머무는 거리.</summary>
+    public const float ChaseSearch = 500f, ChaseHeel = 60f;
+
+    /// <summary>
+    /// 쫓기(2026-11-18 네크로맨서 골렘): 대상이 없거나 죽었으면 자기 둘레 <see cref="ChaseSearch"/> 안 가장 가까운 적, 그것도 없으면 주인공 곁으로.
+    /// 닿을 거리(반경 × 0.7) 밖이면 <c>Speed</c> 로 걸어가고 안이면 서서 그쪽을 본다(<c>Vel</c> 은 방향만 — 그림 열·공격 그림 판단).
+    /// </summary>
+    private static void Chase(World world, Projectile p, float dt)
+    {
+        if (!world.Enemies.TryGet(p.Target, out var t) || !t.IsTargetable || Vector2.DistanceSquared(t.Pos, p.Pos) > ChaseSearch * ChaseSearch)
+        {
+            p.Target = EntityId.None;
+            var best = ChaseSearch * ChaseSearch;
+            foreach (var e in world.Enemies.Items)
+            {
+                if (!e.IsTargetable) continue;
+                var d = Vector2.DistanceSquared(e.Pos, p.Pos);
+                if (d < best) { best = d; p.Target = e.Id; }
+            }
+        }
+        Vector2 goal;
+        float stop;
+        if (world.Enemies.TryGet(p.Target, out var target)) { goal = target.Pos; stop = MathF.Max(4f, p.Radius * 0.7f); }
+        else { goal = world.Hero.Pos; stop = ChaseHeel; }
+        var to = goal - p.Pos;
+        var dist = to.Length();
+        var dir = dist > 1e-3f ? to / dist : (p.Vel.LengthSquared() > 1e-6f ? Vector2.Normalize(p.Vel) : new Vector2(0f, 1f));
+        if (dist > stop)
+        {
+            var step = MathF.Min(p.Speed * dt, dist - stop);
+            p.Pos += dir * step;
+            p.Vel = dir * p.Speed;
+        }
+        else p.Vel = dir * 1e-2f;   // 서서 그쪽을 봄
     }
 
     /// <summary>궤도 자리: 주인공 + 반경 × (cos, sin), <c>Vel</c> = 접선(그림 방향, 기획 5.2 — 각이 늘면 화면에서 시계 방향).</summary>
@@ -132,7 +171,7 @@ public sealed class ProjectilesSystem : ISimSystem
         if (p.NoHit || p.Def.Emit is not null) return false;   // 운반체(오브)·지연 폭발(메테오 표시)은 맞히지 않는다
         var buf = world.Combat.Query;
         var enemies = world.Enemies;
-        if (p.Motion == MotionKind.Orbit)
+        if (p.Motion is MotionKind.Orbit or MotionKind.Chase)   // 궤도 구체·소환수: 끝나지 않고 반경 안 적을 적별 간격마다
         {
             var n = Math.Min(world.Spatial.Query(p.Pos, p.Radius + MaxEnemyRadius, buf), buf.Length);
             var now = world.StageTime;
@@ -143,7 +182,7 @@ public sealed class ProjectilesSystem : ISimSystem
                 ref var next = ref e.NextHitBySlot[p.WeaponSlot];
                 if (now < next - 1e-5f) continue;
                 next = now + p.HitInterval - World.Dt * 0.5f;
-                HitOne(world, p, e, FirePatternsDir(e.Pos - world.Hero.Pos, p.Vel), p.Damage);
+                HitOne(world, p, e, FirePatternsDir(e.Pos - (p.Motion == MotionKind.Chase ? p.Pos : world.Hero.Pos), p.Vel), p.Damage);
             }
             return false;
         }

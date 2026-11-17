@@ -112,6 +112,8 @@ public sealed record ProjectileDef : IDef
     public EmitDef? Emit { get; init; }
     /// <summary>떨어지는 그림(2026-11-17 디아2 메테오 — 그리기 전용): 수명 동안 이 그림이 위에서 투사체 자리로 내려온다.</summary>
     public FallDef? Fall { get; init; }
+    /// <summary>서서 때릴 때 그림(2026-11-18 골렘 — 쫓기 움직임이 멈춰 있을 때, 그리기 전용). 없으면 늘 <see cref="Sprite"/>.</summary>
+    public DefRef<SpriteDef>? AttackSprite { get; init; }
 }
 
 /// <summary>

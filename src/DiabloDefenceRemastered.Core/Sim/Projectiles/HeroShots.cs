@@ -106,7 +106,7 @@ public static class HeroShots
         for (var i = 0; i < store.Count && n >= cap; i++)
         {
             var p = store[i];
-            if (p.Removed || p.Faction != faction || p.Motion == MotionKind.Orbit) continue;
+            if (p.Removed || p.Faction != faction || p.Motion is MotionKind.Orbit or MotionKind.Chase) continue;   // 궤도 구체·소환수는 상한으로 지우지 않음
             store.RemoveAt(i);
             n--;
         }

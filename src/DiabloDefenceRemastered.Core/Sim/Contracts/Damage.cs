@@ -24,6 +24,8 @@ public enum DamageFlags : byte
     Chill = 8,
     /// <summary>불 원소의 탐 피해(2026-11-18 원소) — 원소는 불, 맞은 뒤 처리(<c>Procs.OnHit</c>)를 다시 하지 않는다(탐이 탐을 걸지 않게).</summary>
     Burn = 16,
+    /// <summary>독 원소의 독 틱(2026-11-18 네크로맨서) — 원소는 독, 맞은 뒤 처리를 다시 하지 않는다.</summary>
+    Poison = 32,
 }
 
 /// <summary>

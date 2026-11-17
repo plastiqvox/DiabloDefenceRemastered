@@ -24,6 +24,9 @@ public sealed partial class Enemy
     /// <summary>탐: 남은 시간(초)·초당 피해(무기 원값 기준 — 탐 틱 요청의 Amount)·다음 틱까지(초)·건 무기 칸.</summary>
     public float BurnTime, BurnDps, BurnTickIn, BurnPct;
     public sbyte BurnSlot = -1;
+    /// <summary>독(2026-11-18 네크로맨서): 탐과 같은 칸 구성.</summary>
+    public float PoisonTime, PoisonDps, PoisonTickIn, PoisonPct;
+    public sbyte PoisonSlot = -1;
     /// <summary>냉기 중첩(창 안 맞은 수)·창 남은 시간·얼어 있는 남은 시간(이동 멈춤은 기절로, 받는 피해 증가는 이것으로).</summary>
     public int ColdStacks;
     public float ColdTime, FrozenTime;
@@ -45,6 +48,8 @@ public sealed partial class Enemy
         MarkStacks = ElectrocuteSlots = 0;
         BurnTime = BurnDps = BurnTickIn = BurnPct = ColdTime = FrozenTime = 0f;
         BurnSlot = -1;
+        PoisonTime = PoisonDps = PoisonTickIn = PoisonPct = 0f;
+        PoisonSlot = -1;
         ColdStacks = 0;
         CurseTime = CurseAmp = CurseWeaken = CurseResistDown = 0f;
         CurseFx = null;

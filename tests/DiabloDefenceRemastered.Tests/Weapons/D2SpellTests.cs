@@ -68,6 +68,26 @@ public class D2SpellTests
     }
 
     [Fact]
+    public void Summon_GolemWalksToEnemyAndHits_RecastKeepsOne()
+    {
+        var pjGolem = CombatKit.Projectile("t_pj_golem", 30f, blocked: false);
+        var w = Weapon("t_golem", "summon", pjGolem, new() { ["speed"] = 120, ["hit_interval"] = 0.5f },
+            new() { ["damage"] = Row(20), ["duration"] = Row(10), ["cooldown"] = Row(99) });
+        var t = World(w);
+        var e = t.AddEnemy(t.World.Hero.Pos + new Vector2(250f, 0f));
+        e.Hp = e.MaxHp = 10000f;
+        t.Step(2);
+        var golem = Assert.Single(t.World.Projectiles.Items.ToArray(), p => !p.Removed && p.Def == pjGolem);
+        var d0 = Vector2.Distance(golem.Pos, e.Pos);
+        t.Step(150);
+        Assert.True(Vector2.Distance(golem.Pos, e.Pos) < d0);              // 걸어감
+        Assert.True(e.Hp < 10000f);                                         // 때림
+        t.World.Hero.Weapons[0].Cooldown = 0f;                              // 다시 씀 → 앞 골렘은 지우고 한 마리
+        t.Step(2);
+        Assert.Single(t.World.Projectiles.Items.ToArray(), p => !p.Removed && p.Def == pjGolem);
+    }
+
+    [Fact]
     public void Spiral_RadiusGrowsAndTurnsAroundCastPoint()
     {
         var w = Weapon("t_ham", "spiral", PjHammer, new() { ["speed"] = 60, ["rotation"] = 180, ["lifetime"] = 2 },

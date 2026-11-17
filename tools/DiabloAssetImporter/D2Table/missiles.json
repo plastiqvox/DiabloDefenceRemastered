@@ -23,7 +23,12 @@
     { "out": "d2/overlays/curseamplify",   "dcc": "data\\global\\overlays\\CurseAmplifyDamageEffect.dcc", "pad_to_origin": true },
     { "out": "d2/overlays/curseweaken",    "dcc": "data\\global\\overlays\\CurseWeakenEffect.dcc",        "pad_to_origin": true },
     { "out": "d2/overlays/cursedecrepify", "dcc": "data\\global\\overlays\\CurseDecrepifyEffect.dcc",     "pad_to_origin": true },
-    { "out": "d2/overlays/curselowerres",  "dcc": "data\\global\\overlays\\CurseLowerResistEffect.dcc",   "pad_to_origin": true }
+    { "out": "d2/overlays/curselowerres",  "dcc": "data\\global\\overlays\\CurseLowerResistEffect.dcc",   "pad_to_origin": true },
+    // 네크로맨서 독·시체 폭발(2026-11-18): 포이즌 노바 poisonNova(32방향), 시체 폭발 CorpseExplodeGuts·독 시체 폭발 CorpseExplodeGutsPoison(4방향 — 그림 변형, 첫 방향만 씀), 독 구름 PoisonSparks(8 — 첫 방향)
+    { "out": "d2/missiles/poisonnova",         "dcc": "data\\global\\missiles\\poisonNova.dcc" },
+    { "out": "d2/missiles/corpseexplode",      "dcc": "data\\global\\missiles\\CorpseExplodeGuts.dcc" },
+    { "out": "d2/missiles/corpseexplodepoison", "dcc": "data\\global\\missiles\\CorpseExplodeGutsPoison.dcc" },
+    { "out": "d2/missiles/poisonsparks",       "dcc": "data\\global\\missiles\\PoisonSparks.dcc" }
   ],
   // 소리(d2sfx.mpq — 이름은 원본 data\global\excel\sounds.txt 의 FileName). 프로즌 오브 전용 소리는 표에 없어 얼음 화살(icebolt1)
   "sounds": [
@@ -36,6 +41,9 @@
     { "out": "d2/sound/amplifydamage.wav", "path": "data\\global\\sfx\\skill\\necromancer\\amplifydamage.wav" },
     { "out": "d2/sound/weaken.wav",        "path": "data\\global\\sfx\\skill\\necromancer\\weaken.wav" },
     { "out": "d2/sound/decrepify.wav",     "path": "data\\global\\sfx\\skill\\necromancer\\decrepify.wav" },
-    { "out": "d2/sound/cursecast.wav",     "path": "data\\global\\sfx\\skill\\necromancer\\cursecast.wav" }
+    { "out": "d2/sound/cursecast.wav",     "path": "data\\global\\sfx\\skill\\necromancer\\cursecast.wav" },
+    { "out": "d2/sound/poisonnova.wav",    "path": "data\\global\\sfx\\skill\\necromancer\\poisonnova.wav" },
+    { "out": "d2/sound/corpseexplode1.wav", "path": "data\\global\\sfx\\skill\\necromancer\\corpse explode 1.wav" },
+    { "out": "d2/sound/poisonimpact1.wav", "path": "data\\global\\sfx\\combat\\impact\\green1.wav" }
   ]
 }
