@@ -202,6 +202,13 @@ public sealed class ProgressionService(World world) : IProgression
             return pool;
         }
         var cards = reward.Cards ?? new RewardCardsDef { OwnedWeapon = 100, NewWeapon = 100 };
+        if (cards.ActiveOnly)
+        {
+            Build.WeaponCandidates(world, pool, 0f, MathF.Max(1f, cards.NewWeapon));
+            // 판 시작 주문은 공격 주문만 — 저주(패턴 curse, 피해 없음)를 첫 주문으로 고르면 싸울 수단이 매직 미사일뿐이다
+            pool.RemoveAll(c => !IsNewActive(c) || world.Defs.Weapons.Get(c.Id).Pattern == "curse");
+            return pool;
+        }
         Build.WeaponCandidates(world, pool, cards.OwnedWeapon, cards.NewWeapon);
         Build.PassiveCandidates(world, pool, cards.OwnedPassive, cards.NewPassive);   // 2026-11-15: 패시브도 방 보상에서
         return pool;

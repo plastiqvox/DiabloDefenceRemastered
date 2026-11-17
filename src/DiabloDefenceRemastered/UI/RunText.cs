@@ -105,9 +105,10 @@ public static class RunText
     }
 
     /// <summary>레벨업 창 제목(8.1 — 출처별).</summary>
-    public static string OfferTitle(OfferSource source) => source switch
+    public static string OfferTitle(OfferSource source, RewardDef? reward = null) => source switch
     {
-        OfferSource.Tome => "마법서",
+        // 마법서 꼴 보상은 그 보상 이름(2026-11-18 판 시작 "첫 주문" — 마법서 자체는 이름이 "마법서")
+        OfferSource.Tome => reward?.Name is { Length: > 0 } n ? n : "마법서",
         OfferSource.Shrine => "매혹의 성소",
         _ => "레벨 업!",
     };

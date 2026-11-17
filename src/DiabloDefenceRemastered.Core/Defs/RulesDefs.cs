@@ -68,6 +68,8 @@ public sealed record RoomRulesDef
     public required RewardSpotDef RewardSpot { get; init; }
     /// <summary>문 열기 거르기로 출구 문을 다 못 채울 때 쓰는 보상(보물 상자).</summary>
     public required DefRef<RewardDef> FallbackReward { get; init; }
+    /// <summary>판을 시작하자마자 고르는 보상(2026-11-18 사용자 결정 "시작하자마자 액티브 스펠 하나 고르고 시작" — 액트 1 첫 방, 짐 없는 새 판만). 없으면 없음.</summary>
+    public DefRef<RewardDef>? StartReward { get; init; }
     /// <summary>계단에서 여는 칸 수(v0.8, 3.6 "계단 보상" — <c>RunSlots.OpenAt</c>).</summary>
     public required StairsRulesDef Stairs { get; init; }
     /// <summary>

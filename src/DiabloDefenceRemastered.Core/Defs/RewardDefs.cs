@@ -57,6 +57,8 @@ public sealed record RewardCardsDef
     /// <summary>가진 패시브 강화·새 패시브 가중(2026-11-15 — 레벨업이 능력치 카드가 되어 패시브도 방 보상에서 얻음).</summary>
     public float OwnedPassive { get; init; }
     public float NewPassive { get; init; }
+    /// <summary>새 키 공격 주문 카드만(2026-11-18 판 시작 주문 고르기 — 서클 상한은 그대로, 저주는 뺌). 다른 가중은 무시.</summary>
+    public bool ActiveOnly { get; init; }
 }
 
 /// <summary>보상 창 건너뛰기(6.18) — 회복(체력 값). v0.8: 금화(<c>gold</c>)는 없앴다.</summary>

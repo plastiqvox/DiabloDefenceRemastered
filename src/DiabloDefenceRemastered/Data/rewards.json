@@ -6,6 +6,10 @@
   "rewards": [
     { "id": "reward_tome", "name": "마법서", "desc": "스킬·패시브 카드 3장 중 1장", "kind": "weapon_cards", "object": "obj_tome", "icon": { "sprite": "obj_book1", "frame": 2 },
       "cards": { "owned_weapon": 100, "new_weapon": 100, "owned_passive": 70, "new_passive": 70 }, "skip": { "heal": 10 } },   // 2026-11-15: 레벨업이 능력치 카드라 패시브도 여기서
+    // 2026-11-18 사용자 결정 "시작하자마자 액티브 스펠 하나 고르고 시작": 판 첫 방 첫 틱에 뜨는 창(rules.rooms.start_reward) — 새 키 주문 카드만(서클 상한 그대로 — 1번 방은 서클 1·2).
+    // 문 보상 가중표에는 없다(방 안 물체로 나오지 않음 — object 는 형식상 마법서 것)
+    { "id": "reward_start_spell", "name": "첫 주문", "desc": "키 주문 하나를 고르고 시작", "kind": "weapon_cards", "object": "obj_tome", "icon": { "sprite": "obj_book1", "frame": 2 },
+      "cards": { "new_weapon": 100, "active_only": true }, "skip": { "heal": 10 } },
     // v0.9.1 V8: 상자에 닿으면 열리고 책(pk_book)이 떨어짐 → 책에 닿으면 꾸러미(무기 +1·물약 1·금화). 물약 1 = 기획 11.4 v0.9.1
     // 2026-11-17 사용자 결정: +1레벨 대상에 패시브도(가진 무기·패시브 중 균등). weapon_levels 이름은 그대로
     { "id": "reward_chest", "name": "보물 상자", "desc": "무기·패시브 +1레벨 · 물약 · 금화", "kind": "weapon_bundle", "object": "obj_chest", "icon": { "sprite": "obj_chest1", "frame": 1 }, "drop": "pk_book",
