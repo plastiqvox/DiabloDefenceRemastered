@@ -72,7 +72,8 @@ public sealed class WeaponsSystem : ISimSystem
     private static void Fired(World world, Hero hero, WeaponDef def)
     {
         world.Presentation.Cue(new CueEvent(world.Tick, CueKind.WeaponFired, hero.Pos, def));
-        if (hero.Intent.Kind == MoveKind.Hold && !(hero.Anim.Clip == def.CastClip && !hero.Anim.Done)) hero.Anim.Play(def.CastClip, loop: false);
+        // 시전 동작은 키 주문만(2026-11-17 사용자 결정): 자동 무기까지 틀면 쉬지 않고 쏘는 동안 몸이 늘 불·번개 시전 그림에 싸여 보였다(인페르노 — 원작도 직접 쓴 주문만)
+        if (def.Active && hero.Intent.Kind == MoveKind.Hold && !(hero.Anim.Clip == def.CastClip && !hero.Anim.Done)) hero.Anim.Play(def.CastClip, loop: false);
     }
 
     private static void RegenMana(World world, Hero hero)
