@@ -26,6 +26,10 @@
     { "id": "guard1",   "source": "atlas", "file": "d1/missiles/guard1.png",   "frame": [96, 96], "directions": 1, "frames": 15, "origin": [48, 84] },
     { "id": "guard2",   "source": "atlas", "file": "d1/missiles/guard2.png",   "frame": [96, 96], "directions": 1, "frames": 14, "origin": [48, 84] },
     { "id": "guard3",   "source": "atlas", "file": "d1/missiles/guard3.png",   "frame": [96, 96], "directions": 1, "frames": 3,  "origin": [48, 84] },
+    // 디아1 주문 1묶음(2026-11-17): 인페르노 불덩이 inferno(20, 96 — 커졌다 사그라짐), 블러드 스타 flare(16, 128)·터짐 flareexp(7, 128). 칸·프레임 = 원본 probe cl2
+    { "id": "inferno",  "source": "atlas", "file": "d1/missiles/inferno.png",  "frame": [96, 96], "directions": 1, "frames": 20, "origin": [48, 48] },
+    { "id": "flare",    "source": "atlas", "file": "d1/missiles/flare.png",    "frame": [128, 128], "directions": 1, "frames": 16, "origin": [64, 64] },
+    { "id": "flareexp", "source": "atlas", "file": "d1/missiles/flareexp.png", "frame": [128, 128], "directions": 1, "frames": 7,  "origin": [64, 64] },
 
     { "id": "icon_magic_missile", "source": "grid", "file": "d1/icons/magic_missile.png", "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
     { "id": "icon_fireball",      "source": "grid", "file": "d1/icons/fireball.png",      "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
@@ -52,6 +56,11 @@
     { "id": "icon_coup_de_grace",   "source": "grid", "file": "d1/icons/coup_de_grace.png",   "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
     { "id": "icon_frost_touch",     "source": "grid", "file": "d1/icons/frost_touch.png",     "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
     { "id": "icon_shock",           "source": "grid", "file": "d1/icons/shock.png",           "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
+    // 디아1 주문 1묶음 아이콘(2026-11-17 — Table/icons.json, 원작 번호). 라이트닝 월은 icon_fire_wall + 색조
+    { "id": "icon_flame_wave",      "source": "grid", "file": "d1/icons/flame_wave.png",      "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
+    { "id": "icon_inferno",         "source": "grid", "file": "d1/icons/inferno.png",         "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
+    { "id": "icon_stone_curse",     "source": "grid", "file": "d1/icons/stone_curse.png",     "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
+    { "id": "icon_blood_star",      "source": "grid", "file": "d1/icons/blood_star.png",      "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
     // 주인공 순간이동(HUD 칸·순간이동 숙련 아이콘 — 원작 순간이동 마법 아이콘)
     { "id": "icon_teleport",      "source": "grid", "file": "d1/icons/teleport.png",      "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
 

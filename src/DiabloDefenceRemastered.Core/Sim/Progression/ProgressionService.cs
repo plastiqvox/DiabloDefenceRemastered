@@ -285,7 +285,7 @@ public sealed class ProgressionService(World world) : IProgression
     // ── 보상 물체 줍기(6.18 "받는 길") ─────────────────────────────
 
     /// <summary>
-    /// 문 보상 물체를 주운 순간. 마법서 = 보상 대기(줄 카드가 0장이면 <c>단련</c>), 보물 상자 = 무작위 무기 +n(없으면 <c>단련</c>)·물약 칸(v0.9.1)·금화 × <c>gold_scale</c>,
+    /// 문 보상 물체를 주운 순간. 마법서 = 보상 대기(줄 카드가 0장이면 <c>단련</c>), 보물 상자 = 무작위 무기·패시브 +n(없으면 <c>단련</c>)·물약 칸(v0.9.1)·금화 × <c>gold_scale</c>,
     /// 성소 = 무기 레벨·<c>Mods</c>·<c>Shrines</c>(매혹은 창 — 후보 0 이면 <c>단련</c>).
     /// <paramref name="source"/>(v0.9.1 V8): 두 단계 보상(<c>RewardDef.Drop</c>)의 떨어진 물체(책)면 올릴 무기·금화는 상자를 연 틱에 정한 값(<see cref="Pickup.RewardChosen"/>·<see cref="Pickup.Value"/>) —
     /// 다시 뽑지 않는다. 그 사이 그 칸이 만렙·진화가 되었으면 <c>단련</c>.
@@ -302,7 +302,9 @@ public sealed class ProgressionService(World world) : IProgression
             {
                 var bundle = reward.Bundle ?? new RewardBundleDef();
                 var (slot, gold) = source is { RewardStage: RewardPickupStage.Dropped } dropped ? (dropped.RewardChosen, dropped.Value) : RollBundle(reward);
-                if (slot >= 0 && Build.Upgradable(world.Hero.Weapons[slot])) Build.AddWeaponLevels(world, slot, bundle.WeaponLevels);
+                if (slot >= Build.BundlePassiveBase && Build.Upgradable(world.Hero.Passives[slot - Build.BundlePassiveBase]))
+                    Build.AddPassiveLevels(world, slot - Build.BundlePassiveBase, bundle.WeaponLevels);
+                else if (slot >= 0 && slot < Build.BundlePassiveBase && Build.Upgradable(world.Hero.Weapons[slot])) Build.AddWeaponLevels(world, slot, bundle.WeaponLevels);
                 else Build.Temper(world);
                 if (bundle.Potions > 0) HeroPotions.AddLacking(world, bundle.Potions, bundle.RejuvChance);   // 2026-11-15: 체력·마나 중 적은 쪽(가끔 회복 물약), 가득이면 빠짐
                 Wallet.Earn(world, gold);                                         // v0.9: 지갑과 얻은 금화 둘 다
@@ -369,17 +371,19 @@ public sealed class ProgressionService(World world) : IProgression
     }
 
     /// <summary>
-    /// 보물 상자 꾸러미의 뽑기(방 난수 <c>Drop</c> — 차례 고정): 올릴 무기 = 만렙·진화 아닌 가진 무기 중 균등(없으면 −1 = <c>단련</c>, 난수 안 씀),
-    /// 금화 = <c>gold</c> [최소, 최대] × 액트 <c>gold_scale</c>(없으면 0, 난수 안 씀). 한 번에 받는 상자는 줍는 틱에, 두 단계 상자는 여는 틱에 부른다.
+    /// 보물 상자 꾸러미의 뽑기(방 난수 <c>Drop</c> — 차례 고정): 올릴 칸 = 만렙·진화 아닌 가진 무기와 만렙 아닌 패시브 중 균등(부호는 <see cref="Build.BundlePassiveBase"/>,
+    /// 없으면 −1 = <c>단련</c>, 난수 안 씀), 금화 = <c>gold</c> [최소, 최대] × 액트 <c>gold_scale</c>(없으면 0, 난수 안 씀). 한 번에 받는 상자는 줍는 틱에, 두 단계 상자는 여는 틱에 부른다.
     /// </summary>
     private (int Slot, int Gold) RollBundle(RewardDef reward)
     {
         var bundle = reward.Bundle ?? new RewardBundleDef();
         var hero = world.Hero;
-        Span<int> slots = stackalloc int[WeaponSlots.SlotCount];
+        Span<int> slots = stackalloc int[WeaponSlots.SlotCount + PassiveSlots.SlotCount];
         var n = 0;
         for (var i = 0; i < WeaponSlots.SlotCount; i++)
             if (Build.Upgradable(hero.Weapons[i])) slots[n++] = i;
+        for (var i = 0; i < PassiveSlots.SlotCount; i++)
+            if (Build.Upgradable(hero.Passives[i])) slots[n++] = Build.BundlePassiveBase + i;
         var slot = n > 0 ? slots[world.Rng.Drop.Index(n)] : -1;
         var gold = 0;
         if (bundle.Gold is [var lo, var hi])

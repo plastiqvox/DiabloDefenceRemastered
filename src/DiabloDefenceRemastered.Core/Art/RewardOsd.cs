@@ -81,9 +81,12 @@ public static class RewardOsd
             {
                 var bundle = reward.Bundle ?? new RewardBundleDef();
                 var levels = bundle.WeaponLevels;
-                if (!decided) list.Add(new OsdIcon(OsdIconKind.Unknown, null, $"무기 +{levels}"));
+                if (!decided) list.Add(new OsdIcon(OsdIconKind.Unknown, null, $"+{levels}레벨"));
                 else if (chosen >= 0 && chosen < WeaponSlots.SlotCount && world.Hero.Weapons[chosen].Def is { } w)
                     list.Add(new OsdIcon(OsdIconKind.Weapon, w.Icon, $"{w.Name} +{levels}"));
+                else if (chosen >= Build.BundlePassiveBase && chosen < Build.BundlePassiveBase + PassiveSlots.SlotCount
+                         && world.Hero.Passives[chosen - Build.BundlePassiveBase].Def is { } p)
+                    list.Add(new OsdIcon(OsdIconKind.Weapon, p.Icon, $"{p.Name} +{levels}"));   // 패시브도 같은 모양(아이콘 + n) — 2026-11-17
                 else list.Add(new OsdIcon(OsdIconKind.Temper, null, TemperName(world)));
                 if (bundle.Potions > 0)
                 {

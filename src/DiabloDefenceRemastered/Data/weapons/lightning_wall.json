@@ -1,0 +1,17 @@
+// 라이트닝 월 — 키 주문(2026-11-17 디아1 주문 1묶음). 파이어 월과 같은 모양(패턴 ground_pool + base.line): 잡은 대상 자리에 번개 기둥 한 줄.
+// 파이어 월보다 짧고 틱이 빠르며 둔화 대신 피해. 아이콘은 원작 46 이 이 diabdat 에 없어 파이어 월 아이콘을 푸르게.
+{
+  "weapons": [
+    { "id": "lightning_wall", "name": "라이트닝 월", "icon": { "sprite": "icon_fire_wall", "tint": [140, 180, 255] }, "cast_clip": "cast_lightning", "active": true, "mana_cost": 35, "cast_time": 0.6,
+      "pattern": "ground_pool", "targeting": { "type": "locked", "radius": 480 }, "effect": "fx_lightning_wall",
+      "max_level": 8,
+      "base": { "line": 1, "hit_interval": 0.3, "slow_time": 0.3 },
+      "levels": {
+        "tick_damage": [14, 16, 18, 21, 24, 27, 31, 36],
+        "radius":      [24, 24, 26, 26, 28, 28, 30, 32],
+        "duration":    [3.5, 4, 4, 4.5, 4.5, 5, 5.5, 6],
+        "count":       [3, 3, 4, 4, 5, 5, 6, 7],
+        "cooldown":    [8, 8, 7.5, 7.5, 7, 7, 6.5, 6],
+        "slow_pct":    [0, 0, 0, 0, 0, 0, 0, 0] } }
+  ]
+}

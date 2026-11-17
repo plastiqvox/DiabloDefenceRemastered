@@ -1,0 +1,21 @@
+// 스톤 커스 — 키 주문(2026-11-17 디아1 주문 1묶음). 잡은 대상 자리를 굳힘: 빠른 탄이 닿은 자리 반경 안 적 모두 기절(패턴 straight_explode + base.stun — Procs.WeaponCc).
+// 보스·중간 보스는 기절 면역이라 거의 쓸모없음(원작도 보스에 안 걸림). 피해는 거의 없음. 원작은 투사체 그림이 없어 잿빛 작은 번개 + 잿빛 폭발로 대신. 아이콘 spelicon 8.
+{
+  "weapons": [
+    { "id": "stone_curse", "name": "스톤 커스", "icon": { "sprite": "icon_stone_curse" }, "cast_clip": "cast_lightning", "active": true, "mana_cost": 30, "cast_time": 0.4,
+      "pattern": "straight_explode", "targeting": { "type": "locked", "radius": 480 }, "projectile": "pj_stone_curse",
+      "max_level": 8,
+      "base": { "speed": 900, "range": 480, "knockback": 0, "stun": 1.6 },
+      "levels": {
+        "damage":   [5, 6, 7, 8, 9, 10, 11, 12],
+        "radius":   [50, 55, 60, 65, 70, 80, 90, 100],
+        "cooldown": [10, 10, 9.5, 9.5, 9, 9, 8.5, 8],
+        "count":    [1, 1, 1, 1, 1, 1, 1, 1] } }
+  ],
+  "projectiles": [
+    { "id": "pj_stone_curse", "sprite": "miniltng", "tint": [190, 190, 175], "scale": 0.5, "blend": "alpha",
+      "radius": 8, "turn_rate": 0, "range": 480, "blocked_by_obstacles": true, "pierce": 1,
+      "explosion": { "damage_mul": 1.0, "effect": "fx_stone_curse" },
+      "light": { "color": [200, 200, 190], "radius": 60, "intensity": 0.4, "height": 30 } }
+  ]
+}

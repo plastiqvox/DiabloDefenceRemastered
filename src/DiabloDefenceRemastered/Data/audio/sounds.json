@@ -14,6 +14,10 @@
     { "id": "snd_nova",      "files": ["d1/sound/sfx/misc/nova.wav"],     "category": "weapon_fire" },
     { "id": "snd_fire_wall", "files": ["d1/sound/sfx/misc/wallloop.wav"], "category": "weapon_fire", "volume": 0.6 },
     { "id": "snd_guardian",  "files": ["d1/sound/sfx/misc/grdlanch.wav"], "category": "weapon_fire" },
+    // 디아1 주문 1묶음(2026-11-17): 플레임 웨이브, 스톤 커스, 블러드 스타. 라이트닝 월은 snd_lightning, 인페르노는 전용 소리가 없어 snd_fbolt
+    { "id": "snd_flame_wave",  "files": ["d1/sound/sfx/misc/flamwave.wav"], "category": "weapon_fire" },
+    { "id": "snd_stone_curse", "files": ["d1/sound/sfx/misc/scurse.wav"],   "category": "weapon_fire" },
+    { "id": "snd_blood_star",  "files": ["d1/sound/sfx/misc/blodstar.wav"], "category": "weapon_fire" },
     // 무기 맞음: 불 계열 / 번개·비전 계열. 같은 소리 반복이 덜 거슬리게 ±5%
     { "id": "snd_firimp",   "files": ["d1/sound/sfx/misc/firimp2.wav"],  "category": "weapon_hit", "pitch_jitter": 0.05 },
     { "id": "snd_elecimp",  "files": ["d1/sound/sfx/misc/elecimp1.wav"], "category": "weapon_hit", "pitch_jitter": 0.05 },

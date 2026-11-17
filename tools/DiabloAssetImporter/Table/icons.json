@@ -28,12 +28,19 @@
     { "out": "d1/icons/conqueror", "cel": "ctrlpan\\spelicon.cel", "width": 56, "layers": [ { "frame": 34 } ] },
     { "out": "d1/icons/brand", "cel": "ctrlpan\\spelicon.cel", "width": 56, "layers": [ { "frame": 35 } ] },
     { "out": "d1/icons/electrocute", "cel": "ctrlpan\\spelicon.cel", "width": 56, "layers": [ { "frame": 23 } ] },
-    { "out": "d1/icons/comet", "cel": "ctrlpan\\spelicon.cel", "width": 56, "layers": [ { "frame": 15 } ] },
+    // 2026-11-17 디아1 주문에 원작 아이콘을 돌려주며 옮김: 비전 혜성 15 → 29(인페르노), 서리 손길 8 → 19(스톤 커스), 충격 36 → 28(블러드 스타)
+    { "out": "d1/icons/comet", "cel": "ctrlpan\\spelicon.cel", "width": 56, "layers": [ { "frame": 29 } ] },
     { "out": "d1/icons/mana_siphon", "cel": "ctrlpan\\spelicon.cel", "width": 56, "layers": [ { "frame": 22 } ] },
     { "out": "d1/icons/guardian_rune", "cel": "ctrlpan\\spelicon.cel", "width": 56, "layers": [ { "frame": 26 } ] },
     { "out": "d1/icons/phase_rush", "cel": "ctrlpan\\spelicon.cel", "width": 56, "layers": [ { "frame": 10 } ] },
     { "out": "d1/icons/coup_de_grace", "cel": "ctrlpan\\spelicon.cel", "width": 56, "layers": [ { "frame": 25 } ] },
-    { "out": "d1/icons/frost_touch", "cel": "ctrlpan\\spelicon.cel", "width": 56, "layers": [ { "frame": 8 } ] },
-    { "out": "d1/icons/shock", "cel": "ctrlpan\\spelicon.cel", "width": 56, "layers": [ { "frame": 36 } ] }
+    { "out": "d1/icons/frost_touch", "cel": "ctrlpan\\spelicon.cel", "width": 56, "layers": [ { "frame": 19 } ] },
+    { "out": "d1/icons/shock", "cel": "ctrlpan\\spelicon.cel", "width": 56, "layers": [ { "frame": 28 } ] },
+    // 디아1 주문 1묶음(2026-11-17) — 원작 SpellITbl 번호: 플레임 웨이브 14·인페르노 15·스톤 커스 8·블러드 스타 36.
+    // 라이트닝 월(원작 46)은 이 diabdat 의 46 이 빈 UI 칸(헬파이어 아이콘)이라 따로 만들지 않고 파이어 월 아이콘에 푸른 색조(weapons/lightning_wall.json)
+    { "out": "d1/icons/flame_wave", "cel": "ctrlpan\\spelicon.cel", "width": 56, "layers": [ { "frame": 14 } ] },
+    { "out": "d1/icons/inferno", "cel": "ctrlpan\\spelicon.cel", "width": 56, "layers": [ { "frame": 15 } ] },
+    { "out": "d1/icons/stone_curse", "cel": "ctrlpan\\spelicon.cel", "width": 56, "layers": [ { "frame": 8 } ] },
+    { "out": "d1/icons/blood_star", "cel": "ctrlpan\\spelicon.cel", "width": 56, "layers": [ { "frame": 36 } ] }
   ]
 }

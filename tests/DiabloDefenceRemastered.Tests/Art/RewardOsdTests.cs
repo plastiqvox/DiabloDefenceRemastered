@@ -1,5 +1,6 @@
 using DiabloDefenceRemastered.Core.Art;
 using DiabloDefenceRemastered.Core.Sim.Heroes;
+using DiabloDefenceRemastered.Core.Sim.Progression;
 using DiabloDefenceRemastered.Tests.Combat;
 using DiabloDefenceRemastered.Tests.Shops;
 
@@ -34,7 +35,7 @@ public class RewardOsdTests
 
         var closed = RewardOsd.Icons(chest, w);
         Assert.Equal([OsdIconKind.Unknown, OsdIconKind.Potion, OsdIconKind.Gold], closed.Select(i => i.Kind));
-        Assert.Equal("무기 +1", closed[0].Label);
+        Assert.Equal("+1레벨", closed[0].Label);                                         // 2026-11-17 무기·패시브 중 하나
         Assert.Equal("금화 30~60", closed[2].Label);                                     // 아직 안 굴림 — 범위 × gold_scale(1)
         Assert.False(closed[1].Dim);
 
@@ -61,6 +62,32 @@ public class RewardOsdTests
         // 정한 무기가 없음(−1) → 단련
         book.RewardChosen = -1;
         Assert.Equal(OsdIconKind.Temper, RewardOsd.Icons(book, w)[0].Kind);
+    }
+
+    [Fact]
+    public void TreasureChest_OnlyPassiveUpgradable_BookShowsPassive_CollectRaisesIt()
+    {
+        // 2026-11-17 상자 +1레벨 후보에 패시브도: 무기가 모두 만렙이면 패시브가 뽑힌다(부호 Build.BundlePassiveBase + 칸)
+        var (t, reward) = World();
+        var w = t.World;
+        CombatKit.ClearWeapons(w);
+        CombatKit.SetWeapon(w, 0, CombatKit.Mm, w.Defs.Weapons.Get(CombatKit.Mm).MaxLevel);
+        var power = w.Defs.Passives.Get(CombatKit.Power);
+        Assert.True(power.MaxLevel > 1);
+        w.Hero.Passives[1] = new PassiveSlot { Def = power, Level = 1 };
+        var chest = CombatKit.Drop(w, ShopKit.ChestObjId, w.Hero.Pos + new Vector2(200f, 0f), reward: reward);
+
+        t.PlaceHero(chest.Pos);
+        t.Step();
+        var book = Book(w);
+        Assert.Equal(Build.BundlePassiveBase + 1, book.RewardChosen);
+        var icon = RewardOsd.Icons(book, w)[0];
+        Assert.Same(power.Icon, icon.Icon);
+        Assert.Equal($"{power.Name} +1", icon.Label);
+
+        t.PlaceHero(book.Pos);
+        t.Step();
+        Assert.Equal(2, w.Hero.Passives[1].Level);
     }
 
     [Fact]

@@ -15,7 +15,13 @@
       "nova":            { "fire": "snd_nova" },
       "fire_wall":       { "fire": "snd_fire_wall" },
       "charged_bolt":    { "fire": "snd_cbolt" },
-      "guardian":        { "fire": "snd_guardian" }
+      "guardian":        { "fire": "snd_guardian" },
+      // 디아1 주문 1묶음(2026-11-17)
+      "flame_wave":      { "fire": "snd_flame_wave" },
+      "inferno":         { "fire": "snd_fbolt" },
+      "blood_star":      { "fire": "snd_blood_star" },
+      "lightning_wall":  { "fire": "snd_lightning" },
+      "stone_curse":     { "fire": "snd_stone_curse" }
     },
     "projectiles": {
       "pj_enemy_arrow": { "fire": "snd_bfire" },

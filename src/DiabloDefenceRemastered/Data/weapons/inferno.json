@@ -1,0 +1,22 @@
+// 인페르노 — 자동 발사(2026-11-17 디아1 주문 1묶음). 가까운 적에게 짧게 뿜는 불덩이 부채(패턴 fan, 짧은 사거리·관통). 그림 inferno(커졌다 사그라짐), 아이콘 spelicon 15.
+// 원작 전용 소리는 diabdat 에 없어 파이어볼트 소리(bindings).
+{
+  "weapons": [
+    { "id": "inferno", "name": "인페르노", "icon": { "sprite": "icon_inferno" }, "cast_clip": "cast_fire",
+      "pattern": "fan", "targeting": { "type": "nearest", "radius": 180 }, "projectile": "pj_inferno",
+      "max_level": 8,
+      "base": { "speed": 230, "range": 150, "knockback": 5 },
+      "levels": {
+        "damage":   [6, 7, 8, 9, 10, 12, 13, 15],
+        "cooldown": [1.2, 1.1, 1.1, 1.0, 1.0, 0.9, 0.9, 0.8],
+        "count":    [3, 3, 3, 4, 4, 4, 5, 5],
+        "pierce":   [2, 2, 2, 2, 3, 3, 3, 3],
+        "spread":   [30, 30, 35, 35, 40, 40, 45, 45] } }
+  ],
+  "projectiles": [
+    { "id": "pj_inferno", "sprite": "inferno", "scale": 0.5, "blend": "additive",
+      "radius": 10, "turn_rate": 0, "range": 150, "blocked_by_obstacles": true, "pierce": 2,
+      "hit_effect": "fx_spark",
+      "light": { "color": [255, 130, 50], "radius": 80, "intensity": 0.6, "height": 25 } }
+  ]
+}

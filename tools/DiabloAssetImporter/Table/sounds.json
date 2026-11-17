@@ -13,6 +13,10 @@
     { "path": "sfx\\misc\\nova.wav" },
     { "path": "sfx\\misc\\wallloop.wav" },
     { "path": "sfx\\misc\\grdlanch.wav" },
+    // 디아1 주문 1묶음(2026-11-17 — probe files 로 확인): 플레임 웨이브 flamwave, 스톤 커스 scurse, 블러드 스타 blodstar. 인페르노 전용 소리는 diabdat 에 없음(infern1·2 없음)
+    { "path": "sfx\\misc\\flamwave.wav" },
+    { "path": "sfx\\misc\\scurse.wav" },
+    { "path": "sfx\\misc\\blodstar.wav" },
     { "path": "monsters\\skelaxe\\sklaxa1.wav" },
     { "path": "monsters\\skelaxe\\sklaxa2.wav" },
     { "path": "monsters\\skelaxe\\sklaxh1.wav" },

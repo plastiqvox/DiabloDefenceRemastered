@@ -425,6 +425,23 @@ internal static class Build
         else if (s.Level < def.MaxLevel) s.MaxedAtTick = -1;
     }
 
+    /// <summary>패시브 칸이 아직 오를 수 있음(있고 만렙 아님).</summary>
+    public static bool Upgradable(in PassiveSlot s) => s.Def is { } p && s.Level < p.MaxLevel;
+
+    /// <summary>패시브 칸 레벨 ± (1..max).</summary>
+    public static void AddPassiveLevels(World world, int slot, int delta)
+    {
+        ref var s = ref world.Hero.Passives[slot];
+        if (s.Def is not { } def) return;
+        s.Level = Math.Clamp(s.Level + delta, 1, def.MaxLevel);
+    }
+
+    /// <summary>
+    /// 보물 상자 꾸러미가 올릴 칸 부호(<c>Pickup.RewardChosen</c>): 0..<see cref="WeaponSlots.SlotCount"/>−1 = 무기 칸, 그 뒤 = 패시브 칸(<see cref="BundlePassiveBase"/> + i,
+    /// 2026-11-17 사용자 결정 "상자 +1레벨에 패시브도"), −1 = 올릴 것 없음(<c>단련</c>). 정수 하나라 저장 형식은 그대로다.
+    /// </summary>
+    public const int BundlePassiveBase = WeaponSlots.SlotCount;
+
     /// <summary>채움 카드(체력·판 끝까지 능력치 — 짐 <c>Mods</c>).</summary>
     public static void ApplyFiller(World world, FillerCardDef? f)
     {

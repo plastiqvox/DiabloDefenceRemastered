@@ -33,6 +33,10 @@
     { "out": "d1/missiles/guard1",   "cl2": "missiles\\guard1.cl2",   "width": 96 },
     { "out": "d1/missiles/guard2",   "cl2": "missiles\\guard2.cl2",   "width": 96 },
     { "out": "d1/missiles/guard3",   "cl2": "missiles\\guard3.cl2",   "width": 96 },
+    // 디아1 주문 1묶음(2026-11-17): 인페르노 inferno(20, 폭 96), 블러드 스타 flare(16, 128)·터짐 flareexp(7, 128) — 원본 probe cl2 로 확인
+    { "out": "d1/missiles/inferno",  "cl2": "missiles\\inferno.cl2",  "width": 96 },
+    { "out": "d1/missiles/flare",    "cl2": "missiles\\flare.cl2",    "width": 128 },
+    { "out": "d1/missiles/flareexp", "cl2": "missiles\\flareexp.cl2", "width": 128 },
 
     // 바닥 아이템(기획 11.1·11.4 V8): 떨어짐 애니 전부(마지막 프레임 = 바닥에 놓임). 책 13·금화 10·물약 16프레임, 칸 96×160.
     // 물약 색은 이름 끝 글자: fbttlebr 붉은(체력 물약), fbttlebb 파란(마력 폭주). 나머지 fbttle·bl·by·db·dy·or·wh 는 쓰지 않음

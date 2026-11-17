@@ -1,0 +1,22 @@
+// 플레임 웨이브 — 키 주문(2026-11-17 디아1 주문 1묶음). 잡은 대상 쪽으로 느리게 밀려가는 불길 여러 줄기(패턴 fan, 넓게 관통). 그림 firewal2(파이어 월 타오름), 아이콘 spelicon 14.
+// 줄기끼리 붙어 있어 한 적이 두세 줄기에 맞는다 — 한 줄기 피해는 낮게.
+{
+  "weapons": [
+    { "id": "flame_wave", "name": "플레임 웨이브", "icon": { "sprite": "icon_flame_wave" }, "cast_clip": "cast_fire", "active": true, "mana_cost": 28, "cast_time": 0.4,
+      "pattern": "fan", "targeting": { "type": "locked", "radius": 480 }, "projectile": "pj_flame_wave",
+      "max_level": 8,
+      "base": { "speed": 170, "range": 340, "knockback": 25 },
+      "levels": {
+        "damage":   [22, 25, 28, 32, 36, 40, 46, 54],
+        "cooldown": [5, 5, 4.6, 4.6, 4.2, 4.2, 3.8, 3.5],
+        "count":    [5, 5, 6, 6, 7, 7, 8, 9],
+        "pierce":   [99, 99, 99, 99, 99, 99, 99, 99],
+        "spread":   [50, 50, 55, 55, 60, 60, 65, 70] } }
+  ],
+  "projectiles": [
+    { "id": "pj_flame_wave", "sprite": "firewal2", "scale": 0.55, "blend": "additive",
+      "radius": 14, "turn_rate": 0, "range": 340, "blocked_by_obstacles": true, "pierce": 99,
+      "hit_effect": "fx_spark",
+      "light": { "color": [255, 140, 60], "radius": 90, "intensity": 0.6, "height": 30 } }
+  ]
+}
