@@ -81,6 +81,8 @@ public sealed record DevOptions
     public int? Level { get; init; }
     public IReadOnlyList<LoadoutEntry> Weapons { get; init; } = [];
     public IReadOnlyList<LoadoutEntry> Passives { get; init; } = [];
+    /// <summary>--affix &lt;id,…&gt;(2026-11-18): 정예 무리를 모두 우두머리 무리로, 우두머리 접두사를 이것으로 고정하고 방 시작에 한 무리를 바로 부름(오라·강화 화면 확인용).</summary>
+    public IReadOnlyList<string> Affixes { get; init; } = [];
     public StressSpec? Stress { get; init; }
     public bool FreezeAi { get; init; }
     /// <summary>--boss-hp(v0.9.4, 6.20 ⑩): 중간 보스·보스가 생길 때 체력 비율 (0, 1].</summary>
@@ -167,6 +169,7 @@ public sealed record DevOptions
         Level = Level,
         Weapons = Weapons,
         Passives = Passives,
+        Affixes = Affixes,
         StartAt = StartAt,
         StressEnemies = Stress?.Enemies,
         StressProjectiles = Stress?.Projectiles,
@@ -225,6 +228,7 @@ public sealed record DevOptions
                     case "--level": o = Value(name, s => int.TryParse(s, NumberStyles.None, CultureInfo.InvariantCulture, out var v) && v >= 1 ? v : (int?)null, "1 이상의 정수") is { } lv ? o with { Level = lv } : o; break;
                     case "--weapons": o = Value(name, ParseLoadout, "<id:lv,…>") is { } w ? o with { Weapons = w } : o; break;
                     case "--passives": o = Value(name, ParseLoadout, "<id:lv,…>") is { } pa ? o with { Passives = pa } : o; break;
+                    case "--affix": o = Value(name, s => s.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) is { Length: > 0 } ids ? ids : null, "<접두사 id,…>") is { } af ? o with { Affixes = af } : o; break;
                     case "--stress": o = Value(name, ParseStress, "<적 수>[,<투사체 수>]") is { } st ? o with { Stress = st } : o; break;
                     case "--freeze-ai": o = o with { FreezeAi = true }; break;
                     case "--boss-hp": o = Value(name, ParseBossHp, "0 보다 크고 1 이하인 수") is { } bh ? o with { BossHp = bh } : o; break;
@@ -354,7 +358,7 @@ public sealed record DevOptions
         private static readonly string[] Known =
         [
             "--seed", "--autoplay", "--autoplay-visit", "--background", "--stage", "--room", "--map", "--hero", "--start-at", "--time-scale", "--god",
-            "--level", "--weapons", "--passives", "--stress", "--freeze-ai", "--boss-hp", "--capture", "--capture-at", "--capture-on", "--quit-after",
+            "--level", "--weapons", "--passives", "--affix", "--stress", "--freeze-ai", "--boss-hp", "--capture", "--capture-at", "--capture-on", "--quit-after",
             "--exit-on-result", "--timeout", "--window", "--vsync", "--mute", "--sound", "--sound-device", "--debug-nav", "--reveal", "--preview",
             "--check", "--validate-data", "--log", "--log-ticks", "--log-hash", "--save-dir", "--meta",
         ];
@@ -466,6 +470,11 @@ public sealed record DevOptions
         var errors = new List<OptionError>();
         void Bad(string m) => errors.Add(new OptionError(OptionProblem.Invalid, m));
         void Off(string m) => errors.Add(new OptionError(OptionProblem.Disabled, m));
+
+        // --affix(2026-11-18): 있는 접두사·우두머리가 받을 수 있는 것
+        foreach (var id in Affixes)
+            if (!defs.Affixes.TryGet(id, out var af)) Bad($"--affix '{id}' 접두사가 없다");
+            else if (!af.AllowsRank("unique")) Bad($"--affix '{id}' 는 우두머리가 받을 수 없다");
 
         // 직업
         HeroClassDef? hero = null;

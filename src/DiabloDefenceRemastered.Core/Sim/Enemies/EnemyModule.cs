@@ -146,6 +146,10 @@ public sealed class EnemyRunSetup : IRunSetup
 {
     public void Apply(World world, RunOptions options)
     {
+        // --affix(2026-11-18): 방 시작에 우두머리 무리 하나(지금 생성 표 첫 적 — 접두사는 ElitePack 이 options 로 고정)
+        if (options.Affixes.Count > 0 && world.Stage is not null
+            && (DirectorSystem.CurrentInterval(world) ?? (world.Stage.SpawnIntervals.Count > 0 ? world.Stage.SpawnIntervals[0] : null)) is { Weights.Count: > 0 } first)
+            DirectorSpawns.ElitePack(world, first.Weights[0].Ref.Def, null, 0, 1f);
         if (options.StressEnemies is not { } n || n <= 0 || world.Stage is null) return;
         var interval = DirectorSystem.CurrentInterval(world) ?? (world.Stage.SpawnIntervals.Count > 0 ? world.Stage.SpawnIntervals[0] : null);
         if (interval is null || interval.Weights.Count == 0) return;

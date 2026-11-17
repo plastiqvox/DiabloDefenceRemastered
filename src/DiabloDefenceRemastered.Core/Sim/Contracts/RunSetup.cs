@@ -15,6 +15,8 @@ public sealed record RunOptions
     public int? Level { get; init; }
     public IReadOnlyList<LoadoutEntry> Weapons { get; init; } = [];
     public IReadOnlyList<LoadoutEntry> Passives { get; init; } = [];
+    /// <summary>--affix(2026-11-18): 우두머리 접두사 고정 + 방 시작에 우두머리 무리 하나(<c>EnemyRunSetup</c>·<c>DirectorSpawns.ElitePack</c>).</summary>
+    public IReadOnlyList<string> Affixes { get; init; } = [];
     /// <summary>--start-at(v0.7): 판의 <b>첫 방</b> 방 시계 시작(<c>RoomStart.StartClockTicks</c>, 3.6). 둘째 방부터는 쓰지 않는다. 방 없는 월드는 v0.6 대로 스테이지 시각.</summary>
     public ClockTime? StartAt { get; init; }
     public int? StressEnemies { get; init; }
