@@ -22,6 +22,8 @@ public enum DamageFlags : byte
     NoDamage = 4,
     /// <summary>맞으면 주인공 냉기 둔화(2026-11-14, 기획 9.3 냉기 강화 — <c>rules.hero.chill</c>). 피해가 실제로 들어갔을 때만.</summary>
     Chill = 8,
+    /// <summary>불 원소의 탐 피해(2026-11-18 원소) — 원소는 불, 맞은 뒤 처리(<c>Procs.OnHit</c>)를 다시 하지 않는다(탐이 탐을 걸지 않게).</summary>
+    Burn = 16,
 }
 
 /// <summary>

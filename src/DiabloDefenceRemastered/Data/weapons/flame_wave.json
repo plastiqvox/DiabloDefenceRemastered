@@ -2,7 +2,7 @@
 // 줄기끼리 붙어 있어 한 적이 두세 줄기에 맞는다 — 한 줄기 피해는 낮게.
 {
   "weapons": [
-    { "id": "flame_wave", "circle": 4, "name": "플레임 웨이브", "icon": { "sprite": "icon_flame_wave" }, "cast_clip": "cast_fire", "active": true, "mana_cost": 35, "cast_time": 0.6,
+    { "id": "flame_wave", "circle": 4, "element": "fire", "name": "플레임 웨이브", "icon": { "sprite": "icon_flame_wave" }, "cast_clip": "cast_fire", "active": true, "mana_cost": 35, "cast_time": 0.6,
       "pattern": "fan", "targeting": { "type": "locked", "radius": 480 }, "projectile": "pj_flame_wave",
       "max_level": 8,
       "base": { "speed": 170, "range": 340, "knockback": 25 },

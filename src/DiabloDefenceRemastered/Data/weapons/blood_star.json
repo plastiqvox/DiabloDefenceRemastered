@@ -2,7 +2,7 @@
 // 라이트닝(마나 15·관통)보다 싸고 한 대상에 셈.
 {
   "weapons": [
-    { "id": "blood_star", "circle": 5, "name": "블러드 스타", "icon": { "sprite": "icon_blood_star" }, "cast_clip": "cast_fire", "active": true, "mana_cost": 40, "cast_time": 0.8,
+    { "id": "blood_star", "circle": 5, "element": "magic", "name": "블러드 스타", "icon": { "sprite": "icon_blood_star" }, "cast_clip": "cast_fire", "active": true, "mana_cost": 40, "cast_time": 0.8,
       "pattern": "fan", "targeting": { "type": "locked", "radius": 480 }, "projectile": "pj_blood_star",
       "max_level": 8,
       "base": { "speed": 420, "range": 480, "knockback": 30 },

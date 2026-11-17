@@ -20,6 +20,13 @@ public sealed partial class Enemy
     /// <summary>감전: 3초 창 안에 맞힌 무기 칸 비트·창 남은 시간.</summary>
     public int ElectrocuteSlots;
     public float ElectrocuteTime;
+    // ── 원소(2026-11-18 사용자 결정 "불·전기·얼음 차별성") — Elements 가 쓰고 DamageResolve·그리기가 읽음 ──
+    /// <summary>탐: 남은 시간(초)·초당 피해(무기 원값 기준 — 탐 틱 요청의 Amount)·다음 틱까지(초)·건 무기 칸.</summary>
+    public float BurnTime, BurnDps, BurnTickIn, BurnPct;
+    public sbyte BurnSlot = -1;
+    /// <summary>냉기 중첩(창 안 맞은 수)·창 남은 시간·얼어 있는 남은 시간(이동 멈춤은 기절로, 받는 피해 증가는 이것으로).</summary>
+    public int ColdStacks;
+    public float ColdTime, FrozenTime;
 
     /// <summary>기절 중인가(CC — 이동·행동 멈춤).</summary>
     public bool Stunned => StunTime > 0f;
@@ -30,5 +37,8 @@ public sealed partial class Enemy
         LastHurtTick = -1;
         SlowTime = SlowPct = StunTime = StunImmuneTime = MarkTime = ElectrocuteTime = 0f;
         MarkStacks = ElectrocuteSlots = 0;
+        BurnTime = BurnDps = BurnTickIn = BurnPct = ColdTime = FrozenTime = 0f;
+        BurnSlot = -1;
+        ColdStacks = 0;
     }
 }

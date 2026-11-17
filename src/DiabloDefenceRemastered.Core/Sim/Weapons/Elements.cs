@@ -1,0 +1,92 @@
+namespace DiabloDefenceRemastered.Core.Sim.Weapons;
+
+/// <summary>
+/// 원소(2026-11-18 사용자 결정 "불·전기·얼음에 대한 차별성이 필요", "제안안대로", "몬스터 원소 저항도"). 원소는 무기 정의 <c>element</c>(탐 피해는 불).
+/// <list type="bullet">
+/// <item>불: 맞은 무기 원값의 <see cref="BurnShare"/> 를 <see cref="BurnTime"/> 초 동안 <see cref="BurnTick"/> 초마다 나눠 줌(탐 — 더 센 탐이 덮고, 같거나 약하면 시간만 새로). 탐은 탐을 걸지 않는다.</item>
+/// <item>번개: 피해가 <see cref="LightningMin"/>~<see cref="LightningMax"/> 배로 흔들림(무기 난수), <see cref="ShockChance"/> 확률로 <see cref="ShockStun"/> 초 감전 기절.</item>
+/// <item>냉기: 맞으면 늘 둔화(<see cref="ChillPct"/>·<see cref="ChillTime"/>), <see cref="ColdWindow"/> 초 안에 <see cref="FreezeStacks"/> 번이면 <see cref="FreezeTime"/> 초 얼음
+/// (기절 — 보스·중간 보스 면역), 언 적은 받는 피해 +<see cref="FrozenBonus"/>.</item>
+/// <item>비전: 효과 없음.</item>
+/// <item>저항: 적 정의 <c>resist</c> — 받는 피해 × (1 − 값), 값 −1..0.9.</item>
+/// </list>
+/// 주인공 → 적 피해에만. <c>DamageResolve</c> 가 피해 전 <see cref="DamageMul"/>, 피해 뒤 <see cref="OnHit"/>, 무기 단계 앞 <c>Procs.Tick</c> 이 <see cref="Tick"/>.
+/// </summary>
+public static class Elements
+{
+    public const float BurnShare = 0.3f, BurnTime = 3f, BurnTick = 0.5f;
+    public const float LightningMin = 0.5f, LightningMax = 1.5f, ShockChance = 0.1f, ShockStun = 0.3f;
+    public const float ChillPct = 0.3f, ChillTime = 1.5f, ColdWindow = 3f, FreezeTime = 1f, FrozenBonus = 0.25f;
+    public const int FreezeStacks = 5;
+
+    /// <summary>요청의 원소: 탐 = 불, 주인공 무기 칸이면 그 무기 원소, 그 밖(감전·혜성 등 발동 피해)은 비전.</summary>
+    public static Element Of(World w, in DamageRequest r)
+    {
+        if ((r.Flags & DamageFlags.Burn) != 0) return Element.Fire;
+        return r.From == Faction.Hero && r.WeaponSlot >= 0 && r.WeaponSlot < WeaponSlots.SlotCount && w.Hero.Weapons[r.WeaponSlot].Def is { } d ? d.Element : Element.Magic;
+    }
+
+    /// <summary>피해 전 배율: 저항 × 얼음 추가 × 번개 흔들림(탐 틱은 흔들지 않음).</summary>
+    public static float DamageMul(World w, Enemy e, in DamageRequest r, Element el)
+    {
+        if (r.From != Faction.Hero) return 1f;
+        var m = 1f - Math.Clamp(e.Def.Resist?.Of(el) ?? 0f, -1f, 0.9f);
+        if (e.FrozenTime > 0f) m *= 1f + FrozenBonus;
+        if (el == Element.Lightning) m *= w.Rng.Weapon.Range(LightningMin, LightningMax);
+        return m;
+    }
+
+    /// <summary>피해가 들어간 뒤(산 적만): 탐 걸기·감전·냉기 중첩과 얼음.</summary>
+    public static void OnHit(World w, Enemy e, in DamageRequest r, Element el)
+    {
+        if (r.From != Faction.Hero || (r.Flags & DamageFlags.Burn) != 0 || !e.IsAlive) return;
+        switch (el)
+        {
+            case Element.Fire:
+            {
+                var dps = r.Amount * BurnShare / BurnTime;
+                if (e.BurnTime <= 0f || dps >= e.BurnDps)
+                {
+                    e.BurnDps = dps;
+                    e.BurnPct = r.DamagePct;
+                    e.BurnSlot = r.WeaponSlot;
+                }
+                if (e.BurnTime <= 0f) e.BurnTickIn = BurnTick;
+                e.BurnTime = BurnTime;
+                break;
+            }
+            case Element.Lightning:
+                if (w.Rng.Weapon.Chance(ShockChance)) Procs.Stun(e, ShockStun);
+                break;
+            case Element.Cold:
+                Procs.Slow(e, ChillPct, ChillTime);
+                e.ColdStacks++;
+                e.ColdTime = ColdWindow;
+                if (e.ColdStacks >= FreezeStacks)
+                {
+                    e.ColdStacks = 0;
+                    Procs.Stun(e, FreezeTime);
+                    if (e.Stunned) e.FrozenTime = e.StunTime;
+                }
+                break;
+        }
+    }
+
+    /// <summary>시간 줄이기·탐 틱(요청은 같은 틱 DamageResolve 가 처리).</summary>
+    public static void Tick(World w)
+    {
+        var dt = World.Dt;
+        foreach (var e in w.Enemies.Items)
+        {
+            if (!e.IsAlive) continue;
+            if (e.FrozenTime > 0f) e.FrozenTime -= dt;
+            if (e.ColdTime > 0f && (e.ColdTime -= dt) <= 0f) e.ColdStacks = 0;
+            if (e.BurnTime <= 0f) continue;
+            e.BurnTime -= dt;
+            e.BurnTickIn -= dt;
+            if (e.BurnTickIn > 1e-5f) continue;
+            e.BurnTickIn += BurnTick;
+            w.Damage.Add(new DamageRequest(e.Id, EntityId.None, Faction.Hero, e.BurnDps * BurnTick, e.BurnPct, 0f, e.BurnSlot, default, 0f, DamageFlags.Burn));
+        }
+    }
+}

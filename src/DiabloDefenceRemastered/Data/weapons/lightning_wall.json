@@ -2,7 +2,7 @@
 // 파이어 월보다 짧고 틱이 빠르며 둔화 대신 피해. 아이콘은 원작 46 이 이 diabdat 에 없어 파이어 월 아이콘을 푸르게.
 {
   "weapons": [
-    { "id": "lightning_wall", "circle": 4, "name": "라이트닝 월", "icon": { "sprite": "icon_fire_wall", "tint": [140, 180, 255] }, "cast_clip": "cast_lightning", "active": true, "mana_cost": 40, "cast_time": 0.7,
+    { "id": "lightning_wall", "circle": 4, "element": "lightning", "name": "라이트닝 월", "icon": { "sprite": "icon_fire_wall", "tint": [140, 180, 255] }, "cast_clip": "cast_lightning", "active": true, "mana_cost": 40, "cast_time": 0.7,
       "pattern": "ground_pool", "targeting": { "type": "locked", "radius": 480 }, "effect": "fx_lightning_wall",
       "max_level": 8,
       "base": { "line": 1, "hit_interval": 0.3, "slow_time": 0.3 },

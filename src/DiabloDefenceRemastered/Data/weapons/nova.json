@@ -1,10 +1,10 @@
 // 노바 — 키로 쓰는 주문(2026-11-15). 내 둘레 모든 방향으로 번개 고리(패턴 fan, 펼침 = 360 × (발 수 − 1) / 발 수 — 첫·끝 발이 겹치지 않게).
 {
   "weapons": [
-    { "id": "nova", "circle": 5, "meta_locked": true, "name": "노바", "icon": { "sprite": "icon_nova" }, "cast_clip": "cast_lightning", "active": true, "mana_cost": 45, "cast_time": 0.9,
+    { "id": "nova", "circle": 5, "element": "lightning", "meta_locked": true, "name": "노바", "icon": { "sprite": "icon_nova" }, "cast_clip": "cast_lightning", "active": true, "mana_cost": 45, "cast_time": 0.9,
       "pattern": "fan", "targeting": { "type": "facing", "radius": 100 }, "projectile": "pj_nova",
       "max_level": 8,
-      "base": { "speed": 340, "range": 280, "knockback": 30, "slow_pct": 0.4, "slow_time": 2 },   // 둔화 40% 2초(2026-11-15 CC)
+      "base": { "speed": 340, "range": 280, "knockback": 30 },   // 2026-11-18 둔화 뺌 — 둔화는 냉기 원소만(번개는 감전)
       "levels": {
         "damage":   [70, 79, 88, 98, 110, 122, 138, 160],
         "cooldown": [8, 8, 7.5, 7.5, 7, 7, 6.5, 6],

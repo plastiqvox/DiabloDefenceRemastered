@@ -29,6 +29,8 @@ public sealed record WeaponDef : IDef
     /// 같은 서클끼리는 힘 예산을 맞추고 모양(한 대상·범위·제어·지속)만 다르게 — 고를 때 고민이 생기게.
     /// </summary>
     public int Circle { get; init; } = 1;
+    /// <summary>원소(2026-11-18 사용자 결정 "불·전기·얼음 차별성" — <c>Elements</c>): 불 = 탐, 번개 = 피해 폭·감전, 냉기 = 둔화·얼음, 비전 = 없음. 적 저항이 원소별로 깎는다.</summary>
+    public Element Element { get; init; }
     public required string Id { get; init; }
     public string Name { get; init; } = "";
     public IconDef? Icon { get; init; }
@@ -143,6 +145,20 @@ public sealed record EvolutionDef : IDef
 /// v0.9.1(V9, 6.19 "물약 칸"): <see cref="PotionStack"/>(JSON <c>potion_stack</c>) = 체력 물약 — 닿으면 물약 칸에 하나 쌓인다(바로 마시지 않음). 칸이 가득이면 안 집힌다(그대로 남음).
 /// v0.8 까지의 <c>heal</c>(닿는 순간 <c>amount</c> 회복)을 바꿨다 — 6.19 의 <c>PickupEffect.PotionStack</c> 은 이 열거형 값이다(13장 WP1g 구현 기록).
 /// </summary>
+/// <summary>주문 원소(2026-11-18, JSON <c>magic</c>·<c>fire</c>·<c>lightning</c>·<c>cold</c>). 기본 비전.</summary>
+public enum Element : byte { Magic, Fire, Lightning, Cold }
+
+/// <summary>적 원소 저항(2026-11-18): 받는 피해 × (1 − 값). 음수면 약점(−0.25 = 25% 더). 범위 −1..0.9.</summary>
+public sealed record ResistDef
+{
+    public float Magic { get; init; }
+    public float Fire { get; init; }
+    public float Lightning { get; init; }
+    public float Cold { get; init; }
+
+    public float Of(Element e) => e switch { Element.Fire => Fire, Element.Lightning => Lightning, Element.Cold => Cold, _ => Magic };
+}
+
 public enum PickupKind : byte { Xp, Gold, PotionStack, Surge, Magnet, Chest, Reward, ManaPotionStack, RejuvPotionStack }   // 끝 둘 2026-11-15 마나·회복 물약
 
 /// <summary>획득물 <c>pickups[]</c> (기획 11.1). 경험치 보석은 드롭 표가 아니라 규칙(죽으면 항상 1개).</summary>

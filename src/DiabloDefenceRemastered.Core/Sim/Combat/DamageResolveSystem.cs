@@ -45,7 +45,10 @@ public sealed class DamageResolveSystem : ISimSystem
             // 버프 방어(우두머리 저항의 오라 armor — 2026-11-14)는 맞는 순간 더한다
             var armor = world.Defs.Buffs.Count == 0 ? e.Armor : e.Armor + e.Buffs.Sum(EnemyStatKey.Armor, world.Defs.Buffs);
             // 발동 패시브 배율(2026-11-15 — 마무리 일격·정복자·낙인·주문 칼날, Procs)
-            var applied = DamageMath.HeroToEnemy(r.Amount * Weapons.Procs.DamageMul(world, e, r), r.DamagePct, crit, DamageMath.Round(armor));
+            // 원소(2026-11-18 — 저항·얼음 추가·번개 흔들림, Elements)
+            var element = Weapons.Elements.Of(world, r);
+            var applied = DamageMath.HeroToEnemy(r.Amount * Weapons.Procs.DamageMul(world, e, r) * Weapons.Elements.DamageMul(world, e, r, element),
+                                                 r.DamagePct, crit, DamageMath.Round(armor));
             e.Hp -= applied;
             e.HitFlashTime = HitFlash;
             e.LastHurtTick = world.Tick;
@@ -54,6 +57,7 @@ public sealed class DamageResolveSystem : ISimSystem
             world.Presentation.Cue(new CueEvent(world.Tick, CueKind.EnemyHit, e.Pos, e.Def, e.Id));
             if (r.WeaponSlot >= 0 && r.WeaponSlot < world.RunStats.DamageByWeapon.Length) world.RunStats.DamageByWeapon[r.WeaponSlot] += applied;
             Weapons.Procs.OnHit(world, e, r);   // 중첩·CC·감전·혜성·신속(2026-11-15)
+            Weapons.Elements.OnHit(world, e, r, element);   // 탐·감전 기절·냉기 얼음(2026-11-18)
             if (e.Hp <= 0f)
             {
                 e.Hp = 0f;

@@ -31,7 +31,7 @@ public static class Procs
     /// <summary>주인공 → 적 피해 배율(1 + 합). 주문 칼날은 여기서 쓴다(자동 무기 한 발).</summary>
     public static float DamageMul(World w, Enemy e, in DamageRequest r)
     {
-        if (r.From != Faction.Hero) return 1f;
+        if (r.From != Faction.Hero || (r.Flags & DamageFlags.Burn) != 0) return 1f;   // 탐 틱은 발동 배율·주문 칼날을 쓰지 않는다
         var hero = w.Hero;
         var m = 1f;
         var exe = S(w, StatKey.ExecutePct);
@@ -58,7 +58,7 @@ public static class Procs
     /// <summary>주인공 피해가 적에게 들어감(죽었어도 — 중첩·감전은 산 적에게만 의미).</summary>
     public static void OnHit(World w, Enemy e, in DamageRequest r)
     {
-        if (r.From != Faction.Hero) return;
+        if (r.From != Faction.Hero || (r.Flags & DamageFlags.Burn) != 0) return;   // 탐 틱은 중첩·CC·발동을 다시 하지 않는다
         var hero = w.Hero;
         if (S(w, StatKey.ConquerorPct) > 0f)
         {
@@ -196,6 +196,7 @@ public static class Procs
         if (hero.GuardCooldown > 0f) hero.GuardCooldown -= dt;
         if (hero.ElectrocuteCooldown > 0f) hero.ElectrocuteCooldown -= dt;
         if (hero.CometCooldown > 0f) hero.CometCooldown -= dt;
+        Elements.Tick(w);   // 원소 시간·탐 틱(2026-11-18)
         var list = hero.PendingProcs;
         for (var i = list.Count - 1; i >= 0; i--)
         {

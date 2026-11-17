@@ -290,12 +290,15 @@ internal static class Build
         }
     }
 
+    /// <summary>원소 이름(카드 — 2026-11-18).</summary>
+    public static string ElementName(Element e) => e switch { Element.Fire => "불", Element.Lightning => "번개", Element.Cold => "냉기", _ => "비전" };
+
     /// <summary>카드 문구 "피해 14 → 18"(레벨 표 두 행을 <c>stat_labels</c> 로, 바뀐 키만, 최대 두 줄 — 6.10).</summary>
     private static IReadOnlyList<string> WeaponLines(World world, WeaponDef w, int from, int to)
     {
         // 새 무기 카드: 서클·대가 한 줄(2026-11-17 서클 — 고를 때 높은 서클의 마나를 보고 견주게)
         if (from <= 0)
-            return [w.Active ? $"서클 {w.Circle} · 마나 {w.ManaCost.ToString("0.#", CultureInfo.InvariantCulture)}" : $"서클 {w.Circle} · 자동"];
+            return [w.Active ? $"서클 {w.Circle} · {ElementName(w.Element)} · 마나 {w.ManaCost.ToString("0.#", CultureInfo.InvariantCulture)}" : $"서클 {w.Circle} · {ElementName(w.Element)} · 자동"];
         var labels = world.Defs.Rules.LevelUp?.StatLabels;
         if (labels is null) return [];
         var lines = new List<string>(2);

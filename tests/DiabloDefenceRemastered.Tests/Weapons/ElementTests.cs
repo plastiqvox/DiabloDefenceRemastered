@@ -1,0 +1,78 @@
+using System.Text.Json.Nodes;
+using DiabloDefenceRemastered.Core.Sim.Weapons;
+using DiabloDefenceRemastered.Tests.Combat;
+using DiabloDefenceRemastered.Tests.Data;
+
+namespace DiabloDefenceRemastered.Tests.Weapons;
+
+/// <summary>
+/// 원소(2026-11-18 사용자 결정 "불·전기·얼음 차별성", <see cref="Elements"/>): 불 = 탐, 번개 = 피해 흔들림, 냉기 = 둔화·다섯 번이면 얼음, 실제 데이터의 원소·저항.
+/// 무기 칸 0 에 원소만 바꾼 무기를 두고(쿨을 길게 — 쏘지 않음) 피해 요청을 직접 넣는다.
+/// </summary>
+public class ElementTests
+{
+    private static (TestWorld T, Enemy E) World(Element element)
+    {
+        var t = CombatKit.World();
+        CombatKit.ClearWeapons(t.World);
+        t.World.Hero.Weapons[0] = new WeaponSlot { Def = CombatKit.Fireball() with { Element = element }, Level = 1, Cooldown = 999f, MaxedAtTick = -1 };
+        var e = t.AddEnemy(t.World.Hero.Pos + new Vector2(150f, 0f));
+        e.Hp = e.MaxHp = 10000f;
+        return (t, e);
+    }
+
+    private static void Hit(TestWorld t, Enemy e, float amount)
+    {
+        t.World.Damage.ToEnemy(e.Id, amount, 0f, 0f, 0);
+        t.Step();
+    }
+
+    [Fact]
+    public void Fire_BurnsOverTime_AfterTheHit()
+    {
+        var (t, e) = World(Element.Fire);
+        Hit(t, e, 100f);
+        var afterHit = e.Hp;
+        Assert.True(e.BurnTime > 0f);
+        t.Step((int)(Elements.BurnTime * Core.Sim.World.TicksPerSecond) + 10);
+        Assert.True(afterHit - e.Hp >= 100f * Elements.BurnShare * 0.8f);   // 탐 합 ≈ 30
+        Assert.True(e.BurnTime <= 0f);
+    }
+
+    [Fact]
+    public void Cold_SlowsEveryHit_FreezesOnFifth()
+    {
+        var (t, e) = World(Element.Cold);
+        Hit(t, e, 10f);
+        Assert.True(e.SlowTime > 0f);
+        Assert.False(e.Stunned);
+        for (var i = 0; i < Elements.FreezeStacks - 1; i++) Hit(t, e, 10f);
+        Assert.True(e.Stunned);
+        Assert.True(e.FrozenTime > 0f);
+    }
+
+    [Fact]
+    public void Lightning_DamageSwingsWithinRange()
+    {
+        var (t, e) = World(Element.Lightning);
+        var seen = new List<float>();
+        for (var i = 0; i < 20; i++)
+        {
+            var before = e.Hp;
+            Hit(t, e, 100f);
+            seen.Add(before - e.Hp);
+        }
+        Assert.All(seen, d => Assert.InRange(d, 100f * Elements.LightningMin - 1f, 100f * Elements.LightningMax + 1f));
+        Assert.True(seen.Max() - seen.Min() > 20f);
+    }
+
+    [Fact]
+    public void RealData_EverySpellHasElement_BurningDeadResistsFire()
+    {
+        foreach (var f in Directory.GetFiles(Path.Combine(RealData.Dir, "weapons"), "*.json"))
+            foreach (var w in (JsonArray)RealData.Read("weapons/" + Path.GetFileName(f))["weapons"]!)
+                Assert.True(w!["element"] is not null, $"{w["id"]} 에 element 가 없다");
+        var burning = ((JsonArray)RealData.Read("enemies/cathedral.json")["enemies"]!).First(x => (string)x!["id"]! == "burning_dead")!;
+        Assert.True((float)burning["resist"]!["fire"]! >= 0.5f);
+    }
+}

@@ -1,7 +1,7 @@
 // 가디언 — 자동 발사(2026-11-15). 주인공 앞에 잠시 서서 가까운 적에게 불 탄을 쏘는 포탑(패턴 turret). 그림 guard1·guard2, 아이콘 = 원작 가디언(둠 서펀트 아이콘).
 {
   "weapons": [
-    { "id": "guardian", "circle": 4, "meta_locked": true, "name": "가디언", "icon": { "sprite": "icon_guardian" }, "cast_clip": "cast_fire",
+    { "id": "guardian", "circle": 4, "element": "fire", "meta_locked": true, "name": "가디언", "icon": { "sprite": "icon_guardian" }, "cast_clip": "cast_fire",
       "pattern": "turret", "targeting": { "type": "nearest", "radius": 300 }, "projectile": "pj_guardian_bolt", "effect": "fx_guardian",
       "max_level": 8,
       "base": { "speed": 420, "range": 360, "place": 80, "knockback": 15, "burst_interval": 0.6 },

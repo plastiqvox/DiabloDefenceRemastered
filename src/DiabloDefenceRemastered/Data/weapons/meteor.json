@@ -3,7 +3,7 @@
 // 아이콘은 디아2 아이콘(DC6)을 아직 못 읽어 파이어볼 아이콘을 붉게.
 {
   "weapons": [
-    { "id": "meteor", "circle": 5, "name": "메테오", "icon": { "sprite": "icon_fireball", "tint": [255, 140, 90] }, "cast_clip": "cast_fire", "active": true, "mana_cost": 50, "cast_time": 1.0,
+    { "id": "meteor", "circle": 5, "element": "fire", "name": "메테오", "icon": { "sprite": "icon_fireball", "tint": [255, 140, 90] }, "cast_clip": "cast_fire", "active": true, "mana_cost": 50, "cast_time": 1.0,
       "pattern": "meteor", "targeting": { "type": "locked", "radius": 480 }, "projectile": "pj_meteor",
       "max_level": 8,
       "base": { "lifetime": 1.2, "knockback": 45 },

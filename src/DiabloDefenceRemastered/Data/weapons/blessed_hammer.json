@@ -3,7 +3,7 @@
 // 아이콘은 디아2 아이콘(DC6)을 아직 못 읽어 가디언 아이콘을 희게.
 {
   "weapons": [
-    { "id": "blessed_hammer", "circle": 4, "name": "블레스드 해머", "icon": { "sprite": "icon_guardian", "tint": [230, 230, 255] }, "cast_clip": "cast_magic", "active": true, "mana_cost": 30, "cast_time": 0.5,
+    { "id": "blessed_hammer", "circle": 4, "element": "magic", "name": "블레스드 해머", "icon": { "sprite": "icon_guardian", "tint": [230, 230, 255] }, "cast_clip": "cast_magic", "active": true, "mana_cost": 30, "cast_time": 0.5,
       "pattern": "spiral", "targeting": { "type": "facing", "radius": 100 }, "projectile": "pj_blessed_hammer",
       "max_level": 8,
       "base": { "speed": 55, "rotation": 280, "lifetime": 2.4, "knockback": 10 },

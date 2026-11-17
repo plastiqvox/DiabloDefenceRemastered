@@ -19,6 +19,8 @@ public sealed record EnemyDef : IDef
 {
     public required string Id { get; init; }
     public string Name { get; init; } = "";
+    /// <summary>원소 저항(2026-11-18 사용자 결정 "몬스터 원소 저항도"). 없으면 모두 0.</summary>
+    public ResistDef? Resist { get; init; }
     public IReadOnlyList<string> Tags { get; init; } = [];
     public required DefRef<SpriteSetDef> Sprites { get; init; }
     /// <summary>그림 묶음의 원작 TRN 변종 이름(<c>""</c> = 원색). 묶음 <c>variants</c> 안에 있어야 한다. 변종이 다르면 다른 페이지 파일이다(7.5).</summary>

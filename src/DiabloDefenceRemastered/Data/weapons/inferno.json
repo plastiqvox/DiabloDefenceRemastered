@@ -2,7 +2,7 @@
 // 원작 전용 소리는 diabdat 에 없어 파이어볼트 소리(bindings).
 {
   "weapons": [
-    { "id": "inferno", "circle": 2, "name": "인페르노", "icon": { "sprite": "icon_inferno" }, "cast_clip": "cast_fire",
+    { "id": "inferno", "circle": 2, "element": "fire", "name": "인페르노", "icon": { "sprite": "icon_inferno" }, "cast_clip": "cast_fire",
       "pattern": "fan", "targeting": { "type": "nearest", "radius": 180 }, "projectile": "pj_inferno",
       "max_level": 8,
       "base": { "speed": 230, "range": 150, "knockback": 5 },
