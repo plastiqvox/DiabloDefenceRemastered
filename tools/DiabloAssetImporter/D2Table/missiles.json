@@ -12,13 +12,21 @@
     { "out": "d2/missiles/meteortarget",    "dcc": "data\\global\\missiles\\MeteorTargetIndicator.dcc" },
     { "out": "d2/missiles/exparrowexplode", "dcc": "data\\global\\missiles\\ExpArrowExplode.dcc" },
     { "out": "d2/missiles/groundfire",      "dcc": "data\\global\\missiles\\groundFireMedium.dcc" },
-    { "out": "d2/missiles/blessedhammer",   "dcc": "data\\global\\missiles\\blessedhammer.dcc" }
+    { "out": "d2/missiles/blessedhammer",   "dcc": "data\\global\\missiles\\blessedhammer.dcc" },
+    // 네크로맨서 뼈 주문(2026-11-18): 티스 teethMissile(32방향)·터짐 teethexplode(본 스피어도 같은 터짐), 본 스피어 BoneSpear(16), 본 스피릿 BoneSpirit(8)·터짐
+    { "out": "d2/missiles/teeth",             "dcc": "data\\global\\missiles\\teethMissile.dcc" },
+    { "out": "d2/missiles/teethexplode",      "dcc": "data\\global\\missiles\\teethexplode.dcc" },
+    { "out": "d2/missiles/bonespear",         "dcc": "data\\global\\missiles\\BoneSpear.dcc" },
+    { "out": "d2/missiles/bonespirit",        "dcc": "data\\global\\missiles\\BoneSpirit.dcc" },
+    { "out": "d2/missiles/bonespiritexplode", "dcc": "data\\global\\missiles\\BoneSpiritExplode.dcc" }
   ],
   // 소리(d2sfx.mpq — 이름은 원본 data\global\excel\sounds.txt 의 FileName). 프로즌 오브 전용 소리는 표에 없어 얼음 화살(icebolt1)
   "sounds": [
     { "out": "d2/sound/icebolt1.wav",      "path": "data\\global\\sfx\\skill\\sorceress\\icebolt1.wav" },
     { "out": "d2/sound/meteorlaunch.wav",  "path": "data\\global\\sfx\\skill\\sorceress\\meteorlaunch.wav" },
     { "out": "d2/sound/meteorimpact.wav",  "path": "data\\global\\sfx\\skill\\sorceress\\meteorimpact.wav" },
-    { "out": "d2/sound/hammerlaunch1.wav", "path": "data\\global\\sfx\\skill\\paladin\\hammerlaunch1.wav" }
+    { "out": "d2/sound/hammerlaunch1.wav", "path": "data\\global\\sfx\\skill\\paladin\\hammerlaunch1.wav" },
+    { "out": "d2/sound/bonespear1.wav",    "path": "data\\global\\sfx\\skill\\necromancer\\bonespear1.wav" },
+    { "out": "d2/sound/bonespirit1.wav",   "path": "data\\global\\sfx\\skill\\necromancer\\bonespirit1.wav" }
   ]
 }

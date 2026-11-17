@@ -41,6 +41,8 @@
     { "out": "d1/icons/flame_wave", "cel": "ctrlpan\\spelicon.cel", "width": 56, "layers": [ { "frame": 14 } ] },
     { "out": "d1/icons/inferno", "cel": "ctrlpan\\spelicon.cel", "width": 56, "layers": [ { "frame": 15 } ] },
     { "out": "d1/icons/stone_curse", "cel": "ctrlpan\\spelicon.cel", "width": 56, "layers": [ { "frame": 8 } ] },
-    { "out": "d1/icons/blood_star", "cel": "ctrlpan\\spelicon.cel", "width": 56, "layers": [ { "frame": 36 } ] }
+    { "out": "d1/icons/blood_star", "cel": "ctrlpan\\spelicon.cel", "width": 56, "layers": [ { "frame": 36 } ] },
+    // 네크로맨서 뼈 주문(2026-11-18): 본 스피릿 = 원작 본 스피릿 아이콘 30
+    { "out": "d1/icons/bone_spirit", "cel": "ctrlpan\\spelicon.cel", "width": 56, "layers": [ { "frame": 30 } ] }
   ]
 }

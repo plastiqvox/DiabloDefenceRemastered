@@ -36,6 +36,11 @@
       "shake": { "px": 3, "duration": 0.2 } },
     { "id": "fx_meteor_fire", "sprite": "d2_groundfire", "frames": [1, 37], "loop": true, "frame_time": 0.05, "scale": 0.7, "blend": "additive",
       "light": { "fx": "embers", "color": [255, 160, 70], "radius_mul": 3.0 } },
+    // 네크로맨서 뼈 주문(2026-11-18): 뼈 부서짐(티스·본 스피어), 본 스피릿 터짐
+    { "id": "fx_bone_hit", "sprite": "d2_teethexplode", "frames": [1, 13], "loop": false, "frame_time": 0.03, "scale": 0.45, "blend": "additive",
+      "light": { "fx": "dust", "color": [230, 225, 205], "radius_mul": 2.5, "duration": 0.2 } },
+    { "id": "fx_bonespirit_explode", "sprite": "d2_bonespiritexplode", "frames": [1, 13], "loop": false, "frame_time": 0.04, "scale": 0.8, "blend": "additive",
+      "light": { "fx": "arcane", "color": [235, 230, 215], "radius_mul": 3.0, "duration": 0.35 } },
     { "id": "fx_lightning_wall", "sprite": "lghning", "frames": [1, 8], "loop": true, "frame_time": 0.05,
       "scale": 0.7, "blend": "additive", "light": { "fx": "arcs", "color": [150, 190, 255], "radius_mul": 3.0 } },
     { "id": "fx_blood_star_hit", "sprite": "flareexp", "frames": [1, 7], "loop": false, "frame_time": 0.05, "scale": 0.6, "blend": "additive",

@@ -1,0 +1,22 @@
+// 본 스피어 — 키 주문, 서클 3, 비전(2026-11-18 네크로맨서 뼈 주문). 잡은 대상 쪽으로 빠른 뼈 창 하나가 줄 위 모든 적을 꿰뚫는다(패턴 fan 1발, 관통 무한).
+// 라이트닝(서클 2 번개)보다 비싸고 세다. 그림 디아2 BoneSpear(16방향)·맞음 teethexplode. 아이콘은 라이트닝 아이콘을 뼈색으로.
+{
+  "weapons": [
+    { "id": "bone_spear", "circle": 3, "element": "magic", "name": "본 스피어", "icon": { "sprite": "icon_lightning", "tint": [235, 225, 200] }, "cast_clip": "cast_magic", "active": true, "mana_cost": 22, "cast_time": 0.35,
+      "pattern": "fan", "targeting": { "type": "locked", "radius": 480 }, "projectile": "pj_bone_spear",
+      "max_level": 8,
+      "base": { "speed": 620, "range": 540, "knockback": 15 },
+      "levels": {
+        "damage":   [70, 80, 92, 104, 118, 134, 150, 170],
+        "cooldown": [1.2, 1.2, 1.1, 1.1, 1.0, 1.0, 0.9, 0.9],
+        "count":    [1, 1, 1, 1, 1, 1, 1, 1],
+        "pierce":   [99, 99, 99, 99, 99, 99, 99, 99],
+        "spread":   [0, 0, 0, 0, 0, 0, 0, 0] } }
+  ],
+  "projectiles": [
+    { "id": "pj_bone_spear", "sprite": "d2_bonespear", "scale": 0.9, "blend": "additive",
+      "radius": 10, "turn_rate": 0, "range": 540, "blocked_by_obstacles": true, "pierce": 99,
+      "hit_effect": "fx_bone_hit",
+      "light": { "fx": "dust", "color": [230, 225, 205], "radius": 80, "intensity": 0.5, "height": 30 } }
+  ]
+}

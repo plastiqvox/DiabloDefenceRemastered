@@ -25,6 +25,8 @@ internal static class D2Command
     private static readonly int[] Map16 = [4, 8, 0, 9, 5, 10, 1, 11, 6, 12, 2, 13, 7, 14, 3, 15];
     /// <summary>게임 열 → 디아2 방향 번호(8방향).</summary>
     private static readonly int[] Map8 = [4, 0, 5, 1, 6, 2, 7, 3];
+    /// <summary>게임 열 → 디아2 방향 번호(32방향): 짝수 열 = 16방향 표, 홀수 열 = 그 사이(디아2 16..31 — 남 다음부터 시계 방향).</summary>
+    private static readonly int[] Map32 = [.. Enumerable.Range(0, 32).Select(c => c % 2 == 0 ? Map16[c / 2] : 16 + c / 2)];
 
     public static int Run(Options o, string cwd, TextWriter output)
     {
@@ -49,7 +51,7 @@ internal static class D2Command
             var gy = dirs.Min(d => d.BoxY);
             var gw = dirs.Max(d => d.BoxX + d.Width) - gx;
             var gh = dirs.Max(d => d.BoxY + d.Height) - gy;
-            var map = dirs.Count switch { 16 => Map16, 8 => Map8, _ => [.. Enumerable.Range(0, dirs.Count)] };
+            var map = dirs.Count switch { 32 => Map32, 16 => Map16, 8 => Map8, _ => [.. Enumerable.Range(0, dirs.Count)] };
             var frames = dirs[0].Frames.Count;
             var images = new List<IndexedImage>(dirs.Count * frames);
             foreach (var col in map)

@@ -40,6 +40,13 @@
     { "id": "d2_exparrowexplode", "source": "atlas", "file": "d2/missiles/exparrowexplode.png", "frame": [208, 174], "directions": 1,  "frames": 16, "origin": [108, 123] },
     { "id": "d2_groundfire",      "source": "atlas", "file": "d2/missiles/groundfire.png",      "frame": [66, 136],  "directions": 1,  "frames": 37, "origin": [33, 125] },
     { "id": "d2_blessedhammer",   "source": "atlas", "file": "d2/missiles/blessedhammer.png",   "frame": [36, 38],   "directions": 16, "frames": 6,  "origin": [18, 19] },
+    // 네크로맨서 뼈 주문(2026-11-18)
+    { "id": "d2_teeth",             "source": "atlas", "file": "d2/missiles/teeth.png",             "frame": [112, 76],  "directions": 32, "frames": 30, "origin": [56, 38] },
+    { "id": "d2_teethexplode",      "source": "atlas", "file": "d2/missiles/teethexplode.png",      "frame": [105, 106], "directions": 1,  "frames": 13, "origin": [52, 100] },
+    { "id": "d2_bonespear",         "source": "atlas", "file": "d2/missiles/bonespear.png",         "frame": [80, 57],   "directions": 16, "frames": 6,  "origin": [40, 28] },
+    { "id": "d2_bonespirit",        "source": "atlas", "file": "d2/missiles/bonespirit.png",        "frame": [141, 132], "directions": 8,  "frames": 8,  "origin": [71, 66] },
+    { "id": "d2_bonespiritexplode", "source": "atlas", "file": "d2/missiles/bonespiritexplode.png", "frame": [128, 113], "directions": 1,  "frames": 13, "origin": [62, 100] },
+    { "id": "icon_bone_spirit",     "source": "grid",  "file": "d1/icons/bone_spirit.png", "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
 
     { "id": "icon_magic_missile", "source": "grid", "file": "d1/icons/magic_missile.png", "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
     { "id": "icon_fireball",      "source": "grid", "file": "d1/icons/fireball.png",      "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },

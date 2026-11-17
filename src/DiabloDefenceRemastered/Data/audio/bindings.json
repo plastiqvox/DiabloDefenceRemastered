@@ -25,7 +25,11 @@
       // 디아2 주문(2026-11-17) — 디아2 소리(Assets/d2/sound)
       "frozen_orb":      { "fire": "snd_d2_frozen_orb" },
       "meteor":          { "fire": "snd_d2_meteor" },
-      "blessed_hammer":  { "fire": "snd_d2_hammer" }
+      "blessed_hammer":  { "fire": "snd_d2_hammer" },
+      // 네크로맨서 뼈 주문(2026-11-18) — 티스 전용 소리는 표에 없어 본 스피어 소리
+      "teeth":           { "fire": "snd_d2_bonespear" },
+      "bone_spear":      { "fire": "snd_d2_bonespear" },
+      "bone_spirit":     { "fire": "snd_d2_bonespirit" }
     },
     "projectiles": {
       "pj_enemy_arrow": { "fire": "snd_bfire" },
