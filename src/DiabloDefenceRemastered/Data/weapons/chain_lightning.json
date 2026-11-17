@@ -15,6 +15,6 @@
     { "id": "pj_chain_lightning", "sprite": "lghning", "scale": 0.7, "blend": "additive",
       "radius": 8, "turn_rate": 0, "range": 480, "blocked_by_obstacles": true, "pierce": 1,
       "hit_effect": "fx_bolt_hit",
-      "light": { "color": [150, 190, 255], "radius": 120, "intensity": 0.9, "height": 40 } }
+      "light": { "fx": "arcs", "color": [150, 190, 255], "radius": 120, "intensity": 0.9, "height": 40 } }
   ]
 }

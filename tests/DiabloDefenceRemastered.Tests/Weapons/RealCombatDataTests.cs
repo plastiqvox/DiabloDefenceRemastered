@@ -94,6 +94,22 @@ public class RealCombatDataTests
     }
 
     [Fact]
+    public void RealProjectiles_AllHaveLightWithFx()
+    {
+        // 2026-11-17 "투사체 모두 광원화": 주인공·적 투사체 전부 light + 입자 종류(fx) — 빠뜨리면 그림 모양 빛만 있고 입자가 없다
+        var files = Directory.GetFiles(Path.Combine(RealData.Dir, "weapons"), "*.json").Select(p => "weapons/" + Path.GetFileName(p))
+            .Append("effects/common.json").Append("enemies/bosses/act1.json");
+        var n = 0;
+        foreach (var f in files)
+            foreach (var p in RealData.Read(f)["projectiles"] as JsonArray ?? [])
+            {
+                n++;
+                Assert.True(p!["light"]?["fx"] is not null, $"{f}: 투사체 {p["id"]} 에 light.fx 가 없다");
+            }
+        Assert.True(n >= 22);
+    }
+
+    [Fact]
     public void RealPassives_Pickups_DropTables_Rewards_Hero_ReferencesResolve()
     {
         var passives = RealData.Kind<PassiveDef>("passives.json", "passives");

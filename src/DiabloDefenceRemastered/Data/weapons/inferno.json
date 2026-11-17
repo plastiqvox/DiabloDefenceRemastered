@@ -17,6 +17,6 @@
     { "id": "pj_inferno", "sprite": "inferno", "scale": 0.5, "blend": "additive",
       "radius": 10, "turn_rate": 0, "range": 150, "blocked_by_obstacles": true, "pierce": 2,
       "hit_effect": "fx_spark",
-      "light": { "color": [255, 130, 50], "radius": 80, "intensity": 0.6, "height": 25 } }
+      "light": { "fx": "embers", "color": [255, 130, 50], "radius": 80, "intensity": 0.6, "height": 25 } }
   ]
 }

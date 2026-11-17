@@ -16,6 +16,6 @@
     { "id": "pj_stone_curse", "sprite": "miniltng", "tint": [190, 190, 175], "scale": 0.5, "blend": "alpha",
       "radius": 8, "turn_rate": 0, "range": 480, "blocked_by_obstacles": true, "pierce": 1,
       "explosion": { "damage_mul": 1.0, "effect": "fx_stone_curse" },
-      "light": { "color": [200, 200, 190], "radius": 60, "intensity": 0.4, "height": 30 } }
+      "light": { "fx": "dust", "color": [200, 200, 190], "radius": 60, "intensity": 0.4, "height": 30 } }
   ]
 }

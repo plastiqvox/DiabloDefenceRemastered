@@ -16,6 +16,6 @@
     { "id": "pj_nova", "sprite": "lghning", "scale": 0.55, "blend": "additive",
       "radius": 8, "turn_rate": 0, "range": 280, "blocked_by_obstacles": true, "pierce": 2,
       "hit_effect": "fx_bolt_hit",
-      "light": { "color": [150, 190, 255], "radius": 60, "intensity": 0.5, "height": 30 } }
+      "light": { "fx": "arcs", "color": [150, 190, 255], "radius": 60, "intensity": 0.5, "height": 30 } }
   ]
 }

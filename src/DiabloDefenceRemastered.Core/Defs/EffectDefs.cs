@@ -47,6 +47,34 @@ public sealed record EffectLightDef
     public float RadiusMul { get; init; } = 1f;
     /// <summary>없으면 이펙트가 살아 있는 동안.</summary>
     public float? Duration { get; init; }
+    /// <summary>입자 종류(2026-11-17 — 생길 때 튀는 것·장판이 내는 것·포탈 둘레). 없으면 입자 없음.</summary>
+    public LightFx Fx { get; init; }
+}
+
+/// <summary>
+/// 빛에 딸린 입자 종류(2026-11-17 사용자 요청 "투사체·포탈을 광원·파티클로", JSON <c>light.fx</c>). 그리기 전용 — 시뮬레이션과 무관.
+/// 예전엔 빛 색으로 불/번개를 짐작했는데 서리·독·비전도 전기로 보여 정의에 직접 적는다.
+/// </summary>
+public enum LightFx : byte
+{
+    /// <summary>입자 없음(그림 모양 빛·점 빛은 그대로).</summary>
+    None,
+    /// <summary>불: 꼬리 불씨가 떠오름, 맞으면 불티.</summary>
+    Embers,
+    /// <summary>번개: 꼬리 없이 둘레 지지직, 맞으면 갈라지는 전기 줄기.</summary>
+    Arcs,
+    /// <summary>서리: 얼음 가루가 흩날려 떨어짐, 맞으면 얼음 조각.</summary>
+    Frost,
+    /// <summary>비전: 둘레를 도는 빛점 꼬리, 맞으면 빛점 고리가 퍼짐.</summary>
+    Arcane,
+    /// <summary>독: 방울이 떨어짐, 맞으면 튀김.</summary>
+    Poison,
+    /// <summary>먼지: 잿빛 먼지가 느리게 퍼짐.</summary>
+    Dust,
+    /// <summary>바람: 화살 뒤 짧고 엷은 줄.</summary>
+    Wind,
+    /// <summary>포탈: 빛점이 둘레를 돌며 빨려 들어가 떠오름(열려 있는 동안 계속).</summary>
+    Portal,
 }
 
 /// <summary>투사체 <c>projectiles[]</c> (설계서 6.4, 기획 13.7). 반경 = 맞음 판정 원.</summary>
@@ -87,6 +115,8 @@ public sealed record CarriedLightDef
     public float Radius { get; init; } = 120f;
     public float Intensity { get; init; } = 1f;
     public float Height { get; init; } = 40f;
+    /// <summary>입자 종류(투사체 꼬리 — 2026-11-17). 없으면 입자 없음. 적 몸 빛에는 쓰지 않는다.</summary>
+    public LightFx Fx { get; init; }
 }
 
 /// <summary>

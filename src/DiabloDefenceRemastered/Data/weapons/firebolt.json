@@ -17,6 +17,6 @@
     { "id": "pj_firebolt", "sprite": "fireba", "scale": 0.5, "blend": "alpha",
       "radius": 6, "turn_rate": 0, "range": 420, "blocked_by_obstacles": true, "pierce": 1,
       "hit_effect": "fx_spark",
-      "light": { "color": [255, 150, 60], "radius": 100, "intensity": 0.7, "height": 35 } }
+      "light": { "fx": "embers", "color": [255, 150, 60], "radius": 100, "intensity": 0.7, "height": 35 } }
   ]
 }

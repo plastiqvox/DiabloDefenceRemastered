@@ -14,6 +14,6 @@
     { "id": "pj_guardian_bolt", "sprite": "fireba", "scale": 0.45, "blend": "alpha",
       "radius": 6, "turn_rate": 0, "range": 360, "blocked_by_obstacles": true, "pierce": 1,
       "hit_effect": "fx_fire_explosion",
-      "light": { "color": [255, 150, 60], "radius": 80, "intensity": 0.6, "height": 30 } }
+      "light": { "fx": "embers", "color": [255, 150, 60], "radius": 80, "intensity": 0.6, "height": 30 } }
   ]
 }

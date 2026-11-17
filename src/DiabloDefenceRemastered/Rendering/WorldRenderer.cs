@@ -483,7 +483,17 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                                      ScatterLayout.StartFrame(key, i, frames));
             }
             else DrawEffectSprite(batch, f, def, age, pos, scale, tint, Vector2.Zero, 0);
-            if (def.Light is { } light) f.ShortLights.Add(new PointLight(pos, hz.Radius * light.RadiusMul, light.Color, 1f));
+            if (def.Light is { } light)
+            {
+                f.ShortLights.Add(new PointLight(pos, hz.Radius * light.RadiusMul, light.Color, 1f));
+                // 그림 모양 빛(2026-11-17): 불길·번개 기둥 모양대로 바닥이 물듦(흩뿌린 조각 장판은 점 빛만)
+                if (def.Scatter is null)
+                {
+                    _scratch.Clear();
+                    CollectEffect(def, age, pos, scale, tint, Vector2.Zero, 0, _scratch);
+                    foreach (var d in _scratch) Stamp(f, d, light.Color, EffectStampGain);
+                }
+            }
             f.Shapes.Add(new ShapeDraw(prim.Circle, new Rectangle(0, 0, prim.Circle.Width, prim.Circle.Height),
                                        new RectF(pos.X - hz.Radius, pos.Y - hz.Radius, pos.X + hz.Radius, pos.Y + hz.Radius), pos, 1f, false, false, FogShape: true));
         }
@@ -902,11 +912,17 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             }
         }
         // 열린 출구 푸른 포탈 빛(2026-11-15) — 꺼지지 않는다
-        foreach (var (fx, pos, _) in ExitPortals(f))
+        foreach (var (fx, pos, age) in ExitPortals(f))
             if (fx.Effect.Def.Light is { } pl)
+            {
                 f.ShortLights.Add(new PointLight(pos, 48f * (fx.Scale ?? 1f) * pl.RadiusMul, pl.Color, 1f));
+                PortalLight(f, fx.Effect.Def, pl, age, pos, fx.Scale ?? 1f, fx.Tint ?? fx.Effect.Def.Tint, 1f);
+            }
         if (ArrivalPortal(f) is { } arrive && arrive.Fx.Effect.Def.Light is { } al)
+        {
             f.ShortLights.Add(new PointLight(arrive.Pos, 48f * arrive.Scale * al.RadiusMul, al.Color, arrive.Scale));
+            PortalLight(f, arrive.Fx.Effect.Def, al, arrive.Age, arrive.Pos - new Vector2(0f, ArrivalBehind), arrive.Scale, arrive.Fx.Tint ?? arrive.Fx.Effect.Def.Tint, arrive.Scale);
+        }
         // 키 주문 시전 빛(2026-11-15): 주인공 자리에서 시전이 끝나 갈수록 커지는 점 빛 — 센 주문(긴 시전)일수록 크게
         if (f.World.Hero is { Dead: false, SpellCast: > 0f, SpellCastTotal: > 0f } caster)
         {
@@ -927,6 +943,27 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             if (!e.IsAlive || (e.Def.Light ?? AffixLight(f.World, e) ?? RankLight(f.World, e)) is not { } el) continue;
             f.ShortLights.Add(new PointLight(Vector2.Lerp(e.PrevPos, e.Pos, _alphaInterp), el.Radius, el.Color, el.Intensity, el.Height));
         }
+        // 입자 빛(2026-11-17 사용자 요청 "맞아서 생기는 폭발 파티클도 광원으로"): 불티·빛점·전기 줄기마다 작은 빛을 그림 모양 빛 RT 에 —
+        // 점 빛 상한과 따로라 수백 개도 가볍다. 꼬리는 이번에 미리 내 둔다(7층은 같은 틱이라 다시 내지 않음)
+        if (_lightTex is { } lightTex)
+        {
+            Fx.Particles.Trails(f.World, f.StageTick);
+            var src = new Rectangle(0, 0, lightTex.Width, lightTex.Height);
+            Fx.Particles.ForEach((f.StageTick - 1 + _alphaInterp) * World.Dt,
+                (pos, size, color, a, core) => ParticleLight(f, lightTex, src, pos, size * ParticleLightReach, color, a * (core ? 1f : 0.4f)),
+                (p, a) => ParticleLight(f, lightTex, src, p.P0 + p.V * 0.5f, p.V.Length() * 0.7f + 8f, p.Color, a * 1.2f));
+        }
+    }
+
+    /// <summary>입자 하나의 빛 반경 = 입자 크기 × 이 값(px), 세기.</summary>
+    private const float ParticleLightReach = 6f, ParticleLightGain = 0.7f;
+
+    private static void ParticleLight(WorldFrame f, Texture2D tex, Rectangle src, Vector2 pos, float r, Rgb color, float k)
+    {
+        k *= ParticleLightGain;
+        if (k <= 0.01f || r <= 0f) return;
+        f.LightStamps.Add(new LightStamp(tex, src, new RectF(pos.X - r, pos.Y - r, pos.X + r, pos.Y + r),
+            new Color(color.R / 255f * k, color.G / 255f * k, color.B / 255f * k, 1f)));
     }
 
     /// <summary>
@@ -940,6 +977,63 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
 
     /// <summary>그림 모양 빛을 빛 곱하기 뒤 한 번 더 가산하는 세기(밝은 바닥도 물들게).</summary>
     private const float StampEmissive = 0.35f;
+
+    /// <summary>반복 포탈(출구·도착) 그림 모양 빛 + 발밑 빛 고리(바닥 빛 — 예고 빛과 같은 길, 약하게). 적 붉은 포탈은 표시 이펙트라 일반 경로로 찍힌다.</summary>
+    private void PortalLight(WorldFrame f, EffectDef def, EffectLightDef light, float age, Vector2 pos, float scale, Rgb tint, float k)
+    {
+        _scratch.Clear();
+        CollectEffect(def, age, pos, scale, tint, Vector2.Zero, 0, _scratch);
+        foreach (var d in _scratch) Stamp(f, d, light.Color, k * EffectStampGain);
+        if (light.Fx == LightFx.Portal) f.GroundLights.Add(new GroundLight(false, pos, pos, 34f * scale, 0f, light.Color, PortalFloorLight * k));
+    }
+
+    /// <summary>포탈 발밑 빛 고리 세기.</summary>
+    private const float PortalFloorLight = 0.3f;
+
+    /// <summary>빛점 하나(가산): 빛 색 번짐(크기 × <see cref="ParticleGlow"/>) + <paramref name="core"/> 면 흰 심.</summary>
+    private void Mote(Primitives prim, Vector2 pos, float size, Rgb color, float a, bool core)
+    {
+        var src = new RectI(0, 0, prim.Light.Width, prim.Light.Height);
+        var r = size * ParticleGlow;
+        _additive.Add(new GlowDraw(prim.Light, src, new RectF(pos.X - r, pos.Y - r, pos.X + r, pos.Y + r), color, a * ParticleAlpha));
+        if (core) _additive.Add(new GlowDraw(prim.Light, src, new RectF(pos.X - size, pos.Y - size, pos.X + size, pos.Y + size), Rgb.White, a * ParticleCoreAlpha));
+    }
+
+    /// <summary><paramref name="c"/> 둘레에 <paramref name="count"/> 개의 짧은 지그재그(모양 = <paramref name="seed"/> — 틱마다 바뀜).</summary>
+    private void Crackle(Vector2 c, float reach, uint seed, int count, Rgb color, float alpha)
+    {
+        for (var i = 0u; i < (uint)count; i++)
+        {
+            var h = StableHash.Of(seed, i);
+            var a1 = StableHash.ToUnit(h) * MathF.Tau;
+            var a2 = a1 + MathF.PI * (0.6f + 0.8f * StableHash.ToUnit(StableHash.Of(h)));
+            Zigzag(c + new Vector2(MathF.Cos(a1), MathF.Sin(a1)) * reach * 0.4f, c + new Vector2(MathF.Cos(a2), MathF.Sin(a2)) * reach, h, color, alpha);
+        }
+    }
+
+    /// <summary>
+    /// 포탈 둘레 빛점(2026-11-17 사용자 요청 "포탈도 광원화"): 저장 없이 시간으로 바로 — 빛점 <see cref="PortalMoteCount"/> 개가 바닥 둘레 넓은 고리에서
+    /// 나선으로 돌며 포탈 가운데(발에서 <see cref="PortalCenterHeight"/> 위)로 빨려 들어가고, 들어갈수록 밝았다가 사라진다.
+    /// </summary>
+    private void PortalMotes(Primitives prim, Vector2 foot, float scale, Rgb color, float time, float fade)
+    {
+        if (fade <= 0f) return;
+        var center = foot - new Vector2(0f, PortalCenterHeight * scale);
+        var reach = 46f * scale;
+        for (var i = 0; i < PortalMoteCount; i++)
+        {
+            var phase = (time * 0.55f + i / (float)PortalMoteCount) % 1f;
+            var a = i * 2.39996f + time * 2.4f;   // 황금각 — 고르게 흩어짐
+            var r = reach * (1f - phase);
+            var from = Vector2.Lerp(foot, center, phase);
+            var pos = from + new Vector2(MathF.Cos(a) * r, MathF.Sin(a) * r * 0.5f);
+            Mote(prim, pos, 2.2f * scale + 0.6f, color, fade * MathF.Sin(MathF.PI * phase), core: true);
+        }
+    }
+
+    private const int PortalMoteCount = 16;
+    /// <summary>포탈 그림 가운데의 발 위 높이(px, 배율 1 — 원작 portal 그림 고리 가운데).</summary>
+    private const float PortalCenterHeight = 48f;
 
     /// <summary>전기 줄기 선분(가산 — 빛 색 번짐 + 흰 심).</summary>
     private readonly record struct ArcLine(Vector2 A, Vector2 B, float Width, Rgb Color, float Alpha);
@@ -1026,29 +1120,37 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             }
             else _additive.Add(draw with { Alpha = 0.5f });
         }
-        // 주문 입자(2026-11-17 — 불 꼬리·불티, 번개 갈라짐, 가산). 그리는 시간 = 보간된 스테이지 시간(투사체 그림과 같은 순간)
+        // 주문 입자(2026-11-17 — light.fx 종류대로, 가산). 그리는 시간 = 보간된 스테이지 시간(투사체 그림과 같은 순간)
         Fx.Particles.Trails(w, f.StageTick);
         _arcs.Clear();
-        var light = new RectI(0, 0, prim.Light.Width, prim.Light.Height);
-        Fx.Particles.ForEach((f.StageTick - 1 + _alphaInterp) * World.Dt, (pos, size, color, a) =>
-        {
-            var r = size * ParticleGlow;
-            _additive.Add(new GlowDraw(prim.Light, light, new RectF(pos.X - r, pos.Y - r, pos.X + r, pos.Y + r), color, a * ParticleAlpha));
-            _additive.Add(new GlowDraw(prim.Light, light, new RectF(pos.X - size, pos.Y - size, pos.X + size, pos.Y + size), Rgb.White, a * ParticleCoreAlpha));
-        }, (p, a) => Zigzag(p.P0, p.P0 + p.V, p.Seed, p.Color, a));
+        var now = (f.StageTick - 1 + _alphaInterp) * World.Dt;
+        Fx.Particles.ForEach(now, (pos, size, color, a, core) => Mote(prim, pos, size, color, a, core), (p, a) => Zigzag(p.P0, p.P0 + p.V, p.Seed, p.Color, a));
         // 번개 투사체 둘레 지지직(꼬리 대신 — 사용자 관찰 "흰 꼬리는 폭죽 같다"): 틱마다 모양이 바뀌는 짧은 줄기 둘
         foreach (var p in w.Projectiles.Items)
         {
-            if (p.Removed || p.Def.Light is not { } pl || Particles.Warm(pl.Color)) continue;
+            if (p.Removed || p.Def.Light is not { Fx: LightFx.Arcs } pl) continue;
             var c = Vector2.Lerp(p.PrevPos, p.Pos, _alphaInterp) - new Vector2(0f, pl.Height * 0.5f);
             var reach = MathF.Max(10f, p.Def.Radius * 2.2f) * (p.Scale > 0f ? p.Scale : 1f);
-            for (var i = 0u; i < 2u; i++)
-            {
-                var h = StableHash.Of((uint)f.StageTick, (uint)p.Id.Slot, (uint)p.Id.Gen, i);
-                var a1 = StableHash.ToUnit(h) * MathF.Tau;
-                var a2 = a1 + MathF.PI * (0.6f + 0.8f * StableHash.ToUnit(StableHash.Of(h)));
-                Zigzag(c + new Vector2(MathF.Cos(a1), MathF.Sin(a1)) * reach * 0.4f, c + new Vector2(MathF.Cos(a2), MathF.Sin(a2)) * reach, h, pl.Color, 0.8f);
-            }
+            Crackle(c, reach, StableHash.Of((uint)f.StageTick, (uint)p.Id.Slot, (uint)p.Id.Gen), 2, pl.Color, 0.8f);
+        }
+        // 번개 장판(라이트닝 월) 기둥마다 지지직 하나
+        foreach (var hz in w.Hazards.Items)
+        {
+            if (hz.Removed || hz.Effect?.Light is not { Fx: LightFx.Arcs } hl) continue;
+            var c = Vector2.Lerp(hz.PrevPos, hz.Pos, _alphaInterp) - new Vector2(0f, hz.Radius * 0.8f);
+            Crackle(c, hz.Radius * 1.4f, StableHash.Of((uint)f.StageTick, hz.Id.Key), 1, hl.Color, 0.7f);
+        }
+        // 포탈 둘레 빛점(출구·도착·적 붉은 포탈)
+        foreach (var (fx, pos, _) in ExitPortals(f))
+            if (fx.Effect.Def.Light is { Fx: LightFx.Portal } el) PortalMotes(prim, pos, fx.Scale ?? 1f, el.Color, now, 1f);
+        if (ArrivalPortal(f) is { } arrival && arrival.Fx.Effect.Def.Light is { Fx: LightFx.Portal } al)
+            PortalMotes(prim, arrival.Pos - new Vector2(0f, ArrivalBehind), arrival.Scale, al.Color, now, arrival.Scale);
+        foreach (var fx in Fx.Effects)
+        {
+            if (fx.Event.Def.Light is not { Fx: LightFx.Portal } rl) continue;
+            var age = (f.StageTick - fx.Event.Tick) * World.Dt;
+            var fade = Math.Clamp(MathF.Min(age / 0.3f, (fx.Life - age) / 0.3f), 0f, 1f);
+            PortalMotes(prim, fx.Event.Pos, fx.Scale, rl.Color, now, fade);
         }
         // 표시 이펙트(늘 그림 — 안개 위)
         foreach (var fx in Fx.Effects)

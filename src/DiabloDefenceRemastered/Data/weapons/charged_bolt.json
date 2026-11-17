@@ -18,6 +18,6 @@
     { "id": "pj_charged_bolt", "sprite": "miniltng", "scale": 0.6, "blend": "additive",
       "radius": 6, "turn_rate": 0, "range": 300, "blocked_by_obstacles": true, "pierce": 1,
       "hit_effect": "fx_bolt_hit",
-      "light": { "color": [140, 170, 255], "radius": 70, "intensity": 0.5, "height": 30 } }
+      "light": { "fx": "arcs", "color": [140, 170, 255], "radius": 70, "intensity": 0.5, "height": 30 } }
   ]
 }
