@@ -61,6 +61,8 @@ public sealed partial class Projectile
     /// <summary>나선(<see cref="MotionKind.Spiral"/>): 중심(쏜 자리)·반경 늘어나는 속도(px/s). 각·반경·각속도는 궤도 칸을 같이 쓴다.</summary>
     public Vector2 SpiralCenter;
     public float RadialSpeed;
+    /// <summary>소환수 체력(2026-11-18 골렘 도발 — 적 근접이 깎고 0 이면 사라짐). 소환수가 아니면 0.</summary>
+    public float SummonHp;
 
     /// <summary>이 적을 이미 맞혔나.</summary>
     public bool HasHit(EntityId id)
@@ -101,5 +103,6 @@ public sealed partial class Projectile
         EmitIndex = 0;
         SpiralCenter = Vector2.Zero;
         RadialSpeed = 0f;
+        SummonHp = 0f;
     }
 }

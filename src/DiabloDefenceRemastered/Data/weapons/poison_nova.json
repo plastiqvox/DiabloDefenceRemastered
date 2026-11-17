@@ -1,8 +1,8 @@
 // 포이즌 노바 — 키 주문, 서클 4, 독(2026-11-18 네크로맨서). 주인공 둘레 모든 방향으로 독 고리(패턴 fan — 노바와 같은 펼침), 관통.
-// 독이라 맞는 순간은 25% 만, 나머지는 4초 동안 독 틱(Elements). 그림 디아2 poisonNova(32방향)·맞음 PoisonSparks. 아이콘은 노바 아이콘을 초록으로.
+// 독이라 맞는 순간은 25% 만, 나머지는 4초 동안 독 틱(Elements). 그림 디아2 poisonNova(32방향)·맞음 PoisonSparks. 아이콘 = 디아2 원작(DC6 — 원본 skills.txt 의 IconCel, 2026-11-18).
 {
   "weapons": [
-    { "id": "poison_nova", "circle": 4, "element": "poison", "name": "포이즌 노바", "icon": { "sprite": "icon_nova", "tint": [130, 240, 110] }, "cast_clip": "cast_magic", "active": true, "mana_cost": 35, "cast_time": 0.7,
+    { "id": "poison_nova", "circle": 4, "element": "poison", "name": "포이즌 노바", "icon": { "sprite": "d2icon_poison_nova" }, "cast_clip": "cast_magic", "active": true, "mana_cost": 35, "cast_time": 0.7,
       "pattern": "fan", "targeting": { "type": "facing", "radius": 100 }, "projectile": "pj_poison_nova",
       "max_level": 8,
       "base": { "speed": 240, "range": 260, "knockback": 0 },

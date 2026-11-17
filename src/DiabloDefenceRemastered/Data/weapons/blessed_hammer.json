@@ -1,9 +1,9 @@
 // 블레스드 해머 — 키 주문, 서클 4(2026-11-17 디아2 주문). 시전한 자리를 중심으로 망치가 나선으로 돌며 퍼진다(패턴 spiral — rotation °/초, speed = 반경이 커지는 px/초,
 // lifetime 초). 벽을 지나고 관통하며 같은 적은 한 번. 비전(신성). 그림 디아2 blessedhammer(16방향 — 날아가는 방향 열).
-// 아이콘은 디아2 아이콘(DC6)을 아직 못 읽어 가디언 아이콘을 희게.
+// 아이콘 = 디아2 원작(DC6 — 원본 skills.txt 의 IconCel, 2026-11-18).
 {
   "weapons": [
-    { "id": "blessed_hammer", "circle": 4, "element": "magic", "name": "블레스드 해머", "icon": { "sprite": "icon_guardian", "tint": [230, 230, 255] }, "cast_clip": "cast_magic", "active": true, "mana_cost": 30, "cast_time": 0.5,
+    { "id": "blessed_hammer", "circle": 4, "element": "magic", "name": "블레스드 해머", "icon": { "sprite": "d2icon_blessed_hammer" }, "cast_clip": "cast_magic", "active": true, "mana_cost": 30, "cast_time": 0.5,
       "pattern": "spiral", "targeting": { "type": "facing", "radius": 100 }, "projectile": "pj_blessed_hammer",
       "max_level": 8,
       "base": { "speed": 55, "rotation": 280, "lifetime": 2.4, "knockback": 10 },

@@ -1,9 +1,9 @@
 // 프로즌 오브 — 키 주문, 서클 5(2026-11-17 디아2 주문). 잡은 대상 쪽으로 느리게 나아가는 얼음 구슬이 날아가는 동안 사방으로 얼음 조각을 돌려 뿌리고(emit),
 // 끝나면 고리로 16개를 한 번 더. 구슬은 맞히지 않고 조각이 맞힌다(조각마다 같은 적은 한 번). 냉기 — 맞으면 둔화.
-// 그림 디아2 IceOrb·IceBolt·IceOrbExplode(d2 명령). 아이콘은 디아2 아이콘(DC6)을 아직 못 읽어 비전 구체 아이콘을 푸르게.
+// 그림 디아2 IceOrb·IceBolt·IceOrbExplode(d2 명령). 아이콘 = 디아2 원작(DC6 — 원본 skills.txt 의 IconCel, 2026-11-18).
 {
   "weapons": [
-    { "id": "frozen_orb", "circle": 5, "element": "cold", "name": "프로즌 오브", "icon": { "sprite": "icon_arcane_orbit", "tint": [150, 210, 255] }, "cast_clip": "cast_lightning", "active": true, "mana_cost": 50, "cast_time": 0.9,
+    { "id": "frozen_orb", "circle": 5, "element": "cold", "name": "프로즌 오브", "icon": { "sprite": "d2icon_frozen_orb" }, "cast_clip": "cast_lightning", "active": true, "mana_cost": 50, "cast_time": 0.9,
       "pattern": "fan", "targeting": { "type": "locked", "radius": 480 }, "projectile": "pj_frozen_orb",
       "max_level": 8,
       "base": { "speed": 130, "range": 380, "knockback": 5 },

@@ -88,6 +88,31 @@ public class D2SpellTests
     }
 
     [Fact]
+    public void Summon_GolemTauntsNearbyEnemies_MeleeBreaksIt()
+    {
+        var pjGolem = CombatKit.Projectile("t_pj_golem2", 30f, blocked: false);
+        var w = Weapon("t_golem2", "summon", pjGolem, new() { ["speed"] = 0, ["hit_interval"] = 0.5f, ["hp"] = 40 },
+            new() { ["damage"] = Row(1), ["duration"] = Row(30), ["cooldown"] = Row(99) });
+        var t = World(w);
+        var far = t.AddEnemy(t.World.Hero.Pos + new Vector2(0f, 600f));   // 조준만(골렘에서 멀다)
+        t.Step(2);
+        var golem = Assert.Single(t.World.Projectiles.Items.ToArray(), p => !p.Removed && p.Def == pjGolem);
+        Assert.Equal(40f, golem.SummonHp);
+        var near = t.AddEnemy(golem.Pos + new Vector2(40f, 0f));          // 골렘 곁, 주인공보다 골렘이 가까움
+        var ctx = new Core.Sim.Enemies.EnemyCtx(t.World, near);
+        Assert.Same(golem, ctx.Decoy);
+        Assert.Equal(golem.Pos, ctx.HeroPos);
+        Assert.Null(new Core.Sim.Enemies.EnemyCtx(t.World, far).Decoy);    // 멀면 주인공
+        var hp = t.World.Hero.Hp;
+        ctx.HitHero(25);
+        Assert.Equal(15f, golem.SummonHp);
+        Assert.Equal(hp, t.World.Hero.Hp);                                 // 주인공은 안 맞음
+        ctx.HitHero(25);
+        Assert.True(golem.Removed);                                        // 부서짐
+        Assert.Null(t.World.Combat.Decoy);
+    }
+
+    [Fact]
     public void Spiral_RadiusGrowsAndTurnsAroundCastPoint()
     {
         var w = Weapon("t_ham", "spiral", PjHammer, new() { ["speed"] = 60, ["rotation"] = 180, ["lifetime"] = 2 },

@@ -1,3 +1,4 @@
+
 namespace DiabloDefenceRemastered.Core.Sim.Enemies;
 
 /// <summary>
@@ -10,11 +11,29 @@ public readonly struct EnemyCtx(World world, Enemy self)
     public EnemyKit Kit => self.Kit;
     public float Dt => World.Dt;
     public int Tick => world.Tick;
-    public Vector2 HeroPos => world.Hero.Pos;
-    public float DistToHero => Vector2.Distance(self.Pos, world.Hero.Pos);
-    public Vector2 DirToHero => MathX.NormalizeOr(world.Hero.Pos - self.Pos, self.Facing);
-    /// <summary>두 몸 반경 합.</summary>
-    public float Contact => self.Radius + world.Hero.Radius;
+    /// <summary>
+    /// 노리는 자리(2026-11-18 골렘 도발): 골렘(<c>CombatState.Decoy</c>)이 <see cref="TauntRadius"/> 안이고 주인공보다 가까우면 골렘, 아니면 주인공.
+    /// 이동·방향·거리를 쓰는 부품은 이것을 노린다(원거리 적의 탄은 주인공만 맞으므로 골렘 쪽으로 쏴도 골렘은 안 맞음).
+    /// </summary>
+    public Vector2 HeroPos => Decoy is { } d ? d.Pos : world.Hero.Pos;
+    public float DistToHero => Vector2.Distance(self.Pos, HeroPos);
+    public Vector2 DirToHero => MathX.NormalizeOr(HeroPos - self.Pos, self.Facing);
+    /// <summary>두 몸 반경 합(골렘을 노리면 골렘 반경 × 0.5 — 투사체 판정 반경은 공격 닿음 거리라 크다).</summary>
+    public float Contact => self.Radius + (Decoy is { } d ? d.Radius * 0.5f : world.Hero.Radius);
+
+    /// <summary>골렘 도발 반경(px).</summary>
+    public const float TauntRadius = 300f;
+
+    /// <summary>이 적이 지금 노리는 골렘(없으면 null).</summary>
+    public Projectile? Decoy
+    {
+        get
+        {
+            if (world.Combat.Decoy is not { Removed: false, Motion: MotionKind.Chase, SummonHp: > 0f } d) return null;
+            var dd = Vector2.DistanceSquared(self.Pos, d.Pos);
+            return dd <= TauntRadius * TauntRadius && dd < Vector2.DistanceSquared(self.Pos, world.Hero.Pos) ? d : null;
+        }
+    }
     /// <summary>주인공에게 또렷이 보임(6.6 — 몸 위 끝까지, 시야가 꺼진 월드면 늘 참).</summary>
     public bool SeenClearly => world.Visibility.IsClearlyVisible(self.Pos, self.BodyTop);
     public RandomStream Rng => world.Rng.Ai;
@@ -33,6 +52,17 @@ public readonly struct EnemyCtx(World world, Enemy self)
     /// <summary>주인공에게 피해 요청(나가는 피해 고치기 부품을 거친다). 원인은 적 본체(<c>DamageCause.Body</c> — 근접·자폭·돌진·내려치기, WP1g 가 넘긴 것: 공정성 <c>hidden_hits</c> 가 원인으로 셈).</summary>
     public void HitHero(int amount, Vector2 knockDir = default, float knockDist = 0f)
     {
+        // 골렘을 노리고 있고 닿을 만하면 골렘이 맞는다(2026-11-18 골렘 도발) — 주인공 피해 요청 대신 골렘 체력
+        if (Decoy is { } golem && Vector2.Distance(self.Pos, golem.Pos) <= self.Radius + golem.Radius + 20f)
+        {
+            golem.SummonHp -= amount;
+            if (golem.SummonHp <= 0f)
+            {
+                world.Projectiles.Remove(golem.Id);
+                world.Combat.Decoy = null;
+            }
+            return;
+        }
         var request = new DamageRequest(EntityId.Hero, self.Id, Faction.Enemy, amount, 0f, 0f, -1, knockDir, knockDist, self.HitFlags, DamageCause.Body);
         var kit = self.Kit;
         foreach (var s in kit.HitModifiers)

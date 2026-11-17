@@ -1,8 +1,8 @@
 // 티스 — 키 주문, 서클 1, 비전(2026-11-18 네크로맨서 뼈 주문). 잡은 대상 쪽으로 뼈 이빨 부채(패턴 fan). 차지드 볼트보다 곧고 빠르며 발 수가 적다.
-// 그림 디아2 teethMissile(32방향)·맞음 teethexplode. 아이콘은 디아2 아이콘(DC6)을 아직 못 읽어 매직 미사일 아이콘을 뼈색으로.
+// 그림 디아2 teethMissile(32방향)·맞음 teethexplode. 아이콘 = 디아2 원작(DC6 — 원본 skills.txt 의 IconCel, 2026-11-18).
 {
   "weapons": [
-    { "id": "teeth", "circle": 1, "element": "magic", "name": "티스", "icon": { "sprite": "icon_magic_missile", "tint": [235, 225, 200] }, "cast_clip": "cast_magic", "active": true, "mana_cost": 6, "cast_time": 0.15,
+    { "id": "teeth", "circle": 1, "element": "magic", "name": "티스", "icon": { "sprite": "d2icon_teeth" }, "cast_clip": "cast_magic", "active": true, "mana_cost": 6, "cast_time": 0.15,
       "pattern": "fan", "targeting": { "type": "locked", "radius": 480 }, "projectile": "pj_teeth",
       "max_level": 8,
       "base": { "speed": 380, "range": 320, "knockback": 8 },

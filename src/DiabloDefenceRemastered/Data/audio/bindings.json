@@ -39,7 +39,12 @@
       "poison_nova":      { "fire": "snd_d2_poisonnova" },
       "corpse_explosion": { "fire": "snd_d2_corpseexplode" },
       "poison_explosion": { "fire": "snd_d2_corpseexplode" },
-      "golem":            { "fire": "snd_guardian" }
+      "golem":            { "fire": "snd_guardian" },
+      // 디아2 냉기 주문·하이드라(2026-11-18) — 프로스트 노바·블리자드 전용 소리는 원본 표에 없어 얼음 화살·원작 노바
+      "ice_bolt":         { "fire": "snd_d2_icebolt" },
+      "frost_nova":       { "fire": "snd_nova" },
+      "blizzard":         { "fire": "snd_d2_frozen_orb" },
+      "hydra":            { "fire": "snd_d2_hydra" }
     },
     "projectiles": {
       "pj_enemy_arrow": { "fire": "snd_bfire" },

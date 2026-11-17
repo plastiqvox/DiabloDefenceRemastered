@@ -1,8 +1,8 @@
 // 포이즌 익스플로전 — 키 주문, 서클 2, 독(2026-11-18 네크로맨서). 코프스 익스플로전의 독 판: 가장 가까운 시체를 독 구름으로 터뜨림(패턴 corpse_explosion).
-// 독이라 대부분 4초 동안 독 틱. 시체가 없으면 못 쏨. 그림 디아2 CorpseExplodeGutsPoison. 아이콘은 파이어볼 아이콘을 초록으로.
+// 독이라 대부분 4초 동안 독 틱. 시체가 없으면 못 쏨. 그림 디아2 CorpseExplodeGutsPoison. 아이콘 = 디아2 원작(DC6 — 원본 skills.txt 의 IconCel, 2026-11-18).
 {
   "weapons": [
-    { "id": "poison_explosion", "circle": 2, "element": "poison", "name": "포이즌 익스플로전", "icon": { "sprite": "icon_fireball", "tint": [120, 220, 90] }, "cast_clip": "cast_magic", "active": true, "mana_cost": 14, "cast_time": 0.3,
+    { "id": "poison_explosion", "circle": 2, "element": "poison", "name": "포이즌 익스플로전", "icon": { "sprite": "d2icon_poison_explosion" }, "cast_clip": "cast_magic", "active": true, "mana_cost": 14, "cast_time": 0.3,
       "pattern": "corpse_explosion", "targeting": { "type": "locked", "radius": 480 }, "effect": "fx_poison_explode",
       "max_level": 8,
       "base": { "corpse_pct": 0.4, "corpse_range": 160, "knockback": 10 },

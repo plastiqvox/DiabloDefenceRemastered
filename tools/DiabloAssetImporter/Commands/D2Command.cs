@@ -88,6 +88,16 @@ internal static class D2Command
             Write(assets, SpriteMeta.MetaFile(page0), AssetJson.Serialize(sheet.Meta));
             output.WriteLine($"{outName}: 방향 {dirs.Count} 프레임 {frames} 칸 [{gw}, {gh}] origin [{-gx}, {-gy}]");
         }
+        // 아이콘(2026-11-18): DC6 의 한 프레임(원본 skills.txt 의 IconCel — 주문마다 보통·눌림 두 칸, 앞 칸)을 그 크기 그대로 PNG 한 장
+        foreach (var entry in table["icons"] as JsonArray ?? [])
+        {
+            var outName = (string)entry!["out"]!;
+            var frames = Dc6.Decode(Read((string)entry["dc6"]!));
+            var img = frames[(int)entry["frame"]!];
+            var rgba = RgbaImage.FromIndexed(img, pal, null, null);
+            Write(assets, outName + ".png", Png.Encode(rgba));
+            output.WriteLine($"{outName}: {img.Width}×{img.Height}");
+        }
         // 소리(2026-11-18 사용자 "소리도 디아2 꺼 써도 돼"): 원본 WAV → 16비트 PCM(d1 과 같은 변환). d2sfx.mpq 가 있어야 한다
         foreach (var entry in table["sounds"] as JsonArray ?? [])
         {

@@ -29,6 +29,14 @@
     { "out": "d2/missiles/corpseexplode",      "dcc": "data\\global\\missiles\\CorpseExplodeGuts.dcc" },
     { "out": "d2/missiles/corpseexplodepoison", "dcc": "data\\global\\missiles\\CorpseExplodeGutsPoison.dcc" },
     { "out": "d2/missiles/poisonsparks",       "dcc": "data\\global\\missiles\\PoisonSparks.dcc" },
+    // 디아2 냉기 주문·하이드라(2026-11-18): 프로스트 노바 FrostNova(16), 블리자드 떨어지는 얼음 icestormfallvar01·부딪힘 icestormimpactvar01,
+    // 하이드라 몸 = 몬스터 HX 한 겹(TR — 서기 NU·공격 A1, 8방향), 하이드라 불 탄 = 디아2 Firebolt(16)
+    { "out": "d2/missiles/frostnova",      "dcc": "data\\global\\missiles\\FrostNova.dcc" },
+    { "out": "d2/missiles/icestormfall",   "dcc": "data\\global\\missiles\\icestormfallvar01.dcc", "pad_to_origin": true },
+    { "out": "d2/missiles/icestormimpact", "dcc": "data\\global\\missiles\\icestormimpactvar01.dcc", "pad_to_origin": true },
+    { "out": "d2/missiles/hydra_nu",       "dcc": "data\\global\\monsters\\HX\\TR\\HXTRLITNUHTH.dcc", "pad_to_origin": true },
+    { "out": "d2/missiles/hydra_a1",       "dcc": "data\\global\\monsters\\HX\\TR\\HXTRLITA1HTH.dcc", "pad_to_origin": true },
+    { "out": "d2/missiles/d2firebolt",     "dcc": "data\\global\\missiles\\Firebolt.dcc" },
     // 유니크 몬스터 오라(2026-11-18 사용자 "오라 스킬은 유니크 몹들이 쓰는 걸로") — 원본 overlay.txt 의 *Back(발밑·몸 뒤) 그림과 맞음 그림
     { "out": "d2/overlays/aura_might",      "dcc": "data\\global\\overlays\\AuraMightBack.dcc",     "pad_to_origin": true },
     { "out": "d2/overlays/aura_defiance",   "dcc": "data\\global\\overlays\\AuraDefianceBack.dcc",  "pad_to_origin": true },
@@ -41,6 +49,27 @@
     { "out": "d2/overlays/hit_holyfire",    "dcc": "data\\global\\overlays\\AuraHolyFireHit.dcc",   "pad_to_origin": true },
     { "out": "d2/overlays/hit_holyshock",   "dcc": "data\\global\\overlays\\ShockHitSm.dcc",        "pad_to_origin": true },
     { "out": "d2/overlays/hit_thorns",      "dcc": "data\\global\\overlays\\AuraThornsHit.dcc",     "pad_to_origin": true }
+  ],
+  // 주문 아이콘(2026-11-18 — DC6, frame = 원본 skills.txt 의 IconCel): 소서리스 So·네크로맨서 Ne·성기사 Pa
+  "icons": [
+    { "out": "d2/icons/frozen_orb",       "dc6": "data\\global\\ui\\SPELLS\\SoSkillicon.DC6", "frame": 56 },
+    { "out": "d2/icons/meteor",           "dc6": "data\\global\\ui\\SPELLS\\SoSkillicon.DC6", "frame": 40 },
+    { "out": "d2/icons/ice_bolt",         "dc6": "data\\global\\ui\\SPELLS\\SoSkillicon.DC6", "frame": 6 },
+    { "out": "d2/icons/frost_nova",       "dc6": "data\\global\\ui\\SPELLS\\SoSkillicon.DC6", "frame": 16 },
+    { "out": "d2/icons/blizzard",         "dc6": "data\\global\\ui\\SPELLS\\SoSkillicon.DC6", "frame": 46 },
+    { "out": "d2/icons/hydra",            "dc6": "data\\global\\ui\\SPELLS\\SoSkillicon.DC6", "frame": 52 },
+    { "out": "d2/icons/blessed_hammer",   "dc6": "data\\global\\ui\\SPELLS\\PaSkillicon.DC6", "frame": 32 },
+    { "out": "d2/icons/teeth",            "dc6": "data\\global\\ui\\SPELLS\\NeSkillicon.DC6", "frame": 2 },
+    { "out": "d2/icons/bone_spear",       "dc6": "data\\global\\ui\\SPELLS\\NeSkillicon.DC6", "frame": 36 },
+    { "out": "d2/icons/bone_spirit",      "dc6": "data\\global\\ui\\SPELLS\\NeSkillicon.DC6", "frame": 54 },
+    { "out": "d2/icons/amplify_damage",   "dc6": "data\\global\\ui\\SPELLS\\NeSkillicon.DC6", "frame": 0 },
+    { "out": "d2/icons/weaken",           "dc6": "data\\global\\ui\\SPELLS\\NeSkillicon.DC6", "frame": 12 },
+    { "out": "d2/icons/decrepify",        "dc6": "data\\global\\ui\\SPELLS\\NeSkillicon.DC6", "frame": 42 },
+    { "out": "d2/icons/lower_resist",     "dc6": "data\\global\\ui\\SPELLS\\NeSkillicon.DC6", "frame": 50 },
+    { "out": "d2/icons/poison_nova",      "dc6": "data\\global\\ui\\SPELLS\\NeSkillicon.DC6", "frame": 52 },
+    { "out": "d2/icons/corpse_explosion", "dc6": "data\\global\\ui\\SPELLS\\NeSkillicon.DC6", "frame": 16 },
+    { "out": "d2/icons/poison_explosion", "dc6": "data\\global\\ui\\SPELLS\\NeSkillicon.DC6", "frame": 34 },
+    { "out": "d2/icons/golem",            "dc6": "data\\global\\ui\\SPELLS\\NeSkillicon.DC6", "frame": 18 }
   ],
   // 소리(d2sfx.mpq — 이름은 원본 data\global\excel\sounds.txt 의 FileName). 프로즌 오브 전용 소리는 표에 없어 얼음 화살(icebolt1)
   "sounds": [
@@ -56,6 +85,8 @@
     { "out": "d2/sound/cursecast.wav",     "path": "data\\global\\sfx\\skill\\necromancer\\cursecast.wav" },
     { "out": "d2/sound/poisonnova.wav",    "path": "data\\global\\sfx\\skill\\necromancer\\poisonnova.wav" },
     { "out": "d2/sound/corpseexplode1.wav", "path": "data\\global\\sfx\\skill\\necromancer\\corpse explode 1.wav" },
-    { "out": "d2/sound/poisonimpact1.wav", "path": "data\\global\\sfx\\combat\\impact\\green1.wav" }
+    { "out": "d2/sound/poisonimpact1.wav", "path": "data\\global\\sfx\\combat\\impact\\green1.wav" },
+    { "out": "d2/sound/icebolt2.wav",      "path": "data\\global\\sfx\\skill\\sorceress\\icebolt2.wav" },
+    { "out": "d2/sound/hydraappear1.wav",  "path": "data\\global\\sfx\\monster\\hydra\\appear1.wav" }
   ]
 }

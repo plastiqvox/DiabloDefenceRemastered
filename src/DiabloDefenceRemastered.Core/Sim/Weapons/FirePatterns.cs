@@ -299,6 +299,9 @@ internal sealed class SummonPattern : IFirePattern
         p.PierceLeft = int.MaxValue;
         p.HitInterval = stats.HitInterval;
         p.Vel = facing * 1e-2f;
+        // 체력·도발(2026-11-18 "골렘 정식 아군화"): base.hp × (1 + 0.2 × (레벨 − 1)), 적이 노리는 대상
+        p.SummonHp = def.Base.GetValueOrDefault("hp", 0f) * (1f + 0.2f * (slot.Level - 1));
+        if (p.SummonHp > 0f) world.Combat.Decoy = p;
         return true;
     }
 }

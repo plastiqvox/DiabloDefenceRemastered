@@ -48,6 +48,13 @@
       "light": { "fx": "poison", "color": [120, 230, 90], "radius_mul": 2.0, "duration": 0.4 } },
     { "id": "fx_poison_hit", "sprite": "d2_poisonsparks", "frames": [1, 31], "loop": false, "frame_time": 0.02, "scale": 0.5, "blend": "additive",
       "light": { "fx": "poison", "color": [120, 230, 90], "radius_mul": 2.5, "duration": 0.25 } },
+    // 디아2 냉기 주문·하이드라(2026-11-18): 블리자드 장판(떨어지는 얼음을 흩뿌림), 프로스트 노바 맞음, 하이드라 몸(포탑 — 반복)
+    { "id": "fx_blizzard", "sprite": "d2_icestormfall", "frames": [1, 6], "loop": true, "frame_time": 0.06, "scale": 0.8, "blend": "additive",
+      "scatter": { "per_radius": 22, "min": 4 }, "light": { "fx": "frost", "color": [140, 190, 255], "radius_mul": 2.5 } },
+    { "id": "fx_frostnova_hit", "sprite": "d2_icestormimpact", "frames": [1, 6], "loop": false, "frame_time": 0.04, "scale": 0.5, "blend": "additive",
+      "light": { "fx": "frost", "color": [140, 190, 255], "radius_mul": 2.0, "duration": 0.25 } },
+    { "id": "fx_hydra", "sprite": "d2_hydra_nu", "frames": [1, 12], "loop": true, "frame_time": 0.08, "scale": 1.0, "blend": "alpha",
+      "light": { "fx": "embers", "color": [255, 150, 60], "radius_mul": 12.0 } },
     // 우두머리 오라(2026-11-18): 발밑 반복 그림(접두사 overlay — 그리기가 늘 그림)·오라가 주인공을 칠 때 그림
     { "id": "fx_aura_might",      "sprite": "d2_aura_might",      "frames": [1, 15], "loop": true, "frame_time": 0.06, "scale": 1.4, "blend": "additive" },
     { "id": "fx_aura_defiance",   "sprite": "d2_aura_defiance",   "frames": [1, 15], "loop": true, "frame_time": 0.06, "scale": 1.4, "blend": "additive" },

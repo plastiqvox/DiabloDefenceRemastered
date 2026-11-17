@@ -27,6 +27,8 @@ public sealed class CombatState
     /// 그리기의 시체(FxSystem)와 따로 — 시체를 터뜨려도 그림 시체는 남는다.
     /// </summary>
     public readonly List<(Vector2 Pos, float MaxHp)> Corpses = [];
+    /// <summary>적을 끌어당기는 소환수(2026-11-18 골렘 도발 — <c>EnemyCtx.Decoy</c>). 소환이 넣고, 부서지면 비움. 지워진 투사체면 무시.</summary>
+    public Projectile? Decoy;
     public const int CorpseCap = 48;
     /// <summary>판 끝까지 가는 능력치 더하기(<c>단련</c>·성소 대가 — 짐 <c>Mods</c>). <see cref="StatKey"/> 번호로.</summary>
     public readonly float[] Mods = new float[StatKeys.Count];

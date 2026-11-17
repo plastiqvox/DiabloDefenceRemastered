@@ -1,12 +1,13 @@
 // 골렘 — 키 주문, 서클 3, 비전(2026-11-18 네크로맨서 소환 — 사용자 "골렘만 만들자"). 주인공 앞에 골렘 하나가 duration 초 동안 가까운 적에게 걸어가 붙어서
-// 반경 안 적 모두를 hit_interval 초마다 친다(패턴 summon — 쫓는 투사체). 다시 쓰면 앞 골렘은 사라짐. 적은 골렘을 공격하지 않는다(아군 엔티티가 아님).
-// 그림 = 원작 마법사 골렘(걷기 golemw·공격 golema), 아이콘 = 원작 골렘(spelicon 21 — 지금 정신 집중이 써서 정신 집중 아이콘을 흙빛으로).
+// 반경 안 적 모두를 hit_interval 초마다 친다(패턴 summon — 쫓는 투사체). 다시 쓰면 앞 골렘은 사라짐.
+// 2026-11-18 도발: 골렘 300px 안이고 주인공보다 골렘이 가까운 적은 골렘을 노리고 근접으로 체력(hp)을 깎음 — 0 이면 부서짐. 원거리 적의 탄은 주인공만 맞음.
+// 그림 = 원작 마법사 골렘(걷기 golemw·공격 golema), 아이콘 = 디아2 클레이 골렘(DC6, 2026-11-18).
 {
   "weapons": [
-    { "id": "golem", "circle": 3, "element": "magic", "name": "골렘", "icon": { "sprite": "icon_concentration", "tint": [210, 170, 120] }, "cast_clip": "cast_magic", "active": true, "mana_cost": 30, "cast_time": 0.8,
+    { "id": "golem", "circle": 3, "element": "magic", "name": "골렘", "icon": { "sprite": "d2icon_golem" }, "cast_clip": "cast_magic", "active": true, "mana_cost": 30, "cast_time": 0.8,
       "pattern": "summon", "targeting": { "type": "facing", "radius": 100 }, "projectile": "pj_golem",
       "max_level": 8,
-      "base": { "speed": 110, "hit_interval": 1.0, "knockback": 25 },
+      "base": { "speed": 110, "hit_interval": 1.0, "knockback": 25, "hp": 120 },   // hp(2026-11-18): 둘레 300px 안 적이 골렘을 노리고 근접으로 깎음, 0 이면 부서짐
       "levels": {
         "damage":   [30, 34, 39, 45, 52, 60, 69, 80],
         "duration": [20, 20, 22, 22, 24, 24, 26, 28],

@@ -1,8 +1,8 @@
 // 앰플리파이 데미지 — 키 주문 저주, 서클 2(2026-11-18 네크로맨서). 잡은 대상 자리 반경 안 적 모두에게 duration 초(패턴 curse — 한 번에 하나, 새 저주가 덮음). 받는 피해 +30%.
-// 머리 위 그림 디아2 overlays(CurseAmplifyDamageEffect), 아이콘 = 원작 spelicon 의 안 쓰던 칸.
+// 머리 위 그림 디아2 overlays(CurseAmplifyDamageEffect), 아이콘 = 디아2 원작(DC6, 2026-11-18 — 예전엔 원작 spelicon 의 안 쓰던 칸).
 {
   "weapons": [
-    { "id": "amplify_damage", "circle": 2, "element": "magic", "name": "앰플리파이 데미지", "icon": { "sprite": "icon_amplify_damage" }, "cast_clip": "cast_magic", "active": true, "mana_cost": 15, "cast_time": 0.3,
+    { "id": "amplify_damage", "circle": 2, "element": "magic", "name": "앰플리파이 데미지", "icon": { "sprite": "d2icon_amplify_damage" }, "cast_clip": "cast_magic", "active": true, "mana_cost": 15, "cast_time": 0.3,
       "pattern": "curse", "targeting": { "type": "locked", "radius": 480 }, "effect": "fx_curse_amplify",
       "max_level": 8,
       "base": { "amp_pct": 0.3 },
