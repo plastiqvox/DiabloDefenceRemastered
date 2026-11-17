@@ -3,7 +3,7 @@
 {
   "weapons": [
     // 2026-11-17 사용자 결정 "키 주문으로": 마나 8(키 주문 중 가장 쌈)·쿨 0.8·발 6~10·피해 7~16, 잡은 대상(locked) 쪽 부채. 자동 시절 값은 위 줄
-    { "id": "charged_bolt", "name": "차지드 볼트", "icon": { "sprite": "icon_charged_bolt" }, "cast_clip": "cast_lightning", "active": true, "mana_cost": 8, "cast_time": 0.15,
+    { "id": "charged_bolt", "circle": 1, "name": "차지드 볼트", "icon": { "sprite": "icon_charged_bolt" }, "cast_clip": "cast_lightning", "active": true, "mana_cost": 8, "cast_time": 0.15,
       "pattern": "fan", "targeting": { "type": "locked", "radius": 480 }, "projectile": "pj_charged_bolt",
       "max_level": 8,
       "base": { "speed": 240, "range": 300, "knockback": 10 },
@@ -18,6 +18,6 @@
     { "id": "pj_charged_bolt", "sprite": "miniltng", "scale": 0.6, "blend": "additive",
       "radius": 6, "turn_rate": 0, "range": 300, "blocked_by_obstacles": true, "pierce": 1,
       "hit_effect": "fx_bolt_hit",
-      "light": { "fx": "arcs", "color": [140, 170, 255], "radius": 70, "intensity": 0.5, "height": 30 } }
+      "light": { "fx": "none", "color": [140, 170, 255], "radius": 70, "intensity": 0.5, "height": 30 } }
   ]
 }

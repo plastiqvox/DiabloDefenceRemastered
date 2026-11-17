@@ -2,7 +2,7 @@
 // 보스·중간 보스는 기절 면역이라 거의 쓸모없음(원작도 보스에 안 걸림). 피해는 거의 없음. 원작은 투사체 그림이 없어 잿빛 작은 번개 + 잿빛 폭발로 대신. 아이콘 spelicon 8.
 {
   "weapons": [
-    { "id": "stone_curse", "name": "스톤 커스", "icon": { "sprite": "icon_stone_curse" }, "cast_clip": "cast_lightning", "active": true, "mana_cost": 30, "cast_time": 0.4,
+    { "id": "stone_curse", "circle": 3, "name": "스톤 커스", "icon": { "sprite": "icon_stone_curse" }, "cast_clip": "cast_lightning", "active": true, "mana_cost": 30, "cast_time": 0.4,
       "pattern": "straight_explode", "targeting": { "type": "locked", "radius": 480 }, "projectile": "pj_stone_curse",
       "max_level": 8,
       "base": { "speed": 900, "range": 480, "knockback": 0, "stun": 1.6 },

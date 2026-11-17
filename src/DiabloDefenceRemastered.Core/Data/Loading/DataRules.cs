@@ -397,7 +397,10 @@ internal static class DataRules
                 if (fb.Def.Fallback is not null) Err("music", m.Id, ".fallback", $"fallback {fb.Id} 이 다시 fallback 을 가진다(13.5-20)");
             }
             foreach (var w in defs.Weapons.All)
+            {
                 if (w.Requires.Contains(ContentBundle.Hfvoice)) Err("weapons", w.Id, ".requires", "requires 에 hfvoice 는 쓰지 않는다(13.5-20)");
+                if (w.Circle is < 1 or > 5) Err("weapons", w.Id, ".circle", $"서클 {w.Circle} 은 1~5 밖이다");
+            }
             foreach (var m in defs.Music.All)
                 if (m.Requires.Contains(ContentBundle.Hfvoice)) Err("music", m.Id, ".requires", "requires 에 hfvoice 는 쓰지 않는다(13.5-20)");
         }
@@ -448,6 +451,8 @@ internal static class DataRules
                     RuleErr("rooms", ".stairs.weapon_slots", $"무기 칸 {lv.WeaponSlots} + {rooms.Stairs.WeaponSlots} × (액트 {acts} − 1) > {WeaponSlots.ActiveSlots}(13.5-23 ④)");
                 if (lv.PassiveSlots + rooms.Stairs.PassiveSlots * (acts - 1) > PassiveSlots.SlotCount)
                     RuleErr("rooms", ".stairs.passive_slots", $"패시브 칸 {lv.PassiveSlots} + {rooms.Stairs.PassiveSlots} × (액트 {acts} − 1) > {PassiveSlots.SlotCount}(13.5-23 ④)");
+                for (var i = 1; i < rooms.CircleFrom.Count; i++)
+                    if (rooms.CircleFrom[i] < rooms.CircleFrom[i - 1]) RuleErr("rooms", $".circle_from[{i}]", "서클이 높을수록 같거나 늦게 열려야 한다");
                 if (rooms.BossPassiveSlots < 0)
                     RuleErr("rooms", ".boss_passive_slots", $"우두머리 처치 패시브 칸 {rooms.BossPassiveSlots} < 0");
             }

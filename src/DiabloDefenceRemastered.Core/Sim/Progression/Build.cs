@@ -147,6 +147,23 @@ internal static class Build
         return list;
     }
 
+    /// <summary>
+    /// 지금 새로 얻을 수 있는 가장 높은 서클(2026-11-17 — <c>rules.rooms.circle_from</c>): 액트 1 은 지금 방 번호로 연 서클까지, 액트 2 부터·방 밖(시험·개발 실행)·규칙 없음은 제한 없음.
+    /// 이미 가진 무기의 강화는 거르지 않는다.
+    /// </summary>
+    public static int CircleCap(World world) =>
+        world.Room is { } room && world.Defs.Rules.Rooms?.CircleFrom is { } from ? CircleCap(from, room.Plan.Act, room.Plan.Number) : int.MaxValue;
+
+    /// <summary><see cref="CircleCap(World)"/> 의 계산(<paramref name="from"/> = <c>circle_from</c>, 액트·방 번호 1부터).</summary>
+    public static int CircleCap(IReadOnlyList<int> from, int act, int number)
+    {
+        if (from.Count == 0 || act > 1) return int.MaxValue;
+        var cap = 0;
+        for (var i = 0; i < from.Count; i++)
+            if (number >= from[i]) cap = i + 1;
+        return cap;
+    }
+
     /// <summary>무기 카드 후보(마법서·레벨업 공통).</summary>
     public static void WeaponCandidates(World world, List<Candidate> list, float owned, float fresh)
     {
@@ -154,8 +171,9 @@ internal static class Build
         for (var i = 0; i < WeaponSlots.SlotCount; i++)
             if (Upgradable(hero.Weapons[i])) list.Add(new Candidate(CardKind.WeaponUpgrade, hero.Weapons[i].Def!.Id, owned));
         // 줄이 꽉 차도 낸다 — 고르면 교체(2026-11-15). 그 줄 칸이 0 이면 안 냄
+        var cap = CircleCap(world);
         foreach (var w in world.Defs.Weapons.All)
-            if (Selectable(world, w) && WeaponSlotOf(hero, w.Id) < 0 && (!w.MetaLocked || MetaProgress.Unlocked(world, w.Id))
+            if (Selectable(world, w) && w.Circle <= cap && WeaponSlotOf(hero, w.Id) < 0 && (!w.MetaLocked || MetaProgress.Unlocked(world, w.Id))
                 && (w.Active ? ActiveCap(hero) : hero.PassiveSlotsOpen) > 0)
                 list.Add(new Candidate(CardKind.NewWeapon, w.Id, fresh));
     }
@@ -275,8 +293,11 @@ internal static class Build
     /// <summary>카드 문구 "피해 14 → 18"(레벨 표 두 행을 <c>stat_labels</c> 로, 바뀐 키만, 최대 두 줄 — 6.10).</summary>
     private static IReadOnlyList<string> WeaponLines(World world, WeaponDef w, int from, int to)
     {
+        // 새 무기 카드: 서클·대가 한 줄(2026-11-17 서클 — 고를 때 높은 서클의 마나를 보고 견주게)
+        if (from <= 0)
+            return [w.Active ? $"서클 {w.Circle} · 마나 {w.ManaCost.ToString("0.#", CultureInfo.InvariantCulture)}" : $"서클 {w.Circle} · 자동"];
         var labels = world.Defs.Rules.LevelUp?.StatLabels;
-        if (labels is null || from <= 0) return [];
+        if (labels is null) return [];
         var lines = new List<string>(2);
         foreach (var (key, column) in w.Levels)
         {

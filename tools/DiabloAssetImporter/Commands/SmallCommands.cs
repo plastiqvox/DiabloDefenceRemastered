@@ -60,6 +60,14 @@ internal static class ProbeCommand
                         output.WriteLine(hit is null ? $"{p}: 없음" : $"{p}: {hit.Name} {hit.Read(p)!.Length} 바이트");
                     }
                     return 0;
+                case "text":
+                {
+                    // 원본 글 파일을 그대로(디아2 data\global\excel\*.txt — 투사체 그림 이름 CelFile 을 손으로 찾을 때)
+                    var p = o.Positional.ElementAtOrDefault(1) ?? throw new UsageException("probe text <경로>");
+                    var bytes = new[] { mpq }.Concat(extra).Select(m => m.Read(p)).FirstOrDefault(b => b is not null) ?? throw new UsageException($"{p} 없음");
+                    output.Write(System.Text.Encoding.Latin1.GetString(bytes));
+                    return 0;
+                }
                 case "cl2":
                 {
                     var p = o.Positional.ElementAtOrDefault(1) ?? throw new UsageException("probe cl2 <경로>");

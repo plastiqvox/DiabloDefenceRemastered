@@ -2,7 +2,7 @@
 // 그림 holy·아이콘 icon_arcane_orbit 은 sprites/(WP5·WP0) 가 정의한다.
 {
   "weapons": [
-    { "id": "arcane_orbit", "name": "비전 구체", "meta_locked": true, "icon": { "sprite": "icon_arcane_orbit" }, "cast_clip": "cast_magic",
+    { "id": "arcane_orbit", "circle": 3, "name": "비전 구체", "meta_locked": true, "icon": { "sprite": "icon_arcane_orbit" }, "cast_clip": "cast_magic",
       "pattern": "orbit", "targeting": { "type": "none" }, "projectile": "pj_arcane_orb",
       "max_level": 8,
       "base": { "rotation": 180, "hit_interval": 0.5, "knockback": 30 },

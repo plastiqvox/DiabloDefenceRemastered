@@ -24,6 +24,11 @@ public sealed record WeaponDef : IDef
     public float CastTime { get; init; }
     /// <summary>영구 해금 전엔 보상 후보에 나오지 않음(2026-11-15 — <c>rules.meta.upgrades[].unlocks</c>).</summary>
     public bool MetaLocked { get; init; }
+    /// <summary>
+    /// 주문 서클 1~5(2026-11-17 사용자 결정). 높을수록 늦게 열리고(<c>rules.rooms.circle_from</c> — 방 깊이) 마나·쿨·시전이 크다.
+    /// 같은 서클끼리는 힘 예산을 맞추고 모양(한 대상·범위·제어·지속)만 다르게 — 고를 때 고민이 생기게.
+    /// </summary>
+    public int Circle { get; init; } = 1;
     public required string Id { get; init; }
     public string Name { get; init; } = "";
     public IconDef? Icon { get; init; }

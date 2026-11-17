@@ -2,7 +2,7 @@
 // 매직 미사일(유도·여러 발)과 달리 곧게 빠르고 한 발이 셈. 초당(다 맞으면) Lv1 11·Lv8 86(매직 미사일 8·103). 그림 fireba 작게, 아이콘 = 원작 파이어볼트(spelicon 1).
 {
   "weapons": [
-    { "id": "firebolt", "name": "파이어볼트", "icon": { "sprite": "icon_firebolt" }, "cast_clip": "cast_fire",
+    { "id": "firebolt", "circle": 1, "name": "파이어볼트", "icon": { "sprite": "icon_firebolt" }, "cast_clip": "cast_fire",
       "pattern": "fan", "targeting": { "type": "nearest", "radius": 400 }, "projectile": "pj_firebolt",
       "max_level": 8,
       "base": { "speed": 520, "range": 420, "knockback": 15 },

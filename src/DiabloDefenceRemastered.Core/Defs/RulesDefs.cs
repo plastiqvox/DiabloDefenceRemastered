@@ -75,6 +75,11 @@ public sealed record RoomRulesDef
     /// 패시브 칸 + 이 값(상한 <c>PassiveSlots.SlotCount</c> 6). 액트가 하나라 계단 보상으로는 받을 일이 없어 방 안에서 준다(<c>RoomFlow</c>). 없으면 0.
     /// </summary>
     public int BossPassiveSlots { get; init; }
+    /// <summary>
+    /// 주문 서클이 보상 후보에 열리는 방 번호(2026-11-17 사용자 결정 "스펠들 서클을 매겨야겠어 — 더 좋은 게 너무 명확함", "방 깊이로"):
+    /// [i] = 서클 i+1 이 열리는 액트 1 의 방 번호(그 방에서 고르는 보상부터). 액트 2 부터는 모두 열림. 비면 서클로 거르지 않는다.
+    /// </summary>
+    public IReadOnlyList<int> CircleFrom { get; init; } = [];
     /// <summary>자동 조작이 문 단계를 이 초 안에 못 끝내면 <c>DOOR_SKIP</c>(보상 단계면 <c>REWARD_STALL</c> 기록).</summary>
     public required float AutoplayDoorSkip { get; init; }
     /// <summary>문 보상 뽑기의 값(v0.9, 6.19 "회복 문"·기획 11.4 "뽑기"·11.7 — <c>RewardDraw</c>).</summary>

@@ -4,7 +4,7 @@
   "weapons": [
     // 2026-11-15 사용자 결정 "파이어볼은 키입력으로", "강한 주문만 키·마나": 주문 칸 키로 쓰고 마나 25, 잡은 대상(locked)에게.
     // 저절로 쏘지 않으니 피해는 크게·쿨은 짧게(마나가 한계) — 예전 자동: 피해 20~56·쿨 2.5~1.8
-    { "id": "fireball", "name": "파이어볼", "icon": { "sprite": "icon_fireball" }, "cast_clip": "cast_fire", "active": true, "mana_cost": 25, "cast_time": 0.3,
+    { "id": "fireball", "circle": 3, "name": "파이어볼", "icon": { "sprite": "icon_fireball" }, "cast_clip": "cast_fire", "active": true, "mana_cost": 25, "cast_time": 0.4,
       "pattern": "straight_explode", "targeting": { "type": "locked", "radius": 480 }, "projectile": "pj_fireball",
       "max_level": 8,
       "base": { "speed": 380, "range": 450, "knockback": 40 },
