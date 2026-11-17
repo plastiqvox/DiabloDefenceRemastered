@@ -38,7 +38,20 @@
     { "id": "icon_chain_lightning", "source": "grid", "file": "d1/icons/chain_lightning.png", "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
     { "id": "icon_guardian",        "source": "grid", "file": "d1/icons/guardian.png",        "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
     { "id": "icon_charged_bolt",    "source": "grid", "file": "d1/icons/charged_bolt.png",    "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
+    { "id": "icon_firebolt",        "source": "grid", "file": "d1/icons/firebolt.png",        "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
     { "id": "icon_concentration",   "source": "grid", "file": "d1/icons/concentration.png",   "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
+    // 발동 패시브 아이콘(2026-11-15 — Table/icons.json)
+    { "id": "icon_spellblade",      "source": "grid", "file": "d1/icons/spellblade.png",      "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
+    { "id": "icon_conqueror",       "source": "grid", "file": "d1/icons/conqueror.png",       "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
+    { "id": "icon_brand",           "source": "grid", "file": "d1/icons/brand.png",           "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
+    { "id": "icon_electrocute",     "source": "grid", "file": "d1/icons/electrocute.png",     "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
+    { "id": "icon_comet",           "source": "grid", "file": "d1/icons/comet.png",           "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
+    { "id": "icon_mana_siphon",     "source": "grid", "file": "d1/icons/mana_siphon.png",     "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
+    { "id": "icon_guardian_rune",   "source": "grid", "file": "d1/icons/guardian_rune.png",   "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
+    { "id": "icon_phase_rush",      "source": "grid", "file": "d1/icons/phase_rush.png",      "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
+    { "id": "icon_coup_de_grace",   "source": "grid", "file": "d1/icons/coup_de_grace.png",   "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
+    { "id": "icon_frost_touch",     "source": "grid", "file": "d1/icons/frost_touch.png",     "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
+    { "id": "icon_shock",           "source": "grid", "file": "d1/icons/shock.png",           "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
     // 주인공 순간이동(HUD 칸·순간이동 숙련 아이콘 — 원작 순간이동 마법 아이콘)
     { "id": "icon_teleport",      "source": "grid", "file": "d1/icons/teleport.png",      "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
 

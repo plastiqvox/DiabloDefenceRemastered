@@ -176,6 +176,31 @@ public class RewardSpotTests
         Assert.Equal(-1, normal.World.Room!.BossClockTicks);
     }
 
+    /// <summary>2026-11-15 "패시브 칸은 마법서와 다르게" → 보스 처치 보상: 정예 방 중간 보스를 잡으면 패시브 칸 +1·알림, 상한 6 이면 그대로·알림 없음.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void EliteRoom_MinibossKill_OpensPassiveSlot_CappedAtSix(bool full)
+    {
+        var basic = TestDefs.Basic(extraEnemies: [TestDefs.Enemy(TestDefs.Basic().SpriteSets[0], "mb", hp: 100f)]);
+        var defs = WithRooms(basic, basic.Rules.Rooms! with { BossPassiveSlots = 1 });
+        var index = defs.Enemies.IndexOf("mb");
+        var kill = false;
+        var t = new TestWorldBuilder().WithDefs(defs)
+            .WithRoom(RoomPhase.Survive, 30 * 60, TestDefs.Room(RoomKind.Elite, 300f, 360f, 5, miniboss: defs.Enemies.Get("mb")), TestDefs.Room(RoomKind.Normal, 360f, 420f, 6))
+            .WithSystem(SimPhase.DeathHooks, new Hook(w => { if (kill) w.Events.Current.EnemyKilled.Add(new EnemyKilled(default, index, Vector2.Zero, EnemyRank.Normal, KillCause.Damage, default)); }))
+            .Build();
+        if (full) t.Hero.PassiveSlotsOpen = PassiveSlots.SlotCount;
+        var open = t.Hero.PassiveSlotsOpen;
+        t.Step();
+        Assert.Equal(open, t.Hero.PassiveSlotsOpen);
+        kill = true;
+        t.Step(3);                                                       // 생존 단계를 넘긴 뒤 같은 처치가 또 와도 한 번만
+        Assert.True(t.World.Room!.Phase >= RoomPhase.Cleanup);
+        Assert.Equal(full ? open : open + 1, t.Hero.PassiveSlotsOpen);
+        Assert.Equal(!full, t.World.Banner.IsActive(t.World.Tick) && t.World.Banner.Text == RoomFlow.BossSlotsBanner);
+    }
+
     [Fact]
     public void TimedEffectsRun_OnlyInSurviveAndCleanup()
     {

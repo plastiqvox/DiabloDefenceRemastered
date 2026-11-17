@@ -90,6 +90,7 @@ public static class RoomFlow
                     if (k.DefIndex == index && k.Cause == KillCause.Damage)
                     {
                         room.BossClockTicks = room.ClockTicks;
+                        GrantBossSlots(world, rules);
                         EndSurvive(world, room);
                         break;
                     }
@@ -102,11 +103,25 @@ public static class RoomFlow
                 else
                 {
                     world.CollapseEnemies();
+                    GrantBossSlots(world, rules);
                     BeginReward(world, room, rules);
                 }
                 break;
         }
     }
+
+    /// <summary>우두머리 처치 보상(2026-11-15 — <see cref="RoomRulesDef.BossPassiveSlots"/>): 패시브 칸 +n, 상한 6. 칸은 짐으로 다음 방에 이어진다.</summary>
+    private static void GrantBossSlots(World world, RoomRulesDef rules)
+    {
+        if (rules.BossPassiveSlots <= 0) return;
+        var open = Math.Min(PassiveSlots.SlotCount, world.Hero.PassiveSlotsOpen + rules.BossPassiveSlots);
+        if (open <= world.Hero.PassiveSlotsOpen) return;
+        world.Hero.PassiveSlotsOpen = open;
+        world.Banner.Show(BossSlotsBanner, world.Tick, 2f);
+    }
+
+    /// <summary>패시브 칸이 늘었을 때 알림 문구(HUD 는 새 칸을 잠깐 빛냄).</summary>
+    public const string BossSlotsBanner = "패시브 칸 +1";
 
     /// <summary>
     /// 치트 <c>clear</c>(2026-11-15 임시 — 패턴 보기용 콘솔): 살아 있는 적을 모두 무너뜨리고 보상 단계로. 들어옴·생존·정리 단계에서만(그 뒤면 거짓).
@@ -119,6 +134,8 @@ public static class RoomFlow
         var rules = world.Defs.Rules.Rooms ?? throw new InvalidOperationException("방 월드에 rules.rooms 가 없다");
         world.CollapseEnemies();
         room.ClearTick = world.Tick;
+        // 우두머리를 아직 안 잡은 정예·보스 방이면 처치 보상도 같게(정리 단계 = 이미 받음)
+        if (room.Plan.Kind is RoomKind.Elite or RoomKind.Boss && room.Phase < RoomPhase.Cleanup && !room.IsLastInRun) GrantBossSlots(world, rules);
         if (room.IsLastInRun) world.BeginVictory();
         else BeginReward(world, room, rules);
         return true;

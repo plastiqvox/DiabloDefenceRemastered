@@ -22,6 +22,8 @@ public sealed record RewardDef : IDef
 {
     public required string Id { get; init; }
     public string Name { get; init; } = "";
+    /// <summary>포탈 위 한 줄 설명(2026-11-15 사용자 결정 "포탈 위에 보상을 대략적으로"). 없으면 이름만.</summary>
+    public string? Desc { get; init; }
     public required RewardKind Kind { get; init; }
     /// <summary>방 안 물체(<c>kind: reward</c> 획득물). v0.9: <c>heal_next_room</c>·<c>merchant</c> 만 null(그 밖은 로딩 오류).</summary>
     public DefRef<PickupDef>? Object { get; init; }

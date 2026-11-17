@@ -359,6 +359,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             }
         }
         else if (hero.HitFlashTime > 0f) _glows.Add(new GlowDraw(h.Pages[page], src, dest, Rgb.White, 0.8f));
+        // 수호자 보호막(2026-11-15): 금빛 덧칠
+        else if (!hero.Dead && hero.Shield > 0f) _glows.Add(new GlowDraw(h.Pages[page], src, dest, ShieldTint, 0.4f));
         // 냉기 둔화(2026-11-14, 기획 9.3): 둔화 동안 몸에 하늘색 덧칠 + 둘레 빛(순간이동 덧칠과 같은 방식 — 붉은 옷 위에서도 보이게)
         else if (!hero.Dead && hero.ChillTime > 0f && f.World.Defs.Rules.Hero?.Chill is { } chill)
         {
@@ -418,8 +420,13 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             }
         }
         if (e.HitFlashTime > 0f) _glows.Add(new GlowDraw(tex, src, dest, Rgb.White, 0.8f * fogA));
+        // CC(2026-11-15): 기절 = 노란 덧칠 깜빡임, 둔화 = 푸른 덧칠(셀수록 짙게)
+        else if (e.Stunned) _glows.Add(new GlowDraw(tex, src, dest, StunTint, (0.35f + 0.2f * MathF.Sin(f.StageTick * 0.6f)) * fogA));
+        else if (e.SlowTime > 0f) _glows.Add(new GlowDraw(tex, src, dest, SlowTint, (0.2f + 0.5f * e.SlowPct) * fogA));
         if (e.Visual.FlashAlpha > 0f) _glows.Add(new GlowDraw(tex, src, dest, e.Visual.FlashColor, e.Visual.FlashAlpha * fogA));
     }
+
+    private static readonly Rgb StunTint = new(255, 230, 90), SlowTint = new(110, 170, 255), ShieldTint = new(255, 215, 120);
 
     /// <summary>보간 값(PlayScene 이 <see cref="Draw"/> 에 넘긴 alpha) — 그리는 함수들이 같은 값을 쓰게 프레임 머리에서 넣는다.</summary>
     private float _alphaInterp;
@@ -1100,11 +1107,20 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                                                                 : FogMath.PosAlpha(w.Visibility, n.Pos, f.StageTick, f.HeroDraw);
                 if (a <= 0f) continue;
                 var text = n.Value.ToString(CultureInfo.InvariantCulture);
-                var size = n.Crit ? 18f : 14f;
-                var color = n.ToHero ? new Rgb(255, 70, 60) : n.Crit ? new Rgb(255, 220, 80) : Rgb.White;
+                // 치명(2026-11-15 사용자 결정 "크리티컬 데미지는 글씨를 좀 더 굵고 크게"): 18 → 24, 처음 9틱(0.15초) 1.4배에서 줄어드는 튐,
+                // 굵게 = 검은 외곽 여덟 방향 + 1px 옆에 한 번 더(글꼴에 굵은 꼴이 없어 겹쳐 그림)
+                var crit = n.Crit && !n.ToHero;
+                var size = crit ? CritNumberSize * (1f + CritPop * MathF.Max(0f, 1f - age / CritPopTicks)) : 14f;
+                var color = n.ToHero ? new Rgb(255, 70, 60) : n.Crit ? new Rgb(255, 210, 60) : Rgb.White;
                 var p = DamageNumberPool.DrawPos(n, age) - f.Camera;
                 var m = _ui.MeasureText(text, size);
-                _ui.Text(text, new Vector2(p.X - m.X * 0.5f, p.Y - 40f), size, color, a);
+                var at = new Vector2(p.X - m.X * 0.5f, p.Y - 40f - (crit ? 6f : 0f));
+                if (crit)
+                {
+                    foreach (var o in CritOutline) _ui.Text(text, at + o, size, Rgb.Black, a * 0.85f);
+                    _ui.Text(text, at + new Vector2(1f, 0f), size, color, a);
+                }
+                _ui.Text(text, at, size, color, a);
             }
         // 정예·우두머리 이름
         foreach (var e in w.Enemies.Items)
@@ -1201,6 +1217,15 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     }
 
     /// <summary>열린 출구 문 위(벽 높이 위) 보상 아이콘 48px(<see cref="RewardIcons.Door"/>), 주인공이 300px 안이면 그 아래 이름·층(7.11).</summary>
+    /// <summary>포탈 보상 아이콘 가운데의 바닥 위 높이(px) — 포탈 그림(칸 128·origin 112) 꼭대기 바로 위.</summary>
+    private const float PortalIconLift = 132f;
+    /// <summary>치명 피해 숫자 크기·처음 튐(배율 +0.4 가 이 틱 동안 줄어듦)·검은 외곽 자리(2026-11-15).</summary>
+    private const float CritNumberSize = 24f, CritPop = 0.4f, CritPopTicks = 9f;
+    private static readonly Vector2[] CritOutline =
+        [new(-2f, 0f), new(3f, 0f), new(0f, -2f), new(0f, 2f), new(-1.5f, -1.5f), new(2.5f, -1.5f), new(-1.5f, 1.5f), new(2.5f, 1.5f)];
+    /// <summary>위쪽 HUD 띠(방 줄·방 상태) 아래 끝(가상 px) — 포탈 글자가 여기 걸리면 발밑에 쓴다.</summary>
+    private const float TopHudBand = 80f;
+
     private void DrawGateIcons(WorldFrame f, ArtServices art)
     {
         var w = f.World;
@@ -1211,23 +1236,42 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var center = Vector2.Zero;
             foreach (var c in gate.Cells) center += grid.Iso.CellCenter(c.X, c.Y);
             center /= gate.Cells.Count;
-            var top = center - new Vector2(0, grid.Iso.ColumnHeight + 24) - f.Camera;
+            // 아이콘 = 포탈 그림 바로 위(2026-11-15 — 둘레 문 → 포탈이라 기둥 높이 대신 포탈 높이 112 + 여유). 그 위 글자가 화면 위로 나가면 덩어리째 아래로 민다
+            var top = center - new Vector2(0, PortalIconLift) - f.Camera;
+            var label = GateSeals.Label(exit);
+            var desc = GateSeals.Desc(exit);
+            var textTop = top.Y - 22f - (desc is null ? 0f : 14f) - 15f;
+            // 위쪽 HUD 띠(방 줄·방 상태 — 가상 y 80 까지)와 겹치면 글자는 포탈 발밑으로, 아이콘은 화면 안으로
+            var textBelow = textTop < TopHudBand;
+            if (textBelow) top.Y = center.Y - f.Camera.Y + 30f;   // 아이콘도 발밑(글자는 그 아래)
             if (exit.Reward is { } reward)
             {
-                // 48px 칸에 비율대로 맞춤(v0.9 — 상인 문은 상인 그림 첫 프레임, 회복 문은 붉은 물약). 테 = 정예 방 붉게
+                // 32px 칸에 비율대로 맞춤(2026-11-15 "아이콘은 좀 더 작게" — 48 → 32. 상인 문은 상인 그림 첫 프레임, 회복 문은 붉은 물약). 테 = 정예 방 붉게
                 var frame = exit.NextKind == RoomKind.Elite ? new Rgb(220, 40, 40) : new Rgb(200, 170, 90);
-                _ui.Fill(new RectF(top.X - 26, top.Y - 26, top.X + 26, top.Y + 26), frame, 0.9f);
-                _ui.Fill(new RectF(top.X - 24, top.Y - 24, top.X + 24, top.Y + 24), new Rgb(24, 20, 18), 0.85f);
-                RewardIcons.Door(_ui, art, w.Defs, reward, new RectF(top.X - 23, top.Y - 23, top.X + 23, top.Y + 23));
+                _ui.Fill(new RectF(top.X - 18, top.Y - 18, top.X + 18, top.Y + 18), frame, 0.9f);
+                _ui.Fill(new RectF(top.X - 16, top.Y - 16, top.X + 16, top.Y + 16), new Rgb(24, 20, 18), 0.85f);
+                RewardIcons.Door(_ui, art, w.Defs, reward, new RectF(top.X - 15, top.Y - 15, top.X + 15, top.Y + 15));
             }
-            if (Vector2.Distance(f.HeroDraw, center) > 300f) continue;
-            var label = GateSeals.Label(exit);
-            var m = _ui.MeasureText(label, 13f);
-            _ui.Text(label, new Vector2(top.X - m.X * 0.5f, top.Y + 30), 13f, Rgb.White);
-            if (GateSeals.FloorLabel(exit) is { } floor)
+            // 포탈 위 이름 + 한 줄 설명(2026-11-15 "포탈 위에 보상을 대략적으로"): 아이콘 위에 늘 — 멀면(300px 넘게) 흐리게
+            var near = Vector2.Distance(f.HeroDraw, center) <= 300f;
+            var a = near ? 1f : 0.6f;
+            var y = textBelow ? top.Y + 22f : top.Y - 22f - (desc is null ? 0f : 14f) - 15f;
+            if (label.Length > 0)
+            {
+                var m = _ui.MeasureText(label, 13f);
+                _ui.Fill(new RectF(top.X - m.X * 0.5f - 4, y - 1, top.X + m.X * 0.5f + 4, y + 16 + (desc is null ? 0 : 14)), Rgb.Black, 0.45f * a);
+                _ui.Text(label, new Vector2(top.X - m.X * 0.5f, y), 13f, new Rgb(235, 215, 160), a);
+            }
+            if (desc is not null)
+            {
+                var dm = _ui.MeasureText(desc, 11f);
+                if (label.Length == 0) _ui.Fill(new RectF(top.X - dm.X * 0.5f - 4, y + 15, top.X + dm.X * 0.5f + 4, y + 30), Rgb.Black, 0.45f * a);
+                _ui.Text(desc, new Vector2(top.X - dm.X * 0.5f, y + 16f), 11f, new Rgb(210, 210, 210), a);
+            }
+            if (near && GateSeals.FloorLabel(exit) is { } floor)
             {
                 var fm = _ui.MeasureText(floor, 12f);
-                _ui.Text(floor, new Vector2(top.X - fm.X * 0.5f, top.Y + 48), 12f, new Rgb(200, 200, 200));
+                _ui.Text(floor, new Vector2(top.X - fm.X * 0.5f, top.Y + 22), 12f, new Rgb(200, 200, 200));
             }
         }
     }

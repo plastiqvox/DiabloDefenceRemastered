@@ -182,6 +182,11 @@ public sealed class Hud(AppServices app) : IWorldBound
     private int _beltFlashTick = int.MinValue / 2;
     private int _goldFlashTick = int.MinValue / 2;
     private int _lastGold;
+    /// <summary>패시브 칸이 늘어난 틱(우두머리 처치 보상 — 새 칸을 <see cref="SlotGainTicks"/> 동안 빛냄)·지난 칸 수.</summary>
+    private int _passiveGainTick = int.MinValue / 2;
+    private int _lastPassiveOpen;
+    /// <summary>새 패시브 칸 빛 길이(스테이지 틱, 2s).</summary>
+    public const int SlotGainTicks = 120;
 
     // ── 왼쪽 아래 배치(가상 px) ──────────────────────
     /// <summary>체력 구슬 자리(지름 72 — 기획 12.1 V12, 원본 88×88 을 줄임).</summary>
@@ -224,6 +229,8 @@ public sealed class Hud(AppServices app) : IWorldBound
         _beltFlashTick = int.MinValue / 2;
         _goldFlashTick = int.MinValue / 2;
         _lastGold = world.Hero.Gold;
+        _passiveGainTick = int.MinValue / 2;
+        _lastPassiveOpen = world.Hero.PassiveSlotsOpen;
     }
 
     /// <summary>물약을 마심(v0.9.1 <c>CueKind.PotionDrink</c> — v0.8 의 허리띠 저절로 마심을 바꿈. <c>PlayScene</c> 이 표시 이벤트를 소비할 때 알림). 그 신호의 스테이지 틱부터 번쩍임.</summary>
@@ -247,6 +254,8 @@ public sealed class Hud(AppServices app) : IWorldBound
         var gold = world.Hero.Gold;
         if (gold > _lastGold) _goldFlashTick = world.Tick;
         _lastGold = gold;
+        if (world.Hero.PassiveSlotsOpen > _lastPassiveOpen) _passiveGainTick = world.Tick;
+        _lastPassiveOpen = world.Hero.PassiveSlotsOpen;
         if (_warnedBossBars || world.BossBars.Count <= HudModel.MaxBossBars) return;
         _warnedBossBars = true;
         app.Log.Warn($"HUD 보스 막대 {world.BossBars.Count}줄 — 최대 {HudModel.MaxBossBars}줄만 그림(8.2)");
@@ -258,7 +267,7 @@ public sealed class Hud(AppServices app) : IWorldBound
         var m = HudModel.From(_world, run);
 
         // 2026-11-15 사용자 결정 "액티브 4, 패시브 4", "자동 무기 = 패시브 칸", "액티브로 쓰는 마법은 아래 배치":
-        // 아래 가운데 = 액티브 줄(키 주문, 키 Q W E R), 왼쪽 위 = 패시브 줄(자동 무기 → 패시브 순)
+        // 아래 가운데 = 액티브 줄(키 주문, 키 Q W E R), 그 바로 아래 = 패시브 줄(자동 무기 → 패시브 순 — "게임 화면에도 액티브 슬롯 아래에", 처음엔 왼쪽 위)
         var hero = _world.Hero;
         var activeCap = Math.Min(m.WeaponSlotsOpen, WeaponSlots.ActiveSlots);
         var k = 0;
@@ -277,18 +286,26 @@ public sealed class Hud(AppServices app) : IWorldBound
             Ui.Keycap(c, key, TargetKey, a);
             c.Text("대상 전환", new Vector2(key.X1 + 6, key.Center.Y - 8), Theme.SmallText, Theme.Text, a);
         }
+        var open = m.PassiveSlotsOpen;
         var p = 0;
-        for (var i = 0; i < WeaponSlots.SlotCount && p < m.PassiveSlotsOpen; i++)
-            if (hero.Weapons[i].Def is { Active: false }) DrawWeaponCell(c, PassiveBox(p++), hero, i, null);
-        for (var i = 0; i < PassiveSlots.SlotCount && p < m.PassiveSlotsOpen; i++)
+        for (var i = 0; i < WeaponSlots.SlotCount && p < open; i++)
+            if (hero.Weapons[i].Def is { Active: false }) DrawWeaponCell(c, PassiveBox(p++, open), hero, i, null);
+        for (var i = 0; i < PassiveSlots.SlotCount && p < open; i++)
         {
             var slot = hero.Passives[i];
             if (slot.IsEmpty) continue;
-            DrawSlot(c, PassiveBox(p++), slot.Def?.Icon, slot.Level, slot.Def?.MaxLevel ?? 0, false);
+            DrawSlot(c, PassiveBox(p++, open), slot.Def?.Icon, slot.Level, slot.Def?.MaxLevel ?? 0, false);
         }
-        for (; p < m.PassiveSlotsOpen; p++) DrawSlot(c, PassiveBox(p), null, 0, 0, false);
-        // 그 아래 장비 줄(v0.9 — 칸 여섯 20×20: 투구·갑옷·방패·지팡이·반지·반지, 마법은 파란 테, 빈 칸은 어두운 실루엣. 보기만)
-        DrawEquipmentRow(c, app, hero.Equipment, 8, 50, 20, 24);
+        for (; p < open; p++) DrawSlot(c, PassiveBox(p, open), null, 0, 0, false);
+        // 우두머리 처치로 늘어난 칸(마지막 칸)을 2초 금빛 테로 깜빡임
+        var gain = _world.Tick - _passiveGainTick;
+        if (open > 0 && gain is >= 0 and < SlotGainTicks && gain / 10 % 2 == 0)
+        {
+            var nb = PassiveBox(open - 1, open);
+            Ui.Outline(c, new RectF(nb.X0 - 2, nb.Y0 - 2, nb.X1 + 2, nb.Y1 + 2), Theme.Gold);
+        }
+        // 왼쪽 위 장비 줄(v0.9 — 칸 여섯 20×20: 투구·갑옷·방패·지팡이·반지·반지, 마법은 파란 테, 빈 칸은 어두운 실루엣. 보기만). 패시브 줄이 아래로 가서 위로 올림
+        DrawEquipmentRow(c, app, hero.Equipment, 8, 14, 20, 24);
 
         // 위 가운데 방 줄·방 상태
         var y = 12f;
@@ -527,16 +544,26 @@ public sealed class Hud(AppServices app) : IWorldBound
     /// <summary>액티브 칸 크기·간격(아래 가운데, 2026-11-15).</summary>
     public const float ActiveCell = 40f, ActiveGap = 6f;
 
-    /// <summary>액티브 줄 칸 <paramref name="k"/>(아래 가운데, 구슬·물약 칸과 같은 높이 끝).</summary>
+    /// <summary>패시브 칸 크기·간격(액티브 줄 아래 가운데, 2026-11-15).</summary>
+    public const float PassiveCell = 32f, PassiveGap = 4f;
+    /// <summary>액티브 줄 위 끝(구슬 위 끝과 같은 높이 — 아래에 패시브 줄)·패시브 줄 위 끝.</summary>
+    public const float ActiveTop = 446f, PassiveTop = 494f;
+
+    /// <summary>액티브 줄 칸 <paramref name="k"/>(아래 가운데, 구슬 위 끝과 같은 높이 — 그 아래 패시브 줄).</summary>
     public static RectF ActiveBox(int k, int count)
     {
         var total = count * ActiveCell + (count - 1) * ActiveGap;
         var x = Theme.Width / 2f - total / 2f + k * (ActiveCell + ActiveGap);
-        return new RectF(x, 476, x + ActiveCell, 476 + ActiveCell);
+        return new RectF(x, ActiveTop, x + ActiveCell, ActiveTop + ActiveCell);
     }
 
-    /// <summary>패시브 줄 칸 <paramref name="p"/>(왼쪽 위 — 자동 무기 → 패시브).</summary>
-    public static RectF PassiveBox(int p) => new(8 + p * 36, 14, 40 + p * 36, 46);
+    /// <summary>패시브 줄 칸 <paramref name="p"/>(열린 칸 <paramref name="count"/>개를 액티브 줄 아래 가운데에 — 자동 무기 → 패시브).</summary>
+    public static RectF PassiveBox(int p, int count)
+    {
+        var total = count * PassiveCell + Math.Max(0, count - 1) * PassiveGap;
+        var x = Theme.Width / 2f - total / 2f + p * (PassiveCell + PassiveGap);
+        return new RectF(x, PassiveTop, x + PassiveCell, PassiveTop + PassiveCell);
+    }
 
     /// <summary>
     /// 무기 칸 하나(무기 그릇 <paramref name="i"/>): 아이콘·레벨 + 쿨 덮개(키 주문·자동 모두 — 순간이동 칸처럼 12시부터 시계 방향으로 걷힘, 1초 넘게 남으면 가운데 남은 초).

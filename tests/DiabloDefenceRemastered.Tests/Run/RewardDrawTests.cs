@@ -177,4 +177,20 @@ public class RewardDrawTests
             Assert.Equal(room.RewardOrder.Select(r => r.Id), RewardDraw.Permute(act.Rewards.Weights, weights, room.RewardDraws).Select(r => r.Id));
         }
     }
+
+    /// <summary>2026-11-15 "보스방은 포탈 하나로만, 보상은 고정": 보스 앞 방은 출구 하나, 보상 = <c>rewards.boss_room</c>(체력·상인 보장과 상관없이).</summary>
+    [Fact]
+    public void BossFrontRoom_OneExit_FixedReward()
+    {
+        var a = Act();
+        var act = a with { Rewards = a.Rewards with { BossRoom = DefRef<RewardDef>.To(R(TestDefs.RewardChestId)) } };
+        for (ulong seed = 0; seed < 20; seed++)
+        {
+            var plan = RunPlanner.PlanAct(act, 1, seed, Rules);
+            var front = plan.Rooms.Count - 2;
+            Assert.Single(plan.Rooms[front].ExitGates);
+            var picked = Pick(act, plan, front, State(hp: 0.1f, potions: 0));
+            Assert.Equal([TestDefs.RewardChestId], picked.Select(r => r.Id));
+        }
+    }
 }

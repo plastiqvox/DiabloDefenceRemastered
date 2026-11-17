@@ -40,7 +40,7 @@ public sealed class HeroControlSystem : ISimSystem
         var crowd = world.Defs.Rules.Hero?.CrowdSlow;
         var slow = crowd is not null && hero.TouchingCount >= crowd.Touching ? crowd.Mul : 1f;
         if (hero.ChillTime > 0f && world.Defs.Rules.Hero?.Chill is { } chill) slow *= chill.MoveMul;   // 냉기 둔화(기획 9.3) — 붐빔 둔화와 곱
-        hero.MoveSpeed = HeroStats.MoveSpeed(hero) * slow;
+        hero.MoveSpeed = HeroStats.MoveSpeed(hero) * slow * Weapons.Procs.MoveMul(hero);   // 신속(2026-11-15)
         if (HeroBlink.Step(world))
         {
             // 시전 중: 시전 클립(무기가 다른 시전 클립을 틀고 있으면 그것), 도착 틱: 서기와 같은 규칙

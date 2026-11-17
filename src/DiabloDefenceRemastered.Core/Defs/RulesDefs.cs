@@ -70,6 +70,11 @@ public sealed record RoomRulesDef
     public required DefRef<RewardDef> FallbackReward { get; init; }
     /// <summary>계단에서 여는 칸 수(v0.8, 3.6 "계단 보상" — <c>RunSlots.OpenAt</c>).</summary>
     public required StairsRulesDef Stairs { get; init; }
+    /// <summary>
+    /// 우두머리 처치 보상(2026-11-15 사용자 결정 "패시브 칸은 마법서와 다르게 얻어야" → "보스 처치 보상"): 정예 방 중간 보스·마지막이 아닌 보스를 잡으면
+    /// 패시브 칸 + 이 값(상한 <c>PassiveSlots.SlotCount</c> 6). 액트가 하나라 계단 보상으로는 받을 일이 없어 방 안에서 준다(<c>RoomFlow</c>). 없으면 0.
+    /// </summary>
+    public int BossPassiveSlots { get; init; }
     /// <summary>자동 조작이 문 단계를 이 초 안에 못 끝내면 <c>DOOR_SKIP</c>(보상 단계면 <c>REWARD_STALL</c> 기록).</summary>
     public required float AutoplayDoorSkip { get; init; }
     /// <summary>문 보상 뽑기의 값(v0.9, 6.19 "회복 문"·기획 11.4 "뽑기"·11.7 — <c>RewardDraw</c>).</summary>

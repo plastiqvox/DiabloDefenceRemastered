@@ -65,6 +65,11 @@ public sealed record StageRewardsDef
     public IReadOnlyList<WeightEntry<RewardDef>> Weights { get; init; } = [];
     /// <summary>액트 첫 방(배열 자리 0)의 보상(액트 1 마법서·액트 2 보물 상자).</summary>
     public DefRef<RewardDef>? FirstRoom { get; init; }
+    /// <summary>
+    /// 보스방 보상(2026-11-15 사용자 결정 "보스방은 포탈 하나로만, 보상은 고정"): 다음 방이 보스방이면 그 방의 출구는 포탈 하나(<c>single_exit</c>)이고 보상은 이것.
+    /// 없으면 예전처럼 뽑기.
+    /// </summary>
+    public DefRef<RewardDef>? BossRoom { get; init; }
     /// <summary>보물 상자 금화 배율(액트 2 1.5).</summary>
     public float GoldScale { get; init; } = 1f;
 }

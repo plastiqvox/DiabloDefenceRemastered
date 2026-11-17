@@ -37,6 +37,7 @@ public static class StateHasher
         // 2026-11-15: 마나·잡은 대상·키 주문 시전
         h.F(hero.Mana); h.F(hero.ManaIdle); h.Int((int)hero.TargetId.Key); h.F(hero.SpellCast); h.Int(hero.SpellCastSlot);
         h.Int(hero.ManaPotions); h.Int(hero.RejuvPotions); h.Int(hero.ManaHeal.TicksLeft); h.F(hero.ManaHeal.Remaining);
+        h.Int(hero.ConquerorStacks); h.F(hero.Shield); h.F(hero.HasteTime); h.Int(hero.PendingProcs.Count);   // 발동 패시브(2026-11-15)
         foreach (var item in hero.Equipment)
         {
             h.Str(item?.BaseId);
@@ -69,6 +70,7 @@ public static class StateHasher
         {
             if (e.Removed) continue;
             h.Int(e.Id.Slot); h.Int(e.Id.Gen); h.Int(e.DefIndex); h.V2(e.Pos); h.F(e.Hp); h.Bool(e.Dead); h.Int((int)e.Life);
+            h.F(e.SlowTime); h.F(e.StunTime); h.Int(e.MarkStacks);   // CC·낙인(2026-11-15)
         }
         h.Int(world.Projectiles.LiveCount);
         foreach (var p in world.Projectiles.Items)

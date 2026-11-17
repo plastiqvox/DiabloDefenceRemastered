@@ -53,6 +53,13 @@ public static class Targetings
         return origin + Vector2.Normalize(f) * MathF.Max(radius, 1f);
     }
 
+    /// <summary>
+    /// 고정 대상(2026-11-15 사용자 결정 "대상 전환도 자동 공격 스킬도 따라가게"): 주인공이 잡은 적(<c>Hero.TargetId</c>)이 조준 가능하고
+    /// <paramref name="origin"/> 에서 <paramref name="radius"/> 안이면 그 적, 아니면 null.
+    /// </summary>
+    internal static Enemy? Locked(World world, Vector2 origin, float radius) =>
+        world.Enemies.Get(world.Hero.TargetId) is { IsTargetable: true } e && Vector2.DistanceSquared(e.Pos, origin) <= radius * radius ? e : null;
+
     /// <summary>반경 안 조준 가능한 적 밀집 인덱스(결정적 순서). 버퍼보다 많으면 버퍼만큼.</summary>
     internal static int Candidates(World world, Vector2 origin, float radius, out int[] buffer)
     {
@@ -67,10 +74,20 @@ internal sealed class NearestTargeting(float radius) : ITargeting
     public string Id => "nearest";
     public float Radius => radius;
 
-    /// <summary>가까운 순으로 서로 다른 적(적이 발 수보다 적으면 다시 처음부터, 기획 5.1). 같은 거리는 밀집 인덱스 순.</summary>
+    /// <summary>
+    /// 가까운 순으로 서로 다른 적(적이 발 수보다 적으면 다시 처음부터, 기획 5.1). 같은 거리는 밀집 인덱스 순.
+    /// 2026-11-15: 고정 대상(<see cref="Targetings.Locked"/>)이 반경 안이면 첫 발은 그 적, 나머지 발은 그 적을 뺀 가까운 순.
+    /// </summary>
     public AimResult Aim(World world, Vector2 origin, int shotIndex, out Vector2 point, out EntityId target)
     {
         var n = Targetings.Candidates(world, origin, radius, out var buf);
+        var locked = Targetings.Locked(world, origin, radius);
+        if (locked is not null && shotIndex == 0)
+        {
+            point = locked.Pos;
+            target = locked.Id;
+            return AimResult.Target;
+        }
         if (n == 0)
         {
             point = Targetings.FacingPoint(world, origin, radius);
@@ -78,10 +95,20 @@ internal sealed class NearestTargeting(float radius) : ITargeting
             return AimResult.Fallback;
         }
         var enemies = world.Enemies;
-        var want = shotIndex % n;
-        // want+1 번째로 가까운 적: 부분 선택 정렬(n 은 작다)
+        // 고정 대상이 있으면 후보에서 빼고 (발 − 1) 번째로
         Span<int> order = n <= 256 ? stackalloc int[n] : new int[n];
-        for (var i = 0; i < n; i++) order[i] = buf[i];
+        var m = 0;
+        for (var i = 0; i < n; i++)
+            if (locked is null || enemies[buf[i]].Id != locked.Id) order[m++] = buf[i];
+        if (m == 0)
+        {
+            point = locked!.Pos;
+            target = locked.Id;
+            return AimResult.Target;
+        }
+        n = m;
+        var want = (locked is null ? shotIndex : shotIndex - 1) % n;
+        // want+1 번째로 가까운 적: 부분 선택 정렬(n 은 작다)
         for (var i = 0; i <= want; i++)
         {
             var best = i;
@@ -107,6 +134,13 @@ internal sealed class RandomTargeting(float radius) : ITargeting
 
     public AimResult Aim(World world, Vector2 origin, int shotIndex, out Vector2 point, out EntityId target)
     {
+        // 2026-11-15: 첫 발은 고정 대상(반경 안이면) — 대상 전환을 자동 무기도 따라감
+        if (shotIndex == 0 && Targetings.Locked(world, origin, radius) is { } locked)
+        {
+            point = locked.Pos;
+            target = locked.Id;
+            return AimResult.Target;
+        }
         var n = Targetings.Candidates(world, origin, radius, out var buf);
         if (n == 0)
         {

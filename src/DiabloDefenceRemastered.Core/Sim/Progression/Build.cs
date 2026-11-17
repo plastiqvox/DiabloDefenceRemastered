@@ -294,12 +294,14 @@ internal static class Build
     private static IReadOnlyList<string> PassiveLines(World world, PassiveDef p, int from)
     {
         var labels = world.Defs.Rules.LevelUp?.StatLabels;
-        var lines = new List<string>(2);
+        var lines = new List<string>(3);
+        if (p.Desc is { Length: > 0 } desc) lines.Add(desc);   // 발동 조건(2026-11-15)
+        var max = lines.Count + 2;
         var entries = p.Levels is { } levels ? from >= 0 && from < levels.Count ? levels[from] : null : p.PerLevel;
         if (entries is null) return lines;
         foreach (var (key, v) in entries)
         {
-            if (lines.Count == 2) break;
+            if (lines.Count == max) break;
             var name = StatKeys.JsonName(key);
             if (labels is null || !labels.TryGetValue(name, out var label)) continue;
             lines.Add($"{label.Label} {Signed(v, label)}");

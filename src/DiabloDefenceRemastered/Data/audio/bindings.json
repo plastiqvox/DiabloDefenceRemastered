@@ -7,6 +7,7 @@
     "weapons": {
       "magic_missile": { "fire": "snd_cbolt" },
       "fireball":      { "fire": "snd_fbolt" },
+      "firebolt":      { "fire": "snd_fbolt" },   // 2026-11-16 — 원작 파이어볼트 소리(fbolt1)
       "arcane_orbit":  { "fire": "snd_holybolt" },
       // 새 주문(2026-11-15). 가디언은 세울 때 한 번(포탑 불 탄은 맞음 소리 fx_fire_explosion 만)
       "lightning":       { "fire": "snd_lightning" },

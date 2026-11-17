@@ -48,6 +48,14 @@ public static class RewardDraw
         var rr = rules.Rewards;
         var st = state;
 
+        // 보스방 보상 고정(2026-11-15 "보스방은 포탈 하나로만, 보상은 고정") — 뽑지 않음
+        if (next.Def.Kind == RoomKind.Boss && act.Rewards.BossRoom is { } boss)
+        {
+            var fixedRewards = new RewardDef[gates];
+            Array.Fill(fixedRewards, boss.Def);
+            return fixedRewards;
+        }
+
         // ① 가중 바꿈 → 줄 순서
         var entries = new List<WeightEntry<RewardDef>>();
         foreach (var w in act.Rewards.Weights)

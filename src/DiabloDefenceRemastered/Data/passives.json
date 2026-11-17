@@ -16,6 +16,30 @@
     // 거리 120 → 2칸 → 충전 5.1초 → 거리 144 → 시전 0.05초. 아이콘은 원작 순간이동 마법 아이콘
     { "id": "blink_mastery", "name": "순간이동 숙련", "icon": { "sprite": "icon_teleport" }, "max_level": 5,
       "levels": [ { "blink_distance": 24 }, { "blink_charges": 1 }, { "blink_recharge_pct": -0.15 }, { "blink_distance": 24 }, { "blink_cast": -0.10 } ] },
+    // 발동 패시브·CC(2026-11-15 사용자 결정 "롤 같은 패시브", "스택이 쌓이면 데미지가 올라간다던지", "슬로우나 스턴, CC기도"). 규칙(창·쿨·상한)은 Sim/Weapons/Procs.
+    // desc = 카드 첫 줄(조건), per_level = 수치. 아이콘 = 원작 마법 아이콘(Table/icons.json)
+    { "id": "spellblade", "name": "주문 칼날", "desc": "키 주문 뒤 2초 안 자동 무기 한 발 강화", "icon": { "sprite": "icon_spellblade" }, "max_level": 5,
+      "per_level": { "spellblade_pct": 0.40 } },
+    { "id": "conqueror", "name": "정복자", "desc": "맞힐 때마다 중첩(최대 10, 3초)", "icon": { "sprite": "icon_conqueror" }, "max_level": 5,
+      "per_level": { "conqueror_pct": 0.006 } },
+    { "id": "brand", "name": "낙인", "desc": "맞은 적에 중첩(최대 5, 4초) — 받는 피해 증가", "icon": { "sprite": "icon_brand" }, "max_level": 5,
+      "per_level": { "mark_pct": 0.01 } },
+    { "id": "electrocute", "name": "감전", "desc": "3초 안 서로 다른 무기 3개로 맞히면 번개(쿨 4초)", "icon": { "sprite": "icon_electrocute" }, "max_level": 5,
+      "per_level": { "electrocute_damage": 20 } },
+    { "id": "arcane_comet", "name": "비전 혜성", "desc": "키 주문이 맞으면 0.8초 뒤 혜성(쿨 6초)", "icon": { "sprite": "icon_comet" }, "max_level": 5,
+      "per_level": { "comet_damage": 25 } },
+    { "id": "mana_siphon", "name": "마나 흡수", "desc": "적을 처치하면 마나 회복", "icon": { "sprite": "icon_mana_siphon" }, "max_level": 5,
+      "per_level": { "mana_on_kill": 3 } },
+    { "id": "guardian_rune", "name": "수호자", "desc": "체력 30% 아래가 되면 보호막 3초(쿨 60초)", "icon": { "sprite": "icon_guardian_rune" }, "max_level": 5,
+      "per_level": { "guard_shield_pct": 0.06 } },
+    { "id": "phase_rush", "name": "신속", "desc": "서로 다른 키 주문 2개를 3초 안에 맞히면 2초 빨라짐", "icon": { "sprite": "icon_phase_rush" }, "max_level": 5,
+      "per_level": { "phase_rush_pct": 0.08 } },
+    { "id": "coup_de_grace", "name": "마무리 일격", "desc": "체력 40% 아래 적에게", "icon": { "sprite": "icon_coup_de_grace" }, "max_level": 5,
+      "per_level": { "execute_pct": 0.05 } },
+    { "id": "frost_touch", "name": "서리 손길", "desc": "자동 무기에 맞은 적 1.5초 둔화", "icon": { "sprite": "icon_frost_touch" }, "max_level": 5,
+      "per_level": { "frost_slow": 0.06 } },
+    { "id": "shock", "name": "충격", "desc": "키 주문에 맞은 적 기절(같은 적 2초 면역, 보스 면역)", "icon": { "sprite": "icon_shock" }, "max_level": 5,
+      "per_level": { "shock_stun": 0.1 } },
     // 직업 특성(6.16) — 레벨업·상자·--passives 후보에 안 나오고 직업 traits 로만 붙는다(슬롯 밖, 1레벨). MVP 는 HUD 에 아이콘을 그리지 않음
     { "id": "trait_arcane_affinity", "name": "마력 친화", "trait": true, "max_level": 1,
       "per_level": { "cooldown_pct": 0.05 }, "classes": ["sorcerer"] }

@@ -21,6 +21,7 @@ public sealed class LevelUpOverlay(GameFlow flow, World world, bool reward) : IS
     private LevelUpOffer _offer = null!;
     private long _openTick;
     private int _focus;
+    private MouseMotion _mouse;
     private bool _signaled;
     private bool _done;
     // 교체 단계(2026-11-15 사용자 결정 "꽉 차면 교체"): 고른 카드의 줄이 꽉 찼으면 그 줄의 칸 중 버릴 것을 고른다. −1 = 카드 고르는 중
@@ -57,6 +58,9 @@ public sealed class LevelUpOverlay(GameFlow flow, World world, bool reward) : IS
     {
         flow.Now = t;
         if (_done) return;
+        // 키보드 우선(2026-11-16): 마우스 올림은 마우스가 움직인 틱에만 포커스를 바꾼다 — 잠금 틱에도 자리를 기억
+        var mouse = flow.MouseVirtual(input);
+        var mouseMoved = _mouse.Moved(mouse);
         if (!_signaled && Age >= RiseTicks)
         {
             _signaled = true;
@@ -65,7 +69,7 @@ public sealed class LevelUpOverlay(GameFlow flow, World world, bool reward) : IS
         if (Age < LockTicks) return;
         if (Replacing)
         {
-            ReplaceTick(input);
+            ReplaceTick(input, mouse, mouseMoved);
             return;
         }
 
@@ -75,8 +79,8 @@ public sealed class LevelUpOverlay(GameFlow flow, World world, bool reward) : IS
             var before = _focus;
             if (input.IsPressed(UiButtons.Left) || input.IsPressed(UiButtons.Up)) _focus = (_focus + n - 1) % n;
             if (input.IsPressed(UiButtons.Right) || input.IsPressed(UiButtons.Down)) _focus = (_focus + 1) % n;
-            var hovered = flow.MouseVirtual(input) is { } m ? CardAt(m, n) : -1;
-            if (hovered >= 0) _focus = hovered;
+            var hovered = mouse is { } m ? CardAt(m, n) : -1;
+            if (hovered >= 0 && mouseMoved) _focus = hovered;
             if (_focus != before) flow.App.Audio?.PlayUi("menu_move");
 
             if (input.IsPressed(UiButtons.Choice1) && n >= 1) { Choose(0); return; }
@@ -118,14 +122,14 @@ public sealed class LevelUpOverlay(GameFlow flow, World world, bool reward) : IS
     }
 
     /// <summary>교체 단계 입력: 1~4·방향키+Enter·클릭 = 그 칸을 버리고 받기, Esc·X = 카드 고르기로 돌아감.</summary>
-    private void ReplaceTick(InputFrame input)
+    private void ReplaceTick(InputFrame input, Vector2? mouse, bool mouseMoved)
     {
         var n = _replace.Count;
         var before = _focus;
         if (input.IsPressed(UiButtons.Left) || input.IsPressed(UiButtons.Up)) _focus = (_focus + n - 1) % n;
         if (input.IsPressed(UiButtons.Right) || input.IsPressed(UiButtons.Down)) _focus = (_focus + 1) % n;
-        var hovered = flow.MouseVirtual(input) is { } m ? CardAt(m, n) : -1;
-        if (hovered >= 0) _focus = hovered;
+        var hovered = mouse is { } m ? CardAt(m, n) : -1;
+        if (hovered >= 0 && mouseMoved) _focus = hovered;
         if (_focus != before) flow.App.Audio?.PlayUi("menu_move");
         if (input.IsPressed(UiButtons.Cancel) || input.IsPressed(UiButtons.Skip))
         {

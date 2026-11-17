@@ -21,6 +21,7 @@ public sealed class WeaponsSystem : ISimSystem
         _target.Tick(world);
         var hero = world.Hero;
         if (hero.Dead || world.Outcome != RunOutcome.Running) return;
+        Procs.Tick(world);   // 발동 패시브 시간·예약 피해(2026-11-15) — 무기 단계 맨 앞, 같은 틱 DamageResolve 가 처리
         var state = world.Combat;
         if (state.StatsDirty) HeroStats.Recompute(world);
         RegenMana(world, hero);
@@ -136,6 +137,7 @@ public sealed class WeaponsSystem : ISimSystem
             slot.Cooldown = 0f;
             return;
         }
+        Procs.OnSpellCast(world);   // 주문 칼날 창
         Fired(world, hero, def);
     }
 

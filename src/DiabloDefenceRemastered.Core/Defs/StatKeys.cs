@@ -40,6 +40,29 @@ public enum StatKey : byte
     [JsonStringEnumMemberName("mana_regen")] ManaRegen,
     /// <summary>마나 실드(2026-11-15 패시브): 받는 피해 중 이 비율을 마나로 대신 받는다(마나가 남아 있는 만큼, 상한 0.8).</summary>
     [JsonStringEnumMemberName("mana_shield")] ManaShield,
+    // ── 발동 패시브·CC(2026-11-15 사용자 결정 "롤 같은 패시브", "스택이 쌓이면 데미지가 올라간다던지", "슬로우나 스턴, CC기") — 효과는 Sim/Weapons/Procs ──
+    /// <summary>주문 칼날: 키 주문을 쓴 뒤 2초 안의 다음 자동 무기 한 발 피해 × (1 + 값).</summary>
+    [JsonStringEnumMemberName("spellblade_pct")] SpellbladePct,
+    /// <summary>정복자: 맞힐 때마다 주인공 중첩(최대 10, 3초), 중첩당 피해 + 값.</summary>
+    [JsonStringEnumMemberName("conqueror_pct")] ConquerorPct,
+    /// <summary>낙인: 맞은 적 중첩(최대 5, 4초), 중첩당 그 적이 받는 피해 + 값.</summary>
+    [JsonStringEnumMemberName("mark_pct")] MarkPct,
+    /// <summary>감전: 같은 적을 3초 안에 서로 다른 무기 3개로 맞히면 번개 강타 피해(쿨 4초).</summary>
+    [JsonStringEnumMemberName("electrocute_damage")] ElectrocuteDamage,
+    /// <summary>비전 혜성: 키 주문이 맞으면 0.8초 뒤 그 자리 범위 피해(쿨 6초).</summary>
+    [JsonStringEnumMemberName("comet_damage")] CometDamage,
+    /// <summary>마나 흡수: 처치마다 마나 + 값.</summary>
+    [JsonStringEnumMemberName("mana_on_kill")] ManaOnKill,
+    /// <summary>수호자: 체력이 30% 아래가 되면 최대 체력 × 값 보호막 3초(쿨 60초).</summary>
+    [JsonStringEnumMemberName("guard_shield_pct")] GuardShieldPct,
+    /// <summary>신속: 서로 다른 키 주문 2개를 3초 안에 맞히면 2초간 이동 + 값.</summary>
+    [JsonStringEnumMemberName("phase_rush_pct")] PhaseRushPct,
+    /// <summary>마무리 일격: 체력 40% 아래 적에게 피해 + 값.</summary>
+    [JsonStringEnumMemberName("execute_pct")] ExecutePct,
+    /// <summary>서리 손길: 자동 무기에 맞은 적 1.5초 둔화(이동 × (1 − 값), 상한 0.6).</summary>
+    [JsonStringEnumMemberName("frost_slow")] FrostSlow,
+    /// <summary>충격: 키 주문에 맞은 적 기절(초, 같은 적은 2초 면역).</summary>
+    [JsonStringEnumMemberName("shock_stun")] ShockStun,
 }
 
 /// <summary>
@@ -78,7 +101,7 @@ public enum StatSources : byte
 
 public static class StatKeys
 {
-    public const int Count = 23;   // 2026-11-15 max_mana·mana_regen·mana_shield 더함
+    public const int Count = 34;   // 2026-11-15 max_mana·mana_regen·mana_shield, 발동 패시브·CC 11
     public const int EnemyCount = 6;
 
     private static readonly Dictionary<string, StatKey> HeroByName = BuildNames<StatKey>();

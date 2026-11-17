@@ -448,6 +448,8 @@ internal static class DataRules
                     RuleErr("rooms", ".stairs.weapon_slots", $"무기 칸 {lv.WeaponSlots} + {rooms.Stairs.WeaponSlots} × (액트 {acts} − 1) > {WeaponSlots.ActiveSlots}(13.5-23 ④)");
                 if (lv.PassiveSlots + rooms.Stairs.PassiveSlots * (acts - 1) > PassiveSlots.SlotCount)
                     RuleErr("rooms", ".stairs.passive_slots", $"패시브 칸 {lv.PassiveSlots} + {rooms.Stairs.PassiveSlots} × (액트 {acts} − 1) > {PassiveSlots.SlotCount}(13.5-23 ④)");
+                if (rooms.BossPassiveSlots < 0)
+                    RuleErr("rooms", ".boss_passive_slots", $"우두머리 처치 패시브 칸 {rooms.BossPassiveSlots} < 0");
             }
             if (defs.Rules.LevelUp is { Temper: { } temper } lu && !lu.Fillers.Any(f => f.Id == temper))
                 RuleErr("level_up", ".temper", $"temper '{temper}' 가 fillers 에 없다{IdSuggest.Hint(temper, lu.Fillers.Select(f => f.Id))}(13.5-23 ④)");

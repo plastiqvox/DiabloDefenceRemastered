@@ -161,6 +161,12 @@ public static class GateSeals
         };
     }
 
+    /// <summary>포탈 위 한 줄 설명(2026-11-15 — 보상 <c>desc</c>, 보스방은 <c>보상: 이름</c>(이름 줄이 보스 이름이라), 계단은 없음).</summary>
+    public static string? Desc(in RoomExit exit) =>
+        exit.Stairs ? null
+        : exit.NextKind == RoomKind.Boss ? exit.Reward?.Name is { Length: > 0 } n ? $"보상: {n}" : null
+        : exit.Reward?.Desc is { Length: > 0 } d ? d : null;
+
     /// <summary>층 문구(v0.8 — <c>NextFloor</c> 가 0 이 아니면 <c>▼ n층</c>).</summary>
     public static string? FloorLabel(in RoomExit exit) => exit.NextFloor != 0 ? $"▼ {exit.NextFloor}층" : null;
 

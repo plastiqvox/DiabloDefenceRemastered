@@ -55,6 +55,10 @@
         "move_pct": { "label": "이동", "format": "pct" }, "pickup_pct": { "label": "획득 반경", "format": "pct" },
         "regen": { "label": "초당 회복" }, "area_pct": { "label": "폭발·장판·구체 범위", "format": "pct" },
         "max_mana": { "label": "최대 마나" }, "mana_regen": { "label": "마나 회복" }, "mana_shield": { "label": "마나 실드", "format": "pct" },
+        "spellblade_pct": { "label": "강화 피해", "format": "pct" }, "conqueror_pct": { "label": "중첩당 피해", "format": "pct" }, "mark_pct": { "label": "중첩당 받는 피해", "format": "pct" },
+        "electrocute_damage": { "label": "번개 피해" }, "comet_damage": { "label": "혜성 피해" }, "mana_on_kill": { "label": "처치 시 마나" },
+        "guard_shield_pct": { "label": "보호막(최대 체력)", "format": "pct" }, "phase_rush_pct": { "label": "이동", "format": "pct" }, "execute_pct": { "label": "피해", "format": "pct" },
+        "frost_slow": { "label": "둔화", "format": "pct" }, "shock_stun": { "label": "기절", "unit": "s" },
         "crit_chance": { "label": "치명", "format": "pct" }, "armor": { "label": "방어" }, "knockback_taken_pct": { "label": "받는 넉백", "format": "pct" },
         "blink_charges": { "label": "순간이동 칸" }, "blink_cast": { "label": "순간이동 시전", "unit": "s" }, "blink_recharge_pct": { "label": "순간이동 충전", "format": "pct" },
         "blink_distance": { "label": "순간이동 거리" }

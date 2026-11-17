@@ -77,6 +77,7 @@ public sealed class ResultScene(GameFlow flow, ResultSummary summary) : IScene
         flow.App.Save.AddMetaShards(summary.Shards);   // 영구 재화(2026-11-15) — 죽어도 모은 만큼 남음
         flow.App.Audio?.PlayMusic("title");
         flow.Signal("result");
+        if (flow.App.Options.ExitOnResult) flow.Quit();   // --exit-on-result(밸런스 측정): RESULT 를 쓴 뒤 바로 끝
     }
 
     public void Exit() { }

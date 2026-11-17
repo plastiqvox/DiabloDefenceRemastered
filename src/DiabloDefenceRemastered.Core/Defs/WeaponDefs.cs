@@ -89,6 +89,8 @@ public sealed record PassiveDef : IDef
     public bool MetaLocked { get; init; }
     public required string Id { get; init; }
     public string Name { get; init; } = "";
+    /// <summary>카드 첫 줄 설명(2026-11-15 발동 패시브 — "적을 맞힐 때마다 중첩" 처럼 조건을 알려 줌). 없으면 수치 줄만.</summary>
+    public string? Desc { get; init; }
     public IconDef? Icon { get; init; }
     public int MaxLevel { get; init; }
     public IReadOnlyDictionary<StatKey, float> PerLevel { get; init; } = new Dictionary<StatKey, float>();

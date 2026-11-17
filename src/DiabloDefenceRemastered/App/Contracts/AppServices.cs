@@ -211,6 +211,8 @@ public sealed record AppOptions
     public string? Preview { get; init; }
     /// <summary>--meta none|half|max(2026-11-15 밸런스 측정) — 영구 해금 단계를 저장 대신 이 묶음으로.</summary>
     public string? MetaPreset { get; init; }
+    /// <summary>--exit-on-result: 결과 화면에서 RESULT 를 쓴 뒤 바로 끝낸다(밸런스 측정 — 2026-11-16, 그 전엔 읽기만 하고 쓰지 않아 다음 판을 계속 돌았다).</summary>
+    public bool ExitOnResult { get; init; }
     /// <summary>--debug-nav 층(grid / flow / astar / shapes / entries / tiles / sight, 빈 목록 = 끔, "all" = 전부).</summary>
     public IReadOnlyList<string> DebugNav { get; init; } = [];
     /// <summary>

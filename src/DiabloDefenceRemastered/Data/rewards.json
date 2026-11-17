@@ -4,19 +4,19 @@
 // 원작 그림을 못 가져온 실행은 그리기가 방 안 물체의 draw(exe PNG)로 되돌아간다(6.3). 상인 문은 icon 없이 상인 그림 첫 프레임(7.11).
 {
   "rewards": [
-    { "id": "reward_tome", "name": "마법서", "kind": "weapon_cards", "object": "obj_tome", "icon": { "sprite": "obj_book1", "frame": 2 },
+    { "id": "reward_tome", "name": "마법서", "desc": "스킬·패시브 카드 3장 중 1장", "kind": "weapon_cards", "object": "obj_tome", "icon": { "sprite": "obj_book1", "frame": 2 },
       "cards": { "owned_weapon": 100, "new_weapon": 100, "owned_passive": 70, "new_passive": 70 }, "skip": { "heal": 10 } },   // 2026-11-15: 레벨업이 능력치 카드라 패시브도 여기서
     // v0.9.1 V8: 상자에 닿으면 열리고 책(pk_book)이 떨어짐 → 책에 닿으면 꾸러미(무기 +1·물약 1·금화). 물약 1 = 기획 11.4 v0.9.1
-    { "id": "reward_chest", "name": "보물 상자", "kind": "weapon_bundle", "object": "obj_chest", "icon": { "sprite": "obj_chest1", "frame": 1 }, "drop": "pk_book",
+    { "id": "reward_chest", "name": "보물 상자", "desc": "무기 +1레벨 · 물약 · 금화", "kind": "weapon_bundle", "object": "obj_chest", "icon": { "sprite": "obj_chest1", "frame": 1 }, "drop": "pk_book",
       "bundle": { "weapon_levels": 1, "potions": 1, "rejuv_chance": 0.1, "gold": [30, 60] } },   // 2026-11-15: 물약 = 체력·마나 중 적게 가진 쪽, 10% 회복 물약
     // v0.9 V1: 그 문을 지나 다음 방에 들어오는 첫 틱에 회복(방 안 물체 없음 — 양은 rules.rooms.rewards.heal_amount, v0.9.4). 문 위 아이콘 = 붉은 물약(7.11)
-    { "id": "reward_potion", "name": "회복", "kind": "heal_next_room", "icon": { "sprite": "item_fbttlebr", "frame": 16 } },
+    { "id": "reward_potion", "name": "회복", "desc": "다음 방에서 체력 50% 회복", "kind": "heal_next_room", "icon": { "sprite": "item_fbttlebr", "frame": 16 } },
     // v0.9 V3·V5·V11: 정리 뒤 보상 자리에 상인이 선다(상인 창 — 6.19). 문 위 그림은 상인 그림 한 프레임(가져오기 전 코드 그림)
-    { "id": "reward_smith",  "name": "그리스월드 — 방어구",   "kind": "merchant", "merchant": "smith" },
-    { "id": "reward_witch",  "name": "아드리아 — 지팡이·반지", "kind": "merchant", "merchant": "witch" },
-    { "id": "reward_healer", "name": "페핀 — 물약",           "kind": "merchant", "merchant": "healer" },
+    { "id": "reward_smith",  "name": "그리스월드", "desc": "상점 — 투구·갑옷·방패", "kind": "merchant", "merchant": "smith" },
+    { "id": "reward_witch",  "name": "아드리아", "desc": "상점 — 지팡이·반지", "kind": "merchant", "merchant": "witch" },
+    { "id": "reward_healer", "name": "페핀", "desc": "상점 — 물약 칸·빠른 물약·채우기", "kind": "merchant", "merchant": "healer" },
     // 영구 재화(2026-11-15 사용자 결정 "로그라이트 — 영구 재화를 방 보상 선택지로"): 양 = (base + per_room × 방 자리) × 정예 1.5·보스 2. 죽어도 남음(rules/meta.json 에서 씀)
-    { "id": "reward_shards", "name": "영혼의 파편", "kind": "meta_shards", "object": "obj_shards", "icon": { "sprite": "IncMana", "tint": [200, 160, 255] },
+    { "id": "reward_shards", "name": "영혼의 파편", "desc": "영구 재화 — 죽어도 남음", "kind": "meta_shards", "object": "obj_shards", "icon": { "sprite": "IncMana", "tint": [200, 160, 255] },
       "shards": { "base": 10, "per_room": 3, "elite_mul": 1.5, "boss_mul": 2 } }
   ]
 }

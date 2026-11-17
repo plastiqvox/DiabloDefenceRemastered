@@ -23,7 +23,8 @@ public sealed class Navigator(World world, NavWorld nav)
         ref var s = ref e.Nav;
         var intent = e.Intent;
         var speed = e.MoveSpeed * intent.SpeedMul;
-        if (e.Life == LifeState.Stunned || speed <= 0f || intent.Kind == MoveKind.Hold)
+        if (e.SlowTime > 0f) speed *= 1f - e.SlowPct;   // 둔화(2026-11-15 CC — Weapons.Procs)
+        if (e.Life == LifeState.Stunned || e.Stunned || speed <= 0f || intent.Kind == MoveKind.Hold)
         {
             s.StuckTime = 0f;
             return Vector2.Zero;

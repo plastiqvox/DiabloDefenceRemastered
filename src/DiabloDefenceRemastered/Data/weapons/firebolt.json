@@ -1,0 +1,22 @@
+// 파이어볼트 — 자동 발사(2026-11-16 사용자 요청 "파이어볼트는 없나? 파이어볼 말고"). 원작 기본 화염 주문: 가까운 적에게 빠른 불 탄 하나(패턴 fan — 발이 늘면 좁게 갈라짐).
+// 매직 미사일(유도·여러 발)과 달리 곧게 빠르고 한 발이 셈. 초당(다 맞으면) Lv1 11·Lv8 86(매직 미사일 8·103). 그림 fireba 작게, 아이콘 = 원작 파이어볼트(spelicon 1).
+{
+  "weapons": [
+    { "id": "firebolt", "name": "파이어볼트", "icon": { "sprite": "icon_firebolt" }, "cast_clip": "cast_fire",
+      "pattern": "fan", "targeting": { "type": "nearest", "radius": 400 }, "projectile": "pj_firebolt",
+      "max_level": 8,
+      "base": { "speed": 520, "range": 420, "knockback": 15 },
+      "levels": {
+        "damage":   [12, 14, 16, 18, 20, 23, 26, 30],
+        "cooldown": [1.1, 1.0, 1.0, 0.9, 0.9, 0.8, 0.75, 0.7],
+        "count":    [1, 1, 1, 1, 2, 2, 2, 2],
+        "pierce":   [1, 1, 1, 1, 1, 1, 2, 2],
+        "spread":   [12, 12, 12, 12, 12, 12, 12, 12] } }
+  ],
+  "projectiles": [
+    { "id": "pj_firebolt", "sprite": "fireba", "scale": 0.5, "blend": "alpha",
+      "radius": 6, "turn_rate": 0, "range": 420, "blocked_by_obstacles": true, "pierce": 1,
+      "hit_effect": "fx_spark",
+      "light": { "color": [255, 150, 60], "radius": 100, "intensity": 0.7, "height": 35 } }
+  ]
+}

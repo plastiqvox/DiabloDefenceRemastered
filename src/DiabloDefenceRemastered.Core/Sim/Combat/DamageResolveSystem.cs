@@ -44,7 +44,8 @@ public sealed class DamageResolveSystem : ISimSystem
             var crit = r.CritChance > 0f && world.Rng.Weapon.Chance(r.CritChance);
             // 버프 방어(우두머리 저항의 오라 armor — 2026-11-14)는 맞는 순간 더한다
             var armor = world.Defs.Buffs.Count == 0 ? e.Armor : e.Armor + e.Buffs.Sum(EnemyStatKey.Armor, world.Defs.Buffs);
-            var applied = DamageMath.HeroToEnemy(r.Amount, r.DamagePct, crit, DamageMath.Round(armor));
+            // 발동 패시브 배율(2026-11-15 — 마무리 일격·정복자·낙인·주문 칼날, Procs)
+            var applied = DamageMath.HeroToEnemy(r.Amount * Weapons.Procs.DamageMul(world, e, r), r.DamagePct, crit, DamageMath.Round(armor));
             e.Hp -= applied;
             e.HitFlashTime = HitFlash;
             e.LastHurtTick = world.Tick;
@@ -52,12 +53,14 @@ public sealed class DamageResolveSystem : ISimSystem
             world.Presentation.Damage(new DamageNumber(world.Tick, e.Id, e.Pos, applied, crit, false));
             world.Presentation.Cue(new CueEvent(world.Tick, CueKind.EnemyHit, e.Pos, e.Def, e.Id));
             if (r.WeaponSlot >= 0 && r.WeaponSlot < world.RunStats.DamageByWeapon.Length) world.RunStats.DamageByWeapon[r.WeaponSlot] += applied;
+            Weapons.Procs.OnHit(world, e, r);   // 중첩·CC·감전·혜성·신속(2026-11-15)
             if (e.Hp <= 0f)
             {
                 e.Hp = 0f;
                 e.Dead = true;
                 e.KillCause = KillCause.Damage;
                 e.KilledBy = r.Attacker;
+                if (r.From == Faction.Hero) Weapons.Procs.OnKill(world);   // 마나 흡수
             }
         }
         if (r.KnockbackDist > 0f && dir != Vector2.Zero && (e.Immunities & Immunity.Knockback) == 0)
@@ -94,6 +97,7 @@ public sealed class DamageResolveSystem : ISimSystem
                     hero.ManaIdle = 0f;
                 }
             }
+            applied = Weapons.Procs.AbsorbShield(hero, applied);   // 수호자 보호막(2026-11-15)
             hero.Hp -= applied;
             hero.InvulnTime = world.Defs.Rules.Hero?.InvulnAfterHit ?? 0.25f;
             hero.HitFlashTime = HitFlash;
@@ -105,6 +109,7 @@ public sealed class DamageResolveSystem : ISimSystem
             world.Presentation.Damage(new DamageNumber(world.Tick, EntityId.Hero, hero.Pos, applied, false, true));
             world.Presentation.Cue(new CueEvent(world.Tick, CueKind.HeroHurt, hero.Pos, null));
             if (bodyHit) CountHiddenHit(world, r.Attacker);
+            Weapons.Procs.OnHeroHurt(world);   // 수호자: 30% 아래로 내려오면 보호막
             // 죽음 거부(2026-11-15 영구 해금): 하나 쓰고 최대 체력의 DefianceHeal 로 되살아나 잠시 무적
             if (hero.Hp <= 0f && world.RunStats.DeathDefiance > 0)
             {

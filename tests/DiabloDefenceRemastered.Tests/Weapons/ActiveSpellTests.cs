@@ -143,4 +143,26 @@ public class ActiveSpellTests
         Assert.True(Shots(w) <= before);
         Assert.True(w.Hero.Mana <= mana + 50f * 0.5f + 1e-3f);         // 돌려받지 않음(대기 0.6초 뒤 회복만)
     }
+
+    /// <summary>2026-11-15 "대상 전환도 자동 공격 스킬도 따라가게": nearest·random 조준은 고정 대상이 반경 안이면 첫 발을 그 적에게, nearest 의 다음 발은 그 적을 뺀 가까운 순.</summary>
+    [Fact]
+    public void AutoTargeting_FollowsLockedTarget()
+    {
+        var t = World();
+        var w = t.World;
+        var near = t.AddEnemy(w.Hero.Pos + new Vector2(100f, 0f));
+        var far = t.AddEnemy(w.Hero.Pos + new Vector2(300f, 0f));
+        w.Hero.TargetId = far.Id;
+        var nearest = Targetings.Create("nearest", 450f);
+        Assert.Equal(AimResult.Target, nearest.Aim(w, w.Hero.Pos, 0, out _, out var t0));
+        Assert.Equal(far.Id, t0);
+        nearest.Aim(w, w.Hero.Pos, 1, out _, out var t1);
+        Assert.Equal(near.Id, t1);
+        Targetings.Create("random_in_radius", 450f).Aim(w, w.Hero.Pos, 0, out _, out var r0);
+        Assert.Equal(far.Id, r0);
+
+        // 고정 대상이 반경 밖이면 예전처럼 가장 가까운 적
+        Targetings.Create("nearest", 200f).Aim(w, w.Hero.Pos, 0, out _, out var short0);
+        Assert.Equal(near.Id, short0);
+    }
 }

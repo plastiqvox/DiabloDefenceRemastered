@@ -137,6 +137,7 @@ public static class Boot
         AutoplayVisit = o.AutoplayVisit,
         Preview = o.Preview,
         MetaPreset = o.Meta,
+        ExitOnResult = o.ExitOnResult,
         DebugNav = o.DebugNav,
         Reveal = o.Reveal,
         TimeScale = o.TimeScale,

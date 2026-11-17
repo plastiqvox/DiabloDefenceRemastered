@@ -4,7 +4,7 @@
     { "id": "nova", "meta_locked": true, "name": "노바", "icon": { "sprite": "icon_nova" }, "cast_clip": "cast_lightning", "active": true, "mana_cost": 30, "cast_time": 0.5,
       "pattern": "fan", "targeting": { "type": "facing", "radius": 100 }, "projectile": "pj_nova",
       "max_level": 8,
-      "base": { "speed": 340, "range": 280, "knockback": 30 },
+      "base": { "speed": 340, "range": 280, "knockback": 30, "slow_pct": 0.4, "slow_time": 2 },   // 둔화 40% 2초(2026-11-15 CC)
       "levels": {
         "damage":   [55, 62, 70, 78, 90, 98, 112, 130],
         "cooldown": [6, 6, 5.6, 5.6, 5.2, 5.2, 4.8, 4.4],
