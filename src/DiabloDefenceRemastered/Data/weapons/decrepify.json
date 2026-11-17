@@ -1,0 +1,14 @@
+// 디크레피파이 — 키 주문 저주, 서클 4(2026-11-18 네크로맨서). 잡은 대상 자리 반경 안 적 모두에게 duration 초(패턴 curse — 한 번에 하나, 새 저주가 덮음). 둔화 40% + 받는 피해 +15% + 주는 피해 −20%.
+// 머리 위 그림 디아2 overlays(CurseDecrepifyEffect), 아이콘 = 원작 spelicon 의 안 쓰던 칸.
+{
+  "weapons": [
+    { "id": "decrepify", "circle": 4, "element": "magic", "name": "디크레피파이", "icon": { "sprite": "icon_decrepify" }, "cast_clip": "cast_magic", "active": true, "mana_cost": 30, "cast_time": 0.5,
+      "pattern": "curse", "targeting": { "type": "locked", "radius": 480 }, "effect": "fx_curse_decrepify",
+      "max_level": 8,
+      "base": { "slow_pct": 0.4, "amp_pct": 0.15, "weaken_pct": 0.2 },
+      "levels": {
+        "radius":   [60, 65, 70, 75, 80, 85, 90, 100],
+        "duration": [6, 6.5, 7, 7.5, 8, 8.5, 9, 10],
+        "cooldown": [6, 6, 5.5, 5.5, 5, 5, 4.5, 4] } }
+  ]
+}

@@ -29,7 +29,12 @@
       // 네크로맨서 뼈 주문(2026-11-18) — 티스 전용 소리는 표에 없어 본 스피어 소리
       "teeth":           { "fire": "snd_d2_bonespear" },
       "bone_spear":      { "fire": "snd_d2_bonespear" },
-      "bone_spirit":     { "fire": "snd_d2_bonespirit" }
+      "bone_spirit":     { "fire": "snd_d2_bonespirit" },
+      // 네크로맨서 저주(2026-11-18) — 로워 레지스트 전용 소리는 표에 없어 저주 시전 소리
+      "weaken":          { "fire": "snd_d2_weaken" },
+      "amplify_damage":  { "fire": "snd_d2_amplify" },
+      "lower_resist":    { "fire": "snd_d2_cursecast" },
+      "decrepify":       { "fire": "snd_d2_decrepify" }
     },
     "projectiles": {
       "pj_enemy_arrow": { "fire": "snd_bfire" },

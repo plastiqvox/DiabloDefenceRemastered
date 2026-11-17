@@ -435,6 +435,13 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         else if (e.SlowTime > 0f) _glows.Add(new GlowDraw(tex, src, dest, SlowTint, (0.2f + 0.5f * e.SlowPct) * fogA));
         if (e.BurnTime > 0f && e.HitFlashTime <= 0f)
             _glows.Add(new GlowDraw(tex, src, dest, BurnTint, (0.3f + 0.15f * MathF.Sin(f.StageTick * 0.9f + e.Id.Slot)) * fogA));
+        // 저주(2026-11-18 네크로맨서): 머리 위 디아2 저주 그림(원점이 발 — 그림이 머리 위에 그려져 있다), 끝나기 1초 전부터 흐려짐
+        if (e.CurseTime > 0f && e.CurseFx is { } curse)
+        {
+            var start = _glows.Count;
+            CollectEffect(curse, (f.StageTick - e.CurseTick) * World.Dt, draw, curse.Scale ?? 1f, curse.Tint, Vector2.Zero, 0, _glows);
+            for (var i = start; i < _glows.Count; i++) _glows[i] = _glows[i] with { Alpha = _glows[i].Alpha * MathF.Min(1f, e.CurseTime) * fogA };
+        }
         if (e.Visual.FlashAlpha > 0f) _glows.Add(new GlowDraw(tex, src, dest, e.Visual.FlashColor, e.Visual.FlashAlpha * fogA));
     }
 

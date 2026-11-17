@@ -46,7 +46,16 @@
     { "id": "d2_bonespear",         "source": "atlas", "file": "d2/missiles/bonespear.png",         "frame": [80, 57],   "directions": 16, "frames": 6,  "origin": [40, 28] },
     { "id": "d2_bonespirit",        "source": "atlas", "file": "d2/missiles/bonespirit.png",        "frame": [141, 132], "directions": 8,  "frames": 8,  "origin": [71, 66] },
     { "id": "d2_bonespiritexplode", "source": "atlas", "file": "d2/missiles/bonespiritexplode.png", "frame": [128, 113], "directions": 1,  "frames": 13, "origin": [62, 100] },
+    // 네크로맨서 저주(2026-11-18) — 머리 위 그림, 원점 = 디아2 발 자리
+    { "id": "d2_curseamplify",   "source": "atlas", "file": "d2/overlays/curseamplify.png",   "frame": [71, 121], "directions": 1, "frames": 24, "origin": [27, 120] },
+    { "id": "d2_curseweaken",    "source": "atlas", "file": "d2/overlays/curseweaken.png",    "frame": [64, 122], "directions": 1, "frames": 24, "origin": [35, 121] },
+    { "id": "d2_cursedecrepify", "source": "atlas", "file": "d2/overlays/cursedecrepify.png", "frame": [84, 120], "directions": 1, "frames": 24, "origin": [35, 119] },
+    { "id": "d2_curselowerres",  "source": "atlas", "file": "d2/overlays/curselowerres.png",  "frame": [81, 134], "directions": 1, "frames": 29, "origin": [40, 133] },
     { "id": "icon_bone_spirit",     "source": "grid",  "file": "d1/icons/bone_spirit.png", "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
+    { "id": "icon_weaken",          "source": "grid",  "file": "d1/icons/weaken.png",         "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
+    { "id": "icon_amplify_damage",  "source": "grid",  "file": "d1/icons/amplify_damage.png", "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
+    { "id": "icon_decrepify",       "source": "grid",  "file": "d1/icons/decrepify.png",      "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
+    { "id": "icon_lower_resist",    "source": "grid",  "file": "d1/icons/lower_resist.png",   "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
 
     { "id": "icon_magic_missile", "source": "grid", "file": "d1/icons/magic_missile.png", "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
     { "id": "icon_fireball",      "source": "grid", "file": "d1/icons/fireball.png",      "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },

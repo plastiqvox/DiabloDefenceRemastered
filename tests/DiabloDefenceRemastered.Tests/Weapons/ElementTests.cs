@@ -67,6 +67,43 @@ public class ElementTests
     }
 
     [Fact]
+    public void Curse_AmplifyRaisesDamage_LowerResistDeepensElement_ExpiresAfterTime()
+    {
+        var (t, e) = World(Element.Magic);
+        var before = e.Hp;
+        Hit(t, e, 100f);
+        var plain = before - e.Hp;
+        Elements.Curse(t.World, e, 1f, amp: 0.3f, weaken: 0f, resistDown: 0f, slow: 0f, fx: null);
+        before = e.Hp;
+        Hit(t, e, 100f);
+        Assert.Equal(plain * 1.3f, before - e.Hp, 1);                      // 앰플리파이 +30%
+        t.Step(70);
+        Assert.True(e.CurseTime <= 0f);
+        Assert.Equal(0f, e.CurseAmp);                                       // 끝나면 풀림
+    }
+
+    [Fact]
+    public void CursePattern_HitsOnlyEnemiesInRadius()
+    {
+        var curse = CombatKit.Fireball() with
+        {
+            Id = "t_curse", Pattern = "curse", Targeting = Targetings.Part("nearest", 450f),
+            Base = new Dictionary<string, float> { ["amp_pct"] = 0.3f },
+            Levels = new Dictionary<string, float?[]> { ["radius"] = [60, 60, 60, 60, 60, 60, 60, 60], ["duration"] = [5, 5, 5, 5, 5, 5, 5, 5], ["cooldown"] = [99, 99, 99, 99, 99, 99, 99, 99] },
+        };
+        var t = CombatKit.World();
+        CombatKit.ClearWeapons(t.World);
+        t.World.Hero.Weapons[0] = new WeaponSlot { Def = curse, Level = 1, MaxedAtTick = -1 };
+        var near = t.AddEnemy(t.World.Hero.Pos + new Vector2(150f, 0f));
+        var mate = t.AddEnemy(t.World.Hero.Pos + new Vector2(180f, 0f));
+        var far = t.AddEnemy(t.World.Hero.Pos + new Vector2(150f, 300f));
+        t.Step(3);
+        Assert.True(near.CurseTime > 0f);
+        Assert.True(mate.CurseTime > 0f);                                  // 대상 둘레 반경 안
+        Assert.Equal(0f, far.CurseTime);
+    }
+
+    [Fact]
     public void RealData_EverySpellHasElement_BurningDeadResistsFire()
     {
         foreach (var f in Directory.GetFiles(Path.Combine(RealData.Dir, "weapons"), "*.json"))

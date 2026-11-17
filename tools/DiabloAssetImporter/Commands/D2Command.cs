@@ -49,8 +49,18 @@ internal static class D2Command
             var dirs = Dcc.Decode(Read((string)entry["dcc"]!));
             var gx = dirs.Min(d => d.BoxX);
             var gy = dirs.Min(d => d.BoxY);
-            var gw = dirs.Max(d => d.BoxX + d.Width) - gx;
-            var gh = dirs.Max(d => d.BoxY + d.Height) - gy;
+            var right = dirs.Max(d => d.BoxX + d.Width);
+            var bottom = dirs.Max(d => d.BoxY + d.Height);
+            // pad_to_origin(2026-11-18 — 저주 그림처럼 발에서 멀리 떠 있는 그림): 칸을 디아2 땅 자리(0, 0)까지 늘려 원점이 칸 안에 들게(그림 정의 검사)
+            if (entry["pad_to_origin"] is not null && (bool)entry["pad_to_origin"]!)
+            {
+                gx = Math.Min(gx, 0);
+                gy = Math.Min(gy, 0);
+                right = Math.Max(right, 1);
+                bottom = Math.Max(bottom, 1);
+            }
+            var gw = right - gx;
+            var gh = bottom - gy;
             var map = dirs.Count switch { 32 => Map32, 16 => Map16, 8 => Map8, _ => [.. Enumerable.Range(0, dirs.Count)] };
             var frames = dirs[0].Frames.Count;
             var images = new List<IndexedImage>(dirs.Count * frames);

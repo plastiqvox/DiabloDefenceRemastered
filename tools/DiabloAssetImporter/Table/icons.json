@@ -43,6 +43,11 @@
     { "out": "d1/icons/stone_curse", "cel": "ctrlpan\\spelicon.cel", "width": 56, "layers": [ { "frame": 8 } ] },
     { "out": "d1/icons/blood_star", "cel": "ctrlpan\\spelicon.cel", "width": 56, "layers": [ { "frame": 36 } ] },
     // 네크로맨서 뼈 주문(2026-11-18): 본 스피릿 = 원작 본 스피릿 아이콘 30
-    { "out": "d1/icons/bone_spirit", "cel": "ctrlpan\\spelicon.cel", "width": 56, "layers": [ { "frame": 30 } ] }
+    { "out": "d1/icons/bone_spirit", "cel": "ctrlpan\\spelicon.cel", "width": 56, "layers": [ { "frame": 30 } ] },
+    // 네크로맨서 저주(2026-11-18 — 안 쓰던 칸, 붉은 저주 느낌): 위큰 32(붉은 고리)·앰플리파이 31(붉은 해골 얼굴)·디크레피파이 33(붉은 손)·로워 레지스트 9(눈)
+    { "out": "d1/icons/weaken", "cel": "ctrlpan\\spelicon.cel", "width": 56, "layers": [ { "frame": 32 } ] },
+    { "out": "d1/icons/amplify_damage", "cel": "ctrlpan\\spelicon.cel", "width": 56, "layers": [ { "frame": 31 } ] },
+    { "out": "d1/icons/decrepify", "cel": "ctrlpan\\spelicon.cel", "width": 56, "layers": [ { "frame": 33 } ] },
+    { "out": "d1/icons/lower_resist", "cel": "ctrlpan\\spelicon.cel", "width": 56, "layers": [ { "frame": 9 } ] }
   ]
 }

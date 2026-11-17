@@ -18,7 +18,12 @@
     { "out": "d2/missiles/teethexplode",      "dcc": "data\\global\\missiles\\teethexplode.dcc" },
     { "out": "d2/missiles/bonespear",         "dcc": "data\\global\\missiles\\BoneSpear.dcc" },
     { "out": "d2/missiles/bonespirit",        "dcc": "data\\global\\missiles\\BoneSpirit.dcc" },
-    { "out": "d2/missiles/bonespiritexplode", "dcc": "data\\global\\missiles\\BoneSpiritExplode.dcc" }
+    { "out": "d2/missiles/bonespiritexplode", "dcc": "data\\global\\missiles\\BoneSpiritExplode.dcc" },
+    // 네크로맨서 저주(2026-11-18): 머리 위 저주 그림(원본 overlay.txt 의 Filename — data\global\overlays)
+    { "out": "d2/overlays/curseamplify",   "dcc": "data\\global\\overlays\\CurseAmplifyDamageEffect.dcc", "pad_to_origin": true },
+    { "out": "d2/overlays/curseweaken",    "dcc": "data\\global\\overlays\\CurseWeakenEffect.dcc",        "pad_to_origin": true },
+    { "out": "d2/overlays/cursedecrepify", "dcc": "data\\global\\overlays\\CurseDecrepifyEffect.dcc",     "pad_to_origin": true },
+    { "out": "d2/overlays/curselowerres",  "dcc": "data\\global\\overlays\\CurseLowerResistEffect.dcc",   "pad_to_origin": true }
   ],
   // 소리(d2sfx.mpq — 이름은 원본 data\global\excel\sounds.txt 의 FileName). 프로즌 오브 전용 소리는 표에 없어 얼음 화살(icebolt1)
   "sounds": [
@@ -27,6 +32,10 @@
     { "out": "d2/sound/meteorimpact.wav",  "path": "data\\global\\sfx\\skill\\sorceress\\meteorimpact.wav" },
     { "out": "d2/sound/hammerlaunch1.wav", "path": "data\\global\\sfx\\skill\\paladin\\hammerlaunch1.wav" },
     { "out": "d2/sound/bonespear1.wav",    "path": "data\\global\\sfx\\skill\\necromancer\\bonespear1.wav" },
-    { "out": "d2/sound/bonespirit1.wav",   "path": "data\\global\\sfx\\skill\\necromancer\\bonespirit1.wav" }
+    { "out": "d2/sound/bonespirit1.wav",   "path": "data\\global\\sfx\\skill\\necromancer\\bonespirit1.wav" },
+    { "out": "d2/sound/amplifydamage.wav", "path": "data\\global\\sfx\\skill\\necromancer\\amplifydamage.wav" },
+    { "out": "d2/sound/weaken.wav",        "path": "data\\global\\sfx\\skill\\necromancer\\weaken.wav" },
+    { "out": "d2/sound/decrepify.wav",     "path": "data\\global\\sfx\\skill\\necromancer\\decrepify.wav" },
+    { "out": "d2/sound/cursecast.wav",     "path": "data\\global\\sfx\\skill\\necromancer\\cursecast.wav" }
   ]
 }

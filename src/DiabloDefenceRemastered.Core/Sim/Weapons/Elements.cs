@@ -30,8 +30,11 @@ public static class Elements
     public static float DamageMul(World w, Enemy e, in DamageRequest r, Element el)
     {
         if (r.From != Faction.Hero) return 1f;
-        var m = 1f - Math.Clamp(e.Def.Resist?.Of(el) ?? 0f, -1f, 0.9f);
+        var resist = e.Def.Resist?.Of(el) ?? 0f;
+        if (e.CurseTime > 0f && el != Element.Magic) resist -= e.CurseResistDown;   // 로워 레지스트(저주)
+        var m = 1f - Math.Clamp(resist, -1f, 0.9f);
         if (e.FrozenTime > 0f) m *= 1f + FrozenBonus;
+        if (e.CurseTime > 0f) m *= 1f + e.CurseAmp;                                // 앰플리파이 데미지·디크레피파이(저주)
         if (el == Element.Lightning) m *= w.Rng.Weapon.Range(LightningMin, LightningMax);
         return m;
     }
@@ -72,6 +75,33 @@ public static class Elements
         }
     }
 
+    /// <summary>
+    /// 저주 걸기(2026-11-18 네크로맨서 — 한 번에 하나, 새 저주가 덮음): 받는 피해 +<paramref name="amp"/>, 주는 피해 −<paramref name="weaken"/>, 불·번개·냉기 저항 −<paramref name="resistDown"/>,
+    /// <paramref name="slow"/> 면 둔화도. 보스·중간 보스는 주는 피해 감소·둔화가 절반(둔화는 <c>Procs.Slow</c> 가 이미 절반).
+    /// </summary>
+    public static void Curse(World w, Enemy e, float time, float amp, float weaken, float resistDown, float slow, EffectDef? fx)
+    {
+        if (!e.IsAlive || time <= 0f) return;
+        var boss = e.Def.Rank is DefRank.Miniboss or DefRank.Boss;
+        e.CurseTime = time;
+        e.CurseAmp = amp;
+        e.CurseWeaken = boss ? weaken * 0.5f : weaken;
+        e.CurseResistDown = resistDown;
+        e.CurseFx = fx;
+        e.CurseTick = w.Tick;
+        if (slow > 0f) Procs.Slow(e, slow, time);
+    }
+
+    private static void Uncurse(Enemy e)
+    {
+        e.CurseTime = e.CurseAmp = e.CurseWeaken = e.CurseResistDown = 0f;
+        e.CurseFx = null;
+    }
+
+    /// <summary>적 → 주인공 피해 배율(위큰·디크레피파이 저주). 공격한 적이 없으면 1.</summary>
+    public static float EnemyDamageMul(World w, in DamageRequest r) =>
+        r.From == Faction.Enemy && w.Enemies.TryGet(r.Attacker, out var a) && a.CurseTime > 0f ? 1f - a.CurseWeaken : 1f;
+
     /// <summary>시간 줄이기·탐 틱(요청은 같은 틱 DamageResolve 가 처리).</summary>
     public static void Tick(World w)
     {
@@ -79,6 +109,7 @@ public static class Elements
         foreach (var e in w.Enemies.Items)
         {
             if (!e.IsAlive) continue;
+            if (e.CurseTime > 0f && (e.CurseTime -= dt) <= 0f) Uncurse(e);
             if (e.FrozenTime > 0f) e.FrozenTime -= dt;
             if (e.ColdTime > 0f && (e.ColdTime -= dt) <= 0f) e.ColdStacks = 0;
             if (e.BurnTime <= 0f) continue;

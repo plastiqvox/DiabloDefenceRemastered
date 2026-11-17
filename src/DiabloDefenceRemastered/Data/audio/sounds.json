@@ -24,6 +24,10 @@
     { "id": "snd_d2_hammer",        "files": ["d2/sound/hammerlaunch1.wav"], "category": "weapon_fire" },
     { "id": "snd_d2_bonespear",     "files": ["d2/sound/bonespear1.wav"],    "category": "weapon_fire" },
     { "id": "snd_d2_bonespirit",    "files": ["d2/sound/bonespirit1.wav"],   "category": "weapon_fire" },
+    { "id": "snd_d2_amplify",       "files": ["d2/sound/amplifydamage.wav"], "category": "weapon_fire" },
+    { "id": "snd_d2_weaken",        "files": ["d2/sound/weaken.wav"],        "category": "weapon_fire" },
+    { "id": "snd_d2_decrepify",     "files": ["d2/sound/decrepify.wav"],     "category": "weapon_fire" },
+    { "id": "snd_d2_cursecast",     "files": ["d2/sound/cursecast.wav"],     "category": "weapon_fire" },
     { "id": "snd_blood_star",  "files": ["d1/sound/sfx/misc/blodstar.wav"], "category": "weapon_fire" },
     // 무기 맞음: 불 계열 / 번개·비전 계열. 같은 소리 반복이 덜 거슬리게 ±5%
     { "id": "snd_firimp",   "files": ["d1/sound/sfx/misc/firimp2.wav"],  "category": "weapon_hit", "pitch_jitter": 0.05 },

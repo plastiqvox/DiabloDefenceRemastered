@@ -1,0 +1,14 @@
+// 로워 레지스트 — 키 주문 저주, 서클 3(2026-11-18 네크로맨서). 잡은 대상 자리 반경 안 적 모두에게 duration 초(패턴 curse — 한 번에 하나, 새 저주가 덮음). 불·번개·냉기 저항 −30%(약점이 더 깊어짐) — 원소 주문과 짝.
+// 머리 위 그림 디아2 overlays(CurseLowerResistEffect), 아이콘 = 원작 spelicon 의 안 쓰던 칸.
+{
+  "weapons": [
+    { "id": "lower_resist", "circle": 3, "element": "magic", "name": "로워 레지스트", "icon": { "sprite": "icon_lower_resist" }, "cast_clip": "cast_magic", "active": true, "mana_cost": 22, "cast_time": 0.35,
+      "pattern": "curse", "targeting": { "type": "locked", "radius": 480 }, "effect": "fx_curse_lowerres",
+      "max_level": 8,
+      "base": { "resist_down": 0.3 },
+      "levels": {
+        "radius":   [60, 65, 70, 75, 80, 85, 90, 100],
+        "duration": [6, 6.5, 7, 7.5, 8, 8.5, 9, 10],
+        "cooldown": [6, 6, 5.5, 5.5, 5, 5, 4.5, 4] } }
+  ]
+}

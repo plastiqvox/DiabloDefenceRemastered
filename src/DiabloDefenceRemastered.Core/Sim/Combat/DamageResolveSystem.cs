@@ -88,7 +88,8 @@ public sealed class DamageResolveSystem : ISimSystem
         if ((r.Flags & DamageFlags.NoDamage) == 0)
         {
             if (hero.InvulnTime > 0f && (r.Flags & DamageFlags.IgnoreInvuln) == 0) return;
-            var applied = world.Options.God ? 0 : DamageMath.ToHero(DamageMath.Round(r.Amount), DamageMath.Round(hero.Stats[StatKey.Armor]));
+            // 위큰·디크레피파이(저주 — 2026-11-18): 저주 걸린 적이 주는 피해 감소
+            var applied = world.Options.God ? 0 : DamageMath.ToHero(DamageMath.Round(r.Amount * Weapons.Elements.EnemyDamageMul(world, r)), DamageMath.Round(hero.Stats[StatKey.Armor]));
             // 마나 실드(2026-11-15 패시브): 피해 중 mana_shield 비율(상한 0.8)을 남은 마나로 대신 받음 — 마나를 쓴 것이라 회복 대기도 처음부터
             var shield = MathF.Min(0.8f, hero.Stats[StatKey.ManaShield]);
             if (shield > 0f && applied > 0 && hero.Mana >= 1f)

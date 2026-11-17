@@ -34,7 +34,7 @@ public static class FirePatterns
     public static readonly IReadOnlyList<IFirePattern> All =
     [
         new HomingPattern(), new StraightExplodePattern(), new OrbitPattern(), new RicochetPattern(), new FanPattern(), new GroundPoolPattern(), new TurretPattern(),
-        new MeteorPattern(), new SpiralPattern(),
+        new MeteorPattern(), new SpiralPattern(), new CursePattern(),
     ];
 
     public static IFirePattern Get(string id)
@@ -186,6 +186,40 @@ internal sealed class MeteorPattern : IFirePattern
             p.ExplodeDamage = stats.Damage;
         }
         return stats.Count > 0;
+    }
+}
+
+/// <summary>
+/// 저주(2026-11-18 네크로맨서): 조준 자리 반경 <c>radius</c> 안 적 모두에게 <c>duration</c> 초(한 번에 하나 — 새 저주가 덮음). 효과는 무기 <c>base</c> —
+/// <c>amp_pct</c>(받는 피해 +)·<c>weaken_pct</c>(주는 피해 −)·<c>resist_down</c>(불·번개·냉기 저항 −)·<c>slow_pct</c>(둔화). 머리 위 그림 = 무기 <c>effect</c>.
+/// 피해는 없다. 걸 적이 없어도 쏜 것으로 친다(마나·쿨을 씀).
+/// </summary>
+internal sealed class CursePattern : IFirePattern
+{
+    public string Id => "curse";
+    public IReadOnlyList<string> LevelKeys { get; } = ["radius", "duration", "cooldown"];
+    public IReadOnlyList<string> NullableKeys { get; } = [];
+    public string? CountKey => null;
+    public IReadOnlyList<string> AreaKeys { get; } = ["radius"];
+    public IReadOnlyList<string> DurationKeys { get; } = ["duration"];
+
+    public bool Fire(World world, int slotIndex, ref WeaponSlot slot, in WeaponStats stats)
+    {
+        var def = slot.Def!;
+        var aim = FirePatterns.TargetingOf(def);
+        var origin = world.Hero.Pos;
+        var point = Targetings.FacingPoint(world, origin, 1f);
+        aim?.Aim(world, origin, 0, out point, out _);
+        float B(string k) => def.Base.GetValueOrDefault(k, 0f);
+        var buf = world.Combat.Query;
+        var n = Math.Min(world.Spatial.Query(point, stats.Radius + Projectiles.ProjectilesSystem.MaxEnemyRadius, buf), buf.Length);
+        for (var k = 0; k < n; k++)
+        {
+            var e = world.Enemies[buf[k]];
+            if (!e.IsTargetable || Vector2.Distance(e.Pos, point) > stats.Radius + e.Radius) continue;
+            Elements.Curse(world, e, stats.Duration, B("amp_pct"), B("weaken_pct"), B("resist_down"), B("slow_pct"), def.Effect?.Effect.Def);
+        }
+        return true;
     }
 }
 
