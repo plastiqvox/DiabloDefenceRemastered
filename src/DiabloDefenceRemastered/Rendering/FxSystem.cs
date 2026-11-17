@@ -61,7 +61,11 @@ public sealed class FxSystem : IWorldBound
         _corpseNext = 0;
         _shakes.Clear();
         Numbers.Clear();
+        Particles.Clear();
     }
+
+    /// <summary>주문 입자(꼬리·불티 — 2026-11-17, 그리기 전용).</summary>
+    public Particles Particles { get; } = new();
 
     /// <summary>지금 흔들림 세기(px, 남은 것 중 가장 센 것).</summary>
     public float ShakePx(int stageTick) => ShakeMath.Strength(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_shakes), stageTick);
@@ -73,6 +77,7 @@ public sealed class FxSystem : IWorldBound
         if (def.Procedural is not null) life = Math.Max(life, 0.5f);
         if (def.Light?.Duration is { } d) life = Math.Max(life, d);
         var item = new ActiveFx(e, EffectPlayback.Scale(def, e.Radius, e.Scale), life);
+        Particles.Burst(e, e.Radius > 0f ? e.Radius : 24f * item.Scale);   // 빛 있는 이펙트가 생길 때 불티(2026-11-17)
         if (_effectCount < EffectCapacity) { _effects[_effectCount++] = item; return; }
         var oldest = 0;
         for (var i = 1; i < _effectCount; i++)

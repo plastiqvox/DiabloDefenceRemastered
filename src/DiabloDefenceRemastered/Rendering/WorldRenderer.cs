@@ -161,6 +161,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         f.Shapes.Clear();
         f.ShortLights.Clear();
         f.GroundLights.Clear();
+        f.LightStamps.Clear();
         _glows.Clear();
         _additive.Clear();
         _alpha7.Clear();
@@ -230,6 +231,13 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         batch.Begin(SpriteSortMode.Deferred, FogBlend.Multiply, SamplerState.LinearClamp);
         batch.Draw(_light.LightRT, new Rectangle(0, 0, _worldRT!.Width, _worldRT.Height), Color.White);
         batch.End();
+        // 그림 모양 빛 발광(2026-11-17): 곱하기만으로는 밝은 바닥이 안 물들어 약하게 한 번 더 가산 — 7층·블룸 앞이라 블룸이 함께 번지게 한다
+        if (_light.Stamps is { } stamps)
+        {
+            batch.Begin(SpriteSortMode.Deferred, BlendState.Additive, SamplerState.LinearClamp);
+            batch.Draw(stamps, new Rectangle(0, 0, _worldRT.Width, _worldRT.Height), new Color(StampEmissive, StampEmissive, StampEmissive, 1f));
+            batch.End();
+        }
 
         // ── 6층 뒤: 벽 뒤 유닛 윤곽선(빛에 어두워지지 않게 곱한 뒤, 발광 앞) ─────
         if (_arena is not null) _outlines.Draw(device, batch, prim, _arena, f.View, toTarget, _worldRT);
@@ -882,7 +890,16 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var duration = light.Duration ?? fx.Life;
             if (age > duration) continue;
             var radius = (fx.Event.Radius > 0f ? fx.Event.Radius : 48f * fx.Scale) * light.RadiusMul;
-            f.ShortLights.Add(new PointLight(fx.Event.Pos, radius, light.Color, 1f - age / Math.Max(0.01f, duration)));
+            var k = 1f - age / Math.Max(0.01f, duration);
+            f.ShortLights.Add(new PointLight(fx.Event.Pos, radius, light.Color, k));
+            // 그림 모양 빛(2026-11-17): 지금 프레임 그림을 그대로 빛 지도에
+            if (fx.Event.Def.Sprite is not null)
+            {
+                _scratch.Clear();
+                var tint = Mul(fx.Event.Def.Tint, fx.Event.Tint == default ? Rgb.White : fx.Event.Tint);
+                CollectEffect(fx.Event.Def, age, fx.Event.Pos, fx.Scale, tint, fx.Event.Dir, 0, _scratch);
+                foreach (var d in _scratch) Stamp(f, d, light.Color, k * EffectStampGain);
+            }
         }
         // 열린 출구 푸른 포탈 빛(2026-11-15) — 꺼지지 않는다
         foreach (var (fx, pos, _) in ExitPortals(f))
@@ -901,6 +918,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         {
             if (p.Removed || p.Def.Light is not { } pl) continue;
             f.ShortLights.Add(new PointLight(Vector2.Lerp(p.PrevPos, p.Pos, _alphaInterp), pl.Radius * (p.Scale > 0f ? p.Scale : 1f), pl.Color, pl.Intensity, pl.Height));
+            if (ProjectileSprite(p) is { } draw) Stamp(f, draw, pl.Color, pl.Intensity * ProjectileStampGain);
         }
         // 몸에서 빛을 내는 적(불타는 해골 — 2026-11-13): 어둠 속에서 다가오는 게 바닥·벽에 비쳐 보인다
         // 우두머리 불꽃·냉기·번개 강화(2026-11-14)는 접두사 light — 정의 빛이 없을 때
@@ -909,6 +927,68 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             if (!e.IsAlive || (e.Def.Light ?? AffixLight(f.World, e) ?? RankLight(f.World, e)) is not { } el) continue;
             f.ShortLights.Add(new PointLight(Vector2.Lerp(e.PrevPos, e.Pos, _alphaInterp), el.Radius, el.Color, el.Intensity, el.Height));
         }
+    }
+
+    /// <summary>
+    /// 그림 모양 빛 세기·크기(2026-11-17 사용자 요청 "광원으로 비슷한 모양으로"). 그림을 <see cref="StampGrow"/> 배 키워 빛 색 × 세기로 찍는다 —
+    /// 그림 색 × 빛 색이라 불은 주황, 번개는 푸르게 모양대로 바닥을 비춘다. 이펙트(폭발·장판)는 크고 밝아 조금 약하게.
+    /// </summary>
+    private const float StampGrow = 1.8f, ProjectileStampGain = 1.2f, EffectStampGain = 0.8f;
+
+    /// <summary>입자 하나 = 빛 색 번짐(크기 × <see cref="ParticleGlow"/>) + 흰 심(크기 그대로). 블룸이 한 번 더 번지게 한다.</summary>
+    private const float ParticleGlow = 2.5f, ParticleAlpha = 0.55f, ParticleCoreAlpha = 0.7f;
+
+    /// <summary>그림 모양 빛을 빛 곱하기 뒤 한 번 더 가산하는 세기(밝은 바닥도 물들게).</summary>
+    private const float StampEmissive = 0.35f;
+
+    /// <summary>전기 줄기 선분(가산 — 빛 색 번짐 + 흰 심).</summary>
+    private readonly record struct ArcLine(Vector2 A, Vector2 B, float Width, Rgb Color, float Alpha);
+    private readonly List<ArcLine> _arcs = new(256);
+    private static readonly Rgb ArcCore = new(210, 235, 255);
+
+    /// <summary>
+    /// <paramref name="a"/> → <paramref name="b"/> 지그재그 전기 줄기(마디 4, 옆 흔들림 = 길이 × 0.22, 모양 = <paramref name="seed"/>).
+    /// 세 겹 — 빛 색 5px 엷은 번짐, 빛 색 2px 몸, 옅은 하늘색 1px 심(흰 심이 세면 폭죽처럼 보였다 — 2026-11-17 사용자 관찰). 블룸이 한 번 더 번지게 한다.
+    /// </summary>
+    private void Zigzag(Vector2 a, Vector2 b, uint seed, Rgb color, float alpha)
+    {
+        const int Segments = 4;
+        var d = b - a;
+        var len = d.Length();
+        if (len < 1e-3f || alpha <= 0f) return;
+        var n = new Vector2(-d.Y, d.X) / len;
+        var prev = a;
+        for (var i = 1; i <= Segments; i++)
+        {
+            var next = i == Segments ? b : a + d * (i / (float)Segments) + n * ((StableHash.ToUnit(StableHash.Of(seed, (uint)i)) * 2f - 1f) * len * 0.22f);
+            _arcs.Add(new ArcLine(prev, next, 5f, color, alpha * 0.35f));
+            _arcs.Add(new ArcLine(prev, next, 2f, color, alpha * 0.9f));
+            _arcs.Add(new ArcLine(prev, next, 1f, ArcCore, alpha * 0.6f));
+            prev = next;
+        }
+    }
+
+    private static void Stamp(WorldFrame f, in GlowDraw d, Rgb color, float k)
+    {
+        if (k <= 0f) return;
+        k *= Math.Clamp(d.Alpha, 0f, 1f);
+        // 빛 색을 반쯤 섞음(흰 빛이면 그림 색 그대로) — 그림 색만 쓰면 어두운 그림은 빛이 거의 안 나고, 빛 색만 쓰면 모양 안 무늬가 사라짐
+        var c = new Color((0.5f + 0.5f * color.R / 255f) * k, (0.5f + 0.5f * color.G / 255f) * k, (0.5f + 0.5f * color.B / 255f) * k, 1f);
+        f.LightStamps.Add(new LightStamp(d.Texture, new Rectangle(d.Src.X0, d.Src.Y0, d.Src.Width, d.Src.Height), Grow(d.Dest, StampGrow), c));
+    }
+
+    /// <summary>투사체 그림 한 장(7층과 같은 계산 — 속도 방향 열, 나이 프레임, 배율). 그림이 없으면 null.</summary>
+    private GlowDraw? ProjectileSprite(Projectile p)
+    {
+        var sprite = p.Def.Sprite.Def;
+        if (!Art.TryGetSprite(sprite, "", out var h)) return null;
+        var pos = ArtScale.RoundToTarget(Vector2.Lerp(p.PrevPos, p.Pos, _alphaInterp), _scale);
+        var dir = sprite.Directions > 1 && p.Vel.LengthSquared() > 1e-6f ? FacingMath.ToColumn(p.Vel, sprite.Directions) : 0;
+        var frame1 = 1 + (int)(p.Age / ProjectileFrameTime) % Math.Max(1, sprite.Frames);
+        var scale = p.Def.Scale * (p.Scale > 0f ? p.Scale : 1f);
+        if (!Art.Source(sprite, h, dir, frame1, out var page, out var src, out var dest, pos, scale)) return null;
+        var tint = Mul(p.Def.Tint, p.Tint == default ? Rgb.White : p.Tint);
+        return new GlowDraw(h.Pages[page], src, dest, tint, 1f);
     }
 
     /// <summary>등급 몸 빛(정예·우두머리 — <c>ranks.*.light</c>) 또는 보스·중간 보스 몸 빛(<c>ranks.boss_light</c>). 없으면 null.</summary>
@@ -931,20 +1011,12 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         // 투사체(속도 방향 열, 주인공 투사체는 가산 한 겹 더, 적 투사체는 붉은 테)
         foreach (var p in w.Projectiles.Items)
         {
-            if (p.Removed) continue;
-            var sprite = p.Def.Sprite.Def;
-            if (!Art.TryGetSprite(sprite, "", out var h)) continue;
-            var pos = ArtScale.RoundToTarget(Vector2.Lerp(p.PrevPos, p.Pos, _alphaInterp), _scale);
-            var dir = sprite.Directions > 1 && p.Vel.LengthSquared() > 1e-6f ? FacingMath.ToColumn(p.Vel, sprite.Directions) : 0;
-            var frame1 = 1 + (int)(p.Age / ProjectileFrameTime) % Math.Max(1, sprite.Frames);
-            var scale = p.Def.Scale * (p.Scale > 0f ? p.Scale : 1f);
-            if (!Art.Source(sprite, h, dir, frame1, out var page, out var src, out var dest, pos, scale)) continue;
-            var tint = Mul(p.Def.Tint, p.Tint == default ? Rgb.White : p.Tint);
-            var draw = new GlowDraw(h.Pages[page], src, dest, tint, 1f);
+            if (p.Removed || ProjectileSprite(p) is not { } draw) continue;
+            var dest = draw.Dest;
             (p.Def.Blend == BlendKind.Additive ? _additive : _alpha7).Add(draw);
             if (p.Faction == Faction.Enemy)
             {
-                _additive.Add(new GlowDraw(h.Pages[page], src, Grow(dest, 1.15f), EnemyRim, 0.35f));
+                _additive.Add(draw with { Dest = Grow(dest, 1.15f), Color = EnemyRim, Alpha = 0.35f });
                 _additive.Add(draw with { Color = EnemyHalo, Alpha = 0.8f });   // 탄 그림 자체를 따뜻한 색으로 한 겹 더 — 어두운 화살대가 바닥과 갈리게
                 // 적 탄 둘레 빛 — 가는 화살이 바닥 무늬에 묻히지 않게(플레이 관찰). 크기는 판정 반경을 따르고, 자리는 그림 가운데(띄워 그린 높이 포함)
                 var half = Math.Max(16f, p.Def.Radius * 3.5f);
@@ -953,6 +1025,30 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                     new RectF(c.X - half, c.Y - half, c.X + half, c.Y + half), EnemyHalo, 0.6f));
             }
             else _additive.Add(draw with { Alpha = 0.5f });
+        }
+        // 주문 입자(2026-11-17 — 불 꼬리·불티, 번개 갈라짐, 가산). 그리는 시간 = 보간된 스테이지 시간(투사체 그림과 같은 순간)
+        Fx.Particles.Trails(w, f.StageTick);
+        _arcs.Clear();
+        var light = new RectI(0, 0, prim.Light.Width, prim.Light.Height);
+        Fx.Particles.ForEach((f.StageTick - 1 + _alphaInterp) * World.Dt, (pos, size, color, a) =>
+        {
+            var r = size * ParticleGlow;
+            _additive.Add(new GlowDraw(prim.Light, light, new RectF(pos.X - r, pos.Y - r, pos.X + r, pos.Y + r), color, a * ParticleAlpha));
+            _additive.Add(new GlowDraw(prim.Light, light, new RectF(pos.X - size, pos.Y - size, pos.X + size, pos.Y + size), Rgb.White, a * ParticleCoreAlpha));
+        }, (p, a) => Zigzag(p.P0, p.P0 + p.V, p.Seed, p.Color, a));
+        // 번개 투사체 둘레 지지직(꼬리 대신 — 사용자 관찰 "흰 꼬리는 폭죽 같다"): 틱마다 모양이 바뀌는 짧은 줄기 둘
+        foreach (var p in w.Projectiles.Items)
+        {
+            if (p.Removed || p.Def.Light is not { } pl || Particles.Warm(pl.Color)) continue;
+            var c = Vector2.Lerp(p.PrevPos, p.Pos, _alphaInterp) - new Vector2(0f, pl.Height * 0.5f);
+            var reach = MathF.Max(10f, p.Def.Radius * 2.2f) * (p.Scale > 0f ? p.Scale : 1f);
+            for (var i = 0u; i < 2u; i++)
+            {
+                var h = StableHash.Of((uint)f.StageTick, (uint)p.Id.Slot, (uint)p.Id.Gen, i);
+                var a1 = StableHash.ToUnit(h) * MathF.Tau;
+                var a2 = a1 + MathF.PI * (0.6f + 0.8f * StableHash.ToUnit(StableHash.Of(h)));
+                Zigzag(c + new Vector2(MathF.Cos(a1), MathF.Sin(a1)) * reach * 0.4f, c + new Vector2(MathF.Cos(a2), MathF.Sin(a2)) * reach, h, pl.Color, 0.8f);
+            }
         }
         // 표시 이펙트(늘 그림 — 안개 위)
         foreach (var fx in Fx.Effects)
@@ -996,6 +1092,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         batch.Begin(SpriteSortMode.Deferred, BlendState.Additive, SamplerState.PointClamp, null, null, null, toTarget);
         foreach (var d in _additive) BatchX.Blit(batch, d.Texture, d.Dest, new Rectangle(d.Src.X0, d.Src.Y0, d.Src.Width, d.Src.Height), d.Color.ToXna(d.Alpha));
         foreach (var d in _glows) BatchX.Blit(batch, d.Texture, d.Dest, new Rectangle(d.Src.X0, d.Src.Y0, d.Src.Width, d.Src.Height), d.Color.ToXna(d.Alpha));
+        foreach (var l in _arcs) BatchX.Line(batch, prim.Pixel, l.A, l.B, l.Width, l.Color.ToXna(l.Alpha));
         batch.End();
 
         // 바닥에서 올라오는 예고 불빛(2026-11-15 "바닥에서 붉은 불빛이 나는 느낌으로") — 빛 곱하기 뒤 가산이라 밝은 바닥 위에서도 보이고, 블룸이 번지게 한다
