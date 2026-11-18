@@ -28,9 +28,9 @@ public enum StatKey : byte
     [JsonStringEnumMemberName("max_hp_pct")] MaxHpPct,
     /// <summary>순간이동 칸(v0.9.5 기획 4.1, 6.20 ⑮) — 최대 칸 = <c>rules.hero.blink.charges</c> + round(값). 숙련 Lv2 가 +1(1 → 2칸).</summary>
     [JsonStringEnumMemberName("blink_charges")] BlinkCharges,
-    /// <summary>순간이동 시전(초) — 시전 = <c>cast</c> + 값, 0 아래는 0. 숙련 Lv5 가 −0.10.</summary>
+    /// <summary>순간이동 시전(초) — 시전 = <c>cast</c> + 값, 0 아래는 0. 숙련 Lv5 가 −0.05(2026-11-18 — 시전 0.05 → 0).</summary>
     [JsonStringEnumMemberName("blink_cast")] BlinkCast,
-    /// <summary>순간이동 충전 비율 — 한 칸 = <c>recharge</c> × (1 + max(−0.5, 값)). 숙련 Lv3 가 −0.15.</summary>
+    /// <summary>순간이동 충전 비율 — 한 칸 = <c>recharge</c> × (1 + max(−0.5, 값)). 지금 주는 출처 없음(2026-11-18 숙련 Lv3 를 도착 무적으로 바꿈 — 장비 옵션 몫).</summary>
     [JsonStringEnumMemberName("blink_recharge_pct")] BlinkRechargePct,
     /// <summary>순간이동 거리(px) — 거리 = max(<c>min_distance</c>, <c>rules.hero.blink.distance</c> + 값). 숙련 Lv1·4 가 +24(2026-11-13 사용자 결정 — 첫 거리가 길다).</summary>
     [JsonStringEnumMemberName("blink_distance")] BlinkDistance,
@@ -63,6 +63,8 @@ public enum StatKey : byte
     [JsonStringEnumMemberName("frost_slow")] FrostSlow,
     /// <summary>충격: 키 주문에 맞은 적 기절(초, 같은 적은 2초 면역).</summary>
     [JsonStringEnumMemberName("shock_stun")] ShockStun,
+    /// <summary>순간이동 도착 무적(초) — 무적 = <c>rules.hero.blink.invuln</c> + 값, 0 아래는 0. 숙련 Lv3 가 +0.1(2026-11-18 구르기처럼 충전이 짧아져 충전 −15% 를 바꿈).</summary>
+    [JsonStringEnumMemberName("blink_invuln")] BlinkInvuln,
 }
 
 /// <summary>
@@ -101,7 +103,7 @@ public enum StatSources : byte
 
 public static class StatKeys
 {
-    public const int Count = 34;   // 2026-11-15 max_mana·mana_regen·mana_shield, 발동 패시브·CC 11
+    public const int Count = 35;   // 2026-11-18 blink_invuln, 2026-11-15 max_mana·mana_regen·mana_shield, 발동 패시브·CC 11
     public const int EnemyCount = 6;
 
     private static readonly Dictionary<string, StatKey> HeroByName = BuildNames<StatKey>();

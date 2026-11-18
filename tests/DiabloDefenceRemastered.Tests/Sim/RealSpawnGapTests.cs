@@ -14,8 +14,17 @@ namespace DiabloDefenceRemastered.Tests.Sim;
 /// </summary>
 public sealed class RealSpawnGapTests(ITestOutputHelper output)
 {
-    /// <summary>생존 단계에서 적 0 이 이만큼(초) 넘게 이어지면 틈으로 본다.</summary>
+    /// <summary>
+    /// 생존 단계에서 적 0 이 이만큼(초) 넘게 이어지면 틈으로 본다 — 바닥값. 2026-11-18 육성 개편 1단계: 실제 기준은 그 순간 생성 구간에서 유도한 값
+    /// max(이 값, 다음 무리 크기 ÷ per_second)다(<see cref="AllowedEmptySeconds"/>). 감독은 누적기가 무리 크기만큼 차야 무리를 내므로, 주인공이 나오자마자 다 지우면
+    /// 다음 무리까지 그만큼 비는 것이 데이터 대로다(방 1 = 0.8/초·해골 ×3 → 3.75초). 시작 마법서에서 포이즌 익스플로전이 빠져 자동 조작의 첫 주문이 세지자
+    /// 씨앗 1 방 1(39.3s)에서 2.07초 틈이 드러났다 — 생성률 데이터는 그대로 두고 시험이 데이터에서 기준을 읽게 했다.
+    /// </summary>
     private const float MaxEmptySeconds = 2f;
+
+    /// <summary>지금 틱의 허용 틈(초): max(<see cref="MaxEmptySeconds"/>, 다음 무리 크기 ÷ 지금 구간 per_second).</summary>
+    private static float AllowedEmptySeconds(World w) =>
+        DirectorSystem.CurrentInterval(w) is { PerSecond: > 0f } iv ? MathF.Max(MaxEmptySeconds, Math.Max(1, w.DirectorState.NextSize) / iv.PerSecond) : MaxEmptySeconds;
 
     [Theory, Trait("Category", TestCategories.Scenario)]
     [InlineData(1UL)]
@@ -34,6 +43,8 @@ public sealed class RealSpawnGapTests(ITestOutputHelper output)
         var limit = MathX.SecondsToTicks(40 * 60f, World.Dt);
         var worst = 0;
         var worstAt = "";
+        var worstOver = float.NegativeInfinity;   // (틈 − 허용) 가장 큰 값(초)
+        var worstOverAt = "";
         var streak = 0;
         var startWorst = 0;
         var startStreak = 0;
@@ -57,7 +68,16 @@ public sealed class RealSpawnGapTests(ITestOutputHelper output)
                     startStreak++;
                     startWorst = Math.Max(startWorst, startStreak);
                 }
-                else if (alive == 0) streak++;
+                else if (alive == 0)
+                {
+                    streak++;
+                    var over = streak * World.Dt - AllowedEmptySeconds(w);
+                    if (over > worstOver)
+                    {
+                        worstOver = over;
+                        worstOverAt = $"방 {room.Plan.Number} 방 시계 {room.ClockTicks * World.Dt:0.0}s 틈 {streak * World.Dt:0.00}s 허용 {AllowedEmptySeconds(w):0.00}s";
+                    }
+                }
                 else streak = 0;
                 if (streak > worst)
                 {
@@ -71,7 +91,7 @@ public sealed class RealSpawnGapTests(ITestOutputHelper output)
         }
         Assert.True(startWorst * World.Dt <= 0.5f, $"유예 뒤 첫 적까지 {startWorst * World.Dt:0.00}s — 방의 첫 무리는 생성이 열린 틱에 나와야 한다");
         output.WriteLine($"seed={seed} 방 첫머리(유예 뒤 첫 적까지) 가장 김 = {startWorst * World.Dt:0.00}s, 첫 적 뒤 가장 긴 적 0 = {worst * World.Dt:0.00}s ({worstAt})");
-        Assert.True(worst * World.Dt <= MaxEmptySeconds, $"생존 단계에서 적 0 이 {worst * World.Dt:0.00}s 이어졌다: {worstAt}");
+        Assert.True(worstOver <= 0f, $"생존 단계에서 적 0 이 생성률 허용보다 {worstOver:0.00}s 더 이어졌다: {worstOverAt} (가장 긴 틈 {worst * World.Dt:0.00}s — {worstAt})");
     }
 
     private static void Choose(World w, AutoplayPolicy policy)

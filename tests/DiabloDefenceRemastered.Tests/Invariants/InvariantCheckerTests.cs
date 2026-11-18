@@ -47,7 +47,9 @@ public class InvariantCheckerTests
         for (var i = 0; i < 4; i++) c.Sample();
         Assert.Equal(1, t.World.Invariants.Stuck);
         Assert.Equal(1, t.World.Invariants.StuckMax);
-        Assert.False(t.World.Invariants.Passed);   // 1 > 2 × 2%
+        Assert.True(t.World.Invariants.Passed);    // 1 > 2 × 2% 지만 바닥 StuckFloor(2026-11-18) 안
+        Assert.False(new InvariantReport { StuckMax = InvariantReport.StuckFloor + 1, StuckMaxAlive = 2 }.Passed);
+        Assert.False(new InvariantReport { StuckMax = 3, StuckMaxAlive = 100 }.Passed);   // 100 마리면 2% = 2
     }
 
     [Fact]

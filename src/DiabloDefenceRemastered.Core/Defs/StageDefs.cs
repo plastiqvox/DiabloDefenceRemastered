@@ -72,6 +72,37 @@ public sealed record StageRewardsDef
     public DefRef<RewardDef>? BossRoom { get; init; }
     /// <summary>보물 상자 금화 배율(액트 2 1.5).</summary>
     public float GoldScale { get; init; } = 1f;
+    /// <summary>
+    /// 방을 정리할 때마다 받는 영구 재화 기본 수입(2026-11-18 육성 개편 1단계 — 사용자 결정 B2 "방 정리 기본 수입 + 파편 문 + 첫 클리어 덩이").
+    /// 양 = <see cref="RoomShardsDef.Amount"/>(방 자리·종류), <c>RoomFlow</c> 가 보상 단계에 들어갈 때 판 기록에 더한다. null 이면 없음.
+    /// </summary>
+    public RoomShardsDef? RoomShards { get; init; }
+    /// <summary>
+    /// 이 액트 보스를 이긴 판의 파편 덩이(2026-11-18 — 요구 7 "첫 클리어는 큰 보상, 반복은 미미"): [k] = (k+1)번째 클리어, 길이를 넘으면 마지막 값. 비면 없음.
+    /// 몇 번째인지는 저장 파일 <c>act_clears</c>(<c>SaveBook.RecordRunEnd</c>).
+    /// </summary>
+    public IReadOnlyList<int> ClearShards { get; init; } = [];
+
+    /// <summary><paramref name="nth"/>(1부터)번째 클리어의 파편 덩이(<see cref="ClearShards"/> — 길이를 넘으면 마지막 값, 비었으면 0).</summary>
+    public int ClearShardsFor(int nth) => ClearShards.Count == 0 || nth <= 0 ? 0 : Math.Max(0, ClearShards[Math.Min(nth, ClearShards.Count) - 1]);
+}
+
+/// <summary>
+/// 방 정리 기본 파편(2026-11-18 — <see cref="StageRewardsDef.RoomShards"/>): round((<see cref="Base"/> + <see cref="PerRoom"/> × 방 자리) × 방 종류 배율).
+/// 문 보상 <c>RewardShardsDef</c> 와 따로 둔다 — 그쪽 기본값(10·2·정예 1.5·보스 2)이 칸을 빼먹은 데이터에 조용히 들어가지 않게 <see cref="Base"/>·<see cref="PerRoom"/> 는 필수, 배율 기본 1.
+/// </summary>
+public sealed record RoomShardsDef
+{
+    public required float Base { get; init; }
+    public required float PerRoom { get; init; }
+    public float EliteMul { get; init; } = 1f;
+    public float BossMul { get; init; } = 1f;
+
+    public int Amount(int roomIndex, RoomKind kind)
+    {
+        var mul = kind switch { RoomKind.Elite => EliteMul, RoomKind.Boss => BossMul, _ => 1f };
+        return (int)MathF.Round((Base + PerRoom * Math.Max(0, roomIndex)) * mul, MidpointRounding.AwayFromZero);
+    }
 }
 
 /// <summary>

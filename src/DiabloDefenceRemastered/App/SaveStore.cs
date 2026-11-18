@@ -73,6 +73,7 @@ public sealed class SaveStore : ISaveService
     public IReadOnlyDictionary<string, int> MetaRanks => _book.MetaRanks;
     public void AddMetaShards(int amount) => _book.AddMetaShards(amount);
     public void SetMeta(IReadOnlyDictionary<string, int> ranks, int shards) => _book.SetMeta(ranks, shards);
+    public RunEndSaved RecordRunEnd(int shards, string? clearedActId) => _book.RecordRunEnd(shards, clearedActId);
 
     public RunRecord? BestRecord(string startActId, string heroClassId) =>
         _book.BestRecord(startActId, heroClassId) is { } r ? new RunRecord(r.BestDepth, r.Victory, r.BestTime, r.Level, r.Kills) : null;

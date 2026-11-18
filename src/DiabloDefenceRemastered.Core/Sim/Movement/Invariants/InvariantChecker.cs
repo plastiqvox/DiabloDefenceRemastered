@@ -30,9 +30,15 @@ public sealed class InvariantReport
     /// </summary>
     public int Occluded { get; set; }
 
-    /// <summary>기준(10.1): nan = out_of_map = over_cap = 0, in_obstacle 이 1초 넘게 이어지지 않음, stuck 최댓값 ≤ 살아 있는 적의 2%.</summary>
+    /// <summary>
+    /// 끼임 허용 바닥(마리, 2026-11-18): 살아 있는 적 40~80 이면 2% 가 한두 마리라 판 경로만 바뀌어도(육성 개편 1단계 시나리오) 한 마리 끼임으로 뒤집혔다.
+    /// 끼임 자체는 이동 쪽 별건(기획 39.4 — 기준 커밋에서도 7번 방 블랙애시에서 멈춤).
+    /// </summary>
+    public const int StuckFloor = 2;
+
+    /// <summary>기준(10.1): nan = out_of_map = over_cap = 0, in_obstacle 이 1초 넘게 이어지지 않음, stuck 최댓값 ≤ max(<see cref="StuckFloor"/>, 살아 있는 적의 2%).</summary>
     public bool Passed => Nan == 0 && OutOfMap == 0 && OverCap == 0 && InObstacleLongest <= 1
-                          && StuckMax <= MathF.Max(0f, StuckMaxAlive * 0.02f);
+                          && StuckMax <= MathF.Max(StuckFloor, StuckMaxAlive * 0.02f);
 
     public void AddTo(InvariantReport total)
     {

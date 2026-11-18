@@ -507,7 +507,7 @@ public class RunSuspendTests
     public void ShapeFingerprint_MatchesCurrentFormat_DamageByWeaponIsEight()
     {
         // 짐·RunStats(조각 포함)·FairnessCounters·RoomRecord·RunDepth·RunSnapshot 의 공개 멤버를 바꾸면 깨진다 → RunSnapshot.CurrentFormat 과 ShapeFingerprint 를 함께 올린다
-        Assert.Equal(9, RunSnapshot.CurrentFormat);   // 9: StatKey 발동 패시브·CC, 8: 짐 마나·회복 물약, 7: 무기 그릇 8, 6: StatKey 마나 둘, 5: RunStats.Shards·DeathDefiance(영구 성장), 4: StatKey.BlinkDistance, 3 = 보스 묶음 B: StatKey 순간이동 키 셋(CarriedStat)·RunStats.Blinks (2 = v0.9 WP1g: 짐 장비·지갑·물약 칸·만렙 순번, GoldSpent·PotionsDrunk, RoomRecord 새 열, MerchantsMet)
+        Assert.Equal(10, RunSnapshot.CurrentFormat);   // 10: StatKey.BlinkInvuln, 9: StatKey 발동 패시브·CC, 8: 짐 마나·회복 물약, 7: 무기 그릇 8, 6: StatKey 마나 둘, 5: RunStats.Shards·DeathDefiance(영구 성장), 4: StatKey.BlinkDistance, 3 = 보스 묶음 B: StatKey 순간이동 키 셋(CarriedStat)·RunStats.Blinks (2 = v0.9 WP1g: 짐 장비·지갑·물약 칸·만렙 순번, GoldSpent·PotionsDrunk, RoomRecord 새 열, MerchantsMet)
         Assert.Equal(RunSnapshot.ShapeFingerprint, RunSnapshot.ComputeShapeFingerprint());
         Assert.Equal(8, new RunStats().DamageByWeapon.Length);   // 2026-11-15 액티브 4 + 자동 4
         Assert.Null(typeof(RunStats).GetField("WeaponSlotCount"));    // v0.8.1: 상수 없앰

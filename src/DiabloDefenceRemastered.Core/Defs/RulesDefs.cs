@@ -70,6 +70,13 @@ public sealed record RoomRulesDef
     public required DefRef<RewardDef> FallbackReward { get; init; }
     /// <summary>판을 시작하자마자 고르는 보상(2026-11-18 사용자 결정 "시작하자마자 액티브 스펠 하나 고르고 시작" — 액트 1 첫 방, 짐 없는 새 판만). 없으면 없음.</summary>
     public DefRef<RewardDef>? StartReward { get; init; }
+    /// <summary>
+    /// 강화 창(2026-11-18 육성 개편 1단계 — 사용자 결정 S2 A "책은 떨어지고, 닿으면 카드 창"): 있으면 보물 상자 책·정예 상자·우두머리 상자의 무작위 +1 대신
+    /// 이 보상(<c>weapon_cards</c> — 가진 주문·패시브 강화 카드)의 창을 강화 횟수만큼 하나씩 띄운다(<c>OfferSource.Upgrade</c>). 없으면 예전 무작위 +1(시험 정의).
+    /// </summary>
+    public DefRef<RewardDef>? UpgradeReward { get; init; }
+    /// <summary>보스 처치 순간 채우는 체력 = 최대 체력 × 이 값(2026-11-18 보스 보상 단계, 기획 11.4 "체력 전부 회복"). 0 이면 없음.</summary>
+    public float BossHeal { get; init; }
     /// <summary>계단에서 여는 칸 수(v0.8, 3.6 "계단 보상" — <c>RunSlots.OpenAt</c>).</summary>
     public required StairsRulesDef Stairs { get; init; }
     /// <summary>
@@ -115,6 +122,8 @@ public sealed record RewardRulesDef
     /// <summary>물약 칸이 빈 채 체력 비율 &lt; <see cref="HealerBoostBelow"/> 면 물약 상인(페핀) 가중 × 이 값(1.5).</summary>
     public required float HealerBoost { get; init; }
     public required float HealerBoostBelow { get; init; }
+    /// <summary>액트 1 에서 성소 문이 처음 나오는 다음 방 번호(2026-11-18 육성 개편 1단계 — 3: 주문이 둘 이상 생긴 뒤). 0 이면 처음부터.</summary>
+    public int ShrineFirstRoom { get; init; }
 }
 
 /// <summary>

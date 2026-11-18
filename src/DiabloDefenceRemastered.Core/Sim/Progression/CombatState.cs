@@ -1,7 +1,9 @@
 namespace DiabloDefenceRemastered.Core.Sim.Progression;
 
-/// <summary>대기 중인 보상 창 하나(마법서 = Tome, 매혹의 성소 = Shrine — 6.18).</summary>
-public readonly record struct PendingReward(RewardDef Reward, OfferSource Source);
+/// <summary>
+/// 대기 중인 보상 창 하나(마법서 = Tome, 매혹의 성소 = Shrine — 6.18, 강화 창 = Upgrade — 2026-11-18). <paramref name="Preview"/> = 문 위에 보인 카드(첫 카드 묶음에 반드시 넣음).
+/// </summary>
+public readonly record struct PendingReward(RewardDef Reward, OfferSource Source, CardPreview? Preview = null);
 
 /// <summary>
 /// WP3 의 방 수명 상태(<see cref="World.Combat"/>). 판 수명 값(레벨·경험치·재추첨·<c>Mods</c>·<c>Shrines</c>·시간 효과)은 방을 나갈 때
@@ -53,6 +55,8 @@ public sealed class CombatState
     public int ShopLockTicks;
     /// <summary>주인공이 상인 여는 거리 밖에 섰음(v0.9 — 닫은 뒤에는 밖으로 나갔다 다시 들어와야 다시 연다). 방 처음엔 참.</summary>
     public bool ShopAway = true;
+    /// <summary>이 방에서 닫은 선택 창 수(2026-11-18 — 로그 <c>ROOM windows</c>, 고르기·건너뛰기 모두).</summary>
+    public int WindowsClosed;
     /// <summary>능력치를 다시 계산해야 함(칸·레벨·덧값이 바뀜).</summary>
     public bool StatsDirty = true;
 

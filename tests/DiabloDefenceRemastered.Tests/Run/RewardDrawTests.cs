@@ -193,4 +193,28 @@ public class RewardDrawTests
             Assert.Equal([TestDefs.RewardChestId], picked.Select(r => r.Id));
         }
     }
+
+    /// <summary>2026-11-18 육성 개편 1단계: 성소는 액트 1 의 <c>shrine_first_room</c>(3)번 방으로 가는 문부터.</summary>
+    [Fact]
+    public void Shrine_FromShrineFirstRoom()
+    {
+        var a = Act(merchants: false);
+        var act = a with { Rewards = a.Rewards with { Weights = [.. a.Rewards.Weights, new(DefRef<RewardDef>.To(R(TestDefs.RewardShrineId)), 500f)] } };
+        var rules = Rules with { Rewards = Rules.Rewards with { ShrineFirstRoom = 3 } };
+        var early = 0;
+        var later = 0;
+        for (ulong seed = 0; seed < 100; seed++)
+        {
+            var plan = RunPlanner.PlanAct(act, 1, seed, rules);
+            for (var i = 0; i < 4; i++)
+            {
+                var picks = RewardDraw.Pick(act, plan.Rooms[i], plan.Rooms[i + 1], plan.Rooms[i].ExitGates.Count, State(), rules, _ => true);
+                var shrine = picks.Count(r => r.Kind == RewardKind.Shrine);
+                if (plan.Rooms[i + 1].Number < 3) early += shrine;
+                else later += shrine;
+            }
+        }
+        Assert.Equal(0, early);
+        Assert.True(later > 100);                                                        // 가중 500 이라 거의 늘 보임
+    }
 }

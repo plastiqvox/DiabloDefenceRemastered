@@ -71,6 +71,9 @@ public static class HeroBlink
     /// <summary>거리 = max(<c>min_distance</c>, <c>distance</c> + <c>blink_distance</c>).</summary>
     public static float Distance(Hero hero, BlinkRulesDef rules) => MathF.Max(rules.MinDistance, rules.Distance + hero.Stats[StatKey.BlinkDistance]);
 
+    /// <summary>도착 무적 = max(0, <c>invuln</c> + <c>blink_invuln</c>).</summary>
+    public static float InvulnTime(Hero hero, BlinkRulesDef rules) => MathF.Max(0f, rules.Invuln + hero.Stats[StatKey.BlinkInvuln]);
+
     /// <summary>벽 넘기 도착 자리가 지금 자리에서 걸어서 닿아야 하는 길 길이 상한(px) — 막힌 칸·맵 밖 주머니에 숨지 못하게.</summary>
     public const float MaxWalkBack = 2000f;
 
@@ -181,7 +184,7 @@ public static class HeroBlink
         hero.Vel = Vector2.Zero;
         hero.KnockbackVel = Vector2.Zero;
         hero.KnockbackTime = 0f;
-        hero.BlinkInvulnTime = rules.Invuln;
+        hero.BlinkInvulnTime = InvulnTime(hero, rules);
         hero.BlinkCast = 0f;
         hero.Facing = hero.BlinkDir;
         hero.Intent = MoveIntent.Hold;

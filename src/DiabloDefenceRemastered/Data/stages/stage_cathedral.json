@@ -20,8 +20,12 @@
         { "kind": "elite",  "from": "07:30", "to": "08:30", "number": 7, "floor": 3, "miniboss": "blackash" },
         { "kind": "normal", "from": "08:30", "to": "10:00", "number": 8, "floor": 4 },
         { "kind": "boss",   "from": "10:00",                "number": 9, "floor": 4, "boss": "skeleton_king" } ],
-      "rewards": { "weights": { "reward_tome": 30, "reward_chest": 30, "reward_potion": 15, "reward_smith": 8, "reward_witch": 8, "reward_healer": 6, "reward_shards": 25 },
-                   "first_room": "reward_tome", "boss_room": "reward_tome", "gold_scale": 1.0 },   // boss_room: 보스방 앞은 포탈 하나·보상 고정(2026-11-15)
+      // 2026-11-18 육성 개편 1단계: 성소 셋 가중 9·8·8(기획 11.4), 방 정리 기본 수입 room_shards = 2 + 1 × 방 자리(사용자 결정 B2),
+      // 해골왕을 이긴 판의 파편 덩이 clear_shards = 첫 +200 · 둘째 +40 · 그 뒤 +15(요구 7 — 저장 act_clears 로 셈). boss_room 마법서는 보스 보상 단계에서 이제 받는다
+      "rewards": { "weights": { "reward_tome": 30, "reward_chest": 30, "reward_potion": 15, "reward_smith": 8, "reward_witch": 8, "reward_healer": 6, "reward_shards": 25,
+                               "shrine_enchanted": 9, "shrine_fascinating": 8, "shrine_gloomy": 8 },
+                   "first_room": "reward_tome", "boss_room": "reward_tome", "gold_scale": 1.0,   // boss_room: 보스방 앞은 포탈 하나·보상 고정(2026-11-15)
+                   "room_shards": { "base": 2, "per_room": 1, "elite_mul": 1, "boss_mul": 1 }, "clear_shards": [200, 40, 15] },
       "lighting": { "ambient": [200, 200, 215], "darkness": 0.87,     // 2026-11-13 사용자 요청 "더 어둡게"·"아직도 환하다" — 0.5 → 0.72(주변 밝기 0.39 → 0.22). 2026-11-15 "좀더 시야를 좁게 어둡게" — 0.72 → 0.82(0.22 → 0.14), 다시 "좀더 시야 좁게하고 어둡게" 0.87(0.10)
                     "hero_light": { "color": [255, 240, 220], "radius": 380, "draw_scale": 0.8 },   // draw_scale 0.8(2026-11-15 "시야 좁게" — 그리는 빛만 304px, 판정 380 그대로). 시야 반경(10.7) — 2026-11-13 사용자 요청 "시야를 줄여" 420 → 380(검사 하한 13.5-15 — 원거리 적 kite 띠 + 여유가 빛 안이어야 함)
                     "unit_min_light": 0.6, "lights": [] },

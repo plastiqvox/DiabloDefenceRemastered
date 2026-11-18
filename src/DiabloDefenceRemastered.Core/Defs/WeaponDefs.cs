@@ -119,6 +119,11 @@ public sealed record PassiveDef : IDef
     /// 레벨 있음, 진화의 짝이 아님, <see cref="Trait"/> 와 함께 참이면 오류(13.5-23).
     /// </summary>
     public bool Blessing { get; init; }
+    /// <summary>
+    /// 마법서 새 패시브 후보에 나오는가(2026-11-18 육성 개편 1단계 — 능력치형 패시브 활력·마력 증폭·정신 집중은 레벨업 능력치 카드와 같은 키라 후보에서 뺌, JSON <c>offer: false</c>).
+    /// 정의는 남는다(<c>--passives</c>·가진 것의 강화는 그대로).
+    /// </summary>
+    public bool Offer { get; init; } = true;
 }
 
 public sealed record OnAcquireDef

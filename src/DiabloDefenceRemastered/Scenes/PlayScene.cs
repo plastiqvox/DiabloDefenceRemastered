@@ -253,7 +253,7 @@ public sealed class PlayScene : IScene
         Consume(old);                    // 옛 월드의 남은 표시 이벤트(나감 틱 것)는 옛 월드 틱으로 소비하고 비운다(7.11)
         LogInnerRooms(old);
         _session.Advance();
-        LogRooms();
+        LogRooms(old);
         var world = World;
         _maxHpIn = world.Hero.MaxHp;
         _shop.Sync(null);
@@ -272,7 +272,7 @@ public sealed class PlayScene : IScene
         Consume(old);
         LogInnerRooms(old);
         _session.Warp(index);
-        LogRooms();
+        LogRooms(old);
         var world = World;
         _maxHpIn = world.Hero.MaxHp;
         _shop.Sync(null);
@@ -290,7 +290,7 @@ public sealed class PlayScene : IScene
         var world = World;
         LogInnerRooms(world);
         var run = _session.Conclude();
-        LogRooms();
+        LogRooms(world);
         LogPolicy();
         if (_policy is { } p)
             foreach (var s in p.RoomStats) _flow.Log.Info(RunLog.Visits(s));
@@ -324,7 +324,7 @@ public sealed class PlayScene : IScene
         }
         world.Presentation.Clear();       // Suspend 의 한 틱이 낸 렌더·소리 신호는 버린다(8.3)
         LogInnerRooms(world);
-        LogRooms();
+        LogRooms(world);
         _flow.App.Save.SaveRun(snapshot);
         _finished = true;
         _stack?.Reset(new TitleScene(_flow));
@@ -333,14 +333,18 @@ public sealed class PlayScene : IScene
 
     // ── 로그 ─────────────────────────────────────────
 
-    private void LogRooms()
+    /// <summary>끝난 방의 <c>ROOM</c> 줄. <paramref name="leaving"/> = 그 방 월드(나간 뒤에도 그대로 남음) — 창 수·스킬 레벨(2026-11-18)을 읽는다.</summary>
+    private void LogRooms(World leaving)
     {
         var rooms = _session.Run.Rooms;
         var stats = _session.Run.Stats;
+        var (skillSum, skillMax) = RoomLogExtra.SkillLevels(leaving.Hero);
+        var windows = leaving.Progression?.WindowsClosed ?? 0;
         for (; _loggedRooms < rooms.Count; _loggedRooms++)
         {
             _flow.Log.Info(RunLog.Room(rooms[_loggedRooms], new RoomLogExtra(_maxHpIn, stats.Kills - _killsBase, stats.Gold - _goldBase,
-                                                                              stats.Blinks - _blinksBase, stats.DamageTaken - _damageBase)));
+                                                                              stats.Blinks - _blinksBase, stats.DamageTaken - _damageBase,
+                                                                              windows, skillSum, skillMax)));
             _killsBase = stats.Kills;
             _goldBase = stats.Gold;
             _blinksBase = stats.Blinks;

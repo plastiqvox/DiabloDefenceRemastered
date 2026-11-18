@@ -1531,6 +1531,14 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 _ui.Fill(new RectF(top.X - 18, top.Y - 18, top.X + 18, top.Y + 18), frame, 0.9f);
                 _ui.Fill(new RectF(top.X - 16, top.Y - 16, top.X + 16, top.Y + 16), new Rgb(24, 20, 18), 0.85f);
                 RewardIcons.Door(_ui, art, w.Defs, reward, new RectF(top.X - 15, top.Y - 15, top.X + 15, top.Y + 15));
+                // 2026-11-18 문 위 카드 미리 보기: 보상 아이콘 오른쪽 아래에 그 카드 아이콘(22px, 주황 테 — 마법서 카드 띠 색)
+                if (exit.Preview is { Icon: { } pi })
+                {
+                    _ui.Fill(new RectF(top.X + 6, top.Y, top.X + 32, top.Y + 26), new Rgb(230, 140, 50), 0.95f);
+                    var box = new RectF(top.X + 8, top.Y + 2, top.X + 30, top.Y + 24);
+                    _ui.Fill(box, new Rgb(24, 20, 18), 0.9f);
+                    RewardIcons.Fit(_ui, art, pi, box, 1f);
+                }
             }
             // 포탈 위 이름 + 한 줄 설명(2026-11-15 "포탈 위에 보상을 대략적으로"): 아이콘 위에 늘 — 멀면(300px 넘게) 흐리게
             var near = Vector2.Distance(f.HeroDraw, center) <= 300f;

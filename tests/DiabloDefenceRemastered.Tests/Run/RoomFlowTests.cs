@@ -459,13 +459,33 @@ public class RoomFlowTests
     }
 
     [Fact]
-    public void Boss_Last_IsVictory()
+    public void Boss_Last_RewardPhaseThenVictory()
     {
+        // 2026-11-18 보스 보상 단계: 판의 마지막 보스도 보상 단계(떨군 정예 상자 — 강화 창)를 거친 뒤 승리, 문은 열지 않는다
+        var chestDef = TestDefs.Basic().Pickups.Get(TestDefs.EliteChestId);
         var kill = false;
-        var t = Room(RoomPhase.Survive, clock: 600, room: TestDefs.Room(RoomKind.Boss, 360f, null, 6), last: true,
-                     inject: w => { if (kill) w.Events.Current.BossDefeated.Add(new BossDefeated(default, 0, Vector2.Zero)); });
+        var t = Room(RoomPhase.Survive, clock: 600, room: TestDefs.Room(RoomKind.Boss, 360f, null, 6), last: true, inject: w =>
+        {
+            if (!kill) return;
+            w.Events.Current.BossDefeated.Add(new BossDefeated(default, 0, Vector2.Zero));
+            var c = w.Pickups.Add();                                     // 보스가 같은 틱에 떨군 정예 상자
+            c.Def = chestDef;
+            c.SpawnTick = w.Tick;
+            c.Pos = c.PrevPos = new Vector2(100, 700);
+            kill = false;
+        });
         kill = true;
         t.Step();
+        var room = t.World.Room!;
+        Assert.Equal(RoomPhase.Reward, room.Phase);
+        Assert.Equal(RunOutcome.Running, t.World.Outcome);
+        var chest = t.World.Pickups[0];
+        Assert.True(chest.GatesExit);
+        t.Step(30);
+        Assert.Equal(RunOutcome.Running, t.World.Outcome);          // 상자를 열기 전에는 승리 아님
+        t.World.Pickups.Remove(chest.Id);
+        t.Step();
         Assert.Equal(RunOutcome.VictoryPending, t.World.Outcome);
+        Assert.Equal(RoomPhase.Reward, room.Phase);                   // 문 단계로 가지 않음
     }
 }

@@ -20,14 +20,23 @@ public sealed record ReplaceOption(ReplaceTarget Target, string Name, IconDef? I
 /// <summary>
 /// 선택 창의 출처(v0.7 → v0.8, 6.18). 보상 창은 레벨업 오버레이를 재사용한다 — 마법서 = 무기 카드만,
 /// <see cref="Shrine"/>(v0.8) = 매혹의 성소의 무기 고르기 창(<c>pick_weapon</c> — 축복 창이 아님, 카드 = <c>pick_max_level</c> 이하 진화 아닌 무기).
+/// <see cref="Upgrade"/>(2026-11-18 육성 개편 1단계) = 강화 창(<c>rules.rooms.upgrade_reward</c> — 보물 상자 책·정예 상자의 강화 1회마다, 카드 = 가진 주문·패시브 강화).
 /// </summary>
-public enum OfferSource : byte { LevelUp, Tome, Shrine }
+public enum OfferSource : byte { LevelUp, Tome, Shrine, Upgrade }
+
+/// <summary>
+/// 문 위 카드 미리 보기(2026-11-18 육성 개편 1단계 — 마법서 문 위에 그 마법서가 낼 카드 하나): 문을 여는 틱에 뽑고, 그 문의 마법서 창 첫 카드 묶음에 반드시 넣는다
+/// (집는 순간 그 카드가 후보에 없으면 — 만렙 등 — 빠짐). <paramref name="Tag"/> = 원소 이름(주문)·<c>패시브</c>, 문 위 글자에 쓴다.
+/// </summary>
+public readonly record struct CardPreview(CardKind Kind, string Id, string Name, IconDef? Icon, string Tag);
 
 /// <summary>
 /// 지금 보여 줄 선택지. 3장 미만일 수 있다. <paramref name="Source"/>(v0.7, 끝 인자 — 기존 호출은 그대로 레벨업)로 자동 조작 <c>PickCard</c> 가 규칙을 고른다.
 /// <paramref name="Reward"/>(v0.9 WP1g — WP6 요청 3): 보상 창(<c>Tome</c>·<c>Shrine</c>)이면 그 보상 정의(건너뛰기 회복 문구·성소 카드 둘째 줄), 레벨업 창은 null.
+/// <paramref name="Rerollable"/>(2026-11-18): 재추첨해도 같은 카드뿐이면(강화 창 후보 수 ≤ 카드 수 — 판 초반) 거짓 — 창이 재추첨을 막고 횟수를 쓰지 않는다.
 /// </summary>
-public sealed record LevelUpOffer(int Level, IReadOnlyList<LevelUpCard> Cards, int RerollsLeft, OfferSource Source = OfferSource.LevelUp, RewardDef? Reward = null);
+public sealed record LevelUpOffer(int Level, IReadOnlyList<LevelUpCard> Cards, int RerollsLeft, OfferSource Source = OfferSource.LevelUp, RewardDef? Reward = null,
+                                  bool Rerollable = true);
 
 /// <summary>
 /// 상자 한 칸의 종류. v0.8: <see cref="Temper"/> = 정예 상자의 빈 강화(올릴 것이 없을 때 <c>단련</c> — <c>rules.level_up.temper</c>, 기획 v0.8.1 11.1). v0.7 의 <c>Gold</c> 를 바꿨다.
@@ -95,9 +104,18 @@ public interface IProgression
     bool RewardAvailable(RewardDef reward);
 
     /// <summary>
+    /// 문 위 카드 미리 보기(2026-11-18): 마법서 꼴 보상(<c>weapon_cards</c>, 시작 주문 창 제외)이 다음 방 <paramref name="next"/> 에서 낼 수 있는 카드 하나를 뽑는다(카드 난수).
+    /// 후보가 없으면 null. 문을 여는 틱에 문마다 한 번 부른다. 기본 구현 = 없음(시험용 가짜 진행).
+    /// </summary>
+    CardPreview? PreviewCard(RewardDef reward, RoomPlan next) => null;
+
+    /// <summary>
     /// 빌드에 남은 칸 레벨(v0.8 — 로그 <c>ROOM picks_left</c>, 9절): 열린 칸마다 (최대 − 지금), 빈 칸은 최대. 0 이면 만렙.
     /// </summary>
     int PicksLeft { get; }
+
+    /// <summary>이 방에서 닫은 선택 창 수(2026-11-18 — 로그 <c>ROOM windows</c>: 레벨업·마법서·강화·성소 창을 고르거나 건너뜀). 방 수명. 기본 구현 = 0.</summary>
+    int WindowsClosed => 0;
 }
 
 /// <summary>

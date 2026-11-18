@@ -6602,6 +6602,25 @@ WP1g(11.1 — 계약 갱신 v0.9·v0.9.1 + 단계 1 이 쌓은 요청, 형과 �
 - WP7: `run.json` Format 2(옛 판 1 은 불일치로 버림 — 이미 대조가 함), `ROOM` 새 열(`hp_in`·`kills`·`gold`·`gold_spent`·`shop`·`potions`·`drunk`), `StateHasher` 에 장비·지갑·물약 칸·`Heal`, `IDevHooks` 구현·`AppServices.Content`·`AssetProblems`·`AssetRoot` 채우기, `IAudioServices.Dispose` 를 계약으로 부르기.
 - WP8: `PotionDrink`(지금 `ui.potion_drink`)·`PotionDenied`·`HealOnEnter`·`ShopOpen`(인사 대사)·`ShopBuy`·`ShopDenied`·`ChestDrop` 연결 키, `PlayReward` 본문(선택), `AppServices.AssetRoot` 로 자원 위치.
 
+### 13.25 2026-11-18 — 육성 개편 1단계(기획 39절) 받기
+
+`docs/reviews/progression-review.md` 7절 1단계를 코드로 옮기며 바뀐 계약만 적는다(규칙·값은 기획 39절).
+
+| 무엇 | 계약 변경 |
+|---|---|
+| 강화 창 | `OfferSource.Upgrade`, `rules.rooms.upgrade_reward`(`RoomRulesDef.UpgradeReward` — `weapon_cards`·새 가중 0, `DataRules` 가 검사). 있으면 정예 상자 획득물(`kind: chest`)은 `ProgressionService.QueueChest` → 보상 대기에 강화 창 n 개, 보물 상자 책은 무작위 칸을 뽑지 않고(`Pickup.RewardChosen` −1) 강화 창 `weapon_levels` 개. 진화할 것이 있으면 진화 1회만 예전 상자 대기(`PendingChests`·`OpenChest`)·나머지는 강화 창, 규칙이 없으면 예전 상자 대기 그대로. 올릴 것이 없는 강화 창 = `단련` + 알림(`ProgressionService.TemperBanner`) |
+| 문 위 카드 미리 보기 | `CardPreview`, `RoomExit.Preview`(끝 인자), `IProgression.PreviewCard(reward, next)`(기본 null — 카드 난수 `LevelUp`, 다음 방 서클 상한), `RunState.NextPreview`, `RoomState.Preview`, `PendingReward.Preview` — 첫 카드 묶음에 반드시 |
+| 보스 보상 단계 | 판의 마지막 보스 방도 보스 처치 → 무너짐 → `rules.rooms.boss_heal` → 보상 단계, 보상 단계가 끝나는 틱에 `BeginVictory`(문 단계 없음). 마지막 일격과 주인공 죽음이 같은 틱이면 바로 승리(3.5) |
+| 성소 | 데이터만(코드는 v0.8 그대로). `RewardRulesDef.ShrineFirstRoom`(선택, 0 = 처음부터) — `RewardDraw` 거르기 |
+| 파편 | `StageRewardsDef.RoomShards`(`RoomShardsDef` — base·per_room 필수, 보상 단계에 들어갈 때 `RunStats.Shards` +) · `ClearShards`/`ClearShardsFor(n)`. `DataRules`: 음수 금지(`room_shards`·`clear_shards`·`shrine_first_room`) |
+| 첫 클리어 | `SaveData` 판 2 — `act_clears`(액트 ID → 이긴 판 수, 판 1 파일은 빈 표로 읽음). `SaveBook.ActClears`·`RecordRunEnd(shards, clearedActId)` → `RunEndSaved(ClearNth, ClearShards, Saved)`(판 파편·클리어 수·덩이를 한 번에 씀), 게임 `ISaveService.RecordRunEnd`(기본 구현 = 파편만). 결과 화면에서 한 번, 이긴 판이면 로그 `CLEAR act=… nth=… shards=…` |
+| 패시브 후보 | `PassiveDef.Offer`(JSON `offer`, 기본 참) — 거짓이면 마법서 새 패시브 후보에서 빠짐 |
+| 재추첨 | `LevelUpOffer.Rerollable`(끝 인자, 기본 참) — 강화 창 후보 수 ≤ 카드 수면 거짓, `RerollReward` 는 횟수를 쓰지 않음 |
+| 불변식 | `InvariantReport.StuckFloor` 2 — 끼임 기준 = max(2마리, 살아 있는 적 2%) |
+| 로그 | `ROOM` 끝에 `windows=`(`IProgression.WindowsClosed` — 방 수명, 기본 0)·`skill_sum=`·`skill_max=`(나갈 때 칸 레벨) |
+
+계단 저장 `RunSnapshot` 모양은 바뀌지 않았다(`RunStats`·`RoomRecord`·`HeroCarry` 그대로 — 새 값은 방 수명 상태·로그 쪽에 둠).
+
 ---
 
 ## 부록 A. 원작 형식 규칙 (조사 문서·시제품에서 옮김)

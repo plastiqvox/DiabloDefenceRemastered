@@ -30,7 +30,8 @@ public readonly record struct RewardDrawState(float HpRatio, int Potions, IReadO
 /// <item><b>보장</b>: 체력 &lt; <c>heal_guarantee_below</c> 면 첫 출구 문(거울판이면 짝 — <c>ExitGates[0]</c>)이 회복 문. 상인 보장(이 액트에 상인 문이 안 보였고 다음 방 번호 = <c>merchant_guarantee_room[액트]</c>, 상인 조건 통과)이면
 /// 둘째 문이 상인(누구인지는 거른 상인 중 균등 — 계획의 마지막 난수). 겹치면 회복이 첫 문·상인이 둘째 문.</item>
 /// <item><b>거르기</b>로 나머지 문을 줄 순서대로 채운다: <c>IProgression.RewardAvailable</c>, 회복 문 = 체력 ≥ <c>heal_skip_at_least</c> 면 빠짐,
-/// 상인 = 다음 방이 일반 방 ∧ (액트 1 이면 다음 방 번호 ≥ <c>merchant_first_room</c>) ∧ 바로 앞 방(이 방)이 상인 방 아님 ∧ 이 액트 상인 방 &lt; <c>merchant_per_act</c> ∧ 이 문 단계에 상인 문이 아직 없음.
+/// 상인 = 다음 방이 일반 방 ∧ (액트 1 이면 다음 방 번호 ≥ <c>merchant_first_room</c>) ∧ 바로 앞 방(이 방)이 상인 방 아님 ∧ 이 액트 상인 방 &lt; <c>merchant_per_act</c> ∧ 이 문 단계에 상인 문이 아직 없음,
+/// 성소(2026-11-18) = 액트 1 이면 다음 방 번호 ≥ <c>shrine_first_room</c>.
 /// 같은 ID 는 두 문에 두지 않고, 모자라면 <c>fallback_reward</c>(같은 종류가 두 문에 올 수 있음).</item>
 /// </list>
 /// 체력 조건은 최대 체력이 0 인 월드(성장 모듈이 없는 시험)에서는 보지 않는다.
@@ -93,6 +94,7 @@ public static class RewardDraw
             {
                 RewardKind.HealNextRoom => !(st.HpKnown && st.HpRatio >= rr.HealSkipAtLeast),
                 RewardKind.Merchant => merchantOpen,
+                RewardKind.Shrine => !(plan.Act == 1 && next.Number < rr.ShrineFirstRoom),   // 2026-11-18 성소는 3번 방으로 가는 문부터
                 _ => true,
             };
         }
