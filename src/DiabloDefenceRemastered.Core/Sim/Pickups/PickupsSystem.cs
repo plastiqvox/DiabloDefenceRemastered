@@ -211,7 +211,9 @@ public sealed class PickupsSystem : ISimSystem
                 MagnetizeAll(world, includeGold: false);
                 break;
             case PickupKind.Chest:
-                world.Combat.Chests.Add(Math.Max(1, p.Value));
+                // 2026-11-18 육성 개편 1단계: 강화 창 규칙이 있으면 강화 횟수만큼 강화 창(성장 모듈이 없으면 예전 상자 대기)
+                if (progression is not null) progression.QueueChest(p.Value);
+                else world.Combat.Chests.Add(Math.Max(1, p.Value));
                 break;
         }
         world.Presentation.Cue(new CueEvent(world.Tick, CueKind.PickupCollected, p.Pos, def));

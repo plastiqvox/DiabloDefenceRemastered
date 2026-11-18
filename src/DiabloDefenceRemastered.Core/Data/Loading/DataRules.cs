@@ -326,6 +326,11 @@ internal static class DataRules
             // ④ 문 보상(액트 쪽)
             if (s.Rewards.Weights.Count(w => w.Weight > 0) < 2) Err("stages", s.Id, ".rewards.weights", "가중 > 0 인 보상이 둘 이상이어야 한다(출구 문 둘, 13.5-23 ④)");
             if (s.Rewards.FirstRoom is null) Err("stages", s.Id, ".rewards.first_room", "first_room 이 없다(13.5-23 ④)");
+            // 2026-11-18 육성 개편 1단계: 파편 기본 수입·클리어 덩이는 음수가 아니다
+            if (s.Rewards.RoomShards is { } rs && (rs.Base < 0f || rs.PerRoom < 0f || rs.EliteMul < 0f || rs.BossMul < 0f))
+                Err("stages", s.Id, ".rewards.room_shards", "방 정리 파편 값은 0 이상이다");
+            for (var i = 0; i < s.Rewards.ClearShards.Count; i++)
+                if (s.Rewards.ClearShards[i] < 0) Err("stages", s.Id, $".rewards.clear_shards[{i}]", $"클리어 파편 덩이 {s.Rewards.ClearShards[i]} < 0");
         }
 
         /// <summary>13.5-3: 구간이 0:00 부터 보스 방 t 시작(보스 방이 없으면 마지막 방 t 끝)까지 빈틈·겹침 없이, 가중치 합 > 0, during: boss 는 보스 방이 있을 때만.</summary>
@@ -455,6 +460,14 @@ internal static class DataRules
                     if (rooms.CircleFrom[i] < rooms.CircleFrom[i - 1]) RuleErr("rooms", $".circle_from[{i}]", "서클이 높을수록 같거나 늦게 열려야 한다");
                 if (rooms.BossPassiveSlots < 0)
                     RuleErr("rooms", ".boss_passive_slots", $"우두머리 처치 패시브 칸 {rooms.BossPassiveSlots} < 0");
+                // 2026-11-18 강화 창: 마법서 꼴(weapon_cards), 새 것 없이 가진 것 강화만
+                if (rooms.UpgradeReward is { IsBound: true } up
+                    && (up.Def.Kind != RewardKind.WeaponCards || up.Def.Cards is not { NewWeapon: <= 0f, NewPassive: <= 0f, ActiveOnly: false }))
+                    RuleErr("rooms", ".upgrade_reward", $"강화 창 '{up.Id}' 는 새 카드 가중이 0 인 weapon_cards 보상이어야 한다");
+                if (rooms.Rewards.ShrineFirstRoom < 0)
+                    RuleErr("rooms", ".rewards.shrine_first_room", $"성소 첫 방 {rooms.Rewards.ShrineFirstRoom} < 0");
+                if (rooms.BossHeal is < 0f or > 1f)
+                    RuleErr("rooms", ".boss_heal", $"보스 처치 회복 {rooms.BossHeal} 은 0~1 이다");
             }
             if (defs.Rules.LevelUp is { Temper: { } temper } lu && !lu.Fillers.Any(f => f.Id == temper))
                 RuleErr("level_up", ".temper", $"temper '{temper}' 가 fillers 에 없다{IdSuggest.Hint(temper, lu.Fillers.Select(f => f.Id))}(13.5-23 ④)");

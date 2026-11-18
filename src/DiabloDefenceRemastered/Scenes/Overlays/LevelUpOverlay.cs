@@ -89,7 +89,7 @@ public sealed class LevelUpOverlay(GameFlow flow, World world, bool reward) : IS
             if (input.IsPressed(UiButtons.Confirm)) { Choose(_focus); return; }
             if (input.IsPressed(UiButtons.Click) && hovered >= 0) { Choose(hovered); return; }
         }
-        if (input.IsPressed(UiButtons.Reroll) && _offer.RerollsLeft > 0) { Reroll(); return; }
+        if (input.IsPressed(UiButtons.Reroll) && _offer.RerollsLeft > 0 && _offer.Rerollable) { Reroll(); return; }
         if (input.IsPressed(UiButtons.Skip)) Skip();
     }
 
@@ -236,7 +236,7 @@ public sealed class LevelUpOverlay(GameFlow flow, World world, bool reward) : IS
             }
         }
         var bottom = Theme.Height / 2 + CardHeight / 2 + 30;
-        Ui.Centered(c, $"[R] 재추첨 ({_offer.RerollsLeft})", Theme.Width / 2 - 140, bottom, Theme.BodyText, _offer.RerollsLeft > 0 ? Theme.Text : Theme.Grey);
+        Ui.Centered(c, $"[R] 재추첨 ({_offer.RerollsLeft})", Theme.Width / 2 - 140, bottom, Theme.BodyText, _offer.RerollsLeft > 0 && _offer.Rerollable ? Theme.Text : Theme.Grey);
         Ui.Centered(c, RunText.SkipLine(SkipHeal), Theme.Width / 2 + 140, bottom, Theme.BodyText, Theme.Text);
         c.End();
     }

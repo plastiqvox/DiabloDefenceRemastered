@@ -2,7 +2,8 @@ namespace DiabloDefenceRemastered.Core.Sim.Contracts;
 
 /// <summary>
 /// 방 흐름 단계 (v0.7, 사용자 결정 R — 설계서 3.6 결정 3). 들어옴 → 생존 → 정리 → 보상 → 문 → 나감. 전이는 <c>RoomFlowSystem</c>(16단계) 한 곳.
-/// 보스 방은 생존 → 보상(정리 없음), 판의 마지막 방은 정리 끝(또는 보스 처치)이 승리라 보상 이후로 가지 않는다.
+/// 보스 방은 생존 → 보상(정리 없음), 판의 마지막 방은 정리 끝이 승리라 보상 이후로 가지 않는다 —
+/// 2026-11-18: 판의 마지막 보스 방은 보상 단계(덤 보상·정예 상자 강화 창)를 마친 순간이 승리다(문 단계 없음).
 /// </summary>
 public enum RoomPhase : byte { Enter, Survive, Cleanup, Reward, Doors, Exit }
 
@@ -11,8 +12,9 @@ public enum RoomPhase : byte { Enter, Survive, Cleanup, Reward, Doors, Exit }
 /// 다음 방이 정예·보스 방이면 <paramref name="NextKind"/>·<paramref name="NextBoss"/>(문 위 <c>정예</c>·보스 이름과 덤 아이콘), 액트 보스 방이면 보상 없이 <paramref name="Stairs"/>·<paramref name="NextActName"/>(<c>지하묘지로</c>).
 /// </summary>
 /// <param name="NextFloor">v0.8: 다음 방 층(<c>RoomDef.Floor</c>)이 이 방과 다르면 그 층(문 위 <c>▼ 2층</c>·넘김 어둠 <c>transition_floor</c> — 계단 문도), 같거나 층을 안 적었으면 0.</param>
+/// <param name="Preview">2026-11-18: 마법서 문이면 그 마법서가 낼 카드 하나(<see cref="CardPreview"/> — 문 위에 보이고, 그 마법서 창에 반드시 들어감). 없으면 null.</param>
 public readonly record struct RoomExit(string GateId, RewardDef? Reward, RoomKind NextKind, EnemyDef? NextBoss, bool Stairs, string? NextActName,
-                                       int NextFloor = 0);
+                                       int NextFloor = 0, CardPreview? Preview = null);
 
 /// <summary>
 /// 방 월드 하나를 만드는 입력(3.6 결정 4). <c>World(defs, RoomStart)</c> 가 씨앗(<c>Plan.RoomSeed</c>)·액트(<c>Run.Act.Act</c>)·직업(<c>Run.HeroClass</c>)을 여기서 읽는다.
@@ -120,6 +122,11 @@ public sealed class RoomState
     /// <c>RoomFlow</c>: <see cref="ShopState.Visited"/> 전에는 보상 단계가 끝나지 않고(문이 안 열림), <see cref="ShopState.Open"/> 이면 나가지 못한다.
     /// </summary>
     public ShopState? Shop { get; internal set; }
+
+    /// <summary>
+    /// 이 방으로 들어온 문 위에 보인 카드(2026-11-18 — <see cref="RoomExit.Preview"/>, <c>RunSession</c> 이 들어올 때 넘김). 이 방 보상(마법서)의 창 첫 카드 묶음에 반드시 넣는다. 없으면 null.
+    /// </summary>
+    public CardPreview? Preview { get; internal set; }
 
     /// <summary>열린 출구 문(<see cref="RoomPhase.Doors"/> 부터 — 그 전엔 빈 목록, 문은 모두 봉인). 순서 = <c>Plan.ExitGates</c>.</summary>
     public IReadOnlyList<RoomExit> Exits { get; internal set; } = [];

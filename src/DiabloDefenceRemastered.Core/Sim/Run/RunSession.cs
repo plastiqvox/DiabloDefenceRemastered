@@ -246,6 +246,8 @@ public sealed class RunSession
         if (carry is not null) _modules.HeroCarry!.Restore(world, carry);
 
         var room = world.Room!;
+        room.Preview = ReferenceEquals(reward, Run.NextReward) ? Run.NextPreview : null;   // 고른 문의 보상으로 들어온 방만(첫 방·계단·워프는 없음)
+        Run.NextPreview = null;
         Run.HealOnEnter = false;   // 그 방 RoomState.HealOnEnter 로 넘어감(보상이 heal_next_room 이면 참으로 시작)
         Run.LastRoomWasMerchant = false;
         if (reward is { Kind: RewardKind.Merchant, Merchant: { } merchantRef })
@@ -283,6 +285,7 @@ public sealed class RunSession
 
         CloseRoom(room.ChosenExit);
         Run.NextReward = room.ChosenExitInfo?.Reward;
+        Run.NextPreview = room.ChosenExitInfo?.Preview;   // 2026-11-18 문 위 카드 미리 보기 → 다음 방 마법서 창
         Run.HealOnEnter = Run.NextReward?.Kind == RewardKind.HealNextRoom;   // v0.9 회복 문으로 나감 → 다음 방 첫 틱에 회복(v0.9.4 V15: 최대 × heal_amount)
         foreach (var e in room.Exits)
             if (e.Reward?.Kind == RewardKind.Merchant) Run.MerchantShownThisAct = true;   // v0.9 상인 보장 조건(이 액트에 상인 문이 보였음)

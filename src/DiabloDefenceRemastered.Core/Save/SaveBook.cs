@@ -67,6 +67,33 @@ public sealed class SaveBook
         Write();
     }
 
+    /// <summary>액트(정의 ID)를 이긴 판 수(2026-11-18 첫 클리어 플래그 — 저장 <c>act_clears</c>). 0 = 한 번도 못 이김.</summary>
+    public int ActClears(string actId) => _data.ActClears.TryGetValue(actId, out var n) ? n : 0;
+
+    /// <summary>
+    /// 판 끝 영구 재화(2026-11-18 — 결과 화면에서 한 번): 이긴 판이면(<paramref name="clearedActId"/>) 그 액트 클리어 수 +1 과 클리어 파편 덩이(액트 <c>rewards.clear_shards</c>
+    /// — <c>StageRewardsDef.ClearShardsFor</c>)를, 판에 모은 <paramref name="shards"/> 와 함께 <b>한 번에</b> 쓴다(사이에 꺼져도 클리어 수만 오르고 덩이가 빠지는 일이 없게).
+    /// 돌려주는 값: 몇 번째 클리어(못 이겼으면 0)·덩이·파일에 남았는가(읽기 전용 저장이면 거짓 — 메모리 저장은 참).
+    /// </summary>
+    public RunEndSaved RecordRunEnd(int shards, string? clearedActId)
+    {
+        var nth = 0;
+        var bonus = 0;
+        var clears = _data.ActClears;
+        if (clearedActId is not null)
+        {
+            var sorted = new SortedDictionary<string, int>(StringComparer.Ordinal);
+            foreach (var (k, v) in _data.ActClears) sorted[k] = v;
+            nth = (sorted.TryGetValue(clearedActId, out var n) ? n : 0) + 1;
+            sorted[clearedActId] = nth;
+            clears = new Dictionary<string, int>(sorted, StringComparer.Ordinal);
+            bonus = _defs.Stages.TryGet(clearedActId, out var act) ? act.Rewards.ClearShardsFor(nth) : 0;
+        }
+        _data = _data with { ActClears = clears, MetaShards = _data.MetaShards + Math.Max(0, shards) + bonus };
+        Write();
+        return new RunEndSaved(nth, bonus, !ReadOnly);
+    }
+
     /// <summary>영구 해금 단계·남은 재화 바꾸기(사기 — 계산은 <c>MetaProgress.Buy</c>).</summary>
     public void SetMeta(IReadOnlyDictionary<string, int> ranks, int shards)
     {
@@ -293,6 +320,7 @@ public sealed class SaveBook
             TotalGold = Math.Max(0, Int(root, "total_gold") ?? 0),
             MetaShards = Math.Max(0, Int(root, "meta_shards") ?? 0),
             MetaRanks = ReadRanks(root["meta_ranks"]),
+            ActClears = ReadRanks(root["act_clears"]),   // 판 2(2026-11-18) — 판 1 저장에는 없음 = 빈 표
             LastHero = root["last_hero"] is JsonValue lh && lh.TryGetValue<string>(out var s) ? s : null,
             Settings = settings,
             Records = Freeze(records),

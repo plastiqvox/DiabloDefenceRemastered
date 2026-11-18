@@ -157,6 +157,8 @@ public sealed class RunState
     public HeroCarry? Carry { get; internal set; }
     /// <summary>앞 방에서 고른 문의 보상(다음 일반 방의 <c>RoomState.Reward</c>).</summary>
     public RewardDef? NextReward { get; internal set; }
+    /// <summary>앞 방에서 고른 문 위의 카드 미리 보기(2026-11-18 — 다음 방의 <c>RoomState.Preview</c>). 계단 저장에는 넣지 않는다(계단 문은 보상이 없음).</summary>
+    public CardPreview? NextPreview { get; internal set; }
 
     // ── v0.9 문 보상 뽑기·상인(6.19 — 쓰기 RunSession, 읽기 RoomFlow 문 열기 RewardDraw) ──
 

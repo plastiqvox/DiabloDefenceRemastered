@@ -132,10 +132,11 @@ internal static class Build
         var hero = world.Hero;
         for (var i = 0; i < PassiveSlots.SlotCount; i++)
             if (owned > 0f && hero.Passives[i].Def is { } p && hero.Passives[i].Level < p.MaxLevel) list.Add(new Candidate(CardKind.PassiveUpgrade, p.Id, owned));
-        // 줄이 꽉 차도 낸다 — 고르면 교체(2026-11-15 "꽉 차면 교체"). 줄 칸이 0 이면 넣을 데가 없어 안 냄
+        // 줄이 꽉 차도 낸다 — 고르면 교체(2026-11-15 "꽉 차면 교체"). 줄 칸이 0 이면 넣을 데가 없어 안 냄.
+        // 2026-11-18 육성 개편 1단계: offer: false(능력치형 패시브 — 레벨업 능력치 카드와 같은 키)는 새 후보에서 뺌
         if (fresh > 0f && hero.PassiveSlotsOpen > 0)
             foreach (var p in world.Defs.Passives.All)
-                if (Selectable(world, p) && PassiveSlotOf(hero, p.Id) < 0 && (!p.MetaLocked || MetaProgress.Unlocked(world, p.Id))) list.Add(new Candidate(CardKind.NewPassive, p.Id, fresh));
+                if (p.Offer && Selectable(world, p) && PassiveSlotOf(hero, p.Id) < 0 && (!p.MetaLocked || MetaProgress.Unlocked(world, p.Id))) list.Add(new Candidate(CardKind.NewPassive, p.Id, fresh));
     }
 
     /// <summary>능력치 카드 후보(<c>rules.level_up.stat_cards</c> — 가중 <c>weight</c>).</summary>
@@ -164,14 +165,14 @@ internal static class Build
         return cap;
     }
 
-    /// <summary>무기 카드 후보(마법서·레벨업 공통).</summary>
-    public static void WeaponCandidates(World world, List<Candidate> list, float owned, float fresh)
+    /// <summary>무기 카드 후보(마법서·레벨업 공통). <paramref name="circleCap"/> = 새 주문 서클 상한(null 이면 지금 방 — <see cref="CircleCap(World)"/>).</summary>
+    public static void WeaponCandidates(World world, List<Candidate> list, float owned, float fresh, int? circleCap = null)
     {
         var hero = world.Hero;
         for (var i = 0; i < WeaponSlots.SlotCount; i++)
             if (Upgradable(hero.Weapons[i])) list.Add(new Candidate(CardKind.WeaponUpgrade, hero.Weapons[i].Def!.Id, owned));
         // 줄이 꽉 차도 낸다 — 고르면 교체(2026-11-15). 그 줄 칸이 0 이면 안 냄
-        var cap = CircleCap(world);
+        var cap = circleCap ?? CircleCap(world);
         foreach (var w in world.Defs.Weapons.All)
             if (Selectable(world, w) && w.Circle <= cap && WeaponSlotOf(hero, w.Id) < 0 && (!w.MetaLocked || MetaProgress.Unlocked(world, w.Id))
                 && (w.Active ? ActiveCap(hero) : hero.PassiveSlotsOpen) > 0)

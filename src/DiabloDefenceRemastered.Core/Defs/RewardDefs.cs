@@ -12,7 +12,7 @@ public enum RewardKind : byte { WeaponCards, WeaponBundle, HealNextRoom, Shrine,
 /// 문 보상 <c>rewards[]</c> (v0.7 → v0.8 WP1f → v0.9 WP1g, 설계서 6.18·6.19, 기획 11.4·13.1). 파일 <c>Data/rewards.json</c> 은 WP3 소유.
 /// 정예 상자 보상(기획 <c>reward_elite</c>)은 정의를 두지 않는다 — 중간 보스·보스가 떨군 정예 상자를 <c>RoomFlow</c> 가 <c>GatesExit</c> 로 묶는다.
 /// v0.8: 정예·보스 방에도 덤 보상(그 방으로 들어온 문의 보상 — <c>RoomState.Reward</c>)이 있다.
-/// 받는 길(WP3): 물체를 주우면 <see cref="Kind"/> 마다 — 마법서 = 보상 대기 +1, 무기 강화 꾸러미 = 무작위 무기 +<c>weapon_levels</c>·물약·금화,
+/// 받는 길(WP3): 물체를 주우면 <see cref="Kind"/> 마다 — 마법서 = 보상 대기 +1, 무기 강화 꾸러미 = 무작위 무기 +<c>weapon_levels</c>(2026-11-18: 강화 창 규칙이 있으면 강화 창)·물약·금화,
 /// 성소 = 무기 레벨·짐 <c>Mods</c>·<c>Shrines</c>(<c>pick_weapon</c> 이면 창). 줄 카드가 0장이면 <c>단련</c>(<c>rules.level_up.temper</c>)으로 바로 처리한다.
 /// v0.9: 회복 문(<see cref="RewardKind.HealNextRoom"/>)은 방 안 물체가 없고(<see cref="Object"/> null 허용 — 들어올 때 회복), 상인(<see cref="RewardKind.Merchant"/>)은
 /// <see cref="Merchant"/> 가 가리키는 상인이 보상 자리에 선다(물체 대신 <c>RoomState.Shop</c> — 6.19).
@@ -68,7 +68,8 @@ public sealed record RewardSkipDef
 }
 
 /// <summary>
-/// 보물 상자 <c>bundle</c>(v0.8 → v0.9, 6.18): 진화 아니고 만렙 아닌 가진 무기 중 무작위 하나 +<see cref="WeaponLevels"/>(없으면 <c>단련</c>)
+/// 보물 상자 <c>bundle</c>(v0.8 → v0.9, 6.18): 진화 아니고 만렙 아닌 가진 무기·패시브(2026-11-17) 중 무작위 하나 +<see cref="WeaponLevels"/>(없으면 <c>단련</c>) —
+/// 2026-11-18 육성 개편 1단계: <c>rules.rooms.upgrade_reward</c> 가 있으면 무작위 대신 강화 창 <see cref="WeaponLevels"/> 번(<c>ProgressionService.QueueUpgrades</c>)
 /// + 체력 물약 <see cref="Potions"/>(v0.9.1 — 물약 칸에 쌓임, 가득이면 빠짐. v0.8 의 <c>belt_potions</c>) + 금화 <see cref="Gold"/> [최소, 최대] × 액트 <c>gold_scale</c>.
 /// </summary>
 public sealed record RewardBundleDef

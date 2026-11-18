@@ -5,7 +5,8 @@ namespace DiabloDefenceRemastered.Core.Sim.Progression;
 /// <summary>
 /// 성장 (WP1 계약 <see cref="IProgression"/>, WP3 구현 — 기획 4.3·4.4·7·11.1·11.4, 설계서 6.10·6.18). 상태는 <see cref="World.Combat"/>(방 수명)에 있고 이 객체는 월드마다 만든다.
 /// 선택 창은 시뮬레이션이 멈춘 사이에 오버레이가 부른다. 고른 뒤 대기 순서(레벨업 → 상자 → 보상)대로 <c>World.AwaitingChoice</c> 를 바꾸고, 다 비면 None.
-/// 카드 뽑기 난수 = <c>LevelUp</c> 흐름, 보물 상자·성소의 무작위 무기 = 방 난수 <c>Drop</c>.
+/// 카드 뽑기 난수 = <c>LevelUp</c> 흐름(문 위 카드 미리 보기 포함), 보물 상자·성소의 무작위 무기 = 방 난수 <c>Drop</c>.
+/// 2026-11-18 육성 개편 1단계: <c>rules.rooms.upgrade_reward</c> 가 있으면 보물 상자 책·정예 상자의 강화는 무작위가 아니라 강화 창(<see cref="QueueUpgrades"/>)이다.
 /// </summary>
 public sealed class ProgressionService(World world) : IProgression
 {
@@ -18,6 +19,7 @@ public sealed class ProgressionService(World world) : IProgression
     public int PendingChests => S.Chests.Count;
     public int PendingRewards => S.Rewards.Count;
     public int PicksLeft => Build.PicksLeft(world);
+    public int WindowsClosed => S.WindowsClosed;
 
     /// <summary>경험치를 더한다(보석). 레벨이 오르면 레벨마다 대기 +1·<c>LevelUpReady</c>.</summary>
     public void AddXp(int amount)
@@ -111,6 +113,7 @@ public sealed class ProgressionService(World world) : IProgression
     {
         S.PendingLevelUps--;
         S.LevelOffer = null;
+        S.WindowsClosed++;
         Closed();
     }
 
@@ -157,19 +160,75 @@ public sealed class ProgressionService(World world) : IProgression
         return new ChestReward(items);
     }
 
+    /// <summary>
+    /// 정예 상자·우두머리 상자를 주운 순간(획득물 <c>chest</c>, <paramref name="uses"/> = 강화 횟수). 2026-11-18 육성 개편 1단계: <c>rules.rooms.upgrade_reward</c> 가 있고
+    /// 강화 창 <paramref name="uses"/> 개(<see cref="QueueUpgrades"/> — 무작위 +1 ×n 을 고르는 +1 ×n 으로, 같은 양). 진화할 것이 있으면 진화 1회만 예전 상자 대기
+    /// (<see cref="OpenChest"/> 의 첫 번 — 1.2s 연출)이고 나머지 n−1 은 강화 창이다(무작위 +1 이 섞이지 않게). 강화 창 규칙이 없으면 예전 상자 대기 그대로.
+    /// </summary>
+    public void QueueChest(int uses)
+    {
+        uses = Math.Max(1, uses);
+        if (!UpgradeMode)
+        {
+            S.Chests.Add(uses);
+            return;
+        }
+        var evolve = Build.FindEvolution(world) is not null;
+        if (evolve) S.Chests.Add(1);
+        QueueUpgrades(evolve ? uses - 1 : uses);
+    }
+
+    /// <summary>
+    /// 강화 창 <paramref name="count"/> 개를 보상 대기 끝에 더한다(2026-11-18 — <c>rules.rooms.upgrade_reward</c>, <c>OfferSource.Upgrade</c>). 창 하나 = 가진 주문·패시브 하나 +1.
+    /// 차례가 왔을 때 올릴 것이 없으면 그 한 번은 창 없이 <c>단련</c>(<see cref="DrainEmptyUpgrades"/>).
+    /// </summary>
+    public void QueueUpgrades(int count)
+    {
+        if (world.Defs.Rules.Rooms?.UpgradeReward is not { } up) return;
+        var def = up.IsBound ? up.Def : world.Defs.Rewards.Get(up.Id);
+        for (var i = 0; i < count; i++) S.Rewards.Add(new PendingReward(def, OfferSource.Upgrade));
+        DrainEmptyUpgrades();
+    }
+
+    /// <summary>
+    /// 대기 맨 앞이 올릴 것이 없는 강화 창이면 <c>단련</c> 으로 바로 처리하고 뺀다(그다음 것도 같으면 계속). 창이 이미 열린(카드를 만든) 것은 건드리지 않는다.
+    /// 창이 없으니 알림(<see cref="TemperBanner"/> — 패시브 칸 +1 과 같은 알림 길)으로 받은 것을 알린다.
+    /// </summary>
+    private void DrainEmptyUpgrades()
+    {
+        var n = 0;
+        while (S.RewardOffer is null && S.Rewards.Count > 0 && S.Rewards[0].Source == OfferSource.Upgrade && RewardPool(S.Rewards[0].Reward).Count == 0)
+        {
+            S.Rewards.RemoveAt(0);
+            Build.Temper(world);
+            n++;
+        }
+        if (n > 0) world.Banner.Show(n > 1 ? $"{TemperBanner} ×{n}" : TemperBanner, world.Tick, 2f);
+    }
+
+    /// <summary>올릴 것이 없는 강화 창이 <c>단련</c> 으로 바뀌었을 때 알림 문구(2026-11-18).</summary>
+    public const string TemperBanner = "강화할 것이 없어 단련";
+
     // ── 보상 창(마법서·매혹의 성소) ─────────────────────────────────
 
     public LevelUpOffer RewardOffer()
     {
         if (S.Rewards.Count == 0) throw new InvalidOperationException("대기 중인 보상 창이 없다");
-        return S.RewardOffer ??= MakeRewardOffer(S.Rewards[0]);
+        return S.RewardOffer ??= MakeRewardOffer(S.Rewards[0], first: true);
     }
 
-    private LevelUpOffer MakeRewardOffer(PendingReward pending)
+    private LevelUpOffer MakeRewardOffer(PendingReward pending, bool first)
     {
         var count = world.Defs.Rules.LevelUp?.Cards ?? 3;
         var pool = RewardPool(pending.Reward);
         var picked = Build.Draw(world.Rng.LevelUp, pool, count);
+        // 2026-11-18 문 위 카드 미리 보기: 첫 카드 묶음에 반드시(맨 앞 카드 자리). 그 사이 후보에서 빠졌으면(만렙 등) 넣지 않는다. 재추첨 묶음은 보통 뽑기
+        if (first && pending.Preview is { } pv && !picked.Exists(c => c.Kind == pv.Kind && c.Id == pv.Id)
+            && pool.FindIndex(c => c.Kind == pv.Kind && c.Id == pv.Id) is >= 0 and var at)
+        {
+            if (picked.Count >= count && picked.Count > 0) picked[0] = pool[at];
+            else picked.Insert(0, pool[at]);
+        }
         // 2026-11-15: 레벨업이 능력치 카드라 무기는 마법서에서만 — 키 주문(액티브 줄)이 비었으면 새 키 주문 카드 하나를 보장(예전 레벨업 2·3 보장의 몫)
         if (pending.Reward.Kind == RewardKind.WeaponCards && Build.ActiveCount(world.Hero) == 0 && !picked.Exists(IsNewActive))
         {
@@ -184,13 +243,17 @@ public sealed class ProgressionService(World world) : IProgression
         var levels = pending.Reward.Shrine?.PickWeapon is > 0 and var n ? n : 1;
         var cards = new List<LevelUpCard>(picked.Count);
         foreach (var c in picked) cards.Add(Build.Card(world, c, levels));
-        return new LevelUpOffer(S.Level, cards, S.RerollsLeft, pending.Source, pending.Reward);   // v0.9: 창이 건너뛰기 문구·성소 카드 둘째 줄에 씀
+        // v0.9: 창이 건너뛰기 문구·성소 카드 둘째 줄에 씀. 2026-11-18: 강화 창은 후보가 카드 수 이하면 재추첨해도 같은 카드 — 막음(Rerollable, 판 초반에 늘 걸림)
+        return new LevelUpOffer(S.Level, cards, S.RerollsLeft, pending.Source, pending.Reward, pending.Source != OfferSource.Upgrade || pool.Count > count);
     }
 
     private bool IsNewActive(Candidate c) => c.Kind == CardKind.NewWeapon && world.Defs.Weapons.TryGet(c.Id, out var w) && w.Active;
 
-    /// <summary>보상 창 후보: 마법서 = 무기·패시브 카드(<c>cards</c> 가중 — 2026-11-15 패시브 더함), 매혹의 성소 = <c>pick_max_level</c> 이하 진화 아닌 가진 무기.</summary>
-    private List<Candidate> RewardPool(RewardDef reward)
+    /// <summary>
+    /// 보상 창 후보: 마법서 = 무기·패시브 카드(<c>cards</c> 가중 — 2026-11-15 패시브 더함), 매혹의 성소 = <c>pick_max_level</c> 이하 진화 아닌 가진 무기.
+    /// 강화 창(2026-11-18)은 새 가중 0 인 마법서 꼴이라 가중 0 후보는 뺀다(뽑기에서도 빠지므로 개수만 맞춤). <paramref name="cap"/> = 새 주문 서클 상한(null 이면 지금 방 — 문 위 미리 보기는 다음 방).
+    /// </summary>
+    private List<Candidate> RewardPool(RewardDef reward, int? cap = null)
     {
         var pool = new List<Candidate>();
         if (reward.Kind == RewardKind.Shrine && reward.Shrine is { PickWeapon: > 0 } shrine)
@@ -204,14 +267,38 @@ public sealed class ProgressionService(World world) : IProgression
         var cards = reward.Cards ?? new RewardCardsDef { OwnedWeapon = 100, NewWeapon = 100 };
         if (cards.ActiveOnly)
         {
-            Build.WeaponCandidates(world, pool, 0f, MathF.Max(1f, cards.NewWeapon));
-            // 판 시작 주문은 공격 주문만 — 저주(패턴 curse, 피해 없음)를 첫 주문으로 고르면 싸울 수단이 매직 미사일뿐이다
-            pool.RemoveAll(c => !IsNewActive(c) || world.Defs.Weapons.Get(c.Id).Pattern == "curse");
+            Build.WeaponCandidates(world, pool, 0f, MathF.Max(1f, cards.NewWeapon), cap);
+            // 판 시작 주문은 공격 주문만 — 저주(패턴 curse, 피해 없음)를 첫 주문으로 고르면 싸울 수단이 매직 미사일뿐이다.
+            // 2026-11-18 육성 개편 1단계: 시체가 있어야 터지는 주문(패턴 corpse_explosion — 포이즌 익스플로전)도 뺀다(방 시작에 시체가 없어 못 쏨)
+            pool.RemoveAll(c => !IsNewActive(c) || world.Defs.Weapons.Get(c.Id).Pattern is "curse" or "corpse_explosion");
             return pool;
         }
-        Build.WeaponCandidates(world, pool, cards.OwnedWeapon, cards.NewWeapon);
+        Build.WeaponCandidates(world, pool, cards.OwnedWeapon, cards.NewWeapon, cap);
         Build.PassiveCandidates(world, pool, cards.OwnedPassive, cards.NewPassive);   // 2026-11-15: 패시브도 방 보상에서
+        pool.RemoveAll(c => c.Weight <= 0f);
         return pool;
+    }
+
+    /// <summary>
+    /// 문 위 카드 미리 보기(2026-11-18 — <see cref="IProgression.PreviewCard"/>): 다음 방 <paramref name="next"/> 의 서클 상한으로 후보를 세워 하나를 카드 난수로 뽑는다.
+    /// 시작 주문 창 꼴(<c>active_only</c>)·마법서 꼴이 아닌 보상은 null.
+    /// </summary>
+    public CardPreview? PreviewCard(RewardDef reward, RoomPlan next)
+    {
+        ArgumentNullException.ThrowIfNull(reward);
+        ArgumentNullException.ThrowIfNull(next);
+        if (reward.Kind != RewardKind.WeaponCards || reward.Cards is { ActiveOnly: true }) return null;
+        var cap = world.Defs.Rules.Rooms?.CircleFrom is { } from ? Build.CircleCap(from, next.Act, next.Number) : int.MaxValue;
+        var pool = RewardPool(reward, cap);
+        if (pool.Count == 0) return null;
+        var c = Build.Draw(world.Rng.LevelUp, pool, 1)[0];
+        if (c.Kind is CardKind.NewWeapon or CardKind.WeaponUpgrade)
+        {
+            var w = world.Defs.Weapons.Get(c.Id);
+            return new CardPreview(c.Kind, w.Id, w.Name, w.Icon, Build.ElementName(w.Element));
+        }
+        var p = world.Defs.Passives.Get(c.Id);
+        return new CardPreview(c.Kind, p.Id, p.Name, p.Icon, "패시브");
     }
 
     public void ChooseReward(int index) => ChooseReward(index, null);
@@ -241,10 +328,9 @@ public sealed class ProgressionService(World world) : IProgression
 
     public void RerollReward()
     {
-        RewardOffer();
-        if (S.RerollsLeft <= 0) return;
+        if (!RewardOffer().Rerollable || S.RerollsLeft <= 0) return;   // 같은 카드뿐인 창은 횟수를 쓰지 않음(2026-11-18)
         S.RerollsLeft--;
-        S.RewardOffer = MakeRewardOffer(S.Rewards[0]);
+        S.RewardOffer = MakeRewardOffer(S.Rewards[0], first: false);
     }
 
     public void SkipReward()
@@ -258,6 +344,8 @@ public sealed class ProgressionService(World world) : IProgression
     {
         S.Rewards.RemoveAt(0);
         S.RewardOffer = null;
+        S.WindowsClosed++;
+        DrainEmptyUpgrades();
         Closed();
     }
 
@@ -302,14 +390,18 @@ public sealed class ProgressionService(World world) : IProgression
         switch (reward.Kind)
         {
             case RewardKind.WeaponCards:
-                if (RewardPool(reward).Count > 0) S.Rewards.Add(new PendingReward(reward, OfferSource.Tome));
+                // 문 위에 보인 카드(2026-11-18)는 이 방 보상(그 문의 마법서)에만 붙는다
+                if (RewardPool(reward).Count > 0)
+                    S.Rewards.Add(new PendingReward(reward, OfferSource.Tome, ReferenceEquals(reward, world.Room?.Reward) ? world.Room?.Preview : null));
                 else Build.Temper(world);
                 break;
             case RewardKind.WeaponBundle:
             {
                 var bundle = reward.Bundle ?? new RewardBundleDef();
                 var (slot, gold) = source is { RewardStage: RewardPickupStage.Dropped } dropped ? (dropped.RewardChosen, dropped.Value) : RollBundle(reward);
-                if (slot >= Build.BundlePassiveBase && Build.Upgradable(world.Hero.Passives[slot - Build.BundlePassiveBase]))
+                // 2026-11-18 육성 개편 1단계(사용자 결정 S2 A): 강화 창이 있으면 무작위 +1 대신 고르는 창 weapon_levels 개(책은 그대로 떨어짐)
+                if (UpgradeMode) QueueUpgrades(bundle.WeaponLevels);
+                else if (slot >= Build.BundlePassiveBase && Build.Upgradable(world.Hero.Passives[slot - Build.BundlePassiveBase]))
                     Build.AddPassiveLevels(world, slot - Build.BundlePassiveBase, bundle.WeaponLevels);
                 else if (slot >= 0 && slot < Build.BundlePassiveBase && Build.Upgradable(world.Hero.Weapons[slot])) Build.AddWeaponLevels(world, slot, bundle.WeaponLevels);
                 else Build.Temper(world);
@@ -330,6 +422,9 @@ public sealed class ProgressionService(World world) : IProgression
         HeroStats.Recompute(world);
         UpdateAwaiting();
     }
+
+    /// <summary>강화 창을 쓰는가(2026-11-18 — <c>rules.rooms.upgrade_reward</c> 가 있음). 아니면 보물 상자·정예 상자는 예전 무작위 +1(강화 창 규칙이 없는 시험 정의).</summary>
+    internal bool UpgradeMode => world.Defs.Rules.Rooms?.UpgradeReward is not null;
 
     /// <summary>책이 떨어지는 자리: 상자에서 이 거리(px — 기획 11.4 "상자 바로 앞 30px").</summary>
     public const float DropDistance = 30f;
@@ -387,10 +482,13 @@ public sealed class ProgressionService(World world) : IProgression
         var hero = world.Hero;
         Span<int> slots = stackalloc int[WeaponSlots.SlotCount + PassiveSlots.SlotCount];
         var n = 0;
-        for (var i = 0; i < WeaponSlots.SlotCount; i++)
-            if (Build.Upgradable(hero.Weapons[i])) slots[n++] = i;
-        for (var i = 0; i < PassiveSlots.SlotCount; i++)
-            if (Build.Upgradable(hero.Passives[i])) slots[n++] = Build.BundlePassiveBase + i;
+        if (!UpgradeMode)   // 강화 창(2026-11-18)이면 올릴 칸을 뽑지 않는다(책에 닿으면 창에서 고름) — 칸 −1
+        {
+            for (var i = 0; i < WeaponSlots.SlotCount; i++)
+                if (Build.Upgradable(hero.Weapons[i])) slots[n++] = i;
+            for (var i = 0; i < PassiveSlots.SlotCount; i++)
+                if (Build.Upgradable(hero.Passives[i])) slots[n++] = Build.BundlePassiveBase + i;
+        }
         var slot = n > 0 ? slots[world.Rng.Drop.Index(n)] : -1;
         var gold = 0;
         if (bundle.Gold is [var lo, var hi])

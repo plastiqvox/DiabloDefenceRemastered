@@ -12,9 +12,9 @@ public sealed class RoomFlowSystem : ISimSystem
 /// <code>
 /// Enter   방 시계 ≥ grace                         → Survive
 /// Survive 일반: 방 시계 ≥ 생존 길이 / 정예: 중간 보스 Damage 처치 → Cleanup (+ RoomSurviveEnded)
-///         보스: BossDefeated → 판의 마지막이면 승리, 아니면 무너짐 → Reward (+ RoomCleared(Boss))
+///         보스: BossDefeated → 무너짐·체력 회복(boss_heal) → Reward (+ RoomCleared(Boss)) — 2026-11-18: 판의 마지막 보스도(보스 보상 단계)
 /// Cleanup 살아 있는 적 0 / cleanup_limit 넘음(무너짐) → 판의 마지막이면 승리, 아니면 Reward (+ RoomCleared)
-/// Reward  GatesExit 획득물·끌려오는 획득물·대기 0, 선택 창 없음 → 문 열기 → Doors
+/// Reward  GatesExit 획득물·끌려오는 획득물·대기 0, 선택 창 없음 → 판의 마지막 방이면 승리, 아니면 문 열기 → Doors
 /// Doors   (나가는 자리에 들어섬 ∧ ExitArmed) 또는 CommandButtons.Exit — 대기 0·선택 창 없음·끌려오는 획득물 0 일 때만 → Exit
 /// </code>
 /// 주인공이 죽으면 어느 단계든 패배(EndTick) — <c>Outcome != Running</c> 이면 아무것도 안 한다.
@@ -67,7 +67,9 @@ public static class RoomFlow
             case RoomPhase.Reward:
                 if (world.Hero.Dead || ExitBlocked(world) || HasGatingPickup(world)) break;
                 if (room.Shop is { Visited: false }) break;   // v0.9 상인 방: 창을 한 번 닫아야 보상을 받은 것(6.19)
-                OpenDoors(world, room, rules);
+                // 2026-11-18 보스 보상 단계: 판의 마지막 보스 방은 보상(덤·정예 상자 강화 창)을 다 받은 순간이 승리(문 없음)
+                if (room.IsLastInRun) world.BeginVictory();
+                else OpenDoors(world, room, rules);
                 break;
             case RoomPhase.Doors:
                 if (world.Hero.Dead) break;
@@ -99,13 +101,19 @@ public static class RoomFlow
                 if (world.Events.Current.BossDefeated.Count == 0) break;
                 room.BossClockTicks = room.ClockTicks;
                 room.ClearTick = world.Tick;
-                if (room.IsLastInRun) world.BeginVictory();
-                else
+                // 2026-11-18 보스 보상 단계(육성 개편 1단계 — 9번 방 앞 "마법서 고정" 이 보이기만 하고 못 받던 것): 판의 마지막 보스도 무너짐 → 체력 회복 → 보상 단계,
+                // 덤 보상·보스가 떨군 정예 상자(강화 창)를 받은 뒤 승리(위 Reward). 칸 +1 은 다음 방이 있는 보스만.
+                // 마지막 일격과 주인공 죽음이 같은 틱이면 바로 승리(3.5 "같은 틱이면 승리가 먼저" — 보상 단계로 가면 EndTick 이 패배로 바꾼다)
+                if (room.IsLastInRun && world.Hero.Dead)
                 {
-                    world.CollapseEnemies();
-                    GrantBossSlots(world, rules);
-                    BeginReward(world, room, rules);
+                    world.BeginVictory();
+                    break;
                 }
+                world.CollapseEnemies();
+                if (!room.IsLastInRun) GrantBossSlots(world, rules);
+                if (rules.BossHeal > 0f && !world.Hero.Dead)
+                    world.Hero.Hp = MathF.Min(world.Hero.MaxHp, world.Hero.Hp + world.Hero.MaxHp * rules.BossHeal);
+                BeginReward(world, room, rules);
                 break;
         }
     }
@@ -194,6 +202,10 @@ public static class RoomFlow
             p.Pos = p.PrevPos = row[k++];
         }
 
+        // 영구 재화 기본 수입(2026-11-18 사용자 결정 B2 — 방을 정리할 때마다, 액트 rewards.room_shards)
+        if ((world.Run?.Act.Act ?? world.Stage)?.Rewards.RoomShards is { } shards)
+            world.RunStats.Shards += shards.Amount(room.Plan.Index, room.Plan.Kind);
+
         world.Events.Current.RoomCleared.Add(new RoomCleared(room.Plan.Kind, room.Collapsed));
         world.Presentation.Cue(new CueEvent(world.Tick, CueKind.RoomCleared, spot, null));
     }
@@ -228,7 +240,9 @@ public static class RoomFlow
                 boss = who is { IsBound: true } ? who.Def : who is not null && world.Defs.Enemies.TryGet(who.Id, out var d) ? d : null;
             }
             var floor = NextFloor(plan.Def, next.Def);
-            for (var i = 0; i < gates.Count; i++) exits[i] = new RoomExit(gates[i], picks[i], next.Kind, boss, false, null, floor);
+            // 2026-11-18 문 위 카드 1장 미리 보기: 마법서 문마다 그 마법서가 낼 카드 하나(카드 난수 — 문 순서대로)
+            for (var i = 0; i < gates.Count; i++)
+                exits[i] = new RoomExit(gates[i], picks[i], next.Kind, boss, false, null, floor, progression?.PreviewCard(picks[i], next));
         }
 
         room.Exits = exits;

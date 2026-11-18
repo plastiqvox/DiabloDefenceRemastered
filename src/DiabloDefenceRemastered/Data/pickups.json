@@ -27,6 +27,10 @@
     { "id": "obj_shards", "kind": "reward", "draw": { "procedural": "gem", "size": [16, 22], "color": [200, 160, 255] }, "magnet": false },   // 2026-11-15 영구 재화 보상 물체(연보라 보석)
     { "id": "obj_chest", "kind": "reward", "draw": { "sprite": "GoldIcon" }, "magnet": false, "floor": { "sprite": "obj_chest1", "frame": 1 } },
     // v0.9.1 V8: 보물 상자를 열면 떨어지는 책(rewards.json reward_chest 의 drop) — 닿으면 그 상자의 꾸러미를 받음. 원작 바닥 책(떨어짐 애니 → 마지막 프레임)
+    // 성소 셋(2026-11-18 육성 개편 1단계 — rewards.json shrine_*): 원작 성소 그림은 아직 없어 exe PNG 대체(obj_shrine*). 음산한 성소는 어둡게(0.6)
+    { "id": "obj_shrine_enchanted",   "kind": "reward", "draw": { "sprite": "obj_shrine" }, "magnet": false },
+    { "id": "obj_shrine_fascinating", "kind": "reward", "draw": { "sprite": "obj_shrine_red" }, "magnet": false },
+    { "id": "obj_shrine_gloomy",      "kind": "reward", "draw": { "sprite": "obj_shrine_dark", "tint": [153, 153, 153] }, "magnet": false },
     { "id": "pk_book",   "kind": "reward", "draw": { "sprite": "MagicMissileICon" }, "magnet": false, "floor": { "sprite": "item_fbook" } }
   ]
 }

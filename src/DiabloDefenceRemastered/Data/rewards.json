@@ -1,18 +1,19 @@
 // 문 보상 (설계서 6.18·6.19, 기획 v0.9.2 11.4, 소유 WP3 — icon·drop·상자 물약은 단계 2 wp5 가 이음). 단계 1 가중표 = 마법서·보물 상자.
 // v0.9(WP1g): 회복 문(heal_next_room — 방 안 물체 없음)·상인 셋(merchant)의 정의만 더함 — 액트 가중표에 넣는 것은 단계 2 데이터(WP4 stages).
-// 단계 3 에 성소 셋을 더한다. 아이콘(문 위 48px — 7.11)은 원작 그림(sprites/objects.json): 마법서 = 책 받침 위 펼친 책, 보물 상자 = 닫힌 상자, 회복 = 붉은 물약 마지막 프레임.
+// 2026-11-18 육성 개편 1단계: 성소 셋(원작 값 — 기획 11.4)·강화 창(reward_upgrade)을 더함. 아이콘(문 위 48px — 7.11)은 원작 그림(sprites/objects.json): 마법서 = 책 받침 위 펼친 책, 보물 상자 = 닫힌 상자, 회복 = 붉은 물약 마지막 프레임.
 // 원작 그림을 못 가져온 실행은 그리기가 방 안 물체의 draw(exe PNG)로 되돌아간다(6.3). 상인 문은 icon 없이 상인 그림 첫 프레임(7.11).
 {
   "rewards": [
     { "id": "reward_tome", "name": "마법서", "desc": "스킬·패시브 카드 3장 중 1장", "kind": "weapon_cards", "object": "obj_tome", "icon": { "sprite": "obj_book1", "frame": 2 },
       "cards": { "owned_weapon": 100, "new_weapon": 100, "owned_passive": 70, "new_passive": 70 }, "skip": { "heal": 10 } },   // 2026-11-15: 레벨업이 능력치 카드라 패시브도 여기서
     // 2026-11-18 사용자 결정 "시작하자마자 액티브 스펠 하나 고르고 시작": 판 첫 방 첫 틱에 뜨는 창(rules.rooms.start_reward) — 새 키 주문 카드만(서클 상한 그대로 — 1번 방은 서클 1·2).
-    // 문 보상 가중표에는 없다(방 안 물체로 나오지 않음 — object 는 형식상 마법서 것)
-    { "id": "reward_start_spell", "name": "첫 주문", "desc": "키 주문 하나를 고르고 시작", "kind": "weapon_cards", "object": "obj_tome", "icon": { "sprite": "obj_book1", "frame": 2 },
+    // 문 보상 가중표에는 없다(방 안 물체로 나오지 않음 — object 는 형식상 마법서 것). 육성 개편 1단계: 이름 "첫 주문" → "시작 마법서", 시체가 필요한 주문(포이즌 익스플로전)은 코드가 뺌
+    { "id": "reward_start_spell", "name": "시작 마법서", "desc": "키 주문 하나를 고르고 시작", "kind": "weapon_cards", "object": "obj_tome", "icon": { "sprite": "obj_book1", "frame": 2 },
       "cards": { "new_weapon": 100, "active_only": true }, "skip": { "heal": 10 } },
     // v0.9.1 V8: 상자에 닿으면 열리고 책(pk_book)이 떨어짐 → 책에 닿으면 꾸러미(무기 +1·물약 1·금화). 물약 1 = 기획 11.4 v0.9.1
     // 2026-11-17 사용자 결정: +1레벨 대상에 패시브도(가진 무기·패시브 중 균등). weapon_levels 이름은 그대로
-    { "id": "reward_chest", "name": "보물 상자", "desc": "무기·패시브 +1레벨 · 물약 · 금화", "kind": "weapon_bundle", "object": "obj_chest", "icon": { "sprite": "obj_chest1", "frame": 1 }, "drop": "pk_book",
+    // 2026-11-18 육성 개편 1단계(사용자 결정 S2 A): 책은 그대로 떨어지고, 닿으면 무작위 +1 대신 강화 창(rules.rooms.upgrade_reward) weapon_levels 번 — 가진 주문·패시브 중 고름
+    { "id": "reward_chest", "name": "보물 상자", "desc": "강화 고르기 · 물약 · 금화", "kind": "weapon_bundle", "object": "obj_chest", "icon": { "sprite": "obj_chest1", "frame": 1 }, "drop": "pk_book",
       "bundle": { "weapon_levels": 1, "potions": 1, "rejuv_chance": 0.1, "gold": [30, 60] } },   // 2026-11-15: 물약 = 체력·마나 중 적게 가진 쪽, 10% 회복 물약
     // v0.9 V1: 그 문을 지나 다음 방에 들어오는 첫 틱에 회복(방 안 물체 없음 — 양은 rules.rooms.rewards.heal_amount, v0.9.4). 문 위 아이콘 = 붉은 물약(7.11)
     { "id": "reward_potion", "name": "회복", "desc": "다음 방에서 체력 50% 회복", "kind": "heal_next_room", "icon": { "sprite": "item_fbttlebr", "frame": 16 } },
@@ -21,7 +22,21 @@
     { "id": "reward_witch",  "name": "아드리아", "desc": "상점 — 지팡이·반지", "kind": "merchant", "merchant": "witch" },
     { "id": "reward_healer", "name": "페핀", "desc": "상점 — 물약 칸·빠른 물약·채우기", "kind": "merchant", "merchant": "healer" },
     // 영구 재화(2026-11-15 사용자 결정 "로그라이트 — 영구 재화를 방 보상 선택지로"): 양 = (base + per_room × 방 자리) × 정예 1.5·보스 2. 죽어도 남음(rules/meta.json 에서 씀)
+    // 2026-11-18 사용자 결정 B2: 방 정리 기본 수입(stage rewards.room_shards)이 생겨 문 몫이 수입의 60% 이상이 되게 양 ×1.5(10 + 3 × 자리 → 15 + 4.5 × 자리 — 어림, 기획 39절)
     { "id": "reward_shards", "name": "영혼의 파편", "desc": "영구 재화 — 죽어도 남음", "kind": "meta_shards", "object": "obj_shards", "icon": { "sprite": "IncMana", "tint": [200, 160, 255] },
-      "shards": { "base": 10, "per_room": 3, "elite_mul": 1.5, "boss_mul": 2 } }
+      "shards": { "base": 15, "per_room": 4.5, "elite_mul": 1.5, "boss_mul": 2 } },
+    // 강화 창(2026-11-18 육성 개편 1단계 — rules.rooms.upgrade_reward): 보물 상자 책·정예 상자·우두머리 상자의 강화 1회마다 뜨는 창. 카드 = 가진 주문·패시브 강화만(새 것 없음).
+    // 문 보상 가중표에는 없다(object 는 형식상 마법서 것). 건너뛰기 = 마법서와 같은 체력 10
+    { "id": "reward_upgrade", "name": "강화", "desc": "가진 주문·패시브 하나 +1레벨", "kind": "weapon_cards", "object": "obj_tome", "icon": { "sprite": "obj_book1", "frame": 2 },
+      "cards": { "owned_weapon": 100, "owned_passive": 100 }, "skip": { "heal": 10 } },
+    // 성소 셋(2026-11-18 육성 개편 1단계 — 원작 성소 값, 기획 11.4·L3): 종류마다 한 판에 한 번(짐 Shrines), 3번 방으로 가는 문부터(rules.rooms.rewards.shrine_first_room).
+    // 마법에 걸린 = 진화 아닌 주문 모두 +1·그중 무작위 하나 −1(원작: 모든 마법 +1, 하나 −1) / 매혹의 = 고른 주문 +2·최대 체력 −10%(원작: 화염구 +2, 최대 마나 −10%) /
+    // 음산한 = 방어 +2·피해 −5%(원작: 갑옷 +2, 무기 피해 −1). 그림 = exe PNG 대체(sprites/objects.json obj_shrine*) — 원작 성소 그림은 가져오기 뒤
+    { "id": "shrine_enchanted", "name": "마법에 걸린 성소", "desc": "모든 주문 +1 · 무작위 하나 -1", "kind": "shrine", "object": "obj_shrine_enchanted", "icon": { "sprite": "obj_shrine_icon" },
+      "shrine": { "all_weapons": 1, "random_weapon": -1 } },
+    { "id": "shrine_fascinating", "name": "매혹의 성소", "desc": "고른 주문 +2 · 최대 체력 -10%", "kind": "shrine", "object": "obj_shrine_fascinating", "icon": { "sprite": "obj_shrine_red_icon" },
+      "shrine": { "pick_weapon": 2, "pick_max_level": 7, "stats": { "max_hp_pct": -0.10 } } },
+    { "id": "shrine_gloomy", "name": "음산한 성소", "desc": "방어 +2 · 피해 -5%", "kind": "shrine", "object": "obj_shrine_gloomy", "icon": { "sprite": "obj_shrine_dark_icon", "tint": [153, 153, 153] },
+      "shrine": { "stats": { "armor": 2, "damage_pct": -0.05 } } }
   ]
 }

@@ -124,7 +124,9 @@ public class RealCombatDataTests
 
         var rewards = RealData.Kind<RewardDef>("rewards.json", "rewards");
         // 단계 1 가중표 = 마법서·보물 상자. v0.9(WP1g): 회복 문·상인 셋 정의(방 안 물체 없음 — 가중표에 넣는 것은 단계 2)
-        Assert.Equal([RewardKind.WeaponCards, RewardKind.WeaponCards, RewardKind.WeaponBundle, RewardKind.HealNextRoom, RewardKind.Merchant, RewardKind.Merchant, RewardKind.Merchant, RewardKind.MetaShards], rewards.Select(r => r.Kind));   // 영구 재화 2026-11-15, 판 시작 주문(reward_start_spell) 2026-11-18
+        Assert.Equal([RewardKind.WeaponCards, RewardKind.WeaponCards, RewardKind.WeaponBundle, RewardKind.HealNextRoom, RewardKind.Merchant, RewardKind.Merchant, RewardKind.Merchant, RewardKind.MetaShards,
+                      RewardKind.WeaponCards, RewardKind.Shrine, RewardKind.Shrine, RewardKind.Shrine], rewards.Select(r => r.Kind));   // 영구 재화 2026-11-15, 판 시작 주문(reward_start_spell) 2026-11-18, 강화 창·성소 셋 2026-11-18 육성 개편 1단계
+        Assert.Equal(["vitality", "arcane_power", "concentration"], passives.Where(p => !p.Offer).Select(p => p.Id));   // 2026-11-18 능력치형 패시브는 마법서 후보 밖
         foreach (var r in rewards)
             if (r.Object is { } obj) Assert.Contains(obj.Id, pickups);
             else Assert.True(r.Kind is RewardKind.HealNextRoom or RewardKind.Merchant);

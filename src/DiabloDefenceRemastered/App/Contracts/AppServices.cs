@@ -71,6 +71,15 @@ public interface ISaveService
     void AddMetaShards(int amount);
     /// <summary>해금 단계·남은 재화를 바꾼다(사기).</summary>
     void SetMeta(IReadOnlyDictionary<string, int> ranks, int shards);
+    /// <summary>
+    /// 판 끝 영구 재화(2026-11-18 — save.json <c>meta_shards</c>·<c>act_clears</c> 를 한 번에): 판에 모은 파편 + 이긴 판이면(<paramref name="clearedActId"/>) 클리어 수 +1·클리어 덩이.
+    /// 기본 구현 = 파편만 더하고 클리어는 세지 않음(시험용 가짜 저장).
+    /// </summary>
+    Core.Save.RunEndSaved RecordRunEnd(int shards, string? clearedActId)
+    {
+        AddMetaShards(shards);
+        return new Core.Save.RunEndSaved(0, 0, true);
+    }
 
     // ── 계단 저장(v0.8, 8.3 — 계약 WP1f, 구현 WP7·화면 WP6) ─────────────────────────
     // 칸 하나, 파일 run.json(save.json 과 따로 — 깨져도 기록·설정과 무관). 개발 옵션 실행은 --save-dir 가 없으면 읽지도 쓰지도 않는다.
