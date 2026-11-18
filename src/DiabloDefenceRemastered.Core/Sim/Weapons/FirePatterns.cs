@@ -300,9 +300,21 @@ internal sealed class SummonPattern : IFirePattern
         p.HitInterval = stats.HitInterval;
         p.Vel = facing * 1e-2f;
         // 체력·도발(2026-11-18 "골렘 정식 아군화"): base.hp × (1 + 0.2 × (레벨 − 1)), 적이 노리는 대상
-        p.SummonHp = def.Base.GetValueOrDefault("hp", 0f) * (1f + 0.2f * (slot.Level - 1));
+        p.SummonHp = p.SummonHpMax = def.Base.GetValueOrDefault("hp", 0f) * (1f + 0.2f * (slot.Level - 1));
         if (p.SummonHp > 0f) world.Combat.Decoy = p;
         return true;
+    }
+
+    /// <summary>
+    /// 골렘이 맞음(2026-11-18 정식 아군): 적 근접(<c>EnemyCtx.HitHero</c>)·적 탄(<c>ProjectilesSystem</c>) 둘 다 여기로. 체력이 0 이하면 지우고 도발을 끈다.
+    /// 피해 = 요청 그대로(주인공 쪽 방어·막기·약화 저주는 거치지 않음).
+    /// </summary>
+    internal static void Hurt(World world, Projectile golem, float amount)
+    {
+        golem.SummonHp -= amount;
+        if (golem.SummonHp > 0f) return;
+        world.Projectiles.Remove(golem.Id);
+        if (ReferenceEquals(world.Combat.Decoy, golem)) world.Combat.Decoy = null;
     }
 }
 

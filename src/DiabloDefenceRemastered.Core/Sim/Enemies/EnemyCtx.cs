@@ -13,7 +13,7 @@ public readonly struct EnemyCtx(World world, Enemy self)
     public int Tick => world.Tick;
     /// <summary>
     /// 노리는 자리(2026-11-18 골렘 도발): 골렘(<c>CombatState.Decoy</c>)이 <see cref="TauntRadius"/> 안이고 주인공보다 가까우면 골렘, 아니면 주인공.
-    /// 이동·방향·거리를 쓰는 부품은 이것을 노린다(원거리 적의 탄은 주인공만 맞으므로 골렘 쪽으로 쏴도 골렘은 안 맞음).
+    /// 이동·방향·거리를 쓰는 부품은 이것을 노린다 — 원거리 적도 골렘 쪽으로 쏘고, 그 탄은 골렘을 맞힌다(<c>ProjectilesSystem.HitHero</c>).
     /// </summary>
     public Vector2 HeroPos => Decoy is { } d ? d.Pos : world.Hero.Pos;
     public float DistToHero => Vector2.Distance(self.Pos, HeroPos);
@@ -55,12 +55,7 @@ public readonly struct EnemyCtx(World world, Enemy self)
         // 골렘을 노리고 있고 닿을 만하면 골렘이 맞는다(2026-11-18 골렘 도발) — 주인공 피해 요청 대신 골렘 체력
         if (Decoy is { } golem && Vector2.Distance(self.Pos, golem.Pos) <= self.Radius + golem.Radius + 20f)
         {
-            golem.SummonHp -= amount;
-            if (golem.SummonHp <= 0f)
-            {
-                world.Projectiles.Remove(golem.Id);
-                world.Combat.Decoy = null;
-            }
+            Weapons.SummonPattern.Hurt(world, golem, amount);
             return;
         }
         var request = new DamageRequest(EntityId.Hero, self.Id, Faction.Enemy, amount, 0f, 0f, -1, knockDir, knockDist, self.HitFlags, DamageCause.Body);

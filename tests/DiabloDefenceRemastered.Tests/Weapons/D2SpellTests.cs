@@ -113,6 +113,31 @@ public class D2SpellTests
     }
 
     [Fact]
+    public void Summon_EnemyBulletHitsGolem_NotHero()
+    {
+        var pjGolem = CombatKit.Projectile("t_pj_golem3", 30f, blocked: false);
+        var w = Weapon("t_golem3", "summon", pjGolem, new() { ["speed"] = 0, ["hit_interval"] = 0.5f, ["hp"] = 40 },
+            new() { ["damage"] = Row(1), ["duration"] = Row(30), ["cooldown"] = Row(99) });
+        var t = World(w);
+        t.AddEnemy(t.World.Hero.Pos + new Vector2(0f, 600f));
+        t.Step(2);
+        var golem = Assert.Single(t.World.Projectiles.Items.ToArray(), p => !p.Removed && p.Def == pjGolem);
+        Assert.Equal(40f, golem.SummonHpMax);
+        var hp = t.World.Hero.Hp;
+        var pj = CombatKit.Projectile("t_pj_bullet3", 5f, 600f, range: 900f, blocked: false);
+        var id = t.World.Spawner.SpawnProjectile(new EnemyProjectileSpawn(pj, golem.Pos + new Vector2(-60f, 0f), new Vector2(1f, 0f), 9, EntityId.None));
+        t.Step(10);                                                        // 10px/틱 — 골렘 몸(15 + 5)에 닿음
+        Assert.Equal(31f, golem.SummonHp);
+        Assert.Null(t.World.Projectiles.Get(id));                          // 탄은 골렘에서 끝
+        Assert.Equal(hp, t.World.Hero.Hp);
+        // 체력보다 센 탄이면 부서짐
+        t.World.Spawner.SpawnProjectile(new EnemyProjectileSpawn(pj, golem.Pos + new Vector2(-60f, 0f), new Vector2(1f, 0f), 50, EntityId.None));
+        t.Step(10);
+        Assert.Equal(0, Count(t.World, pjGolem));                          // 부서짐(지운 투사체는 풀로 돌아가 칸이 비워지므로 개수로 본다)
+        Assert.Null(t.World.Combat.Decoy);
+    }
+
+    [Fact]
     public void Spiral_RadiusGrowsAndTurnsAroundCastPoint()
     {
         var w = Weapon("t_ham", "spiral", PjHammer, new() { ["speed"] = 60, ["rotation"] = 180, ["lifetime"] = 2 },

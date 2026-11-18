@@ -266,6 +266,7 @@ public sealed class ProjectilesSystem : ISimSystem
     {
         var hero = world.Hero;
         if (hero.Dead || p.Faction == Faction.Hero) return false;
+        if (HitGolem(world, p, from, to)) return true;
         if (hero.BlinkInvulnTime > 0f) return false;   // 보스 묶음 B(6.20 ⑱): 순간이동 도착 무적 — 탄이 몸을 지나간다(지우지 않음)
         // 보스 묶음 A 이음새(6.20 ⑤): 탄 정의에 hero_hit_radius 가 있으면 주인공 몸 반경 대신 그 값(보스·중간 보스 탄 6)
         if (MathX.DistanceSqToSegment(hero.Pos, from, to) > Sq(p.Radius + (p.Def.HeroHitRadius ?? hero.Radius))) return false;
@@ -273,6 +274,27 @@ public sealed class ProjectilesSystem : ISimSystem
         world.Damage.ToHero(p.Owner, p.Damage, dir, p.Knockback, p.HitFlags);
         p.Pos = Vector2.Lerp(from, to, Math.Clamp(Vector2.Dot(hero.Pos - from, to - from) / MathF.Max((to - from).LengthSquared(), 1e-6f), 0f, 1f));
         if (p.Def.HitEffect is { } fx) CombatFx.Effect(world, fx, hero.Pos, 0f, dir);
+        return true;
+    }
+
+    /// <summary>
+    /// 적 탄이 골렘을 맞힘(2026-11-18 골렘 정식 아군): 이번 선분이 골렘 몸(판정 반경 × 0.5 — <c>EnemyCtx.Contact</c> 와 같음)에 닿고,
+    /// 주인공에도 닿는다면 골렘이 선분 시작에 더 가까울 때만. 주인공 무적과 무관.
+    /// </summary>
+    private static bool HitGolem(World world, Projectile p, Vector2 from, Vector2 to)
+    {
+        if (world.Combat.Decoy is not { Removed: false, Motion: MotionKind.Chase, SummonHp: > 0f } golem) return false;
+        if (MathX.DistanceSqToSegment(golem.Pos, from, to) > Sq(p.Radius + golem.Radius * 0.5f)) return false;
+        var seg = to - from;
+        var len2 = MathF.Max(seg.LengthSquared(), 1e-6f);
+        var tGolem = Math.Clamp(Vector2.Dot(golem.Pos - from, seg) / len2, 0f, 1f);
+        var hero = world.Hero;
+        if (MathX.DistanceSqToSegment(hero.Pos, from, to) <= Sq(p.Radius + (p.Def.HeroHitRadius ?? hero.Radius))
+            && Math.Clamp(Vector2.Dot(hero.Pos - from, seg) / len2, 0f, 1f) < tGolem) return false;
+        p.Pos = Vector2.Lerp(from, to, tGolem);
+        var dir = FirePatternsDir(p.Vel, golem.Pos - from);
+        if (p.Def.HitEffect is { } fx) CombatFx.Effect(world, fx, golem.Pos, 0f, dir);
+        Weapons.SummonPattern.Hurt(world, golem, p.Damage);
         return true;
     }
 

@@ -20,6 +20,13 @@ public sealed class SoundIndex
     public static SoundIndex Read(string path) => AssetJson.Read<SoundIndex>(path);
     public static SoundIndex Parse(string json) => AssetJson.Deserialize<SoundIndex>(json);
 
+    /// <summary>여러 색인 합치기(2026-11-18 — d1 + <c>d2/sound/index.json</c>): 같은 경로는 앞 색인 것, 경로 서수 순.</summary>
+    public static SoundIndex Merge(params SoundIndex[] parts) => new()
+    {
+        Format = CurrentFormat,
+        Files = [.. parts.SelectMany(p => p.Files).DistinctBy(f => f.Path, StringComparer.Ordinal).OrderBy(f => f.Path, StringComparer.Ordinal)],
+    };
+
     public bool TryGet(string path, out SoundInfo info)
     {
         _byPath ??= BuildIndex();

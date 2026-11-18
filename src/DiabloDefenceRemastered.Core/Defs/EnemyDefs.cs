@@ -216,5 +216,10 @@ public sealed record BuffDef : IDef
     public required string Id { get; init; }
     public IReadOnlyDictionary<EnemyStatKey, float> Stats { get; init; } = new Dictionary<EnemyStatKey, float>();
     public Rgb? FootRing { get; init; }
+    /// <summary>
+    /// 받는 동안 발밑에 돌리는 그림(2026-11-18 사용자 "오라 영향 받는 애들도 오라 표시"). 우두머리 오라 버프 = 그 오라의 디아2 그림을 작게.
+    /// 있으면 <see cref="FootRing"/> 고리 대신 이것. 오라 주인(접두사 overlay 가 있는 적)은 자기 큰 그림만.
+    /// </summary>
+    public EffectRef? Overlay { get; init; }
     public string? Debuff { get; init; }
 }

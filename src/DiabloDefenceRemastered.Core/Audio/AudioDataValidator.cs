@@ -164,10 +164,10 @@ public sealed class AudioDataValidator : IDataValidator
         }
     }
 
-    /// <summary>소리·음악 파일 이름 규칙: <c>d1/sound/</c> 아래, 상대 경로 규칙(1.4), 소문자, <c>.wav</c>.</summary>
-    /// <summary>디아2 소리 자리(2026-11-18 — 가져오기 <c>d2</c> 명령 출력, d1 manifest·길이 색인 밖이라 길이는 0 으로 센다).</summary>
-    public const string D2SoundRoot = "d2/sound/";
+    /// <summary>디아2 소리 자리(2026-11-18 — 가져오기 <c>d2</c> 명령 출력, d1 manifest 밖. 길이는 <c>d2/sound/index.json</c>).</summary>
+    public const string D2SoundRoot = AssetFormat.D2SoundPrefix;
 
+    /// <summary>소리·음악 파일 이름 규칙: <c>d1/sound/</c>·<c>d2/sound/</c> 아래, 상대 경로 규칙(1.4), 소문자, <c>.wav</c>.</summary>
     public static bool IsSoundPath(string path) =>
         (path.StartsWith(SoundRoot, StringComparison.Ordinal) || path.StartsWith(D2SoundRoot, StringComparison.Ordinal)) && AssetFormat.IsValidRelativePath(path)
         && path.EndsWith(".wav", StringComparison.Ordinal) && !path.Any(char.IsUpper);

@@ -28,6 +28,10 @@ public static class AssetFormat
     public const string ManifestPath = "d1/manifest.json";
     /// <summary>소리 색인.</summary>
     public const string SoundIndexPath = "d1/sound/index.json";
+    /// <summary>디아2 소리 색인(2026-11-18 — 가져오기 <c>d2</c> 명령이 쓴다, 형식은 <see cref="SoundIndexPath"/> 와 같음).</summary>
+    public const string D2SoundIndexPath = "d2/sound/index.json";
+    /// <summary>디아2 소리 출력 앞머리.</summary>
+    public const string D2SoundPrefix = "d2/sound/";
     /// <summary>원작 소리·음악 출력 앞머리. 출력 = 이것 + 원작 경로 소문자·'/'.</summary>
     public const string SoundPrefix = "d1/sound/";
     /// <summary>빌드 검사(DDR0001)가 함께 보는 원작 exe PNG.</summary>

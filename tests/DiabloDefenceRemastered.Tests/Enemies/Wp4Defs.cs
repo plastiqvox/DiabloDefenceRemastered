@@ -78,7 +78,7 @@ public static class Wp4Defs
     public static GameDefs Defs(IEnumerable<EnemyDef> enemies, Func<MapDef, StageDef>? stage = null, int megaTiles = TestDefs.DefaultMegaTiles,
                                 SightRulesDef? sight = null, float heroLight = 0f, IReadOnlyList<PiecePlacementDef>? place = null,
                                 IEnumerable<AffixDef>? affixes = null, CapsDef? caps = null,
-                                IEnumerable<EvolutionDef>? evolutions = null)
+                                IEnumerable<EvolutionDef>? evolutions = null, IEnumerable<BuffDef>? buffs = null)
     {
         var basic = TestDefs.Basic(megaTiles, extraEnemies: enemies, sight: sight, heroLight: heroLight, place: place);
         var st = stage is null ? basic.Stages : new DefTable<StageDef>([stage(basic.Maps[0]) with { Lighting = basic.Stages[0].Lighting }]);
@@ -96,7 +96,7 @@ public static class Wp4Defs
             Enemies = basic.Enemies,
             Rewards = basic.Rewards,
             Pickups = basic.Pickups,
-            Buffs = new DefTable<BuffDef>([Command, WarCryBuff]),
+            Buffs = new DefTable<BuffDef>(buffs ?? [Command, WarCryBuff]),
             Affixes = new DefTable<AffixDef>(affixes ?? [Berserk]),
             Evolutions = evolutions is null ? DefTable<EvolutionDef>.Empty : new DefTable<EvolutionDef>(evolutions),
         };

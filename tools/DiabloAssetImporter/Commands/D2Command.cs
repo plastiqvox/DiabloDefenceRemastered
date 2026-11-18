@@ -99,12 +99,21 @@ internal static class D2Command
             output.WriteLine($"{outName}: {img.Width}×{img.Height}");
         }
         // 소리(2026-11-18 사용자 "소리도 디아2 꺼 써도 돼"): 원본 WAV → 16비트 PCM(d1 과 같은 변환). d2sfx.mpq 가 있어야 한다
+        var sounds = new List<SoundInfo>();
         foreach (var entry in table["sounds"] as JsonArray ?? [])
         {
             var outName = (string)entry!["out"]!;
             var c = Wav.ToPcm16(Read((string)entry["path"]!));
             Write(assets, outName, c.Bytes);
+            sounds.Add(new SoundInfo { Path = outName, Samples = c.Samples, Rate = c.Rate, Channels = c.Channels });
             output.WriteLine($"{outName}: {c.Rate}Hz {c.Channels}ch {c.Samples} 표본");
+        }
+        // 길이 색인(2026-11-18): d1 색인과 같은 형식으로 d2/sound/index.json — 게임이 두 색인을 합쳐 같은 소리 겹침 자리를 센다
+        if (sounds.Count > 0)
+        {
+            var index = new SoundIndex { Format = SoundIndex.CurrentFormat, Files = [.. sounds.DistinctBy(s => s.Path).OrderBy(s => s.Path, StringComparer.Ordinal)] };
+            Write(assets, AssetFormat.D2SoundIndexPath, AssetJson.Serialize(index));
+            output.WriteLine($"{AssetFormat.D2SoundIndexPath}: {index.Files.Count} 개");
         }
         return 0;
     }

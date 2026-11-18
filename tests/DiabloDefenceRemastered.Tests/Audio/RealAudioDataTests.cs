@@ -160,4 +160,17 @@ public class RealAudioDataTests
         Assert.False(defs.SoundBindings.Ui.ContainsKey("room_clear"));   // 기획 12.7 v0.8: 방 정리는 소리 없이
         Assert.Equal("snd_invpot", defs.SoundBindings.Ui["potion_drink"].Id);   // v0.9.1 물약 마심 = 물약 소리(v0.8 belt_potion)
     }
+
+    /// <summary>디아2 소리 길이 색인(2026-11-18): 가져온 자원이 있으면 정의가 쓰는 <c>d2/sound/</c> 파일이 모두 색인에 있다(없으면 1틱으로 세어 겹침 제한이 무너짐).</summary>
+    [Fact]
+    public void D2SoundIndex_CoversEveryD2SoundFile()
+    {
+        var path = Path.Combine(RealData.RepoRoot(), "src", "DiabloDefenceRemastered", "Assets", Core.Assets.AssetFormat.D2SoundIndexPath);
+        if (!File.Exists(path)) return;   // 가져오기 전(디아2 MPQ 없는 PC)
+        var index = Core.Assets.SoundIndex.Read(path);
+        Assert.Empty(index.Validate());
+        var used = RealAudioDefs().Sounds.All.SelectMany(s => s.Files).Where(f => f.StartsWith(Core.Assets.AssetFormat.D2SoundPrefix, StringComparison.Ordinal)).Distinct().ToList();
+        Assert.NotEmpty(used);
+        Assert.All(used, f => Assert.True(index.TryGet(f, out var info) && info.Samples > 0, $"{f} 가 디아2 소리 색인에 없다"));
+    }
 }

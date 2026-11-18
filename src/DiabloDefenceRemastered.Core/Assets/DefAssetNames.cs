@@ -120,6 +120,8 @@ public static class DefAssetNames
         }
         foreach (var m in defs.Music.All) Add(m, m.File);
         if (defs.Sounds.Count > 0) Add(null, AssetFormat.SoundIndexPath);
+        // 디아2 소리를 쓰면 그 색인도(2026-11-18 — 가져오기 d2 명령이 소리와 함께 쓴다)
+        if (defs.Sounds.All.Any(s => s.Files.Any(f => f.StartsWith(AssetFormat.D2SoundPrefix, StringComparison.Ordinal)))) Add(null, AssetFormat.D2SoundIndexPath);
 
         return
         [

@@ -454,6 +454,14 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 CollectEffect(adef, f.StageTick * World.Dt, draw, aura.Scale ?? adef.Scale ?? 1f, aura.Tint ?? adef.Tint, Vector2.Zero, 0, _glows);
                 for (var k = start; k < _glows.Count; k++) _glows[k] = _glows[k] with { Alpha = _glows[k].Alpha * fogA };
             }
+        // 오라를 받는 적(2026-11-18 사용자 "오라 영향 받는 애들도 오라 표시"): 버프 overlay — 같은 오라 그림을 작게(정의 scale)·반투명
+        if (e.Visual.BuffOverlay > 0 && w.Defs.Buffs[e.Visual.BuffOverlay - 1].Overlay is { } got)
+        {
+            var start = _glows.Count;
+            var gdef = got.Effect.Def;
+            CollectEffect(gdef, f.StageTick * World.Dt, draw, got.Scale ?? gdef.Scale ?? 1f, got.Tint ?? gdef.Tint, Vector2.Zero, 0, _glows);
+            for (var k = start; k < _glows.Count; k++) _glows[k] = _glows[k] with { Alpha = _glows[k].Alpha * BuffOverlayAlpha * fogA };
+        }
         // 저주(2026-11-18 네크로맨서): 머리 위 디아2 저주 그림(원점이 발 — 그림이 머리 위에 그려져 있다), 끝나기 1초 전부터 흐려짐
         if (e.CurseTime > 0f && e.CurseFx is { } curse)
         {
@@ -463,6 +471,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         }
         if (e.Visual.FlashAlpha > 0f) _glows.Add(new GlowDraw(tex, src, dest, e.Visual.FlashColor, e.Visual.FlashAlpha * fogA));
     }
+
+    /// <summary>오라 받는 적의 오라 그림 알파(주인 것보다 흐리게 — 누가 주인인지 보이게).</summary>
+    private const float BuffOverlayAlpha = 0.6f;
 
     private static readonly Rgb StunTint = new(255, 230, 90), SlowTint = new(110, 170, 255), ShieldTint = new(255, 215, 120);
     private static readonly Rgb BurnTint = new(255, 120, 40), FrozenTint = new(150, 220, 255), PoisonTint = new(110, 230, 80);
@@ -1424,6 +1435,14 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 _ui.Fill(new RectF(p.X, p.Y + 5, p.X + 32, p.Y + 8), Rgb.Black, 0.7f);
                 _ui.Fill(new RectF(p.X, p.Y + 5, p.X + 32 * mp, p.Y + 8), regen ? new Rgb(110, 170, 255) : new Rgb(60, 110, 230), 0.95f);
             }
+        }
+        // 골렘 발밑 체력 막대(2026-11-18 골렘 정식 아군 — 적 근접·탄이 깎는다). 주인공 것과 같은 크기, 녹색
+        if (w.Combat.Decoy is { Removed: false, SummonHp: > 0f, SummonHpMax: > 0f } golem)
+        {
+            var hp = Math.Clamp(golem.SummonHp / golem.SummonHpMax, 0f, 1f);
+            var p = Vector2.Lerp(golem.PrevPos, golem.Pos, _alphaInterp) - f.Camera + new Vector2(-16, 6);
+            _ui.Fill(new RectF(p.X, p.Y, p.X + 32, p.Y + 4), Rgb.Black, 0.7f);
+            _ui.Fill(new RectF(p.X, p.Y, p.X + 32 * hp, p.Y + 4), new Rgb(70, 190, 70), 0.95f);
         }
         // 잡은 대상 표시(2026-11-15 — 키로 쓰는 주문이 이 적에게): 발밑 아래 붉은 꺾쇠 둘
         if (w.Enemies.Get(hero.TargetId) is { IsAlive: true } target)   // 2026-11-15: 키 주문이 없어도 늘(대상 전환 안내와 함께 보이게)

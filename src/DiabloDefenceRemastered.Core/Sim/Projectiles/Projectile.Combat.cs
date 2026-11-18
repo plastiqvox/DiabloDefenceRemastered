@@ -63,6 +63,8 @@ public sealed partial class Projectile
     public float RadialSpeed;
     /// <summary>소환수 체력(2026-11-18 골렘 도발 — 적 근접이 깎고 0 이면 사라짐). 소환수가 아니면 0.</summary>
     public float SummonHp;
+    /// <summary>소환수 처음 체력(2026-11-18 — 골렘 발밑 체력 막대).</summary>
+    public float SummonHpMax;
 
     /// <summary>이 적을 이미 맞혔나.</summary>
     public bool HasHit(EntityId id)
@@ -104,5 +106,6 @@ public sealed partial class Projectile
         SpiralCenter = Vector2.Zero;
         RadialSpeed = 0f;
         SummonHp = 0f;
+        SummonHpMax = 0f;
     }
 }

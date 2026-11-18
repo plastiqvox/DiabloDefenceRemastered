@@ -70,6 +70,24 @@ public sealed class EnemyRulesTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void Aura_buff_with_overlay_shows_overlay_instead_of_foot_ring()
+    {
+        // 2026-11-18 사용자 "오라 영향 받는 애들도 오라 표시": 버프 overlay 가 있으면 받는 적 표시 = 그 그림(고리 없음)
+        var leader = Enemy("ov_leader", B("command_aura", new CommandAuraParams { Buff = CommandRef }));
+        var grunt = Enemy("ov_grunt");
+        var withOverlay = Command with { Overlay = new EffectRef { Effect = DefRef<EffectDef>.To(new EffectDef { Id = "fx_t_aura" }), Scale = 0.8f } };
+        var t = World(Defs([leader, grunt], buffs: [withOverlay, WarCryBuff]));
+        var at = t.Hero.Pos + new Vector2(400f, 0f);
+        Spawn(t, "ov_leader", at, source: SpawnSource.Escort);
+        var g = Spawn(t, "ov_grunt", at + new Vector2(60f, 0f), source: SpawnSource.Escort);
+        t.Step(10);
+
+        Assert.True(HasBuff(t.World, g, Command));
+        Assert.Equal(t.World.Defs.Buffs.IndexOf(Command.Id) + 1, g.Visual.BuffOverlay);
+        Assert.Equal(0f, g.Visual.FootRingAlpha);
+    }
+
+    [Fact]
     public void Miniboss_war_cry_buffs_normal_allies_but_not_itself_or_other_bosses()
     {
         // 결정 C: 중간 보스가 외치는 함성은 자기 자신·반경 안 다른 중간 보스·보스에게 걸리지 않는다(include_bosses 거짓 — MVP 데이터에 참 없음)
