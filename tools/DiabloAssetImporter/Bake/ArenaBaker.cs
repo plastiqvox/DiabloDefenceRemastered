@@ -198,7 +198,6 @@ internal static class ArenaBaker
             Columns = "columns", Cells = cells, Doors = doors,
         };
         outputs.Add(($"{art}/{ArenaArt.FileName}", AssetJson.Serialize(arena), scale));
-        outputs.Add(($"{art}/{ArenaArt.MinimapFile}", Png.Encode(Minimap(grid)), 1));
         outputs.Sort((a, b) => string.CompareOrdinal(a.Item1, b.Item1));
         return outputs;
     }
@@ -281,23 +280,6 @@ internal static class ArenaBaker
             img.DrawOver(tile, wx, wy);
         }
         return img;
-    }
-
-    /// <summary>미니맵: 외곽 상자 1/16, 바닥 밝게·막힌 칸 어둡게, 마름모 밖 투명.</summary>
-    public static RgbaImage Minimap(ArenaGrid grid)
-    {
-        var box = grid.Iso.BoxSize;
-        var mm = new RgbaImage(Math.Max(1, (int)box.X / 16), Math.Max(1, (int)box.Y / 16));
-        for (var y = 0; y < mm.Height; y++)
-            for (var x = 0; x < mm.Width; x++)
-            {
-                var cell = grid.Iso.CellOf(new Vector2(x * 16 + 8, y * 16 + 8));
-                if (!grid.IsInside(cell.X, cell.Y)) continue;
-                var blocked = grid.BlocksWalk(cell.X, cell.Y) || grid.BlocksProjectiles(cell.X, cell.Y);
-                if (blocked) mm.Set(x, y, 58, 52, 46, 255);
-                else mm.Set(x, y, 170, 158, 136, 255);
-            }
-        return mm;
     }
 
     /// <summary>

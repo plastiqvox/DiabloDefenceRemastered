@@ -36,7 +36,7 @@ public class ArenaArtTests
         [
             "d1/maps/test_map/arena.json", "d1/maps/test_map/columns.json", "d1/maps/test_map/columns.png",
             "d1/maps/test_map/floor_0_0.png", "d1/maps/test_map/floor_0_1.png", "d1/maps/test_map/floor_1_0.png",
-            "d1/maps/test_map/floor_1_1.png", "d1/maps/test_map/floor_2_0.png", "d1/maps/test_map/minimap.png",
+            "d1/maps/test_map/floor_1_1.png", "d1/maps/test_map/floor_2_0.png",   // 2026-11-19 minimap.png 는 굽지 않음
         ], ArenaArt.OutputNames(grid));
     }
 

@@ -33,7 +33,6 @@ public sealed record ArenaArt
     /// <summary>바닥 조각 한 변(월드 px — 그림 픽셀은 × <see cref="Scale"/>).</summary>
     public const int ChunkSize = 512;
     public const string FileName = "arena.json";
-    public const string MinimapFile = "minimap.png";
 
     public int Format { get; init; }
     public required string Map { get; init; }
@@ -90,7 +89,8 @@ public sealed record ArenaArt
     public static Int2 FloorChunkPos(Int2 chunk) => new(chunk.X * ChunkSize, chunk.Y * ChunkSize);
 
     /// <summary>
-    /// 맵 그림 폴더에 가져오기가 만드는 파일 이름(Assets 뿌리 기준, 13.5-10·시작 검사 ③): arena.json·columns.png·columns.json·minimap.png·floor_*.
+    /// 맵 그림 폴더에 가져오기가 만드는 파일 이름(Assets 뿌리 기준, 13.5-10·시작 검사 ③): arena.json·columns.png·columns.json·floor_*.
+    /// 2026-11-19: minimap.png 는 더 굽지 않는다 — 게임이 배치 격자로 미니맵을 직접 그린다(기획 40.7, <c>MinimapTerrain</c>).
     /// </summary>
     public static IReadOnlyList<string> OutputNames(ArenaGrid grid, string columns = "columns")
     {
@@ -100,7 +100,6 @@ public sealed record ArenaArt
             $"{art}/{FileName}",
             $"{art}/{columns}.png",
             $"{art}/{columns}.json",
-            $"{art}/{MinimapFile}",
         };
         foreach (var chunk in FloorChunks(grid)) names.Add($"{art}/{FloorChunkFile(chunk)}");
         names.Sort(StringComparer.Ordinal);
