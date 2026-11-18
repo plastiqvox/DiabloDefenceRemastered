@@ -437,9 +437,20 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         if (e.HitFlashTime > 0f) _glows.Add(new GlowDraw(tex, src, dest, Rgb.White, 0.8f * fogA));
         // CC(2026-11-15): 기절 = 노란 덧칠 깜빡임, 둔화 = 푸른 덧칠(셀수록 짙게)
         // 원소(2026-11-18): 얼음 = 짙은 하늘색(기절보다 먼저), 탐 = 주황 일렁임(둔화·기절과 겹치면 탐을 따로 한 겹)
-        else if (e.FrozenTime > 0f) _glows.Add(new GlowDraw(tex, src, dest, FrozenTint, 0.75f * fogA));
+        // 2026-11-18 사용자 "둔화 걸렸을 때 표시가 없나, 얼어 보이는 시각 효과": 맞음 번쩍임과 따로 그린다(계속 맞는 블리자드 안에서 번쩍임이 늘 덮어 안 보였다).
+        // 가산 덧칠은 실제 세기 ≈ 알파²(BlinkGlowAlpha 주석)라 둔화를 0.5 + 0.4 × 비율로 올림(30% → 실제 ≈ 0.38). 언 적은 하늘색 후광도 둘러 몸이 얼음에 싸인 듯
+        if (e.FrozenTime > 0f)
+        {
+            _glows.Add(new GlowDraw(tex, src, dest, FrozenTint, 0.95f * fogA));
+            if (_lightTex is { } ice)
+            {
+                var c = dest.Center;
+                var half = MathF.Max(dest.Width, dest.Height) * 0.6f;
+                _additive.Add(new GlowDraw(ice, new RectI(0, 0, ice.Width, ice.Height), new RectF(c.X - half, c.Y - half, c.X + half, c.Y + half), FrozenTint, FrozenHaloAlpha * fogA));
+            }
+        }
         else if (e.Stunned) _glows.Add(new GlowDraw(tex, src, dest, StunTint, (0.35f + 0.2f * MathF.Sin(f.StageTick * 0.6f)) * fogA));
-        else if (e.SlowTime > 0f) _glows.Add(new GlowDraw(tex, src, dest, SlowTint, (0.2f + 0.5f * e.SlowPct) * fogA));
+        else if (e.SlowTime > 0f) _glows.Add(new GlowDraw(tex, src, dest, SlowTint, MathF.Min(0.9f, 0.5f + 0.4f * e.SlowPct) * fogA));
         if (e.BurnTime > 0f && e.HitFlashTime <= 0f)
             _glows.Add(new GlowDraw(tex, src, dest, BurnTint, (0.3f + 0.15f * MathF.Sin(f.StageTick * 0.9f + e.Id.Slot)) * fogA));
         // 독(2026-11-18 네크로맨서): 초록 덧칠, 느리게 맥동
@@ -474,9 +485,13 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
 
     /// <summary>오라 받는 적의 오라 그림 알파(주인 것보다 흐리게 — 누가 주인인지 보이게).</summary>
     private const float BuffOverlayAlpha = 0.6f;
+    /// <summary>낙인 점 색(쌓임·다 참·빈 칸)과 다 찼을 때 테.</summary>
+    private static readonly Rgb MarkColor = new(220, 40, 40), MarkFullColor = new(255, 90, 50), MarkEmptyColor = new(60, 30, 30), MarkFullEdge = new(255, 200, 80);
+    /// <summary>언 적 하늘색 후광 알파(등급 후광 <c>HaloAlpha</c> 보다 조금 약하게).</summary>
+    private const float FrozenHaloAlpha = 0.45f;
 
     private static readonly Rgb StunTint = new(255, 230, 90), SlowTint = new(110, 170, 255), ShieldTint = new(255, 215, 120);
-    private static readonly Rgb BurnTint = new(255, 120, 40), FrozenTint = new(150, 220, 255), PoisonTint = new(110, 230, 80);
+    private static readonly Rgb BurnTint = new(255, 120, 40), FrozenTint = new(100, 170, 255), PoisonTint = new(110, 230, 80);
 
     /// <summary>보간 값(PlayScene 이 <see cref="Draw"/> 에 넘긴 alpha) — 그리는 함수들이 같은 값을 쓰게 프레임 머리에서 넣는다.</summary>
     private float _alphaInterp;
@@ -498,6 +513,18 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     }
 
     // ── 1층: 장판·예고 채움·발밑 원 ─────────────────────────────
+
+    /// <summary>이펙트 <c>attack</c> 그림을 한 번 재생하는 이펙트로(정의마다 한 번 만들어 둠).</summary>
+    private readonly Dictionary<EffectDef, EffectDef> _attackClips = new(ReferenceEqualityComparer.Instance);
+
+    private EffectDef AttackClip(EffectDef def)
+    {
+        if (_attackClips.TryGetValue(def, out var clip)) return clip;
+        var a = def.Attack!;
+        clip = def with { Id = def.Id + "#attack", Sprite = a.Sprite, Frames = a.Frames, FrameTime = a.FrameTime ?? def.FrameTime, Loop = false, Intro = null, Attack = null, Scatter = null };
+        _attackClips[def] = clip;
+        return clip;
+    }
 
     /// <summary>예고 빛 세기 = 예고 알파(기본 0.35) × 이 값.</summary>
     private const float TelegraphLight = 2.5f;
@@ -524,7 +551,18 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                     DrawEffectSprite(batch, f, def, age, pos + ScatterLayout.Offset(scatter, key, i, hz.Radius), scale, tint, Vector2.Zero,
                                      ScatterLayout.StartFrame(key, i, frames));
             }
-            else DrawEffectSprite(batch, f, def, age, pos, scale, tint, Vector2.Zero, 0);
+            else
+            {
+                // 설치형 머리(2026-11-18 하이드라): 쏜 쪽을 보고, 쏜 직후엔 공격 그림(attack)을 한 번 — 끝나면 본 그림 반복
+                var (show, showAge) = (def, age);
+                if (hz.Turret && def.Attack is not null && hz.AttackTick >= 0)
+                {
+                    var atk = AttackClip(def);
+                    var atkAge = (tick - hz.AttackTick) * World.Dt;
+                    if (!EffectPlayback.Sample(atk, atkAge, 0).Done) (show, showAge) = (atk, atkAge);
+                }
+                DrawEffectSprite(batch, f, show, showAge, pos, scale, tint, hz.Turret ? hz.Facing : Vector2.Zero, 0);
+            }
             if (def.Light is { } light)
             {
                 f.ShortLights.Add(new PointLight(pos, hz.Radius * light.RadiusMul, light.Color, 1f));
@@ -1417,6 +1455,39 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             }
             var m = _ui.MeasureText(name, 12f);
             _ui.Text(name, new Vector2(p.X - m.X * 0.5f, p.Y), 12f, color, a);
+        }
+        // 낙인 중첩(2026-11-18 사용자 "낙인이 쌓일 때 표시가 없나"): 머리 위 붉은 점 최대 5칸(쌓인 만큼 채움), 다 차면 금빛 테가 맥동.
+        // 마지막 1초는 흐려져 곧 풀림을 알림. 이름판이 보이는 정예·우두머리는 그 위로 올린다
+        foreach (var e in w.Enemies.Items)
+        {
+            if (e.Removed || e.Dead || e.MarkStacks <= 0) continue;
+            var draw = Vector2.Lerp(e.PrevPos, e.Pos, _alphaInterp);
+            var a = MathF.Min(1f, e.MarkTime);
+            if (f.Fog) a *= FogMath.EnemyAlpha(w, e, f.StageTick, f.HeroDraw, draw);
+            if (a <= 0f) continue;
+            var top = draw - f.Camera - new Vector2(0, e.BodyTop > 0 ? e.BodyTop - 4 : 72);
+            if (e.Rank != EnemyRank.Normal && Core.Sim.Enemies.UniqueNames.PlateAlpha(e, w.Tick) > 0f) top.Y -= e.Rank == EnemyRank.Unique ? 30f : 18f;
+            var full = e.MarkStacks >= Core.Sim.Weapons.Procs.MarkMax;
+            const float pip = 5f, gap = 2f;
+            var n = Core.Sim.Weapons.Procs.MarkMax;
+            var x0 = top.X - (n * pip + (n - 1) * gap) * 0.5f;
+            var row = new RectF(x0 - 2f, top.Y - 2f, x0 + n * pip + (n - 1) * gap + 2f, top.Y + pip + 2f);
+            _ui.Fill(row, Rgb.Black, 0.55f * a);
+            if (full)
+            {
+                var pulse = 0.6f + 0.4f * MathF.Sin(f.StageTick * MathF.Tau / Core.Sim.World.TicksPerSecond * 3f);
+                _ui.Fill(new RectF(row.X0 - 1f, row.Y0 - 1f, row.X1 + 1f, row.Y0), MarkFullEdge, pulse * a);
+                _ui.Fill(new RectF(row.X0 - 1f, row.Y1, row.X1 + 1f, row.Y1 + 1f), MarkFullEdge, pulse * a);
+                _ui.Fill(new RectF(row.X0 - 1f, row.Y0, row.X0, row.Y1), MarkFullEdge, pulse * a);
+                _ui.Fill(new RectF(row.X1, row.Y0, row.X1 + 1f, row.Y1), MarkFullEdge, pulse * a);
+            }
+            for (var i = 0; i < n; i++)
+            {
+                var x = x0 + i * (pip + gap);
+                var r = new RectF(x, top.Y, x + pip, top.Y + pip);
+                if (i < e.MarkStacks) _ui.Fill(r, full ? MarkFullColor : MarkColor, a);
+                else _ui.Fill(r, MarkEmptyColor, 0.8f * a);
+            }
         }
         // 주인공 발밑 체력 막대
         var hero = w.Hero;

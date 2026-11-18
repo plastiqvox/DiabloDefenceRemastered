@@ -51,6 +51,26 @@ public class ElementTests
         Assert.True(e.FrozenTime > 0f);
     }
 
+    /// <summary>무기 <c>base.freeze</c>(글레이셜 스파이크 — 2026-11-18): 한 번 맞으면 바로 얼음, 기절 면역 중이면 대신 둔화.</summary>
+    [Fact]
+    public void BaseFreeze_FreezesOnFirstHit_ImmuneGetsChillInstead()
+    {
+        var (t, e) = World(Element.Cold);
+        var def = t.World.Hero.Weapons[0].Def!;
+        t.World.Hero.Weapons[0].Def = def with { Base = new Dictionary<string, float>(def.Base) { ["freeze"] = 1.5f } };
+        Hit(t, e, 10f);
+        Assert.True(e.Stunned);
+        Assert.True(e.FrozenTime > 1f);
+
+        var other = t.AddEnemy(t.World.Hero.Pos + new Vector2(-150f, 0f));
+        other.Hp = other.MaxHp = 10000f;
+        other.StunImmuneTime = 5f;
+        Hit(t, other, 10f);
+        Assert.False(other.Stunned);
+        Assert.Equal(0f, other.FrozenTime);
+        Assert.True(other.SlowTime > 0f);
+    }
+
     [Fact]
     public void Lightning_DamageSwingsWithinRange()
     {

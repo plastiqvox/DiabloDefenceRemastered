@@ -27,9 +27,10 @@
       "intro": { "sprite": "guard1", "frames": [1, 15] }, "scale": 0.9, "blend": "alpha", "light": { "color": [255, 160, 80], "radius_mul": 20.0 } },
     // 디아1 주문 1묶음(2026-11-17): 라이트닝 월 장판 하나 = 번개 기둥(lghning 반복, 가산 + 푸른 빛), 블러드 스타 터짐 flareexp, 스톤 커스 = 큰 폭발 bigexp 를 잿빛으로(원작은 투사체 그림 없이 적이 굳음)
     // 디아2 주문(2026-11-17): 프로즌 오브 터짐·얼음 조각 맞음(같은 그림 작게), 메테오 터짐·바닥 불(장판 — 반복)
-    { "id": "fx_iceorb_explode", "sprite": "d2_iceorbexplode", "frames": [1, 18], "loop": false, "frame_time": 0.04, "scale": 0.7, "blend": "additive",
+    // 냉기 그림 색조 [100,170,255](2026-11-18 사용자 "빙결은 더 푸르게 — 흰색이라 전기 마법과 구분이 안 됨"): 원본 얼음 그림이 거의 흰색이라 가산이면 번개처럼 보였다. 냉기 투사체(얼음 화살·프로스트 노바·프로즌 오브)도 같은 색
+    { "id": "fx_iceorb_explode", "sprite": "d2_iceorbexplode", "frames": [1, 18], "loop": false, "frame_time": 0.04, "scale": 0.7, "tint": [100, 170, 255], "blend": "additive",
       "light": { "fx": "frost", "color": [120, 160, 255], "radius_mul": 3.0, "duration": 0.4 } },
-    { "id": "fx_ice_hit", "sprite": "d2_iceorbexplode", "frames": [1, 18], "loop": false, "frame_time": 0.025, "scale": 0.22, "blend": "additive",
+    { "id": "fx_ice_hit", "sprite": "d2_iceorbexplode", "frames": [1, 18], "loop": false, "frame_time": 0.025, "scale": 0.22, "tint": [100, 170, 255], "blend": "additive",
       "light": { "fx": "frost", "color": [120, 170, 255], "radius_mul": 3.0, "duration": 0.2 } },
     { "id": "fx_meteor_explode", "sprite": "d2_exparrowexplode", "frames": [1, 16], "loop": false, "frame_time": 0.045, "fit_radius": 90, "blend": "additive",
       "light": { "fx": "embers", "color": [255, 178, 64], "radius_mul": 2.0, "duration": 0.5 },
@@ -49,11 +50,15 @@
     { "id": "fx_poison_hit", "sprite": "d2_poisonsparks", "frames": [1, 31], "loop": false, "frame_time": 0.02, "scale": 0.5, "blend": "additive",
       "light": { "fx": "poison", "color": [120, 230, 90], "radius_mul": 2.5, "duration": 0.25 } },
     // 디아2 냉기 주문·하이드라(2026-11-18): 블리자드 장판(떨어지는 얼음을 흩뿌림), 프로스트 노바 맞음, 하이드라 몸(포탑 — 반복)
-    { "id": "fx_blizzard", "sprite": "d2_icestormfall", "frames": [1, 6], "loop": true, "frame_time": 0.06, "scale": 0.8, "blend": "additive",
+    { "id": "fx_blizzard", "sprite": "d2_icestormfall", "frames": [1, 6], "loop": true, "frame_time": 0.06, "scale": 0.8, "tint": [100, 170, 255], "blend": "additive",
       "scatter": { "per_radius": 22, "min": 4 }, "light": { "fx": "frost", "color": [140, 190, 255], "radius_mul": 2.5 } },
-    { "id": "fx_frostnova_hit", "sprite": "d2_icestormimpact", "frames": [1, 6], "loop": false, "frame_time": 0.04, "scale": 0.5, "blend": "additive",
+    { "id": "fx_glacial_explode", "sprite": "d2_freezeexplode", "frames": [1, 15], "loop": false, "frame_time": 0.035, "fit_radius": 80, "tint": [100, 170, 255], "blend": "additive",
+      "light": { "fx": "frost", "color": [120, 170, 255], "radius_mul": 2.5, "duration": 0.4 } },
+    { "id": "fx_frostnova_hit", "sprite": "d2_icestormimpact", "frames": [1, 6], "loop": false, "frame_time": 0.04, "scale": 0.5, "tint": [100, 170, 255], "blend": "additive",
       "light": { "fx": "frost", "color": [140, 190, 255], "radius_mul": 2.0, "duration": 0.25 } },
+    // 하이드라 머리: 서기 NU 반복, 쏠 때 공격 A1 한 번(2026-11-18 "멀뚱멀뚱 서 있는 느낌" — 쏘는 간격 0.5초 안에 끝나게 0.035 × 12)
     { "id": "fx_hydra", "sprite": "d2_hydra_nu", "frames": [1, 12], "loop": true, "frame_time": 0.08, "scale": 1.0, "blend": "alpha",
+      "attack": { "sprite": "d2_hydra_a1", "frames": [1, 12], "frame_time": 0.035 },
       "light": { "fx": "embers", "color": [255, 150, 60], "radius_mul": 12.0 } },
     // 우두머리 오라(2026-11-18): 발밑 반복 그림(접두사 overlay — 그리기가 늘 그림)·오라가 주인공을 칠 때 그림
     { "id": "fx_aura_might",      "sprite": "d2_aura_might",      "frames": [1, 15], "loop": true, "frame_time": 0.06, "scale": 1.4, "blend": "additive" },

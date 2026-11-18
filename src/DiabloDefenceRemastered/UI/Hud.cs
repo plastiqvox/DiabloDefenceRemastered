@@ -1,5 +1,6 @@
 using System.Globalization;
 using DiabloDefenceRemastered.Core.Sim.Heroes;
+using DiabloDefenceRemastered.Core.Sim.Progression;
 using DiabloDefenceRemastered.Rendering;
 
 namespace DiabloDefenceRemastered.UI;
@@ -261,10 +262,18 @@ public sealed class Hud(AppServices app) : IWorldBound
         app.Log.Warn($"HUD 보스 막대 {world.BossBars.Count}줄 — 최대 {HudModel.MaxBossBars}줄만 그림(8.2)");
     }
 
-    public void Draw(UiCanvas c, RenderContext rc, RunState? run)
+    /// <summary>마우스의 가상 좌표(사람 판 — <c>PlayScene</c> 이 틱마다 넣음, 없으면 null). 스킬 칸 위에 있으면 설명을 띄운다.</summary>
+    public Vector2? Mouse { get; set; }
+
+    /// <param name="tips">스킬 설명을 띄울 수 있나(판이 맨 위이고 상인 창·넘김이 없을 때 — <c>PlayScene</c>).</param>
+    public void Draw(UiCanvas c, RenderContext rc, RunState? run, bool tips = false)
     {
         if (_world is null) return;
         var m = HudModel.From(_world, run);
+        // 스킬 설명(2026-11-18 사용자 결정 "마우스 커서 대면 스킬 설명"): 칸을 그리며 마우스가 든 칸을 찾고, 모두 그린 뒤 맨 위에 그린다
+        var mouse = tips ? Mouse : null;
+        SkillTip? tip = null;
+        var tipAnchor = default(RectF);
 
         // 2026-11-15 사용자 결정 "액티브 4, 패시브 4", "자동 무기 = 패시브 칸", "액티브로 쓰는 마법은 아래 배치":
         // 아래 가운데 = 액티브 줄(키 주문, 키 Q W E R), 그 바로 아래 = 패시브 줄(자동 무기 → 패시브 순 — "게임 화면에도 액티브 슬롯 아래에", 처음엔 왼쪽 위)
@@ -272,7 +281,12 @@ public sealed class Hud(AppServices app) : IWorldBound
         var activeCap = Math.Min(m.WeaponSlotsOpen, WeaponSlots.ActiveSlots);
         var k = 0;
         for (var i = 0; i < WeaponSlots.SlotCount && k < activeCap; i++)
-            if (hero.Weapons[i].Def is { Active: true }) DrawWeaponCell(c, ActiveBox(k++, activeCap), hero, i, SpellKeys[k - 1]);
+        {
+            if (hero.Weapons[i].Def is not { Active: true }) continue;
+            var box = ActiveBox(k++, activeCap);
+            DrawWeaponCell(c, box, hero, i, SpellKeys[k - 1]);
+            if (mouse is { } mp && box.Contains(mp)) (tip, tipAnchor) = (SkillInfo.Weapon(_world, i), box);
+        }
         for (; k < activeCap; k++)
         {
             var box = ActiveBox(k, activeCap);
@@ -289,12 +303,20 @@ public sealed class Hud(AppServices app) : IWorldBound
         var open = m.PassiveSlotsOpen;
         var p = 0;
         for (var i = 0; i < WeaponSlots.SlotCount && p < open; i++)
-            if (hero.Weapons[i].Def is { Active: false }) DrawWeaponCell(c, PassiveBox(p++, open), hero, i, null);
+        {
+            if (hero.Weapons[i].Def is not { Active: false }) continue;
+            var box = PassiveBox(p++, open);
+            DrawWeaponCell(c, box, hero, i, null);
+            if (mouse is { } mp && box.Contains(mp)) (tip, tipAnchor) = (SkillInfo.Weapon(_world, i), box);
+        }
         for (var i = 0; i < PassiveSlots.SlotCount && p < open; i++)
         {
             var slot = hero.Passives[i];
             if (slot.IsEmpty) continue;
-            DrawSlot(c, PassiveBox(p++, open), slot.Def?.Icon, slot.Level, slot.Def?.MaxLevel ?? 0, false);
+            var box = PassiveBox(p++, open);
+            DrawSlot(c, box, slot.Def?.Icon, slot.Level, slot.Def?.MaxLevel ?? 0, false);
+            if (slot.Def is { } pd) DrawProc(c, box, Core.Sim.Weapons.Procs.View(hero, pd), _world.Tick);
+            if (mouse is { } mp && box.Contains(mp)) (tip, tipAnchor) = (SkillInfo.Passive(_world, i), box);
         }
         for (; p < open; p++) DrawSlot(c, PassiveBox(p, open), null, 0, 0, false);
         // 우두머리 처치로 늘어난 칸(마지막 칸)을 2초 금빛 테로 깜빡임
@@ -366,6 +388,7 @@ public sealed class Hud(AppServices app) : IWorldBound
         DrawPotionSlot(c, app, ManaPotionBox, ItemArt.ManaPotionSprite, ManaLiquid, "S", m.ManaPotions, m.PotionSlots, m.ManaTarget >= 0f, false, _world.Tick);
         if (m.RejuvSlots > 0) DrawPotionSlot(c, app, RejuvPotionBox, ItemArt.RejuvPotionSprite, Theme.Gold, "D", m.RejuvPotions, m.RejuvSlots, false, false, _world.Tick);
         DrawBlinkSlot(c, app, m.BlinkCharges, m.BlinkMax, m.BlinkFill, m.BlinkCasting, m.BlinkDenied, _world.Tick);
+        if (mouse is { } bm && m.BlinkMax > 0 && TeleportReserve.Contains(bm)) (tip, tipAnchor) = (SkillInfo.Blink(_world), TeleportReserve);
 
         // 체력 30% 아래 붉은 가장자리(1초 주기 — 앱 틱이 아니라 스테이지 틱으로, 멈추면 같이 멈춤)
         if (ratio < 0.3f && m.MaxHp > 0)
@@ -380,6 +403,50 @@ public sealed class Hud(AppServices app) : IWorldBound
 
         // 알림 문구(가운데 위)
         if (m.Banner is { } banner) Ui.Centered(c, banner, Theme.Width / 2, 150, 26f, Theme.Gold);
+
+        if (tip is not null) DrawTip(c, tip, tipAnchor);
+    }
+
+    /// <summary>설명 판 안쪽 여백·줄 높이·최소 너비(가상 px).</summary>
+    private const float TipPad = 8f, TipLine = 16f, TipMinWidth = 150f;
+
+    /// <summary>
+    /// 스킬 설명 판(<see cref="SkillInfo"/>): 칸 바로 위(화면 밖이면 아래)에, 화면 안으로 밀어 넣어 그린다.
+    /// 첫 줄 = 금빛 이름 + 오른쪽 레벨, 그 아래 지금 효과, 다음 레벨에 바뀌는 것이 있으면 "다음 레벨" 아래 흐린 글로.
+    /// </summary>
+    public static void DrawTip(UiCanvas c, SkillTip tip, RectF anchor)
+    {
+        var width = c.MeasureText(tip.Title, Theme.BodyText).X + 16f + c.MeasureText(tip.Sub, Theme.SmallText).X;
+        foreach (var line in tip.Lines) width = MathF.Max(width, c.MeasureText(line, Theme.SmallText).X);
+        foreach (var line in tip.Next) width = MathF.Max(width, c.MeasureText(line, Theme.SmallText).X + 8f);
+        width = MathF.Max(TipMinWidth, width) + TipPad * 2f;
+        var height = TipPad * 2f + 20f + tip.Lines.Count * TipLine + (tip.Next.Count > 0 ? 6f + (tip.Next.Count + 1) * TipLine : 0f);
+
+        var x = Math.Clamp(anchor.Center.X - width / 2f, 4f, Theme.Width - 4f - width);
+        var y = anchor.Y0 - 8f - height;
+        if (y < 4f) y = MathF.Min(anchor.Y1 + 8f, Theme.Height - 4f - height);
+        var r = new RectF(x, y, x + width, y + height);
+        Ui.Panel(c, r, 0.95f);
+
+        var left = r.X0 + TipPad;
+        c.Text(tip.Title, new Vector2(left, r.Y0 + TipPad), Theme.BodyText, Theme.Gold);
+        Ui.Right(c, tip.Sub, r.X1 - TipPad, r.Y0 + TipPad + 3f, Theme.SmallText, Theme.TextDim);
+        var ly = r.Y0 + TipPad + 20f;
+        foreach (var line in tip.Lines)
+        {
+            c.Text(line, new Vector2(left, ly), Theme.SmallText, Theme.Text);
+            ly += TipLine;
+        }
+        if (tip.Next.Count == 0) return;
+        ly += 6f;
+        c.Fill(new RectF(left, ly - 4f, r.X1 - TipPad, ly - 3f), Theme.PanelEdge, 0.8f);
+        c.Text("다음 레벨", new Vector2(left, ly), Theme.SmallText, Theme.TextDim);
+        ly += TipLine;
+        foreach (var line in tip.Next)
+        {
+            c.Text(line, new Vector2(left + 8f, ly), Theme.SmallText, Theme.Focus);
+            ly += TipLine;
+        }
     }
 
     /// <summary>구슬 칸 행(0..88) — 체력 비율 <paramref name="ratio"/> 일 때 빈 구슬이 덮는 아래 끝.</summary>
@@ -590,6 +657,39 @@ public sealed class Hud(AppServices app) : IWorldBound
             if (hero.SpellCastSlot == i) Ui.Outline(c, box, Theme.Gold);
         }
         if (key is not null) c.Text(key, new Vector2(box.X0 + 3, box.Y0 + 1), Theme.SmallText, Theme.Gold);
+    }
+
+    /// <summary>
+    /// 패시브 칸 발동 표시(2026-11-18 사용자 결정 "롤처럼"): 쿨 = 무기 칸과 같은 덮개(1초 넘게 남으면 가운데 초), 켜짐 = 금빛 맥동 테 + 아래 남은 시간 막대,
+    /// 중첩 = 왼쪽 위 숫자(가득이면 금빛 — 오른쪽 아래 레벨 숫자와 겹치지 않게). 켜짐 테는 중첩형(정복자)이면 가득 찼을 때만.
+    /// </summary>
+    public static void DrawProc(UiCanvas c, RectF box, Core.Sim.Weapons.Procs.ProcView v, int stageTick)
+    {
+        if (v.Cooldown > 0f && v.CooldownMax > 0f)
+        {
+            c.Sweep(Shrink(box, 2), 1f - Math.Clamp(v.Cooldown / v.CooldownMax, 0f, 1f), Theme.Black, 0.6f);
+            if (v.Cooldown >= 1f) Ui.Centered(c, MathF.Ceiling(v.Cooldown).ToString(Inv), box.Center.X, box.Center.Y - 8, Theme.SmallText, Theme.Text);
+        }
+        if (v.Active > 0f && v.ActiveMax > 0f)
+        {
+            if (v.Glow)
+            {
+                var pulse = 0.65f + 0.35f * MathF.Sin(stageTick * MathF.Tau / World.TicksPerSecond * 3f);
+                c.Fill(Shrink(box, 2), Theme.Gold, 0.12f * pulse);
+                Ui.Outline(c, Shrink(box, -1), Theme.Gold, pulse, 2f);
+            }
+            var ratio = Math.Clamp(v.Active / v.ActiveMax, 0f, 1f);
+            c.Fill(new RectF(box.X0, box.Y1 + 2, box.X1, box.Y1 + 4), Theme.Black, 0.7f);
+            c.Fill(new RectF(box.X0, box.Y1 + 2, box.X0 + box.Width * ratio, box.Y1 + 4), Theme.Gold);
+        }
+        if (v.Stacks > 0)
+        {
+            var text = v.Stacks.ToString(Inv);
+            var size = c.MeasureText(text, 11f);
+            var at = new Vector2(box.X0 + 1, box.Y0);
+            c.Fill(new RectF(at.X - 1, at.Y, at.X + size.X + 1, at.Y + size.Y), Theme.Black, 0.6f);
+            c.Text(text, at, 11f, v.StacksMax > 0 && v.Stacks >= v.StacksMax ? Theme.Gold : Theme.Text);
+        }
     }
 
     private void DrawSlot(UiCanvas c, RectF box, IconDef? icon, int level, int maxLevel, bool evolved)

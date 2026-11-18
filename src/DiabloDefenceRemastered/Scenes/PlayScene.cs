@@ -113,6 +113,7 @@ public sealed class PlayScene : IScene
     public void FixedTick(in AppTick t, InputFrame input)
     {
         _flow.Now = t;
+        _hud.Mouse = _keys is not null ? _flow.MouseVirtual(input) : null;   // 스킬 설명(사람 판만)
         if (_finished) return;
         if (_transitionAge >= 0)
         {
@@ -379,7 +380,8 @@ public sealed class PlayScene : IScene
         _renderer?.Draw(world, rc, a);
         if (_flow.Canvas is not { } c) return;
         c.Begin(rc);
-        _hud.Draw(c, rc, _session.Run);
+        var shopOpen = world.Room?.Shop is { Open: true };
+        _hud.Draw(c, rc, _session.Run, tips: _stack?.Top == this && _transitionAge < 0 && !_finished && !shopOpen);
         if (world.Room?.Shop is { Open: true } shop)
             _shop.Draw(c, new ShopView(shop, world.Defs.Merchants.TryGet(shop.MerchantId, out var merchant) ? merchant : null, world.Hero, world.Defs));
         if (_transitionAge >= 0 && _transitionTicks > 0)

@@ -295,7 +295,7 @@ internal static class Build
     public static string ElementName(Element e) => e switch { Element.Fire => "불", Element.Lightning => "번개", Element.Cold => "냉기", Element.Poison => "독", _ => "비전" };
 
     /// <summary>카드 문구 "피해 14 → 18"(레벨 표 두 행을 <c>stat_labels</c> 로, 바뀐 키만, 최대 두 줄 — 6.10).</summary>
-    private static IReadOnlyList<string> WeaponLines(World world, WeaponDef w, int from, int to)
+    internal static IReadOnlyList<string> WeaponLines(World world, WeaponDef w, int from, int to)
     {
         // 새 무기 카드: 서클·대가 한 줄(2026-11-17 서클 — 고를 때 높은 서클의 마나를 보고 견주게)
         if (from <= 0)
@@ -344,7 +344,7 @@ internal static class Build
         return lines;
     }
 
-    private static string Num(float? v, StatLabelDef? label)
+    internal static string Num(float? v, StatLabelDef? label)
     {
         if (v is null) return "∞";
         var x = v.Value;
@@ -352,7 +352,7 @@ internal static class Build
         return x.ToString("0.##", CultureInfo.InvariantCulture) + (label?.Unit ?? "");
     }
 
-    private static string Signed(float v, StatLabelDef label) => (v >= 0 ? "+" : "") + Num(v, label);
+    internal static string Signed(float v, StatLabelDef label) => (v >= 0 ? "+" : "") + Num(v, label);
 
     public static FillerCardDef? Filler(World world, string? id)
     {

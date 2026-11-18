@@ -548,7 +548,8 @@ internal sealed class GroundPoolPattern : IFirePattern
 /// <summary>
 /// 설치형(2026-11-15 가디언 — 사용자 결정 "자동 발사 스킬"): 쏘면 주인공 → 조준 자리 쪽으로 최대 <c>base.place</c>(기본 80)px 떨어진 곳에 <c>duration</c> 초 동안 서서,
 /// <c>burst_interval</c> 마다 그 자리에서 가장 가까운 적(<c>base.range</c> 안)에게 투사체를 쏜다. 켜진 동안 쿨이 흐르지 않는다(사라진 뒤 쿨).
-/// 그림은 피해 없는 작은 장판(무기 <c>effect</c> — 나타남 → 서서 쏨 반복)으로 그린다.
+/// 그림은 피해 없는 작은 장판(무기 <c>effect</c> — 나타남 → 서서 쏨 반복)으로 그린다. 2026-11-18: 머리마다 장판 하나(<c>base.heads</c> — 하이드라 3)이고
+/// 머리마다 따로 노려 쏘며(<c>Hazard.Turret</c>), 쏜 방향을 보고 이펙트 <c>attack</c> 그림을 한 번 재생한다.
 /// </summary>
 internal sealed class TurretPattern : IFirePattern
 {
@@ -569,14 +570,33 @@ internal sealed class TurretPattern : IFirePattern
         var dir = FirePatterns.Dir(origin, point, world.Hero.Facing);
         var place = MathF.Min(Vector2.Distance(origin, point), def.Base.TryGetValue("place", out var pl) ? pl : 80f);
         var at = origin + dir * place;
-        if (world.Arena is { } arena && !arena.Iso.IsInsideMap(at)) at = origin;
+        var arena = world.Arena;
+        if (arena is not null && !arena.Iso.IsInsideMap(at)) at = origin;
         slot.Pattern.Active = true;
         slot.Pattern.Pos = at;
         slot.Pattern.Timer = stats.Duration;
-        slot.Pattern.BurstTimer = 0.3f;   // 나타나는 동안 잠깐 뒤 첫 발
-        HeroShots.Pool(world, slotIndex, def.Effect, at, 4f, stats.Duration, 999f, 0f, 0f, 0f);
+        // 머리 수(2026-11-18 사용자 "여러 마리 못 소환하나" — base.heads, 기본 1): 둘 이상이면 조준 자리 둘레 HeadSpread px 에 고르게(맵 밖이면 가운데).
+        // 머리마다 따로 노리고 쏜다(Hazard.Turret) — 첫 발은 나타나는 동안 조금 뒤, 머리끼리 HeadStagger 씩 어긋나게
+        var heads = Math.Max(1, (int)MathF.Round(def.Base.GetValueOrDefault("heads", 1f)));
+        for (var i = 0; i < heads; i++)
+        {
+            var p = at;
+            if (heads > 1)
+            {
+                var ang = MathF.Atan2(dir.Y, dir.X) + MathF.Tau * i / heads;
+                p = at + new Vector2(MathF.Cos(ang), MathF.Sin(ang)) * HeadSpread;
+                if (arena is not null && !arena.Iso.IsInsideMap(p)) p = at;
+            }
+            var h = HeroShots.Pool(world, slotIndex, def.Effect, p, 4f, stats.Duration, 999f, 0f, 0f, 0f);
+            h.Turret = true;
+            h.BurstIn = 0.3f + i * HeadStagger;
+            h.Facing = dir;
+        }
         return true;
     }
+
+    /// <summary>머리 둘 이상일 때 조준 자리에서 떨어진 거리(px)·머리끼리 첫 발 어긋남(초).</summary>
+    public const float HeadSpread = 40f, HeadStagger = 0.15f;
 
     public void Tick(World world, int slotIndex, ref WeaponSlot slot, in WeaponStats stats)
     {
@@ -587,15 +607,24 @@ internal sealed class TurretPattern : IFirePattern
             slot.Pattern.Active = false;
             return;
         }
-        slot.Pattern.BurstTimer -= World.Dt;
-        if (slot.Pattern.BurstTimer > 0f) return;
-        slot.Pattern.BurstTimer = MathF.Max(0.1f, stats.BurstInterval);
-        var from = slot.Pattern.Pos;
         var range = stats.Range > 0f ? stats.Range : 360f;
-        if (Targetings.Create("nearest", range).Aim(world, from, 0, out var point, out _) != AimResult.Target) return;
-        var p = HeroShots.Spawn(world, slotIndex, slot.Def!, stats, from, FirePatterns.Dir(from, point, Vector2.UnitY), stats.Speed);
-        p.Motion = MotionKind.Straight;
-        p.PierceLeft = Math.Max(1, stats.Pierce);
-        if (stats.Range > 0f) p.RangeLeft = stats.Range;
+        var hazards = world.Hazards;
+        for (var i = 0; i < hazards.Count; i++)
+        {
+            var hz = hazards[i];
+            if (hz.Removed || !hz.Turret || hz.WeaponSlot != slotIndex) continue;
+            hz.BurstIn -= World.Dt;
+            if (hz.BurstIn > 0f) continue;
+            hz.BurstIn = MathF.Max(0.1f, stats.BurstInterval);
+            var from = hz.Pos;
+            if (Targetings.Create("nearest", range).Aim(world, from, 0, out var point, out _) != AimResult.Target) continue;
+            var d = FirePatterns.Dir(from, point, Vector2.UnitY);
+            var p = HeroShots.Spawn(world, slotIndex, slot.Def!, stats, from, d, stats.Speed);
+            p.Motion = MotionKind.Straight;
+            p.PierceLeft = Math.Max(1, stats.Pierce);
+            if (stats.Range > 0f) p.RangeLeft = stats.Range;
+            hz.Facing = d;
+            hz.AttackTick = world.Tick;
+        }
     }
 }

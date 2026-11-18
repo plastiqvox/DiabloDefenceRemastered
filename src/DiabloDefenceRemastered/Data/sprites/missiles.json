@@ -55,6 +55,9 @@
     { "id": "d2_frostnova",      "source": "atlas", "file": "d2/missiles/frostnova.png",      "frame": [118, 69],  "directions": 16, "frames": 14, "origin": [59, 34] },
     { "id": "d2_icestormfall",   "source": "atlas", "file": "d2/missiles/icestormfall.png",   "frame": [56, 209],  "directions": 1,  "frames": 6,  "origin": [50, 208] },
     { "id": "d2_icestormimpact", "source": "atlas", "file": "d2/missiles/icestormimpact.png", "frame": [113, 72],  "directions": 1,  "frames": 6,  "origin": [54, 31] },
+    // 글레이셜 스파이크(2026-11-18): 얼음 창은 칸 가운데, 터짐(프리징 애로 터짐 FreezeExplodeCenter — 방향 상자 (−75, −67))은 디아2 땅 자리
+    { "id": "d2_glacialspike",   "source": "atlas", "file": "d2/missiles/glacialspike.png",   "frame": [180, 110], "directions": 16, "frames": 6,  "origin": [90, 55] },
+    { "id": "d2_freezeexplode",  "source": "atlas", "file": "d2/missiles/freezeexplode.png",  "frame": [143, 107], "directions": 1,  "frames": 15, "origin": [75, 67] },
     { "id": "d2_hydra_nu",       "source": "atlas", "file": "d2/missiles/hydra_nu.png",       "frame": [64, 65],   "directions": 8,  "frames": 12, "origin": [45, 62] },
     { "id": "d2_hydra_a1",       "source": "atlas", "file": "d2/missiles/hydra_a1.png",       "frame": [92, 72],   "directions": 8,  "frames": 12, "origin": [53, 69] },
     { "id": "d2_firebolt",       "source": "atlas", "file": "d2/missiles/d2firebolt.png",     "frame": [116, 66],  "directions": 16, "frames": 5,  "origin": [58, 33] },
@@ -80,6 +83,7 @@
     { "id": "d2icon_meteor",           "source": "grid", "file": "d2/icons/meteor.png",           "sheet": [48, 48], "frame": [48, 48], "color_key": null, "origin": [24, 24] },
     { "id": "d2icon_ice_bolt",         "source": "grid", "file": "d2/icons/ice_bolt.png",         "sheet": [48, 48], "frame": [48, 48], "color_key": null, "origin": [24, 24] },
     { "id": "d2icon_frost_nova",       "source": "grid", "file": "d2/icons/frost_nova.png",       "sheet": [48, 48], "frame": [48, 48], "color_key": null, "origin": [24, 24] },
+    { "id": "d2icon_glacial_spike",    "source": "grid", "file": "d2/icons/glacial_spike.png",    "sheet": [48, 48], "frame": [48, 48], "color_key": null, "origin": [24, 24] },
     { "id": "d2icon_blizzard",         "source": "grid", "file": "d2/icons/blizzard.png",         "sheet": [48, 48], "frame": [48, 48], "color_key": null, "origin": [24, 24] },
     { "id": "d2icon_hydra",            "source": "grid", "file": "d2/icons/hydra.png",            "sheet": [48, 48], "frame": [48, 48], "color_key": null, "origin": [24, 24] },
     { "id": "d2icon_blessed_hammer",   "source": "grid", "file": "d2/icons/blessed_hammer.png",   "sheet": [48, 48], "frame": [48, 48], "color_key": null, "origin": [24, 24] },

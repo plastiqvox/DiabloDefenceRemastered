@@ -14,7 +14,7 @@
         "spread":   [337.5, 337.5, 340, 340, 342, 342, 345, 345] } }
   ],
   "projectiles": [
-    { "id": "pj_frost_nova", "sprite": "d2_frostnova", "scale": 0.55, "blend": "additive",
+    { "id": "pj_frost_nova", "sprite": "d2_frostnova", "scale": 0.55, "tint": [100, 170, 255], "blend": "additive",
       "radius": 12, "turn_rate": 0, "range": 240, "blocked_by_obstacles": true, "pierce": 99,
       "hit_effect": "fx_frostnova_hit",
       "light": { "fx": "frost", "color": [140, 190, 255], "radius": 60, "intensity": 0.4, "height": 25 } }

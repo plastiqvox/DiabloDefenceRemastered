@@ -32,6 +32,9 @@
     // 디아2 냉기 주문·하이드라(2026-11-18): 프로스트 노바 FrostNova(16), 블리자드 떨어지는 얼음 icestormfallvar01·부딪힘 icestormimpactvar01,
     // 하이드라 몸 = 몬스터 HX 한 겹(TR — 서기 NU·공격 A1, 8방향), 하이드라 불 탄 = 디아2 Firebolt(16)
     { "out": "d2/missiles/frostnova",      "dcc": "data\\global\\missiles\\FrostNova.dcc" },
+    // 글레이셜 스파이크(2026-11-18 사용자 "완전히 얼어붙는 스킬"): 얼음 창 GlacialSpike(16방향)·터짐은 원본 전용 그림이 없어 프리징 애로 터짐 FreezeExplodeCenter
+    { "out": "d2/missiles/glacialspike",   "dcc": "data\\global\\missiles\\GlacialSpike.dcc" },
+    { "out": "d2/missiles/freezeexplode",  "dcc": "data\\global\\missiles\\FreezeExplodeCenter.dcc" },
     { "out": "d2/missiles/icestormfall",   "dcc": "data\\global\\missiles\\icestormfallvar01.dcc", "pad_to_origin": true },
     { "out": "d2/missiles/icestormimpact", "dcc": "data\\global\\missiles\\icestormimpactvar01.dcc", "pad_to_origin": true },
     { "out": "d2/missiles/hydra_nu",       "dcc": "data\\global\\monsters\\HX\\TR\\HXTRLITNUHTH.dcc", "pad_to_origin": true },
@@ -56,6 +59,7 @@
     { "out": "d2/icons/meteor",           "dc6": "data\\global\\ui\\SPELLS\\SoSkillicon.DC6", "frame": 40 },
     { "out": "d2/icons/ice_bolt",         "dc6": "data\\global\\ui\\SPELLS\\SoSkillicon.DC6", "frame": 6 },
     { "out": "d2/icons/frost_nova",       "dc6": "data\\global\\ui\\SPELLS\\SoSkillicon.DC6", "frame": 16 },
+    { "out": "d2/icons/glacial_spike",    "dc6": "data\\global\\ui\\SPELLS\\SoSkillicon.DC6", "frame": 38 },
     { "out": "d2/icons/blizzard",         "dc6": "data\\global\\ui\\SPELLS\\SoSkillicon.DC6", "frame": 46 },
     { "out": "d2/icons/hydra",            "dc6": "data\\global\\ui\\SPELLS\\SoSkillicon.DC6", "frame": 52 },
     { "out": "d2/icons/blessed_hammer",   "dc6": "data\\global\\ui\\SPELLS\\PaSkillicon.DC6", "frame": 32 },

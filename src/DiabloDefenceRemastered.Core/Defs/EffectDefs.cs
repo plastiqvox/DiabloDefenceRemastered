@@ -22,6 +22,8 @@ public sealed record EffectDef : IDef
     public string? Procedural { get; init; }
     /// <summary>반복 이펙트의 "솟음" 구간: 이 프레임을 한 번 재생한 뒤 본 sprite·frames 를 반복한다(화염벽 firewal1 → firewal2).</summary>
     public EffectIntroDef? Intro { get; init; }
+    /// <summary>설치형 머리가 쏠 때 한 번 재생하는 공격 그림(2026-11-18 하이드라 — 디아2 HX A1). 끝나면 본 그림 반복으로 돌아간다. 방향은 쏜 쪽.</summary>
+    public EffectIntroDef? Attack { get; init; }
     /// <summary>장판 안에 조각 여러 개 찍기(표시만, 시뮬레이션과 무관).</summary>
     public ScatterDef? Scatter { get; init; }
 }
@@ -31,6 +33,8 @@ public sealed record EffectIntroDef
     public required DefRef<SpriteDef> Sprite { get; init; }
     /// <summary>[처음, 끝] 프레임 번호(1부터, 끝 포함). 없으면 그림 전체.</summary>
     public int[]? Frames { get; init; }
+    /// <summary>프레임 시간(초, <c>attack</c> 만 — 없으면 본 이펙트 값). 쏘는 간격보다 짧아야 동작이 끝까지 보인다.</summary>
+    public float? FrameTime { get; init; }
 }
 
 /// <summary>조각 수 = max(min, round(반경 / per_radius)) + (center 면 가운데 1). 자리·시작 프레임 = StableHash(장판 ID, i).</summary>

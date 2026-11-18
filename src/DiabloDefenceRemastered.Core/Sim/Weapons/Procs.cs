@@ -26,6 +26,43 @@ public static class Procs
 
     private static float S(World w, StatKey k) => w.Hero.Stats[k];
 
+    /// <summary>
+    /// 패시브 칸 발동 표시(2026-11-18 사용자 결정 "패시브가 활성화되면 롤처럼 표시") — HUD 가 칸 위에 그린다.
+    /// <paramref name="Cooldown"/>/<paramref name="CooldownMax"/> = 남은 쿨(덮개), <paramref name="Stacks"/>/<paramref name="StacksMax"/> = 중첩(숫자),
+    /// <paramref name="Active"/>/<paramref name="ActiveMax"/> = 켜진 남은 시간(빛나는 테·막대 — 주문 칼날 준비·신속·보호막·정복자 유지).
+    /// </summary>
+    public readonly record struct ProcView(float Cooldown, float CooldownMax, int Stacks, int StacksMax, float Active, float ActiveMax)
+    {
+        public bool Glow => Active > 0f && (StacksMax == 0 || Stacks >= StacksMax);
+    }
+
+    /// <summary>패시브 <paramref name="def"/> 의 지금 발동 상태(발동 패시브가 아니면 default). 어느 발동인지는 패시브가 주는 능력치 키로 안다.</summary>
+    public static ProcView View(Hero hero, PassiveDef def)
+    {
+        if (Gives(def, StatKey.SpellbladePct)) return new(0f, 0f, 0, 0, MathF.Max(0f, hero.SpellbladeTime), SpellbladeWindow);
+        if (Gives(def, StatKey.ConquerorPct))
+            return hero.ConquerorStacks > 0 ? new(0f, 0f, hero.ConquerorStacks, ConquerorMax, MathF.Max(0f, hero.ConquerorTime), ConquerorWindow) : default;
+        if (Gives(def, StatKey.ElectrocuteDamage)) return new(MathF.Max(0f, hero.ElectrocuteCooldown), ElectrocuteCooldown, 0, 0, 0f, 0f);
+        if (Gives(def, StatKey.CometDamage)) return new(MathF.Max(0f, hero.CometCooldown), CometCooldown, 0, 0, 0f, 0f);
+        if (Gives(def, StatKey.GuardShieldPct))
+            return new(MathF.Max(0f, hero.GuardCooldown), GuardCooldown, 0, 0, hero.Shield > 0f ? MathF.Max(0f, hero.ShieldTime) : 0f, ShieldDuration);
+        if (Gives(def, StatKey.PhaseRushPct))
+        {
+            var hits = hero.PhaseRushTime > 0f ? BitOperations.PopCount((uint)hero.PhaseRushSlots) : 0;
+            return hero.HasteTime > 0f ? new(0f, 0f, 0, 0, hero.HasteTime, HasteDuration) : new(0f, 0f, hits, 2, 0f, 0f);
+        }
+        return default;
+    }
+
+    private static bool Gives(PassiveDef def, StatKey key)
+    {
+        if (def.PerLevel.ContainsKey(key)) return true;
+        if (def.Levels is { } levels)
+            foreach (var l in levels)
+                if (l.ContainsKey(key)) return true;
+        return false;
+    }
+
     private static WeaponDef? SlotDef(World w, int slot) => slot >= 0 && slot < WeaponSlots.SlotCount ? w.Hero.Weapons[slot].Def : null;
 
     /// <summary>주인공 → 적 피해 배율(1 + 합). 주문 칼날은 여기서 쓴다(자동 무기 한 발).</summary>
@@ -119,7 +156,7 @@ public static class Procs
         }
     }
 
-    /// <summary>무기 정의의 CC(<c>base.slow_pct</c> 또는 레벨 표 <c>slow_pct</c>·<c>base.slow_time</c>(기본 1)·<c>base.stun</c>).</summary>
+    /// <summary>무기 정의의 CC(<c>base.slow_pct</c> 또는 레벨 표 <c>slow_pct</c>·<c>base.slow_time</c>(기본 1)·<c>base.stun</c>·<c>base.freeze</c>).</summary>
     private static void WeaponCc(World w, Enemy e, WeaponDef def, int level)
     {
         var slow = def.Levels.TryGetValue("slow_pct", out var col) && col.Length > 0
@@ -128,6 +165,8 @@ public static class Procs
         if (slow > 0f) Slow(e, MathF.Min(SlowCap, slow), def.Base.GetValueOrDefault("slow_time", 1f));
         var stun = def.Base.GetValueOrDefault("stun", 0f);
         if (stun > 0f) Stun(e, stun);
+        var freeze = def.Base.GetValueOrDefault("freeze", 0f);   // 글레이셜 스파이크(2026-11-18 — 맞은 적을 바로 얼림)
+        if (freeze > 0f) Elements.Freeze(w, e, freeze, burst: false);
     }
 
     private static bool IsBoss(Enemy e) => e.Def.Rank is DefRank.Miniboss or DefRank.Boss;

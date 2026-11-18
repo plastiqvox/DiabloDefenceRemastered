@@ -21,6 +21,32 @@ public static class Elements
     /// <summary>독(2026-11-18 네크로맨서): 맞는 순간은 피해의 <see cref="PoisonInstant"/> 만, 무기 원값의 <see cref="PoisonShare"/> 를 <see cref="PoisonTime"/> 초 동안 나눠 줌(늦지만 합이 큼).</summary>
     public const float PoisonInstant = 0.25f, PoisonShare = 1f, PoisonTime = 4f, PoisonTick = 0.5f;
 
+    /// <summary>얼 때 그 자리 얼음 터짐(2026-11-18 사용자 "얼어 보이는 시각 효과" — 그림만, 피해 없음). 이펙트 정의가 없으면 그리지 않는다.</summary>
+    public const string FreezeEffect = "fx_frostnova_hit";
+
+    /// <summary>
+    /// 얼림(<paramref name="time"/> 초 — 기절과 같은 규칙: 보스·중간 보스 면역, 정예·우두머리 절반, 풀린 뒤 2초 면역). 언 적은 받는 피해 +<see cref="FrozenBonus"/>.
+    /// 얼지 않으면(면역) 대신 둔화 <see cref="ChillPct"/>. <paramref name="burst"/> 면 그 자리 얼음 터짐(범위 무기는 자기 터짐 그림이 있어 끈다).
+    /// 냉기 다섯 번 쌓임과 무기 <c>base.freeze</c>(글레이셜 스파이크 — <c>Procs.WeaponCc</c>)가 쓴다.
+    /// </summary>
+    public static void Freeze(World w, Enemy e, float time, bool burst)
+    {
+        if (!e.IsAlive || time <= 0f) return;
+        Procs.Stun(e, time);
+        if (e.Stunned)
+        {
+            e.FrozenTime = MathF.Max(e.FrozenTime, e.StunTime);
+            if (burst) FreezeBurst(w, e.Pos);
+        }
+        else Procs.Slow(e, ChillPct, time);
+    }
+
+    private static void FreezeBurst(World w, Vector2 pos)
+    {
+        if (!w.Presentation.Enabled || !w.Defs.Effects.TryGet(FreezeEffect, out var def)) return;
+        w.Presentation.Effect(new FxEvent(w.Tick, def, pos, 1f, def.Tint, 0f, Vector2.Zero));
+    }
+
     /// <summary>요청의 원소: 탐 = 불, 독 틱 = 독, 주인공 무기 칸이면 그 무기 원소(또는 <paramref name="forced"/>), 그 밖(감전·혜성 등 발동 피해)은 비전.</summary>
     public static Element Of(World w, in DamageRequest r)
     {
@@ -85,8 +111,7 @@ public static class Elements
                 if (e.ColdStacks >= FreezeStacks)
                 {
                     e.ColdStacks = 0;
-                    Procs.Stun(e, FreezeTime);
-                    if (e.Stunned) e.FrozenTime = e.StunTime;
+                    Freeze(w, e, FreezeTime, burst: true);
                 }
                 break;
         }
