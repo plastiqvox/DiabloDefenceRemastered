@@ -129,6 +129,7 @@ public class RealRoomMapTests
     /// 둘레 나란한 벽 금지(방 구조 개편 1단계, 기획 40절 — 2026-11-18 사용자 "벽이 이중으로 있는 거 이상하다"): 둘레가 아닌 벽 칸(걷기 막힘 + 시야 막힘, 또는 창살 칸)이
     /// 가로·세로로 <see cref="ParallelRunCells"/> 칸 넘게 곧게 이어지면, 그 줄과 나란한 둘레(그 줄에서 수직으로 걸어 처음 닿는 둘레 칸)까지 <see cref="ParallelGapCells"/> 칸 이상 떨어져야 한다.
     /// 안쪽 벽끼리 나란한 것(회랑)은 막지 않는다(사용자 "중간에 길게 나란히 있는 벽은 괜찮다").
+    /// 2026-11-18 사용자 결정(기획 42절): <b>뒷벽(아치 벽 — nw 변 x = 0·ne 변 y = 0)만</b> 본다. 앞 턱(흙 — se·sw 변)은 낮아 두 겹 벽으로 보이지 않아 풀었다(둘레에 닿지 않기 40.8 은 그대로).
     /// </summary>
     [Theory, MemberData(nameof(MapIds))]
     public void InnerWalls_NotParallelNearBorder(string id)
@@ -162,10 +163,10 @@ public class RealRoomMapTests
                         {
                             var (cx, cy) = horizontal ? (j, line) : (line, j);
                             var (px, py) = horizontal ? (0, 1) : (1, 0);
-                            gap = Math.Min(gap, Math.Min(ToBorder(cx, cy, -px, -py), ToBorder(cx, cy, px, py)));
+                            gap = Math.Min(gap, ToBorder(cx, cy, -px, -py));   // 뒷벽 쪽(−x·−y)만
                         }
                         if (gap < ParallelGapCells)
-                            problems.Add($"{(horizontal ? "가로" : "세로")} 벽 줄 {(horizontal ? $"ty={line} tx={start}..{k - 1}" : $"tx={line} ty={start}..{k - 1}")}: 나란한 둘레까지 하위 {gap}칸(< {ParallelGapCells})");
+                            problems.Add($"{(horizontal ? "가로" : "세로")} 벽 줄 {(horizontal ? $"ty={line} tx={start}..{k - 1}" : $"tx={line} ty={start}..{k - 1}")}: 나란한 뒷벽까지 하위 {gap}칸(< {ParallelGapCells})");
                     }
                     start = -1;
                 }

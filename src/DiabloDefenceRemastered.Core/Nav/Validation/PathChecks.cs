@@ -253,7 +253,7 @@ public static class PathChecks
                     $"13.5-6 입구 진입점 {e.Id} 에서 안쪽 걷기 막힘 도형(하위 칸 {nav.Collision[shape].Tiles})까지 {inner:0.#}px — 60px 넘어야 함"));
             else if (small && inner <= RoomMapRules.DoorClearance)
                 errors.Add(string.Create(CultureInfo.InvariantCulture,
-                    $"13.5-23 작은 방 문 진입점 {e.Id} 에서 안쪽 걷기 막힘 도형(하위 칸 {nav.Collision[shape].Tiles})까지 {inner:0.#}px — 150px 넘어야 함"));
+                    $"13.5-23 작은 방 문 진입점 {e.Id} 에서 안쪽 걷기 막힘 도형(하위 칸 {nav.Collision[shape].Tiles})까지 {inner:0.#}px — {RoomMapRules.DoorClearance:0}px 넘어야 함"));
         }
     }
 
