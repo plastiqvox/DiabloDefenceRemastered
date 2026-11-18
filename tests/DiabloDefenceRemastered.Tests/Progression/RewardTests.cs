@@ -89,8 +89,10 @@ public class RewardTests
         var w = t.World;
         w.Hero.WeaponSlotsOpen = 2;
         w.Hero.PassiveSlotsOpen = 0;                                // 2026-11-15: 꽉 찬 줄도 새 카드가 나와(교체) — 줄 칸이 0 이어야 새 카드 0장
-        CombatKit.SetWeapon(w, 0, CombatKit.Mm, 8);
-        CombatKit.SetWeapon(w, 1, CombatKit.Fb, 8);
+        // 2026-11-18 자동 칸은 늘 1칸이라 새 자동 무기 카드가 늘 나온다 — 고를 수 있는 시험 무기를 모두 만렙으로 가져 새 카드·강화 0장
+        var k = 0;
+        foreach (var d in w.Defs.Weapons.All)
+            if (Core.Sim.Progression.Build.Selectable(w, d) && k < WeaponSlots.SlotCount) CombatKit.SetWeapon(w, k++, d.Id, d.MaxLevel);
         Assert.False(w.Progression!.RewardAvailable(R(w, TestDefs.RewardTomeId)));
         var max = w.Hero.MaxHp;
         Pick(t, R(w, TestDefs.RewardTomeId));
@@ -307,22 +309,15 @@ public class RewardTests
         var b = CombatKit.Extra("t_w5");
         var t = CombatKit.World(CombatKit.Defs(extraWeapons: [a, b]));
         var w = t.World;
-        w.Hero.WeaponSlotsOpen = 5;
-        w.Hero.PassiveSlotsOpen = 5;                                // 시험 무기는 자동 무기 — 패시브 줄에 든다(2026-11-15)
-        new Core.Sim.Heroes.HeroRunSetup().Apply(w, new RunOptions
-        {
-            Weapons = [new(CombatKit.Mm, 1), new(CombatKit.Fb, 1), new(CombatKit.Orbit, 1), new("t_w4", 1), new("t_w5", 1)],
-        });
+        // 시험 무기는 자동 무기 — 2026-11-18 자동 칸 1(--weapons 로는 하나만)이라 그릇에 직접 넣어 다섯째 그릇의 피해 집계만 본다
+        string[] ids = [CombatKit.Mm, CombatKit.Fb, CombatKit.Orbit, "t_w4", "t_w5"];
+        for (var i = 0; i < ids.Length; i++) CombatKit.SetWeapon(w, i, ids[i], 1);
         for (var i = 0; i < 5; i++) Assert.False(w.Hero.Weapons[i].IsEmpty);
         Assert.True(w.Hero.Weapons[5].IsEmpty);
         var e = t.AddEnemy(t.Hero.Pos + new Vector2(150, 0), CombatKit.Skeleton);
         e.Hp = e.MaxHp = 10000f;
         t.Step(120);
         Assert.True(w.RunStats.DamageByWeapon[4] > 0f);
-        Assert.Throws<ArgumentException>(() => new Core.Sim.Heroes.HeroRunSetup().Apply(w, new RunOptions
-        {
-            Weapons = [new(CombatKit.Mm, 1), new(CombatKit.Fb, 1), new(CombatKit.Orbit, 1), new("t_w4", 1), new("t_w5", 1), new(CombatKit.Mm, 2)],
-        }));
     }
 
     /// <summary>
@@ -334,7 +329,7 @@ public class RewardTests
     {
         var t = CombatKit.World();
         var w = t.World;
-        w.Hero.PassiveSlotsOpen = 1;                                // 시작 무기(자동) 하나로 패시브 줄이 꽉 참
+        // 시작 무기(자동) 하나로 자동 칸(2026-11-18 — 1칸)이 꽉 참
         var p = (ProgressionService)w.Progression!;
         p.AddXp(5);
         var offer = p.Offer();
@@ -349,9 +344,9 @@ public class RewardTests
         Assert.Equal(card.Id, w.Hero.Weapons[0].Def!.Id);           // 버린 자리에 들어감
         Assert.Equal(-1, Core.Sim.Progression.Build.WeaponSlotOf(w.Hero, CombatKit.Mm));
 
-        w.Hero.PassiveSlotsOpen = 0;                                // 줄 칸 0 → 새 카드 없음
+        w.Hero.PassiveSlotsOpen = 0;                                // 패시브 줄 칸 0 → 새 패시브 카드 없음(자동 칸은 늘 1칸이라 새 자동 무기는 나옴)
         p.AddXp(50);
-        Assert.DoesNotContain(p.Offer().Cards, c => c.Kind is CardKind.NewWeapon or CardKind.NewPassive);
+        Assert.DoesNotContain(p.Offer().Cards, c => c.Kind is CardKind.NewPassive);
     }
 
     // ── RoomCleared ──────────────────────────────────────────────

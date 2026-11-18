@@ -47,6 +47,10 @@
       "light": { "fx": "embers", "color": [255, 178, 64], "radius_mul": 2.0, "duration": 0.4 }, "shake": { "px": 2, "duration": 0.12 } },
     { "id": "fx_poison_explode", "sprite": "d2_corpseexplodepoison", "frames": [1, 13], "loop": false, "frame_time": 0.045, "fit_radius": 80, "blend": "additive",
       "light": { "fx": "poison", "color": [120, 230, 90], "radius_mul": 2.0, "duration": 0.4 } },
+    // 독 구름(2026-11-18 포이즌 익스플로전 — 시체가 독으로 터진 뒤 그 자리에 머무는 구름): 시체 독 터짐 한 번(intro) → 녹색 독 불꽃을 반경 안에 흩어 반복
+    { "id": "fx_poison_cloud", "sprite": "d2_poisonsparks", "frames": [1, 31], "loop": true, "frame_time": 0.05, "scale": 0.8, "tint": [150, 255, 120], "blend": "additive",
+      "intro": { "sprite": "d2_corpseexplodepoison", "frames": [1, 13] }, "scatter": { "per_radius": 24, "min": 4 },
+      "light": { "fx": "poison", "color": [120, 230, 90], "radius_mul": 1.5 } },
     { "id": "fx_poison_hit", "sprite": "d2_poisonsparks", "frames": [1, 31], "loop": false, "frame_time": 0.02, "scale": 0.5, "blend": "additive",
       "light": { "fx": "poison", "color": [120, 230, 90], "radius_mul": 2.5, "duration": 0.25 } },
     // 디아2 냉기 주문·하이드라(2026-11-18): 블리자드 장판(떨어지는 얼음을 흩뿌림), 프로스트 노바 맞음, 하이드라 몸(포탑 — 반복)

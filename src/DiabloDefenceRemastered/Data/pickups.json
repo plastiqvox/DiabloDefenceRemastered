@@ -24,6 +24,8 @@
     { "id": "elite_chest", "kind": "chest", "draw": { "sprite": "Gold", "scale": 1.2 }, "magnet": false },
     // 문 보상 물체(v0.8 — draw 대체 그림: 마법서 = 매직 미사일 아이콘, 보물 상자 = 금화 아이콘). floor = 원작 물체(v0.9.1 V8): 책 받침 위 펼친 책(2), 닫힌 상자(1 — 열리면 그리기가 3)
     { "id": "obj_tome",  "kind": "reward", "draw": { "sprite": "MagicMissileICon" }, "magnet": false, "floor": { "sprite": "obj_book1", "frame": 2 } },
+    // 엘릭서(2026-11-18): 원작 노란 병을 초록으로 물들임(빨강 회복·파랑 마나·노랑 회복(대)·주황 마력 폭주와 구별)
+    { "id": "obj_elixir", "kind": "reward", "draw": { "sprite": "ManaPotion", "scale": 0.5, "tint": [120, 255, 140] }, "magnet": false, "floor": { "sprite": "item_fbttleby", "tint": [120, 255, 140] } },
     { "id": "obj_shards", "kind": "reward", "draw": { "procedural": "gem", "size": [16, 22], "color": [200, 160, 255] }, "magnet": false },   // 2026-11-15 영구 재화 보상 물체(연보라 보석)
     { "id": "obj_chest", "kind": "reward", "draw": { "sprite": "GoldIcon" }, "magnet": false, "floor": { "sprite": "obj_chest1", "frame": 1 } },
     // v0.9.1 V8: 보물 상자를 열면 떨어지는 책(rewards.json reward_chest 의 drop) — 닿으면 그 상자의 꾸러미를 받음. 원작 바닥 책(떨어짐 애니 → 마지막 프레임)

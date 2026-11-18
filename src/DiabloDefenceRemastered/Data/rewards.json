@@ -4,8 +4,12 @@
 // 원작 그림을 못 가져온 실행은 그리기가 방 안 물체의 draw(exe PNG)로 되돌아간다(6.3). 상인 문은 icon 없이 상인 그림 첫 프레임(7.11).
 {
   "rewards": [
-    { "id": "reward_tome", "name": "마법서", "desc": "스킬·패시브 카드 3장 중 1장", "kind": "weapon_cards", "object": "obj_tome", "icon": { "sprite": "obj_book1", "frame": 2 },
-      "cards": { "owned_weapon": 100, "new_weapon": 100, "owned_passive": 70, "new_passive": 70 }, "skip": { "heal": 10 } },   // 2026-11-15: 레벨업이 능력치 카드라 패시브도 여기서
+    // 2026-11-18 사용자 결정 "마법서에는 액티브 스펠, 패시브는 특정 색깔 물약"(자동 스킬은 물약 쪽, 병 = 초록): 마법서 = 키 주문 카드만(새 주문·가진 주문 강화), 엘릭서 = 자동 스킬·패시브.
+    // 문 앞에서 "주문을 늘릴까, 패시브를 늘릴까"를 고르게 — 디아블로 1 엘릭서(마시면 영구히 오르는 병)를 본뜸
+    { "id": "reward_tome", "name": "마법서", "desc": "키 주문 카드 3장 중 1장", "kind": "weapon_cards", "object": "obj_tome", "icon": { "sprite": "obj_book1", "frame": 2 },
+      "cards": { "owned_weapon": 100, "new_weapon": 100, "weapon_row": "active" }, "skip": { "heal": 10 } },
+    { "id": "reward_elixir", "name": "엘릭서", "desc": "패시브·자동 스킬 카드 3장 중 1장", "kind": "weapon_cards", "object": "obj_elixir", "icon": { "sprite": "item_fbttleby", "frame": 16, "tint": [120, 255, 140] },
+      "cards": { "owned_weapon": 60, "new_weapon": 60, "owned_passive": 100, "new_passive": 100, "weapon_row": "auto" }, "skip": { "heal": 10 } },
     // 2026-11-18 사용자 결정 "시작하자마자 액티브 스펠 하나 고르고 시작": 판 첫 방 첫 틱에 뜨는 창(rules.rooms.start_reward) — 새 키 주문 카드만(서클 상한 그대로 — 1번 방은 서클 1·2).
     // 문 보상 가중표에는 없다(방 안 물체로 나오지 않음 — object 는 형식상 마법서 것). 육성 개편 1단계: 이름 "첫 주문" → "시작 마법서", 시체가 필요한 주문(포이즌 익스플로전)은 코드가 뺌
     { "id": "reward_start_spell", "name": "시작 마법서", "desc": "키 주문 하나를 고르고 시작", "kind": "weapon_cards", "object": "obj_tome", "icon": { "sprite": "obj_book1", "frame": 2 },

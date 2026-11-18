@@ -253,7 +253,7 @@ public sealed class ProgressionService(World world) : IProgression
     /// 보상 창 후보: 마법서 = 무기·패시브 카드(<c>cards</c> 가중 — 2026-11-15 패시브 더함), 매혹의 성소 = <c>pick_max_level</c> 이하 진화 아닌 가진 무기.
     /// 강화 창(2026-11-18)은 새 가중 0 인 마법서 꼴이라 가중 0 후보는 뺀다(뽑기에서도 빠지므로 개수만 맞춤). <paramref name="cap"/> = 새 주문 서클 상한(null 이면 지금 방 — 문 위 미리 보기는 다음 방).
     /// </summary>
-    private List<Candidate> RewardPool(RewardDef reward, int? cap = null)
+    internal List<Candidate> RewardPool(RewardDef reward, int? cap = null)
     {
         var pool = new List<Candidate>();
         if (reward.Kind == RewardKind.Shrine && reward.Shrine is { PickWeapon: > 0 } shrine)
@@ -275,6 +275,12 @@ public sealed class ProgressionService(World world) : IProgression
         }
         Build.WeaponCandidates(world, pool, cards.OwnedWeapon, cards.NewWeapon, cap);
         Build.PassiveCandidates(world, pool, cards.OwnedPassive, cards.NewPassive);   // 2026-11-15: 패시브도 방 보상에서
+        // 2026-11-18 마법서 = 키 주문, 엘릭서 = 자동 스킬 + 패시브(weapon_row)
+        if (cards.WeaponRow != WeaponRowFilter.All)
+        {
+            var active = cards.WeaponRow == WeaponRowFilter.Active;
+            pool.RemoveAll(c => c.Kind is CardKind.NewWeapon or CardKind.WeaponUpgrade && world.Defs.Weapons.Get(c.Id).Active != active);
+        }
         pool.RemoveAll(c => c.Weight <= 0f);
         return pool;
     }

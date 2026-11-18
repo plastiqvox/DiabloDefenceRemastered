@@ -72,23 +72,26 @@ public class HeroTests
         setup.Apply(w, new RunOptions
         {
             Level = 7,
-            Weapons = [new(CombatKit.Fb, 3), new(CombatKit.Mm, 99)],
+            Weapons = [new(CombatKit.Fb, 3)],   // 2026-11-18 자동 칸 1(WeaponSlots.AutoSlots) — 시험 무기는 모두 자동
             Passives = [new(CombatKit.Vitality, 2), new(CombatKit.Power, 1)],
         });
         Assert.Equal(7, w.Progression!.Level);
         Assert.Equal(0, w.Progression.Xp);
         Assert.Equal((CombatKit.Fb, 3), (w.Hero.Weapons[0].Def!.Id, w.Hero.Weapons[0].Level));
-        Assert.Equal((CombatKit.Mm, 8), (w.Hero.Weapons[1].Def!.Id, w.Hero.Weapons[1].Level));   // 최대 레벨로 자름
-        Assert.True(w.Hero.Weapons[1].MaxedAtTick >= 0);
+        Assert.True(w.Hero.Weapons[1].IsEmpty);
         Assert.Equal(140f, w.Hero.MaxHp);                                                       // 100 + 활력 20 × 2
         Assert.Equal(w.Hero.MaxHp, w.Hero.Hp);
         Assert.Equal(0.1f, w.Hero.Stats[StatKey.DamagePct], 5);
         Assert.Equal(0.05f, w.Hero.Stats[StatKey.CooldownPct], 5);                              // 특성은 그대로
 
+        setup.Apply(w, new RunOptions { Weapons = [new(CombatKit.Mm, 99)] });
+        Assert.Equal((CombatKit.Mm, 8), (w.Hero.Weapons[0].Def!.Id, w.Hero.Weapons[0].Level));   // 최대 레벨로 자름
+        Assert.True(w.Hero.Weapons[0].MaxedAtTick >= 0);
+
         Assert.Throws<ArgumentException>(() => setup.Apply(w, new RunOptions { Passives = [new(CombatKit.Trait, 1)] }));
         Assert.Throws<ArgumentException>(() => setup.Apply(w, new RunOptions
         {
-            Weapons = [new(CombatKit.Mm, 1), new(CombatKit.Fb, 1), new(CombatKit.Orbit, 1), new(CombatKit.Mm, 2), new(CombatKit.Fb, 2)],   // 열린 칸 4
+            Weapons = [new(CombatKit.Mm, 1), new(CombatKit.Fb, 1)],   // 자동 칸 1
         }));
     }
 

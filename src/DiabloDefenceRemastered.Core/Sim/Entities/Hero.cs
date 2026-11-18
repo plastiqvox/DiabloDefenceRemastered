@@ -57,6 +57,8 @@ public struct WeaponSlot
 /// <para>2026-11-15 사용자 결정 "액티브 4개, 패시브 4개만", "자동 무기 = 패시브 칸", "꽉 차면 교체": 6 → 8(키 주문 4 + 자동 무기 4).
 /// 그릇 자리는 섞여 있고 줄은 세어서 정한다 — 액티브 줄 = 키 주문(<c>Active</c>, 칸 수 <see cref="Hero.WeaponSlotsOpen"/>, 그릇 순서대로 Q·W·E·R),
 /// 패시브 줄 = 자동 무기 + 패시브(칸 수 <see cref="Hero.PassiveSlotsOpen"/>). 새 것은 첫 빈자리, 교체는 버린 자리에 넣어 키 순서가 바뀌지 않는다(<c>Build</c>).</para>
+/// <para>2026-11-18 사용자 결정 "수동 스펠 슬롯·패시브 슬롯·자동 스펠 슬롯 따로, 자동 스펠 슬롯은 1개": 자동 무기는 패시브 줄에서 빠져 자동 칸(<see cref="AutoSlots"/>)에 든다.
+/// 패시브 줄 = 패시브만.</para>
 /// </summary>
 [InlineArray(SlotCount)]
 public struct WeaponSlots
@@ -64,6 +66,8 @@ public struct WeaponSlots
     public const int SlotCount = 8;
     /// <summary>액티브 줄 최대 칸 수(키 Q W E R).</summary>
     public const int ActiveSlots = 4;
+    /// <summary>자동 칸 수(키 없이 저절로 쏘는 자동 스킬 — 2026-11-18 사용자 결정 1개). 꽉 차면 새 자동 스킬은 교체.</summary>
+    public const int AutoSlots = 1;
     private WeaponSlot _e0;
 }
 

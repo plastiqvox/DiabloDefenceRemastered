@@ -27,7 +27,7 @@
       "xp_on_kill": true,                                     // 2026-11-15 사용자 결정 "경험치 보석을 없애기" — 처치 순간 바로 경험치
       // 2026-11-18 육성 개편 1단계(죽은 규칙 정리 — audit 6.1): 레벨업 무기·패시브 카드 가중(weights)·초반 새 무기 보장(guarantee_new_weapon_at)·채움 카드 filler_potion 은
       // stat_cards 가 있어 돌지 않아 데이터에서 뺐다. 코드 길(ProgressionService.MakeLevelOffer 의 옛 갈래)은 합성 정의 시험이 기대어 남김
-      "weapon_slots": 4, "passive_slots": 4,                  // 액티브 줄(키 주문)·패시브 줄(자동 무기 + 패시브) 칸 수 — 2026-11-15 고정 4·4(stairs 0)
+      "weapon_slots": 4, "passive_slots": 3,                  // 액티브 줄(키 주문)·패시브 줄 칸 수 — 2026-11-15 고정 4·4(stairs 0). 2026-11-18 자동 스킬이 따로 1칸(WeaponSlots.AutoSlots)이 되며 패시브 4 → 3(예전 4칸 중 1칸이 자동 스킬 — 같은 힘)
       "rerolls": 3, "skip_heal": 10, "input_lock": 0.4,
       "fillers": [
         { "id": "filler_temper", "name": "단련", "heal": 5, "stats": { "max_hp": 5 }, "icon": { "sprite": "IncHealth", "tint": [200, 200, 200] } }

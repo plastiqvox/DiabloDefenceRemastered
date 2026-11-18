@@ -237,6 +237,9 @@ internal sealed class CorpseExplosionPattern : IFirePattern
     public IReadOnlyList<string> AreaKeys { get; } = ["radius"];
     public IReadOnlyList<string> DurationKeys { get; } = [];
 
+    /// <summary>독 구름(<c>base.cloud</c>) 틱 간격(초).</summary>
+    public const float CloudTick = 0.5f;
+
     public bool Fire(World world, int slotIndex, ref WeaponSlot slot, in WeaponStats stats)
     {
         var def = slot.Def!;
@@ -257,6 +260,17 @@ internal sealed class CorpseExplosionPattern : IFirePattern
         var (pos, maxHp) = corpses[best];
         corpses.RemoveAt(best);
         var amount = stats.Damage + maxHp * def.Base.GetValueOrDefault("corpse_pct", 0f);
+        // 독 구름(2026-11-18 사용자 "포이즌 익스플로전은 시체에서 독을 발생시켜 독 데미지로 죽이는 건데 시체 폭발처럼 데미지가 들어감"):
+        // base.cloud 초가 있으면 바로 꽂지 않고 그 자리에 구름 장판 — CloudTick 마다 안의 적에게 원소 피해(독이면 맞는 순간 조금 + 독 틱을 새로 걸음).
+        // 틱 하나 = 구름 안에 끝까지 선 적의 합이 예전 한 방(amount)과 같게: 틱 수 × 즉시 몫 + (구름 + 독 시간) × 독 몫 / 독 시간
+        var cloud = def.Base.GetValueOrDefault("cloud", 0f);
+        if (cloud > 0f)
+        {
+            var ticks = MathF.Max(1f, cloud / CloudTick);
+            var per = amount / (ticks * Elements.PoisonInstant + (cloud + Elements.PoisonTime) * Elements.PoisonShare / Elements.PoisonTime);
+            HeroShots.Pool(world, slotIndex, def.Effect, pos, stats.Radius, cloud, CloudTick, per, stats.DamagePct, stats.CritChance, stats.AreaMul);
+            return true;
+        }
         var buf = world.Combat.Query;
         var n = Math.Min(world.Spatial.Query(pos, stats.Radius + Projectiles.ProjectilesSystem.MaxEnemyRadius, buf), buf.Length);
         for (var k = 0; k < n; k++)

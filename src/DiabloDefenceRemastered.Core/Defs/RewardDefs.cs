@@ -59,7 +59,15 @@ public sealed record RewardCardsDef
     public float NewPassive { get; init; }
     /// <summary>새 키 공격 주문 카드만(2026-11-18 판 시작 주문 고르기 — 서클 상한은 그대로, 저주는 뺌). 다른 가중은 무시.</summary>
     public bool ActiveOnly { get; init; }
+    /// <summary>
+    /// 무기 카드를 어느 줄로 거를까(2026-11-18 사용자 결정 "마법서에는 액티브 스펠, 패시브는 특정 색 물약", 자동 스킬은 물약 쪽): <c>active</c> = 키 주문만(마법서),
+    /// <c>auto</c> = 자동 스킬만(엘릭서 — 패시브와 함께), <c>all</c>(기본) = 거르지 않음(강화 창). 새 카드·가진 것 강화 모두에 적용.
+    /// </summary>
+    public WeaponRowFilter WeaponRow { get; init; }
 }
+
+/// <summary>보상 카드의 무기 줄 거르기(<see cref="RewardCardsDef.WeaponRow"/>).</summary>
+public enum WeaponRowFilter : byte { All, Active, Auto }
 
 /// <summary>보상 창 건너뛰기(6.18) — 회복(체력 값). v0.8: 금화(<c>gold</c>)는 없앴다.</summary>
 public sealed record RewardSkipDef

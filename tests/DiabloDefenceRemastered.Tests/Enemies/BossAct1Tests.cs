@@ -46,10 +46,10 @@ public sealed class BossAct1Tests
         Assert.Equal(2, k.Phases.Count);
         Assert.Equal((0.7f, 1.5f, 70f, true), (k.Phases[0].HpBelow, k.Phases[0].Invulnerable, k.Phases[0].Speed!.Value, k.Phases[0].ClearProjectiles));
         Assert.Equal((0.4f, 1.5f, 75f, true), (k.Phases[1].HpBelow, k.Phases[1].Invulnerable, k.Phases[1].Speed!.Value, k.Phases[1].ClearProjectiles));
-        // 순서(기획 9.5): P1 다섯 칸, P2 다섯 칸, P3 여덟 칸
-        Assert.Equal(["fan5", "ring16a", "fan5", "ring16b", "dash1"], k.Sequence!.Steps.Select(s => s.Pattern));
+        // 순서(기획 9.5): P1 여섯 칸, P2 다섯 칸, P3 아홉 칸 — 2026-11-18 페이즈마다 쫄병 부르기(P1 raise3·P3 raise_p3 더함)
+        Assert.Equal(["raise3", "fan5", "ring16a", "fan5", "ring16b", "dash1"], k.Sequence!.Steps.Select(s => s.Pattern));
         Assert.Equal(["spiral2", "burst7", "dash3", "raise4", "mix"], k.Phases[0].Sequence!.Steps.Select(s => s.Pattern));
-        Assert.Equal(["blink", "appear20", "ring_spiral", "blink", "appear20", "wall", "dash3", "mix"], k.Phases[1].Sequence!.Steps.Select(s => s.Pattern));
+        Assert.Equal(["raise_p3", "blink", "appear20", "ring_spiral", "blink", "appear20", "wall", "dash3", "mix"], k.Phases[1].Sequence!.Steps.Select(s => s.Pattern));
         // 옛 파이어볼 부채·15초 해골 소환은 없음, 내려치기는 세 페이즈 모두
         Assert.All(new[] { k.Patterns, k.Phases[0].Patterns, k.Phases[1].Patterns }, list =>
         {

@@ -22,7 +22,8 @@
         { "kind": "boss",   "from": "10:00",                "number": 9, "floor": 4, "boss": "skeleton_king" } ],
       // 2026-11-18 육성 개편 1단계: 성소 셋 가중 9·8·8(기획 11.4), 방 정리 기본 수입 room_shards = 2 + 1 × 방 자리(사용자 결정 B2),
       // 해골왕을 이긴 판의 파편 덩이 clear_shards = 첫 +200 · 둘째 +40 · 그 뒤 +15(요구 7 — 저장 act_clears 로 셈). boss_room 마법서는 보스 보상 단계에서 이제 받는다
-      "rewards": { "weights": { "reward_tome": 30, "reward_chest": 30, "reward_potion": 15, "reward_smith": 8, "reward_witch": 8, "reward_healer": 6, "reward_shards": 25,
+      // 2026-11-18 마법서(키 주문)·엘릭서(패시브·자동 스킬) 나눔: 예전 마법서 30 을 16·14 로 — 카드 보상 문이 나오는 빈도는 그대로
+      "rewards": { "weights": { "reward_tome": 16, "reward_elixir": 14, "reward_chest": 30, "reward_potion": 15, "reward_smith": 8, "reward_witch": 8, "reward_healer": 6, "reward_shards": 25,
                                "shrine_enchanted": 9, "shrine_fascinating": 8, "shrine_gloomy": 8 },
                    "first_room": "reward_tome", "boss_room": "reward_tome", "gold_scale": 1.0,   // boss_room: 보스방 앞은 포탈 하나·보상 고정(2026-11-15)
                    "room_shards": { "base": 2, "per_room": 1, "elite_mul": 1, "boss_mul": 1 }, "clear_shards": [200, 40, 15] },
@@ -49,9 +50,9 @@
         { "from": "07:00", "to": "07:30", "max_alive": 150, "per_second": 4.0, "weights": { "skeleton": 20, "zombie": 15, "skeleton_archer": 10, "burning_dead": 15, "ghoul": 10 } },
         { "from": "07:30", "to": "08:30", "max_alive": 135, "per_second": 3.6, "weights": { "skeleton": 20, "zombie": 15, "skeleton_archer": 10, "burning_dead": 15, "ghoul": 10 } },
         { "from": "08:30", "to": "09:00", "max_alive": 170, "per_second": 4.5, "weights": { "skeleton": 20, "zombie": 10, "skeleton_archer": 5, "burning_dead": 15, "ghoul": 10 } },
-        { "from": "09:00", "to": "10:00", "max_alive": 200, "per_second": 5.5, "weights": { "skeleton": 20, "zombie": 10, "burning_dead": 15, "ghoul": 15 } },
-        // 보스 중(v0.9.5 — 120/3.0 → 40/1.2): 보스 탄막 공정 장치 ⑤(기획 9.5·10.3) — 경험치는 계속 들어오되 탄 사이를 잡몹이 막지 않게
-        { "during": "boss", "max_alive": 40, "per_second": 1.2, "weights": { "skeleton": 60, "zombie": 40 } } ],
+        { "from": "09:00", "to": "10:00", "max_alive": 200, "per_second": 5.5, "weights": { "skeleton": 20, "zombie": 10, "burning_dead": 15, "ghoul": 15 } } ],
+        // 보스 중 간격 없음(2026-11-18 사용자 결정 "보스전은 보스가 쫄병을 소환 — 일반 스테이지처럼 몹이 나오지 않고 1:1 대결"): v0.9.5 의 during boss 40/1.2 를 뺐다.
+        // 쫄병은 해골왕 페이즈마다 부르기(raise3·raise4·raise_p3 — enemies/bosses/act1.json)로만 나온다
       "events": [
         { "at": "00:00", "type": "banner", "text": "대성당", "duration": 2 },
         { "at": "02:00", "type": "march", "enemy": "skeleton_archer", "count": 5, "at_entry": "gate_ne", "toward": "center", "straight": 15 },

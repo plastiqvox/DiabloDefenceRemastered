@@ -48,8 +48,8 @@ public sealed class BossRoomScenarioTests(ITestOutputHelper output)
         Assert.Null(defs.Projectiles.Get("pj_fire_arrow").HeroHitRadius);          // 일반 불타는 해골 궁수는 그대로(열린 질문 57)
         Assert.Equal(280, defs.Rules.Caps!.EnemyProjectiles);
         Assert.Equal((48f, 0.4f, 24), (defs.Rules.Enemies!.Barrage.SpawnClear, defs.Rules.Enemies.Barrage.TelegraphMin, defs.Rules.Enemies.Barrage.ClearFxMax));
-        var boss = defs.Stages.Get("stage_cathedral").SpawnIntervals.Single(i => i.During is not null);
-        Assert.Equal((40, 1.2f), (boss.MaxAlive, boss.PerSecond));
+        // 2026-11-18 사용자 결정 "보스전은 보스가 쫄병을 소환 — 일반 몹은 안 나옴": 보스 중 간격 없음
+        Assert.DoesNotContain(defs.Stages.Get("stage_cathedral").SpawnIntervals, i => i.During is not null);
     }
 
     private sealed record Outcome(RunOutcome Result, RunState Run, InvariantReport Invariants, FairnessCounters Fairness, int Ticks, int MaxPhase,

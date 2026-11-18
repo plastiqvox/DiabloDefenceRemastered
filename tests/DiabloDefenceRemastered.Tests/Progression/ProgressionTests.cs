@@ -67,7 +67,10 @@ public class ProgressionTests
         var w = t.World;
         w.Hero.WeaponSlotsOpen = 0;
         w.Hero.PassiveSlotsOpen = 0;                                // 2026-11-15: 꽉 찬 줄도 새 카드가 나와(교체) — 줄 칸이 0 이어야 채움 카드만
-        CombatKit.SetWeapon(w, 0, CombatKit.Mm, 8);
+        // 2026-11-18 자동 칸은 늘 1칸이라 새 자동 무기 카드가 늘 나온다 — 고를 수 있는 시험 무기를 모두 만렙으로 가짐
+        var k = 0;
+        foreach (var d in w.Defs.Weapons.All)
+            if (Core.Sim.Progression.Build.Selectable(w, d) && k < WeaponSlots.SlotCount) CombatKit.SetWeapon(w, k++, d.Id, d.MaxLevel);
         w.Hero.Passives[0] = new PassiveSlot { Def = w.Defs.Passives.Get(CombatKit.Power), Level = 5 };
         P(w).AddXp(5);
         var offer = w.Progression!.Offer();
@@ -84,13 +87,14 @@ public class ProgressionTests
     {
         var t = CombatKit.World();
         var w = t.World;
+        CombatKit.ClearWeapons(w);                                  // 2026-11-18 자동 칸 1 — 시작 자동 무기를 비워 새 무기가 빈 칸에 들게
         P(w).AddXp(5);
         var offer = w.Progression!.Offer();
         var i = offer.Cards.ToList().FindIndex(c => c.Kind == CardKind.NewWeapon);
         var id = offer.Cards[i].Id;
         w.Progression.Choose(i);
-        Assert.Equal(id, w.Hero.Weapons[1].Def!.Id);
-        Assert.Equal(1, w.Hero.Weapons[1].Level);
+        Assert.Equal(id, w.Hero.Weapons[0].Def!.Id);
+        Assert.Equal(1, w.Hero.Weapons[0].Level);
         CombatKit.SetWeapon(w, 0, CombatKit.Mm, 7);
         Core.Sim.Progression.Build.Apply(w, new LevelUpCard(CardKind.WeaponUpgrade, CombatKit.Mm, "", null, 7, 8, []));
         Assert.Equal(8, w.Hero.Weapons[0].Level);

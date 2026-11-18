@@ -62,6 +62,35 @@ public class SkillInfoTests
         Assert.Contains("칸 1 · 충전 2s", blink.Lines);
     }
 
+    /// <summary>
+    /// 2026-11-18 사용자 결정 "마법서에는 액티브 스펠, 패시브는 특정 색 물약", "수동·패시브·자동 스펠 슬롯 따로, 자동은 1개":
+    /// 마법서 후보 = 키 주문만, 엘릭서 후보 = 자동 스킬·패시브만. 자동 칸이 차 있어도 새 자동 스킬은 나오고(교체), 교체 대상은 자동 무기뿐.
+    /// </summary>
+    [Fact]
+    public void TomeActiveOnly_ElixirAutoAndPassives_AutoSlotOne()
+    {
+        var w = NewWorld();
+        HeroSetup.Create(w);                                            // 시작 무기·칸(모듈 없는 월드)
+        var p = new ProgressionService(w);
+        w.Progression = p;
+        var tome = p.RewardPool(w.Defs.Rewards.Get("reward_tome"), int.MaxValue);
+        Assert.NotEmpty(tome);
+        Assert.All(tome, c => Assert.True(c.Kind is CardKind.NewWeapon or CardKind.WeaponUpgrade && w.Defs.Weapons.Get(c.Id).Active, c.Id));
+
+        var elixir = p.RewardPool(w.Defs.Rewards.Get("reward_elixir"), int.MaxValue);
+        Assert.Contains(elixir, c => c.Kind == CardKind.NewPassive);
+        Assert.Contains(elixir, c => c.Kind == CardKind.NewWeapon);
+        Assert.All(elixir.Where(c => c.Kind is CardKind.NewWeapon or CardKind.WeaponUpgrade), c => Assert.False(w.Defs.Weapons.Get(c.Id).Active, c.Id));
+
+        Assert.Equal(1, WeaponSlots.AutoSlots);
+        Assert.Equal(1, Build.AutoCount(w.Hero));                       // 시작 매직 미사일(자동)
+        var autoCard = elixir.First(c => c.Kind == CardKind.NewWeapon);
+        var card = new LevelUpCard(CardKind.NewWeapon, autoCard.Id, "", null, 0, 1, []);
+        Assert.True(Build.NeedsReplace(w, card));
+        Assert.All(Build.ReplaceTargets(w, card), t => Assert.False(t.Passive || w.Hero.Weapons[t.Slot].Def!.Active));
+        Assert.Equal(3, w.Hero.PassiveSlotsOpen);                       // 패시브 4 → 3(자동이 따로)
+    }
+
     [Fact]
     public void ProcView_CooldownStacksActive()
     {

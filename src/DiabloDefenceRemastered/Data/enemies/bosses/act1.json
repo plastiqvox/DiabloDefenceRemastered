@@ -87,16 +87,19 @@
         { "id": "dash1", "clip": "attack", "event_frame": 9,
           "telegraph": { "effect": "fx_warning_line", "time": 0.6, "shape": "line" },
           "actions": [ { "type": "dash", "speed": 420, "time": 0.5, "damage": 25,
-                         "end_slam": { "radius": 70, "damage": 20, "effect": { "effect": "fx_fire_explosion", "scale": 0.8 }, "telegraph": "fx_warning_circle" } } ] } ],
-      // P1 순서(약 8.5초): 부채5 → 0.8 → 고리16(빈틈) → 0.8 → 부채5 → 0.8 → 고리16(주인공) → 1.0 → 돌진 베기 1번 → 1.2
+                         "end_slam": { "radius": 70, "damage": 20, "effect": { "effect": "fx_fire_explosion", "scale": 0.8 }, "telegraph": "fx_warning_circle" } } ] },
+        // P1 — 해골 부르기(2026-11-18 사용자 결정 "보스전은 보스가 쫄병을 소환 — 일반 몹은 안 나오고 1:1 느낌"): 해골 3 반경 120, 이 보스가 부른 적 동시 6
+        { "id": "raise3", "clip": "special", "event_frame": 8,
+          "actions": [ { "type": "summon", "spawns": [ { "enemy": "skeleton", "count": 3 } ], "radius": 120, "alive_cap": 6 } ] } ],
+      // P1 순서(약 9.3초): 해골 부르기 → 0.8 → 부채5 → 0.8 → 고리16(빈틈) → 0.8 → 부채5 → 0.8 → 고리16(주인공) → 1.0 → 돌진 베기 1번 → 1.2
       "sequence": { "start": 1.5, "steps": [
-        { "pattern": "fan5", "wait": 0.8 }, { "pattern": "ring16a", "wait": 0.8 }, { "pattern": "fan5", "wait": 0.8 },
+        { "pattern": "raise3", "wait": 0.8 }, { "pattern": "fan5", "wait": 0.8 }, { "pattern": "ring16a", "wait": 0.8 }, { "pattern": "fan5", "wait": 0.8 },
         { "pattern": "ring16b", "wait": 1.0 }, { "pattern": "dash1", "wait": 1.2 } ] },
       "phases": [
-        // P2(HP 70% 아래, 이동 70, 약 15초): 두 팔 나선 → 0.6 → 3연사 부채7 → 0.8 → 돌진 베기 3연속(꼬리 탄) → 1.0 → 해골 부르기 → 0.6 → 속도 섞기 → 1.2
+        // P2(HP 70% 아래, 이동 70, 약 15초, 1페이즈 해골 부르기 raise3 는 뺌): 두 팔 나선 → 0.6 → 3연사 부채7 → 0.8 → 돌진 베기 3연속(꼬리 탄) → 1.0 → 해골 부르기 → 0.6 → 속도 섞기 → 1.2
         { "id": "p2", "hp_below": 0.7, "invulnerable": 1.5, "shake": { "px": 5, "duration": 0.3 },
           "glow": { "color": [255, 90, 40], "alpha": 0.25 }, "speed": 70, "clear_projectiles": true,
-          "remove": ["fan5", "ring16a", "ring16b", "dash1"],
+          "remove": ["fan5", "ring16a", "ring16b", "dash1", "raise3"],
           "add": [
             // 두 팔 나선: 원 0.6s → 2갈래를 0.2s 마다 15번(3초), 번마다 24° 돎 = 30발, 110px/s
             { "id": "spiral2", "clip": "special", "event_frame": 8,
@@ -126,7 +129,7 @@
           "sequence": { "start": 1.5, "steps": [
             { "pattern": "spiral2", "wait": 0.6 }, { "pattern": "burst7", "wait": 0.8 }, { "pattern": "dash3", "wait": 1.0 },
             { "pattern": "raise4", "wait": 0.6 }, { "pattern": "mix", "wait": 1.2 } ] } },
-        // P3(HP 40% 아래, 이동 75, 약 21초): 순간이동 → 0 → 나타남 고리20 → 0.6 → 고리+나선 겹침 → 0.8 → 순간이동 → 0 → 나타남 고리20 → 0.6 → 빈틈 벽 3파도 → 0.8
+        // P3(HP 40% 아래, 이동 75, 약 22초): 해골·좀비 부르기 → 0.6 → 순간이동 → 0 → 나타남 고리20 → 0.6 → 고리+나선 겹침 → 0.8 → 순간이동 → 0 → 나타남 고리20 → 0.6 → 빈틈 벽 3파도 → 0.8
         //   → 돌진 베기 3연속 → 1.0 → 속도 섞기 → 1.0
         { "id": "p3", "hp_below": 0.4, "invulnerable": 1.5, "shake": { "px": 5, "duration": 0.3 },
           "glow": { "color": [255, 40, 40], "alpha": 0.4 }, "speed": 75, "clear_projectiles": true,
@@ -152,8 +155,12 @@
             { "id": "wall", "clip": "special", "event_frame": 8,
               "telegraph": { "effect": "fx_warning_circle", "time": 0.6 },
               "actions": [ { "type": "barrage", "shape": "wall", "projectile": "pj_sk_orb", "speed": 85, "damage": 16, "waves": 3, "interval": 1.6,
-                             "wall": { "distance": 260, "width": 560, "spacing": 24, "gap": 3, "gap_range": 160, "gap_shift": 100 } } ] } ],
+                             "wall": { "distance": 260, "width": 560, "spacing": 24, "gap": 3, "gap_range": 160, "gap_shift": 100 } } ] },
+            // 해골·좀비 부르기(2026-11-18 "보스가 쫄병을 소환"): 해골 3 + 좀비 2 반경 140, 이 보스가 부른 적 동시 10
+            { "id": "raise_p3", "clip": "special", "event_frame": 8,
+              "actions": [ { "type": "summon", "spawns": [ { "enemy": "skeleton", "count": 3 }, { "enemy": "zombie", "count": 2 } ], "radius": 140, "alive_cap": 10 } ] } ],
           "sequence": { "start": 1.5, "steps": [
+            { "pattern": "raise_p3", "wait": 0.6 },
             { "pattern": "blink", "wait": 0 }, { "pattern": "appear20", "wait": 0.6 }, { "pattern": "ring_spiral", "wait": 0.8 },
             { "pattern": "blink", "wait": 0 }, { "pattern": "appear20", "wait": 0.6 }, { "pattern": "wall", "wait": 0.8 },
             { "pattern": "dash3", "wait": 1.0 }, { "pattern": "mix", "wait": 1.0 } ] } } ] }

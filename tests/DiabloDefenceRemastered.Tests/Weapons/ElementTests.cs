@@ -71,6 +71,37 @@ public class ElementTests
         Assert.True(other.SlowTime > 0f);
     }
 
+    /// <summary>
+    /// 시체 독 구름(포이즌 익스플로전 — 2026-11-18 "시체에서 독을 발생시켜 독 데미지로 죽이는"): <c>base.cloud</c> 가 있으면 터지는 순간 피해 없이 구름 장판이 남고,
+    /// 안의 적은 틱마다 독에 걸려 독 틱으로 깎인다.
+    /// </summary>
+    [Fact]
+    public void CorpseCloud_NoBurst_PoisonsOverTime()
+    {
+        var (t, e) = World(Element.Poison);
+        var w = t.World;
+        var def = CombatKit.Fireball() with
+        {
+            Id = "t_poison_cloud", Element = Element.Poison, Pattern = "corpse_explosion", Active = false, MaxLevel = 1,
+            Base = new Dictionary<string, float> { ["corpse_pct"] = 0f, ["corpse_range"] = 200f, ["cloud"] = 3f },
+            Levels = new Dictionary<string, float?[]> { ["damage"] = [100f], ["radius"] = [80f], ["cooldown"] = [9f] },
+        };
+        w.Hero.Weapons[0] = new WeaponSlot { Def = def, Level = 1, Cooldown = 999f, MaxedAtTick = -1 };
+        w.Combat.Corpses.Add((e.Pos, 50f));
+        var pattern = FirePatterns.Of(def);
+        var stats = WeaponStats.Resolve(def, 1, w.Hero.Stats, pattern);
+        ref var slot = ref w.Hero.Weapons[0];
+        var hp = e.Hp;
+        Assert.True(pattern.Fire(w, 0, ref slot, stats));
+        Assert.Empty(w.Combat.Corpses);
+        Assert.Equal(hp, e.Hp);                                                          // 터지는 순간 한 방 없음
+        Assert.Contains(w.Hazards.Items.ToArray(), h => !h.Removed && h.WeaponSlot == 0 && h.Duration == 3f);
+        t.Step(Core.Sim.World.TicksPerSecond * 2);
+        Assert.True(e.PoisonTime > 0f);                                                  // 독에 걸림
+        var lost = hp - e.Hp;
+        Assert.InRange(lost, 1f, 100f * 0.6f);                                           // 2초에 아직 절반 남짓 — 천천히
+    }
+
     [Fact]
     public void Lightning_DamageSwingsWithinRange()
     {

@@ -276,7 +276,7 @@ public sealed class Hud(AppServices app) : IWorldBound
         var tipAnchor = default(RectF);
 
         // 2026-11-15 사용자 결정 "액티브 4, 패시브 4", "자동 무기 = 패시브 칸", "액티브로 쓰는 마법은 아래 배치":
-        // 아래 가운데 = 액티브 줄(키 주문, 키 Q W E R), 그 바로 아래 = 패시브 줄(자동 무기 → 패시브 순 — "게임 화면에도 액티브 슬롯 아래에", 처음엔 왼쪽 위)
+        // 아래 가운데 = 액티브 줄(키 주문, 키 Q W E R), 그 바로 아래 = 패시브 줄("게임 화면에도 액티브 슬롯 아래에", 처음엔 왼쪽 위), 액티브 줄 왼쪽 = 자동 칸(2026-11-18)
         var hero = _world.Hero;
         var activeCap = Math.Min(m.WeaponSlotsOpen, WeaponSlots.ActiveSlots);
         var k = 0;
@@ -300,15 +300,24 @@ public sealed class Hud(AppServices app) : IWorldBound
             Ui.Keycap(c, key, TargetKey, a);
             c.Text("대상 전환", new Vector2(key.X1 + 6, key.Center.Y - 8), Theme.SmallText, Theme.Text, a);
         }
+        // 자동 칸(2026-11-18 사용자 결정 "수동 스펠·패시브·자동 스펠 슬롯 따로, 자동은 1개"): 키 주문 줄 왼쪽에 따로 한 칸, 왼쪽 위 "자동"
+        {
+            var box = AutoBox(activeCap);
+            var auto = -1;
+            for (var i = 0; i < WeaponSlots.SlotCount && auto < 0; i++)
+                if (hero.Weapons[i].Def is { Active: false }) auto = i;
+            if (auto >= 0)
+            {
+                DrawWeaponCell(c, box, hero, auto, null);
+                if (mouse is { } mp && box.Contains(mp)) (tip, tipAnchor) = (SkillInfo.Weapon(_world, auto), box);
+            }
+            else DrawSlot(c, box, null, 0, 0, false);
+            var label = c.MeasureText("자동", 10f);
+            c.Fill(new RectF(box.X0, box.Y0, box.X0 + label.X + 3, box.Y0 + label.Y), Theme.Black, 0.6f);
+            c.Text("자동", new Vector2(box.X0 + 1, box.Y0), 10f, auto >= 0 ? Theme.Text : Theme.Grey);
+        }
         var open = m.PassiveSlotsOpen;
         var p = 0;
-        for (var i = 0; i < WeaponSlots.SlotCount && p < open; i++)
-        {
-            if (hero.Weapons[i].Def is not { Active: false }) continue;
-            var box = PassiveBox(p++, open);
-            DrawWeaponCell(c, box, hero, i, null);
-            if (mouse is { } mp && box.Contains(mp)) (tip, tipAnchor) = (SkillInfo.Weapon(_world, i), box);
-        }
         for (var i = 0; i < PassiveSlots.SlotCount && p < open; i++)
         {
             var slot = hero.Passives[i];
@@ -624,7 +633,15 @@ public sealed class Hud(AppServices app) : IWorldBound
         return new RectF(x, ActiveTop, x + ActiveCell, ActiveTop + ActiveCell);
     }
 
-    /// <summary>패시브 줄 칸 <paramref name="p"/>(열린 칸 <paramref name="count"/>개를 액티브 줄 아래 가운데에 — 자동 무기 → 패시브).</summary>
+    /// <summary>자동 칸(2026-11-18 — 키 주문 줄(열린 칸 <paramref name="activeCount"/>개) 바로 왼쪽, 같은 40px).</summary>
+    public static RectF AutoBox(int activeCount)
+    {
+        var first = ActiveBox(0, Math.Max(1, activeCount));
+        const float gap = 10f;
+        return new RectF(first.X0 - gap - ActiveCell, ActiveTop, first.X0 - gap, ActiveTop + ActiveCell);
+    }
+
+    /// <summary>패시브 줄 칸 <paramref name="p"/>(열린 칸 <paramref name="count"/>개를 액티브 줄 아래 가운데에 — 2026-11-18 패시브만, 자동 스킬은 <see cref="AutoBox"/>).</summary>
     public static RectF PassiveBox(int p, int count)
     {
         var total = count * PassiveCell + Math.Max(0, count - 1) * PassiveGap;

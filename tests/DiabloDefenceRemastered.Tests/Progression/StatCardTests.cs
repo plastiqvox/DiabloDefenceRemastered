@@ -93,11 +93,11 @@ public class StatCardTests
     }
 
     [Fact]
-    public void RealData_HasStatCards_TomeGivesPassivesToo()
+    public void RealData_HasStatCards_ElixirGivesPassives()
     {
         var hero = RealData.Read("rules/hero.json")["rules"]!["level_up"]!["stat_cards"]!.AsArray();
         Assert.True(hero.Count >= 6);
-        var tome = RealData.Read("rewards.json")["rewards"]!.AsArray().First(r => (string?)r!["id"] == "reward_tome")!;
+        var tome = RealData.Read("rewards.json")["rewards"]!.AsArray().First(r => (string?)r!["id"] == "reward_elixir")!;   // 2026-11-18 패시브는 엘릭서(마법서는 키 주문만)
         Assert.True((float)tome["cards"]!["new_passive"]! > 0f);
     }
 }
