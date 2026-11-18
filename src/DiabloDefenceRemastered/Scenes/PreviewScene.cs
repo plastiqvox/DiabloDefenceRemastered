@@ -474,16 +474,20 @@ public sealed class PreviewScene : IScene, IDisposable
         rc.Batch.Draw(_mapRT, new Rectangle(ox, oy, dw, dh), Color.White);
         rc.Batch.End();
         // 문 봉인 창살(v0.9.4 V13, 단계 2 wp5): 2.5초 주기로 닫힘 1초 → 0.6초 동안 내려감 → 열림. 맵 그림 위에 겹쳐 그린다(정렬 없음 — 문 틈은 둘레라 가릴 것이 앞 턱뿐)
+        // 포탈 문(2026-11-15 — 벽 틈 없는 문)은 판 안처럼 창살·문을 그리지 않는다(WorldRenderer.CollectGrates 의 IsPortalGate 와 같은 규칙).
+        // 2026-11-18 사용자 지적 "문 자리 창살 두 줄": 포탈 문의 나가는 자리는 진입점 둘레 3×3 칸이라 메가 2×2 에 걸쳐 창살이 두 줄로 섰다(미리보기에만)
         var grateState = "";
+        var sealGates = w.Gates.Values.Where(gate => !GateZones.IsPortal(w.Map!, grid.Tileset, gate.Side)).ToList();
         _tileGrates ??= GateGrateArt.Build(w, Art, _app.Defs.Maps.All.SelectMany(m => m.Mirrored is { } mm ? new[] { m, mm } : [m]));
         _tileDoors ??= GateDoorArt.Build(w.Map!, Art);
-        if (_tileDoors is { } doors)
+        if (sealGates.Count == 0) grateState = "  포탈 문(창살 없음)";
+        else if (_tileDoors is { } doors)
         {
             // 나무 문(2026-11-13 — 게임과 같이 맵 그림에 있으면 창살 대신): 2.5초 주기로 닫힘 1초 → 열림
             var open = _now % 150 >= 60;
             grateState = open ? "  문 열림" : "  문 닫힘";
             var placed = new List<GateGrateArt.Placed>();
-            foreach (var (_, gate) in w.Gates) doors.Place(gate, grid.Iso, open, placed);
+            foreach (var gate in sealGates) doors.Place(gate, grid.Iso, open, placed);
             var scale = _mapRT.Width / (float)bw * fit;
             rc.Batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.LinearClamp, null, null, null,
                            Matrix.CreateScale(scale) * Matrix.CreateTranslation(ox, oy, 0f));
@@ -496,7 +500,7 @@ public sealed class PreviewScene : IScene, IDisposable
             var sink = Math.Clamp((cycle - 60) / (float)GateGrates.OpenTicks, 0f, 1f);
             grateState = sink <= 0f ? "  창살 닫힘" : sink >= 1f ? "  창살 열림" : string.Create(CultureInfo.InvariantCulture, $"  창살 내려감 {sink:0.00}");
             var placed = new List<GateGrateArt.Placed>();
-            foreach (var (_, gate) in w.Gates) grates.Place(gate, grid.Iso, sink, placed);
+            foreach (var gate in sealGates) grates.Place(gate, grid.Iso, sink, placed);
             var scale = _mapRT.Width / (float)bw * fit;
             rc.Batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.LinearClamp, null, null, null,
                            Matrix.CreateScale(scale) * Matrix.CreateTranslation(ox, oy, 0f));
