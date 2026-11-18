@@ -1,4 +1,3 @@
-using DiabloDefenceRemastered.Core.Assets;
 using DiabloDefenceRemastered.Rendering;
 using Microsoft.Xna.Framework.Graphics;
 using Color = Microsoft.Xna.Framework.Color;
@@ -35,6 +34,35 @@ public static class MinimapMask
     }
 }
 
+/// <summary>
+/// 미니맵 지형 모양 한 곳(방 구조 개편 1단계, 기획 40.7 — 2026-11-18). 원작 자동 지도처럼 **어두운 바닥 위 밝은 벽 선**: 빈 바닥이 아니라 구조가 눈에 먼저 들게,
+/// 흰 주인공 점이 바닥과 대비되게. 벽은 하위 칸 둘레로 넓혀 화면 3px 안팎, 둘레는 더 굵고 조금 어둡게, 창살 철책·석관(걷기만 막음)은 푸른 회색으로 벽과 가른다.
+/// </summary>
+public static class MinimapStyle
+{
+    /// <summary>지형 그림 해상도(월드 px 당 그림 픽셀) — 미니맵 축척(1/16)의 두 배로 그려 큰 창에서도 선이 또렷하게.</summary>
+    public const float PixelsPerWorld = 1f / 8f;
+
+    /// <summary>칸 둘레로 넓히는 굵기(하위 칸). 하위 한 줄 벽 = 미니맵 약 1.8px → 벽 0.35 로 약 3px, 둘레 0.55 로 약 3.6px.</summary>
+    public static MinimapStroke Stroke { get; } = new(Wall: 0.35f, Border: 0.55f, Pillar: 0.3f, WalkOnly: 0.25f);
+
+    public static readonly Rgb Floor = new(62, 56, 48);
+    public static readonly Rgb Wall = new(226, 206, 166);
+    public static readonly Rgb Border = new(170, 152, 118);
+    public static readonly Rgb Pillar = new(226, 206, 166);
+    public static readonly Rgb WalkOnly = new(128, 144, 168);
+
+    public static Color ColorOf(MinimapKind kind) => kind switch
+    {
+        MinimapKind.Floor => Floor.ToXna(),
+        MinimapKind.Wall => Wall.ToXna(),
+        MinimapKind.Border => Border.ToXna(),
+        MinimapKind.Pillar => Pillar.ToXna(),
+        MinimapKind.WalkOnly => WalkOnly.ToXna(),
+        _ => Color.Transparent,
+    };
+}
+
 /// <summary>미니맵 점 하나(월드 px, 색, 지름 px).</summary>
 public readonly record struct MinimapDot(Vector2 World, Rgb Color, float Size);
 
@@ -44,9 +72,10 @@ public readonly record struct MinimapDot(Vector2 World, Rgb Color, float Size);
 /// 정예·우두머리 파랑은 <c>FogMath.EnemyAlpha &gt; 0</c> 일 때만(<c>--reveal</c> 이면 늘), 일반 적은 그리지 않음,
 /// 방 보급(<c>Pickup.SupplyRoom</c>)은 흰 점으로 늘(v0.6.3), 정리 단계에서는 남은 적 모두 붉은 작은 점(v0.8 — 정리 시작부터),
 /// 문 단계에서는 열린 출구 문 가운데에 보상 색 점(v0.7).</para>
-/// <para>지형(단계 2 — 10.2 "미니맵 기억"): 가져오기가 구운 그 방 맵의 <c>minimap.png</c> 를 처음 그릴 때 읽어 픽셀을 CPU 배열로 한 벌 두고,
+/// <para>지형(단계 2 — 10.2 "미니맵 기억"): 처음 그릴 때 그 방 배치 격자로 지형 그림을 만들어(<see cref="MinimapTerrain"/>·<see cref="MinimapStyle"/> — 2026-11-18 부터.
+/// 그 전에는 가져오기가 구운 <c>minimap.png</c> 를 읽었다) 픽셀을 CPU 배열로 한 벌 두고,
 /// <c>World.Visibility.ExploredVersion</c> 이 바뀐 프레임에만 가 본 칸의 픽셀만 남긴 배열을 <c>SetData</c> 한다(<see cref="MinimapMask"/>, 8.2).
-/// <c>--reveal</c>·시야 없는 월드는 그림 그대로. 파일이 없으면(자원 없는 실행) 어두운 판만.</para>
+/// <c>--reveal</c>·시야 없는 월드는 그림 그대로. 배치 격자가 없는 월드(맵 없는 시험 월드)는 어두운 판만.</para>
 /// </summary>
 public sealed class Minimap(AppServices app) : IWorldBound
 {
@@ -76,18 +105,18 @@ public sealed class Minimap(AppServices app) : IWorldBound
         _shownVersion = -1;
     }
 
-    /// <summary>그 맵의 미니맵 그림 경로(출력 폴더 <c>Assets\&lt;art&gt;\minimap.png</c>, 1.4).</summary>
-    public static string? FileOf(World world) =>
-        world.Map is { Art.Length: > 0 } map ? Path.Combine(AppContext.BaseDirectory, "Assets", map.Art.TrimEnd('/'), ArenaArt.MinimapFile) : null;
-
     private void EnsureTexture(GraphicsDevice device, World world)
     {
         if (_loadTried) return;
         _loadTried = true;
-        if (FileOf(world) is not { } path || !File.Exists(path)) return;
-        _texture = Texture2D.FromFile(device, path, DefaultColorProcessors.PremultiplyAlpha);
-        _source = new Color[_texture.Width * _texture.Height];
-        _texture.GetData(_source);
+        if (world.Arena is not { } grid) return;
+        var width = Math.Max(1, (int)MathF.Round(world.MapSize.X * MinimapStyle.PixelsPerWorld));
+        var height = Math.Max(1, (int)MathF.Round(world.MapSize.Y * MinimapStyle.PixelsPerWorld));
+        var kinds = MinimapTerrain.Render(grid, width, height, MinimapStyle.Stroke);
+        _source = new Color[kinds.Length];
+        for (var i = 0; i < kinds.Length; i++) _source[i] = MinimapStyle.ColorOf(kinds[i]);
+        _texture = new Texture2D(device, width, height);
+        _texture.SetData(_source);
         _shown = new Color[_source.Length];
     }
 
