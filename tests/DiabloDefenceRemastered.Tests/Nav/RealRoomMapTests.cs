@@ -172,4 +172,28 @@ public class RealRoomMapTests
             }
         Assert.True(problems.Count == 0, string.Join("\n", problems));
     }
+
+    /// <summary>
+    /// 안쪽 벽은 둘레에 닿지 않는다(2026-11-18 사용자 "벽이 잘려 보인다" — 앞 흙 턱까지 뻗은 짧은 벽): 앞 턱은 맵 끝에서 어둠으로 흐리게 구워져,
+    /// 턱에 닿은 벽(턱 끝 조각 <c>dirt_h_end</c>·<c>dirt_v_end</c>)은 마감 없이 단면째 잘린 것처럼 보였다. 벽 끝은 마감 기둥(<c>wall_cap</c>)으로 닫고 둘레와 띄운다.
+    /// 둘레가 아닌 벽 칸(<see cref="InnerWalls_NotParallelNearBorder"/> 와 같은 정의)의 네 이웃에 둘레 막힌 칸이 있으면 실패.
+    /// </summary>
+    [Theory, MemberData(nameof(MapIds))]
+    public void InnerWalls_DoNotTouchBorder(string id)
+    {
+        var grid = ArenaLayout.Expand(Get(id));
+        var grates = grid.Tileset.Marks.TryGetValue(TileMark.Grate, out var g) ? g.ToHashSet() : new HashSet<int>();
+        var n = grid.Size;
+        bool Wall(int tx, int ty) =>
+            grid.IsInside(tx, ty) && !grid.IsBoundary(tx, ty) && grid.BlocksWalk(tx, ty)
+            && (grid.BlocksSight(tx, ty) || grates.Contains(grid.MegaTile(tx / 2, ty / 2)));
+        bool Border(int tx, int ty) => grid.IsInside(tx, ty) && grid.IsBoundary(tx, ty) && grid.BlocksWalk(tx, ty);
+
+        var problems = new List<string>();
+        for (var ty = 0; ty < n; ty++)
+            for (var tx = 0; tx < n; tx++)
+                if (Wall(tx, ty) && (Border(tx + 1, ty) || Border(tx - 1, ty) || Border(tx, ty + 1) || Border(tx, ty - 1)))
+                    problems.Add($"벽 칸 ({tx},{ty}) 메가 [{tx / 2},{ty / 2}] 이 둘레에 닿음");
+        Assert.True(problems.Count == 0, string.Join("\n", problems));
+    }
 }
