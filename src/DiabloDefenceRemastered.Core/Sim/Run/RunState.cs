@@ -114,7 +114,7 @@ public interface IHeroCarry
 /// <param name="Potions">v0.9.1: 들어올 때 물약 칸의 물약 수(로그 <c>potions</c>).</param>
 /// <param name="Drunk">v0.9.1: 이 방에서 마신 물약 수(로그 <c>drunk</c> — <c>RunStats.PotionsDrunk</c> 의 방 차이).</param>
 public readonly record struct RoomRecord(int Act, int Number, string MapId, string GateIn, string? RewardId, string? Door,
-                                         int ClearTick, int CleanupTicks, bool Collapsed, int Ticks, int Level,
+                                         int ClearTick, int CleanupTicks, int Ticks, int Level,
                                          bool Mirrored = false, int BossClockTicks = -1, int PicksLeft = -1,
                                          float HpIn = -1f, int GoldSpent = 0, string? Shop = null, int Potions = 0, int Drunk = 0);
 

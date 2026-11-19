@@ -173,6 +173,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         var toTarget = Matrix.CreateTranslation(-cam.X, -cam.Y, 0f) * Matrix.CreateScale(s);
         var prim = g.Primitives;
         _lightTex = prim.Light;
+        _ringTex = prim.Ring;
 
         // ── 0~5층 ───────────────────────────────────────────────
         device.SetRenderTarget(_worldRT);
@@ -412,7 +413,11 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         if (!UnitFrame(def.Sprites.Def, e.Anim.Clip, e.Anim, e.Facing, def.Variant, def.Scale, draw, out var h, out var page, out var src, out var dest)) return;
         _enemiesDrawn++;
         var tex = h.Pages[page];
-        DrawUnit(batch, tex, src, dest, def.Tint, a);
+        // 냉기 몸 물들이기(2026-11-19 — 가산 덧칠만으로는 하얀 해골이 하얗게 날아가 얼어 보이지 않았다): 언 적은 몸 색 × 짙은 푸름, 둔화는 비율만큼 옅은 푸름
+        var bodyTint = def.Tint;
+        if (e.FrozenTime > 0f) bodyTint = Mul(bodyTint, FrozenBody);
+        else if (e.SlowTime > 0f) bodyTint = Mul(bodyTint, Lerp(Rgb.White, SlowBody, Math.Clamp(0.4f + e.SlowPct, 0.6f, 1f)));
+        DrawUnit(batch, tex, src, dest, bodyTint, a);
         _shaderLight?.AddGround(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, draw.Y);
         // 벽 뒤 윤곽(안개에 반 넘게 가린 적·맵 밖 입장 중인 적은 뺌)
         if (_arena is not null && a >= 0.5f && _arena.Iso.IsInsideMap(e.Pos))
@@ -480,15 +485,56 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             CollectEffect(curse, (f.StageTick - e.CurseTick) * World.Dt, draw, curse.Scale ?? 1f, curse.Tint, Vector2.Zero, 0, _glows);
             for (var i = start; i < _glows.Count; i++) _glows[i] = _glows[i] with { Alpha = _glows[i].Alpha * MathF.Min(1f, e.CurseTime) * fogA };
         }
+        // 낙인 중첩(2026-11-19 사용자 "마법 효과 같은 표시", "디아 리소스보다 직접 만들 수 없나"): 원작 그림 없이 기본 텍스처로 그린다(DrawBrand)
+        if (e.MarkStacks > 0 && e.IsAlive && _lightTex is { } brandGlow)
+            DrawBrand(e, draw, MathF.Min(1f, e.MarkTime) * fogA, f.StageTick * World.Dt, brandGlow);
         if (e.Visual.FlashAlpha > 0f) _glows.Add(new GlowDraw(tex, src, dest, e.Visual.FlashColor, e.Visual.FlashAlpha * fogA));
     }
 
     /// <summary>오라 받는 적의 오라 그림 알파(주인 것보다 흐리게 — 누가 주인인지 보이게).</summary>
     private const float BuffOverlayAlpha = 0.6f;
-    /// <summary>낙인 점 색(쌓임·다 참·빈 칸)과 다 찼을 때 테.</summary>
-    private static readonly Rgb MarkColor = new(220, 40, 40), MarkFullColor = new(255, 90, 50), MarkEmptyColor = new(60, 30, 30), MarkFullEdge = new(255, 200, 80);
+    /// <summary>낙인 불씨 색(빛무리·속심)과 다 찼을 때 색, 몸 뒤로 돌 때 알파 배율, 회전 속도(라디안/초).</summary>
+    private static readonly Rgb BrandColor = new(255, 70, 40), BrandCore = new(255, 210, 160), BrandFullColor = new(255, 140, 30);
+    private const float BrandBack = 0.4f, BrandSpin = 3.2f;
+
+    /// <summary>
+    /// 낙인 중첩: 중첩 수만큼 붉은 불씨가 몸 허리 높이를 등각 타원으로 돌고(몸 뒤로 갈 때는 흐리게), 발밑에 붉은 빛 고리. 불씨 수 = 중첩이라 몇 개 쌓였는지 바로 보인다.
+    /// 다 차면(<see cref="Core.Sim.Weapons.Procs.MarkMax"/>) 불씨가 크고 주황으로 바뀌고 고리가 맥동. 적마다 위상을 엇갈려 같이 돌지 않게. 원작 그림 없이 기본 빛 텍스처만 쓴다.
+    /// </summary>
+    private void DrawBrand(Enemy e, Vector2 feet, float alpha, float time, Texture2D glow)
+    {
+        var n = Math.Min(e.MarkStacks, Core.Sim.Weapons.Procs.MarkMax);
+        var full = n >= Core.Sim.Weapons.Procs.MarkMax;
+        var src = new RectI(0, 0, glow.Width, glow.Height);
+        var rx = Math.Clamp(e.Radius * 1.6f, 22f, 64f);
+        var ry = rx * 0.38f;
+        var color = full ? BrandFullColor : BrandColor;
+        // 발밑 고리: 납작한 빛 + 테(가산은 실제 세기 ≈ 알파² — BlinkGlowAlpha 주석)
+        var pulse = full ? 0.8f + 0.2f * MathF.Sin(time * MathF.Tau * 2f) : 0.6f + 0.08f * n;
+        _additive.Add(new GlowDraw(glow, src, new RectF(feet.X - rx * 1.3f, feet.Y - ry * 1.3f, feet.X + rx * 1.3f, feet.Y + ry * 1.3f), color, pulse * alpha));
+        if (_ringTex is { } ring)
+            _additive.Add(new GlowDraw(ring, new RectI(0, 0, ring.Width, ring.Height), new RectF(feet.X - rx, feet.Y - ry, feet.X + rx, feet.Y + ry), color, pulse * alpha));
+        // 도는 불씨
+        var waist = feet - new Vector2(0f, (e.BodyTop > 0f ? e.BodyTop : 60f) * 0.45f);
+        var spin = time * BrandSpin + e.Id.Slot * 1.7f;
+        var halo = full ? 15f : 12f;
+        for (var i = 0; i < n; i++)
+        {
+            var a = spin + i * MathF.Tau / n;
+            var p = waist + new Vector2(MathF.Cos(a) * rx, MathF.Sin(a) * ry);
+            var depth = MathF.Sin(a) >= 0f ? 1f : BrandBack;     // 화면 아래쪽(+y) = 몸 앞
+            _additive.Add(new GlowDraw(glow, src, new RectF(p.X - halo, p.Y - halo, p.X + halo, p.Y + halo), color, depth * alpha));
+            var core = halo * 0.4f;
+            _additive.Add(new GlowDraw(glow, src, new RectF(p.X - core, p.Y - core, p.X + core, p.Y + core), BrandCore, depth * alpha));
+        }
+    }
     /// <summary>언 적 하늘색 후광 알파(등급 후광 <c>HaloAlpha</c> 보다 조금 약하게).</summary>
     private const float FrozenHaloAlpha = 0.45f;
+    /// <summary>냉기 몸 곱 색(언 적 = 짙은 푸름, 둔화 = 최대일 때 옅은 푸름 — 비율만큼 흰색에서 섞음).</summary>
+    private static readonly Rgb FrozenBody = new(90, 150, 255), SlowBody = new(120, 170, 255);
+
+    private static Rgb Lerp(Rgb a, Rgb b, float t) =>
+        new((byte)(a.R + (b.R - a.R) * t), (byte)(a.G + (b.G - a.G) * t), (byte)(a.B + (b.B - a.B) * t));
 
     private static readonly Rgb StunTint = new(255, 230, 90), SlowTint = new(110, 170, 255), ShieldTint = new(255, 215, 120);
     private static readonly Rgb BurnTint = new(255, 120, 40), FrozenTint = new(100, 170, 255), PoisonTint = new(110, 230, 80);
@@ -742,6 +788,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
 
     /// <summary>빛 텍스처(<see cref="Primitives.Light"/>) — 3층에서 7층 목록에 넣을 때 쓴다.</summary>
     private Texture2D? _lightTex;
+    private Texture2D? _ringTex;
 
     // ── 4층 y 정렬 ────────────────────────────────────────────
 
@@ -1092,6 +1139,32 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         if (core) _additive.Add(new GlowDraw(prim.Light, src, new RectF(pos.X - size, pos.Y - size, pos.X + size, pos.Y + size), Rgb.White, a * ParticleCoreAlpha));
     }
 
+    /// <summary>
+    /// 내리꽂는 번개(효과 <c>procedural: "strike"</c> — 감전 발동, 2026-11-19 사용자 "감전 터졌을 때 효과나 효과음"). 원작 그림 없이 <see cref="Zigzag"/>·<see cref="Mote"/> 로:
+    /// 하늘(대상 위 <see cref="StrikeHeight"/>)에서 대상 허리까지 두 마디 줄기(모양이 3틱마다 바뀌어 지직거림), 맞은 자리 큰 섬광, 둘레로 튀는 짧은 전기.
+    /// <see cref="StrikeTime"/> 동안 밝게 시작해 사라진다. 색 = 정의 tint.
+    /// </summary>
+    private void Strike(Primitives prim, in FxEvent e, float age)
+    {
+        if (age < 0f || age > StrikeTime) return;
+        var k = 1f - age / StrikeTime;
+        var a = k * k;
+        var color = e.Def.Tint;
+        var seed = StableHash.Of((uint)e.Tick, (uint)(age * World.TicksPerSecond / 3f));
+        var hit = e.Pos - new Vector2(0f, 30f);
+        var sway = (StableHash.ToUnit(StableHash.Of((uint)e.Tick)) * 2f - 1f) * 40f;
+        var top = hit + new Vector2(sway, -StrikeHeight);
+        var mid = Vector2.Lerp(top, hit, 0.5f) + new Vector2((StableHash.ToUnit(seed) * 2f - 1f) * 18f, 0f);
+        Zigzag(top, mid, seed, color, a);
+        Zigzag(mid, hit, StableHash.Of(seed, 7u), color, a);
+        if (age < StrikeTime * 0.5f) Zigzag(mid, mid + new Vector2(-sway * 0.6f, 40f), StableHash.Of(seed, 11u), color, a * 0.6f);   // 갈래 하나
+        Mote(prim, hit, 9f * (0.6f + 0.4f * k), color, a, core: true);
+        Crackle(hit, 34f, seed, 3, color, a * 0.8f);
+    }
+
+    /// <summary>내리꽂는 번개 높이(px)와 길이(초).</summary>
+    private const float StrikeHeight = 240f, StrikeTime = 0.35f;
+
     /// <summary><paramref name="c"/> 둘레에 <paramref name="count"/> 개의 짧은 지그재그(모양 = <paramref name="seed"/> — 틱마다 바뀜).</summary>
     private void Crackle(Vector2 c, float reach, uint seed, int count, Rgb color, float alpha)
     {
@@ -1263,6 +1336,10 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var fade = Math.Clamp(MathF.Min(age / 0.3f, (fx.Life - age) / 0.3f), 0f, 1f);
             PortalMotes(prim, fx.Event.Pos, fx.Scale, rl.Color, now, fade);
         }
+        // 코드로 그리는 내리꽂는 번개(감전 발동 — 2026-11-19)
+        foreach (var fx in Fx.Effects)
+            if (fx.Event.Def.Procedural == "strike")
+                Strike(prim, fx.Event, (f.StageTick - fx.Event.Tick) * World.Dt);
         // 표시 이펙트(늘 그림 — 안개 위)
         foreach (var fx in Fx.Effects)
         {
@@ -1455,39 +1532,6 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             }
             var m = _ui.MeasureText(name, 12f);
             _ui.Text(name, new Vector2(p.X - m.X * 0.5f, p.Y), 12f, color, a);
-        }
-        // 낙인 중첩(2026-11-18 사용자 "낙인이 쌓일 때 표시가 없나"): 머리 위 붉은 점 최대 5칸(쌓인 만큼 채움), 다 차면 금빛 테가 맥동.
-        // 마지막 1초는 흐려져 곧 풀림을 알림. 이름판이 보이는 정예·우두머리는 그 위로 올린다
-        foreach (var e in w.Enemies.Items)
-        {
-            if (e.Removed || e.Dead || e.MarkStacks <= 0) continue;
-            var draw = Vector2.Lerp(e.PrevPos, e.Pos, _alphaInterp);
-            var a = MathF.Min(1f, e.MarkTime);
-            if (f.Fog) a *= FogMath.EnemyAlpha(w, e, f.StageTick, f.HeroDraw, draw);
-            if (a <= 0f) continue;
-            var top = draw - f.Camera - new Vector2(0, e.BodyTop > 0 ? e.BodyTop - 4 : 72);
-            if (e.Rank != EnemyRank.Normal && Core.Sim.Enemies.UniqueNames.PlateAlpha(e, w.Tick) > 0f) top.Y -= e.Rank == EnemyRank.Unique ? 30f : 18f;
-            var full = e.MarkStacks >= Core.Sim.Weapons.Procs.MarkMax;
-            const float pip = 5f, gap = 2f;
-            var n = Core.Sim.Weapons.Procs.MarkMax;
-            var x0 = top.X - (n * pip + (n - 1) * gap) * 0.5f;
-            var row = new RectF(x0 - 2f, top.Y - 2f, x0 + n * pip + (n - 1) * gap + 2f, top.Y + pip + 2f);
-            _ui.Fill(row, Rgb.Black, 0.55f * a);
-            if (full)
-            {
-                var pulse = 0.6f + 0.4f * MathF.Sin(f.StageTick * MathF.Tau / Core.Sim.World.TicksPerSecond * 3f);
-                _ui.Fill(new RectF(row.X0 - 1f, row.Y0 - 1f, row.X1 + 1f, row.Y0), MarkFullEdge, pulse * a);
-                _ui.Fill(new RectF(row.X0 - 1f, row.Y1, row.X1 + 1f, row.Y1 + 1f), MarkFullEdge, pulse * a);
-                _ui.Fill(new RectF(row.X0 - 1f, row.Y0, row.X0, row.Y1), MarkFullEdge, pulse * a);
-                _ui.Fill(new RectF(row.X1, row.Y0, row.X1 + 1f, row.Y1), MarkFullEdge, pulse * a);
-            }
-            for (var i = 0; i < n; i++)
-            {
-                var x = x0 + i * (pip + gap);
-                var r = new RectF(x, top.Y, x + pip, top.Y + pip);
-                if (i < e.MarkStacks) _ui.Fill(r, full ? MarkFullColor : MarkColor, a);
-                else _ui.Fill(r, MarkEmptyColor, 0.8f * a);
-            }
         }
         // 주인공 발밑 체력 막대
         var hero = w.Hero;

@@ -307,7 +307,7 @@ public sealed class RunSession
         var plan = room.Plan;
         var level = world.Progression?.Level ?? Run.Carry?.Level ?? 1;
         Run.AddRoom(new RoomRecord(plan.Act, plan.Number, plan.MapId, plan.GateIn, room.Reward?.Id, door,
-                                   room.ClearTick, room.CleanupTicks, room.Collapsed, world.Tick, level,
+                                   room.ClearTick, room.CleanupTicks, world.Tick, level,
                                    plan.Mirrored, room.BossClockTicks, world.Progression?.PicksLeft ?? -1,
                                    _hpIn, Run.Stats.GoldSpent - _goldSpentIn, room.Shop?.MerchantId, _potionsIn, Run.Stats.PotionsDrunk - _drunkIn));
         Run.ElapsedTicks += world.Tick;

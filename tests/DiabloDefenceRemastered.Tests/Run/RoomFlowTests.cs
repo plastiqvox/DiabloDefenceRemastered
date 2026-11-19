@@ -85,9 +85,8 @@ public class RoomFlowTests
         split.Dead = true;
         t.Step();
         Assert.Equal(RoomPhase.Reward, room.Phase);
-        Assert.False(room.Collapsed);
         Assert.Equal(1, t.World.Events.Current.RoomCleared.Count);
-        Assert.Equal(new RoomCleared(RoomKind.Normal, false), t.World.Events.Current.RoomCleared[0]);
+        Assert.Equal(new RoomCleared(RoomKind.Normal), t.World.Events.Current.RoomCleared[0]);
         // 보상 물체 하나가 보상 자리(v0.8 — 주인공 앞 100px, 3.6 "보상 자리")에, 문을 막음
         var obj = Assert.Single(t.World.Pickups.Items.ToArray(), p => !p.Removed);
         Assert.Equal(TestDefs.RewardTomeId, obj.Reward!.Id);
@@ -99,20 +98,18 @@ public class RoomFlowTests
     }
 
     [Fact]
-    public void Cleanup_25s_CollapsesAndSetsCollapsed()
+    public void Cleanup_HasNoTimeLimit_EnemiesNeverCollapse()
     {
+        // 2026-11-19 사용자 "시간이 다 돼서 몬스터가 다 사라지는 것도 없애자": 예전 25초 안전장치(남은 적 무너뜨림)가 없다 — 다 잡아야 끝
         var t = Room(RoomPhase.Cleanup, clock: 3600);
         var room = t.World.Room!;
         var e = t.AddEnemy(new Vector2(300, 300));
-        t.Step(25 * 60 - 1);                                       // v0.8: cleanup_limit 25(v0.7 은 45)
+        t.Step(120 * 60);
         Assert.Equal(RoomPhase.Cleanup, room.Phase);
+        Assert.False(e.Dead);
+        e.Dead = true;
         t.Step();
         Assert.Equal(RoomPhase.Reward, room.Phase);
-        Assert.True(room.Collapsed);
-        Assert.Equal(25 * 60, room.CleanupTicks);
-        Assert.True(e.Dead);
-        Assert.Equal(KillCause.Collapse, e.KillCause);
-        Assert.True(t.World.Events.Current.RoomCleared[0].Collapsed);
     }
 
     [Fact]
@@ -446,7 +443,7 @@ public class RoomFlowTests
         Assert.Equal(RoomPhase.Reward, room.Phase);                // 정리 단계 없음
         Assert.True(minion.Dead);
         Assert.Equal(KillCause.Collapse, minion.KillCause);
-        Assert.Equal(new RoomCleared(RoomKind.Boss, false), t.World.Events.Current.RoomCleared[0]);
+        Assert.Equal(new RoomCleared(RoomKind.Boss), t.World.Events.Current.RoomCleared[0]);
         var chest = t.World.Pickups[0];
         Assert.True(chest.GatesExit);
         Assert.Equal(room.RewardSpot, chest.Pos);                  // v0.8: 보상 자리 줄(상자 하나면 가운데), center 둘레 아님

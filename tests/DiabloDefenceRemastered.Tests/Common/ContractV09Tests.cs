@@ -251,11 +251,11 @@ public class ContractV09Tests
     public void RunSnapshot_Format2_MerchantsMet_RoundTrip_MissingPositionalArgThrows()
     {
         var stats = new RunStats { Gold = 500, GoldSpent = 180, PotionsDrunk = 4 };
-        var room = new RoomRecord(1, 4, "m", "gate_sw", "reward_smith", "gate_ne", 100, 20, false, 5000, 9,
+        var room = new RoomRecord(1, 4, "m", "gate_sw", "reward_smith", "gate_ne", 100, 20, 5000, 9,
                                   HpIn: 62.5f, GoldSpent: 180, Shop: "smith", Potions: 2, Drunk: 1);
         var snap = new RunSnapshot(RunSnapshot.CurrentFormat, 9ul, "a1", null, "a2", 2, "abcd1234", FullCarry(), stats, new FairnessCounters(), 777,
                                    new RunDepth(1, 6), [room], ["smith", "witch"]);
-        Assert.Equal(10, RunSnapshot.CurrentFormat);   // StatKey.BlinkInvuln 에서 10, v0.9 WP1g 에서 2, 보스 묶음 B(StatKey 셋)에서 3, 순간이동 거리 키(StatKey.BlinkDistance)에서 4, 영구 성장(RunStats.Shards·DeathDefiance)에서 5, 마나 StatKey 둘에서 6
+        Assert.Equal(11, RunSnapshot.CurrentFormat);   // RoomRecord.Collapsed 없앰에서 11, StatKey.BlinkInvuln 에서 10, v0.9 WP1g 에서 2, 보스 묶음 B(StatKey 셋)에서 3, 순간이동 거리 키(StatKey.BlinkDistance)에서 4, 영구 성장(RunStats.Shards·DeathDefiance)에서 5, 마나 StatKey 둘에서 6
         var json = snap.ToJson();
         var back = RunSnapshot.FromJson(json);
         Assert.Equal(json, back.ToJson());
@@ -263,7 +263,7 @@ public class ContractV09Tests
         Assert.Equal(room, back.Rooms[0]);
         Assert.Equal((180, 4), (back.Stats.GoldSpent, back.Stats.PotionsDrunk));
         Assert.Throws<JsonException>(() => RunSnapshot.FromJson(json.Replace(",\"merchants_met\":[\"smith\",\"witch\"]", "")));   // 위치 인자 필수(기본값으로 채우지 않음)
-        Assert.Equal(-1f, new RoomRecord(1, 1, "m", "gate_sw", null, null, -1, 0, false, 0, 1).HpIn);                        // 새 열은 기본값 있음
+        Assert.Equal(-1f, new RoomRecord(1, 1, "m", "gate_sw", null, null, -1, 0, 0, 1).HpIn);                        // 새 열은 기본값 있음
     }
 
     [Fact]

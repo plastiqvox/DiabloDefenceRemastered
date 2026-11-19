@@ -224,6 +224,8 @@ public class CarryTests
                 case ChoiceKind.Chest: w.Progression!.OpenChest(); continue;
                 case ChoiceKind.Reward: w.Progression!.ChooseReward(0); continue;
             }
+            // 이 시험은 싸우지 않는다 — 정리 단계 남은 적은 바로 무너뜨림(2026-11-19 정리 시간 한도 없앰, 예전엔 25초 안전장치가 했다)
+            if (w.Room.Phase == RoomPhase.Cleanup) w.CollapseEnemies();
             if (w.Room.Phase == RoomPhase.Reward)
                 foreach (var p in w.Pickups.Items)
                     if (!p.Removed && p.GatesExit) p.Pos = p.PrevPos = w.Hero.Pos;

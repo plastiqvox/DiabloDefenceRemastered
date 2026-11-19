@@ -48,6 +48,8 @@
           Exclude="$(DdrAssetDir)\README.md;$(DdrAssetDir)\d1\.cache\**;$(DdrAssetDir)\d1\import.log"
           Link="Assets\%(RecursiveDir)%(Filename)%(Extension)"
           CopyToOutputDirectory="PreserveNewest" />
+    <!-- 직접 만든 자원(원작 아님 — 저장소에 올림, 2026-11-19): OwnAssets\ → 출력 Assets\own\. 소리는 tools\make-own-sounds.ps1 이 합성 -->
+    <None Include="OwnAssets\**\*" Link="Assets\own\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Data\**\*.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(DdrImportTableDir)\*.json" Link="ImportTable\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

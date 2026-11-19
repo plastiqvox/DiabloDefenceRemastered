@@ -149,7 +149,7 @@ public static class Procs
             e.ElectrocuteSlots |= 1 << r.WeaponSlot;
             if (BitOperations.PopCount((uint)e.ElectrocuteSlots) >= 3 && hero.ElectrocuteCooldown <= 0f)
             {
-                hero.PendingProcs.Add(new PendingProc(e.Id, e.Pos, 0f, elec, 0f, "fx_bolt_hit"));
+                hero.PendingProcs.Add(new PendingProc(e.Id, e.Pos, 0f, elec, 0f, "fx_electrocute"));   // 2026-11-19 전용 효과·소리(차지드 볼트 맞음과 같아 구분이 안 됐다)
                 hero.ElectrocuteCooldown = ElectrocuteCooldown;
                 e.ElectrocuteSlots = 0;
             }

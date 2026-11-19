@@ -19,6 +19,9 @@
     { "id": "fx_warning_line", "procedural": "warning_line", "tint": [255, 40, 40], "alpha": 0.35 },
     // 단계 2(wp4 — 이번에 한해 이 파일은 wp4). 기획 13.7: 붉은 원 예고(코드 그림 — 그리기가 telegraph 원으로 그림), 붉은색 α0.35. 블랙애시 불비
     { "id": "fx_warning_circle", "procedural": "warning_circle", "tint": [255, 40, 40], "alpha": 0.35 },
+    // 감전 발동(2026-11-19 사용자 "감전 터졌을 때 효과나 효과음"): 원작 그림 없이 코드로 — 하늘에서 내리꽂는 보랏빛 번개 줄기 + 맞은 자리 섬광·튀는 전기(WorldRenderer.Strike)
+    { "id": "fx_electrocute", "procedural": "strike", "tint": [190, 140, 255],
+      "light": { "fx": "none", "color": [190, 150, 255], "radius_mul": 4.0, "duration": 0.35 }, "shake": { "px": 2, "duration": 0.12 } },
     // 기획 13.7: 산 웅덩이 acidpud1 1~9(생김, 한 번) → acidpud2 1~4(유지 반복), 반경에 맞춤 — 로트피스트 독 웅덩이. fit_radius 는 첫 값(그림 반폭 어림) — 미리보기로 맞춘다
     // 새 주문(2026-11-15): 파이어 월 장판 하나 = 불길 하나(솟음 firewal1 → 타오름 firewal2 반복, 가산 + 불빛), 가디언 = 나타남 guard1 → 서서 쏨 guard2 반복
     { "id": "fx_fire_wall", "sprite": "firewal2", "frames": [1, 13], "loop": true, "frame_time": 0.06,

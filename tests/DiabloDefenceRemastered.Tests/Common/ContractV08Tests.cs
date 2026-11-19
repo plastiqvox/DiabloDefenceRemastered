@@ -215,8 +215,8 @@ public class ContractV08Tests
         var hero = new Hero { WeaponSlotsOpen = 5, PassiveSlotsOpen = 5, Potions = 2 };
         hero.Reset();
         Assert.Equal((0, 0, 0), (hero.WeaponSlotsOpen, hero.PassiveSlotsOpen, hero.Potions));   // Reset 은 규칙을 받지 않는다(주인공 만들기 WP3 가 정함)
-        Assert.Equal(-1, new RoomRecord(1, 1, "m", "gate_sw", null, null, -1, 0, false, 0, 1).BossClockTicks);
-        Assert.Equal(-1, new RoomRecord(1, 1, "m", "gate_sw", null, null, -1, 0, false, 0, 1).PicksLeft);
+        Assert.Equal(-1, new RoomRecord(1, 1, "m", "gate_sw", null, null, -1, 0, 0, 1).BossClockTicks);
+        Assert.Equal(-1, new RoomRecord(1, 1, "m", "gate_sw", null, null, -1, 0, 0, 1).PicksLeft);
         Assert.Equal(0, new RoomExit("gate_ne", null, RoomKind.Normal, null, false, null).NextFloor);
     }
 }

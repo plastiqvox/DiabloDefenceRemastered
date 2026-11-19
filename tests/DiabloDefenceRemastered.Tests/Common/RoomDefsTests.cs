@@ -126,7 +126,7 @@ public class RoomDefsTests
 
     // v0.8(WP1f) — 6.10 rules.rooms 새 모양: remaining_marker·reward_anchor·chest_ring 없앰, reward_spot·stairs·transition_floor 더함
     private const string RoomRulesJson = """
-        { "grace": 3, "cleanup_limit": 25, "elite_spawn_cap": "02:30", "transition": 0.5, "transition_floor": 1.0,
+        { "grace": 3, "elite_spawn_cap": "02:30", "transition": 0.5, "transition_floor": 1.0,
           "gates": { "entry": ["gate_sw", "gate_se"], "boss_entry": "gate_sw", "exits": ["gate_nw", "gate_ne"], "single_exit": "gate_ne" },
           "exits": { "three_chance": 0.4 },
           "area_scale": { "reference": "cathedral_arena", "min": 0.6, "max": 1.0 },
@@ -143,7 +143,6 @@ public class RoomDefsTests
     {
         var r = TestJson.Read<RulesDef>("""{ "rooms": """ + RoomRulesJson + " }").Rooms!;
         Assert.Equal(3f, r.Grace);
-        Assert.Equal(25f, r.CleanupLimit);
         Assert.Equal(150f, r.EliteSpawnCap.Seconds);
         Assert.Equal(0.5f, r.Transition);
         Assert.Equal(1.0f, r.TransitionFloor);

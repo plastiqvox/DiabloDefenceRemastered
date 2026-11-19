@@ -44,7 +44,7 @@ public static class RunLog
         string.Create(Inv, $"RESULT start={r.StartActId} hero={r.HeroClassId} outcome={(r.Victory ? "victory" : "defeat")} depth={r.Reached} run_time={r.RunTime:0.##} level={r.Level} kills={r.Kills} gold_spent={goldSpent} seed={seed}");
 
     /// <summary>
-    /// <c>ROOM act=&lt;n&gt; room=&lt;n&gt; map=&lt;원판 id&gt; mirror=&lt;0|1&gt; gate_in=&lt;id&gt; reward=&lt;id|-&gt; door=&lt;id|-&gt; clear_tick=&lt;틱&gt; cleanup_s=&lt;초&gt; collapsed=&lt;0|1&gt; boss_s=&lt;초|-&gt; picks_left=&lt;n|-&gt; level=&lt;n&gt;</c>(v0.8)
+    /// <c>ROOM act=&lt;n&gt; room=&lt;n&gt; map=&lt;원판 id&gt; mirror=&lt;0|1&gt; gate_in=&lt;id&gt; reward=&lt;id|-&gt; door=&lt;id|-&gt; clear_tick=&lt;틱&gt; cleanup_s=&lt;초&gt; boss_s=&lt;초|-&gt; picks_left=&lt;n|-&gt; level=&lt;n&gt;</c>(v0.8)
     /// + 단계 2 wp6(기획 15절 v0.9·v0.9.1): <c>hp_in=&lt;0..1|-&gt; kills=&lt;n&gt; gold=&lt;n&gt; gold_spent=&lt;n&gt; shop=&lt;상인 ID|-&gt; potions=&lt;n&gt; drunk=&lt;n&gt;</c>
     /// + 보스 묶음 B: <c>blinks=&lt;n&gt; damage=&lt;받은 피해&gt;</c>(<paramref name="extra"/>)
     /// + 2026-11-18 육성 개편 1단계: <c>windows=&lt;그 방에서 닫은 선택 창 수&gt; skill_sum=&lt;스킬 레벨 합&gt; skill_max=&lt;최고 스킬 레벨&gt;</c>(나갈 때 — <paramref name="extra"/>).
@@ -54,7 +54,7 @@ public static class RunLog
     public static string Room(in RoomRecord r, in RoomLogExtra extra = default) =>
         string.Create(Inv,
             $"ROOM act={r.Act} room={r.Number} map={r.MapId} mirror={(r.Mirrored ? 1 : 0)} gate_in={r.GateIn} reward={r.RewardId ?? "-"} door={r.Door ?? "-"} " +
-            $"clear_tick={r.ClearTick} cleanup_s={Seconds(r.CleanupTicks)} collapsed={(r.Collapsed ? 1 : 0)} " +
+            $"clear_tick={r.ClearTick} cleanup_s={Seconds(r.CleanupTicks)} " +
             $"boss_s={(r.BossClockTicks >= 0 ? Seconds(r.BossClockTicks) : "-")} picks_left={(r.PicksLeft >= 0 ? r.PicksLeft.ToString(Inv) : "-")} level={r.Level} " +
             $"hp_in={(r.HpIn >= 0f && extra.MaxHpIn > 0f ? Math.Clamp(r.HpIn / extra.MaxHpIn, 0f, 1f).ToString("0.##", Inv) : "-")} kills={extra.Kills} gold={extra.Gold} " +
             $"gold_spent={r.GoldSpent} shop={r.Shop ?? "-"} potions={r.Potions} drunk={r.Drunk} blinks={extra.Blinks} damage={extra.Damage:0.#} " +

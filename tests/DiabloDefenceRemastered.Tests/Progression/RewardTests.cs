@@ -378,7 +378,7 @@ public class RewardTests
         var t = CombatKit.World();
         var w = t.World;
         w.Hero.Hp = 10f;
-        w.Events.Current.RoomCleared.Add(new RoomCleared(RoomKind.Boss, false));
+        w.Events.Current.RoomCleared.Add(new RoomCleared(RoomKind.Boss));
         t.Step();
         Assert.Equal(w.Hero.MaxHp, w.Hero.Hp);
     }

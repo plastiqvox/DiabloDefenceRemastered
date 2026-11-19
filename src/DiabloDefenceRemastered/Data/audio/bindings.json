@@ -61,6 +61,7 @@
     "effects": {
       "fx_fire_explosion": "snd_firimp",
       "fx_bolt_hit":       "snd_elecimp",
+      "fx_electrocute":    "snd_electrocute",
       "fx_meteor_explode": "snd_d2_meteor_impact",
       "fx_portal_red":     "snd_portal_red"
     },

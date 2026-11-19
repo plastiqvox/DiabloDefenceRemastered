@@ -24,7 +24,7 @@ public sealed class Stage1ScenarioTests(ITestOutputHelper output)
         var r = ActRunner.Run(defs, "stage_cathedral", 7, modules: Modules, act: NoMerchants(defs.Stages.Get("stage_cathedral")));
         output.WriteLine($"ticks={r.Ticks} ({r.Ticks * World.Dt / 60f:0.0}분) rooms={r.Run.Rooms.Count} peak={r.PeakAlive} spawned={r.Spawned} band={r.BandSpawns} fallback={r.Fallbacks}");
         foreach (var room in r.Run.Rooms)
-            output.WriteLine($"ROOM act={room.Act} room={room.Number} map={room.MapId} gate_in={room.GateIn} reward={room.RewardId ?? "-"} door={room.Door ?? "-"} clear_tick={room.ClearTick} cleanup_s={room.CleanupTicks * World.Dt:0.0} collapsed={(room.Collapsed ? 1 : 0)} boss_s={room.BossClockTicks * World.Dt:0.0}");
+            output.WriteLine($"ROOM act={room.Act} room={room.Number} map={room.MapId} gate_in={room.GateIn} reward={room.RewardId ?? "-"} door={room.Door ?? "-"} clear_tick={room.ClearTick} cleanup_s={room.CleanupTicks * World.Dt:0.0} boss_s={room.BossClockTicks * World.Dt:0.0}");
 
         Assert.Equal(RunOutcome.Victory, r.Outcome);
         Assert.Equal([1, 2, 3, 4, 5, 6, 7, 8, 9], r.Run.Rooms.Select(x => x.Number));

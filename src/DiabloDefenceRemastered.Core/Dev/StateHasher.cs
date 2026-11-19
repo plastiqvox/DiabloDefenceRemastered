@@ -103,7 +103,7 @@ public static class StateHasher
 
         if (world.Room is { } room)
         {
-            h.Int((int)room.Phase); h.Int(room.PhaseTick); h.Int(room.ClockTicks); h.Int(room.CleanupTicks); h.Bool(room.Collapsed); h.Int(room.ClearTick);
+            h.Int((int)room.Phase); h.Int(room.PhaseTick); h.Int(room.ClockTicks); h.Int(room.CleanupTicks); h.Int(room.ClearTick);
             h.Int(room.Exits.Count);
             foreach (var x in room.Exits) h.Str(x.GateId);
             h.Str(room.ChosenExit);

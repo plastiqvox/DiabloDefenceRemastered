@@ -13,7 +13,7 @@ public sealed class RoomFlowSystem : ISimSystem
 /// Enter   방 시계 ≥ grace                         → Survive
 /// Survive 일반: 방 시계 ≥ 생존 길이 / 정예: 중간 보스 Damage 처치 → Cleanup (+ RoomSurviveEnded)
 ///         보스: BossDefeated → 무너짐·체력 회복(boss_heal) → Reward (+ RoomCleared(Boss)) — 2026-11-18: 판의 마지막 보스도(보스 보상 단계)
-/// Cleanup 살아 있는 적 0 / cleanup_limit 넘음(무너짐) → 판의 마지막이면 승리, 아니면 Reward (+ RoomCleared)
+/// Cleanup 살아 있는 적 0 → 판의 마지막이면 승리, 아니면 Reward (+ RoomCleared)
 /// Reward  GatesExit 획득물·끌려오는 획득물·대기 0, 선택 창 없음 → 판의 마지막 방이면 승리, 아니면 문 열기 → Doors
 /// Doors   (나가는 자리에 들어섬 ∧ ExitArmed) 또는 CommandButtons.Exit — 대기 0·선택 창 없음·끌려오는 획득물 0 일 때만 → Exit
 /// </code>
@@ -155,14 +155,13 @@ public static class RoomFlow
         room.EnterPhase(RoomPhase.Cleanup, world.Tick);
     }
 
+    /// <summary>
+    /// 정리: 남은 적을 다 잡아야 끝난다. 2026-11-19 사용자 "시간이 다 돼서 몬스터가 다 사라지는 것도 없애자" — 예전 안전장치
+    /// (<c>cleanup_limit</c> 25초가 넘으면 남은 적을 무너뜨림)는 없앴다. 남은 일반 적은 사냥 모드로 주인공에게 오고, 미니맵이 남은 적을 붉은 점으로 보인다.
+    /// </summary>
     private static void StepCleanup(World world, RoomState room, RoomRulesDef rules)
     {
-        if (AliveEnemies(world) > 0)
-        {
-            if (room.CleanupTicks < room.CleanupLimitTicks) return;
-            world.CollapseEnemies();
-            room.Collapsed = true;
-        }
+        if (AliveEnemies(world) > 0) return;
         room.ClearTick = world.Tick;
         if (room.IsLastInRun) world.BeginVictory();
         else BeginReward(world, room, rules);
@@ -206,7 +205,7 @@ public static class RoomFlow
         if ((world.Run?.Act.Act ?? world.Stage)?.Rewards.RoomShards is { } shards)
             world.RunStats.Shards += shards.Amount(room.Plan.Index, room.Plan.Kind);
 
-        world.Events.Current.RoomCleared.Add(new RoomCleared(room.Plan.Kind, room.Collapsed));
+        world.Events.Current.RoomCleared.Add(new RoomCleared(room.Plan.Kind));
         world.Presentation.Cue(new CueEvent(world.Tick, CueKind.RoomCleared, spot, null));
     }
 

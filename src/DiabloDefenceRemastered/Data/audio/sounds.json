@@ -36,6 +36,8 @@
     // 무기 맞음: 불 계열 / 번개·비전 계열. 같은 소리 반복이 덜 거슬리게 ±5%
     { "id": "snd_firimp",   "files": ["d1/sound/sfx/misc/firimp2.wav"],  "category": "weapon_hit", "pitch_jitter": 0.05 },
     { "id": "snd_elecimp",  "files": ["d1/sound/sfx/misc/elecimp1.wav"], "category": "weapon_hit", "pitch_jitter": 0.05 },
+    // 감전 발동(2026-11-19) — 직접 합성한 소리(원작 아님, tools/make-own-sounds.ps1 → OwnAssets/sound, 출력 Assets/own/sound)
+    { "id": "snd_electrocute", "files": ["own/sound/electrocute.wav"], "category": "weapon_hit", "pitch_jitter": 0.05 },
     // 적 투사체: 화살(같은 이름이 sfx\items 에도 있지만 원작 활 소리는 misc — 기획 12.7 v0.5)
     { "id": "snd_bfire",    "files": ["d1/sound/sfx/misc/bfire.wav"],    "category": "monster" },
 

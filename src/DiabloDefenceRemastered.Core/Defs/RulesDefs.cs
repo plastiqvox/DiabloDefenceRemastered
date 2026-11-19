@@ -37,19 +37,18 @@ public sealed record RulesDef
 }
 
 /// <summary>
-/// <c>rules.rooms</c> (v0.7 → v0.8 WP1f, 설계서 6.10, 기획 2.5·10.8·11.4·15절 첫 값). 쓰는 곳: <see cref="Grace"/>·<see cref="CleanupLimit"/>·<see cref="EliteSpawnCap"/> = <c>RoomFlow</c>·감독,
+/// <c>rules.rooms</c> (v0.7 → v0.8 WP1f, 설계서 6.10, 기획 2.5·10.8·11.4·15절 첫 값). 쓰는 곳: <see cref="Grace"/>·<see cref="EliteSpawnCap"/> = <c>RoomFlow</c>·감독,
 /// <see cref="Gates"/>·<see cref="Exits"/> = <c>RunPlanner</c>, <see cref="AreaScale"/>·<see cref="Stairs"/> = <c>RunSession</c>, <see cref="RewardSpot"/>·<see cref="FallbackReward"/> = <c>RoomFlow</c>,
 /// <see cref="Transition"/>·<see cref="TransitionFloor"/> = <c>PlayScene</c>(앱 틱), <see cref="AutoplayDoorSkip"/> = <c>AutoplayPolicy</c>.
 /// v0.9: <see cref="Rewards"/>(문 보상 뽑기 — 회복 문 빠짐·보장·저체력 가중, 상인 조건·보장·배율) = <c>RoomFlow</c> 문 열기(<c>RewardDraw</c>).
 /// <see cref="Transition"/>·<see cref="TransitionFloor"/> 를 뺀 값을 바꾸면 같은 씨앗의 판이 바뀐다(WP4 가 바꾸고 <c>Scenario</c>·13.5-23 을 다시 돌림).
 /// v0.8: <c>remaining_marker</c>(남은 적 점은 정리 시작부터 모두)·<c>reward_anchor</c>·<c>chest_ring</c>(보상 자리 = 주인공 앞, 3.6)은 없앴다 — 남아 있으면 모르는 속성 오류.
+/// 2026-11-19: <c>cleanup_limit</c>(정리 안전장치 — 넘으면 남은 적을 무너뜨림)도 없앴다. 정리는 남은 적을 다 잡아야 끝난다(<c>RoomFlow.StepCleanup</c>).
 /// </summary>
 public sealed record RoomRulesDef
 {
     /// <summary>들어옴 단계 길이(초, 3). 그동안 생성 없음.</summary>
     public required float Grace { get; init; }
-    /// <summary>정리 안전장치(초, 25 — v0.8. v0.7 은 45) — 넘으면 남은 적을 무너뜨린다.</summary>
-    public required float CleanupLimit { get; init; }
     /// <summary>정예 방 생성이 멈추는 방 시계(2:30).</summary>
     public required ClockTime EliteSpawnCap { get; init; }
     /// <summary>방 이동 어두워짐 길이(초, 앱 틱 — 그림 값).</summary>

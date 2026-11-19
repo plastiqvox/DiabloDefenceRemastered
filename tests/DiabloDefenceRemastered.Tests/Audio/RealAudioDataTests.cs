@@ -60,7 +60,7 @@ public class RealAudioDataTests
         // 다른 묶음이 정의를 넣으면 사라질 오류(합친 뒤 실제 데이터 시험이 0 을 본다). 이 목록 = 다른 묶음에 넘길 ID
         string[] pending =
         [
-            "$.sound_bindings.effects.fx_bolt_hit", "$.sound_bindings.effects.fx_fire_explosion", "$.sound_bindings.effects.fx_meteor_explode", "$.sound_bindings.effects.fx_portal_red",
+            "$.sound_bindings.effects.fx_bolt_hit", "$.sound_bindings.effects.fx_electrocute", "$.sound_bindings.effects.fx_fire_explosion", "$.sound_bindings.effects.fx_meteor_explode", "$.sound_bindings.effects.fx_portal_red",
             "$.sound_bindings.enemies.skeleton_king",
             "$.sound_bindings.hero.sorcerer",
             "$.sound_bindings.music.stage_cathedral",

@@ -552,7 +552,6 @@ public static class TestDefs
     public static RoomRulesDef RoomRules(RewardDef fallback, MapDef reference) => new()
     {
         Grace = 3f,
-        CleanupLimit = 25f,
         EliteSpawnCap = new ClockTime(150f),
         Transition = 0.5f,
         TransitionFloor = 1.0f,

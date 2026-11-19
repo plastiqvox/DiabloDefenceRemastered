@@ -185,6 +185,8 @@ public class ShopRunCarryTests
                 case ChoiceKind.Chest: w.Progression!.OpenChest(); continue;
                 case ChoiceKind.Reward: w.Progression!.ChooseReward(0); continue;
             }
+            // 이 시험은 싸우지 않는다 — 정리 단계 남은 적은 바로 무너뜨림(2026-11-19 정리 시간 한도 없앰, 예전엔 25초 안전장치가 했다)
+            if (room.Phase == RoomPhase.Cleanup) w.CollapseEnemies();
             var cmd = PlayerCommand.None;
             if (room.Shop is { Open: true } shop)
             {

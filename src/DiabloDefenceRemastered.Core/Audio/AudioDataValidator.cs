@@ -75,7 +75,7 @@ public sealed class AudioDataValidator : IDataValidator
             if (s.Files.Count == 0) ctx.Add(SoundsFile, $"{at}.files", $"소리 '{s.Id}' 의 파일이 없다");
             for (var f = 0; f < s.Files.Count; f++)
                 if (!IsSoundPath(s.Files[f]))
-                    ctx.Add(SoundsFile, $"{at}.files[{f}]", $"소리 '{s.Id}' 파일 '{s.Files[f]}' 는 {SoundRoot}… 아래 소문자 .wav 여야 한다");
+                    ctx.Add(SoundsFile, $"{at}.files[{f}]", $"소리 '{s.Id}' 파일 '{s.Files[f]}' 는 {SoundRoot}·{D2SoundRoot}·{OwnSoundRoot}… 아래 소문자 .wav 여야 한다");
             if (categories is not null && !categories.Contains(s.Category))
                 ctx.Add(SoundsFile, $"{at}.category", $"소리 '{s.Id}' 의 분류 '{s.Category}' 가 rules.audio.categories 에 없다");
             if (s.Volume < 0f) ctx.Add(SoundsFile, $"{at}.volume", $"소리 '{s.Id}' 음량 {s.Volume} < 0");
@@ -90,7 +90,7 @@ public sealed class AudioDataValidator : IDataValidator
         for (var i = 0; i < defs.Music.Count; i++)
         {
             var m = defs.Music[i];
-            if (!IsSoundPath(m.File)) ctx.Add(SoundsFile, $"$.music[{i}].file", $"음악 '{m.Id}' 파일 '{m.File}' 는 {SoundRoot}… 아래 소문자 .wav 여야 한다");
+            if (!IsSoundPath(m.File)) ctx.Add(SoundsFile, $"$.music[{i}].file", $"음악 '{m.Id}' 파일 '{m.File}' 는 {SoundRoot}·{D2SoundRoot}·{OwnSoundRoot}… 아래 소문자 .wav 여야 한다");
             if (m.Fallback is { } f && !defs.Music.TryGet(f.Id, out _))
                 ctx.Add(SoundsFile, $"$.music[{i}].fallback", $"음악 '{m.Id}' 의 대체 곡 '{f.Id}' 가 없다");
         }
@@ -167,9 +167,16 @@ public sealed class AudioDataValidator : IDataValidator
     /// <summary>디아2 소리 자리(2026-11-18 — 가져오기 <c>d2</c> 명령 출력, d1 manifest 밖. 길이는 <c>d2/sound/index.json</c>).</summary>
     public const string D2SoundRoot = AssetFormat.D2SoundPrefix;
 
-    /// <summary>소리·음악 파일 이름 규칙: <c>d1/sound/</c>·<c>d2/sound/</c> 아래, 상대 경로 규칙(1.4), 소문자, <c>.wav</c>.</summary>
+    /// <summary>
+    /// 직접 만든 소리 자리(2026-11-19 — 원작 아님, 저장소 <c>OwnAssets/sound</c> 를 빌드가 출력 <c>Assets/own/sound</c> 로 복사, <c>tools/make-own-sounds.ps1</c> 가 합성).
+    /// 길이 색인이 없어 길이는 1틱으로 센다(d2 색인 없을 때와 같음).
+    /// </summary>
+    public const string OwnSoundRoot = "own/sound/";
+
+    /// <summary>소리·음악 파일 이름 규칙: <c>d1/sound/</c>·<c>d2/sound/</c>·<c>own/sound/</c> 아래, 상대 경로 규칙(1.4), 소문자, <c>.wav</c>.</summary>
     public static bool IsSoundPath(string path) =>
-        (path.StartsWith(SoundRoot, StringComparison.Ordinal) || path.StartsWith(D2SoundRoot, StringComparison.Ordinal)) && AssetFormat.IsValidRelativePath(path)
+        (path.StartsWith(SoundRoot, StringComparison.Ordinal) || path.StartsWith(D2SoundRoot, StringComparison.Ordinal) || path.StartsWith(OwnSoundRoot, StringComparison.Ordinal))
+        && AssetFormat.IsValidRelativePath(path)
         && path.EndsWith(".wav", StringComparison.Ordinal) && !path.Any(char.IsUpper);
 
     private static bool Unit(float v) => v is >= 0f and <= 1f;

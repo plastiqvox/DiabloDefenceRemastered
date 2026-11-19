@@ -2,7 +2,7 @@ namespace DiabloDefenceRemastered.Tests.Run;
 
 /// <summary>
 /// 10.1 <c>Run</c> 행(v0.8 WP1f #8·#9) — <c>RewardSpot.Find</c>/<c>Row</c>(3.6 "보상 자리"), <c>RoomFlow</c> 의 덤 보상·상자 줄·<c>DoorsOpened</c> 자리·<c>NextFloor</c>·
-/// <c>BossClockTicks</c>·<c>TimedEffectsRun</c>·<c>cleanup_limit</c>.
+/// <c>BossClockTicks</c>·<c>TimedEffectsRun</c>.
 /// </summary>
 public class RewardSpotTests
 {
@@ -215,20 +215,6 @@ public class RewardSpotTests
             Assert.Equal(runs, w.TimedEffectsRun);
         }
         Assert.True(new TestWorldBuilder().Build().World.TimedEffectsRun);   // 방 없는 월드는 늘 흐름
-    }
-
-    [Fact]
-    public void CleanupLimit_ReadFromRules()
-    {
-        var basic = TestDefs.Basic();
-        var defs = WithRooms(basic, basic.Rules.Rooms! with { CleanupLimit = 10f });
-        var t = new TestWorldBuilder().WithDefs(defs).WithRoom(RoomPhase.Cleanup, 3600).Build();
-        Assert.Equal(600, t.World.Room!.CleanupLimitTicks);
-        t.AddEnemy(new Vector2(300, 300));
-        t.Step(599);
-        Assert.Equal(RoomPhase.Cleanup, t.World.Room.Phase);
-        t.Step();
-        Assert.True(t.World.Room.Collapsed);
     }
 
     [Fact]

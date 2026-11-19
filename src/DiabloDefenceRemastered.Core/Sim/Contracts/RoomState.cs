@@ -45,7 +45,6 @@ public sealed class RoomState
         ClockTicks = Math.Max(0, start.StartClockTicks);
         _graceTicks = MathX.SecondsToTicks(rules.Grace, World.Dt);
         _eliteCapTicks = MathX.SecondsToTicks(rules.EliteSpawnCap.Seconds, World.Dt);
-        CleanupLimitTicks = MathX.SecondsToTicks(rules.CleanupLimit, World.Dt);
         var def = Plan.Def;
         SurviveTicks = def.Kind == RoomKind.Normal && def.To is { } to ? MathX.SecondsToTicks(to.Seconds - def.From.Seconds, World.Dt) : 0;
         _entryOpposite = GateZones.Opposite(Plan.Map, Plan.GateIn);
@@ -66,8 +65,6 @@ public sealed class RoomState
     public int ClockTicks { get; internal set; }
     /// <summary>일반 방 생존 길이(t 끝 − t 시작, 틱). 정예·보스 방은 0(처치까지).</summary>
     public int SurviveTicks { get; }
-    /// <summary>정리 안전장치 길이(틱, <c>rules.rooms.cleanup_limit</c>).</summary>
-    public int CleanupLimitTicks { get; }
 
     /// <summary>
     /// 난이도 분 t(3.1). t 시작 + 방 시계 — 일반·정예 방은 t 끝 − 1틱에서 멈춘다(정리 단계는 그 값. 구간 [from, to) 를 끝까지 쓰고 다음 방 구간은 안 씀 —
@@ -96,8 +93,6 @@ public sealed class RoomState
 
     /// <summary>정리 단계 길이(틱).</summary>
     public int CleanupTicks { get; internal set; }
-    /// <summary>정리 안전장치가 돌았음(남은 적을 무너뜨림).</summary>
-    public bool Collapsed { get; internal set; }
     /// <summary>정리가 끝나 보상 단계에 들어온 <c>World.Tick</c>(로그 <c>ROOM clear_tick</c>). 아직이면 −1.</summary>
     public int ClearTick { get; internal set; } = -1;
     /// <summary>
