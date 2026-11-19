@@ -136,6 +136,8 @@ public sealed class CombatSpawner(World world) : ICombatSpawner
     {
         if (owner is null || !world.Visibility.Enabled) return;
         if (owner.Def.Rank != DefRank.Normal && !sightGated) return;
+        // 죽을 때 터지는 반응(냉기 강화 서리 고리 등 on_death)은 주인공이 잡아서 생긴 것이라 어둠 속 저격으로 세지 않는다(2026-11-20 — 시야 밖에서 잡힌 우두머리 구울의 8발)
+        if (owner.Dead) return;
         if (!world.Visibility.IsClearlyVisible(owner.Pos, owner.BodyTop)) world.Fairness.UnseenShots++;
     }
 }

@@ -51,7 +51,7 @@ public sealed class LoaderFixture
             """);
         Files["rules/rooms.json"] = Obj("""
             { "rules": { "rooms": {
-                "grace": 2, "elite_spawn_cap": "02:30", "transition": 0.6, "transition_floor": 1.2,
+                "grace": 2, "spawn_taper": 0, "elite_spawn_cap": "02:30", "transition": 0.6, "transition_floor": 1.2,
                 "gates": { "entry": ["gate_nw", "gate_ne", "gate_se", "gate_sw"], "boss_entry": "gate_se", "exits": ["gate_nw", "gate_ne"], "single_exit": "gate_ne" },
                 "exits": { "three_chance": 0.25 },
                 "area_scale": { "reference": "cathedral_arena", "min": 0.5, "max": 1.0 },

@@ -151,11 +151,14 @@ public sealed record KiteParams
 /// <summary>
 /// 거리 유지(6.6 v0.5.1 띠 당기기): L = 그 방향으로 또렷이 보이는 가장 먼 거리, 최대' = min(최대, L − 10), 최소' = min(최소, 최대' − 40).
 /// ① 또렷이 보이지 않거나 거리 > 최대' → 다가감 ② 거리 &lt; 최소' → 물러남(0.5s 못 움직이면 멈춤) ③ 그 밖 → 멈춤(쏘기는 능력 부품).
+/// ②인데 안 보이면(벽 뒤) <see cref="BlindHoldSeconds"/> 멈췄다가 보일 때까지 다가가고, 되찾으면 <see cref="RegainHoldSeconds"/> 버틴다(2026-11-20).
 /// 상태가 바뀔 때마다 <c>Fairness.KiteSwitches</c> + 1. 슬롯 <c>Counter</c> = 지난 상태 + 1(0 = 처음).
 /// </summary>
 public sealed class Kite(KiteParams p) : IPositioningPart
 {
-    public const int Seek = 1, Away = 2, Hold = 3;
+    public const int Seek = 1, Away = 2, Hold = 3, Blind = 4, Regain = 5;
+    /// <summary>띠 최소 안쪽인데 안 보일 때 멈추는 시간(초), 그 뒤 다가가 시야를 되찾으면 물러나지 않고 버티는 시간(초) — 2026-11-20.</summary>
+    public const float BlindHoldSeconds = 1.5f, RegainHoldSeconds = 2f;
     /// <summary>물러날 수 없다고 보는 막힘 시간(초, 기획 8.3).</summary>
     public const float BlockedSeconds = 0.5f;
     /// <summary>띠 경계 되돌이 여유(px).</summary>
@@ -179,19 +182,30 @@ public sealed class Kite(KiteParams p) : IPositioningPart
         // 주인공이 적보다 빨리 멀어질 때 띠 경계에서 매 틱 다가감·멈춤을 오가지 않게(띠 폭 ≥ 40 이라 가운데에 닿는다)
         var seekTo = slot.Counter == Seek ? maxP - Hysteresis : maxP;
         var awayTo = slot.Counter == Away ? minP + Hysteresis : minP;
-        // 띠 최소 안쪽인데 또렷이 보이지 않으면(벽 모서리 뒤) 멈춘다: ①(안 보이면 다가감)을 먼저 따르면 1px 다가가 보이게 됨 → ② 물러남 → 1px 물러나 안 보임 → 다가감을
-        // 매 틱 되풀이했다(씨앗 7 의 작은 방 — kite_switches 3921 > kite 적 초 2577). 너무 가까우니 다가가지 않고, 안 보이니 쏘지도 않는다.
+        // 띠 최소 안쪽인데 또렷이 보이지 않으면(벽 모서리 뒤): ①(안 보이면 다가감)을 바로 따르면 1px 다가가 보이게 됨 → ② 물러남 → 1px 물러나 안 보임 → 다가감을
+        // 매 틱 되풀이했다(씨앗 7 의 작은 방 — kite_switches 3921 > kite 적 초 2577). 그래서 멈추게 했는데, 멈춘 채로 끝나지 않았다(2026-11-20 씨앗 4 의 7번 정예 방 —
+        // 블랙애시가 창살 벽 너머 200px 에서 영원히 서 있고 자동 조작 주인공은 회피 반경 200 에서 떨었다. 중간 보스가 안 죽으니 방이 끝나지 않음).
+        // 지금: 안 보인 채 BlindHoldSeconds 멈춘 뒤 보일 때까지 다가가고(Regain), 보이면 RegainHoldSeconds 동안 물러나지 않고 버틴다(쏘기는 능력 부품) — 떨림 대신 몇 초 주기.
+        // 슬롯 Cooldown = 이 두 버팀 시간(EnemyThinkSystem 이 매 틱 줄인다).
         var seen = ctx.SeenClearly;
         int state;
-        if (d < awayTo && slot.Timer <= 0f) state = seen ? Away : Hold;
+        if (slot.Counter == Regain) state = seen ? Hold : Regain;
+        else if (d < awayTo && slot.Timer <= 0f)
+        {
+            if (seen) state = slot.Counter == Hold && slot.Cooldown > 0f ? Hold : Away;
+            else if (slot.Counter != Blind) state = Blind;
+            else state = slot.Cooldown > 0f ? Blind : Regain;
+        }
         else if (!seen || d > seekTo) state = Seek;
         else state = Hold;
+        if (state == Blind && slot.Counter != Blind) slot.Cooldown = BlindHoldSeconds;
+        if (state == Hold && slot.Counter == Regain) slot.Cooldown = RegainHoldSeconds;
 
         if (slot.Counter != 0 && slot.Counter != state) w.Fairness.KiteSwitches++;
         slot.Counter = state;
         intent = state switch
         {
-            Seek => MoveIntent.SeekHero(),
+            Seek or Regain => MoveIntent.SeekHero(),
             Away => MoveIntent.Away(ctx.HeroPos),
             _ => MoveIntent.Hold,
         };

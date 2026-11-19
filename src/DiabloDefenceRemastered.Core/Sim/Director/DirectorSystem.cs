@@ -137,13 +137,26 @@ public sealed class DirectorSystem : ISimSystem
         return hit;
     }
 
+    /// <summary>
+    /// 생성 간격 배율(0..1): 일반 방 생존이 끝나기 <c>rules.rooms.spawn_taper</c> 초 전부터 남은 시간 비율(끝에 0), 그 밖은 1.
+    /// 2026-11-19 — 정리 시간 한도를 없앤 뒤 초반(광역기 없음)에 남은 적을 하나씩 잡느라 정리가 늘어졌다.
+    /// </summary>
+    public static float Taper(World world)
+    {
+        if (world.Room is not { SurviveTicks: > 0 } room || world.Defs.Rules.Rooms is not { SpawnTaper: > 0f } r) return 1f;
+        var window = MathX.SecondsToTicks(r.SpawnTaper, World.Dt);
+        return Math.Clamp((room.SurviveTicks - room.ClockTicks) / (float)window, 0f, 1f);
+    }
+
     private static void Intervals(World world, DirectorState st)
     {
         if (CurrentInterval(world) is not { } interval || interval.Weights.Count == 0) return;
         var rules = world.Defs.Rules.Spawn ?? new SpawnRulesDef();
-        var maxAlive = world.Room is { } room ? (int)MathF.Round(interval.MaxAlive * room.AreaScale) : interval.MaxAlive;
+        var taper = Taper(world);
+        if (taper <= 0f) return;
+        var maxAlive = world.Room is { } room ? (int)MathF.Round(interval.MaxAlive * room.AreaScale * taper) : interval.MaxAlive;
         var alive = SpawnGate.Alive(world);
-        st.Accumulator += interval.PerSecond * World.Dt;
+        st.Accumulator += interval.PerSecond * taper * World.Dt;
         if (alive >= maxAlive)
         {
             st.Accumulator = MathF.Min(st.Accumulator, rules.AccumulatorHold > 0f ? rules.AccumulatorHold : 3f);

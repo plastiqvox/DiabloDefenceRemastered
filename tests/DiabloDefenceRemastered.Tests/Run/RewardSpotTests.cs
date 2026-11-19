@@ -255,6 +255,28 @@ public class RewardSpotTests
         return list;
     }
 
+    /// <summary>생성 줄임(2026-11-19 <c>spawn_taper</c>): 일반 방 생존 끝 20초 전부터 배율이 남은 비율로 줄어 끝에 0, 정예 방(생존 길이 0)은 늘 1.</summary>
+    [Fact]
+    public void SpawnTaper_NormalRoomEndRampsToZero_EliteUntouched()
+    {
+        var basic = TestDefs.Basic();
+        var defs = WithRooms(basic, basic.Rules.Rooms! with { SpawnTaper = 20f });
+        var normal = new TestWorldBuilder().WithDefs(defs).WithRoom(RoomPhase.Survive, 0).Build().World;
+        var survive = normal.Room!.SurviveTicks;
+        Assert.True(survive > 20 * 60);
+        Assert.Equal(1f, Core.Sim.Director.DirectorSystem.Taper(normal));
+        normal.Room.ClockTicks = survive - 20 * 60;
+        Assert.Equal(1f, Core.Sim.Director.DirectorSystem.Taper(normal));
+        normal.Room.ClockTicks = survive - 10 * 60;
+        Assert.Equal(0.5f, Core.Sim.Director.DirectorSystem.Taper(normal), 3);
+        normal.Room.ClockTicks = survive;
+        Assert.Equal(0f, Core.Sim.Director.DirectorSystem.Taper(normal));
+
+        var elite = new TestWorldBuilder().WithDefs(defs)
+            .WithRoom(RoomPhase.Survive, 30 * 60, TestDefs.Room(RoomKind.Elite, 300f, 360f, 5), TestDefs.Room(RoomKind.Normal, 360f, 420f, 6)).Build().World;
+        Assert.Equal(1f, Core.Sim.Director.DirectorSystem.Taper(elite));
+    }
+
     private sealed class Hook(Action<World> act) : ISimSystem
     {
         public void Tick(World world) => act(world);

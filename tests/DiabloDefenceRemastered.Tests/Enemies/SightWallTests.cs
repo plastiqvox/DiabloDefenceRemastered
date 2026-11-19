@@ -64,17 +64,20 @@ public sealed class SightWallTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void Archer_too_close_behind_sight_only_row_holds_instead_of_jittering()
+    public void Archer_too_close_behind_sight_only_row_waits_then_regains_sight_without_jittering()
     {
         // 띠 최소(150)보다 가까운 벽 뒤(143px): 안 보이니 다가가면 L 줄을 지나 보이게 되고 → 너무 가까워 물러나고 → 다시 안 보임을 매 틱 되풀이했다
-        // (액트 1 씨앗 7 의 작은 방 — kite_switches 3921 > kite 적 초 2577). 지금은 벽 뒤에서 멈춘다.
+        // (액트 1 씨앗 7 의 작은 방 — kite_switches 3921 > kite 적 초 2577). 그 뒤 벽 뒤에서 멈추게 했더니 영원히 서 있었다(2026-11-20 씨앗 4 의 블랙애시 — 방이 안 끝남).
+        // 지금: 1.5초 멈춘 뒤 다가가 보이면 2초 버티며 쏜다 — 매 틱 떨지 않고(전환 수가 몇 초 주기), 벽 뒤에 숨어 끝나지 않는 일도 없다.
         var t = World(Defs([Archer], megaTiles: Mega, sight: TestDefs.Sight, heroLight: 420f, place: [LRow]));
         t.PlaceHero(t.CellCenter(20, 19));
         var e = Spawn(t, Archer.Id, t.CellCenter(20, 15), source: SpawnSource.Escort);
         Assert.True(Vector2.Distance(e.Pos, t.Hero.Pos) < 150f);
-        t.Step(300);
+        t.Step(80);
+        Assert.Empty(Spawner(t).Projectiles);                                            // 처음 1.5초는 벽 뒤에서 기다림
+        t.Step(220);
         output.WriteLine($"kite_switches={t.World.Fairness.KiteSwitches} shots={Spawner(t).Projectiles.Count} cell={t.World.Arena!.Iso.CellOf(e.Pos)}");
-        Assert.True(t.World.Fairness.KiteSwitches <= 2, $"kite 전환 {t.World.Fairness.KiteSwitches} > 2 — 벽 뒤에서 떨었다");
-        Assert.Empty(Spawner(t).Projectiles);
+        Assert.True(t.World.Fairness.KiteSwitches <= 8, $"kite 전환 {t.World.Fairness.KiteSwitches} > 8 — 벽 뒤에서 떨었다");
+        Assert.NotEmpty(Spawner(t).Projectiles);                                         // 시야를 되찾아 쏨
     }
 }

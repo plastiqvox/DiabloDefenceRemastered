@@ -552,6 +552,7 @@ public static class TestDefs
     public static RoomRulesDef RoomRules(RewardDef fallback, MapDef reference) => new()
     {
         Grace = 3f,
+        SpawnTaper = 0f,   // 생성 줄임은 실제 데이터 시험이 본다 — 기존 감독 시험의 시각을 바꾸지 않게 0
         EliteSpawnCap = new ClockTime(150f),
         Transition = 0.5f,
         TransitionFloor = 1.0f,

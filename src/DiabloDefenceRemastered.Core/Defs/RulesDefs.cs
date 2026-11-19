@@ -49,6 +49,11 @@ public sealed record RoomRulesDef
 {
     /// <summary>들어옴 단계 길이(초, 3). 그동안 생성 없음.</summary>
     public required float Grace { get; init; }
+    /// <summary>
+    /// 일반 방 생성 줄임(초, 20 — 2026-11-19 사용자 "정리가 늘어진다 — 초반엔 광역기 없이 잡아야 해서"): 생존이 끝나기 이 초 전부터 생성 간격의
+    /// 초당 수·동시 최대를 남은 시간 비율로 줄여 끝에 0 — 정리 단계에 남는 적을 줄인다. 방 이벤트·정예 무리는 그대로. 0 이면 줄이지 않음(<c>DirectorSystem.Taper</c>).
+    /// </summary>
+    public required float SpawnTaper { get; init; }
     /// <summary>정예 방 생성이 멈추는 방 시계(2:30).</summary>
     public required ClockTime EliteSpawnCap { get; init; }
     /// <summary>방 이동 어두워짐 길이(초, 앱 틱 — 그림 값).</summary>
