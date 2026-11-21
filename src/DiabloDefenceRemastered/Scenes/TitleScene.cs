@@ -64,7 +64,7 @@ public sealed class TitleScene(GameFlow flow) : IScene
         {
             if (_saved is { } s) Add(Item.Continue, $"이어 하기 ({ActName(s.NextActId)})");
             Add(Item.NewGame, "새 게임");
-            if (flow.App.Defs.Rules.Meta is not null) Add(Item.Meta, "성장");   // 영구 성장(2026-11-15 — 마을 허브 전까지 임시 화면)
+            if (flow.App.Defs.Rules.Meta is not null) Add(Item.Meta, "마을");   // 영구 성장 — 메뉴형 마을(2026-11-20 육성 2단계, 그 전 임시 화면 성장)
             Add(Item.Settings, "설정");
             Add(Item.Quit, "종료");
         }
@@ -119,7 +119,7 @@ public sealed class TitleScene(GameFlow flow) : IScene
                 BuildMenu();
                 break;
             case Item.Meta:
-                _stack?.Push(new MetaOverlay(flow));
+                _stack?.Push(new TownOverlay(flow));
                 break;
             case Item.Settings:
                 _stack?.Push(new SettingsOverlay(flow));

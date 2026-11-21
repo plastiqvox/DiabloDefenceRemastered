@@ -21,7 +21,7 @@ namespace DiabloDefenceRemastered.Scenes;
 /// <item>페핀 — 주머니 다 올림·칸 가득.</item>
 /// <item>일시정지 빌드·장비 목록, 순간이동 1/2 "못 함"(칸 테 붉음 — 보스 묶음 B).</item>
 /// <item>결과 화면(<c>얻은 금화 · 쓴 금화</c>·장비 여섯 칸).</item>
-/// <item>영구 성장 화면(2026-11-15 — 마을 전 임시).</item>
+/// <item>마을(영구 성장 — 2026-11-20 메뉴형 마을).</item>
 /// </list>
 /// 쪽이 바뀔 때 <c>PREVIEW ui page=&lt;k&gt; …</c> 로그 한 줄.
 /// </summary>
@@ -37,8 +37,8 @@ public sealed class UiPreviewScene(AppServices app) : IScene
     private ShopState? _shop;
     private MerchantDef? _merchant;
     private ResultScene? _result;
-    /// <summary>11쪽 영구 성장 화면(2026-11-15 — 저장이 메모리면 재화 0·단계 0).</summary>
-    private MetaOverlay? _meta;
+    /// <summary>11쪽 마을(영구 성장 — 2026-11-20 메뉴형 마을, 저장이 메모리면 재화 0·단계 0).</summary>
+    private TownOverlay? _meta;
     private SceneStack? _stack;
     private int _page = -1;
     private long _now;
@@ -175,7 +175,7 @@ public sealed class UiPreviewScene(AppServices app) : IScene
                 OpenShop("healer", act: 2, room: 5, seed: 1);
                 break;
             case 10:
-                _meta = new MetaOverlay(_flow);
+                _meta = new TownOverlay(_flow);
                 if (_stack is not null) _meta.Enter(_stack);
                 break;
             case 8:

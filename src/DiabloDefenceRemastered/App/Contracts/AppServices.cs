@@ -71,6 +71,8 @@ public interface ISaveService
     void AddMetaShards(int amount);
     /// <summary>해금 단계·남은 재화를 바꾼다(사기).</summary>
     void SetMeta(IReadOnlyDictionary<string, int> ranks, int shards);
+    /// <summary>액트를 이긴 판 수(save.json <c>act_clears</c> — 2026-11-20 마을 계층 열림). 기본 구현 = 0(시험용 가짜 저장).</summary>
+    int ActClears(string actId) => 0;
     /// <summary>
     /// 판 끝 영구 재화(2026-11-18 — save.json <c>meta_shards</c>·<c>act_clears</c> 를 한 번에): 판에 모은 파편 + 이긴 판이면(<paramref name="clearedActId"/>) 클리어 수 +1·클리어 덩이.
     /// 기본 구현 = 파편만 더하고 클리어는 세지 않음(시험용 가짜 저장).
@@ -218,7 +220,7 @@ public sealed record AppOptions
     public AutoplayVisit AutoplayVisit { get; init; }
     /// <summary>--preview 대상(sprites / enemies / effects / tiles / blend / fog).</summary>
     public string? Preview { get; init; }
-    /// <summary>--meta none|half|max(2026-11-15 밸런스 측정) — 영구 해금 단계를 저장 대신 이 묶음으로.</summary>
+    /// <summary>--meta none|t1half|t1|t2|half|max(2026-11-15 밸런스 측정, 2026-11-20 계층 묶음) — 영구 해금 단계를 저장 대신 이 묶음으로(MetaProgress.Preset).</summary>
     public string? MetaPreset { get; init; }
     /// <summary>--exit-on-result: 결과 화면에서 RESULT 를 쓴 뒤 바로 끝낸다(밸런스 측정 — 2026-11-16, 그 전엔 읽기만 하고 쓰지 않아 다음 판을 계속 돌았다).</summary>
     public bool ExitOnResult { get; init; }

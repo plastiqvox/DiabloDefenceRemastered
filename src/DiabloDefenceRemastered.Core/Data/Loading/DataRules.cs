@@ -471,6 +471,32 @@ internal static class DataRules
             }
             if (defs.Rules.LevelUp is { Temper: { } temper } lu && !lu.Fillers.Any(f => f.Id == temper))
                 RuleErr("level_up", ".temper", $"temper '{temper}' 가 fillers 에 없다{IdSuggest.Hint(temper, lu.Fillers.Select(f => f.Id))}(13.5-23 ④)");
+            if (defs.Rules.Meta is { } meta) Meta(meta);
+        }
+
+        /// <summary>영구 성장(2026-11-20 육성 2단계): 해금 ID 겹침, NPC·선행·시작 카드가 있는 것을 가리키나, 계층에 조건이 있나, 비용이 양수인가.</summary>
+        private void Meta(MetaRulesDef meta)
+        {
+            var npcs = meta.Npcs.Select(n => n.Id).ToHashSet(StringComparer.Ordinal);
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            var cards = (defs.Rules.LevelUp?.StatCards ?? []).Select(c => c.Id).ToList();
+            for (var i = 0; i < meta.Upgrades.Count; i++)
+            {
+                var u = meta.Upgrades[i];
+                var at = $".upgrades[{i}]";
+                if (!ids.Add(u.Id)) RuleErr("meta", at + ".id", $"해금 ID '{u.Id}' 가 겹친다");
+                if (u.Costs.Count == 0 || u.Costs.Any(c => c <= 0)) RuleErr("meta", at + ".costs", $"해금 '{u.Id}' 의 비용은 하나 이상, 모두 양수다");
+                if (u.Npc is { } npc && !npcs.Contains(npc)) RuleErr("meta", at + ".npc", $"해금 '{u.Id}' 의 NPC '{npc}' 가 npcs 에 없다{IdSuggest.Hint(npc, npcs)}");
+                if (u.Tier > 1 && !meta.Tiers.Any(t => t.Tier == u.Tier)) RuleErr("meta", at + ".tier", $"해금 '{u.Id}' 의 계층 {u.Tier} 에 열림 조건(tiers)이 없다");
+                if (u.Requires is { } req && !meta.Upgrades.Any(x => x.Id == req)) RuleErr("meta", at + ".requires", $"해금 '{u.Id}' 의 선행 '{req}' 가 없다");
+                foreach (var (card, n) in u.StartCards)
+                {
+                    if (!cards.Contains(card)) RuleErr("meta", at + ".start_cards", $"해금 '{u.Id}' 의 시작 카드 '{card}' 가 level_up.stat_cards 에 없다{IdSuggest.Hint(card, cards)}");
+                    if (n <= 0) RuleErr("meta", at + ".start_cards", $"해금 '{u.Id}' 의 시작 카드 '{card}' 장 수 {n} 은 양수다");
+                }
+            }
+            foreach (var t in meta.Tiers)
+                if (defs.Stages.All.All(s => s.Id != t.Clear)) RuleErr("meta", ".tiers", $"계층 {t.Tier} 의 조건 액트 '{t.Clear}' 가 stages 에 없다");
         }
 
         /// <summary>

@@ -2,12 +2,18 @@ namespace DiabloDefenceRemastered.Core.Defs;
 
 /// <summary>
 /// 영구 성장(2026-11-15 사용자 결정 "로그라이트 요소 — 영구 재화로 하데스처럼 계속 죽어가면서 성장해서 끝까지 깨는 걸로", 재화는 "방 보상 선택지로",
-/// 쓰는 곳은 "마을(트리스트럼) 허브" — M2 전까지는 타이틀의 임시 화면, 강화는 "하데스처럼 여러 가지 선택지를 해금"). 파일 <c>rules/meta.json</c>.
+/// 쓰는 곳은 "마을(트리스트럼) 허브", 강화는 "하데스처럼 여러 가지 선택지를 해금"). 파일 <c>rules/meta.json</c>.
 /// 해금 단계는 저장 파일(<c>save.json meta_ranks</c>)에 있고 판 시작 때 <c>RunOptions.MetaRanks</c> 로 들어온다.
+/// 2026-11-20 육성 2단계(사용자 결정 "마을이랑 영구 재화가 끝나야 밸런스 가능", "메뉴형 마을 먼저", "계획대로"): 해금을 마을 NPC 다섯(<see cref="Npcs"/>)에게 묶고
+/// 계층 둘(<see cref="Tiers"/> — 2계층은 해골왕 첫 클리어 뒤)로 나눈다. 능력치 해금은 레벨업 능력치 카드를 판 시작에 받는 꼴(<see cref="MetaUpgradeDef.StartCards"/>).
 /// </summary>
 public sealed record MetaRulesDef
 {
     public MetaCurrencyDef Currency { get; init; } = new();
+    /// <summary>마을 NPC(화면 탭 순서). 해금의 <see cref="MetaUpgradeDef.Npc"/> 가 가리킨다.</summary>
+    public IReadOnlyList<MetaNpcDef> Npcs { get; init; } = [];
+    /// <summary>1 보다 높은 계층이 열리는 조건. 없는 계층(1 포함)은 늘 열림.</summary>
+    public IReadOnlyList<MetaTierDef> Tiers { get; init; } = [];
     public IReadOnlyList<MetaUpgradeDef> Upgrades { get; init; } = [];
 }
 
@@ -17,23 +23,51 @@ public sealed record MetaCurrencyDef
     public IconDef? Icon { get; init; }
 }
 
+/// <summary>마을 NPC 하나(메뉴형 마을의 탭 — 걷는 마을이 생기면 같은 데이터를 그 자리 NPC 에 붙인다). <see cref="Empty"/> = 해금이 아직 없을 때 하는 말.</summary>
+public sealed record MetaNpcDef
+{
+    public required string Id { get; init; }
+    public string Name { get; init; } = "";
+    /// <summary>한 줄 역할(예: "치유사 — 생존").</summary>
+    public string Role { get; init; } = "";
+    public string Greeting { get; init; } = "";
+    public string Empty { get; init; } = "";
+    public IconDef? Icon { get; init; }
+}
+
+/// <summary>계층 열림 조건: 액트(스테이지 정의 ID) <see cref="Clear"/> 를 한 번 이상 이김(저장 <c>act_clears</c>). <see cref="Label"/> = 잠겼을 때 보이는 말.</summary>
+public sealed record MetaTierDef
+{
+    public int Tier { get; init; }
+    public required string Clear { get; init; }
+    public string Label { get; init; } = "";
+}
+
 /// <summary>
 /// 해금 하나. 단계 수 = <see cref="Costs"/> 길이(단계마다 비용). 효과는 단계 × 값으로 판 시작 때 적용한다(<c>MetaProgress.ApplyStart</c>):
-/// 능력치(짐 <c>Mods</c> — 판 끝까지), 시작 물약, 재추첨, 죽음 거부. <see cref="Unlocks"/> 는 1단계부터 그 무기·패시브(<c>meta_locked</c>)를 보상 후보에 넣는다.
-/// <see cref="Requires"/> 가 있으면 그 해금이 1단계 이상이어야 살 수 있다.
+/// 시작 카드(레벨업 능력치 카드의 능력치를 장 수만큼 — 짐 <c>Mods</c>, 판 끝까지), 능력치, 시작 물약, 재추첨, 죽음 거부.
+/// <see cref="Unlocks"/> 는 1단계부터 그 무기·패시브(<c>meta_locked</c>)를 보상 후보에 넣는다. <see cref="UpgradeCards"/> 는 강화 창 카드 수(단계마다 +n).
+/// <see cref="Requires"/> 가 있으면 그 해금이 1단계 이상이어야 살 수 있다. <see cref="Tier"/> 가 열리지 않았으면 살 수 없다.
 /// </summary>
 public sealed record MetaUpgradeDef
 {
     public required string Id { get; init; }
     public string Name { get; init; } = "";
     public string Desc { get; init; } = "";
-    /// <summary>묶음(화면 정렬·마을 NPC 배정 — stats·start·defiance·unlock).</summary>
+    /// <summary>묶음(stats·start·defiance·unlock — 옛 화면 정렬, 2단계부터는 <see cref="Npc"/> 가 묶음).</summary>
     public string Category { get; init; } = "";
+    /// <summary>맡은 마을 NPC(<see cref="MetaRulesDef.Npcs"/> ID). 없으면 마을 화면의 첫 NPC.</summary>
+    public string? Npc { get; init; }
+    /// <summary>계층(1 = 처음부터, 2 = <see cref="MetaRulesDef.Tiers"/> 조건 뒤).</summary>
+    public int Tier { get; init; } = 1;
     public IReadOnlyList<int> Costs { get; init; } = [];
+    /// <summary>단계마다 받는 시작 카드(<c>rules.level_up.stat_cards</c> ID → 장 수).</summary>
+    public IReadOnlyDictionary<string, int> StartCards { get; init; } = new Dictionary<string, int>();
     public IReadOnlyDictionary<StatKey, float> Stats { get; init; } = new Dictionary<StatKey, float>();
     public int Potions { get; init; }
     public int Rerolls { get; init; }
     public int DeathDefiance { get; init; }
+    public int UpgradeCards { get; init; }
     public IReadOnlyList<string> Unlocks { get; init; } = [];
     public string? Requires { get; init; }
     public IconDef? Icon { get; init; }

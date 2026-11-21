@@ -1,41 +1,75 @@
 // 영구 성장 (2026-11-15 사용자 결정 "로그라이트 요소 — 영구 재화로 하데스처럼 계속 죽어가면서 성장해서 끝까지 깨는 걸로",
-// 재화는 "방 보상 선택지로"(rewards.json reward_shards), 강화는 "하데스처럼 여러 가지 선택지를 해금"). 쓰는 곳은 마을(트리스트럼) 허브 — 그 전까지 타이틀의 임시 '성장' 화면.
+// 재화는 "방 보상 선택지로"(rewards.json reward_shards), 강화는 "하데스처럼 여러 가지 선택지를 해금"). 쓰는 곳은 마을(트리스트럼).
+// 2026-11-20 육성 2단계(사용자 결정 "마을이랑 영구 재화가 끝나야 밸런스 가능", "메뉴형 마을 먼저", "계획대로" — docs/reviews/progression-review.md 3.1):
+//   해금을 마을 NPC 다섯에게 묶고(npc), 계층 둘(tier — 2 는 해골왕 첫 클리어 뒤). 능력치 해금은 "시작 카드"(레벨업 능력치 카드를 판 시작에 받음, start_cards).
+//   비용은 임시 — 밸런스 때 맞춘다. 기존 해금 ID 는 그대로(저장된 단계가 이어짐, 새 최대를 넘는 단계는 최대로 — 환불 없음).
 // 단계 수 = costs 길이. 효과는 단계 × 값으로 새 판의 첫 방에 한 번(능력치는 판 끝까지). unlocks 는 1단계부터 그 무기·패시브(meta_locked)를 보상 후보에 넣는다.
-// category: stats(능력치)·start(시작 이점)·defiance(죽음 거부)·unlock(해금) — 마을이 생기면 NPC 배정에 쓴다.
 {
   "rules": {
     "meta": {
       "currency": { "name": "영혼의 파편", "icon": { "sprite": "IncMana", "tint": [200, 160, 255] } },
+      "npcs": [
+        { "id": "pepin", "name": "페핀", "role": "치유사 — 생존", "greeting": "살아 돌아왔군. 몸부터 챙기게.", "icon": { "sprite": "IncHealth" } },
+        { "id": "adria", "name": "아드리아", "role": "마녀 — 마력", "greeting": "파편에서 힘이 느껴지는군.", "icon": { "sprite": "IncMana" } },
+        { "id": "cain", "name": "케인", "role": "현자 — 지식", "greeting": "잠시 내 이야기를 들어 보게.", "icon": { "sprite": "MagicMissileICon", "tint": [190, 210, 255] } },
+        { "id": "griswold", "name": "그리스월드", "role": "대장장이 — 장비", "greeting": "무엇이 필요한가?",
+          "empty": "물건이 들어오면 상인 물건을 늘려 주겠네(아이템 단계).", "icon": { "sprite": "IncHealth", "tint": [190, 190, 190] } },
+        { "id": "ogden", "name": "오그던", "role": "여관 주인 — 여정", "greeting": "해 떨어지기 전에 쉬어 가게.",
+          "empty": "지하묘지 길이 열리면 지름길 채비를 도와주지(액트 2).", "icon": { "sprite": "FieldRunner", "tint": [230, 200, 150] } }
+      ],
+      "tiers": [
+        { "tier": 2, "clear": "stage_cathedral", "label": "해골왕을 한 번 쓰러뜨리면 열린다" }
+      ],
       "upgrades": [
-        { "id": "meta_vitality", "name": "강철 육체", "desc": "최대 체력 +10", "category": "stats",
-          "costs": [15, 30, 50, 80, 120], "stats": { "max_hp": 10 }, "icon": { "sprite": "IncHealth" } },
-        { "id": "meta_power", "name": "마력 연마", "desc": "피해 +5%", "category": "stats",
-          "costs": [20, 40, 70, 110, 160], "stats": { "damage_pct": 0.05 }, "icon": { "sprite": "MagicMissileICon", "tint": [255, 140, 110] } },
-        { "id": "meta_swift", "name": "바람걸음", "desc": "이동 +3%", "category": "stats",
-          "costs": [15, 35, 60], "stats": { "move_pct": 0.03 }, "icon": { "sprite": "FieldRunner" } },
-        { "id": "meta_potions", "name": "물약 주머니", "desc": "시작 체력 물약 +1", "category": "start",
+        // 페핀(생존)
+        { "id": "meta_vitality", "name": "시작 활력", "desc": "판 시작에 활력 카드 1장(최대 체력 +15·회복 +0.4)", "npc": "pepin", "category": "stats",
+          "costs": [20, 40, 70], "start_cards": { "stat_vitality": 1 }, "icon": { "sprite": "IncHealth" } },
+        { "id": "meta_potions", "name": "물약 주머니", "desc": "시작 체력 물약 +1", "npc": "pepin", "category": "start",
           "costs": [20, 50], "potions": 1, "icon": { "sprite": "IncHealth", "tint": [255, 120, 120] } },
-        { "id": "meta_rerolls", "name": "운명 다시 쓰기", "desc": "재추첨 +1", "category": "start",
-          "costs": [25, 50, 90], "rerolls": 1, "icon": { "sprite": "IncMana", "tint": [190, 210, 255] } },
-        { "id": "meta_defiance", "name": "죽음 거부", "desc": "죽어도 체력 50% 로 되살아남(단계마다 한 번)", "category": "defiance",
-          "costs": [60, 150], "death_defiance": 1, "icon": { "sprite": "IncHealth", "tint": [255, 230, 150] } },
-        { "id": "meta_unlock_orbit", "name": "비전 구체 해금", "desc": "보상 후보에 '비전 구체'가 나옴", "category": "unlock",
+        { "id": "meta_defiance", "name": "죽음 거부", "desc": "죽어도 체력 50% 로 한 번 되살아남", "npc": "pepin", "category": "defiance",
+          "costs": [80], "death_defiance": 1, "icon": { "sprite": "IncHealth", "tint": [255, 230, 150] } },
+        { "id": "meta_fortitude", "name": "시작 강인", "desc": "판 시작에 강인 카드 1장(방어 +2)", "npc": "pepin", "tier": 2, "category": "stats",
+          "costs": [60, 100], "start_cards": { "stat_fortitude": 1 }, "icon": { "sprite": "IncHealth", "tint": [190, 190, 190] } },
+        { "id": "meta_vitality_2", "name": "시작 활력 Ⅱ", "desc": "판 시작에 활력 카드 1장 더", "npc": "pepin", "tier": 2, "category": "stats",
+          "costs": [100, 150], "start_cards": { "stat_vitality": 1 }, "icon": { "sprite": "IncHealth" } },
+        { "id": "meta_defiance_2", "name": "죽음 거부 Ⅱ", "desc": "되살아남 한 번 더", "npc": "pepin", "tier": 2, "category": "defiance",
+          "costs": [200], "death_defiance": 1, "icon": { "sprite": "IncHealth", "tint": [255, 230, 150] } },
+
+        // 아드리아(마력) — 바람걸음(이동 +3%)은 시작 기민 카드로(이동 출처를 지우지 않음)
+        { "id": "meta_power", "name": "시작 힘", "desc": "판 시작에 힘 카드 1장(피해 +8%)", "npc": "adria", "category": "stats",
+          "costs": [25, 50, 80], "start_cards": { "stat_strength": 1 }, "icon": { "sprite": "MagicMissileICon", "tint": [255, 140, 110] } },
+        { "id": "meta_mana", "name": "시작 마력", "desc": "판 시작에 마력 카드 1장(최대 마나 +15·마나 회복 +2)", "npc": "adria", "category": "stats",
+          "costs": [20, 45], "start_cards": { "stat_mana": 1 }, "icon": { "sprite": "IncMana" } },
+        { "id": "meta_swift", "name": "시작 기민", "desc": "판 시작에 기민 카드 1장(이동 +5%)", "npc": "adria", "category": "stats",
+          "costs": [25, 55], "start_cards": { "stat_swiftness": 1 }, "icon": { "sprite": "FieldRunner" } },
+        { "id": "meta_power_2", "name": "시작 힘 Ⅱ", "desc": "판 시작에 힘 카드 1장 더", "npc": "adria", "tier": 2, "category": "stats",
+          "costs": [110, 160], "start_cards": { "stat_strength": 1 }, "icon": { "sprite": "MagicMissileICon", "tint": [255, 140, 110] } },
+        { "id": "meta_dexterity", "name": "시작 민첩", "desc": "판 시작에 민첩 카드 1장(쿨 -4%)", "npc": "adria", "tier": 2, "category": "stats",
+          "costs": [80, 120], "start_cards": { "stat_dexterity": 1 }, "icon": { "sprite": "IncMana", "tint": [190, 210, 255] } },
+
+        // 케인(지식) — 주문 해금(처음엔 매직 미사일·파이어볼·라이트닝·차지드 볼트 등만)·재추첨
+        { "id": "meta_unlock_orbit", "name": "비전 구체 해금", "desc": "보상 후보에 '비전 구체'가 나옴", "npc": "cain", "category": "unlock",
           "costs": [40], "unlocks": ["arcane_orbit"], "icon": { "sprite": "MagicMissileICon", "tint": [200, 160, 255] } },
-        { "id": "meta_unlock_runner", "name": "질주 해금", "desc": "보상 후보에 '질주'가 나옴", "category": "unlock",
+        { "id": "meta_unlock_runner", "name": "질주 해금", "desc": "보상 후보에 '질주'가 나옴", "npc": "cain", "category": "unlock",
           "costs": [30], "unlocks": ["field_runner"], "icon": { "sprite": "FieldRunner", "tint": [200, 160, 255] } },
-        // 새 주문 해금(2026-11-15 스킬 늘리기 — 처음엔 매직 미사일·파이어볼·라이트닝·차지드 볼트·정신 집중만)
-        { "id": "meta_unlock_chain", "name": "체인 라이트닝 해금", "desc": "보상 후보에 '체인 라이트닝'(키 주문)이 나옴", "category": "unlock",
+        { "id": "meta_unlock_chain", "name": "체인 라이트닝 해금", "desc": "보상 후보에 '체인 라이트닝'(키 주문)이 나옴", "npc": "cain", "category": "unlock",
           "costs": [50], "unlocks": ["chain_lightning"], "icon": { "sprite": "icon_chain_lightning" } },
-        { "id": "meta_unlock_nova", "name": "노바 해금", "desc": "보상 후보에 '노바'(키 주문)가 나옴", "category": "unlock",
+        { "id": "meta_unlock_nova", "name": "노바 해금", "desc": "보상 후보에 '노바'(키 주문)가 나옴", "npc": "cain", "category": "unlock",
           "costs": [60], "unlocks": ["nova"], "icon": { "sprite": "icon_nova" } },
-        { "id": "meta_unlock_fire_wall", "name": "파이어 월 해금", "desc": "보상 후보에 '파이어 월'(키 주문)이 나옴", "category": "unlock",
+        { "id": "meta_unlock_fire_wall", "name": "파이어 월 해금", "desc": "보상 후보에 '파이어 월'(키 주문)이 나옴", "npc": "cain", "category": "unlock",
           "costs": [60], "unlocks": ["fire_wall"], "icon": { "sprite": "icon_fire_wall" } },
-        { "id": "meta_unlock_guardian", "name": "가디언 해금", "desc": "보상 후보에 '가디언'(자동)이 나옴", "category": "unlock",
+        { "id": "meta_unlock_guardian", "name": "가디언 해금", "desc": "보상 후보에 '가디언'(자동)이 나옴", "npc": "cain", "category": "unlock",
           "costs": [50], "unlocks": ["guardian"], "icon": { "sprite": "icon_guardian" } },
-        { "id": "meta_unlock_mana_shield", "name": "마나 실드 해금", "desc": "보상 후보에 '마나 실드'(패시브)가 나옴", "category": "unlock",
+        { "id": "meta_unlock_mana_shield", "name": "마나 실드 해금", "desc": "보상 후보에 '마나 실드'(패시브)가 나옴", "npc": "cain", "category": "unlock",
           "costs": [40], "unlocks": ["mana_shield"], "icon": { "sprite": "icon_mana_shield" } },
-        { "id": "meta_mana", "name": "깊은 마력", "desc": "최대 마나 +10", "category": "stats",
-          "costs": [20, 40, 70], "stats": { "max_mana": 10 }, "icon": { "sprite": "IncMana" } }
+        { "id": "meta_rerolls", "name": "운명 다시 쓰기", "desc": "재추첨 +1", "npc": "cain", "category": "start",
+          "costs": [25, 50], "rerolls": 1, "icon": { "sprite": "IncMana", "tint": [190, 210, 255] } },
+        { "id": "meta_rerolls_2", "name": "운명 다시 쓰기 Ⅱ", "desc": "재추첨 +1 더", "npc": "cain", "tier": 2, "category": "start",
+          "costs": [90], "rerolls": 1, "icon": { "sprite": "IncMana", "tint": [190, 210, 255] } },
+
+        // 그리스월드(장비) — 1계층(상인 품목 +1)은 아이템 단계(3단계)에서
+        { "id": "meta_upgrade_cards", "name": "더 나은 연장", "desc": "강화 창(보물 상자·정예 상자)에 카드 1장 더", "npc": "griswold", "tier": 2, "category": "start",
+          "costs": [150], "upgrade_cards": 1, "icon": { "sprite": "IncHealth", "tint": [190, 190, 190] } }
       ]
     }
   }

@@ -220,6 +220,7 @@ public sealed class ProgressionService(World world) : IProgression
     private LevelUpOffer MakeRewardOffer(PendingReward pending, bool first)
     {
         var count = world.Defs.Rules.LevelUp?.Cards ?? 3;
+        if (pending.Source == OfferSource.Upgrade) count += MetaProgress.UpgradeCards(world);   // 그리스월드 2계층(2026-11-20 — 강화 창 카드 +1장)
         var pool = RewardPool(pending.Reward);
         var picked = Build.Draw(world.Rng.LevelUp, pool, count);
         // 2026-11-18 문 위 카드 미리 보기: 첫 카드 묶음에 반드시(맨 앞 카드 자리). 그 사이 후보에서 빠졌으면(만렙 등) 넣지 않는다. 재추첨 묶음은 보통 뽑기

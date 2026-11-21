@@ -87,7 +87,7 @@ public sealed record DevOptions
     public bool FreezeAi { get; init; }
     /// <summary>--boss-hp(v0.9.4, 6.20 ⑩): 중간 보스·보스가 생길 때 체력 비율 (0, 1].</summary>
     public float? BossHp { get; init; }
-    /// <summary>--meta none|half|max(2026-11-15 밸런스 측정): 영구 해금 단계를 저장 대신 이 묶음으로(half = 단계마다 최대의 절반 올림).</summary>
+    /// <summary>--meta none|t1half|t1|t2|half|max(2026-11-15 밸런스 측정, 2026-11-20 계층 묶음): 영구 해금 단계를 저장 대신 이 묶음으로(MetaProgress.Preset — t1 = 1계층 최대, t2·max = 모두 최대).</summary>
     public string? Meta { get; init; }
     public string? Capture { get; init; }
     /// <summary>앱 시간(초) 목록. 여러 개면 파일 이름 뒤에 <c>_&lt;초&gt;</c>(<see cref="CapturePath"/>).</summary>
@@ -235,8 +235,8 @@ public sealed record DevOptions
                     case "--meta":
                         if (Text(name) is { } mp)
                         {
-                            if (mp is "none" or "half" or "max") o = o with { Meta = mp };
-                            else Errors.Add($"--meta 값은 none|half|max 중 하나다('{mp}')");
+                            if (mp is "none" or "half" or "max" or "t1half" or "t1" or "t2") o = o with { Meta = mp };
+                            else Errors.Add($"--meta 값은 none|t1half|t1|t2(= max)|half 중 하나다('{mp}')");
                         }
                         break;
                     case "--capture": o = o with { Capture = Text(name) }; break;

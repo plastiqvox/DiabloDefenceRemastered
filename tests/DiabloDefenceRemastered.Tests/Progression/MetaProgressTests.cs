@@ -64,6 +64,75 @@ public class MetaProgressTests
         Assert.Equal(20f, w.Combat.Mods[(int)StatKey.MaxHp]);                             // 짐 Mods — 판 끝까지
     }
 
+    // ── 육성 2단계(2026-11-20): NPC·계층·시작 카드·강화 창 카드 ──
+
+    private static readonly MetaUpgradeDef T2 = new() { Id = "m_t2", Costs = [5], Tier = 2, Npc = "pepin" };
+    private static readonly MetaRulesDef Tiered = new()
+    {
+        Npcs = [new MetaNpcDef { Id = "pepin" }],
+        Tiers = [new MetaTierDef { Tier = 2, Clear = "act_a", Label = "보스를 잡으면" }],
+        Upgrades = [Vit, T2],
+    };
+
+    [Fact]
+    public void Tier2_ClosedUntilActCleared_BuyRefused()
+    {
+        Assert.True(MetaProgress.TierOpen(Tiered, 1, _ => 0));                            // 조건 없는 계층은 늘 열림
+        Assert.False(MetaProgress.TierOpen(Tiered, 2, _ => 0));
+        Assert.True(MetaProgress.TierOpen(Tiered, 2, id => id == "act_a" ? 1 : 0));
+        Assert.Equal("보스를 잡으면", MetaProgress.TierLabel(Tiered, 2));
+        Assert.False(MetaProgress.Buy(T2, R(), 99, out _, out var left, tierOpen: false));
+        Assert.Equal(99, left);
+        Assert.True(MetaProgress.Buy(T2, R(), 99, out var ranks, out _, tierOpen: true));
+        Assert.Equal(1, ranks["m_t2"]);
+    }
+
+    [Fact]
+    public void StartCards_AddLevelUpStatCardStats_PerRank_AndUpgradeCards()
+    {
+        var d = WithMeta(lockOrbit: false);
+        var card = new FillerCardDef { Id = "stat_vit", Stats = new Dictionary<StatKey, float> { [StatKey.MaxHp] = 15f } };
+        var start = new MetaUpgradeDef { Id = "m_card", Costs = [5, 5], StartCards = new Dictionary<string, int> { ["stat_vit"] = 1 } };
+        var tools = new MetaUpgradeDef { Id = "m_tools", Costs = [5], UpgradeCards = 1 };
+        var defs = new GameDefs
+        {
+            Rules = d.Rules with { Meta = new MetaRulesDef { Upgrades = [start, tools] }, LevelUp = d.Rules.LevelUp! with { StatCards = [card] } },
+            Sprites = d.Sprites, SpriteSets = d.SpriteSets, Effects = d.Effects, Projectiles = d.Projectiles,
+            Weapons = d.Weapons, Passives = d.Passives, HeroClasses = d.HeroClasses,
+            Tilesets = d.Tilesets, Maps = d.Maps, Stages = d.Stages, Enemies = d.Enemies, Rewards = d.Rewards, Pickups = d.Pickups,
+        };
+        var w = CombatKit.World(defs).World;
+        Assert.Equal(0, MetaProgress.UpgradeCards(w));
+        w.Options = w.Options with { MetaRanks = R(("m_card", 2), ("m_tools", 1)) };
+        var max = w.Hero.MaxHp;
+        MetaProgress.ApplyStart(w);
+        Assert.Equal(max + 30f, w.Hero.MaxHp);                                           // 활력 카드 1장 × 2단계
+        Assert.Equal(1, MetaProgress.UpgradeCards(w));
+    }
+
+    [Fact]
+    public void Preset_T1_LeavesTier2Out_T2IsAll()
+    {
+        Assert.False(MetaProgress.Preset(Tiered, "t1").ContainsKey("m_t2"));
+        Assert.Equal(2, MetaProgress.Preset(Tiered, "t1")["m_vit"]);
+        Assert.Equal(1, MetaProgress.Preset(Tiered, "t1half")["m_vit"]);
+        Assert.Equal(1, MetaProgress.Preset(Tiered, "t2")["m_t2"]);
+        Assert.Equal(MetaProgress.Preset(Tiered, "t2"), MetaProgress.Preset(Tiered, "max"));
+    }
+
+    [Fact]
+    public void RealData_EveryUpgradeHasTownNpc_Tier2OpensOnCathedralClear()
+    {
+        var meta = RealData.Read("rules/meta.json")["rules"]!["meta"]!;
+        var npcs = meta["npcs"]!.AsArray().Select(n => (string)n!["id"]!).ToList();
+        Assert.Equal(["pepin", "adria", "cain", "griswold", "ogden"], npcs);
+        foreach (var u in meta["upgrades"]!.AsArray())
+            Assert.Contains((string)u!["npc"]!, npcs);
+        var tier = Assert.Single(meta["tiers"]!.AsArray());
+        Assert.Equal(2, (int)tier!["tier"]!);
+        Assert.Equal("stage_cathedral", (string)tier["clear"]!);
+    }
+
     [Fact]
     public void LockedWeapon_NotInRewardCandidates_UntilUnlocked()
     {

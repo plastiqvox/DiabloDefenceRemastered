@@ -1,15 +1,15 @@
 #!/bin/sh
-# 밸런스 측정(2026-11-15 — 하데스식 성장 개편): 영구 해금 묶음(--meta none|half|max) × 씨앗마다 자동 조작 판을 한 판씩 돌려
+# 밸런스 측정(2026-11-15 — 하데스식 성장 개편): 영구 해금 묶음(--meta none|t1half|t1|t2 — 2026-11-20 계층 묶음, 옛 half·max 도 됨) × 씨앗마다 자동 조작 판을 한 판씩 돌려
 # 결과 줄(RESULT)의 도달 깊이·승패·레벨·처치·시간을 표로 모은다. 사용자 저장은 건드리지 않는다(--save-dir 임시 폴더).
 #
-# 사용: tools/balance-sweep.sh [씨앗 수(5)] [묶음("none half max")] [배속(8)] [판 하나 제한 초(600)]
+# 사용: tools/balance-sweep.sh [씨앗 수(5)] [묶음("none t1half t1 t2")] [배속(8)] [판 하나 제한 초(600)]
 #   EXE   실행 파일(기본: Release 출력)
 #   OUT   결과 폴더(기본: 임시 폴더 balance-<시각>)
 # 출력: OUT/runs.tsv(판마다 한 줄), 끝에 묶음별 평균 도달 방·승리 수.
 set -eu
 
 SEEDS=${1:-5}
-PRESETS=${2:-"none half max"}
+PRESETS=${2:-"none t1half t1 t2"}
 SCALE=${3:-8}
 LIMIT=${4:-600}
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
