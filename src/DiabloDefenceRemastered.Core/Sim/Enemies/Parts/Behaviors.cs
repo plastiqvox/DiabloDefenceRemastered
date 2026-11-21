@@ -122,12 +122,12 @@ public static class EnemyShots
     /// <c>barrage</c>·<c>dash</c> 꼬리 탄이 쓴다. <paramref name="range"/> 0 = 정의 사거리. 신호는 <paramref name="cue"/> 일 때만(탄막은 파도마다 한 번 — <see cref="Cue"/>).
     /// </summary>
     public static bool FireClear(in EnemyCtx ctx, ProjectileDef def, Vector2 pos, Vector2 dir, int damage, bool sightGated, float speed = 0f, float range = 0f,
-                                 bool cue = false)
+                                 bool cue = false, bool reactive = false)
     {
         var w = ctx.World;
         var clear = w.Defs.Rules.Enemies?.Barrage.SpawnClear ?? 48f;
         if (Vector2.DistanceSquared(pos, w.Hero.Pos) < clear * clear) return false;
-        w.Spawner.SpawnProjectile(new EnemyProjectileSpawn(def, pos, dir, damage, ctx.Self.Id, EntityId.Hero, speed, sightGated, range));
+        w.Spawner.SpawnProjectile(new EnemyProjectileSpawn(def, pos, dir, damage, ctx.Self.Id, EntityId.Hero, speed, sightGated, range, reactive));
         if (cue) Cue(ctx, def);
         return true;
     }

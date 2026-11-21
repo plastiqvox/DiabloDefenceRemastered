@@ -1,0 +1,15 @@
+// 등불 — 빛을 자원으로 (2026-11-20 사용자 결정 "이 게임만의 특징 — 빛과 어둠", 1단계). 값은 첫 값 — 직접 해 보고 맞춘다.
+// stages(2026-11-21 사용자 "불·어둠은 성당 전용 기믹으로"): 이 액트에서만 켠다. 다른 액트는 빛 반경 고정·등불·어둠 규칙 없음.
+// 게이지가 빛 반경(= 시야 반경)을 정한다: 0 이면 스테이지 빛 반경 × min_radius_frac(대성당 380 → 228), 가득이면 그대로. 방(생존·정리)에서 초당 decay 씩 준다. 방마다 start 로 시작.
+// 빛이 닿은 적만 제 피해: 주인공 빛 중심부(시야 반경 × lit_core_frac — 2026-11-21 "어둠의 손해가 UI 에 와닿지 않음": 그 밖 시야 테두리는 보이지만 어둑함),
+//   켜진 방 등불 둘레, 불 장판 둘레(+fire_light_pad), 타는 적, 언 적. 나머지는 받는 피해 × dark_taken_mul(몸이 보랏빛으로 가라앉고 피해 숫자 회색).
+// lamps(2026-11-21 사용자 "내가 등불을 돌아다니면서 켠다면" — 경험치 보석은 11-15 에 없앴다): 방마다 count 개의 꺼진 등불.
+//   둘레 kindle_radius 에 kindle_time 초 머물면 켜짐(사용자 "너무 빨리 켜짐 — 오래 있어야") → 게이지 +light, burn 초 동안 반경 radius 가 밝고 그 안에 서면 초당 +recharge.
+//   켜진 등불 douse_radius 안 적 수만큼 꺼짐 진행 — douse_time 이면 꺼짐(사용자 "몬스터에 의해 다시 꺼지는"). 꺼지면 cooldown 초 뒤 다시. 서로·시작 자리와 spacing 이상 떨어뜨림.
+{
+  "rules": {
+    "lantern": { "stages": ["stage_cathedral"], "max": 100, "start": 100, "decay": 2.0, "min_radius_frac": 0.6, "lit_core_frac": 0.6, "dark_taken_mul": 0.5, "fire_light_pad": 40,
+                 "lamps": { "count": 4, "light": 35, "radius": 160, "recharge": 6, "burn": 30, "cooldown": 10,
+                            "kindle_radius": 60, "kindle_time": 2.0, "douse_radius": 50, "douse_time": 3.0, "spacing": 280 } }
+  }
+}

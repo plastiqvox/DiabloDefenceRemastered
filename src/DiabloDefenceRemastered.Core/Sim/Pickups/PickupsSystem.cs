@@ -184,6 +184,7 @@ public sealed class PickupsSystem : ISimSystem
         {
             case PickupKind.Xp:
                 progression?.AddXp(p.Value);
+                if (def.Light > 0f) Lantern.Add(world, def.Light);   // 보석 = 빛 조각(2026-11-20 빛과 어둠)
                 break;
             case PickupKind.Gold:
                 Wallet.Earn(world, (int)MathF.Round(p.Value * (1f + hero.Stats[StatKey.GoldPct]), MidpointRounding.AwayFromZero));

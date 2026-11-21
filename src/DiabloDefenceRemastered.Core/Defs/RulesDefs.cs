@@ -12,6 +12,8 @@ public sealed record RulesDef
     public LevelUpRulesDef? LevelUp { get; init; }
     /// <summary>영구 성장(2026-11-15 — <c>rules/meta.json</c>). 없으면 영구 성장 없음.</summary>
     public MetaRulesDef? Meta { get; init; }
+    /// <summary>등불 — 빛을 자원으로(2026-11-20 사용자 결정 "빛과 어둠" 1단계 — <c>rules/lantern.json</c>). 없으면 빛 반경 고정(예전).</summary>
+    public LanternRulesDef? Lantern { get; init; }
     public LevelUpPushDef? LevelUpPush { get; init; }
     public RanksDef? Ranks { get; init; }
     /// <summary>적 정의 검사 기준(예고 필수 판정, 6.5·6.14 의 13.5-13).</summary>

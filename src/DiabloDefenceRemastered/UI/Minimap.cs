@@ -165,6 +165,10 @@ public sealed class Minimap(AppServices app) : IWorldBound
             else if (p.Reward is not null || p.GatesExit || p.Def.Kind == PickupKind.Chest) into.Add(new MinimapDot(p.Pos, Theme.Gold, 3f));
         }
 
+        // 방 등불(2026-11-21 빛과 어둠): 늘 보임 — 켜짐 주황, 켤 수 있음 흐린 주황, 꺼진 뒤 기다림 회색(어둠 속에서 찾아가게)
+        foreach (var lamp in world.Lamps)
+            into.Add(new MinimapDot(lamp.Pos, lamp.Lit ? LampLitColor : lamp.Ready ? LampReadyColor : Theme.Grey, lamp.Lit ? 4f : 3f));
+
         var cleanup = room is { Phase: RoomPhase.Cleanup };
         foreach (var e in world.Enemies.Items)
         {
@@ -190,6 +194,8 @@ public sealed class Minimap(AppServices app) : IWorldBound
 
     /// <summary>엘릭서(패시브·자동 스킬 카드 — 2026-11-18) 색 = 초록 병 색조.</summary>
     public static readonly Rgb ElixirColor = new(120, 230, 140);
+    /// <summary>방 등불 점 색(2026-11-21): 켜짐·켤 수 있음.</summary>
+    public static readonly Rgb LampLitColor = new(255, 170, 60), LampReadyColor = new(170, 110, 50);
 
     /// <summary>보상 종류 색(문 점·방 줄).</summary>
     public static Rgb RewardColor(RewardDef? reward) => reward?.Kind switch

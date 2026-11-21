@@ -82,6 +82,27 @@ public static class SkillInfo
     }
 
     /// <summary>순간이동(Space 칸). 규칙이 없거나 칸이 0 이면 null.</summary>
+    /// <summary>
+    /// 등불 게이지(2026-11-21 사용자 "불·어둠에 따른 어드밴티지가 UI 에 와닿지 않음"): 지금 게이지·빛 반경과 규칙 — 빛 안 = 제 피해, 어둠 = 피해 × 배율, 빛을 채우는 길(방 등불).
+    /// 등불이 없는 액트면 null.
+    /// </summary>
+    public static SkillTip? Lantern(World world)
+    {
+        if (Heroes.Lantern.Rules(world) is not { } r) return null;
+        var pct = (int)MathF.Round(Heroes.Lantern.Fraction(world) * 100f);
+        var lines = new List<string>(6)
+        {
+            $"빛 반경 {world.Lighting.HeroLightRadius.ToString("0", Inv)} · 밝은 중심 {Heroes.Lantern.CoreRadius(world).ToString("0", Inv)}",
+            "빛 안 적: 제 피해",
+            $"어둠 속 적: 피해 {(r.DarkTakenMul * 100f).ToString("0", Inv)}% (몸이 보랏빛으로 가라앉고 숫자가 회색)",
+            "불 장판·타는 적·언 적·켜진 등불 둘레는 빛 안",
+            $"싸우는 동안 초당 -{r.Decay.ToString("0.#", Inv)}",
+        };
+        if (r.Lamps is { } l)
+            lines.Add($"방 등불: 둘레에 {l.KindleTime.ToString("0.#", Inv)}초 머물면 켜짐(+{l.Light.ToString("0", Inv)}), 빛 안에서 초당 +{l.Recharge.ToString("0.#", Inv)}, 적이 붙으면 꺼짐");
+        return new SkillTip("등불", $"{pct}%", lines, []);
+    }
+
     public static SkillTip? Blink(World world)
     {
         if (world.Defs.Rules.Hero?.Blink is not { } rules) return null;

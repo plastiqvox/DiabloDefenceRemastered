@@ -392,12 +392,14 @@ public sealed class Hud(AppServices app) : IWorldBound
             Ui.Centered(c, string.Create(Inv, $"{MathF.Floor(m.Mana):0} / {MathF.Round(m.MaxMana):0}"), ManaOrbBox.Center.X, ManaOrbBox.Y1 + 2, Theme.SmallText, Theme.Text);
         }
         DrawXpBar(c, XpBox, m.XpRatio);
+        if (Lantern.Active(_world)) DrawLantern(c, LanternBox, Lantern.Fraction(_world), _world.Tick);
         Ui.Centered(c, string.Create(Inv, $"Lv {m.Level}"), XpBox.Center.X, XpBox.Y0 - 17, Theme.SmallText, XpGoldLight);
         DrawPotionSlot(c, app, m.Potions, m.PotionSlots, m.HealTarget >= 0f, BeltFlashing, _world.Tick);
         DrawPotionSlot(c, app, ManaPotionBox, ItemArt.ManaPotionSprite, ManaLiquid, "S", m.ManaPotions, m.PotionSlots, m.ManaTarget >= 0f, false, _world.Tick);
         if (m.RejuvSlots > 0) DrawPotionSlot(c, app, RejuvPotionBox, ItemArt.RejuvPotionSprite, Theme.Gold, "D", m.RejuvPotions, m.RejuvSlots, false, false, _world.Tick);
         DrawBlinkSlot(c, app, m.BlinkCharges, m.BlinkMax, m.BlinkFill, m.BlinkCasting, m.BlinkDenied, _world.Tick);
         if (mouse is { } bm && m.BlinkMax > 0 && TeleportReserve.Contains(bm)) (tip, tipAnchor) = (SkillInfo.Blink(_world), TeleportReserve);
+        if (mouse is { } lm && Lantern.Active(_world) && LanternHover.Contains(lm)) (tip, tipAnchor) = (SkillInfo.Lantern(_world), LanternHover);   // 등불 설명(2026-11-21)
 
         // 체력 30% 아래 붉은 가장자리(1초 주기 — 앱 틱이 아니라 스테이지 틱으로, 멈추면 같이 멈춤)
         if (ratio < 0.3f && m.MaxHp > 0)
@@ -744,6 +746,29 @@ public sealed class Hud(AppServices app) : IWorldBound
     /// 경험치 막대(2026-11-15 사용자 결정 "디아블로에 어울리게"): 그림자 → 구슬과 같은 청동 테(바깥 밝은 청동·안쪽 어두운 줄) → 어두운 홈 →
     /// 금빛 채움(위 1px 밝게·아래 1px 그늘) → 10칸 눈금 → 양 끝 청동 둥근 장식. 원작 그림이 아니라 코드 그림(조작판에 경험치 막대가 없음).
     /// </summary>
+    /// <summary>등불 게이지 자리(2026-11-20 빛과 어둠): 체력·마나 구슬 사이 세로 심지.</summary>
+    public static readonly RectF LanternBox = new(81, 452, 87, 512);
+    /// <summary>등불 설명이 뜨는 마우스 자리(심지보다 넉넉히).</summary>
+    public static readonly RectF LanternHover = new(77, 446, 91, 518);
+    private static readonly Rgb LanternFlame = new(255, 190, 90), LanternLow = new(255, 90, 40), LanternTrough = new(24, 16, 10);
+
+    /// <summary>
+    /// 등불 게이지(2026-11-20 빛과 어둠 — <c>Lantern.Fraction</c>): 구슬 사이 세로 심지, 아래에서 위로 주황 불빛이 찬다.
+    /// 30% 아래면 붉게 깜빡여 곧 어두워짐을 알린다. 위 끝에 작은 불꽃 점.
+    /// </summary>
+    public static void DrawLantern(UiCanvas c, RectF box, float ratio, int tick)
+    {
+        ratio = Math.Clamp(ratio, 0f, 1f);
+        c.Fill(new RectF(box.X0 - 1, box.Y0 - 1, box.X1 + 1, box.Y1 + 1), OrbRimDark);
+        c.Fill(box, LanternTrough);
+        var low = ratio < 0.3f;
+        var color = low ? LanternLow : LanternFlame;
+        var alpha = low ? 0.6f + 0.4f * MathF.Sin(tick * 0.25f) : 1f;
+        var top = box.Y1 - box.Height * ratio;
+        if (ratio > 0f) c.Fill(new RectF(box.X0, top, box.X1, box.Y1), color, alpha);
+        c.Disc(new Vector2((box.X0 + box.X1) * 0.5f, top), 2.5f + ratio, Theme.Gold, 0.9f * alpha);
+    }
+
     public static void DrawXpBar(UiCanvas c, RectF box, float ratio)
     {
         ratio = Math.Clamp(ratio, 0f, 1f);

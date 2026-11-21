@@ -22,6 +22,9 @@
     // 방 안 물체: 6프레임 — 1 닫힘, 2 열림(내용 있음), 3 열림(빔), 4~6 은 같은 셋의 반대 방향. 상자는 닫힘 1 → 열림(빔) 3(그리기 — 두 단계 보상), 책 받침은 펼친 책 2
     { "id": "obj_chest1",    "source": "atlas", "file": "d1/objects/chest1.png", "frame": [96, 96],  "directions": 1, "frames": 6,  "origin": [42, 87] },
     { "id": "obj_book1",     "source": "atlas", "file": "d1/objects/book1.png",  "frame": [96, 96],  "directions": 1, "frames": 6,  "origin": [42, 86] },
+    // 방 등불(2026-11-21 빛과 어둠): 받침 = 큰 촛대(원점 = 발), 불꽃 = 대성당 화로 불꽃(원점 = 불꽃 밑동). 원작 그림이라 임시 — 없으면 코드 그림(WorldRenderer.DrawLamp)
+    { "id": "obj_lamp_stand", "source": "atlas", "file": "d1/objects/candlabr.png", "frame": [96, 96],  "directions": 1, "frames": 1,  "origin": [46, 87] },
+    { "id": "obj_lamp_flame", "source": "atlas", "file": "d1/objects/l1braz.png",   "frame": [64, 160], "directions": 1, "frames": 26, "origin": [34, 90] },
     // 상인(기획 11.7): 서기 반복 한 방향, 96×96 — 그리스월드 16·아드리아 19·페핀 20프레임. 첫 프레임 = 문 위 아이콘(48px 안에 맞춤)
     { "id": "towner_smith",  "source": "atlas", "file": "d1/towners/smithn.png", "frame": [96, 96],  "directions": 1, "frames": 16, "origin": [41, 83] },
     { "id": "towner_witch",  "source": "atlas", "file": "d1/towners/witch.png",  "frame": [96, 96],  "directions": 1, "frames": 19, "origin": [42, 80] },

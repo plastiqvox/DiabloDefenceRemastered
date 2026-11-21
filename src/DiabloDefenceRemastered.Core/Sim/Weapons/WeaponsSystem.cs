@@ -21,6 +21,7 @@ public sealed class WeaponsSystem : ISimSystem
         _target.Tick(world);
         var hero = world.Hero;
         if (hero.Dead || world.Outcome != RunOutcome.Running) return;
+        Lantern.Tick(world);   // 등불 — 게이지·빛 반경(2026-11-20 빛과 어둠, 반경은 다음 틱 시야부터)
         Procs.Tick(world);   // 발동 패시브 시간·예약 피해(2026-11-15) — 무기 단계 맨 앞, 같은 틱 DamageResolve 가 처리
         var state = world.Combat;
         if (state.StatsDirty) HeroStats.Recompute(world);

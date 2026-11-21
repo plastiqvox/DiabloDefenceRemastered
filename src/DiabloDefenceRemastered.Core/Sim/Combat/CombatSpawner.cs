@@ -50,7 +50,7 @@ public sealed class CombatSpawner(World world) : ICombatSpawner
             p.OnEndDamage = owner is null
                 ? DamageMath.Round(onEnd.Damage)
                 : DamageMath.EnemyFinalDamage(onEnd.Damage, owner.DamageMul, owner.Buffs.Sum(EnemyStatKey.DamagePct, world.Defs.Buffs), 1f);
-        CountUnseenShot(owner, s.SightGated);
+        CountUnseenShot(owner, s.SightGated, s.Reactive);
         return p.Id;
     }
 
@@ -132,9 +132,9 @@ public sealed class CombatSpawner(World world) : ICombatSpawner
         }
     }
 
-    private void CountUnseenShot(Enemy? owner, bool sightGated)
+    private void CountUnseenShot(Enemy? owner, bool sightGated, bool reactive)
     {
-        if (owner is null || !world.Visibility.Enabled) return;
+        if (owner is null || !world.Visibility.Enabled || reactive) return;   // 맞아서 튄 반응 탄은 저격이 아니다(2026-11-20 — 등불이 줄어 시야 밖에서 때린 번개 강화 구울)
         if (owner.Def.Rank != DefRank.Normal && !sightGated) return;
         // 죽을 때 터지는 반응(냉기 강화 서리 고리 등 on_death)은 주인공이 잡아서 생긴 것이라 어둠 속 저격으로 세지 않는다(2026-11-20 — 시야 밖에서 잡힌 우두머리 구울의 8발)
         if (owner.Dead) return;

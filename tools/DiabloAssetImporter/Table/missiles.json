@@ -58,6 +58,10 @@
     { "out": "d1/objects/chest3", "cl2": "objects\\chest3.cel", "width": 96, "shadow_alpha": 0.5 },
     { "out": "d1/objects/book1",  "cl2": "objects\\book1.cel",  "width": 96, "shadow_alpha": 0.5 },
     { "out": "d1/objects/book2",  "cl2": "objects\\book2.cel",  "width": 96, "shadow_alpha": 0.5 },
+    // 방 등불(2026-11-21 빛과 어둠 — 사용자 "등불에 어울리는 에셋 없나"): 받침 = 큰 촛대 candlabr(1프레임 96×96, 불 없음), 켜진 불 = 대성당 화로 불꽃 l1braz(26프레임 64×160 — 불꽃만, 받침은 타일).
+    // 원작 그림이라 임시(원작 자원을 걷어낼 목표) — 데이터(sprites/objects.json obj_lamp_*)만 바꾸면 다른 그림으로. 출처: 원본 확인(probe files·probe cel --sheet)
+    { "out": "d1/objects/candlabr", "cl2": "objects\\candlabr.cel", "width": 96, "shadow_alpha": 0.5 },
+    { "out": "d1/objects/l1braz",   "cl2": "objects\\l1braz.cel",   "width": 64 },
 
     // 상인(기획 11.7 V5·V11): 서기 반복 한 방향, 96×96 — 그리스월드 smithn 16, 아드리아 witch 19, 페핀 healer 20프레임
     { "out": "d1/towners/smithn", "cl2": "towners\\smith\\smithn.cel",    "width": 96, "shadow_alpha": 0.5 },

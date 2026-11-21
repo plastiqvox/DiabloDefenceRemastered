@@ -53,7 +53,8 @@ public sealed class DamageResolveSystem : ISimSystem
             e.HitFlashTime = HitFlash;
             e.LastHurtTick = world.Tick;
             world.Events.Current.HitLanded.Add(new HitLanded(r.Attacker, e.Id, applied));
-            world.Presentation.Damage(new DamageNumber(world.Tick, e.Id, e.Pos, applied, crit, false));
+            var dark = r.From == Faction.Hero && Heroes.Lantern.Active(world) && !Heroes.Lantern.IsLit(world, e);   // 어둠 속 적(회색 숫자 — 2026-11-21)
+            world.Presentation.Damage(new DamageNumber(world.Tick, e.Id, e.Pos, applied, crit, false, dark));
             world.Presentation.Cue(new CueEvent(world.Tick, CueKind.EnemyHit, e.Pos, e.Def, e.Id));
             if (r.WeaponSlot >= 0 && r.WeaponSlot < world.RunStats.DamageByWeapon.Length) world.RunStats.DamageByWeapon[r.WeaponSlot] += applied;
             Weapons.Procs.OnHit(world, e, r);   // 중첩·CC·감전·혜성·신속(2026-11-15)
@@ -123,7 +124,7 @@ public sealed class DamageResolveSystem : ISimSystem
             world.Events.Current.HitLanded.Add(new HitLanded(r.Attacker, EntityId.Hero, applied));
             world.Presentation.Damage(new DamageNumber(world.Tick, EntityId.Hero, hero.Pos, applied, false, true));
             world.Presentation.Cue(new CueEvent(world.Tick, CueKind.HeroHurt, hero.Pos, null));
-            if (bodyHit) CountHiddenHit(world, r.Attacker);
+            if (bodyHit && r.Cause != DamageCause.Reflect) CountHiddenHit(world, r.Attacker);   // 가시 반사는 세지 않음(2026-11-21 — 어둠 속에서 때린 손즈 오라 해골)
             Weapons.Procs.OnHeroHurt(world);   // 수호자: 30% 아래로 내려오면 보호막
             // 죽음 거부(2026-11-15 영구 해금): 하나 쓰고 최대 체력의 DefianceHeal 로 되살아나 잠시 무적
             if (hero.Hp <= 0f && world.RunStats.DeathDefiance > 0)

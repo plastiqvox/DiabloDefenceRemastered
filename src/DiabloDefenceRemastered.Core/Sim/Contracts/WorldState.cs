@@ -33,7 +33,10 @@ public sealed class LightingState
     public Rgb Ambient { get; set; } = Rgb.White;
     public float Darkness { get; set; }
     public Rgb HeroLightColor { get; set; } = Rgb.White;
+    /// <summary>지금 빛 반경(= 시야 반경). 등불이 있으면 매 틱 <see cref="HeroLightBase"/> × 게이지 배율(<c>Lantern.Tick</c>).</summary>
     public float HeroLightRadius { get; set; }
+    /// <summary>스테이지(·<c>light_change</c>)가 정한 빛 반경 — 등불 게이지가 가득일 때 반경(2026-11-20).</summary>
+    public float HeroLightBase { get; set; }
     /// <summary>그리는 주인공 빛 반경 배율(<c>hero_light.draw_scale</c> — 시야 판정과 무관).</summary>
     public float HeroLightDrawScale { get; set; } = 1f;
     /// <summary>유닛(주인공·적·시체·획득물) 밝기 하한(0 = 끔, 7.7).</summary>
@@ -63,7 +66,7 @@ public sealed class LightingState
         Ambient = lighting.Ambient;
         Darkness = lighting.Darkness;
         HeroLightColor = lighting.HeroLight.Color;
-        HeroLightRadius = lighting.HeroLight.Radius;
+        HeroLightRadius = HeroLightBase = lighting.HeroLight.Radius;
         HeroLightDrawScale = lighting.HeroLight.DrawScale;
         UnitMinLight = lighting.UnitMinLight;
         _lights.Clear();
@@ -103,7 +106,7 @@ public sealed class LightingState
             case "darkness": Darkness = One(set); return;
             case "unit_min_light": UnitMinLight = One(set); return;
             case "hero_light.color": HeroLightColor = ColorOf(set); return;
-            case "hero_light.radius": HeroLightRadius = One(set); return;
+            case "hero_light.radius": HeroLightRadius = HeroLightBase = One(set); return;
         }
         const string lightsPrefix = "lights.";
         if (path.StartsWith(lightsPrefix, StringComparison.Ordinal))

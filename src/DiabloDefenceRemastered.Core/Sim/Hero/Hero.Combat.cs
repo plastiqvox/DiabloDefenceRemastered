@@ -23,9 +23,13 @@ public sealed partial class Hero
     /// <summary>대기 중인 발동 피해(감전 = 다음 무기 단계, 혜성 = 0.8초 뒤).</summary>
     public readonly List<PendingProc> PendingProcs = [];
 
+    /// <summary>등불 게이지(2026-11-20 빛과 어둠 — <c>Lantern</c>). 음수 = 이 방에서 아직 안 정함(첫 틱에 <c>rules.lantern.start</c>). 방마다 새로.</summary>
+    public float Light = -1f;
+
     partial void ResetCombat()
     {
         MaxHpFactor = 1f;
+        Light = -1f;
         ConquerorStacks = PhaseRushSlots = 0;
         ConquerorTime = SpellbladeTime = HasteTime = PhaseRushTime = Shield = ShieldTime = GuardCooldown = ElectrocuteCooldown = CometCooldown = 0f;
         PendingProcs.Clear();

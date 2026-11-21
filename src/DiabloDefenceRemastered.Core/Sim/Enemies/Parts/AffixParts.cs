@@ -34,7 +34,7 @@ public sealed class SparkOnHurt(SparkOnHurtParams p) : IHurtHookPart
         for (var i = 0; i < n; i++)
         {
             var a = start + MathF.Tau * i / n + ctx.Rng.Range(-0.35f, 0.35f);
-            EnemyShots.FireClear(ctx, p.Projectile.Def, ctx.Self.Pos, MathX.FromAngle(a), damage, sightGated: false, p.Speed, cue: i == 0);
+            EnemyShots.FireClear(ctx, p.Projectile.Def, ctx.Self.Pos, MathX.FromAngle(a), damage, sightGated: false, p.Speed, cue: i == 0, reactive: true);
         }
     }
 }
@@ -164,7 +164,7 @@ public sealed class Thorns(ThornsParams p) : IHurtHookPart
     {
         if (slot.Cooldown > 0f || hit.Applied <= 0 || ctx.World.Hero.Dead) return;
         slot.Cooldown = p.Cooldown;
-        ctx.World.Damage.ToHero(ctx.Self.Id, ctx.FinalDamage(p.Damage));
+        ctx.World.Damage.ToHero(ctx.Self.Id, ctx.FinalDamage(p.Damage), cause: DamageCause.Reflect);   // 되돌린 피해 — 어둠 속 기습으로 세지 않음(2026-11-21)
         EnemyFx.Effect(ctx.World, p.HitEffect, ctx.World.Hero.Pos, 0f);
     }
 }

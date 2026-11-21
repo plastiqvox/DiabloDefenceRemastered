@@ -3,11 +3,12 @@
 // draw = 대체(원작 exe PNG·코드 그림 gem). 원작 그림을 못 가져온 실행은 draw 로 그린다(6.3 대체 규칙). 끌어당김 룬·정예 상자는 원작 아이템이 없어 draw 만.
 {
   "pickups": [
-    { "id": "gem_blue",  "kind": "xp", "draw": { "procedural": "gem", "size": [10, 14], "color": [90, 150, 255] }, "value_range": [1, 4], "magnet": true },
+    // 2026-11-20 빛과 어둠: 경험치 보석 = 빛 조각 — 주우면 등불 + light. 지금은 xp_on_kill(11-15 보석 없앰)이라 떨어지지 않아 쓰이지 않는다 — 빛은 방 등불(rules/lantern.json lamps)
+    { "id": "gem_blue",  "kind": "xp", "draw": { "procedural": "gem", "size": [10, 14], "color": [90, 150, 255] }, "value_range": [1, 4], "magnet": true, "light": 1.5 },
     // v0.9.2(설계서 6.9 "보석 그림", 기획 v0.9.3): 영혼석·큰 영혼석 = 원작 마법의 돌 마지막 프레임(20) 하나 + 등급 색 곱하기, 원본 크기. 마름모 draw 는 대체·빛 색
-    { "id": "gem_green", "kind": "xp", "draw": { "procedural": "gem", "size": [12, 16], "color": [110, 230, 120] }, "value_range": [5, 19], "magnet": true,
+    { "id": "gem_green", "kind": "xp", "draw": { "procedural": "gem", "size": [12, 16], "color": [110, 230, 120] }, "value_range": [5, 19], "magnet": true, "light": 4,
       "floor": { "sprite": "item_rock", "frame": 20, "tint": [110, 230, 120] } },
-    { "id": "gem_red",   "kind": "xp", "draw": { "procedural": "gem", "size": [14, 20], "color": [255, 80, 80] }, "value_range": [20, 1000000], "magnet": true,
+    { "id": "gem_red",   "kind": "xp", "draw": { "procedural": "gem", "size": [14, 20], "color": [255, 80, 80] }, "value_range": [20, 1000000], "magnet": true, "light": 10,
       "floor": { "sprite": "item_rock", "frame": 20, "tint": [255, 80, 80] } },
     { "id": "gold", "kind": "gold", "draw": { "sprite": "Gold", "scale": 0.5 }, "magnet": true, "floor": { "sprite": "item_goldflip" } },
     // v0.9.1(V9 — 설계서 6.19): 체력 물약은 닿으면 물약 칸에 쌓임(potion_stack — 회복량은 rules.hero.potions), 칸이 가득이면 안 집힘
