@@ -194,6 +194,36 @@ public sealed class Hud(AppServices app) : IWorldBound
     public static readonly RectF OrbBox = new(8, 446, 80, 518);
     /// <summary>마나 구슬 자리(2026-11-15 마나 — 체력 구슬 오른쪽, 같은 크기. 원작 조작판 오른쪽 구슬 <see cref="ManaOrbCell"/>).</summary>
     public static readonly RectF ManaOrbBox = new(88, 446, 160, 518);
+    /// <summary>등불 버프 칸 바탕 막대 색(2026-11-21).</summary>
+    private static readonly Rgb LampTrough = new(24, 16, 10), LampDouse = new(90, 110, 200);
+    /// <summary>등불 버프 칸 자리(장비 줄 아래, 2026-11-21).</summary>
+    public static readonly RectF LampBuffBox = new(8, 42, 262, 70);
+
+    /// <summary>
+    /// 등불 버프 칸(2026-11-21 사용자 "불을 켠 것에 대한 버프를 화면에 표시" → "횃불이 랜덤한 버프 영역"): 버프를 받는 동안 왼쪽 위에 —
+    /// 버프 색 불꽃 점·이름·효과(<c>SkillInfo.LampBuffEffect</c>)·막대. 영역 안이면 그 등불이 남은 시간(적이 끄는 중이면 남색 막대가 겹침), 밖이면 남은 버프 시간(흐리게).
+    /// </summary>
+    public static void DrawLampBuff(UiCanvas c, LampBuffDef buff, string effect, Lamp? lamp, LampRulesDef rules, float linger, int tick)
+    {
+        var box = LampBuffBox;
+        var color = buff.Color;
+        var fade = lamp is null ? 0.55f + 0.45f * Math.Clamp(linger / MathF.Max(0.01f, rules.Linger), 0f, 1f) : 1f;
+        c.Fill(box, Theme.Panel, 0.8f);
+        Ui.Outline(c, box, color, 0.8f * fade);
+        var flick = 0.85f + 0.15f * MathF.Sin(tick * 0.4f);
+        var dot = new Vector2(box.X0 + 14, box.Y0 + 13);
+        c.Disc(dot, 8f * flick, color, 0.45f * fade);
+        c.Disc(dot, 5f * flick, color, fade);
+        c.Disc(dot, 2.5f, Rgb.White, fade);
+        c.Text(buff.Name, new Vector2(box.X0 + 28, box.Y0 + 2), Theme.BodyText, color);
+        c.Text(effect, new Vector2(box.X0 + 96, box.Y0 + 5), Theme.SmallText, Theme.Text);
+        var bar = new RectF(box.X0 + 28, box.Y1 - 7, box.X1 - 6, box.Y1 - 4);
+        c.Fill(bar, LampTrough);
+        var frac = lamp is not null ? (rules.Burn > 0f ? lamp.Burn / rules.Burn : 0f) : (rules.Linger > 0f ? linger / rules.Linger : 0f);
+        c.Fill(new RectF(bar.X0, bar.Y0, bar.X0 + bar.Width * Math.Clamp(frac, 0f, 1f), bar.Y1), color, fade);
+        if (lamp is { Douse: > 0f } && rules.DouseTime > 0f) c.Fill(new RectF(bar.X0, bar.Y0 - 3, bar.X0 + bar.Width * Math.Clamp(lamp.Douse / rules.DouseTime, 0f, 1f), bar.Y0 - 1), LampDouse);
+    }
+
     /// <summary>
     /// 경험치 막대(2026-11-15 사용자 결정 "경험치 바는 마나 체력 구슬 위에, 디아블로에 어울리게" — v0.9 의 화면 맨 위 8px 푸른 막대를 옮김).
     /// 두 구슬 위를 덮는 너비, 청동 테 + 금빛 채움 + 10칸 눈금(원작 2편 경험치 막대 느낌). <see cref="DrawXpBar"/>.
@@ -392,14 +422,17 @@ public sealed class Hud(AppServices app) : IWorldBound
             Ui.Centered(c, string.Create(Inv, $"{MathF.Floor(m.Mana):0} / {MathF.Round(m.MaxMana):0}"), ManaOrbBox.Center.X, ManaOrbBox.Y1 + 2, Theme.SmallText, Theme.Text);
         }
         DrawXpBar(c, XpBox, m.XpRatio);
-        if (Lantern.Active(_world)) DrawLantern(c, LanternBox, Lantern.Fraction(_world), _world.Tick);
+        var lampBuff = Lantern.ActiveBuff(_world);
+        if (lampBuff is not null && Lantern.Rules(_world)?.Lamps is { } lampRules)
+            DrawLampBuff(c, lampBuff, SkillInfo.LampBuffEffect(_world, lampBuff), Lantern.HeroLamp(_world), lampRules, _world.Hero.LampBuffTime, _world.Tick);
         Ui.Centered(c, string.Create(Inv, $"Lv {m.Level}"), XpBox.Center.X, XpBox.Y0 - 17, Theme.SmallText, XpGoldLight);
         DrawPotionSlot(c, app, m.Potions, m.PotionSlots, m.HealTarget >= 0f, BeltFlashing, _world.Tick);
         DrawPotionSlot(c, app, ManaPotionBox, ItemArt.ManaPotionSprite, ManaLiquid, "S", m.ManaPotions, m.PotionSlots, m.ManaTarget >= 0f, false, _world.Tick);
         if (m.RejuvSlots > 0) DrawPotionSlot(c, app, RejuvPotionBox, ItemArt.RejuvPotionSprite, Theme.Gold, "D", m.RejuvPotions, m.RejuvSlots, false, false, _world.Tick);
         DrawBlinkSlot(c, app, m.BlinkCharges, m.BlinkMax, m.BlinkFill, m.BlinkCasting, m.BlinkDenied, _world.Tick);
         if (mouse is { } bm && m.BlinkMax > 0 && TeleportReserve.Contains(bm)) (tip, tipAnchor) = (SkillInfo.Blink(_world), TeleportReserve);
-        if (mouse is { } lm && Lantern.Active(_world) && LanternHover.Contains(lm)) (tip, tipAnchor) = (SkillInfo.Lantern(_world), LanternHover);   // 등불 설명(2026-11-21)
+        // 등불 버프 설명(2026-11-21): 버프 칸에 마우스 — 효과·남은 시간·등불 규칙
+        if (mouse is { } lm && lampBuff is not null && LampBuffBox.Contains(lm)) (tip, tipAnchor) = (SkillInfo.LampBuff(_world), LampBuffBox);
 
         // 체력 30% 아래 붉은 가장자리(1초 주기 — 앱 틱이 아니라 스테이지 틱으로, 멈추면 같이 멈춤)
         if (ratio < 0.3f && m.MaxHp > 0)
@@ -746,29 +779,6 @@ public sealed class Hud(AppServices app) : IWorldBound
     /// 경험치 막대(2026-11-15 사용자 결정 "디아블로에 어울리게"): 그림자 → 구슬과 같은 청동 테(바깥 밝은 청동·안쪽 어두운 줄) → 어두운 홈 →
     /// 금빛 채움(위 1px 밝게·아래 1px 그늘) → 10칸 눈금 → 양 끝 청동 둥근 장식. 원작 그림이 아니라 코드 그림(조작판에 경험치 막대가 없음).
     /// </summary>
-    /// <summary>등불 게이지 자리(2026-11-20 빛과 어둠): 체력·마나 구슬 사이 세로 심지.</summary>
-    public static readonly RectF LanternBox = new(81, 452, 87, 512);
-    /// <summary>등불 설명이 뜨는 마우스 자리(심지보다 넉넉히).</summary>
-    public static readonly RectF LanternHover = new(77, 446, 91, 518);
-    private static readonly Rgb LanternFlame = new(255, 190, 90), LanternLow = new(255, 90, 40), LanternTrough = new(24, 16, 10);
-
-    /// <summary>
-    /// 등불 게이지(2026-11-20 빛과 어둠 — <c>Lantern.Fraction</c>): 구슬 사이 세로 심지, 아래에서 위로 주황 불빛이 찬다.
-    /// 30% 아래면 붉게 깜빡여 곧 어두워짐을 알린다. 위 끝에 작은 불꽃 점.
-    /// </summary>
-    public static void DrawLantern(UiCanvas c, RectF box, float ratio, int tick)
-    {
-        ratio = Math.Clamp(ratio, 0f, 1f);
-        c.Fill(new RectF(box.X0 - 1, box.Y0 - 1, box.X1 + 1, box.Y1 + 1), OrbRimDark);
-        c.Fill(box, LanternTrough);
-        var low = ratio < 0.3f;
-        var color = low ? LanternLow : LanternFlame;
-        var alpha = low ? 0.6f + 0.4f * MathF.Sin(tick * 0.25f) : 1f;
-        var top = box.Y1 - box.Height * ratio;
-        if (ratio > 0f) c.Fill(new RectF(box.X0, top, box.X1, box.Y1), color, alpha);
-        c.Disc(new Vector2((box.X0 + box.X1) * 0.5f, top), 2.5f + ratio, Theme.Gold, 0.9f * alpha);
-    }
-
     public static void DrawXpBar(UiCanvas c, RectF box, float ratio)
     {
         ratio = Math.Clamp(ratio, 0f, 1f);

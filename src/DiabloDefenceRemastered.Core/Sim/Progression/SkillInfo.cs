@@ -25,7 +25,7 @@ public static class SkillInfo
         if ((uint)slot >= WeaponSlots.SlotCount || hero.Weapons[slot] is not { Def: { } def } s) return null;
         var labels = world.Defs.Rules.LevelUp?.StatLabels;
         var state = world.Combat;
-        var stats = WeaponStats.Resolve(def, s.Level, hero.Stats, FirePatterns.Of(def), state.SurgeTicks > 0 ? state.SurgePct : 0f);
+        var stats = WeaponStats.Resolve(def, s.Level, hero.Stats, FirePatterns.Of(def), state.SurgeTicks > 0 ? state.SurgePct : 0f, WeaponStats.AutoMul(world, def, s.Level));
 
         var lines = new List<string>(8)
         {
@@ -81,28 +81,30 @@ public static class SkillInfo
         return new SkillTip(def.Name, LevelText(s.Level, def.MaxLevel, false), lines, next);
     }
 
-    /// <summary>순간이동(Space 칸). 규칙이 없거나 칸이 0 이면 null.</summary>
     /// <summary>
-    /// 등불 게이지(2026-11-21 사용자 "불·어둠에 따른 어드밴티지가 UI 에 와닿지 않음"): 지금 게이지·빛 반경과 규칙 — 빛 안 = 제 피해, 어둠 = 피해 × 배율, 빛을 채우는 길(방 등불).
-    /// 등불이 없는 액트면 null.
+    /// 등불 버프(2026-11-21 사용자 "횃불이 랜덤한 버프 영역을 제공"): 지금 받는 버프 이름·효과·남은 것과 등불 규칙. 버프가 없으면 null.
     /// </summary>
-    public static SkillTip? Lantern(World world)
+    public static SkillTip? LampBuff(World world)
     {
-        if (Heroes.Lantern.Rules(world) is not { } r) return null;
-        var pct = (int)MathF.Round(Heroes.Lantern.Fraction(world) * 100f);
-        var lines = new List<string>(6)
-        {
-            $"빛 반경 {world.Lighting.HeroLightRadius.ToString("0", Inv)} · 밝은 중심 {Heroes.Lantern.CoreRadius(world).ToString("0", Inv)}",
-            "빛 안 적: 제 피해",
-            $"어둠 속 적: 피해 {(r.DarkTakenMul * 100f).ToString("0", Inv)}% (몸이 보랏빛으로 가라앉고 숫자가 회색)",
-            "불 장판·타는 적·언 적·켜진 등불 둘레는 빛 안",
-            $"싸우는 동안 초당 -{r.Decay.ToString("0.#", Inv)}",
-        };
-        if (r.Lamps is { } l)
-            lines.Add($"방 등불: 둘레에 {l.KindleTime.ToString("0.#", Inv)}초 머물면 켜짐(+{l.Light.ToString("0", Inv)}), 빛 안에서 초당 +{l.Recharge.ToString("0.#", Inv)}, 적이 붙으면 꺼짐");
-        return new SkillTip("등불", $"{pct}%", lines, []);
+        if (Heroes.Lantern.Rules(world)?.Lamps is not { } r || Heroes.Lantern.ActiveBuff(world) is not { } buff) return null;
+        var lines = new List<string>(6);
+        AddSigned(lines, world.Defs.Rules.LevelUp?.StatLabels, buff.Stats);
+        lines.Add(Heroes.Lantern.HeroLamp(world) is { } lamp
+            ? $"등불이 꺼지기까지 {lamp.Burn.ToString("0", Inv)}초 — 영역을 나가도 {r.Linger.ToString("0.#", Inv)}초 남음"
+            : $"영역 밖 — {world.Hero.LampBuffTime.ToString("0.0", Inv)}초 뒤 사라짐");
+        lines.Add($"방 등불: 둘레에 {r.KindleTime.ToString("0.#", Inv)}초 머물면 켜지고 무작위 버프 영역이 된다(불꽃 색 = 버프). 적이 붙으면 꺼짐");
+        return new SkillTip(buff.Name, "등불", lines, []);
     }
 
+    /// <summary>등불 버프 효과 한 줄("피해 +30% · …") — HUD 버프 칸·켤 때 글자.</summary>
+    public static string LampBuffEffect(World world, LampBuffDef buff)
+    {
+        var lines = new List<string>(2);
+        AddSigned(lines, world.Defs.Rules.LevelUp?.StatLabels, buff.Stats);
+        return string.Join(" · ", lines);
+    }
+
+    /// <summary>순간이동(Space 칸). 규칙이 없거나 칸이 0 이면 null.</summary>
     public static SkillTip? Blink(World world)
     {
         if (world.Defs.Rules.Hero?.Blink is not { } rules) return null;

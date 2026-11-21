@@ -279,7 +279,7 @@ public class ProgressionStage1Tests
         var mana = cards.First(c => (string)c!["id"]! == "stat_mana")!["stats"]!;
         Assert.Equal(2f, (float)mana["mana_regen"]!, 3);
         Assert.Equal(0.4f, (float)rules["hero"]!["mana_delay"]!, 3);                         // 사용자 결정 B4
-        Assert.Equal(12f, (float)rules["hero"]!["stats"]!["mana_regen"]!, 3);
+        Assert.Equal(18f, (float)rules["hero"]!["stats"]!["mana_regen"]!, 3);                   // 2026-11-21 조작 정체성 A: 12 → 18(gdd 48.4)
 
         var rooms = RealData.Read("rules/rooms.json")["rules"]!["rooms"]!;
         Assert.Equal("reward_upgrade", (string)rooms["upgrade_reward"]!);

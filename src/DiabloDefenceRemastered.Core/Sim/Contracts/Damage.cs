@@ -45,8 +45,6 @@ public enum DamageCause : byte
     Hazard,
     /// <summary>예고된 지연 폭발(<c>telegraphed_blast</c>).</summary>
     Telegraph,
-    /// <summary>주인공이 때려서 되돌아온 피해(가시 오라 — 거리 무관). 어둠 속 기습이 아니라 <c>hidden_hits</c> 로 세지 않는다(2026-11-21).</summary>
-    Reflect,
 }
 
 /// <summary>

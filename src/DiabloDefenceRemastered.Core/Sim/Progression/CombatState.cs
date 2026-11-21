@@ -57,6 +57,11 @@ public sealed class CombatState
     public bool ShopAway = true;
     /// <summary>이 방에서 닫은 선택 창 수(2026-11-18 — 로그 <c>ROOM windows</c>, 고르기·건너뛰기 모두).</summary>
     public int WindowsClosed;
+    /// <summary>
+    /// 마나 집계(2026-11-21 조작 정체성 A — 로그 <c>ROOM mana_short·casts</c>, 이 방): 키 주문 칸이 쿨이 끝나고 다른 시전이 없는 틱(칸마다, 키 입력과 무관),
+    /// 그중 마나가 모자란 틱, 키 주문 시전 수.
+    /// </summary>
+    public int KeyReadyTicks, KeyManaShortTicks, KeyCasts;
     /// <summary>능력치를 다시 계산해야 함(칸·레벨·덧값이 바뀜).</summary>
     public bool StatsDirty = true;
 

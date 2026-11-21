@@ -64,7 +64,7 @@ public static class MinimapStyle
 }
 
 /// <summary>미니맵 점 하나(월드 px, 색, 지름 px).</summary>
-public readonly record struct MinimapDot(Vector2 World, Rgb Color, float Size);
+public readonly record struct MinimapDot(Vector2 World, Rgb Color, float Size, bool Outline = false);
 
 /// <summary>
 /// 미니맵 (설계서 8.2, 기획 12.1). 월드 ÷ 16 축척, 오른쪽 위 HUD 아래. <see cref="IWorldBound"/> — 방마다 그 방 맵으로 다시 만든다(7.11).
@@ -165,9 +165,13 @@ public sealed class Minimap(AppServices app) : IWorldBound
             else if (p.Reward is not null || p.GatesExit || p.Def.Kind == PickupKind.Chest) into.Add(new MinimapDot(p.Pos, Theme.Gold, 3f));
         }
 
-        // 방 등불(2026-11-21 빛과 어둠): 늘 보임 — 켜짐 주황, 켤 수 있음 흐린 주황, 꺼진 뒤 기다림 회색(어둠 속에서 찾아가게)
+        // 상인(2026-11-21 사용자 "지도에 상인 위치 표시"): 상인 방 보상·문 단계에 서는 자리(WorldRenderer.MerchantSpot 와 같은 조건) — 획득물 금색 점과 갈리게 크게 + 검은 테
+        if (room is { Shop: not null, Phase: RoomPhase.Reward or RoomPhase.Doors })
+            into.Add(new MinimapDot(room.RewardSpot, MerchantColor, 6f, Outline: true));
+
+        // 방 등불(2026-11-21): 늘 보임 — 켜짐 = 버프 색, 켤 수 있음 흐린 주황, 꺼진 뒤 기다림 회색(찾아가게)
         foreach (var lamp in world.Lamps)
-            into.Add(new MinimapDot(lamp.Pos, lamp.Lit ? LampLitColor : lamp.Ready ? LampReadyColor : Theme.Grey, lamp.Lit ? 4f : 3f));
+            into.Add(new MinimapDot(lamp.Pos, lamp.Lit ? Core.Sim.Heroes.Lantern.BuffDef(world, lamp.Buff)?.Color ?? LampLitColor : lamp.Ready ? LampReadyColor : Theme.Grey, lamp.Lit ? 4f : 3f));
 
         var cleanup = room is { Phase: RoomPhase.Cleanup };
         foreach (var e in world.Enemies.Items)
@@ -194,6 +198,8 @@ public sealed class Minimap(AppServices app) : IWorldBound
 
     /// <summary>엘릭서(패시브·자동 스킬 카드 — 2026-11-18) 색 = 초록 병 색조.</summary>
     public static readonly Rgb ElixirColor = new(120, 230, 140);
+    /// <summary>상인 점 색(2026-11-21 — 금화 금색).</summary>
+    public static readonly Rgb MerchantColor = new(255, 205, 70);
     /// <summary>방 등불 점 색(2026-11-21): 켜짐·켤 수 있음.</summary>
     public static readonly Rgb LampLitColor = new(255, 170, 60), LampReadyColor = new(170, 110, 50);
 
@@ -233,6 +239,7 @@ public sealed class Minimap(AppServices app) : IWorldBound
         {
             var p = origin + d.World * Scale;
             var h = d.Size / 2;
+            if (d.Outline) c.Fill(new RectF(p.X - h - 1, p.Y - h - 1, p.X + h + 1, p.Y + h + 1), Rgb.Black, Alpha);
             c.Fill(new RectF(p.X - h, p.Y - h, p.X + h, p.Y + h), d.Color, Alpha);
         }
     }

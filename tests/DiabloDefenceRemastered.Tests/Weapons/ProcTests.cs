@@ -46,8 +46,10 @@ public class ProcTests
         var t = World((StatKey.ConquerorPct, 0.1f), (StatKey.MarkPct, 0.05f));
         var w = t.World;
         var e = Tank(t);
-        var first = Hit(w, e, 100f, 0);                                   // 중첩 0
-        var second = Hit(w, e, 100f, 0);                                  // 정복자 1·낙인 1 로 계산 → × 1.15
+        Procs.OnSpellCast(w);
+        var first = Hit(w, e, 100f, 1);                                   // 중첩 0 — 키 주문 명중이 정복자 1
+        Procs.OnSpellCast(w);
+        var second = Hit(w, e, 100f, 1);                                  // 정복자 1·낙인 1 로 계산 → × 1.15
         Assert.Equal((2, 2), (w.Hero.ConquerorStacks, e.MarkStacks));   // 맞은 뒤 쌓임
         Assert.True(second > first * 1.12f, $"{first} → {second}");
 
@@ -56,6 +58,27 @@ public class ProcTests
         var full = Hit(x.World, low, 100f, 0);
         low.Hp = low.MaxHp * 0.3f;
         Assert.True(Hit(x.World, low, 100f, 0) > full * 1.4f);            // 40% 아래 × 1.5
+    }
+
+    /// <summary>정복자(2026-11-21): 자동 무기는 쌓지 않고, 키 주문은 시전 한 번에 한 칸(여러 발·여러 적을 맞혀도).</summary>
+    [Fact]
+    public void Conqueror_OnlyKeySpells_OneStackPerCast()
+    {
+        var t = World((StatKey.ConquerorPct, 0.1f));
+        var w = t.World;
+        var e = Tank(t);
+        var f = Tank(t, 200f);
+        for (var i = 0; i < 5; i++) Hit(w, e, 1f, 0);                    // 자동 무기 — 안 쌓임
+        Assert.Equal(0, w.Hero.ConquerorStacks);
+        Procs.OnSpellCast(w);
+        Hit(w, e, 1f, 1);
+        Hit(w, f, 1f, 1);                                                 // 같은 시전의 둘째 명중(여러 발·다른 적)
+        Hit(w, e, 1f, 1);
+        Assert.Equal(1, w.Hero.ConquerorStacks);
+        Procs.OnSpellCast(w);
+        Hit(w, e, 1f, 0);                                                 // 자동 무기는 시전 표시를 쓰지 않음
+        Hit(w, e, 1f, 1);
+        Assert.Equal(2, w.Hero.ConquerorStacks);
     }
 
     [Fact]
@@ -124,6 +147,27 @@ public class ProcTests
         w.Damage.ToHero(EntityId.None, 5f);
         new DamageResolveSystem().Tick(w);
         Assert.Equal(hp, w.Hero.Hp, 3);                                   // 보호막이 받음
+    }
+
+    /// <summary>가시(2026-11-21 — 우두머리 손즈를 주인공 패시브로): 몸으로 때린 적에게만 되돌림(투사체·환경 피해는 아님).</summary>
+    [Fact]
+    public void Thorns_ReflectsBodyHitsOnly()
+    {
+        var t = World((StatKey.ThornsDamage, 12f));
+        var w = t.World;
+        var e = t.AddEnemy(t.Hero.Pos + new Vector2(30f, 0f), CombatKit.Skeleton);
+        e.Hp = e.MaxHp = 1000f;
+        w.Hero.InvulnTime = 0f;
+        w.Damage.ToHero(e.Id, 5f);                                         // 몸 타격(투사체 단계 전 요청)
+        new DamageResolveSystem().Tick(w);
+        new DamageResolveSystem().Tick(w);                                 // 되돌린 요청은 다음 처리에서
+        Assert.True(e.Hp < 1000f);
+        var hp = e.Hp;
+        w.Hero.InvulnTime = 0f;
+        w.Damage.ToHero(EntityId.None, 5f);                                // 때린 적이 없는 피해 — 되돌릴 곳 없음
+        new DamageResolveSystem().Tick(w);
+        new DamageResolveSystem().Tick(w);
+        Assert.Equal(hp, e.Hp);
     }
 
     [Fact]

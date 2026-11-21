@@ -35,38 +35,41 @@
       // 적 성장(2026-11-15 사용자 결정 "방 순번 + 액트 배율"): 방마다 체력 +8%·피해 +4%(방 9 = 체력 ×1.64·피해 ×1.32 — 처음 +15%·+7% 는 자동 조작이 2~4번 방에서 죽어 낮춤).
       // hp[0]·damage[0] = 액트 배율(액트 1 = 1, 액트가 바뀔 때 크게 — 밸런스 방향 2026-11-15).
       // 방 안 시간 성장(hp[1]·damage[1])은 room_* 가 있으면 쓰지 않는다 — 방 없는 월드(개발 아레나)만
-      "scaling": { "hp": [1.0, 0.08], "damage": [1.0, 0.03], "room_hp": 0.08, "room_damage": 0.04 },
+      // 2026-11-21 조작 정체성 A(gdd 48절 — 적은 적게, 하나하나 단단하게): 액트 체력 배율 1.0 → 1.2(생성 수를 약 절반으로 — 1.5 는 측정에서 넷 다 짐)
+      "scaling": { "hp": [1.2, 0.08], "damage": [1.0, 0.03], "room_hp": 0.08, "room_damage": 0.04 },
       // 정예 무리 시작 02:00 → 04:00(2026-11-15 밸런스 측정 — 3번 방부터 정예가 나와 새 저장 판이 3~4번 방에서 몰려 죽었다, 이제 5번 방부터)
-      "elite_chance": { "from": "04:00", "at": "00:30", "chance": 0.25 },
+      // 2026-11-21 A: 정예 무리 확률 0.25 → 0.35(위협을 수 대신 정예로)
+      "elite_chance": { "from": "04:00", "at": "00:30", "chance": 0.35 },
+      // 2026-11-21 A: 동시 최대·초당 생성을 약 절반으로(앞 구간은 덜 — 늦은 구간 200/5.5 → 95/2.8). 측정(48.1): 7번 방부터 무리를 자동 한 칸이 쓸었다
       "spawn_intervals": [
-        { "from": "00:00", "to": "01:00", "max_alive": 25,  "per_second": 0.8, "weights": { "skeleton": 100 } },
-        { "from": "01:00", "to": "02:00", "max_alive": 45,  "per_second": 1.3, "weights": { "skeleton": 70, "zombie": 30 } },
-        { "from": "02:00", "to": "02:30", "max_alive": 60,  "per_second": 1.8, "weights": { "skeleton": 50, "zombie": 30, "skeleton_archer": 20 } },
-        { "from": "02:30", "to": "03:00", "max_alive": 60,  "per_second": 1.8, "weights": { "skeleton": 45, "zombie": 25, "skeleton_archer": 15 } },
-        { "from": "03:00", "to": "04:00", "max_alive": 80,  "per_second": 2.3, "weights": { "skeleton": 35, "zombie": 20, "skeleton_archer": 15, "burning_dead": 15 } },
-        { "from": "04:00", "to": "05:00", "max_alive": 100, "per_second": 2.8, "weights": { "skeleton": 30, "zombie": 20, "skeleton_archer": 10, "burning_dead": 15, "ghoul": 10 } },
-        { "from": "05:00", "to": "06:00", "max_alive": 90,  "per_second": 2.5, "weights": { "skeleton": 30, "zombie": 20, "skeleton_archer": 10, "burning_dead": 15, "ghoul": 10 } },
-        { "from": "06:00", "to": "07:00", "max_alive": 130, "per_second": 3.5, "weights": { "skeleton": 25, "zombie": 15, "skeleton_archer": 10, "burning_dead": 10, "ghoul": 15 } },
-        { "from": "07:00", "to": "07:30", "max_alive": 150, "per_second": 4.0, "weights": { "skeleton": 20, "zombie": 15, "skeleton_archer": 10, "burning_dead": 15, "ghoul": 10 } },
-        { "from": "07:30", "to": "08:30", "max_alive": 135, "per_second": 3.6, "weights": { "skeleton": 20, "zombie": 15, "skeleton_archer": 10, "burning_dead": 15, "ghoul": 10 } },
-        { "from": "08:30", "to": "09:00", "max_alive": 170, "per_second": 4.5, "weights": { "skeleton": 20, "zombie": 10, "skeleton_archer": 5, "burning_dead": 15, "ghoul": 10 } },
-        { "from": "09:00", "to": "10:00", "max_alive": 200, "per_second": 5.5, "weights": { "skeleton": 20, "zombie": 10, "burning_dead": 15, "ghoul": 15 } } ],
+        { "from": "00:00", "to": "01:00", "max_alive": 20,  "per_second": 0.7, "weights": { "skeleton": 100 } },
+        { "from": "01:00", "to": "02:00", "max_alive": 32,  "per_second": 1.0, "weights": { "skeleton": 70, "zombie": 30 } },
+        { "from": "02:00", "to": "02:30", "max_alive": 40,  "per_second": 1.3, "weights": { "skeleton": 50, "zombie": 30, "skeleton_archer": 20 } },
+        { "from": "02:30", "to": "03:00", "max_alive": 40,  "per_second": 1.3, "weights": { "skeleton": 45, "zombie": 25, "skeleton_archer": 15 } },
+        { "from": "03:00", "to": "04:00", "max_alive": 48,  "per_second": 1.5, "weights": { "skeleton": 35, "zombie": 20, "skeleton_archer": 15, "burning_dead": 15 } },
+        { "from": "04:00", "to": "05:00", "max_alive": 56,  "per_second": 1.7, "weights": { "skeleton": 30, "zombie": 20, "skeleton_archer": 10, "burning_dead": 15, "ghoul": 10 } },
+        { "from": "05:00", "to": "06:00", "max_alive": 52,  "per_second": 1.6, "weights": { "skeleton": 30, "zombie": 20, "skeleton_archer": 10, "burning_dead": 15, "ghoul": 10 } },
+        { "from": "06:00", "to": "07:00", "max_alive": 66,  "per_second": 1.9, "weights": { "skeleton": 25, "zombie": 15, "skeleton_archer": 10, "burning_dead": 10, "ghoul": 15 } },
+        { "from": "07:00", "to": "07:30", "max_alive": 75,  "per_second": 2.1, "weights": { "skeleton": 20, "zombie": 15, "skeleton_archer": 10, "burning_dead": 15, "ghoul": 10 } },
+        { "from": "07:30", "to": "08:30", "max_alive": 70,  "per_second": 2.0, "weights": { "skeleton": 20, "zombie": 15, "skeleton_archer": 10, "burning_dead": 15, "ghoul": 10 } },
+        { "from": "08:30", "to": "09:00", "max_alive": 85,  "per_second": 2.4, "weights": { "skeleton": 20, "zombie": 10, "skeleton_archer": 5, "burning_dead": 15, "ghoul": 10 } },
+        { "from": "09:00", "to": "10:00", "max_alive": 95,  "per_second": 2.8, "weights": { "skeleton": 20, "zombie": 10, "burning_dead": 15, "ghoul": 15 } } ],
         // 보스 중 간격 없음(2026-11-18 사용자 결정 "보스전은 보스가 쫄병을 소환 — 일반 스테이지처럼 몹이 나오지 않고 1:1 대결"): v0.9.5 의 during boss 40/1.2 를 뺐다.
         // 쫄병은 해골왕 페이즈마다 부르기(raise3·raise4·raise_p3 — enemies/bosses/act1.json)로만 나온다
       "events": [
         { "at": "00:00", "type": "banner", "text": "대성당", "duration": 2 },
         { "at": "02:00", "type": "march", "enemy": "skeleton_archer", "count": 5, "at_entry": "gate_ne", "toward": "center", "straight": 15 },
-        { "at": "03:00", "type": "ring", "enemy": "burning_dead", "count": 12, "radius": 400 },
+        { "at": "03:00", "type": "ring", "enemy": "burning_dead", "count": 8, "radius": 400 },   // 2026-11-21 A: 이벤트 무리도 줄임(12 → 8)
         { "at": "04:30", "type": "elite_pack", "enemy": "skeleton", "count": 4, "affixes": 1 },
         { "at": "05:00", "type": "miniboss", "enemy": "rotfeast", "at_entry": "gate_sw" },
-        { "at": "05:20", "type": "escort", "enemy": "skeleton_captain", "escorts": 8, "at_entry": "gate_nw" },
+        { "at": "05:20", "type": "escort", "enemy": "skeleton_captain", "escorts": 5, "at_entry": "gate_nw" },
         { "at": "06:20", "type": "elite_pack", "enemy": "ghoul", "count": 4, "affixes": 1, "unique_chance": 1.0 },
-        { "at": "07:00", "type": "march", "enemy": "skeleton", "count": 20, "at_entry": "gate_se", "toward_entry": "gate_nw", "straight": 15 },
+        { "at": "07:00", "type": "march", "enemy": "skeleton", "count": 12, "at_entry": "gate_se", "toward_entry": "gate_nw", "straight": 15 },
         { "at": "07:30", "type": "miniboss", "enemy": "blackash", "at_entry": "gate_nw" },
-        { "at": "07:50", "type": "escort", "enemy": "skeleton_captain", "escorts": 6, "at_entry": "gate_ne" },
-        { "at": "08:50", "type": "escort", "enemy": "skeleton_captain", "escorts": 8, "at_entry": "gate_nw" },
-        { "at": "08:50", "type": "escort", "enemy": "skeleton_captain", "escorts": 8, "at_entry": "gate_ne" },
-        { "at": "09:25", "type": "ring", "enemy": "zombie", "count": 24, "radius": 420 },
+        { "at": "07:50", "type": "escort", "enemy": "skeleton_captain", "escorts": 4, "at_entry": "gate_ne" },
+        { "at": "08:50", "type": "escort", "enemy": "skeleton_captain", "escorts": 5, "at_entry": "gate_nw" },
+        { "at": "08:50", "type": "escort", "enemy": "skeleton_captain", "escorts": 5, "at_entry": "gate_ne" },
+        { "at": "09:25", "type": "ring", "enemy": "zombie", "count": 14, "radius": 420 },
         { "at": "09:30", "type": "banner", "text": "땅이 울린다…", "duration": 3, "shake": { "px": 1, "duration": 30 } },
         { "at": "10:00", "type": "boss", "enemy": "skeleton_king", "at_entry": "gate_ne" },
         { "at": "10:40", "type": "room_supply", "anchor": "room_blood", "pickup": "healing_potion" },

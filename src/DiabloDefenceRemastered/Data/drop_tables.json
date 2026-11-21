@@ -6,7 +6,7 @@
 {
   "drop_tables": [
     { "id": "dt_common", "entries": [
-        { "pickup": "gold", "chance": 0.10, "value": [3, 7] },
+        { "pickup": "gold", "chance": 0.18, "value": [3, 7] },   // 2026-11-21 A: 일반 적이 약 절반으로 줄어 0.10 → 0.18(판 금화 비슷하게)
         { "pickup": "healing_potion", "chance": 0.003 },
         { "pickup": "mana_potion", "chance": 0.003 },
         { "pickup": "mana_surge", "chance": 0.002 },

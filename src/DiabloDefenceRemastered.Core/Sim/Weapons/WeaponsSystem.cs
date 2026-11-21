@@ -21,7 +21,7 @@ public sealed class WeaponsSystem : ISimSystem
         _target.Tick(world);
         var hero = world.Hero;
         if (hero.Dead || world.Outcome != RunOutcome.Running) return;
-        Lantern.Tick(world);   // 등불 — 게이지·빛 반경(2026-11-20 빛과 어둠, 반경은 다음 틱 시야부터)
+        Lantern.Tick(world);   // 방 등불 — 켜기·끄기·버프 영역(2026-11-21, 버프가 바뀌면 바로 아래 능력치 다시 계산)
         Procs.Tick(world);   // 발동 패시브 시간·예약 피해(2026-11-15) — 무기 단계 맨 앞, 같은 틱 DamageResolve 가 처리
         var state = world.Combat;
         if (state.StatsDirty) HeroStats.Recompute(world);
@@ -32,7 +32,7 @@ public sealed class WeaponsSystem : ISimSystem
             ref var slot = ref hero.Weapons[i];
             if (slot.Def is not { } def) continue;
             var pattern = FirePatterns.Of(def);
-            var stats = WeaponStats.Resolve(def, slot.Level, hero.Stats, pattern, surge);
+            var stats = WeaponStats.Resolve(def, slot.Level, hero.Stats, pattern, surge, WeaponStats.AutoMul(world, def, slot.Level));
             pattern.Tick(world, i, ref slot, stats);
             if (def.Active)
             {
@@ -112,9 +112,17 @@ public sealed class WeaponsSystem : ISimSystem
             return;
         }
         var key = SpellIndex(hero, i);
+        // 마나 집계(2026-11-21 — ROOM mana_short): 키를 누르든 말든, 쿨이 끝났고 다른 시전이 없는 칸 틱 중 마나가 모자란 틱
+        var idle = hero.SpellCastSlot < 0 && hero.BlinkCast <= 0f && slot.Cooldown <= 1e-5f;
+        if (idle && key >= 0)
+        {
+            world.Combat.KeyReadyTicks++;
+            if (!CanCast(hero, slot)) world.Combat.KeyManaShortTicks++;
+        }
         if (key < 0 || (world.Command.Buttons & SpellButtons[key]) == 0) return;
         // 다른 주문 시전·순간이동 시전 중에는 새로 시작하지 않는다
-        if (hero.SpellCastSlot >= 0 || hero.BlinkCast > 0f || !CanCast(hero, slot)) return;
+        if (!idle || !CanCast(hero, slot)) return;
+        world.Combat.KeyCasts++;
         // 누른 틱에 마나·쿨을 낸다(시전 중 다시 누르기·다른 칸과 겹치기 방지)
         hero.Mana -= def.ManaCost;
         hero.ManaIdle = 0f;

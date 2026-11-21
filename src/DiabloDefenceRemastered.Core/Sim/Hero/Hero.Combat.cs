@@ -7,9 +7,10 @@ public sealed partial class Hero
     public float MaxHpFactor = 1f;
 
     // ── 발동 패시브 상태(2026-11-15 "롤 같은 패시브" — Sim/Weapons/Procs). 방 사이에 넘기지 않는다(방마다 새로) ──
-    /// <summary>정복자 중첩(0..10)·남은 시간.</summary>
+    /// <summary>정복자 중첩(0..10)·남은 시간·이번 키 주문 시전이 아직 한 칸을 안 줬나(2026-11-21 — 시전당 한 칸).</summary>
     public int ConquerorStacks;
     public float ConquerorTime;
+    public bool ConquerorArmed;
     /// <summary>주문 칼날: 키 주문을 쓴 뒤 남은 창(초) — 다음 자동 무기 한 발이 씀.</summary>
     public float SpellbladeTime;
     /// <summary>신속: 이동 증가 남은 시간, 맞힌 키 주문 칸 비트·그 창.</summary>
@@ -23,14 +24,17 @@ public sealed partial class Hero
     /// <summary>대기 중인 발동 피해(감전 = 다음 무기 단계, 혜성 = 0.8초 뒤).</summary>
     public readonly List<PendingProc> PendingProcs = [];
 
-    /// <summary>등불 게이지(2026-11-20 빛과 어둠 — <c>Lantern</c>). 음수 = 이 방에서 아직 안 정함(첫 틱에 <c>rules.lantern.start</c>). 방마다 새로.</summary>
-    public float Light = -1f;
+    /// <summary>등불 버프(2026-11-21 — <c>Lantern</c>): <c>rules.lantern.lamps.buffs</c> 번호(−1 = 없음)·영역을 나간 뒤 남은 시간. 방마다 새로.</summary>
+    public int LampBuff = -1;
+    public float LampBuffTime;
 
     partial void ResetCombat()
     {
         MaxHpFactor = 1f;
-        Light = -1f;
+        LampBuff = -1;
+        LampBuffTime = 0f;
         ConquerorStacks = PhaseRushSlots = 0;
+        ConquerorArmed = false;
         ConquerorTime = SpellbladeTime = HasteTime = PhaseRushTime = Shield = ShieldTime = GuardCooldown = ElectrocuteCooldown = CometCooldown = 0f;
         PendingProcs.Clear();
     }

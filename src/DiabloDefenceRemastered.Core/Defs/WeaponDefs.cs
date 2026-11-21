@@ -181,8 +181,6 @@ public sealed record PickupDef : IDef
     public bool SkipWhenFull { get; init; }
     /// <summary>효과량(회복량, 쿨 감소 비율 …).</summary>
     public float? Amount { get; init; }
-    /// <summary>주우면 채우는 등불(2026-11-20 빛과 어둠 — 경험치 보석 = 빛 조각, <c>Lantern.Add</c>). 0 = 없음.</summary>
-    public float Light { get; init; }
     public float? Duration { get; init; }
     /// <summary>
     /// 바닥 그림(v0.9.1 V8 — 원작 <c>items\*</c> 떨어짐 애니 전부를 한 번 돌리고 마지막 프레임에서 멈춤, 프레임 0.05s). 가져오기 확인 전에는 null 이고 <see cref="Draw"/> 가 정식 대체.

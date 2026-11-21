@@ -50,7 +50,7 @@ public sealed class RealDataLoadTests
         Assert.NotEmpty(normal);
         foreach (var e in normal) Assert.Equal("dt_common", e.DropTable?.Def.Id);
         var common = r.Defs.DropTables.Get("dt_common").Entries.Single(x => x.Pickup.Def.Id == "gold");
-        Assert.Equal(0.10f, common.Chance);
+        Assert.Equal(0.18f, common.Chance);   // 2026-11-21 조작 정체성 A — 일반 적이 약 절반이라 0.10 → 0.18
         Assert.Equal([3, 7], common.Value!);
         var ranks = r.Defs.Rules.Ranks!;
         Assert.Equal("dt_elite", ranks.Elite!.DropTable?.Def.Id);

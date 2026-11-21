@@ -65,6 +65,8 @@ public enum StatKey : byte
     [JsonStringEnumMemberName("shock_stun")] ShockStun,
     /// <summary>순간이동 도착 무적(초) — 무적 = <c>rules.hero.blink.invuln</c> + 값, 0 아래는 0. 숙련 Lv3 가 +0.1(2026-11-18 구르기처럼 충전이 짧아져 충전 −15% 를 바꿈).</summary>
     [JsonStringEnumMemberName("blink_invuln")] BlinkInvuln,
+    /// <summary>가시(2026-11-21 패시브 — 옛 우두머리 오라 손즈를 옮김): 몸으로 때린 적(근접·돌진)에게 되돌리는 피해(주인공 피해 % 를 거침).</summary>
+    [JsonStringEnumMemberName("thorns_damage")] ThornsDamage,
 }
 
 /// <summary>
@@ -103,7 +105,7 @@ public enum StatSources : byte
 
 public static class StatKeys
 {
-    public const int Count = 35;   // 2026-11-18 blink_invuln, 2026-11-15 max_mana·mana_regen·mana_shield, 발동 패시브·CC 11
+    public const int Count = 36;   // 2026-11-21 thorns_damage, 2026-11-18 blink_invuln, 2026-11-15 max_mana·mana_regen·mana_shield, 발동 패시브·CC 11
     public const int EnemyCount = 6;
 
     private static readonly Dictionary<string, StatKey> HeroByName = BuildNames<StatKey>();

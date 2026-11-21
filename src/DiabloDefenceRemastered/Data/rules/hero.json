@@ -6,7 +6,7 @@
       "class": "sorcerer",                                    // 고른 직업이 없을 때(MVP·--hero 없음·저장 없음, 6.16)
       "invuln_after_hit": 0.25,                               // 기획 4.1 피격 무적
       "mana_delay": 0.4,                                      // 마나를 쓴 뒤 회복이 시작되기까지(초) — 2026-11-15 0.6 → 1.0 ("마나가 너무 빨리 참"), 2026-11-18 사용자 결정 B4: 1.0 → 0.4(회복 12 유지 — 시전마다 0 으로 돌아가 키 주문 시간의 69% 가 막혔다)
-      "stats": { "max_hp": 100, "move_speed": 95, "armor": 0, "regen": 0, "pickup_radius": 80, "max_mana": 100, "mana_regen": 12 },   // 마나 2026-11-15 기력 방식(작은 통·회복) — 사용자 관찰 "마나가 너무 빨리 참": 35 → 12   // 모든 직업의 기본값 = 마법사 값(기획 4.1 — v0.9 획득 반경 60 → 80, 11.7)
+      "stats": { "max_hp": 100, "move_speed": 95, "armor": 0, "regen": 0, "pickup_radius": 80, "max_mana": 100, "mana_regen": 18 },   // 2026-11-21 조작 정체성 A(gdd 48.4): 회복 12 → 18 — 쿨이 끝난 키 주문 칸의 65~86% 가 마나 대기였다. 마나 2026-11-15 기력 방식(작은 통·회복) — 사용자 관찰 "마나가 너무 빨리 참": 35 → 12   // 모든 직업의 기본값 = 마법사 값(기획 4.1 — v0.9 획득 반경 60 → 80, 11.7)
       "crowd_slow": { "touching": 3, "mul": 0.6 },            // 닿은 적 3 이상이면 이동 ×0.6(기획 4.1)
       "chill": { "move_mul": 0.65, "duration": 2.0, "tint": [120, 180, 255] },   // 냉기 강화 우두머리에게 맞으면 2초 이동 ×0.65(기획 9.3, 2026-11-14) — 다시 맞으면 시간만 채움
       "potions": { "slots": 2, "slots_max": 5, "heal_pct": 0.40, "durations": [5.0, 3.5, 2.0], "bot_threshold": 0.35, "mana_pct": 0.6, "rejuv_slots": 1, "bot_mana_threshold": 0.2 },   // 물약 칸(기획 v0.9.2 11.5 — 열린 질문 51 답): Q 로 한 병 = 최대 체력 40% 를 5초(페핀 3.5·2초), 칸 2(페핀 5까지). 2026-11-13 사용자 요청 "회복 속도를 더 늦게" — 3·2·1.2초에서 늘림
@@ -14,6 +14,8 @@
       // 2026-11-13 사용자 결정: 첫 판부터 2칸·160px 는 길다 → 1칸·96px 에서 시작, 순간이동 숙련이 거리·칸을 늘린다(passives.json).
       // 2026-11-18 사용자 결정 "텔포는 다른 게임의 구르기 같은 것": 한 칸 6초 → 2초, 시전 0.15 → 0.05초(누르면 거의 바로). 칸·거리·무적은 그대로.
       // effect = 떠난 자리·도착 자리(fx_blink — 원작 순간이동 그림은 다음 가져오기 때). 객체 꼴로 적는다(정의 모양 시험이 로더 없이 읽음)
+      // 자동 스킬(2026-11-21 사용자 결정 A "키 주문 액션이 주, 자동은 보조" — gdd 48절): 피해 × damage_mul ÷ (1 + level_damp × (레벨 − 1)). Lv1 ×0.65, Lv8 ×0.32. 첫 값(0.5 는 측정에서 너무 약함) — 측정(ROOM dmg_key·dmg_auto)으로 맞춘다
+      "auto_skill": { "damage_mul": 0.65, "level_damp": 0.15 },
       "blink": { "charges": 1, "recharge": 2.0, "cast": 0.05, "distance": 96, "invuln": 0.2, "min_distance": 24, "effect": { "effect": "fx_blink" } }
     },
     "xp_curve": [                                             // 기획 4.3(v0.8.1): 1→5, 2→15, 19→185, 20→215, 39→785, 40→825
@@ -55,7 +57,7 @@
         "regen": { "label": "초당 회복" }, "area_pct": { "label": "폭발·장판·구체 범위", "format": "pct" },
         "max_mana": { "label": "최대 마나" }, "mana_regen": { "label": "마나 회복" }, "mana_shield": { "label": "마나 실드", "format": "pct" },
         "spellblade_pct": { "label": "강화 피해", "format": "pct" }, "conqueror_pct": { "label": "중첩당 피해", "format": "pct" }, "mark_pct": { "label": "중첩당 받는 피해", "format": "pct" },
-        "electrocute_damage": { "label": "번개 피해" }, "comet_damage": { "label": "혜성 피해" }, "mana_on_kill": { "label": "처치 시 마나" },
+        "electrocute_damage": { "label": "번개 피해" }, "thorns_damage": { "label": "가시 피해" }, "comet_damage": { "label": "혜성 피해" }, "mana_on_kill": { "label": "처치 시 마나" },
         "guard_shield_pct": { "label": "보호막(최대 체력)", "format": "pct" }, "phase_rush_pct": { "label": "이동", "format": "pct" }, "execute_pct": { "label": "피해", "format": "pct" },
         "frost_slow": { "label": "둔화", "format": "pct" }, "shock_stun": { "label": "기절", "unit": "s" },
         "crit_chance": { "label": "치명", "format": "pct" }, "armor": { "label": "방어" }, "knockback_taken_pct": { "label": "받는 넉백", "format": "pct" },

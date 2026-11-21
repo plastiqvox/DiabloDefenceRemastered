@@ -143,28 +143,3 @@ public sealed class HostileAura(HostileAuraParams p) : IAuraPart
         EnemyFx.Effect(w, p.HitEffect, hero.Pos, 0f);
     }
 }
-
-// ── thorns ─────────────────────────────────────────────────────────
-
-public sealed record ThornsParams
-{
-    /// <summary>되돌려 주는 기본 피해(그 적의 damage 배율을 거침 — 주인공 무기 피해 비율이 아니라 고정: 한 방이 큰 주문에 죽지 않게).</summary>
-    public float Damage { get; init; } = 4f;
-    /// <summary>한 번 되돌린 뒤 다시까지(초) — 주인공 무기가 초당 여러 번 맞히므로 꼭 둔다.</summary>
-    public float Cooldown { get; init; } = 0.6f;
-    public EffectRef? HitEffect { get; init; }
-}
-
-/// <summary>손즈 오라(2026-11-18 유니크 오라): 이 적이 맞으면(쿨 지나면) 주인공에게 가시 피해를 되돌린다(거리 무관 — 원작처럼 때린 쪽이 다침).</summary>
-public sealed class Thorns(ThornsParams p) : IHurtHookPart
-{
-    public ThornsParams Params => p;
-
-    public void OnHurt(in EnemyCtx ctx, ref PartSlot slot, in HitLanded hit)
-    {
-        if (slot.Cooldown > 0f || hit.Applied <= 0 || ctx.World.Hero.Dead) return;
-        slot.Cooldown = p.Cooldown;
-        ctx.World.Damage.ToHero(ctx.Self.Id, ctx.FinalDamage(p.Damage), cause: DamageCause.Reflect);   // 되돌린 피해 — 어둠 속 기습으로 세지 않음(2026-11-21)
-        EnemyFx.Effect(ctx.World, p.HitEffect, ctx.World.Hero.Pos, 0f);
-    }
-}

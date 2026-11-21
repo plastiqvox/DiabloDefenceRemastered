@@ -10,8 +10,7 @@ namespace DiabloDefenceRemastered.Core.Sim.Contracts;
 public readonly record struct FxEvent(int Tick, EffectDef Def, Vector2 Pos, float Scale, Rgb Tint, float Radius = 0f, Vector2 Dir = default);
 
 /// <summary>피해 숫자. 같은 대상 0.1s 합치기는 게임 쪽.</summary>
-/// <param name="Dark">어둠 속 적에게 들어간 피해(2026-11-21 빛과 어둠 — 피해 × dark_taken_mul, 회색 숫자).</param>
-public readonly record struct DamageNumber(int Tick, EntityId Target, Vector2 Pos, int Value, bool Crit, bool ToHero, bool Dark = false);
+public readonly record struct DamageNumber(int Tick, EntityId Target, Vector2 Pos, int Value, bool Crit, bool ToHero);
 
 /// <summary>
 /// 적 시체(죽음 애니메이션). 그 순간의 색조·알파·발광을 복사해 간다. Culled 는 내지 않는다.

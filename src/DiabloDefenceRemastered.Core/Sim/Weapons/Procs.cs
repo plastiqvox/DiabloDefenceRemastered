@@ -17,7 +17,8 @@ namespace DiabloDefenceRemastered.Core.Sim.Weapons;
 public static class Procs
 {
     public const int ConquerorMax = 10, MarkMax = 5;
-    public const float ConquerorWindow = 3f, MarkWindow = 4f, SpellbladeWindow = 2f;
+    /// <summary>정복자 유지 6초(2026-11-21 — 키 주문 시전당 한 칸이 되며 3 → 6: 마나 50 주문도 이어 쌓을 수 있게).</summary>
+    public const float ConquerorWindow = 6f, MarkWindow = 4f, SpellbladeWindow = 2f;
     public const float ElectrocuteWindow = 3f, ElectrocuteCooldown = 4f;
     public const float CometDelay = 0.8f, CometRadius = 64f, CometCooldown = 6f;
     public const float PhaseRushWindow = 3f, HasteDuration = 2f;
@@ -86,10 +87,11 @@ public static class Procs
         return m;
     }
 
-    /// <summary>키 주문을 쏨 — 주문 칼날 창을 연다.</summary>
+    /// <summary>키 주문을 쏨 — 주문 칼날 창을 열고, 정복자 한 칸을 받을 수 있게 한다(그 시전의 첫 명중이 씀).</summary>
     public static void OnSpellCast(World w)
     {
         if (S(w, StatKey.SpellbladePct) > 0f) w.Hero.SpellbladeTime = SpellbladeWindow;
+        if (S(w, StatKey.ConquerorPct) > 0f) w.Hero.ConquerorArmed = true;
     }
 
     /// <summary>주인공 피해가 적에게 들어감(죽었어도 — 중첩·감전은 산 적에게만 의미).</summary>
@@ -97,8 +99,11 @@ public static class Procs
     {
         if (r.From != Faction.Hero || (r.Flags & (DamageFlags.Burn | DamageFlags.Poison)) != 0) return;   // 탐·독 틱은 중첩·CC·발동을 다시 하지 않는다
         var hero = w.Hero;
-        if (S(w, StatKey.ConquerorPct) > 0f)
+        // 정복자(2026-11-21 사용자 "자동 스킬 때문에 무조건 유지됨 — 액티브 스킬로만, 차지드 볼트나 여러 발 나가는 스킬도 한 스택만"):
+        // 키 주문 피해만, 시전 한 번에 한 칸(OnSpellCast 가 켠 ConquerorArmed 를 첫 명중이 씀). 유지 시간도 그때만 새로.
+        if (hero.ConquerorArmed && S(w, StatKey.ConquerorPct) > 0f && SlotDef(w, r.WeaponSlot) is { Active: true })
         {
+            hero.ConquerorArmed = false;
             hero.ConquerorStacks = Math.Min(ConquerorMax, hero.ConquerorStacks + 1);
             hero.ConquerorTime = ConquerorWindow;
         }

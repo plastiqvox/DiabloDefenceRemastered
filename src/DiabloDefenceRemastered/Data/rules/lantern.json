@@ -1,15 +1,22 @@
-// 등불 — 빛을 자원으로 (2026-11-20 사용자 결정 "이 게임만의 특징 — 빛과 어둠", 1단계). 값은 첫 값 — 직접 해 보고 맞춘다.
-// stages(2026-11-21 사용자 "불·어둠은 성당 전용 기믹으로"): 이 액트에서만 켠다. 다른 액트는 빛 반경 고정·등불·어둠 규칙 없음.
-// 게이지가 빛 반경(= 시야 반경)을 정한다: 0 이면 스테이지 빛 반경 × min_radius_frac(대성당 380 → 228), 가득이면 그대로. 방(생존·정리)에서 초당 decay 씩 준다. 방마다 start 로 시작.
-// 빛이 닿은 적만 제 피해: 주인공 빛 중심부(시야 반경 × lit_core_frac — 2026-11-21 "어둠의 손해가 UI 에 와닿지 않음": 그 밖 시야 테두리는 보이지만 어둑함),
-//   켜진 방 등불 둘레, 불 장판 둘레(+fire_light_pad), 타는 적, 언 적. 나머지는 받는 피해 × dark_taken_mul(몸이 보랏빛으로 가라앉고 피해 숫자 회색).
-// lamps(2026-11-21 사용자 "내가 등불을 돌아다니면서 켠다면" — 경험치 보석은 11-15 에 없앴다): 방마다 count 개의 꺼진 등불.
-//   둘레 kindle_radius 에 kindle_time 초 머물면 켜짐(사용자 "너무 빨리 켜짐 — 오래 있어야") → 게이지 +light, burn 초 동안 반경 radius 가 밝고 그 안에 서면 초당 +recharge.
-//   켜진 등불 douse_radius 안 적 수만큼 꺼짐 진행 — douse_time 이면 꺼짐(사용자 "몬스터에 의해 다시 꺼지는"). 꺼지면 cooldown 초 뒤 다시. 서로·시작 자리와 spacing 이상 떨어뜨림.
+// 방 등불 — 무작위 버프 영역(2026-11-21 사용자 결정 "횃불이 랜덤한 버프 영역을 제공하는 건, 빛·어둠이 아니라").
+// 1단계(2026-11-20 "이 게임만의 특징 — 빛과 어둠")의 빛 게이지·시야 줄어듦·어둠 속 적 피해 × 0.5 는 걷었다: 처벌은 피해가 왜 줄었는지 읽기 어려웠고,
+// 밝은 중심(시야 × 0.6)이 무기 사거리(300~540)보다 짧아 원거리 적이 늘 반 피해였다. 대성당의 어두운 분위기(스테이지 조명)는 그대로.
+// stages(사용자 "성당 전용 기믹으로"): 이 액트에서만 등불을 놓는다.
+// lamps: 방마다 count 개의 꺼진 등불. 둘레 kindle_radius 에 kindle_time 초 머물면 켜짐(사용자 "오래 있어야") → buffs 중 하나를 weight 로 고름(켜기 전엔 모름, 불꽃 색 = 버프).
+//   burn 초 동안 반경 radius 가 버프 영역 — 그 안에 서면 버프, 나가도 linger 초 남음(사용자 결정 "영역 안 + 나가도 3초").
+//   켜진 등불 douse_radius 안 적 수만큼 꺼짐 진행 — douse_time 이면 꺼짐(사용자 "몬스터에 의해 다시 꺼지는"). 꺼지면 cooldown 초 뒤 다시(버프도 새로). 서로·시작 자리와 spacing 이상.
+// buffs.stats 는 주인공 능력치(rules/hero.json stat_labels 의 키)에 더한다. 값은 첫 값 — 직접 해 보고 맞춘다.
 {
   "rules": {
-    "lantern": { "stages": ["stage_cathedral"], "max": 100, "start": 100, "decay": 2.0, "min_radius_frac": 0.6, "lit_core_frac": 0.6, "dark_taken_mul": 0.5, "fire_light_pad": 40,
-                 "lamps": { "count": 4, "light": 35, "radius": 160, "recharge": 6, "burn": 30, "cooldown": 10,
-                            "kindle_radius": 60, "kindle_time": 2.0, "douse_radius": 50, "douse_time": 3.0, "spacing": 280 } }
+    "lantern": { "stages": ["stage_cathedral"],
+                 "lamps": { "count": 4, "radius": 160, "burn": 30, "cooldown": 10, "linger": 3,
+                            "kindle_radius": 60, "kindle_time": 2.0, "douse_radius": 50, "douse_time": 3.0, "spacing": 280,
+                            "buffs": [
+                              { "id": "wrath", "name": "분노의 불", "color": [255, 90, 60],   "weight": 100, "stats": { "damage_pct": 0.3 } },
+                              { "id": "haste", "name": "신속의 불", "color": [255, 220, 90],  "weight": 100, "stats": { "cooldown_pct": 0.2 } },
+                              { "id": "life",  "name": "생명의 불", "color": [110, 230, 120], "weight": 100, "stats": { "regen": 4 } },
+                              { "id": "mana",  "name": "마력의 불", "color": [110, 160, 255], "weight": 100, "stats": { "mana_regen": 12 } },
+                              { "id": "wind",  "name": "바람의 불", "color": [180, 240, 255], "weight": 100, "stats": { "move_pct": 0.25 } }
+                            ] } }
   }
 }

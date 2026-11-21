@@ -30,6 +30,9 @@ public static class HeroStats
             if (hero.Blessings[i].Def is { } b) Add(s, b, hero.Blessings[i].Level);
         var mods = world.Combat.Mods;
         for (var i = 0; i < mods.Length; i++) s[(StatKey)i] += mods[i];
+        // 등불 버프(2026-11-21 — 켠 방 등불 영역 안·나간 뒤 잠깐, Lantern): 장비 상한 자르기 전에 더한다
+        if (Lantern.ActiveBuff(world) is { } lampBuff)
+            foreach (var (k, v) in lampBuff.Stats) s[k] += v;
         if (world.Defs.Rules.Equipment is { } equipment)
         {
             EquipStats.Add(s, hero.Equipment, world.Defs, equipment);

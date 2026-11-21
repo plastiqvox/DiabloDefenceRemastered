@@ -37,7 +37,7 @@
     // 저주받은(2026-11-18 사용자 "앰플리파이어도 — 유니크 몹에", 디아2 Cursed): 맞으면 주인공에게 앰플리파이 데미지 3초(받는 피해 +33%, 머리 위 저주 그림 — Elements.HeroAmplify)
     { "id": "cursed", "name": "저주받은", "label": "저주", "ranks": ["unique"], "group": "enchant", "amplify": true, "glow": [200, 80, 200],
       "light": { "color": [190, 90, 210], "radius": 100, "intensity": 0.6, "height": 50 } },
-    // ── 주인공을 해치는 오라(hostile_aura·thorns — 피해는 그 적의 damage 배율을 거침) ──
+    // ── 주인공을 해치는 오라(hostile_aura — 피해는 그 적의 damage 배율을 거침). 손즈(때리면 가시 피해가 되돌아옴)는 2026-11-21 사용자 "쏜즈는 빼자" 로 없앰 ──
     // 홀리 파이어: 반경 안 주인공에게 1.5초마다 불 펄스
     { "id": "aura_holy_fire", "name": "성화의", "label": "홀리 파이어", "ranks": ["unique"], "group": "aura", "glow": [255, 140, 60], "overlay": "fx_aura_holyfire",
       "behaviors_add": [ { "type": "hostile_aura", "radius": 200, "interval": 1.5, "damage": 4, "hit_effect": "fx_hit_holyfire" } ] },
@@ -50,9 +50,6 @@
     // 컨빅션: 반경 안 주인공 방어 −5
     { "id": "aura_conviction", "name": "확신의", "label": "컨빅션", "ranks": ["unique"], "group": "aura", "glow": [200, 120, 255], "overlay": "fx_aura_conviction",
       "behaviors_add": [ { "type": "hostile_aura", "radius": 260, "armor_down": 5 } ] },
-    // 손즈: 이 적을 때리면(0.6초마다) 가시 피해가 되돌아옴
-    { "id": "aura_thorns", "name": "가시의", "label": "손즈", "ranks": ["unique"], "group": "aura", "glow": [220, 200, 160], "overlay": "fx_aura_thorns",
-      "behaviors_add": [ { "type": "thorns", "damage": 4, "cooldown": 0.6, "hit_effect": "fx_hit_thorns" } ] },
 
     // ── 우두머리 전용: 그 밖 ──
     // 순간이동: 주인공이 200~900px 이면 7s 마다 주인공 둘레 150~210 에 예고 원 0.6s 뒤 나타남

@@ -14,7 +14,7 @@ public class ArtDataTests
         // 단계 2 wp5: 원작 그림(atlas — 바닥 아이템 item_*·물체 obj_*1·상인 towner_*)은 가져오기가 만든 d1/ 아래, 대체 그림(grid)은 exe PNG
         foreach (var s in sprites.Where(s => s.Source == SpriteSource.Atlas))
         {
-            Assert.Matches("^(item_|obj_[a-z]+1$|obj_lamp_[a-z]+$|towner_)", s.Id);   // obj_lamp_* = 방 등불 받침·불꽃(2026-11-21 빛과 어둠)
+            Assert.Matches("^(item_|obj_[a-z]+1$|obj_lamp_[a-z]+$|towner_)", s.Id);   // obj_lamp_* = 방 등불 받침·불꽃(2026-11-21)
             Assert.StartsWith("d1/", s.File);
             Assert.Equal(1, s.Directions);
             Assert.True(s.Origin.X >= 0 && s.Origin.X <= s.Frame.X && s.Origin.Y >= 0 && s.Origin.Y <= s.Frame.Y, $"{s.Id} origin 이 칸 밖");

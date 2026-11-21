@@ -6,121 +6,41 @@ using DiabloDefenceRemastered.Tests.Data;
 namespace DiabloDefenceRemastered.Tests.Weapons;
 
 /// <summary>
-/// 등불 — 빛을 자원으로(2026-11-20 사용자 결정 "이 게임만의 특징 — 빛과 어둠", 1단계 — <see cref="Lantern"/>):
-/// 게이지가 줄고 보석이 채우고, 빛 반경이 게이지를 따르고, 빛이 닿지 않은 적은 받는 피해가 준다(불 장판·타는 적·언 적은 빛 안).
+/// 방 등불 — 무작위 버프 영역(2026-11-21 사용자 결정 "횃불이 랜덤한 버프 영역을 제공하는 건, 빛·어둠이 아니라" — <see cref="Lantern"/>):
+/// 둘레에 머물러야 켜지고, 켜질 때 버프를 고르고, 영역 안이면 버프·나가면 잠깐 남고, 적이 끈다.
 /// </summary>
 public class LanternTests
 {
-    private static readonly LanternRulesDef Rules = new() { Max = 100f, Start = 100f, Decay = 10f, MinRadiusFrac = 0.5f, DarkTakenMul = 0.5f, FireLightPad = 40f };
-
-    private static (TestWorld T, World W) World()
-    {
-        var d = CombatKit.Defs();
-        var defs = new GameDefs
-        {
-            Rules = d.Rules with { Lantern = Rules },
-            Sprites = d.Sprites, SpriteSets = d.SpriteSets, Effects = d.Effects, Projectiles = d.Projectiles,
-            Weapons = d.Weapons, Passives = d.Passives, HeroClasses = d.HeroClasses,
-            Tilesets = d.Tilesets, Maps = d.Maps, Stages = d.Stages, Enemies = d.Enemies, Rewards = d.Rewards, Pickups = d.Pickups,
-        };
-        var t = CombatKit.World(defs);
-        t.World.Lighting.HeroLightBase = t.World.Lighting.HeroLightRadius = 300f;
-        return (t, t.World);
-    }
-
-    [Fact]
-    public void Tick_StartsFull_DecaysPerSecond_RadiusFollowsGauge()
-    {
-        var (_, w) = World();
-        Lantern.Tick(w);
-        Assert.Equal(100f, w.Hero.Light);
-        Assert.Equal(300f, w.Lighting.HeroLightRadius, 2);
-        for (var i = 0; i < Core.Sim.World.TicksPerSecond * 5; i++) Lantern.Tick(w);   // 5초 × 10/초
-        Assert.Equal(50f, w.Hero.Light, 1);
-        Assert.Equal(300f * 0.75f, w.Lighting.HeroLightRadius, 1);                       // 0.5 + 0.5 × 0.5
-        for (var i = 0; i < Core.Sim.World.TicksPerSecond * 10; i++) Lantern.Tick(w);
-        Assert.Equal(0f, w.Hero.Light);
-        Assert.Equal(150f, w.Lighting.HeroLightRadius, 1);                               // 바닥 = 기준 × 0.5
-        Lantern.Add(w, 30f);
-        Assert.Equal(30f, w.Hero.Light);
-        Lantern.Add(w, 999f);
-        Assert.Equal(100f, w.Hero.Light);                                               // 최대에서 멈춤
-    }
-
-    [Fact]
-    public void IsLit_HeroCore_Burning_Frozen_FireHazard()
-    {
-        var (t, w) = World();
-        Lantern.Tick(w);
-        var near = t.AddEnemy(w.Hero.Pos + new Vector2(150f, 0f));                       // 빛 중심부(300 × 0.6 = 180) 안
-        var rim = t.AddEnemy(w.Hero.Pos + new Vector2(250f, 0f));                        // 보이지만 어둑한 테두리(2026-11-21)
-        var far = t.AddEnemy(w.Hero.Pos + new Vector2(600f, 0f));
-        Assert.True(Lantern.IsLit(w, near));
-        Assert.False(Lantern.IsLit(w, rim));
-        Assert.False(Lantern.IsLit(w, far));
-        far.BurnTime = 1f;
-        Assert.True(Lantern.IsLit(w, far));                                              // 타는 적은 스스로 빛남
-        far.BurnTime = 0f;
-        far.FrozenTime = 1f;
-        Assert.True(Lantern.IsLit(w, far));
-        far.FrozenTime = 0f;
-
-        w.Hero.Weapons[0] = new WeaponSlot { Def = CombatKit.Fireball() with { Element = Element.Fire }, Level = 1, Cooldown = 999f, MaxedAtTick = -1 };
-        var h = w.Hazards.Add();
-        h.Faction = Faction.Hero;
-        h.WeaponSlot = 0;
-        h.Pos = far.Pos + new Vector2(80f, 0f);
-        h.Radius = 50f;
-        Assert.True(Lantern.IsLit(w, far));                                              // 불 장판 둘레(50 + 40)
-        h.Pos = far.Pos + new Vector2(120f, 0f);
-        Assert.False(Lantern.IsLit(w, far));
-    }
-
-    [Fact]
-    public void DarkEnemy_TakesLessDamage()
-    {
-        var (t, w) = World();
-        CombatKit.ClearWeapons(w);
-        Lantern.Tick(w);
-        var near = t.AddEnemy(w.Hero.Pos + new Vector2(150f, 0f));
-        var far = t.AddEnemy(w.Hero.Pos + new Vector2(600f, 0f));
-        near.Hp = near.MaxHp = far.Hp = far.MaxHp = 10000f;
-        w.Damage.ToEnemy(near.Id, 100f, 0f, 0f, -1);
-        w.Damage.ToEnemy(far.Id, 100f, 0f, 0f, -1);
-        t.Step();
-        var nearLoss = 10000f - near.Hp;
-        var farLoss = 10000f - far.Hp;
-        Assert.True(nearLoss > 0f);
-        Assert.Equal(nearLoss * 0.5f, farLoss, 1);
-    }
-
     private static (TestWorld T, World W) LampWorld(LampRulesDef lamps)
     {
         var d = CombatKit.Defs();
         var defs = new GameDefs
         {
-            Rules = d.Rules with { Lantern = Rules with { Decay = 0f, Lamps = lamps } },
+            Rules = d.Rules with { Lantern = new LanternRulesDef { Lamps = lamps } },
             Sprites = d.Sprites, SpriteSets = d.SpriteSets, Effects = d.Effects, Projectiles = d.Projectiles,
             Weapons = d.Weapons, Passives = d.Passives, HeroClasses = d.HeroClasses,
             Tilesets = d.Tilesets, Maps = d.Maps, Stages = d.Stages, Enemies = d.Enemies, Rewards = d.Rewards, Pickups = d.Pickups,
         };
         var t = CombatKit.World(defs);
-        t.World.Lighting.HeroLightBase = t.World.Lighting.HeroLightRadius = 300f;
-        Lantern.Tick(t.World);                                                           // 첫 틱 — 시작 값(Count 0 이라 놓지 않음)
+        Lantern.Tick(t.World);                                                           // 첫 틱 — 등불 놓기(Count 0 이라 놓지 않음)
         return (t, t.World);
     }
 
     private static readonly LampRulesDef TestLamps = new()
     {
-        Count = 0, Light = 30f, Radius = 150f, Recharge = 10f, Burn = 2f, Cooldown = 1f, KindleRadius = 60f, KindleTime = 1f, DouseRadius = 50f, DouseTime = 1f, Spacing = 200f,
+        Count = 0, Radius = 150f, Burn = 2f, Cooldown = 1f, KindleRadius = 60f, KindleTime = 1f, DouseRadius = 50f, DouseTime = 1f, Spacing = 200f, Linger = 1f,
+        Buffs =
+        [
+            new LampBuffDef { Id = "wrath", Name = "분노", Weight = 100, Stats = new Dictionary<StatKey, float> { [StatKey.DamagePct] = 0.3f } },
+            new LampBuffDef { Id = "wind", Name = "바람", Weight = 0, Stats = new Dictionary<StatKey, float> { [StatKey.MovePct] = 0.25f } },
+        ],
     };
 
-    /// <summary>방 등불(2026-11-21): 둘레에 머물러야 켜지고(벗어나면 진행이 줄어듦), 켜지면 +light, 빛 안이면 참, 다 타면 꺼지고 기다렸다 다시.</summary>
+    /// <summary>둘레에 머물러야 켜지고(벗어나면 진행이 줄어듦), 켤 때 가중치로 버프를 고르고(가중치 0 은 안 나옴), 다 타면 꺼지고 기다렸다 다시.</summary>
     [Fact]
-    public void Lamp_KindleByStaying_Recharges_BurnsOut_ThenCooldown_LightsEnemies()
+    public void Lamp_KindleByStaying_PicksBuff_BurnsOut_ThenCooldown()
     {
-        var (t, w) = LampWorld(TestLamps);
-        w.Hero.Light = 10f;
+        var (_, w) = LampWorld(TestLamps);
         var lamp = new Lamp { Pos = w.Hero.Pos + new Vector2(100f, 0f) };
         w.Lamps.Add(lamp);
         Lantern.Tick(w);
@@ -128,23 +48,47 @@ public class LanternTests
         w.Hero.Pos = lamp.Pos + new Vector2(40f, 0f);
         for (var i = 0; i < Core.Sim.World.TicksPerSecond / 2; i++) Lantern.Tick(w);    // 0.5초 — 아직
         Assert.False(lamp.Lit);
+        Assert.Equal(-1, lamp.Buff);
         w.Hero.Pos = lamp.Pos + new Vector2(200f, 0f);
         for (var i = 0; i < Core.Sim.World.TicksPerSecond / 4; i++) Lantern.Tick(w);    // 벗어나면 두 배로 줄어듦
         Assert.Equal(0f, lamp.Kindle, 2);
         w.Hero.Pos = lamp.Pos + new Vector2(40f, 0f);
         for (var i = 0; i < Core.Sim.World.TicksPerSecond + 2; i++) Lantern.Tick(w);    // 1초 머묾
         Assert.True(lamp.Lit);
-        Assert.InRange(w.Hero.Light, 40f, 41f);                                          // +30, 빛 안 +10/초 조금
-        var dark = t.AddEnemy(lamp.Pos + new Vector2(0f, 120f));
-        w.Hero.Pos = lamp.Pos + new Vector2(-1000f, 0f);                                 // 주인공은 멀리 — 적은 등불 빛으로만 밝음
-        Lantern.Tick(w);
-        Assert.True(Lantern.IsLit(w, dark));
+        Assert.Equal(0, lamp.Buff);                                                      // 가중치 0 인 바람은 안 나옴
+        w.Hero.Pos = lamp.Pos + new Vector2(-1000f, 0f);
         for (var i = 0; i < Core.Sim.World.TicksPerSecond * 2; i++) Lantern.Tick(w);    // 2초 다 탐
         Assert.False(lamp.Lit);
         Assert.False(lamp.Ready);                                                        // 기다림 1초
-        Assert.False(Lantern.IsLit(w, dark));
         for (var i = 0; i < Core.Sim.World.TicksPerSecond + 2; i++) Lantern.Tick(w);   // 1초(+ 부동소수 여유)
         Assert.True(lamp.Ready);
+    }
+
+    /// <summary>영역 안이면 버프(능력치에 더해짐), 나가도 linger 초 남고, 그 뒤 사라지면 능력치도 돌아온다(사용자 결정 "영역 안 + 나가도 3초").</summary>
+    [Fact]
+    public void Buff_InZone_LingersAfterLeaving_AddsStats()
+    {
+        var (_, w) = LampWorld(TestLamps with { Burn = 99f });
+        HeroStats.Recompute(w);
+        var baseDamage = w.Hero.Stats[StatKey.DamagePct];
+        var lamp = new Lamp { Pos = w.Hero.Pos + new Vector2(100f, 0f), Burn = 99f, Buff = 0 };
+        w.Lamps.Add(lamp);
+        Lantern.Tick(w);
+        Assert.Equal(0, w.Hero.LampBuff);                                                // 영역(150) 안
+        Assert.True(w.Combat.StatsDirty);
+        HeroStats.Recompute(w);
+        Assert.Equal(baseDamage + 0.3f, w.Hero.Stats[StatKey.DamagePct], 4);
+        Assert.Same(lamp, Lantern.HeroLamp(w));
+
+        w.Hero.Pos = lamp.Pos + new Vector2(400f, 0f);
+        for (var i = 0; i < Core.Sim.World.TicksPerSecond / 2; i++) Lantern.Tick(w);    // 0.5초 — 아직 남음(linger 1초)
+        Assert.Equal(0, w.Hero.LampBuff);
+        Assert.Null(Lantern.HeroLamp(w));
+        for (var i = 0; i < Core.Sim.World.TicksPerSecond / 2 + 2; i++) Lantern.Tick(w);
+        Assert.Equal(-1, w.Hero.LampBuff);
+        Assert.True(w.Combat.StatsDirty);
+        HeroStats.Recompute(w);
+        Assert.Equal(baseDamage, w.Hero.Stats[StatKey.DamagePct], 4);
     }
 
     /// <summary>적이 켜진 등불을 끈다(2026-11-21 사용자 "몬스터에 의해 다시 꺼지는"): 둘레 적 수만큼 빨리, 없으면 진행이 줄어듦.</summary>
@@ -169,14 +113,21 @@ public class LanternTests
         GC.KeepAlive(c);
     }
 
+    /// <summary>실제 데이터: 대성당 전용, 버프가 여럿이고 모든 능력치 키에 설명 라벨이 있다(HUD·툴팁 문구), 빛·어둠 키는 없다.</summary>
     [Fact]
-    public void RealData_GemsGiveLight_RulesLoaded()
+    public void RealData_LampBuffs_HaveLabels()
     {
-        var gems = RealData.Read("pickups.json")["pickups"]!.AsArray().Where(p => (string?)p!["kind"] == "xp").ToList();
-        Assert.Equal(3, gems.Count);
-        Assert.All(gems, g => Assert.True((float)g!["light"]! > 0f));
         var lantern = RealData.Read("rules/lantern.json")["rules"]!["lantern"]!;
-        Assert.InRange((float)lantern["dark_taken_mul"]!, 0.1f, 1f);
-        Assert.InRange((float)lantern["min_radius_frac"]!, 0.3f, 1f);
+        Assert.Null(lantern["dark_taken_mul"]);
+        Assert.Contains("stage_cathedral", lantern["stages"]!.AsArray().Select(x => (string?)x));
+        var buffs = lantern["lamps"]!["buffs"]!.AsArray();
+        Assert.True(buffs.Count >= 3);
+        var labels = RealData.Read("rules/hero.json")["rules"]!["level_up"]!["stat_labels"]!.AsObject();
+        foreach (var b in buffs)
+        {
+            Assert.True((int)b!["weight"]! > 0);
+            foreach (var (key, _) in b["stats"]!.AsObject())
+                Assert.True(labels.ContainsKey(key), key);
+        }
     }
 }

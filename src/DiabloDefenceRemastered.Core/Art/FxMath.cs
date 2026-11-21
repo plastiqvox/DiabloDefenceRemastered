@@ -126,8 +126,6 @@ public struct DamageNumberEntry
     public int Value;
     public bool Crit;
     public bool ToHero;
-    /// <summary>어둠 속 적에게 들어간 피해(2026-11-21 빛과 어둠 — 회색). 합칠 때 하나라도 밝은 곳 피해면 끔.</summary>
-    public bool Dark;
     /// <summary>처음 생긴 스테이지 틱(합쳐도 그대로 — 올라가는 길이 끊기지 않게).</summary>
     public int StartTick;
     /// <summary>마지막으로 합친 틱(0.1s 합치기 창의 기준).</summary>
@@ -171,7 +169,6 @@ public sealed class DamageNumberPool(int capacity = DamageNumberPool.DefaultCapa
             {
                 e.Value += d.Value;
                 e.Crit |= d.Crit;
-                e.Dark &= d.Dark;
                 e.LastTick = d.Tick;
                 return;
             }
@@ -180,7 +177,7 @@ public sealed class DamageNumberPool(int capacity = DamageNumberPool.DefaultCapa
         var slot = free >= 0 ? free : oldest;
         _items[slot] = new DamageNumberEntry
         {
-            Active = true, Target = d.Target, Pos = d.Pos, Value = d.Value, Crit = d.Crit, ToHero = d.ToHero, Dark = d.Dark, StartTick = d.Tick, LastTick = d.Tick,
+            Active = true, Target = d.Target, Pos = d.Pos, Value = d.Value, Crit = d.Crit, ToHero = d.ToHero, StartTick = d.Tick, LastTick = d.Tick,
         };
     }
 

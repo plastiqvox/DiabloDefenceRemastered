@@ -56,7 +56,6 @@ public sealed class EnemyModule : IGameModule
         parts.Register<LifeStealParams>(B, "life_steal", p => new LifeSteal(p), (p, c) => Positive(c, "pct", p.Pct));
         // 주인공을 해치는 우두머리 오라·가시(2026-11-18 디아2 성기사 오라)
         parts.Register<HostileAuraParams>(B, "hostile_aura", p => new HostileAura(p), (p, c) => { Positive(c, "radius", p.Radius); Positive(c, "interval", p.Interval); });
-        parts.Register<ThornsParams>(B, "thorns", p => new Thorns(p), (p, c) => Positive(c, "cooldown", p.Cooldown));
         parts.Register<TeleportAbilityParams>(B, "teleport_ability", p => new TeleportAbility(p), (p, c) =>
         {
             Positive(c, "cooldown", p.Cooldown);

@@ -55,7 +55,7 @@ public static class Elements
         return r.From == Faction.Hero && r.WeaponSlot >= 0 && r.WeaponSlot < WeaponSlots.SlotCount && w.Hero.Weapons[r.WeaponSlot].Def is { } d ? d.Element : Element.Magic;
     }
 
-    /// <summary>피해 전 배율: 저항 × 얼음 추가 × 저주 × 어둠(빛이 닿지 않은 적 — 등불) × 번개 흔들림(탐 틱은 흔들지 않음).</summary>
+    /// <summary>피해 전 배율: 저항 × 얼음 추가 × 저주 × 번개 흔들림(탐 틱은 흔들지 않음).</summary>
     public static float DamageMul(World w, Enemy e, in DamageRequest r, Element el)
     {
         if (r.From != Faction.Hero) return 1f;
@@ -64,7 +64,6 @@ public static class Elements
         var m = 1f - Math.Clamp(resist, -1f, 0.9f);
         if (e.FrozenTime > 0f) m *= 1f + FrozenBonus;
         if (e.CurseTime > 0f) m *= 1f + e.CurseAmp;                                // 앰플리파이 데미지·디크레피파이(저주)
-        if (Heroes.Lantern.Rules(w) is { } lantern && !Heroes.Lantern.IsLit(w, e)) m *= lantern.DarkTakenMul;   // 빛이 닿지 않은 적(2026-11-20 빛과 어둠)
         if (el == Element.Lightning) m *= w.Rng.Weapon.Range(LightningMin, LightningMax);
         if (el == Element.Poison && (r.Flags & DamageFlags.Poison) == 0) m *= PoisonInstant;   // 독은 맞는 순간 조금만 — 나머지는 독 틱
         return m;

@@ -35,7 +35,7 @@ public class SkillInfoTests
         w.Hero.Passives[1] = new PassiveSlot { Def = w.Defs.Passives.Get("conqueror"), Level = 5 };
         var max = SkillInfo.Passive(w, 1)!;
         Assert.Equal("Lv MAX", max.Sub);
-        Assert.Equal("맞힐 때마다 중첩(최대 10, 3초)", max.Lines[0]);   // desc 먼저
+        Assert.Equal("키 주문이 맞히면 중첩(시전당 1, 최대 10, 6초)", max.Lines[0]);   // desc 먼저
         Assert.Equal("중첩당 피해 +3%", max.Lines[1]);                  // per_level 0.006 × 5
         Assert.Empty(max.Next);
         Assert.Null(SkillInfo.Passive(w, 2));

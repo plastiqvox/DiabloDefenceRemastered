@@ -47,11 +47,9 @@
     { "out": "d2/overlays/aura_holyfire",   "dcc": "data\\global\\overlays\\AuraHolyFireBack.dcc",  "pad_to_origin": true },
     { "out": "d2/overlays/aura_holyfreeze", "dcc": "data\\global\\overlays\\HolyFreeze.dcc",        "pad_to_origin": true },
     { "out": "d2/overlays/aura_holyshock",  "dcc": "data\\global\\overlays\\HolyShock_back.dcc",    "pad_to_origin": true },
-    { "out": "d2/overlays/aura_thorns",     "dcc": "data\\global\\overlays\\AuraThornsBack.dcc",    "pad_to_origin": true },
     { "out": "d2/overlays/aura_conviction", "dcc": "data\\global\\overlays\\Conviction.dcc",        "pad_to_origin": true },
     { "out": "d2/overlays/hit_holyfire",    "dcc": "data\\global\\overlays\\AuraHolyFireHit.dcc",   "pad_to_origin": true },
-    { "out": "d2/overlays/hit_holyshock",   "dcc": "data\\global\\overlays\\ShockHitSm.dcc",        "pad_to_origin": true },
-    { "out": "d2/overlays/hit_thorns",      "dcc": "data\\global\\overlays\\AuraThornsHit.dcc",     "pad_to_origin": true }
+    { "out": "d2/overlays/hit_holyshock",   "dcc": "data\\global\\overlays\\ShockHitSm.dcc",        "pad_to_origin": true }
   ],
   // 주문 아이콘(2026-11-18 — DC6, frame = 원본 skills.txt 의 IconCel): 소서리스 So·네크로맨서 Ne·성기사 Pa
   "icons": [
@@ -63,6 +61,7 @@
     { "out": "d2/icons/blizzard",         "dc6": "data\\global\\ui\\SPELLS\\SoSkillicon.DC6", "frame": 46 },
     { "out": "d2/icons/hydra",            "dc6": "data\\global\\ui\\SPELLS\\SoSkillicon.DC6", "frame": 52 },
     { "out": "d2/icons/blessed_hammer",   "dc6": "data\\global\\ui\\SPELLS\\PaSkillicon.DC6", "frame": 32 },
+    { "out": "d2/icons/thorns",           "dc6": "data\\global\\ui\\SPELLS\\PaSkillicon.DC6", "frame": 14 },   // 가시 패시브(2026-11-21 — skills.txt Thorns IconCel 14)
     { "out": "d2/icons/teeth",            "dc6": "data\\global\\ui\\SPELLS\\NeSkillicon.DC6", "frame": 2 },
     { "out": "d2/icons/bone_spear",       "dc6": "data\\global\\ui\\SPELLS\\NeSkillicon.DC6", "frame": 36 },
     { "out": "d2/icons/bone_spirit",      "dc6": "data\\global\\ui\\SPELLS\\NeSkillicon.DC6", "frame": 54 },

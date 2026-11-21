@@ -4,18 +4,17 @@ using DiabloDefenceRemastered.Core.Map;
 namespace DiabloDefenceRemastered.Core.Sim.Heroes;
 
 /// <summary>
-/// 등불 — 빛을 자원으로(2026-11-20 사용자 결정 "이 게임만의 특징 — 빛과 어둠", 1단계 — <see cref="LanternRulesDef"/>). 2026-11-21: 대성당 전용 기믹(<c>stages</c>).
+/// 방 등불 — 무작위 버프 영역(<see cref="LampRulesDef"/>, 대성당 전용 <c>stages</c>).
+/// 2026-11-21 사용자 결정 "횃불이 랜덤한 버프 영역을 제공하는 건, 빛·어둠이 아니라": 1단계(빛 게이지·시야 줄어듦·어둠 속 적 피해 × 0.5)를 걷어냈다.
+/// 처벌(어둠)은 피해가 왜 줄었는지 읽기 어려웠고, 밝은 중심(시야 × 0.6)이 무기 사거리보다 짧아 원거리 적이 늘 반 피해였다.
 /// <list type="bullet">
-/// <item><see cref="Tick"/>(무기 단계 맨 앞): 방에서 처음이면 시작 값·방 등불 놓기, 생존·정리 단계면 줄어듦·등불(켜기·끄기·탐), 켜진 등불 빛 안이면 참,
-/// 빛 반경(= 시야 반경, 다음 틱부터) = 기준 반경 × 게이지 배율.</item>
-/// <item><see cref="IsLit"/>: 적에게 빛이 닿았나 — 주인공 빛 <b>중심부</b>(시야 반경 × <c>lit_core_frac</c>, 시야 안), 켜진 방 등불, 주인공 불 장판 둘레, 타는 적, 언 적.
-/// 닿지 않으면 받는 피해 × <c>dark_taken_mul</c>(<c>Elements.DamageMul</c>). 중심부 밖 테두리의 적은 보이지만 어둑해 몸이 가라앉고 피해 숫자가 회색이다(그리기).</item>
+/// <item><see cref="Tick"/>(무기 단계 맨 앞 — 같은 틱 능력치 다시 계산 전): 방 첫 틱에 등불 놓기, 생존·정리 단계면 켜기·끄기·탐, 그리고 주인공 버프.</item>
+/// <item>버프: 켜진 등불 반경 안이면 그 등불 버프(여럿이면 오래 남은 것), 나가면 <c>linger</c> 초 남음. 바뀌면 <c>StatsDirty</c> — <see cref="ActiveBuff"/> 를 <c>HeroStats</c> 가 더한다.</item>
 /// </list>
-/// 원거리 적의 거리 유지 띠는 따로 줄이지 않는다 — <c>Kite</c> 가 시야로 닿는 거리(<c>ClearReach</c>)로 띠 최대를 이미 줄이므로 빛이 줄면 저절로 다가온다(어둠 밖에서 쏘는 적 없음).
 /// </summary>
 public static class Lantern
 {
-    /// <summary>이 월드(액트)에서 등불 규칙 — 규칙이 없거나 <c>stages</c> 밖 액트면 null.</summary>
+    /// <summary>이 월드(액트)의 등불 규칙 — 규칙이 없거나 <c>stages</c> 밖 액트면 null.</summary>
     public static LanternRulesDef? Rules(World w)
     {
         if (w.Defs.Rules.Lantern is not { } r) return null;
@@ -24,33 +23,29 @@ public static class Lantern
         return stage is not null && r.Stages.Contains(stage) ? r : null;
     }
 
-    public static bool Active(World w) => Rules(w) is not null;
+    public static bool Active(World w) => Rules(w)?.Lamps is not null;
 
     public static void Tick(World w)
     {
-        if (Rules(w) is not { } r) return;
-        var hero = w.Hero;
-        if (hero.Light < 0f)
+        if (Rules(w)?.Lamps is not { } rules) return;
+        if (!w.LampsPlaced)
         {
-            hero.Light = Math.Clamp(r.Start, 0f, r.Max);
-            if (r.Lamps is { } lamps0) PlaceLamps(w, lamps0);
+            w.LampsPlaced = true;
+            PlaceLamps(w, rules);
         }
-        else if (w.TimedEffectsRun && !hero.Dead)
+        else if (w.TimedEffectsRun && !w.Hero.Dead)
         {
-            hero.Light = MathF.Max(0f, hero.Light - r.Decay * World.Dt);
-            if (r.Lamps is { } lamps) TickLamps(w, r, lamps);
+            TickLamps(w, rules);
+            TickBuff(w, rules);
         }
-        var lighting = w.Lighting;
-        if (lighting.HeroLightBase > 0f) lighting.HeroLightRadius = lighting.HeroLightBase * RadiusFrac(r, hero.Light);
     }
 
-    private static void TickLamps(World w, LanternRulesDef r, LampRulesDef rules)
+    private static void TickLamps(World w, LampRulesDef rules)
     {
         var hero = w.Hero;
-        var inLight = false;
-        foreach (var lamp in w.Lamps)
+        for (var i = 0; i < w.Lamps.Count; i++)
         {
-            var d2 = Vector2.DistanceSquared(hero.Pos, lamp.Pos);
+            var lamp = w.Lamps[i];
             if (lamp.Burn > 0f)
             {
                 lamp.Burn -= World.Dt;
@@ -64,17 +59,51 @@ public static class Lantern
             else
             {
                 // 켠다(사용자 "반경 안에 오래 있어야"): 둘레에 머문 만큼, 벗어나면 두 배로 줄어듦
+                var d2 = Vector2.DistanceSquared(hero.Pos, lamp.Pos);
                 lamp.Kindle = d2 <= rules.KindleRadius * rules.KindleRadius ? lamp.Kindle + World.Dt : MathF.Max(0f, lamp.Kindle - 2f * World.Dt);
                 if (lamp.Kindle >= rules.KindleTime)
                 {
                     lamp.Kindle = 0f;
                     lamp.Burn = rules.Burn;
-                    hero.Light = MathF.Min(r.Max, hero.Light + rules.Light);
+                    lamp.Buff = PickBuff(w, rules, i, lamp.Kindles++);
                 }
             }
-            if (lamp.Lit && d2 <= rules.Radius * rules.Radius) inLight = true;
         }
-        if (inLight) hero.Light = MathF.Min(r.Max, hero.Light + rules.Recharge * World.Dt);
+    }
+
+    /// <summary>주인공 버프: 켜진 등불 영역 안이면 그 버프로 채우고, 밖이면 남은 시간이 준다. 바뀌면 능력치 다시 계산.</summary>
+    private static void TickBuff(World w, LampRulesDef rules)
+    {
+        var hero = w.Hero;
+        var before = hero.LampBuff;
+        if (HeroLamp(w) is { Buff: >= 0 } lamp)
+        {
+            hero.LampBuff = lamp.Buff;
+            hero.LampBuffTime = rules.Linger;
+        }
+        else if (hero.LampBuff >= 0)
+        {
+            hero.LampBuffTime -= World.Dt;
+            if (hero.LampBuffTime <= 0f) { hero.LampBuffTime = 0f; hero.LampBuff = -1; }
+        }
+        if (hero.LampBuff != before) w.Combat.StatsDirty = true;
+    }
+
+    /// <summary>버프 고르기 — 가중치, 씨앗·방·등불 번호·켠 횟수 해시(난수 줄기는 쓰지 않는다 — 다른 결과를 흔들지 않게).</summary>
+    private static int PickBuff(World w, LampRulesDef rules, int lampIndex, int kindles)
+    {
+        var buffs = rules.Buffs;
+        var total = 0;
+        foreach (var b in buffs) total += Math.Max(0, b.Weight);
+        if (total <= 0) return -1;
+        var room = (uint)(w.Room?.Plan.Number ?? 0);
+        var roll = (int)(StableHash.Of(StableHash.Of((ulong)w.Seed), room, (uint)lampIndex, (uint)kindles) % (uint)total);
+        for (var i = 0; i < buffs.Count; i++)
+        {
+            roll -= Math.Max(0, buffs[i].Weight);
+            if (roll < 0) return i;
+        }
+        return buffs.Count - 1;
     }
 
     private static int EnemiesNear(World w, Vector2 pos, float radius)
@@ -119,45 +148,20 @@ public static class Lantern
         }
     }
 
-    /// <summary>게이지 → 반경 배율(0 이면 <c>min_radius_frac</c>, 가득이면 1).</summary>
-    public static float RadiusFrac(LanternRulesDef r, float light) =>
-        r.MinRadiusFrac + (1f - r.MinRadiusFrac) * Math.Clamp(r.Max > 0f ? light / r.Max : 1f, 0f, 1f);
-
-    /// <summary>등불을 채운다(최대에서 멈춤). 아직 방 첫 틱 전이면 시작 값에서 더한다.</summary>
-    public static void Add(World w, float amount)
+    /// <summary>주인공이 서 있는 켜진 방 등불 영역(가장 오래 남은 것). 없으면 null.</summary>
+    public static Lamp? HeroLamp(World w)
     {
-        if (amount <= 0f || Rules(w) is not { } r) return;
-        var hero = w.Hero;
-        if (hero.Light < 0f) hero.Light = Math.Clamp(r.Start, 0f, r.Max);
-        hero.Light = MathF.Min(r.Max, hero.Light + amount);
+        if (Rules(w)?.Lamps is not { } rules) return null;
+        Lamp? best = null;
+        foreach (var lamp in w.Lamps)
+            if (lamp.Lit && Vector2.DistanceSquared(w.Hero.Pos, lamp.Pos) <= rules.Radius * rules.Radius && (best is null || lamp.Burn > best.Burn)) best = lamp;
+        return best;
     }
 
-    /// <summary>게이지 비율(0..1, 등불이 없는 액트면 1).</summary>
-    public static float Fraction(World w) =>
-        Rules(w) is { Max: > 0f } r ? Math.Clamp((w.Hero.Light < 0f ? r.Start : w.Hero.Light) / r.Max, 0f, 1f) : 1f;
+    /// <summary>등불 버프 정의(번호가 범위 밖이면 null).</summary>
+    public static LampBuffDef? BuffDef(World w, int index) =>
+        Rules(w)?.Lamps is { } rules && index >= 0 && index < rules.Buffs.Count ? rules.Buffs[index] : null;
 
-    /// <summary>주인공 빛 중심부 반경(이 안 = 밝음, 그 밖 시야 테두리 = 어둑함).</summary>
-    public static float CoreRadius(World w) => Rules(w) is { } r ? w.Lighting.HeroLightRadius * r.LitCoreFrac : w.Lighting.HeroLightRadius;
-
-    /// <summary>적 <paramref name="e"/> 에게 빛이 닿았나(등불이 없는 액트면 늘 참).</summary>
-    public static bool IsLit(World w, Enemy e)
-    {
-        if (Rules(w) is not { } r) return true;
-        if (e.BurnTime > 0f || e.FrozenTime > 0f) return true;   // 타는 적·언 적은 스스로 빛난다
-        var core = w.Lighting.HeroLightRadius * r.LitCoreFrac;
-        if (Vector2.DistanceSquared(e.Pos, w.Hero.Pos) <= core * core && (!w.Visibility.Enabled || w.Visibility.IsVisible(e.Pos))) return true;
-        if (r.Lamps is { } lamps)
-            foreach (var lamp in w.Lamps)
-                if (lamp.Lit && Vector2.DistanceSquared(e.Pos, lamp.Pos) <= lamps.Radius * lamps.Radius) return true;
-        var hazards = w.Hazards;
-        for (var i = 0; i < hazards.Count; i++)
-        {
-            var h = hazards[i];
-            if (h.Removed || h.Faction != Faction.Hero || h.WeaponSlot < 0 || h.WeaponSlot >= WeaponSlots.SlotCount) continue;
-            if (w.Hero.Weapons[h.WeaponSlot].Def is not { Element: Element.Fire }) continue;
-            var reach = h.Radius + r.FireLightPad;
-            if (Vector2.DistanceSquared(e.Pos, h.Pos) <= reach * reach) return true;
-        }
-        return false;
-    }
+    /// <summary>주인공이 지금 받는 등불 버프(없으면 null) — <c>HeroStats.Recompute</c> 가 능력치에 더한다.</summary>
+    public static LampBuffDef? ActiveBuff(World w) => BuffDef(w, w.Hero.LampBuff);
 }

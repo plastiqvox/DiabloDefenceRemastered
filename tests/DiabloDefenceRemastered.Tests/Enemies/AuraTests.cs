@@ -5,7 +5,7 @@ namespace DiabloDefenceRemastered.Tests.Enemies;
 
 /// <summary>
 /// 주인공을 해치는 우두머리 오라(2026-11-18 사용자 "오라 스킬은 유니크 몹들이 쓰는 걸로"): <c>hostile_aura</c> 펄스는 반경 안에서만·방어 감소,
-/// <c>thorns</c> 는 맞으면 주인공에게 되돌림. 합성 적(오라 부품만 — 움직이지 않음).
+/// 합성 적(오라 부품만 — 움직이지 않음).
 /// </summary>
 public sealed class AuraTests
 {
@@ -61,16 +61,5 @@ public sealed class AuraTests
         t.World.Damage.ToHero(EntityId.None, 30f);
         t.Step();
         Assert.True(before - hero.Hp > plain * 1.2f);                       // +33%(방어 반올림 여유)
-    }
-
-    [Fact]
-    public void Thorns_HittingTheEnemyHurtsHero()
-    {
-        var (t, e) = One(B("thorns", new ThornsParams { Damage = 4f, Cooldown = 0.5f }), 300f);
-        e.Hp = e.MaxHp = 1000f;
-        var hp = t.Hero.Hp;
-        t.World.Damage.ToEnemy(e.Id, 5f, 0f, 0f, -1);
-        t.Step(3);
-        Assert.True(t.Hero.Hp < hp);
     }
 }
