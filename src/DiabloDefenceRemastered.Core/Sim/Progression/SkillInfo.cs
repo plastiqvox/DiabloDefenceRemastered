@@ -92,7 +92,7 @@ public static class SkillInfo
         lines.Add(Heroes.Lantern.HeroLamp(world) is { } lamp
             ? $"등불이 꺼지기까지 {lamp.Burn.ToString("0", Inv)}초 — 영역을 나가도 {r.Linger.ToString("0.#", Inv)}초 남음"
             : $"영역 밖 — {world.Hero.LampBuffTime.ToString("0.0", Inv)}초 뒤 사라짐");
-        lines.Add($"방 등불: 둘레에 {r.KindleTime.ToString("0.#", Inv)}초 머물면 켜지고 무작위 버프 영역이 된다(불꽃 색 = 버프). 적이 붙으면 꺼짐");
+        lines.Add($"방 등불: 둘레에 {r.KindleTime.ToString("0.#", Inv)}초 머물면 켜지고 무작위 버프 영역이 된다(불꽃 색 = 버프). 다 타면 꺼지고 잠시 뒤 다시");
         return new SkillTip(buff.Name, "등불", lines, []);
     }
 

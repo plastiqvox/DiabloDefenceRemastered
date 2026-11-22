@@ -20,8 +20,8 @@ public sealed record LanternRulesDef
 /// 주인공이 <see cref="KindleRadius"/> 안에 <see cref="KindleTime"/> 초 머물면 켜진다(사용자 "반경 안에 오래 있어야" — 벗어나면 진행이 두 배로 줄어듦).
 /// 켜는 순간 <see cref="Buffs"/> 중 하나를 가중치로 고른다(켜기 전엔 모름). 켜진 동안 반경 <see cref="Radius"/> 안에 서면 그 버프를 받고,
 /// 나가도 <see cref="Linger"/> 초 남는다(사용자 결정 "영역 안 + 나가도 3초").
-/// 켜진 등불 <see cref="DouseRadius"/> 안의 적은 적 수만큼 꺼짐 진행을 채워 <see cref="DouseTime"/> 이면 끈다(사용자 "몬스터에 의해 다시 꺼지는" — 적이 없으면 줄어듦).
-/// <see cref="Burn"/> 초 타거나 꺼지면 <see cref="Cooldown"/> 초 뒤 다시 켤 수 있다(다시 켜면 버프도 새로 고름).
+/// <see cref="Burn"/> 초 타면 꺼지고 <see cref="Cooldown"/> 초 뒤 다시 켤 수 있다(다시 켜면 버프도 새로 고름).
+/// 적은 등불을 끄지 않는다(2026-11-21 사용자 "디펜스보단 서바이버로 — 지키는 건 스트레스" — 적 수만큼 꺼지던 douse 를 뺌).
 /// </summary>
 public sealed record LampRulesDef
 {
@@ -31,8 +31,6 @@ public sealed record LampRulesDef
     public float Cooldown { get; init; } = 10f;
     public float KindleRadius { get; init; } = 60f;
     public float KindleTime { get; init; } = 2f;
-    public float DouseRadius { get; init; } = 50f;
-    public float DouseTime { get; init; } = 3f;
     /// <summary>등불끼리·주인공 시작 자리와의 최소 거리(px).</summary>
     public float Spacing { get; init; } = 280f;
     /// <summary>영역을 나간 뒤 버프가 남는 시간(초).</summary>

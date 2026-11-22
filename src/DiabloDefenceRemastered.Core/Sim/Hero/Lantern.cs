@@ -8,7 +8,7 @@ namespace DiabloDefenceRemastered.Core.Sim.Heroes;
 /// 2026-11-21 사용자 결정 "횃불이 랜덤한 버프 영역을 제공하는 건, 빛·어둠이 아니라": 1단계(빛 게이지·시야 줄어듦·어둠 속 적 피해 × 0.5)를 걷어냈다.
 /// 처벌(어둠)은 피해가 왜 줄었는지 읽기 어려웠고, 밝은 중심(시야 × 0.6)이 무기 사거리보다 짧아 원거리 적이 늘 반 피해였다.
 /// <list type="bullet">
-/// <item><see cref="Tick"/>(무기 단계 맨 앞 — 같은 틱 능력치 다시 계산 전): 방 첫 틱에 등불 놓기, 생존·정리 단계면 켜기·끄기·탐, 그리고 주인공 버프.</item>
+/// <item><see cref="Tick"/>(무기 단계 맨 앞 — 같은 틱 능력치 다시 계산 전): 방 첫 틱에 등불 놓기, 생존·정리 단계면 켜기·탐, 그리고 주인공 버프.</item>
 /// <item>버프: 켜진 등불 반경 안이면 그 등불 버프(여럿이면 오래 남은 것), 나가면 <c>linger</c> 초 남음. 바뀌면 <c>StatsDirty</c> — <see cref="ActiveBuff"/> 를 <c>HeroStats</c> 가 더한다.</item>
 /// </list>
 /// </summary>
@@ -48,12 +48,9 @@ public static class Lantern
             var lamp = w.Lamps[i];
             if (lamp.Burn > 0f)
             {
+                // 탄다 — 적은 끄지 않는다(2026-11-21 사용자 "디펜스보단 서바이버로 — 지키는 건 스트레스": 적이 둘레에 모이면 꺼지던 규칙을 뺌)
                 lamp.Burn -= World.Dt;
-                // 적이 끈다(사용자 "몬스터에 의해 다시 꺼지는"): 둘레 적 수만큼 진행, 없으면 줄어듦
-                var near = EnemiesNear(w, lamp.Pos, rules.DouseRadius);
-                lamp.Douse = near > 0 ? lamp.Douse + near * World.Dt : MathF.Max(0f, lamp.Douse - World.Dt);
-                if (lamp.Douse >= rules.DouseTime) lamp.Burn = 0f;
-                if (lamp.Burn <= 0f) { lamp.Burn = 0f; lamp.Douse = 0f; lamp.Cooldown = rules.Cooldown; }
+                if (lamp.Burn <= 0f) { lamp.Burn = 0f; lamp.Cooldown = rules.Cooldown; }
             }
             else if (lamp.Cooldown > 0f) lamp.Cooldown = MathF.Max(0f, lamp.Cooldown - World.Dt);
             else
@@ -106,18 +103,16 @@ public static class Lantern
         return buffs.Count - 1;
     }
 
-    private static int EnemiesNear(World w, Vector2 pos, float radius)
-    {
-        var n = 0;
-        var r2 = radius * radius;
-        foreach (var e in w.Enemies.Items)
-            if (e.IsAlive && Vector2.DistanceSquared(e.Pos, pos) <= r2) n++;
-        return n;
-    }
+    /// <summary>
+    /// 등불 자리 고르기 단계(2026-11-22 사용자 "너무 구석에 있는 등불은 위치를 바꾸자"): 맵 가장자리에서 떨어진 하위 칸 수(맵 크기 비율)·벽 여유(px).
+    /// 앞 단계에서 <c>count</c> 를 못 채우면 다음 단계로 풀어 나머지를 채운다(작거나 막힌 방에서도 놓이게) — 마지막 단계가 예전 규칙(여유 30).
+    /// </summary>
+    private static readonly (float EdgeFrac, float Clearance)[] PlacePasses = [(0.22f, 64f), (0.14f, 48f), (0f, 30f)];
 
     /// <summary>
-    /// 방 등불 놓기(방 첫 틱): 맵 칸 격자(하위 칸 4칸 간격)에서 걸을 수 있고(여유 ≥ 30) 주인공이 걸어서 닿는 자리를 후보로,
-    /// 씨앗·방 번호로 정한 해시 순서로 보며 주인공 시작 자리·이미 놓은 등불과 <c>spacing</c> 이상 떨어진 것을 <c>count</c> 개까지. 난수 줄기는 쓰지 않는다(다른 결과를 흔들지 않게).
+    /// 방 등불 놓기(방 첫 틱): 맵 칸 격자(하위 칸 2칸 간격)에서 걸을 수 있고 주인공이 걸어서 닿는 자리를 후보로,
+    /// 씨앗·방 번호로 정한 해시 순서로 보며 주인공 시작 자리·이미 놓은 등불과 <c>spacing</c> 이상 떨어진 것을 <c>count</c> 개까지.
+    /// 구석을 피한다 — 가장자리 띠·벽 가까운 자리는 <see cref="PlacePasses"/> 앞 단계에서 빠진다. 난수 줄기는 쓰지 않는다(다른 결과를 흔들지 않게).
     /// </summary>
     public static void PlaceLamps(World w, LampRulesDef rules)
     {
@@ -126,25 +121,33 @@ public static class Lantern
         var n = arena.Size;
         var room = (uint)(w.Room?.Plan.Number ?? 0);
         var salt = StableHash.Of((ulong)w.Seed);
-        var candidates = new List<(uint Key, Vector2 Pos)>();
-        for (var ty = 3; ty < n - 2; ty += 4)
-            for (var tx = 3; tx < n - 2; tx += 4)
+        var candidates = new List<(uint Key, Vector2 Pos, int Edge, float Clear)>();
+        for (var ty = 3; ty < n - 2; ty += 2)
+            for (var tx = 3; tx < n - 2; tx += 2)
             {
                 var p = arena.Iso.ToWorld(new TileCoord(tx + 0.5f, ty + 0.5f));
-                if (!w.Nav.IsInsideMap(p) || w.Nav.Clearance(p) < 30f) continue;
-                candidates.Add((StableHash.Of(salt, room, (uint)tx, (uint)ty), p));
+                if (!w.Nav.IsInsideMap(p)) continue;
+                var clear = w.Nav.Clearance(p);
+                if (clear < PlacePasses[^1].Clearance) continue;
+                var edge = Math.Min(Math.Min(tx, ty), Math.Min(n - 1 - tx, n - 1 - ty));
+                candidates.Add((StableHash.Of(salt, room, (uint)tx, (uint)ty), p, edge, clear));
             }
         candidates.Sort((a, b) => a.Key.CompareTo(b.Key));
         var spacing2 = rules.Spacing * rules.Spacing;
-        foreach (var (_, p) in candidates)
+        foreach (var (edgeFrac, minClear) in PlacePasses)
         {
-            if (w.Lamps.Count >= rules.Count) break;
-            if (Vector2.DistanceSquared(p, w.Hero.Pos) < spacing2) continue;
-            var far = true;
-            foreach (var l in w.Lamps)
-                if (Vector2.DistanceSquared(p, l.Pos) < spacing2) { far = false; break; }
-            if (!far || float.IsPositiveInfinity(w.Nav.PathLength(w.Hero.Pos, p, 16f, 6000f))) continue;
-            w.Lamps.Add(new Lamp { Pos = p });
+            var minEdge = edgeFrac * n;
+            foreach (var (_, p, edge, clear) in candidates)
+            {
+                if (w.Lamps.Count >= rules.Count) return;
+                if (edge < minEdge || clear < minClear) continue;
+                if (Vector2.DistanceSquared(p, w.Hero.Pos) < spacing2) continue;
+                var far = true;
+                foreach (var l in w.Lamps)
+                    if (Vector2.DistanceSquared(p, l.Pos) < spacing2) { far = false; break; }
+                if (!far || float.IsPositiveInfinity(w.Nav.PathLength(w.Hero.Pos, p, 16f, 6000f))) continue;
+                w.Lamps.Add(new Lamp { Pos = p });
+            }
         }
     }
 

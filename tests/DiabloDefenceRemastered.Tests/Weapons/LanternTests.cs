@@ -7,7 +7,7 @@ namespace DiabloDefenceRemastered.Tests.Weapons;
 
 /// <summary>
 /// 방 등불 — 무작위 버프 영역(2026-11-21 사용자 결정 "횃불이 랜덤한 버프 영역을 제공하는 건, 빛·어둠이 아니라" — <see cref="Lantern"/>):
-/// 둘레에 머물러야 켜지고, 켜질 때 버프를 고르고, 영역 안이면 버프·나가면 잠깐 남고, 적이 끈다.
+/// 둘레에 머물러야 켜지고, 켜질 때 버프를 고르고, 영역 안이면 버프·나가면 잠깐 남고, 적은 끄지 않는다.
 /// </summary>
 public class LanternTests
 {
@@ -28,7 +28,7 @@ public class LanternTests
 
     private static readonly LampRulesDef TestLamps = new()
     {
-        Count = 0, Radius = 150f, Burn = 2f, Cooldown = 1f, KindleRadius = 60f, KindleTime = 1f, DouseRadius = 50f, DouseTime = 1f, Spacing = 200f, Linger = 1f,
+        Count = 0, Radius = 150f, Burn = 2f, Cooldown = 1f, KindleRadius = 60f, KindleTime = 1f, Spacing = 200f, Linger = 1f,
         Buffs =
         [
             new LampBuffDef { Id = "wrath", Name = "분노", Weight = 100, Stats = new Dictionary<StatKey, float> { [StatKey.DamagePct] = 0.3f } },
@@ -91,26 +91,19 @@ public class LanternTests
         Assert.Equal(baseDamage, w.Hero.Stats[StatKey.DamagePct], 4);
     }
 
-    /// <summary>적이 켜진 등불을 끈다(2026-11-21 사용자 "몬스터에 의해 다시 꺼지는"): 둘레 적 수만큼 빨리, 없으면 진행이 줄어듦.</summary>
+    /// <summary>적은 등불을 끄지 않는다(2026-11-21 사용자 "디펜스보단 서바이버로 — 지키는 건 스트레스"): 둘레에 적이 붙어 있어도 다 탈 때까지 켜져 있다.</summary>
     [Fact]
-    public void Lamp_EnemiesNearbyDouseIt()
+    public void Lamp_EnemiesNearby_DoNotDouseIt()
     {
-        var (t, w) = LampWorld(TestLamps with { Burn = 99f });
-        var lamp = new Lamp { Pos = w.Hero.Pos + new Vector2(400f, 0f), Burn = 99f };
+        var (t, w) = LampWorld(TestLamps with { Burn = 3f });
+        var lamp = new Lamp { Pos = w.Hero.Pos + new Vector2(400f, 0f), Burn = 3f };
         w.Lamps.Add(lamp);
-        var a = t.AddEnemy(lamp.Pos + new Vector2(20f, 0f));
-        var b = t.AddEnemy(lamp.Pos + new Vector2(-20f, 0f));
-        for (var i = 0; i < Core.Sim.World.TicksPerSecond / 2 - 2; i++) Lantern.Tick(w); // 둘이면 0.5초에 꺼짐 — 바로 앞
+        for (var i = 0; i < 4; i++) t.AddEnemy(lamp.Pos + new Vector2(10f * i, 10f));
+        for (var i = 0; i < Core.Sim.World.TicksPerSecond * 2; i++) Lantern.Tick(w);
         Assert.True(lamp.Lit);
-        a.Removed = b.Removed = true;
-        for (var i = 0; i < 10; i++) Lantern.Tick(w);
-        Assert.True(lamp.Lit);                                                           // 적이 없으면 진행이 줄어듦
-        Assert.InRange(lamp.Douse, 0.7f, 0.8f);                                          // 0.93 → 10틱 동안 줄어 0.77
-        var c = t.AddEnemy(lamp.Pos + new Vector2(0f, 20f));
-        for (var i = 0; i < Core.Sim.World.TicksPerSecond + 2; i++) Lantern.Tick(w);
+        for (var i = 0; i < Core.Sim.World.TicksPerSecond + 2; i++) Lantern.Tick(w);   // 3초 다 탐
         Assert.False(lamp.Lit);
         Assert.True(lamp.Cooldown > 0f);
-        GC.KeepAlive(c);
     }
 
     /// <summary>실제 데이터: 대성당 전용, 버프가 여럿이고 모든 능력치 키에 설명 라벨이 있다(HUD·툴팁 문구), 빛·어둠 키는 없다.</summary>

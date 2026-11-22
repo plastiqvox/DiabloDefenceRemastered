@@ -195,7 +195,7 @@ public sealed class Hud(AppServices app) : IWorldBound
     /// <summary>마나 구슬 자리(2026-11-15 마나 — 체력 구슬 오른쪽, 같은 크기. 원작 조작판 오른쪽 구슬 <see cref="ManaOrbCell"/>).</summary>
     public static readonly RectF ManaOrbBox = new(88, 446, 160, 518);
     /// <summary>등불 버프 칸 바탕 막대 색(2026-11-21).</summary>
-    private static readonly Rgb LampTrough = new(24, 16, 10), LampDouse = new(90, 110, 200);
+    private static readonly Rgb LampTrough = new(24, 16, 10);
     /// <summary>등불 버프 칸 자리(장비 줄 아래, 2026-11-21).</summary>
     public static readonly RectF LampBuffBox = new(8, 42, 262, 70);
 
@@ -221,7 +221,6 @@ public sealed class Hud(AppServices app) : IWorldBound
         c.Fill(bar, LampTrough);
         var frac = lamp is not null ? (rules.Burn > 0f ? lamp.Burn / rules.Burn : 0f) : (rules.Linger > 0f ? linger / rules.Linger : 0f);
         c.Fill(new RectF(bar.X0, bar.Y0, bar.X0 + bar.Width * Math.Clamp(frac, 0f, 1f), bar.Y1), color, fade);
-        if (lamp is { Douse: > 0f } && rules.DouseTime > 0f) c.Fill(new RectF(bar.X0, bar.Y0 - 3, bar.X0 + bar.Width * Math.Clamp(lamp.Douse / rules.DouseTime, 0f, 1f), bar.Y0 - 1), LampDouse);
     }
 
     /// <summary>

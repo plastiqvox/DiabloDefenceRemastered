@@ -1259,7 +1259,6 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         if (rules is not null)
         {
             if (lamp.Ready && lamp.Kindle > 0f) LampBar(prim, barAt, lamp.Kindle / rules.KindleTime, LampFlame);
-            else if (lamp.Lit && lamp.Douse > 0f) LampBar(prim, barAt, lamp.Douse / rules.DouseTime, DouseBar);
         }
         void Flame(Vector2 at, int i, float scale, float alpha)
         {
@@ -1273,7 +1272,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         }
         if (lamp.Lit)
         {
-            var fade = MathF.Min(1f, lamp.Burn / LampFadeSeconds) * (rules is { DouseTime: > 0f } dr ? 1f - 0.7f * Math.Clamp(lamp.Douse / dr.DouseTime, 0f, 1f) : 1f);
+            var fade = MathF.Min(1f, lamp.Burn / LampFadeSeconds);
             var flick = 0.85f + 0.15f * MathF.Sin(time * 11f + p.X * 0.03f) * MathF.Sin(time * 7.3f + p.Y * 0.05f);
             for (var i = 0; i < LampCandleTips.Length; i++) Flame(p + LampCandleTips[i], i, LampFlameScale * (0.55f + 0.45f * fade), fade);
             Glow(prim, p + new Vector2(-2f, -66f), 26f * flick, color, 0.5f * fade);
@@ -1342,15 +1341,14 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     {
         var p = lamp.Pos;
         var color = _world is { } cw ? LampColor(cw, lamp) : LampFlame;
-        // 막대(2026-11-21): 켜는 중 = 주황이 참(둘레에 머문 시간), 켜진 등불을 적이 끄는 중 = 짙은 남색이 참(불꽃도 그만큼 작아짐)
+        // 막대(2026-11-21): 켜는 중 = 주황이 참(둘레에 머문 시간)
         if (rules is not null)
         {
             if (lamp.Ready && lamp.Kindle > 0f) LampBar(prim, top, lamp.Kindle / rules.KindleTime, LampFlame);
-            else if (lamp.Lit && lamp.Douse > 0f) LampBar(prim, top, lamp.Douse / rules.DouseTime, DouseBar);
         }
         if (lamp.Lit)
         {
-            var fade = MathF.Min(1f, lamp.Burn / LampFadeSeconds) * (rules is { DouseTime: > 0f } dr ? 1f - 0.7f * Math.Clamp(lamp.Douse / dr.DouseTime, 0f, 1f) : 1f);
+            var fade = MathF.Min(1f, lamp.Burn / LampFadeSeconds);
             var flick = 0.85f + 0.15f * MathF.Sin(time * 11f + p.X * 0.03f) * MathF.Sin(time * 7.3f + p.Y * 0.05f);
             if (_world is { } fw && TryLampSprite(fw, LampFlameSprite, out var fd, out var fh))
             {
@@ -1379,7 +1377,6 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         }
     }
 
-    private static readonly Rgb DouseBar = new(70, 90, 160);
 
     /// <summary>등불 불꽃 색 — 켜진 동안 버프 색(2026-11-21 "횃불이 랜덤한 버프 영역": 색으로 버프를 읽음), 꺼짐·켜는 중은 주황.</summary>
     private static Rgb LampColor(World w, Lamp lamp) =>
