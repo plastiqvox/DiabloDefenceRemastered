@@ -68,6 +68,9 @@ public sealed class SaveBook
     }
 
     /// <summary>액트(정의 ID)를 이긴 판 수(2026-11-18 첫 클리어 플래그 — 저장 <c>act_clears</c>). 0 = 한 번도 못 이김.</summary>
+    /// <summary>끝난 판 기록(<c>records</c>)이 하나라도 있나(2026-11-22 첫 판 판단).</summary>
+    public bool AnyRecord => _data.Records.Count > 0;
+
     public int ActClears(string actId) => _data.ActClears.TryGetValue(actId, out var n) ? n : 0;
 
     /// <summary>

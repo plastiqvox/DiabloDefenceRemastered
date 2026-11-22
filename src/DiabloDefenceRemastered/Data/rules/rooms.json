@@ -21,6 +21,7 @@
                "rewards": { "heal_skip_at_least": 0.75, "heal_guarantee_below": 0.40, "heal_low_hp": 0.50, "heal_low_hp_weight": 30, "heal_amount": 0.5,
                             "merchant_first_room": 3, "merchant_per_act": 2, "merchant_guarantee_room": [4, 5], "merchant_met_other": 1.5,
                             "healer_boost": 1.5, "healer_boost_below": 0.50,
-                            "shrine_first_room": 3 } }   // 2026-11-18 성소 셋은 3번 방으로 가는 문부터(주문이 둘 이상 생긴 뒤 — 마법에 걸린 성소는 주문 둘이 있어야 나옴)
+                            "shrine_first_room": 3,   // 2026-11-18 성소 셋은 3번 방으로 가는 문부터(주문이 둘 이상 생긴 뒤 — 마법에 걸린 성소는 주문 둘이 있어야 나옴)
+                            "first_run_merchant_first_room": 4 } }   // 2026-11-22 첫 판 개념 순서(gdd 49.2): 처음 하는 판은 상인 문을 4번 방으로 가는 문부터
   }
 }

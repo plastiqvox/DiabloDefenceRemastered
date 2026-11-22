@@ -35,6 +35,8 @@ public sealed record LampRulesDef
     public float Spacing { get; init; } = 280f;
     /// <summary>영역을 나간 뒤 버프가 남는 시간(초).</summary>
     public float Linger { get; init; } = 3f;
+    /// <summary>첫 판(<c>RunOptions.FirstRun</c>)이면 이 방 번호부터 등불을 놓는다(2026-11-22 개념 순서 — 등불은 4번 방부터). 0 이면 늘.</summary>
+    public int FirstRunFromRoom { get; init; }
     /// <summary>등불 버프 종류(켤 때 가중치로 하나).</summary>
     public IReadOnlyList<LampBuffDef> Buffs { get; init; } = [];
 }

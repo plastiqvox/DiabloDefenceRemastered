@@ -30,6 +30,11 @@ public sealed record RunOptions
     public float? BossHp { get; init; }
     /// <summary>영구 해금 단계(2026-11-15 — 저장 <c>meta_ranks</c>, 해금 ID → 단계). 첫 방에 효과를 적용하고(<c>MetaProgress.ApplyStart</c>), 방마다 잠긴 스킬 거르기에 쓴다.</summary>
     public IReadOnlyDictionary<string, int> MetaRanks { get; init; } = new Dictionary<string, int>(StringComparer.Ordinal);
+    /// <summary>
+    /// 처음 하는 판(2026-11-22 사용자 결정 "첫 판 개념 순서" — gdd 49.2): 저장에 끝난 판 기록이 없고 개발 옵션 실행이 아님(<c>GameFlow.CreateRunStart</c>).
+    /// 참이면 액트 1 앞쪽 방에서 상인 문(<c>first_run_merchant_first_room</c>)·방 등불(<c>lamps.first_run_from_room</c>)을 늦춘다 — 개념이 하나씩 나오게.
+    /// </summary>
+    public bool FirstRun { get; init; }
 }
 
 /// <summary>개발 옵션 적용. 월드를 만들고 첫 틱 전에 등록 순서대로 부른다.</summary>

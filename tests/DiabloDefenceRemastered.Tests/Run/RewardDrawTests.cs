@@ -217,4 +217,26 @@ public class RewardDrawTests
         Assert.Equal(0, early);
         Assert.True(later > 100);                                                        // 가중 500 이라 거의 늘 보임
     }
+
+    /// <summary>2026-11-22 첫 판 개념 순서(gdd 49.2): 첫 판이면 상인 문은 <c>first_run_merchant_first_room</c>(4)번 방으로 가는 문부터, 첫 판이 아니면 예전대로(3).</summary>
+    [Fact]
+    public void FirstRun_MerchantFromRoom4()
+    {
+        var a = Act();
+        var act = a with { Rewards = a.Rewards with { Weights = [.. a.Rewards.Weights.Select(w => w.Ref.Def.Kind == RewardKind.Merchant ? w with { Weight = 500f } : w)] } };
+        var rules = Rules with { Rewards = Rules.Rewards with { MerchantFirstRoom = 3, FirstRunMerchantFirstRoom = 4 } };
+        int toRoom3First = 0, toRoom3Normal = 0, toRoom4First = 0;
+        for (ulong seed = 0; seed < 100; seed++)
+        {
+            var plan = RunPlanner.PlanAct(act, 1, seed, rules);
+            RewardDef[] At(int i, bool first) =>
+                RewardDraw.Pick(act, plan.Rooms[i], plan.Rooms[i + 1], plan.Rooms[i].ExitGates.Count, State(shown: true) with { FirstRun = first }, rules, _ => true);
+            toRoom3First += At(1, true).Count(IsMerchant);                                // 2번 방 문 → 3번 방
+            toRoom3Normal += At(1, false).Count(IsMerchant);
+            toRoom4First += At(2, true).Count(IsMerchant);                                // 3번 방 문 → 4번 방
+        }
+        Assert.Equal(0, toRoom3First);
+        Assert.True(toRoom3Normal > 50);
+        Assert.True(toRoom4First > 50);
+    }
 }

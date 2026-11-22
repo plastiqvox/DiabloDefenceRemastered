@@ -31,7 +31,9 @@ public static class Lantern
         if (!w.LampsPlaced)
         {
             w.LampsPlaced = true;
-            PlaceLamps(w, rules);
+            // 첫 판(2026-11-22 — gdd 49.2)은 앞쪽 방에 등불을 두지 않는다(개념이 하나씩)
+            if (w.Options.FirstRun && (w.Room?.Plan.Number ?? int.MaxValue) < rules.FirstRunFromRoom) w.Lamps.Clear();
+            else PlaceLamps(w, rules);
         }
         else if (w.TimedEffectsRun && !w.Hero.Dead)
         {

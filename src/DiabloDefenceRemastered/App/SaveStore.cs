@@ -71,6 +71,7 @@ public sealed class SaveStore : ISaveService
 
     public int MetaShards => _book.MetaShards;
     public int ActClears(string actId) => _book.ActClears(actId);
+    public bool AnyRunEnded => _book.AnyRecord;
     public IReadOnlyDictionary<string, int> MetaRanks => _book.MetaRanks;
     public void AddMetaShards(int amount) => _book.AddMetaShards(amount);
     public void SetMeta(IReadOnlyDictionary<string, int> ranks, int shards) => _book.SetMeta(ranks, shards);

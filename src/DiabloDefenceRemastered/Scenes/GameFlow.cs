@@ -160,7 +160,9 @@ public sealed class GameFlow : IAppSignals
             act = RunPlanner.Root(Defs) ?? throw new InvalidOperationException("뿌리 액트가 없다(스테이지 데이터 없음)");
         // 영구 해금 단계(2026-11-15 — 저장 파일)를 판 옵션에 실어 첫 방 효과·잠긴 스킬 거르기에 씀
         var ranks = o.MetaPreset is { } preset ? Core.Sim.Progression.MetaProgress.Preset(Defs.Rules.Meta, preset) : App.Save.MetaRanks;   // --meta 는 측정용
-        return new RunStart(seed, act, hero, o.Run with { MetaRanks = ranks }, index);
+        // 첫 판(2026-11-22 — gdd 49.2): 끝난 판 기록이 없는 저장의 일반 실행만(개발 옵션 판은 측정이 흔들리지 않게 늘 아님)
+        var firstRun = !o.DevRun && !App.Save.AnyRunEnded;
+        return new RunStart(seed, act, hero, o.Run with { MetaRanks = ranks, FirstRun = firstRun }, index);
     }
 
     /// <summary>다시 하기의 새 씨앗(결정적 — 같은 씨앗의 자동 실행이 같은 두 번째 판을 돈다).</summary>

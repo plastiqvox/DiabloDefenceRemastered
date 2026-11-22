@@ -73,6 +73,8 @@ public interface ISaveService
     void SetMeta(IReadOnlyDictionary<string, int> ranks, int shards);
     /// <summary>액트를 이긴 판 수(save.json <c>act_clears</c> — 2026-11-20 마을 계층 열림). 기본 구현 = 0(시험용 가짜 저장).</summary>
     int ActClears(string actId) => 0;
+    /// <summary>끝난 판(죽음·승리) 기록이 하나라도 있나(2026-11-22 — 첫 판 개념 순서·마을 메뉴). 기본 구현 = 참(시험용 가짜 저장은 첫 판이 아님).</summary>
+    bool AnyRunEnded => true;
     /// <summary>
     /// 판 끝 영구 재화(2026-11-18 — save.json <c>meta_shards</c>·<c>act_clears</c> 를 한 번에): 판에 모은 파편 + 이긴 판이면(<paramref name="clearedActId"/>) 클리어 수 +1·클리어 덩이.
     /// 기본 구현 = 파편만 더하고 클리어는 세지 않음(시험용 가짜 저장).

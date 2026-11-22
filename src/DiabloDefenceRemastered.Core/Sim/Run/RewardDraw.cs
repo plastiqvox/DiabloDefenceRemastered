@@ -5,7 +5,7 @@ namespace DiabloDefenceRemastered.Core.Sim.Run;
 /// 나머지는 <see cref="RunState"/>(방 없는 월드·판 없는 시험은 기본값).
 /// </summary>
 public readonly record struct RewardDrawState(float HpRatio, int Potions, IReadOnlyList<string> MerchantsMet, int MerchantRoomsThisAct,
-                                              bool MerchantShownThisAct, bool LastRoomWasMerchant)
+                                              bool MerchantShownThisAct, bool LastRoomWasMerchant, bool FirstRun = false)
 {
     public bool HpKnown => HpRatio >= 0f;
 
@@ -16,7 +16,7 @@ public readonly record struct RewardDrawState(float HpRatio, int Potions, IReadO
         var ratio = hero.MaxHp > 0f ? hero.Hp / hero.MaxHp : -1f;
         var run = world.Run;
         return new RewardDrawState(ratio, hero.Potions, run?.MerchantsMet ?? [], run?.MerchantRoomsThisAct ?? 0,
-                                   run?.MerchantShownThisAct ?? false, run?.LastRoomWasMerchant ?? false);
+                                   run?.MerchantShownThisAct ?? false, run?.LastRoomWasMerchant ?? false, world.Options.FirstRun);
     }
 }
 
@@ -83,8 +83,10 @@ public static class RewardDraw
         var guaranteeDraw = draws is not null && draws.Count > entries.Count ? draws[entries.Count] : 0f;
 
         // ② 거르기 조건
+        // 첫 판(2026-11-22 — gdd 49.2)이면 상인 첫 방을 늦춘다(개념이 하나씩)
+        var merchantFirst = st.FirstRun ? Math.Max(rr.MerchantFirstRoom, rr.FirstRunMerchantFirstRoom) : rr.MerchantFirstRoom;
         var merchantOpen = next.Kind == RoomKind.Normal
-                           && !(plan.Act == 1 && next.Number < rr.MerchantFirstRoom)
+                           && !(plan.Act == 1 && next.Number < merchantFirst)
                            && !st.LastRoomWasMerchant
                            && st.MerchantRoomsThisAct < rr.MerchantPerAct;
         bool Ok(RewardDef r)

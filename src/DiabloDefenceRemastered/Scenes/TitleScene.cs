@@ -64,7 +64,8 @@ public sealed class TitleScene(GameFlow flow) : IScene
         {
             if (_saved is { } s) Add(Item.Continue, $"이어 하기 ({ActName(s.NextActId)})");
             Add(Item.NewGame, "새 게임");
-            if (flow.App.Defs.Rules.Meta is not null) Add(Item.Meta, "마을");   // 영구 성장 — 메뉴형 마을(2026-11-20 육성 2단계, 그 전 임시 화면 성장)
+            // 영구 성장 — 메뉴형 마을(2026-11-20 육성 2단계). 2026-11-22 첫 판 개념 순서(gdd 49.2): 판이 한 번 끝난 뒤(파편이 생긴 뒤)에 보인다
+            if (flow.App.Defs.Rules.Meta is not null && (flow.App.Save.AnyRunEnded || flow.App.Save.MetaShards > 0)) Add(Item.Meta, "마을");
             Add(Item.Settings, "설정");
             Add(Item.Quit, "종료");
         }

@@ -130,6 +130,8 @@ public sealed record RewardRulesDef
     public required float HealerBoostBelow { get; init; }
     /// <summary>액트 1 에서 성소 문이 처음 나오는 다음 방 번호(2026-11-18 육성 개편 1단계 — 3: 주문이 둘 이상 생긴 뒤). 0 이면 처음부터.</summary>
     public int ShrineFirstRoom { get; init; }
+    /// <summary>첫 판(<c>RunOptions.FirstRun</c>)이면 액트 1 상인 문이 처음 나오는 다음 방 번호(2026-11-22 — 개념 순서, 상인은 4번 방부터). 0 이면 <see cref="MerchantFirstRoom"/> 그대로.</summary>
+    public int FirstRunMerchantFirstRoom { get; init; }
 }
 
 /// <summary>

@@ -5,12 +5,13 @@
 // lamps: 방마다 count 개의 꺼진 등불. 둘레 kindle_radius 에 kindle_time 초 머물면 켜짐(사용자 "오래 있어야" 2초 → 2026-11-22 "켜는 시간을 좀 더 늘리자" 3초) → buffs 중 하나를 weight 로 고름(켜기 전엔 모름, 불꽃 색 = 버프).
 //   burn 초 동안 반경 radius 가 버프 영역 — 그 안에 서면 버프, 나가도 linger 초 남음(사용자 결정 "영역 안 + 나가도 3초").
 //   burn 초 타면 꺼지고 cooldown 초 뒤 다시(버프도 새로). 적은 끄지 않는다(2026-11-21 사용자 "디펜스보단 서바이버로 — 지키는 건 스트레스"). 서로·시작 자리와 spacing 이상.
+// first_run_from_room(2026-11-22 첫 판 개념 순서 — gdd 49.2): 처음 하는 판은 이 방 번호부터 등불을 놓는다.
 // buffs.stats 는 주인공 능력치(rules/hero.json stat_labels 의 키)에 더한다. 값은 첫 값 — 직접 해 보고 맞춘다.
 {
   "rules": {
     "lantern": { "stages": ["stage_cathedral"],
                  "lamps": { "count": 4, "radius": 160, "burn": 30, "cooldown": 10, "linger": 3,
-                            "kindle_radius": 60, "kindle_time": 3.0, "spacing": 280,
+                            "kindle_radius": 60, "kindle_time": 3.0, "spacing": 280, "first_run_from_room": 4,
                             "buffs": [
                               { "id": "wrath", "name": "분노의 불", "color": [255, 90, 60],   "weight": 100, "stats": { "damage_pct": 0.3 } },
                               { "id": "haste", "name": "신속의 불", "color": [255, 220, 90],  "weight": 100, "stats": { "cooldown_pct": 0.2 } },
