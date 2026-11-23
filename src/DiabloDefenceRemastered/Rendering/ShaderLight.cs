@@ -1,5 +1,6 @@
 using System.Globalization;
 using DiabloDefenceRemastered.Core.Art;
+using DiabloDefenceRemastered.Core.Map;
 using Microsoft.Xna.Framework.Graphics;
 using Color = Microsoft.Xna.Framework.Color;
 using Matrix = Microsoft.Xna.Framework.Matrix;
@@ -32,7 +33,11 @@ public sealed class ShaderLight : IDisposable
     /// <summary>벽 바닥선 조각 폭(월드 px).</summary>
     public const float SliceWidth = 2f;
 
-    private readonly record struct GroundDraw(Texture2D Texture, Rectangle Source, RectF Dest, float GroundY);
+    /// <param name="Normal">구운 법선 그림(같은 자리·같은 원본 사각형 — 2026-11-22 3D 배경 A). null 이면 법선 버퍼에서 그 픽셀을 지운다(유닛·원작 그림).</param>
+    private readonly record struct GroundDraw(Texture2D Texture, Rectangle Source, RectF Dest, float GroundY, Texture2D? Normal = null);
+
+    /// <summary>법선 빛 세기·높이 0 인 빛을 볼 높이(월드 px)·배율 상한(2026-11-22 3D 배경 A).</summary>
+    public const float NormalStrength = 1f, NormalHeight = 70f, NormalMax = 1.8f;
 
     private static readonly BlendState Add = new()
     {
@@ -47,6 +52,11 @@ public sealed class ShaderLight : IDisposable
     private readonly Effect _noShadow;
     private readonly Effect _shadow;
     private readonly List<GroundDraw> _draws = new(2048);
+    /// <summary>바닥 조각 법선(먼저 그림).</summary>
+    private readonly List<(Texture2D Tex, Rectangle Dest)> _floorNormals = new(16);
+    /// <summary>법선 쓰기(<c>NormalWrite.fx</c> — 없으면 법선 빛 끔).</summary>
+    private Effect? _normalWrite;
+    private bool _anyNormal;
     private Texture2D? _occ;
     private ArenaGrid? _occGrid;
 
@@ -60,6 +70,8 @@ public sealed class ShaderLight : IDisposable
     }
 
     public RenderTarget2D? GroundRT { get; private set; }
+    /// <summary>법선 버퍼(<c>WorldRT</c> 크기 — RGB = 법선 × 0.5 + 0.5, A = 1 이면 값 있음).</summary>
+    public RenderTarget2D? NormalRT { get; private set; }
 
     /// <summary>출력 <c>Shaders\</c> 의 두 셰이더를 읽는다. 없거나 실패하면 null(로그 한 줄).</summary>
     public static ShaderLight? TryLoad(GraphicsDevice device, IAppLog log)
@@ -72,7 +84,11 @@ public sealed class ShaderLight : IDisposable
             log.Info("LIGHT shader=on");
             var noShadow = new Effect(device, File.ReadAllBytes(Path.Combine(dir, "SpriteNoShadow.mgfxo")));
             var shadow = new Effect(device, File.ReadAllBytes(Path.Combine(dir, "UnitShadow.mgfxo")));
-            return new ShaderLight(device, ground, light, noShadow, shadow);
+            var s = new ShaderLight(device, ground, light, noShadow, shadow);
+            // 법선 빛(2026-11-22): 셰이더가 없거나 못 읽으면 법선만 끄고 빛은 그대로
+            try { s._normalWrite = new Effect(device, File.ReadAllBytes(Path.Combine(dir, "NormalWrite.mgfxo"))); }
+            catch (Exception e) { log.Info(string.Create(CultureInfo.InvariantCulture, $"LIGHT normals=off reason=\"{e.GetType().Name}: {e.Message}\"")); }
+            return s;
         }
         catch (Exception e)
         {
@@ -81,17 +97,34 @@ public sealed class ShaderLight : IDisposable
         }
     }
 
-    public void BeginFrame() => _draws.Clear();
+    public void BeginFrame()
+    {
+        _draws.Clear();
+        _floorNormals.Clear();
+        _anyNormal = false;
+    }
+
+    /// <summary>바닥 조각 하나의 법선 그림(<paramref name="dest"/> = 월드 px).</summary>
+    public void AddFloorNormal(Texture2D normal, Rectangle dest)
+    {
+        _floorNormals.Add((normal, dest));
+        _anyNormal = true;
+    }
 
     /// <summary>바닥 y 가 <paramref name="groundY"/> 인 그림 하나(유닛 — 발 y).</summary>
-    public void AddGround(Texture2D texture, Rectangle source, RectF dest, float groundY) => _draws.Add(new GroundDraw(texture, source, dest, groundY));
+    public void AddGround(Texture2D texture, Rectangle source, RectF dest, float groundY, Texture2D? normal = null)
+    {
+        _draws.Add(new GroundDraw(texture, source, dest, groundY, normal));
+        if (normal is not null) _anyNormal = true;
+    }
 
     /// <summary>
     /// 벽 기둥 하나: 칸 가운데 (cx, cy) 에서 화면 x 로 ±32 의 이웃 막힌 칸 가운데 y(<paramref name="leftY"/>·<paramref name="rightY"/> — 없으면 cy)까지 선형인 바닥선을
     /// <see cref="SliceWidth"/> 조각으로. <paramref name="metaScale"/> = 그림 텍셀 / 월드 px.
     /// </summary>
-    public void AddGroundColumn(Texture2D texture, Rectangle source, RectF dest, int metaScale, float cx, float cy, float leftY, float rightY)
+    public void AddGroundColumn(Texture2D texture, Rectangle source, RectF dest, int metaScale, float cx, float cy, float leftY, float rightY, Texture2D? normal = null)
     {
+        if (normal is not null) _anyNormal = true;
         var step = Math.Max(1, (int)(SliceWidth * metaScale));
         for (var sx = 0; sx < source.Width; sx += step)
         {
@@ -100,7 +133,7 @@ public sealed class ShaderLight : IDisposable
             var x1 = x0 + w / (float)metaScale;
             var u = ((x0 + x1) * 0.5f - cx) / 32f;
             var y = u < 0f ? cy + (leftY - cy) * MathF.Min(1f, -u) : cy + (rightY - cy) * MathF.Min(1f, u);
-            _draws.Add(new GroundDraw(texture, new Rectangle(source.X + sx, source.Y, w, source.Height), new RectF(x0, dest.Y0, x1, dest.Y1), y));
+            _draws.Add(new GroundDraw(texture, new Rectangle(source.X + sx, source.Y, w, source.Height), new RectF(x0, dest.Y0, x1, dest.Y1), y, normal));
         }
     }
 
@@ -127,13 +160,50 @@ public sealed class ShaderLight : IDisposable
         if (GroundRT is null || GroundRT.Width != targetSize.X || GroundRT.Height != targetSize.Y)
         {
             GroundRT?.Dispose();
-            GroundRT = new RenderTarget2D(_device, targetSize.X, targetSize.Y, false, SurfaceFormat.Color, DepthFormat.None, 0, RenderTargetUsage.PreserveContents);
+            GroundRT = new RenderTarget2D(_device, targetSize.X, targetSize.Y, false, SurfaceFormat.Color, DepthFormat.Depth24, 0, RenderTargetUsage.PreserveContents);
         }
         _device.SetRenderTarget(GroundRT);
         _device.Clear(Color.Transparent);
+        DrawRoom(RoomMeshRenderer.Pass.Ground, toTarget, targetSize, camera.Y);
         _ground.Parameters["MatrixTransform"]?.SetValue(toTarget * Ortho(targetSize));
         batch.Begin(SpriteSortMode.Deferred, BlendState.Opaque, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone, _ground);
         foreach (var d in _draws) BatchX.Blit(batch, d.Texture, d.Dest, d.Source, Encode(d.GroundY - camera.Y));
+        batch.End();
+    }
+
+    /// <summary>
+    /// 법선 버퍼(2026-11-22 3D 배경 A): 바닥 조각 법선 → 바닥 y 버퍼와 같은 차례의 그림(법선 있는 벽 = 법선, 없는 것 = 지움). 이번 프레임에 법선이 하나도 없으면 그리지 않는다(빛도 법선을 안 씀).
+    /// </summary>
+    public void DrawNormals(SpriteBatch batch, Int2 targetSize, Matrix toTarget)
+    {
+        if (_normalWrite is null || (!_anyNormal && Room is null)) return;
+        if (NormalRT is null || NormalRT.Width != targetSize.X || NormalRT.Height != targetSize.Y)
+        {
+            NormalRT?.Dispose();
+            NormalRT = new RenderTarget2D(_device, targetSize.X, targetSize.Y, false, SurfaceFormat.Color, DepthFormat.Depth24, 0, RenderTargetUsage.PreserveContents);
+        }
+        _device.SetRenderTarget(NormalRT);
+        _device.Clear(Color.Transparent);
+        DrawRoom(RoomMeshRenderer.Pass.Normal, toTarget, targetSize, 0f);
+        _normalWrite.Parameters["MatrixTransform"]?.SetValue(toTarget * Ortho(targetSize));
+        var write = _normalWrite.Techniques["Write"];
+        var erase = _normalWrite.Techniques["Erase"];
+        _normalWrite.CurrentTechnique = write;
+        batch.Begin(SpriteSortMode.Deferred, BlendState.Opaque, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone, _normalWrite);
+        foreach (var (tex, dest) in _floorNormals) batch.Draw(tex, dest, Color.White);
+        var writing = true;
+        foreach (var d in _draws)
+        {
+            var w = d.Normal is not null;
+            if (w != writing)
+            {
+                batch.End();
+                _normalWrite.CurrentTechnique = w ? write : erase;
+                batch.Begin(SpriteSortMode.Deferred, BlendState.Opaque, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone, _normalWrite);
+                writing = w;
+            }
+            BatchX.Blit(batch, d.Normal ?? d.Texture, d.Dest, d.Source, Color.White);
+        }
         batch.End();
     }
 
@@ -152,6 +222,11 @@ public sealed class ShaderLight : IDisposable
         p["FloorSkip"]?.SetValue(FloorSkip);
         p["GroundTexture"]?.SetValue(GroundRT);
         p["OccTexture"]?.SetValue(_occ);
+        var normals = (_anyNormal || Room is not null) && NormalRT is not null;
+        p["NormalTexture"]?.SetValue(normals ? NormalRT : GroundRT);
+        p["NormalStrength"]?.SetValue(normals ? NormalStrength : 0f);
+        p["NormalHeight"]?.SetValue(NormalHeight);
+        p["NormalMax"]?.SetValue(NormalMax);
         batch.Begin(SpriteSortMode.Immediate, Add, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone, _light);
         foreach (var (pos, radius, color, k, height) in lights)
         {
@@ -194,8 +269,29 @@ public sealed class ShaderLight : IDisposable
     /// <summary>0~5층 SpriteBatch 효과: 기본 그리기와 같고 원작 구운 그림자 픽셀만 버린다(<c>SpriteNoShadow.fx</c>).</summary>
     public Effect NoShadowEffect(Matrix toTarget, Int2 targetSize)
     {
-        _noShadow.Parameters["MatrixTransform"]?.SetValue(toTarget * Ortho(targetSize));
+        var p = _noShadow.Parameters;
+        p["MatrixTransform"]?.SetValue(toTarget * Ortho(targetSize));
+        // 실시간 3D 배경 시험판(2026-11-22): 방 메시가 있으면 layerDepth = 발 y ÷ 4096 인 그림에 세로 판 깊이
+        p["Depth3D"]?.SetValue(Room is not null ? 1f : 0f);
+        if (Room is not null)
+        {
+            p["IsoH16"]?.SetValue(RoomIso.H + 16f);
+            p["IsoN"]?.SetValue((float)RoomIso.N);
+        }
         return _noShadow;
+    }
+
+    /// <summary>실시간 3D 배경 시험판(2026-11-22): 이번 프레임의 방 메시(없으면 null) — 바닥 y·법선 버퍼를 메시로 먼저 채운다.</summary>
+    public RoomMesh? Room { get; set; }
+    public RoomMeshRenderer? RoomRenderer { get; set; }
+    public IsoMath RoomIso { get; set; }
+
+    /// <summary>방 메시 패스 하나(지금 걸린 RT — 깊이 지움).</summary>
+    private void DrawRoom(RoomMeshRenderer.Pass pass, Matrix toTarget, Int2 size, float cameraY)
+    {
+        if (Room is null || RoomRenderer is null) return;
+        _device.Clear(ClearOptions.DepthBuffer, Color.Transparent, 1f, 0);
+        RoomRenderer.Draw(_device, Room, pass, toTarget * Ortho(size), RoomIso, cameraY);
     }
 
     /// <summary>
@@ -335,6 +431,8 @@ public sealed class ShaderLight : IDisposable
     public void Dispose()
     {
         GroundRT?.Dispose();
+        NormalRT?.Dispose();
+        _normalWrite?.Dispose();
         _occ?.Dispose();
         _ground.Dispose();
         _light.Dispose();

@@ -3,7 +3,9 @@
 //  ② 바닥 자리 = 바닥 y 버퍼에 값이 있으면 (월드 x, 그 y) — 벽·유닛은 서 있는 바닥에서 빛을 받는다, 없으면 월드 자리(바닥)
 //  ③ 감쇠 = smoothstep(1 − 거리/반경) — 예전 빛 텍스처(Primitives.Light)와 같은 곡선. 뜬 빛(LightHeight > 0, 투사체)은 픽셀 높이와의 차까지 넣은 3D 거리
 //  ④ 벽 그림자 = 바닥 자리 → 빛 사이 칸 막힘 지도(선형 표본 — 부드러운 가장자리)를 16번 보고 가장 큰 막힘 × ShadowStrength 만큼 어둡게(은은하게)
-// 출력 = 색 × 감쇠 × 그림자 — 더하기 혼합(One, One).
+//  ⑤ 법선(2026-11-22 3D 배경 A — 법선 버퍼에 값이 있는 픽셀만): 픽셀 3D 자리 P = (월드 x, 바닥 y × 2, 높이 ÷ cos30), 빛 L = (빛 x, 빛 y × 2, 빛 높이 ÷ cos30)
+//     — 법선 축(화면 오른쪽·화면 아래 바닥·위)과 같은 틀. 밝기 배율 = (N·l) ÷ max(위·l, 0.2) 를 0..NormalMax 로 — 평평한 바닥이었을 때 대비라 바닥 전체 밝기는 그대로, 면 방향·요철만 산다.
+// 출력 = 색 × 감쇠 × 그림자 × 법선 배율 — 더하기 혼합(One, One).
 #if OPENGL
     #define SV_POSITION POSITION
     #define VS_SHADERMODEL vs_3_0
@@ -38,6 +40,17 @@ sampler2D GroundSampler : register(s1) = sampler_state
     MinFilter = Point; MagFilter = Point; MipFilter = Point;
     AddressU = Clamp; AddressV = Clamp;
 };
+
+texture NormalTexture;
+sampler2D NormalSampler : register(s3) = sampler_state
+{
+    Texture = <NormalTexture>;
+    MinFilter = Point; MagFilter = Point; MipFilter = Point;
+    AddressU = Clamp; AddressV = Clamp;
+};
+float NormalStrength;   // 0 = 법선 끔
+float NormalHeight;     // 높이 0 인 빛(주인공 빛·점 빛)을 법선 계산에서 볼 높이(월드 px)
+float NormalMax;        // 법선 배율 상한
 
 texture OccTexture;
 sampler2D OccSampler : register(s2) = sampler_state
@@ -105,6 +118,21 @@ float4 MainPS(VSOut input) : COLOR0
         }
     }
     float shade = 1.0 - ShadowStrength * occ;
+    if (NormalStrength > 0.0)
+    {
+        float4 nt = tex2Dlod(NormalSampler, float4(screenUv, 0, 0));
+        if (nt.a > 0.5)
+        {
+            float3 n = normalize(nt.rgb * 2.0 - 1.0);
+            float h = max(0.0, ground.y - world.y) / 0.866;
+            float lh = (LightHeight > 0.0 ? LightHeight : NormalHeight) / 0.866;
+            float3 l = float3(LightPos.x - world.x, 2.0 * (LightPos.y - ground.y), lh - h);
+            float len = length(l);
+            l = len > 0.001 ? l / len : float3(0, 0, 1);
+            float k = saturate(dot(n, l)) / max(l.z, 0.2);
+            shade *= lerp(1.0, min(k, NormalMax), NormalStrength);
+        }
+    }
     float keep = tex2Dlod(SpriteSampler, float4(input.Tex, 0, 0)).a;
     return float4(LightColor * (fall * shade * keep), 0);
 }

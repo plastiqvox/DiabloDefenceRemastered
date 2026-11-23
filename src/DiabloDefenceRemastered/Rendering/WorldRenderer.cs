@@ -45,6 +45,10 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private LightRenderer? _light;
     /// <summary>셰이더 빛(7.7 — 셰이더 파일을 못 읽으면 null, 빛 텍스처로).</summary>
     private ShaderLight? _shaderLight;
+    private RoomMeshRenderer? _roomRenderer;
+    /// <summary>이번 프레임 방 메시(실시간 3D 배경 시험판 — 있으면 바닥·벽을 메시로, 유닛은 발 깊이로 가림).</summary>
+    private RoomMesh? _room;
+    private static readonly DepthStencilState DepthRead = new() { Name = "Room3DRead", DepthBufferEnable = true, DepthBufferWriteEnable = false, DepthBufferFunction = CompareFunction.LessEqual };
     private bool _shaderTried;
     /// <summary>블룸(2026-11-14, 7.7 ⑦b) — 셰이더를 못 읽으면 null.</summary>
     private BloomRenderer? _bloom;
@@ -147,12 +151,12 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         var tick = world.Tick;
         var hero = world.Hero;
         var heroDraw = Vector2.Lerp(hero.PrevPos, hero.Pos, alpha);
+        if (world.HeroClass is { } lookClass && lookClass.Looks.TryGetValue(HeroLook.Key(hero.Equipment, world.Defs), out var lookSet) && lookSet.IsBound)
+            Art.EnsureSet(lookSet.Def);   // 장비가 바뀐 벌은 그때 읽는다(2026-11-23 — 미리 읽기는 지금 벌만)
         _heroSet = world.HeroClass is { } heroClass ? HeroLookArt.Pick(heroClass, hero, world.Defs, SetDrawable) : null;
         var view = CameraMath.ViewRect(heroDraw, world.MapSize, world.ViewSize);
         var camBase = ArtScale.FloorToTarget(view.Min, s);
         var shake = _app.Save.Settings.ScreenShake ? ShakeMath.Offset(world.Seed, tick, Fx.ShakePx(tick)) : Int2.Zero;
-        if (world.HeroClass is { } lookClass && lookClass.Looks.TryGetValue(HeroLook.Key(hero.Equipment, world.Defs), out var lookSet) && lookSet.IsBound)
-            Art.EnsureSet(lookSet.Def);   // 장비가 바뀐 벌은 그때 읽는다(2026-11-23 — 미리 읽기는 지금 벌만)
         var cam = camBase + new Vector2(shake.X, shake.Y);
         g.SetCamera(camBase);
 
@@ -184,10 +188,18 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         // ── 0~5층 ───────────────────────────────────────────────
         device.SetRenderTarget(_worldRT);
         device.Clear(Color.Black);
+        _room = _roomRenderer is not null && _shaderLight is not null ? _arena?.Art?.Room : null;
+        if (_shaderLight is not null) { _shaderLight.Room = _room; _shaderLight.RoomRenderer = _roomRenderer; if (_arena is not null) _shaderLight.RoomIso = _arena.Iso; }
+        if (_room is not null && _arena is not null)
+            _roomRenderer!.Draw(device, _room, RoomMeshRenderer.Pass.Color, toTarget * Matrix.CreateOrthographicOffCenter(0, _worldRT!.Width, _worldRT.Height, 0, 0, -1), _arena.Iso, cam.Y);
         // 셰이더 그림자면 원작 구운 그림자 픽셀을 버리고 그린다(그림자는 빛 지도에서 빛 반대쪽으로 다시 — ShaderLight.DrawShadows)
         var noShadow = _shaderLight?.NoShadowEffect(toTarget, new Int2(_worldRT!.Width, _worldRT.Height));
-        batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, null, null, noShadow, toTarget);
-        _arena?.DrawFloor(batch, f.View, prim);
+        batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, _room is not null ? DepthRead : null, null, noShadow, toTarget);
+        if (_room is null)
+        {
+            _arena?.DrawFloor(batch, f.View, prim);
+            if (_shaderLight is not null) _arena?.AddFloorNormals(_shaderLight, f.View);   // 법선 빛(2026-11-22 3D 배경 A)
+        }
         if (_blood is not null && _bloodPools.Count > 0)
         {
             // 핏웅덩이: 바닥 바로 뒤(벽·유닛 앞) — 셰이더가 달라 배치를 잠깐 닫는다. 걷는 주인공·적이 밟으면 물결, 나와서 걸으면 핏자국 발자국
@@ -207,10 +219,10 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             batch.End();
             _blood.Draw(batch, prim.Pixel, _bloodPools, _bloodRipples, bloodTime, f.View, toTarget, new Int2(_worldRT!.Width, _worldRT.Height));
             _blood.DrawFootprints(batch, prim.Pixel, _footprints.Prints, bloodTime, f.View, toTarget, new Int2(_worldRT.Width, _worldRT.Height));
-            batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, null, null, noShadow, toTarget);
+            batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, _room is not null ? DepthRead : null, null, noShadow, toTarget);
         }
         DrawOutsideEnemies(batch, f, back: true);
-        _arena?.DrawGroup(batch, WallGroup.Back, prim, _shaderLight);
+        if (_room is null) _arena?.DrawGroup(batch, WallGroup.Back, prim, _shaderLight);
         DrawLayer1(batch, f, prim);
         DrawCorpses(batch, f);
         DrawPickups(batch, f, prim);
@@ -222,14 +234,17 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             DrawEffectSprite(batch, f, def, arrival.Age, arrival.Pos - new Vector2(0f, ArrivalBehind), arrival.Scale, arrival.Fx.Tint ?? def.Tint, Vector2.Zero, 0);
         }
         DrawLayer4(batch, f, prim);
-        _arena?.DrawGroup(batch, WallGroup.Front, prim, _shaderLight);
+        if (_room is null) _arena?.DrawGroup(batch, WallGroup.Front, prim, _shaderLight);
         DrawOutsideEnemies(batch, f, back: false);
         DrawGateSeals(batch, f, prim);
         batch.End();
 
         // ── 셰이더 빛: 벽·유닛이 서 있는 바닥 y 버퍼(위에서 모은 그림을 같은 차례로) ───
         if (_shaderLight is not null && _arena is not null)
+        {
             _shaderLight.DrawGround(batch, new Int2(_worldRT!.Width, _worldRT.Height), toTarget, cam);
+            _shaderLight.DrawNormals(batch, new Int2(_worldRT.Width, _worldRT.Height), toTarget);   // 법선 버퍼(2026-11-22 3D 배경 A)
+        }
 
         // ── 6층 빛·안개 ─────────────────────────────────────────
         CollectEffectLights(f);
@@ -297,6 +312,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         {
             _shaderTried = true;
             _shaderLight = ShaderLight.TryLoad(device, _app.Log);
+            _roomRenderer = RoomMeshRenderer.TryLoad(device, _app.Log);   // 실시간 3D 배경 시험판(2026-11-22)
             _shaderLight?.Attach(world.Arena);
             _bloom = BloomRenderer.TryLoad(device, _app.Log);
             _blood = BloodPoolRenderer.TryLoad(device, _app.Log);
@@ -334,8 +350,10 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         return Art.Source(sprite, handle, dir, frame1, out page, out src, out dest, pos, scale);
     }
 
-    private void DrawUnit(SpriteBatch batch, Texture2D tex, RectI src, RectF dest, Rgb tint, float alpha) =>
-        BatchX.Blit(batch, tex, dest, new Rectangle(src.X0, src.Y0, src.Width, src.Height), tint.ToXna(alpha));
+    /// <param name="footY">발 y(월드 px — 실시간 3D 배경 시험판: 방 메시와 깊이로 가림). NaN 이면 그림 아래끝.</param>
+    private void DrawUnit(SpriteBatch batch, Texture2D tex, RectI src, RectF dest, Rgb tint, float alpha, float footY = float.NaN) =>
+        BatchX.Blit(batch, tex, dest, new Rectangle(src.X0, src.Y0, src.Width, src.Height), tint.ToXna(alpha),
+                    _room is null ? 0f : Math.Clamp((float.IsNaN(footY) ? dest.Y1 : footY) / 4096f, 1e-5f, 1f));
 
     private void DrawHero(SpriteBatch batch, WorldFrame f)
     {
@@ -343,7 +361,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         var hero = w.Hero;
         if (_heroSet is not { } set) return;
         if (!UnitFrame(set, hero.Anim.Clip, hero.Anim, hero.Facing, "", 1f, f.HeroDraw, out var h, out var page, out var src, out var dest)) return;
-        DrawUnit(batch, h.Pages[page], src, dest, Rgb.White, 1f);
+        DrawUnit(batch, h.Pages[page], src, dest, Rgb.White, 1f, f.HeroDraw.Y);
         _shaderLight?.AddGround(h.Pages[page], new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, f.HeroDraw.Y);
         if (_arena is not null)
             _outlines.Add(h.Pages[page], new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, DrawOrder.UnitSortY(_arena.Table, _arena.Iso, f.HeroDraw), f.View, UnitOutlines.Kind.Hero);
@@ -482,7 +500,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         var bodyTint = def.Tint;
         if (e.FrozenTime > 0f) bodyTint = Mul(bodyTint, FrozenBody);
         else if (e.SlowTime > 0f) bodyTint = Mul(bodyTint, Lerp(Rgb.White, SlowBody, Math.Clamp(0.4f + e.SlowPct, 0.6f, 1f)));
-        DrawUnit(batch, tex, src, dest, bodyTint, a);
+        DrawUnit(batch, tex, src, dest, bodyTint, a, draw.Y);
         _shaderLight?.AddGround(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, draw.Y);
         // 벽 뒤 윤곽(안개에 반 넘게 가린 적·맵 밖 입장 중인 적은 뺌)
         if (_arena is not null && a >= 0.5f && _arena.Iso.IsInsideMap(e.Pos))
@@ -874,7 +892,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var sort = _arena is null ? draw.Y : DrawOrder.UnitSortY(_arena.Table, _arena.Iso, draw);
             _items.Add(new DrawItem(sort, (int)e.Id.Key, DrawKind.Enemy, i));
         }
-        _arena?.CollectLayer4(f.View, _items);
+        if (_room is null) _arena?.CollectLayer4(f.View, _items);   // 3D 방이면 벽·기둥은 메시가 그림
         if (MerchantSpot(w) is { } shopSpot)
             _items.Add(new DrawItem(_arena is null ? shopSpot.Y : DrawOrder.UnitSortY(_arena.Table, _arena.Iso, shopSpot), int.MaxValue, DrawKind.Merchant, 0));
         CollectGrates(f);

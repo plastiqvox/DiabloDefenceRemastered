@@ -12,6 +12,11 @@
 #endif
 
 float4x4 MatrixTransform;
+// 실시간 3D 배경 시험판(2026-11-22): 방 메시가 깊이를 썼으면, layerDepth(정점 z) = 발 y ÷ 4096 인 그림은 "발 자리에 세운 세로 판" 깊이로 —
+// 픽셀 y 마다 D = −0.6124 × (발 y − (H+16)) ÷ 16 − 0.5 × (발 y − y) ÷ 39.19(RoomMesh.fx 와 같은 D·같은 범위 — N 으로 셰이더 안에서), 깊이를 입력 z 로 넣고 행렬로 통과. z = 0 인 그림은 깊이 0(늘 위).
+float Depth3D;
+float IsoH16;
+float IsoN;
 
 texture SpriteTexture;
 sampler2D SpriteSampler : register(s0) = sampler_state { Texture = <SpriteTexture>; };
@@ -26,7 +31,16 @@ struct VSOut
 VSOut MainVS(float4 position : POSITION0, float4 color : COLOR0, float2 tex : TEXCOORD0)
 {
     VSOut o;
-    o.Position = mul(position, MatrixTransform);
+    float4 p = position;
+    if (Depth3D > 0.5)
+    {
+        float foot = position.z * 4096.0;
+        float dmin = -0.6123724 * (2.0 * IsoN + 2.0) - 3.0;
+        float dinv = 1.0 / (0.6123724 * 2.0 + 1.0 - dmin);
+        float d = -0.6123724 * (foot - IsoH16) / 16.0 - 0.5 * (foot - position.y) / 39.1918;
+        p.z = position.z > 0.0 ? saturate((d - dmin) * dinv) : 0.0;
+    }
+    o.Position = mul(p, MatrixTransform);
     o.Color = color;
     o.Tex = tex;
     return o;

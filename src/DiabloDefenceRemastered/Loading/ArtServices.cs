@@ -157,6 +157,8 @@ public sealed class ArtServices : IArtServices, IDisposable
     /// 맵 그림 읽기(<c>arena.json</c>·바닥 조각·기둥 아틀라스). 없으면 null(자원 없는 개발 실행 — <c>ArenaRenderer</c> 가 코드 마름모로 그림).
     /// 이번 액트에 남길 목록에 넣으므로 액트 미리 읽기 밖에서 불러도 다음 <see cref="PreloadStage"/> 까지 남는다.
     /// </summary>
+    private readonly Dictionary<string, Rendering.RoomMesh> _rooms = new(StringComparer.Ordinal);
+
     public MapArt? LoadMapArt(MapDef map)
     {
         if (string.IsNullOrEmpty(map.Art)) return null;
@@ -182,7 +184,32 @@ public sealed class ArtServices : IArtServices, IDisposable
         }
         SpriteMetaAction? action = null;
         if (meta is not null && meta.TryGetAction(null, out var a)) action = a;
-        return new MapArt(arena, floors, pages, meta, action);
+        // 법선 그림(2026-11-22 3D 배경 A — 구운 3D 배경만 있음): 바닥 조각 <c>_n</c>·기둥 <c>columns_n</c>, 없으면 null(법선 빛 없이 예전대로)
+        var floorNormals = new Texture2D?[floors.Length];
+        for (var i = 0; i < floorNormals.Length; i++)
+        {
+            var rel = $"{art}/{Path.GetFileNameWithoutExtension(arena.Floor[i].File)}_n.png";
+            if (!Store.Exists(rel)) continue;
+            _keep.Add(rel);
+            floorNormals[i] = Store.Load(rel);
+        }
+        var columnNormals = new Texture2D?[pages.Length];
+        for (var p = 0; p < columnNormals.Length; p++)
+        {
+            var rel = SpriteMeta.PageFile($"{art}/{arena.Columns}_n.png", p);
+            if (!Store.Exists(rel)) continue;
+            _keep.Add(rel);
+            columnNormals[p] = Store.Load(rel);
+        }
+        // 실시간 3D 배경 시험판(2026-11-22): 맵 그림 폴더에 room.r3d 가 있으면 그 방은 메시로 그린다(바닥 조각·기둥 그림 대신). 한 번 읽은 것은 다시 쓴다
+        Rendering.RoomMesh? room = null;
+        var roomRel = $"{art}/room.r3d";
+        if (Store.Exists(roomRel) && !_rooms.TryGetValue(roomRel, out room))
+        {
+            room = Rendering.RoomMesh.Load(Store.Device, Path.Combine(Store.AssetRoot, roomRel), Store.AssetRoot);
+            _rooms[roomRel] = room;
+        }
+        return new MapArt(arena, floors, pages, meta, action, floorNormals, columnNormals, room);
     }
 
     public SpriteHandle Sprite(SpriteDef sprite, string variant)
@@ -253,4 +280,7 @@ public sealed class ArtServices : IArtServices, IDisposable
 /// <summary>
 /// 맵 그림 하나(<c>arena.json</c> + 바닥 조각 + 기둥 아틀라스, 7.6). 바닥 조각 텍스처는 파일이 없으면 null(그 조각만 비움).
 /// </summary>
-public sealed record MapArt(ArenaArt Arena, IReadOnlyList<Texture2D?> Floors, IReadOnlyList<Texture2D> ColumnPages, SpriteMeta? ColumnMeta, SpriteMetaAction? Columns);
+/// <param name="FloorNormals">바닥 조각 법선 그림(<c>floor_x_y_n.png</c> — 2026-11-22 3D 배경 A, 없으면 null). 비어 있으면 법선 없음.</param>
+/// <param name="ColumnNormalPages">기둥 아틀라스 법선 페이지(<c>columns_n.png</c> — 같은 배치). 비어 있거나 페이지가 null 이면 그 기둥은 법선 없음.</param>
+public sealed record MapArt(ArenaArt Arena, IReadOnlyList<Texture2D?> Floors, IReadOnlyList<Texture2D> ColumnPages, SpriteMeta? ColumnMeta, SpriteMetaAction? Columns,
+                            IReadOnlyList<Texture2D?>? FloorNormals = null, IReadOnlyList<Texture2D?>? ColumnNormalPages = null, Rendering.RoomMesh? Room = null);

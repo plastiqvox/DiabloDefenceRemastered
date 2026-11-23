@@ -1,0 +1,134 @@
+// 방 메시 그리기(2026-11-22 실시간 3D 배경 시험판). 정점 = Blender 좌표(X = Tx, Y = −Ty, Z = 위, 단위 = 하위 칸).
+// 화면(월드 px)은 게임 등각 공식 그대로: x = 32N + 32(Tx − Ty), y = (H + 16) + 16(Tx + Ty) − Z × 39.19(= K × cos30, K = 64/√2).
+// 깊이 = 시선 방향 거리 D = −0.6124(Tx + Ty) − 0.5 Z(크면 멂)를 DepthMin..+1/DepthInv 로 0..1 — 스프라이트(SpriteNoShadow.fx)도 같은 D.
+//  Color : 색 질감 × 재질 색(빛은 빛 지도가 곱함)
+//  Ground: 벽 픽셀(Z > 0.03)에 "서 있는 바닥 y"(ShaderLight 바닥 y 버퍼 부호화), 바닥 픽셀은 0(빛이 픽셀 자리를 바닥으로 씀)
+//  Normal: 법선(질감 법선 포함)을 빛 틀(화면 오른쪽·화면 아래 바닥·위)로 RGB = n × 0.5 + 0.5, A = 1
+#if OPENGL
+    #define SV_POSITION POSITION
+    #define VS_SHADERMODEL vs_3_0
+    #define PS_SHADERMODEL ps_3_0
+#else
+    #define VS_SHADERMODEL vs_4_0_level_9_3
+    #define PS_SHADERMODEL ps_4_0_level_9_3
+#endif
+
+float4x4 ToClip;      // 월드 px → 클립
+float IsoN;           // 하위 칸 수 N
+float IsoH16;         // H + 16
+float CameraY;        // 바닥 y 부호화(ShaderLight.Encode 와 같음)
+float4 MatColor;
+float HasDiffuse;
+float HasNormal;
+float NormalStrength;
+
+texture DiffuseTexture;
+sampler2D DiffuseSampler = sampler_state
+{
+    Texture = <DiffuseTexture>;
+    MinFilter = Linear; MagFilter = Linear; MipFilter = Linear;
+    AddressU = Wrap; AddressV = Wrap;
+};
+texture NormalTexture;
+sampler2D NormalSampler = sampler_state
+{
+    Texture = <NormalTexture>;
+    MinFilter = Linear; MagFilter = Linear; MipFilter = Linear;
+    AddressU = Wrap; AddressV = Wrap;
+};
+
+struct VSIn
+{
+    float3 Pos : POSITION0;
+    float3 Nrm : NORMAL0;
+    float4 Tan : TANGENT0;
+    float2 UV : TEXCOORD0;
+};
+
+struct VSOut
+{
+    float4 Position : SV_POSITION;
+    float2 UV : TEXCOORD0;
+    float3 Nrm : TEXCOORD1;
+    float4 Tan : TEXCOORD2;
+    float3 Iso : TEXCOORD3;   // (Tx, Ty, Z)
+};
+
+VSOut MainVS(VSIn i)
+{
+    VSOut o;
+    float tx = i.Pos.x;
+    float ty = -i.Pos.y;
+    float z = i.Pos.z;
+    float sx = 32.0 * IsoN + 32.0 * (tx - ty);
+    float sy = IsoH16 + 16.0 * (tx + ty) - 39.1918 * z;
+    // 깊이 0..1 을 입력 z 로 넣고 z 를 그대로 통과시키는 직교 행렬로 곱한다(클립 z 를 곱한 뒤 덮어쓰지 않음). 범위는 N 으로 — RoomMeshRenderer.DepthRange 와 같은 식
+    float dmin = -0.6123724 * (2.0 * IsoN + 2.0) - 3.0;
+    float dinv = 1.0 / (0.6123724 * 2.0 + 1.0 - dmin);
+    float d = -0.6123724 * (tx + ty) - 0.5 * z;
+    o.Position = mul(float4(sx, sy, saturate((d - dmin) * dinv), 1), ToClip);
+    o.UV = float2(i.UV.x, 1.0 - i.UV.y);
+    o.Nrm = i.Nrm;
+    o.Tan = i.Tan;
+    o.Iso = float3(tx, ty, z);
+    return o;
+}
+
+float4 ColorPS(VSOut i) : COLOR0
+{
+    float4 c = MatColor;
+    if (HasDiffuse > 0.5) c *= tex2D(DiffuseSampler, i.UV);
+    return float4(c.rgb, 1);
+}
+
+float4 GroundPS(VSOut i) : COLOR0
+{
+    if (i.Iso.z < 0.03) return float4(0, 0, 0, 0);
+    float groundY = IsoH16 + 16.0 * (i.Iso.x + i.Iso.y);
+    float v = clamp((groundY - CameraY + 512.0) * 16.0, 0.0, 65535.0);
+    float hi = floor(v / 256.0);
+    float lo = v - hi * 256.0;
+    return float4(hi / 255.0, lo / 255.0, 0, 1);
+}
+
+float4 NormalPS(VSOut i) : COLOR0
+{
+    float3 n = normalize(i.Nrm);
+    if (HasNormal > 0.5)
+    {
+        float3 t = normalize(i.Tan.xyz - n * dot(i.Tan.xyz, n));
+        float3 b = cross(n, t) * i.Tan.w;
+        float3 ts = tex2D(NormalSampler, i.UV).rgb * 2.0 - 1.0;
+        ts.xy *= NormalStrength;
+        n = normalize(t * ts.x + b * ts.y + n * ts.z);
+    }
+    float3 f = float3((n.x + n.y) * 0.7071068, (n.x - n.y) * 0.7071068, n.z);
+    return float4(f * 0.5 + 0.5, 1);
+}
+
+technique Color
+{
+    pass P0
+    {
+        VertexShader = compile VS_SHADERMODEL MainVS();
+        PixelShader = compile PS_SHADERMODEL ColorPS();
+    }
+};
+
+technique Ground
+{
+    pass P0
+    {
+        VertexShader = compile VS_SHADERMODEL MainVS();
+        PixelShader = compile PS_SHADERMODEL GroundPS();
+    }
+};
+
+technique Normal
+{
+    pass P0
+    {
+        VertexShader = compile VS_SHADERMODEL MainVS();
+        PixelShader = compile PS_SHADERMODEL NormalPS();
+    }
+};
