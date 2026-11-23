@@ -40,7 +40,7 @@ public sealed record ArenaArt
     /// <summary>외곽 상자(<c>IsoMath.BoxSize</c>).</summary>
     public Int2 Box { get; init; }
     /// <summary>
-    /// 그림 배율(v0.8 — 그림 픽셀 / 월드 px, 1 또는 2, 기본 1). 바닥 조각 그림은 <c>512 × scale</c> 픽셀이고 <c>pos</c>·<c>box</c> 는 월드 px 그대로.
+    /// 그림 배율(그림 픽셀 / 월드 px, 1·2·4, 기본 1). 바닥 조각 그림은 <c>512 × scale</c> 픽셀이고 <c>pos</c>·<c>box</c> 는 월드 px 그대로.
     /// 기둥 아틀라스 메타(<see cref="SpriteMeta"/>)도 같은 <c>scale</c> 을 가진다.
     /// </summary>
     public int Scale { get; init; } = 1;
@@ -113,7 +113,7 @@ public sealed record ArenaArt
     {
         var errors = new List<string>();
         if (Format != CurrentFormat) errors.Add($"arena.json 형식 {Format} ≠ {CurrentFormat}");
-        if (!AssetScale.IsSupported(Scale)) errors.Add($"arena.json 그림 배율 scale {Scale} 는 1 또는 {UpscaleTable.SupportedOutputScale}");
+        if (!AssetScale.IsSupported(Scale)) errors.Add($"arena.json 그림 배율 scale {Scale} 는 1·2·4 중 하나여야 한다");
         if (!AssetFormat.IsValidRelativePath(Columns) || Columns.Contains('/'))
             errors.Add($"기둥 아틀라스 이름 '{Columns}' 는 맵 그림 폴더 안 파일 이름이다(구분자·'..' 없음)");
         if (!string.Equals(Map, grid.Map.Id, StringComparison.Ordinal)) errors.Add($"맵 '{Map}' ≠ '{grid.Map.Id}'");

@@ -176,7 +176,8 @@ public class ContractV08Tests
         Assert.Empty(ok.Validate());
         Assert.Equal(2, ok.Scale);
         Assert.Equal(1, SpriteMeta.Parse(meta.Replace("\"scale\": 2, ", "")).Scale);   // 기본 1
-        Assert.Contains(SpriteMeta.Parse(meta.Replace("\"scale\": 2", "\"scale\": 4")).Validate(), e => e.Contains("scale 4"));
+        Assert.Empty(SpriteMeta.Parse(meta.Replace("\"scale\": 2", "\"scale\": 4")).Validate());
+        Assert.Contains(SpriteMeta.Parse(meta.Replace("\"scale\": 2", "\"scale\": 3")).Validate(), e => e.Contains("scale 3"));
         Assert.Contains(SpriteMeta.Parse(meta.Replace("\"format\": 3", "\"format\": 2")).Validate(), e => e.Contains("형식 2"));
         Assert.Equal(3, SpriteMeta.CurrentFormat);
         Assert.Equal(3, ArenaArt.CurrentFormat);   // 2026-11-15 doors 를 변·문 틈 기준 자리로
@@ -195,7 +196,13 @@ public class ContractV08Tests
     {
         Assert.True(AssetScale.IsSupported(1));
         Assert.True(AssetScale.IsSupported(2));
-        Assert.False(AssetScale.IsSupported(4));
+        Assert.True(AssetScale.IsSupported(4));
+        Assert.False(AssetScale.IsSupported(3));
+        Assert.True(AssetScale.FitsArtScale(1, 4));
+        Assert.True(AssetScale.FitsArtScale(2, 4));
+        Assert.True(AssetScale.FitsArtScale(4, 4));
+        Assert.False(AssetScale.FitsArtScale(4, 2));
+        Assert.False(AssetScale.FitsArtScale(3, 3));
         Assert.True(AssetScale.FitsArtScale(1, 2));
         Assert.True(AssetScale.FitsArtScale(2, 2));
         Assert.False(AssetScale.FitsArtScale(2, 1));                     // 확대 그림인데 s = 1(되돌아간 manifest)

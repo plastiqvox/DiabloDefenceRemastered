@@ -395,7 +395,7 @@ dotnet run --project tools/DiabloAssetImporter -- audit [--out <Assets 폴더>] 
     "realesrgan-x4plus": { "scale": 4,                                   // 모델 배율(실행 파일 -s 값)
       "files": { "realesrgan-ncnn-vulkan.exe": "<sha256>", "vcomp140.dll": "<sha256>",      // --upscale-bin 폴더 기준 상대 경로 → SHA-256.
                  "models/realesrgan-x4plus.param": "<sha256>", "models/realesrgan-x4plus.bin": "<sha256>" } } },   // 값은 WP0 이 공식 릴리스 파일로 채움
-  "output_scale": 2,                                                     // 모델 결과(4배)를 이 배율로 줄여 씀(첫 값 — 기획 열린 질문 41). v0.8.1: 첫 판의 표 읽기는 2 만 받는다(다른 값은 표 오류 — 4 로 가려면 WP1g 계약 변경, 7.1 s)
+  "output_scale": 2,                                                     // 이 가져오기 도구는 모델 결과(4배)를 2배로 줄여 쓴다. 런타임의 별도 4배 마스터 지원은 7.1.
   "apply": { "maps": true, "monsters_min_width": 160 },                  // 첫 값: 맵 그림(바닥 조각·벽 기둥·아치 덧그림) + 칸 폭 160 이상 몬스터. 주인공·마법·아이콘·exe PNG 는 안 함(기획 19.6)
   "include": [], "exclude": [] }                                         // 몬스터 표 항목 out 이름 또는 "tileset:<id>" 로 더하고 뺌(exclude 가 이김)
 ```
@@ -534,7 +534,7 @@ Assets/
 - **manifest `upscale`**(Core `AssetManifest.Upscale` = `ManifestUpscale`, v0.8): `{ "status": "off|done|fallback", "model": "realesrgan-x4plus", "tool": "realesrgan-ncnn-vulkan v0.2.5.0", "files": { "<상대 경로>": "<sha256>", … }, "output_scale": 2, "gpu": "default|<n>", "reason": "…" }`.
   확대한 파일의 줄에 `"scale": 2`. 픽셀이 같다는 것은 요구하지 않는다(위 "결정론" 예외 — 파일 크기·해시는 그 PC 의 섞임·깨짐을 보는 시작 검사·`verify` 용이고 PC 사이에 견주는 값이 아니다).
   `gpu` 는 이번 옵션 값이 아니라 **만든 때의 값**이다(v0.8.1 — 중간 캐시가 판마다 기록한 `gpu`. 캐시 적중이면 이번 실행은 GPU 를 돌리지 않았으므로). 판마다 다르면 `"mixed"`. 첫 판은 `default` 또는 번호 문자열.
-- **출력 모양**(형식 판 `AssetFormat.Version` 2 → 3, v0.8): 그림 메타(6.3 `SpriteMeta`, 형식 3)에 `scale`(그림 픽셀 / 월드 px — 1 또는 2, 기본 1). 메타의 `cell`·`rects`·`ox,oy` 는 모두 **그림 픽셀**이고 그리는 쪽이 `scale` 로 나눈다.
+- **출력 모양**(형식 판 `AssetFormat.Version` 2 → 3, v0.8): 그림 메타(6.3 `SpriteMeta`, 형식 3)에 `scale`(그림 픽셀 / 월드 px — 런타임 1·2·4 지원, 이 가져오기 도구는 1·2 출력, 기본 1). 메타의 `cell`·`rects`·`ox,oy` 는 모두 **그림 픽셀**이고 그리는 쪽이 `scale` 로 나눈다.
   프레임 수·방향·동작은 배율과 무관 — 정의와의 대조(13.5-7)는 칸 크기를 `scale` 로 나눠 본다. 게임 정의(`sprite_set`·`map`·`tileset`)는 확대를 모른다.
   `arena.json` 에 `scale`(형식 2 — 바닥 조각 `512 × scale` 그림 픽셀, `pos` 는 월드 px 그대로), 기둥 아틀라스 메타도 `scale`. 형식 판이 올라가므로 옛 자원은 시작 검사 ① 이 "자원 형식이 낡았다" 로 막는다.
 - **시험**(10.1 `Pipeline`, 자원 없이 — 기획 19.6 "가짜 확대 프로그램"). v0.8.1 에 두 겹으로 나눴다:
@@ -3390,10 +3390,10 @@ public int BlinkDeniedTick = int.MinValue / 2;   // 마지막 "못 함" 틱(HUD 
   (2026-11-13) 실행 파일은 `app.manifest` 로 화면 배율을 직접 다룬다(per-monitor v2). 없으면 Windows 가 창을 배율만큼 다시 흐리게 늘려 위 단계가 소용없었다(150% 에서 1280×720 → 1920×1080).
   보통 실행의 기본 창 = 1280×720 × 시스템 배율, 화면 90% 안(`WindowControl.DefaultWindow`). 개발 옵션 실행은 1280×720 그대로.
 - **그림 배율 s**(v0.8, 사용자 결정 U — 1.4 "AI 확대"): 시작 검사가 manifest `upscale.status` 가 `done` 이면 s = manifest `upscale.output_scale`, 아니면 1 로 정한다(로그 `ASSETS … art_scale=`).
-  v0.8.1: 첫 판은 `output_scale` 이 늘 2 다(표 읽기가 2 만 받음 — 1.4). 시작 검사는 메타·`arena.json` 의 `scale` 이 **{1, s} 안이고 s 를 나누는지**(그리는 배율 s ÷ `scale` 이 정수인지) 본다 — 어기면 시작 검사 ① 과 같은 "자원 형식이 낡았다" 안내. 4배 판(s = 4)은 계약 변경(WP1g — 13.20 열린 질문 2). `WorldRT` 는 **(960·s)×(540·s)**(s = 2 면 1920×1080)이고
-  월드 → 타깃 변환에 배율 s 를 곱한다. 카메라·`World.ViewRect`·생성 띠는 그대로 960×540 월드 px 이다 — **시뮬레이션은 s 를 모른다**(같은 씨앗이면 s 와 상관없이 `--log-hash` 가 같다, 10.2).
-  그림마다 그리는 배율 = s ÷ 메타 `scale`: 확대한 그림(scale 2)은 1:1, 원본 그림(scale 1)은 2배 점 확대. 둘 다 정수라 월드 그리기는 모두 `PointClamp` 하나로 된다. 카메라·개체 위치는 **타깃 픽셀**(= 1/s 월드 px — s = 2 면 월드 반 픽셀)로 내린다(그림 떨림 방지 규칙을 2배 화면 기준으로, 기획 19.6).
-  빛 지도·안개 타깃(7.7·7.10)은 월드 px 해상도 그대로 두고 곱하기 그리기에서 선형으로 s 배 늘린다(부드러운 값이라 해상도를 올릴 까닭이 없다). 위 1·2 단계의 960·540 을 960·s·540·s 로 읽는다(창 1920×1080 이면 k = 1).
+  (2026-11-22 FHD·QHD·4K 지원) 런타임 메타·`arena.json`·manifest는 **1·2·4배**를 지원한다. manifest의 s는 에셋 묶음의 최대 배율이며, 개별 파일의 배율은 s를 나누어야 한다. 4배 마스터와 기존 1·2배 그림을 함께 쓸 수 있다. 가져오기 도구의 `Table/upscale.json`과 Real-ESRGAN 파이프라인은 계속 2배 출력이다. 4배 마스터는 별도 제작한다.
+  렌더 배율 r은 `ArtScale.ForDisplay`가 창 안 16:9 화면을 덮는 1·2·4 중 가장 작은 값으로 고르되, 에셋 최대 배율 s를 넘지 않는다. 4배 묶음이면 **FHD 1920×1080 → r=2, QHD 2560×1440 → r=4, 4K 3840×2160 → r=4**다. QHD는 3840×2160에서 창 크기로 줄인다. 원본·2배 묶음은 가진 배율을 유지해 불필요한 타깃 메모리를 쓰지 않는다.
+  `WorldRT`는 **(960·r)×(540·r)**이고 월드 → 타깃 변환에 r을 곱한다. 카메라·`World.ViewRect`·생성 띠는 그대로 960×540 월드 px이다 — **시뮬레이션은 해상도·그림 배율을 모른다**. 그림 좌표를 메타 `scale`로 나눈 뒤 r로 그리므로 4배 그림도 FHD에서 같은 몸집·발 위치를 유지한다. 카메라·개체 위치는 타깃 픽셀(1/r 월드 px)로 내린다. 월드 샘플링은 `PointClamp`, 최종 창 맞추기는 `LinearClamp`다. `RENDER present=… world=… asset_scale=… render_scale=…` 로그로 실제 선택을 확인한다.
+  빛 지도·안개 타깃은 7.7·7.10의 정책을 따른다. 셰이더 빛 지도는 `WorldRT` 해상도이고, 낮은 해상도 타깃을 합성할 때는 렌더 배율 r을 기준으로 맞춘다. 위 1·2 단계의 960·540은 960·r·540·r로 읽는다(FHD에서 r=2면 k=1).
   9~10층(월드 UI·HUD)은 지금처럼 `PresentRT` 해상도다. 첫 값 "4배 결과를 2배로 줄여 1920×1080" 은 기획 열린 질문 41 이다(화면 배율·성능 — R38). 텍스처는 확대한 그림만큼 4배(큰 방 바닥 약 14MB → 약 58MB, 기획 19.6) — WP5 가 `vram_mb` 로 다시 잰다(R7·R38).
   v0.8.1: 이 어림은 맵 하나 값이다. 액트 단위로 읽는 맵 그림(7.5)에는 `mirror: true` 인 맵의 **거울판 그림 `<art>@m` 이 원판만큼 더해지므로**(거울판 맵마다 ×2) 액트의 맵 그림 합은 (풀의 맵 수 + 거울판 수) × 맵 하나 값으로 본다.
 - 최종 결과는 `PresentRT` 에 모은다(월드 + UI). 백버퍼에는 그것을 한 번 늘여 복사한다. 캡처는 `PresentRT` 를 저장한다.

@@ -135,7 +135,10 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         var device = g.Device;
         var batch = g.Batch;
         var art = Art;
-        var s = art.ArtScale;
+        var present = new Int2(g.PresentSize.X, g.PresentSize.Y);
+        var s = ArtScale.ForDisplay(present, art.ArtScale);
+        if (_worldRT is null || _scale != s)
+            _app.Log.Info($"RENDER present={present.X}x{present.Y} world={ArtScale.WorldTarget(s).X}x{ArtScale.WorldTarget(s).Y} asset_scale={art.ArtScale} render_scale={s}");
         EnsureTargets(device, g.Primitives, s, world);
         var metricsBefore = device.Metrics.DrawCount;
         _alphaInterp = Math.Clamp(alpha, 0f, 1f);
@@ -170,7 +173,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _shaderLight?.BeginFrame();
         _arena?.Prepare(f.View.Inflate(64));
 
-        var toTarget = Matrix.CreateTranslation(-cam.X, -cam.Y, 0f) * Matrix.CreateScale(s);
+        // z 는 배율을 곱하지 않는다(깊이 0..1 — 3D 방 메시·스프라이트 발 깊이·윤곽선 깊이가 2·4배 렌더에서도 그대로)
+        var toTarget = Matrix.CreateTranslation(-cam.X, -cam.Y, 0f) * Matrix.CreateScale(s, s, 1f);
         var prim = g.Primitives;
         _lightTex = prim.Light;
         _ringTex = prim.Ring;

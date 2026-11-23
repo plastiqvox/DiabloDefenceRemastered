@@ -12,7 +12,7 @@ namespace DiabloDefenceRemastered.Loading;
 /// <item>액트 단위로 읽고 내린다(<see cref="Retain"/> — 이번 액트에 쓰지 않는 것을 내림). 방 이동 때는 읽지 않는다.</item>
 /// <item>메모리 어림 <see cref="VramBytes"/> = 폭 × 높이 × 4 의 합(밉맵 없음) — 로그 <c>vram_mb</c>(R7).</item>
 /// </list>
-/// 그림 배율 s(7.1) = manifest <c>upscale</c> 가 <c>done</c> 이면 <c>output_scale</c>, 아니면 1. manifest 가 없으면(자원 없는 개발 실행) 1.
+/// 에셋 최대 배율 s(7.1) = manifest <c>upscale</c> 가 <c>done</c> 이면 <c>output_scale</c>, 아니면 1. 실제 렌더 배율은 창 크기에 맞춰 정한다.
 /// </summary>
 public sealed class TextureStore(GraphicsDevice device, string assetRoot) : IDisposable
 {

@@ -151,17 +151,19 @@ public class ArtAssetValidatorTests
         Assert.Contains(ctx.Errors, e => e.File == "d1/monsters/zombie@bluered.png" && e.Message.Contains("없다"));
     }
 
-    [Fact]
-    public void UpscaledMeta_CellDividedByScale_AndScaleMustFitArtScale()
+    [Theory]
+    [InlineData(2)]
+    [InlineData(4)]
+    public void UpscaledMeta_CellDividedByScale_AndScaleMustFitArtScale(int scale)
     {
-        // 메타 scale 2(그림 픽셀 = 월드 px × 2): 칸 192×160 ÷ 2 = 정의 96×80. manifest 가 확대를 안 했으면(s = 1) 그릴 수 없다
-        var meta2 = Meta.Replace("\"scale\": 1", "\"scale\": 2").Replace("\"cell\": [96, 80]", "\"cell\": [192, 160]");
+        // 2·4배 메타를 월드 칸으로 환산한다. manifest 가 원본 묶음(s = 1)이면 확대한 그림을 넣을 수 없다.
+        var meta2 = Meta.Replace("\"scale\": 1", $"\"scale\": {scale}").Replace("\"cell\": [96, 80]", $"\"cell\": [{96 * scale}, {80 * scale}]");
         using var dir = Assets(meta2);
         var (_, ctx) = Run(dir.Path, Defs(AtlasSprite()));
         Assert.DoesNotContain(ctx.Errors, e => e.Message.Contains("칸"));
         Assert.Contains(ctx.Errors, e => e.Message.Contains("그림 배율 s = 1"));
 
-        dir.Write(AssetFormat.ManifestPath, $$"""{ "format": {{AssetFormat.Version}}, "table_hash": "", "upscale": { "status": "done", "output_scale": 2 }, "files": [] }""");
+        dir.Write(AssetFormat.ManifestPath, $$"""{ "format": {{AssetFormat.Version}}, "table_hash": "", "upscale": { "status": "done", "output_scale": {{scale}} }, "files": [] }""");
         (_, ctx) = Run(dir.Path, Defs(AtlasSprite()));
         Assert.Empty(ctx.Errors);
     }
