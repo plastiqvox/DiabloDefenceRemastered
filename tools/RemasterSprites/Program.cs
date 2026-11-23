@@ -30,6 +30,7 @@ try
         case "masks": PrepareMasks(); break;
         case "run-masks": await Run(Path.GetFullPath(args[2]), args[3], true); break;
         case "polish": Polish(args[2]); break;
+        case "polish-arrow": PolishArrow(Path.GetFullPath(args[2])); break;
         case "pack": Pack(); break;
         case "pack-polished": Pack(true); break;
         case "verify": Verify(); break;
@@ -54,7 +55,15 @@ string Full(string root, string rel)
     if (!full.StartsWith(root.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("에셋 폴더 밖 경로: " + rel);
     return full;
 }
-RgbaImage Load(string path) => Png.Decode(File.ReadAllBytes(path));
+RgbaImage Load(string path)
+{
+    var image = IndexedPng.Decode(File.ReadAllBytes(path));
+    if (plan.ColorKeys.TryGetValue(path, out var key))
+        for (var i = 0; i < image.Pixels.Length; i += 4)
+            if (image.Pixels[i] == key[0] && image.Pixels[i + 1] == key[1] && image.Pixels[i + 2] == key[2])
+                Array.Clear(image.Pixels, i, 4);
+    return image;
+}
 void Track(string path) => plan.Sources[path] = AssetManifest.Sha256OfFile(path);
 void CheckSources()
 {
@@ -68,6 +77,7 @@ void Prepare(string source, string inventoryPath)
     plan.SourceRoot = source;
     Track(Path.GetFullPath(inventoryPath));
     var inventory = Read<Inventory>(inventoryPath);
+    foreach (var definition in inventory.Definitions) Track(definition);
     var inputDir = Path.Combine(work, "ai-input");
     Directory.CreateDirectory(inputDir);
     const int width = 1024;
@@ -87,14 +97,40 @@ void Prepare(string source, string inventoryPath)
     foreach (var item in inventory.Assets)
     {
         var metaPath = Full(source, SpriteMeta.MetaFile(item.File));
-        Track(metaPath);
-        var meta = SpriteMeta.Read(metaPath);
+        SpriteMeta meta;
+        if (item.Grid is { } grid)
+        {
+            var path = Full(source, item.File); Track(path);
+            if (grid.ColorKey is { } key)
+            {
+                if (key.Length != 3 || key.Any(c => c is < 0 or > 255)) throw new InvalidDataException("색 키 오류: " + item.File);
+                plan.ColorKeys[path] = key;
+            }
+            var image = Load(path);
+            if (grid.Frame.X <= 0 || grid.Frame.Y <= 0 || grid.Directions <= 0 || grid.Frames <= 0 ||
+                grid.Frame.X * grid.Directions > image.Width || grid.Frame.Y * grid.Frames > image.Height)
+                throw new InvalidDataException("grid 칸·방향·프레임 오류: " + item.File);
+            var rects = new List<SpriteRect>();
+            for (var dir = 0; dir < grid.Directions; dir++)
+                for (var frame = 0; frame < grid.Frames; frame++)
+                {
+                    int gx = dir * grid.Frame.X, gy = frame * grid.Frame.Y;
+                    var bounds = image.Crop(gx, gy, grid.Frame.X, grid.Frame.Y).AlphaBounds();
+                    rects.Add(bounds is { } b ? new SpriteRect(0, gx + b.X, gy + b.Y, b.W, b.H, b.X, b.Y) : default);
+                }
+            meta = new SpriteMeta { Format = SpriteMeta.CurrentFormat, Pages = [new Int2(image.Width, image.Height)],
+                Actions = new Dictionary<string, SpriteMetaAction> { ["default"] = new() { Cell = grid.Frame, Directions = grid.Directions, Frames = grid.Frames, Rects = rects } } };
+            var reference = Full(Path.Combine(work, "reference", "Assets"), item.File);
+            Directory.CreateDirectory(Path.GetDirectoryName(reference)!);
+            File.WriteAllBytes(reference, Png.Encode(image));
+        }
+        else { Track(metaPath); meta = SpriteMeta.Read(metaPath); }
         if (meta.Scale != 1) throw new InvalidDataException("원본 1배 자원 폴더가 필요하다: " + item.File);
         if (meta.Validate().Count > 0) throw new InvalidDataException("잘못된 원본 메타: " + metaPath);
-        var asset = new AssetPlan { File = item.File, Original = meta };
+        var asset = new AssetPlan { File = item.File, Original = meta, Grid = item.Grid is not null };
         var folder = Path.GetDirectoryName(Full(source, item.File))!;
         var stem = Path.GetFileNameWithoutExtension(item.File);
-        var variants = new[] { "" }.Concat(Directory.GetFiles(folder, stem + "@*.png").Select(p => Path.GetFileNameWithoutExtension(p)[(stem.Length + 1)..])).Order(StringComparer.Ordinal);
+        var variants = new[] { "" }.Concat(asset.Grid ? [] : Directory.GetFiles(folder, stem + "@*.png").Select(p => Path.GetFileNameWithoutExtension(p)[(stem.Length + 1)..])).Order(StringComparer.Ordinal);
         foreach (var variant in variants)
         {
             var vp = new VariantPlan { Name = variant };
@@ -243,8 +279,9 @@ void Pack(bool onlyPolished = false)
         if (onlyPolished)
         {
             if (!asset.Variants.SelectMany(v => v.Frames.Values).SelectMany(h => h).Any(h => File.Exists(Path.Combine(work, "corrections", h + ".png")))) continue;
-            var previous = SpriteMeta.Read(Full(output, SpriteMeta.MetaFile(asset.File)));
-            var owned = asset.Variants.SelectMany(v => Enumerable.Range(0, previous.Pages.Count).Select(i => SpriteMeta.PageFile(asset.File, i, v.Name))).Append(SpriteMeta.MetaFile(asset.File)).ToHashSet(StringComparer.Ordinal);
+            var previous = asset.Grid ? asset.Original : SpriteMeta.Read(Full(output, SpriteMeta.MetaFile(asset.File)));
+            var owned = asset.Grid ? new HashSet<string>(StringComparer.Ordinal) { asset.File } :
+                asset.Variants.SelectMany(v => Enumerable.Range(0, previous.Pages.Count).Select(i => SpriteMeta.PageFile(asset.File, i, v.Name))).Append(SpriteMeta.MetaFile(asset.File)).ToHashSet(StringComparer.Ordinal);
             overlay.Files.RemoveAll(f => owned.Contains(f.Path)); overlay.Assets.Remove(asset.File);
         }
         var old = asset.Original;
@@ -268,10 +305,19 @@ void Pack(bool onlyPolished = false)
             actions[name] = action with { Cell = new Int2(action.Cell.X * 4, action.Cell.Y * 4), Rects = rects };
         }
         var meta = old with { Scale = 4, Pages = heights.Select(h => new Int2(width, h)).ToArray(), Actions = actions };
-        if (meta.Validate().Count > 0) throw new InvalidDataException(string.Join("; ", meta.Validate()));
+        if (asset.Grid)
+        {
+            // grid 는 방향이 가로, 프레임이 세로다. 런타임 정의를 바꾸지 않고 같은 시트를 4배로 유지한다.
+            meta = old with { Scale = 4, Pages = old.Pages.Select(s => new Int2(s.X * 4, s.Y * 4)).ToArray(),
+                Actions = old.Actions.ToDictionary(a => a.Key, a => a.Value with {
+                    Cell = new Int2(a.Value.Cell.X * 4, a.Value.Cell.Y * 4),
+                    Rects = a.Value.Rects.Select(r => r.IsEmpty ? default : new SpriteRect(0, r.X * 4, r.Y * 4, r.W * 4, r.H * 4, r.Ox * 4, r.Oy * 4)).ToArray() }) };
+            if (meta.Pages.Any(s => s.X > 16384 || s.Y > 16384)) throw new InvalidDataException("grid 텍스처 한도 초과: " + asset.File);
+        }
+        else if (meta.Validate().Count > 0) throw new InvalidDataException(string.Join("; ", meta.Validate()));
         var metaRel = SpriteMeta.MetaFile(asset.File); Directory.CreateDirectory(Path.GetDirectoryName(Full(output, metaRel))!);
-        File.WriteAllBytes(Full(output, metaRel), AssetJson.Serialize(meta));
-        Add(metaRel);
+        if (asset.Grid) Write(Full(Path.Combine(work, "grid-metadata"), metaRel), meta);
+        else { File.WriteAllBytes(Full(output, metaRel), AssetJson.Serialize(meta)); Add(metaRel); }
         foreach (var variant in asset.Variants)
         {
             var sourcePages = Enumerable.Range(0, old.Pages.Count).Select(i => Load(Full(plan.SourceRoot, SpriteMeta.PageFile(asset.File, i, variant.Name)))).ToArray();
@@ -305,6 +351,27 @@ void Pack(bool onlyPolished = false)
 }
 
 static bool IsShadow(byte[] pixels, int i) => pixels[i] == 0 && pixels[i + 1] == 0 && pixels[i + 2] == 0 && pixels[i + 3] < 255;
+void PolishArrow(string path)
+{
+    CheckSources();
+    var asset = plan.Assets.Single(a => a.File == "Arrow.png" && a.Grid);
+    var action = asset.Original.Actions.Single();
+    var source = Load(Full(plan.SourceRoot, asset.File)); var template = Load(path);
+    for (var p = 0; p < template.Pixels.Length; p += 4)
+        if (template.Pixels[p + 3] < 24) Array.Clear(template.Pixels, p, 4);
+    var folder = Path.Combine(work, "corrections"); Directory.CreateDirectory(folder);
+    var report = new List<object>();
+    for (var i = 0; i < action.Value.Rects.Count; i++)
+    {
+        var r = action.Value.Rects[i];
+        var result = ArrowPolish.Frame(source.Crop(r.X, r.Y, r.W, r.H), template);
+        var key = asset.Variants.Single().Frames[action.Key][i];
+        File.WriteAllBytes(Path.Combine(folder, key + ".png"), Png.Encode(result));
+        report.Add(new { frame = i, key, image = path, imageSha256 = AssetManifest.Sha256OfFile(path) });
+    }
+    Write(Path.Combine(work, "arrow-corrections.json"), report);
+    Console.WriteLine($"화살 재질 보정: {report.Count}방향, 원본 칸·위치·방향 유지");
+}
 void Polish(string specPath)
 {
     var specs = Read<List<PolishSpec>>(specPath); var folder = Path.Combine(work, "corrections"); Directory.CreateDirectory(folder);
@@ -392,6 +459,23 @@ void Verify()
     var frames = 0;
     foreach (var asset in plan.Assets)
     {
+        if (asset.Grid)
+        {
+            var image = Load(Full(root, asset.File));
+            var size = asset.Original.Pages.Single();
+            if (image.Width != size.X * 4 || image.Height != size.Y * 4) throw new InvalidDataException("grid 시트 크기 변경: " + asset.File);
+            foreach (var action in asset.Original.Actions.Values)
+                for (var dir = 0; dir < action.Directions; dir++)
+                    for (var frame = 0; frame < action.Frames; frame++)
+                    {
+                        var r = action.Rect(dir, frame + 1);
+                        var bounds = image.Crop(dir * action.Cell.X * 4, frame * action.Cell.Y * 4, action.Cell.X * 4, action.Cell.Y * 4).AlphaBounds();
+                        if (r.IsEmpty != (bounds is null) || bounds is { } b && (b.X < r.Ox * 4 || b.Y < r.Oy * 4 || b.X + b.W > (r.Ox + r.W) * 4 || b.Y + b.H > (r.Oy + r.H) * 4))
+                            throw new InvalidDataException($"grid 방향·프레임·윤곽 변경: {asset.File} dir={dir} frame={frame} original={r} output={bounds}");
+                        frames++;
+                    }
+            continue;
+        }
         var meta = SpriteMeta.Read(Full(root, SpriteMeta.MetaFile(asset.File)));
         if (meta.Scale != 4 || meta.Validate().Count != 0) throw new InvalidDataException(asset.File);
         foreach (var (name, original) in asset.Original.Actions)
@@ -432,6 +516,7 @@ void Install(string target)
     var provenance = new Dictionary<string, ManifestFile>(StringComparer.Ordinal);
     foreach (var asset in plan.Assets)
     {
+        if (asset.Grid) continue;
         var meta = SpriteMeta.Read(Full(target, SpriteMeta.MetaFile(asset.File)));
         foreach (var variant in asset.Variants)
         {
@@ -466,14 +551,22 @@ void ValidateGame(string game)
     Console.WriteLine("게임 전체 정의·아틀라스·시작 검사 통과: " + result.LogFields());
 }
 
-sealed class Inventory { public List<InventoryAsset> Assets { get; set; } = []; }
-sealed class InventoryAsset { public string File { get; set; } = ""; }
+sealed class Inventory { public List<InventoryAsset> Assets { get; set; } = []; public List<string> Definitions { get; set; } = []; }
+sealed class InventoryAsset { public string File { get; set; } = ""; public GridSpec? Grid { get; set; } }
+sealed class GridSpec
+{
+    public Int2 Frame { get; set; }
+    public int Directions { get; set; } = 1;
+    public int Frames { get; set; } = 1;
+    public int[]? ColorKey { get; set; } = [0, 0, 0];
+}
 sealed class Plan
 {
     public string SourceRoot { get; set; } = "";
     public int FrameCount { get; set; }
     public bool UseAiMasks { get; set; }
     public Dictionary<string, string> Sources { get; set; } = [];
+    public Dictionary<string, int[]> ColorKeys { get; set; } = [];
     public Dictionary<string, string> ToolFiles { get; set; } = [];
     public Dictionary<string, Int2> Batches { get; set; } = [];
     public Dictionary<string, FrameJob> Jobs { get; set; } = [];
@@ -482,6 +575,7 @@ sealed class Plan
 sealed class AssetPlan
 {
     public string File { get; set; } = "";
+    public bool Grid { get; set; }
     public SpriteMeta Original { get; set; } = new();
     public List<VariantPlan> Variants { get; set; } = [];
 }
