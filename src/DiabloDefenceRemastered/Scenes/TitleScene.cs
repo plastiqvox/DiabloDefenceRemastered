@@ -203,14 +203,14 @@ public sealed class TitleScene(GameFlow flow) : IScene
             var scale = MathF.Min(Theme.Width / title.Sheet.X, Theme.Height / title.Sheet.Y);
             var w = title.Sheet.X * scale;
             var h = title.Sheet.Y * scale;
-            c.Sprite(title.Id, new RectI(0, 0, title.Sheet.X, title.Sheet.Y), new RectF((Theme.Width - w) / 2, (Theme.Height - h) / 2, (Theme.Width + w) / 2, (Theme.Height + h) / 2), Rgb.White);
+            c.SpriteCell(title.Id, new RectI(0, 0, title.Sheet.X, title.Sheet.Y), new RectF((Theme.Width - w) / 2, (Theme.Height - h) / 2, (Theme.Width + w) / 2, (Theme.Height + h) / 2), Rgb.White);
         }
         if (flow.Defs.Sprites.TryGet(Theme.LogoSprite, out var logo) && logo.Frame.Y > 0)
         {
             var frame = (int)((flow.Now.Value - _enterTick) * 1000 / World.TicksPerSecond / 80 % Math.Max(1, logo.Frames));
             var w = logo.Frame.X * 0.9f;
             var h = logo.Frame.Y * 0.9f;
-            c.Sprite(logo.Id, new RectI(0, frame * logo.Frame.Y, logo.Frame.X, (frame + 1) * logo.Frame.Y), new RectF(Theme.Width / 2 - w / 2, 40, Theme.Width / 2 + w / 2, 40 + h), Rgb.White);
+            c.SpriteCell(logo.Id, new RectI(0, frame * logo.Frame.Y, logo.Frame.X, (frame + 1) * logo.Frame.Y), new RectF(Theme.Width / 2 - w / 2, 40, Theme.Width / 2 + w / 2, 40 + h), Rgb.White);
         }
         // 옛 판 LOGO 는 원작 "DIABLO" 글자뿐이라 이 게임 이름의 나머지를 그 아래 글자로 잇는다(그림을 새로 만들지 않음)
         Ui.Centered(c, "DEFENCE  REMASTERED", Theme.Width / 2, 236, Theme.TitleText * 0.75f, Theme.Gold);

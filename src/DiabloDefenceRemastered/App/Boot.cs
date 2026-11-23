@@ -129,6 +129,7 @@ public static class Boot
         DevRun = o.DevRun,
         Autoplay = o.Autoplay,
         Background = o.EffectiveBackground,
+        InstantLoad = o.Autoplay || o.Capture is not null || o.CaptureAt.Count > 0 || o.CaptureOn is not null || o.QuitAfter is not null,
         Seed = seed,
         StageId = o.Stage,
         StartRoom = o.Room,

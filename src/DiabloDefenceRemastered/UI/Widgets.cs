@@ -205,7 +205,7 @@ public static class Ui
         var fw = sprite.Frame.X > 0 ? sprite.Frame.X : sprite.Sheet.X;
         var fh = sprite.Frame.Y > 0 ? sprite.Frame.Y : sprite.Sheet.Y;
         var src = new RectI(frame * fw, dir * fh, frame * fw + fw, dir * fh + fh);
-        c.Sprite(sprite.Id, src, box, icon.Tint ?? Rgb.White, alpha);
+        c.SpriteCell(sprite.Id, src, box, icon.Tint ?? Rgb.White, alpha);
         if (icon.FrameBorder == "gold") Outline(c, box, Theme.Gold, alpha);
     }
 

@@ -19,6 +19,8 @@
   <ItemGroup>
     <PackageReference Include="MonoGame.Framework.DesktopGL" Version="3.8.6" />
     <PackageReference Include="FontStashSharp.MonoGame" Version="1.6.2" />
+    <!-- PNG 풀기를 작업 스레드에서(2026-11-23 로딩 — TextureStore.Prefetch). Texture2D.FromStream 은 풀기·GPU 올리기를 같이 해서 주 스레드에서만 부른다 -->
+    <PackageReference Include="StbImageSharp" Version="2.30.16" />
   </ItemGroup>
 
   <ItemGroup>

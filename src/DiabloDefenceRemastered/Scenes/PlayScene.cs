@@ -99,9 +99,7 @@ public sealed class PlayScene : IScene
         if (app.Art is not null) _renderer = new WorldRenderer(app);
         _hud.Minimap.Visible = app.Save.Settings.ShowMinimap;
         _flow.SettingsChanged += OnSettings;
-        AttachAll(World);
-        StartActAudio();
-        _lastPhase = World.Room?.Phase ?? RoomPhase.Enter;
+        AttachWorld();
 
         if (!_continued && app.Options.HeroClass is null && World.HeroClass is { } hero) app.Save.SetLastHero(hero.Id);
         if (_policy is { Visit: AutoplayVisit.Rooms } && World.InnerRooms.Rooms.Count == 0)
@@ -221,6 +219,22 @@ public sealed class PlayScene : IScene
         _flow.App.Audio?.Attach(world);
     }
 
+    /// <summary>
+    /// 새 월드 붙이기 + 액트 음악. 액트가 바뀌어 그림을 읽어야 하면 먼저 로딩 화면(2026-11-23 — <see cref="LoadingScene.Run"/>)을 올리고 끝난 뒤 붙인다
+    /// (그동안 이 씬은 멈추고 그리지 않음 — 방 이동 어두워짐은 로딩 뒤에 이어짐).
+    /// </summary>
+    private void AttachWorld()
+    {
+        var look = Core.Sim.Items.HeroLook.Key(World.Hero.Equipment, World.Defs);   // 겉모습은 지금 벌만 — 바뀌면 WorldRenderer 가 그때 읽음
+        var job = (_flow.App.Art as Loading.ArtServices)?.BeginPreload(World.Stage, World.HeroClass, look);
+        LoadingScene.Run(_flow, _stack, job, () =>
+        {
+            AttachAll(World);
+            StartActAudio();
+            _lastPhase = World.Room?.Phase ?? RoomPhase.Enter;
+        });
+    }
+
     private void StartActAudio()
     {
         var act = _session.Run.Act.Act;
@@ -261,9 +275,7 @@ public sealed class PlayScene : IScene
         var world = World;
         _maxHpIn = world.Hero.MaxHp;
         _shop.Sync(null);
-        AttachAll(world);
-        StartActAudio();
-        _lastPhase = world.Room?.Phase ?? RoomPhase.Enter;
+        AttachWorld();
     }
 
     /// <summary>치트 콘솔 줄(열고 닫아도 남음).</summary>
@@ -280,9 +292,7 @@ public sealed class PlayScene : IScene
         var world = World;
         _maxHpIn = world.Hero.MaxHp;
         _shop.Sync(null);
-        AttachAll(world);
-        StartActAudio();
-        _lastPhase = world.Room?.Phase ?? RoomPhase.Enter;
+        AttachWorld();
     }
 
     // ── 판 끝 ────────────────────────────────────────

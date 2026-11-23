@@ -55,6 +55,10 @@ public sealed record SettingsData
     public bool ScreenShake { get; init; } = true;
     public bool ShowMinimap { get; init; } = true;
     public bool ShowDamageNumbers { get; init; } = true;
+    /// <summary>리마스터 그림(2026-11-23). 옛 저장에는 없음 = 켬.</summary>
+    public bool RemasterSprites { get; init; } = true;
+    /// <summary>해상도 <c>"1920x1080"</c>(2026-11-23). 없음 = 자동.</summary>
+    public string? Resolution { get; init; }
     public float? MasterVolume { get; init; }
     public float? SfxVolume { get; init; }
     public float? MusicVolume { get; init; }

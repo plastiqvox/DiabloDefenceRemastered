@@ -34,6 +34,27 @@ public sealed record SpriteMeta
     public static SpriteMeta Read(string path) => AssetJson.Read<SpriteMeta>(path);
     public static SpriteMeta Parse(string json) => AssetJson.Deserialize<SpriteMeta>(json);
 
+    /// <summary>
+    /// 페이지를 <paramref name="factor"/> 로 줄여 읽을 때의 메타(2026-11-23 — FHD 는 4배 그림을 2배로 읽어 메모리·로딩을 줄임): 배율·칸·페이지·사각형·발 자리를 모두 나눈다.
+    /// 나누어떨어지지 않으면 예외(리마스터 팩은 모두 4의 배수로 늘린 좌표).
+    /// </summary>
+    public SpriteMeta Downscale(int factor)
+    {
+        if (factor == 1) return this;
+        if (factor < 1 || Scale % factor != 0) throw new ArgumentOutOfRangeException(nameof(factor), factor, $"배율 {Scale} 를 나눌 수 없다");
+        int D(int v) => v % factor == 0 ? v / factor : throw new InvalidDataException($"그림 좌표 {v} 가 {factor} 로 나누어떨어지지 않는다");
+        return this with
+        {
+            Scale = Scale / factor,
+            Pages = Pages.Select(p => new Int2(D(p.X), D(p.Y))).ToList(),
+            Actions = Actions.ToDictionary(a => a.Key, a => a.Value with
+            {
+                Cell = new Int2(D(a.Value.Cell.X), D(a.Value.Cell.Y)),
+                Rects = a.Value.Rects.Select(r => new SpriteRect(r.Page, D(r.X), D(r.Y), D(r.W), D(r.H), D(r.Ox), D(r.Oy))).ToList(),
+            }),
+        };
+    }
+
     /// <summary>정의의 <c>action</c> 으로 동작을 찾는다. 이름이 없으면(마법) 동작이 하나일 때만 그것.</summary>
     public bool TryGetAction(string? name, out SpriteMetaAction action)
     {

@@ -102,7 +102,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     {
         _world = world;
         var art = Art;
-        art.PreloadStage(world.Stage, world.HeroClass);
+        art.PreloadStage(world.Stage, world.HeroClass, HeroLook.Key(world.Hero.Equipment, world.Defs));
         _arena = world.Arena is { } grid && world.Map is { } map ? new ArenaRenderer(grid, art.LoadMapArt(map)) : null;
         _light?.Fog.Attach(world);
         _shaderLight?.Attach(world.Arena);
@@ -151,6 +151,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         var view = CameraMath.ViewRect(heroDraw, world.MapSize, world.ViewSize);
         var camBase = ArtScale.FloorToTarget(view.Min, s);
         var shake = _app.Save.Settings.ScreenShake ? ShakeMath.Offset(world.Seed, tick, Fx.ShakePx(tick)) : Int2.Zero;
+        if (world.HeroClass is { } lookClass && lookClass.Looks.TryGetValue(HeroLook.Key(hero.Equipment, world.Defs), out var lookSet) && lookSet.IsBound)
+            Art.EnsureSet(lookSet.Def);   // 장비가 바뀐 벌은 그때 읽는다(2026-11-23 — 미리 읽기는 지금 벌만)
         var cam = camBase + new Vector2(shake.X, shake.Y);
         g.SetCamera(camBase);
 

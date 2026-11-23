@@ -26,6 +26,10 @@ public sealed record GameSettings
     public bool ScreenShake { get; init; } = true;
     public bool ShowMinimap { get; init; } = true;
     public bool ShowDamageNumbers { get; init; } = true;
+    /// <summary>리마스터 그림(2026-11-23 — 자원 폴더 <c>remaster/</c> 의 4배 스프라이트를 먼저 읽음). 다시 시작하면 적용.</summary>
+    public bool RemasterSprites { get; init; } = true;
+    /// <summary>해상도 <c>"1920x1080"</c>(2026-11-23). null = 자동(FHD, 모니터가 더 작으면 줄임 — <c>WindowControl.DefaultWindow</c>). 바로 적용.</summary>
+    public string? Resolution { get; init; }
     public float? MasterVolume { get; init; }
     public float? SfxVolume { get; init; }
     public float? MusicVolume { get; init; }
@@ -203,6 +207,8 @@ public sealed record AppOptions
     public bool DevRun { get; init; }
     public bool Autoplay { get; init; }
     public bool Background { get; init; }
+    /// <summary>로딩 화면 없이 한 번에 읽기(2026-11-23): --autoplay·--capture*·--quit-after — 로딩이 앱 틱을 밀면 캡처 시각·로그가 달라진다.</summary>
+    public bool InstantLoad { get; init; }
     public ulong Seed { get; init; }
     /// <summary>--stage(v0.7): 판의 시작 액트(그 액트의 1번 방부터). null 이면 뿌리 액트.</summary>
     public string? StageId { get; init; }
