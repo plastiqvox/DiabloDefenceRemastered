@@ -68,7 +68,113 @@ public sealed class Particles
                 Add(new Particle(at, Jitter(10f), Up * 1.4f, born, 0.5f + 0.3f * Unit(), 2f + 1.5f * Unit(), light.Color));
             }
         }
+        if (CastAura(world) is { } aura)
+            for (var t = _lastTrailTick + 1; t <= stageTick; t++) CastTick(aura.Element, t, t * World.Dt, aura.Foot, aura.Strength);
         _lastTrailTick = stageTick;
+    }
+
+    // ── 주인공 시전 오라(2026-11-23 사용자 요청 "스프라이트에 들어 있던 시전 효과를 빼고 광원으로", 이어서 "원작 느낌으로 — 원작 픽셀 없이 엔진 효과") ──
+    // 시전 그림(cast_fire·cast_lightning·cast_magic)은 리마스터 팩에서 효과를 걷어낸 같은 몸 동작이고, 원소는 엔진이 그린다:
+    // 불 = 불길 그림 기둥(WorldRenderer.CastFlames) + 불티, 번개 = 벼락 우리(WorldRenderer.Bolt), 빙결 = 글레이셜 스파이크 폭발 그림 겹침·몸 서리 덧칠(WorldRenderer.CastFrost) + 결정 반짝임,
+    // 마법·독 = 몸을 감아 도는 띠(WorldRenderer.CastSwirl) + 빛점. 종류는 시전 동작이 아니라 주문 원소(빙결 주문도 번개 시전 동작을 씀 — 2026-11-23 사용자 "빙결은 빙결로"). 빛은 CastAura 점 빛.
+
+    /// <summary>번개 우리 줄기 하나의 빛(입자 알파 — 줄기 여럿이 한자리에 겹쳐 몸이 하얗게 번지던 것, 시전 빛은 따로 있음).</summary>
+    private const float CageLight = 0.25f;
+
+    /// <summary>입자 크기가 이 이상인 전기 줄기는 벼락 모양으로 그린다(<c>WorldRenderer.Bolt</c> — 시전 번개 우리).</summary>
+    public const float BoltSize = 2f;
+
+    private static readonly Rgb CageColor = new(200, 220, 255), SwirlPale = new(175, 195, 255), FrostShard = new(205, 240, 255);
+
+    /// <summary>원소 색(빛·입자 같이).</summary>
+    public static Rgb CastColor(Element element) => element switch
+    {
+        Element.Fire => new Rgb(255, 140, 50),
+        Element.Lightning => new Rgb(150, 190, 255),
+        Element.Cold => new Rgb(150, 225, 255),
+        Element.Poison => new Rgb(120, 230, 90),
+        _ => new Rgb(190, 170, 255),
+    };
+
+    /// <summary>
+    /// 주인공이 시전 그림을 재생 중이면 (원소, 발 자리, 세기 0..1 — 가운데에서 가장 셈). 원소 = 모으고 있는 키 주문, 없으면 그 시전 동작을 쓰는 무기
+    /// (같은 동작을 쓰는 무기가 여럿이면 처음 것), 그것도 없으면 동작 이름(불·번개·마법).
+    /// </summary>
+    public static (Element Element, Vector2 Foot, float Strength)? CastAura(World world)
+    {
+        var hero = world.Hero;
+        if (hero.Dead || hero.Anim.Done || hero.Anim.Clip is not (ClipKind.CastFire or ClipKind.CastLightning or ClipKind.CastMagic)) return null;
+        if (world.HeroClass?.Sprites.Def is not { } set || set.Clips.Get(hero.Anim.Clip) is not { } clip) return null;
+        var length = clip.Sprite.Def.Frames * (clip.FrameTime ?? set.FrameTime);
+        if (length <= 0f) return null;
+        var p = Math.Clamp(hero.Anim.Time / length, 0f, 1f);
+        return (CastElement(hero), hero.Pos, MathF.Sin(p * MathF.PI));
+    }
+
+    /// <summary>지금 시전의 원소(<see cref="CastAura"/>).</summary>
+    public static Element CastElement(Hero hero)
+    {
+        if (hero.SpellCastSlot is >= 0 and < WeaponSlots.SlotCount && hero.Weapons[hero.SpellCastSlot].Def is { } key) return key.Element;
+        for (var i = 0; i < WeaponSlots.SlotCount; i++)
+            if (hero.Weapons[i].Def is { } w && w.CastClip == hero.Anim.Clip) return w.Element;
+        return hero.Anim.Clip switch { ClipKind.CastFire => Element.Fire, ClipKind.CastLightning => Element.Lightning, _ => Element.Magic };
+    }
+
+    /// <summary>시전 한 틱의 입자: 불 = 튀어 오르는 불티, 번개 = 벼락 우리(세로 줄기·허리 가로 줄기·발밑 꿈틀이), 빙결 = 결정 반짝임, 마법·독 = 띠를 따라 도는 빛점.</summary>
+    private void CastTick(Element element, int t, float born, Vector2 foot, float k)
+    {
+        if (k < 0.05f) return;
+        switch (element)
+        {
+            case Element.Fire:
+                if (Unit() < 0.45f * k)
+                    Add(new Particle(foot + new Vector2((Unit() * 2f - 1f) * 12f, -10f - Unit() * 30f), Jitter(15f) + new Vector2(0f, -50f), Up, born, 0.5f + 0.3f * Unit(), 2f + 1.5f * Unit(), CastColor(element)));
+                break;
+            case Element.Cold:
+            {
+                // 결정 반짝임: 몸 가까이에서 잠깐 반짝이는 작은 흰 결정(심 있는 빛점). 서리 덩이는 WorldRenderer.CastFrost 의 폭발 그림
+                if (Unit() < 0.5f * k)
+                    Add(new Particle(foot + new Vector2((Unit() * 2f - 1f) * 16f, -4f - Unit() * 52f), Jitter(6f), Vector2.Zero, born, 0.25f + 0.2f * Unit(), 1.2f + 1.2f * Unit(), FrostShard));
+                break;
+            }
+
+            case Element.Lightning:
+            {
+                // 틱 둘마다 새 모양(짧게 살아 깜빡임), 세기가 오를수록 줄기가 늘고 높아진다
+                if (t % 2 != 0) break;
+                var life = 2.5f * World.Dt;
+                var height = 40f + 30f * k;
+                for (int i = 0, n = 2 + (int)(k * 4f); i < n; i++)
+                {
+                    var a = (i + Unit() * 0.5f) / n * MathF.Tau;
+                    var at = foot + new Vector2(MathF.Cos(a) * 17f, MathF.Sin(a) * 7f);
+                    Add(new Particle(at, new Vector2((Unit() * 2f - 1f) * 6f, -height * (0.75f + 0.25f * Unit())), Vector2.Zero, born, life, BoltSize, CageColor, CageLight, Arc: true, Seed: Next()));
+                }
+                if (k > 0.5f && Unit() < k)
+                    Add(new Particle(foot + new Vector2(-20f, -26f - Unit() * 12f), new Vector2(40f, (Unit() * 2f - 1f) * 8f), Vector2.Zero, born, life, BoltSize, Rgb.White, CageLight, Arc: true, Seed: Next()));
+                for (var i = 0; i < 2; i++)
+                {
+                    var a = Unit() * MathF.Tau;
+                    var at = foot + new Vector2(MathF.Cos(a) * 22f, MathF.Sin(a) * 9f);
+                    Add(new Particle(at, Dir(a + MathF.PI * 0.5f) * (10f + 8f * Unit()), Vector2.Zero, born, life, BoltSize, CageColor, CageLight, Arc: true, Seed: Next()));
+                }
+                break;
+            }
+            default:
+            {
+                // 소용돌이 띠는 WorldRenderer.CastSwirl 이 그린다 — 여기는 띠를 따라 휘어 도는 작은 빛점(접선 속도 + 구심 가속, 수명 동안 약 4분의 1 바퀴). 독은 초록
+                if (Unit() > 0.5f * k) break;
+                const float w = 4.5f;
+                var a = Unit() * MathF.Tau;
+                var r = 14f + 20f * k;
+                var c = foot + new Vector2(0f, -12f - Unit() * 36f);
+                var radial = new Vector2(MathF.Cos(a), MathF.Sin(a) * 0.45f);
+                var tangent = new Vector2(-MathF.Sin(a), MathF.Cos(a) * 0.45f);
+                Add(new Particle(c + radial * r, tangent * w * r, -radial * w * w * r, born, 0.3f + 0.2f * Unit(), 1.5f + 1.5f * Unit(),
+                                 element == Element.Poison ? CastColor(element) : Unit() < 0.5f ? SwirlPale : Rgb.White, Alpha: 0.8f));
+                break;
+            }
+        }
     }
 
     private void Trail(LightFx fx, int t, float born, Vector2 at, Vector2 vel, float r, Rgb color)
