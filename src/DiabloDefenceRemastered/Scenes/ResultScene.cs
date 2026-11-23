@@ -121,7 +121,7 @@ public sealed class ResultScene(GameFlow flow, ResultSummary summary) : IScene
         var r = summary.Result;
         c.Begin(rc);
         c.Fill(Ui.Screen, Theme.Black, 1f);
-        Ui.Centered(c, r.Victory ? "승리" : "쓰러졌다", Theme.Width / 2, 40, 44f, r.Victory ? Theme.Gold : Theme.Red);
+        Ui.Centered(c, r.Victory ? "승리" : "YOU DIED", Theme.Width / 2, 40, 44f, r.Victory ? Theme.Gold : Theme.Red);
         if (summary.NewRecord) Ui.Centered(c, "새 기록", Theme.Width / 2, 92, Theme.BodyText, Theme.Gold);
 
         var y = 120f;
