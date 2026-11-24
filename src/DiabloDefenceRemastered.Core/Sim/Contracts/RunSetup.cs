@@ -35,6 +35,10 @@ public sealed record RunOptions
     /// 참이면 액트 1 앞쪽 방에서 상인 문(<c>first_run_merchant_first_room</c>)·방 등불(<c>lamps.first_run_from_room</c>)을 늦춘다 — 개념이 하나씩 나오게.
     /// </summary>
     public bool FirstRun { get; init; }
+    /// <summary>
+    /// --room 과 함께 준 --map(2026-11-23 — 3D 방 확인): 시작 방의 맵을 이 맵 ID(거울판이면 끝에 <c>@m</c>)로 바꾼다. 문 이름은 성당 맵들이 같은 넷이라 그대로 쓴다.
+    /// </summary>
+    public string? ForceMap { get; init; }
 }
 
 /// <summary>개발 옵션 적용. 월드를 만들고 첫 틱 전에 등록 순서대로 부른다.</summary>

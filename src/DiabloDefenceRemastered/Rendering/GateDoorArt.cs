@@ -28,7 +28,7 @@ public sealed class GateDoorArt
     /// <summary>그 맵 그림의 문 기둥. 문이 없거나 그림이 낡았으면(<c>layout_hash</c> 다름) null.</summary>
     public static GateDoorArt? Build(MapDef map, ArtServices art)
     {
-        if (art.LoadMapArt(map) is not { ColumnMeta: { } meta, Columns: { } action } ma || ma.Arena.Doors.Count == 0) return null;
+        if (art.LoadMapArt(map, floors: false) is not { ColumnMeta: { } meta, Columns: { } action } ma || ma.Arena.Doors.Count == 0) return null;
         if (!string.Equals(ma.Arena.LayoutHash, ArenaLayout.Expand(map).LayoutHash, StringComparison.Ordinal)) return null;
         var result = new GateDoorArt();
         bool Ok(int f) => f >= 0 && f <= action.Frames;

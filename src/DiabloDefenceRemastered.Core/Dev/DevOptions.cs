@@ -176,6 +176,7 @@ public sealed record DevOptions
         FreezeAi = FreezeAi,
         Check = Check,
         BossHp = BossHp,
+        ForceMap = Room is not null ? Map?.ToString() : null,
     };
 
     // ── 파싱 ─────────────────────────────────────────────
@@ -296,7 +297,7 @@ public sealed record DevOptions
         {
             if (o.Room is not null && o.Stage is not null) Errors.Add("--room 은 --stage 를 겸한다 — 같이 주지 않는다");
             if (o.AutoplayVisit != AutoplayVisit.None && !o.Autoplay) Errors.Add("--autoplay-visit 은 --autoplay 와 함께만 쓴다");
-            if (o.Map is not null && o.Preview is not ("tiles" or "fog")) Errors.Add("--map 은 --preview tiles·fog 에서만 쓴다");
+            if (o.Map is not null && o.Preview is not ("tiles" or "fog") && o.Room is null) Errors.Add("--map 은 --preview tiles·fog 또는 --room 과 함께만 쓴다(--room 이면 그 방의 맵을 바꿈)");
             if (o.Mute && o.Sound) Errors.Add("--mute 와 --sound 를 같이 주지 않는다");
             if (o.CaptureAt.Count > 0 && o.Capture is null) Errors.Add("--capture-at 에는 --capture <png> 가 있어야 한다");
             if (o.CaptureOn is not null && o.Capture is null) Errors.Add("--capture-on 에는 --capture <png> 가 있어야 한다");

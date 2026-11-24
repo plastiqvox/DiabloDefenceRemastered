@@ -47,22 +47,25 @@ public sealed class RoomMesh : IDisposable
 
     public IReadOnlyList<Part> Parts => _parts;
 
-    /// <summary><paramref name="path"/> 의 방 메시. 질감 경로는 <paramref name="assetRoot"/> 기준. 읽지 못하면 예외.</summary>
-    public static RoomMesh Load(GraphicsDevice device, string path, string assetRoot)
+    /// <summary>
+    /// <paramref name="path"/> 의 방 메시. 질감 경로는 <paramref name="assetRoot"/> 기준. 읽지 못하면 예외.
+    /// <paramref name="shared"/> 를 주면 질감을 그 사전에서 같이 쓴다(방마다 같은 질감 — 밉맵을 방마다 다시 만들지 않음, 내리기는 사전 주인이).
+    /// </summary>
+    public static RoomMesh Load(GraphicsDevice device, string path, string assetRoot, Dictionary<string, Texture2D?>? shared = null)
     {
         using var r = new BinaryReader(File.OpenRead(path), Encoding.UTF8);
         if (Encoding.ASCII.GetString(r.ReadBytes(4)) != "R3D1") throw new InvalidDataException($"방 메시 형식이 아니다: {path}");
         var count = r.ReadInt32();
         var parts = new List<Part>(count);
         var owned = new List<Texture2D>();
-        var cache = new Dictionary<string, Texture2D?>(StringComparer.Ordinal);
+        var cache = shared ?? new Dictionary<string, Texture2D?>(StringComparer.Ordinal);
         Texture2D? Tex(string rel)
         {
             if (rel.Length == 0) return null;
             if (cache.TryGetValue(rel, out var t)) return t;
             var full = Path.Combine(assetRoot, rel.Replace('/', Path.DirectorySeparatorChar));
             t = File.Exists(full) ? LoadMipmapped(device, full) : null;
-            if (t is not null) owned.Add(t);
+            if (t is not null && shared is null) owned.Add(t);
             cache[rel] = t;
             return t;
         }
@@ -75,12 +78,10 @@ public sealed class RoomMesh : IDisposable
             r.ReadSingle();   // 거칠기(시험판은 쓰지 않음)
             var nv = r.ReadInt32();
             var ni = r.ReadInt32();
-            var verts = new RoomVertex[nv];
-            for (var i = 0; i < nv; i++)
-                verts[i] = new RoomVertex(new XnaVector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle()), new XnaVector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle()),
-                                          new XnaVector4(r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle()), new XnaVector2(r.ReadSingle(), r.ReadSingle()));
-            var idx = new int[ni];
-            for (var i = 0; i < ni; i++) idx[i] = r.ReadInt32();
+            // 정점(float 12 = RoomVertex 48바이트, 작은 끝)·인덱스를 한 번에 읽는다 — float 하나씩 읽으면 큰 방(정점 수십만)에서 수 초 걸렸음
+            var verts = MemoryMarshal.Cast<byte, RoomVertex>(r.ReadBytes(nv * Marshal.SizeOf<RoomVertex>())).ToArray();
+            var idx = MemoryMarshal.Cast<byte, int>(r.ReadBytes(ni * sizeof(int))).ToArray();
+            if (verts.Length != nv || idx.Length != ni) throw new InvalidDataException($"방 메시가 잘렸다: {path}");
             if (nv == 0 || ni < 3) continue;
             var vb = new VertexBuffer(device, RoomVertex.Declaration, nv, BufferUsage.WriteOnly);
             vb.SetData(verts);

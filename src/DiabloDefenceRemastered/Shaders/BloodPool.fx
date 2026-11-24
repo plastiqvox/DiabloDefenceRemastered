@@ -30,10 +30,25 @@ struct VSOut
     float2 Tex : TEXCOORD0;
 };
 
+// 실시간 3D 방(2026-11-24 "피웅덩이가 벽에 있음"): 방 메시가 깊이를 썼으면 바닥 위 점의 깊이(발 y = 그 점의 y — SpriteNoShadow.fx 와 같은 D·같은 범위)를 넣어
+// 앞에 선 벽·기둥·부스러기에 가리게 한다. 바닥과 겹쳐 깜빡이지 않게 아주 조금 앞으로(DecalBias).
+float Depth3D;
+float IsoH16;
+float IsoN;
+#define DECAL_BIAS 0.05
+
 VSOut MainVS(float4 position : POSITION0, float4 color : COLOR0, float2 tex : TEXCOORD0)
 {
     VSOut o;
-    o.Position = mul(position, MatrixTransform);
+    float4 p = position;
+    if (Depth3D > 0.5)
+    {
+        float dmin = -0.6123724 * (2.0 * IsoN + 2.0) - 3.0;
+        float dinv = 1.0 / (0.6123724 * 2.0 + 1.0 - dmin);
+        float d = -0.6123724 * (position.y - IsoH16) / 16.0 - DECAL_BIAS;
+        p.z = saturate((d - dmin) * dinv);
+    }
+    o.Position = mul(p, MatrixTransform);
     o.Color = color;
     o.Tex = tex;
     return o;

@@ -43,6 +43,7 @@ public sealed class RunSession
         if ((uint)start.StartRoomIndex >= (uint)plan.Rooms.Count)
             throw new ArgumentOutOfRangeException(nameof(start), $"시작 방 자리 {start.StartRoomIndex} 가 액트 '{start.StartAct.Id}' 의 방 {plan.Rooms.Count}개 밖이다");
         var index = start.StartRoomIndex;
+        if (start.Options.ForceMap is { } forced) plan = ForceRoomMap(defs, plan, index, forced);
         var startClock = start.Options.StartAt is { } at ? MathX.SecondsToTicks(at.Seconds, World.Dt) : 0;
         var room = plan.Rooms[index];
         if (!RoomStartLimits.Allows(room.Def, _rules, startClock))
@@ -331,7 +332,19 @@ public sealed class RunSession
 
     /// <summary>둘째 방부터의 개발 옵션: 무적·계측만(레벨·무기·패시브·시작 시각은 첫 방만).</summary>
     private static RunOptions NextRoomOptions(RunOptions options) =>
-        options with { Level = null, Weapons = [], Passives = [], StartAt = null };
+        options with { Level = null, Weapons = [], Passives = [], StartAt = null, ForceMap = null };
+
+    /// <summary>--room 과 함께 준 --map(<see cref="RunOptions.ForceMap"/>): 시작 방 계획의 맵만 바꾼다(거울판은 원판의 <c>Mirrored</c>). 없는 맵이면 예외.</summary>
+    private static ActPlan ForceRoomMap(GameDefs defs, ActPlan plan, int index, string forced)
+    {
+        var mirror = forced.EndsWith(MapMirror.Suffix, StringComparison.Ordinal);
+        var id = mirror ? forced[..^MapMirror.Suffix.Length] : forced;
+        if (!defs.Maps.TryGet(id, out var map)) throw new ArgumentException($"--map '{forced}' 맵이 없다");
+        if (mirror) map = map.Mirrored ?? throw new ArgumentException($"--map '{forced}' — 거울판이 없는 맵이다");
+        var rooms = plan.Rooms.ToList();
+        rooms[index] = rooms[index] with { Map = map };
+        return plan with { Rooms = rooms };
+    }
 
     /// <summary>
     /// 이어 하기 대조(v0.8.1 — 모두 <c>Restore</c> 전에): Format, 시작·다음 액트·직업, rooms_hash·액트 번호(시작 액트에서 센 번호 — <see cref="ActNumberAfter"/>), 기록 그릇, 짐 등록 여부·정의 ID·<c>Validate</c>.

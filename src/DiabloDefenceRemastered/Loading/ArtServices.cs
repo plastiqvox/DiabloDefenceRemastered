@@ -112,7 +112,7 @@ public sealed class ArtServices : IArtServices, IDisposable
             files.AddRange(FilesOf(use));
             steps.Add(() => _handles[(use.Sprite.Id, use.Variant)] = LoadUse(use));
         }
-        foreach (var map in maps) steps.Add(() => LoadMapArt(map));
+        foreach (var map in maps) steps.Add(() => LoadMapArt(map, floors: !HasRoom(map)));
         steps.Add(() =>
         {
             Store.Retain(_keep);
@@ -157,21 +157,23 @@ public sealed class ArtServices : IArtServices, IDisposable
     /// 맵 그림 읽기(<c>arena.json</c>·바닥 조각·기둥 아틀라스). 없으면 null(자원 없는 개발 실행 — <c>ArenaRenderer</c> 가 코드 마름모로 그림).
     /// 이번 액트에 남길 목록에 넣으므로 액트 미리 읽기 밖에서 불러도 다음 <see cref="PreloadStage"/> 까지 남는다.
     /// </summary>
-    private readonly Dictionary<string, Rendering.RoomMesh> _rooms = new(StringComparer.Ordinal);
-
-    public MapArt? LoadMapArt(MapDef map)
+    /// <param name="floors">
+    /// 바닥 조각(과 그 법선)도 읽나. 3D 방 맵(<see cref="HasRoom"/>)은 바닥을 메시가 그리므로 거짓 — 2026-11-24 "로딩·비램": 맵마다 512² 조각 10장 남짓이라 액트 17맵이면 170MB 안팎.
+    /// 거짓이면 <see cref="MapArt.Floors"/> 는 모두 null(문·창살이 빌려 쓰는 기둥 아틀라스는 그대로 읽는다).
+    /// </param>
+    public MapArt? LoadMapArt(MapDef map, bool floors)
     {
         if (string.IsNullOrEmpty(map.Art)) return null;
         var art = map.Art.TrimEnd('/');
         var arenaRel = $"{art}/{ArenaArt.FileName}";
         if (!Store.Exists(arenaRel)) return null;
         var arena = ArenaArt.Read(Path.Combine(Store.AssetRoot, arenaRel));
-        var floors = new Texture2D?[arena.Floor.Count];
-        for (var i = 0; i < floors.Length; i++)
+        var floorTex = new Texture2D?[arena.Floor.Count];
+        for (var i = 0; floors && i < floorTex.Length; i++)
         {
             var rel = $"{art}/{arena.Floor[i].File}";
             _keep.Add(rel);
-            floors[i] = Store.Load(rel);
+            floorTex[i] = Store.Load(rel);
         }
         var columnsBase = $"{art}/{arena.Columns}.png";
         var meta = Store.Meta(SpriteMeta.MetaFile(columnsBase));
@@ -185,8 +187,8 @@ public sealed class ArtServices : IArtServices, IDisposable
         SpriteMetaAction? action = null;
         if (meta is not null && meta.TryGetAction(null, out var a)) action = a;
         // 법선 그림(2026-11-22 3D 배경 A — 구운 3D 배경만 있음): 바닥 조각 <c>_n</c>·기둥 <c>columns_n</c>, 없으면 null(법선 빛 없이 예전대로)
-        var floorNormals = new Texture2D?[floors.Length];
-        for (var i = 0; i < floorNormals.Length; i++)
+        var floorNormals = new Texture2D?[floorTex.Length];
+        for (var i = 0; floors && i < floorNormals.Length; i++)
         {
             var rel = $"{art}/{Path.GetFileNameWithoutExtension(arena.Floor[i].File)}_n.png";
             if (!Store.Exists(rel)) continue;
@@ -201,15 +203,32 @@ public sealed class ArtServices : IArtServices, IDisposable
             _keep.Add(rel);
             columnNormals[p] = Store.Load(rel);
         }
-        // 실시간 3D 배경 시험판(2026-11-22): 맵 그림 폴더에 room.r3d 가 있으면 그 방은 메시로 그린다(바닥 조각·기둥 그림 대신). 한 번 읽은 것은 다시 쓴다
-        Rendering.RoomMesh? room = null;
-        var roomRel = $"{art}/room.r3d";
-        if (Store.Exists(roomRel) && !_rooms.TryGetValue(roomRel, out room))
-        {
-            room = Rendering.RoomMesh.Load(Store.Device, Path.Combine(Store.AssetRoot, roomRel), Store.AssetRoot);
-            _rooms[roomRel] = room;
-        }
-        return new MapArt(arena, floors, pages, meta, action, floorNormals, columnNormals, room);
+        return new MapArt(arena, floorTex, pages, meta, action, floorNormals, columnNormals);
+    }
+
+    /// <summary>그 맵 그림 폴더에 3D 방 메시(<c>room.r3d</c>)가 있나 — 있으면 방 메시 셰이더가 뜨는 한 바닥 조각을 읽지 않는다.</summary>
+    public bool HasRoom(MapDef map) => !string.IsNullOrEmpty(map.Art) && Store.Exists($"{map.Art.TrimEnd('/')}/room.r3d");
+
+    private string? _roomRel;
+    private Rendering.RoomMesh? _room;
+    private readonly Dictionary<string, Texture2D?> _roomTextures = new(StringComparer.Ordinal);   // 방 메시 질감(방들이 같이 씀)
+
+    /// <summary>
+    /// 실시간 3D 방 메시(2026-11-22 시험판 → 2026-11-23 성당 방 전부): 맵 그림 폴더에 room.r3d 가 있으면 그 방은 메시로 그린다(바닥 조각·기둥 그림 대신).
+    /// 지금 방 하나만 둔다(2026-11-23 사용자 "방을 모두 로드하지 말고") — 다른 방이면 앞 것을 내리고 읽는다(방 이동 어두워짐 안, 한 방 10~40MB). 없으면 null.
+    /// </summary>
+    public Rendering.RoomMesh? RoomFor(MapDef? map)
+    {
+        var rel = map is null || string.IsNullOrEmpty(map.Art) ? null : $"{map.Art.TrimEnd('/')}/room.r3d";
+        if (rel == _roomRel) return _room;
+        _room?.Dispose();
+        _room = null;
+        _roomRel = rel;
+        if (rel is null || !Store.Exists(rel)) return null;
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        _room = Rendering.RoomMesh.Load(Store.Device, Path.Combine(Store.AssetRoot, rel), Store.AssetRoot, _roomTextures);
+        _app.Log.Info(string.Create(CultureInfo.InvariantCulture, $"ROOM3D map={map!.Id} parts={_room.Parts.Count} load_ms={clock.Elapsed.TotalMilliseconds:F0}"));
+        return _room;
     }
 
     public SpriteHandle Sprite(SpriteDef sprite, string variant)
@@ -274,7 +293,12 @@ public sealed class ArtServices : IArtServices, IDisposable
             $"ASSETS stage={stage} textures={Store.Count} vram_mb={mb:F1} art_scale={Store.ArtScale} remaster={Store.RemasterFiles} load_scale={Math.Min(Store.ArtScale, Store.LoadScale)} load_ms={ms:F0}"));
     }
 
-    public void Dispose() => Store.Dispose();
+    public void Dispose()
+    {
+        _room?.Dispose();
+        foreach (var t in _roomTextures.Values) t?.Dispose();
+        Store.Dispose();
+    }
 }
 
 /// <summary>
@@ -283,4 +307,4 @@ public sealed class ArtServices : IArtServices, IDisposable
 /// <param name="FloorNormals">바닥 조각 법선 그림(<c>floor_x_y_n.png</c> — 2026-11-22 3D 배경 A, 없으면 null). 비어 있으면 법선 없음.</param>
 /// <param name="ColumnNormalPages">기둥 아틀라스 법선 페이지(<c>columns_n.png</c> — 같은 배치). 비어 있거나 페이지가 null 이면 그 기둥은 법선 없음.</param>
 public sealed record MapArt(ArenaArt Arena, IReadOnlyList<Texture2D?> Floors, IReadOnlyList<Texture2D> ColumnPages, SpriteMeta? ColumnMeta, SpriteMetaAction? Columns,
-                            IReadOnlyList<Texture2D?>? FloorNormals = null, IReadOnlyList<Texture2D?>? ColumnNormalPages = null, Rendering.RoomMesh? Room = null);
+                            IReadOnlyList<Texture2D?>? FloorNormals = null, IReadOnlyList<Texture2D?>? ColumnNormalPages = null);

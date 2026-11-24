@@ -48,6 +48,10 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private RoomMeshRenderer? _roomRenderer;
     /// <summary>이번 프레임 방 메시(실시간 3D 배경 시험판 — 있으면 바닥·벽을 메시로, 유닛은 발 깊이로 가림).</summary>
     private RoomMesh? _room;
+    /// <summary>지금 맵 그림에 바닥 조각까지 읽었나(3D 방 맵은 거짓 — <see cref="Attach"/>).</summary>
+    private bool _arenaFloors = true;
+    /// <summary>3D 방 메시를 그릴 셰이더(방 메시·셰이더 빛)가 떴나.</summary>
+    private bool RoomDrawable => _roomRenderer is not null && _shaderLight is not null;
     private static readonly DepthStencilState DepthRead = new() { Name = "Room3DRead", DepthBufferEnable = true, DepthBufferWriteEnable = false, DepthBufferFunction = CompareFunction.LessEqual };
     private bool _shaderTried;
     /// <summary>블룸(2026-11-14, 7.7 ⑦b) — 셰이더를 못 읽으면 null.</summary>
@@ -107,7 +111,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _world = world;
         var art = Art;
         art.PreloadStage(world.Stage, world.HeroClass, HeroLook.Key(world.Hero.Equipment, world.Defs));
-        _arena = world.Arena is { } grid && world.Map is { } map ? new ArenaRenderer(grid, art.LoadMapArt(map)) : null;
+        // 3D 방 맵은 바닥 조각 없이(메시가 그림). 셰이더를 못 띄운 것이 이미 드러났으면 바닥까지 — 첫 그리기에서 드러나면 그때 다시 읽는다(Draw)
+        _arenaFloors = world.Map is not { } fm || !art.HasRoom(fm) || (_shaderTried && !RoomDrawable);
+        _arena = world.Arena is { } grid && world.Map is { } map ? new ArenaRenderer(grid, art.LoadMapArt(map, _arenaFloors)) : null;
         _light?.Fog.Attach(world);
         _shaderLight?.Attach(world.Arena);
         // 창살 그림은 액트 맵 풀에서 빌려 오므로 액트마다 한 번(액트 없는 월드는 그 맵만 보고 매번)
@@ -188,7 +194,13 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         // ── 0~5층 ───────────────────────────────────────────────
         device.SetRenderTarget(_worldRT);
         device.Clear(Color.Black);
-        _room = _roomRenderer is not null && _shaderLight is not null ? _arena?.Art?.Room : null;
+        if (!_arenaFloors && !RoomDrawable && world.Arena is { } fg && world.Map is { } fm)
+        {
+            _arena = new ArenaRenderer(fg, Art.LoadMapArt(fm, floors: true));   // 셰이더를 못 띄움 — 2D 바닥으로 돌아간다
+            _arenaFloors = true;
+            _arena.Prepare(f.View.Inflate(64));
+        }
+        _room = RoomDrawable && _arena is not null ? Art.RoomFor(world.Map) : null;   // 지금 방 하나만(방이 바뀌면 그때 읽음)
         if (_shaderLight is not null) { _shaderLight.Room = _room; _shaderLight.RoomRenderer = _roomRenderer; if (_arena is not null) _shaderLight.RoomIso = _arena.Iso; }
         if (_room is not null && _arena is not null)
             _roomRenderer!.Draw(device, _room, RoomMeshRenderer.Pass.Color, toTarget * Matrix.CreateOrthographicOffCenter(0, _worldRT!.Width, _worldRT.Height, 0, 0, -1), _arena.Iso, cam.Y);
@@ -217,8 +229,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 }
             _footprints.Expire(bloodTime);
             batch.End();
-            _blood.Draw(batch, prim.Pixel, _bloodPools, _bloodRipples, bloodTime, f.View, toTarget, new Int2(_worldRT!.Width, _worldRT.Height));
-            _blood.DrawFootprints(batch, prim.Pixel, _footprints.Prints, bloodTime, f.View, toTarget, new Int2(_worldRT.Width, _worldRT.Height));
+            _blood.Draw(batch, prim.Pixel, _bloodPools, _bloodRipples, bloodTime, f.View, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), _room is not null ? _arena?.Iso : null);
+            _blood.DrawFootprints(batch, prim.Pixel, _footprints.Prints, bloodTime, f.View, toTarget, new Int2(_worldRT.Width, _worldRT.Height), _room is not null ? _arena?.Iso : null);
             batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, _room is not null ? DepthRead : null, null, noShadow, toTarget);
         }
         DrawOutsideEnemies(batch, f, back: true);

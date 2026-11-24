@@ -1,5 +1,6 @@
 using System.Globalization;
 using DiabloDefenceRemastered.Core.Art;
+using DiabloDefenceRemastered.Core.Map;
 using Microsoft.Xna.Framework.Graphics;
 using Color = Microsoft.Xna.Framework.Color;
 using Matrix = Microsoft.Xna.Framework.Matrix;
@@ -18,7 +19,21 @@ public sealed class BloodPoolRenderer : IDisposable
 
     private readonly Effect _effect;
 
+    /// <summary>3D 방이면 방 메시 깊이로 가린다(쓰지는 않음) — 앞에 선 벽·기둥 위로 피가 올라오지 않게(2026-11-24).</summary>
+    private static readonly DepthStencilState DepthRead = new() { Name = "BloodRoom3DRead", DepthBufferEnable = true, DepthBufferWriteEnable = false, DepthBufferFunction = CompareFunction.LessEqual };
+
     private BloodPoolRenderer(Effect effect) => _effect = effect;
+
+    /// <summary>방 메시(<paramref name="roomIso"/> 가 있으면)의 깊이 식 값을 넣고, 배치 깊이 상태를 돌려준다.</summary>
+    private DepthStencilState? SetRoom(IsoMath? roomIso)
+    {
+        var p = _effect.Parameters;
+        p["Depth3D"]?.SetValue(roomIso is null ? 0f : 1f);
+        if (roomIso is not { } iso) return null;
+        p["IsoH16"]?.SetValue(iso.H + 16f);
+        p["IsoN"]?.SetValue((float)iso.N);
+        return DepthRead;
+    }
 
     public static BloodPoolRenderer? TryLoad(GraphicsDevice device, IAppLog log)
     {
@@ -40,9 +55,10 @@ public sealed class BloodPoolRenderer : IDisposable
     /// 웅덩이마다 물결(<paramref name="ripples"/>)이 달라 웅덩이 하나씩 배치를 연다(방에 2~4개).
     /// </summary>
     public void Draw(SpriteBatch batch, Texture2D pixel, IReadOnlyList<BloodPool> pools, BloodRipples ripples, float time,
-                     RectF view, Matrix toTarget, Int2 targetSize)
+                     RectF view, Matrix toTarget, Int2 targetSize, IsoMath? roomIso = null)
     {
         if (pools.Count == 0) return;
+        var depth = SetRoom(roomIso);
         var prm = _effect.Parameters;
         _effect.CurrentTechnique = _effect.Techniques["BloodPool"];
         prm["MatrixTransform"]?.SetValue(toTarget * Matrix.CreateOrthographicOffCenter(0, targetSize.X, targetSize.Y, 0, 0, -1));
@@ -60,7 +76,7 @@ public sealed class BloodPoolRenderer : IDisposable
                 _ripples[k] = new Microsoft.Xna.Framework.Vector4(rp.Local.X, rp.Local.Y, float.IsFinite(rp.Start) && k < list.Length ? rp.Start : -1000f, 0f);
             }
             prm["Ripples"]?.SetValue(_ripples);
-            batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, null, null, _effect);
+            batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, depth, null, _effect);
             var dest = new Rectangle((int)MathF.Floor(p.Pos.X - r), (int)MathF.Floor(p.Pos.Y - r * 0.5f), (int)MathF.Ceiling(r * 2f), (int)MathF.Ceiling(r));
             batch.Draw(pixel, dest, new Color(p.Seed, 0f, 0f, Opacity));
             batch.End();
@@ -72,12 +88,13 @@ public sealed class BloodPoolRenderer : IDisposable
 
     /// <summary>핏자국 발자국(기법 <c>Footprint</c>) — 한 배치. 방향은 바닥 공간 각도(세로 ×2)로 정점 색 G 에.</summary>
     public void DrawFootprints(SpriteBatch batch, Texture2D pixel, IReadOnlyList<BloodFootprint> prints, float time,
-                               RectF view, Matrix toTarget, Int2 targetSize)
+                               RectF view, Matrix toTarget, Int2 targetSize, IsoMath? roomIso = null)
     {
         if (prints.Count == 0) return;
+        var depth = SetRoom(roomIso);
         _effect.CurrentTechnique = _effect.Techniques["Footprint"];
         _effect.Parameters["MatrixTransform"]?.SetValue(toTarget * Matrix.CreateOrthographicOffCenter(0, targetSize.X, targetSize.Y, 0, 0, -1));
-        batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, null, null, _effect);
+        batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, depth, null, _effect);
         const float a = FootprintHalf;
         foreach (var p in prints)
         {
