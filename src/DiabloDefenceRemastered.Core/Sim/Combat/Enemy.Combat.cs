@@ -9,9 +9,50 @@ public sealed partial class Enemy
     /// <summary>마지막으로 피해가 들어간 스테이지 틱(−1 = 아직 없음). 정예 이름판을 맞은 뒤 잠깐만 보이게 그리기가 읽는다(2026-11-14, 기획 9.1).</summary>
     public int LastHurtTick = -1;
 
+    // ── CC·중첩(2026-11-15 "슬로우나 스턴, CC기", "스택이 쌓이면") — Procs 가 쓰고 Navigator·EnemyThink 가 읽음 ──
+    /// <summary>둔화 남은 시간(초)·이동 감소 비율(0..0.6). 더 센 둔화가 덮는다.</summary>
+    public float SlowTime, SlowPct;
+    /// <summary>기절 남은 시간(초) — 이동·생각을 멈춘다. <see cref="StunImmuneTime"/> 동안은 새 기절이 안 걸림.</summary>
+    public float StunTime, StunImmuneTime;
+    /// <summary>낙인 중첩(0..5)·남은 시간(초).</summary>
+    public int MarkStacks;
+    public float MarkTime;
+    /// <summary>감전: 3초 창 안에 맞힌 무기 칸 비트·창 남은 시간.</summary>
+    public int ElectrocuteSlots;
+    public float ElectrocuteTime;
+    // ── 원소(2026-11-18 사용자 결정 "불·전기·얼음 차별성") — Elements 가 쓰고 DamageResolve·그리기가 읽음 ──
+    /// <summary>탐: 남은 시간(초)·초당 피해(무기 원값 기준 — 탐 틱 요청의 Amount)·다음 틱까지(초)·건 무기 칸.</summary>
+    public float BurnTime, BurnDps, BurnTickIn, BurnPct;
+    public sbyte BurnSlot = -1;
+    /// <summary>독(2026-11-18 네크로맨서): 탐과 같은 칸 구성.</summary>
+    public float PoisonTime, PoisonDps, PoisonTickIn, PoisonPct;
+    public sbyte PoisonSlot = -1;
+    /// <summary>냉기 중첩(창 안 맞은 수)·창 남은 시간·얼어 있는 남은 시간(이동 멈춤은 기절로, 받는 피해 증가는 이것으로).</summary>
+    public int ColdStacks;
+    public float ColdTime, FrozenTime;
+    /// <summary>
+    /// 저주(2026-11-18 네크로맨서 — 패턴 <c>curse</c>, 한 번에 하나 — 새 저주가 덮음): 남은 시간·받는 피해 증가·주는 피해 감소·불·번개·냉기 저항 감소, 머리 위 그림·건 틱.
+    /// </summary>
+    public float CurseTime, CurseAmp, CurseWeaken, CurseResistDown;
+    public EffectDef? CurseFx;
+    public int CurseTick;
+
+    /// <summary>기절 중인가(CC — 이동·행동 멈춤).</summary>
+    public bool Stunned => StunTime > 0f;
+
     partial void ResetCombat()
     {
         Array.Clear(NextHitBySlot);
         LastHurtTick = -1;
+        SlowTime = SlowPct = StunTime = StunImmuneTime = MarkTime = ElectrocuteTime = 0f;
+        MarkStacks = ElectrocuteSlots = 0;
+        BurnTime = BurnDps = BurnTickIn = BurnPct = ColdTime = FrozenTime = 0f;
+        BurnSlot = -1;
+        PoisonTime = PoisonDps = PoisonTickIn = PoisonPct = 0f;
+        PoisonSlot = -1;
+        ColdStacks = 0;
+        CurseTime = CurseAmp = CurseWeaken = CurseResistDown = 0f;
+        CurseFx = null;
+        CurseTick = 0;
     }
 }

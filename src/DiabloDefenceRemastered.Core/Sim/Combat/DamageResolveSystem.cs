@@ -14,6 +14,8 @@ public sealed class DamageResolveSystem : ISimSystem
     public const float KnockbackDuration = 0.15f;
     /// <summary>번쩍임 시간(초).</summary>
     public const float HitFlash = 0.1f;
+    /// <summary>죽음 거부로 되살아날 때 체력(최대 × 값)·무적(초) — 2026-11-15 영구 해금.</summary>
+    public const float DefianceHeal = 0.5f, DefianceInvuln = 2f;
     /// <summary>받는 넉백 % 하한(기획 4.1).</summary>
     public const float KnockbackTakenFloor = -0.8f;
 
@@ -42,7 +44,11 @@ public sealed class DamageResolveSystem : ISimSystem
             var crit = r.CritChance > 0f && world.Rng.Weapon.Chance(r.CritChance);
             // 버프 방어(우두머리 저항의 오라 armor — 2026-11-14)는 맞는 순간 더한다
             var armor = world.Defs.Buffs.Count == 0 ? e.Armor : e.Armor + e.Buffs.Sum(EnemyStatKey.Armor, world.Defs.Buffs);
-            var applied = DamageMath.HeroToEnemy(r.Amount, r.DamagePct, crit, DamageMath.Round(armor));
+            // 발동 패시브 배율(2026-11-15 — 마무리 일격·정복자·낙인·주문 칼날, Procs)
+            // 원소(2026-11-18 — 저항·얼음 추가·번개 흔들림, Elements)
+            var element = Weapons.Elements.Of(world, r);
+            var applied = DamageMath.HeroToEnemy(r.Amount * Weapons.Procs.DamageMul(world, e, r) * Weapons.Elements.DamageMul(world, e, r, element),
+                                                 r.DamagePct, crit, DamageMath.Round(armor));
             e.Hp -= applied;
             e.HitFlashTime = HitFlash;
             e.LastHurtTick = world.Tick;
@@ -50,12 +56,19 @@ public sealed class DamageResolveSystem : ISimSystem
             world.Presentation.Damage(new DamageNumber(world.Tick, e.Id, e.Pos, applied, crit, false));
             world.Presentation.Cue(new CueEvent(world.Tick, CueKind.EnemyHit, e.Pos, e.Def, e.Id));
             if (r.WeaponSlot >= 0 && r.WeaponSlot < world.RunStats.DamageByWeapon.Length) world.RunStats.DamageByWeapon[r.WeaponSlot] += applied;
+            Weapons.Procs.OnHit(world, e, r);   // 중첩·CC·감전·혜성·신속(2026-11-15)
+            Weapons.Elements.OnHit(world, e, r, element);   // 탐·감전 기절·냉기 얼음(2026-11-18)
             if (e.Hp <= 0f)
             {
                 e.Hp = 0f;
                 e.Dead = true;
                 e.KillCause = KillCause.Damage;
                 e.KilledBy = r.Attacker;
+                // 시체(2026-11-18 네크로맨서 시체 폭발): 죽은 자리·최대 체력
+                var corpses = world.Combat.Corpses;
+                if (corpses.Count >= Progression.CombatState.CorpseCap) corpses.RemoveAt(0);
+                corpses.Add((e.Pos, e.MaxHp));
+                if (r.From == Faction.Hero) Weapons.Procs.OnKill(world);   // 마나 흡수
             }
         }
         if (r.KnockbackDist > 0f && dir != Vector2.Zero && (e.Immunities & Immunity.Knockback) == 0)
@@ -79,18 +92,51 @@ public sealed class DamageResolveSystem : ISimSystem
         if ((r.Flags & DamageFlags.NoDamage) == 0)
         {
             if (hero.InvulnTime > 0f && (r.Flags & DamageFlags.IgnoreInvuln) == 0) return;
-            var applied = world.Options.God ? 0 : DamageMath.ToHero(DamageMath.Round(r.Amount), DamageMath.Round(hero.Stats[StatKey.Armor]));
+            // 위큰·디크레피파이(저주 — 2026-11-18): 저주 걸린 적이 주는 피해 감소
+            var applied = world.Options.God ? 0 : DamageMath.ToHero(DamageMath.Round(r.Amount * Weapons.Elements.EnemyDamageMul(world, r)), DamageMath.Round(hero.Stats[StatKey.Armor] - (hero.AuraArmorTime > 0f ? hero.AuraArmorDown : 0f)));   // 컨빅션 오라(2026-11-18)
+            // 마나 실드(2026-11-15 패시브): 피해 중 mana_shield 비율(상한 0.8)을 남은 마나로 대신 받음 — 마나를 쓴 것이라 회복 대기도 처음부터
+            var shield = MathF.Min(0.8f, hero.Stats[StatKey.ManaShield]);
+            if (shield > 0f && applied > 0 && hero.Mana >= 1f)
+            {
+                var absorbed = (int)MathF.Min(MathF.Floor(applied * shield), MathF.Floor(hero.Mana));
+                if (absorbed > 0)
+                {
+                    applied -= absorbed;
+                    hero.Mana -= absorbed;
+                    hero.ManaIdle = 0f;
+                }
+            }
+            applied = Weapons.Procs.AbsorbShield(hero, applied);   // 수호자 보호막(2026-11-15)
             hero.Hp -= applied;
             hero.InvulnTime = world.Defs.Rules.Hero?.InvulnAfterHit ?? 0.25f;
             hero.HitFlashTime = HitFlash;
             // 냉기 강화(2026-11-14, 기획 9.3): 들어간 피해에만 — 피격 무적으로 버린 요청은 둔화도 없다
             if ((r.Flags & DamageFlags.Chill) != 0 && world.Defs.Rules.Hero?.Chill is { } chill) hero.ChillTime = MathF.Max(hero.ChillTime, chill.Duration);
+            // 저주받은(2026-11-18): 맞으면 앰플리파이 데미지 — 다시 맞으면 시간만 새로(그림은 처음부터)
+            if ((r.Flags & DamageFlags.Amplify) != 0 && applied > 0)
+            {
+                if (hero.AmplifyTime <= 0f) hero.AmplifyTick = world.Tick;
+                hero.AmplifyTime = Weapons.Elements.HeroAmplifyTime;
+            }
             world.RunStats.DamageTaken += applied;
             world.Events.Current.HeroDamaged.Add(new HeroDamaged(r.Attacker, applied, (int)MathF.Ceiling(MathF.Max(0f, hero.Hp))));
             world.Events.Current.HitLanded.Add(new HitLanded(r.Attacker, EntityId.Hero, applied));
             world.Presentation.Damage(new DamageNumber(world.Tick, EntityId.Hero, hero.Pos, applied, false, true));
             world.Presentation.Cue(new CueEvent(world.Tick, CueKind.HeroHurt, hero.Pos, null));
             if (bodyHit) CountHiddenHit(world, r.Attacker);
+            // 가시(2026-11-21 사용자 "쏜즈는 주인공 패시브로"): 몸으로 때린 적(근접·돌진)에게 가시 피해 — 주인공 피해 % 를 거침, 탄·장판은 되돌리지 않음
+            if (bodyHit && hero.Stats[StatKey.ThornsDamage] is > 0f and var thorns && world.Enemies.TryGet(r.Attacker, out var foe) && foe.IsAlive)
+                world.Damage.ToEnemy(foe.Id, thorns, hero.Stats[StatKey.DamagePct], 0f, -1);
+            Weapons.Procs.OnHeroHurt(world);   // 수호자: 30% 아래로 내려오면 보호막
+            // 죽음 거부(2026-11-15 영구 해금): 하나 쓰고 최대 체력의 DefianceHeal 로 되살아나 잠시 무적
+            if (hero.Hp <= 0f && world.RunStats.DeathDefiance > 0)
+            {
+                world.RunStats.DeathDefiance--;
+                hero.Hp = MathF.Max(1f, hero.MaxHp * DefianceHeal);
+                hero.InvulnTime = MathF.Max(hero.InvulnTime, DefianceInvuln);
+                world.Presentation.Cue(new CueEvent(world.Tick, CueKind.HealOnEnter, hero.Pos, null));
+                return;
+            }
             if (hero.Hp <= 0f)
             {
                 hero.Hp = 0f;

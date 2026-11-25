@@ -1,4 +1,3 @@
-using DiabloDefenceRemastered.Core.Assets;
 using DiabloDefenceRemastered.Rendering;
 using Microsoft.Xna.Framework.Graphics;
 using Color = Microsoft.Xna.Framework.Color;
@@ -35,8 +34,37 @@ public static class MinimapMask
     }
 }
 
+/// <summary>
+/// 미니맵 지형 모양 한 곳(방 구조 개편 1단계, 기획 40.7 — 2026-11-18). 원작 자동 지도처럼 **어두운 바닥 위 밝은 벽 선**: 빈 바닥이 아니라 구조가 눈에 먼저 들게,
+/// 흰 주인공 점이 바닥과 대비되게. 벽은 하위 칸 둘레로 넓혀 화면 3px 안팎, 둘레는 더 굵고 조금 어둡게, 창살 철책·석관(걷기만 막음)은 푸른 회색으로 벽과 가른다.
+/// </summary>
+public static class MinimapStyle
+{
+    /// <summary>지형 그림 해상도(월드 px 당 그림 픽셀) — 미니맵 축척(1/16)의 두 배로 그려 큰 창에서도 선이 또렷하게.</summary>
+    public const float PixelsPerWorld = 1f / 8f;
+
+    /// <summary>칸 둘레로 넓히는 굵기(하위 칸). 하위 한 줄 벽 = 미니맵 약 1.8px → 벽 0.35 로 약 3px, 둘레 0.55 로 약 3.6px.</summary>
+    public static MinimapStroke Stroke { get; } = new(Wall: 0.35f, Border: 0.55f, Pillar: 0.3f, WalkOnly: 0.25f);
+
+    public static readonly Rgb Floor = new(62, 56, 48);
+    public static readonly Rgb Wall = new(226, 206, 166);
+    public static readonly Rgb Border = new(170, 152, 118);
+    public static readonly Rgb Pillar = new(226, 206, 166);
+    public static readonly Rgb WalkOnly = new(128, 144, 168);
+
+    public static Color ColorOf(MinimapKind kind) => kind switch
+    {
+        MinimapKind.Floor => Floor.ToXna(),
+        MinimapKind.Wall => Wall.ToXna(),
+        MinimapKind.Border => Border.ToXna(),
+        MinimapKind.Pillar => Pillar.ToXna(),
+        MinimapKind.WalkOnly => WalkOnly.ToXna(),
+        _ => Color.Transparent,
+    };
+}
+
 /// <summary>미니맵 점 하나(월드 px, 색, 지름 px).</summary>
-public readonly record struct MinimapDot(Vector2 World, Rgb Color, float Size);
+public readonly record struct MinimapDot(Vector2 World, Rgb Color, float Size, bool Outline = false);
 
 /// <summary>
 /// 미니맵 (설계서 8.2, 기획 12.1). 월드 ÷ 16 축척, 오른쪽 위 HUD 아래. <see cref="IWorldBound"/> — 방마다 그 방 맵으로 다시 만든다(7.11).
@@ -44,9 +72,10 @@ public readonly record struct MinimapDot(Vector2 World, Rgb Color, float Size);
 /// 정예·우두머리 파랑은 <c>FogMath.EnemyAlpha &gt; 0</c> 일 때만(<c>--reveal</c> 이면 늘), 일반 적은 그리지 않음,
 /// 방 보급(<c>Pickup.SupplyRoom</c>)은 흰 점으로 늘(v0.6.3), 정리 단계에서는 남은 적 모두 붉은 작은 점(v0.8 — 정리 시작부터),
 /// 문 단계에서는 열린 출구 문 가운데에 보상 색 점(v0.7).</para>
-/// <para>지형(단계 2 — 10.2 "미니맵 기억"): 가져오기가 구운 그 방 맵의 <c>minimap.png</c> 를 처음 그릴 때 읽어 픽셀을 CPU 배열로 한 벌 두고,
+/// <para>지형(단계 2 — 10.2 "미니맵 기억"): 처음 그릴 때 그 방 배치 격자로 지형 그림을 만들어(<see cref="MinimapTerrain"/>·<see cref="MinimapStyle"/> — 2026-11-18 부터.
+/// 그 전에는 가져오기가 구운 <c>minimap.png</c> 를 읽었다) 픽셀을 CPU 배열로 한 벌 두고,
 /// <c>World.Visibility.ExploredVersion</c> 이 바뀐 프레임에만 가 본 칸의 픽셀만 남긴 배열을 <c>SetData</c> 한다(<see cref="MinimapMask"/>, 8.2).
-/// <c>--reveal</c>·시야 없는 월드는 그림 그대로. 파일이 없으면(자원 없는 실행) 어두운 판만.</para>
+/// <c>--reveal</c>·시야 없는 월드는 그림 그대로. 배치 격자가 없는 월드(맵 없는 시험 월드)는 어두운 판만.</para>
 /// </summary>
 public sealed class Minimap(AppServices app) : IWorldBound
 {
@@ -76,18 +105,18 @@ public sealed class Minimap(AppServices app) : IWorldBound
         _shownVersion = -1;
     }
 
-    /// <summary>그 맵의 미니맵 그림 경로(출력 폴더 <c>Assets\&lt;art&gt;\minimap.png</c>, 1.4).</summary>
-    public static string? FileOf(World world) =>
-        world.Map is { Art.Length: > 0 } map ? Path.Combine(AppContext.BaseDirectory, "Assets", map.Art.TrimEnd('/'), ArenaArt.MinimapFile) : null;
-
     private void EnsureTexture(GraphicsDevice device, World world)
     {
         if (_loadTried) return;
         _loadTried = true;
-        if (FileOf(world) is not { } path || !File.Exists(path)) return;
-        _texture = Texture2D.FromFile(device, path, DefaultColorProcessors.PremultiplyAlpha);
-        _source = new Color[_texture.Width * _texture.Height];
-        _texture.GetData(_source);
+        if (world.Arena is not { } grid) return;
+        var width = Math.Max(1, (int)MathF.Round(world.MapSize.X * MinimapStyle.PixelsPerWorld));
+        var height = Math.Max(1, (int)MathF.Round(world.MapSize.Y * MinimapStyle.PixelsPerWorld));
+        var kinds = MinimapTerrain.Render(grid, width, height, MinimapStyle.Stroke);
+        _source = new Color[kinds.Length];
+        for (var i = 0; i < kinds.Length; i++) _source[i] = MinimapStyle.ColorOf(kinds[i]);
+        _texture = new Texture2D(device, width, height);
+        _texture.SetData(_source);
         _shown = new Color[_source.Length];
     }
 
@@ -136,6 +165,14 @@ public sealed class Minimap(AppServices app) : IWorldBound
             else if (p.Reward is not null || p.GatesExit || p.Def.Kind == PickupKind.Chest) into.Add(new MinimapDot(p.Pos, Theme.Gold, 3f));
         }
 
+        // 상인(2026-11-21 사용자 "지도에 상인 위치 표시"): 상인 방 보상·문 단계에 서는 자리(WorldRenderer.MerchantSpot 와 같은 조건) — 획득물 금색 점과 갈리게 크게 + 검은 테
+        if (room is { Shop: not null, Phase: RoomPhase.Reward or RoomPhase.Doors })
+            into.Add(new MinimapDot(room.RewardSpot, MerchantColor, 6f, Outline: true));
+
+        // 방 등불(2026-11-21): 늘 보임 — 켜짐 = 버프 색, 켤 수 있음 흐린 주황(버프를 알면 그 색 — 2026-11-24 미리 보기), 꺼진 뒤 기다림 회색(찾아가게)
+        foreach (var lamp in world.Lamps)
+            into.Add(new MinimapDot(lamp.Pos, lamp.Lit ? Core.Sim.Heroes.Lantern.BuffDef(world, lamp.Buff)?.Color ?? LampLitColor : lamp.Ready ? (lamp.Known ? Core.Sim.Heroes.Lantern.BuffDef(world, lamp.Buff)?.Color : null) ?? LampReadyColor : Theme.Grey, lamp.Lit ? 4f : 3f));
+
         var cleanup = room is { Phase: RoomPhase.Cleanup };
         foreach (var e in world.Enemies.Items)
         {
@@ -159,14 +196,22 @@ public sealed class Minimap(AppServices app) : IWorldBound
         return false;
     }
 
+    /// <summary>엘릭서(패시브·자동 스킬 카드 — 2026-11-18) 색 = 초록 병 색조.</summary>
+    public static readonly Rgb ElixirColor = new(120, 230, 140);
+    /// <summary>상인 점 색(2026-11-21 — 금화 금색).</summary>
+    public static readonly Rgb MerchantColor = new(255, 205, 70);
+    /// <summary>방 등불 점 색(2026-11-21): 켜짐·켤 수 있음.</summary>
+    public static readonly Rgb LampLitColor = new(255, 170, 60), LampReadyColor = new(170, 110, 50);
+
     /// <summary>보상 종류 색(문 점·방 줄).</summary>
     public static Rgb RewardColor(RewardDef? reward) => reward?.Kind switch
     {
-        RewardKind.WeaponCards => Theme.WeaponBand,
+        RewardKind.WeaponCards => reward.Cards?.WeaponRow == WeaponRowFilter.Auto ? ElixirColor : Theme.WeaponBand,   // 2026-11-18 엘릭서 = 초록 병
         RewardKind.WeaponBundle => Theme.Gold,
         RewardKind.HealNextRoom => Theme.Red,
         RewardKind.Merchant => Theme.Gold,   // v0.9: 상인 색은 WP6 이 고름
         RewardKind.Shrine => Theme.PassiveBand,
+        RewardKind.MetaShards => new Rgb(190, 150, 255),   // 2026-11-15 영구 재화 — 연보라
         _ => Theme.Grey,
     };
 
@@ -194,6 +239,7 @@ public sealed class Minimap(AppServices app) : IWorldBound
         {
             var p = origin + d.World * Scale;
             var h = d.Size / 2;
+            if (d.Outline) c.Fill(new RectF(p.X - h - 1, p.Y - h - 1, p.X + h + 1, p.Y + h + 1), Rgb.Black, Alpha);
             c.Fill(new RectF(p.X - h, p.Y - h, p.X + h, p.Y + h), d.Color, Alpha);
         }
     }

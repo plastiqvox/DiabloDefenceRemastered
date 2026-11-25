@@ -33,7 +33,8 @@ public static class FirePatterns
 {
     public static readonly IReadOnlyList<IFirePattern> All =
     [
-        new HomingPattern(), new StraightExplodePattern(), new OrbitPattern(), new RicochetPattern(), new FanPattern(), new GroundPoolPattern(),
+        new HomingPattern(), new StraightExplodePattern(), new OrbitPattern(), new RicochetPattern(), new FanPattern(), new GroundPoolPattern(), new TurretPattern(),
+        new MeteorPattern(), new SpiralPattern(), new CursePattern(), new CorpseExplosionPattern(), new SummonPattern(),
     ];
 
     public static IFirePattern Get(string id)
@@ -150,6 +151,222 @@ internal sealed class StraightExplodePattern : IFirePattern
             p.ExplodeRadius = stats.Radius;
             p.ExplodeDamage = stats.Damage;
             if (stats.Range > 0f) p.RangeLeft = stats.Range;
+        }
+        return stats.Count > 0;
+    }
+}
+
+/// <summary>
+/// 지연 낙하(2026-11-17 디아2 메테오): 조준 자리에 맞히지 않는 표시 투사체를 두고 <c>lifetime</c> 초 뒤 그 자리에서 폭발(반경 <c>radius</c>, + 무기 <c>on_explode</c> — 불 장판).
+/// 떨어지는 돌은 투사체 정의 <c>fall</c> 로 그리기만.
+/// </summary>
+internal sealed class MeteorPattern : IFirePattern
+{
+    public string Id => "meteor";
+    public IReadOnlyList<string> LevelKeys { get; } = ["damage", "radius", "cooldown", "count"];
+    public IReadOnlyList<string> NullableKeys { get; } = [];
+    public string? CountKey => "count";
+    public IReadOnlyList<string> AreaKeys { get; } = ["radius"];
+    public IReadOnlyList<string> DurationKeys { get; } = [];
+
+    public bool Fire(World world, int slotIndex, ref WeaponSlot slot, in WeaponStats stats)
+    {
+        var def = slot.Def!;
+        var aim = FirePatterns.TargetingOf(def);
+        var origin = world.Hero.Pos;
+        for (var i = 0; i < stats.Count; i++)
+        {
+            var point = Targetings.FacingPoint(world, origin, 1f);
+            aim?.Aim(world, origin, i, out point, out _);
+            var p = HeroShots.Spawn(world, slotIndex, def, stats with { Lifetime = MathF.Max(World.Dt, stats.Lifetime > 0f ? stats.Lifetime : 1f) }, point, new Vector2(0f, 1f), 0f);
+            p.Motion = MotionKind.Straight;
+            p.NoHit = true;
+            p.RangeLeft = float.PositiveInfinity;
+            p.ExplodeRadius = stats.Radius;
+            p.ExplodeDamage = stats.Damage;
+        }
+        return stats.Count > 0;
+    }
+}
+
+/// <summary>
+/// 저주(2026-11-18 네크로맨서): 조준 자리 반경 <c>radius</c> 안 적 모두에게 <c>duration</c> 초(한 번에 하나 — 새 저주가 덮음). 효과는 무기 <c>base</c> —
+/// <c>amp_pct</c>(받는 피해 +)·<c>weaken_pct</c>(주는 피해 −)·<c>resist_down</c>(불·번개·냉기 저항 −)·<c>slow_pct</c>(둔화). 머리 위 그림 = 무기 <c>effect</c>.
+/// 피해는 없다. 걸 적이 없어도 쏜 것으로 친다(마나·쿨을 씀).
+/// </summary>
+internal sealed class CursePattern : IFirePattern
+{
+    public string Id => "curse";
+    public IReadOnlyList<string> LevelKeys { get; } = ["radius", "duration", "cooldown"];
+    public IReadOnlyList<string> NullableKeys { get; } = [];
+    public string? CountKey => null;
+    public IReadOnlyList<string> AreaKeys { get; } = ["radius"];
+    public IReadOnlyList<string> DurationKeys { get; } = ["duration"];
+
+    public bool Fire(World world, int slotIndex, ref WeaponSlot slot, in WeaponStats stats)
+    {
+        var def = slot.Def!;
+        var aim = FirePatterns.TargetingOf(def);
+        var origin = world.Hero.Pos;
+        var point = Targetings.FacingPoint(world, origin, 1f);
+        aim?.Aim(world, origin, 0, out point, out _);
+        float B(string k) => def.Base.GetValueOrDefault(k, 0f);
+        var buf = world.Combat.Query;
+        var n = Math.Min(world.Spatial.Query(point, stats.Radius + Projectiles.ProjectilesSystem.MaxEnemyRadius, buf), buf.Length);
+        for (var k = 0; k < n; k++)
+        {
+            var e = world.Enemies[buf[k]];
+            if (!e.IsTargetable || Vector2.Distance(e.Pos, point) > stats.Radius + e.Radius) continue;
+            Elements.Curse(world, e, stats.Duration, B("amp_pct"), B("weaken_pct"), B("resist_down"), B("slow_pct"), def.Effect?.Effect.Def);
+        }
+        return true;
+    }
+}
+
+/// <summary>
+/// 시체 폭발(2026-11-18 네크로맨서 — 코프스·포이즌 익스플로전): 조준 자리(<c>cast_range</c> 가 있으면 주인공에서 그 거리 안으로 당김 — 2026-11-25)에서 <c>corpse_range</c>(기본 160) 안 가장 가까운 시체(<c>CombatState.Corpses</c>)를 터뜨려
+/// 반경 <c>radius</c> 안 적 모두에게 <c>damage</c> + 시체 최대 체력 × <c>corpse_pct</c>(원소는 무기 — 독이면 대부분 독 틱). 터짐 그림 = 무기 <c>effect</c>.
+/// 시체가 없으면 못 쏨(마나·쿨을 돌려줌).
+/// </summary>
+internal sealed class CorpseExplosionPattern : IFirePattern
+{
+    public string Id => "corpse_explosion";
+    public IReadOnlyList<string> LevelKeys { get; } = ["damage", "radius", "cooldown"];
+    public IReadOnlyList<string> NullableKeys { get; } = [];
+    public string? CountKey => null;
+    public IReadOnlyList<string> AreaKeys { get; } = ["radius"];
+    public IReadOnlyList<string> DurationKeys { get; } = [];
+
+    /// <summary>독 구름(<c>base.cloud</c>) 틱 간격(초).</summary>
+    public const float CloudTick = 0.5f;
+
+    public bool Fire(World world, int slotIndex, ref WeaponSlot slot, in WeaponStats stats)
+    {
+        var def = slot.Def!;
+        var aim = FirePatterns.TargetingOf(def);
+        var origin = world.Hero.Pos;
+        var point = Targetings.FacingPoint(world, origin, 1f);
+        aim?.Aim(world, origin, 0, out point, out _);
+        // 시전 거리(2026-11-25 사용자 "시폭 계열 화력이 너무 좋다 — 사거리 너프"): 잡은 대상은 멀어도 잡혀 있어(locked) 그 자리를 주인공에서 base.cast_range 안으로 당긴다
+        if (def.Base.TryGetValue("cast_range", out var castRange) && Vector2.Distance(origin, point) > castRange)
+            point = origin + FirePatterns.Dir(origin, point, world.Hero.Facing) * castRange;
+        var corpses = world.Combat.Corpses;
+        var range = def.Base.GetValueOrDefault("corpse_range", 160f);
+        var best = -1;
+        var bestD = range * range;
+        for (var i = 0; i < corpses.Count; i++)
+        {
+            var d = Vector2.DistanceSquared(corpses[i].Pos, point);
+            if (d <= bestD) { bestD = d; best = i; }
+        }
+        if (best < 0) return false;
+        var (pos, maxHp) = corpses[best];
+        corpses.RemoveAt(best);
+        var amount = stats.Damage + maxHp * def.Base.GetValueOrDefault("corpse_pct", 0f);
+        // 독 구름(2026-11-18 사용자 "포이즌 익스플로전은 시체에서 독을 발생시켜 독 데미지로 죽이는 건데 시체 폭발처럼 데미지가 들어감"):
+        // base.cloud 초가 있으면 바로 꽂지 않고 그 자리에 구름 장판 — CloudTick 마다 안의 적에게 원소 피해(독이면 맞는 순간 조금 + 독 틱을 새로 걸음).
+        // 틱 하나 = 구름 안에 끝까지 선 적의 합이 예전 한 방(amount)과 같게: 틱 수 × 즉시 몫 + (구름 + 독 시간) × 독 몫 / 독 시간
+        var cloud = def.Base.GetValueOrDefault("cloud", 0f);
+        if (cloud > 0f)
+        {
+            var ticks = MathF.Max(1f, cloud / CloudTick);
+            var per = amount / (ticks * Elements.PoisonInstant + (cloud + Elements.PoisonTime) * Elements.PoisonShare / Elements.PoisonTime);
+            HeroShots.Pool(world, slotIndex, def.Effect, pos, stats.Radius, cloud, CloudTick, per, stats.DamagePct, stats.AreaMul);
+            return true;
+        }
+        var buf = world.Combat.Query;
+        var n = Math.Min(world.Spatial.Query(pos, stats.Radius + Projectiles.ProjectilesSystem.MaxEnemyRadius, buf), buf.Length);
+        for (var k = 0; k < n; k++)
+        {
+            var e = world.Enemies[buf[k]];
+            if (!e.IsTargetable || Vector2.Distance(e.Pos, pos) > stats.Radius + e.Radius) continue;
+            var dir = e.Pos - pos;
+            world.Damage.ToEnemy(e.Id, amount, stats.DamagePct, stats.CritChance, (sbyte)slotIndex,
+                                 dir.LengthSquared() > 1e-6f ? Vector2.Normalize(dir) : new Vector2(0f, 1f), stats.Knockback);
+        }
+        if (def.Effect is { } fx) Combat.CombatFx.Effect(world, fx, pos, stats.Radius, default);
+        return true;
+    }
+}
+
+/// <summary>
+/// 소환(2026-11-18 네크로맨서 골렘 — 사용자 "골렘만 만들자"): 주인공 앞에 쫓는 투사체 하나(<see cref="MotionKind.Chase"/>)를 <c>duration</c> 초 — 가까운 적에게 걸어가
+/// 붙어서 반경 안 적 모두를 <c>hit_interval</c> 초마다 <c>damage</c>. 같은 무기 칸의 앞 소환수는 지운다(한 마리). 적은 소환수를 공격하지 않는다(아군 엔티티가 아님).
+/// </summary>
+internal sealed class SummonPattern : IFirePattern
+{
+    public string Id => "summon";
+    public IReadOnlyList<string> LevelKeys { get; } = ["damage", "duration", "cooldown"];
+    public IReadOnlyList<string> NullableKeys { get; } = [];
+    public string? CountKey => null;
+    public IReadOnlyList<string> AreaKeys { get; } = [];
+    public IReadOnlyList<string> DurationKeys { get; } = ["duration"];
+
+    public bool Fire(World world, int slotIndex, ref WeaponSlot slot, in WeaponStats stats)
+    {
+        var def = slot.Def!;
+        var store = world.Projectiles;
+        for (var i = store.Count - 1; i >= 0; i--)
+            if (!store[i].Removed && store[i].Motion == MotionKind.Chase && store[i].WeaponSlot == slotIndex) store.RemoveAt(i);
+        var hero = world.Hero;
+        var facing = hero.Facing.LengthSquared() > 1e-6f ? Vector2.Normalize(hero.Facing) : new Vector2(0f, 1f);
+        var p = HeroShots.Spawn(world, slotIndex, def, stats with { Lifetime = MathF.Max(1f, stats.Duration) }, hero.Pos + facing * 40f, facing, stats.Speed);
+        p.Motion = MotionKind.Chase;
+        p.RangeLeft = float.PositiveInfinity;
+        p.PierceLeft = int.MaxValue;
+        p.HitInterval = stats.HitInterval;
+        p.Vel = facing * 1e-2f;
+        // 체력·도발(2026-11-18 "골렘 정식 아군화"): base.hp × (1 + 0.2 × (레벨 − 1)), 적이 노리는 대상
+        p.SummonHp = p.SummonHpMax = def.Base.GetValueOrDefault("hp", 0f) * (1f + 0.2f * (slot.Level - 1));
+        if (p.SummonHp > 0f) world.Combat.Decoy = p;
+        return true;
+    }
+
+    /// <summary>
+    /// 골렘이 맞음(2026-11-18 정식 아군): 적 근접(<c>EnemyCtx.HitHero</c>)·적 탄(<c>ProjectilesSystem</c>) 둘 다 여기로. 체력이 0 이하면 지우고 도발을 끈다.
+    /// 피해 = 요청 그대로(주인공 쪽 방어·막기·약화 저주는 거치지 않음).
+    /// </summary>
+    internal static void Hurt(World world, Projectile golem, float amount)
+    {
+        golem.SummonHp -= amount;
+        if (golem.SummonHp > 0f) return;
+        world.Projectiles.Remove(golem.Id);
+        if (ReferenceEquals(world.Combat.Decoy, golem)) world.Combat.Decoy = null;
+    }
+}
+
+/// <summary>
+/// 나선(2026-11-17 디아2 블레스드 해머): 쏜 자리를 중심으로 <c>count</c> 개가 같은 간격에서 시작해 <c>rotation</c>°/초로 돌며 반경이 <c>speed</c> px/초로 커진다.
+/// 장애물을 지나고(투사체 정의 blocked_by_obstacles 거짓), 관통하며 같은 적은 한 번, <c>lifetime</c> 초 뒤 끝.
+/// </summary>
+internal sealed class SpiralPattern : IFirePattern
+{
+    public string Id => "spiral";
+    public IReadOnlyList<string> LevelKeys { get; } = ["damage", "count", "cooldown"];
+    public IReadOnlyList<string> NullableKeys { get; } = [];
+    public string? CountKey => "count";
+    public IReadOnlyList<string> AreaKeys { get; } = [];
+    public IReadOnlyList<string> DurationKeys { get; } = [];
+
+    public bool Fire(World world, int slotIndex, ref WeaponSlot slot, in WeaponStats stats)
+    {
+        var def = slot.Def!;
+        var origin = world.Hero.Pos;
+        var facing = world.Hero.Facing.LengthSquared() > 1e-6f ? world.Hero.Facing : new Vector2(0f, 1f);
+        var start = MathF.Atan2(facing.Y, facing.X);
+        for (var i = 0; i < stats.Count; i++)
+        {
+            var p = HeroShots.Spawn(world, slotIndex, def, stats with { Lifetime = stats.Lifetime > 0f ? stats.Lifetime : 2f }, origin, facing, stats.Speed);
+            p.Motion = MotionKind.Spiral;
+            p.SpiralCenter = origin;
+            p.OrbitAngle = start + MathF.Tau * i / Math.Max(1, stats.Count);
+            p.OrbitRadius = 8f;
+            p.AngularSpeed = stats.Rotation * MathX.DegToRad;
+            p.RadialSpeed = stats.Speed;
+            p.PierceLeft = int.MaxValue;
+            p.RangeLeft = float.PositiveInfinity;
+            ProjectileMotion.PlaceOrbit(p, origin);
+            p.PrevPos = p.Pos;
         }
         return stats.Count > 0;
     }
@@ -326,17 +543,105 @@ internal sealed class GroundPoolPattern : IFirePattern
         var origin = world.Hero.Pos;
         var point = origin;
         aim?.Aim(world, origin, 0, out point, out _);
+        var dir = FirePatterns.Dir(origin, point, world.Hero.Facing);
+        var across = new Vector2(-dir.Y, dir.X);
         for (var i = 0; i < stats.Count; i++)
         {
             var at = point;
-            if (i > 0)
+            if (stats.Line)
+                at += across * ((i - (stats.Count - 1) * 0.5f) * stats.Radius * 1.6f);   // 파이어 월(2026-11-15): 대상 자리에 수직 한 줄
+            else if (i > 0)
             {
                 var a = MathF.Tau * (i - 1) / Math.Max(1, stats.Count - 1);
                 at += new Vector2(MathF.Cos(a), MathF.Sin(a)) * stats.Radius;
             }
             HeroShots.Pool(world, slotIndex, def.Effect ?? def.BaseWeapon?.Def.Effect, at, stats.Radius, stats.Duration, stats.HitInterval,
-                           stats.Damage, stats.DamagePct, stats.CritChance, stats.AreaMul);
+                           stats.Damage, stats.DamagePct, stats.AreaMul);
         }
         return stats.Count > 0;
+    }
+}
+
+/// <summary>
+/// 설치형(2026-11-15 가디언 — 사용자 결정 "자동 발사 스킬"): 쏘면 주인공 → 조준 자리 쪽으로 최대 <c>base.place</c>(기본 80)px 떨어진 곳에 <c>duration</c> 초 동안 서서,
+/// <c>burst_interval</c> 마다 그 자리에서 가장 가까운 적(<c>base.range</c> 안)에게 투사체를 쏜다. 켜진 동안 쿨이 흐르지 않는다(사라진 뒤 쿨).
+/// 그림은 피해 없는 작은 장판(무기 <c>effect</c> — 나타남 → 서서 쏨 반복)으로 그린다. 2026-11-18: 머리마다 장판 하나(<c>base.heads</c> — 하이드라 3)이고
+/// 머리마다 따로 노려 쏘며(<c>Hazard.Turret</c>), 쏜 방향을 보고 이펙트 <c>attack</c> 그림을 한 번 재생한다.
+/// </summary>
+internal sealed class TurretPattern : IFirePattern
+{
+    public string Id => "turret";
+    public IReadOnlyList<string> LevelKeys { get; } = ["damage", "duration", "cooldown"];
+    public IReadOnlyList<string> NullableKeys { get; } = [];
+    public string? CountKey => null;
+    public IReadOnlyList<string> AreaKeys { get; } = [];
+    public IReadOnlyList<string> DurationKeys { get; } = ["duration"];
+    public bool HoldsCooldownWhileActive => true;
+
+    public bool Fire(World world, int slotIndex, ref WeaponSlot slot, in WeaponStats stats)
+    {
+        var def = slot.Def!;
+        var origin = world.Hero.Pos;
+        var point = Targetings.FacingPoint(world, origin, 1f);
+        FirePatterns.TargetingOf(def)?.Aim(world, origin, 0, out point, out _);
+        var dir = FirePatterns.Dir(origin, point, world.Hero.Facing);
+        var place = MathF.Min(Vector2.Distance(origin, point), def.Base.TryGetValue("place", out var pl) ? pl : 80f);
+        var at = origin + dir * place;
+        var arena = world.Arena;
+        if (arena is not null && !arena.Iso.IsInsideMap(at)) at = origin;
+        slot.Pattern.Active = true;
+        slot.Pattern.Pos = at;
+        slot.Pattern.Timer = stats.Duration;
+        // 머리 수(2026-11-18 사용자 "여러 마리 못 소환하나" — base.heads, 기본 1): 둘 이상이면 조준 자리 둘레 HeadSpread px 에 고르게(맵 밖이면 가운데).
+        // 머리마다 따로 노리고 쏜다(Hazard.Turret) — 첫 발은 나타나는 동안 조금 뒤, 머리끼리 HeadStagger 씩 어긋나게
+        var heads = Math.Max(1, (int)MathF.Round(def.Base.GetValueOrDefault("heads", 1f)));
+        for (var i = 0; i < heads; i++)
+        {
+            var p = at;
+            if (heads > 1)
+            {
+                var ang = MathF.Atan2(dir.Y, dir.X) + MathF.Tau * i / heads;
+                p = at + new Vector2(MathF.Cos(ang), MathF.Sin(ang)) * HeadSpread;
+                if (arena is not null && !arena.Iso.IsInsideMap(p)) p = at;
+            }
+            var h = HeroShots.Pool(world, slotIndex, def.Effect, p, 4f, stats.Duration, 999f, 0f, 0f);
+            h.Turret = true;
+            h.BurstIn = 0.3f + i * HeadStagger;
+            h.Facing = dir;
+        }
+        return true;
+    }
+
+    /// <summary>머리 둘 이상일 때 조준 자리에서 떨어진 거리(px)·머리끼리 첫 발 어긋남(초).</summary>
+    public const float HeadSpread = 40f, HeadStagger = 0.15f;
+
+    public void Tick(World world, int slotIndex, ref WeaponSlot slot, in WeaponStats stats)
+    {
+        if (!slot.Pattern.Active) return;
+        slot.Pattern.Timer -= World.Dt;
+        if (slot.Pattern.Timer <= 0f)
+        {
+            slot.Pattern.Active = false;
+            return;
+        }
+        var range = stats.Range > 0f ? stats.Range : 360f;
+        var hazards = world.Hazards;
+        for (var i = 0; i < hazards.Count; i++)
+        {
+            var hz = hazards[i];
+            if (hz.Removed || !hz.Turret || hz.WeaponSlot != slotIndex) continue;
+            hz.BurstIn -= World.Dt;
+            if (hz.BurstIn > 0f) continue;
+            hz.BurstIn = MathF.Max(0.1f, stats.BurstInterval);
+            var from = hz.Pos;
+            if (Targetings.Create("nearest", range).Aim(world, from, 0, out var point, out _) != AimResult.Target) continue;
+            var d = FirePatterns.Dir(from, point, Vector2.UnitY);
+            var p = HeroShots.Spawn(world, slotIndex, slot.Def!, stats, from, d, stats.Speed);
+            p.Motion = MotionKind.Straight;
+            p.PierceLeft = Math.Max(1, stats.Pierce);
+            if (stats.Range > 0f) p.RangeLeft = stats.Range;
+            hz.Facing = d;
+            hz.AttackTick = world.Tick;
+        }
     }
 }

@@ -177,4 +177,66 @@ public class RewardDrawTests
             Assert.Equal(room.RewardOrder.Select(r => r.Id), RewardDraw.Permute(act.Rewards.Weights, weights, room.RewardDraws).Select(r => r.Id));
         }
     }
+
+    /// <summary>2026-11-15 "보스방은 포탈 하나로만, 보상은 고정": 보스 앞 방은 출구 하나, 보상 = <c>rewards.boss_room</c>(체력·상인 보장과 상관없이).</summary>
+    [Fact]
+    public void BossFrontRoom_OneExit_FixedReward()
+    {
+        var a = Act();
+        var act = a with { Rewards = a.Rewards with { BossRoom = DefRef<RewardDef>.To(R(TestDefs.RewardChestId)) } };
+        for (ulong seed = 0; seed < 20; seed++)
+        {
+            var plan = RunPlanner.PlanAct(act, 1, seed, Rules);
+            var front = plan.Rooms.Count - 2;
+            Assert.Single(plan.Rooms[front].ExitGates);
+            var picked = Pick(act, plan, front, State(hp: 0.1f, potions: 0));
+            Assert.Equal([TestDefs.RewardChestId], picked.Select(r => r.Id));
+        }
+    }
+
+    /// <summary>2026-11-18 육성 개편 1단계: 성소는 액트 1 의 <c>shrine_first_room</c>(3)번 방으로 가는 문부터.</summary>
+    [Fact]
+    public void Shrine_FromShrineFirstRoom()
+    {
+        var a = Act(merchants: false);
+        var act = a with { Rewards = a.Rewards with { Weights = [.. a.Rewards.Weights, new(DefRef<RewardDef>.To(R(TestDefs.RewardShrineId)), 500f)] } };
+        var rules = Rules with { Rewards = Rules.Rewards with { ShrineFirstRoom = 3 } };
+        var early = 0;
+        var later = 0;
+        for (ulong seed = 0; seed < 100; seed++)
+        {
+            var plan = RunPlanner.PlanAct(act, 1, seed, rules);
+            for (var i = 0; i < 4; i++)
+            {
+                var picks = RewardDraw.Pick(act, plan.Rooms[i], plan.Rooms[i + 1], plan.Rooms[i].ExitGates.Count, State(), rules, _ => true);
+                var shrine = picks.Count(r => r.Kind == RewardKind.Shrine);
+                if (plan.Rooms[i + 1].Number < 3) early += shrine;
+                else later += shrine;
+            }
+        }
+        Assert.Equal(0, early);
+        Assert.True(later > 100);                                                        // 가중 500 이라 거의 늘 보임
+    }
+
+    /// <summary>2026-11-22 첫 판 개념 순서(gdd 49.2): 첫 판이면 상인 문은 <c>first_run_merchant_first_room</c>(4)번 방으로 가는 문부터, 첫 판이 아니면 예전대로(3).</summary>
+    [Fact]
+    public void FirstRun_MerchantFromRoom4()
+    {
+        var a = Act();
+        var act = a with { Rewards = a.Rewards with { Weights = [.. a.Rewards.Weights.Select(w => w.Ref.Def.Kind == RewardKind.Merchant ? w with { Weight = 500f } : w)] } };
+        var rules = Rules with { Rewards = Rules.Rewards with { MerchantFirstRoom = 3, FirstRunMerchantFirstRoom = 4 } };
+        int toRoom3First = 0, toRoom3Normal = 0, toRoom4First = 0;
+        for (ulong seed = 0; seed < 100; seed++)
+        {
+            var plan = RunPlanner.PlanAct(act, 1, seed, rules);
+            RewardDef[] At(int i, bool first) =>
+                RewardDraw.Pick(act, plan.Rooms[i], plan.Rooms[i + 1], plan.Rooms[i].ExitGates.Count, State(shown: true) with { FirstRun = first }, rules, _ => true);
+            toRoom3First += At(1, true).Count(IsMerchant);                                // 2번 방 문 → 3번 방
+            toRoom3Normal += At(1, false).Count(IsMerchant);
+            toRoom4First += At(2, true).Count(IsMerchant);                                // 3번 방 문 → 4번 방
+        }
+        Assert.Equal(0, toRoom3First);
+        Assert.True(toRoom3Normal > 50);
+        Assert.True(toRoom4First > 50);
+    }
 }

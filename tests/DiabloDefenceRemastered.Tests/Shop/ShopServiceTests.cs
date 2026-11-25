@@ -198,6 +198,7 @@ public class ShopServiceTests
         var w = t.World;
         w.Hero.Gold = 2000;
         w.Hero.Potions = 1;
+        w.Hero.ManaPotions = 5;                                                          // 2026-11-15: 채우기는 마나 빈 칸도 셈 — 이 시험은 체력 칸만 보려고 마나는 늘 가득
         var shop = ShopKit.OpenReady(t);
         Assert.Equal([80, 100, 50], shop.Cards.Select(c => c.Price));                   // 물건은 들어온 틱의 물약 칸(0개 — 빈 칸 2)으로 정함
 
@@ -227,6 +228,22 @@ public class ShopServiceTests
         Assert.Equal((5, gold - 100), (w.Hero.Potions, w.Hero.Gold));
         Assert.True(shop.Cards[2].Bought);                                              // 가득 → 살 수 없음
         Assert.Equal(80 + 150 + 220 + 100 + 200 + 100, w.RunStats.GoldSpent);
+    }
+
+    /// <summary>2026-11-15 마나 물약: 페핀 채우기 = 체력·마나 빈 칸 합 × 25, 사면 둘 다 가득.</summary>
+    [Fact]
+    public void Healer_Refill_CountsAndFillsManaPotions()
+    {
+        var t = ShopKit.Room(merchantId: TestDefs.HealerId);
+        var w = t.World;
+        w.Hero.Gold = 2000;
+        w.Hero.Potions = 2;
+        w.Hero.ManaPotions = 0;
+        var shop = ShopKit.OpenReady(t);
+        t.AppTick(ShopKit.Press(CommandButtons.Choice1));                                // 물약 주머니 → 칸 3, 카드 값을 지금 칸으로 다시
+        Assert.Equal((1 + 3) * 25, shop.Cards[2].Price);                                 // 체력 빈 칸 1 + 마나 빈 칸 3
+        t.AppTick(ShopKit.Press(CommandButtons.Choice3));
+        Assert.Equal((3, 3), (w.Hero.Potions, w.Hero.ManaPotions));
     }
 
     [Fact]

@@ -19,6 +19,8 @@
   <ItemGroup>
     <PackageReference Include="MonoGame.Framework.DesktopGL" Version="3.8.6" />
     <PackageReference Include="FontStashSharp.MonoGame" Version="1.6.2" />
+    <!-- PNG 풀기를 작업 스레드에서(2026-11-23 로딩 — TextureStore.Prefetch). Texture2D.FromStream 은 풀기·GPU 올리기를 같이 해서 주 스레드에서만 부른다 -->
+    <PackageReference Include="StbImageSharp" Version="2.30.16" />
   </ItemGroup>
 
   <ItemGroup>
@@ -48,6 +50,9 @@
           Exclude="$(DdrAssetDir)\README.md;$(DdrAssetDir)\d1\.cache\**;$(DdrAssetDir)\d1\import.log"
           Link="Assets\%(RecursiveDir)%(Filename)%(Extension)"
           CopyToOutputDirectory="PreserveNewest" />
+    <!-- 직접 만든 자원(원작 아님 — 저장소에 올림, 2026-11-19): OwnAssets\ → 출력 Assets\own\. 소리는 tools\make-own-sounds.ps1 이 합성 -->
+    <None Include="OwnAssets\**\*" Exclude="OwnAssets\remaster\**" Link="Assets\own\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="OwnAssets\remaster\**\*" Link="Assets\remaster\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Data\**\*.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(DdrImportTableDir)\*.json" Link="ImportTable\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

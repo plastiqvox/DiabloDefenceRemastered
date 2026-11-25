@@ -22,7 +22,7 @@ public sealed record SpriteMeta
 
     public int Format { get; init; }
     /// <summary>
-    /// 그림 배율(v0.8 — 그림 픽셀 / 월드 px, 1 또는 2, 기본 1). <c>cell</c>·<c>rects</c>·<c>ox,oy</c>·페이지는 모두 <b>그림 픽셀</b>이고 그리는 쪽이 이 값으로 나눈다.
+    /// 그림 배율(그림 픽셀 / 월드 px, 1·2·4, 기본 1). <c>cell</c>·<c>rects</c>·<c>ox,oy</c>·페이지는 모두 <b>그림 픽셀</b>이고 그리는 쪽이 이 값으로 나눈다.
     /// 정의의 <c>frame</c>·<c>origin</c> 과 견줄 때(13.5-7)도 칸을 이 값으로 나눈다.
     /// </summary>
     public int Scale { get; init; } = 1;
@@ -33,6 +33,27 @@ public sealed record SpriteMeta
 
     public static SpriteMeta Read(string path) => AssetJson.Read<SpriteMeta>(path);
     public static SpriteMeta Parse(string json) => AssetJson.Deserialize<SpriteMeta>(json);
+
+    /// <summary>
+    /// 페이지를 <paramref name="factor"/> 로 줄여 읽을 때의 메타(2026-11-23 — FHD 는 4배 그림을 2배로 읽어 메모리·로딩을 줄임): 배율·칸·페이지·사각형·발 자리를 모두 나눈다.
+    /// 나누어떨어지지 않으면 예외(리마스터 팩은 모두 4의 배수로 늘린 좌표).
+    /// </summary>
+    public SpriteMeta Downscale(int factor)
+    {
+        if (factor == 1) return this;
+        if (factor < 1 || Scale % factor != 0) throw new ArgumentOutOfRangeException(nameof(factor), factor, $"배율 {Scale} 를 나눌 수 없다");
+        int D(int v) => v % factor == 0 ? v / factor : throw new InvalidDataException($"그림 좌표 {v} 가 {factor} 로 나누어떨어지지 않는다");
+        return this with
+        {
+            Scale = Scale / factor,
+            Pages = Pages.Select(p => new Int2(D(p.X), D(p.Y))).ToList(),
+            Actions = Actions.ToDictionary(a => a.Key, a => a.Value with
+            {
+                Cell = new Int2(D(a.Value.Cell.X), D(a.Value.Cell.Y)),
+                Rects = a.Value.Rects.Select(r => new SpriteRect(r.Page, D(r.X), D(r.Y), D(r.W), D(r.H), D(r.Ox), D(r.Oy))).ToList(),
+            }),
+        };
+    }
 
     /// <summary>정의의 <c>action</c> 으로 동작을 찾는다. 이름이 없으면(마법) 동작이 하나일 때만 그것.</summary>
     public bool TryGetAction(string? name, out SpriteMetaAction action)
@@ -51,14 +72,14 @@ public sealed record SpriteMeta
     }
 
     /// <summary>
-    /// 검사(10.1 Assets): 형식 판, 그림 배율 <c>scale</c> ∈ {1, 2}(v0.8), 페이지 크기(1..4096), 동작마다 칸·방향·프레임 &gt; 0, 사각형 수 = 방향 × 프레임,
+    /// 검사(10.1 Assets): 형식 판, 그림 배율 <c>scale</c> ∈ {1, 2, 4}, 페이지 크기(1..4096), 동작마다 칸·방향·프레임 &gt; 0, 사각형 수 = 방향 × 프레임,
     /// 없는 페이지 번호, 사각형이 페이지 밖, 잘라 낸 사각형이 칸 밖(ox,oy 포함). 문제가 없으면 빈 목록.
     /// </summary>
     public IReadOnlyList<string> Validate()
     {
         var errors = new List<string>();
         if (Format != CurrentFormat) errors.Add($"메타 형식 {Format} ≠ {CurrentFormat}");
-        if (!AssetScale.IsSupported(Scale)) errors.Add($"그림 배율 scale {Scale} 는 1 또는 {UpscaleTable.SupportedOutputScale}");
+        if (!AssetScale.IsSupported(Scale)) errors.Add($"그림 배율 scale {Scale} 는 1·2·4 중 하나여야 한다");
         if (Pages.Count == 0) errors.Add("페이지가 없다");
         for (var p = 0; p < Pages.Count; p++)
             if (Pages[p].X is <= 0 or > 4096 || Pages[p].Y is <= 0 or > 4096)

@@ -67,4 +67,17 @@ public class DamageMathTests
         Assert.Equal(1.8f + 0.10f * 5f, DamageMath.TimeHpMul(s, 5f), 5);
         Assert.Equal(1.3f + 0.04f * 5f, DamageMath.TimeDmgMul(s, 5f), 5);
     }
+
+    /// <summary>방 순번 성장(2026-11-15 "방 순번 + 액트 배율"): 액트 배율 × (1 + 방마다 × 자리), 자리 음수는 0.</summary>
+    [Fact]
+    public void RoomMultiplier_ActBaseTimesRoomStep()
+    {
+        var s = new StageScaling { Hp = [2f, 0.08f], Damage = [1.5f, 0.03f], RoomHp = 0.15f, RoomDamage = 0.07f };
+        Assert.True(s.ByRoom);
+        Assert.Equal(2f, DamageMath.RoomMul(s.Hp, s.RoomHp, 0), 5);
+        Assert.Equal(2f * (1f + 0.15f * 8f), DamageMath.RoomMul(s.Hp, s.RoomHp, 8), 5);
+        Assert.Equal(1.5f * (1f + 0.07f * 3f), DamageMath.RoomMul(s.Damage, s.RoomDamage, 3), 5);
+        Assert.Equal(2f, DamageMath.RoomMul(s.Hp, s.RoomHp, -2), 5);
+        Assert.False(new StageScaling().ByRoom);
+    }
 }

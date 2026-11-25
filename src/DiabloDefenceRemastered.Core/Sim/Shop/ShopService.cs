@@ -147,10 +147,10 @@ public sealed class ShopService(World world) : IShop
         {
             case PotionUpgrade.Slots: hero.PotionSlotsLevel++; break;
             case PotionUpgrade.Speed: hero.PotionSpeedLevel++; break;
-            default: hero.Potions = HeroPotions.Capacity(world); break;
+            default: hero.Potions = hero.ManaPotions = HeroPotions.Capacity(world); break;   // 채우기 = 체력·마나 물약 칸 가득(2026-11-15)
         }
         if (Merchant is not { } m || world.Defs.Rules.Hero?.Potions is not { } rules) return;
-        var state = new ShopPotions(hero.Potions, hero.PotionSlotsLevel, hero.PotionSpeedLevel);
+        var state = new ShopPotions(hero.Potions, hero.PotionSlotsLevel, hero.PotionSpeedLevel, hero.ManaPotions);
         for (var i = 0; i < shop.Cards.Count && i < m.Upgrades.Count; i++) shop.Cards[i] = ShopStock.PotionCard(m.Upgrades[i], rules, state);
     }
 

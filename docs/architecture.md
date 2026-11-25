@@ -395,7 +395,7 @@ dotnet run --project tools/DiabloAssetImporter -- audit [--out <Assets 폴더>] 
     "realesrgan-x4plus": { "scale": 4,                                   // 모델 배율(실행 파일 -s 값)
       "files": { "realesrgan-ncnn-vulkan.exe": "<sha256>", "vcomp140.dll": "<sha256>",      // --upscale-bin 폴더 기준 상대 경로 → SHA-256.
                  "models/realesrgan-x4plus.param": "<sha256>", "models/realesrgan-x4plus.bin": "<sha256>" } } },   // 값은 WP0 이 공식 릴리스 파일로 채움
-  "output_scale": 2,                                                     // 모델 결과(4배)를 이 배율로 줄여 씀(첫 값 — 기획 열린 질문 41). v0.8.1: 첫 판의 표 읽기는 2 만 받는다(다른 값은 표 오류 — 4 로 가려면 WP1g 계약 변경, 7.1 s)
+  "output_scale": 2,                                                     // 이 가져오기 도구는 모델 결과(4배)를 2배로 줄여 쓴다. 런타임의 별도 4배 마스터 지원은 7.1.
   "apply": { "maps": true, "monsters_min_width": 160 },                  // 첫 값: 맵 그림(바닥 조각·벽 기둥·아치 덧그림) + 칸 폭 160 이상 몬스터. 주인공·마법·아이콘·exe PNG 는 안 함(기획 19.6)
   "include": [], "exclude": [] }                                         // 몬스터 표 항목 out 이름 또는 "tileset:<id>" 로 더하고 뺌(exclude 가 이김)
 ```
@@ -534,7 +534,7 @@ Assets/
 - **manifest `upscale`**(Core `AssetManifest.Upscale` = `ManifestUpscale`, v0.8): `{ "status": "off|done|fallback", "model": "realesrgan-x4plus", "tool": "realesrgan-ncnn-vulkan v0.2.5.0", "files": { "<상대 경로>": "<sha256>", … }, "output_scale": 2, "gpu": "default|<n>", "reason": "…" }`.
   확대한 파일의 줄에 `"scale": 2`. 픽셀이 같다는 것은 요구하지 않는다(위 "결정론" 예외 — 파일 크기·해시는 그 PC 의 섞임·깨짐을 보는 시작 검사·`verify` 용이고 PC 사이에 견주는 값이 아니다).
   `gpu` 는 이번 옵션 값이 아니라 **만든 때의 값**이다(v0.8.1 — 중간 캐시가 판마다 기록한 `gpu`. 캐시 적중이면 이번 실행은 GPU 를 돌리지 않았으므로). 판마다 다르면 `"mixed"`. 첫 판은 `default` 또는 번호 문자열.
-- **출력 모양**(형식 판 `AssetFormat.Version` 2 → 3, v0.8): 그림 메타(6.3 `SpriteMeta`, 형식 3)에 `scale`(그림 픽셀 / 월드 px — 1 또는 2, 기본 1). 메타의 `cell`·`rects`·`ox,oy` 는 모두 **그림 픽셀**이고 그리는 쪽이 `scale` 로 나눈다.
+- **출력 모양**(형식 판 `AssetFormat.Version` 2 → 3, v0.8): 그림 메타(6.3 `SpriteMeta`, 형식 3)에 `scale`(그림 픽셀 / 월드 px — 런타임 1·2·4 지원, 이 가져오기 도구는 1·2 출력, 기본 1). 메타의 `cell`·`rects`·`ox,oy` 는 모두 **그림 픽셀**이고 그리는 쪽이 `scale` 로 나눈다.
   프레임 수·방향·동작은 배율과 무관 — 정의와의 대조(13.5-7)는 칸 크기를 `scale` 로 나눠 본다. 게임 정의(`sprite_set`·`map`·`tileset`)는 확대를 모른다.
   `arena.json` 에 `scale`(형식 2 — 바닥 조각 `512 × scale` 그림 픽셀, `pos` 는 월드 px 그대로), 기둥 아틀라스 메타도 `scale`. 형식 판이 올라가므로 옛 자원은 시작 검사 ① 이 "자원 형식이 낡았다" 로 막는다.
 - **시험**(10.1 `Pipeline`, 자원 없이 — 기획 19.6 "가짜 확대 프로그램"). v0.8.1 에 두 겹으로 나눴다:
@@ -1463,6 +1463,23 @@ public interface ITargeting   // nearest / random_in_radius / facing / densest /
   **고른 직업의 그림 묶음**(`World.HeroClass.Sprites`)에서 재생(재생 중이면 그대로, 움직이면 바로 걷기). 그림은 보여 주기만 한다 — 발동 시각·피해는 쿨다운이 정하고 클립 길이·이벤트 프레임은 규칙에 쓰지 않는다(직업마다 시전 길이가 달라도 결과가 같다, 기획 4.5).
   애니메이션은 주인공 상태라 렌더가 그냥 읽는다. 발동 한 번에 신호 `WeaponFired` 하나(7.9, 여러 발이어도 하나).
 - 진화 무기의 추가 효과(`on_hit`/`on_explode`/`on_crit`)는 `PartKind.WeaponEffect` 부품 목록이다(6.8). 투사체·장판이 그 순간에 목록 순서대로 부른다.
+- (2026-11-15, 기획 5.0) **키 주문·마나·대상 고정**:
+  - `WeaponsSystem.Tick` 이 먼저 `TargetLockSystem.Tick`(대상 고정 — `Hero.TargetId`)을 부른다. 단계 하나에 시스템 하나 규칙이라 따로 단계를 두지 않고 `Weapons` 안에서 돈다.
+    지금 대상이 조준 가능하고 `rules.hero.target_range` 안이면 그대로, 아니면 가장 가까운 적. 명령 `CommandButtons.TargetNext`(키 `E`)면 거리순 다음.
+  - 마나 회복(`RegenMana`): `Hero.ManaIdle` 이 `mana_delay` 를 넘으면 초당 `mana_regen`. 마나를 쓰면(주문·마나 실드) `ManaIdle = 0`. `Hero.ManaReady` 가 처음 한 번만 가득 채운다(`HeroStats.Recompute`).
+  - `WeaponDef.Active` 칸은 `CastActive` 로 간다: 쿨을 줄이고, 그 칸의 `CommandButtons.Spell1..4`(칸 중 키 주문만 센 순번 — `WeaponsSystem.SpellIndex`)가 눌렸고 `CanCast`(쿨 끝·마나 ≥ `mana_cost`)면 쏜다.
+    `CommandButtons` 는 비트 16개를 넘어 `uint` 다(`Spell1..4` = 12..15, `TargetNext` = 16).
+  - 조준 `locked` = `Hero.TargetId`(조준 불가면 `nearest`). 패턴 `turret` = `WeaponPatternState.Pos` 에 포탑(그림은 피해 0 장판이 이펙트를 들고 감)을 두고 `base.burst_interval` 마다 가까운 적에게 투사체.
+  - 마나 실드는 `DamageResolveSystem.ToHero` 에서 피해의 `min(0.8, mana_shield)` 를 남은 마나로 대신 받는다(내림, 마나보다 많이 받지 않음).
+  - 자동 조작(`AutoplayPolicy.SpellButtons`)은 대상이 있으면 쓸 수 있는 키 주문 키를 모두 누른다 — 밸런스 측정이 키 주문을 쓰게.
+  - (시전) `WeaponDef.CastTime` 이 있으면 누른 틱에 마나·쿨을 내고 `Hero.SpellCast`·`SpellCastTotal`·`SpellCastSlot` 을 채운 뒤, 남은 시간이 0 이 되는 틱에 `Release`(패턴 `Fire`, 못 쏘면 마나·쿨 반환).
+    `HeroControlSystem` 은 시전 중이면 이동을 무시하고 대상 쪽을 보며 시전 클립을 시전 시간에 맞춰 빠르게(늘이지는 않음) 돈다. `HeroBlink` 가 시작할 때 `WeaponsSystem.CancelCast`.
+    렌더는 `CastGlow`(원소 색·진행·시전 시간 비례 크기)로 몸 덧칠·둘레 빛·점 빛.
+  - (칸 두 줄 — 2026-11-15) 무기 그릇 8(`WeaponSlots.SlotCount`, `ActiveSlots` 4). 줄은 세어서 정한다: 액티브 줄 = `Active` 무기(칸 수 `WeaponSlotsOpen`, 상한 4, 그릇 순서 = 키 Q W E R),
+    패시브 줄 = 자동 무기 + 패시브(칸 수 `PassiveSlotsOpen`). `Build.FirstEmptyWeapon(hero, def)` 는 키 주문을 마지막 키 주문 뒤 빈자리에 넣어 키가 밀리지 않게 한다.
+    줄이 꽉 차도 후보에 새 카드를 넣고, `IProgression.ReplaceOptions(card)` 가 버릴 후보를, `ChooseReward(index, ReplaceTarget?)` 가 그 칸을 비우고(시전 끊기·그 칸의 투사체·장판 지우기) 받는다 —
+    무기끼리는 버린 자리에 넣어 키 자리를 지킨다. 교체 칸이 없으면 `Build.DefaultReplace`(그 줄에서 레벨이 가장 낮은 칸). 레벨업 창(`LevelUpOverlay`)은 보상 창에서 교체 단계로 바뀐다.
+  - 입력(앱): 방향키 이동, Q W E R = `InputFrame.SpellsHeld`(누르고 있는 동안 → `CommandButtons.Spell1..4`), A 체력·S 마나·D 회복 물약, F 대상 바꾸기, Space 순간이동, 숫자 1~4 = 창 고르기(사용자 결정 "ASD 로 포션 단축키, 텔포는 스페이스").
 
 ### 5.4 투사체
 
@@ -3371,12 +3388,12 @@ public int BlinkDeniedTick = int.MinValue / 2;   // 마지막 "못 함" 틱(HUD 
   2. 그것을 선형 샘플링으로 창 안 레터박스 사각형(비율 16:9 유지, 남는 곳 검정)에 줄여 그린다.
   → 정수 배율에서는 그대로 날카롭고, 비정수 배율에서도 번짐이 1px 테두리 정도로 줄어든다(sharp bilinear).
   (2026-11-13) 실행 파일은 `app.manifest` 로 화면 배율을 직접 다룬다(per-monitor v2). 없으면 Windows 가 창을 배율만큼 다시 흐리게 늘려 위 단계가 소용없었다(150% 에서 1280×720 → 1920×1080).
-  보통 실행의 기본 창 = 1280×720 × 시스템 배율, 화면 90% 안(`WindowControl.DefaultWindow`). 개발 옵션 실행은 1280×720 그대로.
+  보통 실행의 기본 창 = FHD 1920×1080(2026-11-23 — 모니터가 작으면 화면 90% 안, `WindowControl.DefaultWindow`). 설정 창 "해상도" 로 1280×720~3840×2160(모니터에 들어가는 16:9)을 고르면 바로 적용되고 저장(`settings.resolution`)한다. 개발 옵션 실행은 1280×720 그대로.
 - **그림 배율 s**(v0.8, 사용자 결정 U — 1.4 "AI 확대"): 시작 검사가 manifest `upscale.status` 가 `done` 이면 s = manifest `upscale.output_scale`, 아니면 1 로 정한다(로그 `ASSETS … art_scale=`).
-  v0.8.1: 첫 판은 `output_scale` 이 늘 2 다(표 읽기가 2 만 받음 — 1.4). 시작 검사는 메타·`arena.json` 의 `scale` 이 **{1, s} 안이고 s 를 나누는지**(그리는 배율 s ÷ `scale` 이 정수인지) 본다 — 어기면 시작 검사 ① 과 같은 "자원 형식이 낡았다" 안내. 4배 판(s = 4)은 계약 변경(WP1g — 13.20 열린 질문 2). `WorldRT` 는 **(960·s)×(540·s)**(s = 2 면 1920×1080)이고
-  월드 → 타깃 변환에 배율 s 를 곱한다. 카메라·`World.ViewRect`·생성 띠는 그대로 960×540 월드 px 이다 — **시뮬레이션은 s 를 모른다**(같은 씨앗이면 s 와 상관없이 `--log-hash` 가 같다, 10.2).
-  그림마다 그리는 배율 = s ÷ 메타 `scale`: 확대한 그림(scale 2)은 1:1, 원본 그림(scale 1)은 2배 점 확대. 둘 다 정수라 월드 그리기는 모두 `PointClamp` 하나로 된다. 카메라·개체 위치는 **타깃 픽셀**(= 1/s 월드 px — s = 2 면 월드 반 픽셀)로 내린다(그림 떨림 방지 규칙을 2배 화면 기준으로, 기획 19.6).
-  빛 지도·안개 타깃(7.7·7.10)은 월드 px 해상도 그대로 두고 곱하기 그리기에서 선형으로 s 배 늘린다(부드러운 값이라 해상도를 올릴 까닭이 없다). 위 1·2 단계의 960·540 을 960·s·540·s 로 읽는다(창 1920×1080 이면 k = 1).
+  (2026-11-22 FHD·QHD·4K 지원) 런타임 메타·`arena.json`·manifest는 **1·2·4배**를 지원한다. manifest의 s는 에셋 묶음의 최대 배율이며, 개별 파일의 배율은 s를 나누어야 한다. 4배 마스터와 기존 1·2배 그림을 함께 쓸 수 있다. 가져오기 도구의 `Table/upscale.json`과 Real-ESRGAN 파이프라인은 계속 2배 출력이다. 4배 마스터는 별도 제작한다.
+  렌더 배율 r은 `ArtScale.ForDisplay`가 창 안 16:9 화면을 덮는 1·2·4 중 가장 작은 값으로 고르되, 에셋 최대 배율 s를 넘지 않는다. 4배 묶음이면 **FHD 1920×1080 → r=2, QHD 2560×1440 → r=4, 4K 3840×2160 → r=4**다. QHD는 3840×2160에서 창 크기로 줄인다. 원본·2배 묶음은 가진 배율을 유지해 불필요한 타깃 메모리를 쓰지 않는다.
+  `WorldRT`는 **(960·r)×(540·r)**이고 월드 → 타깃 변환에 r을 곱한다. 카메라·`World.ViewRect`·생성 띠는 그대로 960×540 월드 px이다 — **시뮬레이션은 해상도·그림 배율을 모른다**. 그림 좌표를 메타 `scale`로 나눈 뒤 r로 그리므로 4배 그림도 FHD에서 같은 몸집·발 위치를 유지한다. 카메라·개체 위치는 타깃 픽셀(1/r 월드 px)로 내린다. 월드 샘플링은 `PointClamp`, 최종 창 맞추기는 `LinearClamp`다. `RENDER present=… world=… asset_scale=… render_scale=…` 로그로 실제 선택을 확인한다.
+  빛 지도·안개 타깃은 7.7·7.10의 정책을 따른다. 셰이더 빛 지도는 `WorldRT` 해상도이고, 낮은 해상도 타깃을 합성할 때는 렌더 배율 r을 기준으로 맞춘다. 위 1·2 단계의 960·540은 960·r·540·r로 읽는다(FHD에서 r=2면 k=1).
   9~10층(월드 UI·HUD)은 지금처럼 `PresentRT` 해상도다. 첫 값 "4배 결과를 2배로 줄여 1920×1080" 은 기획 열린 질문 41 이다(화면 배율·성능 — R38). 텍스처는 확대한 그림만큼 4배(큰 방 바닥 약 14MB → 약 58MB, 기획 19.6) — WP5 가 `vram_mb` 로 다시 잰다(R7·R38).
   v0.8.1: 이 어림은 맵 하나 값이다. 액트 단위로 읽는 맵 그림(7.5)에는 `mirror: true` 인 맵의 **거울판 그림 `<art>@m` 이 원판만큼 더해지므로**(거울판 맵마다 ×2) 액트의 맵 그림 합은 (풀의 맵 수 + 거울판 수) × 맵 하나 값으로 본다.
 - 최종 결과는 `PresentRT` 에 모은다(월드 + UI). 백버퍼에는 그것을 한 번 늘여 복사한다. 캡처는 `PresentRT` 를 저장한다.
@@ -3512,7 +3529,7 @@ v0.2 의 `ObstacleBaker`(맵 질감으로 장애물 몸체·옆면·그림자를
   문 봉인 창살도 벽처럼 늘 불투명이고, 적이 드나들 때만 `WallFade.Alpha` 로 흐리다(`GateGrates.EnemyPassing` — 그대로). 주인공 가림 판정(`WallFade.Fades`, 맵 `wall_fade`)은 이제 그리기에 쓰지 않는다.
 - **빛**: 바닥·벽도 유닛과 같이 빛 지도(7.7)가 곱해진다. 원작의 거리별 어두움(16단계 빛 표)은 쓰지 않는다(기획 10.2).
 - **맵 밖**: 마름모 바깥은 그리지 않는다(검정). 빛 지도의 어둠이 원작처럼 바깥을 덮는다. v0.5: 안 가 본 칸도 안개로 검정이 된다(7.10).
-- **미니맵**: 가져오기가 구운 `minimap.png`(외곽 상자 1/16 — 스테이지 1 은 160×88, 바닥 밝게·막힌 칸 어둡게)를 HUD 가 가 본 칸만 보이게 가려 그린다(8.2, 기획 12.1). 구운 그림은 바뀌지 않는다.
+- **미니맵**: 가져오기가 구운 `minimap.png`(외곽 상자 1/16 — 스테이지 1 은 160×88, 바닥 밝게·막힌 칸 어둡게)를 HUD 가 가 본 칸만 보이게 가려 그린다(8.2, 기획 12.1). 구운 그림은 바뀌지 않는다. (2026-11-18 기획 40.7: 게임이 `MinimapTerrain`(Core, 배치 격자 → 픽셀 종류)·`MinimapStyle`(색·굵기·해상도 1/8)로 지형을 직접 그리고 구운 `minimap.png` 는 읽지 않는다 — 가져오기는 아직 굽는다)
 - **낡은 그림**: 그릴 때 `arena.json` 의 `layout_hash` 를 Core 가 같은 배치로 계산한 값과 비교한다. 다르면 시작 검사(1.4 끝)가 이미 막았어야 하므로, 여기서 다르면 예외(버그).
 - **`--preview tiles`**: 맵마다 외곽 상자를 줄여 그린 화면 + 하위 칸 성질 겹침(걷기·투사체·시야 막힘을 세 색으로 겹침 — 8글자, 6.11) + 입구·기준점·충돌 도형. 안개는 그리지 않는다. 가져온 그림과 충돌(성질 표)이 맞는지 사람이 본다.
 - **하지 않는 것(MVP, 기획 10.2)**: 맵 장식 물체(`objects\`), 문 열림·닫힘, 색 순환(L3·L4), 원작 자동 지도, 원작 빛 표.
@@ -3931,6 +3948,7 @@ public interface ISaveService
 | `--log-ticks <csv>` | 틱 시간 기록(10.3) |
 | `--log-hash <csv>` | 스테이지 틱 60마다 `act, room, stage_tick, room_hash, run_hash`(3.4 `StateHasher.Room`·`Run` — v0.7.1: 방마다 스테이지 틱이 0 부터라 `act`·`room` 이 있어야 행이 겹치지 않고, 앱 틱은 `--time-scale` 비교를 흐리므로 넣지 않음) |
 | `--save-dir <폴더>` | 8.3 |
+| `--meta none\|half\|max` | (2026-11-15 영구 성장 밸런스 측정) 영구 해금 단계를 저장 대신 묶음으로 — half = 해금마다 최대의 절반(올림). 개발 옵션 실행. `tools/balance-sweep.sh` 가 씀 |
 
 - **사용자 데이터 보호**(brief 7절): 개발 옵션(`--autoplay`·`--stage`·`--room`·`--map`·`--capture*`·`--preview`·`--validate-data`·`--stress`·`--reveal`·`--god`·`--level`·`--weapons`·`--passives`·`--hero` 중 하나라도 — v0.5.1 에 다섯, v0.6 에 `--hero`, v0.7 에 `--room`·`--map` 을 더함)이 있고 `--save-dir` 가 없으면
   저장 파일을 **읽지도 쓰지도 않고** 기본값으로 시작한다(창 모드, 기록 없음). `--window` 는 저장된 전체 화면 설정보다 늘 우선한다. 같은 조건이면 소리도 기본 무음이다.
@@ -6201,7 +6219,7 @@ A 의 처음 판은 통합 검증에서 13.5-4 를 어겼다(Γ [12,12] 가 앞 
 | 보석 빛 | 경험치 보석 가산 빛(7층 — 어둠 곱하기 뒤): 지름 = 마름모 크기 × 3.2, 밝기 0.8. 원작 돌이면 그 0.6배(지름은 √0.6). 돌 그림 위에 **같은 그림을 등급 색으로 가산 한 겹**(`WorldRenderer.GemLift` 1.0) | 단계 1 코드에는 기획 11.1 의 "가산 빛"이 없었다(마름모만). 어두운 회색 돌에 색을 곱하면 붉은 돌이 거의 검게 보여(미리보기) 회색조 변종 대신 가산으로 밝힘 — 그림 정의·가져오기를 바꾸지 않는 길 |
 | 상인 그림 묶음 | `MerchantDef.Sprite` 가 그림 **묶음**이라 `set_towner_smith·witch·healer`(서기 클립 하나)를 `sprites/objects.json` 에. `frame_time` 은 적지 않고 그리는 쪽 `WorldRenderer.MerchantFrameTime` 0.15s | 원작 상인 애니 간격을 원본으로 확인하지 못해 13.5-16 출처 주석을 달 수 없다(`SourceCommentTests`) |
 | 주인공 겉모습 | 직업 `sprites` 는 `set_sorcerer`(slt) 그대로 — 시뮬레이션(시전 프레임·걷기 재생)·소리(`hero.<직업>`)가 본다. 그리기만 `HeroLookArt.Pick`(키 → `looks`, 못 그리면 `look`, 그것도 못 그리면 직업 묶음). `ln` 의 죽기는 기존 `sln_die`(slt 페이지, 같은 원본 slndt) | 아홉 벌의 동작 시간이 같음을 시험(`Art/HeroLookArtTests`)이 지켜 그림만 바뀐다. 시작 겉모습은 `ln`(맨손 — 단계 1 의 지팡이 든 slt 대신) |
-| 액트 미리 읽기(7.5) | `ActPreload` 가 겉모습 아홉 벌 전부와 **상인 묶음 셋**을 미리 읽는다. 액트 1 `vram_mb` 318.9(`--room 1:3`, art_scale 1) | 상인에게 산 장비로 방 안에서 겉모습이 바뀌고(방 이동 때 읽지 않는 규칙), 상인 묶음이 빠져 개발 실행이 문 단계에서 `TryGetSprite` 예외로 멈췄다(캡처 중 발견 — 시험 `ActPreload_RealData_AllLooksMerchantsAndFloorArt`) |
+| 액트 미리 읽기(7.5) | `ActPreload` 가 겉모습 아홉 벌 전부와 **상인 묶음 셋**을 미리 읽는다. 액트 1 `vram_mb` 318.9(`--room 1:3`, art_scale 1). (2026-11-23 4배 리마스터 — 액트 하나 4.1GB·로딩이 길어짐) 게임은 겉모습을 지금 벌·대신 벌만 읽고 바뀐 벌은 그때(`ArtServices.EnsureSet` — 상점은 시간이 멈춤), 시작은 판 밖 그림만(`ActPreload.MenuSprites`), 렌더 배율보다 큰 그림은 줄여 읽는다(`TextureStore.LoadScale` — FHD 는 2배). 읽기는 로딩 화면(`LoadingScene`)이 나눠 하고 PNG 풀기는 작업 스레드(`TextureStore.Prefetch`). 성당 FHD 875MB·3.1s, QHD 2.9GB | 상인에게 산 장비로 방 안에서 겉모습이 바뀌고(방 이동 때 읽지 않는 규칙), 상인 묶음이 빠져 개발 실행이 문 단계에서 `TryGetSprite` 예외로 멈췄다(캡처 중 발견 — 시험 `ActPreload_RealData_AllLooksMerchantsAndFloorArt`) |
 | 문 위 아이콘(7.11) | `RewardIcons.Door` — 상인 문 = 상인 그림 첫 프레임, 그 밖 = `RewardDef.Icon`, 48px 칸에 **비율대로** 맞춤(단계 1 은 48×48 로 늘림). 원작 그림이 없으면 방 안 물체 `draw`(회복 문은 물약 칸 획득물 `draw`) 마지막 프레임 | 원작 그림 크기가 제각각(물약 13×14, 상인 38×65) |
 | 상인이 서는 자리(기획 11.7) | `Room.Shop != null` ∧ 보상·문 단계면 `Room.RewardSpot` 에 4층 정렬 항목(`DrawKind.Merchant`)으로 서기 반복, 충돌 없음. 그림이 없으면 일반 모양(겉옷 + 머리) | — |
 | 문 봉인 창살(V13) 그림 출처 | 가져오기는 문 틈에 창살을 굽지 않으므로(문 틈 = 열린 바닥 13) **같은 액트 맵 풀에서 그 조각을 쓴 맵**(대성당 D 창살 방·그 거울판·큰 방)의 맵 그림에서 그 메가의 하위 칸 기둥을 빌린다(`GateGrates.FindSource`·`GateGrateArt`). `layout_hash` 가 다르면 그 맵은 건너뜀, 못 찾으면 단계 1 코드 봉인 | 가져오기 도구 코드·자원 형식을 바꾸지 않는 길(이 묶음은 표 한 줄만). 액트 풀에 창살 맵이 없어지면 코드 봉인으로 돌아간다 — 그때는 가져오기에 창살 조각을 따로 굽는 줄을 더한다(WP0) |
@@ -6583,6 +6601,25 @@ WP1g(11.1 — 계약 갱신 v0.9·v0.9.1 + 단계 1 이 쌓은 요청, 형과 �
 - WP0: 가져오기 표 넷의 실제 줄(원본 이름·사각형·프레임 확인)과 도구 출력·`OutputNames`, 상인 대사 `sounds.json`, 주인공 아홉 벌 `hero.json` 줄. `IncludeSourceRevisionInInformationalVersion` 거짓이 들어갔다.
 - WP7: `run.json` Format 2(옛 판 1 은 불일치로 버림 — 이미 대조가 함), `ROOM` 새 열(`hp_in`·`kills`·`gold`·`gold_spent`·`shop`·`potions`·`drunk`), `StateHasher` 에 장비·지갑·물약 칸·`Heal`, `IDevHooks` 구현·`AppServices.Content`·`AssetProblems`·`AssetRoot` 채우기, `IAudioServices.Dispose` 를 계약으로 부르기.
 - WP8: `PotionDrink`(지금 `ui.potion_drink`)·`PotionDenied`·`HealOnEnter`·`ShopOpen`(인사 대사)·`ShopBuy`·`ShopDenied`·`ChestDrop` 연결 키, `PlayReward` 본문(선택), `AppServices.AssetRoot` 로 자원 위치.
+
+### 13.25 2026-11-18 — 육성 개편 1단계(기획 39절) 받기
+
+`docs/reviews/progression-review.md` 7절 1단계를 코드로 옮기며 바뀐 계약만 적는다(규칙·값은 기획 39절).
+
+| 무엇 | 계약 변경 |
+|---|---|
+| 강화 창 | `OfferSource.Upgrade`, `rules.rooms.upgrade_reward`(`RoomRulesDef.UpgradeReward` — `weapon_cards`·새 가중 0, `DataRules` 가 검사). 있으면 정예 상자 획득물(`kind: chest`)은 `ProgressionService.QueueChest` → 보상 대기에 강화 창 n 개, 보물 상자 책은 무작위 칸을 뽑지 않고(`Pickup.RewardChosen` −1) 강화 창 `weapon_levels` 개. 진화할 것이 있으면 진화 1회만 예전 상자 대기(`PendingChests`·`OpenChest`)·나머지는 강화 창, 규칙이 없으면 예전 상자 대기 그대로. 올릴 것이 없는 강화 창 = `단련` + 알림(`ProgressionService.TemperBanner`) |
+| 문 위 카드 미리 보기 | `CardPreview`, `RoomExit.Preview`(끝 인자), `IProgression.PreviewCard(reward, next)`(기본 null — 카드 난수 `LevelUp`, 다음 방 서클 상한), `RunState.NextPreview`, `RoomState.Preview`, `PendingReward.Preview` — 첫 카드 묶음에 반드시 |
+| 보스 보상 단계 | 판의 마지막 보스 방도 보스 처치 → 무너짐 → `rules.rooms.boss_heal` → 보상 단계, 보상 단계가 끝나는 틱에 `BeginVictory`(문 단계 없음). 마지막 일격과 주인공 죽음이 같은 틱이면 바로 승리(3.5) |
+| 성소 | 데이터만(코드는 v0.8 그대로). `RewardRulesDef.ShrineFirstRoom`(선택, 0 = 처음부터) — `RewardDraw` 거르기 |
+| 파편 | `StageRewardsDef.RoomShards`(`RoomShardsDef` — base·per_room 필수, 보상 단계에 들어갈 때 `RunStats.Shards` +) · `ClearShards`/`ClearShardsFor(n)`. `DataRules`: 음수 금지(`room_shards`·`clear_shards`·`shrine_first_room`) |
+| 첫 클리어 | `SaveData` 판 2 — `act_clears`(액트 ID → 이긴 판 수, 판 1 파일은 빈 표로 읽음). `SaveBook.ActClears`·`RecordRunEnd(shards, clearedActId)` → `RunEndSaved(ClearNth, ClearShards, Saved)`(판 파편·클리어 수·덩이를 한 번에 씀), 게임 `ISaveService.RecordRunEnd`(기본 구현 = 파편만). 결과 화면에서 한 번, 이긴 판이면 로그 `CLEAR act=… nth=… shards=…` |
+| 패시브 후보 | `PassiveDef.Offer`(JSON `offer`, 기본 참) — 거짓이면 마법서 새 패시브 후보에서 빠짐 |
+| 재추첨 | `LevelUpOffer.Rerollable`(끝 인자, 기본 참) — 강화 창 후보 수 ≤ 카드 수면 거짓, `RerollReward` 는 횟수를 쓰지 않음 |
+| 불변식 | `InvariantReport.StuckFloor` 2 — 끼임 기준 = max(2마리, 살아 있는 적 2%) |
+| 로그 | `ROOM` 끝에 `windows=`(`IProgression.WindowsClosed` — 방 수명, 기본 0)·`skill_sum=`·`skill_max=`(나갈 때 칸 레벨) |
+
+계단 저장 `RunSnapshot` 모양은 바뀌지 않았다(`RunStats`·`RoomRecord`·`HeroCarry` 그대로 — 새 값은 방 수명 상태·로그 쪽에 둠).
 
 ---
 

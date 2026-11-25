@@ -60,7 +60,7 @@ public class HeroTests
 
         // 실제 경험치 곡선(기획 4.3 v0.8.1)
         var curve = t.World.Defs.Rules.XpCurve;
-        Assert.Equal([5, 15, 185, 215, 785, 825], new[] { 1, 2, 19, 20, 39, 40 }.Select(l => XpCurve.Need(curve, l)));
+        Assert.Equal([12, 37, 462, 537, 1962, 2062], new[] { 1, 2, 19, 20, 39, 40 }.Select(l => XpCurve.Need(curve, l)));
     }
 
     [Fact]
@@ -72,23 +72,26 @@ public class HeroTests
         setup.Apply(w, new RunOptions
         {
             Level = 7,
-            Weapons = [new(CombatKit.Fb, 3), new(CombatKit.Mm, 99)],
+            Weapons = [new(CombatKit.Fb, 3)],   // 2026-11-18 자동 칸 1(WeaponSlots.AutoSlots) — 시험 무기는 모두 자동
             Passives = [new(CombatKit.Vitality, 2), new(CombatKit.Power, 1)],
         });
         Assert.Equal(7, w.Progression!.Level);
         Assert.Equal(0, w.Progression.Xp);
         Assert.Equal((CombatKit.Fb, 3), (w.Hero.Weapons[0].Def!.Id, w.Hero.Weapons[0].Level));
-        Assert.Equal((CombatKit.Mm, 8), (w.Hero.Weapons[1].Def!.Id, w.Hero.Weapons[1].Level));   // 최대 레벨로 자름
-        Assert.True(w.Hero.Weapons[1].MaxedAtTick >= 0);
+        Assert.True(w.Hero.Weapons[1].IsEmpty);
         Assert.Equal(140f, w.Hero.MaxHp);                                                       // 100 + 활력 20 × 2
         Assert.Equal(w.Hero.MaxHp, w.Hero.Hp);
         Assert.Equal(0.1f, w.Hero.Stats[StatKey.DamagePct], 5);
         Assert.Equal(0.05f, w.Hero.Stats[StatKey.CooldownPct], 5);                              // 특성은 그대로
 
+        setup.Apply(w, new RunOptions { Weapons = [new(CombatKit.Mm, 99)] });
+        Assert.Equal((CombatKit.Mm, 8), (w.Hero.Weapons[0].Def!.Id, w.Hero.Weapons[0].Level));   // 최대 레벨로 자름
+        Assert.True(w.Hero.Weapons[0].MaxedAtTick >= 0);
+
         Assert.Throws<ArgumentException>(() => setup.Apply(w, new RunOptions { Passives = [new(CombatKit.Trait, 1)] }));
         Assert.Throws<ArgumentException>(() => setup.Apply(w, new RunOptions
         {
-            Weapons = [new(CombatKit.Mm, 1), new(CombatKit.Fb, 1), new(CombatKit.Orbit, 1), new(CombatKit.Mm, 2), new(CombatKit.Fb, 2)],   // 열린 칸 4
+            Weapons = [new(CombatKit.Mm, 1), new(CombatKit.Fb, 1)],   // 자동 칸 1
         }));
     }
 
@@ -161,5 +164,36 @@ public class HeroTests
         t.Hero.Hp = t.Hero.MaxHp - 0.01f;
         t.Step(10);
         Assert.Equal(t.Hero.MaxHp, t.Hero.Hp);
+    }
+
+    /// <summary>전투가 끝나면(보상 단계부터) 체력 회복 능력치·마나 회복이 멈춘다 — 정리 단계까지는 돈다(2026-11-24 "전투가 끝나면 피나 마나 회복은 안 되게").</summary>
+    [Theory]
+    [InlineData(RoomPhase.Survive, true)]   // 합성 방의 정리 단계는 적이 없어 바로 보상으로 넘어가 생존으로 본다
+    [InlineData(RoomPhase.Reward, false)]
+    [InlineData(RoomPhase.Doors, false)]
+    public void Regen_StopsWhenCombatOver(RoomPhase phase, bool regenerates)
+    {
+        var t = CombatKit.RoomWorld(phase);
+        var w = t.World;
+        Assert.Equal(!regenerates, w.CombatOver);
+        w.Combat.Mods[(int)StatKey.Regen] = 3f;
+        w.Combat.Mods[(int)StatKey.MaxMana] = 100f;
+        w.Combat.Mods[(int)StatKey.ManaRegen] = 30f;
+        w.Combat.StatsDirty = true;
+        t.Step();
+        t.Hero.Hp = 50f;
+        t.Hero.Mana = 10f;
+        t.Hero.ManaIdle = 10f;
+        t.Step(60);
+        if (regenerates)
+        {
+            Assert.True(t.Hero.Hp > 52f);
+            Assert.True(t.Hero.Mana > 30f);
+        }
+        else
+        {
+            Assert.Equal(50f, t.Hero.Hp, 3);
+            Assert.Equal(10f, t.Hero.Mana, 3);
+        }
     }
 }

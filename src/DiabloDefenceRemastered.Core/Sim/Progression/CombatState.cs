@@ -1,7 +1,9 @@
 namespace DiabloDefenceRemastered.Core.Sim.Progression;
 
-/// <summary>대기 중인 보상 창 하나(마법서 = Tome, 매혹의 성소 = Shrine — 6.18).</summary>
-public readonly record struct PendingReward(RewardDef Reward, OfferSource Source);
+/// <summary>
+/// 대기 중인 보상 창 하나(마법서 = Tome, 매혹의 성소 = Shrine — 6.18, 강화 창 = Upgrade — 2026-11-18). <paramref name="Preview"/> = 문 위에 보인 카드(첫 카드 묶음에 반드시 넣음).
+/// </summary>
+public readonly record struct PendingReward(RewardDef Reward, OfferSource Source, CardPreview? Preview = null);
 
 /// <summary>
 /// WP3 의 방 수명 상태(<see cref="World.Combat"/>). 판 수명 값(레벨·경험치·재추첨·<c>Mods</c>·<c>Shrines</c>·시간 효과)은 방을 나갈 때
@@ -22,6 +24,14 @@ public sealed class CombatState
     public readonly List<int> Chests = [];
     /// <summary>대기 중인 보상 창(주운 순서).</summary>
     public readonly List<PendingReward> Rewards = [];
+    /// <summary>
+    /// 이 방의 시체(2026-11-18 네크로맨서 시체 폭발 — 적이 죽은 자리·그 적의 최대 체력, 죽은 순서). 상한 <see cref="CorpseCap"/>(넘치면 오래된 것부터 버림).
+    /// 그리기의 시체(FxSystem)와 따로 — 시체를 터뜨려도 그림 시체는 남는다.
+    /// </summary>
+    public readonly List<(Vector2 Pos, float MaxHp)> Corpses = [];
+    /// <summary>적을 끌어당기는 소환수(2026-11-18 골렘 도발 — <c>EnemyCtx.Decoy</c>). 소환이 넣고, 부서지면 비움. 지워진 투사체면 무시.</summary>
+    public Projectile? Decoy;
+    public const int CorpseCap = 48;
     /// <summary>판 끝까지 가는 능력치 더하기(<c>단련</c>·성소 대가 — 짐 <c>Mods</c>). <see cref="StatKey"/> 번호로.</summary>
     public readonly float[] Mods = new float[StatKeys.Count];
     /// <summary>이 판에 받은 성소 ID(짐 <c>Shrines</c>).</summary>
@@ -45,6 +55,13 @@ public sealed class CombatState
     public int ShopLockTicks;
     /// <summary>주인공이 상인 여는 거리 밖에 섰음(v0.9 — 닫은 뒤에는 밖으로 나갔다 다시 들어와야 다시 연다). 방 처음엔 참.</summary>
     public bool ShopAway = true;
+    /// <summary>이 방에서 닫은 선택 창 수(2026-11-18 — 로그 <c>ROOM windows</c>, 고르기·건너뛰기 모두).</summary>
+    public int WindowsClosed;
+    /// <summary>
+    /// 마나 집계(2026-11-21 조작 정체성 A — 로그 <c>ROOM mana_short·casts</c>, 이 방): 키 주문 칸이 쿨이 끝나고 다른 시전이 없는 틱(칸마다, 키 입력과 무관),
+    /// 그중 마나가 모자란 틱, 키 주문 시전 수.
+    /// </summary>
+    public int KeyReadyTicks, KeyManaShortTicks, KeyCasts;
     /// <summary>능력치를 다시 계산해야 함(칸·레벨·덧값이 바뀜).</summary>
     public bool StatsDirty = true;
 

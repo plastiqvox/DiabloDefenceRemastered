@@ -176,7 +176,8 @@ public class ContractV08Tests
         Assert.Empty(ok.Validate());
         Assert.Equal(2, ok.Scale);
         Assert.Equal(1, SpriteMeta.Parse(meta.Replace("\"scale\": 2, ", "")).Scale);   // 기본 1
-        Assert.Contains(SpriteMeta.Parse(meta.Replace("\"scale\": 2", "\"scale\": 4")).Validate(), e => e.Contains("scale 4"));
+        Assert.Empty(SpriteMeta.Parse(meta.Replace("\"scale\": 2", "\"scale\": 4")).Validate());
+        Assert.Contains(SpriteMeta.Parse(meta.Replace("\"scale\": 2", "\"scale\": 3")).Validate(), e => e.Contains("scale 3"));
         Assert.Contains(SpriteMeta.Parse(meta.Replace("\"format\": 3", "\"format\": 2")).Validate(), e => e.Contains("형식 2"));
         Assert.Equal(3, SpriteMeta.CurrentFormat);
         Assert.Equal(3, ArenaArt.CurrentFormat);   // 2026-11-15 doors 를 변·문 틈 기준 자리로
@@ -195,7 +196,13 @@ public class ContractV08Tests
     {
         Assert.True(AssetScale.IsSupported(1));
         Assert.True(AssetScale.IsSupported(2));
-        Assert.False(AssetScale.IsSupported(4));
+        Assert.True(AssetScale.IsSupported(4));
+        Assert.False(AssetScale.IsSupported(3));
+        Assert.True(AssetScale.FitsArtScale(1, 4));
+        Assert.True(AssetScale.FitsArtScale(2, 4));
+        Assert.True(AssetScale.FitsArtScale(4, 4));
+        Assert.False(AssetScale.FitsArtScale(4, 2));
+        Assert.False(AssetScale.FitsArtScale(3, 3));
         Assert.True(AssetScale.FitsArtScale(1, 2));
         Assert.True(AssetScale.FitsArtScale(2, 2));
         Assert.False(AssetScale.FitsArtScale(2, 1));                     // 확대 그림인데 s = 1(되돌아간 manifest)
@@ -209,14 +216,14 @@ public class ContractV08Tests
     {
         Assert.False(Enum.GetNames<CueKind>().Contains("BeltPotion"));   // v0.9.1 WP1g 에 없앰(PotionDrink)
         Assert.Equal(["Evolution", "WeaponUpgrade", "PassiveUpgrade", "Temper"], Enum.GetNames<ChestItemKind>());
-        Assert.Equal(["WeaponCards", "WeaponBundle", "HealNextRoom", "Shrine", "Merchant"], Enum.GetNames<RewardKind>());   // v0.9 WP1g
+        Assert.Equal(["WeaponCards", "WeaponBundle", "HealNextRoom", "Shrine", "Merchant", "MetaShards"], Enum.GetNames<RewardKind>());   // v0.9 WP1g, MetaShards 2026-11-15 영구 재화
         Assert.NotNull(typeof(IProgression).GetProperty(nameof(IProgression.PicksLeft)));
         Assert.NotNull(typeof(IHeroCarry).GetMethod(nameof(IHeroCarry.Validate)));
         var hero = new Hero { WeaponSlotsOpen = 5, PassiveSlotsOpen = 5, Potions = 2 };
         hero.Reset();
         Assert.Equal((0, 0, 0), (hero.WeaponSlotsOpen, hero.PassiveSlotsOpen, hero.Potions));   // Reset 은 규칙을 받지 않는다(주인공 만들기 WP3 가 정함)
-        Assert.Equal(-1, new RoomRecord(1, 1, "m", "gate_sw", null, null, -1, 0, false, 0, 1).BossClockTicks);
-        Assert.Equal(-1, new RoomRecord(1, 1, "m", "gate_sw", null, null, -1, 0, false, 0, 1).PicksLeft);
+        Assert.Equal(-1, new RoomRecord(1, 1, "m", "gate_sw", null, null, -1, 0, 0, 1).BossClockTicks);
+        Assert.Equal(-1, new RoomRecord(1, 1, "m", "gate_sw", null, null, -1, 0, 0, 1).PicksLeft);
         Assert.Equal(0, new RoomExit("gate_ne", null, RoomKind.Normal, null, false, null).NextFloor);
     }
 }

@@ -2,7 +2,7 @@ namespace DiabloDefenceRemastered.Tests.Run;
 
 /// <summary>
 /// 10.1 <c>Run</c> 행(v0.8 WP1f #8·#9) — <c>RewardSpot.Find</c>/<c>Row</c>(3.6 "보상 자리"), <c>RoomFlow</c> 의 덤 보상·상자 줄·<c>DoorsOpened</c> 자리·<c>NextFloor</c>·
-/// <c>BossClockTicks</c>·<c>TimedEffectsRun</c>·<c>cleanup_limit</c>.
+/// <c>BossClockTicks</c>·<c>TimedEffectsRun</c>.
 /// </summary>
 public class RewardSpotTests
 {
@@ -176,6 +176,31 @@ public class RewardSpotTests
         Assert.Equal(-1, normal.World.Room!.BossClockTicks);
     }
 
+    /// <summary>2026-11-15 "패시브 칸은 마법서와 다르게" → 보스 처치 보상: 정예 방 중간 보스를 잡으면 패시브 칸 +1·알림, 상한 6 이면 그대로·알림 없음.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void EliteRoom_MinibossKill_OpensPassiveSlot_CappedAtSix(bool full)
+    {
+        var basic = TestDefs.Basic(extraEnemies: [TestDefs.Enemy(TestDefs.Basic().SpriteSets[0], "mb", hp: 100f)]);
+        var defs = WithRooms(basic, basic.Rules.Rooms! with { BossPassiveSlots = 1 });
+        var index = defs.Enemies.IndexOf("mb");
+        var kill = false;
+        var t = new TestWorldBuilder().WithDefs(defs)
+            .WithRoom(RoomPhase.Survive, 30 * 60, TestDefs.Room(RoomKind.Elite, 300f, 360f, 5, miniboss: defs.Enemies.Get("mb")), TestDefs.Room(RoomKind.Normal, 360f, 420f, 6))
+            .WithSystem(SimPhase.DeathHooks, new Hook(w => { if (kill) w.Events.Current.EnemyKilled.Add(new EnemyKilled(default, index, Vector2.Zero, EnemyRank.Normal, KillCause.Damage, default)); }))
+            .Build();
+        if (full) t.Hero.PassiveSlotsOpen = PassiveSlots.SlotCount;
+        var open = t.Hero.PassiveSlotsOpen;
+        t.Step();
+        Assert.Equal(open, t.Hero.PassiveSlotsOpen);
+        kill = true;
+        t.Step(3);                                                       // 생존 단계를 넘긴 뒤 같은 처치가 또 와도 한 번만
+        Assert.True(t.World.Room!.Phase >= RoomPhase.Cleanup);
+        Assert.Equal(full ? open : open + 1, t.Hero.PassiveSlotsOpen);
+        Assert.Equal(!full, t.World.Banner.IsActive(t.World.Tick) && t.World.Banner.Text == RoomFlow.BossSlotsBanner);
+    }
+
     [Fact]
     public void TimedEffectsRun_OnlyInSurviveAndCleanup()
     {
@@ -190,20 +215,6 @@ public class RewardSpotTests
             Assert.Equal(runs, w.TimedEffectsRun);
         }
         Assert.True(new TestWorldBuilder().Build().World.TimedEffectsRun);   // 방 없는 월드는 늘 흐름
-    }
-
-    [Fact]
-    public void CleanupLimit_ReadFromRules()
-    {
-        var basic = TestDefs.Basic();
-        var defs = WithRooms(basic, basic.Rules.Rooms! with { CleanupLimit = 10f });
-        var t = new TestWorldBuilder().WithDefs(defs).WithRoom(RoomPhase.Cleanup, 3600).Build();
-        Assert.Equal(600, t.World.Room!.CleanupLimitTicks);
-        t.AddEnemy(new Vector2(300, 300));
-        t.Step(599);
-        Assert.Equal(RoomPhase.Cleanup, t.World.Room.Phase);
-        t.Step();
-        Assert.True(t.World.Room.Collapsed);
     }
 
     [Fact]
@@ -242,6 +253,28 @@ public class RewardSpotTests
         var list = new List<CueEvent>();
         for (var i = 0; i < w.Presentation.Cues.Count; i++) list.Add(w.Presentation.Cues[i]);
         return list;
+    }
+
+    /// <summary>생성 줄임(2026-11-19 <c>spawn_taper</c>): 일반 방 생존 끝 20초 전부터 배율이 남은 비율로 줄어 끝에 0, 정예 방(생존 길이 0)은 늘 1.</summary>
+    [Fact]
+    public void SpawnTaper_NormalRoomEndRampsToZero_EliteUntouched()
+    {
+        var basic = TestDefs.Basic();
+        var defs = WithRooms(basic, basic.Rules.Rooms! with { SpawnTaper = 20f });
+        var normal = new TestWorldBuilder().WithDefs(defs).WithRoom(RoomPhase.Survive, 0).Build().World;
+        var survive = normal.Room!.SurviveTicks;
+        Assert.True(survive > 20 * 60);
+        Assert.Equal(1f, Core.Sim.Director.DirectorSystem.Taper(normal));
+        normal.Room.ClockTicks = survive - 20 * 60;
+        Assert.Equal(1f, Core.Sim.Director.DirectorSystem.Taper(normal));
+        normal.Room.ClockTicks = survive - 10 * 60;
+        Assert.Equal(0.5f, Core.Sim.Director.DirectorSystem.Taper(normal), 3);
+        normal.Room.ClockTicks = survive;
+        Assert.Equal(0f, Core.Sim.Director.DirectorSystem.Taper(normal));
+
+        var elite = new TestWorldBuilder().WithDefs(defs)
+            .WithRoom(RoomPhase.Survive, 30 * 60, TestDefs.Room(RoomKind.Elite, 300f, 360f, 5), TestDefs.Room(RoomKind.Normal, 360f, 420f, 6)).Build().World;
+        Assert.Equal(1f, Core.Sim.Director.DirectorSystem.Taper(elite));
     }
 
     private sealed class Hook(Action<World> act) : ISimSystem

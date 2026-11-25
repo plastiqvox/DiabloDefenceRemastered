@@ -81,10 +81,14 @@ public sealed record DevOptions
     public int? Level { get; init; }
     public IReadOnlyList<LoadoutEntry> Weapons { get; init; } = [];
     public IReadOnlyList<LoadoutEntry> Passives { get; init; } = [];
+    /// <summary>--affix &lt;id,…&gt;(2026-11-18): 정예 무리를 모두 우두머리 무리로, 우두머리 접두사를 이것으로 고정하고 방 시작에 한 무리를 바로 부름(오라·강화 화면 확인용).</summary>
+    public IReadOnlyList<string> Affixes { get; init; } = [];
     public StressSpec? Stress { get; init; }
     public bool FreezeAi { get; init; }
     /// <summary>--boss-hp(v0.9.4, 6.20 ⑩): 중간 보스·보스가 생길 때 체력 비율 (0, 1].</summary>
     public float? BossHp { get; init; }
+    /// <summary>--meta none|t1half|t1|t2|half|max(2026-11-15 밸런스 측정, 2026-11-20 계층 묶음): 영구 해금 단계를 저장 대신 이 묶음으로(MetaProgress.Preset — t1 = 1계층 최대, t2·max = 모두 최대).</summary>
+    public string? Meta { get; init; }
     public string? Capture { get; init; }
     /// <summary>앱 시간(초) 목록. 여러 개면 파일 이름 뒤에 <c>_&lt;초&gt;</c>(<see cref="CapturePath"/>).</summary>
     public IReadOnlyList<double> CaptureAt { get; init; } = [];
@@ -118,7 +122,7 @@ public sealed record DevOptions
     public bool DevRun =>
         Autoplay || Stage is not null || Room is not null || Map is not null || Capture is not null || CaptureAt.Count > 0 || CaptureOn is not null
         || Preview is not null || ValidateData || Stress is not null || Reveal || God || Level is not null || Weapons.Count > 0 || Passives.Count > 0 || Hero is not null
-        || BossHp is not null;
+        || BossHp is not null || Meta is not null;
 
     /// <summary>개발 옵션 실행이고 <c>--save-dir</c> 가 없으면 사용자 저장을 읽지도 쓰지도 않는다(8.3).</summary>
     public bool ProtectUserSave => DevRun && SaveDir is null;
@@ -146,7 +150,7 @@ public sealed record DevOptions
     /// </summary>
     public bool CaptureOnlyRun =>
         (Capture is not null || CaptureAt.Count > 0 || CaptureOn is not null) && !Autoplay && Stage is null && Room is null && Map is null && Preview is null
-        && !ValidateData && Stress is null && !Reveal && !God && Level is null && Weapons.Count == 0 && Passives.Count == 0 && Hero is null && BossHp is null;
+        && !ValidateData && Stress is null && !Reveal && !God && Level is null && Weapons.Count == 0 && Passives.Count == 0 && Hero is null && BossHp is null && Meta is null;
 
     /// <summary>캡처 파일 경로 목록(앱 초 → 경로). 시각이 둘 이상이면 이름 뒤에 <c>_&lt;초&gt;</c>.</summary>
     public string CapturePath(double seconds)
@@ -165,12 +169,14 @@ public sealed record DevOptions
         Level = Level,
         Weapons = Weapons,
         Passives = Passives,
+        Affixes = Affixes,
         StartAt = StartAt,
         StressEnemies = Stress?.Enemies,
         StressProjectiles = Stress?.Projectiles,
         FreezeAi = FreezeAi,
         Check = Check,
         BossHp = BossHp,
+        ForceMap = Room is not null ? Map?.ToString() : null,
     };
 
     // ── 파싱 ─────────────────────────────────────────────
@@ -223,9 +229,17 @@ public sealed record DevOptions
                     case "--level": o = Value(name, s => int.TryParse(s, NumberStyles.None, CultureInfo.InvariantCulture, out var v) && v >= 1 ? v : (int?)null, "1 이상의 정수") is { } lv ? o with { Level = lv } : o; break;
                     case "--weapons": o = Value(name, ParseLoadout, "<id:lv,…>") is { } w ? o with { Weapons = w } : o; break;
                     case "--passives": o = Value(name, ParseLoadout, "<id:lv,…>") is { } pa ? o with { Passives = pa } : o; break;
+                    case "--affix": o = Value(name, s => s.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) is { Length: > 0 } ids ? ids : null, "<접두사 id,…>") is { } af ? o with { Affixes = af } : o; break;
                     case "--stress": o = Value(name, ParseStress, "<적 수>[,<투사체 수>]") is { } st ? o with { Stress = st } : o; break;
                     case "--freeze-ai": o = o with { FreezeAi = true }; break;
                     case "--boss-hp": o = Value(name, ParseBossHp, "0 보다 크고 1 이하인 수") is { } bh ? o with { BossHp = bh } : o; break;
+                    case "--meta":
+                        if (Text(name) is { } mp)
+                        {
+                            if (mp is "none" or "half" or "max" or "t1half" or "t1" or "t2") o = o with { Meta = mp };
+                            else Errors.Add($"--meta 값은 none|t1half|t1|t2(= max)|half 중 하나다('{mp}')");
+                        }
+                        break;
                     case "--capture": o = o with { Capture = Text(name) }; break;
                     case "--capture-at": o = Value(name, ParseSeconds, "<초[,초…]>") is { } ca ? o with { CaptureAt = ca } : o; break;
                     case "--capture-on":
@@ -283,7 +297,7 @@ public sealed record DevOptions
         {
             if (o.Room is not null && o.Stage is not null) Errors.Add("--room 은 --stage 를 겸한다 — 같이 주지 않는다");
             if (o.AutoplayVisit != AutoplayVisit.None && !o.Autoplay) Errors.Add("--autoplay-visit 은 --autoplay 와 함께만 쓴다");
-            if (o.Map is not null && o.Preview is not ("tiles" or "fog")) Errors.Add("--map 은 --preview tiles·fog 에서만 쓴다");
+            if (o.Map is not null && o.Preview is not ("tiles" or "fog") && o.Room is null) Errors.Add("--map 은 --preview tiles·fog 또는 --room 과 함께만 쓴다(--room 이면 그 방의 맵을 바꿈)");
             if (o.Mute && o.Sound) Errors.Add("--mute 와 --sound 를 같이 주지 않는다");
             if (o.CaptureAt.Count > 0 && o.Capture is null) Errors.Add("--capture-at 에는 --capture <png> 가 있어야 한다");
             if (o.CaptureOn is not null && o.Capture is null) Errors.Add("--capture-on 에는 --capture <png> 가 있어야 한다");
@@ -345,9 +359,9 @@ public sealed record DevOptions
         private static readonly string[] Known =
         [
             "--seed", "--autoplay", "--autoplay-visit", "--background", "--stage", "--room", "--map", "--hero", "--start-at", "--time-scale", "--god",
-            "--level", "--weapons", "--passives", "--stress", "--freeze-ai", "--boss-hp", "--capture", "--capture-at", "--capture-on", "--quit-after",
+            "--level", "--weapons", "--passives", "--affix", "--stress", "--freeze-ai", "--boss-hp", "--capture", "--capture-at", "--capture-on", "--quit-after",
             "--exit-on-result", "--timeout", "--window", "--vsync", "--mute", "--sound", "--sound-device", "--debug-nav", "--reveal", "--preview",
-            "--check", "--validate-data", "--log", "--log-ticks", "--log-hash", "--save-dir",
+            "--check", "--validate-data", "--log", "--log-ticks", "--log-hash", "--save-dir", "--meta",
         ];
 
         private static int Distance(string a, string b)
@@ -458,6 +472,11 @@ public sealed record DevOptions
         void Bad(string m) => errors.Add(new OptionError(OptionProblem.Invalid, m));
         void Off(string m) => errors.Add(new OptionError(OptionProblem.Disabled, m));
 
+        // --affix(2026-11-18): 있는 접두사·우두머리가 받을 수 있는 것
+        foreach (var id in Affixes)
+            if (!defs.Affixes.TryGet(id, out var af)) Bad($"--affix '{id}' 접두사가 없다");
+            else if (!af.AllowsRank("unique")) Bad($"--affix '{id}' 는 우두머리가 받을 수 없다");
+
         // 직업
         HeroClassDef? hero = null;
         if (Hero is { } heroId)
@@ -527,8 +546,14 @@ public sealed record DevOptions
         }
         if (open is { } slots)
         {
-            if (Weapons.Count > slots.Weapons) Bad($"--weapons {Weapons.Count}개가 시작 액트(액트 {actNumber})의 열린 무기 칸 {slots.Weapons} 보다 많다");
-            if (Passives.Count > slots.Passives) Bad($"--passives {Passives.Count}개가 시작 액트(액트 {actNumber})의 열린 패시브 칸 {slots.Passives} 보다 많다");
+            // 줄 단위(2026-11-25 자동 칸을 스킬 줄로 합침): 키 주문 + 자동 무기 ≤ 스킬 줄, 자동 무기 ≤ 상한, 패시브 ≤ 패시브 줄
+            var actives = Weapons.Count(w => defs.Weapons.TryGet(w.Id, out var d) && d.Active);
+            var autos = Weapons.Count - actives;
+            var activeCap = Math.Min(slots.Weapons, WeaponSlots.ActiveSlots);
+            if (Weapons.Count > activeCap) Bad($"--weapons 스킬 {Weapons.Count}개가 시작 액트(액트 {actNumber})의 스킬 칸 {activeCap} 보다 많다");
+            if (autos > WeaponSlots.AutoSlots) Bad($"--weapons 자동 스킬 {autos}개가 상한 {WeaponSlots.AutoSlots} 보다 많다");
+            if (Passives.Count > slots.Passives)
+                Bad($"--passives {Passives.Count}개가 시작 액트(액트 {actNumber})의 패시브 칸 {slots.Passives} 보다 많다");
         }
         return errors;
     }

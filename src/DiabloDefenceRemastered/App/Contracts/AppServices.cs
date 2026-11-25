@@ -26,6 +26,10 @@ public sealed record GameSettings
     public bool ScreenShake { get; init; } = true;
     public bool ShowMinimap { get; init; } = true;
     public bool ShowDamageNumbers { get; init; } = true;
+    /// <summary>리마스터 그림(2026-11-23 — 자원 폴더 <c>remaster/</c> 의 4배 스프라이트를 먼저 읽음). 다시 시작하면 적용.</summary>
+    public bool RemasterSprites { get; init; } = true;
+    /// <summary>해상도 <c>"1920x1080"</c>(2026-11-23). null = 자동(FHD, 모니터가 더 작으면 줄임 — <c>WindowControl.DefaultWindow</c>). 바로 적용.</summary>
+    public string? Resolution { get; init; }
     public float? MasterVolume { get; init; }
     public float? SfxVolume { get; init; }
     public float? MusicVolume { get; init; }
@@ -63,6 +67,27 @@ public interface ISaveService
     void SetLastHero(string heroClassId);
     /// <summary>타이틀 한 줄(WP6)의 시작 액트 × 직업 최고 기록. 없으면 null.</summary>
     RunRecord? BestRecord(string startActId, string heroClassId);
+
+    // ── 영구 성장(2026-11-15 — 재화·해금 단계, save.json meta_shards·meta_ranks) ──
+    int MetaShards { get; }
+    IReadOnlyDictionary<string, int> MetaRanks { get; }
+    /// <summary>판이 끝날 때(죽어도) 모은 재화를 더한다.</summary>
+    void AddMetaShards(int amount);
+    /// <summary>해금 단계·남은 재화를 바꾼다(사기).</summary>
+    void SetMeta(IReadOnlyDictionary<string, int> ranks, int shards);
+    /// <summary>액트를 이긴 판 수(save.json <c>act_clears</c> — 2026-11-20 마을 계층 열림). 기본 구현 = 0(시험용 가짜 저장).</summary>
+    int ActClears(string actId) => 0;
+    /// <summary>끝난 판(죽음·승리) 기록이 하나라도 있나(2026-11-22 — 첫 판 개념 순서·마을 메뉴). 기본 구현 = 참(시험용 가짜 저장은 첫 판이 아님).</summary>
+    bool AnyRunEnded => true;
+    /// <summary>
+    /// 판 끝 영구 재화(2026-11-18 — save.json <c>meta_shards</c>·<c>act_clears</c> 를 한 번에): 판에 모은 파편 + 이긴 판이면(<paramref name="clearedActId"/>) 클리어 수 +1·클리어 덩이.
+    /// 기본 구현 = 파편만 더하고 클리어는 세지 않음(시험용 가짜 저장).
+    /// </summary>
+    Core.Save.RunEndSaved RecordRunEnd(int shards, string? clearedActId)
+    {
+        AddMetaShards(shards);
+        return new Core.Save.RunEndSaved(0, 0, true);
+    }
 
     // ── 계단 저장(v0.8, 8.3 — 계약 WP1f, 구현 WP7·화면 WP6) ─────────────────────────
     // 칸 하나, 파일 run.json(save.json 과 따로 — 깨져도 기록·설정과 무관). 개발 옵션 실행은 --save-dir 가 없으면 읽지도 쓰지도 않는다.
@@ -182,6 +207,8 @@ public sealed record AppOptions
     public bool DevRun { get; init; }
     public bool Autoplay { get; init; }
     public bool Background { get; init; }
+    /// <summary>로딩 화면 없이 한 번에 읽기(2026-11-23): --autoplay·--capture*·--quit-after — 로딩이 앱 틱을 밀면 캡처 시각·로그가 달라진다.</summary>
+    public bool InstantLoad { get; init; }
     public ulong Seed { get; init; }
     /// <summary>--stage(v0.7): 판의 시작 액트(그 액트의 1번 방부터). null 이면 뿌리 액트.</summary>
     public string? StageId { get; init; }
@@ -201,6 +228,10 @@ public sealed record AppOptions
     public AutoplayVisit AutoplayVisit { get; init; }
     /// <summary>--preview 대상(sprites / enemies / effects / tiles / blend / fog).</summary>
     public string? Preview { get; init; }
+    /// <summary>--meta none|t1half|t1|t2|half|max(2026-11-15 밸런스 측정, 2026-11-20 계층 묶음) — 영구 해금 단계를 저장 대신 이 묶음으로(MetaProgress.Preset).</summary>
+    public string? MetaPreset { get; init; }
+    /// <summary>--exit-on-result: 결과 화면에서 RESULT 를 쓴 뒤 바로 끝낸다(밸런스 측정 — 2026-11-16, 그 전엔 읽기만 하고 쓰지 않아 다음 판을 계속 돌았다).</summary>
+    public bool ExitOnResult { get; init; }
     /// <summary>--debug-nav 층(grid / flow / astar / shapes / entries / tiles / sight, 빈 목록 = 끔, "all" = 전부).</summary>
     public IReadOnlyList<string> DebugNav { get; init; } = [];
     /// <summary>

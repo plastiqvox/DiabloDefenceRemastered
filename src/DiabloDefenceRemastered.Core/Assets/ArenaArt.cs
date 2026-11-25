@@ -33,7 +33,6 @@ public sealed record ArenaArt
     /// <summary>바닥 조각 한 변(월드 px — 그림 픽셀은 × <see cref="Scale"/>).</summary>
     public const int ChunkSize = 512;
     public const string FileName = "arena.json";
-    public const string MinimapFile = "minimap.png";
 
     public int Format { get; init; }
     public required string Map { get; init; }
@@ -41,7 +40,7 @@ public sealed record ArenaArt
     /// <summary>외곽 상자(<c>IsoMath.BoxSize</c>).</summary>
     public Int2 Box { get; init; }
     /// <summary>
-    /// 그림 배율(v0.8 — 그림 픽셀 / 월드 px, 1 또는 2, 기본 1). 바닥 조각 그림은 <c>512 × scale</c> 픽셀이고 <c>pos</c>·<c>box</c> 는 월드 px 그대로.
+    /// 그림 배율(그림 픽셀 / 월드 px, 1·2·4, 기본 1). 바닥 조각 그림은 <c>512 × scale</c> 픽셀이고 <c>pos</c>·<c>box</c> 는 월드 px 그대로.
     /// 기둥 아틀라스 메타(<see cref="SpriteMeta"/>)도 같은 <c>scale</c> 을 가진다.
     /// </summary>
     public int Scale { get; init; } = 1;
@@ -90,7 +89,8 @@ public sealed record ArenaArt
     public static Int2 FloorChunkPos(Int2 chunk) => new(chunk.X * ChunkSize, chunk.Y * ChunkSize);
 
     /// <summary>
-    /// 맵 그림 폴더에 가져오기가 만드는 파일 이름(Assets 뿌리 기준, 13.5-10·시작 검사 ③): arena.json·columns.png·columns.json·minimap.png·floor_*.
+    /// 맵 그림 폴더에 가져오기가 만드는 파일 이름(Assets 뿌리 기준, 13.5-10·시작 검사 ③): arena.json·columns.png·columns.json·floor_*.
+    /// 2026-11-19: minimap.png 는 더 굽지 않는다 — 게임이 배치 격자로 미니맵을 직접 그린다(기획 40.7, <c>MinimapTerrain</c>).
     /// </summary>
     public static IReadOnlyList<string> OutputNames(ArenaGrid grid, string columns = "columns")
     {
@@ -100,7 +100,6 @@ public sealed record ArenaArt
             $"{art}/{FileName}",
             $"{art}/{columns}.png",
             $"{art}/{columns}.json",
-            $"{art}/{MinimapFile}",
         };
         foreach (var chunk in FloorChunks(grid)) names.Add($"{art}/{FloorChunkFile(chunk)}");
         names.Sort(StringComparer.Ordinal);
@@ -114,7 +113,7 @@ public sealed record ArenaArt
     {
         var errors = new List<string>();
         if (Format != CurrentFormat) errors.Add($"arena.json 형식 {Format} ≠ {CurrentFormat}");
-        if (!AssetScale.IsSupported(Scale)) errors.Add($"arena.json 그림 배율 scale {Scale} 는 1 또는 {UpscaleTable.SupportedOutputScale}");
+        if (!AssetScale.IsSupported(Scale)) errors.Add($"arena.json 그림 배율 scale {Scale} 는 1·2·4 중 하나여야 한다");
         if (!AssetFormat.IsValidRelativePath(Columns) || Columns.Contains('/'))
             errors.Add($"기둥 아틀라스 이름 '{Columns}' 는 맵 그림 폴더 안 파일 이름이다(구분자·'..' 없음)");
         if (!string.Equals(Map, grid.Map.Id, StringComparison.Ordinal)) errors.Add($"맵 '{Map}' ≠ '{grid.Map.Id}'");

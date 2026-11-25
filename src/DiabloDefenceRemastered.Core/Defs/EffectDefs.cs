@@ -22,6 +22,8 @@ public sealed record EffectDef : IDef
     public string? Procedural { get; init; }
     /// <summary>반복 이펙트의 "솟음" 구간: 이 프레임을 한 번 재생한 뒤 본 sprite·frames 를 반복한다(화염벽 firewal1 → firewal2).</summary>
     public EffectIntroDef? Intro { get; init; }
+    /// <summary>설치형 머리가 쏠 때 한 번 재생하는 공격 그림(2026-11-18 하이드라 — 디아2 HX A1). 끝나면 본 그림 반복으로 돌아간다. 방향은 쏜 쪽.</summary>
+    public EffectIntroDef? Attack { get; init; }
     /// <summary>장판 안에 조각 여러 개 찍기(표시만, 시뮬레이션과 무관).</summary>
     public ScatterDef? Scatter { get; init; }
 }
@@ -31,6 +33,8 @@ public sealed record EffectIntroDef
     public required DefRef<SpriteDef> Sprite { get; init; }
     /// <summary>[처음, 끝] 프레임 번호(1부터, 끝 포함). 없으면 그림 전체.</summary>
     public int[]? Frames { get; init; }
+    /// <summary>프레임 시간(초, <c>attack</c> 만 — 없으면 본 이펙트 값). 쏘는 간격보다 짧아야 동작이 끝까지 보인다.</summary>
+    public float? FrameTime { get; init; }
 }
 
 /// <summary>조각 수 = max(min, round(반경 / per_radius)) + (center 면 가운데 1). 자리·시작 프레임 = StableHash(장판 ID, i).</summary>
@@ -47,6 +51,34 @@ public sealed record EffectLightDef
     public float RadiusMul { get; init; } = 1f;
     /// <summary>없으면 이펙트가 살아 있는 동안.</summary>
     public float? Duration { get; init; }
+    /// <summary>입자 종류(2026-11-17 — 생길 때 튀는 것·장판이 내는 것·포탈 둘레). 없으면 입자 없음.</summary>
+    public LightFx Fx { get; init; }
+}
+
+/// <summary>
+/// 빛에 딸린 입자 종류(2026-11-17 사용자 요청 "투사체·포탈을 광원·파티클로", JSON <c>light.fx</c>). 그리기 전용 — 시뮬레이션과 무관.
+/// 예전엔 빛 색으로 불/번개를 짐작했는데 서리·독·비전도 전기로 보여 정의에 직접 적는다.
+/// </summary>
+public enum LightFx : byte
+{
+    /// <summary>입자 없음(그림 모양 빛·점 빛은 그대로).</summary>
+    None,
+    /// <summary>불: 꼬리 불씨가 떠오름, 맞으면 불티.</summary>
+    Embers,
+    /// <summary>번개: 꼬리 없이 둘레 지지직, 맞으면 갈라지는 전기 줄기.</summary>
+    Arcs,
+    /// <summary>서리: 얼음 가루가 흩날려 떨어짐, 맞으면 얼음 조각.</summary>
+    Frost,
+    /// <summary>비전: 둘레를 도는 빛점 꼬리, 맞으면 빛점 고리가 퍼짐.</summary>
+    Arcane,
+    /// <summary>독: 방울이 떨어짐, 맞으면 튀김.</summary>
+    Poison,
+    /// <summary>먼지: 잿빛 먼지가 느리게 퍼짐.</summary>
+    Dust,
+    /// <summary>바람: 화살 뒤 짧고 엷은 줄.</summary>
+    Wind,
+    /// <summary>포탈: 빛점이 둘레를 돌며 빨려 들어가 떠오름(열려 있는 동안 계속).</summary>
+    Portal,
 }
 
 /// <summary>투사체 <c>projectiles[]</c> (설계서 6.4, 기획 13.7). 반경 = 맞음 판정 원.</summary>
@@ -78,6 +110,37 @@ public sealed record ProjectileDef : IDef
     public float? HeroHitRadius { get; init; }
     /// <summary>날아가는 동안 내는 빛(2026-11-13 — 셰이더 빛이 바닥·벽에 비춤). 없으면 빛 없음. 그리기만 바뀐다.</summary>
     public CarriedLightDef? Light { get; init; }
+    /// <summary>
+    /// 날아가며 자식 투사체를 뿌림(2026-11-17 디아2 프로즌 오브 — 주인공 쪽만). 있으면 이 투사체는 적을 맞히지 않는 운반체다(피해는 자식이).
+    /// </summary>
+    public EmitDef? Emit { get; init; }
+    /// <summary>떨어지는 그림(2026-11-17 디아2 메테오 — 그리기 전용): 수명 동안 이 그림이 위에서 투사체 자리로 내려온다.</summary>
+    public FallDef? Fall { get; init; }
+    /// <summary>서서 때릴 때 그림(2026-11-18 골렘 — 쫓기 움직임이 멈춰 있을 때, 그리기 전용). 없으면 늘 <see cref="Sprite"/>.</summary>
+    public DefRef<SpriteDef>? AttackSprite { get; init; }
+}
+
+/// <summary>
+/// 자식 투사체 뿌리기: <see cref="Interval"/> 초마다 <see cref="Count"/> 개(같은 간격), 뿌릴 때마다 시작 각이 <see cref="Spin"/>° 씩 돈다.
+/// 끝날 때 <see cref="EndCount"/> 개를 고리로 한 번 더. 자식 피해 = 무기 피해 × <see cref="DamageMul"/>, 속도 = 자식 정의 speed(없으면 300).
+/// </summary>
+public sealed record EmitDef
+{
+    public required DefRef<ProjectileDef> Projectile { get; init; }
+    public float Interval { get; init; } = 0.1f;
+    public int Count { get; init; } = 1;
+    public float Spin { get; init; } = 137.5f;
+    public float DamageMul { get; init; } = 1f;
+    public int EndCount { get; init; }
+}
+
+/// <summary>떨어지는 그림: <see cref="Height"/> px 위에서 수명 끝에 투사체 자리로(배율 <see cref="Scale"/>, 혼합 <see cref="Blend"/>).</summary>
+public sealed record FallDef
+{
+    public required DefRef<SpriteDef> Sprite { get; init; }
+    public float Height { get; init; } = 260f;
+    public float Scale { get; init; } = 1f;
+    public BlendKind Blend { get; init; } = BlendKind.Additive;
 }
 
 /// <summary>들고 다니는 빛(투사체·적 몸, 2026-11-13): 색·반경(px)·세기·바닥에서 뜬 높이(px — 셰이더 빛의 3D 거리).</summary>
@@ -87,6 +150,8 @@ public sealed record CarriedLightDef
     public float Radius { get; init; } = 120f;
     public float Intensity { get; init; } = 1f;
     public float Height { get; init; } = 40f;
+    /// <summary>입자 종류(투사체 꼬리 — 2026-11-17). 없으면 입자 없음. 적 몸 빛에는 쓰지 않는다.</summary>
+    public LightFx Fx { get; init; }
 }
 
 /// <summary>

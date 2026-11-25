@@ -38,6 +38,8 @@ public readonly record struct WeaponStats
     public float Rotation { get; init; }
     public float Range { get; init; }
     public float BounceRange { get; init; }
+    /// <summary>장판을 한 줄로(2026-11-15 파이어 월 — <c>base.line</c> 1): 주인공 → 대상과 수직인 줄에 반경 × 1.6 간격으로.</summary>
+    public bool Line { get; init; }
 
     /// <summary>그림 크기 배율 1 + area_pct(기획 13.2 "그림 크기만").</summary>
     public float AreaMul { get; init; }
@@ -50,9 +52,9 @@ public readonly record struct WeaponStats
 
     /// <summary>
     /// 칸 하나의 수치. 진화 무기는 <see cref="WeaponDef.BaseWeapon"/> 의 최고 레벨 값 위에 <see cref="WeaponDef.Override"/> 를 얹는다(6.8).
-    /// <paramref name="surgePct"/> = 마력 폭주 쿨 감소(0 = 없음).
+    /// <paramref name="surgePct"/> = 마력 폭주 쿨 감소(0 = 없음). <paramref name="damageMul"/> = 피해 배율(자동 스킬 — <see cref="AutoMul"/>).
     /// </summary>
-    public static WeaponStats Resolve(WeaponDef def, int level, StatBlock stats, IFirePattern pattern, float surgePct = 0f)
+    public static WeaponStats Resolve(WeaponDef def, int level, StatBlock stats, IFirePattern pattern, float surgePct = 0f, float damageMul = 1f)
     {
         var table = def;
         var lv = level;
@@ -81,7 +83,7 @@ public readonly record struct WeaponStats
 
         return new WeaponStats
         {
-            Damage = src.Has("tick_damage") ? src.Get("tick_damage", 0f) : src.Get("damage", 0f),
+            Damage = (src.Has("tick_damage") ? src.Get("tick_damage", 0f) : src.Get("damage", 0f)) * damageMul,
             Cooldown = float.IsNaN(cd) ? float.NaN : DamageMath.FinalCooldown(cd, stats[StatKey.CooldownPct], surgePct),
             Count = Math.Max(0, count),
             Pierce = Math.Max(1, (int)MathF.Round(src.Get("pierce", 1f))),
@@ -100,11 +102,16 @@ public readonly record struct WeaponStats
             Rotation = src.Get("rotation", 0f),
             Range = src.Get("range", 0f),
             BounceRange = src.Get("bounce_range", 200f),
+            Line = src.Get("line", 0f) > 0f,
             AreaMul = areaMul,
             DamagePct = stats[StatKey.DamagePct],
             CritChance = stats[StatKey.CritChance],
         };
     }
+
+    /// <summary>자동 스킬 피해 배율(2026-11-21 A — <c>rules.hero.auto_skill</c>). 키 주문·규칙 없음 = 1.</summary>
+    public static float AutoMul(World w, WeaponDef def, int level) =>
+        def.Active || w.Defs.Rules.Hero?.AutoSkill is not { } auto ? 1f : auto.Mul(level);
 
     private static bool Contains(IReadOnlyList<string> keys, string key)
     {

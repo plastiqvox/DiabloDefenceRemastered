@@ -50,7 +50,7 @@ public sealed class RealDataLoadTests
         Assert.NotEmpty(normal);
         foreach (var e in normal) Assert.Equal("dt_common", e.DropTable?.Def.Id);
         var common = r.Defs.DropTables.Get("dt_common").Entries.Single(x => x.Pickup.Def.Id == "gold");
-        Assert.Equal(0.10f, common.Chance);
+        Assert.Equal(0.18f, common.Chance);   // 2026-11-21 조작 정체성 A — 일반 적이 약 절반이라 0.10 → 0.18
         Assert.Equal([3, 7], common.Value!);
         var ranks = r.Defs.Rules.Ranks!;
         Assert.Equal("dt_elite", ranks.Elite!.DropTable?.Def.Id);
@@ -64,6 +64,9 @@ public sealed class RealDataLoadTests
         Assert.Equal(0.10f, Potion("dt_elite"));
         Assert.Equal(0.30f, Potion("dt_unique"));
         Assert.Equal(1f, Potion("dt_miniboss"));
+        int Chest(string table) => r.Defs.DropTables.Get(table).Entries.Single(x => x.Pickup.Def.Id == "elite_chest").Value![0];
+        Assert.Equal(1, Chest("dt_miniboss"));   // 2026-11-25 사용자 "중간 보스 보상이 너무 세다": 강화 3 → 1(방 덤 보상과 합쳐 2)
+        Assert.Equal(3, Chest("dt_boss"));
         Assert.Equal(PickupKind.PotionStack, r.Defs.Pickups.Get("healing_potion").Kind);
     }
 }

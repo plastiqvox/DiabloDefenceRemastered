@@ -3,52 +3,127 @@
 // 원작 DiabloDefence exe PNG(sprites/missiles.json 의 exe_*) 와 매직 미사일 그림으로 대신한다. 큰 폭발 bigexp·불화살 폭발 firarwex 는 가져온다(v0.9 플레이 관찰). WP0 이 표에 넣으면 WP5 가 sprite·frames 를 기획 표대로 바꾼다.
 {
   "effects": [
-    // 기획: 번개 lghning 1~8 ×0.35. 대체: 차지드 볼트 miniltng 8프레임
-    { "id": "fx_bolt_hit", "sprite": "miniltng", "frames": [1, 8], "loop": false, "frame_time": 0.04, "scale": 0.5, "blend": "alpha" },
+    // 기획: 번개 lghning 1~8 ×0.35. 대체: 차지드 볼트 miniltng 8프레임. 맞은 자리 빛(2026-11-15 사용자 결정 "마법들은 기본적으로 광원효과" — 주인공 마법이 쓰는 투사체·이펙트는 모두 light, 테스트가 지킴)
+    { "id": "fx_bolt_hit", "sprite": "miniltng", "frames": [1, 8], "loop": false, "frame_time": 0.04, "scale": 0.5, "blend": "alpha",
+      "light": { "fx": "arcs", "color": [150, 185, 255], "radius_mul": 4.0, "duration": 0.25 } },
     // 보스 묶음 B(기획 v0.9.5 3절·열린 질문 58, 설계서 6.20 ㉑): 순간이동 떠난 자리·도착 자리 = 차지드 볼트 miniltng 를 푸르게(원작 순간이동 그림은 다음 가져오기 때)
     { "id": "fx_blink", "sprite": "miniltng", "frames": [1, 8], "loop": false, "frame_time": 0.03, "scale": 0.9, "tint": [170, 200, 255], "blend": "additive" },
     // 기획: 큰 폭발 bigexp 1~16(칸 160), 반경에 맞춤(그림 반폭 최대 약 68px — 배율 1 일 때 덮는 반경 68), 빛·흔들림
     { "id": "fx_fire_explosion", "sprite": "bigexp", "frames": [1, 16], "loop": false, "frame_time": 0.05,
       "fit_radius": 68, "blend": "alpha",
-      "light": { "color": [255, 160, 80], "radius_mul": 1.5, "duration": 0.3 },
+      "light": { "fx": "embers", "color": [255, 160, 80], "radius_mul": 1.5, "duration": 0.3 },
       "shake": { "px": 1, "duration": 0.08 } },
     // 기획: 불화살 폭발 firarwex 1~6(칸 64) ×0.6
-    { "id": "fx_spark", "sprite": "firarwex", "frames": [1, 6], "loop": false, "frame_time": 0.05, "scale": 0.6, "blend": "alpha" },
+    { "id": "fx_spark", "sprite": "firarwex", "frames": [1, 6], "loop": false, "frame_time": 0.05, "scale": 0.6, "blend": "alpha",
+      "light": { "fx": "embers", "color": [255, 160, 80], "radius_mul": 3.0, "duration": 0.25 } },
     { "id": "fx_warning_line", "procedural": "warning_line", "tint": [255, 40, 40], "alpha": 0.35 },
     // 단계 2(wp4 — 이번에 한해 이 파일은 wp4). 기획 13.7: 붉은 원 예고(코드 그림 — 그리기가 telegraph 원으로 그림), 붉은색 α0.35. 블랙애시 불비
     { "id": "fx_warning_circle", "procedural": "warning_circle", "tint": [255, 40, 40], "alpha": 0.35 },
+    // 감전 발동(2026-11-19 사용자 "감전 터졌을 때 효과나 효과음"): 원작 그림 없이 코드로 — 하늘에서 내리꽂는 보랏빛 번개 줄기 + 맞은 자리 섬광·튀는 전기(WorldRenderer.Strike)
+    { "id": "fx_electrocute", "procedural": "strike", "tint": [190, 140, 255],
+      "light": { "fx": "none", "color": [190, 150, 255], "radius_mul": 4.0, "duration": 0.35 }, "shake": { "px": 2, "duration": 0.12 } },
     // 기획 13.7: 산 웅덩이 acidpud1 1~9(생김, 한 번) → acidpud2 1~4(유지 반복), 반경에 맞춤 — 로트피스트 독 웅덩이. fit_radius 는 첫 값(그림 반폭 어림) — 미리보기로 맞춘다
+    // 새 주문(2026-11-15): 파이어 월 장판 하나 = 불길 하나(솟음 firewal1 → 타오름 firewal2 반복, 가산 + 불빛), 가디언 = 나타남 guard1 → 서서 쏨 guard2 반복
+    { "id": "fx_fire_wall", "sprite": "firewal2", "frames": [1, 13], "loop": true, "frame_time": 0.06,
+      "intro": { "sprite": "firewal1", "frames": [1, 13] }, "scale": 0.8, "blend": "additive", "light": { "fx": "embers", "color": [255, 140, 60], "radius_mul": 3.0 } },
+    { "id": "fx_guardian", "sprite": "guard2", "frames": [1, 14], "loop": true, "frame_time": 0.07,
+      "intro": { "sprite": "guard1", "frames": [1, 15] }, "scale": 0.9, "blend": "alpha", "light": { "color": [255, 160, 80], "radius_mul": 20.0 } },
+    // 디아1 주문 1묶음(2026-11-17): 라이트닝 월 장판 하나 = 번개 기둥(lghning 반복, 가산 + 푸른 빛), 블러드 스타 터짐 flareexp, 스톤 커스 = 큰 폭발 bigexp 를 잿빛으로(원작은 투사체 그림 없이 적이 굳음)
+    // 디아2 주문(2026-11-17): 프로즌 오브 터짐·얼음 조각 맞음(같은 그림 작게), 메테오 터짐·바닥 불(장판 — 반복)
+    // 냉기 그림 색조 [100,170,255](2026-11-18 사용자 "빙결은 더 푸르게 — 흰색이라 전기 마법과 구분이 안 됨"): 원본 얼음 그림이 거의 흰색이라 가산이면 번개처럼 보였다. 냉기 투사체(얼음 화살·프로스트 노바·프로즌 오브)도 같은 색
+    { "id": "fx_iceorb_explode", "sprite": "d2_iceorbexplode", "frames": [1, 18], "loop": false, "frame_time": 0.04, "scale": 0.7, "tint": [100, 170, 255], "blend": "additive",
+      "light": { "fx": "frost", "color": [120, 160, 255], "radius_mul": 3.0, "duration": 0.4 } },
+    { "id": "fx_ice_hit", "sprite": "d2_iceorbexplode", "frames": [1, 18], "loop": false, "frame_time": 0.025, "scale": 0.22, "tint": [100, 170, 255], "blend": "additive",
+      "light": { "fx": "frost", "color": [120, 170, 255], "radius_mul": 3.0, "duration": 0.2 } },
+    { "id": "fx_meteor_explode", "sprite": "d2_exparrowexplode", "frames": [1, 16], "loop": false, "frame_time": 0.045, "fit_radius": 90, "blend": "additive",
+      "light": { "fx": "embers", "color": [255, 178, 64], "radius_mul": 2.0, "duration": 0.5 },
+      "shake": { "px": 3, "duration": 0.2 } },
+    { "id": "fx_meteor_fire", "sprite": "d2_groundfire", "frames": [1, 37], "loop": true, "frame_time": 0.05, "scale": 0.7, "blend": "additive",
+      "light": { "fx": "embers", "color": [255, 160, 70], "radius_mul": 3.0 } },
+    // 네크로맨서 뼈 주문(2026-11-18): 뼈 부서짐(티스·본 스피어), 본 스피릿 터짐
+    { "id": "fx_bone_hit", "sprite": "d2_teethexplode", "frames": [1, 13], "loop": false, "frame_time": 0.03, "scale": 0.45, "blend": "additive",
+      "light": { "fx": "dust", "color": [230, 225, 205], "radius_mul": 2.5, "duration": 0.2 } },
+    { "id": "fx_bonespirit_explode", "sprite": "d2_bonespiritexplode", "frames": [1, 13], "loop": false, "frame_time": 0.04, "scale": 0.8, "blend": "additive",
+      "light": { "fx": "arcane", "color": [235, 230, 215], "radius_mul": 3.0, "duration": 0.35 } },
+    // 네크로맨서 독·시체 폭발(2026-11-18)
+    { "id": "fx_corpse_explode", "sprite": "d2_corpseexplode", "frames": [1, 13], "loop": false, "frame_time": 0.045, "fit_radius": 90, "blend": "alpha",
+      "light": { "fx": "embers", "color": [255, 178, 64], "radius_mul": 2.0, "duration": 0.4 }, "shake": { "px": 2, "duration": 0.12 } },
+    { "id": "fx_poison_explode", "sprite": "d2_corpseexplodepoison", "frames": [1, 13], "loop": false, "frame_time": 0.045, "fit_radius": 80, "blend": "additive",
+      "light": { "fx": "poison", "color": [120, 230, 90], "radius_mul": 2.0, "duration": 0.4 } },
+    // 독 구름(2026-11-18 포이즌 익스플로전 — 시체가 독으로 터진 뒤 그 자리에 머무는 구름): 시체 독 터짐 한 번(intro) → 녹색 독 불꽃을 반경 안에 흩어 반복
+    { "id": "fx_poison_cloud", "sprite": "d2_poisonsparks", "frames": [1, 31], "loop": true, "frame_time": 0.05, "scale": 0.8, "tint": [150, 255, 120], "blend": "additive",
+      "intro": { "sprite": "d2_corpseexplodepoison", "frames": [1, 13] }, "scatter": { "per_radius": 24, "min": 4 },
+      "light": { "fx": "poison", "color": [120, 230, 90], "radius_mul": 1.5 } },
+    { "id": "fx_poison_hit", "sprite": "d2_poisonsparks", "frames": [1, 31], "loop": false, "frame_time": 0.02, "scale": 0.5, "blend": "additive",
+      "light": { "fx": "poison", "color": [120, 230, 90], "radius_mul": 2.5, "duration": 0.25 } },
+    // 디아2 냉기 주문·하이드라(2026-11-18): 블리자드 장판(떨어지는 얼음을 흩뿌림), 프로스트 노바 맞음, 하이드라 몸(포탑 — 반복)
+    { "id": "fx_blizzard", "sprite": "d2_icestormfall", "frames": [1, 6], "loop": true, "frame_time": 0.06, "scale": 0.8, "tint": [100, 170, 255], "blend": "additive",
+      "scatter": { "per_radius": 22, "min": 4 }, "light": { "fx": "frost", "color": [140, 190, 255], "radius_mul": 2.5 } },
+    { "id": "fx_glacial_explode", "sprite": "d2_freezeexplode", "frames": [1, 15], "loop": false, "frame_time": 0.035, "fit_radius": 80, "tint": [100, 170, 255], "blend": "additive",
+      "light": { "fx": "frost", "color": [120, 170, 255], "radius_mul": 2.5, "duration": 0.4 } },
+    { "id": "fx_frostnova_hit", "sprite": "d2_icestormimpact", "frames": [1, 6], "loop": false, "frame_time": 0.04, "scale": 0.5, "tint": [100, 170, 255], "blend": "additive",
+      "light": { "fx": "frost", "color": [140, 190, 255], "radius_mul": 2.0, "duration": 0.25 } },
+    // 하이드라 머리: 서기 NU 반복, 쏠 때 공격 A1 한 번(2026-11-18 "멀뚱멀뚱 서 있는 느낌" — 쏘는 간격 0.5초 안에 끝나게 0.035 × 12)
+    { "id": "fx_hydra", "sprite": "d2_hydra_nu", "frames": [1, 12], "loop": true, "frame_time": 0.08, "scale": 1.0, "blend": "alpha",
+      "attack": { "sprite": "d2_hydra_a1", "frames": [1, 12], "frame_time": 0.035 },
+      "light": { "fx": "embers", "color": [255, 150, 60], "radius_mul": 12.0 } },
+    // 우두머리 오라(2026-11-18): 발밑 반복 그림(접두사 overlay — 그리기가 늘 그림)·오라가 주인공을 칠 때 그림
+    { "id": "fx_aura_might",      "sprite": "d2_aura_might",      "frames": [1, 15], "loop": true, "frame_time": 0.06, "scale": 1.4, "blend": "additive" },
+    { "id": "fx_aura_defiance",   "sprite": "d2_aura_defiance",   "frames": [1, 15], "loop": true, "frame_time": 0.06, "scale": 1.4, "blend": "additive" },
+    { "id": "fx_aura_fanatic",    "sprite": "d2_aura_fanatic",    "frames": [1, 30], "loop": true, "frame_time": 0.05, "scale": 1.4, "blend": "additive" },
+    { "id": "fx_aura_holyfire",   "sprite": "d2_aura_holyfire",   "frames": [1, 19], "loop": true, "frame_time": 0.06, "scale": 1.4, "blend": "additive" },
+    { "id": "fx_aura_holyfreeze", "sprite": "d2_aura_holyfreeze", "frames": [1, 15], "loop": true, "frame_time": 0.07, "scale": 1.4, "blend": "additive" },
+    { "id": "fx_aura_holyshock",  "sprite": "d2_aura_holyshock",  "frames": [1, 14], "loop": true, "frame_time": 0.06, "scale": 1.4, "blend": "additive" },
+    { "id": "fx_aura_conviction", "sprite": "d2_aura_conviction", "frames": [1, 21], "loop": true, "frame_time": 0.06, "scale": 1.4, "blend": "additive" },
+    { "id": "fx_hit_holyfire",  "sprite": "d2_hit_holyfire",  "frames": [1, 18], "loop": false, "frame_time": 0.04, "blend": "additive",
+      "light": { "fx": "embers", "color": [255, 150, 60], "radius_mul": 2.0, "duration": 0.3 } },
+    { "id": "fx_hit_holyshock", "sprite": "d2_hit_holyshock", "frames": [1, 20], "loop": false, "frame_time": 0.03, "blend": "additive",
+      "light": { "fx": "arcs", "color": [170, 200, 255], "radius_mul": 2.0, "duration": 0.25 } },
+    // 네크로맨서 저주(2026-11-18): 걸린 적 머리 위 반복 그림(그리기가 저주 동안 적 발 자리에)
+    { "id": "fx_curse_amplify",   "sprite": "d2_curseamplify",   "frames": [1, 24], "loop": true, "frame_time": 0.06, "blend": "additive", "light": { "fx": "none", "color": [200, 80, 200], "radius_mul": 1.0 } },
+    { "id": "fx_curse_weaken",    "sprite": "d2_curseweaken",    "frames": [1, 24], "loop": true, "frame_time": 0.06, "blend": "additive", "light": { "fx": "none", "color": [200, 80, 200], "radius_mul": 1.0 } },
+    { "id": "fx_curse_decrepify", "sprite": "d2_cursedecrepify", "frames": [1, 24], "loop": true, "frame_time": 0.06, "blend": "additive", "light": { "fx": "none", "color": [200, 80, 200], "radius_mul": 1.0 } },
+    { "id": "fx_curse_lowerres",  "sprite": "d2_curselowerres",  "frames": [1, 29], "loop": true, "frame_time": 0.06, "blend": "additive", "light": { "fx": "none", "color": [200, 80, 200], "radius_mul": 1.0 } },
+    { "id": "fx_lightning_wall", "sprite": "lghning", "frames": [1, 8], "loop": true, "frame_time": 0.05,
+      "scale": 0.7, "blend": "additive", "light": { "fx": "arcs", "color": [150, 190, 255], "radius_mul": 3.0 } },
+    { "id": "fx_blood_star_hit", "sprite": "flareexp", "frames": [1, 7], "loop": false, "frame_time": 0.05, "scale": 0.6, "blend": "additive",
+      "light": { "fx": "embers", "color": [255, 70, 60], "radius_mul": 3.0, "duration": 0.3 } },
+    { "id": "fx_stone_curse", "sprite": "bigexp", "frames": [1, 16], "loop": false, "frame_time": 0.04,
+      "fit_radius": 68, "tint": [170, 170, 160], "alpha": 0.8, "blend": "alpha",
+      "light": { "fx": "dust", "color": [200, 200, 190], "radius_mul": 1.2, "duration": 0.25 } },
     { "id": "fx_poison_pool", "sprite": "acidpud2", "frames": [1, 4], "loop": true, "frame_time": 0.1,
       "intro": { "sprite": "acidpud1", "frames": [1, 9] }, "fit_radius": 40, "blend": "alpha" },
     // 포탈(2026-11-15 사용자 결정 "둘레 문을 없애고 출구는 포탈, 적은 붉은 포탈에서"): 열림(16) 한 번 → 유지(16) 반복. 출구 푸른 포탈은 방이 끝날 때까지 그리기가 반복하고,
     // 적 붉은 포탈은 표시 이벤트라 열림 + 한 바퀴(약 1.9초)만 — rules.rooms.portals
     { "id": "fx_portal_blue", "sprite": "portal2", "frames": [1, 16], "loop": true, "frame_time": 0.06,
-      "intro": { "sprite": "portal1", "frames": [1, 16] }, "blend": "alpha", "light": { "color": [110, 150, 255], "radius_mul": 2.0 } },
+      "intro": { "sprite": "portal1", "frames": [1, 16] }, "blend": "alpha", "light": { "fx": "portal", "color": [110, 150, 255], "radius_mul": 2.0 } },
     { "id": "fx_portal_red", "sprite": "rportal2", "frames": [1, 16], "loop": true, "frame_time": 0.06,
-      "intro": { "sprite": "rportal1", "frames": [1, 16] }, "blend": "alpha", "light": { "color": [255, 70, 50], "radius_mul": 2.0 } }
+      "intro": { "sprite": "rportal1", "frames": [1, 16] }, "blend": "alpha", "light": { "fx": "portal", "color": [255, 70, 50], "radius_mul": 2.0 } }
   ],
   "projectiles": [
     // 기획 13.7: 화살 arrows 원색 ×0.9, 반경 4, 260px/s, 350px, 장애물 막힘. 대체 그림: exe 화살(16방향)
     // ×0.6 은 바닥 무늬에 묻혀 안 보였다(플레이 관찰) → 기획 값 ×0.9. 그리기가 적 탄 둘레 빛도 더한다
+    // 2026-11-17 "투사체 모두 광원화": 약한 따뜻한 빛 + 뒤로 엷은 바람 줄(fx wind) — 어둠 속 화살이 날아오는 게 보이게, 주문만큼 밝지는 않게
     { "id": "pj_enemy_arrow", "sprite": "exe_arrow", "scale": 0.9, "blend": "alpha",
-      "radius": 4, "speed": 260, "range": 350, "blocked_by_obstacles": true, "pierce": 1 },
+      "radius": 4, "speed": 260, "range": 350, "blocked_by_obstacles": true, "pierce": 1,
+      "light": { "fx": "wind", "color": [230, 215, 190], "radius": 45, "intensity": 0.3, "height": 30 } },
     // 단계 2(wp4 — 이번에 한해 이 파일은 wp4). 기획 13.7: 불화살 farrow1..16(4프레임) ×0.9, 반경 5, 240px/s, 380px, 장애물 막힘, 맞으면 fx_spark(폭발 피해 없음) — 블랙애시 불화살 부채
     { "id": "pj_fire_arrow", "sprite": "farrow", "scale": 0.9, "blend": "alpha",
       "radius": 5, "speed": 240, "range": 380, "blocked_by_obstacles": true, "pierce": 1, "hit_effect": "fx_spark",
-      "light": { "color": [255, 150, 70], "radius": 90, "intensity": 0.6, "height": 36 } },   // 불화살 빛(2026-11-13)
+      "light": { "fx": "embers", "color": [255, 150, 70], "radius": 90, "intensity": 0.6, "height": 36 } },   // 불화살 빛(2026-11-13)
     // 기획 13.7: 보스 파이어볼 fireba1..16 ×0.9, 반경 10, 260px/s, 600px, 장애물 막힘, 폭발 반경 50·피해 ×1.0·fx_fire_explosion — 해골왕 파이어볼 부채
     { "id": "pj_boss_fireball", "sprite": "fireba", "scale": 0.9, "blend": "alpha",
       "radius": 10, "speed": 260, "range": 600, "blocked_by_obstacles": true, "pierce": 1,
       "explosion": { "damage_mul": 1.0, "radius": 50, "effect": "fx_fire_explosion" },
-      "light": { "color": [255, 140, 60], "radius": 170, "intensity": 1.0, "height": 44 } },   // 2026-11-13
+      "light": { "fx": "embers", "color": [255, 140, 60], "radius": 170, "intensity": 1.0, "height": 44 } },   // 2026-11-13
     // 우두머리 접두사 탄(2026-11-14 디아2식, 기획 9.3). 주인공 무기 그림(매직 미사일 miniltng·비전 구체 holy)과 갈리게 색조를 넣고 작게
     // 번개 강화 전기 튐: miniltng ×0.6 노란 색조, 반경 5, 170px/s, 230px, 장애물 막힘
-    { "id": "pj_spark", "sprite": "miniltng", "scale": 0.6, "tint": [255, 225, 110], "blend": "alpha",
+    { "id": "pj_spark", "sprite": "miniltng", "scale": 0.6, "tint": [190, 215, 255], "blend": "alpha",
       "radius": 5, "speed": 170, "range": 230, "blocked_by_obstacles": true, "pierce": 1, "hit_effect": "fx_bolt_hit",
-      "light": { "color": [255, 230, 140], "radius": 70, "intensity": 0.6, "height": 30 } },
+      "light": { "fx": "arcs", "color": [160, 190, 255], "radius": 70, "intensity": 0.6, "height": 30 } },
     // 냉기 강화 죽음 서리 조각: holy ×0.45 하늘색, 반경 5, 150px/s, 260px — 쏜 적의 hit_flags(냉기)를 이어받아 맞으면 둔화
     { "id": "pj_frost_shard", "sprite": "holy", "scale": 0.45, "tint": [130, 200, 255], "blend": "alpha",
       "radius": 5, "speed": 150, "range": 260, "blocked_by_obstacles": true, "pierce": 1,
-      "light": { "color": [120, 180, 255], "radius": 80, "intensity": 0.6, "height": 30 } }
+      "light": { "fx": "frost", "color": [120, 180, 255], "radius": 80, "intensity": 0.6, "height": 30 } }
   ]
 }

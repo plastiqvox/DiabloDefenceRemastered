@@ -3,7 +3,7 @@ using DiabloDefenceRemastered.UI;
 namespace DiabloDefenceRemastered.Scenes.Overlays;
 
 /// <summary>
-/// 설정 (설계서 8.1·8.3, 기획 12.3): 전체 화면, 화면 흔들림, 미니맵, 피해 숫자, 음량 셋(전체·효과음·음악, 0~100% 10% 단위).
+/// 설정 (설계서 8.1·8.3, 기획 12.3): 전체 화면, 해상도(자동 + 모니터에 들어가는 16:9 — <see cref="App.WindowControl.ResolutionChoices"/>, 바로 적용), 화면 흔들림, 미니맵, 피해 숫자, 음량 셋(전체·효과음·음악, 0~100% 10% 단위).
 /// ←→ 로 값 바꾸기(켬/끔은 Enter 도), 바뀔 때마다 저장(<c>SaveSettings</c>)·음량 적용(<c>Audio.SetVolumes</c>)·<see cref="GameFlow.SettingsChanged"/>(전체 화면은 창 쪽 WP7).
 /// 음량이 저장에 없으면 <c>rules.audio.defaults</c> 를 보이고, 처음 바꿀 때 그 값에서 시작한다(8.3 — 기본값은 rules 한 곳).
 /// </summary>
@@ -13,8 +13,8 @@ public sealed class SettingsOverlay(GameFlow flow) : IScene
     private SceneStack? _stack;
     private GameSettings _settings = new();
 
-    private enum Row { Fullscreen, Shake, Minimap, Damage, Master, Sfx, Music, Back }
-    private static readonly Row[] Rows = [Row.Fullscreen, Row.Shake, Row.Minimap, Row.Damage, Row.Master, Row.Sfx, Row.Music, Row.Back];
+    private enum Row { Fullscreen, Resolution, Shake, Minimap, Damage, Remaster, Master, Sfx, Music, Back }
+    private static readonly Row[] Rows = [Row.Fullscreen, Row.Resolution, Row.Shake, Row.Minimap, Row.Damage, Row.Remaster, Row.Master, Row.Sfx, Row.Music, Row.Back];
 
     public bool PausesBelow => true;
     public bool DrawsBelow => true;
@@ -38,9 +38,11 @@ public sealed class SettingsOverlay(GameFlow flow) : IScene
         _menu.SetItems(Rows.Select(r => new MenuItem(r switch
         {
             Row.Fullscreen => $"전체 화면  {OnOff(_settings.Fullscreen)}",
+            Row.Resolution => $"해상도  {ResolutionLabel(_settings)}",
             Row.Shake => $"화면 흔들림  {OnOff(_settings.ScreenShake)}",
             Row.Minimap => $"미니맵  {OnOff(_settings.ShowMinimap)}",
             Row.Damage => $"피해 숫자  {OnOff(_settings.ShowDamageNumbers)}",
+            Row.Remaster => $"리마스터 그림  {OnOff(_settings.RemasterSprites)}  (다시 시작하면 적용)",
             Row.Master => $"전체 음량  {RunText.Percent(m)}",
             Row.Sfx => $"효과음  {RunText.Percent(s)}",
             Row.Music => $"음악  {RunText.Percent(mu)}",
@@ -78,9 +80,11 @@ public sealed class SettingsOverlay(GameFlow flow) : IScene
         var next = row switch
         {
             Row.Fullscreen => _settings with { Fullscreen = !_settings.Fullscreen },
+            Row.Resolution => _settings with { Resolution = NextResolution(_settings.Resolution, step) },
             Row.Shake => _settings with { ScreenShake = !_settings.ScreenShake },
             Row.Minimap => _settings with { ShowMinimap = !_settings.ShowMinimap },
             Row.Damage => _settings with { ShowDamageNumbers = !_settings.ShowDamageNumbers },
+            Row.Remaster => _settings with { RemasterSprites = !_settings.RemasterSprites },
             Row.Master => _settings with { MasterVolume = Step(m, step) },
             Row.Sfx => _settings with { SfxVolume = Step(s, step) },
             Row.Music => _settings with { MusicVolume = Step(mu, step) },
@@ -91,6 +95,23 @@ public sealed class SettingsOverlay(GameFlow flow) : IScene
         flow.ApplySettings(_settings);
         flow.App.Audio?.PlayUi("menu_select");
         Refresh();
+    }
+
+    /// <summary>자동이면 지금 쓰는 크기도 같이 보인다.</summary>
+    private static string ResolutionLabel(GameSettings s)
+    {
+        var size = App.WindowControl.WindowSize(s);
+        var text = $"{size.X}×{size.Y}";
+        return App.WindowControl.ParseResolution(s.Resolution) == size ? text : $"자동 ({text})";
+    }
+
+    /// <summary>자동 → 후보들 → 자동 순으로 돈다(←→ 둘 다).</summary>
+    private static string? NextResolution(string? current, int step)
+    {
+        var list = new List<string?> { null };
+        list.AddRange(App.WindowControl.ResolutionChoices(App.WindowControl.Display).Select(App.WindowControl.ResolutionText));
+        var i = Math.Max(0, list.IndexOf(current));
+        return list[((i + step) % list.Count + list.Count) % list.Count];
     }
 
     public void Draw(RenderContext rc, float alpha)

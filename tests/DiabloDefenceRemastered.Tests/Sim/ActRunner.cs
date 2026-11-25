@@ -5,11 +5,14 @@ namespace DiabloDefenceRemastered.Tests.Sim;
 
 /// <summary>
 /// 액트 실행 시나리오 도우미 (설계서 10.1 <c>Sim</c> — <c>RunSession</c> + <c>AutoplayPolicy</c> + <c>--god</c>, v0.7.1 방 틱 상한).
-/// 방마다 방 시계 상한(일반 방 = 생존 길이 + <c>cleanup_limit</c> + 60s)과 보상·문 단계 상한(<c>autoplay_door_skip</c> + 10s)을 두고, 넘으면 그 방·단계를 적고 실패한다.
+/// 방마다 방 시계 상한(일반 방 = 생존 길이 + 정리 시험 상한 <see cref="CleanupBound"/>)과 보상·문 단계 상한(<c>autoplay_door_skip</c> + 10s)을 두고, 넘으면 그 방·단계를 적고 실패한다.
 /// 해시는 시험용 요약(WP7 <c>StateHasher</c> 전) — 틱·주인공·적(정의·위치·HP)·난수 상태.
 /// </summary>
 public static class ActRunner
 {
+    /// <summary>정리 단계 시험 상한(초). 2026-11-19 정리 안전장치(cleanup_limit 25 — 남은 적 무너뜨림)를 없애 자동 조작이 남은 적을 다 잡을 때까지 기다린다 — 예전 25 + 60 보다 넉넉히.</summary>
+    public const float CleanupBound = 180f;
+
     public sealed record Result(RunState Run, AutoplayPolicy Policy, int Ticks, IReadOnlyList<ulong> Hashes, int PeakAlive,
                                 float KiteSeconds, int Spawned, int Fallbacks, int BandSpawns, RunOutcome Outcome);
 
@@ -26,12 +29,12 @@ public static class ActRunner
         var kiteTicks = 0;
         int spawned = 0, fallbacks = 0, band = 0;
         var phaseLimit = MathX.SecondsToTicks(rules.AutoplayDoorSkip + 10f, World.Dt);
-        var cleanupLimit = MathX.SecondsToTicks(rules.CleanupLimit + 60f, World.Dt);
+        var cleanupLimit = MathX.SecondsToTicks(CleanupBound, World.Dt);
         while (true)
         {
             var w = session.World;
             var room = w.Room!;
-            // 방 틱 상한(기획 15절 v0.8.1): 일반 = 생존 길이, 정예 = 생성 상한 2:30 + 1:30, 보스 = 6:00 — 그 위에 정리 안전장치 + 60s
+            // 방 틱 상한(기획 15절 v0.8.1): 일반 = 생존 길이, 정예 = 생성 상한 2:30 + 1:30, 보스 = 6:00 — 그 위에 정리 시험 상한
             var survive = room.SurviveTicks > 0 ? room.SurviveTicks
                 : room.Plan.Kind == RoomKind.Boss ? MathX.SecondsToTicks(360f, World.Dt)
                 : MathX.SecondsToTicks(rules.EliteSpawnCap.Seconds + 90f, World.Dt);

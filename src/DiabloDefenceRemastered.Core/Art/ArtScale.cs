@@ -1,14 +1,23 @@
 namespace DiabloDefenceRemastered.Core.Art;
 
 /// <summary>
-/// 그림 배율 s (설계서 7.1, v0.8 사용자 결정 U, 소유 WP5). 시뮬레이션은 s 를 모른다 — 카메라·<c>World.ViewRect</c>·생성 띠는 늘 960×540 월드 px 이고,
-/// 렌더만 <c>WorldRT</c> 를 (960·s)×(540·s) 로 잡아 월드 → 타깃 변환에 s 를 곱한다. 그림마다 그리는 배율 = s ÷ 메타 <c>scale</c>(정수 — 모두 <c>PointClamp</c>).
+/// 그림·렌더 배율(설계서 7.1). 시뮬레이션은 배율을 모른다 — 카메라·<c>World.ViewRect</c>·생성 띠는 늘 960×540 월드 px 이다.
+/// 렌더 배율은 창과 에셋 최대 배율로 정한다. 그림 좌표는 메타 <c>scale</c> 로 나눠 월드에 놓고, 타깃 변환에 렌더 배율을 곱한다.
 /// 그래픽 없는 순수 계산이라 Core 에 두고 시험한다(게임 <c>Rendering/</c> 이 부른다).
 /// </summary>
 public static class ArtScale
 {
     /// <summary>가상(월드) 화면 크기 960×540.</summary>
     public static readonly Int2 Virtual = new(960, 540);
+
+    /// <summary>창의 레터박스를 덮는 1·2·4배 중 가장 작은 렌더 배율. 에셋 최대 배율을 넘겨 메모리를 쓰지 않는다.</summary>
+    public static int ForDisplay(Int2 present, int assetScale)
+    {
+        if (!Assets.AssetScale.IsSupported(assetScale)) throw new ArgumentOutOfRangeException(nameof(assetScale));
+        var fit = MathF.Min(present.X / (float)Virtual.X, present.Y / (float)Virtual.Y);
+        var requested = fit <= 1f ? 1 : fit <= 2f ? 2 : 4;
+        return Math.Min(requested, assetScale);
+    }
 
     /// <summary><c>WorldRT</c> 크기 = (960·s)×(540·s).</summary>
     public static Int2 WorldTarget(int s)
@@ -18,7 +27,7 @@ public static class ArtScale
     }
 
     /// <summary>
-    /// 그리는 배율 = s ÷ 그림 <paramref name="metaScale"/>. {1, s} 밖이거나 s 를 나누지 않으면 예외 — 시작 검사(WP7, <c>AssetScale.FitsArtScale</c>)가 이미 막았어야 하는 버그다.
+    /// 에셋 최대 배율까지 정수 확대하는 배율 = s ÷ 그림 <paramref name="metaScale"/>. 묶음에 넣을 수 없는 배율이면 예외.
     /// </summary>
     public static int DrawScale(int s, int metaScale)
     {

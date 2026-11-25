@@ -70,7 +70,7 @@ public class UpscaleTests
         Assert.True(m.TryGetFile("d1/monsters/zombie@bluered.png", out var z) && z.Scale == 2);
         Assert.True(m.TryGetFile("d1/monsters/skelaxe.png", out var s) && s.Scale == 1);   // 범위 밖
         Assert.True(m.TryGetFile("d1/hero/slt.png", out var h) && h.Scale == 1);
-        Assert.True(m.TryGetFile("d1/maps/cathedral_arena/minimap.png", out var mm) && mm.Scale == 1);
+        Assert.False(m.TryGetFile("d1/maps/cathedral_arena/minimap.png", out _));   // 2026-11-19 굽지 않음
         var meta = SpriteMeta.Read(Path.Combine(f.Out, "d1/monsters/zombie.json"));
         Assert.Equal(2, meta.Scale);
         Assert.Empty(meta.Validate());

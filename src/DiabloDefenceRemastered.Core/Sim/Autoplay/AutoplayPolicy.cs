@@ -92,7 +92,9 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
         if (world.Room?.Shop is { Open: true } open) return ShopCommand(world, open);   // 상인 창 앱 틱(v0.9 — 판 틱이 돌지 않음)
         var command = Decide(world);
         if (ShouldDrink(world)) command = command with { Buttons = command.Buttons | CommandButtons.Drink };
+        if (ShouldDrinkMana(world)) command = command with { Buttons = command.Buttons | CommandButtons.DrinkMana };
         if (ShouldBlink(world, out var blink)) command = command with { Move = blink, Buttons = command.Buttons | CommandButtons.Blink };
+        command = command with { Buttons = command.Buttons | SpellButtons(world) };   // 2026-11-15 키로 쓰는 주문: 대상이 있고 쓸 수 있으면 누름
         return command;
     }
 
@@ -171,7 +173,18 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
     {
         var hero = world.Hero;
         if (world.Defs.Rules.Hero?.Potions is not { } potions || hero.Dead || world.Outcome != RunOutcome.Running) return false;
-        return hero.MaxHp > 0f && hero.Hp < hero.MaxHp * potions.BotThreshold && !hero.Heal.Active && hero.Potions > 0;
+        return hero.MaxHp > 0f && hero.Hp < hero.MaxHp * potions.BotThreshold && !hero.Heal.Active && hero.Potions + hero.RejuvPotions > 0;
+    }
+
+    /// <summary>마나 물약(2026-11-15): 키 주문이 있고 마나 &lt; 최대 × <c>bot_mana_threshold</c> ∧ 마나 회복 중 아님 ∧ 마나·회복 물약 ≥ 1 이면 <c>DrinkMana</c>.</summary>
+    public static bool ShouldDrinkMana(World world)
+    {
+        var hero = world.Hero;
+        if (world.Defs.Rules.Hero?.Potions is not { } potions || hero.Dead || world.Outcome != RunOutcome.Running) return false;
+        var max = hero.Stats[StatKey.MaxMana];
+        if (max <= 0f || hero.ManaHeal.Active || hero.ManaPotions + hero.RejuvPotions <= 0 || hero.Mana >= max * potions.BotManaThreshold) return false;
+        for (var i = 0; i < WeaponSlots.SlotCount; i++) if (hero.Weapons[i].Def is { Active: true }) return true;
+        return false;
     }
 
     private PlayerCommand Decide(World world)
@@ -532,9 +545,25 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
             RewardKind.WeaponBundle => 2,
             RewardKind.Merchant when hero.Gold >= MerchantGold => 2,   // v0.9(기획 15절): 금화 ≥ 150 이면 보물 상자와 같은 순위(첫 값)
             RewardKind.Shrine => 3 + ShrineOrder(reward.Id),
+            RewardKind.MetaShards => 5,   // 영구 재화(2026-11-15) — 생존에는 상관없어 강화 뒤, 쓸모없는 마법서보다 앞
             RewardKind.WeaponCards => 6,
             _ => 7,
         };
+    }
+
+    /// <summary>자동 조작 주문(2026-11-15): 잡은 대상이 있으면 쓸 수 있는(쿨·마나) active 칸의 주문 키를 모두 누름 — 마나를 남겨 두지 않는 단순 규칙.</summary>
+    private static CommandButtons SpellButtons(World world)
+    {
+        var hero = world.Hero;
+        if (hero.TargetId == EntityId.None) return CommandButtons.None;
+        var b = CommandButtons.None;
+        for (var i = 0; i < WeaponSlots.SlotCount; i++)
+        {
+            if (!Weapons.WeaponsSystem.CanCast(hero, hero.Weapons[i])) continue;
+            var key = Weapons.WeaponsSystem.SpellIndex(hero, i);
+            if (key >= 0) b |= Weapons.WeaponsSystem.SpellButtons[key];
+        }
+        return b;
     }
 
     private static int ShrineOrder(string id) =>
@@ -550,7 +579,9 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
             owned++;
             if (w.Level < 8) return true;
         }
-        return owned < Math.Max(1, hero.WeaponSlotsOpen) || owned == 0;
+        // 2026-11-15 줄 단위: 무기가 없거나, 스킬 줄(2026-11-25 자동 무기 포함)·패시브 줄에 빈칸이 있으면 쓸모 있음(꽉 차면 교체뿐이라 만렙 빌드에는 안 감)
+        return owned == 0 || Progression.Build.SkillCount(hero) < Progression.Build.ActiveCap(hero)
+            || Progression.Build.PassiveRowCount(hero) < hero.PassiveSlotsOpen;
     }
 
     /// <summary>문 틈 칸 가운데(월드 px).</summary>

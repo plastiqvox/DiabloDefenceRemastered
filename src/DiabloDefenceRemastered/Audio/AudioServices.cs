@@ -10,7 +10,7 @@ namespace DiabloDefenceRemastered.Audio;
 /// <see cref="AudioSystem"/>(신호 → 소리) = Core <see cref="SoundPipeline"/>(연결 표·고르기) + <see cref="SoundBank"/>(WAV·목소리 칸) + <see cref="MusicPlayer"/>(페이드·덕킹).
 /// <para>
 /// 무음(<see cref="AppOptions.Muted"/>, 개발 옵션 실행의 기본값)이면 효과음 파일을 읽지 않고 재생하지 않지만 고르기는 그대로 돌린다 — 길이 색인(<c>d1/sound/index.json</c>)이
-/// 같으므로 <c>AUDIO</c> 수가 소리 켬과 같다. 장치를 못 열면(<see cref="NoAudioHardwareException"/> 등) 경고 후 무음으로 계속한다.
+/// (디아2 소리는 <c>d2/sound/index.json</c> 을 합침) 같으므로 <c>AUDIO</c> 수가 소리 켬과 같다. 장치를 못 열면(<see cref="NoAudioHardwareException"/> 등) 경고 후 무음으로 계속한다.
 /// 자원 폴더 = 실행 폴더의 <c>Assets</c>(csproj 가 <c>DdrAssetDir</c> 을 그리로 복사, 1.3).
 /// </para>
 /// <para>
@@ -41,27 +41,28 @@ public static class AudioServices
         log.Info($"AUDIO device=\"{device}\"");
         if (!muted && !DeviceUsable(log)) muted = true;
 
-        var index = ReadSoundIndex(assetRoot, log);
+        // 디아2 소리 색인(2026-11-18, 가져오기 d2 명령)을 합친다 — 없으면 d2 소리 길이를 1틱으로 센다(경고는 d1 색인만)
+        var index = SoundIndex.Merge(ReadSoundIndex(assetRoot, SoundIndexPath, log, warnMissing: true), ReadSoundIndex(assetRoot, AssetFormat.D2SoundIndexPath, log, warnMissing: false));
         var availability = ReadAvailability(assetRoot, log);
         return new AudioSystem(app.Defs, rules, assetRoot, new SoundIndexDurations(index), availability, app.Options.Seed, muted, log);
     }
 
-    private static SoundIndex ReadSoundIndex(string assetRoot, IAppLog log)
+    private static SoundIndex ReadSoundIndex(string assetRoot, string rel, IAppLog log, bool warnMissing)
     {
-        var path = Path.Combine(assetRoot, SoundIndexPath);
+        var path = Path.Combine(assetRoot, rel);
         try
         {
             if (File.Exists(path))
             {
                 var index = SoundIndex.Read(path);
-                foreach (var e in index.Validate()) log.Warn($"AUDIO 소리 색인: {e}");
+                foreach (var e in index.Validate()) log.Warn($"AUDIO 소리 색인({rel}): {e}");
                 return index;
             }
-            log.Warn($"AUDIO 소리 색인이 없다({SoundIndexPath}) — 모든 소리 길이를 1틱으로 센다");
+            if (warnMissing) log.Warn($"AUDIO 소리 색인이 없다({rel}) — 그 소리 길이를 1틱으로 센다");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
         {
-            log.Warn($"AUDIO 소리 색인을 읽지 못했다({ex.Message}) — 모든 소리 길이를 1틱으로 센다");
+            log.Warn($"AUDIO 소리 색인을 읽지 못했다({rel}: {ex.Message}) — 그 소리 길이를 1틱으로 센다");
         }
         return new SoundIndex { Format = SoundIndex.CurrentFormat };
     }

@@ -50,6 +50,7 @@ public static class EnemyFactory
             cdPct += Stat(a.Stats, EnemyStatKey.AttackCooldownPct);
             immunities |= Immunities.FromNames(a.Immunities);
             if (a.Chill) hitFlags |= DamageFlags.Chill;
+            if (a.Amplify) hitFlags |= DamageFlags.Amplify;   // 저주받은(2026-11-18)
             extraShots += Math.Max(0, a.ExtraShots);
         }
         e.HitFlags = hitFlags;
@@ -57,8 +58,22 @@ public static class EnemyFactory
 
         var minutes = world.DifficultyMinutes;
         var scaling = world.Stage?.Scaling;
-        var timeHp = def.TimeScaling && scaling is not null ? EnemyMath.TimeHpMul(scaling, minutes) : 1f;
-        var timeDmg = def.TimeScaling && scaling is not null ? EnemyMath.TimeDmgMul(scaling, minutes) : 1f;
+        float timeHp = 1f, timeDmg = 1f;
+        if (def.TimeScaling && scaling is not null)
+        {
+            // 2026-11-15: 방 순번 성장이 있으면 방 자리 × 액트 배율(방 안 시간과 무관), 없으면 예전 난이도 분 식
+            if (scaling.ByRoom && world.Room is { } room)
+            {
+                timeHp = Combat.DamageMath.RoomMul(scaling.Hp, scaling.RoomHp, room.Plan.Index);
+                timeDmg = Combat.DamageMath.RoomMul(scaling.Damage, scaling.RoomDamage, room.Plan.Index);
+            }
+            else
+            {
+                timeHp = EnemyMath.TimeHpMul(scaling, minutes);
+                timeDmg = EnemyMath.TimeDmgMul(scaling, minutes);
+            }
+        }
+        else if (scaling is not null) timeDmg = scaling.BossDamage;   // 보스 본체: 성장 없이 액트 한 값(2026-11-24)
         e.Hp = e.MaxHp = EnemyMath.FinalHp(def.Hp, timeHp, rankDef?.Hp ?? 1f, hpPct);
         // --boss-hp(6.20 ⑩): 중간 보스·보스는 최대 × 값으로 시작 — 첫 틱의 페이즈 처리가 문턱대로 넘긴다
         if (world.Options.BossHp is { } bossHp && def.Rank is DefRank.Miniboss or DefRank.Boss) e.Hp = e.MaxHp * Math.Clamp(bossHp, 1e-4f, 1f);

@@ -26,6 +26,12 @@ public readonly record struct PointLight(Vector2 Pos, float Radius, Rgb Color, f
 /// </summary>
 public readonly record struct GroundLight(bool Line, Vector2 A, Vector2 B, float Size, float Progress, Rgb Color, float Intensity);
 
+/// <summary>
+/// 그림 모양 빛 하나(2026-11-17 사용자 요청 "마법 스펠을 광원으로 비슷한 모양으로"): 주문 그림 한 장을 <see cref="Dest"/>(월드 px — 그림 자리보다 크게 키운 사각형)에
+/// <see cref="Color"/>(빛 색 × 세기)로 빛 지도에 찍는다. 작은 RT 에 찍고 늘려 더하므로 모양은 따라가고 가장자리는 번진다.
+/// </summary>
+public readonly record struct LightStamp(Texture2D Texture, Rectangle Source, RectF Dest, Color Color);
+
 /// <summary>프레임 하나의 월드 그리기 값(<c>WorldRenderer</c> 가 채움).</summary>
 public sealed class WorldFrame
 {
@@ -42,6 +48,8 @@ public sealed class WorldFrame
     public readonly List<PointLight> ShortLights = [];
     /// <summary>바닥 예고 빛(빛 지도에 모양 그대로 가산).</summary>
     public readonly List<GroundLight> GroundLights = [];
+    /// <summary>그림 모양 빛(투사체·빛 있는 이펙트).</summary>
+    public readonly List<LightStamp> LightStamps = [];
 }
 
 /// <summary>
@@ -82,7 +90,18 @@ public sealed class LightRenderer : IDisposable
         _minRT = Target(device, lightSize);
         MemRT = Target(device, new Int2(Width, Height));
         Fog = new FogRenderer(device, prim, Target(device, new Int2(Width, Height)), MemRT);
+        _stampRT = Target(device, new Int2(Math.Max(1, lightSize.X / StampDiv), Math.Max(1, lightSize.Y / StampDiv)));
     }
+
+    /// <summary>그림 모양 빛을 찍는 RT 의 축소 배율(빛 지도의 1/n) — 늘려 더할 때 선형 보간이 가장자리를 번지게 한다.</summary>
+    public const int StampDiv = 4;
+    private readonly RenderTarget2D _stampRT;
+
+    /// <summary>
+    /// 이번 프레임에 찍은 그림 모양 빛(1/<see cref="StampDiv"/> 크기). 빛 지도는 곱하기라 이미 밝은 바닥(주인공 빛 안)은 더 밝아지지 않는다 —
+    /// <c>WorldRenderer</c> 가 빛을 곱한 뒤 이것을 약하게 한 번 더 가산해 밝은 바닥도 주문 색으로 물들인다. 없으면 null.
+    /// </summary>
+    public Texture2D? Stamps { get; private set; }
 
     public RenderTarget2D LightRT { get; }
     public Int2 LightSize { get; }
@@ -149,6 +168,22 @@ public sealed class LightRenderer : IDisposable
                 var (pos, radius, color, k, _) = _lights[_picked[i]];
                 BatchX.Centered(batch, _prim.Light, pos, new Vector2(radius * 2f), new Color(color.R / 255f * k, color.G / 255f * k, color.B / 255f * k, 1f));
             }
+            batch.End();
+        }
+
+        // ②c 그림 모양 빛(2026-11-17): 주문 그림을 1/4 RT 에 빛 색으로 더해 찍고 → 빛 지도에 늘려 더함(선형 — 모양은 그대로, 가장자리 번짐).
+        // 점 빛 상한(64)과 따로 — 그림 수만큼 그리기 한 번씩이라 가볍다
+        Stamps = f.LightStamps.Count > 0 ? _stampRT : null;
+        if (f.LightStamps.Count > 0)
+        {
+            _device.SetRenderTarget(_stampRT);
+            _device.Clear(Color.Black);
+            batch.Begin(SpriteSortMode.Deferred, LightAdd, SamplerState.LinearClamp, null, null, null, toLight * Matrix.CreateScale(1f / StampDiv));
+            foreach (var s in f.LightStamps) BatchX.Blit(batch, s.Texture, s.Dest, s.Source, s.Color);
+            batch.End();
+            _device.SetRenderTarget(LightRT);
+            batch.Begin(SpriteSortMode.Deferred, LightAdd, SamplerState.LinearClamp);
+            batch.Draw(_stampRT, full, Color.White);
             batch.End();
         }
 
@@ -268,6 +303,7 @@ public sealed class LightRenderer : IDisposable
     {
         LightRT.Dispose();
         _minRT.Dispose();
+        _stampRT.Dispose();
         MemRT.Dispose();
         Fog.Dispose();
     }

@@ -14,6 +14,9 @@ public class RenderMathTests
     {
         Assert.Equal(new Int2(960, 540), ArtScale.WorldTarget(1));
         Assert.Equal(new Int2(1920, 1080), ArtScale.WorldTarget(2));
+        Assert.Equal(new Int2(3840, 2160), ArtScale.WorldTarget(4));
+        Assert.Equal(2, ArtScale.DrawScale(4, 2));
+        Assert.Equal(1, ArtScale.DrawScale(4, 4));
         Assert.Equal(1, ArtScale.DrawScale(1, 1));
         Assert.Equal(2, ArtScale.DrawScale(2, 1));     // 원본 그림은 2배 점 확대
         Assert.Equal(1, ArtScale.DrawScale(2, 2));     // 확대한 그림은 1:1
@@ -25,6 +28,23 @@ public class RenderMathTests
         Assert.Equal(new Vector2(10.5f, 3f), ArtScale.FloorToTarget(new Vector2(10.7f, 3.2f), 2));
         Assert.Equal(new Vector2(11f, 3f), ArtScale.RoundToTarget(new Vector2(10.7f, 3.2f), 1));
         Assert.Equal(new Vector2(10.5f, 3.0f), ArtScale.RoundToTarget(new Vector2(10.6f, 3.2f), 2));
+    }
+
+    [Theory]
+    [InlineData(1920, 1080, 4, 2)]
+    [InlineData(2560, 1440, 4, 4)]
+    [InlineData(3840, 2160, 4, 4)]
+    [InlineData(3840, 2160, 2, 2)]
+    [InlineData(3840, 2160, 1, 1)]
+    [InlineData(960, 540, 4, 1)]
+    [InlineData(3440, 1440, 4, 4)]
+    [InlineData(3840, 1080, 4, 2)]
+    public void DisplayScale_PreservesWorldViewAndScreenMapping(int width, int height, int assetScale, int expected)
+    {
+        var present = new Int2(width, height);
+        Assert.Equal(expected, ArtScale.ForDisplay(present, assetScale));
+        var center = PresentMath.VirtualToScreen(new Vector2(480, 270), present);
+        Assert.Equal(new Vector2(580, 320), PresentMath.ScreenToWorld(center, present, new Vector2(100, 50)));
     }
 
     [Fact]

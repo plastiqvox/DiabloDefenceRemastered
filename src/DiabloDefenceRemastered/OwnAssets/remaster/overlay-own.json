@@ -1,0 +1,64 @@
+{
+  "files": [
+    {
+      "path": "own/bosses/rotfeast.png",
+      "scale": 4
+    },
+    {
+      "path": "own/bosses/rotfeast_p2.png",
+      "scale": 4
+    },
+    {
+      "path": "own/bosses/rotfeast_p3.png",
+      "scale": 4
+    },
+    {
+      "path": "own/bosses/rotfeast.json",
+      "scale": 4
+    },
+    {
+      "path": "own/bosses/blackash.png",
+      "scale": 4
+    },
+    {
+      "path": "own/bosses/blackash_p2.png",
+      "scale": 4
+    },
+    {
+      "path": "own/bosses/blackash.json",
+      "scale": 4
+    },
+    {
+      "path": "own/bosses/skeleton_king.png",
+      "scale": 4
+    },
+    {
+      "path": "own/bosses/skeleton_king_p2.png",
+      "scale": 4
+    },
+    {
+      "path": "own/bosses/skeleton_king_p3.png",
+      "scale": 4
+    },
+    {
+      "path": "own/bosses/skeleton_king_p4.png",
+      "scale": 4
+    },
+    {
+      "path": "own/bosses/skeleton_king_p5.png",
+      "scale": 4
+    },
+    {
+      "path": "own/bosses/skeleton_king_p6.png",
+      "scale": 4
+    },
+    {
+      "path": "own/bosses/skeleton_king_p7.png",
+      "scale": 4
+    },
+    {
+      "path": "own/bosses/skeleton_king.json",
+      "scale": 4
+    }
+  ]
+}

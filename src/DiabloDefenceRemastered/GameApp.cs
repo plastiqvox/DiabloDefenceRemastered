@@ -55,8 +55,8 @@ public sealed class GameApp : Game
             $"GRAPHICS profile={GraphicsDevice.GraphicsProfile} backbuffer={GraphicsDevice.PresentationParameters.BackBufferWidth}x{GraphicsDevice.PresentationParameters.BackBufferHeight} vsync={(_graphics.SynchronizeWithVerticalRetrace ? 1 : 0)}"));
 
         _app.Art = Try(() => RenderServices.CreateArt(GraphicsDevice, _app), "RenderServices.CreateArt");
-        // 타이틀(TITLE·LOGO)은 액트 미리 읽기 전에 그린다 — 첫 판이 시작되면 PreloadStage 가 그 액트 목록으로 바꾼다
-        if (_screen == StartScreen.Normal && _app.Art is Loading.ArtServices art) art.PreloadAll();
+        // 타이틀(TITLE·LOGO)은 액트 미리 읽기 전에 그린다 — 시작은 판 밖 그림만(2026-11-23, 로딩 화면), 첫 판이 시작되면 그 액트 목록으로 바꾼다
+        var startJob = _screen == StartScreen.Normal && _app.Art is Loading.ArtServices art ? art.BeginMenuPreload() : null;
         _render = Try(() => RenderServices.CreateContext(GraphicsDevice, _app), "RenderServices.CreateContext") ?? new ShellRenderContext(GraphicsDevice);
         if (_app.Options.Window is { } w) _render.PresentSize = w;
         _app.Render = _render;
@@ -76,7 +76,7 @@ public sealed class GameApp : Game
         if (!_app.Options.DevRun)
         {
             // 전체 화면 설정(설정 창·F11)과 창이 뒤로 가면 멈춤(3.3) — 개발 실행은 창 크기·배경 실행을 옵션이 정하므로 건드리지 않는다
-            flow.SettingsChanged += s => SetFullscreen(s.Fullscreen);
+            flow.SettingsChanged += SetWindow;
             Deactivated += (_, _) => flow.RequestPause();
         }
         if (_options.DevRun || _options.QuitAfter is not null || _options.Timeout is not null)
@@ -85,6 +85,8 @@ public sealed class GameApp : Game
         var start = _screen == StartScreen.Normal
             ? Try(() => SceneFactory.CreateStart(_app, _content), "SceneFactory.CreateStart")
             : Try(() => SceneFactory.CreateDataError(_app), "SceneFactory.CreateDataError");
+        if (startJob is not null && start is not null && !LoadingScene.Instant(_app)) start = new LoadingScene(flow, startJob, next: start);
+        else startJob?.RunToEnd();
         _stack.Reset(start ?? new BlankScene());
         if (_screen == StartScreen.AssetGuide) ExitCode = ExitCodes.MissingAssets;
     }
@@ -146,11 +148,19 @@ public sealed class GameApp : Game
         if (_runner?.QuitRequested is { } code) Quit(code);
     }
 
-    private void SetFullscreen(bool on)
+    /// <summary>전체 화면·해상도 적용(설정 창·F11). 창 모드에서 크기가 바뀌면 모니터 가운데로 옮긴다.</summary>
+    private void SetWindow(GameSettings s)
     {
-        if (_graphics.IsFullScreen == on) return;
-        _graphics.IsFullScreen = on;
+        var size = WindowControl.WindowSize(s);
+        var resized = _graphics.PreferredBackBufferWidth != size.X || _graphics.PreferredBackBufferHeight != size.Y;
+        if (_graphics.IsFullScreen == s.Fullscreen && !resized) return;
+        _graphics.IsFullScreen = s.Fullscreen;
+        _graphics.PreferredBackBufferWidth = size.X;
+        _graphics.PreferredBackBufferHeight = size.Y;
         _graphics.ApplyChanges();
+        if (!s.Fullscreen && resized && WindowControl.Display is { } d)
+            Window.Position = new Point(Math.Max(0, (d.X - size.X) / 2), Math.Max(0, (d.Y - size.Y) / 2));
+        _app.Log.Info($"WINDOW size={size.X}x{size.Y} fullscreen={(s.Fullscreen ? 1 : 0)}");
     }
 
     private void Quit(int code)

@@ -139,6 +139,17 @@ public sealed class UiCanvas(AppServices app)
         Batch.Draw(h.Texture, ScreenRect(dest), new Rectangle(source.X0, source.Y0, source.Width, source.Height), tint.ToXna(alpha));
     }
 
+    /// <summary>
+    /// grid 그림을 <b>정의 칸 좌표</b>(원본 1배 시트 — <c>frame</c>·<c>sheet</c>)로 그린다(2026-11-23 — 4배 리마스터 grid 를 1배 좌표로 잘라 아이콘이 일부만 크게 나오던 것).
+    /// 파일 배율(<c>TextureStore.FileScale</c> — 줄여 읽었으면 줄인 값)을 곱해 텍스처 좌표로 바꾼다. 아틀라스면 그대로(텍스처 좌표로 본다).
+    /// </summary>
+    public void SpriteCell(string spriteId, RectI cell, RectF dest, Rgb tint, float alpha = 1f)
+    {
+        if (app.Art is not ArtServices art || !app.Defs.Sprites.TryGet(spriteId, out var def)) return;
+        var k = def.Source == SpriteSource.Grid ? art.Store.FileScale(def.File) : 1;
+        Sprite(spriteId, new RectI(cell.X0 * k, cell.Y0 * k, cell.X1 * k, cell.Y1 * k), dest, tint, alpha);
+    }
+
     /// <summary>텍스처 <paramref name="tex"/> 의 <paramref name="source"/> 영역(premultiplied)을 그린다 — 화면 쪽이 구워 둔 텍스처(둥근 체력 구슬 — <c>UI/OrbArt</c>).</summary>
     public void Texture(Texture2D tex, RectI source, RectF dest, Rgb tint, float alpha = 1f)
     {

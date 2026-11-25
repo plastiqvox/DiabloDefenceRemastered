@@ -43,6 +43,7 @@ public sealed class RunSession
         if ((uint)start.StartRoomIndex >= (uint)plan.Rooms.Count)
             throw new ArgumentOutOfRangeException(nameof(start), $"시작 방 자리 {start.StartRoomIndex} 가 액트 '{start.StartAct.Id}' 의 방 {plan.Rooms.Count}개 밖이다");
         var index = start.StartRoomIndex;
+        if (start.Options.ForceMap is { } forced) plan = ForceRoomMap(defs, plan, index, forced);
         var startClock = start.Options.StartAt is { } at ? MathX.SecondsToTicks(at.Seconds, World.Dt) : 0;
         var room = plan.Rooms[index];
         if (!RoomStartLimits.Allows(room.Def, _rules, startClock))
@@ -54,6 +55,8 @@ public sealed class RunSession
         // --room 으로 그 방부터면 앞 방 RewardOrder 의 첫 칸(상태 거르기 없이 — 앞 방이 없으므로, v0.8: 정예·보스 방도 덤으로 같음) [해석]
         var reward = index == 0 ? FirstRoomReward(plan) : FirstOrNull(plan.Rooms[index - 1].RewardOrder);
         World = Enter(index, reward, startClock, start.Options, carry: null);
+        // 영구 성장(2026-11-15): 새 판의 첫 방에 한 번 — 능력치·시작 물약·재추첨·죽음 거부. 그 뒤 방은 짐으로 넘어감
+        Progression.MetaProgress.ApplyStart(World);
     }
 
     /// <summary>
@@ -244,6 +247,8 @@ public sealed class RunSession
         if (carry is not null) _modules.HeroCarry!.Restore(world, carry);
 
         var room = world.Room!;
+        room.Preview = ReferenceEquals(reward, Run.NextReward) ? Run.NextPreview : null;   // 고른 문의 보상으로 들어온 방만(첫 방·계단·워프는 없음)
+        Run.NextPreview = null;
         Run.HealOnEnter = false;   // 그 방 RoomState.HealOnEnter 로 넘어감(보상이 heal_next_room 이면 참으로 시작)
         Run.LastRoomWasMerchant = false;
         if (reward is { Kind: RewardKind.Merchant, Merchant: { } merchantRef })
@@ -251,7 +256,7 @@ public sealed class RunSession
             var merchant = merchantRef.IsBound ? merchantRef.Def : _defs.Merchants.Get(merchantRef.Id);
             var hero = world.Hero;
             room.Shop = ShopStock.Create(merchant, act.ActNumber, plan.Number, Run.Seed, _defs,
-                                         new ShopPotions(hero.Potions, hero.PotionSlotsLevel, hero.PotionSpeedLevel));
+                                         new ShopPotions(hero.Potions, hero.PotionSlotsLevel, hero.PotionSpeedLevel, hero.ManaPotions));
             Run.MerchantRoomsThisAct++;
             Run.LastRoomWasMerchant = true;
             Run.MeetMerchant(merchant.Id);
@@ -281,6 +286,7 @@ public sealed class RunSession
 
         CloseRoom(room.ChosenExit);
         Run.NextReward = room.ChosenExitInfo?.Reward;
+        Run.NextPreview = room.ChosenExitInfo?.Preview;   // 2026-11-18 문 위 카드 미리 보기 → 다음 방 마법서 창
         Run.HealOnEnter = Run.NextReward?.Kind == RewardKind.HealNextRoom;   // v0.9 회복 문으로 나감 → 다음 방 첫 틱에 회복(v0.9.4 V15: 최대 × heal_amount)
         foreach (var e in room.Exits)
             if (e.Reward?.Kind == RewardKind.Merchant) Run.MerchantShownThisAct = true;   // v0.9 상인 보장 조건(이 액트에 상인 문이 보였음)
@@ -302,7 +308,7 @@ public sealed class RunSession
         var plan = room.Plan;
         var level = world.Progression?.Level ?? Run.Carry?.Level ?? 1;
         Run.AddRoom(new RoomRecord(plan.Act, plan.Number, plan.MapId, plan.GateIn, room.Reward?.Id, door,
-                                   room.ClearTick, room.CleanupTicks, room.Collapsed, world.Tick, level,
+                                   room.ClearTick, room.CleanupTicks, world.Tick, level,
                                    plan.Mirrored, room.BossClockTicks, world.Progression?.PicksLeft ?? -1,
                                    _hpIn, Run.Stats.GoldSpent - _goldSpentIn, room.Shop?.MerchantId, _potionsIn, Run.Stats.PotionsDrunk - _drunkIn));
         Run.ElapsedTicks += world.Tick;
@@ -326,7 +332,19 @@ public sealed class RunSession
 
     /// <summary>둘째 방부터의 개발 옵션: 무적·계측만(레벨·무기·패시브·시작 시각은 첫 방만).</summary>
     private static RunOptions NextRoomOptions(RunOptions options) =>
-        options with { Level = null, Weapons = [], Passives = [], StartAt = null };
+        options with { Level = null, Weapons = [], Passives = [], StartAt = null, ForceMap = null };
+
+    /// <summary>--room 과 함께 준 --map(<see cref="RunOptions.ForceMap"/>): 시작 방 계획의 맵만 바꾼다(거울판은 원판의 <c>Mirrored</c>). 없는 맵이면 예외.</summary>
+    private static ActPlan ForceRoomMap(GameDefs defs, ActPlan plan, int index, string forced)
+    {
+        var mirror = forced.EndsWith(MapMirror.Suffix, StringComparison.Ordinal);
+        var id = mirror ? forced[..^MapMirror.Suffix.Length] : forced;
+        if (!defs.Maps.TryGet(id, out var map)) throw new ArgumentException($"--map '{forced}' 맵이 없다");
+        if (mirror) map = map.Mirrored ?? throw new ArgumentException($"--map '{forced}' — 거울판이 없는 맵이다");
+        var rooms = plan.Rooms.ToList();
+        rooms[index] = rooms[index] with { Map = map };
+        return plan with { Rooms = rooms };
+    }
 
     /// <summary>
     /// 이어 하기 대조(v0.8.1 — 모두 <c>Restore</c> 전에): Format, 시작·다음 액트·직업, rooms_hash·액트 번호(시작 액트에서 센 번호 — <see cref="ActNumberAfter"/>), 기록 그릇, 짐 등록 여부·정의 ID·<c>Validate</c>.

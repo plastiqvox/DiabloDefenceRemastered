@@ -11,11 +11,19 @@ namespace DiabloDefenceRemastered.Core.Save;
 /// </summary>
 public sealed record SaveData
 {
-    /// <summary>지금 저장 모양의 판. 파일의 판이 이보다 높으면 읽기 전용.</summary>
-    public const int CurrentVersion = 1;
+    /// <summary>
+    /// 지금 저장 모양의 판. 파일의 판이 이보다 높으면 읽기 전용. 2(2026-11-18): <see cref="ActClears"/> 더함 — 판 1 파일은 그대로 읽고(빈 표) 쓸 때 2 로 올린다.
+    /// </summary>
+    public const int CurrentVersion = 2;
 
     public int Version { get; init; } = CurrentVersion;
     public int TotalGold { get; init; }
+    /// <summary>쓰지 않은 영구 재화(2026-11-15 — 판이 끝나면 <c>RunStats.Shards</c> 를 더함).</summary>
+    public int MetaShards { get; init; }
+    /// <summary>영구 해금 단계(해금 ID → 단계, 2026-11-15). 쓸 때 서수 정렬.</summary>
+    public IReadOnlyDictionary<string, int> MetaRanks { get; init; } = new Dictionary<string, int>(StringComparer.Ordinal);
+    /// <summary>액트 ID → 그 액트 보스를 이긴 판 수(2026-11-18 첫 클리어 플래그·반복 클리어 파편 덩이 — <c>SaveBook.RecordRunEnd</c>). 쓸 때 서수 정렬.</summary>
+    public IReadOnlyDictionary<string, int> ActClears { get; init; } = new Dictionary<string, int>(StringComparer.Ordinal);
     public string? LastHero { get; init; }
     public SettingsData Settings { get; init; } = new();
     /// <summary><c>records.&lt;시작 액트&gt;.&lt;직업&gt;</c>. 키 순서는 쓸 때 서수 정렬(같은 내용 같은 바이트).</summary>
@@ -47,6 +55,10 @@ public sealed record SettingsData
     public bool ScreenShake { get; init; } = true;
     public bool ShowMinimap { get; init; } = true;
     public bool ShowDamageNumbers { get; init; } = true;
+    /// <summary>리마스터 그림(2026-11-23). 옛 저장에는 없음 = 켬.</summary>
+    public bool RemasterSprites { get; init; } = true;
+    /// <summary>해상도 <c>"1920x1080"</c>(2026-11-23). 없음 = 자동.</summary>
+    public string? Resolution { get; init; }
     public float? MasterVolume { get; init; }
     public float? SfxVolume { get; init; }
     public float? MusicVolume { get; init; }
@@ -74,6 +86,9 @@ public sealed record RecordData
     public int Level { get; init; }
     public int Kills { get; init; }
 }
+
+/// <summary>판 끝 영구 재화 저장 결과(2026-11-18 — <c>SaveBook.RecordRunEnd</c>): 몇 번째 클리어(못 이겼으면 0)·클리어 파편 덩이·파일에 남았는가.</summary>
+public readonly record struct RunEndSaved(int ClearNth, int ClearShards, bool Saved);
 
 /// <summary>한 판 결과(게임 <c>RunResult</c> 와 같은 모양 — 8.3).</summary>
 public sealed record RunResultData(string StartActId, string HeroClassId, bool Victory, RunDepth Reached, string ReachedActId, float RunTime, int Level, int Kills, int Gold);

@@ -27,6 +27,13 @@ public sealed class EnemyThinkSystem : ISimSystem
         {
             var e = enemies[i];
             if (!e.IsAlive || e.SpawnTick >= world.Tick) continue;
+            // CC·중첩 시간(2026-11-15 — Weapons.Procs): 기절 중이면 생각·행동을 멈추고 제자리(진행 중 행동은 그대로 멈춰 있다가 이어짐)
+            TickStatus(e);
+            if (e.Stunned)
+            {
+                e.Intent = MoveIntent.Hold;
+                continue;
+            }
             if (freeze)
             {
                 e.Intent = MoveIntent.Hold;
@@ -34,6 +41,17 @@ public sealed class EnemyThinkSystem : ISimSystem
             }
             Think(world, e);
         }
+    }
+
+    /// <summary>둔화·기절·기절 면역·낙인·감전 창 시간 줄이기(적 단계 — 판 틱마다 한 번).</summary>
+    internal static void TickStatus(Enemy e)
+    {
+        var dt = World.Dt;
+        if (e.SlowTime > 0f && (e.SlowTime -= dt) <= 0f) e.SlowPct = 0f;
+        if (e.StunTime > 0f) e.StunTime -= dt;
+        if (e.StunImmuneTime > 0f) e.StunImmuneTime -= dt;
+        if (e.MarkTime > 0f && (e.MarkTime -= dt) <= 0f) e.MarkStacks = 0;
+        if (e.ElectrocuteTime > 0f && (e.ElectrocuteTime -= dt) <= 0f) e.ElectrocuteSlots = 0;
     }
 
     public static void Think(World world, Enemy e)
@@ -332,6 +350,12 @@ public sealed class EnemyThinkSystem : ISimSystem
             {
                 var b = e.Buffs[i];
                 if (!b.Active || b.EndTick <= w.Tick) continue;
+                // 그림이 있는 버프(우두머리 오라, 2026-11-18)는 고리 대신 작은 오라 그림 — 오라 주인은 자기 큰 그림이 있어 뺀다
+                if (w.Defs.Buffs[b.BuffIndex].Overlay is not null)
+                {
+                    if (!HasAffixOverlay(w, e)) v.BuffOverlay = b.BuffIndex + 1;
+                    break;
+                }
                 if (w.Defs.Buffs[b.BuffIndex].FootRing is { } ring)
                 {
                     v.FootRingColor = ring;
@@ -340,5 +364,13 @@ public sealed class EnemyThinkSystem : ISimSystem
                 }
             }
         e.Visual = v;
+    }
+
+    /// <summary>오라 주인인가(접두사 overlay — 발밑 큰 오라 그림이 이미 있음).</summary>
+    private static bool HasAffixOverlay(World w, Enemy e)
+    {
+        for (var i = 0; i < AffixSlots.MaxAffixes; i++)
+            if (e.AffixIdx[i] >= 0 && w.Defs.Affixes[e.AffixIdx[i]].Overlay is not null) return true;
+        return false;
     }
 }

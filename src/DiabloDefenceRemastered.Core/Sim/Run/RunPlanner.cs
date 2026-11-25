@@ -114,6 +114,8 @@ public static class RunPlanner
             List<string> exits;
             if (lastOfAct && act.NextAct is null) exits = [];
             else if (lastOfAct) exits = [gates.SingleExit];
+            // 2026-11-15 사용자 결정 "보스방은 포탈 하나로만" — 다음 방이 보스방이면 출구 하나(난수 three 는 위에서 그대로 써서 다른 방 계획이 밀리지 않음)
+            else if (act.Rooms[i + 1].Kind == RoomKind.Boss) exits = [gates.SingleExit];
             else
             {
                 exits = new List<string>(gates.Exits);

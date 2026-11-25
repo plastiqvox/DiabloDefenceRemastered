@@ -2,7 +2,7 @@
 // 그림 holy·아이콘 icon_arcane_orbit 은 sprites/(WP5·WP0) 가 정의한다.
 {
   "weapons": [
-    { "id": "arcane_orbit", "name": "비전 구체", "icon": { "sprite": "icon_arcane_orbit" }, "cast_clip": "cast_magic",
+    { "id": "arcane_orbit", "circle": 3, "element": "magic", "name": "비전 구체", "meta_locked": true, "icon": { "sprite": "icon_arcane_orbit" }, "cast_clip": "cast_magic",
       "pattern": "orbit", "targeting": { "type": "none" }, "projectile": "pj_arcane_orb",
       "max_level": 8,
       "base": { "rotation": 180, "hit_interval": 0.5, "knockback": 30 },
@@ -16,6 +16,6 @@
   "projectiles": [
     { "id": "pj_arcane_orb", "sprite": "holy", "scale": 0.6, "blend": "alpha",
       "radius": 12, "blocked_by_obstacles": false, "pierce": 1,
-      "light": { "color": [210, 200, 255], "radius": 100, "intensity": 0.6, "height": 30 } }   // 은은한 빛(2026-11-13 — 여러 개가 돌아 세기를 낮춤)
+      "light": { "fx": "arcane", "color": [210, 200, 255], "radius": 100, "intensity": 0.6, "height": 30 } }   // 은은한 빛(2026-11-13 — 여러 개가 돌아 세기를 낮춤)
   ]
 }

@@ -88,3 +88,19 @@ public sealed class WallXNav(INavWorld inner, float wallX) : INavWorld
     public float PathLengthToHero(Vector2 from, float radius, float maxLength) => inner.PathLengthToHero(from, radius, maxLength);
     public bool TryPathStep(Vector2 from, Vector2 to, float radius, out Vector2 next) => inner.TryPathStep(from, to, radius, out next);
 }
+
+/// <summary>
+/// 얇은 벽(2026-11-15 순간이동 벽 넘기): x ∈ [wallX, wallX + thick] 만 막힘. <paramref name="sealedBeyond"/> 면 벽 너머는 걸어서 못 닿는 주머니(길 길이 ∞).
+/// </summary>
+public sealed class ThinWallNav(INavWorld inner, float wallX, float thick, bool sealedBeyond) : INavWorld
+{
+    private float Wall(Vector2 p) => p.X < wallX ? wallX - p.X : p.X > wallX + thick ? p.X - wallX - thick : -1f;
+    public float Clearance(Vector2 p) => MathF.Min(inner.Clearance(p), Wall(p));
+    public bool HasClearLine(Vector2 a, Vector2 b, float radius) => Clearance(a) >= radius && Clearance(b) >= radius && (a.X < wallX) == (b.X < wallX);
+    public bool ProjectileLineClear(Vector2 a, Vector2 b) => (a.X < wallX) == (b.X < wallX);
+    public bool IsInsideMap(Vector2 p) => inner.IsInsideMap(p);
+    public float PathLength(Vector2 from, Vector2 to, float radius, float maxLength) =>
+        sealedBeyond && (from.X > wallX) != (to.X > wallX) ? float.PositiveInfinity : inner.PathLength(from, to, radius, maxLength);
+    public float PathLengthToHero(Vector2 from, float radius, float maxLength) => inner.PathLengthToHero(from, radius, maxLength);
+    public bool TryPathStep(Vector2 from, Vector2 to, float radius, out Vector2 next) => inner.TryPathStep(from, to, radius, out next);
+}

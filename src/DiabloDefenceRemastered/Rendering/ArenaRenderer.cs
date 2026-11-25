@@ -110,6 +110,20 @@ public sealed class ArenaRenderer
             }
     }
 
+    /// <summary>바닥 조각 법선(2026-11-22 3D 배경 A — 셰이더 빛의 법선 버퍼, <see cref="DrawFloor"/> 와 같은 조각·같은 자리). 법선 그림이 없으면 넣지 않는다.</summary>
+    public void AddFloorNormals(ShaderLight ground, RectF view)
+    {
+        if (Art is not { FloorNormals: { } normals } art) return;
+        for (var i = 0; i < art.Arena.Floor.Count && i < normals.Count; i++)
+        {
+            if (normals[i] is not { } tex) continue;
+            var p = art.Arena.Floor[i].Pos;
+            var rect = new RectF(p.X, p.Y, p.X + ArenaArt.ChunkSize, p.Y + ArenaArt.ChunkSize);
+            if (!WallFade.Overlaps(rect, view)) continue;
+            ground.AddFloorNormal(tex, new Rectangle(p.X, p.Y, ArenaArt.ChunkSize, ArenaArt.ChunkSize));
+        }
+    }
+
     /// <summary>무리 하나의 벽(0b 층 = 뒷둘레, 5층 = 앞둘레)을 칸 줄 순으로. <paramref name="alpha"/> 가 항목마다 알파(가림 반투명)를 준다.</summary>
     public void DrawGroup(SpriteBatch batch, WallGroup group, Primitives prim, ShaderLight? ground = null)
     {
@@ -133,16 +147,17 @@ public sealed class ArenaRenderer
         var r = action.Rect(0, it.Frame);
         if (r.IsEmpty) return;
         var page = art.ColumnPages[r.Page];
+        var normal = art.ColumnNormalPages is { } np && r.Page < np.Count ? np[r.Page] : null;   // 법선(2026-11-22 3D 배경 A)
         var src = new Rectangle(r.X, r.Y, r.W, r.H);
         var c = Iso.CellCenter(it.Tx, it.Ty);
         if (it.Kind != ArenaCellKind.Wall)
         {
-            ground.AddGround(page, src, ItemRect(it), c.Y);
+            ground.AddGround(page, src, ItemRect(it), c.Y, normal);
             return;
         }
         var left = WallNeighborY(it.Tx - 1, it.Ty, it.Tx, it.Ty + 1, c.Y);
         var right = WallNeighborY(it.Tx + 1, it.Ty, it.Tx, it.Ty - 1, c.Y);
-        ground.AddGroundColumn(page, src, ItemRect(it), meta.Scale, c.X, c.Y, left, right);
+        ground.AddGroundColumn(page, src, ItemRect(it), meta.Scale, c.X, c.Y, left, right, normal);
     }
 
     /// <summary>화면 x 로 한쪽 두 이웃 칸 중 막힌 칸 가운데 y(둘이면 평균, 없으면 <paramref name="self"/>).</summary>

@@ -7,7 +7,45 @@
     "weapons": {
       "magic_missile": { "fire": "snd_cbolt" },
       "fireball":      { "fire": "snd_fbolt" },
-      "arcane_orbit":  { "fire": "snd_holybolt" }
+      "firebolt":      { "fire": "snd_fbolt" },   // 2026-11-16 — 원작 파이어볼트 소리(fbolt1)
+      "arcane_orbit":  { "fire": "snd_holybolt" },
+      // 새 주문(2026-11-15). 가디언은 세울 때 한 번(포탑 불 탄은 맞음 소리 fx_fire_explosion 만)
+      "lightning":       { "fire": "snd_lightning" },
+      "chain_lightning": { "fire": "snd_lightning" },
+      "nova":            { "fire": "snd_nova" },
+      "fire_wall":       { "fire": "snd_fire_wall" },
+      "charged_bolt":    { "fire": "snd_cbolt" },
+      "guardian":        { "fire": "snd_guardian" },
+      // 디아1 주문 1묶음(2026-11-17)
+      "flame_wave":      { "fire": "snd_flame_wave" },
+      "inferno":         { "fire": "snd_fbolt" },
+      "blood_star":      { "fire": "snd_blood_star" },
+      "lightning_wall":  { "fire": "snd_lightning" },
+      "stone_curse":     { "fire": "snd_stone_curse" },
+      // 디아2 주문(2026-11-17) — 디아2 소리(Assets/d2/sound)
+      "frozen_orb":      { "fire": "snd_d2_frozen_orb" },
+      "meteor":          { "fire": "snd_d2_meteor" },
+      "blessed_hammer":  { "fire": "snd_d2_hammer" },
+      // 네크로맨서 뼈 주문(2026-11-18) — 티스 전용 소리는 표에 없어 본 스피어 소리
+      "teeth":           { "fire": "snd_d2_bonespear" },
+      "bone_spear":      { "fire": "snd_d2_bonespear" },
+      "bone_spirit":     { "fire": "snd_d2_bonespirit" },
+      // 네크로맨서 저주(2026-11-18) — 로워 레지스트 전용 소리는 표에 없어 저주 시전 소리
+      "weaken":          { "fire": "snd_d2_weaken" },
+      "amplify_damage":  { "fire": "snd_d2_amplify" },
+      "lower_resist":    { "fire": "snd_d2_cursecast" },
+      "decrepify":       { "fire": "snd_d2_decrepify" },
+      // 네크로맨서 독·시체 폭발(2026-11-18)
+      "poison_nova":      { "fire": "snd_d2_poisonnova" },
+      "corpse_explosion": { "fire": "snd_d2_corpseexplode" },
+      "poison_explosion": { "fire": "snd_d2_corpseexplode" },
+      "golem":            { "fire": "snd_guardian" },
+      // 디아2 냉기 주문·하이드라(2026-11-18) — 프로스트 노바·블리자드 전용 소리는 원본 표에 없어 얼음 화살·원작 노바
+      "ice_bolt":         { "fire": "snd_d2_icebolt" },
+      "frost_nova":       { "fire": "snd_nova" },
+      "glacial_spike":    { "fire": "snd_d2_icebolt" },
+      "blizzard":         { "fire": "snd_d2_frozen_orb" },
+      "hydra":            { "fire": "snd_d2_hydra" }
     },
     "projectiles": {
       "pj_enemy_arrow": { "fire": "snd_bfire" },
@@ -23,9 +61,15 @@
     "effects": {
       "fx_fire_explosion": "snd_firimp",
       "fx_bolt_hit":       "snd_elecimp",
+      "fx_electrocute":    "snd_electrocute",
+      "fx_meteor_explode": "snd_d2_meteor_impact",
       "fx_portal_red":     "snd_portal_red"
     },
     "sprite_sets": {
+      // 전용 재작화 보스도 기존 공격·피격·죽음·소환 소리를 그대로 쓴다.
+      "set_rotfeast_remaster": { "attack": "snd_zombie_attack", "hit": "snd_zombie_hit", "death": "snd_zombie_death", "special": "snd_zombie_special" },
+      "set_blackash_remaster": { "attack": "snd_skelbow_attack", "hit": "snd_skelbow_hit", "death": "snd_skelbow_death", "special": "snd_skelbow_special" },
+      "set_skeleton_king_remaster": { "attack": "snd_sking_attack", "hit": "snd_sking_hit", "death": "snd_sking_death", "special": "snd_sking_special" },
       "set_skelaxe": { "attack": "snd_skelaxe_attack", "hit": "snd_skelaxe_hit", "death": "snd_skelaxe_death" },
       "set_skelbow": { "attack": "snd_skelbow_attack", "hit": "snd_skelbow_hit", "death": "snd_skelbow_death", "special": "snd_skelbow_special" },
       "set_zombie":  { "attack": "snd_zombie_attack",  "hit": "snd_zombie_hit",  "death": "snd_zombie_death",  "special": "snd_zombie_special" },
@@ -58,6 +102,7 @@
     },
     "rewards": {
       "reward_tome":  { "collect": "snd_invbook", "open": "snd_readbook" },
+      "reward_elixir": { "collect": "snd_invpot" },
       "reward_chest": { "collect": "snd_chest" },
       // 상인 인사 대사(창이 열릴 때 — 신호 ShopOpen 의 상인을 가리키는 보상)
       "reward_smith":  { "open": "snd_smith_greet" },

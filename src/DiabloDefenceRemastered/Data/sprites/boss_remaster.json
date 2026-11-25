@@ -1,0 +1,331 @@
+{
+  "sprites": [
+    {
+      "id": "rotfeast_remaster_attack",
+      "source": "atlas",
+      "file": "own/bosses/rotfeast.png",
+      "action": "attack",
+      "frame": [
+        160,
+        160
+      ],
+      "directions": 8,
+      "frames": 12,
+      "origin": [
+        80,
+        136
+      ]
+    },
+    {
+      "id": "rotfeast_remaster_die",
+      "source": "atlas",
+      "file": "own/bosses/rotfeast.png",
+      "action": "die",
+      "frame": [
+        160,
+        160
+      ],
+      "directions": 8,
+      "frames": 16,
+      "origin": [
+        80,
+        136
+      ]
+    },
+    {
+      "id": "rotfeast_remaster_idle",
+      "source": "atlas",
+      "file": "own/bosses/rotfeast.png",
+      "action": "idle",
+      "frame": [
+        160,
+        160
+      ],
+      "directions": 8,
+      "frames": 11,
+      "origin": [
+        80,
+        136
+      ]
+    },
+    {
+      "id": "rotfeast_remaster_special",
+      "source": "atlas",
+      "file": "own/bosses/rotfeast.png",
+      "action": "special",
+      "frame": [
+        160,
+        160
+      ],
+      "directions": 8,
+      "frames": 16,
+      "origin": [
+        80,
+        136
+      ]
+    },
+    {
+      "id": "rotfeast_remaster_walk",
+      "source": "atlas",
+      "file": "own/bosses/rotfeast.png",
+      "action": "walk",
+      "frame": [
+        160,
+        160
+      ],
+      "directions": 8,
+      "frames": 24,
+      "origin": [
+        80,
+        136
+      ]
+    },
+    {
+      "id": "blackash_remaster_attack",
+      "source": "atlas",
+      "file": "own/bosses/blackash.png",
+      "action": "attack",
+      "frame": [
+        160,
+        160
+      ],
+      "directions": 8,
+      "frames": 16,
+      "origin": [
+        80,
+        136
+      ]
+    },
+    {
+      "id": "blackash_remaster_die",
+      "source": "atlas",
+      "file": "own/bosses/blackash.png",
+      "action": "die",
+      "frame": [
+        160,
+        160
+      ],
+      "directions": 8,
+      "frames": 16,
+      "origin": [
+        80,
+        136
+      ]
+    },
+    {
+      "id": "blackash_remaster_idle",
+      "source": "atlas",
+      "file": "own/bosses/blackash.png",
+      "action": "idle",
+      "frame": [
+        160,
+        160
+      ],
+      "directions": 8,
+      "frames": 9,
+      "origin": [
+        80,
+        136
+      ]
+    },
+    {
+      "id": "blackash_remaster_special",
+      "source": "atlas",
+      "file": "own/bosses/blackash.png",
+      "action": "special",
+      "frame": [
+        160,
+        160
+      ],
+      "directions": 8,
+      "frames": 16,
+      "origin": [
+        80,
+        136
+      ]
+    },
+    {
+      "id": "blackash_remaster_walk",
+      "source": "atlas",
+      "file": "own/bosses/blackash.png",
+      "action": "walk",
+      "frame": [
+        160,
+        160
+      ],
+      "directions": 8,
+      "frames": 8,
+      "origin": [
+        80,
+        136
+      ]
+    },
+    {
+      "id": "skeleton_king_remaster_attack",
+      "source": "atlas",
+      "file": "own/bosses/skeleton_king.png",
+      "action": "attack",
+      "frame": [
+        256,
+        256
+      ],
+      "directions": 8,
+      "frames": 16,
+      "origin": [
+        128,
+        232
+      ]
+    },
+    {
+      "id": "skeleton_king_remaster_die",
+      "source": "atlas",
+      "file": "own/bosses/skeleton_king.png",
+      "action": "die",
+      "frame": [
+        256,
+        256
+      ],
+      "directions": 8,
+      "frames": 16,
+      "origin": [
+        128,
+        232
+      ]
+    },
+    {
+      "id": "skeleton_king_remaster_idle",
+      "source": "atlas",
+      "file": "own/bosses/skeleton_king.png",
+      "action": "idle",
+      "frame": [
+        256,
+        256
+      ],
+      "directions": 8,
+      "frames": 8,
+      "origin": [
+        128,
+        232
+      ]
+    },
+    {
+      "id": "skeleton_king_remaster_special",
+      "source": "atlas",
+      "file": "own/bosses/skeleton_king.png",
+      "action": "special",
+      "frame": [
+        256,
+        256
+      ],
+      "directions": 8,
+      "frames": 12,
+      "origin": [
+        128,
+        232
+      ]
+    },
+    {
+      "id": "skeleton_king_remaster_walk",
+      "source": "atlas",
+      "file": "own/bosses/skeleton_king.png",
+      "action": "walk",
+      "frame": [
+        256,
+        256
+      ],
+      "directions": 8,
+      "frames": 8,
+      "origin": [
+        128,
+        232
+      ]
+    }
+  ],
+  "sprite_sets": [
+    {
+      "id": "set_rotfeast_remaster",
+      "base_speed": 40,
+      "base_radius": 14,
+      "body_height": 72,
+      "frame_time": 0.05,
+      "variants": [
+        ""
+      ],
+      "clips": {
+        "idle": {
+          "sprite": "rotfeast_remaster_idle",
+          "frame_time": 0.2
+        },
+        "walk": {
+          "sprite": "rotfeast_remaster_walk"
+        },
+        "attack": {
+          "sprite": "rotfeast_remaster_attack",
+          "event_frame": 8
+        },
+        "special": {
+          "sprite": "rotfeast_remaster_special"
+        },
+        "die": {
+          "sprite": "rotfeast_remaster_die"
+        }
+      }
+    },
+    {
+      "id": "set_blackash_remaster",
+      "base_speed": 62,
+      "base_radius": 12,
+      "body_height": 70,
+      "frame_time": 0.05,
+      "variants": [
+        ""
+      ],
+      "clips": {
+        "idle": {
+          "sprite": "blackash_remaster_idle",
+          "frame_time": 0.2
+        },
+        "walk": {
+          "sprite": "blackash_remaster_walk"
+        },
+        "attack": {
+          "sprite": "blackash_remaster_attack",
+          "event_frame": 12
+        },
+        "special": {
+          "sprite": "blackash_remaster_special"
+        },
+        "die": {
+          "sprite": "blackash_remaster_die"
+        }
+      }
+    },
+    {
+      "id": "set_skeleton_king_remaster",
+      "base_speed": 55,
+      "base_radius": 30,
+      "body_height": 120,
+      "frame_time": 0.05,
+      "variants": [
+        ""
+      ],
+      "clips": {
+        "idle": {
+          "sprite": "skeleton_king_remaster_idle"
+        },
+        "walk": {
+          "sprite": "skeleton_king_remaster_walk"
+        },
+        "attack": {
+          "sprite": "skeleton_king_remaster_attack"
+        },
+        "special": {
+          "sprite": "skeleton_king_remaster_special"
+        },
+        "die": {
+          "sprite": "skeleton_king_remaster_die"
+        }
+      }
+    }
+  ]
+}

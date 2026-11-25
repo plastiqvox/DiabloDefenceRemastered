@@ -928,7 +928,7 @@ public sealed record ImportOverlayDef
 /// </summary>
 public sealed record UpscaleTable
 {
-    /// <summary>첫 판이 받는 <see cref="OutputScale"/>(v0.8.1 — 다른 값은 표 오류. 4 로 가려면 WP1g 계약 변경, 7.1 s).</summary>
+    /// <summary>가져오기 도구의 출력 배율. 런타임의 4배 마스터 지원과 별개로 이 도구는 2배만 출력한다.</summary>
     public const int SupportedOutputScale = 2;
     /// <summary>맵 그림 <c>include</c>·<c>exclude</c> 의 앞머리(<c>tileset:l1</c>).</summary>
     public const string TilesetPrefix = "tileset:";
@@ -991,7 +991,7 @@ public sealed record UpscaleTable
             }
         }
         if (OutputScale != SupportedOutputScale)
-            errors.Add(new DataError(f, "$.output_scale", $"output_scale {OutputScale} — 첫 판은 {SupportedOutputScale} 만 받는다(4배는 계약 변경 WP1g, 설계서 7.1)"));
+            errors.Add(new DataError(f, "$.output_scale", $"output_scale {OutputScale} — 가져오기 도구는 {SupportedOutputScale}배만 출력한다(4배 마스터는 별도 제작)"));
         if (Apply.MonstersMinWidth is <= 0) errors.Add(new DataError(f, "$.apply.monsters_min_width", $"칸 폭 문턱 {Apply.MonstersMinWidth} 는 1 이상"));
         CheckKeys(Include, "$.include");
         CheckKeys(Exclude, "$.exclude");

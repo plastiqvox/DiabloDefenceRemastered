@@ -1,0 +1,80 @@
+using DiabloDefenceRemastered.Core.Sim.Pickups;
+using DiabloDefenceRemastered.Tests.Combat;
+using DiabloDefenceRemastered.Tests.Data;
+
+namespace DiabloDefenceRemastered.Tests.Progression;
+
+/// <summary>
+/// 떨어진 물약·룬 수명과 염력 해금(2026-11-24 사용자 "템은 직접 먹어야 함, 일정 시간 지나면 사라지게 — 이것도 투자하는 요소로", "염력 — 근처만 가도 루팅되게 하는 것 정도"):
+/// <c>life</c> 초 뒤 사라지고, 해금 <c>pickup_life</c> 가 늘리고, 수명 없는 것·문 보상 물체는 남는다. 실제 데이터는 아드리아 해금 둘.
+/// </summary>
+public class PickupLifeTests
+{
+    private static World LifeWorld(float life)
+    {
+        var d = CombatKit.Defs();
+        var pickups = d.Pickups.All.Select(p => p.Id == "t_potion" ? p with { Life = life } : p).ToList();
+        var meta = new MetaRulesDef { Upgrades = [new MetaUpgradeDef { Id = "hold", Costs = [1, 1], PickupLife = 1f }] };
+        var defs = new GameDefs
+        {
+            Rules = d.Rules with { Meta = meta },
+            Sprites = d.Sprites, SpriteSets = d.SpriteSets, Effects = d.Effects, Projectiles = d.Projectiles,
+            Weapons = d.Weapons, Passives = d.Passives, HeroClasses = d.HeroClasses,
+            Tilesets = d.Tilesets, Maps = d.Maps, Stages = d.Stages, Enemies = d.Enemies, Rewards = d.Rewards, Pickups = new DefTable<PickupDef>(pickups),
+        };
+        return CombatKit.World(defs).World;
+    }
+
+    private static void Run(World w, float seconds)
+    {
+        var sys = new PickupsSystem();
+        for (var i = 0; i < (int)(seconds * World.TicksPerSecond); i++) sys.Tick(w);
+    }
+
+    [Fact]
+    public void Potion_VanishesAfterLife_SurgeWithoutLifeStays()
+    {
+        var w = LifeWorld(2f);
+        var far = w.Hero.Pos + new Vector2(600f, 0f);
+        var potion = CombatKit.Drop(w, "t_potion", far);
+        var surge = CombatKit.Drop(w, "t_surge", far + new Vector2(0f, 40f));
+        Run(w, 1.5f);
+        Assert.False(potion.Removed);
+        Assert.InRange(PickupsSystem.LifeLeft(w, potion), 0.3f, 0.7f);
+        Run(w, 1f);
+        Assert.True(potion.Removed);
+        Assert.False(surge.Removed);
+        Assert.True(float.IsPositiveInfinity(PickupsSystem.LifeLeft(w, surge)));
+    }
+
+    [Fact]
+    public void MetaPickupLife_AddsSecondsPerRank()
+    {
+        var w = LifeWorld(2f);
+        w.Options = w.Options with { MetaRanks = new Dictionary<string, int> { ["hold"] = 2 } };
+        var potion = CombatKit.Drop(w, "t_potion", w.Hero.Pos + new Vector2(600f, 0f));
+        Run(w, 3.5f);
+        Assert.False(potion.Removed);                                                     // 2 + 1 × 2 = 4초
+        Run(w, 1f);
+        Assert.True(potion.Removed);
+    }
+
+    /// <summary>실제 데이터: 물약·룬은 수명이 있고 보석·금화·상자·보상 물체는 없다. 아드리아 염력(획득 반경)·보존의 주문(수명) 해금.</summary>
+    [Fact]
+    public void RealData_ItemLives_AndAdriaUpgrades()
+    {
+        var pickups = RealData.Read("pickups.json")["pickups"]!.AsArray();
+        foreach (var p in pickups)
+        {
+            var kind = (string)p!["kind"]!;
+            var hasLife = p["life"] is not null;
+            Assert.Equal(kind is "potion_stack" or "mana_potion_stack" or "rejuv_potion_stack" or "surge" or "magnet", hasLife);
+        }
+        var ups = RealData.Read("rules/meta.json")["rules"]!["meta"]!["upgrades"]!.AsArray();
+        var reach = ups.Single(u => (string?)u!["id"] == "meta_tk_reach")!;
+        Assert.Equal("adria", (string?)reach["npc"]);
+        Assert.True((float)reach["stats"]!["pickup_pct"]! > 0f);
+        var hold = ups.Single(u => (string?)u!["id"] == "meta_tk_hold")!;
+        Assert.True((float)hold["pickup_life"]! > 0f);
+    }
+}

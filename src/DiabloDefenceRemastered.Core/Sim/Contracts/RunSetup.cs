@@ -15,6 +15,8 @@ public sealed record RunOptions
     public int? Level { get; init; }
     public IReadOnlyList<LoadoutEntry> Weapons { get; init; } = [];
     public IReadOnlyList<LoadoutEntry> Passives { get; init; } = [];
+    /// <summary>--affix(2026-11-18): 우두머리 접두사 고정 + 방 시작에 우두머리 무리 하나(<c>EnemyRunSetup</c>·<c>DirectorSpawns.ElitePack</c>).</summary>
+    public IReadOnlyList<string> Affixes { get; init; } = [];
     /// <summary>--start-at(v0.7): 판의 <b>첫 방</b> 방 시계 시작(<c>RoomStart.StartClockTicks</c>, 3.6). 둘째 방부터는 쓰지 않는다. 방 없는 월드는 v0.6 대로 스테이지 시각.</summary>
     public ClockTime? StartAt { get; init; }
     public int? StressEnemies { get; init; }
@@ -26,6 +28,17 @@ public sealed record RunOptions
     /// --boss-hp(v0.9.4, 6.20 ⑩ — 계약): 정의 rank 가 miniboss·boss 인 적이 생길 때 체력 = 최대 × 값((0, 1]). 첫 틱의 페이즈 처리가 문턱대로 넘긴다(탄막 확인용).
     /// </summary>
     public float? BossHp { get; init; }
+    /// <summary>영구 해금 단계(2026-11-15 — 저장 <c>meta_ranks</c>, 해금 ID → 단계). 첫 방에 효과를 적용하고(<c>MetaProgress.ApplyStart</c>), 방마다 잠긴 스킬 거르기에 쓴다.</summary>
+    public IReadOnlyDictionary<string, int> MetaRanks { get; init; } = new Dictionary<string, int>(StringComparer.Ordinal);
+    /// <summary>
+    /// 처음 하는 판(2026-11-22 사용자 결정 "첫 판 개념 순서" — gdd 49.2): 저장에 끝난 판 기록이 없고 개발 옵션 실행이 아님(<c>GameFlow.CreateRunStart</c>).
+    /// 참이면 액트 1 앞쪽 방에서 상인 문(<c>first_run_merchant_first_room</c>)·방 등불(<c>lamps.first_run_from_room</c>)을 늦춘다 — 개념이 하나씩 나오게.
+    /// </summary>
+    public bool FirstRun { get; init; }
+    /// <summary>
+    /// --room 과 함께 준 --map(2026-11-23 — 3D 방 확인): 시작 방의 맵을 이 맵 ID(거울판이면 끝에 <c>@m</c>)로 바꾼다. 문 이름은 성당 맵들이 같은 넷이라 그대로 쓴다.
+    /// </summary>
+    public string? ForceMap { get; init; }
 }
 
 /// <summary>개발 옵션 적용. 월드를 만들고 첫 틱 전에 등록 순서대로 부른다.</summary>
@@ -35,7 +48,7 @@ public interface IRunSetup
 }
 
 [Flags]
-public enum CommandButtons : ushort
+public enum CommandButtons : uint
 {
     None = 0,
     Pause = 1 << 0,
@@ -63,6 +76,17 @@ public enum CommandButtons : ushort
     /// 못 하면(칸 0·시전 중·그 방향 24px 미만) <c>CueKind.BlinkDenied</c>. 한 번짜리 버튼이라 프레임의 첫 틱에만 넣는다(3.2). 사람 입력·자동 조작·재생이 같은 길이다.
     /// </summary>
     Blink = 1 << 11,
+    /// <summary>주문 칸 1~4(2026-11-15 — 키로 쓰는 무기 <c>active</c>, 무기 칸 순서의 N 번째. 사람 1~4, 자동 조작은 대상이 있고 쓸 수 있을 때). 한 번짜리 버튼.</summary>
+    Spell1 = 1 << 12,
+    Spell2 = 1 << 13,
+    Spell3 = 1 << 14,
+    Spell4 = 1 << 15,
+    /// <summary>잡은 대상을 다음으로 가까운 적으로 바꿈(2026-11-15 — 사람 E). 한 번짜리 버튼.</summary>
+    TargetNext = 1u << 16,
+    /// <summary>마나 물약 마시기(2026-11-15 — 사람 S, 없으면 회복 물약). 한 번짜리 버튼.</summary>
+    DrinkMana = 1u << 17,
+    /// <summary>회복 물약 마시기(2026-11-15 — 사람 D, 체력·마나 둘 다). 한 번짜리 버튼.</summary>
+    DrinkRejuv = 1u << 18,
 }
 
 /// <summary>

@@ -1,0 +1,22 @@
+// 글레이셜 스파이크 — 키 주문, 서클 4, 냉기(2026-11-18 사용자 "완전히 얼어붙는 스킬도 있었던 거 같은데"). 잡은 대상에게 얼음 창 하나(패턴 straight_explode — 스톤 커스와 같은 꼴),
+// 닿은 자리 반경 안 적을 모두 바로 얼림(base.freeze 초 — Elements.Freeze: 기절 규칙이라 보스·중간 보스는 얼지 않고 둔화, 정예는 절반, 풀린 뒤 2초 면역). 언 적은 받는 피해 +25%.
+// 쿨이 얼음 시간 + 면역보다 길어 한 무리를 계속 묶어 두지는 못한다. 그림 디아2 GlacialSpike(16방향)·터짐 FreezeExplodeCenter, 아이콘 디아2(DC6 38), 소리 얼음 화살과 같음.
+{
+  "weapons": [
+    { "id": "glacial_spike", "circle": 4, "element": "cold", "name": "글레이셜 스파이크", "icon": { "sprite": "d2icon_glacial_spike" }, "cast_clip": "cast_lightning", "active": true, "mana_cost": 30, "cast_time": 0.45,
+      "pattern": "straight_explode", "targeting": { "type": "locked", "radius": 480 }, "projectile": "pj_glacial_spike",
+      "max_level": 8,
+      "base": { "speed": 520, "range": 480, "knockback": 10, "freeze": 1.5 },
+      "levels": {
+        "damage":   [50, 56, 63, 71, 80, 90, 104, 120],
+        "radius":   [55, 58, 62, 66, 70, 75, 80, 85],
+        "cooldown": [5, 5, 4.7, 4.5, 4.2, 4, 3.8, 3.5],
+        "count":    [1, 1, 1, 1, 1, 1, 1, 1] } }
+  ],
+  "projectiles": [
+    { "id": "pj_glacial_spike", "sprite": "d2_glacialspike", "scale": 0.6, "tint": [100, 170, 255], "blend": "additive",
+      "radius": 9, "turn_rate": 0, "range": 480, "blocked_by_obstacles": true, "pierce": 1,
+      "explosion": { "damage_mul": 1.0, "effect": "fx_glacial_explode" },
+      "light": { "fx": "frost", "color": [120, 170, 255], "radius": 80, "intensity": 0.55, "height": 30 } }
+  ]
+}

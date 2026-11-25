@@ -8,8 +8,11 @@ public static class RoomMapRules
 {
     /// <summary>작은 방 검사를 하는 하위 칸 수 상한(N ≤ 36 — 작은 방 N 32, 큰 방 40·44).</summary>
     public const int SmallRoomMaxN = 36;
-    /// <summary>작은 방의 문 진입점에서 둘레가 아닌 걷기 막힘 칸이 없어야 하는 거리(px).</summary>
-    public const float DoorClearance = 150f;
+    /// <summary>
+    /// 작은 방의 문 진입점에서 둘레가 아닌 걷기 막힘 칸이 없어야 하는 거리(px). 2026-11-18 사용자 결정(기획 42절) 150 → 100 — 왼쪽·오른쪽 귀퉁이(문 둘 사이)에도 방을 둘 수 있게.
+    /// 진입점 clearance 38·안쪽 도형 60px(13.5-6)은 그대로.
+    /// </summary>
+    public const float DoorClearance = 100f;
     /// <summary>방 맵의 문 넷(이름 = 변). 이벤트의 <c>entry:</c> 이름이 맵이 바뀌어도 같게(13.5-23).</summary>
     public static IReadOnlyList<(string Id, GateSide Side)> Gates { get; } =
         [("gate_nw", GateSide.Nw), ("gate_ne", GateSide.Ne), ("gate_se", GateSide.Se), ("gate_sw", GateSide.Sw)];

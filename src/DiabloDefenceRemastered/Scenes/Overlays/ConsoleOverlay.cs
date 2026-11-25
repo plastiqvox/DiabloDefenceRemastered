@@ -52,7 +52,16 @@ public sealed class ConsoleOverlay(GameFlow flow, PlayScene play) : IScene
         line ??= _line;
         _line = "";
         if (line.Trim().Length == 0) return;
-        var result = CheatCommands.Run(play.Session, line);
+        // shards N(2026-11-15 영구 성장 시험용): 저장 파일 재화에 바로 더함 — 판 상태가 아니라 저장이라 여기서
+        var words = line.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        CheatResult result;
+        if (words[0].Equals("shards", StringComparison.OrdinalIgnoreCase))
+        {
+            var n = words.Length > 1 && int.TryParse(words[1], out var v) && v > 0 ? v : 100;
+            flow.App.Save.AddMetaShards(n);
+            result = new CheatResult($"영구 재화 +{n} (보유 {flow.App.Save.MetaShards})");
+        }
+        else result = CheatCommands.Run(play.Session, line);
         play.ConsoleLog.Add("> " + line.Trim());
         if (result.Message.Length > 0) play.ConsoleLog.Add(result.Message);
         flow.Log.Info($"CHEAT \"{line.Trim()}\" → {result.Message}");

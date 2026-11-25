@@ -2,7 +2,7 @@
 // 그림 miniltng·아이콘 icon_magic_missile 은 sprites/(WP5·WP0), 맞음 이펙트 fx_bolt_hit 은 effects/(WP5) 가 정의한다.
 {
   "weapons": [
-    { "id": "magic_missile", "name": "매직 미사일", "icon": { "sprite": "icon_magic_missile" }, "cast_clip": "cast_lightning",
+    { "id": "magic_missile", "circle": 1, "element": "magic", "name": "매직 미사일", "icon": { "sprite": "icon_magic_missile" }, "cast_clip": "cast_lightning",
       "pattern": "homing", "targeting": { "type": "nearest", "radius": 450 }, "projectile": "pj_magic_missile",
       "max_level": 8,
       "base": { "turn_rate": 360, "lifetime": 3.0, "burst_interval": 0.08, "knockback": 20 },
@@ -17,6 +17,6 @@
     { "id": "pj_magic_missile", "sprite": "miniltng", "scale": 0.8, "blend": "alpha",
       "radius": 6, "turn_rate": 360, "lifetime": 3.0, "blocked_by_obstacles": true, "pierce": 1,
       "hit_effect": "fx_bolt_hit",
-      "light": { "color": [140, 170, 255], "radius": 120, "intensity": 0.8, "height": 40 } }   // 푸른 빛(2026-11-13)
+      "light": { "fx": "none", "color": [140, 170, 255], "radius": 120, "intensity": 0.8, "height": 40 } }   // 푸른 빛(2026-11-13)
   ]
 }

@@ -65,8 +65,44 @@ public sealed record StageRewardsDef
     public IReadOnlyList<WeightEntry<RewardDef>> Weights { get; init; } = [];
     /// <summary>액트 첫 방(배열 자리 0)의 보상(액트 1 마법서·액트 2 보물 상자).</summary>
     public DefRef<RewardDef>? FirstRoom { get; init; }
+    /// <summary>
+    /// 보스방 보상(2026-11-15 사용자 결정 "보스방은 포탈 하나로만, 보상은 고정"): 다음 방이 보스방이면 그 방의 출구는 포탈 하나(<c>single_exit</c>)이고 보상은 이것.
+    /// 없으면 예전처럼 뽑기.
+    /// </summary>
+    public DefRef<RewardDef>? BossRoom { get; init; }
     /// <summary>보물 상자 금화 배율(액트 2 1.5).</summary>
     public float GoldScale { get; init; } = 1f;
+    /// <summary>
+    /// 방을 정리할 때마다 받는 영구 재화 기본 수입(2026-11-18 육성 개편 1단계 — 사용자 결정 B2 "방 정리 기본 수입 + 파편 문 + 첫 클리어 덩이").
+    /// 양 = <see cref="RoomShardsDef.Amount"/>(방 자리·종류), <c>RoomFlow</c> 가 보상 단계에 들어갈 때 판 기록에 더한다. null 이면 없음.
+    /// </summary>
+    public RoomShardsDef? RoomShards { get; init; }
+    /// <summary>
+    /// 이 액트 보스를 이긴 판의 파편 덩이(2026-11-18 — 요구 7 "첫 클리어는 큰 보상, 반복은 미미"): [k] = (k+1)번째 클리어, 길이를 넘으면 마지막 값. 비면 없음.
+    /// 몇 번째인지는 저장 파일 <c>act_clears</c>(<c>SaveBook.RecordRunEnd</c>).
+    /// </summary>
+    public IReadOnlyList<int> ClearShards { get; init; } = [];
+
+    /// <summary><paramref name="nth"/>(1부터)번째 클리어의 파편 덩이(<see cref="ClearShards"/> — 길이를 넘으면 마지막 값, 비었으면 0).</summary>
+    public int ClearShardsFor(int nth) => ClearShards.Count == 0 || nth <= 0 ? 0 : Math.Max(0, ClearShards[Math.Min(nth, ClearShards.Count) - 1]);
+}
+
+/// <summary>
+/// 방 정리 기본 파편(2026-11-18 — <see cref="StageRewardsDef.RoomShards"/>): round((<see cref="Base"/> + <see cref="PerRoom"/> × 방 자리) × 방 종류 배율).
+/// 문 보상 <c>RewardShardsDef</c> 와 따로 둔다 — 그쪽 기본값(10·2·정예 1.5·보스 2)이 칸을 빼먹은 데이터에 조용히 들어가지 않게 <see cref="Base"/>·<see cref="PerRoom"/> 는 필수, 배율 기본 1.
+/// </summary>
+public sealed record RoomShardsDef
+{
+    public required float Base { get; init; }
+    public required float PerRoom { get; init; }
+    public float EliteMul { get; init; } = 1f;
+    public float BossMul { get; init; } = 1f;
+
+    public int Amount(int roomIndex, RoomKind kind)
+    {
+        var mul = kind switch { RoomKind.Elite => EliteMul, RoomKind.Boss => BossMul, _ => 1f };
+        return (int)MathF.Round((Base + PerRoom * Math.Max(0, roomIndex)) * mul, MidpointRounding.AwayFromZero);
+    }
 }
 
 /// <summary>
@@ -167,6 +203,18 @@ public sealed record StageScaling
 {
     public float[] Hp { get; init; } = [1f, 0f];
     public float[] Damage { get; init; } = [1f, 0f];
+    /// <summary>
+    /// 방 순번 성장(2026-11-15 사용자 결정 "몹들은 스테이지를 넘길수록 쎄져야", "방 순번 + 액트 배율"): 둘 중 하나라도 0 이 아니면 방 월드의 배율 =
+    /// <c>hp[0]</c>(액트 배율) × (1 + <see cref="RoomHp"/> × 방 자리(0 부터)), 피해도 같은 식. 방 안 시간(분) 성장은 쓰지 않는다. 방 없는 월드는 예전 시간 식.
+    /// </summary>
+    public float RoomHp { get; init; }
+    public float RoomDamage { get; init; }
+    public bool ByRoom => RoomHp != 0f || RoomDamage != 0f;
+    /// <summary>
+    /// 중간 보스·보스 본체(<c>time_scaling</c> 거짓) 피해 배율(2026-11-24 사용자 "적들의 데미지가 너무 약함 — 이속·텔포로 피하는 실력으로"). 체력은 그대로, 패턴의 투사체·장판·돌진도 이 배율.
+    /// 방 순번·시간 성장은 받지 않는다(본체는 정한 값 그대로라는 규칙은 유지 — 액트마다 한 값).
+    /// </summary>
+    public float BossDamage { get; init; } = 1f;
 }
 
 /// <summary>

@@ -34,7 +34,7 @@ public sealed class SparkOnHurt(SparkOnHurtParams p) : IHurtHookPart
         for (var i = 0; i < n; i++)
         {
             var a = start + MathF.Tau * i / n + ctx.Rng.Range(-0.35f, 0.35f);
-            EnemyShots.FireClear(ctx, p.Projectile.Def, ctx.Self.Pos, MathX.FromAngle(a), damage, sightGated: false, p.Speed, cue: i == 0);
+            EnemyShots.FireClear(ctx, p.Projectile.Def, ctx.Self.Pos, MathX.FromAngle(a), damage, sightGated: false, p.Speed, cue: i == 0, reactive: true);
         }
     }
 }
@@ -95,4 +95,51 @@ public sealed class TeleportAbility(TeleportAbilityParams p) : IAbilityPart
     public ActionStatus Tick(in EnemyCtx ctx, ref PartSlot slot, ref ActionState action) => _teleport.Tick(ctx, ref action);
 
     public void Interrupt(in EnemyCtx ctx, ref PartSlot slot, ref ActionState action, InterruptReason why) => _teleport.Interrupt(ctx, ref action);
+}
+
+// ── hostile_aura ───────────────────────────────────────────────────
+
+public sealed record HostileAuraParams
+{
+    public float Radius { get; init; } = 220f;
+    /// <summary>펄스 간격(초)·펄스 기본 피해(그 적의 damage 배율·버프를 거침, 0 이면 펄스 없음)·주인공 자리에 낼 이펙트.</summary>
+    public float Interval { get; init; } = 1.5f;
+    public float Damage { get; init; }
+    public EffectRef? HitEffect { get; init; }
+    /// <summary>참이면 반경 안 주인공을 늘 냉기 둔화(<c>rules.hero.chill</c> — 홀리 프리즈).</summary>
+    public bool Chill { get; init; }
+    /// <summary>반경 안 주인공의 방어를 이만큼 깎음(컨빅션).</summary>
+    public float ArmorDown { get; init; }
+}
+
+/// <summary>
+/// 주인공을 해치는 오라(2026-11-18 사용자 "오라 스킬은 유니크 몹들이 쓰는 걸로" — 디아2 성기사 오라): 반경 안에 주인공이 있으면
+/// <c>interval</c> 마다 펄스 피해(홀리 파이어·홀리 쇼크), 늘 냉기 둔화(홀리 프리즈), 방어 감소(컨빅션). 펄스는 오라에 들어온 뒤 첫 간격이 지나야 — 들어오자마자 맞지 않게.
+/// </summary>
+public sealed class HostileAura(HostileAuraParams p) : IAuraPart
+{
+    public HostileAuraParams Params => p;
+
+    public void Tick(in EnemyCtx ctx, ref PartSlot slot)
+    {
+        var w = ctx.World;
+        var hero = w.Hero;
+        if (hero.Dead || Vector2.DistanceSquared(hero.Pos, ctx.Self.Pos) > p.Radius * p.Radius)
+        {
+            slot.Timer = 0f;
+            return;
+        }
+        if (p.Chill && w.Defs.Rules.Hero?.Chill is not null) hero.ChillTime = MathF.Max(hero.ChillTime, 0.25f);
+        if (p.ArmorDown > 0f)
+        {
+            hero.AuraArmorDown = MathF.Max(hero.AuraArmorDown, p.ArmorDown);
+            hero.AuraArmorTime = 0.25f;
+        }
+        if (p.Damage <= 0f) return;
+        slot.Timer += World.Dt;
+        if (slot.Timer < p.Interval) return;
+        slot.Timer -= p.Interval;
+        w.Damage.ToHero(ctx.Self.Id, ctx.FinalDamage(p.Damage));
+        EnemyFx.Effect(w, p.HitEffect, hero.Pos, 0f);
+    }
 }

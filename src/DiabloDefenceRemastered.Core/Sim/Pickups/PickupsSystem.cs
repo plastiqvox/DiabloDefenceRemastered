@@ -31,7 +31,12 @@ public sealed class DeathRewardsSystem : ISimSystem
                 _ => null,
             };
             var xp = (int)MathF.Round(def.Xp * (rank?.Xp ?? 1f), MidpointRounding.AwayFromZero);
-            if (xp > 0) DropGem(world, k.Pos, xp);
+            // 2026-11-15 사용자 결정 "경험치 보석을 없애기": xp_on_kill 이면 처치 순간 바로 경험치(보석을 줍는 동선 없음), 아니면 예전 보석
+            if (xp > 0)
+            {
+                if (world.Defs.Rules.LevelUp?.XpOnKill == true) (world.Progression as ProgressionService)?.AddXp(xp);
+                else DropGem(world, k.Pos, xp);
+            }
             var table = rank?.DropTable?.Def ?? def.DropTable?.Def;
             if (table is not null) Roll(world, table, k.Pos);
         }
@@ -113,12 +118,14 @@ public sealed class PickupsSystem : ISimSystem
         if (hero.Dead) return;
 
         var radius = HeroStats.PickupRadius(hero);
+        var lifeBonus = MetaProgress.PickupLife(world);
         var store = world.Pickups;
         for (var i = 0; i < store.Count; i++)
         {
             var p = store[i];
             if (p.Removed) continue;
             p.Age += World.Dt;
+            if (LifeLeft(p, lifeBonus) <= 0f) { store.RemoveAt(i); continue; }   // 2026-11-24 "일정 시간 지나면 사라지게"
             var d = hero.Pos - p.Pos;
             var dist = d.Length();
             if (!p.Magnetized && p.Def.Magnet && p.Reward is null && dist <= radius) Magnetize(p);
@@ -137,6 +144,15 @@ public sealed class PickupsSystem : ISimSystem
         }
         (world.ShopService as ShopService)?.TryOpen();
     }
+
+    /// <summary>
+    /// 바닥에서 사라지기까지 남은 초(2026-11-24 사용자 "템은 직접 먹어야 함, 일정 시간 지나면 사라지게" — <c>PickupDef.Life</c> + 해금 <c>pickup_life</c>).
+    /// 수명이 없거나 방 보급·문 보상 물체면 무한. 그리기가 끝 몇 초를 깜빡인다.
+    /// </summary>
+    public static float LifeLeft(World world, Pickup p) => LifeLeft(p, p.Def.Life is null ? 0f : MetaProgress.PickupLife(world));
+
+    private static float LifeLeft(Pickup p, float bonus) =>
+        p.Def.Life is { } life && p.SupplyRoom is null && p.Reward is null ? life + bonus - p.Age : float.PositiveInfinity;
 
     private static void Magnetize(Pickup p)
     {
@@ -188,6 +204,14 @@ public sealed class PickupsSystem : ISimSystem
                 if (HeroPotions.Full(world)) return false;
                 HeroPotions.Add(world, 1);
                 break;
+            case PickupKind.ManaPotionStack:   // 2026-11-15 마나 물약 — 체력 물약과 같은 규칙(가득이면 안 집힘)
+                if (HeroPotions.FullMana(world)) return false;
+                HeroPotions.AddMana(world, 1);
+                break;
+            case PickupKind.RejuvPotionStack:  // 2026-11-15 회복 물약(체력·마나 둘 다)
+                if (HeroPotions.FullRejuv(world)) return false;
+                HeroPotions.AddRejuv(world, 1);
+                break;
             case PickupKind.Surge:
                 world.Combat.SurgeTicks = Math.Max(1, MathX.SecondsToTicks(def.Duration ?? 0f, World.Dt));
                 world.Combat.SurgePct = def.Amount ?? 0f;
@@ -198,7 +222,9 @@ public sealed class PickupsSystem : ISimSystem
                 MagnetizeAll(world, includeGold: false);
                 break;
             case PickupKind.Chest:
-                world.Combat.Chests.Add(Math.Max(1, p.Value));
+                // 2026-11-18 육성 개편 1단계: 강화 창 규칙이 있으면 강화 횟수만큼 강화 창(성장 모듈이 없으면 예전 상자 대기)
+                if (progression is not null) progression.QueueChest(p.Value);
+                else world.Combat.Chests.Add(Math.Max(1, p.Value));
                 break;
         }
         world.Presentation.Cue(new CueEvent(world.Tick, CueKind.PickupCollected, p.Pos, def));

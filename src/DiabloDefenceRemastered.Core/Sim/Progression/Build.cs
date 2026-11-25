@@ -15,16 +15,71 @@ internal static class Build
 {
     // ── 칸 ───────────────────────────────────────────────────────
 
-    public static int FirstEmptyWeapon(Hero hero)
+    // 2026-11-15 사용자 결정 "액티브 4개, 패시브 4개만", "자동 무기 = 패시브 칸", "꽉 차면 교체":
+    // 2026-11-25 사용자 "자동 스킬 슬롯 빼고 QWER 에 할당, E 에 들어가면 E 는 자동 스킬 슬롯": 스킬 줄 하나 = 키 주문 + 자동 무기(칸 수 WeaponSlotsOpen, 상한 4 — Q W E R),
+    // 자동 무기는 그 줄에 최대 WeaponSlots.AutoSlots 개이고 든 칸은 키 대신 저절로 쏜다. 패시브 줄 = 패시브(칸 수 PassiveSlotsOpen). 그릇 자리는 섞여 있고 줄은 센다.
+
+    /// <summary>스킬 줄 칸 수(키 Q W E R 상한 — 자동 무기도 이 줄에 든다).</summary>
+    public static int ActiveCap(Hero hero) => Math.Clamp(hero.WeaponSlotsOpen, 0, WeaponSlots.ActiveSlots);
+
+    /// <summary>스킬 줄에 든 수(키 주문 + 자동 무기).</summary>
+    public static int SkillCount(Hero hero)
     {
-        for (var i = 0; i < Math.Min(hero.WeaponSlotsOpen, WeaponSlots.SlotCount); i++)
-            if (hero.Weapons[i].IsEmpty) return i;
+        var n = 0;
+        for (var i = 0; i < WeaponSlots.SlotCount; i++) if (!hero.Weapons[i].IsEmpty) n++;
+        return n;
+    }
+
+    public static int ActiveCount(Hero hero)
+    {
+        var n = 0;
+        for (var i = 0; i < WeaponSlots.SlotCount; i++) if (hero.Weapons[i].Def is { Active: true }) n++;
+        return n;
+    }
+
+    /// <summary>스킬 줄에 든 자동 무기 수(상한 <see cref="WeaponSlots.AutoSlots"/>).</summary>
+    public static int AutoCount(Hero hero)
+    {
+        var n = 0;
+        for (var i = 0; i < WeaponSlots.SlotCount; i++) if (hero.Weapons[i].Def is { Active: false }) n++;
+        return n;
+    }
+
+    /// <summary>패시브 줄에 든 수 = 패시브(2026-11-18 — 자동 무기는 자동 칸으로 빠짐).</summary>
+    public static int PassiveRowCount(Hero hero)
+    {
+        var n = 0;
+        for (var i = 0; i < PassiveSlots.SlotCount; i++) if (!hero.Passives[i].IsEmpty) n++;
+        return n;
+    }
+
+    /// <summary>새 무기 <paramref name="w"/> 를 넣으려면 교체해야 하나: 스킬 줄이 꽉 찼거나, 자동 무기인데 자동 무기가 이미 상한만큼 있음.</summary>
+    public static bool RowFull(Hero hero, WeaponDef w) => SkillCount(hero) >= ActiveCap(hero) || !w.Active && AutoFull(hero);
+
+    /// <summary>자동 무기가 상한(<see cref="WeaponSlots.AutoSlots"/>)만큼 있나 — 새 자동 무기는 자동 무기와만 바꾼다.</summary>
+    private static bool AutoFull(Hero hero) => AutoCount(hero) >= WeaponSlots.AutoSlots;
+
+    /// <summary>새 패시브가 들어갈 패시브 줄이 꽉 찼나.</summary>
+    public static bool PassiveRowFull(Hero hero) => PassiveRowCount(hero) >= hero.PassiveSlotsOpen;
+
+    /// <summary>
+    /// 새 무기를 둘 그릇 자리: 마지막 스킬 뒤의 첫 빈자리(키 순서 Q·W·E·R 이 그릇 순서라 앞 빈자리에 넣으면 키가 밀림), 없으면 첫 빈자리.
+    /// 줄이 꽉 찼으면 −1(교체 — <see cref="Apply"/> 의 <c>replace</c>).
+    /// </summary>
+    public static int FirstEmptyWeapon(Hero hero, WeaponDef w)
+    {
+        if (RowFull(hero, w)) return -1;
+        var from = 0;
+        for (var i = 0; i < WeaponSlots.SlotCount; i++) if (!hero.Weapons[i].IsEmpty) from = i + 1;
+        for (var i = from; i < WeaponSlots.SlotCount; i++) if (hero.Weapons[i].IsEmpty) return i;
+        for (var i = 0; i < from; i++) if (hero.Weapons[i].IsEmpty) return i;
         return -1;
     }
 
     public static int FirstEmptyPassive(Hero hero)
     {
-        for (var i = 0; i < Math.Min(hero.PassiveSlotsOpen, PassiveSlots.SlotCount); i++)
+        if (PassiveRowFull(hero)) return -1;
+        for (var i = 0; i < PassiveSlots.SlotCount; i++)
             if (hero.Passives[i].IsEmpty) return i;
         return -1;
     }
@@ -85,24 +140,123 @@ internal static class Build
     {
         var list = new List<Candidate>();
         WeaponCandidates(world, list, w.OwnedWeapon, w.NewWeapon);
-        var hero = world.Hero;
-        for (var i = 0; i < PassiveSlots.SlotCount; i++)
-            if (hero.Passives[i].Def is { } p && hero.Passives[i].Level < p.MaxLevel) list.Add(new Candidate(CardKind.PassiveUpgrade, p.Id, w.OwnedPassive));
-        if (FirstEmptyPassive(hero) >= 0)
-            foreach (var p in world.Defs.Passives.All)
-                if (Selectable(world, p) && PassiveSlotOf(hero, p.Id) < 0) list.Add(new Candidate(CardKind.NewPassive, p.Id, w.NewPassive));
+        PassiveCandidates(world, list, w.OwnedPassive, w.NewPassive);
         return list;
     }
 
-    /// <summary>무기 카드 후보(마법서·레벨업 공통).</summary>
-    public static void WeaponCandidates(World world, List<Candidate> list, float owned, float fresh)
+    /// <summary>패시브 카드 후보(레벨업 예전 방식·마법서 공통 — 2026-11-15 마법서도 패시브를 줌).</summary>
+    public static void PassiveCandidates(World world, List<Candidate> list, float owned, float fresh)
+    {
+        var hero = world.Hero;
+        for (var i = 0; i < PassiveSlots.SlotCount; i++)
+            if (owned > 0f && hero.Passives[i].Def is { } p && hero.Passives[i].Level < p.MaxLevel) list.Add(new Candidate(CardKind.PassiveUpgrade, p.Id, owned));
+        // 줄이 꽉 차도 낸다 — 고르면 교체(2026-11-15 "꽉 차면 교체"). 줄 칸이 0 이면 넣을 데가 없어 안 냄.
+        // 2026-11-18 육성 개편 1단계: offer: false(능력치형 패시브 — 레벨업 능력치 카드와 같은 키)는 새 후보에서 뺌
+        if (fresh > 0f && hero.PassiveSlotsOpen > 0)
+            foreach (var p in world.Defs.Passives.All)
+                if (p.Offer && Selectable(world, p) && PassiveSlotOf(hero, p.Id) < 0 && (!p.MetaLocked || MetaProgress.Unlocked(world, p.Id))) list.Add(new Candidate(CardKind.NewPassive, p.Id, fresh));
+    }
+
+    /// <summary>능력치 카드 후보(<c>rules.level_up.stat_cards</c> — 가중 <c>weight</c>).</summary>
+    public static List<Candidate> StatCandidates(World world)
+    {
+        var list = new List<Candidate>();
+        if (world.Defs.Rules.LevelUp is { } rules)
+            foreach (var s in rules.StatCards) list.Add(new Candidate(CardKind.Filler, s.Id, s.Weight));
+        return list;
+    }
+
+    /// <summary>
+    /// 지금 새로 얻을 수 있는 가장 높은 서클(2026-11-17 — <c>rules.rooms.circle_from</c>): 액트 1 은 지금 방 번호로 연 서클까지, 액트 2 부터·방 밖(시험·개발 실행)·규칙 없음은 제한 없음.
+    /// 이미 가진 무기의 강화는 거르지 않는다.
+    /// </summary>
+    public static int CircleCap(World world) =>
+        world.Room is { } room && world.Defs.Rules.Rooms?.CircleFrom is { } from ? CircleCap(from, room.Plan.Act, room.Plan.Number) : int.MaxValue;
+
+    /// <summary><see cref="CircleCap(World)"/> 의 계산(<paramref name="from"/> = <c>circle_from</c>, 액트·방 번호 1부터).</summary>
+    public static int CircleCap(IReadOnlyList<int> from, int act, int number)
+    {
+        if (from.Count == 0 || act > 1) return int.MaxValue;
+        var cap = 0;
+        for (var i = 0; i < from.Count; i++)
+            if (number >= from[i]) cap = i + 1;
+        return cap;
+    }
+
+    /// <summary>무기 카드 후보(마법서·레벨업 공통). <paramref name="circleCap"/> = 새 주문 서클 상한(null 이면 지금 방 — <see cref="CircleCap(World)"/>).</summary>
+    public static void WeaponCandidates(World world, List<Candidate> list, float owned, float fresh, int? circleCap = null)
     {
         var hero = world.Hero;
         for (var i = 0; i < WeaponSlots.SlotCount; i++)
             if (Upgradable(hero.Weapons[i])) list.Add(new Candidate(CardKind.WeaponUpgrade, hero.Weapons[i].Def!.Id, owned));
-        if (FirstEmptyWeapon(hero) >= 0)
-            foreach (var w in world.Defs.Weapons.All)
-                if (Selectable(world, w) && WeaponSlotOf(hero, w.Id) < 0) list.Add(new Candidate(CardKind.NewWeapon, w.Id, fresh));
+        // 줄이 꽉 차도 낸다 — 고르면 교체(2026-11-15). 그 줄 칸이 0 이면 안 냄
+        var cap = circleCap ?? CircleCap(world);
+        foreach (var w in world.Defs.Weapons.All)
+            if (Selectable(world, w) && w.Circle <= cap && WeaponSlotOf(hero, w.Id) < 0 && (!w.MetaLocked || MetaProgress.Unlocked(world, w.Id))
+                && ActiveCap(hero) > 0)
+                list.Add(new Candidate(CardKind.NewWeapon, w.Id, fresh));
+    }
+
+    // ── 교체(2026-11-15 "꽉 차면 교체") ─────────────────────────────
+
+    /// <summary>카드 <paramref name="card"/> 를 받으려면 버릴 칸을 골라야 하나(새 무기·패시브이고 그 줄이 꽉 참).</summary>
+    public static bool NeedsReplace(World world, LevelUpCard card) => card.Kind switch
+    {
+        CardKind.NewWeapon => world.Defs.Weapons.TryGet(card.Id, out var w) && RowFull(world.Hero, w),
+        CardKind.NewPassive => PassiveRowFull(world.Hero),
+        _ => false,
+    };
+
+    /// <summary>
+    /// 카드가 들어갈 줄에서 버릴 수 있는 칸. 새 무기 = 스킬 줄 아무 칸(2026-11-25 — 키 주문·자동 무기 한 줄), 단 자동 무기가 상한이면 새 자동 무기는 자동 무기 칸만.
+    /// 새 패시브 = 패시브 줄. 그릇 순서.
+    /// </summary>
+    public static List<ReplaceTarget> ReplaceTargets(World world, LevelUpCard card)
+    {
+        var hero = world.Hero;
+        var list = new List<ReplaceTarget>();
+        if (card.Kind == CardKind.NewWeapon && world.Defs.Weapons.TryGet(card.Id, out var w))
+        {
+            var autoOnly = !w.Active && AutoFull(hero);
+            for (var i = 0; i < WeaponSlots.SlotCount; i++)
+                if (hero.Weapons[i].Def is { } d && (!autoOnly || !d.Active)) list.Add(new ReplaceTarget(false, i));
+            return list;
+        }
+        for (var i = 0; i < PassiveSlots.SlotCount; i++)
+            if (!hero.Passives[i].IsEmpty) list.Add(new ReplaceTarget(true, i));
+        return list;
+    }
+
+    /// <summary>교체 기본값(자동 조작·교체 칸을 안 준 호출): 그 줄에서 레벨이 가장 낮은 칸, 같으면 앞의 것.</summary>
+    public static ReplaceTarget? DefaultReplace(World world, LevelUpCard card)
+    {
+        ReplaceTarget? best = null;
+        var bestLevel = int.MaxValue;
+        foreach (var t in ReplaceTargets(world, card))
+        {
+            var lv = t.Passive ? world.Hero.Passives[t.Slot].Level : world.Hero.Weapons[t.Slot].Level;
+            if (lv < bestLevel) (best, bestLevel) = (t, lv);
+        }
+        return best;
+    }
+
+    /// <summary>칸 하나를 비운다(교체). 그 무기가 시전 중이면 끊고, 그 칸의 투사체(회전 구체 등)·장판은 지운다.</summary>
+    private static void Discard(World world, ReplaceTarget t)
+    {
+        var hero = world.Hero;
+        if (t.Passive)
+        {
+            hero.Passives[t.Slot] = default;
+            return;
+        }
+        if (hero.SpellCastSlot == t.Slot) WeaponsSystem.CancelCast(hero);
+        hero.Weapons[t.Slot] = new WeaponSlot { MaxedAtTick = -1 };
+        var shots = world.Projectiles.Items;
+        for (var i = 0; i < shots.Length; i++)
+            if (!shots[i].Removed && shots[i].Faction == Faction.Hero && shots[i].WeaponSlot == t.Slot) world.Projectiles.RemoveAt(i);
+        var pools = world.Hazards.Items;
+        for (var i = 0; i < pools.Length; i++)
+            if (!pools[i].Removed && pools[i].Faction == Faction.Hero && pools[i].WeaponSlot == t.Slot) world.Hazards.RemoveAt(i);
     }
 
     /// <summary>가중 비복원 뽑기 <paramref name="count"/> 장(가중 0 이하는 빠짐). 순서 = 뽑힌 순서.</summary>
@@ -161,11 +315,17 @@ internal static class Build
         }
     }
 
+    /// <summary>원소 이름(카드 — 2026-11-18).</summary>
+    public static string ElementName(Element e) => e switch { Element.Fire => "불", Element.Lightning => "번개", Element.Cold => "냉기", Element.Poison => "독", _ => "비전" };
+
     /// <summary>카드 문구 "피해 14 → 18"(레벨 표 두 행을 <c>stat_labels</c> 로, 바뀐 키만, 최대 두 줄 — 6.10).</summary>
-    private static IReadOnlyList<string> WeaponLines(World world, WeaponDef w, int from, int to)
+    internal static IReadOnlyList<string> WeaponLines(World world, WeaponDef w, int from, int to)
     {
+        // 새 무기 카드: 서클·대가 한 줄(2026-11-17 서클 — 고를 때 높은 서클의 마나를 보고 견주게)
+        if (from <= 0)
+            return [w.Active ? $"서클 {w.Circle} · {ElementName(w.Element)} · 마나 {w.ManaCost.ToString("0.#", CultureInfo.InvariantCulture)}" : $"서클 {w.Circle} · {ElementName(w.Element)} · 자동"];
         var labels = world.Defs.Rules.LevelUp?.StatLabels;
-        if (labels is null || from <= 0) return [];
+        if (labels is null) return [];
         var lines = new List<string>(2);
         foreach (var (key, column) in w.Levels)
         {
@@ -183,12 +343,14 @@ internal static class Build
     private static IReadOnlyList<string> PassiveLines(World world, PassiveDef p, int from)
     {
         var labels = world.Defs.Rules.LevelUp?.StatLabels;
-        var lines = new List<string>(2);
+        var lines = new List<string>(3);
+        if (p.Desc is { Length: > 0 } desc) lines.Add(desc);   // 발동 조건(2026-11-15)
+        var max = lines.Count + 2;
         var entries = p.Levels is { } levels ? from >= 0 && from < levels.Count ? levels[from] : null : p.PerLevel;
         if (entries is null) return lines;
         foreach (var (key, v) in entries)
         {
-            if (lines.Count == 2) break;
+            if (lines.Count == max) break;
             var name = StatKeys.JsonName(key);
             if (labels is null || !labels.TryGetValue(name, out var label)) continue;
             lines.Add($"{label.Label} {Signed(v, label)}");
@@ -206,7 +368,7 @@ internal static class Build
         return lines;
     }
 
-    private static string Num(float? v, StatLabelDef? label)
+    internal static string Num(float? v, StatLabelDef? label)
     {
         if (v is null) return "∞";
         var x = v.Value;
@@ -214,29 +376,50 @@ internal static class Build
         return x.ToString("0.##", CultureInfo.InvariantCulture) + (label?.Unit ?? "");
     }
 
-    private static string Signed(float v, StatLabelDef label) => (v >= 0 ? "+" : "") + Num(v, label);
+    internal static string Signed(float v, StatLabelDef label) => (v >= 0 ? "+" : "") + Num(v, label);
 
     public static FillerCardDef? Filler(World world, string? id)
     {
         if (id is null || world.Defs.Rules.LevelUp is not { } rules) return null;
         foreach (var f in rules.Fillers)
             if (f.Id == id) return f;
+        foreach (var f in rules.StatCards)
+            if (f.Id == id) return f;
         return null;
     }
 
     // ── 적용 ─────────────────────────────────────────────────────
 
-    /// <summary>카드 하나 적용(레벨업·마법서·성소 창 공통). <paramref name="levels"/> = 올릴 레벨(매혹의 성소 +2).</summary>
-    public static void Apply(World world, LevelUpCard card, int levels = 1)
+    /// <summary>
+    /// 카드 하나 적용(레벨업·마법서·성소 창 공통). <paramref name="levels"/> = 올릴 레벨(매혹의 성소 +2).
+    /// 새 무기·패시브의 줄이 꽉 찼으면 <paramref name="replace"/> 칸을 버리고 받는다(그 줄 칸이 아니거나 없으면 <see cref="DefaultReplace"/>).
+    /// 키 주문끼리 바꾸면 버린 자리에 넣어 키(Q·W·E·R)가 그대로다.
+    /// </summary>
+    public static void Apply(World world, LevelUpCard card, int levels = 1, ReplaceTarget? replace = null)
     {
         var hero = world.Hero;
+        if (NeedsReplace(world, card))
+        {
+            var targets = ReplaceTargets(world, card);
+            var t = replace is { } r && targets.Contains(r) ? r : DefaultReplace(world, card);
+            if (t is not { } drop) return;
+            Discard(world, drop);
+            if (card.Kind == CardKind.NewWeapon && !drop.Passive)
+            {
+                var def = world.Defs.Weapons.Get(card.Id);
+                hero.Weapons[drop.Slot] = new WeaponSlot { Def = def, Level = 1, AcquiredTick = world.Tick, MaxedAtTick = def.MaxLevel <= 1 ? MaxedStamp(world) : -1 };
+                world.Combat.StatsDirty = true;
+                HeroStats.Recompute(world);
+                return;
+            }
+        }
         switch (card.Kind)
         {
             case CardKind.NewWeapon:
             {
-                var i = FirstEmptyWeapon(hero);
-                if (i < 0) return;
                 var def = world.Defs.Weapons.Get(card.Id);
+                var i = FirstEmptyWeapon(hero, def);
+                if (i < 0) return;
                 hero.Weapons[i] = new WeaponSlot { Def = def, Level = 1, AcquiredTick = world.Tick, MaxedAtTick = def.MaxLevel <= 1 ? MaxedStamp(world) : -1 };
                 break;
             }
@@ -290,6 +473,23 @@ internal static class Build
         if (s.Level == def.MaxLevel && was < def.MaxLevel) s.MaxedAtTick = MaxedStamp(world);
         else if (s.Level < def.MaxLevel) s.MaxedAtTick = -1;
     }
+
+    /// <summary>패시브 칸이 아직 오를 수 있음(있고 만렙 아님).</summary>
+    public static bool Upgradable(in PassiveSlot s) => s.Def is { } p && s.Level < p.MaxLevel;
+
+    /// <summary>패시브 칸 레벨 ± (1..max).</summary>
+    public static void AddPassiveLevels(World world, int slot, int delta)
+    {
+        ref var s = ref world.Hero.Passives[slot];
+        if (s.Def is not { } def) return;
+        s.Level = Math.Clamp(s.Level + delta, 1, def.MaxLevel);
+    }
+
+    /// <summary>
+    /// 보물 상자 꾸러미가 올릴 칸 부호(<c>Pickup.RewardChosen</c>): 0..<see cref="WeaponSlots.SlotCount"/>−1 = 무기 칸, 그 뒤 = 패시브 칸(<see cref="BundlePassiveBase"/> + i,
+    /// 2026-11-17 사용자 결정 "상자 +1레벨에 패시브도"), −1 = 올릴 것 없음(<c>단련</c>). 정수 하나라 저장 형식은 그대로다.
+    /// </summary>
+    public const int BundlePassiveBase = WeaponSlots.SlotCount;
 
     /// <summary>채움 카드(체력·판 끝까지 능력치 — 짐 <c>Mods</c>).</summary>
     public static void ApplyFiller(World world, FillerCardDef? f)
@@ -346,18 +546,20 @@ internal static class Build
         foreach (var w in world.Defs.Weapons.All) if (Selectable(world, w)) maxW = Math.Max(maxW, w.MaxLevel);
         var maxP = 0;
         foreach (var p in world.Defs.Passives.All) if (Selectable(world, p)) maxP = Math.Max(maxP, p.MaxLevel);
+        // 2026-11-15 줄 단위: 가진 것은 (최대 − 지금), 빈 칸은 액티브 줄·자동 칸 = 무기 최대, 패시브 줄 = 패시브 최대(2026-11-18 세 줄 따로)
         var left = 0;
-        for (var i = 0; i < Math.Min(hero.WeaponSlotsOpen, WeaponSlots.SlotCount); i++)
+        for (var i = 0; i < WeaponSlots.SlotCount; i++)
         {
             ref var s = ref hero.Weapons[i];
-            if (s.Def is null) left += maxW;
-            else if (NonEvolved(s)) left += Math.Max(0, s.Def.MaxLevel - s.Level);
+            if (s.Def is not null && NonEvolved(s)) left += Math.Max(0, s.Def.MaxLevel - s.Level);
         }
-        for (var i = 0; i < Math.Min(hero.PassiveSlotsOpen, PassiveSlots.SlotCount); i++)
+        for (var i = 0; i < PassiveSlots.SlotCount; i++)
         {
             ref var s = ref hero.Passives[i];
-            left += s.Def is null ? maxP : Math.Max(0, s.Def.MaxLevel - s.Level);
+            if (s.Def is not null) left += Math.Max(0, s.Def.MaxLevel - s.Level);
         }
+        left += Math.Max(0, ActiveCap(hero) - SkillCount(hero)) * maxW;
+        left += Math.Max(0, hero.PassiveSlotsOpen - PassiveRowCount(hero)) * maxP;
         return left;
     }
 }

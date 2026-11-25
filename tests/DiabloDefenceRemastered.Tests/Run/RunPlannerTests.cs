@@ -105,8 +105,7 @@ public class RunPlannerTests
             Assert.Equal("gate_sw", boss.GateIn);
             Assert.Equal(["gate_ne"], boss.ExitGates);              // 액트 보스 방 = 계단 하나
             Assert.Contains(rooms[2].ExitGates.Count, new[] { 2, 3 }); // 다음이 정예 방이어도 둘·셋(v0.8 — v0.7 은 하나)
-            Assert.Contains(rooms[4].ExitGates.Count, new[] { 2, 3 }); // 다음이 보스 방이어도
-            Assert.Equal(["gate_nw", "gate_ne"], rooms[4].ExitGates.Take(2));
+            Assert.Equal(["gate_ne"], rooms[4].ExitGates);              // 다음이 보스 방이면 포탈 하나(2026-11-15 "보스방은 포탈 하나로만")
             Assert.Contains(rooms[0].ExitGates.Count, new[] { 2, 3 });
             Assert.Contains(rooms[0].GateIn, new[] { "gate_sw", "gate_se" });
 
@@ -181,7 +180,7 @@ public class RunPlannerTests
             "2:test_room_a:gate_sw:gate_nw,gate_ne,gate_se:test_reward_potion,test_reward_tome,test_reward_chest",
             "3:test_room_b:gate_sw:gate_nw,gate_ne:test_reward_tome,test_reward_chest,test_reward_potion",       // v0.8: 다음이 정예여도 출구 둘
             "4:test_room_a:gate_se:gate_nw,gate_ne:test_reward_chest,test_reward_tome,test_reward_potion",
-            "5:test_room_b:gate_sw:gate_nw,gate_ne,gate_se:test_reward_potion,test_reward_tome,test_reward_chest",   // v0.8: 다음이 보스여도 둘·셋
+            "5:test_room_b:gate_sw:gate_ne:test_reward_potion,test_reward_tome,test_reward_chest",   // 2026-11-15: 다음이 보스면 포탈 하나(v0.8 은 둘·셋) — 난수는 그대로 써서 나머지 값 같음
             "6:test_boss_room:gate_sw:gate_ne:test_reward_potion,test_reward_chest,test_reward_tome",
         ], keys);
     }
@@ -199,7 +198,7 @@ public class RunPlannerTests
             "2:test_room_a:gate_sw:gate_nw,gate_ne,gate_se",
             "3:test_room_b@m:gate_se:gate_ne,gate_nw",              // 거울판: 들어온 문·출구가 짝 이름(같은 씨앗 거울판 없는 계획의 방 3 = gate_sw · nw,ne)
             "4:test_room_a@m:gate_sw:gate_ne,gate_nw",
-            "5:test_room_b:gate_sw:gate_nw,gate_ne,gate_se",
+            "5:test_room_b:gate_sw:gate_ne",                          // 보스 앞 방 = 포탈 하나(2026-11-15)
             "6:test_boss_room:gate_sw:gate_ne",
         ], keys);
     }
@@ -321,13 +320,13 @@ public class RunPlannerTests
         for (ulong s = 0; s < 2000; s++)
         {
             var rooms = Plan(s).Rooms;
-            foreach (var i in new[] { 2, 4 })                          // 다음이 정예 4·보스 6
+            foreach (var i in new[] { 2 })                             // 다음이 정예 4(보스 앞 방 4 는 2026-11-15 부터 포탈 하나)
             {
                 if (rooms[i].ExitGates.Count == 3) three++;
                 else { Assert.Equal(2, rooms[i].ExitGates.Count); two++; }
             }
             foreach (var r in rooms)
-                if (r.ExitGates.Count == 1) Assert.Equal(5, r.Index);   // 계단(액트의 마지막 방)
+                if (r.ExitGates.Count == 1) Assert.Contains(r.Index, new[] { 4, 5 });   // 보스 앞 방·계단(액트의 마지막 방)
             Assert.Empty(RunPlanner.PlanAct(Act2, 2, s, Rules).Rooms[^1].ExitGates);
         }
         Assert.InRange(three / (double)(two + three), 0.37, 0.43);

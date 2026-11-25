@@ -45,6 +45,10 @@ public static class HeroSetup
                     hero.Hp = MathF.Min(hero.MaxHp, hero.Hp + on.Heal);
                     if (world.Run is null || world.Run.Rooms.Count == 0 && world.Run.Carry is null) Wallet.Earn(world, on.Gold);   // v0.9: 지갑과 얻은 금화 둘 다
                 }
+        // 판 시작 주문 고르기(2026-11-18 사용자 결정): 새 판의 액트 1 의 1번 방(짐 없음)이면 rules.rooms.start_reward 를 보상 대기에 — 첫 틱에 창이 뜬다.
+        // 개발 옵션 --room 으로 건너뛴 방은 빼고, --weapons 실행은 옵션 적용(HeroRunSetup — 이 뒤)에서 지운다
+        if (defs.Rules.Rooms?.StartReward is { } start && world.Room is { Plan: { Act: 1, Number: 1 } } && world.Run is { Rooms.Count: 0, Carry: null })
+            state.Rewards.Add(new PendingReward(start.Def, OfferSource.Tome));
         hero.MoveSpeed = HeroStats.MoveSpeed(hero);
         HeroBlink.Fill(world);   // 보스 묶음 B: 순간이동 칸은 방마다 가득(짐 Restore·개발 옵션도 끝에 다시 채움)
     }
@@ -61,6 +65,9 @@ public sealed class HeroRunSetup : IRunSetup
     {
         var hero = world.Hero;
         var state = world.Combat;
+        // --weapons 로 무기를 직접 준 실행은 판 시작 주문 창을 지움(2026-11-18 — 캡처·측정이 창에 막히지 않게)
+        if (options.Weapons.Count > 0 && world.Defs.Rules.Rooms?.StartReward is { } start)
+            state.Rewards.RemoveAll(r => r.Reward.Id == start.Id);
         if (options.Level is { } level && level > 1)
         {
             state.Level = level;
@@ -68,8 +75,12 @@ public sealed class HeroRunSetup : IRunSetup
         }
         if (options.Weapons.Count > 0)
         {
-            if (options.Weapons.Count > hero.WeaponSlotsOpen)
-                throw new ArgumentException($"--weapons {options.Weapons.Count}개 — 열린 무기 칸 {hero.WeaponSlotsOpen}개를 넘는다");
+            // 줄 단위(2026-11-25 자동 칸을 스킬 줄로 합침): 키 주문 + 자동 무기 ≤ 스킬 줄(상한 4), 자동 무기 ≤ WeaponSlots.AutoSlots
+            var actives = options.Weapons.Count(w => world.Defs.Weapons.Get(w.Id).Active);
+            if (options.Weapons.Count > Math.Min(hero.WeaponSlotsOpen, WeaponSlots.ActiveSlots))
+                throw new ArgumentException($"--weapons 스킬 {options.Weapons.Count}개 — 열린 스킬 칸 {Math.Min(hero.WeaponSlotsOpen, WeaponSlots.ActiveSlots)}개를 넘는다");
+            if (options.Weapons.Count - actives > WeaponSlots.AutoSlots)
+                throw new ArgumentException($"--weapons 자동 스킬 {options.Weapons.Count - actives}개 — 자동 스킬 상한 {WeaponSlots.AutoSlots}개를 넘는다");
             for (var i = 0; i < WeaponSlots.SlotCount; i++) hero.Weapons[i] = new WeaponSlot { MaxedAtTick = -1 };
             for (var i = 0; i < options.Weapons.Count; i++)
             {
@@ -102,7 +113,8 @@ public sealed class HeroRunSetup : IRunSetup
                 }
                 else
                 {
-                    if (p >= hero.PassiveSlotsOpen) throw new ArgumentException($"--passives — 열린 패시브 칸 {hero.PassiveSlotsOpen}개를 넘는다");
+                    if (Build.PassiveRowCount(hero) >= hero.PassiveSlotsOpen)
+                        throw new ArgumentException($"--passives — 열린 패시브 칸 {hero.PassiveSlotsOpen}개를 넘는다");
                     hero.Passives[p++] = slot;
                 }
             }

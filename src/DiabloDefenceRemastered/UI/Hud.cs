@@ -1,5 +1,6 @@
 using System.Globalization;
 using DiabloDefenceRemastered.Core.Sim.Heroes;
+using DiabloDefenceRemastered.Core.Sim.Progression;
 using DiabloDefenceRemastered.Rendering;
 
 namespace DiabloDefenceRemastered.UI;
@@ -20,6 +21,9 @@ public sealed record HudModel
     public float XpRatio { get; init; }
     public float Hp { get; init; }
     public float MaxHp { get; init; }
+    /// <summary>마나·최대 마나(2026-11-15 — 체력 구슬 옆 마나 구슬. 최대가 0 이면 구슬을 그리지 않음).</summary>
+    public float Mana { get; init; }
+    public float MaxMana { get; init; }
     public int Kills { get; init; }
     /// <summary>지갑(v0.9 — <c>Hero.Gold</c>, 상인에게 쓰는 금화. 얻은 금화 누적 <c>RunStats.Gold</c> 가 아니다 — 기획 12.1).</summary>
     public int Gold { get; init; }
@@ -29,6 +33,12 @@ public sealed record HudModel
     public int PotionSlots { get; init; }
     /// <summary>마시는 중이면 회복이 끝났을 때의 체력 비율(구슬 위 차오름 띠 — 기획 12.1), 아니면 −1.</summary>
     public float HealTarget { get; init; } = -1f;
+    /// <summary>마나·회복 물약 수와 회복 칸 수(2026-11-15 — 마나 칸 수 = <see cref="PotionSlots"/>).</summary>
+    public int ManaPotions { get; init; }
+    public int RejuvPotions { get; init; }
+    public int RejuvSlots { get; init; }
+    /// <summary>마나 물약을 마시는 중이면 끝났을 때의 마나 비율(마나 구슬 차오름 띠), 아니면 −1.</summary>
+    public float ManaTarget { get; init; } = -1f;
     /// <summary>순간이동 지금 칸(보스 묶음 B — <c>Hero.BlinkCharges</c>).</summary>
     public int BlinkCharges { get; init; }
     /// <summary>순간이동 최대 칸(<c>HeroBlink.MaxCharges</c> — 규칙이 없으면 0, 칸을 그리지 않음).</summary>
@@ -81,11 +91,18 @@ public sealed record HudModel
             XpRatio = prog is { XpToNext: > 0 } p ? p.Xp / (float)p.XpToNext : 0f,
             Hp = hero.Hp,
             MaxHp = hero.MaxHp,
+            Mana = hero.Mana,
+            MaxMana = MathF.Max(0f, hero.Stats[StatKey.MaxMana]),
             Kills = world.RunStats.Kills,
             Gold = hero.Gold,
             Potions = hero.Potions,
             PotionSlots = world.Defs.Rules.Hero?.Potions?.Capacity(hero.PotionSlotsLevel) ?? 0,
             HealTarget = hero.Heal.Active && hero.MaxHp > 0f ? Math.Clamp((hero.Hp + hero.Heal.Remaining) / hero.MaxHp, 0f, 1f) : -1f,
+            ManaPotions = hero.ManaPotions,
+            RejuvPotions = hero.RejuvPotions,
+            RejuvSlots = world.Defs.Rules.Hero?.Potions?.RejuvSlots ?? 0,
+            ManaTarget = hero.ManaHeal.Active && hero.Stats[StatKey.MaxMana] > 0f
+                ? Math.Clamp((hero.Mana + hero.ManaHeal.Remaining) / hero.Stats[StatKey.MaxMana], 0f, 1f) : -1f,
             BlinkCharges = hero.BlinkCharges,
             BlinkMax = HeroBlink.MaxCharges(hero, blink),
             BlinkFill = blink is null ? 0f : HeroBlink.RechargeRatio(hero, blink),
@@ -166,23 +183,68 @@ public sealed class Hud(AppServices app) : IWorldBound
     private int _beltFlashTick = int.MinValue / 2;
     private int _goldFlashTick = int.MinValue / 2;
     private int _lastGold;
+    /// <summary>패시브 칸이 늘어난 틱(우두머리 처치 보상 — 새 칸을 <see cref="SlotGainTicks"/> 동안 빛냄)·지난 칸 수.</summary>
+    private int _passiveGainTick = int.MinValue / 2;
+    private int _lastPassiveOpen;
+    /// <summary>새 패시브 칸 빛 길이(스테이지 틱, 2s).</summary>
+    public const int SlotGainTicks = 120;
 
     // ── 왼쪽 아래 배치(가상 px) ──────────────────────
     /// <summary>체력 구슬 자리(지름 72 — 기획 12.1 V12, 원본 88×88 을 줄임).</summary>
     public static readonly RectF OrbBox = new(8, 446, 80, 518);
-    /// <summary>물약 칸(28×28 — 구슬 오른쪽 아래에 맞춤).</summary>
-    public static readonly RectF PotionBox = new(88, 490, 116, 518);
+    /// <summary>마나 구슬 자리(2026-11-15 마나 — 체력 구슬 오른쪽, 같은 크기. 원작 조작판 오른쪽 구슬 <see cref="ManaOrbCell"/>).</summary>
+    public static readonly RectF ManaOrbBox = new(88, 446, 160, 518);
+    /// <summary>등불 버프 칸 바탕 막대 색(2026-11-21).</summary>
+    private static readonly Rgb LampTrough = new(24, 16, 10);
+    /// <summary>등불 버프 칸 자리(장비 줄 아래, 2026-11-21).</summary>
+    public static readonly RectF LampBuffBox = new(8, 42, 262, 70);
+
+    /// <summary>
+    /// 등불 버프 칸(2026-11-21 사용자 "불을 켠 것에 대한 버프를 화면에 표시" → "횃불이 랜덤한 버프 영역"): 버프를 받는 동안 왼쪽 위에 —
+    /// 버프 색 불꽃 점·이름·효과(<c>SkillInfo.LampBuffEffect</c>)·막대. 영역 안이면 그 등불이 남은 시간(적이 끄는 중이면 남색 막대가 겹침), 밖이면 남은 버프 시간(흐리게).
+    /// </summary>
+    public static void DrawLampBuff(UiCanvas c, LampBuffDef buff, string effect, Lamp? lamp, LampRulesDef rules, float linger, int tick)
+    {
+        var box = LampBuffBox;
+        var color = buff.Color;
+        var fade = lamp is null ? 0.55f + 0.45f * Math.Clamp(linger / MathF.Max(0.01f, rules.Linger), 0f, 1f) : 1f;
+        c.Fill(box, Theme.Panel, 0.8f);
+        Ui.Outline(c, box, color, 0.8f * fade);
+        var flick = 0.85f + 0.15f * MathF.Sin(tick * 0.4f);
+        var dot = new Vector2(box.X0 + 14, box.Y0 + 13);
+        c.Disc(dot, 8f * flick, color, 0.45f * fade);
+        c.Disc(dot, 5f * flick, color, fade);
+        c.Disc(dot, 2.5f, Rgb.White, fade);
+        c.Text(buff.Name, new Vector2(box.X0 + 28, box.Y0 + 2), Theme.BodyText, color);
+        c.Text(effect, new Vector2(box.X0 + 96, box.Y0 + 5), Theme.SmallText, Theme.Text);
+        var bar = new RectF(box.X0 + 28, box.Y1 - 7, box.X1 - 6, box.Y1 - 4);
+        c.Fill(bar, LampTrough);
+        var frac = lamp is not null ? (rules.Burn > 0f ? lamp.Burn / rules.Burn : 0f) : (rules.Linger > 0f ? linger / rules.Linger : 0f);
+        c.Fill(new RectF(bar.X0, bar.Y0, bar.X0 + bar.Width * Math.Clamp(frac, 0f, 1f), bar.Y1), color, fade);
+    }
+
+    /// <summary>
+    /// 경험치 막대(2026-11-15 사용자 결정 "경험치 바는 마나 체력 구슬 위에, 디아블로에 어울리게" — v0.9 의 화면 맨 위 8px 푸른 막대를 옮김).
+    /// 두 구슬 위를 덮는 너비, 청동 테 + 금빛 채움 + 10칸 눈금(원작 2편 경험치 막대 느낌). <see cref="DrawXpBar"/>.
+    /// </summary>
+    public static readonly RectF XpBox = new(10, 432, 158, 439);
+    /// <summary>물약 칸(28×28 — 마나 구슬 오른쪽 아래에 맞춤).</summary>
+    public static readonly RectF PotionBox = new(168, 490, 196, 518);
+    /// <summary>마나 물약 칸(키 F)·회복 물약 칸(키 없음 — A·F 의 대신, 2026-11-15). 체력 물약 칸과 같은 28×28.</summary>
+    public static readonly RectF ManaPotionBox = new(202, 490, 230, 518), RejuvPotionBox = new(236, 490, 264, 518);
     /// <summary>
     /// 순간이동 칸(기획 v0.9.5 12.1 V21, 설계서 6.20 ⑳ — 물약 칸 오른쪽, 같은 28×28, 왼쪽 위 키 <c>Space</c>). <see cref="DrawBlinkSlot"/>.
     /// </summary>
-    public static readonly RectF TeleportReserve = new(122, 490, 150, 518);
-    /// <summary>순간이동 칸 아이콘(원작 순간이동 마법 아이콘 — <c>sprites/missiles.json</c>).</summary>
-    public const string BlinkIcon = "icon_teleport";
+    public static readonly RectF TeleportReserve = new(270, 490, 298, 518);   // 2026-11-15 마나·회복 물약 칸 오른쪽으로
+    /// <summary>순간이동 칸 아이콘(디아2 원작 순간이동 아이콘 — <c>sprites/missiles.json</c>, 2026-11-25 사용자 "텔포 아이콘 바꿨으면" 으로 디아1 것에서 바꿈).</summary>
+    public const string BlinkIcon = "d2icon_teleport";
     /// <summary>"못 함" 붉은 테 길이(스테이지 틱, 0.2s).</summary>
     public const int BlinkDeniedTicks = 12;
     private static readonly Rgb BlinkFallbackColor = new(120, 180, 255);
     /// <summary>원작 조작판 칸 좌표: 체력 구슬 (96,0,88,88), 허리띠 칸 0 (205,21,28,28) — 가져오기 표 주석의 자리.</summary>
     public static readonly RectI OrbCell = new(96, 0, 184, 88);
+    /// <summary>원작 조작판 마나 구슬 칸 (464,0,88,88) — 가져오기 표 주석의 자리.</summary>
+    public static readonly RectI ManaOrbCell = new(464, 0, 552, 88);
     public static readonly RectI BeltCell = new(205, 21, 233, 49);
     /// <summary>
     /// 구슬 액체가 차는 줄(칸 좌표 행): 가득 = <see cref="OrbLiquidTop"/>, 빔 = <see cref="OrbLiquidBottom"/>. 원작은 빈 구슬을 위에서 (85 − 80 × 비율) 행까지 덮는다
@@ -197,6 +259,8 @@ public sealed class Hud(AppServices app) : IWorldBound
         _beltFlashTick = int.MinValue / 2;
         _goldFlashTick = int.MinValue / 2;
         _lastGold = world.Hero.Gold;
+        _passiveGainTick = int.MinValue / 2;
+        _lastPassiveOpen = world.Hero.PassiveSlotsOpen;
     }
 
     /// <summary>물약을 마심(v0.9.1 <c>CueKind.PotionDrink</c> — v0.8 의 허리띠 저절로 마심을 바꿈. <c>PlayScene</c> 이 표시 이벤트를 소비할 때 알림). 그 신호의 스테이지 틱부터 번쩍임.</summary>
@@ -220,36 +284,74 @@ public sealed class Hud(AppServices app) : IWorldBound
         var gold = world.Hero.Gold;
         if (gold > _lastGold) _goldFlashTick = world.Tick;
         _lastGold = gold;
+        if (world.Hero.PassiveSlotsOpen > _lastPassiveOpen) _passiveGainTick = world.Tick;
+        _lastPassiveOpen = world.Hero.PassiveSlotsOpen;
         if (_warnedBossBars || world.BossBars.Count <= HudModel.MaxBossBars) return;
         _warnedBossBars = true;
         app.Log.Warn($"HUD 보스 막대 {world.BossBars.Count}줄 — 최대 {HudModel.MaxBossBars}줄만 그림(8.2)");
     }
 
-    public void Draw(UiCanvas c, RenderContext rc, RunState? run)
+    /// <summary>마우스의 가상 좌표(사람 판 — <c>PlayScene</c> 이 틱마다 넣음, 없으면 null). 스킬 칸 위에 있으면 설명을 띄운다.</summary>
+    public Vector2? Mouse { get; set; }
+
+    /// <param name="tips">스킬 설명을 띄울 수 있나(판이 맨 위이고 상인 창·넘김이 없을 때 — <c>PlayScene</c>).</param>
+    public void Draw(UiCanvas c, RenderContext rc, RunState? run, bool tips = false)
     {
         if (_world is null) return;
         var m = HudModel.From(_world, run);
+        // 스킬 설명(2026-11-18 사용자 결정 "마우스 커서 대면 스킬 설명"): 칸을 그리며 마우스가 든 칸을 찾고, 모두 그린 뒤 맨 위에 그린다
+        var mouse = tips ? Mouse : null;
+        SkillTip? tip = null;
+        var tipAnchor = default(RectF);
 
-        // 맨 위 경험치 막대 + Lv
-        Ui.Bar(c, new RectF(0, 0, Theme.Width, 8), m.XpRatio, Theme.Blue, Theme.Panel, 0.9f);
-        Ui.Right(c, string.Create(Inv, $"Lv {m.Level}"), Theme.Width - 6, 10, Theme.BodyText, Theme.Text);
-
-        // 왼쪽 위 무기·패시브 칸
+        // 2026-11-15 사용자 결정 "액티브 4, 패시브 4", "자동 무기 = 패시브 칸", "액티브로 쓰는 마법은 아래 배치":
+        // 아래 가운데 = 액티브 줄(키 주문, 키 Q W E R), 그 바로 아래 = 패시브 줄("게임 화면에도 액티브 슬롯 아래에", 처음엔 왼쪽 위)(2026-11-18 의 줄 왼쪽 자동 칸은 2026-11-25 에 스킬 줄로 합침)
         var hero = _world.Hero;
-        for (var i = 0; i < m.WeaponSlotsOpen; i++)
+        // 2026-11-25 사용자 "자동 스킬 슬롯 빼고 QWER 에 할당, E 에 들어가면 E 는 자동 스킬 슬롯": 자동 무기도 이 줄의 제 자리에 그리고 키 글자 대신 "자동"
+        var activeCap = Math.Min(m.WeaponSlotsOpen, WeaponSlots.ActiveSlots);
+        var k = 0;
+        for (var i = 0; i < WeaponSlots.SlotCount && k < activeCap; i++)
         {
-            var box = new RectF(8 + i * 36, 14, 40 + i * 36, 46);
-            var slot = hero.Weapons[i];
-            DrawSlot(c, box, slot.Def?.Icon, slot.IsEmpty ? 0 : slot.Level, slot.Def?.MaxLevel ?? 0, slot.Evolved);
+            if (hero.Weapons[i].Def is not { } wd) continue;
+            var box = ActiveBox(k++, activeCap);
+            DrawWeaponCell(c, box, hero, i, wd.Active ? SpellKeys[k - 1] : null);
+            if (!wd.Active) AutoLabel(c, box);
+            if (mouse is { } mp && box.Contains(mp)) (tip, tipAnchor) = (SkillInfo.Weapon(_world, i), box);
         }
-        for (var i = 0; i < m.PassiveSlotsOpen; i++)
+        for (; k < activeCap; k++)
         {
-            var box = new RectF(8 + i * 36, 50, 40 + i * 36, 82);
+            var box = ActiveBox(k, activeCap);
+            DrawSlot(c, box, null, 0, 0, false);
+            c.Text(SpellKeys[k], new Vector2(box.X0 + 3, box.Y0 + 1), Theme.SmallText, Theme.Grey);
+        }
+        // 대상 전환 안내(2026-11-15 "콘솔 게임들처럼 화면에 표시" → "아래 두지 말고 좌측에"): 화면 왼쪽, 경험치 막대·Lv 위에 [F] 대상 전환 — 늘, 바꿀 적이 없으면 흐리게
+        {
+            var a = Core.Sim.Weapons.TargetLockSystem.HasOtherTarget(_world) ? 1f : 0.35f;
+            var key = TargetPromptKey;
+            Ui.Keycap(c, key, TargetKey, a);
+            c.Text("대상 전환", new Vector2(key.X1 + 6, key.Center.Y - 8), Theme.SmallText, Theme.Text, a);
+        }
+        var open = m.PassiveSlotsOpen;
+        var p = 0;
+        for (var i = 0; i < PassiveSlots.SlotCount && p < open; i++)
+        {
             var slot = hero.Passives[i];
-            DrawSlot(c, box, slot.Def?.Icon, slot.IsEmpty ? 0 : slot.Level, slot.Def?.MaxLevel ?? 0, false);
+            if (slot.IsEmpty) continue;
+            var box = PassiveBox(p++, open);
+            DrawSlot(c, box, slot.Def?.Icon, slot.Level, slot.Def?.MaxLevel ?? 0, false);
+            if (slot.Def is { } pd) DrawProc(c, box, Core.Sim.Weapons.Procs.View(hero, pd), _world.Tick);
+            if (mouse is { } mp && box.Contains(mp)) (tip, tipAnchor) = (SkillInfo.Passive(_world, i), box);
         }
-        // 그 아래 장비 줄(v0.9 — 칸 여섯 20×20: 투구·갑옷·방패·지팡이·반지·반지, 마법은 파란 테, 빈 칸은 어두운 실루엣. 보기만)
-        DrawEquipmentRow(c, app, hero.Equipment, 8, 86, 20, 24);
+        for (; p < open; p++) DrawSlot(c, PassiveBox(p, open), null, 0, 0, false);
+        // 우두머리 처치로 늘어난 칸(마지막 칸)을 2초 금빛 테로 깜빡임
+        var gain = _world.Tick - _passiveGainTick;
+        if (open > 0 && gain is >= 0 and < SlotGainTicks && gain / 10 % 2 == 0)
+        {
+            var nb = PassiveBox(open - 1, open);
+            Ui.Outline(c, new RectF(nb.X0 - 2, nb.Y0 - 2, nb.X1 + 2, nb.Y1 + 2), Theme.Gold);
+        }
+        // 왼쪽 위 장비 줄(v0.9 — 칸 여섯 20×20: 투구·갑옷·방패·지팡이·반지·반지, 마법은 파란 테, 빈 칸은 어두운 실루엣. 보기만). 패시브 줄이 아래로 가서 위로 올림
+        DrawEquipmentRow(c, app, hero.Equipment, 8, 14, 20, 24);
 
         // 위 가운데 방 줄·방 상태
         var y = 12f;
@@ -287,19 +389,35 @@ public sealed class Hud(AppServices app) : IWorldBound
         }
 
         // 오른쪽 위 처치·지갑 금화(GoldIcon + 숫자, 늘면 0.3s 금색 — 기획 12.1), 그 아래 미니맵
-        Ui.Right(c, $"처치 {RunText.Number(m.Kills)}", Theme.Width - 8, 30, Theme.BodyText, Theme.Text);
+        // (2026-11-15) Lv 는 경험치 막대와 함께 왼쪽 아래로 옮겨 한 줄씩 올림
+        Ui.Right(c, $"처치 {RunText.Number(m.Kills)}", Theme.Width - 8, 10, Theme.BodyText, Theme.Text);
         var goldText = RunText.Number(m.Gold);
         var goldWidth = c.MeasureText(goldText, Theme.BodyText).X;
-        Ui.Right(c, goldText, Theme.Width - 8, 50, Theme.BodyText, GoldFlashing ? Theme.Gold : Theme.Text);
-        ItemArt.Gold(c, app, new RectF(Theme.Width - 30 - goldWidth, 50, Theme.Width - 12 - goldWidth, 68));
-        Minimap.Draw(c, rc, new Vector2(Theme.Width - 8, 72));
+        Ui.Right(c, goldText, Theme.Width - 8, 30, Theme.BodyText, GoldFlashing ? Theme.Gold : Theme.Text);
+        ItemArt.Gold(c, app, new RectF(Theme.Width - 30 - goldWidth, 30, Theme.Width - 12 - goldWidth, 48));
+        Minimap.Draw(c, rc, new Vector2(Theme.Width - 8, 52));
 
-        // 왼쪽 아래 체력 구슬 + 물약 칸
+        // 왼쪽 아래 체력·마나 구슬, 그 위 경험치 막대 + Lv, 오른쪽에 물약·순간이동 칸
         var ratio = m.MaxHp > 0 ? Math.Clamp(m.Hp / m.MaxHp, 0f, 1f) : 0f;
-        DrawOrb(c, app, ratio, m.HealTarget, _world.Tick);
+        DrawOrb(c, app, OrbBox, OrbCell, ratio, m.HealTarget, _world.Tick, Theme.Red, Theme.DarkRed);
         Ui.Centered(c, string.Create(Inv, $"{MathF.Ceiling(m.Hp):0} / {MathF.Ceiling(m.MaxHp):0}"), OrbBox.Center.X, OrbBox.Y1 + 2, Theme.SmallText, Theme.Text);
+        if (m.MaxMana > 0f)
+        {
+            DrawOrb(c, app, ManaOrbBox, ManaOrbCell, Math.Clamp(m.Mana / m.MaxMana, 0f, 1f), m.ManaTarget, _world.Tick, ManaLiquid, ManaDark);
+            Ui.Centered(c, string.Create(Inv, $"{MathF.Floor(m.Mana):0} / {MathF.Round(m.MaxMana):0}"), ManaOrbBox.Center.X, ManaOrbBox.Y1 + 2, Theme.SmallText, Theme.Text);
+        }
+        DrawXpBar(c, XpBox, m.XpRatio);
+        var lampBuff = Lantern.ActiveBuff(_world);
+        if (lampBuff is not null && Lantern.LampRules(_world) is { } lampRules)
+            DrawLampBuff(c, lampBuff, SkillInfo.LampBuffEffect(_world, lampBuff), Lantern.HeroLamp(_world), lampRules, _world.Hero.LampBuffTime, _world.Tick);
+        Ui.Centered(c, string.Create(Inv, $"Lv {m.Level}"), XpBox.Center.X, XpBox.Y0 - 17, Theme.SmallText, XpGoldLight);
         DrawPotionSlot(c, app, m.Potions, m.PotionSlots, m.HealTarget >= 0f, BeltFlashing, _world.Tick);
+        DrawPotionSlot(c, app, ManaPotionBox, ItemArt.ManaPotionSprite, ManaLiquid, "S", m.ManaPotions, m.PotionSlots, m.ManaTarget >= 0f, false, _world.Tick);
+        if (m.RejuvSlots > 0) DrawPotionSlot(c, app, RejuvPotionBox, ItemArt.RejuvPotionSprite, Theme.Gold, "D", m.RejuvPotions, m.RejuvSlots, false, false, _world.Tick);
         DrawBlinkSlot(c, app, m.BlinkCharges, m.BlinkMax, m.BlinkFill, m.BlinkCasting, m.BlinkDenied, _world.Tick);
+        if (mouse is { } bm && m.BlinkMax > 0 && TeleportReserve.Contains(bm)) (tip, tipAnchor) = (SkillInfo.Blink(_world), TeleportReserve);
+        // 등불 버프 설명(2026-11-21): 버프 칸에 마우스 — 효과·남은 시간·등불 규칙
+        if (mouse is { } lm && lampBuff is not null && LampBuffBox.Contains(lm)) (tip, tipAnchor) = (SkillInfo.LampBuff(_world), LampBuffBox);
 
         // 체력 30% 아래 붉은 가장자리(1초 주기 — 앱 틱이 아니라 스테이지 틱으로, 멈추면 같이 멈춤)
         if (ratio < 0.3f && m.MaxHp > 0)
@@ -314,6 +432,50 @@ public sealed class Hud(AppServices app) : IWorldBound
 
         // 알림 문구(가운데 위)
         if (m.Banner is { } banner) Ui.Centered(c, banner, Theme.Width / 2, 150, 26f, Theme.Gold);
+
+        if (tip is not null) DrawTip(c, tip, tipAnchor);
+    }
+
+    /// <summary>설명 판 안쪽 여백·줄 높이·최소 너비(가상 px).</summary>
+    private const float TipPad = 8f, TipLine = 16f, TipMinWidth = 150f;
+
+    /// <summary>
+    /// 스킬 설명 판(<see cref="SkillInfo"/>): 칸 바로 위(화면 밖이면 아래)에, 화면 안으로 밀어 넣어 그린다.
+    /// 첫 줄 = 금빛 이름 + 오른쪽 레벨, 그 아래 지금 효과, 다음 레벨에 바뀌는 것이 있으면 "다음 레벨" 아래 흐린 글로.
+    /// </summary>
+    public static void DrawTip(UiCanvas c, SkillTip tip, RectF anchor)
+    {
+        var width = c.MeasureText(tip.Title, Theme.BodyText).X + 16f + c.MeasureText(tip.Sub, Theme.SmallText).X;
+        foreach (var line in tip.Lines) width = MathF.Max(width, c.MeasureText(line, Theme.SmallText).X);
+        foreach (var line in tip.Next) width = MathF.Max(width, c.MeasureText(line, Theme.SmallText).X + 8f);
+        width = MathF.Max(TipMinWidth, width) + TipPad * 2f;
+        var height = TipPad * 2f + 20f + tip.Lines.Count * TipLine + (tip.Next.Count > 0 ? 6f + (tip.Next.Count + 1) * TipLine : 0f);
+
+        var x = Math.Clamp(anchor.Center.X - width / 2f, 4f, Theme.Width - 4f - width);
+        var y = anchor.Y0 - 8f - height;
+        if (y < 4f) y = MathF.Min(anchor.Y1 + 8f, Theme.Height - 4f - height);
+        var r = new RectF(x, y, x + width, y + height);
+        Ui.Panel(c, r, 0.95f);
+
+        var left = r.X0 + TipPad;
+        c.Text(tip.Title, new Vector2(left, r.Y0 + TipPad), Theme.BodyText, Theme.Gold);
+        Ui.Right(c, tip.Sub, r.X1 - TipPad, r.Y0 + TipPad + 3f, Theme.SmallText, Theme.TextDim);
+        var ly = r.Y0 + TipPad + 20f;
+        foreach (var line in tip.Lines)
+        {
+            c.Text(line, new Vector2(left, ly), Theme.SmallText, Theme.Text);
+            ly += TipLine;
+        }
+        if (tip.Next.Count == 0) return;
+        ly += 6f;
+        c.Fill(new RectF(left, ly - 4f, r.X1 - TipPad, ly - 3f), Theme.PanelEdge, 0.8f);
+        c.Text("다음 레벨", new Vector2(left, ly), Theme.SmallText, Theme.TextDim);
+        ly += TipLine;
+        foreach (var line in tip.Next)
+        {
+            c.Text(line, new Vector2(left + 8f, ly), Theme.SmallText, Theme.Focus);
+            ly += TipLine;
+        }
     }
 
     /// <summary>구슬 칸 행(0..88) — 체력 비율 <paramref name="ratio"/> 일 때 빈 구슬이 덮는 아래 끝.</summary>
@@ -326,11 +488,14 @@ public sealed class Hud(AppServices app) : IWorldBound
     /// 판에서 떼어 둔 둥근 구슬에서는 어색해(사용자 관찰) 쓰지 않는다.
     /// 마시는 중이면 지금 수위에서 회복이 끝날 수위까지 가득 찬 구슬을 옅게(맥동) 다시 비춰 차오름 띠. 그림이 없으면 코드 구슬.
     /// </summary>
-    public static void DrawOrb(UiCanvas c, AppServices app, float ratio, float healTarget, int stageTick)
+    public static void DrawOrb(UiCanvas c, AppServices app, float ratio, float healTarget, int stageTick) =>
+        DrawOrb(c, app, OrbBox, OrbCell, ratio, healTarget, stageTick, Theme.Red, Theme.DarkRed);
+
+    /// <summary>구슬 하나(체력 = <see cref="OrbCell"/> 붉은, 마나 = <see cref="ManaOrbCell"/> 푸른 — 2026-11-15). <paramref name="liquid"/>·<paramref name="dark"/> 는 수면 줄·코드 구슬 색.</summary>
+    public static void DrawOrb(UiCanvas c, AppServices app, RectF box, RectI cell, float ratio, float healTarget, int stageTick, Rgb liquid, Rgb dark)
     {
-        var box = OrbBox;
-        var k = box.Height / OrbCell.Height;
-        if (OrbArt.TryGet(app, OrbCell, out var full, out var ms))
+        var k = box.Height / cell.Height;
+        if (OrbArt.TryGet(app, cell, out var full, out var ms))
         {
             // 둥글게 오린 구슬(판의 돌 무늬·모서리 없이) 둘레에 그림자 + 청동 테 — 판에서 떼어 HUD 에 단독으로 둔 구슬이라 테로 마감한다
             var center = new Vector2(box.X0 + OrbArt.Center.X * k, box.Y0 + OrbArt.Center.Y * k);
@@ -339,16 +504,16 @@ public sealed class Hud(AppServices app) : IWorldBound
             c.Disc(center, r + 3f, OrbRim);
             c.Disc(center, r + 1.5f, OrbRimDark);
             var line = OrbLine(ratio);
-            c.Texture(full, new RectI(0, line * ms, OrbCell.Width * ms, OrbCell.Height * ms), new RectF(box.X0, box.Y0 + line * k, box.X1, box.Y1), Rgb.White);
+            c.Texture(full, new RectI(0, line * ms, cell.Width * ms, cell.Height * ms), new RectF(box.X0, box.Y0 + line * k, box.X1, box.Y1), Rgb.White);
             if (line > 0)
-                c.Texture(full, new RectI(0, 0, OrbCell.Width * ms, line * ms), new RectF(box.X0, box.Y0, box.X1, box.Y0 + line * k), OrbEmpty);
-            // 수면: 원 안 너비만큼 밝은 붉은 줄 하나(빈 유리와 액체의 경계를 또렷하게)
+                c.Texture(full, new RectI(0, 0, cell.Width * ms, line * ms), new RectF(box.X0, box.Y0, box.X1, box.Y0 + line * k), OrbEmpty);
+            // 수면: 원 안 너비만큼 밝은 액체 색 줄 하나(빈 유리와 액체의 경계를 또렷하게)
             var surface = box.Y0 + line * k;
             var dy = surface - center.Y;
             if (ratio is > 0f and < 1f && MathF.Abs(dy) < r - 1f)
             {
                 var half = MathF.Sqrt(r * r - dy * dy) - 1f;
-                c.Fill(new RectF(center.X - half, surface - 0.5f, center.X + half, surface + 0.5f), Theme.Red, 0.7f);
+                c.Fill(new RectF(center.X - half, surface - 0.5f, center.X + half, surface + 0.5f), liquid, 0.7f);
             }
             if (healTarget >= 0f)
             {
@@ -356,24 +521,24 @@ public sealed class Hud(AppServices app) : IWorldBound
                 if (target < line)
                 {
                     var pulse = 0.35f + 0.15f * MathF.Sin(stageTick * MathF.Tau / World.TicksPerSecond * 2f);
-                    c.Texture(full, new RectI(0, target * ms, OrbCell.Width * ms, line * ms),
+                    c.Texture(full, new RectI(0, target * ms, cell.Width * ms, line * ms),
                               new RectF(box.X0, box.Y0 + target * k, box.X1, box.Y0 + line * k), Rgb.White, pulse);
                 }
             }
             return;
         }
 
-        // 대체: 코드 구슬(붉은 액체 + 돌 테 — v0.9 의 둥근 구슬)
+        // 대체: 코드 구슬(액체 + 돌 테 — v0.9 의 둥근 구슬)
         var orb = box.Center;
         const float radius = OrbRadius;
         c.Disc(orb, radius, OrbStone);
         c.Disc(orb, radius - 2f, OrbStoneDark);
         c.Disc(orb, radius - 4f, OrbGlass, 0.95f);
-        if (healTarget > ratio) c.Disc(orb, radius - 4f, Theme.Red, 0.3f, healTarget);
-        c.Disc(orb, radius - 4f, Theme.DarkRed, 1f, ratio);
-        var liquid = radius - 4f;
-        var core = liquid - 3f;
-        c.Disc(orb, core, Theme.Red, 0.9f, (core - liquid + 2f * liquid * ratio) / (2f * core));
+        if (healTarget > ratio) c.Disc(orb, radius - 4f, liquid, 0.3f, healTarget);
+        c.Disc(orb, radius - 4f, dark, 1f, ratio);
+        var level = radius - 4f;
+        var core = level - 3f;
+        c.Disc(orb, core, liquid, 0.9f, (core - level + 2f * level * ratio) / (2f * core));
         c.Disc(orb + new Vector2(-9f, -11f), 6f, Theme.White, 0.16f);
     }
 
@@ -381,23 +546,29 @@ public sealed class Hud(AppServices app) : IWorldBound
     /// 물약 칸 하나(기획 12.1 V9): 원작 허리띠 칸 그림(없으면 코드 칸) + 물약 그림(비면 흐리게) + 왼쪽 위 키 <c>Q</c> + 오른쪽 아래 <c>2/3</c>(가득이면 금색).
     /// 마시는 중이면 칸 테가 은은히 맥동, 마신 순간 번쩍.
     /// </summary>
-    public static void DrawPotionSlot(UiCanvas c, AppServices app, int potions, int slots, bool drinking, bool flash, int stageTick)
+    public static void DrawPotionSlot(UiCanvas c, AppServices app, int potions, int slots, bool drinking, bool flash, int stageTick) =>
+        DrawPotionSlot(c, app, PotionBox, ItemArt.PotionSprite, Theme.Red, "A", potions, slots, drinking, flash, stageTick);   // 물약 키(2026-11-15 Q → A)
+
+    /// <summary>물약 칸 하나(2026-11-15 — 체력·마나·회복 공통): 칸 <paramref name="r"/>, 그림 <paramref name="sprite"/>, 맥동 색 <paramref name="tint"/>, 키 글자(없으면 안 씀).</summary>
+    public static void DrawPotionSlot(UiCanvas c, AppServices app, RectF r, string sprite, Rgb tint, string? key, int potions, int slots, bool drinking, bool flash, int stageTick)
     {
-        var r = PotionBox;
         if (!ItemArt.Has(app, "ui_panel8") || !ItemArt.Crop(c, app, "ui_panel8", 1, BeltCell, r, Rgb.White, 1f))
         {
             c.Fill(r, Theme.Panel, 0.9f);
             Ui.Outline(c, r, Theme.PanelEdge);
         }
-        ItemArt.Potion(c, app, Shrink(r, 3), potions > 0 ? 1f : 0.3f);
+        ItemArt.Potion(c, app, sprite, tint, Shrink(r, 3), potions > 0 ? 1f : 0.3f);
         if (drinking)
         {
             var pulse = 0.4f + 0.3f * MathF.Sin(stageTick * MathF.Tau / World.TicksPerSecond * 2f);
-            Ui.Outline(c, Shrink(r, -1), Theme.Red, pulse, 2f);
+            Ui.Outline(c, Shrink(r, -1), tint, pulse, 2f);
         }
         if (flash) c.Fill(r, Theme.White, 0.5f);
-        c.Fill(new RectF(r.X0, r.Y0, r.X0 + 9, r.Y0 + 11), Theme.Black, 0.6f);
-        c.Text("Q", new Vector2(r.X0 + 1, r.Y0), 10f, Theme.Text);
+        if (key is not null)
+        {
+            c.Fill(new RectF(r.X0, r.Y0, r.X0 + 9, r.Y0 + 11), Theme.Black, 0.6f);
+            c.Text(key, new Vector2(r.X0 + 1, r.Y0), 10f, Theme.Text);
+        }
         var count = string.Create(Inv, $"{potions}/{slots}");
         var size = c.MeasureText(count, 11f);
         var at = new Vector2(r.X1 - size.X - 1, r.Y1 - size.Y);
@@ -432,7 +603,7 @@ public sealed class Hud(AppServices app) : IWorldBound
 
         var label = new RectF(r.X0, r.Y0, r.X0 + 26, r.Y0 + 11);
         c.Fill(label, Theme.Black, 0.6f);
-        c.Text("Space", new Vector2(label.X0 + 1, label.Y0), 10f, Theme.Text);
+        c.Text("Space", new Vector2(label.X0 + 1, label.Y0), 10f, Theme.Text);   // 순간이동 키(2026-11-15 잠깐 D — 다시 Space 만)
         if (max < 2) return;
         var count = string.Create(Inv, $"{charges}/{max}");
         var size = c.MeasureText(count, 11f);
@@ -460,6 +631,104 @@ public sealed class Hud(AppServices app) : IWorldBound
         }
     }
 
+    /// <summary>액티브 칸 키 글자(칸 순서 = 키 순서).</summary>
+    private static readonly string[] SpellKeys = ["Q", "W", "E", "R"];
+    /// <summary>대상 전환 키 글자(InputMap — S).</summary>
+    public const string TargetKey = "F";
+    /// <summary>대상 전환 안내 키 자리(화면 왼쪽, 경험치 막대 Lv 위 — 2026-11-15 "좌측에, 다른 콘솔 게임처럼").</summary>
+    public static readonly RectF TargetPromptKey = new(10, 388, 30, 408);
+    /// <summary>액티브 칸 크기·간격(아래 가운데, 2026-11-15).</summary>
+    public const float ActiveCell = 40f, ActiveGap = 6f;
+
+    /// <summary>패시브 칸 크기·간격(액티브 줄 아래 가운데, 2026-11-15).</summary>
+    public const float PassiveCell = 32f, PassiveGap = 4f;
+    /// <summary>액티브 줄 위 끝(구슬 위 끝과 같은 높이 — 아래에 패시브 줄)·패시브 줄 위 끝.</summary>
+    public const float ActiveTop = 446f, PassiveTop = 494f;
+
+    /// <summary>액티브 줄 칸 <paramref name="k"/>(아래 가운데, 구슬 위 끝과 같은 높이 — 그 아래 패시브 줄).</summary>
+    public static RectF ActiveBox(int k, int count)
+    {
+        var total = count * ActiveCell + (count - 1) * ActiveGap;
+        var x = Theme.Width / 2f - total / 2f + k * (ActiveCell + ActiveGap);
+        return new RectF(x, ActiveTop, x + ActiveCell, ActiveTop + ActiveCell);
+    }
+
+    /// <summary>스킬 줄에 든 자동 무기 칸 왼쪽 위 "자동"(키 글자 자리 — 2026-11-25 자동 칸이 스킬 줄로 들어옴).</summary>
+    private static void AutoLabel(UiCanvas c, RectF box)
+    {
+        var label = c.MeasureText("자동", 10f);
+        c.Fill(new RectF(box.X0, box.Y0, box.X0 + label.X + 3, box.Y0 + label.Y), Theme.Black, 0.6f);
+        c.Text("자동", new Vector2(box.X0 + 1, box.Y0), 10f, Theme.Text);
+    }
+
+    /// <summary>패시브 줄 칸 <paramref name="p"/>(열린 칸 <paramref name="count"/>개를 액티브 줄 아래 가운데에 — 2026-11-18 패시브만, 자동 무기는 스킬 줄).</summary>
+    public static RectF PassiveBox(int p, int count)
+    {
+        var total = count * PassiveCell + Math.Max(0, count - 1) * PassiveGap;
+        var x = Theme.Width / 2f - total / 2f + p * (PassiveCell + PassiveGap);
+        return new RectF(x, PassiveTop, x + PassiveCell, PassiveTop + PassiveCell);
+    }
+
+    /// <summary>
+    /// 무기 칸 하나(무기 그릇 <paramref name="i"/>): 아이콘·레벨 + 쿨 덮개(키 주문·자동 모두 — 순간이동 칸처럼 12시부터 시계 방향으로 걷힘, 1초 넘게 남으면 가운데 남은 초).
+    /// 키 주문이면 왼쪽 위 키 글자, 시전 중이면 금빛 테, 쿨이 끝났는데 마나가 모자라면 어둡게 + 아래 푸른 줄.
+    /// </summary>
+    private void DrawWeaponCell(UiCanvas c, RectF box, Hero hero, int i, string? key)
+    {
+        var slot = hero.Weapons[i];
+        DrawSlot(c, box, slot.Def?.Icon, slot.IsEmpty ? 0 : slot.Level, slot.Def?.MaxLevel ?? 0, slot.Evolved);
+        var cool = Core.Sim.Weapons.WeaponsSystem.CooldownRatio(_world!, i);
+        if (cool > 0f)
+        {
+            c.Sweep(Shrink(box, 2), 1f - cool, Theme.Black, 0.6f);
+            if (slot.Cooldown >= 1f)
+                Ui.Centered(c, MathF.Ceiling(slot.Cooldown).ToString(Inv), box.Center.X, box.Center.Y - 8, Theme.SmallText, Theme.Text);
+        }
+        if (slot.Def is { Active: true } spell)
+        {
+            if (cool <= 0f && hero.Mana < spell.ManaCost)
+            {
+                c.Fill(box, Theme.Black, 0.45f);
+                c.Fill(new RectF(box.X0, box.Y1 - 3, box.X1, box.Y1), new Rgb(60, 110, 230), 0.9f);
+            }
+            if (hero.SpellCastSlot == i) Ui.Outline(c, box, Theme.Gold);
+        }
+        if (key is not null) c.Text(key, new Vector2(box.X0 + 3, box.Y0 + 1), Theme.SmallText, Theme.Gold);
+    }
+
+    /// <summary>
+    /// 패시브 칸 발동 표시(2026-11-18 사용자 결정 "롤처럼"): 쿨 = 무기 칸과 같은 덮개(1초 넘게 남으면 가운데 초), 켜짐 = 금빛 맥동 테 + 아래 남은 시간 막대,
+    /// 중첩 = 왼쪽 위 숫자(가득이면 금빛 — 오른쪽 아래 레벨 숫자와 겹치지 않게). 켜짐 테는 중첩형(정복자)이면 가득 찼을 때만.
+    /// </summary>
+    public static void DrawProc(UiCanvas c, RectF box, Core.Sim.Weapons.Procs.ProcView v, int stageTick)
+    {
+        if (v.Cooldown > 0f && v.CooldownMax > 0f)
+        {
+            c.Sweep(Shrink(box, 2), 1f - Math.Clamp(v.Cooldown / v.CooldownMax, 0f, 1f), Theme.Black, 0.6f);
+            if (v.Cooldown >= 1f) Ui.Centered(c, MathF.Ceiling(v.Cooldown).ToString(Inv), box.Center.X, box.Center.Y - 8, Theme.SmallText, Theme.Text);
+        }
+        if (v.Active > 0f && v.ActiveMax > 0f)
+        {
+            if (v.Glow)
+            {
+                var pulse = 0.65f + 0.35f * MathF.Sin(stageTick * MathF.Tau / World.TicksPerSecond * 3f);
+                c.Fill(Shrink(box, 2), Theme.Gold, 0.12f * pulse);
+                Ui.Outline(c, Shrink(box, -1), Theme.Gold, pulse, 2f);
+            }
+            var ratio = Math.Clamp(v.Active / v.ActiveMax, 0f, 1f);
+            c.Fill(new RectF(box.X0, box.Y1 + 2, box.X1, box.Y1 + 4), Theme.Black, 0.7f);
+            c.Fill(new RectF(box.X0, box.Y1 + 2, box.X0 + box.Width * ratio, box.Y1 + 4), Theme.Gold);
+        }
+        if (v.Stacks > 0)
+        {
+            var text = v.Stacks.ToString(Inv);
+            var size = c.MeasureText(text, 11f);
+            var at = new Vector2(box.X0 + 1, box.Y0);
+            c.Fill(new RectF(at.X - 1, at.Y, at.X + size.X + 1, at.Y + size.Y), Theme.Black, 0.6f);
+            c.Text(text, at, 11f, v.StacksMax > 0 && v.Stacks >= v.StacksMax ? Theme.Gold : Theme.Text);
+        }
+    }
+
     private void DrawSlot(UiCanvas c, RectF box, IconDef? icon, int level, int maxLevel, bool evolved)
     {
         c.Fill(box, Theme.Panel, 0.85f);
@@ -480,6 +749,48 @@ public sealed class Hud(AppServices app) : IWorldBound
     private static readonly Rgb OrbRimDark = new(28, 20, 12);
     /// <summary>빈 부분 = 같은 구슬에 곱하는 어두운 색(빈 유리).</summary>
     private static readonly Rgb OrbEmpty = new(46, 36, 40);
+    /// <summary>마나 구슬 수면 줄·코드 구슬 액체(푸른)·어두운 액체.</summary>
+    private static readonly Rgb ManaLiquid = new(70, 120, 240);
+    private static readonly Rgb ManaDark = new(20, 30, 90);
+    /// <summary>경험치 막대 채움(금빛 — 위 밝은 줄·아래 그늘 줄)·빈 홈.</summary>
+    private static readonly Rgb XpGold = new(178, 128, 46);
+    private static readonly Rgb XpGoldLight = new(238, 200, 112);
+    private static readonly Rgb XpGoldShade = new(104, 66, 22);
+    private static readonly Rgb XpTrough = new(18, 13, 10);
+    /// <summary>경험치 막대 눈금 수(원작 2편 경험치 막대처럼 10칸).</summary>
+    public const int XpSegments = 10;
+
+    /// <summary>
+    /// 경험치 막대(2026-11-15 사용자 결정 "디아블로에 어울리게"): 그림자 → 구슬과 같은 청동 테(바깥 밝은 청동·안쪽 어두운 줄) → 어두운 홈 →
+    /// 금빛 채움(위 1px 밝게·아래 1px 그늘) → 10칸 눈금 → 양 끝 청동 둥근 장식. 원작 그림이 아니라 코드 그림(조작판에 경험치 막대가 없음).
+    /// </summary>
+    public static void DrawXpBar(UiCanvas c, RectF box, float ratio)
+    {
+        ratio = Math.Clamp(ratio, 0f, 1f);
+        c.Fill(new RectF(box.X0 - 2, box.Y0 - 1, box.X1 + 2, box.Y1 + 3), Theme.Black, 0.45f);
+        c.Fill(new RectF(box.X0 - 2, box.Y0 - 2, box.X1 + 2, box.Y1 + 2), OrbRim);
+        c.Fill(new RectF(box.X0 - 1, box.Y0 - 1, box.X1 + 1, box.Y1 + 1), OrbRimDark);
+        c.Fill(box, XpTrough);
+        var fillX = box.X0 + box.Width * ratio;
+        if (fillX > box.X0)
+        {
+            c.Fill(new RectF(box.X0, box.Y0, fillX, box.Y1), XpGold);
+            c.Fill(new RectF(box.X0, box.Y0, fillX, box.Y0 + 1), XpGoldLight, 0.85f);
+            c.Fill(new RectF(box.X0, box.Y1 - 1, fillX, box.Y1), XpGoldShade);
+        }
+        for (var i = 1; i < XpSegments; i++)
+        {
+            var x = MathF.Round(box.X0 + box.Width * i / XpSegments);
+            c.Fill(new RectF(x - 0.5f, box.Y0, x + 0.5f, box.Y1), OrbRimDark, 0.9f);
+        }
+        foreach (var x in (ReadOnlySpan<float>)[box.X0 - 3, box.X1 + 3])
+        {
+            var mid = new Vector2(x, (box.Y0 + box.Y1) * 0.5f);
+            c.Disc(mid, 5f, OrbRimDark);
+            c.Disc(mid, 4f, OrbRim);
+            c.Disc(mid, 2f, XpGoldLight, 0.9f);
+        }
+    }
 
     private static RectF Shrink(RectF r, float d) => new(r.X0 + d, r.Y0 + d, r.X1 - d, r.Y1 - d);
 }

@@ -85,7 +85,7 @@ public class CombatTests
         CombatKit.ClearWeapons(w);
         CombatKit.SetWeapon(w, 0, CombatKit.Mm, 8);
         var e = t.AddEnemy(t.Hero.Pos + new Vector2(80, 0), CombatKit.Skeleton, LifeState.Entering);
-        Core.Sim.Projectiles.HeroShots.Pool(w, 1, null, e.Pos, 60f, 5f, 0.5f, 10f, 0f, 0f);
+        Core.Sim.Projectiles.HeroShots.Pool(w, 1, null, e.Pos, 60f, 5f, 0.5f, 10f, 0f);
         t.Step(120);
         Assert.Equal(0, w.Projectiles.LiveCount);
         Assert.Equal(0, Cues(w, CueKind.WeaponFired));
@@ -108,12 +108,13 @@ public class CombatTests
     }
 
     [Fact]
-    public void CastClip_PlaysWhenStanding()
+    public void CastClip_AutoWeaponDoesNotPlay()
     {
+        // 2026-11-17: 시전 동작은 키 주문만 — 자동 무기(매직 미사일)가 쏴도 서 있는 그림 그대로
         var t = CombatKit.World();
         t.AddEnemy(t.Hero.Pos + new Vector2(100, 0), CombatKit.Skeleton);
         t.Step(2);
-        Assert.Equal(ClipKind.CastLightning, t.Hero.Anim.Clip);
+        Assert.NotEqual(ClipKind.CastLightning, t.Hero.Anim.Clip);
     }
 
     // ── on_end(맞음·사거리 끝·장애물 — 셋 다 장판 하나) ─────────────────

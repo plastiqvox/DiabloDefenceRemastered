@@ -72,6 +72,20 @@ public class ManifestAndSoundIndexTests
     }
 
     [Fact]
+    public void SoundIndex_Merge_D1AndD2_SortedFirstWins()
+    {
+        var d1 = SoundIndex.Parse("""{ "format": 1, "files": [ { "path": "d1/sound/a.wav", "samples": 10, "rate": 10, "channels": 1 } ] }""");
+        var d2 = SoundIndex.Parse("""{ "format": 1, "files": [ { "path": "d2/sound/b.wav", "samples": 20, "rate": 10, "channels": 1 }, { "path": "d1/sound/a.wav", "samples": 99, "rate": 10, "channels": 1 } ] }""");
+        var m = SoundIndex.Merge(d2, d1);
+        Assert.Empty(m.Validate());
+        Assert.Equal(["d1/sound/a.wav", "d2/sound/b.wav"], m.Files.Select(f => f.Path));
+        Assert.True(m.TryGet("d1/sound/a.wav", out var a));
+        Assert.Equal(99, a.Samples);                                       // 앞 색인 것
+        Assert.True(m.TryGet("d2/sound/b.wav", out var b));
+        Assert.Equal(120, b.DurationTicks());
+    }
+
+    [Fact]
     public void SoundIndex_Validate_OrderAndValues()
     {
         var idx = SoundIndex.Parse("""

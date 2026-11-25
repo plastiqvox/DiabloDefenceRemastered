@@ -1,7 +1,8 @@
 namespace DiabloDefenceRemastered.Core.Sim.Run;
 
 /// <summary>페핀 카드 값을 정할 물약 칸 상태(v0.9.1 — <c>Hero.Potions</c>·<c>PotionSlotsLevel</c>·<c>PotionSpeedLevel</c>).</summary>
-public readonly record struct ShopPotions(int Potions, int SlotsLevel, int SpeedLevel);
+/// <para>2026-11-15: <c>ManaPotions</c> — 채우기가 마나 물약 빈 칸도 채우고 값을 함께 셈(−1 = 모름, 체력 칸만).</para>
+public readonly record struct ShopPotions(int Potions, int SlotsLevel, int SpeedLevel, int ManaPotions = -1);
 
 /// <summary>
 /// 상인 물건 정하기(v0.9 → v0.9.1, 설계서 6.19 "상인 방 상태와 구매 명령" — 계약·구현 WP1g, 그 뒤 WP4. <b>상인 전용 흐름 이름·차례는 계약</b>, 11.3).
@@ -72,7 +73,8 @@ public static class ShopStock
             }
             default:
             {
-                var empty = Math.Max(0, rules.Capacity(state.SlotsLevel) - state.Potions);
+                var cap = rules.Capacity(state.SlotsLevel);
+                var empty = Math.Max(0, cap - state.Potions) + (state.ManaPotions >= 0 ? Math.Max(0, cap - state.ManaPotions) : 0);   // 체력 + 마나 빈 칸(2026-11-15)
                 return new ShopCard(ShopCardKind.Potion, null, up.Kind, empty * up.PerSlot, empty == 0);
             }
         }

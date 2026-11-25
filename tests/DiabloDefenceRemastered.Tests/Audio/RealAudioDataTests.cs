@@ -17,7 +17,8 @@ public class RealAudioDataTests
         var rules = RealData.Read("rules/audio.json")["rules"]!["audio"]!.Deserialize<AudioRulesDef>(TestJson.Options)!;
         var sprites = new List<SpriteDef>();
         var sets = new List<SpriteSetDef>();
-        foreach (var f in new[] { "sprites/monsters.json", "sprites/hero.json" })
+        // boss_remaster.json = 보스 전용 재작화 묶음(set_*_remaster — 소리는 원작 묶음 것을 그대로 씀)
+        foreach (var f in new[] { "sprites/monsters.json", "sprites/hero.json", "sprites/boss_remaster.json" })
         {
             sprites.AddRange(RealData.Kind<SpriteDef>(f, "sprites"));
             sets.AddRange(RealData.Kind<SpriteSetDef>(f, "sprite_sets"));
@@ -60,7 +61,7 @@ public class RealAudioDataTests
         // 다른 묶음이 정의를 넣으면 사라질 오류(합친 뒤 실제 데이터 시험이 0 을 본다). 이 목록 = 다른 묶음에 넘길 ID
         string[] pending =
         [
-            "$.sound_bindings.effects.fx_bolt_hit", "$.sound_bindings.effects.fx_fire_explosion", "$.sound_bindings.effects.fx_portal_red",
+            "$.sound_bindings.effects.fx_bolt_hit", "$.sound_bindings.effects.fx_electrocute", "$.sound_bindings.effects.fx_fire_explosion", "$.sound_bindings.effects.fx_meteor_explode", "$.sound_bindings.effects.fx_portal_red",
             "$.sound_bindings.enemies.skeleton_king",
             "$.sound_bindings.hero.sorcerer",
             "$.sound_bindings.music.stage_cathedral",
@@ -68,9 +69,13 @@ public class RealAudioDataTests
             "$.sound_bindings.pickups.gold", "$.sound_bindings.pickups.healing_potion",
             "$.sound_bindings.projectiles.pj_ash_arrow", "$.sound_bindings.projectiles.pj_boss_fireball", "$.sound_bindings.projectiles.pj_enemy_arrow",
             "$.sound_bindings.projectiles.pj_fire_arrow", "$.sound_bindings.projectiles.pj_sk_orb", "$.sound_bindings.projectiles.pj_sk_orb_big",
-            "$.sound_bindings.rewards.reward_chest", "$.sound_bindings.rewards.reward_healer", "$.sound_bindings.rewards.reward_smith",
+            "$.sound_bindings.rewards.reward_chest", "$.sound_bindings.rewards.reward_elixir", "$.sound_bindings.rewards.reward_healer", "$.sound_bindings.rewards.reward_smith",
             "$.sound_bindings.rewards.reward_tome", "$.sound_bindings.rewards.reward_witch",
-            "$.sound_bindings.weapons.arcane_orbit", "$.sound_bindings.weapons.fireball", "$.sound_bindings.weapons.magic_missile",
+            "$.sound_bindings.weapons.amplify_damage", "$.sound_bindings.weapons.arcane_orbit", "$.sound_bindings.weapons.blessed_hammer", "$.sound_bindings.weapons.blizzard", "$.sound_bindings.weapons.blood_star", "$.sound_bindings.weapons.bone_spear", "$.sound_bindings.weapons.bone_spirit", "$.sound_bindings.weapons.chain_lightning", "$.sound_bindings.weapons.charged_bolt", "$.sound_bindings.weapons.corpse_explosion", "$.sound_bindings.weapons.decrepify",
+            "$.sound_bindings.weapons.fire_wall", "$.sound_bindings.weapons.fireball", "$.sound_bindings.weapons.firebolt", "$.sound_bindings.weapons.flame_wave", "$.sound_bindings.weapons.frost_nova", "$.sound_bindings.weapons.frozen_orb", "$.sound_bindings.weapons.glacial_spike", "$.sound_bindings.weapons.golem",
+            "$.sound_bindings.weapons.guardian", "$.sound_bindings.weapons.hydra", "$.sound_bindings.weapons.ice_bolt", "$.sound_bindings.weapons.inferno",
+            "$.sound_bindings.weapons.lightning", "$.sound_bindings.weapons.lightning_wall", "$.sound_bindings.weapons.lower_resist", "$.sound_bindings.weapons.magic_missile", "$.sound_bindings.weapons.meteor", "$.sound_bindings.weapons.nova", "$.sound_bindings.weapons.poison_explosion", "$.sound_bindings.weapons.poison_nova",
+            "$.sound_bindings.weapons.stone_curse", "$.sound_bindings.weapons.teeth", "$.sound_bindings.weapons.weaken",
         ];
         Assert.All(ctx.Errors, e => Assert.Equal(DataSeverity.Error, e.Severity));
         Assert.All(ctx.Errors, e => Assert.EndsWith("가 없다", e.Message));
@@ -105,7 +110,12 @@ public class RealAudioDataTests
         }
 
         // 몬스터 소리 파일 = d1/sound/monsters/<그림 묶음 폴더>/… — 그림 파일(d1/monsters/<폴더>.png)과 같은 원작 폴더
-        foreach (var (setId, u) in b.SpriteSets)
+        // 보스 전용 재작화 묶음(set_*_remaster — 2026-11-25)은 그림만 새것이고 소리는 원작 묶음 것을 그대로 쓴다: 그 소리를 원작 묶음 하나가 같이 쓰면 된다
+        static bool Remaster(string id) => id.EndsWith("_remaster", StringComparison.Ordinal);
+        foreach (var (setId, u) in b.SpriteSets.Where(p => Remaster(p.Key)))
+            foreach (var r in new[] { u.Attack, u.Hit, u.Death })
+                Assert.Contains(b.SpriteSets, p => !Remaster(p.Key) && new[] { p.Value.Attack, p.Value.Hit, p.Value.Death }.Any(o => o?.Id == r!.Id));
+        foreach (var (setId, u) in b.SpriteSets.Where(p => !Remaster(p.Key)))
         {
             var folder = setId["set_".Length..];
             foreach (var r in new[] { u.Attack, u.Hit, u.Death })
@@ -155,5 +165,18 @@ public class RealAudioDataTests
         Assert.True(red.Offscreen);
         Assert.False(defs.SoundBindings.Ui.ContainsKey("room_clear"));   // 기획 12.7 v0.8: 방 정리는 소리 없이
         Assert.Equal("snd_invpot", defs.SoundBindings.Ui["potion_drink"].Id);   // v0.9.1 물약 마심 = 물약 소리(v0.8 belt_potion)
+    }
+
+    /// <summary>디아2 소리 길이 색인(2026-11-18): 가져온 자원이 있으면 정의가 쓰는 <c>d2/sound/</c> 파일이 모두 색인에 있다(없으면 1틱으로 세어 겹침 제한이 무너짐).</summary>
+    [Fact]
+    public void D2SoundIndex_CoversEveryD2SoundFile()
+    {
+        var path = Path.Combine(RealData.RepoRoot(), "src", "DiabloDefenceRemastered", "Assets", Core.Assets.AssetFormat.D2SoundIndexPath);
+        if (!File.Exists(path)) return;   // 가져오기 전(디아2 MPQ 없는 PC)
+        var index = Core.Assets.SoundIndex.Read(path);
+        Assert.Empty(index.Validate());
+        var used = RealAudioDefs().Sounds.All.SelectMany(s => s.Files).Where(f => f.StartsWith(Core.Assets.AssetFormat.D2SoundPrefix, StringComparison.Ordinal)).Distinct().ToList();
+        Assert.NotEmpty(used);
+        Assert.All(used, f => Assert.True(index.TryGet(f, out var info) && info.Samples > 0, $"{f} 가 디아2 소리 색인에 없다"));
     }
 }

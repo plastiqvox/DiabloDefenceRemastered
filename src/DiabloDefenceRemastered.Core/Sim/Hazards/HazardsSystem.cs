@@ -53,8 +53,9 @@ public sealed class HazardsSystem : ISimSystem
                 if (now < next - 1e-5f) continue;
                 next = now + h.TickInterval - World.Dt * 0.5f;   // 반 틱 여유 — 장판 틱과 적별 간격이 같을 때 틱 오차로 한 번 건너뛰지 않게
             }
+            // 장판 틱 = 지속 피해라 치명 없음(2026-11-25 사용자 "도트딜은 크리티컬 안 터지게" — 탐·독 틱과 같음)
             if (h.TickDamage > 0f)
-                world.Damage.ToEnemy(e.Id, h.TickDamage, h.DamagePct, h.CritChance, h.WeaponSlot, default, 0f, DamageFlags.FromHazard);
+                world.Damage.ToEnemy(e.Id, h.TickDamage, h.DamagePct, 0f, h.WeaponSlot, default, 0f, DamageFlags.FromHazard);
             if (h.Buff is { } buff && buffIndex >= 0)
                 e.Buffs.Apply(buff, buffIndex, world.Tick + Math.Max(1, MathX.SecondsToTicks(h.BuffDuration, World.Dt)), 1f, e.Immunities);
         }

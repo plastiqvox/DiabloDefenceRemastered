@@ -29,10 +29,55 @@ public static class ProjectileMotion
                 p.OrbitAngle += p.AngularSpeed * dt;
                 PlaceOrbit(p, world.Hero.Pos);
                 break;
+            case MotionKind.Chase:
+                Chase(world, p, dt);
+                break;
+            case MotionKind.Spiral:
+                // 나선(2026-11-17 블레스드 해머): 쏜 자리를 돌며 반경이 늘어남 — 궤도와 같은 자리 계산, 중심만 고정
+                p.OrbitAngle += p.AngularSpeed * dt;
+                p.OrbitRadius += p.RadialSpeed * dt;
+                PlaceOrbit(p, p.SpiralCenter);
+                break;
             default:
                 p.Pos += p.Vel * dt;
                 break;
         }
+    }
+
+    /// <summary>소환수가 적을 찾는 반경(px)·적이 없을 때 주인공 곁에 머무는 거리.</summary>
+    public const float ChaseSearch = 500f, ChaseHeel = 60f;
+
+    /// <summary>
+    /// 쫓기(2026-11-18 네크로맨서 골렘): 대상이 없거나 죽었으면 자기 둘레 <see cref="ChaseSearch"/> 안 가장 가까운 적, 그것도 없으면 주인공 곁으로.
+    /// 닿을 거리(반경 × 0.7) 밖이면 <c>Speed</c> 로 걸어가고 안이면 서서 그쪽을 본다(<c>Vel</c> 은 방향만 — 그림 열·공격 그림 판단).
+    /// </summary>
+    private static void Chase(World world, Projectile p, float dt)
+    {
+        if (!world.Enemies.TryGet(p.Target, out var t) || !t.IsTargetable || Vector2.DistanceSquared(t.Pos, p.Pos) > ChaseSearch * ChaseSearch)
+        {
+            p.Target = EntityId.None;
+            var best = ChaseSearch * ChaseSearch;
+            foreach (var e in world.Enemies.Items)
+            {
+                if (!e.IsTargetable) continue;
+                var d = Vector2.DistanceSquared(e.Pos, p.Pos);
+                if (d < best) { best = d; p.Target = e.Id; }
+            }
+        }
+        Vector2 goal;
+        float stop;
+        if (world.Enemies.TryGet(p.Target, out var target)) { goal = target.Pos; stop = MathF.Max(4f, p.Radius * 0.7f); }
+        else { goal = world.Hero.Pos; stop = ChaseHeel; }
+        var to = goal - p.Pos;
+        var dist = to.Length();
+        var dir = dist > 1e-3f ? to / dist : (p.Vel.LengthSquared() > 1e-6f ? Vector2.Normalize(p.Vel) : new Vector2(0f, 1f));
+        if (dist > stop)
+        {
+            var step = MathF.Min(p.Speed * dt, dist - stop);
+            p.Pos += dir * step;
+            p.Vel = dir * p.Speed;
+        }
+        else p.Vel = dir * 1e-2f;   // 서서 그쪽을 봄
     }
 
     /// <summary>궤도 자리: 주인공 + 반경 × (cos, sin), <c>Vel</c> = 접선(그림 방향, 기획 5.2 — 각이 늘면 화면에서 시계 방향).</summary>
@@ -81,6 +126,7 @@ public sealed class ProjectilesSystem : ISimSystem
             p.Age += World.Dt;
             var from = p.Pos;
             ProjectileMotion.Move(world, p);
+            if (p.Faction == Faction.Hero && p.Def.Emit is { } emit) EmitTick(world, p, emit);
             var to = p.Pos;
 
             var blocked = false;
@@ -122,9 +168,10 @@ public sealed class ProjectilesSystem : ISimSystem
     /// <summary>주인공 투사체의 맞음. 끝났으면 참(그때 <c>p.Pos</c> = 맞은 자리).</summary>
     private static bool HitEnemies(World world, Projectile p, Vector2 from, Vector2 to)
     {
+        if (p.NoHit || p.Def.Emit is not null) return false;   // 운반체(오브)·지연 폭발(메테오 표시)은 맞히지 않는다
         var buf = world.Combat.Query;
         var enemies = world.Enemies;
-        if (p.Motion == MotionKind.Orbit)
+        if (p.Motion is MotionKind.Orbit or MotionKind.Chase)   // 궤도 구체·소환수: 끝나지 않고 반경 안 적을 적별 간격마다
         {
             var n = Math.Min(world.Spatial.Query(p.Pos, p.Radius + MaxEnemyRadius, buf), buf.Length);
             var now = world.StageTime;
@@ -135,7 +182,7 @@ public sealed class ProjectilesSystem : ISimSystem
                 ref var next = ref e.NextHitBySlot[p.WeaponSlot];
                 if (now < next - 1e-5f) continue;
                 next = now + p.HitInterval - World.Dt * 0.5f;
-                HitOne(world, p, e, FirePatternsDir(e.Pos - world.Hero.Pos, p.Vel), p.Damage);
+                HitOne(world, p, e, FirePatternsDir(e.Pos - (p.Motion == MotionKind.Chase ? p.Pos : world.Hero.Pos), p.Vel), p.Damage);
             }
             return false;
         }
@@ -219,6 +266,7 @@ public sealed class ProjectilesSystem : ISimSystem
     {
         var hero = world.Hero;
         if (hero.Dead || p.Faction == Faction.Hero) return false;
+        if (HitGolem(world, p, from, to)) return true;
         if (hero.BlinkInvulnTime > 0f) return false;   // 보스 묶음 B(6.20 ⑱): 순간이동 도착 무적 — 탄이 몸을 지나간다(지우지 않음)
         // 보스 묶음 A 이음새(6.20 ⑤): 탄 정의에 hero_hit_radius 가 있으면 주인공 몸 반경 대신 그 값(보스·중간 보스 탄 6)
         if (MathX.DistanceSqToSegment(hero.Pos, from, to) > Sq(p.Radius + (p.Def.HeroHitRadius ?? hero.Radius))) return false;
@@ -229,11 +277,56 @@ public sealed class ProjectilesSystem : ISimSystem
         return true;
     }
 
+    /// <summary>
+    /// 적 탄이 골렘을 맞힘(2026-11-18 골렘 정식 아군): 이번 선분이 골렘 몸(판정 반경 × 0.5 — <c>EnemyCtx.Contact</c> 와 같음)에 닿고,
+    /// 주인공에도 닿는다면 골렘이 선분 시작에 더 가까울 때만. 주인공 무적과 무관.
+    /// </summary>
+    private static bool HitGolem(World world, Projectile p, Vector2 from, Vector2 to)
+    {
+        if (world.Combat.Decoy is not { Removed: false, Motion: MotionKind.Chase, SummonHp: > 0f } golem) return false;
+        if (MathX.DistanceSqToSegment(golem.Pos, from, to) > Sq(p.Radius + golem.Radius * 0.5f)) return false;
+        var seg = to - from;
+        var len2 = MathF.Max(seg.LengthSquared(), 1e-6f);
+        var tGolem = Math.Clamp(Vector2.Dot(golem.Pos - from, seg) / len2, 0f, 1f);
+        var hero = world.Hero;
+        if (MathX.DistanceSqToSegment(hero.Pos, from, to) <= Sq(p.Radius + (p.Def.HeroHitRadius ?? hero.Radius))
+            && Math.Clamp(Vector2.Dot(hero.Pos - from, seg) / len2, 0f, 1f) < tGolem) return false;
+        p.Pos = Vector2.Lerp(from, to, tGolem);
+        var dir = FirePatternsDir(p.Vel, golem.Pos - from);
+        if (p.Def.HitEffect is { } fx) CombatFx.Effect(world, fx, golem.Pos, 0f, dir);
+        Weapons.SummonPattern.Hurt(world, golem, p.Damage);
+        return true;
+    }
+
     /// <summary>끝: 주인공 폭발(반경 안 모든 적 한 번씩) 또는 적 쪽 <c>on_end</c> 장판.</summary>
     private static void End(World world, Projectile p)
     {
         if (p.Faction == Faction.Hero && p.ExplodeRadius > 0f) Explode(world, p, p.Pos);
         if (p.Def.OnEnd is { } onEnd) CombatSpawner.OnEndHazard(world, p, onEnd);
+        if (p.Faction == Faction.Hero && p.Def.Emit is { EndCount: > 0 } emit) Emit(world, p, emit, emit.EndCount, 0f);
+    }
+
+    /// <summary>자식 뿌리기 시간(<c>ProjectileDef.Emit</c> — 2026-11-17 프로즌 오브): 쏜 다음 틱부터 <c>interval</c> 마다.</summary>
+    private static void EmitTick(World world, Projectile p, EmitDef emit)
+    {
+        p.EmitTimer -= World.Dt;
+        while (p.EmitTimer <= 1e-6f)
+        {
+            Emit(world, p, emit, emit.Count, p.EmitIndex * emit.Spin);
+            p.EmitIndex++;
+            p.EmitTimer += MathF.Max(World.Dt, emit.Interval);
+        }
+    }
+
+    /// <summary><paramref name="count"/> 개를 같은 간격으로(시작 각 <paramref name="startDeg"/>). 자식은 다음 틱부터 움직이고 다시 뿌리지 않는다.</summary>
+    private static void Emit(World world, Projectile p, EmitDef emit, int count, float startDeg)
+    {
+        var child = emit.Projectile.Def;
+        for (var k = 0; k < count; k++)
+        {
+            var a = (startDeg + 360f * k / Math.Max(1, count)) * MathX.DegToRad;
+            HeroShots.SpawnChild(world, p, child, p.Pos, new Vector2(MathF.Cos(a), MathF.Sin(a)), p.Damage * emit.DamageMul);
+        }
     }
 
     private static void Explode(World world, Projectile p, Vector2 at)

@@ -104,5 +104,23 @@ public class SpriteMetaTests
     }
 
     [Fact]
+    public void Downscale_DividesScalePagesCellsRects()
+    {
+        // 4배 메타를 2배로 읽기(2026-11-23 — FHD): 배율·페이지·칸·사각형·발 자리가 모두 반, 월드 크기(그림 px / 배율)는 그대로
+        var meta = SpriteMeta.Parse("""
+            { "format": 3, "scale": 4, "pages": [[512, 256]],
+              "actions": { "walk": { "cell": [384, 320], "directions": 1, "frames": 1, "rects": [[0, 8, 4, 160, 280, 112, -40]] } } }
+            """);
+        var half = meta.Downscale(2);
+        Assert.Equal(2, half.Scale);
+        Assert.Equal(new Int2(256, 128), half.Pages[0]);
+        Assert.True(half.TryGetAction("walk", out var walk));
+        Assert.Equal(new Int2(192, 160), walk.Cell);
+        Assert.Equal(new SpriteRect(0, 4, 2, 80, 140, 56, -20), walk.Rect(0, 1));
+        Assert.Same(meta, meta.Downscale(1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => meta.Downscale(3));
+    }
+
+    [Fact]
     public void MetaFile_Name() => Assert.Equal("d1/monsters/zombie.json", SpriteMeta.MetaFile("d1/monsters/zombie.png"));
 }

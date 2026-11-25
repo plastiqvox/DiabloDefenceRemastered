@@ -81,6 +81,20 @@ public sealed class HeroBlinkTests
     }
 
     [Fact]
+    public void InvulnStat_AddsToRule_FloorsAtZero()
+    {
+        // blink_invuln(2026-11-18 숙련 Lv3 +0.1)은 규칙 도착 무적에 더한다. 음수로 깎여도 0 아래로는 안 줄어듦
+        var t = World();
+        t.Hero.Stats[StatKey.BlinkInvuln] = 0.1f;
+        PressAndRun(t, Right, 9);
+        Assert.Equal(0.3f, t.Hero.BlinkInvulnTime, 4);
+
+        var rules = t.World.Defs.Rules.Hero!.Blink!;
+        t.Hero.Stats[StatKey.BlinkInvuln] = -1f;
+        Assert.Equal(0f, Core.Sim.Heroes.HeroBlink.InvulnTime(t.Hero, rules));
+    }
+
+    [Fact]
     public void StopsBeforeWall()
     {
         // 벽 x = 시작 + 100: 4px 마다 clearance ≥ 몸 반경 14 인 마지막 자리 = 시작 + 84
@@ -89,6 +103,21 @@ public sealed class HeroBlinkTests
         PressAndRun(t, Right, 9);
         Assert.Equal(start.X + 84f, t.Hero.Pos.X, 3);
         Assert.True(t.World.Nav.Clearance(t.Hero.Pos) >= t.Hero.Radius);
+    }
+
+    /// <summary>2026-11-15 사용자 결정 "텔레포트하면 벽 넘게": 얇은 벽 너머가 걸어서 닿는 같은 공간이면 넘어 끝까지(160), 막힌 주머니면 벽 앞에서 멈춘다.</summary>
+    [Fact]
+    public void ThinWall_PassesOver_UnlessSealedBeyond()
+    {
+        var t = World(nav: w => new ThinWallNav(w.Nav, w.MapSize.X * 0.5f + 60f, 24f, sealedBeyond: false));
+        var start = t.Hero.Pos;
+        PressAndRun(t, Right, 9);
+        Assert.Equal(start.X + 160f, t.Hero.Pos.X, 3);
+
+        var s = World(nav: w => new ThinWallNav(w.Nav, w.MapSize.X * 0.5f + 60f, 24f, sealedBeyond: true));
+        var start2 = s.Hero.Pos;
+        PressAndRun(s, Right, 9);
+        Assert.Equal(start2.X + 44f, s.Hero.Pos.X, 3);                // 벽 x = +60, 몸 반경 14 → 4px 마다 마지막 자리 +44
     }
 
     [Fact]
@@ -352,7 +381,7 @@ public sealed class HeroBlinkTests
         var defs = r.Defs;
 
         var blink = defs.Rules.Hero!.Blink!;
-        Assert.Equal((1, 6f, 0.15f, 96f, 0.2f, 24f), (blink.Charges, blink.Recharge, blink.Cast, blink.Distance, blink.Invuln, blink.MinDistance));   // 2026-11-13: 1칸·96px 시작
+        Assert.Equal((1, 1.6f, 0.05f, 96f, 0.2f, 24f), (blink.Charges, blink.Recharge, blink.Cast, blink.Distance, blink.Invuln, blink.MinDistance));   // 2026-11-13: 1칸·96px 시작, 2026-11-18: 구르기처럼 2초·시전 0.05, 2026-11-25: 충전 1.6초
         var fx = blink.Effect!.Effect.Def;
         Assert.Equal("fx_blink", fx.Id);
         Assert.Same(defs.Sprites.Get("miniltng"), fx.Sprite!.Def);
@@ -363,10 +392,10 @@ public sealed class HeroBlinkTests
         Assert.Equal(5, mastery.MaxLevel);
         Assert.Empty(mastery.PerLevel);
         Assert.Null(mastery.Icon!.Tint);
-        Assert.Equal("icon_teleport", mastery.Icon.Sprite.Id);
-        Assert.Equal([StatKey.BlinkDistance, StatKey.BlinkCharges, StatKey.BlinkRechargePct, StatKey.BlinkDistance, StatKey.BlinkCast],
+        Assert.Equal("d2icon_teleport", mastery.Icon.Sprite.Id);   // 2026-11-25 디아2 순간이동 아이콘으로(HUD 순간이동 칸과 같음)
+        Assert.Equal([StatKey.BlinkDistance, StatKey.BlinkCharges, StatKey.BlinkInvuln, StatKey.BlinkDistance, StatKey.BlinkCast],
                      mastery.Levels!.Select(l => Assert.Single(l).Key));
-        Assert.Equal([24f, 1f, -0.15f, 24f, -0.10f], mastery.Levels!.Select(l => Assert.Single(l).Value));
+        Assert.Equal([24f, 1f, 0.1f, 24f, -0.05f], mastery.Levels!.Select(l => Assert.Single(l).Value));
 
         var labels = defs.Rules.LevelUp!.StatLabels;
         Assert.Equal("순간이동 칸", labels["blink_charges"].Label);

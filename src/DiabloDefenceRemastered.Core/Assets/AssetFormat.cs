@@ -28,6 +28,10 @@ public static class AssetFormat
     public const string ManifestPath = "d1/manifest.json";
     /// <summary>소리 색인.</summary>
     public const string SoundIndexPath = "d1/sound/index.json";
+    /// <summary>디아2 소리 색인(2026-11-18 — 가져오기 <c>d2</c> 명령이 쓴다, 형식은 <see cref="SoundIndexPath"/> 와 같음).</summary>
+    public const string D2SoundIndexPath = "d2/sound/index.json";
+    /// <summary>디아2 소리 출력 앞머리.</summary>
+    public const string D2SoundPrefix = "d2/sound/";
     /// <summary>원작 소리·음악 출력 앞머리. 출력 = 이것 + 원작 경로 소문자·'/'.</summary>
     public const string SoundPrefix = "d1/sound/";
     /// <summary>빌드 검사(DDR0001)가 함께 보는 원작 exe PNG.</summary>
@@ -119,15 +123,15 @@ public static class AssetJson
 }
 
 /// <summary>
-/// 그림 배율 규칙(v0.8 → v0.8.1, 설계서 7.1 "그림 배율 s"). 메타·<c>arena.json</c> 의 <c>scale</c> 은 1 또는 <see cref="UpscaleTable.SupportedOutputScale"/>(2)이고,
-/// 시작 검사(WP7)는 그 값이 {1, s} 안이고 s 를 나누는지(그리는 배율 s ÷ <c>scale</c> 이 정수) 본다. 4배(s = 4)는 계약 변경(WP1g).
+/// 그림 배율 규칙(설계서 7.1). 메타·<c>arena.json</c> 은 1·2·4배를 지원한다.
+/// manifest 배율은 묶음의 최대 배율이다. 4배 묶음에 기존 1·2배 그림을 함께 넣을 수 있다.
 /// </summary>
 public static class AssetScale
 {
-    /// <summary>메타·<c>arena.json</c> 이 가질 수 있는 배율인가(1 또는 2).</summary>
-    public static bool IsSupported(int scale) => scale == 1 || scale == UpscaleTable.SupportedOutputScale;
+    /// <summary>메타·<c>arena.json</c> 이 가질 수 있는 배율인가(1·2·4).</summary>
+    public static bool IsSupported(int scale) => scale is 1 or 2 or 4;
 
-    /// <summary>그림 배율 <paramref name="artScale"/>(s, manifest — <see cref="ManifestUpscale.ArtScale"/>)로 이 <paramref name="scale"/> 의 그림을 그릴 수 있는가: {1, s} 안이고 s 를 나눔.</summary>
+    /// <summary>그림 배율 <paramref name="artScale"/>(manifest 최대 배율) 안에 이 <paramref name="scale"/> 의 그림을 넣을 수 있는가.</summary>
     public static bool FitsArtScale(int scale, int artScale) =>
-        artScale >= 1 && (scale == 1 || scale == artScale) && artScale % scale == 0;
+        IsSupported(scale) && IsSupported(artScale) && artScale % scale == 0;
 }

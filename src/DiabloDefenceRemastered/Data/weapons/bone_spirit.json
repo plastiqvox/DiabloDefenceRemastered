@@ -1,0 +1,22 @@
+// 본 스피릿 — 키 주문, 서클 4, 비전(2026-11-18 네크로맨서 뼈 주문). 잡은 대상을 끝까지 쫓아가는 뼈 혼령 하나, 맞으면 크게 터짐(패턴 homing, 한 대상 큰 피해).
+// 블러드 스타(서클 5 한 방)보다 약하고 싸지만 빗나가지 않는다. 그림 디아2 BoneSpirit(8방향)·BoneSpiritExplode, 아이콘 = 원작 본 스피릿(spelicon 30).
+{
+  "weapons": [
+    { "id": "bone_spirit", "circle": 4, "element": "magic", "name": "본 스피릿", "icon": { "sprite": "icon_bone_spirit" }, "cast_clip": "cast_magic", "active": true, "mana_cost": 32, "cast_time": 0.5,
+      "pattern": "homing", "targeting": { "type": "locked", "radius": 480 }, "projectile": "pj_bone_spirit",
+      "max_level": 8,
+      "base": { "turn_rate": 300, "lifetime": 4.0, "knockback": 30 },
+      "levels": {
+        "damage":   [160, 180, 205, 230, 260, 290, 325, 365],
+        "cooldown": [2.5, 2.5, 2.4, 2.4, 2.3, 2.3, 2.2, 2.0],
+        "count":    [1, 1, 1, 1, 1, 1, 1, 1],
+        "pierce":   [1, 1, 1, 1, 1, 1, 1, 1],
+        "speed":    [280, 280, 290, 290, 300, 300, 310, 320] } }
+  ],
+  "projectiles": [
+    { "id": "pj_bone_spirit", "sprite": "d2_bonespirit", "scale": 0.6, "blend": "additive",
+      "radius": 10, "turn_rate": 300, "lifetime": 4.0, "blocked_by_obstacles": false, "pierce": 1,
+      "hit_effect": "fx_bonespirit_explode",
+      "light": { "fx": "arcane", "color": [235, 230, 215], "radius": 100, "intensity": 0.6, "height": 35 } }
+  ]
+}

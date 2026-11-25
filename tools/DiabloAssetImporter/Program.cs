@@ -42,6 +42,7 @@ public static class Program
             "probe" => ProbeCommand.Run(o, cwd, output),
             "contact" => ContactCommand.Run(o, cwd, output),
             "audit" => AuditCommand.Run(o, cwd, output),
+            "d2" => D2Command.Run(o, cwd, output),
             "upscaler-check" => UpscalerCheckCommand.Run(o, cwd, output),
             "" => throw new UsageException("명령을 준다: import | verify | probe | contact | audit | upscaler-check (설계서 1.4)"),
             _ => throw new UsageException($"모르는 명령 '{o.Command}' — import | verify | probe | contact | audit | upscaler-check"),

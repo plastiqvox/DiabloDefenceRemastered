@@ -42,6 +42,8 @@ public struct EnemyVisual
 {
     public Rgb GlowColor; public float GlowAlpha; public Rgb FlashColor; public float FlashAlpha; public float AlphaMul; public Rgb FootRingColor; public float FootRingAlpha;
     public bool ForceShown;
+    /// <summary>발밑 버프 그림(<c>BuffDef.Overlay</c>) — 버프 번호 + 1, 0 = 없음(2026-11-18 오라 받는 적 표시).</summary>
+    public int BuffOverlay;
 }
 
 /// <summary>생성 출처. 상한 정리 우선순위: 일반(Interval) → 이벤트 → 분열·소환. Stress 는 상한 검사를 건너뛴다.</summary>

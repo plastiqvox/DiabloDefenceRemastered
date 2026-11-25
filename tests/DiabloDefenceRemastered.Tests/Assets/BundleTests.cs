@@ -124,7 +124,7 @@ public class BundleTests
         foreach (var name in ArenaArt.OutputNames(grids[0]))
             Assert.Equal(ContentBundle.Hellfire, b[name]);
         Assert.Equal(ContentBundle.Hellfire, b["d1/maps/test_l5/arena.json"]);
-        Assert.Equal(ContentBundle.Hellfire, b["d1/maps/test_l5/minimap.png"]);
+        Assert.False(b.ContainsKey("d1/maps/test_l5/minimap.png"));   // 2026-11-19 굽지 않음
         Assert.Equal(ContentBundle.Hellfire, b["d1/maps/test_l5/columns.png"]);
         Assert.Contains(b, p => p.Key.StartsWith("d1/maps/test_l5/floor_", StringComparison.Ordinal) && p.Value == ContentBundle.Hellfire);
         Assert.Null(b["d1/maps/test_map/arena.json"]);

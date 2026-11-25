@@ -326,6 +326,11 @@ internal static class DataRules
             // ④ 문 보상(액트 쪽)
             if (s.Rewards.Weights.Count(w => w.Weight > 0) < 2) Err("stages", s.Id, ".rewards.weights", "가중 > 0 인 보상이 둘 이상이어야 한다(출구 문 둘, 13.5-23 ④)");
             if (s.Rewards.FirstRoom is null) Err("stages", s.Id, ".rewards.first_room", "first_room 이 없다(13.5-23 ④)");
+            // 2026-11-18 육성 개편 1단계: 파편 기본 수입·클리어 덩이는 음수가 아니다
+            if (s.Rewards.RoomShards is { } rs && (rs.Base < 0f || rs.PerRoom < 0f || rs.EliteMul < 0f || rs.BossMul < 0f))
+                Err("stages", s.Id, ".rewards.room_shards", "방 정리 파편 값은 0 이상이다");
+            for (var i = 0; i < s.Rewards.ClearShards.Count; i++)
+                if (s.Rewards.ClearShards[i] < 0) Err("stages", s.Id, $".rewards.clear_shards[{i}]", $"클리어 파편 덩이 {s.Rewards.ClearShards[i]} < 0");
         }
 
         /// <summary>13.5-3: 구간이 0:00 부터 보스 방 t 시작(보스 방이 없으면 마지막 방 t 끝)까지 빈틈·겹침 없이, 가중치 합 > 0, during: boss 는 보스 방이 있을 때만.</summary>
@@ -397,7 +402,10 @@ internal static class DataRules
                 if (fb.Def.Fallback is not null) Err("music", m.Id, ".fallback", $"fallback {fb.Id} 이 다시 fallback 을 가진다(13.5-20)");
             }
             foreach (var w in defs.Weapons.All)
+            {
                 if (w.Requires.Contains(ContentBundle.Hfvoice)) Err("weapons", w.Id, ".requires", "requires 에 hfvoice 는 쓰지 않는다(13.5-20)");
+                if (w.Circle is < 1 or > 5) Err("weapons", w.Id, ".circle", $"서클 {w.Circle} 은 1~5 밖이다");
+            }
             foreach (var m in defs.Music.All)
                 if (m.Requires.Contains(ContentBundle.Hfvoice)) Err("music", m.Id, ".requires", "requires 에 hfvoice 는 쓰지 않는다(13.5-20)");
         }
@@ -441,16 +449,55 @@ internal static class DataRules
                 Gate(rooms.Gates.BossEntry, ".gates.boss_entry");
                 Gate(rooms.Gates.SingleExit, ".gates.single_exit");
 
-                // 시작 칸 수 + stairs × (액트 수 − 1) ≤ 6
+                // 시작 칸 수 + stairs × (액트 수 − 1) ≤ 액티브 줄 4(2026-11-15 — 무기 칸 = 키 주문 줄, 키 Q W E R)·패시브 6
                 var acts = Math.Max(1, ActCount());
                 var lv = defs.Rules.LevelUp ?? new LevelUpRulesDef();
-                if (lv.WeaponSlots + rooms.Stairs.WeaponSlots * (acts - 1) > WeaponSlots.SlotCount)
-                    RuleErr("rooms", ".stairs.weapon_slots", $"무기 칸 {lv.WeaponSlots} + {rooms.Stairs.WeaponSlots} × (액트 {acts} − 1) > {WeaponSlots.SlotCount}(13.5-23 ④)");
+                if (lv.WeaponSlots + rooms.Stairs.WeaponSlots * (acts - 1) > WeaponSlots.ActiveSlots)
+                    RuleErr("rooms", ".stairs.weapon_slots", $"무기 칸 {lv.WeaponSlots} + {rooms.Stairs.WeaponSlots} × (액트 {acts} − 1) > {WeaponSlots.ActiveSlots}(13.5-23 ④)");
                 if (lv.PassiveSlots + rooms.Stairs.PassiveSlots * (acts - 1) > PassiveSlots.SlotCount)
                     RuleErr("rooms", ".stairs.passive_slots", $"패시브 칸 {lv.PassiveSlots} + {rooms.Stairs.PassiveSlots} × (액트 {acts} − 1) > {PassiveSlots.SlotCount}(13.5-23 ④)");
+                for (var i = 1; i < rooms.CircleFrom.Count; i++)
+                    if (rooms.CircleFrom[i] < rooms.CircleFrom[i - 1]) RuleErr("rooms", $".circle_from[{i}]", "서클이 높을수록 같거나 늦게 열려야 한다");
+                if (rooms.BossPassiveSlots < 0)
+                    RuleErr("rooms", ".boss_passive_slots", $"우두머리 처치 패시브 칸 {rooms.BossPassiveSlots} < 0");
+                // 2026-11-18 강화 창: 마법서 꼴(weapon_cards), 새 것 없이 가진 것 강화만
+                if (rooms.UpgradeReward is { IsBound: true } up
+                    && (up.Def.Kind != RewardKind.WeaponCards || up.Def.Cards is not { NewWeapon: <= 0f, NewPassive: <= 0f, ActiveOnly: false }))
+                    RuleErr("rooms", ".upgrade_reward", $"강화 창 '{up.Id}' 는 새 카드 가중이 0 인 weapon_cards 보상이어야 한다");
+                if (rooms.Rewards.ShrineFirstRoom < 0)
+                    RuleErr("rooms", ".rewards.shrine_first_room", $"성소 첫 방 {rooms.Rewards.ShrineFirstRoom} < 0");
+                if (rooms.BossHeal is < 0f or > 1f)
+                    RuleErr("rooms", ".boss_heal", $"보스 처치 회복 {rooms.BossHeal} 은 0~1 이다");
             }
             if (defs.Rules.LevelUp is { Temper: { } temper } lu && !lu.Fillers.Any(f => f.Id == temper))
                 RuleErr("level_up", ".temper", $"temper '{temper}' 가 fillers 에 없다{IdSuggest.Hint(temper, lu.Fillers.Select(f => f.Id))}(13.5-23 ④)");
+            if (defs.Rules.Meta is { } meta) Meta(meta);
+        }
+
+        /// <summary>영구 성장(2026-11-20 육성 2단계): 해금 ID 겹침, NPC·선행·시작 카드가 있는 것을 가리키나, 계층에 조건이 있나, 비용이 양수인가.</summary>
+        private void Meta(MetaRulesDef meta)
+        {
+            var npcs = meta.Npcs.Select(n => n.Id).ToHashSet(StringComparer.Ordinal);
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            var cards = (defs.Rules.LevelUp?.StatCards ?? []).Select(c => c.Id).ToList();
+            for (var i = 0; i < meta.Upgrades.Count; i++)
+            {
+                var u = meta.Upgrades[i];
+                var at = $".upgrades[{i}]";
+                if (!ids.Add(u.Id)) RuleErr("meta", at + ".id", $"해금 ID '{u.Id}' 가 겹친다");
+                if (u.Costs.Count == 0 || u.Costs.Any(c => c <= 0)) RuleErr("meta", at + ".costs", $"해금 '{u.Id}' 의 비용은 하나 이상, 모두 양수다");
+                if (u.Npc is { } npc && !npcs.Contains(npc)) RuleErr("meta", at + ".npc", $"해금 '{u.Id}' 의 NPC '{npc}' 가 npcs 에 없다{IdSuggest.Hint(npc, npcs)}");
+                if (u.Tier > 1 && !meta.Tiers.Any(t => t.Tier == u.Tier)) RuleErr("meta", at + ".tier", $"해금 '{u.Id}' 의 계층 {u.Tier} 에 열림 조건(tiers)이 없다");
+                if (u.Requires is { } req && !meta.Upgrades.Any(x => x.Id == req)) RuleErr("meta", at + ".requires", $"해금 '{u.Id}' 의 선행 '{req}' 가 없다");
+                if (MathF.Abs(u.LampCurse) > 1f || MathF.Abs(u.LampReveal) > 1f) RuleErr("meta", at, $"해금 '{u.Id}' 의 lamp_curse·lamp_reveal 은 확률(−1..1)이다");
+                foreach (var (card, n) in u.StartCards)
+                {
+                    if (!cards.Contains(card)) RuleErr("meta", at + ".start_cards", $"해금 '{u.Id}' 의 시작 카드 '{card}' 가 level_up.stat_cards 에 없다{IdSuggest.Hint(card, cards)}");
+                    if (n <= 0) RuleErr("meta", at + ".start_cards", $"해금 '{u.Id}' 의 시작 카드 '{card}' 장 수 {n} 은 양수다");
+                }
+            }
+            foreach (var t in meta.Tiers)
+                if (defs.Stages.All.All(s => s.Id != t.Clear)) RuleErr("meta", ".tiers", $"계층 {t.Tier} 의 조건 액트 '{t.Clear}' 가 stages 에 없다");
         }
 
         /// <summary>
@@ -467,6 +514,8 @@ internal static class DataRules
             if (r.Kind != RewardKind.Shrine && r.Shrine is not null) Err("rewards", r.Id, ".shrine", $"shrine 칸은 shrine 보상에만 쓴다({Snake(r.Kind)}, 13.5-23 ④)");
             if (r.Kind == RewardKind.Shrine && r.Shrine is null) Err("rewards", r.Id, ".shrine", "shrine 보상에 성소 효과(shrine)가 없다(13.5-23 ④)");
             if (r.Kind != RewardKind.WeaponCards && r.Cards is not null) Err("rewards", r.Id, ".cards", $"cards 칸은 weapon_cards 보상에만 쓴다({Snake(r.Kind)}, 13.5-23 ④)");
+            if (r.Kind == RewardKind.MetaShards && r.Shards is null) Err("rewards", r.Id, ".shards", "meta_shards 보상에 양(shards)이 없다");
+            if (r.Kind != RewardKind.MetaShards && r.Shards is not null) Err("rewards", r.Id, ".shards", $"shards 칸은 meta_shards 보상에만 쓴다({Snake(r.Kind)})");
             if (r.Drop is { IsBound: true } drop && drop.Def.Kind != PickupKind.Reward)
                 Err("rewards", r.Id, ".drop", $"떨어지는 물체 {drop.Id} 의 kind 가 reward 가 아니다(6.19)");
             if (r.Drop is not null && r.Object is null) Err("rewards", r.Id, ".drop", "drop 은 방 안 물체(object)가 있는 보상에만 쓴다(6.19)");

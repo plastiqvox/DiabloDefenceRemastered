@@ -45,6 +45,8 @@ public sealed class PlayScene : IScene
     private int _goldBase;
     private int _blinksBase;
     private float _damageBase;
+    /// <summary>방 시작 때 칸별 누적 피해(2026-11-21 — ROOM dmg_key·dmg_auto).</summary>
+    private float[] _weaponDamageBase = [];
     private float _maxHpIn;
 
     private int _transitionTicks;
@@ -68,6 +70,7 @@ public sealed class PlayScene : IScene
         _goldBase = session.Run.Stats.Gold;
         _blinksBase = session.Run.Stats.Blinks;
         _damageBase = session.Run.Stats.DamageTaken;
+        _weaponDamageBase = (float[])session.Run.Stats.DamageByWeapon.Clone();
         _maxHpIn = session.World.Hero.MaxHp;
     }
 
@@ -96,9 +99,7 @@ public sealed class PlayScene : IScene
         if (app.Art is not null) _renderer = new WorldRenderer(app);
         _hud.Minimap.Visible = app.Save.Settings.ShowMinimap;
         _flow.SettingsChanged += OnSettings;
-        AttachAll(World);
-        StartActAudio();
-        _lastPhase = World.Room?.Phase ?? RoomPhase.Enter;
+        AttachWorld();
 
         if (!_continued && app.Options.HeroClass is null && World.HeroClass is { } hero) app.Save.SetLastHero(hero.Id);
         if (_policy is { Visit: AutoplayVisit.Rooms } && World.InnerRooms.Rooms.Count == 0)
@@ -113,6 +114,7 @@ public sealed class PlayScene : IScene
     public void FixedTick(in AppTick t, InputFrame input)
     {
         _flow.Now = t;
+        _hud.Mouse = _keys is not null ? _flow.MouseVirtual(input) : null;   // 스킬 설명(사람 판만)
         if (_finished) return;
         if (_transitionAge >= 0)
         {
@@ -217,6 +219,22 @@ public sealed class PlayScene : IScene
         _flow.App.Audio?.Attach(world);
     }
 
+    /// <summary>
+    /// 새 월드 붙이기 + 액트 음악. 액트가 바뀌어 그림을 읽어야 하면 먼저 로딩 화면(2026-11-23 — <see cref="LoadingScene.Run"/>)을 올리고 끝난 뒤 붙인다
+    /// (그동안 이 씬은 멈추고 그리지 않음 — 방 이동 어두워짐은 로딩 뒤에 이어짐).
+    /// </summary>
+    private void AttachWorld()
+    {
+        var look = Core.Sim.Items.HeroLook.Key(World.Hero.Equipment, World.Defs);   // 겉모습은 지금 벌만 — 바뀌면 WorldRenderer 가 그때 읽음
+        var job = (_flow.App.Art as Loading.ArtServices)?.BeginPreload(World.Stage, World.HeroClass, look, World.Map);
+        LoadingScene.Run(_flow, _stack, job, () =>
+        {
+            AttachAll(World);
+            StartActAudio();
+            _lastPhase = World.Room?.Phase ?? RoomPhase.Enter;
+        });
+    }
+
     private void StartActAudio()
     {
         var act = _session.Run.Act.Act;
@@ -253,13 +271,11 @@ public sealed class PlayScene : IScene
         Consume(old);                    // 옛 월드의 남은 표시 이벤트(나감 틱 것)는 옛 월드 틱으로 소비하고 비운다(7.11)
         LogInnerRooms(old);
         _session.Advance();
-        LogRooms();
+        LogRooms(old);
         var world = World;
         _maxHpIn = world.Hero.MaxHp;
         _shop.Sync(null);
-        AttachAll(world);
-        StartActAudio();
-        _lastPhase = world.Room?.Phase ?? RoomPhase.Enter;
+        AttachWorld();
     }
 
     /// <summary>치트 콘솔 줄(열고 닫아도 남음).</summary>
@@ -272,13 +288,11 @@ public sealed class PlayScene : IScene
         Consume(old);
         LogInnerRooms(old);
         _session.Warp(index);
-        LogRooms();
+        LogRooms(old);
         var world = World;
         _maxHpIn = world.Hero.MaxHp;
         _shop.Sync(null);
-        AttachAll(world);
-        StartActAudio();
-        _lastPhase = world.Room?.Phase ?? RoomPhase.Enter;
+        AttachWorld();
     }
 
     // ── 판 끝 ────────────────────────────────────────
@@ -290,7 +304,7 @@ public sealed class PlayScene : IScene
         var world = World;
         LogInnerRooms(world);
         var run = _session.Conclude();
-        LogRooms();
+        LogRooms(world);
         LogPolicy();
         if (_policy is { } p)
             foreach (var s in p.RoomStats) _flow.Log.Info(RunLog.Visits(s));
@@ -324,7 +338,7 @@ public sealed class PlayScene : IScene
         }
         world.Presentation.Clear();       // Suspend 의 한 틱이 낸 렌더·소리 신호는 버린다(8.3)
         LogInnerRooms(world);
-        LogRooms();
+        LogRooms(world);
         _flow.App.Save.SaveRun(snapshot);
         _finished = true;
         _stack?.Reset(new TitleScene(_flow));
@@ -333,14 +347,22 @@ public sealed class PlayScene : IScene
 
     // ── 로그 ─────────────────────────────────────────
 
-    private void LogRooms()
+    /// <summary>끝난 방의 <c>ROOM</c> 줄. <paramref name="leaving"/> = 그 방 월드(나간 뒤에도 그대로 남음) — 창 수·스킬 레벨(2026-11-18)을 읽는다.</summary>
+    private void LogRooms(World leaving)
     {
         var rooms = _session.Run.Rooms;
         var stats = _session.Run.Stats;
+        var (skillSum, skillMax) = RoomLogExtra.SkillLevels(leaving.Hero);
+        var windows = leaving.Progression?.WindowsClosed ?? 0;
         for (; _loggedRooms < rooms.Count; _loggedRooms++)
         {
+            var (dmgKey, dmgAuto) = RoomLogExtra.SplitDamage(leaving.Hero, stats.DamageByWeapon, _weaponDamageBase);
             _flow.Log.Info(RunLog.Room(rooms[_loggedRooms], new RoomLogExtra(_maxHpIn, stats.Kills - _killsBase, stats.Gold - _goldBase,
-                                                                              stats.Blinks - _blinksBase, stats.DamageTaken - _damageBase)));
+                                                                              stats.Blinks - _blinksBase, stats.DamageTaken - _damageBase,
+                                                                              windows, skillSum, skillMax, dmgKey, dmgAuto,
+                                                                              leaving.Combat.KeyReadyTicks > 0 ? leaving.Combat.KeyManaShortTicks / (float)leaving.Combat.KeyReadyTicks : -1f,
+                                                                              leaving.Combat.KeyCasts)));
+            _weaponDamageBase = (float[])stats.DamageByWeapon.Clone();
             _killsBase = stats.Kills;
             _goldBase = stats.Gold;
             _blinksBase = stats.Blinks;
@@ -375,7 +397,8 @@ public sealed class PlayScene : IScene
         _renderer?.Draw(world, rc, a);
         if (_flow.Canvas is not { } c) return;
         c.Begin(rc);
-        _hud.Draw(c, rc, _session.Run);
+        var shopOpen = world.Room?.Shop is { Open: true };
+        _hud.Draw(c, rc, _session.Run, tips: _stack?.Top == this && _transitionAge < 0 && !_finished && !shopOpen);
         if (world.Room?.Shop is { Open: true } shop)
             _shop.Draw(c, new ShopView(shop, world.Defs.Merchants.TryGet(shop.MerchantId, out var merchant) ? merchant : null, world.Hero, world.Defs));
         if (_transitionAge >= 0 && _transitionTicks > 0)

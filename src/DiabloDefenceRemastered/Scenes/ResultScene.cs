@@ -11,7 +11,7 @@ public readonly record struct WeaponDamageLine(WeaponDef Weapon, float Damage, f
 /// </summary>
 public sealed record ResultSummary(RunResult Result, ulong Seed, StageDef StartAct, HeroClassDef? Hero, StageDef ReachedAct,
                                    IReadOnlyList<RoomRecord> Rooms, IReadOnlyList<WeaponDamageLine> Weapons, RunRecord? Previous,
-                                   int GoldSpent = 0, IReadOnlyList<EquipItem?>? Equipment = null)
+                                   int GoldSpent = 0, IReadOnlyList<EquipItem?>? Equipment = null, int Shards = 0)
 {
     /// <summary>
     /// 판 끝 정산 뒤 값으로 결과를 만든다(8.3): <c>HeroClassId = World.HeroClass.Id</c>(없으면 <c>rules.hero.class</c>), 깊이 = <c>RunState.Depth</c>·그 액트,
@@ -38,7 +38,7 @@ public sealed record ResultSummary(RunResult Result, ulong Seed, StageDef StartA
         }
         var previous = heroId.Length > 0 ? flow.App.Save.BestRecord(run.StartAct.Id, heroId) : null;
         return new ResultSummary(result, run.Seed, run.StartAct, hero, run.Act.Act, [.. run.Rooms], weapons, previous,
-                                 run.Stats.GoldSpent, [.. lastWorld.Hero.Equipment]);
+                                 run.Stats.GoldSpent, [.. lastWorld.Hero.Equipment], run.Stats.Shards);
     }
 
     public bool NewRecord => RunText.IsNewRecord(Previous, Result);
@@ -60,6 +60,12 @@ public sealed class ResultScene(GameFlow flow, ResultSummary summary) : IScene
     public bool DrawsBelow => false;
     public ResultSummary Summary => summary;
     public MenuList Menu => _menu;
+    /// <summary>이긴 판이면 이번이 그 액트의 몇 번째 클리어인지(1 = 첫 클리어, 2026-11-18), 아니면(또는 세지 않는 저장) 0.</summary>
+    public int ClearNth { get; private set; }
+    /// <summary>클리어 파편 덩이(액트 <c>rewards.clear_shards</c>, 판에 모은 파편과 함께 저장에 더함). 0 이면 없음.</summary>
+    public int ClearShards { get; private set; }
+    /// <summary>판 끝 파편이 저장 파일에 남았는가(읽기 전용 저장 — 더 높은 판의 save.json — 이면 거짓: 화면에 "저장 안 됨").</summary>
+    public bool Saved { get; private set; } = true;
 
     private int LockTicks => (int)MathF.Round((flow.Defs.Rules.LevelUp?.InputLock ?? 0.4f) * World.TicksPerSecond);
 
@@ -74,8 +80,16 @@ public sealed class ResultScene(GameFlow flow, ResultSummary summary) : IScene
         flow.LogScene("Result");
         flow.Log.Info(RunLog.Result(summary.Result, summary.Seed, summary.GoldSpent));
         if (summary.Result.HeroClassId.Length > 0) flow.App.Save.RecordResult(summary.Result);
+        // 2026-11-18 첫 클리어 플래그(육성 개편 1단계 — 요구 7): 이긴 판이면 그 액트 클리어 수를 세고 몇 번째인지에 따라 파편 덩이(첫 +200 · 둘째 +40 · 그 뒤 +15 — 액트 clear_shards)
+        // 영구 재화(2026-11-15 — 죽어도 모은 만큼 남음)와 클리어 수·덩이를 한 번에 쓴다(사이에 꺼져 덩이만 빠지는 일이 없게)
+        var saved = flow.App.Save.RecordRunEnd(summary.Shards, summary.Result.Victory ? summary.ReachedAct.Id : null);
+        ClearNth = saved.ClearNth;
+        ClearShards = saved.ClearShards;
+        Saved = saved.Saved;
+        if (summary.Result.Victory) flow.Log.Info(RunLog.Clear(summary.ReachedAct.Id, ClearNth, ClearShards));
         flow.App.Audio?.PlayMusic("title");
         flow.Signal("result");
+        if (flow.App.Options.ExitOnResult) flow.Quit();   // --exit-on-result(밸런스 측정): RESULT 를 쓴 뒤 바로 끝
     }
 
     public void Exit() { }
@@ -107,7 +121,7 @@ public sealed class ResultScene(GameFlow flow, ResultSummary summary) : IScene
         var r = summary.Result;
         c.Begin(rc);
         c.Fill(Ui.Screen, Theme.Black, 1f);
-        Ui.Centered(c, r.Victory ? "승리" : "쓰러졌다", Theme.Width / 2, 40, 44f, r.Victory ? Theme.Gold : Theme.Red);
+        Ui.Centered(c, r.Victory ? "승리" : "YOU DIED", Theme.Width / 2, 40, 44f, r.Victory ? Theme.Gold : Theme.Red);
         if (summary.NewRecord) Ui.Centered(c, "새 기록", Theme.Width / 2, 92, Theme.BodyText, Theme.Gold);
 
         var y = 120f;
@@ -122,6 +136,9 @@ public sealed class ResultScene(GameFlow flow, ResultSummary summary) : IScene
         Row("레벨", r.Level.ToString(System.Globalization.CultureInfo.InvariantCulture));
         Row("처치", RunText.Number(r.Kills));
         Row("금화", $"얻은 금화 {RunText.Number(r.Gold)} · 쓴 금화 {RunText.Number(summary.GoldSpent)}");
+        if (flow.App.Defs.Rules.Meta is { } meta) Row(meta.Currency.Name, $"+{RunText.Number(summary.Shards + ClearShards)} · 보유 {RunText.Number(flow.App.Save.MetaShards)}");
+        if (ClearShards > 0)
+            Row("클리어 보상", (ClearNth == 1 ? $"첫 클리어! +{RunText.Number(ClearShards)}" : $"{ClearNth}번째 클리어 +{RunText.Number(ClearShards)}") + (Saved ? "" : " (저장 안 됨)"));
         // 장비 여섯 칸(기획 12.4 v0.9 — HUD 장비 줄과 같은 그림)
         c.Text("장비", new Vector2(240, y), Theme.BodyText, Theme.TextDim);
         Hud.DrawEquipmentRow(c, flow.App, summary.Equipment ?? new EquipItem?[6], 400, y, 20, 24);

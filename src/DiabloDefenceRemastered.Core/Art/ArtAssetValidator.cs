@@ -117,7 +117,7 @@ public sealed class ArtAssetValidator(string assetRoot) : IDataValidator
         }
         foreach (var error in meta.Validate()) ctx.Add(metaRel, "$", error);
         if (!AssetScale.FitsArtScale(meta.Scale, s))
-            ctx.Add(metaRel, "$", $"그림 배율 scale {meta.Scale} 는 그림 배율 s = {s} 로 그릴 수 없다({{1, s}} 안이고 s 를 나눠야 — 7.1)");
+            ctx.Add(metaRel, "$", $"그림 배율 scale {meta.Scale} 는 그림 배율 s = {s} 로 그릴 수 없다(1·2·4 중 s 를 나누는 배율이어야 — 7.1)");
         return meta;
     }
 

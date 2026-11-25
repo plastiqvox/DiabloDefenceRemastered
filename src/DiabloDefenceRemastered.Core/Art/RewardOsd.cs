@@ -64,8 +64,11 @@ public static class RewardOsd
             if (reward.Drop is { } drop && pickup.Def.Id != drop.Id && pickup.RewardStage == RewardPickupStage.Dropped) return [];
             return Icons(reward, world, pickup.RewardStage == RewardPickupStage.Dropped, pickup.RewardChosen, pickup.Value);
         }
-        return pickup.Def.Kind == PickupKind.Chest ? EliteChest(world) : [];
+        return pickup.Def.Kind == PickupKind.Chest ? EliteChest(world, Math.Max(1, pickup.Value)) : [];
     }
+
+    /// <summary>강화 창 횟수 글자(<c>강화 고르기</c>·<c>강화 고르기 ×3</c>).</summary>
+    private static string UpgradeLabel(int count) => count > 1 ? string.Create(CultureInfo.InvariantCulture, $"강화 고르기 ×{count}") : "강화 고르기";
 
     /// <summary>
     /// 보상 하나의 아이콘. <paramref name="decided"/> = 올릴 무기·금화를 정했음(두 단계 보상의 책), <paramref name="chosen"/>·<paramref name="gold"/> = 그 값.
@@ -81,9 +84,14 @@ public static class RewardOsd
             {
                 var bundle = reward.Bundle ?? new RewardBundleDef();
                 var levels = bundle.WeaponLevels;
-                if (!decided) list.Add(new OsdIcon(OsdIconKind.Unknown, null, $"무기 +{levels}"));
+                // 2026-11-18 강화 창: 올릴 것은 책에 닿은 뒤 창에서 고른다 — 카드 실루엣 + 횟수
+                if (world.Defs.Rules.Rooms?.UpgradeReward is not null) list.Add(new OsdIcon(OsdIconKind.Card, null, UpgradeLabel(levels)));
+                else if (!decided) list.Add(new OsdIcon(OsdIconKind.Unknown, null, $"+{levels}레벨"));
                 else if (chosen >= 0 && chosen < WeaponSlots.SlotCount && world.Hero.Weapons[chosen].Def is { } w)
                     list.Add(new OsdIcon(OsdIconKind.Weapon, w.Icon, $"{w.Name} +{levels}"));
+                else if (chosen >= Build.BundlePassiveBase && chosen < Build.BundlePassiveBase + PassiveSlots.SlotCount
+                         && world.Hero.Passives[chosen - Build.BundlePassiveBase].Def is { } p)
+                    list.Add(new OsdIcon(OsdIconKind.Weapon, p.Icon, $"{p.Name} +{levels}"));   // 패시브도 같은 모양(아이콘 + n) — 2026-11-17
                 else list.Add(new OsdIcon(OsdIconKind.Temper, null, TemperName(world)));
                 if (bundle.Potions > 0)
                 {
@@ -97,7 +105,13 @@ public static class RewardOsd
             }
             case RewardKind.WeaponCards:
                 list.Add(new OsdIcon(OsdIconKind.Card, null, ""));
-                list.Add(new OsdIcon(OsdIconKind.Card, null, "무기 카드"));
+                // 2026-11-18 사용자 "무기 카드란 용어도 이상해": 마법서 = 주문, 엘릭서 = 패시브(자동 스킬 포함), 그 밖(강화 창) = 스킬
+                list.Add(new OsdIcon(OsdIconKind.Card, null, reward.Cards?.WeaponRow switch
+                {
+                    WeaponRowFilter.Active => "주문 카드",
+                    WeaponRowFilter.Auto => "패시브 카드",
+                    _ => "스킬 카드",
+                }));
                 list.Add(new OsdIcon(OsdIconKind.Card, null, ""));
                 break;
         }
@@ -105,11 +119,16 @@ public static class RewardOsd
         return list;
     }
 
-    /// <summary>정예 상자: 진화할 수 있으면 진화 결과 아이콘, 아니면 <c>?</c> 셋.</summary>
-    private static IReadOnlyList<OsdIcon> EliteChest(World world)
+    /// <summary>정예 상자: 진화할 수 있으면 진화 결과 아이콘(강화 창이면 + 나머지 횟수), 강화 창(2026-11-18)이면 카드 실루엣 + 횟수, 아니면 <c>?</c> 셋.</summary>
+    private static IReadOnlyList<OsdIcon> EliteChest(World world, int uses)
     {
+        var upgrade = world.Defs.Rules.Rooms?.UpgradeReward is not null;
         if (Build.FindEvolution(world) is { } evo)
-            return [new OsdIcon(OsdIconKind.Evolution, evo.Evo.Result.Def.Icon, evo.Evo.Result.Def.Name)];
+        {
+            var e = new OsdIcon(OsdIconKind.Evolution, evo.Evo.Result.Def.Icon, evo.Evo.Result.Def.Name);
+            return upgrade && uses > 1 ? [e, new OsdIcon(OsdIconKind.Card, null, UpgradeLabel(uses - 1))] : [e];   // 진화 1회 + 나머지 강화 창(ProgressionService.QueueChest)
+        }
+        if (upgrade) return [new OsdIcon(OsdIconKind.Card, null, UpgradeLabel(uses))];
         return [new OsdIcon(OsdIconKind.Unknown, null, ""), new OsdIcon(OsdIconKind.Unknown, null, "강화"), new OsdIcon(OsdIconKind.Unknown, null, "")];
     }
 

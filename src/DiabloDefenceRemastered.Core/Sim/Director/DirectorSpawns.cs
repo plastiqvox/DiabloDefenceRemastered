@@ -145,7 +145,8 @@ public static class DirectorSpawns
         var ranks = world.Defs.Rules.Ranks;
         var rng = world.Rng.Rank;
         var pack = ranks?.Pack ?? new PackDef();
-        var unique = rng.Chance(uniqueChance ?? pack.UniqueChance);
+        var forced = world.Options.Affixes;   // --affix(2026-11-18): 모두 우두머리 무리, 접두사 고정
+        var unique = forced.Count > 0 || rng.Chance(uniqueChance ?? pack.UniqueChance);
         var n = count ?? (unique ? 1 + RangeOf(rng, pack.Minions) : RangeOf(rng, pack.PackSize));
         n = SpawnGate.Reserve(world, SpawnSource.ElitePack, n);
         if (n <= 0) return 0;
@@ -163,7 +164,13 @@ public static class DirectorSpawns
         Span<int> affixes = stackalloc int[AffixSlots.MaxAffixes];
         // 우두머리 접두사 수 = 스테이지(액트) unique_affixes → 등급 affixes(2026-11-14 — 뒤쪽 액트는 3)
         var k = unique ? world.Stage?.UniqueAffixes ?? ranks?.Unique.Affixes ?? 2 : affixCount;
-        var picked = PickAffixes(world, def, unique ? AffixRankUnique : AffixRankElite, Math.Min(k, AffixSlots.MaxAffixes), affixes);
+        var picked = 0;
+        if (forced.Count > 0)
+        {
+            foreach (var id in forced)
+                if (picked < AffixSlots.MaxAffixes && world.Defs.Affixes.IndexOf(id) is >= 0 and var ai) affixes[picked++] = ai;
+        }
+        else picked = PickAffixes(world, def, unique ? AffixRankUnique : AffixRankElite, Math.Min(k, AffixSlots.MaxAffixes), affixes);
         var made = 0;
         for (var i = 0; i < n; i++)
         {

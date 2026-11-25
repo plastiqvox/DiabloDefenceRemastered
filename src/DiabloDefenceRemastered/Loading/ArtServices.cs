@@ -23,12 +23,11 @@ public sealed class ArtServices : IArtServices, IDisposable
     private readonly Dictionary<(string Sprite, string Variant), SpriteHandle?> _handles = [];
     private readonly HashSet<string> _keep = new(StringComparer.Ordinal);
     private StageDef? _stage;
-    private bool _preloaded;
 
     public ArtServices(GraphicsDevice device, AppServices app, string? assetRoot = null)
     {
         _app = app;
-        Store = new TextureStore(device, assetRoot ?? ArtModule.DefaultAssetRoot);
+        Store = new TextureStore(device, assetRoot ?? ArtModule.DefaultAssetRoot, app.Save.Settings.RemasterSprites);   // 리마스터 덮어 읽기(2026-11-23 — 설정, 다시 시작하면 적용)
         Fonts = FontLoader.Create(app.Log, out var hasFont);
         HasFont = hasFont;
         Cursor = CursorLoader.Load(device, Path.Combine(Store.AssetRoot, CursorLoader.FileName), app.Log);
@@ -47,34 +46,94 @@ public sealed class ArtServices : IArtServices, IDisposable
 
     /// <summary>
     /// 액트 단위 미리 읽기(7.5). 같은 액트를 다시 부르면 아무것도 하지 않는다. <paramref name="stage"/> 가 null 이면 <see cref="PreloadAll"/>.
+    /// 한 번에 끝까지 — 로딩 화면은 <see cref="BeginPreload"/> 로 나눠 읽는다.
     /// </summary>
-    public void PreloadStage(StageDef? stage, HeroClassDef? hero)
-    {
-        if (stage is null) { PreloadAll(); return; }
-        if (_preloaded && ReferenceEquals(_stage, stage)) return;
-        Load(ActPreload.Sprites(_app.Defs, stage, hero), ActPreload.Maps(stage));
-        _stage = stage;
-        _preloaded = true;
-        Log(stage.Id);
-    }
+    public void PreloadStage(StageDef? stage, HeroClassDef? hero, string? lookKey = null) => BeginPreload(stage, hero, lookKey)?.RunToEnd();
 
     /// <summary>모든 그림(미리보기·방 없는 월드). 맵 그림은 그리는 맵을 열 때(<see cref="LoadMapArt"/>).</summary>
-    public void PreloadAll()
+    public void PreloadAll() => BeginPreload(null, null)?.RunToEnd();
+
+    /// <summary>판 밖 화면 그림만(<see cref="ActPreload.MenuSprites"/> — 시작 로딩). 목록에 없는 그림을 찾으면 그 자리에서 읽는다(<see cref="TryGetSprite"/>).</summary>
+    public PreloadJob? BeginMenuPreload() => Begin(Mode.Menu, null, ActPreload.MenuSprites(_app.Defs), [], "menu");
+
+    /// <summary>
+    /// 나눠 읽는 미리 읽기(2026-11-23 로딩 화면): 이미 그 목록이면 null(읽는 중이면 그 작업). 작업이 끝날 때 남길 목록 밖을 내리고 <c>ASSETS</c> 줄을 쓴다.
+    /// </summary>
+    /// <param name="lookKey">지금 장비의 겉모습 키 — 주면 그 벌과 대신 쓸 벌만 읽고 나머지는 장비가 바뀔 때(<see cref="EnsureSet"/>). null 이면 아홉 벌 모두.</param>
+    /// <param name="room">
+    /// 붙일 방의 맵 — 3D 방 메시가 있으면 마지막 단계에서 같이 읽는다(2026-11-24: 첫 방 메시·질감 0.6초 안팎이 첫 그리기에서 멈칫하던 것을 로딩 화면으로).
+    /// 같은 액트라 작업이 없으면(방 이동) 읽지 않는다 — 그때는 어두워짐 한가운데 첫 그리기가 읽는다(<see cref="RoomFor"/>).
+    /// </param>
+    public PreloadJob? BeginPreload(StageDef? stage, HeroClassDef? hero, string? lookKey = null, MapDef? room = null) => stage is null
+        ? Begin(Mode.All, null, ActPreload.Sprites(_app.Defs, null, null), [], "all")
+        : Begin(Mode.Stage, stage, ActPreload.Sprites(_app.Defs, stage, hero, lookKey), ActPreload.Maps(stage), stage.Id, room);
+
+    /// <summary>
+    /// 묶음 하나를 지금 읽는다(없는 것만 — 2026-11-23 주인공 겉모습: 상인에게 산 장비로 바뀔 때. 상점은 시간이 멈춰 있어 짧은 멈칫이 판에 영향 없음).
+    /// 이번 액트에 남길 목록에 넣으므로 다음 미리 읽기까지 남는다.
+    /// </summary>
+    public void EnsureSet(SpriteSetDef set)
     {
-        if (_preloaded && _stage is null) return;
-        Load(ActPreload.Sprites(_app.Defs, null, null), []);
-        _stage = null;
-        _preloaded = true;
-        Log("all");
+        if (!_ensured.Add(set.Id)) return;   // 프레임마다 불림 — 이번 미리 읽기에서 한 번만 훑는다
+        foreach (var clip in ActPreload.SetSprites(set))
+        {
+            if (_handles.ContainsKey((clip.Id, ""))) continue;
+            _handles[(clip.Id, "")] = LoadUse(new SpriteUse(clip, ""));
+        }
     }
 
-    private void Load(IReadOnlyList<SpriteUse> uses, IReadOnlyList<MapDef> maps)
+    /// <summary>
+    /// 읽을 배율(2026-11-23): 지금 창의 렌더 배율(<see cref="Core.Art.ArtScale.ForDisplay"/>) — FHD 면 2 라 4배 리마스터 그림을 2배로 줄여 읽는다(그래픽 메모리 1/4).
+    /// 판 도중 해상도를 바꾸면 다음 방 이동 때 로딩 화면과 함께 다시 읽는다(그때까지는 읽은 배율 그대로 늘리거나 줄여 그림).
+    /// </summary>
+    private int WantedLoadScale()
     {
+        var pp = Store.Device.PresentationParameters;
+        var present = _app.Options.Window is { } w ? new Int2(w.X, w.Y) : new Int2(pp.BackBufferWidth, pp.BackBufferHeight);
+        return present.X > 0 && present.Y > 0 ? Core.Art.ArtScale.ForDisplay(present, Store.ArtScale) : Store.ArtScale;
+    }
+
+    private readonly HashSet<string> _ensured = new(StringComparer.Ordinal);
+    private enum Mode { None, Menu, All, Stage }
+    private Mode _mode;
+    private PreloadJob? _job;
+
+    private PreloadJob? Begin(Mode mode, StageDef? stage, IReadOnlyList<SpriteUse> uses, IReadOnlyList<MapDef> maps, string logName, MapDef? room = null)
+    {
+        var loadScale = WantedLoadScale();
+        if (_mode == mode && ReferenceEquals(_stage, stage) && loadScale == Store.LoadScale) return _job is { Finished: false } running ? running : null;
+        Store.SetLoadScale(loadScale);
+        _mode = mode;
+        _stage = stage;
         _handles.Clear();
         _keep.Clear();
-        foreach (var use in uses) _handles[(use.Sprite.Id, use.Variant)] = LoadUse(use);
-        foreach (var map in maps) LoadMapArt(map);
-        Store.Retain(_keep);
+        _ensured.Clear();
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var files = new List<(string Rel, Rgb? Key)>();
+        var steps = new List<Action>();
+        foreach (var use in uses)
+        {
+            files.AddRange(FilesOf(use));
+            steps.Add(() => _handles[(use.Sprite.Id, use.Variant)] = LoadUse(use));
+        }
+        foreach (var map in maps) steps.Add(() => LoadMapArt(map, flat: !HasRoom(map)));
+        steps.Add(() =>
+        {
+            Store.Retain(_keep);
+            Log(logName, clock.Elapsed.TotalMilliseconds);
+        });
+        if (room is not null && HasRoom(room)) steps.Add(() => RoomFor(room));   // ASSETS 줄 뒤 — 방 메시는 ROOM3D 줄로 따로 잰다
+        return _job = new PreloadJob(Store, files, steps);
+    }
+
+    /// <summary>그림 하나가 읽을 파일(작업 스레드에서 미리 풀 것). 아틀라스 메타는 작아서 여기서 읽는다.</summary>
+    private IEnumerable<(string, Rgb?)> FilesOf(SpriteUse use)
+    {
+        var sprite = use.Sprite;
+        if (sprite.Source == SpriteSource.Grid) return [(sprite.File, sprite.ColorKey)];
+        var meta = Store.Meta(SpriteMeta.MetaFile(sprite.File));
+        if (meta is null) return [];
+        return Enumerable.Range(0, meta.Pages.Count).Select(p => (SpriteMeta.PageFile(sprite.File, p, use.Variant), (Rgb?)null));
     }
 
     private SpriteHandle? LoadUse(SpriteUse use)
@@ -103,22 +162,27 @@ public sealed class ArtServices : IArtServices, IDisposable
     /// 맵 그림 읽기(<c>arena.json</c>·바닥 조각·기둥 아틀라스). 없으면 null(자원 없는 개발 실행 — <c>ArenaRenderer</c> 가 코드 마름모로 그림).
     /// 이번 액트에 남길 목록에 넣으므로 액트 미리 읽기 밖에서 불러도 다음 <see cref="PreloadStage"/> 까지 남는다.
     /// </summary>
-    public MapArt? LoadMapArt(MapDef map)
+    /// <param name="flat">
+    /// 2D 그림(바닥 조각·기둥 아틀라스와 그 법선)도 읽나. 3D 방 맵(<see cref="HasRoom"/>)은 바닥·벽·기둥을 메시가 그리므로 거짓 — 2026-11-24 "로딩·비램":
+    /// 맵마다 512² 바닥 조각 10장 남짓이라 액트 17맵이면 170MB 안팎. 성당 문은 모두 포탈 문이라 창살·문 그림도 기둥 아틀라스를 빌리지 않는다.
+    /// 거짓이면 <c>arena.json</c> 만 — <see cref="MapArt.Floors"/> 는 모두 null, 기둥 페이지는 비고 메타는 null(<c>ArenaRenderer</c> 는 기둥 칸 사각형으로 셈).
+    /// </param>
+    public MapArt? LoadMapArt(MapDef map, bool flat)
     {
         if (string.IsNullOrEmpty(map.Art)) return null;
         var art = map.Art.TrimEnd('/');
         var arenaRel = $"{art}/{ArenaArt.FileName}";
         if (!Store.Exists(arenaRel)) return null;
         var arena = ArenaArt.Read(Path.Combine(Store.AssetRoot, arenaRel));
-        var floors = new Texture2D?[arena.Floor.Count];
-        for (var i = 0; i < floors.Length; i++)
+        var floorTex = new Texture2D?[arena.Floor.Count];
+        for (var i = 0; flat && i < floorTex.Length; i++)
         {
             var rel = $"{art}/{arena.Floor[i].File}";
             _keep.Add(rel);
-            floors[i] = Store.Load(rel);
+            floorTex[i] = Store.Load(rel);
         }
         var columnsBase = $"{art}/{arena.Columns}.png";
-        var meta = Store.Meta(SpriteMeta.MetaFile(columnsBase));
+        var meta = flat ? Store.Meta(SpriteMeta.MetaFile(columnsBase)) : null;
         var pages = new Texture2D[meta?.Pages.Count ?? 0];
         for (var p = 0; p < pages.Length; p++)
         {
@@ -128,7 +192,49 @@ public sealed class ArtServices : IArtServices, IDisposable
         }
         SpriteMetaAction? action = null;
         if (meta is not null && meta.TryGetAction(null, out var a)) action = a;
-        return new MapArt(arena, floors, pages, meta, action);
+        // 법선 그림(2026-11-22 3D 배경 A — 구운 3D 배경만 있음): 바닥 조각 <c>_n</c>·기둥 <c>columns_n</c>, 없으면 null(법선 빛 없이 예전대로)
+        var floorNormals = new Texture2D?[floorTex.Length];
+        for (var i = 0; flat && i < floorNormals.Length; i++)
+        {
+            var rel = $"{art}/{Path.GetFileNameWithoutExtension(arena.Floor[i].File)}_n.png";
+            if (!Store.Exists(rel)) continue;
+            _keep.Add(rel);
+            floorNormals[i] = Store.Load(rel);
+        }
+        var columnNormals = new Texture2D?[pages.Length];
+        for (var p = 0; p < columnNormals.Length; p++)
+        {
+            var rel = SpriteMeta.PageFile($"{art}/{arena.Columns}_n.png", p);
+            if (!Store.Exists(rel)) continue;
+            _keep.Add(rel);
+            columnNormals[p] = Store.Load(rel);
+        }
+        return new MapArt(arena, floorTex, pages, meta, action, floorNormals, columnNormals);
+    }
+
+    /// <summary>그 맵 그림 폴더에 3D 방 메시(<c>room.r3d</c>)가 있나 — 있으면 방 메시 셰이더가 뜨는 한 2D 그림(바닥 조각·기둥 아틀라스)을 읽지 않는다.</summary>
+    public bool HasRoom(MapDef map) => !string.IsNullOrEmpty(map.Art) && Store.Exists($"{map.Art.TrimEnd('/')}/room.r3d");
+
+    private string? _roomRel;
+    private Rendering.RoomMesh? _room;
+    private readonly Dictionary<string, Texture2D?> _roomTextures = new(StringComparer.Ordinal);   // 방 메시 질감(방들이 같이 씀)
+
+    /// <summary>
+    /// 실시간 3D 방 메시(2026-11-22 시험판 → 2026-11-23 성당 방 전부): 맵 그림 폴더에 room.r3d 가 있으면 그 방은 메시로 그린다(바닥 조각·기둥 그림 대신).
+    /// 지금 방 하나만 둔다(2026-11-23 사용자 "방을 모두 로드하지 말고") — 다른 방이면 앞 것을 내리고 읽는다(방 이동 어두워짐 안, 한 방 10~40MB). 없으면 null.
+    /// </summary>
+    public Rendering.RoomMesh? RoomFor(MapDef? map)
+    {
+        var rel = map is null || string.IsNullOrEmpty(map.Art) ? null : $"{map.Art.TrimEnd('/')}/room.r3d";
+        if (rel == _roomRel) return _room;
+        _room?.Dispose();
+        _room = null;
+        _roomRel = rel;
+        if (rel is null || !Store.Exists(rel)) return null;
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        _room = Rendering.RoomMesh.Load(Store.Device, Path.Combine(Store.AssetRoot, rel), Store.AssetRoot, _roomTextures);
+        _app.Log.Info(string.Create(CultureInfo.InvariantCulture, $"ROOM3D map={map!.Id} parts={_room.Parts.Count} load_ms={clock.Elapsed.TotalMilliseconds:F0}"));
+        return _room;
     }
 
     public SpriteHandle Sprite(SpriteDef sprite, string variant)
@@ -142,7 +248,12 @@ public sealed class ArtServices : IArtServices, IDisposable
     public bool TryGetSprite(SpriteDef sprite, string variant, out SpriteHandle handle)
     {
         if (!_handles.TryGetValue((sprite.Id, variant), out var h))
-            throw new InvalidOperationException($"그림 '{sprite.Id}'(변종 '{variant}')을 미리 읽지 않았다 — 액트 미리 읽기 계산(ActPreload)이 빠뜨렸다");
+        {
+            // 판 밖 목록(MenuSprites)은 폴더로 고른 것이라 아이콘이 이펙트 그림을 빌려 쓰면 빠질 수 있다 — 그때는 그 자리에서 읽는다(작은 그림 몇 장)
+            if (_mode != Mode.Menu)
+                throw new InvalidOperationException($"그림 '{sprite.Id}'(변종 '{variant}')을 미리 읽지 않았다 — 액트 미리 읽기 계산(ActPreload)이 빠뜨렸다");
+            h = _handles[(sprite.Id, variant)] = LoadUse(new SpriteUse(sprite, variant));
+        }
         handle = h ?? default;
         return h is not null;
     }
@@ -181,17 +292,25 @@ public sealed class ArtServices : IArtServices, IDisposable
         return true;
     }
 
-    private void Log(string stage)
+    private void Log(string stage, double ms)
     {
         var mb = Store.VramBytes / (1024.0 * 1024.0);
         _app.Log.Info(string.Create(CultureInfo.InvariantCulture,
-            $"ASSETS stage={stage} textures={Store.Count} vram_mb={mb:F1} art_scale={Store.ArtScale}"));
+            $"ASSETS stage={stage} textures={Store.Count} vram_mb={mb:F1} art_scale={Store.ArtScale} remaster={Store.RemasterFiles} load_scale={Math.Min(Store.ArtScale, Store.LoadScale)} load_ms={ms:F0}"));
     }
 
-    public void Dispose() => Store.Dispose();
+    public void Dispose()
+    {
+        _room?.Dispose();
+        foreach (var t in _roomTextures.Values) t?.Dispose();
+        Store.Dispose();
+    }
 }
 
 /// <summary>
 /// 맵 그림 하나(<c>arena.json</c> + 바닥 조각 + 기둥 아틀라스, 7.6). 바닥 조각 텍스처는 파일이 없으면 null(그 조각만 비움).
 /// </summary>
-public sealed record MapArt(ArenaArt Arena, IReadOnlyList<Texture2D?> Floors, IReadOnlyList<Texture2D> ColumnPages, SpriteMeta? ColumnMeta, SpriteMetaAction? Columns);
+/// <param name="FloorNormals">바닥 조각 법선 그림(<c>floor_x_y_n.png</c> — 2026-11-22 3D 배경 A, 없으면 null). 비어 있으면 법선 없음.</param>
+/// <param name="ColumnNormalPages">기둥 아틀라스 법선 페이지(<c>columns_n.png</c> — 같은 배치). 비어 있거나 페이지가 null 이면 그 기둥은 법선 없음.</param>
+public sealed record MapArt(ArenaArt Arena, IReadOnlyList<Texture2D?> Floors, IReadOnlyList<Texture2D> ColumnPages, SpriteMeta? ColumnMeta, SpriteMetaAction? Columns,
+                            IReadOnlyList<Texture2D?>? FloorNormals = null, IReadOnlyList<Texture2D?>? ColumnNormalPages = null);

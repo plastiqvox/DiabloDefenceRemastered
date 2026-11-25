@@ -43,6 +43,8 @@ public sealed class SaveStore : ISaveService
                 ScreenShake = s.ScreenShake,
                 ShowMinimap = s.ShowMinimap,
                 ShowDamageNumbers = s.ShowDamageNumbers,
+                RemasterSprites = s.RemasterSprites,
+                Resolution = s.Resolution,
                 MasterVolume = s.MasterVolume,
                 SfxVolume = s.SfxVolume,
                 MusicVolume = s.MusicVolume,
@@ -59,6 +61,8 @@ public sealed class SaveStore : ISaveService
         ScreenShake = settings.ScreenShake,
         ShowMinimap = settings.ShowMinimap,
         ShowDamageNumbers = settings.ShowDamageNumbers,
+        RemasterSprites = settings.RemasterSprites,
+        Resolution = settings.Resolution,
         MasterVolume = settings.MasterVolume,
         SfxVolume = settings.SfxVolume,
         MusicVolume = settings.MusicVolume,
@@ -68,6 +72,14 @@ public sealed class SaveStore : ISaveService
         result.StartActId, result.HeroClassId, result.Victory, result.Reached, result.ReachedActId, result.RunTime, result.Level, result.Kills, result.Gold));
 
     public void SetLastHero(string heroClassId) => _book.SetLastHero(heroClassId);
+
+    public int MetaShards => _book.MetaShards;
+    public int ActClears(string actId) => _book.ActClears(actId);
+    public bool AnyRunEnded => _book.AnyRecord;
+    public IReadOnlyDictionary<string, int> MetaRanks => _book.MetaRanks;
+    public void AddMetaShards(int amount) => _book.AddMetaShards(amount);
+    public void SetMeta(IReadOnlyDictionary<string, int> ranks, int shards) => _book.SetMeta(ranks, shards);
+    public RunEndSaved RecordRunEnd(int shards, string? clearedActId) => _book.RecordRunEnd(shards, clearedActId);
 
     public RunRecord? BestRecord(string startActId, string heroClassId) =>
         _book.BestRecord(startActId, heroClassId) is { } r ? new RunRecord(r.BestDepth, r.Victory, r.BestTime, r.Level, r.Kills) : null;

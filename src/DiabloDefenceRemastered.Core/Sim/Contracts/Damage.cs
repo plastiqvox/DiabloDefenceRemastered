@@ -22,6 +22,12 @@ public enum DamageFlags : byte
     NoDamage = 4,
     /// <summary>맞으면 주인공 냉기 둔화(2026-11-14, 기획 9.3 냉기 강화 — <c>rules.hero.chill</c>). 피해가 실제로 들어갔을 때만.</summary>
     Chill = 8,
+    /// <summary>불 원소의 탐 피해(2026-11-18 원소) — 원소는 불, 맞은 뒤 처리(<c>Procs.OnHit</c>)를 다시 하지 않는다(탐이 탐을 걸지 않게).</summary>
+    Burn = 16,
+    /// <summary>독 원소의 독 틱(2026-11-18 네크로맨서) — 원소는 독, 맞은 뒤 처리를 다시 하지 않는다.</summary>
+    Poison = 32,
+    /// <summary>맞으면 주인공에게 앰플리파이 데미지 저주(2026-11-18 우두머리 "저주받은" 접두사 — <c>hit_flags</c>). 피해가 실제로 들어갔을 때만.</summary>
+    Amplify = 64,
 }
 
 /// <summary>

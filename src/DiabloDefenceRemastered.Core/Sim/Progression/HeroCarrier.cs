@@ -51,6 +51,8 @@ public sealed class HeroCarrier : IHeroCarry
             Equipment = Equipped(hero),
             Gold = hero.Gold,
             Potions = hero.Potions,
+            ManaPotions = hero.ManaPotions,
+            RejuvPotions = hero.RejuvPotions,
             PotionSlotsLevel = hero.PotionSlotsLevel,
             PotionSpeedLevel = hero.PotionSpeedLevel,
             Mods = mods,
@@ -76,6 +78,8 @@ public sealed class HeroCarrier : IHeroCarry
         hero.WeaponSlotsOpen = carry.WeaponSlotsOpen;
         hero.PassiveSlotsOpen = carry.PassiveSlotsOpen;
         hero.Potions = carry.Potions;
+        hero.ManaPotions = carry.ManaPotions;
+        hero.RejuvPotions = carry.RejuvPotions;
         hero.PotionSlotsLevel = carry.PotionSlotsLevel;
         hero.PotionSpeedLevel = carry.PotionSpeedLevel;
         hero.Gold = carry.Gold;
@@ -128,7 +132,7 @@ public sealed class HeroCarrier : IHeroCarry
     public string? Validate(HeroCarry carry, GameDefs defs)
     {
         if (carry.Level < 1) return $"레벨 {carry.Level}";
-        if (carry.WeaponSlotsOpen is < 0 or > WeaponSlots.SlotCount) return $"열린 무기 칸 {carry.WeaponSlotsOpen}";
+        if (carry.WeaponSlotsOpen is < 0 or > WeaponSlots.ActiveSlots) return $"열린 무기 칸 {carry.WeaponSlotsOpen}";
         if (carry.PassiveSlotsOpen is < 0 or > PassiveSlots.SlotCount) return $"열린 패시브 칸 {carry.PassiveSlotsOpen}";
         if (carry.Weapons.Count > WeaponSlots.SlotCount || carry.Passives.Count > PassiveSlots.SlotCount || carry.Blessings.Count > BlessingSlots.SlotCount)
             return "칸 수가 그릇보다 많다";
@@ -162,7 +166,7 @@ public sealed class HeroCarrier : IHeroCarry
             if (e.Id == CombatState.PotionHealEffectId && e.Value < 0f) return $"시간 효과 '{e.Id}' 남은 양 {e.Value}";
         }
         if (carry.Gold < 0) return $"지갑 {carry.Gold}";
-        if (carry.Potions < 0 || carry.PotionSlotsLevel < 0 || carry.PotionSpeedLevel < 0)
+        if (carry.Potions < 0 || carry.ManaPotions < 0 || carry.RejuvPotions < 0 || carry.PotionSlotsLevel < 0 || carry.PotionSpeedLevel < 0)
             return $"물약 칸({carry.Potions}, 주머니 {carry.PotionSlotsLevel}, 빠른 물약 {carry.PotionSpeedLevel})";
         var seen = new HashSet<EquipSlot>();
         foreach (var e in carry.Equipment)

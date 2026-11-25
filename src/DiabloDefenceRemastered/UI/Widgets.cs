@@ -6,6 +6,25 @@ namespace DiabloDefenceRemastered.UI;
 public sealed record MenuItem(string Label, bool Enabled = true);
 
 /// <summary>
+/// 마우스 올림이 포커스를 바꿔도 되나(2026-11-16 사용자 요청 "마우스 커서 때문에 키보드로 선택이 안 되는 것처럼 나옴 — 키보드 우선"):
+/// 마우스가 움직인 앱 틱에만 참. 가만히 카드 위에 있는 커서가 매 틱 포커스를 되돌려 방향키가 안 먹던 것을 막는다.
+/// 첫 틱은 자리만 기억한다(창이 열린 순간 커서 아래 카드로 뛰지 않게). 클릭은 이와 상관없이 커서 아래 것을 고른다.
+/// </summary>
+public struct MouseMotion
+{
+    private Vector2? _last;
+    private bool _seen;
+
+    public bool Moved(Vector2? mouse)
+    {
+        var moved = _seen && mouse != _last;
+        _last = mouse;
+        _seen = true;
+        return moved;
+    }
+}
+
+/// <summary>
 /// 세로 메뉴 (설계서 8.2 "위젯" — 마우스 올림·방향키 선택·Enter 를 같은 "포커스" 로). 즉시 모드에 가깝다:
 /// 씬이 앱 틱마다 <see cref="Update"/> 를 불러 고른 줄을 받고, 그릴 때 <see cref="Draw"/> 를 부른다.
 /// 판정(포커스·고르기)은 그림과 무관해 그래픽 장치 없이 돈다.
@@ -13,6 +32,7 @@ public sealed record MenuItem(string Label, bool Enabled = true);
 public sealed class MenuList
 {
     private readonly List<MenuItem> _items = [];
+    private MouseMotion _mouse;
 
     /// <summary>가운데 x, 첫 줄 위 y, 줄 간격(가상 좌표).</summary>
     public MenuList(float centerX, float top, float spacing = 34f, float width = 300f)
@@ -65,6 +85,7 @@ public sealed class MenuList
         if (input.IsPressed(UiButtons.Down)) Move(1);
 
         var hovered = -1;
+        var mouseMoved = _mouse.Moved(mouse);   // 키보드 우선 — 마우스가 움직였을 때만 올림으로 포커스
         if (mouse is { } m)
             for (var i = 0; i < _items.Count; i++)
             {
@@ -72,7 +93,7 @@ public sealed class MenuList
                 if (m.X >= r.X0 && m.X < r.X1 && m.Y >= r.Y0 && m.Y < r.Y1 && _items[i].Enabled)
                 {
                     hovered = i;
-                    Focus = i;
+                    if (mouseMoved) Focus = i;
                     break;
                 }
             }
@@ -141,6 +162,20 @@ public static class Ui
         c.Text(text, new Vector2(centerX - s.X / 2, y), size, color, alpha);
     }
 
+    /// <summary>
+    /// 키 모양 버튼 안내(2026-11-15 사용자 결정 "콘솔 게임들처럼 화면에 표시"): 그림자 → 어두운 키 바탕 → 위 밝은 줄 → 금빛 테 → 가운데 글자.
+    /// </summary>
+    public static void Keycap(UiCanvas c, RectF r, string key, float alpha = 1f)
+    {
+        c.Fill(new RectF(r.X0, r.Y0 + 2, r.X1, r.Y1 + 2), Theme.Black, 0.55f * alpha);
+        c.Fill(r, new Rgb(36, 30, 24), 0.95f * alpha);
+        c.Fill(new RectF(r.X0 + 1, r.Y0 + 1, r.X1 - 1, r.Y0 + 2), new Rgb(130, 108, 72), alpha);
+        Outline(c, r, Theme.Gold, alpha);
+        var size = r.Height * 0.7f;
+        var s = c.MeasureText(key, size);
+        c.Text(key, new Vector2(r.Center.X - s.X / 2, r.Center.Y - s.Y / 2), size, Theme.Text, alpha);
+    }
+
     /// <summary>오른쪽 맞춘 글자.</summary>
     public static void Right(UiCanvas c, string text, float rightX, float y, float size, Rgb color, float alpha = 1f)
     {
@@ -170,7 +205,7 @@ public static class Ui
         var fw = sprite.Frame.X > 0 ? sprite.Frame.X : sprite.Sheet.X;
         var fh = sprite.Frame.Y > 0 ? sprite.Frame.Y : sprite.Sheet.Y;
         var src = new RectI(frame * fw, dir * fh, frame * fw + fw, dir * fh + fh);
-        c.Sprite(sprite.Id, src, box, icon.Tint ?? Rgb.White, alpha);
+        c.SpriteCell(sprite.Id, src, box, icon.Tint ?? Rgb.White, alpha);
         if (icon.FrameBorder == "gold") Outline(c, box, Theme.Gold, alpha);
     }
 

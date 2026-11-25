@@ -25,6 +25,18 @@
     { "out": "d1/missiles/portal2",  "cl2": "missiles\\portal2.cl2",  "width": 96 },
     { "out": "d1/missiles/rportal1", "cl2": "missiles\\rportal1.cl2", "width": 96 },
     { "out": "d1/missiles/rportal2", "cl2": "missiles\\rportal2.cl2", "width": 96 },
+    // 새 주문(2026-11-15 스킬 늘리기): 라이트닝 lghning(8, 폭 96 — 라이트닝·체인 라이트닝·노바), 파이어 월 firewal1(솟음 13)·firewal2(타오름 13, 폭 128),
+    // 가디언 guard1(나타남 15)·guard2(서서 쏨 14)·guard3(사라짐 3, 폭 96) — 원본 probe cl2 로 확인
+    { "out": "d1/missiles/lghning",  "cl2": "missiles\\lghning.cl2",  "width": 96 },
+    { "out": "d1/missiles/firewal1", "cl2": "missiles\\firewal1.cl2", "width": 128 },
+    { "out": "d1/missiles/firewal2", "cl2": "missiles\\firewal2.cl2", "width": 128 },
+    { "out": "d1/missiles/guard1",   "cl2": "missiles\\guard1.cl2",   "width": 96 },
+    { "out": "d1/missiles/guard2",   "cl2": "missiles\\guard2.cl2",   "width": 96 },
+    { "out": "d1/missiles/guard3",   "cl2": "missiles\\guard3.cl2",   "width": 96 },
+    // 디아1 주문 1묶음(2026-11-17): 인페르노 inferno(20, 폭 96), 블러드 스타 flare(16, 128)·터짐 flareexp(7, 128) — 원본 probe cl2 로 확인
+    { "out": "d1/missiles/inferno",  "cl2": "missiles\\inferno.cl2",  "width": 96 },
+    { "out": "d1/missiles/flare",    "cl2": "missiles\\flare.cl2",    "width": 128 },
+    { "out": "d1/missiles/flareexp", "cl2": "missiles\\flareexp.cl2", "width": 128 },
 
     // 바닥 아이템(기획 11.1·11.4 V8): 떨어짐 애니 전부(마지막 프레임 = 바닥에 놓임). 책 13·금화 10·물약 16프레임, 칸 96×160.
     // 물약 색은 이름 끝 글자: fbttlebr 붉은(체력 물약), fbttlebb 파란(마력 폭주). 나머지 fbttle·bl·by·db·dy·or·wh 는 쓰지 않음
@@ -32,6 +44,9 @@
     { "out": "d1/items/goldflip", "cl2": "items\\goldflip.cel", "width": 96, "shadow_alpha": 0.5 },
     { "out": "d1/items/fbttlebr", "cl2": "items\\fbttlebr.cel", "width": 96, "shadow_alpha": 0.5 },
     { "out": "d1/items/fbttlebb", "cl2": "items\\fbttlebb.cel", "width": 96, "shadow_alpha": 0.5 },
+    // 2026-11-15 마나·회복 물약: 파란 병(fbttlebb)은 마나 물약, 노란 병 fbttleby = 회복 물약, 주황 병 fbttleor = 마력 폭주 — probe cel --sheet 로 색 확인
+    { "out": "d1/items/fbttleby", "cl2": "items\\fbttleby.cel", "width": 96, "shadow_alpha": 0.5 },
+    { "out": "d1/items/fbttleor", "cl2": "items\\fbttleor.cel", "width": 96, "shadow_alpha": 0.5 },
     // 경험치 보석(기획 v0.9.3 11.1·열린 질문 55, 설계서 6.9 "보석 그림"): 마법의 돌 rock 20프레임, 칸 96×96(다른 바닥 아이템의 160 과 다름), 색인 0·135~254.
     // 회색 돌이라 곱하기 색(tint)이 그대로 먹는다 — 회색조 변종을 두지 않음. 쓰는 것은 마지막 프레임 20 하나.
     // 출처: 원본 확인(probe files·probe cel --sheet — 머리 20/20, 1~127 픽셀 0개)
@@ -43,6 +58,10 @@
     { "out": "d1/objects/chest3", "cl2": "objects\\chest3.cel", "width": 96, "shadow_alpha": 0.5 },
     { "out": "d1/objects/book1",  "cl2": "objects\\book1.cel",  "width": 96, "shadow_alpha": 0.5 },
     { "out": "d1/objects/book2",  "cl2": "objects\\book2.cel",  "width": 96, "shadow_alpha": 0.5 },
+    // 방 등불(2026-11-21 빛과 어둠 — 사용자 "등불에 어울리는 에셋 없나"): 받침 = 큰 촛대 candlabr(1프레임 96×96, 불 없음), 켜진 불 = 대성당 화로 불꽃 l1braz(26프레임 64×160 — 불꽃만, 받침은 타일).
+    // 원작 그림이라 임시(원작 자원을 걷어낼 목표) — 데이터(sprites/objects.json obj_lamp_*)만 바꾸면 다른 그림으로. 출처: 원본 확인(probe files·probe cel --sheet)
+    { "out": "d1/objects/candlabr", "cl2": "objects\\candlabr.cel", "width": 96, "shadow_alpha": 0.5 },
+    { "out": "d1/objects/l1braz",   "cl2": "objects\\l1braz.cel",   "width": 64 },
 
     // 상인(기획 11.7 V5·V11): 서기 반복 한 방향, 96×96 — 그리스월드 smithn 16, 아드리아 witch 19, 페핀 healer 20프레임
     { "out": "d1/towners/smithn", "cl2": "towners\\smith\\smithn.cel",    "width": 96, "shadow_alpha": 0.5 },
@@ -75,6 +94,9 @@
     { "out": "d1/inv/composite_staff", "cl2": "data\\inv\\objcurs.cel", "width": 56, "frames": [178, 178] },
     { "out": "d1/inv/war_staff",       "cl2": "data\\inv\\objcurs.cel", "width": 56, "frames": [136, 136] },
     { "out": "d1/inv/ring",            "cl2": "data\\inv\\objcurs.cel", "width": 28, "frames": [24, 24] },
-    { "out": "d1/inv/potion_healing",  "cl2": "data\\inv\\objcurs.cel", "width": 28, "frames": [44, 44] }
+    { "out": "d1/inv/potion_healing",  "cl2": "data\\inv\\objcurs.cel", "width": 28, "frames": [44, 44] },
+    // 2026-11-15: 마나 물약 51(파란 병)·회복 물약 28(붉은·파란 줄무늬 병) — probe cel --sheet 로 눈 확인
+    { "out": "d1/inv/potion_mana",     "cl2": "data\\inv\\objcurs.cel", "width": 28, "frames": [51, 51] },
+    { "out": "d1/inv/potion_rejuv",    "cl2": "data\\inv\\objcurs.cel", "width": 28, "frames": [28, 28] }
   ]
 }

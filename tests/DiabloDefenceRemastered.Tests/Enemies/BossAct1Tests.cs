@@ -24,6 +24,9 @@ public sealed class BossAct1Tests
 
     private static RecordingSpawner Rec(TestWorld t) => (RecordingSpawner)t.World.Spawner;
 
+    /// <summary>보스 본체 피해 = 정의 값 × 액트 <c>scaling.boss_damage</c>(2026-11-24).</summary>
+    private static int Boss(TestWorld t, int damage) => (int)MathF.Round(damage * (t.World.Stage?.Scaling?.BossDamage ?? 1f));
+
     private static int Summoned(TestWorld t, Enemy by) => t.World.Enemies.Items.ToArray().Count(e => e.IsAlive && e.Summoner == by.Id);
 
     /// <summary>발사 방향 둘 사이 가장 큰 각(도) — ±180° 경계와 무관.</summary>
@@ -46,10 +49,10 @@ public sealed class BossAct1Tests
         Assert.Equal(2, k.Phases.Count);
         Assert.Equal((0.7f, 1.5f, 70f, true), (k.Phases[0].HpBelow, k.Phases[0].Invulnerable, k.Phases[0].Speed!.Value, k.Phases[0].ClearProjectiles));
         Assert.Equal((0.4f, 1.5f, 75f, true), (k.Phases[1].HpBelow, k.Phases[1].Invulnerable, k.Phases[1].Speed!.Value, k.Phases[1].ClearProjectiles));
-        // 순서(기획 9.5): P1 다섯 칸, P2 다섯 칸, P3 여덟 칸
-        Assert.Equal(["fan5", "ring16a", "fan5", "ring16b", "dash1"], k.Sequence!.Steps.Select(s => s.Pattern));
+        // 순서(기획 9.5): P1 여섯 칸, P2 다섯 칸, P3 아홉 칸 — 2026-11-18 페이즈마다 쫄병 부르기(P1 raise3·P3 raise_p3 더함)
+        Assert.Equal(["raise3", "fan5", "ring16a", "fan5", "ring16b", "dash1"], k.Sequence!.Steps.Select(s => s.Pattern));
         Assert.Equal(["spiral2", "burst7", "dash3", "raise4", "mix"], k.Phases[0].Sequence!.Steps.Select(s => s.Pattern));
-        Assert.Equal(["blink", "appear20", "ring_spiral", "blink", "appear20", "wall", "dash3", "mix"], k.Phases[1].Sequence!.Steps.Select(s => s.Pattern));
+        Assert.Equal(["raise_p3", "blink", "appear20", "ring_spiral", "blink", "appear20", "wall", "dash3", "mix"], k.Phases[1].Sequence!.Steps.Select(s => s.Pattern));
         // 옛 파이어볼 부채·15초 해골 소환은 없음, 내려치기는 세 페이즈 모두
         Assert.All(new[] { k.Patterns, k.Phases[0].Patterns, k.Phases[1].Patterns }, list =>
         {
@@ -97,7 +100,7 @@ public sealed class BossAct1Tests
         for (var i = 0; i < 300 && rec.Projectiles.Count == 0; i++) t.Step();
         var fan = rec.Projectiles.ToList();
         Assert.Equal(5, fan.Count);
-        Assert.All(fan, p => Assert.Equal(("pj_sk_orb", 14, 150f, false), (p.Def.Id, p.Damage, p.Speed, p.SightGated)));   // 보스 패턴은 시야 조건 없음
+        Assert.All(fan, p => Assert.Equal(("pj_sk_orb", Boss(t, 14), 150f, false), (p.Def.Id, p.Damage, p.Speed, p.SightGated)));   // 보스 패턴은 시야 조건 없음
         Assert.InRange(Spread(fan), 59f, 61f);                                  // 5발 60°
         Assert.Equal(6f, fan[0].Def.HeroHitRadius);
         var line = Assert.Single(rec.Telegraphs);
@@ -127,7 +130,7 @@ public sealed class BossAct1Tests
         t.Step(2);
         var pool = Assert.Single(Rec(t).Hazards);
         Assert.Equal(("fx_poison_pool", 80f, 4f, 0.5f), (pool.Effect!.Effect.Id, pool.Radius, pool.Duration, pool.TickInterval));
-        Assert.Equal(6, pool.TickDamage);                                       // 중간 보스 본체는 시간 배율 없음
+        Assert.Equal(Boss(t, 6), pool.TickDamage);                              // 중간 보스 본체는 시간 배율 없음 — 액트 boss_damage 만
         t.Step(8 * 60);
         Assert.Equal(2, Rec(t).Hazards.Count);                                  // 8s 마다
 
@@ -169,11 +172,11 @@ public sealed class BossAct1Tests
         }
         Assert.Equal(5, volleys.Count);
         Assert.All(volleys, v => Assert.InRange(Spread(v), 23.5f, 24.5f));
-        Assert.All(volleys, v => Assert.All(v, p => Assert.Equal((9, 240f, true), (p.Damage, p.Speed, p.SightGated))));
+        Assert.All(volleys, v => Assert.All(v, p => Assert.Equal((Boss(t, 9), 240f, true), (p.Damage, p.Speed, p.SightGated))));
         Assert.NotNull(fan);
         Assert.All(fan!, p => Assert.True(p.SightGated));
         Assert.InRange(Spread(fan!), 59f, 61f);
-        Assert.Equal(10, fan![0].Damage);
+        Assert.Equal(Boss(t, 10), fan![0].Damage);
         Assert.Equal(6f, fan[0].Def.HeroHitRadius);                             // 블랙애시 전용 불화살(판정 6, 열린 질문 57)
 
         // 패턴 정의가 겨누는 둘(불비·불화살 부채)에 clear_sight 를 단다 — 시야 조건 자체는 PatternAbility(SightWallTests·EnemyRulesTests 가 본다)

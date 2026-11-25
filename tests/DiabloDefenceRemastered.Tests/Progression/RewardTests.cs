@@ -18,6 +18,23 @@ public class RewardTests
         t.Step();
     }
 
+    /// <summary>
+    /// 2026-11-15: 레벨업이 능력치 카드라 무기는 마법서에서만 — 무기가 하나뿐이면 마법서 창에 새 무기 카드가 늘 하나 이상(씨앗 여럿).
+    /// </summary>
+    [Fact]
+    public void Tome_OneWeapon_AlwaysOffersNewWeapon()
+    {
+        for (ulong seed = 1; seed <= 20; seed++)
+        {
+            var t = Fresh(seed: seed);
+            var w = t.World;
+            CombatKit.SetWeapon(w, 0, CombatKit.Mm, 1);
+            Pick(t, R(w, TestDefs.RewardTomeId));
+            var offer = w.Progression!.RewardOffer();
+            Assert.Contains(offer.Cards, c => c.Kind == CardKind.NewWeapon);
+        }
+    }
+
     private static TestWorld Fresh(GameDefs? defs = null, ulong seed = 1)
     {
         var t = CombatKit.World(defs, seed);
@@ -71,8 +88,11 @@ public class RewardTests
         var t = Fresh();
         var w = t.World;
         w.Hero.WeaponSlotsOpen = 2;
-        CombatKit.SetWeapon(w, 0, CombatKit.Mm, 8);
-        CombatKit.SetWeapon(w, 1, CombatKit.Fb, 8);
+        w.Hero.PassiveSlotsOpen = 0;                                // 2026-11-15: 꽉 찬 줄도 새 카드가 나와(교체) — 줄 칸이 0 이어야 새 카드 0장
+        // 2026-11-18 자동 칸은 늘 1칸이라 새 자동 무기 카드가 늘 나온다 — 고를 수 있는 시험 무기를 모두 만렙으로 가져 새 카드·강화 0장
+        var k = 0;
+        foreach (var d in w.Defs.Weapons.All)
+            if (Core.Sim.Progression.Build.Selectable(w, d) && k < WeaponSlots.SlotCount) CombatKit.SetWeapon(w, k++, d.Id, d.MaxLevel);
         Assert.False(w.Progression!.RewardAvailable(R(w, TestDefs.RewardTomeId)));
         var max = w.Hero.MaxHp;
         Pick(t, R(w, TestDefs.RewardTomeId));
@@ -99,7 +119,7 @@ public class RewardTests
         var max = w.Hero.MaxHp;
         Pick(t, R(w, TestDefs.RewardChestId));
         Assert.Equal(max + 5, w.Hero.MaxHp);                        // 올릴 무기 없음 → 단련
-        Assert.Equal(2, w.Hero.Potions);
+        Assert.Equal((1, 1), (w.Hero.Potions, w.Hero.ManaPotions));   // 2026-11-15: 물약은 적게 가진 쪽 — 마나
     }
 
     /// <summary>v0.9.1(6.19 "물약 칸"): 물약 칸이 가득이면 상자의 물약은 빠진다 — 마시지 않는다(v0.8 은 넘치면 그 자리에서 마심). 회복 문·상인은 거르기가 <c>RewardDraw</c> 라 늘 참.</summary>
@@ -110,9 +130,10 @@ public class RewardTests
         var w = t.World;
         CombatKit.SetWeapon(w, 0, CombatKit.Mm, 3);                 // 올릴 무기가 있게(없으면 단련이 체력 +5)
         w.Hero.Potions = 2;
+        w.Hero.ManaPotions = 2;                                     // 2026-11-15: 마나 칸도 가득이어야 빠짐
         w.Hero.Hp = 60f;
         Pick(t, R(w, TestDefs.RewardChestId));
-        Assert.Equal(2, w.Hero.Potions);
+        Assert.Equal((2, 2), (w.Hero.Potions, w.Hero.ManaPotions));   // 둘 다 가득 → 빠짐
         Assert.Equal(60f, w.Hero.Hp);
         Assert.True(w.Progression!.RewardAvailable(R(w, TestDefs.RewardPotionId)));
         Assert.True(w.Progression.RewardAvailable(R(w, TestDefs.RewardSmithId)));
@@ -288,31 +309,44 @@ public class RewardTests
         var b = CombatKit.Extra("t_w5");
         var t = CombatKit.World(CombatKit.Defs(extraWeapons: [a, b]));
         var w = t.World;
-        w.Hero.WeaponSlotsOpen = 5;
-        new Core.Sim.Heroes.HeroRunSetup().Apply(w, new RunOptions
-        {
-            Weapons = [new(CombatKit.Mm, 1), new(CombatKit.Fb, 1), new(CombatKit.Orbit, 1), new("t_w4", 1), new("t_w5", 1)],
-        });
+        // 시험 무기는 자동 무기 — 2026-11-18 자동 칸 1(--weapons 로는 하나만)이라 그릇에 직접 넣어 다섯째 그릇의 피해 집계만 본다
+        string[] ids = [CombatKit.Mm, CombatKit.Fb, CombatKit.Orbit, "t_w4", "t_w5"];
+        for (var i = 0; i < ids.Length; i++) CombatKit.SetWeapon(w, i, ids[i], 1);
         for (var i = 0; i < 5; i++) Assert.False(w.Hero.Weapons[i].IsEmpty);
         Assert.True(w.Hero.Weapons[5].IsEmpty);
         var e = t.AddEnemy(t.Hero.Pos + new Vector2(150, 0), CombatKit.Skeleton);
         e.Hp = e.MaxHp = 10000f;
         t.Step(120);
         Assert.True(w.RunStats.DamageByWeapon[4] > 0f);
-        Assert.Throws<ArgumentException>(() => new Core.Sim.Heroes.HeroRunSetup().Apply(w, new RunOptions
-        {
-            Weapons = [new(CombatKit.Mm, 1), new(CombatKit.Fb, 1), new(CombatKit.Orbit, 1), new("t_w4", 1), new("t_w5", 1), new(CombatKit.Mm, 2)],
-        }));
     }
 
+    /// <summary>
+    /// 2026-11-15 사용자 결정 "꽉 차면 교체": 줄이 꽉 차도 새 무기 카드가 나오고, 고르면 그 줄의 칸 하나를 버리고 받는다 —
+    /// 교체 칸을 주면 그 칸, 안 주면 그 줄에서 레벨이 가장 낮은 칸. 줄 칸이 0 이면 새 카드가 없다.
+    /// </summary>
     [Fact]
-    public void LevelUp_NewWeaponOnlyInOpenSlots()
+    public void RowFull_NewWeaponStillOffered_ChoosingReplaces()
     {
         var t = CombatKit.World();
         var w = t.World;
-        w.Hero.WeaponSlotsOpen = 1;                                 // 시작 무기 하나로 꽉 참
-        ((ProgressionService)w.Progression!).AddXp(5);
-        Assert.DoesNotContain(w.Progression.Offer().Cards, c => c.Kind == CardKind.NewWeapon);
+        // 시작 무기(자동) 하나로 자동 칸(2026-11-18 — 1칸)이 꽉 참
+        var p = (ProgressionService)w.Progression!;
+        p.AddXp(5);
+        var offer = p.Offer();
+        var i = offer.Cards.ToList().FindIndex(c => c.Kind == CardKind.NewWeapon);
+        Assert.True(i >= 0);
+        var card = offer.Cards[i];
+        var options = p.ReplaceOptions(card);
+        var only = Assert.Single(options);
+        Assert.Equal(new ReplaceTarget(false, 0), only.Target);
+        Assert.Equal(CombatKit.Mm, w.Hero.Weapons[0].Def!.Id);
+        p.Choose(i);
+        Assert.Equal(card.Id, w.Hero.Weapons[0].Def!.Id);           // 버린 자리에 들어감
+        Assert.Equal(-1, Core.Sim.Progression.Build.WeaponSlotOf(w.Hero, CombatKit.Mm));
+
+        w.Hero.PassiveSlotsOpen = 0;                                // 패시브 줄 칸 0 → 새 패시브 카드 없음(자동 칸은 늘 1칸이라 새 자동 무기는 나옴)
+        p.AddXp(50);
+        Assert.DoesNotContain(p.Offer().Cards, c => c.Kind is CardKind.NewPassive);
     }
 
     // ── RoomCleared ──────────────────────────────────────────────
@@ -344,7 +378,7 @@ public class RewardTests
         var t = CombatKit.World();
         var w = t.World;
         w.Hero.Hp = 10f;
-        w.Events.Current.RoomCleared.Add(new RoomCleared(RoomKind.Boss, false));
+        w.Events.Current.RoomCleared.Add(new RoomCleared(RoomKind.Boss));
         t.Step();
         Assert.Equal(w.Hero.MaxHp, w.Hero.Hp);
     }

@@ -13,6 +13,9 @@
     { "out": "d1/monsters/skelbow", "cl2": "monsters\\skelbow\\sklbw{a}.cl2", "width": 128,
       "actions": { "idle": "n", "walk": "w", "attack": "a", "die": "d", "special": "s" },
       "variants": { "": null, "white": "monsters\\skelbow\\white.trn", "bashtb": "monsters\\monsters\\bashtb.trn" } },
+    // 골렘(2026-11-18 네크로맨서 소환 — 원작 마법사 골렘 그림): 걷기 golemw 16·공격 golema 12(8방향, 폭 96). golemn(서기) 없음, golems 는 그룹이 아니라 뺌 — probe cl2 로 확인
+    { "out": "d1/monsters/golem", "cl2": "monsters\\golem\\golem{a}.cl2", "width": 96,
+      "actions": { "walk": "w", "attack": "a" } },
     { "out": "d1/monsters/zombie", "cl2": "monsters\\zombie\\zombie{a}.cl2", "width": 128,
       "actions": { "idle": "n", "walk": "w", "attack": "a", "die": "d", "special": "s" },
       "variants": { "": null, "bluered": "monsters\\zombie\\bluered.trn", "eth": "monsters\\monsters\\eth.trn" } },

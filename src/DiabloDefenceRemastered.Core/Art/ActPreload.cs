@@ -8,7 +8,7 @@ public readonly record struct SpriteUse(SpriteDef Sprite, string Variant);
 /// <summary>
 /// 액트 시작 때 미리 읽을 것 (설계서 7.5 "그림 메모리", 소유 WP5). 게임 <c>ArtServices</c> 가 이 목록만 읽고 방 이동 때는 읽지 않는다(0.5s 어두워짐 안에 디스크 읽기가 끼지 않게).
 /// <list type="bullet">
-/// <item>그림 묶음: 그 액트에서 나올 수 있는 적(<c>StageReach.Enemies</c> — 구간 가중치·이벤트·소환·분열·호위)의 (묶음 × 변종)과 주인공 직업 묶음·겉모습 묶음 전부, 상인 묶음 전부(원색, v0.9.1).</item>
+/// <item>그림 묶음: 그 액트에서 나올 수 있는 적(<c>StageReach.Enemies</c> — 구간 가중치·이벤트·소환·분열·호위)의 (묶음 × 변종)과 주인공 직업 묶음·겉모습 묶음(겉모습 키를 주면 그 벌·대신 벌만 — 2026-11-23), 상인 묶음 전부(원색, v0.9.1).</item>
 /// <item>묶음에 들지 않은 그림(무기·이펙트·투사체·획득물·아이콘·보상 물체)은 모두 원색으로.</item>
 /// <item>맵: 그 액트 방 맵 풀의 모든 맵(일반·정예·보스) + <c>mirror: true</c> 인 맵의 거울판(<c>&lt;art&gt;@m</c>, v0.8.1).</item>
 /// </list>
@@ -16,7 +16,8 @@ public readonly record struct SpriteUse(SpriteDef Sprite, string Variant);
 /// </summary>
 public static class ActPreload
 {
-    public static IReadOnlyList<SpriteUse> Sprites(GameDefs defs, StageDef? stage, HeroClassDef? hero)
+    /// <param name="lookKey">주인공 겉모습 키(2026-11-23) — 주면 그 벌과 대신 쓸 벌(<c>look</c>)만, null 이면 아홉 벌 모두. 나머지는 게임이 장비가 바뀔 때 읽는다.</param>
+    public static IReadOnlyList<SpriteUse> Sprites(GameDefs defs, StageDef? stage, HeroClassDef? hero, string? lookKey = null)
     {
         var inSets = new HashSet<string>(StringComparer.Ordinal);
         foreach (var set in defs.SpriteSets.All)
@@ -41,8 +42,10 @@ public static class ActPreload
             if (hero is not null)
             {
                 AddSet(hero.Sprites.Def, "");
-                // 겉모습 아홉 벌(v0.9.1 V10, 6.19) — 상인에게 산 장비로 방 안에서 바뀌므로 모두 미리 읽는다(방 이동 때 읽지 않는 규칙)
-                foreach (var look in hero.Looks.Values) AddSet(look.Def, "");
+                // 겉모습 아홉 벌(v0.9.1 V10, 6.19) — 상인에게 산 장비로 방 안에서 바뀐다. 키를 주면(2026-11-23 — 4배 그림이면 벌마다 약 170MB) 지금 벌과 대신 쓸 벌만
+                foreach (var (key, look) in hero.Looks)
+                    if (lookKey is null || key == lookKey || key == hero.Look)
+                        if (look.IsBound) AddSet(look.Def, "");
             }
             foreach (var enemy in StageReach.Enemies(stage, defs)) AddSet(enemy.Sprites.Def, enemy.Variant);
             // 상인 묶음(v0.9 — 방 안 상인·문 위 아이콘·상인 창 머리). 어느 액트에서 나올지는 문 뽑기가 정하므로 모두(셋)
@@ -52,6 +55,24 @@ public static class ActPreload
         foreach (var sprite in defs.Sprites.All)
             if (!inSets.Contains(sprite.Id)) Add(sprite, "");
         return uses;
+    }
+
+    /// <summary>판 밖 화면에서 쓰는 그림 폴더가 아닌 것(투사체·이펙트·겹침·몬스터) — <see cref="MenuSprites"/> 가 뺀다.</summary>
+    private static readonly string[] PlayOnlyFolders = ["d1/missiles/", "d2/missiles/", "d2/overlays/", "d1/monsters/"];
+
+    /// <summary>
+    /// 판 밖(타이틀·직업 고르기·마을·결과) 미리 읽기(2026-11-23 — 시작 로딩을 줄임): 묶음에 들지 않은 그림 중 투사체·이펙트·겹침을 뺀 것(타이틀·로고·아이콘·아이템·UI).
+    /// 예전에는 시작 때 모든 묶음의 모든 변종(4배 그림이면 약 4.4GB)을 읽었다. 판을 열면 <see cref="Sprites"/> 가 그 액트 목록으로 바꾼다.
+    /// </summary>
+    public static IReadOnlyList<SpriteUse> MenuSprites(GameDefs defs)
+    {
+        var inSets = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var set in defs.SpriteSets.All)
+            foreach (var clip in Clips(set)) inSets.Add(clip.Id);
+        return defs.Sprites.All
+            .Where(s => !inSets.Contains(s.Id) && !PlayOnlyFolders.Any(f => s.File.StartsWith(f, StringComparison.Ordinal)))
+            .Select(s => new SpriteUse(s, ""))
+            .ToList();
     }
 
     /// <summary>액트 방 맵 풀(+ 거울판). 액트가 없으면 빈 목록.</summary>
@@ -76,6 +97,9 @@ public static class ActPreload
         use.Sprite.Source == SpriteSource.Atlas
             ? [SpriteMeta.MetaFile(use.Sprite.File), SpriteMeta.PageFile(use.Sprite.File, 0, use.Variant)]
             : [use.Sprite.File];
+
+    /// <summary>묶음의 클립 그림들(게임이 묶음 하나를 나중에 읽을 때).</summary>
+    public static IEnumerable<SpriteDef> SetSprites(SpriteSetDef set) => Clips(set).Distinct();
 
     private static IEnumerable<SpriteDef> Clips(SpriteSetDef set)
     {

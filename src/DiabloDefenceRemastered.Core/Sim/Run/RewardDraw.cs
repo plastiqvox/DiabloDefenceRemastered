@@ -5,7 +5,7 @@ namespace DiabloDefenceRemastered.Core.Sim.Run;
 /// 나머지는 <see cref="RunState"/>(방 없는 월드·판 없는 시험은 기본값).
 /// </summary>
 public readonly record struct RewardDrawState(float HpRatio, int Potions, IReadOnlyList<string> MerchantsMet, int MerchantRoomsThisAct,
-                                              bool MerchantShownThisAct, bool LastRoomWasMerchant)
+                                              bool MerchantShownThisAct, bool LastRoomWasMerchant, bool FirstRun = false)
 {
     public bool HpKnown => HpRatio >= 0f;
 
@@ -16,7 +16,7 @@ public readonly record struct RewardDrawState(float HpRatio, int Potions, IReadO
         var ratio = hero.MaxHp > 0f ? hero.Hp / hero.MaxHp : -1f;
         var run = world.Run;
         return new RewardDrawState(ratio, hero.Potions, run?.MerchantsMet ?? [], run?.MerchantRoomsThisAct ?? 0,
-                                   run?.MerchantShownThisAct ?? false, run?.LastRoomWasMerchant ?? false);
+                                   run?.MerchantShownThisAct ?? false, run?.LastRoomWasMerchant ?? false, world.Options.FirstRun);
     }
 }
 
@@ -30,7 +30,8 @@ public readonly record struct RewardDrawState(float HpRatio, int Potions, IReadO
 /// <item><b>보장</b>: 체력 &lt; <c>heal_guarantee_below</c> 면 첫 출구 문(거울판이면 짝 — <c>ExitGates[0]</c>)이 회복 문. 상인 보장(이 액트에 상인 문이 안 보였고 다음 방 번호 = <c>merchant_guarantee_room[액트]</c>, 상인 조건 통과)이면
 /// 둘째 문이 상인(누구인지는 거른 상인 중 균등 — 계획의 마지막 난수). 겹치면 회복이 첫 문·상인이 둘째 문.</item>
 /// <item><b>거르기</b>로 나머지 문을 줄 순서대로 채운다: <c>IProgression.RewardAvailable</c>, 회복 문 = 체력 ≥ <c>heal_skip_at_least</c> 면 빠짐,
-/// 상인 = 다음 방이 일반 방 ∧ (액트 1 이면 다음 방 번호 ≥ <c>merchant_first_room</c>) ∧ 바로 앞 방(이 방)이 상인 방 아님 ∧ 이 액트 상인 방 &lt; <c>merchant_per_act</c> ∧ 이 문 단계에 상인 문이 아직 없음.
+/// 상인 = 다음 방이 일반 방 ∧ (액트 1 이면 다음 방 번호 ≥ <c>merchant_first_room</c>) ∧ 바로 앞 방(이 방)이 상인 방 아님 ∧ 이 액트 상인 방 &lt; <c>merchant_per_act</c> ∧ 이 문 단계에 상인 문이 아직 없음,
+/// 성소(2026-11-18) = 액트 1 이면 다음 방 번호 ≥ <c>shrine_first_room</c>.
 /// 같은 ID 는 두 문에 두지 않고, 모자라면 <c>fallback_reward</c>(같은 종류가 두 문에 올 수 있음).</item>
 /// </list>
 /// 체력 조건은 최대 체력이 0 인 월드(성장 모듈이 없는 시험)에서는 보지 않는다.
@@ -47,6 +48,14 @@ public static class RewardDraw
         ArgumentNullException.ThrowIfNull(available);
         var rr = rules.Rewards;
         var st = state;
+
+        // 보스방 보상 고정(2026-11-15 "보스방은 포탈 하나로만, 보상은 고정") — 뽑지 않음
+        if (next.Def.Kind == RoomKind.Boss && act.Rewards.BossRoom is { } boss)
+        {
+            var fixedRewards = new RewardDef[gates];
+            Array.Fill(fixedRewards, boss.Def);
+            return fixedRewards;
+        }
 
         // ① 가중 바꿈 → 줄 순서
         var entries = new List<WeightEntry<RewardDef>>();
@@ -74,8 +83,10 @@ public static class RewardDraw
         var guaranteeDraw = draws is not null && draws.Count > entries.Count ? draws[entries.Count] : 0f;
 
         // ② 거르기 조건
+        // 첫 판(2026-11-22 — gdd 49.2)이면 상인 첫 방을 늦춘다(개념이 하나씩)
+        var merchantFirst = st.FirstRun ? Math.Max(rr.MerchantFirstRoom, rr.FirstRunMerchantFirstRoom) : rr.MerchantFirstRoom;
         var merchantOpen = next.Kind == RoomKind.Normal
-                           && !(plan.Act == 1 && next.Number < rr.MerchantFirstRoom)
+                           && !(plan.Act == 1 && next.Number < merchantFirst)
                            && !st.LastRoomWasMerchant
                            && st.MerchantRoomsThisAct < rr.MerchantPerAct;
         bool Ok(RewardDef r)
@@ -85,6 +96,7 @@ public static class RewardDraw
             {
                 RewardKind.HealNextRoom => !(st.HpKnown && st.HpRatio >= rr.HealSkipAtLeast),
                 RewardKind.Merchant => merchantOpen,
+                RewardKind.Shrine => !(plan.Act == 1 && next.Number < rr.ShrineFirstRoom),   // 2026-11-18 성소는 3번 방으로 가는 문부터
                 _ => true,
             };
         }

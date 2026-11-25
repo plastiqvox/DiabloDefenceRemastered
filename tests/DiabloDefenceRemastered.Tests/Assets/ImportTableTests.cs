@@ -335,7 +335,7 @@ public class ImportTableTests
         Assert.Contains("d1/maps/test_map/arena.json", all);
         Assert.Contains("d1/maps/test_map/columns.png", all);
         Assert.Contains("d1/maps/test_map/columns.json", all);
-        Assert.Contains("d1/maps/test_map/minimap.png", all);
+        Assert.DoesNotContain("d1/maps/test_map/minimap.png", all);   // 2026-11-19 굽지 않음
         Assert.Contains("d1/maps/test_map/floor_0_0.png", all);
         Assert.Contains("d1/monsters/zombie@eth.png", all);
 

@@ -60,6 +60,9 @@ public sealed record HeroCarry
     /// <summary>물약 칸의 체력 물약 수(v0.9.1 V9 — v0.8 의 <c>Belt</c> 를 바꿈, <c>Hero.Potions</c>). 마시는 중인 회복은 짐에 넣지 않는다 —
     /// 방 사이에는 WP3 이 시간 효과(<see cref="Effects"/>)로 넘기고, 계단 문을 나가는 틱에는 <c>RunSession</c> 이 바로 채운다(6.19 "계단 저장").</summary>
     public int Potions { get; init; }
+    /// <summary>마나 물약·회복 물약 수(2026-11-15 — <c>Hero.ManaPotions</c>·<c>RejuvPotions</c>). 마나는 방마다 가득이라 마시는 중인 마나 회복은 넘기지 않는다.</summary>
+    public int ManaPotions { get; init; }
+    public int RejuvPotions { get; init; }
     /// <summary>물약 주머니 단계(v0.9.1 V11 — <c>Hero.PotionSlotsLevel</c>).</summary>
     public int PotionSlotsLevel { get; init; }
     /// <summary>빠른 물약 단계(v0.9.1 V11 — <c>Hero.PotionSpeedLevel</c>).</summary>
@@ -111,7 +114,7 @@ public interface IHeroCarry
 /// <param name="Potions">v0.9.1: 들어올 때 물약 칸의 물약 수(로그 <c>potions</c>).</param>
 /// <param name="Drunk">v0.9.1: 이 방에서 마신 물약 수(로그 <c>drunk</c> — <c>RunStats.PotionsDrunk</c> 의 방 차이).</param>
 public readonly record struct RoomRecord(int Act, int Number, string MapId, string GateIn, string? RewardId, string? Door,
-                                         int ClearTick, int CleanupTicks, bool Collapsed, int Ticks, int Level,
+                                         int ClearTick, int CleanupTicks, int Ticks, int Level,
                                          bool Mirrored = false, int BossClockTicks = -1, int PicksLeft = -1,
                                          float HpIn = -1f, int GoldSpent = 0, string? Shop = null, int Potions = 0, int Drunk = 0);
 
@@ -154,6 +157,8 @@ public sealed class RunState
     public HeroCarry? Carry { get; internal set; }
     /// <summary>앞 방에서 고른 문의 보상(다음 일반 방의 <c>RoomState.Reward</c>).</summary>
     public RewardDef? NextReward { get; internal set; }
+    /// <summary>앞 방에서 고른 문 위의 카드 미리 보기(2026-11-18 — 다음 방의 <c>RoomState.Preview</c>). 계단 저장에는 넣지 않는다(계단 문은 보상이 없음).</summary>
+    public CardPreview? NextPreview { get; internal set; }
 
     // ── v0.9 문 보상 뽑기·상인(6.19 — 쓰기 RunSession, 읽기 RoomFlow 문 열기 RewardDraw) ──
 

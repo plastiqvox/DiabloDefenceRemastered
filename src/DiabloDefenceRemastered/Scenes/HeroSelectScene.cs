@@ -15,6 +15,7 @@ public sealed class HeroSelectScene(GameFlow flow) : IScene
 
     private SceneStack? _stack;
     private int _focus;
+    private MouseMotion _mouse;
 
     public bool PausesBelow => false;
     public bool DrawsBelow => false;
@@ -46,11 +47,13 @@ public sealed class HeroSelectScene(GameFlow flow) : IScene
         if (input.IsPressed(UiButtons.Left) || input.IsPressed(UiButtons.Up)) _focus = (_focus + n - 1) % n;
         if (input.IsPressed(UiButtons.Right) || input.IsPressed(UiButtons.Down)) _focus = (_focus + 1) % n;
         var hovered = -1;
-        if (flow.MouseVirtual(input) is { } m)
+        var mouse = flow.MouseVirtual(input);
+        var mouseMoved = _mouse.Moved(mouse);   // 키보드 우선(2026-11-16) — 마우스가 움직였을 때만 올림으로 포커스
+        if (mouse is { } m)
             for (var i = 0; i < n; i++)
             {
                 var r = CardRect(i, n);
-                if (m.X >= r.X0 && m.X < r.X1 && m.Y >= r.Y0 && m.Y < r.Y1) { hovered = i; _focus = i; }
+                if (m.X >= r.X0 && m.X < r.X1 && m.Y >= r.Y0 && m.Y < r.Y1) { hovered = i; if (mouseMoved) _focus = i; }
             }
         if (_focus != before) flow.App.Audio?.PlayUi("menu_move");
         if (input.IsPressed(UiButtons.Choice1) && n >= 1) Choose(0);

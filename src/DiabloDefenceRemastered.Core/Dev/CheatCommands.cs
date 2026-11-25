@@ -28,7 +28,7 @@ public static class CheatCommands
         switch (parts[0])
         {
             case "help":
-                return new CheatResult("clear · next · room N · boss · rooms · god · help");
+                return new CheatResult("clear · next · room N · boss · rooms · god · shards N · help");
             case "clear":
                 return new CheatResult(RoomFlow.CheatClear(world) ? "방 클리어" : "지금은 클리어할 수 없다(이미 보상·포탈 단계이거나 판 끝)");
             case "next":

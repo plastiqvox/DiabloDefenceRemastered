@@ -10,6 +10,10 @@ public sealed record RulesDef
     public HeroRulesDef? Hero { get; init; }
     public IReadOnlyList<XpCurveSegment> XpCurve { get; init; } = [];
     public LevelUpRulesDef? LevelUp { get; init; }
+    /// <summary>영구 성장(2026-11-15 — <c>rules/meta.json</c>). 없으면 영구 성장 없음.</summary>
+    public MetaRulesDef? Meta { get; init; }
+    /// <summary>방 등불 — 무작위 버프 영역(2026-11-21 — <c>rules/lantern.json</c>, <c>Lantern</c>). 없으면 등불 없음.</summary>
+    public LanternRulesDef? Lantern { get; init; }
     public LevelUpPushDef? LevelUpPush { get; init; }
     public RanksDef? Ranks { get; init; }
     /// <summary>적 정의 검사 기준(예고 필수 판정, 6.5·6.14 의 13.5-13).</summary>
@@ -35,19 +39,23 @@ public sealed record RulesDef
 }
 
 /// <summary>
-/// <c>rules.rooms</c> (v0.7 → v0.8 WP1f, 설계서 6.10, 기획 2.5·10.8·11.4·15절 첫 값). 쓰는 곳: <see cref="Grace"/>·<see cref="CleanupLimit"/>·<see cref="EliteSpawnCap"/> = <c>RoomFlow</c>·감독,
+/// <c>rules.rooms</c> (v0.7 → v0.8 WP1f, 설계서 6.10, 기획 2.5·10.8·11.4·15절 첫 값). 쓰는 곳: <see cref="Grace"/>·<see cref="EliteSpawnCap"/> = <c>RoomFlow</c>·감독,
 /// <see cref="Gates"/>·<see cref="Exits"/> = <c>RunPlanner</c>, <see cref="AreaScale"/>·<see cref="Stairs"/> = <c>RunSession</c>, <see cref="RewardSpot"/>·<see cref="FallbackReward"/> = <c>RoomFlow</c>,
 /// <see cref="Transition"/>·<see cref="TransitionFloor"/> = <c>PlayScene</c>(앱 틱), <see cref="AutoplayDoorSkip"/> = <c>AutoplayPolicy</c>.
 /// v0.9: <see cref="Rewards"/>(문 보상 뽑기 — 회복 문 빠짐·보장·저체력 가중, 상인 조건·보장·배율) = <c>RoomFlow</c> 문 열기(<c>RewardDraw</c>).
 /// <see cref="Transition"/>·<see cref="TransitionFloor"/> 를 뺀 값을 바꾸면 같은 씨앗의 판이 바뀐다(WP4 가 바꾸고 <c>Scenario</c>·13.5-23 을 다시 돌림).
 /// v0.8: <c>remaining_marker</c>(남은 적 점은 정리 시작부터 모두)·<c>reward_anchor</c>·<c>chest_ring</c>(보상 자리 = 주인공 앞, 3.6)은 없앴다 — 남아 있으면 모르는 속성 오류.
+/// 2026-11-19: <c>cleanup_limit</c>(정리 안전장치 — 넘으면 남은 적을 무너뜨림)도 없앴다. 정리는 남은 적을 다 잡아야 끝난다(<c>RoomFlow.StepCleanup</c>).
 /// </summary>
 public sealed record RoomRulesDef
 {
     /// <summary>들어옴 단계 길이(초, 3). 그동안 생성 없음.</summary>
     public required float Grace { get; init; }
-    /// <summary>정리 안전장치(초, 25 — v0.8. v0.7 은 45) — 넘으면 남은 적을 무너뜨린다.</summary>
-    public required float CleanupLimit { get; init; }
+    /// <summary>
+    /// 일반 방 생성 줄임(초, 20 — 2026-11-19 사용자 "정리가 늘어진다 — 초반엔 광역기 없이 잡아야 해서"): 생존이 끝나기 이 초 전부터 생성 간격의
+    /// 초당 수·동시 최대를 남은 시간 비율로 줄여 끝에 0 — 정리 단계에 남는 적을 줄인다. 방 이벤트·정예 무리는 그대로. 0 이면 줄이지 않음(<c>DirectorSystem.Taper</c>).
+    /// </summary>
+    public required float SpawnTaper { get; init; }
     /// <summary>정예 방 생성이 멈추는 방 시계(2:30).</summary>
     public required ClockTime EliteSpawnCap { get; init; }
     /// <summary>방 이동 어두워짐 길이(초, 앱 틱 — 그림 값).</summary>
@@ -66,8 +74,27 @@ public sealed record RoomRulesDef
     public required RewardSpotDef RewardSpot { get; init; }
     /// <summary>문 열기 거르기로 출구 문을 다 못 채울 때 쓰는 보상(보물 상자).</summary>
     public required DefRef<RewardDef> FallbackReward { get; init; }
+    /// <summary>판을 시작하자마자 고르는 보상(2026-11-18 사용자 결정 "시작하자마자 액티브 스펠 하나 고르고 시작" — 액트 1 첫 방, 짐 없는 새 판만). 없으면 없음.</summary>
+    public DefRef<RewardDef>? StartReward { get; init; }
+    /// <summary>
+    /// 강화 창(2026-11-18 육성 개편 1단계 — 사용자 결정 S2 A "책은 떨어지고, 닿으면 카드 창"): 있으면 보물 상자 책·정예 상자·우두머리 상자의 무작위 +1 대신
+    /// 이 보상(<c>weapon_cards</c> — 가진 주문·패시브 강화 카드)의 창을 강화 횟수만큼 하나씩 띄운다(<c>OfferSource.Upgrade</c>). 없으면 예전 무작위 +1(시험 정의).
+    /// </summary>
+    public DefRef<RewardDef>? UpgradeReward { get; init; }
+    /// <summary>보스 처치 순간 채우는 체력 = 최대 체력 × 이 값(2026-11-18 보스 보상 단계, 기획 11.4 "체력 전부 회복"). 0 이면 없음.</summary>
+    public float BossHeal { get; init; }
     /// <summary>계단에서 여는 칸 수(v0.8, 3.6 "계단 보상" — <c>RunSlots.OpenAt</c>).</summary>
     public required StairsRulesDef Stairs { get; init; }
+    /// <summary>
+    /// 우두머리 처치 보상(2026-11-15 사용자 결정 "패시브 칸은 마법서와 다르게 얻어야" → "보스 처치 보상"): 정예 방 중간 보스·마지막이 아닌 보스를 잡으면
+    /// 패시브 칸 + 이 값(상한 <c>PassiveSlots.SlotCount</c> 6). 액트가 하나라 계단 보상으로는 받을 일이 없어 방 안에서 준다(<c>RoomFlow</c>). 없으면 0.
+    /// </summary>
+    public int BossPassiveSlots { get; init; }
+    /// <summary>
+    /// 주문 서클이 보상 후보에 열리는 방 번호(2026-11-17 사용자 결정 "스펠들 서클을 매겨야겠어 — 더 좋은 게 너무 명확함", "방 깊이로"):
+    /// [i] = 서클 i+1 이 열리는 액트 1 의 방 번호(그 방에서 고르는 보상부터). 액트 2 부터는 모두 열림. 비면 서클로 거르지 않는다.
+    /// </summary>
+    public IReadOnlyList<int> CircleFrom { get; init; } = [];
     /// <summary>자동 조작이 문 단계를 이 초 안에 못 끝내면 <c>DOOR_SKIP</c>(보상 단계면 <c>REWARD_STALL</c> 기록).</summary>
     public required float AutoplayDoorSkip { get; init; }
     /// <summary>문 보상 뽑기의 값(v0.9, 6.19 "회복 문"·기획 11.4 "뽑기"·11.7 — <c>RewardDraw</c>).</summary>
@@ -101,6 +128,10 @@ public sealed record RewardRulesDef
     /// <summary>물약 칸이 빈 채 체력 비율 &lt; <see cref="HealerBoostBelow"/> 면 물약 상인(페핀) 가중 × 이 값(1.5).</summary>
     public required float HealerBoost { get; init; }
     public required float HealerBoostBelow { get; init; }
+    /// <summary>액트 1 에서 성소 문이 처음 나오는 다음 방 번호(2026-11-18 육성 개편 1단계 — 3: 주문이 둘 이상 생긴 뒤). 0 이면 처음부터.</summary>
+    public int ShrineFirstRoom { get; init; }
+    /// <summary>첫 판(<c>RunOptions.FirstRun</c>)이면 액트 1 상인 문이 처음 나오는 다음 방 번호(2026-11-22 — 개념 순서, 상인은 4번 방부터). 0 이면 <see cref="MerchantFirstRoom"/> 그대로.</summary>
+    public int FirstRunMerchantFirstRoom { get; init; }
 }
 
 /// <summary>
@@ -254,6 +285,18 @@ public sealed record TelegraphRequiredDef
 }
 
 /// <summary>
+/// 자동 스킬 피해(2026-11-21 사용자 결정 A "키 주문 액션이 주, 자동은 보조" — gdd 48절): 자동 칸 주문의 피해 × <see cref="DamageMul"/> ÷ (1 + <see cref="LevelDamp"/> × (레벨 − 1)).
+/// 측정(48.1)에서 7번 방부터 엘릭서로 오른 자동 한 칸이 피해의 60~80% 를 넣었다 — 처음 값을 깎고 레벨 성장도 눌러 늦은 방에서도 키 주문이 주가 되게.
+/// </summary>
+public sealed record AutoSkillRulesDef
+{
+    public float DamageMul { get; init; } = 1f;
+    public float LevelDamp { get; init; }
+
+    public float Mul(int level) => DamageMul / (1f + LevelDamp * Math.Max(0, level - 1));
+}
+
+/// <summary>
 /// <c>rules.hero</c>(v0.6, 6.10) = 모든 직업 공통 규칙 + 고른 직업이 없을 때의 직업. v0.5 의 sprites·radius·start_weapons 는 직업 정의(<see cref="HeroClassDef"/>)로 옮겼다.
 /// </summary>
 public sealed record HeroRulesDef
@@ -261,6 +304,10 @@ public sealed record HeroRulesDef
     /// <summary>고른 직업이 없을 때 쓰는 직업(MVP·<c>--hero</c> 없음·저장 없음 → <c>sorcerer</c>). <c>requires</c> 가 빈 기본 직업이어야 한다(13.5-20).</summary>
     public required DefRef<HeroClassDef> Class { get; init; }
     public float InvulnAfterHit { get; init; } = 0.25f;
+    /// <summary>마나를 쓴 뒤 회복이 시작되기까지(초, 2026-11-15 기력 방식).</summary>
+    public float ManaDelay { get; init; } = 0.6f;
+    /// <summary>잡은 대상을 놓는 거리(px) — 넘으면 다시 가장 가까운 적.</summary>
+    public float TargetRange { get; init; } = 480f;
     /// <summary>모든 직업의 기본 능력치(기획 4.1 표). 직업 <c>stats</c> 가 키별로 덮어쓴다.</summary>
     public IReadOnlyDictionary<StatKey, float> Stats { get; init; } = new Dictionary<StatKey, float>();
     public CrowdSlowDef? CrowdSlow { get; init; }
@@ -275,6 +322,8 @@ public sealed record HeroRulesDef
     /// 순간이동(v0.9.4 V21, 6.20 ⑭ — 계약 <c>rules.hero.blink</c>). null 이면 순간이동 없음(<c>Blink</c> 는 늘 "못 함"). 구현 WP3 <c>HeroBlink</c>.
     /// </summary>
     public BlinkRulesDef? Blink { get; init; }
+    /// <summary>자동 스킬 피해(2026-11-21 조작 정체성 A — 자동은 기본 공격). null 이면 그대로(배율 1).</summary>
+    public AutoSkillRulesDef? AutoSkill { get; init; }
 }
 
 /// <summary>
@@ -315,6 +364,12 @@ public sealed record PotionRulesDef
     public required IReadOnlyList<float> Durations { get; init; }
     /// <summary>자동 조작이 마시는 체력 비율(0.35 — WP4).</summary>
     public required float BotThreshold { get; init; }
+    /// <summary>마나 물약 한 병 = 최대 마나 × 이 값(2026-11-15, 첫 값 0.6 — 회복 물약은 체력 <see cref="HealPct"/>·마나 이 값 둘 다). 시간은 체력과 같은 <see cref="Durations"/>.</summary>
+    public float ManaPct { get; init; } = 0.6f;
+    /// <summary>회복 물약 칸 수(2026-11-15, 1 — 물약 주머니로 늘지 않음).</summary>
+    public int RejuvSlots { get; init; } = 1;
+    /// <summary>자동 조작이 마나 물약을 마시는 마나 비율(키 주문이 있을 때, 0.2).</summary>
+    public float BotManaThreshold { get; init; } = 0.2f;
 
     /// <summary>물약 주머니 단계 <paramref name="slotsLevel"/> 의 칸 수(<see cref="SlotsMax"/> 에서 자름).</summary>
     public int Capacity(int slotsLevel) => Math.Min(SlotsMax, Slots + Math.Max(0, slotsLevel));
@@ -361,6 +416,13 @@ public sealed record LevelUpRulesDef
     public IReadOnlyList<int> GuaranteeNewWeaponAt { get; init; } = [];
     public IReadOnlyList<FillerCardDef> Fillers { get; init; } = [];
     /// <summary>
+    /// 능력치 카드(2026-11-15 사용자 결정 "레벨은 스텟을 성장시키는걸로" — 능력치 카드 3장 중 하나). 있으면 레벨업 창은 이 목록에서만 <see cref="Cards"/> 장을 가중 뽑기하고
+    /// 무기·패시브는 방 보상(마법서)에서만 얻는다. 고른 능력치는 채움 카드처럼 판 끝까지 쌓인다(짐 <c>Mods</c>). 비어 있으면 예전 무기·패시브 레벨업.
+    /// </summary>
+    public IReadOnlyList<FillerCardDef> StatCards { get; init; } = [];
+    /// <summary>처치 순간 경험치를 바로 준다(2026-11-15 사용자 결정 "경험치 보석을 없애기") — 거짓이면 예전처럼 경험치 보석을 떨어뜨림.</summary>
+    public bool XpOnKill { get; init; }
+    /// <summary>
     /// <c>단련</c> 채움 카드 ID(v0.8, 6.10 — <see cref="Fillers"/> 안에 있어야 함, 13.5-1). 0장 보상·보물 상자에 올릴 무기 없음·정예 상자 빈 강화가 쓴다(WP3).
     /// </summary>
     public string? Temper { get; init; }
@@ -387,6 +449,8 @@ public sealed record FillerCardDef
     /// <summary>고를 때마다 판 끝까지 더하는 능력치(v0.8 — <c>단련</c> max_hp +5).</summary>
     public IReadOnlyDictionary<StatKey, float> Stats { get; init; } = new Dictionary<StatKey, float>();
     public IconDef? Icon { get; init; }
+    /// <summary>능력치 카드 뽑기 가중(<see cref="LevelUpRulesDef.StatCards"/> 에서만 — 2026-11-15).</summary>
+    public float Weight { get; init; } = 1f;
 }
 
 public enum StatFormat : byte { Abs, Pct }

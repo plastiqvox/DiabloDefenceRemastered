@@ -28,7 +28,8 @@ public class SourceCommentTests
                 seen[key] = seen.GetValueOrDefault(key) + 1;
         }
         foreach (var f in tilesets) Check(f, "props", "sol_known_diffs");
-        foreach (var f in sprites) Check(f, "frame_time", "event_frame");
+        // boss_remaster.json 은 tools/BossSpritePack 이 만든 파일(주석 없는 JSON)이고 frame_time·event_frame 은 monsters.json 의 원작 묶음 값을 그대로 옮긴 것 — 출처는 그쪽 주석
+        foreach (var f in sprites.Where(f => Path.GetFileName(f) != "boss_remaster.json")) Check(f, "frame_time", "event_frame");
         var table = Path.Combine(root, "tools", "DiabloAssetImporter", "Table", "tilesets.json");
         if (File.Exists(table)) Check(table, "overlay");   // 가져오기 표는 WP0 이 만든다 — 생기면 같이 본다
 

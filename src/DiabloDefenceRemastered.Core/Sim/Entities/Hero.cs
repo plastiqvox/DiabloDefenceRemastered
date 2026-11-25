@@ -31,6 +31,8 @@ public partial struct WeaponPatternState
     public float Angle;
     public int Counter;
     public bool Active;
+    /// <summary>설치형(가디언 <c>turret</c>, 2026-11-15)의 자리.</summary>
+    public Vector2 Pos;
 }
 
 /// <summary>무기 칸 하나 (설계서 5.3). Def 가 null 이면 빈 칸.</summary>
@@ -51,13 +53,23 @@ public struct WeaponSlot
 }
 
 /// <summary>
-/// 무기 칸 그릇(v0.8 — 4 → 6, 설계서 6.10). 열린 칸 수는 <see cref="Hero.WeaponSlotsOpen"/>(판 시작 4, 계단마다 +1, 상한 6 — <c>RunSlots.OpenAt</c>).
-/// 열린 칸 밖 칸은 비어 있다(레벨업·상자·<c>--weapons</c> 가 열린 칸만 채움 — WP3).
+/// 무기 칸 그릇(v0.8 — 4 → 6, 설계서 6.10).
+/// <para>2026-11-15 사용자 결정 "액티브 4개, 패시브 4개만", "자동 무기 = 패시브 칸", "꽉 차면 교체": 6 → 8(키 주문 4 + 자동 무기 4).
+/// 그릇 자리는 섞여 있고 줄은 세어서 정한다 — 액티브 줄 = 키 주문(<c>Active</c>, 칸 수 <see cref="Hero.WeaponSlotsOpen"/>, 그릇 순서대로 Q·W·E·R),
+/// 패시브 줄 = 자동 무기 + 패시브(칸 수 <see cref="Hero.PassiveSlotsOpen"/>). 새 것은 첫 빈자리, 교체는 버린 자리에 넣어 키 순서가 바뀌지 않는다(<c>Build</c>).</para>
+/// <para>2026-11-18 사용자 결정 "수동 스펠 슬롯·패시브 슬롯·자동 스펠 슬롯 따로, 자동 스펠 슬롯은 1개": 자동 무기는 패시브 줄에서 빠져 자동 칸(<see cref="AutoSlots"/>)에 든다.
+/// 패시브 줄 = 패시브만.</para>
+/// <para>2026-11-25 사용자 "자동 스킬 슬롯 빼고 QWER 에 할당, E 에 들어가면 E 는 자동 스킬 슬롯": 자동 칸을 없애고 자동 무기도 스킬 줄(Q W E R)의 한 칸을 차지한다.
+/// 키 = 그릇 순서로 몇 번째 스킬인가(<c>WeaponsSystem.SpellIndex</c>), 자동 무기가 든 칸은 키 대신 저절로 쏜다. 칸을 보충하지 않아 스킬은 모두 4칸(예전 키 4 + 자동 1).</para>
 /// </summary>
 [InlineArray(SlotCount)]
 public struct WeaponSlots
 {
-    public const int SlotCount = 6;
+    public const int SlotCount = 8;
+    /// <summary>스킬 줄 최대 칸 수(키 Q W E R — 자동 무기도 여기).</summary>
+    public const int ActiveSlots = 4;
+    /// <summary>스킬 줄에 둘 수 있는 자동 무기 수(2026-11-18 사용자 결정 1개). 꽉 차면 새 자동 스킬은 자동 스킬과 교체.</summary>
+    public const int AutoSlots = 1;
     private WeaponSlot _e0;
 }
 
@@ -126,10 +138,26 @@ public sealed partial class Hero
     public AnimClock Anim;
     public float Hp;
     public float MaxHp;
+    /// <summary>마나(2026-11-15 — 기력 방식). 방마다 가득 찬 채로 시작(<see cref="ManaReady"/> 거짓이면 첫 계산에서 채움).</summary>
+    public float Mana;
+    public bool ManaReady;
+    /// <summary>마지막으로 마나를 쓴 뒤 지난 시간(초) — <c>rules.hero.mana_delay</c> 를 넘어야 찬다.</summary>
+    public float ManaIdle;
+    /// <summary>잡은 대상(2026-11-15 — 키로 쓰는 주문의 조준 <c>locked</c>). 없으면 <see cref="EntityId.None"/>.</summary>
+    public EntityId TargetId;
+    /// <summary>키 주문 시전(2026-11-15 — <c>WeaponDef.CastTime</c>): 남은 시간(초, 0 = 시전 중 아님)·전체 시간·쏠 무기 칸(없으면 −1). 방 사이에 넘기지 않음.</summary>
+    public float SpellCast;
+    public float SpellCastTotal;
+    public int SpellCastSlot = -1;
     public bool Dead;
     public float InvulnTime;
     /// <summary>냉기 둔화 남은 시간(2026-11-14, 기획 9.3 냉기 강화 — <c>DamageFlags.Chill</c> 피해가 들어가면 <c>rules.hero.chill.duration</c> 으로 채움, 이동 × <c>move_mul</c>).</summary>
     public float ChillTime;
+    /// <summary>컨빅션 오라(2026-11-18 유니크 오라 — <c>hostile_aura</c> 의 armor_down): 받는 피해 계산의 방어에서 뺄 값·남은 시간(오라 안이면 매 틱 다시 채움).</summary>
+    public float AuraArmorDown, AuraArmorTime;
+    /// <summary>앰플리파이 데미지 저주(2026-11-18 "저주받은" 우두머리에게 맞음): 남은 시간·건 틱(머리 위 그림). 받는 피해 × (1 + <c>Elements.HeroAmplify</c>).</summary>
+    public float AmplifyTime;
+    public int AmplifyTick;
     public float HitFlashTime;
     public MoveIntent Intent;
     public float MoveSpeed;
@@ -155,6 +183,14 @@ public sealed partial class Hero
     /// 쓰기 WP3(줍기·마시기·페핀), 읽기 WP6 HUD(<c>2/3</c>)·WP4 자동 조작·문 보상 뽑기(<c>RewardDraw</c> — 페핀 가중)·WP7 해시. 짐 <c>Potions</c> 로 방·액트 사이에 이어진다.
     /// </summary>
     public int Potions;
+    /// <summary>
+    /// 마나 물약·회복 물약 수(2026-11-15 사용자 결정 "마나 포션도 헬스 포션처럼, 마나·헬스 둘 다 회복하는 포션도", "종류마다 칸 따로").
+    /// 마나 칸 = 체력 칸과 같은 수(<c>Capacity</c> — 물약 주머니가 함께 늘림), 회복 칸 = <c>rules.hero.potions.rejuv_slots</c>. 짐 <c>ManaPotions</c>·<c>RejuvPotions</c>.
+    /// </summary>
+    public int ManaPotions;
+    public int RejuvPotions;
+    /// <summary>마나 서서히 회복(마나·회복 물약 — 체력 <see cref="Heal"/> 과 같은 방식).</summary>
+    public HealOverTime ManaHeal;
     /// <summary>물약 주머니 단계(v0.9.1 V11 — 칸 = <c>slots</c> + 이 값, 상한 <c>slots_max</c>). 쓰기 WP3(페핀), 짐 <c>PotionSlotsLevel</c>.</summary>
     public int PotionSlotsLevel;
     /// <summary>빠른 물약 단계(v0.9.1 V11 — <c>rules.hero.potions.durations</c> 번호). 쓰기 WP3(페핀), 짐 <c>PotionSpeedLevel</c>.</summary>
@@ -211,11 +247,15 @@ public sealed partial class Hero
         for (var i = 0; i < BlessingSlots.SlotCount; i++) Blessings[i] = default;
         WeaponSlotsOpen = PassiveSlotsOpen = 0;   // 규칙을 받지 않는다 — 주인공 만들기(WP3)가 RunSlots.OpenAt 로, 짐 Restore 가 덮는다
         Potions = PotionSlotsLevel = PotionSpeedLevel = 0;
+        ManaPotions = RejuvPotions = 0;
         Heal = default;
+        ManaHeal = default;
         Gold = 0;
         Array.Clear(Equipment);
         BlinkCharges = 0;
         BlinkRecharge = BlinkCast = BlinkInvulnTime = 0f;
+        SpellCast = SpellCastTotal = 0f;
+        SpellCastSlot = -1;
         BlinkDir = Vector2.Zero;
         BlinkDeniedTick = int.MinValue / 2;
         TouchingCount = 0;
