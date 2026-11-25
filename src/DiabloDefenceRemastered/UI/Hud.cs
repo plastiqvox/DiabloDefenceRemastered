@@ -236,8 +236,8 @@ public sealed class Hud(AppServices app) : IWorldBound
     /// 순간이동 칸(기획 v0.9.5 12.1 V21, 설계서 6.20 ⑳ — 물약 칸 오른쪽, 같은 28×28, 왼쪽 위 키 <c>Space</c>). <see cref="DrawBlinkSlot"/>.
     /// </summary>
     public static readonly RectF TeleportReserve = new(270, 490, 298, 518);   // 2026-11-15 마나·회복 물약 칸 오른쪽으로
-    /// <summary>순간이동 칸 아이콘(원작 순간이동 마법 아이콘 — <c>sprites/missiles.json</c>).</summary>
-    public const string BlinkIcon = "icon_teleport";
+    /// <summary>순간이동 칸 아이콘(디아2 원작 순간이동 아이콘 — <c>sprites/missiles.json</c>, 2026-11-25 사용자 "텔포 아이콘 바꿨으면" 으로 디아1 것에서 바꿈).</summary>
+    public const string BlinkIcon = "d2icon_teleport";
     /// <summary>"못 함" 붉은 테 길이(스테이지 틱, 0.2s).</summary>
     public const int BlinkDeniedTicks = 12;
     private static readonly Rgb BlinkFallbackColor = new(120, 180, 255);
@@ -305,15 +305,17 @@ public sealed class Hud(AppServices app) : IWorldBound
         var tipAnchor = default(RectF);
 
         // 2026-11-15 사용자 결정 "액티브 4, 패시브 4", "자동 무기 = 패시브 칸", "액티브로 쓰는 마법은 아래 배치":
-        // 아래 가운데 = 액티브 줄(키 주문, 키 Q W E R), 그 바로 아래 = 패시브 줄("게임 화면에도 액티브 슬롯 아래에", 처음엔 왼쪽 위), 액티브 줄 왼쪽 = 자동 칸(2026-11-18)
+        // 아래 가운데 = 액티브 줄(키 주문, 키 Q W E R), 그 바로 아래 = 패시브 줄("게임 화면에도 액티브 슬롯 아래에", 처음엔 왼쪽 위)(2026-11-18 의 줄 왼쪽 자동 칸은 2026-11-25 에 스킬 줄로 합침)
         var hero = _world.Hero;
+        // 2026-11-25 사용자 "자동 스킬 슬롯 빼고 QWER 에 할당, E 에 들어가면 E 는 자동 스킬 슬롯": 자동 무기도 이 줄의 제 자리에 그리고 키 글자 대신 "자동"
         var activeCap = Math.Min(m.WeaponSlotsOpen, WeaponSlots.ActiveSlots);
         var k = 0;
         for (var i = 0; i < WeaponSlots.SlotCount && k < activeCap; i++)
         {
-            if (hero.Weapons[i].Def is not { Active: true }) continue;
+            if (hero.Weapons[i].Def is not { } wd) continue;
             var box = ActiveBox(k++, activeCap);
-            DrawWeaponCell(c, box, hero, i, SpellKeys[k - 1]);
+            DrawWeaponCell(c, box, hero, i, wd.Active ? SpellKeys[k - 1] : null);
+            if (!wd.Active) AutoLabel(c, box);
             if (mouse is { } mp && box.Contains(mp)) (tip, tipAnchor) = (SkillInfo.Weapon(_world, i), box);
         }
         for (; k < activeCap; k++)
@@ -328,22 +330,6 @@ public sealed class Hud(AppServices app) : IWorldBound
             var key = TargetPromptKey;
             Ui.Keycap(c, key, TargetKey, a);
             c.Text("대상 전환", new Vector2(key.X1 + 6, key.Center.Y - 8), Theme.SmallText, Theme.Text, a);
-        }
-        // 자동 칸(2026-11-18 사용자 결정 "수동 스펠·패시브·자동 스펠 슬롯 따로, 자동은 1개"): 키 주문 줄 왼쪽에 따로 한 칸, 왼쪽 위 "자동"
-        {
-            var box = AutoBox(activeCap);
-            var auto = -1;
-            for (var i = 0; i < WeaponSlots.SlotCount && auto < 0; i++)
-                if (hero.Weapons[i].Def is { Active: false }) auto = i;
-            if (auto >= 0)
-            {
-                DrawWeaponCell(c, box, hero, auto, null);
-                if (mouse is { } mp && box.Contains(mp)) (tip, tipAnchor) = (SkillInfo.Weapon(_world, auto), box);
-            }
-            else DrawSlot(c, box, null, 0, 0, false);
-            var label = c.MeasureText("자동", 10f);
-            c.Fill(new RectF(box.X0, box.Y0, box.X0 + label.X + 3, box.Y0 + label.Y), Theme.Black, 0.6f);
-            c.Text("자동", new Vector2(box.X0 + 1, box.Y0), 10f, auto >= 0 ? Theme.Text : Theme.Grey);
         }
         var open = m.PassiveSlotsOpen;
         var p = 0;
@@ -667,15 +653,15 @@ public sealed class Hud(AppServices app) : IWorldBound
         return new RectF(x, ActiveTop, x + ActiveCell, ActiveTop + ActiveCell);
     }
 
-    /// <summary>자동 칸(2026-11-18 — 키 주문 줄(열린 칸 <paramref name="activeCount"/>개) 바로 왼쪽, 같은 40px).</summary>
-    public static RectF AutoBox(int activeCount)
+    /// <summary>스킬 줄에 든 자동 무기 칸 왼쪽 위 "자동"(키 글자 자리 — 2026-11-25 자동 칸이 스킬 줄로 들어옴).</summary>
+    private static void AutoLabel(UiCanvas c, RectF box)
     {
-        var first = ActiveBox(0, Math.Max(1, activeCount));
-        const float gap = 10f;
-        return new RectF(first.X0 - gap - ActiveCell, ActiveTop, first.X0 - gap, ActiveTop + ActiveCell);
+        var label = c.MeasureText("자동", 10f);
+        c.Fill(new RectF(box.X0, box.Y0, box.X0 + label.X + 3, box.Y0 + label.Y), Theme.Black, 0.6f);
+        c.Text("자동", new Vector2(box.X0 + 1, box.Y0), 10f, Theme.Text);
     }
 
-    /// <summary>패시브 줄 칸 <paramref name="p"/>(열린 칸 <paramref name="count"/>개를 액티브 줄 아래 가운데에 — 2026-11-18 패시브만, 자동 스킬은 <see cref="AutoBox"/>).</summary>
+    /// <summary>패시브 줄 칸 <paramref name="p"/>(열린 칸 <paramref name="count"/>개를 액티브 줄 아래 가운데에 — 2026-11-18 패시브만, 자동 무기는 스킬 줄).</summary>
     public static RectF PassiveBox(int p, int count)
     {
         var total = count * PassiveCell + Math.Max(0, count - 1) * PassiveGap;

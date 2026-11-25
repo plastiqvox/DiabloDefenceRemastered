@@ -84,6 +84,7 @@
     { "id": "d2icon_glacial_spike",    "source": "grid", "file": "d2/icons/glacial_spike.png",    "sheet": [48, 48], "frame": [48, 48], "color_key": null, "origin": [24, 24] },
     { "id": "d2icon_blizzard",         "source": "grid", "file": "d2/icons/blizzard.png",         "sheet": [48, 48], "frame": [48, 48], "color_key": null, "origin": [24, 24] },
     { "id": "d2icon_hydra",            "source": "grid", "file": "d2/icons/hydra.png",            "sheet": [48, 48], "frame": [48, 48], "color_key": null, "origin": [24, 24] },
+    { "id": "d2icon_teleport",         "source": "grid", "file": "d2/icons/teleport.png",         "sheet": [48, 48], "frame": [48, 48], "color_key": null, "origin": [24, 24] },   // 순간이동 칸·순간이동 숙련(2026-11-25 사용자 "텔포 아이콘 바꿨으면")
     { "id": "d2icon_blessed_hammer",   "source": "grid", "file": "d2/icons/blessed_hammer.png",   "sheet": [48, 48], "frame": [48, 48], "color_key": null, "origin": [24, 24] },
     { "id": "d2icon_thorns",           "source": "grid", "file": "d2/icons/thorns.png",           "sheet": [48, 48], "frame": [48, 48], "color_key": null, "origin": [24, 24] },
     { "id": "d2icon_teeth",            "source": "grid", "file": "d2/icons/teeth.png",            "sheet": [48, 48], "frame": [48, 48], "color_key": null, "origin": [24, 24] },

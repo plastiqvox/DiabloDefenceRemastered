@@ -75,12 +75,12 @@ public sealed class HeroRunSetup : IRunSetup
         }
         if (options.Weapons.Count > 0)
         {
-            // 2026-11-15 줄 단위: 키 주문 ≤ 액티브 줄(상한 4), 자동 무기 ≤ 자동 칸(2026-11-18 따로 1칸 — WeaponSlots.AutoSlots)
+            // 줄 단위(2026-11-25 자동 칸을 스킬 줄로 합침): 키 주문 + 자동 무기 ≤ 스킬 줄(상한 4), 자동 무기 ≤ WeaponSlots.AutoSlots
             var actives = options.Weapons.Count(w => world.Defs.Weapons.Get(w.Id).Active);
-            if (actives > Math.Min(hero.WeaponSlotsOpen, WeaponSlots.ActiveSlots))
-                throw new ArgumentException($"--weapons 키 주문 {actives}개 — 열린 액티브 칸 {Math.Min(hero.WeaponSlotsOpen, WeaponSlots.ActiveSlots)}개를 넘는다");
+            if (options.Weapons.Count > Math.Min(hero.WeaponSlotsOpen, WeaponSlots.ActiveSlots))
+                throw new ArgumentException($"--weapons 스킬 {options.Weapons.Count}개 — 열린 스킬 칸 {Math.Min(hero.WeaponSlotsOpen, WeaponSlots.ActiveSlots)}개를 넘는다");
             if (options.Weapons.Count - actives > WeaponSlots.AutoSlots)
-                throw new ArgumentException($"--weapons 자동 스킬 {options.Weapons.Count - actives}개 — 자동 칸 {WeaponSlots.AutoSlots}개를 넘는다");
+                throw new ArgumentException($"--weapons 자동 스킬 {options.Weapons.Count - actives}개 — 자동 스킬 상한 {WeaponSlots.AutoSlots}개를 넘는다");
             for (var i = 0; i < WeaponSlots.SlotCount; i++) hero.Weapons[i] = new WeaponSlot { MaxedAtTick = -1 };
             for (var i = 0; i < options.Weapons.Count; i++)
             {

@@ -2,12 +2,13 @@
 // 독이라 대부분 4초 동안 독 틱. 시체가 없으면 못 쏨. 그림 디아2 CorpseExplodeGutsPoison. 아이콘 = 디아2 원작(DC6 — 원본 skills.txt 의 IconCel, 2026-11-18).
 // 2026-11-18 사용자 "시체에서 독을 발생시켜 독 데미지로 죽이는 건데 시체 폭발처럼 데미지가 들어감": 한 방 대신 그 자리에 독 구름 base.cloud 초(장판 fx_poison_cloud) —
 // 0.5초마다 안의 적에게 독(맞는 순간 25% + 독 틱 새로 걸음). 끝까지 선 적의 합은 예전 한 방과 같게 나눔(CorpseExplosionPattern). 밀치기 없음
+// 2026-11-25 사용자 "시폭 계열 화력이 너무 좋다 — 사거리 너프, 시전 시간 늘리기": 시전 0.3 → 0.55초, 시전 거리 260, 시체 찾기 160 → 100. 구름 틱은 치명 없음(장판 틱)
 {
   "weapons": [
-    { "id": "poison_explosion", "circle": 2, "element": "poison", "name": "포이즌 익스플로전", "icon": { "sprite": "d2icon_poison_explosion" }, "cast_clip": "cast_magic", "active": true, "mana_cost": 14, "cast_time": 0.3,
+    { "id": "poison_explosion", "circle": 2, "element": "poison", "name": "포이즌 익스플로전", "icon": { "sprite": "d2icon_poison_explosion" }, "cast_clip": "cast_magic", "active": true, "mana_cost": 14, "cast_time": 0.55,
       "pattern": "corpse_explosion", "targeting": { "type": "locked", "radius": 480 }, "effect": "fx_poison_cloud",
       "max_level": 8,
-      "base": { "corpse_pct": 0.4, "corpse_range": 160, "knockback": 0, "cloud": 3 },
+      "base": { "corpse_pct": 0.4, "corpse_range": 100, "cast_range": 260, "knockback": 0, "cloud": 3 },
       "levels": {
         "damage":   [20, 24, 28, 32, 36, 41, 46, 52],
         "radius":   [70, 75, 80, 85, 90, 95, 100, 100],

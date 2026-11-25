@@ -30,7 +30,7 @@ internal sealed class GroundPoolEffect(GroundPoolEffectParams p) : IWeaponEffect
         var stats = world.Hero.Stats;
         var radius = p.Radius * (p.AreaScaled ? 1f + stats[StatKey.AreaPct] : 1f);
         var duration = p.Duration * (p.DurationScaled ? 1f + stats[StatKey.DurationPct] : 1f);
-        HeroShots.Pool(world, source.WeaponSlot, p.Effect, at, radius, duration, p.Tick, p.TickDamage, source.DamagePct, source.CritChance);
+        HeroShots.Pool(world, source.WeaponSlot, p.Effect, at, radius, duration, p.Tick, p.TickDamage, source.DamagePct);
     }
 }
 

@@ -1,11 +1,12 @@
 // 코프스 익스플로전 — 키 주문, 서클 3, 불(2026-11-18 네크로맨서). 잡은 대상 자리에서 가장 가까운 시체(160px 안)를 터뜨려 반경 안 적 모두에게
 // damage + 시체 최대 체력 × 60%(패턴 corpse_explosion). 시체가 없으면 못 쏨(마나·쿨을 돌려줌). 그림 디아2 CorpseExplodeGuts. 아이콘 = 디아2 원작(DC6 — 원본 skills.txt 의 IconCel, 2026-11-18).
+// 2026-11-25 사용자 "시폭 계열 화력이 너무 좋다 — 사거리 너프, 시전 시간 늘리기": 시전 0.35 → 0.6초, 시전 거리 cast_range 260(잡은 대상이 멀면 그쪽 260 자리), 시체 찾기 160 → 100
 {
   "weapons": [
-    { "id": "corpse_explosion", "circle": 3, "element": "fire", "name": "코프스 익스플로전", "icon": { "sprite": "d2icon_corpse_explosion" }, "cast_clip": "cast_magic", "active": true, "mana_cost": 20, "cast_time": 0.35,
+    { "id": "corpse_explosion", "circle": 3, "element": "fire", "name": "코프스 익스플로전", "icon": { "sprite": "d2icon_corpse_explosion" }, "cast_clip": "cast_magic", "active": true, "mana_cost": 20, "cast_time": 0.6,
       "pattern": "corpse_explosion", "targeting": { "type": "locked", "radius": 480 }, "effect": "fx_corpse_explode",
       "max_level": 8,
-      "base": { "corpse_pct": 0.6, "corpse_range": 160, "knockback": 40 },
+      "base": { "corpse_pct": 0.6, "corpse_range": 100, "cast_range": 260, "knockback": 40 },
       "levels": {
         "damage":   [15, 18, 21, 24, 28, 32, 36, 40],
         "radius":   [80, 85, 90, 95, 100, 105, 110, 120],

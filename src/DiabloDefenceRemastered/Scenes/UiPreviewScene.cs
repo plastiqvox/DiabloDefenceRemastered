@@ -288,11 +288,11 @@ public sealed class UiPreviewScene(AppServices app) : IScene
         }
         if (_flow.Canvas is not { } c || _world is not { } w) return;
         c.Begin(rc);
-        // 스킬 설명 견본(2026-11-18): 1쪽 자동 칸, 2쪽 액티브 줄 첫 칸, 3쪽 순간이동 칸에 마우스를 둔 것처럼
+        // 스킬 설명 견본(2026-11-18): 1쪽 스킬 줄 자동 무기 칸, 2쪽 스킬 줄 첫 칸, 3쪽 순간이동 칸에 마우스를 둔 것처럼
         var hero = w.Hero;
         _hud.Mouse = _page switch
         {
-            0 => Hud.AutoBox(Math.Clamp(hero.WeaponSlotsOpen, 1, WeaponSlots.ActiveSlots)).Center,
+            0 => Hud.ActiveBox(1, Math.Clamp(hero.WeaponSlotsOpen, 1, WeaponSlots.ActiveSlots)).Center,   // 견본 빌드의 자동 무기 = 둘째 칸(W 자리 — 2026-11-25 자동 칸이 스킬 줄로)
             1 => Hud.ActiveBox(0, Math.Clamp(hero.WeaponSlotsOpen, 1, WeaponSlots.ActiveSlots)).Center,
             2 => Hud.TeleportReserve.Center,
             _ => null,

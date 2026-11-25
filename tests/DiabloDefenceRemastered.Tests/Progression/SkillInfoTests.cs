@@ -59,7 +59,7 @@ public class SkillInfoTests
 
         var blink = SkillInfo.Blink(w)!;
         Assert.Equal("Space", blink.Sub);
-        Assert.Contains("칸 1 · 충전 2s", blink.Lines);
+        Assert.Contains("칸 1 · 충전 1.6s", blink.Lines);
     }
 
     /// <summary>

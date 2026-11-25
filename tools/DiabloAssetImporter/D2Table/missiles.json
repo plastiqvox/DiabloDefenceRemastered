@@ -60,6 +60,7 @@
     { "out": "d2/icons/glacial_spike",    "dc6": "data\\global\\ui\\SPELLS\\SoSkillicon.DC6", "frame": 38 },
     { "out": "d2/icons/blizzard",         "dc6": "data\\global\\ui\\SPELLS\\SoSkillicon.DC6", "frame": 46 },
     { "out": "d2/icons/hydra",            "dc6": "data\\global\\ui\\SPELLS\\SoSkillicon.DC6", "frame": 52 },
+    { "out": "d2/icons/teleport",         "dc6": "data\\global\\ui\\SPELLS\\SoSkillicon.DC6", "frame": 36 },   // 순간이동 칸(2026-11-25 사용자 "텔포 아이콘 바꿨으면" — skills.txt Teleport IconCel 36)
     { "out": "d2/icons/blessed_hammer",   "dc6": "data\\global\\ui\\SPELLS\\PaSkillicon.DC6", "frame": 32 },
     { "out": "d2/icons/thorns",           "dc6": "data\\global\\ui\\SPELLS\\PaSkillicon.DC6", "frame": 14 },   // 가시 패시브(2026-11-21 — skills.txt Thorns IconCel 14)
     { "out": "d2/icons/teeth",            "dc6": "data\\global\\ui\\SPELLS\\NeSkillicon.DC6", "frame": 2 },

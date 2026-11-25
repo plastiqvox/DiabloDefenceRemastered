@@ -86,11 +86,14 @@ public sealed class WeaponsSystem : ISimSystem
         if (hero.ManaIdle >= delay && !world.CombatOver) hero.Mana = MathF.Min(max, hero.Mana + MathF.Max(0f, hero.Stats[StatKey.ManaRegen]) * World.Dt);
     }
 
-    /// <summary>active 칸 <paramref name="slot"/> 의 주문 키 자리(0~3, 무기 칸 순서에서 몇 번째 active 인가). 4 번째 넘으면 −1(키 없음).</summary>
+    /// <summary>
+    /// 칸 <paramref name="slot"/> 의 키 자리(0~3 = Q W E R — 무기 칸 순서에서 몇 번째 스킬인가). 4 번째 넘으면 −1(키 없음).
+    /// 2026-11-25 사용자 "자동 스킬 슬롯 빼고 QWER 에 할당": 자동 무기도 자리를 하나 차지한다(그 키는 쓰지 않고 그 칸은 저절로 쏨).
+    /// </summary>
     public static int SpellIndex(Hero hero, int slot)
     {
         var n = 0;
-        for (var i = 0; i < slot; i++) if (hero.Weapons[i].Def is { Active: true }) n++;
+        for (var i = 0; i < slot; i++) if (!hero.Weapons[i].IsEmpty) n++;
         return n < SpellButtons.Length ? n : -1;
     }
 

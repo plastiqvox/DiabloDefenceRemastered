@@ -381,7 +381,7 @@ public sealed class HeroBlinkTests
         var defs = r.Defs;
 
         var blink = defs.Rules.Hero!.Blink!;
-        Assert.Equal((1, 2f, 0.05f, 96f, 0.2f, 24f), (blink.Charges, blink.Recharge, blink.Cast, blink.Distance, blink.Invuln, blink.MinDistance));   // 2026-11-13: 1칸·96px 시작, 2026-11-18: 구르기처럼 2초·시전 0.05
+        Assert.Equal((1, 1.6f, 0.05f, 96f, 0.2f, 24f), (blink.Charges, blink.Recharge, blink.Cast, blink.Distance, blink.Invuln, blink.MinDistance));   // 2026-11-13: 1칸·96px 시작, 2026-11-18: 구르기처럼 2초·시전 0.05, 2026-11-25: 충전 1.6초
         var fx = blink.Effect!.Effect.Def;
         Assert.Equal("fx_blink", fx.Id);
         Assert.Same(defs.Sprites.Get("miniltng"), fx.Sprite!.Def);
@@ -392,7 +392,7 @@ public sealed class HeroBlinkTests
         Assert.Equal(5, mastery.MaxLevel);
         Assert.Empty(mastery.PerLevel);
         Assert.Null(mastery.Icon!.Tint);
-        Assert.Equal("icon_teleport", mastery.Icon.Sprite.Id);
+        Assert.Equal("d2icon_teleport", mastery.Icon.Sprite.Id);   // 2026-11-25 디아2 순간이동 아이콘으로(HUD 순간이동 칸과 같음)
         Assert.Equal([StatKey.BlinkDistance, StatKey.BlinkCharges, StatKey.BlinkInvuln, StatKey.BlinkDistance, StatKey.BlinkCast],
                      mastery.Levels!.Select(l => Assert.Single(l).Key));
         Assert.Equal([24f, 1f, 0.1f, 24f, -0.05f], mastery.Levels!.Select(l => Assert.Single(l).Value));

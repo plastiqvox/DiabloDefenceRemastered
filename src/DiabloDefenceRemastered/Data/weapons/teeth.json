@@ -2,12 +2,13 @@
 // 그림 디아2 teethMissile(32방향)·맞음 teethexplode. 아이콘 = 디아2 원작(DC6 — 원본 skills.txt 의 IconCel, 2026-11-18).
 // 2026-11-18 사용자 "티스가 너무 좋다": 서클 1 중 마나가 가장 싸고(6) 쿨이 가장 짧은데(0.6) Lv8 한 대상 초당 피해가 240 으로 가장 높았다(차지드 볼트 200·아이스 볼트 196).
 // 마나 7·쿨 0.7·피해 7~15·발 수 2~6·사거리 280 으로 — Lv1 40 → 20(아이스 볼트 Lv1 과 같게 — "초반에 압도적으로 쾌적"), Lv8 240 → 약 128. 가까이 붙어 쏘는 산탄 성격은 남김
+// 2026-11-25 사용자 "티스 사거리 줄이자, 너무 좋다": 사거리 280 → 200(차지드 볼트 300 보다 짧게 — 붙어 쏘는 산탄). 피해·발 수는 그대로
 {
   "weapons": [
     { "id": "teeth", "circle": 1, "element": "magic", "name": "티스", "icon": { "sprite": "d2icon_teeth" }, "cast_clip": "cast_magic", "active": true, "mana_cost": 7, "cast_time": 0.15,
       "pattern": "fan", "targeting": { "type": "locked", "radius": 480 }, "projectile": "pj_teeth",
       "max_level": 8,
-      "base": { "speed": 380, "range": 280, "knockback": 8 },
+      "base": { "speed": 380, "range": 200, "knockback": 8 },
       "levels": {
         "damage":   [7, 8, 9, 10, 11, 12, 14, 15],
         "cooldown": [0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7],
@@ -17,7 +18,7 @@
   ],
   "projectiles": [
     { "id": "pj_teeth", "sprite": "d2_teeth", "scale": 0.6, "blend": "additive",
-      "radius": 6, "turn_rate": 0, "range": 280, "blocked_by_obstacles": true, "pierce": 1,
+      "radius": 6, "turn_rate": 0, "range": 200, "blocked_by_obstacles": true, "pierce": 1,
       "hit_effect": "fx_bone_hit",
       "light": { "fx": "none", "color": [230, 225, 205], "radius": 45, "intensity": 0.3, "height": 30 } }
   ]

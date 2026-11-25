@@ -579,8 +579,8 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
             owned++;
             if (w.Level < 8) return true;
         }
-        // 2026-11-15 줄 단위: 무기가 없거나, 키 주문 줄·자동 칸·패시브 줄에 빈칸이 있으면 쓸모 있음(꽉 차면 교체뿐이라 만렙 빌드에는 안 감)
-        return owned == 0 || Progression.Build.ActiveCount(hero) < Progression.Build.ActiveCap(hero) || Progression.Build.AutoCount(hero) < WeaponSlots.AutoSlots
+        // 2026-11-15 줄 단위: 무기가 없거나, 스킬 줄(2026-11-25 자동 무기 포함)·패시브 줄에 빈칸이 있으면 쓸모 있음(꽉 차면 교체뿐이라 만렙 빌드에는 안 감)
+        return owned == 0 || Progression.Build.SkillCount(hero) < Progression.Build.ActiveCap(hero)
             || Progression.Build.PassiveRowCount(hero) < hero.PassiveSlotsOpen;
     }
 

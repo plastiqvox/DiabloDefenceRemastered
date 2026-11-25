@@ -74,7 +74,7 @@ public static class HeroShots
 
     /// <summary>주인공 쪽 장판(지옥불 장판·진화 <c>ground_pool</c> 효과). 틱은 만든 다음 틱부터.</summary>
     public static Hazard Pool(World world, int slotIndex, EffectRef? effect, Vector2 pos, float radius, float duration, float tickInterval,
-                              float tickDamage, float damagePct, float critChance, float effectScale = 1f)
+                              float tickDamage, float damagePct, float effectScale = 1f)
     {
         var h = world.Hazards.Add();
         h.Effect = effect?.Effect.Def;
@@ -91,7 +91,6 @@ public static class HeroShots
         h.NextTickIn = 0f;
         h.TickDamage = tickDamage;
         h.DamagePct = damagePct;
-        h.CritChance = critChance;
         h.WeaponSlot = (sbyte)slotIndex;
         return h;
     }

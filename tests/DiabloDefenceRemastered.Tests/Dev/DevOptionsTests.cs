@@ -219,15 +219,14 @@ public sealed class DevOptionsTests
     public void Weapons_MoreThanOpenSlots_IsInvalid()
     {
         var basic = TestDefs.Basic();
-        var weapons = Enumerable.Range(0, 6).Select(i => TestDefs.Weapon($"w{i}")).ToList();
+        // 2026-11-25 자동 칸을 스킬 줄로 합침: 키 주문 + 자동 무기 ≤ 스킬 칸 4, 자동 무기 ≤ 1
+        var weapons = Enumerable.Range(0, 6).Select(i => TestDefs.Weapon($"w{i}") with { Active = i < 5 }).ToList();
         var defs = new GameDefs { Rules = basic.Rules, Stages = basic.Stages, Weapons = new DefTable<WeaponDef>(weapons), HeroClasses = basic.HeroClasses };
-        Assert.Empty(Check(defs, "--weapons", "w0:1,w1:1,w2:1,w3:1"));
+        Assert.Empty(Check(defs, "--weapons", "w0:1,w1:1,w2:1,w5:1"));
         var e = Assert.Single(Check(defs, "--weapons", "w0:1,w1:1,w2:1,w3:1,w4:1"));
-        Assert.Contains("패시브 칸 4", e.Message, StringComparison.Ordinal);   // 시험 무기는 자동 무기 — 패시브 줄(2026-11-15)
-        // 액트 2 부터면 패시브 칸 하나 더(RunSlots — 시험 규칙 계단 +1)
-        var acts = RoomActs.Defs();
-        var withWeapons = new GameDefs { Rules = acts.Rules, Stages = acts.Stages, Weapons = new DefTable<WeaponDef>(weapons), HeroClasses = acts.HeroClasses };
-        Assert.Empty(Check(withWeapons, "--room", "2:1", "--weapons", "w0:1,w1:1,w2:1,w3:1,w4:1"));
+        Assert.Contains("스킬 칸 4", e.Message, StringComparison.Ordinal);
+        var auto2 = new GameDefs { Rules = basic.Rules, Stages = basic.Stages, Weapons = new DefTable<WeaponDef>(weapons.Select(w => w with { Active = false }).ToList()), HeroClasses = basic.HeroClasses };
+        Assert.Contains("자동 스킬 2개", Assert.Single(Check(auto2, "--weapons", "w0:1,w1:1")).Message, StringComparison.Ordinal);
     }
 
     [Fact]

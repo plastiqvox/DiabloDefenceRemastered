@@ -64,6 +64,9 @@ public sealed class RealDataLoadTests
         Assert.Equal(0.10f, Potion("dt_elite"));
         Assert.Equal(0.30f, Potion("dt_unique"));
         Assert.Equal(1f, Potion("dt_miniboss"));
+        int Chest(string table) => r.Defs.DropTables.Get(table).Entries.Single(x => x.Pickup.Def.Id == "elite_chest").Value![0];
+        Assert.Equal(1, Chest("dt_miniboss"));   // 2026-11-25 사용자 "중간 보스 보상이 너무 세다": 강화 3 → 1(방 덤 보상과 합쳐 2)
+        Assert.Equal(3, Chest("dt_boss"));
         Assert.Equal(PickupKind.PotionStack, r.Defs.Pickups.Get("healing_potion").Kind);
     }
 }

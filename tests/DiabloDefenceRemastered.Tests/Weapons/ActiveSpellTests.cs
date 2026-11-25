@@ -62,6 +62,39 @@ public class ActiveSpellTests
         Assert.Equal(1, Shots(w));
     }
 
+    /// <summary>
+    /// 2026-11-25 사용자 "자동 스킬 슬롯 빼고 QWER 에 할당, E 에 들어가면 E 는 자동 스킬 슬롯": 자동 무기도 스킬 줄 한 칸(키 자리)을 차지하고,
+    /// 줄 4칸이 차면 새 무기는 교체 — 새 키 주문은 아무 칸, 새 자동 무기는 자동 무기 칸만(자동 1개 상한).
+    /// </summary>
+    [Fact]
+    public void AutoWeapon_TakesKeySlot_RowSharedWithKeySpells()
+    {
+        var t = World();
+        var w = t.World;
+        var hero = w.Hero;
+        hero.Weapons[1] = hero.Weapons[0];
+        CombatKit.SetWeapon(w, 0, CombatKit.Mm, 1);   // Q = 자동
+        HeroStats.Recompute(w);
+        t.AddEnemy(hero.Pos + new Vector2(200f, 0f));
+        Assert.Equal(1, WeaponsSystem.SpellIndex(hero, 1));          // 키 주문은 W
+        var mana = hero.Mana;
+        Step(t, CommandButtons.Spell1);                              // Q 는 자동 칸 — 키 주문을 쓰지 않음
+        Assert.Equal(mana, hero.Mana, 3);
+        Step(t, CommandButtons.Spell2);
+        Assert.True(hero.Mana < mana);
+
+        hero.WeaponSlotsOpen = 4;
+        var fb = ActiveFireball();
+        for (var i = 2; i < 4; i++) hero.Weapons[i] = new WeaponSlot { Def = fb with { Id = $"t_key{i}" }, Level = 1, MaxedAtTick = -1 };
+        Assert.Equal(4, Core.Sim.Progression.Build.SkillCount(hero));
+        Assert.True(Core.Sim.Progression.Build.RowFull(hero, fb with { Id = "t_new_key" }));
+        Assert.Equal(-1, Core.Sim.Progression.Build.FirstEmptyWeapon(hero, fb with { Id = "t_new_key" }));
+        hero.Weapons[3] = default;
+        Assert.False(Core.Sim.Progression.Build.RowFull(hero, fb with { Id = "t_new_key" }));
+        Assert.Equal(3, Core.Sim.Progression.Build.FirstEmptyWeapon(hero, fb with { Id = "t_new_key" }));
+        Assert.True(Core.Sim.Progression.Build.RowFull(hero, CombatKit.Extra("t_new_auto")));   // 자동은 이미 하나
+    }
+
     [Fact]
     public void Mana_NotEnough_NoCast_RegenAfterDelay()
     {

@@ -1515,10 +1515,14 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private static Rgb LampColor(World w, Lamp lamp) =>
         (lamp.Lit || lamp.Known) && Core.Sim.Heroes.Lantern.BuffDef(w, lamp.Buff) is { } buff ? buff.Color : LampFlame;
 
-    /// <summary>켜진 등불 버프 영역 테두리(바닥 고리, 반경 = <c>lamps.radius</c> — 아이소 납작, 천천히 숨 쉼). 이 안에 서면 버프.</summary>
+    /// <summary>
+    /// 켜진 등불 버프 영역 테두리(바닥 고리, 반경 = <c>lamps.radius</c> — 아이소 납작, 천천히 숨 쉼). 이 안에 서면 버프.
+    /// 주인공이 켜서 버프를 들고 있는 등불(<c>World.HeldLamp</c> — 영역 밖에서도 버프가 따라옴)은 그리지 않는다(2026-11-25 사용자 "버프 먹으면 아래 원은 사라지게").
+    /// </summary>
     private void LampZone(Primitives prim, Lamp lamp, LampRulesDef? rules, Rgb color, float fade, float time)
     {
         if (rules is null || _ringTex is not { } ring) return;
+        if (_world is { } hw && ReferenceEquals(Core.Sim.Heroes.Lantern.HeldLamp(hw), lamp)) return;
         var r = rules.Radius;
         var pulse = 0.5f + 0.5f * MathF.Sin(time * 2f + lamp.Pos.X * 0.01f);
         var src = new RectI(0, 0, ring.Width, ring.Height);
@@ -2009,6 +2013,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             foreach (var o in CritOutline) _ui.Text(text, at + o, size, Rgb.Black, a * 0.85f);
             _ui.Text(text, at, size, buff.Color, a);
         }
+        LampBuffBadge(w, f);
         // 버프를 아는 꺼진 등불(2026-11-24 "버프가 뭔지 미리 알 수 있는 확률"): 등불 위에 이름 — 저주면 피해 가게
         foreach (var lamp in w.Lamps)
         {
@@ -2024,6 +2029,33 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     }
 
     private const float LampLabelLift = 100f;
+
+    /// <summary>주인공 버프 아이콘 자리(주인공 발에서 — 머리 오른쪽 위)·반지름.</summary>
+    private static readonly Vector2 LampBadgeOffset = new(24f, -70f);
+    private const float LampBadgeRadius = 7f;
+
+    /// <summary>
+    /// 등불 버프를 받는 동안 주인공 머리 옆 버프 색 불꽃 아이콘(2026-11-25 사용자 "캐릭터 주변에 버프 아이콘 표시"). HUD 왼쪽 위 등불 칸의 점과 같은 꼴.
+    /// 등불 영역·든 등불 밖에서 남은 시간(<c>linger</c>)으로 버티는 중이면 그 비율만큼 흐려지고 마지막 1초는 깜빡인다. 저주면 붉은 테.
+    /// </summary>
+    private void LampBuffBadge(World w, WorldFrame f)
+    {
+        if (Core.Sim.Heroes.Lantern.ActiveBuff(w) is not { } buff || Core.Sim.Heroes.Lantern.LampRules(w) is not { } rules) return;
+        var a = 1f;
+        if (Core.Sim.Heroes.Lantern.HeroLamp(w) is null)
+        {
+            var left = w.Hero.LampBuffTime;
+            a = 0.4f + 0.6f * Math.Clamp(left / MathF.Max(0.01f, rules.Linger), 0f, 1f);
+            if (left < 1f && MathF.Sin(f.StageTick * World.Dt * 18f) < 0f) a *= 0.3f;
+        }
+        var at = f.HeroDraw - f.Camera + LampBadgeOffset;
+        var flick = 0.85f + 0.15f * MathF.Sin(f.StageTick * 0.4f);
+        _ui.Disc(at, LampBadgeRadius + 2f, Rgb.Black, 0.6f * a);
+        if (buff.Curse) _ui.Disc(at, LampBadgeRadius + 1f, new Rgb(200, 40, 40), a);
+        _ui.Disc(at, LampBadgeRadius * 1.5f * flick, buff.Color, 0.35f * a);
+        _ui.Disc(at, LampBadgeRadius * flick, buff.Color, a);
+        _ui.Disc(at, LampBadgeRadius * 0.4f, Rgb.White, a);
+    }
 
     private static string LampBuffLabel(LampBuffDef buff) => buff.Curse ? buff.Name + " (저주)" : buff.Name;
 

@@ -14,9 +14,9 @@
     { "id": "field_runner", "name": "질주", "meta_locked": true, "icon": { "sprite": "FieldRunner" }, "max_level": 5,
       "per_level": { "move_pct": 0.08, "pickup_pct": 0.20 } },
     // 순간이동 숙련(기획 v0.9.5 6절 V21, 설계서 6.20 ⑯ — 2026-11-13 사용자 결정: 1칸·짧은 거리에서 시작해 숙련으로 자람): 레벨마다 다른 효과 levels[k] = Lv(k+1) 에 더함.
-    // 거리 120 → 2칸 → 도착 무적 0.3초 → 거리 144 → 시전 0초. 아이콘은 원작 순간이동 마법 아이콘
+    // 거리 120 → 2칸 → 도착 무적 0.3초 → 거리 144 → 시전 0초. 아이콘은 원작 순간이동 마법 아이콘(2026-11-25 디아2 것 d2icon_teleport — HUD 순간이동 칸과 같게)
     // (2026-11-18 구르기처럼 한 칸 2초·시전 0.05초가 되며 Lv3 충전 −15% 는 0.3초뿐이라 도착 무적 +0.1초로, Lv5 시전 −0.10 은 −0.05 로 바꿈)
-    { "id": "blink_mastery", "name": "순간이동 숙련", "icon": { "sprite": "icon_teleport" }, "max_level": 5,
+    { "id": "blink_mastery", "name": "순간이동 숙련", "icon": { "sprite": "d2icon_teleport" }, "max_level": 5,
       "levels": [ { "blink_distance": 24 }, { "blink_charges": 1 }, { "blink_invuln": 0.1 }, { "blink_distance": 24 }, { "blink_cast": -0.05 } ] },
     // 발동 패시브·CC(2026-11-15 사용자 결정 "롤 같은 패시브", "스택이 쌓이면 데미지가 올라간다던지", "슬로우나 스턴, CC기도"). 규칙(창·쿨·상한)은 Sim/Weapons/Procs.
     // desc = 카드 첫 줄(조건), per_level = 수치. 아이콘 = 원작 마법 아이콘(Table/icons.json)

@@ -224,7 +224,7 @@ internal sealed class CursePattern : IFirePattern
 }
 
 /// <summary>
-/// 시체 폭발(2026-11-18 네크로맨서 — 코프스·포이즌 익스플로전): 조준 자리에서 <c>corpse_range</c>(기본 160) 안 가장 가까운 시체(<c>CombatState.Corpses</c>)를 터뜨려
+/// 시체 폭발(2026-11-18 네크로맨서 — 코프스·포이즌 익스플로전): 조준 자리(<c>cast_range</c> 가 있으면 주인공에서 그 거리 안으로 당김 — 2026-11-25)에서 <c>corpse_range</c>(기본 160) 안 가장 가까운 시체(<c>CombatState.Corpses</c>)를 터뜨려
 /// 반경 <c>radius</c> 안 적 모두에게 <c>damage</c> + 시체 최대 체력 × <c>corpse_pct</c>(원소는 무기 — 독이면 대부분 독 틱). 터짐 그림 = 무기 <c>effect</c>.
 /// 시체가 없으면 못 쏨(마나·쿨을 돌려줌).
 /// </summary>
@@ -247,6 +247,9 @@ internal sealed class CorpseExplosionPattern : IFirePattern
         var origin = world.Hero.Pos;
         var point = Targetings.FacingPoint(world, origin, 1f);
         aim?.Aim(world, origin, 0, out point, out _);
+        // 시전 거리(2026-11-25 사용자 "시폭 계열 화력이 너무 좋다 — 사거리 너프"): 잡은 대상은 멀어도 잡혀 있어(locked) 그 자리를 주인공에서 base.cast_range 안으로 당긴다
+        if (def.Base.TryGetValue("cast_range", out var castRange) && Vector2.Distance(origin, point) > castRange)
+            point = origin + FirePatterns.Dir(origin, point, world.Hero.Facing) * castRange;
         var corpses = world.Combat.Corpses;
         var range = def.Base.GetValueOrDefault("corpse_range", 160f);
         var best = -1;
@@ -268,7 +271,7 @@ internal sealed class CorpseExplosionPattern : IFirePattern
         {
             var ticks = MathF.Max(1f, cloud / CloudTick);
             var per = amount / (ticks * Elements.PoisonInstant + (cloud + Elements.PoisonTime) * Elements.PoisonShare / Elements.PoisonTime);
-            HeroShots.Pool(world, slotIndex, def.Effect, pos, stats.Radius, cloud, CloudTick, per, stats.DamagePct, stats.CritChance, stats.AreaMul);
+            HeroShots.Pool(world, slotIndex, def.Effect, pos, stats.Radius, cloud, CloudTick, per, stats.DamagePct, stats.AreaMul);
             return true;
         }
         var buf = world.Combat.Query;
@@ -553,7 +556,7 @@ internal sealed class GroundPoolPattern : IFirePattern
                 at += new Vector2(MathF.Cos(a), MathF.Sin(a)) * stats.Radius;
             }
             HeroShots.Pool(world, slotIndex, def.Effect ?? def.BaseWeapon?.Def.Effect, at, stats.Radius, stats.Duration, stats.HitInterval,
-                           stats.Damage, stats.DamagePct, stats.CritChance, stats.AreaMul);
+                           stats.Damage, stats.DamagePct, stats.AreaMul);
         }
         return stats.Count > 0;
     }
@@ -601,7 +604,7 @@ internal sealed class TurretPattern : IFirePattern
                 p = at + new Vector2(MathF.Cos(ang), MathF.Sin(ang)) * HeadSpread;
                 if (arena is not null && !arena.Iso.IsInsideMap(p)) p = at;
             }
-            var h = HeroShots.Pool(world, slotIndex, def.Effect, p, 4f, stats.Duration, 999f, 0f, 0f, 0f);
+            var h = HeroShots.Pool(world, slotIndex, def.Effect, p, 4f, stats.Duration, 999f, 0f, 0f);
             h.Turret = true;
             h.BurstIn = 0.3f + i * HeadStagger;
             h.Facing = dir;

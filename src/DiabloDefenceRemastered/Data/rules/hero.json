@@ -13,10 +13,11 @@
       // 순간이동(기획 v0.9.5 3절 V21 — 열린 질문 58, 설계서 6.20 ⑭): Space, 칸 1·한 칸 6초·시전 0.15초·96px·도착 무적 0.2초, 24px 도 못 가면 못 함.
       // 2026-11-13 사용자 결정: 첫 판부터 2칸·160px 는 길다 → 1칸·96px 에서 시작, 순간이동 숙련이 거리·칸을 늘린다(passives.json).
       // 2026-11-18 사용자 결정 "텔포는 다른 게임의 구르기 같은 것": 한 칸 6초 → 2초, 시전 0.15 → 0.05초(누르면 거의 바로). 칸·거리·무적은 그대로.
+      // 2026-11-25 사용자 "텔포 약간 쿨타임 줄여줘": 한 칸 2.0 → 1.6초
       // effect = 떠난 자리·도착 자리(fx_blink — 원작 순간이동 그림은 다음 가져오기 때). 객체 꼴로 적는다(정의 모양 시험이 로더 없이 읽음)
       // 자동 스킬(2026-11-21 사용자 결정 A "키 주문 액션이 주, 자동은 보조" — gdd 48절): 피해 × damage_mul ÷ (1 + level_damp × (레벨 − 1)). Lv1 ×0.65, Lv8 ×0.32. 첫 값(0.5 는 측정에서 너무 약함) — 측정(ROOM dmg_key·dmg_auto)으로 맞춘다
       "auto_skill": { "damage_mul": 0.65, "level_damp": 0.15 },
-      "blink": { "charges": 1, "recharge": 2.0, "cast": 0.05, "distance": 96, "invuln": 0.2, "min_distance": 24, "effect": { "effect": "fx_blink" } }
+      "blink": { "charges": 1, "recharge": 1.6, "cast": 0.05, "distance": 96, "invuln": 0.2, "min_distance": 24, "effect": { "effect": "fx_blink" } }
     },
     // 기획 4.3(v0.8.1): 1→5, 2→15, 19→185, 20→215, 39→785, 40→825. 2026-11-24 사용자 "레벨업이 너무 잦음" — 모두 ×2.5(1→12, 2→37, 19→462, 39→1962):
     // 직접 깬 액트 1 이 Lv26(방마다 약 3번) → 같은 처치 수면 Lv17 안팎(방마다 약 2번)
@@ -31,7 +32,7 @@
       "xp_on_kill": true,                                     // 2026-11-15 사용자 결정 "경험치 보석을 없애기" — 처치 순간 바로 경험치
       // 2026-11-18 육성 개편 1단계(죽은 규칙 정리 — audit 6.1): 레벨업 무기·패시브 카드 가중(weights)·초반 새 무기 보장(guarantee_new_weapon_at)·채움 카드 filler_potion 은
       // stat_cards 가 있어 돌지 않아 데이터에서 뺐다. 코드 길(ProgressionService.MakeLevelOffer 의 옛 갈래)은 합성 정의 시험이 기대어 남김
-      "weapon_slots": 4, "passive_slots": 3,                  // 액티브 줄(키 주문)·패시브 줄 칸 수 — 2026-11-15 고정 4·4(stairs 0). 2026-11-18 자동 스킬이 따로 1칸(WeaponSlots.AutoSlots)이 되며 패시브 4 → 3(예전 4칸 중 1칸이 자동 스킬 — 같은 힘)
+      "weapon_slots": 4, "passive_slots": 3,                  // 액티브 줄(키 주문)·패시브 줄 칸 수 — 2026-11-15 고정 4·4(stairs 0). 2026-11-18 자동 스킬이 따로 1칸(WeaponSlots.AutoSlots)이 되며 패시브 4 → 3(예전 4칸 중 1칸이 자동 스킬 — 같은 힘). 2026-11-25 사용자 "자동 스킬 슬롯 빼고 QWER 에": 자동 스킬도 이 4칸에 듦(보충 없음)
       "rerolls": 3, "skip_heal": 10, "input_lock": 0.4,
       "fillers": [
         { "id": "filler_temper", "name": "단련", "heal": 5, "stats": { "max_hp": 5 }, "icon": { "sprite": "IncHealth", "tint": [200, 200, 200] } }
