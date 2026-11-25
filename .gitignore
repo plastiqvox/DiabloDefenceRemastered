@@ -22,3 +22,6 @@ logs/
 *.[sS][oO][lL]
 *.[dD][uU][nN]
 *.[aA][mM][pP]
+
+# 패키지를 프로젝트 안에 받은 실행(NUGET_PACKAGES)이 남기는 캐시
+.nuget/
