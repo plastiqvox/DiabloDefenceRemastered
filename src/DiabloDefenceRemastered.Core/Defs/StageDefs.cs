@@ -210,6 +210,11 @@ public sealed record StageScaling
     public float RoomHp { get; init; }
     public float RoomDamage { get; init; }
     public bool ByRoom => RoomHp != 0f || RoomDamage != 0f;
+    /// <summary>
+    /// 중간 보스·보스 본체(<c>time_scaling</c> 거짓) 피해 배율(2026-11-24 사용자 "적들의 데미지가 너무 약함 — 이속·텔포로 피하는 실력으로"). 체력은 그대로, 패턴의 투사체·장판·돌진도 이 배율.
+    /// 방 순번·시간 성장은 받지 않는다(본체는 정한 값 그대로라는 규칙은 유지 — 액트마다 한 값).
+    /// </summary>
+    public float BossDamage { get; init; } = 1f;
 }
 
 /// <summary>

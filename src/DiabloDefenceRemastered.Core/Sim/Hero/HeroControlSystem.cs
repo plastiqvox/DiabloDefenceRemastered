@@ -30,7 +30,7 @@ public sealed class HeroControlSystem : ISimSystem
         }
 
         var regen = hero.Stats[StatKey.Regen];
-        if (regen > 0f && hero.Hp < hero.MaxHp) hero.Hp = MathF.Min(hero.MaxHp, hero.Hp + regen * World.Dt);
+        if (regen > 0f && hero.Hp < hero.MaxHp && !world.CombatOver) hero.Hp = MathF.Min(hero.MaxHp, hero.Hp + regen * World.Dt);
         // v0.9.1 물약 칸(6.19): 마시기는 이 틱부터 회복 — 서서히 회복은 단계와 상관없이 판 틱마다(시간 효과 시계가 아님)
         if ((world.Command.Buttons & CommandButtons.Drink) != 0 && world.Outcome == RunOutcome.Running) HeroPotions.Drink(world);
         if ((world.Command.Buttons & CommandButtons.DrinkMana) != 0 && world.Outcome == RunOutcome.Running) HeroPotions.DrinkMana(world);

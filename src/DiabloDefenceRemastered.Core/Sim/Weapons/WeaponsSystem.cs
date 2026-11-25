@@ -83,7 +83,7 @@ public sealed class WeaponsSystem : ISimSystem
         if (max <= 0f) return;
         hero.ManaIdle += World.Dt;
         var delay = world.Defs.Rules.Hero?.ManaDelay ?? 0.6f;
-        if (hero.ManaIdle >= delay) hero.Mana = MathF.Min(max, hero.Mana + MathF.Max(0f, hero.Stats[StatKey.ManaRegen]) * World.Dt);
+        if (hero.ManaIdle >= delay && !world.CombatOver) hero.Mana = MathF.Min(max, hero.Mana + MathF.Max(0f, hero.Stats[StatKey.ManaRegen]) * World.Dt);
     }
 
     /// <summary>active 칸 <paramref name="slot"/> 의 주문 키 자리(0~3, 무기 칸 순서에서 몇 번째 active 인가). 4 번째 넘으면 −1(키 없음).</summary>

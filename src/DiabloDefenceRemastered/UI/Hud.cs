@@ -422,7 +422,7 @@ public sealed class Hud(AppServices app) : IWorldBound
         }
         DrawXpBar(c, XpBox, m.XpRatio);
         var lampBuff = Lantern.ActiveBuff(_world);
-        if (lampBuff is not null && Lantern.Rules(_world)?.Lamps is { } lampRules)
+        if (lampBuff is not null && Lantern.LampRules(_world) is { } lampRules)
             DrawLampBuff(c, lampBuff, SkillInfo.LampBuffEffect(_world, lampBuff), Lantern.HeroLamp(_world), lampRules, _world.Hero.LampBuffTime, _world.Tick);
         Ui.Centered(c, string.Create(Inv, $"Lv {m.Level}"), XpBox.Center.X, XpBox.Y0 - 17, Theme.SmallText, XpGoldLight);
         DrawPotionSlot(c, app, m.Potions, m.PotionSlots, m.HealTarget >= 0f, BeltFlashing, _world.Tick);

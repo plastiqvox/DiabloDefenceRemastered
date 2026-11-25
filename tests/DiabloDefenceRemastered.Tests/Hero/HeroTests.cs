@@ -60,7 +60,7 @@ public class HeroTests
 
         // 실제 경험치 곡선(기획 4.3 v0.8.1)
         var curve = t.World.Defs.Rules.XpCurve;
-        Assert.Equal([5, 15, 185, 215, 785, 825], new[] { 1, 2, 19, 20, 39, 40 }.Select(l => XpCurve.Need(curve, l)));
+        Assert.Equal([12, 37, 462, 537, 1962, 2062], new[] { 1, 2, 19, 20, 39, 40 }.Select(l => XpCurve.Need(curve, l)));
     }
 
     [Fact]
@@ -164,5 +164,36 @@ public class HeroTests
         t.Hero.Hp = t.Hero.MaxHp - 0.01f;
         t.Step(10);
         Assert.Equal(t.Hero.MaxHp, t.Hero.Hp);
+    }
+
+    /// <summary>전투가 끝나면(보상 단계부터) 체력 회복 능력치·마나 회복이 멈춘다 — 정리 단계까지는 돈다(2026-11-24 "전투가 끝나면 피나 마나 회복은 안 되게").</summary>
+    [Theory]
+    [InlineData(RoomPhase.Survive, true)]   // 합성 방의 정리 단계는 적이 없어 바로 보상으로 넘어가 생존으로 본다
+    [InlineData(RoomPhase.Reward, false)]
+    [InlineData(RoomPhase.Doors, false)]
+    public void Regen_StopsWhenCombatOver(RoomPhase phase, bool regenerates)
+    {
+        var t = CombatKit.RoomWorld(phase);
+        var w = t.World;
+        Assert.Equal(!regenerates, w.CombatOver);
+        w.Combat.Mods[(int)StatKey.Regen] = 3f;
+        w.Combat.Mods[(int)StatKey.MaxMana] = 100f;
+        w.Combat.Mods[(int)StatKey.ManaRegen] = 30f;
+        w.Combat.StatsDirty = true;
+        t.Step();
+        t.Hero.Hp = 50f;
+        t.Hero.Mana = 10f;
+        t.Hero.ManaIdle = 10f;
+        t.Step(60);
+        if (regenerates)
+        {
+            Assert.True(t.Hero.Hp > 52f);
+            Assert.True(t.Hero.Mana > 30f);
+        }
+        else
+        {
+            Assert.Equal(50f, t.Hero.Hp, 3);
+            Assert.Equal(10f, t.Hero.Mana, 3);
+        }
     }
 }

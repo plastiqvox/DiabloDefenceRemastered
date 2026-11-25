@@ -840,6 +840,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     /// 열린 상자는 빈 상자), 못 쓰면 <see cref="PickupDef.Draw"/> 대체(exe PNG·코드 마름모 — 열린 상자는 흐리게). 경험치 보석은 <c>draw.color</c> 가산 빛(7층, 원작 돌이면 0.6배).
     /// 시야 밖이면 빛까지 그리지 않는다(기획 11.1 시야 규칙).
     /// </summary>
+    private const float PickupBlinkSeconds = 3f;
+
     private void DrawPickups(SpriteBatch batch, WorldFrame f, Primitives prim)
     {
         var w = f.World;
@@ -849,6 +851,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var pos = Vector2.Lerp(p.PrevPos, p.Pos, _alphaInterp);
             var fogA = f.Fog ? FogMath.PosAlpha(w.Visibility, pos, f.StageTick, f.HeroDraw) : 1f;
             if (fogA <= 0f) continue;
+            // 사라지기 직전 깜빡임(2026-11-24 "일정 시간 지나면 사라지게") — 끝 몇 초, 남은 시간이 짧을수록 빠르게
+            if (Core.Sim.Pickups.PickupsSystem.LifeLeft(w, p) is var left && left < PickupBlinkSeconds)
+                fogA *= MathF.Sin(f.StageTick * World.Dt * (8f + 10f * (1f - left / PickupBlinkSeconds))) > 0f ? 1f : 0.25f;
             var opened = PickupArt.IsOpenedObject(p);
             var floorDrawn = false;
             if (p.Def.Floor is { } floor && floor.Sprite.Def is var fs && Art.TryGetSprite(fs, "", out var fh))
@@ -1142,7 +1147,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private void CollectEffectLights(WorldFrame f)
     {
         // 켜진 방 등불(2026-11-21): 바닥을 비추는 빛(반경 = rules.lantern.lamps.radius, 조금 일렁임, 색 = 버프 색)
-        if (f.World.Defs.Rules.Lantern?.Lamps is { } lampRules)
+        if (Core.Sim.Heroes.Lantern.LampRules(f.World) is { } lampRules)
             foreach (var lamp in f.World.Lamps)
                 if (lamp.Lit)
                 {
@@ -1356,10 +1361,10 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             {
                 var tip = p + LampCandleTips[i];
                 if (i < lit) Flame(tip, i, LampFlameScale * 0.5f, 0.9f);
-                else Glow(prim, tip, 3f + pulse, LampFlame, 0.8f);   // 숯불(어둠 속 길잡이)
+                else Glow(prim, tip, 3f + pulse, color, 0.8f);   // 숯불(어둠 속 길잡이 — 버프를 알면 그 색)
             }
             var src = new RectI(0, 0, prim.Light.Width, prim.Light.Height);
-            _additive.Add(new GlowDraw(prim.Light, src, new RectF(p.X - 40f, p.Y - 14f, p.X + 40f, p.Y + 14f), LampFlame, 0.5f + 0.4f * pulse));
+            _additive.Add(new GlowDraw(prim.Light, src, new RectF(p.X - 40f, p.Y - 14f, p.X + 40f, p.Y + 14f), color, 0.5f + 0.4f * pulse));
         }
     }
 
@@ -1495,17 +1500,20 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             // 켤 수 있음: 숯불 + 바닥에 숨 쉬는 주황 고리(어둠 속에서 "여기 켜라")
             var pulse = 0.5f + 0.5f * MathF.Sin(time * 2.5f + p.X * 0.01f);
             var kindle = rules is { KindleTime: > 0f } kr ? Math.Clamp(lamp.Kindle / kr.KindleTime, 0f, 1f) : 0f;   // 켜는 중이면 숯불이 커짐
-            Glow(prim, top, 10f + 2f * pulse + 14f * kindle, LampFlame, 0.8f);
+            Glow(prim, top, 10f + 2f * pulse + 14f * kindle, color, 0.8f);
             Glow(prim, top, 3f, new Rgb(255, 220, 160), 0.9f);
             var src = new RectI(0, 0, prim.Light.Width, prim.Light.Height);
-            _additive.Add(new GlowDraw(prim.Light, src, new RectF(p.X - 40f, p.Y - 14f, p.X + 40f, p.Y + 14f), LampFlame, 0.5f + 0.4f * pulse));
+            _additive.Add(new GlowDraw(prim.Light, src, new RectF(p.X - 40f, p.Y - 14f, p.X + 40f, p.Y + 14f), color, 0.5f + 0.4f * pulse));
         }
     }
 
 
-    /// <summary>등불 불꽃 색 — 켜진 동안 버프 색(2026-11-21 "횃불이 랜덤한 버프 영역": 색으로 버프를 읽음), 꺼짐·켜는 중은 주황.</summary>
+    /// <summary>
+    /// 등불 불꽃 색 — 켜진 동안 버프 색(2026-11-21 "횃불이 랜덤한 버프 영역": 색으로 버프를 읽음). 꺼졌어도 버프를 아는 등불(미리 보기·한 번 켬 — <see cref="Lamp.Known"/>)은 숯불도 버프 색,
+    /// 모르면 주황.
+    /// </summary>
     private static Rgb LampColor(World w, Lamp lamp) =>
-        lamp.Lit && Core.Sim.Heroes.Lantern.BuffDef(w, lamp.Buff) is { } buff ? buff.Color : LampFlame;
+        (lamp.Lit || lamp.Known) && Core.Sim.Heroes.Lantern.BuffDef(w, lamp.Buff) is { } buff ? buff.Color : LampFlame;
 
     /// <summary>켜진 등불 버프 영역 테두리(바닥 고리, 반경 = <c>lamps.radius</c> — 아이소 납작, 천천히 숨 쉼). 이 안에 서면 버프.</summary>
     private void LampZone(Primitives prim, Lamp lamp, LampRulesDef? rules, Rgb color, float fade, float time)
@@ -1829,7 +1837,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             PortalMotes(prim, fx.Event.Pos, fx.Scale, rl.Color, now, fade);
         }
         // 방 등불(2026-11-21 — 불꽃·막대·영역 고리, 받침 그림이 없으면 코드 그림)
-        foreach (var lamp in f.World.Lamps) DrawLamp(prim, lamp, now, f.World.Defs.Rules.Lantern?.Lamps);
+        foreach (var lamp in f.World.Lamps) DrawLamp(prim, lamp, now, Core.Sim.Heroes.Lantern.LampRules(f.World));
         // 코드로 그리는 내리꽂는 번개(감전 발동 — 2026-11-19)
         foreach (var fx in Fx.Effects)
             if (fx.Event.Def.Procedural == "strike")
@@ -1990,7 +1998,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         {
             var (pos, tick, buffIndex) = _lampPops[i];
             if (Core.Sim.Heroes.Lantern.BuffDef(w, buffIndex) is not { } buff) { _lampPops.RemoveAt(i); continue; }
-            var text = buff.Name;
+            var text = LampBuffLabel(buff);
             var age = (f.StageTick - tick + _alphaInterp) * World.Dt;
             if (age > LampPopSeconds || age < 0f) { _lampPops.RemoveAt(i); continue; }
             var k = age / LampPopSeconds;
@@ -2001,7 +2009,23 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             foreach (var o in CritOutline) _ui.Text(text, at + o, size, Rgb.Black, a * 0.85f);
             _ui.Text(text, at, size, buff.Color, a);
         }
+        // 버프를 아는 꺼진 등불(2026-11-24 "버프가 뭔지 미리 알 수 있는 확률"): 등불 위에 이름 — 저주면 피해 가게
+        foreach (var lamp in w.Lamps)
+        {
+            if (lamp.Lit || !lamp.Known || Core.Sim.Heroes.Lantern.BuffDef(w, lamp.Buff) is not { } buff) continue;
+            var text = LampBuffLabel(buff);
+            const float size = 14f;
+            var m = _ui.MeasureText(text, size);
+            var at = lamp.Pos - f.Camera - new Vector2(m.X * 0.5f, LampLabelLift);
+            var a = lamp.Ready ? 0.9f : 0.5f;
+            foreach (var o in CritOutline) _ui.Text(text, at + o, size, Rgb.Black, a * 0.85f);
+            _ui.Text(text, at, size, buff.Color, a);
+        }
     }
+
+    private const float LampLabelLift = 100f;
+
+    private static string LampBuffLabel(LampBuffDef buff) => buff.Curse ? buff.Name + " (저주)" : buff.Name;
 
     private void DrawWorldUi(RenderContext rc, WorldFrame f, ArtServices art)
     {

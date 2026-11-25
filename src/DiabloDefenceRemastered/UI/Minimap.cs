@@ -169,9 +169,9 @@ public sealed class Minimap(AppServices app) : IWorldBound
         if (room is { Shop: not null, Phase: RoomPhase.Reward or RoomPhase.Doors })
             into.Add(new MinimapDot(room.RewardSpot, MerchantColor, 6f, Outline: true));
 
-        // 방 등불(2026-11-21): 늘 보임 — 켜짐 = 버프 색, 켤 수 있음 흐린 주황, 꺼진 뒤 기다림 회색(찾아가게)
+        // 방 등불(2026-11-21): 늘 보임 — 켜짐 = 버프 색, 켤 수 있음 흐린 주황(버프를 알면 그 색 — 2026-11-24 미리 보기), 꺼진 뒤 기다림 회색(찾아가게)
         foreach (var lamp in world.Lamps)
-            into.Add(new MinimapDot(lamp.Pos, lamp.Lit ? Core.Sim.Heroes.Lantern.BuffDef(world, lamp.Buff)?.Color ?? LampLitColor : lamp.Ready ? LampReadyColor : Theme.Grey, lamp.Lit ? 4f : 3f));
+            into.Add(new MinimapDot(lamp.Pos, lamp.Lit ? Core.Sim.Heroes.Lantern.BuffDef(world, lamp.Buff)?.Color ?? LampLitColor : lamp.Ready ? (lamp.Known ? Core.Sim.Heroes.Lantern.BuffDef(world, lamp.Buff)?.Color : null) ?? LampReadyColor : Theme.Grey, lamp.Lit ? 4f : 3f));
 
         var cleanup = room is { Phase: RoomPhase.Cleanup };
         foreach (var e in world.Enemies.Items)

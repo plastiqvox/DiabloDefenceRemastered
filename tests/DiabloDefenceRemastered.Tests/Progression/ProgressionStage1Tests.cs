@@ -304,7 +304,7 @@ public class ProgressionStage1Tests
         Assert.False(r.HasErrors, string.Join("\n", r.Errors));
         var defs = r.Defs;
         Assert.Equal("reward_upgrade", defs.Rules.Rooms!.UpgradeReward!.Def.Id);
-        Assert.Equal(1f, defs.Rules.Rooms.BossHeal);
+        Assert.Equal(0f, defs.Rules.Rooms.BossHeal);   // 2026-11-24 "전투가 끝나면 회복 없음"
         var gloomy = defs.Rewards.Get("shrine_gloomy").Shrine!;
         Assert.Equal(2f, gloomy.Stats[StatKey.Armor]);
         Assert.Equal(-0.05f, gloomy.Stats[StatKey.DamagePct], 5);

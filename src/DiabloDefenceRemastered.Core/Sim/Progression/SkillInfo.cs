@@ -86,14 +86,16 @@ public static class SkillInfo
     /// </summary>
     public static SkillTip? LampBuff(World world)
     {
-        if (Heroes.Lantern.Rules(world)?.Lamps is not { } r || Heroes.Lantern.ActiveBuff(world) is not { } buff) return null;
+        if (Heroes.Lantern.LampRules(world) is not { } r || Heroes.Lantern.ActiveBuff(world) is not { } buff) return null;
         var lines = new List<string>(6);
         AddSigned(lines, world.Defs.Rules.LevelUp?.StatLabels, buff.Stats);
-        lines.Add(Heroes.Lantern.HeroLamp(world) is { } lamp
+        lines.Add(Heroes.Lantern.HeldLamp(world) is { } held
+            ? $"켠 등불이 꺼지기까지 {held.Burn.ToString("0", Inv)}초 — 영역 밖에서도 유지"
+            : Heroes.Lantern.HeroLamp(world) is { } lamp
             ? $"등불이 꺼지기까지 {lamp.Burn.ToString("0", Inv)}초 — 영역을 나가도 {r.Linger.ToString("0.#", Inv)}초 남음"
             : $"영역 밖 — {world.Hero.LampBuffTime.ToString("0.0", Inv)}초 뒤 사라짐");
-        lines.Add($"방 등불: 둘레에 {r.KindleTime.ToString("0.#", Inv)}초 머물면 켜지고 무작위 버프 영역이 된다(불꽃 색 = 버프). 다 타면 꺼지고 잠시 뒤 다시");
-        return new SkillTip(buff.Name, "등불", lines, []);
+        lines.Add($"방 등불: 둘레에 {r.KindleTime.ToString("0.#", Inv)}초 머물면 켜지고 무작위 버프(불꽃 색, 가끔 저주) — 직접 켠 등불의 버프는 다 탈 때까지 어디서든 유지. 다 타면 꺼지고 잠시 뒤 다시 켜면 같은 버프");
+        return new SkillTip(buff.Name, buff.Curse ? "등불 저주" : "등불", lines, []);
     }
 
     /// <summary>등불 버프 효과 한 줄("피해 +30% · …") — HUD 버프 칸·켤 때 글자.</summary>

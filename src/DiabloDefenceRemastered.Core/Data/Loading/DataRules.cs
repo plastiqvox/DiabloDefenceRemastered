@@ -489,6 +489,7 @@ internal static class DataRules
                 if (u.Npc is { } npc && !npcs.Contains(npc)) RuleErr("meta", at + ".npc", $"해금 '{u.Id}' 의 NPC '{npc}' 가 npcs 에 없다{IdSuggest.Hint(npc, npcs)}");
                 if (u.Tier > 1 && !meta.Tiers.Any(t => t.Tier == u.Tier)) RuleErr("meta", at + ".tier", $"해금 '{u.Id}' 의 계층 {u.Tier} 에 열림 조건(tiers)이 없다");
                 if (u.Requires is { } req && !meta.Upgrades.Any(x => x.Id == req)) RuleErr("meta", at + ".requires", $"해금 '{u.Id}' 의 선행 '{req}' 가 없다");
+                if (MathF.Abs(u.LampCurse) > 1f || MathF.Abs(u.LampReveal) > 1f) RuleErr("meta", at, $"해금 '{u.Id}' 의 lamp_curse·lamp_reveal 은 확률(−1..1)이다");
                 foreach (var (card, n) in u.StartCards)
                 {
                     if (!cards.Contains(card)) RuleErr("meta", at + ".start_cards", $"해금 '{u.Id}' 의 시작 카드 '{card}' 가 level_up.stat_cards 에 없다{IdSuggest.Hint(card, cards)}");

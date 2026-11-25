@@ -8,6 +8,7 @@ namespace DiabloDefenceRemastered.Core.Sim.Progression;
 /// <item><see cref="ApplyStart"/>: 새 판의 첫 방에 한 번 — 시작 카드·능력치(짐 <c>Mods</c>, 판 끝까지)·시작 물약·재추첨·죽음 거부(<c>RunStats.DeathDefiance</c>). 체력은 가득.</item>
 /// <item><see cref="Unlocked"/>: <c>meta_locked</c> 무기·패시브가 보상 후보에 나올 수 있나(그 ID 를 <c>unlocks</c> 에 둔 해금이 1단계 이상).</item>
 /// <item><see cref="UpgradeCards"/>: 강화 창에 더할 카드 수(그리스월드 — 2026-11-20).</item>
+/// <item><see cref="Lamp"/>: 방 등불 켜는·타는 시간(오그던 — 2026-11-24).</item>
 /// <item><see cref="Buy"/>: 살 수 있으면 단계 +1 한 새 표와 남은 재화(저장은 부르는 쪽). 계층이 열렸는지는 부르는 쪽이 <see cref="TierOpen"/> 으로 준다.</item>
 /// </list>
 /// </summary>
@@ -31,6 +32,46 @@ public static class MetaProgress
         foreach (var u in meta.Upgrades)
             if (u.UpgradeCards > 0) n += u.UpgradeCards * Math.Min(Rank(world.Options.MetaRanks, u.Id), u.MaxRank);
         return n;
+    }
+
+    /// <summary>켜는 시간 바닥(초) — 해금을 몇 단계 쌓아도 이보다 빨리 켜지지 않는다.</summary>
+    public const float MinLampKindle = 0.5f;
+
+    /// <summary>
+    /// 방 등불 규칙에 해금(<c>lamp_kindle</c>·<c>lamp_burn</c>·<c>lamp_curse</c>·<c>lamp_reveal</c> × 단계)을 더한 것
+    /// (2026-11-24 사용자 "버프 시간 증가, 활성화 시간 감소, 좋은 등불 나올 확률, 버프가 뭔지 미리 알 수 있는 확률"). 더할 것이 없으면 <paramref name="rules"/> 그대로.
+    /// </summary>
+    public static LampRulesDef Lamp(World world, LampRulesDef rules)
+    {
+        if (world.Defs.Rules.Meta is not { } meta) return rules;
+        float kindle = 0f, burn = 0f, curse = 0f, reveal = 0f;
+        foreach (var u in meta.Upgrades)
+        {
+            if (u.LampKindle == 0f && u.LampBurn == 0f && u.LampCurse == 0f && u.LampReveal == 0f) continue;
+            var r = Math.Min(Rank(world.Options.MetaRanks, u.Id), u.MaxRank);
+            kindle += u.LampKindle * r;
+            burn += u.LampBurn * r;
+            curse += u.LampCurse * r;
+            reveal += u.LampReveal * r;
+        }
+        if (kindle == 0f && burn == 0f && curse == 0f && reveal == 0f) return rules;
+        return rules with
+        {
+            KindleTime = MathF.Max(MathF.Min(MinLampKindle, rules.KindleTime), rules.KindleTime + kindle),
+            Burn = MathF.Max(1f, rules.Burn + burn),
+            CurseChance = Math.Clamp(rules.CurseChance + curse, 0f, 1f),
+            RevealChance = Math.Clamp(rules.RevealChance + reveal, 0f, 1f),
+        };
+    }
+
+    /// <summary>떨어진 물약·룬 수명에 더할 초(해금 <c>pickup_life</c> × 단계 합 — 2026-11-24 "일정 시간 지나면 사라지게, 이것도 투자하는 요소로").</summary>
+    public static float PickupLife(World world)
+    {
+        if (world.Defs.Rules.Meta is not { } meta) return 0f;
+        var s = 0f;
+        foreach (var u in meta.Upgrades)
+            if (u.PickupLife != 0f) s += u.PickupLife * Math.Min(Rank(world.Options.MetaRanks, u.Id), u.MaxRank);
+        return s;
     }
 
     public static void ApplyStart(World world)

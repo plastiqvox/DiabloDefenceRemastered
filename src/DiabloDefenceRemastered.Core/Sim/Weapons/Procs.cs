@@ -19,6 +19,8 @@ public static class Procs
     public const int ConquerorMax = 10, MarkMax = 5;
     /// <summary>정복자 유지 6초(2026-11-21 — 키 주문 시전당 한 칸이 되며 3 → 6: 마나 50 주문도 이어 쌓을 수 있게).</summary>
     public const float ConquerorWindow = 6f, MarkWindow = 4f, SpellbladeWindow = 2f;
+    /// <summary>주문 칼날 쿨(2026-11-24 사용자 "주문 칼날이 너무 좋다, 쿨타임이 있어야" — 감전과 같은 4초). 강화 한 발을 쓴 때부터 센다.</summary>
+    public const float SpellbladeCooldown = 4f;
     public const float ElectrocuteWindow = 3f, ElectrocuteCooldown = 4f;
     public const float CometDelay = 0.8f, CometRadius = 64f, CometCooldown = 6f;
     public const float PhaseRushWindow = 3f, HasteDuration = 2f;
@@ -40,7 +42,7 @@ public static class Procs
     /// <summary>패시브 <paramref name="def"/> 의 지금 발동 상태(발동 패시브가 아니면 default). 어느 발동인지는 패시브가 주는 능력치 키로 안다.</summary>
     public static ProcView View(Hero hero, PassiveDef def)
     {
-        if (Gives(def, StatKey.SpellbladePct)) return new(0f, 0f, 0, 0, MathF.Max(0f, hero.SpellbladeTime), SpellbladeWindow);
+        if (Gives(def, StatKey.SpellbladePct)) return new(MathF.Max(0f, hero.SpellbladeCooldown), SpellbladeCooldown, 0, 0, MathF.Max(0f, hero.SpellbladeTime), SpellbladeWindow);
         if (Gives(def, StatKey.ConquerorPct))
             return hero.ConquerorStacks > 0 ? new(0f, 0f, hero.ConquerorStacks, ConquerorMax, MathF.Max(0f, hero.ConquerorTime), ConquerorWindow) : default;
         if (Gives(def, StatKey.ElectrocuteDamage)) return new(MathF.Max(0f, hero.ElectrocuteCooldown), ElectrocuteCooldown, 0, 0, 0f, 0f);
@@ -83,14 +85,15 @@ public static class Procs
         {
             m += blade;
             hero.SpellbladeTime = 0f;
+            hero.SpellbladeCooldown = SpellbladeCooldown;
         }
         return m;
     }
 
-    /// <summary>키 주문을 쏨 — 주문 칼날 창을 열고, 정복자 한 칸을 받을 수 있게 한다(그 시전의 첫 명중이 씀).</summary>
+    /// <summary>키 주문을 쏨 — 주문 칼날 창을 열고(쿨이 돌면 안 엶), 정복자 한 칸을 받을 수 있게 한다(그 시전의 첫 명중이 씀).</summary>
     public static void OnSpellCast(World w)
     {
-        if (S(w, StatKey.SpellbladePct) > 0f) w.Hero.SpellbladeTime = SpellbladeWindow;
+        if (S(w, StatKey.SpellbladePct) > 0f && w.Hero.SpellbladeCooldown <= 0f) w.Hero.SpellbladeTime = SpellbladeWindow;   // 쿨 중이면 창을 열지 않는다
         if (S(w, StatKey.ConquerorPct) > 0f) w.Hero.ConquerorArmed = true;
     }
 
@@ -234,6 +237,7 @@ public static class Procs
         var dt = World.Dt;
         if (hero.ConquerorTime > 0f && (hero.ConquerorTime -= dt) <= 0f) hero.ConquerorStacks = 0;
         if (hero.SpellbladeTime > 0f) hero.SpellbladeTime -= dt;
+        if (hero.SpellbladeCooldown > 0f) hero.SpellbladeCooldown -= dt;
         if (hero.HasteTime > 0f) hero.HasteTime -= dt;
         if (hero.PhaseRushTime > 0f && (hero.PhaseRushTime -= dt) <= 0f) hero.PhaseRushSlots = 0;
         if (hero.ShieldTime > 0f && (hero.ShieldTime -= dt) <= 0f) hero.Shield = 0f;

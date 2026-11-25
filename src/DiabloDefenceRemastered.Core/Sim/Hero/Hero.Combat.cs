@@ -13,6 +13,8 @@ public sealed partial class Hero
     public bool ConquerorArmed;
     /// <summary>주문 칼날: 키 주문을 쓴 뒤 남은 창(초) — 다음 자동 무기 한 발이 씀.</summary>
     public float SpellbladeTime;
+    /// <summary>주문 칼날 쿨(2026-11-24 사용자 "너무 좋다, 쿨타임이 있어야") — 강화 한 발을 쓰면 켜지고, 도는 동안 키 주문이 창을 열지 않는다.</summary>
+    public float SpellbladeCooldown;
     /// <summary>신속: 이동 증가 남은 시간, 맞힌 키 주문 칸 비트·그 창.</summary>
     public float HasteTime;
     public int PhaseRushSlots;
@@ -35,7 +37,7 @@ public sealed partial class Hero
         LampBuffTime = 0f;
         ConquerorStacks = PhaseRushSlots = 0;
         ConquerorArmed = false;
-        ConquerorTime = SpellbladeTime = HasteTime = PhaseRushTime = Shield = ShieldTime = GuardCooldown = ElectrocuteCooldown = CometCooldown = 0f;
+        ConquerorTime = SpellbladeTime = SpellbladeCooldown = HasteTime = PhaseRushTime = Shield = ShieldTime = GuardCooldown = ElectrocuteCooldown = CometCooldown = 0f;
         PendingProcs.Clear();
     }
 }

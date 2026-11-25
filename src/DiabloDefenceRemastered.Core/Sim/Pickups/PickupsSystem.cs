@@ -118,12 +118,14 @@ public sealed class PickupsSystem : ISimSystem
         if (hero.Dead) return;
 
         var radius = HeroStats.PickupRadius(hero);
+        var lifeBonus = MetaProgress.PickupLife(world);
         var store = world.Pickups;
         for (var i = 0; i < store.Count; i++)
         {
             var p = store[i];
             if (p.Removed) continue;
             p.Age += World.Dt;
+            if (LifeLeft(p, lifeBonus) <= 0f) { store.RemoveAt(i); continue; }   // 2026-11-24 "일정 시간 지나면 사라지게"
             var d = hero.Pos - p.Pos;
             var dist = d.Length();
             if (!p.Magnetized && p.Def.Magnet && p.Reward is null && dist <= radius) Magnetize(p);
@@ -142,6 +144,15 @@ public sealed class PickupsSystem : ISimSystem
         }
         (world.ShopService as ShopService)?.TryOpen();
     }
+
+    /// <summary>
+    /// 바닥에서 사라지기까지 남은 초(2026-11-24 사용자 "템은 직접 먹어야 함, 일정 시간 지나면 사라지게" — <c>PickupDef.Life</c> + 해금 <c>pickup_life</c>).
+    /// 수명이 없거나 방 보급·문 보상 물체면 무한. 그리기가 끝 몇 초를 깜빡인다.
+    /// </summary>
+    public static float LifeLeft(World world, Pickup p) => LifeLeft(p, p.Def.Life is null ? 0f : MetaProgress.PickupLife(world));
+
+    private static float LifeLeft(Pickup p, float bonus) =>
+        p.Def.Life is { } life && p.SupplyRoom is null && p.Reward is null ? life + bonus - p.Age : float.PositiveInfinity;
 
     private static void Magnetize(Pickup p)
     {

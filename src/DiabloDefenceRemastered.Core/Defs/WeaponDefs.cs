@@ -183,6 +183,11 @@ public sealed record PickupDef : IDef
     public float? Amount { get; init; }
     public float? Duration { get; init; }
     /// <summary>
+    /// 바닥에 남는 시간(초 — 2026-11-24 사용자 "템은 직접 먹어야 함, 일정 시간 지나면 사라지게"). null 이면 늘 남음.
+    /// 영구 해금 <c>pickup_life</c> 가 늘린다(<c>MetaProgress.PickupLife</c>). 방 보급·문 보상 물체는 사라지지 않는다.
+    /// </summary>
+    public float? Life { get; init; }
+    /// <summary>
     /// 바닥 그림(v0.9.1 V8 — 원작 <c>items\*</c> 떨어짐 애니 전부를 한 번 돌리고 마지막 프레임에서 멈춤, 프레임 0.05s). 가져오기 확인 전에는 null 이고 <see cref="Draw"/> 가 정식 대체.
     /// 그리기 WP5.
     /// </summary>

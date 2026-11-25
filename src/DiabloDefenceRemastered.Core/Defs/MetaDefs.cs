@@ -46,7 +46,7 @@ public sealed record MetaTierDef
 /// <summary>
 /// 해금 하나. 단계 수 = <see cref="Costs"/> 길이(단계마다 비용). 효과는 단계 × 값으로 판 시작 때 적용한다(<c>MetaProgress.ApplyStart</c>):
 /// 시작 카드(레벨업 능력치 카드의 능력치를 장 수만큼 — 짐 <c>Mods</c>, 판 끝까지), 능력치, 시작 물약, 재추첨, 죽음 거부.
-/// <see cref="Unlocks"/> 는 1단계부터 그 무기·패시브(<c>meta_locked</c>)를 보상 후보에 넣는다. <see cref="UpgradeCards"/> 는 강화 창 카드 수(단계마다 +n).
+/// <see cref="Unlocks"/> 는 1단계부터 그 무기·패시브(<c>meta_locked</c>)를 보상 후보에 넣는다. <see cref="UpgradeCards"/> 는 강화 창 카드 수(단계마다 +n). <see cref="LampKindle"/>·<see cref="LampBurn"/>·<see cref="LampCurse"/>·<see cref="LampReveal"/> 은 방 등불 켜는·타는 시간·저주·미리 보기 확률(<c>MetaProgress.Lamp</c>).
 /// <see cref="Requires"/> 가 있으면 그 해금이 1단계 이상이어야 살 수 있다. <see cref="Tier"/> 가 열리지 않았으면 살 수 없다.
 /// </summary>
 public sealed record MetaUpgradeDef
@@ -68,6 +68,14 @@ public sealed record MetaUpgradeDef
     public int Rerolls { get; init; }
     public int DeathDefiance { get; init; }
     public int UpgradeCards { get; init; }
+    /// <summary>방 등불(2026-11-24 사용자 "등불 버프 얻는 시간을 영구 재화로 업그레이드" — 버프 시간·켜는 시간·좋은 등불·미리 보기): 단계마다 켜는 시간에 더할 초(음수 = 빨리 켬)·타는 시간에 더할 초.</summary>
+    public float LampKindle { get; init; }
+    public float LampBurn { get; init; }
+    /// <summary>단계마다 등불 저주 확률에 더할 값(음수 = 좋은 등불이 잘 나옴)·미리 보기 확률에 더할 값.</summary>
+    public float LampCurse { get; init; }
+    public float LampReveal { get; init; }
+    /// <summary>단계마다 떨어진 물약·룬(<c>PickupDef.Life</c> 가 있는 것)이 사라지기까지 더할 초(2026-11-24 사용자 "일정 시간 지나면 사라지게, 이것도 투자하는 요소로").</summary>
+    public float PickupLife { get; init; }
     public IReadOnlyList<string> Unlocks { get; init; } = [];
     public string? Requires { get; init; }
     public IconDef? Icon { get; init; }

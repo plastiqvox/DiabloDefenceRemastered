@@ -236,6 +236,12 @@ public sealed partial class World
     /// 이 방의 흐름 상태(v0.7). 방 없는 월드는 null(<c>RoomFlow</c> 꺼짐). 쓰기는 생성자와 <c>RoomFlowSystem</c>(16단계)뿐.
     /// </summary>
     public RoomState? Room { get; }
+
+    /// <summary>
+    /// 방 전투가 끝났나(보상 단계부터 — 2026-11-24 사용자 "전투가 끝나면 피나 마나 회복은 안 되게"). 남은 적을 정리하는 단계까지는 전투다.
+    /// 참이면 체력 회복 능력치·마나 회복이 멈춘다(직접 마시는 물약은 그대로). 방 없는 월드는 늘 거짓.
+    /// </summary>
+    public bool CombatOver => Room is { Phase: >= RoomPhase.Reward };
     /// <summary>판 상태(v0.7 — 판 수명, <see cref="RunSession"/> 이 넣음). 방 없는 월드는 null.</summary>
     public RunState? Run { get; }
 

@@ -73,6 +73,7 @@ public static class EnemyFactory
                 timeDmg = EnemyMath.TimeDmgMul(scaling, minutes);
             }
         }
+        else if (scaling is not null) timeDmg = scaling.BossDamage;   // 보스 본체: 성장 없이 액트 한 값(2026-11-24)
         e.Hp = e.MaxHp = EnemyMath.FinalHp(def.Hp, timeHp, rankDef?.Hp ?? 1f, hpPct);
         // --boss-hp(6.20 ⑩): 중간 보스·보스는 최대 × 값으로 시작 — 첫 틱의 페이즈 처리가 문턱대로 넘긴다
         if (world.Options.BossHp is { } bossHp && def.Rank is DefRank.Miniboss or DefRank.Boss) e.Hp = e.MaxHp * Math.Clamp(bossHp, 1e-4f, 1f);

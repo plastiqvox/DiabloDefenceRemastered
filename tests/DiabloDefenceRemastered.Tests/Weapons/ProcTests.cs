@@ -92,8 +92,28 @@ public class ProcTests
         var bladed = Hit(w, e, 100f, 0);
         Assert.True(bladed > plain * 1.9f);
         Assert.Equal(plain, Hit(w, e, 100f, 0), 3);                       // 한 발만
+        w.Hero.SpellbladeCooldown = 0f;
         Procs.OnSpellCast(w);
         Assert.Equal(plain, Hit(w, e, 100f, 1), 3);                       // 키 주문은 쓰지 않음
+    }
+
+    /// <summary>2026-11-24 사용자 "주문 칼날이 너무 좋다, 쿨타임이 있어야": 강화 한 발 뒤 4초 동안 키 주문이 창을 열지 않고, 쿨이 끝나면 다시.</summary>
+    [Fact]
+    public void Spellblade_Cooldown_AfterProc()
+    {
+        var t = World((StatKey.SpellbladePct, 1f));
+        var w = t.World;
+        var e = Tank(t);
+        var plain = Hit(w, e, 100f, 0);
+        Procs.OnSpellCast(w);
+        Assert.True(Hit(w, e, 100f, 0) > plain * 1.9f);
+        Assert.Equal(Procs.SpellbladeCooldown, w.Hero.SpellbladeCooldown);
+        Procs.OnSpellCast(w);                                             // 쿨 중 — 창 안 열림
+        Assert.Equal(0f, w.Hero.SpellbladeTime);
+        Assert.Equal(plain, Hit(w, e, 100f, 0), 3);
+        for (var i = 0; i < (int)(Procs.SpellbladeCooldown * Core.Sim.World.TicksPerSecond) + 1; i++) Procs.Tick(w);
+        Procs.OnSpellCast(w);
+        Assert.True(Hit(w, e, 100f, 0) > plain * 1.9f);                   // 쿨이 끝나면 다시
     }
 
     [Fact]

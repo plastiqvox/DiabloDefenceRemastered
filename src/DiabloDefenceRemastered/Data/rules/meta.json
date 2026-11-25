@@ -14,7 +14,7 @@
         { "id": "cain", "name": "케인", "role": "현자 — 지식", "greeting": "잠시 내 이야기를 들어 보게.", "icon": { "sprite": "MagicMissileICon", "tint": [190, 210, 255] } },
         { "id": "griswold", "name": "그리스월드", "role": "대장장이 — 장비", "greeting": "무엇이 필요한가?",
           "empty": "물건이 들어오면 상인 물건을 늘려 주겠네(아이템 단계).", "icon": { "sprite": "IncHealth", "tint": [190, 190, 190] } },
-        { "id": "ogden", "name": "오그던", "role": "여관 주인 — 여정", "greeting": "해 떨어지기 전에 쉬어 가게.",
+        { "id": "ogden", "name": "오그던", "role": "여관 주인 — 여정·등불", "greeting": "성당은 어둡다네. 등불 채비부터 하게.",
           "empty": "지하묘지 길이 열리면 지름길 채비를 도와주지(액트 2).", "icon": { "sprite": "FieldRunner", "tint": [230, 200, 150] } }
       ],
       "tiers": [
@@ -47,6 +47,13 @@
         { "id": "meta_dexterity", "name": "시작 민첩", "desc": "판 시작에 민첩 카드 1장(쿨 -4%)", "npc": "adria", "tier": 2, "category": "stats",
           "costs": [80, 120], "start_cards": { "stat_dexterity": 1 }, "icon": { "sprite": "IncMana", "tint": [190, 210, 255] } },
 
+        // 아드리아 — 염력(2026-11-24 사용자 "염력 관련된 것도 업그레이드 요소에 — 근처만 가도 루팅되게 하는 것 정도", "템은 직접 먹어야 함, 일정 시간 지나면 사라지게 — 이것도 투자하는 요소로").
+        //   염력 = 보석·금화 획득 반경(기본 80, 능력치 pickup_pct — 짐 Mods). 물약·룬은 여전히 몸에 닿아야 먹고, 떨어지고 12초(pickups.json life) 뒤 사라짐 — 보존의 주문이 늘린다.
+        { "id": "meta_tk_reach", "name": "염력", "desc": "획득 반경 +25%(보석·금화가 멀리서 끌려옴)", "npc": "adria", "category": "stats",
+          "costs": [20, 40, 70], "stats": { "pickup_pct": 0.25 }, "icon": { "sprite": "MagicMissileICon", "tint": [255, 230, 140] } },
+        { "id": "meta_tk_hold", "name": "보존의 주문", "desc": "떨어진 물약·룬이 사라지기까지 +4초", "npc": "adria", "category": "start",
+          "costs": [20, 40, 70], "pickup_life": 4, "icon": { "sprite": "IncMana", "tint": [255, 230, 140] } },
+
         // 케인(지식) — 주문 해금(처음엔 매직 미사일·파이어볼·라이트닝·차지드 볼트 등만)·재추첨
         { "id": "meta_unlock_orbit", "name": "비전 구체 해금", "desc": "보상 후보에 '비전 구체'가 나옴", "npc": "cain", "category": "unlock",
           "costs": [40], "unlocks": ["arcane_orbit"], "icon": { "sprite": "MagicMissileICon", "tint": [200, 160, 255] } },
@@ -69,7 +76,18 @@
 
         // 그리스월드(장비) — 1계층(상인 품목 +1)은 아이템 단계(3단계)에서
         { "id": "meta_upgrade_cards", "name": "더 나은 연장", "desc": "강화 창(보물 상자·정예 상자)에 카드 1장 더", "npc": "griswold", "tier": 2, "category": "start",
-          "costs": [150], "upgrade_cards": 1, "icon": { "sprite": "IncHealth", "tint": [190, 190, 190] } }
+          "costs": [150], "upgrade_cards": 1, "icon": { "sprite": "IncHealth", "tint": [190, 190, 190] } },
+
+        // 오그던(여정) — 대성당 방 등불(2026-11-24 사용자 "버프 시간 증가, 활성화 시간 감소, 좋은 등불 나올 확률, 버프가 뭔지 미리 알 수 있는 확률").
+        // 기본(rules/lantern.json): 켜는 5초·타는 30초·저주 25%(3번 방부터)·미리 보기 0% → 모두 최대면 3초·50초·5%·75%. 비용은 임시.
+        { "id": "meta_lamp_flint", "name": "부싯돌", "desc": "등불 켜는 시간 -1초", "npc": "ogden", "category": "lamp",
+          "costs": [25, 50], "lamp_kindle": -1, "icon": { "sprite": "FieldRunner", "tint": [255, 170, 90] } },
+        { "id": "meta_lamp_oil", "name": "등불 기름", "desc": "등불 타는 시간(버프 시간) +10초", "npc": "ogden", "category": "lamp",
+          "costs": [25, 50], "lamp_burn": 10, "icon": { "sprite": "IncMana", "tint": [255, 200, 110] } },
+        { "id": "meta_lamp_wick", "name": "축성한 심지", "desc": "저주 불이 나올 확률 -10%", "npc": "ogden", "category": "lamp",
+          "costs": [40, 80], "lamp_curse": -0.1, "icon": { "sprite": "IncHealth", "tint": [255, 240, 190] } },
+        { "id": "meta_lamp_omen", "name": "불점", "desc": "켜기 전에 등불 버프가 보일 확률 +25%", "npc": "ogden", "category": "lamp",
+          "costs": [30, 60, 90], "lamp_reveal": 0.25, "icon": { "sprite": "MagicMissileICon", "tint": [255, 200, 120] } }
       ]
     }
   }
