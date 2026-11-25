@@ -60,9 +60,13 @@ public sealed class ArtServices : IArtServices, IDisposable
     /// 나눠 읽는 미리 읽기(2026-11-23 로딩 화면): 이미 그 목록이면 null(읽는 중이면 그 작업). 작업이 끝날 때 남길 목록 밖을 내리고 <c>ASSETS</c> 줄을 쓴다.
     /// </summary>
     /// <param name="lookKey">지금 장비의 겉모습 키 — 주면 그 벌과 대신 쓸 벌만 읽고 나머지는 장비가 바뀔 때(<see cref="EnsureSet"/>). null 이면 아홉 벌 모두.</param>
-    public PreloadJob? BeginPreload(StageDef? stage, HeroClassDef? hero, string? lookKey = null) => stage is null
+    /// <param name="room">
+    /// 붙일 방의 맵 — 3D 방 메시가 있으면 마지막 단계에서 같이 읽는다(2026-11-24: 첫 방 메시·질감 0.6초 안팎이 첫 그리기에서 멈칫하던 것을 로딩 화면으로).
+    /// 같은 액트라 작업이 없으면(방 이동) 읽지 않는다 — 그때는 어두워짐 한가운데 첫 그리기가 읽는다(<see cref="RoomFor"/>).
+    /// </param>
+    public PreloadJob? BeginPreload(StageDef? stage, HeroClassDef? hero, string? lookKey = null, MapDef? room = null) => stage is null
         ? Begin(Mode.All, null, ActPreload.Sprites(_app.Defs, null, null), [], "all")
-        : Begin(Mode.Stage, stage, ActPreload.Sprites(_app.Defs, stage, hero, lookKey), ActPreload.Maps(stage), stage.Id);
+        : Begin(Mode.Stage, stage, ActPreload.Sprites(_app.Defs, stage, hero, lookKey), ActPreload.Maps(stage), stage.Id, room);
 
     /// <summary>
     /// 묶음 하나를 지금 읽는다(없는 것만 — 2026-11-23 주인공 겉모습: 상인에게 산 장비로 바뀔 때. 상점은 시간이 멈춰 있어 짧은 멈칫이 판에 영향 없음).
@@ -94,7 +98,7 @@ public sealed class ArtServices : IArtServices, IDisposable
     private Mode _mode;
     private PreloadJob? _job;
 
-    private PreloadJob? Begin(Mode mode, StageDef? stage, IReadOnlyList<SpriteUse> uses, IReadOnlyList<MapDef> maps, string logName)
+    private PreloadJob? Begin(Mode mode, StageDef? stage, IReadOnlyList<SpriteUse> uses, IReadOnlyList<MapDef> maps, string logName, MapDef? room = null)
     {
         var loadScale = WantedLoadScale();
         if (_mode == mode && ReferenceEquals(_stage, stage) && loadScale == Store.LoadScale) return _job is { Finished: false } running ? running : null;
@@ -112,12 +116,13 @@ public sealed class ArtServices : IArtServices, IDisposable
             files.AddRange(FilesOf(use));
             steps.Add(() => _handles[(use.Sprite.Id, use.Variant)] = LoadUse(use));
         }
-        foreach (var map in maps) steps.Add(() => LoadMapArt(map, floors: !HasRoom(map)));
+        foreach (var map in maps) steps.Add(() => LoadMapArt(map, flat: !HasRoom(map)));
         steps.Add(() =>
         {
             Store.Retain(_keep);
             Log(logName, clock.Elapsed.TotalMilliseconds);
         });
+        if (room is not null && HasRoom(room)) steps.Add(() => RoomFor(room));   // ASSETS 줄 뒤 — 방 메시는 ROOM3D 줄로 따로 잰다
         return _job = new PreloadJob(Store, files, steps);
     }
 
@@ -157,11 +162,12 @@ public sealed class ArtServices : IArtServices, IDisposable
     /// 맵 그림 읽기(<c>arena.json</c>·바닥 조각·기둥 아틀라스). 없으면 null(자원 없는 개발 실행 — <c>ArenaRenderer</c> 가 코드 마름모로 그림).
     /// 이번 액트에 남길 목록에 넣으므로 액트 미리 읽기 밖에서 불러도 다음 <see cref="PreloadStage"/> 까지 남는다.
     /// </summary>
-    /// <param name="floors">
-    /// 바닥 조각(과 그 법선)도 읽나. 3D 방 맵(<see cref="HasRoom"/>)은 바닥을 메시가 그리므로 거짓 — 2026-11-24 "로딩·비램": 맵마다 512² 조각 10장 남짓이라 액트 17맵이면 170MB 안팎.
-    /// 거짓이면 <see cref="MapArt.Floors"/> 는 모두 null(문·창살이 빌려 쓰는 기둥 아틀라스는 그대로 읽는다).
+    /// <param name="flat">
+    /// 2D 그림(바닥 조각·기둥 아틀라스와 그 법선)도 읽나. 3D 방 맵(<see cref="HasRoom"/>)은 바닥·벽·기둥을 메시가 그리므로 거짓 — 2026-11-24 "로딩·비램":
+    /// 맵마다 512² 바닥 조각 10장 남짓이라 액트 17맵이면 170MB 안팎. 성당 문은 모두 포탈 문이라 창살·문 그림도 기둥 아틀라스를 빌리지 않는다.
+    /// 거짓이면 <c>arena.json</c> 만 — <see cref="MapArt.Floors"/> 는 모두 null, 기둥 페이지는 비고 메타는 null(<c>ArenaRenderer</c> 는 기둥 칸 사각형으로 셈).
     /// </param>
-    public MapArt? LoadMapArt(MapDef map, bool floors)
+    public MapArt? LoadMapArt(MapDef map, bool flat)
     {
         if (string.IsNullOrEmpty(map.Art)) return null;
         var art = map.Art.TrimEnd('/');
@@ -169,14 +175,14 @@ public sealed class ArtServices : IArtServices, IDisposable
         if (!Store.Exists(arenaRel)) return null;
         var arena = ArenaArt.Read(Path.Combine(Store.AssetRoot, arenaRel));
         var floorTex = new Texture2D?[arena.Floor.Count];
-        for (var i = 0; floors && i < floorTex.Length; i++)
+        for (var i = 0; flat && i < floorTex.Length; i++)
         {
             var rel = $"{art}/{arena.Floor[i].File}";
             _keep.Add(rel);
             floorTex[i] = Store.Load(rel);
         }
         var columnsBase = $"{art}/{arena.Columns}.png";
-        var meta = Store.Meta(SpriteMeta.MetaFile(columnsBase));
+        var meta = flat ? Store.Meta(SpriteMeta.MetaFile(columnsBase)) : null;
         var pages = new Texture2D[meta?.Pages.Count ?? 0];
         for (var p = 0; p < pages.Length; p++)
         {
@@ -188,7 +194,7 @@ public sealed class ArtServices : IArtServices, IDisposable
         if (meta is not null && meta.TryGetAction(null, out var a)) action = a;
         // 법선 그림(2026-11-22 3D 배경 A — 구운 3D 배경만 있음): 바닥 조각 <c>_n</c>·기둥 <c>columns_n</c>, 없으면 null(법선 빛 없이 예전대로)
         var floorNormals = new Texture2D?[floorTex.Length];
-        for (var i = 0; floors && i < floorNormals.Length; i++)
+        for (var i = 0; flat && i < floorNormals.Length; i++)
         {
             var rel = $"{art}/{Path.GetFileNameWithoutExtension(arena.Floor[i].File)}_n.png";
             if (!Store.Exists(rel)) continue;
@@ -206,7 +212,7 @@ public sealed class ArtServices : IArtServices, IDisposable
         return new MapArt(arena, floorTex, pages, meta, action, floorNormals, columnNormals);
     }
 
-    /// <summary>그 맵 그림 폴더에 3D 방 메시(<c>room.r3d</c>)가 있나 — 있으면 방 메시 셰이더가 뜨는 한 바닥 조각을 읽지 않는다.</summary>
+    /// <summary>그 맵 그림 폴더에 3D 방 메시(<c>room.r3d</c>)가 있나 — 있으면 방 메시 셰이더가 뜨는 한 2D 그림(바닥 조각·기둥 아틀라스)을 읽지 않는다.</summary>
     public bool HasRoom(MapDef map) => !string.IsNullOrEmpty(map.Art) && Store.Exists($"{map.Art.TrimEnd('/')}/room.r3d");
 
     private string? _roomRel;

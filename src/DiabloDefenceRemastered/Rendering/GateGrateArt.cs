@@ -81,7 +81,7 @@ public sealed class GateGrateArt
 
     private static Column[]? Columns(GrateSource src, ArtServices art)
     {
-        if (art.LoadMapArt(src.Map, floors: false) is not { ColumnMeta: { } meta, Columns: { } action } ma) return null;
+        if (art.LoadMapArt(src.Map, flat: !art.HasRoom(src.Map)) is not { ColumnMeta: { } meta, Columns: { } action } ma) return null;
         if (!string.Equals(ma.Arena.LayoutHash, ArenaLayout.Expand(src.Map).LayoutHash, StringComparison.Ordinal)) return null;
         var list = new List<Column>(4);
         foreach (var c in ma.Arena.Cells)

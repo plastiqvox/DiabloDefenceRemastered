@@ -226,7 +226,7 @@ public sealed class PlayScene : IScene
     private void AttachWorld()
     {
         var look = Core.Sim.Items.HeroLook.Key(World.Hero.Equipment, World.Defs);   // 겉모습은 지금 벌만 — 바뀌면 WorldRenderer 가 그때 읽음
-        var job = (_flow.App.Art as Loading.ArtServices)?.BeginPreload(World.Stage, World.HeroClass, look);
+        var job = (_flow.App.Art as Loading.ArtServices)?.BeginPreload(World.Stage, World.HeroClass, look, World.Map);
         LoadingScene.Run(_flow, _stack, job, () =>
         {
             AttachAll(World);

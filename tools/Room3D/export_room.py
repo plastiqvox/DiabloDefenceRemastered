@@ -174,7 +174,6 @@ LEDGE = pbr('ledge', 'stone_block_wall', (0.86, 0.83, 0.79, 1))
 IRON = pbr('iron', 'rusty_metal_04', (0.42, 0.36, 0.32, 1), aged=False)
 WOOD = pbr('wood', 'dark_wooden_planks', (1.0, 0.95, 0.9, 1), aged=False)
 BONE = flat('bone', (0.46, 0.42, 0.33, 1), 0.7)
-FLAME = flat('flame', (1, 0.5, 0.1, 1), 1.0, 0.0, (1.0, 0.55, 0.15, 1), 12.0)
 VOID = flat('void', (0.0, 0.0, 0.0, 1), 1.0)
 MORTAR = flat('mortar', (0.03, 0.028, 0.025, 1), 0.95)
 
@@ -384,21 +383,104 @@ for t in spots:
     niche_a(t); niche_b(t)
 if 'nw' in gates: niche_a(15.5, w=1.8, spring=1.5, through=True)
 if 'ne' in gates: niche_b(15.5, w=1.8, spring=1.5, through=True)
+# 줄눈 판(<벽>_mortar)은 불리언 뚫기(FAST)가 판을 뚫지 않고 자르개 면까지 붙여 아치를 통째로 막고 있었다(2026-11-24 "문이 검은색" — 광선으로 확인).
+# 문 폭만큼 빼고 둘로 다시 만든다. 두께 축은 masonry 값(앞면이 돌 앞면 0.1 보다 0.05 뒤) — 꼭짓점 범위는 자르개 면 때문에 믿지 않는다
+def split_mortar(name, along_y, at, half=0.9):
+    o = bpy.data.objects.get(name)
+    if o is None: return
+    vs = [o.matrix_world @ v.co for v in o.data.vertices]
+    lo = [min(v[i] for v in vs) for i in range(3)]; hi = [max(v[i] for v in vs) for i in range(3)]
+    if o in STRUCT: STRUCT.remove(o)
+    bpy.data.objects.remove(o, do_unlink=True)
+    a = 1 if along_y else 0; c = -at if along_y else at
+    if along_y: lo[0], hi[0] = -0.5, 0.05
+    else: lo[1], hi[1] = -0.05, 0.5
+    for k, (s0, s1) in enumerate(((lo[a], c - half), (c + half, hi[a]))):
+        if s1 - s0 < 0.01: continue
+        l, h = list(lo), list(hi); l[a], h[a] = s0, s1
+        box(f'{name}{k}', tuple(l), tuple(h), MORTAR)
+if 'nw' in gates: split_mortar('wall_a_mortar', True, 15.5)
+if 'ne' in gates: split_mortar('wall_b_mortar', False, 15.5)
 print('masonry walls', len(wa.data.polygons), len(wb.data.polygons), flush=True)
 # 문 통로 안쪽은 어둠(통로 뒤 막음판 — 검게)
 if 'nw' in gates: box('void_a', (-0.5, -16.6, 0), (-0.45, -14.4, 2.9), VOID, struct=True)
 if 'ne' in gates: box('void_b', (14.4, 0.45, 0), (16.6, 0.5, 2.9), VOID, struct=True)
+# 아치 안 닫힌 나무 문(2026-11-24 "경계벽에 있는 문이 검은색으로 보임" — 막음판만 있어 검은 구멍이었다): 벽 두께 안쪽으로 조금 들인 세로 널빤지,
+# 널 윗끝은 뾰족 아치(반지름 w 두 호)를 따라 자르고, 쇠 띠 둘·징·고리 손잡이. 성당 문은 포탈 문이라 열리지 않는다(적은 문 앞에서 나온다).
+def arch_door(name, along_y, at, w=1.8, spring=1.5):
+    wa, na = (1, 0) if along_y else (0, 1)
+    c = -at if along_y else at
+    n0, n1 = (-0.3, -0.17) if along_y else (0.17, 0.3)
+    face, out = (n1, 1.0) if along_y else (n0, -1.0)   # 방 쪽 면과 그 바깥 방향(왼쪽 위 벽은 +X, 오른쪽 위 벽은 −Y 가 방)
+    def top(u): return spring + math.sqrt(max(0.0, w * w - (abs(u) + w / 2) ** 2))
+    def span(w0, w1, a0, a1, z0, z1):
+        lo = [0.0, 0.0, z0]; hi = [0.0, 0.0, z1]; lo[wa], hi[wa] = w0, w1; lo[na], hi[na] = a0, a1; return tuple(lo), tuple(hi)
+    bm = bmesh.new(); uvl = bm.loops.layers.uv.verify()
+    hw = w / 2 + 0.06   # 아치 옆면보다 조금 넓게(돌 자른 면과의 틈이 검게 보였다)
+    t = c - hw
+    while t < c + hw - 0.02:
+        pw = min(rnd.uniform(0.2, 0.28), c + hw - t)
+        if c + hw - (t + pw) < 0.1: pw = c + hw - t
+        d = rnd.uniform(-0.01, 0.01)
+        lo, hi = span(t + 0.005, t + pw - 0.005, n0 + d, n1 + d, 0.0, top(t + pw / 2 - c) - 0.02)
+        plank_bm(bm, uvl, lo, hi, 2, wa)
+        t += pw
+    mesh_obj(name, bm, WOOD)
+    bm = bmesh.new(); uvl = bm.loops.layers.uv.verify()
+    for z in (0.45, 1.85):
+        half = min(w / 2, math.sqrt(max(0.0, w * w - (z + 0.09 - spring) ** 2)) - w / 2) if z + 0.09 > spring else w / 2
+        a0, a1 = sorted((face - 0.005 * out, face + 0.025 * out))
+        lo, hi = span(c - half + 0.03, c + half - 0.03, a0, a1, z, z + 0.09)
+        stone_bm(bm, uvl, lo, hi, chip=0.004, bevel=0.01, dent=0.0)
+        s0 = c - half + 0.12
+        while s0 < c + half - 0.08:
+            r = bmesh.ops.create_icosphere(bm, subdivisions=1, radius=0.024)
+            p = [0.0, 0.0, z + 0.045]; p[wa] = s0; p[na] = face + 0.03 * out
+            for v in r['verts']: v.co += Vector(p)
+            s0 += 0.2
+    hp = [0.0, 0.0, 1.12]; hp[wa] = c + 0.32; hp[na] = face + 0.035 * out
+    ring_bm(bm, hp, wa, na)
+    face_uv(bm, bm.faces, uvl, 0.8, (rnd.random(), rnd.random()))
+    mesh_obj(name + 'band', bm, IRON)
+if 'nw' in gates: arch_door('gdoor_a', True, 15.5)
+if 'ne' in gates: arch_door('gdoor_b', False, 15.5)
 # 벽기둥·처마돌·횃불(칸 안 — tx 0 칸은 X ≤ 0.45, ty 0 칸은 Y ≥ −0.45)
 pil = [t + 1.5 for t in spots] + [GATE[0] - 0.5, GATE[1] + 0.5]
+# 벽 횃불(2026-11-24 "등불이 LED 전구처럼 보임 — 횃불이면"): 벽기둥 앞면 쇠 판 + 내민 팔·받침 고리 + 바깥으로 기운 나무 자루 + 헝겊 머리.
+# 불꽃은 메시로 두면 멈춰 있어 이글거리지 않는다("불이 매쉬로 고정") — 머리 끝 자리만 torches.json 으로 내보내 게임이 불 그림(움직임)·일렁이는 빛을 그린다
+TORCH = {k: bmesh.new() for k in ('wood', 'iron')}
+TORCH_TIPS = []
+def _cone(bm, base, d, r1, r2, h, seg=8):
+    r = bmesh.ops.create_cone(bm, cap_ends=True, segments=seg, radius1=r1, radius2=r2, depth=h)
+    q = Vector((0, 0, 1)).rotation_difference(d.normalized())
+    for v in r['verts']: v.co = q @ (v.co + Vector((0, 0, h / 2))) + base
+def torch(x, y, out):
+    P = Vector((x, y, 0.0)); up = Vector((0, 0, 1)); side = Vector((-out.y, out.x, 0))
+    bm = TORCH['iron']; uvl = bm.loops.layers.uv.verify()
+    a = P + out * 0.02 + up * 1.6
+    lo = [min(a[i] - out[i] * 0.025 - side[i] * 0.06, a[i] + out[i] * 0.025 + side[i] * 0.06) for i in range(2)]
+    hi = [max(a[i] - out[i] * 0.025 - side[i] * 0.06, a[i] + out[i] * 0.025 + side[i] * 0.06) for i in range(2)]
+    stone_bm(bm, uvl, (lo[0], lo[1], 1.45), (hi[0], hi[1], 1.78), chip=0.004, bevel=0.008, dent=0.0)   # 벽 판
+    C = P + out * 0.2
+    _cone(bm, P + out * 0.02 + up * 1.56, out, 0.014, 0.014, 0.19, 6)                                   # 내민 팔
+    _cone(bm, P + out * 0.02 + up * 1.46, (out + up * 0.75), 0.011, 0.011, 0.24, 6)                       # 버팀대
+    _cone(bm, C + up * 1.56, up, 0.042, 0.055, 0.07, 10)                                                  # 받침 고리
+    d = (up + out * 0.3).normalized(); base = C + up * 1.45
+    _cone(TORCH['wood'], base, d, 0.026, 0.032, 0.5, 8)                                                # 자루(위가 조금 굵음)
+    _cone(TORCH['wood'], base + d * 0.44, d, 0.04, 0.036, 0.08, 8)                                    # 감은 헝겊 머리
+    tip = base + d * 0.52
+    TORCH_TIPS.append((round(tip.x, 3), round(-tip.y, 3), round(tip.z, 3)))   # 게임 좌표(Tx, Ty, 높이)
 for i, t in enumerate(sorted(set(pil))):
     if t > N - 3: continue
     masonry(f'pa{t}', (0, 0, 0), Vector((0, -1, 0)), Vector((1, 0, 0)), t - 0.28, t + 0.28, 0.1, 0.42, WH, TRIM, courses=courses_a, top_loss=0.15, holes=0.0)
     masonry(f'pb{t}', (0, 0, 0), Vector((1, 0, 0)), Vector((0, -1, 0)), t - 0.28, t + 0.28, 0.1, 0.42, WH, TRIM, courses=courses_b, top_loss=0.15, holes=0.0)
     if i % 2 == 0:
-        for (x, y) in [(0.46, -t), (t, -0.46)]:
-            box(f'tb{x}{y}', (x - 0.04, y - 0.04, 1.65), (x + 0.04, y + 0.04, 1.9), IRON)
-            bpy.ops.mesh.primitive_uv_sphere_add(radius=0.07, location=(x, y, 1.98)); fl = bpy.context.active_object
-            fl.data.materials.append(FLAME); STRUCT.append(fl)
+        torch(0.42, -t, Vector((1, 0, 0))); torch(t, -0.42, Vector((0, -1, 0)))
+for k, m in (('wood', WOOD), ('iron', IRON)):
+    b = TORCH[k]
+    if k == 'wood': uvl = b.loops.layers.uv.verify(); face_uv(b, b.faces, uvl, 0.6, long_axis=2)
+    if b.verts: mesh_obj(f'torch_{k}', b, m)
+    else: b.free()
 # 처마돌은 무너진 윗줄과 어울리지 않아 뺐다(2026-11-22 돌 쌓기)
 # 십자가 하나(오른쪽 위 벽 첫 벽감 너머 두 번째)
 if len(spots) > 1:
@@ -448,6 +530,27 @@ def chunk_bm(bm, uvl, x, y, s, flat=0.6, sink=0.3):
     for v in bm.verts[n0:]:
         if v.is_valid: v.co = rot @ v.co + Vector((x, y, sz * (0.5 - sink)))
 
+def brick_bm(bm, uvl, x, y, z, ang, tilt=0.25, k=1.0):
+    """벽돌 하나(벽 돌과 같은 모양·질감, 조금 작게): z = 밑면 높이, ang = 바닥 방향 회전, tilt = 기울기 한도(라디안)."""
+    sx, sy, sz = rnd.uniform(0.3, 0.5) * k, rnd.uniform(0.17, 0.26) * k, rnd.uniform(0.12, 0.2) * k
+    bm.verts.ensure_lookup_table(); n0 = len(bm.verts)
+    stone_bm(bm, uvl, (-sx / 2, -sy / 2, -sz / 2), (sx / 2, sy / 2, sz / 2), chip=0.016, bevel=0.02, dent=0.35)
+    bm.verts.ensure_lookup_table()
+    rot = Euler((rnd.uniform(-tilt, tilt), rnd.uniform(-tilt, tilt), ang)).to_matrix()
+    for v in bm.verts[n0:]:
+        if v.is_valid: v.co = rot @ v.co + Vector((x, y, z + sz * 0.4))
+
+def brick_pile(bm, uvl, cx, cy, n, rx, ry, h):
+    """벽돌 더미(2026-11-24 "부서진 벽·벽돌 더미"): (cx, cy) 둘레 타원(rx, ry)에 무덤처럼 쌓는다 — 가운데일수록 높고(h), 바깥은 흩어져 눕는다."""
+    for _ in range(n):
+        a = rnd.uniform(0, 6.283); r = math.sqrt(rnd.random())
+        x, y = cx + math.cos(a) * rx * r, cy + math.sin(a) * ry * r
+        top = h * (1 - r * r)
+        brick_bm(bm, uvl, x, y, max(0.0, top * rnd.uniform(0.55, 1.0) - 0.06), rnd.uniform(0, 6.283), tilt=0.15 + 0.5 * (1 - r))
+    for _ in range(max(1, n // 6)):   # 덩어리째 떨어진 큰 돌 몇
+        a = rnd.uniform(0, 6.283); r = math.sqrt(rnd.random()) * 0.8
+        chunk_bm(bm, uvl, cx + math.cos(a) * rx * r, cy + math.sin(a) * ry * r, rnd.uniform(0.3, 0.45), flat=0.7, sink=0.2)
+
 def build_walls(cells):
     """안쪽 벽(2026-11-24 "구조물 디테일이 아직도 이상함" — 칸마다 따로 쌓은 판이 상자 더미처럼 보임): 이어진 막힌 칸 덩어리를 벽 하나로 짓는다."""
     cells = set(cells); seen = set()
@@ -485,6 +588,14 @@ def wall_block(comp):
     for a in range(min(map(mal, comp)), max(map(mal, comp)) + 1):
         d = max(0, min(3, d + rnd.choice((-1, 0, 0, 0, 1)))); drop[a] = d
     keep = {c: max(2, nc - drop[mal(c)]) for c in comp}
+    # 무너진 자리(2026-11-24 "부서진 벽도 있으면"): 긴 축 3칸 이상 덩어리의 절반쯤에 1~2칸을 한 줄만 남기고, 양옆은 반 높이로 V 자처럼 — 막힘은 그대로(낮아도 못 지나감)
+    al_all = sorted(set(map(mal, comp))); breach = []
+    if len(al_all) >= 3 and rnd.random() < 0.55:
+        i = rnd.randrange(1, len(al_all) - 1); br = al_all[i:i + rnd.choice((1, 1, 2))]
+        for c in comp:
+            dist = min(abs(mal(c) - b) for b in br)
+            if dist == 0: keep[c] = 1; breach.append(c)
+            elif dist == 1: keep[c] = min(keep[c], max(2, nc // 2 + rnd.randint(-1, 0)))
     g = 0.02
     bm = bmesh.new(); uvl = bm.loops.layers.uv.verify()
     for along_x, group in ((True, xcells), (False, ycells)):
@@ -538,6 +649,12 @@ def wall_block(comp):
         for _ in range(rnd.randint(2, 5)):
             px = tx + (ox - tx) * rnd.uniform(0.55, 0.85) + rnd.uniform(-0.4, 0.4); py = ty + (oy - ty) * rnd.uniform(0.55, 0.85) + rnd.uniform(-0.4, 0.4)
             chunk_bm(bm, uvl, px, -py, rnd.uniform(0.08, 0.22) if rnd.random() < 0.8 else rnd.uniform(0.28, 0.4))
+    # 무너진 자리 앞뒤로 쏟아진 벽돌 더미(막히지 않은 옆 칸 쪽)
+    for (tx, ty) in breach:
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            nx, ny = tx + dx, ty + dy
+            if (nx, ny) in blocked or ledge(nx, ny) or nx < 1 or ny < 1: continue
+            brick_pile(bm, uvl, tx + dx * 0.75, -(ty + dy * 0.75), rnd.randint(14, 22), 0.55 if dx else 0.45, 0.45 if dx else 0.55, 0.42)
     if bm.verts: mesh_obj(name + '_fall', bm, TRIM)
     else: bm.free()
 
@@ -778,6 +895,10 @@ for k in range(9):
     if k % 2: rubble(rnd.uniform(0.8, 1.4), -t, rnd.randint(10, 22), 0.35)
     else: rubble(t, -rnd.uniform(0.8, 1.4), rnd.randint(10, 22), 0.35)
 rubble(1.0, -1.0, 26, 0.45)
+# 벽돌 더미(2026-11-24): 막힌 칸 옆 빈 칸 몇 군데 — 낮아서 걷기·보기를 막지 않는다
+near_wall = [c for c in open_cells if any((c[0] + dx, c[1] + dy) in blocked for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))) and 2 <= c[0] <= N - 4 and 2 <= c[1] <= N - 4]
+for c in rnd.sample(near_wall, min(4, len(near_wall))):
+    brick_pile(sbm, suv, c[0] + rnd.uniform(-0.2, 0.2), -c[1] + rnd.uniform(-0.2, 0.2), rnd.randint(9, 15), 0.45, 0.45, 0.3)
 mesh_obj('blkscatter', sbm, TRIM)
 # 뼈: 가는 대 + 양 끝 마디 둘(흰 막대 하나는 분필처럼 보였다 — 2026-11-24), 색도 누렇게 어둡게
 bbm = bmesh.new()
@@ -831,7 +952,7 @@ for o in heavy:
 # ── 내보내기(실시간 3D 시험판) ──
 import struct
 TEXMAP = {'floor': 'monastery_stone_floor', 'wall': 'rock_surface', 'trim': 'rock_surface', 'ledge': 'stone_block_wall', 'wood': 'dark_wooden_planks', 'iron': 'rusty_metal_04'}
-GAME_COL = {'iron': (0.42, 0.36, 0.32, 1), 'wood': (0.95, 0.9, 0.85, 1),   # 질감에 곱할 색(Blender 재질 색이 질감에 이어져 있어 따로)
+GAME_COL = {'iron': (0.42, 0.36, 0.32, 1), 'wood': (0.95, 0.9, 0.85, 1),    # 질감에 곱할 색(Blender 재질 색이 질감에 이어져 있어 따로)
             'wall': (0.66, 0.62, 0.58, 1), 'trim': (0.56, 0.53, 0.5, 1), 'ledge': (1, 1, 1, 1)}
 def wstr(f, t):
     b = t.encode('utf-8'); f.write(struct.pack('<i', len(b))); f.write(b)
@@ -864,6 +985,7 @@ for o in sc.objects:
             g[1].append(i)
     o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh_clear()
 os.makedirs(OUT, exist_ok=True)
+json.dump({'torches': TORCH_TIPS}, open(os.path.join(OUT, 'torches.json'), 'w', encoding='utf-8'))   # 횃불 불꽃 자리(Tx, Ty, 높이 — 하위 칸)
 with open(os.path.join(OUT, 'room.r3d'), 'wb') as f:
     f.write(b'R3D1'); f.write(struct.pack('<i', len(groups)))
     for mname, (verts, idx, _) in groups.items():

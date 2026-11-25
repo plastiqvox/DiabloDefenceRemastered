@@ -4,6 +4,8 @@
 //  Color : 색 질감 × 재질 색(빛은 빛 지도가 곱함)
 //  Ground: 벽 픽셀(Z > 0.03)에 "서 있는 바닥 y"(ShaderLight 바닥 y 버퍼 부호화), 바닥 픽셀은 0(빛이 픽셀 자리를 바닥으로 씀)
 //  Normal: 법선(질감 법선 포함)을 빛 틀(화면 오른쪽·화면 아래 바닥·위)로 RGB = n × 0.5 + 0.5, A = 1
+// 가림 걷기(2026-11-24 "주인공을 가리는 벽 반투명"): 주인공보다 앞(Tx + Ty 가 큼)에 선 벽·기둥 픽셀 중 주인공 몸 둘레 타원 안을 4×4 격자 무늬로 걸러 낸다.
+//  세 패스가 같은 대상 픽셀 무늬로 걸러 빛 버퍼(바닥 y·법선)도 뒤의 바닥·주인공 것이 된다. 걸러 낸 자리는 깊이도 안 써서 유닛이 비친다.
 #if OPENGL
     #define SV_POSITION POSITION
     #define VS_SHADERMODEL vs_3_0
@@ -21,6 +23,12 @@ float4 MatColor;
 float HasDiffuse;
 float HasNormal;
 float NormalStrength;
+float3 CutPos;        // 주인공 발(월드 px x, y), z = 켜짐(1)
+float3 CutPx;         // 대상 픽셀 = (월드 px − (x, y)) × z — 카메라 왼쪽 위·렌더 배율
+#define CUT_RX 74.0   // 몸 둘레 타원 반지름(월드 px)
+#define CUT_RY 92.0
+#define CUT_UP 40.0   // 타원 가운데 = 발에서 위로
+#define CUT_MAX 0.78  // 가장 많이 걷는 몫(남은 몫이 벽 윤곽)
 
 texture DiffuseTexture;
 sampler2D DiffuseSampler = sampler_state
@@ -74,8 +82,31 @@ VSOut MainVS(VSIn i)
     return o;
 }
 
+// 4×4 순서 무늬(0..15/16) — b2(x, y) = (2x + 3y) mod 4 를 아래·위 비트로 겹침
+float Bayer4(float2 p)
+{
+    float2 lo = fmod(p, 2.0);
+    float2 hi = fmod(floor(p * 0.5), 2.0);
+    return (fmod(2.0 * lo.x + 3.0 * lo.y, 4.0) * 4.0 + fmod(2.0 * hi.x + 3.0 * hi.y, 4.0) + 0.5) / 16.0;
+}
+
+void Cutaway(float3 iso)
+{
+    if (CutPos.z < 0.5 || iso.z < 0.25) return;
+    float sx = 32.0 * IsoN + 32.0 * (iso.x - iso.y);
+    float sy = IsoH16 + 16.0 * (iso.x + iso.y) - 39.1918 * iso.z;
+    float heroSum = (CutPos.y - IsoH16) / 16.0;
+    float front = smoothstep(0.15, 0.9, iso.x + iso.y - heroSum);
+    float r = length(float2((sx - CutPos.x) / CUT_RX, (sy - CutPos.y + CUT_UP) / CUT_RY));
+    float fade = front * (1.0 - smoothstep(0.65, 1.0, r)) * CUT_MAX;
+    if (fade <= 0.0) return;
+    float2 px = floor((float2(sx, sy) - CutPx.xy) * CutPx.z);
+    clip(Bayer4(px) - fade);
+}
+
 float4 ColorPS(VSOut i) : COLOR0
 {
+    Cutaway(i.Iso);
     float4 c = MatColor;
     if (HasDiffuse > 0.5) c *= tex2D(DiffuseSampler, i.UV);
     return float4(c.rgb, 1);
@@ -83,6 +114,7 @@ float4 ColorPS(VSOut i) : COLOR0
 
 float4 GroundPS(VSOut i) : COLOR0
 {
+    Cutaway(i.Iso);
     if (i.Iso.z < 0.03) return float4(0, 0, 0, 0);
     float groundY = IsoH16 + 16.0 * (i.Iso.x + i.Iso.y);
     float v = clamp((groundY - CameraY + 512.0) * 16.0, 0.0, 65535.0);
@@ -93,6 +125,7 @@ float4 GroundPS(VSOut i) : COLOR0
 
 float4 NormalPS(VSOut i) : COLOR0
 {
+    Cutaway(i.Iso);
     float3 n = normalize(i.Nrm);
     if (HasNormal > 0.5)
     {

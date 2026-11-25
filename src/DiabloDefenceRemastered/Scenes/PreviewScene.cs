@@ -443,7 +443,7 @@ public sealed class PreviewScene : IScene, IDisposable
         var bh = (int)box.Y;
         if (_mapRT is null)
         {
-            _arena = new ArenaRenderer(grid, Art.LoadMapArt(w.Map!, floors: true));
+            _arena = new ArenaRenderer(grid, Art.LoadMapArt(w.Map!, flat: true));
             var k = Math.Min(1f, 4096f / Math.Max(bw, bh));
             _mapRT = new RenderTarget2D(rc.Device, (int)(bw * k), (int)(bh * k), false, SurfaceFormat.Color, DepthFormat.None, 0, RenderTargetUsage.PreserveContents);
             var whole = new RectF(0, 0, bw, bh);

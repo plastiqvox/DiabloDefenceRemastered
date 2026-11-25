@@ -39,13 +39,20 @@ public sealed class RoomMesh : IDisposable
     private readonly List<Part> _parts;
     private readonly List<Texture2D> _owned;
 
-    private RoomMesh(List<Part> parts, List<Texture2D> owned)
+    private RoomMesh(List<Part> parts, List<Texture2D> owned, IReadOnlyList<XnaVector3> torches)
     {
         _parts = parts;
         _owned = owned;
+        Torches = torches;
     }
 
     public IReadOnlyList<Part> Parts => _parts;
+
+    /// <summary>
+    /// 벽 횃불 불꽃 자리(Tx, Ty, 높이 — 하위 칸, 2026-11-24 "불이 매쉬로 고정돼 이글거리지 않음"): 방 메시 옆 <c>torches.json</c>. 없으면 빈 목록.
+    /// 불꽃은 메시가 아니라 <c>WorldRenderer</c> 가 불 그림(움직임)·일렁이는 빛으로 그린다.
+    /// </summary>
+    public IReadOnlyList<XnaVector3> Torches { get; }
 
     /// <summary>
     /// <paramref name="path"/> 의 방 메시. 질감 경로는 <paramref name="assetRoot"/> 기준. 읽지 못하면 예외.
@@ -89,7 +96,18 @@ public sealed class RoomMesh : IDisposable
             ib.SetData(idx);
             parts.Add(new Part(name, diffuse, normal, color, vb, ib, ni / 3));
         }
-        return new RoomMesh(parts, owned);
+        return new RoomMesh(parts, owned, ReadTorches(Path.Combine(Path.GetDirectoryName(path) ?? "", "torches.json")));
+    }
+
+    private static List<XnaVector3> ReadTorches(string file)
+    {
+        var list = new List<XnaVector3>();
+        if (!File.Exists(file)) return list;
+        using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(file));
+        if (!doc.RootElement.TryGetProperty("torches", out var arr)) return list;
+        foreach (var t in arr.EnumerateArray())
+            list.Add(new XnaVector3(t[0].GetSingle(), t[1].GetSingle(), t[2].GetSingle()));
+        return list;
     }
 
     private static string Str(BinaryReader r) => Encoding.UTF8.GetString(r.ReadBytes(r.ReadInt32()));
@@ -174,6 +192,22 @@ public sealed class RoomMeshRenderer : IDisposable
 
     public enum Pass { Color, Ground, Normal }
 
+    /// <summary>
+    /// 가림 걷기(2026-11-24 "주인공을 가리는 벽 반투명"): 주인공 발(월드 px). 있으면 그보다 앞에 선 벽·기둥의 몸 둘레를 격자 무늬로 걸러 낸다(세 패스 같은 무늬).
+    /// 프레임마다 그리기 전에 <see cref="SetCutaway"/> 로 넣는다.
+    /// </summary>
+    private Vector2? _cutFoot;
+    private XnaVector3 _cutPx;
+
+    /// <param name="foot">주인공 발(월드 px), 없으면 끔.</param>
+    /// <param name="camera">대상 왼쪽 위의 월드 px(카메라).</param>
+    /// <param name="scale">렌더 배율(월드 px → 대상 px) — 무늬가 대상 픽셀마다라 카메라가 움직여도 흔들리지 않는다.</param>
+    public void SetCutaway(Vector2? foot, Vector2 camera, float scale)
+    {
+        _cutFoot = foot;
+        _cutPx = new XnaVector3(camera.X, camera.Y, scale);
+    }
+
     public void Draw(GraphicsDevice device, RoomMesh mesh, Pass pass, Matrix toClip, IsoMath iso, float cameraY)
     {
         var p = _fx.Parameters;
@@ -182,6 +216,8 @@ public sealed class RoomMeshRenderer : IDisposable
         p["IsoH16"]?.SetValue(iso.H + 16f);
         p["CameraY"]?.SetValue(cameraY);
         p["NormalStrength"]?.SetValue(NormalStrength);
+        p["CutPos"]?.SetValue(_cutFoot is { } cf ? new XnaVector3(cf.X, cf.Y, 1f) : XnaVector3.Zero);
+        p["CutPx"]?.SetValue(_cutPx);
         _fx.CurrentTechnique = _fx.Techniques[pass.ToString()];
         device.BlendState = BlendState.Opaque;
         device.DepthStencilState = DepthStencilState.Default;

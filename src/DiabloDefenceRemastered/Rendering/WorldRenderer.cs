@@ -48,8 +48,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private RoomMeshRenderer? _roomRenderer;
     /// <summary>이번 프레임 방 메시(실시간 3D 배경 시험판 — 있으면 바닥·벽을 메시로, 유닛은 발 깊이로 가림).</summary>
     private RoomMesh? _room;
-    /// <summary>지금 맵 그림에 바닥 조각까지 읽었나(3D 방 맵은 거짓 — <see cref="Attach"/>).</summary>
-    private bool _arenaFloors = true;
+    /// <summary>지금 맵 그림에 2D 그림(바닥 조각·기둥 아틀라스)까지 읽었나(3D 방 맵은 거짓 — <see cref="Attach"/>).</summary>
+    private bool _arenaFlat = true;
     /// <summary>3D 방 메시를 그릴 셰이더(방 메시·셰이더 빛)가 떴나.</summary>
     private bool RoomDrawable => _roomRenderer is not null && _shaderLight is not null;
     private static readonly DepthStencilState DepthRead = new() { Name = "Room3DRead", DepthBufferEnable = true, DepthBufferWriteEnable = false, DepthBufferFunction = CompareFunction.LessEqual };
@@ -111,9 +111,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _world = world;
         var art = Art;
         art.PreloadStage(world.Stage, world.HeroClass, HeroLook.Key(world.Hero.Equipment, world.Defs));
-        // 3D 방 맵은 바닥 조각 없이(메시가 그림). 셰이더를 못 띄운 것이 이미 드러났으면 바닥까지 — 첫 그리기에서 드러나면 그때 다시 읽는다(Draw)
-        _arenaFloors = world.Map is not { } fm || !art.HasRoom(fm) || (_shaderTried && !RoomDrawable);
-        _arena = world.Arena is { } grid && world.Map is { } map ? new ArenaRenderer(grid, art.LoadMapArt(map, _arenaFloors)) : null;
+        // 3D 방 맵은 2D 바닥·기둥 그림 없이(메시가 그림). 셰이더를 못 띄운 것이 이미 드러났으면 2D 그림까지 — 첫 그리기에서 드러나면 그때 다시 읽는다(Draw)
+        _arenaFlat = world.Map is not { } fm || !art.HasRoom(fm) || (_shaderTried && !RoomDrawable);
+        _arena = world.Arena is { } grid && world.Map is { } map ? new ArenaRenderer(grid, art.LoadMapArt(map, flat: _arenaFlat)) : null;
         _light?.Fog.Attach(world);
         _shaderLight?.Attach(world.Arena);
         // 창살 그림은 액트 맵 풀에서 빌려 오므로 액트마다 한 번(액트 없는 월드는 그 맵만 보고 매번)
@@ -194,13 +194,14 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         // ── 0~5층 ───────────────────────────────────────────────
         device.SetRenderTarget(_worldRT);
         device.Clear(Color.Black);
-        if (!_arenaFloors && !RoomDrawable && world.Arena is { } fg && world.Map is { } fm)
+        if (!_arenaFlat && !RoomDrawable && world.Arena is { } fg && world.Map is { } fm)
         {
-            _arena = new ArenaRenderer(fg, Art.LoadMapArt(fm, floors: true));   // 셰이더를 못 띄움 — 2D 바닥으로 돌아간다
-            _arenaFloors = true;
+            _arena = new ArenaRenderer(fg, Art.LoadMapArt(fm, flat: true));   // 셰이더를 못 띄움 — 2D 바닥·벽으로 돌아간다
+            _arenaFlat = true;
             _arena.Prepare(f.View.Inflate(64));
         }
         _room = RoomDrawable && _arena is not null ? Art.RoomFor(world.Map) : null;   // 지금 방 하나만(방이 바뀌면 그때 읽음)
+        _roomRenderer?.SetCutaway(_room is not null ? heroDraw : null, cam, s);   // 주인공 앞을 가린 벽·기둥 걸러 내기(2026-11-24)
         if (_shaderLight is not null) { _shaderLight.Room = _room; _shaderLight.RoomRenderer = _roomRenderer; if (_arena is not null) _shaderLight.RoomIso = _arena.Iso; }
         if (_room is not null && _arena is not null)
             _roomRenderer!.Draw(device, _room, RoomMeshRenderer.Pass.Color, toTarget * Matrix.CreateOrthographicOffCenter(0, _worldRT!.Width, _worldRT.Height, 0, 0, -1), _arena.Iso, cam.Y);
@@ -239,6 +240,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         DrawCorpses(batch, f);
         DrawPickups(batch, f, prim);
         DrawLampStands(batch, f);   // 방 등불 받침(2026-11-21 — 원작 큰 촛대, 바닥 조명을 받음)
+        DrawTorches(batch, f);      // 3D 방 벽 횃불 불꽃(2026-11-24)
         // 도착 포탈(2026-11-15) — 유닛(4층)보다 먼저: 주인공이 포탈 앞으로 걸어 나오게("포탈 뒤에 주인공이 있는 느낌"), 닫힐 때 줄어듦
         if (ArrivalPortal(f) is { } arrival)
         {
@@ -1366,6 +1368,62 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         handle = default!;
         return w.Defs.Sprites.TryGet(id, out def!) && Art.TryGetSprite(def, "", out handle);
     }
+
+    /// <summary>
+    /// 3D 방 벽 횃불(2026-11-24 "LED 전구처럼 보임"·"불이 매쉬로 고정돼 이글거리지 않음"): 방 메시 <see cref="RoomMesh.Torches"/> 자리마다 불벽 그림(firewal2, 13 프레임 반복)을 작게.
+    /// 횃불마다 프레임·빠르기를 엇갈려 같이 움직이지 않게 하고, 두 사인을 겹친 일렁이는 점 빛(뜬 높이 = 불꽃 높이)이 둘레 벽·바닥을 비춘다.
+    /// 월드 층이라 방 메시 깊이로 앞 벽에 가리고(발 깊이 대신 높이까지 넣은 같은 D — RoomMesh.fx), 빛 곱하기를 받지만 자기 빛이 비춰 밝게 보인다.
+    /// </summary>
+    private void DrawTorches(SpriteBatch batch, WorldFrame f)
+    {
+        if (_room is not { Torches.Count: > 0 } room || _arena is null) return;
+        if (!f.World.Defs.Sprites.TryGet(TorchSprite, out var def) || !Art.TryGetSprite(def, "", out var fh)) return;
+        var iso = _arena.Iso;
+        var h16 = iso.H + 16f;
+        var time = (f.StageTick - 1 + _alphaInterp) * World.Dt;
+        for (var i = 0; i < room.Torches.Count; i++)
+        {
+            var t = room.Torches[i];
+            var floor = new Vector2(32f * iso.N + 32f * (t.X - t.Y), h16 + 16f * (t.X + t.Y));
+            var lift = 39.1918f * t.Z;
+            var pos = floor - new Vector2(0f, lift);
+            if (pos.X < f.View.X0 - 64f || pos.X > f.View.X1 + 64f || pos.Y < f.View.Y0 - 64f || pos.Y > f.View.Y1 + 64f) continue;
+            // 횃불마다 자리에서 뽑은 값(2026-11-24 "횃불끼리 칼군무처럼 보이지 않게"): 빠르기·시작 프레임·크기·일렁임 박자가 모두 다르고,
+            // 빠르기도 느린 사인 둘로 시간에 따라 흔들려 두 횃불이 잠깐 맞아도 곧 어긋난다
+            var (r0, r1, r2, r3) = TorchSeeds(t);
+            var speed = 0.75f + 0.5f * r0;
+            var local = time * speed + 0.35f * MathF.Sin(time * (0.7f + 0.6f * r1) + r2 * 6.28f) + 0.2f * MathF.Sin(time * (1.9f + r3) + r0 * 6.28f);
+            var frame1 = 1 + ((int)(local / TorchFrameTime) + (int)(r1 * def.Frames)) % Math.Max(1, def.Frames);
+            var breathe = 0.9f + 0.1f * r2 + 0.08f * MathF.Sin(time * (2.3f + 1.4f * r3) + r1 * 6.28f);
+            var foot = ArtScale.RoundToTarget(pos + new Vector2(0f, TorchSink), _scale);
+            if (!Art.Source(def, fh, 0, frame1, out var page, out var src, out var dest, foot, TorchScale * breathe)) continue;
+            dest = new RectF(foot.X + (dest.X0 - foot.X) * TorchWidth, dest.Y0, foot.X + (dest.X1 - foot.X) * TorchWidth, dest.Y1);   // 불벽 그림은 가로로 넓다 — 폭만 좁혀 횃불대에 맞춤
+            DrawUnit(batch, fh.Pages[page], src, dest, Rgb.White, 1f, h16 + 16f * (t.X + t.Y + 0.8165f * t.Z + TorchDepthBias));
+            var flicker = 0.8f + 0.12f * MathF.Sin(time * (7.5f + 3f * r3) + r0 * 6.28f) + 0.08f * MathF.Sin(time * (19f + 9f * r1) + r2 * 6.28f);
+            f.ShortLights.Add(new PointLight(floor, TorchLightRadius * (0.95f + 0.05f * flicker), TorchLight, flicker, lift));
+        }
+    }
+
+    /// <summary>횃불 자리(하위 칸)에서 뽑는 0..1 값 넷 — 순번이 아니라 자리라 방을 다시 지어도 같은 횃불은 같은 박자.</summary>
+    private static (float, float, float, float) TorchSeeds(Microsoft.Xna.Framework.Vector3 t)
+    {
+        var h = (uint)MathF.Round(t.X * 100f) * 73856093u ^ (uint)MathF.Round(t.Y * 100f) * 19349663u;
+        float Next() { h ^= h << 13; h ^= h >> 17; h ^= h << 5; return (h & 0xFFFFFF) / (float)0x1000000; }
+        return (Next(), Next(), Next(), Next());
+    }
+
+    private const string TorchSprite = "firewal2";
+    private const float TorchFrameTime = 0.06f;
+    /// <summary>불 그림 배율(128px 칸의 불벽 — 횃불 머리 위 불꽃 크기로).</summary>
+    private const float TorchScale = 0.26f;
+    /// <summary>불 그림 폭만 더 줄이는 몫(2026-11-24 "횃불대에 비해 불이 너무 가로로 퍼짐").</summary>
+    private const float TorchWidth = 0.45f;
+    /// <summary>불 그림 발(원점)을 횃불 머리 끝보다 이만큼 아래로(월드 px) — 불 밑동이 헝겊 머리에 겹치게.</summary>
+    private const float TorchSink = 3f;
+    /// <summary>깊이를 조금 앞으로(하위 칸) — 횃불이 붙은 벽기둥 앞면에 가리지 않게.</summary>
+    private const float TorchDepthBias = 0.15f;
+    private const float TorchLightRadius = 120f;
+    private static readonly Rgb TorchLight = new(255, 150, 70);
 
     /// <summary>방 등불 받침(월드 층 — 바닥 조명을 받고 안개에 가린다. 불·막대·숯불은 <see cref="DrawLamp"/> 가 안개 위에).</summary>
     private void DrawLampStands(SpriteBatch batch, WorldFrame f)
