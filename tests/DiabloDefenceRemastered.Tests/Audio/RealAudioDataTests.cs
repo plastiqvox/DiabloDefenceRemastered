@@ -17,7 +17,8 @@ public class RealAudioDataTests
         var rules = RealData.Read("rules/audio.json")["rules"]!["audio"]!.Deserialize<AudioRulesDef>(TestJson.Options)!;
         var sprites = new List<SpriteDef>();
         var sets = new List<SpriteSetDef>();
-        foreach (var f in new[] { "sprites/monsters.json", "sprites/hero.json" })
+        // boss_remaster.json = 보스 전용 재작화 묶음(set_*_remaster — 소리는 원작 묶음 것을 그대로 씀)
+        foreach (var f in new[] { "sprites/monsters.json", "sprites/hero.json", "sprites/boss_remaster.json" })
         {
             sprites.AddRange(RealData.Kind<SpriteDef>(f, "sprites"));
             sets.AddRange(RealData.Kind<SpriteSetDef>(f, "sprite_sets"));
@@ -109,7 +110,12 @@ public class RealAudioDataTests
         }
 
         // 몬스터 소리 파일 = d1/sound/monsters/<그림 묶음 폴더>/… — 그림 파일(d1/monsters/<폴더>.png)과 같은 원작 폴더
-        foreach (var (setId, u) in b.SpriteSets)
+        // 보스 전용 재작화 묶음(set_*_remaster — 2026-11-25)은 그림만 새것이고 소리는 원작 묶음 것을 그대로 쓴다: 그 소리를 원작 묶음 하나가 같이 쓰면 된다
+        static bool Remaster(string id) => id.EndsWith("_remaster", StringComparison.Ordinal);
+        foreach (var (setId, u) in b.SpriteSets.Where(p => Remaster(p.Key)))
+            foreach (var r in new[] { u.Attack, u.Hit, u.Death })
+                Assert.Contains(b.SpriteSets, p => !Remaster(p.Key) && new[] { p.Value.Attack, p.Value.Hit, p.Value.Death }.Any(o => o?.Id == r!.Id));
+        foreach (var (setId, u) in b.SpriteSets.Where(p => !Remaster(p.Key)))
         {
             var folder = setId["set_".Length..];
             foreach (var r in new[] { u.Attack, u.Hit, u.Death })

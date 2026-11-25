@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>보스 애니메이션 프레임 확인</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#171816;color:#e8e5d9;font:15px/1.6 system-ui,'Malgun Gothic',sans-serif}main{max-width:1220px;margin:35px auto;padding:0 24px}h1{font-size:27px;margin:0 0 8px}p{color:#aaa99e}header{border-bottom:1px solid #444438;padding-bottom:22px}.controls{display:flex;gap:12px;align-items:end;flex-wrap:wrap;padding:22px 0}label{display:grid;gap:5px;color:#c4c3b6;font-size:13px}select,button{font:inherit;color:inherit;background:#292b25;border:1px solid #62634d;border-radius:4px;padding:8px 13px}button{cursor:pointer}button:hover{border-color:#d5c58d}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #edd192;outline-offset:3px}.views{display:grid;grid-template-columns:1fr 1fr;gap:18px}.view{background:#22241f;border:1px solid #44463a;border-radius:7px;overflow:hidden}.view h2{font-size:16px;font-weight:500;padding:14px 18px;margin:0;border-bottom:1px solid #44463a}.count{float:right;color:#d7c383;font-variant-numeric:tabular-nums}canvas{width:100%;height:auto;display:block;background:radial-gradient(ellipse at 50% 65%,#30332a,#1a1c18 78%)}.timeline{display:flex;align-items:center;gap:18px;margin-top:22px}input[type=range]{flex:1;min-width:80px;accent-color:#d4c282}output{min-width:100px;font-variant-numeric:tabular-nums}small{display:block;color:#a7a99b;margin-top:18px}@media(max-width:700px){.views{grid-template-columns:1fr}main{padding:0 14px}.controls{gap:8px}h1{font-size:22px}}
+</style>
+<main><header><h1>보스 애니메이션 프레임 확인</h1><p>같은 방향·재생 시간에서 그림이 어떻게 바뀌는지 비교. 방향키로 한 장씩 확인 가능.</p></header>
+<div class="controls">
+<label>보스<select id="boss"></select></label>
+<label>동작<select id="action"><option value="walk">걷기</option><option value="idle">대기</option><option value="attack">공격</option><option value="special">특수</option><option value="die">사망</option></select></label>
+<label>방향<select id="direction"><option value="0">정면</option><option value="1">앞 사선</option><option value="2" selected>옆</option><option value="3">뒤 사선</option><option value="4">뒤</option><option value="5">뒤 사선 반전</option><option value="6">옆 반전</option><option value="7">앞 사선 반전</option></select></label>
+<label>속도<select id="speed"><option value="0.5">0.5배</option><option value="1" selected>1배</option><option value="2">2배</option></select></label>
+<label>크기<select id="zoom"><option value="1.5">1.5배</option><option value="2" selected>2배</option><option value="2.5">2.5배</option></select></label>
+<button id="play">일시 정지</button><button id="prev" aria-label="이전 프레임">←</button><button id="next" aria-label="다음 프레임">→</button>
+</div>
+<div class="views"><section class="view"><h2>이전 적용본<span class="count" id="beforeCount"></span></h2><canvas id="before" width="640" height="560"></canvas></section><section class="view"><h2>전체 프레임 적용본<span class="count" id="afterCount"></span></h2><canvas id="after" width="640" height="560"></canvas></section></div>
+<div class="timeline"><output id="frame"></output><input id="scrub" type="range" min="1" max="24" value="1" aria-label="프레임"><output id="event"></output></div>
+<small id="info"></small><small>원본 클립 길이·재생 간격·공격 이벤트를 유지함. 반전 3방향 포함. 이 화면은 스프라이트 동작 확인용이며 게임의 조명·이펙트는 적용하지 않음.</small>
+</main>
+<script id="data" type="application/json">@@PACK_DATA@@</script>
+<script>
+const data=JSON.parse(document.getElementById('data').textContent),$=id=>document.getElementById(id),images=new Map();
+let frame=0,playing=true,last=performance.now(),acc=0,loadError='';
+data.bosses.forEach((b,i)=>{const o=new Option(b.name,i);$('boss').add(o)});
+function state(){const boss=data.bosses[+$('boss').value],action=$('action').value;return{boss,action,dir:+$('direction').value,zoom:+$('zoom').value,clip:boss.clips[action]}}
+function picture(path){if(!images.has(path)){const i=new Image();i.onload=()=>draw();i.onerror=()=>{loadError='그림을 읽지 못함: '+path;$('info').textContent=loadError};i.src=path;images.set(path,i)}return images.get(path)}
+function drawOne(which,s){const ctx=$(which).getContext('2d'),pack=s.boss[which],a=pack.meta.actions[s.action];ctx.clearRect(0,0,640,560);ctx.strokeStyle='#77745a';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(312,495);ctx.lineTo(328,495);ctx.moveTo(320,487);ctx.lineTo(320,503);ctx.stroke();const r=a.rects[s.dir*a.frames+frame%a.frames],origin=s.clip.origin,scale=pack.meta.scale;const path=pack.base+s.boss.stem+(r[0]?'_p'+(r[0]+1):'')+'.png',im=picture(path);if(im.complete&&im.naturalWidth){ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(im,r[1],r[2],r[3],r[4],320+(r[5]/scale-origin[0])*s.zoom,495+(r[6]/scale-origin[1])*s.zoom,r[3]/scale*s.zoom,r[4]/scale*s.zoom)}const unique=which==='before'?4:s.boss.unique[s.action+'_d'+s.dir];$(which+'Count').textContent='그림 '+unique+' / '+a.frames+'장'}
+function draw(){const s=state(),n=s.clip.frames;frame=((frame%n)+n)%n;drawOne('before',s);drawOne('after',s);$('frame').textContent=(frame+1)+' / '+n+' 프레임';$('scrub').max=n;$('scrub').value=frame+1;$('event').textContent=s.clip.event?'판정 '+s.clip.event+'장째':'';$('info').textContent=loadError||'재생 간격 '+Math.round(s.clip.dt*1000)+'ms · 전체 '+(s.clip.dt*n).toFixed(2)+'초';$('play').textContent=playing?'일시 정지':'재생'}
+function step(n){playing=false;frame+=n;acc=0;draw()}
+['boss','action','direction'].forEach(id=>$(id).onchange=()=>{frame=0;acc=0;loadError='';draw()});['speed','zoom'].forEach(id=>$(id).onchange=draw);
+$('play').onclick=()=>{playing=!playing;acc=0;draw()};$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);$('scrub').oninput=()=>{playing=false;frame=+$('scrub').value-1;draw()};document.addEventListener('keydown',e=>{if(e.target.tagName==='SELECT'||e.target.tagName==='INPUT')return;if(e.key==='ArrowLeft'){e.preventDefault();step(-1)}if(e.key==='ArrowRight'){e.preventDefault();step(1)}});
+function tick(now){if(playing){acc+=Math.min(0.15,(now-last)/1000)*+$('speed').value;const dt=state().clip.dt;while(acc>=dt){frame++;acc-=dt}draw()}last=now;requestAnimationFrame(tick)}draw();requestAnimationFrame(tick);
+</script></html>

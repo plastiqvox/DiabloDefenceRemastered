@@ -50,7 +50,8 @@ public static class Wp4Data
 
         var sprites = new List<SpriteDef>();
         var sets = new List<SpriteSetDef>();
-        foreach (var rel in new[] { "sprites/monsters.json", "sprites/hero.json" })
+        // boss_remaster.json = 보스 전용 재작화 묶음(로트피스트·블랙애시·해골왕이 set_*_remaster 를 쓴다)
+        foreach (var rel in new[] { "sprites/monsters.json", "sprites/hero.json", "sprites/boss_remaster.json" })
         {
             var o = RealData.Read(rel);
             if (o["sprites"] is JsonArray s) sprites.AddRange(s.Select(n => n!.Deserialize<SpriteDef>(Options)!));

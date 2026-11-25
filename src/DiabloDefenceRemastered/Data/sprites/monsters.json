@@ -54,7 +54,7 @@
         "attack": { "sprite": "skelaxe_attack", "event_frame": 8 },               // 출처: DevilutionX 참고(해골 타격 프레임 8)
         "die":    { "sprite": "skelaxe_die" } } },
 
-    // 해골 궁수(white)·블랙애시(고유 bashtb, 단계 2). 불타는 해골 궁수(원색)는 단계 2 범위 밖(남은 것)
+    // 해골 궁수(white)와 원작 bashtb 팔레트를 보존. 블랙애시는 boss_remaster.json 의 전용 묶음을 쓴다.
     { "id": "set_skelbow", "base_speed": 62, "base_radius": 12, "body_height": 70,
       "frame_time": 0.05,                                                         // 출처: DevilutionX 참고(걷기·공격·죽기 간격 1 × 50ms)
       "variants": ["", "white", "bashtb"],
@@ -65,7 +65,7 @@
         "special": { "sprite": "skelbow_special" },                               // 이벤트 프레임 없음 = 클립 끝에 소환(첫 값)
         "die":     { "sprite": "skelbow_die" } } },
 
-    // 좀비(원색)·구울(bluered)·로트피스트(고유 eth, 단계 2). 원작 두 종의 간격·타격 프레임이 같다
+    // 좀비(원색)·구울(bluered)와 원작 eth 팔레트를 보존. 로트피스트는 boss_remaster.json 의 전용 묶음을 쓴다.
     { "id": "set_zombie", "base_speed": 40, "base_radius": 14, "body_height": 72,
       "frame_time": 0.05,                                                         // 출처: DevilutionX 참고(걷기·공격·죽기 간격 1 × 50ms)
       "variants": ["", "bluered", "eth"],
@@ -88,7 +88,7 @@
         "special": { "sprite": "skelsd_special" },
         "die":     { "sprite": "skelsd_die" } } },
 
-    // 해골왕(고유 genrl — 기획 9.5 칸 160·반경 30). 몸 높이는 첫 값 — 미리보기로 맞춘다.
+    // 원작 해골왕 묶음(genrl, 칸 160·반경 30)을 보존. 실제 보스는 boss_remaster.json 의 전용 묶음을 쓴다.
     // 서기 간격은 원작 표와 대조하지 못해 묶음 값, 타격·특수 프레임은 기획 9.5 첫 값(내려치기 9·특수 8)을 적 정의의 패턴(enemies/bosses/act1.json)에 둔다
     { "id": "set_sking", "base_speed": 55, "base_radius": 30, "body_height": 120,
       "frame_time": 0.05,                                                         // 출처: DevilutionX 참고(몬스터 걷기·공격·죽기 간격 1 × 50ms — 다른 묶음과 같음)

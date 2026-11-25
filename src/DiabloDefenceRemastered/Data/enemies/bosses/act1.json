@@ -3,14 +3,15 @@
 // 겨누는 패턴은 clear_sight(블랙애시 불비·불화살 부채 — 기획 9.4), 보스 패턴에는 시야 조건이 없다(기획 9.5).
 // 액트 보스 드롭 dt_boss(정예 상자 3회 + 금화 100 — 기획 11.7 v0.9)는 그 적만 쓰는 표라 이 파일에 둔다(6.1). 중간 보스는 WP3 드롭 표 dt_miniboss.
 // 타격·발사 프레임: 해골왕은 기획 9.5 첫 값(내려치기 9·특수 8)을 패턴 event_frame 에 둔다(원작 표와 대조하지 못해 그림 묶음에 적지 않음).
-// 로트피스트·블랙애시는 좀비·해골 궁수 묶음 클립 값, 소환(special)은 이벤트 프레임 없이 클립 끝.
+// 로트피스트·블랙애시는 기존 좀비·해골 궁수의 클립 시간과 판정을 이어받고, 소환(special)은 이벤트 프레임 없이 클립 끝.
 // v0.9.5(보스 묶음 A — 설계서 6.20, 기획 9.4·9.5·38.1·13.7): 해골왕 3페이즈 탄막(정해진 순서 sequence — 순서 패턴은 조건 키가 없고 슬롯을 쓰지 않음),
 // 로트피스트 바닥액·블랙애시 불화살 연사(barrage), 새 탄 넷은 아래 projectiles(이미 가져온 fireba·farrow 를 크기·색조로 — 새 그림 없음, 주인공 판정 hero_hit_radius 6).
 {
   "enemies": [
-    // 굶주린 로트피스트(기획 9.4): 좀비 묶음 + 고유 eth ×1.6, 반경 22, HP 1800. 근접 탱커 + 독 웅덩이(클립 없는 쿨 동작) + HP 50% 시체 부르기
+    // 굶주린 로트피스트(기획 9.4): 전용 재작화 묶음 ×1.6, 반경 22, HP 1800. 근접 탱커 + 독 웅덩이(클립 없는 쿨 동작) + HP 50% 시체 부르기
+    // 2026-11-26: 승인한 썩은 살·독 물집 시안으로 동작별 원본 프레임 수만큼 새로 그림(tools/BossSpritePack). 기존 공격 판정·클립 시간은 유지.
     { "id": "rotfeast", "name": "굶주린 로트피스트", "resist": { "lightning": -0.25, "cold": 0.25, "poison": 0.75 }, "tags": ["undead"], "rank": "miniboss",
-      "sprites": "set_zombie", "variant": "eth", "scale": 1.6, "radius": 22,
+      "sprites": "set_rotfeast_remaster", "variant": "", "glow": { "color": [150, 210, 70], "alpha": 0.15 }, "scale": 1.6, "radius": 22,
       "hp": 1800, "speed": 38, "damage": 20, "armor": 2, "knockback_resist": 0.9, "xp": 100, "movement": "astar",
       "immunities": ["slow"], "show_boss_bar": true, "time_scaling": false, "elite_eligible": false, "drop_table": "dt_miniboss",
       "arrival": { "banner": "굶주린 로트피스트", "time": 2.0, "shake": { "px": 3, "duration": 0.3 } },
@@ -30,11 +31,12 @@
           "actions": [ { "type": "barrage", "shape": "fan", "projectile": "pj_rot_glob", "count": 5, "arc": 70, "speed": 150, "damage": 10,
                          "range_to_hero": [0.7, 1.3] } ] } ] },
 
-    // 불타는 블랙애시(기획 9.4): 해골 궁수 묶음 + 고유 bashtb + 발광 ×1.5, 반경 18, HP 2500. 원거리 — kite 220~320(다가갈 때 A*),
+    // 불타는 블랙애시(기획 9.4): 전용 재작화 묶음 + 발광 ×1.5, 반경 18, HP 2500. 원거리 — kite 220~320(다가갈 때 A*),
     // 불화살 부채·불비는 또렷이 보일 때만(clear_sight), HP 60%·30% 에 불타는 해골 4 씩. 근접 없음(damage 0 — 몸이 닿아도 피해 없음)
+    // 2026-11-26: 뼈·가죽·목제 활이 구분되는 전용 전체 프레임(tools/BossSpritePack). 일반 해골 궁수는 기존 그림 유지.
     // v0.9.5: 패턴 차례 = 일으키기 둘 → 불비 → 연사 → 부채. 블랙애시 불화살은 판정 6 의 pj_ash_arrow(일반 불타는 해골 궁수는 pj_fire_arrow 그대로 — 열린 질문 57)
     { "id": "blackash", "name": "불타는 블랙애시", "resist": { "fire": 0.75, "cold": -0.25 }, "tags": ["undead", "fire"], "rank": "miniboss",
-      "sprites": "set_skelbow", "variant": "bashtb", "glow": { "color": [255, 120, 40], "alpha": 0.2 }, "scale": 1.5, "radius": 18,
+      "sprites": "set_blackash_remaster", "variant": "", "glow": { "color": [255, 120, 40], "alpha": 0.2 }, "scale": 1.5, "radius": 18,
       "hp": 2500, "speed": 62, "damage": 0, "armor": 1, "knockback_resist": 0.9, "xp": 150, "movement": "astar",
       "immunities": ["slow"], "show_boss_bar": true, "time_scaling": false, "elite_eligible": false, "drop_table": "dt_miniboss",
       "arrival": { "banner": "불타는 블랙애시", "time": 2.0, "shake": { "px": 3, "duration": 0.3 } },
@@ -55,14 +57,14 @@
         { "id": "fire_fan", "range_band": [0, 340], "cooldown": 3.5, "clip": "attack", "clear_sight": true,
           "actions": [ { "type": "projectile_spread", "projectile": "pj_ash_arrow", "count": 5, "arc": 60, "aim": "hero", "damage": 10 } ] } ] },
 
-    // 해골왕(기획 9.5): sking + 고유 genrl, 칸 160, 반경 30, HP 10000, 속도 55(P2 70 · P3 75). gate_ne 방 시계 0:03(스테이지 이벤트), 등장 대사(소리 연결 enemies.skeleton_king.voice).
+    // 해골왕(기획 9.5): 전용 재작화 묶음, 칸 256(검 여백 포함), 반경 30, HP 10000, 속도 55(P2 70 · P3 75). gate_ne 방 시계 0:03(스테이지 이벤트), 등장 대사(소리 연결 enemies.skeleton_king.voice).
     // 넉백·둔화 면역, 개별 길찾기, 광폭화 등장 3:00 뒤 피해 ×2·이동 ×1.3(기획 2.2).
     // v0.9.5 탄막 3페이즈(기획 9.5 "해골왕 탄막 — 3페이즈", 설계 6.20): 페이즈마다 정해진 순서(sequence — 칸마다 끝나고 쉬는 초 wait, 끝 칸 다음은 처음),
     // 순서 밖은 내려치기 하나(쉬는 동안만 끼어듦). 전환(70%·40%) = 1.5s 무적·흔들림 5px·발광·이 보스가 쏜 탄 모두 지움·1.5s 쉰 뒤 첫 칸부터. 옛 파이어볼 부채·15초 해골 소환은 없앰.
     // 작은 탄 pj_sk_orb(판정 6) 14 · 큰 탄 22 · 벽 16 · 꼬리 12 · 돌진 25 · 끝 내려찍기 20. 둘레 탄은 원 예고, 노린 탄·돌진은 주인공 쪽 줄 예고(0.4~0.6s).
     // 특수 그림 s 12프레임(이벤트 8 — 기획 9.5 첫 값), 공격 그림 a 16프레임(타격 9).
     { "id": "skeleton_king", "name": "해골왕", "resist": { "fire": 0.25, "lightning": 0.25, "cold": 0.25, "poison": 0.5 }, "tags": ["undead", "boss"], "rank": "boss",
-      "sprites": "set_sking", "variant": "genrl", "radius": 30,
+      "sprites": "set_skeleton_king_remaster", "variant": "", "radius": 30,
       "hp": 10000, "speed": 55, "damage": 30, "armor": 0, "knockback_resist": 1.0, "xp": 0, "movement": "astar",
       "immunities": ["knockback", "slow"], "show_boss_bar": true, "time_scaling": false, "elite_eligible": false, "drop_table": "dt_boss",
       "enrage": { "after": "03:00", "damage_mul": 2, "speed_mul": 1.3 },

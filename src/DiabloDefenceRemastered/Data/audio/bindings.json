@@ -66,6 +66,10 @@
       "fx_portal_red":     "snd_portal_red"
     },
     "sprite_sets": {
+      // 전용 재작화 보스도 기존 공격·피격·죽음·소환 소리를 그대로 쓴다.
+      "set_rotfeast_remaster": { "attack": "snd_zombie_attack", "hit": "snd_zombie_hit", "death": "snd_zombie_death", "special": "snd_zombie_special" },
+      "set_blackash_remaster": { "attack": "snd_skelbow_attack", "hit": "snd_skelbow_hit", "death": "snd_skelbow_death", "special": "snd_skelbow_special" },
+      "set_skeleton_king_remaster": { "attack": "snd_sking_attack", "hit": "snd_sking_hit", "death": "snd_sking_death", "special": "snd_sking_special" },
       "set_skelaxe": { "attack": "snd_skelaxe_attack", "hit": "snd_skelaxe_hit", "death": "snd_skelaxe_death" },
       "set_skelbow": { "attack": "snd_skelbow_attack", "hit": "snd_skelbow_hit", "death": "snd_skelbow_death", "special": "snd_skelbow_special" },
       "set_zombie":  { "attack": "snd_zombie_attack",  "hit": "snd_zombie_hit",  "death": "snd_zombie_death",  "special": "snd_zombie_special" },

@@ -30,21 +30,26 @@ public sealed class TextureStore(GraphicsDevice device, string assetRoot, bool r
         {
             if (_overlayRead) return _overlay;
             _overlayRead = true;
-            var path = Path.Combine(AssetRoot, RemasterDir, "overlay.json");
-            if (!remaster || !File.Exists(path)) return null;
-            try
+            if (!remaster) return null;
+            var map = new Dictionary<string, int>(StringComparer.Ordinal);
+            // 직접 만든 그림은 가져온 팩의 목록을 덮어쓰지 않고 따로 보관한다.
+            foreach (var name in new[] { "overlay.json", "overlay-own.json" })
             {
-                using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllBytes(path));
-                var map = new Dictionary<string, int>(StringComparer.Ordinal);
-                foreach (var f in doc.RootElement.GetProperty("files").EnumerateArray())
+                var path = Path.Combine(AssetRoot, RemasterDir, name);
+                if (!File.Exists(path)) continue;
+                try
                 {
-                    var rel = f.GetProperty("path").GetString();
-                    var scale = f.TryGetProperty("scale", out var sc) ? sc.GetInt32() : 1;
-                    if (rel is not null && AssetScale.IsSupported(scale) && File.Exists(Path.Combine(AssetRoot, RemasterDir, rel.Replace('/', Path.DirectorySeparatorChar)))) map[rel] = scale;
+                    using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllBytes(path));
+                    foreach (var f in doc.RootElement.GetProperty("files").EnumerateArray())
+                    {
+                        var rel = f.GetProperty("path").GetString();
+                        var scale = f.TryGetProperty("scale", out var sc) ? sc.GetInt32() : 1;
+                        if (rel is not null && AssetScale.IsSupported(scale) && File.Exists(Path.Combine(AssetRoot, RemasterDir, rel.Replace('/', Path.DirectorySeparatorChar)))) map[rel] = scale;
+                    }
                 }
-                _overlay = map.Count > 0 ? map : null;
+                catch (Exception e) when (e is IOException or System.Text.Json.JsonException or KeyNotFoundException or InvalidOperationException) { }
             }
-            catch (Exception e) when (e is IOException or System.Text.Json.JsonException or KeyNotFoundException or InvalidOperationException) { _overlay = null; }
+            _overlay = map.Count > 0 ? map : null;
             return _overlay;
         }
     }
