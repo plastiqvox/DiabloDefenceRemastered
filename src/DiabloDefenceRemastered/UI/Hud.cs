@@ -6,7 +6,7 @@ using DiabloDefenceRemastered.Rendering;
 namespace DiabloDefenceRemastered.UI;
 
 /// <summary>보스 막대 한 줄(8.2): 큰 막대(480×10) 또는 작은 막대(320×6).</summary>
-public readonly record struct BossBarLine(string Name, float Ratio, bool Big);
+public readonly record struct BossBarLine(string Name, float Ratio, bool Big, bool Boss = false);   // Boss = 등급 보스(2026-11-28 — 중간 보스와 막대 모양을 가름)
 
 /// <summary>방 줄 칸 하나(8.2): 지난 방(보상 아이콘), 지금 방(밝은 테), 앞 방(종류 표시).</summary>
 public readonly record struct RoomStripCell(int Number, RoomKind Kind, bool Past, bool Current, string? RewardId);
@@ -141,7 +141,7 @@ public sealed record HudModel
         {
             var bar = list[i];
             if (world.Enemies.Get(bar.Id) is not { } e) return;
-            lines.Add(new BossBarLine(bar.Name, e.MaxHp > 0f ? Math.Clamp(e.Hp / e.MaxHp, 0f, 1f) : 0f, big));
+            lines.Add(new BossBarLine(bar.Name, e.MaxHp > 0f ? Math.Clamp(e.Hp / e.MaxHp, 0f, 1f) : 0f, big, e.Def.Rank == Core.Defs.DefRank.Boss));
         }
     }
 
@@ -261,6 +261,7 @@ public sealed class Hud(AppServices app) : IWorldBound
         _lastGold = world.Hero.Gold;
         _passiveGainTick = int.MinValue / 2;
         _lastPassiveOpen = world.Hero.PassiveSlotsOpen;
+        Array.Clear(_bossName);   // 새 월드(방) — 틱이 다시 0 부터라 보스 막대 꼬리·등장 차오름을 처음부터
     }
 
     /// <summary>물약을 마심(v0.9.1 <c>CueKind.PotionDrink</c> — v0.8 의 허리띠 저절로 마심을 바꿈. <c>PlayScene</c> 이 표시 이벤트를 소비할 때 알림). 그 신호의 스테이지 틱부터 번쩍임.</summary>
@@ -377,16 +378,8 @@ public sealed class Hud(AppServices app) : IWorldBound
             y += 26;
         }
 
-        // 보스 막대
-        foreach (var bar in m.BossBars)
-        {
-            var w = bar.Big ? 480f : 320f;
-            var h = bar.Big ? 10f : 6f;
-            Ui.Centered(c, bar.Name, Theme.Width / 2, y, Theme.SmallText, Theme.Gold);
-            y += 14;
-            Ui.Bar(c, new RectF(Theme.Width / 2 - w / 2, y, Theme.Width / 2 + w / 2, y + h), bar.Ratio, Theme.Red, Theme.DarkRed);
-            y += h + 6;
-        }
+        // 보스 막대(2026-11-28 사용자 "빨간 네모에 불과함" — 청동 테·진홍 채움·피해 꼬리·이름 장식)
+        for (var i = 0; i < m.BossBars.Count; i++) y = DrawBossBar(c, m.BossBars[i], i, y);
 
         // 오른쪽 위 처치·지갑 금화(GoldIcon + 숫자, 늘면 0.3s 금색 — 기획 12.1), 그 아래 미니맵
         // (2026-11-15) Lv 는 경험치 막대와 함께 왼쪽 아래로 옮겨 한 줄씩 올림
@@ -651,6 +644,151 @@ public sealed class Hud(AppServices app) : IWorldBound
         var total = count * ActiveCell + (count - 1) * ActiveGap;
         var x = Theme.Width / 2f - total / 2f + k * (ActiveCell + ActiveGap);
         return new RectF(x, ActiveTop, x + ActiveCell, ActiveTop + ActiveCell);
+    }
+
+    // ── 보스 막대(2026-11-28 사용자 "보스 체력바도 디자인하자 — 너무 빨간 네모에 불과함") ──────────
+    // 이름(그림자 + 양옆 금선·마름모) / 청동 테 + 검은 홈 + 진홍 채움(위 밝은 띠·아래 그늘) + 25% 눈금 + 양 끝 마름모 /
+    // 피해 꼬리(2026-11-28 사용자 "까이는 부분이 흰색으로 바뀌면서 실시간으로 줄어드는 — 소울류·대전 격투 게이지처럼"): 잃은 만큼 색이 바뀌어(처음 흰색 → 노란 금색) 남고,
+    // 꼬리가 새로 생길 때(채움과 붙어 있다가 맞음)만 BossTrailHold 를 센다 — 연타가 이어져도 다시 세지 않아 색 바뀐 부분이 쌓이지 않고 맞은 만큼만 보였다가 줄어든다
+    // (2026-11-28 사용자 "데미지를 입은 만큼 색깔이 변한 뒤 색깔이 변한 부분만 줄어드는" — 처음 판은 연타 중 꼬리 덩어리가 쌓였다).
+    // 줄 때는 남은 폭의 BossTrailEase/초 비율 + 최소 BossTrailMin/초(처음 빠르고 끝이 부드러움). 월드 틱 기준 — 창이 열려 멈추면 같이 멈춤
+
+    private static readonly Rgb BossEdge = new(92, 72, 48), BossEdgeLight = new(150, 120, 78), BossTrough = new(18, 8, 8);
+    private static readonly Rgb BossFill = new(150, 22, 20), BossFillTop = new(205, 52, 40), BossFillLow = new(92, 10, 10);
+    private static readonly Rgb BossTrail = new(242, 198, 84);   // 밝은 노란 금색(2026-11-28 사용자 "흰색 말고 다른 색으로")
+    private const int BossTrailHold = 6;   // 0.25 → 0.1초(2026-11-28 사용자 "색 유지 시간이 너무 길다")
+    private const float BossTrailEase = 8f, BossTrailMin = 0.12f;
+
+    private readonly float[] _bossTrail = new float[HudModel.MaxBossBars];
+    private readonly int[] _bossHoldUntil = new int[HudModel.MaxBossBars];
+    private readonly string?[] _bossName = new string?[HudModel.MaxBossBars];
+    private readonly float[] _bossLast = new float[HudModel.MaxBossBars];
+    private readonly int[] _bossTick = new int[HudModel.MaxBossBars];
+    private readonly int[] _bossIntro = new int[HudModel.MaxBossBars];
+    /// <summary>등장 차오름 0.5초.</summary>
+    private const int BossIntroTicks = 30;
+    /// <summary>중간 보스 이름·장식 색 = 벽 뒤 윤곽선의 정예 색(<see cref="UnitOutlines.EliteColor"/>).</summary>
+    private static readonly Rgb BossEliteName = UnitOutlines.EliteColor;
+
+    /// <summary>보스 막대 한 줄(이름 + 막대). 다음 줄 y 를 돌려준다.</summary>
+    private float DrawBossBar(UiCanvas c, BossBarLine bar, int i, float y)
+    {
+        // 2026-11-28 보스 막대 리뷰 반영: 등급 보스(금색·넓게·이름 18) / 중간 보스(주황 — 벽 뒤 윤곽선의 정예 색, 조금 좁게) / 둘째 줄부터는 압축(이름을 막대 왼쪽 한 줄, 장식 없음)
+        var compact = !bar.Big;
+        var w = compact ? 240f : bar.Boss ? 440f : 360f;
+        var h = compact ? 6f : bar.Boss ? 12f : 10f;
+        var cx = Theme.Width / 2f;
+        var nameColor = bar.Boss ? Theme.Gold : BossEliteName;
+
+        Vector2 nm;
+        if (compact)
+        {
+            nm = c.MeasureText(bar.Name, Theme.SmallText);
+            var nx = cx - w / 2 - 8 - nm.X;
+            c.Text(bar.Name, new Vector2(nx + 1, y + 1), Theme.SmallText, Theme.Black, 0.8f);
+            c.Text(bar.Name, new Vector2(nx, y), Theme.SmallText, nameColor);
+            y += (nm.Y - h) * 0.5f;   // 막대를 이름 줄 가운데에
+        }
+        else
+        {
+            // 이름 — 그림자, 양옆 선(바깥으로 옅어짐)과 작은 마름모
+            var size = bar.Boss ? 18f : 16f;
+            nm = c.MeasureText(bar.Name, size);
+            c.Text(bar.Name, new Vector2(cx - nm.X / 2 + 1, y + 1), size, Theme.Black, 0.8f);
+            c.Text(bar.Name, new Vector2(cx - nm.X / 2, y), size, nameColor);
+            var midY = y + nm.Y * 0.55f;
+            var reach = bar.Boss ? 100f : 70f;
+            for (var k = 0; k < 6; k++)
+            {
+                var a = 0.7f * (1f - k / 6f);
+                var x0 = cx + nm.X / 2 + 10 + k * reach / 6f;
+                c.Fill(new RectF(x0, midY, x0 + reach / 6f, midY + 1), nameColor, a);
+                var x1 = cx - nm.X / 2 - 10 - (k + 1) * reach / 6f;
+                c.Fill(new RectF(x1, midY, x1 + reach / 6f, midY + 1), nameColor, a);
+            }
+            Diamond(c, new Vector2(cx - nm.X / 2 - 7, midY + 0.5f), 2.5f, nameColor, 0.9f);
+            Diamond(c, new Vector2(cx + nm.X / 2 + 7, midY + 0.5f), 2.5f, nameColor, 0.9f);
+            y += nm.Y + 4;
+        }
+
+        // 피해 꼬리 상태
+        var ratio = Math.Clamp(bar.Ratio, 0f, 1f);
+        var tick = _world?.Tick ?? 0;
+        if (_bossName[i] != bar.Name) _bossIntro[i] = tick;   // 새 막대 — 등장 차오름 시작
+        if (_bossName[i] != bar.Name || ratio >= _bossTrail[i])
+        {
+            _bossName[i] = bar.Name;
+            _bossTrail[i] = ratio;
+            _bossHoldUntil[i] = tick;
+        }
+        else
+        {
+            if (ratio < _bossLast[i] && _bossLast[i] >= _bossTrail[i] - 1e-4f) _bossHoldUntil[i] = tick + BossTrailHold;   // 새 꼬리일 때만
+            if (tick > _bossHoldUntil[i])
+            {
+                var dt = Math.Max(0, tick - _bossTick[i]) / (float)World.TicksPerSecond;
+                var gap = _bossTrail[i] - ratio;
+                _bossTrail[i] = MathF.Max(ratio, _bossTrail[i] - (gap * (1f - MathF.Exp(-BossTrailEase * dt)) + BossTrailMin * dt));
+            }
+        }
+        _bossLast[i] = ratio;
+        _bossTick[i] = tick;
+
+        // 막대 — 청동 테(2px) + 위 밝은 줄, 검은 홈, 꼬리, 진홍 채움(세 겹 띠), 눈금, 양 끝 마름모
+        var r = new RectF(cx - w / 2, y, cx + w / 2, y + h);
+        c.Fill(new RectF(r.X0 - 3, r.Y0 - 3, r.X1 + 3, r.Y1 + 3), Theme.Black, 0.55f);
+        c.Fill(new RectF(r.X0 - 2, r.Y0 - 2, r.X1 + 2, r.Y1 + 2), BossEdge);
+        c.Fill(new RectF(r.X0 - 2, r.Y0 - 2, r.X1 + 2, r.Y0 - 1), BossEdgeLight, 0.8f);
+        c.Fill(r, BossTrough);
+        // 등장 차오름(BossIntroTicks — 왼쪽에서 오른쪽으로, 끝이 부드럽게): 보스전 시작을 한 번 알리는 움직임. 채움·꼬리 모두 이 폭까지만
+        var intro = Math.Clamp((tick - _bossIntro[i]) / (float)BossIntroTicks, 0f, 1f);
+        var reveal = 1f - (1f - intro) * (1f - intro) * (1f - intro);
+        var fillX = r.X0 + r.Width * MathF.Min(ratio, reveal);
+        var trailX = r.X0 + r.Width * MathF.Min(_bossTrail[i], reveal);
+        if (trailX > fillX)
+        {
+            // 꼬리: 붙잡혀 있는 동안 가장 밝고, 줄어드는 동안 조금 가라앉음. 아래 1/3 은 옅은 그늘(채움과 같은 입체감)
+            var held = tick <= _bossHoldUntil[i];
+            c.Fill(new RectF(fillX, r.Y0, trailX, r.Y1), BossTrail, held ? 0.95f : 0.8f);
+            c.Fill(new RectF(fillX, r.Y1 - h * 0.3f, trailX, r.Y1), new Rgb(150, 100, 30), 0.5f);
+        }
+        if (ratio > 0f)
+        {
+            c.Fill(new RectF(r.X0, r.Y0, fillX, r.Y1), BossFill);
+            c.Fill(new RectF(r.X0, r.Y0, fillX, r.Y0 + h * 0.35f), BossFillTop, 0.9f);
+            c.Fill(new RectF(r.X0, r.Y1 - h * 0.3f, fillX, r.Y1), BossFillLow, 0.9f);
+            c.Fill(new RectF(r.X0, r.Y0, fillX, r.Y0 + 1), new Rgb(245, 120, 95), 0.5f);
+            // 채움과 꼬리 사이 짙은 선 — 조금 깎였을 때도 깎인 양이 또렷하게
+            if (trailX > fillX + 0.5f) c.Fill(new RectF(fillX - 0.5f, r.Y0, fillX + 0.5f, r.Y1), new Rgb(40, 6, 6), 0.9f);
+        }
+        // 25% 눈금 — 체력 단계 규칙이 없어 장식이라 옅게(0.45 → 0.22). 압축 줄은 뺌
+        if (!compact)
+            for (var q = 1; q < 4; q++)
+            {
+                var tx = r.X0 + r.Width * q / 4f;
+                c.Fill(new RectF(tx, r.Y0, tx + 1, r.Y1), Theme.Black, 0.22f);
+            }
+        if (compact) return y + h + 8;
+        var capR = h * 0.5f + (bar.Boss ? 5f : 3.5f);
+        Diamond(c, new Vector2(r.X0 - 3, r.Center.Y), capR, BossEdge, 1f);
+        Diamond(c, new Vector2(r.X1 + 3, r.Center.Y), capR, BossEdge, 1f);
+        Diamond(c, new Vector2(r.X0 - 3, r.Center.Y), capR - 2f, BossEdgeLight, 1f);
+        Diamond(c, new Vector2(r.X1 + 3, r.Center.Y), capR - 2f, BossEdgeLight, 1f);
+        Diamond(c, new Vector2(r.X0 - 3, r.Center.Y), capR - 4f, Theme.DarkRed, 1f);
+        Diamond(c, new Vector2(r.X1 + 3, r.Center.Y), capR - 4f, Theme.DarkRed, 1f);
+        return y + h + 10;
+    }
+
+    /// <summary>마름모(가로 1 가상 px 띠를 쌓음) — 반지름 <paramref name="radius"/>.</summary>
+    private static void Diamond(UiCanvas c, Vector2 center, float radius, Rgb color, float alpha)
+    {
+        if (radius <= 0f) return;
+        const float step = 0.5f;
+        for (var dy = -radius; dy < radius; dy += step)
+        {
+            var half = radius - MathF.Abs(dy + step / 2);
+            c.Fill(new RectF(center.X - half, center.Y + dy, center.X + half, center.Y + dy + step), color, alpha);
+        }
     }
 
     /// <summary>스킬 줄에 든 자동 무기 칸 왼쪽 위 "자동"(키 글자 자리 — 2026-11-25 자동 칸이 스킬 줄로 들어옴).</summary>
