@@ -130,6 +130,121 @@ public class HeroTests
         Assert.True(w.RunStats.DamageByWeapon[0] >= 50 * 20f);
     }
 
+    [Theory]
+    [InlineData(1f, 0f)]
+    [InlineData(-1f, 0f)]
+    [InlineData(0f, 1f)]
+    [InlineData(0f, -1f)]
+    [InlineData(1f, 1f)]
+    [InlineData(-1f, 1f)]
+    [InlineData(1f, -1f)]
+    [InlineData(-1f, -1f)]
+    [InlineData(2f, 1f)]
+    [InlineData(-2f, 1f)]
+    [InlineData(2f, -1f)]
+    [InlineData(-2f, -1f)]
+    public void HeroControl_WalkCadence_EqualForAllHeadings(float x, float y)
+    {
+        var t = CombatKit.World();
+        CombatKit.ClearWeapons(t.World);
+        var direction = Vector2.Normalize(new Vector2(x, y));
+        t.World.Command = new PlayerCommand(direction);
+        t.Step();
+
+        var expectedRate = t.Hero.MoveSpeed / t.World.HeroClass!.Sprites.Def.BaseSpeed;
+        Assert.Equal(ClipKind.Walk, t.Hero.Anim.Clip);
+        Assert.Equal(expectedRate, t.Hero.Anim.Rate, 5);
+        Assert.Equal(World.Dt * expectedRate, t.Hero.Anim.Time, 5);
+        Assert.Equal(direction.X, t.Hero.Intent.Dir.X, 5);
+        Assert.Equal(direction.Y, t.Hero.Intent.Dir.Y, 5);
+        Assert.Equal(1f, t.Hero.Intent.SpeedMul, 5);
+    }
+
+    [Theory]
+    [InlineData(0.25f)]
+    [InlineData(0.5f)]
+    [InlineData(1f)]
+    public void HeroControl_WalkCadence_TracksInputStrength(float strength)
+    {
+        var t = CombatKit.World();
+        CombatKit.ClearWeapons(t.World);
+        t.World.Command = new PlayerCommand(new Vector2(0f, strength));
+        t.Step();
+
+        var expectedRate = t.Hero.MoveSpeed * strength / t.World.HeroClass!.Sprites.Def.BaseSpeed;
+        Assert.Equal(strength, t.Hero.Intent.SpeedMul, 5);
+        Assert.Equal(expectedRate, t.Hero.Anim.Rate, 5);
+    }
+
+    [Theory]
+    [InlineData(1f, 0f)]
+    [InlineData(-1f, 0f)]
+    [InlineData(0f, 1f)]
+    [InlineData(0f, -1f)]
+    [InlineData(1f, 1f)]
+    [InlineData(-1f, 1f)]
+    [InlineData(1f, -1f)]
+    [InlineData(-1f, -1f)]
+    public void HeroControl_WalkCycle_StaysInStepWithLocomotion(float x, float y)
+    {
+        var nav = new ModuleContext();
+        new DiabloDefenceRemastered.Core.Nav.NavModule().Register(nav);
+        var t = CombatKit.World(configure: b => b.WithModules(nav));
+        CombatKit.ClearWeapons(t.World);
+        t.PlaceHero(t.CellCenter(14, 14));
+        var start = t.Hero.Pos;
+        var direction = Vector2.Normalize(new Vector2(x, y));
+        t.World.Command = new PlayerCommand(direction);
+        var distance = 0f;
+        // 합성 맵의 기둥과 충돌하지 않는 짧은 구간을 반복하되 보행 시계는 이어 간다.
+        for (var segment = 0; segment < 3; segment++)
+        {
+            t.PlaceHero(start);
+            t.Step(16);
+            distance += Vector2.Distance(start, t.Hero.Pos);
+        }
+
+        var set = t.World.HeroClass!.Sprites.Def;
+        var walk = set.Clips.Walk!;
+        var length = walk.Sprite.Def.Frames * (walk.FrameTime ?? set.FrameTime);
+        var seconds = 48 * World.Dt;
+        var expectedPhase = seconds * t.Hero.MoveSpeed / set.BaseSpeed % length;
+        Assert.Equal(95f * seconds, distance, 2);
+        Assert.Equal(95f, t.Hero.Vel.Length(), 4);
+        Assert.Equal(expectedPhase, t.Hero.Anim.Time, 4);
+    }
+
+    [Theory]
+    [InlineData(-0.1f)]
+    [InlineData(0.1f)]
+    public void HeroControl_WalkCadence_TracksMoveSpeedModifier(float modifier)
+    {
+        var t = CombatKit.World();
+        CombatKit.ClearWeapons(t.World);
+        t.World.Combat.Mods[(int)StatKey.MovePct] = modifier;
+        t.World.Combat.StatsDirty = true;
+        t.World.Command = new PlayerCommand(Vector2.UnitY);
+        t.Step();
+
+        Assert.Equal(95f * (1f + modifier), t.Hero.MoveSpeed, 4);
+        Assert.Equal(t.Hero.MoveSpeed / t.World.HeroClass!.Sprites.Def.BaseSpeed, t.Hero.Anim.Rate, 5);
+    }
+
+    [Fact]
+    public void HeroControl_WalkCadence_KeepsPhaseOnHeadingChange()
+    {
+        var t = CombatKit.World();
+        CombatKit.ClearWeapons(t.World);
+        foreach (var direction in new[] { Vector2.UnitX, Vector2.UnitY, Vector2.Normalize(new Vector2(-1f, -1f)) })
+        {
+            var before = t.Hero.Anim.Clip == ClipKind.Walk ? t.Hero.Anim.Time : 0f;
+            t.World.Command = new PlayerCommand(direction);
+            t.Step();
+            var expectedRate = t.Hero.MoveSpeed / t.World.HeroClass!.Sprites.Def.BaseSpeed;
+            Assert.Equal(before + World.Dt * expectedRate, t.Hero.Anim.Time, 5);
+        }
+    }
+
     [Fact]
     public void HeroControl_Intent_Facing_CrowdSlow_Regen_Walk()
     {
@@ -148,6 +263,7 @@ public class HeroTests
         t.Hero.TouchingCount = 3;                                   // 닿은 적 3 이상 → ×0.6(기획 4.1)
         t.Step();
         Assert.Equal(95f * 0.6f, t.Hero.MoveSpeed, 3);
+        Assert.Equal(t.Hero.MoveSpeed / w.HeroClass!.Sprites.Def.BaseSpeed, t.Hero.Anim.Rate, 5);
 
         w.Command = PlayerCommand.None;
         t.Hero.TouchingCount = 0;

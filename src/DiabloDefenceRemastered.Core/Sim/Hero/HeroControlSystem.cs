@@ -87,7 +87,9 @@ public sealed class HeroControlSystem : ISimSystem
         if (world.HeroClass?.Sprites is not { IsBound: true } setRef) return;
         var set = setRef.Def;
         if (set.Clips.Get(clip) is not { } def || !def.Sprite.IsBound) return;
-        var rate = clip == ClipKind.Walk ? AnimClock.WalkRate(hero.Facing * hero.MoveSpeed, set.BaseSpeed) : 1f;
+        // 주인공 이동은 화면 단위 속도다. 같은 입력 세기에 방향별 등각 배율을 더하면 발 교대만 빨라진다.
+        var rate = clip == ClipKind.Walk && set.BaseSpeed > 0f
+            ? hero.MoveSpeed * hero.Intent.SpeedMul / set.BaseSpeed : 1f;
         // 시전 그림을 fitSeconds 안에 끝냄(빨라지기만 — 원래보다 느리게 늘이지 않음)
         if (fitSeconds > 0f) rate = MathF.Max(1f, def.Sprite.Def.Frames * (def.FrameTime ?? set.FrameTime) / fitSeconds);
         hero.Anim.Rate = rate;
