@@ -266,12 +266,15 @@ public sealed class ProgressionService(World world) : IProgression
             return pool;
         }
         var cards = reward.Cards ?? new RewardCardsDef { OwnedWeapon = 100, NewWeapon = 100 };
+        if (cards.MaxCircle is { } maxCircle) cap = Math.Min(cap ?? Build.CircleCap(world), maxCircle);   // 보상 자체 서클 상한(시작 마법서 = 1)
         if (cards.ActiveOnly)
         {
             Build.WeaponCandidates(world, pool, 0f, MathF.Max(1f, cards.NewWeapon), cap);
-            // 판 시작 주문은 공격 주문만 — 저주(패턴 curse, 피해 없음)를 첫 주문으로 고르면 싸울 수단이 매직 미사일뿐이다.
+            // 판 시작 주문은 공격 주문만 — 저주(패턴 curse, 피해 없음)를 첫 주문으로 고르면 싸울 수단이 없다(2026-11-28 부터 시작 무기 없음).
             // 2026-11-18 육성 개편 1단계: 시체가 있어야 터지는 주문(패턴 corpse_explosion — 포이즌 익스플로전)도 뺀다(방 시작에 시체가 없어 못 쏨)
-            pool.RemoveAll(c => !IsNewActive(c) || world.Defs.Weapons.Get(c.Id).Pattern is "curse" or "corpse_explosion");
+            // 2026-11-28 사용자 "기존 자동 스킬을 1티어로": 자동 스킬(매직 미사일·파이어볼트)도 후보 — 줄 거르기는 weapon_row(기본 all)
+            pool.RemoveAll(c => c.Kind != CardKind.NewWeapon || world.Defs.Weapons.Get(c.Id) is var w && (w.Pattern is "curse" or "corpse_explosion"
+                || cards.WeaponRow != WeaponRowFilter.All && w.Active != (cards.WeaponRow == WeaponRowFilter.Active)));
             return pool;
         }
         Build.WeaponCandidates(world, pool, cards.OwnedWeapon, cards.NewWeapon, cap);

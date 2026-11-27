@@ -3,7 +3,8 @@
 {
   "weapons": [
     // 2026-11-17 사용자 결정 "키 주문으로": 마나 8(키 주문 중 가장 쌈)·쿨 0.8·발 6~10·피해 7~16, 잡은 대상(locked) 쪽 부채. 자동 시절 값은 위 줄
-    { "id": "charged_bolt", "circle": 1, "element": "lightning", "name": "차지드 볼트", "icon": { "sprite": "icon_charged_bolt" }, "cast_clip": "cast_lightning", "active": true, "mana_cost": 8, "cast_time": 0.15,
+    // 2026-11-28 사용자 "차지드 볼트 서클 2로": 서클 1 끼리 마나·쿨 속도는 같은데 시전 한 번 최대 피해가 Lv1 42(티스·아이스 볼트 14), Lv8 무리 초당 200(티스 128) — 1 → 2. 수치는 그대로
+    { "id": "charged_bolt", "circle": 2, "element": "lightning", "name": "차지드 볼트", "icon": { "sprite": "icon_charged_bolt" }, "cast_clip": "cast_lightning", "active": true, "mana_cost": 8, "cast_time": 0.15,
       "pattern": "fan", "targeting": { "type": "locked", "radius": 480 }, "projectile": "pj_charged_bolt",
       "max_level": 8,
       "base": { "speed": 240, "range": 300, "knockback": 10 },

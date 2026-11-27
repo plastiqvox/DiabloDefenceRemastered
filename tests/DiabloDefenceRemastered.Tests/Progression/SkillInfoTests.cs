@@ -67,6 +67,18 @@ public class SkillInfoTests
     /// 마법서 후보 = 키 주문만, 엘릭서 후보 = 자동 스킬·패시브만. 자동 칸이 차 있어도 새 자동 스킬은 나오고(교체), 교체 대상은 자동 무기뿐.
     /// </summary>
     [Fact]
+    public void RealStartSpell_Circle1KeyAndAuto()
+    {
+        // 2026-11-28 사용자 "기존 자동 스킬을 1티어로": 서클 1 키 주문(아이스 볼트·티스)과 자동 스킬(매직 미사일·파이어볼트) 넷 — 위큰(저주)·차지드 볼트(서클 2)는 없음
+        var w = NewWorld();
+        HeroSetup.Create(w);
+        var p = new ProgressionService(w);
+        w.Progression = p;
+        var ids = p.RewardPool(w.Defs.Rewards.Get("reward_start_spell"), int.MaxValue).Select(c => c.Id).Order().ToList();
+        Assert.Equal(["firebolt", "ice_bolt", "magic_missile", "teeth"], ids);
+    }
+
+    [Fact]
     public void TomeActiveOnly_ElixirAutoAndPassives_AutoSlotOne()
     {
         var w = NewWorld();
