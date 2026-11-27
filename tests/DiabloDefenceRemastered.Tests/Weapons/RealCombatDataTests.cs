@@ -132,8 +132,7 @@ public class RealCombatDataTests
             else Assert.True(r.Kind is RewardKind.HealNextRoom or RewardKind.Merchant);
 
         var sorc = Assert.Single(RealData.Kind<HeroClassDef>("heroes/sorcerer.json", "hero_classes"));
-        Assert.Equal(["magic_missile"], sorc.StartWeapons.Select(w => w.Id));
-        Assert.Contains(sorc.StartWeapons[0].Id, Weapons().Select(w => w.Id));
+        Assert.Empty(sorc.StartWeapons);   // 2026-11-28 자동 스킬(매직 미사일) 없이 시작 — 첫 키 주문은 시작 마법서
         Assert.Equal([trait.Id], sorc.Traits.Select(t => t.Id));
         Assert.Equal(["sorcerer"], trait.Classes.Select(c => c.Id));
     }

@@ -231,6 +231,26 @@ public class RewardTests
         Assert.Equal(30f, w.Hero.Hp);
     }
 
+    /// <summary>2026-11-28 시작 마법서: <c>skip.allowed: false</c> 면 SkipReward 가 창을 닫지 않고 회복도 없다 — 카드를 골라야 닫힌다.</summary>
+    [Fact]
+    public void SkipNotAllowed_SkipRewardKeepsWindow_ChooseCloses()
+    {
+        var t = Fresh();
+        var w = t.World;
+        CombatKit.SetWeapon(w, 0, CombatKit.Mm, 3);
+        Pick(t, R(w, TestDefs.RewardTomeId) with { Skip = new RewardSkipDef { Heal = 10f, Allowed = false } });
+        Assert.Equal(ChoiceKind.Reward, w.AwaitingChoice);
+        var offer = w.Progression!.RewardOffer();
+        Assert.NotEmpty(offer.Cards);
+        Assert.False(ProgressionService.CanSkip(offer));
+        w.Hero.Hp = 20f;
+        w.Progression.SkipReward();
+        Assert.Equal(ChoiceKind.Reward, w.AwaitingChoice);
+        Assert.Equal(20f, w.Hero.Hp);
+        w.Progression.ChooseReward(0);
+        Assert.Equal(ChoiceKind.None, w.AwaitingChoice);
+    }
+
     [Fact]
     public void PendingOrder_LevelUpThenChestThenReward()
     {

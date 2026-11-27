@@ -293,6 +293,7 @@ public class ProgressionStage1Tests
 
         var start = RealData.Read("rewards.json")["rewards"]!.AsArray().First(r => (string?)r!["id"] == "reward_start_spell")!;
         Assert.Equal("시작 마법서", (string)start["name"]!);
+        Assert.False((bool)start["skip"]!["allowed"]!);   // 2026-11-28 자동 스킬 없이 시작 — 건너뛰면 공격 수단이 없음
     }
 
     /// <summary>실제 데이터를 로더로(검사기 포함) 읽어 성소 셋·강화 창이 묶이고, 실제 문 뽑기에서 성소가 3번 방으로 가는 문부터만 나온다.</summary>

@@ -83,7 +83,10 @@ public class SkillInfoTests
         Assert.All(elixir.Where(c => c.Kind is CardKind.NewWeapon or CardKind.WeaponUpgrade), c => Assert.False(w.Defs.Weapons.Get(c.Id).Active, c.Id));
 
         Assert.Equal(1, WeaponSlots.AutoSlots);
-        Assert.Equal(1, Build.AutoCount(w.Hero));                       // 시작 매직 미사일(자동)
+        Assert.Equal(0, Build.AutoCount(w.Hero));                       // 2026-11-28 자동 스킬 없이 시작
+        Assert.False(Build.NeedsReplace(w, new LevelUpCard(CardKind.NewWeapon, elixir.First(c => c.Kind == CardKind.NewWeapon).Id, "", null, 0, 1, [])));
+        w.Hero.Weapons[0] = new WeaponSlot { Def = w.Defs.Weapons.Get("magic_missile"), Level = 1 };   // 엘릭서로 자동 스킬 하나를 얻은 뒤
+        Assert.Equal(1, Build.AutoCount(w.Hero));
         var autoCard = elixir.First(c => c.Kind == CardKind.NewWeapon);
         var card = new LevelUpCard(CardKind.NewWeapon, autoCard.Id, "", null, 0, 1, []);
         Assert.True(Build.NeedsReplace(w, card));

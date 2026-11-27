@@ -160,9 +160,12 @@ public sealed class LevelUpOverlay(GameFlow flow, World world, bool reward) : IS
         flow.App.Audio?.PlayUi("menu_select");
     }
 
+    /// <summary>건너뛰기를 받나 — 보상 창은 <see cref="Core.Sim.Progression.ProgressionService.CanSkip"/>(시작 마법서는 막힘), 레벨업 창은 늘.</summary>
+    private bool CanSkip => !reward || Core.Sim.Progression.ProgressionService.CanSkip(_offer);
+
     public void Skip()
     {
-        if (_done) return;
+        if (_done || !CanSkip) return;
         if (reward) _progression.SkipReward();
         else _progression.Skip();
         Close();
@@ -237,7 +240,7 @@ public sealed class LevelUpOverlay(GameFlow flow, World world, bool reward) : IS
         }
         var bottom = Theme.Height / 2 + CardHeight / 2 + 30;
         Ui.Centered(c, $"[R] 재추첨 ({_offer.RerollsLeft})", Theme.Width / 2 - 140, bottom, Theme.BodyText, _offer.RerollsLeft > 0 && _offer.Rerollable ? Theme.Text : Theme.Grey);
-        Ui.Centered(c, RunText.SkipLine(SkipHeal), Theme.Width / 2 + 140, bottom, Theme.BodyText, Theme.Text);
+        if (CanSkip) Ui.Centered(c, RunText.SkipLine(SkipHeal), Theme.Width / 2 + 140, bottom, Theme.BodyText, Theme.Text);
         c.End();
     }
 

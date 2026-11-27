@@ -342,10 +342,13 @@ public sealed class ProgressionService(World world) : IProgression
 
     public void SkipReward()
     {
-        RewardOffer();
+        if (!CanSkip(RewardOffer())) return;
         Heal(S.Rewards[0].Reward.Skip?.Heal ?? 0f);
         EndReward();
     }
+
+    /// <summary>보상 창을 건너뛸 수 있나: 보상 정의 <c>skip.allowed</c>(기본 참). 막혀 있어도 고를 카드가 없으면 참(창이 멈추지 않게).</summary>
+    public static bool CanSkip(LevelUpOffer offer) => offer.Reward?.Skip is not { Allowed: false } || offer.Cards.Count == 0;
 
     private void EndReward()
     {

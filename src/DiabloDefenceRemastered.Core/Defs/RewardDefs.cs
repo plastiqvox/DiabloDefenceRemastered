@@ -73,6 +73,10 @@ public enum WeaponRowFilter : byte { All, Active, Auto }
 public sealed record RewardSkipDef
 {
     public float Heal { get; init; }
+    /// <summary>
+    /// 건너뛸 수 있나(2026-11-28 — 시작 마법서는 <c>false</c>: 자동 스킬 없이 시작하므로 건너뛰면 공격 수단이 없다). 고를 카드가 없는 창은 막혀 있어도 닫힌다.
+    /// </summary>
+    public bool Allowed { get; init; } = true;
 }
 
 /// <summary>

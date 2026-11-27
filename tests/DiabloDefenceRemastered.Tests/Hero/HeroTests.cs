@@ -43,7 +43,7 @@ public class HeroTests
     }
 
     [Fact]
-    public void RealSorcerer_CooldownPct005_BaseStats_StartWeapon_TraitNoSlot()
+    public void RealSorcerer_CooldownPct005_BaseStats_NoStartWeapon_TraitNoSlot()
     {
         var t = CombatKit.World(RealSorcererDefs());
         var h = t.Hero;
@@ -53,8 +53,7 @@ public class HeroTests
         Assert.Equal(100f, h.Hp);
         Assert.Equal(95f, h.Stats[StatKey.MoveSpeed]);
         Assert.Equal(80f, h.Stats[StatKey.PickupRadius]);   // v0.9 기획 4.1(60 → 80)
-        Assert.Equal("magic_missile", h.Weapons[0].Def!.Id);
-        Assert.Equal(1, h.Weapons[0].Level);
+        for (var i = 0; i < WeaponSlots.SlotCount; i++) Assert.True(h.Weapons[i].IsEmpty);   // 2026-11-28 자동 스킬 없이 시작 — 첫 키 주문은 시작 마법서
         for (var i = 0; i < PassiveSlots.SlotCount; i++) Assert.True(h.Passives[i].IsEmpty);   // 특성은 칸 밖
         Assert.Equal(4, h.WeaponSlotsOpen);
 

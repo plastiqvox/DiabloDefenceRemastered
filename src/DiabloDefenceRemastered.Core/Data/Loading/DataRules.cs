@@ -170,7 +170,7 @@ internal static class DataRules
 
         private void HeroClass(HeroClassDef h)
         {
-            if (h.StartWeapons.Count == 0) Err("hero_classes", h.Id, ".start_weapons", "시작 무기가 없다(13.5-21)");
+            // 시작 무기는 비어도 된다(2026-11-28 — 마법사는 자동 스킬 없이 시작 마법서 rules.rooms.start_reward 로 첫 키 주문을 고름)
             for (var i = 0; i < h.StartWeapons.Count; i++)
             {
                 var w = h.StartWeapons[i];

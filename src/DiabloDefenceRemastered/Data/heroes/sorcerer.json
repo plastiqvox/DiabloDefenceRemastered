@@ -10,7 +10,7 @@
                  "hn": "set_sorcerer_hn", "hu": "set_sorcerer_hu", "ht": "set_sorcerer_ht" },
       "look": "lt",
       "stats": {},                                            // rules.hero.stats 덮어쓰기 — 기본값이 마법사 값이라 비어 있음
-      "start_weapons": ["magic_missile"],
+      "start_weapons": [],                                    // 2026-11-28 사용자 "처음부터 자동 스킬을 주지 않도록" — 매직 미사일(자동) 없이 시작 마법서 키 주문 하나로. 자동 스킬은 엘릭서에서
       "traits": ["trait_arcane_affinity"] }                   // 특성 = trait 패시브(passives.json)
   ]
 }
