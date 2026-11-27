@@ -53,11 +53,28 @@ float4 MainPS(VSOut input) : COLOR0
     return c * input.Color;
 }
 
+// 벽 뒤 윤곽선(UnitOutlines — 2026-11-27 3D 방 메시 깊이로 가림 판정): 같은 세로 판 깊이, 거의 불투명한 몸 픽셀만(원작 그림자·반투명 가장자리 제외 — UnitOutlines.UnitAlphaRef 와 같은 200/255)
+float4 MaskPS(VSOut input) : COLOR0
+{
+    float4 c = tex2D(SpriteSampler, input.Tex);
+    clip(c.a - 0.785);
+    return c * input.Color;
+}
+
 technique Sprite
 {
     pass P0
     {
         VertexShader = compile VS_SHADERMODEL MainVS();
         PixelShader = compile PS_SHADERMODEL MainPS();
+    }
+};
+
+technique Mask
+{
+    pass P0
+    {
+        VertexShader = compile VS_SHADERMODEL MainVS();
+        PixelShader = compile PS_SHADERMODEL MaskPS();
     }
 };

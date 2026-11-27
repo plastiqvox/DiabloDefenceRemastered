@@ -17,12 +17,22 @@ namespace DiabloDefenceRemastered.Rendering;
 /// <item>색: 종류마다 스텐실이 그 값인 픽셀을 한 색으로 칠함.</item>
 /// </list>
 /// 그래서 가려지지 않은 몸 둘레(바닥 위)에는 윤곽이 없고, 벽 뒤로 들어간 부분의 경계만 보인다.
+/// 3D 방 메시가 있으면(2026-11-27 사용자 "3D 벽 깊이로 판정") 1 은 방 메시를 그대로 그려 깊이를 채우고, 2·3 은 본 그리기와 같은 세로 판 깊이(<see cref="RoomDepth.Mask"/>)로 —
+/// 벽 칸마다 상자로 대신하던 깊이는 무너진 낮은 벽 앞에서도 몸 가장자리에 윤곽을 냈다.
 /// </summary>
 public sealed class UnitOutlines : IDisposable
 {
     public enum Kind : byte { Enemy = 1, Elite = 2, Hero = 3 }
 
-    private readonly record struct Target(Texture2D Texture, Rectangle Source, RectF Dest, float Depth, Kind Kind);
+    /// <summary>
+    /// 3D 방 메시 깊이(<c>WorldRenderer</c> 본 그리기와 같은 값). <paramref name="Mask"/> = 발 y ÷ 4096 을 세로 판 깊이로 바꾸고 거의 불투명한 픽셀만 남기는 효과
+    /// (<see cref="ShaderLight.OutlineMaskEffect"/>).
+    /// </summary>
+    public readonly record struct RoomDepth(RoomMeshRenderer Renderer, RoomMesh Mesh, Matrix ToClip, IsoMath Iso, float CameraY, Effect Mask);
+
+    /// <param name="Depth">2D 벽 상자와 견줄 정렬 키 깊이.</param>
+    /// <param name="FootDepth">3D 방 메시와 견줄 발 y ÷ 4096(<see cref="RoomDepth.Mask"/> 가 세로 판 깊이로 바꿈).</param>
+    private readonly record struct Target(Texture2D Texture, Rectangle Source, RectF Dest, float Depth, float FootDepth, Kind Kind);
 
     /// <summary>주인공 윤곽(밝은 금색, 2px)·적(붉은색, 1px)·중간 보스·보스(주황, 1px) — 월드 px.</summary>
     public static readonly Rgb HeroColor = new(255, 214, 110), EnemyColor = new(225, 45, 35), EliteColor = new(255, 150, 40);
@@ -65,14 +75,15 @@ public sealed class UnitOutlines : IDisposable
     /// <summary>정렬 키 y → 깊이(0 = 앞). 화면 위쪽(작은 y)일수록 뒤. 같은 프레임 안에서만 비교하므로 시야 위 끝 기준.</summary>
     public static float Depth(float sortY, RectF view) => Math.Clamp(0.5f - (sortY - view.Y0) / 8192f, 0.002f, 0.999f);
 
-    public void Add(Texture2D texture, Rectangle source, RectF dest, float sortY, RectF view, Kind kind) =>
-        _targets.Add(new Target(texture, source, dest, Depth(sortY, view), kind));
+    /// <param name="footY">발 y(월드 px) — 3D 방 메시와 견줄 때.</param>
+    public void Add(Texture2D texture, Rectangle source, RectF dest, float sortY, float footY, RectF view, Kind kind) =>
+        _targets.Add(new Target(texture, source, dest, Depth(sortY, view), Math.Clamp(footY / 4096f, 1e-5f, 1f), kind));
 
     /// <summary>
     /// 윤곽을 자기 타깃(깊이·스텐실 있음)에 그린 뒤 <paramref name="world"/> 에 빛처럼 얹는다(2026-11-15 사용자 요청 "붉은 궤적도 붉은 조명처럼 — 지금은 픽셀로 그린 느낌"):
     /// 선 자체는 <see cref="LineAlpha"/> 로 약하게, ½·¼ 로 줄여 번진 테를 <see cref="GlowAlpha"/> 로 두 번 가산. 끝나면 <paramref name="world"/> 가 걸린 채로 돌아옴.
     /// </summary>
-    public void Draw(GraphicsDevice device, SpriteBatch batch, Primitives prim, ArenaRenderer arena, RectF view, Matrix toTarget, RenderTarget2D world)
+    public void Draw(GraphicsDevice device, SpriteBatch batch, Primitives prim, ArenaRenderer arena, RectF view, Matrix toTarget, RenderTarget2D world, RoomDepth? room = null)
     {
         if (_targets.Count == 0) return;
         var targetW = world.Width;
@@ -85,26 +96,36 @@ public sealed class UnitOutlines : IDisposable
         fx.View = toTarget;
         fx.Projection = Matrix.CreateOrthographicOffCenter(0, targetW, targetH, 0, 0, -1);
 
-        // 1. 벽 깊이| ClearOptions.Stencil, Color.Transparent, 1f, 0);
-
         // 1. 벽 깊이(효과 값은 End 에서 적용되므로 패스마다 Begin 앞에 정한다)
-        fx.ReferenceAlpha = WallAlphaRef;
-        batch.Begin(SpriteSortMode.Deferred, NoColor, SamplerState.PointClamp, WriteDepth, null, fx);
-        var items = arena.Items;
-        for (var i = 0; i < items.Count; i++)
+        if (room is { } r)
         {
-            var it = items[i];
-            if (it.Kind == ArenaCellKind.Wall && it.Group == WallGroup.Back) continue;
-            if (!WallFade.Overlaps(arena.ItemRect(it), view)) continue;
-            var front = it.Kind == ArenaCellKind.Wall && it.Group == WallGroup.Front;
-            arena.DrawItemDepth(batch, i, prim, front ? FrontDepth : Depth(arena.SortY(it), view));
+            // 3D 방: 본 그리기와 같은 메시·같은 가림 걷기 무늬로 깊이를 채우고 색만 지운다
+            r.Renderer.Draw(device, r.Mesh, RoomMeshRenderer.Pass.Color, r.ToClip, r.Iso, r.CameraY);
+            device.Clear(ClearOptions.Target, Color.Transparent, 1f, 0);
         }
-        batch.End();
+        else
+        {
+            fx.ReferenceAlpha = WallAlphaRef;
+            batch.Begin(SpriteSortMode.Deferred, NoColor, SamplerState.PointClamp, WriteDepth, null, fx);
+            var items = arena.Items;
+            for (var i = 0; i < items.Count; i++)
+            {
+                var it = items[i];
+                if (it.Kind == ArenaCellKind.Wall && it.Group == WallGroup.Back) continue;
+                if (!WallFade.Overlaps(arena.ItemRect(it), view)) continue;
+                var front = it.Kind == ArenaCellKind.Wall && it.Group == WallGroup.Front;
+                arena.DrawItemDepth(batch, i, prim, front ? FrontDepth : Depth(arena.SortY(it), view));
+            }
+            batch.End();
+        }
+        // 몸·테 효과: 3D 방이면 세로 판 깊이 Mask(알파 기준은 셰이더 안 — UnitAlphaRef 와 같음), 아니면 알파 테스트
+        fx.ReferenceAlpha = UnitAlphaRef;
+        Effect unitFx = room is { } rm ? rm.Mask : fx;
+        var useFoot = room is not null;
 
         // 2. 몸 — 반투명 그림자 픽셀은 몸으로 치지 않는다(발밑 그림자까지 윤곽이 퍼짐)
-        fx.ReferenceAlpha = UnitAlphaRef;
-        batch.Begin(SpriteSortMode.Deferred, NoColor, SamplerState.PointClamp, WriteBody, null, fx);
-        foreach (var t in _targets) BatchX.Blit(batch, t.Texture, t.Dest, t.Source, Color.White);
+        batch.Begin(SpriteSortMode.Deferred, NoColor, SamplerState.PointClamp, WriteBody, null, unitFx);
+        foreach (var t in _targets) BatchX.Blit(batch, t.Texture, t.Dest, t.Source, Color.White, useFoot ? t.FootDepth : 0f);
         batch.End();
 
         // 3·4. 종류마다 테 → 칠
@@ -114,16 +135,17 @@ public sealed class UnitOutlines : IDisposable
             foreach (var t in _targets) if (t.Kind == k) { any = true; break; }
             if (!any) continue;
             var width = k == Kind.Hero ? HeroWidth : EnemyWidth;
-            batch.Begin(SpriteSortMode.Deferred, NoColor, SamplerState.PointClamp, WriteRing[(int)k - 1], null, fx);
+            batch.Begin(SpriteSortMode.Deferred, NoColor, SamplerState.PointClamp, WriteRing[(int)k - 1], null, unitFx);
             foreach (var t in _targets)
             {
                 if (t.Kind != k) continue;
+                var depth = useFoot ? t.FootDepth : t.Depth;
                 for (var d = 1; d <= width; d++)
                 {
-                    Blit(batch, t, d, 0);
-                    Blit(batch, t, -d, 0);
-                    Blit(batch, t, 0, d);
-                    Blit(batch, t, 0, -d);
+                    Blit(batch, t, d, 0, depth);
+                    Blit(batch, t, -d, 0, depth);
+                    Blit(batch, t, 0, d, depth);
+                    Blit(batch, t, 0, -d, depth);
                 }
             }
             batch.End();
@@ -146,8 +168,8 @@ public sealed class UnitOutlines : IDisposable
         batch.End();
     }
 
-    private static void Blit(SpriteBatch batch, in Target t, float dx, float dy) =>
-        BatchX.Blit(batch, t.Texture, new RectF(t.Dest.X0 + dx, t.Dest.Y0 + dy, t.Dest.X1 + dx, t.Dest.Y1 + dy), t.Source, Color.White, t.Depth);
+    private static void Blit(SpriteBatch batch, in Target t, float dx, float dy, float depth) =>
+        BatchX.Blit(batch, t.Texture, new RectF(t.Dest.X0 + dx, t.Dest.Y0 + dy, t.Dest.X1 + dx, t.Dest.Y1 + dy), t.Source, Color.White, depth);
 
     /// <summary>테: 몸이 아니고(스텐실 &lt; 값 — 몸 0x80 은 큼) 이 대상보다 앞 벽이 덮은 픽셀(정점 깊이 &gt; 버퍼)에 값을 씀.</summary>
     private static DepthStencilState Ring(int value) => new()

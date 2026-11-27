@@ -278,7 +278,15 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         }
 
         // ── 6층 뒤: 벽 뒤 유닛 윤곽선(빛에 어두워지지 않게 곱한 뒤, 발광 앞) ─────
-        if (_arena is not null) _outlines.Draw(device, batch, prim, _arena, f.View, toTarget, _worldRT);
+        // 3D 방이면 방 메시 깊이로 가림 판정(2026-11-27) — 셰이더가 없으면 벽 칸 상자 깊이
+        if (_arena is not null)
+        {
+            var size = new Int2(_worldRT!.Width, _worldRT.Height);
+            UnitOutlines.RoomDepth? roomDepth = _room is not null && _roomRenderer is not null && _shaderLight?.OutlineMaskEffect(toTarget, size) is { } mask
+                ? new(_roomRenderer, _room, toTarget * Matrix.CreateOrthographicOffCenter(0, size.X, size.Y, 0, 0, -1), _arena.Iso, cam.Y, mask)
+                : null;
+            _outlines.Draw(device, batch, prim, _arena, f.View, toTarget, _worldRT, roomDepth);
+        }
 
         // ── 7층 발광(알파 → 가산) ────────────────────────────────
         DrawLayer7(batch, f, prim, toTarget);
@@ -401,7 +409,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         DrawUnit(batch, h.Pages[page], src, dest, Rgb.White, 1f, f.HeroDraw.Y);
         _shaderLight?.AddGround(h.Pages[page], new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, f.HeroDraw.Y);
         if (_arena is not null)
-            _outlines.Add(h.Pages[page], new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, DrawOrder.UnitSortY(_arena.Table, _arena.Iso, f.HeroDraw), f.View, UnitOutlines.Kind.Hero);
+            _outlines.Add(h.Pages[page], new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, DrawOrder.UnitSortY(_arena.Table, _arena.Iso, f.HeroDraw), f.HeroDraw.Y, f.View, UnitOutlines.Kind.Hero);
         var shape = new ShapeDraw(h.Pages[page], new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, f.HeroDraw, 1f, Forced: true, MinLight: !FrontWallCovers(dest), FogShape: false, Caster: !hero.Dead);
         f.Shapes.Add(shape);
         CastFlames(f);
@@ -543,7 +551,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _shaderLight?.AddGround(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, draw.Y);
         // 벽 뒤 윤곽(안개에 반 넘게 가린 적·맵 밖 입장 중인 적은 뺌)
         if (_arena is not null && a >= 0.5f && _arena.Iso.IsInsideMap(e.Pos))
-            _outlines.Add(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, DrawOrder.UnitSortY(_arena.Table, _arena.Iso, draw), f.View,
+            _outlines.Add(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, DrawOrder.UnitSortY(_arena.Table, _arena.Iso, draw), draw.Y, f.View,
                           def.Rank is DefRank.Miniboss or DefRank.Boss ? UnitOutlines.Kind.Elite : UnitOutlines.Kind.Enemy);
         var forced = fogA >= 1f && f.Fog && (def.Rank is DefRank.Miniboss or DefRank.Boss || e.Visual.ForceShown);
         f.Shapes.Add(new ShapeDraw(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, draw, a, forced, !FrontWallCovers(dest), FogShape: true,

@@ -281,6 +281,25 @@ public sealed class ShaderLight : IDisposable
         return _noShadow;
     }
 
+    private Effect? _mask;
+
+    /// <summary>
+    /// 벽 뒤 윤곽선 몸 그리기(2026-11-27 — <see cref="UnitOutlines"/> 가 3D 방 메시 깊이로 가림 판정): <see cref="NoShadowEffect"/> 와 같은 세로 판 깊이에
+    /// 거의 불투명한 픽셀만 남기는 <c>Mask</c> 기법. 본 그리기 효과의 기법을 바꾸지 않게 복제본을 쓴다. 방 메시가 없거나 기법이 없으면 null.
+    /// </summary>
+    public Effect? OutlineMaskEffect(Matrix toTarget, Int2 targetSize)
+    {
+        if (Room is null || _noShadow.Techniques["Mask"] is null) return null;
+        _mask ??= _noShadow.Clone();
+        var p = _mask.Parameters;
+        p["MatrixTransform"]?.SetValue(toTarget * Ortho(targetSize));
+        p["Depth3D"]?.SetValue(1f);
+        p["IsoH16"]?.SetValue(RoomIso.H + 16f);
+        p["IsoN"]?.SetValue((float)RoomIso.N);
+        _mask.CurrentTechnique = _mask.Techniques["Mask"];
+        return _mask;
+    }
+
     /// <summary>실시간 3D 배경 시험판(2026-11-22): 이번 프레임의 방 메시(없으면 null) — 바닥 y·법선 버퍼를 메시로 먼저 채운다.</summary>
     public RoomMesh? Room { get; set; }
     public RoomMeshRenderer? RoomRenderer { get; set; }
@@ -436,6 +455,7 @@ public sealed class ShaderLight : IDisposable
         _occ?.Dispose();
         _ground.Dispose();
         _light.Dispose();
+        _mask?.Dispose();
         _noShadow.Dispose();
         _shadow.Dispose();
     }
