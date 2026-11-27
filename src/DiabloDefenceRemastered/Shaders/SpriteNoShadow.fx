@@ -17,6 +17,9 @@ float4x4 MatrixTransform;
 float Depth3D;
 float IsoH16;
 float IsoN;
+// 벽 뒤 윤곽 판정(Mask)만: 세로 판을 발 y + FootBias(월드 px) 자리로 당긴다(2026-11-28 — 발 아래로 내려온 발끝 픽셀·아래로 민 테가 바닥 아래로 들어가 바닥에 가린 것으로 쳐져
+// 다리에만 윤곽이 생겼다). 벽은 두께가 있어 벽 뒤 유닛의 발은 앞면보다 이보다 멀리 있다. 본 그리기는 0
+float FootBias;
 
 texture SpriteTexture;
 sampler2D SpriteSampler : register(s0) = sampler_state { Texture = <SpriteTexture>; };
@@ -34,7 +37,7 @@ VSOut MainVS(float4 position : POSITION0, float4 color : COLOR0, float2 tex : TE
     float4 p = position;
     if (Depth3D > 0.5)
     {
-        float foot = position.z * 4096.0;
+        float foot = position.z * 4096.0 + FootBias;
         float dmin = -0.6123724 * (2.0 * IsoN + 2.0) - 3.0;
         float dinv = 1.0 / (0.6123724 * 2.0 + 1.0 - dmin);
         float d = -0.6123724 * (foot - IsoH16) / 16.0 - 0.5 * (foot - position.y) / 39.1918;

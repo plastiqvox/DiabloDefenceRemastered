@@ -277,11 +277,18 @@ public sealed class ShaderLight : IDisposable
         {
             p["IsoH16"]?.SetValue(RoomIso.H + 16f);
             p["IsoN"]?.SetValue((float)RoomIso.N);
+            p["FootBias"]?.SetValue(0f);
         }
         return _noShadow;
     }
 
     private Effect? _mask;
+
+    /// <summary>
+    /// 윤곽 판정 세로 판을 앞으로 당기는 양(월드 px, 2026-11-28 사용자 "다리가 가려진 걸로 판단해 다리만 윤곽"): 발 y 아래로 내려온 발끝 픽셀과 아래로 민 테가
+    /// 바닥 아래로 들어가 바닥 메시에 가린 것으로 쳐졌다. 벽 뒤 유닛의 발은 벽 앞면보다 벽 두께 이상 뒤라 이만큼 당겨도 벽 가림은 그대로.
+    /// </summary>
+    public const float OutlineFootBias = 10f;
 
     /// <summary>
     /// 벽 뒤 윤곽선 몸 그리기(2026-11-27 — <see cref="UnitOutlines"/> 가 3D 방 메시 깊이로 가림 판정): <see cref="NoShadowEffect"/> 와 같은 세로 판 깊이에
@@ -296,6 +303,7 @@ public sealed class ShaderLight : IDisposable
         p["Depth3D"]?.SetValue(1f);
         p["IsoH16"]?.SetValue(RoomIso.H + 16f);
         p["IsoN"]?.SetValue((float)RoomIso.N);
+        p["FootBias"]?.SetValue(OutlineFootBias);
         _mask.CurrentTechnique = _mask.Techniques["Mask"];
         return _mask;
     }
