@@ -97,6 +97,10 @@ public sealed class InputMap
             else if (k is >= Keys.D0 and <= Keys.D9) s += (char)('0' + (k - Keys.D0));
             else if (k is >= Keys.NumPad0 and <= Keys.NumPad9) s += (char)('0' + (k - Keys.NumPad0));
             else if (k == Keys.Space) s += ' ';
+            // 2026-11-28 콘솔 sight +N / -N: 부호·소수점(= 키는 Shift 없이도 + 로 — 콘솔에 = 를 쓰는 명령이 없다)
+            else if (k is Keys.OemMinus or Keys.Subtract) s += '-';
+            else if (k is Keys.OemPlus or Keys.Add) s += '+';
+            else if (k is Keys.OemPeriod or Keys.Decimal) s += '.';
         }
         return s;
     }

@@ -54,6 +54,54 @@ public static class CheatCommands
         }
     }
 
+    /// <summary>명령 이름(Tab 자동 완성 — 2026-11-28). <c>shards</c> 는 콘솔 창이 직접 처리하지만 완성 목록에는 넣는다.</summary>
+    public static readonly string[] Names = ["boss", "clear", "god", "help", "next", "room", "rooms", "shards", "sight"];
+    /// <summary>뒤에 값을 받는 명령(완성하면 띄어쓰기까지 붙임).</summary>
+    private static readonly string[] TakesArg = ["room", "shards", "sight"];
+    /// <summary>명령별 둘째 낱말 후보.</summary>
+    private static readonly Dictionary<string, string[]> Args = new() { ["sight"] = ["reset"] };
+
+    /// <summary>
+    /// Tab 자동 완성: 첫 낱말이면 명령 이름, <c>sight </c> 뒤면 둘째 낱말. 후보가 하나면 끝까지(값을 받는 명령은 띄어쓰기까지),
+    /// 여럿이면 공통 앞부분까지 늘리고 <paramref name="candidates"/> 에 후보를 돌려준다(부르는 쪽이 보여 줌). 줄은 소문자로 본다.
+    /// </summary>
+    public static string Complete(string line, out IReadOnlyList<string> candidates)
+    {
+        candidates = [];
+        var text = line.TrimStart().ToLowerInvariant();
+        var space = text.IndexOf(' ');
+        string head, word;
+        string[] pool;
+        if (space < 0)
+        {
+            head = "";
+            word = text;
+            pool = Names;
+        }
+        else
+        {
+            var cmd = text[..space];
+            var rest = text[(space + 1)..].TrimStart();
+            if (!Args.TryGetValue(cmd, out var args) || rest.Contains(' ')) return line;
+            head = cmd + " ";
+            word = rest;
+            pool = args;
+        }
+        var match = pool.Where(n => n.StartsWith(word, StringComparison.Ordinal)).ToArray();
+        if (match.Length == 0) return line;
+        if (match.Length == 1)
+            return head + match[0] + (space < 0 && TakesArg.Contains(match[0]) ? " " : "");
+        candidates = match;
+        var common = match[0];
+        foreach (var m in match)
+        {
+            var k = 0;
+            while (k < common.Length && k < m.Length && common[k] == m[k]) k++;
+            common = common[..k];
+        }
+        return head + (common.Length > word.Length ? common : word);
+    }
+
     /// <summary>시야 반경 범위(px) — 0 이면 시야가 꺼지고(안개 없음) 너무 크면 안개 계산 범위를 넘는다.</summary>
     public const float SightMin = 60f, SightMax = 2000f;
 

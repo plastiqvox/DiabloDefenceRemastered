@@ -80,6 +80,24 @@ public class CheatCommandsTests
         Assert.False(s.World.Options.God);
     }
 
+    /// <summary>2026-11-28 Tab 자동 완성: 하나면 끝까지(값 받는 명령은 띄어쓰기), 여럿이면 공통 앞부분 + 후보, sight 뒤는 reset, 없으면 그대로.</summary>
+    [Fact]
+    public void Complete_CommandNames_SightReset_Ambiguous()
+    {
+        Assert.Equal("clear", CheatCommands.Complete("cl", out var c1));
+        Assert.Empty(c1);
+        Assert.Equal("sight ", CheatCommands.Complete("si", out _));
+        Assert.Equal("sight reset", CheatCommands.Complete("sight r", out _));
+        Assert.Equal("room", CheatCommands.Complete("ro", out var c2));          // room · rooms
+        Assert.Equal(["room", "rooms"], c2);
+        Assert.Equal("room", CheatCommands.Complete("room", out var c3));
+        Assert.Equal(2, c3.Count);
+        Assert.Equal("zz", CheatCommands.Complete("zz", out var c4));
+        Assert.Empty(c4);
+        Assert.Equal("room 3", CheatCommands.Complete("room 3", out _));        // 둘째 낱말 후보가 없는 명령은 그대로
+        Assert.Equal("god", CheatCommands.Complete("GO", out _));               // 대소문자 무시
+    }
+
     /// <summary>2026-11-28 sight: 정하기·늘리기·범위 자르기, 시야(VisibilityField)에 다음 틱 반영, 조명 바꾸기보다 우선, 다음 방에도 이어짐, reset 은 정의 값.</summary>
     [Fact]
     public void Sight_SetsRadius_BeatsLightChange_CarriesToNextRoom_Resets()

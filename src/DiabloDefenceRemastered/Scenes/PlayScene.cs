@@ -281,6 +281,9 @@ public sealed class PlayScene : IScene
     /// <summary>치트 콘솔 줄(열고 닫아도 남음).</summary>
     public List<string> ConsoleLog { get; } = [];
 
+    /// <summary>치트 콘솔에서 실행한 명령(오래된 것부터 — ↑/↓ 로 다시 불러옴, 2026-11-28). 열고 닫아도 남음.</summary>
+    public List<string> ConsoleHistory { get; } = [];
+
     /// <summary>치트 방 이동(콘솔 <c>next</c>·<c>room</c>·<c>boss</c>): <see cref="Advance"/> 와 같은 붙이기를 어두워짐 없이 바로.</summary>
     public void CheatWarp(int index)
     {
