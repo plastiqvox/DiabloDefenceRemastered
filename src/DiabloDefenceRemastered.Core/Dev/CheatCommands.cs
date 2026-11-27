@@ -14,6 +14,8 @@ public readonly record struct CheatResult(string Message, int? WarpTo = null);
 /// <item><c>next</c> — 다음 방으로 바로, <c>room N</c> — 이 액트의 N 번째 방으로(1 부터), <c>boss</c> — 이 액트 마지막(보스) 방으로</item>
 /// <item><c>god</c> — 무적 켜고 끄기(다음 방에도 이어짐)</item>
 /// <item><c>rooms</c> — 이 액트 방 목록(번호·종류·맵)</item>
+/// <item><c>sight</c> — 시야(주인공 빛) 반경 보기, <c>sight N</c>·<c>sight +N</c>·<c>sight -N</c> — 정하기·늘리기·줄이기(px, <see cref="SightMin"/>~<see cref="SightMax"/>),
+/// <c>sight reset</c> — 정의 값으로(2026-11-28 사용자 "캐릭터 시야를 콘솔로 조절"). 조명 바꾸기 이벤트보다 우선하고 다음 방에도 이어짐</item>
 /// </list>
 /// </summary>
 public static class CheatCommands
@@ -28,7 +30,9 @@ public static class CheatCommands
         switch (parts[0])
         {
             case "help":
-                return new CheatResult("clear · next · room N · boss · rooms · god · shards N · help");
+                return new CheatResult("clear · next · room N · boss · rooms · god · sight [N|+N|-N|reset] · shards N · help");
+            case "sight":
+                return Sight(session, parts.Length > 1 ? parts[1] : null);
             case "clear":
                 return new CheatResult(RoomFlow.CheatClear(world) ? "방 클리어" : "지금은 클리어할 수 없다(이미 보상·포탈 단계이거나 판 끝)");
             case "next":
@@ -48,6 +52,30 @@ public static class CheatCommands
             default:
                 return new CheatResult($"모르는 명령 '{parts[0]}' — help");
         }
+    }
+
+    /// <summary>시야 반경 범위(px) — 0 이면 시야가 꺼지고(안개 없음) 너무 크면 안개 계산 범위를 넘는다.</summary>
+    public const float SightMin = 60f, SightMax = 2000f;
+
+    private static CheatResult Sight(RunSession session, string? arg)
+    {
+        var lighting = session.World.Lighting;
+        var basis = lighting.HeroLightRadiusBase;
+        string Now() => string.Create(CultureInfo.InvariantCulture, $"시야 {lighting.HeroLightRadius:0} (기본 {basis:0}{(session.CheatSight is null ? "" : " — 콘솔 값")})");
+        if (arg is null) return new CheatResult(Now());
+        if (arg == "reset")
+        {
+            session.CheatSight = null;
+            lighting.HeroLightRadiusOverride = null;
+            return new CheatResult(Now());
+        }
+        var relative = arg[0] is '+' or '-';
+        if (!float.TryParse(arg, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var v))
+            return new CheatResult("sight N · sight +N · sight -N · sight reset");
+        var next = Math.Clamp(relative ? lighting.HeroLightRadius + v : v, SightMin, SightMax);
+        session.CheatSight = next;
+        lighting.HeroLightRadiusOverride = next;
+        return new CheatResult(Now());
     }
 
     private static CheatResult Warp(int index, int count) =>

@@ -79,4 +79,36 @@ public class CheatCommandsTests
         Assert.Equal("무적 끔", CheatCommands.Run(s, "god").Message);
         Assert.False(s.World.Options.God);
     }
+
+    /// <summary>2026-11-28 sight: 정하기·늘리기·범위 자르기, 시야(VisibilityField)에 다음 틱 반영, 조명 바꾸기보다 우선, 다음 방에도 이어짐, reset 은 정의 값.</summary>
+    [Fact]
+    public void Sight_SetsRadius_BeatsLightChange_CarriesToNextRoom_Resets()
+    {
+        var s = Session();
+        var basis = s.World.Lighting.HeroLightRadius;
+        Assert.Contains($"시야 {basis:0}", CheatCommands.Run(s, "sight").Message);
+
+        CheatCommands.Run(s, "sight 600");
+        Assert.Equal(600f, s.World.Lighting.HeroLightRadius);
+        StageStepper.AppTick(s.World, PlayerCommand.None);
+        Assert.Equal(600f, s.World.Visibility.Radius);
+
+        CheatCommands.Run(s, "sight -100");
+        Assert.Equal(500f, s.World.Lighting.HeroLightRadius);
+        CheatCommands.Run(s, "sight 99999");
+        Assert.Equal(CheatCommands.SightMax, s.World.Lighting.HeroLightRadius);
+        CheatCommands.Run(s, "sight 500");
+
+        s.World.Lighting.HeroLightRadius = 123f;                       // 조명 바꾸기 이벤트가 쓰는 길
+        Assert.Equal(500f, s.World.Lighting.HeroLightRadius);
+        Assert.Equal(123f, s.World.Lighting.HeroLightRadiusBase);
+
+        s.Warp(1);
+        Assert.Equal(500f, s.World.Lighting.HeroLightRadius);
+
+        Assert.Contains("sight N", CheatCommands.Run(s, "sight abc").Message);
+        CheatCommands.Run(s, "sight reset");
+        Assert.Null(s.CheatSight);
+        Assert.Equal(s.World.Lighting.HeroLightRadiusBase, s.World.Lighting.HeroLightRadius);
+    }
 }

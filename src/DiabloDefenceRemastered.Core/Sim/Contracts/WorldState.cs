@@ -33,7 +33,19 @@ public sealed class LightingState
     public Rgb Ambient { get; set; } = Rgb.White;
     public float Darkness { get; set; }
     public Rgb HeroLightColor { get; set; } = Rgb.White;
-    public float HeroLightRadius { get; set; }
+    /// <summary>
+    /// 주인공 빛 반경 = 시야 반경(<c>VisibilityField.Radius</c>). 치트 덮어쓰기(<see cref="HeroLightRadiusOverride"/>)가 있으면 그 값 —
+    /// 정의·<c>light_change</c> 가 쓰는 값은 <see cref="HeroLightRadiusBase"/> 에 남는다.
+    /// </summary>
+    public float HeroLightRadius
+    {
+        get => HeroLightRadiusOverride ?? HeroLightRadiusBase;
+        set => HeroLightRadiusBase = value;
+    }
+    /// <summary>정의·조명 바꾸기 이벤트가 정한 주인공 빛 반경(덮어쓰기 무시).</summary>
+    public float HeroLightRadiusBase { get; private set; }
+    /// <summary>치트 콘솔 <c>sight</c>(2026-11-28 사용자 "캐릭터 시야를 콘솔로 조절") — null 이면 정의 값. 조명 이벤트보다 우선.</summary>
+    public float? HeroLightRadiusOverride { get; set; }
     /// <summary>그리는 주인공 빛 반경 배율(<c>hero_light.draw_scale</c> — 시야 판정과 무관).</summary>
     public float HeroLightDrawScale { get; set; } = 1f;
     /// <summary>유닛(주인공·적·시체·획득물) 밝기 하한(0 = 끔, 7.7).</summary>
