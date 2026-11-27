@@ -30,9 +30,9 @@
           "costs": [80], "death_defiance": 1, "icon": { "sprite": "IncHealth", "tint": [255, 230, 150] } },
         { "id": "meta_fortitude", "name": "시작 강인", "desc": "판 시작에 강인 카드 1장(방어 +2)", "npc": "pepin", "tier": 2, "category": "stats",
           "costs": [60, 100], "start_cards": { "stat_fortitude": 1 }, "icon": { "sprite": "IncHealth", "tint": [190, 190, 190] } },
-        { "id": "meta_vitality_2", "name": "시작 활력 Ⅱ", "desc": "판 시작에 활력 카드 1장 더", "npc": "pepin", "tier": 2, "category": "stats",
+        { "id": "meta_vitality_2", "name": "시작 활력 II", "desc": "판 시작에 활력 카드 1장 더", "npc": "pepin", "tier": 2, "category": "stats",
           "costs": [100, 150], "start_cards": { "stat_vitality": 1 }, "icon": { "sprite": "IncHealth" } },
-        { "id": "meta_defiance_2", "name": "죽음 거부 Ⅱ", "desc": "되살아남 한 번 더", "npc": "pepin", "tier": 2, "category": "defiance",
+        { "id": "meta_defiance_2", "name": "죽음 거부 II", "desc": "되살아남 한 번 더", "npc": "pepin", "tier": 2, "category": "defiance",
           "costs": [200], "death_defiance": 1, "icon": { "sprite": "IncHealth", "tint": [255, 230, 150] } },
 
         // 아드리아(마력) — 바람걸음(이동 +3%)은 시작 기민 카드로(이동 출처를 지우지 않음)
@@ -42,7 +42,7 @@
           "costs": [20, 45], "start_cards": { "stat_mana": 1 }, "icon": { "sprite": "IncMana" } },
         { "id": "meta_swift", "name": "시작 기민", "desc": "판 시작에 기민 카드 1장(이동 +5%)", "npc": "adria", "category": "stats",
           "costs": [25, 55], "start_cards": { "stat_swiftness": 1 }, "icon": { "sprite": "FieldRunner" } },
-        { "id": "meta_power_2", "name": "시작 힘 Ⅱ", "desc": "판 시작에 힘 카드 1장 더", "npc": "adria", "tier": 2, "category": "stats",
+        { "id": "meta_power_2", "name": "시작 힘 II", "desc": "판 시작에 힘 카드 1장 더", "npc": "adria", "tier": 2, "category": "stats",
           "costs": [110, 160], "start_cards": { "stat_strength": 1 }, "icon": { "sprite": "MagicMissileICon", "tint": [255, 140, 110] } },
         { "id": "meta_dexterity", "name": "시작 민첩", "desc": "판 시작에 민첩 카드 1장(쿨 -4%)", "npc": "adria", "tier": 2, "category": "stats",
           "costs": [80, 120], "start_cards": { "stat_dexterity": 1 }, "icon": { "sprite": "IncMana", "tint": [190, 210, 255] } },
@@ -71,7 +71,7 @@
           "costs": [40], "unlocks": ["mana_shield"], "icon": { "sprite": "icon_mana_shield" } },
         { "id": "meta_rerolls", "name": "운명 다시 쓰기", "desc": "재추첨 +1", "npc": "cain", "category": "start",
           "costs": [25, 50], "rerolls": 1, "icon": { "sprite": "IncMana", "tint": [190, 210, 255] } },
-        { "id": "meta_rerolls_2", "name": "운명 다시 쓰기 Ⅱ", "desc": "재추첨 +1 더", "npc": "cain", "tier": 2, "category": "start",
+        { "id": "meta_rerolls_2", "name": "운명 다시 쓰기 II", "desc": "재추첨 +1 더", "npc": "cain", "tier": 2, "category": "start",
           "costs": [90], "rerolls": 1, "icon": { "sprite": "IncMana", "tint": [190, 210, 255] } },
 
         // 그리스월드(장비) — 1계층(상인 품목 +1)은 아이템 단계(3단계)에서

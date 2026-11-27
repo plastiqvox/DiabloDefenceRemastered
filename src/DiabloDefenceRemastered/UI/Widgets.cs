@@ -176,6 +176,69 @@ public static class Ui
         c.Text(key, new Vector2(r.Center.X - s.X / 2, r.Center.Y - s.Y / 2), size, Theme.Text, alpha);
     }
 
+    /// <summary>
+    /// 키 안내 글(2026-11-28 UI 리뷰 "키 표시가 대괄호·키캡·화살표 셋으로 갈림"): 글 안의 <c>[키]</c> 를 키캡(<see cref="Keycap"/>)으로 그리고 나머지는 글자로 —
+    /// 문구는 그대로 <c>"[R] 재추첨 (3)"</c> 꼴로 쓰면 된다. <paramref name="x"/> = 왼쪽 끝, <paramref name="y"/> = 글자 위. 그린 너비를 돌려준다.
+    /// </summary>
+    public static float Hint(UiCanvas c, string text, float x, float y, float size, Rgb color, float alpha = 1f, bool draw = true)
+    {
+        var cap = size + 4f;
+        var start = x;
+        var i = 0;
+        while (i < text.Length)
+        {
+            var open = text.IndexOf('[', i);
+            var close = open >= 0 ? text.IndexOf(']', open + 1) : -1;
+            var plainEnd = close > open + 1 ? open : text.Length;
+            if (plainEnd > i)
+            {
+                var plain = text[i..plainEnd];
+                if (draw) c.Text(plain, new Vector2(x, y), size, color, alpha);
+                x += c.MeasureText(plain, size).X;
+            }
+            if (plainEnd == text.Length) break;
+            var key = text[(open + 1)..close];
+            var w = MathF.Max(cap, c.MeasureText(key, cap * 0.7f).X + 8f);
+            var top = y + (c.MeasureText("가", size).Y - cap) * 0.5f;
+            if (draw) Keycap(c, new RectF(x, top, x + w, top + cap), key, alpha);
+            x += w;
+            i = close + 1;
+        }
+        return x - start;
+    }
+
+    /// <summary>가운데 맞춘 키 안내 글(<see cref="Hint"/>).</summary>
+    public static void HintCentered(UiCanvas c, string text, float centerX, float y, float size, Rgb color, float alpha = 1f)
+    {
+        var w = Hint(c, text, 0f, y, size, color, alpha, draw: false);
+        Hint(c, text, centerX - w / 2, y, size, color, alpha);
+    }
+
+    /// <summary>
+    /// 글을 <paramref name="width"/> 안에 들게 줄을 나눈다(띄어쓰기 단위, 한 낱말이 넘치면 글자 단위). 카드 설명 줄처럼 길이가 정해지지 않은 글에.
+    /// </summary>
+    public static List<string> Wrap(UiCanvas c, string text, float size, float width)
+    {
+        var lines = new List<string>(2);
+        var line = "";
+        foreach (var word in text.Split(' '))
+        {
+            var next = line.Length == 0 ? word : line + " " + word;
+            if (c.MeasureText(next, size).X <= width) { line = next; continue; }
+            if (line.Length > 0) lines.Add(line);
+            line = word;
+            while (line.Length > 1 && c.MeasureText(line, size).X > width)
+            {
+                var cut = line.Length - 1;
+                while (cut > 1 && c.MeasureText(line[..cut], size).X > width) cut--;
+                lines.Add(line[..cut]);
+                line = line[cut..];
+            }
+        }
+        if (line.Length > 0) lines.Add(line);
+        return lines;
+    }
+
     /// <summary>오른쪽 맞춘 글자.</summary>
     public static void Right(UiCanvas c, string text, float rightX, float y, float size, Rgb color, float alpha = 1f)
     {

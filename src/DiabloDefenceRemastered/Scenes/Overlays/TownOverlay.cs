@@ -14,7 +14,7 @@ namespace DiabloDefenceRemastered.Scenes.Overlays;
 public sealed class TownOverlay(GameFlow flow) : IScene
 {
     public const float TabLeft = 40f, TabRight = 236f, TabTop = 112f, TabRow = 50f;
-    public const float Left = 262f, Right = 920f, Top = 70f, ListTop = 124f, Row = 30f;
+    public const float Left = 262f, Right = 920f, Top = 70f, ListTop = 124f, Row = 33f;   // Row 30 → 33(2026-11-28 UI 리뷰 — 설명 줄이 다음 줄 이름에 붙고 선택 띠가 설명 가운데를 잘랐다. 케인 11줄이 알림 줄 위에 들게 33)
 
     /// <summary>오른쪽 목록의 한 줄: 계층 머리(<see cref="Upgrade"/> null) 또는 해금.</summary>
     private readonly record struct Line(int Tier, MetaUpgradeDef? Upgrade);
@@ -130,7 +130,7 @@ public sealed class TownOverlay(GameFlow flow) : IScene
         var shards = flow.App.Save.MetaShards;
         c.Begin(rc);
         Ui.Backdrop(c, new RectF(TabLeft - 16f, Top - 30f, Right + 16f, Theme.Height - 8f));
-        Ui.Centered(c, "트리스트럼", (TabLeft + Right) / 2f, Top - 26f, Theme.TitleText, Theme.Gold);
+        c.Text("트리스트럼", new Vector2(TabLeft, Top - 26f), Theme.TitleText, Theme.Gold);   // 왼쪽 맞춤(2026-11-28 UI 리뷰 — 제목만 가운데라 정렬이 섞였다)
         var currency = meta?.Currency;
         Ui.Right(c, $"{currency?.Name ?? "재화"} {shards.ToString(CultureInfo.InvariantCulture)}", Right, Top + 16f, Theme.MenuText, new Rgb(200, 160, 255));
 
@@ -171,12 +171,12 @@ public sealed class TownOverlay(GameFlow flow) : IScene
             }
             var focus = i == _menu.Focus;
             var can = CanBuy(u, ranks, shards);
-            var dim = !open ? 0.4f : can || focus ? 1f : 0.6f;
-            if (focus) c.Fill(new RectF(Left, y - 2f, Right, y + Row - 3f), Theme.Focus, 0.08f);
+            var dim = !open ? 0.55f : can || focus ? 1f : 0.6f;   // 잠긴 줄 0.4 → 0.55(2026-11-28 UI 리뷰 — 거의 안 읽혔다)
+            if (focus) c.Fill(new RectF(Left, y - 2f, Right, y + Row - 1f), Theme.Focus, 0.08f);   // 설명 줄까지 덮음
             Ui.Icon(c, defs, u.Icon, new RectF(Left + 4f, y + 1f, Left + 30f, y + 27f), dim);
             var rank = MetaProgress.Rank(ranks, u.Id);
             c.Text($"{u.Name}  {Math.Min(rank, u.MaxRank)}/{u.MaxRank}", new Vector2(Left + 40f, y), Theme.BodyText, focus ? Theme.Focus : Theme.Text, dim);
-            c.Text(u.Desc, new Vector2(Left + 40f, y + 16f), Theme.SmallText, Theme.TextDim, dim);
+            c.Text(u.Desc, new Vector2(Left + 40f, y + 17f), Theme.SmallText, Theme.TextDim, dim);
             var cost = MetaProgress.NextCost(u, ranks);
             var right = !open ? "잠김" : cost is { } k ? k.ToString(CultureInfo.InvariantCulture) : "최대";
             if (open && cost is not null && !MetaProgress.RequiresMet(u, ranks)) right = "잠김";
@@ -184,7 +184,7 @@ public sealed class TownOverlay(GameFlow flow) : IScene
         }
         var bottom = Theme.Height - 46f;
         if (_notice is { } note) Ui.Centered(c, note, (Left + Right) / 2f, bottom, Theme.BodyText, Theme.Gold);
-        Ui.Centered(c, "[←/→] 사람 바꾸기   [↑/↓] 고르기   [Enter] 사기   [Esc] 닫기", (TabLeft + Right) / 2f, bottom + 22f, Theme.SmallText, Theme.TextDim);
+        Ui.HintCentered(c, "[←/→] 사람 바꾸기   [↑/↓] 고르기   [Enter] 사기   [Esc] 닫기", (TabLeft + Right) / 2f, bottom + 22f, Theme.SmallText, Theme.TextDim);   // 키캡(2026-11-28 UI 리뷰)
         c.End();
     }
 }

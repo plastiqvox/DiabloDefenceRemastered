@@ -135,8 +135,10 @@ public sealed class ResultScene(GameFlow flow, ResultSummary summary) : IScene
         Row("걸린 시간", RunText.ClockSeconds(r.RunTime));
         Row("레벨", r.Level.ToString(System.Globalization.CultureInfo.InvariantCulture));
         Row("처치", RunText.Number(r.Kills));
-        Row("금화", $"얻은 금화 {RunText.Number(r.Gold)} · 쓴 금화 {RunText.Number(summary.GoldSpent)}");
-        if (flow.App.Defs.Rules.Meta is { } meta) Row(meta.Currency.Name, $"+{RunText.Number(summary.Shards + ClearShards)} · 보유 {RunText.Number(flow.App.Save.MetaShards)}");
+        // 2026-11-28 UI 리뷰: 성격이 다른 두 값을 가운뎃점 하나로 잇던 줄을 나눔(금화는 두 줄, 파편은 이번 판 몫 + 괄호 보유)
+        Row("얻은 금화", RunText.Number(r.Gold));
+        Row("쓴 금화", RunText.Number(summary.GoldSpent));
+        if (flow.App.Defs.Rules.Meta is { } meta) Row(meta.Currency.Name, $"+{RunText.Number(summary.Shards + ClearShards)}  (보유 {RunText.Number(flow.App.Save.MetaShards)})");
         if (ClearShards > 0)
             Row("클리어 보상", (ClearNth == 1 ? $"첫 클리어! +{RunText.Number(ClearShards)}" : $"{ClearNth}번째 클리어 +{RunText.Number(ClearShards)}") + (Saved ? "" : " (저장 안 됨)"));
         // 장비 여섯 칸(기획 12.4 v0.9 — HUD 장비 줄과 같은 그림)

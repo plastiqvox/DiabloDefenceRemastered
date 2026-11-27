@@ -321,10 +321,24 @@ internal static class Build
     /// <summary>카드 문구 "피해 14 → 18"(레벨 표 두 행을 <c>stat_labels</c> 로, 바뀐 키만, 최대 두 줄 — 6.10).</summary>
     internal static IReadOnlyList<string> WeaponLines(World world, WeaponDef w, int from, int to)
     {
-        // 새 무기 카드: 서클·대가 한 줄(2026-11-17 서클 — 고를 때 높은 서클의 마나를 보고 견주게)
-        if (from <= 0)
-            return [w.Active ? $"서클 {w.Circle} · {ElementName(w.Element)} · 마나 {w.ManaCost.ToString("0.#", CultureInfo.InvariantCulture)}" : $"서클 {w.Circle} · {ElementName(w.Element)} · 자동"];
         var labels = world.Defs.Rules.LevelUp?.StatLabels;
+        // 새 무기 카드: 서클·대가 한 줄(2026-11-17 서클 — 고를 때 높은 서클의 마나를 보고 견주게) + 1레벨 피해·쿨(2026-11-28 UI 리뷰 — 새 주문 카드에 무엇을 하는지 수치가 없었다).
+        // 수치는 HUD 스킬 설명과 같은 실제 값(WeaponStats.Resolve — 지금 능력치 반영)
+        if (from <= 0)
+        {
+            var meta = w.Active ? $"서클 {w.Circle} · {ElementName(w.Element)} · 마나 {w.ManaCost.ToString("0.#", CultureInfo.InvariantCulture)}" : $"서클 {w.Circle} · {ElementName(w.Element)} · 자동";
+            var stats = WeaponStats.Resolve(w, 1, world.Hero.Stats, FirePatterns.Of(w), 0f, WeaponStats.AutoMul(world, w, 1));
+            var first = new List<string>(3) { meta };
+            if (stats.Damage > 0f)
+            {
+                var key = w.Levels.ContainsKey("tick_damage") ? "tick_damage" : "damage";
+                var dmg = labels is not null && labels.TryGetValue(key, out var dl) ? $"{dl.Label} {Num(stats.Damage, dl)}" : $"피해 {Num(stats.Damage, null)}";
+                first.Add(stats.Count > 1 ? string.Create(CultureInfo.InvariantCulture, $"{dmg} × {stats.Count}발") : dmg);   // 여러 발(티스·차지드 볼트) — 한 발 피해만 보이면 약해 보였다
+            }
+            if (stats.HasCooldown && stats.Cooldown > 0f)
+                first.Add(labels is not null && labels.TryGetValue("cooldown", out var cl) ? $"{cl.Label} {Num(stats.Cooldown, cl)}" : $"쿨 {Num(stats.Cooldown, null)}s");
+            return first;
+        }
         if (labels is null) return [];
         var lines = new List<string>(2);
         foreach (var (key, column) in w.Levels)

@@ -199,8 +199,8 @@ public sealed class ShopWindow(AppServices app)
     {
         c.Fill(r, Theme.Panel, 0.85f);
         Ui.Outline(c, r, Theme.PanelEdge);
-        var m = c.MeasureText(text, Theme.BodyText);
-        c.Text(text, new Vector2(r.Center.X - m.X / 2, r.Y0 + (r.Height - m.Y) / 2), Theme.BodyText, color);
+        var h = c.MeasureText("가", Theme.BodyText).Y;
+        Ui.HintCentered(c, text, r.Center.X, r.Y0 + (r.Height - h) / 2, Theme.BodyText, color);   // [R]·[X] 는 키캡(2026-11-28 UI 리뷰)
     }
 
     /// <summary>카드 바탕(판 + 위 띠 + 고른 카드 테 + 번호).</summary>
@@ -209,8 +209,12 @@ public sealed class ShopWindow(AppServices app)
         Ui.Panel(c, r);
         c.Fill(new RectF(r.X0, r.Y0, r.X1, r.Y0 + 5), band, 0.95f);
         if (i == Focus) Ui.Outline(c, r, Theme.Focus, 1f, 2f);
-        Ui.Right(c, string.Create(Inv, $"[{i + 1}]"), r.X1 - 6, r.Y0 + 8, Theme.SmallText, Theme.TextDim);
+        // 번호 = 키캡(2026-11-28 UI 리뷰 — 레벨업 카드와 같은 자리·같은 모양)
+        Ui.Keycap(c, new RectF(r.X1 - 24, r.Y0 + 10, r.X1 - 8, r.Y0 + 26), string.Create(Inv, $"{i + 1}"));
     }
+
+    /// <summary>빈 칸에 끼는 장비의 차이 줄 색(순수 이득 — 2026-11-28 UI 리뷰 "비교 문구가 약하다").</summary>
+    private static readonly Rgb GainText = new(130, 205, 120);
 
     private void DrawEquipCard(UiCanvas c, ShopView v, RectF r, int i, ShopCard card)
     {
@@ -234,7 +238,7 @@ public sealed class ShopWindow(AppServices app)
         // 효과 줄(접사 둘이면 한 단계 작게)
         var lines = ItemText.EffectLines(item, defs);
         var two = item.Prefix is not null && item.Suffix is not null;
-        var size = two ? 11f : Theme.SmallText;
+        var size = two ? 12f : 13f;   // 2026-11-28 UI 리뷰: 효과가 판단의 중심이라 한 단계 키움(12·11 → 13·12)
         var ly = r.Y0 + 74;
         foreach (var line in lines)
         {
@@ -246,8 +250,11 @@ public sealed class ShopWindow(AppServices app)
         if (!card.Bought)
         {
             var slot = DiffSlot(v.Hero, b.Kind);
-            var diff = slot is { } s ? ItemText.DiffLine(v.Hero.Equipment[(int)s], item, defs, rules) : "반지 둘 — 고르면 바꿀 것을 묻는다";
-            FitText(c, diff, new Vector2(r.X0 + 10, r.Y1 - 44), r.Width - 20, 11f, Theme.TextDim);
+            // 지금 장비와 견준 줄(2026-11-28 UI 리뷰 — 작은 회색이라 구매 판단의 핵심이 묻혔다): 빈 칸이면 "빈 칸에 낌"(초록), 차이 없음은 흐리게, 나머지는 본문 색
+            var empty = slot is { } es && v.Hero.Equipment[(int)es] is null;
+            var diff = slot is { } s ? empty ? "빈 칸에 낌" : ItemText.DiffLine(v.Hero.Equipment[(int)s], item, defs, rules) : "반지 둘 — 고르면 바꿀 것을 묻는다";
+            var diffColor = empty ? GainText : diff == "차이 없음" ? Theme.TextDim : Theme.Text;
+            FitText(c, diff, new Vector2(r.X0 + 10, r.Y1 - 46), r.Width - 20, Theme.SmallText, diffColor);
         }
         PriceRow(c, r, card.Price, v.Hero.Gold >= card.Price);
 
