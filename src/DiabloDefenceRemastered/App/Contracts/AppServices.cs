@@ -28,6 +28,11 @@ public sealed record GameSettings
     public bool ShowDamageNumbers { get; init; } = true;
     /// <summary>리마스터 그림(2026-11-23 — 자원 폴더 <c>remaster/</c> 의 4배 스프라이트를 먼저 읽음). 다시 시작하면 적용.</summary>
     public bool RemasterSprites { get; init; } = true;
+    /// <summary>
+    /// 주인공을 가린 벽 반투명(2026-11-27 사용자 "벽이 투명해지지 말고 윤곽만 보이게 — 옵션으로 빼도 되고"). 끔(기본) = 벽은 불투명, 가려진 주인공은 윤곽선만(<c>UnitOutlines</c>).
+    /// 켬 = 3D 방 메시에서 주인공 앞 벽을 격자 무늬로 걸러 냄(<c>RoomMeshRenderer.SetCutaway</c>). 바로 적용.
+    /// </summary>
+    public bool SeeThroughWalls { get; init; }
     /// <summary>해상도 <c>"1920x1080"</c>(2026-11-23). null = 자동(FHD, 모니터가 더 작으면 줄임 — <c>WindowControl.DefaultWindow</c>). 바로 적용.</summary>
     public string? Resolution { get; init; }
     public float? MasterVolume { get; init; }

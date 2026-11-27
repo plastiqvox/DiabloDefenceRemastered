@@ -3,7 +3,7 @@ using DiabloDefenceRemastered.UI;
 namespace DiabloDefenceRemastered.Scenes.Overlays;
 
 /// <summary>
-/// 설정 (설계서 8.1·8.3, 기획 12.3): 전체 화면, 해상도(자동 + 모니터에 들어가는 16:9 — <see cref="App.WindowControl.ResolutionChoices"/>, 바로 적용), 화면 흔들림, 미니맵, 피해 숫자, 음량 셋(전체·효과음·음악, 0~100% 10% 단위).
+/// 설정 (설계서 8.1·8.3, 기획 12.3): 전체 화면, 해상도(자동 + 모니터에 들어가는 16:9 — <see cref="App.WindowControl.ResolutionChoices"/>, 바로 적용), 화면 흔들림, 미니맵, 피해 숫자, 가린 벽(윤곽만·반투명), 음량 셋(전체·효과음·음악, 0~100% 10% 단위).
 /// ←→ 로 값 바꾸기(켬/끔은 Enter 도), 바뀔 때마다 저장(<c>SaveSettings</c>)·음량 적용(<c>Audio.SetVolumes</c>)·<see cref="GameFlow.SettingsChanged"/>(전체 화면은 창 쪽 WP7).
 /// 음량이 저장에 없으면 <c>rules.audio.defaults</c> 를 보이고, 처음 바꿀 때 그 값에서 시작한다(8.3 — 기본값은 rules 한 곳).
 /// </summary>
@@ -13,8 +13,8 @@ public sealed class SettingsOverlay(GameFlow flow) : IScene
     private SceneStack? _stack;
     private GameSettings _settings = new();
 
-    private enum Row { Fullscreen, Resolution, Shake, Minimap, Damage, Remaster, Master, Sfx, Music, Back }
-    private static readonly Row[] Rows = [Row.Fullscreen, Row.Resolution, Row.Shake, Row.Minimap, Row.Damage, Row.Remaster, Row.Master, Row.Sfx, Row.Music, Row.Back];
+    private enum Row { Fullscreen, Resolution, Shake, Minimap, Damage, Walls, Remaster, Master, Sfx, Music, Back }
+    private static readonly Row[] Rows = [Row.Fullscreen, Row.Resolution, Row.Shake, Row.Minimap, Row.Damage, Row.Walls, Row.Remaster, Row.Master, Row.Sfx, Row.Music, Row.Back];
 
     public bool PausesBelow => true;
     public bool DrawsBelow => true;
@@ -42,6 +42,7 @@ public sealed class SettingsOverlay(GameFlow flow) : IScene
             Row.Shake => $"화면 흔들림  {OnOff(_settings.ScreenShake)}",
             Row.Minimap => $"미니맵  {OnOff(_settings.ShowMinimap)}",
             Row.Damage => $"피해 숫자  {OnOff(_settings.ShowDamageNumbers)}",
+            Row.Walls => $"가린 벽  {(_settings.SeeThroughWalls ? "반투명" : "윤곽만")}",
             Row.Remaster => $"리마스터 그림  {OnOff(_settings.RemasterSprites)}  (다시 시작하면 적용)",
             Row.Master => $"전체 음량  {RunText.Percent(m)}",
             Row.Sfx => $"효과음  {RunText.Percent(s)}",
@@ -84,6 +85,7 @@ public sealed class SettingsOverlay(GameFlow flow) : IScene
             Row.Shake => _settings with { ScreenShake = !_settings.ScreenShake },
             Row.Minimap => _settings with { ShowMinimap = !_settings.ShowMinimap },
             Row.Damage => _settings with { ShowDamageNumbers = !_settings.ShowDamageNumbers },
+            Row.Walls => _settings with { SeeThroughWalls = !_settings.SeeThroughWalls },
             Row.Remaster => _settings with { RemasterSprites = !_settings.RemasterSprites },
             Row.Master => _settings with { MasterVolume = Step(m, step) },
             Row.Sfx => _settings with { SfxVolume = Step(s, step) },

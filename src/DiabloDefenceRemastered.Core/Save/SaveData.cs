@@ -57,6 +57,8 @@ public sealed record SettingsData
     public bool ShowDamageNumbers { get; init; } = true;
     /// <summary>리마스터 그림(2026-11-23). 옛 저장에는 없음 = 켬.</summary>
     public bool RemasterSprites { get; init; } = true;
+    /// <summary>주인공을 가린 벽 반투명(2026-11-27). 옛 저장에는 없음 = 끔(벽 불투명, 윤곽만).</summary>
+    public bool SeeThroughWalls { get; init; }
     /// <summary>해상도 <c>"1920x1080"</c>(2026-11-23). 없음 = 자동.</summary>
     public string? Resolution { get; init; }
     public float? MasterVolume { get; init; }
