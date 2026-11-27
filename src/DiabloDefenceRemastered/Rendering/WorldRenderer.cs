@@ -1164,6 +1164,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var radius = (fx.Event.Radius > 0f ? fx.Event.Radius : 48f * fx.Scale) * light.RadiusMul;
             var k = 1f - age / Math.Max(0.01f, duration);
             f.ShortLights.Add(new PointLight(fx.Event.Pos, radius, light.Color, k));
+            // 적 붉은 포탈은 그림 모양 대신 바닥 번짐(서 있는 문 그림을 찍으면 경계 뚜렷한 빛 기둥)
+            if (light.Fx == LightFx.Portal) { PortalLight(f, light.Color, fx.Event.Pos, fx.Scale, k); continue; }
             // 그림 모양 빛(2026-11-17): 지금 프레임 그림을 그대로 빛 지도에
             if (fx.Event.Def.Sprite is not null)
             {
@@ -1178,12 +1180,12 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             if (fx.Effect.Def.Light is { } pl)
             {
                 f.ShortLights.Add(new PointLight(pos, 48f * (fx.Scale ?? 1f) * pl.RadiusMul, pl.Color, 1f));
-                PortalLight(f, fx.Effect.Def, pl, age, pos, fx.Scale ?? 1f, fx.Tint ?? fx.Effect.Def.Tint, 1f);
+                PortalLight(f, pl.Color, pos, fx.Scale ?? 1f, 1f);
             }
         if (ArrivalPortal(f) is { } arrive && arrive.Fx.Effect.Def.Light is { } al)
         {
             f.ShortLights.Add(new PointLight(arrive.Pos, 48f * arrive.Scale * al.RadiusMul, al.Color, arrive.Scale));
-            PortalLight(f, arrive.Fx.Effect.Def, al, arrive.Age, arrive.Pos - new Vector2(0f, ArrivalBehind), arrive.Scale, arrive.Fx.Tint ?? arrive.Fx.Effect.Def.Tint, arrive.Scale);
+            PortalLight(f, al.Color, arrive.Pos - new Vector2(0f, ArrivalBehind), arrive.Scale, arrive.Scale);
         }
         // 키 주문 시전 빛(2026-11-15): 주인공 자리에서 시전이 끝나 갈수록 커지는 점 빛 — 센 주문(긴 시전)일수록 크게
         if (f.World.Hero is { Dead: false, SpellCast: > 0f, SpellCastTotal: > 0f } caster)
@@ -1254,23 +1256,22 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private const float StampEmissive = 0.35f;
 
     /// <summary>
-    /// 반복 포탈(출구·도착) 그림 모양 빛 — 바닥에 눕힘(2026-11-18 사용자 관찰 "포탈 광원이 어색함"): 서 있는 문 그림을 그대로 찍으면 바닥에 세로 빛 기둥이 생겨
-    /// 그림을 가로 그대로·세로 <see cref="PortalFloorSquash"/> 배로 눌러 발 자리를 가운데로 찍는다(문에서 바닥으로 번지는 타원 빛). 예고 셰이더로 그리던 발밑 고리는 위험 표시처럼 일렁여 뺐다.
+    /// 포탈(출구·도착·적 붉은 포탈) 바닥 빛 — 발 자리를 가운데로 한 부드러운 타원 번짐(2026-11-27 사용자 관찰 "바닥에 살짝 비치는 듯한 광원이면 좋겠는데 경계가 너무 뚜렷하다").
+    /// 그 전(2026-11-18)에는 포탈 그림을 세로로 눌러 그림 모양 빛으로 찍었는데, 그림 테두리가 그대로 바닥에 고리 선으로 남았다.
+    /// 그림에 기대지 않으니 포탈 그림을 바꿔 끼워도 같다.
     /// </summary>
-    private void PortalLight(WorldFrame f, EffectDef def, EffectLightDef light, float age, Vector2 pos, float scale, Rgb tint, float k)
+    private void PortalLight(WorldFrame f, Rgb color, Vector2 pos, float scale, float k)
     {
-        _scratch.Clear();
-        CollectEffect(def, age, pos, scale, tint, Vector2.Zero, 0, _scratch);
-        foreach (var d in _scratch)
-        {
-            var hw = d.Dest.Width * 0.5f;
-            var hh = d.Dest.Height * PortalFloorSquash * 0.5f;
-            Stamp(f, d with { Dest = new RectF(pos.X - hw, pos.Y - hh, pos.X + hw, pos.Y + hh) }, light.Color, k * EffectStampGain);
-        }
+        k *= PortalGlowGain;
+        if (k <= 0.01f || _lightTex is not { } tex) return;
+        var hw = PortalGlowReach * scale;
+        var hh = hw * 0.5f;   // 등각 바닥
+        f.LightStamps.Add(new LightStamp(tex, new Rectangle(0, 0, tex.Width, tex.Height), new RectF(pos.X - hw, pos.Y - hh, pos.X + hw, pos.Y + hh),
+            new Color(color.R / 255f * k, color.G / 255f * k, color.B / 255f * k, 1f)));
     }
 
-    /// <summary>포탈 그림 모양 빛을 바닥에 눕힐 때 세로 배율.</summary>
-    private const float PortalFloorSquash = 0.35f;
+    /// <summary>포탈 바닥 빛 반지름(px, 배율 1 — 포탈 그림 폭 96 보다 조금 넓게)·세기.</summary>
+    private const float PortalGlowReach = 80f, PortalGlowGain = 0.8f;
 
     /// <summary>빛점 하나(가산): 빛 색 번짐(크기 × <see cref="ParticleGlow"/>) + <paramref name="core"/> 면 흰 심.</summary>
     private void Mote(Primitives prim, Vector2 pos, float size, Rgb color, float a, bool core)
