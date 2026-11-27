@@ -669,6 +669,12 @@ public sealed class Hud(AppServices app) : IWorldBound
     private const int BossIntroTicks = 30;
     /// <summary>중간 보스 이름·장식 색 = 벽 뒤 윤곽선의 정예 색(<see cref="UnitOutlines.EliteColor"/>).</summary>
     private static readonly Rgb BossEliteName = UnitOutlines.EliteColor;
+    /// <summary>틀 그림이 있을 때 빈 유리관 색(어두운 유리 — 검은 홈보다 조금 푸르고 밝게).</summary>
+    private static readonly Rgb BossGlassEmpty = new(22, 18, 24);
+    /// <summary>틀 그림의 막대 아래로 내려온 장식 높이 ÷ 막대 높이(그림 y 120..168 ÷ 홈 48 = 1).</summary>
+    private const float BossFrameBelow = 1f;
+    /// <summary>틀 그림의 막대 위 띠 높이 ÷ 막대 높이(그림 y 52..72 ÷ 48) — 이름과 띄울 몫.</summary>
+    private const float BossFrameAbove = 20f / 48f;
 
     /// <summary>보스 막대 한 줄(이름 + 막대). 다음 줄 y 를 돌려준다.</summary>
     private float DrawBossBar(UiCanvas c, BossBarLine bar, int i, float y)
@@ -708,7 +714,7 @@ public sealed class Hud(AppServices app) : IWorldBound
             }
             Diamond(c, new Vector2(cx - nm.X / 2 - 7, midY + 0.5f), 2.5f, nameColor, 0.9f);
             Diamond(c, new Vector2(cx + nm.X / 2 + 7, midY + 0.5f), 2.5f, nameColor, 0.9f);
-            y += nm.Y + 4;
+            y += nm.Y + 4 + (BossBarArt.Frame(app) is null ? 0f : h * BossFrameAbove);   // 틀 그림이면 위 띠만큼 더 띄움
         }
 
         // 피해 꼬리 상태
@@ -734,12 +740,17 @@ public sealed class Hud(AppServices app) : IWorldBound
         _bossLast[i] = ratio;
         _bossTick[i] = tick;
 
-        // 막대 — 청동 테(2px) + 위 밝은 줄, 검은 홈, 꼬리, 진홍 채움(세 겹 띠), 눈금, 양 끝 마름모
+        // 막대 — 틀 그림(BossBarArt — 철·백랍·황동 고딕 틀, 2026-11-28)이 있으면 홈 안은 빈 유리관(어두운 유리) → 꼬리·채움 → 유리 음영 → 눈금 → 틀.
+        // 그림이 없으면 코드 테(청동 2px + 위 밝은 줄)와 양 끝 마름모
         var r = new RectF(cx - w / 2, y, cx + w / 2, y + h);
-        c.Fill(new RectF(r.X0 - 3, r.Y0 - 3, r.X1 + 3, r.Y1 + 3), Theme.Black, 0.55f);
-        c.Fill(new RectF(r.X0 - 2, r.Y0 - 2, r.X1 + 2, r.Y1 + 2), BossEdge);
-        c.Fill(new RectF(r.X0 - 2, r.Y0 - 2, r.X1 + 2, r.Y0 - 1), BossEdgeLight, 0.8f);
-        c.Fill(r, BossTrough);
+        var frame = BossBarArt.Frame(app);
+        if (frame is null)
+        {
+            c.Fill(new RectF(r.X0 - 3, r.Y0 - 3, r.X1 + 3, r.Y1 + 3), Theme.Black, 0.55f);
+            c.Fill(new RectF(r.X0 - 2, r.Y0 - 2, r.X1 + 2, r.Y1 + 2), BossEdge);
+            c.Fill(new RectF(r.X0 - 2, r.Y0 - 2, r.X1 + 2, r.Y0 - 1), BossEdgeLight, 0.8f);
+        }
+        c.Fill(r, frame is null ? BossTrough : BossGlassEmpty);
         // 등장 차오름(BossIntroTicks — 왼쪽에서 오른쪽으로, 끝이 부드럽게): 보스전 시작을 한 번 알리는 움직임. 채움·꼬리 모두 이 폭까지만
         var intro = Math.Clamp((tick - _bossIntro[i]) / (float)BossIntroTicks, 0f, 1f);
         var reveal = 1f - (1f - intro) * (1f - intro) * (1f - intro);
@@ -761,6 +772,7 @@ public sealed class Hud(AppServices app) : IWorldBound
             // 채움과 꼬리 사이 짙은 선 — 조금 깎였을 때도 깎인 양이 또렷하게
             if (trailX > fillX + 0.5f) c.Fill(new RectF(fillX - 0.5f, r.Y0, fillX + 0.5f, r.Y1), new Rgb(40, 6, 6), 0.9f);
         }
+        if (frame is not null) BossBarArt.Glass(c, r);
         // 25% 눈금 — 체력 단계 규칙이 없어 장식이라 옅게(0.45 → 0.22). 압축 줄은 뺌
         if (!compact)
             for (var q = 1; q < 4; q++)
@@ -768,6 +780,11 @@ public sealed class Hud(AppServices app) : IWorldBound
                 var tx = r.X0 + r.Width * q / 4f;
                 c.Fill(new RectF(tx, r.Y0, tx + 1, r.Y1), Theme.Black, 0.22f);
             }
+        if (frame is not null)
+        {
+            BossBarArt.Draw(c, frame, r);
+            return y + h + h * BossFrameBelow + 6f;   // 틀 아래 장식(첨두·가시)만큼 띄움
+        }
         if (compact) return y + h + 8;
         var capR = h * 0.5f + (bar.Boss ? 5f : 3.5f);
         Diamond(c, new Vector2(r.X0 - 3, r.Center.Y), capR, BossEdge, 1f);
