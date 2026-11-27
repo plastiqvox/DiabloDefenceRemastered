@@ -166,12 +166,19 @@ public sealed class UiCanvas(AppServices app)
         return new Rectangle(x0, y0, (int)MathF.Round(b.X) - x0, (int)MathF.Round(b.Y) - y0);
     }
 
+    /// <summary>
+    /// 시스템 글꼴(맑은 고딕)로 그리나(2026-11-28 — 게임 글꼴은 함렛, 타이틀 화면만 예전 글꼴). 씬 스택이 씬을 그리기 직전에 정한다(<c>GameApp</c>).
+    /// </summary>
+    public bool SystemFont { get; set; }
+
     private SpriteFontBase? Font(float size)
     {
         if (app.Art is ArtServices { HasFont: false }) return null;
-        var fonts = app.Art?.Fonts;
+        var system = SystemFont && app.Art is ArtServices;
+        var fonts = system ? ((ArtServices)app.Art!).SystemFonts : app.Art?.Fonts;
         if (fonts is null) return null;
-        return fonts.GetFont(Math.Max(1f, size * Scale));
+        var k = !system && app.Art is ArtServices { FontScale: var fs } ? fs : 1f;
+        return fonts.GetFont(Math.Max(1f, size * k * Scale));
     }
 
     private static Texture2D MakePixel(GraphicsDevice device)

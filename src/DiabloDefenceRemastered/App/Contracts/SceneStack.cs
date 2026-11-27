@@ -21,6 +21,9 @@ public sealed class SceneStack
     /// <summary>씬이 들어갈 때마다(로그 <c>SCENE &lt;이름&gt; app_tick=…</c>).</summary>
     public Action<IScene>? Entered { get; set; }
 
+    /// <summary>씬 하나를 그리기 직전마다(2026-11-28 — 타이틀 화면만 시스템 글꼴로 그리게 캔버스를 맞춘다).</summary>
+    public Action<IScene>? Drawing { get; set; }
+
     public void Push(IScene scene) => Do(OpKind.Push, scene);
     public void Pop() => Do(OpKind.Pop, null);
     /// <summary>맨 위를 바꾼다.</summary>
@@ -51,7 +54,11 @@ public sealed class SceneStack
         {
             var start = _scenes.Count - 1;
             while (start > 0 && _scenes[start].DrawsBelow) start--;
-            for (var i = start; i < _scenes.Count; i++) _scenes[i].Draw(rc, alpha);
+            for (var i = start; i < _scenes.Count; i++)
+            {
+                Drawing?.Invoke(_scenes[i]);
+                _scenes[i].Draw(rc, alpha);
+            }
         }
         finally { EndIteration(); }
     }

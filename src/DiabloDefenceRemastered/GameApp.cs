@@ -69,6 +69,8 @@ public sealed class GameApp : Game
         // 자동 조작 메뉴 넘김: 앱 틱마다 씬 스택의 FixedTick 뒤에 AutoplayDriver.Step(WP6 — 시각을 맞추고 맨 위 씬의 AutoStep). 사람 입력은 Update 의 InputMap.Sample.
         // GameFlow 의 종료 요청(타이틀 종료)은 창을 닫는다. 통합 때 이음(13장 WP7 구현 기록의 "잇지 않음" 자리)
         var flow = GameFlow.Of(_app);
+        // 2026-11-28 게임 글꼴(함렛)로 바꾸며 타이틀 화면은 예전 글꼴 그대로(사용자 "타이틀 화면은 수정하지 말고")
+        _stack.Drawing = scene => { if (flow.Canvas is { } c) c.SystemFont = scene is TitleScene; };
         _loop = new FrameLoop(_stack, _app.Options.TimeScale);
         _loop.Ticked += t => _app.Audio?.Update(t);
         if (flow.Autoplay is { } bot) _loop.Ticked += t => bot.Step(_stack, t);

@@ -28,14 +28,21 @@ public sealed class ArtServices : IArtServices, IDisposable
     {
         _app = app;
         Store = new TextureStore(device, assetRoot ?? ArtModule.DefaultAssetRoot, app.Save.Settings.RemasterSprites);   // 리마스터 덮어 읽기(2026-11-23 — 설정, 다시 시작하면 적용)
-        Fonts = FontLoader.Create(app.Log, out var hasFont);
+        Fonts = FontLoader.Create(Store.AssetRoot, app.Log, out var hasFont, out var fontScale);
         HasFont = hasFont;
+        FontScale = fontScale;
         Cursor = CursorLoader.Load(device, Path.Combine(Store.AssetRoot, CursorLoader.FileName), app.Log);
     }
 
     public TextureStore Store { get; }
     public FontSystem Fonts { get; }
     public bool HasFont { get; }
+    /// <summary><see cref="Fonts"/> 요청 크기 배율(<c>FontLoader.GameFontScale</c>).</summary>
+    public float FontScale { get; }
+
+    private FontSystem? _systemFonts;
+    /// <summary>시스템 글꼴(맑은 고딕 — 2026-11-28 게임 글꼴을 함렛으로 바꾸며 타이틀 화면은 그대로 두려고). 처음 쓸 때 읽는다.</summary>
+    public FontSystem SystemFonts => _systemFonts ??= FontLoader.CreateSystem(null, out _);
     public MouseCursor? Cursor { get; }
 
     /// <summary>그림 배율 s(7.1).</summary>
