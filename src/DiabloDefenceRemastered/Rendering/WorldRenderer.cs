@@ -1214,7 +1214,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         {
             if (p.Removed || p.Def.Light is not { } pl) continue;
             f.ShortLights.Add(new PointLight(Vector2.Lerp(p.PrevPos, p.Pos, _alphaInterp), pl.Radius * (p.Scale > 0f ? p.Scale : 1f), pl.Color, pl.Intensity, pl.Height));
-            if (ProjectileSprite(p) is { } draw) Stamp(f, draw, pl.Color, pl.Intensity * ProjectileStampGain);
+            // 그림 모양 빛은 주문 탄만 — 소환수(골렘, 서서 때리는 그림이 있는 쫓는 투사체)는 몸 그림이 1.8배로 번져 둘레에 잔상처럼 남았다(2026-11-28 사용자 "골렘 주변에 잔상"). 점 빛은 그대로
+            if (p.Def.AttackSprite is null && ProjectileSprite(p) is { } draw) Stamp(f, draw, pl.Color, pl.Intensity * ProjectileStampGain);
             // 떨어지는 돌(메테오)도 빛 — 내려올수록 바닥이 밝아짐
             if (FallSprite(p) is { } fall)
             {
