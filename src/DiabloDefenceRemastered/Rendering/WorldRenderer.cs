@@ -2219,11 +2219,23 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             center /= gate.Cells.Count;
             // 아이콘 = 포탈 그림 바로 위(2026-11-15 — 둘레 문 → 포탈이라 기둥 높이 대신 포탈 높이 112 + 여유). 그 위 글자가 화면 위로 나가면 덩어리째 아래로 민다
             var top = center - new Vector2(0, PortalIconLift) - f.Camera;
-            var label = GateSeals.Label(exit);
-            var desc = GateSeals.Desc(exit);
-            var textTop = top.Y - 22f - (desc is null ? 0f : 14f) - 15f;
+            // 포탈 위 글자 묶음(2026-11-28 사용자 "2층과 음산한 성소 설명 텍스트 상자 겹침"): 이름·한 줄 설명·층(가까울 때)을 한 상자에 차례로 쌓는다 —
+            // 전에는 층 글자를 아이콘 아래 따로 써서 글자를 발밑으로 내리면 이름과 겹쳤고, 상자 너비가 이름 기준이라 긴 설명이 상자 밖으로 나갔다
+            var near = Vector2.Distance(f.HeroDraw, center) <= 300f;
+            var a = near ? 1f : 0.6f;
+            _gateLines.Clear();
+            if (GateSeals.Label(exit) is { Length: > 0 } label) _gateLines.Add((label, 13f, 16f, new Rgb(235, 215, 160)));
+            if (GateSeals.Desc(exit) is { } desc) _gateLines.Add((desc, 11f, 14f, new Rgb(210, 210, 210)));
+            if (near && GateSeals.FloorLabel(exit) is { } floor) _gateLines.Add((floor, 12f, 15f, new Rgb(200, 200, 200)));
+            var textH = 0f;
+            var textW = 0f;
+            foreach (var l in _gateLines)
+            {
+                textH += l.Height;
+                textW = MathF.Max(textW, _ui.MeasureText(l.Text, l.Size).X);
+            }
             // 위쪽 HUD 띠(방 줄·방 상태 — 가상 y 80 까지)와 겹치면 글자는 포탈 발밑으로, 아이콘은 화면 안으로
-            var textBelow = textTop < TopHudBand;
+            var textBelow = top.Y - GateTextGap - textH < TopHudBand;
             if (textBelow) top.Y = center.Y - f.Camera.Y + 30f;   // 아이콘도 발밑(글자는 그 아래)
             if (exit.Reward is { } reward)
             {
@@ -2241,26 +2253,16 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                     RewardIcons.Fit(_ui, art, pi, box, 1f);
                 }
             }
-            // 포탈 위 이름 + 한 줄 설명(2026-11-15 "포탈 위에 보상을 대략적으로"): 아이콘 위에 늘 — 멀면(300px 넘게) 흐리게
-            var near = Vector2.Distance(f.HeroDraw, center) <= 300f;
-            var a = near ? 1f : 0.6f;
-            var y = textBelow ? top.Y + 22f : top.Y - 22f - (desc is null ? 0f : 14f) - 15f;
-            if (label.Length > 0)
+            // 포탈 위 이름 + 한 줄 설명(2026-11-15 "포탈 위에 보상을 대략적으로"): 아이콘 위에 늘 — 멀면(300px 넘게) 흐리게.
+            // 발밑이면 카드 미리 보기 칸(아이콘 아래로 26px)보다 아래에서 시작
+            if (_gateLines.Count == 0) continue;
+            var y = textBelow ? top.Y + GateTextGap + (exit.Preview is null ? 0f : 8f) : top.Y - GateTextGap - textH;
+            _ui.Fill(new RectF(top.X - textW * 0.5f - 4, y - 1, top.X + textW * 0.5f + 4, y + textH), Rgb.Black, 0.45f * a);
+            foreach (var (text, size, height, color) in _gateLines)
             {
-                var m = _ui.MeasureText(label, 13f);
-                _ui.Fill(new RectF(top.X - m.X * 0.5f - 4, y - 1, top.X + m.X * 0.5f + 4, y + 16 + (desc is null ? 0 : 14)), Rgb.Black, 0.45f * a);
-                _ui.Text(label, new Vector2(top.X - m.X * 0.5f, y), 13f, new Rgb(235, 215, 160), a);
-            }
-            if (desc is not null)
-            {
-                var dm = _ui.MeasureText(desc, 11f);
-                if (label.Length == 0) _ui.Fill(new RectF(top.X - dm.X * 0.5f - 4, y + 15, top.X + dm.X * 0.5f + 4, y + 30), Rgb.Black, 0.45f * a);
-                _ui.Text(desc, new Vector2(top.X - dm.X * 0.5f, y + 16f), 11f, new Rgb(210, 210, 210), a);
-            }
-            if (near && GateSeals.FloorLabel(exit) is { } floor)
-            {
-                var fm = _ui.MeasureText(floor, 12f);
-                _ui.Text(floor, new Vector2(top.X - fm.X * 0.5f, top.Y + 22), 12f, new Rgb(200, 200, 200));
+                var m = _ui.MeasureText(text, size);
+                _ui.Text(text, new Vector2(top.X - m.X * 0.5f, y), size, color, a);
+                y += height;
             }
         }
     }
@@ -2293,6 +2295,10 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _upRT?.Dispose();
         _light?.Dispose();
         _outlines.Dispose();
+    /// <summary>포탈 아이콘 가운데에서 글자 상자까지(아이콘 반폭 18 + 여유 4).</summary>
+    private const float GateTextGap = 22f;
+    private readonly List<(string Text, float Size, float Height, Rgb Color)> _gateLines = new(3);
+
         _shaderLight?.Dispose();
         _bloom?.Dispose();
         _blood?.Dispose();
