@@ -111,26 +111,96 @@ public class ActiveSpellTests
         Assert.True(w.Hero.Mana > 5f);
     }
 
+    /// <summary>
+    /// 2026-11-29 사용자 "대상 전환 매커니즘을 바꾸고 싶네 — 나중에 게임패드": 소프트 타깃 + 잠금. 잠금 전엔 바라보는 쪽 비용이 낮은 적을 틱마다 고르고,
+    /// F 짧게 = 그 적을 잠금 → 바라보는 쪽이 바뀌어도 그대로 → 잠근 채 F 짧게 = 앞쪽 다음 적, F 길게(<c>TargetUnlock</c>) = 해제. 잠근 적이 죽으면 저절로 풀림.
+    /// </summary>
     [Fact]
-    public void TargetLock_NearestKeeps_NextCyclesByDistance()
+    public void SoftFollowsFacing_TapLocks_NextWhileLocked_UnlockAndDeathRelease()
     {
         var t = World();
         var w = t.World;
-        var near = t.AddEnemy(w.Hero.Pos + new Vector2(100f, 0f));
-        var mid = t.AddEnemy(w.Hero.Pos + new Vector2(-200f, 0f));
+        var east = t.AddEnemy(w.Hero.Pos + new Vector2(300f, 0f));    // 둘 다 붙은 거리(150 + 100) 밖 — 방향을 본다
+        var west = t.AddEnemy(w.Hero.Pos + new Vector2(-400f, 0f));
         t.AddEnemy(w.Hero.Pos + new Vector2(2000f, 0f));              // 범위 밖
+        void Face(float x) => w.Hero.Facing = new Vector2(x, 0f);
+        Face(1f);
         Step(t);
-        Assert.Equal(near.Id, w.Hero.TargetId);
-        Step(t, CommandButtons.TargetNext);
-        Assert.Equal(mid.Id, w.Hero.TargetId);
+        Assert.Equal(east.Id, w.Hero.TargetId);
+        Assert.False(w.Hero.TargetLocked);
+        Face(-1f);
         Step(t);
-        Assert.Equal(mid.Id, w.Hero.TargetId);                         // 더 가까운 적이 있어도 지금 대상 유지
+        Assert.Equal(west.Id, w.Hero.TargetId);                        // 소프트 = 바라보는 쪽(더 먼 적이라도)
+        Face(-1f);
         Step(t, CommandButtons.TargetNext);
-        Assert.Equal(near.Id, w.Hero.TargetId);                        // 끝이면 처음
-        near.Dead = true;
-        mid.Dead = true;
+        Assert.True(w.Hero.TargetLocked);
+        Assert.Equal(west.Id, w.Hero.TargetId);                        // 짧게 = 지금 대상 잠금
+        Face(1f);
+        Step(t);
+        Assert.Equal(west.Id, w.Hero.TargetId);                        // 잠긴 동안 바라보는 쪽이 바뀌어도 그대로
+        Face(1f);
+        Step(t, CommandButtons.TargetNext);
+        Assert.Equal(east.Id, w.Hero.TargetId);                        // 잠근 채 짧게 = 앞쪽 다음
+        Assert.True(w.Hero.TargetLocked);
+        Step(t, CommandButtons.TargetUnlock);
+        Assert.False(w.Hero.TargetLocked);
+        Face(1f);
+        Step(t, CommandButtons.TargetNext);                            // 다시 잠그고
+        east.Dead = true;
+        Step(t);
+        Assert.False(w.Hero.TargetLocked);                             // 잠근 적이 죽으면 풀리고 소프트로
+        Assert.Equal(west.Id, w.Hero.TargetId);
+        west.Dead = true;
         Step(t);
         Assert.Equal(EntityId.None, w.Hero.TargetId);
+    }
+
+    /// <summary>명령의 조준 방향(PlayerCommand.Aim — 나중 오른쪽 스틱·자동 조작)이 있으면 바라보는 방향 대신 그쪽으로 고른다.</summary>
+    [Fact]
+    public void Soft_AimOverridesFacing()
+    {
+        var t = World();
+        var w = t.World;
+        w.Hero.Facing = new Vector2(1f, 0f);
+        t.AddEnemy(w.Hero.Pos + new Vector2(300f, 0f));
+        var west = t.AddEnemy(w.Hero.Pos + new Vector2(-400f, 0f));
+        w.Command = new PlayerCommand(Vector2.Zero, CommandButtons.None, 0, new Vector2(-1f, 0f));
+        t.Step();
+        Assert.Equal(west.Id, w.Hero.TargetId);
+    }
+
+    /// <summary>소프트 비용: 지금 대상 유지 가산(비슷한 두 적 사이에서 튀지 않음)·정예 우선.</summary>
+    [Fact]
+    public void Soft_StickyBetweenSimilar_ElitePreferred()
+    {
+        var t = World();
+        var w = t.World;
+        w.Hero.Facing = new Vector2(1f, 0f);
+        var a = t.AddEnemy(w.Hero.Pos + new Vector2(200f, 0f));
+        Step(t);
+        Assert.Equal(a.Id, w.Hero.TargetId);
+        var b = t.AddEnemy(w.Hero.Pos + new Vector2(180f, 0f));       // 조금 더 가까운 적 — 유지 가산 안
+        Step(t);
+        Assert.Equal(a.Id, w.Hero.TargetId);
+        Assert.NotEqual(b.Id, w.Hero.TargetId);
+
+        // 붙은 적은 방향을 안 봄(2026-11-29 "가까운 적 우선"): 동쪽을 보며 달아나도 뒤에 붙은 적(80px)을 앞쪽 먼 적(300px)보다 먼저
+        var k = World();
+        var kw = k.World;
+        kw.Hero.Facing = new Vector2(1f, 0f);
+        k.AddEnemy(kw.Hero.Pos + new Vector2(300f, 0f));
+        var chaser = k.AddEnemy(kw.Hero.Pos + new Vector2(-80f, 0f));
+        Step(k);
+        Assert.Equal(chaser.Id, kw.Hero.TargetId);
+
+        var u = World();
+        var x = u.World;
+        x.Hero.Facing = new Vector2(1f, 0f);
+        u.AddEnemy(x.Hero.Pos + new Vector2(200f, 0f));
+        var elite = u.AddEnemy(x.Hero.Pos + new Vector2(240f, 0f));
+        elite.Rank = EnemyRank.Elite;
+        Step(u);
+        Assert.Equal(elite.Id, x.Hero.TargetId);                       // 정예 우선(조금 멀어도 — 유지 가산이 없는 첫 고르기)
     }
 
     [Fact]
@@ -143,7 +213,12 @@ public class ActiveSpellTests
         var front1 = t.AddEnemy(w.Hero.Pos + new Vector2(100f, 0f));
         var front2 = t.AddEnemy(w.Hero.Pos + new Vector2(300f, 20f));
         Step(t);
-        Assert.Equal(behind.Id, w.Hero.TargetId);                      // 저절로 잡을 때는 가장 가까운 적
+        Assert.Equal(behind.Id, w.Hero.TargetId);                      // 소프트: 붙은 적(50px)은 방향과 상관없이 가장 낮은 비용
+        // 2026-11-29: 첫 짧게는 지금 소프트 대상(뒤의 붙은 적)을 잠그고, 그 뒤 짧게가 바라보는 쪽(동) 가까운 순 다음 — 뒤는 건너뜀
+        w.Hero.Facing = new Vector2(1f, 0f);
+        Step(t, CommandButtons.TargetNext);
+        Assert.Equal(behind.Id, w.Hero.TargetId);
+        Assert.True(w.Hero.TargetLocked);
         w.Hero.Facing = new Vector2(1f, 0f);
         Step(t, CommandButtons.TargetNext);
         Assert.Equal(front1.Id, w.Hero.TargetId);

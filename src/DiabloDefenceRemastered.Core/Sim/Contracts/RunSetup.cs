@@ -83,7 +83,9 @@ public enum CommandButtons : uint
     Spell2 = 1 << 13,
     Spell3 = 1 << 14,
     Spell4 = 1 << 15,
-    /// <summary>잡은 대상을 다음으로 가까운 적으로 바꿈(2026-11-15 — 사람 E). 한 번짜리 버튼.</summary>
+    /// <summary>
+    /// 대상 잠그기·다음(2026-11-15 사람 F — 2026-11-29 소프트 타깃 + 잠금: 잠금이 없으면 지금 소프트 대상을 잠그고, 잠겨 있으면 다음 대상). 한 번짜리 버튼.
+    /// </summary>
     TargetNext = 1u << 16,
     /// <summary>마나 물약 마시기(2026-11-15 — 사람 S, 없으면 회복 물약). 한 번짜리 버튼.</summary>
     DrinkMana = 1u << 17,
@@ -91,6 +93,8 @@ public enum CommandButtons : uint
     DrinkRejuv = 1u << 18,
     /// <summary>창에서 넷째 고르기(2026-11-28 — 섞은 상인 창의 넷째 카드). 한 번짜리 버튼.</summary>
     Choice4 = 1u << 19,
+    /// <summary>대상 잠금 해제(2026-11-29 — 사람 F 길게, 나중 게임패드 R3 길게). 한 번짜리 버튼.</summary>
+    TargetUnlock = 1u << 20,
 }
 
 /// <summary>
@@ -98,7 +102,8 @@ public enum CommandButtons : uint
 /// 한 번만 일어나야 하는 버튼은 프레임의 첫 틱에만 넣는다(3.2).
 /// <paramref name="ExitIndex"/>(v0.7.1)는 <see cref="CommandButtons.Exit"/> 가 있을 때만 뜻이 있다 — 문 단계에서 <c>Room.Exits[ExitIndex]</c> 로 나감.
 /// </summary>
-public readonly record struct PlayerCommand(Vector2 Move, CommandButtons Buttons = CommandButtons.None, byte ExitIndex = 0)
+/// <paramref name="Aim"/>(2026-11-29 소프트 타깃): 조준 방향(화면 방향, 길이 0 = 없음 — 바라보는 방향으로 고름). 나중 게임패드 오른쪽 스틱, 자동 조작은 가장 가까운 적 쪽.
+public readonly record struct PlayerCommand(Vector2 Move, CommandButtons Buttons = CommandButtons.None, byte ExitIndex = 0, Vector2 Aim = default)
 {
     public static PlayerCommand None => default;
 }

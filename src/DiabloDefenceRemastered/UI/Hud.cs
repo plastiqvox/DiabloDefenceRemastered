@@ -324,12 +324,21 @@ public sealed class Hud(AppServices app) : IWorldBound
             DrawSlot(c, box, null, 0, 0, false);
             c.Text(SpellKeys[k], new Vector2(box.X0 + 3, box.Y0 + 1), Theme.SmallText, Theme.Grey);
         }
-        // 대상 전환 안내(2026-11-15 "콘솔 게임들처럼 화면에 표시" → "아래 두지 말고 좌측에"): 화면 왼쪽, 경험치 막대·Lv 위에 [F] 대상 전환 — 늘, 바꿀 적이 없으면 흐리게
+        // 대상 안내(2026-11-15 "콘솔 게임들처럼 화면에 표시" → "아래 두지 말고 좌측에"): 화면 왼쪽, 경험치 막대·Lv 위에 [F] — 늘.
+        // 2026-11-29 소프트 타깃 + 잠금(사용자 "좌측에 키설명 추가해야할듯"): 두 줄 — [F] 짧게(잠금 전 "대상 고정", 잠근 뒤 "다음 대상"),
+        // [F] 길게 "고정 해제"(잠갔을 때만 또렷이). 할 수 없을 때는 흐리게
         {
-            var a = Core.Sim.Weapons.TargetLockSystem.HasOtherTarget(_world) ? 1f : 0.35f;
-            var key = TargetPromptKey;
-            Ui.Keycap(c, key, TargetKey, a);
-            c.Text("대상 전환", new Vector2(key.X1 + 6, key.Center.Y - 8), Theme.SmallText, Theme.Text, a);
+            var locked = hero.TargetLocked;
+            var tapA = locked ? (Core.Sim.Weapons.TargetLockSystem.HasOtherTarget(_world!) ? 1f : 0.35f) : hero.TargetId != EntityId.None ? 1f : 0.35f;
+            var tap = new RectF(TargetPromptKey.X0, TargetPromptKey.Y0 - TargetPromptStep, TargetPromptKey.X1, TargetPromptKey.Y1 - TargetPromptStep);
+            Ui.Keycap(c, tap, TargetKey, tapA);
+            c.Text(locked ? "다음 대상" : "대상 고정", new Vector2(tap.X1 + 6, tap.Center.Y - 8), Theme.SmallText, Theme.Text, tapA);
+            var holdA = locked ? 1f : 0.35f;
+            var hold = TargetPromptKey;
+            Ui.Keycap(c, hold, TargetKey, holdA);
+            var holdLabel = c.MeasureText("길게", Theme.SmallText);
+            c.Text("길게", new Vector2(hold.X1 + 6, hold.Center.Y - 8), Theme.SmallText, Theme.TextDim, holdA);
+            c.Text("고정 해제", new Vector2(hold.X1 + 12 + holdLabel.X, hold.Center.Y - 8), Theme.SmallText, Theme.Text, holdA);
         }
         var open = m.PassiveSlotsOpen;
         var p = 0;
@@ -629,6 +638,8 @@ public sealed class Hud(AppServices app) : IWorldBound
     public const string TargetKey = "F";
     /// <summary>대상 전환 안내 키 자리(화면 왼쪽, 경험치 막대 Lv 위 — 2026-11-15 "좌측에, 다른 콘솔 게임처럼").</summary>
     public static readonly RectF TargetPromptKey = new(10, 388, 30, 408);
+    /// <summary>대상 안내 두 줄 간격(윗줄 = 짧게, 아랫줄 = 길게 — 2026-11-29).</summary>
+    public const float TargetPromptStep = 24f;
     /// <summary>액티브 칸 크기·간격(아래 가운데, 2026-11-15).</summary>
     public const float ActiveCell = 40f, ActiveGap = 6f;
 

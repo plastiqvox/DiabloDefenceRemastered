@@ -173,6 +173,7 @@ public class WeaponTests
         var target = t.AddEnemy(t.Hero.Pos + new Vector2(200, 0), CombatKit.Skeleton);
         var side = t.AddEnemy(t.Hero.Pos + new Vector2(200, 40), CombatKit.Skeleton);
         var outside = t.AddEnemy(t.Hero.Pos + new Vector2(200, 120), CombatKit.Skeleton);
+        t.Hero.Facing = new Vector2(1f, 0f);                        // 2026-11-29 소프트 타깃은 바라보는 쪽 — 정면의 target 을 고르게
         t.Step(1);
         Assert.Single(HeroShots(w));
         t.Step(40);

@@ -47,8 +47,35 @@ public sealed class KeyboardMouseSource(AppServices app) : IInputSource
         var spells = CommandButtons.None;
         for (var i = 0; i < Core.Sim.Weapons.WeaponsSystem.SpellButtons.Length; i++)
             if ((f.SpellsHeld & (1 << i)) != 0) spells |= Core.Sim.Weapons.WeaponsSystem.SpellButtons[i];
-        if (f.IsPressed(UiButtons.TargetNext)) spells |= CommandButtons.TargetNext;
+        spells |= TargetKey(f.TargetHeld);
         return new PlayerCommand(move, drink | blink | spells);
+    }
+
+    /// <summary>F 를 이만큼(앱 틱) 누르고 있으면 잠금 해제 — 그 전에 떼면 짧게(잠금·다음). 0.4초.</summary>
+    public const int TargetHoldTicks = 24;
+    private int _targetHeldTicks;
+    private bool _targetHoldFired;
+
+    /// <summary>
+    /// 대상 키 짧게·길게(2026-11-29 소프트 타깃 + 잠금): 떼는 틱에 <see cref="CommandButtons.TargetNext"/>(짧게 — 잠금·다음), 누른 채 <see cref="TargetHoldTicks"/> 가 되는 틱에
+    /// <see cref="CommandButtons.TargetUnlock"/>(길게 — 그 뒤 떼도 짧게로 치지 않음). 짧게를 뗄 때 내므로 누른 순간보다 조금 늦다(가르려면 어쩔 수 없음).
+    /// </summary>
+    private CommandButtons TargetKey(bool held)
+    {
+        if (held)
+        {
+            _targetHeldTicks++;
+            if (_targetHeldTicks == TargetHoldTicks)
+            {
+                _targetHoldFired = true;
+                return CommandButtons.TargetUnlock;
+            }
+            return CommandButtons.None;
+        }
+        var tap = _targetHeldTicks > 0 && !_targetHoldFired;
+        _targetHeldTicks = 0;
+        _targetHoldFired = false;
+        return tap ? CommandButtons.TargetNext : CommandButtons.None;
     }
 
     /// <summary>주인공 → 커서 단위 벡터(데드존 안이면 0).</summary>

@@ -434,8 +434,11 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _glows.Add(new GlowDraw(h.Pages[page], src, dest, color, 0.08f + 0.2f * p));   // 몸 덧칠은 옅게(2026-11-23 — 시전 오라 입자가 원소를 보여 줌)
             if (_lightTex is { } light)
             {
-                var c = dest.Center;
-                var half = size * (0.45f + 0.55f * p);
+                // 2026-11-29 사용자 "그림자가 발끝과 떨어져 공중부양한 느낌": 이 덧칠은 빛·그림자를 곱한 뒤 더해져 발 둘레 바닥의 등불 그림자를 지웠다 —
+                // 가슴께에 두고 반경을 몸 높이 안으로 줄여 발·바닥에 닿지 않게(바닥은 시전 점 빛이 그림자와 함께 비춘다)
+                var body = set.BodyHeight;
+                var c = f.HeroDraw + new Vector2(0f, -body * CastHaloRise);
+                var half = MathF.Min(size * (0.45f + 0.55f * p), body * CastHaloRise);
                 _additive.Add(new GlowDraw(light, new RectI(0, 0, light.Width, light.Height), new RectF(c.X - half, c.Y - half, c.X + half, c.Y + half), color, 0.2f + 0.35f * p));
             }
         }
@@ -448,8 +451,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _glows.Add(new GlowDraw(h.Pages[page], src, dest, chill.Tint, ChillGlowAlpha));
             if (_lightTex is { } light)
             {
-                var c = dest.Center;
-                var half = MathF.Max(dest.Width, dest.Height) * 0.55f;
+                // 시전 빛과 같이 가슴께·몸 높이 안(2026-11-29 — 발 둘레 바닥의 등불 그림자를 지우지 않게)
+                var c = f.HeroDraw + new Vector2(0f, -set.BodyHeight * CastHaloRise);
+                var half = set.BodyHeight * CastHaloRise;
                 _additive.Add(new GlowDraw(light, new RectI(0, 0, light.Width, light.Height), new RectF(c.X - half, c.Y - half, c.X + half, c.Y + half), chill.Tint, ChillGlowAlpha));
             }
         }
@@ -556,6 +560,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         var forced = fogA >= 1f && f.Fog && (def.Rank is DefRank.Miniboss or DefRank.Boss || e.Visual.ForceShown);
         f.Shapes.Add(new ShapeDraw(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, draw, a, forced, !FrontWallCovers(dest), FogShape: true,
                                    Caster: _arena is not null && _arena.Iso.IsInsideMap(e.Pos)));
+        // 잡은 대상 = 몸 둘레 붉은 테 하나(2026-11-29 사용자 "타게팅 표시를 하나로 — 다른 버프와 겹치지 않게": 발밑 꺾쇠·머리 위 마름모·옆 F 키를 없앰)
+        if (e.Id == w.Hero.TargetId && a > 0f)
+            _outlines.SetFocus(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, w.Hero.TargetLocked);
         if (e.Visual.GlowAlpha > 0f) _glows.Add(new GlowDraw(tex, src, dest, e.Visual.GlowColor, e.Visual.GlowAlpha * fogA));
         // 등급·보스 몸 빛(2026-11-15 "챔피언몹은 연푸른빛, 유니크 보스도", "바디 자체에 빛이 나면"): 빛 곱하기 뒤 가산 후광이라 어둠 속에서도 몸이 빛나 보임.
         // 등급 덧칠이 없는 보스는 몸에도 같은 색 덧칠. 바닥·벽을 비추는 빛은 CollectEffectLights
@@ -2303,25 +2310,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var m = _ui.MeasureText(name, 12f);
             _ui.Text(name, new Vector2(p.X - m.X * 0.5f, p.Y), 12f, color, a);
         }
-        // 주인공 발밑 체력 막대
-        var hero = w.Hero;
-        if (hero.MaxHp > 0f && !hero.Dead)
-        {
-            var hp = Math.Clamp(hero.Hp / hero.MaxHp, 0f, 1f);
-            var p = f.HeroDraw - f.Camera + new Vector2(-16, 6);
-            _ui.Fill(new RectF(p.X, p.Y, p.X + 32, p.Y + 4), Rgb.Black, 0.7f);
-            _ui.Fill(new RectF(p.X, p.Y, p.X + 32 * hp, p.Y + 4), new Rgb(200, 30, 30), 0.95f);
-            // 마나(2026-11-15 기력 방식 — 늘 눈앞에서 보게 체력 막대 바로 아래 얇은 푸른 막대). 차는 중이면 밝게
-            var maxMana = hero.Stats[StatKey.MaxMana];
-            if (maxMana > 0f)
-            {
-                var mp = Math.Clamp(hero.Mana / maxMana, 0f, 1f);
-                var regen = hero.ManaIdle >= (w.Defs.Rules.Hero?.ManaDelay ?? 0.6f) && mp < 1f;
-                _ui.Fill(new RectF(p.X, p.Y + 5, p.X + 32, p.Y + 8), Rgb.Black, 0.7f);
-                _ui.Fill(new RectF(p.X, p.Y + 5, p.X + 32 * mp, p.Y + 8), regen ? new Rgb(110, 170, 255) : new Rgb(60, 110, 230), 0.95f);
-            }
-        }
-        // 골렘 발밑 체력 막대(2026-11-18 골렘 정식 아군 — 적 근접·탄이 깎는다). 주인공 것과 같은 크기, 녹색
+        // 주인공 발밑 체력·마나 막대는 2026-11-29 뺐다(사용자 "캐릭터 하단에 체력, 마나바는 제거해도 될 듯" — 왼쪽 아래 구슬이 같은 값)
+        // 골렘 발밑 체력 막대(2026-11-18 골렘 정식 아군 — 적 근접·탄이 깎는다). 32×4, 녹색
         if (w.Combat.Decoy is { Removed: false, SummonHp: > 0f, SummonHpMax: > 0f } golem)
         {
             var hp = Math.Clamp(golem.SummonHp / golem.SummonHpMax, 0f, 1f);
@@ -2329,25 +2319,16 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _ui.Fill(new RectF(p.X, p.Y, p.X + 32, p.Y + 4), Rgb.Black, 0.7f);
             _ui.Fill(new RectF(p.X, p.Y, p.X + 32 * hp, p.Y + 4), new Rgb(70, 190, 70), 0.95f);
         }
-        // 잡은 대상 표시(2026-11-15 — 키로 쓰는 주문이 이 적에게): 발밑 아래 붉은 꺾쇠 둘
-        if (w.Enemies.Get(hero.TargetId) is { IsAlive: true } target)   // 2026-11-15: 키 주문이 없어도 늘(대상 전환 안내와 함께 보이게)
-        {
-            var tp = Vector2.Lerp(target.PrevPos, target.Pos, _alphaInterp) - f.Camera;
-            var r = MathF.Max(10f, target.Radius) + 4f;
-            var c = new Rgb(255, 80, 60);
-            _ui.Fill(new RectF(tp.X - r, tp.Y + 2, tp.X - r + 6, tp.Y + 4), c, 0.9f);
-            _ui.Fill(new RectF(tp.X + r - 6, tp.Y + 2, tp.X + r, tp.Y + 4), c, 0.9f);
-            _ui.Fill(new RectF(tp.X - 2, tp.Y + r * 0.5f + 2, tp.X + 2, tp.Y + r * 0.5f + 5), c, 0.9f);
-            // 대상 전환 키(2026-11-15 "콘솔 게임들처럼"): 바꿀 다른 적이 있으면 꺾쇠 오른쪽에 작은 S 키
-            if (Core.Sim.Weapons.TargetLockSystem.HasOtherTarget(w))
-                UI.Ui.Keycap(_ui, new RectF(tp.X + r + 4, tp.Y - 4, tp.X + r + 18, tp.Y + 10), UI.Hud.TargetKey, 0.9f);
-        }
+        // 잡은 대상 표시는 몸 둘레 붉은 테 하나(2026-11-29 — DrawEnemy 의 UnitOutlines.SetFocus). 키 안내는 HUD 왼쪽 한 곳
         DrawRewardOsd(f, art);
         DrawGateIcons(f, art);
         _ui.End();
     }
 
     /// <summary>키 주문 시전 빛: 색(시전 그림 원소), 진행 0..1, 둘레 빛 최대 반폭(시전 0.15초 ≈ 36, 0.6초 이상 ≈ 90).</summary>
+    /// <summary>시전 몸 둘레 빛의 가운데 높이·반경 상한(몸 높이 배 — 발에 닿지 않게, 2026-11-29).</summary>
+    private const float CastHaloRise = 0.6f;
+
     private static (Rgb Color, float Progress, float Size) CastGlow(Hero hero)
     {
         var color = Particles.CastColor(Particles.CastElement(hero));   // 원소 색(2026-11-23 — 빙결 주문도 번개 시전 동작이라 동작 이름으로는 파랑이 됐음)

@@ -17,6 +17,8 @@ namespace DiabloDefenceRemastered.Rendering;
 /// <item>색: 종류마다 스텐실이 그 값인 픽셀을 한 색으로 칠함.</item>
 /// </list>
 /// 그래서 가려지지 않은 몸 둘레(바닥 위)에는 윤곽이 없고, 벽 뒤로 들어간 부분의 경계만 보인다.
+/// <para>잡은 대상(2026-11-29 사용자 "타게팅 표시를 하나로 — 발밑은 오라, 머리 위는 디버프와 겹치지 않게"): <see cref="SetFocus"/> 의 한 적은 벽과 상관없이 몸 둘레 전체에
+/// 붉은 테 — 소프트 대상은 1px·옅게, 잠근 대상은 2px·진하게. 같은 번짐을 타 어둠 속에서도 보인다.</para>
 /// 3D 방 메시가 있으면(2026-11-27 사용자 "3D 벽 깊이로 판정") 1 은 방 메시를 그대로 그려 깊이를 채우고, 2·3 은 본 그리기와 같은 세로 판 깊이(<see cref="RoomDepth.Mask"/>)로 —
 /// 벽 칸마다 상자로 대신하던 깊이는 무너진 낮은 벽 앞에서도 몸 가장자리에 윤곽을 냈다.
 /// </summary>
@@ -60,6 +62,7 @@ public sealed class UnitOutlines : IDisposable
 
     private static readonly DepthStencilState[] WriteRing = [Ring(1), Ring(2), Ring(3)];
     private static readonly DepthStencilState[] PaintRing = [Paint(1), Paint(2), Paint(3)];
+    private static readonly DepthStencilState FocusPaint = Paint(4);
 
     /// <summary>빛처럼 얹을 때 선 자체·번진 테 세기(가산).</summary>
     public const float LineAlpha = 0.55f, GlowAlpha = 0.9f;
@@ -70,7 +73,27 @@ public sealed class UnitOutlines : IDisposable
 
     public int Count => _targets.Count;
 
-    public void Clear() => _targets.Clear();
+    /// <summary>잡은 대상 테 색·두께·진하기(소프트 / 잠금).</summary>
+    public static readonly Rgb FocusColor = new(255, 60, 40);
+    public const int FocusSoftWidth = 1, FocusLockedWidth = 2;
+    public const float FocusSoftAlpha = 0.5f, FocusLockedAlpha = 1f;
+    private const int FocusStencil = 4;
+
+    private Target? _focus;
+    private bool _focusLocked;
+
+    public void Clear()
+    {
+        _targets.Clear();
+        _focus = null;
+    }
+
+    /// <summary>이번 프레임 잡은 대상 하나(그린 그림 그대로). <paramref name="locked"/> = 잠근 대상(진한 테).</summary>
+    public void SetFocus(Texture2D texture, Rectangle source, RectF dest, bool locked)
+    {
+        _focus = new Target(texture, source, dest, 0f, 0f, Kind.Enemy);
+        _focusLocked = locked;
+    }
 
     /// <summary>정렬 키 y → 깊이(0 = 앞). 화면 위쪽(작은 y)일수록 뒤. 같은 프레임 안에서만 비교하므로 시야 위 끝 기준.</summary>
     public static float Depth(float sortY, RectF view) => Math.Clamp(0.5f - (sortY - view.Y0) / 8192f, 0.002f, 0.999f);
@@ -85,7 +108,7 @@ public sealed class UnitOutlines : IDisposable
     /// </summary>
     public void Draw(GraphicsDevice device, SpriteBatch batch, Primitives prim, ArenaRenderer arena, RectF view, Matrix toTarget, RenderTarget2D world, RoomDepth? room = null)
     {
-        if (_targets.Count == 0) return;
+        if (_targets.Count == 0 && _focus is null) return;
         var targetW = world.Width;
         var targetH = world.Height;
         EnsureTargets(device, targetW, targetH);
@@ -127,6 +150,12 @@ public sealed class UnitOutlines : IDisposable
         batch.Begin(SpriteSortMode.Deferred, NoColor, SamplerState.PointClamp, WriteBody, null, unitFx);
         foreach (var t in _targets) BatchX.Blit(batch, t.Texture, t.Dest, t.Source, Color.White, useFoot ? t.FootDepth : 0f);
         batch.End();
+        if (_focus is { } body)
+        {
+            batch.Begin(SpriteSortMode.Deferred, NoColor, SamplerState.PointClamp, WriteBody, null, fx);
+            BatchX.Blit(batch, body.Texture, body.Dest, body.Source, Color.White, 0f);
+            batch.End();
+        }
 
         // 3·4. 종류마다 테 → 칠
         for (var k = Kind.Enemy; k <= Kind.Hero; k++)
@@ -156,6 +185,24 @@ public sealed class UnitOutlines : IDisposable
             batch.End();
         }
 
+        // 4b. 잡은 대상: 벽과 상관없이 몸 둘레 전체(깊이 안 봄) — 벽 뒤 윤곽 값(1~3)보다 커서 덮어씀, 몸(0x80)은 못 덮음
+        if (_focus is { } focus)
+        {
+            var width = _focusLocked ? FocusLockedWidth : FocusSoftWidth;
+            batch.Begin(SpriteSortMode.Deferred, NoColor, SamplerState.PointClamp, FocusRing, null, fx);
+            for (var d = 1; d <= width; d++)
+            {
+                Blit(batch, focus, d, 0, 0f);
+                Blit(batch, focus, -d, 0, 0f);
+                Blit(batch, focus, 0, d, 0f);
+                Blit(batch, focus, 0, -d, 0f);
+            }
+            batch.End();
+            batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, FocusPaint, null);
+            batch.Draw(prim.Pixel, new Rectangle(0, 0, targetW, targetH), FocusColor.ToXna(_focusLocked ? FocusLockedAlpha : FocusSoftAlpha));
+            batch.End();
+        }
+
         // 5. 번짐: ½ → ¼ 선형 축소(테가 번짐) → world 에 가산(번진 테 두 겹 + 약한 선)
         Downsample(device, batch, _line!, _half!);
         Downsample(device, batch, _half!, _quarter!);
@@ -170,6 +217,13 @@ public sealed class UnitOutlines : IDisposable
 
     private static void Blit(SpriteBatch batch, in Target t, float dx, float dy, float depth) =>
         BatchX.Blit(batch, t.Texture, new RectF(t.Dest.X0 + dx, t.Dest.Y0 + dy, t.Dest.X1 + dx, t.Dest.Y1 + dy), t.Source, Color.White, depth);
+
+    /// <summary>잡은 대상 테: 깊이를 안 보고 몸이 아닌 픽셀(스텐실 &lt; 4)에 4.</summary>
+    private static readonly DepthStencilState FocusRing = new()
+    {
+        Name = "OutlineFocusRing", DepthBufferEnable = false, DepthBufferWriteEnable = false,
+        StencilEnable = true, StencilFunction = CompareFunction.Greater, StencilPass = StencilOperation.Replace, ReferenceStencil = FocusStencil,
+    };
 
     /// <summary>테: 몸이 아니고(스텐실 &lt; 값 — 몸 0x80 은 큼) 이 대상보다 앞 벽이 덮은 픽셀(정점 깊이 &gt; 버퍼)에 값을 씀.</summary>
     private static DepthStencilState Ring(int value) => new()

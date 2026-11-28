@@ -95,7 +95,27 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
         if (ShouldDrinkMana(world)) command = command with { Buttons = command.Buttons | CommandButtons.DrinkMana };
         if (ShouldBlink(world, out var blink)) command = command with { Move = blink, Buttons = command.Buttons | CommandButtons.Blink };
         command = command with { Buttons = command.Buttons | SpellButtons(world) };   // 2026-11-15 키로 쓰는 주문: 대상이 있고 쓸 수 있으면 누름
-        return command;
+        // 2026-11-29 소프트 타깃: 달아나며 싸워 바라보는 쪽이 적 반대라, 조준은 가장 가까운 적 쪽(사람의 오른쪽 스틱 자리)
+        return command with { Aim = NearestEnemyDir(world) };
+    }
+
+    /// <summary>대상 범위 안 가장 가까운 조준 가능한 적 쪽 단위 방향(없으면 0).</summary>
+    private static Vector2 NearestEnemyDir(World world)
+    {
+        var hero = world.Hero;
+        var range = world.Defs.Rules.Hero?.TargetRange ?? 480f;
+        var best = range * range;
+        var dir = Vector2.Zero;
+        foreach (var e in world.Enemies.Items)
+        {
+            if (!e.IsTargetable) continue;
+            var to = e.Pos - hero.Pos;
+            var d2 = to.LengthSquared();
+            if (d2 > best || d2 < 1e-6f) continue;
+            best = d2;
+            dir = to / MathF.Sqrt(d2);
+        }
+        return dir;
     }
 
     /// <summary>순간이동 판단(6.20 ㉒): 탄이 닿을 시간(초)·판정 여유(px)·자동 조작이 요구하는 최소 거리(px)·체력 비율·닿은 적 수.</summary>

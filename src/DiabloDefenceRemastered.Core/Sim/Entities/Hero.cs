@@ -141,6 +141,8 @@ public sealed partial class Hero
     public float ManaIdle;
     /// <summary>잡은 대상(2026-11-15 — 키로 쓰는 주문의 조준 <c>locked</c>). 없으면 <see cref="EntityId.None"/>.</summary>
     public EntityId TargetId;
+    /// <summary>대상을 잠갔나(2026-11-29 소프트 타깃 + 잠금 — <c>TargetLockSystem</c>). 거짓이면 대상은 틱마다 소프트로 고른다.</summary>
+    public bool TargetLocked;
     /// <summary>키 주문 시전(2026-11-15 — <c>WeaponDef.CastTime</c>): 남은 시간(초, 0 = 시전 중 아님)·전체 시간·쏠 무기 칸(없으면 −1). 방 사이에 넘기지 않음.</summary>
     public float SpellCast;
     public float SpellCastTotal;
