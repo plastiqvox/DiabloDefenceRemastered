@@ -59,27 +59,25 @@ public sealed record RewardCardsDef
     public float NewPassive { get; init; }
     /// <summary>
     /// 새 공격 주문 카드만(2026-11-18 판 시작 주문 고르기 — 저주·시체 주문은 뺌, 서클은 <see cref="MaxCircle"/>). 다른 가중은 무시.
-    /// 줄은 <see cref="WeaponRow"/> 로 거른다 — 2026-11-28 부터 기본(all)은 자동 스킬도 넣음(사용자 "기존 자동 스킬을 1티어로").
     /// </summary>
     public bool ActiveOnly { get; init; }
     /// <summary>새 주문 서클 상한(2026-11-28 사용자 "시작 마법서는 서클 1만") — 방 깊이 상한(<c>circle_from</c>)과 둘 중 작은 쪽. null = 방 깊이 상한만.</summary>
     public int? MaxCircle { get; init; }
-    /// <summary>
-    /// 무기 카드를 어느 줄로 거를까(2026-11-18 사용자 결정 "마법서에는 액티브 스펠, 패시브는 특정 색 물약", 자동 스킬은 물약 쪽): <c>active</c> = 키 주문만(마법서),
-    /// <c>auto</c> = 자동 스킬만(엘릭서 — 패시브와 함께), <c>all</c>(기본) = 거르지 않음(강화 창). 새 카드·가진 것 강화 모두에 적용.
-    /// </summary>
-    public WeaponRowFilter WeaponRow { get; init; }
-}
+    // 2026-11-29 사용자 "자동스킬 없애고": 무기 줄 거르기(weapon_row — 마법서 = 키 주문, 엘릭서 = 자동 스킬 + 패시브)를 없앴다. 모든 무기가 키 주문이라
+    // 마법서는 무기 가중, 엘릭서는 패시브 가중만 둔다.
 
-/// <summary>보상 카드의 무기 줄 거르기(<see cref="RewardCardsDef.WeaponRow"/>).</summary>
-public enum WeaponRowFilter : byte { All, Active, Auto }
+    /// <summary>주문 카드만 나옴(마법서 — 패시브 가중 0).</summary>
+    public bool SpellsOnly => (OwnedWeapon > 0f || NewWeapon > 0f || ActiveOnly) && OwnedPassive <= 0f && NewPassive <= 0f;
+    /// <summary>패시브 카드만 나옴(엘릭서 — 무기 가중 0).</summary>
+    public bool PassivesOnly => !ActiveOnly && OwnedWeapon <= 0f && NewWeapon <= 0f && (OwnedPassive > 0f || NewPassive > 0f);
+}
 
 /// <summary>보상 창 건너뛰기(6.18) — 회복(체력 값). v0.8: 금화(<c>gold</c>)는 없앴다.</summary>
 public sealed record RewardSkipDef
 {
     public float Heal { get; init; }
     /// <summary>
-    /// 건너뛸 수 있나(2026-11-28 — 시작 마법서는 <c>false</c>: 자동 스킬 없이 시작하므로 건너뛰면 공격 수단이 없다). 고를 카드가 없는 창은 막혀 있어도 닫힌다.
+    /// 건너뛸 수 있나(2026-11-28 — 시작 마법서는 <c>false</c>: 주문 없이 시작하므로 건너뛰면 공격 수단이 없다). 고를 카드가 없는 창은 막혀 있어도 닫힌다.
     /// </summary>
     public bool Allowed { get; init; } = true;
 }

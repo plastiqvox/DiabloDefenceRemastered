@@ -7,7 +7,7 @@ namespace DiabloDefenceRemastered.Tests.Weapons;
 
 /// <summary>
 /// 발동 패시브·CC(2026-11-15 사용자 결정 "롤 같은 패시브", "스택이 쌓이면 데미지가 올라간다던지", "슬로우나 스턴, CC기도") — <see cref="Procs"/>.
-/// 칸 0 = 자동 무기(매직 미사일), 칸 1 = 키 주문(파이어볼 active). 피해는 요청을 직접 넣고 DamageResolve 한 번.
+/// 칸 0 = 키 주문 매직 미사일, 칸 1 = 키 주문 파이어볼(2026-11-29 자동 무기를 없앰 — 둘 다 키 주문). 피해는 요청을 직접 넣고 DamageResolve 한 번.
 /// </summary>
 public class ProcTests
 {
@@ -17,7 +17,7 @@ public class ProcTests
         var w = t.World;
         CombatKit.ClearWeapons(w);
         CombatKit.SetWeapon(w, 0, CombatKit.Mm, 1);
-        w.Hero.Weapons[1] = new WeaponSlot { Def = CombatKit.Fireball() with { Id = "t_fb_key", Active = true, ManaCost = 10f }, Level = 1, MaxedAtTick = -1 };
+        w.Hero.Weapons[1] = new WeaponSlot { Def = CombatKit.Fireball() with { Id = "t_fb_key", ManaCost = 10f }, Level = 1, MaxedAtTick = -1 };
         foreach (var (k, v) in stats) w.Combat.Mods[(int)k] = v;
         w.Combat.Mods[(int)StatKey.MaxMana] = 100f;
         HeroStats.Recompute(w);
@@ -46,9 +46,9 @@ public class ProcTests
         var t = World((StatKey.ConquerorPct, 0.1f), (StatKey.MarkPct, 0.05f));
         var w = t.World;
         var e = Tank(t);
-        Procs.OnSpellCast(w);
+        Procs.OnSpellCast(w, 1);
         var first = Hit(w, e, 100f, 1);                                   // 중첩 0 — 키 주문 명중이 정복자 1
-        Procs.OnSpellCast(w);
+        Procs.OnSpellCast(w, 1);
         var second = Hit(w, e, 100f, 1);                                  // 정복자 1·낙인 1 로 계산 → × 1.15
         Assert.Equal((2, 2), (w.Hero.ConquerorStacks, e.MarkStacks));   // 맞은 뒤 쌓임
         Assert.True(second > first * 1.12f, $"{first} → {second}");
@@ -60,41 +60,44 @@ public class ProcTests
         Assert.True(Hit(x.World, low, 100f, 0) > full * 1.4f);            // 40% 아래 × 1.5
     }
 
-    /// <summary>정복자(2026-11-21): 자동 무기는 쌓지 않고, 키 주문은 시전 한 번에 한 칸(여러 발·여러 적을 맞혀도).</summary>
+    /// <summary>정복자(2026-11-21): 시전 한 번에 한 칸(여러 발·여러 적을 맞혀도). 시전 없는 명중(시전 표시가 없음)은 안 쌓는다.</summary>
     [Fact]
-    public void Conqueror_OnlyKeySpells_OneStackPerCast()
+    public void Conqueror_OneStackPerCast()
     {
         var t = World((StatKey.ConquerorPct, 0.1f));
         var w = t.World;
         var e = Tank(t);
         var f = Tank(t, 200f);
-        for (var i = 0; i < 5; i++) Hit(w, e, 1f, 0);                    // 자동 무기 — 안 쌓임
+        for (var i = 0; i < 5; i++) Hit(w, e, 1f, 0);                    // 시전 표시 없음 — 안 쌓임
         Assert.Equal(0, w.Hero.ConquerorStacks);
-        Procs.OnSpellCast(w);
+        Procs.OnSpellCast(w, 1);
         Hit(w, e, 1f, 1);
         Hit(w, f, 1f, 1);                                                 // 같은 시전의 둘째 명중(여러 발·다른 적)
         Hit(w, e, 1f, 1);
         Assert.Equal(1, w.Hero.ConquerorStacks);
-        Procs.OnSpellCast(w);
-        Hit(w, e, 1f, 0);                                                 // 자동 무기는 시전 표시를 쓰지 않음
+        Procs.OnSpellCast(w, 0);
+        Hit(w, e, 1f, 0);
         Hit(w, e, 1f, 1);
         Assert.Equal(2, w.Hero.ConquerorStacks);
     }
 
+    /// <summary>
+    /// 주문 칼날(2026-11-29 사용자 "자동스킬 없애고" → "다른 주문 연계로"): 키 주문이 연 창 안에서 다른 칸 주문의 첫 명중 한 번만 강화.
+    /// 창을 연 칸 자신의 명중은 쓰지 않고, 다른 칸 주문을 쏴도 창이 그대로 남아 그 주문이 쓴다.
+    /// </summary>
     [Fact]
-    public void Spellblade_NextAutoHitOnly_AfterSpell()
+    public void Spellblade_OtherSpellFirstHitOnly()
     {
         var t = World((StatKey.SpellbladePct, 1f));
         var w = t.World;
         var e = Tank(t);
         var plain = Hit(w, e, 100f, 0);
-        Procs.OnSpellCast(w);
-        var bladed = Hit(w, e, 100f, 0);
-        Assert.True(bladed > plain * 1.9f);
+        Procs.OnSpellCast(w, 1);                                          // 칸 1 이 창을 엶
+        Assert.Equal(plain, Hit(w, e, 100f, 1), 3);                       // 같은 칸은 쓰지 않음
+        Procs.OnSpellCast(w, 0);                                          // 다른 칸 시전 — 창은 칸 1 것 그대로
+        Assert.Equal(1, w.Hero.SpellbladeFrom);
+        Assert.True(Hit(w, e, 100f, 0) > plain * 1.9f);
         Assert.Equal(plain, Hit(w, e, 100f, 0), 3);                       // 한 발만
-        w.Hero.SpellbladeCooldown = 0f;
-        Procs.OnSpellCast(w);
-        Assert.Equal(plain, Hit(w, e, 100f, 1), 3);                       // 키 주문은 쓰지 않음
     }
 
     /// <summary>2026-11-24 사용자 "주문 칼날이 너무 좋다, 쿨타임이 있어야": 강화 한 발 뒤 4초 동안 키 주문이 창을 열지 않고, 쿨이 끝나면 다시.</summary>
@@ -105,33 +108,28 @@ public class ProcTests
         var w = t.World;
         var e = Tank(t);
         var plain = Hit(w, e, 100f, 0);
-        Procs.OnSpellCast(w);
+        Procs.OnSpellCast(w, 1);
         Assert.True(Hit(w, e, 100f, 0) > plain * 1.9f);
         Assert.Equal(Procs.SpellbladeCooldown, w.Hero.SpellbladeCooldown);
-        Procs.OnSpellCast(w);                                             // 쿨 중 — 창 안 열림
+        Procs.OnSpellCast(w, 1);                                          // 쿨 중 — 창 안 열림
         Assert.Equal(0f, w.Hero.SpellbladeTime);
         Assert.Equal(plain, Hit(w, e, 100f, 0), 3);
         for (var i = 0; i < (int)(Procs.SpellbladeCooldown * Core.Sim.World.TicksPerSecond) + 1; i++) Procs.Tick(w);
-        Procs.OnSpellCast(w);
+        Procs.OnSpellCast(w, 1);
         Assert.True(Hit(w, e, 100f, 0) > plain * 1.9f);                   // 쿨이 끝나면 다시
     }
 
     [Fact]
-    public void FrostSlow_AutoHits_ShockStun_SpellHits_ImmuneAfter()
+    public void ShockStun_SpellHits_ImmuneAfter()
     {
-        var t = World((StatKey.FrostSlow, 0.3f), (StatKey.ShockStun, 0.5f));
+        var t = World((StatKey.ShockStun, 0.5f));
         var w = t.World;
         var e = Tank(t);
-        Hit(w, e, 1f, 0);
-        Assert.Equal(0.3f, e.SlowPct, 4);
-        Assert.Equal(0f, e.StunTime);                                     // 자동 무기는 기절 없음
         Hit(w, e, 1f, 1);
         Assert.True(e.Stunned);
         e.StunTime = 0f;
         Hit(w, e, 1f, 1);
         Assert.False(e.Stunned);                                          // 2초 면역
-        for (var i = 0; i < 60 * 3; i++) Core.Sim.Enemies.EnemyThinkSystem.TickStatus(e);   // 적 단계 시간 줄이기(이 시험 월드엔 적 생각 단계가 없음)
-        Assert.Equal(0f, e.SlowPct);                                      // 둔화 1.5초 끝
         Assert.Equal(0, e.MarkStacks);
     }
 

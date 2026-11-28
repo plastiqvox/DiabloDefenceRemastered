@@ -15,8 +15,6 @@
       // 2026-11-18 사용자 결정 "텔포는 다른 게임의 구르기 같은 것": 한 칸 6초 → 2초, 시전 0.15 → 0.05초(누르면 거의 바로). 칸·거리·무적은 그대로.
       // 2026-11-25 사용자 "텔포 약간 쿨타임 줄여줘": 한 칸 2.0 → 1.6초
       // effect = 떠난 자리·도착 자리(fx_blink — 원작 순간이동 그림은 다음 가져오기 때). 객체 꼴로 적는다(정의 모양 시험이 로더 없이 읽음)
-      // 자동 스킬(2026-11-21 사용자 결정 A "키 주문 액션이 주, 자동은 보조" — gdd 48절): 피해 × damage_mul ÷ (1 + level_damp × (레벨 − 1)). Lv1 ×0.65, Lv8 ×0.32. 첫 값(0.5 는 측정에서 너무 약함) — 측정(ROOM dmg_key·dmg_auto)으로 맞춘다
-      "auto_skill": { "damage_mul": 0.65, "level_damp": 0.15 },
       "blink": { "charges": 1, "recharge": 1.6, "cast": 0.05, "distance": 96, "invuln": 0.2, "min_distance": 24, "effect": { "effect": "fx_blink" } }
     },
     // 기획 4.3(v0.8.1): 1→5, 2→15, 19→185, 20→215, 39→785, 40→825. 2026-11-24 사용자 "레벨업이 너무 잦음" — 모두 ×2.5(1→12, 2→37, 19→462, 39→1962):
@@ -32,7 +30,7 @@
       "xp_on_kill": true,                                     // 2026-11-15 사용자 결정 "경험치 보석을 없애기" — 처치 순간 바로 경험치
       // 2026-11-18 육성 개편 1단계(죽은 규칙 정리 — audit 6.1): 레벨업 무기·패시브 카드 가중(weights)·초반 새 무기 보장(guarantee_new_weapon_at)·채움 카드 filler_potion 은
       // stat_cards 가 있어 돌지 않아 데이터에서 뺐다. 코드 길(ProgressionService.MakeLevelOffer 의 옛 갈래)은 합성 정의 시험이 기대어 남김
-      "weapon_slots": 4, "passive_slots": 3,                  // 액티브 줄(키 주문)·패시브 줄 칸 수 — 2026-11-15 고정 4·4(stairs 0). 2026-11-18 자동 스킬이 따로 1칸(WeaponSlots.AutoSlots)이 되며 패시브 4 → 3(예전 4칸 중 1칸이 자동 스킬 — 같은 힘). 2026-11-25 사용자 "자동 스킬 슬롯 빼고 QWER 에": 자동 스킬도 이 4칸에 듦(보충 없음)
+      "weapon_slots": 4, "passive_slots": 3,                  // 액티브 줄(키 주문)·패시브 줄 칸 수 — 2026-11-15 고정 4·4(stairs 0). 2026-11-18 자동 스킬이 따로 1칸(WeaponSlots.AutoSlots)이 되며 패시브 4 → 3(예전 4칸 중 1칸이 자동 스킬 — 같은 힘). 2026-11-25 사용자 "자동 스킬 슬롯 빼고 QWER 에": 자동 스킬도 이 4칸에 듦(보충 없음). 2026-11-29 자동 스킬을 없앰 — 4칸 모두 키 주문
       "rerolls": 3, "skip_heal": 10, "input_lock": 0.4,
       "fillers": [
         { "id": "filler_temper", "name": "단련", "heal": 5, "stats": { "max_hp": 5 }, "icon": { "sprite": "IncHealth", "tint": [200, 200, 200] } }
@@ -62,7 +60,7 @@
         "spellblade_pct": { "label": "강화 피해", "format": "pct" }, "conqueror_pct": { "label": "중첩당 피해", "format": "pct" }, "mark_pct": { "label": "중첩당 받는 피해", "format": "pct" },
         "electrocute_damage": { "label": "번개 피해" }, "thorns_damage": { "label": "가시 피해" }, "comet_damage": { "label": "혜성 피해" }, "mana_on_kill": { "label": "처치 시 마나" },
         "guard_shield_pct": { "label": "보호막(최대 체력)", "format": "pct" }, "phase_rush_pct": { "label": "이동", "format": "pct" }, "execute_pct": { "label": "피해", "format": "pct" },
-        "frost_slow": { "label": "둔화", "format": "pct" }, "shock_stun": { "label": "기절", "unit": "s" },
+        "shock_stun": { "label": "기절", "unit": "s" },
         "crit_chance": { "label": "치명", "format": "pct" }, "armor": { "label": "방어" }, "knockback_taken_pct": { "label": "받는 넉백", "format": "pct" },
         "blink_charges": { "label": "순간이동 칸" }, "blink_cast": { "label": "순간이동 시전", "unit": "s" }, "blink_recharge_pct": { "label": "순간이동 충전", "format": "pct" },
         "blink_distance": { "label": "순간이동 거리" }, "blink_invuln": { "label": "순간이동 무적", "unit": "s" }

@@ -2,7 +2,7 @@
 // 그림 lghning·아이콘 icon_lightning(원작 SpellIcon Lightning).
 {
   "weapons": [
-    { "id": "lightning", "circle": 2, "element": "lightning", "name": "라이트닝", "icon": { "sprite": "icon_lightning" }, "cast_clip": "cast_lightning", "active": true, "mana_cost": 15, "cast_time": 0.25,
+    { "id": "lightning", "circle": 2, "element": "lightning", "name": "라이트닝", "icon": { "sprite": "icon_lightning" }, "cast_clip": "cast_lightning", "mana_cost": 15, "cast_time": 0.25,
       "pattern": "fan", "targeting": { "type": "locked", "radius": 480 }, "projectile": "pj_lightning",
       "max_level": 8,
       "base": { "speed": 950, "range": 520, "knockback": 10 },

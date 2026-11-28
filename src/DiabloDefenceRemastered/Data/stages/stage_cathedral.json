@@ -22,7 +22,7 @@
         { "kind": "boss",   "from": "10:00",                "number": 9, "floor": 4, "boss": "skeleton_king" } ],
       // 2026-11-18 육성 개편 1단계: 성소 셋 가중 9·8·8(기획 11.4), 방 정리 기본 수입 room_shards = 2 + 1 × 방 자리(사용자 결정 B2),
       // 해골왕을 이긴 판의 파편 덩이 clear_shards = 첫 +200 · 둘째 +40 · 그 뒤 +15(요구 7 — 저장 act_clears 로 셈). boss_room 마법서는 보스 보상 단계에서 이제 받는다
-      // 2026-11-18 마법서(키 주문)·엘릭서(패시브·자동 스킬) 나눔: 예전 마법서 30 을 16·14 로 — 카드 보상 문이 나오는 빈도는 그대로
+      // 2026-11-18 마법서(키 주문)·엘릭서(패시브 — 2026-11-29 자동 스킬은 없앰) 나눔: 예전 마법서 30 을 16·14 로 — 카드 보상 문이 나오는 빈도는 그대로
       "rewards": { "weights": { "reward_tome": 16, "reward_elixir": 14, "reward_chest": 30, "reward_potion": 15, "reward_peddler": 22, "reward_shards": 25,
                                "shrine_enchanted": 9, "shrine_fascinating": 8, "shrine_gloomy": 8 },
                    "first_room": "reward_tome", "boss_room": "reward_tome", "gold_scale": 1.0,   // boss_room: 보스방 앞은 포탈 하나·보상 고정(2026-11-15)

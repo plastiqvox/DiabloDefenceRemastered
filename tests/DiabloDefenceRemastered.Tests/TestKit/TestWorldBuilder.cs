@@ -137,6 +137,13 @@ public sealed class TestWorld(World world, Simulation simulation)
 
     public void Step(int ticks = 1) => Simulation.Run(ticks);
 
+    /// <summary>
+    /// 주문 키 넷(Q W E R)을 계속 누른 채로 둔다(<c>Step</c> 동안 명령이 남음). 2026-11-29 자동 무기를 없앤 뒤 발사 패턴 시험이
+    /// 예전처럼 "쿨이 끝날 때마다 쏨" 을 보게 한다.
+    /// </summary>
+    public void HoldSpells() =>
+        World.Command = new PlayerCommand(Vector2.Zero, CommandButtons.Spell1 | CommandButtons.Spell2 | CommandButtons.Spell3 | CommandButtons.Spell4);
+
     public StageStep AppTick(PlayerCommand command = default) => StageStepper.AppTick(World, command);
 
     /// <summary>하위 칸 (tx, ty) 중심의 월드 px(맵 있는 월드).</summary>

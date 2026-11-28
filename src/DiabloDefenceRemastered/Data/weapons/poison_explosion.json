@@ -5,7 +5,7 @@
 // 2026-11-25 사용자 "시폭 계열 화력이 너무 좋다 — 사거리 너프, 시전 시간 늘리기": 시전 0.3 → 0.55초, 시전 거리 260, 시체 찾기 160 → 100. 구름 틱은 치명 없음(장판 틱)
 {
   "weapons": [
-    { "id": "poison_explosion", "circle": 2, "element": "poison", "name": "포이즌 익스플로전", "icon": { "sprite": "d2icon_poison_explosion" }, "cast_clip": "cast_magic", "active": true, "mana_cost": 14, "cast_time": 0.55,
+    { "id": "poison_explosion", "circle": 2, "element": "poison", "name": "포이즌 익스플로전", "icon": { "sprite": "d2icon_poison_explosion" }, "cast_clip": "cast_magic", "mana_cost": 14, "cast_time": 0.55,
       "pattern": "corpse_explosion", "targeting": { "type": "locked", "radius": 480 }, "effect": "fx_poison_cloud",
       "max_level": 8,
       "base": { "corpse_pct": 0.4, "corpse_range": 100, "cast_range": 260, "knockback": 0, "cloud": 3 },

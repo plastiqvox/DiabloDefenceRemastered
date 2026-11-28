@@ -2,7 +2,7 @@
 // 블러드 스타(서클 5 한 방)보다 약하고 싸지만 빗나가지 않는다. 그림 디아2 BoneSpirit(8방향)·BoneSpiritExplode, 아이콘 = 원작 본 스피릿(spelicon 30).
 {
   "weapons": [
-    { "id": "bone_spirit", "circle": 4, "element": "magic", "name": "본 스피릿", "icon": { "sprite": "icon_bone_spirit" }, "cast_clip": "cast_magic", "active": true, "mana_cost": 32, "cast_time": 0.5,
+    { "id": "bone_spirit", "circle": 4, "element": "magic", "name": "본 스피릿", "icon": { "sprite": "icon_bone_spirit" }, "cast_clip": "cast_magic", "mana_cost": 32, "cast_time": 0.5,
       "pattern": "homing", "targeting": { "type": "locked", "radius": 480 }, "projectile": "pj_bone_spirit",
       "max_level": 8,
       "base": { "turn_rate": 300, "lifetime": 4.0, "knockback": 30 },

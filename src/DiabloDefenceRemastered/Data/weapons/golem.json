@@ -4,7 +4,7 @@
 // 그림 = 원작 마법사 골렘(걷기 golemw·공격 golema), 아이콘 = 디아2 클레이 골렘(DC6, 2026-11-18).
 {
   "weapons": [
-    { "id": "golem", "circle": 3, "element": "magic", "name": "골렘", "icon": { "sprite": "d2icon_golem" }, "cast_clip": "cast_magic", "active": true, "mana_cost": 30, "cast_time": 0.8,
+    { "id": "golem", "circle": 3, "element": "magic", "name": "골렘", "icon": { "sprite": "d2icon_golem" }, "cast_clip": "cast_magic", "mana_cost": 30, "cast_time": 0.8,
       "pattern": "summon", "targeting": { "type": "facing", "radius": 100 }, "projectile": "pj_golem",
       "max_level": 8,
       "base": { "speed": 110, "hit_interval": 1.0, "knockback": 25, "hp": 120 },   // hp(2026-11-18): 둘레 300px 안 적이 골렘을 노리고 근접으로 깎음, 0 이면 부서짐

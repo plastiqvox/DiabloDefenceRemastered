@@ -255,7 +255,7 @@ public class ContractV09Tests
                                   HpIn: 62.5f, GoldSpent: 180, Shop: "smith", Potions: 2, Drunk: 1);
         var snap = new RunSnapshot(RunSnapshot.CurrentFormat, 9ul, "a1", null, "a2", 2, "abcd1234", FullCarry(), stats, new FairnessCounters(), 777,
                                    new RunDepth(1, 6), [room], ["smith", "witch"]);
-        Assert.Equal(12, RunSnapshot.CurrentFormat);   // StatKey.ThornsDamage 에서 12, RoomRecord.Collapsed 없앰에서 11, StatKey.BlinkInvuln 에서 10, v0.9 WP1g 에서 2, 보스 묶음 B(StatKey 셋)에서 3, 순간이동 거리 키(StatKey.BlinkDistance)에서 4, 영구 성장(RunStats.Shards·DeathDefiance)에서 5, 마나 StatKey 둘에서 6
+        Assert.Equal(13, RunSnapshot.CurrentFormat);   // StatKey.FrostSlow 없앰에서 13, StatKey.ThornsDamage 에서 12, RoomRecord.Collapsed 없앰에서 11, StatKey.BlinkInvuln 에서 10, v0.9 WP1g 에서 2, 보스 묶음 B(StatKey 셋)에서 3, 순간이동 거리 키(StatKey.BlinkDistance)에서 4, 영구 성장(RunStats.Shards·DeathDefiance)에서 5, 마나 StatKey 둘에서 6
         var json = snap.ToJson();
         var back = RunSnapshot.FromJson(json);
         Assert.Equal(json, back.ToJson());

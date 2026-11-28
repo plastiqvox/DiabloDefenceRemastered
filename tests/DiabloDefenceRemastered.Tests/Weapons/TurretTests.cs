@@ -17,7 +17,7 @@ public class TurretTests
         CombatKit.ClearWeapons(w);
         var def = CombatKit.Fireball() with
         {
-            Id = "t_turret", Pattern = "turret", Active = false, MaxLevel = 1,
+            Id = "t_turret", Pattern = "turret", MaxLevel = 1,
             Base = new Dictionary<string, float> { ["speed"] = 400f, ["range"] = 400f, ["place"] = 80f, ["burst_interval"] = 0.5f, ["heads"] = 3f },
             Levels = new Dictionary<string, float?[]> { ["damage"] = [10f], ["duration"] = [5f], ["cooldown"] = [3f] },
         };

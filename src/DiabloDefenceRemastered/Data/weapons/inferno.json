@@ -1,8 +1,9 @@
-// 인페르노 — 자동 발사(2026-11-17 디아1 주문 1묶음). 가까운 적에게 짧게 뿜는 불덩이 부채(패턴 fan, 짧은 사거리·관통). 그림 inferno(커졌다 사그라짐), 아이콘 spelicon 15.
+// 인페르노 — 키 주문, 서클 2(2026-11-17 디아1 주문 1묶음). 가까운 적에게 짧게 뿜는 불덩이 부채(패턴 fan, 짧은 사거리·관통).
+// 2026-11-29 사용자 "자동스킬 없애고": 자동 발사 → 키 주문(마나 10·시전 0.15). 조준은 그대로 가까운 적 180 안(없으면 못 쏘고 마나를 돌려받음 — 짧은 사거리). 그림 inferno(커졌다 사그라짐), 아이콘 spelicon 15.
 // 원작 전용 소리는 diabdat 에 없어 파이어볼트 소리(bindings).
 {
   "weapons": [
-    { "id": "inferno", "circle": 2, "element": "fire", "name": "인페르노", "icon": { "sprite": "icon_inferno" }, "cast_clip": "cast_fire",
+    { "id": "inferno", "circle": 2, "element": "fire", "name": "인페르노", "icon": { "sprite": "icon_inferno" }, "cast_clip": "cast_fire", "mana_cost": 10, "cast_time": 0.15,
       "pattern": "fan", "targeting": { "type": "nearest", "radius": 180 }, "projectile": "pj_inferno",
       "max_level": 8,
       "base": { "speed": 230, "range": 150, "knockback": 5 },

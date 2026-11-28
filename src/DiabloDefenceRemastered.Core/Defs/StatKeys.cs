@@ -41,7 +41,7 @@ public enum StatKey : byte
     /// <summary>마나 실드(2026-11-15 패시브): 받는 피해 중 이 비율을 마나로 대신 받는다(마나가 남아 있는 만큼, 상한 0.8).</summary>
     [JsonStringEnumMemberName("mana_shield")] ManaShield,
     // ── 발동 패시브·CC(2026-11-15 사용자 결정 "롤 같은 패시브", "스택이 쌓이면 데미지가 올라간다던지", "슬로우나 스턴, CC기") — 효과는 Sim/Weapons/Procs ──
-    /// <summary>주문 칼날: 키 주문을 쓴 뒤 2초 안의 다음 자동 무기 한 발 피해 × (1 + 값).</summary>
+    /// <summary>주문 칼날: 키 주문을 쓴 뒤 2초 안, 다른 칸 키 주문의 첫 명중 피해 × (1 + 값)(쿨 4초 — 2026-11-29 자동 무기를 없애며 번갈아 쓰기 연계로).</summary>
     [JsonStringEnumMemberName("spellblade_pct")] SpellbladePct,
     /// <summary>정복자: 맞힐 때마다 주인공 중첩(최대 10, 3초), 중첩당 피해 + 값.</summary>
     [JsonStringEnumMemberName("conqueror_pct")] ConquerorPct,
@@ -59,8 +59,6 @@ public enum StatKey : byte
     [JsonStringEnumMemberName("phase_rush_pct")] PhaseRushPct,
     /// <summary>마무리 일격: 체력 40% 아래 적에게 피해 + 값.</summary>
     [JsonStringEnumMemberName("execute_pct")] ExecutePct,
-    /// <summary>서리 손길: 자동 무기에 맞은 적 1.5초 둔화(이동 × (1 − 값), 상한 0.6).</summary>
-    [JsonStringEnumMemberName("frost_slow")] FrostSlow,
     /// <summary>충격: 키 주문에 맞은 적 기절(초, 같은 적은 2초 면역).</summary>
     [JsonStringEnumMemberName("shock_stun")] ShockStun,
     /// <summary>순간이동 도착 무적(초) — 무적 = <c>rules.hero.blink.invuln</c> + 값, 0 아래는 0. 숙련 Lv3 가 +0.1(2026-11-18 구르기처럼 충전이 짧아져 충전 −15% 를 바꿈).</summary>
@@ -105,7 +103,7 @@ public enum StatSources : byte
 
 public static class StatKeys
 {
-    public const int Count = 36;   // 2026-11-21 thorns_damage, 2026-11-18 blink_invuln, 2026-11-15 max_mana·mana_regen·mana_shield, 발동 패시브·CC 11
+    public const int Count = 35;   // 2026-11-29 frost_slow 없앰, 2026-11-21 thorns_damage, 2026-11-18 blink_invuln, 2026-11-15 max_mana·mana_regen·mana_shield, 발동 패시브·CC 11
     public const int EnemyCount = 6;
 
     private static readonly Dictionary<string, StatKey> HeroByName = BuildNames<StatKey>();

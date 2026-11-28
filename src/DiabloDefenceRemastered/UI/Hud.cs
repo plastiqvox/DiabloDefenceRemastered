@@ -308,15 +308,14 @@ public sealed class Hud(AppServices app) : IWorldBound
         // 2026-11-15 사용자 결정 "액티브 4, 패시브 4", "자동 무기 = 패시브 칸", "액티브로 쓰는 마법은 아래 배치":
         // 아래 가운데 = 액티브 줄(키 주문, 키 Q W E R), 그 바로 아래 = 패시브 줄("게임 화면에도 액티브 슬롯 아래에", 처음엔 왼쪽 위)(2026-11-18 의 줄 왼쪽 자동 칸은 2026-11-25 에 스킬 줄로 합침)
         var hero = _world.Hero;
-        // 2026-11-25 사용자 "자동 스킬 슬롯 빼고 QWER 에 할당, E 에 들어가면 E 는 자동 스킬 슬롯": 자동 무기도 이 줄의 제 자리에 그리고 키 글자 대신 "자동"
+        // 2026-11-29 사용자 "자동스킬 없애고": 모든 칸이 키 주문(Q W E R)
         var activeCap = Math.Min(m.WeaponSlotsOpen, WeaponSlots.ActiveSlots);
         var k = 0;
         for (var i = 0; i < WeaponSlots.SlotCount && k < activeCap; i++)
         {
             if (hero.Weapons[i].Def is not { } wd) continue;
             var box = ActiveBox(k++, activeCap);
-            DrawWeaponCell(c, box, hero, i, wd.Active ? SpellKeys[k - 1] : null);
-            if (!wd.Active) AutoLabel(c, box);
+            DrawWeaponCell(c, box, hero, i, SpellKeys[k - 1]);
             if (mouse is { } mp && box.Contains(mp)) (tip, tipAnchor) = (SkillInfo.Weapon(_world, i), box);
         }
         for (; k < activeCap; k++)
@@ -808,15 +807,7 @@ public sealed class Hud(AppServices app) : IWorldBound
         }
     }
 
-    /// <summary>스킬 줄에 든 자동 무기 칸 왼쪽 위 "자동"(키 글자 자리 — 2026-11-25 자동 칸이 스킬 줄로 들어옴).</summary>
-    private static void AutoLabel(UiCanvas c, RectF box)
-    {
-        var label = c.MeasureText("자동", 10f);
-        c.Fill(new RectF(box.X0, box.Y0, box.X0 + label.X + 3, box.Y0 + label.Y), Theme.Black, 0.6f);
-        c.Text("자동", new Vector2(box.X0 + 1, box.Y0), 10f, Theme.Text);
-    }
-
-    /// <summary>패시브 줄 칸 <paramref name="p"/>(열린 칸 <paramref name="count"/>개를 액티브 줄 아래 가운데에 — 2026-11-18 패시브만, 자동 무기는 스킬 줄).</summary>
+    /// <summary>패시브 줄 칸 <paramref name="p"/>(열린 칸 <paramref name="count"/>개를 액티브 줄 아래 가운데에).</summary>
     public static RectF PassiveBox(int p, int count)
     {
         var total = count * PassiveCell + Math.Max(0, count - 1) * PassiveGap;
@@ -839,7 +830,7 @@ public sealed class Hud(AppServices app) : IWorldBound
             if (slot.Cooldown >= 1f)
                 Ui.Centered(c, MathF.Ceiling(slot.Cooldown).ToString(Inv), box.Center.X, box.Center.Y - 8, Theme.SmallText, Theme.Text);
         }
-        if (slot.Def is { Active: true } spell)
+        if (slot.Def is { } spell)
         {
             if (cool <= 0f && hero.Mana < spell.ManaCost)
             {

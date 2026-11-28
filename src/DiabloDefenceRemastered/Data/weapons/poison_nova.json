@@ -2,7 +2,7 @@
 // 독이라 맞는 순간은 25% 만, 나머지는 4초 동안 독 틱(Elements). 그림 디아2 poisonNova(32방향)·맞음 PoisonSparks. 아이콘 = 디아2 원작(DC6 — 원본 skills.txt 의 IconCel, 2026-11-18).
 {
   "weapons": [
-    { "id": "poison_nova", "circle": 4, "element": "poison", "name": "포이즌 노바", "icon": { "sprite": "d2icon_poison_nova" }, "cast_clip": "cast_magic", "active": true, "mana_cost": 35, "cast_time": 0.7,
+    { "id": "poison_nova", "circle": 4, "element": "poison", "name": "포이즌 노바", "icon": { "sprite": "d2icon_poison_nova" }, "cast_clip": "cast_magic", "mana_cost": 35, "cast_time": 0.7,
       "pattern": "fan", "targeting": { "type": "facing", "radius": 100 }, "projectile": "pj_poison_nova",
       "max_level": 8,
       "base": { "speed": 240, "range": 260, "knockback": 0 },

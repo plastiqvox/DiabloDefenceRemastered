@@ -196,7 +196,7 @@ public sealed class Minimap(AppServices app) : IWorldBound
         return false;
     }
 
-    /// <summary>엘릭서(패시브·자동 스킬 카드 — 2026-11-18) 색 = 초록 병 색조.</summary>
+    /// <summary>엘릭서(패시브 카드 — 2026-11-18) 색 = 초록 병 색조.</summary>
     public static readonly Rgb ElixirColor = new(120, 230, 140);
     /// <summary>상인 점 색(2026-11-21 — 금화 금색).</summary>
     public static readonly Rgb MerchantColor = new(255, 205, 70);
@@ -206,7 +206,7 @@ public sealed class Minimap(AppServices app) : IWorldBound
     /// <summary>보상 종류 색(문 점·방 줄).</summary>
     public static Rgb RewardColor(RewardDef? reward) => reward?.Kind switch
     {
-        RewardKind.WeaponCards => reward.Cards?.WeaponRow == WeaponRowFilter.Auto ? ElixirColor : Theme.WeaponBand,   // 2026-11-18 엘릭서 = 초록 병
+        RewardKind.WeaponCards => reward.Cards is { PassivesOnly: true } ? ElixirColor : Theme.WeaponBand,   // 2026-11-18 엘릭서 = 초록 병
         RewardKind.WeaponBundle => Theme.Gold,
         RewardKind.HealNextRoom => Theme.Red,
         RewardKind.Merchant => Theme.Gold,   // v0.9: 상인 색은 WP6 이 고름

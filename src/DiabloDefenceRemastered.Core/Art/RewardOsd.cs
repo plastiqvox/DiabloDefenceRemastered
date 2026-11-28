@@ -105,11 +105,11 @@ public static class RewardOsd
             }
             case RewardKind.WeaponCards:
                 list.Add(new OsdIcon(OsdIconKind.Card, null, ""));
-                // 2026-11-18 사용자 "무기 카드란 용어도 이상해": 마법서 = 주문, 엘릭서 = 패시브(자동 스킬 포함), 그 밖(강화 창) = 스킬
-                list.Add(new OsdIcon(OsdIconKind.Card, null, reward.Cards?.WeaponRow switch
+                // 2026-11-18 사용자 "무기 카드란 용어도 이상해": 마법서 = 주문, 엘릭서 = 패시브, 그 밖(강화 창) = 스킬
+                list.Add(new OsdIcon(OsdIconKind.Card, null, reward.Cards switch
                 {
-                    WeaponRowFilter.Active => "주문 카드",
-                    WeaponRowFilter.Auto => "패시브 카드",
+                    { SpellsOnly: true } => "주문 카드",
+                    { PassivesOnly: true } => "패시브 카드",
                     _ => "스킬 카드",
                 }));
                 list.Add(new OsdIcon(OsdIconKind.Card, null, ""));

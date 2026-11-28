@@ -96,6 +96,7 @@ public class CombatTests
     public void WeaponFired_OnePerActivation_EvenWithBurst()
     {
         var t = CombatKit.World(configure: b => b.WithPresentation());
+        t.HoldSpells();   // 2026-11-29 자동 무기 없음 — 주문 키를 누른 채로
         var w = t.World;
         CombatKit.ClearWeapons(w);
         CombatKit.SetWeapon(w, 0, CombatKit.Mm, 8);                // 4발, 0.08s 간격

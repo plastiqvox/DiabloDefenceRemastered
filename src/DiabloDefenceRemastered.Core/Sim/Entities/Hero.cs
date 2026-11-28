@@ -57,19 +57,15 @@ public struct WeaponSlot
 /// <para>2026-11-15 사용자 결정 "액티브 4개, 패시브 4개만", "자동 무기 = 패시브 칸", "꽉 차면 교체": 6 → 8(키 주문 4 + 자동 무기 4).
 /// 그릇 자리는 섞여 있고 줄은 세어서 정한다 — 액티브 줄 = 키 주문(<c>Active</c>, 칸 수 <see cref="Hero.WeaponSlotsOpen"/>, 그릇 순서대로 Q·W·E·R),
 /// 패시브 줄 = 자동 무기 + 패시브(칸 수 <see cref="Hero.PassiveSlotsOpen"/>). 새 것은 첫 빈자리, 교체는 버린 자리에 넣어 키 순서가 바뀌지 않는다(<c>Build</c>).</para>
-/// <para>2026-11-18 사용자 결정 "수동 스펠 슬롯·패시브 슬롯·자동 스펠 슬롯 따로, 자동 스펠 슬롯은 1개": 자동 무기는 패시브 줄에서 빠져 자동 칸(<see cref="AutoSlots"/>)에 든다.
-/// 패시브 줄 = 패시브만.</para>
-/// <para>2026-11-25 사용자 "자동 스킬 슬롯 빼고 QWER 에 할당, E 에 들어가면 E 는 자동 스킬 슬롯": 자동 칸을 없애고 자동 무기도 스킬 줄(Q W E R)의 한 칸을 차지한다.
-/// 키 = 그릇 순서로 몇 번째 스킬인가(<c>WeaponsSystem.SpellIndex</c>), 자동 무기가 든 칸은 키 대신 저절로 쏜다. 칸을 보충하지 않아 스킬은 모두 4칸(예전 키 4 + 자동 1).</para>
+/// <para>2026-11-18·11-25: 자동 무기는 자동 칸 1개 → 스킬 줄(Q W E R)의 한 칸. 패시브 줄 = 패시브만.</para>
+/// <para>2026-11-29 사용자 "자동스킬 없애고": 저절로 쏘는 자동 무기를 없앴다. 스킬 줄 = 키 주문 4칸, 키 = 그릇 순서로 몇 번째 스킬인가(<c>WeaponsSystem.SpellIndex</c>).</para>
 /// </summary>
 [InlineArray(SlotCount)]
 public struct WeaponSlots
 {
     public const int SlotCount = 8;
-    /// <summary>스킬 줄 최대 칸 수(키 Q W E R — 자동 무기도 여기).</summary>
+    /// <summary>스킬 줄 최대 칸 수(키 Q W E R).</summary>
     public const int ActiveSlots = 4;
-    /// <summary>스킬 줄에 둘 수 있는 자동 무기 수(2026-11-18 사용자 결정 1개). 꽉 차면 새 자동 스킬은 자동 스킬과 교체.</summary>
-    public const int AutoSlots = 1;
     private WeaponSlot _e0;
 }
 

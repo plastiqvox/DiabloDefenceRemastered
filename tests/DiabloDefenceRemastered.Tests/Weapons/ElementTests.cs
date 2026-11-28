@@ -82,7 +82,7 @@ public class ElementTests
         var w = t.World;
         var def = CombatKit.Fireball() with
         {
-            Id = "t_poison_cloud", Element = Element.Poison, Pattern = "corpse_explosion", Active = false, MaxLevel = 1,
+            Id = "t_poison_cloud", Element = Element.Poison, Pattern = "corpse_explosion", MaxLevel = 1,
             Base = new Dictionary<string, float> { ["corpse_pct"] = 0f, ["corpse_range"] = 200f, ["cloud"] = 3f },
             Levels = new Dictionary<string, float?[]> { ["damage"] = [100f], ["radius"] = [80f], ["cooldown"] = [9f] },
         };
@@ -143,6 +143,7 @@ public class ElementTests
             Levels = new Dictionary<string, float?[]> { ["radius"] = [60, 60, 60, 60, 60, 60, 60, 60], ["duration"] = [5, 5, 5, 5, 5, 5, 5, 5], ["cooldown"] = [99, 99, 99, 99, 99, 99, 99, 99] },
         };
         var t = CombatKit.World();
+        t.HoldSpells();   // 2026-11-29 자동 무기 없음 — 주문 키를 누른 채로
         CombatKit.ClearWeapons(t.World);
         t.World.Hero.Weapons[0] = new WeaponSlot { Def = curse, Level = 1, MaxedAtTick = -1 };
         var near = t.AddEnemy(t.World.Hero.Pos + new Vector2(150f, 0f));
@@ -171,7 +172,7 @@ public class ElementTests
     {
         var ce = CombatKit.Fireball() with
         {
-            Id = "t_ce", Pattern = "corpse_explosion", Active = true, ManaCost = 10f, Targeting = Targetings.Part("nearest", 450f), Element = Element.Fire,
+            Id = "t_ce", Pattern = "corpse_explosion", ManaCost = 10f, Targeting = Targetings.Part("nearest", 450f), Element = Element.Fire,
             Base = new Dictionary<string, float> { ["corpse_pct"] = 1f, ["corpse_range"] = 200f },
             Levels = new Dictionary<string, float?[]> { ["damage"] = [5, 5, 5, 5, 5, 5, 5, 5], ["radius"] = [80, 80, 80, 80, 80, 80, 80, 80], ["cooldown"] = [1, 1, 1, 1, 1, 1, 1, 1] },
         };

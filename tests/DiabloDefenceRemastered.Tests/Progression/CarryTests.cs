@@ -213,7 +213,8 @@ public class CarryTests
     /// 지금 방을 <paramref name="until"/> 단계까지. 선택 창은 첫 카드·상자 열기로 넘기고, 보상 단계의 보상 물체는 주인공 발밑으로 옮겨
     /// <b>실제로 줍게</b> 한다(보상 효과가 빌드에 들어감). 문 단계는 Exit 명령 0번.
     /// </summary>
-    private static void PlayTo(RunSession s, RoomPhase until = RoomPhase.Exit)
+    /// <summary><paramref name="cast"/> = 주문 키 넷을 누른 채로(2026-11-29 자동 무기를 없앤 뒤 무기 피해를 보는 시험).</summary>
+    private static void PlayTo(RunSession s, RoomPhase until = RoomPhase.Exit, bool cast = false)
     {
         var w = s.World;
         for (var i = 0; i < 60 * 600 && w.Room!.Phase != until && w.Room.Phase != RoomPhase.Exit && w.Outcome == RunOutcome.Running; i++)
@@ -229,7 +230,8 @@ public class CarryTests
             if (w.Room.Phase == RoomPhase.Reward)
                 foreach (var p in w.Pickups.Items)
                     if (!p.Removed && p.GatesExit) p.Pos = p.PrevPos = w.Hero.Pos;
-            var cmd = w.Room.Phase == RoomPhase.Doors ? new PlayerCommand(Vector2.Zero, CommandButtons.Exit) : PlayerCommand.None;
+            var cmd = w.Room.Phase == RoomPhase.Doors ? new PlayerCommand(Vector2.Zero, CommandButtons.Exit)
+                : cast ? new PlayerCommand(Vector2.Zero, CommandButtons.Spell1 | CommandButtons.Spell2 | CommandButtons.Spell3 | CommandButtons.Spell4) : PlayerCommand.None;
             StageStepper.AppTick(w, cmd);
         }
     }
@@ -268,7 +270,7 @@ public class CarryTests
         CombatKit.SetWeapon(w, 0, CombatKit.Mm, 2);
         CombatKit.SetWeapon(w, 2, CombatKit.Fb, 1);                 // 칸 1 은 비움
 
-        PlayTo(s);
+        PlayTo(s, cast: true);
         var after1 = new HeroCarrier().Capture(s.World);
         var dmg1 = (float[])s.World.RunStats.DamageByWeapon.Clone();
         var kills1 = s.World.RunStats.Kills;
@@ -284,7 +286,7 @@ public class CarryTests
         Assert.Equal(CombatKit.Mm, w2.Hero.Weapons[0].Def!.Id);
         Assert.True(w2.Hero.Weapons[1].IsEmpty);
         Assert.Equal(CombatKit.Fb, w2.Hero.Weapons[2].Def!.Id);
-        PlayTo(s);
+        PlayTo(s, cast: true);
         Assert.Equal(2, s.World.RunStats.Kills);
         Assert.True(s.World.RunStats.DamageByWeapon[0] + s.World.RunStats.DamageByWeapon[2] > dmg1[0] + dmg1[2]);
         Assert.Equal(0f, s.World.RunStats.DamageByWeapon[1]);

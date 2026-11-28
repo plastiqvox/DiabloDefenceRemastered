@@ -153,6 +153,7 @@ public class WeaponTests
     public void Homing_NoTarget_Waits_ThenFiresWhenEnemyAppears()
     {
         var t = CombatKit.World();
+        t.HoldSpells();   // 2026-11-29 자동 무기 없음 — 주문 키를 누른 채로
         t.Step(90);
         Assert.Empty(HeroShots(t.World));
         Assert.True(t.Hero.Weapons[0].Cooldown <= 0f);
@@ -165,6 +166,7 @@ public class WeaponTests
     public void StraightExplode_CountShots_ExplosionHitsAllInRadiusOnce()
     {
         var t = CombatKit.World();
+        t.HoldSpells();   // 2026-11-29 자동 무기 없음 — 주문 키를 누른 채로
         var w = t.World;
         CombatKit.ClearWeapons(w);
         CombatKit.SetWeapon(w, 0, CombatKit.Fb, 1);                // 반경 50, 피해 20
@@ -183,6 +185,7 @@ public class WeaponTests
     public void Orbit_EvenSpacing_TangentVel_OffAfterDuration_ThenCooldown()
     {
         var t = CombatKit.World();
+        t.HoldSpells();   // 2026-11-29 자동 무기 없음 — 주문 키를 누른 채로
         var w = t.World;
         CombatKit.ClearWeapons(w);
         CombatKit.SetWeapon(w, 0, CombatKit.Orbit, 1);             // 2개, 반경 70, 지속 3s, 쿨 4s
@@ -208,6 +211,7 @@ public class WeaponTests
     public void Orbit_Permanent_NeverTurnsOff_LevelChangeRespawns()
     {
         var t = CombatKit.World();
+        t.HoldSpells();   // 2026-11-29 자동 무기 없음 — 주문 키를 누른 채로
         var w = t.World;
         CombatKit.ClearWeapons(w);
         CombatKit.SetWeapon(w, 0, CombatKit.Orbit, 7);
@@ -228,6 +232,7 @@ public class WeaponTests
     public void Orbit_PerEnemyHitInterval()
     {
         var t = CombatKit.World();
+        t.HoldSpells();   // 2026-11-29 자동 무기 없음 — 주문 키를 누른 채로
         var w = t.World;
         CombatKit.ClearWeapons(w);
         CombatKit.SetWeapon(w, 0, CombatKit.Orbit, 8);              // 피해 20, 적별 0.5s
@@ -266,6 +271,7 @@ public class WeaponTests
         }, MaxLevel = 1, Base = new Dictionary<string, float> { ["speed"] = 500, ["lifetime"] = 3 } };
         var defs = CombatKit.Defs(extraWeapons: [arrow]);
         t = CombatKit.World(defs);
+        t.HoldSpells();   // 2026-11-29 자동 무기 없음 — 주문 키를 누른 채로
         w = t.World;
         CombatKit.ClearWeapons(w);
         CombatKit.SetWeapon(w, 0, "t_arrow", 1);
@@ -284,6 +290,7 @@ public class WeaponTests
             Levels = new Dictionary<string, float?[]> { ["damage"] = [8], ["count"] = [3], ["pierce"] = [2], ["cooldown"] = [5], ["spread"] = [30] },
             Base = new Dictionary<string, float> { ["speed"] = 520, ["lifetime"] = 0.9f } };
         var t = CombatKit.World(CombatKit.Defs(extraWeapons: [bow]));
+        t.HoldSpells();   // 2026-11-29 자동 무기 없음 — 주문 키를 누른 채로
         var w = t.World;
         CombatKit.ClearWeapons(w);
         CombatKit.SetWeapon(w, 0, "t_bow", 1);
@@ -303,6 +310,7 @@ public class WeaponTests
             Levels = new Dictionary<string, float?[]> { ["tick_damage"] = [5], ["radius"] = [60], ["duration"] = [3], ["count"] = [1], ["cooldown"] = [10], ["slow_pct"] = [0] },
             Base = new Dictionary<string, float> { ["hit_interval"] = 0.5f } };
         var t = CombatKit.World(CombatKit.Defs(extraWeapons: [pool]));
+        t.HoldSpells();   // 2026-11-29 자동 무기 없음 — 주문 키를 누른 채로
         var w = t.World;
         CombatKit.ClearWeapons(w);
         CombatKit.SetWeapon(w, 0, "t_pool", 1);

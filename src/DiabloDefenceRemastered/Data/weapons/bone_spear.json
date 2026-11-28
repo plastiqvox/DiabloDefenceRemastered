@@ -2,7 +2,7 @@
 // 라이트닝(서클 2 번개)보다 비싸고 세다. 그림 디아2 BoneSpear(16방향)·맞음 teethexplode. 아이콘 = 디아2 원작(DC6 — 원본 skills.txt 의 IconCel, 2026-11-18).
 {
   "weapons": [
-    { "id": "bone_spear", "circle": 3, "element": "magic", "name": "본 스피어", "icon": { "sprite": "d2icon_bone_spear" }, "cast_clip": "cast_magic", "active": true, "mana_cost": 22, "cast_time": 0.35,
+    { "id": "bone_spear", "circle": 3, "element": "magic", "name": "본 스피어", "icon": { "sprite": "d2icon_bone_spear" }, "cast_clip": "cast_magic", "mana_cost": 22, "cast_time": 0.35,
       "pattern": "fan", "targeting": { "type": "locked", "radius": 480 }, "projectile": "pj_bone_spear",
       "max_level": 8,
       "base": { "speed": 620, "range": 540, "knockback": 15 },

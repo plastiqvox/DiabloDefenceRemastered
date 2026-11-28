@@ -231,7 +231,7 @@ public sealed class ProgressionService(World world) : IProgression
             else picked.Insert(0, pool[at]);
         }
         // 2026-11-15: 레벨업이 능력치 카드라 무기는 마법서에서만 — 키 주문(액티브 줄)이 비었으면 새 키 주문 카드 하나를 보장(예전 레벨업 2·3 보장의 몫)
-        if (pending.Reward.Kind == RewardKind.WeaponCards && Build.ActiveCount(world.Hero) == 0 && !picked.Exists(IsNewActive))
+        if (pending.Reward.Kind == RewardKind.WeaponCards && Build.SkillCount(world.Hero) == 0 && !picked.Exists(IsNewActive))
         {
             var fresh = pool.FindAll(IsNewActive);
             if (fresh.Count > 0)
@@ -248,7 +248,7 @@ public sealed class ProgressionService(World world) : IProgression
         return new LevelUpOffer(S.Level, cards, S.RerollsLeft, pending.Source, pending.Reward, pending.Source != OfferSource.Upgrade || pool.Count > count);
     }
 
-    private bool IsNewActive(Candidate c) => c.Kind == CardKind.NewWeapon && world.Defs.Weapons.TryGet(c.Id, out var w) && w.Active;
+    private bool IsNewActive(Candidate c) => c.Kind == CardKind.NewWeapon && world.Defs.Weapons.TryGet(c.Id, out _);
 
     /// <summary>
     /// 보상 창 후보: 마법서 = 무기·패시브 카드(<c>cards</c> 가중 — 2026-11-15 패시브 더함), 매혹의 성소 = <c>pick_max_level</c> 이하 진화 아닌 가진 무기.
@@ -272,19 +272,11 @@ public sealed class ProgressionService(World world) : IProgression
             Build.WeaponCandidates(world, pool, 0f, MathF.Max(1f, cards.NewWeapon), cap);
             // 판 시작 주문은 공격 주문만 — 저주(패턴 curse, 피해 없음)를 첫 주문으로 고르면 싸울 수단이 없다(2026-11-28 부터 시작 무기 없음).
             // 2026-11-18 육성 개편 1단계: 시체가 있어야 터지는 주문(패턴 corpse_explosion — 포이즌 익스플로전)도 뺀다(방 시작에 시체가 없어 못 쏨)
-            // 2026-11-28 사용자 "기존 자동 스킬을 1티어로": 자동 스킬(매직 미사일·파이어볼트)도 후보 — 줄 거르기는 weapon_row(기본 all)
-            pool.RemoveAll(c => c.Kind != CardKind.NewWeapon || world.Defs.Weapons.Get(c.Id) is var w && (w.Pattern is "curse" or "corpse_explosion"
-                || cards.WeaponRow != WeaponRowFilter.All && w.Active != (cards.WeaponRow == WeaponRowFilter.Active)));
+            pool.RemoveAll(c => c.Kind != CardKind.NewWeapon || world.Defs.Weapons.Get(c.Id).Pattern is "curse" or "corpse_explosion");
             return pool;
         }
         Build.WeaponCandidates(world, pool, cards.OwnedWeapon, cards.NewWeapon, cap);
         Build.PassiveCandidates(world, pool, cards.OwnedPassive, cards.NewPassive);   // 2026-11-15: 패시브도 방 보상에서
-        // 2026-11-18 마법서 = 키 주문, 엘릭서 = 자동 스킬 + 패시브(weapon_row)
-        if (cards.WeaponRow != WeaponRowFilter.All)
-        {
-            var active = cards.WeaponRow == WeaponRowFilter.Active;
-            pool.RemoveAll(c => c.Kind is CardKind.NewWeapon or CardKind.WeaponUpgrade && world.Defs.Weapons.Get(c.Id).Active != active);
-        }
         pool.RemoveAll(c => c.Weight <= 0f);
         return pool;
     }

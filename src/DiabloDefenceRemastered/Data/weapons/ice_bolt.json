@@ -2,7 +2,7 @@
 // 그림 디아2 Icebolt(16방향 — 프로즌 오브 조각과 같은 그림)·맞음 fx_ice_hit, 소리 icebolt2, 아이콘 디아2(DC6).
 {
   "weapons": [
-    { "id": "ice_bolt", "circle": 1, "element": "cold", "name": "아이스 볼트", "icon": { "sprite": "d2icon_ice_bolt" }, "cast_clip": "cast_lightning", "active": true, "mana_cost": 7, "cast_time": 0.2,
+    { "id": "ice_bolt", "circle": 1, "element": "cold", "name": "아이스 볼트", "icon": { "sprite": "d2icon_ice_bolt" }, "cast_clip": "cast_lightning", "mana_cost": 7, "cast_time": 0.2,
       "pattern": "fan", "targeting": { "type": "locked", "radius": 480 }, "projectile": "pj_ice_bolt",
       "max_level": 8,
       "base": { "speed": 420, "range": 480, "knockback": 10 },

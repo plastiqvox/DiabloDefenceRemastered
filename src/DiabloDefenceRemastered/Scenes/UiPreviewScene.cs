@@ -11,7 +11,7 @@ namespace DiabloDefenceRemastered.Scenes;
 /// 화면 확인 씬(<c>--preview ui</c>, 단계 2 wp6 — 소유 WP6). 합성 상태로 HUD·상인 창·일시정지 장비 목록·결과 금화 줄을 쪽마다 1초(60 앱 틱)씩 차례로 그린다.
 /// 쪽 k(1부터)는 앱 시간 k 초에 캡처하면 늘 같은 그림이다(<c>--capture-at 1,2,…</c>). 상인 물건은 실제 데이터로 <c>ShopStock.Create</c>(상인 전용 흐름 — 고정 씨앗)가 정한다.
 /// <list type="number">
-/// <item>HUD — 구슬 100%, 물약 0/2, 장비 줄 빈 것, 지갑 0, 순간이동 2/2(가득). 견본 빌드(키 주문·자동 무기·발동 패시브 넷 — 정복자 10중첩·주문 칼날 준비·감전 쿨·수호자 보호막), 자동 칸 스킬 설명.</item>
+/// <item>HUD — 구슬 100%, 물약 0/2, 장비 줄 빈 것, 지갑 0, 순간이동 2/2(가득). 견본 빌드(키 주문 둘·발동 패시브 넷 — 정복자 10중첩·주문 칼날 준비·감전 쿨·수호자 보호막), 둘째 칸 스킬 설명.</item>
 /// <item>HUD — 구슬 40%, 물약 2/2(가득), 장비 줄 찬 것(보통·마법), 지갑 1,240 번쩍, 순간이동 1/2(둘째 칸 반쯤 참). 같은 견본 빌드, 액티브 줄 첫 칸 스킬 설명.</item>
 /// <item>HUD — 구슬 40% 마시는 중(차오름 띠 → 80%), 물약 3/5, 물약 칸 번쩍, 순간이동 0/3(숙련 Lv2 — 첫 칸 30%)·시전 중(쓰는 칸 맥동). 순간이동 칸 스킬 설명.</item>
 /// <item>구울 넝마주이(액트 1 — 2026-11-28 던전 상인 하나로) — 카드 넷(장비 셋 + 물약 채우기), 산 것 하나·금화 모자란 카드.</item>
@@ -200,7 +200,7 @@ public sealed class UiPreviewScene(AppServices app) : IScene
     }
 
     /// <summary>
-    /// 스킬 설명·발동 표시 견본 빌드(2026-11-18): 키 주문 1·자동 무기 1·발동 패시브 넷(정복자 10중첩 유지 중·주문 칼날 준비·감전 쿨 2.5초·수호자 보호막 켜짐 + 쿨 40초).
+    /// 스킬 설명·발동 표시 견본 빌드(2026-11-18): 키 주문 2(2026-11-29 자동 무기를 없애 파이어볼트도 키 주문)·발동 패시브 넷(정복자 10중첩 유지 중·주문 칼날 준비·감전 쿨 2.5초·수호자 보호막 켜짐 + 쿨 40초).
     /// 데이터에 없는 ID 는 건너뛴다.
     /// </summary>
     private void SampleBuild(Hero hero)
@@ -209,7 +209,7 @@ public sealed class UiPreviewScene(AppServices app) : IScene
         hero.WeaponSlotsOpen = 2;
         hero.PassiveSlotsOpen = 4;
         if (defs.Weapons.TryGet("blizzard", out var spell)) hero.Weapons[0] = new WeaponSlot { Def = spell, Level = 2 };
-        if (defs.Weapons.TryGet("firebolt", out var auto)) hero.Weapons[1] = new WeaponSlot { Def = auto, Level = 3 };
+        if (defs.Weapons.TryGet("firebolt", out var bolt)) hero.Weapons[1] = new WeaponSlot { Def = bolt, Level = 3 };
         var k = 0;
         foreach (var (id, level) in (ReadOnlySpan<(string, int)>)[("conqueror", 3), ("spellblade", 2), ("electrocute", 1), ("guardian_rune", 2)])
             if (defs.Passives.TryGet(id, out var pd)) hero.Passives[k++] = new PassiveSlot { Def = pd, Level = level };
@@ -309,11 +309,11 @@ public sealed class UiPreviewScene(AppServices app) : IScene
         }
         if (_flow.Canvas is not { } c || _world is not { } w) return;
         c.Begin(rc);
-        // 스킬 설명 견본(2026-11-18): 1쪽 스킬 줄 자동 무기 칸, 2쪽 스킬 줄 첫 칸, 3쪽 순간이동 칸에 마우스를 둔 것처럼
+        // 스킬 설명 견본(2026-11-18): 1쪽 스킬 줄 둘째 칸, 2쪽 스킬 줄 첫 칸, 3쪽 순간이동 칸에 마우스를 둔 것처럼
         var hero = w.Hero;
         _hud.Mouse = _page switch
         {
-            0 => Hud.ActiveBox(1, Math.Clamp(hero.WeaponSlotsOpen, 1, WeaponSlots.ActiveSlots)).Center,   // 견본 빌드의 자동 무기 = 둘째 칸(W 자리 — 2026-11-25 자동 칸이 스킬 줄로)
+            0 => Hud.ActiveBox(1, Math.Clamp(hero.WeaponSlotsOpen, 1, WeaponSlots.ActiveSlots)).Center,   // 견본 빌드의 파이어볼트 = 둘째 칸(W 자리)
             1 => Hud.ActiveBox(0, Math.Clamp(hero.WeaponSlotsOpen, 1, WeaponSlots.ActiveSlots)).Center,
             2 => Hud.TeleportReserve.Center,
             _ => null,

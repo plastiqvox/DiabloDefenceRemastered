@@ -10,7 +10,7 @@ public sealed record LevelUpCard(CardKind Kind, string Id, string Name, IconDef?
 
 /// <summary>
 /// 교체로 버릴 칸(2026-11-15 사용자 결정 "꽉 차면 교체"): <paramref name="Passive"/> 면 패시브 그릇 <paramref name="Slot"/>, 아니면 무기 그릇 <paramref name="Slot"/>
-/// (액티브 줄 = 키 주문, 패시브 줄 = 자동 무기 + 패시브).
+/// (스킬 줄 = 키 주문, 패시브 줄 = 패시브).
 /// </summary>
 public readonly record struct ReplaceTarget(bool Passive, int Slot);
 

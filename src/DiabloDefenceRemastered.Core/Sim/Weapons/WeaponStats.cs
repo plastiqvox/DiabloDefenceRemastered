@@ -52,9 +52,9 @@ public readonly record struct WeaponStats
 
     /// <summary>
     /// 칸 하나의 수치. 진화 무기는 <see cref="WeaponDef.BaseWeapon"/> 의 최고 레벨 값 위에 <see cref="WeaponDef.Override"/> 를 얹는다(6.8).
-    /// <paramref name="surgePct"/> = 마력 폭주 쿨 감소(0 = 없음). <paramref name="damageMul"/> = 피해 배율(자동 스킬 — <see cref="AutoMul"/>).
+    /// <paramref name="surgePct"/> = 마력 폭주 쿨 감소(0 = 없음).
     /// </summary>
-    public static WeaponStats Resolve(WeaponDef def, int level, StatBlock stats, IFirePattern pattern, float surgePct = 0f, float damageMul = 1f)
+    public static WeaponStats Resolve(WeaponDef def, int level, StatBlock stats, IFirePattern pattern, float surgePct = 0f)
     {
         var table = def;
         var lv = level;
@@ -83,7 +83,7 @@ public readonly record struct WeaponStats
 
         return new WeaponStats
         {
-            Damage = (src.Has("tick_damage") ? src.Get("tick_damage", 0f) : src.Get("damage", 0f)) * damageMul,
+            Damage = (src.Has("tick_damage") ? src.Get("tick_damage", 0f) : src.Get("damage", 0f)),
             Cooldown = float.IsNaN(cd) ? float.NaN : DamageMath.FinalCooldown(cd, stats[StatKey.CooldownPct], surgePct),
             Count = Math.Max(0, count),
             Pierce = Math.Max(1, (int)MathF.Round(src.Get("pierce", 1f))),
@@ -108,10 +108,6 @@ public readonly record struct WeaponStats
             CritChance = stats[StatKey.CritChance],
         };
     }
-
-    /// <summary>자동 스킬 피해 배율(2026-11-21 A — <c>rules.hero.auto_skill</c>). 키 주문·규칙 없음 = 1.</summary>
-    public static float AutoMul(World w, WeaponDef def, int level) =>
-        def.Active || w.Defs.Rules.Hero?.AutoSkill is not { } auto ? 1f : auto.Mul(level);
 
     private static bool Contains(IReadOnlyList<string> keys, string key)
     {

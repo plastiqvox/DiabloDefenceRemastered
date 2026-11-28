@@ -3,7 +3,7 @@
 // 2026-11-25 사용자 "시폭 계열 화력이 너무 좋다 — 사거리 너프, 시전 시간 늘리기": 시전 0.35 → 0.6초, 시전 거리 cast_range 260(잡은 대상이 멀면 그쪽 260 자리), 시체 찾기 160 → 100
 {
   "weapons": [
-    { "id": "corpse_explosion", "circle": 3, "element": "fire", "name": "코프스 익스플로전", "icon": { "sprite": "d2icon_corpse_explosion" }, "cast_clip": "cast_magic", "active": true, "mana_cost": 20, "cast_time": 0.6,
+    { "id": "corpse_explosion", "circle": 3, "element": "fire", "name": "코프스 익스플로전", "icon": { "sprite": "d2icon_corpse_explosion" }, "cast_clip": "cast_magic", "mana_cost": 20, "cast_time": 0.6,
       "pattern": "corpse_explosion", "targeting": { "type": "locked", "radius": 480 }, "effect": "fx_corpse_explode",
       "max_level": 8,
       "base": { "corpse_pct": 0.6, "corpse_range": 100, "cast_range": 260, "knockback": 40 },

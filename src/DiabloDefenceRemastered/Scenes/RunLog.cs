@@ -7,26 +7,23 @@ namespace DiabloDefenceRemastered.Scenes;
 /// <c>ROOM</c> 줄에 <c>RoomRecord</c> 밖에서 더하는 값(단계 2 wp6): 들어올 때 최대 체력(<c>hp_in</c> 비율), 그 방 처치·얻은 금화.
 /// 보스 묶음 B: 그 방 순간이동 수(<c>RunStats.Blinks</c> 차이)·받은 피해(<c>RunStats.DamageTaken</c> 차이 — 열린 질문 56·58 의 보스 방 자료).
 /// 2026-11-18 육성 개편 1단계: 그 방에서 닫은 선택 창 수(<c>IProgression.WindowsClosed</c>)·방을 나갈 때 스킬 레벨 합·최고 스킬 레벨(무기·패시브 칸, 특성 빼고 — <see cref="SkillLevels"/>).
-/// 2026-11-21 조작 정체성 A("키 주문 액션이 주, 자동은 보조"): 그 방에서 키 주문·자동 스킬이 넣은 피해(<c>RunStats.DamageByWeapon</c> 칸별 차이를 나갈 때 칸의 주문 종류로 나눔 — <see cref="SplitDamage"/>).
+/// 2026-11-21 조작 정체성 A: 그 방에서 키 주문이 넣은 피해(<c>RunStats.DamageByWeapon</c> 칸별 차이 — <see cref="KeyDamage"/>). 2026-11-29 자동 스킬을 없애며 자동 피해(<c>dmg_auto</c>)는 뺐다.
 /// </summary>
 public readonly record struct RoomLogExtra(float MaxHpIn, int Kills, int Gold, int Blinks = 0, float Damage = 0f, int Windows = 0, int SkillSum = 0, int SkillMax = 0,
-                                           float DamageKey = 0f, float DamageAuto = 0f, float ManaShort = -1f, int Casts = 0)
+                                           float DamageKey = 0f, float ManaShort = -1f, int Casts = 0)
 {
     /// <summary>
-    /// 칸별 누적 피해 <paramref name="now"/> − <paramref name="before"/> 를 키 주문(<c>Active</c>)·자동 스킬로 나눈다. 칸의 종류는 나갈 때 그 칸 주문으로 본다
-    /// (방 안에서 칸을 바꾸면 그 칸 피해가 새 주문 쪽으로 세어진다 — 드묾). 발동 피해(감전·혜성·가시 — 칸 없음)는 셈에 없다.
+    /// 칸별 누적 피해 <paramref name="now"/> − <paramref name="before"/> 의 합(나갈 때 주문이 든 칸만). 발동 피해(감전·혜성·가시 — 칸 없음)는 셈에 없다.
     /// </summary>
-    public static (float Key, float Auto) SplitDamage(Hero hero, float[] now, float[] before)
+    public static float KeyDamage(Hero hero, float[] now, float[] before)
     {
-        float key = 0f, auto = 0f;
+        var key = 0f;
         for (var i = 0; i < Math.Min(now.Length, before.Length) && i < WeaponSlots.SlotCount; i++)
         {
             var d = now[i] - before[i];
-            if (d <= 0f || hero.Weapons[i].Def is not { } def) continue;
-            if (def.Active) key += d;
-            else auto += d;
+            if (d > 0f && hero.Weapons[i].Def is not null) key += d;
         }
-        return (key, auto);
+        return key;
     }
 
     /// <summary>주인공 칸의 스킬 레벨 합·최고(무기 그릇 + 패시브 그릇 — 특성은 칸 밖이라 빠짐).</summary>
@@ -67,7 +64,7 @@ public static class RunLog
     /// + 단계 2 wp6(기획 15절 v0.9·v0.9.1): <c>hp_in=&lt;0..1|-&gt; kills=&lt;n&gt; gold=&lt;n&gt; gold_spent=&lt;n&gt; shop=&lt;상인 ID|-&gt; potions=&lt;n&gt; drunk=&lt;n&gt;</c>
     /// + 보스 묶음 B: <c>blinks=&lt;n&gt; damage=&lt;받은 피해&gt;</c>(<paramref name="extra"/>)
     /// + 2026-11-18 육성 개편 1단계: <c>windows=&lt;그 방에서 닫은 선택 창 수&gt; skill_sum=&lt;스킬 레벨 합&gt; skill_max=&lt;최고 스킬 레벨&gt;</c>(나갈 때 — <paramref name="extra"/>)
-    /// + 2026-11-21 조작 정체성 A: <c>dmg_key=&lt;키 주문 피해&gt; dmg_auto=&lt;자동 스킬 피해&gt; mana_short=&lt;쿨이 끝난 키 주문 칸 틱 중 마나 부족 비율|-&gt; casts=&lt;키 주문 시전 수&gt;</c>(그 방).
+    /// + 2026-11-21 조작 정체성 A: <c>dmg_key=&lt;키 주문 피해&gt; mana_short=&lt;쿨이 끝난 키 주문 칸 틱 중 마나 부족 비율|-&gt; casts=&lt;키 주문 시전 수&gt;</c>(그 방).
     /// <c>hp_in</c> = <c>RoomRecord.HpIn</c> ÷ 들어올 때 최대 체력(<paramref name="extra"/> — 모르면 <c>-</c>), <c>kills</c>·<c>gold</c> = 그 방 동안 <c>RunStats.Kills</c>·<c>Gold</c>(얻은 금화)의 차이
     /// (<c>RoomRecord</c> 에 없는 두 값 — <c>PlayScene</c> 이 방마다 센다, 13장 WP6 단계 2 기록의 WP1h 요청), 나머지는 <c>RoomRecord</c> 그대로.
     /// </summary>
@@ -78,7 +75,7 @@ public static class RunLog
             $"boss_s={(r.BossClockTicks >= 0 ? Seconds(r.BossClockTicks) : "-")} picks_left={(r.PicksLeft >= 0 ? r.PicksLeft.ToString(Inv) : "-")} level={r.Level} " +
             $"hp_in={(r.HpIn >= 0f && extra.MaxHpIn > 0f ? Math.Clamp(r.HpIn / extra.MaxHpIn, 0f, 1f).ToString("0.##", Inv) : "-")} kills={extra.Kills} gold={extra.Gold} " +
             $"gold_spent={r.GoldSpent} shop={r.Shop ?? "-"} potions={r.Potions} drunk={r.Drunk} blinks={extra.Blinks} damage={extra.Damage:0.#} " +
-            $"windows={extra.Windows} skill_sum={extra.SkillSum} skill_max={extra.SkillMax} dmg_key={extra.DamageKey:0} dmg_auto={extra.DamageAuto:0} " +
+            $"windows={extra.Windows} skill_sum={extra.SkillSum} skill_max={extra.SkillMax} dmg_key={extra.DamageKey:0} " +
             $"mana_short={(extra.ManaShort >= 0f ? extra.ManaShort.ToString("0.##", Inv) : "-")} casts={extra.Casts}");
 
     /// <summary>

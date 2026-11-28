@@ -10,11 +10,8 @@ namespace DiabloDefenceRemastered.Core.Defs;
 /// </summary>
 public sealed record WeaponDef : IDef
 {
-    /// <summary>
-    /// 키로 쓰는 주문(2026-11-15 사용자 결정 "파이어볼은 키입력으로 사용하게", "강한 주문만 키·마나"): 쿨이 차도 저절로 쏘지 않고
-    /// 주문 칸 키(무기 칸 순서의 N 번째 active, 1~4)를 누르면 <see cref="ManaCost"/> 를 내고 잡은 대상(조준 <c>locked</c>)에게 쏜다.
-    /// </summary>
-    public bool Active { get; init; }
+    // 무기 = 키 주문(2026-11-29 사용자 "자동스킬 없애고" — 예전 active 구분과 저절로 쏘는 자동 무기를 없앰): 쿨이 차도 저절로 쏘지 않고
+    // 주문 칸 키(무기 칸 순서의 N 번째, Q W E R)를 누르면 ManaCost 를 내고 쏜다.
     /// <summary>키로 쓸 때 드는 마나.</summary>
     public float ManaCost { get; init; }
     /// <summary>

@@ -2,7 +2,7 @@
 // 머리 위 그림 디아2 overlays(CurseLowerResistEffect), 아이콘 = 디아2 원작(DC6, 2026-11-18 — 예전엔 원작 spelicon 의 안 쓰던 칸).
 {
   "weapons": [
-    { "id": "lower_resist", "circle": 3, "element": "magic", "name": "로워 레지스트", "icon": { "sprite": "d2icon_lower_resist" }, "cast_clip": "cast_magic", "active": true, "mana_cost": 22, "cast_time": 0.35,
+    { "id": "lower_resist", "circle": 3, "element": "magic", "name": "로워 레지스트", "icon": { "sprite": "d2icon_lower_resist" }, "cast_clip": "cast_magic", "mana_cost": 22, "cast_time": 0.35,
       "pattern": "curse", "targeting": { "type": "locked", "radius": 480 }, "effect": "fx_curse_lowerres",
       "max_level": 8,
       "base": { "resist_down": 0.3 },

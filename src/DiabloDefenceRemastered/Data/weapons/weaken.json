@@ -1,8 +1,8 @@
-// 위큰 — 키 주문 저주, 서클 1(2026-11-18 네크로맨서). 잡은 대상 자리 반경 안 적 모두에게 duration 초(패턴 curse — 한 번에 하나, 새 저주가 덮음). 적이 주는 피해 −30%(보스 절반).
+// 위큰 — 키 주문 저주, 서클 2(2026-11-18 네크로맨서 — 2026-11-29 서클 1 에서 옮김, 저주 앰플리파이 데미지와 같은 서클). 잡은 대상 자리 반경 안 적 모두에게 duration 초(패턴 curse — 한 번에 하나, 새 저주가 덮음). 적이 주는 피해 −30%(보스 절반).
 // 머리 위 그림 디아2 overlays(CurseWeakenEffect), 아이콘 = 디아2 원작(DC6, 2026-11-18 — 예전엔 원작 spelicon 의 안 쓰던 칸).
 {
   "weapons": [
-    { "id": "weaken", "circle": 1, "element": "magic", "name": "위큰", "icon": { "sprite": "d2icon_weaken" }, "cast_clip": "cast_magic", "active": true, "mana_cost": 8, "cast_time": 0.3,
+    { "id": "weaken", "circle": 2, "element": "magic", "name": "위큰", "icon": { "sprite": "d2icon_weaken" }, "cast_clip": "cast_magic", "mana_cost": 8, "cast_time": 0.3,
       "pattern": "curse", "targeting": { "type": "locked", "radius": 480 }, "effect": "fx_curse_weaken",
       "max_level": 8,
       "base": { "weaken_pct": 0.3 },

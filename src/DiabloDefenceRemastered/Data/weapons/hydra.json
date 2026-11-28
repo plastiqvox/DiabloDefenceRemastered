@@ -3,7 +3,7 @@
 // 2026-11-18 사용자 "여러 마리 못 소환하나": 디아2처럼 한 번에 머리 셋(base.heads 3 — 조준 자리 둘레 40px), 머리마다 따로 노림. 머리 하나 피해는 예전의 0.45배(합 약 1.35배)
 {
   "weapons": [
-    { "id": "hydra", "circle": 4, "element": "fire", "name": "하이드라", "icon": { "sprite": "d2icon_hydra" }, "cast_clip": "cast_fire", "active": true, "mana_cost": 35, "cast_time": 0.6,
+    { "id": "hydra", "circle": 4, "element": "fire", "name": "하이드라", "icon": { "sprite": "d2icon_hydra" }, "cast_clip": "cast_fire", "mana_cost": 35, "cast_time": 0.6,
       "pattern": "turret", "targeting": { "type": "locked", "radius": 480 }, "projectile": "pj_hydra_bolt", "effect": "fx_hydra",
       "max_level": 8,
       "base": { "speed": 460, "range": 400, "place": 80, "knockback": 15, "burst_interval": 0.5, "heads": 3 },

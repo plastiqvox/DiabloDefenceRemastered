@@ -4,16 +4,17 @@
 // 원작 그림을 못 가져온 실행은 그리기가 방 안 물체의 draw(exe PNG)로 되돌아간다(6.3). 상인 문은 icon 없이 상인 그림 첫 프레임(7.11).
 {
   "rewards": [
-    // 2026-11-18 사용자 결정 "마법서에는 액티브 스펠, 패시브는 특정 색깔 물약"(자동 스킬은 물약 쪽, 병 = 초록): 마법서 = 키 주문 카드만(새 주문·가진 주문 강화), 엘릭서 = 자동 스킬·패시브.
+    // 2026-11-18 사용자 결정 "마법서에는 액티브 스펠, 패시브는 특정 색깔 물약"(병 = 초록): 마법서 = 키 주문 카드만(새 주문·가진 주문 강화), 엘릭서 = 패시브.
+    // 2026-11-29 자동 스킬을 없애며 엘릭서의 자동 스킬 카드(무기 가중 60)와 줄 거르기(weapon_row)를 뺐다.
     // 문 앞에서 "주문을 늘릴까, 패시브를 늘릴까"를 고르게 — 디아블로 1 엘릭서(마시면 영구히 오르는 병)를 본뜸
     { "id": "reward_tome", "name": "마법서", "desc": "키 주문 카드 3장 중 1장", "kind": "weapon_cards", "object": "obj_tome", "icon": { "sprite": "obj_book1", "frame": 2 },
-      "cards": { "owned_weapon": 100, "new_weapon": 100, "weapon_row": "active" }, "skip": { "heal": 10 } },
-    { "id": "reward_elixir", "name": "엘릭서", "desc": "패시브·자동 스킬 카드 3장 중 1장", "kind": "weapon_cards", "object": "obj_elixir", "icon": { "sprite": "item_fbttleby", "frame": 16, "tint": [120, 255, 140] },
-      "cards": { "owned_weapon": 60, "new_weapon": 60, "owned_passive": 100, "new_passive": 100, "weapon_row": "auto" }, "skip": { "heal": 10 } },
-    // 2026-11-18 사용자 결정 "시작하자마자 액티브 스펠 하나 고르고 시작": 판 첫 방 첫 틱에 뜨는 창(rules.rooms.start_reward) — 새 주문 카드만(2026-11-28 부터 서클 1 만 — max_circle, 자동 스킬 매직 미사일·파이어볼트도 후보 — weapon_row 없음 = all).
+      "cards": { "owned_weapon": 100, "new_weapon": 100 }, "skip": { "heal": 10 } },
+    { "id": "reward_elixir", "name": "엘릭서", "desc": "패시브 카드 3장 중 1장", "kind": "weapon_cards", "object": "obj_elixir", "icon": { "sprite": "item_fbttleby", "frame": 16, "tint": [120, 255, 140] },
+      "cards": { "owned_passive": 100, "new_passive": 100 }, "skip": { "heal": 10 } },
+    // 2026-11-18 사용자 결정 "시작하자마자 액티브 스펠 하나 고르고 시작": 판 첫 방 첫 틱에 뜨는 창(rules.rooms.start_reward) — 새 주문 카드만(2026-11-28 부터 서클 1 만 — max_circle. 2026-11-29 서클 1 = 파이어볼트·매직 미사일·아이스 볼트).
     // 문 보상 가중표에는 없다(방 안 물체로 나오지 않음 — object 는 형식상 마법서 것). 육성 개편 1단계: 이름 "첫 주문" → "시작 마법서", 시체가 필요한 주문(포이즌 익스플로전)은 코드가 뺌
     { "id": "reward_start_spell", "name": "시작 마법서", "desc": "주문 하나를 고르고 시작", "kind": "weapon_cards", "object": "obj_tome", "icon": { "sprite": "obj_book1", "frame": 2 },
-      "cards": { "new_weapon": 100, "active_only": true, "max_circle": 1 }, "skip": { "allowed": false } },   // 2026-11-28 서클 1 만(max_circle — 차지드 볼트를 서클 2 로 올리며)·건너뛰기 막음 — 자동 스킬 없이 시작해 건너뛰면 공격 수단이 없다
+      "cards": { "new_weapon": 100, "active_only": true, "max_circle": 1 }, "skip": { "allowed": false } },   // 2026-11-28 서클 1 만(max_circle — 차지드 볼트를 서클 2 로 올리며)·건너뛰기 막음 — 주문 없이 시작해 건너뛰면 공격 수단이 없다
     // v0.9.1 V8: 상자에 닿으면 열리고 책(pk_book)이 떨어짐 → 책에 닿으면 꾸러미(무기 +1·물약 1·금화). 물약 1 = 기획 11.4 v0.9.1
     // 2026-11-17 사용자 결정: +1레벨 대상에 패시브도(가진 무기·패시브 중 균등). weapon_levels 이름은 그대로
     // 2026-11-18 육성 개편 1단계(사용자 결정 S2 A): 책은 그대로 떨어지고, 닿으면 무작위 +1 대신 강화 창(rules.rooms.upgrade_reward) weapon_levels 번 — 가진 주문·패시브 중 고름

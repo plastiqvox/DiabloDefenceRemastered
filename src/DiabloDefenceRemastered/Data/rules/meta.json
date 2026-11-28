@@ -70,7 +70,7 @@
           "costs": [60], "unlocks": ["nova"], "icon": { "sprite": "icon_nova" } },
         { "id": "meta_unlock_fire_wall", "name": "파이어 월 해금", "desc": "보상 후보에 '파이어 월'(키 주문)이 나옴", "npc": "cain", "category": "unlock",
           "costs": [60], "unlocks": ["fire_wall"], "icon": { "sprite": "icon_fire_wall" } },
-        { "id": "meta_unlock_guardian", "name": "가디언 해금", "desc": "보상 후보에 '가디언'(자동)이 나옴", "npc": "cain", "category": "unlock",
+        { "id": "meta_unlock_guardian", "name": "가디언 해금", "desc": "보상 후보에 '가디언'(키 주문)이 나옴", "npc": "cain", "category": "unlock",
           "costs": [50], "unlocks": ["guardian"], "icon": { "sprite": "icon_guardian" } },
         { "id": "meta_unlock_mana_shield", "name": "마나 실드 해금", "desc": "보상 후보에 '마나 실드'(패시브)가 나옴", "npc": "cain", "category": "unlock",
           "costs": [40], "unlocks": ["mana_shield"], "icon": { "sprite": "icon_mana_shield" } },

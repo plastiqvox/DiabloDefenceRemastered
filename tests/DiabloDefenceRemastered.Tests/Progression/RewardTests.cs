@@ -323,17 +323,18 @@ public class RewardTests
     }
 
     [Fact]
-    public void FiveOpenSlots_FiveWeapons_FifthSlotDamageCounted()
+    public void FifthBowlSlot_DamageCounted()
     {
         var a = CombatKit.Extra("t_w4");
-        var b = CombatKit.Extra("t_w5");
-        var t = CombatKit.World(CombatKit.Defs(extraWeapons: [a, b]));
+        var t = CombatKit.World(CombatKit.Defs(extraWeapons: [a]));
         var w = t.World;
-        // 시험 무기는 자동 무기 — 2026-11-18 자동 칸 1(--weapons 로는 하나만)이라 그릇에 직접 넣어 다섯째 그릇의 피해 집계만 본다
-        string[] ids = [CombatKit.Mm, CombatKit.Fb, CombatKit.Orbit, "t_w4", "t_w5"];
-        for (var i = 0; i < ids.Length; i++) CombatKit.SetWeapon(w, i, ids[i], 1);
-        for (var i = 0; i < 5; i++) Assert.False(w.Hero.Weapons[i].IsEmpty);
-        Assert.True(w.Hero.Weapons[5].IsEmpty);
+        // 다섯째 그릇(칸 4)의 피해 집계: 그릇 자리는 섞여 있어 키 넷이 칸 1~4 에 들 수 있다(2026-11-29 자동 무기를 없애 모두 키 주문 — 칸 0 을 비워 칸 4 = R)
+        CombatKit.ClearWeapons(w);
+        string[] ids = [CombatKit.Mm, CombatKit.Fb, CombatKit.Orbit, "t_w4"];
+        for (var i = 0; i < ids.Length; i++) CombatKit.SetWeapon(w, i + 1, ids[i], 1);
+        Assert.True(w.Hero.Weapons[0].IsEmpty);
+        Assert.Equal(3, Core.Sim.Weapons.WeaponsSystem.SpellIndex(w.Hero, 4));
+        t.HoldSpells();
         var e = t.AddEnemy(t.Hero.Pos + new Vector2(150, 0), CombatKit.Skeleton);
         e.Hp = e.MaxHp = 10000f;
         t.Step(120);
@@ -349,7 +350,8 @@ public class RewardTests
     {
         var t = CombatKit.World();
         var w = t.World;
-        // 시작 무기(자동) 하나로 자동 칸(2026-11-18 — 1칸)이 꽉 참
+        // 시작 무기 하나로 스킬 줄(이 시험에선 1칸)이 꽉 참
+        w.Hero.WeaponSlotsOpen = 1;
         var p = (ProgressionService)w.Progression!;
         p.AddXp(5);
         var offer = p.Offer();

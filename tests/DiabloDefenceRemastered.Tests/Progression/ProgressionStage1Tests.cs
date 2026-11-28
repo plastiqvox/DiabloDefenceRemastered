@@ -183,20 +183,25 @@ public class ProgressionStage1Tests
     [Fact]
     public void StartSpell_ExcludesCorpseAndCurse()
     {
-        var bolt = CombatKit.Extra("t_bolt") with { Active = true };
-        var corpse = CombatKit.Extra("t_poison_explosion") with { Active = true, Pattern = "corpse_explosion" };
-        var curse = CombatKit.Extra("t_weaken") with { Active = true, Pattern = "curse" };
+        var bolt = CombatKit.Extra("t_bolt");
+        var corpse = CombatKit.Extra("t_poison_explosion") with { Pattern = "corpse_explosion" };
+        var curse = CombatKit.Extra("t_weaken") with { Pattern = "curse" };
         var defs = CombatKit.Defs(extraWeapons: [bolt, corpse, curse]);
         var start = new RewardDef
         {
             Id = "t_start", Name = "시작 마법서", Kind = RewardKind.WeaponCards, Object = defs.Rewards.Get(TestDefs.RewardTomeId).Object,
-            Cards = new RewardCardsDef { NewWeapon = 100, ActiveOnly = true, WeaponRow = WeaponRowFilter.Active },
+            Cards = new RewardCardsDef { NewWeapon = 100, ActiveOnly = true },
         };
         for (ulong seed = 1; seed <= 8; seed++)
         {
             var (t, p) = World(defs, seed);
             p.CollectReward(start);
-            Assert.Equal(["t_bolt"], p.RewardOffer().Cards.Select(c => c.Id));
+            // 2026-11-29 자동 무기를 없애 키트의 다른 주문(비전 구체 등)도 후보 — 이 시험이 보는 건 저주·시체 주문이 빠짐
+            var ids = p.RewardPool(start).Select(c => c.Id).ToList();
+            Assert.Contains("t_bolt", ids);
+            Assert.DoesNotContain("t_poison_explosion", ids);
+            Assert.DoesNotContain("t_weaken", ids);
+            Assert.All(p.RewardOffer().Cards, c => Assert.Contains(c.Id, ids));
             Assert.Null(p.PreviewCard(start, new RoomPlan(1, 1, TestDefs.Room(RoomKind.Normal, 60f, 120f, 2), t.World.Defs.Maps.All.First(), "gate_sw", [], [], 1)));
         }
     }
@@ -205,32 +210,32 @@ public class ProgressionStage1Tests
     [Fact]
     public void StartSpell_MaxCircle_CapsBelowRoomCap()
     {
-        var c1 = CombatKit.Extra("t_c1") with { Active = true, Circle = 1 };
-        var c2 = CombatKit.Extra("t_c2") with { Active = true, Circle = 2 };
+        var c1 = CombatKit.Extra("t_c1") with { Circle = 1 };
+        var c2 = CombatKit.Extra("t_c2") with { Circle = 2 };
         var defs = CombatKit.Defs(extraWeapons: [c1, c2]);
         RewardDef Start(int? max) => new()
         {
             Id = "t_start", Name = "시작 마법서", Kind = RewardKind.WeaponCards, Object = defs.Rewards.Get(TestDefs.RewardTomeId).Object,
-            Cards = new RewardCardsDef { NewWeapon = 100, ActiveOnly = true, MaxCircle = max, WeaponRow = WeaponRowFilter.Active },
+            Cards = new RewardCardsDef { NewWeapon = 100, ActiveOnly = true, MaxCircle = max },
         };
         var (_, p) = World(defs);
-        p.CollectReward(Start(null));
-        Assert.Equal(["t_c1", "t_c2"], p.RewardOffer().Cards.Select(c => c.Id).Order());
-        p.ChooseReward(0);
-        (_, p) = World(defs);
-        p.CollectReward(Start(1));
-        Assert.Equal(["t_c1"], p.RewardOffer().Cards.Select(c => c.Id));
+        var all = p.RewardPool(Start(null)).Select(c => c.Id).ToList();
+        Assert.Contains("t_c1", all);
+        Assert.Contains("t_c2", all);
+        var capped = p.RewardPool(Start(1)).Select(c => c.Id).ToList();
+        Assert.Contains("t_c1", capped);
+        Assert.DoesNotContain("t_c2", capped);
     }
 
-    /// <summary>2026-11-28 사용자 "기존 자동 스킬을 1티어로": 줄 거르기 없는(<c>weapon_row</c> all) 시작 마법서는 서클 안 자동 스킬도 후보 — 저주·시체 주문은 여전히 뺀다.</summary>
+    /// <summary>시작 마법서는 서클 안 공격 주문 모두가 후보(2026-11-29 자동 스킬을 없애 줄 거르기도 없음) — 저주·시체 주문은 뺀다.</summary>
     [Fact]
-    public void StartSpell_RowAll_IncludesAutoWeapons_StillExcludesCurse()
+    public void StartSpell_AllCircleSpells_StillExcludesCurse()
     {
-        var c1 = CombatKit.Extra("t_c1") with { Active = true, Circle = 1 };
-        var auto1 = CombatKit.Extra("t_auto1") with { Circle = 1 };
-        var auto2 = CombatKit.Extra("t_auto2") with { Circle = 2 };
-        var curse = CombatKit.Extra("t_weaken") with { Active = true, Pattern = "curse", Circle = 1 };
-        var defs = CombatKit.Defs(extraWeapons: [c1, auto1, auto2, curse]);
+        var c1 = CombatKit.Extra("t_c1") with { Circle = 1 };
+        var c1b = CombatKit.Extra("t_c1b") with { Circle = 1 };
+        var c2 = CombatKit.Extra("t_c2") with { Circle = 2 };
+        var curse = CombatKit.Extra("t_weaken") with { Pattern = "curse", Circle = 1 };
+        var defs = CombatKit.Defs(extraWeapons: [c1, c1b, c2, curse]);
         var start = new RewardDef
         {
             Id = "t_start", Name = "시작 마법서", Kind = RewardKind.WeaponCards, Object = defs.Rewards.Get(TestDefs.RewardTomeId).Object,
@@ -240,8 +245,8 @@ public class ProgressionStage1Tests
         CombatKit.ClearWeapons(t.World);
         var ids = p.RewardPool(start).Select(c => c.Id).ToList();
         Assert.Contains("t_c1", ids);
-        Assert.Contains("t_auto1", ids);
-        Assert.DoesNotContain("t_auto2", ids);                                          // 서클 2
+        Assert.Contains("t_c1b", ids);
+        Assert.DoesNotContain("t_c2", ids);                                             // 서클 2
         Assert.DoesNotContain("t_weaken", ids);
         Assert.All(p.RewardPool(start), c => Assert.Equal(CardKind.NewWeapon, c.Kind));
     }

@@ -88,6 +88,7 @@ public class FairnessTests
         t.Step(10);
         Assert.False(w.Visibility.IsClearlyVisible(far.Pos, far.BodyTop));
         CombatKit.SetWeapon(w, 0, CombatKit.Mm, 1);
+        t.HoldSpells();   // 2026-11-29 자동 무기 없음 — 주문 키를 누른 채로
         t.Step(120);
         Assert.True(far.Hp < 1000f);
     }

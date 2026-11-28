@@ -18,20 +18,18 @@ public static class SkillInfo
 {
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
-    /// <summary>무기 그릇 <paramref name="slot"/>(키 주문·자동 무기). 빈 칸이면 null.</summary>
+    /// <summary>무기 그릇 <paramref name="slot"/>(키 주문). 빈 칸이면 null.</summary>
     public static SkillTip? Weapon(World world, int slot)
     {
         var hero = world.Hero;
         if ((uint)slot >= WeaponSlots.SlotCount || hero.Weapons[slot] is not { Def: { } def } s) return null;
         var labels = world.Defs.Rules.LevelUp?.StatLabels;
         var state = world.Combat;
-        var stats = WeaponStats.Resolve(def, s.Level, hero.Stats, FirePatterns.Of(def), state.SurgeTicks > 0 ? state.SurgePct : 0f, WeaponStats.AutoMul(world, def, s.Level));
+        var stats = WeaponStats.Resolve(def, s.Level, hero.Stats, FirePatterns.Of(def), state.SurgeTicks > 0 ? state.SurgePct : 0f);
 
         var lines = new List<string>(8)
         {
-            def.Active
-                ? $"키 주문 · 서클 {def.Circle} · {Build.ElementName(def.Element)} · 마나 {def.ManaCost.ToString("0.#", Inv)}"
-                : $"자동 · 서클 {def.Circle} · {Build.ElementName(def.Element)}",
+            $"키 주문 · 서클 {def.Circle} · {Build.ElementName(def.Element)} · 마나 {def.ManaCost.ToString("0.#", Inv)}",
         };
         if (stats.Damage > 0f)
         {
@@ -40,7 +38,7 @@ public static class SkillInfo
             lines.Add(stats.DamagePct != 0f ? $"{dmg} ({(stats.DamagePct >= 0f ? "+" : "")}{(stats.DamagePct * 100f).ToString("0.#", Inv)}%)" : dmg);
         }
         if (stats.HasCooldown && stats.Cooldown > 0f) lines.Add(Stat(labels, "cooldown", "쿨", stats.Cooldown, "s"));
-        if (def.Active && def.CastTime > 0f) lines.Add($"시전 {def.CastTime.ToString("0.##", Inv)}s");
+        if (def.CastTime > 0f) lines.Add($"시전 {def.CastTime.ToString("0.##", Inv)}s");
         if (stats.Count > 1) lines.Add(Stat(labels, "count", "발 수", stats.Count));
         if (stats.Pierce > 1) lines.Add(Stat(labels, "pierce", "관통", stats.Pierce));
         if (stats.Bounces > 0) lines.Add($"튕김 {stats.Bounces}");

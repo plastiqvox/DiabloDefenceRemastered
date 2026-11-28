@@ -134,7 +134,7 @@ internal sealed class RandomTargeting(float radius) : ITargeting
 
     public AimResult Aim(World world, Vector2 origin, int shotIndex, out Vector2 point, out EntityId target)
     {
-        // 2026-11-15: 첫 발은 고정 대상(반경 안이면) — 대상 전환을 자동 무기도 따라감
+        // 2026-11-15: 첫 발은 고정 대상(반경 안이면) — 가까운 적 조준 주문도 대상 전환을 따라감
         if (shotIndex == 0 && Targetings.Locked(world, origin, radius) is { } locked)
         {
             point = locked.Pos;

@@ -285,18 +285,6 @@ public sealed record TelegraphRequiredDef
 }
 
 /// <summary>
-/// 자동 스킬 피해(2026-11-21 사용자 결정 A "키 주문 액션이 주, 자동은 보조" — gdd 48절): 자동 칸 주문의 피해 × <see cref="DamageMul"/> ÷ (1 + <see cref="LevelDamp"/> × (레벨 − 1)).
-/// 측정(48.1)에서 7번 방부터 엘릭서로 오른 자동 한 칸이 피해의 60~80% 를 넣었다 — 처음 값을 깎고 레벨 성장도 눌러 늦은 방에서도 키 주문이 주가 되게.
-/// </summary>
-public sealed record AutoSkillRulesDef
-{
-    public float DamageMul { get; init; } = 1f;
-    public float LevelDamp { get; init; }
-
-    public float Mul(int level) => DamageMul / (1f + LevelDamp * Math.Max(0, level - 1));
-}
-
-/// <summary>
 /// <c>rules.hero</c>(v0.6, 6.10) = 모든 직업 공통 규칙 + 고른 직업이 없을 때의 직업. v0.5 의 sprites·radius·start_weapons 는 직업 정의(<see cref="HeroClassDef"/>)로 옮겼다.
 /// </summary>
 public sealed record HeroRulesDef
@@ -322,8 +310,6 @@ public sealed record HeroRulesDef
     /// 순간이동(v0.9.4 V21, 6.20 ⑭ — 계약 <c>rules.hero.blink</c>). null 이면 순간이동 없음(<c>Blink</c> 는 늘 "못 함"). 구현 WP3 <c>HeroBlink</c>.
     /// </summary>
     public BlinkRulesDef? Blink { get; init; }
-    /// <summary>자동 스킬 피해(2026-11-21 조작 정체성 A — 자동은 기본 공격). null 이면 그대로(배율 1).</summary>
-    public AutoSkillRulesDef? AutoSkill { get; init; }
 }
 
 /// <summary>

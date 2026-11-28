@@ -283,7 +283,7 @@ public sealed class LevelUpOverlay(GameFlow flow, World world, bool reward) : IS
     private void DrawReplace(Rendering.UiCanvas c)
     {
         var card = _offer.Cards[_pending];
-        var row = card.Kind == CardKind.NewWeapon && world.Defs.Weapons.TryGet(card.Id, out var wd) ? wd.Active ? "키 주문" : "자동 스킬" : "패시브";   // 2026-11-18 세 줄 따로
+        var row = card.Kind == CardKind.NewWeapon ? "키 주문" : "패시브";
         Ui.Centered(c, $"{row} 칸이 꽉 찼다 — 버릴 것을 고르라", Theme.Width / 2, 80, Theme.TitleText, Theme.Gold);
         // 새로 받을 것
         var newBox = new RectF(Theme.Width / 2 - 130, 124, Theme.Width / 2 + 130, 176);

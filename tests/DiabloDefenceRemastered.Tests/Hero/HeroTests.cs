@@ -90,7 +90,7 @@ public class HeroTests
         Assert.Throws<ArgumentException>(() => setup.Apply(w, new RunOptions { Passives = [new(CombatKit.Trait, 1)] }));
         Assert.Throws<ArgumentException>(() => setup.Apply(w, new RunOptions
         {
-            Weapons = [new(CombatKit.Mm, 1), new(CombatKit.Fb, 1)],   // 자동 칸 1
+            Weapons = [new(CombatKit.Mm, 1), new(CombatKit.Fb, 1), new(CombatKit.Orbit, 1), new(CombatKit.Mm, 1), new(CombatKit.Fb, 1)],   // 스킬 칸 4 넘음
         }));
     }
 

@@ -45,7 +45,7 @@ public sealed class PlayScene : IScene
     private int _goldBase;
     private int _blinksBase;
     private float _damageBase;
-    /// <summary>방 시작 때 칸별 누적 피해(2026-11-21 — ROOM dmg_key·dmg_auto).</summary>
+    /// <summary>방 시작 때 칸별 누적 피해(2026-11-21 — ROOM dmg_key).</summary>
     private float[] _weaponDamageBase = [];
     private float _maxHpIn;
 
@@ -359,10 +359,10 @@ public sealed class PlayScene : IScene
         var windows = leaving.Progression?.WindowsClosed ?? 0;
         for (; _loggedRooms < rooms.Count; _loggedRooms++)
         {
-            var (dmgKey, dmgAuto) = RoomLogExtra.SplitDamage(leaving.Hero, stats.DamageByWeapon, _weaponDamageBase);
+            var dmgKey = RoomLogExtra.KeyDamage(leaving.Hero, stats.DamageByWeapon, _weaponDamageBase);
             _flow.Log.Info(RunLog.Room(rooms[_loggedRooms], new RoomLogExtra(_maxHpIn, stats.Kills - _killsBase, stats.Gold - _goldBase,
                                                                               stats.Blinks - _blinksBase, stats.DamageTaken - _damageBase,
-                                                                              windows, skillSum, skillMax, dmgKey, dmgAuto,
+                                                                              windows, skillSum, skillMax, dmgKey,
                                                                               leaving.Combat.KeyReadyTicks > 0 ? leaving.Combat.KeyManaShortTicks / (float)leaving.Combat.KeyReadyTicks : -1f,
                                                                               leaving.Combat.KeyCasts)));
             _weaponDamageBase = (float[])stats.DamageByWeapon.Clone();

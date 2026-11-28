@@ -7,8 +7,8 @@ namespace DiabloDefenceRemastered.Core.Sim.Weapons;
 /// 발동 패시브·CC(2026-11-15 사용자 결정 "롤 같은 패시브", "스택이 쌓이면 데미지가 올라간다던지", "슬로우나 스턴이 걸린다던지, CC기도").
 /// 수치는 주인공 능력치(<c>StatKey.SpellbladePct</c> … — 패시브 <c>per_level</c>)이고, 규칙(창·쿨·상한)은 여기 상수다.
 /// <list type="bullet">
-/// <item><see cref="DamageMul"/>: <c>DamageResolve</c> 가 주인공 → 적 피해를 계산하기 전 — 마무리 일격·정복자 중첩·낙인 중첩·주문 칼날(자동 무기 한 발이 씀).</item>
-/// <item><see cref="OnHit"/>: 피해가 들어간 뒤 — 중첩 쌓기, 무기 CC(무기 정의 <c>slow_pct</c>·<c>slow_time</c>·<c>stun</c>), 서리 손길·충격, 비전 혜성·감전 예약, 신속.</item>
+/// <item><see cref="DamageMul"/>: <c>DamageResolve</c> 가 주인공 → 적 피해를 계산하기 전 — 마무리 일격·정복자 중첩·낙인 중첩·주문 칼날(창을 연 것과 다른 키 주문의 첫 명중이 씀).</item>
+/// <item><see cref="OnHit"/>: 피해가 들어간 뒤 — 중첩 쌓기, 무기 CC(무기 정의 <c>slow_pct</c>·<c>slow_time</c>·<c>stun</c>), 충격, 비전 혜성·감전 예약, 신속.</item>
 /// <item><see cref="OnKill"/>·<see cref="AbsorbShield"/>·<see cref="OnHeroHurt"/>: 마나 흡수·수호자 보호막.</item>
 /// <item><see cref="Tick"/>: 무기 단계 맨 앞(<c>WeaponsSystem</c>) — 시간 줄이기, 예약 피해 내보내기(같은 틱 DamageResolve 가 처리).</item>
 /// </list>
@@ -25,7 +25,7 @@ public static class Procs
     public const float CometDelay = 0.8f, CometRadius = 64f, CometCooldown = 6f;
     public const float PhaseRushWindow = 3f, HasteDuration = 2f;
     public const float GuardBelow = 0.3f, ShieldDuration = 3f, GuardCooldown = 60f;
-    public const float ExecuteBelow = 0.4f, FrostDuration = 1.5f, SlowCap = 0.6f, StunImmune = 2f;
+    public const float ExecuteBelow = 0.4f, SlowCap = 0.6f, StunImmune = 2f;
 
     private static float S(World w, StatKey k) => w.Hero.Stats[k];
 
@@ -68,7 +68,7 @@ public static class Procs
 
     private static WeaponDef? SlotDef(World w, int slot) => slot >= 0 && slot < WeaponSlots.SlotCount ? w.Hero.Weapons[slot].Def : null;
 
-    /// <summary>주인공 → 적 피해 배율(1 + 합). 주문 칼날은 여기서 쓴다(자동 무기 한 발).</summary>
+    /// <summary>주인공 → 적 피해 배율(1 + 합). 주문 칼날은 여기서 쓴다(창을 연 칸이 아닌 키 주문의 첫 명중).</summary>
     public static float DamageMul(World w, Enemy e, in DamageRequest r)
     {
         if (r.From != Faction.Hero || (r.Flags & (DamageFlags.Burn | DamageFlags.Poison)) != 0) return 1f;   // 탐·독 틱은 발동 배율·주문 칼날을 쓰지 않는다
@@ -81,7 +81,7 @@ public static class Procs
         var mark = S(w, StatKey.MarkPct);
         if (mark > 0f) m += e.MarkStacks * mark;
         var blade = S(w, StatKey.SpellbladePct);
-        if (blade > 0f && hero.SpellbladeTime > 0f && SlotDef(w, r.WeaponSlot) is { Active: false })
+        if (blade > 0f && hero.SpellbladeTime > 0f && r.WeaponSlot != hero.SpellbladeFrom && SlotDef(w, r.WeaponSlot) is not null)
         {
             m += blade;
             hero.SpellbladeTime = 0f;
@@ -90,10 +90,19 @@ public static class Procs
         return m;
     }
 
-    /// <summary>키 주문을 쏨 — 주문 칼날 창을 열고(쿨이 돌면 안 엶), 정복자 한 칸을 받을 수 있게 한다(그 시전의 첫 명중이 씀).</summary>
-    public static void OnSpellCast(World w)
+    /// <summary>
+    /// 칸 <paramref name="slot"/> 의 키 주문을 쏨 — 주문 칼날 창을 열고(쿨이 돌면 안 엶), 정복자 한 칸을 받을 수 있게 한다(그 시전의 첫 명중이 씀).
+    /// 주문 칼날(2026-11-29 사용자 "자동스킬 없애고" — 예전엔 키 주문 뒤 자동 무기 한 발): 다른 칸 주문이 연 창이 남아 있으면 그대로 둬 이 주문의 명중이 쓴다
+    /// (번갈아 쓰기 연계). 같은 칸을 다시 쓰면 창을 새로 연다.
+    /// </summary>
+    public static void OnSpellCast(World w, int slot)
     {
-        if (S(w, StatKey.SpellbladePct) > 0f && w.Hero.SpellbladeCooldown <= 0f) w.Hero.SpellbladeTime = SpellbladeWindow;   // 쿨 중이면 창을 열지 않는다
+        var hero = w.Hero;
+        if (S(w, StatKey.SpellbladePct) > 0f && hero.SpellbladeCooldown <= 0f && !(hero.SpellbladeTime > 0f && hero.SpellbladeFrom != slot))
+        {
+            hero.SpellbladeTime = SpellbladeWindow;   // 쿨 중이면 창을 열지 않는다
+            hero.SpellbladeFrom = slot;
+        }
         if (S(w, StatKey.ConquerorPct) > 0f) w.Hero.ConquerorArmed = true;
     }
 
@@ -102,9 +111,9 @@ public static class Procs
     {
         if (r.From != Faction.Hero || (r.Flags & (DamageFlags.Burn | DamageFlags.Poison)) != 0) return;   // 탐·독 틱은 중첩·CC·발동을 다시 하지 않는다
         var hero = w.Hero;
-        // 정복자(2026-11-21 사용자 "자동 스킬 때문에 무조건 유지됨 — 액티브 스킬로만, 차지드 볼트나 여러 발 나가는 스킬도 한 스택만"):
-        // 키 주문 피해만, 시전 한 번에 한 칸(OnSpellCast 가 켠 ConquerorArmed 를 첫 명중이 씀). 유지 시간도 그때만 새로.
-        if (hero.ConquerorArmed && S(w, StatKey.ConquerorPct) > 0f && SlotDef(w, r.WeaponSlot) is { Active: true })
+        // 정복자(2026-11-21 사용자 "차지드 볼트나 여러 발 나가는 스킬도 한 스택만"):
+        // 무기 피해만, 시전 한 번에 한 칸(OnSpellCast 가 켠 ConquerorArmed 를 첫 명중이 씀). 유지 시간도 그때만 새로.
+        if (hero.ConquerorArmed && S(w, StatKey.ConquerorPct) > 0f && SlotDef(w, r.WeaponSlot) is not null)
         {
             hero.ConquerorArmed = false;
             hero.ConquerorStacks = Math.Min(ConquerorMax, hero.ConquerorStacks + 1);
@@ -118,33 +127,25 @@ public static class Procs
         // 발동 피해(감전·혜성 — 무기 칸 없음)는 다시 발동하지 않는다
         if (SlotDef(w, r.WeaponSlot) is not { } def) return;
         WeaponCc(w, e, def, w.Hero.Weapons[r.WeaponSlot].Level);
-        if (def.Active)
+        var stun = S(w, StatKey.ShockStun);
+        if (stun > 0f) Stun(e, stun);
+        var comet = S(w, StatKey.CometDamage);
+        if (comet > 0f && hero.CometCooldown <= 0f)
         {
-            var stun = S(w, StatKey.ShockStun);
-            if (stun > 0f) Stun(e, stun);
-            var comet = S(w, StatKey.CometDamage);
-            if (comet > 0f && hero.CometCooldown <= 0f)
-            {
-                hero.PendingProcs.Add(new PendingProc(EntityId.None, e.Pos, CometRadius, comet, CometDelay, "fx_fire_explosion"));
-                hero.CometCooldown = CometCooldown;
-            }
-            if (S(w, StatKey.PhaseRushPct) > 0f)
-            {
-                if (hero.PhaseRushTime <= 0f) hero.PhaseRushSlots = 0;
-                if (hero.PhaseRushSlots == 0) hero.PhaseRushTime = PhaseRushWindow;
-                hero.PhaseRushSlots |= 1 << r.WeaponSlot;
-                if (BitOperations.PopCount((uint)hero.PhaseRushSlots) >= 2)
-                {
-                    hero.HasteTime = HasteDuration;
-                    hero.PhaseRushSlots = 0;
-                    hero.PhaseRushTime = 0f;
-                }
-            }
+            hero.PendingProcs.Add(new PendingProc(EntityId.None, e.Pos, CometRadius, comet, CometDelay, "fx_fire_explosion"));
+            hero.CometCooldown = CometCooldown;
         }
-        else
+        if (S(w, StatKey.PhaseRushPct) > 0f)
         {
-            var frost = S(w, StatKey.FrostSlow);
-            if (frost > 0f) Slow(e, MathF.Min(SlowCap, frost), FrostDuration);
+            if (hero.PhaseRushTime <= 0f) hero.PhaseRushSlots = 0;
+            if (hero.PhaseRushSlots == 0) hero.PhaseRushTime = PhaseRushWindow;
+            hero.PhaseRushSlots |= 1 << r.WeaponSlot;
+            if (BitOperations.PopCount((uint)hero.PhaseRushSlots) >= 2)
+            {
+                hero.HasteTime = HasteDuration;
+                hero.PhaseRushSlots = 0;
+                hero.PhaseRushTime = 0f;
+            }
         }
         var elec = S(w, StatKey.ElectrocuteDamage);
         if (elec > 0f && e.IsAlive)

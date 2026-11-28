@@ -113,7 +113,7 @@ public class RealCombatDataTests
     public void RealPassives_Pickups_DropTables_Rewards_Hero_ReferencesResolve()
     {
         var passives = RealData.Kind<PassiveDef>("passives.json", "passives");
-        Assert.Equal(["vitality", "arcane_power", "concentration", "mana_shield", "field_runner", "blink_mastery", "spellblade", "conqueror", "brand", "electrocute", "arcane_comet", "thorns", "mana_siphon", "guardian_rune", "phase_rush", "coup_de_grace", "frost_touch", "shock", "trait_arcane_affinity"], passives.Select(p => p.Id));   // 2026-11-21 가시(우두머리 손즈를 옮김), 2026-11-15 발동 패시브·CC   // 보스 묶음 B: 순간이동 숙련, 2026-11-15 마나
+        Assert.Equal(["vitality", "arcane_power", "concentration", "mana_shield", "field_runner", "blink_mastery", "spellblade", "conqueror", "brand", "electrocute", "arcane_comet", "thorns", "mana_siphon", "guardian_rune", "phase_rush", "coup_de_grace", "shock", "trait_arcane_affinity"], passives.Select(p => p.Id));   // 2026-11-21 가시(우두머리 손즈를 옮김), 2026-11-15 발동 패시브·CC   // 보스 묶음 B: 순간이동 숙련, 2026-11-15 마나
         Assert.DoesNotContain(passives, p => p.Blessing);                                           // v0.8 E — 축복은 MVP 데이터 밖
         var trait = Assert.Single(passives, p => p.Trait);
         Assert.Equal(0.05f, trait.PerLevel[StatKey.CooldownPct], 5);

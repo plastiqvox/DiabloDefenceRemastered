@@ -20,9 +20,11 @@
       "levels": [ { "blink_distance": 24 }, { "blink_charges": 1 }, { "blink_invuln": 0.1 }, { "blink_distance": 24 }, { "blink_cast": -0.05 } ] },
     // 발동 패시브·CC(2026-11-15 사용자 결정 "롤 같은 패시브", "스택이 쌓이면 데미지가 올라간다던지", "슬로우나 스턴, CC기도"). 규칙(창·쿨·상한)은 Sim/Weapons/Procs.
     // desc = 카드 첫 줄(조건), per_level = 수치. 아이콘 = 원작 마법 아이콘(Table/icons.json)
-    { "id": "spellblade", "name": "주문 칼날", "desc": "키 주문 뒤 2초 안 자동 스킬 한 발 강화(쿨 4초)", "icon": { "sprite": "icon_spellblade" }, "max_level": 5,
-      "per_level": { "spellblade_pct": 0.80 } },   // 2026-11-21 A: 0.40 → 0.80 — 자동 스킬 피해가 약 절반이 되어 같은 강화량으로
-      // 2026-11-24 사용자 "주문 칼날이 너무 좋다, 쿨타임이 있어야": 강화 한 발 뒤 쿨 4초(Procs.SpellbladeCooldown — 감전과 같음). 수치는 그대로
+    { "id": "spellblade", "name": "주문 칼날", "desc": "키 주문 뒤 2초 안 다른 키 주문 첫 명중 강화(쿨 4초)", "icon": { "sprite": "icon_spellblade" }, "max_level": 5,
+      "per_level": { "spellblade_pct": 0.40 } },
+      // 2026-11-24 사용자 "주문 칼날이 너무 좋다, 쿨타임이 있어야": 강화 한 발 뒤 쿨 4초(Procs.SpellbladeCooldown — 감전과 같음).
+      // 2026-11-29 사용자 "자동스킬 없애고" → "다른 주문 연계로": 예전 "키 주문 뒤 자동 스킬 한 발" 을 "다른 칸 키 주문의 첫 명중" 으로(번갈아 쓰기).
+      // 0.80(자동 피해 배율로 약 절반이던 자동 한 발용) → 처음 값 0.40
     { "id": "conqueror", "name": "정복자", "desc": "키 주문이 맞히면 중첩(시전당 1, 최대 10, 6초)", "icon": { "sprite": "icon_conqueror" }, "max_level": 5,
       "per_level": { "conqueror_pct": 0.006 } },
     { "id": "brand", "name": "낙인", "desc": "맞은 적에 중첩(최대 5, 4초) — 받는 피해 증가", "icon": { "sprite": "icon_brand" }, "max_level": 5,
@@ -42,8 +44,7 @@
       "per_level": { "phase_rush_pct": 0.08 } },
     { "id": "coup_de_grace", "name": "마무리 일격", "desc": "체력 40% 아래 적에게", "icon": { "sprite": "icon_coup_de_grace" }, "max_level": 5,
       "per_level": { "execute_pct": 0.05 } },
-    { "id": "frost_touch", "name": "서리 손길", "desc": "자동 스킬에 맞은 적 1.5초 둔화", "icon": { "sprite": "icon_frost_touch" }, "max_level": 5,
-      "per_level": { "frost_slow": 0.06 } },
+    // 서리 손길(frost_touch — 자동 스킬에 맞은 적 둔화)은 2026-11-29 자동 스킬을 없애며 뺐다(사용자 "패시브 삭제")
     { "id": "shock", "name": "충격", "desc": "키 주문에 맞은 적 기절(같은 적 2초 면역, 보스 면역)", "icon": { "sprite": "icon_shock" }, "max_level": 5,
       "per_level": { "shock_stun": 0.1 } },
     // 직업 특성(6.16) — 레벨업·상자·--passives 후보에 안 나오고 직업 traits 로만 붙는다(슬롯 밖, 1레벨). MVP 는 HUD 에 아이콘을 그리지 않음

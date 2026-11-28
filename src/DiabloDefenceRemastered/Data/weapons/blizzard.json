@@ -2,7 +2,7 @@
 // 그림 디아2 icestormfallvar01, 아이콘 디아2(DC6).
 {
   "weapons": [
-    { "id": "blizzard", "circle": 5, "element": "cold", "name": "블리자드", "icon": { "sprite": "d2icon_blizzard" }, "cast_clip": "cast_lightning", "active": true, "mana_cost": 55, "cast_time": 1.0,
+    { "id": "blizzard", "circle": 5, "element": "cold", "name": "블리자드", "icon": { "sprite": "d2icon_blizzard" }, "cast_clip": "cast_lightning", "mana_cost": 55, "cast_time": 1.0,
       "pattern": "ground_pool", "targeting": { "type": "locked", "radius": 480 }, "effect": "fx_blizzard",
       "max_level": 8,
       "base": { "hit_interval": 0.25 },

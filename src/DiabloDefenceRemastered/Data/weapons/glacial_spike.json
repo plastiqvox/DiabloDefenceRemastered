@@ -3,7 +3,7 @@
 // 쿨이 얼음 시간 + 면역보다 길어 한 무리를 계속 묶어 두지는 못한다. 그림 디아2 GlacialSpike(16방향)·터짐 FreezeExplodeCenter, 아이콘 디아2(DC6 38), 소리 얼음 화살과 같음.
 {
   "weapons": [
-    { "id": "glacial_spike", "circle": 4, "element": "cold", "name": "글레이셜 스파이크", "icon": { "sprite": "d2icon_glacial_spike" }, "cast_clip": "cast_lightning", "active": true, "mana_cost": 30, "cast_time": 0.45,
+    { "id": "glacial_spike", "circle": 4, "element": "cold", "name": "글레이셜 스파이크", "icon": { "sprite": "d2icon_glacial_spike" }, "cast_clip": "cast_lightning", "mana_cost": 30, "cast_time": 0.45,
       "pattern": "straight_explode", "targeting": { "type": "locked", "radius": 480 }, "projectile": "pj_glacial_spike",
       "max_level": 8,
       "base": { "speed": 520, "range": 480, "knockback": 10, "freeze": 1.5 },

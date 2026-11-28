@@ -55,31 +55,29 @@ public class SkillInfoTests
         Assert.Null(SkillInfo.Weapon(w, 1));
 
         var spike = w.Defs.Weapons.Get("glacial_spike");   // 2026-11-18 바로 얼리는 냉기 주문
-        Assert.Equal((Element.Cold, true, 1.5f), (spike.Element, spike.Active, spike.Base["freeze"]));
+        Assert.Equal((Element.Cold, 1.5f), (spike.Element, spike.Base["freeze"]));
 
         var blink = SkillInfo.Blink(w)!;
         Assert.Equal("Space", blink.Sub);
         Assert.Contains("칸 1 · 충전 1.6s", blink.Lines);
     }
 
-    /// <summary>
-    /// 2026-11-18 사용자 결정 "마법서에는 액티브 스펠, 패시브는 특정 색 물약", "수동·패시브·자동 스펠 슬롯 따로, 자동은 1개":
-    /// 마법서 후보 = 키 주문만, 엘릭서 후보 = 자동 스킬·패시브만. 자동 칸이 차 있어도 새 자동 스킬은 나오고(교체), 교체 대상은 자동 무기뿐.
-    /// </summary>
+    /// <summary>2026-11-29 사용자 "자동스킬 없애고, 1서클은 파이어볼트·매직 미사일·아이스 볼트": 시작 마법서 후보는 그 셋(티스·위큰은 서클 2).</summary>
     [Fact]
-    public void RealStartSpell_Circle1KeyAndAuto()
+    public void RealStartSpell_Circle1_FireboltMissileIceBolt()
     {
-        // 2026-11-28 사용자 "기존 자동 스킬을 1티어로": 서클 1 키 주문(아이스 볼트·티스)과 자동 스킬(매직 미사일·파이어볼트) 넷 — 위큰(저주)·차지드 볼트(서클 2)는 없음
         var w = NewWorld();
         HeroSetup.Create(w);
         var p = new ProgressionService(w);
         w.Progression = p;
         var ids = p.RewardPool(w.Defs.Rewards.Get("reward_start_spell"), int.MaxValue).Select(c => c.Id).Order().ToList();
-        Assert.Equal(["firebolt", "ice_bolt", "magic_missile", "teeth"], ids);
+        Assert.Equal(["firebolt", "ice_bolt", "magic_missile"], ids);
+        Assert.Equal((2, 2), (w.Defs.Weapons.Get("teeth").Circle, w.Defs.Weapons.Get("weaken").Circle));
     }
 
+    /// <summary>2026-11-18 사용자 결정 "마법서에는 액티브 스펠, 패시브는 특정 색 물약" — 2026-11-29 자동 스킬을 없애 마법서 = 주문, 엘릭서 = 패시브만.</summary>
     [Fact]
-    public void TomeActiveOnly_ElixirAutoAndPassives_AutoSlotOne()
+    public void Tome_Spells_Elixir_PassivesOnly()
     {
         var w = NewWorld();
         HeroSetup.Create(w);                                            // 시작 무기·칸(모듈 없는 월드)
@@ -87,23 +85,14 @@ public class SkillInfoTests
         w.Progression = p;
         var tome = p.RewardPool(w.Defs.Rewards.Get("reward_tome"), int.MaxValue);
         Assert.NotEmpty(tome);
-        Assert.All(tome, c => Assert.True(c.Kind is CardKind.NewWeapon or CardKind.WeaponUpgrade && w.Defs.Weapons.Get(c.Id).Active, c.Id));
+        Assert.All(tome, c => Assert.True(c.Kind is CardKind.NewWeapon or CardKind.WeaponUpgrade, c.Id));
+        Assert.True(w.Defs.Rewards.Get("reward_tome").Cards!.SpellsOnly);
 
         var elixir = p.RewardPool(w.Defs.Rewards.Get("reward_elixir"), int.MaxValue);
-        Assert.Contains(elixir, c => c.Kind == CardKind.NewPassive);
-        Assert.Contains(elixir, c => c.Kind == CardKind.NewWeapon);
-        Assert.All(elixir.Where(c => c.Kind is CardKind.NewWeapon or CardKind.WeaponUpgrade), c => Assert.False(w.Defs.Weapons.Get(c.Id).Active, c.Id));
-
-        Assert.Equal(1, WeaponSlots.AutoSlots);
-        Assert.Equal(0, Build.AutoCount(w.Hero));                       // 2026-11-28 자동 스킬 없이 시작
-        Assert.False(Build.NeedsReplace(w, new LevelUpCard(CardKind.NewWeapon, elixir.First(c => c.Kind == CardKind.NewWeapon).Id, "", null, 0, 1, [])));
-        w.Hero.Weapons[0] = new WeaponSlot { Def = w.Defs.Weapons.Get("magic_missile"), Level = 1 };   // 엘릭서로 자동 스킬 하나를 얻은 뒤
-        Assert.Equal(1, Build.AutoCount(w.Hero));
-        var autoCard = elixir.First(c => c.Kind == CardKind.NewWeapon);
-        var card = new LevelUpCard(CardKind.NewWeapon, autoCard.Id, "", null, 0, 1, []);
-        Assert.True(Build.NeedsReplace(w, card));
-        Assert.All(Build.ReplaceTargets(w, card), t => Assert.False(t.Passive || w.Hero.Weapons[t.Slot].Def!.Active));
-        Assert.Equal(3, w.Hero.PassiveSlotsOpen);                       // 패시브 4 → 3(자동이 따로)
+        Assert.NotEmpty(elixir);
+        Assert.All(elixir, c => Assert.True(c.Kind is CardKind.NewPassive or CardKind.PassiveUpgrade, c.Id));
+        Assert.True(w.Defs.Rewards.Get("reward_elixir").Cards!.PassivesOnly);
+        Assert.DoesNotContain(w.Defs.Passives.All, x => x.Id == "frost_touch");   // 서리 손길(자동 스킬 둔화)은 뺐다
     }
 
     [Fact]
@@ -132,7 +121,7 @@ public class SkillInfoTests
         hero.ShieldTime = 1f;
         Assert.True(Procs.View(hero, p.Get("guardian_rune")).Glow);
 
-        Assert.Equal(default, Procs.View(hero, p.Get("frost_touch")));   // 상태 없는 발동
+        Assert.Equal(default, Procs.View(hero, p.Get("shock")));         // 상태 없는 발동
         Assert.Equal(default, Procs.View(hero, p.Get("blink_mastery")));
     }
 }
