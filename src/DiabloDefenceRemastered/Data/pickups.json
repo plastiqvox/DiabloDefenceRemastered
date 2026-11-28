@@ -11,24 +11,27 @@
       "floor": { "sprite": "item_rock", "frame": 20, "tint": [110, 230, 120] } },
     { "id": "gem_red",   "kind": "xp", "draw": { "procedural": "gem", "size": [14, 20], "color": [255, 80, 80] }, "value_range": [20, 1000000], "magnet": true,
       "floor": { "sprite": "item_rock", "frame": 20, "tint": [255, 80, 80] } },
-    { "id": "gold", "kind": "gold", "draw": { "sprite": "Gold", "scale": 0.5 }, "magnet": true, "floor": { "sprite": "item_goldflip" } },
+    { "id": "gold", "kind": "gold", "draw": { "sprite": "Gold", "scale": 0.5 }, "magnet": true, "shadow": true, "floor": { "sprite": "item_goldflip" } },
     // v0.9.1(V9 — 설계서 6.19): 체력 물약은 닿으면 물약 칸에 쌓임(potion_stack — 회복량은 rules.hero.potions), 칸이 가득이면 안 집힘
     { "id": "healing_potion", "kind": "potion_stack", "draw": { "sprite": "HealingPotion", "scale": 0.5 }, "magnet": false, "skip_when_full": true, "life": 12,
+      "glow": { "color": [255, 70, 60] },   // 2026-11-29 사용자 "포션 주변에 광원효과 — 야광 느낌"(바닥 빛 + 덧칠 + 번짐, 그림자도)
       "floor": { "sprite": "item_fbttlebr" } },
     // 마나 물약·회복 물약(2026-11-15 사용자 결정 "마나 포션도 헬스 포션처럼, 둘 다 회복하는 포션도"): 체력 물약과 같은 규칙(가득이면 안 집힘). 바닥 = 원작 파란·노란 병
     { "id": "mana_potion", "kind": "mana_potion_stack", "draw": { "sprite": "ManaPotion", "scale": 0.5 }, "magnet": false, "skip_when_full": true, "life": 12,
+      "glow": { "color": [70, 130, 255] },
       "floor": { "sprite": "item_fbttlebb" } },
     { "id": "rejuv_potion", "kind": "rejuv_potion_stack", "draw": { "sprite": "HealingPotion", "scale": 0.5, "tint": [255, 220, 90] }, "magnet": false, "skip_when_full": true, "life": 12,
+      "glow": { "color": [255, 200, 80] },
       "floor": { "sprite": "item_fbttleby" } },
     // 마력 폭주: 파란 병은 마나 물약이 쓰므로 주황 병으로(2026-11-15)
-    { "id": "mana_surge", "kind": "surge", "amount": 0.5, "duration": 8, "draw": { "sprite": "ManaPotion", "scale": 0.5, "tint": [255, 150, 60] }, "magnet": false, "life": 12, "floor": { "sprite": "item_fbttleor" } },
+    { "id": "mana_surge", "kind": "surge", "amount": 0.5, "duration": 8, "draw": { "sprite": "ManaPotion", "scale": 0.5, "tint": [255, 150, 60] }, "magnet": false, "life": 12, "floor": { "sprite": "item_fbttleor" }, "glow": { "color": [255, 150, 60] } },
     { "id": "magnet_rune", "kind": "magnet", "draw": { "sprite": "MagicMissileExplosion", "scale": 0.3, "tint": [255, 210, 90], "frame": 1 }, "magnet": false, "life": 12 },
     { "id": "elite_chest", "kind": "chest", "draw": { "sprite": "Gold", "scale": 1.2 }, "magnet": false },
     // 문 보상 물체(v0.8 — draw 대체 그림: 마법서 = 매직 미사일 아이콘, 보물 상자 = 금화 아이콘). floor = 원작 물체(v0.9.1 V8): 책 받침 위 펼친 책(2), 닫힌 상자(1 — 열리면 그리기가 3)
     { "id": "obj_tome",  "kind": "reward", "draw": { "sprite": "MagicMissileICon" }, "magnet": false, "floor": { "sprite": "obj_book1", "frame": 2 } },
     // 엘릭서(2026-11-18): 원작 노란 병을 초록으로 물들임(빨강 회복·파랑 마나·노랑 회복(대)·주황 마력 폭주와 구별)
-    { "id": "obj_elixir", "kind": "reward", "draw": { "sprite": "ManaPotion", "scale": 0.5, "tint": [120, 255, 140] }, "magnet": false, "floor": { "sprite": "item_fbttleby", "tint": [120, 255, 140] } },
-    { "id": "obj_shards", "kind": "reward", "draw": { "procedural": "gem", "size": [16, 22], "color": [200, 160, 255] }, "magnet": false },   // 2026-11-15 영구 재화 보상 물체(연보라 보석)
+    { "id": "obj_elixir", "kind": "reward", "draw": { "sprite": "ManaPotion", "scale": 0.5, "tint": [120, 255, 140] }, "magnet": false, "floor": { "sprite": "item_fbttleby", "tint": [120, 255, 140] }, "glow": { "color": [120, 255, 140], "radius": 64 } },
+    { "id": "obj_shards", "kind": "reward", "draw": { "procedural": "gem", "size": [16, 22], "color": [200, 160, 255] }, "magnet": false, "glow": { "color": [190, 150, 255], "radius": 72, "intensity": 0.9 } },   // 2026-11-15 영구 재화 보상 물체(연보라 보석)
     { "id": "obj_chest", "kind": "reward", "draw": { "sprite": "GoldIcon" }, "magnet": false, "floor": { "sprite": "obj_chest1", "frame": 1 } },
     // v0.9.1 V8: 보물 상자를 열면 떨어지는 책(rewards.json reward_chest 의 drop) — 닿으면 그 상자의 꾸러미를 받음. 원작 바닥 책(떨어짐 애니 → 마지막 프레임)
     // 성소 셋(2026-11-18 육성 개편 1단계 — rewards.json shrine_*): 원작 성소 그림은 아직 없어 exe PNG 대체(obj_shrine*). 음산한 성소는 어둡게(0.6)

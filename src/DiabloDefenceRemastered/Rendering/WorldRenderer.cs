@@ -872,6 +872,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 fogA *= MathF.Sin(f.StageTick * World.Dt * (8f + 10f * (1f - left / PickupBlinkSeconds))) > 0f ? 1f : 0.25f;
             var opened = PickupArt.IsOpenedObject(p);
             var floorDrawn = false;
+            var shapesBefore = f.Shapes.Count;
             if (p.Def.Floor is { } floor && floor.Sprite.Def is var fs && Art.TryGetSprite(fs, "", out var fh))
             {
                 var frame1 = PickupArt.FloorFrame(floor, fs.Frames, p.Age, opened);
@@ -886,6 +887,10 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             }
             if (!floorDrawn) DrawPickupFallback(batch, f, prim, p, pos, opened ? fogA * 0.45f : fogA);
             GemGlow(p.Def, pos, PickupArt.GlowScale(p.Def, floorDrawn) * fogA);
+            // 그림자(2026-11-29 사용자 "그림자도 마찬가지로 — 포션이나 파편도", "금은 그림자만"): 야광 물체·shadow 물체는 이번에 넣은 모양이 빛 반대쪽으로 그림자를 드리운다
+            if ((p.Def.Glow is not null || p.Def.Shadow) && f.Shapes.Count > shapesBefore && _arena is not null && _arena.Iso.IsInsideMap(pos))
+                f.Shapes[^1] = f.Shapes[^1] with { Caster = true };
+            if (p.Def.Glow is { } glow && !opened) PickupGlow(f, p, pos, fogA, glow, shapesBefore);
         }
     }
 
@@ -910,6 +915,37 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         var rect = new RectF(pos.X - size.X * 0.5f, pos.Y - size.Y, pos.X + size.X * 0.5f, pos.Y);
         BatchX.Blit(batch, prim.Diamond, rect, new Rectangle(0, 0, prim.Diamond.Width, prim.Diamond.Height), tint.ToXna(alpha));
         f.Shapes.Add(new ShapeDraw(prim.Diamond, new Rectangle(0, 0, prim.Diamond.Width, prim.Diamond.Height), rect, pos, alpha, false, true, FogShape: true));
+    }
+
+    /// <summary>야광 일렁임: 1 ± 이 값, 초당 각속도(물체마다 위상 엇갈림).</summary>
+    private const float GlowPulse = 0.18f, GlowPulseSpeed = 2.4f;
+    /// <summary>야광 바닥 빛 높이(월드 px — 병 높이쯤)·그림 덧칠 세기·둘레 번짐 반경(바닥 빛 반경 배)·번짐 세기.</summary>
+    private const float GlowLightHeight = 12f, GlowBodyAlpha = 0.45f, GlowHaloScale = 0.35f, GlowHaloAlpha = 0.5f;
+
+    /// <summary>
+    /// 획득물 야광(2026-11-29 사용자 "포션, 파편 주변에 광원효과 — 야광 느낌"): 바닥을 비추는 점 빛(셰이더 빛 — 벽 그림자·법선을 탐) + 그림에 같은 색 덧칠 + 둘레 번짐,
+    /// 모두 천천히 숨 쉼. 그림자는 DrawPickups 가 켠다 — 자기 빛은 발과 같은 자리라 자기 그림자는 없다.
+    /// </summary>
+    private void PickupGlow(WorldFrame f, Pickup p, Vector2 pos, float fogA, PickupGlowDef glow, int shapesBefore)
+    {
+        if (fogA <= 0f) return;
+        var phase = StableHash.ToUnit(StableHash.Of(p.Id.Key, 41u)) * MathF.Tau;
+        var pulse = 1f + GlowPulse * MathF.Sin(f.StageTick * World.Dt * GlowPulseSpeed + phase);
+        f.ShortLights.Add(new PointLight(pos, glow.Radius, glow.Color, glow.Intensity * pulse * fogA, GlowLightHeight));
+        var center = pos - new Vector2(0f, GlowLightHeight);
+        if (f.Shapes.Count > shapesBefore)
+        {
+            var s = f.Shapes[^1];
+            // 덧칠·번짐은 깊이를 안 보는 7층이라 앞 벽 뒤 물체면 벽 위로 비친다 — 앞 벽이 덮으면 뺀다(바닥 빛은 벽 그림자를 타니 그대로)
+            if (FrontWallCovers(s.Dest)) return;
+            _glows.Add(new GlowDraw(s.Texture, new RectI(s.Source.X, s.Source.Y, s.Source.Right, s.Source.Bottom), s.Dest, glow.Color, GlowBodyAlpha * pulse * fogA));
+        }
+        if (_lightTex is { } light)
+        {
+            var half = glow.Radius * GlowHaloScale * pulse;
+            _additive.Add(new GlowDraw(light, new RectI(0, 0, light.Width, light.Height), new RectF(center.X - half, center.Y - half, center.X + half, center.Y + half),
+                                       glow.Color, GlowHaloAlpha * fogA));
+        }
     }
 
     /// <summary>

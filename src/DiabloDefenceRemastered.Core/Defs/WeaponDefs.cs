@@ -189,6 +189,21 @@ public sealed record PickupDef : IDef
     /// 그리기 WP5.
     /// </summary>
     public IconDef? Floor { get; init; }
+    /// <summary>
+    /// 야광(2026-11-29 사용자 "포션, 파편 주변에 광원효과 — 야광 느낌", "그림자도 마찬가지로"): 바닥을 비추는 작은 빛 + 그림 덧칠·둘레 번짐(천천히 숨 쉼),
+    /// 빛이 있는 물체는 다른 빛(등불)에 그림자도 드리운다. 그리기 WP5. null 이면 없음.
+    /// </summary>
+    public PickupGlowDef? Glow { get; init; }
+    /// <summary>빛 없이 그림자만 드리움(2026-11-29 사용자 "금은 그림자만"). <see cref="Glow"/> 가 있으면 그림자는 늘 드리운다.</summary>
+    public bool Shadow { get; init; }
+}
+
+/// <summary>획득물 야광(<see cref="PickupDef.Glow"/>): 빛 색·바닥 빛 반경(월드 px)·세기.</summary>
+public sealed record PickupGlowDef
+{
+    public required Rgb Color { get; init; }
+    public float Radius { get; init; } = 56f;
+    public float Intensity { get; init; } = 0.8f;
 }
 
 public sealed record PickupDrawDef
