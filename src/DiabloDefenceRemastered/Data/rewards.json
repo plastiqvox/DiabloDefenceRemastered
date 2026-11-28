@@ -23,7 +23,7 @@
     { "id": "reward_potion", "name": "회복", "desc": "다음 방에서 체력 50% 회복", "kind": "heal_next_room", "icon": { "sprite": "item_fbttlebr", "frame": 16 } },
     // v0.9 V3·V5·V11: 정리 뒤 보상 자리에 상인이 선다(상인 창 — 6.19). 문 위 그림은 상인 그림 한 프레임(가져오기 전 코드 그림)
     // 2026-11-28 그리스월드·아드리아·페핀 상인 문 셋을 구울 넝마주이 하나로(사용자 "그 셋은 마을에서, 던전 상인은 따로")
-    { "id": "reward_peddler", "name": "구울 넝마주이", "desc": "상점 — 장비·물약 채우기", "kind": "merchant", "merchant": "peddler" },
+    { "id": "reward_peddler", "name": "무덤뒤짐이 모르그", "desc": "상점 — 장비·물약 채우기", "kind": "merchant", "merchant": "peddler" },
     // 영구 재화(2026-11-15 사용자 결정 "로그라이트 — 영구 재화를 방 보상 선택지로"): 양 = (base + per_room × 방 자리) × 정예 1.5·보스 2. 죽어도 남음(rules/meta.json 에서 씀)
     // 2026-11-18 사용자 결정 B2: 방 정리 기본 수입(stage rewards.room_shards)이 생겨 문 몫이 수입의 60% 이상이 되게 양 ×1.5(10 + 3 × 자리 → 15 + 4.5 × 자리 — 어림, 기획 39절)
     { "id": "reward_shards", "name": "영혼의 파편", "desc": "영구 재화 — 죽어도 남음", "kind": "meta_shards", "object": "obj_shards", "icon": { "sprite": "IncMana", "tint": [200, 160, 255] },

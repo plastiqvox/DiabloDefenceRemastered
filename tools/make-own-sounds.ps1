@@ -122,6 +122,10 @@ function GhoulVoice([string]$text, [int]$speed, [double]$pitch, [double[]]$clink
             $s[$c0 + $i] += 0.10 * $e * ([math]::Sin(2 * [math]::PI * $f0 * $t) + 0.6 * [math]::Sin(2 * [math]::PI * $f0 * 2.76 * $t) + 0.35 * [math]::Sin(2 * [math]::PI * $f0 * 5.4 * $t))
         }
     }
+    # 크기(2026-11-29 사용자 "목소리가 너무 작아"): 피크만 맞추면 평균이 -18dB 안팎으로 원작 마을 사람 대사(-12.7dB)보다 5~7dB 작았다 —
+    # 피크를 1 로 맞춘 뒤 세게 눌러(포화) 평균을 끌어올린다(Write-Wav 가 다시 0.85 피크로)
+    $pk = 0.0; foreach ($v in $s) { $pk = [math]::Max($pk, [math]::Abs($v)) }
+    if ($pk -gt 0) { $drive = 3.2; for ($i = 0; $i -lt $n; $i++) { $s[$i] = [math]::Tanh($drive * $s[$i] / $pk) / [math]::Tanh($drive) } }
     # 앞 5ms·끝 30ms 페이드
     $fi = [int]($Rate * 0.005); for ($i = 0; $i -lt $fi; $i++) { $s[$i] *= $i / $fi }
     $fo = [int]($Rate * 0.03); for ($i = 0; $i -lt $fo; $i++) { $s[$n - 1 - $i] *= $i / $fo }

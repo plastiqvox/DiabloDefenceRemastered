@@ -16,7 +16,7 @@ public class PeddlerShopTests
 
     private static readonly MerchantDef Peddler = new()
     {
-        Id = PeddlerId, Name = "구울 넝마주이", Stock = MerchantStock.Mixed,
+        Id = PeddlerId, Name = "무덤뒤짐이 모르그", Stock = MerchantStock.Mixed,
         Pools = [[EquipKind.Head, EquipKind.Body, EquipKind.Shield], [EquipKind.Staff, EquipKind.Ring], [EquipKind.Ring]],
         Upgrades = [new PotionUpgradeDef { Kind = PotionUpgrade.Refill, PerSlot = 25 }],
     };
@@ -24,7 +24,7 @@ public class PeddlerShopTests
     private static GameDefs Defs()
     {
         var d = ShopKit.Defs();
-        var reward = new RewardDef { Id = "t_reward_peddler", Name = "구울 넝마주이", Kind = RewardKind.Merchant, Merchant = DefRef<MerchantDef>.To(Peddler) };
+        var reward = new RewardDef { Id = "t_reward_peddler", Name = "무덤뒤짐이 모르그", Kind = RewardKind.Merchant, Merchant = DefRef<MerchantDef>.To(Peddler) };
         return new GameDefs
         {
             Rules = d.Rules, Sprites = d.Sprites, SpriteSets = d.SpriteSets, Projectiles = d.Projectiles, Weapons = d.Weapons, Passives = d.Passives,
