@@ -11,8 +11,11 @@ namespace DiabloDefenceRemastered.Core.Data.Loading;
 /// </summary>
 internal static class DataRules
 {
-    /// <summary>13.5-15 하한(기획 10.5-3)과 상한(화면 가로 반폭 = 960 / 2).</summary>
-    public const float MinHeroLight = 380f;
+    /// <summary>
+    /// 13.5-15 하한(기획 10.5-3)과 상한(화면 가로 반폭 = 960 / 2). 하한 380 → 300(2026-11-29 사용자 "시야도 300 으로 바꾸자 기본은" — 원거리 적 거리 유지 띠
+    /// 220~320 은 그대로 두기로 해 궁수가 시야 끝 300~320 어둠에서 쏠 수 있다, 사용자 결정 "띠는 그대로").
+    /// </summary>
+    public const float MinHeroLight = 300f;
     public const float MaxHeroLight = 480f;
     /// <summary>적 하나의 부품 슬롯 상한(행동 + 패턴, 6.6).</summary>
     public const int MaxPartSlots = 12;

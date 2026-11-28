@@ -249,8 +249,6 @@ public sealed class ShaderLight : IDisposable
 
     /// <summary>그림자 진하기 상한(빛이 발밑에 가장 셀 때).</summary>
     public const float ShadowMaxAlpha = 0.6f;
-    /// <summary>발밑 접지 그림자 알파(빛과 상관없이 늘).</summary>
-    public const float ContactAlpha = 0.6f;
     /// <summary>높이 0 인 빛(주인공 빛·맵 점 빛)을 그림자 계산에서 볼 높이(px) — 머리 위 횃불쯤.</summary>
     public const float FlatLightHeight = 110f;
     /// <summary>유닛 하나가 그림자를 받는 빛 수 상한.</summary>
@@ -265,7 +263,6 @@ public sealed class ShaderLight : IDisposable
     };
 
     private readonly Dictionary<Texture2D, List<VertexPositionColorTexture>> _shadowQuads = [];
-    private readonly List<VertexPositionColorTexture> _contactQuads = [];
     private short[] _indices = [];
     private VertexPositionColorTexture[] _vbuf = new VertexPositionColorTexture[1024];
 
@@ -326,24 +323,21 @@ public sealed class ShaderLight : IDisposable
 
     /// <summary>
     /// 지금 걸린 <c>LightRT</c> 에 유닛 그림자를 깎는다(<c>UnitShadow.fx</c>): 그림자를 드리우는 모양(<see cref="ShapeDraw.Caster"/>)마다
-    /// ① 발밑 접지 그림자(빛 텍스처, 옅게 늘) ② 발밑에 가장 세게 닿는 빛 <see cref="ShadowLightsPerUnit"/> 개의 반대쪽으로 눕힌 실루엣.
+    /// 발밑에 가장 세게 닿는 빛 <see cref="ShadowLightsPerUnit"/> 개의 반대쪽으로 눕힌 실루엣. 발밑 동그란 접지 그림자는 2026-11-29 뺐다
+    /// (사용자 "아래 동그란 그림자는 없어도 되지 않나" — 등불 그림자가 생겨 겹쳐 보였다).
     /// 실루엣: 그림 픽셀 (x, y) → 발 F + 가로 축 × (x − F.x) + 빛 반대 방향 × (F.y − y) × 길이 배율 — 바닥 공간(세로 ×2)에서 계산해 화면으로 되돌린다.
     /// 길이 배율 = 바닥 거리 / 빛 높이(0.3~1.5), 진하기 = 발밑 빛 세기(감쇠 × 밝기) × 0.75(상한 <see cref="ShadowMaxAlpha"/>) × 모양 알파.
     /// </summary>
     public void DrawShadows(IReadOnlyList<ShapeDraw> shapes, ReadOnlySpan<PointLight> lights, Int2 lightSize, Matrix toLight,
-                            Vector2 camera, Vector2 viewSize, Texture2D soft)
+                            Vector2 camera, Vector2 viewSize)
     {
         if (GroundRT is null) return;
         foreach (var list in _shadowQuads.Values) list.Clear();
-        _contactQuads.Clear();
         Span<(float C, int I)> best = stackalloc (float, int)[ShadowLightsPerUnit];
         foreach (var s in shapes)
         {
             if (!s.Caster || s.Alpha <= 0f) continue;
             var foot = s.Foot;
-            var cw = Math.Clamp(s.Dest.Width * 0.8f, 24f, 80f);
-            AddQuad(_contactQuads, soft, new Rectangle(0, 0, soft.Width, soft.Height),
-                    new XnaVector2(foot.X - cw * 0.5f, foot.Y - cw * 0.225f), new XnaVector2(cw, 0f), new XnaVector2(0f, cw * 0.45f), ContactAlpha * s.Alpha);
 
             var n = 0;
             for (var i = 0; i < lights.Length; i++)
@@ -363,25 +357,18 @@ public sealed class ShaderLight : IDisposable
                 var l = lights[best[k].I];
                 var v = foot - l.Pos;
                 var g = new Vector2(v.X, v.Y * 2f);                               // 바닥 공간(아이소 세로 ×2)
-                var dg = g.Length();
-                var dir = g / dg;
-                var perp = new Vector2(-dir.Y, dir.X);
-                if (perp.X < 0f || (perp.X == 0f && perp.Y < 0f)) perp = -perp;
-                // 가로 축: 빛이 앞뒤면 화면 가로 그대로, 옆이면 빛과 직각 쪽으로 — 몸 두께가 남게
-                var w = Vector2.Normalize(new Vector2(MathF.Abs(dir.Y), 0f) + perp * MathF.Abs(dir.X));
-                var len = Math.Clamp(dg / (l.Height > 0f ? l.Height : FlatLightHeight), 0.3f, 1.5f);
-                // 그림 사각형 (x, y) → F + S(w·(x − F.x) + dir·(F.y − y)·len), S = (gx, gy / 2)
-                XnaVector2 Map(float x, float y)
-                {
-                    var p = w * (x - foot.X) + dir * ((foot.Y - y) * len);
-                    return new XnaVector2(foot.X + p.X, foot.Y + p.Y * 0.5f);
-                }
-                var o = Map(s.Dest.X0, s.Dest.Y0);
-                var ax = Map(s.Dest.X1, s.Dest.Y0) - o;
-                var ay = Map(s.Dest.X0, s.Dest.Y1) - o;
-                var a = MathF.Min(ShadowMaxAlpha, best[k].C * 0.75f) * s.Alpha;
-                if (!_shadowQuads.TryGetValue(s.Texture, out var list)) _shadowQuads[s.Texture] = list = new List<VertexPositionColorTexture>(256);
-                AddQuad(list, s.Texture, s.Source, o, ax, ay, a);
+                var len = Math.Clamp(g.Length() / (l.Height > 0f ? l.Height : FlatLightHeight), 0.3f, 1.5f);
+                AddSilhouette(s, g, len, MathF.Min(ShadowMaxAlpha, best[k].C * 0.75f) * s.Alpha);
+            }
+            // 주인공 자신의 허리 등불 그림자(2026-11-29 사용자 "주인공도 내 허리 등불에 의해 그림자가 생기게"): 등불이 몸 바로 옆이라 거리 ÷ 높이로는 길이가 0 에 가깝다 —
+            // 등불 반대쪽으로 고정 길이·진하기(HeroLantern.SelfShadowLength·SelfShadowAlpha)로 눕힌다. 다른 유닛 계산(Contribution)에서는 그대로 뺀다
+            foreach (var l in lights)
+            {
+                if (!l.Lantern) continue;
+                var v = foot - l.Pos;
+                var g = new Vector2(v.X, v.Y * 2f);
+                if (g.LengthSquared() < 1f || Vector2.Distance(foot, l.Pos) >= HeroLantern.SelfRadius) continue;
+                AddSilhouette(s, g, HeroLantern.SelfShadowLength, HeroLantern.SelfShadowAlpha * s.Alpha);
             }
         }
 
@@ -393,10 +380,31 @@ public sealed class ShaderLight : IDisposable
         _device.BlendState = Darken;
         _device.DepthStencilState = DepthStencilState.None;
         _device.RasterizerState = RasterizerState.CullNone;
-        p["Soft"]?.SetValue(1f);
-        Flush(soft, _contactQuads, SamplerState.LinearClamp);
         p["Soft"]?.SetValue(0f);
         foreach (var (tex, list) in _shadowQuads) Flush(tex, list, SamplerState.PointClamp);
+    }
+
+    /// <summary>
+    /// 모양 <paramref name="s"/> 를 바닥 공간 방향 <paramref name="away"/>(빛 → 발, 세로 ×2) 쪽으로 <paramref name="len"/> 배 눕힌 실루엣 하나.
+    /// 그림 사각형 (x, y) → F + S(w·(x − F.x) + dir·(F.y − y)·len), S = (gx, gy / 2). 가로 축 w: 빛이 앞뒤면 화면 가로 그대로, 옆이면 빛과 직각 쪽 — 몸 두께가 남게.
+    /// </summary>
+    private void AddSilhouette(in ShapeDraw s, Vector2 away, float len, float alpha)
+    {
+        var foot = s.Foot;
+        var dir = Vector2.Normalize(away);
+        var perp = new Vector2(-dir.Y, dir.X);
+        if (perp.X < 0f || (perp.X == 0f && perp.Y < 0f)) perp = -perp;
+        var w = Vector2.Normalize(new Vector2(MathF.Abs(dir.Y), 0f) + perp * MathF.Abs(dir.X));
+        XnaVector2 Map(float x, float y)
+        {
+            var p = w * (x - foot.X) + dir * ((foot.Y - y) * len);
+            return new XnaVector2(foot.X + p.X, foot.Y + p.Y * 0.5f);
+        }
+        var o = Map(s.Dest.X0, s.Dest.Y0);
+        var ax = Map(s.Dest.X1, s.Dest.Y0) - o;
+        var ay = Map(s.Dest.X0, s.Dest.Y1) - o;
+        if (!_shadowQuads.TryGetValue(s.Texture, out var list)) _shadowQuads[s.Texture] = list = new List<VertexPositionColorTexture>(256);
+        AddQuad(list, s.Texture, s.Source, o, ax, ay, alpha);
     }
 
     /// <summary>빛 하나가 발 자리에 닿는 세기(감쇠 × 밝기 × 세기) — 발과 거의 같은 자리의 빛(자기 빛)·주인공 자신의 허리 등불은 0.</summary>

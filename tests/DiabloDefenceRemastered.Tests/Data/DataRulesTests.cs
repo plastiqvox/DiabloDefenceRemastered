@@ -248,8 +248,8 @@ public sealed class DataRulesTests
     public void HeroLight_OutsideRange_IsError()
     {
         var f = new LoaderFixture();
-        f.Stage["lighting"]!["hero_light"]!["radius"] = 360;
-        One(f, "주인공 빛 반경 360");
+        f.Stage["lighting"]!["hero_light"]!["radius"] = 260;   // 하한 300(2026-11-29)
+        One(f, "주인공 빛 반경 260");
 
         var g = new LoaderFixture();
         g.Stage["events"] = new JsonArray(LoaderFixture.Obj("""{ "at": "00:30", "type": "light_change", "set": [ { "path": "hero_light.radius", "value": [500] } ] }"""));

@@ -224,8 +224,13 @@ public static class HeroLantern
     public const float Side = 10f;
     /// <summary>방향이 바뀔 때 옆 자리를 따라가는 몫(프레임마다 — 돌 때 빛·그림자가 튀지 않게).</summary>
     public const float Follow = 0.18f;
-    /// <summary>주인공 발에서 이 안이면 그 몸은 등불 그림자를 드리우지 않는다(자기 등불).</summary>
+    /// <summary>주인공 발에서 이 안이면 그 몸은 자기 등불 — 다른 유닛처럼 거리로 계산하지 않고 아래 고정 그림자.</summary>
     public const float SelfRadius = 24f;
+    /// <summary>
+    /// 자기 등불 그림자 길이(몸 그림 높이 배)·진하기(0..1) — 2026-11-29 사용자 "주인공도 내 허리 등불에 의해 그림자". 등불이 몸 바로 옆이라
+    /// 거리 ÷ 높이로는 길이가 0 에 가까워 고정 값으로 등불 반대쪽에 눕힌다(<c>ShaderLight.DrawShadows</c>).
+    /// </summary>
+    public const float SelfShadowLength = 0.8f, SelfShadowAlpha = 0.45f;
 
     /// <summary>
     /// 바라보는 방향 <paramref name="facing"/>(화면 방향)의 오른쪽 옆(바닥 공간 직각 → 화면, 세로 ½) 단위 방향. 방향이 없으면 화면 오른쪽.

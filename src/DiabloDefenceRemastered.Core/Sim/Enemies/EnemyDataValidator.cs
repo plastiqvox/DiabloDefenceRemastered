@@ -19,8 +19,8 @@ public sealed class EnemyDataValidator : IDataValidator
 {
     public string Name => "enemies";
 
-    /// <summary>13.5-15 의 빛 반경 범위(기획 10.5-3 하한, 화면 가로 반폭).</summary>
-    public const float MinLight = 380f, MaxLight = 480f;
+    /// <summary>13.5-15 의 빛 반경 범위(기획 10.5-3 하한, 화면 가로 반폭). 하한 380 → 300(2026-11-29 사용자 "시야도 300 으로 바꾸자 기본은").</summary>
+    public const float MinLight = 300f, MaxLight = 480f;
 
     public void Validate(GameDefs defs, ValidationContext ctx)
     {
@@ -264,7 +264,10 @@ public sealed class EnemyDataValidator : IDataValidator
         return f >= 1 ? (f - 1) * (c.FrameTime ?? set!.FrameTime) : 0f;
     }
 
-    /// <summary>13.5-15: 빛 반경 범위와 나오는 <c>kite</c> 적의 띠.</summary>
+    /// <summary>
+    /// 13.5-15: 빛 반경 범위. 예전엔 나오는 <c>kite</c> 적의 띠 최대 + edge + ranged_margin ≤ 빛 반경도 봤는데 2026-11-29 시야를 300 으로 줄이며 뺐다
+    /// (사용자 결정 "띠는 그대로" — 원거리 적 띠 220~320 이 시야 끝을 넘는다. 원거리 적은 또렷이 보일 때만 쏘고(<c>SeenClearly</c>) 안 보이면 다가가 시야를 되찾으니 어둠 속에서 쏘지 않는다).
+    /// </summary>
     private static void CheckSight(GameDefs defs, StageDef stage, ValidationContext ctx)
     {
         var radii = new List<float> { stage.Lighting.HeroLight.Radius };
@@ -275,20 +278,6 @@ public sealed class EnemyDataValidator : IDataValidator
         foreach (var r in radii)
             if (r < MinLight || r > MaxLight)
                 ctx.Add("", "$.lighting", $"스테이지 '{stage.Id}': 주인공 빛 반경 {r} 이 {MinLight}~{MaxLight} 밖이다(13.5-15)");
-        var sight = defs.Rules.Sight;
-        if (sight is null) return;
-        var need = 0f;
-        string? who = null;
-        foreach (var enemy in StageReach.Enemies(stage, defs))
-            foreach (var pd in enemy.Behaviors)
-                if (pd.Instance is Kite k && k.Max + sight.Edge + sight.RangedMargin > need)
-                {
-                    need = k.Max + sight.Edge + sight.RangedMargin;
-                    who = enemy.Id;
-                }
-        foreach (var r in radii)
-            if (who is not null && r < need)
-                ctx.Add("", "$.lighting", $"스테이지 '{stage.Id}': 빛 반경 {r} < '{who}' kite 띠 최대 + edge + ranged_margin = {need}(13.5-15)");
     }
 
     /// <summary>13.5-18(경고, 방 판): 정예 방끼리·마지막 정예 방과 보스 방 사이 일반 방 1개 미만, 정예 방 t 시작끼리 2:00 미만, 정예 방 구간이 바로 앞 구간보다 큼.</summary>
