@@ -90,6 +90,7 @@ public sealed class InputMap
     public static string TypedText(KeyboardState keys, KeyboardState prev)
     {
         var s = "";
+        var shift = keys.IsKeyDown(Keys.LeftShift) || keys.IsKeyDown(Keys.RightShift);
         foreach (var k in keys.GetPressedKeys())
         {
             if (prev.IsKeyDown(k)) continue;
@@ -98,6 +99,8 @@ public sealed class InputMap
             else if (k is >= Keys.NumPad0 and <= Keys.NumPad9) s += (char)('0' + (k - Keys.NumPad0));
             else if (k == Keys.Space) s += ' ';
             // 2026-11-28 콘솔 sight +N / -N: 부호·소수점(= 키는 Shift 없이도 + 로 — 콘솔에 = 를 쓰는 명령이 없다)
+            // Shift+- = _ (spawn skeleton_archer·weapon ice_bolt 같은 id)
+            else if (k == Keys.OemMinus && shift) s += '_';
             else if (k is Keys.OemMinus or Keys.Subtract) s += '-';
             else if (k is Keys.OemPlus or Keys.Add) s += '+';
             else if (k is Keys.OemPeriod or Keys.Decimal) s += '.';

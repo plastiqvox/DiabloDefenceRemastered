@@ -1,5 +1,9 @@
 using System.Globalization;
+using DiabloDefenceRemastered.Core.Sim.Enemies;
+using DiabloDefenceRemastered.Core.Sim.Heroes;
+using DiabloDefenceRemastered.Core.Sim.Progression;
 using DiabloDefenceRemastered.Core.Sim.Run;
+using DiabloDefenceRemastered.Core.Sim.Weapons;
 
 namespace DiabloDefenceRemastered.Core.Dev;
 
@@ -16,6 +20,10 @@ public readonly record struct CheatResult(string Message, int? WarpTo = null);
 /// <item><c>rooms</c> — 이 액트 방 목록(번호·종류·맵)</item>
 /// <item><c>sight</c> — 시야(주인공 빛) 반경 보기, <c>sight N</c>·<c>sight +N</c>·<c>sight -N</c> — 정하기·늘리기·줄이기(px, <see cref="SightMin"/>~<see cref="SightMax"/>),
 /// <c>sight reset</c> — 정의 값으로(2026-11-28 사용자 "캐릭터 시야를 콘솔로 조절"). 조명 바꾸기 이벤트보다 우선하고 다음 방에도 이어짐</item>
+/// <item>2026-11-28 사용자 "무기 레벨 올리는 명령", "디버깅을 위한 콘솔 명령어 — 몬스터 소환 같은 것도":
+/// <c>weapon</c> — 가진 무기 목록, <c>weapon 대상 [N|+N|-N|max]</c> — 대상(<c>q</c>~<c>r</c>·<c>1</c>~<c>4</c>·무기 id·<c>all</c>)의 레벨(값이 없으면 +1, <c>weapon max</c> = 모두 만렙).
+/// <c>spawn 적id [수] [elite|unique]</c> — 주인공 둘레에 적 소환(상한 검사 없음), <c>kill</c> — 살아 있는 적 모두 무너뜨림(방 단계는 그대로),
+/// <c>heal</c> — 체력·마나 가득, <c>gold [N]</c> — 금화, <c>lvup [N]</c> — 레벨 N 번 오름(레벨업 창은 콘솔을 닫으면)</item>
 /// </list>
 /// </summary>
 public static class CheatCommands
@@ -30,7 +38,7 @@ public static class CheatCommands
         switch (parts[0])
         {
             case "help":
-                return new CheatResult("clear · next · room N · boss · rooms · god · sight [N|+N|-N|reset] · shards N · help");
+                return new CheatResult("clear · next · room N · boss · rooms · god · sight [N|+N|-N|reset] · weapon [대상 N|+N|max] · spawn 적 [수] [elite|unique] · kill · heal · gold N · lvup N · shards N");
             case "sight":
                 return Sight(session, parts.Length > 1 ? parts[1] : null);
             case "clear":
@@ -49,23 +57,60 @@ public static class CheatCommands
                 session.CheatGod = !session.CheatGod;
                 world.Options = world.Options with { God = session.CheatGod };
                 return new CheatResult(session.CheatGod ? "무적 켬" : "무적 끔");
+            case "weapon":
+                return Weapon(world, parts.Length > 1 ? parts[1] : null, parts.Length > 2 ? parts[2] : null);
+            case "spawn":
+                return Spawn(world, parts[1..]);
+            case "kill":
+            {
+                var alive = 0;
+                foreach (var e in world.Enemies.Items) if (e.IsAlive) alive++;
+                world.CollapseEnemies();
+                return new CheatResult($"적 {alive} 마리 무너뜨림");
+            }
+            case "heal":
+                world.Hero.ManaReady = false;   // 다음 계산에서 마나 가득(방 시작과 같은 길)
+                HeroStats.Recompute(world);
+                world.Hero.Hp = world.Hero.MaxHp;
+                return new CheatResult(string.Create(CultureInfo.InvariantCulture, $"체력 {world.Hero.Hp:0} · 마나 {world.Hero.Mana:0}"));
+            case "gold":
+            {
+                var gold = Count(parts, 1000, 1, 1_000_000);
+                Wallet.Earn(world, gold);
+                return new CheatResult($"금화 +{gold} (지갑 {world.Hero.Gold})");
+            }
+            case "lvup":
+            {
+                if (world.Progression is not ProgressionService p) return new CheatResult("레벨이 없는 판이다");
+                var levels = Count(parts, 1, 1, 50);
+                for (var i = 0; i < levels; i++) p.AddXp(Math.Max(1, p.XpToNext - p.Xp));
+                return new CheatResult($"레벨 {p.Level} (레벨업 대기 {p.PendingLevelUps} — 콘솔을 닫으면 창)");
+            }
             default:
                 return new CheatResult($"모르는 명령 '{parts[0]}' — help");
         }
     }
 
     /// <summary>명령 이름(Tab 자동 완성 — 2026-11-28). <c>shards</c> 는 콘솔 창이 직접 처리하지만 완성 목록에는 넣는다.</summary>
-    public static readonly string[] Names = ["boss", "clear", "god", "help", "next", "room", "rooms", "shards", "sight"];
+    public static readonly string[] Names = ["boss", "clear", "gold", "god", "heal", "help", "kill", "lvup", "next", "room", "rooms", "shards", "sight", "spawn", "weapon"];
     /// <summary>뒤에 값을 받는 명령(완성하면 띄어쓰기까지 붙임).</summary>
-    private static readonly string[] TakesArg = ["room", "shards", "sight"];
-    /// <summary>명령별 둘째 낱말 후보.</summary>
-    private static readonly Dictionary<string, string[]> Args = new() { ["sight"] = ["reset"] };
+    private static readonly string[] TakesArg = ["gold", "lvup", "room", "shards", "sight", "spawn", "weapon"];
+
+    /// <summary>명령별 둘째 낱말 후보 — <c>weapon</c> 은 가진 무기 id, <c>spawn</c> 은 적 id(세션이 있을 때).</summary>
+    private static string[] Args(string cmd, RunSession? session) => cmd switch
+    {
+        "sight" => ["reset"],
+        "weapon" => session is null ? ["all", "max"]
+            : ["all", "max", .. OwnedWeapons(session.World.Hero).Select(i => session.World.Hero.Weapons[i].Def!.Id).Order(StringComparer.Ordinal)],
+        "spawn" => session is null ? [] : [.. session.World.Defs.Enemies.All.Select(e => e.Id).Order(StringComparer.Ordinal)],
+        _ => [],
+    };
 
     /// <summary>
-    /// Tab 자동 완성: 첫 낱말이면 명령 이름, <c>sight </c> 뒤면 둘째 낱말. 후보가 하나면 끝까지(값을 받는 명령은 띄어쓰기까지),
+    /// Tab 자동 완성: 첫 낱말이면 명령 이름, 명령 뒤면 둘째 낱말(<see cref="Args"/>). 후보가 하나면 끝까지(값을 받는 명령은 띄어쓰기까지),
     /// 여럿이면 공통 앞부분까지 늘리고 <paramref name="candidates"/> 에 후보를 돌려준다(부르는 쪽이 보여 줌). 줄은 소문자로 본다.
     /// </summary>
-    public static string Complete(string line, out IReadOnlyList<string> candidates)
+    public static string Complete(string line, out IReadOnlyList<string> candidates, RunSession? session = null)
     {
         candidates = [];
         var text = line.TrimStart().ToLowerInvariant();
@@ -82,7 +127,8 @@ public static class CheatCommands
         {
             var cmd = text[..space];
             var rest = text[(space + 1)..].TrimStart();
-            if (!Args.TryGetValue(cmd, out var args) || rest.Contains(' ')) return line;
+            var args = Args(cmd, session);
+            if (args.Length == 0 || rest.Contains(' ')) return line;
             head = cmd + " ";
             word = rest;
             pool = args;
@@ -124,6 +170,112 @@ public static class CheatCommands
         session.CheatSight = next;
         lighting.HeroLightRadiusOverride = next;
         return new CheatResult(Now());
+    }
+
+    /// <summary>둘째 낱말 정수(없으면 <paramref name="fallback"/>, 범위로 자름).</summary>
+    private static int Count(string[] parts, int fallback, int min, int max) =>
+        parts.Length > 1 && int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var v) ? Math.Clamp(v, min, max) : fallback;
+
+    /// <summary>무기가 든 칸(그릇 순서 — 키 Q·W·E·R 순서와 같다).</summary>
+    private static List<int> OwnedWeapons(Hero hero)
+    {
+        var list = new List<int>();
+        for (var i = 0; i < WeaponSlots.SlotCount; i++) if (!hero.Weapons[i].IsEmpty) list.Add(i);
+        return list;
+    }
+
+    private static string WeaponList(Hero hero, List<int> slots)
+    {
+        if (slots.Count == 0) return "무기 없음";
+        return string.Join(" · ", slots.Select(i =>
+        {
+            var s = hero.Weapons[i];
+            var key = WeaponsSystem.SpellIndex(hero, i);
+            var k = key >= 0 ? "QWER"[key].ToString() : "-";
+            return $"{k} {s.Def!.Id} {(s.Evolved ? "진화" : $"{s.Level}/{s.Def.MaxLevel}")}";
+        }));
+    }
+
+    /// <summary>weapon: 대상 칸들의 레벨을 바꾼다(<see cref="Build.AddWeaponLevels"/> — 진화한 무기는 그대로).</summary>
+    private static CheatResult Weapon(World world, string? target, string? amount)
+    {
+        var hero = world.Hero;
+        var slots = OwnedWeapons(hero);
+        if (target is null) return new CheatResult(WeaponList(hero, slots));
+        if (target == "max") (target, amount) = ("all", "max");
+        amount ??= "+1";
+        List<int> picked;
+        if (target == "all") picked = slots;
+        else
+        {
+            var key = target.Length == 1 ? "qwer".IndexOf(target[0]) : -1;
+            if (key < 0 && int.TryParse(target, NumberStyles.None, CultureInfo.InvariantCulture, out var n) && n is >= 1 and <= 4) key = n - 1;
+            var slot = key >= 0
+                ? slots.FirstOrDefault(i => WeaponsSystem.SpellIndex(hero, i) == key, -1)
+                : slots.FirstOrDefault(i => hero.Weapons[i].Def!.Id == target, -1);
+            if (slot < 0) return new CheatResult($"무기 '{target}' 없음 — {WeaponList(hero, slots)}");
+            picked = [slot];
+        }
+        var relative = amount[0] is '+' or '-';
+        if (amount != "max" && !int.TryParse(amount, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out _))
+            return new CheatResult("weapon 대상 [N|+N|-N|max] — 대상 = q~r · 1~4 · 무기 id · all");
+        foreach (var i in picked)
+        {
+            var s = hero.Weapons[i];
+            var v = amount == "max" ? 0 : int.Parse(amount, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture);
+            var delta = amount == "max" ? s.Def!.MaxLevel - s.Level : relative ? v : v - s.Level;
+            if (delta != 0) Build.AddWeaponLevels(world, i, delta);
+        }
+        world.Combat.StatsDirty = true;
+        HeroStats.Recompute(world);
+        return new CheatResult(WeaponList(hero, picked));
+    }
+
+    /// <summary>소환 한 번 최대 마리 수.</summary>
+    public const int SpawnMax = 50;
+    /// <summary>주인공에서 소환 자리까지 처음 반경(px) — 못 서면 줄여 본다.</summary>
+    private const float SpawnRadius = 150f;
+
+    /// <summary>spawn: 주인공 둘레 고른 간격(출처 <see cref="SpawnSource.Stress"/> — 상한 검사 없음). id 는 정확히, 아니면 앞부분이 하나만 맞을 때.</summary>
+    private static CheatResult Spawn(World world, string[] args)
+    {
+        const string usage = "spawn 적id [수] [elite|unique] — Tab 으로 id 완성";
+        if (args.Length == 0) return new CheatResult(usage);
+        var enemies = world.Defs.Enemies;
+        if (!enemies.TryGet(args[0], out var def))
+        {
+            var match = enemies.All.Where(e => e.Id.StartsWith(args[0], StringComparison.Ordinal)).Select(e => e.Id).ToArray();
+            if (match.Length != 1)
+                return new CheatResult(match.Length == 0 ? $"모르는 적 '{args[0]}' — {usage}" : $"여럿: {string.Join("  ", match.Take(10))}{(match.Length > 10 ? " …" : "")}");
+            def = enemies.Get(match[0]);
+        }
+        var count = 1;
+        var rank = EnemyRank.Normal;
+        foreach (var a in args[1..])
+        {
+            if (int.TryParse(a, NumberStyles.None, CultureInfo.InvariantCulture, out var v)) count = Math.Clamp(v, 1, SpawnMax);
+            else if (a == "elite") rank = EnemyRank.Elite;
+            else if (a == "unique") rank = EnemyRank.Unique;
+            else return new CheatResult(usage);
+        }
+        var hero = world.Hero.Pos;
+        var r = EnemyFactory.BodyRadius(world, def, rank);
+        var start = world.Rng.Spawn.Angle();
+        var placed = 0;
+        for (var k = 0; k < count; k++)
+        {
+            var dir = MathX.FromAngle(start + MathF.Tau * k / count);
+            for (var rr = SpawnRadius; rr >= 30f; rr -= 20f)
+            {
+                var p = hero + dir * rr;
+                if (!world.Nav.IsInsideMap(p) || world.Nav.Clearance(p) < r + 4f) continue;
+                EnemyFactory.Create(world, def, rank, [], p, new SpawnContext(SpawnSource.Stress, EntityId.None));
+                placed++;
+                break;
+            }
+        }
+        var rankName = rank switch { EnemyRank.Elite => " 정예", EnemyRank.Unique => " 우두머리", _ => "" };
+        return new CheatResult(placed == 0 ? $"'{def.Id}' 놓을 자리가 없다" : $"{def.Id}{rankName} {placed} 마리 소환");
     }
 
     private static CheatResult Warp(int index, int count) =>

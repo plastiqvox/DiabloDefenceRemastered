@@ -9,7 +9,7 @@ namespace DiabloDefenceRemastered.Scenes.Overlays;
 /// 열린 동안 판은 멈춘다. 글자는 영문·숫자·띄어쓰기(<see cref="InputFrame.Typed"/>), Backspace 지우기, Enter 실행(Space 는 띄어쓰기만).
 /// P 는 일시정지 대신 글자로 들어간다(Esc 는 Pause|Cancel 둘 다, P 는 Pause 만, Backspace 는 Cancel 만이라 셋을 가른다).
 /// 명령은 <see cref="CheatCommands"/>. 방을 옮기거나 클리어하면 닫는다.
-/// 2026-11-28: ↑/↓ 로 지난 명령 다시 불러오기(<see cref="PlayScene.ConsoleHistory"/>), Tab 자동 완성(명령 이름·<c>sight reset</c> — 후보가 여럿이면 기록 줄에 보임).
+/// 2026-11-28: ↑/↓ 로 지난 명령 다시 불러오기(<see cref="PlayScene.ConsoleHistory"/>), Tab 자동 완성(명령 이름·<c>sight reset</c>·가진 무기 id·적 id — 후보가 여럿이면 기록 줄에 보임).
 /// </summary>
 public sealed class ConsoleOverlay(GameFlow flow, PlayScene play) : IScene
 {
@@ -23,6 +23,8 @@ public sealed class ConsoleOverlay(GameFlow flow, PlayScene play) : IScene
     private string _draft = "";
     /// <summary>지난 명령 기록 최대 수.</summary>
     public const int MaxHistory = 50;
+    /// <summary>Tab 후보를 기록 줄에 보일 최대 수.</summary>
+    public const int MaxCandidates = 8;
 
     public bool PausesBelow => true;
     public bool DrawsBelow => true;
@@ -79,9 +81,11 @@ public sealed class ConsoleOverlay(GameFlow flow, PlayScene play) : IScene
     /// <summary>Tab 자동 완성(<see cref="CheatCommands.Complete"/>) — 후보가 여럿이면 기록 줄에 후보를 보여 줌.</summary>
     public void Complete()
     {
-        var next = CheatCommands.Complete(_line, out var candidates);
+        var next = CheatCommands.Complete(_line, out var candidates, play.Session);
         if (next.Length <= MaxLine) _line = next;
-        if (candidates.Count > 1) play.ConsoleLog.Add(string.Join("  ", candidates));
+        // 적 id 처럼 후보가 많으면 한 줄에 들어갈 만큼만(앞부분을 더 치면 좁혀진다)
+        if (candidates.Count > 1)
+            play.ConsoleLog.Add(string.Join("  ", candidates.Take(MaxCandidates)) + (candidates.Count > MaxCandidates ? $"  … (+{candidates.Count - MaxCandidates})" : ""));
         _recall = -1;
     }
 
