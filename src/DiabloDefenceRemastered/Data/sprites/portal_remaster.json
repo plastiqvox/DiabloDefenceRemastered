@@ -1,0 +1,68 @@
+{
+  "sprites": [
+    {
+      "id": "portal_blue_open",
+      "source": "atlas",
+      "file": "own/objects/portal_blue.png",
+      "action": "open",
+      "frame": [
+        96,
+        128
+      ],
+      "directions": 1,
+      "frames": 16,
+      "origin": [
+        48,
+        112
+      ]
+    },
+    {
+      "id": "portal_blue_idle",
+      "source": "atlas",
+      "file": "own/objects/portal_blue.png",
+      "action": "idle",
+      "frame": [
+        96,
+        128
+      ],
+      "directions": 1,
+      "frames": 16,
+      "origin": [
+        48,
+        112
+      ]
+    },
+    {
+      "id": "portal_red_open",
+      "source": "atlas",
+      "file": "own/objects/portal_red.png",
+      "action": "open",
+      "frame": [
+        96,
+        128
+      ],
+      "directions": 1,
+      "frames": 16,
+      "origin": [
+        48,
+        112
+      ]
+    },
+    {
+      "id": "portal_red_idle",
+      "source": "atlas",
+      "file": "own/objects/portal_red.png",
+      "action": "idle",
+      "frame": [
+        96,
+        128
+      ],
+      "directions": 1,
+      "frames": 16,
+      "origin": [
+        48,
+        112
+      ]
+    }
+  ]
+}

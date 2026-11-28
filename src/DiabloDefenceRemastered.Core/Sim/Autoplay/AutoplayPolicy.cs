@@ -202,7 +202,7 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
             }
             if (NearestGatingPickup(world) is { } target) return new PlayerCommand(PathDir(world, target));
             // v0.9 상인 방: 창을 한 번 닫아야 보상을 받은 것 — 상인 자리(보상 자리)로 걸어가 연다(WP3 — 주인공 반경 + 20 안이면 열림)
-            if (room.Shop is { Visited: false }) return new PlayerCommand(PathDir(world, room.RewardSpot));
+            if (room.Shop is { Visited: false }) return new PlayerCommand(PathDir(world, Shops.ShopService.Spot(world)));   // 2026-11-28 행상 진열대 앞
             return new PlayerCommand(Avoid(world));
         }
         if (room is { Phase: RoomPhase.Doors } && room.Exits.Count > 0)

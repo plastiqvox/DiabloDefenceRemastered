@@ -76,6 +76,8 @@ public sealed record DevOptions
     public MapChoice? Map { get; init; }
     public string? Hero { get; init; }
     public ClockTime? StartAt { get; init; }
+    /// <summary>--reward &lt;보상 ID&gt;(2026-11-28): 시작 방의 보상을 이것으로(상인 방 연출 확인 — <c>--reward reward_peddler</c>).</summary>
+    public string? Reward { get; init; }
     public double TimeScale { get; init; } = 1;
     public bool God { get; init; }
     public int? Level { get; init; }
@@ -122,7 +124,7 @@ public sealed record DevOptions
     public bool DevRun =>
         Autoplay || Stage is not null || Room is not null || Map is not null || Capture is not null || CaptureAt.Count > 0 || CaptureOn is not null
         || Preview is not null || ValidateData || Stress is not null || Reveal || God || Level is not null || Weapons.Count > 0 || Passives.Count > 0 || Hero is not null
-        || BossHp is not null || Meta is not null;
+        || BossHp is not null || Meta is not null || Reward is not null;
 
     /// <summary>개발 옵션 실행이고 <c>--save-dir</c> 가 없으면 사용자 저장을 읽지도 쓰지도 않는다(8.3).</summary>
     public bool ProtectUserSave => DevRun && SaveDir is null;
@@ -150,7 +152,7 @@ public sealed record DevOptions
     /// </summary>
     public bool CaptureOnlyRun =>
         (Capture is not null || CaptureAt.Count > 0 || CaptureOn is not null) && !Autoplay && Stage is null && Room is null && Map is null && Preview is null
-        && !ValidateData && Stress is null && !Reveal && !God && Level is null && Weapons.Count == 0 && Passives.Count == 0 && Hero is null && BossHp is null && Meta is null;
+        && !ValidateData && Stress is null && !Reveal && !God && Level is null && Weapons.Count == 0 && Passives.Count == 0 && Hero is null && BossHp is null && Meta is null && Reward is null;
 
     /// <summary>캡처 파일 경로 목록(앱 초 → 경로). 시각이 둘 이상이면 이름 뒤에 <c>_&lt;초&gt;</c>.</summary>
     public string CapturePath(double seconds)
@@ -177,6 +179,7 @@ public sealed record DevOptions
         Check = Check,
         BossHp = BossHp,
         ForceMap = Room is not null ? Map?.ToString() : null,
+        ForceReward = Reward,
     };
 
     // ── 파싱 ─────────────────────────────────────────────
@@ -223,6 +226,7 @@ public sealed record DevOptions
                     case "--room": o = Value(name, ParseRoom, "<액트>:<순번>(1부터)") is { } room ? o with { Room = room } : o; break;
                     case "--map": o = Value(name, ParseMap, "<맵 ID>[@m]") is { } map ? o with { Map = map } : o; break;
                     case "--hero": o = o with { Hero = Text(name) }; break;
+                    case "--reward": o = o with { Reward = Text(name) }; break;
                     case "--start-at": o = Value(name, s => ClockTime.TryParse(s, out var t) ? t : (ClockTime?)null, "\"mm:ss\"") is { } at ? o with { StartAt = at } : o; break;
                     case "--time-scale": o = Value(name, s => PositiveDouble(s), "0 보다 큰 수") is { } ts ? o with { TimeScale = ts } : o; break;
                     case "--god": o = o with { God = true }; break;
@@ -361,7 +365,7 @@ public sealed record DevOptions
             "--seed", "--autoplay", "--autoplay-visit", "--background", "--stage", "--room", "--map", "--hero", "--start-at", "--time-scale", "--god",
             "--level", "--weapons", "--passives", "--affix", "--stress", "--freeze-ai", "--boss-hp", "--capture", "--capture-at", "--capture-on", "--quit-after",
             "--exit-on-result", "--timeout", "--window", "--vsync", "--mute", "--sound", "--sound-device", "--debug-nav", "--reveal", "--preview",
-            "--check", "--validate-data", "--log", "--log-ticks", "--log-hash", "--save-dir", "--meta",
+            "--check", "--validate-data", "--log", "--log-ticks", "--log-hash", "--save-dir", "--meta", "--reward",
         ];
 
         private static int Distance(string a, string b)
@@ -508,6 +512,8 @@ public sealed record DevOptions
         if (act is not null && (Stage is not null || Room is not null) && availability.MissingFor(act) is { Count: > 0 } off)
             Off($"액트 {act.Id} 는 꺼져 있다(없는 묶음: {string.Join(", ", off.Select(ContentBundles.Name))})");
         startRoom ??= act is { Rooms.Count: > 0 } ? act.Rooms[0] : null;
+
+        if (Reward is { } rewardId && !defs.Rewards.TryGet(rewardId, out _)) Bad($"--reward '{rewardId}' 보상이 없다");
 
         // --start-at 상한(방 종류마다 — RoomStartLimits)
         if (StartAt is { } at && startRoom is not null && defs.Rules.Rooms is { } roomRules)

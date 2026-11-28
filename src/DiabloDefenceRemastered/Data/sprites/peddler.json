@@ -1,0 +1,110 @@
+{
+  "sprites": [
+    {
+      "id": "peddler_idle",
+      "source": "atlas",
+      "file": "own/monsters/peddler.png",
+      "action": "idle",
+      "frame": [
+        160,
+        192
+      ],
+      "directions": 8,
+      "frames": 12,
+      "origin": [
+        80,
+        136
+      ]
+    },
+    {
+      "id": "peddler_walk",
+      "source": "atlas",
+      "file": "own/monsters/peddler.png",
+      "action": "walk",
+      "frame": [
+        160,
+        192
+      ],
+      "directions": 8,
+      "frames": 24,
+      "origin": [
+        80,
+        136
+      ]
+    },
+    {
+      "id": "peddler_greet",
+      "source": "atlas",
+      "file": "own/monsters/peddler.png",
+      "action": "greet",
+      "frame": [
+        160,
+        192
+      ],
+      "directions": 8,
+      "frames": 12,
+      "origin": [
+        80,
+        136
+      ]
+    },
+    {
+      "id": "merchant_stall",
+      "source": "atlas",
+      "file": "own/objects/merchant_stall.png",
+      "action": "idle",
+      "frame": [
+        160,
+        128
+      ],
+      "directions": 1,
+      "frames": 1,
+      "origin": [
+        80,
+        96
+      ]
+    },
+    {
+      "id": "merchant_door",
+      "source": "atlas",
+      "file": "own/objects/merchant_door.png",
+      "action": "open",
+      "frame": [
+        160,
+        192
+      ],
+      "directions": 1,
+      "frames": 6,
+      "origin": [
+        80,
+        160
+      ]
+    }
+  ],
+  "sprite_sets": [
+    {
+      "id": "set_ghoul_peddler",
+      "base_speed": 26,
+      "base_radius": 14,
+      "body_height": 72,
+      "frame_time": 0.08,
+      "variants": [
+        ""
+      ],
+      "clips": {
+        "idle": {
+          "sprite": "peddler_idle",
+          "frame_time": 0.16
+        },
+        "walk": {
+          "sprite": "peddler_walk",
+          "frame_time": 0.08
+        },
+        "greet": {
+          "sprite": "peddler_greet",
+          "frame_time": 0.08
+        }
+      }
+    }
+  ]
+}

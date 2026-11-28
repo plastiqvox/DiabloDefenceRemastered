@@ -4,7 +4,7 @@ namespace DiabloDefenceRemastered.Core.Common;
 /// 그림 묶음의 클립 이름(<c>sprite_sets[].clips</c> 의 키, 원작 클립 이름 — 설계서 6.3).
 /// <c>Special</c> = 몬스터의 시전·함성·소환(v0.2 의 cast), <c>Cast*</c> = 주인공 시전(무기 <c>cast_clip</c>).
 /// </summary>
-public enum ClipKind : byte { Idle, Walk, Attack, Special, Die, CastFire, CastLightning, CastMagic }
+public enum ClipKind : byte { Idle, Walk, Attack, Special, Die, CastFire, CastLightning, CastMagic, Greet }
 
 [Flags]
 public enum AnimStep : byte

@@ -194,7 +194,7 @@ public class ShopRunCarryTests
                 cmd = new PlayerCommand(Vector2.Zero, pick switch { 0 => CommandButtons.Choice1, 1 => CommandButtons.Choice2, 2 => CommandButtons.Choice3, _ => CommandButtons.Skip });
                 if (pick >= 0 && w.Combat.ShopLockTicks == 0) script.Bought++;
             }
-            else if (room.Shop is { Visited: false } && room.Phase is RoomPhase.Reward or RoomPhase.Doors) w.Hero.Pos = w.Hero.PrevPos = room.RewardSpot;
+            else if (room.Shop is { Visited: false } && room.Phase is RoomPhase.Reward or RoomPhase.Doors) w.Hero.Pos = w.Hero.PrevPos = Core.Sim.Shops.ShopService.Spot(w);   // 2026-11-28 행상 진열대 앞
             else if (room.Phase == RoomPhase.Reward)
             {
                 foreach (var p in w.Pickups.Items)

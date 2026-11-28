@@ -73,6 +73,8 @@ public sealed record ClipSetDef
     public ClipDef? CastFire { get; init; }
     public ClipDef? CastLightning { get; init; }
     public ClipDef? CastMagic { get; init; }
+    /// <summary>인사(2026-11-28 행상 — 손을 들어 부름, 한 번 재생한 뒤 idle). 상인 묶음만 쓴다.</summary>
+    public ClipDef? Greet { get; init; }
 
     public ClipDef? Get(ClipKind kind) => kind switch
     {
@@ -84,6 +86,7 @@ public sealed record ClipSetDef
         ClipKind.CastFire => CastFire,
         ClipKind.CastLightning => CastLightning,
         ClipKind.CastMagic => CastMagic,
+        ClipKind.Greet => Greet,
         _ => null,
     };
 }

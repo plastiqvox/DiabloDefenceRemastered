@@ -94,11 +94,11 @@
     { "id": "fx_poison_pool", "sprite": "acidpud2", "frames": [1, 4], "loop": true, "frame_time": 0.1,
       "intro": { "sprite": "acidpud1", "frames": [1, 9] }, "fit_radius": 40, "blend": "alpha" },
     // 포탈(2026-11-15 사용자 결정 "둘레 문을 없애고 출구는 포탈, 적은 붉은 포탈에서"): 열림(16) 한 번 → 유지(16) 반복. 출구 푸른 포탈은 방이 끝날 때까지 그리기가 반복하고,
-    // 적 붉은 포탈은 표시 이벤트라 열림 + 한 바퀴(약 1.9초)만 — rules.rooms.portals
-    { "id": "fx_portal_blue", "sprite": "portal2", "frames": [1, 16], "loop": true, "frame_time": 0.06,
-      "intro": { "sprite": "portal1", "frames": [1, 16] }, "blend": "alpha", "light": { "fx": "portal", "color": [110, 150, 255], "radius_mul": 2.0 } },
-    { "id": "fx_portal_red", "sprite": "rportal2", "frames": [1, 16], "loop": true, "frame_time": 0.06,
-      "intro": { "sprite": "rportal1", "frames": [1, 16] }, "blend": "alpha", "light": { "fx": "portal", "color": [255, 70, 50], "radius_mul": 2.0 } }
+    // 적 붉은 포탈은 표시 이벤트라 열림 + 한 바퀴(약 1.9초)만 — rules.rooms.portals. 2026-11-28 그림을 직접 제작한 portal_blue_*·portal_red_*(sprites/portal_remaster.json)로 바꿈 — 원작 portal1·2·rportal1·2 와 같은 칸·원점·프레임
+    { "id": "fx_portal_blue", "sprite": "portal_blue_idle", "frames": [1, 16], "loop": true, "frame_time": 0.06,
+      "intro": { "sprite": "portal_blue_open", "frames": [1, 16] }, "blend": "alpha", "light": { "fx": "portal", "color": [110, 150, 255], "radius_mul": 2.0 } },
+    { "id": "fx_portal_red", "sprite": "portal_red_idle", "frames": [1, 16], "loop": true, "frame_time": 0.06,
+      "intro": { "sprite": "portal_red_open", "frames": [1, 16] }, "blend": "alpha", "light": { "fx": "portal", "color": [255, 70, 50], "radius_mul": 2.0 } }
   ],
   "projectiles": [
     // 기획 13.7: 화살 arrows 원색 ×0.9, 반경 4, 260px/s, 350px, 장애물 막힘. 대체 그림: exe 화살(16방향)

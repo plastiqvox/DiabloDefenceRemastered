@@ -39,6 +39,8 @@ public sealed record RunOptions
     /// --room 과 함께 준 --map(2026-11-23 — 3D 방 확인): 시작 방의 맵을 이 맵 ID(거울판이면 끝에 <c>@m</c>)로 바꾼다. 문 이름은 성당 맵들이 같은 넷이라 그대로 쓴다.
     /// </summary>
     public string? ForceMap { get; init; }
+    /// <summary>--reward(2026-11-28 — 상인 방 연출 확인): 시작 방의 보상을 이 보상 ID 로. 둘째 방부터는 쓰지 않는다.</summary>
+    public string? ForceReward { get; init; }
 }
 
 /// <summary>개발 옵션 적용. 월드를 만들고 첫 틱 전에 등록 순서대로 부른다.</summary>

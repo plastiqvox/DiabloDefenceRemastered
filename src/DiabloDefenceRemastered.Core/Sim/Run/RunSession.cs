@@ -53,7 +53,8 @@ public sealed class RunSession
         ComputeAreaScales(start.StartAct);
 
         // --room 으로 그 방부터면 앞 방 RewardOrder 의 첫 칸(상태 거르기 없이 — 앞 방이 없으므로, v0.8: 정예·보스 방도 덤으로 같음) [해석]
-        var reward = index == 0 ? FirstRoomReward(plan) : FirstOrNull(plan.Rooms[index - 1].RewardOrder);
+        var reward = start.Options.ForceReward is { } forcedReward ? defs.Rewards.Get(forcedReward)   // --reward(2026-11-28)
+            : index == 0 ? FirstRoomReward(plan) : FirstOrNull(plan.Rooms[index - 1].RewardOrder);
         World = Enter(index, reward, startClock, start.Options, carry: null);
         // 영구 성장(2026-11-15): 새 판의 첫 방에 한 번 — 능력치·시작 물약·재추첨·죽음 거부. 그 뒤 방은 짐으로 넘어감
         Progression.MetaProgress.ApplyStart(World);
@@ -263,6 +264,7 @@ public sealed class RunSession
             var hero = world.Hero;
             room.Shop = ShopStock.Create(merchant, act.ActNumber, plan.Number, Run.Seed, _defs,
                                          new ShopPotions(hero.Potions, hero.PotionSlotsLevel, hero.PotionSpeedLevel, hero.ManaPotions));
+            room.Shop.Place = ShopDoor.Find(world);   // 2026-11-28 행상 문·진열대 자리(윗벽 빈 칸 — 없으면 예전처럼 보상 자리)
             Run.MerchantRoomsThisAct++;
             Run.LastRoomWasMerchant = true;
             Run.MeetMerchant(merchant.Id);
@@ -338,7 +340,7 @@ public sealed class RunSession
 
     /// <summary>둘째 방부터의 개발 옵션: 무적·계측만(레벨·무기·패시브·시작 시각은 첫 방만).</summary>
     private static RunOptions NextRoomOptions(RunOptions options) =>
-        options with { Level = null, Weapons = [], Passives = [], StartAt = null, ForceMap = null };
+        options with { Level = null, Weapons = [], Passives = [], StartAt = null, ForceMap = null, ForceReward = null };
 
     /// <summary>--room 과 함께 준 --map(<see cref="RunOptions.ForceMap"/>): 시작 방 계획의 맵만 바꾼다(거울판은 원판의 <c>Mirrored</c>). 없는 맵이면 예외.</summary>
     private static ActPlan ForceRoomMap(GameDefs defs, ActPlan plan, int index, string forced)

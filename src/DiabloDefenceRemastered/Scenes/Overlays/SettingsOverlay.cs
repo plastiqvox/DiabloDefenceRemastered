@@ -9,7 +9,8 @@ namespace DiabloDefenceRemastered.Scenes.Overlays;
 /// </summary>
 public sealed class SettingsOverlay(GameFlow flow) : IScene
 {
-    private readonly MenuList _menu = new(Theme.Width / 2, 150, 34f, 420f);
+    // 2026-11-28 줄이 11개라 150·34px 로는 안내 줄·배경이 화면(540) 아래로 넘쳤다 — 위로 올리고 줄 간격 31
+    private readonly MenuList _menu = new(Theme.Width / 2, 108, 31f, 420f);
     private SceneStack? _stack;
     private GameSettings _settings = new();
 
@@ -43,7 +44,7 @@ public sealed class SettingsOverlay(GameFlow flow) : IScene
             Row.Minimap => $"미니맵  {OnOff(_settings.ShowMinimap)}",
             Row.Damage => $"피해 숫자  {OnOff(_settings.ShowDamageNumbers)}",
             Row.Walls => $"가린 벽  {(_settings.SeeThroughWalls ? "반투명" : "윤곽만")}",
-            Row.Remaster => $"리마스터 그림  {OnOff(_settings.RemasterSprites)}  (다시 시작하면 적용)",
+            Row.Remaster => $"리마스터 그림  {OnOff(_settings.RemasterSprites)}  (재시작 시 적용)",
             Row.Master => $"전체 음량  {RunText.Percent(m)}",
             Row.Sfx => $"효과음  {RunText.Percent(s)}",
             Row.Music => $"음악  {RunText.Percent(mu)}",
@@ -120,9 +121,9 @@ public sealed class SettingsOverlay(GameFlow flow) : IScene
     {
         if (flow.Canvas is not { } c) return;
         c.Begin(rc);
-        var hintY = _menu.Top + Rows.Length * _menu.Spacing + 8f;
-        Ui.Backdrop(c, new RectF(Theme.Width / 2 - 240, 76, Theme.Width / 2 + 240, hintY + 28), 0.75f);
-        Ui.Centered(c, "설정", Theme.Width / 2, 90, Theme.TitleText, Theme.Gold);
+        var hintY = _menu.Top + Rows.Length * _menu.Spacing + 6f;
+        Ui.Backdrop(c, new RectF(Theme.Width / 2 - 240, 52, Theme.Width / 2 + 240, hintY + 28), 0.75f);
+        Ui.Centered(c, "설정", Theme.Width / 2, 64, Theme.TitleText, Theme.Gold);
         _menu.Draw(c);
         Ui.Centered(c, "←→ 바꾸기 · Esc 돌아가기", Theme.Width / 2, hintY, Theme.SmallText, Theme.TextDim);
         c.End();

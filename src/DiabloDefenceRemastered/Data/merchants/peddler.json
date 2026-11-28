@@ -1,10 +1,10 @@
 // 던전 상인 — 구울 넝마주이(2026-11-28 사용자 결정 "그리스월드·아드리아·페핀은 마을에서, 던전 상인은 따로 — 셋을 합친 한 상인", "몬스터가 상인이면 — 구울 넝마주이").
 // 죽은 모험가의 장비·물약을 주워 파는 구울. 장비 카드 셋(pools — 방어구 하나·장신구 하나·아무거나 하나) + 물약 채우기(빈 칸 × 25).
 // 물약 주머니 칸·빠른 물약은 마을 페핀 해금(rules/meta.json meta_potion_slots·meta_potion_speed)으로 옮겼다.
-// 그림 = 아직 없음(코드 그림 대체 — 6.3). 구울 넝마주이 그림(set_ghoul_peddler)이 들어오면 "sprite" 로 단다.
+// 그림 = 구울 넝마주이(sprites/peddler.json set_ghoul_peddler — idle·walk·greet 8방향, 2026-11-28 직접 제작). 진열대·문 그림은 merchant_stall·merchant_door.
 {
   "merchants": [
-    { "id": "peddler", "name": "구울 넝마주이", "stock": "mixed",
+    { "id": "peddler", "sprite": "set_ghoul_peddler", "name": "구울 넝마주이", "stock": "mixed",
       "pools": [["head", "body", "shield"], ["staff", "ring"], ["head", "body", "shield", "staff", "ring"]],
       "upgrades": [
         { "kind": "refill", "per_slot": 25 }

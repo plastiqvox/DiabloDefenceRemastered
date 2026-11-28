@@ -78,8 +78,15 @@ public class PickupFloorDataTests
         var heal = defs.Rewards.Get("reward_potion").Icon!;
         Assert.Equal("item_fbttlebr", heal.Sprite.Id);
         Assert.Equal(heal.Sprite.Def.Frames, heal.Frame);
-        // 2026-11-28 던전 상인 = 구울 넝마주이 하나 — 그림이 들어오기 전엔 코드 그림(sprite 없음). 마을 사람 그림 묶음은 남겨 둠(마을용)
-        Assert.Null(defs.Merchants.Get("peddler").Sprite);
+        // 2026-11-28 던전 상인 = 구울 넝마주이 하나(직접 제작 그림 — 대기·걷기·인사 8방향, 문·진열대). 마을 사람 그림 묶음은 남겨 둠(마을용)
+        var peddler = defs.Merchants.Get("peddler").Sprite!.Def;
+        Assert.Equal("set_ghoul_peddler", peddler.Id);
+        Assert.Equal((12, 24, 12), (peddler.Clips.Idle!.Sprite.Def.Frames, peddler.Clips.Walk!.Sprite.Def.Frames, peddler.Clips.Greet!.Sprite.Def.Frames));
+        Assert.All(new[] { peddler.Clips.Idle, peddler.Clips.Walk, peddler.Clips.Greet }, c => Assert.Equal(8, c!.Sprite.Def.Directions));
+        Assert.Equal((1, 6), (defs.Sprites.Get("merchant_stall").Frames, defs.Sprites.Get("merchant_door").Frames));
+        // 2026-11-28 포탈 그림 직접 제작(portal_remaster.json) — 원작 portal1·2 와 같은 칸·원점·프레임
+        Assert.Equal(("portal_blue_idle", "portal_blue_open"), (defs.Effects.Get("fx_portal_blue").Sprite!.Id, defs.Effects.Get("fx_portal_blue").Intro!.Sprite.Id));
+        Assert.Equal(("portal_red_idle", "portal_red_open"), (defs.Effects.Get("fx_portal_red").Sprite!.Id, defs.Effects.Get("fx_portal_red").Intro!.Sprite.Id));
         Assert.Equal([16, 19, 20], new[] { "towner_smith", "towner_witch", "towner_healer" }.Select(id => defs.Sprites.Get(id).Frames));
     }
 

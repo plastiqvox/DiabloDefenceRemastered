@@ -181,14 +181,16 @@ public static class RoomFlow
         room.RewardSpot = spot;
 
         var pickups = world.Pickups;
-        var count = room.Reward is null || (room.Reward.Object is null && room.Shop is null) ? 0 : 1;
+        // 2026-11-28 행상 문 자리가 있으면 상인은 줄에 서지 않고 그 문에서 걸어 나온다(문은 지금 열리기 시작)
+        if (room.Shop is { Place: not null } walkIn) walkIn.DoorTick = world.Tick;
+        var count = room.Reward is null || (room.Reward.Object is null && room.Shop is not { Place: null }) ? 0 : 1;
         for (var i = 0; i < pickups.Count; i++)
             if (!pickups[i].Removed && pickups[i].Def.Kind == PickupKind.Chest) count++;
         var row = RewardSpot.Row(world.Nav, spot, world.Hero.Facing, count, rules.RewardSpot, threshold);   // 자리를 찾은 문턱으로 당김(v0.8.2)
 
         var k = 0;
         if (room.Reward is { Object: { } obj } reward) world.Spawner.SpawnPickup(new PickupSpawn(obj.Def, row[k++], Reward: reward));
-        else if (room.Shop is not null && count > 0)
+        else if (room.Shop is { Place: null } && count > 0)
         {
             // 상인 자리 = 줄의 첫 자리(wp4 — 정예 상자가 함께 놓이면 줄 가운데가 spot 이 아니다). 그리기(WP5)·열기(WP3)·신호 자리가 RewardSpot 을 읽으므로 그것을 줄 첫 자리로
             room.RewardSpot = row[k++];
