@@ -1074,6 +1074,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         var anchor = ArtScale.RoundToTarget(at, _scale);
         if (!Art.Source(sprite, h, 0, frame1, out var page, out var src, out var dest, anchor, 1f) || src.Width <= 0 || src.Height <= 0) return false;
         if (flip) dest = new RectF(2f * anchor.X - dest.X1, dest.Y0, 2f * anchor.X - dest.X0, dest.Y1);
+        // 2026-11-28 3D 방은 그림을 깊이 y 의 세로 판으로 세운다. 진열대처럼 바닥에 깊이가 있는 물체는 원점(가운데) 아래로 앞다리가 내려와
+        // 그 판이면 앞쪽이 바닥 아래로 들어가 잘렸다(사용자 "탁자가 파묻힌 것 같다") — 판을 그림 맨 아래(앞 끝)로 당긴다
+        if (_room is not null) depth = MathF.Max(depth, Math.Clamp(dest.Y1 / 4096f, 1e-5f, 1f));
         var scale = new XnaVector2(dest.Width / src.Width, dest.Height / src.Height);
         batch.Draw(h.Pages[page], new XnaVector2(dest.X0, dest.Y0), new Rectangle(src.X0, src.Y0, src.Width, src.Height), Rgb.White.ToXna(fogA),
                    0f, XnaVector2.Zero, scale, flip ? SpriteEffects.FlipHorizontally : SpriteEffects.None, depth);

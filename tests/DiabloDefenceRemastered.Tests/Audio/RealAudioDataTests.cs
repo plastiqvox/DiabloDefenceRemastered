@@ -70,7 +70,7 @@ public class RealAudioDataTests
             "$.sound_bindings.projectiles.pj_ash_arrow", "$.sound_bindings.projectiles.pj_boss_fireball", "$.sound_bindings.projectiles.pj_enemy_arrow",
             "$.sound_bindings.projectiles.pj_fire_arrow", "$.sound_bindings.projectiles.pj_sk_orb", "$.sound_bindings.projectiles.pj_sk_orb_big",
             "$.sound_bindings.rewards.reward_chest", "$.sound_bindings.rewards.reward_elixir",
-            "$.sound_bindings.rewards.reward_tome",
+            "$.sound_bindings.rewards.reward_peddler", "$.sound_bindings.rewards.reward_tome",
             "$.sound_bindings.weapons.amplify_damage", "$.sound_bindings.weapons.arcane_orbit", "$.sound_bindings.weapons.blessed_hammer", "$.sound_bindings.weapons.blizzard", "$.sound_bindings.weapons.blood_star", "$.sound_bindings.weapons.bone_spear", "$.sound_bindings.weapons.bone_spirit", "$.sound_bindings.weapons.chain_lightning", "$.sound_bindings.weapons.charged_bolt", "$.sound_bindings.weapons.corpse_explosion", "$.sound_bindings.weapons.decrepify",
             "$.sound_bindings.weapons.fire_wall", "$.sound_bindings.weapons.fireball", "$.sound_bindings.weapons.firebolt", "$.sound_bindings.weapons.flame_wave", "$.sound_bindings.weapons.frost_nova", "$.sound_bindings.weapons.frozen_orb", "$.sound_bindings.weapons.glacial_spike", "$.sound_bindings.weapons.golem",
             "$.sound_bindings.weapons.guardian", "$.sound_bindings.weapons.hydra", "$.sound_bindings.weapons.ice_bolt", "$.sound_bindings.weapons.inferno",
@@ -136,7 +136,10 @@ public class RealAudioDataTests
         string File(DefRef<SoundDef> r) => Assert.Single(defs.Sounds.Get(r.Id).Files);
         var voice = defs.Sounds.Get(b.Enemies["skeleton_king"].Voice!.Id);
         Assert.Equal(("boss_voice", "d1/sound/sfx/monsters/sking01.wav"), (voice.Category, Assert.Single(voice.Files)));
-        Assert.False(b.Rewards.ContainsKey("reward_peddler"));   // 2026-11-28 원작 마을 사람 인사를 뗌 — 구울 소리가 생기면 연결
+        // 2026-11-28 원작 마을 사람 인사를 떼고 직접 만든 구울 넝마주이 목소리(셋 중 하나 — tools/make-own-sounds.ps1)
+        var greet = defs.Sounds.Get(b.Rewards["reward_peddler"].Open!.Id);
+        Assert.Equal(("ui", 3), (greet.Category, greet.Files.Count));
+        Assert.All(greet.Files, f => Assert.StartsWith("own/sound/peddler_greet", f));
         Assert.Equal("d1/sound/sfx/items/gold.wav", File(b.Ui[UiKeys.ShopBuy]));
         Assert.Equal("d1/sound/sfx/items/flipbook.wav", File(b.Ui[UiKeys.ChestDrop]));
         Assert.Equal("d1/sound/sfx/items/invring.wav", File(b.Ui[UiKeys.EquipRing]));
