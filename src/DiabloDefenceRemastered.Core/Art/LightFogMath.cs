@@ -210,3 +210,42 @@ public static class GateSeals
 
 /// <summary>봉인 그림 자리(<see cref="GateSeals.Shape"/>): 룬 가운데와 창살 발 자리(월드 px, 문턱을 따라 차례로).</summary>
 public readonly record struct GateSealShape(Vector2 Center, IReadOnlyList<Vector2> Bars);
+
+/// <summary>
+/// 주인공 허리 등불(2026-11-29 사용자 "주인공 허리에 등불이 있다고 생각하고, 광원을 내서 시야를 밝히는 식으로 — 이 광원에 의해 그림자가 생기게").
+/// 주인공 빛(시야 반경 = <c>hero_light.radius</c>)을 발 가운데·높이 0 대신 허리 옆 등불 자리에 둔다 — 셰이더 빛이 높이를 3D 거리로 쓰고(벽은 허리 높이 부근이 가장 밝음),
+/// 유닛 그림자 길이가 바닥 거리 ÷ 높이라 낮은 등불에 길게 눕는다. 그리기 값뿐(시뮬레이션 시야는 그대로 주인공 칸에서).
+/// </summary>
+public static class HeroLantern
+{
+    /// <summary>등불 높이(월드 px — 허리, 몸 키 약 90 의 절반 아래).</summary>
+    public const float Height = 40f;
+    /// <summary>발에서 옆으로 떨어진 거리(바닥 공간 px — 허리에 매단 등불이 몸 옆에).</summary>
+    public const float Side = 10f;
+    /// <summary>방향이 바뀔 때 옆 자리를 따라가는 몫(프레임마다 — 돌 때 빛·그림자가 튀지 않게).</summary>
+    public const float Follow = 0.18f;
+    /// <summary>주인공 발에서 이 안이면 그 몸은 등불 그림자를 드리우지 않는다(자기 등불).</summary>
+    public const float SelfRadius = 24f;
+
+    /// <summary>
+    /// 바라보는 방향 <paramref name="facing"/>(화면 방향)의 오른쪽 옆(바닥 공간 직각 → 화면, 세로 ½) 단위 방향. 방향이 없으면 화면 오른쪽.
+    /// </summary>
+    public static Vector2 SideDir(Vector2 facing)
+    {
+        var g = new Vector2(facing.X, facing.Y * 2f);
+        if (g.LengthSquared() < 1e-8f) return new Vector2(1f, 0f);
+        g = Vector2.Normalize(g);
+        var perp = new Vector2(-g.Y, g.X);
+        return new Vector2(perp.X, perp.Y * 0.5f);
+    }
+
+    /// <summary>등불 바닥 자리 = 발 + 옆 방향(<see cref="SideDir"/>, 이미 따라간 값) × <see cref="Side"/>.</summary>
+    public static Vector2 Pos(Vector2 foot, Vector2 sideDir) => foot + sideDir * Side;
+
+    /// <summary>은은한 일렁임(±4% 안 — 두 사인, 프레임 난수 아님).</summary>
+    public static float Flicker(int stageTick)
+    {
+        var t = stageTick * World.Dt;
+        return 1f + 0.025f * MathF.Sin(t * 7.3f) + 0.015f * MathF.Sin(t * 17.9f + 1.3f);
+    }
+}

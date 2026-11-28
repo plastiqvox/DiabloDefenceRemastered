@@ -22,6 +22,8 @@ public sealed class ShaderLight : IDisposable
 {
     /// <summary>벽 그림자 진하기(2026-11-13 사용자 결정 "은은하게" 0.45 → 2026-11-15 "구조물들도 그림자" 0.8 — 벽·기둥 뒤가 뚜렷이 어둡게).</summary>
     public const float ShadowStrength = 0.8f;
+    /// <summary>주인공 허리 등불의 벽 그림자 진하기(2026-11-29 — 시야를 밝히는 빛이라 벽·기둥 뒤는 거의 어둠).</summary>
+    public const float LanternShadowStrength = 0.95f;
     /// <summary>그림자 표본에서 바닥 자리·빛 쪽 끝을 건너뛰는 거리(월드 px) — 벽 기둥 자기 칸·벽에 붙은 횃불.</summary>
     public const float ShadowSkip = 36f;
     /// <summary>바닥 픽셀의 바닥 쪽 끝 건너뛰기(월드 px, 2026-11-15) — 벽 바로 뒤 바닥까지 그림자가 닿게. 벽·유닛 픽셀은 <see cref="ShadowSkip"/>.</summary>
@@ -228,8 +230,9 @@ public sealed class ShaderLight : IDisposable
         p["NormalHeight"]?.SetValue(NormalHeight);
         p["NormalMax"]?.SetValue(NormalMax);
         batch.Begin(SpriteSortMode.Immediate, Add, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone, _light);
-        foreach (var (pos, radius, color, k, height) in lights)
+        foreach (var (pos, radius, color, k, height, lantern) in lights)
         {
+            p["ShadowStrength"]?.SetValue(lantern ? LanternShadowStrength : ShadowStrength);
             var rect = new RectF(pos.X - radius, pos.Y - radius - LiftMargin, pos.X + radius, pos.Y + radius + 8f);
             p["RectMin"]?.SetValue(new XnaVector2(rect.X0, rect.Y0));
             p["RectSize"]?.SetValue(new XnaVector2(rect.Width, rect.Height));
@@ -396,11 +399,11 @@ public sealed class ShaderLight : IDisposable
         foreach (var (tex, list) in _shadowQuads) Flush(tex, list, SamplerState.PointClamp);
     }
 
-    /// <summary>빛 하나가 발 자리에 닿는 세기(감쇠 × 밝기 × 세기) — 발과 거의 같은 자리의 빛(자기 빛)은 0.</summary>
+    /// <summary>빛 하나가 발 자리에 닿는 세기(감쇠 × 밝기 × 세기) — 발과 거의 같은 자리의 빛(자기 빛)·주인공 자신의 허리 등불은 0.</summary>
     private static float Contribution(in PointLight l, Vector2 foot)
     {
         var d = Vector2.Distance(foot, l.Pos);
-        if (d < 6f || l.Radius <= 0f) return 0f;
+        if (d < (l.Lantern ? HeroLantern.SelfRadius : 6f) || l.Radius <= 0f) return 0f;
         var v = Math.Clamp(1f - d / l.Radius, 0f, 1f);
         return v * v * (3f - 2f * v) * l.Intensity * (l.Color.R + l.Color.G + l.Color.B) / (3f * 255f);
     }

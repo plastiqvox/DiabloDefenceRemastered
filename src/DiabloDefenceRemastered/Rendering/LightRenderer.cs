@@ -16,8 +16,9 @@ public readonly record struct ShapeDraw(Texture2D Texture, Rectangle Source, Rec
 /// <summary>
 /// 점 빛 하나: 바닥 자리(월드 px)·반경·색·세기, <see cref="Height"/> = 바닥에서 뜬 높이(월드 px, 2026-11-13 — 날아가는 투사체 빛).
 /// 셰이더 빛은 높이를 3D 거리로 쓴다(바로 아래 바닥이 덜 세고, 벽은 그 높이 부근이 가장 밝다). 예전 빛 텍스처 경로는 높이를 쓰지 않는다.
+/// <see cref="Lantern"/> = 주인공 허리 등불(2026-11-29 — <c>HeroLantern</c>): 벽 그림자가 더 진하고(<see cref="ShaderLight.LanternShadowStrength"/>) 주인공 자신은 그 그림자를 드리우지 않는다.
 /// </summary>
-public readonly record struct PointLight(Vector2 Pos, float Radius, Rgb Color, float Intensity, float Height = 0f);
+public readonly record struct PointLight(Vector2 Pos, float Radius, Rgb Color, float Intensity, float Height = 0f, bool Lantern = false);
 
 /// <summary>
 /// 바닥 예고 빛(2026-11-15 사용자 요청 "붉은 궤적도 붉은 조명처럼", "바닥 메쉬에 맞게 3d로"): 예고를 바닥 위 평면 칠 대신 빛 지도에 붉은 빛으로 더한다 —
@@ -146,8 +147,14 @@ public sealed class LightRenderer : IDisposable
         _device.Clear(new Color(b.X, b.Y, b.Z, 1f));
 
         // ② 빛 가산(주인공·점 빛 먼저, 짧은 빛은 주인공에게 가까운 순)
+        // 주인공 빛 = 허리 등불(2026-11-29 사용자 "허리에 등불이 있다고 생각하고 — 이 광원에 의해 그림자"): 발 옆 허리 높이, 바라보는 쪽 오른쪽으로 따라감, 은은한 일렁임
         var n = 0;
-        if (lighting.HeroLightRadius > 0f) Put(ref n, LightKind.Hero, f.HeroDraw, lighting.HeroLightRadius * lighting.HeroLightDrawScale, lighting.HeroLightColor, 1f);
+        if (lighting.HeroLightRadius > 0f)
+        {
+            _lanternSide = Vector2.Lerp(_lanternSide, HeroLantern.SideDir(w.Hero.Facing), HeroLantern.Follow);
+            Put(ref n, LightKind.Hero, HeroLantern.Pos(f.HeroDraw, _lanternSide), lighting.HeroLightRadius * lighting.HeroLightDrawScale, lighting.HeroLightColor,
+                HeroLantern.Flicker(f.StageTick), HeroLantern.Height, lantern: true);
+        }
         foreach (var p in lighting.Lights)
             Put(ref n, LightKind.Point, p.Pos, p.Radius, p.Color, LightMath.Intensity(w.Seed, p.Id, f.StageTick, p.Flicker, p.PulsePeriod, p.PulseAmount));
         foreach (var s in f.ShortLights) Put(ref n, LightKind.Short, s.Pos, s.Radius, s.Color, s.Intensity, s.Height);
@@ -165,7 +172,7 @@ public sealed class LightRenderer : IDisposable
             batch.Begin(SpriteSortMode.Deferred, LightAdd, SamplerState.LinearClamp, null, null, null, toLight);
             for (var i = 0; i < LightCount; i++)
             {
-                var (pos, radius, color, k, _) = _lights[_picked[i]];
+                var (pos, radius, color, k, _, _) = _lights[_picked[i]];
                 BatchX.Centered(batch, _prim.Light, pos, new Vector2(radius * 2f), new Color(color.R / 255f * k, color.G / 255f * k, color.B / 255f * k, 1f));
             }
             batch.End();
@@ -266,11 +273,14 @@ public sealed class LightRenderer : IDisposable
 
     private static readonly XnaVector2 Vector2Zero = XnaVector2.Zero;
 
-    private void Put(ref int n, LightKind kind, Vector2 pos, float radius, Rgb color, float intensity, float height = 0f)
+    /// <summary>등불 옆 방향(<c>HeroLantern.SideDir</c> 을 프레임마다 따라간 값 — 돌 때 빛이 튀지 않게).</summary>
+    private Vector2 _lanternSide = new(1f, 0f);
+
+    private void Put(ref int n, LightKind kind, Vector2 pos, float radius, Rgb color, float intensity, float height = 0f, bool lantern = false)
     {
         if (n >= _candidates.Length || radius <= 0f || intensity <= 0f) return;
         _candidates[n] = new LightCandidate(kind, pos);
-        _lights[n] = new PointLight(pos, radius, color, intensity, height);
+        _lights[n] = new PointLight(pos, radius, color, intensity, height, lantern);
         n++;
     }
 
