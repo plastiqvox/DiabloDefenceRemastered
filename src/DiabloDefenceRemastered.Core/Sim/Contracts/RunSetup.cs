@@ -68,7 +68,7 @@ public enum CommandButtons : uint
     /// <summary>
     /// 물약 하나를 마신다(v0.9.1 V9, 6.19 "물약 칸" — 사람 <c>Q</c>, 자동 조작은 체력 &lt; <c>bot_threshold</c>). 판 명령이라 재생·자동 조작·사람이 같은 길이다.
     /// 못 마시면(창·회복 중·물약 0·체력 가득) <c>CueKind.PotionDenied</c>. 한 번만 일어나야 하는 버튼이라 프레임의 첫 틱에만 넣는다(3.2).
-    /// 상인 창(6.19)은 새 버튼 없이 <see cref="Choice1"/>~<see cref="Choice3"/>·<see cref="Reroll"/>·<see cref="Skip"/> 을 쓴다.
+    /// 상인 창(6.19)은 <see cref="Choice1"/>~<see cref="Choice4"/>·<see cref="Reroll"/>·<see cref="Skip"/> 을 쓴다.
     /// </summary>
     Drink = 1 << 10,
     /// <summary>
@@ -87,6 +87,8 @@ public enum CommandButtons : uint
     DrinkMana = 1u << 17,
     /// <summary>회복 물약 마시기(2026-11-15 — 사람 D, 체력·마나 둘 다). 한 번짜리 버튼.</summary>
     DrinkRejuv = 1u << 18,
+    /// <summary>창에서 넷째 고르기(2026-11-28 — 섞은 상인 창의 넷째 카드). 한 번짜리 버튼.</summary>
+    Choice4 = 1u << 19,
 }
 
 /// <summary>

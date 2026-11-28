@@ -71,7 +71,9 @@ public static class RewardDraw
             if (r.Kind == RewardKind.Merchant && r.Merchant is { } m)
             {
                 if (st.MerchantsMet.Count > 0 && !st.MerchantsMet.Contains(m.Id)) wt *= rr.MerchantMetOther;
-                if (m.IsBound && m.Def.Stock == MerchantStock.Potions && st.Potions <= 0 && st.HpKnown && st.HpRatio < rr.HealerBoostBelow) wt *= rr.HealerBoost;
+                // 물약 상인 = 물약 채우기를 파는 상인(2026-11-28 — 섞은 상인 구울 넝마주이도)
+                if (m.IsBound && m.Def.SellsPotions && m.Def.Upgrades.Any(u => u.Kind == PotionUpgrade.Refill)
+                    && st.Potions <= 0 && st.HpKnown && st.HpRatio < rr.HealerBoostBelow) wt *= rr.HealerBoost;
             }
             weights[i] = wt;
             if (wt != entries[i].Weight) changed = true;

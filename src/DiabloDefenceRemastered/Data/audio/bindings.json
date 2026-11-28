@@ -103,11 +103,8 @@
     "rewards": {
       "reward_tome":  { "collect": "snd_invbook", "open": "snd_readbook" },
       "reward_elixir": { "collect": "snd_invpot" },
-      "reward_chest": { "collect": "snd_chest" },
-      // 상인 인사 대사(창이 열릴 때 — 신호 ShopOpen 의 상인을 가리키는 보상)
-      "reward_smith":  { "open": "snd_smith_greet" },
-      "reward_witch":  { "open": "snd_witch_greet" },
-      "reward_healer": { "open": "snd_healer_greet" }
+      "reward_chest": { "collect": "snd_chest" }
+      // 상인 인사(창이 열릴 때 — 신호 ShopOpen 의 상인을 가리키는 보상): 2026-11-28 마을 사람 상인 셋을 구울 넝마주이로 바꾸며 원작 인사 대사를 뗐다 — 구울 소리가 생기면 reward_peddler 에
     },
     "music": {
       "title": "mus_title",

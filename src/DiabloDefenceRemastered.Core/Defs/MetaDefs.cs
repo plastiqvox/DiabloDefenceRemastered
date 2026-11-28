@@ -65,6 +65,12 @@ public sealed record MetaUpgradeDef
     public IReadOnlyDictionary<string, int> StartCards { get; init; } = new Dictionary<string, int>();
     public IReadOnlyDictionary<StatKey, float> Stats { get; init; } = new Dictionary<StatKey, float>();
     public int Potions { get; init; }
+    /// <summary>
+    /// 단계마다 물약 주머니 단계(<c>Hero.PotionSlotsLevel</c> — 칸 +1)·빠른 물약 단계(<c>PotionSpeedLevel</c>)를 판 시작에 더함
+    /// (2026-11-28 사용자 "치유사 관련 업그레이드는 마을에서" — 던전 페핀이 금화로 팔던 것을 마을 페핀 해금으로). <c>rules.hero.potions</c> 의 상한까지.
+    /// </summary>
+    public int PotionSlots { get; init; }
+    public int PotionSpeed { get; init; }
     public int Rerolls { get; init; }
     public int DeathDefiance { get; init; }
     public int UpgradeCards { get; init; }

@@ -84,7 +84,9 @@ public sealed class RunSession
             Carry = snapshot.Carry,
         };
         Run.AddRooms(snapshot.Rooms);
-        foreach (var id in snapshot.MerchantsMet) Run.MeetMerchant(id);
+        // 없어진 상인은 건너뜀(2026-11-28 smith·witch·healer → peddler — 만난 상인은 가중에만 쓰여 빠져도 판이 이어진다)
+        foreach (var id in snapshot.MerchantsMet)
+            if (_defs.Merchants.TryGet(id, out _)) Run.MeetMerchant(id);
         ComputeAreaScales(startAct);
 
         World = Enter(0, FirstRoomReward(plan), 0, _nextOptions, snapshot.Carry);
@@ -368,8 +370,6 @@ public sealed class RunSession
             ?? throw Fail($"다음 액트 '{nextAct.Id}' 가 시작 액트 '{startAct.Id}' 뒤의 next_act 사슬에 없다");
         if (actNumber != s.NextActNumber) throw Fail($"액트 '{nextAct.Id}' 의 번호가 바뀌었다({s.NextActNumber} → {actNumber})");
         if (s.Stats is null || s.Fairness is null || s.Rooms is null || s.MerchantsMet is null) throw Fail("판 기록(stats·fairness·rooms·merchants_met)이 없다");
-        foreach (var m in s.MerchantsMet)
-            if (!defs.Merchants.TryGet(m, out _)) throw Fail($"만난 상인 '{m}' 가 없다");
         if (s.Stats.DamageByWeapon is not { Length: WeaponSlots.SlotCount })
             throw Fail($"무기별 피해 칸이 {s.Stats.DamageByWeapon?.Length ?? 0}개다({WeaponSlots.SlotCount}개여야 함)");
 

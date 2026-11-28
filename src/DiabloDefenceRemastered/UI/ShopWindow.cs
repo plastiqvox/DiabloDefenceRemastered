@@ -12,11 +12,11 @@ public readonly record struct ShopView(ShopState Shop, MerchantDef? Merchant, He
 /// <c>PlayScene</c> 이 앱 틱마다 명령을 계속 <c>StageStepper</c> 로 넘기고(시간 멈춤·사기는 Core <c>ShopInput</c>), 이 창은 사람 입력을 명령 비트로 바꾸고(<see cref="Buttons"/>) 그리기만 한다.
 /// 자동 조작은 Core 정책이 명령을 내고 이 창은 그림만 그린다.
 /// <list type="bullet">
-/// <item>입력: <c>1/2/3</c>·카드 클릭·←→/↑↓ + Enter/Space → <c>Choice1~3</c>, <c>R</c>·다시 굴리기 단추 → <c>Reroll</c>, <c>X</c>·<c>Esc</c>·<c>Backspace</c>(둘 다 <c>Cancel</c>)·떠나기 단추 → <c>Skip</c>
+/// <item>입력: <c>1~4</c>·카드 클릭·←→/↑↓ + Enter/Space → <c>Choice1~4</c>, <c>R</c>·다시 굴리기 단추 → <c>Reroll</c>, <c>X</c>·<c>Esc</c>·<c>Backspace</c>(둘 다 <c>Cancel</c>)·떠나기 단추 → <c>Skip</c>
 /// (반지 바꾸기 중이면 <c>Skip</c> = 사지 않음). 선택 입력 잠금 0.4s 는 Core(<c>ShopLockTicks</c>)가 버린다.</item>
 /// <item>모양: 위에 상인 그림 한 프레임 + 이름 + 지갑 금화, 가운데 카드 셋(200×170 — 인벤토리 그림·이름 등급 색·무게 줄·효과 줄·차이 줄·값), 아래 다시 굴리기·떠나기.
 /// 모자란 카드는 어둡고 값이 붉다, 산 카드는 <c>산 것</c> 으로 자리를 지킨다. <c>RingPending ≥ 0</c> 이면 "바꿀 반지" 카드 둘(지금 반지 둘).
-/// 페핀은 카드 셋(물약 주머니·빠른 물약·물약 채우기 — 다 올리면 <c>다 올림</c>), 다시 굴리기 자리는 어둡다.</item>
+/// 페핀은 카드 셋(물약 주머니·빠른 물약·물약 채우기 — 다 올리면 <c>다 올림</c>), 다시 굴리기 자리는 어둡다. 섞은 상인(2026-11-28 구울 넝마주이)은 장비 셋 + 물약 채우기 = 카드 넷.</item>
 /// </list>
 /// </summary>
 public sealed class ShopWindow(AppServices app)
@@ -26,6 +26,8 @@ public sealed class ShopWindow(AppServices app)
     public const float CardWidth = 200f;
     public const float CardHeight = 170f;
     public const float CardGap = 20f;
+    /// <summary>카드 최대 수(2026-11-28 섞은 상인 — 장비 3 + 물약 채우기 = 4, 숫자 1~4).</summary>
+    public const int MaxCards = 4;
     public const float CardTop = 188f;
     /// <summary>머리(상인 그림·이름·지갑) 위 끝 — HUD 방 줄과 띄움(전에는 40 이라 이름이 방 줄 아래에 붙었다).</summary>
     public const float HeaderTop = 54f;
@@ -62,7 +64,7 @@ public sealed class ShopWindow(AppServices app)
     }
 
     /// <summary>지금 보이는 카드 수(반지 바꾸기 = 2).</summary>
-    public static int CardCount(ShopState shop) => shop.RingPending >= 0 ? 2 : Math.Min(3, shop.Cards.Count);
+    public static int CardCount(ShopState shop) => shop.RingPending >= 0 ? 2 : Math.Min(MaxCards, shop.Cards.Count);
 
     public static RectF CardRect(int i, int n)
     {
@@ -108,6 +110,7 @@ public sealed class ShopWindow(AppServices app)
         if (input.IsPressed(UiButtons.Choice1) && n >= 1) return CommandButtons.Choice1;
         if (input.IsPressed(UiButtons.Choice2) && n >= 2) return CommandButtons.Choice2;
         if (input.IsPressed(UiButtons.Choice3) && n >= 3) return CommandButtons.Choice3;
+        if (input.IsPressed(UiButtons.Choice4) && n >= 4) return CommandButtons.Choice4;
         if (input.IsPressed(UiButtons.Confirm) && n > 0) return Choice(Focus);
         if (input.IsPressed(UiButtons.Click) && mouse is { } click)
         {
@@ -124,7 +127,8 @@ public sealed class ShopWindow(AppServices app)
     {
         0 => CommandButtons.Choice1,
         1 => CommandButtons.Choice2,
-        _ => CommandButtons.Choice3,
+        2 => CommandButtons.Choice3,
+        _ => CommandButtons.Choice4,
     };
 
     // ── 그리기 ───────────────────────────────────────
@@ -160,7 +164,7 @@ public sealed class ShopWindow(AppServices app)
 
         // 아래 단추 — 다시 굴리기(페핀·반지 바꾸기 중은 어둡게) · 떠나기
         var merchant = v.Merchant;
-        var rerollable = merchant is { Rerollable: true, Stock: MerchantStock.Equipment } && pending is null;
+        var rerollable = merchant is { Rerollable: true, SellsEquipment: true } && pending is null;
         string reroll;
         var rerollOk = false;
         if (rerollable && v.Defs.Rules.Equipment is { } rules)

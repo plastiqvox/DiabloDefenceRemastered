@@ -80,6 +80,19 @@ public static class MetaProgress
         var ranks = world.Options.MetaRanks;
         var stats = world.Defs.Rules.LevelUp?.StatCards ?? [];
         var any = false;
+        // 물약 칸·빠른 물약 단계(2026-11-28) 먼저 — 시작 물약(potions)이 늘어난 칸에 들어가게
+        if (world.Defs.Rules.Hero?.Potions is { } pr)
+        {
+            var hero = world.Hero;
+            foreach (var u in meta.Upgrades)
+            {
+                var r = Math.Min(Rank(ranks, u.Id), u.MaxRank);
+                if (r <= 0 || u.PotionSlots <= 0 && u.PotionSpeed <= 0) continue;
+                any = true;
+                for (var i = 0; i < u.PotionSlots * r && pr.Capacity(hero.PotionSlotsLevel) < pr.SlotsMax; i++) hero.PotionSlotsLevel++;
+                hero.PotionSpeedLevel = Math.Min(hero.PotionSpeedLevel + u.PotionSpeed * r, Math.Max(0, pr.Durations.Count - 1));
+            }
+        }
         foreach (var u in meta.Upgrades)
         {
             var r = Math.Min(Rank(ranks, u.Id), u.MaxRank);

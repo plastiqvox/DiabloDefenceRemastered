@@ -78,12 +78,8 @@ public class PickupFloorDataTests
         var heal = defs.Rewards.Get("reward_potion").Icon!;
         Assert.Equal("item_fbttlebr", heal.Sprite.Id);
         Assert.Equal(heal.Sprite.Def.Frames, heal.Frame);
-        foreach (var (merchant, set) in new[] { ("smith", "set_towner_smith"), ("witch", "set_towner_witch"), ("healer", "set_towner_healer") })
-        {
-            var m = defs.Merchants.Get(merchant);
-            Assert.Equal(set, m.Sprite!.Id);
-            Assert.NotNull(m.Sprite.Def.Clips.Idle);
-        }
+        // 2026-11-28 던전 상인 = 구울 넝마주이 하나 — 그림이 들어오기 전엔 코드 그림(sprite 없음). 마을 사람 그림 묶음은 남겨 둠(마을용)
+        Assert.Null(defs.Merchants.Get("peddler").Sprite);
         Assert.Equal([16, 19, 20], new[] { "towner_smith", "towner_witch", "towner_healer" }.Select(id => defs.Sprites.Get(id).Frames));
     }
 

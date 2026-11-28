@@ -14,11 +14,11 @@ namespace DiabloDefenceRemastered.Scenes;
 /// <item>HUD — 구슬 100%, 물약 0/2, 장비 줄 빈 것, 지갑 0, 순간이동 2/2(가득). 견본 빌드(키 주문·자동 무기·발동 패시브 넷 — 정복자 10중첩·주문 칼날 준비·감전 쿨·수호자 보호막), 자동 칸 스킬 설명.</item>
 /// <item>HUD — 구슬 40%, 물약 2/2(가득), 장비 줄 찬 것(보통·마법), 지갑 1,240 번쩍, 순간이동 1/2(둘째 칸 반쯤 참). 같은 견본 빌드, 액티브 줄 첫 칸 스킬 설명.</item>
 /// <item>HUD — 구슬 40% 마시는 중(차오름 띠 → 80%), 물약 3/5, 물약 칸 번쩍, 순간이동 0/3(숙련 Lv2 — 첫 칸 30%)·시전 중(쓰는 칸 맥동). 순간이동 칸 스킬 설명.</item>
-/// <item>그리스월드(액트 1) — 산 것 하나·금화 모자란 카드.</item>
-/// <item>아드리아(액트 2) — 접사 둘 카드가 나오는 씨앗.</item>
-/// <item>아드리아 — 반지 둘이 찬 채 반지를 고름(<c>RingPending</c> — 바꿀 반지 두 장).</item>
-/// <item>페핀 — 주머니 단계 1(3칸)·빠른 물약 다 올림·채우기 2병, 금화가 주머니 값에 모자람.</item>
-/// <item>페핀 — 주머니 다 올림·칸 가득.</item>
+/// <item>구울 넝마주이(액트 1 — 2026-11-28 던전 상인 하나로) — 카드 넷(장비 셋 + 물약 채우기), 산 것 하나·금화 모자란 카드.</item>
+/// <item>구울 넝마주이(액트 2) — 접사 둘 카드가 나오는 씨앗.</item>
+/// <item>구울 넝마주이 — 반지 둘이 찬 채 반지를 고름(<c>RingPending</c> — 바꿀 반지 두 장).</item>
+/// <item>구울 넝마주이 — 물약 채우기(체력 1·마나 0, 칸 3), 금화가 모자람.</item>
+/// <item>구울 넝마주이 — 물약 칸 가득(채우기 살 수 없음).</item>
 /// <item>일시정지 빌드·장비 목록, 순간이동 1/2 "못 함"(칸 테 붉음 — 보스 묶음 B).</item>
 /// <item>결과 화면(<c>얻은 금화 · 쓴 금화</c>·장비 여섯 칸).</item>
 /// <item>마을(영구 성장 — 2026-11-20 메뉴형 마을).</item>
@@ -78,11 +78,11 @@ public sealed class UiPreviewScene(AppServices app) : IScene
         0 => "hud_full_empty",
         1 => "hud_40_full_equipment",
         2 => "hud_drinking",
-        3 => "shop_smith",
-        4 => "shop_witch",
+        3 => "shop_peddler",
+        4 => "shop_peddler_act2",
         5 => "shop_ring_pending",
-        6 => "shop_healer",
-        7 => "shop_healer_maxed",
+        6 => "shop_refill",
+        7 => "shop_refill_full",
         8 => "pause_equipment",
         10 => "meta",
         _ => "result",
@@ -142,37 +142,39 @@ public sealed class UiPreviewScene(AppServices app) : IScene
                 hero.Hp = 90f;
                 hero.Gold = 120;
                 hero.Equipment[(int)EquipSlot.Head] = Item("eq_cap");
-                OpenShop("smith", act: 1, room: 4, seed: 7);
-                if (_shop is { Cards.Count: > 0 } smith) smith.Cards[0] = smith.Cards[0] with { Bought = true };
+                OpenShop(Peddler, act: 1, room: 4, seed: 7);
+                if (_shop is { Cards.Count: > 0 } first) first.Cards[0] = first.Cards[0] with { Bought = true };
                 break;
             case 4:
                 hero.Gold = 300;
                 hero.Equipment[(int)EquipSlot.Staff] = Item("eq_short_staff");
-                OpenShop("witch", act: 2, room: 3, seed: TwoAffixSeed("witch", 2, 3));
+                OpenShop(Peddler, act: 2, room: 3, seed: TwoAffixSeed(Peddler, 2, 3));
                 break;
             case 5:
             {
+                // 반지 둘을 낀 채 반지 카드(둘째 묶음 staff·ring 에서 반지가 나온 씨앗)를 고름
                 hero.Gold = 500;
-                var rings = ShopStock.Create(defs.Merchants.Get("witch"), 1, 4, 11, defs, default);
-                hero.Equipment[(int)EquipSlot.Ring1] = rings.Cards[1].Item;
-                hero.Equipment[(int)EquipSlot.Ring2] = rings.Cards[2].Item;
-                OpenShop("witch", act: 1, room: 6, seed: 23);
-                if (_shop is { } witch) witch.RingPending = 1;
+                var a = RingSeed(1, 4, 1);
+                var b = RingSeed(1, 4, a + 1);
+                hero.Equipment[(int)EquipSlot.Ring1] = RingCard(1, 4, a);
+                hero.Equipment[(int)EquipSlot.Ring2] = RingCard(1, 4, b);
+                var seed = RingSeed(1, 6, 1);
+                OpenShop(Peddler, act: 1, room: 6, seed: seed);
+                if (_shop is { } shop) shop.RingPending = 1;
                 break;
             }
             case 6:
-                hero.Gold = 100;
+                hero.Gold = 20;
                 hero.Potions = 1;
+                hero.ManaPotions = 0;
                 hero.PotionSlotsLevel = 1;
-                hero.PotionSpeedLevel = 2;
-                OpenShop("healer", act: 1, room: 5, seed: 1);
+                OpenShop(Peddler, act: 1, room: 5, seed: 1);
                 break;
             case 7:
                 hero.Gold = 400;
                 hero.PotionSlotsLevel = 3;
-                hero.Potions = 5;
-                hero.PotionSpeedLevel = 1;
-                OpenShop("healer", act: 2, room: 5, seed: 1);
+                hero.Potions = hero.ManaPotions = 5;
+                OpenShop(Peddler, act: 2, room: 5, seed: 1);
                 break;
             case 10:
                 _meta = new TownOverlay(_flow);
@@ -237,6 +239,25 @@ public sealed class UiPreviewScene(AppServices app) : IScene
         _shop.Open = true;
         _shopWindow.Sync(null);
         _shopWindow.Sync(_shop);
+    }
+
+    /// <summary>던전 상인(2026-11-28 — 구울 넝마주이 하나).</summary>
+    private const string Peddler = "peddler";
+
+    /// <summary><paramref name="from"/> 부터 둘째 카드(staff·ring 묶음)가 반지인 첫 씨앗(없으면 <paramref name="from"/>).</summary>
+    private ulong RingSeed(int act, int room, ulong from)
+    {
+        for (var s = from; s < from + 500; s++)
+            if (RingCard(act, room, s) is not null) return s;
+        return from;
+    }
+
+    private EquipItem? RingCard(int act, int room, ulong seed)
+    {
+        var defs = app.Defs;
+        if (!defs.Merchants.TryGet(Peddler, out var m)) return null;
+        var shop = ShopStock.Create(m, act, room, seed, defs, default);
+        return shop.Cards.Count > 1 && shop.Cards[1].Item is { } item && defs.ItemBases.Get(item.BaseId).Kind == EquipKind.Ring ? item : null;
     }
 
     /// <summary>접사 둘인 카드가 나오는 첫 씨앗(1..500 — 없으면 1).</summary>

@@ -49,7 +49,8 @@ public class ArtDataTests
             foreach (var look in hero.Looks.Values)
                 foreach (var kind in Enum.GetValues<ClipKind>())
                     if (look.Def.Clips.Get(kind) is { } clip) Assert.Contains(clip.Sprite.Id, uses);
-            foreach (var m in defs.Merchants.All) Assert.Contains(m.Sprite!.Def.Clips.Idle!.Sprite.Id, uses);
+            foreach (var m in defs.Merchants.All)
+                if (m.Sprite is { } set) Assert.Contains(set.Def.Clips.Idle!.Sprite.Id, uses);   // 그림이 없는 상인(2026-11-28 구울 넝마주이 — 코드 그림)은 건너뜀
             foreach (var id in new[] { "item_rock", "item_fbook", "item_goldflip", "item_fbttlebr", "item_fbttlebb", "obj_chest1", "obj_book1" }) Assert.Contains(id, uses);
         }
     }

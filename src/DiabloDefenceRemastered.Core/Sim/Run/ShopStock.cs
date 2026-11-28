@@ -11,6 +11,7 @@ public readonly record struct ShopPotions(int Potions, int SlotsLevel, int Speed
 /// <c>ItemRoller.Roll</c>(반지는 다른 반지 카드와 다른 접사 — <c>RollMagic</c>). 방 난수를 하나도 쓰지 않는다(상인 방이든 아니든 적·드롭이 같다).</item>
 /// <item>다시 굴리기(<see cref="Reroll"/>): <c>Rerolls</c> 를 올리고 <b>사지 않은 카드만</b> 같은 식으로 새로 굴린다(산 카드는 자리를 지킴). 같은 씨앗·같은 누른 수면 같은 결과.</item>
 /// <item>물약 상인(페핀): 굴리지 않는다 — <see cref="PotionCard"/> 가 지금 단계의 값·다 올림·채우기 값(빈 칸 × <c>per_slot</c>)을 낸다. 사고 나면 부르는 쪽(WP3)이 다시 부른다.</item>
+/// <item>섞은 상인(2026-11-28 구울 넝마주이): 장비 카드(<c>pools</c> — 카드 흐름의 첫 난수로 칸 종류를 고른 뒤 위와 같이 굴림) 뒤에 물약 카드. 다시 굴리기는 장비 카드만.</item>
 /// </list>
 /// </summary>
 public static class ShopStock
@@ -28,11 +29,30 @@ public static class ShopStock
                 RollEquip(shop, merchant, act, number, runSeed, defs);
                 break;
             case MerchantStock.Potions:
-                var rules = defs.Rules.Hero?.Potions ?? throw new InvalidOperationException($"물약 상인 '{merchant.Id}' — rules.hero.potions 가 없다(6.19)");
-                foreach (var up in merchant.Upgrades) shop.Cards.Add(PotionCard(up, rules, potions));
+                AddPotionCards(shop, merchant, defs, potions);
+                break;
+            case MerchantStock.Mixed:
+                // 2026-11-28 섞은 상인(구울 넝마주이): 장비 카드(pools 순) 뒤에 물약 카드(upgrades 순)
+                for (var c = 0; c < merchant.Pools.Count; c++) shop.Cards.Add(new ShopCard(ShopCardKind.Equip, null, default, 0, false));
+                RollEquip(shop, merchant, act, number, runSeed, defs);
+                AddPotionCards(shop, merchant, defs, potions);
                 break;
         }
         return shop;
+    }
+
+    private static void AddPotionCards(ShopState shop, MerchantDef merchant, GameDefs defs, ShopPotions potions)
+    {
+        var rules = defs.Rules.Hero?.Potions ?? throw new InvalidOperationException($"물약 상인 '{merchant.Id}' — rules.hero.potions 가 없다(6.19)");
+        foreach (var up in merchant.Upgrades) shop.Cards.Add(PotionCard(up, rules, potions));
+    }
+
+    /// <summary>물약 카드들을 지금 물약 칸 상태로 다시(사고 난 뒤 — 장비 카드 뒤 자리부터 <c>upgrades</c> 순).</summary>
+    public static void RefreshPotionCards(ShopState shop, MerchantDef merchant, PotionRulesDef rules, ShopPotions state)
+    {
+        var first = merchant.EquipCards;
+        for (var i = 0; i < merchant.Upgrades.Count && first + i < shop.Cards.Count; i++)
+            shop.Cards[first + i] = PotionCard(merchant.Upgrades[i], rules, state);
     }
 
     /// <summary>
@@ -43,7 +63,7 @@ public static class ShopStock
     {
         ArgumentNullException.ThrowIfNull(shop);
         ArgumentNullException.ThrowIfNull(merchant);
-        if (merchant.Stock != MerchantStock.Equipment) return;
+        if (!merchant.SellsEquipment) return;
         shop.Rerolls++;
         RollEquip(shop, merchant, act, number, runSeed, defs);
     }
@@ -84,13 +104,22 @@ public static class ShopStock
     private static void RollEquip(ShopState shop, MerchantDef merchant, int act, int number, ulong runSeed, GameDefs defs)
     {
         var rules = defs.Rules.Equipment ?? throw new InvalidOperationException($"장비 상인 '{merchant.Id}' — rules.equipment 가 없다(6.19)");
-        var settled = new bool[shop.Cards.Count];
-        for (var c = 0; c < shop.Cards.Count; c++) settled[c] = shop.Cards[c].Bought;
-        for (var c = 0; c < shop.Cards.Count && c < merchant.Kinds.Count; c++)
+        var count = Math.Min(shop.Cards.Count, merchant.EquipCards);
+        var settled = new bool[count];
+        for (var c = 0; c < count; c++) settled[c] = shop.Cards[c].Bought;
+        for (var c = 0; c < count; c++)
         {
             if (shop.Cards[c].Bought) continue;
-            var kind = merchant.Kinds[c];
             var rng = new RandomStream(RunSeeds.Shop(runSeed, act, number, shop.Rerolls, c));
+            EquipKind kind;
+            if (merchant.Stock == MerchantStock.Mixed)
+            {
+                // 2026-11-28 섞은 상인: 그 카드 묶음에서 칸 종류 하나(흐름의 첫 난수 — 묶음이 하나여도 늘 하나 씀)
+                var pool = merchant.Pools[c];
+                var k = rng.NextUInt();
+                kind = pool[pool.Count <= 1 ? 0 : (int)((ulong)k * (uint)pool.Count >> 32)];
+            }
+            else kind = merchant.Kinds[c];
             var bases = new List<ItemBaseDef>();
             foreach (var b in defs.ItemBases.All)
                 if (b.Kind == kind && b.Acts.Contains(act)) bases.Add(b);
@@ -106,8 +135,8 @@ public static class ShopStock
             if (kind == EquipKind.Ring)
             {
                 var avoid = new HashSet<string>(StringComparer.Ordinal);
-                for (var o = 0; o < shop.Cards.Count; o++)
-                    if (o != c && settled[o] && o < merchant.Kinds.Count && merchant.Kinds[o] == EquipKind.Ring && shop.Cards[o].Item is { } other)
+                for (var o = 0; o < count; o++)
+                    if (o != c && settled[o] && shop.Cards[o].Item is { } other && defs.ItemBases.TryGet(other.BaseId, out var ob) && ob.Kind == EquipKind.Ring)
                     {
                         if (other.Prefix is { } p) avoid.Add(p.Id);
                         if (other.Suffix is { } s) avoid.Add(s.Id);

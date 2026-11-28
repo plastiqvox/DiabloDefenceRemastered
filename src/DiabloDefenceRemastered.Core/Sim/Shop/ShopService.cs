@@ -109,7 +109,7 @@ public sealed class ShopService(World world) : IShop
     public void Reroll()
     {
         if (Shop is not { Open: true, RingPending: < 0 } shop || Merchant is not { } m) return;
-        if (!m.Rerollable || m.Stock != MerchantStock.Equipment || world.Run is not { } run || world.Room is not { } room) return;
+        if (!m.Rerollable || !m.SellsEquipment || world.Run is not { } run || world.Room is not { } room) return;
         var rules = world.Defs.Rules.Equipment ?? throw new InvalidOperationException($"장비 상인 '{m.Id}' — rules.equipment 가 없다(6.19)");
         if (!Wallet.TrySpend(world, ShopStock.RerollPrice(rules, shop.Rerolls)))
         {
@@ -150,8 +150,7 @@ public sealed class ShopService(World world) : IShop
             default: hero.Potions = hero.ManaPotions = HeroPotions.Capacity(world); break;   // 채우기 = 체력·마나 물약 칸 가득(2026-11-15)
         }
         if (Merchant is not { } m || world.Defs.Rules.Hero?.Potions is not { } rules) return;
-        var state = new ShopPotions(hero.Potions, hero.PotionSlotsLevel, hero.PotionSpeedLevel, hero.ManaPotions);
-        for (var i = 0; i < shop.Cards.Count && i < m.Upgrades.Count; i++) shop.Cards[i] = ShopStock.PotionCard(m.Upgrades[i], rules, state);
+        ShopStock.RefreshPotionCards(shop, m, rules, new ShopPotions(hero.Potions, hero.PotionSlotsLevel, hero.PotionSpeedLevel, hero.ManaPotions));
     }
 
     private void Denied() => world.Presentation.Cue(new CueEvent(world.Tick, CueKind.ShopDenied, world.Hero.Pos, Merchant));
@@ -181,7 +180,8 @@ public static class ShopInput
         if (world.ShopService is not { } service) return true;
         var choice = (buttons & CommandButtons.Choice1) != 0 ? 0
             : (buttons & CommandButtons.Choice2) != 0 ? 1
-            : (buttons & CommandButtons.Choice3) != 0 ? 2 : -1;
+            : (buttons & CommandButtons.Choice3) != 0 ? 2
+            : (buttons & CommandButtons.Choice4) != 0 ? 3 : -1;   // 넷째 카드(2026-11-28 섞은 상인 — 장비 3 + 물약 채우기)
         if (choice >= 0)
         {
             if (shop.RingPending < 0) service.Buy(choice);

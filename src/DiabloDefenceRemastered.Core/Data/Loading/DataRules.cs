@@ -519,7 +519,7 @@ internal static class DataRules
             if (r.Drop is { IsBound: true } drop && drop.Def.Kind != PickupKind.Reward)
                 Err("rewards", r.Id, ".drop", $"떨어지는 물체 {drop.Id} 의 kind 가 reward 가 아니다(6.19)");
             if (r.Drop is not null && r.Object is null) Err("rewards", r.Id, ".drop", "drop 은 방 안 물체(object)가 있는 보상에만 쓴다(6.19)");
-            if (r.Merchant is { IsBound: true } m && m.Def.Stock == MerchantStock.Equipment && defs.Rules.Equipment is null)
+            if (r.Merchant is { IsBound: true } m && m.Def.SellsEquipment && defs.Rules.Equipment is null)
                 Err("rewards", r.Id, ".merchant", "장비 상인 보상이 있는데 rules.equipment 가 없다(6.19 — rules/equipment.json)");
         }
 
@@ -550,25 +550,38 @@ internal static class DataRules
                 {
                     case MerchantStock.Equipment:
                         if (m.Kinds.Count == 0) Err("merchants", m.Id, ".kinds", "장비 상인에 카드 칸 종류(kinds)가 없다(6.19)");
-                        if (m.Upgrades.Count > 0) Err("merchants", m.Id, ".upgrades", "upgrades 는 물약 상인(stock: potions)에만 쓴다(6.19)");
+                        if (m.Upgrades.Count > 0) Err("merchants", m.Id, ".upgrades", "upgrades 는 물약 상인(stock: potions·mixed)에만 쓴다(6.19)");
                         break;
                     case MerchantStock.Potions:
                         if (m.Kinds.Count > 0) Err("merchants", m.Id, ".kinds", "kinds 는 장비 상인(stock: equipment)에만 쓴다(6.19)");
                         if (m.Upgrades.Count == 0) Err("merchants", m.Id, ".upgrades", "물약 상인에 물건(upgrades)이 없다(6.19)");
                         if (m.Rerollable) Err("merchants", m.Id, ".rerollable", "물약 상인은 고정 물건이라 rerollable: false 다(6.19 — v0.9.1 V11)");
-                        if (defs.Rules.Hero is { } h && h.Potions is null) Err("merchants", m.Id, "", "물약 상인이 있는데 rules.hero.potions 가 없다(6.19)");
-                        for (var i = 0; i < m.Upgrades.Count; i++)
-                        {
-                            var u = m.Upgrades[i];
-                            if (u.Kind == PotionUpgrade.Refill && u.PerSlot <= 0) Err("merchants", m.Id, $".upgrades[{i}].per_slot", "물약 채우기의 per_slot 은 0 보다 크다");
-                            if (u.Kind != PotionUpgrade.Refill && u.Prices.Count == 0) Err("merchants", m.Id, $".upgrades[{i}].prices", "단계 값(prices)이 없다");
-                            if (u.Prices.Any(p => p < 0)) Err("merchants", m.Id, $".upgrades[{i}].prices", "값이 음수다");
-                        }
                         break;
+                    case MerchantStock.Mixed:
+                        if (m.Kinds.Count > 0) Err("merchants", m.Id, ".kinds", "섞은 상인(stock: mixed)은 kinds 대신 pools 를 쓴다(2026-11-28)");
+                        if (m.Pools.Count == 0) Err("merchants", m.Id, ".pools", "섞은 상인에 장비 카드 묶음(pools)이 없다(2026-11-28)");
+                        for (var i = 0; i < m.Pools.Count; i++)
+                            if (m.Pools[i].Count == 0) Err("merchants", m.Id, $".pools[{i}]", "빈 칸 종류 묶음이다");
+                        if (m.Upgrades.Count == 0) Err("merchants", m.Id, ".upgrades", "섞은 상인에 물약 물건(upgrades)이 없다 — 장비만이면 stock: equipment");
+                        break;
+                }
+                if (m.Stock != MerchantStock.Mixed && m.Pools.Count > 0) Err("merchants", m.Id, ".pools", "pools 는 섞은 상인(stock: mixed)에만 쓴다(2026-11-28)");
+                // 장비 카드 + 물약 카드 = 상인 창 카드(숫자 1~4 — CommandButtons.Choice1~4)
+                if (m.EquipCards + (m.SellsPotions ? m.Upgrades.Count : 0) > 4) Err("merchants", m.Id, "", "카드가 넷보다 많다(상인 창은 넷까지)");
+                if (m.SellsPotions)
+                {
+                    if (defs.Rules.Hero is { } h && h.Potions is null) Err("merchants", m.Id, "", "물약 상인이 있는데 rules.hero.potions 가 없다(6.19)");
+                    for (var i = 0; i < m.Upgrades.Count; i++)
+                    {
+                        var u = m.Upgrades[i];
+                        if (u.Kind == PotionUpgrade.Refill && u.PerSlot <= 0) Err("merchants", m.Id, $".upgrades[{i}].per_slot", "물약 채우기의 per_slot 은 0 보다 크다");
+                        if (u.Kind != PotionUpgrade.Refill && u.Prices.Count == 0) Err("merchants", m.Id, $".upgrades[{i}].prices", "단계 값(prices)이 없다");
+                        if (u.Prices.Any(p => p < 0)) Err("merchants", m.Id, $".upgrades[{i}].prices", "값이 음수다");
+                    }
                 }
                 if (m.Requires.Contains(ContentBundle.Hfvoice)) Err("merchants", m.Id, ".requires", "requires 에 hfvoice 는 쓰지 않는다(13.5-20)");
             }
-            if ((defs.ItemBases.Count > 0 || defs.Merchants.All.Any(m => m.Stock == MerchantStock.Equipment)) && defs.Rules.Equipment is null)
+            if ((defs.ItemBases.Count > 0 || defs.Merchants.All.Any(m => m.SellsEquipment)) && defs.Rules.Equipment is null)
                 ctx.Add("", "$.rules.equipment", "장비 정의(items)·장비 상인이 있는데 rules.equipment 가 없다(6.19 — rules/equipment.json)");
             if (defs.Rules.Equipment is { } eq)
             {

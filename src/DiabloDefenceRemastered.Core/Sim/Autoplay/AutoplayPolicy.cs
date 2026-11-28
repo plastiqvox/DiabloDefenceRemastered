@@ -305,7 +305,7 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
         var pick = PickShopCard(world, shop);
         if (pick < 0) return new PlayerCommand(Vector2.Zero, CommandButtons.Skip);
         _shopBought = true;
-        return new PlayerCommand(Vector2.Zero, pick switch { 0 => CommandButtons.Choice1, 1 => CommandButtons.Choice2, _ => CommandButtons.Choice3 });
+        return new PlayerCommand(Vector2.Zero, pick switch { 0 => CommandButtons.Choice1, 1 => CommandButtons.Choice2, 2 => CommandButtons.Choice3, _ => CommandButtons.Choice4 });
     }
 
     /// <summary>살 카드 번호(0부터, 없으면 −1) — <see cref="ShopCommand"/> 의 규칙. 시험이 합성 <c>ShopState</c> 로 부른다.</summary>
@@ -332,6 +332,8 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
             var gain = EquipGain(world, c.Item);
             if (gain > bestGain) { bestGain = gain; best = i; }
         }
+        // 섞은 상인(2026-11-28): 살 장비가 없고 물약이 0 이면 물약 채우기
+        if (best < 0 && hero.Potions == 0) best = shop.Cards.FindIndex(c => c.Kind == ShopCardKind.Potion && c.Upgrade == PotionUpgrade.Refill && Affordable(c));
         return best;
     }
 

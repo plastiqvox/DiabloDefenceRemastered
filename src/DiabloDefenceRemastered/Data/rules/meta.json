@@ -24,8 +24,13 @@
         // 페핀(생존)
         { "id": "meta_vitality", "name": "시작 활력", "desc": "판 시작에 활력 카드 1장(최대 체력 +15·회복 +0.4)", "npc": "pepin", "category": "stats",
           "costs": [20, 40, 70], "start_cards": { "stat_vitality": 1 }, "icon": { "sprite": "IncHealth" } },
-        { "id": "meta_potions", "name": "물약 주머니", "desc": "시작 체력 물약 +1", "npc": "pepin", "category": "start",
+        { "id": "meta_potions", "name": "시작 물약", "desc": "시작 체력 물약 +1", "npc": "pepin", "category": "start",
           "costs": [20, 50], "potions": 1, "icon": { "sprite": "IncHealth", "tint": [255, 120, 120] } },
+        // 2026-11-28 사용자 "치유사 관련 업그레이드는 마을에서": 던전 페핀이 금화로 팔던 물약 주머니(80·150·220)·빠른 물약(100·200)을 파편 해금으로. 비용은 임시
+        { "id": "meta_potion_slots", "name": "물약 주머니", "desc": "물약 칸 +1(체력·마나 — 2칸에서 5칸까지)", "npc": "pepin", "category": "start",
+          "costs": [30, 60, 100], "potion_slots": 1, "icon": { "sprite": "IncHealth", "tint": [255, 160, 160] } },
+        { "id": "meta_potion_speed", "name": "빠른 물약", "desc": "물약 회복 시간 5초 → 3.5초 → 2초", "npc": "pepin", "category": "start",
+          "costs": [40, 90], "potion_speed": 1, "icon": { "sprite": "IncHealth", "tint": [255, 210, 160] } },
         { "id": "meta_defiance", "name": "죽음 거부", "desc": "죽어도 체력 50% 로 한 번 되살아남", "npc": "pepin", "category": "defiance",
           "costs": [80], "death_defiance": 1, "icon": { "sprite": "IncHealth", "tint": [255, 230, 150] } },
         { "id": "meta_fortitude", "name": "시작 강인", "desc": "판 시작에 강인 카드 1장(방어 +2)", "npc": "pepin", "tier": 2, "category": "stats",

@@ -69,8 +69,8 @@ public class RealAudioDataTests
             "$.sound_bindings.pickups.gold", "$.sound_bindings.pickups.healing_potion",
             "$.sound_bindings.projectiles.pj_ash_arrow", "$.sound_bindings.projectiles.pj_boss_fireball", "$.sound_bindings.projectiles.pj_enemy_arrow",
             "$.sound_bindings.projectiles.pj_fire_arrow", "$.sound_bindings.projectiles.pj_sk_orb", "$.sound_bindings.projectiles.pj_sk_orb_big",
-            "$.sound_bindings.rewards.reward_chest", "$.sound_bindings.rewards.reward_elixir", "$.sound_bindings.rewards.reward_healer", "$.sound_bindings.rewards.reward_smith",
-            "$.sound_bindings.rewards.reward_tome", "$.sound_bindings.rewards.reward_witch",
+            "$.sound_bindings.rewards.reward_chest", "$.sound_bindings.rewards.reward_elixir",
+            "$.sound_bindings.rewards.reward_tome",
             "$.sound_bindings.weapons.amplify_damage", "$.sound_bindings.weapons.arcane_orbit", "$.sound_bindings.weapons.blessed_hammer", "$.sound_bindings.weapons.blizzard", "$.sound_bindings.weapons.blood_star", "$.sound_bindings.weapons.bone_spear", "$.sound_bindings.weapons.bone_spirit", "$.sound_bindings.weapons.chain_lightning", "$.sound_bindings.weapons.charged_bolt", "$.sound_bindings.weapons.corpse_explosion", "$.sound_bindings.weapons.decrepify",
             "$.sound_bindings.weapons.fire_wall", "$.sound_bindings.weapons.fireball", "$.sound_bindings.weapons.firebolt", "$.sound_bindings.weapons.flame_wave", "$.sound_bindings.weapons.frost_nova", "$.sound_bindings.weapons.frozen_orb", "$.sound_bindings.weapons.glacial_spike", "$.sound_bindings.weapons.golem",
             "$.sound_bindings.weapons.guardian", "$.sound_bindings.weapons.hydra", "$.sound_bindings.weapons.ice_bolt", "$.sound_bindings.weapons.inferno",
@@ -130,15 +130,13 @@ public class RealAudioDataTests
     [Fact]
     public void Stage2_Bindings_MatchDesign()
     {
-        // wp4(단계 2): 해골왕 대사 boss_voice, 상인 인사 셋, 사기 = 금화, 상자 → 책 = flipbook, 장비 끼우기 칸마다, "못 함" 은 무음(sfx\items 에 없음 — 기획 11.7)
+        // wp4(단계 2): 해골왕 대사 boss_voice, 상인 인사(2026-11-28 뗌), 사기 = 금화, 상자 → 책 = flipbook, 장비 끼우기 칸마다, "못 함" 은 무음(sfx\items 에 없음 — 기획 11.7)
         var defs = RealAudioDefs();
         var b = defs.SoundBindings;
         string File(DefRef<SoundDef> r) => Assert.Single(defs.Sounds.Get(r.Id).Files);
         var voice = defs.Sounds.Get(b.Enemies["skeleton_king"].Voice!.Id);
         Assert.Equal(("boss_voice", "d1/sound/sfx/monsters/sking01.wav"), (voice.Category, Assert.Single(voice.Files)));
-        Assert.Equal("d1/sound/sfx/towners/bsmith44.wav", File(b.Rewards["reward_smith"].Open!));
-        Assert.StartsWith("d1/sound/sfx/towners/witch", File(b.Rewards["reward_witch"].Open!));
-        Assert.StartsWith("d1/sound/sfx/towners/healer", File(b.Rewards["reward_healer"].Open!));
+        Assert.False(b.Rewards.ContainsKey("reward_peddler"));   // 2026-11-28 원작 마을 사람 인사를 뗌 — 구울 소리가 생기면 연결
         Assert.Equal("d1/sound/sfx/items/gold.wav", File(b.Ui[UiKeys.ShopBuy]));
         Assert.Equal("d1/sound/sfx/items/flipbook.wav", File(b.Ui[UiKeys.ChestDrop]));
         Assert.Equal("d1/sound/sfx/items/invring.wav", File(b.Ui[UiKeys.EquipRing]));
