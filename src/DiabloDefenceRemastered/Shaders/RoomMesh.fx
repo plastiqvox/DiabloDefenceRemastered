@@ -24,6 +24,8 @@ float HasDiffuse;
 float HasNormal;
 float NormalStrength;
 float NormalAlpha;    // 법선 패스 출력 알파 — 0 이면 "법선 없음"(빛이 법선 배율을 빼고 서 있는 바닥 자리 거리로만 비춤 — 앞 두 변 벽 front, 2026-11-29)
+float ParallaxScale;  // 바닥 입체감(패럴랙스) 깊이 — 질감 UV 단위(0 = 끔). 2026-11-29
+float2 ParallaxRange; // 색 질감 밝기 → 높이: x 이하 = 가장 깊음(틈), y 이상 = 돌 윗면
 float3 CutPos;        // 주인공 발(월드 px x, y), z = 켜짐(1)
 float3 CutPx;         // 대상 픽셀 = (월드 px − (x, y)) × z — 카메라 왼쪽 위·렌더 배율
 #define CUT_RX 74.0   // 몸 둘레 타원 반지름(월드 px)
@@ -105,11 +107,53 @@ void Cutaway(float3 iso)
     clip(Bayer4(px) - fade);
 }
 
+// 바닥 입체감(2026-11-29 사용자 "돌바닥 틈과 요철이 실제로 파인 것처럼"): 패럴랙스 오클루전 매핑.
+// 높이 = 색 질감 밝기(돌 틈·줄눈은 어둡고 돌 윗면은 밝다 — 따로 높이 질감 없이). 흐린 밉(1.6)으로 읽어 결이 아니라 덩어리 높이만(1·12층은 틈 가장자리가 계단처럼 들쭉날쭉).
+// 시선 = 등각 카메라 쪽(블렌더 좌표 (0.612, −0.612, 0.5) — 화면 공식에서 자리가 안 바뀌는 방향). 바닥(법선이 위)만, 깊이 0(윗면)에서 1(틈 바닥)까지
+// PARALLAX_STEPS 층을 시선 반대로 내려가며 높이 지도와 만나는 자리를 찾고 앞뒤 층을 선형 보간한다. 색·법선 패스가 같은 UV 를 써 빛·그림자도 파인 자리에 맞는다.
+#define PARALLAX_STEPS 20
+float ParallaxDepth(float2 uv)
+{
+    float3 c = tex2Dlod(DiffuseSampler, float4(uv, 0, 1.6)).rgb;
+    return 1.0 - smoothstep(ParallaxRange.x, ParallaxRange.y, dot(c, float3(0.299, 0.587, 0.114)));
+}
+
+float2 ParallaxUV(VSOut i)
+{
+    float2 uv = i.UV;
+    if (ParallaxScale <= 0.0 || HasDiffuse < 0.5) return uv;
+    float3 n = normalize(i.Nrm);
+    if (n.z < 0.9) return uv;
+    float3 t = normalize(i.Tan.xyz - n * dot(i.Tan.xyz, n));
+    float3 b = cross(n, t) * i.Tan.w;
+    float3 v = float3(0.6123724, -0.6123724, 0.5);
+    float3 vt = float3(dot(v, t), dot(v, b), dot(v, n));
+    float2 p = vt.xy / max(vt.z, 0.2) * ParallaxScale;
+    p.y = -p.y;   // 셰이더 UV 는 v 를 뒤집어 쓴다(MainVS)
+    float2 duv = p / PARALLAX_STEPS;
+    float dl = 1.0 / PARALLAX_STEPS;
+    float layer = 0.0;
+    float depth = ParallaxDepth(uv);
+    float prevDepth = depth;
+    [loop] for (int k = 0; k < PARALLAX_STEPS; k++)
+    {
+        if (layer >= depth) break;
+        prevDepth = depth;
+        uv -= duv;
+        layer += dl;
+        depth = ParallaxDepth(uv);
+    }
+    float after = depth - layer;
+    float before = prevDepth - (layer - dl);
+    float w = after / min(after - before, -1e-4);
+    return lerp(uv, uv + duv, saturate(w));
+}
+
 float4 ColorPS(VSOut i) : COLOR0
 {
     Cutaway(i.Iso);
     float4 c = MatColor;
-    if (HasDiffuse > 0.5) c *= tex2D(DiffuseSampler, i.UV);
+    if (HasDiffuse > 0.5) c *= tex2D(DiffuseSampler, ParallaxUV(i));
     return float4(c.rgb, 1);
 }
 
@@ -132,7 +176,7 @@ float4 NormalPS(VSOut i) : COLOR0
     {
         float3 t = normalize(i.Tan.xyz - n * dot(i.Tan.xyz, n));
         float3 b = cross(n, t) * i.Tan.w;
-        float3 ts = tex2D(NormalSampler, i.UV).rgb * 2.0 - 1.0;
+        float3 ts = tex2D(NormalSampler, ParallaxUV(i)).rgb * 2.0 - 1.0;
         ts.xy *= NormalStrength;
         n = normalize(t * ts.x + b * ts.y + n * ts.z);
     }

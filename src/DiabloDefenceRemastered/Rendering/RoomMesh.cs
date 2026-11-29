@@ -220,6 +220,12 @@ public sealed class RoomMeshRenderer : IDisposable
 {
     /// <summary>질감 법선 세기(시험판 첫 값).</summary>
     public const float NormalStrength = 1.2f;
+    /// <summary>
+    /// 바닥 입체감(패럴랙스, 2026-11-29 사용자 "돌바닥 틈과 요철이 실제로 파인 것처럼"): 가장 깊은 틈의 UV 밀림(질감 UV 단위)과
+    /// 색 질감 밝기 → 높이 범위(돌바닥 밝기 5%·50% 백분위 0.35·0.45 둘레 — 이 아래는 틈 바닥, 위는 돌 윗면).
+    /// 0.03 은 틈 가장자리가 들쭉날쭉해 조금 줄임(과장 0.12 로 돌 옆면이 카메라 쪽에 드러나는 것 — 시선 부호 — 을 확인).
+    /// </summary>
+    public const float ParallaxScale = 0.025f, ParallaxLow = 0.33f, ParallaxHigh = 0.47f;
     private readonly Effect _fx;
 
     private RoomMeshRenderer(Effect fx) => _fx = fx;
@@ -282,6 +288,8 @@ public sealed class RoomMeshRenderer : IDisposable
         p["IsoH16"]?.SetValue(iso.H + 16f);
         p["CameraY"]?.SetValue(cameraY);
         p["NormalStrength"]?.SetValue(NormalStrength);
+        p["ParallaxScale"]?.SetValue(ParallaxScale);
+        p["ParallaxRange"]?.SetValue(new Microsoft.Xna.Framework.Vector2(ParallaxLow, ParallaxHigh));
         p["CutPos"]?.SetValue(_cutFoot is { } cf ? new XnaVector3(cf.X, cf.Y, 1f) : XnaVector3.Zero);
         p["CutPx"]?.SetValue(_cutPx);
         _fx.CurrentTechnique = _fx.Techniques[pass.ToString()];
