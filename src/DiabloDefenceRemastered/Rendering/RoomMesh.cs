@@ -230,6 +230,13 @@ public sealed class RoomMeshRenderer : IDisposable
     public enum Pass { Color, Ground, Normal }
 
     /// <summary>
+    /// 법선 빛을 받지 않는 재질(2026-11-29 앞 두 변 허리 높이 벽 — <c>tools/Room3D</c> 의 <c>front</c>): 보이는 면(카메라 쪽 바깥 면·윗면)이 방 안 빛을 등지고
+    /// 윗면도 등불 높이쯤이라 법선 빛으로는 새까만 덩어리였다. 법선 패스에서 알파 0(법선 없음)을 써 빛 셰이더가 법선 배율을 빼고 서 있는 바닥 자리 거리로만 비춘다(2D 그림처럼).
+    /// 법선 패스를 건너뛰는 것만으로는 뒤 바닥 법선(위)이 남아 등불 높이 근처 윗면이 여전히 어두웠다.
+    /// </summary>
+    public const string NoNormalPart = "front";
+
+    /// <summary>
     /// 가림 걷기(2026-11-24 "주인공을 가리는 벽 반투명"): 주인공 발(월드 px). 있으면 그보다 앞에 선 벽·기둥의 몸 둘레를 격자 무늬로 걸러 낸다(세 패스 같은 무늬).
     /// 프레임마다 그리기 전에 <see cref="SetCutaway"/> 로 넣는다.
     /// </summary>
@@ -263,6 +270,7 @@ public sealed class RoomMeshRenderer : IDisposable
         device.SamplerStates[1] = SamplerState.AnisotropicWrap;
         foreach (var part in mesh.Parts)
         {
+            p["NormalAlpha"]?.SetValue(part.Name == NoNormalPart ? 0f : 1f);
             p["MatColor"]?.SetValue(part.Color);
             p["HasDiffuse"]?.SetValue(part.Diffuse is null ? 0f : 1f);
             p["HasNormal"]?.SetValue(part.Normal is null ? 0f : 1f);

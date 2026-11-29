@@ -23,6 +23,7 @@ float4 MatColor;
 float HasDiffuse;
 float HasNormal;
 float NormalStrength;
+float NormalAlpha;    // 법선 패스 출력 알파 — 0 이면 "법선 없음"(빛이 법선 배율을 빼고 서 있는 바닥 자리 거리로만 비춤 — 앞 두 변 벽 front, 2026-11-29)
 float3 CutPos;        // 주인공 발(월드 px x, y), z = 켜짐(1)
 float3 CutPx;         // 대상 픽셀 = (월드 px − (x, y)) × z — 카메라 왼쪽 위·렌더 배율
 #define CUT_RX 74.0   // 몸 둘레 타원 반지름(월드 px)
@@ -136,7 +137,7 @@ float4 NormalPS(VSOut i) : COLOR0
         n = normalize(t * ts.x + b * ts.y + n * ts.z);
     }
     float3 f = float3((n.x + n.y) * 0.7071068, (n.x - n.y) * 0.7071068, n.z);
-    return float4(f * 0.5 + 0.5, 1);
+    return float4(f * 0.5 + 0.5, NormalAlpha);
 }
 
 technique Color

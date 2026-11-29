@@ -169,6 +169,8 @@ FLOOR = floor_mat('monastery_stone_floor', (0.9, 0.84, 0.76, 1))
 # 돌 안에 또 줄눈이 지나가 얇은 판을 쌓은 상자 더미처럼 보였다. 긴 앞 턱만 줄눈 있는 벽 질감(LEDGE). 게임 색은 GAME_COL
 WALL = pbr('wall', 'rock_surface', (0.66, 0.62, 0.58, 1))
 TRIM = pbr('trim', 'rock_surface', (0.56, 0.53, 0.5, 1))
+# 앞 두 변 벽(2026-11-29): 벽 돌과 같은 질감이지만 재질 이름이 따로 — 게임이 법선 빛에서 뺀다(카메라 쪽 면이 방 안 빛을 등져 새까맣게 보였다. RoomMeshRenderer)
+FRONT = pbr('front', 'rock_surface', (0.66, 0.62, 0.58, 1))
 LEDGE = pbr('ledge', 'stone_block_wall', (0.86, 0.83, 0.79, 1))
 # 쇠·나무(2026-11-24 "창살이 새것·문이 골판지 같음"): 단색 대신 녹슨 쇠·낡은 널빤지 질감. 게임 색은 GAME_COL
 IRON = pbr('iron', 'rusty_metal_04', (0.42, 0.36, 0.32, 1), aged=False)
@@ -331,8 +333,8 @@ def mesh_obj(name, bm, mat, loc=None, rot=None):
     if rot: o.rotation_euler = rot
     return o
 
-def masonry(name, base, u, n, s0, s1, d0, d1, height, mat, courses=None, top_loss=0.28, holes=0.04):
-    """벽 하나: base + u·s + n·d + z. s0..s1 을 따라, d0(뒤)..d1(앞) 두께, 높이 height. 돌 = mat, 뒤 줄눈 판 = MORTAR."""
+def masonry(name, base, u, n, s0, s1, d0, d1, height, mat, courses=None, top_loss=0.28, holes=0.04, mortar=True):
+    """벽 하나: base + u·s + n·d + z. s0..s1 을 따라, d0(뒤)..d1(앞) 두께, 높이 height. 돌 = mat, 뒤 줄눈 판 = MORTAR(mortar 거짓이면 없음)."""
     bm = bmesh.new(); uvl = bm.loops.layers.uv.verify()
     if courses is None:
         courses = []; z = 0.0
@@ -357,6 +359,7 @@ def masonry(name, base, u, n, s0, s1, d0, d1, height, mat, courses=None, top_los
             sa = sb
     me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
     o = bpy.data.objects.new(name, me); sc.collection.objects.link(o); me.materials.append(mat); STRUCT.append(o)
+    if not mortar: return o, courses
     # 뒤 줄눈 판(앞면이 돌 앞면보다 0.05 뒤)
     p0 = Vector(base) + u * s0 + n * d0; p1 = Vector(base) + u * s1 + n * (d1 - 0.05)
     box(name + '_mortar', (min(p0.x, p1.x), min(p0.y, p1.y), 0), (max(p0.x, p1.x), max(p0.y, p1.y), height - 0.5), MORTAR)
@@ -490,6 +493,32 @@ if len(spots) > 1:
 for _st in (False,):   # 앞 턱은 바닥 패스만(겹쳐 두면 겹친 면 그림자가 꼬여 바둑판이 됨)
     box('ledge_r', (N - 2.5, -(N - 0.5), 0), (N - 0.5, 0.5, 0.28), LEDGE, struct=_st)
     box('ledge_l', (-0.5, -(N - 0.5), 0), (N - 0.5, -(N - 2.5), 0.28), LEDGE, struct=_st)
+
+# ── 앞 두 변 벽(2026-11-29 사용자 "7시·4시 방향 끝을 벽으로 감싸는 게 나을 것 같다 — 마감이 이상함", 높이는 "허리 높이 무너진 벽"):
+# 턱 위 방 쪽 가장자리에 돌벽(재질 front — 게임이 법선 빛에서 빼 바닥처럼 서 있는 자리로 빛을 받는다). 카메라와 방 사이에 서므로 높이를 FRONT_H 안팎(화면 40px 남짓)으로 낮게 — 뒤 바닥·유닛을 거의 가리지 않는다.
+# 몇 칸씩 끊어 높이를 달리 쌓아 윗선이 계단처럼 무너지고, 가끔 깊게 무너진 자리. 문 자리(se·sw — 하위 칸 15·16)는 비우고 양옆을 조금 높여 문설주처럼.
+# 보이는 면은 바깥(카메라 쪽)이라 masonry 의 앞(d1)이 바깥이다. 막힘·걷기는 그대로(턱 칸은 원래 못 감)
+FRONT_H = 0.85   # 주인공 그림(64px)의 허리쯤 — 1.0 은 마지막 줄에 선 주인공 다리를 거의 다 가렸다
+FRONT_IN, FRONT_OUT = N - 2.45, N - 1.85   # 벽 두께(안쪽 면 = 마지막 걷는 칸 가장자리 바로 바깥)
+def front_wall(tag, along_y, gate):
+    u, n = (Vector((0, -1, 0)), Vector((1, 0, 0))) if along_y else (Vector((1, 0, 0)), Vector((0, -1, 0)))
+    s_end = FRONT_OUT if along_y else FRONT_IN   # 앞 모서리: 오른쪽 아래 벽이 바깥 끝까지, 왼쪽 아래 벽은 그 안쪽 면에서 멈춤
+    runs = [(-0.5, 14.5), (16.5, s_end)] if gate else [(-0.5, s_end)]
+    k = 0
+    for ri, (r0, r1) in enumerate(runs):
+        s = r0
+        while s < r1 - 0.05:
+            e = min(r1, s + rnd.uniform(1.4, 3.2))
+            if r1 - e < 0.8: e = r1
+            h = FRONT_H * rnd.uniform(0.75, 1.25)
+            if rnd.random() < 0.15: h = FRONT_H * rnd.uniform(0.65, 0.75)     # 깊게 무너진 자리(더 낮으면 윗줄 돌 빠짐과 겹쳐 벽이 거의 사라졌다)
+            if gate and ((ri == 0 and e >= r1) or (ri == 1 and s <= r0)):
+                h = FRONT_H * rnd.uniform(1.35, 1.5)                          # 문설주
+            k += 1
+            masonry(f'front_{tag}{k}', (0, 0, 0), u, n, s, e, FRONT_IN, FRONT_OUT, h, FRONT, top_loss=0.3, holes=0.03, mortar=False)   # 낮은 벽은 줄눈 판(거의 검정)이 끝·무너진 자리에서 검은 상자로 드러나 뺐다
+            s = e
+front_wall('r', True, 'se' in gates)
+front_wall('l', False, 'sw' in gates)
 
 # ── 놓인 조각(맵 데이터 layout.place — at·line(양 끝 포함)·grid(원점 + 행)) ──
 # 기둥·석관은 모양을 짓고, 벽·창살·문 조각은 그 조각 칸(하위 칸 2×2) 안의 막힌 하위 칸(arena.json cells)만 덮는다 — 보이는 벽 = 못 가는 칸.
@@ -942,7 +971,7 @@ def wear(o, voxel=0.045, big=0.07, fine=0.025):
         d = o.modifiers.new('ds', 'DISPLACE'); d.texture = t; d.texture_coords = 'GLOBAL'; d.strength = k; d.mid_level = mid
         bpy.ops.object.modifier_apply(modifier=d.name)
     uv_box(o, 2.5)
-heavy = [o for o in STRUCT if o.data.materials and o.data.materials[0] in (WALL, TRIM) and max(o.dimensions) > 0.25 and not o.name.startswith(('wall_', 'pa', 'pb', 'drum', 'pbase', 'pcap', 'blk', 'grate', 'door', 'sarc', 'lid', 'urn'))]   # 돌을 하나씩 쌓은 덩어리는 다시 깎지 않음(복셀 다시 짓기는 정점이 수십 배)
+heavy = [o for o in STRUCT if o.data.materials and o.data.materials[0] in (WALL, TRIM, FRONT) and max(o.dimensions) > 0.25 and not o.name.startswith(('wall_', 'front_', 'pa', 'pb', 'drum', 'pbase', 'pcap', 'blk', 'grate', 'door', 'sarc', 'lid', 'urn'))]   # 돌을 하나씩 쌓은 덩어리는 다시 깎지 않음(복셀 다시 짓기는 정점이 수십 배)
 print('wear', len(heavy), flush=True)
 for o in heavy:
     bpy.ops.object.select_all(action='DESELECT'); o.select_set(True)
@@ -951,9 +980,9 @@ for o in heavy:
 
 # ── 내보내기(실시간 3D 시험판) ──
 import struct
-TEXMAP = {'floor': 'monastery_stone_floor', 'wall': 'rock_surface', 'trim': 'rock_surface', 'ledge': 'stone_block_wall', 'wood': 'dark_wooden_planks', 'iron': 'rusty_metal_04'}
+TEXMAP = {'floor': 'monastery_stone_floor', 'wall': 'rock_surface', 'trim': 'rock_surface', 'front': 'rock_surface', 'ledge': 'stone_block_wall', 'wood': 'dark_wooden_planks', 'iron': 'rusty_metal_04'}
 GAME_COL = {'iron': (0.42, 0.36, 0.32, 1), 'wood': (0.95, 0.9, 0.85, 1),    # 질감에 곱할 색(Blender 재질 색이 질감에 이어져 있어 따로)
-            'wall': (0.66, 0.62, 0.58, 1), 'trim': (0.56, 0.53, 0.5, 1), 'ledge': (1, 1, 1, 1)}
+            'wall': (0.66, 0.62, 0.58, 1), 'front': (0.66, 0.62, 0.58, 1), 'trim': (0.56, 0.53, 0.5, 1), 'ledge': (1, 1, 1, 1)}
 def wstr(f, t):
     b = t.encode('utf-8'); f.write(struct.pack('<i', len(b))); f.write(b)
 groups = {}
