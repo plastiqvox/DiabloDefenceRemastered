@@ -101,6 +101,18 @@ public sealed class ArtServices : IArtServices, IDisposable
     }
 
     private readonly HashSet<string> _ensured = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// 스프라이트 정의 밖에서 그리는 쪽이 파일 이름으로 바로 읽는 그림 — 판 미리 읽기에 같이 넣는다(2026-11-30 사용자 "게임이 중간중간 끊김":
+    /// 불 주문 재질 9장은 판 첫 프레임에 한꺼번에 읽혀 0.5초, 번개 시전 재질은 첫 번개 때 30ms 멈칫했다).
+    /// </summary>
+    private static readonly string[] RendererFiles =
+    [
+        Rendering.FireSpellArt.BoltFile, Rendering.FireSpellArt.CastFile, Rendering.FireWallArt.TextureFile, Rendering.InfernoArt.TextureFile,
+        Rendering.MeteorArt.Folder + "meteor_core.png", Rendering.MeteorArt.Folder + "meteor_tail.png", Rendering.MeteorArt.ImpactFile,
+        Rendering.MeteorArt.GroundBaseFile, Rendering.MeteorArt.GroundFlameFile, Rendering.LightningCastRibbon.MaterialFile, UI.ReliquaryOrbArt.FrameFile,
+    ];
+
     private enum Mode { None, Menu, All, Stage }
     private Mode _mode;
     private PreloadJob? _job;
@@ -123,6 +135,12 @@ public sealed class ArtServices : IArtServices, IDisposable
             files.AddRange(FilesOf(use));
             steps.Add(() => _handles[(use.Sprite.Id, use.Variant)] = LoadUse(use));
         }
+        if (mode != Mode.Menu)
+            foreach (var rel in RendererFiles)
+            {
+                files.Add((rel, null));
+                steps.Add(() => { _keep.Add(rel); Store.Load(rel); });
+            }
         foreach (var map in maps) steps.Add(() => LoadMapArt(map, flat: !HasRoom(map)));
         steps.Add(() =>
         {

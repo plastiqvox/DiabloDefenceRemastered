@@ -6,6 +6,10 @@
     <RootNamespace>DiabloDefenceRemastered</RootNamespace>
     <AssemblyName>DiabloDefenceRemastered</AssemblyName>
     <TieredPGO>true</TieredPGO>
+    <!-- 서버 GC(2026-11-30 사용자 "게임이 중간중간 끊김"): 기본 워크스테이션 GC 는 방 로딩(큰 그림 할당 → gen2) 뒤 첫 gen0 GC 가 혼자 압축하느라
+         65~72ms 멈췄다(7800X3D — L3 가 커서 gen0 예산 48MB, 살아남은 것 4MB 인데도). 서버 GC 는 여러 스레드로 나눠 0.1~3ms, .NET 9 는 DATAS 로
+         힙 수를 필요한 만큼만 늘려 최대 메모리도 2.5GB → 0.9GB 로 줄었다(4K 렌더·150초 자동 진행 비교) -->
+    <ServerGarbageCollection>true</ServerGarbageCollection>
     <!-- 화면 배율 인식(흐린 확대 막기) — app.manifest 주석 -->
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <!-- 자원 폴더(원작 exe PNG + 가져오기 도구 출력 d1\). 검사·복사가 같이 읽는다.
