@@ -34,6 +34,7 @@ float MoteHeightScale;   // 먼지 정점 알파 1 의 높이(월드 px)
 float GroundFogHeight;   // 안개 두께(월드 px)
 float GroundFogDensity;  // 짙기 배율
 float3 GroundFogColor;   // 안개 색(빛 지도에 곱함)
+float GroundFogAmbient;  // 빛 지도에 더하는 바닥값 — 어두운 곳에서도 아주 옅게 보이게
 
 texture SpriteTexture;
 sampler2D SpriteSampler : register(s0) = sampler_state { Texture = <SpriteTexture>; };
@@ -181,7 +182,7 @@ float GroundFogDens(float2 ground, float h)
     float2 q = ground / 85.0 + float2(Time * 0.035, Time * 0.012);
     float n = 0.6 * Noise(q) + 0.4 * Noise(q * 2.7 - float2(Time * 0.05, -Time * 0.02));
     float patch = Noise(ground / 380.0 + float2(Time * 0.006, Time * 0.004));
-    float d = smoothstep(0.45, 0.95, n * 0.55 + patch * 0.75);
+    float d = smoothstep(0.35, 0.9, n * 0.55 + patch * 0.7);
     return d * exp(-h / (GroundFogHeight * 0.35));
 }
 
@@ -204,7 +205,7 @@ float4 GroundFogPS(VSOut input) : COLOR0
     sum *= span / 8.0;
     float a = 1.0 - exp(-sum * GroundFogDensity);
     float3 light = tex2Dlod(LightSampler, float4(screenUv, 0, 0)).rgb;
-    return float4(GroundFogColor * light * a, a);
+    return float4(GroundFogColor * (light + GroundFogAmbient) * a, a);
 }
 
 technique GroundFog

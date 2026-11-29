@@ -16,8 +16,13 @@ public sealed class GroundFog : IDisposable
 {
     public const int Div = 4;
     /// <summary>안개 두께(월드 px)·짙기·색(빛 지도에 곱함 — 조금 푸른 회색).</summary>
-    public const float Height = 48f, Density = 0.032f;
-    public static readonly Microsoft.Xna.Framework.Vector3 Color3 = new(0.5f, 0.54f, 0.6f);
+    public const float Height = 60f, Density = 0.05f;
+    public static readonly Microsoft.Xna.Framework.Vector3 Color3 = new(0.56f, 0.6f, 0.68f);
+    /// <summary>
+    /// 빛 지도에 더하는 바닥값 — 어두운 곳에서도 아주 옅게 보이게. 2026-11-29 사용자 "바닥 안개가 잘 안 보임": 짙기 0.032·두께 48·빛만으로는 거의 안 보여
+    /// 짙기 0.05·두께 60·얼룩 덮는 면적을 넓히고 이 값을 더함(처음 0.075 는 화면 전체가 뿌옇게 덮였다).
+    /// </summary>
+    public const float Ambient = 0.06f;
 
     private readonly GraphicsDevice _device;
     private readonly Effect _effect;
@@ -66,6 +71,7 @@ public sealed class GroundFog : IDisposable
         p["GroundFogHeight"]?.SetValue(Height);
         p["GroundFogDensity"]?.SetValue(Density);
         p["GroundFogColor"]?.SetValue(Color3);
+        p["GroundFogAmbient"]?.SetValue(Ambient);
         _effect.CurrentTechnique = _effect.Techniques["GroundFog"];
 
         _device.SetRenderTarget(_rt);
