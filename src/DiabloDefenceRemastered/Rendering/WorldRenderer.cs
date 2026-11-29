@@ -788,12 +788,12 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             if (def.Light is { } light)
             {
                 f.ShortLights.Add(new PointLight(pos, hz.Radius * light.RadiusMul, light.Color, 1f));
-                // 그림 모양 빛(2026-11-17): 불길·번개 기둥 모양대로 바닥이 물듦(흩뿌린 조각 장판은 점 빛만)
+                // 바닥 빛(흩뿌린 조각 장판은 점 빛만) — 2026-11-17 엔 불길·번개 기둥 그림을 키워 찍었는데 서 있는 불길 뒤에 흐린 큰 불길이 잔상처럼 남았다(FloorStamp)
                 if (def.Scatter is null)
                 {
                     _scratch.Clear();
                     CollectEffect(def, age, pos, scale, tint, Vector2.Zero, 0, _scratch);
-                    foreach (var d in _scratch) Stamp(f, d, light.Color, EffectStampGain);
+                    FloorStamp(f, _scratch, pos, light.Color, EffectStampGain);
                 }
             }
             f.Shapes.Add(new ShapeDraw(prim.Circle, new Rectangle(0, 0, prim.Circle.Width, prim.Circle.Height),
@@ -1461,13 +1461,13 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             f.ShortLights.Add(new PointLight(fx.Event.Pos, radius, light.Color, k));
             // 적 붉은 포탈은 그림 모양 대신 바닥 번짐(서 있는 문 그림을 찍으면 경계 뚜렷한 빛 기둥)
             if (light.Fx == LightFx.Portal) { PortalLight(f, light.Color, fx.Event.Pos, fx.Scale, k); continue; }
-            // 그림 모양 빛(2026-11-17): 지금 프레임 그림을 그대로 빛 지도에
+            // 바닥 빛: 지금 프레임 그림 폭만큼 발 자리에 눕힌 타원(FloorStamp — 그림 모양 그대로 찍던 것은 폭발 뒤에 잔상처럼 남았다)
             if (fx.Event.Def.Sprite is not null)
             {
                 _scratch.Clear();
                 var tint = Mul(fx.Event.Def.Tint, fx.Event.Tint == default ? Rgb.White : fx.Event.Tint);
                 CollectEffect(fx.Event.Def, age, fx.Event.Pos, fx.Scale, tint, fx.Event.Dir, 0, _scratch);
-                foreach (var d in _scratch) Stamp(f, d, light.Color, k * EffectStampGain);
+                FloorStamp(f, _scratch, fx.Event.Pos, light.Color, k * EffectStampGain);
             }
         }
         // 열린 출구 푸른 포탈 빛(2026-11-15) — 꺼지지 않는다
@@ -1502,12 +1502,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             f.ShortLights.Add(new PointLight(Vector2.Lerp(p.PrevPos, p.Pos, _alphaInterp), pl.Radius * (p.Scale > 0f ? p.Scale : 1f), pl.Color, pl.Intensity, pl.Height));
             // 그림 모양 빛은 주문 탄만 — 소환수(골렘, 서서 때리는 그림이 있는 쫓는 투사체)는 몸 그림이 1.8배로 번져 둘레에 잔상처럼 남았다(2026-11-28 사용자 "골렘 주변에 잔상"). 점 빛은 그대로
             if (p.Def.AttackSprite is null && ProjectileSprite(p) is { } draw) Stamp(f, draw, pl.Color, pl.Intensity * ProjectileStampGain);
-            // 떨어지는 돌(메테오)도 빛 — 내려올수록 바닥이 밝아짐
+            // 떨어지는 돌(메테오)도 빛 — 내려올수록 바닥이 밝아짐. 그림 모양 빛은 찍지 않는다(2026-11-29 사용자 "메테오가 잔상지는 것처럼": 공중의 돌을 키워 찍어 흐린 큰 돌이 따라다녔다)
             if (FallSprite(p) is { } fall)
-            {
                 f.ShortLights.Add(new PointLight(fall.Dest.Center, pl.Radius * 1.5f, pl.Color, pl.Intensity * 1.5f, 40f));
-                Stamp(f, fall, pl.Color, pl.Intensity * ProjectileStampGain);
-            }
         }
         // 몸에서 빛을 내는 적(불타는 해골 — 2026-11-13): 어둠 속에서 다가오는 게 바닥·벽에 비쳐 보인다
         // 우두머리 불꽃·냉기·번개 강화(2026-11-14)는 접두사 light — 정의 빛이 없을 때
@@ -2037,6 +2034,31 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             prev = next;
         }
     }
+
+    /// <summary>
+    /// 장판·이펙트 바닥 빛(2026-11-29 사용자 "메테오·파이어월이 잔상지는 것처럼 보임"): 그림들(<paramref name="draws"/>)이 <paramref name="foot"/> 에서 좌우로 뻗은 폭 × <see cref="FloorStampReach"/> 만큼
+    /// 바닥에 눕힌 부드러운 타원. 예전(2026-11-17)엔 그림을 1.8배로 키워 그 모양대로 찍었는데, 서 있는 불길·폭발 그림이 빛 지도와 발광 가산에 위로 키 큰 흐린 사본으로 남았다
+    /// (포탈 바닥 빛 <see cref="PortalLight"/> 과 같은 문제·같은 풀이).
+    /// </summary>
+    private void FloorStamp(WorldFrame f, List<GlowDraw> draws, Vector2 foot, Rgb color, float k)
+    {
+        if (draws.Count == 0 || _lightTex is not { } tex) return;
+        float reach = 0f, alpha = 0f;
+        foreach (var d in draws)
+        {
+            reach = MathF.Max(reach, MathF.Max(foot.X - d.Dest.X0, d.Dest.X1 - foot.X));
+            alpha = MathF.Max(alpha, d.Alpha);
+        }
+        k *= FloorStampGain * Math.Clamp(alpha, 0f, 1f);
+        if (k <= 0.01f || reach <= 0f) return;
+        var hw = reach * FloorStampReach;
+        var hh = hw * 0.5f;   // 등각 바닥
+        f.LightStamps.Add(new LightStamp(tex, new Rectangle(0, 0, tex.Width, tex.Height), new RectF(foot.X - hw, foot.Y - hh, foot.X + hw, foot.Y + hh),
+            new Color(color.R / 255f * k, color.G / 255f * k, color.B / 255f * k, 1f)));
+    }
+
+    /// <summary>바닥 빛 폭 배율(그림 반폭 기준)·세기.</summary>
+    private const float FloorStampReach = 1.4f, FloorStampGain = 1.2f;
 
     private static void Stamp(WorldFrame f, in GlowDraw d, Rgb color, float k)
     {
