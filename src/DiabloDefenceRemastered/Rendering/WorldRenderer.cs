@@ -70,6 +70,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private GroundGlowRenderer? _groundGlow;
     /// <summary>빛줄기·떠다니는 먼지(<c>VolumeLight.fx</c>, 2026-11-29). 못 읽으면 null.</summary>
     private LightShafts? _shafts;
+    /// <summary>바닥 안개(<c>VolumeLight.fx</c> GroundFog, 2026-11-29). 못 읽으면 null.</summary>
+    private GroundFog? _groundFog;
     /// <summary>림라이트(<c>RimLight.fx</c>, 2026-11-29). 못 읽으면 null.</summary>
     private RimLight? _rim;
     /// <summary>열 왜곡·충격파(<c>Distortion.fx</c>, 2026-11-29). 못 읽으면 null.</summary>
@@ -325,6 +327,10 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             batch.End();
         }
 
+        // 바닥 안개(2026-11-29 사용자 "바닥 안개 층 적용하자") — 빛 곱한 뒤·빛줄기 앞, 색은 빛 지도라 횃불 둘레만 물듦
+        if (_groundFog is not null && _shaderLight?.GroundRT is { } fogGround)
+            _groundFog.Draw(batch, _worldRT!, _light.LightRT, cam, world.ViewSize, fogGround, prim.Pixel, (f.StageTick + _alphaInterp) * World.Dt);
+
         // 빛줄기·떠다니는 먼지(2026-11-29 — 3D 방만, 발광·블룸 앞이라 함께 번짐)
         if (_shafts is not null && _room?.Heights is { } heightMap && _shaderLight?.GroundRT is { } groundRt && _arena is not null)
         {
@@ -414,6 +420,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _tilt = TiltShiftRenderer.TryLoad(device, _app.Log);
             _groundGlow = GroundGlowRenderer.TryLoad(device, _app.Log);
             _shafts = LightShafts.TryLoad(device, _app.Log);
+            _groundFog = GroundFog.TryLoad(device, _app.Log);
             _rim = RimLight.TryLoad(device, _app.Log);
             _distortion = Distortion.TryLoad(device, _app.Log);
             _mist = new FrostMist(device);
@@ -2730,6 +2737,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _tilt?.Dispose();
         _groundGlow?.Dispose();
         _shafts?.Dispose();
+        _groundFog?.Dispose();
         _rim?.Dispose();
         _distortion?.Dispose();
         _mist?.Dispose();

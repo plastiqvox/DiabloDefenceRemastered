@@ -30,6 +30,10 @@ float FogTop;            // 공기 기둥 꼭대기(월드 px)
 float FogFall;           // 짙기가 1/e 로 줄어드는 높이(월드 px)
 float Time;              // 초(안개 무늬 흐름)
 float MoteHeightScale;   // 먼지 정점 알파 1 의 높이(월드 px)
+// 바닥 안개(2026-11-29 — GroundFog 기법)
+float GroundFogHeight;   // 안개 두께(월드 px)
+float GroundFogDensity;  // 짙기 배율
+float3 GroundFogColor;   // 안개 색(빛 지도에 곱함)
 
 texture SpriteTexture;
 sampler2D SpriteSampler : register(s0) = sampler_state { Texture = <SpriteTexture>; };
@@ -39,6 +43,14 @@ sampler2D GroundSampler : register(s1) = sampler_state
 {
     Texture = <GroundTexture>;
     MinFilter = Point; MagFilter = Point; MipFilter = Point;
+    AddressU = Clamp; AddressV = Clamp;
+};
+
+texture LightTexture;
+sampler2D LightSampler : register(s3) = sampler_state
+{
+    Texture = <LightTexture>;
+    MinFilter = Linear; MagFilter = Linear; MipFilter = Point;
     AddressU = Clamp; AddressV = Clamp;
 };
 
@@ -159,6 +171,50 @@ float4 MotePS(VSOut input) : COLOR0
         a = 0.0;
     return float4(input.Color.rgb * a, 0);
 }
+
+// 바닥 안개(2026-11-29 사용자 "바닥 안개 층 적용하자"): 바닥에 낮게 깔려 천천히 흐르는 안개. 화면 전체 사각형(1/Div 타깃), 픽셀마다
+// 보이는 면 높이 h0(바닥 0 — 벽·유닛은 서 있는 바닥에서 그 높이)부터 GroundFogHeight 까지 공기 기둥을 8번 본다(빛줄기와 같은 등각 — 높이 h 의 점 = 바닥 y 가 h 만큼 앞).
+// 짙기 = 바닥에서 지수로 옅어짐 × 흐르는 두 겹 무늬 × 큰 얼룩(군데군데 끊김). 색 = 안개 색 × 그 픽셀 빛 지도(횃불 둘레는 따뜻하게 물들고 어둠 속에선 거의 안 보임).
+// 벽 높은 곳(h0 ≥ 두께)은 안개 없음 — 벽 밑동·유닛 발목만 잠긴다. 출력은 미리 곱한 알파(늘려 알파 혼합으로 덮음).
+float GroundFogDens(float2 ground, float h)
+{
+    float2 q = ground / 85.0 + float2(Time * 0.035, Time * 0.012);
+    float n = 0.6 * Noise(q) + 0.4 * Noise(q * 2.7 - float2(Time * 0.05, -Time * 0.02));
+    float patch = Noise(ground / 380.0 + float2(Time * 0.006, Time * 0.004));
+    float d = smoothstep(0.45, 0.95, n * 0.55 + patch * 0.75);
+    return d * exp(-h / (GroundFogHeight * 0.35));
+}
+
+float4 GroundFogPS(VSOut input) : COLOR0
+{
+    float2 world = RectMin + input.Tex * RectSize;
+    float2 screenUv = (world - Camera) / ViewSize;
+    float4 g = tex2Dlod(GroundSampler, float4(screenUv, 0, 0));
+    float h0 = g.a > 0.5 ? max(0.0, GroundY(g) - world.y) : 0.0;
+    if (h0 >= GroundFogHeight)
+        return float4(0, 0, 0, 0);
+    float span = GroundFogHeight - h0;
+    float j = Ign(world * 1.3);
+    float sum = 0.0;
+    [loop] for (int i = 0; i < 8; i++)
+    {
+        float h = h0 + span * (i + j) / 8.0;
+        sum += GroundFogDens(float2(world.x, world.y + h), h);
+    }
+    sum *= span / 8.0;
+    float a = 1.0 - exp(-sum * GroundFogDensity);
+    float3 light = tex2Dlod(LightSampler, float4(screenUv, 0, 0)).rgb;
+    return float4(GroundFogColor * light * a, a);
+}
+
+technique GroundFog
+{
+    pass P0
+    {
+        VertexShader = compile VS_SHADERMODEL MainVS();
+        PixelShader = compile PS_SHADERMODEL GroundFogPS();
+    }
+};
 
 technique Shaft
 {

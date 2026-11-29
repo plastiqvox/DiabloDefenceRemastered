@@ -1,0 +1,88 @@
+using System.Globalization;
+using Microsoft.Xna.Framework.Graphics;
+using Color = Microsoft.Xna.Framework.Color;
+using Matrix = Microsoft.Xna.Framework.Matrix;
+using Rectangle = Microsoft.Xna.Framework.Rectangle;
+
+namespace DiabloDefenceRemastered.Rendering;
+
+/// <summary>
+/// 바닥 안개(2026-11-29 사용자 "바닥 안개 층 적용하자" — <c>VolumeLight.fx</c> GroundFog 기법). 빛줄기가 공중 공기라면 이건 바닥에 낮게 깔려 천천히 흐르는 안개다.
+/// 화면 전체를 1/<see cref="Div"/> 타깃에 그리고(픽셀마다 공기 기둥 8번 — 두께 <see cref="Height"/>, 바닥에서 지수로 옅어짐, 흐르는 무늬·큰 얼룩)
+/// <c>WorldRT</c> 에 선형으로 늘려 알파 혼합으로 덮는다. 색은 안개 색 × 그 픽셀 빛 지도라 횃불 둘레는 따뜻하게 물들고 어둠 속에서는 거의 안 보인다.
+/// 벽은 밑동만, 유닛은 발목까지 잠긴다(바닥 y 버퍼의 보이는 면 높이). 빛 지도를 곱한 뒤·빛줄기와 블룸 앞. 셰이더 빛일 때만, 못 읽으면 null.
+/// </summary>
+public sealed class GroundFog : IDisposable
+{
+    public const int Div = 4;
+    /// <summary>안개 두께(월드 px)·짙기·색(빛 지도에 곱함 — 조금 푸른 회색).</summary>
+    public const float Height = 48f, Density = 0.032f;
+    public static readonly Microsoft.Xna.Framework.Vector3 Color3 = new(0.5f, 0.54f, 0.6f);
+
+    private readonly GraphicsDevice _device;
+    private readonly Effect _effect;
+    private RenderTarget2D? _rt;
+
+    private GroundFog(GraphicsDevice device, Effect effect)
+    {
+        _device = device;
+        _effect = effect;
+    }
+
+    public static GroundFog? TryLoad(GraphicsDevice device, IAppLog log)
+    {
+        try
+        {
+            var effect = new Effect(device, File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Shaders", "VolumeLight.mgfxo")));
+            log.Info("GROUNDFOG shader=on");
+            return new GroundFog(device, effect);
+        }
+        catch (Exception e)
+        {
+            log.Info(string.Create(CultureInfo.InvariantCulture, $"GROUNDFOG shader=off reason=\"{e.GetType().Name}: {e.Message}\""));
+            return null;
+        }
+    }
+
+    /// <summary><paramref name="world"/> 에 안개를 덮는다(끝나면 <paramref name="world"/> 가 걸린 채). <paramref name="light"/> = 빛 지도(같은 화면 크기).</summary>
+    public void Draw(SpriteBatch batch, RenderTarget2D world, Texture2D light, Vector2 camera, Vector2 viewSize, RenderTarget2D ground, Texture2D pixel, float time)
+    {
+        int w = Math.Max(1, world.Width / Div), h = Math.Max(1, world.Height / Div);
+        if (_rt is null || _rt.Width != w || _rt.Height != h)
+        {
+            _rt?.Dispose();
+            _rt = new RenderTarget2D(_device, w, h, false, SurfaceFormat.Color, DepthFormat.None, 0, RenderTargetUsage.DiscardContents);
+        }
+        var p = _effect.Parameters;
+        p["MatrixTransform"]?.SetValue(Matrix.CreateTranslation(-camera.X, -camera.Y, 0f) * Matrix.CreateScale(w / viewSize.X, h / viewSize.Y, 1f)
+                                       * Matrix.CreateOrthographicOffCenter(0, w, h, 0, 0, -1));
+        p["RectMin"]?.SetValue(new XnaVector2(camera.X, camera.Y));
+        p["RectSize"]?.SetValue(new XnaVector2(viewSize.X, viewSize.Y));
+        p["Camera"]?.SetValue(new XnaVector2(camera.X, camera.Y));
+        p["ViewSize"]?.SetValue(new XnaVector2(viewSize.X, viewSize.Y));
+        p["Time"]?.SetValue(time);
+        p["GroundTexture"]?.SetValue(ground);
+        p["LightTexture"]?.SetValue(light);
+        p["GroundFogHeight"]?.SetValue(Height);
+        p["GroundFogDensity"]?.SetValue(Density);
+        p["GroundFogColor"]?.SetValue(Color3);
+        _effect.CurrentTechnique = _effect.Techniques["GroundFog"];
+
+        _device.SetRenderTarget(_rt);
+        _device.Clear(Color.Transparent);
+        batch.Begin(SpriteSortMode.Immediate, BlendState.Opaque, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone, _effect);
+        BatchX.Blit(batch, pixel, new RectF(camera.X, camera.Y, camera.X + viewSize.X, camera.Y + viewSize.Y), new Rectangle(0, 0, 1, 1), Color.White);
+        batch.End();
+
+        _device.SetRenderTarget(world);
+        batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.LinearClamp);
+        batch.Draw(_rt, new Rectangle(0, 0, world.Width, world.Height), Color.White);
+        batch.End();
+    }
+
+    public void Dispose()
+    {
+        _rt?.Dispose();
+        _effect.Dispose();
+    }
+}
