@@ -19,13 +19,10 @@
     { "id": "rportal1", "source": "atlas", "file": "d1/missiles/rportal1.png", "frame": [96, 128], "directions": 1, "frames": 16, "origin": [48, 112] },
     { "id": "rportal2", "source": "atlas", "file": "d1/missiles/rportal2.png", "frame": [96, 128], "directions": 1, "frames": 16, "origin": [48, 112] },
     // 새 주문(2026-11-15): 라이트닝 lghning(8, 96 — 라이트닝·체인·노바), 파이어 월 firewal1(솟음)·firewal2(타오름, 13, 128 — 바닥에 선 그림),
-    // 가디언 guard1(나타남 15)·guard2(서서 쏨 14)·guard3(사라짐 3, 96 — 바닥에 선 그림). 칸·프레임 = 원본 probe cl2
+    // 칸·프레임 = 원본 probe cl2. 가디언 guard1~3 은 2026-11-29 가디언 삭제로 뺌(히드라와 겹쳐)
     { "id": "lghning",  "source": "atlas", "file": "d1/missiles/lghning.png",  "frame": [96, 96], "directions": 1, "frames": 8,  "origin": [48, 48] },
     { "id": "firewal1", "source": "atlas", "file": "d1/missiles/firewal1.png", "frame": [128, 128], "directions": 1, "frames": 13, "origin": [64, 112] },
     { "id": "firewal2", "source": "atlas", "file": "d1/missiles/firewal2.png", "frame": [128, 128], "directions": 1, "frames": 13, "origin": [64, 112] },
-    { "id": "guard1",   "source": "atlas", "file": "d1/missiles/guard1.png",   "frame": [96, 96], "directions": 1, "frames": 15, "origin": [48, 84] },
-    { "id": "guard2",   "source": "atlas", "file": "d1/missiles/guard2.png",   "frame": [96, 96], "directions": 1, "frames": 14, "origin": [48, 84] },
-    { "id": "guard3",   "source": "atlas", "file": "d1/missiles/guard3.png",   "frame": [96, 96], "directions": 1, "frames": 3,  "origin": [48, 84] },
     // 디아1 주문 1묶음(2026-11-17): 인페르노 불덩이 inferno(20, 96 — 커졌다 사그라짐), 블러드 스타 flare(16, 128)·터짐 flareexp(7, 128). 칸·프레임 = 원본 probe cl2
     { "id": "inferno",  "source": "atlas", "file": "d1/missiles/inferno.png",  "frame": [96, 96], "directions": 1, "frames": 20, "origin": [48, 48] },
     { "id": "flare",    "source": "atlas", "file": "d1/missiles/flare.png",    "frame": [128, 128], "directions": 1, "frames": 16, "origin": [64, 64] },
@@ -116,7 +113,6 @@
     { "id": "icon_nova",            "source": "grid", "file": "d1/icons/nova.png",            "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
     { "id": "icon_mana_shield",     "source": "grid", "file": "d1/icons/mana_shield.png",     "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
     { "id": "icon_chain_lightning", "source": "grid", "file": "d1/icons/chain_lightning.png", "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
-    { "id": "icon_guardian",        "source": "grid", "file": "d1/icons/guardian.png",        "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
     { "id": "icon_charged_bolt",    "source": "grid", "file": "d1/icons/charged_bolt.png",    "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
     { "id": "icon_firebolt",        "source": "grid", "file": "d1/icons/firebolt.png",        "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
     { "id": "icon_concentration",   "source": "grid", "file": "d1/icons/concentration.png",   "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },

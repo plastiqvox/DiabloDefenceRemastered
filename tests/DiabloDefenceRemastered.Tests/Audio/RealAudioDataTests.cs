@@ -91,7 +91,7 @@ public class RealAudioDataTests
             "$.sound_bindings.rewards.reward_peddler", "$.sound_bindings.rewards.reward_tome",
             "$.sound_bindings.weapons.amplify_damage", "$.sound_bindings.weapons.arcane_orbit", "$.sound_bindings.weapons.blessed_hammer", "$.sound_bindings.weapons.blizzard", "$.sound_bindings.weapons.blood_star", "$.sound_bindings.weapons.bone_spear", "$.sound_bindings.weapons.bone_spirit", "$.sound_bindings.weapons.chain_lightning", "$.sound_bindings.weapons.charged_bolt", "$.sound_bindings.weapons.corpse_explosion", "$.sound_bindings.weapons.decrepify",
             "$.sound_bindings.weapons.fire_wall", "$.sound_bindings.weapons.fireball", "$.sound_bindings.weapons.firebolt", "$.sound_bindings.weapons.flame_wave", "$.sound_bindings.weapons.frost_nova", "$.sound_bindings.weapons.frozen_orb", "$.sound_bindings.weapons.glacial_spike", "$.sound_bindings.weapons.golem",
-            "$.sound_bindings.weapons.guardian", "$.sound_bindings.weapons.hydra", "$.sound_bindings.weapons.ice_bolt", "$.sound_bindings.weapons.inferno",
+            "$.sound_bindings.weapons.hydra", "$.sound_bindings.weapons.ice_bolt", "$.sound_bindings.weapons.inferno",
             "$.sound_bindings.weapons.lightning", "$.sound_bindings.weapons.lightning_wall", "$.sound_bindings.weapons.lower_resist", "$.sound_bindings.weapons.magic_missile", "$.sound_bindings.weapons.meteor", "$.sound_bindings.weapons.nova", "$.sound_bindings.weapons.poison_explosion", "$.sound_bindings.weapons.poison_nova",
             "$.sound_bindings.weapons.stone_curse", "$.sound_bindings.weapons.teeth", "$.sound_bindings.weapons.weaken",
         ];
