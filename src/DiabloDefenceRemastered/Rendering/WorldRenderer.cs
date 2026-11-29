@@ -46,9 +46,6 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     /// <summary>셰이더 빛(7.7 — 셰이더 파일을 못 읽으면 null, 빛 텍스처로).</summary>
     private ShaderLight? _shaderLight;
     private RoomMeshRenderer? _roomRenderer;
-    /// <summary>3D 방 기둥·석관 그림자 실루엣(2026-11-29)과 그것을 구운 방 메시 — 방 메시가 바뀌면 다시 굽는다.</summary>
-    private RoomShadowCasters? _roomCasters;
-    private RoomMesh? _roomCastersFor;
     /// <summary>이번 프레임 방 메시(실시간 3D 배경 시험판 — 있으면 바닥·벽을 메시로, 유닛은 발 깊이로 가림).</summary>
     private RoomMesh? _room;
     /// <summary>지금 맵 그림에 2D 그림(바닥 조각·기둥 아틀라스)까지 읽었나(3D 방 맵은 거짓 — <see cref="Attach"/>).</summary>
@@ -194,16 +191,6 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _lightTex = prim.Light;
         _ringTex = prim.Ring;
 
-        // 3D 방 기둥·석관 그림자 실루엣은 방 메시가 바뀐 첫 프레임에 굽는다 — 렌더 대상을 바꾸므로 월드 RT 를 걸기 전
-        if (RoomDrawable && !_arenaFlat && _arena is not null && Art.RoomFor(world.Map) is { } castMesh && castMesh != _roomCastersFor)
-        {
-            _roomCasters?.Dispose();
-            _roomCasters = RoomShadowCasters.Build(device, castMesh, _arena.Grid);
-            _roomCastersFor = castMesh;
-            castMesh.ReleaseObjectTriangles();
-            _app.Log.Info($"ROOM3D shadow_casters={_roomCasters.Count}");
-        }
-
         // ── 0~5층 ───────────────────────────────────────────────
         device.SetRenderTarget(_worldRT);
         device.Clear(Color.Black);
@@ -214,12 +201,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _arena.Prepare(f.View.Inflate(64));
         }
         _room = RoomDrawable && _arena is not null ? Art.RoomFor(world.Map) : null;   // 지금 방 하나만(방이 바뀌면 그때 읽음)
-        // 기둥·석관 그림자(2026-11-29 — 셰이더 그림자만): 3D 방이면 메시 실루엣, 2D 면 칸 기둥 그림
-        if (_shaderLight is not null)
-        {
-            if (_room is not null) { if (_room == _roomCastersFor) _roomCasters?.AddShapes(f.View, f.Shapes); }
-            else _arena?.AddShadowCasters(f.View, f.Shapes);
-        }
+        // 기둥·석관 그림자(2026-11-29 — 셰이더 그림자만): 2D 맵은 칸 기둥 그림 실루엣. 3D 방은 빛 셰이더가 방 메시 높이 지도로 가린다(RoomHeightMap)
+        if (_shaderLight is not null && _room is null) _arena?.AddShadowCasters(f.View, f.Shapes);
         // 주인공 앞을 가린 벽·기둥 걸러 내기(2026-11-24) — 설정 "가린 벽 반투명"일 때만(2026-11-27, 기본은 벽 불투명 + UnitOutlines 윤곽만)
         _roomRenderer?.SetCutaway(_room is not null && _app.Save.Settings.SeeThroughWalls ? heroDraw : null, cam, s);
         if (_shaderLight is not null) { _shaderLight.Room = _room; _shaderLight.RoomRenderer = _roomRenderer; if (_arena is not null) _shaderLight.RoomIso = _arena.Iso; }
@@ -2505,7 +2488,6 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
 
     public void Dispose()
     {
-        _roomCasters?.Dispose();
         _worldRT?.Dispose();
         _upRT?.Dispose();
         _light?.Dispose();

@@ -28,6 +28,8 @@ public sealed class ShaderLight : IDisposable
     public const float ShadowSkip = 36f;
     /// <summary>바닥 픽셀의 바닥 쪽 끝 건너뛰기(월드 px, 2026-11-15) — 벽 바로 뒤 바닥까지 그림자가 닿게. 벽·유닛 픽셀은 <see cref="ShadowSkip"/>.</summary>
     public const float FloorSkip = 6f;
+    /// <summary>높이 지도 그림자 가장자리 부드러움(월드 px — 물체 높이와 빛줄기 높이의 차가 이만큼이면 다 가림).</summary>
+    public const float OccSoft = 8f;
     /// <summary>빛 사각형을 위로 더 늘리는 높이(월드 px) — 바닥은 반경 안이지만 그림은 위에 있는 벽(기둥 160)·유닛.</summary>
     public const float LiftMargin = 176f;
     /// <summary>바닥 y 부호화: (y − 카메라 y + 512) × 16 을 16비트로.</summary>
@@ -218,12 +220,17 @@ public sealed class ShaderLight : IDisposable
         p["MatrixTransform"]?.SetValue(toLight * Ortho(lightSize));
         p["Camera"]?.SetValue(new XnaVector2(camera.X, camera.Y));
         p["ViewSize"]?.SetValue(new XnaVector2(viewSize.X, viewSize.Y));
-        p["Iso"]?.SetValue(new Microsoft.Xna.Framework.Vector4(32f * iso.N, iso.H + 16f, iso.N, 0f));
+        // 가림 지도: 3D 방이면 방 메시 높이 지도(2026-11-29 벽·기둥·석관 실시간 그림자 — 빛줄기 높이와 견줌), 아니면 칸 시야 막힘 지도(막힌 칸은 늘 가림)
+        var heights = Room?.Heights;
+        p["Iso"]?.SetValue(new Microsoft.Xna.Framework.Vector4(32f * iso.N, iso.H + 16f, iso.N, heights is not null ? Room!.HeightCells : iso.N));
+        p["OccHeight"]?.SetValue(heights is not null ? RoomHeightMap.MaxZ * RoomHeightMap.ZPx : 0f);
+        p["OccFlatHeight"]?.SetValue(FlatLightHeight);
+        p["OccSoft"]?.SetValue(OccSoft);
         p["ShadowStrength"]?.SetValue(ShadowStrength);
         p["ShadowSkip"]?.SetValue(ShadowSkip);
         p["FloorSkip"]?.SetValue(FloorSkip);
         p["GroundTexture"]?.SetValue(GroundRT);
-        p["OccTexture"]?.SetValue(_occ);
+        p["OccTexture"]?.SetValue(heights ?? _occ);
         var normals = (_anyNormal || Room is not null) && NormalRT is not null;
         p["NormalTexture"]?.SetValue(normals ? NormalRT : GroundRT);
         p["NormalStrength"]?.SetValue(normals ? NormalStrength : 0f);

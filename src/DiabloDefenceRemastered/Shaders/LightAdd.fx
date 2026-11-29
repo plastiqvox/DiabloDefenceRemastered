@@ -3,6 +3,8 @@
 //  ② 바닥 자리 = 바닥 y 버퍼에 값이 있으면 (월드 x, 그 y) — 벽·유닛은 서 있는 바닥에서 빛을 받는다, 없으면 월드 자리(바닥)
 //  ③ 감쇠 = smoothstep(1 − 거리/반경) — 예전 빛 텍스처(Primitives.Light)와 같은 곡선. 뜬 빛(LightHeight > 0, 투사체)은 픽셀 높이와의 차까지 넣은 3D 거리
 //  ④ 벽 그림자 = 바닥 자리 → 빛 사이 칸 막힘 지도(선형 표본 — 부드러운 가장자리)를 16번 보고 가장 큰 막힘 × ShadowStrength 만큼 어둡게(은은하게)
+//     3D 방(OccHeight > 0 — 2026-11-29 "벽 그림자도 실시간 그림자로")은 막힘 지도 대신 방 메시 높이 지도(RoomHeightMap, 하위 칸당 8×8)를 32번 보고
+//     그 자리 물체 높이가 빛줄기 높이(픽셀 높이 → 빛 높이로 곧게)보다 높은 만큼 가린다 — 벽·무너진 벽·기둥·석관이 제 모양·높이대로
 //  ⑤ 법선(2026-11-22 3D 배경 A — 법선 버퍼에 값이 있는 픽셀만): 픽셀 3D 자리 P = (월드 x, 바닥 y × 2, 높이 ÷ cos30), 빛 L = (빛 x, 빛 y × 2, 빛 높이 ÷ cos30)
 //     — 법선 축(화면 오른쪽·화면 아래 바닥·위)과 같은 틀. 밝기 배율 = (N·l) ÷ max(위·l, 0.2) 를 0..NormalMax 로 — 평평한 바닥이었을 때 대비라 바닥 전체 밝기는 그대로, 면 방향·요철만 산다.
 // 출력 = 색 × 감쇠 × 그림자 × 법선 배율 — 더하기 혼합(One, One).
@@ -24,10 +26,13 @@ float2 LightPos;         // 월드 px(바닥 자리)
 float LightHeight;       // 바닥에서 뜬 높이(월드 px) — 0 이면 예전처럼 바닥 거리만, 0 보다 크면 3D 거리(날아가는 투사체)
 float LightRadius;
 float3 LightColor;       // 0..1 × 세기
-float4 Iso;              // (32N, H + 16, N, 쓰지 않음)
+float4 Iso;              // (32N, H + 16, N, 가림 지도 칸 수 — 막힘 지도 N, 높이 지도는 메시가 닿는 칸 수)
 float ShadowStrength;    // 0 = 그림자 없음, 1 = 완전히 막음
 float ShadowSkip;        // 시작·끝에서 건너뛸 거리(월드 px) — 벽 자기 칸·벽에 붙은 횃불이 스스로를 가리지 않게
 float FloorSkip;         // 바닥 픽셀의 바닥 쪽 끝 건너뛰기(월드 px — 작게, 벽 바로 뒤 바닥도 그림자)
+float OccHeight;         // 0 = 칸 막힘 지도(값 = 막힘), 0 보다 크면 높이 지도 값 1 의 높이(월드 px)
+float OccFlatHeight;     // 높이 0 인 빛(주인공 빛 말고 바닥 점 빛)을 높이 견주기에서 볼 높이(월드 px)
+float OccSoft;           // 높이 그림자 가장자리 부드러움(월드 px)
 
 // 0번 칸은 SpriteBatch 가 패스 적용 뒤 늘 그리는 텍스처(1px 흰색)로 덮는다 — 바닥·막힘 지도는 1·2번 칸에 고정하고, 0번 샘플러는 지워지지 않게 출력에 곱한다(값 1)
 texture SpriteTexture;
@@ -81,7 +86,7 @@ float2 CellUv(float2 world)
     float u = (world.x - Iso.x) / 32.0;
     float v = (world.y - Iso.y) / 16.0;
     float2 t = float2((v + u) * 0.5, (v - u) * 0.5);
-    return (t + 0.5) / Iso.z;
+    return (t + 0.5) / Iso.w;
 }
 
 float4 MainPS(VSOut input) : COLOR0
@@ -108,7 +113,21 @@ float4 MainPS(VSOut input) : COLOR0
     float nearSkip = g.a > 0.5 ? ShadowSkip : FloorSkip;
     float occ = 0.0;
     float span = dist - nearSkip - ShadowSkip;
-    if (span > 0.0)
+    if (span > 0.0 && OccHeight > 0.0)
+    {
+        // 빛줄기 높이 = 픽셀 높이(바닥 0, 벽·유닛은 서 있는 바닥에서 위로) → 빛 높이로 곧게
+        float hp = g.a > 0.5 ? max(0.0, ground.y - world.y) : 0.0;
+        float hl = LightHeight > 0.0 ? LightHeight : OccFlatHeight;
+        for (int i = 0; i < 32; i++)
+        {
+            float s = nearSkip + span * (i + 0.5) / 32.0;
+            float2 p = ground + d * (s / dist);
+            float oh = tex2Dlod(OccSampler, float4(CellUv(p), 0, 0)).r * OccHeight;
+            float ray = hp + (hl - hp) * (s / dist);
+            occ = max(occ, saturate((oh - ray) / OccSoft));
+        }
+    }
+    else if (span > 0.0)
     {
         for (int i = 0; i < 16; i++)
         {

@@ -48,18 +48,13 @@ public sealed class RoomMesh : IDisposable
 
     public IReadOnlyList<Part> Parts => _parts;
 
-    /// <summary>메가타일 열쇠 = my × 이 값 + mx(<see cref="ObjectTriangles"/>).</summary>
-    public const int MegaKey = 1024;
-
     /// <summary>
-    /// 바닥 위 삼각형(정점 셋씩, Blender 좌표)을 무게중심의 메가타일별로(2026-11-29 기둥·석관 그림자 — <see cref="RoomShadowCasters"/> 가 한 번 굽고
-    /// <see cref="ReleaseObjectTriangles"/> 로 비운다). 게임 격자를 모르는 읽기 단계라 모든 메가타일을 모아 둔다.
+    /// 높이 지도(2026-11-29 벽·기둥·석관 실시간 그림자 — <see cref="RoomHeightMap"/>): 칸 수 <see cref="HeightCells"/> × <see cref="RoomHeightMap.Res"/> 텍셀 한 변.
+    /// 빛 셰이더가 칸 막힘 지도 대신 쓴다. 바닥 위 삼각형이 없으면 null.
     /// </summary>
-    public IReadOnlyDictionary<int, List<XnaVector3>> ObjectTriangles => _objects;
-    private Dictionary<int, List<XnaVector3>> _objects = [];
-
-    /// <summary>그림자 실루엣을 구운 뒤 CPU 삼각형을 버린다.</summary>
-    public void ReleaseObjectTriangles() => _objects = [];
+    public Texture2D? Heights { get; private init; }
+    /// <summary>높이 지도가 덮는 하위 칸 수(한 변 — 메시가 닿는 가장 먼 칸까지).</summary>
+    public int HeightCells { get; private init; }
 
     /// <summary>
     /// 벽 횃불 불꽃 자리(Tx, Ty, 높이 — 하위 칸, 2026-11-24 "불이 매쉬로 고정돼 이글거리지 않음"): 방 메시 옆 <c>torches.json</c>. 없으면 빈 목록.
@@ -79,7 +74,7 @@ public sealed class RoomMesh : IDisposable
         var parts = new List<Part>(count);
         var owned = new List<Texture2D>();
         var cache = shared ?? new Dictionary<string, Texture2D?>(StringComparer.Ordinal);
-        var objects = new Dictionary<int, List<XnaVector3>>();
+        var raised = new List<XnaVector3>();   // 바닥 위 삼각형(높이 지도)
         Texture2D? Tex(string rel)
         {
             if (rel.Length == 0) return null;
@@ -104,33 +99,40 @@ public sealed class RoomMesh : IDisposable
             var idx = MemoryMarshal.Cast<byte, int>(r.ReadBytes(ni * sizeof(int))).ToArray();
             if (verts.Length != nv || idx.Length != ni) throw new InvalidDataException($"방 메시가 잘렸다: {path}");
             if (nv == 0 || ni < 3) continue;
-            CollectObjects(verts, idx, objects);
+            CollectRaised(verts, idx, raised);
             var vb = new VertexBuffer(device, RoomVertex.Declaration, nv, BufferUsage.WriteOnly);
             vb.SetData(verts);
             var ib = new IndexBuffer(device, IndexElementSize.ThirtyTwoBits, ni, BufferUsage.WriteOnly);
             ib.SetData(idx);
             parts.Add(new Part(name, diffuse, normal, color, vb, ib, ni / 3));
         }
-        return new RoomMesh(parts, owned, ReadTorches(Path.Combine(Path.GetDirectoryName(path) ?? "", "torches.json"))) { _objects = objects };
+        var cells = 1;
+        foreach (var v in raised) cells = Math.Max(cells, (int)MathF.Ceiling(MathF.Max(v.X, -v.Y) + 0.5f));
+        cells = Math.Min(cells, MaxHeightCells);
+        var heights = raised.Count > 0 ? RoomHeightMap.Build(device, raised, cells) : null;
+        if (heights is not null) owned.Add(heights);
+        return new RoomMesh(parts, owned, ReadTorches(Path.Combine(Path.GetDirectoryName(path) ?? "", "torches.json")))
+        {
+            Heights = heights,
+            HeightCells = cells,
+        };
     }
 
-    /// <summary>바닥 위(<see cref="RoomShadowCasters.FloorZ"/> 넘게 솟은) 삼각형을 무게중심 하위 칸(반올림)의 메가타일별로 모은다.</summary>
-    private static void CollectObjects(RoomVertex[] verts, int[] idx, Dictionary<int, List<XnaVector3>> into)
+    /// <summary>높이 지도 한 변 칸 수 상한(엇나간 정점 하나로 텍스처가 커지지 않게).</summary>
+    private const int MaxHeightCells = 128;
+
+    /// <summary>바닥 위(<see cref="RoomHeightMap.FloorZ"/> 넘게 솟은) 삼각형을 모은다(높이 지도).</summary>
+    private static void CollectRaised(RoomVertex[] verts, int[] idx, List<XnaVector3> into)
     {
         for (var t = 0; t + 2 < idx.Length; t += 3)
         {
             var a = verts[idx[t]].Pos;
             var b = verts[idx[t + 1]].Pos;
             var c = verts[idx[t + 2]].Pos;
-            if (MathF.Max(a.Z, MathF.Max(b.Z, c.Z)) <= RoomShadowCasters.FloorZ) continue;
-            var sx = (int)MathF.Round((a.X + b.X + c.X) / 3f);
-            var sy = (int)MathF.Round(-(a.Y + b.Y + c.Y) / 3f);
-            if (sx < 0 || sy < 0) continue;
-            var key = (sy >> 1) * MegaKey + (sx >> 1);
-            if (!into.TryGetValue(key, out var list)) into[key] = list = [];
-            list.Add(a);
-            list.Add(b);
-            list.Add(c);
+            if (MathF.Max(a.Z, MathF.Max(b.Z, c.Z)) <= RoomHeightMap.FloorZ) continue;
+            into.Add(a);
+            into.Add(b);
+            into.Add(c);
         }
     }
 
