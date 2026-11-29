@@ -41,7 +41,7 @@ public sealed record GameSettings
     public bool Vsync { get; init; } = true;
     /// <summary>프레임 제한(초당, 0 = 없음 — 2026-11-29). 보통 실행만. 바로 적용(<c>IsFixedTimeStep</c>).</summary>
     public int FrameLimit { get; init; }
-    /// <summary>밝기 −3..+3(0 = 기본 — 2026-11-29). 월드 그림에 감마(<c>Brightness.fx</c>), UI 는 그대로. 바로 적용.</summary>
+    /// <summary>밝기 −3..+3(0 = 기본 — 2026-11-29). 월드 그림에 감마(<c>Brightness.fx</c>, 0 도 조금 어둡게 — <c>WorldRenderer.BrightnessBase</c>), UI 는 그대로. 바로 적용.</summary>
     public int Brightness { get; init; }
     /// <summary>빛 번짐 0 = 끔, 1 = 약하게(절반), 2 = 보통(2026-11-29 — <c>BloomRenderer</c>). 바로 적용.</summary>
     public int Bloom { get; init; } = 2;

@@ -66,6 +66,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private GroundGlowRenderer? _groundGlow;
     /// <summary>빛줄기·떠다니는 먼지(<c>VolumeLight.fx</c>, 2026-11-29). 못 읽으면 null.</summary>
     private LightShafts? _shafts;
+    /// <summary>림라이트(<c>RimLight.fx</c>, 2026-11-29). 못 읽으면 null.</summary>
+    private RimLight? _rim;
     /// <summary>밝기 감마(<c>Brightness.fx</c>, 2026-11-29 그래픽 설정). 못 읽으면 null.</summary>
     private Effect? _brightness;
     private IReadOnlyList<BloodPool> _bloodPools = [];
@@ -189,6 +191,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _alpha7.Clear();
         _enemiesDrawn = _enemiesHidden = 0;
         _outlines.Clear();
+        _rim?.Clear();
         _shaderLight?.BeginFrame();
         _arena?.Prepare(f.View.Inflate(64));
 
@@ -295,6 +298,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _shafts.DrawShafts(batch, _worldRT!, lights, cam, world.ViewSize, _arena.Iso, heightMap, _room.HeightCells, groundRt, prim.Pixel, shaftTime, ShaderLight.FlatLightHeight);
             _shafts.DrawMotes(batch, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), lights, cam, world.ViewSize, groundRt, shaftTime, ShaderLight.FlatLightHeight);
         }
+        // 림라이트(2026-11-29 — 주인공·적의 빛 쪽 가장자리, 빛 지도 곱한 뒤라 어둠에 묻히지 않고 블룸과 함께 번짐)
+        if (_rim is not null && _shaderLight?.GroundRT is { } rimGround)
+            _rim.Draw(batch, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), _light.PickedLights, cam, world.ViewSize, rimGround, ShaderLight.FlatLightHeight);
 
         // ── 6층 뒤: 벽 뒤 유닛 윤곽선(빛에 어두워지지 않게 곱한 뒤, 발광 앞) ─────
         // 3D 방이면 방 메시 깊이로 가림 판정(2026-11-27) — 셰이더가 없으면 벽 칸 상자 깊이
@@ -362,6 +368,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _tilt = TiltShiftRenderer.TryLoad(device, _app.Log);
             _groundGlow = GroundGlowRenderer.TryLoad(device, _app.Log);
             _shafts = LightShafts.TryLoad(device, _app.Log);
+            _rim = RimLight.TryLoad(device, _app.Log);
             try { _brightness = new Effect(device, File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Shaders", "Brightness.mgfxo"))); }
             catch (Exception e) { _app.Log.Info($"BRIGHTNESS shader=off reason=\"{e.GetType().Name}: {e.Message}\""); }   // 없으면 밝기 설정이 효과 없음
         }
@@ -430,6 +437,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         if (_heroSet is not { } set) return;
         if (!UnitFrame(set, hero.Anim.Clip, hero.Anim, hero.Facing, "", 1f, f.HeroDraw, out var h, out var page, out var src, out var dest)) return;
         DrawUnit(batch, h.Pages[page], src, dest, Rgb.White, 1f, f.HeroDraw.Y);
+        _rim?.Add(h.Pages[page], new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, f.HeroDraw, 1f);
         _shaderLight?.AddGround(h.Pages[page], new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, f.HeroDraw.Y);
         if (_arena is not null)
             _outlines.Add(h.Pages[page], new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, DrawOrder.UnitSortY(_arena.Table, _arena.Iso, f.HeroDraw), f.HeroDraw.Y, f.View, UnitOutlines.Kind.Hero);
@@ -575,6 +583,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         if (e.FrozenTime > 0f) bodyTint = Mul(bodyTint, FrozenBody);
         else if (e.SlowTime > 0f) bodyTint = Mul(bodyTint, Lerp(Rgb.White, SlowBody, Math.Clamp(0.4f + e.SlowPct, 0.6f, 1f)));
         DrawUnit(batch, tex, src, dest, bodyTint, a, draw.Y);
+        _rim?.Add(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, draw, a);
         _shaderLight?.AddGround(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, draw.Y);
         // 벽 뒤 윤곽(안개에 반 넘게 가린 적·맵 밖 입장 중인 적은 뺌)
         if (_arena is not null && a >= 0.5f && _arena.Iso.IsInsideMap(e.Pos))
@@ -2270,8 +2279,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             src = _upRT;
         }
         g.RestorePresent();
-        // 밝기(2026-11-29 그래픽 설정): 0 이 아니면 감마 셰이더로 — 월드만(UI 는 이 뒤에 그려 그대로)
-        var brightness = _app.Save.Settings.Brightness;
+        // 밝기(2026-11-29 그래픽 설정): 감마 셰이더로 — 월드만(UI 는 이 뒤에 그려 그대로). 설정 0 = BrightnessBase 단계
+        var brightness = _app.Save.Settings.Brightness + BrightnessBase;
         Effect? gamma = null;
         if (brightness != 0 && _brightness is not null)
         {
@@ -2287,6 +2296,11 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
 
     /// <summary>밝기 한 단계의 감마 배율(출력 = 색^감마 — +1 이면 0.88 로 어두운 쪽이 밝아짐, −1 이면 1/0.88).</summary>
     public const float BrightnessGammaStep = 0.88f;
+    /// <summary>
+    /// 설정 밝기 0 의 실제 단계(2026-11-29 사용자 "기본 밝기 −1 이 분위기도 좋다" → "−1 이 0 수치가 되게"): 옛 −1 을 기본으로 — 감마 1/0.88 로 어두운 쪽이 한 단계 가라앉는다.
+    /// 설정 −3..+3 은 옛 −4..+2. 셰이더를 못 읽으면 예전 밝기(감마 없음).
+    /// </summary>
+    public const int BrightnessBase = -1;
 
     // ── 9층 월드 UI ───────────────────────────────────────────
 
@@ -2587,6 +2601,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _tilt?.Dispose();
         _groundGlow?.Dispose();
         _shafts?.Dispose();
+        _rim?.Dispose();
         _brightness?.Dispose();
     }
 
