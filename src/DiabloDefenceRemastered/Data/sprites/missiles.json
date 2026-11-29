@@ -59,9 +59,6 @@
     // 글레이셜 스파이크(2026-11-18): 얼음 창은 칸 가운데, 터짐(프리징 애로 터짐 FreezeExplodeCenter — 방향 상자 (−75, −67))은 디아2 땅 자리
     { "id": "d2_glacialspike",   "source": "atlas", "file": "d2/missiles/glacialspike.png",   "frame": [180, 110], "directions": 16, "frames": 6,  "origin": [90, 55] },
     { "id": "d2_freezeexplode",  "source": "atlas", "file": "d2/missiles/freezeexplode.png",  "frame": [143, 107], "directions": 1,  "frames": 15, "origin": [75, 67] },
-    { "id": "d2_hydra_nu",       "source": "atlas", "file": "d2/missiles/hydra_nu.png",       "frame": [64, 65],   "directions": 8,  "frames": 12, "origin": [45, 62] },
-    { "id": "d2_hydra_a1",       "source": "atlas", "file": "d2/missiles/hydra_a1.png",       "frame": [92, 72],   "directions": 8,  "frames": 12, "origin": [53, 69] },
-    { "id": "d2_firebolt",       "source": "atlas", "file": "d2/missiles/d2firebolt.png",     "frame": [116, 66],  "directions": 16, "frames": 5,  "origin": [58, 33] },
     // 우두머리 오라(2026-11-18 — 디아2 overlays *Back: 발밑 원판)·오라 맞음, 원점 = 디아2 발 자리
     { "id": "d2_aura_might",      "source": "atlas", "file": "d2/overlays/aura_might.png",      "frame": [72, 27],  "directions": 1, "frames": 15, "origin": [36, 21] },
     { "id": "d2_aura_defiance",   "source": "atlas", "file": "d2/overlays/aura_defiance.png",   "frame": [75, 38],  "directions": 1, "frames": 15, "origin": [38, 29] },
@@ -84,7 +81,6 @@
     { "id": "d2icon_frost_nova",       "source": "grid", "file": "d2/icons/frost_nova.png",       "sheet": [48, 48], "frame": [48, 48], "color_key": null, "origin": [24, 24] },
     { "id": "d2icon_glacial_spike",    "source": "grid", "file": "d2/icons/glacial_spike.png",    "sheet": [48, 48], "frame": [48, 48], "color_key": null, "origin": [24, 24] },
     { "id": "d2icon_blizzard",         "source": "grid", "file": "d2/icons/blizzard.png",         "sheet": [48, 48], "frame": [48, 48], "color_key": null, "origin": [24, 24] },
-    { "id": "d2icon_hydra",            "source": "grid", "file": "d2/icons/hydra.png",            "sheet": [48, 48], "frame": [48, 48], "color_key": null, "origin": [24, 24] },
     { "id": "d2icon_teleport",         "source": "grid", "file": "d2/icons/teleport.png",         "sheet": [48, 48], "frame": [48, 48], "color_key": null, "origin": [24, 24] },   // 순간이동 칸·순간이동 숙련(2026-11-25 사용자 "텔포 아이콘 바꿨으면")
     { "id": "d2icon_blessed_hammer",   "source": "grid", "file": "d2/icons/blessed_hammer.png",   "sheet": [48, 48], "frame": [48, 48], "color_key": null, "origin": [24, 24] },
     { "id": "d2icon_thorns",           "source": "grid", "file": "d2/icons/thorns.png",           "sheet": [48, 48], "frame": [48, 48], "color_key": null, "origin": [24, 24] },

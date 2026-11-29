@@ -35,7 +35,7 @@
     { "id": "snd_d2_poisonnova",    "files": ["d2/sound/poisonnova.wav"],    "category": "weapon_fire" },
     { "id": "snd_d2_corpseexplode", "files": ["d2/sound/corpseexplode1.wav"], "category": "weapon_fire" },
     { "id": "snd_d2_icebolt",       "files": ["d2/sound/icebolt2.wav"],      "category": "weapon_fire" },
-    { "id": "snd_d2_hydra",         "files": ["d2/sound/hydraappear1.wav"],  "category": "weapon_fire" },
+    { "id": "snd_hydra_summon",     "files": ["own/sound/hydra_summon.wav"], "category": "weapon_fire" },
     { "id": "snd_blood_star",  "files": ["d1/sound/sfx/misc/blodstar.wav"], "category": "weapon_fire" },
     // 무기 맞음: 불 계열 / 번개·비전 계열. 같은 소리 반복이 덜 거슬리게 ±5%
     { "id": "snd_firimp",   "files": ["d1/sound/sfx/misc/firimp2.wav"],  "category": "weapon_hit", "pitch_jitter": 0.05 },

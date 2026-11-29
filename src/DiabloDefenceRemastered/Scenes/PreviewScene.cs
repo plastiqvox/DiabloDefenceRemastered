@@ -37,11 +37,12 @@ namespace DiabloDefenceRemastered.Scenes;
 /// <item><c>meteor</c>: 실제 정의의 시전·낙하·충돌·잔불 시간을 전투·저장 없이 6초마다 반복한다.</item>
 /// <item><c>fire-wall</c>: 실제 정의의 Lv1·Lv8 장판을 가로·대각·세로로 놓고 생성·유지·소멸을 비교한다.</item>
 /// <item><c>inferno</c>: 실제 stream 패턴의 Lv1·Lv8 연속 분사·푸른 점화·불꽃 소멸을 8방향으로 확인한다.</item>
+/// <item><c>hydra</c>: 실제 turret 패턴의 세 머리가 대기하다 독립 조준·발사하는 모습을 Lv1·Lv8·8방향으로 확인한다.</item>
 /// </list>
 /// </summary>
 public sealed class PreviewScene : IScene, IDisposable
 {
-    public static readonly string[] Targets = ["sprites", "enemies", "effects", "tiles", "blend", "fog", "loot", "monsters", "bosses", "hero", "cast-lightning", "loading", "lantern-buff", "minimap", "hero-staff", "fire-spells", "meteor", "fire-wall", "inferno"];
+    public static readonly string[] Targets = ["sprites", "enemies", "effects", "tiles", "blend", "fog", "loot", "monsters", "bosses", "hero", "cast-lightning", "loading", "lantern-buff", "minimap", "hero-staff", "fire-spells", "meteor", "fire-wall", "inferno", "hydra"];
     public const int PageTicks = 240;
     public const int SceneTicks = 60;
 
@@ -72,6 +73,8 @@ public sealed class PreviewScene : IScene, IDisposable
     private Vector2 _infernoCenter;
     private int _infernoCycle = -1, _infernoLevel;
     private bool _infernoSpawned;
+    private Vector2 _hydraCenter;
+    private int _hydraCycle = -1, _hydraLevel;
 
     /// <param name="target"><see cref="AppOptions.Preview"/> 값.</param>
     public PreviewScene(AppServices app, string target)
@@ -93,17 +96,18 @@ public sealed class PreviewScene : IScene, IDisposable
 
     public void Enter(SceneStack stack)
     {
-        if (_target is not ("cast-lightning" or "loading" or "lantern-buff" or "minimap" or "hero-staff" or "fire-spells" or "meteor" or "fire-wall" or "inferno")) Art.PreloadAll();
-        if (_target is "tiles" or "fog" or "loot" or "cast-lightning" or "lantern-buff" or "hero-staff" or "fire-spells" or "meteor" or "fire-wall" or "inferno") _world = CreateWorld();
+        if (_target is not ("cast-lightning" or "loading" or "lantern-buff" or "minimap" or "hero-staff" or "fire-spells" or "meteor" or "fire-wall" or "inferno" or "hydra")) Art.PreloadAll();
+        if (_target is "tiles" or "fog" or "loot" or "cast-lightning" or "lantern-buff" or "hero-staff" or "fire-spells" or "meteor" or "fire-wall" or "inferno" or "hydra") _world = CreateWorld();
         if (_target == "hero-staff" && _world is not null) SetupHeroStaff(_world);
         if (_target == "fire-spells" && _world is not null) SetupFireSpells(_world);
-        if (_target is "fog" or "loot" or "cast-lightning" or "lantern-buff" or "hero-staff" or "fire-spells" or "meteor" or "fire-wall" or "inferno" && _world is not null)
+        if (_target is "fog" or "loot" or "cast-lightning" or "lantern-buff" or "hero-staff" or "fire-spells" or "meteor" or "fire-wall" or "inferno" or "hydra" && _world is not null)
         {
             _renderer = new WorldRenderer(_app);
             _renderer.Attach(_world);
             if (_target == "meteor") SetupMeteor(_world);
             if (_target == "fire-wall") SetupFireWall(_world);
             if (_target == "inferno") SetupInferno(_world);
+            if (_target == "hydra") SetupHydra(_world);
             if (_target == "loot") SetupLoot(_world);
             if (_target == "cast-lightning") SetupCastLightning(_world);
             if (_target == "lantern-buff") SetupLanternBuff(_world);
@@ -115,6 +119,11 @@ public sealed class PreviewScene : IScene, IDisposable
     public void FixedTick(in AppTick t, InputFrame input)
     {
         _now = t.Value;
+        if (_target == "hydra" && _world is { } hydra)
+        {
+            TickHydra(hydra);
+            return;
+        }
         if (_target == "inferno" && _world is { } inferno)
         {
             TickInferno(inferno);
@@ -189,6 +198,10 @@ public sealed class PreviewScene : IScene, IDisposable
         if (_target is "sprites" or "enemies" or "effects" or "blend" or "monsters" or "bosses" or "hero") rc.Device.Clear(Color.Black);
         switch (_target)
         {
+            case "hydra":
+                if (_world is not null && _renderer is not null) _renderer.Draw(_world, rc, 1f);
+                DrawTitle(rc, $"하이드라 Lv{_hydraLevel} — 붉은 화염 용 / 대기·발사·8방향 (실제 turret 패턴)");
+                break;
             case "inferno":
                 if (_world is not null && _renderer is not null) _renderer.Draw(_world, rc, 1f);
                 DrawTitle(rc, $"인페르노 Lv{_infernoLevel} — 푸른 가스불 → 주황 화염 → 소멸 / 실제 stream 패턴·8방향");
@@ -777,6 +790,80 @@ public sealed class PreviewScene : IScene, IDisposable
             w.Hero.Pos = w.Hero.PrevPos = grid.Iso.ToWorld(new TileCoord(grid.Size * 0.5f, grid.Size * 0.5f));
         if (w.Defs.Weapons.TryGet("lightning", out var spell)) w.Hero.Weapons[0].Def = spell;
         w.Hero.SpellCastSlot = 0;
+    }
+
+    private void SetupHydra(World w)
+    {
+        w.Enemies.Clear();
+        w.Pickups.Clear();
+        w.Lamps.Clear();
+        w.LampsPlaced = true;
+        w.Spatial = new Core.Spatial.SpatialHash(w);
+        _hydraCenter = w.Hero.Pos - new Vector2(0f, 60f);
+        w.Hero.Weapons[0].Def = w.Defs.Weapons.Get("hydra");
+        TickHydra(w);
+    }
+
+    /// <summary>실제 세 머리의 독립 조준·발사를 재생한다. 충돌·전투·저장은 진행하지 않는다.</summary>
+    private void TickHydra(World w)
+    {
+        w.Tick = (int)_now;
+        _begin.Tick(w);
+        var time = _now * World.Dt;
+        var cycle = (int)(time / 3.2f);
+        var phase = time - cycle * 3.2f;
+        ref var slot = ref w.Hero.Weapons[0];
+        var spell = slot.Def!;
+        _hydraLevel = cycle % 2 == 0 ? 1 : spell.MaxLevel;
+        slot.Level = _hydraLevel;
+        var facing = Vector2.Normalize(FacingMath.FromColumn(cycle / 2 % 8, 8));
+        var pattern = FirePatterns.Of(spell);
+        var stats = WeaponStats.Resolve(spell, slot.Level, w.Hero.Stats, pattern);
+        w.Hero.Pos = w.Hero.PrevPos = _hydraCenter - facing * 80f;
+        w.Hero.Facing = facing;
+        if (cycle != _hydraCycle)
+        {
+            _hydraCycle = cycle;
+            w.Projectiles.Clear();
+            w.Hazards.Clear();
+            w.Enemies.Clear();
+            _renderer!.Fx.Clear();
+            slot.Pattern = default;
+            if (PickEnemy(false) is { } def)
+            {
+                var e = w.Enemies.Add();
+                e.Def = def;
+                e.Pos = e.PrevPos = _hydraCenter + facing * 220f;
+                e.Hp = e.MaxHp = 100000f;
+                e.Radius = def.Radius ?? def.Sprites.Def.BaseRadius * def.Scale;
+                e.Life = LifeState.Active;
+                e.FinalScale = def.Scale;
+                e.Visual = new EnemyVisual { AlphaMul = 1f };
+                e.Facing = -facing;
+                e.BodyTop = def.Sprites.Def.BodyHeight * def.Scale;
+                e.Anim.Play(ClipKind.Idle, loop: true);
+            }
+            ((Core.Spatial.SpatialHash)w.Spatial).Rebuild();
+            pattern.Fire(w, 0, ref slot, stats);
+        }
+        // 처음 1초는 대기를 검수한다. 이후에는 실제 패턴의 어긋난 첫 발과 반복 발사를 본다.
+        if (phase >= 1f) pattern.Tick(w, 0, ref slot, stats);
+        foreach (var hz in w.Hazards.Items) hz.TimeLeft = Math.Max(0f, stats.Duration - phase);
+        for (var i = 0; i < w.Projectiles.Count; i++)
+        {
+            var p = w.Projectiles[i];
+            p.Age += World.Dt;
+            p.Duration = stats.Range / stats.Speed;
+            p.TimeLeft = Math.Max(0f, p.Duration - p.Age);
+            if (p.TimeLeft <= 0f) { w.Projectiles.RemoveAt(i); continue; }
+            p.PrevPos = p.Pos;
+            p.Pos += p.Vel * World.Dt;
+        }
+        w.Projectiles.Compact();
+        w.Hero.Anim.Play(ClipKind.Idle, loop: true);
+        w.Hero.Anim.Time = time;
+        _renderer!.Fx.Consume(w.Presentation, w.Tick);
+        w.Presentation.Clear();
     }
 
     private void SetupInferno(World w)

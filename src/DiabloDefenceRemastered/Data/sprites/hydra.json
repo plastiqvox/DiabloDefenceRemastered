@@ -1,0 +1,9 @@
+// 직접 만든 붉은 화염 용. S·SW·W·NW·N 원화와 발 축 반전 3방향, 대기·공격 공통 체격.
+{
+  "sprites": [
+    { "id": "hydra_idle", "source": "atlas", "file": "own/summons/hydra.png", "action": "idle", "frame": [160, 192], "directions": 8, "frames": 12, "origin": [80, 136] },
+    { "id": "hydra_attack", "source": "atlas", "file": "own/summons/hydra.png", "action": "attack", "frame": [160, 192], "directions": 8, "frames": 12, "origin": [80, 136] },
+    { "id": "hydra_bolt", "source": "atlas", "file": "own/effects/hydra_bolt.png", "action": "fire", "frame": [192, 192], "directions": 16, "frames": 16, "origin": [96, 96] },
+    { "id": "icon_hydra", "source": "grid", "file": "own/icons/hydra.png", "sheet": [48, 48], "frame": [48, 48], "color_key": null, "origin": [24, 24] }
+  ]
+}

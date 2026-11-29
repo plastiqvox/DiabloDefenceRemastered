@@ -63,9 +63,9 @@
       "light": { "fx": "frost", "color": [120, 170, 255], "radius_mul": 2.5, "duration": 0.4 } },
     { "id": "fx_frostnova_hit", "sprite": "d2_icestormimpact", "frames": [1, 6], "loop": false, "frame_time": 0.04, "scale": 0.5, "tint": [100, 170, 255], "blend": "additive",
       "light": { "fx": "frost", "color": [140, 190, 255], "radius_mul": 2.0, "duration": 0.25 } },
-    // 하이드라 머리: 서기 NU 반복, 쏠 때 공격 A1 한 번(2026-11-18 "멀뚱멀뚱 서 있는 느낌" — 쏘는 간격 0.5초 안에 끝나게 0.035 × 12)
-    { "id": "fx_hydra", "sprite": "d2_hydra_nu", "frames": [1, 12], "loop": true, "frame_time": 0.08, "scale": 1.0, "blend": "alpha",
-      "attack": { "sprite": "d2_hydra_a1", "frames": [1, 12], "frame_time": 0.035 },
+    // 자체 화염 용: 대기 반복, 발사 첫 프레임부터 공격 한 번 — 간격 0.5초 안에 복귀(0.035 × 12).
+    { "id": "fx_hydra", "sprite": "hydra_idle", "frames": [1, 12], "loop": true, "frame_time": 0.08, "scale": 1.0, "blend": "alpha",
+      "attack": { "sprite": "hydra_attack", "frames": [1, 12], "frame_time": 0.035 },
       "light": { "fx": "embers", "color": [255, 150, 60], "radius_mul": 12.0 } },
     // 우두머리 오라(2026-11-18): 발밑 반복 그림(접두사 overlay — 그리기가 늘 그림)·오라가 주인공을 칠 때 그림
     { "id": "fx_aura_might",      "sprite": "d2_aura_might",      "frames": [1, 15], "loop": true, "frame_time": 0.06, "scale": 1.4, "blend": "additive" },

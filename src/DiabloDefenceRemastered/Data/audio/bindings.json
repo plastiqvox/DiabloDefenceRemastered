@@ -44,7 +44,7 @@
       "frost_nova":       { "fire": "snd_nova" },
       "glacial_spike":    { "fire": "snd_d2_icebolt" },
       "blizzard":         { "fire": "snd_d2_frozen_orb" },
-      "hydra":            { "fire": "snd_d2_hydra" }
+      "hydra":            { "fire": "snd_hydra_summon" }
     },
     "projectiles": {
       "pj_enemy_arrow": { "fire": "snd_bfire" },

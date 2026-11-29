@@ -29,6 +29,7 @@ public readonly record struct WorldDrawStats(int DrawCalls, int Lights, int Enem
 public sealed class WorldRenderer : IWorldBound, IDisposable
 {
     private const float ProjectileFrameTime = 0.05f;
+    private const float HydraBoltFrameTime = 1f / 30f;
     private static readonly Rgb EnemyRim = new(255, 60, 40);
     private static readonly Rgb EnemyHalo = new(255, 150, 60);
 
@@ -1606,6 +1607,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             AddHeat(f);
             // 빙결 탄은 그림 모양 빛을 찍지 않는다(2026-11-29 사용자 "빙결 마법은 잔상에 광원보다 김이 나도록" — 파편마다 키운 그림이 빛 지도·발광·블룸으로 하얀 점 무리를 남겼다). 점 빛·김(FrostMist)은 그대로
             if (pl.Fx == LightFx.Frost) continue;
+            // 화염탄의 움직이는 불꼬리는 본 그림에 있다. 키운 그림 모양 빛이 원화를 희게 덮지 않도록 점 빛만 남긴다.
+            if (p.Def.Id == "pj_hydra_bolt") continue;
             // 그림 모양 빛은 주문 탄만 — 소환수(골렘, 서서 때리는 그림이 있는 쫓는 투사체)는 몸 그림이 1.8배로 번져 둘레에 잔상처럼 남았다(2026-11-28 사용자 "골렘 주변에 잔상"). 점 빛은 그대로
             if (!modernFire && !modernInferno && !(_meteors is { Ready: true } && MeteorArt.IsTarget(p)) && p.Def.AttackSprite is null && ProjectileSprite(p) is { } draw) Stamp(f, draw, pl.Color, pl.Intensity * ProjectileStampGain);
             // 떨어지는 돌(메테오)도 빛 — 내려올수록 바닥이 밝아짐. 그림 모양 빛은 찍지 않는다(2026-11-29 사용자 "메테오가 잔상지는 것처럼": 공중의 돌을 키워 찍어 흐린 큰 돌이 따라다녔다)
@@ -2211,8 +2214,16 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         var sprite = p.Motion == MotionKind.Chase && p.Def.AttackSprite is { } atk && p.Vel.LengthSquared() < 1f ? atk.Def : p.Def.Sprite.Def;
         if (!Art.TryGetSprite(sprite, "", out var h)) return null;
         var pos = ArtScale.RoundToTarget(Vector2.Lerp(p.PrevPos, p.Pos, _alphaInterp), _scale);
+        if (p.Def.Id == "pj_hydra_bolt")
+        {
+            // 공통 바닥 기준에서 화염 용 입까지의 논리 좌표. 날아간 탄의 방향은 고정이며 판정 자리는 그대로 둔다.
+            ReadOnlySpan<Vector2> mouths = [new(0, -34), new(-15, -31), new(-16, -31), new(-15, -43),
+                                           new(0, -52), new(15, -43), new(16, -31), new(15, -31)];
+            pos += mouths[FacingMath.ToColumn(p.Vel, 8)];
+        }
         var dir = sprite.Directions > 1 && p.Vel.LengthSquared() > 1e-6f ? FacingMath.ToColumn(p.Vel, sprite.Directions) : 0;
-        var frame1 = 1 + (int)(p.Age / ProjectileFrameTime) % Math.Max(1, sprite.Frames);
+        var frameTime = p.Def.Id == "pj_hydra_bolt" ? HydraBoltFrameTime : ProjectileFrameTime;
+        var frame1 = 1 + (int)(p.Age / frameTime) % Math.Max(1, sprite.Frames);
         var scale = p.Def.Scale * (p.Scale > 0f ? p.Scale : 1f);
         if (!Art.Source(sprite, h, dir, frame1, out var page, out var src, out var dest, pos, scale)) return null;
         var tint = Mul(p.Def.Tint, p.Tint == default ? Rgb.White : p.Tint);

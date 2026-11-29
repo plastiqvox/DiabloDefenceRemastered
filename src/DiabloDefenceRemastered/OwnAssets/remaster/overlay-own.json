@@ -287,6 +287,30 @@
                   {
                       "path":  "own/heroes/sht.json",
                       "scale":  4
+                  },
+                  {
+                      "path":  "own/effects/hydra_bolt.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/effects/hydra_bolt.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/icons/hydra.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/summons/hydra.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/summons/hydra.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/effects/hydra_bolt_p2.png",
+                      "scale":  4
                   }
               ]
 }

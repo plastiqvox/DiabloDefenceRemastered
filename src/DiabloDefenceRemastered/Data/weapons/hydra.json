@@ -1,9 +1,9 @@
-// 하이드라 — 키 주문, 서클 4, 불(2026-11-18 디아2 하이드라). 잡은 대상 쪽 80px 에 하이드라를 세워 duration 초 동안 가까운 적에게 불 탄(패턴 turret — 가디언과 같은 포탑).
-// 몸 = 디아2 몬스터 HX 한 겹(서기 반복, 쏠 때 공격 동작 — fx_hydra attack), 불 탄 = 디아2 Firebolt, 소리 hydra appear1, 아이콘 디아2(DC6). 가디언(자동·서클 4)과 달리 키 주문이라 더 세고 오래.
+// 하이드라 — 키 주문, 서클 4, 불. 잡은 대상 쪽 80px 에 하이드라를 세워 duration 초 동안 가까운 적에게 불 탄(패턴 turret — 가디언과 같은 포탑).
+// 몸·불 탄·아이콘·소환음은 직접 제작(2026-11-29). 붉은 화염 용과 다른 화염 주문의 주황·황금빛 고온부를 함께 쓴다. 가디언(자동·서클 4)과 달리 키 주문이라 더 세고 오래.
 // 2026-11-18 사용자 "여러 마리 못 소환하나": 디아2처럼 한 번에 머리 셋(base.heads 3 — 조준 자리 둘레 40px), 머리마다 따로 노림. 머리 하나 피해는 예전의 0.45배(합 약 1.35배)
 {
   "weapons": [
-    { "id": "hydra", "circle": 4, "element": "fire", "name": "하이드라", "icon": { "sprite": "d2icon_hydra" }, "cast_clip": "cast_fire", "mana_cost": 35, "cast_time": 0.6,
+    { "id": "hydra", "circle": 4, "element": "fire", "name": "하이드라", "icon": { "sprite": "icon_hydra" }, "cast_clip": "cast_fire", "mana_cost": 35, "cast_time": 0.6,
       "pattern": "turret", "targeting": { "type": "locked", "radius": 480 }, "projectile": "pj_hydra_bolt", "effect": "fx_hydra",
       "max_level": 8,
       "base": { "speed": 460, "range": 400, "place": 80, "knockback": 15, "burst_interval": 0.5, "heads": 3 },
@@ -13,7 +13,7 @@
         "cooldown": [10, 10, 9.5, 9.5, 9, 9, 8.5, 8] } }
   ],
   "projectiles": [
-    { "id": "pj_hydra_bolt", "sprite": "d2_firebolt", "scale": 0.5, "blend": "additive",
+    { "id": "pj_hydra_bolt", "sprite": "hydra_bolt", "scale": 0.5, "blend": "additive",
       "radius": 6, "turn_rate": 0, "range": 400, "blocked_by_obstacles": true, "pierce": 1,
       "hit_effect": "fx_spark",
       "light": { "fx": "embers", "color": [255, 150, 60], "radius": 80, "intensity": 0.6, "height": 30 } }
