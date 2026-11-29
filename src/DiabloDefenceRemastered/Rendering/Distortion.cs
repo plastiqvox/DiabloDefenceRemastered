@@ -9,7 +9,8 @@ namespace DiabloDefenceRemastered.Rendering;
 /// <summary>
 /// 열 왜곡·충격파(2026-11-29 사용자 "열 왜곡·충격파 넣자" — <c>Distortion.fx</c>). 블룸 뒤·틸트 시프트 앞에서 <c>WorldRT</c> 를 한 번 비튼다(빛 번짐도 함께 일렁임).
 /// <list type="number">
-/// <item>열 왜곡: 고른 빛 가운데 따뜻한 색(빨강이 세고 파랑이 약함 — 횃불·불 탄·화염벽·불 시전)마다 빛 자리 위로 아지랑이. 주인공 등불은 뺀다(화면 가운데가 늘 일렁임).</item>
+/// <item>열 왜곡: 불 마법 빛(<see cref="WorldFrame.HeatLights"/> — 장판·폭발 같은 이펙트·날아가는 탄·떨어지는 돌 가운데 따뜻한 색, 2026-11-29 사용자 "불 마법 위주로, 포션은 빼고")마다
+/// 빛 자리 위로 아지랑이. 처음엔 고른 빛 전부에서 따뜻한 색을 골라 포션·횃불까지 일렁였다.</item>
 /// <item>충격파: 흔들림이 붙은 이펙트(불 폭발·메테오·시체 폭발·감전 — 데이터 <c>shake</c>)마다 바닥에 누운 고리가 <see cref="WaveTime"/> 동안 퍼진다.
 /// 크기는 이펙트 반경(없으면 배율 × <see cref="WaveBaseRadius"/>), 세기는 흔들림 px.</item>
 /// </list>
@@ -58,6 +59,9 @@ public sealed class Distortion : IDisposable
             return null;
         }
     }
+
+    /// <summary>열 왜곡 원천으로 칠 최소 <see cref="Warmth"/>.</summary>
+    public const float MinWarmth = 0.2f;
 
     /// <summary>따뜻한 빛인가(열 왜곡 원천) — 0..1.</summary>
     public static float Warmth(Rgb c) => Math.Clamp((c.R - c.B * 1.4f) / 160f, 0f, 1f) * Math.Clamp((c.R - 120f) / 100f, 0f, 1f);

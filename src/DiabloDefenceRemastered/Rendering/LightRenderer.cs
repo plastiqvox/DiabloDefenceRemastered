@@ -47,6 +47,8 @@ public sealed class WorldFrame
     public readonly List<ShapeDraw> Shapes = [];
     /// <summary>짧은 빛(폭발·장판·투사체) — 자리·반경·색·세기·높이.</summary>
     public readonly List<PointLight> ShortLights = [];
+    /// <summary>열 왜곡 원천(2026-11-29 사용자 "열 왜곡은 불 마법 위주로, 포션은 빼고") — 장판·이펙트·투사체·떨어지는 돌 빛 가운데 따뜻한 색만(<c>Distortion</c>). 횃불·등불·획득물·적 몸 빛은 넣지 않는다.</summary>
+    public readonly List<PointLight> HeatLights = [];
     /// <summary>바닥 예고 빛(빛 지도에 모양 그대로 가산).</summary>
     public readonly List<GroundLight> GroundLights = [];
     /// <summary>그림 모양 빛(투사체·빛 있는 이펙트).</summary>

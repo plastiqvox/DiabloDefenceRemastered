@@ -186,6 +186,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         f.View = new RectF(cam.X, cam.Y, cam.X + world.ViewSize.X, cam.Y + world.ViewSize.Y);
         f.Shapes.Clear();
         f.ShortLights.Clear();
+        f.HeatLights.Clear();
         f.GroundLights.Clear();
         f.LightStamps.Clear();
         _glows.Clear();
@@ -323,7 +324,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         if (gfx.Bloom > 0) _bloom?.Apply(batch, _worldRT!, gfx.Bloom == 1 ? 0.5f : 1f);
 
         // ── 블룸 뒤 열 왜곡·충격파(2026-11-29 — 빛 번짐까지 함께 일렁이게, 틸트 시프트 앞) ───
-        _distortion?.Apply(batch, _worldRT!, toTarget, world.ViewSize, _light.PickedLights, Fx.Effects, f.StageTick, _alphaInterp, ShaderLight.FlatLightHeight,
+        _distortion?.Apply(batch, _worldRT!, toTarget, world.ViewSize, System.Runtime.InteropServices.CollectionsMarshal.AsSpan(f.HeatLights), Fx.Effects, f.StageTick, _alphaInterp, ShaderLight.FlatLightHeight,
                            (f.StageTick + _alphaInterp) * World.Dt, prim.Pixel);
 
         // ── 블룸 뒤 틸트 시프트·비네트(2026-11-15 HD-2D 기법 — 주인공 몸 높이의 띠만 또렷, 디버그 겹침·화면 효과는 그 뒤라 흐리지 않음) ───
@@ -788,6 +789,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             if (def.Light is { } light)
             {
                 f.ShortLights.Add(new PointLight(pos, hz.Radius * light.RadiusMul, light.Color, 1f));
+                AddHeat(f);
                 // 바닥 빛(흩뿌린 조각 장판은 점 빛만) — 2026-11-17 엔 불길·번개 기둥 그림을 키워 찍었는데 서 있는 불길 뒤에 흐린 큰 불길이 잔상처럼 남았다(FloorStamp)
                 if (def.Scatter is null)
                 {
@@ -1459,6 +1461,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var radius = (fx.Event.Radius > 0f ? fx.Event.Radius : 48f * fx.Scale) * light.RadiusMul;
             var k = 1f - age / Math.Max(0.01f, duration);
             f.ShortLights.Add(new PointLight(fx.Event.Pos, radius, light.Color, k));
+            AddHeat(f);
             // 적 붉은 포탈은 그림 모양 대신 바닥 번짐(서 있는 문 그림을 찍으면 경계 뚜렷한 빛 기둥)
             if (light.Fx == LightFx.Portal) { PortalLight(f, light.Color, fx.Event.Pos, fx.Scale, k); continue; }
             // 바닥 빛: 지금 프레임 그림 폭만큼 발 자리에 눕힌 타원(FloorStamp — 그림 모양 그대로 찍던 것은 폭발 뒤에 잔상처럼 남았다)
@@ -1500,11 +1503,15 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         {
             if (p.Removed || p.Def.Light is not { } pl) continue;
             f.ShortLights.Add(new PointLight(Vector2.Lerp(p.PrevPos, p.Pos, _alphaInterp), pl.Radius * (p.Scale > 0f ? p.Scale : 1f), pl.Color, pl.Intensity, pl.Height));
+            AddHeat(f);
             // 그림 모양 빛은 주문 탄만 — 소환수(골렘, 서서 때리는 그림이 있는 쫓는 투사체)는 몸 그림이 1.8배로 번져 둘레에 잔상처럼 남았다(2026-11-28 사용자 "골렘 주변에 잔상"). 점 빛은 그대로
             if (p.Def.AttackSprite is null && ProjectileSprite(p) is { } draw) Stamp(f, draw, pl.Color, pl.Intensity * ProjectileStampGain);
             // 떨어지는 돌(메테오)도 빛 — 내려올수록 바닥이 밝아짐. 그림 모양 빛은 찍지 않는다(2026-11-29 사용자 "메테오가 잔상지는 것처럼": 공중의 돌을 키워 찍어 흐린 큰 돌이 따라다녔다)
             if (FallSprite(p) is { } fall)
+            {
                 f.ShortLights.Add(new PointLight(fall.Dest.Center, pl.Radius * 1.5f, pl.Color, pl.Intensity * 1.5f, 40f));
+                AddHeat(f);
+            }
         }
         // 몸에서 빛을 내는 적(불타는 해골 — 2026-11-13): 어둠 속에서 다가오는 게 바닥·벽에 비쳐 보인다
         // 우두머리 불꽃·냉기·번개 강화(2026-11-14)는 접두사 light — 정의 빛이 없을 때
@@ -2033,6 +2040,13 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _arcs.Add(new ArcLine(prev, next, 1f, ArcCore, alpha * 0.6f));
             prev = next;
         }
+    }
+
+    /// <summary>방금 넣은 짧은 빛이 따뜻한 색(불)이면 열 왜곡 원천으로도(<see cref="WorldFrame.HeatLights"/> — 불 마법만, 냉기·번개는 색으로 걸러짐).</summary>
+    private static void AddHeat(WorldFrame f)
+    {
+        var l = f.ShortLights[^1];
+        if (Distortion.Warmth(l.Color) >= Distortion.MinWarmth) f.HeatLights.Add(l);
     }
 
     /// <summary>
