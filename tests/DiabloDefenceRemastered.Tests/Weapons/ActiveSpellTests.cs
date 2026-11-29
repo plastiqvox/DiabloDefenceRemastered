@@ -155,6 +155,26 @@ public class ActiveSpellTests
         Assert.Equal(EntityId.None, w.Hero.TargetId);
     }
 
+    /// <summary>
+    /// 2026-11-29 사용자 "빙결 계열 마법을 들고 있으면 전기 마법을 써도 빙결 광원": 같은 시전 동작(cast_lightning)을 쓰는 주문 둘 중 뒤 칸을 쏘면
+    /// 시전 그림 원소의 근거(Hero.CastAnimSpell)가 그 주문이다(앞 칸 빙결이 아니라).
+    /// </summary>
+    [Fact]
+    public void CastAnimSpell_IsTheSpellJustFired_NotFirstWithSameClip()
+    {
+        var t = World();
+        var w = t.World;
+        var hero = w.Hero;
+        var ice = ActiveFireball() with { Id = "t_ice", Element = Element.Cold, CastClip = ClipKind.CastLightning, CastTime = 0f, ManaCost = 1f };
+        var bolt = ActiveFireball() with { Id = "t_bolt", Element = Element.Lightning, CastClip = ClipKind.CastLightning, CastTime = 0f, ManaCost = 1f };
+        hero.Weapons[0] = new WeaponSlot { Def = ice, Level = 1, MaxedAtTick = -1 };
+        hero.Weapons[1] = new WeaponSlot { Def = bolt, Level = 1, MaxedAtTick = -1 };
+        t.AddEnemy(hero.Pos + new Vector2(200f, 0f));
+        Step(t, CommandButtons.Spell2);
+        Assert.Same(bolt, hero.CastAnimSpell);
+        Assert.Equal(ClipKind.CastLightning, hero.Anim.Clip);
+    }
+
     /// <summary>명령의 조준 방향(PlayerCommand.Aim — 나중 오른쪽 스틱·자동 조작)이 있으면 바라보는 방향 대신 그쪽으로 고른다.</summary>
     [Fact]
     public void Soft_AimOverridesFacing()

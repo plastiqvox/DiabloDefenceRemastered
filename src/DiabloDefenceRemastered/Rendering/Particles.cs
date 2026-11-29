@@ -97,7 +97,7 @@ public sealed class Particles
     };
 
     /// <summary>
-    /// 주인공이 시전 그림을 재생 중이면 (원소, 발 자리, 세기 0..1 — 가운데에서 가장 셈). 원소 = 모으고 있는 키 주문, 없으면 그 시전 동작을 쓰는 무기
+    /// 주인공이 시전 그림을 재생 중이면 (원소, 발 자리, 세기 0..1 — 가운데에서 가장 셈). 원소 = 모으고 있는 키 주문, 없으면 그 그림을 튼 주문(<c>Hero.CastAnimSpell</c>), 없으면 그 시전 동작을 쓰는 무기
     /// (같은 동작을 쓰는 무기가 여럿이면 처음 것), 그것도 없으면 동작 이름(불·번개·마법).
     /// </summary>
     public static (Element Element, Vector2 Foot, float Strength)? CastAura(World world)
@@ -115,6 +115,8 @@ public sealed class Particles
     public static Element CastElement(Hero hero)
     {
         if (hero.SpellCastSlot is >= 0 and < WeaponSlots.SlotCount && hero.Weapons[hero.SpellCastSlot].Def is { } key) return key.Element;
+        // 시전 뒤 이어지는 그림·시전 시간 0 주문(2026-11-29): 그 그림을 튼 주문 — 같은 동작의 첫 무기로 정하면 앞 칸의 다른 원소(번개 동작을 같이 쓰는 빙결)가 나왔다
+        if (hero.CastAnimSpell is { } fired && fired.CastClip == hero.Anim.Clip) return fired.Element;
         for (var i = 0; i < WeaponSlots.SlotCount; i++)
             if (hero.Weapons[i].Def is { } w && w.CastClip == hero.Anim.Clip) return w.Element;
         return hero.Anim.Clip switch { ClipKind.CastFire => Element.Fire, ClipKind.CastLightning => Element.Lightning, _ => Element.Magic };

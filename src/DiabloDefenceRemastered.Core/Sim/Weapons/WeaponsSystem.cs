@@ -58,6 +58,7 @@ public sealed class WeaponsSystem : ISimSystem
     {
         world.Presentation.Cue(new CueEvent(world.Tick, CueKind.WeaponFired, hero.Pos, def));
         if (hero.Intent.Kind == MoveKind.Hold && !(hero.Anim.Clip == def.CastClip && !hero.Anim.Done)) hero.Anim.Play(def.CastClip, loop: false);
+        hero.CastAnimSpell = def;   // 같은 동작이 이어 재생 중이어도 원소는 방금 쏜 주문(그리기 — Particles.CastElement)
     }
 
     private static void RegenMana(World world, Hero hero)
@@ -123,6 +124,7 @@ public sealed class WeaponsSystem : ISimSystem
         hero.SpellCast = hero.SpellCastTotal = def.CastTime;
         hero.SpellCastSlot = i;
         hero.Anim.Play(def.CastClip, loop: false);
+        hero.CastAnimSpell = def;
     }
 
     /// <summary>시전이 끝나 쏜다. 쏠 대상이 없어 못 쏘면(유도형 등) 낸 마나·쿨을 돌려준다.</summary>

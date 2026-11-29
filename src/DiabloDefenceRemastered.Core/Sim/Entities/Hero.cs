@@ -147,6 +147,11 @@ public sealed partial class Hero
     public float SpellCast;
     public float SpellCastTotal;
     public int SpellCastSlot = -1;
+    /// <summary>
+    /// 지금 시전 그림을 튼 주문(2026-11-29 사용자 "빙결 계열 마법을 들고 있으면 전기 마법을 써도 캐릭터 주변에 빙결 광원" — 시전이 끝난 뒤에도 그림이 이어지는 동안
+    /// 같은 시전 동작을 쓰는 첫 무기로 원소를 정해, 번개 동작을 같이 쓰는 빙결 주문이 앞 칸이면 번개 주문에 빙결 빛이 났다). 그리기만 읽는다.
+    /// </summary>
+    public WeaponDef? CastAnimSpell;
     public bool Dead;
     public float InvulnTime;
     /// <summary>냉기 둔화 남은 시간(2026-11-14, 기획 9.3 냉기 강화 — <c>DamageFlags.Chill</c> 피해가 들어가면 <c>rules.hero.chill.duration</c> 으로 채움, 이동 × <c>move_mul</c>).</summary>
@@ -254,6 +259,7 @@ public sealed partial class Hero
         BlinkRecharge = BlinkCast = BlinkInvulnTime = 0f;
         SpellCast = SpellCastTotal = 0f;
         SpellCastSlot = -1;
+        CastAnimSpell = null;
         BlinkDir = Vector2.Zero;
         BlinkDeniedTick = int.MinValue / 2;
         TouchingCount = 0;
