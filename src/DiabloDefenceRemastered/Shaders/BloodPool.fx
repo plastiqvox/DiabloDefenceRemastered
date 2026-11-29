@@ -157,6 +157,65 @@ float4 FootPS(VSOut input) : COLOR0
     return float4(col * a, a);
 }
 
+// 그을음(2026-11-29 사용자 "파이어볼 맞은 바닥에 탄 자국"): 바닥 위 사각형(가로 2r × 세로 r)이 바닥 공간 원 -1..1.
+// 가운데는 짙은 검댕, 바깥으로 갈수록 흩어지는 방사 줄무늬(폭발이 뿜은 자국)와 군데군데 덜 탄 자리, 가장자리는 갈색으로 옅게 번짐.
+// 정점 색: R = 모양 씨앗, A = 진하기(수명 끝에 옅어짐). 빛 곱하기 앞이라 바닥을 어둡게만 한다.
+float4 ScorchPS(VSOut input) : COLOR0
+{
+    float seed = input.Color.r * 97.0;
+    float2 p = input.Tex * 2.0 - 1.0;
+    float r = length(p);
+    float ang = atan2(p.y, p.x);
+    float n = Fbm(p * 2.6 + float2(seed * 1.3, seed * 2.7));
+    float rays = Noise(float2(ang * 5.0 + seed, seed * 0.7)) * 0.65 + Noise(float2(ang * 13.0 - seed, seed)) * 0.35;
+    float reach = 0.55 + 0.45 * rays;                              // 줄무늬마다 뻗은 거리
+    float d = r / reach + (n - 0.5) * 0.45;
+    float a = 1.0 - smoothstep(0.35, 1.0, d);
+    a *= 0.55 + 0.45 * smoothstep(0.25, 0.65, Fbm(p * 5.0 + float2(seed * 3.1, seed)));   // 덜 탄 자리
+    a *= 0.9;
+    clip(a - 0.002);
+    float core = 1.0 - smoothstep(0.0, 0.6, d);
+    float3 col = lerp(float3(0.10, 0.07, 0.045), float3(0.02, 0.016, 0.014), core);   // 가장자리 갈색 → 가운데 검댕
+    a *= input.Color.a;
+    return float4(col * a, a);
+}
+
+// 피 튄 자국(2026-11-29 사용자 "큰 타격 자리에 피가 남음"): 작은 웅덩이 덩이 + 둘레로 튄 방울(바깥으로 갈수록 작고 드묾).
+// 웅덩이(MainPS)와 같은 검붉은 색, 물결·번들거림 없이 마른 자국.
+float4 SplatPS(VSOut input) : COLOR0
+{
+    float seed = input.Color.r * 97.0;
+    float2 p = input.Tex * 2.0 - 1.0;
+    float r = length(p);
+    float n = Fbm(p * 3.1 + float2(seed * 2.3, seed * 1.1));
+    float blob = 1.0 - smoothstep(0.30, 0.42, r + (n - 0.5) * 0.5);
+    float dn = Noise(p * 11.0 + float2(seed * 4.1, seed * 1.7));
+    float drops = step(0.74 + 0.18 * r, dn) * (1.0 - smoothstep(0.75, 1.0, r));
+    float a = max(blob, drops) * 0.9;
+    clip(a - 0.002);
+    float3 col = lerp(float3(0.30, 0.03, 0.025), float3(0.16, 0.008, 0.008), blob * (1.0 - smoothstep(0.0, 0.4, r)));
+    a *= input.Color.a;
+    return float4(col * a, a);
+}
+
+technique Scorch
+{
+    pass P0
+    {
+        VertexShader = compile VS_SHADERMODEL MainVS();
+        PixelShader = compile PS_SHADERMODEL ScorchPS();
+    }
+};
+
+technique Splat
+{
+    pass P0
+    {
+        VertexShader = compile VS_SHADERMODEL MainVS();
+        PixelShader = compile PS_SHADERMODEL SplatPS();
+    }
+};
+
 technique Footprint
 {
     pass P0

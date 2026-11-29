@@ -108,6 +108,36 @@ public sealed class BloodPoolRenderer : IDisposable
         batch.End();
     }
 
+    /// <summary>
+    /// 그을음·피 자국(2026-11-29 — <see cref="FloorMarks"/>). 웅덩이 앞(아래)에 그린다 — 그을음 위에 웅덩이가 고이고, 피 자국은 웅덩이와 같은 층.
+    /// </summary>
+    public void DrawMarks(SpriteBatch batch, Texture2D pixel, ReadOnlySpan<FloorMark> marks, float time, RectF view, Matrix toTarget, Int2 targetSize, IsoMath? roomIso = null)
+    {
+        if (marks.Length == 0) return;
+        var depth = SetRoom(roomIso);
+        _effect.Parameters["MatrixTransform"]?.SetValue(toTarget * Matrix.CreateOrthographicOffCenter(0, targetSize.X, targetSize.Y, 0, 0, -1));
+        for (var kind = FloorMarkKind.Scorch; kind <= FloorMarkKind.Blood; kind++)
+        {
+            var begun = false;
+            foreach (var m in marks)
+            {
+                if (m.Kind != kind) continue;
+                var alpha = FloorMarks.Alpha(m, time);
+                var r = m.Radius;
+                if (alpha <= 0f || m.Pos.X + r < view.X0 || m.Pos.X - r > view.X1 || m.Pos.Y + r < view.Y0 || m.Pos.Y - r > view.Y1) continue;
+                if (!begun)
+                {
+                    _effect.CurrentTechnique = _effect.Techniques[kind == FloorMarkKind.Scorch ? "Scorch" : "Splat"];
+                    batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, depth, null, _effect);
+                    begun = true;
+                }
+                var dest = new Rectangle((int)MathF.Floor(m.Pos.X - r), (int)MathF.Floor(m.Pos.Y - r * 0.5f), (int)MathF.Ceiling(r * 2f), (int)MathF.Ceiling(r));
+                batch.Draw(pixel, dest, new Color(m.Seed, 0f, 0f, alpha));
+            }
+            if (begun) batch.End();
+        }
+    }
+
     private readonly Microsoft.Xna.Framework.Vector4[] _ripples = new Microsoft.Xna.Framework.Vector4[BloodRipples.PerPool];
 
     public void Dispose() => _effect.Dispose();

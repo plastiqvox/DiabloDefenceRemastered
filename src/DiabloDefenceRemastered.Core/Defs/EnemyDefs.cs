@@ -50,6 +50,8 @@ public sealed record EnemyDef : IDef
     public SequenceDef? Sequence { get; init; }
 
     public DeathStyle Death { get; init; } = DeathStyle.Anim;
+    /// <summary>큰 타격에 바닥 피 자국을 남기나(2026-11-29 그을음·피 자국 — 표시 전용). 해골·불타는 시체는 거짓.</summary>
+    public bool Bleeds { get; init; } = true;
     public DefRef<DropTableDef>? DropTable { get; init; }
     public DefRank Rank { get; init; } = DefRank.Normal;
     /// <summary>확률 정예 무리의 종류 뽑기에 넣을지. miniboss·boss 는 늘 빠진다.</summary>

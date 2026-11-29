@@ -4,7 +4,7 @@
 {
   "enemies": [
     // 피해 5 → 8(2026-11-13 사용자 요청 "해골 병사 피해가 너무 낮다")
-    { "id": "skeleton", "name": "해골", "resist": { "fire": -0.25, "cold": 0.25, "poison": 0.5 }, "tags": ["skeleton", "undead"],
+    { "id": "skeleton", "bleeds": false, "name": "해골", "resist": { "fire": -0.25, "cold": 0.25, "poison": 0.5 }, "tags": ["skeleton", "undead"],
       "sprites": "set_axe_remaster", "variant": "",
       "hp": 10, "speed": 70, "damage": 8, "armor": 0, "knockback_resist": 0, "xp": 2, "movement": "flow", "drop_table": "dt_common",
       "behaviors": [ { "id": "melee", "type": "chase_melee", "cooldown": 1.0 } ] },
@@ -14,7 +14,7 @@
       "hp": 28, "speed": 40, "damage": 8, "armor": 1, "knockback_resist": 0.3, "xp": 4, "movement": "flow", "drop_table": "dt_common",
       "behaviors": [ { "id": "melee", "type": "chase_melee", "cooldown": 1.2 } ] },
 
-    { "id": "skeleton_archer", "name": "해골 궁수", "resist": { "fire": -0.25, "cold": 0.25, "poison": 0.5 }, "tags": ["skeleton", "undead", "ranged"],
+    { "id": "skeleton_archer", "bleeds": false, "name": "해골 궁수", "resist": { "fire": -0.25, "cold": 0.25, "poison": 0.5 }, "tags": ["skeleton", "undead", "ranged"],
       "sprites": "set_archer_remaster", "variant": "",
       "hp": 14, "speed": 62, "damage": 6, "armor": 0, "knockback_resist": 0, "xp": 4, "movement": "flow", "drop_table": "dt_common",
       "behaviors": [
@@ -22,7 +22,7 @@
         { "id": "shoot", "type": "shoot_projectile", "projectile": "pj_enemy_arrow", "clip": "attack",
           "cooldown": 2.5, "cooldown_jitter": 0.5, "range": 320 } ] },
 
-    { "id": "burning_dead", "name": "불타는 해골", "resist": { "fire": 0.75, "cold": -0.25, "poison": 0.5 }, "tags": ["skeleton", "undead", "fire"],
+    { "id": "burning_dead", "bleeds": false, "name": "불타는 해골", "resist": { "fire": 0.75, "cold": -0.25, "poison": 0.5 }, "tags": ["skeleton", "undead", "fire"],
       "sprites": "set_axe_remaster", "variant": "", "tint": [255, 150, 70], "glow": { "color": [255, 120, 40], "alpha": 0.2 },
       "light": { "color": [255, 110, 40], "radius": 110, "intensity": 0.7, "height": 50 },   // 몸 불빛(2026-11-13 사용자 요청 — 해골과 갈리게, 셰이더 빛이 바닥·벽에 비춤)
       "hp": 8, "speed": 100, "damage": 15, "armor": 0, "knockback_resist": 0, "xp": 2, "movement": "flow", "drop_table": "dt_common",
@@ -39,7 +39,7 @@
 
     // 단계 2: 해골 대장(기획 8.2·8.3) — 지휘 오라(반경 200 skeleton 태그, 자신 제외·보스 제외)와 호위(이벤트로 나올 때만, 기본 해골 8).
     // 확률 정예 무리의 종류 뽑기에서 뺀다(기획 9.1). 근접 쿨은 해골과 같은 1.0s(기획 8.3 표에 대장 값이 따로 없음 — 첫 값)
-    { "id": "skeleton_captain", "name": "해골 대장", "resist": { "fire": -0.25, "cold": 0.25, "poison": 0.5 }, "tags": ["skeleton", "undead", "leader"],
+    { "id": "skeleton_captain", "bleeds": false, "name": "해골 대장", "resist": { "fire": -0.25, "cold": 0.25, "poison": 0.5 }, "tags": ["skeleton", "undead", "leader"],
       "sprites": "set_captain_remaster", "variant": "", "glow": { "color": [255, 200, 90], "alpha": 0.2 }, "scale": 1.1,
       "hp": 90, "speed": 70, "damage": 10, "armor": 1, "knockback_resist": 0.5, "xp": 10, "movement": "flow", "drop_table": "dt_common",
       "elite_eligible": false,

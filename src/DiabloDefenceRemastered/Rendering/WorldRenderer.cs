@@ -239,7 +239,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _arena?.DrawFloor(batch, f.View, prim);
             if (_shaderLight is not null) _arena?.AddFloorNormals(_shaderLight, f.View);   // 법선 빛(2026-11-22 3D 배경 A)
         }
-        if (_blood is not null && _bloodPools.Count > 0)
+        if (_blood is not null && (_bloodPools.Count > 0 || Fx.Marks.Count > 0))
         {
             // 핏웅덩이: 바닥 바로 뒤(벽·유닛 앞) — 셰이더가 달라 배치를 잠깐 닫는다. 걷는 주인공·적이 밟으면 물결, 나와서 걸으면 핏자국 발자국
             var bloodTime = tick / (float)World.TicksPerSecond;
@@ -256,6 +256,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 }
             _footprints.Expire(bloodTime);
             batch.End();
+            // 그을음·피 자국(2026-11-29 — FloorMarks): 웅덩이 아래
+            _blood.DrawMarks(batch, prim.Pixel, Fx.Marks.Items, (f.StageTick + _alphaInterp) * World.Dt, f.View, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), _room is not null ? _arena?.Iso : null);
             _blood.Draw(batch, prim.Pixel, _bloodPools, _bloodRipples, bloodTime, f.View, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), _room is not null ? _arena?.Iso : null);
             _blood.DrawFootprints(batch, prim.Pixel, _footprints.Prints, bloodTime, f.View, toTarget, new Int2(_worldRT.Width, _worldRT.Height), _room is not null ? _arena?.Iso : null);
             batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, _room is not null ? DepthRead : null, null, noShadow, toTarget);

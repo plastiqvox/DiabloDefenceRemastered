@@ -42,15 +42,43 @@ public sealed class FxSystem : IWorldBound
 
     public void Consume(PresentationBuffer buffer, int stageTick)
     {
-        foreach (ref readonly var e in buffer.Effects.AsSpan()) AddEffect(e);
-        foreach (ref readonly var d in buffer.DamageNumbers.AsSpan()) Numbers.Add(d);
-        foreach (ref readonly var c in buffer.Corpses.AsSpan()) AddCorpse(c);
+        var now = stageTick * World.Dt;
+        foreach (ref readonly var e in buffer.Effects.AsSpan())
+        {
+            AddEffect(e);
+            // 그을음(2026-11-29): 불씨 빛 + 흔들림이 붙은 이펙트 = 불 폭발(파이어볼·메테오)
+            if (e.Def.Light is { Fx: LightFx.Embers } && e.Def.Shake is not null)
+                Marks.AddScorch(e.Pos, e.Radius > 0f ? e.Radius : 40f * (e.Scale > 0f ? e.Scale : 1f), now);
+        }
+        foreach (ref readonly var d in buffer.DamageNumbers.AsSpan())
+        {
+            Numbers.Add(d);
+            // 피 자국(2026-11-29): 피가 나는 적의 큰 타격
+            if (!d.ToHero && _world?.Enemies.Get(d.Target) is { Def.Bleeds: true } hit)
+                Marks.AddHit(d.Target, d.Pos, d.Value, hit.MaxHp, d.Crit, now);
+        }
+        foreach (ref readonly var c in buffer.Corpses.AsSpan())
+        {
+            AddCorpse(c);
+            // 죽인 한 방도 큰 타격 — 한 방에 죽은 적은 피해 숫자를 처리할 때 이미 목록에서 빠져 있어 시체 자리에 남긴다
+            if (c.Enemy.Bleeds && !c.Vanish) Marks.AddDeath(c.Pos, now);
+        }
         foreach (ref readonly var s in buffer.Shakes.AsSpan()) _shakes.Add(s);
         Expire(stageTick);
     }
 
-    /// <summary>새 월드: 남은 이펙트·피해 숫자·시체·흔들림을 버린다(7.11).</summary>
-    public void Attach(World world) => Clear();
+    /// <summary>새 월드: 남은 이펙트·피해 숫자·시체·흔들림·바닥 자국을 버린다(7.11).</summary>
+    public void Attach(World world)
+    {
+        _world = world;
+        Clear();
+    }
+
+    /// <summary>피해 숫자의 적을 찾을 월드(바닥 피 자국 — 피가 나는 적인지·최대 체력).</summary>
+    private World? _world;
+
+    /// <summary>그을음·피 자국(2026-11-29 — 그리기는 <c>BloodPoolRenderer.DrawMarks</c>).</summary>
+    public FloorMarks Marks { get; } = new();
 
     public void Clear()
     {
@@ -61,6 +89,7 @@ public sealed class FxSystem : IWorldBound
         _corpseNext = 0;
         _shakes.Clear();
         Numbers.Clear();
+        Marks.Clear();
         Particles.Clear();
     }
 
