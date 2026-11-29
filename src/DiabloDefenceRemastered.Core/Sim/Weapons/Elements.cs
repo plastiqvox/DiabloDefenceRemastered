@@ -3,7 +3,7 @@ namespace DiabloDefenceRemastered.Core.Sim.Weapons;
 /// <summary>
 /// 원소(2026-11-18 사용자 결정 "불·전기·얼음에 대한 차별성이 필요", "제안안대로", "몬스터 원소 저항도"). 원소는 무기 정의 <c>element</c>(탐 피해는 불).
 /// <list type="bullet">
-/// <item>불: 맞은 무기 원값의 <see cref="BurnShare"/> 를 <see cref="BurnTime"/> 초 동안 <see cref="BurnTick"/> 초마다 나눠 줌(탐 — 더 센 탐이 덮고, 같거나 약하면 시간만 새로). 탐은 탐을 걸지 않는다.</item>
+/// <item>불: 탐을 거는 무기(<see cref="WeaponDef.Burn"/> — 2026-11-30 지속형만)에 맞으면 맞은 무기 원값의 <see cref="BurnShare"/> 를 <see cref="BurnTime"/> 초 동안 <see cref="BurnTick"/> 초마다 나눠 줌(탐 — 더 센 탐이 덮고, 같거나 약하면 시간만 새로). 탐은 탐을 걸지 않는다.</item>
 /// <item>번개: 피해가 <see cref="LightningMin"/>~<see cref="LightningMax"/> 배로 흔들림(무기 난수), <see cref="ShockChance"/> 확률로 <see cref="ShockStun"/> 초 감전 기절.</item>
 /// <item>냉기: 맞으면 늘 둔화(<see cref="ChillPct"/>·<see cref="ChillTime"/>), <see cref="ColdWindow"/> 초 안에 <see cref="FreezeStacks"/> 번이면 <see cref="FreezeTime"/> 초 얼음
 /// (기절 — 보스·중간 보스 면역), 언 적은 받는 피해 +<see cref="FrozenBonus"/>.</item>
@@ -46,6 +46,11 @@ public static class Elements
         if (!w.Presentation.Enabled || !w.Defs.Effects.TryGet(FreezeEffect, out var def)) return;
         w.Presentation.Effect(new FxEvent(w.Tick, def, pos, 1f, def.Tint, 0f, Vector2.Zero));
     }
+
+    /// <summary>이 맞힘이 탐을 거나 — 무기 <see cref="WeaponDef.Burn"/>(Ground 는 장판 틱만).</summary>
+    private static bool Burns(World w, in DamageRequest r) =>
+        r.WeaponSlot >= 0 && r.WeaponSlot < WeaponSlots.SlotCount && w.Hero.Weapons[r.WeaponSlot].Def is { } d
+        && (d.Burn == BurnMode.All || d.Burn == BurnMode.Ground && (r.Flags & DamageFlags.FromHazard) != 0);
 
     /// <summary>요청의 원소: 탐 = 불, 독 틱 = 독, 주인공 무기 칸이면 그 무기 원소(또는 <paramref name="forced"/>), 그 밖(감전·혜성 등 발동 피해)은 비전.</summary>
     public static Element Of(World w, in DamageRequest r)
@@ -90,6 +95,7 @@ public static class Elements
             }
             case Element.Fire:
             {
+                if (!Burns(w, r)) break;
                 var dps = r.Amount * BurnShare / BurnTime;
                 if (e.BurnTime <= 0f || dps >= e.BurnDps)
                 {

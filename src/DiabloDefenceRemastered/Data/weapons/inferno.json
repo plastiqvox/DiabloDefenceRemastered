@@ -7,7 +7,7 @@
 // 간격 0.05·0.03초는 불덩이가 염주처럼 띄엄띄엄 보여 0.02초.
 {
   "weapons": [
-    { "id": "inferno", "circle": 2, "element": "fire", "name": "인페르노", "icon": { "sprite": "icon_inferno" }, "cast_clip": "cast_fire", "mana_cost": 10, "cast_time": 0.15,
+    { "id": "inferno", "circle": 2, "element": "fire", "burn": "all", "name": "인페르노", "icon": { "sprite": "icon_inferno" }, "cast_clip": "cast_fire", "mana_cost": 10, "cast_time": 0.15,
       "pattern": "stream", "targeting": { "type": "nearest", "radius": 180 }, "projectile": "pj_inferno_flame",
       "max_level": 8,
       "base": { "speed": 215, "range": 160, "knockback": 1, "burst_interval": 0.02 },

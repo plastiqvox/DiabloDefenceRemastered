@@ -11,11 +11,11 @@ namespace DiabloDefenceRemastered.Tests.Weapons;
 /// </summary>
 public class ElementTests
 {
-    private static (TestWorld T, Enemy E) World(Element element)
+    private static (TestWorld T, Enemy E) World(Element element, BurnMode burn = BurnMode.All)
     {
         var t = CombatKit.World();
         CombatKit.ClearWeapons(t.World);
-        t.World.Hero.Weapons[0] = new WeaponSlot { Def = CombatKit.Fireball() with { Element = element }, Level = 1, Cooldown = 999f, MaxedAtTick = -1 };
+        t.World.Hero.Weapons[0] = new WeaponSlot { Def = CombatKit.Fireball() with { Element = element, Burn = burn }, Level = 1, Cooldown = 999f, MaxedAtTick = -1 };
         var e = t.AddEnemy(t.World.Hero.Pos + new Vector2(150f, 0f));
         e.Hp = e.MaxHp = 10000f;
         return (t, e);
@@ -37,6 +37,39 @@ public class ElementTests
         t.Step((int)(Elements.BurnTime * Core.Sim.World.TicksPerSecond) + 10);
         Assert.True(afterHit - e.Hp >= 100f * Elements.BurnShare * 0.8f);   // 탐 합 ≈ 30
         Assert.True(e.BurnTime <= 0f);
+    }
+
+    /// <summary>실제 데이터: 지속형 불만 탐(2026-11-30 사용자 결정 — 파이어월·인페르노 모두, 메테오는 떨어진 자리 불만, 나머지는 안 태움).</summary>
+    [Fact]
+    public void RealData_OnlyLingeringFireBurns()
+    {
+        // 무기 정의는 부품 등록이 있어야 풀려 JSON 값만 본다(없으면 none). 값 이름이 BurnMode 로 풀리는지는 --validate-data(모르는 속성·값은 오류)
+        var burn = new Dictionary<string, string>();
+        foreach (var file in Directory.GetFiles(Path.Combine(RealData.RepoRoot(), "src", "DiabloDefenceRemastered", "Data", "weapons"), "*.json"))
+            foreach (var w in RealData.Read("weapons/" + Path.GetFileName(file))["weapons"]!.AsArray())
+                if ((string?)w!["element"] == "fire") burn[(string)w["id"]!] = (string?)w["burn"] ?? "none";
+        Assert.Equal("all", burn["fire_wall"]);
+        Assert.Equal("all", burn["inferno"]);
+        Assert.Equal("ground", burn["meteor"]);
+        Assert.All(burn.Where(kv => kv.Key is not ("fire_wall" or "inferno" or "meteor")), kv => Assert.Equal("none", kv.Value));
+        Assert.True(burn.Count >= 6);
+        Assert.All(burn.Values, v => Assert.True(Enum.TryParse<BurnMode>(v, ignoreCase: true, out _)));
+    }
+
+    /// <summary>탐은 지속형 불만(2026-11-30): None 은 안 태움, Ground 는 장판 틱만.</summary>
+    [Fact]
+    public void Fire_BurnMode_LimitsWhichHitsBurn()
+    {
+        var (t, e) = World(Element.Fire, BurnMode.None);
+        Hit(t, e, 100f);
+        Assert.True(e.BurnTime <= 0f);
+
+        (t, e) = World(Element.Fire, BurnMode.Ground);
+        Hit(t, e, 100f);
+        Assert.True(e.BurnTime <= 0f);                                       // 직접 맞힘 — 안 탐
+        t.World.Damage.ToEnemy(e.Id, 100f, 0f, 0f, 0, default, 0f, DamageFlags.FromHazard);
+        t.Step();
+        Assert.True(e.BurnTime > 0f);                                        // 장판 틱 — 탐
     }
 
     [Fact]

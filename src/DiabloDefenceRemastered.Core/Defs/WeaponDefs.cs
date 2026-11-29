@@ -28,6 +28,11 @@ public sealed record WeaponDef : IDef
     public int Circle { get; init; } = 1;
     /// <summary>원소(2026-11-18 사용자 결정 "불·전기·얼음 차별성" — <c>Elements</c>): 불 = 탐, 번개 = 피해 폭·감전, 냉기 = 둔화·얼음, 비전 = 없음. 적 저항이 원소별로 깎는다.</summary>
     public Element Element { get; init; }
+    /// <summary>
+    /// 불 원소의 탐(2026-11-30 사용자 "모든 불 마법이 타면 안 될 듯" → 지속형만): <see cref="BurnMode.None"/> = 맞힘 피해만(파이어볼트·파이어볼·플레임 웨이브·하이드라·시체 폭발),
+    /// <see cref="BurnMode.Ground"/> = 장판 틱만(메테오 떨어진 자리 불 — 돌 폭발은 안 태움), <see cref="BurnMode.All"/> = 모든 맞힘(파이어월·인페르노). 기본 None.
+    /// </summary>
+    public BurnMode Burn { get; init; }
     public required string Id { get; init; }
     public string Name { get; init; } = "";
     public IconDef? Icon { get; init; }
@@ -149,6 +154,9 @@ public sealed record EvolutionDef : IDef
 /// </summary>
 /// <summary>주문 원소(2026-11-18, JSON <c>magic</c>·<c>fire</c>·<c>lightning</c>·<c>cold</c>·<c>poison</c> — 독 2026-11-18). 기본 비전.</summary>
 public enum Element : byte { Magic, Fire, Lightning, Cold, Poison }
+
+/// <summary>불 무기가 탐을 거는 맞힘(2026-11-30, JSON <c>burn</c>: <c>none</c>·<c>ground</c>·<c>all</c> — <see cref="WeaponDef.Burn"/>).</summary>
+public enum BurnMode : byte { None, Ground, All }
 
 /// <summary>적 원소 저항(2026-11-18): 받는 피해 × (1 − 값). 음수면 약점(−0.25 = 25% 더). 범위 −1..0.9.</summary>
 public sealed record ResistDef
