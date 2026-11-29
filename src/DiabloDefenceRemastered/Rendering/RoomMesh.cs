@@ -226,6 +226,22 @@ public sealed class RoomMeshRenderer : IDisposable
     /// 0.03 은 틈 가장자리가 들쭉날쭉해 조금 줄임(과장 0.12 로 돌 옆면이 카메라 쪽에 드러나는 것 — 시선 부호 — 을 확인).
     /// </summary>
     public const float ParallaxScale = 0.025f, ParallaxLow = 0.33f, ParallaxHigh = 0.47f;
+
+    /// <summary>
+    /// 재질 광택 0..1(2026-11-29 사용자 "젖은 돌바닥·쇠창살·석관 모서리에 횃불이 반짝 맺힘" — 반사광, LightAdd.fx ⑦). 방 메시 파일의 거칠기는 모두 0.8(내보내기 기본값)이라
+    /// 재질 이름으로 정한다: 쇠 0.85, 젖은 바닥 0.35(얼룩으로 군데군데 줄임 — 0.5 는 바닥 전체가 번들거림), 석관·장식 0.3, 뼈 0.3, 돌 블록 0.2, 벽 0.15, 나무 0.08, 그 밖 0.
+    /// </summary>
+    public static float Shine(string part) => part switch
+    {
+        "iron" => 0.85f,
+        "floor" => 0.35f,
+        "trim" => 0.3f,
+        "bone" => 0.3f,
+        "ledge" => 0.2f,
+        "wall" => 0.15f,
+        "wood" => 0.08f,
+        _ => 0f,
+    };
     private readonly Effect _fx;
 
     private RoomMeshRenderer(Effect fx) => _fx = fx;
@@ -301,6 +317,8 @@ public sealed class RoomMeshRenderer : IDisposable
         foreach (var part in mesh.Parts)
         {
             p["NormalAlpha"]?.SetValue(part.Name == NoNormalPart ? 0f : 1f);
+            p["Shine"]?.SetValue(Shine(part.Name));
+            p["Wet"]?.SetValue(part.Name == "floor" ? 1f : 0f);
             p["MatColor"]?.SetValue(part.Color);
             p["HasDiffuse"]?.SetValue(part.Diffuse is null ? 0f : 1f);
             p["HasNormal"]?.SetValue(part.Normal is null ? 0f : 1f);

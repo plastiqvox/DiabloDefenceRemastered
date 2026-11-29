@@ -305,6 +305,13 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         batch.Begin(SpriteSortMode.Deferred, FogBlend.Multiply, SamplerState.LinearClamp);
         batch.Draw(_light.LightRT, new Rectangle(0, 0, _worldRT!.Width, _worldRT.Height), Color.White);
         batch.End();
+        // 반사광(2026-11-29 — 젖은 바닥·쇠창살·석관 모서리에 맺히는 하이라이트, LightAdd.fx ⑦): 곱한 뒤 더해 바탕색을 넘어 반짝이고 블룸이 번진다
+        if (_light.Specular is { } specular)
+        {
+            batch.Begin(SpriteSortMode.Deferred, BlendState.Additive, SamplerState.LinearClamp);
+            batch.Draw(specular, new Rectangle(0, 0, _worldRT!.Width, _worldRT.Height), Color.White);
+            batch.End();
+        }
         // 그림 모양 빛 발광(2026-11-17): 곱하기만으로는 밝은 바닥이 안 물들어 약하게 한 번 더 가산 — 7층·블룸 앞이라 블룸이 함께 번지게 한다
         if (_light.Stamps is { } stamps)
         {

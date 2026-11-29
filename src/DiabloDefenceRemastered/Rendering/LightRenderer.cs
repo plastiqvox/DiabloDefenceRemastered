@@ -94,7 +94,16 @@ public sealed class LightRenderer : IDisposable
         MemRT = Target(device, new Int2(Width, Height));
         Fog = new FogRenderer(device, prim, Target(device, new Int2(Width, Height)), MemRT);
         _stampRT = Target(device, new Int2(Math.Max(1, lightSize.X / StampDiv), Math.Max(1, lightSize.Y / StampDiv)));
+        _specRT = shader is not null ? Target(device, lightSize) : null;
     }
+
+    private readonly RenderTarget2D? _specRT;
+
+    /// <summary>
+    /// 반사광(2026-11-29 — 셰이더 빛이 빛 지도와 같이 두 번째 출력으로 씀, LightAdd.fx ⑦). 빛 지도는 곱하기라 하이라이트가 바탕색을 넘지 못해
+    /// <c>WorldRenderer</c> 가 빛을 곱한 뒤 더한다. 셰이더 빛이 아니면 null.
+    /// </summary>
+    public Texture2D? Specular { get; private set; }
 
     /// <summary>그림 모양 빛을 찍는 RT 의 축소 배율(빛 지도의 1/n) — 늘려 더할 때 선형 보간이 가장자리를 번지게 한다.</summary>
     public const int StampDiv = 4;
@@ -176,7 +185,16 @@ public sealed class LightRenderer : IDisposable
         {
             // 셰이더 빛: 바닥 자리 감쇠 + 은은한 벽 그림자(ShaderLight)
             for (var i = 0; i < LightCount; i++) _pickedLights[i] = _lights[_picked[i]];
+            if (_specRT is not null)
+            {
+                // 빛 지도 + 반사광을 한 번에(같은 그림자 계산) — 반사광 타깃은 프레임마다 비움
+                _device.SetRenderTarget(_specRT);
+                _device.Clear(Color.Black);
+                _device.SetRenderTargets(LightRT, _specRT);
+            }
             _shader.AddLights(batch, _pickedLights.AsSpan(0, LightCount), LightSize, toLight, f.Camera, w.ViewSize, arena.Iso, _prim.Pixel);
+            if (_specRT is not null) _device.SetRenderTarget(LightRT);
+            Specular = _specRT;
             // 유닛 그림자: 빛 반대쪽 바닥의 빛을 깎는다(벽·유닛 픽셀은 바닥 y 버퍼로 뺌)
             _shader.DrawShadows(f.Shapes, _pickedLights.AsSpan(0, LightCount), LightSize, toLight, f.Camera, w.ViewSize);
             // 주변광 가림(설정 — 3D 방만): 바탕·빛·유닛 그림자에 곱함. 주문 빛 그림·바닥 예고 빛은 이 뒤라 가리지 않는다
@@ -184,6 +202,7 @@ public sealed class LightRenderer : IDisposable
         }
         else
         {
+            Specular = null;
             batch.Begin(SpriteSortMode.Deferred, LightAdd, SamplerState.LinearClamp, null, null, null, toLight);
             for (var i = 0; i < LightCount; i++)
             {

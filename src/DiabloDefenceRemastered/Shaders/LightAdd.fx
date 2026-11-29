@@ -10,6 +10,10 @@
 //  ⑥ 부드러운 그림자(2026-11-29 설정 "조명" — ShadowSoft > 0): 빛을 반지름 ShadowSoft 원반으로 보고 빛 쪽 끝을 옆으로(높이도 위아래로) 벌린 4줄기 × 16번의 평균.
 //     물체에 붙은 그림자는 또렷하고 멀어질수록 번진다. 줄기 자리는 월드 자리 잡음으로 층마다 흔들어 4단 계단 대신 고운 점묘
 // 출력 = 색 × 감쇠 × 그림자 × 법선 배율 — 더하기 혼합(One, One).
+//  ⑦ 반사광(2026-11-29 사용자 "젖은 돌바닥·쇠창살·석관 모서리에 횃불이 반짝 맺힘"): 두 번째 출력(COLOR1 → SpecRT, 빛 지도를 곱한 뒤 더함 — 빛 지도는 1 에서 잘려
+//     하이라이트가 바탕색을 넘지 못함). 광택 = 법선 버퍼 알파(1 − 0.4 × 광택 — 1 = 광택 없음, 다른 법선 쓰기는 늘 1)인 픽셀만, 블린-퐁:
+//     눈 = 등각 카메라 쪽(법선 틀 (0, 0.866, 0.5)), 반쪽 벡터 H = (빛 + 눈) 정규화, 세기 = (N·H)^p × (p + 8) / 32 × 광택 × SpecStrength × SpecLight × 감쇠 × 그림자,
+//     p = 20~140(광택이 클수록 좁고 셈). 처음 p 10~60·정규화 없음은 바닥 전체가 뿌옇게 번들거려 맺히지 않았다.
 //
 // Ao 기법(2026-11-29 설정 "조명" — 주변광 가림, 3D 방 높이 지도만): 빛 지도 전체에 곱하기 혼합으로 한 번. 바닥 픽셀은 둘레 8방향 × 3거리의 물체 높이로
 // 하늘이 가린 만큼(벽 밑·모서리·기둥·석관 밑동) 어둡게, 법선 있는 방 메시 픽셀은 바닥에 가까운 밑동만 어둡게(바닥과 만나는 모서리). 유닛·앞 벽(법선 없음)은 그대로
@@ -65,6 +69,8 @@ sampler2D NormalSampler : register(s3) = sampler_state
 float NormalStrength;   // 0 = 법선 끔
 float NormalHeight;     // 높이 0 인 빛(주인공 빛·점 빛)을 법선 계산에서 볼 높이(월드 px)
 float NormalMax;        // 법선 배율 상한
+float SpecStrength;     // 반사광 세기(0 = 끔)
+float SpecLight;        // 이 빛의 반사광 배율(주인공 등불은 작게 — 화면 가운데가 늘 번들거리지 않게)
 
 texture OccTexture;
 sampler2D OccSampler : register(s2) = sampler_state
@@ -146,8 +152,17 @@ float RayCells(float2 ground, float2 target, float nearSkip, int n)
     return occ;
 }
 
-float4 MainPS(VSOut input) : COLOR0
+struct LightOut
 {
+    float4 Light : COLOR0;
+    float4 Spec : COLOR1;
+};
+
+LightOut MainPS(VSOut input)
+{
+    LightOut o;
+    o.Light = float4(0, 0, 0, 0);
+    o.Spec = float4(0, 0, 0, 0);
     float2 world = RectMin + input.Tex * RectSize;
     float2 screenUv = (world - Camera) / ViewSize;
     float4 g = tex2Dlod(GroundSampler, float4(screenUv, 0, 0));
@@ -163,7 +178,7 @@ float4 MainPS(VSOut input) : COLOR0
     float v = saturate(1.0 - length(float2(dist, rise)) / LightRadius);
     float fall = v * v * (3.0 - 2.0 * v);
     if (fall <= 0.0)
-        return float4(0, 0, 0, 0);
+        return o;
 
     // 바닥 쪽 끝 건너뛰기: 벽·유닛 픽셀(바닥 y 버퍼에 값 있음)은 자기 칸에 가리지 않게 ShadowSkip, 바닥 픽셀은 FloorSkip 만
     // (2026-11-15 "벽그림자도 몬스터 그림자정도 어둡기로" — 바닥도 36px 를 건너뛰어 벽 바로 뒤 바닥이 밝게 남았다)
@@ -189,6 +204,8 @@ float4 MainPS(VSOut input) : COLOR0
     else
         occ = OccHeight > 0.0 ? RayHeight(ground, LightPos, nearSkip, hp, hl, 32) : RayCells(ground, LightPos, nearSkip, 16);
     float shade = 1.0 - ShadowStrength * occ;
+    float lit = shade;   // 그림자만(반사광 — 법선 배율은 빼고)
+    float spec = 0.0;
     if (NormalStrength > 0.0)
     {
         float4 nt = tex2Dlod(NormalSampler, float4(screenUv, 0, 0));
@@ -202,10 +219,19 @@ float4 MainPS(VSOut input) : COLOR0
             l = len > 0.001 ? l / len : float3(0, 0, 1);
             float k = saturate(dot(n, l)) / max(l.z, 0.2);
             shade *= lerp(1.0, min(k, NormalMax), NormalStrength);
+            float shine = saturate((1.0 - nt.a) / 0.4);
+            if (shine > 0.01 && SpecStrength > 0.0 && dot(n, l) > 0.0)
+            {
+                float3 hv = normalize(l + float3(0.0, 0.8660254, 0.5));
+                float power = lerp(20.0, 140.0, shine);
+                spec = pow(saturate(dot(n, hv)), power) * (power + 8.0) / 32.0 * shine * SpecStrength * SpecLight;   // 좁을수록 밝게(정규화) — 넓게 번들거리지 않고 맺힘
+            }
         }
     }
     float keep = tex2Dlod(SpriteSampler, float4(input.Tex, 0, 0)).a;
-    return float4(LightColor * (fall * shade * keep), 0);
+    o.Light = float4(LightColor * (fall * shade * keep), 0);
+    o.Spec = float4(LightColor * (fall * lit * keep * spec), 0);
+    return o;
 }
 
 float AoHeight(float2 p)

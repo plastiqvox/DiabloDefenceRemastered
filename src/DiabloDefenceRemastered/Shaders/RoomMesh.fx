@@ -24,6 +24,8 @@ float HasDiffuse;
 float HasNormal;
 float NormalStrength;
 float NormalAlpha;    // 법선 패스 출력 알파 — 0 이면 "법선 없음"(빛이 법선 배율을 빼고 서 있는 바닥 자리 거리로만 비춤 — 앞 두 변 벽 front, 2026-11-29)
+float Shine;          // 재질 광택 0..1(2026-11-29 반사광 — 법선 알파 = 1 − 0.4 × 광택, LightAdd.fx ⑦)
+float Wet;            // 1 = 젖은 바닥 얼룩(광택을 큰 무늬로 군데군데 줄임)
 float ParallaxScale;  // 바닥 입체감(패럴랙스) 깊이 — 질감 UV 단위(0 = 끔). 2026-11-29
 float2 ParallaxRange; // 색 질감 밝기 → 높이: x 이하 = 가장 깊음(틈), y 이상 = 돌 윗면
 float3 CutPos;        // 주인공 발(월드 px x, y), z = 켜짐(1)
@@ -181,7 +183,22 @@ float4 NormalPS(VSOut i) : COLOR0
         n = normalize(t * ts.x + b * ts.y + n * ts.z);
     }
     float3 f = float3((n.x + n.y) * 0.7071068, (n.x - n.y) * 0.7071068, n.z);
-    return float4(f * 0.5 + 0.5, NormalAlpha);
+    float shine = Shine;
+    if (Wet > 0.5)
+    {
+        // 젖은 얼룩: 하위 칸 몇 개 크기의 부드러운 무늬 — 고인 자리는 번들, 마른 자리는 덜
+        float2 q = i.Iso.xy * 0.45;
+        float2 c = floor(q);
+        float2 t = frac(q);
+        t = t * t * (3.0 - 2.0 * t);
+        float a = frac(sin(dot(c, float2(127.1, 311.7))) * 43758.5453);
+        float b = frac(sin(dot(c + float2(1, 0), float2(127.1, 311.7))) * 43758.5453);
+        float cc = frac(sin(dot(c + float2(0, 1), float2(127.1, 311.7))) * 43758.5453);
+        float d = frac(sin(dot(c + float2(1, 1), float2(127.1, 311.7))) * 43758.5453);
+        float wet = lerp(lerp(a, b, t.x), lerp(cc, d, t.x), t.y);
+        shine *= 0.25 + 0.75 * smoothstep(0.35, 0.75, wet);
+    }
+    return float4(f * 0.5 + 0.5, NormalAlpha * (1.0 - 0.4 * shine));
 }
 
 technique Color

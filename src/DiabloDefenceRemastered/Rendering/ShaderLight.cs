@@ -39,6 +39,12 @@ public sealed class ShaderLight : IDisposable
     public bool SoftShadows { get; set; }
     /// <summary>주변광 가림(설정 <c>AmbientOcclusion</c>) — 3D 방(높이 지도)에서만 <see cref="AmbientOcclusion"/> 이 그린다.</summary>
     public bool Ao { get; set; }
+    /// <summary>
+    /// 반사광 세기(2026-11-29 — 젖은 바닥·쇠창살·석관 모서리 하이라이트, LightAdd.fx ⑦, 법선 버퍼가 있을 때만). 1 은 맺힌 자리가 거의 안 보여 올림.
+    /// </summary>
+    public const float SpecStrength = 2.5f;
+    /// <summary>주인공 등불의 반사광 배율 — 늘 화면 가운데라 세면 바닥이 번들거린다. 횃불·주문 빛이 주인공.</summary>
+    public const float LanternSpecular = 0.3f;
 
     /// <summary>빛 사각형을 위로 더 늘리는 높이(월드 px) — 바닥은 반경 안이지만 그림은 위에 있는 벽(기둥 160)·유닛.</summary>
     public const float LiftMargin = 176f;
@@ -247,11 +253,13 @@ public sealed class ShaderLight : IDisposable
         p["NormalStrength"]?.SetValue(normals ? NormalStrength : 0f);
         p["NormalHeight"]?.SetValue(NormalHeight);
         p["NormalMax"]?.SetValue(NormalMax);
+        p["SpecStrength"]?.SetValue(normals ? SpecStrength : 0f);
         _light.CurrentTechnique = _light.Techniques["Light"];
         batch.Begin(SpriteSortMode.Immediate, Add, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone, _light);
         foreach (var (pos, radius, color, k, height, lantern) in lights)
         {
             p["ShadowStrength"]?.SetValue(lantern ? LanternShadowStrength : ShadowStrength);
+            p["SpecLight"]?.SetValue(lantern ? LanternSpecular : 1f);
             var rect = new RectF(pos.X - radius, pos.Y - radius - LiftMargin, pos.X + radius, pos.Y + radius + 8f);
             p["RectMin"]?.SetValue(new XnaVector2(rect.X0, rect.Y0));
             p["RectSize"]?.SetValue(new XnaVector2(rect.Width, rect.Height));
