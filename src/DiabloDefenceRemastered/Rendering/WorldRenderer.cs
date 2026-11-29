@@ -68,6 +68,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private LightShafts? _shafts;
     /// <summary>림라이트(<c>RimLight.fx</c>, 2026-11-29). 못 읽으면 null.</summary>
     private RimLight? _rim;
+    /// <summary>열 왜곡·충격파(<c>Distortion.fx</c>, 2026-11-29). 못 읽으면 null.</summary>
+    private Distortion? _distortion;
     /// <summary>밝기 감마(<c>Brightness.fx</c>, 2026-11-29 그래픽 설정). 못 읽으면 null.</summary>
     private Effect? _brightness;
     private IReadOnlyList<BloodPool> _bloodPools = [];
@@ -320,6 +322,10 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         var gfx = _app.Save.Settings;   // 그래픽 설정(2026-11-29) — 빛 번짐 끔·약하게·보통, 가장자리 흐림 켬/끔
         if (gfx.Bloom > 0) _bloom?.Apply(batch, _worldRT!, gfx.Bloom == 1 ? 0.5f : 1f);
 
+        // ── 블룸 뒤 열 왜곡·충격파(2026-11-29 — 빛 번짐까지 함께 일렁이게, 틸트 시프트 앞) ───
+        _distortion?.Apply(batch, _worldRT!, toTarget, world.ViewSize, _light.PickedLights, Fx.Effects, f.StageTick, _alphaInterp, ShaderLight.FlatLightHeight,
+                           (f.StageTick + _alphaInterp) * World.Dt, prim.Pixel);
+
         // ── 블룸 뒤 틸트 시프트·비네트(2026-11-15 HD-2D 기법 — 주인공 몸 높이의 띠만 또렷, 디버그 겹침·화면 효과는 그 뒤라 흐리지 않음) ───
         if (gfx.TiltShift) _tilt?.Apply(batch, _worldRT!, (heroDraw.Y - 30f - cam.Y) / world.ViewSize.Y, s);
 
@@ -369,6 +375,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _groundGlow = GroundGlowRenderer.TryLoad(device, _app.Log);
             _shafts = LightShafts.TryLoad(device, _app.Log);
             _rim = RimLight.TryLoad(device, _app.Log);
+            _distortion = Distortion.TryLoad(device, _app.Log);
             try { _brightness = new Effect(device, File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Shaders", "Brightness.mgfxo"))); }
             catch (Exception e) { _app.Log.Info($"BRIGHTNESS shader=off reason=\"{e.GetType().Name}: {e.Message}\""); }   // 없으면 밝기 설정이 효과 없음
         }
@@ -2602,6 +2609,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _groundGlow?.Dispose();
         _shafts?.Dispose();
         _rim?.Dispose();
+        _distortion?.Dispose();
         _brightness?.Dispose();
     }
 
