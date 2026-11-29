@@ -60,8 +60,10 @@ public sealed class FxSystem : IWorldBound
         foreach (ref readonly var c in buffer.Corpses.AsSpan())
         {
             AddCorpse(c);
-            // 죽인 한 방도 큰 타격 — 한 방에 죽은 적은 피해 숫자를 처리할 때 이미 목록에서 빠져 있어 시체 자리에 남긴다
-            if (c.Enemy.Bleeds && !c.Vanish) Marks.AddDeath(c.Pos, now);
+            // 죽인 한 방도 큰 타격 — 한 방에 죽은 적은 피해 숫자를 처리할 때 이미 목록에서 빠져 있어 시체 자리에 남긴다.
+            // 원소 죽음(2026-11-30): 타 죽으면 피 대신 그을음, 얼어 깨지면 자국 없음
+            if (c.Mark == DeathMark.Burnt) Marks.AddScorch(c.Pos, BurntScorchRadius * (c.Scale > 0f ? c.Scale : 1f), now);
+            else if (c.Enemy.Bleeds && !c.Vanish && c.Mark == DeathMark.None) Marks.AddDeath(c.Pos, now);
         }
         foreach (ref readonly var s in buffer.Shakes.AsSpan()) _shakes.Add(s);
         Expire(stageTick);
@@ -79,6 +81,8 @@ public sealed class FxSystem : IWorldBound
 
     /// <summary>그을음·피 자국(2026-11-29 — 그리기는 <c>BloodPoolRenderer.DrawMarks</c>).</summary>
     public FloorMarks Marks { get; } = new();
+    /// <summary>타 죽은 시체 밑 그을음 반경(이펙트 반경 — <see cref="FloorMarks.ScorchRadiusMul"/> 를 곱한다).</summary>
+    public const float BurntScorchRadius = 34f;
 
     public void Clear()
     {

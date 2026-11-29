@@ -290,7 +290,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _fireCast?.Draw(batch, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), _room is not null ? DepthRead : null);
             batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, _room is not null ? DepthRead : null, null, noShadow, toTarget);
         }
-        DrawCorpses(batch, f);
+        DrawCorpses(batch, f, prim);
         DrawPickups(batch, f, prim);
         DrawLampStands(batch, f);   // 방 등불 받침(2026-11-21 — 원작 큰 촛대, 바닥 조명을 받음)
         DrawTorches(batch, f);      // 3D 방 벽 횃불 불꽃(2026-11-24)
@@ -913,7 +913,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
 
     // ── 2층 시체·3층 획득물 ─────────────────────────────────────
 
-    private void DrawCorpses(SpriteBatch batch, WorldFrame f)
+    private void DrawCorpses(SpriteBatch batch, WorldFrame f, Primitives prim)
     {
         var w = f.World;
         for (var i = 0; i < Fx.CorpseCount; i++)
@@ -927,13 +927,102 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 DrawVanish(batch, f, c, fogA);
                 continue;
             }
+            if (c.Mark == DeathMark.Shatter)
+            {
+                DrawShatter(batch, f, c, fogA, prim);
+                continue;
+            }
             var clip = set.Clips.Die;
             if (clip is null) continue;
             var anim = new AnimClock { Clip = ClipKind.Die, Time = (f.StageTick - c.Tick) * World.Dt, Rate = 1f, Loop = false };
             if (!UnitFrame(set, ClipKind.Die, anim, c.Facing, c.Variant, c.Scale, c.Pos, out var h, out var page, out var src, out var dest)) continue;
             var a = fogA * Math.Clamp(c.Alpha <= 0f ? 1f : c.Alpha, 0f, 1f);
-            DrawUnit(batch, h.Pages[page], src, dest, c.Tint == default ? Rgb.White : c.Tint, a);
+            var tint = c.Tint == default ? Rgb.White : c.Tint;
+            if (c.Mark == DeathMark.Burnt)
+            {
+                // 타 죽음(2026-11-30 원소 죽음 연출): 쓰러지며 검게 그을고, 한동안 잔불·연기가 오른다(타는 적과 같은 장치 — 누운 몸이라 낮고 넓게)
+                var age = (f.StageTick - c.Tick + _alphaInterp) * World.Dt;
+                tint = Lerp(tint, CharredTint, MathF.Min(1f, age / CharTime));
+                if (age < BurntSmokeTime && fogA >= 0.5f)
+                    _burnFx?.Source(c.Pos, new Vector2(16f * c.Scale, (age < 0.6f ? 34f : 10f) * c.Scale));
+            }
+            DrawUnit(batch, h.Pages[page], src, dest, tint, a);
             f.Shapes.Add(new ShapeDraw(h.Pages[page], new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, c.Pos, a, false, true, FogShape: true));
+        }
+    }
+
+    /// <summary>타 죽은 시체 색(그을림)·그을는 시간·잔불과 연기가 오르는 시간(초).</summary>
+    private static readonly Rgb CharredTint = new(62, 48, 40);
+    private const float CharTime = 0.6f, BurntSmokeTime = 2.6f;
+
+    /// <summary>얼어 죽은 적이 깨져 흩어지는 시간(초)·조각 수·몸이 번쩍이며 사라지는 시간.</summary>
+    public const float ShatterTime = 0.95f, ShatterFlash = 0.12f;
+    private const int ShardCount = 18;
+    private static readonly Rgb ShardLight = new(200, 232, 255), ShardDeep = new(105, 155, 225), ShatterMist = new(165, 190, 215);
+
+    /// <summary>
+    /// 얼어 죽음(2026-11-30 사용자 "그래픽 좋게 — 원소별 죽음 연출"): 시체 대신 언 몸(선 그림, 하늘색)이 <see cref="ShatterFlash"/> 동안 번쩍이며 사라지고
+    /// 얼음 조각 <see cref="ShardCount"/> 개가 몸 높이 곳곳에서 바깥으로 튀어 떨어져(바닥에서 멈춤) 흐려진다. 조각은 빛 곱한 뒤(7층)라 어둠에서도 반짝, 김 덩이 셋.
+    /// 자리·속도는 죽은 틱·자리 해시 — 프레임마다 같다.
+    /// </summary>
+    private void DrawShatter(SpriteBatch batch, WorldFrame f, in CorpseSpawned c, float fogA, Primitives prim)
+    {
+        var age = (f.StageTick - c.Tick + _alphaInterp) * World.Dt;
+        if (age >= ShatterTime) return;
+        var t = age / ShatterTime;
+        var scale = c.Scale > 0f ? c.Scale : 1f;
+        if (age < ShatterFlash)
+        {
+            var anim = new AnimClock { Clip = ClipKind.Idle, Time = 0f, Rate = 0f, Loop = false };
+            if (UnitFrame(c.Sprites, ClipKind.Idle, anim, c.Facing, c.Variant, c.Scale, c.Pos, out var h, out var page, out var src, out var dest))
+            {
+                var k = 1f - age / ShatterFlash;
+                DrawUnit(batch, h.Pages[page], src, dest, Mul(c.Tint == default ? Rgb.White : c.Tint, FrozenBody), fogA * k);
+                _glows.Add(new GlowDraw(h.Pages[page], src, dest, FrozenTint, 0.95f * fogA * k));
+            }
+        }
+        var key = StableHash.Of((uint)c.Tick, (uint)(int)c.Pos.X, (uint)(int)c.Pos.Y);
+        var ft = Math.Clamp((t - 0.5f) / 0.5f, 0f, 1f);
+        var fade = fogA * (1f - ft * ft * (3f - 2f * ft));
+        var shard = prim.Diamond;   // 마름모 결정 — 길쭉하게(네모 픽셀은 화면에서 모자이크처럼 보였다)
+        var shardSrc = new RectI(0, 0, shard.Width, shard.Height);
+        for (var i = 0; i < ShardCount; i++)
+        {
+            var u = (uint)i;
+            var hx = StableHash.ToSigned(StableHash.Of(key, u, 1u));
+            var hy = StableHash.ToUnit(StableHash.Of(key, u, 2u));
+            var hs = StableHash.ToUnit(StableHash.Of(key, u, 3u));
+            var hv = StableHash.ToUnit(StableHash.Of(key, u, 4u));
+            var start = c.Pos + new Vector2(hx * 10f, -(6f + hy * 36f)) * scale;
+            var vel = new Vector2(hx * 85f + StableHash.ToSigned(StableHash.Of(key, u, 5u)) * 35f, -(30f + hv * 85f)) * scale;
+            var floor = c.Pos.Y + StableHash.ToSigned(StableHash.Of(key, u, 6u)) * 9f * scale;
+            var pos = start + vel * age + new Vector2(0f, 0.5f * 430f * age * age);
+            if (pos.Y > floor)
+            {
+                // 바닥에 닿은 뒤로는 그 자리(닿은 때 x)에 머묾
+                var a2 = 0.5f * 430f;
+                var landT = (-vel.Y + MathF.Sqrt(MathF.Max(0f, vel.Y * vel.Y + 4f * a2 * (floor - start.Y)))) / (2f * a2);
+                pos = new Vector2(start.X + vel.X * landT, floor);
+            }
+            var w = (1.8f + hs * 2.6f) * scale;
+            var hgt = w * (1.4f + 1.2f * StableHash.ToUnit(StableHash.Of(key, u, 7u)));
+            var color = Lerp(ShardLight, ShardDeep, hs);
+            _alpha7.Add(new GlowDraw(shard, shardSrc, new RectF(pos.X - w * 0.5f, pos.Y - hgt * 0.5f, pos.X + w * 0.5f, pos.Y + hgt * 0.5f), color, 0.95f * fade));
+            if (_lightTex is { } glint && i % 2 == 0)
+            {
+                var r = w * 1.8f;
+                _additive.Add(new GlowDraw(glint, new RectI(0, 0, glint.Width, glint.Height), new RectF(pos.X - r, pos.Y - r, pos.X + r, pos.Y + r), ShardLight, 0.55f * fade * (1f - t)));
+            }
+        }
+        if (_lightTex is not { } puff) return;
+        for (var i = 0; i < 3; i++)
+        {
+            var hx = StableHash.ToSigned(StableHash.Of(key, (uint)i, 11u));
+            var hy = StableHash.ToUnit(StableHash.Of(key, (uint)i, 12u));
+            var pos = c.Pos + new Vector2(hx * 12f * scale, -(8f + hy * 24f) * scale - age * 18f);
+            var s = 22f * scale * (0.6f + 0.8f * t + 0.3f * hy);
+            var pa = fogA * 0.3f * MathF.Sin(MathF.PI * MathF.Min(1f, t * 1.1f));
+            _alpha7.Add(new GlowDraw(puff, new RectI(0, 0, puff.Width, puff.Height), new RectF(pos.X - s, pos.Y - s * 0.75f, pos.X + s, pos.Y + s * 0.75f), ShatterMist, pa));
         }
     }
 
