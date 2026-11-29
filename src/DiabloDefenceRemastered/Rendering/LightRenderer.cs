@@ -160,7 +160,16 @@ public sealed class LightRenderer : IDisposable
                 HeroLantern.Flicker(f.StageTick), HeroLantern.Height, lantern: true);
         }
         foreach (var p in lighting.Lights)
-            Put(ref n, LightKind.Point, p.Pos, p.Radius, p.Color, LightMath.Intensity(w.Seed, p.Id, f.StageTick, p.Flicker, p.PulsePeriod, p.PulseAmount));
+        {
+            // 일렁이는 맵 불빛(flicker > 0 — 2D 맵 화로·횃불)은 자리도 조금 흔들어 그림자가 같이 떨린다(2026-11-29 사용자 "2D 맵 불빛에도" — LightShake)
+            var pos = p.Pos;
+            if (p.Flicker > 0f)
+            {
+                var (r0, r1, r2, r3) = LightShake.Seeds(p.Id, p.Pos);
+                pos += LightShake.Offset(f.StageTick * World.Dt, r0, r1, r2, r3).Floor;
+            }
+            Put(ref n, LightKind.Point, pos, p.Radius, p.Color, LightMath.Intensity(w.Seed, p.Id, f.StageTick, p.Flicker, p.PulsePeriod, p.PulseAmount));
+        }
         foreach (var s in f.ShortLights) Put(ref n, LightKind.Short, s.Pos, s.Radius, s.Color, s.Intensity, s.Height);
         LightCount = LightMath.Pick(_candidates.AsSpan(0, n), f.HeroDraw, _picked, _scratch);
         if (_shader is not null && arena is not null)

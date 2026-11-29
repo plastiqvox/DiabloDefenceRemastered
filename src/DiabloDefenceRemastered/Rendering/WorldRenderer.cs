@@ -1490,7 +1490,10 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 {
                     var fade = MathF.Min(1f, lamp.Burn / LampFadeSeconds);
                     var flicker = 0.9f + 0.1f * MathF.Sin(f.StageTick * 0.21f + lamp.Pos.X * 0.01f);
-                    f.ShortLights.Add(new PointLight(lamp.Pos - new Vector2(0f, LampFlameHeight), lampRules.Radius, Lerp(LampLight, LampColor(f.World, lamp), 0.6f), fade * flicker));
+                    // 그림자 흔들림(2026-11-29 사용자 "방 등불에도" — LightShake): 등불 자리에서 뽑은 박자
+                    var (r0, r1, r2, r3) = LightShake.Seeds(null, lamp.Pos);
+                    var (shake, _) = LightShake.Offset((f.StageTick + _alphaInterp) * World.Dt, r0, r1, r2, r3);
+                    f.ShortLights.Add(new PointLight(lamp.Pos - new Vector2(0f, LampFlameHeight) + shake, lampRules.Radius, Lerp(LampLight, LampColor(f.World, lamp), 0.6f), fade * flicker));
                 }
         foreach (var fx in Fx.Effects)
         {
@@ -1752,7 +1755,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             dest = new RectF(foot.X + (dest.X0 - foot.X) * TorchWidth, dest.Y0, foot.X + (dest.X1 - foot.X) * TorchWidth, dest.Y1);   // 불벽 그림은 가로로 넓다 — 폭만 좁혀 횃불대에 맞춤
             DrawUnit(batch, fh.Pages[page], src, dest, Rgb.White, 1f, h16 + 16f * (t.X + t.Y + 0.8165f * t.Z + TorchDepthBias));
             var flicker = 0.8f + 0.12f * MathF.Sin(time * (7.5f + 3f * r3) + r0 * 6.28f) + 0.08f * MathF.Sin(time * (19f + 9f * r1) + r2 * 6.28f);
-            f.ShortLights.Add(new PointLight(floor, TorchLightRadius * (0.95f + 0.05f * flicker), TorchLight, flicker, lift));
+            // 그림자 흔들림(2026-11-29 사용자 "횃불이 일렁일 때 빛 위치를 1~2px 흔들어 그림자도 같이 떨리게" — LightShake): 횃불마다 박자가 달라 같이 움직이지 않는다
+            var (shake, shakeLift) = LightShake.Offset(time, r0, r1, r2, r3);
+            f.ShortLights.Add(new PointLight(floor + shake, TorchLightRadius * (0.95f + 0.05f * flicker), TorchLight, flicker, lift + shakeLift));
         }
     }
 
