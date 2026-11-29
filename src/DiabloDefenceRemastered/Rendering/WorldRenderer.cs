@@ -70,6 +70,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private RimLight? _rim;
     /// <summary>열 왜곡·충격파(<c>Distortion.fx</c>, 2026-11-29). 못 읽으면 null.</summary>
     private Distortion? _distortion;
+    /// <summary>냉기 김(2026-11-29 — 빙결 탄 꼬리·노바·냉기 장판).</summary>
+    private FrostMist? _mist;
     /// <summary>밝기 감마(<c>Brightness.fx</c>, 2026-11-29 그래픽 설정). 못 읽으면 null.</summary>
     private Effect? _brightness;
     private IReadOnlyList<BloodPool> _bloodPools = [];
@@ -301,6 +303,13 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _shafts.DrawShafts(batch, _worldRT!, lights, cam, world.ViewSize, _arena.Iso, heightMap, _room.HeightCells, groundRt, prim.Pixel, shaftTime, ShaderLight.FlatLightHeight);
             _shafts.DrawMotes(batch, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), lights, cam, world.ViewSize, groundRt, shaftTime, ShaderLight.FlatLightHeight);
         }
+        // 냉기 김(2026-11-29 사용자 "빙결 마법 궤적 주변에 김이 나도록") — 빛 곱한 뒤 회청색 반투명: 어둠 속에서도 보이되 블룸 문턱 아래라 빛나지 않음.
+        // 곱하기 앞에 그렸더니 빙결 탄 빛 반경 밖(꼬리 대부분)이 어두워 보이지 않았다
+        if (_mist is not null)
+        {
+            _mist.Update(f.World, Fx.Effects, f.StageTick);
+            _mist.Draw(batch, toTarget, (f.StageTick + _alphaInterp) * World.Dt);
+        }
         // 림라이트(2026-11-29 — 주인공·적의 빛 쪽 가장자리, 빛 지도 곱한 뒤라 어둠에 묻히지 않고 블룸과 함께 번짐)
         if (_rim is not null && _shaderLight?.GroundRT is { } rimGround)
             _rim.Draw(batch, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), _light.PickedLights, cam, world.ViewSize, rimGround, ShaderLight.FlatLightHeight);
@@ -377,6 +386,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _shafts = LightShafts.TryLoad(device, _app.Log);
             _rim = RimLight.TryLoad(device, _app.Log);
             _distortion = Distortion.TryLoad(device, _app.Log);
+            _mist = new FrostMist(device);
             try { _brightness = new Effect(device, File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Shaders", "Brightness.mgfxo"))); }
             catch (Exception e) { _app.Log.Info($"BRIGHTNESS shader=off reason=\"{e.GetType().Name}: {e.Message}\""); }   // 없으면 밝기 설정이 효과 없음
         }
@@ -1504,6 +1514,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             if (p.Removed || p.Def.Light is not { } pl) continue;
             f.ShortLights.Add(new PointLight(Vector2.Lerp(p.PrevPos, p.Pos, _alphaInterp), pl.Radius * (p.Scale > 0f ? p.Scale : 1f), pl.Color, pl.Intensity, pl.Height));
             AddHeat(f);
+            // 빙결 탄은 그림 모양 빛을 찍지 않는다(2026-11-29 사용자 "빙결 마법은 잔상에 광원보다 김이 나도록" — 파편마다 키운 그림이 빛 지도·발광·블룸으로 하얀 점 무리를 남겼다). 점 빛·김(FrostMist)은 그대로
+            if (pl.Fx == LightFx.Frost) continue;
             // 그림 모양 빛은 주문 탄만 — 소환수(골렘, 서서 때리는 그림이 있는 쫓는 투사체)는 몸 그림이 1.8배로 번져 둘레에 잔상처럼 남았다(2026-11-28 사용자 "골렘 주변에 잔상"). 점 빛은 그대로
             if (p.Def.AttackSprite is null && ProjectileSprite(p) is { } draw) Stamp(f, draw, pl.Color, pl.Intensity * ProjectileStampGain);
             // 떨어지는 돌(메테오)도 빛 — 내려올수록 바닥이 밝아짐. 그림 모양 빛은 찍지 않는다(2026-11-29 사용자 "메테오가 잔상지는 것처럼": 공중의 돌을 키워 찍어 흐린 큰 돌이 따라다녔다)
@@ -2646,6 +2658,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _shafts?.Dispose();
         _rim?.Dispose();
         _distortion?.Dispose();
+        _mist?.Dispose();
         _brightness?.Dispose();
     }
 

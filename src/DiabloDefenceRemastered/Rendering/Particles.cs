@@ -188,7 +188,8 @@ public sealed class Particles
                 Add(new Particle(at + Jitter(r * 0.6f), -vel * 0.08f + Jitter(18f), Up, born, 0.3f + 0.2f * Unit(), Math.Clamp(r * 0.5f, 2.5f, 5f), color));
                 break;
             case LightFx.Frost when t % 2 == 0:
-                Add(new Particle(at + Jitter(r * 0.8f), -vel * 0.05f + Jitter(25f), new Vector2(0f, 40f), born, 0.45f + 0.2f * Unit(), 1.5f + Unit(), Pale(color)));
+                // 2026-11-29 사용자 "빙결은 잔상에 광원보다 김이 나도록": 흰 심·센 빛 없이 옅은 얼음 가루 — 꼬리의 주인공은 김(FrostMist)
+                Add(new Particle(at + Jitter(r * 0.8f), -vel * 0.05f + Jitter(25f), new Vector2(0f, 40f), born, 0.45f + 0.2f * Unit(), 1.2f + 0.8f * Unit(), Pale(color), 0.55f, Core: false));
                 break;
             case LightFx.Arcane when t % 2 == 0:
             {
@@ -246,7 +247,7 @@ public sealed class Particles
                 for (var i = 0; i < n; i++)
                 {
                     var v = Dir(Unit() * MathF.Tau) * (60f + radius * 1.5f) * (0.5f + 0.5f * Unit());
-                    Add(new Particle(e.Pos, v, new Vector2(0f, 60f) - v * 1.4f, born, 0.35f + 0.15f * Unit(), 2f + Unit(), Pale(c)));
+                    Add(new Particle(e.Pos, v, new Vector2(0f, 60f) - v * 1.4f, born, 0.35f + 0.15f * Unit(), 2f + Unit(), Pale(c), 0.7f, Core: false));   // 흰 심 없이(김이 주 — 2026-11-29)
                 }
                 break;
             }

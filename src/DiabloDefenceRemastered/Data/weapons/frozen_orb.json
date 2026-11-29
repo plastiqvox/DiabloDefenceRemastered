@@ -22,6 +22,6 @@
     { "id": "pj_frozen_bolt", "sprite": "d2_icebolt", "scale": 0.6, "tint": [100, 170, 255], "blend": "additive",
       "radius": 6, "speed": 300, "turn_rate": 0, "range": 220, "blocked_by_obstacles": true, "pierce": 1,
       "hit_effect": "fx_ice_hit",
-      "light": { "fx": "none", "color": [120, 170, 255], "radius": 45, "intensity": 0.35, "height": 30 } }
+      "light": { "fx": "frost", "color": [120, 170, 255], "radius": 45, "intensity": 0.35, "height": 30 } }
   ]
 }
