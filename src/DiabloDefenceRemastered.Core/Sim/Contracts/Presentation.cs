@@ -20,8 +20,8 @@ public readonly record struct CorpseSpawned(int Tick, EnemyDef Enemy, SpriteSetD
                                             float Scale, float Alpha, Rgb GlowColor, float GlowAlpha, DeathStyle Death, bool Vanish = false, DeathMark Mark = DeathMark.None);
 
 /// <summary>
-/// 죽을 때 몸 상태(2026-11-30 원소 죽음 연출 — 그리기 전용, 판에 영향 없음): 얼어 있었으면 깨져 흩어짐(시체 없음), 타고 있었으면 그을린 시체에 잔불·연기.
-/// 둘 다면 얼음이 먼저(언 몸은 불이 붙어 있어도 깨진다).
+/// 죽을 때 몸 상태(2026-11-30 원소 죽음 연출 — <see cref="Enemy.DeathMark"/>): 얼어 있었으면 깨져 흩어짐(시체 없음), 타고 있었으면 그을린 시체에 잔불·연기.
+/// 둘 다면 얼음이 먼저(언 몸은 불이 붙어 있어도 깨진다). 둘 다 시체 폭발·포이즌 익스플로전에 쓸 시체를 남기지 않는다.
 /// </summary>
 public enum DeathMark : byte { None, Burnt, Shatter }
 

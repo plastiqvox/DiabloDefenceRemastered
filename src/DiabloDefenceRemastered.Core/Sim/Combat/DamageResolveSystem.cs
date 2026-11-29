@@ -64,10 +64,14 @@ public sealed class DamageResolveSystem : ISimSystem
                 e.Dead = true;
                 e.KillCause = KillCause.Damage;
                 e.KilledBy = r.Attacker;
-                // 시체(2026-11-18 네크로맨서 시체 폭발): 죽은 자리·최대 체력
-                var corpses = world.Combat.Corpses;
-                if (corpses.Count >= Progression.CombatState.CorpseCap) corpses.RemoveAt(0);
-                corpses.Add((e.Pos, e.MaxHp));
+                // 시체(2026-11-18 네크로맨서 시체 폭발): 죽은 자리·최대 체력. 얼어 깨지거나 타 죽은 몸은 남지 않는다
+                // (2026-11-30 사용자 "얼음 깨짐과 탄 시체는 시체 폭발·포이즌 익스플로전이 안 되게" — 그림에 시체가 없거나 숯인데 터지면 어색)
+                if (e.DeathMark == Contracts.DeathMark.None)
+                {
+                    var corpses = world.Combat.Corpses;
+                    if (corpses.Count >= Progression.CombatState.CorpseCap) corpses.RemoveAt(0);
+                    corpses.Add((e.Pos, e.MaxHp));
+                }
                 if (r.From == Faction.Hero) Weapons.Procs.OnKill(world);   // 마나 흡수
             }
         }

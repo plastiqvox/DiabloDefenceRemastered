@@ -1,5 +1,6 @@
 using DiabloDefenceRemastered.Tests.Sim;
 using DiabloDefenceRemastered.Core.Sim.Enemies;
+using DiabloDefenceRemastered.Tests.Combat;
 
 namespace DiabloDefenceRemastered.Tests.Enemies;
 
@@ -38,6 +39,23 @@ public class DeathMarkTests
         var corpse = Assert.Single(w.Presentation.Corpses.AsSpan().ToArray());
         Assert.True(corpse.Vanish);
         Assert.Equal(DeathMark.None, corpse.Mark);
+    }
+
+    /// <summary>얼어 깨지거나 타 죽은 몸은 시체 폭발·포이즌 익스플로전에 쓸 시체를 남기지 않는다(2026-11-30 사용자 결정).</summary>
+    [Theory]
+    [InlineData(0f, 0f, true)]
+    [InlineData(2f, 0f, false)]
+    [InlineData(0f, 1f, false)]
+    public void Kill_LeavesExplodableCorpse_OnlyWhenUnmarked(float burn, float frozen, bool corpse)
+    {
+        var t = CombatKit.World();
+        CombatKit.ClearWeapons(t.World);
+        var e = t.AddEnemy(t.World.Hero.Pos + new Vector2(120f, 0f));
+        e.BurnTime = burn;
+        e.FrozenTime = frozen;
+        t.World.Damage.ToEnemy(e.Id, 99999f, 0f, 0f, -1);
+        t.Step();
+        Assert.Equal(corpse ? 1 : 0, t.World.Combat.Corpses.Count);
     }
 
     private static (World W, Enemy E, TestWorld T) Spawn()

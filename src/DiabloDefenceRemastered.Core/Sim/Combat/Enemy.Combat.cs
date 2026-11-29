@@ -24,6 +24,12 @@ public sealed partial class Enemy
     /// <summary>탐: 남은 시간(초)·초당 피해(무기 원값 기준 — 탐 틱 요청의 Amount)·다음 틱까지(초)·건 무기 칸.</summary>
     public float BurnTime, BurnDps, BurnTickIn, BurnPct;
     public sbyte BurnSlot = -1;
+
+    /// <summary>
+    /// 지금 죽으면 남는 몸 상태(2026-11-30 원소 죽음): 얼어 있으면 깨짐, 타고 있으면 그을림(둘 다면 얼음 먼저). 시체 그림(<c>DeathHooksSystem</c>)과
+    /// 시체 폭발이 쓰는 시체 목록(<c>DamageResolveSystem</c> — 깨지거나 탄 몸은 남기지 않음)이 같은 판단을 쓴다.
+    /// </summary>
+    public Contracts.DeathMark DeathMark => FrozenTime > 0f ? Contracts.DeathMark.Shatter : BurnTime > 0f ? Contracts.DeathMark.Burnt : Contracts.DeathMark.None;
     /// <summary>독(2026-11-18 네크로맨서): 탐과 같은 칸 구성.</summary>
     public float PoisonTime, PoisonDps, PoisonTickIn, PoisonPct;
     public sbyte PoisonSlot = -1;
