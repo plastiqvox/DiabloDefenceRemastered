@@ -23,9 +23,11 @@
     { "id": "fx_electrocute", "procedural": "strike", "tint": [190, 140, 255],
       "light": { "fx": "none", "color": [190, 150, 255], "radius_mul": 4.0, "duration": 0.35 }, "shake": { "px": 2, "duration": 0.12 } },
     // 기획 13.7: 산 웅덩이 acidpud1 1~9(생김, 한 번) → acidpud2 1~4(유지 반복), 반경에 맞춤 — 로트피스트 독 웅덩이. fit_radius 는 첫 값(그림 반폭 어림) — 미리보기로 맞춘다
-    // 새 주문(2026-11-15): 파이어 월 장판 하나 = 불길 하나(솟음 firewal1 → 타오름 firewal2 반복, 가산 + 불빛), 가디언 = 나타남 guard1 → 서서 쏨 guard2 반복
-    { "id": "fx_fire_wall", "sprite": "firewal2", "frames": [1, 13], "loop": true, "frame_time": 0.06,
-      "intro": { "sprite": "firewal1", "frames": [1, 13] }, "scale": 0.8, "blend": "additive", "light": { "fx": "embers", "color": [255, 140, 60], "radius_mul": 3.0 } },
+    // 새 주문(2026-11-15): 파이어 월 장판 하나 = 불길 하나(가산 + 불빛), 가디언 = 나타남 guard1 → 서서 쏨 guard2 반복
+    // 2026-11-29 사용자 "파이어월 디아2로 바꾸자": 디아1 firewal1(솟음)·firewal2(타오름) → 디아2 Firewall 그림 groundFireBig(1~12 솟음, 13~37 반복 — 원본 SubStart·SubStop).
+    // 폭 66 이라 0.8배(53px)면 장판 간격(반경 24~32 의 두 배)에 불길이 겹쳐 한 줄로 이어진다. 디아1 그림은 횃불·플레임 웨이브·시전 불기둥이 계속 쓴다
+    { "id": "fx_fire_wall", "sprite": "d2_groundfirebig", "frames": [13, 37], "loop": true, "frame_time": 0.05,
+      "intro": { "sprite": "d2_groundfirebig", "frames": [1, 12] }, "scale": 0.8, "blend": "additive", "light": { "fx": "embers", "color": [255, 140, 60], "radius_mul": 3.0 } },
     { "id": "fx_guardian", "sprite": "guard2", "frames": [1, 14], "loop": true, "frame_time": 0.07,
       "intro": { "sprite": "guard1", "frames": [1, 15] }, "scale": 0.9, "blend": "alpha", "light": { "color": [255, 160, 80], "radius_mul": 20.0 } },
     // 디아1 주문 1묶음(2026-11-17): 라이트닝 월 장판 하나 = 번개 기둥(lghning 반복, 가산 + 푸른 빛), 블러드 스타 터짐 flareexp, 스톤 커스 = 큰 폭발 bigexp 를 잿빛으로(원작은 투사체 그림 없이 적이 굳음)

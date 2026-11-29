@@ -39,6 +39,8 @@
     { "id": "d2_meteortarget",    "source": "atlas", "file": "d2/missiles/meteortarget.png",    "frame": [112, 74],  "directions": 1,  "frames": 17, "origin": [56, 43] },
     { "id": "d2_exparrowexplode", "source": "atlas", "file": "d2/missiles/exparrowexplode.png", "frame": [208, 174], "directions": 1,  "frames": 16, "origin": [108, 123] },
     { "id": "d2_groundfire",      "source": "atlas", "file": "d2/missiles/groundfire.png",      "frame": [66, 136],  "directions": 1,  "frames": 37, "origin": [33, 125] },
+    // 파이어 월(2026-11-29 사용자 "파이어월 디아2로 바꾸자"): 원본 Firewall 의 groundFireBig — 1~12 솟음, 13~37 반복(missiles.txt SubStart 12·SubStop 36)
+    { "id": "d2_groundfirebig",   "source": "atlas", "file": "d2/missiles/groundfirebig.png",   "frame": [66, 167],  "directions": 1,  "frames": 37, "origin": [33, 156] },
     { "id": "d2_blessedhammer",   "source": "atlas", "file": "d2/missiles/blessedhammer.png",   "frame": [36, 38],   "directions": 16, "frames": 6,  "origin": [18, 19] },
     // 네크로맨서 뼈 주문(2026-11-18)
     { "id": "d2_teeth",             "source": "atlas", "file": "d2/missiles/teeth.png",             "frame": [112, 76],  "directions": 32, "frames": 30, "origin": [56, 38] },

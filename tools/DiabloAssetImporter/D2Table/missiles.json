@@ -12,6 +12,8 @@
     { "out": "d2/missiles/meteortarget",    "dcc": "data\\global\\missiles\\MeteorTargetIndicator.dcc" },
     { "out": "d2/missiles/exparrowexplode", "dcc": "data\\global\\missiles\\ExpArrowExplode.dcc" },
     { "out": "d2/missiles/groundfire",      "dcc": "data\\global\\missiles\\groundFireMedium.dcc" },
+    // 파이어 월(2026-11-29 사용자 "파이어월 디아2로 바꾸자" — 원본 missiles.txt 의 Firewall·FirewallMaker CelFile)
+    { "out": "d2/missiles/groundfirebig",   "dcc": "data\\global\\missiles\\groundFireBig.dcc" },
     { "out": "d2/missiles/blessedhammer",   "dcc": "data\\global\\missiles\\blessedhammer.dcc" },
     // 네크로맨서 뼈 주문(2026-11-18): 티스 teethMissile(32방향)·터짐 teethexplode(본 스피어도 같은 터짐), 본 스피어 BoneSpear(16), 본 스피릿 BoneSpirit(8)·터짐
     { "out": "d2/missiles/teeth",             "dcc": "data\\global\\missiles\\teethMissile.dcc" },
