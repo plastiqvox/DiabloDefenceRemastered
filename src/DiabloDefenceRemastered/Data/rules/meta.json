@@ -7,7 +7,7 @@
 {
   "rules": {
     "meta": {
-      "currency": { "name": "영혼의 파편", "icon": { "sprite": "IncMana", "tint": [200, 160, 255] } },
+      "currency": { "name": "영혼의 파편", "icon": { "sprite": "dark_shard" } },   // 2026-11-29 그림 = 직접 만든 보랏빛 영혼 결정(sprites/items_own.json)
       "npcs": [
         { "id": "pepin", "name": "페핀", "role": "치유사 — 생존", "greeting": "살아 돌아왔군. 몸부터 챙기게.", "icon": { "sprite": "IncHealth" } },
         { "id": "adria", "name": "아드리아", "role": "마녀 — 마력", "greeting": "파편에서 힘이 느껴지는군.", "icon": { "sprite": "IncMana" } },

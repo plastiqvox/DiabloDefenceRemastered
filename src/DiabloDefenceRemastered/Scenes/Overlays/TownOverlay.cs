@@ -132,7 +132,13 @@ public sealed class TownOverlay(GameFlow flow) : IScene
         Ui.Backdrop(c, new RectF(TabLeft - 16f, Top - 30f, Right + 16f, Theme.Height - 8f));
         c.Text("트리스트럼", new Vector2(TabLeft, Top - 26f), Theme.TitleText, Theme.Gold);   // 왼쪽 맞춤(2026-11-28 UI 리뷰 — 제목만 가운데라 정렬이 섞였다)
         var currency = meta?.Currency;
-        Ui.Right(c, $"{currency?.Name ?? "재화"} {shards.ToString(CultureInfo.InvariantCulture)}", Right, Top + 16f, Theme.MenuText, new Rgb(200, 160, 255));
+        var amount = $"{currency?.Name ?? "재화"} {shards.ToString(CultureInfo.InvariantCulture)}";
+        Ui.Right(c, amount, Right, Top + 16f, Theme.MenuText, new Rgb(200, 160, 255));
+        // 재화 그림(2026-11-29 — 영혼의 파편 그림 rules.meta.currency.icon): 글자 왼쪽, 글자 높이보다 조금 크게
+        var amountSize = c.MeasureText(amount, Theme.MenuText);
+        var iconSide = amountSize.Y + 8f;
+        var iconX1 = Right - amountSize.X - 4f;
+        Ui.Icon(c, defs, currency?.Icon, new RectF(iconX1 - iconSide, Top + 16f + amountSize.Y * 0.5f - iconSide * 0.5f, iconX1, Top + 16f + amountSize.Y * 0.5f + iconSide * 0.5f));
 
         // 왼쪽 NPC 탭
         if (meta is not null)

@@ -24,6 +24,8 @@ public readonly record struct CheatResult(string Message, int? WarpTo = null);
 /// <c>weapon</c> — 가진 무기 목록, <c>weapon 대상 [N|+N|-N|max]</c> — 대상(<c>q</c>~<c>r</c>·<c>1</c>~<c>4</c>·무기 id·<c>all</c>)의 레벨(값이 없으면 +1, <c>weapon max</c> = 모두 만렙).
 /// <c>spawn 적id [수] [elite|unique]</c> — 주인공 둘레에 적 소환(상한 검사 없음), <c>kill</c> — 살아 있는 적 모두 무너뜨림(방 단계는 그대로),
 /// <c>heal</c> — 체력·마나 가득, <c>gold [N]</c> — 금화, <c>lvup [N]</c> — 레벨 N 번 오름(레벨업 창은 콘솔을 닫으면)</item>
+/// <item>2026-11-29 사용자 "소울 샤드·포션도 소환하는 콘솔 키": <c>drop 획득물id [수]</c> — 주인공 둘레 고리에 획득물을 놓는다(물약·금화·보석·보상 물체).
+/// 보상 물체(<c>obj_*</c>)는 보상 없이 놓여 보기용이다(주워도 효과 없음).</item>
 /// </list>
 /// </summary>
 public static class CheatCommands
@@ -38,7 +40,7 @@ public static class CheatCommands
         switch (parts[0])
         {
             case "help":
-                return new CheatResult("clear · next · room N · boss · rooms · god · sight [N|+N|-N|reset] · weapon [대상 N|+N|max] · spawn 적 [수] [elite|unique] · kill · heal · gold N · lvup N · shards N");
+                return new CheatResult("clear · next · room N · boss · rooms · god · sight [N|+N|-N|reset] · weapon [대상 N|+N|max] · spawn 적 [수] [elite|unique] · drop 획득물 [수] · kill · heal · gold N · lvup N · shards N");
             case "sight":
                 return Sight(session, parts.Length > 1 ? parts[1] : null);
             case "clear":
@@ -61,6 +63,8 @@ public static class CheatCommands
                 return Weapon(world, parts.Length > 1 ? parts[1] : null, parts.Length > 2 ? parts[2] : null);
             case "spawn":
                 return Spawn(world, parts[1..]);
+            case "drop":
+                return Drop(world, parts[1..]);
             case "kill":
             {
                 var alive = 0;
@@ -92,9 +96,9 @@ public static class CheatCommands
     }
 
     /// <summary>명령 이름(Tab 자동 완성 — 2026-11-28). <c>shards</c> 는 콘솔 창이 직접 처리하지만 완성 목록에는 넣는다.</summary>
-    public static readonly string[] Names = ["boss", "clear", "gold", "god", "heal", "help", "kill", "lvup", "next", "room", "rooms", "shards", "sight", "spawn", "weapon"];
+    public static readonly string[] Names = ["boss", "clear", "drop", "gold", "god", "heal", "help", "kill", "lvup", "next", "room", "rooms", "shards", "sight", "spawn", "weapon"];
     /// <summary>뒤에 값을 받는 명령(완성하면 띄어쓰기까지 붙임).</summary>
-    private static readonly string[] TakesArg = ["gold", "lvup", "room", "shards", "sight", "spawn", "weapon"];
+    private static readonly string[] TakesArg = ["drop", "gold", "lvup", "room", "shards", "sight", "spawn", "weapon"];
 
     /// <summary>명령별 둘째 낱말 후보 — <c>weapon</c> 은 가진 무기 id, <c>spawn</c> 은 적 id(세션이 있을 때).</summary>
     private static string[] Args(string cmd, RunSession? session) => cmd switch
@@ -103,6 +107,7 @@ public static class CheatCommands
         "weapon" => session is null ? ["all", "max"]
             : ["all", "max", .. OwnedWeapons(session.World.Hero).Select(i => session.World.Hero.Weapons[i].Def!.Id).Order(StringComparer.Ordinal)],
         "spawn" => session is null ? [] : [.. session.World.Defs.Enemies.All.Select(e => e.Id).Order(StringComparer.Ordinal)],
+        "drop" => session is null ? [] : [.. session.World.Defs.Pickups.All.Select(p => p.Id).Order(StringComparer.Ordinal)],
         _ => [],
     };
 
@@ -237,6 +242,46 @@ public static class CheatCommands
     private const float SpawnRadius = 150f;
 
     /// <summary>spawn: 주인공 둘레 고른 간격(출처 <see cref="SpawnSource.Stress"/> — 상한 검사 없음). id 는 정확히, 아니면 앞부분이 하나만 맞을 때.</summary>
+    /// <summary>
+    /// <c>drop 획득물id [수]</c>(2026-11-29): 주인공 둘레 <see cref="DropRadius"/> 고리에 고르게 놓는다(걸을 수 없는 자리는 안쪽으로 당김). id 는 앞부분만 맞아도 하나면 됨.
+    /// </summary>
+    private static CheatResult Drop(World world, string[] args)
+    {
+        const string usage = "drop 획득물id [수] — Tab 으로 id 완성";
+        if (args.Length == 0) return new CheatResult(usage);
+        var pickups = world.Defs.Pickups;
+        if (!pickups.TryGet(args[0], out var def))
+        {
+            var match = pickups.All.Where(p => p.Id.StartsWith(args[0], StringComparison.Ordinal)).Select(p => p.Id).ToArray();
+            if (match.Length != 1)
+                return new CheatResult(match.Length == 0 ? $"모르는 획득물 '{args[0]}' — {usage}" : $"여럿: {string.Join("  ", match.Take(10))}{(match.Length > 10 ? " …" : "")}");
+            def = pickups.Get(match[0]);
+        }
+        var count = 1;
+        if (args.Length > 1 && !int.TryParse(args[1], NumberStyles.None, CultureInfo.InvariantCulture, out count)) return new CheatResult(usage);
+        count = Math.Clamp(count, 1, SpawnMax);
+        var hero = world.Hero.Pos;
+        var start = world.Rng.Spawn.Angle();
+        var placed = 0;
+        for (var k = 0; k < count; k++)
+        {
+            var dir = MathX.FromAngle(start + MathF.Tau * k / count);
+            for (var rr = DropRadius; rr >= 24f; rr -= 12f)
+            {
+                var p = hero + dir * rr;
+                if (!world.Nav.IsInsideMap(p) || world.Nav.Clearance(p) < 6f) continue;
+                world.Spawner.SpawnPickup(new PickupSpawn(def, p));
+                placed++;
+                break;
+            }
+        }
+        var note = def.Kind == PickupKind.Reward ? " — 보상 없는 보기용" : "";
+        return new CheatResult(placed == count ? $"{def.Id} {placed} 개{note}" : $"{def.Id} {placed}/{count} 개(자리가 모자람){note}");
+    }
+
+    /// <summary>drop 이 놓는 고리 반경(px — 주인공 몸에 바로 닿지 않게).</summary>
+    public const float DropRadius = 70f;
+
     private static CheatResult Spawn(World world, string[] args)
     {
         const string usage = "spawn 적id [수] [elite|unique] — Tab 으로 id 완성";

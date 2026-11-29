@@ -27,7 +27,7 @@
     { "id": "reward_peddler", "name": "무덤뒤짐이 모르그", "desc": "상점 — 장비·물약 채우기", "kind": "merchant", "merchant": "peddler" },
     // 영구 재화(2026-11-15 사용자 결정 "로그라이트 — 영구 재화를 방 보상 선택지로"): 양 = (base + per_room × 방 자리) × 정예 1.5·보스 2. 죽어도 남음(rules/meta.json 에서 씀)
     // 2026-11-18 사용자 결정 B2: 방 정리 기본 수입(stage rewards.room_shards)이 생겨 문 몫이 수입의 60% 이상이 되게 양 ×1.5(10 + 3 × 자리 → 15 + 4.5 × 자리 — 어림, 기획 39절)
-    { "id": "reward_shards", "name": "영혼의 파편", "desc": "영구 재화 — 죽어도 남음", "kind": "meta_shards", "object": "obj_shards", "icon": { "sprite": "IncMana", "tint": [200, 160, 255] },
+    { "id": "reward_shards", "name": "영혼의 파편", "desc": "영구 재화 — 죽어도 남음", "kind": "meta_shards", "object": "obj_shards", "icon": { "sprite": "dark_shard" },
       "shards": { "base": 15, "per_room": 4.5, "elite_mul": 1.5, "boss_mul": 2 } },
     // 강화 창(2026-11-18 육성 개편 1단계 — rules.rooms.upgrade_reward): 보물 상자 책·정예 상자·우두머리 상자의 강화 1회마다 뜨는 창. 카드 = 가진 주문·패시브 강화만(새 것 없음).
     // 문 보상 가중표에는 없다(object 는 형식상 마법서 것). 건너뛰기 = 마법서와 같은 체력 10

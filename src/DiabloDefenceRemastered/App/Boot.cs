@@ -139,6 +139,7 @@ public static class Boot
         Preview = o.Preview,
         MetaPreset = o.Meta,
         ExitOnResult = o.ExitOnResult,
+        Cheats = o.Cheats,
         DebugNav = o.DebugNav,
         Reveal = o.Reveal,
         TimeScale = o.TimeScale,

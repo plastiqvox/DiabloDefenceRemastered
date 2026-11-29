@@ -103,6 +103,10 @@
     {
       "path": "own/objects/portal_red.json",
       "scale": 4
+    },
+    {
+      "path": "own/items/dark_shard.png",
+      "scale": 4
     }
   ]
 }

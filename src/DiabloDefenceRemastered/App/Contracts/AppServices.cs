@@ -237,6 +237,8 @@ public sealed record AppOptions
     public string? MetaPreset { get; init; }
     /// <summary>--exit-on-result: 결과 화면에서 RESULT 를 쓴 뒤 바로 끝낸다(밸런스 측정 — 2026-11-16, 그 전엔 읽기만 하고 쓰지 않아 다음 판을 계속 돌았다).</summary>
     public bool ExitOnResult { get; init; }
+    /// <summary>--cheat(2026-11-29): 판의 첫 틱에 실행할 치트 콘솔 명령(캡처 확인용 — <c>PlayScene</c>).</summary>
+    public IReadOnlyList<string> Cheats { get; init; } = [];
     /// <summary>--debug-nav 층(grid / flow / astar / shapes / entries / tiles / sight, 빈 목록 = 끔, "all" = 전부).</summary>
     public IReadOnlyList<string> DebugNav { get; init; } = [];
     /// <summary>

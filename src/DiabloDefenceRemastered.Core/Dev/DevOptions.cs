@@ -78,6 +78,11 @@ public sealed record DevOptions
     public ClockTime? StartAt { get; init; }
     /// <summary>--reward &lt;보상 ID&gt;(2026-11-28): 시작 방의 보상을 이것으로(상인 방 연출 확인 — <c>--reward reward_peddler</c>).</summary>
     public string? Reward { get; init; }
+    /// <summary>
+    /// --cheat "명령; 명령"(2026-11-29 사용자 "콘솔 이용해서 확인"): 판의 첫 틱에 치트 콘솔 명령을 ; 로 나눠 차례로 실행(캡처로 확인할 때.
+    /// 방 옮기기 명령(next·room·boss)은 건너뜀). 예: <c>--cheat "drop obj_shards 3; drop healing_potion"</c>.
+    /// </summary>
+    public IReadOnlyList<string> Cheats { get; init; } = [];
     public double TimeScale { get; init; } = 1;
     public bool God { get; init; }
     public int? Level { get; init; }
@@ -124,7 +129,7 @@ public sealed record DevOptions
     public bool DevRun =>
         Autoplay || Stage is not null || Room is not null || Map is not null || Capture is not null || CaptureAt.Count > 0 || CaptureOn is not null
         || Preview is not null || ValidateData || Stress is not null || Reveal || God || Level is not null || Weapons.Count > 0 || Passives.Count > 0 || Hero is not null
-        || BossHp is not null || Meta is not null || Reward is not null;
+        || BossHp is not null || Meta is not null || Reward is not null || Cheats.Count > 0;
 
     /// <summary>개발 옵션 실행이고 <c>--save-dir</c> 가 없으면 사용자 저장을 읽지도 쓰지도 않는다(8.3).</summary>
     public bool ProtectUserSave => DevRun && SaveDir is null;
@@ -152,7 +157,7 @@ public sealed record DevOptions
     /// </summary>
     public bool CaptureOnlyRun =>
         (Capture is not null || CaptureAt.Count > 0 || CaptureOn is not null) && !Autoplay && Stage is null && Room is null && Map is null && Preview is null
-        && !ValidateData && Stress is null && !Reveal && !God && Level is null && Weapons.Count == 0 && Passives.Count == 0 && Hero is null && BossHp is null && Meta is null && Reward is null;
+        && !ValidateData && Stress is null && !Reveal && !God && Level is null && Weapons.Count == 0 && Passives.Count == 0 && Hero is null && BossHp is null && Meta is null && Reward is null && Cheats.Count == 0;
 
     /// <summary>캡처 파일 경로 목록(앱 초 → 경로). 시각이 둘 이상이면 이름 뒤에 <c>_&lt;초&gt;</c>.</summary>
     public string CapturePath(double seconds)
@@ -227,6 +232,7 @@ public sealed record DevOptions
                     case "--map": o = Value(name, ParseMap, "<맵 ID>[@m]") is { } map ? o with { Map = map } : o; break;
                     case "--hero": o = o with { Hero = Text(name) }; break;
                     case "--reward": o = o with { Reward = Text(name) }; break;
+                    case "--cheat": o = Text(name) is { } cheat ? o with { Cheats = [.. cheat.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)] } : o; break;
                     case "--start-at": o = Value(name, s => ClockTime.TryParse(s, out var t) ? t : (ClockTime?)null, "\"mm:ss\"") is { } at ? o with { StartAt = at } : o; break;
                     case "--time-scale": o = Value(name, s => PositiveDouble(s), "0 보다 큰 수") is { } ts ? o with { TimeScale = ts } : o; break;
                     case "--god": o = o with { God = true }; break;
@@ -365,7 +371,7 @@ public sealed record DevOptions
             "--seed", "--autoplay", "--autoplay-visit", "--background", "--stage", "--room", "--map", "--hero", "--start-at", "--time-scale", "--god",
             "--level", "--weapons", "--passives", "--affix", "--stress", "--freeze-ai", "--boss-hp", "--capture", "--capture-at", "--capture-on", "--quit-after",
             "--exit-on-result", "--timeout", "--window", "--vsync", "--mute", "--sound", "--sound-device", "--debug-nav", "--reveal", "--preview",
-            "--check", "--validate-data", "--log", "--log-ticks", "--log-hash", "--save-dir", "--meta", "--reward",
+            "--check", "--validate-data", "--log", "--log-ticks", "--log-hash", "--save-dir", "--meta", "--reward", "--cheat",
         ];
 
         private static int Distance(string a, string b)

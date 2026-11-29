@@ -1,0 +1,8 @@
+// 직접 만든 아이템 그림(원작 아님). 1배 = OwnAssets/items, 4배 = OwnAssets/remaster/own/items(overlay-own.json — 리마스터 그림 켬이면 렌더 배율에 맞춰 줄여 읽음).
+// dark_shard(2026-11-29): 영구 재화 "영혼의 파편" 그림 — 보랏빛 영혼 결정 원화 OwnAssets/ui/dark-shard.png(1254², 프롬프트 dark-shard.prompt.txt)를 64²·256² 로 줄임.
+// 쓰는 곳: 방 보상 물체 obj_shards(바닥 — pickups.json floor), 문 위 보상 아이콘 reward_shards, 마을 재화 아이콘(rules/meta.json currency). origin = 파편 밑동(바닥에 닿는 점)
+{
+  "sprites": [
+    { "id": "dark_shard", "source": "grid", "file": "own/items/dark_shard.png", "sheet": [64, 64], "frame": [64, 64], "color_key": null, "origin": [32, 61] }
+  ]
+}

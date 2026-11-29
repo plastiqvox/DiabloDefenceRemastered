@@ -53,6 +53,8 @@ public sealed class PlayScene : IScene
     private int _transitionAge = -1;
     private bool _advanced;
     private bool _finished;
+    /// <summary>--cheat 명령을 실행했나(판의 첫 틱 한 번 — 2026-11-29).</summary>
+    private bool _startCheatsRun;
     private float _lastAlpha = 1f;
 
     /// <param name="continued">이어 하기(계단 저장)로 연 판 — <c>SetLastHero</c> 를 다시 쓰지 않는다.</param>
@@ -122,6 +124,16 @@ public sealed class PlayScene : IScene
             return;
         }
 
+        // --cheat(2026-11-29 사용자 "콘솔 이용해서 확인"): 판의 첫 틱에 콘솔 명령을 차례로 — 방 옮기기는 넘김 화면이 필요해 건너뜀
+        if (!_startCheatsRun)
+        {
+            _startCheatsRun = true;
+            foreach (var line in _flow.App.Options.Cheats)
+            {
+                var r = Core.Dev.CheatCommands.Run(_session, line);
+                _flow.Log.Info($"CHEAT \"{line.Trim()}\" → {(r.WarpTo is null ? r.Message : "방 옮기기는 --cheat 에서 건너뜀")}");
+            }
+        }
         // 치트 콘솔(2026-11-15 임시 — ` 로 연다, 자동 조작 판에서는 열지 않음)
         if (_policy is null && input.IsPressed(UiButtons.Console))
         {
