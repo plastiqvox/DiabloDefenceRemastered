@@ -86,7 +86,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private TorchFx? _torchFx;
     /// <summary>타는 적 몸 잔불·연기(2026-11-30 — 횃불과 같은 장치, <see cref="TorchFx.Burning"/> 모양).</summary>
     private TorchFx? _burnFx;
-    /// <summary>밝기 감마(<c>Brightness.fx</c>, 2026-11-29 그래픽 설정). 못 읽으면 null.</summary>
+    /// <summary>마지막 출력 셰이더(<c>Brightness.fx</c> — 밝기 감마·색 보정·디더링·필름 그레인). 못 읽으면 null(보정 없이 그대로).</summary>
     private Effect? _brightness;
     private IReadOnlyList<BloodPool> _bloodPools = [];
     /// <summary>핏웅덩이 밟기 물결(표시 전용 — 월드마다 비움).</summary>
@@ -2436,17 +2436,25 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             src = _upRT;
         }
         g.RestorePresent();
-        // 밝기(2026-11-29 그래픽 설정): 감마 셰이더로 — 월드만(UI 는 이 뒤에 그려 그대로). 설정 0 = BrightnessBase 단계
+        // 마지막 출력 셰이더(Brightness.fx — 월드만, UI 는 이 뒤에 그려 그대로): 밝기 감마(설정 0 = BrightnessBase 단계) + 색 보정 + 디더링 + 필름 그레인(설정)
         var brightness = _app.Save.Settings.Brightness + BrightnessBase;
-        Effect? gamma = null;
-        if (brightness != 0 && _brightness is not null)
+        Effect? grade = null;
+        if (_brightness is { } fx)
         {
             var vp = device.Viewport;
-            _brightness.Parameters["MatrixTransform"]?.SetValue(Matrix.CreateOrthographicOffCenter(0, vp.Width, vp.Height, 0, 0, -1));
-            _brightness.Parameters["Gamma"]?.SetValue(MathF.Pow(BrightnessGammaStep, brightness));
-            gamma = _brightness;
+            var p = fx.Parameters;
+            p["MatrixTransform"]?.SetValue(Matrix.CreateOrthographicOffCenter(0, vp.Width, vp.Height, 0, 0, -1));
+            p["Gamma"]?.SetValue(MathF.Pow(BrightnessGammaStep, brightness));
+            p["ShadowTint"]?.SetValue(GradeShadow);
+            p["HighTint"]?.SetValue(GradeHigh);
+            p["Saturation"]?.SetValue(GradeSaturation);
+            p["Contrast"]?.SetValue(GradeContrast);
+            p["PixelSize"]?.SetValue(new XnaVector2(box.Width, box.Height));
+            p["Seed"]?.SetValue((float)(_gradeFrame = (_gradeFrame + 1) % 997));
+            p["Grain"]?.SetValue(_app.Save.Settings.FilmGrain ? FilmGrainStrength : 0f);
+            grade = fx;
         }
-        g.Batch.Begin(SpriteSortMode.Immediate, BlendState.Opaque, SamplerState.LinearClamp, null, null, gamma);
+        g.Batch.Begin(SpriteSortMode.Immediate, BlendState.Opaque, SamplerState.LinearClamp, null, null, grade);
         g.Batch.Draw(src, box, Color.White);
         g.Batch.End();
     }
@@ -2458,6 +2466,17 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     /// 설정 −3..+3 은 옛 −4..+2. 셰이더를 못 읽으면 예전 밝기(감마 없음).
     /// </summary>
     public const int BrightnessBase = -1;
+
+    /// <summary>
+    /// 색 보정(2026-11-30 사용자 "그래픽 좋게 — 추천대로", <c>Brightness.fx</c> ②): 그늘 곱은 푸르스름, 밝은 곳 곱은 따뜻하게(검정은 그대로) — 횃불 주황과 그늘 푸름이 갈려 보임.
+    /// 채도·대비는 조금만(어두운 게임이라 대비를 올리면 그늘이 뭉갠다).
+    /// </summary>
+    private static readonly Microsoft.Xna.Framework.Vector3 GradeShadow = new(0.9f, 0.97f, 1.12f), GradeHigh = new(1.05f, 1f, 0.9f);
+    private const float GradeSaturation = 1.08f, GradeContrast = 0.12f;
+    /// <summary>필름 그레인 세기(밝기 0..1 기준 잡음 폭 — 중간 밝기에서 이것 × 약 1).</summary>
+    private const float FilmGrainStrength = 0.035f;
+    /// <summary>그레인·디더링 잡음 씨앗(프레임마다 — 멈춤 화면에서도 잡음이 흐른다).</summary>
+    private int _gradeFrame;
 
     // ── 9층 월드 UI ───────────────────────────────────────────
 
