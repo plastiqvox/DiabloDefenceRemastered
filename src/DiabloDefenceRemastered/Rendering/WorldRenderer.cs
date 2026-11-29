@@ -415,7 +415,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         }
 
         // ── 8층 화면 효과 ───────────────────────────────────────
-        DrawScreenEffects(batch, world, prim, tick);
+        UpdateScreenEffects(world, tick);   // 그리기는 Present 의 출력 셰이더(색수차·붉은 비네트)
 
         // ── PresentRT 로: 정수 배율 점 확대 → 레터박스 선형 ──────────
         Present(g, s);
@@ -1614,6 +1614,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
 
     private void CollectEffectLights(WorldFrame f)
     {
+        // 번개 섬광(2026-11-30 — FxSystem.FlashLevel): 쏜 자리 높이 띄운 아주 넓은 흰푸른 빛 — 방 벽이 한꺼번에 밝아지고 기둥 그림자가 그쪽 반대로 튄다
+        if (Fx.FlashLevel((f.StageTick + _alphaInterp) * World.Dt) is var flash and > 0.01f)
+            f.ShortLights.Add(new PointLight(Fx.FlashPos, LightningFlashRadius, LightningFlashColor, flash * LightningFlashIntensity, LightningFlashHeight));
         // 켜진 방 등불(2026-11-21): 바닥을 비추는 빛(반경 = rules.lantern.lamps.radius, 조금 일렁임, 색 = 버프 색)
         if (Core.Sim.Heroes.Lantern.LampRules(f.World) is { } lampRules)
             foreach (var lamp in f.World.Lamps)
@@ -2478,27 +2481,57 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
 
     // ── 8층 ───────────────────────────────────────────────────
 
-    private void DrawScreenEffects(SpriteBatch batch, World w, Primitives prim, int tick)
+    /// <summary>번개 섬광 빛: 반경(월드 px — 화면 넘게)·색·세기 배율·높이(위에서 비춰 기둥 그림자가 짧고 진하게).</summary>
+    private const float LightningFlashRadius = 1300f, LightningFlashIntensity = 0.55f, LightningFlashHeight = 140f;
+    private static readonly Rgb LightningFlashColor = new(200, 215, 255);
+
+    /// <summary>색수차: 주인공이 한 번에 최대 체력의 이만큼 넘게 잃으면 번짐(비율 × 2.5 배 세기, 최소 0.35)·사그라드는 시간(초)·모서리 최대 어긋남(uv).</summary>
+    private const float HeroHitFraction = 0.06f, AberrationTime = 0.35f, AberrationMax = 0.012f;
+    /// <summary>흔들림 px 당 색수차(메테오 같은 큰 폭발 — 흔들림 8px 이면 절반 세기).</summary>
+    private const float AberrationPerShakePx = AberrationMax * 0.5f / 8f;
+    /// <summary>붉은 비네트: 체력 비율이 이 아래면 켜짐, 박동 주기(초 — 체력이 낮을수록 빠름).</summary>
+    private const float LowHpFraction = 0.3f, HeartSlow = 1.1f, HeartFast = 0.6f;
+
+    private World? _screenWorld;
+    private float _heroHpSeen;
+    private float _hitPulseTime = -99f, _hitPulseK;
+    private float _aberration, _vignette;
+
+    /// <summary>
+    /// 화면 효과 값(2026-11-30 사용자 "타격 화면 효과 — 체력 낮을 때 가장자리 붉은 테두리는 빼자"): 그리기는 마지막 출력 셰이더(<c>Brightness.fx</c> ⓪·⑤)가 한다.
+    /// <list type="bullet">
+    /// <item>색수차: 주인공이 큰 타격을 받은 순간(<see cref="HeroHitFraction"/>)과 큰 흔들림(폭발) — 설정 "화면 흔들림" 을 끄면 같이 꺼짐.</item>
+    /// <item>붉은 비네트: 체력 <see cref="LowHpFraction"/> 아래에서 가장자리가 붉게 물들며 심장 박동(쿵·쿵)으로 뜀. 예전 4겹 붉은 띠는 뺐다.</item>
+    /// </list>
+    /// </summary>
+    private void UpdateScreenEffects(World w, int tick)
     {
         var hero = w.Hero;
-        if (hero.MaxHp <= 0f || hero.Hp / hero.MaxHp >= 0.3f || hero.Dead) return;
-        var k = (0.3f - hero.Hp / hero.MaxHp) / 0.3f;
-        var a = (0.25f + 0.1f * MathF.Sin(tick * World.Dt * 6f)) * k;
-        var size = ArtScale.WorldTarget(_scale);
-        var band = 40 * _scale;
-        var red = new Rgb(160, 0, 0);
-        batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp);
-        for (var i = 0; i < 4; i++)
+        var now = (tick + _alphaInterp) * World.Dt;
+        if (!ReferenceEquals(w, _screenWorld) || hero.Hp > _heroHpSeen)   // 새 판·방이거나 회복 — 기준만 새로
         {
-            var aa = a * (1f - i / 4f);
-            var o = i * band / 4;
-            var t = band / 4;
-            batch.Draw(prim.Pixel, new Rectangle(o, o, size.X - 2 * o, t), red.ToXna(aa));
-            batch.Draw(prim.Pixel, new Rectangle(o, size.Y - o - t, size.X - 2 * o, t), red.ToXna(aa));
-            batch.Draw(prim.Pixel, new Rectangle(o, o + t, t, size.Y - 2 * o - 2 * t), red.ToXna(aa));
-            batch.Draw(prim.Pixel, new Rectangle(size.X - o - t, o + t, t, size.Y - 2 * o - 2 * t), red.ToXna(aa));
+            _screenWorld = w;
+            _heroHpSeen = hero.Hp;
+            if (now < _hitPulseTime) _hitPulseTime = -99f;
         }
-        batch.End();
+        if (hero.MaxHp > 0f && _heroHpSeen - hero.Hp >= HeroHitFraction * hero.MaxHp)
+        {
+            _hitPulseTime = now;
+            _hitPulseK = Math.Clamp((_heroHpSeen - hero.Hp) / hero.MaxHp * 2.5f, 0.35f, 1f);
+        }
+        _heroHpSeen = hero.Hp;
+        var hitAge = now - _hitPulseTime;
+        var hit = hitAge is >= 0f and < AberrationTime ? _hitPulseK * (1f - hitAge / AberrationTime) * (1f - hitAge / AberrationTime) : 0f;
+        _aberration = _app.Save.Settings.ScreenShake ? MathF.Min(AberrationMax, MathF.Max(hit * AberrationMax, Fx.ShakePx(tick) * AberrationPerShakePx)) : 0f;
+
+        _vignette = 0f;
+        if (hero.Dead || hero.MaxHp <= 0f || hero.Hp / hero.MaxHp >= LowHpFraction) return;
+        var low = (LowHpFraction - hero.Hp / hero.MaxHp) / LowHpFraction;
+        var period = HeartSlow + (HeartFast - HeartSlow) * low;
+        var phase = now % period / period;
+        static float Beat(float x, float at) => MathF.Exp(-(x - at) * (x - at) / (0.045f * 0.045f));
+        var pulse = MathF.Max(Beat(phase, 0.06f), 0.65f * Beat(phase, 0.24f));
+        _vignette = (0.35f + 0.5f * low) * (0.6f + 0.4f * pulse);
     }
 
     // ── PresentRT 로 ──────────────────────────────────────────
@@ -2541,6 +2574,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             p["PixelSize"]?.SetValue(new XnaVector2(box.Width, box.Height));
             p["Seed"]?.SetValue((float)(_gradeFrame = (_gradeFrame + 1) % 997));
             p["Grain"]?.SetValue(_app.Save.Settings.FilmGrain ? FilmGrainStrength : 0f);
+            p["Aberration"]?.SetValue(_aberration);
+            p["Vignette"]?.SetValue(_vignette);
             grade = fx;
         }
         g.Batch.Begin(SpriteSortMode.Immediate, BlendState.Opaque, SamplerState.LinearClamp, null, null, grade);

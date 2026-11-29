@@ -412,16 +412,7 @@ public sealed class Hud(AppServices app) : IWorldBound
         // 등불 버프 설명(2026-11-21): 버프 칸에 마우스 — 효과·남은 시간·등불 규칙
         if (mouse is { } lm && lampBuff is not null && LampBuffBox.Contains(lm)) (tip, tipAnchor) = (SkillInfo.LampBuff(_world), LampBuffBox);
 
-        // 체력 30% 아래 붉은 가장자리(1초 주기 — 앱 틱이 아니라 스테이지 틱으로, 멈추면 같이 멈춤)
-        if (ratio < 0.3f && m.MaxHp > 0)
-        {
-            var pulse = 0.25f + 0.15f * MathF.Sin(_world.Tick * MathF.Tau / World.TicksPerSecond);
-            const float edge = 18f;
-            c.Fill(new RectF(0, 0, Theme.Width, edge), Theme.Red, pulse);
-            c.Fill(new RectF(0, Theme.Height - edge, Theme.Width, Theme.Height), Theme.Red, pulse);
-            c.Fill(new RectF(0, 0, edge, Theme.Height), Theme.Red, pulse);
-            c.Fill(new RectF(Theme.Width - edge, 0, Theme.Width, Theme.Height), Theme.Red, pulse);
-        }
+        // 체력 낮음 표시는 월드 출력 셰이더의 붉은 비네트(심장 박동 — WorldRenderer.UpdateScreenEffects). 2026-11-30 사용자 "가장자리 붉은 테두리는 빼자" — UI 위 18px 붉은 띠를 뺐다
 
         // 알림 문구(가운데 위)
         if (m.Banner is { } banner) Ui.Centered(c, banner, Theme.Width / 2, 150, 26f, Theme.Gold);

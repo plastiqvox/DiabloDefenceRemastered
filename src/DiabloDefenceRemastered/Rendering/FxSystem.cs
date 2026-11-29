@@ -66,6 +66,14 @@ public sealed class FxSystem : IWorldBound
             else if (c.Enemy.Bleeds && !c.Vanish && c.Mark == DeathMark.None) Marks.AddDeath(c.Pos, now);
         }
         foreach (ref readonly var s in buffer.Shakes.AsSpan()) _shakes.Add(s);
+        // 번개 섬광(2026-11-30 사용자 "번개 마법이 터질 때 방 전체 벽과 그림자가 번쩍"): 번개 무기 발동마다 — 연달아 쏘는 주문이 눈을 괴롭히지 않게 간격을 둔다
+        foreach (ref readonly var cue in buffer.Cues.AsSpan())
+            if (cue.Kind == CueKind.WeaponFired && cue.Subject is WeaponDef { Element: Element.Lightning } wd && stageTick - _flashTick >= FlashGapTicks)
+            {
+                _flashTick = stageTick;
+                FlashPos = cue.Pos;
+                _flashStrength = Math.Clamp(0.55f + 0.1f * wd.Circle, 0.6f, 1f);
+            }
         Expire(stageTick);
     }
 
@@ -81,6 +89,27 @@ public sealed class FxSystem : IWorldBound
 
     /// <summary>그을음·피 자국(2026-11-29 — 그리기는 <c>BloodPoolRenderer.DrawMarks</c>).</summary>
     public FloorMarks Marks { get; } = new();
+
+    /// <summary>번개 섬광 사이 최소 간격(틱 — 0.45초).</summary>
+    public const int FlashGapTicks = 27;
+    /// <summary>섬광이 끝나는 시간(초).</summary>
+    public const float FlashTime = 0.3f;
+    private int _flashTick = int.MinValue / 2;
+    private float _flashStrength;
+    /// <summary>마지막 번개 섬광 자리(쏜 자리).</summary>
+    public Vector2 FlashPos { get; private set; }
+
+    /// <summary>
+    /// 지금 번개 섬광 세기(0 = 없음). 두 번 번쩍: 처음 0.05초 1 → 0.04초 0.2 로 꺼졌다 → 0.05초 0.7 → <see cref="FlashTime"/> 까지 사그라듦. 쏜 주문 서클만큼 셈(0.6~1).
+    /// <paramref name="time"/> = 스테이지 초(보간 포함).
+    /// </summary>
+    public float FlashLevel(float time)
+    {
+        var age = time - _flashTick * World.Dt;
+        if (age < 0f || age >= FlashTime) return 0f;
+        var k = age < 0.05f ? 1f : age < 0.09f ? 0.2f : age < 0.14f ? 0.7f : 0.7f * (1f - (age - 0.14f) / (FlashTime - 0.14f));
+        return k * _flashStrength;
+    }
     /// <summary>타 죽은 시체 밑 그을음 반경(이펙트 반경 — <see cref="FloorMarks.ScorchRadiusMul"/> 를 곱한다).</summary>
     public const float BurntScorchRadius = 34f;
 
@@ -92,6 +121,7 @@ public sealed class FxSystem : IWorldBound
         _corpseCount = 0;
         _corpseNext = 0;
         _shakes.Clear();
+        _flashTick = int.MinValue / 2;
         Numbers.Clear();
         Marks.Clear();
         Particles.Clear();
