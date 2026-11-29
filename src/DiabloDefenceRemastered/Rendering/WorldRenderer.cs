@@ -43,6 +43,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private readonly UnitOutlines _outlines = new();
     private readonly LightningCastRibbon _castLightning = new();
     private FireSpellArt? _fireSpells;
+    private FireCastArt? _fireCast;
     private MeteorArt? _meteors;
     private FireWallArt? _fireWall;
     private InfernoArt? _inferno;
@@ -216,7 +217,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         var toTarget = Matrix.CreateTranslation(-cam.X, -cam.Y, 0f) * Matrix.CreateScale(s, s, 1f);
         var prim = g.Primitives;
         _lightTex = prim.Light;
-        _fireSpells?.Begin(Art.Store.Load(FireSpellArt.BoltFile), Art.Store.Load(FireSpellArt.CastFile));
+        _fireSpells?.Begin(Art.Store.Load(FireSpellArt.BoltFile));
+        _fireCast?.Update(world, Art.Store.Load(FireCastArt.TextureFile), heroDraw, _alphaInterp);
         _fireWall?.Begin(Art.Store.Load(FireWallArt.TextureFile));
         _inferno?.Begin(Art.Store.Load(InfernoArt.TextureFile), world, _heroSet);
         _meteors?.Begin(Art.Store.Load(MeteorArt.Folder + "meteor_core.png"), Art.Store.Load(MeteorArt.Folder + "meteor_tail.png"),
@@ -277,11 +279,12 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         DrawOutsideEnemies(batch, f, back: true);
         if (_room is null) _arena?.DrawGroup(batch, WallGroup.Back, prim, _shaderLight);
         DrawLayer1(batch, f, prim);
-        if (_meteors is { HasGround: true } || _fireWall is { HasFlames: true })
+        if (_meteors is { HasGround: true } || _fireWall is { HasFlames: true } || _fireCast is { HasFlames: true })
         {
             batch.End();
             _meteors?.DrawGround(batch, toTarget, new Int2(_worldRT!.Width, _worldRT.Height));
             _fireWall?.Draw(batch, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), _room is not null ? DepthRead : null);
+            _fireCast?.Draw(batch, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), _room is not null ? DepthRead : null);
             batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, _room is not null ? DepthRead : null, null, noShadow, toTarget);
         }
         DrawCorpses(batch, f);
@@ -444,6 +447,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _mist = new FrostMist(device);
             _torchFx = new TorchFx(device);
             _fireSpells = FireSpellArt.TryLoad(device, _app.Log);
+            _fireCast = FireCastArt.TryLoad(device, _app.Log);
             _meteors = MeteorArt.TryLoad(device, _app.Log);
             _fireWall = FireWallArt.TryLoad(device, _app.Log);
             _inferno = InfernoArt.TryLoad(device, _app.Log);
@@ -486,40 +490,12 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         BatchX.Blit(batch, tex, dest, new Rectangle(src.X0, src.Y0, src.Width, src.Height), tint.ToXna(alpha),
                     _room is null ? 0f : Math.Clamp((float.IsNaN(footY) ? dest.Y1 : footY) / 4096f, 1e-5f, 1f));
 
-    /// <summary>
-    /// 불 원소 주문은 모두 몸 둘레에 흐르는 전용 재질(<see cref="FireSpellArt"/>)을 쓴다 — 2026-11-29 사용자 "불 마법 시전 때 주인공 주변 불 이펙트가 일관성이 없음, 최근 2D 에셋 버전으로":
-    /// 예전엔 파이어볼트·메테오·파이어월만 새 재질이고 파이어볼·플레임 웨이브·히드라·인페르노·시체 폭발은 디아1 불벽 그림 세 겹이었다. 재질·셰이더를 못 읽으면 불벽 그림 세 겹.
-    /// 시전 세기는 원래 몸 애니메이션의 진행 비율을 따른다.
-    /// </summary>
-    private void CastFlames(WorldFrame f)
-    {
-        if (Particles.CastAura(f.World) is not { Element: Element.Fire } aura || aura.Strength < 0.05f) return;
-        var hero = f.World.Hero;
-        if (_fireSpells is { } fire && ModernFireSpell(hero) is { } spell)
-        {
-            fire.AddCast(f.HeroDraw, aura.Strength, (f.StageTick - 1 + _alphaInterp) * World.Dt, spell.Id != "firebolt");
-            return;
-        }
-        if (!f.World.Defs.Sprites.TryGet(CastFlameSprite, out var def) || !Art.TryGetSprite(def, "", out var fh)) return;
-        var time = (f.StageTick - 1 + _alphaInterp) * World.Dt;
-        var k = aura.Strength;
-        ReadOnlySpan<(float Dx, float Dy, float Scale, int Phase)> parts = [(-12f, -4f, 0.7f, 5), (12f, -4f, 0.7f, 9), (0f, 3f, 1f, 0)];
-        foreach (var (dx, dy, s, phase) in parts)
-        {
-            var frame1 = 1 + ((int)(time / CastFlameFrameTime) + phase) % Math.Max(1, def.Frames);
-            if (Art.Source(def, fh, 0, frame1, out var page, out var src, out var dest, ArtScale.RoundToTarget(f.HeroDraw + new Vector2(dx, dy), _scale), s * (0.35f + 0.65f * k)))
-                _additive.Add(new GlowDraw(fh.Pages[page], src, dest, Rgb.White, 0.35f + 0.6f * k));
-        }
-    }
-
-    private const string CastFlameSprite = "firewal1";
-    private const float CastFlameFrameTime = 0.05f;
-
+    /// <summary>불 원소의 공통 발밑 시전 재질. 이미지가 없으면 기존 원소 광원만 사용한다.</summary>
     private WeaponDef? ModernFireSpell(Hero hero)
     {
-        if (_fireSpells is not { Ready: true }) return null;
+        if (_fireCast is not { Ready: true }) return null;
         var spell = hero.SpellCastSlot is >= 0 and < WeaponSlots.SlotCount ? hero.Weapons[hero.SpellCastSlot].Def : hero.CastAnimSpell;
-        return spell?.Element == Element.Fire ? spell : null;
+        return spell?.Element == Element.Fire && (hero.SpellCast > 0f || hero.Anim.Clip == spell.CastClip) ? spell : null;
     }
 
     private void DrawHero(SpriteBatch batch, WorldFrame f)
@@ -535,7 +511,6 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _outlines.Add(h.Pages[page], new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, DrawOrder.UnitSortY(_arena.Table, _arena.Iso, f.HeroDraw), f.HeroDraw.Y, f.View, UnitOutlines.Kind.Hero);
         var shape = new ShapeDraw(h.Pages[page], new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, f.HeroDraw, 1f, Forced: true, MinLight: !FrontWallCovers(dest), FogShape: false, Caster: !hero.Dead);
         f.Shapes.Add(shape);
-        CastFlames(f);
         CastFrost(f, h.Pages[page], src, dest);
         // 보스 묶음 B(6.20 ㉑): 순간이동 시전 중·도착 무적 동안 푸른 가산 덧칠 — 피격 번쩍임과 겹치면 덧칠만.
         // 그림 색조 덧칠은 그림 색에 곱해져 붉은 옷 위에서는 거의 안 보여(캡처) 몸 둘레 푸른 빛(빛 텍스처)을 같은 색·알파로 한 겹 더 깐다(기획 38.2 "주인공에 푸른 빛")
@@ -555,7 +530,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         {
             var (color, p, size) = CastGlow(hero);
             var focusedFire = ModernFireSpell(hero) is not null;
-            _glows.Add(new GlowDraw(h.Pages[page], src, dest, color, (0.08f + 0.2f * p) * (focusedFire ? 0.4f : 1f)));
+            if (!focusedFire) _glows.Add(new GlowDraw(h.Pages[page], src, dest, color, 0.08f + 0.2f * p));
             if (!focusedFire && _lightTex is { } light)
             {
                 // 2026-11-29 사용자 "그림자가 발끝과 떨어져 공중부양한 느낌": 이 덧칠은 빛·그림자를 곱한 뒤 더해져 발 둘레 바닥의 등불 그림자를 지웠다 —
@@ -1580,20 +1555,21 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             f.ShortLights.Add(new PointLight(arrive.Pos, 48f * arrive.Scale * al.RadiusMul, al.Color, arrive.Scale));
             PortalLight(f, al.Color, arrive.Pos - new Vector2(0f, ArrivalBehind), arrive.Scale, arrive.Scale);
         }
-        // 키 주문 시전 빛(2026-11-15): 주인공 자리에서 시전이 끝나 갈수록 커지는 점 빛 — 센 주문(긴 시전)일수록 크게
+        _fireCast?.AddLights(f);
+        // 불 시전은 고정된 바닥 불길이 비춘다. 나머지 원소는 기존 시전 점 빛을 사용한다.
         if (f.World.Hero is { Dead: false, SpellCast: > 0f, SpellCastTotal: > 0f } caster)
         {
             var (color, p, size) = CastGlow(caster);
             var focusedFire = ModernFireSpell(caster) is not null;
-            f.ShortLights.Add(new PointLight(Vector2.Lerp(caster.PrevPos, caster.Pos, _alphaInterp), size * 2f * (0.4f + 0.6f * p) * (focusedFire ? 0.75f : 1f), color, (0.5f + 0.6f * p) * (focusedFire ? 0.5f : 1f), 40f));
+            if (!focusedFire) f.ShortLights.Add(new PointLight(Vector2.Lerp(caster.PrevPos, caster.Pos, _alphaInterp), size * 2f * (0.4f + 0.6f * p), color, 0.5f + 0.6f * p, 40f));
         }
         // 시전 오라 빛(2026-11-23 — 시전 그림에서 걷어낸 원소 효과를 광원으로): 원소 색, 시전 가운데에서 가장 밝고, 번개는 깜빡임
         if (f.World.Hero.SpellCast <= 0f && Particles.CastAura(f.World) is { } aura)   // 키 주문을 모으는 중이면 위 시전 빛이 맡음
         {
             var flicker = aura.Element == Element.Lightning ? 0.55f + 0.45f * MathF.Abs(MathF.Sin(f.StageTick * 2.3f)) : 1f;
             var focusedFire = ModernFireSpell(f.World.Hero) is not null;
-            f.ShortLights.Add(new PointLight(Vector2.Lerp(f.World.Hero.PrevPos, f.World.Hero.Pos, _alphaInterp), (60f + 50f * aura.Strength) * (focusedFire ? 0.65f : 1f),
-                                             Particles.CastColor(aura.Element), (0.3f + 0.9f * aura.Strength) * flicker * (focusedFire ? 0.45f : 1f), 35f));
+            if (!focusedFire) f.ShortLights.Add(new PointLight(Vector2.Lerp(f.World.Hero.PrevPos, f.World.Hero.Pos, _alphaInterp), 60f + 50f * aura.Strength,
+                                             Particles.CastColor(aura.Element), (0.3f + 0.9f * aura.Strength) * flicker, 35f));
         }
         // 날아가는 투사체 빛(2026-11-13): 바닥 자리 위 light.height 에 뜬 점 빛 — 셰이더 빛이 3D 거리로 바닥·벽에 비춘다
         foreach (var p in f.World.Projectiles.Items)
@@ -2110,7 +2086,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     /// <summary>
     /// 빙결 시전(2026-11-23 사용자 "빙결은 빙결로 — 몸 둘레에 서리가 퍼지듯, 바닥 선이 아니라", "글레이셜 스파이크 맞았을 때 그림 느낌, 푸른 계열"):
     /// 글레이셜 스파이크 폭발 그림(fx_glacial_explode 의 d2_freezeexplode)을 같은 푸른 색조로 몸 둘레에 두 겹(가슴·발밑, 크기·프레임 엇갈림) 가산 겹침 —
-    /// 불 시전의 불벽 기둥(CastFlames)과 같은 방식. 몸에는 옅은 서리 덧칠, 결정 반짝임은 입자(Particles.CastTick), 빛은 하늘색 점 빛. 시전 세기만큼 크고 밝아진다.
+    /// 몸 둘레에 빙결 원화를 겹친다. 몸에는 옅은 서리 덧칠, 결정 반짝임은 입자, 빛은 하늘색 점 빛. 시전 세기만큼 크고 밝아진다.
     /// </summary>
     private void CastFrost(WorldFrame f, Texture2D page, RectI src, RectF dest)
     {
@@ -2762,6 +2738,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _outlines.Dispose();
         _castLightning.Dispose();
         _fireSpells?.Dispose();
+        _fireCast?.Dispose();
         _meteors?.Dispose();
         _fireWall?.Dispose();
         _inferno?.Dispose();

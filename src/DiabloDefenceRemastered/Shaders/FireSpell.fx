@@ -1,4 +1,4 @@
-// 불 주문 재질(2026-11-29): 고온 머리는 고정하고 꼬리의 출렁임·불길 말림·가는 불꽃의 소멸과 재생을 연속적으로 보인다.
+// 파이어볼트 비행 재질: 고온 머리는 고정하고 꼬리의 출렁임·불길 말림·가는 불꽃의 소멸과 재생을 연속적으로 보인다.
 #if OPENGL
     #define SV_POSITION POSITION
     #define VS_SHADERMODEL vs_3_0
@@ -12,7 +12,6 @@ float4x4 MatrixTransform;
 float FlowTime;
 float Seed;
 float Turbulence;
-float Casting;
 float Emission;
 texture SpriteTexture;
 sampler2D SpriteSampler : register(s0) = sampler_state
@@ -45,43 +44,8 @@ float Noise(float2 p)
     return lerp(lerp(Hash(i), Hash(i + float2(1,0)), f.x), lerp(Hash(i + float2(0,1)), Hash(i + 1), f.x), f.y);
 }
 
-float4 CastPS(VSOut i)
-{
-    float2 uv = i.Tex;
-    float height = saturate((0.84 - uv.x) / 0.84);
-    float t = FlowTime;
-    // 밑동은 고정하고 위로 갈수록 좌우로 갈라지는 혀를 만든다. 시간은 실제 초 단위다.
-    float sway = sin(height * 9.0 - t * 11.0 + Seed) * 0.17
-               + sin(height * 17.0 - t * 16.0 + Seed * 1.7) * 0.06;
-    uv.y += sway * height;
-    uv.x += sin(uv.y * 12.0 + t * 13.0 + Seed) * height * 0.035;
-
-    // 원화의 결을 계속 위로 흘린다. 두 위상을 교차 합성해 좌표가 되감길 때 튀지 않게 한다.
-    float phase = frac(t * 1.8 + Seed);
-    float other = frac(phase + 0.5);
-    float2 a = uv + float2(phase * 0.40 * height, 0);
-    float2 b = uv + float2(other * 0.40 * height, 0);
-    float blend = abs(phase * 2.0 - 1.0);
-    float4 c = lerp(tex2D(SpriteSampler, a), tex2D(SpriteSampler, b), blend);
-
-    // 낮은 곳에서 생긴 불의 마디가 위로 지나가며 가는 혀를 끊었다 다시 만든다.
-    float flow = Noise(float2(height * 8.0 - t * 10.0, i.Tex.y * 9.0 + Seed));
-    float tongues = lerp(0.12, 1.0, smoothstep(0.24, 0.68, flow));
-    float tip = 0.055 + 0.035 * sin(t * 12.0 + i.Tex.y * 13.0 + Seed);
-    float edge = smoothstep(0.025, 0.20, c.a);
-    c *= edge * smoothstep(tip, tip + 0.10, i.Tex.x) * lerp(1.0, tongues, smoothstep(0.03, 0.35, height));
-    if (Emission > 0.5)
-    {
-        float heat = smoothstep(0.12, 0.72, max(c.r, max(c.g, c.b)));
-        c.rgb *= heat * 0.20;
-        c.a = 0;
-    }
-    return c * i.Color;
-}
-
 float4 MainPS(VSOut i) : COLOR0
 {
-    if (Casting > 0.5) return CastPS(i);
     float2 uv = i.Tex;
     float broad = saturate((Turbulence - 0.65) / 0.35);
     float t = FlowTime * lerp(4.6, 3.2, broad) + Seed;

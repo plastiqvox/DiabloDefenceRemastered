@@ -89,18 +89,15 @@ public sealed class Particles
         }
         if (CastAura(world) is { } aura)
         {
-            var hero = world.Hero;
-            var spell = hero.SpellCastSlot is >= 0 and < WeaponSlots.SlotCount ? hero.Weapons[hero.SpellCastSlot].Def : hero.CastAnimSpell;
-            var focusedFire = spell?.Element == Element.Fire;   // 불 원소 주문은 모두 새 화염 오라와 같은 작은 잿불(2026-11-29 — WorldRenderer.ModernFireSpell 과 같은 기준)
-            for (var t = _lastTrailTick + 1; t <= stageTick; t++) CastTick(aura.Element, t, t * World.Dt, aura.Foot, aura.Strength, focusedFire);
+            for (var t = _lastTrailTick + 1; t <= stageTick; t++) CastTick(aura.Element, t, t * World.Dt, aura.Foot, aura.Strength);
         }
         _lastTrailTick = stageTick;
     }
 
     // ── 주인공 시전 오라(2026-11-23 사용자 요청 "스프라이트에 들어 있던 시전 효과를 빼고 광원으로", 이어서 "원작 느낌으로 — 원작 픽셀 없이 엔진 효과") ──
     // 시전 그림(cast_fire·cast_lightning·cast_magic)은 리마스터 팩에서 효과를 걷어낸 같은 몸 동작이고, 원소는 엔진이 그린다:
-    // 불 = 불길 그림 기둥(WorldRenderer.CastFlames) + 불티, 번개 = 벼락 우리(WorldRenderer.Bolt), 빙결 = 글레이셜 스파이크 폭발 그림 겹침·몸 서리 덧칠(WorldRenderer.CastFrost) + 결정 반짝임,
-    // 마법·독 = 몸을 감아 도는 띠(WorldRenderer.CastSwirl) + 빛점. 종류는 시전 동작이 아니라 주문 원소(빙결 주문도 번개 시전 동작을 씀 — 2026-11-23 사용자 "빙결은 빙결로"). 빛은 CastAura 점 빛.
+    // 불 = 발밑 생성·소멸 원화(FireCastArt), 번개 = 벼락 우리(WorldRenderer.Bolt), 빙결 = 글레이셜 스파이크 폭발 그림 겹침·몸 서리 덧칠(WorldRenderer.CastFrost) + 결정 반짝임,
+    // 마법·독 = 몸을 감아 도는 띠(WorldRenderer.CastSwirl) + 빛점. 종류는 시전 동작이 아니라 주문 원소(빙결 주문도 번개 시전 동작을 씀). 불 빛은 FireCastArt, 나머지는 CastAura 점 빛.
 
     /// <summary>번개 우리 줄기 하나의 빛(입자 알파 — 줄기 여럿이 한자리에 겹쳐 몸이 하얗게 번지던 것, 시전 빛은 따로 있음).</summary>
     private const float CageLight = 0.25f;
@@ -146,18 +143,13 @@ public sealed class Particles
         return hero.Anim.Clip switch { ClipKind.CastFire => Element.Fire, ClipKind.CastLightning => Element.Lightning, _ => Element.Magic };
     }
 
-    /// <summary>시전 한 틱의 입자: 불 = 튀어 오르는 불티, 번개 = 벼락 우리(세로 줄기·허리 가로 줄기·발밑 꿈틀이), 빙결 = 결정 반짝임, 마법·독 = 띠를 따라 도는 빛점.</summary>
-    private void CastTick(Element element, int t, float born, Vector2 foot, float k, bool focusedFire)
+    /// <summary>불은 발밑 원화가 연소를 맡고, 나머지 원소의 시전 입자는 기존 동작에 맞춰 생성한다.</summary>
+    private void CastTick(Element element, int t, float born, Vector2 foot, float k)
     {
         if (k < 0.05f) return;
         switch (element)
         {
             case Element.Fire:
-                if (Unit() < (focusedFire ? 0.2f : 0.45f) * k)
-                    Add(new Particle(foot + new Vector2((Unit() * 2f - 1f) * (focusedFire ? 17f : 12f), -(focusedFire ? 6f : 10f) - Unit() * (focusedFire ? 46f : 30f)),
-                        Jitter(focusedFire ? 5f : 15f) + new Vector2(0f, focusedFire ? -24f : -50f), Up, born,
-                        focusedFire ? 0.3f + 0.2f * Unit() : 0.5f + 0.3f * Unit(), focusedFire ? 0.7f + 0.7f * Unit() : 2f + 1.5f * Unit(),
-                        CastColor(element), Alpha: focusedFire ? 0.55f : 1f, Core: !focusedFire));
                 break;
             case Element.Cold:
             {

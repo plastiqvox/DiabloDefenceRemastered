@@ -38,11 +38,12 @@ namespace DiabloDefenceRemastered.Scenes;
 /// <item><c>fire-wall</c>: 실제 정의의 Lv1·Lv8 장판을 가로·대각·세로로 놓고 생성·유지·소멸을 비교한다.</item>
 /// <item><c>inferno</c>: 실제 stream 패턴의 Lv1·Lv8 연속 분사·푸른 점화·불꽃 소멸을 8방향으로 확인한다.</item>
 /// <item><c>hydra</c>: 실제 turret 패턴의 세 머리가 대기하다 독립 조준·발사하는 모습을 Lv1·Lv8·8방향으로 확인한다.</item>
+/// <item><c>fire-cast</c>: 불 주문들의 실제 시전 시간으로 발밑 점화·소멸과 시전 뒤 이동을 확인한다.</item>
 /// </list>
 /// </summary>
 public sealed class PreviewScene : IScene, IDisposable
 {
-    public static readonly string[] Targets = ["sprites", "enemies", "effects", "tiles", "blend", "fog", "loot", "monsters", "bosses", "hero", "cast-lightning", "loading", "lantern-buff", "minimap", "hero-staff", "fire-spells", "meteor", "fire-wall", "inferno", "hydra"];
+    public static readonly string[] Targets = ["sprites", "enemies", "effects", "tiles", "blend", "fog", "loot", "monsters", "bosses", "hero", "cast-lightning", "loading", "lantern-buff", "minimap", "hero-staff", "fire-spells", "meteor", "fire-wall", "inferno", "hydra", "fire-cast"];
     public const int PageTicks = 240;
     public const int SceneTicks = 60;
 
@@ -75,6 +76,11 @@ public sealed class PreviewScene : IScene, IDisposable
     private bool _infernoSpawned;
     private Vector2 _hydraCenter;
     private int _hydraCycle = -1, _hydraLevel;
+    private Vector2 _floorCastCenter;
+    private WeaponDef[] _floorSpells = [];
+    private WeaponDef? _floorSpell;
+    private int _floorCycle = -1;
+    private bool _floorCancelled;
 
     /// <param name="target"><see cref="AppOptions.Preview"/> 값.</param>
     public PreviewScene(AppServices app, string target)
@@ -96,11 +102,11 @@ public sealed class PreviewScene : IScene, IDisposable
 
     public void Enter(SceneStack stack)
     {
-        if (_target is not ("cast-lightning" or "loading" or "lantern-buff" or "minimap" or "hero-staff" or "fire-spells" or "meteor" or "fire-wall" or "inferno" or "hydra")) Art.PreloadAll();
-        if (_target is "tiles" or "fog" or "loot" or "cast-lightning" or "lantern-buff" or "hero-staff" or "fire-spells" or "meteor" or "fire-wall" or "inferno" or "hydra") _world = CreateWorld();
+        if (_target is not ("cast-lightning" or "loading" or "lantern-buff" or "minimap" or "hero-staff" or "fire-spells" or "meteor" or "fire-wall" or "inferno" or "hydra" or "fire-cast")) Art.PreloadAll();
+        if (_target is "tiles" or "fog" or "loot" or "cast-lightning" or "lantern-buff" or "hero-staff" or "fire-spells" or "meteor" or "fire-wall" or "inferno" or "hydra" or "fire-cast") _world = CreateWorld();
         if (_target == "hero-staff" && _world is not null) SetupHeroStaff(_world);
         if (_target == "fire-spells" && _world is not null) SetupFireSpells(_world);
-        if (_target is "fog" or "loot" or "cast-lightning" or "lantern-buff" or "hero-staff" or "fire-spells" or "meteor" or "fire-wall" or "inferno" or "hydra" && _world is not null)
+        if (_target is "fog" or "loot" or "cast-lightning" or "lantern-buff" or "hero-staff" or "fire-spells" or "meteor" or "fire-wall" or "inferno" or "hydra" or "fire-cast" && _world is not null)
         {
             _renderer = new WorldRenderer(_app);
             _renderer.Attach(_world);
@@ -108,6 +114,7 @@ public sealed class PreviewScene : IScene, IDisposable
             if (_target == "fire-wall") SetupFireWall(_world);
             if (_target == "inferno") SetupInferno(_world);
             if (_target == "hydra") SetupHydra(_world);
+            if (_target == "fire-cast") SetupFireCast(_world);
             if (_target == "loot") SetupLoot(_world);
             if (_target == "cast-lightning") SetupCastLightning(_world);
             if (_target == "lantern-buff") SetupLanternBuff(_world);
@@ -119,6 +126,11 @@ public sealed class PreviewScene : IScene, IDisposable
     public void FixedTick(in AppTick t, InputFrame input)
     {
         _now = t.Value;
+        if (_target == "fire-cast" && _world is { } floorCast)
+        {
+            TickFireCast(floorCast);
+            return;
+        }
         if (_target == "hydra" && _world is { } hydra)
         {
             TickHydra(hydra);
@@ -198,6 +210,10 @@ public sealed class PreviewScene : IScene, IDisposable
         if (_target is "sprites" or "enemies" or "effects" or "blend" or "monsters" or "bosses" or "hero") rc.Device.Clear(Color.Black);
         switch (_target)
         {
+            case "fire-cast":
+                if (_world is not null && _renderer is not null) _renderer.Draw(_world, rc, 1f);
+                DrawTitle(rc, $"불 시전 — {_floorSpell?.Name} / {(_floorCancelled ? "시전 취소·잔불 소멸" : "발밑 점화·소멸·시전 뒤 이동")} / 8방향");
+                break;
             case "hydra":
                 if (_world is not null && _renderer is not null) _renderer.Draw(_world, rc, 1f);
                 DrawTitle(rc, $"하이드라 Lv{_hydraLevel} — 붉은 화염 용 / 대기·발사·8방향 (실제 turret 패턴)");
@@ -790,6 +806,52 @@ public sealed class PreviewScene : IScene, IDisposable
             w.Hero.Pos = w.Hero.PrevPos = grid.Iso.ToWorld(new TileCoord(grid.Size * 0.5f, grid.Size * 0.5f));
         if (w.Defs.Weapons.TryGet("lightning", out var spell)) w.Hero.Weapons[0].Def = spell;
         w.Hero.SpellCastSlot = 0;
+    }
+
+    private void SetupFireCast(World w)
+    {
+        w.Enemies.Clear(); w.Pickups.Clear(); w.Lamps.Clear(); w.LampsPlaced = true;
+        _floorCastCenter = w.Hero.Pos - new Vector2(0f, 60f);
+        _floorSpells = w.Defs.Weapons.All.Where(s => s.Element == Element.Fire).OrderBy(s => s.CastTime).ThenBy(s => s.Id, StringComparer.Ordinal).ToArray();
+        _app.Log.Info("FIRECAST_PREVIEW spells=" + string.Join(",", _floorSpells.Select(s => s.Id + ":" + s.CastTime.ToString(CultureInfo.InvariantCulture))));
+        TickFireCast(w);
+    }
+
+    private void TickFireCast(World w)
+    {
+        if (_floorSpells.Length == 0) return;
+        w.Tick = (int)_now;
+        _begin.Tick(w);
+        var time = _now * World.Dt;
+        var cycle = (int)(time / 2.2f);
+        var phase = time - cycle * 2.2f;
+        _floorCancelled = cycle == _floorSpells.Length;
+        var spell = _floorSpell = _floorCancelled ? _floorSpells[^1] : _floorSpells[cycle % _floorSpells.Length];
+        var set = w.HeroClass?.Sprites.Def;
+        var clip = set?.Clips.Get(spell.CastClip);
+        var length = clip is null ? 0.6f : clip.Sprite.Def.Frames * (clip.FrameTime ?? set!.FrameTime);
+        var castTime = spell.CastTime > 0f ? spell.CastTime : length;
+        var stopAt = _floorCancelled ? castTime * 0.4f : castTime;
+        var facing = FacingMath.FromColumn(cycle % 8, 8);
+        var move = new Vector2(facing.Y, -facing.X);
+        if (cycle != _floorCycle)
+        {
+            _floorCycle = cycle;
+            _renderer!.Fx.Clear();
+        }
+        ref var slot = ref w.Hero.Weapons[0];
+        slot.Def = spell; slot.Level = 1;
+        w.Hero.Pos = _floorCastCenter + move * (Math.Clamp(phase - stopAt, 0f, 0.35f) * 100f);
+        w.Hero.PrevPos = _floorCastCenter + move * (Math.Clamp(phase - stopAt - World.Dt, 0f, 0.35f) * 100f);
+        w.Hero.Facing = phase < stopAt ? facing : move;
+        w.Hero.SpellCastTotal = spell.CastTime;
+        w.Hero.SpellCast = phase < stopAt ? Math.Max(0f, spell.CastTime - phase) : 0f;
+        w.Hero.SpellCastSlot = spell.CastTime > 0f && phase < stopAt ? 0 : -1;
+        w.Hero.CastAnimSpell = spell;
+        w.Hero.Anim.Play(phase < stopAt ? spell.CastClip : phase < stopAt + 0.35f ? ClipKind.Walk : ClipKind.Idle, loop: phase >= stopAt);
+        w.Hero.Anim.Time = phase < stopAt ? phase / castTime * length : phase - stopAt;
+        w.Hero.Anim.Done = false;
+        _renderer!.Fx.Particles.Trails(w, w.Tick);
     }
 
     private void SetupHydra(World w)
