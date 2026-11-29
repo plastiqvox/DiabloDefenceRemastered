@@ -40,10 +40,22 @@ public sealed class GroundGlowRenderer : IDisposable
     /// 아니면 색 × 값(가산). <paramref name="strength"/> 는 예고 세기에 곱함.
     /// </summary>
     public void Draw(SpriteBatch batch, Texture2D pixel, IReadOnlyList<GroundLight> lights, Matrix toTarget, Int2 targetSize, BlendState blend,
-                     bool filter, float strength, float time)
+                     bool filter, float strength, float time, bool occlude = false)
     {
         if (lights.Count == 0) return;
         var p = _effect.Parameters;
+        // 바닥 면에 맞춤(2026-11-29 — GroundGlow.fx): 셰이더 빛의 바닥 y·법선 버퍼가 있을 때만
+        if (Surface is { } s)
+        {
+            p["Conform"]?.SetValue(1f);
+            p["Occlude"]?.SetValue(occlude ? 1f : 0f);
+            p["Camera"]?.SetValue(new XnaVector2(s.Camera.X, s.Camera.Y));
+            p["ViewSize"]?.SetValue(new XnaVector2(s.ViewSize.X, s.ViewSize.Y));
+            p["PxPerWorld"]?.SetValue(targetSize.X / s.ViewSize.X);
+            p["GroundTexture"]?.SetValue(s.Ground);
+            p["NormalTexture"]?.SetValue(s.Normal ?? s.Ground);
+        }
+        else p["Conform"]?.SetValue(0f);
         p["MatrixTransform"]?.SetValue(toTarget * Matrix.CreateOrthographicOffCenter(0, targetSize.X, targetSize.Y, 0, 0, -1));
         p["Time"]?.SetValue(time);
         p["Mode"]?.SetValue(filter ? 1f : 0f);
@@ -83,6 +95,11 @@ public sealed class GroundGlowRenderer : IDisposable
         }
         if (open) batch.End();
     }
+
+    /// <summary>바닥 면에 맞출 때 쓰는 버퍼(셰이더 빛의 바닥 y·법선 — 둘 다 WorldRT 크기·카메라 기준). 프레임마다 <c>WorldRenderer</c> 가 넣는다. null = 화면에 그대로.</summary>
+    public readonly record struct GlowSurface(Texture2D Ground, Texture2D? Normal, Vector2 Camera, Vector2 ViewSize);
+
+    public GlowSurface? Surface { get; set; }
 
     public void Dispose() => _effect.Dispose();
 }

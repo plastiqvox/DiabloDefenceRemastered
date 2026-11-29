@@ -300,6 +300,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         // ── 6층 빛·안개 ─────────────────────────────────────────
         CollectEffectLights(f);
         _light!.Glow = _groundGlow;
+        // 예고 불빛을 바닥 면에 맞춤(2026-11-29 사용자 "스킬 붉은 궤적을 바닥 매쉬 면에 맞게"): 셰이더 빛의 바닥 y·법선 버퍼
+        if (_groundGlow is not null)
+            _groundGlow.Surface = _shaderLight?.GroundRT is { } glowGround ? new GroundGlowRenderer.GlowSurface(glowGround, _shaderLight.NormalRT, cam, world.ViewSize) : null;
         _light!.Build(batch, f, _arena, _app.Options.Reveal);
         device.SetRenderTarget(_worldRT);
         batch.Begin(SpriteSortMode.Deferred, FogBlend.Multiply, SamplerState.LinearClamp);
@@ -2310,7 +2313,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
 
         // 바닥에서 올라오는 예고 불빛(2026-11-15 "바닥에서 붉은 불빛이 나는 느낌으로") — 빛 곱하기 뒤 가산이라 밝은 바닥 위에서도 보이고, 블룸이 번지게 한다
         _groundGlow?.Draw(batch, prim.Pixel, f.GroundLights, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), BlendState.Additive, filter: false,
-                          TelegraphEmissive, f.StageTick / (float)World.TicksPerSecond);
+                          TelegraphEmissive, f.StageTick / (float)World.TicksPerSecond, occlude: true);   // 발광은 바닥·윗면에만(유닛·벽 위에 덧칠하지 않음)
     }
 
     /// <summary>예고 발광 세기(빛 지도 세기에 곱함).</summary>
