@@ -4,7 +4,7 @@ using Matrix = Microsoft.Xna.Framework.Matrix;
 
 namespace DiabloDefenceRemastered.Rendering;
 
-/// <summary>파이어볼트의 실제 경로와 파이어볼트·메테오의 시전 몸 둘레에 화염 재질을 입힌다. 판정과 이동은 시뮬레이션이 맡는다.</summary>
+/// <summary>파이어볼트의 실제 경로와 파이어볼트·메테오·파이어월의 시전 몸 둘레에 화염 재질을 입힌다. 판정과 이동은 시뮬레이션이 맡는다.</summary>
 public sealed class FireSpellArt : IDisposable
 {
     public const string BoltFile = "own/effects/fire/firebolt.png";

@@ -73,6 +73,13 @@ public sealed class Particles
             foreach (var hz in world.Hazards.Items)
             {
                 if (hz.Removed || hz.Effect?.Light is not { Fx: LightFx.Embers } light) continue;
+                if (hz.Effect.Id == "fx_fire_wall")
+                {
+                    if (t % 8 == 0)
+                        Add(new Particle(hz.Pos + Jitter(hz.Radius * 0.65f), Jitter(6f) + new Vector2(0f, -22f), Up, born,
+                            0.35f + 0.20f * Unit(), 0.7f + 0.7f * Unit(), light.Color, Alpha: 0.55f, Core: false));
+                    continue;
+                }
                 var a = Unit() * MathF.Tau;
                 var at = hz.Pos + new Vector2(MathF.Cos(a), MathF.Sin(a) * 0.6f) * hz.Radius * Unit();
                 Add(new Particle(at, Jitter(10f), Up * 1.4f, born, 0.5f + 0.3f * Unit(), 2f + 1.5f * Unit(), light.Color));
@@ -82,7 +89,7 @@ public sealed class Particles
         {
             var hero = world.Hero;
             var spell = hero.SpellCastSlot is >= 0 and < WeaponSlots.SlotCount ? hero.Weapons[hero.SpellCastSlot].Def : hero.CastAnimSpell;
-            var focusedFire = spell?.Id is "firebolt" or "meteor";
+            var focusedFire = spell?.Id is "firebolt" or "meteor" or "fire_wall";
             for (var t = _lastTrailTick + 1; t <= stageTick; t++) CastTick(aura.Element, t, t * World.Dt, aura.Foot, aura.Strength, focusedFire);
         }
         _lastTrailTick = stageTick;

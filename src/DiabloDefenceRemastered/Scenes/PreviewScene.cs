@@ -35,11 +35,12 @@ namespace DiabloDefenceRemastered.Scenes;
 /// <item><c>hero-staff</c>: 실제 장비 선택 경로로 지팡이 외형 3종의 8방향 이동·대기·시전 전환을 확인한다.</item>
 /// <item><c>fire-spells</c>: 리마스터 파이어볼트와 기존 인페르노를 번갈아 재생해 8방향의 시전·비행을 비교한다.</item>
 /// <item><c>meteor</c>: 실제 정의의 시전·낙하·충돌·잔불 시간을 전투·저장 없이 6초마다 반복한다.</item>
+/// <item><c>fire-wall</c>: 실제 정의의 Lv1·Lv8 장판을 가로·대각·세로로 놓고 생성·유지·소멸을 비교한다.</item>
 /// </list>
 /// </summary>
 public sealed class PreviewScene : IScene, IDisposable
 {
-    public static readonly string[] Targets = ["sprites", "enemies", "effects", "tiles", "blend", "fog", "loot", "monsters", "bosses", "hero", "cast-lightning", "loading", "lantern-buff", "minimap", "hero-staff", "fire-spells", "meteor"];
+    public static readonly string[] Targets = ["sprites", "enemies", "effects", "tiles", "blend", "fog", "loot", "monsters", "bosses", "hero", "cast-lightning", "loading", "lantern-buff", "minimap", "hero-staff", "fire-spells", "meteor", "fire-wall"];
     public const int PageTicks = 240;
     public const int SceneTicks = 60;
 
@@ -64,6 +65,9 @@ public sealed class PreviewScene : IScene, IDisposable
     private Vector2 _meteorTarget;
     private int _meteorCycle = -1;
     private bool _meteorSpawned, _meteorImpact;
+    private Vector2 _wallCenter;
+    private int _wallCycle = -1, _wallLevel;
+    private bool _wallSpawned;
 
     /// <param name="target"><see cref="AppOptions.Preview"/> 값.</param>
     public PreviewScene(AppServices app, string target)
@@ -85,15 +89,16 @@ public sealed class PreviewScene : IScene, IDisposable
 
     public void Enter(SceneStack stack)
     {
-        if (_target is not ("cast-lightning" or "loading" or "lantern-buff" or "minimap" or "hero-staff" or "fire-spells" or "meteor")) Art.PreloadAll();
-        if (_target is "tiles" or "fog" or "loot" or "cast-lightning" or "lantern-buff" or "hero-staff" or "fire-spells" or "meteor") _world = CreateWorld();
+        if (_target is not ("cast-lightning" or "loading" or "lantern-buff" or "minimap" or "hero-staff" or "fire-spells" or "meteor" or "fire-wall")) Art.PreloadAll();
+        if (_target is "tiles" or "fog" or "loot" or "cast-lightning" or "lantern-buff" or "hero-staff" or "fire-spells" or "meteor" or "fire-wall") _world = CreateWorld();
         if (_target == "hero-staff" && _world is not null) SetupHeroStaff(_world);
         if (_target == "fire-spells" && _world is not null) SetupFireSpells(_world);
-        if (_target is "fog" or "loot" or "cast-lightning" or "lantern-buff" or "hero-staff" or "fire-spells" or "meteor" && _world is not null)
+        if (_target is "fog" or "loot" or "cast-lightning" or "lantern-buff" or "hero-staff" or "fire-spells" or "meteor" or "fire-wall" && _world is not null)
         {
             _renderer = new WorldRenderer(_app);
             _renderer.Attach(_world);
             if (_target == "meteor") SetupMeteor(_world);
+            if (_target == "fire-wall") SetupFireWall(_world);
             if (_target == "loot") SetupLoot(_world);
             if (_target == "cast-lightning") SetupCastLightning(_world);
             if (_target == "lantern-buff") SetupLanternBuff(_world);
@@ -105,6 +110,11 @@ public sealed class PreviewScene : IScene, IDisposable
     public void FixedTick(in AppTick t, InputFrame input)
     {
         _now = t.Value;
+        if (_target == "fire-wall" && _world is { } wall)
+        {
+            TickFireWall(wall);
+            return;
+        }
         if (_target == "meteor" && _world is { } meteor)
         {
             TickMeteor(meteor);
@@ -169,6 +179,10 @@ public sealed class PreviewScene : IScene, IDisposable
         if (_target is "sprites" or "enemies" or "effects" or "blend" or "monsters" or "bosses" or "hero") rc.Device.Clear(Color.Black);
         switch (_target)
         {
+            case "fire-wall":
+                if (_world is not null && _renderer is not null) _renderer.Draw(_world, rc, 1f);
+                DrawTitle(rc, $"파이어월 Lv{_wallLevel} — 생성·흐르는 불길·소멸 / 가로·대각·세로 (실제 장판 수·반경·지속)");
+                break;
             case "meteor":
                 if (_world is not null && _renderer is not null) _renderer.Draw(_world, rc, 1f);
                 DrawTitle(rc, "메테오 — 시전·예고·낙하·충돌·잔불 / 6초 반복 (실제 시간·반경 정의)");
@@ -749,6 +763,77 @@ public sealed class PreviewScene : IScene, IDisposable
             w.Hero.Pos = w.Hero.PrevPos = grid.Iso.ToWorld(new TileCoord(grid.Size * 0.5f, grid.Size * 0.5f));
         if (w.Defs.Weapons.TryGet("lightning", out var spell)) w.Hero.Weapons[0].Def = spell;
         w.Hero.SpellCastSlot = 0;
+    }
+
+    private void SetupFireWall(World w)
+    {
+        w.Enemies.Clear();
+        w.Pickups.Clear();
+        w.Lamps.Clear();
+        w.LampsPlaced = true;
+        _wallCenter = w.Hero.Pos - new Vector2(0f, 80f);
+        w.Hero.Weapons[0].Def = w.Defs.Weapons.Get("fire_wall");
+        TickFireWall(w);
+    }
+
+    /// <summary>실제 정의의 수·반경·간격·지속을 읽는 표시용 벽이다. 전투·저장은 진행하지 않는다.</summary>
+    private void TickFireWall(World w)
+    {
+        w.Tick = (int)_now;
+        _begin.Tick(w);
+        var time = _now * World.Dt;
+        var cycle = (int)(time / 12f);
+        var phase = time - cycle * 12f;
+        var spell = w.Hero.Weapons[0].Def!;
+        _wallLevel = cycle % 2 == 0 ? 1 : spell.MaxLevel;
+        var level = _wallLevel - 1;
+        var radius = spell.Levels["radius"][level]!.Value;
+        var duration = spell.Levels["duration"][level]!.Value;
+        var count = (int)spell.Levels["count"][level]!.Value;
+        var angle = cycle / 2 % 4 * MathF.PI / 4f;
+        var across = new Vector2(MathF.Cos(angle), MathF.Sin(angle));
+        var facing = new Vector2(-across.Y, across.X);
+        if (cycle != _wallCycle)
+        {
+            _wallCycle = cycle;
+            _wallSpawned = false;
+            w.Hazards.Clear();
+            _renderer!.Fx.Clear();
+        }
+        w.Hero.Pos = w.Hero.PrevPos = _wallCenter - facing * 80f;
+        if (!_wallSpawned && phase >= spell.CastTime)
+        {
+            _wallSpawned = true;
+            for (var i = 0; i < count; i++)
+            {
+                var hz = w.Hazards.Add();
+                hz.Effect = spell.Effect!.Effect.Def;
+                hz.Pos = hz.PrevPos = _wallCenter + across * ((i - (count - 1) * 0.5f) * radius * 1.6f);
+                hz.Radius = radius;
+                hz.Duration = hz.TimeLeft = duration;
+                hz.SpawnTick = (int)MathF.Round((cycle * 12f + spell.CastTime) / World.Dt);
+            }
+        }
+        for (var i = 0; i < w.Hazards.Count; i++)
+        {
+            var hz = w.Hazards[i];
+            hz.Age = (w.Tick - hz.SpawnTick) * World.Dt;
+            hz.TimeLeft = Math.Max(0f, hz.Duration - hz.Age);
+            if (hz.TimeLeft <= 0f) w.Hazards.RemoveAt(i);
+        }
+        w.Hazards.Compact();
+        w.Hero.Facing = facing;
+        w.Hero.CastAnimSpell = spell;
+        w.Hero.SpellCastSlot = 0;
+        w.Hero.SpellCastTotal = spell.CastTime;
+        w.Hero.SpellCast = Math.Max(0f, spell.CastTime - phase);
+        w.Hero.Anim.Play(phase < spell.CastTime ? ClipKind.CastFire : ClipKind.Idle, loop: phase >= spell.CastTime);
+        var castLength = w.HeroClass?.Sprites.Def is { } set && set.Clips.Get(ClipKind.CastFire) is { } clip
+            ? clip.Sprite.Def.Frames * (clip.FrameTime ?? set.FrameTime) : 0.6f;
+        w.Hero.Anim.Time = phase < spell.CastTime ? phase / spell.CastTime * castLength : phase - spell.CastTime;
+        w.Hero.Anim.Done = false;
+        _renderer!.Fx.Consume(w.Presentation, w.Tick);
+        w.Presentation.Clear();
     }
 
     private void SetupMeteor(World w)

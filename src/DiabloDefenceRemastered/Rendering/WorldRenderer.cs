@@ -43,6 +43,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private readonly LightningCastRibbon _castLightning = new();
     private FireSpellArt? _fireSpells;
     private MeteorArt? _meteors;
+    private FireWallArt? _fireWall;
     private readonly UiCanvas _ui;
     private World? _world;
     private ArenaRenderer? _arena;
@@ -207,6 +208,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         var prim = g.Primitives;
         _lightTex = prim.Light;
         _fireSpells?.Begin(Art.Store.Load(FireSpellArt.BoltFile), Art.Store.Load(FireSpellArt.CastFile));
+        _fireWall?.Begin(Art.Store.Load(FireWallArt.TextureFile));
         _meteors?.Begin(Art.Store.Load(MeteorArt.Folder + "meteor_core.png"), Art.Store.Load(MeteorArt.Folder + "meteor_tail.png"),
             Art.Store.Load(MeteorArt.Folder + "meteor_impact.png"), Art.Store.Load(MeteorArt.Folder + "meteor_ground.png"), prim.Pixel);
         if (_meteors is { Ready: true } meteors)
@@ -265,10 +267,11 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         DrawOutsideEnemies(batch, f, back: true);
         if (_room is null) _arena?.DrawGroup(batch, WallGroup.Back, prim, _shaderLight);
         DrawLayer1(batch, f, prim);
-        if (_meteors is { HasGround: true } meteorGround)
+        if (_meteors is { HasGround: true } || _fireWall is { HasFlames: true })
         {
             batch.End();
-            meteorGround.DrawGround(batch, toTarget, new Int2(_worldRT!.Width, _worldRT.Height));
+            _meteors?.DrawGround(batch, toTarget, new Int2(_worldRT!.Width, _worldRT.Height));
+            _fireWall?.Draw(batch, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), _room is not null ? DepthRead : null);
             batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, _room is not null ? DepthRead : null, null, noShadow, toTarget);
         }
         DrawCorpses(batch, f);
@@ -404,6 +407,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _mist = new FrostMist(device);
             _fireSpells = FireSpellArt.TryLoad(device, _app.Log);
             _meteors = MeteorArt.TryLoad(device, _app.Log);
+            _fireWall = FireWallArt.TryLoad(device, _app.Log);
             try { _brightness = new Effect(device, File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Shaders", "Brightness.mgfxo"))); }
             catch (Exception e) { _app.Log.Info($"BRIGHTNESS shader=off reason=\"{e.GetType().Name}: {e.Message}\""); }   // 없으면 밝기 설정이 효과 없음
         }
@@ -444,7 +448,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                     _room is null ? 0f : Math.Clamp((float.IsNaN(footY) ? dest.Y1 : footY) / 4096f, 1e-5f, 1f));
 
     /// <summary>
-    /// 파이어볼트·메테오는 몸 둘레에 흐르는 전용 재질을 쓴다. 다른 불 주문과 재질·셰이더를 못 읽은 경우에는 기존 불벽 그림 세 겹을 유지한다.
+    /// 파이어볼트·메테오·파이어월은 몸 둘레에 흐르는 전용 재질을 쓴다. 다른 불 주문과 재질·셰이더를 못 읽은 경우에는 기존 불벽 그림 세 겹을 유지한다.
     /// 시전 세기는 원래 몸 애니메이션의 진행 비율을 따른다.
     /// </summary>
     private void CastFlames(WorldFrame f)
@@ -453,7 +457,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         var hero = f.World.Hero;
         if (_fireSpells is { } fire && ModernFireSpell(hero) is { } spell)
         {
-            fire.AddCast(f.HeroDraw, aura.Strength, (f.StageTick - 1 + _alphaInterp) * World.Dt, spell.Id == "meteor");
+            fire.AddCast(f.HeroDraw, aura.Strength, (f.StageTick - 1 + _alphaInterp) * World.Dt, spell.Id != "firebolt");
             return;
         }
         if (!f.World.Defs.Sprites.TryGet(CastFlameSprite, out var def) || !Art.TryGetSprite(def, "", out var fh)) return;
@@ -475,7 +479,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     {
         if (_fireSpells is not { Ready: true }) return null;
         var spell = hero.SpellCastSlot is >= 0 and < WeaponSlots.SlotCount ? hero.Weapons[hero.SpellCastSlot].Def : hero.CastAnimSpell;
-        return spell?.Id is "firebolt" or "meteor" ? spell : null;
+        return spell?.Id is "firebolt" or "meteor" or "fire_wall" ? spell : null;
     }
 
     private void DrawHero(SpriteBatch batch, WorldFrame f)
@@ -806,8 +810,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var age = (tick - hz.SpawnTick) * World.Dt;
             var scale = hz.EffectScale > 0f ? hz.EffectScale : EffectPlayback.Scale(def, hz.Radius, 1f);
             var tint = Mul(def.Tint, hz.Tint);
-            var modernMeteor = _meteors?.AddHazard(hz, pos, age + _alphaInterp * World.Dt) == true;
-            if (!modernMeteor && def.Scatter is { } scatter)
+            var modernHazard = _meteors?.AddHazard(hz, pos, age + _alphaInterp * World.Dt) == true
+                || _fireWall?.Add(hz, pos, age + _alphaInterp * World.Dt) == true;
+            if (!modernHazard && def.Scatter is { } scatter)
             {
                 var key = StableHash.Of((uint)hz.SpawnTick, hz.Id.Key);
                 var count = ScatterLayout.Count(scatter, hz.Radius);
@@ -816,7 +821,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                     DrawEffectSprite(batch, f, def, age, pos + ScatterLayout.Offset(scatter, key, i, hz.Radius), scale, tint, Vector2.Zero,
                                      ScatterLayout.StartFrame(key, i, frames));
             }
-            else if (!modernMeteor)
+            else if (!modernHazard)
             {
                 // 설치형 머리(2026-11-18 하이드라): 쏜 쪽을 보고, 쏜 직후엔 공격 그림(attack)을 한 번 — 끝나면 본 그림 반복
                 var (show, showAge) = (def, age);
@@ -830,14 +835,16 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             }
             if (def.Light is { } light)
             {
-                f.ShortLights.Add(new PointLight(pos, hz.Radius * light.RadiusMul, light.Color, 1f));
+                var wallFade = _fireWall is { Ready: true } && def.Id == "fx_fire_wall"
+                    ? FireWallArt.Fade(hz, age + _alphaInterp * World.Dt) : 1f;
+                f.ShortLights.Add(new PointLight(pos, hz.Radius * light.RadiusMul, light.Color, wallFade));
                 AddHeat(f);
                 // 바닥 빛(흩뿌린 조각 장판은 점 빛만) — 2026-11-17 엔 불길·번개 기둥 그림을 키워 찍었는데 서 있는 불길 뒤에 흐린 큰 불길이 잔상처럼 남았다(FloorStamp)
                 if (def.Scatter is null)
                 {
                     _scratch.Clear();
                     CollectEffect(def, age, pos, scale, tint, Vector2.Zero, 0, _scratch);
-                    FloorStamp(f, _scratch, pos, light.Color, EffectStampGain);
+                    FloorStamp(f, _scratch, pos, light.Color, EffectStampGain * wallFade);
                 }
             }
             f.Shapes.Add(new ShapeDraw(prim.Circle, new Rectangle(0, 0, prim.Circle.Width, prim.Circle.Height),
@@ -2698,6 +2705,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _castLightning.Dispose();
         _fireSpells?.Dispose();
         _meteors?.Dispose();
+        _fireWall?.Dispose();
         _shaderLight?.Dispose();
         _bloom?.Dispose();
         _blood?.Dispose();
