@@ -51,6 +51,24 @@ public class RealAudioDataTests
             real.Categories.Select(c => c.Id));
     }
 
+    /// <summary>
+    /// 2026-11-29 "메테오가 바닥에 떨어졌을 때 소리가 없음"·"박력 있게": 낙하음은 앞 1.8초를 건너뛰어 최고조 끝이 착지(1.2초)와 맞고,
+    /// 두 소리 모두 기본 설정(0.8 × 0.8)에서 재생 음량 상한 1 에 닿으며, 충돌음은 낮게(0.85).
+    /// </summary>
+    [Fact]
+    public void Meteor_LaunchTrimmedToLanding_LoudAndDeep()
+    {
+        var defs = RealAudioDefs();
+        var launch = defs.Sounds.Get("snd_d2_meteor");
+        var impact = defs.Sounds.Get("snd_d2_meteor_impact");
+        Assert.Equal(1.8f, launch.Start);
+        Assert.Equal(0.85f, impact.Pitch);
+        var d = defs.Rules.Audio!.Defaults!;
+        float Played(SoundDef s) => defs.Rules.Audio.Categories.First(c => c.Id == s.Category).Volume * s.Volume * d.Master * d.Sfx;
+        Assert.True(Played(launch) >= 1f, $"{Played(launch)}");
+        Assert.True(Played(impact) >= 1f, $"{Played(impact)}");
+    }
+
     [Fact]
     public void Validator_OnlyMissingTargetsOfKindsNotYetInRepo()
     {

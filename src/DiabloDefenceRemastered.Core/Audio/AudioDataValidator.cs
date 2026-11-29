@@ -81,6 +81,9 @@ public sealed class AudioDataValidator : IDataValidator
             if (s.Volume < 0f) ctx.Add(SoundsFile, $"{at}.volume", $"소리 '{s.Id}' 음량 {s.Volume} < 0");
             if (s.MaxInstances is < 1) ctx.Add(SoundsFile, $"{at}.max_instances", $"소리 '{s.Id}' max_instances {s.MaxInstances} < 1");
             if (s.MinInterval is < 0f) ctx.Add(SoundsFile, $"{at}.min_interval", $"소리 '{s.Id}' min_interval < 0");
+            if (s.Pitch is < 0.5f or > 2f) ctx.Add(SoundsFile, $"{at}.pitch", $"소리 '{s.Id}' pitch {s.Pitch} 는 0.5~2 여야 한다(재생은 ±1 옥타브)");
+            if (s.Start < 0f) ctx.Add(SoundsFile, $"{at}.start", $"소리 '{s.Id}' start {s.Start} < 0");
+            if (s.Start > 0f && s.Loop) ctx.Add(SoundsFile, $"{at}.start", $"반복 소리 '{s.Id}' 는 start 를 쓸 수 없다");
             if (s.PitchJitter is < 0f or >= 0.5f) ctx.Add(SoundsFile, $"{at}.pitch_jitter", $"소리 '{s.Id}' pitch_jitter {s.PitchJitter} 는 0 이상 0.5 미만이어야 한다");
         }
     }

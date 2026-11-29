@@ -6,7 +6,8 @@ namespace DiabloDefenceRemastered.Audio;
 /// <summary>
 /// 효과음 재생 (소유 WP8, 설계서 7.9 "재생"). <see cref="SoundPipeline"/> 이 고른 소리(<see cref="SoundPlay"/>)만 튼다 — 고르기·제한은 여기서 하지 않는다.
 /// <list type="bullet">
-/// <item>WAV 는 <see cref="SoundEffect.FromFile"/>(파이프라인 없음, 가져오기가 16비트 PCM 으로 바꿔 둠). 액트 시작 때 <see cref="Preload"/>, 빠진 것은 처음 쓸 때 읽는다.</item>
+/// <item>WAV 는 <see cref="SoundEffect.FromFile"/>(파이프라인 없음, 가져오기가 16비트 PCM 으로 바꿔 둠). 액트 시작 때 <see cref="Preload"/>, 빠진 것은 처음 쓸 때 읽는다.
+/// 정의에 <c>start</c> 가 있으면 PCM 을 그만큼 잘라 따로 만든다(<see cref="Trimmed"/> — 파일·초마다 하나).</item>
 /// <item>목소리 칸: 효과음 인스턴스 <c>voices</c> + 8 칸(고르기 수와 장치 상태가 어긋나도 새 소리를 받을 여유 — 고르기 결과와 무관) + 반복 소리 칸(소리 ID 마다 하나).
 /// 칸이 실제로 아직 소리를 내고 있으면 그 칸만 건너뛴다(<see cref="SoundState"/> 는 재생에만 쓰고 고르기에 쓰지 않는다).</item>
 /// <item>음량 = 설정(전체 × 효과음) × 분류 × 정의, 높낮이 배율 → MonoGame 옥타브(log2), 좌우 −1..1.</item>
@@ -45,7 +46,7 @@ public sealed class SoundBank : ISoundSink, IDisposable
 
     public void Play(in SoundPlay play)
     {
-        if (Effect(play.File) is not { } effect) return;
+        if ((play.Def.Start > 0f ? Trimmed(play.File, play.Def.Start) : Effect(play.File)) is not { } effect) return;
         var slot = FreeSlot();
         if (slot < 0)
         {
@@ -169,6 +170,24 @@ public sealed class SoundBank : ISoundSink, IDisposable
             e = null;
         }
         _effects[file] = e;
+        return e;
+    }
+
+    /// <summary>앞 <paramref name="start"/> 초를 잘라 낸 소리(16비트 PCM WAV 의 data 덩어리를 블록 단위로 자름). 못 읽으면 null(경고 한 번).</summary>
+    private SoundEffect? Trimmed(string file, float start)
+    {
+        var key = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{file}@{start}");
+        if (_effects.TryGetValue(key, out var e)) return e;
+        try
+        {
+            e = WavTrim.Load(Path.Combine(_root, file), start);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException or NotSupportedException or NoAudioHardwareException or InvalidDataException)
+        {
+            _log.Warn($"AUDIO 소리 파일을 읽지 못했다: {file} start={start} ({ex.Message})");
+            e = null;
+        }
+        _effects[key] = e;
         return e;
     }
 

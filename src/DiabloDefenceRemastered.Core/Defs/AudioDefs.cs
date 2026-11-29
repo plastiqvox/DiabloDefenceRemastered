@@ -22,9 +22,16 @@ public sealed record SoundDef : IDef
     public float? MinInterval { get; init; }
     /// <summary>높낮이 ± 비율.</summary>
     public float PitchJitter { get; init; }
+    /// <summary>기본 높낮이 배율(2026-11-29 — 1 보다 작으면 낮고 길게: 메테오 충돌음을 묵직하게). ± 는 <see cref="PitchJitter"/> 를 이 위에 곱한다.</summary>
+    public float Pitch { get; init; } = 1f;
     /// <summary>분류의 화면 밖 규칙 덮어쓰기.</summary>
     public bool? Offscreen { get; init; }
     public bool Loop { get; init; }
+    /// <summary>
+    /// 앞에서 건너뛸 초(2026-11-29 — 반복 소리 제외). 디아2 메테오 낙하음(3.5초, 2.5~3초가 가장 큼)은 디아2 낙하 시간에 맞춘 것이라 1.2초 만에 떨어지는 우리 메테오에서는
+    /// 최고조가 착지 뒤에 와 충돌음을 덮었다 — 앞을 잘라 끝이 착지와 맞게 한다. 길이 계산(<c>SoundMixer</c>)도 그만큼 줄인다.
+    /// </summary>
+    public float Start { get; init; }
 }
 
 /// <summary>음악 <c>music[]</c>.</summary>

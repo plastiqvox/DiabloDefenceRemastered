@@ -201,8 +201,9 @@ public sealed class SoundMixer
             1 => def.Files[0],
             _ => def.Files[_random.Index(def.Files.Count)],
         };
-        var pitch = def.PitchJitter > 0f ? 1f + _random.Range(-def.PitchJitter, def.PitchJitter) : 1f;
+        var pitch = def.Pitch * (def.PitchJitter > 0f ? 1f + _random.Range(-def.PitchJitter, def.PitchJitter) : 1f);
         var ticks = file.Length > 0 ? _durations.Ticks(file, pitch) : 0;
+        if (ticks > 0 && def.Start > 0f) ticks = Math.Max(1, ticks - (int)MathF.Round(def.Start * TicksPerSecond / pitch));   // 앞을 건너뛴 만큼 짧다
         if (ticks <= 0)
         {
             _missingLength++;

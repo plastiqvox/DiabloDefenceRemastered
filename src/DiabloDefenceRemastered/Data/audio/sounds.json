@@ -19,8 +19,12 @@
     { "id": "snd_stone_curse", "files": ["d1/sound/sfx/misc/scurse.wav"],   "category": "weapon_fire" },
     // 디아2 주문(2026-11-18 "소리도 디아2 꺼 써도 돼" — 가져오기 d2 명령, Assets/d2/sound). 프로즌 오브 전용 소리는 원본 표에 없어 얼음 화살
     { "id": "snd_d2_frozen_orb",    "files": ["d2/sound/icebolt1.wav"],      "category": "weapon_fire" },
-    { "id": "snd_d2_meteor",        "files": ["d2/sound/meteorlaunch.wav"],  "category": "weapon_fire" },
-    { "id": "snd_d2_meteor_impact", "files": ["d2/sound/meteorimpact.wav"],  "category": "weapon_hit", "pitch_jitter": 0.05 },
+    // 메테오(2026-11-29 사용자 "바닥에 떨어졌을 때 소리가 없음"): 낙하음 3.5초는 2.5~3초가 가장 크고 3.2초에 끝난다(디아2 낙하 시간). 우리 돌은 1.2초에 떨어져
+    // 최고조가 착지 뒤에 와 충돌음을 덮었다 → 앞 1.8초를 건너뛰어 원래 3.0초 지점이 착지와 맞게.
+    // 사용자 "메테오 소리가 박력 있게 커졌으면": 두 파일은 이미 최대치(0.97·1.0)라 파일은 못 키움 → 기본 설정(전체 0.8 × 효과음 0.8)에서도 재생 음량이 상한 1 에 닿게
+    // (분류 배율 × 정의 ≥ 1.56), 충돌음은 0.85배 높낮이로 낮고 길게
+    { "id": "snd_d2_meteor",        "files": ["d2/sound/meteorlaunch.wav"],  "category": "weapon_fire", "start": 1.8, "volume": 2.7 },
+    { "id": "snd_d2_meteor_impact", "files": ["d2/sound/meteorimpact.wav"],  "category": "weapon_hit", "pitch": 0.85, "pitch_jitter": 0.05, "volume": 3.2 },
     { "id": "snd_d2_hammer",        "files": ["d2/sound/hammerlaunch1.wav"], "category": "weapon_fire" },
     { "id": "snd_d2_bonespear",     "files": ["d2/sound/bonespear1.wav"],    "category": "weapon_fire" },
     { "id": "snd_d2_bonespirit",    "files": ["d2/sound/bonespirit1.wav"],   "category": "weapon_fire" },

@@ -139,6 +139,27 @@ public class SoundMixerTests
         Assert.Equal(0, mixer.ActiveVoices(p.EndTick));
     }
 
+    /// <summary>2026-11-29 소리 정의 start: 앞을 건너뛴 만큼 자리를 일찍 비운다(높낮이 배율도 반영).</summary>
+    [Fact]
+    public void Start_ShortensLength()
+    {
+        var mixer = new SoundMixer(Rules(), new FakeDurations(3.5), seed: 7);
+        mixer.Request(new SoundRequest(Sound("trim") with { Start = 1.8f }, 0, View.Center));
+        var p = Assert.Single(mixer.Mix(100, View));
+        Assert.Equal(210 - 108, p.EndTick - 100);
+    }
+
+    /// <summary>2026-11-29 소리 정의 pitch: 기본 높낮이에 ± 를 곱하고, 낮으면 길게 자리를 차지한다.</summary>
+    [Fact]
+    public void Pitch_BaseTimesJitter_LongerWhenLower()
+    {
+        var mixer = new SoundMixer(Rules(), new FakeDurations(1.0), seed: 7);
+        mixer.Request(new SoundRequest(Sound("deep") with { Pitch = 0.85f, PitchJitter = 0.05f }, 0, View.Center));
+        var p = Assert.Single(mixer.Mix(100, View));
+        Assert.InRange(p.Pitch, 0.85f * 0.95f, 0.85f * 1.05f);
+        Assert.True(p.EndTick - 100 > 60);
+    }
+
     [Fact]
     public void SlotFree_RealSoundIndexLength()
     {
