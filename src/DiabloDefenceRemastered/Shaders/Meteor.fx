@@ -1,4 +1,4 @@
-// 메테오 전용: 암석 체격은 고정하고 용암 균열·꼬리·충돌 불꽃·잔불에 서로 다른 흐름을 준다.
+// 메테오 전용: 폭발·잔불은 실제 연속 원화를 재생한다. 낙하 암석·꼬리 재질은 기존 방식을 유지한다.
 #if OPENGL
     #define SV_POSITION POSITION
     #define VS_SHADERMODEL vs_3_0
@@ -9,6 +9,10 @@
 #endif
 float4x4 MatrixTransform;
 float Kind, Age, Progress, Seed, Emission;
+float4 GroundFrame, GroundNextFrame;
+float GroundFrameBlend;
+float4 ImpactFrame, ImpactNextFrame;
+float ImpactFrameBlend;
 texture SpriteTexture;
 sampler2D SpriteSampler : register(s0) = sampler_state
 {
@@ -29,32 +33,47 @@ float Noise(float2 p)
 }
 float4 GroundPS(VSOut i)
 {
-    float2 uv = i.Tex;
-    float rise = saturate((0.74-uv.y)/0.50);
-    float4 crust = tex2D(SpriteSampler,uv);
-    float crustHeat = smoothstep(0.18,0.60,crust.r-crust.b*0.6);
-    // 불꽃이 원래 윤곽 밖으로도 움직이게 한다. 차가운 돌 조각의 좌표·알파는 고정한다.
-    uv.x += sin(uv.y*14-Age*9+Seed)*0.035*rise;
-    uv.y += sin(uv.x*16+Age*11+Seed)*0.018*rise;
-    float phase = frac(Age*1.4+Seed);
-    float4 fire = lerp(tex2D(SpriteSampler,uv+float2(0,phase*0.23*rise)),
-                       tex2D(SpriteSampler,uv+float2(0,frac(phase+0.5)*0.23*rise)),abs(phase*2-1));
-    float heat = smoothstep(0.16,0.60,fire.r-fire.b*0.6);
-    float flow = Noise(float2(i.Tex.x*12+Seed,i.Tex.y*14+Age*7));
-    fire *= heat*rise*lerp(0.55,1.0,smoothstep(0.20,0.65,flow));
-    crust *= 1-crustHeat*rise;
-    float4 c = fire+crust*(1-fire.a);
+    float4 c = tex2D(SpriteSampler,i.Tex);
     c *= smoothstep(0.02,0.16,c.a);
     if (Emission > 0.5)
     {
         float glow = smoothstep(0.18,0.70,c.r-c.b*0.6);
-        c.rgb *= glow*(0.22+0.06*sin(Age*7+i.Tex.x*15+Seed)); c.a=0;
+        c.rgb *= glow*0.08; c.a=0;
+    }
+    return c*i.Color;
+}
+float4 GroundFirePS(VSOut i)
+{
+    // 바닥 위치와 UV는 고정한다. 불꽃의 솟음·분열·소멸은 그림 자체에 들어 있다.
+    float4 a = tex2D(SpriteSampler,GroundFrame.xy+i.Tex*GroundFrame.zw);
+    float4 b = tex2D(SpriteSampler,GroundNextFrame.xy+i.Tex*GroundNextFrame.zw);
+    float4 c = lerp(a,b,GroundFrameBlend);
+    c *= smoothstep(0.02,0.16,c.a);
+    if (Emission > 0.5)
+    {
+        float glow = smoothstep(0.18,0.70,c.r-c.b*0.6);
+        c.rgb *= glow*0.12; c.a=0;
+    }
+    return c*i.Color;
+}
+float4 ImpactPS(VSOut i)
+{
+    // 고정된 착탄점에서 점화·폭발·파편 비산·분진 소멸의 실제 원화를 한 번 재생한다.
+    float4 a = tex2D(SpriteSampler,ImpactFrame.xy+i.Tex*ImpactFrame.zw);
+    float4 b = tex2D(SpriteSampler,ImpactNextFrame.xy+i.Tex*ImpactNextFrame.zw);
+    float4 c = lerp(a,b,ImpactFrameBlend);
+    c *= smoothstep(0.02,0.16,c.a);
+    if (Emission > 0.5)
+    {
+        float hot = smoothstep(0.22,0.78,max(c.r,max(c.g,c.b)));
+        c.rgb *= hot*0.20; c.a=0;
     }
     return c*i.Color;
 }
 float4 MainPS(VSOut i) : COLOR0
 {
     float2 uv = i.Tex;
+    if (Kind > 4.5) return GroundFirePS(i);
     if (Kind > 3.5)
     {
         // 화면의 2:1 타원. 실제 폭발 반경을 읽고, 도착할수록 둘레의 맥동이 빨라진다.
@@ -68,35 +87,25 @@ float4 MainPS(VSOut i) : COLOR0
         return c*i.Color;
     }
     if (Kind > 2.5) return GroundPS(i);
+    if (Kind > 1.5) return ImpactPS(i);
     float noise = Noise(float2(uv.x*9+Seed, uv.y*11+Age*8));
     if (Kind > 0.5)
     {
         float height = saturate((0.85-uv.y)/0.85);
-        float amp = Kind < 1.5 ? 0.065 : 0.035;
-        if (Kind < 1.5)
-        {
-            // 꼬리의 큰 불길은 느리게 말리고, 가는 결은 더 빠르게 위로 흐른다.
-            uv.x += sin(uv.y*7-Age*7+Seed)*0.045*height;
-        }
-        else
-        {
-            // 착탄점은 고정하고 안쪽 불꽃·분진이 바깥과 위로 밀려 나오게 한다.
-            float2 outward = uv-float2(0.5,0.88);
-            uv -= outward*Age*0.10;
-            uv.x += outward.x*sin(length(outward)*14-Age*13+Seed)*0.035;
-        }
+        float amp = 0.065;
+        // 꼬리의 큰 불길은 느리게 말리고, 가는 결은 더 빠르게 위로 흐른다.
+        uv.x += sin(uv.y*7-Age*7+Seed)*0.045*height;
         uv.x += sin(uv.y*15+Age*12+Seed)*amp*height + (noise-0.5)*amp*height;
         uv.y += sin(uv.x*11+Age*9+Seed)*0.018*height;
         // 두 위상을 교차 합성해 위로 흐르고, 반복할 때 튀지 않게 한다.
         float phase = frac(Age*1.7+Seed);
-        float shift = (Kind < 1.5 ? 0.32 : 0.15)*height;
+        float shift = 0.32*height;
         float2 a = uv+float2(0,phase*shift), b=uv+float2(0,frac(phase+0.5)*shift);
         float4 c = lerp(tex2D(SpriteSampler,a),tex2D(SpriteSampler,b),abs(phase*2-1));
         float hot = smoothstep(0.22,0.78,max(c.r,max(c.g,c.b)));
         float breakup = lerp(0.40,1.0,smoothstep(0.18,0.70,noise));
         c *= smoothstep(0.02,0.16,c.a)*lerp(1.0,breakup,height*(1-hot*0.5));
-        if (Kind > 1.5 && Kind < 2.5) c.rgb *= 1-Progress*0.35;
-        if (Emission > 0.5) { c.rgb *= hot*(Kind < 1.5 ? 0.24 : 0.20); c.a=0; }
+        if (Emission > 0.5) { c.rgb *= hot*0.24; c.a=0; }
         return c*i.Color;
     }
     float4 rock = tex2D(SpriteSampler,uv);

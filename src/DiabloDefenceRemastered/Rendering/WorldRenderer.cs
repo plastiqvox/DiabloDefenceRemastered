@@ -216,7 +216,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _fireWall?.Begin(Art.Store.Load(FireWallArt.TextureFile));
         _inferno?.Begin(Art.Store.Load(InfernoArt.TextureFile), world, _heroSet);
         _meteors?.Begin(Art.Store.Load(MeteorArt.Folder + "meteor_core.png"), Art.Store.Load(MeteorArt.Folder + "meteor_tail.png"),
-            Art.Store.Load(MeteorArt.Folder + "meteor_impact.png"), Art.Store.Load(MeteorArt.Folder + "meteor_ground.png"), prim.Pixel);
+            Art.Store.Load(MeteorArt.ImpactFile), Art.Store.Load(MeteorArt.GroundBaseFile), Art.Store.Load(MeteorArt.GroundFlameFile), prim.Pixel);
         if (_meteors is { Ready: true } meteors)
             foreach (var projectile in world.Projectiles.Items) meteors.AddProjectile(projectile, _alphaInterp);
         _ringTex = prim.Ring;

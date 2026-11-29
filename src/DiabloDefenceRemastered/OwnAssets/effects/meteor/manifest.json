@@ -72,6 +72,54 @@
         874
       ],
       "prompt_file": "meteor_ground.prompt.txt"
+    },
+    {
+      "id": "meteor_ground_base",
+      "file": "meteor_ground_base.png",
+      "prompt_file": "meteor_ground_base.prompt.txt",
+      "prompt": "Use case: precise-object-edit. Edit target: the attached transparent meteor ground-residue material. Produce ONE production static ground-bed bitmap at 1536x1024 RGBA. REMOVE ALL upright flame tongues, fire jets, airborne sparks and smoke. Retain the detailed black angular volcanic fragments, dark burnt surfaces, deep-red embers and thin glowing orange molten cracks BETWEEN and ON the rocks. There must be no fire silhouette left rising above the rocks, because a separately animated flame layer will be placed above it in the game. Preserve the same low oval composition, rock identities, camera, scale, width and fixed floor-contact center at (50%,65%). Fill the removed fire/smoke with genuine transparent alpha, retaining rock surfaces behind it where needed. Charcoal crust should stay dark and readable, hot cracks restrained rather than white. Keep the whole bed inside the original canvas; no expanding white/orange glow, no new rocks, no floor or environment, no symbols, no copied game art. Same transparent background and clean alpha; no white/black/checkerboard matte, no text. One still object only, no grid or frames.",
+      "generator": "built-in imagegen",
+      "source": "C:\\Users\\plast\\.codex\\generated_images\\01a2035e-2d3f-7b13-998a-1c09d0599ec6\\exec-bc966c33-3f65-4e8b-8474-f41f77a7bbf5.png",
+      "width": 1536,
+      "height": 1024,
+      "sha256": "34f02079a22e671561caa067cabe21cc2e699f40e378160cf954cf339bdce1fe",
+      "alpha_zero_fraction": 0.7695051829020182,
+      "reference_file": "meteor_ground.png"
+    },
+    {
+      "id": "meteor_ground_loop",
+      "file": "meteor_ground_loop.png",
+      "prompt_file": "meteor_ground_loop.prompt.txt",
+      "prompt": "Use case: stylized-concept. Asset type: production animated transparent FLAMES-ONLY layer for a meteor's burning ground patch in a dark gothic isometric RPG. Create ONE LANDSCAPE 1536x1024 RGBA sprite sheet, exactly 4 columns x 4 rows = 16 consecutive animation cells in reading order. Each equal cell is LANDSCAPE 3:2, not portrait and not square. No labels, borders, separators, text or background. The game plays these 16 different combustion drawings as a 24fps seamless loop. Camera is an elevated isometric view. In EVERY cell, multiple LOW orange/amber flames rise independently from the SAME FIXED wide oval emitter footprint, centered at local (50%,65%). Fixed camera and pixel scale, footprint about 75% cell width, flattened depth. Flames are arranged across that ground oval in depth, not a straight vertical wall, not a single isolated pillar, no full-screen fireball. Low broad burning patches, rising height around 25%-35% cell height, sparse lifted curls and fine embers, transparent gaps between clusters. The lower emitter positions DO NOT slide or change scale; the flame tips and internal ribbons move. Every flame particle must be real redrawn motion: newborn small tongues lift, stretch UP, split, tear away, turn dark red and disappear while new tongues replace them from below. Frames 1-4 left flames grow and shed curls; 5-8 central flames split and disappear; 9-12 right flames rise and tear free; 13-16 new low tongues grow as older high tips vanish, returning smoothly to frame 1. Change internal dark gaps and golden veins throughout the cycle; do NOT copy a fixed fire picture and merely warp, recolor or resize it. Fine realistic photographed combustion detail, transparent darker rust-red cool pockets, thin golden hot filaments, restrained hottest highlights. Colors match glowing charcoal and molten meteor remnants. IMPORTANT: FLAMES ONLY, NO stones, NO rock bed, NO lava pool, NO floor, NO ground shadow, NO opaque smoke mass; rocks are a separate static layer and must not jitter. Do not draw an oval ring or outline. Keep all silhouettes, wisps and sparks comfortably inside each cell with at least 8% transparent clearance and no bleed between cells. Genuine transparent alpha outside AND in flame gaps, no black/white/checkerboard matte, no bloom disk, no lens flare, no characters, no trademark or copied game imagery. ONE 4x4 sequential sheet, 16 unique poses.",
+      "generator": "built-in imagegen",
+      "source": "C:\\Users\\plast\\.codex\\generated_images\\01a2035e-2d3f-7b13-998a-1c09d0599ec6\\exec-978ca1cd-a5a6-4e30-992d-d0d46329682a.png",
+      "width": 1536,
+      "height": 1024,
+      "sha256": "0d8f18a53e0aa2aa2f35fb12951966398cb5d22a99f631733e9ae3381854e232",
+      "alpha_zero_fraction": 0.3122113545735677,
+      "animation_file": "meteor_ground_loop.json",
+      "frames": 16,
+      "frame_time": 0.041666666666666664,
+      "loop": true
+    },
+    {
+      "id": "meteor_impact_life",
+      "file": "meteor_impact_life.png",
+      "prompt_file": "meteor_impact_life.prompt.txt",
+      "prompt": "Use case: stylized-concept. Asset type: original production meteor IMPACT EXPLOSION animation atlas for a dark gothic isometric action RPG. ONE landscape 1536x1024 transparent RGBA sheet, EXACTLY 4 columns x 4 rows of equal 384x256 landscape cells, 16 sequential poses in reading order. No labels, no borders, no separators, no text. This is ONE non-looping explosion lasting 0.72 seconds, not sixteen peak-explosion variants. Locked camera, scale and canvas; the floor contact point remains EXACTLY at local (50%,88%) in EVERY cell. No whole-frame translation, no camera zoom. Growth must be drawn into the frames themselves.\nLifecycle: frame 1 a small tight amber impact spark at the fixed floor point, with a few black rock chips just lifting. Frames 2-4 a heavy fiery crown blasts UP and radially OUT, rising amber/orange ribbons around deep charcoal gaps and big angular molten rock fragments. Frames 5-7 the eruption reaches its widest and tallest silhouette, roughly 80% cell width and 70% height, an imposing meteor impact rather than a round orange bomb: layered fire lobes, dark pockets, individual flying stone fragments. Frames 8-10 hot ribbons split and tear away, large fragments travel farther outward and start falling, fire cools into rust red, a low rolling dust skirt spreads across a flattened isometric ground ellipse. Frames 11-13 most bright flames die, irregular translucent grey-brown dust billows remain with sparse orange embers and falling fragments. Frames 14-16 dust thins and dissipates into sparse faint wisps; frame 16 nearly empty but a few embers may remain. No permanent rock floor or glowing crater remains; a separate ground-burning layer exists in the game.\nAll 16 images must REDRAW the internal topology and evolving debris positions: new flames are born, split, detach, vanish; dust lobes roll outward and dissolve, not one fixed pattern warped or scaled. Adjacent frames should retain temporal continuity across the explosion. Do not repeat the same central flame veins or floating rock arrangement in all cells. No uniform-size flame pulsing. One real one-shot lifecycle including ignition, peak and fade.\nStyle: cinematic realistic combustion and granular dust, fractured charcoal-black basalt fragments with restrained molten cracks, amber and thin gold flame edges, deep dark spaces between lobes, subtle translucent smoke, muted dark-fantasy palette. Strong initial energy but NO giant white bloom disk that obscures the whole scene. Fragments and smoke fully inside every cell with at least 8% transparent padding, no clipped tops or sides and no bleed between cells. Actual alpha transparency outside and between fire/smoke/debris, no white/black/checkerboard matte. No environment, terrain, character, rune, shockwave ring (game renders one separately), lens flare, text, trademark or copied game art. Exactly ONE 4x4 sequential sheet with 16 unique frames, footprint locked.",
+      "animation_file": "meteor_impact_life.json",
+      "generator": "built-in imagegen",
+      "source": "C:\\Users\\plast\\.codex\\generated_images\\01a2035e-2d3f-7b13-998a-1c09d0599ec6\\exec-720fe593-6880-4a9c-aae3-7a5474256f05.png",
+      "width": 1536,
+      "height": 1024,
+      "frames": 16,
+      "frame_time": 0.045,
+      "loop": false,
+      "sha256": "a081dc3966eb82fc8d0a8855e57db11d6af0625f53636447f08245f1d8bff44e",
+      "alpha_zero_fraction": 0.562781016031901,
+      "generation_source": "C:\\Users\\plast\\.codex\\generated_images\\01a2035e-2d3f-7b13-998a-1c09d0599ec6\\exec-545461e0-e5dd-46f4-aa90-b4f4d5a04158.png",
+      "edit_prompt_file": "meteor_impact_life.cleanup.prompt.txt",
+      "edit_prompt": "Use case: background-extraction. EDIT TARGET: this exact 4x4 meteor impact animation sheet. The current image has an unwanted semi-opaque grey/white MATTE and rectangular haze across the empty margins of nearly every frame. Remove that matte COMPLETELY. Deliver real RGBA TRANSPARENCY: every pixel outside each individual explosion, flying stone, ember and bounded dust wisp must have ALPHA ZERO, especially the outer 8% border of EACH of the 16 individual cells and the gaps between cells. Do NOT paint a white, black, grey or checkerboard replacement. Do NOT leave a blanket translucent rectangular veil. The empty sheet background itself must be entirely invisible at all opacities.\nPreserve exactly the same 4 columns x 4 rows, 1536x1024 canvas, 384x256 cell spacing, locked bottom contact point and sequential 16-pose lifecycle: small initial impact, fiery peak, rolling dust, thin disappearing wisps. Preserve the detailed orange fire, dark grey volumetric dust shapes and independent flying charcoal stones within their actual silhouettes. Inside a smoke silhouette, keep natural soft semitransparent alpha, but aggressively remove distant diffuse haze that runs all the way to the cell edge. If necessary tighten the bounded smoke silhouette so an 8% clear cell margin surrounds it; do not crop debris. Last 3 poses must be sparse fading dust with LARGE genuinely alpha-zero empty areas, not nearly opaque grey background. Do not shift, zoom, warp or redraw the explosion lifecycle into unrelated variants. No new art, no labels, no grid lines. This is a transparency cleanup of the existing sprite atlas, not an explosion scene on a colored backdrop."
     }
   ]
 }

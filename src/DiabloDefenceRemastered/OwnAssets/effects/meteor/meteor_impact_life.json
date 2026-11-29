@@ -1,0 +1,8 @@
+{
+  "columns": 4,
+  "rows": 4,
+  "frame_time": 0.045,
+  "origin": [0.5, 0.925],
+  "loop": false,
+  "playback": "one lifecycle normalized to fx_meteor_explode lifetime"
+}
