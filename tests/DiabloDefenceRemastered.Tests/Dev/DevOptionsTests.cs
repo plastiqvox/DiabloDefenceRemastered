@@ -123,6 +123,7 @@ public sealed class DevOptionsTests
     [InlineData("--preview", "fire-spells")]
     [InlineData("--preview", "meteor")]
     [InlineData("--preview", "fire-wall")]
+    [InlineData("--preview", "inferno")]
     [InlineData("--autoplay")]
     [InlineData("--stage", "x")]
     [InlineData("--capture", "x.png")]
@@ -167,6 +168,7 @@ public sealed class DevOptionsTests
     [InlineData("fog")]
     [InlineData("meteor")]
     [InlineData("fire-wall")]
+    [InlineData("inferno")]
     public void Preview_WithMap_AndMirror(string preview)
     {
         var o = Ok("--preview", preview, "--map", "test_room_a@m");

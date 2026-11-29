@@ -44,6 +44,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private FireSpellArt? _fireSpells;
     private MeteorArt? _meteors;
     private FireWallArt? _fireWall;
+    private InfernoArt? _inferno;
     private readonly UiCanvas _ui;
     private World? _world;
     private ArenaRenderer? _arena;
@@ -209,6 +210,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _lightTex = prim.Light;
         _fireSpells?.Begin(Art.Store.Load(FireSpellArt.BoltFile), Art.Store.Load(FireSpellArt.CastFile));
         _fireWall?.Begin(Art.Store.Load(FireWallArt.TextureFile));
+        _inferno?.Begin(Art.Store.Load(InfernoArt.TextureFile), world, _heroSet);
         _meteors?.Begin(Art.Store.Load(MeteorArt.Folder + "meteor_core.png"), Art.Store.Load(MeteorArt.Folder + "meteor_tail.png"),
             Art.Store.Load(MeteorArt.Folder + "meteor_impact.png"), Art.Store.Load(MeteorArt.Folder + "meteor_ground.png"), prim.Pixel);
         if (_meteors is { Ready: true } meteors)
@@ -418,6 +420,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _fireSpells = FireSpellArt.TryLoad(device, _app.Log);
             _meteors = MeteorArt.TryLoad(device, _app.Log);
             _fireWall = FireWallArt.TryLoad(device, _app.Log);
+            _inferno = InfernoArt.TryLoad(device, _app.Log);
             try { _brightness = new Effect(device, File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Shaders", "Brightness.mgfxo"))); }
             catch (Exception e) { _app.Log.Info($"BRIGHTNESS shader=off reason=\"{e.GetType().Name}: {e.Message}\""); }   // 없으면 밝기 설정이 효과 없음
         }
@@ -1567,13 +1570,15 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         {
             if (p.Removed || p.Def.Light is not { } pl) continue;
             var modernFire = _fireSpells is { Ready: true } && FireSpellArt.IsTarget(p.Def.Id);
-            var firePulse = modernFire ? 0.72f * (0.90f + 0.10f * MathF.Sin((p.Age + _alphaInterp * World.Dt) * 23f + p.Id.Slot)) : 1f;
-            f.ShortLights.Add(new PointLight(Vector2.Lerp(p.PrevPos, p.Pos, _alphaInterp), pl.Radius * (p.Scale > 0f ? p.Scale : 1f), pl.Color, pl.Intensity * firePulse, pl.Height));
+            var modernInferno = _inferno is { Ready: true } && InfernoArt.IsTarget(p);
+            var firePulse = modernInferno ? 0.45f : modernFire ? 0.72f * (0.90f + 0.10f * MathF.Sin((p.Age + _alphaInterp * World.Dt) * 23f + p.Id.Slot)) : 1f;
+            var color = modernInferno ? InfernoArt.LightColor(pl.Color, p.Age + _alphaInterp * World.Dt) : pl.Color;
+            f.ShortLights.Add(new PointLight(Vector2.Lerp(p.PrevPos, p.Pos, _alphaInterp), pl.Radius * (p.Scale > 0f ? p.Scale : 1f), color, pl.Intensity * firePulse, pl.Height));
             AddHeat(f);
             // 빙결 탄은 그림 모양 빛을 찍지 않는다(2026-11-29 사용자 "빙결 마법은 잔상에 광원보다 김이 나도록" — 파편마다 키운 그림이 빛 지도·발광·블룸으로 하얀 점 무리를 남겼다). 점 빛·김(FrostMist)은 그대로
             if (pl.Fx == LightFx.Frost) continue;
             // 그림 모양 빛은 주문 탄만 — 소환수(골렘, 서서 때리는 그림이 있는 쫓는 투사체)는 몸 그림이 1.8배로 번져 둘레에 잔상처럼 남았다(2026-11-28 사용자 "골렘 주변에 잔상"). 점 빛은 그대로
-            if (!modernFire && !(_meteors is { Ready: true } && MeteorArt.IsTarget(p)) && p.Def.AttackSprite is null && ProjectileSprite(p) is { } draw) Stamp(f, draw, pl.Color, pl.Intensity * ProjectileStampGain);
+            if (!modernFire && !modernInferno && !(_meteors is { Ready: true } && MeteorArt.IsTarget(p)) && p.Def.AttackSprite is null && ProjectileSprite(p) is { } draw) Stamp(f, draw, pl.Color, pl.Intensity * ProjectileStampGain);
             // 떨어지는 돌(메테오)도 빛 — 내려올수록 바닥이 밝아짐. 그림 모양 빛은 찍지 않는다(2026-11-29 사용자 "메테오가 잔상지는 것처럼": 공중의 돌을 키워 찍어 흐린 큰 돌이 따라다녔다)
             if (FallSprite(p) is { } fall)
             {
@@ -2207,6 +2212,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             if (_meteors is { Ready: true } && MeteorArt.IsTarget(p)) continue;
             if (!p.Removed && FallSprite(p) is { } fall) (p.Def.Fall!.Blend == BlendKind.Additive ? _additive : _alpha7).Add(fall);
             if (!p.Removed && _fireSpells?.AddProjectile(p, _alphaInterp) == true) continue;
+            if (_inferno?.AddProjectile(p, _alphaInterp) == true) continue;
             if (p.Removed || ProjectileSprite(p) is not { } draw) continue;
             var dest = draw.Dest;
             (p.Def.Blend == BlendKind.Additive ? _additive : _alpha7).Add(draw);
@@ -2309,6 +2315,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         batch.End();
         _castLightning.Draw(batch.GraphicsDevice, toTarget, new Int2(_worldRT!.Width, _worldRT.Height));
         _fireSpells?.Draw(batch, toTarget, new Int2(_worldRT.Width, _worldRT.Height));
+        _inferno?.Draw(batch, toTarget, new Int2(_worldRT.Width, _worldRT.Height));
         _meteors?.DrawAir(batch, toTarget, new Int2(_worldRT.Width, _worldRT.Height));
 
         // 바닥에서 올라오는 예고 불빛(2026-11-15 "바닥에서 붉은 불빛이 나는 느낌으로") — 빛 곱하기 뒤 가산이라 밝은 바닥 위에서도 보이고, 블룸이 번지게 한다
@@ -2716,6 +2723,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _fireSpells?.Dispose();
         _meteors?.Dispose();
         _fireWall?.Dispose();
+        _inferno?.Dispose();
         _shaderLight?.Dispose();
         _bloom?.Dispose();
         _blood?.Dispose();

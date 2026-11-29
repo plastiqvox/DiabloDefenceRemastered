@@ -33,14 +33,15 @@ namespace DiabloDefenceRemastered.Scenes;
 /// <item><c>lantern-buff</c>: 실제 월드에서 이동·회전하는 주인공의 어깨 불길과 HUD를 함께 그린다. 일반 버프·저주·잔불을 반복한다.</item>
 /// <item><c>minimap</c>: 미니맵 기호를 실제 크기·확대 크기로 벽 선 위에 그려 확인한다.</item>
 /// <item><c>hero-staff</c>: 실제 장비 선택 경로로 지팡이 외형 3종의 8방향 이동·대기·시전 전환을 확인한다.</item>
-/// <item><c>fire-spells</c>: 리마스터 파이어볼트와 기존 인페르노를 번갈아 재생해 8방향의 시전·비행을 비교한다.</item>
+/// <item><c>fire-spells</c>: 파이어볼트와 인페르노 연속 분사를 번갈아 재생해 8방향의 시전·비행을 비교한다.</item>
 /// <item><c>meteor</c>: 실제 정의의 시전·낙하·충돌·잔불 시간을 전투·저장 없이 6초마다 반복한다.</item>
 /// <item><c>fire-wall</c>: 실제 정의의 Lv1·Lv8 장판을 가로·대각·세로로 놓고 생성·유지·소멸을 비교한다.</item>
+/// <item><c>inferno</c>: 실제 stream 패턴의 Lv1·Lv8 연속 분사·푸른 점화·불꽃 소멸을 8방향으로 확인한다.</item>
 /// </list>
 /// </summary>
 public sealed class PreviewScene : IScene, IDisposable
 {
-    public static readonly string[] Targets = ["sprites", "enemies", "effects", "tiles", "blend", "fog", "loot", "monsters", "bosses", "hero", "cast-lightning", "loading", "lantern-buff", "minimap", "hero-staff", "fire-spells", "meteor", "fire-wall"];
+    public static readonly string[] Targets = ["sprites", "enemies", "effects", "tiles", "blend", "fog", "loot", "monsters", "bosses", "hero", "cast-lightning", "loading", "lantern-buff", "minimap", "hero-staff", "fire-spells", "meteor", "fire-wall", "inferno"];
     public const int PageTicks = 240;
     public const int SceneTicks = 60;
 
@@ -68,6 +69,9 @@ public sealed class PreviewScene : IScene, IDisposable
     private Vector2 _wallCenter;
     private int _wallCycle = -1, _wallLevel;
     private bool _wallSpawned;
+    private Vector2 _infernoCenter;
+    private int _infernoCycle = -1, _infernoLevel;
+    private bool _infernoSpawned;
 
     /// <param name="target"><see cref="AppOptions.Preview"/> 값.</param>
     public PreviewScene(AppServices app, string target)
@@ -89,16 +93,17 @@ public sealed class PreviewScene : IScene, IDisposable
 
     public void Enter(SceneStack stack)
     {
-        if (_target is not ("cast-lightning" or "loading" or "lantern-buff" or "minimap" or "hero-staff" or "fire-spells" or "meteor" or "fire-wall")) Art.PreloadAll();
-        if (_target is "tiles" or "fog" or "loot" or "cast-lightning" or "lantern-buff" or "hero-staff" or "fire-spells" or "meteor" or "fire-wall") _world = CreateWorld();
+        if (_target is not ("cast-lightning" or "loading" or "lantern-buff" or "minimap" or "hero-staff" or "fire-spells" or "meteor" or "fire-wall" or "inferno")) Art.PreloadAll();
+        if (_target is "tiles" or "fog" or "loot" or "cast-lightning" or "lantern-buff" or "hero-staff" or "fire-spells" or "meteor" or "fire-wall" or "inferno") _world = CreateWorld();
         if (_target == "hero-staff" && _world is not null) SetupHeroStaff(_world);
         if (_target == "fire-spells" && _world is not null) SetupFireSpells(_world);
-        if (_target is "fog" or "loot" or "cast-lightning" or "lantern-buff" or "hero-staff" or "fire-spells" or "meteor" or "fire-wall" && _world is not null)
+        if (_target is "fog" or "loot" or "cast-lightning" or "lantern-buff" or "hero-staff" or "fire-spells" or "meteor" or "fire-wall" or "inferno" && _world is not null)
         {
             _renderer = new WorldRenderer(_app);
             _renderer.Attach(_world);
             if (_target == "meteor") SetupMeteor(_world);
             if (_target == "fire-wall") SetupFireWall(_world);
+            if (_target == "inferno") SetupInferno(_world);
             if (_target == "loot") SetupLoot(_world);
             if (_target == "cast-lightning") SetupCastLightning(_world);
             if (_target == "lantern-buff") SetupLanternBuff(_world);
@@ -110,6 +115,11 @@ public sealed class PreviewScene : IScene, IDisposable
     public void FixedTick(in AppTick t, InputFrame input)
     {
         _now = t.Value;
+        if (_target == "inferno" && _world is { } inferno)
+        {
+            TickInferno(inferno);
+            return;
+        }
         if (_target == "fire-wall" && _world is { } wall)
         {
             TickFireWall(wall);
@@ -179,6 +189,10 @@ public sealed class PreviewScene : IScene, IDisposable
         if (_target is "sprites" or "enemies" or "effects" or "blend" or "monsters" or "bosses" or "hero") rc.Device.Clear(Color.Black);
         switch (_target)
         {
+            case "inferno":
+                if (_world is not null && _renderer is not null) _renderer.Draw(_world, rc, 1f);
+                DrawTitle(rc, $"인페르노 Lv{_infernoLevel} — 푸른 가스불 → 주황 화염 → 소멸 / 실제 stream 패턴·8방향");
+                break;
             case "fire-wall":
                 if (_world is not null && _renderer is not null) _renderer.Draw(_world, rc, 1f);
                 DrawTitle(rc, $"파이어월 Lv{_wallLevel} — 생성·흐르는 불길·소멸 / 가로·대각·세로 (실제 장판 수·반경·지속)");
@@ -191,7 +205,7 @@ public sealed class PreviewScene : IScene, IDisposable
                 if (_world is not null && _renderer is not null)
                 {
                     _renderer.Draw(_world, rc, 1f);
-                    DrawTitle(rc, $"불 주문 재질 — {(_fireCycle % 2 == 0 ? "파이어볼트 리마스터" : "인페르노 기존 그림")} / 시전·비행·8방향");
+                    DrawTitle(rc, $"불 주문 재질 — {(_fireCycle % 2 == 0 ? "파이어볼트 리마스터" : "인페르노 연속 분사")} / 시전·비행·8방향");
                 }
                 break;
             case "hero-staff":
@@ -765,6 +779,75 @@ public sealed class PreviewScene : IScene, IDisposable
         w.Hero.SpellCastSlot = 0;
     }
 
+    private void SetupInferno(World w)
+    {
+        w.Enemies.Clear();
+        // 미리보기에는 내비게이션 모듈이 없다. 빈 공간 질의를 연결해 실제 nearest 조준의 방향 대체 경로를 사용한다.
+        w.Spatial = new Core.Spatial.SpatialHash(w);
+        w.Pickups.Clear();
+        w.Lamps.Clear();
+        w.LampsPlaced = true;
+        _infernoCenter = w.Hero.Pos - new Vector2(0f, 160f);
+        w.Hero.Weapons[0].Def = w.Defs.Weapons.Get("inferno");
+        TickInferno(w);
+    }
+
+    /// <summary>실제 stream 패턴으로 발사하고 표시용 위치·수명만 진행한다. 전투·저장은 진행하지 않는다.</summary>
+    private void TickInferno(World w, float? sharedPhase = null, int sharedCycle = 0)
+    {
+        w.Tick = (int)_now;
+        _begin.Tick(w);
+        var time = _now * World.Dt;
+        var cycle = sharedPhase is not null ? sharedCycle : (int)(time / 2.8f);
+        var phase = sharedPhase ?? time - cycle * 2.8f;
+        var slotIndex = sharedPhase is not null ? 1 : 0;
+        ref var slot = ref w.Hero.Weapons[slotIndex];
+        var spell = slot.Def!;
+        _infernoLevel = sharedPhase is not null || cycle % 2 == 0 ? 1 : spell.MaxLevel;
+        slot.Level = _infernoLevel;
+        var pattern = FirePatterns.Of(spell);
+        var stats = WeaponStats.Resolve(spell, slot.Level, w.Hero.Stats, pattern);
+        if (cycle != _infernoCycle)
+        {
+            _infernoCycle = cycle;
+            _infernoSpawned = false;
+            slot.Pattern = default;
+            w.Projectiles.Clear();
+            _renderer!.Fx.Clear();
+        }
+        w.Hero.Pos = w.Hero.PrevPos = _infernoCenter;
+        w.Hero.Facing = Vector2.Normalize(FacingMath.FromColumn((sharedPhase is not null ? sharedCycle : cycle / 2) % 8, 8));
+        if (!_infernoSpawned && phase >= spell.CastTime)
+        {
+            _infernoSpawned = true;
+            pattern.Fire(w, slotIndex, ref slot, stats);
+        }
+        else if (_infernoSpawned) pattern.Tick(w, slotIndex, ref slot, stats);
+        for (var i = 0; i < w.Projectiles.Count; i++)
+        {
+            var p = w.Projectiles[i];
+            var age = (w.Tick - p.SpawnTick) * World.Dt;
+            p.Duration = stats.Range / stats.Speed;
+            p.Age = age;
+            p.TimeLeft = Math.Max(0f, p.Duration - age);
+            if (p.TimeLeft <= 0f) { w.Projectiles.RemoveAt(i); continue; }
+            p.Pos = _infernoCenter + p.Vel * age;
+            p.PrevPos = _infernoCenter + p.Vel * Math.Max(0f, age - World.Dt);
+        }
+        w.Projectiles.Compact();
+        w.Hero.CastAnimSpell = spell;
+        w.Hero.SpellCastSlot = slotIndex;
+        w.Hero.SpellCastTotal = spell.CastTime;
+        w.Hero.SpellCast = Math.Max(0f, spell.CastTime - phase);
+        w.Hero.Anim.Play(phase < spell.CastTime ? ClipKind.CastFire : ClipKind.Idle, loop: phase >= spell.CastTime);
+        var castLength = w.HeroClass?.Sprites.Def is { } set && set.Clips.Get(ClipKind.CastFire) is { } clip
+            ? clip.Sprite.Def.Frames * (clip.FrameTime ?? set.FrameTime) : 0.6f;
+        w.Hero.Anim.Time = phase < spell.CastTime ? phase / spell.CastTime * castLength : phase - spell.CastTime;
+        w.Hero.Anim.Done = false;
+        _renderer!.Fx.Consume(w.Presentation, w.Tick);
+        w.Presentation.Clear();
+    }
+
     private void SetupFireWall(World w)
     {
         w.Enemies.Clear();
@@ -929,6 +1012,8 @@ public sealed class PreviewScene : IScene, IDisposable
         w.Lamps.Clear();
         w.LampsPlaced = true;
         _fireCenter = w.Hero.Pos - new Vector2(0f, 160f);
+        _infernoCenter = _fireCenter;
+        w.Spatial = new Core.Spatial.SpatialHash(w);
         w.Hero.Pos = w.Hero.PrevPos = _fireCenter;
         w.Hero.Weapons[0].Def = w.Defs.Weapons.Get("firebolt");
         w.Hero.Weapons[1].Def = w.Defs.Weapons.Get("inferno");
@@ -944,6 +1029,12 @@ public sealed class PreviewScene : IScene, IDisposable
         var cycle = (int)(time / 2f);
         var phase = time - cycle * 2f;
         var slot = cycle % 2;
+        if (slot == 1)
+        {
+            _fireCycle = cycle;
+            TickInferno(w, phase, cycle / 2);
+            return;
+        }
         var spell = w.Hero.Weapons[slot].Def!;
         var facing = Vector2.Normalize(FacingMath.FromColumn(cycle / 2 % 8, 8));
         if (cycle != _fireCycle)
