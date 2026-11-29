@@ -23,8 +23,8 @@ public sealed class ConsoleOverlay(GameFlow flow, PlayScene play) : IScene
     private string _draft = "";
     /// <summary>지난 명령 기록 최대 수.</summary>
     public const int MaxHistory = 50;
-    /// <summary>Tab 후보를 기록 줄에 보일 최대 수.</summary>
-    public const int MaxCandidates = 8;
+    /// <summary>Tab 후보를 기록 줄에 보일 최대 수(2026-11-29 사용자 "후보가 길어서 잘리는데 아래 줄에 이어서" — 화면 폭에서 줄바꿈하므로 8 → 40).</summary>
+    public const int MaxCandidates = 40;
 
     public bool PausesBelow => true;
     public bool DrawsBelow => true;
@@ -83,10 +83,34 @@ public sealed class ConsoleOverlay(GameFlow flow, PlayScene play) : IScene
     {
         var next = CheatCommands.Complete(_line, out var candidates, play.Session);
         if (next.Length <= MaxLine) _line = next;
-        // 적 id 처럼 후보가 많으면 한 줄에 들어갈 만큼만(앞부분을 더 치면 좁혀진다)
+        // 적 id 처럼 후보가 많으면 앞 MaxCandidates 개만(앞부분을 더 치면 좁혀진다) — 긴 줄은 Draw 가 화면 폭에서 줄바꿈
         if (candidates.Count > 1)
             play.ConsoleLog.Add(string.Join("  ", candidates.Take(MaxCandidates)) + (candidates.Count > MaxCandidates ? $"  … (+{candidates.Count - MaxCandidates})" : ""));
         _recall = -1;
+    }
+
+    private readonly List<(string Text, bool Input)> _visual = new(16);
+
+    /// <summary>글자 폭 <paramref name="width"/> 안으로 띄어쓰기 자리에서 끊는다(띄어쓰기 없이 긴 낱말은 글자 단위로).</summary>
+    private static IEnumerable<string> Wrap(Rendering.UiCanvas c, string text, float width, float size)
+    {
+        if (c.MeasureText(text, size).X <= width) { yield return text; yield break; }
+        var line = "";
+        foreach (var word in text.Split(' '))
+        {
+            var next = line.Length == 0 ? word : line + " " + word;
+            if (c.MeasureText(next, size).X <= width) { line = next; continue; }
+            if (line.Length > 0) yield return line.TrimEnd();
+            line = word;
+            while (line.Length > 1 && c.MeasureText(line, size).X > width)
+            {
+                var cut = line.Length - 1;
+                while (cut > 1 && c.MeasureText(line[..cut], size).X > width) cut--;
+                yield return line[..cut];
+                line = line[cut..];
+            }
+        }
+        if (line.TrimEnd().Length > 0) yield return line.TrimEnd();
     }
 
     /// <summary>↑/↓ 로 보고 있는 기록 자리(−1 = 치던 줄).</summary>
@@ -131,11 +155,15 @@ public sealed class ConsoleOverlay(GameFlow flow, PlayScene play) : IScene
         const float top = 0f, height = 150f, x = 16f;
         c.Fill(new RectF(0, top, Theme.Width, top + height), Theme.Black, 0.82f);
         c.Fill(new RectF(0, top + height - 2, Theme.Width, top + height), Theme.DarkRed, 1f);
+        // 기록 줄은 화면 폭에서 줄바꿈해 아래 줄로 잇고(2026-11-29 — 긴 후보 목록이 잘렸다), 보이는 줄 수는 그대로 마지막 HistoryLines 줄
         var log = play.ConsoleLog;
-        var y = top + 10f;
+        _visual.Clear();
         for (var i = Math.Max(0, log.Count - HistoryLines); i < log.Count; i++)
+            foreach (var part in Wrap(c, log[i], Theme.Width - 2f * x, Theme.BodyText)) _visual.Add((part, log[i].StartsWith('>')));
+        var y = top + 10f;
+        for (var i = Math.Max(0, _visual.Count - HistoryLines); i < _visual.Count; i++)
         {
-            c.Text(log[i], new Vector2(x, y), Theme.BodyText, log[i].StartsWith('>') ? Theme.TextDim : Theme.Text);
+            c.Text(_visual[i].Text, new Vector2(x, y), Theme.BodyText, _visual[i].Input ? Theme.TextDim : Theme.Text);
             y += 18f;
         }
         var caret = (flow.Now.Value / 30) % 2 == 0 ? "_" : " ";
