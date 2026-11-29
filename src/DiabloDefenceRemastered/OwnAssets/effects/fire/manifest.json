@@ -1,0 +1,30 @@
+{
+  "created": "2026-11-29",
+  "assets": [
+    {
+      "id": "firebolt",
+      "file": "firebolt.png",
+      "width": 2048,
+      "height": 768,
+      "generator": "built-in imagegen",
+      "source": "C:\\Users\\plast\\.codex\\generated_images\\01a2035e-2d3f-7b13-998a-1c09d0599ec6\\exec-548c172c-e294-4855-a2d1-73596085465c.png",
+      "sha256": "f6fbdfd227fa48510a03dcf789131acdb5493355cb29fb199d197b220d186367",
+      "prompt_file": "firebolt.prompt.txt",
+      "prompt": "Use case: stylized-concept. Asset type: production photorealistic fire VFX material for a dark gothic real-time isometric RPG, NOT a scene or an illustration. Create ONE isolated horizontal streak of natural burning flame, travelling LEFT TO RIGHT. Long panoramic 3:1 canvas. Leading compact teardrop head near x=80%, y=50%; a small ivory-gold white-hot core, layered translucent golden amber and deep rust-orange flame tongues trailing backwards towards the left edge in twisting wispy broken filaments. Head occupies roughly 14% of width, tail extends about 65% of width. Clear directional tapered shape, irregular lobes of turbulent combustion, ash-dark red lower-energy outer edges, sparse tiny ember strands. Real photographic high-speed flame structure, fine flowing folds, subtle hot-gas translucency, delicate smoke veils; not cartoon, not an 8-bit fireball, not a round glowing orb or lens flare, no neon aura, no broad soft circular glow, no straight lightning lines, no bright yellow painted outline. Keep luminous detail within the flame rather than bleaching it uniformly white. No other objects, no hands, no background, no ground, no cast shadow, no text, no border. Genuine transparent RGBA background including negative spaces and fine gaps between flame filaments, no white/gray/checkerboard matte. Fit the complete flame inside the image with 6% transparent clearance on ALL sides. Output a single VFX material, not a spritesheet. Intended display: a compact 20px hot head and a 65px tapered tail in game, with UV warp performed by the engine. Target 2048x768 landscape.\n",
+      "alpha_zero_fraction": 0.7010173797607422
+    },
+    {
+      "id": "cast_fire",
+      "file": "cast_fire.png",
+      "width": 2048,
+      "height": 768,
+      "generator": "built-in imagegen",
+      "source": "C:\\Users\\plast\\.codex\\generated_images\\01a2035e-2d3f-7b13-998a-1c09d0599ec6\\exec-64d3f285-2940-4918-8258-13bd4f06c67e.png",
+      "sha256": "c01bfe4c74926e8a52b88ad951a12caf7ebcf00c0e4b220c678e09cd9cc58676",
+      "prompt_file": "cast_fire.prompt.txt",
+      "prompt": "Use case: stylized-concept. Asset type: production photorealistic natural fire VFX material for a dark gothic real-time isometric RPG, NOT a scene or illustration. Create ONE isolated horizontal short broad turbulent flame jet, flowing LEFT TO RIGHT, on a panoramic 3:1 transparent canvas. Narrow hot source at x=15%, y=50%, expanding into large billowing rolling tongues toward x=70%-90%, then breaking up and curling upwards. A restrained ivory-gold hot inner filament, richly detailed golden amber flame sheets with deep rust-orange/red edges, dark gaps between the turbulent lobes, a few soft charcoal translucent smoke wisps around the coolest trailing upper edges. Thick dimensional rolling combustion with fine translucent folds like high-speed cinematography of a real gas/wood fire, readable darker pockets between tongues. Full flame envelope should occupy 75% canvas width and 65% canvas height with ample transparent margin. Do not make a flat yellow blob, round fireball, circular halo, bloom disk, bright cartoon outline, symmetrical clip-art flame, orange paint stroke, laser, or pixel art. No other objects, no character, no hands, no landscape, no text, no floor, no shadows. True transparent RGBA including all holes between tongues, no white/gray/checkerboard background. No baked vignette or broad glow outside the flame. Output ONE distinct natural combustion jet material, NOT an atlas. The game will animate flowing texture distortion and use multiple overlapping short jets in a fan. Target 2048x768 landscape.\n",
+      "alpha_zero_fraction": 0.5963935852050781,
+      "usage": "Shared broad casting flame for meteor; no inferno spell rendering override"
+    }
+  ]
+}

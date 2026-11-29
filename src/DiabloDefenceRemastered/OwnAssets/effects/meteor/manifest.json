@@ -1,0 +1,77 @@
+{
+  "created": "2026-11-29",
+  "assets": [
+    {
+      "id": "meteor_core",
+      "prompt": "Use case: stylized-concept. Asset type: ONE original production VFX bitmap for a dark gothic isometric action RPG. Create an isolated imposing falling meteorite ROCK CORE, not a scene. Square 1024x1024 RGBA transparent canvas. Large irregular heavy charcoal-black basalt boulder centered at (50%,50%), rocky silhouette occupies 72% canvas. Jagged fractured stone plates, deep glowing molten amber/red fissures, only a few restrained white-gold glowing cracks at hottest lower leading face. Readable DARK rock surface and dimensional stony relief, not a glowing orange sphere. Camera is elevated isometric 2:1 RPG view, looking toward the lower/front face of a rock falling vertically down the screen. A thin ragged licking molten-fire rind on left and right, sparse short sparks, NO long tail because a separate animated plume is added in engine. Cinematic detailed realistic materials, grand and weighty, ash and cinder, warm bronze highlights, dark desaturated gothic palette. Full rock contained within 12% transparent clearance on every edge, NO clipped silhouette. True transparent background and transparent holes outside shape, no black rectangle, no white matte, no ground, no circular halo, no lens flare, no text, no symbols, no character, no copied game artwork. Output one object, not an atlas, no frame sequence.",
+      "source": "C:\\Users\\plast\\.codex\\generated_images\\01a2035e-2d3f-7b13-998a-1c09d0599ec6\\exec-843007bd-38a4-45c7-be04-cf4f6c668479.png",
+      "file": "meteor_core.png",
+      "width": 1254,
+      "height": 1254,
+      "generator": "built-in imagegen",
+      "sha256": "33a7de3efc5ed9017e60a8a6a9a315dbb9a0ab4d04553d2b055d319833f74e89",
+      "alpha_zero_fraction": 0.5385356969340852,
+      "visible_bbox": [
+        96,
+        129,
+        1171,
+        1148
+      ],
+      "prompt_file": "meteor_core.prompt.txt"
+    },
+    {
+      "id": "meteor_tail",
+      "prompt": "Use case: stylized-concept. Asset type: original transparent production fire/smoke VFX plume for a grand dark gothic RPG falling meteor. One tall 1024x1536 RGBA canvas. Isolated upright vertical wake of flame and smoke: narrow white-gold hot source near (50%,85%), towering turbulent amber flame ribbons streaming UPWARD toward (50%,15%) and peeling outward, transitioning into ragged translucent charcoal smoke and glowing cinder filaments. The engine attaches the BOTTOM source to a falling rock and continuously animates upward texture flow. Width about 55% canvas at source, opens to 70% near upper-middle, then wisps taper apart at top. Dramatic large fire sheets with darker voids between folds, small separated embers, natural high-speed photographed combustion detail, powerful infernal furnace palette, NOT a round cartoon fireball, not a uniform yellow column. Complete plume inside canvas with 8% transparent padding on all sides. Genuine RGBA transparency including spaces between flames, NO black/white/checkerboard matte, no environment, no ground, no rock, no characters, no broad bloom disk, no lens flare, no text, no branded imagery. ONE material, not animation frames.",
+      "source": "C:\\Users\\plast\\.codex\\generated_images\\01a2035e-2d3f-7b13-998a-1c09d0599ec6\\exec-8f754ca7-321f-41d8-b97f-ea6c1243bc03.png",
+      "file": "meteor_tail.png",
+      "width": 1024,
+      "height": 1536,
+      "generator": "built-in imagegen",
+      "sha256": "2ce48ba3e7c23a2a135d38650a6a27df595d041badc351453a6453d1e8e8ff88",
+      "alpha_zero_fraction": 0.36194610595703125,
+      "visible_bbox": [
+        42,
+        30,
+        952,
+        1477
+      ],
+      "prompt_file": "meteor_tail.prompt.txt"
+    },
+    {
+      "id": "meteor_impact",
+      "prompt": "Use case: stylized-concept. Asset type: original production meteor IMPACT EXPLOSION VFX material on true transparent background for a dark gothic isometric action RPG. Landscape 1536x1024 RGBA. One majestic heavy ground impact eruption, ground contact centered (50%,75%). Volumetric ragged amber/orange fire billows rising into a crown occupying central upper 65%, dense DARK charcoal soot between bright gold flame lobes, a narrow white-gold intensely hot impact core near bottom center, fragments of dark angular rock thrown radially outward on short ember arcs, low rolling dust skirt spreading on an isometric ground ellipse width to depth 2:1, absolutely no depicted terrain. Cinematic high detail, forceful and weighty, realistic turbulent combustion and stone texture, a dark fantasy explosion rather than a flat glowing orange ball. Strong dark pockets and translucent edges so actors remain readable. Do not include a drawn shockwave ring; engine handles the ring. Complete eruption and fragments fit within 8% transparent padding on every edge, no clipped top or sides. No lens flare, no broad opaque glow, no text, no border, no character, no copied game artwork, no black/white/checkerboard background. ONE distinct VFX material at a representative full eruption moment, not a spritesheet.",
+      "source": "C:\\Users\\plast\\.codex\\generated_images\\01a2035e-2d3f-7b13-998a-1c09d0599ec6\\exec-9ab9df42-3671-49fb-bd28-7197772e6abf.png",
+      "file": "meteor_impact.png",
+      "width": 1536,
+      "height": 1024,
+      "generator": "built-in imagegen",
+      "sha256": "9b9f7051e1de109278b158d86bb522b16cad55b82012f7e6abaa096848b39337",
+      "alpha_zero_fraction": 0.31156476338704425,
+      "visible_bbox": [
+        52,
+        14,
+        1485,
+        1007
+      ],
+      "prompt_file": "meteor_impact.prompt.txt"
+    },
+    {
+      "id": "meteor_ground",
+      "prompt": "Use case: stylized-concept. Asset type: original transparent production burning meteor ground-residue VFX material, dark gothic isometric action RPG. Landscape 1536x1024 RGBA. One low wide oval bed of glowing cracked black volcanic fragments and molten embers, clearly viewed from exact 2:1 isometric elevated camera: ground ellipse width about 75% canvas, ground depth half its width, contact footprint centered (50%,65%). Several uneven LOW orange/amber flames curl upward from scattered fissures and fragments; separated flame tongues and dark gaps, thin translucent soot wisps, no towering pillar. Readable charcoal crust with thin golden molten cracks, deep red cooler embers, restrained hot ivory highlights, dimensional realistic charcoal rock and photographic fire detail. Leave fully transparent gaps at perimeter and between floating wisps. The engine will animate the flame flow and pulse the fissures over a 3-second hazard, so NO text or timer and NO circle/rune outline. Fit all fire/smoke/stone with at least 8% transparent clearance. No drawn terrain tile, no floor, no rectangular shadow, no opaque backdrop, no white/black/checkerboard matte, no character, no branded or copied game artwork. ONE coherent material, not an atlas or frame sequence.",
+      "source": "C:\\Users\\plast\\.codex\\generated_images\\01a2035e-2d3f-7b13-998a-1c09d0599ec6\\exec-0ac6e239-31e2-4005-aa62-dc0b9bbec18a.png",
+      "file": "meteor_ground.png",
+      "width": 1536,
+      "height": 1024,
+      "generator": "built-in imagegen",
+      "sha256": "1217106c8e3fc3ceb75fdee276738033cfbe5c2b9a8da7a53a562046126a746e",
+      "alpha_zero_fraction": 0.6438649495442709,
+      "visible_bbox": [
+        60,
+        271,
+        1463,
+        874
+      ],
+      "prompt_file": "meteor_ground.prompt.txt"
+    }
+  ]
+}

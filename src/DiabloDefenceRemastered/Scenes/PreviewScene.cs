@@ -2,6 +2,7 @@ using System.Globalization;
 using DiabloDefenceRemastered.Core.Art;
 using DiabloDefenceRemastered.Core.Sim.Core;
 using DiabloDefenceRemastered.Core.Sim.Heroes;
+using DiabloDefenceRemastered.Core.Sim.Weapons;
 using DiabloDefenceRemastered.Loading;
 using DiabloDefenceRemastered.Rendering;
 using DiabloDefenceRemastered.UI;
@@ -13,7 +14,7 @@ using Rectangle = Microsoft.Xna.Framework.Rectangle;
 namespace DiabloDefenceRemastered.Scenes;
 
 /// <summary>
-/// 그림 확인 씬(<c>--preview sprites/enemies/effects/tiles/blend/fog/loot/monsters/bosses/hero/cast-lightning/loading/lantern-buff/minimap/hero-staff</c>, 설계서 7.6·7.10·8.1·9, 소유 WP5). SceneFactory(WP6)가 고른다.
+/// 그림 확인 씬(<c>--preview sprites/enemies/effects/tiles/blend/fog/loot/monsters/bosses/hero/cast-lightning/loading/lantern-buff/minimap/hero-staff/fire-spells</c>, 설계서 7.6·7.10·8.1·9, 소유 WP5). SceneFactory(WP6)가 고른다.
 /// 배치는 고정(6.13)이고 앱 틱만 본다 — 같은 앱 시각에 캡처하면 늘 같은 그림이다.
 /// <list type="bullet">
 /// <item><c>sprites</c>: 첫 쪽 = 단계 2 견본(겉모습 아홉 벌, 바닥 아이템·보석 세 등급·금화·물약, 상인 셋, 상자·책·둘레 아이콘 — 합성 보상·획득물), 그다음 쪽부터
@@ -32,11 +33,13 @@ namespace DiabloDefenceRemastered.Scenes;
 /// <item><c>lantern-buff</c>: 실제 월드에서 이동·회전하는 주인공의 어깨 불길과 HUD를 함께 그린다. 일반 버프·저주·잔불을 반복한다.</item>
 /// <item><c>minimap</c>: 미니맵 기호를 실제 크기·확대 크기로 벽 선 위에 그려 확인한다.</item>
 /// <item><c>hero-staff</c>: 실제 장비 선택 경로로 지팡이 외형 3종의 8방향 이동·대기·시전 전환을 확인한다.</item>
+/// <item><c>fire-spells</c>: 리마스터 파이어볼트와 기존 인페르노를 번갈아 재생해 8방향의 시전·비행을 비교한다.</item>
+/// <item><c>meteor</c>: 실제 정의의 시전·낙하·충돌·잔불 시간을 전투·저장 없이 6초마다 반복한다.</item>
 /// </list>
 /// </summary>
 public sealed class PreviewScene : IScene, IDisposable
 {
-    public static readonly string[] Targets = ["sprites", "enemies", "effects", "tiles", "blend", "fog", "loot", "monsters", "bosses", "hero", "cast-lightning", "loading", "lantern-buff", "minimap", "hero-staff"];
+    public static readonly string[] Targets = ["sprites", "enemies", "effects", "tiles", "blend", "fog", "loot", "monsters", "bosses", "hero", "cast-lightning", "loading", "lantern-buff", "minimap", "hero-staff", "fire-spells", "meteor"];
     public const int PageTicks = 240;
     public const int SceneTicks = 60;
 
@@ -55,6 +58,12 @@ public sealed class PreviewScene : IScene, IDisposable
     private Hud? _lanternHud;
     private Vector2 _lanternCenter;
     private Vector2 _staffCenter;
+    private Vector2 _fireCenter;
+    private int _fireCycle = -1;
+    private bool _fireSpawned;
+    private Vector2 _meteorTarget;
+    private int _meteorCycle = -1;
+    private bool _meteorSpawned, _meteorImpact;
 
     /// <param name="target"><see cref="AppOptions.Preview"/> 값.</param>
     public PreviewScene(AppServices app, string target)
@@ -76,13 +85,15 @@ public sealed class PreviewScene : IScene, IDisposable
 
     public void Enter(SceneStack stack)
     {
-        if (_target is not ("cast-lightning" or "loading" or "lantern-buff" or "minimap" or "hero-staff")) Art.PreloadAll();
-        if (_target is "tiles" or "fog" or "loot" or "cast-lightning" or "lantern-buff" or "hero-staff") _world = CreateWorld();
+        if (_target is not ("cast-lightning" or "loading" or "lantern-buff" or "minimap" or "hero-staff" or "fire-spells" or "meteor")) Art.PreloadAll();
+        if (_target is "tiles" or "fog" or "loot" or "cast-lightning" or "lantern-buff" or "hero-staff" or "fire-spells" or "meteor") _world = CreateWorld();
         if (_target == "hero-staff" && _world is not null) SetupHeroStaff(_world);
-        if (_target is "fog" or "loot" or "cast-lightning" or "lantern-buff" or "hero-staff" && _world is not null)
+        if (_target == "fire-spells" && _world is not null) SetupFireSpells(_world);
+        if (_target is "fog" or "loot" or "cast-lightning" or "lantern-buff" or "hero-staff" or "fire-spells" or "meteor" && _world is not null)
         {
             _renderer = new WorldRenderer(_app);
             _renderer.Attach(_world);
+            if (_target == "meteor") SetupMeteor(_world);
             if (_target == "loot") SetupLoot(_world);
             if (_target == "cast-lightning") SetupCastLightning(_world);
             if (_target == "lantern-buff") SetupLanternBuff(_world);
@@ -94,6 +105,16 @@ public sealed class PreviewScene : IScene, IDisposable
     public void FixedTick(in AppTick t, InputFrame input)
     {
         _now = t.Value;
+        if (_target == "meteor" && _world is { } meteor)
+        {
+            TickMeteor(meteor);
+            return;
+        }
+        if (_target == "fire-spells" && _world is { } fire)
+        {
+            TickFireSpells(fire);
+            return;
+        }
         if (_target == "hero-staff" && _world is { } staff)
         {
             TickHeroStaff(staff);
@@ -148,6 +169,17 @@ public sealed class PreviewScene : IScene, IDisposable
         if (_target is "sprites" or "enemies" or "effects" or "blend" or "monsters" or "bosses" or "hero") rc.Device.Clear(Color.Black);
         switch (_target)
         {
+            case "meteor":
+                if (_world is not null && _renderer is not null) _renderer.Draw(_world, rc, 1f);
+                DrawTitle(rc, "메테오 — 시전·예고·낙하·충돌·잔불 / 6초 반복 (실제 시간·반경 정의)");
+                break;
+            case "fire-spells":
+                if (_world is not null && _renderer is not null)
+                {
+                    _renderer.Draw(_world, rc, 1f);
+                    DrawTitle(rc, $"불 주문 재질 — {(_fireCycle % 2 == 0 ? "파이어볼트 리마스터" : "인페르노 기존 그림")} / 시전·비행·8방향");
+                }
+                break;
             case "hero-staff":
                 if (_world is not null && _renderer is not null)
                 {
@@ -717,6 +749,160 @@ public sealed class PreviewScene : IScene, IDisposable
             w.Hero.Pos = w.Hero.PrevPos = grid.Iso.ToWorld(new TileCoord(grid.Size * 0.5f, grid.Size * 0.5f));
         if (w.Defs.Weapons.TryGet("lightning", out var spell)) w.Hero.Weapons[0].Def = spell;
         w.Hero.SpellCastSlot = 0;
+    }
+
+    private void SetupMeteor(World w)
+    {
+        w.Enemies.Clear();
+        w.Pickups.Clear();
+        w.Lamps.Clear();
+        w.LampsPlaced = true;
+        w.Hero.Pos = w.Hero.PrevPos = w.Hero.Pos - new Vector2(0f, 160f);
+        _meteorTarget = w.Hero.Pos + new Vector2(120f, 35f);
+        w.Hero.Weapons[0].Def = w.Defs.Weapons.Get("meteor");
+        TickMeteor(w);
+    }
+
+    /// <summary>전투·저장 없이 실제 정의의 시전 시간·낙하 시간·폭발 반경·잔불 지속을 재생한다.</summary>
+    private void TickMeteor(World w)
+    {
+        w.Tick = (int)_now;
+        _begin.Tick(w);
+        var time = _now * World.Dt;
+        var cycle = (int)(time / 6f);
+        var phase = time - cycle * 6f;
+        var spell = w.Hero.Weapons[0].Def!;
+        var def = spell.Projectile!.Def;
+        var duration = spell.Base["lifetime"];
+        var hitAt = spell.CastTime + duration;
+        if (cycle != _meteorCycle)
+        {
+            _meteorCycle = cycle;
+            _meteorSpawned = _meteorImpact = false;
+            w.Projectiles.Clear();
+            w.Hazards.Clear();
+            _renderer!.Fx.Clear();
+        }
+        if (!_meteorSpawned && phase >= spell.CastTime)
+        {
+            _meteorSpawned = true;
+            var p = w.Projectiles.Add();
+            p.Def = def;
+            p.Pos = p.PrevPos = _meteorTarget;
+            p.Duration = p.TimeLeft = duration;
+            p.ExplodeRadius = spell.Levels["radius"][0]!.Value;
+            p.Scale = def.Scale;
+            p.Radius = def.Radius;
+        }
+        foreach (var p in w.Projectiles.Items)
+        {
+            p.Age = Math.Max(0f, phase - spell.CastTime);
+            p.TimeLeft = Math.Max(0f, p.Duration - p.Age);
+        }
+        if (!_meteorImpact && phase >= hitAt)
+        {
+            _meteorImpact = true;
+            w.Projectiles.Clear();
+            var atTick = (int)MathF.Round((cycle * 6f + hitAt) / World.Dt);
+            var explosion = w.Defs.Effects.Get("fx_meteor_explode");
+            w.Presentation.Effect(new FxEvent(atTick, explosion, _meteorTarget, 1f, Rgb.White, spell.Levels["radius"][0]!.Value));
+            if (explosion.Shake is { } shake) w.Presentation.Shake(new ShakeEvent(atTick, shake.Px, shake.Duration));
+            var pool = spell.OnExplode.Select(part => part.Params).OfType<GroundPoolEffectParams>().First();
+            var hz = w.Hazards.Add();
+            hz.Effect = pool.Effect!.Effect.Def;
+            hz.Pos = hz.PrevPos = _meteorTarget;
+            hz.Radius = pool.Radius;
+            hz.Duration = hz.TimeLeft = pool.Duration;
+            hz.SpawnTick = atTick;
+        }
+        for (var i = 0; i < w.Hazards.Count; i++)
+        {
+            var hz = w.Hazards[i];
+            hz.Age = (w.Tick - hz.SpawnTick) * World.Dt;
+            hz.TimeLeft = Math.Max(0f, hz.Duration - hz.Age);
+            if (hz.TimeLeft <= 0f) w.Hazards.RemoveAt(i);
+        }
+        w.Hazards.Compact();
+        w.Hero.Facing = Vector2.Normalize(_meteorTarget - w.Hero.Pos);
+        w.Hero.CastAnimSpell = spell;
+        w.Hero.SpellCastSlot = 0;
+        w.Hero.SpellCastTotal = spell.CastTime;
+        w.Hero.SpellCast = Math.Max(0f, spell.CastTime - phase);
+        w.Hero.Anim.Play(phase < spell.CastTime ? ClipKind.CastFire : ClipKind.Idle, loop: phase >= spell.CastTime);
+        var castLength = w.HeroClass?.Sprites.Def is { } set && set.Clips.Get(ClipKind.CastFire) is { } clip
+            ? clip.Sprite.Def.Frames * (clip.FrameTime ?? set.FrameTime) : 0.6f;
+        w.Hero.Anim.Time = phase < spell.CastTime ? phase / spell.CastTime * castLength : phase - spell.CastTime;
+        w.Hero.Anim.Done = false;
+        _renderer!.Fx.Consume(w.Presentation, w.Tick);
+        w.Presentation.Clear();
+    }
+
+    private void SetupFireSpells(World w)
+    {
+        w.Enemies.Clear();
+        w.Pickups.Clear();
+        w.Lamps.Clear();
+        w.LampsPlaced = true;
+        _fireCenter = w.Hero.Pos - new Vector2(0f, 160f);
+        w.Hero.Pos = w.Hero.PrevPos = _fireCenter;
+        w.Hero.Weapons[0].Def = w.Defs.Weapons.Get("firebolt");
+        w.Hero.Weapons[1].Def = w.Defs.Weapons.Get("inferno");
+        TickFireSpells(w);
+    }
+
+    /// <summary>전투·저장 없이 실제 정의의 속도·사거리·부채 각도로 그린다. 보간과 재질 시간은 실게임과 같은 렌더 경로다.</summary>
+    private void TickFireSpells(World w)
+    {
+        w.Tick = (int)_now;
+        _begin.Tick(w);
+        var time = _now * World.Dt;
+        var cycle = (int)(time / 2f);
+        var phase = time - cycle * 2f;
+        var slot = cycle % 2;
+        var spell = w.Hero.Weapons[slot].Def!;
+        var facing = Vector2.Normalize(FacingMath.FromColumn(cycle / 2 % 8, 8));
+        if (cycle != _fireCycle)
+        {
+            _fireCycle = cycle;
+            w.Projectiles.Clear();
+            _fireSpawned = false;
+        }
+        if (!_fireSpawned && phase >= 0.32f)
+        {
+            _fireSpawned = true;
+            var def = spell.Projectile!.Def;
+            var speed = spell.Base["speed"];
+            var range = spell.Base["range"];
+            var count = (int)(spell.Levels["count"][0] ?? 1f);
+            var spread = spell.Levels["spread"][0] ?? 0f;
+            for (var i = 0; i < count; i++)
+            {
+                var angle = MathF.Atan2(facing.Y, facing.X) + (count == 1 ? 0f : (i / (float)(count - 1) - 0.5f) * spread * MathF.PI / 180f);
+                var p = w.Projectiles.Add();
+                p.Def = def;
+                p.Vel = new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * speed;
+                p.Duration = range / speed;
+                p.Scale = 1f;
+                p.Radius = def.Radius;
+            }
+        }
+        var age = phase - 0.32f;
+        for (var i = 0; i < w.Projectiles.Count; i++)
+        {
+            var p = w.Projectiles[i];
+            p.Age = MathF.Max(0f, age);
+            p.TimeLeft = MathF.Max(0f, p.Duration - age);
+            if (age >= p.Duration) { w.Projectiles.RemoveAt(i); continue; }
+            p.Pos = _fireCenter + p.Vel * MathF.Max(0f, age);
+            p.PrevPos = _fireCenter + p.Vel * MathF.Max(0f, age - World.Dt);
+        }
+        w.Projectiles.Compact();
+        w.Hero.Facing = facing;
+        w.Hero.CastAnimSpell = spell;
+        w.Hero.SpellCastSlot = slot;
+        w.Hero.Anim.Play(phase < 0.6f ? ClipKind.CastFire : ClipKind.Idle, loop: phase >= 0.6f);
+        w.Hero.Anim.Time = phase < 0.6f ? phase : phase - 0.6f;
+        w.Hero.Anim.Done = false;
     }
 
     /// <summary>실제 장비 선택 경로로 지팡이 3외형의 이동·방향 전환·시전을 확인한다. 사용자 저장은 읽거나 쓰지 않는다.</summary>

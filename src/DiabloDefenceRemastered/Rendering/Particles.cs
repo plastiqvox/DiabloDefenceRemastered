@@ -55,8 +55,18 @@ public sealed class Particles
             foreach (var p in world.Projectiles.Items)
             {
                 if (p.Removed || p.Def.Light is not { Fx: not LightFx.None } light) continue;
+                // 메테오의 불티는 공중 꼬리에 포함된다. 표식 자리에 큰 빛점을 내면 착탄 전 바닥에 흰 불덩이가 생긴다.
+                if (MeteorArt.IsTarget(p)) continue;
                 var r = p.Def.Radius * (p.Scale > 0f ? p.Scale : 1f);
                 var at = p.Pos - p.Vel * back;
+                if (light.Fx == LightFx.Embers && FireSpellArt.IsTarget(p.Def.Id))
+                {
+                    // 새 화염은 큰 빛점 대신 작고 짧게 타는 잿불을 남긴다. 다른 불 주문의 꼬리는 유지한다.
+                    if (t % 3 == 0)
+                        Add(new Particle(at + Jitter(1.5f), -p.Vel * 0.03f + Jitter(12f), Up * 0.7f, born,
+                            0.25f + 0.18f * Unit(), 0.7f + 0.7f * Unit(), light.Color, 0.65f));
+                    continue;
+                }
                 Trail(light.Fx, t, born, at, p.Vel, r, light.Color);
             }
             if (t % 4 != 0) continue;
@@ -69,7 +79,12 @@ public sealed class Particles
             }
         }
         if (CastAura(world) is { } aura)
-            for (var t = _lastTrailTick + 1; t <= stageTick; t++) CastTick(aura.Element, t, t * World.Dt, aura.Foot, aura.Strength);
+        {
+            var hero = world.Hero;
+            var spell = hero.SpellCastSlot is >= 0 and < WeaponSlots.SlotCount ? hero.Weapons[hero.SpellCastSlot].Def : hero.CastAnimSpell;
+            var focusedFire = spell?.Id is "firebolt" or "meteor";
+            for (var t = _lastTrailTick + 1; t <= stageTick; t++) CastTick(aura.Element, t, t * World.Dt, aura.Foot, aura.Strength, focusedFire);
+        }
         _lastTrailTick = stageTick;
     }
 
@@ -123,14 +138,17 @@ public sealed class Particles
     }
 
     /// <summary>시전 한 틱의 입자: 불 = 튀어 오르는 불티, 번개 = 벼락 우리(세로 줄기·허리 가로 줄기·발밑 꿈틀이), 빙결 = 결정 반짝임, 마법·독 = 띠를 따라 도는 빛점.</summary>
-    private void CastTick(Element element, int t, float born, Vector2 foot, float k)
+    private void CastTick(Element element, int t, float born, Vector2 foot, float k, bool focusedFire)
     {
         if (k < 0.05f) return;
         switch (element)
         {
             case Element.Fire:
-                if (Unit() < 0.45f * k)
-                    Add(new Particle(foot + new Vector2((Unit() * 2f - 1f) * 12f, -10f - Unit() * 30f), Jitter(15f) + new Vector2(0f, -50f), Up, born, 0.5f + 0.3f * Unit(), 2f + 1.5f * Unit(), CastColor(element)));
+                if (Unit() < (focusedFire ? 0.2f : 0.45f) * k)
+                    Add(new Particle(foot + new Vector2((Unit() * 2f - 1f) * (focusedFire ? 17f : 12f), -(focusedFire ? 6f : 10f) - Unit() * (focusedFire ? 46f : 30f)),
+                        Jitter(focusedFire ? 5f : 15f) + new Vector2(0f, focusedFire ? -24f : -50f), Up, born,
+                        focusedFire ? 0.3f + 0.2f * Unit() : 0.5f + 0.3f * Unit(), focusedFire ? 0.7f + 0.7f * Unit() : 2f + 1.5f * Unit(),
+                        CastColor(element), Alpha: focusedFire ? 0.55f : 1f, Core: !focusedFire));
                 break;
             case Element.Cold:
             {

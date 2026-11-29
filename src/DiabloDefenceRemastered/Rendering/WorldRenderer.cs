@@ -41,6 +41,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private readonly List<Telegraph> _telegraphs = new(64);
     private readonly UnitOutlines _outlines = new();
     private readonly LightningCastRibbon _castLightning = new();
+    private FireSpellArt? _fireSpells;
+    private MeteorArt? _meteors;
     private readonly UiCanvas _ui;
     private World? _world;
     private ArenaRenderer? _arena;
@@ -204,6 +206,11 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         var toTarget = Matrix.CreateTranslation(-cam.X, -cam.Y, 0f) * Matrix.CreateScale(s, s, 1f);
         var prim = g.Primitives;
         _lightTex = prim.Light;
+        _fireSpells?.Begin(Art.Store.Load(FireSpellArt.BoltFile), Art.Store.Load(FireSpellArt.CastFile));
+        _meteors?.Begin(Art.Store.Load(MeteorArt.Folder + "meteor_core.png"), Art.Store.Load(MeteorArt.Folder + "meteor_tail.png"),
+            Art.Store.Load(MeteorArt.Folder + "meteor_impact.png"), Art.Store.Load(MeteorArt.Folder + "meteor_ground.png"), prim.Pixel);
+        if (_meteors is { Ready: true } meteors)
+            foreach (var projectile in world.Projectiles.Items) meteors.AddProjectile(projectile, _alphaInterp);
         _ringTex = prim.Ring;
 
         // ── 0~5층 ───────────────────────────────────────────────
@@ -256,6 +263,12 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         DrawOutsideEnemies(batch, f, back: true);
         if (_room is null) _arena?.DrawGroup(batch, WallGroup.Back, prim, _shaderLight);
         DrawLayer1(batch, f, prim);
+        if (_meteors is { HasGround: true } meteorGround)
+        {
+            batch.End();
+            meteorGround.DrawGround(batch, toTarget, new Int2(_worldRT!.Width, _worldRT.Height));
+            batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, _room is not null ? DepthRead : null, null, noShadow, toTarget);
+        }
         DrawCorpses(batch, f);
         DrawPickups(batch, f, prim);
         DrawLampStands(batch, f);   // 방 등불 받침(2026-11-21 — 원작 큰 촛대, 바닥 조명을 받음)
@@ -387,6 +400,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _rim = RimLight.TryLoad(device, _app.Log);
             _distortion = Distortion.TryLoad(device, _app.Log);
             _mist = new FrostMist(device);
+            _fireSpells = FireSpellArt.TryLoad(device, _app.Log);
+            _meteors = MeteorArt.TryLoad(device, _app.Log);
             try { _brightness = new Effect(device, File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Shaders", "Brightness.mgfxo"))); }
             catch (Exception e) { _app.Log.Info($"BRIGHTNESS shader=off reason=\"{e.GetType().Name}: {e.Message}\""); }   // 없으면 밝기 설정이 효과 없음
         }
@@ -427,12 +442,18 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                     _room is null ? 0f : Math.Clamp((float.IsNaN(footY) ? dest.Y1 : footY) / 4096f, 1e-5f, 1f));
 
     /// <summary>
-    /// 불 시전의 불기둥(2026-11-23 — 원작 픽셀 없이 엔진이 그리는 시전 불): 불벽 그림(firewal1)을 몸 가운데 하나·양옆 작은 둘로 가산 겹침.
-    /// 시전 세기(가운데에서 가장 셈)만큼 크고 밝아지며, 셋은 프레임을 엇갈려 같은 불길로 보이지 않게 한다.
+    /// 파이어볼트·메테오는 몸 둘레에 흐르는 전용 재질을 쓴다. 다른 불 주문과 재질·셰이더를 못 읽은 경우에는 기존 불벽 그림 세 겹을 유지한다.
+    /// 시전 세기는 원래 몸 애니메이션의 진행 비율을 따른다.
     /// </summary>
     private void CastFlames(WorldFrame f)
     {
         if (Particles.CastAura(f.World) is not { Element: Element.Fire } aura || aura.Strength < 0.05f) return;
+        var hero = f.World.Hero;
+        if (_fireSpells is { } fire && ModernFireSpell(hero) is { } spell)
+        {
+            fire.AddCast(f.HeroDraw, aura.Strength, (f.StageTick - 1 + _alphaInterp) * World.Dt, spell.Id == "meteor");
+            return;
+        }
         if (!f.World.Defs.Sprites.TryGet(CastFlameSprite, out var def) || !Art.TryGetSprite(def, "", out var fh)) return;
         var time = (f.StageTick - 1 + _alphaInterp) * World.Dt;
         var k = aura.Strength;
@@ -447,6 +468,13 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
 
     private const string CastFlameSprite = "firewal1";
     private const float CastFlameFrameTime = 0.05f;
+
+    private WeaponDef? ModernFireSpell(Hero hero)
+    {
+        if (_fireSpells is not { Ready: true }) return null;
+        var spell = hero.SpellCastSlot is >= 0 and < WeaponSlots.SlotCount ? hero.Weapons[hero.SpellCastSlot].Def : hero.CastAnimSpell;
+        return spell?.Id is "firebolt" or "meteor" ? spell : null;
+    }
 
     private void DrawHero(SpriteBatch batch, WorldFrame f)
     {
@@ -480,8 +508,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         else if (!hero.Dead && hero.SpellCast > 0f && hero.SpellCastTotal > 0f)
         {
             var (color, p, size) = CastGlow(hero);
-            _glows.Add(new GlowDraw(h.Pages[page], src, dest, color, 0.08f + 0.2f * p));   // 몸 덧칠은 옅게(2026-11-23 — 시전 오라 입자가 원소를 보여 줌)
-            if (_lightTex is { } light)
+            var focusedFire = ModernFireSpell(hero) is not null;
+            _glows.Add(new GlowDraw(h.Pages[page], src, dest, color, (0.08f + 0.2f * p) * (focusedFire ? 0.4f : 1f)));
+            if (!focusedFire && _lightTex is { } light)
             {
                 // 2026-11-29 사용자 "그림자가 발끝과 떨어져 공중부양한 느낌": 이 덧칠은 빛·그림자를 곱한 뒤 더해져 발 둘레 바닥의 등불 그림자를 지웠다 —
                 // 가슴께에 두고 반경을 몸 높이 안으로 줄여 발·바닥에 닿지 않게(바닥은 시전 점 빛이 그림자와 함께 비춘다)
@@ -775,7 +804,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var age = (tick - hz.SpawnTick) * World.Dt;
             var scale = hz.EffectScale > 0f ? hz.EffectScale : EffectPlayback.Scale(def, hz.Radius, 1f);
             var tint = Mul(def.Tint, hz.Tint);
-            if (def.Scatter is { } scatter)
+            var modernMeteor = _meteors?.AddHazard(hz, pos, age + _alphaInterp * World.Dt) == true;
+            if (!modernMeteor && def.Scatter is { } scatter)
             {
                 var key = StableHash.Of((uint)hz.SpawnTick, hz.Id.Key);
                 var count = ScatterLayout.Count(scatter, hz.Radius);
@@ -784,7 +814,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                     DrawEffectSprite(batch, f, def, age, pos + ScatterLayout.Offset(scatter, key, i, hz.Radius), scale, tint, Vector2.Zero,
                                      ScatterLayout.StartFrame(key, i, frames));
             }
-            else
+            else if (!modernMeteor)
             {
                 // 설치형 머리(2026-11-18 하이드라): 쏜 쪽을 보고, 쏜 직후엔 공격 그림(attack)을 한 번 — 끝나면 본 그림 반복
                 var (show, showAge) = (def, age);
@@ -1499,25 +1529,29 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         if (f.World.Hero is { Dead: false, SpellCast: > 0f, SpellCastTotal: > 0f } caster)
         {
             var (color, p, size) = CastGlow(caster);
-            f.ShortLights.Add(new PointLight(Vector2.Lerp(caster.PrevPos, caster.Pos, _alphaInterp), size * 2f * (0.4f + 0.6f * p), color, 0.5f + 0.6f * p, 40f));
+            var focusedFire = ModernFireSpell(caster) is not null;
+            f.ShortLights.Add(new PointLight(Vector2.Lerp(caster.PrevPos, caster.Pos, _alphaInterp), size * 2f * (0.4f + 0.6f * p) * (focusedFire ? 0.75f : 1f), color, (0.5f + 0.6f * p) * (focusedFire ? 0.5f : 1f), 40f));
         }
         // 시전 오라 빛(2026-11-23 — 시전 그림에서 걷어낸 원소 효과를 광원으로): 원소 색, 시전 가운데에서 가장 밝고, 번개는 깜빡임
         if (f.World.Hero.SpellCast <= 0f && Particles.CastAura(f.World) is { } aura)   // 키 주문을 모으는 중이면 위 시전 빛이 맡음
         {
             var flicker = aura.Element == Element.Lightning ? 0.55f + 0.45f * MathF.Abs(MathF.Sin(f.StageTick * 2.3f)) : 1f;
-            f.ShortLights.Add(new PointLight(Vector2.Lerp(f.World.Hero.PrevPos, f.World.Hero.Pos, _alphaInterp), 60f + 50f * aura.Strength,
-                                             Particles.CastColor(aura.Element), (0.3f + 0.9f * aura.Strength) * flicker, 35f));
+            var focusedFire = ModernFireSpell(f.World.Hero) is not null;
+            f.ShortLights.Add(new PointLight(Vector2.Lerp(f.World.Hero.PrevPos, f.World.Hero.Pos, _alphaInterp), (60f + 50f * aura.Strength) * (focusedFire ? 0.65f : 1f),
+                                             Particles.CastColor(aura.Element), (0.3f + 0.9f * aura.Strength) * flicker * (focusedFire ? 0.45f : 1f), 35f));
         }
         // 날아가는 투사체 빛(2026-11-13): 바닥 자리 위 light.height 에 뜬 점 빛 — 셰이더 빛이 3D 거리로 바닥·벽에 비춘다
         foreach (var p in f.World.Projectiles.Items)
         {
             if (p.Removed || p.Def.Light is not { } pl) continue;
-            f.ShortLights.Add(new PointLight(Vector2.Lerp(p.PrevPos, p.Pos, _alphaInterp), pl.Radius * (p.Scale > 0f ? p.Scale : 1f), pl.Color, pl.Intensity, pl.Height));
+            var modernFire = _fireSpells is { Ready: true } && FireSpellArt.IsTarget(p.Def.Id);
+            var firePulse = modernFire ? 0.72f * (0.90f + 0.10f * MathF.Sin((p.Age + _alphaInterp * World.Dt) * 23f + p.Id.Slot)) : 1f;
+            f.ShortLights.Add(new PointLight(Vector2.Lerp(p.PrevPos, p.Pos, _alphaInterp), pl.Radius * (p.Scale > 0f ? p.Scale : 1f), pl.Color, pl.Intensity * firePulse, pl.Height));
             AddHeat(f);
             // 빙결 탄은 그림 모양 빛을 찍지 않는다(2026-11-29 사용자 "빙결 마법은 잔상에 광원보다 김이 나도록" — 파편마다 키운 그림이 빛 지도·발광·블룸으로 하얀 점 무리를 남겼다). 점 빛·김(FrostMist)은 그대로
             if (pl.Fx == LightFx.Frost) continue;
             // 그림 모양 빛은 주문 탄만 — 소환수(골렘, 서서 때리는 그림이 있는 쫓는 투사체)는 몸 그림이 1.8배로 번져 둘레에 잔상처럼 남았다(2026-11-28 사용자 "골렘 주변에 잔상"). 점 빛은 그대로
-            if (p.Def.AttackSprite is null && ProjectileSprite(p) is { } draw) Stamp(f, draw, pl.Color, pl.Intensity * ProjectileStampGain);
+            if (!modernFire && !(_meteors is { Ready: true } && MeteorArt.IsTarget(p)) && p.Def.AttackSprite is null && ProjectileSprite(p) is { } draw) Stamp(f, draw, pl.Color, pl.Intensity * ProjectileStampGain);
             // 떨어지는 돌(메테오)도 빛 — 내려올수록 바닥이 밝아짐. 그림 모양 빛은 찍지 않는다(2026-11-29 사용자 "메테오가 잔상지는 것처럼": 공중의 돌을 키워 찍어 흐린 큰 돌이 따라다녔다)
             if (FallSprite(p) is { } fall)
             {
@@ -2146,7 +2180,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         // 투사체(속도 방향 열, 주인공 투사체는 가산 한 겹 더, 적 투사체는 붉은 테)
         foreach (var p in w.Projectiles.Items)
         {
+            if (_meteors is { Ready: true } && MeteorArt.IsTarget(p)) continue;
             if (!p.Removed && FallSprite(p) is { } fall) (p.Def.Fall!.Blend == BlendKind.Additive ? _additive : _alpha7).Add(fall);
+            if (!p.Removed && _fireSpells?.AddProjectile(p, _alphaInterp) == true) continue;
             if (p.Removed || ProjectileSprite(p) is not { } draw) continue;
             var dest = draw.Dest;
             (p.Def.Blend == BlendKind.Additive ? _additive : _alpha7).Add(draw);
@@ -2206,6 +2242,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         foreach (var fx in Fx.Effects)
         {
             var def = fx.Event.Def;
+            if (_meteors?.AddImpact(fx, (f.StageTick - fx.Event.Tick + _alphaInterp) * World.Dt) == true) continue;
             if (def.Sprite is null) continue;
             var age = (f.StageTick - fx.Event.Tick) * World.Dt;
             var tint = Mul(def.Tint, fx.Event.Tint == default ? Rgb.White : fx.Event.Tint);
@@ -2247,6 +2284,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         foreach (var l in _arcs) BatchX.Line(batch, prim.Pixel, l.A, l.B, l.Width, l.Color.ToXna(l.Alpha));
         batch.End();
         _castLightning.Draw(batch.GraphicsDevice, toTarget, new Int2(_worldRT!.Width, _worldRT.Height));
+        _fireSpells?.Draw(batch, toTarget, new Int2(_worldRT.Width, _worldRT.Height));
+        _meteors?.DrawAir(batch, toTarget, new Int2(_worldRT.Width, _worldRT.Height));
 
         // 바닥에서 올라오는 예고 불빛(2026-11-15 "바닥에서 붉은 불빛이 나는 느낌으로") — 빛 곱하기 뒤 가산이라 밝은 바닥 위에서도 보이고, 블룸이 번지게 한다
         _groundGlow?.Draw(batch, prim.Pixel, f.GroundLights, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), BlendState.Additive, filter: false,
@@ -2650,6 +2689,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _light?.Dispose();
         _outlines.Dispose();
         _castLightning.Dispose();
+        _fireSpells?.Dispose();
+        _meteors?.Dispose();
         _shaderLight?.Dispose();
         _bloom?.Dispose();
         _blood?.Dispose();

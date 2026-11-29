@@ -120,6 +120,8 @@ public sealed class DevOptionsTests
     [InlineData("--preview", "lantern-buff")]
     [InlineData("--preview", "minimap")]
     [InlineData("--preview", "hero-staff")]
+    [InlineData("--preview", "fire-spells")]
+    [InlineData("--preview", "meteor")]
     [InlineData("--autoplay")]
     [InlineData("--stage", "x")]
     [InlineData("--capture", "x.png")]
@@ -160,11 +162,13 @@ public sealed class DevOptionsTests
         Assert.True(Ok("--mute").Muted);
     }
 
-    [Fact]
-    public void Preview_Fog_WithMap_AndMirror()
+    [Theory]
+    [InlineData("fog")]
+    [InlineData("meteor")]
+    public void Preview_WithMap_AndMirror(string preview)
     {
-        var o = Ok("--preview", "fog", "--map", "test_room_a@m");
-        Assert.Equal("fog", o.Preview);
+        var o = Ok("--preview", preview, "--map", "test_room_a@m");
+        Assert.Equal(preview, o.Preview);
         Assert.Equal(new MapChoice("test_room_a", true), o.Map);
         Assert.Equal("test_room_a@m", o.Map!.Value.ToString());
         var v = Ok("--autoplay", "--autoplay-visit", "rooms", "--debug-nav", "sight,grid", "--debug-nav");
