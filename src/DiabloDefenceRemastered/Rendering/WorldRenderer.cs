@@ -66,6 +66,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private BloodPoolRenderer? _blood;
     /// <summary>틸트 시프트 + 비네트(2026-11-15 HD-2D 기법) — 셰이더를 못 읽으면 null.</summary>
     private TiltShiftRenderer? _tilt;
+    /// <summary>계단 줄이기(<c>Fxaa.fx</c>, 2026-11-29 그래픽 설정). 못 읽으면 null.</summary>
+    private FxaaRenderer? _fxaa;
     /// <summary>바닥 예고 불빛(2026-11-15) — 셰이더를 못 읽으면 null(빛 지도는 모양 텍스처, 테두리 선).</summary>
     private GroundGlowRenderer? _groundGlow;
     /// <summary>빛줄기·떠다니는 먼지(<c>VolumeLight.fx</c>, 2026-11-29). 못 읽으면 null.</summary>
@@ -374,6 +376,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
 
         // ── 블룸 뒤 틸트 시프트·비네트(2026-11-15 HD-2D 기법 — 주인공 몸 높이의 띠만 또렷, 디버그 겹침·화면 효과는 그 뒤라 흐리지 않음) ───
         if (gfx.TiltShift) _tilt?.Apply(batch, _worldRT!, (heroDraw.Y - 30f - cam.Y) / world.ViewSize.Y, s);
+        // 계단 줄이기(FXAA, 2026-11-29 — 월드 그림 마지막, UI 앞): 3D 방 테두리·패럴랙스 틈 가장자리의 계단
+        if (gfx.Fxaa) _fxaa?.Apply(batch, _worldRT!);
 
         // ── --debug-nav 겹침(월드 px) ─────────────────────────────
         if (_app.Options.DebugNav.Count > 0)
@@ -418,6 +422,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _bloom = BloomRenderer.TryLoad(device, _app.Log);
             _blood = BloodPoolRenderer.TryLoad(device, _app.Log);
             _tilt = TiltShiftRenderer.TryLoad(device, _app.Log);
+            _fxaa = FxaaRenderer.TryLoad(device, _app.Log);
             _groundGlow = GroundGlowRenderer.TryLoad(device, _app.Log);
             _shafts = LightShafts.TryLoad(device, _app.Log);
             _groundFog = GroundFog.TryLoad(device, _app.Log);
@@ -2735,6 +2740,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _bloom?.Dispose();
         _blood?.Dispose();
         _tilt?.Dispose();
+        _fxaa?.Dispose();
         _groundGlow?.Dispose();
         _shafts?.Dispose();
         _groundFog?.Dispose();

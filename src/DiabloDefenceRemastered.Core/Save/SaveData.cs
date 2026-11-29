@@ -69,6 +69,8 @@ public sealed record SettingsData
     public int Brightness { get; init; }
     public int Bloom { get; init; } = 2;
     public bool TiltShift { get; init; } = true;
+    /// <summary>계단 줄이기(FXAA, 2026-11-29). 옛 저장에는 없음 = 켬.</summary>
+    public bool Fxaa { get; init; } = true;
     /// <summary>해상도 <c>"1920x1080"</c>(2026-11-23). 없음 = 자동.</summary>
     public string? Resolution { get; init; }
     public float? MasterVolume { get; init; }

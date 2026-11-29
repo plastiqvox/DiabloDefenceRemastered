@@ -7,7 +7,7 @@ namespace DiabloDefenceRemastered.Scenes.Overlays;
 /// <list type="bullet">
 /// <item>설정: 그래픽…(아래 쪽을 엶), 화면 흔들림, 미니맵, 피해 숫자, 가린 벽(윤곽만·반투명), 음량 셋(전체·효과음·음악, 0~100% 10% 단위).</item>
 /// <item>그래픽(2026-11-29 사용자 "그래픽 옵션 넣을 만한 것" — 한 쪽에 다 두면 화면 아래가 넘쳐 나눔): 전체 화면, 해상도(자동 + 모니터에 들어가는 16:9 — <see cref="App.WindowControl.ResolutionChoices"/>),
-/// 수직 동기화, 프레임 제한, 밝기(−3~+3), 조명(주변광 가림·부드러운 그림자 네 가지를 한 줄로 돎), 빛 번짐(끔·약하게·보통), 가장자리 흐림(틸트 시프트·비네트), 리마스터 그림(재시작).</item>
+/// 수직 동기화, 프레임 제한, 밝기(−3~+3), 조명(주변광 가림·부드러운 그림자 네 가지를 한 줄로 돎), 빛 번짐(끔·약하게·보통), 가장자리 흐림(틸트 시프트·비네트), 계단 줄이기(FXAA), 리마스터 그림(재시작).</item>
 /// </list>
 /// ←→ 로 값 바꾸기(켬/끔은 Enter 도), 바뀔 때마다 저장(<c>SaveSettings</c>)·음량 적용(<c>Audio.SetVolumes</c>)·<see cref="GameFlow.SettingsChanged"/>(창·수직 동기화·프레임 제한은 창 쪽 WP7).
 /// 음량이 저장에 없으면 <c>rules.audio.defaults</c> 를 보이고, 처음 바꿀 때 그 값에서 시작한다(8.3 — 기본값은 rules 한 곳).
@@ -21,9 +21,9 @@ public sealed class SettingsOverlay(GameFlow flow, SettingsOverlay.Page page = S
     private SceneStack? _stack;
     private GameSettings _settings = new();
 
-    private enum Row { Graphics, Fullscreen, Resolution, Vsync, FrameLimit, Brightness, Lighting, Bloom, TiltShift, Remaster, Shake, Minimap, Damage, Walls, Master, Sfx, Music, Back }
+    private enum Row { Graphics, Fullscreen, Resolution, Vsync, FrameLimit, Brightness, Lighting, Bloom, TiltShift, Fxaa, Remaster, Shake, Minimap, Damage, Walls, Master, Sfx, Music, Back }
     private static readonly Row[] MainRows = [Row.Graphics, Row.Shake, Row.Minimap, Row.Damage, Row.Walls, Row.Master, Row.Sfx, Row.Music, Row.Back];
-    private static readonly Row[] GraphicsRows = [Row.Fullscreen, Row.Resolution, Row.Vsync, Row.FrameLimit, Row.Brightness, Row.Lighting, Row.Bloom, Row.TiltShift, Row.Remaster, Row.Back];
+    private static readonly Row[] GraphicsRows = [Row.Fullscreen, Row.Resolution, Row.Vsync, Row.FrameLimit, Row.Brightness, Row.Lighting, Row.Bloom, Row.TiltShift, Row.Fxaa, Row.Remaster, Row.Back];
     private Row[] Rows => page == Page.Graphics ? GraphicsRows : MainRows;
 
     /// <summary>프레임 제한 후보(0 = 제한 없음).</summary>
@@ -61,6 +61,7 @@ public sealed class SettingsOverlay(GameFlow flow, SettingsOverlay.Page page = S
             Row.Lighting => $"조명  {LightingLabel(_settings)}",
             Row.Bloom => $"빛 번짐  {_settings.Bloom switch { 0 => "끔", 1 => "약하게", _ => "보통" }}",
             Row.TiltShift => $"가장자리 흐림  {OnOff(_settings.TiltShift)}",
+            Row.Fxaa => $"계단 줄이기 (FXAA)  {OnOff(_settings.Fxaa)}",
             Row.Remaster => $"리마스터 그림  {OnOff(_settings.RemasterSprites)}  (재시작 시 적용)",
             Row.Shake => $"화면 흔들림  {OnOff(_settings.ScreenShake)}",
             Row.Minimap => $"미니맵  {OnOff(_settings.ShowMinimap)}",
@@ -127,6 +128,7 @@ public sealed class SettingsOverlay(GameFlow flow, SettingsOverlay.Page page = S
             Row.Lighting => NextLighting(_settings, step),
             Row.Bloom => _settings with { Bloom = Cycle([0, 1, 2], _settings.Bloom, step) },
             Row.TiltShift => _settings with { TiltShift = !_settings.TiltShift },
+            Row.Fxaa => _settings with { Fxaa = !_settings.Fxaa },
             Row.Remaster => _settings with { RemasterSprites = !_settings.RemasterSprites },
             Row.Shake => _settings with { ScreenShake = !_settings.ScreenShake },
             Row.Minimap => _settings with { ShowMinimap = !_settings.ShowMinimap },

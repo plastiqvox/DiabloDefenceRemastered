@@ -47,6 +47,8 @@ public sealed record GameSettings
     public int Bloom { get; init; } = 2;
     /// <summary>가장자리 흐림(틸트 시프트·비네트, 2026-11-29 — <c>TiltShiftRenderer</c>). 바로 적용.</summary>
     public bool TiltShift { get; init; } = true;
+    /// <summary>계단 줄이기(FXAA, 2026-11-29 — <c>FxaaRenderer</c>). 바로 적용.</summary>
+    public bool Fxaa { get; init; } = true;
     /// <summary>해상도 <c>"1920x1080"</c>(2026-11-23). null = 자동(FHD, 모니터가 더 작으면 줄임 — <c>WindowControl.DefaultWindow</c>). 바로 적용.</summary>
     public string? Resolution { get; init; }
     public float? MasterVolume { get; init; }
