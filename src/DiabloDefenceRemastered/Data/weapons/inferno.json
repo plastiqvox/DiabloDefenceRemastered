@@ -19,10 +19,9 @@
         "spread":   [14, 14, 16, 16, 18, 18, 20, 20] } }
   ],
   "projectiles": [
-    // 디아2 화염 줄기 한 발(2026-11-29). 빛은 발이 많아 작게, 꼬리 불씨 없음. 원화 그대로(알파 혼합·색조 없음)
+    // 디아2 화염 줄기 한 발(2026-11-29). 빛은 발이 많아 작게, 꼬리 불씨 없음. 맞힘 불꽃(fx_spark) 없음 — 줄기가 적마다 1초에 수십 번 번쩍여 눈이 아팠다(디아2 도 불길 자체가 그림). 원화 그대로(알파 혼합·색조 없음)
     { "id": "pj_inferno_flame", "sprite": "d2_flamethrower", "scale": 0.7, "blend": "alpha",
       "radius": 12, "turn_rate": 0, "range": 160, "blocked_by_obstacles": true, "pierce": 99,
-      "hit_effect": "fx_spark",
       "light": { "fx": "none", "color": [255, 160, 60], "radius": 70, "intensity": 0.35, "height": 35 } },
     // 예전 부채꼴 한 발 — 무기는 더 쓰지 않음(다른 작업의 화염 재질 미리보기가 이 정의를 읽어 남겨 둠)
     { "id": "pj_inferno", "sprite": "inferno", "scale": 0.5, "blend": "additive",

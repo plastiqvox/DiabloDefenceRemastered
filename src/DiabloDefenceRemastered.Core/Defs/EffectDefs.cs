@@ -49,6 +49,8 @@ public sealed record EffectLightDef
 {
     public Rgb Color { get; init; } = Rgb.White;
     public float RadiusMul { get; init; } = 1f;
+    /// <summary>빛 세기 배율(2026-11-29 사용자 "불 마법 맞았을 때 광원이 너무 눈이 아픔" — 자주 터지는 타격 불꽃은 낮게). 바닥 빛(FloorStamp)에도 곱한다.</summary>
+    public float Intensity { get; init; } = 1f;
     /// <summary>없으면 이펙트가 살아 있는 동안.</summary>
     public float? Duration { get; init; }
     /// <summary>입자 종류(2026-11-17 — 생길 때 튀는 것·장판이 내는 것·포탈 둘레). 없으면 입자 없음.</summary>

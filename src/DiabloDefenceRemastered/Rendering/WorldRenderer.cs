@@ -486,7 +486,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                     _room is null ? 0f : Math.Clamp((float.IsNaN(footY) ? dest.Y1 : footY) / 4096f, 1e-5f, 1f));
 
     /// <summary>
-    /// 파이어볼트·메테오·파이어월은 몸 둘레에 흐르는 전용 재질을 쓴다. 다른 불 주문과 재질·셰이더를 못 읽은 경우에는 기존 불벽 그림 세 겹을 유지한다.
+    /// 불 원소 주문은 모두 몸 둘레에 흐르는 전용 재질(<see cref="FireSpellArt"/>)을 쓴다 — 2026-11-29 사용자 "불 마법 시전 때 주인공 주변 불 이펙트가 일관성이 없음, 최근 2D 에셋 버전으로":
+    /// 예전엔 파이어볼트·메테오·파이어월만 새 재질이고 파이어볼·플레임 웨이브·히드라·인페르노·시체 폭발은 디아1 불벽 그림 세 겹이었다. 재질·셰이더를 못 읽으면 불벽 그림 세 겹.
     /// 시전 세기는 원래 몸 애니메이션의 진행 비율을 따른다.
     /// </summary>
     private void CastFlames(WorldFrame f)
@@ -517,7 +518,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     {
         if (_fireSpells is not { Ready: true }) return null;
         var spell = hero.SpellCastSlot is >= 0 and < WeaponSlots.SlotCount ? hero.Weapons[hero.SpellCastSlot].Def : hero.CastAnimSpell;
-        return spell?.Id is "firebolt" or "meteor" or "fire_wall" ? spell : null;
+        return spell?.Element == Element.Fire ? spell : null;
     }
 
     private void DrawHero(SpriteBatch batch, WorldFrame f)
@@ -699,7 +700,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 _additive.Add(new GlowDraw(halo, new RectI(0, 0, halo.Width, halo.Height), new RectF(c.X - half, c.Y - half, c.X + half, c.Y + half), rl.Color, HaloAlpha * rl.Intensity * fogA));
             }
         }
-        if (e.HitFlashTime > 0f) _glows.Add(new GlowDraw(tex, src, dest, Rgb.White, 0.8f * fogA));
+        // 맞음 번쩍임(2026-11-29 사용자 "몬스터들이 맞았을 때 이펙트가 눈이 아픔" — 0.8 흰 덧칠은 블룸까지 받아, 인페르노처럼 계속 맞히면 쉬지 않고 하얗게 번쩍였다)
+        if (e.HitFlashTime > 0f) _glows.Add(new GlowDraw(tex, src, dest, Rgb.White, EnemyHitFlash * fogA));
         // CC(2026-11-15): 기절 = 노란 덧칠 깜빡임, 둔화 = 푸른 덧칠(셀수록 짙게)
         // 원소(2026-11-18): 얼음 = 짙은 하늘색(기절보다 먼저), 탐 = 주황 일렁임(둔화·기절과 겹치면 탐을 따로 한 겹)
         // 2026-11-18 사용자 "둔화 걸렸을 때 표시가 없나, 얼어 보이는 시각 효과": 맞음 번쩍임과 따로 그린다(계속 맞는 블리자드 안에서 번쩍임이 늘 덮어 안 보였다).
@@ -717,7 +719,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         else if (e.Stunned) _glows.Add(new GlowDraw(tex, src, dest, StunTint, (0.35f + 0.2f * MathF.Sin(f.StageTick * 0.6f)) * fogA));
         else if (e.SlowTime > 0f) _glows.Add(new GlowDraw(tex, src, dest, SlowTint, MathF.Min(0.9f, 0.5f + 0.4f * e.SlowPct) * fogA));
         if (e.BurnTime > 0f && e.HitFlashTime <= 0f)
-            _glows.Add(new GlowDraw(tex, src, dest, BurnTint, (0.3f + 0.15f * MathF.Sin(f.StageTick * 0.9f + e.Id.Slot)) * fogA));
+            _glows.Add(new GlowDraw(tex, src, dest, BurnTint, (0.16f + 0.08f * MathF.Sin(f.StageTick * 0.9f + e.Id.Slot)) * fogA));   // 2026-11-29 0.3±0.15 → 절반(눈부심)
         // 독(2026-11-18 네크로맨서): 초록 덧칠, 느리게 맥동
         if (e.PoisonTime > 0f && e.HitFlashTime <= 0f)
             _glows.Add(new GlowDraw(tex, src, dest, PoisonTint, (0.3f + 0.1f * MathF.Sin(f.StageTick * 0.3f + e.Id.Slot)) * fogA));
@@ -798,6 +800,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
 
     private static readonly Rgb StunTint = new(255, 230, 90), SlowTint = new(110, 170, 255), ShieldTint = new(255, 215, 120);
     private static readonly Rgb BurnTint = new(255, 120, 40), FrozenTint = new(100, 170, 255), PoisonTint = new(110, 230, 80);
+    /// <summary>적 맞음 번쩍임 세기(흰 덧칠 — 2026-11-29 0.8 → 0.4, 눈부심).</summary>
+    private const float EnemyHitFlash = 0.4f;
 
     /// <summary>보간 값(PlayScene 이 <see cref="Draw"/> 에 넘긴 alpha) — 그리는 함수들이 같은 값을 쓰게 프레임 머리에서 넣는다.</summary>
     private float _alphaInterp;
@@ -875,14 +879,14 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             {
                 var wallFade = _fireWall is { Ready: true } && def.Id == "fx_fire_wall"
                     ? FireWallArt.Fade(hz, age + _alphaInterp * World.Dt) : 1f;
-                f.ShortLights.Add(new PointLight(pos, hz.Radius * light.RadiusMul, light.Color, wallFade));
+                f.ShortLights.Add(new PointLight(pos, hz.Radius * light.RadiusMul, light.Color, wallFade * light.Intensity));
                 AddHeat(f);
                 // 바닥 빛(흩뿌린 조각 장판은 점 빛만) — 2026-11-17 엔 불길·번개 기둥 그림을 키워 찍었는데 서 있는 불길 뒤에 흐린 큰 불길이 잔상처럼 남았다(FloorStamp)
                 if (def.Scatter is null)
                 {
                     _scratch.Clear();
                     CollectEffect(def, age, pos, scale, tint, Vector2.Zero, 0, _scratch);
-                    FloorStamp(f, _scratch, pos, light.Color, EffectStampGain * wallFade);
+                    FloorStamp(f, _scratch, pos, light.Color, EffectStampGain * wallFade * light.Intensity);
                 }
             }
             f.Shapes.Add(new ShapeDraw(prim.Circle, new Rectangle(0, 0, prim.Circle.Width, prim.Circle.Height),
@@ -1550,7 +1554,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             if (age > duration) continue;
             var radius = (fx.Event.Radius > 0f ? fx.Event.Radius : 48f * fx.Scale) * light.RadiusMul;
             var k = 1f - age / Math.Max(0.01f, duration);
-            f.ShortLights.Add(new PointLight(fx.Event.Pos, radius, light.Color, k));
+            f.ShortLights.Add(new PointLight(fx.Event.Pos, radius, light.Color, k * light.Intensity));
             AddHeat(f);
             // 적 붉은 포탈은 그림 모양 대신 바닥 번짐(서 있는 문 그림을 찍으면 경계 뚜렷한 빛 기둥)
             if (light.Fx == LightFx.Portal) { PortalLight(f, light.Color, fx.Event.Pos, fx.Scale, k); continue; }
@@ -1560,7 +1564,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 _scratch.Clear();
                 var tint = Mul(fx.Event.Def.Tint, fx.Event.Tint == default ? Rgb.White : fx.Event.Tint);
                 CollectEffect(fx.Event.Def, age, fx.Event.Pos, fx.Scale, tint, fx.Event.Dir, 0, _scratch);
-                FloorStamp(f, _scratch, fx.Event.Pos, light.Color, k * EffectStampGain);
+                FloorStamp(f, _scratch, fx.Event.Pos, light.Color, k * EffectStampGain * light.Intensity);
             }
         }
         // 열린 출구 푸른 포탈 빛(2026-11-15) — 꺼지지 않는다

@@ -11,11 +11,11 @@
     // 기획: 큰 폭발 bigexp 1~16(칸 160), 반경에 맞춤(그림 반폭 최대 약 68px — 배율 1 일 때 덮는 반경 68), 빛·흔들림
     { "id": "fx_fire_explosion", "sprite": "bigexp", "frames": [1, 16], "loop": false, "frame_time": 0.05,
       "fit_radius": 68, "blend": "alpha",
-      "light": { "fx": "embers", "color": [255, 160, 80], "radius_mul": 1.5, "duration": 0.3 },
+      "light": { "fx": "embers", "color": [255, 160, 80], "radius_mul": 1.5, "duration": 0.3, "intensity": 0.7 },
       "shake": { "px": 1, "duration": 0.08 } },
     // 기획: 불화살 폭발 firarwex 1~6(칸 64) ×0.6
     { "id": "fx_spark", "sprite": "firarwex", "frames": [1, 6], "loop": false, "frame_time": 0.05, "scale": 0.6, "blend": "alpha",
-      "light": { "fx": "embers", "color": [255, 160, 80], "radius_mul": 3.0, "duration": 0.25 } },
+      "light": { "fx": "embers", "color": [255, 160, 80], "radius_mul": 2.0, "duration": 0.25, "intensity": 0.4 } },
     { "id": "fx_warning_line", "procedural": "warning_line", "tint": [255, 40, 40], "alpha": 0.35 },
     // 단계 2(wp4 — 이번에 한해 이 파일은 wp4). 기획 13.7: 붉은 원 예고(코드 그림 — 그리기가 telegraph 원으로 그림), 붉은색 α0.35. 블랙애시 불비
     { "id": "fx_warning_circle", "procedural": "warning_circle", "tint": [255, 40, 40], "alpha": 0.35 },

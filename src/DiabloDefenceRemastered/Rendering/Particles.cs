@@ -89,7 +89,7 @@ public sealed class Particles
         {
             var hero = world.Hero;
             var spell = hero.SpellCastSlot is >= 0 and < WeaponSlots.SlotCount ? hero.Weapons[hero.SpellCastSlot].Def : hero.CastAnimSpell;
-            var focusedFire = spell?.Id is "firebolt" or "meteor" or "fire_wall";
+            var focusedFire = spell?.Element == Element.Fire;   // 불 원소 주문은 모두 새 화염 오라와 같은 작은 잿불(2026-11-29 — WorldRenderer.ModernFireSpell 과 같은 기준)
             for (var t = _lastTrailTick + 1; t <= stageTick; t++) CastTick(aura.Element, t, t * World.Dt, aura.Foot, aura.Strength, focusedFire);
         }
         _lastTrailTick = stageTick;
@@ -252,7 +252,7 @@ public sealed class Particles
                 for (var i = 0; i < n; i++)
                 {
                     var v = Dir(Unit() * MathF.Tau) * speed * (0.4f + 0.6f * Unit());
-                    Add(new Particle(e.Pos + Jitter(radius * 0.3f), v, Up - v * 1.2f, born, 0.4f + 0.35f * Unit(), 2.5f + 2.5f * Unit(), c));
+                    Add(new Particle(e.Pos + Jitter(radius * 0.3f), v, Up - v * 1.2f, born, 0.4f + 0.35f * Unit(), 2.5f + 2.5f * Unit(), c, 0.65f, Core: false));   // 흰 심 없이 옅게(2026-11-29 맞을 때 눈부심)
                 }
                 break;
             }
