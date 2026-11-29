@@ -129,6 +129,46 @@ public class CheatCommandsTests
         Assert.Equal(["bolt_a", "bolt_b"], c);
     }
 
+    /// <summary>
+    /// 2026-11-29 learn: 주문·패시브 새로 배우기(레벨, 앞부분 id), 이미 가진 것·진화형 거절, 줄이 꽉 차면 준 칸(키·id)이나 기본(가장 낮은 레벨)을 버림. Tab 은 안 가진 id.
+    /// </summary>
+    [Fact]
+    public void Learn_WeaponsAndPassives_ReplaceWhenFull()
+    {
+        var baseWeapon = TestDefs.Weapon("spell_a") with { MaxLevel = 5 };
+        var s = new RunSession(RoomActs.Defs(
+            extraWeapons: [baseWeapon, TestDefs.Weapon("spell_b") with { MaxLevel = 3 }, TestDefs.Weapon("spell_c"), TestDefs.Weapon("spell_d"),
+                           TestDefs.Weapon("spell_e"), TestDefs.Weapon("spell_evo") with { BaseWeapon = DefRef<WeaponDef>.To(baseWeapon) }],
+            extraPassives: [TestDefs.Trait("aura_a") with { Trait = false, MaxLevel = 4 }, TestDefs.Trait("aura_b") with { Trait = false }]),
+            Modules(), new RunStart(11, RoomActs.Defs().Stages.Get(RoomActs.Act1Id), null, RunOptions.Default, 0));
+        var hero = s.World.Hero;
+        for (var i = 0; i < WeaponSlots.SlotCount; i++) hero.Weapons[i] = new WeaponSlot { MaxedAtTick = -1 };
+        for (var i = 0; i < PassiveSlots.SlotCount; i++) hero.Passives[i] = default;
+        hero.WeaponSlotsOpen = 4;
+        hero.PassiveSlotsOpen = 1;
+
+        Assert.Equal("배움: Q spell_a 3/5", CheatCommands.Run(s, "learn spell_a 3").Message);
+        Assert.Equal("배움: W spell_b 1/3", CheatCommands.Run(s, "learn spell_b").Message);
+        Assert.StartsWith("이미 가진", CheatCommands.Run(s, "learn spell_a").Message);
+        Assert.StartsWith("여럿", CheatCommands.Run(s, "learn spell").Message);
+        Assert.Contains("진화형", CheatCommands.Run(s, "learn spell_evo").Message);
+        Assert.StartsWith("모르는", CheatCommands.Run(s, "learn zz").Message);
+        CheatCommands.Run(s, "learn spell_c 2");
+        CheatCommands.Run(s, "learn spell_d 2");
+        // 주문 줄이 꽉 참: 기본은 레벨이 가장 낮은 칸(W spell_b 1), 키를 주면 그 칸
+        Assert.EndsWith("(버림 spell_b)", CheatCommands.Run(s, "learn spell_e").Message);
+        Assert.Equal(-1, DiabloDefenceRemastered.Core.Sim.Progression.Build.WeaponSlotOf(hero, "spell_b"));
+        Assert.EndsWith("(버림 spell_a)", CheatCommands.Run(s, "learn spell_b q").Message);
+        Assert.Contains("줄에 없다", CheatCommands.Run(s, "learn spell_a aura_a").Message);
+
+        // 패시브: 레벨은 최대에서 자름, 한 칸뿐이면 준 id 를 버림
+        Assert.Equal("배움: 패시브 aura_a 4/4", CheatCommands.Run(s, "learn aura_a 9").Message);
+        Assert.Equal("배움: 패시브 aura_b 1/1 (버림 aura_a)", CheatCommands.Run(s, "learn aura_b aura_a").Message);
+        Assert.Equal(-1, DiabloDefenceRemastered.Core.Sim.Progression.Build.PassiveSlotOf(hero, "aura_a"));
+
+        Assert.Equal("learn aura_a", CheatCommands.Complete("learn aura", out _, s));   // 가진 aura_b 는 후보에서 빠짐
+    }
+
     /// <summary>2026-11-28 spawn·kill·heal·gold·lvup.</summary>
     [Fact]
     public void Spawn_Kill_Heal_Gold_LevelUp()

@@ -26,8 +26,12 @@ public static class RoomActs
     /// <summary>짝 표 합성 타일셋의 세로 벽(왼쪽 열 <c>X.X.</c>)·가로 벽(위 줄 <c>XX..</c>) 번호(가짜).</summary>
     public const int WallV = 60, WallH = 61;
 
-    /// <summary>합성 정의 한 벌. <paramref name="twoNormalMaps"/> 가 거짓이면 일반·정예 풀이 맵 하나(<c>test_room_a</c>).</summary>
-    public static GameDefs Defs(bool twoNormalMaps = true, bool mirror = false, bool floors = false)
+    /// <summary>
+    /// 합성 정의 한 벌. <paramref name="twoNormalMaps"/> 가 거짓이면 일반·정예 풀이 맵 하나(<c>test_room_a</c>).
+    /// <paramref name="extraWeapons"/>·<paramref name="extraPassives"/> = 기본 정의에 더할 무기·패시브(콘솔 learn 시험 등).
+    /// </summary>
+    public static GameDefs Defs(bool twoNormalMaps = true, bool mirror = false, bool floors = false,
+                                IEnumerable<WeaponDef>? extraWeapons = null, IEnumerable<PassiveDef>? extraPassives = null)
     {
         var basic = TestDefs.Basic();
         var tileset = mirror ? MirrorTileset() : basic.Tilesets[0];
@@ -96,8 +100,8 @@ public static class RoomActs
             Rules = basic.Rules with { Rooms = TestDefs.RoomRules(rewards[1], boss) },
             Sprites = basic.Sprites,
             SpriteSets = basic.SpriteSets,
-            Weapons = basic.Weapons,
-            Passives = basic.Passives,
+            Weapons = extraWeapons is null ? basic.Weapons : new DefTable<WeaponDef>([.. basic.Weapons.All, .. extraWeapons]),
+            Passives = extraPassives is null ? basic.Passives : new DefTable<PassiveDef>([.. basic.Passives.All, .. extraPassives]),
             HeroClasses = basic.HeroClasses,
             Tilesets = new DefTable<TilesetDef>([tileset]),
             Maps = new DefTable<MapDef>([roomA, roomB, boss]),

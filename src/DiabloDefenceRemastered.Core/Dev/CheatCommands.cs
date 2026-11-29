@@ -26,6 +26,9 @@ public readonly record struct CheatResult(string Message, int? WarpTo = null);
 /// <c>heal</c> — 체력·마나 가득, <c>gold [N]</c> — 금화, <c>lvup [N]</c> — 레벨 N 번 오름(레벨업 창은 콘솔을 닫으면)</item>
 /// <item>2026-11-29 사용자 "소울 샤드·포션도 소환하는 콘솔 키": <c>drop 획득물id [수]</c> — 주인공 둘레 고리에 획득물을 놓는다(물약·금화·보석·보상 물체).
 /// 보상 물체(<c>obj_*</c>)는 보상 없이 놓여 보기용이다(주워도 효과 없음).</item>
+/// <item>2026-11-29 사용자 "스펠 콘솔로 배우게, 패시브도": <c>learn id [레벨] [버릴 칸]</c> — 주문(무기)·패시브를 새로 배운다(레벨업 카드 고르기와 같은 <see cref="Build.Apply"/>).
+/// 레벨이 없으면 1. 줄이 꽉 찼으면 버릴 칸(주문은 <c>q</c>~<c>r</c>·무기 id, 패시브는 패시브 id)을 버리고, 주지 않으면 게임 기본(그 줄에서 레벨이 가장 낮은 칸).
+/// id 는 정확히, 아니면 앞부분이 하나만 맞을 때. 이미 가진 것·진화형은 거절(주문 레벨은 <c>weapon</c>).</item>
 /// <item>2026-11-29(기둥·석관 그림자 확인용): <c>tp X Y</c> — 주인공을 하위 칸(X, Y — 0 부터, 메가타일 하나 = 2칸) 바닥 가운데로 옮긴다. 걷기 막힘 칸이면 거절</item>
 /// </list>
 /// </summary>
@@ -41,7 +44,7 @@ public static class CheatCommands
         switch (parts[0])
         {
             case "help":
-                return new CheatResult("clear · next · room N · boss · rooms · god · sight [N|+N|-N|reset] · weapon [대상 N|+N|max] · spawn 적 [수] [elite|unique] · drop 획득물 [수] · tp X Y · kill · heal · gold N · lvup N · shards N");
+                return new CheatResult("clear · next · room N · boss · rooms · god · sight [N|+N|-N|reset] · weapon [대상 N|+N|max] · learn 주문·패시브 [레벨] [버릴 칸] · spawn 적 [수] [elite|unique] · drop 획득물 [수] · tp X Y · kill · heal · gold N · lvup N · shards N");
             case "sight":
                 return Sight(session, parts.Length > 1 ? parts[1] : null);
             case "clear":
@@ -62,6 +65,8 @@ public static class CheatCommands
                 return new CheatResult(session.CheatGod ? "무적 켬" : "무적 끔");
             case "weapon":
                 return Weapon(world, parts.Length > 1 ? parts[1] : null, parts.Length > 2 ? parts[2] : null);
+            case "learn":
+                return Learn(world, parts[1..]);
             case "spawn":
                 return Spawn(world, parts[1..]);
             case "drop":
@@ -111,9 +116,9 @@ public static class CheatCommands
     }
 
     /// <summary>명령 이름(Tab 자동 완성 — 2026-11-28). <c>shards</c> 는 콘솔 창이 직접 처리하지만 완성 목록에는 넣는다.</summary>
-    public static readonly string[] Names = ["boss", "clear", "drop", "gold", "god", "heal", "help", "kill", "lvup", "next", "room", "rooms", "shards", "sight", "spawn", "tp", "weapon"];
+    public static readonly string[] Names = ["boss", "clear", "drop", "gold", "god", "heal", "help", "kill", "learn", "lvup", "next", "room", "rooms", "shards", "sight", "spawn", "tp", "weapon"];
     /// <summary>뒤에 값을 받는 명령(완성하면 띄어쓰기까지 붙임).</summary>
-    private static readonly string[] TakesArg = ["drop", "gold", "lvup", "room", "shards", "sight", "spawn", "tp", "weapon"];
+    private static readonly string[] TakesArg = ["drop", "gold", "learn", "lvup", "room", "shards", "sight", "spawn", "tp", "weapon"];
 
     /// <summary>명령별 둘째 낱말 후보 — <c>weapon</c> 은 가진 무기 id, <c>spawn</c> 은 적 id(세션이 있을 때).</summary>
     private static string[] Args(string cmd, RunSession? session) => cmd switch
@@ -122,6 +127,7 @@ public static class CheatCommands
         "weapon" => session is null ? ["all", "max"]
             : ["all", "max", .. OwnedWeapons(session.World.Hero).Select(i => session.World.Hero.Weapons[i].Def!.Id).Order(StringComparer.Ordinal)],
         "spawn" => session is null ? [] : [.. session.World.Defs.Enemies.All.Select(e => e.Id).Order(StringComparer.Ordinal)],
+        "learn" => session is null ? [] : LearnIds(session.World).Where(id => !Owned(session.World.Hero, id)).ToArray(),
         "drop" => session is null ? [] : [.. session.World.Defs.Pickups.All.Select(p => p.Id).Order(StringComparer.Ordinal)],
         _ => [],
     };
@@ -249,6 +255,81 @@ public static class CheatCommands
         world.Combat.StatsDirty = true;
         HeroStats.Recompute(world);
         return new CheatResult(WeaponList(hero, picked));
+    }
+
+    /// <summary>배울 수 있는 id(진화형이 아닌 주문 + 패시브, 이름순 — 주문이 앞).</summary>
+    private static IEnumerable<string> LearnIds(World world) =>
+        world.Defs.Weapons.All.Where(w => w.BaseWeapon is null).Select(w => w.Id).Order(StringComparer.Ordinal)
+            .Concat(world.Defs.Passives.All.Select(p => p.Id).Order(StringComparer.Ordinal));
+
+    private static bool Owned(Hero hero, string id) => Build.WeaponSlotOf(hero, id) >= 0 || Build.PassiveSlotOf(hero, id) >= 0;
+
+    /// <summary>learn: 주문·패시브 새로 배우기(클래스 설명).</summary>
+    private static CheatResult Learn(World world, string[] args)
+    {
+        const string usage = "learn 주문·패시브id [레벨] [버릴 칸: q~r·무기 id·패시브 id] — Tab 으로 id 완성";
+        if (args.Length == 0) return new CheatResult(usage);
+        var hero = world.Hero;
+        var id = args[0];
+        if (!world.Defs.Weapons.TryGet(id, out _) && !world.Defs.Passives.TryGet(id, out _))
+        {
+            var match = LearnIds(world).Where(x => x.StartsWith(id, StringComparison.Ordinal)).ToArray();
+            if (match.Length != 1)
+                return new CheatResult(match.Length == 0 ? $"모르는 주문·패시브 '{id}' — {usage}" : $"여럿: {string.Join("  ", match.Take(10))}{(match.Length > 10 ? " …" : "")}");
+            id = match[0];
+        }
+        var level = 1;
+        string? dropArg = null;
+        foreach (var a in args[1..])
+        {
+            if (int.TryParse(a, NumberStyles.None, CultureInfo.InvariantCulture, out var v)) level = Math.Max(1, v);
+            else if (dropArg is null) dropArg = a;
+            else return new CheatResult(usage);
+        }
+        if (Build.WeaponSlotOf(hero, id) >= 0) return new CheatResult($"이미 가진 '{id}' — 레벨은 weapon");
+        if (Build.PassiveSlotOf(hero, id) >= 0) return new CheatResult($"이미 가진 패시브 '{id}'");
+        var isWeapon = world.Defs.Weapons.TryGet(id, out var weapon);
+        if (isWeapon && weapon!.BaseWeapon is not null) return new CheatResult($"'{id}' 는 진화형이라 배울 수 없다");
+        var card = new LevelUpCard(isWeapon ? CardKind.NewWeapon : CardKind.NewPassive, id, id, null, 0, 1, []);
+
+        // 줄이 꽉 찼으면 버릴 칸: 준 것(그 줄 칸이어야), 없으면 게임 기본
+        ReplaceTarget? drop = null;
+        if (Build.NeedsReplace(world, card))
+        {
+            var targets = Build.ReplaceTargets(world, card);
+            if (dropArg is not null)
+            {
+                var key = dropArg.Length == 1 ? "qwer".IndexOf(dropArg[0]) : -1;
+                drop = targets.Cast<ReplaceTarget?>().FirstOrDefault(t => t is { } r && (r.Passive
+                    ? hero.Passives[r.Slot].Def?.Id == dropArg
+                    : key >= 0 ? WeaponsSystem.SpellIndex(hero, r.Slot) == key : hero.Weapons[r.Slot].Def?.Id == dropArg));
+                if (drop is null) return new CheatResult($"버릴 칸 '{dropArg}' 이 {(isWeapon ? "주문" : "패시브")} 줄에 없다");
+            }
+            drop ??= Build.DefaultReplace(world, card);
+            if (drop is null) return new CheatResult($"{(isWeapon ? "주문" : "패시브")} 칸이 열려 있지 않다");
+        }
+        var dropped = drop is { } d ? (d.Passive ? hero.Passives[d.Slot].Def?.Id : hero.Weapons[d.Slot].Def?.Id) : null;
+        Build.Apply(world, card, replace: drop);
+
+        string got;
+        if (isWeapon)
+        {
+            var slot = Build.WeaponSlotOf(hero, id);
+            if (slot < 0) return new CheatResult($"'{id}' 를 배우지 못했다");
+            if (level > 1) Build.AddWeaponLevels(world, slot, level - 1);
+            got = WeaponList(hero, [slot]);
+        }
+        else
+        {
+            var slot = Build.PassiveSlotOf(hero, id);
+            if (slot < 0) return new CheatResult($"'{id}' 를 배우지 못했다");
+            ref var p = ref hero.Passives[slot];
+            p.Level = Math.Clamp(level, 1, Math.Max(1, p.Def!.MaxLevel));
+            got = $"패시브 {id} {p.Level}/{p.Def.MaxLevel}";
+        }
+        world.Combat.StatsDirty = true;
+        HeroStats.Recompute(world);
+        return new CheatResult(dropped is null ? $"배움: {got}" : $"배움: {got} (버림 {dropped})");
     }
 
     /// <summary>소환 한 번 최대 마리 수.</summary>
