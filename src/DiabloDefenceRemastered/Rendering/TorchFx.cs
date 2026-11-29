@@ -14,32 +14,45 @@ namespace DiabloDefenceRemastered.Rendering;
 /// 빛 곱하기 앞에 그리면 벽과 같은 비율로 밝아져 대비가 안 생겨(어두운 색·밝은 색 모두) 거의 안 보였다.</item>
 /// </list>
 /// 구름 무늬는 냉기 김과 같은 것(<see cref="FrostMist.CloudTexture"/>).
+/// 타는 적 몸(2026-11-30 사용자 "화염 마법 도트딜 들어갈 때 몸에 잔불과 연기") 도 같은 장치를 <see cref="Burning"/> 모양으로 따로 하나 둔다 — 몸 상자 안 아무 데서나 나온다.
 /// </summary>
 public sealed class TorchFx : IDisposable
 {
-    public const int EmberCapacity = 512, SmokeCapacity = 384;
-    /// <summary>횃불 하나에 틱마다 낼 확률(초당 약 60 × 값) — 불씨·연기.</summary>
-    public const float EmberChance = 0.07f, SmokeChance = 0.16f;
-    public const float EmberLife = 1.3f, SmokeLife = 3.2f;
-    /// <summary>연기 처음 크기·부푸는 배율·최대 알파·오르는 거리(월드 px).</summary>
-    public const float SmokeSize = 22f, SmokeGrow = 3.5f, SmokeAlpha = 1f, SmokeRise = 95f;
-    /// <summary>연기 색: 불꽃 가까이(불빛 받은 따뜻한 회색) → 위(어두운 회색). 빛 곱한 뒤 그려 색이 그대로 보인다.</summary>
-    public static readonly Rgb SmokeLit = new(120, 100, 82), SmokeDark = new(34, 31, 29);
+    /// <summary>
+    /// 내는 모양. 확률 = 내는 곳 하나에 틱마다(초당 약 60 × 값). 연기 크기·오르는 거리·불씨 속도는 월드 px.
+    /// 연기 색은 불꽃 가까이(불빛 받은 따뜻한 회색) → 위(어두운 회색) — 빛 곱한 뒤 그려 색이 그대로 보인다.
+    /// </summary>
+    public sealed record Style(int EmberCapacity, int SmokeCapacity, float EmberChance, float SmokeChance, float EmberLife, float SmokeLife,
+                               float EmberSize, float EmberRise, float EmberSide,
+                               float SmokeSize, float SmokeGrow, float SmokeAlpha, float SmokeRise, Rgb SmokeLit, Rgb SmokeDark);
+
+    /// <summary>3D 방 벽 횃불: 불꽃 꼭대기 한 점에서 굵은 연기가 천장까지.</summary>
+    public static readonly Style Torch = new(512, 384, 0.07f, 0.16f, 1.3f, 3.2f, 1.2f, 38f, 14f, 22f, 3.5f, 1f, 95f, new(120, 100, 82), new(34, 31, 29));
+    /// <summary>
+    /// 타는 적: 몸 둘레에서 잔불이 자주 튀고(짧게) 옅고 짙은 연기가 머리 위로 조금 오른다. 적이 움직이면 연기가 뒤에 남아 꼬리가 된다.
+    /// 탐은 한 번에 여럿 걸려 수가 많다 — 고리 버퍼라 넘치면 오래된 것부터 덮는다.
+    /// </summary>
+    public static readonly Style Burning = new(1024, 768, 0.3f, 0.15f, 1f, 1.8f, 1.3f, 28f, 18f, 22f, 2.6f, 0.9f, 70f, new(70, 58, 48), new(18, 17, 16));
+
     public static readonly Rgb EmberHot = new(255, 200, 110), EmberCool = new(220, 70, 20);
+    private readonly Style _style;
 
     private struct Ember { public Vector2 Origin, Vel; public float Born, Life, Size, Phase; }
     private struct Smoke { public Vector2 Origin; public float Born, Life, Size, Drift, Rot, Spin; public int Tex; }
 
-    private readonly Ember[] _embers = new Ember[EmberCapacity];
-    private readonly Smoke[] _smokes = new Smoke[SmokeCapacity];
+    private readonly Ember[] _embers;
+    private readonly Smoke[] _smokes;
     private int _emberCount, _emberNext, _smokeCount, _smokeNext;
-    private readonly List<Vector2> _sources = new(32);
+    private readonly List<(Vector2 At, Vector2 Spread)> _sources = new(32);
     private readonly Texture2D[] _cloud;
     private readonly Random _rng = new(0x70C4);
     private int _lastTick = -1;
 
-    public TorchFx(GraphicsDevice device)
+    public TorchFx(GraphicsDevice device, Style style)
     {
+        _style = style;
+        _embers = new Ember[style.EmberCapacity];
+        _smokes = new Smoke[style.SmokeCapacity];
         _cloud = new Texture2D[3];
         for (var v = 0; v < _cloud.Length; v++) _cloud[v] = FrostMist.CloudTexture(device, 301 + v * 53);
     }
@@ -49,8 +62,8 @@ public sealed class TorchFx : IDisposable
     /// <summary>이번 프레임 프레임을 시작(지난 프레임 횃불 자리 비움).</summary>
     public void BeginFrame() => _sources.Clear();
 
-    /// <summary>보이는 횃불 하나의 불꽃 꼭대기(월드 px).</summary>
-    public void Source(Vector2 flameTop) => _sources.Add(flameTop);
+    /// <summary>보이는 내는 곳 하나(월드 px) — 횃불은 불꽃 꼭대기 한 점. <paramref name="spread"/> = 그 점 둘레 상자(가로 ±X, 위로 Y — 타는 몸).</summary>
+    public void Source(Vector2 at, Vector2 spread = default) => _sources.Add((at, spread));
 
     /// <summary>스테이지 틱이 넘어갔으면 횃불마다 새 불씨·연기. 틱이 거꾸로 가면(새 월드) 모두 비운다.</summary>
     public void Update(int stageTick)
@@ -60,30 +73,32 @@ public sealed class TorchFx : IDisposable
         var steps = _lastTick < 0 ? 1 : Math.Clamp(stageTick - _lastTick, 1, 4);
         _lastTick = stageTick;
         var now = stageTick * World.Dt;
-        foreach (var top in _sources)
+        var st = _style;
+        foreach (var (top, spread) in _sources)
             for (var s = 0; s < steps; s++)
             {
-                if (U() < EmberChance)
+                if (U() < st.EmberChance)
                 {
                     _embers[_emberNext] = new Ember
                     {
-                        Origin = top + new Vector2((U() * 2f - 1f) * 3f, U() * 3f),
-                        Vel = new Vector2((U() * 2f - 1f) * 14f, -(38f + 40f * U())),
-                        Born = now, Life = EmberLife * (0.6f + 0.6f * U()), Size = 1.2f + 1.3f * U(), Phase = U() * MathF.Tau,
+                        Origin = top + new Vector2((U() * 2f - 1f) * (3f + spread.X), U() * 3f - U() * spread.Y),
+                        Vel = new Vector2((U() * 2f - 1f) * st.EmberSide, -st.EmberRise * (1f + 1.05f * U())),
+                        Born = now, Life = st.EmberLife * (0.6f + 0.6f * U()), Size = st.EmberSize * (1f + 1.1f * U()), Phase = U() * MathF.Tau,
                     };
-                    _emberNext = (_emberNext + 1) % EmberCapacity;
-                    if (_emberCount < EmberCapacity) _emberCount++;
+                    _emberNext = (_emberNext + 1) % _embers.Length;
+                    if (_emberCount < _embers.Length) _emberCount++;
                 }
-                if (U() < SmokeChance)
+                if (U() < st.SmokeChance)
                 {
+                    // 몸이면 위쪽 절반에서(어깨·머리 둘레) 피어오름
                     _smokes[_smokeNext] = new Smoke
                     {
-                        Origin = top + new Vector2((U() * 2f - 1f) * 2f, -2f),
-                        Born = now, Life = SmokeLife * (0.75f + 0.5f * U()), Size = SmokeSize * (0.8f + 0.4f * U()),
+                        Origin = top + new Vector2((U() * 2f - 1f) * (2f + spread.X * 0.7f), -2f - spread.Y * (0.5f + 0.5f * U())),
+                        Born = now, Life = st.SmokeLife * (0.75f + 0.5f * U()), Size = st.SmokeSize * (0.8f + 0.4f * U()),
                         Drift = (U() * 2f - 1f) * 22f, Rot = U() * MathF.Tau, Spin = (U() * 2f - 1f) * 0.5f, Tex = _rng.Next(_cloud.Length),
                     };
-                    _smokeNext = (_smokeNext + 1) % SmokeCapacity;
-                    if (_smokeCount < SmokeCapacity) _smokeCount++;
+                    _smokeNext = (_smokeNext + 1) % _smokes.Length;
+                    if (_smokeCount < _smokes.Length) _smokeCount++;
                 }
             }
     }
@@ -101,17 +116,17 @@ public sealed class TorchFx : IDisposable
             var age = time - s.Born;
             if (age < 0f || age >= s.Life) continue;
             var k = age / s.Life;
-            var a = SmokeAlpha * Math.Clamp(k / 0.12f, 0f, 1f) * (1f - k) * (1f - k);
+            var a = _style.SmokeAlpha * Math.Clamp(k / 0.12f, 0f, 1f) * (1f - k) * (1f - k);
             if (a < 0.01f) continue;
             if (!begun)
             {
                 batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.LinearClamp, DepthStencilState.None, RasterizerState.CullNone, null, toTarget);
                 begun = true;
             }
-            var rise = SmokeRise * (1f - (1f - k) * (1f - k));            // 빨리 오르다 느려짐(천장에 닿아 퍼지듯)
+            var rise = _style.SmokeRise * (1f - (1f - k) * (1f - k));     // 빨리 오르다 느려짐(천장에 닿아 퍼지듯)
             var sway = MathF.Sin(age * 1.7f + s.Rot) * 3f + s.Drift * k * k;   // 위로 갈수록 옆으로
-            var size = s.Size * (1f + (SmokeGrow - 1f) * k);
-            batch.Draw(_cloud[s.Tex], new XnaVector2(s.Origin.X + sway, s.Origin.Y - rise), src, Lerp(SmokeLit, SmokeDark, MathF.Min(1f, k * 1.6f)).ToXna(a), s.Rot + s.Spin * age, origin,
+            var size = s.Size * (1f + (_style.SmokeGrow - 1f) * k);
+            batch.Draw(_cloud[s.Tex], new XnaVector2(s.Origin.X + sway, s.Origin.Y - rise), src, Lerp(_style.SmokeLit, _style.SmokeDark, MathF.Min(1f, k * 1.6f)).ToXna(a), s.Rot + s.Spin * age, origin,
                        new XnaVector2(size / FrostMist.TextureSize, size * 0.8f / FrostMist.TextureSize), SpriteEffects.None, 0f);
         }
         if (begun) batch.End();

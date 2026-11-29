@@ -84,6 +84,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private FrostMist? _mist;
     /// <summary>횃불 불씨·연기(2026-11-29).</summary>
     private TorchFx? _torchFx;
+    /// <summary>타는 적 몸 잔불·연기(2026-11-30 — 횃불과 같은 장치, <see cref="TorchFx.Burning"/> 모양).</summary>
+    private TorchFx? _burnFx;
     /// <summary>밝기 감마(<c>Brightness.fx</c>, 2026-11-29 그래픽 설정). 못 읽으면 null.</summary>
     private Effect? _brightness;
     private IReadOnlyList<BloodPool> _bloodPools = [];
@@ -210,6 +212,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _outlines.Clear();
         _rim?.Clear();
         _torchFx?.BeginFrame();
+        _burnFx?.BeginFrame();
         _shaderLight?.BeginFrame();
         _arena?.Prepare(f.View.Inflate(64));
 
@@ -357,6 +360,14 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _torchFx.DrawSmoke(batch, toTarget, torchTime);
             _torchFx.DrawEmbers(batch, toTarget, prim.Light, torchTime);
         }
+        // 타는 적 몸 잔불·연기(2026-11-30 사용자 "화염 마법 도트딜 들어갈 때 몸에 잔불과 연기") — 횃불과 같은 차례·방식(DrawEnemy 가 내는 곳을 알려 줌)
+        if (_burnFx is not null)
+        {
+            var burnTime = (f.StageTick + _alphaInterp) * World.Dt;
+            _burnFx.Update(f.StageTick);
+            _burnFx.DrawSmoke(batch, toTarget, burnTime);
+            _burnFx.DrawEmbers(batch, toTarget, prim.Light, burnTime);
+        }
         // 냉기 김(2026-11-29 사용자 "빙결 마법 궤적 주변에 김이 나도록") — 빛 곱한 뒤 회청색 반투명: 어둠 속에서도 보이되 블룸 문턱 아래라 빛나지 않음.
         // 곱하기 앞에 그렸더니 빙결 탄 빛 반경 밖(꼬리 대부분)이 어두워 보이지 않았다
         if (_mist is not null)
@@ -445,7 +456,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _rim = RimLight.TryLoad(device, _app.Log);
             _distortion = Distortion.TryLoad(device, _app.Log);
             _mist = new FrostMist(device);
-            _torchFx = new TorchFx(device);
+            _torchFx = new TorchFx(device, TorchFx.Torch);
+            _burnFx = new TorchFx(device, TorchFx.Burning);
             _fireSpells = FireSpellArt.TryLoad(device, _app.Log);
             _fireCast = FireCastArt.TryLoad(device, _app.Log);
             _meteors = MeteorArt.TryLoad(device, _app.Log);
@@ -694,6 +706,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         }
         else if (e.Stunned) _glows.Add(new GlowDraw(tex, src, dest, StunTint, (0.35f + 0.2f * MathF.Sin(f.StageTick * 0.6f)) * fogA));
         else if (e.SlowTime > 0f) _glows.Add(new GlowDraw(tex, src, dest, SlowTint, MathF.Min(0.9f, 0.5f + 0.4f * e.SlowPct) * fogA));
+        // 잔불·연기(2026-11-30): 발 위 몸 상자(가로 ±반지름, 위로 그림 높이의 절반 — 몸 그림 칸은 위에 빈 곳이 많다). 안개에 반 넘게 가리면 내지 않음
+        if (e.BurnTime > 0f && e.IsAlive && a >= 0.5f)
+            _burnFx?.Source(new Vector2(draw.X, draw.Y - 4f), new Vector2(e.Radius * 0.8f, MathF.Min(dest.Height * 0.5f, e.Radius * 4f)));
         if (e.BurnTime > 0f && e.HitFlashTime <= 0f)
             _glows.Add(new GlowDraw(tex, src, dest, BurnTint, (0.16f + 0.08f * MathF.Sin(f.StageTick * 0.9f + e.Id.Slot)) * fogA));   // 2026-11-29 0.3±0.15 → 절반(눈부심)
         // 독(2026-11-18 네크로맨서): 초록 덧칠, 느리게 맥동
@@ -2754,6 +2769,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _distortion?.Dispose();
         _mist?.Dispose();
         _torchFx?.Dispose();
+        _burnFx?.Dispose();
         _brightness?.Dispose();
     }
 
