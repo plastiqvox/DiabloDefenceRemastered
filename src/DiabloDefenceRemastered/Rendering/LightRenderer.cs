@@ -9,7 +9,7 @@ namespace DiabloDefenceRemastered.Rendering;
 /// <summary>
 /// 대상 모양 하나(7.7 ④ 최소 밝기·7.10 ④ 안개 덧그림이 같은 목록을 쓴다). <see cref="Dest"/> 는 월드 px, <see cref="Alpha"/> = 안개 알파 × 그림 알파.
 /// <see cref="Forced"/> = 늘 그리는 대상(중간 보스·보스·닿은 적·점화 중 자폭 적 — 안개 4단계 ③), <see cref="MinLight"/> = 최소 밝기 대상(주인공·적·시체·획득물, 앞 벽이 겹친 유닛은 뺌).
-/// <see cref="Caster"/> = 셰이더 그림자를 드리우는 유닛(주인공·맵 안 적 — 2026-11-13, <see cref="ShaderLight.DrawShadows"/>).
+/// <see cref="Caster"/> = 셰이더 그림자를 드리우는 모양(주인공·맵 안 적 — 2026-11-13, 기둥·석관 — 2026-11-29, <see cref="ShaderLight.DrawShadows"/>).
 /// </summary>
 public readonly record struct ShapeDraw(Texture2D Texture, Rectangle Source, RectF Dest, Vector2 Foot, float Alpha, bool Forced, bool MinLight, bool FogShape, bool Caster = false);
 

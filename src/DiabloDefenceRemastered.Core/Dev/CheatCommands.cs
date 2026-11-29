@@ -26,6 +26,7 @@ public readonly record struct CheatResult(string Message, int? WarpTo = null);
 /// <c>heal</c> — 체력·마나 가득, <c>gold [N]</c> — 금화, <c>lvup [N]</c> — 레벨 N 번 오름(레벨업 창은 콘솔을 닫으면)</item>
 /// <item>2026-11-29 사용자 "소울 샤드·포션도 소환하는 콘솔 키": <c>drop 획득물id [수]</c> — 주인공 둘레 고리에 획득물을 놓는다(물약·금화·보석·보상 물체).
 /// 보상 물체(<c>obj_*</c>)는 보상 없이 놓여 보기용이다(주워도 효과 없음).</item>
+/// <item>2026-11-29(기둥·석관 그림자 확인용): <c>tp X Y</c> — 주인공을 하위 칸(X, Y — 0 부터, 메가타일 하나 = 2칸) 바닥 가운데로 옮긴다. 걷기 막힘 칸이면 거절</item>
 /// </list>
 /// </summary>
 public static class CheatCommands
@@ -40,7 +41,7 @@ public static class CheatCommands
         switch (parts[0])
         {
             case "help":
-                return new CheatResult("clear · next · room N · boss · rooms · god · sight [N|+N|-N|reset] · weapon [대상 N|+N|max] · spawn 적 [수] [elite|unique] · drop 획득물 [수] · kill · heal · gold N · lvup N · shards N");
+                return new CheatResult("clear · next · room N · boss · rooms · god · sight [N|+N|-N|reset] · weapon [대상 N|+N|max] · spawn 적 [수] [elite|unique] · drop 획득물 [수] · tp X Y · kill · heal · gold N · lvup N · shards N");
             case "sight":
                 return Sight(session, parts.Length > 1 ? parts[1] : null);
             case "clear":
@@ -65,6 +66,8 @@ public static class CheatCommands
                 return Spawn(world, parts[1..]);
             case "drop":
                 return Drop(world, parts[1..]);
+            case "tp":
+                return Teleport(world, parts[1..]);
             case "kill":
             {
                 var alive = 0;
@@ -95,10 +98,22 @@ public static class CheatCommands
         }
     }
 
+    /// <summary>주인공을 하위 칸 (X, Y) 바닥 가운데로(클래스 설명 <c>tp</c>).</summary>
+    private static CheatResult Teleport(World world, string[] args)
+    {
+        if (world.Arena is not { } grid) return new CheatResult("맵이 없는 판이다");
+        if (args.Length < 2 || !int.TryParse(args[0], NumberStyles.None, CultureInfo.InvariantCulture, out var tx)
+            || !int.TryParse(args[1], NumberStyles.None, CultureInfo.InvariantCulture, out var ty))
+            return new CheatResult($"tp X Y (0~{grid.Size - 1})");
+        if (!grid.IsWalkable(tx, ty)) return new CheatResult($"({tx}, {ty}) 는 걸을 수 없는 칸이다");
+        world.Hero.Pos = world.Hero.PrevPos = grid.Iso.CellCenter(tx, ty);
+        return new CheatResult($"주인공 → ({tx}, {ty})");
+    }
+
     /// <summary>명령 이름(Tab 자동 완성 — 2026-11-28). <c>shards</c> 는 콘솔 창이 직접 처리하지만 완성 목록에는 넣는다.</summary>
-    public static readonly string[] Names = ["boss", "clear", "drop", "gold", "god", "heal", "help", "kill", "lvup", "next", "room", "rooms", "shards", "sight", "spawn", "weapon"];
+    public static readonly string[] Names = ["boss", "clear", "drop", "gold", "god", "heal", "help", "kill", "lvup", "next", "room", "rooms", "shards", "sight", "spawn", "tp", "weapon"];
     /// <summary>뒤에 값을 받는 명령(완성하면 띄어쓰기까지 붙임).</summary>
-    private static readonly string[] TakesArg = ["drop", "gold", "lvup", "room", "shards", "sight", "spawn", "weapon"];
+    private static readonly string[] TakesArg = ["drop", "gold", "lvup", "room", "shards", "sight", "spawn", "tp", "weapon"];
 
     /// <summary>명령별 둘째 낱말 후보 — <c>weapon</c> 은 가진 무기 id, <c>spawn</c> 은 적 id(세션이 있을 때).</summary>
     private static string[] Args(string cmd, RunSession? session) => cmd switch
