@@ -1,0 +1,446 @@
+{
+  "reviewed": true,
+  "units": [
+    {
+      "id": "skeleton_king",
+      "group": "bosses",
+      "origin": [
+        128,
+        232
+      ],
+      "source_hashes": {
+        "skeleton_king.json": "77726C0061A12B55BEBCF1F7B7238C02E6CD8BEA68DEADC43158C08BB5F7DF15",
+        "skeleton_king.png": "23903853CDAB934CE8DEA6B3EC32BEE8AC6E0C849CD8972626F0D747D3F98B00",
+        "skeleton_king_p2.png": "CCB2776E17A9EEC5971B16E025A3531FB614A9F882BF74B0FFCF7A8899ACD60A",
+        "skeleton_king_p3.png": "1220A58E8223D47C52485830721212E7C5A5EC1CDD59F69A4224907691369CA1",
+        "skeleton_king_p4.png": "D655A31A895D3C5627D2F449A860AC784B6B318837A2D18CAD50F49CE70FD2DE",
+        "skeleton_king_p5.png": "5952F84B23029B4D627DF7965C8AA2B4A967F3DF5623D410414ED92C64658AEB",
+        "skeleton_king_p6.png": "A80ACFDA7B188BB07CF9B7B4CE1A7900A00A3DF18F9C8E448EB0E59FCC904729",
+        "skeleton_king_p7.png": "DC44641B378A922EA57843F73C3B9A1D86CEF6331DE32924B008AE4EC9863CED"
+      },
+      "mirror_from_canonical": true,
+      "frames": {
+        "special/0/1": {
+          "correction": 0.9,
+          "offset_4x": [
+            0,
+            4
+          ]
+        },
+        "special/0/2": {
+          "correction": 0.9,
+          "offset_4x": [
+            0,
+            4
+          ]
+        },
+        "special/0/3": {
+          "correction": 0.9,
+          "offset_4x": [
+            0,
+            0
+          ]
+        },
+        "special/0/4": {
+          "correction": 0.9,
+          "offset_4x": [
+            0,
+            0
+          ]
+        },
+        "special/0/5": {
+          "correction": 0.9,
+          "offset_4x": [
+            0,
+            4
+          ]
+        },
+        "special/0/6": {
+          "correction": 0.9,
+          "offset_4x": [
+            0,
+            0
+          ]
+        },
+        "special/0/7": {
+          "correction": 0.9,
+          "offset_4x": [
+            0,
+            8
+          ]
+        },
+        "special/0/8": {
+          "correction": 0.9,
+          "offset_4x": [
+            0,
+            4
+          ]
+        },
+        "special/0/9": {
+          "correction": 0.9,
+          "offset_4x": [
+            0,
+            0
+          ]
+        },
+        "special/0/10": {
+          "correction": 0.9,
+          "offset_4x": [
+            0,
+            0
+          ]
+        },
+        "special/0/11": {
+          "correction": 0.9,
+          "offset_4x": [
+            0,
+            0
+          ]
+        },
+        "special/0/12": {
+          "correction": 0.9,
+          "offset_4x": [
+            0,
+            0
+          ]
+        },
+        "special/1/1": {
+          "correction": 0.89,
+          "offset_4x": [
+            0,
+            0
+          ]
+        },
+        "special/1/2": {
+          "correction": 0.89,
+          "offset_4x": [
+            0,
+            0
+          ]
+        },
+        "special/1/3": {
+          "correction": 0.89,
+          "offset_4x": [
+            0,
+            0
+          ]
+        },
+        "special/1/4": {
+          "correction": 0.89,
+          "offset_4x": [
+            0,
+            0
+          ]
+        },
+        "special/1/5": {
+          "correction": 0.89,
+          "offset_4x": [
+            0,
+            0
+          ]
+        },
+        "special/1/6": {
+          "correction": 0.89,
+          "offset_4x": [
+            0,
+            0
+          ]
+        },
+        "special/1/7": {
+          "correction": 0.89,
+          "offset_4x": [
+            0,
+            0
+          ]
+        },
+        "special/1/8": {
+          "correction": 0.89,
+          "offset_4x": [
+            0,
+            0
+          ]
+        },
+        "special/1/9": {
+          "correction": 0.89,
+          "offset_4x": [
+            0,
+            0
+          ]
+        },
+        "special/1/10": {
+          "correction": 0.89,
+          "offset_4x": [
+            0,
+            0
+          ]
+        },
+        "special/1/11": {
+          "correction": 0.89,
+          "offset_4x": [
+            0,
+            0
+          ]
+        },
+        "special/1/12": {
+          "correction": 0.89,
+          "offset_4x": [
+            0,
+            -4
+          ]
+        },
+        "special/2/1": {
+          "correction": 0.88,
+          "offset_4x": [
+            0,
+            0
+          ]
+        },
+        "special/2/2": {
+          "correction": 0.88,
+          "offset_4x": [
+            0,
+            0
+          ]
+        },
+        "special/2/3": {
+          "correction": 0.88,
+          "offset_4x": [
+            0,
+            0
+          ]
+        },
+        "special/2/4": {
+          "correction": 0.88,
+          "offset_4x": [
+            0,
+            0
+          ]
+        },
+        "special/2/5": {
+          "correction": 0.88,
+          "offset_4x": [
+            0,
+            0
+          ]
+        },
+        "special/2/6": {
+          "correction": 0.88,
+          "offset_4x": [
+            0,
+            0
+          ]
+        },
+        "special/2/7": {
+          "correction": 0.88,
+          "offset_4x": [
+            0,
+            0
+          ]
+        },
+        "special/2/8": {
+          "correction": 0.88,
+          "offset_4x": [
+            0,
+            0
+          ]
+        },
+        "special/2/9": {
+          "correction": 0.88,
+          "offset_4x": [
+            0,
+            0
+          ]
+        },
+        "special/2/10": {
+          "correction": 0.88,
+          "offset_4x": [
+            0,
+            0
+          ]
+        },
+        "special/2/11": {
+          "correction": 0.88,
+          "offset_4x": [
+            0,
+            0
+          ]
+        },
+        "special/2/12": {
+          "correction": 0.88,
+          "offset_4x": [
+            0,
+            0
+          ]
+        },
+        "special/3/1": {
+          "correction": 0.88,
+          "offset_4x": [
+            0,
+            0
+          ]
+        },
+        "special/3/2": {
+          "correction": 0.88,
+          "offset_4x": [
+            0,
+            0
+          ]
+        },
+        "special/3/3": {
+          "correction": 0.88,
+          "offset_4x": [
+            0,
+            0
+          ]
+        },
+        "special/3/4": {
+          "correction": 0.88,
+          "offset_4x": [
+            0,
+            4
+          ]
+        },
+        "special/3/5": {
+          "correction": 0.88,
+          "offset_4x": [
+            0,
+            0
+          ]
+        },
+        "special/3/6": {
+          "correction": 0.88,
+          "offset_4x": [
+            0,
+            0
+          ]
+        },
+        "special/3/7": {
+          "correction": 0.88,
+          "offset_4x": [
+            0,
+            4
+          ]
+        },
+        "special/3/8": {
+          "correction": 0.88,
+          "offset_4x": [
+            0,
+            4
+          ]
+        },
+        "special/3/9": {
+          "correction": 0.88,
+          "offset_4x": [
+            0,
+            4
+          ]
+        },
+        "special/3/10": {
+          "correction": 0.88,
+          "offset_4x": [
+            0,
+            0
+          ]
+        },
+        "special/3/11": {
+          "correction": 0.88,
+          "offset_4x": [
+            0,
+            0
+          ]
+        },
+        "special/3/12": {
+          "correction": 0.88,
+          "offset_4x": [
+            0,
+            0
+          ]
+        },
+        "special/4/1": {
+          "correction": 0.9,
+          "offset_4x": [
+            0,
+            0
+          ]
+        },
+        "special/4/2": {
+          "correction": 0.9,
+          "offset_4x": [
+            0,
+            0
+          ]
+        },
+        "special/4/3": {
+          "correction": 0.9,
+          "offset_4x": [
+            0,
+            -4
+          ]
+        },
+        "special/4/4": {
+          "correction": 0.9,
+          "offset_4x": [
+            0,
+            -4
+          ]
+        },
+        "special/4/5": {
+          "correction": 0.9,
+          "offset_4x": [
+            0,
+            -4
+          ]
+        },
+        "special/4/6": {
+          "correction": 0.9,
+          "offset_4x": [
+            0,
+            0
+          ]
+        },
+        "special/4/7": {
+          "correction": 0.9,
+          "offset_4x": [
+            0,
+            -4
+          ]
+        },
+        "special/4/8": {
+          "correction": 0.9,
+          "offset_4x": [
+            0,
+            0
+          ]
+        },
+        "special/4/9": {
+          "correction": 0.9,
+          "offset_4x": [
+            0,
+            -4
+          ]
+        },
+        "special/4/10": {
+          "correction": 0.9,
+          "offset_4x": [
+            0,
+            -4
+          ]
+        },
+        "special/4/11": {
+          "correction": 0.9,
+          "offset_4x": [
+            0,
+            -4
+          ]
+        },
+        "special/4/12": {
+          "correction": 0.9,
+          "offset_4x": [
+            0,
+            -8
+          ]
+        }
+      }
+    }
+  ]
+}

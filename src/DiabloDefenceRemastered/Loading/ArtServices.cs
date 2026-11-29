@@ -240,7 +240,7 @@ public sealed class ArtServices : IArtServices, IDisposable
         if (rel is null || !Store.Exists(rel)) return null;
         var clock = System.Diagnostics.Stopwatch.StartNew();
         _room = Rendering.RoomMesh.Load(Store.Device, Path.Combine(Store.AssetRoot, rel), Store.AssetRoot, _roomTextures);
-        _app.Log.Info(string.Create(CultureInfo.InvariantCulture, $"ROOM3D map={map!.Id} parts={_room.Parts.Count} load_ms={clock.Elapsed.TotalMilliseconds:F0}"));
+        _app.Log.Info(string.Create(CultureInfo.InvariantCulture, $"ROOM3D map={map!.Id} parts={_room.Parts.Count} texture_overrides={_room.TextureOverrides} load_ms={clock.Elapsed.TotalMilliseconds:F0}"));
         return _room;
     }
 

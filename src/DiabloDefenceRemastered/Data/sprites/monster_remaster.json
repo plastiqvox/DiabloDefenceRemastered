@@ -1,0 +1,424 @@
+{
+  "sprites": [
+    {
+      "id": "axe_remaster_attack",
+      "source": "atlas",
+      "file": "own/monsters/axe.png",
+      "action": "attack",
+      "frame": [
+        160,
+        192
+      ],
+      "directions": 8,
+      "frames": 13,
+      "origin": [
+        80,
+        136
+      ]
+    },
+    {
+      "id": "axe_remaster_die",
+      "source": "atlas",
+      "file": "own/monsters/axe.png",
+      "action": "die",
+      "frame": [
+        160,
+        192
+      ],
+      "directions": 8,
+      "frames": 17,
+      "origin": [
+        80,
+        136
+      ]
+    },
+    {
+      "id": "axe_remaster_idle",
+      "source": "atlas",
+      "file": "own/monsters/axe.png",
+      "action": "idle",
+      "frame": [
+        160,
+        192
+      ],
+      "directions": 8,
+      "frames": 12,
+      "origin": [
+        80,
+        136
+      ]
+    },
+    {
+      "id": "axe_remaster_walk",
+      "source": "atlas",
+      "file": "own/monsters/axe.png",
+      "action": "walk",
+      "frame": [
+        160,
+        192
+      ],
+      "directions": 8,
+      "frames": 8,
+      "origin": [
+        80,
+        136
+      ]
+    },
+    {
+      "id": "archer_remaster_attack",
+      "source": "atlas",
+      "file": "own/monsters/archer.png",
+      "action": "attack",
+      "frame": [
+        160,
+        192
+      ],
+      "directions": 8,
+      "frames": 16,
+      "origin": [
+        80,
+        136
+      ]
+    },
+    {
+      "id": "archer_remaster_die",
+      "source": "atlas",
+      "file": "own/monsters/archer.png",
+      "action": "die",
+      "frame": [
+        160,
+        192
+      ],
+      "directions": 8,
+      "frames": 16,
+      "origin": [
+        80,
+        136
+      ]
+    },
+    {
+      "id": "archer_remaster_idle",
+      "source": "atlas",
+      "file": "own/monsters/archer.png",
+      "action": "idle",
+      "frame": [
+        160,
+        192
+      ],
+      "directions": 8,
+      "frames": 9,
+      "origin": [
+        80,
+        136
+      ]
+    },
+    {
+      "id": "archer_remaster_special",
+      "source": "atlas",
+      "file": "own/monsters/archer.png",
+      "action": "special",
+      "frame": [
+        160,
+        192
+      ],
+      "directions": 8,
+      "frames": 16,
+      "origin": [
+        80,
+        136
+      ]
+    },
+    {
+      "id": "archer_remaster_walk",
+      "source": "atlas",
+      "file": "own/monsters/archer.png",
+      "action": "walk",
+      "frame": [
+        160,
+        192
+      ],
+      "directions": 8,
+      "frames": 8,
+      "origin": [
+        80,
+        136
+      ]
+    },
+    {
+      "id": "zombie_remaster_attack",
+      "source": "atlas",
+      "file": "own/monsters/zombie.png",
+      "action": "attack",
+      "frame": [
+        160,
+        192
+      ],
+      "directions": 8,
+      "frames": 12,
+      "origin": [
+        80,
+        136
+      ]
+    },
+    {
+      "id": "zombie_remaster_die",
+      "source": "atlas",
+      "file": "own/monsters/zombie.png",
+      "action": "die",
+      "frame": [
+        160,
+        192
+      ],
+      "directions": 8,
+      "frames": 16,
+      "origin": [
+        80,
+        136
+      ]
+    },
+    {
+      "id": "zombie_remaster_idle",
+      "source": "atlas",
+      "file": "own/monsters/zombie.png",
+      "action": "idle",
+      "frame": [
+        160,
+        192
+      ],
+      "directions": 8,
+      "frames": 11,
+      "origin": [
+        80,
+        136
+      ]
+    },
+    {
+      "id": "zombie_remaster_special",
+      "source": "atlas",
+      "file": "own/monsters/zombie.png",
+      "action": "special",
+      "frame": [
+        160,
+        192
+      ],
+      "directions": 8,
+      "frames": 16,
+      "origin": [
+        80,
+        136
+      ]
+    },
+    {
+      "id": "zombie_remaster_walk",
+      "source": "atlas",
+      "file": "own/monsters/zombie.png",
+      "action": "walk",
+      "frame": [
+        160,
+        192
+      ],
+      "directions": 8,
+      "frames": 24,
+      "origin": [
+        80,
+        136
+      ]
+    },
+    {
+      "id": "captain_remaster_attack",
+      "source": "atlas",
+      "file": "own/monsters/captain.png",
+      "action": "attack",
+      "frame": [
+        160,
+        192
+      ],
+      "directions": 8,
+      "frames": 12,
+      "origin": [
+        80,
+        136
+      ]
+    },
+    {
+      "id": "captain_remaster_die",
+      "source": "atlas",
+      "file": "own/monsters/captain.png",
+      "action": "die",
+      "frame": [
+        160,
+        192
+      ],
+      "directions": 8,
+      "frames": 15,
+      "origin": [
+        80,
+        136
+      ]
+    },
+    {
+      "id": "captain_remaster_idle",
+      "source": "atlas",
+      "file": "own/monsters/captain.png",
+      "action": "idle",
+      "frame": [
+        160,
+        192
+      ],
+      "directions": 8,
+      "frames": 13,
+      "origin": [
+        80,
+        136
+      ]
+    },
+    {
+      "id": "captain_remaster_special",
+      "source": "atlas",
+      "file": "own/monsters/captain.png",
+      "action": "special",
+      "frame": [
+        160,
+        192
+      ],
+      "directions": 8,
+      "frames": 16,
+      "origin": [
+        80,
+        136
+      ]
+    },
+    {
+      "id": "captain_remaster_walk",
+      "source": "atlas",
+      "file": "own/monsters/captain.png",
+      "action": "walk",
+      "frame": [
+        160,
+        192
+      ],
+      "directions": 8,
+      "frames": 8,
+      "origin": [
+        80,
+        136
+      ]
+    }
+  ],
+  "sprite_sets": [
+    {
+      "id": "set_axe_remaster",
+      "base_speed": 70,
+      "base_radius": 12,
+      "body_height": 70,
+      "frame_time": 0.05,
+      "variants": [
+        ""
+      ],
+      "clips": {
+        "idle": {
+          "sprite": "axe_remaster_idle",
+          "frame_time": 0.25
+        },
+        "walk": {
+          "sprite": "axe_remaster_walk",
+          "frame_time": 0.1
+        },
+        "attack": {
+          "sprite": "axe_remaster_attack",
+          "event_frame": 8
+        },
+        "die": {
+          "sprite": "axe_remaster_die"
+        }
+      }
+    },
+    {
+      "id": "set_archer_remaster",
+      "base_speed": 62,
+      "base_radius": 12,
+      "body_height": 70,
+      "frame_time": 0.05,
+      "variants": [
+        ""
+      ],
+      "clips": {
+        "idle": {
+          "sprite": "archer_remaster_idle",
+          "frame_time": 0.2
+        },
+        "walk": {
+          "sprite": "archer_remaster_walk",
+          "frame_time": 0.1
+        },
+        "attack": {
+          "sprite": "archer_remaster_attack",
+          "event_frame": 12
+        },
+        "special": {
+          "sprite": "archer_remaster_special"
+        },
+        "die": {
+          "sprite": "archer_remaster_die"
+        }
+      }
+    },
+    {
+      "id": "set_zombie_remaster",
+      "base_speed": 40,
+      "base_radius": 14,
+      "body_height": 72,
+      "frame_time": 0.05,
+      "variants": [
+        ""
+      ],
+      "clips": {
+        "idle": {
+          "sprite": "zombie_remaster_idle",
+          "frame_time": 0.2
+        },
+        "walk": {
+          "sprite": "zombie_remaster_walk"
+        },
+        "attack": {
+          "sprite": "zombie_remaster_attack",
+          "event_frame": 8
+        },
+        "special": {
+          "sprite": "zombie_remaster_special"
+        },
+        "die": {
+          "sprite": "zombie_remaster_die"
+        }
+      }
+    },
+    {
+      "id": "set_captain_remaster",
+      "base_speed": 70,
+      "base_radius": 12,
+      "body_height": 72,
+      "frame_time": 0.05,
+      "variants": [
+        ""
+      ],
+      "clips": {
+        "idle": {
+          "sprite": "captain_remaster_idle"
+        },
+        "walk": {
+          "sprite": "captain_remaster_walk",
+          "frame_time": 0.1
+        },
+        "attack": {
+          "sprite": "captain_remaster_attack"
+        },
+        "special": {
+          "sprite": "captain_remaster_special"
+        },
+        "die": {
+          "sprite": "captain_remaster_die"
+        }
+      }
+    }
+  ]
+}

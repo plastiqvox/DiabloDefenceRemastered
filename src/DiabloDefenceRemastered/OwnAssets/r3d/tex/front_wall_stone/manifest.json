@@ -1,0 +1,16 @@
+{
+  "id": "cathedral_front_wall_stone",
+  "generator": "built-in imagegen",
+  "created": "2026-11-29",
+  "albedo": "diff.png",
+  "albedo_prompt": "diff.prompt.txt",
+  "width": 1254,
+  "height": 1254,
+  "albedo_sha256": "93e4d3213fc6b7511a32f6eb8649d7182a9bb8c7c3d5a847acbe9da64136a02c",
+  "source": "C:/Users/plast/.codex/generated_images/01a2035e-2d3f-7b13-998a-1c09d0599ec6/exec-8d9575f4-a097-44bf-b1ee-04706eef9ddb.png",
+  "reference_palette": "../rock_surface/diff.png",
+  "normal": null,
+  "material": "front",
+  "stages": 9,
+  "mesh_variants": 17
+}

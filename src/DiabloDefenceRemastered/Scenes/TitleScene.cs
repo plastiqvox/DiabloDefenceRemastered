@@ -15,7 +15,8 @@ namespace DiabloDefenceRemastered.Scenes;
 /// </summary>
 public sealed class TitleScene(GameFlow flow) : IScene
 {
-    private readonly MenuList _menu = new(Theme.Width / 2, 300);
+    private readonly MenuList _menu = new(202, 282, spacing: 38, width: 280);
+    private readonly TitleArt _art = new();
     private SceneStack? _stack;
     private RunSnapshotInfo? _saved;
     private bool _confirming;
@@ -44,7 +45,7 @@ public sealed class TitleScene(GameFlow flow) : IScene
         flow.App.Audio?.PlayMusic("title");
     }
 
-    public void Exit() { }
+    public void Exit() => _art.Dispose();
 
     private void BuildMenu()
     {
@@ -71,6 +72,7 @@ public sealed class TitleScene(GameFlow flow) : IScene
         }
         _menu.SetItems(labels);
         _menu.SetFocus(0);
+        _menu.Top = _confirming ? 300f : _items.Count > 4 ? 270f : 282f;
     }
 
     private string ActName(string actId) => flow.Defs.Stages.TryGet(actId, out var a) ? RunText.ActName(a) : actId;
@@ -196,40 +198,21 @@ public sealed class TitleScene(GameFlow flow) : IScene
     {
         if (flow.Canvas is not { } c) return;
         c.Begin(rc);
-        c.Fill(Ui.Screen, Theme.Black, 1f);
-        // 배경 TITLE(640×480)을 비율 유지로 채움, 위에 LOGO 15프레임 80ms 반복(앱 틱)
-        if (flow.Defs.Sprites.TryGet(Theme.TitleSprite, out var title) && title.Sheet.Y > 0)
-        {
-            var scale = MathF.Min(Theme.Width / title.Sheet.X, Theme.Height / title.Sheet.Y);
-            var w = title.Sheet.X * scale;
-            var h = title.Sheet.Y * scale;
-            c.SpriteCell(title.Id, new RectI(0, 0, title.Sheet.X, title.Sheet.Y), new RectF((Theme.Width - w) / 2, (Theme.Height - h) / 2, (Theme.Width + w) / 2, (Theme.Height + h) / 2), Rgb.White);
-        }
-        if (flow.Defs.Sprites.TryGet(Theme.LogoSprite, out var logo) && logo.Frame.Y > 0)
-        {
-            var frame = (int)((flow.Now.Value - _enterTick) * 1000 / World.TicksPerSecond / 80 % Math.Max(1, logo.Frames));
-            var w = logo.Frame.X * 0.9f;
-            var h = logo.Frame.Y * 0.9f;
-            c.SpriteCell(logo.Id, new RectI(0, frame * logo.Frame.Y, logo.Frame.X, (frame + 1) * logo.Frame.Y), new RectF(Theme.Width / 2 - w / 2, 40, Theme.Width / 2 + w / 2, 40 + h), Rgb.White);
-        }
-        // 옛 판 LOGO 는 원작 "DIABLO" 글자뿐이라 이 게임 이름의 나머지를 그 아래 글자로 잇는다(그림을 새로 만들지 않음)
-        Ui.Centered(c, "DEFENCE  REMASTERED", Theme.Width / 2, 236, Theme.TitleText * 0.75f, Theme.Gold);
+        _art.Draw(c, flow.App, _menu, (flow.Now.Value - _enterTick) / (double)World.TicksPerSecond);
+        if (_confirming) c.Text("이어 할 판이 지워진다. 새 게임을 시작할까?", new Vector2(64, 260), 12f, Theme.Text);
 
-        if (_confirming) Ui.Centered(c, "이어 할 판이 지워진다. 새 게임을 시작할까?", Theme.Width / 2, 262, Theme.BodyText, Theme.Text);
-        _menu.Draw(c);
-
-        var y = 300 + _menu.Items.Count * _menu.Spacing + 10;
+        var y = _menu.Top + _menu.Items.Count * _menu.Spacing + 8;
         if (RunText.BestLine(flow.Defs, flow.ResolveHero() is { } hero && RunPlanner.Root(flow.Defs) is { } root ? flow.App.Save.BestRecord(root.Id, hero.Id) : null) is { } best)
         {
-            Ui.Centered(c, best, Theme.Width / 2, y, Theme.BodyText, Theme.Gold);
-            y += 22;
+            c.Text(best, new Vector2(64, y), 12f, Theme.Gold);
+            y += 17;
         }
         if (DisabledLine(flow.Content, flow.Defs) is { } off)
         {
-            Ui.Centered(c, off, Theme.Width / 2, y, Theme.SmallText, Theme.TextDim);
-            y += 18;
+            c.Text(off, new Vector2(64, y), 10f, Theme.TextDim);
+            y += 15;
         }
-        if (_notice is { } n) Ui.Centered(c, n, Theme.Width / 2, y, Theme.SmallText, Theme.Red);
+        if (_notice is { } n) c.Text(n, new Vector2(64, y), 11f, Theme.Red);
         c.End();
     }
 }

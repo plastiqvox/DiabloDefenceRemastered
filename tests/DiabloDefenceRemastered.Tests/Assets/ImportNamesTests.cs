@@ -53,7 +53,15 @@ public class ImportNamesTests
         var sprites = SpriteFiles.SelectMany(f => RealData.Kind<SpriteDef>(f, "sprites")).ToDictionary(s => s.Id);
         var sets = SpriteFiles.SelectMany(f => RealData.Kind<SpriteSetDef>(f, "sprite_sets")).ToList();
         var missing = new SortedSet<string>(StringComparer.Ordinal);
-        void Need(string name) { if (!all.Contains(name)) missing.Add(name); }
+        void Need(string name)
+        {
+            if (name.StartsWith("own/", StringComparison.Ordinal))
+            {
+                var own = Path.Combine(RealData.RepoRoot(), "src", "DiabloDefenceRemastered", "OwnAssets", name[4..]);
+                Assert.True(File.Exists(own), "직접 제작 자원이 없다: " + name);
+            }
+            else if (!all.Contains(name)) missing.Add(name);
+        }
 
         foreach (var s in sprites.Values)
         {

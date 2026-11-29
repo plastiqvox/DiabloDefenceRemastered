@@ -33,13 +33,15 @@ public sealed class AssetStartupCheckTests
             var files = new List<ManifestFile>();
             foreach (var file in DefAssetNames.For(Defs, Grids).Select(a => a.File).Distinct())
             {
-                if (!file.StartsWith("d1/", StringComparison.Ordinal) || omit?.Invoke(file) == true) continue;
+                if (omit?.Invoke(file) == true) continue;
                 byte[] bytes = file.EndsWith("/arena.json", StringComparison.Ordinal)
                     ? AssetJson.Serialize(new ArenaArt { Format = ArenaArt.CurrentFormat, Map = "m", LayoutHash = Grids.Single(g => file.StartsWith(g.Map.Art + "/", StringComparison.Ordinal)).LayoutHash })
                     : [1];
                 Dir.Write($"Assets/{file}", "");
                 File.WriteAllBytes(Path.Combine(Assets, file.Replace('/', Path.DirectorySeparatorChar)), bytes);
-                files.Add(new ManifestFile { Path = file, Size = bytes.Length, Sha256 = AssetManifest.Sha256Of(bytes) });
+                // 직접 제작 자원은 디스크에서 확인하고, 가져오기 manifest에는 원작 자원만 기록한다.
+                if (file.StartsWith("d1/", StringComparison.Ordinal))
+                    files.Add(new ManifestFile { Path = file, Size = bytes.Length, Sha256 = AssetManifest.Sha256Of(bytes) });
             }
             var manifest = new AssetManifest
             {
@@ -88,11 +90,11 @@ public sealed class AssetStartupCheckTests
     [Fact]
     public void MissingFile_SizeMismatch_LayoutChanged()
     {
-        using var a = new Setup(new LoaderFixture(), omit: f => f == "d1/hero/slt.png");
-        Assert.Contains(a.Run().Problems, p => p.Contains("없는 파일 1개: d1/hero/slt.png", StringComparison.Ordinal));
+        using var a = new Setup(new LoaderFixture(), omit: f => f == "own/heroes/slt.png");
+        Assert.Contains(a.Run().Problems, p => p.Contains("없는 파일 1개: own/heroes/slt.png", StringComparison.Ordinal));
 
         using var b = new Setup(new LoaderFixture());
-        File.WriteAllBytes(Path.Combine(b.Assets, "d1", "hero", "slt.png"), [1, 2]);
+        File.WriteAllBytes(Path.Combine(b.Assets, "d1", "hero", "shu.png"), [1, 2]);
         Assert.Contains(b.Run().Problems, p => p.Contains("크기가 다르거나", StringComparison.Ordinal));
 
         using var c = new Setup(new LoaderFixture());

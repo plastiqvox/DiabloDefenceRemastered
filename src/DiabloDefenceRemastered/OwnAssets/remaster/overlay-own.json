@@ -1,112 +1,292 @@
 {
-  "files": [
-    {
-      "path": "own/bosses/rotfeast.png",
-      "scale": 4
-    },
-    {
-      "path": "own/bosses/rotfeast_p2.png",
-      "scale": 4
-    },
-    {
-      "path": "own/bosses/rotfeast_p3.png",
-      "scale": 4
-    },
-    {
-      "path": "own/bosses/rotfeast.json",
-      "scale": 4
-    },
-    {
-      "path": "own/bosses/blackash.png",
-      "scale": 4
-    },
-    {
-      "path": "own/bosses/blackash_p2.png",
-      "scale": 4
-    },
-    {
-      "path": "own/bosses/blackash.json",
-      "scale": 4
-    },
-    {
-      "path": "own/bosses/skeleton_king.png",
-      "scale": 4
-    },
-    {
-      "path": "own/bosses/skeleton_king_p2.png",
-      "scale": 4
-    },
-    {
-      "path": "own/bosses/skeleton_king_p3.png",
-      "scale": 4
-    },
-    {
-      "path": "own/bosses/skeleton_king_p4.png",
-      "scale": 4
-    },
-    {
-      "path": "own/bosses/skeleton_king_p5.png",
-      "scale": 4
-    },
-    {
-      "path": "own/bosses/skeleton_king_p6.png",
-      "scale": 4
-    },
-    {
-      "path": "own/bosses/skeleton_king_p7.png",
-      "scale": 4
-    },
-    {
-      "path": "own/bosses/skeleton_king.json",
-      "scale": 4
-    },
-    {
-      "path": "own/monsters/peddler.json",
-      "scale": 4
-    },
-    {
-      "path": "own/monsters/peddler.png",
-      "scale": 4
-    },
-    {
-      "path": "own/monsters/peddler_p2.png",
-      "scale": 4
-    },
-    {
-      "path": "own/objects/merchant_door.json",
-      "scale": 4
-    },
-    {
-      "path": "own/objects/merchant_door.png",
-      "scale": 4
-    },
-    {
-      "path": "own/objects/merchant_stall.json",
-      "scale": 4
-    },
-    {
-      "path": "own/objects/merchant_stall.png",
-      "scale": 4
-    },
-    {
-      "path": "own/objects/portal_blue.png",
-      "scale": 4
-    },
-    {
-      "path": "own/objects/portal_blue.json",
-      "scale": 4
-    },
-    {
-      "path": "own/objects/portal_red.png",
-      "scale": 4
-    },
-    {
-      "path": "own/objects/portal_red.json",
-      "scale": 4
-    },
-    {
-      "path": "own/items/dark_shard.png",
-      "scale": 4
-    }
-  ]
+    "files":  [
+                  {
+                      "path":  "d1/items/fbttlebr.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "d1/items/fbttlebr.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "d1/inv/potion_healing.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "d1/inv/potion_healing.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "d1/items/fbttlebb.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "d1/items/fbttlebb.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "d1/inv/potion_mana.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "d1/inv/potion_mana.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "d1/items/fbttleby.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "d1/items/fbttleby.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "d1/inv/potion_rejuv.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "d1/inv/potion_rejuv.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "d1/items/fbttleor.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "d1/items/fbttleor.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "d1/items/goldflip.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "d1/items/goldflip.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "GoldIcon.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/heroes/slu.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/heroes/slu.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/heroes/smn.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/heroes/smn.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/heroes/smu.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/heroes/smu.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/heroes/shn.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/heroes/shn.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/axe.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/axe_p2.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/axe.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/archer.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/archer_p2.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/archer.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/zombie.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/zombie_p2.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/zombie.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/captain.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/captain_p2.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/captain.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/bosses/rotfeast.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/bosses/rotfeast_p2.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/bosses/rotfeast_p3.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/bosses/rotfeast.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/bosses/blackash.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/bosses/blackash_p2.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/bosses/blackash.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/bosses/skeleton_king.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/bosses/skeleton_king_p2.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/bosses/skeleton_king_p3.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/bosses/skeleton_king_p4.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/bosses/skeleton_king_p5.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/bosses/skeleton_king_p6.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/bosses/skeleton_king_p7.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/bosses/skeleton_king.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/heroes/sln.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/heroes/sln.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/peddler.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/peddler.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/peddler_p2.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/objects/merchant_door.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/objects/merchant_door.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/objects/merchant_stall.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/objects/merchant_stall.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/objects/portal_blue.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/objects/portal_blue.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/objects/portal_red.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/objects/portal_red.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/items/dark_shard.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/heroes/slt.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/heroes/slt.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/heroes/smt.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/heroes/smt.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/heroes/sht.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/heroes/sht.json",
+                      "scale":  4
+                  }
+              ]
 }

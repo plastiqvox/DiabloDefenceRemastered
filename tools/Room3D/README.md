@@ -37,6 +37,14 @@ BLENDER=<blender 실행 파일> sh tools/Room3D/build_rooms.sh <질감 폴더> [
 - 주인공보다 앞에 서서 몸을 가리는 벽·기둥은 주인공 둘레만 격자 무늬로 걸러 비친다(`RoomMesh.fx` 가림 걷기).
 - 확인: `--room 1:2 --map <맵 id>[@m]` 로 그 방을 연다.
 
+### 직접 제작한 텍스처
+
+`OwnAssets/r3d/tex/<이름>/diff.png`·`nor.png`는 방 메시가 가리키는 `r3d/tex/<이름>/diff.jpg`·`nor.jpg`보다 우선한다. 빌드는 이 PNG를 `Assets/own/r3d/tex/`로 복사한다. 원본 질감과 `room.r3d`를 바꾸거나 Blender에서 다시 내보낼 필요가 없다. PNG가 없으면 해당 원본 질감으로 돌아간다. 방 사이에서 질감을 공유하고 기존 밉맵·반복 샘플링·법선 조명을 그대로 사용한다. 로그의 `texture_overrides=10`은 직접 제작한 색상·법선 질감 다섯 쌍이 읽혔다는 뜻이다.
+
+현재 생성한 성당 재질의 프롬프트·SHA-256·해상도는 `OwnAssets/r3d/texture-manifest.json`에 있다. 이미 실행 중인 게임은 텍스처가 캐시되어 있으므로 재시작해야 반영된다.
+
+4시·7시 앞벽(`front`, 2026-11-29)은 `OwnAssets/r3d/tex/front_wall_stone/diff.png`가 있으면 그 전용 색상 질감을 먼저 쓴다. 박리·균열·거친 석재 입자가 앞벽의 작은 돌에서도 보이도록 만든 1254×1254 albedo다. 프롬프트·생성 출처·해시는 같은 폴더에 둔다. 법선 빛 제외와 기존 UV·돌 모양·높이·문 자리·그림자는 유지한다. 다른 재질의 `rock_surface`는 바꾸지 않으며, 파일이 없으면 앞벽도 메시의 기존 색상 질감으로 돌아간다. `texture_overrides=11`로 전용 색상 질감 하나가 추가로 읽힌 것을 확인한다. 기존 17개 원판·거울판에 공통 적용되어 Blender 재출력은 필요 없다.
+
 ## room.r3d 형식
 
 `R3D1` · 재질 수(int) · 재질마다 { 이름 · 색 질감 경로 · 법선 질감 경로(문자열 = int 길이 + UTF-8) · 색 float4 · 거칠기 float · 정점 수 · 인덱스 수 · 정점(float 12: 위치·법선·접선 xyz + 바이탱젠트 부호·UV) · 인덱스(int) }. 좌표는 Blender(X = Tx, Y = −Ty, Z = 위, 단위 = 하위 칸).

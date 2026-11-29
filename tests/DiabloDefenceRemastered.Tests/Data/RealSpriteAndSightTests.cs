@@ -38,7 +38,7 @@ public class RealSpriteAndSightTests
         foreach (var s in sprites)
         {
             Assert.Equal(SpriteSource.Atlas, s.Source);
-            Assert.StartsWith("d1/", s.File);
+            Assert.True(s.File.StartsWith("d1/", StringComparison.Ordinal) || s.File.StartsWith("own/heroes/", StringComparison.Ordinal), s.Id);
             Assert.Equal(8, s.Directions);
             Assert.True(s.Frames > 0 && s.Frame.X > 0 && s.Frame.Y > 0, s.Id);
             Assert.True(s.Origin.X > 0 && s.Origin.X < s.Frame.X && s.Origin.Y > 0 && s.Origin.Y < s.Frame.Y, $"{s.Id} origin 이 칸 밖");
@@ -46,7 +46,7 @@ public class RealSpriteAndSightTests
         }
         foreach (var set in sets)
         {
-            // 대략 60~90(6.3). 단계 2 의 해골왕(칸 160)만 큰 몸 — 몸 높이 < 그 묶음 서기 칸 높이
+            // 대략 60~90(6.3). 해골왕·리마스터의 큰 투명 칸도 몸 높이가 그 칸 안에 들어간다.
             var cell = set.Clips.Idle is { } idle && byId.TryGetValue(idle.Sprite.Id, out var idleSprite) ? idleSprite.Frame.Y : 96;
             Assert.True(set.BodyHeight > 50 && set.BodyHeight < Math.Max(100, cell - 16), set.Id);
             Assert.Contains("", set.Variants);

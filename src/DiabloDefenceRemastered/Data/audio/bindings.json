@@ -66,6 +66,11 @@
       "fx_portal_red":     "snd_portal_red"
     },
     "sprite_sets": {
+      // 일반 적 재작화도 기존 공격·피격·죽음 소리를 이어받는다.
+      "set_axe_remaster": {"attack":"snd_skelaxe_attack","hit":"snd_skelaxe_hit","death":"snd_skelaxe_death"},
+      "set_archer_remaster": {"attack":"snd_skelbow_attack","hit":"snd_skelbow_hit","death":"snd_skelbow_death","special":"snd_skelbow_special"},
+      "set_zombie_remaster": {"attack":"snd_zombie_attack","hit":"snd_zombie_hit","death":"snd_zombie_death","special":"snd_zombie_special"},
+      "set_captain_remaster": {"attack":"snd_skelsd_attack","hit":"snd_skelsd_hit","death":"snd_skelsd_death","special":"snd_skelsd_special"},
       // 전용 재작화 보스도 기존 공격·피격·죽음·소환 소리를 그대로 쓴다.
       "set_rotfeast_remaster": { "attack": "snd_zombie_attack", "hit": "snd_zombie_hit", "death": "snd_zombie_death", "special": "snd_zombie_special" },
       "set_blackash_remaster": { "attack": "snd_skelbow_attack", "hit": "snd_skelbow_hit", "death": "snd_skelbow_death", "special": "snd_skelbow_special" },

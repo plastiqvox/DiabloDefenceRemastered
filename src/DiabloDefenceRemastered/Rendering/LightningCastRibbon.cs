@@ -1,0 +1,95 @@
+using Microsoft.Xna.Framework.Graphics;
+using Color = Microsoft.Xna.Framework.Color;
+using Matrix = Microsoft.Xna.Framework.Matrix;
+using XnaVector3 = Microsoft.Xna.Framework.Vector3;
+
+namespace DiabloDefenceRemastered.Rendering;
+
+/// <summary>엔진이 만든 번개 경로에 발광 재질을 입히는 리본 메시. 시전 전체를 한 장의 그림으로 바꾸지 않는다.</summary>
+public sealed class LightningCastRibbon : IDisposable
+{
+    public const string MaterialFile = "own/effects/cast_lightning_filament.png";
+    private VertexPositionColorTexture[] _vertices = new VertexPositionColorTexture[4096];
+    private int _count;
+    private Texture2D? _texture;
+    private BasicEffect? _effect;
+
+    public void Clear()
+    {
+        _count = 0;
+        _texture = null;
+    }
+
+    /// <summary>길이를 따라 UV 를 이어 붙인다. 마디 폭은 기존 번개의 변화량을 따르고 꺾인 자리의 이음새는 마이터로 잇는다.</summary>
+    public void Add(ReadOnlySpan<Vector2> points, ReadOnlySpan<float> widths, Texture2D texture, float alpha, uint seed)
+    {
+        if (points.Length < 2 || points.Length > 17 || widths.Length != points.Length - 1 || alpha <= 0f) return;
+        _texture = texture;
+        var needed = _count + (points.Length - 1) * 6;
+        if (needed > _vertices.Length) Array.Resize(ref _vertices, Math.Max(needed, _vertices.Length * 2));
+        Span<Vector2> left = stackalloc Vector2[17];
+        Span<Vector2> right = stackalloc Vector2[17];
+        Span<float> u = stackalloc float[17];
+        var distance = StableHash.ToUnit(StableHash.Of(seed, 89u));
+        for (var i = 0; i < points.Length; i++)
+        {
+            var before = i > 0 ? points[i] - points[i - 1] : points[1] - points[0];
+            var after = i + 1 < points.Length ? points[i + 1] - points[i] : before;
+            before /= MathF.Max(before.Length(), 1e-4f);
+            after /= MathF.Max(after.Length(), 1e-4f);
+            var n0 = new Vector2(-before.Y, before.X);
+            var n1 = new Vector2(-after.Y, after.X);
+            var miter = n0 + n1;
+            miter = miter.LengthSquared() < 1e-4f ? n1 : Vector2.Normalize(miter);
+            var width = i == 0 ? widths[0] : i == points.Length - 1 ? widths[^1] : (widths[i - 1] + widths[i]) * 0.5f;
+            // 재질의 가는 흰 심은 높이의 약 1.8%, 나머지는 투명한 코로나 여백이다.
+            var half = (18f + 12f * width) * 0.5f;
+            var extent = MathF.Min(half / MathF.Max(0.25f, Vector2.Dot(miter, n1)), half * 1.8f);
+            left[i] = points[i] - miter * extent;
+            right[i] = points[i] + miter * extent;
+            if (i > 0) distance += Vector2.Distance(points[i - 1], points[i]) / 90f;
+            u[i] = distance;
+        }
+        for (var i = 0; i < points.Length - 1; i++)
+        {
+            var c0 = Tint(alpha * (i == 0 ? 0.35f : 1f));
+            var c1 = Tint(alpha * (i + 1 == points.Length - 1 ? 0.15f : 1f));
+            var a = Vertex(left[i], u[i], 0f, c0);
+            var b = Vertex(right[i], u[i], 1f, c0);
+            var c = Vertex(left[i + 1], u[i + 1], 0f, c1);
+            var d = Vertex(right[i + 1], u[i + 1], 1f, c1);
+            _vertices[_count++] = a;
+            _vertices[_count++] = b;
+            _vertices[_count++] = c;
+            _vertices[_count++] = c;
+            _vertices[_count++] = b;
+            _vertices[_count++] = d;
+        }
+    }
+
+    public void Draw(GraphicsDevice device, Matrix world, Int2 targetSize)
+    {
+        if (_count == 0 || _texture is null) return;
+        _effect ??= new BasicEffect(device) { TextureEnabled = true, VertexColorEnabled = true, LightingEnabled = false };
+        _effect.Texture = _texture;
+        _effect.World = world;
+        _effect.View = Matrix.Identity;
+        _effect.Projection = Matrix.CreateOrthographicOffCenter(0, targetSize.X, targetSize.Y, 0, 0, -1);
+        device.BlendState = BlendState.Additive;
+        device.DepthStencilState = DepthStencilState.None;
+        device.RasterizerState = RasterizerState.CullNone;
+        device.SamplerStates[0] = SamplerState.LinearWrap;
+        foreach (var pass in _effect.CurrentTechnique.Passes)
+        {
+            pass.Apply();
+            device.DrawUserPrimitives(PrimitiveType.TriangleList, _vertices, 0, _count / 3);
+        }
+    }
+
+    private static VertexPositionColorTexture Vertex(Vector2 p, float u, float v, Color color) =>
+        new(new XnaVector3(p.X, p.Y, 0f), color, new XnaVector2(u, v));
+
+    private static Color Tint(float alpha) => new Color(155, 205, 255) * (Math.Clamp(alpha, 0f, 1f) * 0.45f);
+
+    public void Dispose() => _effect?.Dispose();
+}

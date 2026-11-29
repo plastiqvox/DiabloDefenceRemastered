@@ -1,5 +1,6 @@
 using System.Globalization;
 using DiabloDefenceRemastered.Core.Sim.Heroes;
+using DiabloDefenceRemastered.Core.Sim.Progression;
 using DiabloDefenceRemastered.Loading;
 using DiabloDefenceRemastered.Scenes.Overlays;
 using DiabloDefenceRemastered.UI;
@@ -22,13 +23,17 @@ namespace DiabloDefenceRemastered.Scenes;
 /// <item>일시정지 빌드·장비 목록, 순간이동 1/2 "못 함"(칸 테 붉음 — 보스 묶음 B).</item>
 /// <item>결과 화면(<c>얻은 금화 · 쓴 금화</c>·장비 여섯 칸).</item>
 /// <item>마을(영구 성장 — 2026-11-20 메뉴형 마을).</item>
+/// <item>체력·마나 구슬 — 가득·일부·빈 상태와 회복 예정량 비교.</item>
+/// <item>보스 체력바 — 네 줄 배치와 우두머리 등급.</item>
+/// <item>보스 체력바 — 중간 보스의 피격 잔량과 빈 상태 반복.</item>
+/// <item>등불 — 실제 HUD에서 점차 작아지는 불길·잔불과 버프별 색상 비교.</item>
 /// </list>
 /// 쪽이 바뀔 때 <c>PREVIEW ui page=&lt;k&gt; …</c> 로그 한 줄.
 /// </summary>
 public sealed class UiPreviewScene(AppServices app) : IScene
 {
     public const int PageTicks = 60;
-    public const int Pages = 11;
+    public const int Pages = 15;
 
     private readonly GameFlow _flow = GameFlow.Of(app);
     private readonly Hud _hud = new(app);
@@ -85,6 +90,10 @@ public sealed class UiPreviewScene(AppServices app) : IScene
         7 => "shop_refill_full",
         8 => "pause_equipment",
         10 => "meta",
+        11 => "orb_levels",
+        12 => "boss_stack",
+        13 => "boss_damage",
+        14 => "lantern_flame",
         _ => "result",
     };
 
@@ -179,6 +188,11 @@ public sealed class UiPreviewScene(AppServices app) : IScene
             case 10:
                 _meta = new TownOverlay(_flow);
                 if (_stack is not null) _meta.Enter(_stack);
+                break;
+            case 11:
+            case 12:
+            case 13:
+            case 14:
                 break;
             case 8:
                 hero.Hp = 100f;
@@ -309,6 +323,67 @@ public sealed class UiPreviewScene(AppServices app) : IScene
         }
         if (_flow.Canvas is not { } c || _world is not { } w) return;
         c.Begin(rc);
+        if (_page == 11)
+        {
+            c.Text("체력 · 마나 — 수위와 회복 예정량", new Vector2(48, 46), Theme.BodyText, Theme.Text);
+            float[] ratios = [1f, 0.65f, 0.4f, 0.15f, 0f, 0.4f];
+            string[] labels = ["100%", "65%", "40%", "15%", "0%", "40% → 80%"];
+            for (var i = 0; i < ratios.Length; i++)
+            {
+                var x = 70f + i * 145f;
+                var healthBox = new RectF(x, 150, x + 72, 222);
+                var manaBox = new RectF(x, 310, x + 72, 382);
+                var target = i == 5 ? 0.8f : -1f;
+                Hud.DrawOrb(c, app, healthBox, Hud.OrbCell, ratios[i], target, w.Tick, Theme.Red, Theme.DarkRed);
+                Hud.DrawOrb(c, app, manaBox, Hud.ManaOrbCell, ratios[i], target, w.Tick, Theme.Focus, Theme.DarkRed);
+                Ui.Centered(c, labels[i], x + 36f, 240, Theme.SmallText, Theme.Text);
+                Ui.Centered(c, labels[i], x + 36f, 400, Theme.SmallText, Theme.Text);
+            }
+            c.End();
+            return;
+        }
+        if (_page == 14)
+        {
+            _hud.Mouse = null;
+            _hud.Draw(c, rc, null, tips: false);
+            if (app.Defs.Rules.Lantern?.Lamps is { Buffs.Count: > 0 } rules)
+            {
+                var phase = MathF.Max(0f, _now / 60f - 14f) % 8f;
+                var buff = rules.Buffs[0];
+                _hud.DrawBossBars(c, [new("해골왕", 0.76f, true, true)], 62f);
+                Lamp? lamp = phase < 6f ? new Lamp { Burn = rules.Burn * (1f - phase / 6f) } : null;
+                var linger = rules.Linger * Math.Clamp((8f - phase) / 2f, 0f, 1f);
+                Hud.DrawLampBuff(c, app, buff, SkillInfo.LampBuffEffect(w, buff), lamp, rules, linger, w.Tick);
+                c.Text("등불 — 불길 크기와 버프 색상", new Vector2(290, 115), 18f, Theme.Text);
+                float[] levels = [1f, 0.75f, 0.5f, 0.25f, 0.1f, 0f];
+                for (var col = 0; col < levels.Length; col++)
+                    Ui.Centered(c, $"{levels[col]:P0}", 413 + col * 80, 147, 11f, Theme.TextDim);
+                for (var row = 0; row < rules.Buffs.Count; row++)
+                {
+                    var b = rules.Buffs[row];
+                    var y = 167 + row * 38;
+                    c.Text(b.Name, new Vector2(290, y + 11), Theme.SmallText, Theme.Text);
+                    for (var col = 0; col < levels.Length; col++)
+                        LanternFlameArt.Draw(c, app, new RectF(400 + col * 80, y, 426 + col * 80, y + 36), levels[col], b.Color, w.Tick);
+                }
+            }
+            c.End();
+            return;
+        }
+        if (_page is 12 or 13)
+        {
+            _hud.Mouse = null;
+            _hud.Draw(c, rc, null, tips: false);
+            var phase = Math.Max(0, w.Tick - 13 * PageTicks) / 60f % 3.6f;
+            var ratio = phase < 0.8f ? 1f : phase < 1.6f ? 0.72f : phase < 2.5f ? 0.35f : phase < 2.9f ? 0.12f : 0f;
+            BossBarLine[] bars = _page == 12
+                ? [new("해골왕", 1f, true, true), new("로드피스트", 0.66f, false), new("블랙애시", 0.38f, false), new("해골 대장", 0.15f, false)]
+                : [new("블랙애시", ratio, true), new("로드피스트", 0.6f, false)];
+            _hud.DrawBossBars(c, bars, 48f);
+            Ui.Centered(c, _page == 12 ? "우두머리 · 중간 보스 동시 표시" : $"중간 보스 · 체력 {ratio:P0} · 피격 잔량 반복", Theme.Width / 2, 240f, Theme.SmallText, Theme.TextDim);
+            c.End();
+            return;
+        }
         // 스킬 설명 견본(2026-11-18): 1쪽 스킬 줄 둘째 칸, 2쪽 스킬 줄 첫 칸, 3쪽 순간이동 칸에 마우스를 둔 것처럼
         var hero = w.Hero;
         _hud.Mouse = _page switch
@@ -319,6 +394,21 @@ public sealed class UiPreviewScene(AppServices app) : IScene
             _ => null,
         };
         _hud.Draw(c, rc, null, tips: true);
+        if (_page is >= 0 and <= 2)
+        {
+            var current = _page == 0 ? 0 : _page == 1 ? 4 : 8;
+            string[] rewards = ["reward_tome", "reward_chest", "reward_potion", "reward_peddler", "reward_elixir", "shrine_enchanted", "reward_shards", "shrine_gloomy"];
+            var cells = new RoomStripCell[9];
+            for (var i = 0; i < cells.Length; i++)
+                cells[i] = new RoomStripCell(i + 1, i == 8 ? RoomKind.Boss : i is 4 or 6 ? RoomKind.Elite : RoomKind.Normal,
+                    i < current, i == current, i < current ? rewards[i] : null);
+            Ui.Centered(c, $"대성당 {current + 1} / 9", Theme.Width / 2, 12f, Theme.BodyText, Theme.Text);
+            Vector2? pathMouse = _page == 1 ? RoomPathArt.Box(3, cells.Length, 32f).Center : null;
+            RoomPathArt.Draw(c, app, cells, 32f, pathMouse, out var hovered);
+            Ui.Centered(c, "일반: 교차한 검 · 정예: 해골 · 우두머리: 왕관 해골", Theme.Width / 2, 95f, Theme.SmallText, Theme.TextDim);
+            Ui.Centered(c, "지나온 방: 보상 · 현재 방: 황동 고리", Theme.Width / 2, 115f, Theme.SmallText, Theme.TextDim);
+            if (hovered >= 0) Hud.DrawTip(c, RoomPathArt.Tip(app, cells[hovered]), RoomPathArt.Box(hovered, cells.Length, 32f));
+        }
         if (_shop is { } shop) _shopWindow.Draw(c, new ShopView(shop, _merchant, w.Hero, app.Defs));
         if (_page == 8)
         {

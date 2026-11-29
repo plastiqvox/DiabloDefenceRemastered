@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/DiabloDefenceRemastered.Core/DiabloDefenceRemastered.Core.csproj" />
+    <Compile Include="../DiabloAssetImporter/Imaging/Rgba.cs" Link="Imaging/Rgba.cs" />
+    <Compile Include="../DiabloAssetImporter/Formats/Cl2.cs" Link="Imaging/Cl2.cs" />
+    <Compile Include="../DiabloAssetImporter/Formats/LevelFormats.cs" Link="Imaging/LevelFormats.cs" />
+    <Compile Include="../HeroSpritePack/PixelOps.cs" Link="PixelOps.cs" />
+    <Using Include="DiabloDefenceRemastered.Core.Common" />
+    <Using Include="DiabloDefenceRemastered.Core.Assets" />
+    <Using Include="DiabloDefenceRemastered.Core.Map" />
+  </ItemGroup>
+</Project>

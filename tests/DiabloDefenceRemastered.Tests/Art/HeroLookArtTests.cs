@@ -37,10 +37,12 @@ public class HeroLookArtTests
                 Assert.Equal(a.FrameTime, b.FrameTime);
                 Assert.Equal(a.EventFrame, b.EventFrame);
             }
-            // 그림 파일 = 그 벌의 페이지(lt 는 slt), 죽기는 그 갑옷의 맨손 벌(ln 은 slt 페이지의 sln_die — 같은 원본)
-            var file = $"d1/hero/s{key}.png";
+            // 판금 지팡이까지 여덟 벌을 교체했다. 판금 방패(hu)는 원래 그림을 유지한다.
+            var remastered = key != "hu";
+            var file = $"{(remastered ? "own/heroes" : "d1/hero")}/s{key}.png";
             Assert.Equal(file, set.Clips.Walk!.Sprite.Def.File);
             Assert.Equal(file, set.Clips.CastFire!.Sprite.Def.File);
+            if (remastered) Assert.Equal($"own/heroes/s{key[0]}n.png", set.Clips.Die!.Sprite.Def.File);
         }
     }
 

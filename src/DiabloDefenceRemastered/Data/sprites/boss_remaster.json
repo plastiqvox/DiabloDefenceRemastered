@@ -286,7 +286,8 @@
           "frame_time": 0.2
         },
         "walk": {
-          "sprite": "blackash_remaster_walk"
+          "sprite": "blackash_remaster_walk",
+          "frame_time": 0.1
         },
         "attack": {
           "sprite": "blackash_remaster_attack",
@@ -314,7 +315,8 @@
           "sprite": "skeleton_king_remaster_idle"
         },
         "walk": {
-          "sprite": "skeleton_king_remaster_walk"
+          "sprite": "skeleton_king_remaster_walk",
+          "frame_time": 0.1
         },
         "attack": {
           "sprite": "skeleton_king_remaster_attack"

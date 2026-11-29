@@ -59,7 +59,7 @@ public sealed record DevOptions
     /// <summary>개발 옵션 실행의 <c>--window</c> 기본값.</summary>
     public static readonly WindowSize DefaultDevWindow = new(1280, 720);
 
-    public static IReadOnlyList<string> PreviewKinds { get; } = ["sprites", "enemies", "effects", "tiles", "blend", "fog", "ui"];   // ui: 단계 2 wp6 — HUD·상인 창 견본(게임 UiPreviewScene)
+    public static IReadOnlyList<string> PreviewKinds { get; } = ["sprites", "enemies", "effects", "tiles", "blend", "fog", "ui", "loot", "monsters", "bosses", "hero", "cast-lightning", "loading", "lantern-buff", "minimap", "hero-staff"];   // ui: HUD·상인 창, loot: 바닥 아이템, monsters·bosses·hero: 캐릭터의 모든 동작, cast-lightning: 번개 시전 재질, loading: 로딩 막대, lantern-buff: 어깨 버프 불길, minimap: 지도 기호, hero-staff: 지팡이 외형의 실제 이동·시전
     public static IReadOnlyList<string> DebugNavLayers { get; } = ["grid", "flow", "astar", "shapes", "entries", "tiles", "sight"];
     public static IReadOnlyList<string> CaptureEvents { get; } = ["levelup", "chest", "boss", "result", "doors", "reward"];
 

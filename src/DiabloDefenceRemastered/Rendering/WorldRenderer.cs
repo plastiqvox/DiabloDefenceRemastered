@@ -2,6 +2,7 @@ using System.Globalization;
 using DiabloDefenceRemastered.Core.Art;
 using DiabloDefenceRemastered.Core.Assets;
 using DiabloDefenceRemastered.Loading;
+using DiabloDefenceRemastered.UI;
 using Microsoft.Xna.Framework.Graphics;
 using Color = Microsoft.Xna.Framework.Color;
 using Matrix = Microsoft.Xna.Framework.Matrix;
@@ -39,6 +40,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private readonly List<GlowDraw> _alpha7 = new(256);
     private readonly List<Telegraph> _telegraphs = new(64);
     private readonly UnitOutlines _outlines = new();
+    private readonly LightningCastRibbon _castLightning = new();
     private readonly UiCanvas _ui;
     private World? _world;
     private ArenaRenderer? _arena;
@@ -109,6 +111,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     public void Attach(World world)
     {
         _world = world;
+        _lampWispTick = -1;
         var art = Art;
         art.PreloadStage(world.Stage, world.HeroClass, HeroLook.Key(world.Hero.Equipment, world.Defs));
         // 3D 방 맵은 2D 바닥·기둥 그림 없이(메시가 그림). 셰이더를 못 띄운 것이 이미 드러났으면 2D 그림까지 — 첫 그리기에서 드러나면 그때 다시 읽는다(Draw)
@@ -559,12 +562,12 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         if (_arena is not null && a >= 0.5f && _arena.Iso.IsInsideMap(e.Pos))
             _outlines.Add(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, DrawOrder.UnitSortY(_arena.Table, _arena.Iso, draw), draw.Y, f.View,
                           def.Rank is DefRank.Miniboss or DefRank.Boss ? UnitOutlines.Kind.Elite : UnitOutlines.Kind.Enemy);
-        var forced = fogA >= 1f && f.Fog && (def.Rank is DefRank.Miniboss or DefRank.Boss || e.Visual.ForceShown);
-        f.Shapes.Add(new ShapeDraw(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, draw, a, forced, !FrontWallCovers(dest), FogShape: true,
-                                   Caster: _arena is not null && _arena.Iso.IsInsideMap(e.Pos)));
         // 잡은 대상 = 몸 둘레 붉은 테 하나(2026-11-29 사용자 "타게팅 표시를 하나로 — 다른 버프와 겹치지 않게": 발밑 꺾쇠·머리 위 마름모·옆 F 키를 없앰)
         if (e.Id == w.Hero.TargetId && a > 0f)
             _outlines.SetFocus(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, w.Hero.TargetLocked);
+        var forced = fogA >= 1f && f.Fog && (def.Rank is DefRank.Miniboss or DefRank.Boss || e.Visual.ForceShown);
+        f.Shapes.Add(new ShapeDraw(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, draw, a, forced, !FrontWallCovers(dest), FogShape: true,
+                                   Caster: _arena is not null && _arena.Iso.IsInsideMap(e.Pos)));
         if (e.Visual.GlowAlpha > 0f) _glows.Add(new GlowDraw(tex, src, dest, e.Visual.GlowColor, e.Visual.GlowAlpha * fogA));
         // 등급·보스 몸 빛(2026-11-15 "챔피언몹은 연푸른빛, 유니크 보스도", "바디 자체에 빛이 나면"): 빛 곱하기 뒤 가산 후광이라 어둠 속에서도 몸이 빛나 보임.
         // 등급 덧칠이 없는 보스는 몸에도 같은 색 덧칠. 바닥·벽을 비추는 빛은 CollectEffectLights
@@ -856,7 +859,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     /// <summary>
     /// 3층 획득물(설계서 6.9·6.19, 기획 11.1·11.4): <see cref="PickupDef.Floor"/> 원작 그림이 있으면 그것(<see cref="PickupArt.FloorFrame"/> — 떨어짐 애니 → 마지막 프레임, 보석은 그 프레임 하나,
     /// 열린 상자는 빈 상자), 못 쓰면 <see cref="PickupDef.Draw"/> 대체(exe PNG·코드 마름모 — 열린 상자는 흐리게). 경험치 보석은 <c>draw.color</c> 가산 빛(7층, 원작 돌이면 0.6배).
-    /// 시야 밖이면 빛까지 그리지 않는다(기획 11.1 시야 규칙).
+    /// 금화는 놓인 뒤 작은 반사광을 반복한다. 시야 밖이면 빛까지 그리지 않는다(기획 11.1 시야 규칙).
     /// </summary>
     private const float PickupBlinkSeconds = 3f;
 
@@ -889,34 +892,12 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             }
             if (!floorDrawn) DrawPickupFallback(batch, f, prim, p, pos, opened ? fogA * 0.45f : fogA);
             GemGlow(p.Def, pos, PickupArt.GlowScale(p.Def, floorDrawn) * fogA);
+            if (p.Def.Kind == PickupKind.Gold) GoldGlints(prim, p, pos, fogA);
             // 그림자(2026-11-29 사용자 "그림자도 마찬가지로 — 포션이나 파편도", "금은 그림자만"): 야광 물체·shadow 물체는 이번에 넣은 모양이 빛 반대쪽으로 그림자를 드리운다
             if ((p.Def.Glow is not null || p.Def.Shadow) && f.Shapes.Count > shapesBefore && _arena is not null && _arena.Iso.IsInsideMap(pos))
                 f.Shapes[^1] = f.Shapes[^1] with { Caster = true };
             if (p.Def.Glow is { } glow && !opened) PickupGlow(f, p, pos, fogA, glow, shapesBefore);
         }
-    }
-
-    /// <summary>대체 그림(<c>draw</c> — exe PNG 반복 그림 또는 코드 마름모). 단계 1 그대로.</summary>
-    private void DrawPickupFallback(SpriteBatch batch, WorldFrame f, Primitives prim, Pickup p, Vector2 pos, float alpha)
-    {
-        var d = p.Def.Draw;
-        var tint = d.Tint ?? d.Color ?? Rgb.White;
-        if (d.Sprite?.Def is { } sprite && Art.TryGetSprite(sprite, "", out var h))
-        {
-            var frame1 = d.Frame ?? Math.Min(sprite.Frames, 1 + (int)(p.Age / ProjectileFrameTime));
-            if (Art.Source(sprite, h, 0, frame1, out var page, out var src, out var dest, ArtScale.RoundToTarget(pos, _scale), d.Scale))
-            {
-                DrawUnit(batch, h.Pages[page], src, dest, tint, alpha);
-                f.Shapes.Add(new ShapeDraw(h.Pages[page], new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, pos, alpha, false, true, FogShape: true));
-            }
-            return;
-        }
-        // 코드 그림(보석 "gem" 등): 작은 마름모
-        var size = d.Size is { } sz ? new Vector2(sz.X, sz.Y) : new Vector2(10, 14);
-        size *= d.Scale;
-        var rect = new RectF(pos.X - size.X * 0.5f, pos.Y - size.Y, pos.X + size.X * 0.5f, pos.Y);
-        BatchX.Blit(batch, prim.Diamond, rect, new Rectangle(0, 0, prim.Diamond.Width, prim.Diamond.Height), tint.ToXna(alpha));
-        f.Shapes.Add(new ShapeDraw(prim.Diamond, new Rectangle(0, 0, prim.Diamond.Width, prim.Diamond.Height), rect, pos, alpha, false, true, FogShape: true));
     }
 
     /// <summary>야광 일렁임: 1 ± 이 값, 초당 각속도(물체마다 위상 엇갈림).</summary>
@@ -948,6 +929,55 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _additive.Add(new GlowDraw(light, new RectI(0, 0, light.Width, light.Height), new RectF(center.X - half, center.Y - half, center.X + half, center.Y + half),
                                        glow.Color, GlowHaloAlpha * fogA));
         }
+    }
+
+    /// <summary>놓인 금화의 작은 금빛 반사. 개체별 시차를 두고, 시야 알파를 따라 어둠 합성 뒤에 그린다.</summary>
+    private void GoldGlints(Primitives prim, Pickup p, Vector2 pos, float alpha)
+    {
+        if (p.Age < 10 * PickupArt.FrameTime) return;
+        var scale = p.Def.Floor?.Scale ?? 1f;
+        var color = new Rgb(255, 222, 128);
+        var center = pos - new Vector2(0f, 11f * scale);
+        Glow(prim, center, 22f * scale, color, 0.12f * alpha);
+        var phase = StableHash.ToUnit(StableHash.Of(p.Id.Key, 17u)) * 1.8f;
+        var src = new RectI(0, 0, prim.Light.Width, prim.Light.Height);
+        for (var i = 0; i < 3; i++)
+        {
+            var cycle = (p.Age + phase + i * 0.6f) % 1.8f;
+            if (cycle >= 0.38f) continue;
+            var pulse = MathF.Sin(MathF.PI * cycle / 0.38f);
+            var a = pulse * pulse * alpha;
+            var key = StableHash.Of(p.Id.Key, (uint)i, 29u);
+            var c = center + new Vector2(StableHash.ToSigned(key) * 15f,
+                StableHash.ToSigned(StableHash.Of(key, 3u)) * 6f) * scale;
+            var size = (3f + 3f * pulse) * scale;
+            _additive.Add(new GlowDraw(prim.Light, src, new RectF(c.X - size, c.Y - scale, c.X + size, c.Y + scale), color, a));
+            _additive.Add(new GlowDraw(prim.Light, src, new RectF(c.X - scale, c.Y - size, c.X + scale, c.Y + size), Rgb.White, a));
+            Glow(prim, c, 3f * scale, color, 0.7f * a);
+        }
+    }
+
+    /// <summary>대체 그림(<c>draw</c> — exe PNG 반복 그림 또는 코드 마름모). 단계 1 그대로.</summary>
+    private void DrawPickupFallback(SpriteBatch batch, WorldFrame f, Primitives prim, Pickup p, Vector2 pos, float alpha)
+    {
+        var d = p.Def.Draw;
+        var tint = d.Tint ?? d.Color ?? Rgb.White;
+        if (d.Sprite?.Def is { } sprite && Art.TryGetSprite(sprite, "", out var h))
+        {
+            var frame1 = d.Frame ?? Math.Min(sprite.Frames, 1 + (int)(p.Age / ProjectileFrameTime));
+            if (Art.Source(sprite, h, 0, frame1, out var page, out var src, out var dest, ArtScale.RoundToTarget(pos, _scale), d.Scale))
+            {
+                DrawUnit(batch, h.Pages[page], src, dest, tint, alpha);
+                f.Shapes.Add(new ShapeDraw(h.Pages[page], new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, pos, alpha, false, true, FogShape: true));
+            }
+            return;
+        }
+        // 코드 그림(보석 "gem" 등): 작은 마름모
+        var size = d.Size is { } sz ? new Vector2(sz.X, sz.Y) : new Vector2(10, 14);
+        size *= d.Scale;
+        var rect = new RectF(pos.X - size.X * 0.5f, pos.Y - size.Y, pos.X + size.X * 0.5f, pos.Y);
+        BatchX.Blit(batch, prim.Diamond, rect, new Rectangle(0, 0, prim.Diamond.Width, prim.Diamond.Height), tint.ToXna(alpha));
+        f.Shapes.Add(new ShapeDraw(prim.Diamond, new Rectangle(0, 0, prim.Diamond.Width, prim.Diamond.Height), rect, pos, alpha, false, true, FogShape: true));
     }
 
     /// <summary>
@@ -1826,13 +1856,14 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     /// </summary>
     /// <summary>
     /// 벼락(2026-11-23 사용자 관찰 "흰 선 같고 번개 느낌이 없다"): 5px 마다 꺾이는 누적 흔들림(끝은 제자리) + 잔가지 하나·둘,
-    /// 굵은 남색 번짐 → 하늘색 몸통 → 흰 심 세 겹. 모양은 입자 씨앗으로 고정(입자가 짧게 살아 바뀔 때마다 새 모양).
+    /// 모양은 입자 씨앗으로 고정하고 재질을 리본 메시에 입힌다. 재질이 없으면 남색 번짐·하늘색 몸통·흰 심 세 겹으로 그린다.
     /// </summary>
     private void Bolt(Vector2 a, Vector2 b, uint seed, float alpha)
     {
         var d = b - a;
         var len = d.Length();
         if (len < 1e-3f || alpha <= 0f) return;
+        var filament = Art.Store.Load(LightningCastRibbon.MaterialFile);
         var n = new Vector2(-d.Y, d.X) / len;
         var segs = Math.Clamp((int)(len / 5f), 5, 16);
         Span<Vector2> pts = stackalloc Vector2[17];
@@ -1848,14 +1879,19 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         }
         // 굵기(2026-11-23 사용자 관찰 "굵기가 똑같아 흰 선으로 보임"): 줄기마다 0.7~1.3배, 밑동 1.5 → 끝 0.5, 마디마다 0.6~1.4배
         var boltWidth = 0.7f + 0.6f * StableHash.ToUnit(StableHash.Of(seed, 99u));
+        Span<float> widths = stackalloc float[16];
         for (var i = 1; i <= segs; i++)
         {
             var t = (i - 0.5f) / segs;
             var jitter = 0.6f + 0.8f * StableHash.ToUnit(StableHash.Of(seed, 600u + (uint)i));
-            BoltLine(pts[i - 1], pts[i], alpha, boltWidth * (1.5f - t) * jitter);
+            widths[i - 1] = boltWidth * (1.5f - t) * jitter;
+            if (filament is null) BoltLine(pts[i - 1], pts[i], alpha, widths[i - 1]);
         }
+        if (filament is not null) _castLightning.Add(pts[..(segs + 1)], widths[..segs], filament, alpha, seed);
         // 잔가지: 몸통 가운데쯤에서 비스듬히 갈라짐(씨앗으로 하나 또는 둘)
         var branches = 1 + (int)(StableHash.ToUnit(StableHash.Of(seed, 101u)) * 1.8f);
+        Span<Vector2> branch = stackalloc Vector2[4];
+        Span<float> branchWidths = stackalloc float[3];
         for (var k = 0; k < branches; k++)
         {
             var at = 1 + (int)(StableHash.ToUnit(StableHash.Of(seed, 200u + (uint)k)) * (segs - 2));
@@ -1863,12 +1899,16 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var dir = Vector2.Normalize(d) * 0.75f + n * side * 0.66f;
             var bl = len * (0.18f + 0.15f * StableHash.ToUnit(StableHash.Of(seed, 400u + (uint)k)));
             var prev = pts[at];
+            branch[0] = prev;
             for (var j = 1; j <= 3; j++)
             {
                 var next = pts[at] + dir * bl * (j / 3f) + n * ((StableHash.ToUnit(StableHash.Of(seed, 500u + (uint)(k * 8 + j))) * 2f - 1f) * bl * 0.25f);
-                BoltLine(prev, next, alpha * 0.8f, boltWidth * (0.55f - 0.12f * j));
+                branch[j] = next;
+                branchWidths[j - 1] = boltWidth * (0.55f - 0.12f * j);
+                if (filament is null) BoltLine(prev, next, alpha * 0.8f, branchWidths[j - 1]);
                 prev = next;
             }
+            if (filament is not null) _castLightning.Add(branch, branchWidths, filament, alpha * 0.8f, StableHash.Of(seed, (uint)k));
         }
     }
 
@@ -2043,6 +2083,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         // 주문 입자(2026-11-17 — light.fx 종류대로, 가산). 그리는 시간 = 보간된 스테이지 시간(투사체 그림과 같은 순간)
         Fx.Particles.Trails(w, f.StageTick);
         _arcs.Clear();
+        _castLightning.Clear();
         var now = (f.StageTick - 1 + _alphaInterp) * World.Dt;
         Fx.Particles.ForEach(now, (pos, size, color, a, core) => Mote(prim, pos, size, color, a, core), (p, a) => { if (p.Size >= Particles.BoltSize) Bolt(p.P0, p.P0 + p.V, p.Seed, a); else Zigzag(p.P0, p.P0 + p.V, p.Seed, p.Color, a); });
         CastSwirl(f);
@@ -2123,6 +2164,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         foreach (var d in _glows) BatchX.Blit(batch, d.Texture, d.Dest, new Rectangle(d.Src.X0, d.Src.Y0, d.Src.Width, d.Src.Height), d.Color.ToXna(d.Alpha));
         foreach (var l in _arcs) BatchX.Line(batch, prim.Pixel, l.A, l.B, l.Width, l.Color.ToXna(l.Alpha));
         batch.End();
+        _castLightning.Draw(batch.GraphicsDevice, toTarget, new Int2(_worldRT!.Width, _worldRT.Height));
 
         // 바닥에서 올라오는 예고 불빛(2026-11-15 "바닥에서 붉은 불빛이 나는 느낌으로") — 빛 곱하기 뒤 가산이라 밝은 바닥 위에서도 보이고, 블룸이 번지게 한다
         _groundGlow?.Draw(batch, prim.Pixel, f.GroundLights, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), BlendState.Additive, filter: false,
@@ -2246,7 +2288,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             foreach (var o in CritOutline) _ui.Text(text, at + o, size, Rgb.Black, a * 0.85f);
             _ui.Text(text, at, size, buff.Color, a);
         }
-        LampBuffBadge(w, f);
+        LampBuffWisp(w, f);
         // 버프를 아는 꺼진 등불(2026-11-24 "버프가 뭔지 미리 알 수 있는 확률"): 등불 위에 이름 — 저주면 피해 가게
         foreach (var lamp in w.Lamps)
         {
@@ -2263,31 +2305,42 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
 
     private const float LampLabelLift = 100f;
 
-    /// <summary>주인공 버프 아이콘 자리(주인공 발에서 — 머리 오른쪽 위)·반지름.</summary>
-    private static readonly Vector2 LampBadgeOffset = new(24f, -70f);
-    private const float LampBadgeRadius = 7f;
+    private Vector2 _lampWispOffset = new(24f, -45f);
+    private int _lampWispTick = -1;
 
     /// <summary>
-    /// 등불 버프를 받는 동안 주인공 머리 옆 버프 색 불꽃 아이콘(2026-11-25 사용자 "캐릭터 주변에 버프 아이콘 표시"). HUD 왼쪽 위 등불 칸의 점과 같은 꼴.
-    /// 등불 영역·든 등불 밖에서 남은 시간(<c>linger</c>)으로 버티는 중이면 그 비율만큼 흐려지고 마지막 1초는 깜빡인다. 저주면 붉은 테.
+    /// 버프 유지 중 어깨 바깥에서 타는 작은 불길. 잔여 시간은 HUD가 맡고 이 불은 활성 상태와 저주를 표시한다.
+    /// 방향 전환의 작은 위치 차이는 틱 간격에 따라 부드럽게 잇고, 잔불 구간에는 크기와 밝기를 함께 줄인다.
     /// </summary>
-    private void LampBuffBadge(World w, WorldFrame f)
+    private void LampBuffWisp(World w, WorldFrame f)
     {
-        if (Core.Sim.Heroes.Lantern.ActiveBuff(w) is not { } buff || Core.Sim.Heroes.Lantern.LampRules(w) is not { } rules) return;
-        var a = 1f;
-        if (Core.Sim.Heroes.Lantern.HeroLamp(w) is null)
+        if (Core.Sim.Heroes.Lantern.ActiveBuff(w) is not { } buff || Core.Sim.Heroes.Lantern.LampRules(w) is not { } rules)
         {
-            var left = w.Hero.LampBuffTime;
-            a = 0.4f + 0.6f * Math.Clamp(left / MathF.Max(0.01f, rules.Linger), 0f, 1f);
-            if (left < 1f && MathF.Sin(f.StageTick * World.Dt * 18f) < 0f) a *= 0.3f;
+            _lampWispTick = -1;
+            return;
         }
-        var at = f.HeroDraw - f.Camera + LampBadgeOffset;
-        var flick = 0.85f + 0.15f * MathF.Sin(f.StageTick * 0.4f);
-        _ui.Disc(at, LampBadgeRadius + 2f, Rgb.Black, 0.6f * a);
-        if (buff.Curse) _ui.Disc(at, LampBadgeRadius + 1f, new Rgb(200, 40, 40), a);
-        _ui.Disc(at, LampBadgeRadius * 1.5f * flick, buff.Color, 0.35f * a);
-        _ui.Disc(at, LampBadgeRadius * flick, buff.Color, a);
-        _ui.Disc(at, LampBadgeRadius * 0.4f, Rgb.White, a);
+        // 화면상 어깨 바깥을 유지해 옆·대각선에서도 몸 위로 돌아 들어오지 않는다.
+        var target = new Vector2(24f, -45f) - w.Hero.Facing * 2f;
+        if (_lampWispTick < 0 || f.StageTick < _lampWispTick) _lampWispOffset = target;
+        else
+        {
+            var dt = Math.Clamp(f.StageTick - _lampWispTick, 0, 6) * World.Dt;
+            _lampWispOffset = Vector2.Lerp(_lampWispOffset, target, 1f - MathF.Exp(-14f * dt));
+        }
+        _lampWispTick = f.StageTick;
+        var fuel = Core.Sim.Heroes.Lantern.HeroLamp(w) is not null ? 1f
+            : Math.Clamp(w.Hero.LampBuffTime / MathF.Max(0.01f, rules.Linger), 0f, 1f);
+        if (fuel <= 0f) return;
+        var time = f.StageTick * World.Dt;
+        var at = f.HeroDraw - f.Camera + _lampWispOffset + new Vector2(0f, MathF.Sin(time * 1.5f) * 0.6f);
+        var alpha = 0.9f * MathF.Min(1f, fuel * 2f);
+        LanternFlameArt.DrawWisp(_ui, _app, new RectF(at.X - 6, at.Y - 12, at.X + 6, at.Y + 6), fuel, buff.Color, f.StageTick, buff.Curse, alpha);
+        for (var i = 0; i < 2; i++)
+        {
+            var rise = (time * 0.65f + i * 0.47f) % 1f;
+            var drift = MathF.Sin(i * 3.1f + rise * 2f) * (1f + rise * 3f);
+            _ui.Disc(at + new Vector2(drift, -5f - rise * 14f), 0.4f, buff.Color, (1f - rise) * 0.45f * fuel * alpha);
+        }
     }
 
     private static string LampBuffLabel(LampBuffDef buff) => buff.Curse ? buff.Name + " (저주)" : buff.Name;
@@ -2464,6 +2517,10 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         }
     }
 
+    /// <summary>포탈 아이콘 가운데에서 글자 상자까지(아이콘 반폭 18 + 여유 4).</summary>
+    private const float GateTextGap = 22f;
+    private readonly List<(string Text, float Size, float Height, Rgb Color)> _gateLines = new(3);
+
     // ── 도우미 ────────────────────────────────────────────────
 
     private static int CountInSight(VisibilityField f)
@@ -2492,10 +2549,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _upRT?.Dispose();
         _light?.Dispose();
         _outlines.Dispose();
-    /// <summary>포탈 아이콘 가운데에서 글자 상자까지(아이콘 반폭 18 + 여유 4).</summary>
-    private const float GateTextGap = 22f;
-    private readonly List<(string Text, float Size, float Height, Rgb Color)> _gateLines = new(3);
-
+        _castLightning.Dispose();
         _shaderLight?.Dispose();
         _bloom?.Dispose();
         _blood?.Dispose();

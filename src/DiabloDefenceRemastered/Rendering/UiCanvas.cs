@@ -62,6 +62,15 @@ public sealed class UiCanvas(AppServices app)
         return new Vector2(m.X / s, m.Y / s);
     }
 
+    /// <summary>타이틀처럼 별도 서체를 쓰는 글자. 크기와 좌표는 다른 UI 글자와 같은 가상 단위다.</summary>
+    public void Text(FontSystem fonts, string text, Vector2 pos, float size, Rgb color, float alpha = 1f)
+    {
+        if (string.IsNullOrEmpty(text) || alpha <= 0f) return;
+        var font = fonts.GetFont(Math.Max(1f, size * Scale));
+        var p = ToScreen(pos);
+        font.DrawText(Batch, text, new XnaVector2(MathF.Round(p.X), MathF.Round(p.Y)), color.ToXna(alpha));
+    }
+
     public void Fill(RectF rect, Rgb color, float alpha = 1f)
     {
         if (alpha <= 0f || _pixel is null) return;
@@ -155,6 +164,32 @@ public sealed class UiCanvas(AppServices app)
     {
         if (alpha <= 0f || source.Width <= 0 || source.Height <= 0) return;
         Batch.Draw(tex, ScreenRect(dest), new Rectangle(source.X0, source.Y0, source.Width, source.Height), tint.ToXna(alpha));
+    }
+
+    /// <summary>배경·추가 레이어를 합성하고 이전 텍스처·샘플러와 일반 UI 배치를 복구한다. 제목·메뉴에는 효과가 번지지 않는다.</summary>
+    public void EffectTexture(Texture2D tex, Effect effect, RectI source, RectF dest, Texture2D? layer1 = null, Texture2D? layer2 = null)
+    {
+        var size = Present;
+        effect.Parameters["MatrixTransform"]?.SetValue(
+            Microsoft.Xna.Framework.Matrix.CreateOrthographicOffCenter(0, size.X, size.Y, 0, 0, -1));
+        Batch.End();
+        var device = tex.GraphicsDevice;
+        var previous1 = device.Textures[1];
+        var previous2 = device.Textures[2];
+        var sampler1 = device.SamplerStates[1];
+        var sampler2 = device.SamplerStates[2];
+        device.Textures[1] = layer1;
+        device.Textures[2] = layer2;
+        device.SamplerStates[1] = SamplerState.LinearClamp;
+        device.SamplerStates[2] = SamplerState.LinearClamp;
+        Batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.LinearClamp, null, null, effect);
+        Batch.Draw(tex, ScreenRect(dest), new Rectangle(source.X0, source.Y0, source.Width, source.Height), Microsoft.Xna.Framework.Color.White);
+        Batch.End();
+        device.Textures[1] = previous1;
+        device.Textures[2] = previous2;
+        device.SamplerStates[1] = sampler1;
+        device.SamplerStates[2] = sampler2;
+        Batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.LinearClamp);
     }
 
     private Rectangle ScreenRect(RectF rect)

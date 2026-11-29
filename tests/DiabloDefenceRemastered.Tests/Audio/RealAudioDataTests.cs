@@ -17,8 +17,8 @@ public class RealAudioDataTests
         var rules = RealData.Read("rules/audio.json")["rules"]!["audio"]!.Deserialize<AudioRulesDef>(TestJson.Options)!;
         var sprites = new List<SpriteDef>();
         var sets = new List<SpriteSetDef>();
-        // boss_remaster.json = 보스 전용 재작화 묶음(set_*_remaster — 소리는 원작 묶음 것을 그대로 씀)
-        foreach (var f in new[] { "sprites/monsters.json", "sprites/hero.json", "sprites/boss_remaster.json" })
+        // 일반 적·보스 재작화 묶음도 기존 소리를 이어받는다.
+        foreach (var f in new[] { "sprites/monsters.json", "sprites/hero.json", "sprites/monster_remaster.json", "sprites/boss_remaster.json" })
         {
             sprites.AddRange(RealData.Kind<SpriteDef>(f, "sprites"));
             sets.AddRange(RealData.Kind<SpriteSetDef>(f, "sprite_sets"));

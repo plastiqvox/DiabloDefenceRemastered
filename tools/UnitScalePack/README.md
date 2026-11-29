@@ -1,0 +1,91 @@
+# 캐릭터 프레임 배율 보정
+
+이미 설치한 일반 몬스터·보스의 크기 변동을 기존 RGBA 그림에서 줄이는 후처리다. 새 포즈를 생성하거나 프레임을 추가하지 않는다. 데이터 정의, 전투 수치, 애니메이션 시간, 이벤트 프레임은 수정하지 않는다. 주인공은 디자인을 다시 만들 예정이므로 이번 방향 보정에서 제외한다.
+
+현재 v3 대상은 일반 몬스터 4몸체(`axe/archer/zombie/captain`, 실제 적 6종), 보스 3종의 총 3,696프레임이다. `calibration-walk-v3-2026-11-27.json`이 현재 설치용이다. v3는 v2에서 걷기 704프레임의 배율과 대각선 등록 위치만 바꾼다. 다른 동작 2,992프레임은 그림과 등록 좌표가 같다. 주인공은 제외한다.
+
+`calibration-directions-v2-2026-11-27.json`은 방향 보정 기반이다. v2에 남은 프레임별 걷기 배율 변화와 대각선 추가 확대는 v3에서 제거한다. 앞서 만든 14몸체 보정표 `calibration-2026-11-27.json`은 v1 기록이며, 머리 폭으로 방향 배율을 정해 정면·뒷모습이 커지는 문제가 있어 현재 방향 보정에 사용하지 않는다.
+
+## 보정 기준
+
+- 무기·팔·망토까지 포함한 전체 높이를 매 프레임 같게 만들면 공격 자세가 작아지는 문제가 있어 사용하지 않는다.
+- 대기 첫 프레임의 머리를 같은 방향의 참조로 삼는다. 주인공 외형들은 `sln`을 공통 참조로 사용한다. 머리 영역은 자동 후보와 검토한 `head-reference-overrides-2026-11-27.json`으로 정한다.
+- 상관 점수 0.88 이상, 시간축 보정 배율 0.85~1.15인 측정만 채택한다. 대기의 불확실한 프레임은 신뢰할 수 있는 값 사이를 반복 주기의 로그 배율로 보간한다. 걷기의 v1·v2 시간축 배율은 v3의 고정값으로 대체한다.
+- 공격·시전은 머리가 가려지거나 돌아가는 자세를 따라 확대하지 않도록 동작 전체에 하나의 중앙 배율을 적용한다. 신뢰할 측정이 없으면 시간축 배율은 유지한다.
+- v1의 머리 실루엣 내부 반경은 중간 분석값으로만 남긴다. v2는 머리 윗부분부터 발까지의 몸 높이로 동작·방향별 고정 배율을 다시 계산한다. 머리 위치 추정에는 상관 점수 0.7 이상을 사용하되 머리 폭을 몸 배율로 쓰지 않는다. 머리 위 무기·들어 올린 팔은 높이에서 제외한다. 공격·시전은 첫 두 포즈와 마지막 두 포즈를 기준으로 삼아 중간의 접힌 자세를 매번 확대하지 않는다.
+- 방향 5~7은 보정된 방향 3~1의 같은 포즈를 발 기준점 주위에서 픽셀 그대로 반전한다. 기존 반전 그림은 최초 등록 배율과 재샘플링이 달랐으므로 다시 확대·축소하지 않고 기준 포즈로부터 만든다. 8방향 값을 각각 저장하고 패커가 정확한 방향 키를 우선한다. 사망·특수 동작은 대기의 방향 배율만 이어받고, 접힌 포즈의 프레임별 높이는 유지한다.
+- 그림 전체를 발 기준점 주위에서 균일하게 조절한다. 원래 칸, 프레임 수와 방향 수는 유지한다. 1% 미만의 변화는 적용하지 않는다.
+- v3 걷기는 동작·방향마다 하나의 배율을 사용한다. 대각선의 굽힌 자세를 높이만 보고 키우지 않도록 보정 전 등록 크기보다 확대하지 않는다. 머리 위치의 신뢰도 있는 표본을 순환 보간하고 주기 성분 0~2만 남겨 걸음의 좌우·상하 움직임은 유지한다. 정수 좌표에서도 마지막→첫 프레임을 함께 맞춰 반복 경계가 튀지 않도록 한다. 대각선 등록 이동은 최대 6논리 픽셀이며, 이동이 더 커지는 클립은 위치 보정을 적용하지 않는다. 반전 방향은 보정된 같은 포즈를 반전한다.
+
+이 방식은 보수적인 확대·축소 보정이다. 생성 그림의 해부학적 변형, 무기 모양 변화, 가려진 프레임의 크기 차이를 전부 복구하지 않는다. 더 자연스러운 보행에는 일관된 중간 포즈를 별도로 그려야 한다.
+
+## 검토한 보정표 재현
+
+입력은 **보정 전** 4x PNG와 메타데이터다. `baseline/high/heroes`, `baseline/high/monsters`, `baseline/high/bosses`에 둔다. 이미 보정한 그림을 다시 입력하면 원본 SHA-256 검사에서 거부한다.
+
+```powershell
+dotnet run -c Release --project tools/UnitScalePack -- <baseline> tools/UnitScalePack/calibration-walk-v3-2026-11-27.json <stage>
+python -I tools/UnitScalePack/VerifyDirections.py <stage>
+python -I tools/UnitScalePack/VerifyWalk.py <v2-stage> <stage>
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/UnitScalePack/Install.ps1 -Stage <stage> -Target src/DiabloDefenceRemastered -Backup <별도 백업 폴더>
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/UnitScalePack/Install.ps1 -Stage <stage> -Target <게임 폴더> -Backup <다른 백업 폴더> -Game
+```
+
+패커는 원본 해시, 칸 밖 잘림, 메타데이터와 4x·2x 프레임의 고유성을 검사한다. 1x·4x PNG/JSON, 대상 자원 목록, 보고서와 해시 목록을 만든다. `unit-scale-manifest.json`을 마지막에 기록하므로 불완전한 출력은 설치 전에 해시 검사에서 거부된다.
+
+설치기는 대상 프레임 계약을 대조하고 보정표에 포함한 몸체의 그림·메타데이터·고해상도 목록만 교체한다. 다른 오버레이 항목과 `Data/`는 보존한다. 변경 전 파일과 설치 해시는 백업 폴더에 남긴다. 실행 중인 게임 폴더는 건너뛰고 종료 코드 3을 반환한다. 건너뛴 출력 폴더는 게임을 종료한 뒤 설치를 다시 실행하거나 다시 빌드해야 한다. 재시작만으로 건너뛴 파일이 복사되지는 않는다.
+
+## 측정값 다시 만들기
+
+별도 Python 환경에 `requirements.txt`의 패키지를 설치한다. 분석 스크립트는 수치 JSON만 출력하며 그림 파일을 수정하지 않는다. `HeadScaleAnalysis.py`는 `review-data.json`이 없으면 `baseline/high/`에서 생성한다. 기준 영역을 바꿀 때는 참조 크롭과 실제 동작 비교를 다시 검토한다.
+
+```powershell
+Copy-Item tools/UnitScalePack/head-reference-overrides-2026-11-27.json <work>/head-reference-overrides.json
+python -I tools/UnitScalePack/HeadScaleAnalysis.py <work> analyze
+python -I tools/UnitScalePack/ViewScale.py <work>
+python -I tools/UnitScalePack/Export-Calibration.py <work>
+# 참조 영역과 보정 전후 동작을 검토한 다음에만 reviewed 상태로 출력한다.
+python -I tools/UnitScalePack/Export-Calibration.py <work> --reviewed
+python -I tools/UnitScalePack/BodyDirectionAnalysis.py <work> <direction-work> --exclude-heroes
+# 몸 기준선과 8방향 비교를 검토한 다음 설치용 보정표를 출력한다.
+python -I tools/UnitScalePack/BodyDirectionAnalysis.py <work> <direction-work> --exclude-heroes --reviewed
+python -I tools/UnitScalePack/WalkStabilityAnalysis.py <work> <direction-work> <walk-work>
+# 대각선 한 주기의 위치·크기를 비교한 다음 설치용으로 출력한다.
+python -I tools/UnitScalePack/WalkStabilityAnalysis.py <work> <direction-work> <walk-work> --reviewed
+```
+
+`analyze`는 같은 방향만 비교한다. `explore`는 조사용이며 설치용 보정표에 사용하지 않았다. v3는 `WalkStabilityAnalysis.py`가 만든 보정표를 최종 패킹에 사용한다. 기준 자료와 PNG는 `<work>`·`<direction-work>`에 보존하고 출력은 `<walk-work>`에 따로 둔다. `reviewed=false`인 보정표는 패커가 거부한다. `VerifyDirections.py`는 반전 포즈 1,386쌍의 RGBA 픽셀과 발 기준 대칭 좌표를 대조한다. `VerifyWalk.py`는 걷기 56방향 클립의 고정 배율과 대각선 확대 제한, 다른 동작 2,992프레임의 그림·등록 좌표 보존을 검사한다. `<v2-stage>`는 v2 보정표와 같은 원본으로 만든 비교 기준이다. 상관 비교는 [OpenCV 템플릿 매칭 문서](https://docs.opencv.org/4.13.0/d4/dc6/tutorial_py_template_matching.html)의 정규화 방식을 사용한다.
+
+원본 팩을 다시 만들면 `HeroSpritePack`·`MonsterSpritePack`·`BossSpritePack` 다음에 이 후처리가 필요하다. 그림이 바뀌었다면 기존 보정표를 재사용하지 말고 다시 측정·검토한다.
+
+## 레오릭 공격 접지 보정 (2026-11-29)
+
+`LeoricAttackCalibration.py <source-root> <빈 work>`는 현재 4x 레오릭 팩을 보존하고 공격 전용 보정표를 만든다. 앞쪽 두 방향에서 머리·무릎에 함께 나타난 팽창을 2~8% 줄이고, 5개 원화 방향의 공격 접지를 같은 방향의 대기 첫 프레임에 맞춘다. 나머지 세 방향의 체격 배율과 모든 걷기·대기·특수·사망 프레임은 유지한다. 반전 세 방향은 보정한 원화에서 만든다. 공격 16프레임, 0.05초, 판정 프레임, 논리 칸과 원점은 바꾸지 않는다.
+
+검수한 보정표의 `max_offset_4x`로 등록 이동 한도를 명시할 수 있다(기본 24, 상한 64, 4의 배수). 이번 공격은 발이 최대 11.5 논리 px 떠 있었으므로 64를 지정했고 실제 최대 이동은 44였다. 프레임별 실루엣 높이나 신뢰도가 낮은 얼굴 측정값으로 몸 전체를 맞추는 방식은 쓰지 않는다. 원화의 관절 비율 변형까지 복구하는 보정은 아니다.
+
+`calibration-king-attack-v4-2026-11-29.json`은 **v3가 설치된 수정 전 팩** 전용이다. 최초 제작 팩이나 이미 이 보정을 적용한 팩에는 다시 적용하지 않는다. 입력 해시가 다르면 패커가 거부한다. 다른 몬스터에는 기존 v3 보정표를 유지한다.
+
+## 레오릭 시전 체격 보정 (2026-11-29)
+
+공격 v4는 시전(`special`)을 수정하지 않아 대기에서 시전으로 전환할 때 몸통·하체가 커지는 문제가 남아 있었다. `LeoricCastCalibration.py <source-root> <빈 work> --reviewed`는 현행 팩을 보존하고 시전 전용 보정표를 만든다. 전방부터 후방까지 원화 5방향에 각각 고정 배율 0.90·0.89·0.88·0.88·0.90을 적용한다. 머리 폭이나 무기까지 포함한 전체 실루엣만으로 배율을 정하지 않았으며, 측면에서 다리를 더 펴는 자세는 유지한다. 시전 중 프레임별 배율 변화는 추가하지 않는다.
+
+발은 같은 방향 대기의 접지선에 맞추며 실제 등록 이동은 최대 2논리 px이다. 3개 반전 방향은 보정한 원화에서 만든다. 시전 12프레임·0.05초·이벤트 8프레임, 칸 256×256·발 원점 (128,232), 나머지 공격·걷기·대기·사망 프레임은 유지한다. 이는 체격과 등록 보정이며 원화의 관절·장비 모양 차이를 다시 그리는 작업은 아니다.
+
+`calibration-king-cast-v5-2026-11-29.json`은 **공격 v4가 적용된 이번 작업 직전 팩** 전용이다. 이미 시전 보정을 적용한 팩이나 다른 원본에 중복 적용하지 않는다. 저장된 원본 해시가 다르면 패커가 거부한다. 재현은 생성된 `baseline`·`calibration.json`을 위 `UnitScalePack` 명령에 넘긴다. `--reviewed` 없이 만들면 검수 전 보정표이므로 패킹을 거부한다.
+
+## 팔다리 사이의 불투명 배경 복구 (2026-11-29)
+
+가죽 지팡이 걷기(`smt`, 방향 1·7), 판금 지팡이 걷기(`sht`, 방향 0), 로트피스트 걷기(방향 0·2·6)의 빈틈에 생성 배경이 불투명하게 남아 있었다. 기존 검사는 바깥 흰 테두리의 비율만 보아 안쪽 흰 띠를 놓쳤다. `RepairWhiteGaps.py`는 검수한 빈틈 영역 안에서 밝고 무채색인 배경 성분만 제거한다. 밝은 뼈·검날·판금 하이라이트를 전역 색 키로 지우지 않는다. 기준 원화와 imagegen 배경 분리 참고, 전후·마스크 시트를 함께 보고 영역을 정했다. 재작화된 몸으로 기존 프레임을 덮지 않는다.
+
+```powershell
+# cv2·numpy가 설치된 Python 사용. 작업 폴더는 새로 만든다.
+Copy-Item tools/UnitScalePack/white-gap-regions-2026-11-29.json <work>/regions.json
+python -I tools/UnitScalePack/RepairWhiteGaps.py src/DiabloDefenceRemastered <work>
+# pack·changes-*.png·repair-report.json을 시험 실행본에서 검수한 뒤 설치
+python -I tools/UnitScalePack/RepairWhiteGaps.py src/DiabloDefenceRemastered <work> --install
+```
+
+영역 표는 이 작업 직전 팩의 입력 SHA256 14개를 고정한다. 크기 보정이나 원화 재생성 뒤에는 그대로 쓰지 말고 다시 검수한다. 기본 명령은 작업 폴더에만 준비하며 `--install`이 명시된 경우만 저장소의 해당 PNG를 복사한다. 최초 백업 이후 입력이 바뀌면 거부한다. 이미 설치된 작업은 해시만 확인한다.
+
+고해상도에서 제거한 픽셀 외에는 바이트 그대로 보존하고, 1배에서는 해당 4×4 블록만 알파 가중 평균으로 갱신한다. 나머지 칸·메타데이터·등록 좌표·동작 시간은 유지한다. 반전 방향은 원래 픽셀·발 축 대칭을 먼저 확인한 뒤 기준 방향과 똑같이 제거한다. 이번 출력은 PNG 8개·88프레임(1배·4배 합계 176프레임)이며 `smt`·`sht`의 각 1페이지와 로트피스트의 2·3페이지뿐이다. 해골왕·블랙애시는 밝은 뼈와 금속으로 확인되어 보존했다.

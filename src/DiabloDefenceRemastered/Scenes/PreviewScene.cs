@@ -4,6 +4,7 @@ using DiabloDefenceRemastered.Core.Sim.Core;
 using DiabloDefenceRemastered.Core.Sim.Heroes;
 using DiabloDefenceRemastered.Loading;
 using DiabloDefenceRemastered.Rendering;
+using DiabloDefenceRemastered.UI;
 using Microsoft.Xna.Framework.Graphics;
 using Color = Microsoft.Xna.Framework.Color;
 using Matrix = Microsoft.Xna.Framework.Matrix;
@@ -12,7 +13,7 @@ using Rectangle = Microsoft.Xna.Framework.Rectangle;
 namespace DiabloDefenceRemastered.Scenes;
 
 /// <summary>
-/// 그림 확인 씬(<c>--preview sprites/enemies/effects/tiles/blend/fog</c>, 설계서 7.6·7.10·8.1·9, 소유 WP5). SceneFactory(WP6)가 고른다.
+/// 그림 확인 씬(<c>--preview sprites/enemies/effects/tiles/blend/fog/loot/monsters/bosses/hero/cast-lightning/loading/lantern-buff/minimap/hero-staff</c>, 설계서 7.6·7.10·8.1·9, 소유 WP5). SceneFactory(WP6)가 고른다.
 /// 배치는 고정(6.13)이고 앱 틱만 본다 — 같은 앱 시각에 캡처하면 늘 같은 그림이다.
 /// <list type="bullet">
 /// <item><c>sprites</c>: 첫 쪽 = 단계 2 견본(겉모습 아홉 벌, 바닥 아이템·보석 세 등급·금화·물약, 상인 셋, 상자·책·둘레 아이콘 — 합성 보상·획득물), 그다음 쪽부터
@@ -22,11 +23,20 @@ namespace DiabloDefenceRemastered.Scenes;
 /// <item><c>tiles</c>: <c>--map</c>(없으면 <c>--stage</c>·뿌리 액트의 보스 맵, <c>&lt;id&gt;@m</c> = 거울판)의 외곽 상자 전체를 줄여 그림 + 하위 칸 성질 세 색 + 입구·기준점·문 틈. 안개 없음.</item>
 /// <item><c>fog</c>(v0.5.1): 같은 맵에 장면 여섯을 1초(60틱)씩 차례로 — 주인공·적 자리 고정, 적 생각·이동 없음(시야만 매 틱 계산). 장면마다 30틱째에 <c>FOG</c> 로그 줄.
 /// <c>_light.png</c> 는 캡처(WP7)가 <see cref="SaveLightPng"/> 를 불러 쓴다.</item>
+/// <item><c>loot</c>: 실제 월드 렌더로 물약 네 종류·금화의 낙하와 놓인 모습·반짝임을 함께 확인한다. 줍기·전투는 진행하지 않는다.</item>
+/// <item><c>monsters</c>: 일반 적 여섯 종의 걷기·공격·죽기·대기·특수를 4초씩 재생한다.</item>
+/// <item><c>bosses</c>: 리마스터 보스 세 종의 8방향·모든 동작을 같은 고정 배율로 확인한다.</item>
+/// <item><c>hero</c>: 주인공의 장비 외형 아홉 벌·8방향·대기·걷기·시전·사망을 차례로 재생한다.</item>
+/// <item><c>cast-lightning</c>: 실제 월드 렌더에서 번개 시전을 반복하고 8방향을 차례로 확인한다. 입자는 고정 틱마다 준비한다.</item>
+/// <item><c>loading</c>: 실제 로딩 화면의 빈 막대·채움·완료 모습을 8초마다 반복한다. 진행률만 검수용 값이다.</item>
+/// <item><c>lantern-buff</c>: 실제 월드에서 이동·회전하는 주인공의 어깨 불길과 HUD를 함께 그린다. 일반 버프·저주·잔불을 반복한다.</item>
+/// <item><c>minimap</c>: 미니맵 기호를 실제 크기·확대 크기로 벽 선 위에 그려 확인한다.</item>
+/// <item><c>hero-staff</c>: 실제 장비 선택 경로로 지팡이 외형 3종의 8방향 이동·대기·시전 전환을 확인한다.</item>
 /// </list>
 /// </summary>
 public sealed class PreviewScene : IScene, IDisposable
 {
-    public static readonly string[] Targets = ["sprites", "enemies", "effects", "tiles", "blend", "fog"];
+    public static readonly string[] Targets = ["sprites", "enemies", "effects", "tiles", "blend", "fog", "loot", "monsters", "bosses", "hero", "cast-lightning", "loading", "lantern-buff", "minimap", "hero-staff"];
     public const int PageTicks = 240;
     public const int SceneTicks = 60;
 
@@ -42,6 +52,9 @@ public sealed class PreviewScene : IScene, IDisposable
     private GateDoorArt? _tileDoors;
     private int _scene = -1;
     private readonly BeginTickSystem _begin = new();
+    private Hud? _lanternHud;
+    private Vector2 _lanternCenter;
+    private Vector2 _staffCenter;
 
     /// <param name="target"><see cref="AppOptions.Preview"/> 값.</param>
     public PreviewScene(AppServices app, string target)
@@ -63,12 +76,16 @@ public sealed class PreviewScene : IScene, IDisposable
 
     public void Enter(SceneStack stack)
     {
-        Art.PreloadAll();
-        if (_target is "tiles" or "fog") _world = CreateWorld();
-        if (_target == "fog" && _world is not null)
+        if (_target is not ("cast-lightning" or "loading" or "lantern-buff" or "minimap" or "hero-staff")) Art.PreloadAll();
+        if (_target is "tiles" or "fog" or "loot" or "cast-lightning" or "lantern-buff" or "hero-staff") _world = CreateWorld();
+        if (_target == "hero-staff" && _world is not null) SetupHeroStaff(_world);
+        if (_target is "fog" or "loot" or "cast-lightning" or "lantern-buff" or "hero-staff" && _world is not null)
         {
             _renderer = new WorldRenderer(_app);
             _renderer.Attach(_world);
+            if (_target == "loot") SetupLoot(_world);
+            if (_target == "cast-lightning") SetupCastLightning(_world);
+            if (_target == "lantern-buff") SetupLanternBuff(_world);
         }
     }
 
@@ -77,6 +94,42 @@ public sealed class PreviewScene : IScene, IDisposable
     public void FixedTick(in AppTick t, InputFrame input)
     {
         _now = t.Value;
+        if (_target == "hero-staff" && _world is { } staff)
+        {
+            TickHeroStaff(staff);
+            return;
+        }
+        if (_target == "lantern-buff" && _world is { } lantern)
+        {
+            TickLanternBuff(lantern);
+            return;
+        }
+        if (_target == "cast-lightning" && _world is { } cast)
+        {
+            cast.Tick = (int)_now;
+            var set = cast.HeroClass?.Sprites.Def;
+            if (set?.Clips.CastLightning is { } clip)
+            {
+                var length = clip.Sprite.Def.Frames * (clip.FrameTime ?? set.FrameTime);
+                var phase = (_now * World.Dt) % (length + 0.35f);
+                cast.Hero.Anim.Play(ClipKind.CastLightning, loop: false);
+                cast.Hero.Anim.Time = MathF.Min(phase, length);
+                cast.Hero.Anim.Done = phase >= length;
+                var angle = (int)(_now / 120 % 8) * MathF.PI / 4f;
+                cast.Hero.Facing = new Vector2(MathF.Sin(angle), MathF.Cos(angle) * 0.5f);
+            }
+            _begin.Tick(cast);
+            _renderer?.Fx.Particles.Trails(cast, cast.Tick);
+            return;
+        }
+        if (_target == "loot" && _world is { } loot)
+        {
+            loot.Tick = (int)_now;
+            foreach (var p in loot.Pickups.Items)
+                p.Age = p.Id.Slot < 5 ? (_now % 180) * World.Dt : 1f + _now * World.Dt;
+            _begin.Tick(loot);
+            return;
+        }
         if (_target != "fog" || _world is not { } w) return;
         var scene = (int)(_now / SceneTicks % 6);
         if (scene != _scene)
@@ -92,17 +145,57 @@ public sealed class PreviewScene : IScene, IDisposable
     public void Draw(RenderContext rc, float alpha)
     {
         // 그림 행·견본 쪽은 화면 전체를 덮지 않는다 — 프레임마다 지우지 않으면 앞 프레임이 남아 가산 빛이 쌓이고(희게 포화) 흔들리는 글자가 번졌다(단계 2 wp5)
-        if (_target is "sprites" or "enemies" or "effects" or "blend") rc.Device.Clear(Color.Black);
+        if (_target is "sprites" or "enemies" or "effects" or "blend" or "monsters" or "bosses" or "hero") rc.Device.Clear(Color.Black);
         switch (_target)
         {
+            case "hero-staff":
+                if (_world is not null && _renderer is not null)
+                {
+                    _renderer.Draw(_world, rc, 1f);
+                    DrawTitle(rc, $"지팡이 외형 {HeroLook.Key(_world.Hero.Equipment, _world.Defs)} — 대기·걷기·시전 / 8방향·갑옷 3종");
+                }
+                break;
+            case "minimap":
+                rc.Device.Clear(new Color(20, 16, 14));
+                _ui.Begin(rc);
+                MinimapIconArt.Preview(_ui, rc);
+                _ui.End();
+                break;
+            case "lantern-buff":
+                if (_world is not null && _renderer is not null)
+                {
+                    _renderer.Draw(_world, rc, 1f);
+                    _ui.Begin(rc);
+                    _lanternHud?.Draw(_ui, rc, null, tips: false);
+                    Ui.Centered(_ui, "어깨 불길 — 일반 버프·저주·잔불 / 이동·방향 전환", Theme.Width / 2, 12f, Theme.SmallText, Theme.TextDim);
+                    _ui.End();
+                }
+                break;
+            case "loading":
+                rc.Device.Clear(Color.Black);
+                _ui.Begin(rc);
+                LoadingArt.Draw(_ui, _app, Math.Clamp((_now / 60f % 8f - 1f) / 6f, 0f, 1f), _now / 60d);
+                _ui.End();
+                break;
             case "sprites": DrawSprites(rc); break;
             case "enemies": DrawEnemies(rc); break;
+            case "monsters": DrawEnemies(rc); break;
+            case "bosses": DrawEnemies(rc); break;
+            case "hero": DrawHero(rc); break;
             case "effects": DrawEffects(rc, blend: false); break;
             case "blend": DrawEffects(rc, blend: true); break;
             case "tiles": DrawTiles(rc); break;
+            case "loot":
+                if (_world is not null && _renderer is not null) _renderer.Draw(_world, rc, 1f);
+                DrawTitle(rc, "물약·금화 — 위: 낙하 반복 / 아래: 놓인 모습·금 반짝임 (체력·마나·회복·폭주·금)");
+                break;
             case "fog":
                 if (_world is not null && _renderer is not null) _renderer.Draw(_world, rc, 1f);
                 DrawTitle(rc, $"fog 장면 {_scene + 1}/6 — {FogSceneName(_scene)}{(_app.Options.Reveal ? " (reveal)" : "")}");
+                break;
+            case "cast-lightning":
+                if (_world is not null && _renderer is not null) _renderer.Draw(_world, rc, 1f);
+                DrawTitle(rc, "번개 시전 — 엔진 번개 경로·입자·광원 + 재질 리본 / 2초마다 방향 전환");
                 break;
         }
     }
@@ -141,20 +234,59 @@ public sealed class PreviewScene : IScene, IDisposable
 
     private void DrawEnemies(RenderContext rc)
     {
-        var enemies = _app.Defs.Enemies.All;
-        DrawRows(rc, "enemies", enemies.Count, (batch, row, y) =>
+        var monsters = _target == "monsters";
+        var bosses = _target == "bosses";
+        var animated = monsters || bosses;
+        IReadOnlyList<EnemyDef> enemies = bosses
+            ? _app.Defs.Enemies.All.Where(e => e.Id is "skeleton_king" or "rotfeast" or "blackash").ToArray()
+            : monsters
+                ? _app.Defs.Enemies.All.Where(e => e.Id is "skeleton" or "burning_dead" or "zombie" or "ghoul" or "skeleton_archer" or "skeleton_captain").ToArray()
+                : _app.Defs.Enemies.All;
+        var action = animated ? (int)(_now / PageTicks % 5) : 0;
+        string[] actions = ["걷기", "공격", "죽기", "대기", "특수"];
+        DrawRows(rc, bosses ? "보스 — " + actions[action] : monsters ? "일반 몬스터 — " + actions[action] : "enemies", enemies.Count, (batch, row, y) =>
         {
             var e = enemies[row];
             var set = e.Sprites.Def;
-            var clip = set.Clips.Walk ?? set.Clips.Idle;
+            var clip = action switch { 1 => set.Clips.Attack, 2 => set.Clips.Die, 3 => set.Clips.Idle, 4 => set.Clips.Special, _ => set.Clips.Walk };
+            clip ??= set.Clips.Idle;
             if (clip is null) return e.Id;
             var sprite = clip.Sprite.Def;
-            var cells = DrawSpriteRow(batch, sprite, e.Variant, e.Tint, e.Scale * CellScale(sprite), y, sprite.Directions, clip.FrameTime ?? set.FrameTime);
+            var scale = e.Scale * (animated ? MathF.Min(1f, 66f / MathF.Max(1f, set.BodyHeight * e.Scale)) : CellScale(sprite));
+            var cells = DrawSpriteRow(batch, sprite, e.Variant, e.Tint, scale, y, sprite.Directions, clip.FrameTime ?? set.FrameTime);
             // 몸 높이 선: 발에서 body_height × 크기 위
-            var top = y + RowFoot - set.BodyHeight * e.Scale * CellScale(sprite);
+            var top = y + RowFoot - set.BodyHeight * scale;
             batch.Draw(Prim(rc).Pixel, new Rectangle((int)LabelWidth, (int)top, (int)(cells * CellWidth(sprite.Directions)), 1), new Rgb(80, 200, 255).ToXna(0.6f));
             return $"{e.Id}  {set.Id}{(e.Variant.Length > 0 ? "@" + e.Variant : "")} ×{e.Scale:0.##} h{set.BodyHeight:0}";
         });
+    }
+
+    private void DrawHero(RenderContext rc)
+    {
+        var hero = _app.Defs.HeroClasses.All.FirstOrDefault();
+        if (hero is null) { DrawTitle(rc, "주인공 정의가 없다"); return; }
+        string[] order = ["ln", "lu", "lt", "mn", "mu", "mt", "hn", "hu", "ht"];
+        var keys = order.Where(hero.Looks.ContainsKey).ToArray();
+        var perPage = (int)((540f - Top) / RowHeight);
+        var pages = Math.Max(1, (keys.Length + perPage - 1) / perPage);
+        var page = (int)(_now / PageTicks % pages);
+        var action = (int)(_now / (PageTicks * pages) % 4);
+        string[] names = ["대기", "걷기", "시전", "사망"];
+        DrawRows(rc, "주인공 — " + names[action], keys.Length, (batch, row, y) =>
+        {
+            var key = keys[row];
+            var set = hero.Looks[key].Def;
+            var clip = action switch { 1 => set.Clips.Walk, 2 => set.Clips.CastMagic, 3 => set.Clips.Die, _ => set.Clips.Idle };
+            if (clip is null) return key;
+            var sprite = clip.Sprite.Def;
+            var scale = MathF.Min(1f, 66f / MathF.Max(1f, set.BodyHeight));
+            var cells = DrawSpriteRow(batch, sprite, "", Rgb.White, scale, y, sprite.Directions, clip.FrameTime ?? set.FrameTime);
+            var top = y + RowFoot - set.BodyHeight * scale;
+            batch.Draw(Prim(rc).Pixel, new Rectangle((int)LabelWidth, (int)top, (int)(cells * CellWidth(sprite.Directions)), 1), new Rgb(80, 200, 255).ToXna(0.6f));
+            var armor = key[0] switch { 'm' => "가죽 갑옷", 'h' => "판금 갑옷", _ => "천 로브" };
+            var held = key[1] switch { 'u' => "방패", 't' => "지팡이", _ => "맨손" };
+            return $"{key} {armor}·{held}";
+        }, rowPage: page);
     }
 
     private const float LabelWidth = 150f, RowHeight = 84f, RowFoot = 72f, Top = 28f;
@@ -556,6 +688,124 @@ public sealed class PreviewScene : IScene, IDisposable
         foreach (var s in defs.Stages.All) if (s.NextAct is { } n) targets.Add(n.Id);
         foreach (var s in defs.Stages.All) if (!targets.Contains(s.Id)) return s;
         return defs.Stages.Count > 0 ? defs.Stages[0] : null;
+    }
+
+    /// <summary>시뮬레이션·줍기 없이 실제 월드 렌더로 낙하와 놓인 아이템을 함께 확인한다.</summary>
+    private static void SetupLoot(World w)
+    {
+        string[] items = ["healing_potion", "mana_potion", "rejuv_potion", "mana_surge", "gold"];
+        var center = w.Hero.Pos;
+        w.Enemies.Clear();
+        w.Pickups.Clear();
+        for (var row = 0; row < 2; row++)
+            for (var col = 0; col < items.Length; col++)
+            {
+                var p = w.Pickups.Add();
+                p.Def = w.Defs.Pickups.Get(items[col]);
+                p.Pos = p.PrevPos = center + new Vector2((col - 2) * 80f, 55f + row * 80f);
+                p.Age = row;
+                p.Value = 10;
+            }
+    }
+
+    /// <summary>사용자 저장·전투 없이 실제 월드 렌더로 번개 시전만 반복한다.</summary>
+    private void SetupCastLightning(World w)
+    {
+        w.Enemies.Clear();
+        w.Pickups.Clear();
+        if (w.Arena is { } grid)
+            w.Hero.Pos = w.Hero.PrevPos = grid.Iso.ToWorld(new TileCoord(grid.Size * 0.5f, grid.Size * 0.5f));
+        if (w.Defs.Weapons.TryGet("lightning", out var spell)) w.Hero.Weapons[0].Def = spell;
+        w.Hero.SpellCastSlot = 0;
+    }
+
+    /// <summary>실제 장비 선택 경로로 지팡이 3외형의 이동·방향 전환·시전을 확인한다. 사용자 저장은 읽거나 쓰지 않는다.</summary>
+    private void SetupHeroStaff(World w)
+    {
+        w.Enemies.Clear();
+        w.Pickups.Clear();
+        w.Lamps.Clear();
+        w.LampsPlaced = true;
+        // 미리보기 월드는 시뮬레이션 내비게이션을 만들지 않는다. 시작점 앞 낮은 벽에서 떨어진 바닥을 사용한다.
+        _staffCenter = w.Hero.Pos - new Vector2(0, 160f);
+        w.Hero.Pos = w.Hero.PrevPos = _staffCenter;
+        var item = w.Defs.ItemBases.All.FirstOrDefault(b => b.Kind == EquipKind.Staff);
+        if (item is null) throw new InvalidDataException("지팡이 검수에 필요한 기본 아이템이 없습니다");
+        w.Hero.Equipment[(int)EquipSlot.Staff] = new EquipItem(item.Id, null, null, 0);
+        TickHeroStaff(w);
+    }
+
+    private void TickHeroStaff(World w)
+    {
+        var time = _now / 60f;
+        const float step = 4.4f, walkStart = 0.8f, walkDuration = 1.6f, castStart = 2.4f, castDuration = 0.6f;
+        var direction = (int)(time / step) % 8;
+        var phase = time % step;
+        var facing = FacingMath.FromColumn(direction, 8);
+        var travel = Math.Clamp(phase - walkStart, 0, walkDuration);
+        // 맵 시작점 둘레 76px 안에서 왕복한다. 방향을 바꿔도 걸음 위상은 이어 간다.
+        var distance = travel <= walkDuration / 2 ? travel : walkDuration - travel;
+        var pos = _staffCenter + facing * (95f * distance);
+        w.Hero.PrevPos = w.Hero.Pos;
+        w.Hero.Pos = pos;
+        var walking = phase >= walkStart && phase < castStart;
+        var casting = phase >= castStart && phase < castStart + castDuration;
+        if (walking && travel > walkDuration / 2) facing = -facing;
+        w.Hero.Facing = facing;
+        w.Hero.Vel = walking ? facing * 95f : Vector2.Zero;
+        w.Hero.Anim.Play(walking ? ClipKind.Walk : casting ? ClipKind.CastMagic : ClipKind.Idle, loop: !casting);
+        w.Hero.Anim.Time = walking ? phase - walkStart : casting ? phase - castStart : time;
+        var armor = (int)(time / 10f) % 3;
+        var weight = armor switch { 1 => ArmorWeight.Medium, 2 => ArmorWeight.Heavy, _ => ArmorWeight.Light };
+        var item = w.Defs.ItemBases.All.FirstOrDefault(b => b.Kind == EquipKind.Body && b.Weight == weight);
+        if (item is null) throw new InvalidDataException($"지팡이 검수에 필요한 갑옷이 없습니다: {weight}");
+        w.Hero.Equipment[(int)EquipSlot.Body] = new EquipItem(item.Id, null, null, 0);
+        w.Tick = (int)_now;
+        _begin.Tick(w);
+    }
+
+    private void SetupLanternBuff(World w)
+    {
+        w.Enemies.Clear();
+        w.Pickups.Clear();
+        w.Lamps.Clear();
+        w.LampsPlaced = true;
+        if (w.Arena is { } grid)
+            w.Hero.Pos = w.Hero.PrevPos = grid.Iso.ToWorld(new TileCoord(grid.Size * 0.5f, grid.Size * 0.5f));
+        _lanternCenter = w.Hero.Pos;
+        w.Hero.Hp = w.Hero.MaxHp = 100f;
+        w.Hero.Stats[StatKey.MaxMana] = w.Hero.Mana = 100f;
+        w.Lamps.Add(new Lamp { Pos = _lanternCenter + new Vector2(600f, 0f), Kindles = 1 });
+        w.HeldLamp = 0;
+        _lanternHud = new Hud(_app);
+        _lanternHud.Attach(w);
+    }
+
+    private void TickLanternBuff(World w)
+    {
+        w.Tick = (int)_now;
+        _begin.Tick(w);
+        var time = _now / 60f;
+        var angle = time * 0.65f;
+        w.Hero.Pos = _lanternCenter + new Vector2(MathF.Sin(angle) * 36f, MathF.Cos(angle) * 18f);
+        w.Hero.Facing = Vector2.Normalize(new Vector2(MathF.Cos(angle), -MathF.Sin(angle) * 0.5f));
+        w.Hero.Anim.Play(ClipKind.Walk, loop: true);
+        w.Hero.Anim.Time = time;
+        if (Core.Sim.Heroes.Lantern.LampRules(w) is not { Buffs.Count: > 0 } rules) return;
+        var curse = (int)(time / 8f) % 2 != 0;
+        var index = 0;
+        for (var i = 0; i < rules.Buffs.Count; i++)
+            if (rules.Buffs[i].Curse == curse) { index = i; break; }
+        var phase = time % 8f;
+        var lamp = w.Lamps[0];
+        lamp.Buff = w.Hero.LampBuff = index;
+        lamp.Burn = phase < 5f ? rules.Burn * (1f - phase / 5f) : 0f;
+        w.Hero.LampBuffTime = phase < 5f ? rules.Linger : rules.Linger * Math.Clamp((8f - phase) / 3f, 0f, 1f);
+        if (_scene != index)
+        {
+            _scene = index;
+            _app.Log.Info($"PREVIEW lantern-buff id={rules.Buffs[index].Id} curse={curse}");
+        }
     }
 
     // ── 안개 장면(9절 --preview fog) ───────────────────────────────

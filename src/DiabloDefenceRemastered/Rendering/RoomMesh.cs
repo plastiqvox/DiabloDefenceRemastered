@@ -39,11 +39,12 @@ public sealed class RoomMesh : IDisposable
     private readonly List<Part> _parts;
     private readonly List<Texture2D> _owned;
 
-    private RoomMesh(List<Part> parts, List<Texture2D> owned, IReadOnlyList<XnaVector3> torches)
+    private RoomMesh(List<Part> parts, List<Texture2D> owned, IReadOnlyList<XnaVector3> torches, int textureOverrides)
     {
         _parts = parts;
         _owned = owned;
         Torches = torches;
+        TextureOverrides = textureOverrides;
     }
 
     public IReadOnlyList<Part> Parts => _parts;
@@ -56,6 +57,9 @@ public sealed class RoomMesh : IDisposable
     /// <summary>높이 지도가 덮는 하위 칸 수(한 변 — 메시가 닿는 가장 먼 칸까지).</summary>
     public int HeightCells { get; private init; }
 
+    /// <summary>직접 제작한 질감으로 바꿔 읽은 고유 경로 수. 원본 방 메시의 기하·UV는 그대로 쓴다.</summary>
+    public int TextureOverrides { get; }
+
     /// <summary>
     /// 벽 횃불 불꽃 자리(Tx, Ty, 높이 — 하위 칸, 2026-11-24 "불이 매쉬로 고정돼 이글거리지 않음"): 방 메시 옆 <c>torches.json</c>. 없으면 빈 목록.
     /// 불꽃은 메시가 아니라 <c>WorldRenderer</c> 가 불 그림(움직임)·일렁이는 빛으로 그린다.
@@ -64,6 +68,7 @@ public sealed class RoomMesh : IDisposable
 
     /// <summary>
     /// <paramref name="path"/> 의 방 메시. 질감 경로는 <paramref name="assetRoot"/> 기준. 읽지 못하면 예외.
+    /// <c>r3d/tex/</c> 질감은 같은 하위 경로의 <c>own/r3d/tex/</c> PNG가 있으면 우선 읽는다(없으면 원본). 방 메시를 다시 굽지 않아도 된다.
     /// <paramref name="shared"/> 를 주면 질감을 그 사전에서 같이 쓴다(방마다 같은 질감 — 밉맵을 방마다 다시 만들지 않음, 내리기는 사전 주인이).
     /// </summary>
     public static RoomMesh Load(GraphicsDevice device, string path, string assetRoot, Dictionary<string, Texture2D?>? shared = null)
@@ -74,10 +79,27 @@ public sealed class RoomMesh : IDisposable
         var parts = new List<Part>(count);
         var owned = new List<Texture2D>();
         var cache = shared ?? new Dictionary<string, Texture2D?>(StringComparer.Ordinal);
+        var overrides = new HashSet<string>(StringComparer.Ordinal);
         var raised = new List<XnaVector3>();   // 바닥 위 삼각형(높이 지도)
-        Texture2D? Tex(string rel)
+        Texture2D? Tex(string rel, string? materialOverride = null)
         {
+            // 앞 두 변은 작은 화면에서도 거친 석재가 읽히도록 전용 색상 질감을 쓴다. 파일이 없으면 메시의 원래 재질로 돌아간다.
+            if (materialOverride is not null && File.Exists(Path.Combine(assetRoot, materialOverride.Replace('/', Path.DirectorySeparatorChar))))
+            {
+                rel = materialOverride;
+                overrides.Add(rel);
+            }
             if (rel.Length == 0) return null;
+            // 생성한 PNG 재질은 OwnAssets/r3d/tex/에 둔다. 없으면 방 메시가 가리킨 원본 질감을 쓴다.
+            if (rel.StartsWith("r3d/tex/", StringComparison.Ordinal))
+            {
+                var own = "own/" + Path.ChangeExtension(rel, ".png").Replace('\\', '/');
+                if (File.Exists(Path.Combine(assetRoot, own.Replace('/', Path.DirectorySeparatorChar))))
+                {
+                    rel = own;
+                    overrides.Add(own);
+                }
+            }
             if (cache.TryGetValue(rel, out var t)) return t;
             var full = Path.Combine(assetRoot, rel.Replace('/', Path.DirectorySeparatorChar));
             t = File.Exists(full) ? LoadMipmapped(device, full) : null;
@@ -88,7 +110,7 @@ public sealed class RoomMesh : IDisposable
         for (var m = 0; m < count; m++)
         {
             var name = Str(r);
-            var diffuse = Tex(Str(r));
+            var diffuse = Tex(Str(r), name == "front" ? "own/r3d/tex/front_wall_stone/diff.png" : null);
             var normal = Tex(Str(r));
             var color = new XnaVector4(r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
             r.ReadSingle();   // 거칠기(시험판은 쓰지 않음)
@@ -111,7 +133,7 @@ public sealed class RoomMesh : IDisposable
         cells = Math.Min(cells, MaxHeightCells);
         var heights = raised.Count > 0 ? RoomHeightMap.Build(device, raised, cells) : null;
         if (heights is not null) owned.Add(heights);
-        return new RoomMesh(parts, owned, ReadTorches(Path.Combine(Path.GetDirectoryName(path) ?? "", "torches.json")))
+        return new RoomMesh(parts, owned, ReadTorches(Path.Combine(Path.GetDirectoryName(path) ?? "", "torches.json")), overrides.Count)
         {
             Heights = heights,
             HeightCells = cells,

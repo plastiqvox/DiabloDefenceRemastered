@@ -1,0 +1,164 @@
+{
+    "rotfeast/2":  {
+                       "roi":  [
+                                   235,
+                                   255,
+                                   80,
+                                   66
+                               ],
+                       "head_length":  58
+                   },
+    "skeleton_king/3":  {
+                            "roi":  [
+                                        420,
+                                        458,
+                                        144,
+                                        80
+                                    ],
+                            "head_length":  72
+                        },
+    "sln/0":  {
+                  "roi":  [
+                              263,
+                              328,
+                              70,
+                              44
+                          ],
+                  "head_length":  36
+              },
+    "zombie/3":  {
+                     "roi":  [
+                                 238,
+                                 318,
+                                 70,
+                                 50
+                             ],
+                     "head_length":  42
+                 },
+    "zombie/1":  {
+                     "roi":  [
+                                 241,
+                                 351,
+                                 68,
+                                 46
+                             ],
+                     "head_length":  38
+                 },
+    "zombie/2":  {
+                     "roi":  [
+                                 253,
+                                 335,
+                                 68,
+                                 48
+                             ],
+                     "head_length":  40
+                 },
+    "rotfeast/3":  {
+                       "roi":  [
+                                   239,
+                                   254,
+                                   80,
+                                   54
+                               ],
+                       "head_length":  46
+                   },
+    "rotfeast/1":  {
+                       "roi":  [
+                                   264,
+                                   255,
+                                   80,
+                                   60
+                               ],
+                       "head_length":  52
+                   },
+    "skeleton_king/2":  {
+                            "roi":  [
+                                        433,
+                                        448,
+                                        144,
+                                        110
+                                    ],
+                            "head_length":  102
+                        },
+    "skeleton_king/0":  {
+                            "roi":  [
+                                        446,
+                                        429,
+                                        144,
+                                        102
+                                    ],
+                            "head_length":  94
+                        },
+    "zombie/4":  {
+                     "roi":  [
+                                 288,
+                                 311,
+                                 76,
+                                 44
+                             ],
+                     "head_length":  36
+                 },
+    "skeleton_king/1":  {
+                            "roi":  [
+                                        453,
+                                        439,
+                                        144,
+                                        110
+                                    ],
+                            "head_length":  102
+                        },
+    "rotfeast/0":  {
+                       "roi":  [
+                                   284,
+                                   255,
+                                   80,
+                                   66
+                               ],
+                       "head_length":  58
+                   },
+    "captain/1":  {
+                      "roi":  [
+                                  266,
+                                  307,
+                                  80,
+                                  49
+                              ],
+                      "head_length":  41
+                  },
+    "skeleton_king/4":  {
+                            "roi":  [
+                                        434,
+                                        437,
+                                        144,
+                                        76
+                                    ],
+                            "head_length":  68
+                        },
+    "blackash/0":  {
+                       "roi":  [
+                                   284,
+                                   242,
+                                   84,
+                                   54
+                               ],
+                       "head_length":  46
+                   },
+    "zombie/0":  {
+                     "roi":  [
+                                 276,
+                                 355,
+                                 68,
+                                 52
+                             ],
+                     "head_length":  44
+                 },
+    "axe/3":  {
+                  "roi":  [
+                              317,
+                              322,
+                              68,
+                              47
+                          ],
+                  "head_length":  39
+              }
+}

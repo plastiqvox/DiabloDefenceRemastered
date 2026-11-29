@@ -1,0 +1,20 @@
+# 성당 3D 배경 텍스처 — 2026-11-27
+
+내장 imagegen으로 새로 생성한 색상 텍스처와 OpenGL tangent-space 노멀맵이다. 각 그림은 1254×1254이며, 생성 PNG를 변경 없이 사용한다. 게임의 FHD·QHD·4K 화면 해상도와 재질 이미지의 해상도는 별개다.
+
+| 폴더 | 사용처 |
+|---|---|
+| `tex/monastery_stone_floor/` | 바닥 석판 |
+| `tex/rock_surface/` | 벽돌 개별 표면·기둥·석관·돌 부스러기 |
+| `tex/front_wall_stone/` | 4시·7시 앞벽 전용 거친 석재 색상 |
+| `tex/stone_block_wall/` | 앞턱의 쌓은 석재 |
+| `tex/dark_wooden_planks/` | 나무 문·횃불 자루 |
+| `tex/rusty_metal_04/` | 창살·문 쇠 띠·횃불 받침 |
+
+각 폴더의 `diff.png`는 색상, `nor.png`는 법선이다. `texture-manifest.json`에 실제 프롬프트·참조 관계·SHA-256·해상도를 보존했다. 별도 API나 CLI는 사용하지 않았다. 검수용 축소 이미지와 2×2 반복 확인 시트는 게임에 사용하지 않는다.
+
+`RoomMesh.Load`가 방 메시의 `r3d/tex/<폴더>/<파일>.jpg` 대신 같은 경로의 `own/r3d/tex/<폴더>/<파일>.png`를 우선 읽는다. 빌드가 이 폴더를 `Assets/own/r3d/`에 복사한다. 새 파일이 없으면 해당 원본 질감을 사용한다. 원본 `Assets/r3d/tex/`와 17개 `room.r3d`는 유지했다. 기하·UV·충돌·횃불·벽 가림 방식은 바꾸지 않았다.
+
+현재 셰이더는 색상과 법선만 읽는다. 거칠기·금속성 맵을 새로 연결하지 않았다. 게임을 재시작해야 캐시된 질감이 바뀐다. 실제 실행 로그 `ROOM3D ... texture_overrides=10`으로 다섯 쌍의 적용을 확인할 수 있다.
+
+2026-11-29: 앞 두 벽(`front`)에는 작은 돌에서도 균열·박리·거친 입자가 읽히는 `tex/front_wall_stone/diff.png`를 우선한다. 원본 1254×1254 PNG를 그대로 사용하며 프롬프트는 같은 폴더의 `diff.prompt.txt`, 생성 출처·SHA-256은 `manifest.json`에 둔다. 이 재질은 색상 텍스처만 추가했다. 앞벽의 기존 법선 빛 제외(`NormalAlpha=0`)와 그림자·가림 방식은 유지한다. 기존 다섯 쌍과 함께 읽히면 로그는 `texture_overrides=11`이다. 파일이 빠지면 메시의 기존 `rock_surface` 질감으로 돌아간다. 9개 스테이지의 원판·거울판 17개 메시가 같은 재질 이름을 쓰므로 메시 재출력 없이 공통 적용된다.

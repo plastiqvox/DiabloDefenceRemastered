@@ -57,13 +57,7 @@ public sealed class LoadingScene(GameFlow flow, PreloadJob job, IScene? next = n
     {
         if (flow.Canvas is not { } c) return;
         c.Begin(rc);
-        c.Fill(new RectF(0, 0, Theme.Width, Theme.Height), Theme.Black, 1f);
-        var y = Theme.Height / 2;
-        Ui.Centered(c, "불러오는 중", Theme.Width / 2, y - 40, Theme.MenuText, Theme.Gold);
-        var bar = new RectF(Theme.Width / 2 - 160, y, Theme.Width / 2 + 160, y + 10);
-        c.Fill(new RectF(bar.X0 - 1, bar.Y0 - 1, bar.X1 + 1, bar.Y1 + 1), Theme.PanelEdge, 1f);
-        Ui.Bar(c, bar, job.Progress, Theme.Gold, Theme.Panel);
-        Ui.Centered(c, $"{(int)(job.Progress * 100)}%", Theme.Width / 2, y + 18, Theme.SmallText, Theme.TextDim);
+        LoadingArt.Draw(c, flow.App, job.Progress, flow.Now.Value / 60d);
         c.End();
     }
 }

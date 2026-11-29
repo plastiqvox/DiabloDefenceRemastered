@@ -63,15 +63,15 @@ public static class MinimapStyle
     };
 }
 
-/// <summary>미니맵 점 하나(월드 px, 색, 지름 px).</summary>
-public readonly record struct MinimapDot(Vector2 World, Rgb Color, float Size, bool Outline = false);
+/// <summary>미니맵 표식 하나(월드 px, 색, 아이콘 칸 크기). 일반 잔여 적만 작은 점이다.</summary>
+public readonly record struct MinimapDot(Vector2 World, Rgb Color, float Size, MinimapSymbol Symbol = MinimapSymbol.Dot);
 
 /// <summary>
 /// 미니맵 (설계서 8.2, 기획 12.1). 월드 ÷ 16 축척, 오른쪽 위 HUD 아래. <see cref="IWorldBound"/> — 방마다 그 방 맵으로 다시 만든다(7.11).
-/// <para>점 규칙(<see cref="CollectDots"/>, 순수 함수): 주인공 흰색, 중간 보스·보스 큰 빨강·정예 상자·보상 물체 금색은 늘,
+/// <para>표시 규칙(<see cref="CollectDots"/>, 순수 함수): 주인공 흰 화살표, 중간 보스·보스 붉은 해골·상자·보상 물체는 늘,
 /// 정예·우두머리 파랑은 <c>FogMath.EnemyAlpha &gt; 0</c> 일 때만(<c>--reveal</c> 이면 늘), 일반 적은 그리지 않음,
-/// 방 보급(<c>Pickup.SupplyRoom</c>)은 흰 점으로 늘(v0.6.3), 정리 단계에서는 남은 적 모두 붉은 작은 점(v0.8 — 정리 시작부터),
-/// 문 단계에서는 열린 출구 문 가운데에 보상 색 점(v0.7).</para>
+/// 방 보급(<c>Pickup.SupplyRoom</c>)은 흰 물품 아이콘으로 늘, 정리 단계에서는 남은 적 모두 붉은 작은 점,
+/// 문 단계에서는 열린 출구 문 가운데에 보상 색 문·계단 아이콘. 물체는 색뿐 아니라 실루엣으로 구분한다.</para>
 /// <para>지형(단계 2 — 10.2 "미니맵 기억"): 처음 그릴 때 그 방 배치 격자로 지형 그림을 만들어(<see cref="MinimapTerrain"/>·<see cref="MinimapStyle"/> — 2026-11-18 부터.
 /// 그 전에는 가져오기가 구운 <c>minimap.png</c> 를 읽었다) 픽셀을 CPU 배열로 한 벌 두고,
 /// <c>World.Visibility.ExploredVersion</c> 이 바뀐 프레임에만 가 본 칸의 픽셀만 남긴 배열을 <c>SetData</c> 한다(<see cref="MinimapMask"/>, 8.2).
@@ -141,7 +141,7 @@ public sealed class Minimap(AppServices app) : IWorldBound
     public static Vector2 SizeOf(World world) => world.MapSize * Scale;
 
     /// <summary>
-    /// 이번 프레임 점(그리는 순서: 문·보급·상자 → 적 → 주인공 — 주인공이 맨 위). <paramref name="reveal"/> = <c>--reveal</c>.
+    /// 이번 프레임 표식(그리는 순서: 문·보급·상자 → 적 → 주인공 — 주인공이 맨 위). <paramref name="reveal"/> = <c>--reveal</c>.
     /// </summary>
     public static void CollectDots(World world, bool reveal, List<MinimapDot> into)
     {
@@ -155,37 +155,65 @@ public sealed class Minimap(AppServices app) : IWorldBound
                 {
                     var sum = Vector2.Zero;
                     foreach (var cell in zone.Cells) sum += arena.Iso.CellCenter(cell.X, cell.Y);
-                    into.Add(new MinimapDot(sum / zone.Cells.Count, exit.Stairs ? Theme.White : RewardColor(exit.Reward), 4f));
+                    into.Add(new MinimapDot(sum / zone.Cells.Count, exit.Stairs ? Theme.White : RewardColor(exit.Reward), 13f, exit.Stairs ? MinimapSymbol.Stairs : MinimapSymbol.Door));
                 }
 
         foreach (var p in world.Pickups.Items)
         {
             if (p.Removed) continue;
-            if (p.SupplyRoom is not null) into.Add(new MinimapDot(p.Pos, Theme.White, 3f));
-            else if (p.Reward is not null || p.GatesExit || p.Def.Kind == PickupKind.Chest) into.Add(new MinimapDot(p.Pos, Theme.Gold, 3f));
+            if (p.SupplyRoom is not null) into.Add(new MinimapDot(p.Pos, Theme.White, 12f, PickupSymbol(world, p)));
+            else if (p.Reward is not null || p.GatesExit || p.Def.Kind == PickupKind.Chest)
+                into.Add(new MinimapDot(p.Pos, p.Reward is { } reward ? RewardColor(reward) : Theme.Gold, 12f, PickupSymbol(world, p)));
         }
 
-        // 상인(2026-11-21 사용자 "지도에 상인 위치 표시"): 상인 방 보상·문 단계에 서는 자리(WorldRenderer.MerchantSpot 와 같은 조건) — 획득물 금색 점과 갈리게 크게 + 검은 테
+        // 상인 방 보상·문 단계에 서는 자리(WorldRenderer.MerchantSpot 와 같은 조건) — 금색 돈주머니.
         if (room is { Shop: { } shop, Phase: RoomPhase.Reward or RoomPhase.Doors })
-            into.Add(new MinimapDot(shop.Place?.Stall ?? room.RewardSpot, MerchantColor, 6f, Outline: true));   // 2026-11-28 행상 진열대
+            into.Add(new MinimapDot(shop.Place?.Stall ?? room.RewardSpot, MerchantColor, 14f, MinimapSymbol.Merchant));
 
         // 방 등불(2026-11-21): 늘 보임 — 켜짐 = 버프 색, 켤 수 있음 흐린 주황(버프를 알면 그 색 — 2026-11-24 미리 보기), 꺼진 뒤 기다림 회색(찾아가게)
         foreach (var lamp in world.Lamps)
-            into.Add(new MinimapDot(lamp.Pos, lamp.Lit ? Core.Sim.Heroes.Lantern.BuffDef(world, lamp.Buff)?.Color ?? LampLitColor : lamp.Ready ? (lamp.Known ? Core.Sim.Heroes.Lantern.BuffDef(world, lamp.Buff)?.Color : null) ?? LampReadyColor : Theme.Grey, lamp.Lit ? 4f : 3f));
+            into.Add(new MinimapDot(lamp.Pos, lamp.Lit ? Core.Sim.Heroes.Lantern.BuffDef(world, lamp.Buff)?.Color ?? LampLitColor : lamp.Ready ? (lamp.Known ? Core.Sim.Heroes.Lantern.BuffDef(world, lamp.Buff)?.Color : null) ?? LampReadyColor : Theme.Grey, 13f, MinimapSymbol.Lantern));
 
         var cleanup = room is { Phase: RoomPhase.Cleanup };
         foreach (var e in world.Enemies.Items)
         {
             if (e.Removed || e.Dead) continue;
             var boss = IsBoss(world, e);
-            if (boss) into.Add(new MinimapDot(e.Pos, Theme.Red, 4f));
+            if (boss) into.Add(new MinimapDot(e.Pos, new Rgb(250, 95, 80), 14f, MinimapSymbol.Boss));
             else if (e.Rank != EnemyRank.Normal && (reveal || !world.Visibility.Enabled || FogMath.EnemyAlpha(world, e, world.Tick) > 0f))
-                into.Add(new MinimapDot(e.Pos, Theme.Blue, 3f));
+                into.Add(new MinimapDot(e.Pos, new Rgb(110, 170, 255), 10f, MinimapSymbol.Elite));
             else if (cleanup) into.Add(new MinimapDot(e.Pos, Theme.Red, 2f));
         }
 
-        into.Add(new MinimapDot(world.Hero.Pos, Theme.White, 3f));
+        into.Add(new MinimapDot(world.Hero.Pos, Theme.White, 10f, MinimapSymbol.Player));
     }
+
+    private static MinimapSymbol PickupSymbol(World world, Pickup pickup)
+    {
+        // 떨어진 강화 책도 Reward를 가지므로 닫힌 상자와 구분한다.
+        if (pickup.Def.Kind == PickupKind.Chest && pickup.RewardStage != RewardPickupStage.Dropped) return MinimapSymbol.Chest;
+        var reward = pickup.Reward ?? world.Defs.Rewards.All.FirstOrDefault(r => r.Object?.Id == pickup.Def.Id);
+        if (reward?.Kind == RewardKind.WeaponBundle && pickup.RewardStage == RewardPickupStage.Closed) return MinimapSymbol.Chest;
+        if (reward is not null) return RewardSymbol(reward);
+        return pickup.Def.Kind switch
+        {
+            PickupKind.PotionStack or PickupKind.ManaPotionStack or PickupKind.RejuvPotionStack or PickupKind.Surge => MinimapSymbol.Potion,
+            PickupKind.Gold => MinimapSymbol.Merchant,
+            PickupKind.Xp => MinimapSymbol.Shards,
+            _ => MinimapSymbol.Book,
+        };
+    }
+
+    private static MinimapSymbol RewardSymbol(RewardDef reward) => reward.Kind switch
+    {
+        RewardKind.WeaponBundle => MinimapSymbol.Book,
+        RewardKind.WeaponCards => reward.Cards is { PassivesOnly: true } ? MinimapSymbol.Potion : MinimapSymbol.Book,
+        RewardKind.HealNextRoom => MinimapSymbol.Potion,
+        RewardKind.Merchant => MinimapSymbol.Merchant,
+        RewardKind.Shrine => MinimapSymbol.Shrine,
+        RewardKind.MetaShards => MinimapSymbol.Shards,
+        _ => MinimapSymbol.Book,
+    };
 
     /// <summary>보스 막대가 있는 적(중간 보스·보스).</summary>
     public static bool IsBoss(World world, Enemy e)
@@ -198,12 +226,12 @@ public sealed class Minimap(AppServices app) : IWorldBound
 
     /// <summary>엘릭서(패시브 카드 — 2026-11-18) 색 = 초록 병 색조.</summary>
     public static readonly Rgb ElixirColor = new(120, 230, 140);
-    /// <summary>상인 점 색(2026-11-21 — 금화 금색).</summary>
+    /// <summary>상인 아이콘 색 — 금화 금색.</summary>
     public static readonly Rgb MerchantColor = new(255, 205, 70);
-    /// <summary>방 등불 점 색(2026-11-21): 켜짐·켤 수 있음.</summary>
+    /// <summary>방 등불 아이콘 색: 켜짐·켤 수 있음.</summary>
     public static readonly Rgb LampLitColor = new(255, 170, 60), LampReadyColor = new(170, 110, 50);
 
-    /// <summary>보상 종류 색(문 점·방 줄).</summary>
+    /// <summary>보상 종류 색(문 아이콘·방 줄).</summary>
     public static Rgb RewardColor(RewardDef? reward) => reward?.Kind switch
     {
         RewardKind.WeaponCards => reward.Cards is { PassivesOnly: true } ? ElixirColor : Theme.WeaponBand,   // 2026-11-18 엘릭서 = 초록 병
@@ -238,9 +266,7 @@ public sealed class Minimap(AppServices app) : IWorldBound
         foreach (var d in _dots)
         {
             var p = origin + d.World * Scale;
-            var h = d.Size / 2;
-            if (d.Outline) c.Fill(new RectF(p.X - h - 1, p.Y - h - 1, p.X + h + 1, p.Y + h + 1), Rgb.Black, Alpha);
-            c.Fill(new RectF(p.X - h, p.Y - h, p.X + h, p.Y + h), d.Color, Alpha);
+            MinimapIconArt.Draw(c, rc, d.Symbol, p, d.Size, d.Color);
         }
     }
 }
