@@ -28,13 +28,13 @@ public interface IFirePattern
     bool HoldsCooldownWhileActive => false;
 }
 
-/// <summary>발사 패턴 여섯 종(homing·straight_explode·orbit·ricochet·fan·ground_pool). 등록 이름 = <see cref="IFirePattern.Id"/>.</summary>
+/// <summary>발사 패턴(homing·straight_explode·orbit·ricochet·fan·ground_pool·turret·meteor·spiral·curse·corpse_explosion·summon·stream). 등록 이름 = <see cref="IFirePattern.Id"/>.</summary>
 public static class FirePatterns
 {
     public static readonly IReadOnlyList<IFirePattern> All =
     [
         new HomingPattern(), new StraightExplodePattern(), new OrbitPattern(), new RicochetPattern(), new FanPattern(), new GroundPoolPattern(), new TurretPattern(),
-        new MeteorPattern(), new SpiralPattern(), new CursePattern(), new CorpseExplosionPattern(), new SummonPattern(),
+        new MeteorPattern(), new SpiralPattern(), new CursePattern(), new CorpseExplosionPattern(), new SummonPattern(), new StreamPattern(),
     ];
 
     public static IFirePattern Get(string id)
@@ -523,6 +523,66 @@ internal sealed class FanPattern : IFirePattern
             if (stats.Range > 0f) p.RangeLeft = stats.Range;
         }
         return n > 0;
+    }
+}
+
+/// <summary>
+/// 화염 줄기(2026-11-29 사용자 "디아2 방식의 인페르노로"): 디아2 인페르노처럼 불길을 줄줄이 뿜는다 — 쏠 때 한 발, 그 뒤 <c>base.burst_interval</c> 마다 한 발씩 모두 <c>count</c> 발.
+/// 발마다 그 순간 주인공 자리에서 다시 조준하고(대상이 없으면 바라보는 쪽 — 걸으며 뿜으면 줄기가 따라 움직임), <c>spread</c>(도) 안에서 결정적으로 흔들려 줄기가 일렁인다.
+/// 직선·관통, 사거리 <c>base.range</c>.
+/// </summary>
+internal sealed class StreamPattern : IFirePattern
+{
+    public string Id => "stream";
+    public IReadOnlyList<string> LevelKeys { get; } = ["damage", "count", "pierce", "cooldown", "spread"];
+    public IReadOnlyList<string> NullableKeys { get; } = [];
+    public string? CountKey => "count";
+    public IReadOnlyList<string> AreaKeys { get; } = [];
+    public IReadOnlyList<string> DurationKeys { get; } = [];
+
+    public bool Fire(World world, int slotIndex, ref WeaponSlot slot, in WeaponStats stats)
+    {
+        if (stats.Count <= 0) return false;
+        Shoot(world, slotIndex, slot.Def!, stats, 0);
+        slot.Pattern.Counter = 1;
+        slot.Pattern.BurstLeft = stats.Count - 1;
+        slot.Pattern.BurstTimer = stats.BurstInterval;
+        while (slot.Pattern.BurstLeft > 0 && stats.BurstInterval <= 0f) Next(world, slotIndex, ref slot, stats);
+        return true;
+    }
+
+    public void Tick(World world, int slotIndex, ref WeaponSlot slot, in WeaponStats stats)
+    {
+        if (slot.Pattern.BurstLeft <= 0) return;
+        slot.Pattern.BurstTimer -= World.Dt;
+        while (slot.Pattern.BurstLeft > 0 && slot.Pattern.BurstTimer <= 1e-5f)
+        {
+            Next(world, slotIndex, ref slot, stats);
+            slot.Pattern.BurstTimer += stats.BurstInterval;
+        }
+    }
+
+    private static void Next(World world, int slotIndex, ref WeaponSlot slot, in WeaponStats stats)
+    {
+        Shoot(world, slotIndex, slot.Def!, stats, slot.Pattern.Counter);
+        slot.Pattern.Counter++;
+        slot.Pattern.BurstLeft--;
+    }
+
+    /// <summary>발 번호 <paramref name="shot"/> 의 흔들림(−1..1) — 두 사인을 섞어 줄기가 한쪽으로 쏠리지 않고 일렁인다.</summary>
+    public static float Wobble(int shot) => 0.65f * MathF.Sin(shot * 1.9f) + 0.35f * MathF.Sin(shot * 4.7f + 1f);
+
+    private static void Shoot(World world, int slotIndex, WeaponDef def, in WeaponStats stats, int shot)
+    {
+        var origin = world.Hero.Pos;
+        var point = Targetings.FacingPoint(world, origin, 1f);
+        FirePatterns.TargetingOf(def)?.Aim(world, origin, shot, out point, out _);
+        var center = FirePatterns.Dir(origin, point, world.Hero.Facing);
+        var a = MathF.Atan2(center.Y, center.X) + stats.Spread * 0.5f * (MathF.PI / 180f) * Wobble(shot);
+        var p = HeroShots.Spawn(world, slotIndex, def, stats, origin, new Vector2(MathF.Cos(a), MathF.Sin(a)), stats.Speed);
+        p.Motion = MotionKind.Straight;
+        p.PierceLeft = stats.Pierce;
+        if (stats.Range > 0f) p.RangeLeft = stats.Range;
     }
 }
 

@@ -304,6 +304,30 @@ public class WeaponTests
         Assert.Equal(15f, angles[2], 2);
     }
 
+    /// <summary>2026-11-29 stream(디아2 인페르노): 쏠 때 한 발 + burst_interval 마다 한 발씩 count 발, 발마다 spread 안에서 흔들림, 직선·관통·사거리.</summary>
+    [Fact]
+    public void Stream_EmitsOneFlamePerInterval_WobblesWithinSpread()
+    {
+        var flame = CombatKit.MagicMissile() with { Id = "t_flame", Pattern = "stream", Targeting = Targetings.Part("facing", 300f), MaxLevel = 1,
+            Levels = new Dictionary<string, float?[]> { ["damage"] = [2], ["count"] = [6], ["pierce"] = [99], ["cooldown"] = [5], ["spread"] = [20] },
+            Base = new Dictionary<string, float> { ["speed"] = 200, ["range"] = 150, ["burst_interval"] = 0.05f } };
+        var t = CombatKit.World(CombatKit.Defs(extraWeapons: [flame]));
+        t.HoldSpells();
+        var w = t.World;
+        CombatKit.ClearWeapons(w);
+        CombatKit.SetWeapon(w, 0, "t_flame", 1);
+        t.Hero.Facing = new Vector2(1, 0);
+        t.Step(1);
+        var first = HeroShots(w).Count();
+        Assert.True(first >= 1);
+        t.Step((int)MathF.Ceiling(6 * 0.05f / World.Dt) + 2);
+        var shots = HeroShots(w).ToArray();
+        Assert.Equal(6, shots.Length);
+        Assert.All(shots, p => Assert.InRange(MathF.Abs(MathF.Atan2(p.Vel.Y, p.Vel.X) * 180f / MathF.PI), 0f, 10.01f));
+        Assert.True(shots.Select(p => MathF.Round(MathF.Atan2(p.Vel.Y, p.Vel.X), 3)).Distinct().Count() > 1);   // 흔들림
+        Assert.All(shots, p => Assert.Equal(99, p.PierceLeft));
+    }
+
     [Fact]
     public void GroundPool_HitsInRadius_PerEnemyInterval()
     {

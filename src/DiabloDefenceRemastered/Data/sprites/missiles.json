@@ -41,6 +41,8 @@
     { "id": "d2_groundfire",      "source": "atlas", "file": "d2/missiles/groundfire.png",      "frame": [66, 136],  "directions": 1,  "frames": 37, "origin": [33, 125] },
     // 파이어 월(2026-11-29 사용자 "파이어월 디아2로 바꾸자"): 원본 Firewall 의 groundFireBig — 1~12 솟음, 13~37 반복(missiles.txt SubStart 12·SubStop 36)
     { "id": "d2_groundfirebig",   "source": "atlas", "file": "d2/missiles/groundfirebig.png",   "frame": [66, 167],  "directions": 1,  "frames": 37, "origin": [33, 156] },
+    // 인페르노(2026-11-29 사용자 "디아2 방식의 인페르노로"): 원본 InfernoFlame1 의 Flamethrower — 날아가며 커졌다 어두워지며 흩어짐(1방향). 원본 원점(36,104)은 칸 밖이라 칸 아래쪽 — 탄 자리보다 조금 떠 손 높이
+    { "id": "d2_flamethrower",    "source": "atlas", "file": "d2/missiles/flamethrower.png",    "frame": [76, 77],   "directions": 1,  "frames": 15, "origin": [38, 72] },
     { "id": "d2_blessedhammer",   "source": "atlas", "file": "d2/missiles/blessedhammer.png",   "frame": [36, 38],   "directions": 16, "frames": 6,  "origin": [18, 19] },
     // 네크로맨서 뼈 주문(2026-11-18)
     { "id": "d2_teeth",             "source": "atlas", "file": "d2/missiles/teeth.png",             "frame": [112, 76],  "directions": 32, "frames": 30, "origin": [56, 38] },
