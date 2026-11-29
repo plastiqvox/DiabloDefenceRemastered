@@ -80,6 +80,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private Distortion? _distortion;
     /// <summary>냉기 김(2026-11-29 — 빙결 탄 꼬리·노바·냉기 장판).</summary>
     private FrostMist? _mist;
+    /// <summary>횃불 불씨·연기(2026-11-29).</summary>
+    private TorchFx? _torchFx;
     /// <summary>밝기 감마(<c>Brightness.fx</c>, 2026-11-29 그래픽 설정). 못 읽으면 null.</summary>
     private Effect? _brightness;
     private IReadOnlyList<BloodPool> _bloodPools = [];
@@ -205,6 +207,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _enemiesDrawn = _enemiesHidden = 0;
         _outlines.Clear();
         _rim?.Clear();
+        _torchFx?.BeginFrame();
         _shaderLight?.BeginFrame();
         _arena?.Prepare(f.View.Inflate(64));
 
@@ -341,6 +344,15 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _shafts.DrawShafts(batch, _worldRT!, lights, cam, world.ViewSize, _arena.Iso, heightMap, _room.HeightCells, groundRt, prim.Pixel, shaftTime, ShaderLight.FlatLightHeight);
             _shafts.DrawMotes(batch, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), lights, cam, world.ViewSize, groundRt, shaftTime, ShaderLight.FlatLightHeight);
         }
+        // 횃불 연기·불씨(2026-11-29 사용자 "횃불에서 불씨가 튀어 오르고 연기가 천장으로 흐름") — 빛 곱한 뒤: 연기는 색 그대로(불꽃 가까이 따뜻한 회색 → 위로 어둡게),
+        // 불씨는 더하기라 스스로 빛나고 블룸을 받음
+        if (_torchFx is not null)
+        {
+            var torchTime = (f.StageTick + _alphaInterp) * World.Dt;
+            _torchFx.Update(f.StageTick);
+            _torchFx.DrawSmoke(batch, toTarget, torchTime);
+            _torchFx.DrawEmbers(batch, toTarget, prim.Light, torchTime);
+        }
         // 냉기 김(2026-11-29 사용자 "빙결 마법 궤적 주변에 김이 나도록") — 빛 곱한 뒤 회청색 반투명: 어둠 속에서도 보이되 블룸 문턱 아래라 빛나지 않음.
         // 곱하기 앞에 그렸더니 빙결 탄 빛 반경 밖(꼬리 대부분)이 어두워 보이지 않았다
         if (_mist is not null)
@@ -429,6 +441,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _rim = RimLight.TryLoad(device, _app.Log);
             _distortion = Distortion.TryLoad(device, _app.Log);
             _mist = new FrostMist(device);
+            _torchFx = new TorchFx(device);
             _fireSpells = FireSpellArt.TryLoad(device, _app.Log);
             _meteors = MeteorArt.TryLoad(device, _app.Log);
             _fireWall = FireWallArt.TryLoad(device, _app.Log);
@@ -1790,6 +1803,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             if (!Art.Source(def, fh, 0, frame1, out var page, out var src, out var dest, foot, TorchScale * breathe)) continue;
             dest = new RectF(foot.X + (dest.X0 - foot.X) * TorchWidth, dest.Y0, foot.X + (dest.X1 - foot.X) * TorchWidth, dest.Y1);   // 불벽 그림은 가로로 넓다 — 폭만 좁혀 횃불대에 맞춤
             DrawUnit(batch, fh.Pages[page], src, dest, Rgb.White, 1f, h16 + 16f * (t.X + t.Y + 0.8165f * t.Z + TorchDepthBias));
+            _torchFx?.Source(new Vector2(foot.X, dest.Y0 + (dest.Y1 - dest.Y0) * 0.3f));   // 불씨·연기가 나올 불꽃 꼭대기
             var flicker = 0.8f + 0.12f * MathF.Sin(time * (7.5f + 3f * r3) + r0 * 6.28f) + 0.08f * MathF.Sin(time * (19f + 9f * r1) + r2 * 6.28f);
             // 그림자 흔들림(2026-11-29 사용자 "횃불이 일렁일 때 빛 위치를 1~2px 흔들어 그림자도 같이 떨리게" — LightShake): 횃불마다 박자가 달라 같이 움직이지 않는다
             var (shake, shakeLift) = LightShake.Offset(time, r0, r1, r2, r3);
@@ -2747,6 +2761,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _rim?.Dispose();
         _distortion?.Dispose();
         _mist?.Dispose();
+        _torchFx?.Dispose();
         _brightness?.Dispose();
     }
 

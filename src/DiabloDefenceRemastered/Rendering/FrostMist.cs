@@ -175,8 +175,8 @@ public sealed class FrostMist : IDisposable
         if (any) batch.End();
     }
 
-    /// <summary>구름 무늬 한 장(여러 겹 값 잡음 × 둥근 감쇠, 미리 곱한 알파).</summary>
-    private static Texture2D CloudTexture(GraphicsDevice device, int seed)
+    /// <summary>구름 무늬 한 장(여러 겹 값 잡음 × 둥근 감쇠, 미리 곱한 알파). 횃불 연기(<see cref="TorchFx"/>)도 같이 쓴다.</summary>
+    internal static Texture2D CloudTexture(GraphicsDevice device, int seed)
     {
         const int n = TextureSize;
         var rng = new Random(seed);
