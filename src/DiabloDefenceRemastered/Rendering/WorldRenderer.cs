@@ -64,6 +64,10 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private TiltShiftRenderer? _tilt;
     /// <summary>바닥 예고 불빛(2026-11-15) — 셰이더를 못 읽으면 null(빛 지도는 모양 텍스처, 테두리 선).</summary>
     private GroundGlowRenderer? _groundGlow;
+    /// <summary>빛줄기·떠다니는 먼지(<c>VolumeLight.fx</c>, 2026-11-29). 못 읽으면 null.</summary>
+    private LightShafts? _shafts;
+    /// <summary>밝기 감마(<c>Brightness.fx</c>, 2026-11-29 그래픽 설정). 못 읽으면 null.</summary>
+    private Effect? _brightness;
     private IReadOnlyList<BloodPool> _bloodPools = [];
     /// <summary>핏웅덩이 밟기 물결(표시 전용 — 월드마다 비움).</summary>
     private readonly BloodRipples _bloodRipples = new();
@@ -209,6 +213,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         // 주인공 앞을 가린 벽·기둥 걸러 내기(2026-11-24) — 설정 "가린 벽 반투명"일 때만(2026-11-27, 기본은 벽 불투명 + UnitOutlines 윤곽만)
         _roomRenderer?.SetCutaway(_room is not null && _app.Save.Settings.SeeThroughWalls ? heroDraw : null, cam, s);
         if (_shaderLight is not null) { _shaderLight.Room = _room; _shaderLight.RoomRenderer = _roomRenderer; if (_arena is not null) _shaderLight.RoomIso = _arena.Iso; }
+        if (_shaderLight is not null) { _shaderLight.SoftShadows = _app.Save.Settings.SoftShadows; _shaderLight.Ao = _app.Save.Settings.AmbientOcclusion; }   // 설정 "조명"(2026-11-29) — 바로 적용
         if (_room is not null && _arena is not null)
             _roomRenderer!.Draw(device, _room, RoomMeshRenderer.Pass.Color, toTarget * Matrix.CreateOrthographicOffCenter(0, _worldRT!.Width, _worldRT.Height, 0, 0, -1), _arena.Iso, cam.Y);
         // 셰이더 그림자면 원작 구운 그림자 픽셀을 버리고 그린다(그림자는 빛 지도에서 빛 반대쪽으로 다시 — ShaderLight.DrawShadows)
@@ -282,6 +287,15 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             batch.End();
         }
 
+        // 빛줄기·떠다니는 먼지(2026-11-29 — 3D 방만, 발광·블룸 앞이라 함께 번짐)
+        if (_shafts is not null && _room?.Heights is { } heightMap && _shaderLight?.GroundRT is { } groundRt && _arena is not null)
+        {
+            var lights = _light.PickedLights;
+            var shaftTime = (f.StageTick + _alphaInterp) * World.Dt;
+            _shafts.DrawShafts(batch, _worldRT!, lights, cam, world.ViewSize, _arena.Iso, heightMap, _room.HeightCells, groundRt, prim.Pixel, shaftTime, ShaderLight.FlatLightHeight);
+            _shafts.DrawMotes(batch, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), lights, cam, world.ViewSize, groundRt, shaftTime, ShaderLight.FlatLightHeight);
+        }
+
         // ── 6층 뒤: 벽 뒤 유닛 윤곽선(빛에 어두워지지 않게 곱한 뒤, 발광 앞) ─────
         // 3D 방이면 방 메시 깊이로 가림 판정(2026-11-27) — 셰이더가 없으면 벽 칸 상자 깊이
         if (_arena is not null)
@@ -297,10 +311,11 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         DrawLayer7(batch, f, prim, toTarget);
 
         // ── 7층 뒤 블룸(2026-11-14 사용자 요청 — 밝은 것만 번짐, 디버그 겹침·화면 효과는 번지지 않게 그 앞) ───
-        _bloom?.Apply(batch, _worldRT!);
+        var gfx = _app.Save.Settings;   // 그래픽 설정(2026-11-29) — 빛 번짐 끔·약하게·보통, 가장자리 흐림 켬/끔
+        if (gfx.Bloom > 0) _bloom?.Apply(batch, _worldRT!, gfx.Bloom == 1 ? 0.5f : 1f);
 
         // ── 블룸 뒤 틸트 시프트·비네트(2026-11-15 HD-2D 기법 — 주인공 몸 높이의 띠만 또렷, 디버그 겹침·화면 효과는 그 뒤라 흐리지 않음) ───
-        _tilt?.Apply(batch, _worldRT!, (heroDraw.Y - 30f - cam.Y) / world.ViewSize.Y, s);
+        if (gfx.TiltShift) _tilt?.Apply(batch, _worldRT!, (heroDraw.Y - 30f - cam.Y) / world.ViewSize.Y, s);
 
         // ── --debug-nav 겹침(월드 px) ─────────────────────────────
         if (_app.Options.DebugNav.Count > 0)
@@ -346,6 +361,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _blood = BloodPoolRenderer.TryLoad(device, _app.Log);
             _tilt = TiltShiftRenderer.TryLoad(device, _app.Log);
             _groundGlow = GroundGlowRenderer.TryLoad(device, _app.Log);
+            _shafts = LightShafts.TryLoad(device, _app.Log);
+            try { _brightness = new Effect(device, File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Shaders", "Brightness.mgfxo"))); }
+            catch (Exception e) { _app.Log.Info($"BRIGHTNESS shader=off reason=\"{e.GetType().Name}: {e.Message}\""); }   // 없으면 밝기 설정이 효과 없음
         }
         // 셰이더 빛이면 LightRT 를 WorldRT 크기로(전체 해상도), 아니면 480×270
         var lightSize = _shaderLight is not null ? new Int2(_worldRT.Width, _worldRT.Height) : new Int2(LightRenderer.Width, LightRenderer.Height);
@@ -2252,10 +2270,23 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             src = _upRT;
         }
         g.RestorePresent();
-        g.Batch.Begin(SpriteSortMode.Deferred, BlendState.Opaque, SamplerState.LinearClamp);
+        // 밝기(2026-11-29 그래픽 설정): 0 이 아니면 감마 셰이더로 — 월드만(UI 는 이 뒤에 그려 그대로)
+        var brightness = _app.Save.Settings.Brightness;
+        Effect? gamma = null;
+        if (brightness != 0 && _brightness is not null)
+        {
+            var vp = device.Viewport;
+            _brightness.Parameters["MatrixTransform"]?.SetValue(Matrix.CreateOrthographicOffCenter(0, vp.Width, vp.Height, 0, 0, -1));
+            _brightness.Parameters["Gamma"]?.SetValue(MathF.Pow(BrightnessGammaStep, brightness));
+            gamma = _brightness;
+        }
+        g.Batch.Begin(SpriteSortMode.Immediate, BlendState.Opaque, SamplerState.LinearClamp, null, null, gamma);
         g.Batch.Draw(src, box, Color.White);
         g.Batch.End();
     }
+
+    /// <summary>밝기 한 단계의 감마 배율(출력 = 색^감마 — +1 이면 0.88 로 어두운 쪽이 밝아짐, −1 이면 1/0.88).</summary>
+    public const float BrightnessGammaStep = 0.88f;
 
     // ── 9층 월드 UI ───────────────────────────────────────────
 
@@ -2555,6 +2586,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _blood?.Dispose();
         _tilt?.Dispose();
         _groundGlow?.Dispose();
+        _shafts?.Dispose();
+        _brightness?.Dispose();
     }
 
     /// <summary>7층 그리기 하나(텍스처·원본·자리·색·알파).</summary>

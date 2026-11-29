@@ -7,7 +7,12 @@
 //     그 자리 물체 높이가 빛줄기 높이(픽셀 높이 → 빛 높이로 곧게)보다 높은 만큼 가린다 — 벽·무너진 벽·기둥·석관이 제 모양·높이대로
 //  ⑤ 법선(2026-11-22 3D 배경 A — 법선 버퍼에 값이 있는 픽셀만): 픽셀 3D 자리 P = (월드 x, 바닥 y × 2, 높이 ÷ cos30), 빛 L = (빛 x, 빛 y × 2, 빛 높이 ÷ cos30)
 //     — 법선 축(화면 오른쪽·화면 아래 바닥·위)과 같은 틀. 밝기 배율 = (N·l) ÷ max(위·l, 0.2) 를 0..NormalMax 로 — 평평한 바닥이었을 때 대비라 바닥 전체 밝기는 그대로, 면 방향·요철만 산다.
+//  ⑥ 부드러운 그림자(2026-11-29 설정 "조명" — ShadowSoft > 0): 빛을 반지름 ShadowSoft 원반으로 보고 빛 쪽 끝을 옆으로(높이도 위아래로) 벌린 4줄기 × 16번의 평균.
+//     물체에 붙은 그림자는 또렷하고 멀어질수록 번진다. 줄기 자리는 월드 자리 잡음으로 층마다 흔들어 4단 계단 대신 고운 점묘
 // 출력 = 색 × 감쇠 × 그림자 × 법선 배율 — 더하기 혼합(One, One).
+//
+// Ao 기법(2026-11-29 설정 "조명" — 주변광 가림, 3D 방 높이 지도만): 빛 지도 전체에 곱하기 혼합으로 한 번. 바닥 픽셀은 둘레 8방향 × 3거리의 물체 높이로
+// 하늘이 가린 만큼(벽 밑·모서리·기둥·석관 밑동) 어둡게, 법선 있는 방 메시 픽셀은 바닥에 가까운 밑동만 어둡게(바닥과 만나는 모서리). 유닛·앞 벽(법선 없음)은 그대로
 #if OPENGL
     #define SV_POSITION POSITION
     #define VS_SHADERMODEL vs_3_0
@@ -33,6 +38,10 @@ float FloorSkip;         // 바닥 픽셀의 바닥 쪽 끝 건너뛰기(월드 
 float OccHeight;         // 0 = 칸 막힘 지도(값 = 막힘), 0 보다 크면 높이 지도 값 1 의 높이(월드 px)
 float OccFlatHeight;     // 높이 0 인 빛(주인공 빛 말고 바닥 점 빛)을 높이 견주기에서 볼 높이(월드 px)
 float OccSoft;           // 높이 그림자 가장자리 부드러움(월드 px)
+float ShadowSoft;        // 0 = 빛을 점 하나로(한 줄기 32번), 0 보다 크면 빛 원반 반지름(월드 px — 4줄기 평균, 부드러운 그림자)
+float AoStrength;        // 바닥 주변광 가림 세기(사방이 다 막히면 이만큼 어둡게)
+float AoWall;            // 방 메시 밑동 어둡게 세기
+float AoWallHeight;      // 밑동 어둡게가 닿는 높이(월드 px)
 
 // 0번 칸은 SpriteBatch 가 패스 적용 뒤 늘 그리는 텍스처(1px 흰색)로 덮는다 — 바닥·막힘 지도는 1·2번 칸에 고정하고, 0번 샘플러는 지워지지 않게 출력에 곱한다(값 1)
 texture SpriteTexture;
@@ -89,6 +98,54 @@ float2 CellUv(float2 world)
     return (t + 0.5) / Iso.w;
 }
 
+// 월드 자리에 붙은 잡음 0..1(interleaved gradient noise) — 카메라가 움직여도 무늬가 바닥에 붙어 있다
+float Ign(float2 p)
+{
+    return frac(52.9829189 * frac(dot(floor(p), float2(0.06711056, 0.00583715))));
+}
+
+float GroundY(float4 g)
+{
+    return (g.r * 255.0 * 256.0 + g.g * 255.0) / 16.0 - 512.0 + Camera.y;
+}
+
+// 높이 지도 한 줄기: 바닥 자리 → target(빛 자리, 높이 hl). 줄기 높이는 픽셀 높이 hp → hl 로 곧게. n = 표본 수
+float RayHeight(float2 ground, float2 target, float nearSkip, float hp, float hl, int n)
+{
+    float2 d = target - ground;
+    float dist = length(d);
+    float span = dist - nearSkip - ShadowSkip;
+    if (span <= 0.0)
+        return 0.0;
+    float occ = 0.0;
+    [loop] for (int i = 0; i < n; i++)
+    {
+        float s = nearSkip + span * (i + 0.5) / n;
+        float2 p = ground + d * (s / dist);
+        float oh = tex2Dlod(OccSampler, float4(CellUv(p), 0, 0)).r * OccHeight;
+        float ray = hp + (hl - hp) * (s / dist);
+        occ = max(occ, saturate((oh - ray) / OccSoft));
+    }
+    return occ;
+}
+
+// 칸 막힘 지도 한 줄기(2D 맵 — 막힌 칸은 늘 가림)
+float RayCells(float2 ground, float2 target, float nearSkip, int n)
+{
+    float2 d = target - ground;
+    float dist = length(d);
+    float span = dist - nearSkip - ShadowSkip;
+    if (span <= 0.0)
+        return 0.0;
+    float occ = 0.0;
+    [loop] for (int i = 0; i < n; i++)
+    {
+        float s = nearSkip + span * (i + 0.5) / n;
+        occ = max(occ, tex2Dlod(OccSampler, float4(CellUv(ground + d * (s / dist)), 0, 0)).r);
+    }
+    return occ;
+}
+
 float4 MainPS(VSOut input) : COLOR0
 {
     float2 world = RectMin + input.Tex * RectSize;
@@ -96,7 +153,7 @@ float4 MainPS(VSOut input) : COLOR0
     float4 g = tex2Dlod(GroundSampler, float4(screenUv, 0, 0));
     float2 ground = world;
     if (g.a > 0.5)
-        ground.y = (g.r * 255.0 * 256.0 + g.g * 255.0) / 16.0 - 512.0 + Camera.y;
+        ground.y = GroundY(g);
 
     float2 d = LightPos - ground;
     float dist = length(d);
@@ -112,30 +169,25 @@ float4 MainPS(VSOut input) : COLOR0
     // (2026-11-15 "벽그림자도 몬스터 그림자정도 어둡기로" — 바닥도 36px 를 건너뛰어 벽 바로 뒤 바닥이 밝게 남았다)
     float nearSkip = g.a > 0.5 ? ShadowSkip : FloorSkip;
     float occ = 0.0;
-    float span = dist - nearSkip - ShadowSkip;
-    if (span > 0.0 && OccHeight > 0.0)
+    // 빛줄기 높이 = 픽셀 높이(바닥 0, 벽·유닛은 서 있는 바닥에서 위로) → 빛 높이로 곧게
+    float hp = g.a > 0.5 ? max(0.0, ground.y - world.y) : 0.0;
+    float hl = LightHeight > 0.0 ? LightHeight : OccFlatHeight;
+    if (ShadowSoft > 0.0 && dist > 0.001)
     {
-        // 빛줄기 높이 = 픽셀 높이(바닥 0, 벽·유닛은 서 있는 바닥에서 위로) → 빛 높이로 곧게
-        float hp = g.a > 0.5 ? max(0.0, ground.y - world.y) : 0.0;
-        float hl = LightHeight > 0.0 ? LightHeight : OccFlatHeight;
-        for (int i = 0; i < 32; i++)
+        float2 side = float2(-d.y, d.x) / dist;
+        float j = Ign(world);
+        [loop] for (int r = 0; r < 4; r++)
         {
-            float s = nearSkip + span * (i + 0.5) / 32.0;
-            float2 p = ground + d * (s / dist);
-            float oh = tex2Dlod(OccSampler, float4(CellUv(p), 0, 0)).r * OccHeight;
-            float ray = hp + (hl - hp) * (s / dist);
-            occ = max(occ, saturate((oh - ray) / OccSoft));
+            float t = (r + j) * 0.5 - 1.0;                          // −1..1, 층마다 잡음으로 흔듦
+            float2 target = LightPos + side * (t * ShadowSoft);
+            float up = (r == 1 || r == 2) ? -0.5 : 0.5;             // 원반 위아래도 — 높이 견주기가 계단지지 않게
+            occ += 0.25 * (OccHeight > 0.0
+                ? RayHeight(ground, target, nearSkip, hp, hl + up * ShadowSoft, 16)
+                : RayCells(ground, target, nearSkip, 16));
         }
     }
-    else if (span > 0.0)
-    {
-        for (int i = 0; i < 16; i++)
-        {
-            float s = nearSkip + span * (i + 0.5) / 16.0;
-            float2 p = ground + d * (s / dist);
-            occ = max(occ, tex2Dlod(OccSampler, float4(CellUv(p), 0, 0)).r);
-        }
-    }
+    else
+        occ = OccHeight > 0.0 ? RayHeight(ground, LightPos, nearSkip, hp, hl, 32) : RayCells(ground, LightPos, nearSkip, 16);
     float shade = 1.0 - ShadowStrength * occ;
     if (NormalStrength > 0.0)
     {
@@ -155,6 +207,55 @@ float4 MainPS(VSOut input) : COLOR0
     float keep = tex2Dlod(SpriteSampler, float4(input.Tex, 0, 0)).a;
     return float4(LightColor * (fall * shade * keep), 0);
 }
+
+float AoHeight(float2 p)
+{
+    return tex2Dlod(OccSampler, float4(CellUv(p), 0, 0)).r * OccHeight;
+}
+
+float4 AoPS(VSOut input) : COLOR0
+{
+    float2 world = RectMin + input.Tex * RectSize;
+    float2 screenUv = (world - Camera) / ViewSize;
+    float4 g = tex2Dlod(GroundSampler, float4(screenUv, 0, 0));
+    float keep = tex2Dlod(SpriteSampler, float4(input.Tex, 0, 0)).a;
+    float ao = 1.0;
+    if (g.a > 0.5)
+    {
+        // 서 있는 픽셀: 법선 있는 방 메시만 — 바닥에 가까운 밑동(바닥과 만나는 모서리)
+        float4 nt = tex2Dlod(NormalSampler, float4(screenUv, 0, 0));
+        if (nt.a > 0.5)
+        {
+            float k = 1.0 - saturate(max(0.0, GroundY(g) - world.y) / AoWallHeight);
+            ao = 1.0 - AoWall * k * k;
+        }
+    }
+    else
+    {
+        // 바닥: 둘레 8방향(픽셀마다 잡음으로 돌림) × 거리 8·18·32 에서 물체 높이 ÷ 거리(올려다보는 기울기) — 가까울수록 무겁게
+        float j = Ign(world) * 0.7853982;
+        float occ = 0.0;
+        [loop] for (int i = 0; i < 8; i++)
+        {
+            float a = j + i * 0.7853982;
+            float2 dir = float2(cos(a), sin(a) * 0.5);              // 바닥 원(등각이라 세로 반)
+            occ += 0.5 * saturate(AoHeight(world + dir * 8.0) / 12.0)
+                 + 0.3 * saturate(AoHeight(world + dir * 18.0) / 27.0)
+                 + 0.2 * saturate(AoHeight(world + dir * 32.0) / 48.0);
+        }
+        ao = 1.0 - AoStrength * occ / 8.0;
+    }
+    return float4(lerp(1.0, ao, keep).xxx, 1);
+}
+
+technique Ao
+{
+    pass P0
+    {
+        VertexShader = compile VS_SHADERMODEL MainVS();
+        PixelShader = compile PS_SHADERMODEL AoPS();
+    }
+};
 
 technique Light
 {

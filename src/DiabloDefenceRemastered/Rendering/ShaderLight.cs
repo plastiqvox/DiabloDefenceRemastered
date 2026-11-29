@@ -30,6 +30,16 @@ public sealed class ShaderLight : IDisposable
     public const float FloorSkip = 6f;
     /// <summary>높이 지도 그림자 가장자리 부드러움(월드 px — 물체 높이와 빛줄기 높이의 차가 이만큼이면 다 가림).</summary>
     public const float OccSoft = 8f;
+    /// <summary>부드러운 그림자의 빛 원반 반지름(월드 px, 2026-11-29 설정 "조명") — 빛 쪽 끝을 옆으로 이만큼 벌린 4줄기 평균.</summary>
+    public const float SoftLightRadius = 16f;
+    /// <summary>주변광 가림(2026-11-29 설정 "조명"): 바닥 세기(사방이 다 막히면 이만큼 어둡게)·방 메시 밑동 세기·밑동이 닿는 높이(월드 px).</summary>
+    public const float AoStrength = 0.75f, AoWall = 0.35f, AoWallHeight = 22f;
+
+    /// <summary>부드러운 그림자(설정 <c>SoftShadows</c> — <c>WorldRenderer</c> 가 프레임마다 넣음). 끄면 빛을 점 하나로 한 줄기 32번(예전 그대로).</summary>
+    public bool SoftShadows { get; set; }
+    /// <summary>주변광 가림(설정 <c>AmbientOcclusion</c>) — 3D 방(높이 지도)에서만 <see cref="AmbientOcclusion"/> 이 그린다.</summary>
+    public bool Ao { get; set; }
+
     /// <summary>빛 사각형을 위로 더 늘리는 높이(월드 px) — 바닥은 반경 안이지만 그림은 위에 있는 벽(기둥 160)·유닛.</summary>
     public const float LiftMargin = 176f;
     /// <summary>바닥 y 부호화: (y − 카메라 y + 512) × 16 을 16비트로.</summary>
@@ -226,6 +236,7 @@ public sealed class ShaderLight : IDisposable
         p["OccHeight"]?.SetValue(heights is not null ? RoomHeightMap.MaxZ * RoomHeightMap.ZPx : 0f);
         p["OccFlatHeight"]?.SetValue(FlatLightHeight);
         p["OccSoft"]?.SetValue(OccSoft);
+        p["ShadowSoft"]?.SetValue(SoftShadows ? SoftLightRadius : 0f);
         p["ShadowStrength"]?.SetValue(ShadowStrength);
         p["ShadowSkip"]?.SetValue(ShadowSkip);
         p["FloorSkip"]?.SetValue(FloorSkip);
@@ -236,6 +247,7 @@ public sealed class ShaderLight : IDisposable
         p["NormalStrength"]?.SetValue(normals ? NormalStrength : 0f);
         p["NormalHeight"]?.SetValue(NormalHeight);
         p["NormalMax"]?.SetValue(NormalMax);
+        _light.CurrentTechnique = _light.Techniques["Light"];
         batch.Begin(SpriteSortMode.Immediate, Add, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone, _light);
         foreach (var (pos, radius, color, k, height, lantern) in lights)
         {
@@ -250,6 +262,44 @@ public sealed class ShaderLight : IDisposable
             BatchX.Blit(batch, pixel, rect, new Rectangle(0, 0, 1, 1), Color.White);
         }
         batch.End();
+    }
+
+    private static readonly BlendState Multiply = new()
+    {
+        Name = "ShaderLightMultiply",
+        ColorBlendFunction = BlendFunction.Add, ColorSourceBlend = Blend.Zero, ColorDestinationBlend = Blend.SourceColor,
+        AlphaBlendFunction = BlendFunction.Add, AlphaSourceBlend = Blend.Zero, AlphaDestinationBlend = Blend.One,
+    };
+
+    /// <summary>
+    /// 주변광 가림(2026-11-29 사용자 "AO 랑 부드러운 그림자 옵션"): 지금 걸린 <c>LightRT</c>(바탕 + 빛 + 유닛 그림자)에 <c>LightAdd.fx</c> 의 <c>Ao</c> 기법을 곱한다 —
+    /// 벽 밑·모서리·기둥·석관 밑동의 바닥이 방 메시 높이 지도로 어두워지고, 방 메시는 바닥과 만나는 밑동만. 주문 빛 그림·바닥 예고 빛은 이 뒤에 더해 가리지 않는다.
+    /// <see cref="Ao"/> 가 꺼졌거나 3D 방이 아니면(높이 지도 없음) 아무것도 안 한다.
+    /// </summary>
+    public void AmbientOcclusion(SpriteBatch batch, Int2 lightSize, Matrix toLight, Vector2 camera, Vector2 viewSize, IsoMath iso, Texture2D pixel)
+    {
+        var heights = Room?.Heights;
+        if (!Ao || heights is null || GroundRT is null || _light.Techniques["Ao"] is not { } ao) return;
+        var p = _light.Parameters;
+        p["MatrixTransform"]?.SetValue(toLight * Ortho(lightSize));
+        p["Camera"]?.SetValue(new XnaVector2(camera.X, camera.Y));
+        p["ViewSize"]?.SetValue(new XnaVector2(viewSize.X, viewSize.Y));
+        p["Iso"]?.SetValue(new Microsoft.Xna.Framework.Vector4(32f * iso.N, iso.H + 16f, iso.N, Room!.HeightCells));
+        p["OccHeight"]?.SetValue(RoomHeightMap.MaxZ * RoomHeightMap.ZPx);
+        p["OccTexture"]?.SetValue(heights);
+        p["GroundTexture"]?.SetValue(GroundRT);
+        p["NormalTexture"]?.SetValue(NormalRT ?? GroundRT);
+        p["AoStrength"]?.SetValue(AoStrength);
+        p["AoWall"]?.SetValue(NormalRT is not null ? AoWall : 0f);
+        p["AoWallHeight"]?.SetValue(AoWallHeight);
+        var rect = new RectF(camera.X, camera.Y, camera.X + viewSize.X, camera.Y + viewSize.Y);
+        p["RectMin"]?.SetValue(new XnaVector2(rect.X0, rect.Y0));
+        p["RectSize"]?.SetValue(new XnaVector2(rect.Width, rect.Height));
+        _light.CurrentTechnique = ao;
+        batch.Begin(SpriteSortMode.Immediate, Multiply, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone, _light);
+        BatchX.Blit(batch, pixel, rect, new Rectangle(0, 0, 1, 1), Color.White);
+        batch.End();
+        _light.CurrentTechnique = _light.Techniques["Light"];
     }
 
     // ── 그림자(2026-11-13 사용자 요청 "그림자도 셰이더로 3D 효과") ─────────────

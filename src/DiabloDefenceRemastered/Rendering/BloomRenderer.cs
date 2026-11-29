@@ -50,8 +50,8 @@ public sealed class BloomRenderer : IDisposable
         }
     }
 
-    /// <summary><paramref name="world"/> 에 블룸을 더한다(끝나면 <paramref name="world"/> 가 걸린 채로 돌아옴).</summary>
-    public void Apply(SpriteBatch batch, RenderTarget2D world)
+    /// <summary><paramref name="world"/> 에 블룸을 더한다(끝나면 <paramref name="world"/> 가 걸린 채로 돌아옴). <paramref name="strength"/> = 설정 "빛 번짐" 배율(1 = 보통).</summary>
+    public void Apply(SpriteBatch batch, RenderTarget2D world, float strength = 1f)
     {
         Ensure(new Int2(world.Width, world.Height));
         // ① 밝은 부분 ½
@@ -70,8 +70,10 @@ public sealed class BloomRenderer : IDisposable
         _device.SetRenderTarget(world);
         var full = new Rectangle(0, 0, world.Width, world.Height);
         batch.Begin(SpriteSortMode.Deferred, BlendState.Additive, SamplerState.LinearClamp);
-        batch.Draw(_qa!, full, new Color(NearIntensity, NearIntensity, NearIntensity, 1f));
-        batch.Draw(_ea!, full, new Color(WideIntensity, WideIntensity, WideIntensity, 1f));
+        var near = NearIntensity * strength;
+        var wide = WideIntensity * strength;
+        batch.Draw(_qa!, full, new Color(near, near, near, 1f));
+        batch.Draw(_ea!, full, new Color(wide, wide, wide, 1f));
         batch.End();
     }
 

@@ -10,7 +10,7 @@ namespace DiabloDefenceRemastered.App;
 /// <item>창을 만들기 전(<see cref="BeforeCreate"/>): <c>--background</c>·<c>--autoplay</c> 면 <c>SDL_WINDOW_NO_ACTIVATION_WHEN_SHOWN=1</c>(SDL2 는 힌트를 환경 변수에서도 읽는다 — P/Invoke 없음),
 /// 개발 옵션 실행이고 <c>--sound-device default</c> 가 없으면 <c>ALSOFT_DRIVERS=null</c>(7.9 — 출력 없는 OpenAL 장치).</item>
 /// <item>창(<see cref="Apply"/>): <see cref="GraphicsProfile.HiDef"/>, <c>IsFixedTimeStep = false</c>, vsync = <c>--vsync</c>, 크기 = <c>--window</c>(개발 옵션 실행 기본 1280×720, 보통 실행은 <see cref="DefaultWindow"/>),
-/// 배경 실행은 <c>InactiveSleepTime = 0</c>·마우스를 가두지 않음, 보통 실행만 저장 설정의 전체 화면·해상도(<see cref="WindowSize"/>).</item>
+/// 배경 실행은 <c>InactiveSleepTime = 0</c>·마우스를 가두지 않음, 보통 실행만 저장 설정의 전체 화면·해상도(<see cref="WindowSize"/>)·수직 동기화·프레임 제한(<see cref="ApplyFrameLimit"/>).</item>
 /// </list>
 /// </summary>
 public static class WindowControl
@@ -37,7 +37,7 @@ public static class WindowControl
         var graphics = new GraphicsDeviceManager(game)
         {
             GraphicsProfile = GraphicsProfile.HiDef,
-            SynchronizeWithVerticalRetrace = options.Vsync,
+            SynchronizeWithVerticalRetrace = options.DevRun ? options.Vsync : settings.Vsync,
         };
         Display = DisplaySize();
         var size = options.Window ?? (options.DevRun ? new Point(DevOptions.DefaultDevWindow.Width, DevOptions.DefaultDevWindow.Height) : WindowSize(settings));
@@ -45,11 +45,21 @@ public static class WindowControl
         graphics.PreferredBackBufferHeight = size.Y;
         if (!options.DevRun) graphics.IsFullScreen = settings.Fullscreen;
 
-        game.IsFixedTimeStep = false;
+        ApplyFrameLimit(game, options.DevRun ? 0 : settings.FrameLimit);
         game.IsMouseVisible = true;
         game.Window.Title = "Diablo Defence Remastered";
         if (options.Background) game.InactiveSleepTime = TimeSpan.Zero;
         return graphics;
+    }
+
+    /// <summary>
+    /// 프레임 제한(2026-11-29 그래픽 설정): 0 이면 <c>IsFixedTimeStep = false</c>(매 프레임 실제 경과 시간 — 예전 그대로), 아니면 MonoGame 고정 시간 걸음으로 초당 그만큼만 돈다.
+    /// 시뮬레이션은 <c>FrameLoop</c> 가 경과 시간을 모아 고정 틱으로 돌리므로 어느 쪽이든 같다(느려지면 MonoGame 이 Update 를 몰아 부름).
+    /// </summary>
+    public static void ApplyFrameLimit(Game game, int fps)
+    {
+        game.IsFixedTimeStep = fps > 0;
+        if (fps > 0) game.TargetElapsedTime = TimeSpan.FromTicks(TimeSpan.TicksPerSecond / fps);
     }
 
     /// <summary>시작 때 모니터 크기(전체 화면이 모드를 바꾸기 전 — 해상도 목록의 상한). 모르면 null.</summary>

@@ -114,6 +114,8 @@ public sealed class LightRenderer : IDisposable
     public FogRenderer Fog { get; }
     /// <summary>이번 프레임에 그린 빛 수(로그·측정).</summary>
     public int LightCount { get; private set; }
+    /// <summary>이번 프레임에 고른 빛(셰이더 빛일 때만 채움 — 빛줄기·먼지 <see cref="LightShafts"/>).</summary>
+    public ReadOnlySpan<PointLight> PickedLights => _shader is not null ? _pickedLights.AsSpan(0, LightCount) : [];
 
     private static RenderTarget2D Target(GraphicsDevice device, Int2 size) =>
         new(device, size.X, size.Y, false, SurfaceFormat.Color, DepthFormat.None, 0, RenderTargetUsage.PreserveContents);
@@ -166,6 +168,8 @@ public sealed class LightRenderer : IDisposable
             _shader.AddLights(batch, _pickedLights.AsSpan(0, LightCount), LightSize, toLight, f.Camera, w.ViewSize, arena.Iso, _prim.Pixel);
             // 유닛 그림자: 빛 반대쪽 바닥의 빛을 깎는다(벽·유닛 픽셀은 바닥 y 버퍼로 뺌)
             _shader.DrawShadows(f.Shapes, _pickedLights.AsSpan(0, LightCount), LightSize, toLight, f.Camera, w.ViewSize);
+            // 주변광 가림(설정 — 3D 방만): 바탕·빛·유닛 그림자에 곱함. 주문 빛 그림·바닥 예고 빛은 이 뒤라 가리지 않는다
+            _shader.AmbientOcclusion(batch, LightSize, toLight, f.Camera, w.ViewSize, arena.Iso, _prim.Pixel);
         }
         else
         {

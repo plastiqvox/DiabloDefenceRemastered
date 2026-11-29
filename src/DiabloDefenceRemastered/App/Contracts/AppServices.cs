@@ -33,6 +33,20 @@ public sealed record GameSettings
     /// 켬 = 3D 방 메시에서 주인공 앞 벽을 격자 무늬로 걸러 냄(<c>RoomMeshRenderer.SetCutaway</c>). 바로 적용.
     /// </summary>
     public bool SeeThroughWalls { get; init; }
+    /// <summary>주변광 가림(2026-11-29 사용자 "AO 랑 부드러운 그림자 옵션") — 3D 방 벽 밑·모서리·기둥 밑동의 바닥을 어둡게(<c>ShaderLight.AmbientOcclusion</c>). 바로 적용.</summary>
+    public bool AmbientOcclusion { get; init; } = true;
+    /// <summary>부드러운 그림자(2026-11-29) — 빛을 원반으로 보고 그림자 끝을 번지게(<c>LightAdd.fx</c> ShadowSoft). 바로 적용.</summary>
+    public bool SoftShadows { get; init; } = true;
+    /// <summary>수직 동기화(2026-11-29 그래픽 설정). 보통 실행만 — 개발 옵션 실행은 <c>--vsync</c>. 바로 적용.</summary>
+    public bool Vsync { get; init; } = true;
+    /// <summary>프레임 제한(초당, 0 = 없음 — 2026-11-29). 보통 실행만. 바로 적용(<c>IsFixedTimeStep</c>).</summary>
+    public int FrameLimit { get; init; }
+    /// <summary>밝기 −3..+3(0 = 기본 — 2026-11-29). 월드 그림에 감마(<c>Brightness.fx</c>), UI 는 그대로. 바로 적용.</summary>
+    public int Brightness { get; init; }
+    /// <summary>빛 번짐 0 = 끔, 1 = 약하게(절반), 2 = 보통(2026-11-29 — <c>BloomRenderer</c>). 바로 적용.</summary>
+    public int Bloom { get; init; } = 2;
+    /// <summary>가장자리 흐림(틸트 시프트·비네트, 2026-11-29 — <c>TiltShiftRenderer</c>). 바로 적용.</summary>
+    public bool TiltShift { get; init; } = true;
     /// <summary>해상도 <c>"1920x1080"</c>(2026-11-23). null = 자동(FHD, 모니터가 더 작으면 줄임 — <c>WindowControl.DefaultWindow</c>). 바로 적용.</summary>
     public string? Resolution { get; init; }
     public float? MasterVolume { get; init; }

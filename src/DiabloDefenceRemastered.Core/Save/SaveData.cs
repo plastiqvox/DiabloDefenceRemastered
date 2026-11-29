@@ -59,6 +59,16 @@ public sealed record SettingsData
     public bool RemasterSprites { get; init; } = true;
     /// <summary>주인공을 가린 벽 반투명(2026-11-27). 옛 저장에는 없음 = 끔(벽 불투명, 윤곽만).</summary>
     public bool SeeThroughWalls { get; init; }
+    /// <summary>주변광 가림(2026-11-29). 옛 저장에는 없음 = 켬.</summary>
+    public bool AmbientOcclusion { get; init; } = true;
+    /// <summary>부드러운 그림자(2026-11-29). 옛 저장에는 없음 = 켬.</summary>
+    public bool SoftShadows { get; init; } = true;
+    /// <summary>그래픽 설정(2026-11-29 — 게임 <c>GameSettings</c> 와 같은 뜻). 옛 저장에는 없음 = 수직 동기화 켬·제한 없음·밝기 0·빛 번짐 보통·가장자리 흐림 켬.</summary>
+    public bool Vsync { get; init; } = true;
+    public int FrameLimit { get; init; }
+    public int Brightness { get; init; }
+    public int Bloom { get; init; } = 2;
+    public bool TiltShift { get; init; } = true;
     /// <summary>해상도 <c>"1920x1080"</c>(2026-11-23). 없음 = 자동.</summary>
     public string? Resolution { get; init; }
     public float? MasterVolume { get; init; }
