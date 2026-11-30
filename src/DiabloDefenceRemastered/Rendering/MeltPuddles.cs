@@ -8,7 +8,7 @@ namespace DiabloDefenceRemastered.Rendering;
 
 /// <summary>
 /// 녹은 얼음 물웅덩이(2026-12-01 사용자 "얼음 알갱이가 녹고 나면 픽셀 셰이더로 물웅덩이", "블리자드뿐 아니라 얼음 알갱이가 녹으면 모두",
-/// "검은 얼룩 말고 투명한 물웅덩이 — 10초쯤 유지", "지나가면 피웅덩이처럼 물결").
+/// "검은 얼룩 말고 투명한 물웅덩이 — 10초쯤 유지"·"조금 더 길게", "지나가면 피웅덩이처럼 물결").
 /// 얼음 조각을 그리는 쪽이 조각이 녹을 무렵 <see cref="Add"/> 로 자리·크기를 넣는다 — 블리자드 결정 착지(<see cref="BlizzardArt"/>), 얼어 죽은 적의 깨진 조각(WorldRenderer.DrawShatter).
 /// 웅덩이는 <see cref="GrowTime"/> 동안 번지고 <see cref="Life"/> 끝 <see cref="FadeTime"/> 동안 말라 사라진다.
 /// 빛 곱한 뒤에 화면 사본을 떠서 <c>Puddle.fx</c> 가 그 바닥을 잔물결만큼 비틀어 비친다(투명한 물 — 굴절·빛 맺힘·물 테두리). 처음엔 빛 곱하기 앞에 짙은 색을 덮어 검은 얼룩 같았다.
@@ -18,8 +18,8 @@ namespace DiabloDefenceRemastered.Rendering;
 public sealed class MeltPuddles : IDisposable
 {
     public const int Capacity = 160;
-    /// <summary>번지는 시간·전체 수명(처음 4.5 — 사용자 "10초 정도 유지")·끝에 마르는 시간(초).</summary>
-    public const float GrowTime = 0.7f, Life = 10f, FadeTime = 2.5f;
+    /// <summary>번지는 시간·전체 수명(처음 4.5 → 사용자 "10초 정도 유지" → "조금 더 길게" 15)·끝에 마르는 시간(초).</summary>
+    public const float GrowTime = 0.7f, Life = 15f, FadeTime = 3.5f;
     /// <summary>굴절 세기(잔물결 기울기 1 = 월드 px).</summary>
     public const float RefractPx = 3f;
     /// <summary>발이 이 거리(웅덩이 −1..1 공간, 번진 크기 배) 안이어야 밟은 것.</summary>

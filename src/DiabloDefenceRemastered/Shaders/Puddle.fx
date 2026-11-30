@@ -16,6 +16,10 @@
 
 #define RIPPLE_LIFE 1.2
 #define RIPPLE_SPEED 0.85
+// 반사: 위로 훑는 칸 수·한 칸(월드 px — 80 × 3 = 화면 240px, 높이 120px 까지 비침)·섞는 세기(바닥 위 얕은 물이라 거울보다 흐리게 — 처음 0.35 는 너무 옅음)
+#define REFLECT_STEPS 80
+#define REFLECT_STEP 3.0
+#define REFLECT_STRENGTH 0.45
 
 float4x4 MatrixTransform;
 float Time;           // 초(잔물결)
@@ -171,6 +175,34 @@ float4 WaterPS(VSOut i) : COLOR0
 
     // 물 몸: 젖은 바닥처럼 비치되 조금 어둡고(가운데 조금 더) 아주 살짝 차갑게, 가장자리는 젖은 자국처럼 살짝 더 어둡게
     float3 water = under * lerp(0.84, 0.74, deep) * float3(0.97, 0.99, 1.03) * (1.0 - rim * 0.10);
+
+    // 반사(2026-12-01 사용자 "물웅덩이에 반사"): 서 있는 것(벽·기둥·유닛)의 바닥선 거울상. 등각 정사영이라 바닥 F 위 높이 h 인 점은 화면 F.y − hK,
+    // 거울상은 F.y + hK — 이 웅덩이 픽셀(y)에 비치는 것은 화면 y_s = 2·F.y − y 인 물체 픽셀. 바닥 y 버퍼(그 픽셀이 선 바닥 y)로 위쪽을 훑어
+    // 2·바닥y − y_s − y 가 0 을 넘는 첫 자리를 찾는다(물체를 지나쳐 빈 바닥이면 그 높이는 없음 — 안 비침). 잔물결만큼 흔들고, 멀리(높이) 갈수록 흐리게.
+    float3 refl = float3(0, 0, 0);
+    float reflA = 0.0;
+    if (Occlude > 0.5)
+    {
+        float y = i.World.y;
+        for (int s = 1; s <= REFLECT_STEPS; s++)
+        {
+            float sy = y - s * REFLECT_STEP;
+            float4 g = tex2Dlod(GroundSampler, float4((float2(i.World.x, sy) - Camera) / ViewSize, 0, 0));
+            if (g.a > 0.5)
+            {
+                float foot = (g.r * 255.0 * 256.0 + g.g * 255.0) / 16.0 - 512.0 + Camera.y;
+                if (foot <= y + 2.0 && 2.0 * foot - sy - y >= -REFLECT_STEP * 0.5)
+                {
+                    float2 ruv = i.Screen + float2(0.0, -(y - sy) / ViewSize.y) + slope * float2(1.6, 0.8) * RefractUv;
+                    refl = tex2Dlod(SceneSampler, float4(ruv, 0, 0)).rgb;
+                    float far = (float)s / REFLECT_STEPS;
+                    reflA = 1.0 - far * far;
+                    break;
+                }
+            }
+        }
+    }
+    water = lerp(water, refl * float3(0.80, 0.86, 0.95), reflA * REFLECT_STRENGTH * smoothstep(0.0, 0.3, deep));
     // 빛 맺힘: 기울어진 잔물결 면의 작은 반짝임(그 자리 밝기 비례)·밟기 고리
     float3 nrm = normalize(float3(-slope.x, -slope.y * 2.0, 2.2));
     float spec = pow(saturate(dot(nrm, normalize(float3(-0.35, -0.55, 0.76)))), 90.0);
