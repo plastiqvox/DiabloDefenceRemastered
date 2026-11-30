@@ -123,8 +123,9 @@ public sealed class LightningBoltArt
                 var direction = delta / length;
                 var normal = new Vector2(-direction.Y, direction.X);
                 var seed = StableHash.Of(path.Seed, (uint)legIndex, phase);
-                var count = Math.Clamp((int)MathF.Ceiling(length / 9f), 3, 64);
-                var amplitude = Math.Min(path.Chain ? 8f : 5f, length * 0.06f);
+                var count = Math.Clamp((int)MathF.Ceiling(length / (path.Chain ? 9f : 12f)), 3, 64);
+                // 일반 라이트닝은 긴 구간이 크게 꺾이고 그 사이에 작은 방전이 붙는다. 시작·명중 지점은 고정한다.
+                var amplitude = path.Chain ? Math.Min(8f, length * 0.06f) : Math.Min(18f, length * 0.1f);
                 for (var i = 0; i <= count; i++)
                 {
                     var t = i / (float)count;
@@ -132,7 +133,7 @@ public sealed class LightningBoltArt
                     var coarse1 = StableHash.ToSigned(StableHash.Of(seed, 401u + (uint)(i / 5)));
                     var coarse = coarse0 + (coarse1 - coarse0) * (i % 5 / 5f);
                     var fine = StableHash.ToSigned(StableHash.Of(seed, (uint)i));
-                    var offset = i == 0 || i == count ? 0f : (coarse * 1.3f + fine * (path.Chain ? 0.6f : 0.35f)) * amplitude;
+                    var offset = i == 0 || i == count ? 0f : (coarse * 1.3f + fine * (path.Chain ? 0.6f : 0.24f)) * amplitude;
                     if (i > 0 && i < count) t += StableHash.ToSigned(StableHash.Of(seed, 500u + (uint)i)) * 0.25f / count;
                     points[i] = from + delta * t + normal * offset;
                     if (i < count) widths[i] = path.Chain
@@ -157,14 +158,14 @@ public sealed class LightningBoltArt
                     var at = 1 + (int)(StableHash.ToUnit(branchSeed) * (count - 1));
                     var side = StableHash.ToSigned(StableHash.Of(branchSeed, 1u)) < 0f ? -1f : 1f;
                     var reach = path.Chain ? 14f + StableHash.ToUnit(StableHash.Of(branchSeed, 2u)) * 20f
-                        : 7f + StableHash.ToUnit(StableHash.Of(branchSeed, 2u)) * 9f;
+                        : 18f + StableHash.ToUnit(StableHash.Of(branchSeed, 2u)) * 22f;
                     for (var j = 0; j < 4; j++)
                     {
-                        branch[j] = points[at] + (direction * (path.Chain ? 0.5f : 0.8f) + normal * side * (path.Chain ? 1f : 0.45f)) * (reach * j / 3f)
+                        branch[j] = points[at] + (direction * (path.Chain ? 0.5f : 0.45f) + normal * side * (path.Chain ? 1f : 0.9f)) * (reach * j / 3f)
                             + direction * (j == 0 ? 0f : StableHash.ToSigned(StableHash.Of(branchSeed, 3u + (uint)j)) * 3f);
                         if (j < 3) branchWidths[j] = 0.55f - j * 0.15f;
                     }
-                    ribbon.Add(branch, branchWidths, texture, alpha * (path.Chain ? 0.95f : 0.4f), branchSeed, 1f, groundPlane: true, depthLift: Lift, tint: new Color(185, 220, 255));
+                    ribbon.Add(branch, branchWidths, texture, alpha * (path.Chain ? 0.95f : 0.55f), branchSeed, 1f, groundPlane: true, depthLift: Lift, tint: new Color(185, 220, 255));
                 }
             }
     }
