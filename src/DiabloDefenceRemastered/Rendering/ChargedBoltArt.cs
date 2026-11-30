@@ -45,8 +45,6 @@ public sealed class ChargedBoltArt
     {
         Span<Vector2> points = stackalloc Vector2[17];
         Span<float> widths = stackalloc float[16];
-        Span<Vector2> fork = stackalloc Vector2[3];
-        ReadOnlySpan<float> forkWidths = [0.5f, 0.25f];
         foreach (var tail in _tails.Values)
         {
             var count = 0;
@@ -62,6 +60,9 @@ public sealed class ChargedBoltArt
                 points[count++] = Vector2.Lerp(a.Position, b.Position, Math.Clamp((time - a.Time) / duration, 0f, 1f));
             }
             if (count < 2) continue;
+            var delta = points[count - 1] - points[0];
+            if (delta.LengthSquared() < 0.01f) continue;
+            var normal = Vector2.Normalize(new Vector2(-delta.Y, delta.X));
             var seed = StableHash.Of(tail.Seed, (uint)Math.Max(0f, MathF.Floor(time * 28f)));
             var alpha = Math.Clamp(1f - Math.Max(0f, time - tail.Updated) / TrailTime, 0f, 1f)
                 * (0.75f + 0.25f * StableHash.ToUnit(seed));
@@ -69,26 +70,16 @@ public sealed class ChargedBoltArt
             {
                 points[i].Y -= Lift;
                 if (i > 0 && i + 1 < count)
-                    points[i] += new Vector2(StableHash.ToSigned(StableHash.Of(seed, (uint)i)),
-                        StableHash.ToSigned(StableHash.Of(seed, 20u + (uint)i))) * 1.4f;
-                if (i + 1 < count) widths[i] = 0.3f + 0.6f * i / Math.Max(1, count - 2);
+                    points[i] += normal * StableHash.ToSigned(StableHash.Of(seed, (uint)i)) * 2.4f;
+                // 머리처럼 굵어지는 끝과 날개처럼 되감기는 분기 없이, 가는 전류만 불규칙하게 꺾인다.
+                if (i + 1 < count) widths[i] = 0.45f + 0.2f * StableHash.ToUnit(StableHash.Of(seed, 80u + (uint)i));
             }
-            ribbon.Add(points[..count], widths[..(count - 1)], material, alpha * 0.5f, seed, 1f,
-                groundPlane: true, depthLift: Lift, tint: new Color(65, 135, 255), widthScale: 2f);
+            ribbon.Add(points[..count], widths[..(count - 1)], material, alpha * 0.45f, seed, 1f,
+                groundPlane: true, depthLift: Lift, tint: new Color(65, 135, 255), widthScale: 1.4f);
             ribbon.Add(points[..count], widths[..(count - 1)], material, alpha, seed, 1f,
                 groundPlane: true, depthLift: Lift, tint: new Color(135, 205, 255), widthScale: 0.85f);
             ribbon.Add(points[..count], widths[..(count - 1)], material, alpha * 0.4f, seed, 1f,
                 groundPlane: true, depthLift: Lift, tint: new Color(225, 245, 255), widthScale: 0.5f);
-            var delta = points[count - 1] - points[count - 2];
-            if (delta.LengthSquared() < 0.01f) continue;
-            var direction = Vector2.Normalize(delta);
-            var normal = new Vector2(-direction.Y, direction.X);
-            var side = StableHash.ToSigned(StableHash.Of(seed, 50u)) < 0f ? -1f : 1f;
-            fork[0] = points[count - 1] - direction * 5f;
-            fork[1] = points[count - 1] + normal * side * 3.5f;
-            fork[2] = points[count - 1] + direction * 2f;
-            ribbon.Add(fork, forkWidths, material, alpha * 0.75f, seed, 1f,
-                groundPlane: true, depthLift: Lift, tint: new Color(160, 220, 255));
         }
     }
 }
