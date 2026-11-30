@@ -58,6 +58,49 @@ public class DeathMarkTests
         Assert.Equal(corpse ? 1 : 0, t.World.Combat.Corpses.Count);
     }
 
+    /// <summary>"죽이면 깨짐" 무기(base.shatter_kill — 블리자드, 2026-12-01): 얼지 않고 한 번에 죽어도 깨짐 — 시체 폭발용 시체도 안 남음.</summary>
+    [Theory]
+    [InlineData(false, DeathMark.None)]
+    [InlineData(true, DeathMark.Shatter)]
+    public void ShatterKillWeapon_KillShatters_EvenUnfrozen(bool shatterKill, DeathMark expected)
+    {
+        var t = CombatKit.World();
+        CombatKit.ClearWeapons(t.World);
+        var weapon = CombatKit.Fireball() with
+        {
+            Id = "t_blizzard", Element = Element.Cold,
+            Base = new Dictionary<string, float> { ["shatter_kill"] = shatterKill ? 1f : 0f },
+        };
+        t.World.Hero.Weapons[0] = new WeaponSlot { Def = weapon, Level = 1, Cooldown = 999f, MaxedAtTick = -1 };
+        var e = t.AddEnemy(t.World.Hero.Pos + new Vector2(120f, 0f));
+        Assert.Equal(0f, e.FrozenTime);
+        t.World.Damage.ToEnemy(e.Id, 99999f, 0f, 0f, 0);
+        t.Step();
+        // 처치 순간의 표시는 시체 폭발용 시체가 남는지로 본다(죽은 적은 목록에서 빠지며 상태가 지워짐)
+        Assert.Equal(expected == DeathMark.Shatter ? 0 : 1, t.World.Combat.Corpses.Count);
+    }
+
+    /// <summary>실제 데이터: 블리자드는 세 번째 틱에 얼고 죽이면 깨짐, 깨진 시체는 몬스터 죽음 소리 대신 디아2 깨짐 소리(2026-12-01).</summary>
+    [Fact]
+    public void RealData_BlizzardShatters_WithShatterSound()
+    {
+        var ctx = Core.Modules.GameModules.CreateContext();
+        var r = Core.Data.Loading.DataLoader.Load(Data.RealData.Dir, ctx.Parts, ctx.Validators);
+        Assert.False(r.HasErrors, string.Join("\n", r.Errors));
+        var defs = r.Defs;
+        var blizzard = defs.Weapons.Get("blizzard");
+        Assert.Equal(3f, blizzard.Base["freeze_stacks"]);
+        Assert.Equal(1f, blizzard.Base["shatter_kill"]);
+
+        var router = new Core.Audio.SoundRouter(defs);
+        var enemy = defs.Enemies.All.First(d => d.Rank == DefRank.Normal && d.Sprites.IsBound);
+        CorpseSpawned Corpse(DeathMark mark) => new(5, enemy, enemy.Sprites.Def, enemy.Variant, Vector2.Zero, Vector2.UnitX, Rgb.White, 1f, 1f, default, 0f, enemy.Death, Mark: mark);
+        Assert.True(router.TryCorpse(Corpse(DeathMark.Shatter), out var shatter));
+        Assert.Equal("snd_d2_shatter", shatter.Def.Id);
+        Assert.Equal(3, shatter.Def.Files.Count);
+        if (router.TryCorpse(Corpse(DeathMark.None), out var normal)) Assert.NotEqual("snd_d2_shatter", normal.Def.Id);
+    }
+
     private static (World W, Enemy E, TestWorld T) Spawn()
     {
         var t = new TestWorldBuilder().WithDefs(Defs).WithModules(FakeArena.Modules(weapons: false)).WithPresentation(true).Build();

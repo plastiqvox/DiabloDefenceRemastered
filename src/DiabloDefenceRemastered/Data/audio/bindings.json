@@ -102,7 +102,9 @@
       "equip": "snd_invgrab", "equip_head": "snd_invcap", "equip_body": "snd_invlarm", "equip_body_heavy": "snd_invharm",
       "equip_shield": "snd_invshiel", "equip_staff": "snd_invstaf", "equip_ring": "snd_invring",
       // 보스 묶음 B: 순간이동 도착(CueKind.Blink). 못 함(BlinkDenied)은 걸지 않는다 — 원작 "못 함" 소리 없음, HUD 충전 칸만 붉게
-      "blink": "snd_blink"
+      "blink": "snd_blink",
+      // 적이 깨져 죽음(얼어 죽음·블리자드 — DeathMark.Shatter): 몬스터 죽음 소리 대신
+      "enemy_shatter": "snd_d2_shatter"
     },
     "rewards": {
       "reward_tome":  { "collect": "snd_invbook", "open": "snd_readbook" },

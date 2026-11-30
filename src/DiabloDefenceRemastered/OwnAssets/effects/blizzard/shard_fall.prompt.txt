@@ -1,0 +1,13 @@
+Use case: stylized-concept.
+Asset type: ORIGINAL dark gothic isometric action-RPG BLIZZARD ICE SHARD strike flipbook — one ice shard falls from the sky, smashes into the ground and shatters. Only the effect.
+ONE square RGBA transparent sheet, exactly 4 columns x 4 rows = 16 equal square cells, sequential left-to-right, top-to-bottom. Fixed elevated isometric orthographic camera; ground plane projects as a 2:1 ellipse.
+Common registration in EVERY cell: impact point on the ground at normalized (.50,.82). Fall path is nearly vertical, slightly diagonal from upper-left (.42,.05) down to the impact point. Keep this fixed ground anchor and the same physical shard scale across cells; do not recenter each drawing.
+Material: REALISTIC translucent glacial ice, not cartoon crystals. Sharp elongated shard (like a broken icicle) about .07 wide x .26 long, cold cyan-to-deep-blue body, faceted with bright white edge highlights, a few trapped air streaks inside. A thin pale motion streak of frosted air behind it while falling.
+Palette: deep glacier BLUE shadows, pale CYAN body, near-WHITE rim light and frost. No purple, no green, no warm colors. Match the game's existing cold blue family RGB (100,170,255), with realistic near-white ice highlights.
+16-frame LIFECYCLE (one-shot, not a loop):
+ROW1 1–4: shard enters at the top and falls fast along the path, motion streak lengthening; 4 is just above the ground.
+ROW2 5–8: 5 IMPACT — shard tip hits the impact point, short white crack flash on the ground (small, .20 cell wide max); 6–7 shard bursts into 6–10 small ice fragments flying outward low over the ground plus a low puff of powdery snow; 8 fragments mid-air, puff spreading flat.
+ROW3 9–12: fragments land and skid, snow puff settles flat along the ground ellipse (max width .40, depth .20), small frost crystals remain on the ground.
+ROW4 13–16: frost crystals fade, faint powder at 13–14, nearly transparent at 15, COMPLETELY EMPTY cell at 16.
+Each frame a genuinely different physical state, not one drawing faded. Fragments obey gravity and stay low. The ground contact point remains fixed at (.50,.82); no whole-effect zooming or drifting.
+Genuine alpha0 background and gaps. No character, floor texture, shadow, rune, sigil, glyph, snowflake icon, text, labels, grid borders, black/white matte or checkerboard. No copied commercial artwork; original generic ice magic only.

@@ -131,6 +131,9 @@ public sealed class FrostMist : IDisposable
         }
     }
 
+    /// <summary>바깥 원천이 덩이 하나를 넣는다(2026-12-01 블리자드 원화 조각 — <see cref="BlizzardArt.EmitMist"/>). 인자는 <see cref="Spawn"/> 와 같다.</summary>
+    public void Emit(Vector2 ground, float height, Vector2 drift, float born, float life, float size, float alpha) => Spawn(ground, height, drift, born, life, size, alpha);
+
     private void Spawn(Vector2 ground, float height, Vector2 drift, float born, float life, float size, float alpha)
     {
         ref var p = ref _puffs[_next];

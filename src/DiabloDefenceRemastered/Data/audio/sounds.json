@@ -78,6 +78,8 @@
     // 그전엔 성스러운 화살 소리를 빌려 0.7 로 썼다. 디아2 소리는 평균 크기가 그 약 0.6배(RMS 0.16 대 0.27)라 1.0 으로 올려 비슷하게.
     // 설계 6.20 ⑲ 의 높낮이 흔들기 0.05 는 넣지 않는다 — 기획 12.7 "높낮이 흔들기는 맞음 소리만" 규칙(RealAudioDataTests)이 우선
     { "id": "snd_blink", "files": ["d2/sound/teleport.wav"], "category": "hero", "volume": 1.0 },
+    // 얼어 죽거나 블리자드로 죽은 적이 깨질 때(2026-12-01 사용자 "깨질 때 효과음 디아2") — 디아2 combat/impact/shatter1~3(세 가지 중 하나)
+    { "id": "snd_d2_shatter", "files": ["d2/sound/shatter1.wav", "d2/sound/shatter2.wav", "d2/sound/shatter3.wav"], "category": "monster" },
 
     // 줍기(기획 12.7·11.1): 보석 0.06s 에 한 번·음량 40%
     { "id": "snd_gem",     "files": ["d1/sound/sfx/items/invgrab.wav"], "category": "pickup", "volume": 0.4, "min_interval": 0.06 },

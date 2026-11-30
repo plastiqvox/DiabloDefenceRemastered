@@ -47,6 +47,14 @@ public static class Elements
         w.Presentation.Effect(new FxEvent(w.Tick, def, pos, 1f, def.Tint, 0f, Vector2.Zero));
     }
 
+    /// <summary>
+    /// 얼기까지 맞을 수(무기 <c>base.freeze_stacks</c> — 없으면 <see cref="FreezeStacks"/>). 블리자드는 0.25초 장판 틱이라 다섯 번을 채우기 전에 대부분 죽어
+    /// "둔화 → 얼음"이 안 보였다(2026-12-01 사용자 "블리자드도 슬로우 걸리다가 얼다가") — 세 번으로.
+    /// </summary>
+    private static int FreezeStacksOf(World w, in DamageRequest r) =>
+        r.WeaponSlot >= 0 && r.WeaponSlot < WeaponSlots.SlotCount && w.Hero.Weapons[r.WeaponSlot].Def is { } d
+        && d.Base.TryGetValue("freeze_stacks", out var n) && n >= 1f ? (int)n : FreezeStacks;
+
     /// <summary>이 맞힘이 탐을 거나 — 무기 <see cref="WeaponDef.Burn"/>(Ground 는 장판 틱만).</summary>
     private static bool Burns(World w, in DamageRequest r) =>
         r.WeaponSlot >= 0 && r.WeaponSlot < WeaponSlots.SlotCount && w.Hero.Weapons[r.WeaponSlot].Def is { } d
@@ -114,7 +122,7 @@ public static class Elements
                 Procs.Slow(e, ChillPct, ChillTime);
                 e.ColdStacks++;
                 e.ColdTime = ColdWindow;
-                if (e.ColdStacks >= FreezeStacks)
+                if (e.ColdStacks >= FreezeStacksOf(w, r))
                 {
                     e.ColdStacks = 0;
                     Freeze(w, e, FreezeTime, burst: true);

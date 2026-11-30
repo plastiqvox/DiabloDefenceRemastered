@@ -84,6 +84,22 @@ public class ElementTests
         Assert.True(e.FrozenTime > 0f);
     }
 
+    /// <summary>무기 <c>base.freeze_stacks</c>(블리자드 3 — 2026-12-01): 그 수만큼 맞으면 얼음(그전엔 둔화만).</summary>
+    [Fact]
+    public void BaseFreezeStacks_FreezesSooner()
+    {
+        var (t, e) = World(Element.Cold);
+        var def = t.World.Hero.Weapons[0].Def!;
+        t.World.Hero.Weapons[0].Def = def with { Base = new Dictionary<string, float>(def.Base) { ["freeze_stacks"] = 3f } };
+        Hit(t, e, 10f);
+        Hit(t, e, 10f);
+        Assert.True(e.SlowTime > 0f);
+        Assert.False(e.Stunned);
+        Hit(t, e, 10f);
+        Assert.True(e.Stunned);
+        Assert.True(e.FrozenTime > 0f);
+    }
+
     /// <summary>무기 <c>base.freeze</c>(글레이셜 스파이크 — 2026-11-18): 한 번 맞으면 바로 얼음, 기절 면역 중이면 대신 둔화.</summary>
     [Fact]
     public void BaseFreeze_FreezesOnFirstHit_ImmuneGetsChillInstead()

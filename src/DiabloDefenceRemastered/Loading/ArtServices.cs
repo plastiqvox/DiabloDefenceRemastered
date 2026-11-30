@@ -110,6 +110,7 @@ public sealed class ArtServices : IArtServices, IDisposable
     [
         Rendering.FireSpellArt.BoltFile, Rendering.FireCastArt.TextureFile, Rendering.FireWallArt.TextureFile, Rendering.InfernoArt.TextureFile,
         Rendering.TeleportFlashArt.TextureFile,
+        Rendering.BlizzardArt.ShardFile, Rendering.BlizzardArt.GroundFile,
         Rendering.MeteorArt.Folder + "meteor_core.png", Rendering.MeteorArt.Folder + "meteor_tail.png", Rendering.MeteorArt.ImpactFile,
         Rendering.MeteorArt.GroundBaseFile, Rendering.MeteorArt.GroundFlameFile, Rendering.LightningCastRibbon.MaterialFile, UI.ReliquaryOrbArt.FrameFile,
     ];

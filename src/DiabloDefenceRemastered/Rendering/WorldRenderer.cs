@@ -48,6 +48,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private Action<Vector2, Vector2, float>? _teleportFallback;
     private MeteorArt? _meteors;
     private FireWallArt? _fireWall;
+    /// <summary>블리자드 원화(2026-12-01 — 바닥 눈보라 + 떨어지는 얼음 조각, <see cref="BlizzardArt"/>). 못 읽으면 null(예전 흩뿌림 그림).</summary>
+    private BlizzardArt? _blizzard;
     private InfernoArt? _inferno;
     private readonly UiCanvas _ui;
     private World? _world;
@@ -252,6 +254,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _fireSpells?.Begin(Art.Store.Load(FireSpellArt.BoltFile));
         _fireCast?.Update(world, Art.Store.Load(FireCastArt.TextureFile), heroDraw, _alphaInterp);
         _fireWall?.Begin(Art.Store.Load(FireWallArt.TextureFile));
+        _blizzard?.Begin(Art.Store.Load(BlizzardArt.ShardFile), Art.Store.Load(BlizzardArt.GroundFile));
         _inferno?.Begin(Art.Store.Load(InfernoArt.TextureFile), world, _heroSet);
         _meteors?.Begin(Art.Store.Load(MeteorArt.Folder + "meteor_core.png"), Art.Store.Load(MeteorArt.Folder + "meteor_tail.png"),
             Art.Store.Load(MeteorArt.ImpactFile), Art.Store.Load(MeteorArt.GroundBaseFile), Art.Store.Load(MeteorArt.GroundFlameFile), prim.Pixel);
@@ -311,11 +314,12 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         DrawOutsideEnemies(batch, f, back: true);
         if (_room is null) _arena?.DrawGroup(batch, WallGroup.Back, prim, _shaderLight);
         DrawLayer1(batch, f, prim);
-        if (_meteors is { HasGround: true } || _fireWall is { HasFlames: true } || _fireCast is { HasFlames: true })
+        if (_meteors is { HasGround: true } || _fireWall is { HasFlames: true } || _fireCast is { HasFlames: true } || _blizzard is { HasStorms: true })
         {
             batch.End();
             _meteors?.DrawGround(batch, toTarget, new Int2(_worldRT!.Width, _worldRT.Height));
             _fireWall?.Draw(batch, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), _room is not null ? DepthRead : null);
+            _blizzard?.DrawGround(batch, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), _room is not null ? DepthRead : null);
             _fireCast?.Draw(batch, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), _room is not null ? DepthRead : null);
             batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, _room is not null ? DepthRead : null, null, noShadow, toTarget);
         }
@@ -406,6 +410,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         // 곱하기 앞에 그렸더니 빙결 탄 빛 반경 밖(꼬리 대부분)이 어두워 보이지 않았다
         if (_mist is not null)
         {
+            _blizzard?.EmitMist(_mist, f.StageTick);   // 블리자드 원화 조각의 꼬리·착지 김(2026-12-01)
             _mist.Update(f.World, Fx.Effects, f.StageTick);
             _mist.Draw(batch, toTarget, (f.StageTick + _alphaInterp) * World.Dt);
         }
@@ -497,6 +502,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _teleportFlash = TeleportFlashArt.TryLoad(device, _app.Log);
             _meteors = MeteorArt.TryLoad(device, _app.Log);
             _fireWall = FireWallArt.TryLoad(device, _app.Log);
+            _blizzard = BlizzardArt.TryLoad(device, _app.Log);
             _inferno = InfernoArt.TryLoad(device, _app.Log);
             try { _brightness = new Effect(device, File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Shaders", "Brightness.mgfxo"))); }
             catch (Exception e) { _app.Log.Info($"BRIGHTNESS shader=off reason=\"{e.GetType().Name}: {e.Message}\""); }   // 없으면 밝기 설정이 효과 없음
@@ -879,7 +885,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var scale = hz.EffectScale > 0f ? hz.EffectScale : EffectPlayback.Scale(def, hz.Radius, 1f);
             var tint = Mul(def.Tint, hz.Tint);
             var modernHazard = _meteors?.AddHazard(hz, pos, age + _alphaInterp * World.Dt) == true
-                || _fireWall?.Add(hz, pos, age + _alphaInterp * World.Dt) == true;
+                || _fireWall?.Add(hz, pos, age + _alphaInterp * World.Dt) == true
+                || _blizzard?.Add(hz, pos, age + _alphaInterp * World.Dt) == true;
             if (!modernHazard && def.Scatter is { } scatter)
             {
                 var key = StableHash.Of((uint)hz.SpawnTick, hz.Id.Key);
@@ -1649,6 +1656,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
 
     private void CollectEffectLights(WorldFrame f)
     {
+        _blizzard?.AddLights(f);   // 블리자드 원화 조각마다 작은 푸른 빛(2026-12-01)
         // 번개 섬광: 쏜 자리 위 흰푸른 빛. 차지드 볼트는 주변만, 상위 주문은 방 벽·기둥 그림자까지 넓게 비춘다.
         if (Fx.FlashLevel((f.StageTick + _alphaInterp) * World.Dt) is var flash and > 0.01f)
             f.ShortLights.Add(new PointLight(Fx.FlashPos, LightningFlashRadius * Fx.FlashRadiusMultiplier, LightningFlashColor, flash * LightningFlashIntensity, LightningFlashHeight));
@@ -2510,6 +2518,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _fireSpells?.Draw(batch, toTarget, new Int2(_worldRT.Width, _worldRT.Height));
         _inferno?.Draw(batch, toTarget, new Int2(_worldRT.Width, _worldRT.Height));
         _meteors?.DrawAir(batch, toTarget, new Int2(_worldRT.Width, _worldRT.Height));
+        _blizzard?.DrawShards(batch, toTarget, new Int2(_worldRT.Width, _worldRT.Height));
 
         // 바닥에서 올라오는 예고 불빛(2026-11-15 "바닥에서 붉은 불빛이 나는 느낌으로") — 빛 곱하기 뒤 가산이라 밝은 바닥 위에서도 보이고, 블룸이 번지게 한다
         _groundGlow?.Draw(batch, prim.Pixel, f.GroundLights, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), BlendState.Additive, filter: false,
@@ -2989,6 +2998,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _teleportFlash?.Dispose();
         _meteors?.Dispose();
         _fireWall?.Dispose();
+        _blizzard?.Dispose();
         _inferno?.Dispose();
         _shaderLight?.Dispose();
         _bloom?.Dispose();

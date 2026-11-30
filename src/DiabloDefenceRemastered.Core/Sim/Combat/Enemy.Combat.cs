@@ -29,7 +29,13 @@ public sealed partial class Enemy
     /// 지금 죽으면 남는 몸 상태(2026-11-30 원소 죽음): 얼어 있으면 깨짐, 타고 있으면 그을림(둘 다면 얼음 먼저). 시체 그림(<c>DeathHooksSystem</c>)과
     /// 시체 폭발이 쓰는 시체 목록(<c>DamageResolveSystem</c> — 깨지거나 탄 몸은 남기지 않음)이 같은 판단을 쓴다.
     /// </summary>
-    public Contracts.DeathMark DeathMark => FrozenTime > 0f ? Contracts.DeathMark.Shatter : BurnTime > 0f ? Contracts.DeathMark.Burnt : Contracts.DeathMark.None;
+    public Contracts.DeathMark DeathMark => FrozenTime > 0f || ShatterKill ? Contracts.DeathMark.Shatter : BurnTime > 0f ? Contracts.DeathMark.Burnt : Contracts.DeathMark.None;
+
+    /// <summary>
+    /// 죽인 한 방이 "죽이면 깨짐" 무기(<c>base.shatter_kill</c> — 블리자드, 2026-12-01 사용자 "블리자드로 죽을 땐 깨지게, 한 번에 죽어도")였나.
+    /// 얼어 있지 않아도 <see cref="DeathMark"/> 가 깨짐 — 그림·소리·시체 폭발 제외가 얼어 죽은 것과 같다. <c>DamageResolveSystem</c> 이 처치 순간 켠다.
+    /// </summary>
+    public bool ShatterKill;
     /// <summary>독(2026-11-18 네크로맨서): 탐과 같은 칸 구성.</summary>
     public float PoisonTime, PoisonDps, PoisonTickIn, PoisonPct;
     public sbyte PoisonSlot = -1;
@@ -57,6 +63,7 @@ public sealed partial class Enemy
         PoisonTime = PoisonDps = PoisonTickIn = PoisonPct = 0f;
         PoisonSlot = -1;
         ColdStacks = 0;
+        ShatterKill = false;
         CurseTime = CurseAmp = CurseWeaken = CurseResistDown = 0f;
         CurseFx = null;
         CurseTick = 0;

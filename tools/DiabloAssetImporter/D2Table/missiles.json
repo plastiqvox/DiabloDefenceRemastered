@@ -97,6 +97,10 @@
     { "out": "d2/sound/poisonimpact1.wav", "path": "data\\global\\sfx\\combat\\impact\\green1.wav" },
     { "out": "d2/sound/icebolt2.wav",      "path": "data\\global\\sfx\\skill\\sorceress\\icebolt2.wav" },
     { "out": "d2/sound/hydraappear1.wav",  "path": "data\\global\\sfx\\monster\\hydra\\appear1.wav" },
-    { "out": "d2/sound/teleport.wav",      "path": "data\\global\\sfx\\skill\\sorceress\\teleport.wav" }
+    { "out": "d2/sound/teleport.wav",      "path": "data\\global\\sfx\\skill\\sorceress\\teleport.wav" },
+    // 얼어 죽은 몸이 깨질 때(sounds.txt ESOUND_IMPACT_SHATTER_1~3) — 블리자드로 죽은 적(2026-12-01)
+    { "out": "d2/sound/shatter1.wav",      "path": "data\\global\\sfx\\combat\\impact\\shatter1.wav" },
+    { "out": "d2/sound/shatter2.wav",      "path": "data\\global\\sfx\\combat\\impact\\shatter2.wav" },
+    { "out": "d2/sound/shatter3.wav",      "path": "data\\global\\sfx\\combat\\impact\\shatter3.wav" }
   ]
 }

@@ -5,7 +5,8 @@
     { "id": "blizzard", "circle": 5, "element": "cold", "name": "블리자드", "icon": { "sprite": "d2icon_blizzard" }, "cast_clip": "cast_lightning", "mana_cost": 55, "cast_time": 1.0,
       "pattern": "ground_pool", "targeting": { "type": "locked", "radius": 480 }, "effect": "fx_blizzard",
       "max_level": 8,
-      "base": { "hit_interval": 0.25 },
+      // freeze_stacks 3: 장판 틱(0.25초)마다 둔화, 세 번째에 얼음(기본 다섯 번은 채우기 전에 대부분 죽었다). shatter_kill: 블리자드로 죽으면 늘 깨짐(한 번에 죽어도) — 2026-12-01 사용자
+      "base": { "hit_interval": 0.25, "freeze_stacks": 3, "shatter_kill": 1 },
       "levels": {
         "tick_damage": [16, 18, 20, 23, 26, 29, 33, 38],
         "radius":      [90, 95, 100, 105, 110, 115, 120, 130],

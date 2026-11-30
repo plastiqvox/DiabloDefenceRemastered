@@ -202,6 +202,12 @@ public sealed class SoundRouter(GameDefs defs)
     public bool TryCorpse(in CorpseSpawned corpse, out SoundRequest request)
     {
         request = default;
+        // 깨져 죽음(2026-12-01 — 얼어 죽거나 블리자드로 죽음): 몬스터 죽음 소리 대신 디아2 얼음 깨지는 소리(ui.enemy_shatter)
+        if (corpse.Mark == DeathMark.Shatter && corpse.Enemy is { } frozen && Bindings.Ui.TryGetValue(UiKeys.EnemyShatter, out var shatter))
+        {
+            request = new SoundRequest(shatter.Def, corpse.Tick, corpse.Pos, null, SoundLimit.MonsterDeath, frozen.Id);
+            return true;
+        }
         if (corpse.Enemy is not { } e || EnemySound(e, UnitRole.Death) is not { } sound) return false;
         request = e.Rank != DefRank.Normal
             ? new SoundRequest(sound, corpse.Tick, corpse.Pos, BossCategory)
@@ -307,8 +313,10 @@ public static class UiKeys
     public const string ShopDenied = "shop_denied";
     /// <summary>보물 상자가 열려 책이 떨어짐(v0.9.1 <c>ChestDrop</c>).</summary>
     public const string ChestDrop = "chest_drop";
-    /// <summary>순간이동 도착(보스 묶음 B <c>CueKind.Blink</c> — 원작 순간이동 소리는 다음 가져오기 때, 지금은 <c>holybolt</c> 빌림).</summary>
+    /// <summary>순간이동 도착(보스 묶음 B <c>CueKind.Blink</c> — 2026-12-01 부터 디아2 순간이동 소리).</summary>
     public const string Blink = "blink";
+    /// <summary>적이 깨져 죽음(시체 <c>DeathMark.Shatter</c> — 2026-12-01 디아2 shatter). 몬스터 죽음 소리 대신.</summary>
+    public const string EnemyShatter = "enemy_shatter";
     /// <summary>장비 끼우기(칸 종류를 모르거나 그 칸 키가 없을 때).</summary>
     public const string EquipOther = "equip";
     public const string EquipHead = "equip_head";
@@ -334,6 +342,6 @@ public static class UiKeys
     public static IReadOnlyList<string> All { get; } =
     [
         MenuMove, MenuSelect, LevelUp, ChestOpen, ElitePack, DoorOpen, RoomClear, PotionDrink,
-        PotionDenied, HealOnEnter, ShopBuy, ShopDenied, ChestDrop, Blink, EquipOther, EquipHead, EquipBody, EquipBodyHeavy, EquipShield, EquipStaff, EquipRing,
+        PotionDenied, HealOnEnter, ShopBuy, ShopDenied, ChestDrop, Blink, EnemyShatter, EquipOther, EquipHead, EquipBody, EquipBodyHeavy, EquipShield, EquipStaff, EquipRing,
     ];
 }
