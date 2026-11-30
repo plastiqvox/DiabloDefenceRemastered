@@ -88,6 +88,12 @@ public enum CueKind : byte
 /// <param name="Source">낸 개체(보스·적 ID 등, 없으면 default).</param>
 public readonly record struct CueEvent(int Tick, CueKind Kind, Vector2 Pos, IDef? Subject, EntityId Source = default);
 
+/// <summary>실제 이동·충돌로 확정된 번개 경로. 프레임 사이의 튕김도 표시 쪽에 전달한다.</summary>
+public readonly record struct ProjectileTrace(int Tick, EntityId Id, ProjectileDef Def, Vector2 From, Vector2 To, bool Turn, bool End)
+{
+    public static bool Tracks(Projectile p) => p.Faction == Faction.Hero && p.Def.Id is "pj_lightning" or "pj_chain_lightning";
+}
+
 // 알림 문구는 표시 이벤트가 아니다: HUD 문구의 출처는 World.Banner(BannerState) 하나다(WP4 가 쓰고 WP6 이 읽는다).
 
 /// <summary>
@@ -105,12 +111,14 @@ public sealed class PresentationBuffer
     public EventList<ShakeEvent> Shakes { get; } = new(8);
     /// <summary>소리 신호(7.9). 프레임 끝 PlayScene: FxSystem.Consume → Audio.Consume → Clear.</summary>
     public EventList<CueEvent> Cues { get; } = new(64);
+    public EventList<ProjectileTrace> ProjectileTraces { get; } = new(32);
 
     public void Effect(in FxEvent e) { if (Enabled) Effects.Add(e); }
     public void Damage(in DamageNumber e) { if (Enabled) DamageNumbers.Add(e); }
     public void Corpse(in CorpseSpawned e) { if (Enabled) Corpses.Add(e); }
     public void Shake(in ShakeEvent e) { if (Enabled) Shakes.Add(e); }
     public void Cue(in CueEvent e) { if (Enabled) Cues.Add(e); }
+    public void Trace(in ProjectileTrace e) { if (Enabled) ProjectileTraces.Add(e); }
 
     public void Clear()
     {
@@ -119,5 +127,6 @@ public sealed class PresentationBuffer
         Corpses.Clear();
         Shakes.Clear();
         Cues.Clear();
+        ProjectileTraces.Clear();
     }
 }

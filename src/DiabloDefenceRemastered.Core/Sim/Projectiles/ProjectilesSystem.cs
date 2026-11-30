@@ -137,6 +137,7 @@ public sealed class ProjectilesSystem : ISimSystem
                 blocked = true;
             }
 
+            var bounces = p.BouncesLeft;
             var ended = p.Faction == Faction.Hero ? HitEnemies(world, p, from, to) : HitHero(world, p, from, to);
             if (!ended && p.Motion != MotionKind.Orbit)
             {
@@ -144,6 +145,8 @@ public sealed class ProjectilesSystem : ISimSystem
                 p.TimeLeft -= World.Dt;
                 ended = blocked || p.RangeLeft <= 0f || p.TimeLeft <= 1e-5f;
             }
+            if (world.Presentation.Enabled && ProjectileTrace.Tracks(p))
+                world.Presentation.Trace(new ProjectileTrace(world.Tick, p.Id, p.Def, from, p.Pos, p.BouncesLeft != bounces, ended));
             if (ended)
             {
                 End(world, p);

@@ -21,15 +21,15 @@ public sealed class LightningCastRibbon : IDisposable
     }
 
     /// <summary>길이를 따라 UV를 잇고 꺾인 이음새는 마이터로 연결한다. 시전 전류는 발 깊이를 넣어 3D 방과 맞물린다.</summary>
-    public void Add(ReadOnlySpan<Vector2> points, ReadOnlySpan<float> widths, Texture2D texture, float alpha, uint seed, float footY = 0f, bool groundPlane = false)
+    public void Add(ReadOnlySpan<Vector2> points, ReadOnlySpan<float> widths, Texture2D texture, float alpha, uint seed, float footY = 0f, bool groundPlane = false, float depthLift = 0f, Color? tint = null, float widthScale = 1f)
     {
-        if (points.Length < 2 || points.Length > 17 || widths.Length != points.Length - 1 || alpha <= 0f) return;
+        if (points.Length < 2 || points.Length > 65 || widths.Length != points.Length - 1 || alpha <= 0f) return;
         _texture = texture;
         var needed = _count + (points.Length - 1) * 6;
         if (needed > _vertices.Length) Array.Resize(ref _vertices, Math.Max(needed, _vertices.Length * 2));
-        Span<Vector2> left = stackalloc Vector2[17];
-        Span<Vector2> right = stackalloc Vector2[17];
-        Span<float> u = stackalloc float[17];
+        Span<Vector2> left = stackalloc Vector2[65];
+        Span<Vector2> right = stackalloc Vector2[65];
+        Span<float> u = stackalloc float[65];
         var distance = StableHash.ToUnit(StableHash.Of(seed, 89u));
         for (var i = 0; i < points.Length; i++)
         {
@@ -43,7 +43,7 @@ public sealed class LightningCastRibbon : IDisposable
             miter = miter.LengthSquared() < 1e-4f ? n1 : Vector2.Normalize(miter);
             var width = i == 0 ? widths[0] : i == points.Length - 1 ? widths[^1] : (widths[i - 1] + widths[i]) * 0.5f;
             // 재질의 가는 흰 심은 높이의 약 1.8%, 나머지는 투명한 코로나 여백이다.
-            var half = (18f + 12f * width) * 0.5f;
+            var half = (18f + 12f * width) * 0.5f * widthScale;
             var extent = MathF.Min(half / MathF.Max(0.25f, Vector2.Dot(miter, n1)), half * 1.8f);
             left[i] = points[i] - miter * extent;
             right[i] = points[i] + miter * extent;
@@ -53,12 +53,12 @@ public sealed class LightningCastRibbon : IDisposable
         for (var i = 0; i < points.Length - 1; i++)
         {
             var gain = footY > 0f ? 2.2f : 1f;
-            var c0 = Tint(alpha * (i == 0 ? 0.35f : 1f), gain);
-            var c1 = Tint(alpha * (i + 1 == points.Length - 1 ? 0.15f : 1f), gain);
-            var a = Vertex(left[i], u[i], 0f, c0, footY, groundPlane);
-            var b = Vertex(right[i], u[i], 1f, c0, footY, groundPlane);
-            var c = Vertex(left[i + 1], u[i + 1], 0f, c1, footY, groundPlane);
-            var d = Vertex(right[i + 1], u[i + 1], 1f, c1, footY, groundPlane);
+            var c0 = Tint(alpha * (i == 0 ? 0.35f : 1f), gain, tint);
+            var c1 = Tint(alpha * (i + 1 == points.Length - 1 ? 0.15f : 1f), gain, tint);
+            var a = Vertex(left[i], u[i], 0f, c0, footY, groundPlane, depthLift);
+            var b = Vertex(right[i], u[i], 1f, c0, footY, groundPlane, depthLift);
+            var c = Vertex(left[i + 1], u[i + 1], 0f, c1, footY, groundPlane, depthLift);
+            var d = Vertex(right[i + 1], u[i + 1], 1f, c1, footY, groundPlane, depthLift);
             _vertices[_count++] = a;
             _vertices[_count++] = b;
             _vertices[_count++] = c;
@@ -88,10 +88,10 @@ public sealed class LightningCastRibbon : IDisposable
         }
     }
 
-    private static VertexPositionColorTexture Vertex(Vector2 p, float u, float v, Color color, float footY, bool groundPlane) =>
-        new(new XnaVector3(p.X, p.Y, footY > 0f ? Math.Clamp((groundPlane ? p.Y : footY) / 4096f, 1e-5f, 1f) : 0f), color, new XnaVector2(u, v));
+    private static VertexPositionColorTexture Vertex(Vector2 p, float u, float v, Color color, float footY, bool groundPlane, float depthLift) =>
+        new(new XnaVector3(p.X, p.Y, footY > 0f ? Math.Clamp((groundPlane ? p.Y + depthLift : footY) / 4096f, 1e-5f, 1f) : 0f), color, new XnaVector2(u, v));
 
-    private static Color Tint(float alpha, float gain) => new Color(155, 205, 255) * Math.Clamp(alpha * 0.45f * gain, 0f, 1f);
+    private static Color Tint(float alpha, float gain, Color? tint) => (tint ?? new Color(155, 205, 255)) * Math.Clamp(alpha * 0.45f * gain, 0f, 1f);
 
     public void Dispose() => _effect?.Dispose();
 }

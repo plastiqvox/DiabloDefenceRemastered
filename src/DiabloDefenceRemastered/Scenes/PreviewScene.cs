@@ -43,7 +43,7 @@ namespace DiabloDefenceRemastered.Scenes;
 /// </summary>
 public sealed class PreviewScene : IScene, IDisposable
 {
-    public static readonly string[] Targets = ["sprites", "enemies", "effects", "tiles", "blend", "fog", "loot", "monsters", "bosses", "hero", "cast-lightning", "loading", "lantern-buff", "minimap", "hero-staff", "fire-spells", "meteor", "fire-wall", "inferno", "hydra", "fire-cast"];
+    public static readonly string[] Targets = ["sprites", "enemies", "effects", "tiles", "blend", "fog", "loot", "monsters", "bosses", "hero", "cast-lightning", "lightning-bolts", "loading", "lantern-buff", "minimap", "hero-staff", "fire-spells", "meteor", "fire-wall", "inferno", "hydra", "fire-cast"];
     public const int PageTicks = 240;
     public const int SceneTicks = 60;
 
@@ -85,6 +85,11 @@ public sealed class PreviewScene : IScene, IDisposable
     private WeaponDef? _lightningSpell;
     private int _lightningCycle = -1;
     private bool _lightningFired;
+    private readonly Core.Sim.Projectiles.ProjectilesSystem _boltProjectiles = new();
+    private int _boltCycle = -1;
+    private bool _boltFired;
+    private Vector2 _boltOrigin;
+    private WeaponDef? _boltSpell;
 
     /// <param name="target"><see cref="AppOptions.Preview"/> 값.</param>
     public PreviewScene(AppServices app, string target)
@@ -106,11 +111,11 @@ public sealed class PreviewScene : IScene, IDisposable
 
     public void Enter(SceneStack stack)
     {
-        if (_target is not ("cast-lightning" or "loading" or "lantern-buff" or "minimap" or "hero-staff" or "fire-spells" or "meteor" or "fire-wall" or "inferno" or "hydra" or "fire-cast")) Art.PreloadAll();
-        if (_target is "tiles" or "fog" or "loot" or "cast-lightning" or "lantern-buff" or "hero-staff" or "fire-spells" or "meteor" or "fire-wall" or "inferno" or "hydra" or "fire-cast") _world = CreateWorld();
+        if (_target is not ("cast-lightning" or "lightning-bolts" or "loading" or "lantern-buff" or "minimap" or "hero-staff" or "fire-spells" or "meteor" or "fire-wall" or "inferno" or "hydra" or "fire-cast")) Art.PreloadAll();
+        if (_target is "tiles" or "fog" or "loot" or "cast-lightning" or "lightning-bolts" or "lantern-buff" or "hero-staff" or "fire-spells" or "meteor" or "fire-wall" or "inferno" or "hydra" or "fire-cast") _world = CreateWorld();
         if (_target == "hero-staff" && _world is not null) SetupHeroStaff(_world);
         if (_target == "fire-spells" && _world is not null) SetupFireSpells(_world);
-        if (_target is "fog" or "loot" or "cast-lightning" or "lantern-buff" or "hero-staff" or "fire-spells" or "meteor" or "fire-wall" or "inferno" or "hydra" or "fire-cast" && _world is not null)
+        if (_target is "fog" or "loot" or "cast-lightning" or "lightning-bolts" or "lantern-buff" or "hero-staff" or "fire-spells" or "meteor" or "fire-wall" or "inferno" or "hydra" or "fire-cast" && _world is not null)
         {
             _renderer = new WorldRenderer(_app);
             _renderer.Attach(_world);
@@ -121,6 +126,14 @@ public sealed class PreviewScene : IScene, IDisposable
             if (_target == "fire-cast") SetupFireCast(_world);
             if (_target == "loot") SetupLoot(_world);
             if (_target == "cast-lightning") SetupCastLightning(_world);
+            if (_target == "lightning-bolts")
+            {
+                _world.Spatial = new Core.Spatial.SpatialHash(_world);
+                if (_world.Arena is { } grid)
+                    _world.Hero.Pos = _world.Hero.PrevPos = grid.Iso.ToWorld(new TileCoord(grid.Size * 0.5f, grid.Size * 0.5f));
+                _boltOrigin = _world.Hero.Pos;
+                TickLightningBolts(_world);
+            }
             if (_target == "lantern-buff") SetupLanternBuff(_world);
         }
     }
@@ -130,6 +143,11 @@ public sealed class PreviewScene : IScene, IDisposable
     public void FixedTick(in AppTick t, InputFrame input)
     {
         _now = t.Value;
+        if (_target == "lightning-bolts" && _world is { } bolts)
+        {
+            TickLightningBolts(bolts);
+            return;
+        }
         if (_target == "fire-cast" && _world is { } floorCast)
         {
             TickFireCast(floorCast);
@@ -201,6 +219,10 @@ public sealed class PreviewScene : IScene, IDisposable
         if (_target is "sprites" or "enemies" or "effects" or "blend" or "monsters" or "bosses" or "hero") rc.Device.Clear(Color.Black);
         switch (_target)
         {
+            case "lightning-bolts":
+                if (_world is not null && _renderer is not null) _renderer.Draw(_world, rc, 1f);
+                DrawTitle(rc, $"{_boltSpell?.Name} — 진행하는 번개·관통·적 사이 연쇄 / 8방향");
+                break;
             case "fire-cast":
                 if (_world is not null && _renderer is not null) _renderer.Draw(_world, rc, 1f);
                 DrawTitle(rc, $"불 시전 — {_floorSpell?.Name} / {(_floorCancelled ? "시전 취소·잔불 소멸" : "발밑 점화·소멸·시전 뒤 이동")} / 8방향");
@@ -789,6 +811,71 @@ public sealed class PreviewScene : IScene, IDisposable
     }
 
     /// <summary>사용자 저장·전투 없이 실제 월드 렌더로 번개 시전만 반복한다.</summary>
+    private void TickLightningBolts(World w)
+    {
+        w.Tick = (int)_now;
+        _begin.Tick(w);
+        var time = _now * World.Dt;
+        var cycle = (int)(time / 3f);
+        var phase = time - cycle * 3f;
+        var spell = _boltSpell = w.Defs.Weapons.Get(cycle % 2 == 0 ? "lightning" : "chain_lightning");
+        var direction = Vector2.Normalize(FacingMath.FromColumn(cycle / 2 % 8, 8));
+        if (cycle != _boltCycle)
+        {
+            _boltCycle = cycle; _boltFired = false;
+            w.Projectiles.Clear(); w.Enemies.Clear(); w.Pickups.Clear();
+            w.Lamps.Clear(); w.LampsPlaced = true; _renderer!.Fx.Clear();
+            w.Hero.Pos = w.Hero.PrevPos = _boltOrigin - direction * 150f;
+            w.Hero.Facing = direction;
+            var normal = new Vector2(-direction.Y, direction.X);
+            var enemyDef = w.Defs.Enemies.TryGet("zombie", out var zombie) ? zombie : PickEnemy(false);
+            if (enemyDef is not null)
+                for (var i = 0; i < 4; i++)
+                {
+                    ReadOnlySpan<float> sides = [0f, 65f, -35f, 60f];
+                    var enemy = w.Enemies.Add();
+                    enemy.Def = enemyDef;
+                    enemy.Pos = enemy.PrevPos = w.Hero.Pos + direction * (115f + i * 85f) + normal * (cycle % 2 == 0 ? 0f : sides[i]);
+                    enemy.Hp = enemy.MaxHp = 100000f;
+                    enemy.Radius = enemyDef.Radius ?? enemyDef.Sprites.Def.BaseRadius * enemyDef.Scale;
+                    enemy.Life = LifeState.Active; enemy.FinalScale = enemyDef.Scale;
+                    enemy.Visual = new EnemyVisual { AlphaMul = 1f };
+                    enemy.Facing = -direction; enemy.BodyTop = enemyDef.Sprites.Def.BodyHeight * enemyDef.Scale;
+                    enemy.Anim.Play(ClipKind.Idle, loop: true);
+                    if (i == 0) w.Hero.TargetId = enemy.Id;
+                }
+            ((Core.Spatial.SpatialHash)w.Spatial).Rebuild();
+            w.Hero.Weapons[0].Def = spell;
+            w.Hero.Weapons[0].Level = spell.MaxLevel;
+            w.Hero.Weapons[0].Pattern = default;
+        }
+        if (!_boltFired && phase >= spell.CastTime)
+        {
+            var pattern = FirePatterns.Of(spell);
+            var stats = WeaponStats.Resolve(spell, spell.MaxLevel, w.Hero.Stats, pattern);
+            _boltFired = pattern.Fire(w, 0, ref w.Hero.Weapons[0], stats);
+            w.Presentation.Cue(new CueEvent(w.Tick, CueKind.WeaponFired, w.Hero.Pos, spell));
+            _app.Log.Info($"LIGHTNING_BOLT spell={spell.Id} fired={_boltFired} direction={cycle / 2 % 8}");
+        }
+        _boltProjectiles.Tick(w);
+        foreach (ref readonly var trace in w.Presentation.ProjectileTraces.AsSpan())
+            if (trace.Turn || trace.End)
+                _app.Log.Info($"LIGHTNING_PATH spell={spell.Id} tick={trace.Tick} turn={trace.Turn} end={trace.End} from={trace.From} to={trace.To}");
+        var active = phase < spell.CastTime;
+        var set = w.HeroClass?.Sprites.Def;
+        var clip = set?.Clips.Get(spell.CastClip);
+        var length = clip is null ? .6f : clip.Sprite.Def.Frames * (clip.FrameTime ?? set!.FrameTime);
+        w.Hero.SpellCastTotal = spell.CastTime;
+        w.Hero.SpellCast = active ? spell.CastTime - phase : 0f;
+        w.Hero.SpellCastSlot = active ? 0 : -1;
+        w.Hero.CastAnimSpell = spell;
+        w.Hero.Anim.Play(active ? spell.CastClip : ClipKind.Idle, loop: !active);
+        w.Hero.Anim.Time = active ? phase / spell.CastTime * length : phase - spell.CastTime;
+        w.Hero.Anim.Done = false;
+        _renderer!.Fx.Consume(w.Presentation, w.Tick);
+        w.Presentation.Clear();
+    }
+
     private void SetupCastLightning(World w)
     {
         w.Enemies.Clear();

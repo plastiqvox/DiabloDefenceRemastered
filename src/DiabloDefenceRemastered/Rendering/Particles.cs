@@ -59,6 +59,7 @@ public sealed class Particles
                 if (MeteorArt.IsTarget(p)) continue;
                 // 하이드라 화염탄의 연소·불티는 프레임 원화에 있다. 바닥 자리에 큰 빛점 꼬리를 중복해서 남기지 않는다.
                 if (p.Def.Id == "pj_hydra_bolt") continue;
+                if (ProjectileTrace.Tracks(p)) continue;   // 연속 번개 경로는 LightningBoltArt가 그린다.
                 var r = p.Def.Radius * (p.Scale > 0f ? p.Scale : 1f);
                 var at = p.Pos - p.Vel * back;
                 if (light.Fx == LightFx.Embers && FireSpellArt.IsTarget(p.Def.Id))

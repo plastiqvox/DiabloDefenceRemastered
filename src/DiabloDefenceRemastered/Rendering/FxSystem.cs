@@ -43,6 +43,8 @@ public sealed class FxSystem : IWorldBound
     public void Consume(PresentationBuffer buffer, int stageTick)
     {
         var now = stageTick * World.Dt;
+        foreach (ref readonly var trace in buffer.ProjectileTraces.AsSpan()) LightningBolts.Add(trace);
+        LightningBolts.Expire(now);
         foreach (ref readonly var e in buffer.Effects.AsSpan())
         {
             AddEffect(e);
@@ -92,6 +94,7 @@ public sealed class FxSystem : IWorldBound
 
     /// <summary>그을음·피 자국(2026-11-29 — 그리기는 <c>BloodPoolRenderer.DrawMarks</c>).</summary>
     public FloorMarks Marks { get; } = new();
+    public LightningBoltArt LightningBolts { get; } = new();
 
     /// <summary>같은 세기 이하의 번개 섬광 사이 최소 간격(틱 — 0.45초). 더 센 주문은 즉시 덮는다.</summary>
     public const int FlashGapTicks = 27;
@@ -140,6 +143,7 @@ public sealed class FxSystem : IWorldBound
         FlashRadiusMultiplier = 1f;
         Numbers.Clear();
         Marks.Clear();
+        LightningBolts.Clear();
         Particles.Clear();
     }
 

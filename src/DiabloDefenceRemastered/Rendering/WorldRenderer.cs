@@ -1696,6 +1696,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         }
         _fireCast?.AddLights(f);
         LightningCastArt.AddLight(f, _heroSet, (f.StageTick - 1 + _alphaInterp) * World.Dt);
+        if (Art.Store.Load(LightningCastRibbon.MaterialFile) is not null)
+            Fx.LightningBolts.AddLights(f, (f.StageTick - 1 + _alphaInterp) * World.Dt);
         // 불·전기는 발둘레에서 올라오는 효과가 비춘다. 나머지 원소는 기존 시전 점 빛을 사용한다.
         if (f.World.Hero is { Dead: false, SpellCast: > 0f, SpellCastTotal: > 0f } caster)
         {
@@ -1717,14 +1719,15 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             if (p.Removed || p.Def.Light is not { } pl) continue;
             var modernFire = _fireSpells is { Ready: true } && FireSpellArt.IsTarget(p.Def.Id);
             var modernInferno = _inferno is { Ready: true } && InfernoArt.IsTarget(p);
-            var firePulse = modernInferno ? 0.45f : modernFire ? 0.72f * (0.90f + 0.10f * MathF.Sin((p.Age + _alphaInterp * World.Dt) * 23f + p.Id.Slot)) : 1f;
+            var modernLightning = ProjectileTrace.Tracks(p);
+            var firePulse = modernLightning ? 0.42f : modernInferno ? 0.45f : modernFire ? 0.72f * (0.90f + 0.10f * MathF.Sin((p.Age + _alphaInterp * World.Dt) * 23f + p.Id.Slot)) : 1f;
             var color = modernInferno ? InfernoArt.LightColor(pl.Color, p.Age + _alphaInterp * World.Dt) : pl.Color;
-            f.ShortLights.Add(new PointLight(Vector2.Lerp(p.PrevPos, p.Pos, _alphaInterp), pl.Radius * (p.Scale > 0f ? p.Scale : 1f), color, pl.Intensity * firePulse, pl.Height));
+            f.ShortLights.Add(new PointLight(Vector2.Lerp(p.PrevPos, p.Pos, _alphaInterp), pl.Radius * (p.Scale > 0f ? p.Scale : 1f) * (modernLightning ? 0.55f : 1f), color, pl.Intensity * firePulse, pl.Height));
             AddHeat(f);
             // 빙결 탄은 그림 모양 빛을 찍지 않는다(2026-11-29 사용자 "빙결 마법은 잔상에 광원보다 김이 나도록" — 파편마다 키운 그림이 빛 지도·발광·블룸으로 하얀 점 무리를 남겼다). 점 빛·김(FrostMist)은 그대로
             if (pl.Fx == LightFx.Frost) continue;
             // 화염탄의 움직이는 불꼬리는 본 그림에 있다. 키운 그림 모양 빛이 원화를 희게 덮지 않도록 점 빛만 남긴다.
-            if (p.Def.Id == "pj_hydra_bolt") continue;
+            if (p.Def.Id == "pj_hydra_bolt" || ProjectileTrace.Tracks(p)) continue;
             // 그림 모양 빛은 주문 탄만 — 소환수(골렘, 서서 때리는 그림이 있는 쫓는 투사체)는 몸 그림이 1.8배로 번져 둘레에 잔상처럼 남았다(2026-11-28 사용자 "골렘 주변에 잔상"). 점 빛은 그대로
             if (!modernFire && !modernInferno && !(_meteors is { Ready: true } && MeteorArt.IsTarget(p)) && p.Def.AttackSprite is null && ProjectileSprite(p) is { } draw) Stamp(f, draw, pl.Color, pl.Intensity * ProjectileStampGain);
             // 떨어지는 돌(메테오)도 빛 — 내려올수록 바닥이 밝아짐. 그림 모양 빛은 찍지 않는다(2026-11-29 사용자 "메테오가 잔상지는 것처럼": 공중의 돌을 키워 찍어 흐린 큰 돌이 따라다녔다)
@@ -2363,10 +2366,12 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private void DrawLayer7(SpriteBatch batch, WorldFrame f, Primitives prim, Matrix toTarget)
     {
         var w = f.World;
+        var lightningMaterial = Art.Store.Load(LightningCastRibbon.MaterialFile);
         // 투사체(속도 방향 열, 주인공 투사체는 가산 한 겹 더, 적 투사체는 붉은 테)
         foreach (var p in w.Projectiles.Items)
         {
             if (_meteors is { Ready: true } && MeteorArt.IsTarget(p)) continue;
+            if (lightningMaterial is not null && ProjectileTrace.Tracks(p)) continue;
             if (!p.Removed && FallSprite(p) is { } fall) (p.Def.Fall!.Blend == BlendKind.Additive ? _additive : _alpha7).Add(fall);
             if (!p.Removed && _fireSpells?.AddProjectile(p, _alphaInterp) == true) continue;
             if (_inferno?.AddProjectile(p, _alphaInterp) == true) continue;
@@ -2390,6 +2395,13 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _arcs.Clear();
         _castLightning.Clear();
         var now = (f.StageTick - 1 + _alphaInterp) * World.Dt;
+        if (lightningMaterial is not null)
+        {
+            Fx.LightningBolts.Build(_castLightning, lightningMaterial, now);
+            foreach (var fx in Fx.Effects)
+                if (fx.Event.Def.Procedural == "lightning_arc_hit")
+                    LightningBoltArt.BuildImpact(_castLightning, lightningMaterial, fx.Event, now - fx.Event.Tick * World.Dt);
+        }
         Fx.Particles.ForEach(now, (pos, size, color, a, core) => Mote(prim, pos, size, color, a, core), (p, a) => { if (p.Size >= Particles.BoltSize) Bolt(p.P0, p.P0 + p.V, p.Seed, a); else Zigzag(p.P0, p.P0 + p.V, p.Seed, p.Color, a); });
         DrawLightningCast(f, prim, now);
         CastSwirl(f);
@@ -2397,6 +2409,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         foreach (var p in w.Projectiles.Items)
         {
             if (p.Removed || p.Def.Light is not { Fx: LightFx.Arcs } pl) continue;
+            if (lightningMaterial is not null && ProjectileTrace.Tracks(p)) continue;
             var c = Vector2.Lerp(p.PrevPos, p.Pos, _alphaInterp) - new Vector2(0f, pl.Height * 0.5f);
             var reach = MathF.Max(10f, p.Def.Radius * 2.2f) * (p.Scale > 0f ? p.Scale : 1f);
             Crackle(c, reach, StableHash.Of((uint)f.StageTick, (uint)p.Id.Slot, (uint)p.Id.Gen), 2, pl.Color, 0.8f);

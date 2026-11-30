@@ -1,0 +1,7 @@
+// 라이트닝·체인 라이트닝 타격: 몸 둘레의 짧은 방전. 번개 경로와 같은 자체 재질을 코드로 그린다.
+{
+  "effects": [
+    { "id": "fx_lightning_arc_hit", "procedural": "lightning_arc_hit", "scale": 1.0, "blend": "additive",
+      "light": { "color": [140, 190, 255], "radius_mul": 0.65, "intensity": 0.28, "duration": 0.14 } }
+  ]
+}
