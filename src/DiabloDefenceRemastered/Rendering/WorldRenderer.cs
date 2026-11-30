@@ -50,6 +50,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private FireWallArt? _fireWall;
     /// <summary>블리자드 원화(2026-12-01 — 바닥 눈보라 + 떨어지는 얼음 조각, <see cref="BlizzardArt"/>). 못 읽으면 null(예전 흩뿌림 그림).</summary>
     private BlizzardArt? _blizzard;
+    /// <summary>프로스트 노바 원화(2026-12-01 — 시전당 퍼지는 냉기 띠 하나, <see cref="FrostNovaArt"/>). 못 읽으면 null(디아2 투사체 그림).</summary>
+    private FrostNovaArt? _frostNova;
     private InfernoArt? _inferno;
     private readonly UiCanvas _ui;
     private World? _world;
@@ -503,6 +505,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _meteors = MeteorArt.TryLoad(device, _app.Log);
             _fireWall = FireWallArt.TryLoad(device, _app.Log);
             _blizzard = BlizzardArt.TryLoad(device, _app.Log);
+            _frostNova = FrostNovaArt.TryLoad(device, _app.Log);
             _inferno = InfernoArt.TryLoad(device, _app.Log);
             try { _brightness = new Effect(device, File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Shaders", "Brightness.mgfxo"))); }
             catch (Exception e) { _app.Log.Info($"BRIGHTNESS shader=off reason=\"{e.GetType().Name}: {e.Message}\""); }   // 없으면 밝기 설정이 효과 없음
@@ -2386,11 +2389,13 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         var w = f.World;
         var lightningMaterial = Art.Store.Load(LightningCastRibbon.MaterialFile);
         var teleportTexture = Art.Store.Load(TeleportFlashArt.TextureFile);
+        var frostNovaTexture = _frostNova is null ? null : Art.Store.Load(FrostNovaArt.TextureFile);
         // 투사체(속도 방향 열, 주인공 투사체는 가산 한 겹 더, 적 투사체는 붉은 테)
         foreach (var p in w.Projectiles.Items)
         {
             if (_meteors is { Ready: true } && MeteorArt.IsTarget(p)) continue;
             if (NovaArt.IsTarget(p)) continue;
+            if (frostNovaTexture is not null && FrostNovaArt.IsTarget(p)) continue;   // 원화 띠가 대신(시전당 하나)
             if (lightningMaterial is not null && ProjectileTrace.Tracks(p)) continue;
             if (!p.Removed && FallSprite(p) is { } fall) (p.Def.Fall!.Blend == BlendKind.Additive ? _additive : _alpha7).Add(fall);
             if (!p.Removed && _fireSpells?.AddProjectile(p, _alphaInterp) == true) continue;
@@ -2519,6 +2524,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _inferno?.Draw(batch, toTarget, new Int2(_worldRT.Width, _worldRT.Height));
         _meteors?.DrawAir(batch, toTarget, new Int2(_worldRT.Width, _worldRT.Height));
         _blizzard?.DrawShards(batch, toTarget, new Int2(_worldRT.Width, _worldRT.Height));
+        _frostNova?.Draw(batch, frostNovaTexture, w, _alphaInterp, toTarget, new Int2(_worldRT.Width, _worldRT.Height), _shaderLight?.GroundRT, f.Camera, w.ViewSize);
 
         // 바닥에서 올라오는 예고 불빛(2026-11-15 "바닥에서 붉은 불빛이 나는 느낌으로") — 빛 곱하기 뒤 가산이라 밝은 바닥 위에서도 보이고, 블룸이 번지게 한다
         _groundGlow?.Draw(batch, prim.Pixel, f.GroundLights, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), BlendState.Additive, filter: false,
@@ -2999,6 +3005,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _meteors?.Dispose();
         _fireWall?.Dispose();
         _blizzard?.Dispose();
+        _frostNova?.Dispose();
         _inferno?.Dispose();
         _shaderLight?.Dispose();
         _bloom?.Dispose();

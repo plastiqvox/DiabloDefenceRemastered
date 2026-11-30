@@ -1,0 +1,25 @@
+{
+  "generator": "built-in image_gen",
+  "date": "2026-12-01",
+  "selected_generation": "exec-f72439d8-1a23-46f1-b001-cf36c8c753db.png",
+  "file": "wave.png",
+  "sha256": "1942adf496065b2dc1226891d937f403e5a72380b783d63fcdd50cdc3f03c281",
+  "alpha_mode": "preserve generated RGBA; recommend cutoff .02; skip frame16",
+  "raw_last_cell_alpha_max": 2,
+  "commercial_pixels_used": false,
+  "runtime_connected": false,
+  "prompts": [
+    {
+      "file": "wave.prompt.txt",
+      "sha256": "6d89a9e512cf41e6f4c061e99f2905be6b0b733ae0e5477d187daa38e5f49430"
+    },
+    {
+      "file": "wave.registration.prompt.txt",
+      "sha256": "8087260b1cd5b5a211dfa8565a5c9acd55601f7d56ebc028980ea16c7330d0c4"
+    },
+    {
+      "file": "wave.decay.prompt.txt",
+      "sha256": "d69c5537e207416feaa8ae45474fc780520e99caa3284bb1c5697b8da649a046"
+    }
+  ]
+}
