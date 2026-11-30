@@ -44,6 +44,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private readonly LightningCastRibbon _castLightning = new();
     private FireSpellArt? _fireSpells;
     private FireCastArt? _fireCast;
+    private TeleportFlashArt? _teleportFlash;
+    private Action<Vector2, Vector2, float>? _teleportFallback;
     private MeteorArt? _meteors;
     private FireWallArt? _fireWall;
     private InfernoArt? _inferno;
@@ -492,6 +494,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _burnFx = new TorchFx(device, TorchFx.Burning);
             _fireSpells = FireSpellArt.TryLoad(device, _app.Log);
             _fireCast = FireCastArt.TryLoad(device, _app.Log);
+            _teleportFlash = TeleportFlashArt.TryLoad(device, _app.Log);
             _meteors = MeteorArt.TryLoad(device, _app.Log);
             _fireWall = FireWallArt.TryLoad(device, _app.Log);
             _inferno = InfernoArt.TryLoad(device, _app.Log);
@@ -1664,6 +1667,11 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         foreach (var fx in Fx.Effects)
         {
             if (fx.Event.Def.Light is not { } light) continue;
+            if (TeleportArt.IsTarget(fx.Event.Def))
+            {
+                TeleportArt.AddLight(f, fx.Event, TeleportArt.Age(f, fx.Event, _alphaInterp));
+                continue;
+            }
             var age = (f.StageTick - fx.Event.Tick) * World.Dt;
             var duration = light.Duration ?? fx.Life;
             if (age > duration) continue;
@@ -2369,6 +2377,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     {
         var w = f.World;
         var lightningMaterial = Art.Store.Load(LightningCastRibbon.MaterialFile);
+        var teleportTexture = Art.Store.Load(TeleportFlashArt.TextureFile);
         // 투사체(속도 방향 열, 주인공 투사체는 가산 한 겹 더, 적 투사체는 붉은 테)
         foreach (var p in w.Projectiles.Items)
         {
@@ -2400,6 +2409,10 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         var now = (f.StageTick - 1 + _alphaInterp) * World.Dt;
         NovaArt.Build(_castLightning, lightningMaterial, f, _alphaInterp,
             lightningMaterial is null ? (a, b, alpha) => BoltLine(a, b, alpha, 1.3f) : null);
+        foreach (var fx in Fx.Effects)
+            if (TeleportArt.IsTarget(fx.Event.Def) && (_teleportFlash is null || teleportTexture is null))
+                TeleportArt.Build(_castLightning, lightningMaterial, fx.Event, TeleportArt.Age(f, fx.Event, _alphaInterp),
+                    lightningMaterial is null ? (_teleportFallback ??= DrawTeleportFallback) : null);
         if (lightningMaterial is not null)
         {
             Fx.LightningBolts.Build(_castLightning, lightningMaterial, now);
@@ -2492,6 +2505,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         foreach (var l in _arcs) BatchX.Line(batch, prim.Pixel, l.A, l.B, l.Width, l.Color.ToXna(l.Alpha));
         batch.End();
         _castLightning.Draw(batch.GraphicsDevice, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), _room is not null ? _shaderLight?.NoShadowEffect(toTarget, new Int2(_worldRT.Width, _worldRT.Height)) : null);
+        _teleportFlash?.Draw(batch, teleportTexture, Fx.Effects, f, _alphaInterp, toTarget,
+            new Int2(_worldRT.Width, _worldRT.Height), _room is not null ? DepthRead : null);
         _fireSpells?.Draw(batch, toTarget, new Int2(_worldRT.Width, _worldRT.Height));
         _inferno?.Draw(batch, toTarget, new Int2(_worldRT.Width, _worldRT.Height));
         _meteors?.DrawAir(batch, toTarget, new Int2(_worldRT.Width, _worldRT.Height));
@@ -2500,6 +2515,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _groundGlow?.Draw(batch, prim.Pixel, f.GroundLights, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), BlendState.Additive, filter: false,
                           TelegraphEmissive, f.StageTick / (float)World.TicksPerSecond, occlude: true);   // 발광은 바닥·윗면에만(유닛·벽 위에 덧칠하지 않음)
     }
+
+    private void DrawTeleportFallback(Vector2 a, Vector2 b, float alpha) => BoltLine(a, b, alpha, 1f);
 
     private void DrawLightningCast(WorldFrame f, Primitives prim, float time)
     {
@@ -2969,6 +2986,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _castLightning.Dispose();
         _fireSpells?.Dispose();
         _fireCast?.Dispose();
+        _teleportFlash?.Dispose();
         _meteors?.Dispose();
         _fireWall?.Dispose();
         _inferno?.Dispose();

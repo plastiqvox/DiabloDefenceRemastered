@@ -8,6 +8,13 @@
       "light": { "fx": "arcs", "color": [150, 185, 255], "radius_mul": 4.0, "duration": 0.25 } },
     // 보스 묶음 B(기획 v0.9.5 3절·열린 질문 58, 설계서 6.20 ㉑): 순간이동 떠난 자리·도착 자리 = 차지드 볼트 miniltng 를 푸르게(원작 순간이동 그림은 다음 가져오기 때)
     { "id": "fx_blink", "sprite": "miniltng", "frames": [1, 8], "loop": false, "frame_time": 0.03, "scale": 0.9, "tint": [170, 200, 255], "blend": "additive" },
+    // 주인공 순간이동: 발 기준점을 고정한 자체 16프레임 섬광. 빛 설정의 수명·반경·색·세기를 그대로 읽는다.
+    // 떠난 자리 = 잔상(진하게 0.7·0.26초), 도착 자리 = 나타남(옅게 0.45·0.17초 — 몸을 덮는 시간이 짧아 도착 순간 주인공이 또렷) — 2026-12-01 사용자.
+    // 도착을 빛 더하기만으로 그리면 원화의 가장 밝은 심만 남아 거의 안 보여서 같은 칠 방식에 세기·길이로 나눈다
+    { "id": "fx_hero_teleport", "procedural": "teleport", "blend": "additive", "tint": [255, 255, 255], "alpha": 0.7,
+      "light": { "fx": "none", "color": [100, 165, 255], "radius_mul": 1.4, "duration": 0.26, "intensity": 0.55 } },
+    { "id": "fx_hero_teleport_arrive", "procedural": "teleport", "blend": "additive", "tint": [255, 255, 255], "alpha": 0.45,
+      "light": { "fx": "none", "color": [100, 165, 255], "radius_mul": 1.2, "duration": 0.17, "intensity": 0.35 } },
     // 기획: 큰 폭발 bigexp 1~16(칸 160), 반경에 맞춤(그림 반폭 최대 약 68px — 배율 1 일 때 덮는 반경 68), 빛·흔들림
     { "id": "fx_fire_explosion", "sprite": "bigexp", "frames": [1, 16], "loop": false, "frame_time": 0.05,
       "fit_radius": 68, "blend": "alpha",

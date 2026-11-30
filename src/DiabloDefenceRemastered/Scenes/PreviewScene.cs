@@ -43,7 +43,7 @@ namespace DiabloDefenceRemastered.Scenes;
 /// </summary>
 public sealed class PreviewScene : IScene, IDisposable
 {
-    public static readonly string[] Targets = ["sprites", "enemies", "effects", "tiles", "blend", "fog", "loot", "monsters", "bosses", "hero", "cast-lightning", "lightning-bolts", "charged-bolts", "nova", "loading", "lantern-buff", "minimap", "hero-staff", "fire-spells", "meteor", "fire-wall", "inferno", "hydra", "fire-cast"];
+    public static readonly string[] Targets = ["sprites", "enemies", "effects", "tiles", "blend", "fog", "loot", "monsters", "bosses", "hero", "cast-lightning", "lightning-bolts", "charged-bolts", "nova", "teleport", "loading", "lantern-buff", "minimap", "hero-staff", "fire-spells", "meteor", "fire-wall", "inferno", "hydra", "fire-cast"];
     public const int PageTicks = 240;
     public const int SceneTicks = 60;
 
@@ -91,6 +91,8 @@ public sealed class PreviewScene : IScene, IDisposable
     private Vector2 _boltOrigin;
     private WeaponDef? _boltSpell;
     private int _boltDamageStart;
+    private Vector2 _teleportOrigin;
+    private int _teleportCycle = -1;
 
     /// <param name="target"><see cref="AppOptions.Preview"/> 값.</param>
     public PreviewScene(AppServices app, string target)
@@ -112,11 +114,11 @@ public sealed class PreviewScene : IScene, IDisposable
 
     public void Enter(SceneStack stack)
     {
-        if (_target is not ("cast-lightning" or "lightning-bolts" or "charged-bolts" or "nova" or "loading" or "lantern-buff" or "minimap" or "hero-staff" or "fire-spells" or "meteor" or "fire-wall" or "inferno" or "hydra" or "fire-cast")) Art.PreloadAll();
-        if (_target is "tiles" or "fog" or "loot" or "cast-lightning" or "lightning-bolts" or "charged-bolts" or "nova" or "lantern-buff" or "hero-staff" or "fire-spells" or "meteor" or "fire-wall" or "inferno" or "hydra" or "fire-cast") _world = CreateWorld();
+        if (_target is not ("cast-lightning" or "lightning-bolts" or "charged-bolts" or "nova" or "loading" or "lantern-buff" or "minimap" or "hero-staff" or "fire-spells" or "meteor" or "fire-wall" or "inferno" or "hydra" or "fire-cast" or "teleport")) Art.PreloadAll();
+        if (_target is "tiles" or "fog" or "loot" or "cast-lightning" or "lightning-bolts" or "charged-bolts" or "nova" or "lantern-buff" or "hero-staff" or "fire-spells" or "meteor" or "fire-wall" or "inferno" or "hydra" or "fire-cast" or "teleport") _world = CreateWorld();
         if (_target == "hero-staff" && _world is not null) SetupHeroStaff(_world);
         if (_target == "fire-spells" && _world is not null) SetupFireSpells(_world);
-        if (_target is "fog" or "loot" or "cast-lightning" or "lightning-bolts" or "charged-bolts" or "nova" or "lantern-buff" or "hero-staff" or "fire-spells" or "meteor" or "fire-wall" or "inferno" or "hydra" or "fire-cast" && _world is not null)
+        if (_target is "fog" or "loot" or "cast-lightning" or "lightning-bolts" or "charged-bolts" or "nova" or "lantern-buff" or "hero-staff" or "fire-spells" or "meteor" or "fire-wall" or "inferno" or "hydra" or "fire-cast" or "teleport" && _world is not null)
         {
             _renderer = new WorldRenderer(_app);
             _renderer.Attach(_world);
@@ -136,6 +138,13 @@ public sealed class PreviewScene : IScene, IDisposable
                 TickLightningBolts(_world);
             }
             if (_target == "lantern-buff") SetupLanternBuff(_world);
+            if (_target == "teleport")
+            {
+                _world.Nav = Core.Nav.NavWorld.Build(_world);
+                _teleportOrigin = _world.Arena is { } arena
+                    ? arena.Iso.ToWorld(new TileCoord(arena.Size * 0.5f, arena.Size * 0.5f)) : _world.Hero.Pos;
+                TickTeleport(_world);
+            }
         }
     }
 
@@ -144,6 +153,11 @@ public sealed class PreviewScene : IScene, IDisposable
     public void FixedTick(in AppTick t, InputFrame input)
     {
         _now = t.Value;
+        if (_target == "teleport" && _world is { } teleport)
+        {
+            TickTeleport(teleport);
+            return;
+        }
         if (_target is ("lightning-bolts" or "charged-bolts" or "nova") && _world is { } bolts)
         {
             TickLightningBolts(bolts);
@@ -220,6 +234,10 @@ public sealed class PreviewScene : IScene, IDisposable
         if (_target is "sprites" or "enemies" or "effects" or "blend" or "monsters" or "bosses" or "hero") rc.Device.Clear(Color.Black);
         switch (_target)
         {
+            case "teleport":
+                if (_world is not null && _renderer is not null) _renderer.Draw(_world, rc, 1f);
+                DrawTitle(rc, "순간이동 — 실제 출발·도착·짧은 전신 방전·소멸 / 8방향");
+                break;
             case "nova":
                 if (_world is not null && _renderer is not null) _renderer.Draw(_world, rc, 1f);
                 DrawTitle(rc, $"노바 Lv{_world?.Hero.Weapons[0].Level} — 푸른 전기 고리·원형 확산·소멸 / 8방향");
@@ -817,6 +835,38 @@ public sealed class PreviewScene : IScene, IDisposable
                 p.Age = row;
                 p.Value = 10;
             }
+    }
+
+    /// <summary>실제 순간이동 규칙으로 출발·도착 이펙트를 8방향에서 확인한다. 주인공 위치와 효과 위치는 이동 처리 결과를 그대로 쓴다.</summary>
+    private void TickTeleport(World w)
+    {
+        w.Tick = (int)_now;
+        _begin.Tick(w);
+        var cycle = (int)(_now / 96);
+        var tick = (int)_now - cycle * 96;
+        var direction = Vector2.Normalize(FacingMath.FromColumn(cycle % 8, 8));
+        if (cycle != _teleportCycle)
+        {
+            _teleportCycle = cycle;
+            w.Enemies.Clear(); w.Projectiles.Clear(); w.Pickups.Clear(); w.Lamps.Clear(); w.LampsPlaced = true;
+            _renderer!.Fx.Clear();
+            var distance = HeroBlink.Distance(w.Hero, w.Defs.Rules.Hero!.Blink!);
+            w.Hero.Pos = w.Hero.PrevPos = _teleportOrigin - direction * distance * 0.5f;
+            w.Hero.Facing = direction;
+            w.Hero.BlinkCharges = HeroBlink.MaxCharges(w);
+            w.Hero.BlinkCast = w.Hero.BlinkRecharge = w.Hero.BlinkInvulnTime = 0f;
+            w.Hero.SpellCast = 0f; w.Hero.SpellCastSlot = -1; w.Hero.CastAnimSpell = null;
+            w.Hero.Anim.Play(ClipKind.Idle, loop: true);
+        }
+        var before = w.Hero.Pos;
+        w.Command = new PlayerCommand(direction, tick == 27 ? CommandButtons.Blink : CommandButtons.None);
+        HeroBlink.Step(w);
+        foreach (ref readonly var cue in w.Presentation.Cues.AsSpan())
+            if (cue.Kind == CueKind.Blink)
+                _app.Log.Info($"TELEPORT direction={cycle % 8} from={before} to={w.Hero.Pos} effects={w.Presentation.Effects.Count}");
+        w.Hero.Anim.Time += World.Dt;
+        _renderer!.Fx.Consume(w.Presentation, w.Tick);
+        w.Presentation.Clear();
     }
 
     /// <summary>사용자 저장·전투 없이 실제 월드 렌더로 번개 시전만 반복한다.</summary>

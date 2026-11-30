@@ -175,11 +175,8 @@ public static class HeroBlink
         var hero = world.Hero;
         var from = hero.Pos;
         var to = Destination(world, from, hero.BlinkDir, rules);
-        if (rules.Effect is { } fx)
-        {
-            CombatFx.Effect(world, fx, from, 0f, hero.BlinkDir);
-            CombatFx.Effect(world, fx, to, 0f, hero.BlinkDir);
-        }
+        if (rules.Effect is { } fx) CombatFx.Effect(world, fx, from, 0f, hero.BlinkDir);
+        if ((rules.ArriveEffect ?? rules.Effect) is { } arrive) CombatFx.Effect(world, arrive, to, 0f, hero.BlinkDir);   // 도착 = 따로(없으면 같은 것)
         hero.Pos = hero.PrevPos = to;
         hero.Vel = Vector2.Zero;
         hero.KnockbackVel = Vector2.Zero;

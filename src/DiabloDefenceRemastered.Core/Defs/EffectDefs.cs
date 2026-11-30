@@ -18,7 +18,7 @@ public sealed record EffectDef : IDef
     public BlendKind Blend { get; init; } = BlendKind.Alpha;
     public EffectLightDef? Light { get; init; }
     public ShakeDef? Shake { get; init; }
-    /// <summary>코드로 그리는 효과(<c>"warning_circle"</c>, <c>"warning_line"</c>, <c>"strike"</c>, <c>"lightning_arc_hit"</c>). 있으면 sprite 없음.</summary>
+    /// <summary>코드로 그리는 효과(<c>"warning_circle"</c>, <c>"warning_line"</c>, <c>"strike"</c>, <c>"lightning_arc_hit"</c>, <c>"teleport"</c>). 있으면 sprite 없음.</summary>
     public string? Procedural { get; init; }
     /// <summary>반복 이펙트의 "솟음" 구간: 이 프레임을 한 번 재생한 뒤 본 sprite·frames 를 반복한다(화염벽 firewal1 → firewal2).</summary>
     public EffectIntroDef? Intro { get; init; }

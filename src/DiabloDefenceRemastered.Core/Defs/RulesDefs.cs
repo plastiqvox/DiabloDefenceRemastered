@@ -330,6 +330,11 @@ public sealed record BlinkRulesDef
     public required float MinDistance { get; init; }
     /// <summary>떠난 자리·도착 자리 이펙트(<c>fx_blink</c> — 묶음 B 가 더함: 코드에 이펙트 ID 를 박지 않게). 없으면 그리지 않는다.</summary>
     public EffectRef? Effect { get; init; }
+    /// <summary>
+    /// 도착 자리 이펙트(2026-12-01 사용자 — 도착 이펙트가 주인공을 덮어 흐리게 하고 떠남·도착이 같아 방향이 덜 읽혔다). 없으면 <see cref="Effect"/>.
+    /// 떠난 자리는 잔상(진하게·길게), 도착 자리는 나타남(옅게·짧게 — 몸을 덮는 시간이 짧음).
+    /// </summary>
+    public EffectRef? ArriveEffect { get; init; }
 }
 
 /// <summary>

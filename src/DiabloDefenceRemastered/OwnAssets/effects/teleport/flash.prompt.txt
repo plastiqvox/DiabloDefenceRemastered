@@ -1,0 +1,13 @@
+Use case: stylized-concept.
+Asset type: ORIGINAL dark gothic isometric action-RPG TELEPORT FLASH flipbook — the burst a sorcerer leaves when blinking away and arriving. Only the effect, no character.
+Supporting image1 is ONLY the existing game's LIGHTNING color/material reference (thin blue-white electric filaments), not its shapes or layout.
+ONE square RGBA transparent sheet, exactly 4 columns x 4 rows = 16 equal square cells, sequential left-to-right, top-to-bottom. Fixed elevated isometric orthographic camera; the ground footprint projects as a precise 2:1 ellipse.
+Common registration in EVERY cell: ground ellipse center at normalized (.50,.80), width .44 / depth .22 cell. A standing human figure would occupy x .38–.62, y .20–.80 — the effect wraps THAT body volume: a slim vertical column of light from the ground ellipse up to about y .16, plus crackling filaments clinging around it from ankles to head height. Whole effect stays inside x .12–.88, y .08–.92. No whole-effect translating, zooming or rotating between frames. In particular, never show an intact electric hoop floating upward. All ground sparks stay anchored to the same floor plane, always at y .80.
+Look: late-1990s gothic action-RPG spell VFX, painterly but crisp, readable when tiny. Cold palette only: deep electric BLUE outer glow, pale sky-blue filaments, thin near-WHITE hottest cores. Additive-friendly: bright on transparent, no opaque white blob.
+16-frame LIFECYCLE (one-shot, not a loop):
+ROW1 1–4: a few tiny blue sparks on the ground ellipse at 1; at 2–3 thin filaments shoot upward along the body volume; at 4 the column snaps into existence.
+ROW2 5–8: PEAK. 5–6 brightest: narrow vertical light shaft ankle-to-head, short jagged arcs branching sideways (max .18 cell out from the body axis), a bright flat ring of sparks on the ground ellipse; 7–8 the shaft starts thinning, arcs change shape every frame.
+ROW3 9–12: shaft collapses downward and splits into separate flickering filaments; arcs shorter; ground ring breaks into scattered sparks.
+ROW4 13–16: only a few faint ground sparks and one or two dying filaments at 13–14, nearly transparent faint specks at 15, COMPLETELY EMPTY cell at 16. Never re-ignite in row 4.
+Each frame is a genuinely different electric topology (arcs re-route, fork, flicker), not one drawing faded in and out.
+Genuine alpha0 background and gaps. No character, silhouette, floor texture, shadow, rune circle, sigil, glyph, text, labels, grid borders, black/white matte or checkerboard. No copied commercial artwork; original generic lightning magic only.

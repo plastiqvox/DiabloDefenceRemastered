@@ -40,7 +40,20 @@ public sealed class HeroBlinkTests
         Assert.Equal(1, t.World.RunStats.Blinks);
         var cue = Assert.Single(ShopKit.Cues(t.World, CueKind.Blink));
         Assert.Equal(t.Hero.Pos, cue.Pos);
-        Assert.Equal(2, t.World.Presentation.Effects.AsSpan().ToArray().Count(e => e.Def == Fx));   // 떠난 자리·도착 자리
+        Assert.Equal(2, t.World.Presentation.Effects.AsSpan().ToArray().Count(e => e.Def == Fx));   // 떠난 자리·도착 자리(도착 이펙트가 따로 없으면 같은 것)
+    }
+
+    /// <summary>도착 이펙트가 따로 있으면 떠난 자리는 Effect, 도착 자리는 ArriveEffect(2026-12-01).</summary>
+    [Fact]
+    public void ArriveEffect_UsedOnlyAtDestination()
+    {
+        var arriveFx = new EffectDef { Id = "t_fx_arrive" };
+        var t = BlinkKit.World(BlinkKit.Defs(BlinkKit.Rules() with { ArriveEffect = new EffectRef { Effect = DefRef<EffectDef>.To(arriveFx) } }));
+        var start = t.Hero.Pos;
+        PressAndRun(t, Right, 9);
+        var fx = t.World.Presentation.Effects.AsSpan().ToArray();
+        Assert.Equal(start, Assert.Single(fx, e => e.Def == Fx).Pos);
+        Assert.Equal(t.Hero.Pos, Assert.Single(fx, e => e.Def == arriveFx).Pos);
     }
 
     [Fact]
@@ -383,10 +396,18 @@ public sealed class HeroBlinkTests
         var blink = defs.Rules.Hero!.Blink!;
         Assert.Equal((1, 1.6f, 0.05f, 96f, 0.2f, 24f), (blink.Charges, blink.Recharge, blink.Cast, blink.Distance, blink.Invuln, blink.MinDistance));   // 2026-11-13: 1칸·96px 시작, 2026-11-18: 구르기처럼 2초·시전 0.05, 2026-11-25: 충전 1.6초
         var fx = blink.Effect!.Effect.Def;
-        Assert.Equal("fx_blink", fx.Id);
-        Assert.Same(defs.Sprites.Get("miniltng"), fx.Sprite!.Def);
+        Assert.Equal("fx_hero_teleport", fx.Id);
+        Assert.Null(fx.Sprite);
+        Assert.Equal("teleport", fx.Procedural);
         Assert.Equal(BlendKind.Additive, fx.Blend);
-        Assert.Equal(new Rgb(170, 200, 255), fx.Tint);
+        Assert.Equal(Rgb.White, fx.Tint);   // 원화의 청백색을 그대로 사용한다.
+        Assert.NotNull(fx.Light);
+        Assert.InRange(fx.Light.Duration ?? 0f, Core.Sim.World.Dt, 0.3f);
+        // 도착 자리(2026-12-01): 같은 원화를 옅게·짧게 — 주인공 몸을 덮는 시간이 짧게
+        var arrive = blink.ArriveEffect!.Effect.Def;
+        Assert.Equal("teleport", arrive.Procedural);
+        Assert.True(arrive.Alpha < fx.Alpha);
+        Assert.True((arrive.Light!.Duration ?? 0f) < (fx.Light.Duration ?? 0f));
 
         var mastery = defs.Passives.Get("blink_mastery");
         Assert.Equal(5, mastery.MaxLevel);
