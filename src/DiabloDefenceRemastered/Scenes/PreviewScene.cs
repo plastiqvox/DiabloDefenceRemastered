@@ -39,11 +39,12 @@ namespace DiabloDefenceRemastered.Scenes;
 /// <item><c>inferno</c>: 실제 stream 패턴의 Lv1·Lv8 연속 분사·푸른 점화·불꽃 소멸을 8방향으로 확인한다.</item>
 /// <item><c>hydra</c>: 실제 turret 패턴의 세 머리가 대기하다 독립 조준·발사하는 모습을 Lv1·Lv8·8방향으로 확인한다.</item>
 /// <item><c>fire-cast</c>: 불 주문들의 실제 시전 시간으로 발밑 점화·소멸과 시전 뒤 이동을 확인한다.</item>
+/// <item><c>poison-explosion</c>: 실제 시체 폭발 패턴으로 Lv1·Lv8 독가스의 생성·반복·소멸을 확인한다.</item>
 /// </list>
 /// </summary>
 public sealed class PreviewScene : IScene, IDisposable
 {
-    public static readonly string[] Targets = ["sprites", "enemies", "effects", "tiles", "blend", "fog", "loot", "monsters", "bosses", "hero", "cast-lightning", "lightning-bolts", "charged-bolts", "nova", "teleport", "loading", "lantern-buff", "minimap", "hero-staff", "fire-spells", "meteor", "fire-wall", "inferno", "hydra", "fire-cast"];
+    public static readonly string[] Targets = ["sprites", "enemies", "effects", "tiles", "blend", "fog", "loot", "monsters", "bosses", "hero", "cast-lightning", "lightning-bolts", "charged-bolts", "nova", "teleport", "loading", "lantern-buff", "minimap", "hero-staff", "fire-spells", "meteor", "fire-wall", "inferno", "hydra", "fire-cast", "poison-explosion"];
     public const int PageTicks = 240;
     public const int SceneTicks = 60;
 
@@ -81,6 +82,9 @@ public sealed class PreviewScene : IScene, IDisposable
     private WeaponDef? _floorSpell;
     private int _floorCycle = -1;
     private bool _floorCancelled;
+    private Vector2 _poisonCenter;
+    private int _poisonCycle = -1, _poisonLevel;
+    private bool _poisonSpawned;
     private WeaponDef[] _lightningSpells = [];
     private WeaponDef? _lightningSpell;
     private int _lightningCycle = -1;
@@ -114,11 +118,11 @@ public sealed class PreviewScene : IScene, IDisposable
 
     public void Enter(SceneStack stack)
     {
-        if (_target is not ("cast-lightning" or "lightning-bolts" or "charged-bolts" or "nova" or "loading" or "lantern-buff" or "minimap" or "hero-staff" or "fire-spells" or "meteor" or "fire-wall" or "inferno" or "hydra" or "fire-cast" or "teleport")) Art.PreloadAll();
-        if (_target is "tiles" or "fog" or "loot" or "cast-lightning" or "lightning-bolts" or "charged-bolts" or "nova" or "lantern-buff" or "hero-staff" or "fire-spells" or "meteor" or "fire-wall" or "inferno" or "hydra" or "fire-cast" or "teleport") _world = CreateWorld();
+        if (_target is not ("cast-lightning" or "lightning-bolts" or "charged-bolts" or "nova" or "loading" or "lantern-buff" or "minimap" or "hero-staff" or "fire-spells" or "meteor" or "fire-wall" or "inferno" or "hydra" or "fire-cast" or "poison-explosion" or "teleport")) Art.PreloadAll();
+        if (_target is "tiles" or "fog" or "loot" or "cast-lightning" or "lightning-bolts" or "charged-bolts" or "nova" or "lantern-buff" or "hero-staff" or "fire-spells" or "meteor" or "fire-wall" or "inferno" or "hydra" or "fire-cast" or "poison-explosion" or "teleport") _world = CreateWorld();
         if (_target == "hero-staff" && _world is not null) SetupHeroStaff(_world);
         if (_target == "fire-spells" && _world is not null) SetupFireSpells(_world);
-        if (_target is "fog" or "loot" or "cast-lightning" or "lightning-bolts" or "charged-bolts" or "nova" or "lantern-buff" or "hero-staff" or "fire-spells" or "meteor" or "fire-wall" or "inferno" or "hydra" or "fire-cast" or "teleport" && _world is not null)
+        if (_target is "fog" or "loot" or "cast-lightning" or "lightning-bolts" or "charged-bolts" or "nova" or "lantern-buff" or "hero-staff" or "fire-spells" or "meteor" or "fire-wall" or "inferno" or "hydra" or "fire-cast" or "poison-explosion" or "teleport" && _world is not null)
         {
             _renderer = new WorldRenderer(_app);
             _renderer.Attach(_world);
@@ -127,6 +131,7 @@ public sealed class PreviewScene : IScene, IDisposable
             if (_target == "inferno") SetupInferno(_world);
             if (_target == "hydra") SetupHydra(_world);
             if (_target == "fire-cast") SetupFireCast(_world);
+            if (_target == "poison-explosion") SetupPoisonExplosion(_world);
             if (_target == "loot") SetupLoot(_world);
             if (_target == "cast-lightning") SetupCastLightning(_world);
             if (_target is ("lightning-bolts" or "charged-bolts" or "nova"))
@@ -161,6 +166,11 @@ public sealed class PreviewScene : IScene, IDisposable
         if (_target is ("lightning-bolts" or "charged-bolts" or "nova") && _world is { } bolts)
         {
             TickLightningBolts(bolts);
+            return;
+        }
+        if (_target == "poison-explosion" && _world is { } poison)
+        {
+            TickPoisonExplosion(poison);
             return;
         }
         if (_target == "fire-cast" && _world is { } floorCast)
@@ -249,6 +259,10 @@ public sealed class PreviewScene : IScene, IDisposable
             case "lightning-bolts":
                 if (_world is not null && _renderer is not null) _renderer.Draw(_world, rc, 1f);
                 DrawTitle(rc, $"{_boltSpell?.Name} — 진행하는 번개·관통·적 사이 연쇄 / 8방향");
+                break;
+            case "poison-explosion":
+                if (_world is not null && _renderer is not null) _renderer.Draw(_world, rc, 1f);
+                DrawTitle(rc, $"포이즌 익스플로전 Lv{_poisonLevel} — 시체 분출·독가스 확산·소멸 / 실제 장판 수명");
                 break;
             case "fire-cast":
                 if (_world is not null && _renderer is not null) _renderer.Draw(_world, rc, 1f);
@@ -1001,6 +1015,77 @@ public sealed class PreviewScene : IScene, IDisposable
         w.Hero.Anim.Play(active ? spell.CastClip : ClipKind.Idle, loop: !active);
         w.Hero.Anim.Time = active ? phase / duration * length : phase - duration;
         w.Hero.Anim.Done = false;
+        _renderer!.Fx.Particles.Trails(w, w.Tick);
+        _renderer.Fx.Consume(w.Presentation, w.Tick);
+        w.Presentation.Clear();
+    }
+
+    private void SetupPoisonExplosion(World w)
+    {
+        w.Enemies.Clear(); w.Pickups.Clear(); w.Lamps.Clear(); w.LampsPlaced = true;
+        w.Spatial = new Core.Spatial.SpatialHash(w);
+        _poisonCenter = w.Hero.Pos - new Vector2(0f, 60f);
+        w.Hero.Weapons[0].Def = w.Defs.Weapons.Get("poison_explosion");
+        TickPoisonExplosion(w);
+    }
+
+    private void TickPoisonExplosion(World w)
+    {
+        w.Tick = (int)_now;
+        _begin.Tick(w);
+        var time = _now * World.Dt;
+        var cycle = (int)(time / 4.4f);
+        var phase = time - cycle * 4.4f;
+        ref var slot = ref w.Hero.Weapons[0];
+        var spell = slot.Def!;
+        _poisonLevel = cycle % 2 == 0 ? 1 : spell.MaxLevel;
+        slot.Level = _poisonLevel;
+        w.Hero.Pos = w.Hero.PrevPos = _poisonCenter - new Vector2(0f, 75f);
+        w.Hero.Facing = new Vector2(0f, 1f);
+        if (cycle != _poisonCycle)
+        {
+            _poisonCycle = cycle; _poisonSpawned = false;
+            w.Hazards.Clear(); w.Enemies.Clear(); w.Combat.Corpses.Clear(); _renderer!.Fx.Clear();
+            w.Combat.Corpses.Add((_poisonCenter, 100f));
+            if (PickEnemy(false) is { } corpse)
+            {
+                w.Presentation.Corpse(new CorpseSpawned(w.Tick - 120, corpse, corpse.Sprites.Def, corpse.Variant, _poisonCenter,
+                    new Vector2(0f, 1f), corpse.Tint, corpse.Scale, 1f, default, 0f, corpse.Death));
+                var target = w.Enemies.Add();
+                target.Def = corpse;
+                target.Pos = target.PrevPos = _poisonCenter + new Vector2(30f, -10f);
+                target.Hp = target.MaxHp = 100000f;
+                target.Radius = corpse.Radius ?? corpse.Sprites.Def.BaseRadius * corpse.Scale;
+                target.Life = LifeState.Active;
+                target.FinalScale = corpse.Scale;
+                target.Visual = new EnemyVisual { AlphaMul = 1f };
+                target.Facing = new Vector2(0f, 1f);
+                target.BodyTop = corpse.Sprites.Def.BodyHeight * corpse.Scale;
+                target.Anim.Play(ClipKind.Idle, loop: true);
+                w.Hero.TargetId = target.Id;
+            }
+            ((Core.Spatial.SpatialHash)w.Spatial).Rebuild();
+            slot.Pattern = default;
+        }
+        if (!_poisonSpawned && phase >= spell.CastTime)
+        {
+            var pattern = FirePatterns.Of(spell);
+            var stats = WeaponStats.Resolve(spell, slot.Level, w.Hero.Stats, pattern);
+            _poisonSpawned = pattern.Fire(w, 0, ref slot, stats);
+            _app.Log.Info($"POISON_PREVIEW level={slot.Level} fired={_poisonSpawned} hazards={w.Hazards.Count} corpses={w.Combat.Corpses.Count}");
+        }
+        foreach (var hz in w.Hazards.Items)
+        {
+            hz.TimeLeft = Math.Max(0f, hz.Duration - (phase - spell.CastTime));
+            hz.Removed = hz.TimeLeft <= 0f;
+        }
+        var cast = phase < spell.CastTime;
+        w.Hero.SpellCastTotal = spell.CastTime;
+        w.Hero.SpellCast = cast ? spell.CastTime - phase : 0f;
+        w.Hero.SpellCastSlot = cast ? 0 : -1;
+        w.Hero.CastAnimSpell = spell;
+        w.Hero.Anim.Play(cast ? spell.CastClip : ClipKind.Idle, loop: !cast);
+        w.Hero.Anim.Time = cast ? phase : phase - spell.CastTime;
         _renderer!.Fx.Particles.Trails(w, w.Tick);
         _renderer.Fx.Consume(w.Presentation, w.Tick);
         w.Presentation.Clear();

@@ -46,6 +46,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private FireCastArt? _fireCast;
     private TeleportFlashArt? _teleportFlash;
     private Action<Vector2, Vector2, float>? _teleportFallback;
+    private PoisonCloudArt? _poisonCloud;
     private MeteorArt? _meteors;
     private FireWallArt? _fireWall;
     /// <summary>블리자드 원화(2026-12-01 — 바닥 눈보라 + 떨어지는 얼음 조각, <see cref="BlizzardArt"/>). 못 읽으면 null(예전 흩뿌림 그림).</summary>
@@ -259,6 +260,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _lightTex = prim.Light;
         _fireSpells?.Begin(Art.Store.Load(FireSpellArt.BoltFile));
         _fireCast?.Update(world, Art.Store.Load(FireCastArt.TextureFile), heroDraw, _alphaInterp);
+        _poisonCloud?.Begin(Art.Store.Load(PoisonCloudArt.TextureFile));
         _fireWall?.Begin(Art.Store.Load(FireWallArt.TextureFile));
         _blizzard?.Begin(Art.Store.Load(BlizzardArt.ShardFile), Art.Store.Load(BlizzardArt.GroundFile));
         _inferno?.Begin(Art.Store.Load(InfernoArt.TextureFile), world, _heroSet);
@@ -405,6 +407,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _shafts.DrawShafts(batch, _worldRT!, lights, cam, world.ViewSize, _arena.Iso, heightMap, _room.HeightCells, groundRt, prim.Pixel, shaftTime, ShaderLight.FlatLightHeight);
             _shafts.DrawMotes(batch, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), lights, cam, world.ViewSize, groundRt, shaftTime, ShaderLight.FlatLightHeight);
         }
+        // 야광 독가스: 3D 높이로 퍼지는 입자, 빛 곱한 뒤·블룸 앞에 반투명 몸과 녹색 발광을 그린다.
+        _poisonCloud?.Draw(batch, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), _room is not null ? DepthRead : null, _room is not null ? _arena?.Iso : null);
         // 횃불 연기·불씨(2026-11-29 사용자 "횃불에서 불씨가 튀어 오르고 연기가 천장으로 흐름") — 빛 곱한 뒤: 연기는 색 그대로(불꽃 가까이 따뜻한 회색 → 위로 어둡게),
         // 불씨는 더하기라 스스로 빛나고 블룸을 받음
         if (_torchFx is not null)
@@ -516,6 +520,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _fireSpells = FireSpellArt.TryLoad(device, _app.Log);
             _fireCast = FireCastArt.TryLoad(device, _app.Log);
             _teleportFlash = TeleportFlashArt.TryLoad(device, _app.Log);
+            _poisonCloud = PoisonCloudArt.TryLoad(device, _app.Log);
             _meteors = MeteorArt.TryLoad(device, _app.Log);
             _fireWall = FireWallArt.TryLoad(device, _app.Log);
             _blizzard = BlizzardArt.TryLoad(device, _app.Log);
@@ -905,7 +910,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var tint = Mul(def.Tint, hz.Tint);
             var modernHazard = _meteors?.AddHazard(hz, pos, age + _alphaInterp * World.Dt) == true
                 || _fireWall?.Add(hz, pos, age + _alphaInterp * World.Dt) == true
-                || _blizzard?.Add(hz, pos, age + _alphaInterp * World.Dt) == true;
+                || _blizzard?.Add(hz, pos, age + _alphaInterp * World.Dt) == true
+                || _poisonCloud?.Add(hz, pos, age + _alphaInterp * World.Dt) == true;
             if (!modernHazard && def.Scatter is { } scatter)
             {
                 var key = StableHash.Of((uint)hz.SpawnTick, hz.Id.Key);
@@ -931,7 +937,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             {
                 var wallFade = _fireWall is { Ready: true } && def.Id == "fx_fire_wall"
                     ? FireWallArt.Fade(hz, age + _alphaInterp * World.Dt) : 1f;
-                f.ShortLights.Add(new PointLight(pos, hz.Radius * light.RadiusMul, light.Color, wallFade * light.Intensity));
+                if (_poisonCloud is { Ready: true } gas && def.Id == "fx_poison_cloud") gas.AddLights(f, hz, pos, age + _alphaInterp * World.Dt);
+                else f.ShortLights.Add(new PointLight(pos, hz.Radius * light.RadiusMul, light.Color, wallFade * light.Intensity));
                 AddHeat(f);
                 // 바닥 빛(흩뿌린 조각 장판은 점 빛만) — 2026-11-17 엔 불길·번개 기둥 그림을 키워 찍었는데 서 있는 불길 뒤에 흐린 큰 불길이 잔상처럼 남았다(FloorStamp)
                 if (def.Scatter is null)
@@ -3033,6 +3040,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _fireSpells?.Dispose();
         _fireCast?.Dispose();
         _teleportFlash?.Dispose();
+        _poisonCloud?.Dispose();
         _meteors?.Dispose();
         _fireWall?.Dispose();
         _blizzard?.Dispose();

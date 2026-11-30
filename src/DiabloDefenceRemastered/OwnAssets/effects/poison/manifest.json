@@ -1,0 +1,137 @@
+{
+  "created": "2026-11-30",
+  "method": "built-in imagegen; native PNG bytes preserved",
+  "work": "G:\\Workspace\\art-previews\\DiabloDefenceRemastered\\poison-explosion-2026-11-30",
+  "source": {
+    "file": "source/cloud.png",
+    "sha256": "6bd901c138d0a07e9f6cc0a4fbd92903338335f8626fcebec11f776445a02461"
+  },
+  "prompts": {
+    "initial": "Use case: stylized-concept.\nAsset type: original realistic dark gothic isometric action RPG POISON GAS animation sprite sheet.\nPrimary request: a corpse releases a low expanding cloud of TOXIC GAS, not green fire, not a hovering icon. No corpse or character drawn, only gas.\nOne transparent RGBA PNG, exactly 4 columns x 4 rows of 16 equal square cells, sequential left to right top to bottom. Fixed orthographic elevated isometric view. All cells use the same ground anchor at normalized(.50,.72), same camera, common maximum footprint width .84 cell. Low horizontal cloud, flattened isometric ground footprint, gently billowing smoke puffs. Keep all pixels inside x .07.. .93 and y .20.. .91.\nRow1 frames1-4: first an irregular small pff of dark olive gas at the ground center, then 2-3 puffs swell and spread outward, then opening into a broad low ragged cloud by4.\nRow2 frames5-8: fully spread thin ground-hugging poison haze, muted toxic yellow-green translucent rolling lobes and fine smoky tendrils, expanding slightly outward from center without moving the cloud's ground center. Gas has soft wispy edges and overlapping vapor layers, no sharply outlined flame tongues.\nRow3 frames9-12: maintain the same broad cloud and animate genuinely evolving internal vortices and curls; its parts form and dissipate, never a rigid image warped. Frame12 near5 for a gentle 5..12 repeat. Keep consistent mass and footprint in5..12.\nRow4 frames13-16: cloud disperses thinner and lower, scattered translucent wisps13; very faint low traces14; almost gone15; frame16 fully transparent empty.\nPalette: dark olive and moss-green shadow vapor, muted chartreuse brighter thin tendrils, pale yellow-green gas veins, neutral dark translucent smoke. Low saturation gothic realism, much darker than neon green fire. No solid luminous white or yellow centers. No emissive explosion, flame, fire, sparks, lightning, ring, rune, circle outline, icon, skull, sludge puddle, ground painting or fog rectangle.\nNative real alpha transparency in background and between wisps, no white/black/checkered matte, text, labels, cell separators, background, shadow or commercial artwork. No pixel art; detailed high resolution smoke material. Maintain stable registration and visually clear sequential emergence, billowing, dissolution.",
+    "revision": "Use case: precise-object-edit.\nEdit the referenced poison gas sheet. Keep 4x4 equal cells, sequential16, RGBA transparent, original realistic gray-olive toxic VAPOR, no creature or ground.\nCRITICAL FIX: each cloud must be MUCH SMALLER WITH LARGE TRANSPARENT MARGINS so no cells touch or clip. Peak cloud total bounds x .17.. .83 and y .35.. .75 WITHIN EACH CELL. Cloud stays centered(.50,.62), base at .73. Its footprint width .66, visible height only .30cell. Leave at least .16cell blank left and right and .25cell blank top and bottom in every cell! Do not let atmospheric wisps stray into margins. No whole-sheet framing.\nRemove EVERY neon lime/bright green outline or glow and all stray sparks/speckles. Thin softly shaded translucent olive-green smoke ONLY. A flat ground-hugging cloud with layered low vapor rolling OUTWARD, not a mountain or round dense dome. Smoky transparent gaps, fine natural curls. Muted yellow-green gray, dark olive shadows, a few pale green translucent wisps. NOT yellow, NOT fire, NOT luminous.\nActual animation:1 tiny compact emission;2 grows,3 spreads,4 almost full.5-12 full low cloud maintains same overall footprint while its interior smoke puffs roll/split/merge.13 dissipates to smaller thin wisps,14 almost gone,15 tiny faint wisps,16 fully transparent. Every image entirely within its cell. Last row must be progressively much thinner and smaller. No neon borders. No light rays. No green effects behind cloud. No text/grid/backdrop/floor/shadow."
+  },
+  "animation": {
+    "columns": 4,
+    "rows": 4,
+    "frames": 16,
+    "origin": [
+      0.5,
+      0.8
+    ],
+    "origins": [
+      [
+        0.53,
+        0.86
+      ],
+      [
+        0.51,
+        0.86
+      ],
+      [
+        0.49,
+        0.86
+      ],
+      [
+        0.47,
+        0.86
+      ],
+      [
+        0.53,
+        0.77
+      ],
+      [
+        0.51,
+        0.77
+      ],
+      [
+        0.49,
+        0.77
+      ],
+      [
+        0.47,
+        0.77
+      ],
+      [
+        0.53,
+        0.65
+      ],
+      [
+        0.51,
+        0.65
+      ],
+      [
+        0.49,
+        0.65
+      ],
+      [
+        0.47,
+        0.65
+      ],
+      [
+        0.53,
+        0.61
+      ],
+      [
+        0.51,
+        0.61
+      ],
+      [
+        0.49,
+        0.61
+      ],
+      [
+        0.47,
+        0.61
+      ]
+    ],
+    "intro_frames": [
+      1,
+      4
+    ],
+    "intro_frame_time": 0.03,
+    "loop_frames": [
+      5,
+      12
+    ],
+    "loop_frame_time": 0.075,
+    "outro_frames": [
+      13,
+      16
+    ],
+    "outro_duration": 0.48,
+    "particle_size_radius_range": [
+      0.85,
+      1.15
+    ],
+    "particle_growth_range": [
+      0.75,
+      1.1
+    ],
+    "particle_aspect": 0.9
+  },
+  "registration": "fixed column/row offsets only; no per-frame scaling or silhouette fit",
+  "shader": "PoisonCloud: 32-cubed RGB density volume, 12-step integration per puff, alpha body + green emission before bloom; billboard depth occlusion, no UV deformation",
+  "combat_data_changed": false,
+  "renderer": {
+    "mode": "3d_volume",
+    "updated": "2026-12-01",
+    "burst_count": 10,
+    "burst_step": 0.012,
+    "burst_lifetime": 1.35,
+    "residual_start": 0.18,
+    "emit_step": 0.14,
+    "puff_lifetime": 1.15,
+    "max_particles": 192,
+    "emission_gain": 0.30,
+    "light_heights": [
+      18,
+      28
+    ],
+    "light_intensities": [
+      0.22,
+      0.08
+    ],
+    "fallback": "native atlas frames with registered origins and center depth; no frame interpolation",
+    "work": "G:/Workspace/art-previews/DiabloDefenceRemastered/poison-volume-2026-12-01"
+  }
+}
