@@ -5,7 +5,6 @@
 {
   "sound_bindings": {
     "weapons": {
-      "magic_missile": { "fire": "snd_cbolt" },
       "fireball":      { "fire": "snd_fbolt" },
       "firebolt":      { "fire": "snd_fbolt" },   // 2026-11-16 — 원작 파이어볼트 소리(fbolt1)
       "arcane_orbit":  { "fire": "snd_holybolt" },

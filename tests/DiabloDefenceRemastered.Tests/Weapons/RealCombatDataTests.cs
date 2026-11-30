@@ -12,7 +12,7 @@ namespace DiabloDefenceRemastered.Tests.Weapons;
 /// </summary>
 public class RealCombatDataTests
 {
-    private static readonly string[] WeaponFiles = ["weapons/magic_missile.json", "weapons/fireball.json", "weapons/arcane_orbit.json"];
+    private static readonly string[] WeaponFiles = ["weapons/firebolt.json", "weapons/fireball.json", "weapons/arcane_orbit.json"];
 
     private static readonly string[] PartKeys = ["targeting", "on_hit", "on_explode", "on_crit"];
 
@@ -40,7 +40,7 @@ public class RealCombatDataTests
     public void RealWeapons_PassTableValidator_ProjectilesExist()
     {
         var weapons = Weapons();
-        Assert.Equal(["magic_missile", "fireball", "arcane_orbit"], weapons.Select(w => w.Id));
+        Assert.Equal(["firebolt", "fireball", "arcane_orbit"], weapons.Select(w => w.Id));
         // 투사체는 hit_effect 가 이펙트 참조 형(로더가 읽음)이라 ID 만
         var projectiles = WeaponFiles.SelectMany(f => (JsonArray)RealData.Read(f)["projectiles"]!).Select(p => (string)p!["id"]!).ToHashSet();
         foreach (var w in weapons)
@@ -69,7 +69,10 @@ public class RealCombatDataTests
     public void RealWeapons_AllSpellVisuals_HaveLight()
     {
         var files = Directory.GetFiles(Path.Combine(RealData.Dir, "weapons"), "*.json").Select(p => "weapons/" + Path.GetFileName(p)).ToList();
-        var effects = ((JsonArray)RealData.Read("effects/common.json")["effects"]!).ToDictionary(e => (string)e!["id"]!, e => e!["light"] is not null);
+        // 효과 정의는 common.json 외의 개별 파일에도 있다.
+        var effects = Directory.GetFiles(Path.Combine(RealData.Dir, "effects"), "*.json")
+            .SelectMany(p => RealData.Read("effects/" + Path.GetFileName(p))["effects"] as JsonArray ?? [])
+            .ToDictionary(e => (string)e!["id"]!, e => e!["light"] is not null);
         var used = new HashSet<string>();
         foreach (var f in files)
         {

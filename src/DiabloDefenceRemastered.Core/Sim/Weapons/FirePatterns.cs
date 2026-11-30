@@ -28,12 +28,12 @@ public interface IFirePattern
     bool HoldsCooldownWhileActive => false;
 }
 
-/// <summary>발사 패턴(homing·straight_explode·orbit·ricochet·fan·ground_pool·turret·meteor·spiral·curse·corpse_explosion·summon·stream). 등록 이름 = <see cref="IFirePattern.Id"/>.</summary>
+/// <summary>발사 패턴(homing·straight_explode·orbit·ricochet·fan·charged_bolt·ground_pool·turret·meteor·spiral·curse·corpse_explosion·summon·stream). 등록 이름 = <see cref="IFirePattern.Id"/>.</summary>
 public static class FirePatterns
 {
     public static readonly IReadOnlyList<IFirePattern> All =
     [
-        new HomingPattern(), new StraightExplodePattern(), new OrbitPattern(), new RicochetPattern(), new FanPattern(), new GroundPoolPattern(), new TurretPattern(),
+        new HomingPattern(), new StraightExplodePattern(), new OrbitPattern(), new RicochetPattern(), new FanPattern(), new FanPattern("charged_bolt", wander: true), new GroundPoolPattern(), new TurretPattern(),
         new MeteorPattern(), new SpiralPattern(), new CursePattern(), new CorpseExplosionPattern(), new SummonPattern(), new StreamPattern(),
     ];
 
@@ -70,7 +70,7 @@ public static class FirePatterns
     }
 }
 
-/// <summary>유도(매직 미사일): 대상이 없으면 쏘지 않고 대기. 여러 발은 <c>base.burst_interval</c> 간격.</summary>
+/// <summary>유도(본 스피릿 등): 대상이 없으면 쏘지 않고 대기. 여러 발은 <c>base.burst_interval</c> 간격.</summary>
 internal sealed class HomingPattern : IFirePattern
 {
     public string Id => "homing";
@@ -494,9 +494,9 @@ internal sealed class RicochetPattern : IFirePattern
 }
 
 /// <summary>부채꼴 관통(뼈 화살 일제사격): 바라보는 방향으로 <c>spread</c>° 안에 같은 간격(발 수가 늘면 간격이 좁아짐).</summary>
-internal sealed class FanPattern : IFirePattern
+internal sealed class FanPattern(string id = "fan", bool wander = false) : IFirePattern
 {
-    public string Id => "fan";
+    public string Id => id;
     public IReadOnlyList<string> LevelKeys { get; } = ["damage", "count", "pierce", "cooldown", "spread"];
     public IReadOnlyList<string> NullableKeys { get; } = [];
     public string? CountKey => "count";
@@ -518,7 +518,12 @@ internal sealed class FanPattern : IFirePattern
         {
             var a = n <= 1 ? baseAngle : baseAngle - spread / 2f + spread * i / (n - 1);
             var p = HeroShots.Spawn(world, slotIndex, def, stats, origin, new Vector2(MathF.Cos(a), MathF.Sin(a)), stats.Speed);
-            p.Motion = MotionKind.Straight;
+            p.Motion = wander ? MotionKind.Wander : MotionKind.Straight;
+            if (wander)
+            {
+                p.WanderHeading = MathF.Atan2(MathF.Sin(a) * 2f, MathF.Cos(a));
+                p.WanderSeed = StableHash.Of(StableHash.Of(world.Seed), (uint)world.Tick, (uint)p.Id.Slot, (uint)p.Id.Gen);
+            }
             p.PierceLeft = stats.Pierce;
             if (stats.Range > 0f) p.RangeLeft = stats.Range;
         }

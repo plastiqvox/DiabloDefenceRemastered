@@ -38,6 +38,21 @@ public static class ProjectileMotion
                 p.OrbitRadius += p.RadialSpeed * dt;
                 PlaceOrbit(p, p.SpiralCenter);
                 break;
+            case MotionKind.Wander:
+            {
+                // 서로 다른 간격으로 방향을 바꾸는 지면 전기. 보이는 흔들림과 실제 맞음 궤적이 같다.
+                var phase = p.Age * (4.8f + 1.8f * StableHash.ToUnit(p.WanderSeed));
+                var key = (uint)MathF.Floor(phase);
+                var blend = phase - key;
+                blend = blend * blend * (3f - 2f * blend);
+                var a0 = key == 0 ? 0f : StableHash.ToSigned(StableHash.Of(p.WanderSeed, key));
+                var a1 = StableHash.ToSigned(StableHash.Of(p.WanderSeed, key + 1));
+                var angle = p.WanderHeading + (a0 + (a1 - a0) * blend) * (65f * MathF.PI / 180f);
+                var ground = new Vector2(MathF.Cos(angle), MathF.Sin(angle) * 0.5f);
+                p.Vel = Vector2.Normalize(ground) * p.Speed;
+                p.Pos += p.Vel * dt;
+                break;
+            }
             default:
                 p.Pos += p.Vel * dt;
                 break;

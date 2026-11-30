@@ -3,7 +3,7 @@ using System.Runtime.CompilerServices;
 namespace DiabloDefenceRemastered.Core.Sim;
 
 /// <summary>투사체 궤적(설계서 5.4) — 뜨거운 반복이라 가상 호출 대신 열거형 + switch. 새 궤적 = 값 하나 + 함수 하나.</summary>
-public enum MotionKind : byte { Straight, Homing, Orbit, Ricochet, Spiral, Chase }
+public enum MotionKind : byte { Straight, Homing, Orbit, Ricochet, Spiral, Chase, Wander }
 
 /// <summary>맞은 적 목록 16칸(관통·튕김이 같은 적을 두 번 때리지 않게, 넘치면 가장 오래된 것부터 덮음 — 5.4).</summary>
 [InlineArray(Capacity)]
@@ -34,6 +34,9 @@ public sealed partial class Projectile
     /// <summary>사거리로 끝나는 투사체의 남은 거리(px, +∞ = 수명만).</summary>
     public float RangeLeft;
     public float Speed;
+    /// <summary>지면을 기는 전기: 발사 때 고정한 바닥 방향과 궤적 씨앗. 대상을 따라 꺾지 않는다.</summary>
+    public float WanderHeading;
+    public uint WanderSeed;
     public HitList Hits;
     public int HitCount;
     /// <summary>폭발 반경(0 = 폭발 없음)·폭발 피해 원값.</summary>
@@ -91,6 +94,8 @@ public sealed partial class Projectile
         TurnRate = 0f;
         RangeLeft = float.PositiveInfinity;
         Speed = 0f;
+        WanderHeading = 0f;
+        WanderSeed = 0;
         Hits = default;
         HitCount = 0;
         ExplodeRadius = ExplodeDamage = 0f;

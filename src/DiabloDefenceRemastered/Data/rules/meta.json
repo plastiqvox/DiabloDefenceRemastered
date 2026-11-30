@@ -59,7 +59,7 @@
         { "id": "meta_tk_hold", "name": "보존의 주문", "desc": "떨어진 물약·룬이 사라지기까지 +4초", "npc": "adria", "category": "start",
           "costs": [20, 40, 70], "pickup_life": 4, "icon": { "sprite": "IncMana", "tint": [255, 230, 140] } },
 
-        // 케인(지식) — 주문 해금(처음엔 매직 미사일·파이어볼·라이트닝·차지드 볼트 등만)·재추첨
+        // 케인(지식) — 주문 해금(처음엔 파이어볼트·파이어볼·라이트닝·차지드 볼트 등만)·재추첨
         { "id": "meta_unlock_orbit", "name": "비전 구체 해금", "desc": "보상 후보에 '비전 구체'가 나옴", "npc": "cain", "category": "unlock",
           "costs": [40], "unlocks": ["arcane_orbit"], "icon": { "sprite": "MagicMissileICon", "tint": [200, 160, 255] } },
         { "id": "meta_unlock_runner", "name": "질주 해금", "desc": "보상 후보에 '질주'가 나옴", "npc": "cain", "category": "unlock",

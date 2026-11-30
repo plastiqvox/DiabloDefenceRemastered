@@ -91,7 +91,7 @@ public readonly record struct CueEvent(int Tick, CueKind Kind, Vector2 Pos, IDef
 /// <summary>실제 이동·충돌로 확정된 번개 경로. 프레임 사이의 튕김도 표시 쪽에 전달한다.</summary>
 public readonly record struct ProjectileTrace(int Tick, EntityId Id, ProjectileDef Def, Vector2 From, Vector2 To, bool Turn, bool End)
 {
-    public static bool Tracks(Projectile p) => p.Faction == Faction.Hero && p.Def.Id is "pj_lightning" or "pj_chain_lightning";
+    public static bool Tracks(Projectile p) => p.Faction == Faction.Hero && p.Def.Id is "pj_lightning" or "pj_chain_lightning" or "pj_charged_bolt";
 }
 
 // 알림 문구는 표시 이벤트가 아니다: HUD 문구의 출처는 World.Banner(BannerState) 하나다(WP4 가 쓰고 WP6 이 읽는다).

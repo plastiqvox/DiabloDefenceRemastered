@@ -100,7 +100,6 @@
     { "id": "icon_decrepify",       "source": "grid",  "file": "d1/icons/decrepify.png",      "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
     { "id": "icon_lower_resist",    "source": "grid",  "file": "d1/icons/lower_resist.png",   "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
 
-    { "id": "icon_magic_missile", "source": "grid", "file": "d1/icons/magic_missile.png", "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
     { "id": "icon_fireball",      "source": "grid", "file": "d1/icons/fireball.png",      "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
     { "id": "icon_arcane_orbit",  "source": "grid", "file": "d1/icons/arcane_orbit.png",  "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
     // 새 주문 아이콘(2026-11-15 — Table/icons.json)

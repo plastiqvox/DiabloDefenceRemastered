@@ -62,16 +62,19 @@ public class SkillInfoTests
         Assert.Contains("칸 1 · 충전 1.6s", blink.Lines);
     }
 
-    /// <summary>2026-11-29 사용자 "자동스킬 없애고, 1서클은 파이어볼트·매직 미사일·아이스 볼트": 시작 마법서 후보는 그 셋(티스·위큰은 서클 2).</summary>
+    /// <summary>매직 미사일 제거 뒤 시작 마법서는 파이어볼트·아이스 볼트·차지드 볼트. 일반 마법서에서도 제거한 주문은 나오지 않는다.</summary>
     [Fact]
-    public void RealStartSpell_Circle1_FireboltMissileIceBolt()
+    public void RealStartSpell_Circle1_FireboltIceBoltChargedBolt_WithoutMagicMissile()
     {
         var w = NewWorld();
         HeroSetup.Create(w);
         var p = new ProgressionService(w);
         w.Progression = p;
         var ids = p.RewardPool(w.Defs.Rewards.Get("reward_start_spell"), int.MaxValue).Select(c => c.Id).Order().ToList();
-        Assert.Equal(["firebolt", "ice_bolt", "magic_missile"], ids);
+        Assert.Equal(["charged_bolt", "firebolt", "ice_bolt"], ids);
+        Assert.False(w.Defs.Weapons.TryGet("magic_missile", out _));
+        Assert.False(w.Defs.Projectiles.TryGet("pj_magic_missile", out _));
+        Assert.DoesNotContain(p.RewardPool(w.Defs.Rewards.Get("reward_tome"), int.MaxValue), c => c.Id == "magic_missile");
         Assert.Equal((2, 2), (w.Defs.Weapons.Get("teeth").Circle, w.Defs.Weapons.Get("weaken").Circle));
     }
 

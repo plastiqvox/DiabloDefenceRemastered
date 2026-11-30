@@ -8,7 +8,7 @@ using DiabloDefenceRemastered.Tests.Data;
 namespace DiabloDefenceRemastered.Tests.Sim;
 
 /// <summary>
-/// 해골왕 보스 방(보스 묶음 A — 설계서 6.20, 기획 9.5·38.1): 실제 데이터·실제 모듈(Core 만)로 <c>--room 1:9 --god --level 25 --weapons magic_missile:8,fireball:8</c> 자동 조작.
+/// 해골왕 보스 방(보스 묶음 A — 설계서 6.20, 기획 9.5·38.1): 실제 데이터·실제 모듈(Core 만)로 <c>--room 1:9 --god --level 25 --weapons firebolt:8,fireball:8</c> 자동 조작.
 /// 엄격 로딩(해골왕 3페이즈·슬롯 ≤ 12·순서 ID 모두 있음)은 늘 돌고, 판(시나리오)은 <c>DDR_RUN=Scenario</c> 일 때만 —
 /// 방 틱 상한 안 해골왕 처치·P2·P3 를 모두 지남·예외 0·공정성 셋 0·보스 방 최대 동시 적 탄 ≤ 240·같은 씨앗 두 번 같은 판 해시, <c>--boss-hp 0.39</c> 면 P3 가 첫 틱에.
 /// <c>--god</c> 없는 판은 기준 없이 결과(살았나·받은 피해·<c>boss_s</c>·순간이동 수 — 보스 묶음 B)만 적는다(열린 질문 56·58 의 첫 자료).
@@ -59,7 +59,7 @@ public sealed class BossRoomScenarioTests(ITestOutputHelper output)
     private static RunOptions Options(bool god, float? bossHp = null) => new()
     {
         God = god, Check = true, Level = 25, BossHp = bossHp,
-        Weapons = [new LoadoutEntry("magic_missile", 8), new LoadoutEntry("fireball", 8)],
+        Weapons = [new LoadoutEntry("firebolt", 8), new LoadoutEntry("fireball", 8)],
     };
 
     private static Outcome Run(ulong seed, RunOptions options)

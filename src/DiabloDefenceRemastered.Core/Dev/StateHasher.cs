@@ -79,6 +79,10 @@ public static class StateHasher
         {
             if (p.Removed) continue;
             h.Int(p.Id.Slot); h.Str(p.Def.Id); h.V2(p.Pos);
+            if (p.Motion == MotionKind.Wander)
+            {
+                h.F(p.WanderHeading); h.Int(unchecked((int)p.WanderSeed)); h.F(p.Age);
+            }
         }
         h.Int(world.Hazards.LiveCount);
         foreach (var z in world.Hazards.Items)

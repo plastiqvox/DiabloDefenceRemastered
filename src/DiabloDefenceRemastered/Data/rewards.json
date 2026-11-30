@@ -11,7 +11,7 @@
       "cards": { "owned_weapon": 100, "new_weapon": 100 }, "skip": { "heal": 10 } },
     { "id": "reward_elixir", "name": "엘릭서", "desc": "패시브 카드 3장 중 1장", "kind": "weapon_cards", "object": "obj_elixir", "icon": { "sprite": "item_fbttleby", "frame": 16, "tint": [120, 255, 140] },
       "cards": { "owned_passive": 100, "new_passive": 100 }, "skip": { "heal": 10 } },
-    // 판 첫 방의 시작 마법서는 서클 1 공격 주문만 고른다. 2026-11-30: 파이어볼트·매직 미사일·아이스 볼트·차지드 볼트.
+    // 판 첫 방의 시작 마법서는 서클 1 공격 주문만 고른다. 2026-11-30: 파이어볼트·아이스 볼트·차지드 볼트(매직 미사일 제거).
     // 문 보상 가중표에는 없다(방 안 물체로 나오지 않음 — object 는 형식상 마법서 것). 육성 개편 1단계: 이름 "첫 주문" → "시작 마법서", 시체가 필요한 주문(포이즌 익스플로전)은 코드가 뺌
     { "id": "reward_start_spell", "name": "시작 마법서", "desc": "주문 하나를 고르고 시작", "kind": "weapon_cards", "object": "obj_tome", "icon": { "sprite": "obj_book1", "frame": 2 },
       "cards": { "new_weapon": 100, "active_only": true, "max_circle": 1 }, "skip": { "allowed": false } },   // 서클 1 공격 주문 중 선택. 시작 공격 수단이 없으므로 건너뛰기는 막는다.
