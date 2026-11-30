@@ -181,6 +181,20 @@ public class ProgressionStage1Tests
     }
 
     [Fact]
+    public void StartSpell_RealData_ChargedBoltEligible_LaterLightningExcluded()
+    {
+        var ctx = GameModules.CreateContext();
+        var loaded = DataLoader.Load(RealData.Dir, ctx.Parts, ctx.Validators);
+        Assert.False(loaded.HasErrors, string.Join("\n", loaded.Errors));
+        var t = CombatKit.World(loaded.Defs);
+        CombatKit.ClearWeapons(t.World);
+        var progression = (ProgressionService)t.World.Progression!;
+        var pool = progression.RewardPool(loaded.Defs.Rewards.Get("reward_start_spell"));
+        Assert.Contains(pool, c => c.Kind == CardKind.NewWeapon && c.Id == "charged_bolt");
+        Assert.DoesNotContain(pool, c => c.Id is "lightning" or "chain_lightning");
+    }
+
+    [Fact]
     public void StartSpell_ExcludesCorpseAndCurse()
     {
         var bolt = CombatKit.Extra("t_bolt");

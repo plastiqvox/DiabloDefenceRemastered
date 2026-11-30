@@ -20,8 +20,8 @@ public sealed class LightningCastRibbon : IDisposable
         _texture = null;
     }
 
-    /// <summary>길이를 따라 UV 를 이어 붙인다. 마디 폭은 기존 번개의 변화량을 따르고 꺾인 자리의 이음새는 마이터로 잇는다.</summary>
-    public void Add(ReadOnlySpan<Vector2> points, ReadOnlySpan<float> widths, Texture2D texture, float alpha, uint seed)
+    /// <summary>길이를 따라 UV를 잇고 꺾인 이음새는 마이터로 연결한다. 시전 전류는 발 깊이를 넣어 3D 방과 맞물린다.</summary>
+    public void Add(ReadOnlySpan<Vector2> points, ReadOnlySpan<float> widths, Texture2D texture, float alpha, uint seed, float footY = 0f, bool groundPlane = false)
     {
         if (points.Length < 2 || points.Length > 17 || widths.Length != points.Length - 1 || alpha <= 0f) return;
         _texture = texture;
@@ -52,12 +52,13 @@ public sealed class LightningCastRibbon : IDisposable
         }
         for (var i = 0; i < points.Length - 1; i++)
         {
-            var c0 = Tint(alpha * (i == 0 ? 0.35f : 1f));
-            var c1 = Tint(alpha * (i + 1 == points.Length - 1 ? 0.15f : 1f));
-            var a = Vertex(left[i], u[i], 0f, c0);
-            var b = Vertex(right[i], u[i], 1f, c0);
-            var c = Vertex(left[i + 1], u[i + 1], 0f, c1);
-            var d = Vertex(right[i + 1], u[i + 1], 1f, c1);
+            var gain = footY > 0f ? 2.2f : 1f;
+            var c0 = Tint(alpha * (i == 0 ? 0.35f : 1f), gain);
+            var c1 = Tint(alpha * (i + 1 == points.Length - 1 ? 0.15f : 1f), gain);
+            var a = Vertex(left[i], u[i], 0f, c0, footY, groundPlane);
+            var b = Vertex(right[i], u[i], 1f, c0, footY, groundPlane);
+            var c = Vertex(left[i + 1], u[i + 1], 0f, c1, footY, groundPlane);
+            var d = Vertex(right[i + 1], u[i + 1], 1f, c1, footY, groundPlane);
             _vertices[_count++] = a;
             _vertices[_count++] = b;
             _vertices[_count++] = c;
@@ -67,7 +68,7 @@ public sealed class LightningCastRibbon : IDisposable
         }
     }
 
-    public void Draw(GraphicsDevice device, Matrix world, Int2 targetSize)
+    public void Draw(GraphicsDevice device, Matrix world, Int2 targetSize, Effect? depthEffect = null)
     {
         if (_count == 0 || _texture is null) return;
         _effect ??= new BasicEffect(device) { TextureEnabled = true, VertexColorEnabled = true, LightingEnabled = false };
@@ -75,21 +76,22 @@ public sealed class LightningCastRibbon : IDisposable
         _effect.World = world;
         _effect.View = Matrix.Identity;
         _effect.Projection = Matrix.CreateOrthographicOffCenter(0, targetSize.X, targetSize.Y, 0, 0, -1);
+        if (depthEffect is not null) depthEffect.Parameters["SpriteTexture"]?.SetValue(_texture);
         device.BlendState = BlendState.Additive;
-        device.DepthStencilState = DepthStencilState.None;
+        device.DepthStencilState = depthEffect is null ? DepthStencilState.None : DepthStencilState.DepthRead;
         device.RasterizerState = RasterizerState.CullNone;
         device.SamplerStates[0] = SamplerState.LinearWrap;
-        foreach (var pass in _effect.CurrentTechnique.Passes)
+        foreach (var pass in (depthEffect ?? _effect).CurrentTechnique.Passes)
         {
             pass.Apply();
             device.DrawUserPrimitives(PrimitiveType.TriangleList, _vertices, 0, _count / 3);
         }
     }
 
-    private static VertexPositionColorTexture Vertex(Vector2 p, float u, float v, Color color) =>
-        new(new XnaVector3(p.X, p.Y, 0f), color, new XnaVector2(u, v));
+    private static VertexPositionColorTexture Vertex(Vector2 p, float u, float v, Color color, float footY, bool groundPlane) =>
+        new(new XnaVector3(p.X, p.Y, footY > 0f ? Math.Clamp((groundPlane ? p.Y : footY) / 4096f, 1e-5f, 1f) : 0f), color, new XnaVector2(u, v));
 
-    private static Color Tint(float alpha) => new Color(155, 205, 255) * (Math.Clamp(alpha, 0f, 1f) * 0.45f);
+    private static Color Tint(float alpha, float gain) => new Color(155, 205, 255) * Math.Clamp(alpha * 0.45f * gain, 0f, 1f);
 
     public void Dispose() => _effect?.Dispose();
 }

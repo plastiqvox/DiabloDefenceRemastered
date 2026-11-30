@@ -541,9 +541,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         else if (!hero.Dead && hero.SpellCast > 0f && hero.SpellCastTotal > 0f)
         {
             var (color, p, size) = CastGlow(hero);
-            var focusedFire = ModernFireSpell(hero) is not null;
-            if (!focusedFire) _glows.Add(new GlowDraw(h.Pages[page], src, dest, color, 0.08f + 0.2f * p));
-            if (!focusedFire && _lightTex is { } light)
+            var focusedCast = ModernFireSpell(hero) is not null || LightningCastArt.Active(hero);
+            if (!focusedCast) _glows.Add(new GlowDraw(h.Pages[page], src, dest, color, 0.08f + 0.2f * p));
+            if (!focusedCast && _lightTex is { } light)
             {
                 // 2026-11-29 사용자 "그림자가 발끝과 떨어져 공중부양한 느낌": 이 덧칠은 빛·그림자를 곱한 뒤 더해져 발 둘레 바닥의 등불 그림자를 지웠다 —
                 // 가슴께에 두고 반경을 몸 높이 안으로 줄여 발·바닥에 닿지 않게(바닥은 시전 점 빛이 그림자와 함께 비춘다)
@@ -1614,9 +1614,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
 
     private void CollectEffectLights(WorldFrame f)
     {
-        // 번개 섬광(2026-11-30 — FxSystem.FlashLevel): 쏜 자리 높이 띄운 아주 넓은 흰푸른 빛 — 방 벽이 한꺼번에 밝아지고 기둥 그림자가 그쪽 반대로 튄다
+        // 번개 섬광: 쏜 자리 위 흰푸른 빛. 차지드 볼트는 주변만, 상위 주문은 방 벽·기둥 그림자까지 넓게 비춘다.
         if (Fx.FlashLevel((f.StageTick + _alphaInterp) * World.Dt) is var flash and > 0.01f)
-            f.ShortLights.Add(new PointLight(Fx.FlashPos, LightningFlashRadius, LightningFlashColor, flash * LightningFlashIntensity, LightningFlashHeight));
+            f.ShortLights.Add(new PointLight(Fx.FlashPos, LightningFlashRadius * Fx.FlashRadiusMultiplier, LightningFlashColor, flash * LightningFlashIntensity, LightningFlashHeight));
         // 켜진 방 등불(2026-11-21): 바닥을 비추는 빛(반경 = rules.lantern.lamps.radius, 조금 일렁임, 색 = 버프 색)
         if (Core.Sim.Heroes.Lantern.LampRules(f.World) is { } lampRules)
             foreach (var lamp in f.World.Lamps)
@@ -1663,19 +1663,20 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             PortalLight(f, al.Color, arrive.Pos - new Vector2(0f, ArrivalBehind), arrive.Scale, arrive.Scale);
         }
         _fireCast?.AddLights(f);
-        // 불 시전은 고정된 바닥 불길이 비춘다. 나머지 원소는 기존 시전 점 빛을 사용한다.
+        LightningCastArt.AddLight(f, _heroSet, (f.StageTick - 1 + _alphaInterp) * World.Dt);
+        // 불·전기는 발둘레에서 올라오는 효과가 비춘다. 나머지 원소는 기존 시전 점 빛을 사용한다.
         if (f.World.Hero is { Dead: false, SpellCast: > 0f, SpellCastTotal: > 0f } caster)
         {
             var (color, p, size) = CastGlow(caster);
-            var focusedFire = ModernFireSpell(caster) is not null;
-            if (!focusedFire) f.ShortLights.Add(new PointLight(Vector2.Lerp(caster.PrevPos, caster.Pos, _alphaInterp), size * 2f * (0.4f + 0.6f * p), color, 0.5f + 0.6f * p, 40f));
+            var focusedCast = ModernFireSpell(caster) is not null || LightningCastArt.Active(caster);
+            if (!focusedCast) f.ShortLights.Add(new PointLight(Vector2.Lerp(caster.PrevPos, caster.Pos, _alphaInterp), size * 2f * (0.4f + 0.6f * p), color, 0.5f + 0.6f * p, 40f));
         }
         // 시전 오라 빛(2026-11-23 — 시전 그림에서 걷어낸 원소 효과를 광원으로): 원소 색, 시전 가운데에서 가장 밝고, 번개는 깜빡임
         if (f.World.Hero.SpellCast <= 0f && Particles.CastAura(f.World) is { } aura)   // 키 주문을 모으는 중이면 위 시전 빛이 맡음
         {
             var flicker = aura.Element == Element.Lightning ? 0.55f + 0.45f * MathF.Abs(MathF.Sin(f.StageTick * 2.3f)) : 1f;
-            var focusedFire = ModernFireSpell(f.World.Hero) is not null;
-            if (!focusedFire) f.ShortLights.Add(new PointLight(Vector2.Lerp(f.World.Hero.PrevPos, f.World.Hero.Pos, _alphaInterp), 60f + 50f * aura.Strength,
+            var focusedCast = ModernFireSpell(f.World.Hero) is not null || LightningCastArt.Active(f.World.Hero);
+            if (!focusedCast) f.ShortLights.Add(new PointLight(Vector2.Lerp(f.World.Hero.PrevPos, f.World.Hero.Pos, _alphaInterp), 60f + 50f * aura.Strength,
                                              Particles.CastColor(aura.Element), (0.3f + 0.9f * aura.Strength) * flicker, 35f));
         }
         // 날아가는 투사체 빛(2026-11-13): 바닥 자리 위 light.height 에 뜬 점 빛 — 셰이더 빛이 3D 거리로 바닥·벽에 비춘다
@@ -1716,7 +1717,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var src = new Rectangle(0, 0, lightTex.Width, lightTex.Height);
             Fx.Particles.ForEach((f.StageTick - 1 + _alphaInterp) * World.Dt,
                 (pos, size, color, a, core) => ParticleLight(f, lightTex, src, pos, size * ParticleLightReach, color, a * (core ? 1f : 0.4f)),
-                (p, a) => ParticleLight(f, lightTex, src, p.P0 + p.V * 0.5f, p.V.Length() * 0.7f + 8f, p.Color, a * 1.2f * p.Alpha));   // 전기 줄기 빛은 입자 알파만큼(시전 번개 우리는 약하게)
+                (p, a) => ParticleLight(f, lightTex, src, p.P0 + p.V * 0.5f, p.V.Length() * 0.7f + 8f, p.Color, a * 1.2f * p.Alpha));   // 전기 줄기 빛은 입자 알파만큼. 발밑 시전 빛은 LightningCastArt가 따로 보탠다.
         }
     }
 
@@ -2087,7 +2088,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     /// 벼락(2026-11-23 사용자 관찰 "흰 선 같고 번개 느낌이 없다"): 5px 마다 꺾이는 누적 흔들림(끝은 제자리) + 잔가지 하나·둘,
     /// 모양은 입자 씨앗으로 고정하고 재질을 리본 메시에 입힌다. 재질이 없으면 남색 번짐·하늘색 몸통·흰 심 세 겹으로 그린다.
     /// </summary>
-    private void Bolt(Vector2 a, Vector2 b, uint seed, float alpha)
+    private void Bolt(Vector2 a, Vector2 b, uint seed, float alpha, float footY = 0f, bool groundPlane = false)
     {
         var d = b - a;
         var len = d.Length();
@@ -2116,7 +2117,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             widths[i - 1] = boltWidth * (1.5f - t) * jitter;
             if (filament is null) BoltLine(pts[i - 1], pts[i], alpha, widths[i - 1]);
         }
-        if (filament is not null) _castLightning.Add(pts[..(segs + 1)], widths[..segs], filament, alpha, seed);
+        if (filament is not null) _castLightning.Add(pts[..(segs + 1)], widths[..segs], filament, alpha, seed, footY, groundPlane);
         // 잔가지: 몸통 가운데쯤에서 비스듬히 갈라짐(씨앗으로 하나 또는 둘)
         var branches = 1 + (int)(StableHash.ToUnit(StableHash.Of(seed, 101u)) * 1.8f);
         Span<Vector2> branch = stackalloc Vector2[4];
@@ -2137,7 +2138,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 if (filament is null) BoltLine(prev, next, alpha * 0.8f, branchWidths[j - 1]);
                 prev = next;
             }
-            if (filament is not null) _castLightning.Add(branch, branchWidths, filament, alpha * 0.8f, StableHash.Of(seed, (uint)k));
+            if (filament is not null) _castLightning.Add(branch, branchWidths, filament, alpha * 0.8f, StableHash.Of(seed, (uint)k), footY, groundPlane);
         }
     }
 
@@ -2358,6 +2359,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _castLightning.Clear();
         var now = (f.StageTick - 1 + _alphaInterp) * World.Dt;
         Fx.Particles.ForEach(now, (pos, size, color, a, core) => Mote(prim, pos, size, color, a, core), (p, a) => { if (p.Size >= Particles.BoltSize) Bolt(p.P0, p.P0 + p.V, p.Seed, a); else Zigzag(p.P0, p.P0 + p.V, p.Seed, p.Color, a); });
+        DrawLightningCast(f, prim, now);
         CastSwirl(f);
         // 번개 투사체 둘레 지지직(꼬리 대신 — 사용자 관찰 "흰 꼬리는 폭죽 같다"): 틱마다 모양이 바뀌는 짧은 줄기 둘
         foreach (var p in w.Projectiles.Items)
@@ -2437,7 +2439,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         foreach (var d in _glows) BatchX.Blit(batch, d.Texture, d.Dest, new Rectangle(d.Src.X0, d.Src.Y0, d.Src.Width, d.Src.Height), d.Color.ToXna(d.Alpha));
         foreach (var l in _arcs) BatchX.Line(batch, prim.Pixel, l.A, l.B, l.Width, l.Color.ToXna(l.Alpha));
         batch.End();
-        _castLightning.Draw(batch.GraphicsDevice, toTarget, new Int2(_worldRT!.Width, _worldRT.Height));
+        _castLightning.Draw(batch.GraphicsDevice, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), _room is not null ? _shaderLight?.NoShadowEffect(toTarget, new Int2(_worldRT.Width, _worldRT.Height)) : null);
         _fireSpells?.Draw(batch, toTarget, new Int2(_worldRT.Width, _worldRT.Height));
         _inferno?.Draw(batch, toTarget, new Int2(_worldRT.Width, _worldRT.Height));
         _meteors?.DrawAir(batch, toTarget, new Int2(_worldRT.Width, _worldRT.Height));
@@ -2445,6 +2447,18 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         // 바닥에서 올라오는 예고 불빛(2026-11-15 "바닥에서 붉은 불빛이 나는 느낌으로") — 빛 곱하기 뒤 가산이라 밝은 바닥 위에서도 보이고, 블룸이 번지게 한다
         _groundGlow?.Draw(batch, prim.Pixel, f.GroundLights, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), BlendState.Additive, filter: false,
                           TelegraphEmissive, f.StageTick / (float)World.TicksPerSecond, occlude: true);   // 발광은 바닥·윗면에만(유닛·벽 위에 덧칠하지 않음)
+    }
+
+    private void DrawLightningCast(WorldFrame f, Primitives prim, float time)
+    {
+        if (!LightningCastArt.Sample(f, _heroSet, time, out var cast)) return;
+        var foot = f.HeroDraw.Y;
+        for (var i = 0; i < 4; i++)
+        {
+            if (!LightningCastArt.Strand(cast, f.HeroDraw, i, out var start, out var end, out var alpha, out var rising)) continue;
+            Bolt(start, end, StableHash.Of(cast.Seed, 70u + (uint)i), alpha, foot, groundPlane: !rising);
+            Mote(prim, end, 1.8f, new Rgb(150, 205, 255), alpha * 0.35f, core: true);
+        }
     }
 
     /// <summary>예고 발광 세기(빛 지도 세기에 곱함).</summary>

@@ -28,7 +28,7 @@ namespace DiabloDefenceRemastered.Scenes;
 /// <item><c>monsters</c>: 일반 적 여섯 종의 걷기·공격·죽기·대기·특수를 4초씩 재생한다.</item>
 /// <item><c>bosses</c>: 리마스터 보스 세 종의 8방향·모든 동작을 같은 고정 배율로 확인한다.</item>
 /// <item><c>hero</c>: 주인공의 장비 외형 아홉 벌·8방향·대기·걷기·시전·사망을 차례로 재생한다.</item>
-/// <item><c>cast-lightning</c>: 실제 월드 렌더에서 번개 시전을 반복하고 8방향을 차례로 확인한다. 입자는 고정 틱마다 준비한다.</item>
+/// <item><c>cast-lightning</c>: 실제 전기 주문 정의의 시전 시간·발밑 상승 전류·시전 종료를 8방향으로 확인한다.</item>
 /// <item><c>loading</c>: 실제 로딩 화면의 빈 막대·채움·완료 모습을 8초마다 반복한다. 진행률만 검수용 값이다.</item>
 /// <item><c>lantern-buff</c>: 실제 월드에서 이동·회전하는 주인공의 어깨 불길과 HUD를 함께 그린다. 일반 버프·저주·잔불을 반복한다.</item>
 /// <item><c>minimap</c>: 미니맵 기호를 실제 크기·확대 크기로 벽 선 위에 그려 확인한다.</item>
@@ -81,6 +81,10 @@ public sealed class PreviewScene : IScene, IDisposable
     private WeaponDef? _floorSpell;
     private int _floorCycle = -1;
     private bool _floorCancelled;
+    private WeaponDef[] _lightningSpells = [];
+    private WeaponDef? _lightningSpell;
+    private int _lightningCycle = -1;
+    private bool _lightningFired;
 
     /// <param name="target"><see cref="AppOptions.Preview"/> 값.</param>
     public PreviewScene(AppServices app, string target)
@@ -168,20 +172,7 @@ public sealed class PreviewScene : IScene, IDisposable
         }
         if (_target == "cast-lightning" && _world is { } cast)
         {
-            cast.Tick = (int)_now;
-            var set = cast.HeroClass?.Sprites.Def;
-            if (set?.Clips.CastLightning is { } clip)
-            {
-                var length = clip.Sprite.Def.Frames * (clip.FrameTime ?? set.FrameTime);
-                var phase = (_now * World.Dt) % (length + 0.35f);
-                cast.Hero.Anim.Play(ClipKind.CastLightning, loop: false);
-                cast.Hero.Anim.Time = MathF.Min(phase, length);
-                cast.Hero.Anim.Done = phase >= length;
-                var angle = (int)(_now / 120 % 8) * MathF.PI / 4f;
-                cast.Hero.Facing = new Vector2(MathF.Sin(angle), MathF.Cos(angle) * 0.5f);
-            }
-            _begin.Tick(cast);
-            _renderer?.Fx.Particles.Trails(cast, cast.Tick);
+            TickCastLightning(cast);
             return;
         }
         if (_target == "loot" && _world is { } loot)
@@ -284,7 +275,7 @@ public sealed class PreviewScene : IScene, IDisposable
                 break;
             case "cast-lightning":
                 if (_world is not null && _renderer is not null) _renderer.Draw(_world, rc, 1f);
-                DrawTitle(rc, "번개 시전 — 엔진 번개 경로·입자·광원 + 재질 리본 / 2초마다 방향 전환");
+                DrawTitle(rc, $"전기 시전 — {_lightningSpell?.Name} / 주변→발→상승·발사 섬광·8방향");
                 break;
         }
     }
@@ -802,10 +793,53 @@ public sealed class PreviewScene : IScene, IDisposable
     {
         w.Enemies.Clear();
         w.Pickups.Clear();
+        w.Lamps.Clear(); w.LampsPlaced = true;
         if (w.Arena is { } grid)
             w.Hero.Pos = w.Hero.PrevPos = grid.Iso.ToWorld(new TileCoord(grid.Size * 0.5f, grid.Size * 0.5f));
-        if (w.Defs.Weapons.TryGet("lightning", out var spell)) w.Hero.Weapons[0].Def = spell;
-        w.Hero.SpellCastSlot = 0;
+        _lightningSpells = w.Defs.Weapons.All.Where(s => s.Element == Element.Lightning).OrderBy(s => s.CastTime).ThenBy(s => s.Id, StringComparer.Ordinal).ToArray();
+        _app.Log.Info("LIGHTNING_CAST_PREVIEW spells=" + string.Join(",", _lightningSpells.Select(s => s.Id + ":" + s.CastTime.ToString(CultureInfo.InvariantCulture))));
+        TickCastLightning(w);
+    }
+
+    private void TickCastLightning(World w)
+    {
+        if (_lightningSpells.Length == 0) return;
+        w.Tick = (int)_now;
+        _begin.Tick(w);
+        var time = _now * World.Dt;
+        var cycle = (int)(time / 2f);
+        var phase = time - cycle * 2f;
+        var spell = _lightningSpell = _lightningSpells[cycle % _lightningSpells.Length];
+        if (cycle != _lightningCycle)
+        {
+            _lightningCycle = cycle;
+            _lightningFired = false;
+            _renderer!.Fx.Clear();
+        }
+        w.Hero.Weapons[0].Def = spell;
+        var set = w.HeroClass?.Sprites.Def;
+        var clip = set?.Clips.Get(spell.CastClip);
+        var length = clip is null ? 0.6f : clip.Sprite.Def.Frames * (clip.FrameTime ?? set!.FrameTime);
+        var duration = spell.CastTime > 0f ? spell.CastTime : length;
+        var active = phase < duration;
+        if (!active && !_lightningFired)
+        {
+            w.Presentation.Cue(new CueEvent(w.Tick, CueKind.WeaponFired, w.Hero.Pos, spell));
+            _lightningFired = true;
+            var profile = FxSystem.FlashProfile(spell);
+            _app.Log.Info($"LIGHTNING_FLASH spell={spell.Id} strength={profile.Strength.ToString(CultureInfo.InvariantCulture)} radius={profile.Radius.ToString(CultureInfo.InvariantCulture)}");
+        }
+        w.Hero.Facing = FacingMath.FromColumn(cycle % 8, 8);
+        w.Hero.SpellCastTotal = spell.CastTime;
+        w.Hero.SpellCast = active ? Math.Max(0f, spell.CastTime - phase) : 0f;
+        w.Hero.SpellCastSlot = active && spell.CastTime > 0f ? 0 : -1;
+        w.Hero.CastAnimSpell = spell;
+        w.Hero.Anim.Play(active ? spell.CastClip : ClipKind.Idle, loop: !active);
+        w.Hero.Anim.Time = active ? phase / duration * length : phase - duration;
+        w.Hero.Anim.Done = false;
+        _renderer!.Fx.Particles.Trails(w, w.Tick);
+        _renderer.Fx.Consume(w.Presentation, w.Tick);
+        w.Presentation.Clear();
     }
 
     private void SetupFireCast(World w)

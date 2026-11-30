@@ -66,13 +66,16 @@ public sealed class FxSystem : IWorldBound
             else if (c.Enemy.Bleeds && !c.Vanish && c.Mark == DeathMark.None) Marks.AddDeath(c.Pos, now);
         }
         foreach (ref readonly var s in buffer.Shakes.AsSpan()) _shakes.Add(s);
-        // 번개 섬광(2026-11-30 사용자 "번개 마법이 터질 때 방 전체 벽과 그림자가 번쩍"): 번개 무기 발동마다 — 연달아 쏘는 주문이 눈을 괴롭히지 않게 간격을 둔다
+        // 번개 섬광: 차지드 볼트 < 라이트닝 < 체인 라이트닝. 더 센 섬광은 직전의 약한 섬광을 덮는다.
         foreach (ref readonly var cue in buffer.Cues.AsSpan())
-            if (cue.Kind == CueKind.WeaponFired && cue.Subject is WeaponDef { Element: Element.Lightning } wd && stageTick - _flashTick >= FlashGapTicks)
+            if (cue.Kind == CueKind.WeaponFired && cue.Subject is WeaponDef { Element: Element.Lightning } wd)
             {
+                var profile = FlashProfile(wd);
+                if (stageTick - _flashTick < FlashGapTicks && profile.Strength <= _flashStrength) continue;
                 _flashTick = stageTick;
                 FlashPos = cue.Pos;
-                _flashStrength = Math.Clamp(0.55f + 0.1f * wd.Circle, 0.6f, 1f);
+                _flashStrength = profile.Strength;
+                FlashRadiusMultiplier = profile.Radius;
             }
         Expire(stageTick);
     }
@@ -90,7 +93,7 @@ public sealed class FxSystem : IWorldBound
     /// <summary>그을음·피 자국(2026-11-29 — 그리기는 <c>BloodPoolRenderer.DrawMarks</c>).</summary>
     public FloorMarks Marks { get; } = new();
 
-    /// <summary>번개 섬광 사이 최소 간격(틱 — 0.45초).</summary>
+    /// <summary>같은 세기 이하의 번개 섬광 사이 최소 간격(틱 — 0.45초). 더 센 주문은 즉시 덮는다.</summary>
     public const int FlashGapTicks = 27;
     /// <summary>섬광이 끝나는 시간(초).</summary>
     public const float FlashTime = 0.3f;
@@ -99,8 +102,19 @@ public sealed class FxSystem : IWorldBound
     /// <summary>마지막 번개 섬광 자리(쏜 자리).</summary>
     public Vector2 FlashPos { get; private set; }
 
+    /// <summary>방을 비추는 섬광의 반경 배율. 차지드 볼트는 시전자 주변만 작게 비춘다.</summary>
+    public float FlashRadiusMultiplier { get; private set; } = 1f;
+
+    public static (float Strength, float Radius) FlashProfile(WeaponDef weapon) => weapon.Id switch
+    {
+        "charged_bolt" => (0.18f, 0.35f),
+        "lightning" => (0.55f, 0.75f),
+        "chain_lightning" => (0.90f, 1f),
+        _ => (Math.Clamp(0.55f + 0.1f * weapon.Circle, 0.6f, 1f), 1f),
+    };
+
     /// <summary>
-    /// 지금 번개 섬광 세기(0 = 없음). 두 번 번쩍: 처음 0.05초 1 → 0.04초 0.2 로 꺼졌다 → 0.05초 0.7 → <see cref="FlashTime"/> 까지 사그라듦. 쏜 주문 서클만큼 셈(0.6~1).
+    /// 지금 번개 섬광 세기(0 = 없음). 두 번 번쩍: 처음 0.05초 1 → 0.04초 0.2 로 꺼졌다 → 0.05초 0.7 → <see cref="FlashTime"/> 까지 사그라듦. 주문별 세기는 <see cref="FlashProfile"/>.
     /// <paramref name="time"/> = 스테이지 초(보간 포함).
     /// </summary>
     public float FlashLevel(float time)
@@ -122,6 +136,8 @@ public sealed class FxSystem : IWorldBound
         _corpseNext = 0;
         _shakes.Clear();
         _flashTick = int.MinValue / 2;
+        _flashStrength = 0f;
+        FlashRadiusMultiplier = 1f;
         Numbers.Clear();
         Marks.Clear();
         Particles.Clear();

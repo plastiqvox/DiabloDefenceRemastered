@@ -96,16 +96,13 @@ public sealed class Particles
 
     // ── 주인공 시전 오라(2026-11-23 사용자 요청 "스프라이트에 들어 있던 시전 효과를 빼고 광원으로", 이어서 "원작 느낌으로 — 원작 픽셀 없이 엔진 효과") ──
     // 시전 그림(cast_fire·cast_lightning·cast_magic)은 리마스터 팩에서 효과를 걷어낸 같은 몸 동작이고, 원소는 엔진이 그린다:
-    // 불 = 발밑 생성·소멸 원화(FireCastArt), 번개 = 벼락 우리(WorldRenderer.Bolt), 빙결 = 글레이셜 스파이크 폭발 그림 겹침·몸 서리 덧칠(WorldRenderer.CastFrost) + 결정 반짝임,
+    // 불 = 발밑 생성·소멸 원화(FireCastArt), 번개 = 발밑 상승 전류(LightningCastArt), 빙결 = 글레이셜 스파이크 폭발 그림 겹침·몸 서리 덧칠(WorldRenderer.CastFrost) + 결정 반짝임,
     // 마법·독 = 몸을 감아 도는 띠(WorldRenderer.CastSwirl) + 빛점. 종류는 시전 동작이 아니라 주문 원소(빙결 주문도 번개 시전 동작을 씀). 불 빛은 FireCastArt, 나머지는 CastAura 점 빛.
 
-    /// <summary>번개 우리 줄기 하나의 빛(입자 알파 — 줄기 여럿이 한자리에 겹쳐 몸이 하얗게 번지던 것, 시전 빛은 따로 있음).</summary>
-    private const float CageLight = 0.25f;
-
-    /// <summary>입자 크기가 이 이상인 전기 줄기는 벼락 모양으로 그린다(<c>WorldRenderer.Bolt</c> — 시전 번개 우리).</summary>
+    /// <summary>입자 크기가 이 이상인 전기 줄기는 벼락 모양으로 그린다(<c>WorldRenderer.Bolt</c>).</summary>
     public const float BoltSize = 2f;
 
-    private static readonly Rgb CageColor = new(200, 220, 255), SwirlPale = new(175, 195, 255), FrostShard = new(205, 240, 255);
+    private static readonly Rgb SwirlPale = new(175, 195, 255), FrostShard = new(205, 240, 255);
 
     /// <summary>원소 색(빛·입자 같이).</summary>
     public static Rgb CastColor(Element element) => element switch
@@ -143,7 +140,7 @@ public sealed class Particles
         return hero.Anim.Clip switch { ClipKind.CastFire => Element.Fire, ClipKind.CastLightning => Element.Lightning, _ => Element.Magic };
     }
 
-    /// <summary>불은 발밑 원화가 연소를 맡고, 나머지 원소의 시전 입자는 기존 동작에 맞춰 생성한다.</summary>
+    /// <summary>불·전기는 전용 시전 렌더러가 맡고, 나머지 원소의 입자는 기존 동작에 맞춰 생성한다.</summary>
     private void CastTick(Element element, int t, float born, Vector2 foot, float k)
     {
         if (k < 0.05f) return;
@@ -160,27 +157,8 @@ public sealed class Particles
             }
 
             case Element.Lightning:
-            {
-                // 틱 둘마다 새 모양(짧게 살아 깜빡임), 세기가 오를수록 줄기가 늘고 높아진다
-                if (t % 2 != 0) break;
-                var life = 2.5f * World.Dt;
-                var height = 40f + 30f * k;
-                for (int i = 0, n = 2 + (int)(k * 4f); i < n; i++)
-                {
-                    var a = (i + Unit() * 0.5f) / n * MathF.Tau;
-                    var at = foot + new Vector2(MathF.Cos(a) * 17f, MathF.Sin(a) * 7f);
-                    Add(new Particle(at, new Vector2((Unit() * 2f - 1f) * 6f, -height * (0.75f + 0.25f * Unit())), Vector2.Zero, born, life, BoltSize, CageColor, CageLight, Arc: true, Seed: Next()));
-                }
-                if (k > 0.5f && Unit() < k)
-                    Add(new Particle(foot + new Vector2(-20f, -26f - Unit() * 12f), new Vector2(40f, (Unit() * 2f - 1f) * 8f), Vector2.Zero, born, life, BoltSize, Rgb.White, CageLight, Arc: true, Seed: Next()));
-                for (var i = 0; i < 2; i++)
-                {
-                    var a = Unit() * MathF.Tau;
-                    var at = foot + new Vector2(MathF.Cos(a) * 22f, MathF.Sin(a) * 9f);
-                    Add(new Particle(at, Dir(a + MathF.PI * 0.5f) * (10f + 8f * Unit()), Vector2.Zero, born, life, BoltSize, CageColor, CageLight, Arc: true, Seed: Next()));
-                }
+                // 발밑에서 솟는 짧은 전류는 LightningCastArt가 그린다.
                 break;
-            }
             default:
             {
                 // 소용돌이 띠는 WorldRenderer.CastSwirl 이 그린다 — 여기는 띠를 따라 휘어 도는 작은 빛점(접선 속도 + 구심 가속, 수명 동안 약 4분의 1 바퀴). 독은 초록
