@@ -101,6 +101,10 @@
     // 얼어 죽은 몸이 깨질 때(sounds.txt ESOUND_IMPACT_SHATTER_1~3) — 블리자드로 죽은 적(2026-12-01)
     { "out": "d2/sound/shatter1.wav",      "path": "data\\global\\sfx\\combat\\impact\\shatter1.wav" },
     { "out": "d2/sound/shatter2.wav",      "path": "data\\global\\sfx\\combat\\impact\\shatter2.wav" },
-    { "out": "d2/sound/shatter3.wav",      "path": "data\\global\\sfx\\combat\\impact\\shatter3.wav" }
+    { "out": "d2/sound/shatter3.wav",      "path": "data\\global\\sfx\\combat\\impact\\shatter3.wav" },
+    // 블리자드 얼음 조각이 바닥에 닿을 때(sounds.txt ESOUND_SORCERESS_BLIZZARD_IMPACT_1~3, 2026-12-01 사용자 "알갱이 떨어질 때마다 둥둥 소리")
+    { "out": "d2/sound/blizzboom1.wav",    "path": "data\\global\\sfx\\skill\\sorceress\\blizzboom1.wav" },
+    { "out": "d2/sound/blizzboom2.wav",    "path": "data\\global\\sfx\\skill\\sorceress\\blizzboom2.wav" },
+    { "out": "d2/sound/blizzboom3.wav",    "path": "data\\global\\sfx\\skill\\sorceress\\blizzboom3.wav" }
   ]
 }

@@ -15,6 +15,9 @@ namespace DiabloDefenceRemastered.Rendering;
 /// </list>
 /// 원화가 칸마다 기준점이 조금 달라 <c>origins</c>(칸별)·<c>origin</c>(공통)으로 맞춘다(파이어월과 같은 <c>FireWall.fx</c> — 교차 합성·칸 밖 투명). 일반 알파 합성만(빛 더하기는 하얀 덩어리).
 /// 못 읽으면 null — 예전 디아2 흩뿌림 그림(<c>fx_blizzard</c> scatter)이 그대로 나온다.
+/// <para>3D 조각(2026-12-01 사용자 "얼음을 3D 로 만들어 떨어뜨리면" — 3D 방이 기본): 3D 방이면 떨어지는 조각을 원화 대신 코드로 지은 얼음 결정(<see cref="IceShardMesh"/>)으로 그린다.
+/// 같은 시간표(줄·회차·착지 시각 — 김·빛과 맞음)에서 결정이 떨어지는 길을 따라 돌며 내려오고, 착지하면 파편 여럿으로 튀어 구르다 사라지고 바닥에 짧은 그루터기가 남는다.
+/// 방 깊이로 벽·기둥 뒤는 가린다. 3D 방이 없거나 셰이더를 못 읽으면 원화 조각.</para>
 /// </summary>
 public sealed class BlizzardArt : IDisposable
 {
@@ -36,21 +39,44 @@ public sealed class BlizzardArt : IDisposable
     public const float ShardGlow = 0.5f, GroundGlow = 0.25f;   // 2026-12-01 "빛이 너무 세다 — 아이스볼트 정도": 0.75·0.35 → 0.5·0.25
     /// <summary>조각 빛: 반경(월드 px × 조각 크기)·세기(떨어지는 동안 → 착지 순간 가장 셈)·높이. 아이스볼트 탄 빛(반경 70·세기 0.5)보다 작게 — 여럿이 겹친다.</summary>
     public const float LightRadius = 50f, LightFall = 0.15f, LightImpact = 0.4f, LightHeight = 24f;
+    /// <summary>
+    /// 3D 결정 빛(2026-12-01 사용자 "아이스볼트처럼 은은한 푸른 광원"): 아이스볼트 탄 빛(색 (130,180,255)·반경 70·높이 30)처럼 결정을 따라가는 빛.
+    /// 결정 바로 아래 바닥 자리에 놓여 떨어지는 동안 푸른 빛 웅덩이가 착지점으로 다가오며 짙어지고(<see cref="FallGlowFrom"/> → <see cref="FallGlowTo"/>), 착지 순간 조금 밝았다 사그라든다.
+    /// 여럿이 겹치므로 아이스볼트(0.5)보다 약하게.
+    /// </summary>
+    public static readonly Rgb CrystalLight = new(60, 115, 255);   // 처음 아이스볼트 색(130,180,255) — 밝은 바닥에 하얗게 떠 짙은 파랑으로
+    public const float CrystalLightRadius = 70f, FallGlowFrom = 0.12f, FallGlowTo = 0.3f, CrystalLightImpact = 0.32f, CrystalLightHeight = 30f;
     /// <summary>김(2026-12-01 "오브·아이스볼트처럼 김이 나는 연출"): 떨어지는 동안 틱마다 한 덩이 꼬리, 부서질 때 둘레로 덩이 여럿(<see cref="FrostMist"/>).</summary>
     public const int ImpactPuffs = 5;
     /// <summary>조각 원화의 착지 프레임(1부터 — json impact_frame)과 떨어지기 시작하는 자리(칸 비율, 착지점 기준 — 원화 경로 (.42,.05)→(.50,.82)).</summary>
     public const int ImpactFrame = 5;
     private static readonly Vector2 FallFrom = new(-0.08f, -0.77f);
+    /// <summary>
+    /// 3D 결정 낙하(2026-12-01 사용자 "좀 더 위에서 떨어지게"): 높이 = 원화 길의 이 배(≈ 한 변 128 이면 215px), 착지 전 이만큼(초) 먼저 떨어지기 시작.
+    /// 착지 시각은 원화와 같고(빛·깨짐 김·소리 맞음) 앞당긴 만큼 착지 뒤(파편) 시간이 준다. 꼬리 김도 같은 길·시각.
+    /// </summary>
+    public const float FallHeight3D = 2.2f, FallLead3D = 0.1f;
+    /// <summary>이번 프레임 조각을 3D 결정으로 그렸는지(김·빛 시간표를 맞춤).</summary>
+    private bool _drop3D;
     private int _mistTick = -1;
+    /// <summary>
+    /// 착지(2026-12-01 사용자 "알갱이 떨어질 때마다 둥둥 소리", "녹고 나면 물웅덩이"): 이번 <see cref="EmitMist"/> 에서 바닥에 닿은 조각 자리 — 씬이 디아2 blizzboom 을 그 자리에 튼다.
+    /// 조각이 녹을 무렵(<see cref="PuddleDelay"/>) <see cref="Puddles"/> 에 물웅덩이(반경 <see cref="PuddleRadius"/> × 조각 크기)를 넣는다.
+    /// </summary>
+    private readonly List<Vector2> _impacts = new(16);
+    public IReadOnlyList<Vector2> NewImpacts => _impacts;
+    public MeltPuddles? Puddles { get; set; }
+    public const float PuddleDelay = 0.2f, PuddleRadius = 17f;
 
     private sealed record Sheet(int Frames, float FrameTime, Vector2 Origin, Vector2[] Origins, bool Loop);
     private readonly Effect _effect;
+    private readonly IceShardMesh? _mesh;
     private readonly Sheet _shard, _ground;
     private Texture2D? _shardTex, _groundTex;
     private readonly List<Storm> _storms = new(8);
     private readonly record struct Storm(Vector2 Pos, float Radius, float Age, float TimeLeft, float Alpha, uint Seed);
 
-    private BlizzardArt(Effect effect, Sheet shard, Sheet ground) => (_effect, _shard, _ground) = (effect, shard, ground);
+    private BlizzardArt(Effect effect, IceShardMesh? mesh, Sheet shard, Sheet ground) => (_effect, _mesh, _shard, _ground) = (effect, mesh, shard, ground);
 
     public bool Ready => _shardTex is not null && _groundTex is not null;
     public bool HasStorms => _storms.Count > 0;
@@ -63,7 +89,7 @@ public sealed class BlizzardArt : IDisposable
             var ground = Read(GroundAnimation);
             var effect = new Effect(device, File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Shaders", "FireWall.mgfxo")));
             log.Info($"BLIZZARD shader=on shard_frames={shard.Frames} ground_frames={ground.Frames}");
-            return new BlizzardArt(effect, shard, ground);
+            return new BlizzardArt(effect, IceShardMesh.TryLoad(device, log), shard, ground);
         }
         catch (Exception e)
         {
@@ -125,10 +151,18 @@ public sealed class BlizzardArt : IDisposable
         batch.End();
     }
 
-    /// <summary>떨어지는 얼음 조각(빛 곱한 뒤, 7층) — 냉기 색 칠 + 밝은 결 푸른 발광.</summary>
-    public void DrawShards(SpriteBatch batch, Matrix world, Int2 size)
+    /// <summary>
+    /// 떨어지는 얼음 조각(빛 곱한 뒤, 7층) — 냉기 색 칠 + 밝은 결 푸른 발광. <paramref name="iso"/>(3D 방일 때)가 있으면 3D 결정, <paramref name="depth"/> = 방 깊이 읽기.
+    /// </summary>
+    public void DrawShards(SpriteBatch batch, Matrix world, Int2 size, IsoMath? iso = null, DepthStencilState? depth = null)
     {
+        _drop3D = _mesh is not null && iso is not null;
         if (_shardTex is not { } tex || _storms.Count == 0) return;
+        if (_mesh is not null && iso is { } projection)
+        {
+            DrawShards3D(batch.GraphicsDevice, _mesh, world * Matrix.CreateOrthographicOffCenter(0, size.X, size.Y, 0, 0, -1), projection, depth);
+            return;
+        }
         for (var pass = 0; pass < 2; pass++)
         {
             Begin(batch, world, size, null, emission: pass == 1);
@@ -152,39 +186,44 @@ public sealed class BlizzardArt : IDisposable
     /// </summary>
     public void EmitMist(FrostMist mist, int stageTick)
     {
+        _impacts.Clear();
         if (stageTick < _mistTick) _mistTick = -1;
         if (stageTick == _mistTick || _storms.Count == 0) { _mistTick = stageTick; return; }
         var dt = (_mistTick < 0 ? 1 : Math.Min(4, stageTick - _mistTick)) * World.Dt;
         _mistTick = stageTick;
         var now = stageTick * World.Dt;
-        var impact = (ImpactFrame - 1) * _shard.FrameTime;
+        var lead = _drop3D ? FallLead3D : 0f;
+        var high = _drop3D ? FallHeight3D : 1f;
+        var impact = (ImpactFrame - 1) * _shard.FrameTime + lead;
         foreach (var s in _storms)
             for (var lane = 0; lane < Lanes(s); lane++)
             {
-                if (Shard(s, lane, s.Age) is not { } sh) continue;
+                if (Shard(s, lane, s.Age + lead) is not { } sh) continue;
                 var side = ShardSize * sh.Scale;
                 if (sh.T < impact)
                 {
                     // 아이스볼트 꼬리 김과 같은 방식(2026-12-01 사용자 "아이스볼트의 김이 떨어지는 궤적에"): 지난 틱 자리 → 지금 자리 사이
                     // 떨어지는 길(원화 경로를 따라 위 → 착지점)에 FrostMist.TrailSpacing 마다 한 덩이, 길 옆으로 흩고 조금 밀려나게
-                    var k0 = Math.Max(0f, sh.T - dt) / impact;
-                    var k1 = sh.T / impact;
-                    var len = (k1 - k0) * side * FallFrom.Length();
+                    var k0 = FallK(Math.Max(0f, sh.T - dt) / impact);
+                    var k1 = FallK(sh.T / impact);
+                    var len = (k1 - k0) * side * high * FallFrom.Length();
                     var n = Math.Clamp((int)(len / FrostMist.TrailSpacing) + 1, 1, 10);
                     for (var i = 0; i < n; i++)
                     {
                         var key = StableHash.Of(StableHash.Of(s.Seed, (uint)lane), (uint)stageTick, (uint)i);
                         var k = k0 + (k1 - k0) * (i + StableHash.ToUnit(key)) / n;
-                        var height = -FallFrom.Y * side * (1f - k);
+                        var height = -FallFrom.Y * side * high * (1f - k);
                         var jitter = StableHash.ToSigned(StableHash.Of(key, 1u)) * FrostMist.TrailSize * 0.35f * sh.Scale;
                         var drift = new Vector2(StableHash.ToSigned(StableHash.Of(key, 2u)) * 10f, -6f);
-                        mist.Emit(sh.Foot + new Vector2(FallFrom.X * side * (1f - k) + jitter, 0f), height, drift, now,
+                        mist.Emit(sh.Foot + new Vector2(FallFrom.X * side * high * (1f - k) + jitter, 0f), height, drift, now,
                                   FrostMist.TrailLife * (0.75f + 0.5f * StableHash.ToUnit(StableHash.Of(key, 3u))),
                                   FrostMist.TrailSize * (0.7f + 0.5f * StableHash.ToUnit(StableHash.Of(key, 4u))) * sh.Scale, FrostMist.TrailAlpha);
                     }
                 }
                 else if (sh.T - dt < impact)
                 {
+                    _impacts.Add(sh.Foot);
+                    Puddles?.Add(sh.Key | (1UL << 40), sh.Foot, now - (sh.T - impact) + PuddleDelay, PuddleRadius * sh.Scale);
                     for (var i = 0; i < ImpactPuffs; i++)
                     {
                         var a = (i + 0.5f) / ImpactPuffs * MathF.Tau;
@@ -199,21 +238,126 @@ public sealed class BlizzardArt : IDisposable
     public void AddLights(WorldFrame frame)
     {
         if (_storms.Count == 0) return;
-        var impact = (ImpactFrame - 1) * _shard.FrameTime;
+        var lead = _drop3D ? FallLead3D : 0f;
+        var impact = (ImpactFrame - 1) * _shard.FrameTime + lead;
         var end = 15 * _shard.FrameTime;
         foreach (var s in _storms)
             for (var lane = 0; lane < Lanes(s); lane++)
             {
-                if (Shard(s, lane, s.Age) is not { } sh) continue;
+                if (Shard(s, lane, s.Age + lead) is not { } sh) continue;
+                if (_drop3D)
+                {
+                    float glow;
+                    var at = sh.Foot;
+                    if (sh.T < impact)
+                    {
+                        var fall = FallK(sh.T / impact);
+                        at += new Vector2(FallFrom.X * ShardSize * sh.Scale * FallHeight3D * (1f - fall), 0f);   // 결정 바로 아래
+                        glow = FallGlowFrom + (FallGlowTo - FallGlowFrom) * fall;
+                    }
+                    else glow = CrystalLightImpact * MathF.Pow(1f - (sh.T - impact) / (end - impact), 1.5f);
+                    if (glow * s.Alpha > 0.02f)
+                        frame.ShortLights.Add(new PointLight(at, CrystalLightRadius * sh.Scale, CrystalLight, glow * s.Alpha, CrystalLightHeight));
+                    continue;
+                }
                 var k = sh.T < impact ? LightFall : LightImpact * (1f - (sh.T - impact) / (end - impact));
                 if (k <= 0.02f) continue;
                 frame.ShortLights.Add(new PointLight(sh.Foot, LightRadius * sh.Scale, GlowTint, k * s.Alpha, LightHeight));
             }
     }
 
+    /// <summary>3D 결정 색: 몸(냉기 색 — 조각 원화 칠과 같은 쪽)·가장자리 야광(옅은 청백)·야광 세기. 속 빛은 <see cref="GlowTint"/>.</summary>
+    public static readonly Rgb CrystalRim = new(150, 205, 255);
+    public const float CrystalGlow = 0.6f;
+    /// <summary>큰 조각 길이·굵기(하위 칸, 크기 배율 1 기준 — 길이 1.1 ≈ 서 있을 때 43px), 파편 중력(하위 칸/초²).</summary>
+    public const float CrystalLength = 1.1f, CrystalRadius = 0.17f, ShardGravity = 28f;
+
+    private void DrawShards3D(GraphicsDevice device, IceShardMesh mesh, Matrix toClip, IsoMath iso, DepthStencilState? depth)
+    {
+        mesh.Clear();
+        var impact = (ImpactFrame - 1) * _shard.FrameTime + FallLead3D;
+        var life = 15 * _shard.FrameTime;
+        foreach (var s in _storms)
+            for (var lane = 0; lane < Lanes(s); lane++)
+            {
+                if (Shard(s, lane, s.Age + FallLead3D) is not { } sh) continue;
+                var a = Math.Min(1f, s.Alpha * 1.5f);
+                var side = ShardSize * sh.Scale;
+                var key = sh.Key;
+                float R(uint salt) => StableHash.ToUnit(StableHash.Of(key, salt, 77u));
+                float S(uint salt) => StableHash.ToSigned(StableHash.Of(key, salt, 78u));
+                var ground = IceShardMesh.ToIso(iso, sh.Foot, 0f);
+                var length = CrystalLength * (0.8f + 0.35f * R(1)) * sh.Scale;
+                var radius = CrystalRadius * (0.85f + 0.3f * R(2)) * sh.Scale;
+                if (sh.T < impact)
+                {
+                    // 떨어짐: 김과 같은 길(착지점 기준 화면 FallFrom·한 변·FallHeight3D 위에서) — 조금씩 빨라지며, 축 둘레로 돌며(면 번쩍임)
+                    var k = FallK(sh.T / impact);
+                    var dx = FallFrom.X * side * FallHeight3D;
+                    var start = ground + new Vector3(dx / 64f, -dx / 64f, -FallFrom.Y * side * FallHeight3D / IceShardMesh.PxPerZ);
+                    var tip = Vector3.Lerp(start, ground, k);
+                    var axis = Vector3.Normalize(ground - start + new Vector3(S(3), S(4), 0f) * 0.12f * (ground - start).Length());
+                    mesh.AddCrystal(tip, axis, length, radius, 6, key, R(5) * MathF.Tau + sh.T * 9f, a * Math.Clamp(sh.T / 0.03f, 0f, 1f), prism: true);
+                    continue;
+                }
+                var tau = sh.T - impact;
+                var rest = life - impact;
+                // 그루터기: 꽂힌 자리에 짧은 결정 2~3개가 비스듬히 남았다 사그라듦(밑동은 바닥 아래 — 방 깊이가 가림)
+                var stubs = 2 + (int)(R(6) * 2f);
+                var stubAlpha = a * MathF.Pow(Math.Clamp(1f - tau / (rest * 0.8f), 0f, 1f), 1.5f);
+                for (var i = 0; i < stubs; i++)
+                {
+                    var ang = (i + 0.5f * S(10 + (uint)i)) / stubs * MathF.Tau + R(7) * MathF.Tau;
+                    var lean = 0.35f + 0.35f * R(20 + (uint)i);
+                    var axis = Vector3.Normalize(new Vector3(MathF.Cos(ang) * lean, MathF.Sin(ang) * lean, 1f));
+                    var len = length * (0.22f + 0.14f * R(30 + (uint)i));
+                    var baseAt = ground + new Vector3(MathF.Cos(ang), MathF.Sin(ang), 0f) * (radius * 0.6f) - axis * (len * 0.25f);
+                    mesh.AddCrystal(baseAt + axis * len, axis, len, radius * 0.7f, 5, StableHash.Of(key, (uint)i, 40u), R(50 + (uint)i) * MathF.Tau, stubAlpha, prism: true);
+                }
+                // 파편: 둘레로 튀어 올랐다 떨어져 한 번 튀고 미끄러지며 사라짐(구르며 돌아 번쩍임)
+                var pieces = 4 + (int)(R(8) * 3f);
+                var pieceAlpha = a * (1f - Smooth(rest * 0.5f, rest, tau));
+                for (var i = 0; i < pieces; i++)
+                {
+                    var pk = StableHash.Of(key, (uint)i, 60u);
+                    float P(uint salt) => StableHash.ToUnit(StableHash.Of(pk, salt));
+                    var ang = (i + 0.7f * P(1)) / pieces * MathF.Tau;
+                    var hs = 1.6f + 1.8f * P(2);
+                    var v0 = 2.0f + 2.6f * P(3);
+                    var t1 = 2f * v0 / ShardGravity;
+                    float z;
+                    if (tau < t1) z = v0 * tau - 0.5f * ShardGravity * tau * tau;
+                    else
+                    {
+                        var t2 = tau - t1;
+                        var v1 = 0.28f * v0;
+                        z = MathF.Max(0f, v1 * t2 - 0.5f * ShardGravity * t2 * t2);
+                    }
+                    var dist = hs / 3f * (1f - MathF.Exp(-3f * tau)) + radius;
+                    var center = ground + new Vector3(MathF.Cos(ang) * dist, MathF.Sin(ang) * dist, z * sh.Scale + 0.04f);
+                    var spinA = Vector3.Normalize(new Vector3(P(4) - 0.5f, P(5) - 0.5f, P(6) - 0.5f) + new Vector3(0f, 0f, 0.01f));
+                    var spinB = Vector3.Normalize(Vector3.Cross(spinA, MathF.Abs(spinA.Z) < 0.9f ? Vector3.UnitZ : Vector3.UnitX));
+                    var theta = P(7) * MathF.Tau + (8f + 12f * P(8)) * tau * MathF.Exp(-2f * tau);
+                    var axis = spinA * MathF.Cos(theta) + spinB * MathF.Sin(theta);
+                    var len = length * (0.18f + 0.14f * P(9));
+                    mesh.AddCrystal(center + axis * (len * 0.5f), axis, len, radius * (0.65f + 0.25f * P(10)), 5, pk, 0f, pieceAlpha, prism: false);
+                }
+            }
+        mesh.Draw(device, toClip, iso, depth, IceTint, CrystalRim, GlowTint, CrystalGlow);
+    }
+
+    /// <summary>낙하 진행(0..1 시간 → 길 비율) — 3D 는 조금씩 빨라짐(원화는 원화 자체 움직임이라 김도 고르게).</summary>
+    private float FallK(float t) => _drop3D ? t * (0.6f + 0.4f * t) : t;
+
+    private static float Smooth(float a, float b, float x)
+    {
+        var t = Math.Clamp((x - a) / (b - a), 0f, 1f);
+        return t * t * (3f - 2f * t);
+    }
+
     private static int Lanes(Storm s) => Math.Max(3, (int)MathF.Round(s.Radius / 100f * LanesPer100));
 
-    private readonly record struct ShardAt(Vector2 Foot, float Scale, float T);
+    private readonly record struct ShardAt(Vector2 Foot, float Scale, float T, uint Key);
 
     /// <summary>장판 나이 <paramref name="age"/> 에 줄 <paramref name="lane"/> 에서 떨어지고 있는 조각(없으면 null) — 자리·크기·재생 시각.</summary>
     private ShardAt? Shard(Storm s, int lane, float age)
@@ -241,7 +385,7 @@ public sealed class BlizzardArt : IDisposable
                 var dist = MathF.Sqrt(StableHash.ToUnit(StableHash.Of(key, 5u))) * s.Radius * 0.85f;
                 var foot = s.Pos + new Vector2(MathF.Cos(angle) * dist, MathF.Sin(angle) * dist * 0.5f);
                 var scale = 0.75f + 0.35f * StableHash.ToUnit(StableHash.Of(key, 6u));
-                return new ShardAt(foot, scale, t);
+                return new ShardAt(foot, scale, t, key);
             }
         }
     }
@@ -279,5 +423,9 @@ public sealed class BlizzardArt : IDisposable
         frame % 4 / 4f + 0.5f / tex.Width, frame / 4 / 4f + 0.5f / tex.Height,
         0.25f - 1f / tex.Width, 0.25f - 1f / tex.Height);
 
-    public void Dispose() => _effect.Dispose();
+    public void Dispose()
+    {
+        _effect.Dispose();
+        _mesh?.Dispose();
+    }
 }

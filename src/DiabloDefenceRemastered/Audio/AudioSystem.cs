@@ -71,6 +71,15 @@ public sealed class AudioSystem : IAudioServices
         }
     }
 
+    public void PlayAt(string key, Vector2 pos)
+    {
+        if (!_pipeline.PlayUiAt(key, pos, _now.Value, _view) && !_warnedUi.Contains(key))
+        {
+            _warnedUi.Add(key);
+            _log.Warn($"AUDIO ui 소리 '{key}' 연결이 없다");
+        }
+    }
+
     public void PlayMusic(string key) => _music.Play(key, _now);
 
     public void SetPaused(bool paused)

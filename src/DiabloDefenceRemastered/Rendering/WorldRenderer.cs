@@ -52,6 +52,10 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private BlizzardArt? _blizzard;
     /// <summary>프로스트 노바 원화(2026-12-01 — 시전당 퍼지는 냉기 띠 하나, <see cref="FrostNovaArt"/>). 못 읽으면 null(디아2 투사체 그림).</summary>
     private FrostNovaArt? _frostNova;
+    /// <summary>녹은 얼음 물웅덩이(2026-12-01 — 블리자드 결정 착지·얼어 죽은 적의 깨진 조각, <see cref="MeltPuddles"/> — 빛 곱한 뒤 투명한 물·밟기 물결). 못 읽으면 null(웅덩이 없음).</summary>
+    private MeltPuddles? _puddles;
+    /// <summary>이번 프레임 바닥에 닿은 블리자드 조각 자리(씬이 착지 소리를 튼다 — 2026-12-01).</summary>
+    public IReadOnlyList<Vector2> BlizzardImpacts => _blizzard?.NewImpacts ?? [];
     private InfernoArt? _inferno;
     private readonly UiCanvas _ui;
     private World? _world;
@@ -379,6 +383,16 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             batch.End();
         }
 
+        // 녹은 얼음 물웅덩이(2026-12-01 사용자 "투명한 물웅덩이", "지나가면 피웅덩이처럼 물결"): 빛 곱한 바닥을 사본으로 떠 굴절해 비친다 — 안개·김·7층 효과 앞.
+        // 걷는 주인공·적이 웅덩이 안에서 움직이면 물결
+        if (_puddles is { HasAny: true } puddles)
+        {
+            var puddleTime = (f.StageTick + _alphaInterp) * World.Dt;
+            puddles.Observe(puddleTime, world.Hero.Pos, world.Hero.PrevPos);
+            foreach (var e in world.Enemies.Items)
+                if (e.IsAlive) puddles.Observe(puddleTime, e.Pos, e.PrevPos);
+            puddles.Draw(batch, prim.Pixel, _worldRT!, toTarget, _shaderLight?.GroundRT, cam, world.ViewSize, puddleTime);
+        }
         // 바닥 안개(2026-11-29 사용자 "바닥 안개 층 적용하자") — 빛 곱한 뒤·빛줄기 앞, 색은 빛 지도라 횃불 둘레만 물듦
         if (_groundFog is not null && _shaderLight?.GroundRT is { } fogGround)
             _groundFog.Draw(batch, _worldRT!, _light.LightRT, cam, world.ViewSize, fogGround, prim.Pixel, (f.StageTick + _alphaInterp) * World.Dt);
@@ -506,6 +520,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _fireWall = FireWallArt.TryLoad(device, _app.Log);
             _blizzard = BlizzardArt.TryLoad(device, _app.Log);
             _frostNova = FrostNovaArt.TryLoad(device, _app.Log);
+            _puddles = MeltPuddles.TryLoad(device, _app.Log);
+            if (_blizzard is not null) _blizzard.Puddles = _puddles;
             _inferno = InfernoArt.TryLoad(device, _app.Log);
             try { _brightness = new Effect(device, File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Shaders", "Brightness.mgfxo"))); }
             catch (Exception e) { _app.Log.Info($"BRIGHTNESS shader=off reason=\"{e.GetType().Name}: {e.Message}\""); }   // 없으면 밝기 설정이 효과 없음
@@ -1002,6 +1018,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
 
     /// <summary>얼어 죽은 적이 깨져 흩어지는 시간(초)·조각 수·몸이 번쩍이며 사라지는 시간.</summary>
     public const float ShatterTime = 0.95f, ShatterFlash = 0.12f;
+    /// <summary>깨진 적이 남기는 가운데 물웅덩이 가로 반지름(월드 px, 몸 크기 1 기준).</summary>
+    public const float ShatterPuddle = 26f;
     private const int ShardCount = 18;
     private static readonly Rgb ShardLight = new(200, 232, 255), ShardDeep = new(105, 155, 225), ShatterMist = new(165, 190, 215);
 
@@ -1027,6 +1045,19 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             }
         }
         var key = StableHash.Of((uint)c.Tick, (uint)(int)c.Pos.X, (uint)(int)c.Pos.Y);
+        if (_puddles is not null)
+        {
+            // 녹은 물웅덩이(2026-12-01 사용자 "얼음 알갱이가 녹고 나면 물웅덩이 — 블리자드뿐 아니라"): 조각이 흐려지기 시작할 무렵(ShatterTime 의 절반) 가운데 큰 것 하나와 둘레 작은 것 둘
+            var born = c.Tick * World.Dt + ShatterTime * 0.5f;
+            _puddles.Add((2UL << 40) | key, c.Pos, born, ShatterPuddle * scale);
+            for (var i = 0; i < 2; i++)
+            {
+                var a = StableHash.ToUnit(StableHash.Of(key, (uint)i, 21u)) * MathF.Tau;
+                var d = (14f + 10f * StableHash.ToUnit(StableHash.Of(key, (uint)i, 22u))) * scale;
+                _puddles.Add((3UL << 40) | ((ulong)i << 36) | key, c.Pos + new Vector2(MathF.Cos(a) * d, MathF.Sin(a) * d * 0.5f), born + 0.1f * (i + 1),
+                    ShatterPuddle * scale * (0.4f + 0.2f * StableHash.ToUnit(StableHash.Of(key, (uint)i, 23u))));
+            }
+        }
         var ft = Math.Clamp((t - 0.5f) / 0.5f, 0f, 1f);
         var fade = fogA * (1f - ft * ft * (3f - 2f * ft));
         var shard = prim.Diamond;   // 마름모 결정 — 길쭉하게(네모 픽셀은 화면에서 모자이크처럼 보였다)
@@ -2523,7 +2554,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _fireSpells?.Draw(batch, toTarget, new Int2(_worldRT.Width, _worldRT.Height));
         _inferno?.Draw(batch, toTarget, new Int2(_worldRT.Width, _worldRT.Height));
         _meteors?.DrawAir(batch, toTarget, new Int2(_worldRT.Width, _worldRT.Height));
-        _blizzard?.DrawShards(batch, toTarget, new Int2(_worldRT.Width, _worldRT.Height));
+        _blizzard?.DrawShards(batch, toTarget, new Int2(_worldRT.Width, _worldRT.Height), _room is not null ? _arena?.Iso : null, _room is not null ? DepthRead : null);
         _frostNova?.Draw(batch, frostNovaTexture, w, _alphaInterp, toTarget, new Int2(_worldRT.Width, _worldRT.Height), _shaderLight?.GroundRT, f.Camera, w.ViewSize);
 
         // 바닥에서 올라오는 예고 불빛(2026-11-15 "바닥에서 붉은 불빛이 나는 느낌으로") — 빛 곱하기 뒤 가산이라 밝은 바닥 위에서도 보이고, 블룸이 번지게 한다
@@ -3006,6 +3037,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _fireWall?.Dispose();
         _blizzard?.Dispose();
         _frostNova?.Dispose();
+        _puddles?.Dispose();
         _inferno?.Dispose();
         _shaderLight?.Dispose();
         _bloom?.Dispose();

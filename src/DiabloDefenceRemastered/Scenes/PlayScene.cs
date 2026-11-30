@@ -410,6 +410,9 @@ public sealed class PlayScene : IScene
         var a = rc.Capturing ? 1f : _stack?.Top == this ? StageStepper.Alpha(world, alpha) : _lastAlpha;
         _lastAlpha = a;
         _renderer?.Draw(world, rc, a);
+        // 블리자드 조각 착지 소리(2026-12-01 사용자 "알갱이 떨어질 때마다 둥둥") — 조각 시간표는 그림 쪽이라 그린 뒤 그 자리에 튼다(디아2 blizzboom)
+        if (_renderer is { } drawn && _flow.App.Audio is { } audio)
+            foreach (var p in drawn.BlizzardImpacts) audio.PlayAt(Core.Audio.UiKeys.BlizzardImpact, p);
         if (_flow.Canvas is not { } c) return;
         c.Begin(rc);
         var shopOpen = world.Room?.Shop is { Open: true };

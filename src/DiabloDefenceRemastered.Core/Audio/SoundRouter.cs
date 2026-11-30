@@ -317,6 +317,8 @@ public static class UiKeys
     public const string Blink = "blink";
     /// <summary>적이 깨져 죽음(시체 <c>DeathMark.Shatter</c> — 2026-12-01 디아2 shatter). 몬스터 죽음 소리 대신.</summary>
     public const string EnemyShatter = "enemy_shatter";
+    /// <summary>블리자드 얼음 조각이 바닥에 닿음(그림 쪽 시간표 — 2026-12-01 디아2 blizzboom, 자리 있음).</summary>
+    public const string BlizzardImpact = "blizzard_impact";
     /// <summary>장비 끼우기(칸 종류를 모르거나 그 칸 키가 없을 때).</summary>
     public const string EquipOther = "equip";
     public const string EquipHead = "equip_head";
@@ -342,6 +344,6 @@ public static class UiKeys
     public static IReadOnlyList<string> All { get; } =
     [
         MenuMove, MenuSelect, LevelUp, ChestOpen, ElitePack, DoorOpen, RoomClear, PotionDrink,
-        PotionDenied, HealOnEnter, ShopBuy, ShopDenied, ChestDrop, Blink, EnemyShatter, EquipOther, EquipHead, EquipBody, EquipBodyHeavy, EquipShield, EquipStaff, EquipRing,
+        PotionDenied, HealOnEnter, ShopBuy, ShopDenied, ChestDrop, Blink, EnemyShatter, BlizzardImpact, EquipOther, EquipHead, EquipBody, EquipBodyHeavy, EquipShield, EquipStaff, EquipRing,
     ];
 }

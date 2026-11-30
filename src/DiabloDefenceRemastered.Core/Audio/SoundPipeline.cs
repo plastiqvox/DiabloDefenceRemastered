@@ -78,6 +78,17 @@ public sealed class SoundPipeline
         return true;
     }
 
+    /// <summary>
+    /// <see cref="PlayUi"/> 와 같은 연결 표 소리를 월드 자리 <paramref name="pos"/> 에서(좌우·화면 밖 버림·분류는 정의 그대로). 그림 쪽 사건용 — 블리자드 조각 착지(2026-12-01).
+    /// </summary>
+    public bool PlayUiAt(string key, Vector2 pos, long now, RectF view)
+    {
+        if (!_router.TryUi(key, out var r)) return false;
+        _mixer.Request(r with { Pos = pos });
+        Flush(now, view);
+        return true;
+    }
+
     private void Flush(long now, RectF view)
     {
         BossVoicePlayed = false;

@@ -176,6 +176,8 @@ public interface IAudioServices : IWorldBound, IDisposable
     void Consume(PresentationBuffer buffer, World world);
     /// <summary>"menu_move", "menu_select", "level_up", "chest_open" — 연결 표 <c>ui.&lt;키&gt;</c>.</summary>
     void PlayUi(string key);
+    /// <summary>연결 표 <c>ui.&lt;키&gt;</c> 소리를 월드 자리에서(좌우·화면 밖 검사 — 그림 쪽 사건: 블리자드 조각 착지, 2026-12-01). 기본은 자리 없이.</summary>
+    void PlayAt(string key, Vector2 pos) => PlayUi(key);
     /// <summary>"title" 또는 스테이지 ID — 연결 표 <c>music.&lt;키&gt;</c>.</summary>
     void PlayMusic(string key);
     void SetPaused(bool paused);
