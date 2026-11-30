@@ -96,6 +96,7 @@
     { "out": "d2/sound/corpseexplode1.wav", "path": "data\\global\\sfx\\skill\\necromancer\\corpse explode 1.wav" },
     { "out": "d2/sound/poisonimpact1.wav", "path": "data\\global\\sfx\\combat\\impact\\green1.wav" },
     { "out": "d2/sound/icebolt2.wav",      "path": "data\\global\\sfx\\skill\\sorceress\\icebolt2.wav" },
-    { "out": "d2/sound/hydraappear1.wav",  "path": "data\\global\\sfx\\monster\\hydra\\appear1.wav" }
+    { "out": "d2/sound/hydraappear1.wav",  "path": "data\\global\\sfx\\monster\\hydra\\appear1.wav" },
+    { "out": "d2/sound/teleport.wav",      "path": "data\\global\\sfx\\skill\\sorceress\\teleport.wav" }
   ]
 }

@@ -426,8 +426,8 @@ public sealed class HeroBlinkTests
 
         var sound = defs.SoundBindings.Ui["blink"].Def;
         Assert.Equal("snd_blink", sound.Id);
-        Assert.Equal(["d1/sound/sfx/misc/holybolt.wav"], sound.Files);
-        Assert.Equal(0.7f, sound.Volume);
+        Assert.Equal(["d2/sound/teleport.wav"], sound.Files);   // 2026-12-01 디아2 순간이동 소리
+        Assert.Equal(1f, sound.Volume);
         Assert.False(defs.SoundBindings.Ui.ContainsKey("blink_denied"));
     }
 }
