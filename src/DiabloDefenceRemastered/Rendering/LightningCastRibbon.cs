@@ -21,7 +21,7 @@ public sealed class LightningCastRibbon : IDisposable
     }
 
     /// <summary>길이를 따라 UV를 잇고 꺾인 이음새는 마이터로 연결한다. 시전 전류는 발 깊이를 넣어 3D 방과 맞물린다.</summary>
-    public void Add(ReadOnlySpan<Vector2> points, ReadOnlySpan<float> widths, Texture2D texture, float alpha, uint seed, float footY = 0f, bool groundPlane = false, float depthLift = 0f, Color? tint = null, float widthScale = 1f)
+    public void Add(ReadOnlySpan<Vector2> points, ReadOnlySpan<float> widths, Texture2D texture, float alpha, uint seed, float footY = 0f, bool groundPlane = false, float depthLift = 0f, Color? tint = null, float widthScale = 1f, bool fadeEnds = true)
     {
         if (points.Length < 2 || points.Length > 65 || widths.Length != points.Length - 1 || alpha <= 0f) return;
         _texture = texture;
@@ -31,17 +31,19 @@ public sealed class LightningCastRibbon : IDisposable
         Span<Vector2> right = stackalloc Vector2[65];
         Span<float> u = stackalloc float[65];
         var distance = StableHash.ToUnit(StableHash.Of(seed, 89u));
+        var closed = points.Length > 2 && Vector2.DistanceSquared(points[0], points[^1]) < 1e-6f;
         for (var i = 0; i < points.Length; i++)
         {
-            var before = i > 0 ? points[i] - points[i - 1] : points[1] - points[0];
-            var after = i + 1 < points.Length ? points[i + 1] - points[i] : before;
+            var before = i > 0 ? points[i] - points[i - 1] : closed ? points[0] - points[^2] : points[1] - points[0];
+            var after = i + 1 < points.Length ? points[i + 1] - points[i] : closed ? points[1] - points[0] : before;
             before /= MathF.Max(before.Length(), 1e-4f);
             after /= MathF.Max(after.Length(), 1e-4f);
             var n0 = new Vector2(-before.Y, before.X);
             var n1 = new Vector2(-after.Y, after.X);
             var miter = n0 + n1;
             miter = miter.LengthSquared() < 1e-4f ? n1 : Vector2.Normalize(miter);
-            var width = i == 0 ? widths[0] : i == points.Length - 1 ? widths[^1] : (widths[i - 1] + widths[i]) * 0.5f;
+            var width = closed && (i == 0 || i == points.Length - 1) ? (widths[0] + widths[^1]) * 0.5f
+                : i == 0 ? widths[0] : i == points.Length - 1 ? widths[^1] : (widths[i - 1] + widths[i]) * 0.5f;
             // 재질의 가는 흰 심은 높이의 약 1.8%, 나머지는 투명한 코로나 여백이다.
             var half = (18f + 12f * width) * 0.5f * widthScale;
             var extent = MathF.Min(half / MathF.Max(0.25f, Vector2.Dot(miter, n1)), half * 1.8f);
@@ -53,8 +55,8 @@ public sealed class LightningCastRibbon : IDisposable
         for (var i = 0; i < points.Length - 1; i++)
         {
             var gain = footY > 0f ? 2.2f : 1f;
-            var c0 = Tint(alpha * (i == 0 ? 0.35f : 1f), gain, tint);
-            var c1 = Tint(alpha * (i + 1 == points.Length - 1 ? 0.15f : 1f), gain, tint);
+            var c0 = Tint(alpha * (fadeEnds && i == 0 ? 0.35f : 1f), gain, tint);
+            var c1 = Tint(alpha * (fadeEnds && i + 1 == points.Length - 1 ? 0.15f : 1f), gain, tint);
             var a = Vertex(left[i], u[i], 0f, c0, footY, groundPlane, depthLift);
             var b = Vertex(right[i], u[i], 1f, c0, footY, groundPlane, depthLift);
             var c = Vertex(left[i + 1], u[i + 1], 0f, c1, footY, groundPlane, depthLift);

@@ -43,7 +43,7 @@ namespace DiabloDefenceRemastered.Scenes;
 /// </summary>
 public sealed class PreviewScene : IScene, IDisposable
 {
-    public static readonly string[] Targets = ["sprites", "enemies", "effects", "tiles", "blend", "fog", "loot", "monsters", "bosses", "hero", "cast-lightning", "lightning-bolts", "charged-bolts", "loading", "lantern-buff", "minimap", "hero-staff", "fire-spells", "meteor", "fire-wall", "inferno", "hydra", "fire-cast"];
+    public static readonly string[] Targets = ["sprites", "enemies", "effects", "tiles", "blend", "fog", "loot", "monsters", "bosses", "hero", "cast-lightning", "lightning-bolts", "charged-bolts", "nova", "loading", "lantern-buff", "minimap", "hero-staff", "fire-spells", "meteor", "fire-wall", "inferno", "hydra", "fire-cast"];
     public const int PageTicks = 240;
     public const int SceneTicks = 60;
 
@@ -112,11 +112,11 @@ public sealed class PreviewScene : IScene, IDisposable
 
     public void Enter(SceneStack stack)
     {
-        if (_target is not ("cast-lightning" or "lightning-bolts" or "charged-bolts" or "loading" or "lantern-buff" or "minimap" or "hero-staff" or "fire-spells" or "meteor" or "fire-wall" or "inferno" or "hydra" or "fire-cast")) Art.PreloadAll();
-        if (_target is "tiles" or "fog" or "loot" or "cast-lightning" or "lightning-bolts" or "charged-bolts" or "lantern-buff" or "hero-staff" or "fire-spells" or "meteor" or "fire-wall" or "inferno" or "hydra" or "fire-cast") _world = CreateWorld();
+        if (_target is not ("cast-lightning" or "lightning-bolts" or "charged-bolts" or "nova" or "loading" or "lantern-buff" or "minimap" or "hero-staff" or "fire-spells" or "meteor" or "fire-wall" or "inferno" or "hydra" or "fire-cast")) Art.PreloadAll();
+        if (_target is "tiles" or "fog" or "loot" or "cast-lightning" or "lightning-bolts" or "charged-bolts" or "nova" or "lantern-buff" or "hero-staff" or "fire-spells" or "meteor" or "fire-wall" or "inferno" or "hydra" or "fire-cast") _world = CreateWorld();
         if (_target == "hero-staff" && _world is not null) SetupHeroStaff(_world);
         if (_target == "fire-spells" && _world is not null) SetupFireSpells(_world);
-        if (_target is "fog" or "loot" or "cast-lightning" or "lightning-bolts" or "charged-bolts" or "lantern-buff" or "hero-staff" or "fire-spells" or "meteor" or "fire-wall" or "inferno" or "hydra" or "fire-cast" && _world is not null)
+        if (_target is "fog" or "loot" or "cast-lightning" or "lightning-bolts" or "charged-bolts" or "nova" or "lantern-buff" or "hero-staff" or "fire-spells" or "meteor" or "fire-wall" or "inferno" or "hydra" or "fire-cast" && _world is not null)
         {
             _renderer = new WorldRenderer(_app);
             _renderer.Attach(_world);
@@ -127,7 +127,7 @@ public sealed class PreviewScene : IScene, IDisposable
             if (_target == "fire-cast") SetupFireCast(_world);
             if (_target == "loot") SetupLoot(_world);
             if (_target == "cast-lightning") SetupCastLightning(_world);
-            if (_target is ("lightning-bolts" or "charged-bolts"))
+            if (_target is ("lightning-bolts" or "charged-bolts" or "nova"))
             {
                 _world.Spatial = new Core.Spatial.SpatialHash(_world);
                 if (_world.Arena is { } grid)
@@ -144,7 +144,7 @@ public sealed class PreviewScene : IScene, IDisposable
     public void FixedTick(in AppTick t, InputFrame input)
     {
         _now = t.Value;
-        if (_target is ("lightning-bolts" or "charged-bolts") && _world is { } bolts)
+        if (_target is ("lightning-bolts" or "charged-bolts" or "nova") && _world is { } bolts)
         {
             TickLightningBolts(bolts);
             return;
@@ -220,6 +220,10 @@ public sealed class PreviewScene : IScene, IDisposable
         if (_target is "sprites" or "enemies" or "effects" or "blend" or "monsters" or "bosses" or "hero") rc.Device.Clear(Color.Black);
         switch (_target)
         {
+            case "nova":
+                if (_world is not null && _renderer is not null) _renderer.Draw(_world, rc, 1f);
+                DrawTitle(rc, $"노바 Lv{_world?.Hero.Weapons[0].Level} — 푸른 전기 고리·원형 확산·소멸 / 8방향");
+                break;
             case "charged-bolts":
                 if (_world is not null && _renderer is not null) _renderer.Draw(_world, rc, 1f);
                 DrawTitle(rc, $"차지드 볼트 Lv{_world?.Hero.Weapons[0].Level} — 푸른 지면 방전·불규칙 이동 / 8방향");
@@ -824,28 +828,33 @@ public sealed class PreviewScene : IScene, IDisposable
         var cycle = (int)(time / 3f);
         var phase = time - cycle * 3f;
         var charged = _target == "charged-bolts";
-        var spell = _boltSpell = w.Defs.Weapons.Get(charged ? "charged_bolt" : cycle % 2 == 0 ? "lightning" : "chain_lightning");
-        var level = charged && cycle % 2 == 0 ? 1 : spell.MaxLevel;
+        var nova = _target == "nova";
+        var spell = _boltSpell = w.Defs.Weapons.Get(nova ? "nova" : charged ? "charged_bolt" : cycle % 2 == 0 ? "lightning" : "chain_lightning");
+        var level = (charged || nova) && cycle % 2 == 0 ? 1 : spell.MaxLevel;
         var direction = Vector2.Normalize(FacingMath.FromColumn(cycle / 2 % 8, 8));
         if (cycle != _boltCycle)
         {
             if (charged && _boltCycle >= 0)
                 _app.Log.Info($"CHARGED_RESULT level={w.Hero.Weapons[0].Level} hit_requests={w.Damage.Count - _boltDamageStart}");
+            if (nova && _boltCycle >= 0)
+                _app.Log.Info($"NOVA_RESULT level={w.Hero.Weapons[0].Level} hit_requests={w.Damage.Count - _boltDamageStart}");
             _boltDamageStart = w.Damage.Count;
             _boltCycle = cycle; _boltFired = false;
             w.Projectiles.Clear(); w.Enemies.Clear(); w.Pickups.Clear();
             w.Lamps.Clear(); w.LampsPlaced = true; _renderer!.Fx.Clear();
-            w.Hero.Pos = w.Hero.PrevPos = _boltOrigin - direction * 150f;
+            w.Hero.Pos = w.Hero.PrevPos = nova ? _boltOrigin : _boltOrigin - direction * 150f;
             w.Hero.Facing = direction;
             var normal = new Vector2(-direction.Y, direction.X);
             var enemyDef = w.Defs.Enemies.TryGet("zombie", out var zombie) ? zombie : PickEnemy(false);
             if (enemyDef is not null)
-                for (var i = 0; i < 4; i++)
+                for (var i = 0; i < (nova ? 12 : 4); i++)
                 {
                     ReadOnlySpan<float> sides = [0f, 65f, -35f, 60f];
                     var enemy = w.Enemies.Add();
                     enemy.Def = enemyDef;
-                    enemy.Pos = enemy.PrevPos = w.Hero.Pos + direction * (115f + i * 85f) + normal * (cycle % 2 == 0 ? 0f : sides[i]);
+                    enemy.Pos = enemy.PrevPos = w.Hero.Pos + (nova
+                        ? Core.Sim.Projectiles.NovaWave.Offset(80f + i / 4 * 70f, i * MathF.Tau / 4 + i / 4 * 0.35f)
+                        : direction * (115f + i * 85f) + normal * (cycle % 2 == 0 ? 0f : sides[i]));
                     enemy.Hp = enemy.MaxHp = 100000f;
                     enemy.Radius = enemyDef.Radius ?? enemyDef.Sprites.Def.BaseRadius * enemyDef.Scale;
                     enemy.Life = LifeState.Active; enemy.FinalScale = enemyDef.Scale;
@@ -868,6 +877,10 @@ public sealed class PreviewScene : IScene, IDisposable
             _app.Log.Info($"LIGHTNING_BOLT spell={spell.Id} level={level} count={stats.Count} fired={_boltFired} direction={cycle / 2 % 8}");
         }
         _boltProjectiles.Tick(w);
+        if (nova && cycle < 2)
+            foreach (var p in w.Projectiles.Items)
+                if (!p.Removed)
+                    _app.Log.Info($"NOVA_WAVE tick={w.Tick} radius={p.NovaRadius.ToString("R", CultureInfo.InvariantCulture)} hits={w.Damage.Count - _boltDamageStart}");
         foreach (ref readonly var trace in w.Presentation.ProjectileTraces.AsSpan())
         {
             if (charged && cycle < 2)

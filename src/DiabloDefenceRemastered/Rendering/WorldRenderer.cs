@@ -1717,6 +1717,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         foreach (var p in f.World.Projectiles.Items)
         {
             if (p.Removed || p.Def.Light is not { } pl) continue;
+            if (NovaArt.IsTarget(p)) { NovaArt.AddLights(f, p, _alphaInterp); continue; }
             var modernFire = _fireSpells is { Ready: true } && FireSpellArt.IsTarget(p.Def.Id);
             var modernInferno = _inferno is { Ready: true } && InfernoArt.IsTarget(p);
             var modernLightning = ProjectileTrace.Tracks(p);
@@ -2372,6 +2373,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         foreach (var p in w.Projectiles.Items)
         {
             if (_meteors is { Ready: true } && MeteorArt.IsTarget(p)) continue;
+            if (NovaArt.IsTarget(p)) continue;
             if (lightningMaterial is not null && ProjectileTrace.Tracks(p)) continue;
             if (!p.Removed && FallSprite(p) is { } fall) (p.Def.Fall!.Blend == BlendKind.Additive ? _additive : _alpha7).Add(fall);
             if (!p.Removed && _fireSpells?.AddProjectile(p, _alphaInterp) == true) continue;
@@ -2396,6 +2398,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _arcs.Clear();
         _castLightning.Clear();
         var now = (f.StageTick - 1 + _alphaInterp) * World.Dt;
+        NovaArt.Build(_castLightning, lightningMaterial, f, _alphaInterp,
+            lightningMaterial is null ? (a, b, alpha) => BoltLine(a, b, alpha, 1.3f) : null);
         if (lightningMaterial is not null)
         {
             Fx.LightningBolts.Build(_castLightning, lightningMaterial, now);
@@ -2411,6 +2415,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         foreach (var p in w.Projectiles.Items)
         {
             if (p.Removed || p.Def.Light is not { Fx: LightFx.Arcs } pl) continue;
+            if (NovaArt.IsTarget(p)) continue;
             if (lightningMaterial is not null && ProjectileTrace.Tracks(p)) continue;
             var c = Vector2.Lerp(p.PrevPos, p.Pos, _alphaInterp) - new Vector2(0f, pl.Height * 0.5f);
             var reach = MathF.Max(10f, p.Def.Radius * 2.2f) * (p.Scale > 0f ? p.Scale : 1f);

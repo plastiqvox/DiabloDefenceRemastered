@@ -83,6 +83,13 @@ public static class StateHasher
             {
                 h.F(p.WanderHeading); h.Int(unchecked((int)p.WanderSeed)); h.F(p.Age);
             }
+            if (p.Motion == MotionKind.NovaRing)
+            {
+                h.F(p.NovaRadius); h.F(p.RangeLeft); h.F(p.Speed);
+                h.Int(p.NovaHits?.Count ?? 0);
+                if (p.NovaHits is { } hits)
+                    foreach (var id in hits.OrderBy(id => id.Slot).ThenBy(id => id.Gen)) { h.Int(id.Slot); h.Int(id.Gen); }
+            }
         }
         h.Int(world.Hazards.LiveCount);
         foreach (var z in world.Hazards.Items)

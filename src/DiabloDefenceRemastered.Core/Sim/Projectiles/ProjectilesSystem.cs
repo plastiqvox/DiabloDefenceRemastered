@@ -53,6 +53,12 @@ public static class ProjectileMotion
                 p.Pos += p.Vel * dt;
                 break;
             }
+            case MotionKind.NovaRing:
+                p.NovaPreviousRadius = p.NovaRadius;
+                var step = Math.Min(p.RangeLeft, p.Speed * dt);
+                p.NovaRadius += step;
+                p.RangeLeft = Math.Max(0f, p.RangeLeft - step);
+                break;
             default:
                 p.Pos += p.Vel * dt;
                 break;
@@ -187,6 +193,7 @@ public sealed class ProjectilesSystem : ISimSystem
     private static bool HitEnemies(World world, Projectile p, Vector2 from, Vector2 to)
     {
         if (p.NoHit || p.Def.Emit is not null) return false;   // 운반체(오브)·지연 폭발(메테오 표시)은 맞히지 않는다
+        if (p.Motion == MotionKind.NovaRing) return HitNova(world, p);
         var buf = world.Combat.Query;
         var enemies = world.Enemies;
         if (p.Motion is MotionKind.Orbit or MotionKind.Chase)   // 궤도 구체·소환수: 끝나지 않고 반경 안 적을 적별 간격마다
@@ -247,6 +254,27 @@ public sealed class ProjectilesSystem : ISimSystem
                 p.Pos = at;
                 return true;
             }
+        }
+        return false;
+    }
+
+    /// <summary>지면의 팽창 고리가 지나가는 적을 한 번씩 맞힌다. 벽 뒤·이미 지나간 안쪽에는 새 피해를 만들지 않는다.</summary>
+    private static bool HitNova(World world, Projectile p)
+    {
+        var buf = world.Combat.Query;
+        var count = Math.Min(world.Spatial.Query(p.Pos, p.NovaRadius + p.Radius + MaxEnemyRadius, buf), buf.Length);
+        var hits = p.NovaHits ??= [];
+        for (var i = 0; i < count; i++)
+        {
+            var e = world.Enemies[buf[i]];
+            if (!e.IsTargetable || hits.Contains(e.Id)) continue;
+            var delta = e.Pos - p.Pos;
+            var distance = NovaWave.Distance(delta);
+            var reach = NovaWave.BodyReach(delta, e.Radius + p.Radius);
+            if (distance - reach > p.NovaRadius || distance + reach < p.NovaPreviousRadius) continue;
+            if (p.Def.BlockedByObstacles && world.Nav is { } nav && !nav.ProjectileLineClear(p.Pos, e.Pos)) continue;
+            hits.Add(e.Id);
+            HitOne(world, p, e, FirePatternsDir(delta, Vector2.UnitX), p.Damage);
         }
         return false;
     }

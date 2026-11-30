@@ -1,21 +1,18 @@
-// 노바 — 키로 쓰는 주문(2026-11-15). 내 둘레 모든 방향으로 번개 고리(패턴 fan, 펼침 = 360 × (발 수 − 1) / 발 수 — 첫·끝 발이 겹치지 않게).
+// 노바 — 2:1 지면을 따라 퍼지는 전기 고리. 적마다 한 번 맞히며 벽 뒤에는 닿지 않는다.
 {
   "weapons": [
     { "id": "nova", "circle": 5, "element": "lightning", "meta_locked": true, "name": "노바", "icon": { "sprite": "icon_nova" }, "cast_clip": "cast_lightning", "mana_cost": 45, "cast_time": 0.9,
-      "pattern": "fan", "targeting": { "type": "facing", "radius": 100 }, "projectile": "pj_nova",
+      "pattern": "nova", "targeting": { "type": "none" }, "projectile": "pj_nova",
       "max_level": 8,
-      "base": { "speed": 340, "range": 280, "knockback": 30 },   // 2026-11-18 둔화 뺌 — 둔화는 냉기 원소만(번개는 감전)
+      "base": { "speed": 560, "radius": 280, "knockback": 30 },   // 기본 반경까지 0.5초에 확산. 둔화는 냉기 원소만.
       "levels": {
         "damage":   [70, 79, 88, 98, 110, 122, 138, 160],
-        "cooldown": [8, 8, 7.5, 7.5, 7, 7, 6.5, 6],
-        "count":    [16, 16, 18, 18, 20, 20, 24, 24],
-        "pierce":   [2, 2, 3, 3, 3, 4, 4, 5],
-        "spread":   [337.5, 337.5, 340, 340, 342, 342, 345, 345] } }
+        "cooldown": [8, 8, 7.5, 7.5, 7, 7, 6.5, 6] } }
   ],
   "projectiles": [
     { "id": "pj_nova", "sprite": "lghning", "scale": 0.55, "blend": "additive",
       "radius": 8, "turn_rate": 0, "range": 280, "blocked_by_obstacles": true, "pierce": 2,
-      "hit_effect": "fx_bolt_hit",
-      "light": { "fx": "arcs", "color": [150, 190, 255], "radius": 60, "intensity": 0.5, "height": 30 } }
+      "hit_effect": "fx_lightning_arc_hit",
+      "light": { "fx": "none", "color": [70, 145, 255], "radius": 60, "intensity": 0.4, "height": 10 } }
   ]
 }

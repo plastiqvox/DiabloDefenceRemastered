@@ -28,13 +28,13 @@ public interface IFirePattern
     bool HoldsCooldownWhileActive => false;
 }
 
-/// <summary>발사 패턴(homing·straight_explode·orbit·ricochet·fan·charged_bolt·ground_pool·turret·meteor·spiral·curse·corpse_explosion·summon·stream). 등록 이름 = <see cref="IFirePattern.Id"/>.</summary>
+/// <summary>발사 패턴(homing·straight_explode·orbit·ricochet·fan·charged_bolt·nova·ground_pool·turret·meteor·spiral·curse·corpse_explosion·summon·stream). 등록 이름 = <see cref="IFirePattern.Id"/>.</summary>
 public static class FirePatterns
 {
     public static readonly IReadOnlyList<IFirePattern> All =
     [
         new HomingPattern(), new StraightExplodePattern(), new OrbitPattern(), new RicochetPattern(), new FanPattern(), new FanPattern("charged_bolt", wander: true), new GroundPoolPattern(), new TurretPattern(),
-        new MeteorPattern(), new SpiralPattern(), new CursePattern(), new CorpseExplosionPattern(), new SummonPattern(), new StreamPattern(),
+        new MeteorPattern(), new SpiralPattern(), new CursePattern(), new CorpseExplosionPattern(), new SummonPattern(), new StreamPattern(), new NovaPattern(),
     ];
 
     public static IFirePattern Get(string id)
@@ -493,7 +493,31 @@ internal sealed class RicochetPattern : IFirePattern
     }
 }
 
-/// <summary>부채꼴 관통(뼈 화살 일제사격): 바라보는 방향으로 <c>spread</c>° 안에 같은 간격(발 수가 늘면 간격이 좁아짐).</summary>
+/// <summary>지면으로 퍼지는 노바 한 겹. 발 수·관통 수 대신 한 방전이 적마다 한 번 명중한다.</summary>
+internal sealed class NovaPattern : IFirePattern
+{
+    public string Id => "nova";
+    public IReadOnlyList<string> LevelKeys { get; } = ["damage", "cooldown"];
+    public IReadOnlyList<string> NullableKeys { get; } = [];
+    public string? CountKey => null;
+    public IReadOnlyList<string> AreaKeys { get; } = ["radius"];
+    public IReadOnlyList<string> DurationKeys { get; } = [];
+
+    public bool Fire(World world, int slotIndex, ref WeaponSlot slot, in WeaponStats stats)
+    {
+        var range = Math.Max(1f, stats.Radius);
+        var speed = Math.Max(1f, stats.Speed);
+        var p = HeroShots.Spawn(world, slotIndex, slot.Def!, stats, world.Hero.Pos, Vector2.Zero, speed);
+        p.Motion = MotionKind.NovaRing;
+        p.NovaRadius = p.NovaPreviousRadius = 0f;
+        (p.NovaHits ??= []).Clear();
+        p.RangeLeft = range;
+        p.TimeLeft = p.Duration = range / speed;
+        return true;
+    }
+}
+
+/// <summary>부채꼴 관통: 바라보는 방향으로 spread 안에 같은 간격으로 발사한다.</summary>
 internal sealed class FanPattern(string id = "fan", bool wander = false) : IFirePattern
 {
     public string Id => id;

@@ -81,6 +81,7 @@
   ],
   // 소리(d2sfx.mpq — 이름은 원본 data\global\excel\sounds.txt 의 FileName). 프로즌 오브 전용 소리는 표에 없어 얼음 화살(icebolt1)
   "sounds": [
+    { "out": "d2/sound/novaelec.wav",      "path": "data\\global\\sfx\\skill\\sorceress\\novaelec.wav" },
     { "out": "d2/sound/icebolt1.wav",      "path": "data\\global\\sfx\\skill\\sorceress\\icebolt1.wav" },
     { "out": "d2/sound/meteorlaunch.wav",  "path": "data\\global\\sfx\\skill\\sorceress\\meteorlaunch.wav" },
     { "out": "d2/sound/meteorimpact.wav",  "path": "data\\global\\sfx\\skill\\sorceress\\meteorimpact.wav" },

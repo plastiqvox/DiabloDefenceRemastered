@@ -33,7 +33,7 @@ public class ChargedBoltTests
         var stats = WeaponStats.Resolve(spell, level, w.Hero.Stats, pattern);
         if (single) stats = stats with { Count = 1, Spread = 0f };
         Assert.True(pattern.Fire(w, 0, ref w.Hero.Weapons[0], stats));
-        Assert.Equal(single ? 1 : level == 1 ? 6 : 10, w.Projectiles.Count);
+        Assert.Equal(single ? 1 : level < 4 ? 3 : level < 8 ? 4 : 5, w.Projectiles.Count);
         Assert.All(w.Projectiles.Items.ToArray(), p => Assert.Equal(straight ? MotionKind.Straight : MotionKind.Wander, p.Motion));
         var paths = w.Projectiles.Items.ToArray().ToDictionary(p => p.Id, p => new List<Vector2> { p.Pos });
         var system = new ProjectilesSystem();
@@ -51,6 +51,7 @@ public class ChargedBoltTests
 
     [Theory]
     [InlineData(1)]
+    [InlineData(4)]
     [InlineData(8)]
     public void RealSpell_MultipleCurvedPaths_ConsumeActualTravelRange(int level)
     {
