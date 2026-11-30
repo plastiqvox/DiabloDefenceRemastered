@@ -68,6 +68,14 @@ public static class FirePatterns
         var d = to - from;
         return d.LengthSquared() > 1e-6f ? Vector2.Normalize(d) : fallback.LengthSquared() > 1e-6f ? Vector2.Normalize(fallback) : new Vector2(0, 1);
     }
+
+    /// <summary>발사 방향을 등각 바닥 면으로 되돌리고, 전투 난수와 독립된 전기 흔들림을 고정한다.</summary>
+    internal static void SetWander(World world, Projectile p, Vector2 direction, float angle)
+    {
+        p.WanderHeading = MathF.Atan2(direction.Y * 2f, direction.X);
+        p.WanderAngle = angle;
+        p.WanderSeed = StableHash.Of(StableHash.Of(world.Seed), (uint)world.Tick, (uint)p.Id.Slot, (uint)p.Id.Gen);
+    }
 }
 
 /// <summary>유도(본 스피릿 등): 대상이 없으면 쏘지 않고 대기. 여러 발은 <c>base.burst_interval</c> 간격.</summary>
@@ -482,8 +490,11 @@ internal sealed class RicochetPattern : IFirePattern
             var point = Targetings.FacingPoint(world, origin, 1f);
             var target = EntityId.None;
             aim?.Aim(world, origin, i, out point, out target);
-            var p = HeroShots.Spawn(world, slotIndex, def, stats, origin, FirePatterns.Dir(origin, point, world.Hero.Facing), stats.Speed);
+            var direction = FirePatterns.Dir(origin, point, world.Hero.Facing);
+            var p = HeroShots.Spawn(world, slotIndex, def, stats, origin, direction, stats.Speed);
             p.Motion = MotionKind.Ricochet;
+            var wanderAngle = def.Base.GetValueOrDefault("wander_angle", 0f);
+            if (wanderAngle > 0f) FirePatterns.SetWander(world, p, direction, wanderAngle);
             p.Target = target;
             p.PierceLeft = 1;
             p.BouncesLeft = stats.Bounces;
@@ -538,16 +549,14 @@ internal sealed class FanPattern(string id = "fan", bool wander = false) : IFire
         var baseAngle = MathF.Atan2(center.Y, center.X);
         var spread = stats.Spread * (MathF.PI / 180f);
         var n = stats.Count;
+        var wanderAngle = def.Base.GetValueOrDefault("wander_angle", wander ? 65f : 0f);
         for (var i = 0; i < n; i++)
         {
             var a = n <= 1 ? baseAngle : baseAngle - spread / 2f + spread * i / (n - 1);
-            var p = HeroShots.Spawn(world, slotIndex, def, stats, origin, new Vector2(MathF.Cos(a), MathF.Sin(a)), stats.Speed);
-            p.Motion = wander ? MotionKind.Wander : MotionKind.Straight;
-            if (wander)
-            {
-                p.WanderHeading = MathF.Atan2(MathF.Sin(a) * 2f, MathF.Cos(a));
-                p.WanderSeed = StableHash.Of(StableHash.Of(world.Seed), (uint)world.Tick, (uint)p.Id.Slot, (uint)p.Id.Gen);
-            }
+            var direction = new Vector2(MathF.Cos(a), MathF.Sin(a));
+            var p = HeroShots.Spawn(world, slotIndex, def, stats, origin, direction, stats.Speed);
+            p.Motion = wanderAngle > 0f ? MotionKind.Wander : MotionKind.Straight;
+            if (wanderAngle > 0f) FirePatterns.SetWander(world, p, direction, wanderAngle);
             p.PierceLeft = stats.Pierce;
             if (stats.Range > 0f) p.RangeLeft = stats.Range;
         }

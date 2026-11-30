@@ -34,8 +34,9 @@ public sealed partial class Projectile
     /// <summary>사거리로 끝나는 투사체의 남은 거리(px, +∞ = 수명만).</summary>
     public float RangeLeft;
     public float Speed;
-    /// <summary>지면을 기는 전기: 발사 때 고정한 바닥 방향과 궤적 씨앗. 대상을 따라 꺾지 않는다.</summary>
+    /// <summary>불규칙한 전기: 발사 때 고정한 바닥 방향·최대 편향(도)·궤적 씨앗. 대상을 따라 꺾지 않는다.</summary>
     public float WanderHeading;
+    public float WanderAngle;
     public uint WanderSeed;
     /// <summary>노바의 실제 팽창 반경·보간용 이전 반경. 한 방전의 중복 명중은 16칸 순환 목록과 별도로 보존한다.</summary>
     public float NovaRadius, NovaPreviousRadius;
@@ -98,6 +99,7 @@ public sealed partial class Projectile
         RangeLeft = float.PositiveInfinity;
         Speed = 0f;
         WanderHeading = 0f;
+        WanderAngle = 0f;
         WanderSeed = 0;
         NovaRadius = NovaPreviousRadius = 0f;
         NovaHits?.Clear();

@@ -1,11 +1,11 @@
-// 라이트닝 — 키로 쓰는 주문(2026-11-15 사용자 결정 "스킬 늘리기", "강한 주문만 키·마나"). 잡은 대상 쪽으로 빠르게 관통하는 번개 한 줄기.
+// 라이트닝 — 잡은 대상 쪽으로 발사한 뒤 ±20° 안에서 실제 경로가 불규칙하게 굽는 관통 번개. 피해·관통 수는 유지한다.
 // 본 그림은 LightningBoltArt의 연속 번개, lghning은 재질 누락 시 폴백. 아이콘 icon_lightning.
 {
   "weapons": [
     { "id": "lightning", "circle": 2, "element": "lightning", "name": "라이트닝", "icon": { "sprite": "icon_lightning" }, "cast_clip": "cast_lightning", "mana_cost": 15, "cast_time": 0.25,
       "pattern": "fan", "targeting": { "type": "locked", "radius": 480 }, "projectile": "pj_lightning",
       "max_level": 8,
-      "base": { "speed": 950, "range": 520, "knockback": 10 },
+      "base": { "speed": 950, "range": 520, "knockback": 10, "wander_angle": 20 },
       "levels": {
         "damage":   [45, 52, 60, 68, 80, 92, 108, 128],
         "cooldown": [1.2, 1.2, 1.1, 1.1, 1.0, 1.0, 0.9, 0.8],

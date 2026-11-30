@@ -79,9 +79,9 @@ public static class StateHasher
         {
             if (p.Removed) continue;
             h.Int(p.Id.Slot); h.Str(p.Def.Id); h.V2(p.Pos);
-            if (p.Motion == MotionKind.Wander)
+            if (p.Motion == MotionKind.Wander || p.WanderAngle > 0f)
             {
-                h.F(p.WanderHeading); h.Int(unchecked((int)p.WanderSeed)); h.F(p.Age);
+                h.F(p.WanderHeading); h.F(p.WanderAngle); h.Int(unchecked((int)p.WanderSeed)); h.F(p.Age);
             }
             if (p.Motion == MotionKind.NovaRing)
             {

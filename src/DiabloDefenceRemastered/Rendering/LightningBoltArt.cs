@@ -23,6 +23,7 @@ public sealed class LightningBoltArt
     private sealed class Leg(Vector2 from, Vector2 offset)
     {
         public readonly Vector2 From = from, Offset = offset;
+        public readonly List<Vector2> Points = [from];
         public Vector2 To = from;
         public float Closed = float.PositiveInfinity;
     }
@@ -51,6 +52,7 @@ public sealed class LightningBoltArt
             path.Legs.Add(path.Current);
         }
         path.Current.To = trace.To;
+        path.Current.Points.Add(trace.To);
         if (trace.Turn || trace.End)
         {
             path.Current.Closed = path.Updated;
@@ -76,7 +78,7 @@ public sealed class LightningBoltArt
             {
                 var alpha = Alpha(path, leg, time);
                 if (alpha <= 0f) continue;
-                frame.ShortLights.Add(new PointLight(Vector2.Lerp(leg.From, leg.To, 0.5f), 100f,
+                frame.ShortLights.Add(new PointLight(leg.Points[leg.Points.Count / 2], 100f,
                     new Rgb(130, 180, 255), alpha * (path.Chain ? 0.35f : 0.28f), Lift * 2f));
             }
     }
@@ -118,27 +120,46 @@ public sealed class LightningBoltArt
                 var from = leg.From + leg.Offset;
                 var to = leg.To - new Vector2(0f, Lift);
                 var delta = to - from;
-                var length = delta.Length();
+                var length = 0f;
+                for (var k = 1; k < leg.Points.Count; k++)
+                    length += Vector2.Distance(Point(leg, k - 1), Point(leg, k));
                 if (length < 2f) continue;
-                var direction = delta / length;
+                var direction = delta / MathF.Max(delta.Length(), 1e-4f);
                 var normal = new Vector2(-direction.Y, direction.X);
                 var seed = StableHash.Of(path.Seed, (uint)legIndex, phase);
-                var count = Math.Clamp((int)MathF.Ceiling(length / (path.Chain ? 9f : 12f)), 3, 64);
-                // 일반 라이트닝은 긴 구간이 크게 꺾이고 그 사이에 작은 방전이 붙는다. 시작·명중 지점은 고정한다.
-                var amplitude = path.Chain ? Math.Min(8f, length * 0.06f) : Math.Min(18f, length * 0.1f);
+                var count = Math.Clamp((int)MathF.Ceiling(length / 12f), 3, 64);
+                // 두 번개 모두 주 줄기가 크게 꺾인다. 시작·명중·연쇄 지점은 고정한다.
+                var amplitude = Math.Min(18f, length * (path.Chain ? 0.14f : 0.1f));
+                var coarseStep = path.Chain ? 3 : 5;
+                var segment = 1;
+                var traversed = 0f;
+                var segmentFrom = Point(leg, 0);
+                var segmentTo = Point(leg, 1);
+                var segmentLength = Vector2.Distance(segmentFrom, segmentTo);
                 for (var i = 0; i <= count; i++)
                 {
                     var t = i / (float)count;
-                    var coarse0 = StableHash.ToSigned(StableHash.Of(seed, 400u + (uint)(i / 5)));
-                    var coarse1 = StableHash.ToSigned(StableHash.Of(seed, 401u + (uint)(i / 5)));
-                    var coarse = coarse0 + (coarse1 - coarse0) * (i % 5 / 5f);
+                    var coarse0 = StableHash.ToSigned(StableHash.Of(seed, 400u + (uint)(i / coarseStep)));
+                    var coarse1 = StableHash.ToSigned(StableHash.Of(seed, 401u + (uint)(i / coarseStep)));
+                    var coarse = coarse0 + (coarse1 - coarse0) * (i % coarseStep / (float)coarseStep);
                     var fine = StableHash.ToSigned(StableHash.Of(seed, (uint)i));
-                    var offset = i == 0 || i == count ? 0f : (coarse * 1.3f + fine * (path.Chain ? 0.6f : 0.24f)) * amplitude;
+                    var offset = i == 0 || i == count ? 0f : (coarse * 1.3f + fine * 0.24f) * amplitude;
                     if (i > 0 && i < count) t += StableHash.ToSigned(StableHash.Of(seed, 500u + (uint)i)) * 0.25f / count;
-                    points[i] = from + delta * t + normal * offset;
-                    if (i < count) widths[i] = path.Chain
-                        ? 1.2f * (0.65f + 0.55f * StableHash.ToUnit(StableHash.Of(seed, 100u + (uint)i)))
-                        : 1.25f * (0.85f + 0.2f * StableHash.ToUnit(StableHash.Of(seed, 100u + (uint)i)));
+                    var distance = length * t;
+                    // 실제로 지나간 꺾인 경로 위를 거리로 보간해 명중 궤적과 그림을 맞춘다.
+                    while (segment < leg.Points.Count - 1 && traversed + segmentLength < distance)
+                    {
+                        traversed += segmentLength;
+                        segmentFrom = segmentTo;
+                        segmentTo = Point(leg, ++segment);
+                        segmentLength = Vector2.Distance(segmentFrom, segmentTo);
+                    }
+                    var localDirection = (segmentTo - segmentFrom) / MathF.Max(segmentLength, 1e-4f);
+                    var localNormal = new Vector2(-localDirection.Y, localDirection.X);
+                    points[i] = Vector2.Lerp(segmentFrom, segmentTo, Math.Clamp((distance - traversed) / MathF.Max(segmentLength, 1e-4f), 0f, 1f))
+                        + localNormal * offset;
+                    if (i < count) widths[i] = (path.Chain ? 1.15f : 1.25f)
+                        * (0.85f + 0.2f * StableHash.ToUnit(StableHash.Of(seed, 100u + (uint)i)));
                 }
                 var pulse = 0.82f + 0.18f * StableHash.ToUnit(StableHash.Of(seed, 99u));
                 if (!path.Chain)
@@ -151,13 +172,13 @@ public sealed class LightningBoltArt
                 }
                 ribbon.Add(points[..(count + 1)], widths[..count], texture, alpha * pulse, seed, 1f, groundPlane: true, depthLift: Lift,
                     tint: path.Chain ? new Color(225, 240, 255) : Color.White);
-                // 새로운 잔가지가 짧게 생겼다 사라진다. 주 줄기의 두 끝·튕김 자리는 고정한다.
-                for (var b = 0; b < count / (path.Chain ? 5 : 12); b++)
+                // 체인은 주 줄기를 가리지 않도록 긴 구간에만 약한 잔가지를 남긴다.
+                for (var b = 0; b < count / (path.Chain ? 18 : 12); b++)
                 {
                     var branchSeed = StableHash.Of(seed, 200u + (uint)b);
                     var at = 1 + (int)(StableHash.ToUnit(branchSeed) * (count - 1));
                     var side = StableHash.ToSigned(StableHash.Of(branchSeed, 1u)) < 0f ? -1f : 1f;
-                    var reach = path.Chain ? 14f + StableHash.ToUnit(StableHash.Of(branchSeed, 2u)) * 20f
+                    var reach = path.Chain ? 6f + StableHash.ToUnit(StableHash.Of(branchSeed, 2u)) * 6f
                         : 18f + StableHash.ToUnit(StableHash.Of(branchSeed, 2u)) * 22f;
                     for (var j = 0; j < 4; j++)
                     {
@@ -165,8 +186,10 @@ public sealed class LightningBoltArt
                             + direction * (j == 0 ? 0f : StableHash.ToSigned(StableHash.Of(branchSeed, 3u + (uint)j)) * 3f);
                         if (j < 3) branchWidths[j] = 0.55f - j * 0.15f;
                     }
-                    ribbon.Add(branch, branchWidths, texture, alpha * (path.Chain ? 0.95f : 0.55f), branchSeed, 1f, groundPlane: true, depthLift: Lift, tint: new Color(185, 220, 255));
+                    ribbon.Add(branch, branchWidths, texture, alpha * (path.Chain ? 0.3f : 0.55f), branchSeed, 1f, groundPlane: true, depthLift: Lift, tint: new Color(185, 220, 255));
                 }
             }
     }
+
+    private static Vector2 Point(Leg leg, int index) => leg.Points[index] + (index == 0 ? leg.Offset : new Vector2(0f, -Lift));
 }
