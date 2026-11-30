@@ -86,6 +86,33 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private TorchFx? _torchFx;
     /// <summary>타는 적 몸 잔불·연기(2026-11-30 — 횃불과 같은 장치, <see cref="TorchFx.Burning"/> 모양).</summary>
     private TorchFx? _burnFx;
+    /// <summary>충격 때 천장 먼지·돌 부스러기(2026-11-30 — <see cref="CeilingDebris"/>).</summary>
+    private readonly CeilingDebris _debris = new();
+    private Func<Vector2, bool>? _debrisFloor;
+    /// <summary>이번 프레임에 새로 터진 흔들림 붙은 이펙트의 가장 센 px(<see cref="NewImpactPx"/>) — 천장 부스러기·색수차가 같이 쓴다.</summary>
+    private float _frameImpact;
+    private Vector2? _frameImpactPos;
+    private int _impactSeenTick = -1;
+
+    /// <summary>
+    /// 아직 세지 않은 새 이펙트 중 흔들림(<c>EffectDef.Shake</c> — 메테오 폭발·보스 쿵 등)이 가장 센 px(없으면 0).
+    /// 이펙트 흔들림은 화면 흔들림 신호(<c>ShakeEvent</c>)로 오지 않아 <c>Fx.ShakePx</c> 만으로는 폭발을 놓쳤다.
+    /// 이펙트는 프레임 끝에 들어와(FxSystem.Consume) 그 틱 그리기가 이미 지난 뒤일 수 있어, 지금 틱이 아니라 "센 이펙트의 가장 늦은 틱"을 기억한다.
+    /// </summary>
+    private float NewImpactPx(int tick)
+    {
+        if (tick < _impactSeenTick) _impactSeenTick = -1;   // 새 판·방
+        var best = 0f;
+        var latest = _impactSeenTick;
+        foreach (var fx in Fx.Effects)
+        {
+            if (fx.Event.Tick <= _impactSeenTick) continue;
+            latest = Math.Max(latest, fx.Event.Tick);
+            if (fx.Event.Def.Shake is { } s && s.Px > best) (best, _frameImpactPos) = (s.Px, fx.Event.Pos);
+        }
+        _impactSeenTick = latest;
+        return best;
+    }
     /// <summary>마지막 출력 셰이더(<c>Brightness.fx</c> — 밝기 감마·색 보정·디더링·필름 그레인). 못 읽으면 null(보정 없이 그대로).</summary>
     private Effect? _brightness;
     private IReadOnlyList<BloodPool> _bloodPools = [];
@@ -305,6 +332,11 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         DrawOutsideEnemies(batch, f, back: false);
         DrawGateSeals(batch, f, prim);
         batch.End();
+
+        // 천장 먼지·돌 부스러기(2026-11-30 — 큰 흔들림이 새로 걸린 순간): 빛 곱하기 앞이라 빛이 닿는 곳에서만 보임
+        _frameImpact = NewImpactPx(tick);
+        _debris.Update(tick, Fx.ShakePx(tick), _frameImpact, _frameImpactPos, f.View, _debrisFloor ??= p => _arena?.Iso.IsInsideMap(p) ?? true);
+        _debris.Draw(batch, toTarget, prim.Light, prim.Diamond, (f.StageTick + _alphaInterp) * World.Dt);
 
         // ── 셰이더 빛: 벽·유닛이 서 있는 바닥 y 버퍼(위에서 모은 그림을 같은 차례로) ───
         if (_shaderLight is not null && _arena is not null)
@@ -2508,6 +2540,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
 
     private World? _screenWorld;
     private float _heroHpSeen;
+    private float _impactTime = -99f, _impactPx;
     private float _hitPulseTime = -99f, _hitPulseK;
     private float _aberration, _vignette;
 
@@ -2536,7 +2569,12 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _heroHpSeen = hero.Hp;
         var hitAge = now - _hitPulseTime;
         var hit = hitAge is >= 0f and < AberrationTime ? _hitPulseK * (1f - hitAge / AberrationTime) * (1f - hitAge / AberrationTime) : 0f;
-        _aberration = _app.Save.Settings.ScreenShake ? MathF.Min(AberrationMax, MathF.Max(hit * AberrationMax, Fx.ShakePx(tick) * AberrationPerShakePx)) : 0f;
+        // 폭발 이펙트(흔들림 붙은 것)도 큰 흔들림과 같이 — 터진 뒤 0.25초 사그라듦
+        if (_frameImpact > 0f) (_impactTime, _impactPx) = (now, _frameImpact);
+        var impactAge = now - _impactTime;
+        var impact = impactAge is >= 0f and < 0.25f ? _impactPx * (1f - impactAge / 0.25f) : 0f;
+        _aberration = _app.Save.Settings.ScreenShake
+            ? MathF.Min(AberrationMax, MathF.Max(hit * AberrationMax, MathF.Max(Fx.ShakePx(tick), impact) * AberrationPerShakePx)) : 0f;
 
         _vignette = 0f;
         if (hero.Dead || hero.MaxHp <= 0f || hero.Hp / hero.MaxHp >= LowHpFraction) return;
