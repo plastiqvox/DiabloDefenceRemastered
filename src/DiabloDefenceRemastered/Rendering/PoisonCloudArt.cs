@@ -11,7 +11,7 @@ public sealed class PoisonCloudArt : IDisposable
 {
     public const string TextureFile = "own/effects/poison/cloud.png";
     private const string AnimationFile = "own/effects/poison/cloud.json";
-    private const int Capacity = 192, BurstCount = 10;
+    private const int Capacity = 192, BurstCount = 10, SporeCapacity = 256;
     private const float EmitStep = 0.14f, PuffLife = 1.15f, BurstLife = 1.35f;
     private readonly Effect? _effect;
     private readonly Texture3D? _noise;
@@ -139,6 +139,7 @@ public sealed class PoisonCloudArt : IDisposable
             effect.Parameters["IsoN"]?.SetValue((float)(iso?.N ?? 1));
             effect.Parameters["IsoH16"]?.SetValue((iso?.H ?? 0) + 16f);
             effect.Parameters["NoiseVolume"]?.SetValue(_noise);
+            effect.Parameters["Spore"]?.SetValue(0f);
         }
         for (var pass = 0; pass < 2; pass++)
         {
@@ -171,6 +172,34 @@ public sealed class PoisonCloudArt : IDisposable
             }
             batch.End();
         }
+        DrawSpores(batch, depth, iso);
+    }
+
+    /// <summary>구름 덩어리 안에서 느리게 흐르는 포자. 연기와 같은 표시 시각·수명·깊이를 쓰고 전투 난수는 소비하지 않는다.</summary>
+    private void DrawSpores(SpriteBatch batch, DepthStencilState? depth, IsoMath? iso)
+    {
+        if (_effect is not { } effect || _quad is null) return;
+        effect.Parameters["Spore"]?.SetValue(1f);
+        batch.Begin(SpriteSortMode.Deferred, Emissive, SamplerState.LinearClamp, depth, RasterizerState.CullNone, effect);
+        var count = 0;
+        foreach (var puff in _puffs)
+            for (var i = 0; i < 2 && count < SporeCapacity; i++, count++)
+            {
+                var seed = puff.NoiseOffset;
+                var phase = (seed.X + i * 0.39f) * MathF.Tau;
+                var turn = phase + puff.Age * (0.38f + seed.Y * 0.22f) * (i == 0 ? 1f : -1f);
+                var radial = puff.Size.X * (0.1f + 0.13f * seed.Z);
+                var ground = new Vector2(puff.Position.X + MathF.Cos(turn) * radial,
+                    puff.Position.Y + MathF.Sin(turn) * radial * 0.5f);
+                var height = puff.Position.Z + puff.Size.Y * (0.22f * MathF.Sin(puff.Age * 1.4f + phase)) + puff.Age * (2f + seed.Z * 2f);
+                var diameter = 3.4f + 2.2f * (i == 0 ? seed.Y : seed.Z);
+                var alpha = puff.Alpha * (0.72f + 0.28f * MathF.Sin(puff.Age * 1.8f + phase));
+                var color = Color.Lerp(new Color(110, 185, 38), new Color(210, 235, 100), seed.Z) * alpha;
+                batch.Draw(_quad, new XnaVector2(ground.X, ground.Y - height), null, color, 0f,
+                    new XnaVector2(0.5f, 0.5f), new XnaVector2(diameter, diameter * (0.85f + seed.X * 0.3f)), SpriteEffects.None,
+                    iso is null ? 0f : Math.Clamp(ground.Y / 4096f, 1e-5f, 1f));
+            }
+        batch.End();
     }
 
     private static Texture3D NoiseTexture(GraphicsDevice device)

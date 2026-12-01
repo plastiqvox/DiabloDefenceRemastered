@@ -8,7 +8,7 @@
     #define PS_SHADERMODEL ps_4_0_level_9_3
 #endif
 float4x4 MatrixTransform;
-float Emission, Depth3D, IsoN, IsoH16, FlowAge;
+float Emission, Depth3D, IsoN, IsoH16, FlowAge, Spore;
 float3 NoiseOffset;
 texture3D NoiseVolume;
 sampler3D NoiseSampler : register(s1) = sampler_state
@@ -37,6 +37,12 @@ float4 MainPS(VSOut i) : COLOR0
 {
     float2 uv = i.Tex * 2 - 1;
     clip(1 - dot(uv,uv));
+    if (Spore > 0.5)
+    {
+        float r2 = dot(uv,uv);
+        float halo = saturate(1 - r2);
+        return float4(i.Color.rgb * (exp(-r2 * 18) * 0.75 + halo * halo * 0.16),0);
+    }
     float opacity = 0;
     float3 body = 0, glow = 0;
     float3 flow = float3(0.045, -0.13, 0.065) * FlowAge;
