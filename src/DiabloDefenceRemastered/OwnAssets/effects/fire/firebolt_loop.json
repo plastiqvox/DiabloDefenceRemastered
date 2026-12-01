@@ -1,0 +1,11 @@
+{
+  "columns": 4,
+  "rows": 4,
+  "frames": 16,
+  "frame_time": 0.041666667,
+  "loop": true,
+  "origin": [0.84, 0.5],
+  "logical_size": [100, 32],
+  "tail_blend": [0.60, 0.78],
+  "head_source": "firebolt.png"
+}

@@ -1,4 +1,4 @@
-// 파이어볼트 비행 재질: 고온 머리는 고정하고 꼬리의 출렁임·불길 말림·가는 불꽃의 소멸과 재생을 연속적으로 보인다.
+// 파이어볼트 비행 재질: 원래 머리는 고정하고 꼬리의 실제 연속 그림을 교차 합성한다. UV 왜곡은 쓰지 않는다.
 #if OPENGL
     #define SV_POSITION POSITION
     #define VS_SHADERMODEL vs_3_0
@@ -9,14 +9,20 @@
 #endif
 
 float4x4 MatrixTransform;
-float FlowTime;
-float Seed;
-float Turbulence;
+float Animated, FrameBlend;
+float4 FrameRect, NextFrameRect;
 float Emission;
 texture SpriteTexture;
 sampler2D SpriteSampler : register(s0) = sampler_state
 {
     Texture = <SpriteTexture>;
+    MinFilter = Linear; MagFilter = Linear;
+    AddressU = Clamp; AddressV = Clamp;
+};
+texture AnimationTexture;
+sampler2D AnimationSampler : register(s1) = sampler_state
+{
+    Texture = <AnimationTexture>;
     MinFilter = Linear; MagFilter = Linear;
     AddressU = Clamp; AddressV = Clamp;
 };
@@ -36,39 +42,21 @@ VSOut MainVS(float4 position : POSITION0, float4 color : COLOR0, float2 uv : TEX
     return o;
 }
 
-float Hash(float2 p) { return frac(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }
-float Noise(float2 p)
-{
-    float2 i = floor(p), f = frac(p);
-    f = f * f * (3.0 - 2.0 * f);
-    return lerp(lerp(Hash(i), Hash(i + float2(1,0)), f.x), lerp(Hash(i + float2(0,1)), Hash(i + 1), f.x), f.y);
-}
-
 float4 MainPS(VSOut i) : COLOR0
 {
     float2 uv = i.Tex;
-    float broad = saturate((Turbulence - 0.65) / 0.35);
-    float t = FlowTime * lerp(4.6, 3.2, broad) + Seed;
-    float n = Noise(float2(uv.x * 6.0 - t, uv.y * 4.0 + Seed));
-    float fine = Noise(float2(uv.x * 17.0 - t * 1.7, uv.y * 11.0 + t * 0.35));
-    float anchored = sin(saturate(uv.x) * 3.14159265);
-    // 진행 방향의 머리(원점 U=0.84)는 흔들지 않는다. 낮은 온도의 꼬리·중간 불길만 큰 물결과 작은 결을 섞는다.
-    float tail = 1.0 - smoothstep(0.66, 0.88, uv.x);
-    float wave = sin(uv.x * 15.0 - t * 3.2);
-    float roll = sin(t * 2.3 - uv.x * 6.0) * broad * 0.16 * anchored;
-    float2 curl = float2(-(uv.y - 0.5), uv.x - 0.55) * roll;
-    uv.y += ((n - 0.5) * 0.28 + wave * 0.065 + (fine - 0.5) * 0.035) * Turbulence * anchored * tail;
-    uv.x += ((fine - 0.5) * 0.055 + sin(uv.y * 13.0 - t * 2.4) * 0.020) * anchored * tail;
-    uv += curl * tail;
     float4 c = tex2D(SpriteSampler, uv);
+    if (Animated > 0.5)
+    {
+        float4 current = tex2D(AnimationSampler, FrameRect.xy + uv * FrameRect.zw);
+        float4 next = tex2D(AnimationSampler, NextFrameRect.xy + uv * NextFrameRect.zw);
+        // U=0.78보다 앞은 원래 머리 재질만 쓴다. 꼬리의 갈라짐·소멸은 16장의 서로 다른 그림에서 나온다.
+        float tail = 1.0 - smoothstep(0.60, 0.78, uv.x);
+        c = lerp(c, lerp(current, next, FrameBlend), tail);
+    }
     // 낮은 알파의 생성 배경·넓은 후광을 줄이고 불꽃의 얇은 가장자리를 남긴다.
     float edge = smoothstep(0.025, 0.20, c.a);
-    // 어두운 가장자리의 가는 혀는 흐르며 끊겼다가 다시 난다. 밝은 심 전체를 점멸시키지 않는다.
-    float heatCore = smoothstep(0.32, 0.85, max(c.r, max(c.g, c.b)));
-    float breakup = lerp(0.50, 1.0, smoothstep(0.23, 0.72, fine));
-    float flicker = 0.94 + 0.06 * sin(t * 5.0 + uv.x * 14.0);
-    c *= edge * lerp(breakup, 1.0, max(heatCore, 1.0 - tail));
-    c.rgb *= flicker;
+    c *= edge;
     if (Emission > 0.5)
     {
         float heat = smoothstep(0.12, 0.72, max(c.r, max(c.g, c.b)));

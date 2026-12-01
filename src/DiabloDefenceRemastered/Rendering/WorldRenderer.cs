@@ -258,7 +258,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         var toTarget = Matrix.CreateTranslation(-cam.X, -cam.Y, 0f) * Matrix.CreateScale(s, s, 1f);
         var prim = g.Primitives;
         _lightTex = prim.Light;
-        _fireSpells?.Begin(Art.Store.Load(FireSpellArt.BoltFile));
+        _fireSpells?.Begin(Art.Store.Load(FireSpellArt.BoltFile), Art.Store.Load(FireSpellArt.LoopFile));
         _fireCast?.Update(world, Art.Store.Load(FireCastArt.TextureFile), heroDraw, _alphaInterp);
         _poisonCloud?.Begin(Art.Store.Load(PoisonCloudArt.TextureFile));
         _fireWall?.Begin(Art.Store.Load(FireWallArt.TextureFile));

@@ -1,0 +1,26 @@
+{
+  "created": "2026-12-01",
+  "method": "built-in imagegen; native RGBA PNG bytes preserved",
+  "file": "firebolt_loop.png",
+  "width": 2048,
+  "height": 768,
+  "source": "C:/Users/plast/.codex/generated_images/01a2035e-2d3f-7b13-998a-1c09d0599ec6/exec-39114413-f573-40de-a073-d17402fabaea.png",
+  "sha256": "074a46a7feb0747772e79ac0f1510415a6ae5666fa280a2dcd18a29276a787a1",
+  "prompt_file": "firebolt_loop.prompt.txt",
+  "reference": "firebolt.png",
+  "animation": "firebolt_loop.json",
+  "head": "original firebolt.png at U >= 0.78",
+  "tail_blend": [
+    0.6,
+    0.78
+  ],
+  "palette": "original warm orange/amber only; blue gas variant cancelled",
+  "alpha_zero_fraction": 0.09018770853678386,
+  "alpha_background_handling": "existing shader smoothstep(0.025,0.20,alpha); no pixel postprocessing",
+  "inspect": {
+    "nonempty_frames": 16,
+    "unique_frames": 16,
+    "clipped_frames_at_alpha64": 0
+  },
+  "work": "G:/Workspace/art-previews/DiabloDefenceRemastered/firebolt-animation-20261201"
+}
