@@ -59,7 +59,7 @@ public sealed record DevOptions
     /// <summary>개발 옵션 실행의 <c>--window</c> 기본값.</summary>
     public static readonly WindowSize DefaultDevWindow = new(1280, 720);
 
-    public static IReadOnlyList<string> PreviewKinds { get; } = ["sprites", "enemies", "effects", "tiles", "blend", "fog", "ui", "loot", "monsters", "bosses", "hero", "cast-lightning", "lightning-bolts", "charged-bolts", "nova", "teleport", "loading", "lantern-buff", "minimap", "hero-staff", "fire-spells", "meteor", "fire-wall", "inferno", "hydra", "fire-cast", "poison-explosion"];   // ui: HUD·상인 창, loot: 바닥 아이템, monsters·bosses·hero: 캐릭터의 모든 동작, cast-lightning: 번개 시전 재질, loading: 로딩 막대, lantern-buff: 어깨 버프 불길, minimap: 지도 기호, hero-staff: 지팡이 외형, fire-spells: 화염 주문 시전·투사체, meteor: 낙하·폭발·잔불, fire-wall: 장판 줄 생성·유지·소멸, inferno: 연속 분사·푸른 가스불, hydra: 화염 용 세 머리·독립 발사
+    public static IReadOnlyList<string> PreviewKinds { get; } = ["sprites", "enemies", "effects", "tiles", "blend", "fog", "ui", "loot", "monsters", "bosses", "hero", "cast-lightning", "lightning-bolts", "charged-bolts", "nova", "teleport", "loading", "lantern-buff", "minimap", "hero-staff", "fire-spells", "fireball", "meteor", "fire-wall", "inferno", "hydra", "fire-cast", "poison-explosion"];   // ui: HUD·상인 창, loot: 바닥 아이템, monsters·bosses·hero: 캐릭터의 모든 동작, cast-lightning: 번개 시전 재질, loading: 로딩 막대, lantern-buff: 어깨 버프 불길, minimap: 지도 기호, hero-staff: 지팡이 외형, fire-spells: 화염 주문 시전·투사체, meteor: 낙하·폭발·잔불, fire-wall: 장판 줄 생성·유지·소멸, inferno: 연속 분사·푸른 가스불, hydra: 화염 용 세 머리·독립 발사
     public static IReadOnlyList<string> DebugNavLayers { get; } = ["grid", "flow", "astar", "shapes", "entries", "tiles", "sight"];
     public static IReadOnlyList<string> CaptureEvents { get; } = ["levelup", "chest", "boss", "result", "doors", "reward"];
 
@@ -307,7 +307,7 @@ public sealed record DevOptions
         {
             if (o.Room is not null && o.Stage is not null) Errors.Add("--room 은 --stage 를 겸한다 — 같이 주지 않는다");
             if (o.AutoplayVisit != AutoplayVisit.None && !o.Autoplay) Errors.Add("--autoplay-visit 은 --autoplay 와 함께만 쓴다");
-            if (o.Map is not null && o.Preview is not ("tiles" or "fog" or "meteor" or "fire-wall" or "inferno" or "hydra" or "fire-cast" or "poison-explosion") && o.Room is null) Errors.Add("--map 은 --preview tiles·fog·meteor·fire-wall·inferno·hydra·fire-cast·poison-explosion 또는 --room 과 함께만 쓴다(--room 이면 그 방의 맵을 바꿈)");
+            if (o.Map is not null && o.Preview is not ("tiles" or "fog" or "meteor" or "fire-wall" or "inferno" or "hydra" or "fire-cast" or "poison-explosion" or "fireball") && o.Room is null) Errors.Add("--map 은 --preview tiles·fog·meteor·fire-wall·inferno·hydra·fire-cast·poison-explosion·fireball 또는 --room 과 함께만 쓴다(--room 이면 그 방의 맵을 바꿈)");
             if (o.Mute && o.Sound) Errors.Add("--mute 와 --sound 를 같이 주지 않는다");
             if (o.CaptureAt.Count > 0 && o.Capture is null) Errors.Add("--capture-at 에는 --capture <png> 가 있어야 한다");
             if (o.CaptureOn is not null && o.Capture is null) Errors.Add("--capture-on 에는 --capture <png> 가 있어야 한다");

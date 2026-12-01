@@ -10,10 +10,10 @@
 //  ⑥ 부드러운 그림자(2026-11-29 설정 "조명" — ShadowSoft > 0): 빛을 반지름 ShadowSoft 원반으로 보고 빛 쪽 끝을 옆으로(높이도 위아래로) 벌린 4줄기 × 16번의 평균.
 //     물체에 붙은 그림자는 또렷하고 멀어질수록 번진다. 줄기 자리는 월드 자리 잡음으로 층마다 흔들어 4단 계단 대신 고운 점묘
 // 출력 = 색 × 감쇠 × 그림자 × 법선 배율 — 더하기 혼합(One, One).
-//  ⑦ 반사광(2026-11-29 사용자 "젖은 돌바닥·쇠창살·석관 모서리에 횃불이 반짝 맺힘"): 두 번째 출력(COLOR1 → SpecRT, 빛 지도를 곱한 뒤 더함 — 빛 지도는 1 에서 잘려
-//     하이라이트가 바탕색을 넘지 못함). 광택 = 법선 버퍼 알파(1 − 0.4 × 광택 — 1 = 광택 없음, 다른 법선 쓰기는 늘 1)인 픽셀만, 블린-퐁:
-//     눈 = 등각 카메라 쪽(법선 틀 (0, 0.866, 0.5)), 반쪽 벡터 H = (빛 + 눈) 정규화, 세기 = (N·H)^p × (p + 8) / 32 × 광택 × SpecStrength × SpecLight × 감쇠 × 그림자,
-//     p = 20~140(광택이 클수록 좁고 셈). 처음 p 10~60·정규화 없음은 바닥 전체가 뿌옇게 번들거려 맺히지 않았다.
+//  ⑦ 반사광(2026-11-29 사용자 "젖은 돌바닥·쇠창살·석관 모서리에 횃불이 반짝 맺힘"): 두 번째 출력(COLOR1 → FP16 SpecRT)을 빛 지도를 곱한 뒤 더한다.
+//     광택 = 법선 버퍼 알파(1 − 0.4 × 광택 — 1 = 광택 없음)인 픽셀만 GGX 반사를 계산한다.
+//     눈 = 등각 카메라 쪽(법선 틀 (0, 0.866, 0.5)), 반쪽 벡터 H = (빛 + 눈) 정규화, 세기 = GGX 분포 × Smith 가림 × Schlick 프레넬 × 광택 × SpecStrength × SpecLight × 감쇠 × 그림자,
+//     거칠기 = 광택에 따라 0.85~0.16. 광택이 클수록 반사가 좁게 맺힌다.
 //
 // Ao 기법(2026-11-29 설정 "조명" — 주변광 가림, 3D 방 높이 지도만): 빛 지도 전체에 곱하기 혼합으로 한 번. 바닥 픽셀은 둘레 8방향 × 3거리의 물체 높이로
 // 하늘이 가린 만큼(벽 밑·모서리·기둥·석관 밑동) 어둡게, 법선 있는 방 메시 픽셀은 바닥에 가까운 밑동만 어둡게(바닥과 만나는 모서리). 유닛·앞 벽(법선 없음)은 그대로
@@ -222,9 +222,18 @@ LightOut MainPS(VSOut input)
             float shine = saturate((1.0 - nt.a) / 0.4);
             if (shine > 0.01 && SpecStrength > 0.0 && dot(n, l) > 0.0)
             {
-                float3 hv = normalize(l + float3(0.0, 0.8660254, 0.5));
-                float power = lerp(20.0, 140.0, shine);
-                spec = pow(saturate(dot(n, hv)), power) * (power + 8.0) / 32.0 * shine * SpecStrength * SpecLight;   // 좁을수록 밝게(정규화) — 넓게 번들거리지 않고 맺힘
+                float3 view=float3(0,0.8660254,0.5);
+                float3 hv=normalize(l+view+0.000001);
+                float nv=max(0.05,saturate(dot(n,view))),nl=saturate(dot(n,l));
+                float nh=saturate(dot(n,hv)),vh=saturate(dot(view,hv));
+                float roughness=lerp(0.85,0.16,shine);
+                float a=roughness*roughness,a2=a*a;
+                float d=nh*nh*(a2-1)+1;
+                float distribution=a2/max(3.14159265*d*d,0.00001);
+                float k=(roughness+1)*(roughness+1)/8;
+                float geometry=(nv/(nv*(1-k)+k))*(nl/(nl*(1-k)+k));
+                float fresnel=0.04+0.96*pow(1-vh,5);
+                spec=distribution*geometry*fresnel/max(4*nv*nl,0.001)*nl*shine*SpecStrength*SpecLight;
             }
         }
     }

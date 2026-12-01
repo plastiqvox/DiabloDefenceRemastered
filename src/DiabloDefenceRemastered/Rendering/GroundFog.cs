@@ -56,7 +56,7 @@ public sealed class GroundFog : IDisposable
         if (_rt is null || _rt.Width != w || _rt.Height != h)
         {
             _rt?.Dispose();
-            _rt = new RenderTarget2D(_device, w, h, false, SurfaceFormat.Color, DepthFormat.None, 0, RenderTargetUsage.DiscardContents);
+            _rt = new RenderTarget2D(_device, w, h, false, SurfaceFormat.HalfVector4, DepthFormat.None, 0, RenderTargetUsage.DiscardContents);
         }
         var p = _effect.Parameters;
         p["MatrixTransform"]?.SetValue(Matrix.CreateTranslation(-camera.X, -camera.Y, 0f) * Matrix.CreateScale(w / viewSize.X, h / viewSize.Y, 1f)

@@ -129,7 +129,7 @@ public sealed class LightRenderer : IDisposable
     public ReadOnlySpan<PointLight> PickedLights => _shader is not null ? _pickedLights.AsSpan(0, LightCount) : [];
 
     private static RenderTarget2D Target(GraphicsDevice device, Int2 size) =>
-        new(device, size.X, size.Y, false, SurfaceFormat.Color, DepthFormat.None, 0, RenderTargetUsage.PreserveContents);
+        new(device, size.X, size.Y, false, SurfaceFormat.HalfVector4, DepthFormat.None, 0, RenderTargetUsage.PreserveContents);
 
     /// <summary>월드 px → <see cref="LightRT"/> px(카메라 빼고 <c>LightRT 폭 / 960</c> 배).</summary>
     private Matrix ToLight(Vector2 camera) => Matrix.CreateTranslation(-camera.X, -camera.Y, 0f) * Matrix.CreateScale(LightSize.X / (float)ArtScale.Virtual.X);

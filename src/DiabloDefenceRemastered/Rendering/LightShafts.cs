@@ -110,7 +110,7 @@ public sealed class LightShafts : IDisposable
         if (_rt is null || _rt.Width != w || _rt.Height != h)
         {
             _rt?.Dispose();
-            _rt = new RenderTarget2D(_device, w, h, false, SurfaceFormat.Color, DepthFormat.None, 0, RenderTargetUsage.DiscardContents);
+            _rt = new RenderTarget2D(_device, w, h, false, SurfaceFormat.HalfVector4, DepthFormat.None, 0, RenderTargetUsage.DiscardContents);
         }
         Common(camera, viewSize, ground, time);
         var p = _effect.Parameters;

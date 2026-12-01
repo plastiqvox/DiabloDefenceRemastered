@@ -53,8 +53,8 @@ public sealed class ShaderLight : IDisposable
     /// <summary>벽 바닥선 조각 폭(월드 px).</summary>
     public const float SliceWidth = 2f;
 
-    /// <param name="Normal">구운 법선 그림(같은 자리·같은 원본 사각형 — 2026-11-22 3D 배경 A). null 이면 법선 버퍼에서 그 픽셀을 지운다(유닛·원작 그림).</param>
-    private readonly record struct GroundDraw(Texture2D Texture, Rectangle Source, RectF Dest, float GroundY, Texture2D? Normal = null);
+    /// <param name="Normal">구운 법선 그림(같은 자리·같은 원본 사각형 — 2026-11-22 3D 배경 A). null 이면 Unit에 따라 명암 기반 법선을 만들거나 그 픽셀을 지운다.</param>
+    private readonly record struct GroundDraw(Texture2D Texture, Rectangle Source, RectF Dest, float GroundY, Texture2D? Normal = null, bool Unit = false);
 
     /// <summary>법선 빛 세기·높이 0 인 빛을 볼 높이(월드 px)·배율 상한(2026-11-22 3D 배경 A).</summary>
     public const float NormalStrength = 1f, NormalHeight = 70f, NormalMax = 1.8f;
@@ -132,10 +132,10 @@ public sealed class ShaderLight : IDisposable
     }
 
     /// <summary>바닥 y 가 <paramref name="groundY"/> 인 그림 하나(유닛 — 발 y).</summary>
-    public void AddGround(Texture2D texture, Rectangle source, RectF dest, float groundY, Texture2D? normal = null)
+    public void AddGround(Texture2D texture, Rectangle source, RectF dest, float groundY, Texture2D? normal = null, bool unit = false)
     {
-        _draws.Add(new GroundDraw(texture, source, dest, groundY, normal));
-        if (normal is not null) _anyNormal = true;
+        _draws.Add(new GroundDraw(texture, source, dest, groundY, normal, unit));
+        if (normal is not null || unit) _anyNormal = true;
     }
 
     /// <summary>
@@ -211,17 +211,13 @@ public sealed class ShaderLight : IDisposable
         _normalWrite.CurrentTechnique = write;
         batch.Begin(SpriteSortMode.Deferred, BlendState.Opaque, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone, _normalWrite);
         foreach (var (tex, dest) in _floorNormals) batch.Draw(tex, dest, Color.White);
-        var writing = true;
+        batch.End();
+        batch.Begin(SpriteSortMode.Immediate, BlendState.Opaque, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone, _normalWrite);
         foreach (var d in _draws)
         {
-            var w = d.Normal is not null;
-            if (w != writing)
-            {
-                batch.End();
-                _normalWrite.CurrentTechnique = w ? write : erase;
-                batch.Begin(SpriteSortMode.Deferred, BlendState.Opaque, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone, _normalWrite);
-                writing = w;
-            }
+            _normalWrite.CurrentTechnique = d.Normal is not null ? write : d.Unit ? _normalWrite.Techniques["Unit"] : erase;
+            _normalWrite.Parameters["FrameUV"]?.SetValue(new Microsoft.Xna.Framework.Vector4(d.Source.Left / (float)d.Texture.Width, d.Source.Top / (float)d.Texture.Height, d.Source.Right / (float)d.Texture.Width, d.Source.Bottom / (float)d.Texture.Height));
+            _normalWrite.Parameters["Texel"]?.SetValue(new XnaVector2(1f / d.Texture.Width, 1f / d.Texture.Height));
             BatchX.Blit(batch, d.Normal ?? d.Texture, d.Dest, d.Source, Color.White);
         }
         batch.End();

@@ -53,7 +53,7 @@ public sealed class TiltShiftRenderer : IDisposable
         if (_tmp is null || _tmp.Width != world.Width || _tmp.Height != world.Height)
         {
             _tmp?.Dispose();
-            _tmp = new RenderTarget2D(_device, world.Width, world.Height, false, SurfaceFormat.Color, DepthFormat.None, 0, RenderTargetUsage.DiscardContents);
+            _tmp = new RenderTarget2D(_device, world.Width, world.Height, false, SurfaceFormat.HalfVector4, DepthFormat.None, 0, RenderTargetUsage.DiscardContents);
         }
         var p = _effect.Parameters;
         p["MatrixTransform"]?.SetValue(Matrix.CreateOrthographicOffCenter(0, world.Width, world.Height, 0, 0, -1));

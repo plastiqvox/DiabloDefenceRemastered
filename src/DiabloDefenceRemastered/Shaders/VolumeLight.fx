@@ -115,6 +115,14 @@ float Noise(float2 p)
     return lerp(lerp(a, b, f.x), lerp(c, d, f.x), f.y);
 }
 
+// 기존 공기 효과는 표시 색 기준으로 조정됐다. HDR 월드에 그대로 더하면
+// 마지막 sRGB 변환이 낮은 산란광을 끌어올려 화면 전체가 뿌옇게 보인다.
+float3 AirToLinear(float3 color)
+{
+    color = max(0.0, color);
+    return lerp(color / 12.92, pow((color + 0.055) / 1.055, 2.4), step(0.04045, color));
+}
+
 // 안개 짙기: 높이로 옅어지고, 바닥 자리에 붙은 두 겹 구름 무늬가 천천히 흐른다
 float Density(float2 ground, float h)
 {
@@ -158,7 +166,7 @@ float4 ShaftPS(VSOut input) : COLOR0
         sum += fall * (1.0 - occ) * Density(p, h);
     }
     sum *= span / (10.0 * FogTop);
-    return float4(LightColor * sum * keep, 0);
+    return float4(AirToLinear(LightColor * sum * keep), 0);
 }
 
 float4 MotePS(VSOut input) : COLOR0
@@ -170,7 +178,7 @@ float4 MotePS(VSOut input) : COLOR0
     float moteGround = input.World.y + input.Color.a * MoteHeightScale;
     if (moteGround < surface - 2.0)
         a = 0.0;
-    return float4(input.Color.rgb * a, 0);
+    return float4(AirToLinear(input.Color.rgb) * a, 0);
 }
 
 // 바닥 안개(2026-11-29 사용자 "바닥 안개 층 적용하자"): 바닥에 낮게 깔려 천천히 흐르는 안개. 화면 전체 사각형(1/Div 타깃), 픽셀마다
@@ -205,7 +213,9 @@ float4 GroundFogPS(VSOut input) : COLOR0
     sum *= span / 8.0;
     float a = 1.0 - exp(-sum * GroundFogDensity);
     float3 light = tex2Dlod(LightSampler, float4(screenUv, 0, 0)).rgb;
-    return float4(GroundFogColor * (light + GroundFogAmbient) * a, a);
+    // 안개의 색만 선형화하고 광학 두께로 구한 알파는 그대로 유지한다.
+    float3 color = AirToLinear(GroundFogColor * (light + GroundFogAmbient));
+    return float4(color * a, a);
 }
 
 technique GroundFog

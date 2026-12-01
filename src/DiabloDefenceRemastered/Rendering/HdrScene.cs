@@ -1,0 +1,131 @@
+using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Graphics.PackedVector;
+using Color = Microsoft.Xna.Framework.Color;
+using Matrix = Microsoft.Xna.Framework.Matrix;
+using Rectangle = Microsoft.Xna.Framework.Rectangle;
+
+namespace DiabloDefenceRemastered.Rendering;
+
+/// <summary>월드 색을 FP16 리니어로 합성하고 Dual Kawase 블룸 뒤 한 번만 표시 색으로 변환한다.</summary>
+public sealed class HdrScene : IDisposable
+{
+    private readonly Effect _scene, _kawase;
+    private readonly IAppLog _log;
+    private readonly bool _inspect;
+    private bool _probed;
+    private static readonly BlendState Emission = new()
+    {
+        ColorSourceBlend = Blend.One, ColorDestinationBlend = Blend.One,
+        AlphaSourceBlend = Blend.Zero, AlphaDestinationBlend = Blend.One,
+    };
+    private RenderTarget2D? _copy;
+    private readonly RenderTarget2D?[] _down = new RenderTarget2D?[4], _up = new RenderTarget2D?[4];
+    private HdrScene(Effect scene, Effect kawase, IAppLog log, bool inspect) => (_scene, _kawase, _log, _inspect) = (scene, kawase, log, inspect);
+
+    public static HdrScene? TryLoad(GraphicsDevice device, IAppLog log, bool inspect = false)
+    {
+        Effect? scene = null;
+        try
+        {
+            var shaders = Path.Combine(AppContext.BaseDirectory, "Shaders");
+            scene = new Effect(device, File.ReadAllBytes(Path.Combine(shaders, "HdrScene.mgfxo")));
+            var kawase = new Effect(device, File.ReadAllBytes(Path.Combine(shaders, "DualKawase.mgfxo")));
+            log.Info("HDR scene=HalfVector4 lighting=linear bloom=dual_kawase tone=aces");
+            return new HdrScene(scene, kawase, log, inspect);
+        }
+        catch (Exception e) { scene?.Dispose(); log.Info($"HDR scene=off reason=\"{e.Message}\""); return null; }
+    }
+
+    /// <summary>불투명 색 패스는 sRGB 알베도 자료다. 조명 곱셈 전에 선형화한다.</summary>
+    public void DecodeAlbedo(SpriteBatch batch, RenderTarget2D world)
+    {
+        Ensure(batch.GraphicsDevice, world.Width, world.Height);
+        _scene.CurrentTechnique = _scene.Techniques["Decode"];
+        Pass(batch, world, _copy!, _scene);
+        Pass(batch, _copy!, world, null);
+    }
+
+    public void Bloom(SpriteBatch batch, RenderTarget2D world, float strength)
+    {
+        Ensure(batch.GraphicsDevice, world.Width, world.Height);
+        _scene.CurrentTechnique = _scene.Techniques["Extract"];
+        Pass(batch, world, _down[0]!, _scene);
+        _kawase.CurrentTechnique = _kawase.Techniques["Down"];
+        for (var i = 1; i < _down.Length; i++)
+            Kawase(batch, _down[i - 1]!, _down[i]!, false);
+        Texture2D source = _down[^1]!;
+        _kawase.CurrentTechnique = _kawase.Techniques["Up"];
+        for (var i = _down.Length - 2; i >= 0; i--)
+        {
+            _kawase.Parameters["DetailTexture"]?.SetValue(_down[i]);
+            Kawase(batch, source, _up[i]!, true);
+            source = _up[i]!;
+        }
+        batch.GraphicsDevice.SetRenderTarget(world);
+        batch.Begin(SpriteSortMode.Deferred, Emission, SamplerState.LinearClamp, DepthStencilState.None, RasterizerState.CullNone);
+        batch.Draw(source, new Rectangle(0, 0, world.Width, world.Height), Color.White * (0.075f * strength));
+        batch.End();
+    }
+
+    public void ToneMap(SpriteBatch batch, RenderTarget2D world, bool probe = false)
+    {
+        Ensure(batch.GraphicsDevice, world.Width, world.Height);
+        _scene.CurrentTechnique = _scene.Techniques["Tone"];
+        _scene.Parameters["Exposure"]?.SetValue(0.65f);
+        Pass(batch, world, _copy!, _scene);
+        if (_inspect && !_probed && probe)
+        {
+            _probed = true;
+            var pixels = new HalfVector4[world.Width * world.Height];
+            world.GetData(pixels);
+            var peak = 0f; var hot = 0; var invalid = 0;
+            foreach (var pixel in pixels)
+            {
+                var v = pixel.ToVector4();
+                if (!float.IsFinite(v.X + v.Y + v.Z + v.W)) { invalid++; continue; }
+                var value = Math.Max(v.X, Math.Max(v.Y, v.Z));
+                peak = Math.Max(peak, value);
+                if (value > 1f) hot++;
+            }
+            _log.Info(FormattableString.Invariant($"HDR_PROBE format={world.Format} max_rgb={peak} above_one={hot} invalid={invalid}"));
+        }
+        Pass(batch, _copy!, world, null);
+    }
+
+    private void Kawase(SpriteBatch batch, Texture2D source, RenderTarget2D target, bool up)
+    {
+        _kawase.Parameters["Texel"]?.SetValue(new XnaVector2(1f / source.Width, 1f / source.Height));
+        _kawase.Parameters["DetailGain"]?.SetValue(up ? 0.5f : 0f);
+        Pass(batch, source, target, _kawase);
+    }
+
+    private static void Pass(SpriteBatch batch, Texture2D source, RenderTarget2D target, Effect? effect)
+    {
+        batch.GraphicsDevice.SetRenderTarget(target);
+        effect?.Parameters["MatrixTransform"]?.SetValue(Matrix.CreateOrthographicOffCenter(0, target.Width, target.Height, 0, 0, -1));
+        batch.Begin(SpriteSortMode.Deferred, BlendState.Opaque, SamplerState.LinearClamp, DepthStencilState.None, RasterizerState.CullNone, effect);
+        batch.Draw(source, new Rectangle(0, 0, target.Width, target.Height), Color.White);
+        batch.End();
+    }
+
+    private void Ensure(GraphicsDevice device, int w, int h)
+    {
+        if (_copy?.Width == w && _copy.Height == h) return;
+        DisposeTargets();
+        _copy = Target(device, w, h);
+        for (var i = 0; i < _down.Length; i++)
+        {
+            _down[i] = Target(device, w >> (i + 1), h >> (i + 1));
+            _up[i] = Target(device, w >> (i + 1), h >> (i + 1));
+        }
+    }
+
+    private static RenderTarget2D Target(GraphicsDevice device, int w, int h) =>
+        new(device, Math.Max(1, w), Math.Max(1, h), false, SurfaceFormat.HalfVector4, DepthFormat.None);
+    private void DisposeTargets()
+    {
+        _copy?.Dispose(); _copy = null;
+        for (var i = 0; i < _down.Length; i++) { _down[i]?.Dispose(); _up[i]?.Dispose(); _down[i] = _up[i] = null; }
+    }
+    public void Dispose() { DisposeTargets(); _scene.Dispose(); _kawase.Dispose(); }
+}

@@ -42,6 +42,9 @@ public sealed class Particles
         _lastTrailTick = -1;
     }
 
+    /// <summary>3D 파이어볼이 준비되면 기존 둥근 빛점 꼬리·폭발을 중복 생성하지 않는다.</summary>
+    public bool FireballMeshes { get; set; }
+
     /// <summary>
     /// 이번 프레임까지 지난 틱마다 투사체 꼬리·장판 불씨를 낸다(투사체 자리는 지금 자리에서 속도로 거꾸로 짚음). 처음 부르면 지금 틱부터.
     /// </summary>
@@ -57,6 +60,7 @@ public sealed class Particles
                 if (p.Removed || p.Def.Light is not { Fx: not LightFx.None } light) continue;
                 // 메테오의 불티는 공중 꼬리에 포함된다. 표식 자리에 큰 빛점을 내면 착탄 전 바닥에 흰 불덩이가 생긴다.
                 if (MeteorArt.IsTarget(p)) continue;
+                if (FireballMeshes && FireballArt.IsTarget(p)) continue;
                 // 하이드라 화염탄의 연소·불티는 프레임 원화에 있다. 바닥 자리에 큰 빛점 꼬리를 중복해서 남기지 않는다.
                 if (p.Def.Id == "pj_hydra_bolt") continue;
                 if (ProjectileTrace.Tracks(p)) continue;   // 연속 번개 경로는 LightningBoltArt가 그린다.
@@ -214,6 +218,7 @@ public sealed class Particles
     /// <summary>표시 이펙트가 생긴 자리에 종류대로 한 번 뿌림(수는 반경에 비례).</summary>
     public void Burst(in FxEvent e, float radius)
     {
+        if (FireballMeshes && e.Def.Id == FireballArt.ImpactId) return;
         if (e.Def.Light is not { } light) return;
         var born = e.Tick * World.Dt;
         var c = light.Color;

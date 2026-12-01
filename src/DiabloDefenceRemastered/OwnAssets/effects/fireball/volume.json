@@ -1,0 +1,8 @@
+{
+  "core_radius": 22,
+  "trail_lifetime": 0.24,
+  "trail_step": 0.025,
+  "impact_duration": 0.48,
+  "impact_particles": 14,
+  "max_particles": 192
+}

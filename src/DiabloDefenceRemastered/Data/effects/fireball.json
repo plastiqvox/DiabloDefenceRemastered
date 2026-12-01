@@ -1,0 +1,8 @@
+{
+  "effects": [
+    // 파이어볼 전용 3D 화염 폭발. 피해·범위는 투사체가 전달하며 원화 시트는 사용하지 않는다.
+    { "id": "fx_fireball_explosion", "procedural": "fireball_explosion", "blend": "alpha",
+      "light": { "fx": "embers", "color": [255, 155, 65], "radius_mul": 1.7, "duration": 0.44, "intensity": 0.65 },
+      "shake": { "px": 1, "duration": 0.08 } }
+  ]
+}

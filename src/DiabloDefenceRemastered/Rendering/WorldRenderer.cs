@@ -43,6 +43,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private readonly UnitOutlines _outlines = new();
     private readonly LightningCastRibbon _castLightning = new();
     private FireSpellArt? _fireSpells;
+    private FireballArt? _fireball;
     private FireCastArt? _fireCast;
     private TeleportFlashArt? _teleportFlash;
     private Action<Vector2, Vector2, float>? _teleportFallback;
@@ -73,8 +74,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private bool RoomDrawable => _roomRenderer is not null && _shaderLight is not null;
     private static readonly DepthStencilState DepthRead = new() { Name = "Room3DRead", DepthBufferEnable = true, DepthBufferWriteEnable = false, DepthBufferFunction = CompareFunction.LessEqual };
     private bool _shaderTried;
-    /// <summary>블룸(2026-11-14, 7.7 ⑦b) — 셰이더를 못 읽으면 null.</summary>
-    private BloomRenderer? _bloom;
+    /// <summary>FP16 리니어 월드·Dual Kawase 블룸·ACES 출력. 필수 셰이더가 없으면 초기화 오류로 알린다.</summary>
+    private HdrScene? _hdr;
     /// <summary>바닥 핏웅덩이(2026-11-15) — 셰이더를 못 읽으면 null. 자리는 월드마다 <see cref="_bloodPools"/>.</summary>
     private BloodPoolRenderer? _blood;
     /// <summary>틸트 시프트 + 비네트(2026-11-15 HD-2D 기법) — 셰이더를 못 읽으면 null.</summary>
@@ -259,6 +260,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         var prim = g.Primitives;
         _lightTex = prim.Light;
         _fireSpells?.Begin(Art.Store.Load(FireSpellArt.BoltFile), Art.Store.Load(FireSpellArt.LoopFile));
+        _fireball?.Begin();
         _fireCast?.Update(world, Art.Store.Load(FireCastArt.TextureFile), heroDraw, _alphaInterp);
         _poisonCloud?.Begin(Art.Store.Load(PoisonCloudArt.TextureFile));
         _fireWall?.Begin(Art.Store.Load(FireWallArt.TextureFile));
@@ -359,6 +361,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _shaderLight.DrawNormals(batch, new Int2(_worldRT.Width, _worldRT.Height), toTarget);   // 법선 버퍼(2026-11-22 3D 배경 A)
         }
 
+        _hdr?.DecodeAlbedo(batch, _worldRT!);
+
         // ── 6층 빛·안개 ─────────────────────────────────────────
         CollectEffectLights(f);
         _light!.Glow = _groundGlow;
@@ -454,11 +458,13 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
 
         // ── 7층 뒤 블룸(2026-11-14 사용자 요청 — 밝은 것만 번짐, 디버그 겹침·화면 효과는 번지지 않게 그 앞) ───
         var gfx = _app.Save.Settings;   // 그래픽 설정(2026-11-29) — 빛 번짐 끔·약하게·보통, 가장자리 흐림 켬/끔
-        if (gfx.Bloom > 0) _bloom?.Apply(batch, _worldRT!, gfx.Bloom == 1 ? 0.5f : 1f);
+        if (gfx.Bloom > 0) _hdr?.Bloom(batch, _worldRT!, gfx.Bloom == 1 ? 0.5f : 1f);
 
         // ── 블룸 뒤 열 왜곡·충격파(2026-11-29 — 빛 번짐까지 함께 일렁이게, 틸트 시프트 앞) ───
         _distortion?.Apply(batch, _worldRT!, toTarget, world.ViewSize, System.Runtime.InteropServices.CollectionsMarshal.AsSpan(f.HeatLights), Fx.Effects, f.StageTick, _alphaInterp, ShaderLight.FlatLightHeight,
                            (f.StageTick + _alphaInterp) * World.Dt, prim.Pixel);
+
+        _hdr?.ToneMap(batch, _worldRT!, _fireball is { HasVisibleCore: true });
 
         // ── 블룸 뒤 틸트 시프트·비네트(2026-11-15 HD-2D 기법 — 주인공 몸 높이의 띠만 또렷, 디버그 겹침·화면 효과는 그 뒤라 흐리지 않음) ───
         if (gfx.TiltShift) _tilt?.Apply(batch, _worldRT!, (heroDraw.Y - 30f - cam.Y) / world.ViewSize.Y, s);
@@ -496,16 +502,16 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _upRT = null;
             var size = ArtScale.WorldTarget(s);
             // 깊이·스텐실은 벽 뒤 윤곽선(UnitOutlines)만 쓴다
-            _worldRT = new RenderTarget2D(device, size.X, size.Y, false, SurfaceFormat.Color, DepthFormat.Depth24Stencil8, 0, RenderTargetUsage.PreserveContents);
+            _worldRT = new RenderTarget2D(device, size.X, size.Y, false, SurfaceFormat.HalfVector4, DepthFormat.Depth24Stencil8, 0, RenderTargetUsage.PreserveContents);
             _scale = s;
         }
         if (!_shaderTried)
         {
             _shaderTried = true;
-            _shaderLight = ShaderLight.TryLoad(device, _app.Log);
+            _shaderLight = ShaderLight.TryLoad(device, _app.Log) ?? throw new InvalidOperationException("GGX 환경 조명 셰이더를 읽지 못했습니다. 로그를 확인하세요.");
             _roomRenderer = RoomMeshRenderer.TryLoad(device, _app.Log);   // 실시간 3D 배경 시험판(2026-11-22)
             _shaderLight?.Attach(world.Arena);
-            _bloom = BloomRenderer.TryLoad(device, _app.Log);
+            _hdr = HdrScene.TryLoad(device, _app.Log, _app.Options.Preview == "fireball") ?? throw new InvalidOperationException("HDR 필수 셰이더를 읽지 못했습니다. 로그를 확인하세요.");
             _blood = BloodPoolRenderer.TryLoad(device, _app.Log);
             _tilt = TiltShiftRenderer.TryLoad(device, _app.Log);
             _fxaa = FxaaRenderer.TryLoad(device, _app.Log);
@@ -518,6 +524,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _torchFx = new TorchFx(device, TorchFx.Torch);
             _burnFx = new TorchFx(device, TorchFx.Burning);
             _fireSpells = FireSpellArt.TryLoad(device, _app.Log);
+            _fireball = FireballArt.TryLoad(device, _app.Log) ?? throw new InvalidOperationException("파이어볼 필수 3D 셰이더를 읽지 못했습니다. 로그를 확인하세요.");
+            Fx.Particles.FireballMeshes = _fireball is { Ready: true };
             _fireCast = FireCastArt.TryLoad(device, _app.Log);
             _teleportFlash = TeleportFlashArt.TryLoad(device, _app.Log);
             _poisonCloud = PoisonCloudArt.TryLoad(device, _app.Log);
@@ -583,7 +591,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         if (!UnitFrame(set, hero.Anim.Clip, hero.Anim, hero.Facing, "", 1f, f.HeroDraw, out var h, out var page, out var src, out var dest)) return;
         DrawUnit(batch, h.Pages[page], src, dest, Rgb.White, 1f, f.HeroDraw.Y);
         _rim?.Add(h.Pages[page], new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, f.HeroDraw, 1f);
-        _shaderLight?.AddGround(h.Pages[page], new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, f.HeroDraw.Y);
+        _shaderLight?.AddGround(h.Pages[page], new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, f.HeroDraw.Y, unit: true);
         if (_arena is not null)
             _outlines.Add(h.Pages[page], new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, DrawOrder.UnitSortY(_arena.Table, _arena.Iso, f.HeroDraw), f.HeroDraw.Y, f.View, UnitOutlines.Kind.Hero);
         var shape = new ShapeDraw(h.Pages[page], new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, f.HeroDraw, 1f, Forced: true, MinLight: !FrontWallCovers(dest), FogShape: false, Caster: !hero.Dead);
@@ -729,7 +737,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         else if (e.SlowTime > 0f) bodyTint = Mul(bodyTint, Lerp(Rgb.White, SlowBody, Math.Clamp(0.4f + e.SlowPct, 0.6f, 1f)));
         DrawUnit(batch, tex, src, dest, bodyTint, a, draw.Y);
         _rim?.Add(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, draw, a);
-        _shaderLight?.AddGround(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, draw.Y);
+        _shaderLight?.AddGround(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, draw.Y, unit: true);
         // 벽 뒤 윤곽(안개에 반 넘게 가린 적·맵 밖 입장 중인 적은 뺌)
         if (_arena is not null && a >= 0.5f && _arena.Iso.IsInsideMap(e.Pos))
             _outlines.Add(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, DrawOrder.UnitSortY(_arena.Table, _arena.Iso, draw), draw.Y, f.View,
@@ -1408,7 +1416,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             {
                 // 2026-11-28 적과 같은 길: 발 깊이·빛 계산의 몸 자리(없으면 바닥 빛이 몸 위에 깔려 비쳐 보임)·그림자
                 DrawUnit(batch, h.Pages[page], src, dest, Rgb.White, fogA, spot.Y);
-                _shaderLight?.AddGround(h.Pages[page], new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, spot.Y);
+                _shaderLight?.AddGround(h.Pages[page], new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, spot.Y, unit: true);
                 f.Shapes.Add(new ShapeDraw(h.Pages[page], new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, spot, fogA, false, !FrontWallCovers(dest), FogShape: true,
                                            Caster: _arena is not null && _arena.Iso.IsInsideMap(spot)));
             }
@@ -1716,6 +1724,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         foreach (var fx in Fx.Effects)
         {
             if (fx.Event.Def.Light is not { } light) continue;
+            if (_fireball?.AddImpactLights(f, fx, _alphaInterp) == true) continue;
             if (TeleportArt.IsTarget(fx.Event.Def))
             {
                 TeleportArt.AddLight(f, fx.Event, TeleportArt.Age(f, fx.Event, _alphaInterp));
@@ -1774,6 +1783,11 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         foreach (var p in f.World.Projectiles.Items)
         {
             if (p.Removed || p.Def.Light is not { } pl) continue;
+            if (_fireball is { Ready: true } fireball && FireballArt.IsTarget(p))
+            {
+                fireball.AddProjectileLights(f, p, _alphaInterp);
+                continue;
+            }
             if (NovaArt.IsTarget(p)) { NovaArt.AddLights(f, p, _alphaInterp); continue; }
             var modernFire = _fireSpells is { Ready: true } && FireSpellArt.IsTarget(p.Def.Id);
             var modernInferno = _inferno is { Ready: true } && InfernoArt.IsTarget(p);
@@ -2437,6 +2451,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             if (lightningMaterial is not null && ProjectileTrace.Tracks(p)) continue;
             if (!p.Removed && FallSprite(p) is { } fall) (p.Def.Fall!.Blend == BlendKind.Additive ? _additive : _alpha7).Add(fall);
             if (!p.Removed && _fireSpells?.AddProjectile(p, _alphaInterp) == true) continue;
+            if (_fireball?.AddProjectile(p, _alphaInterp) == true) continue;
             if (_inferno?.AddProjectile(p, _alphaInterp) == true) continue;
             if (p.Removed || ProjectileSprite(p) is not { } draw) continue;
             var dest = draw.Dest;
@@ -2514,6 +2529,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         foreach (var fx in Fx.Effects)
         {
             var def = fx.Event.Def;
+            if (_fireball?.AddImpact(fx, (f.StageTick - fx.Event.Tick + _alphaInterp) * World.Dt) == true) continue;
             if (_meteors?.AddImpact(fx, (f.StageTick - fx.Event.Tick + _alphaInterp) * World.Dt) == true) continue;
             if (def.Sprite is null) continue;
             var age = (f.StageTick - fx.Event.Tick) * World.Dt;
@@ -2559,6 +2575,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _teleportFlash?.Draw(batch, teleportTexture, Fx.Effects, f, _alphaInterp, toTarget,
             new Int2(_worldRT.Width, _worldRT.Height), _room is not null ? DepthRead : null);
         _fireSpells?.Draw(batch, toTarget, new Int2(_worldRT.Width, _worldRT.Height));
+        _fireball?.Draw(batch, toTarget, new Int2(_worldRT.Width, _worldRT.Height), _room is not null ? _arena?.Iso : null, _room is not null ? DepthRead : null,
+            _worldRT, _shaderLight?.GroundRT, f.Camera, w.ViewSize);
         _inferno?.Draw(batch, toTarget, new Int2(_worldRT.Width, _worldRT.Height));
         _meteors?.DrawAir(batch, toTarget, new Int2(_worldRT.Width, _worldRT.Height));
         _blizzard?.DrawShards(batch, toTarget, new Int2(_worldRT.Width, _worldRT.Height), _room is not null ? _arena?.Iso : null, _room is not null ? DepthRead : null);
@@ -2691,7 +2709,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             if (_upRT is null || _upRT.Width != size.X * k)
             {
                 _upRT?.Dispose();
-                _upRT = new RenderTarget2D(device, size.X * k, size.Y * k, false, SurfaceFormat.Color, DepthFormat.None, 0, RenderTargetUsage.DiscardContents);
+                _upRT = new RenderTarget2D(device, size.X * k, size.Y * k, false, SurfaceFormat.HalfVector4, DepthFormat.None, 0, RenderTargetUsage.DiscardContents);
             }
             device.SetRenderTarget(_upRT);
             g.Batch.Begin(SpriteSortMode.Deferred, BlendState.Opaque, SamplerState.PointClamp);
@@ -3038,6 +3056,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _outlines.Dispose();
         _castLightning.Dispose();
         _fireSpells?.Dispose();
+        _fireball?.Dispose();
         _fireCast?.Dispose();
         _teleportFlash?.Dispose();
         _poisonCloud?.Dispose();
@@ -3048,7 +3067,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _puddles?.Dispose();
         _inferno?.Dispose();
         _shaderLight?.Dispose();
-        _bloom?.Dispose();
+        _hdr?.Dispose();
         _blood?.Dispose();
         _tilt?.Dispose();
         _fxaa?.Dispose();

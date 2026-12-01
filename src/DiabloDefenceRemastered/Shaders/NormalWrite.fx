@@ -11,6 +11,8 @@
 #endif
 
 float4x4 MatrixTransform;
+float4 FrameUV;
+float2 Texel;
 
 texture SpriteTexture;
 sampler2D SpriteSampler = sampler_state
@@ -50,6 +52,22 @@ float4 ErasePS(VSOut input) : COLOR0
     return float4(0, 0, 0, 0);
 }
 
+float SpriteHeight(float2 uv)
+{
+    float4 c=tex2D(SpriteSampler,clamp(uv,FrameUV.xy+Texel*0.5,FrameUV.zw-Texel*0.5));
+    return dot(c.rgb,float3(0.2126,0.7152,0.0722))*c.a;
+}
+float4 UnitPS(VSOut input):COLOR0
+{
+    float4 c=tex2D(SpriteSampler,input.Tex); clip(c.a-0.5);
+    float dx=SpriteHeight(input.Tex+float2(Texel.x,0))-SpriteHeight(input.Tex-float2(Texel.x,0));
+    float dy=SpriteHeight(input.Tex+float2(0,Texel.y))-SpriteHeight(input.Tex-float2(0,Texel.y));
+    float3 n=normalize(float3(0,0.8660254,0.5)+float3(-dx,dy*0.5,-dy*0.8660254)*1.6);
+    float luminance=dot(c.rgb,float3(0.2126,0.7152,0.0722))/max(c.a,0.001);
+    float shine=0.10+0.18*smoothstep(0.35,0.80,luminance);
+    return float4(n*0.5+0.5,1-0.4*shine);
+}
+
 technique Write
 {
     pass P0
@@ -67,3 +85,4 @@ technique Erase
         PixelShader = compile PS_SHADERMODEL ErasePS();
     }
 };
+technique Unit { pass P0 { VertexShader=compile VS_SHADERMODEL MainVS(); PixelShader=compile PS_SHADERMODEL UnitPS(); } };
