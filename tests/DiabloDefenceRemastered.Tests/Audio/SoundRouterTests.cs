@@ -210,6 +210,43 @@ public class SoundRouterTests
         Assert.Equal(0, loops.Count);
     }
 
+    /// <summary>
+    /// 들리는 거리(2026-12-02 사용자 "파이어월 주변에 가면 불 타는 소리"): <c>hear_radius</c> 가 있는 반복은 장판이 멀어도 켜 두되 크기 0,
+    /// 주인공과 가장 가까운 장판 가장자리까지 거리로 커진다(가장자리 안이면 1).
+    /// </summary>
+    [Fact]
+    public void HazardLoops_HearRadius_GainByNearestEdge()
+    {
+        var tw = NewWorld();
+        var hearing = D.Sounds.Get("snd_loop") with { HearRadius = 100f };
+        var defs = new GameDefs
+        {
+            Sounds = D.Sounds, Effects = D.Effects,
+            SoundBindings = D.SoundBindings with { HazardLoops = new Dictionary<string, DefRef<SoundDef>> { [PoolId] = DefRef<SoundDef>.To(hearing) } },
+        };
+        var loops = new HazardLoops(new SoundRouter(defs));
+        var started = new List<SoundDef>();
+        var stopped = new List<SoundDef>();
+
+        var far = AddHazard(tw.World, PoolId);
+        far.Pos = tw.Hero.Pos + new Vector2(300f, 0f);
+        far.Radius = 20f;
+        loops.Update(tw.World, started, stopped);
+        Assert.Equal(["snd_loop"], started.Select(s => s.Id));
+        Assert.Equal(0f, loops.Gain("snd_loop"));
+
+        var near = AddHazard(tw.World, PoolId);
+        near.Pos = tw.Hero.Pos + new Vector2(70f, 0f);   // 가장자리까지 50 = 반 → 부드럽게 0.5
+        near.Radius = 20f;
+        loops.Update(tw.World, started, stopped);
+        Assert.Equal(0.5f, loops.Gain("snd_loop"), 3);
+
+        near.Pos = tw.Hero.Pos + new Vector2(10f, 0f);   // 불기둥 안
+        loops.Update(tw.World, started, stopped);
+        Assert.Equal(1f, loops.Gain("snd_loop"), 3);
+        Assert.Equal(1f, new HazardLoops(new SoundRouter(D)).Gain("snd_loop"));   // 들리는 거리가 없으면 늘 1
+    }
+
     [Fact]
     public void Pipeline_MutedAndSoundSameCounts_SinkOnlyWhenNotMuted()
     {

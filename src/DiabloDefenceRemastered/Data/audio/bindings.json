@@ -111,6 +111,10 @@
       // 포탈이 조여 터지며 닫힘(2026-12-02 — 그림 쪽 시간표): 도착 푸른 포탈, 적 붉은 포탈(자리 있음)
       "portal_close": "snd_portal_blue_close", "portal_red_close": "snd_portal_red_close", "portal_red_open": "snd_portal_red"
     },
+    // 장판 반복(2026-12-02): 파이어 월 불기둥이 있는 동안 불 타는 소리 — 가까울수록 크게(소리 hear_radius)
+    "hazard_loops": {
+      "fx_fire_wall": "snd_d2_fireloop"
+    },
     "rewards": {
       "reward_tome":  { "collect": "snd_invbook", "open": "snd_readbook" },
       "reward_elixir": { "collect": "snd_invpot" },

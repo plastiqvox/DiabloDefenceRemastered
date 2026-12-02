@@ -23,6 +23,8 @@ public sealed class SoundBank : ISoundSink, IDisposable
     private readonly Dictionary<string, SoundEffect?> _effects = new(StringComparer.Ordinal);
     private readonly Voice[] _voices;
     private readonly SortedDictionary<string, Loop> _loops = new(StringComparer.Ordinal);
+    /// <summary>반복 소리 크기 배율(거리로 듣는 장판 반복 — <see cref="SetLoopGain"/>, 없으면 1).</summary>
+    private readonly Dictionary<string, float> _loopGain = new(StringComparer.Ordinal);
     private float _master = 1f, _sfx = 1f;
     private bool _paused;
     private long _deviceBusy;
@@ -70,13 +72,14 @@ public sealed class SoundBank : ISoundSink, IDisposable
 
     public void StartLoop(SoundDef sound)
     {
-        if (_loops.ContainsKey(sound.Id) || sound.Files.Count == 0 || Effect(sound.Files[0]) is not { } effect) return;
+        if (_loops.ContainsKey(sound.Id) || sound.Files.Count == 0 || Effect(sound.Files[0]) is not { } effect) return;   // 못 읽으면 Effect 가 경고
+        _log.Info($"AUDIO loop start={sound.Id}");   // 2026-12-02 — 장판 반복이 켜졌는지 로그로 확인(파이어 월 불 타는 소리)
         var volume = CategoryVolume(sound.Category) * sound.Volume;
         try
         {
             var instance = effect.CreateInstance();
             instance.IsLooped = true;
-            instance.Volume = Math.Clamp(volume * _master * _sfx, 0f, 1f);
+            instance.Volume = Math.Clamp(volume * LoopGain(sound.Id) * _master * _sfx, 0f, 1f);
             instance.Play();
             if (_paused) instance.Pause();
             _loops[sound.Id] = new Loop(instance, volume);
@@ -87,8 +90,18 @@ public sealed class SoundBank : ISoundSink, IDisposable
         }
     }
 
+    public void SetLoopGain(SoundDef sound, float gain)
+    {
+        gain = Math.Clamp(gain, 0f, 1f);
+        _loopGain[sound.Id] = gain;
+        if (_loops.TryGetValue(sound.Id, out var loop)) loop.Instance.Volume = Math.Clamp(loop.Volume * gain * _master * _sfx, 0f, 1f);
+    }
+
+    private float LoopGain(string id) => _loopGain.TryGetValue(id, out var g) ? g : 1f;
+
     public void StopLoop(SoundDef sound)
     {
+        _loopGain.Remove(sound.Id);
         if (!_loops.Remove(sound.Id, out var loop)) return;
         loop.Instance.Stop();
         loop.Instance.Dispose();
@@ -110,7 +123,7 @@ public sealed class SoundBank : ISoundSink, IDisposable
         _sfx = sfx;
         foreach (var v in _voices)
             if (v.Instance is { IsDisposed: false } i) i.Volume = Math.Clamp(v.Volume * _master * _sfx, 0f, 1f);
-        foreach (var l in _loops.Values) l.Instance.Volume = Math.Clamp(l.Volume * _master * _sfx, 0f, 1f);
+        foreach (var (id, l) in _loops) l.Instance.Volume = Math.Clamp(l.Volume * LoopGain(id) * _master * _sfx, 0f, 1f);
     }
 
     /// <summary>앱 틱마다: 다 난 인스턴스를 놓아 칸을 비운다.</summary>

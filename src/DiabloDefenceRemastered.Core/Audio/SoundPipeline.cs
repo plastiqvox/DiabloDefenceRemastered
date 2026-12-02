@@ -6,6 +6,8 @@ public interface ISoundSink
     void Play(in SoundPlay play);
     void StartLoop(SoundDef sound);
     void StopLoop(SoundDef sound);
+    /// <summary>켜 둔 반복 소리의 크기 배율(0..1 — 2026-12-02 거리로 듣는 장판 반복). 기본은 아무것도 안 함.</summary>
+    void SetLoopGain(SoundDef sound, float gain) { }
 }
 
 /// <summary>
@@ -67,6 +69,8 @@ public sealed class SoundPipeline
         if (Muted) return;
         foreach (var s in _stopped) _sink!.StopLoop(s);
         foreach (var s in _started) _sink!.StartLoop(s);
+        foreach (var s in _loops.Active)
+            if (s.HearRadius is not null) _sink!.SetLoopGain(s, _loops.Gain(s.Id));
     }
 
     /// <summary>씬 UI 소리(<see cref="SoundRouter.TryUi"/>). 연결이 없으면 아무것도 안 함(거짓).</summary>

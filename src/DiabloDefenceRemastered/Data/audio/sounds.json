@@ -13,6 +13,9 @@
     { "id": "snd_lightning", "files": ["d1/sound/sfx/misc/lning1.wav"],   "category": "weapon_fire" },
     { "id": "snd_nova",      "files": ["d1/sound/sfx/misc/nova.wav"],     "category": "weapon_fire" },
     { "id": "snd_fire_wall", "files": ["d1/sound/sfx/misc/wallloop.wav"], "category": "weapon_fire", "volume": 0.6 },
+    // 파이어 월 불 타는 반복음(2026-12-02 사용자 "주변에 가면 불 타는 소리" — 디아2 디아블로 파이어 월 fireloop, "WAV 자체가 조금 큼" → 0.45 로 줄였다가 "작게 들림" → 0.9).
+    // 주인공이 불기둥 가장자리에 붙으면 다 들리고 260px 떨어지면 0(hear_radius)
+    { "id": "snd_d2_fireloop", "files": ["d2/sound/fireloop.wav"], "category": "ambient", "loop": true, "volume": 0.9, "hear_radius": 260 },
     { "id": "snd_guardian",  "files": ["d1/sound/sfx/misc/grdlanch.wav"], "category": "weapon_fire" },
     // 디아1 주문 1묶음(2026-11-17): 플레임 웨이브, 스톤 커스, 블러드 스타. 라이트닝 월은 snd_lightning, 인페르노는 전용 소리가 없어 snd_fbolt
     { "id": "snd_flame_wave",  "files": ["d1/sound/sfx/misc/flamwave.wav"], "category": "weapon_fire" },

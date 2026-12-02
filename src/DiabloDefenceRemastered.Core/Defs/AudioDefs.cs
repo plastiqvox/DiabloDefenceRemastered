@@ -32,6 +32,11 @@ public sealed record SoundDef : IDef
     /// 최고조가 착지 뒤에 와 충돌음을 덮었다 — 앞을 잘라 끝이 착지와 맞게 한다. 길이 계산(<c>SoundMixer</c>)도 그만큼 줄인다.
     /// </summary>
     public float Start { get; init; }
+    /// <summary>
+    /// 장판 반복 소리의 들리는 거리(월드 px, 2026-12-02 사용자 "파이어월 주변에 가면 불 타는 소리"): 있으면 주인공과 가장 가까운 장판 가장자리 사이 거리가
+    /// 0 이면 다 들리고 이 거리에서 0(부드럽게). 없으면 장판이 있는 동안 늘 같은 크기(<c>HazardLoops</c>).
+    /// </summary>
+    public float? HearRadius { get; init; }
 }
 
 /// <summary>음악 <c>music[]</c>.</summary>

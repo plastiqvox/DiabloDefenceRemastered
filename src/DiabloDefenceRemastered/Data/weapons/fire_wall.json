@@ -1,8 +1,10 @@
 // 파이어 월 — 키로 쓰는 주문(2026-11-15). 잡은 대상 자리에 주인공 → 대상과 수직인 불길 한 줄(패턴 ground_pool + base.line).
+// 2026-12-02 사용자 "시전할 때 뜬금없는 장소": 반경 480 이라 화면 밖 먼 적 자리나(적이 없으면) 바라보는 방향 480 끝에 깔렸다(불 타는 소리도 안 들림) →
+// 가장 가까운 적은 300 안에서만, 없으면 주인공 앞 80px(fallback_distance). 잡은 대상(F)은 거리와 무관하게 그 자리.
 {
   "weapons": [
     { "id": "fire_wall", "circle": 2, "element": "fire", "burn": "all", "meta_locked": true, "name": "파이어 월", "icon": { "sprite": "icon_fire_wall" }, "cast_clip": "cast_fire", "mana_cost": 25, "cast_time": 0.5,
-      "pattern": "ground_pool", "targeting": { "type": "locked", "radius": 480 }, "effect": "fx_fire_wall",
+      "pattern": "ground_pool", "targeting": { "type": "locked", "radius": 300, "fallback_distance": 80 }, "effect": "fx_fire_wall",
       "max_level": 8,
       "base": { "line": 1, "hit_interval": 0.4 },   // 2026-11-18 둔화 뺌 — 둔화는 냉기 원소만(불은 탐)
       "levels": {

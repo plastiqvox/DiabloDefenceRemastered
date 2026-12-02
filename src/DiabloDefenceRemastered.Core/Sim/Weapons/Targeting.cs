@@ -235,6 +235,7 @@ internal sealed class NoTargeting : ITargeting
 /// 잡은 대상(2026-11-15 — 키로 쓰는 주문, 키보드·게임패드로 조준 "타게팅으로 하는건?"): <c>Hero.TargetId</c> 가 조준할 수 있는 적이면 그 자리,
 /// 아니면 <c>nearest</c> 와 같음(대상 잡기는 <c>TargetLockSystem</c> 이 매 틱 고친다).
 /// 반경 안에 적이 없으면 <paramref name="fallbackDistance"/> 가 있을 때 바라보는 방향 그 거리(주인공 둘레), 없으면 반경 끝.
+/// 2026-12-02: 소프트 대상(잠그지 않은 <c>Hero.TargetId</c>)은 반경 안일 때만 쓴다 — 잠근 대상(<c>Hero.TargetLocked</c>)은 거리와 무관.
 /// </summary>
 internal sealed class LockedTargeting(float radius, float? fallbackDistance = null) : ITargeting
 {
@@ -245,7 +246,9 @@ internal sealed class LockedTargeting(float radius, float? fallbackDistance = nu
 
     public AimResult Aim(World world, Vector2 origin, int shotIndex, out Vector2 point, out EntityId target)
     {
-        if (world.Enemies.Get(world.Hero.TargetId) is { IsTargetable: true } e)
+        // 소프트 대상(자동)은 이 주문 반경 안일 때만 — 반경을 줄인 주문(파이어 월 300)이 화면 밖 먼 적 자리에 깔리던 것(2026-12-02). F 로 잠근 대상은 거리 무관
+        if (world.Enemies.Get(world.Hero.TargetId) is { IsTargetable: true } e
+            && (world.Hero.TargetLocked || Vector2.DistanceSquared(e.Pos, origin) <= radius * radius))
         {
             point = e.Pos;
             target = e.Id;

@@ -62,6 +62,30 @@ public class ActiveSpellTests
         Assert.Equal(480f, Vector2.Distance(hero, farPoint), 2);
     }
 
+    /// <summary>
+    /// 소프트 대상과 반경(2026-12-02 사용자 "파이어월이 뜬금없는 장소에"): 자동으로 잡힌 대상이 주문 반경 밖이면 쓰지 않고 주인공 앞(fallback_distance),
+    /// F 로 잠근 대상은 반경 밖이어도 그 자리.
+    /// </summary>
+    [Fact]
+    public void Locked_SoftTargetOutsideRadius_Ignored_LockedTargetKept()
+    {
+        var t = World();
+        var w = t.World;
+        var hero = w.Hero.Pos;
+        var far = t.AddEnemy(hero + new Vector2(400f, 0f));
+        w.Hero.TargetId = far.Id;
+        w.Hero.TargetLocked = false;
+        var aim = Targetings.Create("locked", 300f, 80f);
+
+        Assert.Equal(AimResult.Fallback, aim.Aim(w, hero, 0, out var soft, out _));
+        Assert.Equal(80f, Vector2.Distance(hero, soft), 2);
+
+        w.Hero.TargetLocked = true;
+        Assert.Equal(AimResult.Target, aim.Aim(w, hero, 0, out var locked, out var id));
+        Assert.Equal(far.Pos, locked);
+        Assert.Equal(far.Id, id);
+    }
+
     [Fact]
     public void Active_NoAutoFire_CastsOnKey_CostsMana_ThenCooldown()
     {
