@@ -25,3 +25,8 @@ logs/
 
 # 패키지를 프로젝트 안에 받은 실행(NUGET_PACKAGES)이 남기는 캐시
 .nuget/
+
+# 도구(Python)·시험 실행이 남기는 캐시·결과
+__pycache__/
+*.pyc
+TestResults/
