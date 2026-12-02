@@ -370,7 +370,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         {
             // 방의 작은 생명감(2026-12-03): 빛 곱하기 앞이라 횃불·주문 빛이 닿는 곳에서만 보임
             if (_ambient.Setup(ambientMap, ambientGrid, _room?.Torches)) _app.Log.Info($"AMBIENT {_ambient.Summary} torches={_room?.Torches.Count ?? 0}");
-            _ambient.Draw(batch, prim.Light, prim.Ring, f.View, (f.StageTick + _alphaInterp) * World.Dt, _room is not null, ambientGrid);
+            _ambient.Draw(batch, prim.Light, prim.Ring, f.View, (f.StageTick + _alphaInterp) * World.Dt, _room is not null, ambientGrid, f.HeroDraw);
         }
         // 도착 포탈(2026-11-15) — 유닛(4층)보다 먼저: 주인공이 포탈 앞으로 걸어 나오게("포탈 뒤에 주인공이 있는 느낌"), 닫힐 때 줄어듦
         if (ArrivalPortal(f) is { } arrival)

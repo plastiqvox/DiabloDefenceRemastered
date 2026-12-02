@@ -8,10 +8,12 @@ namespace DiabloDefenceRemastered.Rendering;
 
 /// <summary>
 /// 방의 작은 생명감(2026-12-03 사용자 "매달린 사슬·거미줄 흔들림, 천장 물방울과 바닥 잔물결, 가끔 지나가는 쥐 — 적용해보자"). 표시 전용(판과 무관한 자체 난수, 시간은 스테이지 초).
+/// 거미줄은 코드로 그린 부채꼴이 어색해(사용자 "거미줄은 이상함") 뺐다 — 넣는다면 원화로.
 /// <list type="bullet">
 /// <item>물방울: 방마다 새는 자리 <see cref="Leaks"/> 곳(벽 가까운 바닥)을 정해, 자리마다 다른 간격으로 천장(<see cref="CeilingHeight"/>)에서 물방울이 떨어져 바닥에 잔물결 고리 둘이 퍼진다.</item>
-/// <item>쥐: <see cref="RatEvery"/> 초쯤마다 화면 안 벽 밑(벽에 붙은 걸을 수 있는 칸)에서 벽을 따라 쪼르르 달리다 잠깐 멈췄다 다시 달려 사라진다. 그림은 둥근 점 몇 개(몸·머리·꼬리).</item>
-/// <item>사슬·거미줄: 3D 방 뒤 벽(벽 횃불이 붙은 벽)에서 이웃 횃불 사이에 사슬이 매달려 진자처럼 흔들리고, 두 뒤 벽이 만나는 모서리 꼭대기에 거미줄이 걸려 살랑인다.</item>
+/// <item>쥐: <see cref="RatEvery"/> 초쯤마다 쪼르르 달리다 잠깐 멈췄다 다시 달려 사라진다. 절반은 주인공 둘레 빛 닿는 바닥을 가로질러(<see cref="RatNear"/>), 나머지는 화면 안 벽·기둥 밑을 따라.
+/// 벽 밑만 고르면 보이는 벽이 뒤 벽뿐이라 늘 화면 위 어두운 데서만 나와 거의 안 보였다. 그림은 둥근 점 몇 개(몸·머리·꼬리).</item>
+/// <item>사슬: 3D 방 뒤 벽(벽 횃불이 붙은 벽)에서 이웃 횃불 사이에 사슬이 매달려 진자처럼 흔들린다.</item>
 /// </list>
 /// 모두 빛 곱하기 앞(유닛·벽과 같은 층)에 그려 횃불·주문 빛이 닿는 곳에서만 보인다 — 어둠 속 쥐는 거의 안 보인다. 3D 방이면 방 깊이로 앞의 벽·기둥이 가린다.
 /// </summary>
@@ -20,42 +22,44 @@ public sealed class AmbientLife : IDisposable
     public const int Leaks = 10;
     /// <summary>천장 높이(월드 px)·중력(px/s²)·물방울 간격(초 — 최소·폭)·잔물결 시간(초)·최대 반경(px).</summary>
     public const float CeilingHeight = 175f, Gravity = 900f, DripMin = 1.6f, DripSpread = 3.2f, RippleTime = 1.0f, RippleRadius = 18f;
-    /// <summary>쥐가 나오는 간격(초 — 최소·폭)·달리는 빠르기(px/s)·달리는 거리(px).</summary>
-    public const float RatEvery = 15f, RatEverySpread = 20f, RatSpeed = 150f, RatRun = 220f, RatPause = 0.45f;
-    /// <summary>사슬 길이(px — 최소·폭)·고리 간격(px)·흔들림 각(라디안)·거미줄 크기(px).</summary>
-    public const float ChainMin = 30f, ChainSpread = 26f, LinkStep = 4.2f, ChainSwing = 0.07f, WebSize = 46f;
+    /// <summary>쥐가 나오는 간격(초 — 최소·폭, 2026-12-03 사용자 "더 잦게" 15~35 → 6~14)·달리는 빠르기(px/s)·달리는 거리(px).</summary>
+    public const float RatEvery = 6f, RatEverySpread = 8f, RatSpeed = 150f, RatRun = 220f, RatPause = 0.45f;
+    /// <summary>주인공 둘레에서 쥐가 지나가는 거리(월드 px — 최소·폭, 바닥 타원).</summary>
+    public const float RatNear = 110f, RatNearSpread = 90f;
+    /// <summary>사슬 길이(px — 최소·폭)·고리 간격(px)·흔들림 각(라디안).</summary>
+    public const float ChainMin = 30f, ChainSpread = 26f, LinkStep = 4.2f, ChainSwing = 0.07f;
     private const float Z1 = 39.1918f;   // 높이 1(하위 칸) = 화면 px
 
-    private static readonly Rgb Water = new(196, 210, 226), RatFur = new(62, 52, 46), RatTail = new(110, 86, 80), Iron = new(235, 228, 220), Silk = new(205, 205, 200);
+    private static readonly Rgb Water = new(196, 210, 226), RatFur = new(62, 52, 46), RatSheen = new(96, 84, 76), RatTail = new(110, 86, 80), Iron = new(235, 228, 220);
 
-    private readonly Texture2D _link, _web;
+    private readonly Texture2D _link, _oval;
+    /// <summary>쥐 크기 배율 — 처음(1)은 게임 크기에서 흐린 얼룩이라 쥐로 안 읽혔다.</summary>
+    public const float RatScale = 1.4f;
     private readonly Random _rng = new(0xA11F3);
     private readonly List<(Vector2 Ground, float Period, float Phase)> _leaks = [];
     private readonly List<(Vector2 Hook, float Length, float Period, float Phase, float FootY)> _chains = [];
-    private readonly List<(Vector2 Corner, float Phase, float FootY)> _webs = [];
     private object? _forMap;
-    private float _nextRat = 6f;
+    private float _nextRat = 4f;
     private (Vector2 From, Vector2 Dir, float Born, float Length)? _rat;
 
     public AmbientLife(GraphicsDevice device)
     {
         _link = LinkTexture(device);
-        _web = WebTexture(device);
+        _oval = OvalTexture(device);
     }
 
     private float U() => (float)_rng.NextDouble();
 
-    /// <summary>지금 방의 새는 자리·사슬·거미줄 수(로그).</summary>
-    public string Summary => $"leaks={_leaks.Count} chains={_chains.Count} webs={_webs.Count}";
+    /// <summary>지금 방의 새는 자리·사슬 수(로그).</summary>
+    public string Summary => $"leaks={_leaks.Count} chains={_chains.Count}";
 
-    /// <summary>방이 바뀌면 새는 자리·사슬·거미줄을 다시 정하고 참. <paramref name="torches"/> = 3D 방 벽 횃불(없으면 사슬·거미줄 없음).</summary>
+    /// <summary>방이 바뀌면 새는 자리·사슬을 다시 정하고 참. <paramref name="torches"/> = 3D 방 벽 횃불(없으면 사슬 없음).</summary>
     public bool Setup(object map, ArenaGrid grid, IReadOnlyList<XnaVector3>? torches)
     {
         if (ReferenceEquals(map, _forMap)) return false;
         _forMap = map;
         _leaks.Clear();
         _chains.Clear();
-        _webs.Clear();
         _rat = null;
         var iso = grid.Iso;
         // 벽 가까운 바닥(벽에서 1~4칸)만 — 물은 벽을 타고 새고, 횃불 빛이 닿아 보인다(맵 아무 데나 두면 대부분 어둠 속·화면 밖이었다)
@@ -96,11 +100,6 @@ public sealed class AmbientLife : IDisposable
                     _chains.Add((Screen(cx, cy, z), ChainMin + ChainSpread * U(), 2.6f + 1.6f * U(), U() * 10f, FootY(cx, cy, z)));
                 }
             }
-        // 두 뒤 벽이 만나는 모서리: 횃불이 붙은 벽 두 줄(가장 작은 X 줄·가장 작은 Y 줄)의 교점, 벽 꼭대기 조금 아래
-        var minX = torches.Min(t => t.X);
-        var minY = torches.Min(t => t.Y);
-        if (torches.Count(t => MathF.Abs(t.X - minX) < 0.05f) >= 2 && torches.Count(t => MathF.Abs(t.Y - minY) < 0.05f) >= 2)
-            _webs.Add((Screen(minX, minY, 3.6f), U() * 10f, FootY(minX, minY, 3.6f)));
         return true;
     }
 
@@ -108,7 +107,7 @@ public sealed class AmbientLife : IDisposable
     /// 그린다(빛 곱하기 앞 — 유닛·벽과 같은 층, 이미 시작한 batch). <paramref name="depth"/> = 3D 방이면 깊이 값(발 y / 4096 — 방 메시가 가림).
     /// <paramref name="view"/> = 보이는 월드 사각형, <paramref name="time"/> = 스테이지 초, <paramref name="grid"/> = 쥐 길 찾기.
     /// </summary>
-    public void Draw(SpriteBatch batch, Texture2D dot, Texture2D ring, RectF view, float time, bool depth, ArenaGrid grid)
+    public void Draw(SpriteBatch batch, Texture2D dot, Texture2D ring, RectF view, float time, bool depth, ArenaGrid grid, Vector2 hero)
     {
         float Layer(float footY) => depth ? Math.Clamp(footY / 4096f, 1e-5f, 1f) : 0f;
         var dotSrc = new Rectangle(0, 0, dot.Width, dot.Height);
@@ -116,6 +115,10 @@ public sealed class AmbientLife : IDisposable
         bool Seen(Vector2 p, float margin) => p.X > view.X0 - margin && p.X < view.X1 + margin && p.Y > view.Y0 - margin && p.Y < view.Y1 + margin + CeilingHeight;
         void Blob(Vector2 at, float w, float h, float rot, Rgb c, float a, float footY) =>
             batch.Draw(dot, at.ToXna(), dotSrc, c.ToXna(a), rot, dotOrigin, new XnaVector2(w / dot.Width, h / dot.Height), SpriteEffects.None, Layer(footY));
+        // 또렷한 타원(쥐 — 둥근 빛 점은 가장자리가 흐려 작은 크기에서 얼룩이 됐다)
+        void Oval(Vector2 at, float w, float h, float rot, Rgb c, float a, float footY) =>
+            batch.Draw(_oval, at.ToXna(), null, c.ToXna(a), rot, new XnaVector2(_oval.Width * 0.5f, _oval.Height * 0.5f),
+                new XnaVector2(w / _oval.Width, h / _oval.Height), SpriteEffects.None, Layer(footY));
 
         // ── 물방울·잔물결 ──
         var fall = MathF.Sqrt(2f * CeilingHeight / Gravity);
@@ -171,17 +174,8 @@ public sealed class AmbientLife : IDisposable
             }
         }
 
-        // ── 거미줄(모서리) ──
-        foreach (var (corner, phase, footY) in _webs)
-        {
-            if (!Seen(corner, 80f)) continue;
-            var sway = 1f + 0.04f * MathF.Sin((time + phase) * 1.3f) + 0.02f * MathF.Sin((time + phase) * 3.1f);
-            batch.Draw(_web, corner.ToXna(), null, Silk.ToXna(0.55f), 0f, new XnaVector2(_web.Width * 0.5f, 0f),
-                new XnaVector2(WebSize * 1.6f / _web.Width, WebSize * sway / _web.Height), SpriteEffects.None, Layer(footY));
-        }
-
         // ── 쥐 ──
-        if (_rat is null && time >= _nextRat && TryRatPath(grid, view, out var from, out var dirR, out var run))
+        if (_rat is null && time >= _nextRat && ((U() < 0.5f && TryOpenRatPath(grid, hero, out var from, out var dirR, out var run)) || TryRatPath(grid, view, out from, out dirR, out run)))
             _rat = (from, dirR, time, run);
         if (_rat is { } rat)
         {
@@ -200,20 +194,60 @@ public sealed class AmbientLife : IDisposable
                 var stopped = age >= travel * 0.5f && age < travel * 0.5f + RatPause;
                 var fade = Math.Clamp(MathF.Min(age, travel + RatPause - age) / 0.25f, 0f, 1f);
                 var rot = MathF.Atan2(rat.Dir.Y, rat.Dir.X);
+                const float k = RatScale;
                 var bob = stopped ? 0.3f * MathF.Sin(age * 30f) : 0.8f * MathF.Abs(MathF.Sin(age * 38f));
-                var body = pos - new Vector2(0f, 2.5f + bob);
+                var body = pos - new Vector2(0f, (2.5f + bob) * k);
                 var tailDir = -rat.Dir;
-                for (var s = 1; s <= 4; s++)   // 꼬리: 몸 뒤로 휘며 흔들림
+                var side = new Vector2(-rat.Dir.Y, rat.Dir.X);
+                Blob(pos + new Vector2(0f, 0.5f), 11f * k, 3.5f * k, rot, new Rgb(0, 0, 0), 0.4f * fade, pos.Y);   // 그림자
+                for (var s = 1; s <= 6; s++)   // 꼬리: 가늘고 길게, 몸 뒤로 휘며 흔들림
                 {
-                    var wig = MathF.Sin(age * 14f + s) * 1.2f * s / 4f;
-                    var tp = body + tailDir * (4f + s * 2.4f) + new Vector2(-tailDir.Y, tailDir.X) * wig;
-                    Blob(tp, 1.4f, 1.4f, 0f, RatTail, 0.9f * fade, pos.Y);
+                    var wig = MathF.Sin(age * 14f + s * 0.8f) * 1.6f * s / 6f * k;
+                    var tp = body + tailDir * (4.5f + s * 2.1f) * k + side * wig + new Vector2(0f, s * 0.35f * k);
+                    Oval(tp, 1.3f * k, 1.3f * k, 0f, RatTail, 0.95f * fade, pos.Y);
                 }
-                Blob(body + new Vector2(0f, 2.6f), 9f, 3f, rot, new Rgb(0, 0, 0), 0.35f * fade, pos.Y);   // 그림자
-                Blob(body, 10f, 5.5f, rot, RatFur, fade, pos.Y);
-                Blob(body + rat.Dir * 5f - new Vector2(0f, stopped ? 1.2f : 0.5f), 5f, 3.6f, rot, RatFur, fade, pos.Y);   // 머리(멈추면 들어 올림)
+                Oval(body, 10f * k, 5.5f * k, rot, RatFur, fade, pos.Y);                                          // 몸
+                Oval(body - new Vector2(0f, 1.2f * k), 6f * k, 2.2f * k, rot, RatSheen, 0.8f * fade, pos.Y);   // 등 윤기
+                var head = body + rat.Dir * 5.2f * k - new Vector2(0f, (stopped ? 1.4f : 0.6f) * k);
+                Oval(head, 5f * k, 3.6f * k, rot, RatFur, fade, pos.Y);                                         // 머리(멈추면 들어 올림)
+                Oval(head + rat.Dir * 2.4f * k + new Vector2(0f, 0.4f * k), 2f * k, 1.6f * k, rot, RatTail, fade, pos.Y);   // 코
+                Oval(head - rat.Dir * 0.8f * k + side * 1.5f * k - new Vector2(0f, 1.6f * k), 1.8f * k, 1.8f * k, 0f, RatTail, fade, pos.Y);   // 귀
+                Oval(head - rat.Dir * 0.8f * k - side * 1.5f * k - new Vector2(0f, 1.6f * k), 1.8f * k, 1.8f * k, 0f, RatTail, fade, pos.Y);
             }
         }
+    }
+
+    /// <summary>
+    /// 주인공 둘레 빛 닿는 바닥을 가로지르는 길: 주인공에서 <see cref="RatNear"/>~ 떨어진 바닥 타원 위 한 점에서, 주인공을 스쳐 지나가는 쪽(둘레 접선)으로 달린다.
+    /// 길 위 16px 마다 걸을 수 있는 칸이어야(벽·기둥을 뚫지 않게).
+    /// </summary>
+    private bool TryOpenRatPath(ArenaGrid grid, Vector2 hero, out Vector2 from, out Vector2 dir, out float run)
+    {
+        from = dir = default;
+        run = 0f;
+        var iso = grid.Iso;
+        for (var tries = 0; tries < 12; tries++)
+        {
+            var a = U() * MathF.Tau;
+            var r = RatNear + RatNearSpread * U();
+            var start = hero + new Vector2(MathF.Cos(a), MathF.Sin(a) * 0.5f) * r;
+            var tangent = new Vector2(-MathF.Sin(a), MathF.Cos(a) * 0.5f);
+            if (U() < 0.5f) tangent = -tangent;
+            tangent = Vector2.Normalize(tangent);
+            var len = RatRun * (0.7f + 0.3f * U());
+            var ok = true;
+            for (var s = 0f; s <= len && ok; s += 16f)
+            {
+                var c = iso.CellOf(start + tangent * s);
+                ok = grid.IsWalkable(c.X, c.Y);
+            }
+            if (!ok) continue;
+            from = start;
+            dir = tangent;
+            run = len;
+            return true;
+        }
+        return false;
     }
 
     /// <summary>화면 안 벽 밑 칸(걸을 수 있고 이웃 칸이 막힌)에서 벽을 따라 갈 수 있는 만큼(최대 <see cref="RatRun"/>) 고른다.</summary>
@@ -250,6 +284,23 @@ public sealed class AmbientLife : IDisposable
         return false;
     }
 
+    /// <summary>또렷한 흰 타원(16×16, 가장자리 1px 부드럽게, 미리 곱한 알파).</summary>
+    private static Texture2D OvalTexture(GraphicsDevice device)
+    {
+        const int n = 16;
+        var px = new Color[n * n];
+        for (var y = 0; y < n; y++)
+            for (var x = 0; x < n; x++)
+            {
+                var d = new Vector2(x + 0.5f - n * 0.5f, y + 0.5f - n * 0.5f).Length();
+                var a = Math.Clamp(n * 0.5f - d, 0f, 1f);
+                px[y * n + x] = new Color(a, a, a, a);
+            }
+        var tex = new Texture2D(device, n, n, false, SurfaceFormat.Color);
+        tex.SetData(px);
+        return tex;
+    }
+
     /// <summary>사슬 고리 하나(세로 타원 고리 8×12, 밝은 윗면·어두운 아랫면).</summary>
     private static Texture2D LinkTexture(GraphicsDevice device)
     {
@@ -272,53 +323,9 @@ public sealed class AmbientLife : IDisposable
         return tex;
     }
 
-    /// <summary>모서리 거미줄(위 가운데가 모서리 — 아래로 부채꼴 살 7개 + 처진 가로줄, 끊긴 데 있음, 미리 곱한 알파).</summary>
-    private static Texture2D WebTexture(GraphicsDevice device)
-    {
-        const int n = 96;
-        var a = new float[n * n];
-        var rng = new Random(0x5EB);
-        void Plot(float x, float y, float v)
-        {
-            var (ix, iy) = ((int)x, (int)y);
-            if ((uint)ix < n && (uint)iy < n) a[iy * n + ix] = MathF.Max(a[iy * n + ix], v);
-        }
-        var origin = new Vector2(n * 0.5f, 1f);
-        const int spokes = 7;
-        var ends = new Vector2[spokes];
-        for (var s = 0; s < spokes; s++)
-        {
-            var ang = MathF.PI * (0.12f + 0.76f * s / (spokes - 1)) + (float)(rng.NextDouble() - 0.5) * 0.08f;
-            var len = n * (0.75f + 0.25f * (float)rng.NextDouble());
-            ends[s] = origin + new Vector2(MathF.Cos(ang), MathF.Sin(ang)) * len;
-            for (var t = 0f; t < 1f; t += 0.004f) Plot(origin.X + (ends[s].X - origin.X) * t, origin.Y + (ends[s].Y - origin.Y) * t, 0.9f);
-        }
-        for (var ringI = 1; ringI <= 6; ringI++)
-        {
-            var f = ringI / 6.5f;
-            for (var s = 0; s + 1 < spokes; s++)
-            {
-                if (rng.NextDouble() < 0.12) continue;   // 끊긴 가닥
-                var p0 = origin + (ends[s] - origin) * f;
-                var p1 = origin + (ends[s + 1] - origin) * f;
-                var sag = (p1 - p0).Length() * 0.12f;
-                for (var t = 0f; t < 1f; t += 0.01f)
-                {
-                    var p = Vector2.Lerp(p0, p1, t) + new Vector2(0f, sag * 4f * t * (1f - t));
-                    Plot(p.X, p.Y, 0.65f);
-                }
-            }
-        }
-        var px = new Color[n * n];
-        for (var i = 0; i < px.Length; i++) px[i] = new Color(a[i], a[i], a[i], a[i]);
-        var tex = new Texture2D(device, n, n, false, SurfaceFormat.Color);
-        tex.SetData(px);
-        return tex;
-    }
-
     public void Dispose()
     {
         _link.Dispose();
-        _web.Dispose();
+        _oval.Dispose();
     }
 }
