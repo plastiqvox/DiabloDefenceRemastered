@@ -17,6 +17,9 @@ public sealed record ClipPhases
     public Int2? Recover { get; init; }
     public Int2? Loop { get; init; }
 
+    /// <summary>아무 단계도 없나 — 원화 메타가 단계 없는 동작에 빈 <c>"phases": {}</c> 를 쓴다(없음과 같게 본다).</summary>
+    public bool IsEmpty => Windup is null && Charge is null && Release is null && Recover is null && Loop is null;
+
     /// <summary>시전 단계가 다 있나(들어 올림·모으기·발사·마무리).</summary>
     public bool IsCast => Windup is not null && Charge is not null && Release is not null && Recover is not null;
 

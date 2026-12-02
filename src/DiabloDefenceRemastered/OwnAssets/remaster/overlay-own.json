@@ -311,6 +311,18 @@
                   {
                       "path":  "own/effects/hydra_bolt_p2.png",
                       "scale":  4
+                  },
+                  {
+                      "path":  "own/heroes/staff_unified.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/heroes/staff_unified_p2.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/heroes/staff_unified.json",
+                      "scale":  4
                   }
               ]
 }

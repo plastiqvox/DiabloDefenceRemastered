@@ -108,7 +108,7 @@ public sealed record SpriteMeta
                 if (r.Ox < 0 || r.Oy < 0 || r.Ox + r.W > a.Cell.X || r.Oy + r.H > a.Cell.Y)
                     errors.Add($"{at}: 잘라 낸 자리 ({r.Ox},{r.Oy},{r.W},{r.H}) 가 칸 {a.Cell} 밖이다");
             }
-            if (a.Phases is { } phases)
+            if (a.Phases is { IsEmpty: false } phases)
                 foreach (var e in phases.Validate(a.Frames)) errors.Add($"{name}.phases: {e}");
             if (a.Tips is { } tips)
             {

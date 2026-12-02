@@ -32,8 +32,8 @@ public sealed class DefAssetNamesTests
         Assert.Same(defs.Enemies.Get("skeleton"), OwnerOf("d1/monsters/skelaxe@white.png"));
         Assert.Contains(names, n => n.File == "d1/monsters/skelaxe.json" && n.Owner == defs.Enemies.Get("skeleton"));
         Assert.DoesNotContain(names, n => n.File == "d1/monsters/skelaxe.png" && n.Owner == defs.Enemies.Get("skeleton"));
-        // 직업: 기본 지팡이 외형의 직접 제작 페이지
-        Assert.Same(defs.HeroClasses.Get("sorcerer"), OwnerOf("own/heroes/slt.png"));
+        // 직업: 지팡이 주인공의 직접 제작 페이지(2026-12-03 — 아홉 외형이 한 벌을 같이 써서, 이 판의 직업이 닿지 않는 외형 묶음 몫으로 기본(null) 줄도 있다)
+        Assert.Contains(names, n => n.File == "own/heroes/staff_unified.png" && n.Owner == defs.HeroClasses.Get("sorcerer"));
         // 스테이지: 맵 그림
         var art = defs.Maps.Get("cathedral_arena").Art;
         Assert.Contains(names, n => n.File == $"{art}/arena.json" && n.Owner == defs.Stages.Get("stage_test"));

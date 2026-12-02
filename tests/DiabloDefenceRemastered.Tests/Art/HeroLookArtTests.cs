@@ -37,12 +37,13 @@ public class HeroLookArtTests
                 Assert.Equal(a.FrameTime, b.FrameTime);
                 Assert.Equal(a.EventFrame, b.EventFrame);
             }
-            // 판금 지팡이까지 여덟 벌을 교체했다. 판금 방패(hu)는 원래 그림을 유지한다.
-            var remastered = key != "hu";
-            var file = $"{(remastered ? "own/heroes" : "d1/hero")}/s{key}.png";
+            // 지팡이 주인공(2026-12-03): 아홉 벌 모두 같은 보라 지팡이 한 벌(대기·걷기·시전·채널·사망)
+            const string file = "own/heroes/staff_unified.png";
             Assert.Equal(file, set.Clips.Walk!.Sprite.Def.File);
             Assert.Equal(file, set.Clips.CastFire!.Sprite.Def.File);
-            if (remastered) Assert.Equal($"own/heroes/s{key[0]}n.png", set.Clips.Die!.Sprite.Def.File);
+            Assert.Equal(file, set.Clips.Die!.Sprite.Def.File);
+            Assert.Equal(file, set.Clips.Channel!.Sprite.Def.File);
+            Assert.Equal(main.Clips.CastFire!.Phases, set.Clips.CastFire.Phases);
         }
     }
 

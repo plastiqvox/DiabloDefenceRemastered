@@ -1,4 +1,7 @@
-// 직접 제작 리마스터: OwnAssets/heroes/의 160×192 칸, 발 (80,136). 원본의 8방향·프레임 수·시전 시점은 유지한다.
+// 직접 제작 리마스터: OwnAssets/heroes/의 160×192 칸, 발 (80,136).
+// 2026-12-03 지팡이 주인공(docs/hero-staff-sprite-spec.md): 아홉 벌 모두 보라 지팡이 한 벌(staff_unified — 대기 8·걷기 8·시전 16·채널 6·사망 20, 8방향)을 쓴다.
+// 시전은 단계(phases — 들어 올림·모으기 되풀이·발사 10·마무리)로 재생하고 발사 프레임이 실제 발사 틱이다. 원화 메타의 phases 와 같아야 한다(ArtAssetValidator).
+// 묶음 ID·클립 이름·시간·시전 프레임은 예전 그대로라 직업 정의·장비 선택·소리 연결이 바뀌지 않는다. 예전 갑옷별 그림(sln·slt …)은 쓰지 않는다.
 // 주인공 그림 묶음 — 마법사 (설계서 6.3·6.16·6.19, 기획 4.0). 첫 판 WP0a(slt 한 벌), 그 뒤 소유 WP5.
 // v0.9.1 V10(단계 2 wp5): 겉모습 아홉 벌 set_sorcerer_<키> — 키 = 갑옷 무게 l·m·h + 든 것 n·u·t(HeroLook.Key), 직업 정의 looks 가 가리킨다.
 // 리마스터 적용 항목은 칸 160×192·8방향이고 원본 프레임 수를 유지한다. 사망은 갑옷별 맨손 벌(sln·smn·shn)의 die를 공유한다.
@@ -9,60 +12,62 @@
 {
   "sprites": [
     // plrgfx\sorceror\slt\slt{as,aw,fm,lm,qm}.cl2 · sln\slndt.cl2 — 출처: 원본 확인(칸 96×96·128×128·128×96, 8방향, 프레임 8·8·12·12·12·20)
-    { "id": "slt_idle",           "source": "atlas", "file": "own/heroes/slt.png", "action": "idle",           "frame": [160, 192],   "directions": 8, "frames": 8,  "origin": [80, 136] },
-    { "id": "slt_walk",           "source": "atlas", "file": "own/heroes/slt.png", "action": "walk",           "frame": [160, 192],   "directions": 8, "frames": 8,  "origin": [80, 136] },
-    { "id": "slt_cast_fire",      "source": "atlas", "file": "own/heroes/slt.png", "action": "cast",      "frame": [160, 192], "directions": 8, "frames": 12, "origin": [80, 136] },
-    { "id": "slt_cast_lightning", "source": "atlas", "file": "own/heroes/slt.png", "action": "cast", "frame": [160, 192], "directions": 8, "frames": 12, "origin": [80, 136] },
-    { "id": "slt_cast_magic",     "source": "atlas", "file": "own/heroes/slt.png", "action": "cast",     "frame": [160, 192], "directions": 8, "frames": 12, "origin": [80, 136] },
-    { "id": "sln_die",            "source": "atlas", "file": "own/heroes/sln.png", "action": "die",            "frame": [160, 192],  "directions": 8, "frames": 20, "origin": [80, 136] },
+    { "id": "slt_idle",           "source": "atlas", "file": "own/heroes/staff_unified.png", "action": "idle",           "frame": [160, 192],   "directions": 8, "frames": 8,  "origin": [80, 136] },
+    { "id": "slt_walk",           "source": "atlas", "file": "own/heroes/staff_unified.png", "action": "walk",           "frame": [160, 192],   "directions": 8, "frames": 8,  "origin": [80, 136] },
+    { "id": "slt_cast_fire",      "source": "atlas", "file": "own/heroes/staff_unified.png", "action": "cast",      "frame": [160, 192], "directions": 8, "frames": 16, "origin": [80, 136] },
+    { "id": "slt_cast_lightning", "source": "atlas", "file": "own/heroes/staff_unified.png", "action": "cast", "frame": [160, 192], "directions": 8, "frames": 16, "origin": [80, 136] },
+    { "id": "slt_cast_magic",     "source": "atlas", "file": "own/heroes/staff_unified.png", "action": "cast",     "frame": [160, 192], "directions": 8, "frames": 16, "origin": [80, 136] },
+    { "id": "sln_die",            "source": "atlas", "file": "own/heroes/staff_unified.png", "action": "die",            "frame": [160, 192],  "directions": 8, "frames": 20, "origin": [80, 136] },
+    // 채널(인페르노처럼 누르는 동안 — 발사 자세를 유지하며 떨림 6프레임 반복, 2026-12-03 지팡이 주인공). 원작에 없는 동작이라 출처 기록 없음
+    { "id": "staff_channel",      "source": "atlas", "file": "own/heroes/staff_unified.png", "action": "channel",        "frame": [160, 192],  "directions": 8, "frames": 6,  "origin": [80, 136] },
     // 겉모습 여덟 벌(lt 는 위 slt, ln 의 죽기는 위 sln_die — 같은 원본 sln\slndt). plrgfx\sorceror\s<키>\s<키>{as,aw,fm,lm,qm}.cl2 + 맨손 벌 dt — 출처: 원본 확인(칸·방향·프레임이 slt 와 같음)
-    { "id": "sln_idle",            "source": "atlas", "file": "own/heroes/sln.png", "action": "idle",           "frame": [160, 192],   "directions": 8, "frames": 8,  "origin": [80, 136] },
-    { "id": "sln_walk",            "source": "atlas", "file": "own/heroes/sln.png", "action": "walk",           "frame": [160, 192],   "directions": 8, "frames": 8,  "origin": [80, 136] },
-    { "id": "sln_cast_fire",       "source": "atlas", "file": "own/heroes/sln.png", "action": "cast",      "frame": [160, 192], "directions": 8, "frames": 12, "origin": [80, 136] },
-    { "id": "sln_cast_lightning",  "source": "atlas", "file": "own/heroes/sln.png", "action": "cast", "frame": [160, 192], "directions": 8, "frames": 12, "origin": [80, 136] },
-    { "id": "sln_cast_magic",      "source": "atlas", "file": "own/heroes/sln.png", "action": "cast",     "frame": [160, 192], "directions": 8, "frames": 12, "origin": [80, 136] },
-    { "id": "slu_idle",            "source": "atlas", "file": "own/heroes/slu.png", "action": "idle",           "frame": [160, 192],   "directions": 8, "frames": 8,  "origin": [80, 136] },
-    { "id": "slu_walk",            "source": "atlas", "file": "own/heroes/slu.png", "action": "walk",           "frame": [160, 192],   "directions": 8, "frames": 8,  "origin": [80, 136] },
-    { "id": "slu_cast_fire",       "source": "atlas", "file": "own/heroes/slu.png", "action": "cast",      "frame": [160, 192], "directions": 8, "frames": 12, "origin": [80, 136] },
-    { "id": "slu_cast_lightning",  "source": "atlas", "file": "own/heroes/slu.png", "action": "cast", "frame": [160, 192], "directions": 8, "frames": 12, "origin": [80, 136] },
-    { "id": "slu_cast_magic",      "source": "atlas", "file": "own/heroes/slu.png", "action": "cast",     "frame": [160, 192], "directions": 8, "frames": 12, "origin": [80, 136] },
-    { "id": "slu_die",             "source": "atlas", "file": "own/heroes/sln.png", "action": "die",            "frame": [160, 192],  "directions": 8, "frames": 20, "origin": [80, 136] },
-    { "id": "smn_idle",            "source": "atlas", "file": "own/heroes/smn.png", "action": "idle",           "frame": [160, 192],   "directions": 8, "frames": 8,  "origin": [80, 136] },
-    { "id": "smn_walk",            "source": "atlas", "file": "own/heroes/smn.png", "action": "walk",           "frame": [160, 192],   "directions": 8, "frames": 8,  "origin": [80, 136] },
-    { "id": "smn_cast_fire",       "source": "atlas", "file": "own/heroes/smn.png", "action": "cast",      "frame": [160, 192], "directions": 8, "frames": 12, "origin": [80, 136] },
-    { "id": "smn_cast_lightning",  "source": "atlas", "file": "own/heroes/smn.png", "action": "cast", "frame": [160, 192], "directions": 8, "frames": 12, "origin": [80, 136] },
-    { "id": "smn_cast_magic",      "source": "atlas", "file": "own/heroes/smn.png", "action": "cast",     "frame": [160, 192], "directions": 8, "frames": 12, "origin": [80, 136] },
-    { "id": "smn_die",             "source": "atlas", "file": "own/heroes/smn.png", "action": "die",            "frame": [160, 192],  "directions": 8, "frames": 20, "origin": [80, 136] },
-    { "id": "smu_idle",            "source": "atlas", "file": "own/heroes/smu.png", "action": "idle",           "frame": [160, 192],   "directions": 8, "frames": 8,  "origin": [80, 136] },
-    { "id": "smu_walk",            "source": "atlas", "file": "own/heroes/smu.png", "action": "walk",           "frame": [160, 192],   "directions": 8, "frames": 8,  "origin": [80, 136] },
-    { "id": "smu_cast_fire",       "source": "atlas", "file": "own/heroes/smu.png", "action": "cast",      "frame": [160, 192], "directions": 8, "frames": 12, "origin": [80, 136] },
-    { "id": "smu_cast_lightning",  "source": "atlas", "file": "own/heroes/smu.png", "action": "cast", "frame": [160, 192], "directions": 8, "frames": 12, "origin": [80, 136] },
-    { "id": "smu_cast_magic",      "source": "atlas", "file": "own/heroes/smu.png", "action": "cast",     "frame": [160, 192], "directions": 8, "frames": 12, "origin": [80, 136] },
-    { "id": "smu_die",             "source": "atlas", "file": "own/heroes/smn.png", "action": "die",            "frame": [160, 192],  "directions": 8, "frames": 20, "origin": [80, 136] },
-    { "id": "smt_idle",            "source": "atlas", "file": "own/heroes/smt.png", "action": "idle",           "frame": [160, 192],   "directions": 8, "frames": 8,  "origin": [80, 136] },
-    { "id": "smt_walk",            "source": "atlas", "file": "own/heroes/smt.png", "action": "walk",           "frame": [160, 192],   "directions": 8, "frames": 8,  "origin": [80, 136] },
-    { "id": "smt_cast_fire",       "source": "atlas", "file": "own/heroes/smt.png", "action": "cast",      "frame": [160, 192], "directions": 8, "frames": 12, "origin": [80, 136] },
-    { "id": "smt_cast_lightning",  "source": "atlas", "file": "own/heroes/smt.png", "action": "cast", "frame": [160, 192], "directions": 8, "frames": 12, "origin": [80, 136] },
-    { "id": "smt_cast_magic",      "source": "atlas", "file": "own/heroes/smt.png", "action": "cast",     "frame": [160, 192], "directions": 8, "frames": 12, "origin": [80, 136] },
-    { "id": "smt_die",             "source": "atlas", "file": "own/heroes/smn.png", "action": "die",            "frame": [160, 192],  "directions": 8, "frames": 20, "origin": [80, 136] },
-    { "id": "shn_idle",            "source": "atlas", "file": "own/heroes/shn.png", "action": "idle",           "frame": [160, 192],   "directions": 8, "frames": 8,  "origin": [80, 136] },
-    { "id": "shn_walk",            "source": "atlas", "file": "own/heroes/shn.png", "action": "walk",           "frame": [160, 192],   "directions": 8, "frames": 8,  "origin": [80, 136] },
-    { "id": "shn_cast_fire",       "source": "atlas", "file": "own/heroes/shn.png", "action": "cast",      "frame": [160, 192], "directions": 8, "frames": 12, "origin": [80, 136] },
-    { "id": "shn_cast_lightning",  "source": "atlas", "file": "own/heroes/shn.png", "action": "cast", "frame": [160, 192], "directions": 8, "frames": 12, "origin": [80, 136] },
-    { "id": "shn_cast_magic",      "source": "atlas", "file": "own/heroes/shn.png", "action": "cast",     "frame": [160, 192], "directions": 8, "frames": 12, "origin": [80, 136] },
-    { "id": "shn_die",             "source": "atlas", "file": "own/heroes/shn.png", "action": "die",            "frame": [160, 192],  "directions": 8, "frames": 20, "origin": [80, 136] },
-    { "id": "shu_idle",            "source": "atlas", "file": "d1/hero/shu.png", "action": "idle",           "frame": [96, 96],   "directions": 8, "frames": 8,  "origin": [48, 80] },
-    { "id": "shu_walk",            "source": "atlas", "file": "d1/hero/shu.png", "action": "walk",           "frame": [96, 96],   "directions": 8, "frames": 8,  "origin": [48, 80] },
-    { "id": "shu_cast_fire",       "source": "atlas", "file": "d1/hero/shu.png", "action": "cast_fire",      "frame": [128, 128], "directions": 8, "frames": 12, "origin": [64, 112] },
-    { "id": "shu_cast_lightning",  "source": "atlas", "file": "d1/hero/shu.png", "action": "cast_lightning", "frame": [128, 128], "directions": 8, "frames": 12, "origin": [64, 112] },
-    { "id": "shu_cast_magic",      "source": "atlas", "file": "d1/hero/shu.png", "action": "cast_magic",     "frame": [128, 128], "directions": 8, "frames": 12, "origin": [64, 112] },
-    { "id": "shu_die",             "source": "atlas", "file": "d1/hero/shu.png", "action": "die",            "frame": [128, 96],  "directions": 8, "frames": 20, "origin": [64, 80] },
-    { "id": "sht_idle",            "source": "atlas", "file": "own/heroes/sht.png", "action": "idle",           "frame": [160, 192],   "directions": 8, "frames": 8,  "origin": [80, 136] },
-    { "id": "sht_walk",            "source": "atlas", "file": "own/heroes/sht.png", "action": "walk",           "frame": [160, 192],   "directions": 8, "frames": 8,  "origin": [80, 136] },
-    { "id": "sht_cast_fire",       "source": "atlas", "file": "own/heroes/sht.png", "action": "cast",      "frame": [160, 192], "directions": 8, "frames": 12, "origin": [80, 136] },
-    { "id": "sht_cast_lightning",  "source": "atlas", "file": "own/heroes/sht.png", "action": "cast", "frame": [160, 192], "directions": 8, "frames": 12, "origin": [80, 136] },
-    { "id": "sht_cast_magic",      "source": "atlas", "file": "own/heroes/sht.png", "action": "cast",     "frame": [160, 192], "directions": 8, "frames": 12, "origin": [80, 136] },
-    { "id": "sht_die",             "source": "atlas", "file": "own/heroes/shn.png", "action": "die",            "frame": [160, 192],  "directions": 8, "frames": 20, "origin": [80, 136] }
+    { "id": "sln_idle",            "source": "atlas", "file": "own/heroes/staff_unified.png", "action": "idle",           "frame": [160, 192],   "directions": 8, "frames": 8,  "origin": [80, 136] },
+    { "id": "sln_walk",            "source": "atlas", "file": "own/heroes/staff_unified.png", "action": "walk",           "frame": [160, 192],   "directions": 8, "frames": 8,  "origin": [80, 136] },
+    { "id": "sln_cast_fire",       "source": "atlas", "file": "own/heroes/staff_unified.png", "action": "cast",      "frame": [160, 192], "directions": 8, "frames": 16, "origin": [80, 136] },
+    { "id": "sln_cast_lightning",  "source": "atlas", "file": "own/heroes/staff_unified.png", "action": "cast", "frame": [160, 192], "directions": 8, "frames": 16, "origin": [80, 136] },
+    { "id": "sln_cast_magic",      "source": "atlas", "file": "own/heroes/staff_unified.png", "action": "cast",     "frame": [160, 192], "directions": 8, "frames": 16, "origin": [80, 136] },
+    { "id": "slu_idle",            "source": "atlas", "file": "own/heroes/staff_unified.png", "action": "idle",           "frame": [160, 192],   "directions": 8, "frames": 8,  "origin": [80, 136] },
+    { "id": "slu_walk",            "source": "atlas", "file": "own/heroes/staff_unified.png", "action": "walk",           "frame": [160, 192],   "directions": 8, "frames": 8,  "origin": [80, 136] },
+    { "id": "slu_cast_fire",       "source": "atlas", "file": "own/heroes/staff_unified.png", "action": "cast",      "frame": [160, 192], "directions": 8, "frames": 16, "origin": [80, 136] },
+    { "id": "slu_cast_lightning",  "source": "atlas", "file": "own/heroes/staff_unified.png", "action": "cast", "frame": [160, 192], "directions": 8, "frames": 16, "origin": [80, 136] },
+    { "id": "slu_cast_magic",      "source": "atlas", "file": "own/heroes/staff_unified.png", "action": "cast",     "frame": [160, 192], "directions": 8, "frames": 16, "origin": [80, 136] },
+    { "id": "slu_die",             "source": "atlas", "file": "own/heroes/staff_unified.png", "action": "die",            "frame": [160, 192],  "directions": 8, "frames": 20, "origin": [80, 136] },
+    { "id": "smn_idle",            "source": "atlas", "file": "own/heroes/staff_unified.png", "action": "idle",           "frame": [160, 192],   "directions": 8, "frames": 8,  "origin": [80, 136] },
+    { "id": "smn_walk",            "source": "atlas", "file": "own/heroes/staff_unified.png", "action": "walk",           "frame": [160, 192],   "directions": 8, "frames": 8,  "origin": [80, 136] },
+    { "id": "smn_cast_fire",       "source": "atlas", "file": "own/heroes/staff_unified.png", "action": "cast",      "frame": [160, 192], "directions": 8, "frames": 16, "origin": [80, 136] },
+    { "id": "smn_cast_lightning",  "source": "atlas", "file": "own/heroes/staff_unified.png", "action": "cast", "frame": [160, 192], "directions": 8, "frames": 16, "origin": [80, 136] },
+    { "id": "smn_cast_magic",      "source": "atlas", "file": "own/heroes/staff_unified.png", "action": "cast",     "frame": [160, 192], "directions": 8, "frames": 16, "origin": [80, 136] },
+    { "id": "smn_die",             "source": "atlas", "file": "own/heroes/staff_unified.png", "action": "die",            "frame": [160, 192],  "directions": 8, "frames": 20, "origin": [80, 136] },
+    { "id": "smu_idle",            "source": "atlas", "file": "own/heroes/staff_unified.png", "action": "idle",           "frame": [160, 192],   "directions": 8, "frames": 8,  "origin": [80, 136] },
+    { "id": "smu_walk",            "source": "atlas", "file": "own/heroes/staff_unified.png", "action": "walk",           "frame": [160, 192],   "directions": 8, "frames": 8,  "origin": [80, 136] },
+    { "id": "smu_cast_fire",       "source": "atlas", "file": "own/heroes/staff_unified.png", "action": "cast",      "frame": [160, 192], "directions": 8, "frames": 16, "origin": [80, 136] },
+    { "id": "smu_cast_lightning",  "source": "atlas", "file": "own/heroes/staff_unified.png", "action": "cast", "frame": [160, 192], "directions": 8, "frames": 16, "origin": [80, 136] },
+    { "id": "smu_cast_magic",      "source": "atlas", "file": "own/heroes/staff_unified.png", "action": "cast",     "frame": [160, 192], "directions": 8, "frames": 16, "origin": [80, 136] },
+    { "id": "smu_die",             "source": "atlas", "file": "own/heroes/staff_unified.png", "action": "die",            "frame": [160, 192],  "directions": 8, "frames": 20, "origin": [80, 136] },
+    { "id": "smt_idle",            "source": "atlas", "file": "own/heroes/staff_unified.png", "action": "idle",           "frame": [160, 192],   "directions": 8, "frames": 8,  "origin": [80, 136] },
+    { "id": "smt_walk",            "source": "atlas", "file": "own/heroes/staff_unified.png", "action": "walk",           "frame": [160, 192],   "directions": 8, "frames": 8,  "origin": [80, 136] },
+    { "id": "smt_cast_fire",       "source": "atlas", "file": "own/heroes/staff_unified.png", "action": "cast",      "frame": [160, 192], "directions": 8, "frames": 16, "origin": [80, 136] },
+    { "id": "smt_cast_lightning",  "source": "atlas", "file": "own/heroes/staff_unified.png", "action": "cast", "frame": [160, 192], "directions": 8, "frames": 16, "origin": [80, 136] },
+    { "id": "smt_cast_magic",      "source": "atlas", "file": "own/heroes/staff_unified.png", "action": "cast",     "frame": [160, 192], "directions": 8, "frames": 16, "origin": [80, 136] },
+    { "id": "smt_die",             "source": "atlas", "file": "own/heroes/staff_unified.png", "action": "die",            "frame": [160, 192],  "directions": 8, "frames": 20, "origin": [80, 136] },
+    { "id": "shn_idle",            "source": "atlas", "file": "own/heroes/staff_unified.png", "action": "idle",           "frame": [160, 192],   "directions": 8, "frames": 8,  "origin": [80, 136] },
+    { "id": "shn_walk",            "source": "atlas", "file": "own/heroes/staff_unified.png", "action": "walk",           "frame": [160, 192],   "directions": 8, "frames": 8,  "origin": [80, 136] },
+    { "id": "shn_cast_fire",       "source": "atlas", "file": "own/heroes/staff_unified.png", "action": "cast",      "frame": [160, 192], "directions": 8, "frames": 16, "origin": [80, 136] },
+    { "id": "shn_cast_lightning",  "source": "atlas", "file": "own/heroes/staff_unified.png", "action": "cast", "frame": [160, 192], "directions": 8, "frames": 16, "origin": [80, 136] },
+    { "id": "shn_cast_magic",      "source": "atlas", "file": "own/heroes/staff_unified.png", "action": "cast",     "frame": [160, 192], "directions": 8, "frames": 16, "origin": [80, 136] },
+    { "id": "shn_die",             "source": "atlas", "file": "own/heroes/staff_unified.png", "action": "die",            "frame": [160, 192],  "directions": 8, "frames": 20, "origin": [80, 136] },
+    { "id": "shu_idle",            "source": "atlas", "file": "own/heroes/staff_unified.png", "action": "idle",           "frame": [160, 192],   "directions": 8, "frames": 8,  "origin": [80, 136] },
+    { "id": "shu_walk",            "source": "atlas", "file": "own/heroes/staff_unified.png", "action": "walk",           "frame": [160, 192],   "directions": 8, "frames": 8,  "origin": [80, 136] },
+    { "id": "shu_cast_fire",       "source": "atlas", "file": "own/heroes/staff_unified.png", "action": "cast",      "frame": [160, 192], "directions": 8, "frames": 16, "origin": [80, 136] },
+    { "id": "shu_cast_lightning",  "source": "atlas", "file": "own/heroes/staff_unified.png", "action": "cast", "frame": [160, 192], "directions": 8, "frames": 16, "origin": [80, 136] },
+    { "id": "shu_cast_magic",      "source": "atlas", "file": "own/heroes/staff_unified.png", "action": "cast",     "frame": [160, 192], "directions": 8, "frames": 16, "origin": [80, 136] },
+    { "id": "shu_die",             "source": "atlas", "file": "own/heroes/staff_unified.png", "action": "die",            "frame": [160, 192],  "directions": 8, "frames": 20, "origin": [80, 136] },
+    { "id": "sht_idle",            "source": "atlas", "file": "own/heroes/staff_unified.png", "action": "idle",           "frame": [160, 192],   "directions": 8, "frames": 8,  "origin": [80, 136] },
+    { "id": "sht_walk",            "source": "atlas", "file": "own/heroes/staff_unified.png", "action": "walk",           "frame": [160, 192],   "directions": 8, "frames": 8,  "origin": [80, 136] },
+    { "id": "sht_cast_fire",       "source": "atlas", "file": "own/heroes/staff_unified.png", "action": "cast",      "frame": [160, 192], "directions": 8, "frames": 16, "origin": [80, 136] },
+    { "id": "sht_cast_lightning",  "source": "atlas", "file": "own/heroes/staff_unified.png", "action": "cast", "frame": [160, 192], "directions": 8, "frames": 16, "origin": [80, 136] },
+    { "id": "sht_cast_magic",      "source": "atlas", "file": "own/heroes/staff_unified.png", "action": "cast",     "frame": [160, 192], "directions": 8, "frames": 16, "origin": [80, 136] },
+    { "id": "sht_die",             "source": "atlas", "file": "own/heroes/staff_unified.png", "action": "die",            "frame": [160, 192],  "directions": 8, "frames": 20, "origin": [80, 136] }
   ],
   "sprite_sets": [
     { "id": "set_sorcerer", "base_speed": 95, "base_radius": 14, "body_height": 76,
@@ -71,46 +76,46 @@
       "clips": {
         "idle":           { "sprite": "slt_idle", "frame_time": 0.2 },                     // 출처: DevilutionX 참고(서기 4틱)
         "walk":           { "sprite": "slt_walk", "frame_time": 0.1 },                    // 출처: 원본 확인(8프레임 구조 유지). 재생 시간은 2026-11-28 보행 속도 검수로 조정
-        "cast_fire":      { "sprite": "slt_cast_fire", "event_frame": 8 },                 // 출처: DevilutionX 참고(마법사 시전 프레임 8)
-        "cast_lightning": { "sprite": "slt_cast_lightning", "event_frame": 8 },            // 출처: DevilutionX 참고(마법사 시전 프레임 8)
-        "cast_magic":     { "sprite": "slt_cast_magic", "event_frame": 8 },                // 출처: DevilutionX 참고(마법사 시전 프레임 8)
-        "die":            { "sprite": "sln_die", "frame_time": 0.1 } } },                  // 출처: DevilutionX 참고(죽기 2틱)
+        "cast_fire":      { "sprite": "slt_cast_fire", "phases": { "windup": [1, 4], "charge": [5, 8], "release": 10, "recover": [11, 16] }, "event_frame": 8 },                 // 출처: DevilutionX 참고(마법사 시전 프레임 8)
+        "cast_lightning": { "sprite": "slt_cast_lightning", "phases": { "windup": [1, 4], "charge": [5, 8], "release": 10, "recover": [11, 16] }, "event_frame": 8 },            // 출처: DevilutionX 참고(마법사 시전 프레임 8)
+        "cast_magic":     { "sprite": "slt_cast_magic", "phases": { "windup": [1, 4], "charge": [5, 8], "release": 10, "recover": [11, 16] }, "event_frame": 8 },                // 출처: DevilutionX 참고(마법사 시전 프레임 8)
+        "die":            { "sprite": "sln_die", "frame_time": 0.1 }, "channel": { "sprite": "staff_channel", "frame_time": 0.1 } } },                  // 출처: DevilutionX 참고(죽기 2틱)
     // 겉모습 아홉 벌 — 프레임 시간·시전 프레임은 set_sorcerer 와 같다(출처: DevilutionX 참고, 위). 다르면 시험(Art/HeroLookArtTests)이 떨어진다
     { "id": "set_sorcerer_ln", "base_speed": 95, "base_radius": 14, "body_height": 76, "frame_time": 0.05, "variants": [""],   // 출처: DevilutionX 참고
       "clips": { "idle": { "sprite": "sln_idle", "frame_time": 0.2 }, "walk": { "sprite": "sln_walk", "frame_time": 0.1 },   // 출처: DevilutionX 참고
-                 "cast_fire": { "sprite": "sln_cast_fire", "event_frame": 8 }, "cast_lightning": { "sprite": "sln_cast_lightning", "event_frame": 8 },   // 출처: DevilutionX 참고
-                 "cast_magic": { "sprite": "sln_cast_magic", "event_frame": 8 }, "die": { "sprite": "sln_die", "frame_time": 0.1 } } },   // 출처: DevilutionX 참고
+                 "cast_fire": { "sprite": "sln_cast_fire", "phases": { "windup": [1, 4], "charge": [5, 8], "release": 10, "recover": [11, 16] }, "event_frame": 8 }, "cast_lightning": { "sprite": "sln_cast_lightning", "phases": { "windup": [1, 4], "charge": [5, 8], "release": 10, "recover": [11, 16] }, "event_frame": 8 },   // 출처: DevilutionX 참고
+                 "cast_magic": { "sprite": "sln_cast_magic", "phases": { "windup": [1, 4], "charge": [5, 8], "release": 10, "recover": [11, 16] }, "event_frame": 8 }, "die": { "sprite": "sln_die", "frame_time": 0.1 }, "channel": { "sprite": "staff_channel", "frame_time": 0.1 } } },   // 출처: DevilutionX 참고
     { "id": "set_sorcerer_lu", "base_speed": 95, "base_radius": 14, "body_height": 76, "frame_time": 0.05, "variants": [""],   // 출처: DevilutionX 참고
       "clips": { "idle": { "sprite": "slu_idle", "frame_time": 0.2 }, "walk": { "sprite": "slu_walk", "frame_time": 0.1 },   // 출처: DevilutionX 참고
-                 "cast_fire": { "sprite": "slu_cast_fire", "event_frame": 8 }, "cast_lightning": { "sprite": "slu_cast_lightning", "event_frame": 8 },   // 출처: DevilutionX 참고
-                 "cast_magic": { "sprite": "slu_cast_magic", "event_frame": 8 }, "die": { "sprite": "slu_die", "frame_time": 0.1 } } },   // 출처: DevilutionX 참고
+                 "cast_fire": { "sprite": "slu_cast_fire", "phases": { "windup": [1, 4], "charge": [5, 8], "release": 10, "recover": [11, 16] }, "event_frame": 8 }, "cast_lightning": { "sprite": "slu_cast_lightning", "phases": { "windup": [1, 4], "charge": [5, 8], "release": 10, "recover": [11, 16] }, "event_frame": 8 },   // 출처: DevilutionX 참고
+                 "cast_magic": { "sprite": "slu_cast_magic", "phases": { "windup": [1, 4], "charge": [5, 8], "release": 10, "recover": [11, 16] }, "event_frame": 8 }, "die": { "sprite": "slu_die", "frame_time": 0.1 }, "channel": { "sprite": "staff_channel", "frame_time": 0.1 } } },   // 출처: DevilutionX 참고
     { "id": "set_sorcerer_lt", "base_speed": 95, "base_radius": 14, "body_height": 76, "frame_time": 0.05, "variants": [""],   // 출처: DevilutionX 참고
       "clips": { "idle": { "sprite": "slt_idle", "frame_time": 0.2 }, "walk": { "sprite": "slt_walk", "frame_time": 0.1 },   // 출처: DevilutionX 참고
-                 "cast_fire": { "sprite": "slt_cast_fire", "event_frame": 8 }, "cast_lightning": { "sprite": "slt_cast_lightning", "event_frame": 8 },   // 출처: DevilutionX 참고
-                 "cast_magic": { "sprite": "slt_cast_magic", "event_frame": 8 }, "die": { "sprite": "sln_die", "frame_time": 0.1 } } },   // 출처: DevilutionX 참고
+                 "cast_fire": { "sprite": "slt_cast_fire", "phases": { "windup": [1, 4], "charge": [5, 8], "release": 10, "recover": [11, 16] }, "event_frame": 8 }, "cast_lightning": { "sprite": "slt_cast_lightning", "phases": { "windup": [1, 4], "charge": [5, 8], "release": 10, "recover": [11, 16] }, "event_frame": 8 },   // 출처: DevilutionX 참고
+                 "cast_magic": { "sprite": "slt_cast_magic", "phases": { "windup": [1, 4], "charge": [5, 8], "release": 10, "recover": [11, 16] }, "event_frame": 8 }, "die": { "sprite": "sln_die", "frame_time": 0.1 }, "channel": { "sprite": "staff_channel", "frame_time": 0.1 } } },   // 출처: DevilutionX 참고
     { "id": "set_sorcerer_mn", "base_speed": 95, "base_radius": 14, "body_height": 76, "frame_time": 0.05, "variants": [""],   // 출처: DevilutionX 참고
       "clips": { "idle": { "sprite": "smn_idle", "frame_time": 0.2 }, "walk": { "sprite": "smn_walk", "frame_time": 0.1 },   // 출처: DevilutionX 참고
-                 "cast_fire": { "sprite": "smn_cast_fire", "event_frame": 8 }, "cast_lightning": { "sprite": "smn_cast_lightning", "event_frame": 8 },   // 출처: DevilutionX 참고
-                 "cast_magic": { "sprite": "smn_cast_magic", "event_frame": 8 }, "die": { "sprite": "smn_die", "frame_time": 0.1 } } },   // 출처: DevilutionX 참고
+                 "cast_fire": { "sprite": "smn_cast_fire", "phases": { "windup": [1, 4], "charge": [5, 8], "release": 10, "recover": [11, 16] }, "event_frame": 8 }, "cast_lightning": { "sprite": "smn_cast_lightning", "phases": { "windup": [1, 4], "charge": [5, 8], "release": 10, "recover": [11, 16] }, "event_frame": 8 },   // 출처: DevilutionX 참고
+                 "cast_magic": { "sprite": "smn_cast_magic", "phases": { "windup": [1, 4], "charge": [5, 8], "release": 10, "recover": [11, 16] }, "event_frame": 8 }, "die": { "sprite": "smn_die", "frame_time": 0.1 }, "channel": { "sprite": "staff_channel", "frame_time": 0.1 } } },   // 출처: DevilutionX 참고
     { "id": "set_sorcerer_mu", "base_speed": 95, "base_radius": 14, "body_height": 76, "frame_time": 0.05, "variants": [""],   // 출처: DevilutionX 참고
       "clips": { "idle": { "sprite": "smu_idle", "frame_time": 0.2 }, "walk": { "sprite": "smu_walk", "frame_time": 0.1 },   // 출처: DevilutionX 참고
-                 "cast_fire": { "sprite": "smu_cast_fire", "event_frame": 8 }, "cast_lightning": { "sprite": "smu_cast_lightning", "event_frame": 8 },   // 출처: DevilutionX 참고
-                 "cast_magic": { "sprite": "smu_cast_magic", "event_frame": 8 }, "die": { "sprite": "smu_die", "frame_time": 0.1 } } },   // 출처: DevilutionX 참고
+                 "cast_fire": { "sprite": "smu_cast_fire", "phases": { "windup": [1, 4], "charge": [5, 8], "release": 10, "recover": [11, 16] }, "event_frame": 8 }, "cast_lightning": { "sprite": "smu_cast_lightning", "phases": { "windup": [1, 4], "charge": [5, 8], "release": 10, "recover": [11, 16] }, "event_frame": 8 },   // 출처: DevilutionX 참고
+                 "cast_magic": { "sprite": "smu_cast_magic", "phases": { "windup": [1, 4], "charge": [5, 8], "release": 10, "recover": [11, 16] }, "event_frame": 8 }, "die": { "sprite": "smu_die", "frame_time": 0.1 }, "channel": { "sprite": "staff_channel", "frame_time": 0.1 } } },   // 출처: DevilutionX 참고
     { "id": "set_sorcerer_mt", "base_speed": 95, "base_radius": 14, "body_height": 76, "frame_time": 0.05, "variants": [""],   // 출처: DevilutionX 참고
       "clips": { "idle": { "sprite": "smt_idle", "frame_time": 0.2 }, "walk": { "sprite": "smt_walk", "frame_time": 0.1 },   // 출처: DevilutionX 참고
-                 "cast_fire": { "sprite": "smt_cast_fire", "event_frame": 8 }, "cast_lightning": { "sprite": "smt_cast_lightning", "event_frame": 8 },   // 출처: DevilutionX 참고
-                 "cast_magic": { "sprite": "smt_cast_magic", "event_frame": 8 }, "die": { "sprite": "smt_die", "frame_time": 0.1 } } },   // 출처: DevilutionX 참고
+                 "cast_fire": { "sprite": "smt_cast_fire", "phases": { "windup": [1, 4], "charge": [5, 8], "release": 10, "recover": [11, 16] }, "event_frame": 8 }, "cast_lightning": { "sprite": "smt_cast_lightning", "phases": { "windup": [1, 4], "charge": [5, 8], "release": 10, "recover": [11, 16] }, "event_frame": 8 },   // 출처: DevilutionX 참고
+                 "cast_magic": { "sprite": "smt_cast_magic", "phases": { "windup": [1, 4], "charge": [5, 8], "release": 10, "recover": [11, 16] }, "event_frame": 8 }, "die": { "sprite": "smt_die", "frame_time": 0.1 }, "channel": { "sprite": "staff_channel", "frame_time": 0.1 } } },   // 출처: DevilutionX 참고
     { "id": "set_sorcerer_hn", "base_speed": 95, "base_radius": 14, "body_height": 76, "frame_time": 0.05, "variants": [""],   // 출처: DevilutionX 참고
       "clips": { "idle": { "sprite": "shn_idle", "frame_time": 0.2 }, "walk": { "sprite": "shn_walk", "frame_time": 0.1 },   // 출처: DevilutionX 참고
-                 "cast_fire": { "sprite": "shn_cast_fire", "event_frame": 8 }, "cast_lightning": { "sprite": "shn_cast_lightning", "event_frame": 8 },   // 출처: DevilutionX 참고
-                 "cast_magic": { "sprite": "shn_cast_magic", "event_frame": 8 }, "die": { "sprite": "shn_die", "frame_time": 0.1 } } },   // 출처: DevilutionX 참고
+                 "cast_fire": { "sprite": "shn_cast_fire", "phases": { "windup": [1, 4], "charge": [5, 8], "release": 10, "recover": [11, 16] }, "event_frame": 8 }, "cast_lightning": { "sprite": "shn_cast_lightning", "phases": { "windup": [1, 4], "charge": [5, 8], "release": 10, "recover": [11, 16] }, "event_frame": 8 },   // 출처: DevilutionX 참고
+                 "cast_magic": { "sprite": "shn_cast_magic", "phases": { "windup": [1, 4], "charge": [5, 8], "release": 10, "recover": [11, 16] }, "event_frame": 8 }, "die": { "sprite": "shn_die", "frame_time": 0.1 }, "channel": { "sprite": "staff_channel", "frame_time": 0.1 } } },   // 출처: DevilutionX 참고
     { "id": "set_sorcerer_hu", "base_speed": 95, "base_radius": 14, "body_height": 76, "frame_time": 0.05, "variants": [""],   // 출처: DevilutionX 참고
       "clips": { "idle": { "sprite": "shu_idle", "frame_time": 0.2 }, "walk": { "sprite": "shu_walk", "frame_time": 0.1 },   // 출처: DevilutionX 참고
-                 "cast_fire": { "sprite": "shu_cast_fire", "event_frame": 8 }, "cast_lightning": { "sprite": "shu_cast_lightning", "event_frame": 8 },   // 출처: DevilutionX 참고
-                 "cast_magic": { "sprite": "shu_cast_magic", "event_frame": 8 }, "die": { "sprite": "shu_die", "frame_time": 0.1 } } },   // 출처: DevilutionX 참고
+                 "cast_fire": { "sprite": "shu_cast_fire", "phases": { "windup": [1, 4], "charge": [5, 8], "release": 10, "recover": [11, 16] }, "event_frame": 8 }, "cast_lightning": { "sprite": "shu_cast_lightning", "phases": { "windup": [1, 4], "charge": [5, 8], "release": 10, "recover": [11, 16] }, "event_frame": 8 },   // 출처: DevilutionX 참고
+                 "cast_magic": { "sprite": "shu_cast_magic", "phases": { "windup": [1, 4], "charge": [5, 8], "release": 10, "recover": [11, 16] }, "event_frame": 8 }, "die": { "sprite": "shu_die", "frame_time": 0.1 }, "channel": { "sprite": "staff_channel", "frame_time": 0.1 } } },   // 출처: DevilutionX 참고
     { "id": "set_sorcerer_ht", "base_speed": 95, "base_radius": 14, "body_height": 76, "frame_time": 0.05, "variants": [""],   // 출처: DevilutionX 참고
       "clips": { "idle": { "sprite": "sht_idle", "frame_time": 0.2 }, "walk": { "sprite": "sht_walk", "frame_time": 0.1 },   // 출처: DevilutionX 참고
-                 "cast_fire": { "sprite": "sht_cast_fire", "event_frame": 8 }, "cast_lightning": { "sprite": "sht_cast_lightning", "event_frame": 8 },   // 출처: DevilutionX 참고
-                 "cast_magic": { "sprite": "sht_cast_magic", "event_frame": 8 }, "die": { "sprite": "sht_die", "frame_time": 0.1 } } }   // 출처: DevilutionX 참고
+                 "cast_fire": { "sprite": "sht_cast_fire", "phases": { "windup": [1, 4], "charge": [5, 8], "release": 10, "recover": [11, 16] }, "event_frame": 8 }, "cast_lightning": { "sprite": "sht_cast_lightning", "phases": { "windup": [1, 4], "charge": [5, 8], "release": 10, "recover": [11, 16] }, "event_frame": 8 },   // 출처: DevilutionX 참고
+                 "cast_magic": { "sprite": "sht_cast_magic", "phases": { "windup": [1, 4], "charge": [5, 8], "release": 10, "recover": [11, 16] }, "event_frame": 8 }, "die": { "sprite": "sht_die", "frame_time": 0.1 }, "channel": { "sprite": "staff_channel", "frame_time": 0.1 } } }   // 출처: DevilutionX 참고
   ]
 }

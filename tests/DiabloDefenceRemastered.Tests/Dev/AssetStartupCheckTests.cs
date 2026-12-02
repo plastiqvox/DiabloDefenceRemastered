@@ -90,11 +90,11 @@ public sealed class AssetStartupCheckTests
     [Fact]
     public void MissingFile_SizeMismatch_LayoutChanged()
     {
-        using var a = new Setup(new LoaderFixture(), omit: f => f == "own/heroes/slt.png");
-        Assert.Contains(a.Run().Problems, p => p.Contains("없는 파일 1개: own/heroes/slt.png", StringComparison.Ordinal));
+        using var a = new Setup(new LoaderFixture(), omit: f => f == "own/heroes/staff_unified.png");
+        Assert.Contains(a.Run().Problems, p => p.Contains("없는 파일 1개: own/heroes/staff_unified.png", StringComparison.Ordinal));
 
         using var b = new Setup(new LoaderFixture());
-        File.WriteAllBytes(Path.Combine(b.Assets, "d1", "hero", "shu.png"), [1, 2]);
+        File.WriteAllBytes(Path.Combine(b.Assets, "d1", "monsters", "zombie.png"), [1, 2]);
         Assert.Contains(b.Run().Problems, p => p.Contains("크기가 다르거나", StringComparison.Ordinal));
 
         using var c = new Setup(new LoaderFixture());

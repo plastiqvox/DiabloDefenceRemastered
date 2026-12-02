@@ -75,6 +75,8 @@ public sealed record ClipSetDef
     public ClipDef? CastMagic { get; init; }
     /// <summary>인사(2026-11-28 행상 — 손을 들어 부름, 한 번 재생한 뒤 idle). 상인 묶음만 쓴다.</summary>
     public ClipDef? Greet { get; init; }
+    /// <summary>채널 주문을 서서 쏘는 동안 되풀이할 그림(2026-12-03 지팡이 주인공). 없으면 그 주문의 시전 그림 모으기 구간을 되풀이.</summary>
+    public ClipDef? Channel { get; init; }
 
     public ClipDef? Get(ClipKind kind) => kind switch
     {
@@ -87,6 +89,7 @@ public sealed record ClipSetDef
         ClipKind.CastLightning => CastLightning,
         ClipKind.CastMagic => CastMagic,
         ClipKind.Greet => Greet,
+        ClipKind.Channel => Channel,
         _ => null,
     };
 }

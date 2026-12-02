@@ -85,15 +85,17 @@ public class RealSpriteAndSightTests
         Assert.Equal(16, frames["skelbow_attack"]);   // 기획 8.2 "원작 활 해골 a(16프레임)"
         Assert.Equal(24, frames["zombie_walk"]);
 
-        // 주인공(6.16·13.5-21): idle·walk·cast_fire·cast_lightning·cast_magic·die, 시전 12프레임·발동 8(기획 4.0)
+        // 주인공(6.16·13.5-21): idle·walk·cast_fire·cast_lightning·cast_magic·die·channel. 지팡이 주인공(2026-12-03): 시전 16프레임 단계 재생(발사 10), 채널 6
         var hero = set["set_sorcerer"];
         foreach (var c in new[] { hero.Clips.CastFire, hero.Clips.CastLightning, hero.Clips.CastMagic })
         {
             Assert.NotNull(c);
             Assert.Equal(8, c.EventFrame);
-            Assert.Equal(12, frames[c.Sprite.Id]);
+            Assert.Equal(16, frames[c.Sprite.Id]);
+            Assert.True(c.Phases is { IsCast: true, Release: 10 });
         }
         Assert.Equal(20, frames[hero.Clips.Die!.Sprite.Id]);
+        Assert.Equal(6, frames[hero.Clips.Channel!.Sprite.Id]);
         Assert.Equal(14f, hero.BaseRadius);
     }
 }

@@ -689,6 +689,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             && (w.Tick - hero.CastReleaseTick + _alphaInterp) * World.Dt < ReleaseHold
             && set.Clips.Get(spell.CastClip) is { Phases: { IsCast: true } held })
             return (spell.CastClip, anim, facing, alpha, held.Release!.Value);
+        // 채널 주문을 서서 쏘는 중(2026-12-03 지팡이 주인공): 판은 그 주문의 시전 클립을 되풀이하고 있다 — 묶음에 채널 그림이 있으면 그것을 같은 시계로 되풀이
+        if (hero.ChannelSlot >= 0 && anim.Loop && clip is ClipKind.CastFire or ClipKind.CastLightning or ClipKind.CastMagic && set.Clips.Channel is not null)
+            return (ClipKind.Channel, anim with { Clip = ClipKind.Channel }, facing, alpha, 0);
         // 단계 시전 그림(2026-12-03 지팡이 주인공): 시뮬레이션이 센 시전 시작부터의 시간·발사 시각으로 프레임을 고른다(ClipPhases)
         var frame = set.Clips.Get(clip) is { Phases: { } phases } phased
             ? phases.Frame(anim.Time, hero.SpellCastTotal, phased.FrameTime ?? set.FrameTime, anim.Loop) : 0;
