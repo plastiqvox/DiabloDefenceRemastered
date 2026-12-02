@@ -26,9 +26,11 @@ public sealed class CombatModule : IGameModule
         foreach (var id in Targetings.Ids)
         {
             var type = id;
-            ctx.Parts.Register<TargetingParams>(PartKind.Targeting, type, prm => Targetings.Create(type, prm.Radius), (prm, v) =>
+            ctx.Parts.Register<TargetingParams>(PartKind.Targeting, type, prm => Targetings.Create(type, prm.Radius, prm.FallbackDistance), (prm, v) =>
             {
                 if (type != "none" && prm.Radius <= 0f) v.Error("radius", $"조준 '{type}' 반경은 0 보다 커야 한다");
+                if (prm.FallbackDistance is { } near && (type != "locked" || near < 0f || near > prm.Radius))
+                    v.Error("fallback_distance", $"조준 '{type}' fallback_distance 는 locked 에서 0..반경");
             });
         }
         WeaponEffects.Register(ctx.Parts);

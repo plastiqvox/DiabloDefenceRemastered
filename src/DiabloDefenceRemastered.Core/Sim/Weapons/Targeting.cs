@@ -23,6 +23,12 @@ public interface ITargeting
 public sealed record TargetingParams
 {
     public float Radius { get; init; } = 450f;
+
+    /// <summary>
+    /// 대상이 없을 때 바라보는 방향 이 거리(px)에 쏜다(<c>locked</c> 만, 2026-12-02 사용자 "메테오·블리자드를 허공에 쓰면 엉뚱한 곳 — 주인공 둘레에").
+    /// 없으면 반경 끝(기본 — 멀리 쏘는 주문).
+    /// </summary>
+    public float? FallbackDistance { get; init; }
 }
 
 /// <summary>조준 다섯 종 등록·공용 도우미.</summary>
@@ -30,14 +36,14 @@ public static class Targetings
 {
     public static readonly string[] Ids = ["nearest", "random_in_radius", "facing", "densest", "none", "locked"];
 
-    public static ITargeting Create(string id, float radius) => id switch
+    public static ITargeting Create(string id, float radius, float? fallbackDistance = null) => id switch
     {
         "nearest" => new NearestTargeting(radius),
         "random_in_radius" => new RandomTargeting(radius),
         "facing" => new FacingTargeting(radius),
         "densest" => new DensestTargeting(radius),
         "none" => new NoTargeting(),
-        "locked" => new LockedTargeting(radius),
+        "locked" => new LockedTargeting(radius, fallbackDistance),
         _ => throw new ArgumentException($"모르는 조준 '{id}'", nameof(id)),
     };
 
@@ -228,8 +234,9 @@ internal sealed class NoTargeting : ITargeting
 /// <summary>
 /// 잡은 대상(2026-11-15 — 키로 쓰는 주문, 키보드·게임패드로 조준 "타게팅으로 하는건?"): <c>Hero.TargetId</c> 가 조준할 수 있는 적이면 그 자리,
 /// 아니면 <c>nearest</c> 와 같음(대상 잡기는 <c>TargetLockSystem</c> 이 매 틱 고친다).
+/// 반경 안에 적이 없으면 <paramref name="fallbackDistance"/> 가 있을 때 바라보는 방향 그 거리(주인공 둘레), 없으면 반경 끝.
 /// </summary>
-internal sealed class LockedTargeting(float radius) : ITargeting
+internal sealed class LockedTargeting(float radius, float? fallbackDistance = null) : ITargeting
 {
     private readonly NearestTargeting _nearest = new(radius);
 
@@ -244,6 +251,9 @@ internal sealed class LockedTargeting(float radius) : ITargeting
             target = e.Id;
             return AimResult.Target;
         }
-        return _nearest.Aim(world, origin, shotIndex, out point, out target);
+        var result = _nearest.Aim(world, origin, shotIndex, out point, out target);
+        if (result == AimResult.Fallback && fallbackDistance is { } near)
+            point = Targetings.FacingPoint(world, origin, near);
+        return result;
     }
 }

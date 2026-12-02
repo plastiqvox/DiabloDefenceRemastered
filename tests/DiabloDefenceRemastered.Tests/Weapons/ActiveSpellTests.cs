@@ -42,6 +42,26 @@ public class ActiveSpellTests
         t.World.Command = PlayerCommand.None;
     }
 
+    /// <summary>
+    /// 적이 없을 때(2026-12-02 사용자 "메테오·블리자드를 허공에 쓰면 엉뚱한 곳 — 주인공 둘레에"): <c>fallback_distance</c> 가 있으면 바라보는 방향 그 거리,
+    /// 없으면 전처럼 반경 끝.
+    /// </summary>
+    [Fact]
+    public void Locked_NoEnemies_FallsBackNearHero_WhenFallbackDistanceSet()
+    {
+        var t = World();
+        var w = t.World;
+        var hero = w.Hero.Pos;
+
+        var near = Targetings.Create("locked", 480f, 60f).Aim(w, hero, 0, out var nearPoint, out _);
+        var far = Targetings.Create("locked", 480f).Aim(w, hero, 0, out var farPoint, out _);
+
+        Assert.Equal(AimResult.Fallback, near);
+        Assert.Equal(60f, Vector2.Distance(hero, nearPoint), 2);
+        Assert.Equal(AimResult.Fallback, far);
+        Assert.Equal(480f, Vector2.Distance(hero, farPoint), 2);
+    }
+
     [Fact]
     public void Active_NoAutoFire_CastsOnKey_CostsMana_ThenCooldown()
     {

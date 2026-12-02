@@ -1,10 +1,11 @@
 // 메테오 — 키 주문, 서클 5(2026-11-17 디아2 주문). 잡은 대상 자리에 떨어질 자리 표시가 뜨고 lifetime 초 뒤 돌이 떨어져 반경 폭발 + 그 자리에 불 장판(on_explode).
 // 패턴 meteor(표시 투사체는 맞히지 않음), 떨어지는 돌은 투사체 정의 fall 로 그리기만. 그림 디아2 MeteorTargetIndicator·MeteorTail·ExpArrowExplode·groundFireMedium.
 // 아이콘 = 디아2 원작(DC6 — 원본 skills.txt 의 IconCel, 2026-11-18).
+// 적이 없으면 주인공 바로 앞(fallback_distance 60 — 2026-12-02 사용자 "허공에 쓰면 엉뚱한 곳", 전엔 바라보는 방향 480 끝).
 {
   "weapons": [
     { "id": "meteor", "circle": 5, "element": "fire", "burn": "ground", "name": "메테오", "icon": { "sprite": "d2icon_meteor" }, "cast_clip": "cast_fire", "mana_cost": 50, "cast_time": 1.0,
-      "pattern": "meteor", "targeting": { "type": "locked", "radius": 480 }, "projectile": "pj_meteor",
+      "pattern": "meteor", "targeting": { "type": "locked", "radius": 480, "fallback_distance": 60 }, "projectile": "pj_meteor",
       "max_level": 8,
       "base": { "lifetime": 1.2, "knockback": 45 },
       "levels": {
