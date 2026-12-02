@@ -23,17 +23,21 @@ public class ChargedBoltTests
         CombatKit.ClearWeapons(w);
         w.Hero.Facing = Vector2.UnitX;
         if (target is { } point) t.AddEnemy(w.Defs.Enemies.Get("zombie"), point);
-        var spell = w.Defs.Weapons.Get("charged_bolt") with
+        var definition = w.Defs.Weapons.Get("charged_bolt");
+        var values = definition.Base.ToDictionary(p => p.Key, p => p.Value);
+        if (straight) values["wander_angle"] = 0f;   // 실데이터가 흔들림 각을 적으면(2026-12-03 — 80) fan 도 흔들리므로 직선 비교는 0
+        var spell = definition with
         {
             Pattern = straight ? "fan" : "charged_bolt",
             Targeting = Targetings.Part("facing", 480f),
+            Base = values,
         };
         w.Hero.Weapons[0] = new WeaponSlot { Def = spell, Level = level };
         var pattern = FirePatterns.Of(spell);
         var stats = WeaponStats.Resolve(spell, level, w.Hero.Stats, pattern);
         if (single) stats = stats with { Count = 1, Spread = 0f };
         Assert.True(pattern.Fire(w, 0, ref w.Hero.Weapons[0], stats));
-        Assert.Equal(single ? 1 : level < 4 ? 3 : level < 8 ? 4 : 5, w.Projectiles.Count);
+        Assert.Equal(single ? 1 : new[] { 4, 4, 5, 5, 6, 6, 6, 7 }[level - 1], w.Projectiles.Count);   // 2026-12-03 전기 광역 늘림
         Assert.All(w.Projectiles.Items.ToArray(), p => Assert.Equal(straight ? MotionKind.Straight : MotionKind.Wander, p.Motion));
         var paths = w.Projectiles.Items.ToArray().ToDictionary(p => p.Id, p => new List<Vector2> { p.Pos });
         var system = new ProjectilesSystem();

@@ -3,14 +3,14 @@
 // 2026-11-18 사용자 "여러 마리 못 소환하나": 디아2처럼 한 번에 머리 셋(base.heads 3 — 조준 자리 둘레 40px), 머리마다 따로 노림. 머리 하나 피해는 예전의 0.45배(합 약 1.35배)
 {
   "weapons": [
-    { "id": "hydra", "circle": 4, "element": "fire", "name": "하이드라", "icon": { "sprite": "icon_hydra" }, "cast_clip": "cast_fire", "mana_cost": 35, "cast_time": 0.6,
+    { "id": "hydra", "circle": 4, "element": "fire", "name": "하이드라", "icon": { "sprite": "icon_hydra" }, "cast_clip": "cast_fire", "mana_cost": 49, "cast_time": 0.6,
       "pattern": "turret", "targeting": { "type": "locked", "radius": 480 }, "projectile": "pj_hydra_bolt", "effect": "fx_hydra",
       "max_level": 8,
       "base": { "speed": 460, "range": 400, "place": 80, "knockback": 15, "burst_interval": 0.5, "heads": 3 },
       "levels": {
-        "damage":   [10, 11, 13, 14, 16, 18, 21, 24],
+        "damage":   [13, 14, 16, 18, 20, 23, 26, 30],
         "duration": [8, 8, 9, 9, 10, 10, 11, 12],
-        "cooldown": [10, 10, 9.5, 9.5, 9, 9, 8.5, 8] } }
+        "cooldown": [12, 12, 11.4, 11.4, 10.8, 10.8, 10.2, 9.6] } }
   ],
   "projectiles": [
     { "id": "pj_hydra_bolt", "sprite": "hydra_bolt", "scale": 0.5, "blend": "additive",

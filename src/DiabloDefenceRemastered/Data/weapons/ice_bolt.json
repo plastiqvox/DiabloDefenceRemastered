@@ -1,14 +1,14 @@
-// 아이스 볼트 — 키 주문, 서클 1, 냉기(2026-11-18 디아2 냉기 주문 — 냉기 길 보강). 잡은 대상 쪽으로 얼음 화살 하나(패턴 fan 1발), 냉기라 맞으면 늘 둔화·다섯 번이면 얼음.
+// 아이스 볼트 — 키 주문, 서클 1, 냉기(2026-11-18 디아2 냉기 주문 — 냉기 길 보강). 잡은 대상 쪽으로 얼음 화살 하나(패턴 fan 1발), 냉기라 맞으면 늘 둔화·네 번이면 얼음(2026-12-03 원소 밸런스 — 피해 ×0.7 대신 얼림이 쉬움).
 // 그림 디아2 Icebolt(16방향 — 프로즌 오브 조각과 같은 그림)·맞음 fx_ice_hit, 소리 icebolt2, 아이콘 디아2(DC6).
 {
   "weapons": [
-    { "id": "ice_bolt", "circle": 1, "element": "cold", "name": "아이스 볼트", "icon": { "sprite": "d2icon_ice_bolt" }, "cast_clip": "cast_lightning", "mana_cost": 7, "cast_time": 0.2,
+    { "id": "ice_bolt", "circle": 1, "element": "cold", "name": "아이스 볼트", "icon": { "sprite": "d2icon_ice_bolt" }, "cast_clip": "cast_lightning", "mana_cost": 6, "cast_time": 0.2,
       "pattern": "fan", "targeting": { "type": "locked", "radius": 480 }, "projectile": "pj_ice_bolt",
       "max_level": 8,
       "base": { "speed": 420, "range": 480, "knockback": 10 },
       "levels": {
-        "damage":   [14, 16, 18, 21, 24, 27, 31, 36],
-        "cooldown": [0.7, 0.7, 0.7, 0.65, 0.65, 0.6, 0.6, 0.55],
+        "damage":   [10, 11, 13, 15, 17, 19, 22, 25],
+        "cooldown": [0.65, 0.65, 0.65, 0.6, 0.6, 0.55, 0.55, 0.5],
         "count":    [1, 1, 1, 1, 2, 2, 2, 3],
         "pierce":   [1, 1, 1, 1, 1, 1, 2, 2],
         "spread":   [0, 0, 0, 0, 10, 10, 10, 16] } }

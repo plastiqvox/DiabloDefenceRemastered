@@ -3,17 +3,17 @@
 // 적이 없으면 주인공 바로 앞(fallback_distance 60 — 2026-12-02 사용자 "허공에 쓰면 엉뚱한 곳", 전엔 바라보는 방향 480 끝).
 {
   "weapons": [
-    { "id": "blizzard", "circle": 5, "element": "cold", "name": "블리자드", "icon": { "sprite": "d2icon_blizzard" }, "cast_clip": "cast_lightning", "mana_cost": 55, "cast_time": 1.0,
+    { "id": "blizzard", "circle": 5, "element": "cold", "name": "블리자드", "icon": { "sprite": "d2icon_blizzard" }, "cast_clip": "cast_lightning", "mana_cost": 47, "cast_time": 1.0,
       "pattern": "ground_pool", "targeting": { "type": "locked", "radius": 480, "fallback_distance": 60 }, "effect": "fx_blizzard",
       "max_level": 8,
-      // freeze_stacks 3: 장판 틱(0.25초)마다 둔화, 세 번째에 얼음(기본 다섯 번은 채우기 전에 대부분 죽었다). shatter_kill: 블리자드로 죽으면 늘 깨짐(한 번에 죽어도) — 2026-12-01 사용자
+      // freeze_stacks 3: 장판 틱(0.25초)마다 둔화, 세 번째에 얼음(그때 기본 다섯 번은 채우기 전에 대부분 죽었다 — 2026-12-03 기본은 네 번). shatter_kill: 블리자드로 죽으면 늘 깨짐(한 번에 죽어도) — 2026-12-01 사용자
       "base": { "hit_interval": 0.25, "freeze_stacks": 3, "shatter_kill": 1 },
       "levels": {
-        "tick_damage": [16, 18, 20, 23, 26, 29, 33, 38],
+        "tick_damage": [11, 13, 14, 16, 18, 20, 23, 27],
         "radius":      [90, 95, 100, 105, 110, 115, 120, 130],
         "duration":    [4, 4, 4.5, 4.5, 5, 5, 5.5, 6],
         "count":       [1, 1, 1, 1, 1, 1, 1, 1],
-        "cooldown":    [9, 9, 8.5, 8.5, 8, 8, 7.5, 7],
+        "cooldown":    [8.1, 8.1, 7.7, 7.7, 7.2, 7.2, 6.8, 6.3],
         "slow_pct":    [0, 0, 0, 0, 0, 0, 0, 0] } }
   ]
 }

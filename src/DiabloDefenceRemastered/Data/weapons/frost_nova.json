@@ -2,13 +2,13 @@
 // 피해는 낮고 둘레 적 모두를 늦추는 데 쓴다(냉기 — 늘 둔화). 그림 디아2 FrostNova(16방향)·맞음 icestormimpact, 아이콘 디아2(DC6).
 {
   "weapons": [
-    { "id": "frost_nova", "circle": 3, "element": "cold", "name": "프로스트 노바", "icon": { "sprite": "d2icon_frost_nova" }, "cast_clip": "cast_lightning", "mana_cost": 25, "cast_time": 0.5,
+    { "id": "frost_nova", "circle": 3, "element": "cold", "name": "프로스트 노바", "icon": { "sprite": "d2icon_frost_nova" }, "cast_clip": "cast_lightning", "mana_cost": 21, "cast_time": 0.5,
       "pattern": "fan", "targeting": { "type": "facing", "radius": 100 }, "projectile": "pj_frost_nova",
       "max_level": 8,
       "base": { "speed": 300, "range": 240, "knockback": 0 },
       "levels": {
-        "damage":   [22, 25, 28, 32, 36, 41, 47, 54],
-        "cooldown": [4, 4, 3.8, 3.8, 3.5, 3.5, 3.2, 3],
+        "damage":   [15, 18, 20, 22, 25, 29, 33, 38],
+        "cooldown": [3.6, 3.6, 3.4, 3.4, 3.2, 3.2, 2.9, 2.7],
         "count":    [16, 16, 18, 18, 20, 20, 24, 24],
         "pierce":   [99, 99, 99, 99, 99, 99, 99, 99],
         "spread":   [337.5, 337.5, 340, 340, 342, 342, 345, 345] } }

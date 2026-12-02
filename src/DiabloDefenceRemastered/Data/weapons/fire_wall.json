@@ -3,16 +3,16 @@
 // 가장 가까운 적은 300 안에서만, 없으면 주인공 앞 80px(fallback_distance). 잡은 대상(F)은 거리와 무관하게 그 자리.
 {
   "weapons": [
-    { "id": "fire_wall", "circle": 2, "element": "fire", "burn": "all", "meta_locked": true, "name": "파이어 월", "icon": { "sprite": "icon_fire_wall" }, "cast_clip": "cast_fire", "mana_cost": 25, "cast_time": 0.5,
+    { "id": "fire_wall", "circle": 2, "element": "fire", "burn": "all", "meta_locked": true, "name": "파이어 월", "icon": { "sprite": "icon_fire_wall" }, "cast_clip": "cast_fire", "mana_cost": 35, "cast_time": 0.5,
       "pattern": "ground_pool", "targeting": { "type": "locked", "radius": 300, "fallback_distance": 80 }, "effect": "fx_fire_wall",
       "max_level": 8,
       "base": { "line": 1, "hit_interval": 0.4 },   // 2026-11-18 둔화 뺌 — 둔화는 냉기 원소만(불은 탐)
       "levels": {
-        "tick_damage": [12, 14, 16, 18, 20, 23, 26, 30],
+        "tick_damage": [15, 18, 20, 23, 25, 29, 33, 38],
         "radius":      [24, 24, 26, 26, 28, 28, 30, 32],
         "duration":    [5, 5.5, 6, 6.5, 7, 7.5, 8, 9],
         "count":       [3, 3, 4, 4, 5, 5, 6, 7],
-        "cooldown":    [8, 8, 7.5, 7.5, 7, 7, 6.5, 6],
+        "cooldown":    [9.6, 9.6, 9, 9, 8.4, 8.4, 7.8, 7.2],
         "slow_pct":    [0, 0, 0, 0, 0, 0, 0, 0] } }
   ]
 }

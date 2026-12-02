@@ -4,16 +4,16 @@
 // 적이 없으면 주인공 바로 앞(fallback_distance 60 — 2026-12-02 사용자 "허공에 쓰면 엉뚱한 곳", 전엔 바라보는 방향 480 끝).
 {
   "weapons": [
-    { "id": "meteor", "circle": 5, "element": "fire", "burn": "ground", "name": "메테오", "icon": { "sprite": "d2icon_meteor" }, "cast_clip": "cast_fire", "mana_cost": 50, "cast_time": 1.0,
+    { "id": "meteor", "circle": 5, "element": "fire", "burn": "ground", "name": "메테오", "icon": { "sprite": "d2icon_meteor" }, "cast_clip": "cast_fire", "mana_cost": 70, "cast_time": 1.0,
       "pattern": "meteor", "targeting": { "type": "locked", "radius": 480, "fallback_distance": 60 }, "projectile": "pj_meteor",
       "max_level": 8,
       "base": { "lifetime": 1.2, "knockback": 45 },
       "levels": {
-        "damage":   [150, 170, 195, 220, 250, 280, 315, 360],
+        "damage":   [188, 213, 244, 275, 313, 350, 394, 450],
         "radius":   [70, 70, 75, 75, 80, 85, 90, 100],
-        "cooldown": [7, 7, 6.6, 6.6, 6.2, 6.2, 5.8, 5.5],
+        "cooldown": [8.4, 8.4, 7.9, 7.9, 7.4, 7.4, 7, 6.6],
         "count":    [1, 1, 1, 1, 1, 1, 1, 1] },
-      "on_explode": [ { "type": "ground_pool", "effect": "fx_meteor_fire", "tick_damage": 14, "radius": 45, "duration": 3, "tick": 0.5 } ] }
+      "on_explode": [ { "type": "ground_pool", "effect": "fx_meteor_fire", "tick_damage": 18, "radius": 45, "duration": 3, "tick": 0.5 } ] }
   ],
   "projectiles": [
     { "id": "pj_meteor", "sprite": "d2_meteortarget", "scale": 0.8, "blend": "additive",

@@ -16,8 +16,13 @@ public static class Elements
 {
     public const float BurnShare = 0.3f, BurnTime = 3f, BurnTick = 0.5f;
     public const float LightningMin = 0.5f, LightningMax = 1.5f, ShockChance = 0.1f, ShockStun = 0.3f;
-    public const float ChillPct = 0.3f, ChillTime = 1.5f, ColdWindow = 3f, FreezeTime = 1f, FrozenBonus = 0.25f;
-    public const int FreezeStacks = 5;
+    /// <remarks>
+    /// 원소 밸런스(2026-12-03 사용자 "불 = 피해 좋고 마나·쿨 큼, 얼음 = 둔화·얼림 대신 피해 낮음, 전기 = 광역 많고 명중 낮음"):
+    /// 냉기 무기 피해를 ×0.7 로 낮춘 대신 둔화 0.3 → 0.35, 얼기까지 5 → 4 번. 무기 수치는 Data/weapons(불 피해 ×1.25·마나 ×1.4·쿨 ×1.2,
+    /// 냉기 피해 ×0.7·마나 ×0.85·쿨 ×0.9, 전기는 피해 그대로 발 수·튕김·관통을 늘리고 흔들림 각을 키움).
+    /// </remarks>
+    public const float ChillPct = 0.35f, ChillTime = 1.5f, ColdWindow = 3f, FreezeTime = 1f, FrozenBonus = 0.25f;
+    public const int FreezeStacks = 4;
     /// <summary>독(2026-11-18 네크로맨서): 맞는 순간은 피해의 <see cref="PoisonInstant"/> 만, 무기 원값의 <see cref="PoisonShare"/> 를 <see cref="PoisonTime"/> 초 동안 나눠 줌(늦지만 합이 큼).</summary>
     public const float PoisonInstant = 0.25f, PoisonShare = 1f, PoisonTime = 4f, PoisonTick = 0.5f;
 
@@ -27,7 +32,7 @@ public static class Elements
     /// <summary>
     /// 얼림(<paramref name="time"/> 초 — 기절과 같은 규칙: 보스·중간 보스 면역, 정예·우두머리 절반, 풀린 뒤 2초 면역). 언 적은 받는 피해 +<see cref="FrozenBonus"/>.
     /// 얼지 않으면(면역) 대신 둔화 <see cref="ChillPct"/>. <paramref name="burst"/> 면 그 자리 얼음 터짐(범위 무기는 자기 터짐 그림이 있어 끈다).
-    /// 냉기 다섯 번 쌓임과 무기 <c>base.freeze</c>(글레이셜 스파이크 — <c>Procs.WeaponCc</c>)가 쓴다.
+    /// 냉기 쌓임(<see cref="FreezeStacks"/>)과 무기 <c>base.freeze</c>(글레이셜 스파이크 — <c>Procs.WeaponCc</c>)가 쓴다.
     /// </summary>
     public static void Freeze(World w, Enemy e, float time, bool burst)
     {
@@ -48,7 +53,7 @@ public static class Elements
     }
 
     /// <summary>
-    /// 얼기까지 맞을 수(무기 <c>base.freeze_stacks</c> — 없으면 <see cref="FreezeStacks"/>). 블리자드는 0.25초 장판 틱이라 다섯 번을 채우기 전에 대부분 죽어
+    /// 얼기까지 맞을 수(무기 <c>base.freeze_stacks</c> — 없으면 <see cref="FreezeStacks"/>). 블리자드는 0.25초 장판 틱이라 그때 기본 다섯 번을 채우기 전에 대부분 죽어
     /// "둔화 → 얼음"이 안 보였다(2026-12-01 사용자 "블리자드도 슬로우 걸리다가 얼다가") — 세 번으로.
     /// </summary>
     private static int FreezeStacksOf(World w, in DamageRequest r) =>

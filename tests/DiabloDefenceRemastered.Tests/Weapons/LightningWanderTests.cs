@@ -59,8 +59,8 @@ public class LightningWanderTests
     }
 
     [Theory]
-    [InlineData("lightning", 20f)]
-    [InlineData("chain_lightning", 12f)]
+    [InlineData("lightning", 32f)]
+    [InlineData("chain_lightning", 24f)]
     public void RealSpell_BendsWithinConfiguredAngle_AndConsumesTravelRange(string id, float degrees)
     {
         var (test, bolt) = Spawn(id);

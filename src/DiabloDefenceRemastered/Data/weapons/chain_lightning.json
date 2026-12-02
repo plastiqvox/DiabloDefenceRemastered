@@ -5,10 +5,10 @@
     { "id": "chain_lightning", "circle": 3, "element": "lightning", "meta_locked": true, "name": "체인 라이트닝", "icon": { "sprite": "icon_chain_lightning" }, "cast_clip": "cast_lightning", "mana_cost": 24, "cast_time": 0.4,
       "pattern": "ricochet", "targeting": { "type": "locked", "radius": 480 }, "projectile": "pj_chain_lightning",
       "max_level": 8,
-      "base": { "speed": 700, "range": 480, "bounce_range": 160, "knockback": 0, "stun": 0.25, "wander_angle": 12 },   // 맞을 때마다 기절 0.25초(2026-11-15 CC)
+      "base": { "speed": 700, "range": 480, "bounce_range": 160, "knockback": 0, "stun": 0.25, "wander_angle": 24 },   // 맞을 때마다 기절 0.25초(2026-11-15 CC)
       "levels": {
         "damage":   [55, 60, 72, 78, 90, 100, 115, 130],
-        "bounces":  [3, 4, 4, 5, 5, 6, 7, 8],
+        "bounces":  [4, 5, 5, 6, 7, 8, 9, 10],
         "cooldown": [3, 3, 2.8, 2.8, 2.6, 2.6, 2.4, 2.2],
         "count":    [1, 1, 1, 1, 1, 1, 1, 1] } }
   ],
