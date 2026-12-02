@@ -278,7 +278,11 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _meteors?.Begin(Art.Store.Load(MeteorArt.Folder + "meteor_core.png"), Art.Store.Load(MeteorArt.Folder + "meteor_tail.png"),
             Art.Store.Load(MeteorArt.ImpactFile), Art.Store.Load(MeteorArt.GroundBaseFile), Art.Store.Load(MeteorArt.GroundFlameFile), prim.Pixel);
         if (_meteors is { Ready: true } meteors)
-            foreach (var projectile in world.Projectiles.Items) meteors.AddProjectile(projectile, _alphaInterp);
+            foreach (var projectile in world.Projectiles.Items)
+            {
+                meteors.AddProjectile(projectile, _alphaInterp);
+                _volumeFire?.AddMeteor(projectile, _alphaInterp);   // 꼬리 불씨·아지랑이 — 2026-12-02
+            }
         _ringTex = prim.Ring;
 
         // ── 0~5층 ───────────────────────────────────────────────
@@ -583,6 +587,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _meteors = MeteorArt.TryLoad(device, _app.Log);
             _fireWall = FireWallArt.TryLoad(device, _app.Log);
             _volumeFire = VolumeFireArt.TryLoad(device, _app.Log);
+            if (_meteors is not null) _meteors.VolumeFlames = _volumeFire is not null;   // 메테오 불 장판의 불꽃도 입체 불(2026-12-02)
             _portal = PortalArt.TryLoad(device, _app.Log);
             Fx.LavaImpactId = _volumeFire is not null ? FireballArt.ImpactId : null;
             _blizzard = BlizzardArt.TryLoad(device, _app.Log);
@@ -2567,6 +2572,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             if (!p.Removed && _fireSpells?.AddProjectile(p, _alphaInterp) == true) continue;
             if (_volumeFire?.AddFireball(p, _alphaInterp) == true) continue;   // 입체 불 불덩이(2026-12-02 — 3D 화염 메시 대신)
             if (_fireball?.AddProjectile(p, _alphaInterp) == true) continue;
+            if (InfernoArt.IsTarget(p)) _volumeFire?.AddHaze(p, _alphaInterp);   // 인페르노 불길 둘레 열 아지랑이(2026-12-02)
             if (_inferno?.AddProjectile(p, _alphaInterp) == true) continue;
             if (p.Removed || ProjectileSprite(p) is not { } draw) continue;
             var dest = draw.Dest;
@@ -2707,7 +2713,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             new Int2(_worldRT.Width, _worldRT.Height), _room is not null ? DepthRead : null);
         _fireSpells?.Draw(batch, toTarget, new Int2(_worldRT.Width, _worldRT.Height));
         _inferno?.Draw(batch, toTarget, new Int2(_worldRT.Width, _worldRT.Height));
-        _meteors?.DrawAir(batch, toTarget, new Int2(_worldRT.Width, _worldRT.Height));
+        _meteors?.DrawAir(batch, toTarget, new Int2(_worldRT.Width, _worldRT.Height), _room is not null ? _arena?.Iso : null, _room is not null ? DepthRead : null,
+            (f.StageTick + _alphaInterp) * World.Dt);   // 3D 방이면 3D 바위(2026-12-02)
         _blizzard?.DrawShards(batch, toTarget, new Int2(_worldRT.Width, _worldRT.Height), _room is not null ? _arena?.Iso : null, _room is not null ? DepthRead : null,
             _worldRT, prim.Pixel, _shaderLight?.GroundRT, f.Camera, w.ViewSize, (f.StageTick + _alphaInterp) * World.Dt);   // 3D 결정 굴절·바닥 서리(2026-12-02)
         _frostNova?.Draw(batch, frostNovaTexture, w, _alphaInterp, toTarget, new Int2(_worldRT.Width, _worldRT.Height), _shaderLight?.GroundRT, f.Camera, w.ViewSize);

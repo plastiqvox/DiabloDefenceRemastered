@@ -17,6 +17,14 @@ namespace DiabloDefenceRemastered.Rendering;
 public sealed class VolumeFireArt : IDisposable
 {
     public const string EffectId = "fx_fire_wall";
+    /// <summary>
+    /// 메테오 떨어진 자리 불 장판(2026-12-02 사용자 "메테오 떨어진 뒤 불도 파이어월과 같은 방식으로"): 반경이 커(45) 기둥 하나면 너무 높아서,
+    /// 장판 반경 × <see cref="MeteorFlameRadius"/> 짜리 작은 불기둥 <see cref="MeteorFlames"/> 개를 장판 안(반경 × <see cref="MeteorSpread"/>)에 무더기로 놓는다.
+    /// 탄 바닥 돌은 메테오 그림(<see cref="MeteorArt"/>)이 그대로 그린다.
+    /// </summary>
+    public const string MeteorFireId = "fx_meteor_fire";
+    public const int MeteorFlames = 3;
+    public const float MeteorFlameRadius = 0.6f, MeteorSpread = 0.5f;
     /// <summary>불기둥 판 크기(장판 반경 배 — 폭·높이, 셰이더 WALL_W·WALL_H 와 같게 — 2026-12-02 가닥 방식 WallPS 가 반지름 단위로 씀), 솟는 시간(초).</summary>
     public const float WidthMul = 3.0f, HeightMul = 4.2f, RiseTime = 0.35f;
     /// <summary>3D 잡음 한 변(칸) — 바둑판처럼 이어지는(타일) 값 잡음 세 겹(R·G·B = 4·8·16 격자).</summary>
@@ -88,6 +96,8 @@ public sealed class VolumeFireArt : IDisposable
     {
         _flames.Clear();
         _balls.Clear();
+        _extraHaze.Clear();
+        _falls.Clear();
     }
 
     /// <summary>파이어볼 투사체면 모아 두고 참(3D 화염 메시를 그리지 않게).</summary>
@@ -120,10 +130,24 @@ public sealed class VolumeFireArt : IDisposable
     /// <summary>파이어 월 장판이면 모아 두고 참(원화를 그리지 않게). <paramref name="age"/> = 장판 나이(초, 보간 포함).</summary>
     public bool Add(Hazard hazard, Vector2 pos, float age)
     {
-        if (hazard.Removed || hazard.Effect is not { Id: EffectId }) return false;
+        if (hazard.Removed || hazard.Effect is not { Id: EffectId or MeteorFireId } def) return false;
         var seed = StableHash.ToUnit(StableHash.Of(hazard.Id.Key, (uint)hazard.SpawnTick));
         var rise = Math.Clamp(age / RiseTime, 0f, 1f);
         rise = 1f - (1f - rise) * (1f - rise);
+        if (def.Id == MeteorFireId)
+        {
+            var r = hazard.Radius * MeteorFlameRadius;
+            var fade = FireWallArt.Fade(hazard, age);
+            for (var k = 0; k < MeteorFlames; k++)
+            {
+                var ks = StableHash.ToUnit(StableHash.Of(hazard.Id.Key, (uint)hazard.SpawnTick, (uint)k + 1u));
+                var a = (k + 0.4f * ks) / MeteorFlames * MathF.Tau + seed * MathF.Tau;
+                var d = hazard.Radius * MeteorSpread * (k == 0 ? 0.25f : 0.8f + 0.2f * ks);
+                var foot = pos + new Vector2(MathF.Cos(a) * d, MathF.Sin(a) * d * 0.5f);   // 등각 바닥(세로 반)
+                _flames.Add(new Flame(foot, new Vector2(r * WidthMul, r * HeightMul * (0.85f + 0.3f * ks)), rise, fade, ks));
+            }
+            return true;
+        }
         _flames.Add(new Flame(pos, new Vector2(hazard.Radius * WidthMul, hazard.Radius * HeightMul * (0.9f + 0.2f * seed)), rise,
                               FireWallArt.Fade(hazard, age), seed));
         return true;
@@ -176,6 +200,51 @@ public sealed class VolumeFireArt : IDisposable
     public const float HazeBurstWidth = 4.2f, HazeBurstHeight = 3.4f, HazeBurstLife = 2.0f;
     private readonly record struct HazeItem(Vector2 Foot, float Width, float Height, float Seed, float Strength);
     private readonly List<HazeItem> _haze = new(16);
+    /// <summary>다른 불(인페르노 불길 — 2026-12-02 사용자 "인페르노도 파이어월처럼 열기 왜곡")이 이 프레임에 맡긴 아지랑이 판(<see cref="AddHaze"/>, 터짐 아지랑이와 같이 그림).</summary>
+    private readonly List<HazeItem> _extraHaze = new(64);
+    /// <summary>
+    /// 떨어지는 메테오(2026-12-02 사용자 "운석 뒤 불 — 그리기 vs 스프라이트" → 스프라이트 꼬리 + 보강(A안)): 꼬리는 메테오 원화 그대로,
+    /// 여기서는 꼬리를 따라 흩날리는 불씨와 꼬리 둘레 아지랑이만 더한다. 셰이더 꼬리(파이어볼 불길을 위로 늘인 것)는 짧고 뭉툭해 원화보다 못했다.
+    /// </summary>
+    private readonly record struct MeteorFall(Vector2 Foot, float FallHeight, float Lift, float Duration, float Radius, float Scale, float Age, float Alpha, float Seed);
+    private readonly List<MeteorFall> _falls = new(8);
+    /// <summary>메테오 꼬리 불씨: 간격·수명(초), 아지랑이 판 폭(바위 반지름 배)·높이(px, 낙하 배율 1).</summary>
+    public const float MeteorEmberStep = 0.015f, MeteorEmberLife = 0.55f, MeteorHazeWidth = 3.2f, MeteorHazeHeight = 220f;
+
+    /// <summary>떨어지는 메테오 투사체를 모은다(꼬리 불씨·아지랑이). 바위 자리는 <see cref="MeteorArt"/> 와 같은 식.</summary>
+    public void AddMeteor(Projectile p, float interpolation)
+    {
+        if (!MeteorArt.IsTarget(p) || p.Def.Fall is not { } fall || p.Duration <= 0f || !float.IsFinite(p.Duration)) return;
+        var age = Math.Max(0f, p.Age + interpolation * World.Dt);
+        if (age >= p.Duration) return;
+        var scale = fall.Scale;
+        var m = new MeteorFall(Vector2.Lerp(p.PrevPos, p.Pos, interpolation), fall.Height, MeteorArt.RockLift * scale, p.Duration, MeteorArt.RockRadius * scale,
+            scale, age, Math.Clamp(age / 0.08f, 0f, 1f), StableHash.ToUnit(StableHash.Of((uint)p.Id.Slot, (uint)p.Id.Gen, 13u)));
+        _falls.Add(m);
+        _extraHaze.Add(new HazeItem(FallCenter(m, age), m.Radius * MeteorHazeWidth, MeteorHazeHeight * scale, m.Seed, 0.85f * m.Alpha));
+    }
+
+    private static Vector2 FallCenter(MeteorFall m, float age) =>
+        m.Foot - new Vector2(0f, m.FallHeight * (1f - Math.Clamp(age / m.Duration, 0f, 1f)) + m.Lift);
+
+    /// <summary>인페르노 불길 한 발의 아지랑이 판 폭·높이(px, 배율 1)·세기.</summary>
+    public const float InfernoHazeWidth = 70f, InfernoHazeHeight = 90f, InfernoHazeStrength = 0.8f;
+
+    /// <summary>
+    /// 인페르노 불길 한 발 둘레 아지랑이(발 = 투사체 바닥 자리). 나오자마자 차오르고 사거리 끝으로 갈수록 잦아든다. 7층 모으기에서 부른다(<see cref="DrawAir"/> 가 그림).
+    /// </summary>
+    public void AddHaze(Projectile p, float interpolation)
+    {
+        if (p.Removed) return;
+        var age = Math.Max(0f, p.Age + interpolation * World.Dt);
+        var speed = p.Vel.Length();
+        var life = p.Def.Range is > 0f && speed > 0f ? p.Def.Range.Value / speed : 0.7f;
+        var k = Math.Clamp(age / 0.05f, 0f, 1f) * (1f - Math.Clamp(age / life, 0f, 1f));
+        if (k <= 0.01f) return;
+        var scale = p.Def.Scale * (p.Scale > 0f ? p.Scale : 1f) / 0.7f;
+        _extraHaze.Add(new HazeItem(Vector2.Lerp(p.PrevPos, p.Pos, interpolation), InfernoHazeWidth * scale, InfernoHazeHeight * scale,
+            StableHash.ToUnit(StableHash.Of((uint)p.Id.Slot, (uint)p.Id.Gen)), InfernoHazeStrength * k));
+    }
 
     private void DrawHaze(SpriteBatch batch, Texture2D pixel, RenderTarget2D scene, EffectParameterCollection p)
     {
@@ -232,7 +301,7 @@ public sealed class VolumeFireArt : IDisposable
     /// <summary>불똥(더하기 — 움직임 방향으로 늘인 점, 스스로 빛남)·불덩이 꼬리 불씨·연기(알파 — 어두운 덩이). 표시 색 구간 안.</summary>
     private void DrawParticles(SpriteBatch batch, Texture2D dot, Matrix world, float time)
     {
-        if (_active.Count == 0 && _balls.Count == 0) return;
+        if (_active.Count == 0 && _balls.Count == 0 && _falls.Count == 0) return;
         var origin = new XnaVector2(dot.Width * 0.5f, dot.Height * 0.5f);
         batch.Begin(SpriteSortMode.Deferred, BlendState.Additive, SamplerState.LinearClamp, DepthStencilState.None, RasterizerState.CullNone, null, world);
         foreach (var (_, (burst, start)) in _active)
@@ -271,6 +340,28 @@ public sealed class VolumeFireArt : IDisposable
                 var len = Math.Clamp(vel.Length() * 0.045f, 0f, 22f);
                 batch.Draw(dot, pos.ToXna(), null, color.ToXna(a), MathF.Atan2(vel.Y, vel.X), origin,
                     new XnaVector2((s * 2f + len) / dot.Width, s * 2f / dot.Height), SpriteEffects.None, 0f);
+            }
+        }
+        // 떨어지는 메테오 꼬리 불씨(2026-12-02): 바위가 지나온 자리에서 생겨 옆·위로 흩날리며 식음
+        foreach (var m in _falls)
+        {
+            var mseed = (uint)(m.Seed * 1_000_000f);
+            var last = (int)(m.Age / MeteorEmberStep);
+            var first = Math.Max(0, last - (int)MathF.Ceiling(MeteorEmberLife / MeteorEmberStep));
+            for (var i = first; i <= last; i++)
+            {
+                var te = m.Age - i * MeteorEmberStep;
+                if (te < 0f || te >= MeteorEmberLife) continue;
+                var key = StableHash.Of(mseed, (uint)i, 95u);
+                float R(uint salt) => StableHash.ToUnit(StableHash.Of(key, salt));
+                var side = new Vector2(R(1) - 0.5f, (R(2) - 0.5f) * 0.6f) * m.Radius * 1.6f;
+                var drift = new Vector2((R(3) - 0.5f) * 70f, -(25f + 55f * R(4))) * te;
+                var pos = FallCenter(m, m.Age - te) + side + drift;
+                var k = te / MeteorEmberLife;
+                var color = k < 0.3f ? Lerp(SparkHot, SparkMid, k / 0.3f) : Lerp(SparkMid, SparkCool, (k - 0.3f) / 0.7f);
+                var s = (1.4f + 1.7f * R(5)) * MathF.Sqrt(m.Scale);
+                batch.Draw(dot, pos.ToXna(), null, color.ToXna(MathF.Pow(1f - k, 1.3f) * m.Alpha), 0f, origin,
+                    new XnaVector2(s * 2f / dot.Width, s * 2f / dot.Height), SpriteEffects.None, 0f);
             }
         }
         // 날아가는 불덩이 꼬리 불씨: 지나온 자리에서 생겨 살짝 떠오르며 흩어져 식음
@@ -418,6 +509,7 @@ public sealed class VolumeFireArt : IDisposable
                 var k = Math.Clamp(t / 0.08f, 0f, 1f) * (1f - Math.Clamp((t - 0.5f) / (HazeBurstLife - 0.5f), 0f, 1f));
                 _haze.Add(new HazeItem(burst.Foot, burst.Radius * HazeBurstWidth, burst.Radius * HazeBurstHeight, burst.Seed, k));
             }
+        if (scene is not null) _haze.AddRange(_extraHaze);
         if (_balls.Count == 0 && _bursts.Count == 0 && _haze.Count == 0) return;
         var p = Common(world, size, iso, ground, camera, viewSize, time);
         if (_bursts.Count > 0)

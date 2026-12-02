@@ -5,7 +5,11 @@ using Matrix = Microsoft.Xna.Framework.Matrix;
 
 namespace DiabloDefenceRemastered.Rendering;
 
-/// <summary>메테오만의 낙하 암석·화염 꼬리·충돌·잔불. 시간과 판정은 기존 시뮬레이션 값을 읽는다.</summary>
+/// <summary>
+/// 메테오만의 낙하 암석·화염 꼬리·충돌·잔불. 시간과 판정은 기존 시뮬레이션 값을 읽는다.
+/// 2026-12-02 사용자 "메테오 돌을 3D 로, 텍스처도 어울리게": 3D 방이면 떨어지는 돌을 원화 대신 코드로 지은 바위(<see cref="MeteorRockMesh"/> — 현무암 + 빛나는 용암 틈,
+/// 구르며 떨어지고 땅에 가까울수록 틈이 달아오름)로 그린다. 3D 방이 없거나 셰이더를 못 읽으면 원화 돌.
+/// </summary>
 public sealed class MeteorArt : IDisposable
 {
     public const string Folder = "own/effects/meteor/";
@@ -18,6 +22,12 @@ public sealed class MeteorArt : IDisposable
     private readonly GroundAnimation? _groundAnimation;
     private readonly ImpactAnimation? _impactAnimation;
     private readonly List<Layer> _ground = new(16), _air = new(32);
+    private readonly MeteorRockMesh? _rockMesh;
+    /// <summary>떨어지는 돌(바닥 자리·바닥 위 가운데 높이 px·반지름 px·세기·열·나이·씨앗) — 3D 바위로, 아니면 원화 돌 층으로 그린다.</summary>
+    private readonly List<Rock> _rocks = new(8);
+    private readonly record struct Rock(Vector2 Foot, Vector2 Point, float Height, float Radius, float Scale, float Alpha, float Heat, float Age, float Progress, float Seed, uint Key);
+    /// <summary>바위 반지름(px, 낙하 배율 1)·가운데의 원화 바닥점 위 높이(px)·구르는 빠르기(라디안/초 — 최소·폭).</summary>
+    public const float RockRadius = 34f, RockLift = 40f, SpinMin = 3f, SpinSpread = 2.5f;
     private Texture2D? _core, _tail, _impact, _groundBase, _groundFlames, _pixel;
     private sealed record GroundAnimation(int Columns, int Rows, float FrameTime, Vector2 Origin, Vector2 BaseOrigin);
     private sealed record ImpactAnimation(int Columns, int Rows, float FrameTime, Vector2 Origin);
@@ -29,8 +39,8 @@ public sealed class MeteorArt : IDisposable
         AlphaSourceBlend = Blend.Zero, AlphaDestinationBlend = Blend.One,
     };
 
-    private MeteorArt(Effect effect, GroundAnimation? groundAnimation, ImpactAnimation? impactAnimation) =>
-        (_effect, _groundAnimation, _impactAnimation) = (effect, groundAnimation, impactAnimation);
+    private MeteorArt(Effect effect, GroundAnimation? groundAnimation, ImpactAnimation? impactAnimation, MeteorRockMesh? rockMesh) =>
+        (_effect, _groundAnimation, _impactAnimation, _rockMesh) = (effect, groundAnimation, impactAnimation, rockMesh);
     public bool Ready => _core is not null && _tail is not null;
     private bool GroundReady => Ready && _groundBase is not null && _groundFlames is not null && _groundAnimation is not null;
     private bool ImpactReady => Ready && _impact is not null && _impactAnimation is not null;
@@ -43,7 +53,7 @@ public sealed class MeteorArt : IDisposable
         {
             var effect = new Effect(device, File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Shaders", "Meteor.mgfxo")));
             log.Info("METEOR shader=on");
-            return new MeteorArt(effect, LoadGroundAnimation(log), LoadImpactAnimation(log));
+            return new MeteorArt(effect, LoadGroundAnimation(log), LoadImpactAnimation(log), MeteorRockMesh.TryLoad(device, log));
         }
         catch (Exception e)
         {
@@ -109,6 +119,7 @@ public sealed class MeteorArt : IDisposable
         (_core, _tail, _impact, _groundBase, _groundFlames, _pixel) = (core, tail, impact, groundBase, groundFlames, pixel);
         _ground.Clear();
         _air.Clear();
+        _rocks.Clear();
     }
 
     public void AddProjectile(Projectile p, float interpolation)
@@ -124,11 +135,18 @@ public sealed class MeteorArt : IDisposable
         var point = foot - new Vector2(0f, fall.Height * (1f - progress));
         var scale = fall.Scale;
         var fade = Math.Clamp(age / 0.08f, 0f, 1f);
+        // 꼬리 밝기는 바위 열을 따라(2026-12-02 — 땅에 가까울수록 달아오름)
         _air.Add(new Layer(_tail!, point - new Vector2(0f, 48f * scale), new Vector2(136f, 260f) * scale,
-            new Vector2(0.5f, 0.85f), 1f, age, progress, fade * 0.85f, seed));
-        _air.Add(new Layer(_core!, point, new Vector2(104f) * scale,
-            new Vector2(0.5f, 0.91f), 0f, age, progress, fade, seed));
+            new Vector2(0.5f, 0.85f), 1f, age, progress, fade * (0.7f + 0.3f * progress), seed));
+        _rocks.Add(new Rock(foot, point, fall.Height * (1f - progress) + RockLift * scale, RockRadius * scale, scale, fade,
+            0.45f + 0.55f * progress, age, progress, seed, StableHash.Of((uint)p.Id.Slot, (uint)p.Id.Gen, 77u)));
     }
+
+    /// <summary>
+    /// 불꽃은 입체 불(<see cref="VolumeFireArt"/> — 파이어 월과 같은 불기둥, 2026-12-02 사용자 "메테오 떨어진 뒤 불도 파이어월처럼")이 그린다:
+    /// 참이면 탄 바닥 돌만 그리고 거짓을 돌려 입체 불이 이 장판을 이어 받는다.
+    /// </summary>
+    public bool VolumeFlames { get; set; }
 
     public bool AddHazard(Hazard hazard, Vector2 pos, float age)
     {
@@ -139,6 +157,7 @@ public sealed class MeteorArt : IDisposable
         var seed = StableHash.ToUnit(hazard.Id.Key);
         // 바닥의 탄 돌은 고정하고, 불꽃만 실제 연속 원화로 교체한다. 두 층의 위치·칸 크기는 변하지 않는다.
         _ground.Add(new Layer(_groundBase!, pos, size, _groundAnimation!.BaseOrigin, 3f, age, hazard.Progress, fade, seed));
+        if (VolumeFlames) return false;
         _ground.Add(new Layer(_groundFlames!, pos, size, _groundAnimation.Origin, 5f, age, hazard.Progress, fade, seed));
         return true;
     }
@@ -157,7 +176,23 @@ public sealed class MeteorArt : IDisposable
     }
 
     public void DrawGround(SpriteBatch batch, Matrix world, Int2 size) => Draw(batch, world, size, _ground);
-    public void DrawAir(SpriteBatch batch, Matrix world, Int2 size) => Draw(batch, world, size, _air);
+    /// <summary>공중(화염 꼬리·폭발) 다음 떨어지는 돌: <paramref name="iso"/>(3D 방)와 바위 셰이더가 있으면 3D 바위, 아니면 원화 돌.</summary>
+    public void DrawAir(SpriteBatch batch, Matrix world, Int2 size, IsoMath? iso = null, DepthStencilState? depth = null, float time = 0f)
+    {
+        var rock3D = _rockMesh is not null && iso is not null;
+        if (!rock3D)
+            foreach (var r in _rocks)
+                _air.Add(new Layer(_core!, r.Point, new Vector2(104f) * r.Scale, new Vector2(0.5f, 0.91f), 0f, r.Age, r.Progress, r.Alpha, r.Seed));
+        Draw(batch, world, size, _air);
+        if (!rock3D || _rocks.Count == 0) return;
+        _rockMesh!.Clear();
+        foreach (var r in _rocks)
+        {
+            var spin = r.Age * (SpinMin + SpinSpread * StableHash.ToUnit(StableHash.Of(r.Key, 3u)));
+            _rockMesh.AddRock(IceShardMesh.ToIso(iso!.Value, r.Foot, r.Height), r.Radius / MeteorRockMesh.PxPerIsoUnit, r.Key, spin, r.Alpha, r.Heat);
+        }
+        _rockMesh.Draw(batch.GraphicsDevice, world * Matrix.CreateOrthographicOffCenter(0, size.X, size.Y, 0, 0, -1), iso!.Value, depth, time);
+    }
 
     private void Draw(SpriteBatch batch, Matrix world, Int2 size, List<Layer> layers)
     {
@@ -213,5 +248,9 @@ public sealed class MeteorArt : IDisposable
         1f / animation.Columns - 1f / texture.Width,
         1f / animation.Rows - 1f / texture.Height);
 
-    public void Dispose() => _effect.Dispose();
+    public void Dispose()
+    {
+        _effect.Dispose();
+        _rockMesh?.Dispose();
+    }
 }

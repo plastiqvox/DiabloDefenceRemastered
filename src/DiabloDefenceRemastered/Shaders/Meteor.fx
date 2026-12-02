@@ -31,6 +31,28 @@ float Noise(float2 p)
     float2 a = floor(p), f = frac(p); f = f*f*(3-2*f);
     return lerp(lerp(Hash(a),Hash(a+float2(1,0)),f.x),lerp(Hash(a+float2(0,1)),Hash(a+1),f.x),f.y);
 }
+// 불 색 맞추기(2026-12-02 사용자 "다른 불길과 비슷한 불색으로"): 파이어 월·파이어볼·바닥 불(VolumeFire.fx Ramp)과 같은 흑체 색 띠로 불 픽셀만 다시 칠한다.
+// 그림은 미리 곱한 알파라 색을 나눠 꺼내고, 따뜻한 정도(빨강 − 파랑)로 불만 고른다 — 연기·먼지·돌의 회색은 그대로.
+#define FIRE_GRADE 0.85
+float3 Ramp(float t)
+{
+    float3 c = lerp(float3(0.35, 0.03, 0.00), float3(1.00, 0.24, 0.02), saturate(t / 0.35));
+    c = lerp(c, float3(1.00, 0.55, 0.10), saturate((t - 0.35) / 0.35));
+    return lerp(c, float3(1.00, 0.88, 0.55), saturate((t - 0.75) / 0.25));
+}
+float4 FireGrade(float4 c)
+{
+    if (c.a < 0.004) return c;
+    float3 s = c.rgb / c.a;
+    float warm = smoothstep(0.08, 0.35, s.r - s.b);
+    // 색 = 휘도로 고른 띠 색(주황 중간 → 밝은 심만 흰 노랑), 밝기 = 원래 가장 밝은 채널. 가장 밝은 채널로 색을 고르면 꼬리 전체가 흰 노랑으로 바랬다
+    float bright = max(s.r, max(s.g, s.b));
+    float heat = saturate(dot(s, float3(0.3, 0.59, 0.11)) * 1.25);   // 휘도 그대로면 파이어 월보다 붉었다 → 한 단계 밝은 쪽
+    float3 r = Ramp(heat);
+    s = lerp(s, r * (bright / max(r.r, 0.001)), warm * FIRE_GRADE);
+
+    return float4(s * c.a, c.a);
+}
 float4 GroundPS(VSOut i)
 {
     float4 c = tex2D(SpriteSampler,i.Tex);
@@ -61,7 +83,7 @@ float4 ImpactPS(VSOut i)
     // 고정된 착탄점에서 점화·폭발·파편 비산·분진 소멸의 실제 원화를 한 번 재생한다.
     float4 a = tex2D(SpriteSampler,ImpactFrame.xy+i.Tex*ImpactFrame.zw);
     float4 b = tex2D(SpriteSampler,ImpactNextFrame.xy+i.Tex*ImpactNextFrame.zw);
-    float4 c = lerp(a,b,ImpactFrameBlend);
+    float4 c = FireGrade(lerp(a,b,ImpactFrameBlend));
     c *= smoothstep(0.02,0.16,c.a);
     if (Emission > 0.5)
     {
@@ -101,7 +123,7 @@ float4 MainPS(VSOut i) : COLOR0
         float phase = frac(Age*1.7+Seed);
         float shift = 0.32*height;
         float2 a = uv+float2(0,phase*shift), b=uv+float2(0,frac(phase+0.5)*shift);
-        float4 c = lerp(tex2D(SpriteSampler,a),tex2D(SpriteSampler,b),abs(phase*2-1));
+        float4 c = FireGrade(lerp(tex2D(SpriteSampler,a),tex2D(SpriteSampler,b),abs(phase*2-1)));
         float hot = smoothstep(0.22,0.78,max(c.r,max(c.g,c.b)));
         float breakup = lerp(0.40,1.0,smoothstep(0.18,0.70,noise));
         c *= smoothstep(0.02,0.16,c.a)*lerp(1.0,breakup,height*(1-hot*0.5));
