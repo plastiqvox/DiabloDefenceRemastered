@@ -17,7 +17,7 @@
     // 주인공이 불기둥 가장자리에 붙으면 다 들리고 260px 떨어지면 0(hear_radius)
     { "id": "snd_d2_fireloop", "files": ["d2/sound/fireloop.wav"], "category": "ambient", "loop": true, "volume": 0.9, "hear_radius": 260 },
     { "id": "snd_guardian",  "files": ["d1/sound/sfx/misc/grdlanch.wav"], "category": "weapon_fire" },
-    // 디아1 주문 1묶음(2026-11-17): 플레임 웨이브, 스톤 커스, 블러드 스타. 라이트닝 월은 snd_lightning, 인페르노는 전용 소리가 없어 snd_fbolt
+    // 디아1 주문 1묶음(2026-11-17): 플레임 웨이브, 스톤 커스, 블러드 스타. 라이트닝 월은 snd_lightning, 인페르노는 전용 소리가 없어 snd_fbolt(2026-12-02 채널이 되며 디아2 불 시전·인페르노 반복으로)
     { "id": "snd_flame_wave",  "files": ["d1/sound/sfx/misc/flamwave.wav"], "category": "weapon_fire" },
     { "id": "snd_stone_curse", "files": ["d1/sound/sfx/misc/scurse.wav"],   "category": "weapon_fire" },
     // 디아2 주문(2026-11-18 "소리도 디아2 꺼 써도 돼" — 가져오기 d2 명령, Assets/d2/sound). 프로즌 오브 전용 소리는 원본 표에 없어 얼음 화살
@@ -39,6 +39,9 @@
     { "id": "snd_d2_poisonnova",    "files": ["d2/sound/poisonnova.wav"],    "category": "weapon_fire" },
     { "id": "snd_d2_corpseexplode", "files": ["d2/sound/corpseexplode1.wav"], "category": "weapon_fire" },
     { "id": "snd_d2_icebolt",       "files": ["d2/sound/icebolt2.wav"],      "category": "weapon_fire" },
+    // 인페르노(2026-12-02 사용자 "소리 바꾸자" — 누르는 동안 뿜는 채널이 되며 파이어볼트 한 번 소리만 났다): 누를 때 소서리스 불 시전, 누르는 동안 인페르노 반복
+    { "id": "snd_d2_firecast",      "files": ["d2/sound/firecast.wav"],      "category": "weapon_fire" },
+    { "id": "snd_d2_infernoloop",   "files": ["d2/sound/infernoloop.wav"],   "category": "weapon_fire", "loop": true, "volume": 0.8 },
     { "id": "snd_hydra_summon",     "files": ["own/sound/hydra_summon.wav"], "category": "weapon_fire" },
     { "id": "snd_blood_star",  "files": ["d1/sound/sfx/misc/blodstar.wav"], "category": "weapon_fire" },
     // 무기 맞음: 불 계열 / 번개·비전 계열. 같은 소리 반복이 덜 거슬리게 ±5%

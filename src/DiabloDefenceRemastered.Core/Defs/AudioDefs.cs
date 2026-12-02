@@ -85,6 +85,8 @@ public sealed record SoundBindingsDef
 public sealed record FireSoundsDef
 {
     public DefRef<SoundDef>? Fire { get; init; }
+    /// <summary>채널 무기(2026-12-02 인페르노 — <c>base.channel</c>)를 누르고 있는 동안 반복하는 소리(<c>loop</c> 소리, 무기만). 장판 반복과 같은 칸(<c>HazardLoops</c>).</summary>
+    public DefRef<SoundDef>? Loop { get; init; }
 }
 
 public sealed record UnitSoundsDef

@@ -81,7 +81,7 @@ public class RealAudioDataTests
         [
             "$.sound_bindings.effects.fx_bolt_hit", "$.sound_bindings.effects.fx_electrocute", "$.sound_bindings.effects.fx_fire_explosion", "$.sound_bindings.effects.fx_fireball_explosion", "$.sound_bindings.effects.fx_lightning_arc_hit", "$.sound_bindings.effects.fx_meteor_explode", "$.sound_bindings.effects.fx_portal_red",
             "$.sound_bindings.enemies.skeleton_king",
-            "$.sound_bindings.hazard_loops.fx_fire_wall",
+            "$.sound_bindings.hazard_loops.fx_fire_wall", "$.sound_bindings.hazard_loops.fx_meteor_fire",
             "$.sound_bindings.hero.sorcerer",
             "$.sound_bindings.music.stage_cathedral",
             "$.sound_bindings.pickups.gem_blue", "$.sound_bindings.pickups.gem_green", "$.sound_bindings.pickups.gem_red",
@@ -108,7 +108,7 @@ public class RealAudioDataTests
         var b = defs.SoundBindings;
         var used = new HashSet<string>(StringComparer.Ordinal);
         void Use(DefRef<SoundDef>? r) { if (r is not null) used.Add(r.Id); }
-        foreach (var v in b.Weapons.Values.Concat(b.Projectiles.Values)) Use(v.Fire);
+        foreach (var v in b.Weapons.Values.Concat(b.Projectiles.Values)) { Use(v.Fire); Use(v.Loop); }   // loop = 채널 무기 반복(2026-12-02 인페르노)
         foreach (var v in b.Effects.Values.Concat(b.HazardLoops.Values).Concat(b.Ui.Values)) Use(v);
         foreach (var v in b.SpriteSets.Values) { Use(v.Attack); Use(v.Hit); Use(v.Death); Use(v.Special); }
         foreach (var v in b.Enemies.Values) { Use(v.Attack); Use(v.Hit); Use(v.Death); Use(v.Special); Use(v.Voice); }

@@ -40,6 +40,13 @@ public readonly record struct WeaponStats
     public float BounceRange { get; init; }
     /// <summary>장판을 한 줄로(2026-11-15 파이어 월 — <c>base.line</c> 1): 주인공 → 대상과 수직인 줄에 반경 × 1.6 간격으로.</summary>
     public bool Line { get; init; }
+    /// <summary>
+    /// 채널(2026-12-02 인페르노 — <c>base.channel</c> 1): 키를 누르는 동안 쏜다(처음 <c>mana_cost</c>, 그 뒤 초당 <see cref="ManaPerSec"/>),
+    /// 떼거나 마나가 모자라면 멈추고 쿨이 돈다. 그동안 이동 배율 <see cref="ChannelMoveMul"/>, 조준은 <see cref="TurnRate"/>(도/초)로 돈다.
+    /// </summary>
+    public bool Channel { get; init; }
+    public float ManaPerSec { get; init; }
+    public float ChannelMoveMul { get; init; }
 
     /// <summary>그림 크기 배율 1 + area_pct(기획 13.2 "그림 크기만").</summary>
     public float AreaMul { get; init; }
@@ -103,6 +110,9 @@ public readonly record struct WeaponStats
             Range = src.Get("range", 0f),
             BounceRange = src.Get("bounce_range", 200f),
             Line = src.Get("line", 0f) > 0f,
+            Channel = src.Get("channel", 0f) > 0f,
+            ManaPerSec = src.Get("mana_per_sec", 0f),
+            ChannelMoveMul = src.Get("channel_move_mul", 1f),
             AreaMul = areaMul,
             DamagePct = stats[StatKey.DamagePct],
             CritChance = stats[StatKey.CritChance],

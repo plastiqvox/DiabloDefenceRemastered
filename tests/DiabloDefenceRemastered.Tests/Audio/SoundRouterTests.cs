@@ -247,6 +247,32 @@ public class SoundRouterTests
         Assert.Equal(1f, new HazardLoops(new SoundRouter(D)).Gain("snd_loop"));   // 들리는 거리가 없으면 늘 1
     }
 
+    /// <summary>채널 무기 반복(2026-12-02 인페르노): 주인공이 그 칸을 누르고 있는 동안(<c>Hero.ChannelSlot</c>) 무기의 <c>loop</c> 를 켜 두고, 멈추면 끈다.</summary>
+    [Fact]
+    public void HazardLoops_ChannelWeaponLoop_WhileChanneling()
+    {
+        var tw = NewWorld();
+        var defs = new GameDefs
+        {
+            Sounds = D.Sounds, Effects = D.Effects, Weapons = D.Weapons,
+            SoundBindings = D.SoundBindings with { Weapons = new Dictionary<string, FireSoundsDef> { [TestDefs.WeaponId] = new() { Loop = DefRef<SoundDef>.To(D.Sounds.Get("snd_loop")) } } },
+        };
+        var loops = new HazardLoops(new SoundRouter(defs));
+        var started = new List<SoundDef>();
+        var stopped = new List<SoundDef>();
+        var hero = tw.World.Hero;
+        hero.Weapons[0].Def = D.Weapons.Get(TestDefs.WeaponId);
+
+        loops.Update(tw.World, started, stopped);
+        Assert.Empty(started);
+        hero.ChannelSlot = 0;
+        loops.Update(tw.World, started, stopped);
+        Assert.Equal(["snd_loop"], started.Select(s => s.Id));
+        hero.ChannelSlot = -1;
+        loops.Update(tw.World, started, stopped);
+        Assert.Equal(["snd_loop"], stopped.Select(s => s.Id));
+    }
+
     [Fact]
     public void Pipeline_MutedAndSoundSameCounts_SinkOnlyWhenNotMuted()
     {

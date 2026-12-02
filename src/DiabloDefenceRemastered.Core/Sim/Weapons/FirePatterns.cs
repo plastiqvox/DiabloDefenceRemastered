@@ -591,12 +591,49 @@ internal sealed class StreamPattern : IFirePattern
 
     public void Tick(World world, int slotIndex, ref WeaponSlot slot, in WeaponStats stats)
     {
+        if (stats.Channel)
+        {
+            if (slot.Pattern.Active && world.Hero.ChannelSlot == slotIndex) Channel(world, slotIndex, ref slot, stats);
+            return;
+        }
         if (slot.Pattern.BurstLeft <= 0) return;
         slot.Pattern.BurstTimer -= World.Dt;
         while (slot.Pattern.BurstLeft > 0 && slot.Pattern.BurstTimer <= 1e-5f)
         {
             Next(world, slotIndex, ref slot, stats);
             slot.Pattern.BurstTimer += stats.BurstInterval;
+        }
+    }
+
+    /// <summary>
+    /// 채널(2026-12-02 사용자 "키를 누르는 동안 발사, 이동 가능, 한쪽 방향만 말고 — 아우렐리온 솔처럼"): 키를 누르는 동안(멈춤은 <c>WeaponsSystem</c>)
+    /// <c>burst_interval</c> 마다 한 발. 줄기 방향(<c>Pattern.Angle</c>)은 원하는 쪽으로 <c>turn_rate</c>(도/초)만큼씩 돈다 —
+    /// 원하는 쪽 = 조준 입력(오른쪽 스틱·자동 조작) → 이동 방향 → 잡은 대상(사거리 1.3배 안) → 그대로.
+    /// </summary>
+    private static void Channel(World world, int slotIndex, ref WeaponSlot slot, in WeaponStats stats)
+    {
+        var hero = world.Hero;
+        var cmd = world.Command;
+        Vector2? want = null;
+        if (cmd.Aim.LengthSquared() > 0.01f) want = cmd.Aim;
+        else if (cmd.Move.LengthSquared() > 0.01f) want = cmd.Move;
+        else if (world.Enemies.Get(hero.TargetId) is { IsTargetable: true } e
+                 && Vector2.DistanceSquared(e.Pos, hero.Pos) <= MathF.Pow(MathF.Max(stats.Range, 1f) * 1.3f, 2f)
+                 && Vector2.DistanceSquared(e.Pos, hero.Pos) > 1f)
+            want = e.Pos - hero.Pos;
+        if (want is { } dir)
+        {
+            var target = MathF.Atan2(dir.Y, dir.X);
+            var diff = MathF.IEEERemainder(target - slot.Pattern.Angle, MathF.Tau);
+            var step = (stats.TurnRate > 0f ? stats.TurnRate : 360f) * (MathF.PI / 180f) * World.Dt;
+            slot.Pattern.Angle += Math.Clamp(diff, -step, step);
+        }
+        slot.Pattern.BurstTimer -= World.Dt;
+        while (slot.Pattern.BurstTimer <= 1e-5f)
+        {
+            ShootAt(world, slotIndex, slot.Def!, stats, slot.Pattern.Counter, slot.Pattern.Angle);
+            slot.Pattern.Counter++;
+            slot.Pattern.BurstTimer += MathF.Max(stats.BurstInterval, World.Dt);
         }
     }
 
@@ -616,8 +653,14 @@ internal sealed class StreamPattern : IFirePattern
         var point = Targetings.FacingPoint(world, origin, 1f);
         FirePatterns.TargetingOf(def)?.Aim(world, origin, shot, out point, out _);
         var center = FirePatterns.Dir(origin, point, world.Hero.Facing);
-        var a = MathF.Atan2(center.Y, center.X) + stats.Spread * 0.5f * (MathF.PI / 180f) * Wobble(shot);
-        var p = HeroShots.Spawn(world, slotIndex, def, stats, origin, new Vector2(MathF.Cos(a), MathF.Sin(a)), stats.Speed);
+        ShootAt(world, slotIndex, def, stats, shot, MathF.Atan2(center.Y, center.X));
+    }
+
+    /// <summary>줄기 가운데 각 <paramref name="angle"/>(라디안)에서 발 번호만큼 spread 안 흔들림을 얹어 한 발.</summary>
+    private static void ShootAt(World world, int slotIndex, WeaponDef def, in WeaponStats stats, int shot, float angle)
+    {
+        var a = angle + stats.Spread * 0.5f * (MathF.PI / 180f) * Wobble(shot);
+        var p = HeroShots.Spawn(world, slotIndex, def, stats, world.Hero.Pos, new Vector2(MathF.Cos(a), MathF.Sin(a)), stats.Speed);
         p.Motion = MotionKind.Straight;
         p.PierceLeft = stats.Pierce;
         if (stats.Range > 0f) p.RangeLeft = stats.Range;

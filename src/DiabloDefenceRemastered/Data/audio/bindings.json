@@ -16,7 +16,7 @@
       "charged_bolt":    { "fire": "snd_cbolt" },
       // 디아1 주문 1묶음(2026-11-17)
       "flame_wave":      { "fire": "snd_flame_wave" },
-      "inferno":         { "fire": "snd_fbolt" },
+      "inferno":         { "fire": "snd_d2_firecast", "loop": "snd_d2_infernoloop" },   // 2026-12-02 채널 — 누를 때 불 시전, 누르는 동안 인페르노 반복(D2)
       "blood_star":      { "fire": "snd_blood_star" },
       "lightning_wall":  { "fire": "snd_lightning" },
       "stone_curse":     { "fire": "snd_stone_curse" },
@@ -113,7 +113,8 @@
     },
     // 장판 반복(2026-12-02): 파이어 월 불기둥이 있는 동안 불 타는 소리 — 가까울수록 크게(소리 hear_radius)
     "hazard_loops": {
-      "fx_fire_wall": "snd_d2_fireloop"
+      "fx_fire_wall": "snd_d2_fireloop",
+      "fx_meteor_fire": "snd_d2_fireloop"   // 메테오 떨어진 자리 불(2026-12-02 — 파이어 월과 같은 불)
     },
     "rewards": {
       "reward_tome":  { "collect": "snd_invbook", "open": "snd_readbook" },

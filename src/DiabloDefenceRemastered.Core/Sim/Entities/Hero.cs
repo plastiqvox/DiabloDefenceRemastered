@@ -148,6 +148,12 @@ public sealed partial class Hero
     public float SpellCastTotal;
     public int SpellCastSlot = -1;
     /// <summary>
+    /// 채널 주문(2026-12-02 사용자 "인페르노는 키를 누르는 동안 발사 — 아우렐리온 솔처럼"): 누르고 있는 무기 칸(없으면 −1)·그동안의 이동 배율(<c>base.channel_move_mul</c>).
+    /// 방 사이에 넘기지 않음.
+    /// </summary>
+    public int ChannelSlot = -1;
+    public float ChannelMoveMul = 1f;
+    /// <summary>
     /// 지금 시전 그림을 튼 주문(2026-11-29 사용자 "빙결 계열 마법을 들고 있으면 전기 마법을 써도 캐릭터 주변에 빙결 광원" — 시전이 끝난 뒤에도 그림이 이어지는 동안
     /// 같은 시전 동작을 쓰는 첫 무기로 원소를 정해, 번개 동작을 같이 쓰는 빙결 주문이 앞 칸이면 번개 주문에 빙결 빛이 났다). 그리기만 읽는다.
     /// </summary>
@@ -259,6 +265,8 @@ public sealed partial class Hero
         BlinkRecharge = BlinkCast = BlinkInvulnTime = 0f;
         SpellCast = SpellCastTotal = 0f;
         SpellCastSlot = -1;
+        ChannelSlot = -1;
+        ChannelMoveMul = 1f;
         CastAnimSpell = null;
         BlinkDir = Vector2.Zero;
         BlinkDeniedTick = int.MinValue / 2;

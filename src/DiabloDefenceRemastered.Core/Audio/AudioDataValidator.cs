@@ -121,7 +121,7 @@ public sealed class AudioDataValidator : IDataValidator
             if (!table.TryGet(key, out _)) ctx.Add(BindingsFile, path, $"{kind} '{key}' 가 없다{Suggest(key, table)}");
         }
 
-        foreach (var (k, v) in Sorted(b.Weapons)) { var p = $"{root}.weapons.{k}"; Target(k, defs.Weapons, "무기", p); Sound(v.Fire, $"{p}.fire"); }
+        foreach (var (k, v) in Sorted(b.Weapons)) { var p = $"{root}.weapons.{k}"; Target(k, defs.Weapons, "무기", p); Sound(v.Fire, $"{p}.fire"); Sound(v.Loop, $"{p}.loop", loop: true); }
         foreach (var (k, v) in Sorted(b.Projectiles)) { var p = $"{root}.projectiles.{k}"; Target(k, defs.Projectiles, "투사체", p); Sound(v.Fire, $"{p}.fire"); }
         foreach (var (k, v) in Sorted(b.Effects)) { var p = $"{root}.effects.{k}"; Target(k, defs.Effects, "이펙트", p); Sound(v, p); }
         foreach (var (k, v) in Sorted(b.HazardLoops)) { var p = $"{root}.hazard_loops.{k}"; Target(k, defs.Effects, "이펙트", p); Sound(v, p, loop: true); }

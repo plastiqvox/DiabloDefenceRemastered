@@ -328,6 +328,51 @@ public class WeaponTests
         Assert.All(shots, p => Assert.Equal(99, p.PierceLeft));
     }
 
+    /// <summary>
+    /// 2026-12-02 채널 stream(사용자 "인페르노는 키를 누르는 동안 — 아우렐리온 솔처럼"): 누르는 동안 burst_interval 마다 한 발, 처음 mana_cost + 초당 mana_per_sec,
+    /// 줄기는 이동 방향으로 turn_rate(도/초)씩 돌고, 떼면 멈추고 쿨이 돈다. 그동안 이동 배율은 channel_move_mul.
+    /// </summary>
+    [Fact]
+    public void Stream_Channel_FiresWhileHeld_DrainsMana_TurnsTowardMove_StopsOnRelease()
+    {
+        var flame = CombatKit.MagicMissile() with { Id = "t_chan", Pattern = "stream", Targeting = Targetings.Part("facing", 300f), MaxLevel = 1, ManaCost = 10f,
+            Levels = new Dictionary<string, float?[]> { ["damage"] = [1], ["count"] = [1], ["pierce"] = [99], ["cooldown"] = [0.5f], ["spread"] = [0] },
+            Base = new Dictionary<string, float> { ["speed"] = 200, ["range"] = 150, ["burst_interval"] = 0.05f,
+                                                   ["channel"] = 1, ["mana_per_sec"] = 20, ["channel_move_mul"] = 0.5f, ["turn_rate"] = 90 } };
+        var t = CombatKit.World(CombatKit.Defs(extraWeapons: [flame]));
+        var w = t.World;
+        CombatKit.ClearWeapons(w);
+        CombatKit.SetWeapon(w, 0, "t_chan", 1);
+        w.Combat.Mods[(int)StatKey.MaxMana] = 100f;
+        w.Combat.Mods[(int)StatKey.ManaRegen] = 0f;
+        DiabloDefenceRemastered.Core.Sim.Heroes.HeroStats.Recompute(w);
+        w.Hero.Mana = 100f;
+        t.Hero.Facing = new Vector2(1, 0);
+        void Step(Vector2 move, bool held)
+        {
+            w.Command = new PlayerCommand(move, held ? CommandButtons.Spell1 : CommandButtons.None);
+            t.Step();
+        }
+
+        for (var i = 0; i < 60; i++) Step(Vector2.Zero, true);   // 1초
+        ref var slot = ref w.Hero.Weapons[0];
+        Assert.Equal(0, w.Hero.ChannelSlot);
+        Assert.InRange(slot.Pattern.Counter, 19, 21);            // 0.05초마다 한 발
+        Assert.Equal(100f - 10f - 20f, w.Hero.Mana, 0);          // 처음 10 + 초당 20
+        Assert.Equal(0.5f, w.Hero.ChannelMoveMul);
+
+        for (var i = 0; i < 30; i++) Step(new Vector2(0, 1), true);   // 아래로 걸으며 0.5초 — 초당 90도 → 45도
+        Assert.Equal(45f, w.Hero.Weapons[0].Pattern.Angle * 180f / MathF.PI, 0);
+
+        Step(Vector2.Zero, false);                                // 떼면 멈춤·쿨
+        Assert.Equal(-1, w.Hero.ChannelSlot);
+        Assert.False(w.Hero.Weapons[0].Pattern.Active);
+        Assert.True(w.Hero.Weapons[0].Cooldown > 0f);
+        var shots = w.Hero.Weapons[0].Pattern.Counter;
+        for (var i = 0; i < 10; i++) Step(Vector2.Zero, false);
+        Assert.Equal(shots, w.Hero.Weapons[0].Pattern.Counter);
+    }
+
     [Fact]
     public void GroundPool_HitsInRadius_PerEnemyInterval()
     {

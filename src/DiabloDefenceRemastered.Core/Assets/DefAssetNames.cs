@@ -100,7 +100,7 @@ public static class DefAssetNames
         foreach (var (id, s) in b.Enemies) Bind([defs.Enemies.TryGet(id, out var e) ? e : null], [s.Attack, s.Hit, s.Death, s.Special, s.Voice]);
         foreach (var (id, s) in b.SpriteSets)
             Bind(defs.Enemies.All.Where(e => e.Sprites.Id == id).Cast<IDef>().Concat(defs.HeroClasses.All.Where(h => h.Sprites.Id == id)), [s.Attack, s.Hit, s.Death, s.Special]);
-        foreach (var (id, s) in b.Weapons) Bind([defs.Weapons.TryGet(id, out var w) ? w : null], [s.Fire]);
+        foreach (var (id, s) in b.Weapons) Bind([defs.Weapons.TryGet(id, out var w) ? w : null], [s.Fire, s.Loop]);
         foreach (var (id, s) in b.Projectiles)
             Bind(defs.Projectiles.TryGet(id, out var p) && reachers.TryGetValue(p, out var who) ? who : [], [s.Fire]);
         foreach (var (id, s) in b.Effects)

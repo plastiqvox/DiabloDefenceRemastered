@@ -41,6 +41,7 @@ public sealed class HeroControlSystem : ISimSystem
         var slow = crowd is not null && hero.TouchingCount >= crowd.Touching ? crowd.Mul : 1f;
         if (hero.ChillTime > 0f && world.Defs.Rules.Hero?.Chill is { } chill) slow *= chill.MoveMul;   // 냉기 둔화(기획 9.3) — 붐빔 둔화와 곱
         hero.MoveSpeed = HeroStats.MoveSpeed(hero) * slow * Weapons.Procs.MoveMul(hero);   // 신속(2026-11-15)
+        if (hero.ChannelSlot >= 0) hero.MoveSpeed *= hero.ChannelMoveMul;   // 채널 주문 중(2026-12-02 인페르노) — 천천히 걸으며 쏜다
         if (HeroBlink.Step(world))
         {
             // 시전 중: 시전 클립(무기가 다른 시전 클립을 틀고 있으면 그것), 도착 틱: 서기와 같은 규칙
@@ -63,6 +64,15 @@ public sealed class HeroControlSystem : ISimSystem
 
         var move = world.Outcome == RunOutcome.Running ? world.Command.Move : Vector2.Zero;
         var len = move.Length();
+        // 채널 주문 중 서 있으면: 줄기 쪽을 보고 그 주문의 시전 그림을 되풀이(걸으면 아래 걷기 — 이동 방향이 곧 줄기 방향)
+        if (hero.ChannelSlot >= 0 && len <= 1e-3f && hero.Weapons[hero.ChannelSlot].Def is { } channel)
+        {
+            var angle = hero.Weapons[hero.ChannelSlot].Pattern.Angle;
+            hero.Intent = MoveIntent.Hold;
+            hero.Facing = new Vector2(MathF.Cos(angle), MathF.Sin(angle));
+            Animate(world, hero, channel.CastClip, loop: true);
+            return;
+        }
         if (len > 1e-3f)
         {
             var dir = move / len;

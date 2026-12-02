@@ -111,6 +111,9 @@
     { "out": "d2/sound/portalopen.wav",    "path": "data\\global\\sfx\\object\\portalopen.wav" },
     { "out": "d2/sound/portalenter.wav",   "path": "data\\global\\sfx\\skill\\misc\\portalenter.wav" },
     // 파이어 월 불 타는 반복음(2026-12-02 사용자 "파이어월 주변에 가면 불 타는 소리" — 후보 중 2번): sounds.txt ESOUND_DIABLO_FIREWALL(디아블로 파이어 월)
-    { "out": "d2/sound/fireloop.wav",      "path": "data\\global\\sfx\\monster\\andariel\\fireloop.wav" }
+    { "out": "d2/sound/fireloop.wav",      "path": "data\\global\\sfx\\monster\\andariel\\fireloop.wav" },
+    // 인페르노(2026-12-02 사용자 "소리 바꾸자" — 누르는 동안 뿜는 채널): 소서리스 불 시전(ESOUND_SORCERESS_CAST_FIRE)·인페르노 반복(ESOUND_SORCERESS_INFERNO)
+    { "out": "d2/sound/firecast.wav",      "path": "data\\global\\sfx\\skill\\sorceress\\firecast.wav" },
+    { "out": "d2/sound/infernoloop.wav",   "path": "data\\global\\sfx\\skill\\sorceress\\infernoloop.wav" }
   ]
 }

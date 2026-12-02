@@ -4,6 +4,7 @@ namespace DiabloDefenceRemastered.Core.Audio;
 /// 장판 반복 소리 (설계서 7.9, 기획 12.7 "장판 수와 상관없이 하나" — 순수 로직, 소유 WP8). 프레임마다 <c>World.Hazards</c> 에서
 /// <c>hazard_loops</c> 에 연결된 이펙트의 장판이 하나라도 살아 있는지 보고, 소리 ID 마다 반복 하나를 켜 두거나 끈다.
 /// 반복 소리는 <see cref="SoundMixer"/> 의 동시 수에 들지 않는다(재생 쪽 반복 칸 — 7.9 "목소리 칸").
+/// 2026-12-02: 채널 무기(<c>Hero.ChannelSlot</c> — 인페르노)를 누르고 있는 동안 그 무기의 <c>weapons.*.loop</c> 도 같은 방식으로 켜 둔다.
 /// 2026-12-02: 소리에 <c>hear_radius</c> 가 있으면 주인공과 가장 가까운 그 장판 가장자리까지의 거리로 크기(<see cref="Gain"/>)도 센다 — 다가가면 커지고 멀어지면 0.
 /// </summary>
 public sealed class HazardLoops(SoundRouter router)
@@ -54,6 +55,14 @@ public sealed class HazardLoops(SoundRouter router)
                     started.Add(sound);
                 }
             }
+        }
+        // 채널 무기를 누르고 있는 동안의 반복(주인공이 내는 소리 — 거리 없음)
+        if (world.Hero.ChannelSlot >= 0 && world.Hero.Weapons[world.Hero.ChannelSlot].Def is { } channel
+            && router.Defs.SoundBindings.Weapons.TryGetValue(channel.Id, out var ws) && router.Resolve(ws.Loop) is { } channelLoop
+            && _want.Add(channelLoop.Id) && !_active.ContainsKey(channelLoop.Id))
+        {
+            _active[channelLoop.Id] = channelLoop;
+            started.Add(channelLoop);
         }
 
         _scratch.Clear();

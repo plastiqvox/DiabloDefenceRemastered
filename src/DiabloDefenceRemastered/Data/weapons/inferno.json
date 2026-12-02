@@ -5,15 +5,18 @@
 // 손에서 작게 나와 커졌다 흩어진다. 한 적이 줄기 대부분을 맞으므로 발당 피해를 낮춤(한 대상 최대: 1레벨 약 13 → 8레벨 약 42, 예전 부채 가운데 적 약 9 → 37).
 // 사용자 "디아2 에셋 기반으로": 가산 혼합·주황 색조는 겹친 불덩이가 하얀 띠로 뭉개져 원화의 결(밝은 심·붉은 테두리·어두운 끝)이 안 보여 알파 혼합·원색으로.
 // 간격 0.05·0.03초는 불덩이가 염주처럼 띄엄띄엄 보여 0.02초.
+// 2026-12-02 사용자 "키를 누르는 동안 발사 — 이동이 안 되고 한쪽 방향만, 롤로 치면 아우렐리온 솔처럼": 채널(base.channel) — 누르면 마나 10, 그 뒤 초당 15,
+// 떼거나 마나가 모자라면 멈추고 쿨(짧게). 그동안 반 속도로 걷고, 줄기는 이동 방향(서 있으면 잡은 대상, 없으면 그대로)으로 초당 200도씩 돈다. count 는 채널에서 쓰지 않음.
 {
   "weapons": [
     { "id": "inferno", "circle": 2, "element": "fire", "burn": "all", "name": "인페르노", "icon": { "sprite": "icon_inferno" }, "cast_clip": "cast_fire", "mana_cost": 10, "cast_time": 0.15,
       "pattern": "stream", "targeting": { "type": "nearest", "radius": 180 }, "projectile": "pj_inferno_flame",
       "max_level": 8,
-      "base": { "speed": 215, "range": 160, "knockback": 1, "burst_interval": 0.02 },
+      "base": { "speed": 215, "range": 160, "knockback": 1, "burst_interval": 0.02,
+                "channel": 1, "mana_per_sec": 15, "channel_move_mul": 0.5, "turn_rate": 200 },
       "levels": {
         "damage":   [0.6, 0.7, 0.77, 0.87, 0.97, 1.07, 1.17, 1.4],
-        "cooldown": [1.2, 1.1, 1.1, 1.0, 1.0, 0.9, 0.9, 0.8],
+        "cooldown": [0.4, 0.4, 0.35, 0.35, 0.3, 0.3, 0.25, 0.25],
         "count":    [21, 21, 23, 23, 24, 24, 27, 30],
         "pierce":   [99, 99, 99, 99, 99, 99, 99, 99],
         "spread":   [14, 14, 16, 16, 18, 18, 20, 20] } }
