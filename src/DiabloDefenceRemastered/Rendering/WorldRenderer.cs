@@ -202,9 +202,10 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                                world.Gates.Values.SelectMany(z => z.Cells).Select(c => bloodGrid.Iso.CellCenter(c.X, c.Y)))
             : [];
         _bloodRipples.Reset(_bloodPools.Count);
-        // 도착 포탈: 방 월드면 지금 주인공 자리·틱, 들어올 때 푸른 포탈 소리
+        // 도착 포탈: 방 월드면 주인공 시작 자리 뒤·지금 틱, 들어올 때 푸른 포탈 소리
         _arrivalTick = world.Room is not null ? world.Tick : -1;
-        _arrivalPos = world.Hero.Pos;
+        _arrivalPos = world.Hero.Pos - new Vector2(0f, EmergeBack);   // 포탈은 시작 자리 뒤 — 주인공이 그 안에서 걸어 나옴(2026-12-03)
+        _arrivalFacing = world.Hero.Facing;
         _arrivalCloseSound = false;
         _portalCloseSounds.Clear();
         _debugPortal = null;
@@ -239,6 +240,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         var shake = _app.Save.Settings.ScreenShake ? ShakeMath.Offset(world.Seed, tick, Fx.ShakePx(tick)) : Int2.Zero;
         var cam = camBase + new Vector2(shake.X, shake.Y);
         g.SetCamera(camBase);
+        // 포탈에서 걸어 나옴(2026-12-03): 카메라는 판 자리 그대로, 그리는 주인공(빛·그림자·가림 순서 포함)만 포탈 → 시작 자리
+        _emerge = Emerge(world, heroDraw);
+        if (_emerge is { } emerging) heroDraw = emerging.Foot;
 
         var f = _frame;
         f.World = world;
@@ -654,14 +658,45 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         var w = f.World;
         var hero = w.Hero;
         if (_heroSet is not { } set) return;
-        if (!UnitFrame(set, hero.Anim.Clip, hero.Anim, hero.Facing, "", 1f, f.HeroDraw, out var h, out var page, out var src, out var dest)) return;
-        DrawUnit(batch, h.Pages[page], src, dest, Rgb.White, 1f, f.HeroDraw.Y);
-        _rim?.Add(h.Pages[page], new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, f.HeroDraw, 1f);
-        _shaderLight?.AddGround(h.Pages[page], new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, f.HeroDraw.Y, unit: true);
-        if (_arena is not null)
-            _outlines.Add(h.Pages[page], new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, DrawOrder.UnitSortY(_arena.Table, _arena.Iso, f.HeroDraw), f.HeroDraw.Y, f.View, UnitOutlines.Kind.Hero);
-        var shape = new ShapeDraw(h.Pages[page], new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, f.HeroDraw, 1f, Forced: true, MinLight: !FrontWallCovers(dest), FogShape: false, Caster: !hero.Dead);
+        var (clip, anim, facing, alpha) = (hero.Anim.Clip, hero.Anim, hero.Facing, 1f);
+        if (_emerge is { } em)
+        {
+            if (em.Alpha <= 0.01f) return;   // 포탈이 열리는 동안은 아직 없음
+            alpha = em.Alpha;
+            facing = EmergeFacing;           // 나타날 때부터 화면 앞쪽을 봄
+            if (em.WalkTime >= 0f)
+            {
+                clip = ClipKind.Walk;        // 포탈에서 화면 앞쪽으로 걸어 나옴
+                anim = new AnimClock { Clip = ClipKind.Walk, Time = em.WalkTime * EmergeWalkRate, Rate = 1f, Loop = true };
+            }
+        }
+        // 걸어 나온 뒤 판의 시작 방향(방 시작 자리 방향 — 뒤쪽일 수 있음)으로 몸을 틀지 않는다(2026-12-03 사용자 "뒤로 트는 건 빼자"):
+        // 처음 조작으로 방향이 바뀌거나 서 있기가 아닌 동작을 할 때까지 앞쪽을 본 채로 그린다(그리기만 — 판의 방향은 그대로)
+        else if (_arrivalTick >= 0 && clip == ClipKind.Idle && hero.Facing == _arrivalFacing) facing = EmergeFacing;
+        if (!UnitFrame(set, clip, anim, facing, "", 1f, f.HeroDraw, out var h, out var page, out var src, out var dest)) return;
+        DrawUnit(batch, h.Pages[page], src, dest, Rgb.White, alpha, f.HeroDraw.Y);
+        if (alpha >= 1f)
+        {
+            // 나타나는 중(반투명)에는 테두리·가림 버퍼·윤곽을 빼 포탈 막이 몸 위에 덮인다 — "포탈 안에 있다"
+            _rim?.Add(h.Pages[page], new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, f.HeroDraw, 1f);
+            _shaderLight?.AddGround(h.Pages[page], new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, f.HeroDraw.Y, unit: true);
+            if (_arena is not null)
+                _outlines.Add(h.Pages[page], new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, DrawOrder.UnitSortY(_arena.Table, _arena.Iso, f.HeroDraw), f.HeroDraw.Y, f.View, UnitOutlines.Kind.Hero);
+        }
+        var shape = new ShapeDraw(h.Pages[page], new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, f.HeroDraw, alpha, Forced: true, MinLight: !FrontWallCovers(dest), FogShape: false, Caster: !hero.Dead);
         f.Shapes.Add(shape);
+        if (_emerge is { Glow: > 0.01f } glowing)
+        {
+            // 포탈 빛을 두르고 나와 걸으며 식음(순간이동 덧칠과 같은 푸른색)
+            _glows.Add(new GlowDraw(h.Pages[page], src, dest, BlinkGlow, glowing.Glow * EmergeGlowAlpha));
+            if (_lightTex is { } emergeLight)
+            {
+                var c = f.HeroDraw + new Vector2(0f, -set.BodyHeight * CastHaloRise);
+                var half = set.BodyHeight * CastHaloRise;
+                _additive.Add(new GlowDraw(emergeLight, new RectI(0, 0, emergeLight.Width, emergeLight.Height), new RectF(c.X - half, c.Y - half, c.X + half, c.Y + half), BlinkGlow, glowing.Glow * 0.5f));
+            }
+            return;
+        }
         CastFrost(f, h.Pages[page], src, dest);
         // 보스 묶음 B(6.20 ㉑): 순간이동 시전 중·도착 무적 동안 푸른 가산 덧칠 — 피격 번쩍임과 겹치면 덧칠만.
         // 그림 색조 덧칠은 그림 색에 곱해져 붉은 옷 위에서는 거의 안 보여(캡처) 몸 둘레 푸른 빛(빛 텍스처)을 같은 색·알파로 한 겹 더 깐다(기획 38.2 "주인공에 푸른 빛")
@@ -1673,8 +1708,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     /// 열림 한 번 → 유지 반복으로(나이 = 출구 단계에 든 뒤 시간). 포탈 문이 아니면(문·창살 그림) 없음.
     /// </summary>
     /// <summary>
-    /// 도착 포탈(2026-11-15 — 방에 들어오면 주인공이 선 자리에 출구 포탈 그림이 <c>portals.arrival</c> 초 열려 있다가 <c>arrival_close</c> 초 동안 줄어들며 닫힘).
-    /// 자리·틱은 <see cref="Attach"/> 때 주인공 자리. 표시 전용. 없으면 null.
+    /// 도착 포탈(2026-11-15 — 방에 들어오면 주인공 시작 자리(2026-12-03부터 그 뒤 EmergeBack — 주인공이 걸어 나옴)에 출구 포탈 그림이 <c>portals.arrival</c> 초 열려 있다가 <c>arrival_close</c> 초 동안 줄어들며 닫힘).
+    /// 자리·틱은 <see cref="Attach"/> 때 정함. 표시 전용. 없으면 null.
     /// </summary>
     private (EffectRef Fx, Vector2 Pos, float Age, float Scale)? ArrivalPortal(WorldFrame f)
     {
@@ -1688,6 +1723,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     }
 
     private Vector2 _arrivalPos;
+    /// <summary>방에 들어올 때 판의 주인공 방향 — 이 방향 그대로 서 있는 동안은 걸어 나온 앞쪽(<see cref="EmergeFacing"/>)으로 그린다.</summary>
+    private Vector2 _arrivalFacing;
+    private static readonly Vector2 EmergeFacing = new(0f, 1f);
     private int _arrivalTick = -1;
     /// <summary>포탈 닫힘 소리(2026-12-02 — 닫히기 시작할 때 한 번): 도착 포탈은 이 방에서 틀었는지, 적 포탈은 튼 이펙트(틱·자리).</summary>
     private bool _arrivalCloseSound;
@@ -1743,6 +1781,36 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private static bool IsRedPortal(EffectDef def) => def.Light is { } l && l.Color.R > l.Color.B;
     /// <summary>도착 포탈을 주인공 발보다 이만큼 뒤(위)에 세운다(px) — 주인공이 포탈 앞에 선 모양.</summary>
     private const float ArrivalBehind = 6f;
+
+    /// <summary>
+    /// 포탈에서 걸어 나옴(2026-12-03 사용자 "레벨에 진입할 때 포탈에서 주인공이 나오게") — 그리기만, 판의 주인공 자리·판정은 시작 자리 그대로
+    /// (도착 대기 <c>RoomFlow.ArrivalHold</c> 동안 명령을 받지 않아 서 있다). 도착 포탈을 시작 자리보다 <see cref="EmergeBack"/> 뒤에 열고:
+    /// <see cref="EmergeAppear"/> 초까지 포탈만 열림 → <see cref="EmergeFade"/> 초 동안 포탈 가운데에서 푸른 빛으로 나타남(반투명 — 포탈 막이 덮음) →
+    /// <see cref="EmergeWalk"/> 초 동안 화면 앞쪽으로 걸어 나와 시작 자리에 섬(빛이 식음). 끝나는 1.4초는 포탈이 닫히기 시작하는 1.6초보다 앞.
+    /// </summary>
+    private const float EmergeBack = 30f, EmergeAppear = 0.35f, EmergeFade = 0.3f, EmergeWalk = 0.75f, EmergeGlowAlpha = 0.7f;
+    /// <summary>걸어 나올 때 걷기 그림 재생 배율(36px / 0.75초 ≈ 48px/초 — 주인공 기본 걸음 95px/초의 약 절반).</summary>
+    private const float EmergeWalkRate = 0.55f;
+    /// <summary>이번 프레임 걸어 나옴: 그리는 발 자리, 몸 알파, 푸른 빛 세기, 걷기 시간(초, 걷기 전이면 −1).</summary>
+    private (Vector2 Foot, float Alpha, float Glow, float WalkTime)? _emerge;
+
+    private (Vector2 Foot, float Alpha, float Glow, float WalkTime)? Emerge(World w, Vector2 heroDraw)
+    {
+        if (_arrivalTick < 0 || w.Room is null || w.Defs.Rules.Rooms?.Portals is not { Arrival: > 0f } || w.Hero.Dead) return null;
+        var age = (w.Tick - _arrivalTick + _alphaInterp) * World.Dt;
+        if (age < 0f || age >= EmergeAppear + EmergeFade + EmergeWalk) return null;
+        var portal = _arrivalPos;   // 포탈 발(그리기는 여기서 ArrivalBehind 더 뒤) — 주인공은 그 막 바로 앞에서 나타남
+        if (age < EmergeAppear) return (portal, 0f, 0f, -1f);
+        if (age < EmergeAppear + EmergeFade)
+        {
+            var k = (age - EmergeAppear) / EmergeFade;
+            return (portal, k, MathF.Min(1f, k * 1.6f), -1f);
+        }
+        var walk = age - EmergeAppear - EmergeFade;
+        var t = walk / EmergeWalk;
+        var s = t * t * (3f - 2f * t);
+        return (Vector2.Lerp(portal, heroDraw, s), 1f, 1f - t, walk);
+    }
 
     private IEnumerable<(EffectRef Fx, Vector2 Pos, float Age)> ExitPortals(WorldFrame f)
     {
