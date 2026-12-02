@@ -9,7 +9,8 @@ public static class NovaArt
 {
     private const int Segments = 64;
     private const float Lift = 5f;
-    public static bool IsTarget(Projectile p) => NovaWave.IsTarget(p);
+    /// <summary>번개 노바 고리 — 같은 고리 판정을 쓰는 프로스트 노바(<see cref="FrostNovaArt"/>, 2026-12-03)는 뺀다.</summary>
+    public static bool IsTarget(Projectile p) => NovaWave.IsTarget(p) && !FrostNovaArt.IsTarget(p);
 
     private static float Energy(Projectile p, float radius)
     {

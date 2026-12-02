@@ -1,3 +1,4 @@
+using DiabloDefenceRemastered.Core.Sim.Projectiles;
 using System.Text.Json;
 using Microsoft.Xna.Framework.Graphics;
 using Color = Microsoft.Xna.Framework.Color;
@@ -7,14 +8,15 @@ namespace DiabloDefenceRemastered.Rendering;
 
 /// <summary>
 /// 프로스트 노바 원화(2026-12-01 — <c>OwnAssets/effects/frost_nova/wave</c>, 사용자 "프로스트 노바 에셋 만들었어 반영"). 퍼지는 냉기 띠 한 장(16칸, 마지막 칸 생략).
-/// 노바는 투사체 여러 발(패턴 fan)이라 같은 틱·같은 무기 칸에서 나간 <c>pj_frost_nova</c> 를 한 시전으로 묶어 띠 하나만 그린다(발마다 그리면 겹친다).
-/// 띠 반경 = 실제 날아간 거리(속도 × 나이 — 가로로는 피해 판정과 같음. 발은 화면 원으로 퍼지고 띠는 바닥 2:1 이라 위아래는 띠가 발의 절반 자리), 칸 = 거리 / 사거리. 원화의 칸별 밝은 앞선 지름(<c>source_ellipse_diameters</c>)으로
+/// 2026-12-03 사용자 "얼음 김이 전기 노바처럼 퍼지게, 모양·각도도 전기 노바와 같게": 프로스트 노바도 전기 노바와 같은 <c>nova</c> 패턴 — 바닥(2:1)으로 퍼지는 고리 하나
+/// (<see cref="NovaWave"/>, 적마다 한 번, 벽 뒤엔 안 닿음). 예전엔 발 16~24개가 화면 원으로 퍼져 띠(바닥 2:1)보다 위아래로 멀리 맞혔고, 김은 발마다 바퀴살처럼 남았다.
+/// 띠 반경 = 고리 반경(<see cref="NovaWave.Radius"/> — 판정과 같음), 칸 = 반경 / 끝 반경. 원화의 칸별 밝은 앞선 지름(<c>source_ellipse_diameters</c>)으로
 /// 쿼드 크기를 칸마다 맞춰(가로 2R/폭, 세로 R/깊이 — 2:1 바닥) 앞선이 실제 반경에 놓인다. 원래 투사체 그림은 그리지 않고, 맞음 그림·빛·꼬리 김(FrostMist)은 그대로.
 /// 빛 곱한 뒤(7층)에 칠 + 같은 그림을 약하게 덧그림. 못 읽으면 null(디아2 투사체 그림).
 /// <para>색(2026-12-01 사용자 "너무 전기 마법처럼 보임 — 색 때문일까"): 처음엔 블리자드와 같은 짙은 파랑·덧그리기 0.5 라 번개 노바의 푸른 방전 고리와 겹쳐 보였다.
 /// 얼음은 옅은 청록·흰 서리 쪽으로(<see cref="FrostTint"/>), 발광은 약하게(<see cref="Glow"/>).</para>
 /// <para>가림(<c>FrostNova.fx</c>, 2026-12-01 사용자 "남은 거 적용" — 고리가 벽·기둥 위로 비쳤다): 바닥 y 버퍼로 앞에 선 벽·기둥·유닛 뒤의 바닥은 지우고,
-/// 살아 있는 발 방향으로 만든 방향 마스크를 곱해 벽에 막혀 사라진 방향은 띠도 끊는다(그 방향 발이 사라진 순간부터).</para>
+/// 방향 마스크(각도마다 중심 → 고리 자리가 투사체 선으로 트였는지 — 판정의 벽 검사와 같은 <c>ProjectileLineClear</c>)를 곱해 벽 너머 방향은 띠도 끊는다.</para>
 /// </summary>
 public sealed class FrostNovaArt : IDisposable
 {
@@ -24,7 +26,7 @@ public sealed class FrostNovaArt : IDisposable
     public static readonly Rgb FrostTint = new(205, 232, 255), FrostGlowTint = new(150, 215, 245);
     /// <summary>덧그리기 세기(처음 0.5 — 전기처럼 빛나 0.2).</summary>
     public const float Glow = 0.2f;
-    /// <summary>방향 마스크 칸 수(−π..π — 24발 간격 15° 의 끊김 폭보다 칸이 잘게)·동시에 그릴 수 있는 시전 수.</summary>
+    /// <summary>방향 마스크 칸 수(−π..π)·동시에 그릴 수 있는 시전 수.</summary>
     public const int MaskSize = 128, MaxWaves = 4;
 
     private readonly GraphicsDevice _device;
@@ -32,24 +34,43 @@ public sealed class FrostNovaArt : IDisposable
     private readonly Vector2[] _origins, _diameters;
     private readonly Wave[] _pool = [new(), new(), new(), new()];
     private int _waveCount;
-    /// <summary>시전별 발 사이 각(본 것 중 가장 좁은 이웃 간격 — 막힌 발이 빠져도 남은 이웃 둘이면 정확).</summary>
-    private readonly Dictionary<(int Tick, int Slot), float> _spacing = [];
-    private readonly List<(int Tick, int Slot)> _stale = new(MaxWaves);
     private readonly Texture2D[] _masks = new Texture2D[MaxWaves];
     private readonly Color[] _maskData = new Color[MaskSize];
 
     private sealed class Wave
     {
-        public int Tick, Slot;
         public Vector2 Center;
         public float Radius, Range;
-        public readonly List<float> Angles = new(32);
+        public bool Blocked;
     }
 
     private FrostNovaArt(GraphicsDevice device, Effect effect, Vector2[] origins, Vector2[] diameters) =>
         (_device, _effect, _origins, _diameters) = (device, effect, origins, diameters);
 
     public static bool IsTarget(Projectile p) => p.Def.Id == ProjectileId;
+    /// <summary>
+    /// 밝은 띠 원화를 그릴지(2026-12-03 사용자 "중간에 밝은 링이 아니라 얼음 안개·김이 노바 모양으로 퍼졌으면 — 지금은 전기 같아 보임" → 끔).
+    /// 노바는 김 고리(<see cref="FrostMist"/> NovaRing)가 그린다. 띠 그리기·원화는 되돌릴 때를 위해 남긴다.
+    /// </summary>
+    public const bool ShowBand = false;
+    /// <summary>퍼지는 고리(프로스트 노바 투사체이면서 <see cref="NovaWave"/> 고리).</summary>
+    public static bool IsRing(Projectile p) => IsTarget(p) && NovaWave.IsTarget(p);
+
+    /// <summary>고리 둘레 빛(번개 노바 <see cref="NovaArt.AddLights"/> 와 같은 자리 — 서리 색, 더 약하게). 벽 너머는 없음.</summary>
+    public static void AddLights(WorldFrame frame, Projectile p, float interpolation)
+    {
+        if (p.Def.Light is not { } light) return;
+        var radius = NovaWave.Radius(p, interpolation);
+        var total = MathF.Max(1f, p.NovaRadius + p.RangeLeft);
+        var energy = Math.Clamp(radius / 20f, 0f, 1f) * Math.Clamp((1f - radius / total) / 0.2f, 0f, 1f);
+        if (energy <= 0.01f) return;
+        for (var i = 0; i < 8; i++)
+        {
+            var point = p.Pos + NovaWave.Offset(radius, i * MathF.Tau / 8f);
+            if (p.Def.BlockedByObstacles && frame.World.Nav is { } nav && !nav.ProjectileLineClear(p.Pos, point)) continue;
+            frame.ShortLights.Add(new PointLight(point, light.Radius, light.Color, light.Intensity * energy * 0.2f, light.Height));   // 안개가 주인공 — 빛 고리로 보이지 않게 약하게
+        }
+    }
 
     public static FrostNovaArt? TryLoad(GraphicsDevice device, IAppLog log)
     {
@@ -85,7 +106,7 @@ public sealed class FrostNovaArt : IDisposable
         if (texture is null) return;
         Collect(world, interpolation);
         if (_waveCount == 0) return;
-        for (var i = 0; i < _waveCount; i++) BuildMask(i, _pool[i]);
+        for (var i = 0; i < _waveCount; i++) BuildMask(i, _pool[i], world);
         var p = _effect.Parameters;
         p["MatrixTransform"]?.SetValue(toTarget * Matrix.CreateOrthographicOffCenter(0, size.X, size.Y, 0, 0, -1));
         p["Camera"]?.SetValue(camera.ToXna());
@@ -115,86 +136,37 @@ public sealed class FrostNovaArt : IDisposable
     }
 
     /// <summary>
-    /// 살아 있는 노바 발을 시전(생긴 틱·무기 칸)으로 묶는다. 중심 = 쏜 자리(직선이라 <c>Pos − Vel·Age</c> — 어느 발로 잡아도 같아 기준 발이 사라져도 안 튐),
-    /// 반경 = 그리는 순간의 거리. 투사체는 틱 시작에 PrevPos 를 맞춘 뒤 Age 와 Pos 를 함께 늘리므로 보간 자리는 Age − Dt + t·Dt 시각이다
-    /// (Age + t·Dt 로 잡으면 한 틱 — 속도 300 이면 5px — 앞서 발·빛보다 띠가 앞섰다). 할당 없이 미리 만든 Wave 를 다시 쓴다.
+    /// 퍼지는 고리(<see cref="IsRing"/>)마다 띠 하나. 중심 = 쏜 자리(고리 투사체는 움직이지 않음), 반경 = 보간한 고리 반경(판정과 같음),
+    /// 끝 반경 = 지금 반경 + 남은 거리. 할당 없이 미리 만든 Wave 를 다시 쓴다.
     /// </summary>
     private void Collect(World world, float interpolation)
     {
         _waveCount = 0;
-        var t = Math.Clamp(interpolation, 0f, 1f);
         foreach (var p in world.Projectiles.Items)
         {
-            if (p.Removed || !IsTarget(p)) continue;
-            var speed = p.Vel.Length();
-            if (speed <= 0f) continue;
-            Wave? wave = null;
-            for (var i = 0; i < _waveCount; i++)
-                if (_pool[i].Tick == p.SpawnTick && _pool[i].Slot == p.WeaponSlot) { wave = _pool[i]; break; }
-            if (wave is null)
-            {
-                if (_waveCount >= MaxWaves) continue;
-                wave = _pool[_waveCount++];
-                wave.Tick = p.SpawnTick;
-                wave.Slot = p.WeaponSlot;
-                wave.Center = p.Pos - p.Vel * p.Age;
-                wave.Radius = speed * MathF.Max(0f, p.Age - World.Dt + t * World.Dt);
-                wave.Range = MathF.Max(1f, p.Def.Range ?? 240f);
-                wave.Angles.Clear();
-            }
-            wave.Angles.Add(MathF.Atan2(p.Vel.Y, p.Vel.X));
+            if (p.Removed || !IsRing(p) || _waveCount >= MaxWaves) continue;
+            var w = _pool[_waveCount++];
+            w.Center = p.Pos;
+            w.Radius = NovaWave.Radius(p, interpolation);
+            w.Range = MathF.Max(1f, p.NovaRadius + p.RangeLeft);
+            w.Blocked = p.Def.BlockedByObstacles;
         }
-        // 끝난 시전의 간격 기록은 버림
-        _stale.Clear();
-        foreach (var key in _spacing.Keys)
-            if (!HasWave(key)) _stale.Add(key);
-        foreach (var key in _stale) _spacing.Remove(key);
-        for (var i = 0; i < _waveCount; i++)
-        {
-            var w = _pool[i];
-            w.Angles.Sort();
-            var gap = MinGap(w.Angles);
-            var key = (w.Tick, w.Slot);
-            _spacing[key] = _spacing.TryGetValue(key, out var seen) ? MathF.Min(seen, gap) : gap;
-        }
-    }
-
-    private bool HasWave((int Tick, int Slot) key)
-    {
-        for (var i = 0; i < _waveCount; i++)
-            if (_pool[i].Tick == key.Tick && _pool[i].Slot == key.Slot) return true;
-        return false;
-    }
-
-    /// <summary>정렬된 각도에서 이웃(끝↔처음 포함) 사이 가장 좁은 간격. 한 발뿐이면 한 바퀴.</summary>
-    private static float MinGap(List<float> sorted)
-    {
-        if (sorted.Count < 2) return MathF.Tau;
-        var gap = sorted[0] + MathF.Tau - sorted[^1];
-        for (var i = 1; i < sorted.Count; i++) gap = MathF.Min(gap, sorted[i] - sorted[i - 1]);
-        return MathF.Max(gap, 1e-3f);
     }
 
     /// <summary>
-    /// 방향 마스크: 칸 각도에서 가장 가까운 살아 있는 발까지의 각 거리(best)를 발 사이 절반(half)과 견준다. 이웃 두 발 한가운데(best = half)까지는 1,
-    /// 사라진 발 자리(best ≈ 2·half)는 0, 사이(1.1~1.8·half)는 부드럽게. 처음엔 0.75~1.25·half 라 한 발만 막혀도 남은 발 사이마다 반 밝기 홈이 생겼다.
+    /// 방향 마스크: 칸 각도(바닥 2:1 을 편 각 — 셰이더 <c>atan2(2dy, dx)</c>, <see cref="NovaWave.Offset"/> 의 각과 같음)마다 중심 → 지금 고리 자리가 트였으면 1, 벽에 막혔으면 0.
+    /// 판정(<c>HitNova</c>)이 적마다 같은 선 검사를 하므로 띠가 끊긴 쪽 적은 맞지 않는다.
     /// </summary>
-    private void BuildMask(int index, Wave w)
+    private void BuildMask(int index, Wave w, World world)
     {
         _masks[index] ??= new Texture2D(_device, MaskSize, 1, false, SurfaceFormat.Color);
-        var half = 0.5f * _spacing.GetValueOrDefault((w.Tick, w.Slot), MathF.Tau);
+        var r = MathF.Max(1f, w.Radius);
+        var nav = w.Blocked ? world.Nav : null;
         for (var i = 0; i < MaskSize; i++)
         {
             var a = ((i + 0.5f) / MaskSize - 0.5f) * MathF.Tau;
-            var best = float.MaxValue;
-            foreach (var b in w.Angles)
-            {
-                var d = MathF.Abs(MathF.IEEERemainder(a - b, MathF.Tau));
-                if (d < best) best = d;
-            }
-            var k = Math.Clamp((best - half * 1.1f) / (half * 0.7f), 0f, 1f);
-            var c = (byte)MathF.Round((1f - k * k * (3f - 2f * k)) * 255f);
-            _maskData[i] = new Color(c, c, c, c);
+            var open = nav is null || nav.ProjectileLineClear(w.Center, w.Center + NovaWave.Offset(r, a));
+            _maskData[i] = open ? Color.White : Color.Transparent;
         }
         _masks[index].SetData(_maskData);
     }

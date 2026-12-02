@@ -1,21 +1,20 @@
-// 프로스트 노바 — 키 주문, 서클 3, 냉기(2026-11-18 디아2 냉기 주문). 주인공 둘레 모든 방향으로 서리 고리(패턴 fan — 노바와 같은 펼침), 관통.
+// 프로스트 노바 — 키 주문, 서클 3, 냉기(2026-11-18 디아2 냉기 주문). 주인공 둘레로 퍼지는 서리 고리.
+// 2026-12-03 사용자 "전기 노바처럼 퍼지게, 모양·각도도 같게": 패턴 fan(발 16~24개가 화면 원으로 — 띠보다 위아래로 멀리 맞히고 김이 바퀴살로 남음) → 번개 노바와 같은 nova
+// (바닥 2:1 로 퍼지는 고리 하나, 적마다 한 번, 벽 뒤엔 안 닿음). 끝 반경 240·속도 300(0.8초 — 번개 노바 280·560 보다 느리게 번짐)은 예전 사거리·속도 그대로.
 // 피해는 낮고 둘레 적 모두를 늦추는 데 쓴다(냉기 — 늘 둔화). 그림 디아2 FrostNova(16방향)·맞음 icestormimpact, 아이콘 디아2(DC6).
 {
   "weapons": [
     { "id": "frost_nova", "circle": 3, "element": "cold", "name": "프로스트 노바", "icon": { "sprite": "d2icon_frost_nova" }, "cast_clip": "cast_lightning", "mana_cost": 21, "cast_time": 0.5,
-      "pattern": "fan", "targeting": { "type": "facing", "radius": 100 }, "projectile": "pj_frost_nova",
+      "pattern": "nova", "targeting": { "type": "none" }, "projectile": "pj_frost_nova",
       "max_level": 8,
-      "base": { "speed": 300, "range": 240, "knockback": 0 },
+      "base": { "speed": 300, "radius": 240, "knockback": 0 },
       "levels": {
         "damage":   [15, 18, 20, 22, 25, 29, 33, 38],
-        "cooldown": [3.6, 3.6, 3.4, 3.4, 3.2, 3.2, 2.9, 2.7],
-        "count":    [16, 16, 18, 18, 20, 20, 24, 24],
-        "pierce":   [99, 99, 99, 99, 99, 99, 99, 99],
-        "spread":   [337.5, 337.5, 340, 340, 342, 342, 345, 345] } }
+        "cooldown": [3.6, 3.6, 3.4, 3.4, 3.2, 3.2, 2.9, 2.7] } }
   ],
   "projectiles": [
     { "id": "pj_frost_nova", "sprite": "d2_frostnova", "scale": 0.55, "tint": [100, 170, 255], "blend": "additive",
-      "radius": 12, "turn_rate": 0, "range": 240, "blocked_by_obstacles": true, "pierce": 99,
+      "radius": 12, "turn_rate": 0, "range": 240, "blocked_by_obstacles": true, "pierce": 2,
       "hit_effect": "fx_frostnova_hit",
       "light": { "fx": "frost", "color": [140, 190, 255], "radius": 60, "intensity": 0.4, "height": 25 } }
   ]

@@ -1983,6 +1983,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 continue;
             }
             if (NovaArt.IsTarget(p)) { NovaArt.AddLights(f, p, _alphaInterp); continue; }
+            if (FrostNovaArt.IsRing(p)) { FrostNovaArt.AddLights(f, p, _alphaInterp); continue; }   // 고리 둘레 서리 빛(2026-12-03 — 고리 판정이 된 뒤)
             var modernFire = _fireSpells is { Ready: true } && FireSpellArt.IsTarget(p.Def.Id);
             var modernInferno = _inferno is { Ready: true } && InfernoArt.IsTarget(p);
             var modernLightning = ProjectileTrace.Tracks(p);
@@ -2635,13 +2636,13 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         var w = f.World;
         var lightningMaterial = Art.Store.Load(LightningCastRibbon.MaterialFile);
         var teleportTexture = Art.Store.Load(TeleportFlashArt.TextureFile);
-        var frostNovaTexture = _frostNova is null ? null : Art.Store.Load(FrostNovaArt.TextureFile);
+        var frostNovaTexture = _frostNova is null || !FrostNovaArt.ShowBand ? null : Art.Store.Load(FrostNovaArt.TextureFile);
         // 투사체(속도 방향 열, 주인공 투사체는 가산 한 겹 더, 적 투사체는 붉은 테)
         foreach (var p in w.Projectiles.Items)
         {
             if (_meteors is { Ready: true } && MeteorArt.IsTarget(p)) continue;
             if (NovaArt.IsTarget(p)) continue;
-            if (frostNovaTexture is not null && FrostNovaArt.IsTarget(p)) continue;   // 원화 띠가 대신(시전당 하나)
+            if (FrostNovaArt.IsRing(p)) continue;   // 고리는 김 안개(FrostMist)가 그림 — 가운데 투사체 그림 없음(2026-12-03)
             if (lightningMaterial is not null && ProjectileTrace.Tracks(p)) continue;
             if (!p.Removed && FallSprite(p) is { } fall) (p.Def.Fall!.Blend == BlendKind.Additive ? _additive : _alpha7).Add(fall);
             if (!p.Removed && _fireSpells?.AddProjectile(p, _alphaInterp) == true) continue;
