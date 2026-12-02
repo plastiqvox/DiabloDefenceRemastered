@@ -99,6 +99,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private Distortion? _distortion;
     /// <summary>냉기 김(2026-11-29 — 빙결 탄 꼬리·노바·냉기 장판).</summary>
     private FrostMist? _mist;
+    /// <summary>방의 작은 생명감 — 물방울·잔물결·쥐·사슬·거미줄(2026-12-03, <see cref="AmbientLife"/>).</summary>
+    private AmbientLife? _ambient;
     /// <summary>횃불 불씨·연기(2026-11-29).</summary>
     private TorchFx? _torchFx;
     /// <summary>타는 적 몸 잔불·연기(2026-11-30 — 횃불과 같은 장치, <see cref="TorchFx.Burning"/> 모양).</summary>
@@ -364,6 +366,12 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         DrawPickups(batch, f, prim);
         DrawLampStands(batch, f);   // 방 등불 받침(2026-11-21 — 원작 큰 촛대, 바닥 조명을 받음)
         DrawTorches(batch, f);      // 3D 방 벽 횃불 불꽃(2026-11-24)
+        if (_ambient is not null && world.Arena is { } ambientGrid && world.Map is { } ambientMap)
+        {
+            // 방의 작은 생명감(2026-12-03): 빛 곱하기 앞이라 횃불·주문 빛이 닿는 곳에서만 보임
+            if (_ambient.Setup(ambientMap, ambientGrid, _room?.Torches)) _app.Log.Info($"AMBIENT {_ambient.Summary} torches={_room?.Torches.Count ?? 0}");
+            _ambient.Draw(batch, prim.Light, prim.Ring, f.View, (f.StageTick + _alphaInterp) * World.Dt, _room is not null, ambientGrid);
+        }
         // 도착 포탈(2026-11-15) — 유닛(4층)보다 먼저: 주인공이 포탈 앞으로 걸어 나오게("포탈 뒤에 주인공이 있는 느낌"), 닫힐 때 줄어듦
         if (ArrivalPortal(f) is { } arrival)
         {
@@ -590,6 +598,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _rim = RimLight.TryLoad(device, _app.Log);
             _distortion = Distortion.TryLoad(device, _app.Log);
             _mist = new FrostMist(device);
+            _ambient = new AmbientLife(device);
             _torchFx = new TorchFx(device, TorchFx.Torch);
             _burnFx = new TorchFx(device, TorchFx.Burning);
             _fireSpells = FireSpellArt.TryLoad(device, _app.Log);
@@ -3342,6 +3351,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _rim?.Dispose();
         _distortion?.Dispose();
         _mist?.Dispose();
+        _ambient?.Dispose();
         _torchFx?.Dispose();
         _burnFx?.Dispose();
         _brightness?.Dispose();
