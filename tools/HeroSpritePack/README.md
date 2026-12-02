@@ -1,5 +1,40 @@
 # 주인공 리마스터 패킹
 
+## 지팡이 통합 규격 · 남쪽 시전 우선 검수 (2026-12-03 개정)
+
+새 작업은 [지팡이 주인공 규격](../../docs/hero-staff-sprite-spec.md)을 따른다. 아래의 기존 12프레임 제작 기록과 별도 프로필이다. 현재 결과물은 남쪽 시전 한 시트의 검수용 시안이며 게임에는 설치하지 않았다.
+
+```powershell
+dotnet run -c Release --project tools/HeroSpritePack -- src/DiabloDefenceRemastered <work> staff-guides
+dotnet run -c Release --project tools/HeroSpritePack -- src/DiabloDefenceRemastered <work> staff-sample
+# 나머지 원화 제작과 검수 후에만 실행
+dotnet run -c Release --project tools/HeroSpritePack -- src/DiabloDefenceRemastered <work> staff-pack
+dotnet run -c Release --project tools/HeroSpritePack -- src/DiabloDefenceRemastered <work> staff-bindings
+```
+
+- `staff-guides`: 5방향 × 5동작의 `frames.json`, `production.json`, 칸·골격 가이드를 준비한다. 가이드는 최종 애니메이션 원화가 아니다. 걷기의 발 교대·사망·채널 반복은 실제 원화로 검수해야 한다. 다시 실행하면 작업 계획을 덮어쓰므로 새 폴더에서 시작한다.
+- `staff-sample`: `staff-cast-d0.png` 하나만 읽어 `sample/`에 남쪽 시전 16프레임과 1x·4x 아틀라스를 만든다. 원화는 1792×2240, 448×448 칸의 4열×5행이다. 첫 행의 중립 4칸은 재생하지 않는다. 나머지 방향을 복제해 채우지 않는다.
+- `staff-pack`: 원화 25시트가 전부 있어야 한다. idle 8·walk 8·cast 16·channel 6·die 20, 반대 3방향은 발 축 반전이다. 원래 12프레임 자원과 새 cast/channel의 개수를 대조하지 않는다. 중립 몸 높이는 지팡이를 제외해 측정하고 모든 중립 기준은 8% 이내여야 한다. 시트마다 같은 고정 배율·발 기준을 모든 프레임에 적용한다.
+- `staff-bindings`: 25시트 패킹 결과가 있어야 `pack/Data/sprites/hero.json`을 준비한다. 기존 9개 외형 ID의 그림 경로·동작·칸·원점·프레임 수만 바꾸며 `sprite_sets`와 시전 이벤트·시간은 보존한다. 남쪽 샘플은 연결할 수 없다. 실제 저장소 파일을 덮어쓰지 않는다.
+
+`cast.phases`는 windup 1–4, charge 5–8, release 10, recover 11–16이다. `channel.phases.loop`는 1–6이다. `tips`는 `rects`와 같은 방향·프레임 순서이며 **1x와 4x 메타에서 모두 발 기준 논리 1x 좌표**다. 축소할 때 나누지 않는다. 개정 규격의 **보라 결정(HSV 색상260–290°·채도0.35 이상·알파160 이상)** 연결 성분에서 채도차와 알파로 가중한 중심을 구한다. 누락·다중 성분이면 패킹을 거부한다. 옅은 라벤더 코어보다 진한 결정 가장자리를 검출하므로 의복·후드에는 보라를 쓰지 않는다. 초기 청록 시안은 이전 제작 기록이며 현재 검출 범위가 아니다.
+
+가이드는 오른손 한 손·몸 옆 지팡이, 세운 채 모으기, 9번 중간 자세, 10번 전방45° 발사로 바꿨다. 자루는 고정된3D길이를 평행 투영하며 머리 위 가로 들기를 만들지 않는다. 몸 비율 표식은 눈12%·허리띠40%·앞 자락67%·장화83%다. 골격 가이드는 원화가 아니므로 자세·보행을 실제 그림으로 검수한다.
+
+승인 모델로 기준 행 틀을 만들려면 작업 폴더의 `model-reference.json`에 `{"file":"references/model-south.png","body_top_y":261,"foot":[620,1107]}`처럼 실제 원화의 몸 꼭대기·발 기준을 적고 `staff-guides`를 실행한다. 모델 전체에 고정 배율 하나를 적용해448px칸·발(224,368)·몸256px 틀을 만든다. 이 파일이 없으면 현재 게임 그림은 의복 참조로만 내보내며, 승인되지 않은 현재 그림으로 기준 행 틀을 만들지 않는다. 작업 계획과 수동 표식을 덮어쓰므로 새 작업 폴더에서 시작한다.
+
+수동 좌표는 `tips-report.json`의 해당 항목에 `"manual": true, "tip": [x, y]`로 적고 재실행한다. `candidate_tips`에 각 검출 후보의 논리 좌표를 함께 남긴다. 장식 틀이 결정의 보라 면을 둘로 나누면 후보를 원화와 비교해 실제 보석 중심을 지정한다. 별도의 `tips-overrides.json`에 `{"cast:0:10":[x,y]}`를 적어도 된다(이 값 우선). 반전 방향은 원본 수동 좌표도 x 부호를 뒤집어 적용한다. `neutral_body_top_y`는 중립 후드 꼭대기의 y 네 개를448px칸 기준으로 기록한다(새 가이드 기본112). 무기 꼭대기를 몸 높이로 쓰면 안 된다.
+
+검사 결과는 `rig-report.json`, `tips-report.json`, `inspection/staff-report.json`이다. 투명 원화의 가는 지팡이·작은 보석을 보존하기 위해 기존 매트 제거·작은 성분 삭제를 적용하지 않고 알파 32 이하의 옅은 잡음만 정리한다. 1x·2x·4x 아틀라스의 빈 칸·중복·범위와 흰 테두리를 검사한다. 이 검사는 지팡이 길이·동작의 자연스러움·반복 경계를 승인하지 않는다.
+
+축소 가능한4배수 메타 좌표는 사각형을 아래쪽 배수로 잡고 차이를 투명 패딩으로 보존한다. 프레임 그림 자체를4배수 위치로 반올림하지 않으므로 같은 발 기준에 최대1논리px의 양자화 떨림을 추가하지 않는다. 반전도 패딩된 같은 사각형을 발 축에서 뒤집는다.
+
+승인했던 남쪽 동작 기록은 `../art-previews/DiabloDefenceRemastered/hero-staff-purple-cast-south-20261203/`에 보존한다. 이후 전 방향의 체격이 뭉툭해 보인다는 검토로 몸 기준을 커밋된 맨손 기본 주인공 `sln`으로 바꿨다. 새 작업 폴더는 `../art-previews/DiabloDefenceRemastered/hero-staff-full-purple-20261203/unarmed-revision/`이다. 같은 방향 맨손 동작을 편집 대상으로 사용하고 보라 지팡이만 별도 참조한다. `body-reference.json`은 커밋·원본 해시·추출 위치를, `inspection/body-comparison-5directions.png`는 원본·기각된 시안·수정본을 기록한다. 이전 전체 25시트는 체격 문제로 기각했으며 설치 대상으로 쓰지 않는다. 새 원화의 검수 상태는 작업 폴더 보고서를 따른다. 실게임 검수와 설치는 아직 하지 않았다.
+
+`staff-report.json`의 `packing_complete`는 패킹 성공이고, `complete`는 미완료 상태를 유지한다. 원화 검수·게임 검수가 남아 있다. 현재 게임의 `SpriteMeta`는 새 `phases`·`tips` 필드를 거부하므로 메타를 그대로 설치하면 읽기 오류가 난다. 도구는 기존 필드만 뽑아 아틀라스 구조를 검증하고 새 필드는 결과에 보존한다. 런타임 메타 읽기·단계 재생·채널·발사점 연결·시전 이벤트 10 반영은 규격 6장대로 Claude 작업이다. 기존 `InstallPack.ps1`로 이 샘플을 설치하지 않는다.
+
+첫 남쪽 시안의 원본·프롬프트·고정 등록 값·20fps 미리보기·검수는 `../art-previews/DiabloDefenceRemastered/hero-staff-unified-spec-south-20261202/` 작업 폴더에 보존했다. 남은 원화 문제를 고치기 전에는 전체 25시트 제작으로 확대하지 않는다.
+
 장비 외형은 천(ln·lu·lt), 가죽(mn·mu·mt), 판금(hn·hu·ht)의 아홉 벌이다. 끝 글자는 맨손 n·방패 u·지팡이 t다. 원본 가져오기 자원과 그림 묶음 ID·장비 선택 키·수치·재생 시간·시전 판정은 유지한다.
 
 현재 데이터의 걷기는 2026-11-28 사용자 보행 검수에 따라 프레임당 100ms, 기준 속도에서 8프레임 한 주기 0.8초다. 시전 등의 기본 시간 50ms와 분리해 `clips.walk.frame_time`에 명시한다. 패커는 원작의 50ms로 되돌리지 않고 현행 데이터의 동작 시간을 보존한다.
