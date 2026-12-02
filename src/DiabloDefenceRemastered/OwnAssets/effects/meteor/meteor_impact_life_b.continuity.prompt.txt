@@ -1,0 +1,8 @@
+Use case: precise-object-edit.
+Image1 EDIT TARGET is PAGE B (4x4, globalframes17-32) of this meteor impact animation. Image2 is previous frame15 and image3 is previous frame16 from PAGE A.
+Keep the target's EXACT1536x1024 RGBA canvas,4x4layout, camera/scale/attachment, all frames21-32 including its nearly empty final frame, palette, transparency.
+Change ONLY the FIRST ROW (globalframes17,18,19,20) to repair temporal continuity from image3:
+Frame17 (top-left cell) must be just ONE22.5ms step after image3. Retain image3's same silhouette, same central S-curved molten orange ribbons, same large basalt at upper-right, same left basalt and small fragments with only small physically coherent falling/outward movement. Retain exact same floor-contact location and overall size. Do not replace these with a different eruption topology, change its source height, or rotate the fire.
+Frame18 continues17 with a little more flame tearing and red cooling. Frame19 continues18 with more darkening and lower settling debris. Frame20 approaches the already existing target frame21 (row2firstcell) without a jump.
+These are FOUR genuine newly drawn adjacent physical states, NOT four identical reference copies faded down or globally warped. Flame knots split, ragged tips detach; stones fall incrementally on the existing trajectories. The first-frame change should be the same magnitude as any nearby time step.
+Do not re-ignite or brighten, no new extra big rock. Keep source at same point as image3. All other12cells unchanged. Genuine alpha0 empty background and margins, no matte/rectangle haze, floor, ring, text, labels, grid or guide marks.

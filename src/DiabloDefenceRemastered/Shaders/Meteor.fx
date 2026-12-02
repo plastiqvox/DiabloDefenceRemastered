@@ -1,4 +1,4 @@
-// 메테오 전용: 폭발·잔불은 실제 연속 원화를 재생한다. 낙하 암석·꼬리 재질은 기존 방식을 유지한다.
+// 메테오 전용: 폭발(두 장 32프레임)·꼬리(16프레임 반복)·잔불은 실제 연속 원화를 재생한다. 예전 한 장 꼬리(Kind 1 — 휘어 일렁임)와 돌 그림은 예비.
 #if OPENGL
     #define SV_POSITION POSITION
     #define VS_SHADERMODEL vs_3_0
@@ -17,6 +17,14 @@ texture SpriteTexture;
 sampler2D SpriteSampler : register(s0) = sampler_state
 {
     Texture = <SpriteTexture>;
+    MinFilter = Linear; MagFilter = Linear;
+    AddressU = Clamp; AddressV = Clamp;
+};
+// 다음 칸이 든 장(2026-12-03 폭발 두 장 32프레임 — 16 → 17 은 장이 바뀐다). 한 장짜리(꼬리)는 같은 그림을 넘긴다.
+texture NextTexture;
+sampler2D NextSampler : register(s1) = sampler_state
+{
+    Texture = <NextTexture>;
     MinFilter = Linear; MagFilter = Linear;
     AddressU = Clamp; AddressV = Clamp;
 };
@@ -82,7 +90,7 @@ float4 ImpactPS(VSOut i)
 {
     // 고정된 착탄점에서 점화·폭발·파편 비산·분진 소멸의 실제 원화를 한 번 재생한다.
     float4 a = tex2D(SpriteSampler,ImpactFrame.xy+i.Tex*ImpactFrame.zw);
-    float4 b = tex2D(SpriteSampler,ImpactNextFrame.xy+i.Tex*ImpactNextFrame.zw);
+    float4 b = tex2D(NextSampler,ImpactNextFrame.xy+i.Tex*ImpactNextFrame.zw);
     float4 c = FireGrade(lerp(a,b,ImpactFrameBlend));
     c *= smoothstep(0.02,0.16,c.a);
     if (Emission > 0.5)
@@ -92,9 +100,25 @@ float4 ImpactPS(VSOut i)
     }
     return c*i.Color;
 }
+float4 TailLoopPS(VSOut i)
+{
+    // 꼬리 16프레임 반복 원화(2026-12-03): 불길의 솟음·갈라짐은 그림에 들어 있어 예전 한 장 꼬리의 휘기·위상 교차는 빼고,
+    // 위쪽만 아주 약하게 흔든다(칸 밖을 읽지 않게 가둠). 프레임 자리는 폭발과 같은 Impact* 값을 쓴다.
+    float2 uv = i.Tex;
+    float height = saturate((0.85-uv.y)/0.85);
+    uv.x = saturate(uv.x + sin(uv.y*9-Age*8+Seed)*0.01*height);
+    float4 a = tex2D(SpriteSampler,ImpactFrame.xy+uv*ImpactFrame.zw);
+    float4 b = tex2D(NextSampler,ImpactNextFrame.xy+uv*ImpactNextFrame.zw);
+    float4 c = FireGrade(lerp(a,b,ImpactFrameBlend));
+    float hot = smoothstep(0.22,0.78,max(c.r,max(c.g,c.b)));
+    c *= smoothstep(0.02,0.16,c.a);
+    if (Emission > 0.5) { c.rgb *= hot*0.24; c.a=0; }
+    return c*i.Color;
+}
 float4 MainPS(VSOut i) : COLOR0
 {
     float2 uv = i.Tex;
+    if (Kind > 5.5) return TailLoopPS(i);
     if (Kind > 4.5) return GroundFirePS(i);
     if (Kind > 3.5)
     {

@@ -1,0 +1,7 @@
+Use case: precise-object-edit.
+EDIT TARGET image1: preserve this EXACT 16-frame 4x4 meteor fire-tail sequence, the amber material, all changing inner curls and dark folds. Keep 1024x1536, 256x384 cells, RGBA.
+Change ONLY the COMMON outer silhouette envelope and registration:
+1. Bottommost gold attachment tip must move from local (128,332) to EXACT local (128,326) in EVERY cell. Six pixels upward. Never below326.
+2. All smoke wisps must be contained between local y58 and y326, x44 and x212, in EVERY cell. In particular the rising smoke in frames6-12 currently overshoots too high. Redraw those upper wisps to finish/dissolve at y58, so each plume has the SAME height, comparable width, and no top growth/pulsing. Do NOT scale/translate different frames individually to do this; keep the same fixed emitter and redraw the smoky tips.
+3. Everything outside the actual fire and smoke silhouettes, all outer margins, gaps and the area below326 must be completely alpha0, including the nearly invisible opacity1 brown haze. Do not preserve the rectangular glow or backdrop. Keep natural semitransparency INSIDE bounded smoke and fire, but no diffuse fog outside its contour.
+Keep the continuous upward flow at 0.04s per frame. No lifecycle fade, no endpoint duplicate:16 flows to1. NO new rock, spark particles, glow halo, text, grid, guide, environment, ground, matte or checkerboard.

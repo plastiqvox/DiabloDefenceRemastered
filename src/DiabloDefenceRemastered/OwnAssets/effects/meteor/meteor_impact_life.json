@@ -1,8 +1,5 @@
 {
-  "columns": 4,
-  "rows": 4,
-  "frame_time": 0.045,
-  "origin": [0.5, 0.925],
-  "loop": false,
-  "playback": "one lifecycle normalized to fx_meteor_explode lifetime"
+  "columns": 4, "rows": 4, "pages": ["meteor_impact_life_a.png", "meteor_impact_life_b.png"],
+  "frame_time": 0.0225, "origin": [0.5, 0.925], "loop": false,
+  "playback": "one 32-frame lifecycle normalized to fx_meteor_explode lifetime"
 }

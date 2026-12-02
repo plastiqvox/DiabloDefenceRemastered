@@ -120,6 +120,197 @@
       "generation_source": "C:\\Users\\plast\\.codex\\generated_images\\01a2035e-2d3f-7b13-998a-1c09d0599ec6\\exec-545461e0-e5dd-46f4-aa90-b4f4d5a04158.png",
       "edit_prompt_file": "meteor_impact_life.cleanup.prompt.txt",
       "edit_prompt": "Use case: background-extraction. EDIT TARGET: this exact 4x4 meteor impact animation sheet. The current image has an unwanted semi-opaque grey/white MATTE and rectangular haze across the empty margins of nearly every frame. Remove that matte COMPLETELY. Deliver real RGBA TRANSPARENCY: every pixel outside each individual explosion, flying stone, ember and bounded dust wisp must have ALPHA ZERO, especially the outer 8% border of EACH of the 16 individual cells and the gaps between cells. Do NOT paint a white, black, grey or checkerboard replacement. Do NOT leave a blanket translucent rectangular veil. The empty sheet background itself must be entirely invisible at all opacities.\nPreserve exactly the same 4 columns x 4 rows, 1536x1024 canvas, 384x256 cell spacing, locked bottom contact point and sequential 16-pose lifecycle: small initial impact, fiery peak, rolling dust, thin disappearing wisps. Preserve the detailed orange fire, dark grey volumetric dust shapes and independent flying charcoal stones within their actual silhouettes. Inside a smoke silhouette, keep natural soft semitransparent alpha, but aggressively remove distant diffuse haze that runs all the way to the cell edge. If necessary tighten the bounded smoke silhouette so an 8% clear cell margin surrounds it; do not crop debris. Last 3 poses must be sparse fading dust with LARGE genuinely alpha-zero empty areas, not nearly opaque grey background. Do not shift, zoom, warp or redraw the explosion lifecycle into unrelated variants. No new art, no labels, no grid lines. This is a transparency cleanup of the existing sprite atlas, not an explosion scene on a colored backdrop."
+    },
+    {
+      "id": "meteor_tail_loop",
+      "file": "meteor_tail_loop.png",
+      "prompt_file": "meteor_tail_loop.prompt.txt",
+      "prompt": "Use case: precise-object-edit.\nEDIT TARGET image1: preserve this EXACT 16-frame 4x4 meteor fire-tail sequence, the amber material, all changing inner curls and dark folds. Keep 1024x1536, 256x384 cells, RGBA.\nChange ONLY the COMMON outer silhouette envelope and registration:\n1. Bottommost gold attachment tip must move from local (128,332) to EXACT local (128,326) in EVERY cell. Six pixels upward. Never below326.\n2. All smoke wisps must be contained between local y58 and y326, x44 and x212, in EVERY cell. In particular the rising smoke in frames6-12 currently overshoots too high. Redraw those upper wisps to finish/dissolve at y58, so each plume has the SAME height, comparable width, and no top growth/pulsing. Do NOT scale/translate different frames individually to do this; keep the same fixed emitter and redraw the smoky tips.\n3. Everything outside the actual fire and smoke silhouettes, all outer margins, gaps and the area below326 must be completely alpha0, including the nearly invisible opacity1 brown haze. Do not preserve the rectangular glow or backdrop. Keep natural semitransparency INSIDE bounded smoke and fire, but no diffuse fog outside its contour.\nKeep the continuous upward flow at 0.04s per frame. No lifecycle fade, no endpoint duplicate:16 flows to1. NO new rock, spark particles, glow halo, text, grid, guide, environment, ground, matte or checkerboard.",
+      "source": "C:\\Users\\plast\\.codex\\generated_images\\01a2035e-2d3f-7b13-998a-1c09d0599ec6\\exec-172aa769-5ba7-49b3-ba97-ecdf3a6d648d.png",
+      "generator": "built-in imagegen",
+      "source_copy": "G:\\Workspace\\art-previews\\DiabloDefenceRemastered\\meteor-flipbooks-20261202\\meteor_tail_loop-v4.png",
+      "width": 1024,
+      "height": 1536,
+      "has_alpha": true,
+      "alpha_zero_fraction": 0.7415091196695963,
+      "sha256": "a57f91aa950a2c7c3939ff3502b3fbaf04e2f716a141e66b536194a0dd74698a",
+      "columns": 4,
+      "rows": 4,
+      "cell": [
+        256,
+        384
+      ],
+      "frames": 16,
+      "animation_file": "meteor_tail_loop.json",
+      "registration": {
+        "source": "G:\\Workspace\\art-previews\\DiabloDefenceRemastered\\meteor-flipbooks-20261202\\meteor_tail_loop-v4.png",
+        "raw_sha256": "B336797AD6AD22710F80B9595405FF2F03E29AEB7B941B65D244F7555834D0EB",
+        "output_sha256": "A57F91AA950A2C7C3939FF3502B3FBAF04E2F716A141E66B536194A0DD74698A",
+        "cell": [
+          256,
+          384
+        ],
+        "common_offset": [
+          0,
+          -5
+        ],
+        "fixed_scale": 1,
+        "alpha_export_floor": 1,
+        "per_frame_adjustment": false,
+        "rgb_changed": false,
+        "note": "16칸 모두 같은 정수 오프셋으로 등록. 알파 1 이하의 출력 잡음만 0으로 정리. 원화는 별도 보존."
+      },
+      "generation_history": "G:\\Workspace\\art-previews\\DiabloDefenceRemastered\\meteor-flipbooks-20261202\\generation-history.json",
+      "inspection": "G:\\Workspace\\art-previews\\DiabloDefenceRemastered\\meteor-flipbooks-20261202\\inspection\\tail-report.json",
+      "runtime_integration": "Claude; not connected by artwork task",
+      "actual_game_preview_verified": false,
+      "design_prompt_file": "meteor_tail_loop.design.prompt.txt",
+      "frame_time": 0.04,
+      "origin": [
+        0.5,
+        0.85
+      ],
+      "loop": true,
+      "visible_root_measurement_max_error_px": 0.915
+    },
+    {
+      "id": "meteor_impact_life_a",
+      "file": "meteor_impact_life_a.png",
+      "prompt_file": "meteor_impact_life_a.prompt.txt",
+      "prompt": "Use case: stylized-concept.\nAsset type: original realistic dark gothic METEOR IMPACT one-shot VFX flipbook, PAGE A, frames1-16 of a32-frame explosion.\nImage1 is the project's existing explosion MATERIAL/PALETTE reference ONLY: warm amber fire sheets, dark charcoal gaps and angular fractured basalt debris. Not a layout reference, not sixteen repeated peak variants.\nImage2 is ONLY the exact layout guide. Its red crosses are the FIXED impact location and the rectangles mark transparent clearance. Replace all guide marks with transparent space or the VFX. No visible lines.\n\nONE landscape1536x1024 genuine transparent RGBA sheet, EXACTLY4columns x4rows of384x256 cells, reading order frames1-16. Single fixed elevated isometric orthographic camera, same scale and same floor impact point EVERY frame at local(192,225), normalized(.50,.88). Bottom strip under y235 must remain alpha0. All debris and smoke fit x32..352,y22..235. Top/side margin at least8%, no cell bleed. No background haze rectangle, outside the VFX silhouette is alpha0.\n\nThis page shows ONLY THE FIRST HALF of the explosion,0.36seconds at44.444fps. Do NOT fade it out on this page! Frames15-16 must still have a large hot eruption and airborne debris, since the second page continues it.\nFrame1: small tight ignition at the fixed impact point, a few tiny dark rock chips starting to lift.\nFrames2-6: fire crown forcefully rises UP and OUT, thin fiery lobes roll around dense dark voids; several angular black basalt fragments launch on coherent ballistic paths.\nFrames7-12: widest/tallest PEAK, explosion around80%cell width and70%cell height, not reaching padding. Big differentiated orange/amber fire sheets, only small white-gold highlights, heavy fractured stone fragments with subtle molten fissures. No giant white disk.\nFrames13-16: begin tearing apart the upper flame sheets; nearby lobes fork and cool slightly, flying fragments continue outward and begin arcing downward. Still substantial tall hot fire and dark smoke, low initial dust skirt, NOT a dissipated aftermath yet. Frame16 is just .3375seconds after1.\n\nEach cell is a genuine NEW physical time step: flame topology rolls and tears, fragments follow gravity; adjacent frames keep continuity. No repeated fire veins/rock arrangement, no drawing scaled up or shifted, no camera zoom, no still warped or faded. Explosion growth is drawn inside a constant cell; fixed impact point never slides.\nPhotorealistic combustion and dimensional granular dust, desaturated dark fantasy stone, dark burnt basalt with a few orange veins, orange/amber ribbons and deep charcoal voids, bounded soft translucent soot. No round cartoon fireball, broad white bloom, external glow haze, shockwave ring, floor, ground tile, permanent crater or ground-burning bed (separate game effects), character, rune, lens flare, text, labels, grid borders, checkerboard, black/white matte, commercial imagery.\nMaintain real alpha0 background and gaps. Exactly16 frames on this page, not32 squeezed in.",
+      "source": "C:\\Users\\plast\\.codex\\generated_images\\01a2035e-2d3f-7b13-998a-1c09d0599ec6\\exec-6f1e2238-84a5-4e14-b7ef-4bf70387e61f.png",
+      "generator": "built-in imagegen",
+      "source_copy": "G:\\Workspace\\art-previews\\DiabloDefenceRemastered\\meteor-flipbooks-20261202\\meteor_impact_life_a-v1.png",
+      "width": 1536,
+      "height": 1024,
+      "has_alpha": true,
+      "alpha_zero_fraction": 0.7382494608561198,
+      "sha256": "7e7c00bc43b821bf077e9105a9455590b0d3868e5b01a68102aeab1887395660",
+      "columns": 4,
+      "rows": 4,
+      "cell": [
+        384,
+        256
+      ],
+      "frames": 16,
+      "animation_file": "meteor_impact_life.json",
+      "registration": {
+        "source": "G:\\Workspace\\art-previews\\DiabloDefenceRemastered\\meteor-flipbooks-20261202\\meteor_impact_life_a-v1.png",
+        "raw_sha256": "517BFC1EF55A299DBF7BC37F900A0A41DD16A195AAE10FA7356E8F9765FC8537",
+        "output_sha256": "7E7C00BC43B821BF077E9105A9455590B0D3868E5B01A68102AEAB1887395660",
+        "cell": [
+          384,
+          256
+        ],
+        "common_affine": [
+          0.83,
+          0,
+          32.640000000000015,
+          0,
+          0.83,
+          30.230000000000018
+        ],
+        "alpha_export_floor": 8,
+        "fixed_scale": 0.83,
+        "per_frame_adjustment": false,
+        "note": "두 폭발 페이지 32칸 모두 같은 배율·오프셋. 알파8 이하 출력 잡음 정리. 재작화·프레임별 보정 없음."
+      },
+      "generation_history": "G:\\Workspace\\art-previews\\DiabloDefenceRemastered\\meteor-flipbooks-20261202\\generation-history.json",
+      "inspection": "G:\\Workspace\\art-previews\\DiabloDefenceRemastered\\meteor-flipbooks-20261202\\inspection\\impact-report.json",
+      "runtime_integration": "Claude; not connected by artwork task",
+      "actual_game_preview_verified": false,
+      "frame_time": 0.0225,
+      "origin": [
+        0.5,
+        0.925
+      ],
+      "art_contact": [
+        0.5,
+        0.88
+      ],
+      "global_frames": [
+        1,
+        16
+      ]
+    },
+    {
+      "id": "meteor_impact_life_b",
+      "file": "meteor_impact_life_b.png",
+      "prompt_file": "meteor_impact_life_b.prompt.txt",
+      "prompt": "Use case: stylized-concept.\nAsset type: original realistic dark gothic METEOR IMPACT VFX flipbook PAGE B, the FINAL16 time steps (frames17-32) of a32-frame one-shot.\nImage1 is frame15 of the already generated first page. Image2 is frame16, the IMMEDIATE predecessor. These two are TEMPORAL CONTINUITY and MATERIAL references. Keep the SAME camera, scale, eruption footprint and impact attachment point; continue these specific flame sheets, smoke lobes and stone trajectories. No new ignition. Do not repeat the reference as all frames. Image3 is only the cell grid and margin layout guide; remove its marks.\n\nDeliver one landscape1536x1024 RGBA transparent sheet, exactly4columns x4rows of384x256 cells. Cell1 on this sheet is globalframe17: just .0225seconds afterimage2, nearly the same size/intensity but continuing motion. NO jump in silhouette, foot point or particle scale. The source remains registered at the same lower-center impact point as the two reference frames; do not reposition the camera. The final game registration will be shared across both pages.\n\nLIFECYCLE of this page:\nCells1-6 (global17-22): flame sheets peel off and cool from amber orange into rusty red, the tall crown starts breaking down, heavy basalt fragments continue ballistic arcs DOWNWARD and OUTWARD; expand a low granular grey-brown dust skirt behind the fixed ground contact. Cell1 still looks like the hot eruption in reference2, then heat steadily drops over the next5cells.\nCells7-12 (global23-28): bright fire mostly gone, only a few torn rust-orange filaments and rare cinders; grey-brown dimensional smoke/dust billows slump LOW, roll outward and become more transparent, falling dark fragments smaller and fewer. Whole scene has no remaining rock platform or glowing crater.\nCells13-16 (global29-32): dust thins strongly, a few soft bounded wisps and isolated dim dying cinders only. Cell13 faint remnants,14 fainter,15 almost invisible,16 NEARLY EMPTY with only a few tiny faint dust/ember traces. No re-ignition or sustained ground fire in the last row.\nThis page NEVER becomes brighter or larger than its first cell. Each cell a distinct physical state, actual fire tearing/dust rolling/falling debris changes, NOT the same still faded or scaled. Retain continuity from17to32 without duplicate cells. No smoke pulled into a neat ball, no blur fading of a static cloud.\n\nPalette/material MUST match the two previous frames: charcoal basalt, warm muted grey-brown soot, rust-red cooling fire and restrained amber edges. True semi-transparent bounded smoke with empty gaps. Whole effect stays insideeachcell with8%transparent clearance, especially no debris touching top/side edges.\nGenuine alpha0 background and margins, NO grey/brown rectangular haze behind the effect, no black/white matte or checkerboard. No terrain, floor texture, permanent crater, stone bed, new impact source, shockwave ring (engine makes that), broad white disc, particles outside the cell, character, text, labels, grid lines, guide marks, lens flare or commercial artwork. Exactly16 sequential final-half frames.",
+      "source": "C:\\Users\\plast\\.codex\\generated_images\\01a2035e-2d3f-7b13-998a-1c09d0599ec6\\exec-027cedcb-7f48-4e40-ae91-c021675b2738.png",
+      "generator": "built-in imagegen",
+      "source_copy": "G:\\Workspace\\art-previews\\DiabloDefenceRemastered\\meteor-flipbooks-20261202\\meteor_impact_life_b-v1.png",
+      "width": 1536,
+      "height": 1024,
+      "has_alpha": true,
+      "alpha_zero_fraction": 0.7153987884521484,
+      "sha256": "b769035bafba5dc162c478a55f0373fe17392fbc4c9af1131614a5ef9e567236",
+      "columns": 4,
+      "rows": 4,
+      "cell": [
+        384,
+        256
+      ],
+      "frames": 16,
+      "animation_file": "meteor_impact_life.json",
+      "registration": {
+        "source": "G:\\Workspace\\art-previews\\DiabloDefenceRemastered\\meteor-flipbooks-20261202\\meteor_impact_life_b-v1.png",
+        "raw_sha256": "05F9489566EAC3948FFDFA95E6BA49C61ED29AC38B5C952643004039CD9209B3",
+        "output_sha256": "B769035BAFBA5DC162C478A55F0373FE17392FBC4C9AF1131614A5EF9E567236",
+        "cell": [
+          384,
+          256
+        ],
+        "common_affine": [
+          0.83,
+          0,
+          32.640000000000015,
+          0,
+          0.83,
+          30.230000000000018
+        ],
+        "alpha_export_floor": 8,
+        "fixed_scale": 0.83,
+        "per_frame_adjustment": false,
+        "first_row_source": "G:\\Workspace\\art-previews\\DiabloDefenceRemastered\\meteor-flipbooks-20261202\\meteor_impact_life_b-v2.png",
+        "first_row_sha256": "47CB3EFF7B9BA4F51214EAF004B0C95E177DFF24AE6430D6AB493C9BFF8D597C",
+        "note": "두 폭발 페이지 32칸 모두 같은 배율·오프셋. 알파8 이하 출력 잡음 정리. 재작화·프레임별 보정 없음."
+      },
+      "generation_history": "G:\\Workspace\\art-previews\\DiabloDefenceRemastered\\meteor-flipbooks-20261202\\generation-history.json",
+      "inspection": "G:\\Workspace\\art-previews\\DiabloDefenceRemastered\\meteor-flipbooks-20261202\\inspection\\impact-report.json",
+      "runtime_integration": "Claude; not connected by artwork task",
+      "actual_game_preview_verified": false,
+      "frame_time": 0.0225,
+      "origin": [
+        0.5,
+        0.925
+      ],
+      "art_contact": [
+        0.5,
+        0.88
+      ],
+      "global_frames": [
+        17,
+        32
+      ],
+      "first_row_edit_prompt_file": "meteor_impact_life_b.continuity.prompt.txt",
+      "selected_source_frames": {
+        "17-20": "C:\\Users\\plast\\.codex\\generated_images\\01a2035e-2d3f-7b13-998a-1c09d0599ec6\\exec-f74188d7-eca4-4822-a843-b4f9b72f7e21.png",
+        "21-32": "C:\\Users\\plast\\.codex\\generated_images\\01a2035e-2d3f-7b13-998a-1c09d0599ec6\\exec-027cedcb-7f48-4e40-ae91-c021675b2738.png"
+      },
+      "note": "뒤 시트 재편집은 첫 행만 채택. 원본의 소멸 구간 알파를 보존해 패킹."
     }
-  ]
+  ],
+  "animation_revision": {
+    "spec": "docs/meteor-sprite-spec.md",
+    "work": "G:\\Workspace\\art-previews\\DiabloDefenceRemastered\\meteor-flipbooks-20261202",
+    "tail_frames": 16,
+    "impact_frames": 32,
+    "old_single_tail_and_impact_preserved": true,
+    "game_code_modified": false,
+    "actual_game_preview_verified": false,
+    "FHD_4K_verified": false,
+    "review_note": "꼬리 형상 편차 범위 통과. 폭발16→17은 인접 변화 평균의1.57배로 실제 재생 검수 필요."
+  }
 }

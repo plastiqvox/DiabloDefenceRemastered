@@ -49,6 +49,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private Action<Vector2, Vector2, float>? _teleportFallback;
     private PoisonCloudArt? _poisonCloud;
     private MeteorArt? _meteors;
+    private Texture2D?[] _meteorPages = [];
     private FireWallArt? _fireWall;
     /// <summary>입체 불(2026-12-02 사용자 "불 마법을 디아2 레저렉션처럼 — 스프라이트 대신 3D", 첫 시험 = 파이어 월, <see cref="VolumeFireArt"/>). 못 읽으면 null — 원화 파이어 월.</summary>
     private VolumeFireArt? _volumeFire;
@@ -275,8 +276,14 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _portal?.Begin();
         _blizzard?.Begin(Art.Store.Load(BlizzardArt.ShardFile), Art.Store.Load(BlizzardArt.GroundFile));
         _inferno?.Begin(Art.Store.Load(InfernoArt.TextureFile), world, _heroSet);
-        _meteors?.Begin(Art.Store.Load(MeteorArt.Folder + "meteor_core.png"), Art.Store.Load(MeteorArt.Folder + "meteor_tail.png"),
-            Art.Store.Load(MeteorArt.ImpactFile), Art.Store.Load(MeteorArt.GroundBaseFile), Art.Store.Load(MeteorArt.GroundFlameFile), prim.Pixel);
+        if (_meteors is not null)
+        {
+            var pages = _meteors.ImpactFiles;
+            if (_meteorPages.Length != pages.Count) _meteorPages = new Texture2D?[pages.Count];
+            for (var i = 0; i < pages.Count; i++) _meteorPages[i] = Art.Store.Load(pages[i]);
+            _meteors.Begin(Art.Store.Load(MeteorArt.Folder + "meteor_core.png"), Art.Store.Load(MeteorArt.Folder + "meteor_tail.png"), Art.Store.Load(MeteorArt.TailLoopFile),
+                _meteorPages, Art.Store.Load(MeteorArt.ImpactFile), Art.Store.Load(MeteorArt.GroundBaseFile), Art.Store.Load(MeteorArt.GroundFlameFile), prim.Pixel);
+        }
         if (_meteors is { Ready: true } meteors)
             foreach (var projectile in world.Projectiles.Items)
             {

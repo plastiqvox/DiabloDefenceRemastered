@@ -16,11 +16,27 @@ public sealed class MeteorArt : IDisposable
     public const string GroundBaseFile = Folder + "meteor_ground_base.png";
     public const string GroundFlameFile = Folder + "meteor_ground_loop.png";
     public const string GroundAnimationFile = Folder + "meteor_ground_loop.json";
+    /// <summary>예전 한 장 폭발(16프레임) — 새 두 장 그림을 못 읽을 때의 예비.</summary>
     public const string ImpactFile = Folder + "meteor_impact_life.png";
     public const string ImpactAnimationFile = Folder + "meteor_impact_life.json";
+    /// <summary>
+    /// 2026-12-03 원화 교체(docs/meteor-sprite-spec.md): 폭발은 두 장 32프레임(json "pages"), 꼬리는 16프레임 반복.
+    /// 판 미리 읽기용 이름 — 실제 재생 순서는 json 의 pages 가 정한다.
+    /// </summary>
+    public static readonly string[] ImpactPageFiles = [Folder + "meteor_impact_life_a.png", Folder + "meteor_impact_life_b.png"];
+    public const string TailLoopFile = Folder + "meteor_tail_loop.png";
+    public const string TailLoopAnimationFile = Folder + "meteor_tail_loop.json";
+    /// <summary>
+    /// 꼬리 반복 칸을 그리는 크기(px, 낙하 배율 1). 새 그림은 칸 안 불길이 뿌리 위 66%·폭 45% 만 차지해(예전 한 장은 82%·88%)
+    /// 예전 크기(136×260)로 그리면 꼬리가 짧고 가늘었다 → 뿌리 위 길이를 예전과 같게(약 213px) 칸 비율(2:3) 그대로 키움.
+    /// </summary>
+    public static readonly Vector2 TailLoopSize = new(216f, 324f);
     private readonly Effect _effect;
     private readonly GroundAnimation? _groundAnimation;
     private readonly ImpactAnimation? _impactAnimation;
+    private readonly ImpactAnimation? _tailAnimation;
+    /// <summary>폭발 장들(json pages 순서). 하나라도 못 읽으면 예전 한 장(<see cref="ImpactFile"/>)만.</summary>
+    private readonly List<Texture2D> _impactPages = new(2);
     private readonly List<Layer> _ground = new(16), _air = new(32);
     private readonly MeteorRockMesh? _rockMesh;
     /// <summary>떨어지는 돌(바닥 자리·바닥 위 가운데 높이 px·반지름 px·세기·열·나이·씨앗) — 3D 바위로, 아니면 원화 돌 층으로 그린다.</summary>
@@ -28,9 +44,9 @@ public sealed class MeteorArt : IDisposable
     private readonly record struct Rock(Vector2 Foot, Vector2 Point, float Height, float Radius, float Scale, float Alpha, float Heat, float Age, float Progress, float Seed, uint Key);
     /// <summary>바위 반지름(px, 낙하 배율 1)·가운데의 원화 바닥점 위 높이(px)·구르는 빠르기(라디안/초 — 최소·폭).</summary>
     public const float RockRadius = 34f, RockLift = 40f, SpinMin = 3f, SpinSpread = 2.5f;
-    private Texture2D? _core, _tail, _impact, _groundBase, _groundFlames, _pixel;
+    private Texture2D? _core, _tail, _tailLoop, _groundBase, _groundFlames, _pixel;
     private sealed record GroundAnimation(int Columns, int Rows, float FrameTime, Vector2 Origin, Vector2 BaseOrigin);
-    private sealed record ImpactAnimation(int Columns, int Rows, float FrameTime, Vector2 Origin);
+    private sealed record ImpactAnimation(int Columns, int Rows, float FrameTime, Vector2 Origin, string[] Pages);
     private readonly record struct Layer(Texture2D Texture, Vector2 Position, Vector2 Size, Vector2 Origin, float Kind, float Age, float Progress, float Alpha, float Seed);
     private static readonly BlendState Emissive = new()
     {
@@ -39,11 +55,14 @@ public sealed class MeteorArt : IDisposable
         AlphaSourceBlend = Blend.Zero, AlphaDestinationBlend = Blend.One,
     };
 
-    private MeteorArt(Effect effect, GroundAnimation? groundAnimation, ImpactAnimation? impactAnimation, MeteorRockMesh? rockMesh) =>
-        (_effect, _groundAnimation, _impactAnimation, _rockMesh) = (effect, groundAnimation, impactAnimation, rockMesh);
+    private MeteorArt(Effect effect, GroundAnimation? groundAnimation, ImpactAnimation? impactAnimation, ImpactAnimation? tailAnimation, MeteorRockMesh? rockMesh) =>
+        (_effect, _groundAnimation, _impactAnimation, _tailAnimation, _rockMesh) = (effect, groundAnimation, impactAnimation, tailAnimation, rockMesh);
+    /// <summary>json 이 고른 폭발 장 파일(없으면 예전 한 장).</summary>
+    public IReadOnlyList<string> ImpactFiles => _impactAnimation?.Pages ?? [ImpactFile];
     public bool Ready => _core is not null && _tail is not null;
     private bool GroundReady => Ready && _groundBase is not null && _groundFlames is not null && _groundAnimation is not null;
-    private bool ImpactReady => Ready && _impact is not null && _impactAnimation is not null;
+    private bool ImpactReady => Ready && _impactPages.Count > 0 && _impactAnimation is not null;
+    private bool TailLoopReady => _tailLoop is not null && _tailAnimation is not null;
     public bool HasGround => _ground.Count > 0;
     public static bool IsTarget(Projectile p) => !p.Removed && p.Def.Id == "pj_meteor";
 
@@ -53,7 +72,8 @@ public sealed class MeteorArt : IDisposable
         {
             var effect = new Effect(device, File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Shaders", "Meteor.mgfxo")));
             log.Info("METEOR shader=on");
-            return new MeteorArt(effect, LoadGroundAnimation(log), LoadImpactAnimation(log), MeteorRockMesh.TryLoad(device, log));
+            return new MeteorArt(effect, LoadGroundAnimation(log), LoadSheet(ImpactAnimationFile, "impact", log), LoadSheet(TailLoopAnimationFile, "tail", log),
+                MeteorRockMesh.TryLoad(device, log));
         }
         catch (Exception e)
         {
@@ -91,32 +111,43 @@ public sealed class MeteorArt : IDisposable
     private static bool ValidOrigin(Vector2 origin) => float.IsFinite(origin.X) && float.IsFinite(origin.Y)
         && origin.X >= 0f && origin.X <= 1f && origin.Y >= 0f && origin.Y <= 1f;
 
-    private static ImpactAnimation? LoadImpactAnimation(IAppLog log)
+    /// <summary>폭발·꼬리 연속 프레임 설명(json). pages 가 있으면 여러 장을 이어 한 동작으로(없으면 <see cref="ImpactFile"/> 한 장).</summary>
+    private static ImpactAnimation? LoadSheet(string file, string name, IAppLog log)
     {
         try
         {
-            using var document = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Assets", ImpactAnimationFile.Replace('/', Path.DirectorySeparatorChar))));
+            using var document = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Assets", file.Replace('/', Path.DirectorySeparatorChar))));
             var root = document.RootElement;
             var columns = root.GetProperty("columns").GetInt32();
             var rows = root.GetProperty("rows").GetInt32();
             var time = root.GetProperty("frame_time").GetSingle();
             var point = root.GetProperty("origin");
             var origin = new Vector2(point[0].GetSingle(), point[1].GetSingle());
-            if (columns <= 0 || rows <= 0 || columns > 16 || rows > 16 || columns * rows < 2 || !float.IsFinite(time) || time <= 0f || !ValidOrigin(origin))
-                throw new InvalidDataException("메테오 폭발 연속 프레임 규격이 잘못되었습니다");
-            log.Info($"METEOR impact_animation=on frames={columns * rows}");
-            return new ImpactAnimation(columns, rows, time, origin);
+            var pages = root.TryGetProperty("pages", out var list)
+                ? list.EnumerateArray().Select(p => Folder + (p.GetString() ?? throw new InvalidDataException("pages 항목이 비었습니다"))).ToArray()
+                : [ImpactFile];
+            if (columns <= 0 || rows <= 0 || columns > 16 || rows > 16 || columns * rows < 2 || !float.IsFinite(time) || time <= 0f || !ValidOrigin(origin)
+                || pages.Length is 0 or > 4)
+                throw new InvalidDataException($"메테오 {name} 연속 프레임 규격이 잘못되었습니다");
+            log.Info($"METEOR {name}_animation=on frames={columns * rows * pages.Length} pages={pages.Length}");
+            return new ImpactAnimation(columns, rows, time, origin, pages);
         }
         catch (Exception e)
         {
-            log.Info($"METEOR impact_animation=off reason=\"{e.GetType().Name}: {e.Message}\"");
+            log.Info($"METEOR {name}_animation=off reason=\"{e.GetType().Name}: {e.Message}\"");
             return null;
         }
     }
 
-    public void Begin(Texture2D? core, Texture2D? tail, Texture2D? impact, Texture2D? groundBase, Texture2D? groundFlames, Texture2D pixel)
+    /// <param name="impactPages"><see cref="ImpactFiles"/> 순서로 읽은 폭발 장. <paramref name="impactFallback"/> = 예전 한 장(새 장을 못 읽거나 크기가 다를 때).</param>
+    public void Begin(Texture2D? core, Texture2D? tail, Texture2D? tailLoop, IReadOnlyList<Texture2D?> impactPages, Texture2D? impactFallback,
+                      Texture2D? groundBase, Texture2D? groundFlames, Texture2D pixel)
     {
-        (_core, _tail, _impact, _groundBase, _groundFlames, _pixel) = (core, tail, impact, groundBase, groundFlames, pixel);
+        (_core, _tail, _tailLoop, _groundBase, _groundFlames, _pixel) = (core, tail, tailLoop, groundBase, groundFlames, pixel);
+        _impactPages.Clear();
+        if (impactPages.Count > 0 && impactPages.All(p => p is not null && p.Width == impactPages[0]!.Width && p.Height == impactPages[0]!.Height))
+            _impactPages.AddRange(impactPages!);
+        else if (impactFallback is not null) _impactPages.Add(impactFallback);
         _ground.Clear();
         _air.Clear();
         _rocks.Clear();
@@ -135,9 +166,13 @@ public sealed class MeteorArt : IDisposable
         var point = foot - new Vector2(0f, fall.Height * (1f - progress));
         var scale = fall.Scale;
         var fade = Math.Clamp(age / 0.08f, 0f, 1f);
-        // 꼬리 밝기는 바위 열을 따라(2026-12-02 — 땅에 가까울수록 달아오름)
-        _air.Add(new Layer(_tail!, point - new Vector2(0f, 48f * scale), new Vector2(136f, 260f) * scale,
-            new Vector2(0.5f, 0.85f), 1f, age, progress, fade * (0.7f + 0.3f * progress), seed));
+        // 꼬리 밝기는 바위 열을 따라(2026-12-02 — 땅에 가까울수록 달아오름). 16프레임 반복 원화가 있으면 그것(Kind 6), 없으면 예전 한 장을 휘어 일렁임(Kind 1)
+        if (TailLoopReady)
+            _air.Add(new Layer(_tailLoop!, point - new Vector2(0f, 48f * scale), TailLoopSize * scale,
+                _tailAnimation!.Origin, 6f, age, progress, fade * (0.7f + 0.3f * progress), seed));
+        else
+            _air.Add(new Layer(_tail!, point - new Vector2(0f, 48f * scale), new Vector2(136f, 260f) * scale,
+                new Vector2(0.5f, 0.85f), 1f, age, progress, fade * (0.7f + 0.3f * progress), seed));
         _rocks.Add(new Rock(foot, point, fall.Height * (1f - progress) + RockLift * scale, RockRadius * scale, scale, fade,
             0.45f + 0.55f * progress, age, progress, seed, StableHash.Of((uint)p.Id.Slot, (uint)p.Id.Gen, 77u)));
     }
@@ -165,12 +200,12 @@ public sealed class MeteorArt : IDisposable
     public bool AddImpact(ActiveFx fx, float age)
     {
         if (!ImpactReady || fx.Event.Def.Id != "fx_meteor_explode") return false;
-        var life = fx.Life > 0f ? fx.Life : _impactAnimation!.FrameTime * _impactAnimation.Columns * _impactAnimation.Rows;
+        var life = fx.Life > 0f ? fx.Life : _impactAnimation!.FrameTime * _impactAnimation.Columns * _impactAnimation.Rows * _impactPages.Count;
         var progress = Math.Clamp(age / life, 0f, 1f);
         var radius = fx.Event.Radius > 0f ? fx.Event.Radius : 90f * fx.Scale;
         var alpha = Math.Clamp(age / 0.025f, 0f, 1f) * (1f - progress * progress);
         // 착탄점과 칸 크기를 고정한다. 성장·파편 이동·소멸은 한 번 재생하는 원화의 변화다.
-        _air.Add(new Layer(_impact!, fx.Event.Pos, new Vector2(radius * 2.8f, radius * 2.8f * 2f / 3f),
+        _air.Add(new Layer(_impactPages[0], fx.Event.Pos, new Vector2(radius * 2.8f, radius * 2.8f * 2f / 3f),
             _impactAnimation!.Origin, 2f, age, progress, alpha, StableHash.ToUnit((uint)fx.Event.Tick)));
         return true;
     }
@@ -202,8 +237,10 @@ public sealed class MeteorArt : IDisposable
         {
             _effect.Parameters["Emission"]?.SetValue(pass == 0 ? 0f : 1f);
             batch.Begin(SpriteSortMode.Immediate, pass == 0 ? BlendState.AlphaBlend : Emissive, SamplerState.LinearClamp, null, null, _effect);
+            batch.GraphicsDevice.SamplerStates[1] = SamplerState.LinearClamp;   // 다음 칸(NextTexture) — 칸 사이로 번지지 않게
             foreach (var layer in layers)
             {
+                var texture = layer.Texture;
                 _effect.Parameters["Kind"]?.SetValue(layer.Kind);
                 _effect.Parameters["Age"]?.SetValue(layer.Age);
                 _effect.Parameters["Progress"]?.SetValue(layer.Progress);
@@ -220,15 +257,33 @@ public sealed class MeteorArt : IDisposable
                 }
                 else if (layer.Kind == 2f && _impactAnimation is { } impact)
                 {
-                    var time = layer.Progress * (impact.Columns * impact.Rows - 1);
-                    var frame = (int)time;
-                    var next = Math.Min(frame + 1, impact.Columns * impact.Rows - 1);
-                    _effect.Parameters["ImpactFrame"]?.SetValue(ImpactFrame(layer.Texture, impact, frame));
-                    _effect.Parameters["ImpactNextFrame"]?.SetValue(ImpactFrame(layer.Texture, impact, next));
+                    // 여러 장을 한 줄로 이어 한 번 재생 — 장이 바뀌는 사이(16 → 17)도 다음 장을 두 번째 샘플러로 읽어 섞는다
+                    var perPage = impact.Columns * impact.Rows;
+                    var total = perPage * _impactPages.Count;
+                    var time = layer.Progress * (total - 1);
+                    var frame = Math.Min((int)time, total - 1);
+                    var next = Math.Min(frame + 1, total - 1);
+                    texture = _impactPages[frame / perPage];
+                    var nextTexture = _impactPages[next / perPage];
+                    _effect.Parameters["ImpactFrame"]?.SetValue(ImpactFrame(texture, impact, frame % perPage));
+                    _effect.Parameters["ImpactNextFrame"]?.SetValue(ImpactFrame(nextTexture, impact, next % perPage));
                     _effect.Parameters["ImpactFrameBlend"]?.SetValue(time - frame);
+                    _effect.Parameters["NextTexture"]?.SetValue(nextTexture);
                 }
-                var texSize = new Vector2(layer.Texture.Width, layer.Texture.Height);
-                batch.Draw(layer.Texture, new XnaVector2(layer.Position.X, layer.Position.Y), null, Color.White * layer.Alpha, 0f,
+                else if (layer.Kind == 6f && _tailAnimation is { } tail)
+                {
+                    // 꼬리 16프레임 반복(0.04초/칸, 인접 칸 섞음). 메테오마다 시작 칸을 씨앗으로 어긋나게
+                    var count = tail.Columns * tail.Rows;
+                    var time = Math.Max(0f, layer.Age) / tail.FrameTime + layer.Seed * count;
+                    var whole = MathF.Floor(time);
+                    var frame = (int)whole % count;
+                    _effect.Parameters["ImpactFrame"]?.SetValue(ImpactFrame(texture, tail, frame));
+                    _effect.Parameters["ImpactNextFrame"]?.SetValue(ImpactFrame(texture, tail, (frame + 1) % count));
+                    _effect.Parameters["ImpactFrameBlend"]?.SetValue(time - whole);
+                    _effect.Parameters["NextTexture"]?.SetValue(texture);
+                }
+                var texSize = new Vector2(texture.Width, texture.Height);
+                batch.Draw(texture, new XnaVector2(layer.Position.X, layer.Position.Y), null, Color.White * layer.Alpha, 0f,
                     new XnaVector2(layer.Origin.X * texSize.X, layer.Origin.Y * texSize.Y),
                     new XnaVector2(layer.Size.X / texSize.X, layer.Size.Y / texSize.Y), SpriteEffects.None, 0f);
             }
