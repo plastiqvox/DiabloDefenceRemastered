@@ -1,6 +1,6 @@
 // 입체 불(2026-12-02 사용자 "불 마법을 디아2 레저렉션처럼 — 스프라이트 대신 3D" — VolumeFireArt, 첫 시험 = 파이어 월).
 // 불기둥 하나 = 바닥에 선 판 하나. 픽셀마다 판 뒤쪽 깊이(z)를 STEPS 번 훑으며 위로 흐르는 3D 잡음(NoiseVolume)으로 불 밀도를 쌓는다:
-//  모양  = 위로 갈수록 가늘어지는 기둥(좌우로 흔들림) × 잡음 — 위로 갈수록 문턱이 높아 혀처럼 갈라진다.
+//  모양  = 가닥 여럿이 각자 솟았다 잦아듦(WallPS — 2026-12-02 파이어볼 터짐 가닥 방식으로) × 잡음 — 위로 갈수록 문턱이 높아 혀처럼 갈라진다.
 //  색    = 온도(밀도 × 높이 낮을수록 뜨거움) → 흰 노랑 심 · 주황 · 붉은 끝 · 어두운 꼭대기(흑체 근사).
 //  합성  = 앞에서 뒤로 쌓아 미리 곱한 알파: 대부분 발광(더함), 조금은 뒤를 가림(불 몸). 빛 곱한 뒤에 그려 스스로 빛나고 블룸이 번진다.
 // 가림: 방 메시 깊이(꼭짓점 — 판이 선 높이로 PoisonCloud.fx 와 같은 식), 앞에 선 유닛·벽은 바닥 y 버퍼(FrostNova.fx 와 같은 해독).
@@ -76,59 +76,6 @@ float3 Ramp(float t)
     return lerp(c, float3(1.00, 0.88, 0.55), saturate((t - 0.75) / 0.25));
 }
 
-float4 MainPS(VSOut i) : COLOR0
-{
-    float seed = i.Color.r * 37.0;
-    float rise = i.Color.g;
-    float strength = i.Color.a;
-    float x = i.Tex.x * 2.0 - 1.0;
-    float h = (FOOT - i.Tex.y) / (FOOT * max(rise, 0.05));   // 0 = 발 · 1 = 꼭대기(솟는 동안 낮음)
-    if (h > 1.0 || h < -0.12) return float4(0, 0, 0, 0);
-
-    if (Occlude > 0.5)
-    {
-        float4 g = tex2Dlod(GroundSampler, float4((i.World - Camera) / ViewSize, 0, 0));
-        if (g.a > 0.5)
-        {
-            float groundY = (g.r * 255.0 * 256.0 + g.g * 255.0) / 16.0 - 512.0 + Camera.y;
-            if (groundY > FootY + 2.0) return float4(0, 0, 0, 0);
-        }
-    }
-
-    float hh = saturate(h);
-    // 기둥이 좌우로 흔들림(높을수록 크게, 천천히)
-    float wob = (tex3Dlod(NoiseSampler, float4(0.13, hh * 0.35 - Time * 0.18, seed * 0.071, 0)).g - 0.5) * 0.6 * hh;
-    float radius = lerp(1.0, 0.35, hh);
-    float3 col = float3(0, 0, 0);
-    float alpha = 0.0;
-    // 처음 시험판(2026-12-02)은 굵고 매끈한 잡음·쌓인 밝기로 크림색 원뿔처럼 보였다 →
-    // 잡음을 잘게(세 겹) 하고 흐름을 휘게(도메인 왜곡) 해 혀를 만들고, 경계를 날카롭게, 밝기를 덜 쌓아 주황 위주로(흰빛은 아주 뜨거운 심만)
-    [unroll] for (int s = 0; s < STEPS; s++)
-    {
-        float z = 1.0 - (s + 0.5) * (2.0 / STEPS);   // 앞(+1) → 뒤(−1)
-        float d = length(float2(x - wob, z * 1.6)) / radius;   // 깊이로는 얇게
-        float shape = saturate(1.0 - d);
-        if (shape > 0.0)
-        {
-            // 잡음은 깊이(z)로 천천히 변하게 — 깊이로 평균 나며 혀 경계가 뭉개지던 것(주황 안개 커튼)을 막는다
-            float3 q = float3(x * 1.9, h * 3.0 - Time * 1.9, z * 0.35) + float3(seed * 0.13, seed * 0.29, seed * 0.07);
-            float3 warp = tex3Dlod(NoiseSampler, float4(q * 0.45 + float3(0, -Time * 0.35, 0), 0)).rgb - 0.5;
-            q += warp * float3(0.9, 0.5, 0.9);
-            float n = tex3Dlod(NoiseSampler, float4(q * 0.55, 0)).r * 0.55
-                    + tex3Dlod(NoiseSampler, float4(q * 1.25, 0)).g * 0.30
-                    + tex3Dlod(NoiseSampler, float4(q * 2.6, 0)).b * 0.15;
-            // 위쪽은 강하게 깎아 판 꼭대기(h = 1)에 닿기 전에 혀끝이 사라지게(처음엔 꼭대기에서도 진해 판 끝에서 잘려 보였다 — 2026-12-02 사용자)
-            float v = sqrt(shape) * 1.1 - hh * 0.7 - max(0.0, hh - 0.55) * 1.6 + (n - 0.5) * 1.7;
-            float flame = smoothstep(0.0, 0.12, v) * saturate((h + 0.12) / 0.2) * (1.0 - smoothstep(0.8, 1.0, hh));
-            float t = saturate(v * 1.15) * (1.0 - 0.5 * hh);
-            col += (1.0 - alpha) * Ramp(t) * flame * 0.2;
-            alpha += (1.0 - alpha) * flame * 0.26;   // 흡수: 깊이로 쌓이는 밝기 상한(≈ 0.2 / 0.26) — 처음 0.16 은 안쪽이 크림색으로 포화
-        }
-    }
-    return float4(col, alpha * 0.7) * strength;
-}
-
-technique Wall { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL MainPS(); } };
 
 // ── 파이어볼(2026-12-02 사용자 "파이어볼도 레저렉션 스타일로") ──
 // 판 = 진행 반대쪽으로 누운 띠(Tex.x 0 = 앞 · 1 = 꼬리, Tex.y 가로). 불덩이 반지름 단위로 X = 앞 −1.3 · 머리 0 · 꼬리 2.9, Y = ±1.3.
@@ -152,6 +99,68 @@ float Noise3(float3 q)
          + tex3Dlod(NoiseSampler, float4(q * 1.25, 0)).g * 0.30
          + tex3Dlod(NoiseSampler, float4(q * 2.6, 0)).b * 0.15;
 }
+
+// ── 파이어 월 불기둥(2026-12-02 사용자 "파이어월 불도 파이어볼 피격 때 불길 표현 방식으로") ──
+// 처음엔 기둥 하나를 잡음으로 갈라 혀를 만들었다(밋밋한 커튼). 파이어볼 터짐(BurstPS)처럼 가닥 WALL_TONGUES 개가 각자 솟았다 잦아들기를
+// 저마다 다른 박자로 되풀이한다(빨리 솟고 천천히 내려앉음) — 위로 가늘어지며 바람에 기울고 잡음으로 혀가 갈라진다. 색·온도도 BurstPS 와 같은 식.
+// 좌표는 장판 반지름 단위: 가로 X(판 폭 WALL_W), 발 위 높이 Y(판 높이 WALL_H × (0.9~1.1) × FOOT), 깊이 Z.
+#define WALL_TONGUES 5
+#define WALL_W 3.0
+#define WALL_H 4.2
+
+float4 WallPS(VSOut i) : COLOR0
+{
+    float seed01 = i.Color.r;
+    float seed = seed01 * 37.0;
+    float rise = max(i.Color.g, 0.02);
+    float strength = i.Color.a;
+    float X = (i.Tex.x * 2.0 - 1.0) * (WALL_W * 0.5);
+    float top = WALL_H * (0.9 + 0.2 * seed01) * FOOT;
+    float Y = (FOOT - i.Tex.y) / FOOT * top;
+    if (Y < -0.45) return float4(0, 0, 0, 0);
+    if (Hidden(i.World)) return float4(0, 0, 0, 0);
+    float3 col = float3(0, 0, 0);
+    float alpha = 0.0;
+    [unroll] for (int s = 0; s < STEPS; s++)
+    {
+        float Z = 1.1 - (s + 0.5) * (2.2 / STEPS);
+        float shape = 0.0;
+        float hBest = 0.0;
+        for (int k = 0; k < WALL_TONGUES; k++)
+        {
+            float h1 = frac(sin((k + 1) * 12.9898 + seed * 3.17) * 43758.5);
+            float h2 = frac(sin((k + 1) * 78.233 + seed * 1.91) * 24634.6);
+            // 박자: 빨리 솟고(0.22) 천천히 내려앉음 — 가닥마다 주기·위상이 달라 함께 넘실댐
+            float c = frac(Time / (0.75 + 0.6 * h2) + h1);
+            float pulse = c < 0.22 ? smoothstep(0.0, 1.0, c / 0.22) : 1.0 - 0.6 * smoothstep(0.0, 1.0, (c - 0.22) / 0.78);
+            float H = (1.5 + 1.3 * h1) * (0.55 + 0.45 * pulse) * rise;
+            float hh = Y / H;                                     // 0 = 밑동 · 1 = 끝
+            if (hh < -0.3 || hh > 1.15) continue;
+            float bx = (k - (WALL_TONGUES - 1) * 0.5) / ((WALL_TONGUES - 1) * 0.5) * 0.62 + (h2 - 0.5) * 0.2;
+            float bz = (h1 - 0.5) * 0.7;
+            float lean = (h2 - 0.5) * 0.45 + sin(Time * 1.3 + k * 2.1 + seed) * 0.12;
+            float2 axis = float2(bx + lean * saturate(hh) * H * 0.3, bz);
+            float r = (0.34 + 0.12 * h2) * (1.0 - 0.8 * pow(saturate(hh), 1.2));
+            float v = (1.0 - length(float2(X, Z) - axis) / max(r, 0.02)) * (1.0 - smoothstep(0.85, 1.12, hh)) * smoothstep(-0.3, 0.1, hh);
+            if (v > shape) { shape = v; hBest = saturate(hh); }
+        }
+        if (shape > 0.0)
+        {
+            float3 q = float3(X * 1.8, Y * 1.8 - Time * 3.2, Z * 1.8) + float3(seed * 0.13, seed * 0.29, seed * 0.07);
+            float n = Noise3(q);
+            float v = sqrt(saturate(shape)) * 1.15 - hBest * 0.6 + (n - 0.5) * 1.7;
+            // 밑동: 바닥 근처를 잡음으로 흐트러뜨려 사라지게(처음엔 가닥 밑이 일자로 잘려 보였다)
+            float dens = smoothstep(0.0, 0.12, v) * smoothstep(-0.35, 0.3, Y + (n - 0.5) * 0.6);
+            float hot = 1.0 - 0.7 * hBest;
+            float t = saturate(saturate(v * 1.25) * (0.42 + 0.7 * hot));
+            col += (1.0 - alpha) * Ramp(t) * dens * (0.17 + 0.15 * hot);
+            alpha += (1.0 - alpha) * dens * 0.12;
+        }
+    }
+    return float4(col, alpha * 0.8) * strength;
+}
+
+technique Wall { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL WallPS(); } };
 
 float4 BallPS(VSOut i) : COLOR0
 {

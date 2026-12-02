@@ -17,7 +17,7 @@ namespace DiabloDefenceRemastered.Rendering;
 public sealed class VolumeFireArt : IDisposable
 {
     public const string EffectId = "fx_fire_wall";
-    /// <summary>불기둥 판 크기(장판 반경 배 — 폭·높이), 솟는 시간(초).</summary>
+    /// <summary>불기둥 판 크기(장판 반경 배 — 폭·높이, 셰이더 WALL_W·WALL_H 와 같게 — 2026-12-02 가닥 방식 WallPS 가 반지름 단위로 씀), 솟는 시간(초).</summary>
     public const float WidthMul = 3.0f, HeightMul = 4.2f, RiseTime = 0.35f;
     /// <summary>3D 잡음 한 변(칸) — 바둑판처럼 이어지는(타일) 값 잡음 세 겹(R·G·B = 4·8·16 격자).</summary>
     public const int NoiseSize = 32;
