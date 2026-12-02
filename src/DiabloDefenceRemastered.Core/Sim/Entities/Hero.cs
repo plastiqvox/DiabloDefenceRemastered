@@ -143,7 +143,10 @@ public sealed partial class Hero
     public EntityId TargetId;
     /// <summary>대상을 잠갔나(2026-11-29 소프트 타깃 + 잠금 — <c>TargetLockSystem</c>). 거짓이면 대상은 틱마다 소프트로 고른다.</summary>
     public bool TargetLocked;
-    /// <summary>키 주문 시전(2026-11-15 — <c>WeaponDef.CastTime</c>): 남은 시간(초, 0 = 시전 중 아님)·전체 시간·쏠 무기 칸(없으면 −1). 방 사이에 넘기지 않음.</summary>
+    /// <summary>
+    /// 키 주문 시전(2026-11-15 — <c>WeaponDef.CastTime</c>): 남은 시간(초, 0 = 시전 중 아님)·전체 시간·쏠 무기 칸(없으면 −1). 방 사이에 넘기지 않음.
+    /// 전체 시간은 쏜 뒤에도 남겨 둔다 — 단계 시전 그림(<c>ClipDef.Phases</c>)이 발사 시각으로 읽는다(곧바로 쏘는 주문·채널은 0).
+    /// </summary>
     public float SpellCast;
     public float SpellCastTotal;
     public int SpellCastSlot = -1;

@@ -623,7 +623,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
 
     /// <summary>묶음의 클립 한 프레임을 그리고 사각형을 돌려준다(그림이 없으면 발 자리 십자 대신 작은 상자).</summary>
     private bool UnitFrame(SpriteSetDef set, ClipKind clip, in AnimClock anim, Vector2 facing, string variant, float scale, Vector2 foot,
-                           out SpriteHandle handle, out int page, out RectI src, out RectF dest)
+                           out SpriteHandle handle, out int page, out RectI src, out RectF dest, int frameOverride = 0)
     {
         handle = default;
         page = 0;
@@ -634,7 +634,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         var sprite = c.Sprite.Def;
         if (!Art.TryGetSprite(sprite, variant, out handle)) return false;
         var ft = c.FrameTime ?? set.FrameTime;
-        var frame1 = anim.Frame(ft, sprite.Frames) + 1;
+        var frame1 = frameOverride >= 1 ? Math.Min(frameOverride, sprite.Frames) : anim.Frame(ft, sprite.Frames) + 1;
         var dir = sprite.Directions > 1 ? FacingMath.ToColumn(facing, sprite.Directions) : 0;
         var pos = ArtScale.RoundToTarget(foot, _scale);
         return Art.Source(sprite, handle, dir, frame1, out page, out src, out dest, pos, scale);
@@ -673,7 +673,10 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         // 걸어 나온 뒤 판의 시작 방향(방 시작 자리 방향 — 뒤쪽일 수 있음)으로 몸을 틀지 않는다(2026-12-03 사용자 "뒤로 트는 건 빼자"):
         // 처음 조작으로 방향이 바뀌거나 서 있기가 아닌 동작을 할 때까지 앞쪽을 본 채로 그린다(그리기만 — 판의 방향은 그대로)
         else if (_arrivalTick >= 0 && clip == ClipKind.Idle && hero.Facing == _arrivalFacing) facing = EmergeFacing;
-        if (!UnitFrame(set, clip, anim, facing, "", 1f, f.HeroDraw, out var h, out var page, out var src, out var dest)) return;
+        // 단계 시전 그림(2026-12-03 지팡이 주인공): 시뮬레이션이 센 시전 시작부터의 시간·발사 시각으로 프레임을 고른다(ClipPhases)
+        var phasedFrame = set.Clips.Get(clip) is { Phases: { } phases } phased
+            ? phases.Frame(anim.Time, hero.SpellCastTotal, phased.FrameTime ?? set.FrameTime, anim.Loop) : 0;
+        if (!UnitFrame(set, clip, anim, facing, "", 1f, f.HeroDraw, out var h, out var page, out var src, out var dest, phasedFrame)) return;
         DrawUnit(batch, h.Pages[page], src, dest, Rgb.White, alpha, f.HeroDraw.Y);
         if (alpha >= 1f)
         {

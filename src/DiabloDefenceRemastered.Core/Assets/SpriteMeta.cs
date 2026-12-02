@@ -11,6 +11,8 @@ namespace DiabloDefenceRemastered.Core.Assets;
 /// { "format": 3, "scale": 1, "pages": [[W,H], …],
 ///   "actions": { "walk": { "cell": [w,h], "directions": d, "frames": f, "rects": [[p, x, y, w, h, ox, oy], …] }, … } }
 /// </code>
+/// 선택(2026-12-03 지팡이 주인공): 동작마다 <c>"phases"</c>(<see cref="ClipPhases"/> — 시전 단계)와 <c>"tips"</c>([[x, y], …] — rects 와 같은 순서, 지팡이 끝 보석 중심,
+/// 발 기준 논리 1x 좌표·위가 −. 그림 배율과 무관해 <see cref="Downscale"/> 가 바꾸지 않는다).
 /// <c>rects</c> 순서 = (방향 0 의 프레임 1..f, 방향 1 …). <c>p</c> = 페이지 번호(0 = <c>&lt;이름&gt;.png</c>, 1 = <c>&lt;이름&gt;_p2.png</c> …),
 /// <c>x,y,w,h</c> = 페이지 안 사각형, <c>ox,oy</c> = 칸 왼쪽 위에서 그 사각형까지. 빈 프레임은 w = h = 0.
 /// 그리기: 화면 왼쪽 위 = 위치 − origin × scale + (ox, oy) × scale, 원본 사각형 = (x, y, w, h).
@@ -106,6 +108,14 @@ public sealed record SpriteMeta
                 if (r.Ox < 0 || r.Oy < 0 || r.Ox + r.W > a.Cell.X || r.Oy + r.H > a.Cell.Y)
                     errors.Add($"{at}: 잘라 낸 자리 ({r.Ox},{r.Oy},{r.W},{r.H}) 가 칸 {a.Cell} 밖이다");
             }
+            if (a.Phases is { } phases)
+                foreach (var e in phases.Validate(a.Frames)) errors.Add($"{name}.phases: {e}");
+            if (a.Tips is { } tips)
+            {
+                if (tips.Count != a.Rects.Count) errors.Add($"{name}.tips: {tips.Count}개 ≠ 사각형 {a.Rects.Count}개");
+                for (var i = 0; i < tips.Count; i++)
+                    if (!float.IsFinite(tips[i].X) || !float.IsFinite(tips[i].Y)) errors.Add($"{name}.tips[{i}]: 수가 아니다");
+            }
         }
         return errors;
     }
@@ -139,6 +149,21 @@ public sealed record SpriteMetaAction
     public int Directions { get; init; }
     public int Frames { get; init; }
     public IReadOnlyList<SpriteRect> Rects { get; init; } = [];
+    /// <summary>시전 단계(없으면 원래대로 프레임 차례 재생).</summary>
+    public ClipPhases? Phases { get; init; }
+    /// <summary>지팡이 끝(발 기준 논리 1x, 위가 −) — rects 와 같은 순서. 없으면 null.</summary>
+    public IReadOnlyList<Vector2>? Tips { get; init; }
+
+    /// <summary>방향 <paramref name="dir"/>·프레임 <paramref name="frame1"/>(1부터)의 지팡이 끝. 없으면 false.</summary>
+    public bool TryTip(int dir, int frame1, out Vector2 tip)
+    {
+        tip = default;
+        if (Tips is not { } tips || (uint)dir >= (uint)Directions || frame1 < 1 || frame1 > Frames) return false;
+        var i = dir * Frames + frame1 - 1;
+        if (i >= tips.Count) return false;
+        tip = tips[i];
+        return true;
+    }
 
     /// <summary>방향 <paramref name="dir"/>(0부터)의 프레임 <paramref name="frame1"/>(<b>1부터</b>, 6.1) 사각형.</summary>
     public SpriteRect Rect(int dir, int frame1)

@@ -105,6 +105,8 @@ internal static class DataRules
 
         private void ClipFrame(SpriteSetDef set, ClipKind kind, ClipDef clip)
         {
+            if (clip.Phases is { } phases && clip.Sprite.IsBound)
+                foreach (var e in phases.Validate(clip.Sprite.Def.Frames)) Err("sprite_sets", set.Id, $".clips.{Snake(kind)}.phases", e);
             if (clip.EventFrame is not { } ef || !clip.Sprite.IsBound) return;
             var frames = clip.Sprite.Def.Frames;
             if (ef < 1 || ef > frames)

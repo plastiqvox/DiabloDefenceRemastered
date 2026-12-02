@@ -133,6 +133,7 @@ public sealed class WeaponsSystem : ISimSystem
             var dir = FirePatterns.Dir(hero.Pos, point, hero.Facing);
             slot.Pattern.Angle = MathF.Atan2(dir.Y, dir.X);
             slot.Pattern.Active = true;
+            hero.SpellCastTotal = 0f;   // 단계 시전 그림의 발사 시각(채널은 곧바로)
             Procs.OnSpellCast(world, i);
             Fired(world, hero, def);
             return;
@@ -140,6 +141,7 @@ public sealed class WeaponsSystem : ISimSystem
         slot.Cooldown = stats.HasCooldown ? stats.Cooldown : 0f;
         if (def.CastTime <= 0f)
         {
+            hero.SpellCastTotal = 0f;   // 단계 시전 그림은 발사 프레임부터(2026-12-03)
             Release(world, hero, i, ref slot, def, pattern, stats);
             return;
         }

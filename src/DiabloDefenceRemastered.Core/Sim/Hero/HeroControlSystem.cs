@@ -97,6 +97,16 @@ public sealed class HeroControlSystem : ISimSystem
         if (world.HeroClass?.Sprites is not { IsBound: true } setRef) return;
         var set = setRef.Def;
         if (set.Clips.Get(clip) is not { } def || !def.Sprite.IsBound) return;
+        // 단계 시전 그림(2026-12-03 지팡이 주인공 — ClipDef.Phases): 시간 = 시전 시작부터 흐른 초(배율 1), 발사 = 시전 시간(SpellCastTotal),
+        // 동작 끝 = 발사 + 마무리(Tail). 어느 프레임을 그릴지는 그리기가 같은 시간으로 ClipPhases.Frame 에 묻는다(캐스팅 속도는 시전 시간만 줄이면 그림이 따라감)
+        if (def.Phases is { IsCast: true } phases && IsCastClip(clip))
+        {
+            var ft = def.FrameTime ?? set.FrameTime;
+            hero.Anim.Rate = 1f;
+            hero.Anim.Time += World.Dt;
+            if (!loop && hero.Anim.Time >= MathF.Max(0f, hero.SpellCastTotal) + phases.Tail(ft)) hero.Anim.Done = true;
+            return;
+        }
         // 주인공 이동은 화면 단위 속도다. 같은 입력 세기에 방향별 등각 배율을 더하면 발 교대만 빨라진다.
         var rate = clip == ClipKind.Walk && set.BaseSpeed > 0f
             ? hero.MoveSpeed * hero.Intent.SpeedMul / set.BaseSpeed : 1f;

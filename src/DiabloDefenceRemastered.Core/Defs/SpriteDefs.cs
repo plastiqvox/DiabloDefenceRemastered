@@ -98,4 +98,9 @@ public sealed record ClipDef
     public int? EventFrame { get; init; }
     /// <summary>원작 동작별 재생 간격 × 50ms. 없으면 묶음의 frame_time.</summary>
     public float? FrameTime { get; init; }
+    /// <summary>
+    /// 시전 단계(2026-12-03 지팡이 주인공 — <see cref="ClipPhases"/>). 있으면 주인공 시전 그림을 차례 재생 대신 단계로: 들어 올림 → 모으기 되풀이 → 발사 프레임이 실제 발사 틱 → 마무리.
+    /// 시뮬레이션은 발사 뒤 <see cref="ClipPhases.Tail"/> 초에 동작을 끝낸다. 원화 메타의 같은 값과 맞아야 한다.
+    /// </summary>
+    public ClipPhases? Phases { get; init; }
 }
