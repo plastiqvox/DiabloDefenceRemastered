@@ -18,6 +18,8 @@ namespace DiabloDefenceRemastered.Rendering;
 /// <para>3D 조각(2026-12-01 사용자 "얼음을 3D 로 만들어 떨어뜨리면" — 3D 방이 기본): 3D 방이면 떨어지는 조각을 원화 대신 코드로 지은 얼음 결정(<see cref="IceShardMesh"/>)으로 그린다.
 /// 같은 시간표(줄·회차·착지 시각 — 김·빛과 맞음)에서 결정이 떨어지는 길을 따라 돌며 내려오고, 착지하면 파편 여럿으로 튀어 구르다 사라지고 바닥에 짧은 그루터기가 남는다.
 /// 방 깊이로 벽·기둥 뒤는 가린다. 3D 방이 없거나 셰이더를 못 읽으면 원화 조각.</para>
+/// <para>바닥 서리(2026-12-02 사용자 "떨어졌을 때 지면이 파랗게 되는 게 이질적"): 3D 결정일 때는 바닥 눈보라 원화(푸른 줄무늬 — 벽 위에도 번졌다)를 그리지 않고,
+/// 착지 자리마다 하얀 서리가 가시처럼 퍼졌다 녹아 줄어든다(<see cref="FrostLife"/> — 그 사이 물웅덩이가 이어받음). 착지 빛도 짧은 청백 번쩍임만.</para>
 /// </summary>
 public sealed class BlizzardArt : IDisposable
 {
@@ -67,6 +69,13 @@ public sealed class BlizzardArt : IDisposable
     public IReadOnlyList<Vector2> NewImpacts => _impacts;
     public MeltPuddles? Puddles { get; set; }
     public const float PuddleDelay = 0.2f, PuddleRadius = 17f;
+    /// <summary>바닥 서리: 수명(초)·반경(월드 px × 조각 크기). 3D 결정일 때만.</summary>
+    public const float FrostLife = 2.6f, FrostRadius = 30f;
+    private readonly List<(Vector2 Pos, float Born, float Radius, float Seed)> _frosts = new(64);
+    private float _frostNow;
+    /// <summary>착지 빛(3D): 짧은 청백 번쩍임(초) — 처음엔 조각이 남는 동안(≈0.6초) 짙은 파랑 빛이 바닥에 머물러 바닥이 파랗게 물들었다.</summary>
+    public static readonly Rgb ImpactLight = new(170, 205, 255);
+    public const float ImpactFlash = 0.14f;
 
     private sealed record Sheet(int Frames, float FrameTime, Vector2 Origin, Vector2[] Origins, bool Loop);
     private readonly Effect _effect;
@@ -128,9 +137,10 @@ public sealed class BlizzardArt : IDisposable
     }
 
     /// <summary>바닥 눈보라(빛 곱하기 앞, 장판 층).</summary>
-    public void DrawGround(SpriteBatch batch, Matrix world, Int2 size, DepthStencilState? depth)
+    public void DrawGround(SpriteBatch batch, Matrix world, Int2 size, DepthStencilState? depth, IsoMath? iso = null)
     {
         if (_groundTex is not { } tex || _storms.Count == 0) return;
+        if (_mesh is not null && iso is not null) return;   // 3D 결정이면 바닥은 서리(DrawShards)
         Begin(batch, world, size, depth);
         foreach (var s in _storms)
         {
@@ -153,16 +163,37 @@ public sealed class BlizzardArt : IDisposable
 
     /// <summary>
     /// 떨어지는 얼음 조각(빛 곱한 뒤, 7층) — 냉기 색 칠 + 밝은 결 푸른 발광. <paramref name="iso"/>(3D 방일 때)가 있으면 3D 결정, <paramref name="depth"/> = 방 깊이 읽기.
+    /// 3D 결정이면 <paramref name="scene"/>(지금 그리는 대상)을 떠 결정이 굴절해 비치고, 그 앞에 바닥 서리(<paramref name="pixel"/>·바닥 y 버퍼 <paramref name="ground"/>)를 그린다.
+    /// <paramref name="now"/> = 스테이지 초(보간 포함).
     /// </summary>
-    public void DrawShards(SpriteBatch batch, Matrix world, Int2 size, IsoMath? iso = null, DepthStencilState? depth = null)
+    public void DrawShards(SpriteBatch batch, Matrix world, Int2 size, IsoMath? iso = null, DepthStencilState? depth = null,
+                           RenderTarget2D? scene = null, Texture2D? pixel = null, Texture2D? ground = null, Vector2 camera = default, Vector2 viewSize = default, float now = 0f)
     {
         _drop3D = _mesh is not null && iso is not null;
-        if (_shardTex is not { } tex || _storms.Count == 0) return;
         if (_mesh is not null && iso is { } projection)
         {
-            DrawShards3D(batch.GraphicsDevice, _mesh, world * Matrix.CreateOrthographicOffCenter(0, size.X, size.Y, 0, 0, -1), projection, depth);
+            if (now < _frostNow - 0.5f) _frosts.Clear();   // 방 이동·새 판
+            _frostNow = now;
+            _frosts.RemoveAll(f => now - f.Born > FrostLife);
+            var drawShards = _shardTex is not null && _storms.Count > 0;
+            if (!drawShards && _frosts.Count == 0) return;
+            var copied = scene is not null;
+            if (copied) _mesh.CopyScene(batch, scene!);
+            if (copied && pixel is not null && _frosts.Count > 0)
+            {
+                _mesh.BeginFrost(batch, world, size, ground, camera, viewSize);
+                foreach (var f in _frosts)
+                {
+                    var age = now - f.Born;
+                    if (age > 0f) _mesh.Frost(batch, pixel, f.Pos, f.Radius, age / FrostLife, 1f, f.Seed);
+                }
+                IceShardMesh.EndFrost(batch);
+            }
+            if (drawShards)
+                DrawShards3D(batch.GraphicsDevice, _mesh, world * Matrix.CreateOrthographicOffCenter(0, size.X, size.Y, 0, 0, -1), projection, depth, copied ? viewSize : default);
             return;
         }
+        if (_shardTex is not { } tex || _storms.Count == 0) return;
         for (var pass = 0; pass < 2; pass++)
         {
             Begin(batch, world, size, null, emission: pass == 1);
@@ -223,6 +254,7 @@ public sealed class BlizzardArt : IDisposable
                 else if (sh.T - dt < impact)
                 {
                     _impacts.Add(sh.Foot);
+                    if (_drop3D) _frosts.Add((sh.Foot, now - (sh.T - impact), FrostRadius * sh.Scale, StableHash.ToUnit(StableHash.Of(sh.Key, 7u))));
                     Puddles?.Add(sh.Key | (1UL << 40), sh.Foot, now - (sh.T - impact) + PuddleDelay, PuddleRadius * sh.Scale);
                     for (var i = 0; i < ImpactPuffs; i++)
                     {
@@ -255,9 +287,13 @@ public sealed class BlizzardArt : IDisposable
                         at += new Vector2(FallFrom.X * ShardSize * sh.Scale * FallHeight3D * (1f - fall), 0f);   // 결정 바로 아래
                         glow = FallGlowFrom + (FallGlowTo - FallGlowFrom) * fall;
                     }
-                    else glow = CrystalLightImpact * MathF.Pow(1f - (sh.T - impact) / (end - impact), 1.5f);
+                    else
+                    {
+                        var flash = 1f - (sh.T - impact) / ImpactFlash;
+                        glow = flash > 0f ? CrystalLightImpact * flash * flash : 0f;
+                    }
                     if (glow * s.Alpha > 0.02f)
-                        frame.ShortLights.Add(new PointLight(at, CrystalLightRadius * sh.Scale, CrystalLight, glow * s.Alpha, CrystalLightHeight));
+                        frame.ShortLights.Add(new PointLight(at, CrystalLightRadius * sh.Scale, sh.T < impact ? CrystalLight : ImpactLight, glow * s.Alpha, CrystalLightHeight));
                     continue;
                 }
                 var k = sh.T < impact ? LightFall : LightImpact * (1f - (sh.T - impact) / (end - impact));
@@ -272,7 +308,7 @@ public sealed class BlizzardArt : IDisposable
     /// <summary>큰 조각 길이·굵기(하위 칸, 크기 배율 1 기준 — 길이 1.1 ≈ 서 있을 때 43px), 파편 중력(하위 칸/초²).</summary>
     public const float CrystalLength = 1.1f, CrystalRadius = 0.17f, ShardGravity = 28f;
 
-    private void DrawShards3D(GraphicsDevice device, IceShardMesh mesh, Matrix toClip, IsoMath iso, DepthStencilState? depth)
+    private void DrawShards3D(GraphicsDevice device, IceShardMesh mesh, Matrix toClip, IsoMath iso, DepthStencilState? depth, Vector2 viewSize)
     {
         mesh.Clear();
         var impact = (ImpactFrame - 1) * _shard.FrameTime + FallLead3D;
@@ -343,7 +379,7 @@ public sealed class BlizzardArt : IDisposable
                     mesh.AddCrystal(center + axis * (len * 0.5f), axis, len, radius * (0.65f + 0.25f * P(10)), 5, pk, 0f, pieceAlpha, prism: false);
                 }
             }
-        mesh.Draw(device, toClip, iso, depth, IceTint, CrystalRim, GlowTint, CrystalGlow);
+        mesh.Draw(device, toClip, iso, depth, IceTint, CrystalRim, GlowTint, CrystalGlow, viewSize, scene: viewSize.X > 0f);
     }
 
     /// <summary>낙하 진행(0..1 시간 → 길 비율) — 3D 는 조금씩 빨라짐(원화는 원화 자체 움직임이라 김도 고르게).</summary>

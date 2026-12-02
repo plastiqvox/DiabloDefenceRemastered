@@ -332,7 +332,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             batch.End();
             _meteors?.DrawGround(batch, toTarget, new Int2(_worldRT!.Width, _worldRT.Height));
             _fireWall?.Draw(batch, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), _room is not null ? DepthRead : null);
-            _blizzard?.DrawGround(batch, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), _room is not null ? DepthRead : null);
+            _blizzard?.DrawGround(batch, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), _room is not null ? DepthRead : null, _room is not null ? _arena?.Iso : null);
             _fireCast?.Draw(batch, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), _room is not null ? DepthRead : null);
             batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, _room is not null ? DepthRead : null, null, noShadow, toTarget);
         }
@@ -2598,7 +2598,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _fireSpells?.Draw(batch, toTarget, new Int2(_worldRT.Width, _worldRT.Height));
         _inferno?.Draw(batch, toTarget, new Int2(_worldRT.Width, _worldRT.Height));
         _meteors?.DrawAir(batch, toTarget, new Int2(_worldRT.Width, _worldRT.Height));
-        _blizzard?.DrawShards(batch, toTarget, new Int2(_worldRT.Width, _worldRT.Height), _room is not null ? _arena?.Iso : null, _room is not null ? DepthRead : null);
+        _blizzard?.DrawShards(batch, toTarget, new Int2(_worldRT.Width, _worldRT.Height), _room is not null ? _arena?.Iso : null, _room is not null ? DepthRead : null,
+            _worldRT, prim.Pixel, _shaderLight?.GroundRT, f.Camera, w.ViewSize, (f.StageTick + _alphaInterp) * World.Dt);   // 3D 결정 굴절·바닥 서리(2026-12-02)
         _frostNova?.Draw(batch, frostNovaTexture, w, _alphaInterp, toTarget, new Int2(_worldRT.Width, _worldRT.Height), _shaderLight?.GroundRT, f.Camera, w.ViewSize);
 
         // 바닥에서 올라오는 예고 불빛(2026-11-15 "바닥에서 붉은 불빛이 나는 느낌으로") — 빛 곱하기 뒤 가산이라 밝은 바닥 위에서도 보이고, 블룸이 번지게 한다
