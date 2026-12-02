@@ -101,8 +101,8 @@ float Noise3(float3 q)
 }
 
 // ── 파이어 월 불기둥(2026-12-02 사용자 "파이어월 불도 파이어볼 피격 때 불길 표현 방식으로") ──
-// 처음엔 기둥 하나를 잡음으로 갈라 혀를 만들었다(밋밋한 커튼). 파이어볼 터짐(BurstPS)처럼 가닥 WALL_TONGUES 개가 각자 솟았다 잦아들기를
-// 저마다 다른 박자로 되풀이한다(빨리 솟고 천천히 내려앉음) — 위로 가늘어지며 바람에 기울고 잡음으로 혀가 갈라진다. 색·온도도 BurstPS 와 같은 식.
+// 처음엔 기둥 하나를 잡음으로 갈라 혀를 만들었다(밋밋한 커튼). 파이어볼 터짐(BurstPS)처럼 가닥 WALL_TONGUES 개가 각자 솟았다 잦아든다 —
+// 높이·기울기가 시간 잡음이라 박자 없이 불규칙하게 일렁이고 가끔 치솟는다. 위로 가늘어지며 잡음으로 혀가 갈라진다. 색·온도도 BurstPS 와 같은 식.
 // 좌표는 장판 반지름 단위: 가로 X(판 폭 WALL_W), 발 위 높이 Y(판 높이 WALL_H × (0.9~1.1) × FOOT), 깊이 Z.
 #define WALL_TONGUES 5
 #define WALL_W 3.0
@@ -121,26 +121,39 @@ float4 WallPS(VSOut i) : COLOR0
     if (Hidden(i.World)) return float4(0, 0, 0, 0);
     float3 col = float3(0, 0, 0);
     float alpha = 0.0;
+    // 가닥 값(깊이와 무관 — 훑기 밖에서 한 번): 높이·자리·기울기를 시간 잡음으로(2026-12-02 사용자 "불규칙하게 일렁이게").
+    // 처음엔 가닥마다 정해진 주기로 솟았다 내려앉고 기울기는 사인파라 박자가 느껴졌다 →
+    // 높이 = 느린 잡음 + 빠른 떨림 + 가끔 치솟음, 기울기 = 벽 전체 돌풍 + 가닥마다 흔들림(작게), 밑동은 거의 제자리.
+    // 기울기·떠돎을 크게 줬더니 가닥이 옆으로 하늘거려 미역처럼 보였다 — 불은 밑동이 버티고 끝이 위로 날름거림(높이 떨림을 빠르게)
+    float tH[WALL_TONGUES], tX[WALL_TONGUES], tZ[WALL_TONGUES], tLean[WALL_TONGUES], tR[WALL_TONGUES];
+    float gust = (tex3Dlod(NoiseSampler, float4(Time * 0.21, 0.37, seed * 0.05, 0)).b - 0.5) * 1.1;
+    [unroll] for (int k = 0; k < WALL_TONGUES; k++)
+    {
+        float h1 = frac(sin((k + 1) * 12.9898 + seed * 3.17) * 43758.5);
+        float h2 = frac(sin((k + 1) * 78.233 + seed * 1.91) * 24634.6);
+        float lane = seed * 0.05 + k * 0.37;
+        float slow = tex3Dlod(NoiseSampler, float4(Time * (0.45 + 0.2 * h2), h1 * 7.1, lane, 0)).r;
+        float fast = tex3Dlod(NoiseSampler, float4(Time * (1.7 + 0.6 * h1) + 3.1, h2 * 5.3, lane + 0.5, 0)).g;
+        float flare = smoothstep(0.6, 0.85, slow);
+        float pulse = saturate(0.15 + 0.85 * slow + 0.6 * (fast - 0.5) + 0.25 * flare);
+        tH[k] = (1.5 + 1.3 * h1) * (0.45 + 0.55 * pulse) * rise;
+        float drift = tex3Dlod(NoiseSampler, float4(Time * 0.17 + h1, lane + 0.25, 0.71, 0)).b - 0.5;
+        tX[k] = (k - (WALL_TONGUES - 1) * 0.5) / ((WALL_TONGUES - 1) * 0.5) * 0.62 + (h2 - 0.5) * 0.2 + drift * 0.07;
+        tZ[k] = (h1 - 0.5) * 0.7;
+        tLean[k] = (h2 - 0.5) * 0.15 + gust * 0.15 + (fast - 0.5) * 0.1;
+        tR[k] = 0.34 + 0.12 * h2;
+    }
     [unroll] for (int s = 0; s < STEPS; s++)
     {
         float Z = 1.1 - (s + 0.5) * (2.2 / STEPS);
         float shape = 0.0;
         float hBest = 0.0;
-        for (int k = 0; k < WALL_TONGUES; k++)
+        [unroll] for (int j = 0; j < WALL_TONGUES; j++)
         {
-            float h1 = frac(sin((k + 1) * 12.9898 + seed * 3.17) * 43758.5);
-            float h2 = frac(sin((k + 1) * 78.233 + seed * 1.91) * 24634.6);
-            // 박자: 빨리 솟고(0.22) 천천히 내려앉음 — 가닥마다 주기·위상이 달라 함께 넘실댐
-            float c = frac(Time / (0.75 + 0.6 * h2) + h1);
-            float pulse = c < 0.22 ? smoothstep(0.0, 1.0, c / 0.22) : 1.0 - 0.6 * smoothstep(0.0, 1.0, (c - 0.22) / 0.78);
-            float H = (1.5 + 1.3 * h1) * (0.55 + 0.45 * pulse) * rise;
+            float H = tH[j];
             float hh = Y / H;                                     // 0 = 밑동 · 1 = 끝
-            if (hh < -0.3 || hh > 1.15) continue;
-            float bx = (k - (WALL_TONGUES - 1) * 0.5) / ((WALL_TONGUES - 1) * 0.5) * 0.62 + (h2 - 0.5) * 0.2;
-            float bz = (h1 - 0.5) * 0.7;
-            float lean = (h2 - 0.5) * 0.45 + sin(Time * 1.3 + k * 2.1 + seed) * 0.12;
-            float2 axis = float2(bx + lean * saturate(hh) * H * 0.3, bz);
-            float r = (0.34 + 0.12 * h2) * (1.0 - 0.8 * pow(saturate(hh), 1.2));
+            float2 axis = float2(tX[j] + tLean[j] * saturate(hh) * H * 0.3, tZ[j]);
+            float r = tR[j] * (1.0 - 0.8 * pow(saturate(hh), 1.2));
             float v = (1.0 - length(float2(X, Z) - axis) / max(r, 0.02)) * (1.0 - smoothstep(0.85, 1.12, hh)) * smoothstep(-0.3, 0.1, hh);
             if (v > shape) { shape = v; hBest = saturate(hh); }
         }
@@ -354,6 +367,39 @@ float4 LavaPS(VSOut i) : COLOR0
     return float4(rgb * alpha, alpha) * strength;
 }
 
+// ── 열 아지랑이(2026-12-02 사용자 "파이어월 주변도 열기에 의한 왜곡") ──
+// 불기둥을 다 그린 뒤 뜬 화면 사본(SceneTexture)을, 불기둥보다 조금 넓고 위로 높은 판 안에서 위로 흐르는 3D 잡음만큼 어긋나게 비춘다.
+// 판 좌표: Tex.x 0..1 = 가로(가운데 0.5), Tex.y 0 = 꼭대기 · 1 = 발 아래 조금. 세기 = 가로 가장자리·꼭대기로 갈수록 0, 발 근처에서 가장 셈.
+// 앞에 선 유닛·벽(바닥 y 버퍼가 발보다 앞)은 일렁이지 않게 원래 그대로. 꼭짓점 색: r = 씨앗, g × a = 세기. 파이어볼 터진 자리 불 둘레에도 같은 판.
+texture SceneTexture;
+sampler2D SceneSampler : register(s3) = sampler_state
+{
+    Texture = <SceneTexture>;
+    MinFilter = Linear; MagFilter = Linear; MipFilter = Point;
+    AddressU = Clamp; AddressV = Clamp;
+};
+#define HAZE_PX 4.0   // 가장 크게 어긋나는 거리(월드 px)
+
+float4 HazePS(VSOut i) : COLOR0
+{
+    float seed = i.Color.r * 37.0;
+    float strength = i.Color.g * i.Color.a;
+    float2 uv = (i.World - Camera) / ViewSize;
+    if (Hidden(i.World)) return float4(0, 0, 0, 0);
+    float x = i.Tex.x * 2.0 - 1.0;
+    float mask = (1.0 - smoothstep(0.45, 1.0, abs(x))) * smoothstep(0.0, 0.55, i.Tex.y) * (1.0 - smoothstep(0.9, 1.0, i.Tex.y));
+    if (mask * strength <= 0.003) return float4(0, 0, 0, 0);
+    // 결: 굵은 겹(R — 격자 4)만, 두 자리에서 — 잘게(0.04·G·B 겹) 하면 크게 어긋날 때 자글자글했다
+    float3 q = float3(i.World.x * 0.022, i.World.y * 0.022 + Time * 0.9, Time * 0.2 + seed * 0.1);
+    float nx = tex3Dlod(NoiseSampler, float4(q, 0)).r - 0.5;
+    float ny = tex3Dlod(NoiseSampler, float4(q + float3(0.37, 0.61, 0.13), 0)).r - 0.5;
+    float2 off = float2(nx, ny * 0.7) * 2.0 * HAZE_PX * mask * strength / ViewSize;
+    float3 c = tex2Dlod(SceneSampler, float4(uv + off, 0, 0)).rgb;
+    float a = saturate(mask * strength * 1.5);
+    return float4(c * a, a);
+}
+
+technique Haze { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL HazePS(); } };
 technique Lava { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL LavaPS(); } };
 technique Ball { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL BallPS(); } };
 technique Burst { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL BurstPS(); } };

@@ -452,7 +452,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _hdr?.ToDisplay(batch, _worldRT!);
         // 입체 불(2026-12-02 — 파이어 월): 빛 곱한 뒤 스스로 빛남, 방 깊이·바닥 y 버퍼로 가림
         _volumeFire?.Draw(batch, prim.Pixel, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), _room is not null ? DepthRead : null, _room is not null ? _arena?.Iso : null,
-            _shaderLight?.GroundRT, cam, world.ViewSize, (f.StageTick + _alphaInterp) * World.Dt);
+            _shaderLight?.GroundRT, cam, world.ViewSize, (f.StageTick + _alphaInterp) * World.Dt, _worldRT);   // _worldRT = 열 아지랑이 사본(2026-12-02)
         // 야광 독가스: 3D 높이로 퍼지는 입자, 빛 곱한 뒤·블룸 앞에 반투명 몸과 녹색 발광을 그린다.
         _poisonCloud?.Draw(batch, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), _room is not null ? DepthRead : null, _room is not null ? _arena?.Iso : null);
         // 횃불 연기·불씨(2026-11-29 사용자 "횃불에서 불씨가 튀어 오르고 연기가 천장으로 흐름") — 빛 곱한 뒤: 연기는 색 그대로(불꽃 가까이 따뜻한 회색 → 위로 어둡게),
@@ -501,7 +501,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _portal?.Draw(batch, prim.Pixel, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), _shaderLight?.GroundRT, cam, world.ViewSize, (f.StageTick + _alphaInterp) * World.Dt);
         // 입체 불 파이어볼 불덩이·터짐(7층에서 모음 — 표시 색 구간 안)
         _volumeFire?.DrawAir(batch, prim.Pixel, prim.Light, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), _room is not null ? DepthRead : null, _room is not null ? _arena?.Iso : null,
-            _shaderLight?.GroundRT, cam, world.ViewSize, (f.StageTick + _alphaInterp) * World.Dt);
+            _shaderLight?.GroundRT, cam, world.ViewSize, (f.StageTick + _alphaInterp) * World.Dt, _worldRT);   // _worldRT = 터진 자리 아지랑이 사본(2026-12-02)
         // ── 표시 색 구간 끝 — 선형으로 되돌린 뒤 HDR 발광(파이어볼 3D 화염)을 그린다 ───
         _hdr?.FromDisplay(batch, _worldRT!);
         _fireball?.Draw(batch, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), _room is not null ? _arena?.Iso : null, _room is not null ? DepthRead : null,

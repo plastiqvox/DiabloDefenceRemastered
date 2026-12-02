@@ -24,6 +24,7 @@ public sealed class VolumeFireArt : IDisposable
 
     private readonly Effect _effect;
     private readonly Texture3D _noise;
+    private RenderTarget2D? _hazeCopy;
     private readonly List<Flame> _flames = new(32);
     private readonly record struct Flame(Vector2 Foot, Vector2 Size, float Rise, float Alpha, float Seed);
     private readonly List<Ball> _balls = new(16);
@@ -131,8 +132,9 @@ public sealed class VolumeFireArt : IDisposable
     /// <summary>
     /// 파이어 월 불기둥(빛 곱한 뒤, 장판 층 다음). <paramref name="iso"/>·<paramref name="depth"/> = 3D 방 깊이(없으면 안 가림), <paramref name="ground"/> = 바닥 y 버퍼.
     /// </summary>
+    /// <param name="scene">지금 그리는 대상(열 아지랑이가 사본을 떠 비춤 — 없으면 아지랑이 없음).</param>
     public void Draw(SpriteBatch batch, Texture2D pixel, Matrix world, Int2 size, DepthStencilState? depth, IsoMath? iso,
-                     Texture2D? ground, Vector2 camera, Vector2 viewSize, float time)
+                     Texture2D? ground, Vector2 camera, Vector2 viewSize, float time, RenderTarget2D? scene = null)
     {
         DrawLava(batch, pixel, world, size, ground, camera, viewSize, time);
         if (_flames.Count == 0) return;
@@ -151,6 +153,53 @@ public sealed class VolumeFireArt : IDisposable
                 new Color((byte)(f.Seed * 255f), (byte)(f.Rise * 255f), (byte)0, (byte)(f.Alpha * 255f)), 0f, XnaVector2.Zero,
                 new XnaVector2(w / pixel.Width, h / pixel.Height), SpriteEffects.None,
                 depth is null ? 0f : Math.Clamp(f.Foot.Y / 4096f, 1e-5f, 1f));
+        }
+        batch.End();
+        if (scene is not null)
+        {
+            _haze.Clear();
+            foreach (var f in _flames)
+                if (f.Alpha > 0.01f) _haze.Add(new HazeItem(f.Foot, f.Size.X * HazeWidthMul, f.Size.Y * 0.9f * HazeHeightMul, f.Seed, f.Rise * f.Alpha));
+            DrawHaze(batch, pixel, scene, p);
+        }
+    }
+
+    /// <summary>
+    /// 열 아지랑이(2026-12-02 사용자 "파이어월 주변도 열기에 의한 왜곡"): 불기둥을 그린 화면을 떠, 불기둥보다 가로 <see cref="HazeWidthMul"/> 배·
+    /// 위로 <see cref="HazeHeightMul"/> 배 판에서 위로 흐르는 잡음만큼 어긋나게 비춘다(셰이더 Haze). 발 아래로 <see cref="HazeBelow"/>(판 높이 비) 조금 내려감.
+    /// </summary>
+    public const float HazeWidthMul = 1.15f, HazeHeightMul = 1.35f, HazeBelow = 0.06f;
+    /// <summary>
+    /// 파이어볼 터진 자리 불 둘레 아지랑이(2026-12-02 사용자 "파이어볼 피격 시 생기는 불 주변도 아지랑이"): 판 폭·높이(터짐 반지름 배),
+    /// 세기 = 터지고 0.08초에 차올라 0.5초부터 <see cref="HazeBurstLife"/> 초까지 잦아듦(불길이 가라앉고 용암이 식는 동안).
+    /// </summary>
+    public const float HazeBurstWidth = 4.2f, HazeBurstHeight = 3.4f, HazeBurstLife = 2.0f;
+    private readonly record struct HazeItem(Vector2 Foot, float Width, float Height, float Seed, float Strength);
+    private readonly List<HazeItem> _haze = new(16);
+
+    private void DrawHaze(SpriteBatch batch, Texture2D pixel, RenderTarget2D scene, EffectParameterCollection p)
+    {
+        var device = batch.GraphicsDevice;
+        if (_hazeCopy is null || _hazeCopy.Width != scene.Width || _hazeCopy.Height != scene.Height || _hazeCopy.Format != scene.Format)
+        {
+            _hazeCopy?.Dispose();
+            _hazeCopy = new RenderTarget2D(device, scene.Width, scene.Height, false, scene.Format, DepthFormat.None, 0, RenderTargetUsage.DiscardContents);
+        }
+        device.SetRenderTarget(_hazeCopy);
+        batch.Begin(SpriteSortMode.Deferred, BlendState.Opaque, SamplerState.PointClamp);
+        batch.Draw(scene, new Microsoft.Xna.Framework.Rectangle(0, 0, scene.Width, scene.Height), Color.White);
+        batch.End();
+        device.SetRenderTarget(scene);
+        p["SceneTexture"]?.SetValue(_hazeCopy);
+        _effect.CurrentTechnique = _effect.Techniques["Haze"];
+        batch.Begin(SpriteSortMode.Immediate, BlendState.AlphaBlend, SamplerState.LinearClamp, DepthStencilState.None, RasterizerState.CullNone, _effect);
+        foreach (var it in _haze)
+        {
+            if (it.Strength <= 0.01f) continue;
+            p["FootY"]?.SetValue(it.Foot.Y);
+            batch.Draw(pixel, new XnaVector2(it.Foot.X - it.Width * 0.5f, it.Foot.Y - it.Height), null,
+                new Color((byte)(it.Seed * 255f), (byte)255, (byte)0, (byte)(Math.Clamp(it.Strength, 0f, 1f) * 255f)), 0f, XnaVector2.Zero,
+                new XnaVector2(it.Width / pixel.Width, it.Height * (1f + HazeBelow) / pixel.Height), SpriteEffects.None, 0f);
         }
         batch.End();
     }
@@ -345,8 +394,9 @@ public sealed class VolumeFireArt : IDisposable
     }
 
     /// <summary>파이어볼 불덩이·터짐(7층에서 모은 뒤 — 표시 색 구간 안). 인자는 <see cref="Draw"/> 와 같다.</summary>
+    /// <param name="scene">지금 그리는 대상(터진 자리 아지랑이 사본 — 없으면 아지랑이 없음).</param>
     public void DrawAir(SpriteBatch batch, Texture2D pixel, Texture2D dot, Matrix world, Int2 size, DepthStencilState? depth, IsoMath? iso,
-                        Texture2D? ground, Vector2 camera, Vector2 viewSize, float time)
+                        Texture2D? ground, Vector2 camera, Vector2 viewSize, float time, RenderTarget2D? scene = null)
     {
         // 진행 중인 터짐: 연기까지 끝났거나 시간이 거꾸로 가면(방 이동·새 판) 버림. 불길(셰이더)은 BurstLife 동안만
         _bursts.Clear();
@@ -359,7 +409,16 @@ public sealed class VolumeFireArt : IDisposable
         }
         foreach (var key in _expired) _active.Remove(key);
         DrawParticles(batch, dot, world, time);
-        if (_balls.Count == 0 && _bursts.Count == 0) return;
+        _haze.Clear();
+        if (scene is not null)
+            foreach (var (_, (burst, start)) in _active)
+            {
+                var t = time - start;
+                if (t <= 0f || t >= HazeBurstLife) continue;
+                var k = Math.Clamp(t / 0.08f, 0f, 1f) * (1f - Math.Clamp((t - 0.5f) / (HazeBurstLife - 0.5f), 0f, 1f));
+                _haze.Add(new HazeItem(burst.Foot, burst.Radius * HazeBurstWidth, burst.Radius * HazeBurstHeight, burst.Seed, k));
+            }
+        if (_balls.Count == 0 && _bursts.Count == 0 && _haze.Count == 0) return;
         var p = Common(world, size, iso, ground, camera, viewSize, time);
         if (_bursts.Count > 0)
         {
@@ -401,6 +460,7 @@ public sealed class VolumeFireArt : IDisposable
             }
             batch.End();
         }
+        if (_haze.Count > 0) DrawHaze(batch, pixel, scene!, p);
     }
 
     /// <summary>
@@ -447,5 +507,6 @@ public sealed class VolumeFireArt : IDisposable
     {
         _effect.Dispose();
         _noise.Dispose();
+        _hazeCopy?.Dispose();
     }
 }
