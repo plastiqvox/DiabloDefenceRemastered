@@ -108,7 +108,7 @@ public sealed class VolumeFireArt : IDisposable
         var fade = Math.Clamp(age / 0.04f, 0f, 1f) * Math.Clamp(p.TimeLeft / 0.06f, 0f, 1f);
         var scale = p.Scale > 0f ? p.Scale / 0.7f : 1f;   // 데이터 크기 0.7 이 기준
         var angle = MathF.Atan2(-p.Vel.Y, -p.Vel.X);
-        _balls.Add(new Ball(Vector2.Lerp(p.PrevPos, p.Pos, interpolation), angle, BallRadius * scale, fade,
+        _balls.Add(new Ball(StaffLaunch.Pos(p, interpolation), angle, BallRadius * scale, fade,   // 지팡이 끝에서(2026-12-03)
             StableHash.ToUnit(StableHash.Of((uint)p.Id.Slot, (uint)p.Id.Gen)), p.Vel, age));
         return true;
     }

@@ -179,6 +179,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     public void Attach(World world)
     {
         _world = world;
+        StaffLaunch.Clear();
         _lampWispTick = -1;
         var art = Art;
         art.PreloadStage(world.Stage, world.HeroClass, HeroLook.Key(world.Hero.Equipment, world.Defs));
@@ -252,6 +253,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         f.Fog = !_app.Options.Reveal && world.Visibility.Enabled;
         f.View = new RectF(cam.X, cam.Y, cam.X + world.ViewSize.X, cam.Y + world.ViewSize.Y);
         f.Shapes.Clear();
+        f.HeroTip = HeroTip(world, heroDraw);
+        StaffLaunch.Begin(f.HeroTip, heroDraw, tick);
         f.ShortLights.Clear();
         f.HeatLights.Clear();
         f.GroundLights.Clear();
@@ -653,30 +656,61 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         return spell?.Element == Element.Fire && (hero.SpellCast > 0f || hero.Anim.Clip == spell.CastClip) ? spell : null;
     }
 
-    private void DrawHero(SpriteBatch batch, WorldFrame f)
+    /// <summary>주인공을 그릴 자세(클립·시계·방향·알파·단계 프레임 — 0 이면 시계대로). 포탈에서 나타나기 전이면 null.</summary>
+    private (ClipKind Clip, AnimClock Anim, Vector2 Facing, float Alpha, int Frame)? HeroPose(World w, SpriteSetDef set)
     {
-        var w = f.World;
         var hero = w.Hero;
-        if (_heroSet is not { } set) return;
         var (clip, anim, facing, alpha) = (hero.Anim.Clip, hero.Anim, hero.Facing, 1f);
         if (_emerge is { } em)
         {
-            if (em.Alpha <= 0.01f) return;   // 포탈이 열리는 동안은 아직 없음
+            if (em.Alpha <= 0.01f) return null;   // 포탈이 열리는 동안은 아직 없음
             alpha = em.Alpha;
-            facing = EmergeFacing;           // 나타날 때부터 화면 앞쪽을 봄
+            facing = EmergeFacing;                 // 나타날 때부터 화면 앞쪽을 봄
             if (em.WalkTime >= 0f)
             {
-                clip = ClipKind.Walk;        // 포탈에서 화면 앞쪽으로 걸어 나옴
+                clip = ClipKind.Walk;              // 포탈에서 화면 앞쪽으로 걸어 나옴
                 anim = new AnimClock { Clip = ClipKind.Walk, Time = em.WalkTime * EmergeWalkRate, Rate = 1f, Loop = true };
             }
         }
         // 걸어 나온 뒤 판의 시작 방향(방 시작 자리 방향 — 뒤쪽일 수 있음)으로 몸을 틀지 않는다(2026-12-03 사용자 "뒤로 트는 건 빼자"):
         // 처음 조작으로 방향이 바뀌거나 서 있기가 아닌 동작을 할 때까지 앞쪽을 본 채로 그린다(그리기만 — 판의 방향은 그대로)
         else if (_arrivalTick >= 0 && clip == ClipKind.Idle && hero.Facing == _arrivalFacing) facing = EmergeFacing;
+        // 발사 프레임 보장(2026-12-03): 쏜 직후 바로 걸어도 단계 시전 그림의 발사 프레임을 ReleaseHold 초 보인다(그리기만 — 판은 이미 걷기)
+        if (clip is ClipKind.Walk or ClipKind.Idle && _emerge is null && hero.CastReleaseTick >= 0 && hero.CastAnimSpell is { } spell
+            && (w.Tick - hero.CastReleaseTick + _alphaInterp) * World.Dt < ReleaseHold
+            && set.Clips.Get(spell.CastClip) is { Phases: { IsCast: true } held })
+            return (spell.CastClip, anim, facing, alpha, held.Release!.Value);
         // 단계 시전 그림(2026-12-03 지팡이 주인공): 시뮬레이션이 센 시전 시작부터의 시간·발사 시각으로 프레임을 고른다(ClipPhases)
-        var phasedFrame = set.Clips.Get(clip) is { Phases: { } phases } phased
+        var frame = set.Clips.Get(clip) is { Phases: { } phases } phased
             ? phases.Frame(anim.Time, hero.SpellCastTotal, phased.FrameTime ?? set.FrameTime, anim.Loop) : 0;
-        if (!UnitFrame(set, clip, anim, facing, "", 1f, f.HeroDraw, out var h, out var page, out var src, out var dest, phasedFrame)) return;
+        return (clip, anim, facing, alpha, frame);
+    }
+
+    /// <summary>발사 프레임을 적어도 이만큼 보인다(초) — 쏘자마자 걸으면 발사 자세가 한 번도 안 보였다.</summary>
+    private const float ReleaseHold = 0.08f;
+
+    /// <summary>
+    /// 지금 주인공 그림의 지팡이 끝(월드 px — 원화 메타 tips, 2026-12-03 지팡이 주인공). 그림에 tips 가 없거나 주인공이 안 보이면 null.
+    /// 주문 출발점(<see cref="StaffLaunch"/>)·시전 둘레 빛이 쓴다.
+    /// </summary>
+    private Vector2? HeroTip(World w, Vector2 heroDraw)
+    {
+        if (_heroSet is not { } set || w.Hero.Dead || HeroPose(w, set) is not { } pose) return null;
+        var c = set.Clips.Get(pose.Clip) ?? set.Clips.Idle ?? set.Clips.Walk;
+        if (c is null || !c.Sprite.IsBound || !Art.TryGetSprite(c.Sprite.Def, "", out var handle) || handle.Action is not { } action) return null;
+        var sprite = c.Sprite.Def;
+        var frame1 = pose.Frame >= 1 ? Math.Min(pose.Frame, sprite.Frames) : pose.Anim.Frame(c.FrameTime ?? set.FrameTime, sprite.Frames) + 1;
+        var dir = sprite.Directions > 1 ? FacingMath.ToColumn(pose.Facing, sprite.Directions) : 0;
+        return action.TryTip(dir, frame1, out var tip) ? heroDraw + tip : null;
+    }
+
+    private void DrawHero(SpriteBatch batch, WorldFrame f)
+    {
+        var w = f.World;
+        var hero = w.Hero;
+        if (_heroSet is not { } set || HeroPose(w, set) is not { } pose) return;
+        var alpha = pose.Alpha;
+        if (!UnitFrame(set, pose.Clip, pose.Anim, pose.Facing, "", 1f, f.HeroDraw, out var h, out var page, out var src, out var dest, pose.Frame)) return;
         DrawUnit(batch, h.Pages[page], src, dest, Rgb.White, alpha, f.HeroDraw.Y);
         if (alpha >= 1f)
         {
@@ -725,7 +759,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 // 2026-11-29 사용자 "그림자가 발끝과 떨어져 공중부양한 느낌": 이 덧칠은 빛·그림자를 곱한 뒤 더해져 발 둘레 바닥의 등불 그림자를 지웠다 —
                 // 가슴께에 두고 반경을 몸 높이 안으로 줄여 발·바닥에 닿지 않게(바닥은 시전 점 빛이 그림자와 함께 비춘다)
                 var body = set.BodyHeight;
-                var c = f.HeroDraw + new Vector2(0f, -body * CastHaloRise);
+                var c = f.HeroTip ?? f.HeroDraw + new Vector2(0f, -body * CastHaloRise);   // 지팡이 끝이 있으면 거기서(2026-12-03)
                 var half = MathF.Min(size * (0.45f + 0.55f * p), body * CastHaloRise);
                 _additive.Add(new GlowDraw(light, new RectI(0, 0, light.Width, light.Height), new RectF(c.X - half, c.Y - half, c.X + half, c.Y + half), color, 0.2f + 0.35f * p));
             }
@@ -1993,7 +2027,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var chargedBolt = p.Def.Id == "pj_charged_bolt";
             var firePulse = chargedBolt ? 0.85f : modernLightning ? 0.42f : modernInferno ? 0.45f : modernFire ? 0.72f * (0.90f + 0.10f * MathF.Sin((p.Age + _alphaInterp * World.Dt) * 23f + p.Id.Slot)) : 1f;
             var color = modernInferno ? InfernoArt.LightColor(pl.Color, p.Age + _alphaInterp * World.Dt) : pl.Color;
-            f.ShortLights.Add(new PointLight(Vector2.Lerp(p.PrevPos, p.Pos, _alphaInterp), pl.Radius * (p.Scale > 0f ? p.Scale : 1f) * (modernLightning && !chargedBolt ? 0.55f : 1f), color, pl.Intensity * firePulse, pl.Height));
+            f.ShortLights.Add(new PointLight(StaffLaunch.Pos(p, _alphaInterp), pl.Radius * (p.Scale > 0f ? p.Scale : 1f) * (modernLightning && !chargedBolt ? 0.55f : 1f), color, pl.Intensity * firePulse, pl.Height));
             AddHeat(f);
             // 빙결 탄은 그림 모양 빛을 찍지 않는다(2026-11-29 사용자 "빙결 마법은 잔상에 광원보다 김이 나도록" — 파편마다 키운 그림이 빛 지도·발광·블룸으로 하얀 점 무리를 남겼다). 점 빛·김(FrostMist)은 그대로
             if (pl.Fx == LightFx.Frost) continue;
@@ -2603,7 +2637,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         // 쫓는 소환수(골렘)가 서 있으면(속도가 방향만) 공격 그림 — 2026-11-18
         var sprite = p.Motion == MotionKind.Chase && p.Def.AttackSprite is { } atk && p.Vel.LengthSquared() < 1f ? atk.Def : p.Def.Sprite.Def;
         if (!Art.TryGetSprite(sprite, "", out var h)) return null;
-        var pos = ArtScale.RoundToTarget(Vector2.Lerp(p.PrevPos, p.Pos, _alphaInterp), _scale);
+        var pos = ArtScale.RoundToTarget(StaffLaunch.Pos(p, _alphaInterp), _scale);   // 주인공 탄은 지팡이 끝에서(2026-12-03)
         if (p.Def.Id == "pj_hydra_bolt")
         {
             // 공통 바닥 기준에서 화염 용 입까지의 논리 좌표. 날아간 탄의 방향은 고정이며 판정 자리는 그대로 둔다.
@@ -2696,7 +2730,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             if (p.Removed || p.Def.Light is not { Fx: LightFx.Arcs } pl) continue;
             if (NovaArt.IsTarget(p)) continue;
             if (lightningMaterial is not null && ProjectileTrace.Tracks(p)) continue;
-            var c = Vector2.Lerp(p.PrevPos, p.Pos, _alphaInterp) - new Vector2(0f, pl.Height * 0.5f);
+            var c = StaffLaunch.Pos(p, _alphaInterp) - new Vector2(0f, pl.Height * 0.5f);
             var reach = MathF.Max(10f, p.Def.Radius * 2.2f) * (p.Scale > 0f ? p.Scale : 1f);
             Crackle(c, reach, StableHash.Of((uint)f.StageTick, (uint)p.Id.Slot, (uint)p.Id.Gen), 2, pl.Color, 0.8f);
         }

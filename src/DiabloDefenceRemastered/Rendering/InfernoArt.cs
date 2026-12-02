@@ -94,6 +94,8 @@ public sealed class InfernoArt : IDisposable
     /// <summary>발 기준의 손 위치. 발사 순간의 값을 탄마다 보존해 이동·회전이 이미 날아간 불길을 끌어당기지 않게 한다.</summary>
     private static Vector2 HandOffset(Hero hero, SpriteSetDef? set)
     {
+        // 지팡이 끝 좌표가 있는 그림이면 그 자리(2026-12-03 지팡이 주인공 — 아래 손 자리 표 대신)
+        if (StaffLaunch.TipOffset is { } tip) return tip;
         // 직접 제작 주인공의 8방향 공통 발 (80,136)에서 잰 논리 좌표. 남·남서·서·북서·북·북동·동·남동 순서다.
         ReadOnlySpan<Vector2> resting =
         [new(-9f,-29f), new(-12f,-30f), new(-8f,-31f), new(-11f,-32f),

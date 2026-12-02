@@ -59,6 +59,7 @@ public sealed class WeaponsSystem : ISimSystem
         world.Presentation.Cue(new CueEvent(world.Tick, CueKind.WeaponFired, hero.Pos, def));
         if (hero.Intent.Kind == MoveKind.Hold && !(hero.Anim.Clip == def.CastClip && !hero.Anim.Done)) hero.Anim.Play(def.CastClip, loop: false);
         hero.CastAnimSpell = def;   // 같은 동작이 이어 재생 중이어도 원소는 방금 쏜 주문(그리기 — Particles.CastElement)
+        hero.CastReleaseTick = world.Tick;
     }
 
     private static void RegenMana(World world, Hero hero)

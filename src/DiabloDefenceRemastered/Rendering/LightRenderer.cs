@@ -41,6 +41,8 @@ public sealed class WorldFrame
     public Vector2 Camera;
     /// <summary>보간된 주인공 발.</summary>
     public Vector2 HeroDraw;
+    /// <summary>지팡이 끝(월드 px — 원화 메타 tips 가 있는 그림만, 2026-12-03). 없으면 null.</summary>
+    public Vector2? HeroTip;
     public int StageTick;
     public bool Fog;
     public RectF View;

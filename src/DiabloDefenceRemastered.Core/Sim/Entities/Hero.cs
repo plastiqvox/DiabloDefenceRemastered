@@ -161,6 +161,8 @@ public sealed partial class Hero
     /// 같은 시전 동작을 쓰는 첫 무기로 원소를 정해, 번개 동작을 같이 쓰는 빙결 주문이 앞 칸이면 번개 주문에 빙결 빛이 났다). 그리기만 읽는다.
     /// </summary>
     public WeaponDef? CastAnimSpell;
+    /// <summary>마지막으로 주문을 쏜 틱(없으면 −1) — 그리기가 쏜 직후 걸어도 발사 프레임을 잠깐 보이는 데 쓴다(2026-12-03 지팡이 주인공). 판 진행엔 쓰지 않음.</summary>
+    public int CastReleaseTick = -1;
     public bool Dead;
     public float InvulnTime;
     /// <summary>냉기 둔화 남은 시간(2026-11-14, 기획 9.3 냉기 강화 — <c>DamageFlags.Chill</c> 피해가 들어가면 <c>rules.hero.chill.duration</c> 으로 채움, 이동 × <c>move_mul</c>).</summary>
@@ -267,6 +269,7 @@ public sealed partial class Hero
         BlinkCharges = 0;
         BlinkRecharge = BlinkCast = BlinkInvulnTime = 0f;
         SpellCast = SpellCastTotal = 0f;
+        CastReleaseTick = -1;
         SpellCastSlot = -1;
         ChannelSlot = -1;
         ChannelMoveMul = 1f;

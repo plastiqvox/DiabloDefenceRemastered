@@ -69,7 +69,7 @@ public sealed class FireSpellArt : IDisposable
         var scale = projectile.Scale > 0f ? projectile.Scale : 1f;
         var age = Math.Max(0f, projectile.Age + interpolation * World.Dt);
         var fade = Math.Clamp(age / 0.04f, 0f, 1f) * Math.Clamp(projectile.TimeLeft / 0.08f, 0f, 1f);
-        var position = Vector2.Lerp(projectile.PrevPos, projectile.Pos, interpolation) - new Vector2(0f, 16f);
+        var position = StaffLaunch.Pos(projectile, interpolation) - new Vector2(0f, 16f);   // 주인공 탄은 지팡이 끝에서(2026-12-03)
         var seed = StableHash.ToUnit(StableHash.Of((uint)projectile.Id.Slot, (uint)projectile.Id.Gen));
         _flames.Add(new Flame(_bolt!, position, new Vector2(100f, 32f) * scale,
             new Vector2(0.84f, 0.5f), MathF.Atan2(direction.Y, direction.X),

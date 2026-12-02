@@ -128,7 +128,7 @@ public sealed class FireballArt : IDisposable
         if (_flames.Count >= _settings.Capacity) return true;
         var age = Math.Max(0f, p.Age + interpolation * World.Dt);
         var scale = p.Scale > 0f ? p.Scale : 1f;
-        var foot = Vector2.Lerp(p.PrevPos, p.Pos, interpolation);
+        var foot = StaffLaunch.Pos(p, interpolation);   // 지팡이 끝에서(2026-12-03)
         var height = p.Def.Light?.Height ?? 24f;
         var seed = StableHash.ToUnit(StableHash.Of((uint)p.Id.Slot, (uint)p.Id.Gen));
         var flow = new Vector3(p.Vel.X, p.Vel.Y * 2f, 0f);
@@ -260,7 +260,7 @@ public sealed class FireballArt : IDisposable
     public void AddProjectileLights(WorldFrame f, Projectile p, float interpolation)
     {
         if (p.Def.Light is not { } light) return;
-        var at = Vector2.Lerp(p.PrevPos, p.Pos, interpolation);
+        var at = StaffLaunch.Pos(p, interpolation);
         var age = p.Age + interpolation * World.Dt;
         var scale = p.Scale > 0f ? p.Scale : 1f;
         var fade = Math.Clamp(age / 0.035f, 0f, 1f) * Math.Clamp(p.TimeLeft / 0.06f, 0f, 1f);

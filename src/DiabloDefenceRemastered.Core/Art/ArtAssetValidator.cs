@@ -54,6 +54,17 @@ public sealed class ArtAssetValidator(string assetRoot) : IDataValidator
             CheckMap(map, s, ctx);
             if (map.Mirrored is { } mirror) CheckMap(mirror, s, ctx);
         }
+
+        // 시전 단계(2026-12-03 지팡이 주인공): 데이터 클립의 phases 는 원화 메타의 같은 동작 phases 와 같아야 한다(시뮬레이션 시각과 그림 단계가 어긋나지 않게)
+        foreach (var set in defs.SpriteSets.All)
+            foreach (var kind in Enum.GetValues<ClipKind>())
+            {
+                if (set.Clips.Get(kind) is not { Phases: { } phases } clip || !clip.Sprite.IsBound || clip.Sprite.Def.Source != SpriteSource.Atlas) continue;
+                var sprite = clip.Sprite.Def;
+                if (!metas.TryGetValue(SpriteMeta.MetaFile(sprite.File), out var meta) || meta is null || !meta.TryGetAction(sprite.Action, out var action)) continue;
+                if (action.Phases != phases)
+                    ctx.Add(SpriteMeta.MetaFile(sprite.File), "$", $"묶음 '{set.Id}' {kind}: 데이터 phases 가 메타 phases 와 다르다(또는 메타에 없다)");
+            }
     }
 
     /// <summary>그림 ID → 그 그림을 클립으로 쓰는 묶음들의 변종 합(원색 <c>""</c> 은 늘). 묶음에 안 든 그림(마법·아이콘)은 원색만.</summary>
