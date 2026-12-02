@@ -79,7 +79,7 @@ float3 Ramp(float t)
 
 // ── 파이어볼(2026-12-02 사용자 "파이어볼도 레저렉션 스타일로") ──
 // 판 = 진행 반대쪽으로 누운 띠(Tex.x 0 = 앞 · 1 = 꼬리, Tex.y 가로). 불덩이 반지름 단위로 X = 앞 −1.3 · 머리 0 · 꼬리 2.9, Y = ±1.3.
-// 머리 = 뜨거운 공(가운데 흰 노랑), 꼬리 = 뒤로 갈수록 가늘고 식어 붉어지는 불길. 잡음은 꼬리 쪽으로 흐르며 진행축 둘레로 꼬인다.
+// 빛나는 심 + 둘레에서 뻗어 뒤로 끌리는 불길 가닥들(BallPS 머리말).
 float Age;            // 폭발 나이(0..1 — Burst)
 
 bool Hidden(float2 world)
@@ -162,6 +162,13 @@ float4 WallPS(VSOut i) : COLOR0
 
 technique Wall { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL WallPS(); } };
 
+// 날아가는 불덩이(2026-12-02 사용자 "오렌지 공이 날아가는 느낌 — 공은 빛나고 둘레에 파이어 월·터짐처럼 불이 일렁이게"):
+// 처음엔 뜨거운 공 + 뒤로 가늘어지는 꼬리 덩이 하나(주황 공). 이제 가운데는 작고 하얗게 빛나는 심(+ 빛무리 — 더하기, 가림 없음),
+// 둘레는 BALL_TONGUES 개 불길 가닥이 심 표면에서 뻗어 진행 반대쪽으로 끌린다 — 가닥마다 주기·위상이 다르게 길어졌다 짧아지고(빨리 솟고 천천히),
+// 진행축 둘레로 돌며, 잡음이 꼬리 쪽으로 흘러 혀가 갈라진다(WallPS·BurstPS 와 같은 가닥 식). 넓게 벌어진 가닥일수록 짧게(판 밖으로 안 나감).
+#define BALL_TONGUES 8
+#define BALL_CORE 0.42
+
 float4 BallPS(VSOut i) : COLOR0
 {
     float seed = i.Color.r * 37.0;
@@ -169,31 +176,50 @@ float4 BallPS(VSOut i) : COLOR0
     if (Hidden(i.World)) return float4(0, 0, 0, 0);
     float X = i.Tex.x * 4.2 - 1.3;
     float Y = (i.Tex.y - 0.5) * 2.6;
-    float tail = saturate(X / 2.9);
     float3 col = float3(0, 0, 0);
     float alpha = 0.0;
+    float spin = Time * 2.6 + seed;
     [unroll] for (int s = 0; s < STEPS; s++)
     {
         float Z = 1.3 - (s + 0.5) * (2.6 / STEPS);
-        float head = 1.0 - length(float3(X, Y, Z));
-        float rt = lerp(0.72, 0.1, tail);
-        float trail = (1.0 - length(float2(Y, Z)) / rt) * smoothstep(-0.3, 0.3, X) * (1.0 - smoothstep(2.3, 2.9, X));
-        float shape = saturate(max(head, trail));
+        float3 P = float3(X, Y, Z);
+        float shape = 1.0 - length(P) / BALL_CORE;   // 심
+        float sBest = 0.0;
+        for (int k = 0; k < BALL_TONGUES; k++)
+        {
+            float h1 = frac(sin((k + 1) * 12.9898 + seed * 3.17) * 43758.5);
+            float h2 = frac(sin((k + 1) * 78.233 + seed * 1.91) * 24634.6);
+            float phi = (k + 0.6 * h1) / BALL_TONGUES * 6.2831853 + spin * (0.6 + 0.5 * h2);
+            float theta = k == 0 ? 0.0 : 0.45 + 0.75 * h2;   // 0번 = 곧장 뒤로 긴 꼬리
+            float3 d = float3(cos(theta), sin(theta) * cos(phi), sin(theta) * sin(phi));
+            d = normalize(d + float3(0.7, 0, 0));          // 진행에 끌려 뒤로 휨
+            float c = frac(Time / (0.28 + 0.22 * h1) + h2);
+            float pulse = c < 0.25 ? smoothstep(0.0, 1.0, c / 0.25) : 1.0 - 0.55 * smoothstep(0.0, 1.0, (c - 0.25) / 0.75);
+            float L = lerp(2.3, 1.0, saturate(theta / 1.2)) * (0.6 + 0.4 * pulse);
+            float3 base = d * BALL_CORE * 0.7;
+            float3 rel = P - base;
+            float sp = dot(rel, d) / L;                     // 0 = 밑동 · 1 = 끝
+            if (sp < -0.15 || sp > 1.12) continue;
+            float r = (0.3 + 0.1 * h1) * (1.0 - 0.85 * pow(saturate(sp), 1.1));
+            float v = (1.0 - length(rel - d * sp * L) / max(r, 0.02)) * (1.0 - smoothstep(0.85, 1.12, sp));
+            if (v > shape) { shape = v; sBest = saturate(sp); }
+        }
         if (shape > 0.0)
         {
-            // 진행축 둘레로 꼬이며 꼬리 쪽으로 흐름
-            float ang = X * 1.3 - Time * 5.0;
-            float2 yz = float2(Y * cos(ang) - Z * sin(ang), Y * sin(ang) + Z * cos(ang));
-            float n = Noise3(float3(X * 1.5 - Time * 4.5, yz * 1.5) + float3(seed * 0.13, seed * 0.29, seed * 0.07));
-            float v = sqrt(shape) * 1.15 - tail * 0.45 + (n - 0.5) * 1.8;
-            float flame = smoothstep(0.0, 0.12, v);
-            float core = saturate(head * 2.0);
-            float t = saturate(saturate(v * 1.2) * (1.0 - 0.55 * tail) + core * 0.6);
-            // 불은 대부분 빛을 낸다 — 가림을 작게(처음 0.26 은 앞쪽 식은 껍질이 뜨거운 심을 덮어 가장자리만 밝은 거품처럼 보였다)
-            col += (1.0 - alpha) * Ramp(t) * flame * 0.17;
-            alpha += (1.0 - alpha) * flame * 0.09;
+            float3 q = float3(X * 1.6 - Time * 5.0, Y * 1.6, Z * 1.6) + float3(seed * 0.13, seed * 0.29, seed * 0.07);
+            float n = Noise3(q);
+            float v = sqrt(saturate(shape)) * 1.15 - sBest * 0.6 + (n - 0.5) * 1.7;
+            float dens = smoothstep(0.0, 0.12, v);
+            float hot = 1.0 - 0.75 * sBest;
+            float t = saturate(saturate(v * 1.25) * (0.45 + 0.75 * hot));
+            col += (1.0 - alpha) * Ramp(t) * dens * (0.18 + 0.16 * hot);
+            alpha += (1.0 - alpha) * dens * 0.1;
         }
     }
+    // 빛나는 심·빛무리(더하기 — 블룸이 번짐)
+    float r2 = X * X + Y * Y;
+    col += float3(1.0, 0.92, 0.7) * exp(-r2 / (0.22 * 0.22)) * 1.1;
+    col += float3(1.0, 0.6, 0.25) * exp(-r2 * 2.2) * 0.35;
     return float4(col, alpha * 0.7) * strength;
 }
 
