@@ -684,11 +684,14 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         // 걸어 나온 뒤 판의 시작 방향(방 시작 자리 방향 — 뒤쪽일 수 있음)으로 몸을 틀지 않는다(2026-12-03 사용자 "뒤로 트는 건 빼자"):
         // 처음 조작으로 방향이 바뀌거나 서 있기가 아닌 동작을 할 때까지 앞쪽을 본 채로 그린다(그리기만 — 판의 방향은 그대로)
         else if (_arrivalTick >= 0 && clip == ClipKind.Idle && hero.Facing == _arrivalFacing) facing = EmergeFacing;
-        // 발사 프레임 보장(2026-12-03): 쏜 직후 바로 걸어도 단계 시전 그림의 발사 프레임을 ReleaseHold 초 보인다(그리기만 — 판은 이미 걷기)
+        // 시전 중 바라본 쪽(발사 프레임 보장이 씀 — 쏜 틱에 바로 걸으면 판의 방향은 이미 걷는 쪽이다)
+        if (hero.SpellCast > 0f || clip is ClipKind.CastFire or ClipKind.CastLightning or ClipKind.CastMagic && !anim.Done) _castFacing = hero.Facing;
+        // 발사 프레임 보장(2026-12-03): 쏜 직후 바로 걸어도 단계 시전 그림의 발사 프레임을 ReleaseHold 초 보인다(그리기만 — 판은 이미 걷기).
+        // 방향은 시전 때 그대로 — 걷는 쪽으로 그리면 발사 자세가 번개·탄과 딴 데를 겨눴다(2026-12-03 번개 지팡이 끝 캡처)
         if (clip is ClipKind.Walk or ClipKind.Idle && _emerge is null && hero.CastReleaseTick >= 0 && hero.CastAnimSpell is { } spell
             && (w.Tick - hero.CastReleaseTick + _alphaInterp) * World.Dt < ReleaseHold
             && set.Clips.Get(spell.CastClip) is { Phases: { IsCast: true } held })
-            return (spell.CastClip, anim, facing, alpha, held.Release!.Value);
+            return (spell.CastClip, anim, _castFacing, alpha, held.Release!.Value);
         // 채널 주문을 서서 쏘는 중(2026-12-03 지팡이 주인공): 판은 그 주문의 시전 클립을 되풀이하고 있다 — 묶음에 채널 그림이 있으면 그것을 같은 시계로 되풀이
         if (hero.ChannelSlot >= 0 && anim.Loop && clip is ClipKind.CastFire or ClipKind.CastLightning or ClipKind.CastMagic && set.Clips.Channel is not null)
             return (ClipKind.Channel, anim with { Clip = ClipKind.Channel }, facing, alpha, 0);
@@ -700,6 +703,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
 
     /// <summary>발사 프레임을 적어도 이만큼 보인다(초) — 쏘자마자 걸으면 발사 자세가 한 번도 안 보였다.</summary>
     private const float ReleaseHold = 0.08f;
+    /// <summary>마지막으로 시전하던 때 바라본 쪽(그리기만 — 발사 프레임 보장).</summary>
+    private Vector2 _castFacing = new(0f, 1f);
 
     /// <summary>
     /// 지금 주인공 그림의 지팡이 끝(월드 px — 원화 메타 tips, 2026-12-03 지팡이 주인공). 그림에 tips 가 없거나 주인공이 안 보이면 null.

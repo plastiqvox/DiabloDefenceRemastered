@@ -41,7 +41,8 @@ public sealed class LightningBoltArt
             {
                 Chain = trace.Def.Id == "pj_chain_lightning",
                 Seed = StableHash.Of((uint)trace.Id.Slot, (uint)trace.Id.Gen, (uint)trace.Tick),
-                Muzzle = hands[FacingMath.ToColumn(trace.To - trace.From, 8)],
+                // 지팡이 끝 좌표가 있는 주인공 그림이면 거기서(2026-12-03 지팡이 주인공 — 쏜 순간의 발사 프레임), 없으면 예전 손 자리 표
+                Muzzle = StaffLaunch.TipFrom(trace.From) ?? hands[FacingMath.ToColumn(trace.To - trace.From, 8)],
             };
             _paths.Add(trace.Id, path);
         }

@@ -26,6 +26,13 @@ public static class StaffLaunch
     /// <summary>발 기준 지팡이 끝(없으면 null) — 인페르노 손 자리 대신.</summary>
     public static Vector2? TipOffset => _tip is { } t ? t - _heroFoot : null;
 
+    /// <summary>번개 경로 첫 점이 주인공 발이면(<see cref="TraceRadius"/> 안) 그 점에서 지팡이 끝까지(번개·체인·차지드 볼트 — 경로 그림이라 투사체 보간 대신). 아니면 null.</summary>
+    public static Vector2? TipFrom(Vector2 from) =>
+        _tip is { } t && Vector2.DistanceSquared(from, _heroFoot) <= TraceRadius * TraceRadius ? t - from : null;
+
+    /// <summary>번개 경로 첫 점을 주인공 발로 볼 거리(px — 판 자리와 그린 자리의 보간 차이 몫).</summary>
+    public const float TraceRadius = 12f;
+
     public static void Clear()
     {
         _starts.Clear();
