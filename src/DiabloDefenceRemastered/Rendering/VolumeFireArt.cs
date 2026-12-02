@@ -1,0 +1,451 @@
+using Microsoft.Xna.Framework.Graphics;
+using Color = Microsoft.Xna.Framework.Color;
+using Matrix = Microsoft.Xna.Framework.Matrix;
+
+namespace DiabloDefenceRemastered.Rendering;
+
+/// <summary>
+/// 입체 불(2026-12-02 사용자 "불 마법을 디아2 레저렉션처럼 — 스프라이트 대신 3D", 첫 시험 = 파이어 월).
+/// 원화 연속 그림 대신 <c>VolumeFire.fx</c> 가 불기둥마다 3D 잡음을 시선 깊이로 쌓아 불꽃 모양·색을 만든다(매 순간 모양이 달라 되풀이가 없다).
+/// 빛 곱한 뒤에 그려 스스로 빛나고(블룸이 번짐), 방 깊이·바닥 y 버퍼로 벽·앞에 선 유닛 뒤는 가린다. 바닥을 비추는 빛·열 아지랑이·그을음은 장판 빛 그대로.
+/// 타는 적의 불씨(TorchFx.Burning)를 불기둥에서 솟게 했더니 밝은 불 위에서 HDR 블룸을 받아 크고 흐린 흰 점으로 번져 뺐다(2026-12-02 사용자 "흰 입자 이상함").
+/// 셰이더를 못 읽으면 null — 원화 파이어 월(<see cref="FireWallArt"/>).
+/// <para>파이어볼(2026-12-02 사용자 "파이어볼도 레저렉션 스타일로 — 아까 파이어 월도 괜찮았음"): 날아가는 불덩이 = 뜨거운 공 머리 + 뒤로 꼬이며 식는 꼬리(<c>Ball</c>),
+/// 터짐 = 불길 가닥이 용암처럼 솟았다 녹아내리듯 가라앉음(<c>Burst</c>) + 불똥·연기 + 바닥에 흘러 퍼졌다 식어 사라지는 용암(<c>Lava</c> — 그을음 대신). 빛·흔들림·소리·판정은 그대로(<see cref="FireballArt"/> 의 광원, 폭발 정의).
+/// 3D 화염 메시(<see cref="FireballArt"/>)는 그리지 않는다.</para>
+/// </summary>
+public sealed class VolumeFireArt : IDisposable
+{
+    public const string EffectId = "fx_fire_wall";
+    /// <summary>불기둥 판 크기(장판 반경 배 — 폭·높이), 솟는 시간(초).</summary>
+    public const float WidthMul = 3.0f, HeightMul = 4.2f, RiseTime = 0.35f;
+    /// <summary>3D 잡음 한 변(칸) — 바둑판처럼 이어지는(타일) 값 잡음 세 겹(R·G·B = 4·8·16 격자).</summary>
+    public const int NoiseSize = 32;
+
+    private readonly Effect _effect;
+    private readonly Texture3D _noise;
+    private readonly List<Flame> _flames = new(32);
+    private readonly record struct Flame(Vector2 Foot, Vector2 Size, float Rise, float Alpha, float Seed);
+    private readonly List<Ball> _balls = new(16);
+    /// <summary>
+    /// 진행 중인 터짐(처음 본 순간부터 <see cref="BurstLife"/> 동안 — 폭발 효과 자체 수명(빛 0.44초)이 짧아 효과 목록에서 빠져도 떨어지는 용암까지 그린다).
+    /// 키 = 효과 틱·자리, 값 = 터진 스테이지 초.
+    /// </summary>
+    private readonly Dictionary<(int Tick, float X, float Y), (Burst Burst, float Start)> _active = [];
+    private readonly List<(int Tick, float X, float Y)> _expired = new(8);
+    private readonly List<Burst> _bursts = new(8);
+    /// <summary>날아가는 불덩이: 바닥 자리·띠 방향(라디안, 꼬리 쪽)·머리 반지름(px)·세기·씨앗.</summary>
+    private readonly record struct Ball(Vector2 Foot, float Angle, float Radius, float Alpha, float Seed, Vector2 Vel, float Age);
+    /// <summary>
+    /// 불씨·연기(2026-12-02 사용자 — 레저렉션처럼 입체감: 작은 것들이 3D 로 날아감). 터짐마다 불똥 <see cref="Sparks"/> 개가 포물선으로 튀어 꼬리를 끌고 바닥에 한 번 튕겨 식고,
+    /// 가라앉을 무렵 어두운 연기 <see cref="Smokes"/> 덩이가 피어오른다. 날아가는 불덩이 뒤로는 불씨가 흩날린다. 모두 터진 자리·투사체 나이의 해시라 프레임마다 같다.
+    /// </summary>
+    public const int Sparks = 36, Smokes = 6;   // 불똥 처음 26개·지름 1.6~3 은 실제 크기에서 거의 안 보였다
+    public const float SmokeLife = 1.1f, TrailStep = 0.018f, TrailLife = 0.32f, SparkGravity = 520f;
+    private static readonly Rgb SparkHot = new(255, 236, 170), SparkMid = new(255, 140, 40), SparkCool = new(190, 40, 8), SmokeColor = new(40, 34, 30);
+    /// <summary>터짐: 바닥 자리·반지름(px)·나이(0..1)·씨앗.</summary>
+    private readonly record struct Burst(Vector2 Foot, float Radius, float Age, float Seed);
+    /// <summary>불덩이 머리 반지름(px, 투사체 크기 배율 1 기준)·뜬 높이(px — 투사체 빛 높이와 같게)·터짐 수명(초)·터짐 반지름(폭발 반경 배).</summary>
+    /// <summary>불길 가닥 수(셰이더 BLOBS 와 같게 — 0번이 가운데 큰 가닥)·가닥 빛 색·세기·반경(터짐 반지름 배).</summary>
+    public const int Blobs = 7;
+    public static readonly Rgb LavaLight = new(255, 120, 40);
+    public const float LavaLightIntensity = 0.55f, LavaLightRadius = 1.7f;
+    /// <summary>바닥 용암 빛(붉은 주황)·세기·반경(터짐 반지름 배).</summary>
+    public static readonly Rgb LavaPoolLight = new(255, 70, 20);
+    public const float LavaPoolLightIntensity = 0.5f, LavaPoolLightRadius = 2.6f;
+    private readonly Microsoft.Xna.Framework.Vector4[] _blobSeeds = new Microsoft.Xna.Framework.Vector4[Blobs];
+    public const float BallRadius = 21f, BallLift = 24f, BurstLife = 0.9f, BurstScale = 0.6f;   // 처음 0.6초·0.85 배 불 공은 솜뭉치 같았다 → 불길이 솟았다 녹아내리듯 가라앉는 0.9초(2026-12-02)
+
+    /// <summary>
+    /// 바닥 용암(2026-12-02 사용자 "둥근 자국이 인위적 — 픽셀 셰이더로 붉은 용암이 생기면서 사라지게"): 터지고 <see cref="LavaDelay"/> 뒤부터 <see cref="LavaLife"/> 초 —
+    /// 불길이 무너진 자리로 들쭉날쭉 흘러 퍼졌다가 식으며 조각나 사라진다(셰이더 LavaPS). 판 반폭 = 터짐 반지름 × <see cref="LavaExtent"/>(셰이더 LAVA_EXTENT).
+    /// </summary>
+    public const float LavaDelay = 0.08f, LavaLife = 2.8f, LavaExtent = 2.4f;
+    /// <summary>진행 중인 터짐을 버리는 나이(초) — 연기·바닥 용암 중 늦게 끝나는 쪽.</summary>
+    private const float ActiveLife = LavaDelay + LavaLife > BurstLife + SmokeLife ? LavaDelay + LavaLife : BurstLife + SmokeLife;
+
+    private VolumeFireArt(Effect effect, Texture3D noise) => (_effect, _noise) = (effect, noise);
+
+    public bool HasFlames => _flames.Count > 0 || _balls.Count > 0 || _active.Count > 0;   // _active 는 연기·바닥 용암이 끝날 때까지
+
+    public static VolumeFireArt? TryLoad(GraphicsDevice device, IAppLog log)
+    {
+        try
+        {
+            var effect = new Effect(device, File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Shaders", "VolumeFire.mgfxo")));
+            log.Info("VOLUMEFIRE shader=on");
+            return new VolumeFireArt(effect, NoiseTexture(device));
+        }
+        catch (Exception e)
+        {
+            log.Info($"VOLUMEFIRE shader=off reason=\"{e.GetType().Name}: {e.Message}\"");
+            return null;
+        }
+    }
+
+    public void Begin()
+    {
+        _flames.Clear();
+        _balls.Clear();
+    }
+
+    /// <summary>파이어볼 투사체면 모아 두고 참(3D 화염 메시를 그리지 않게).</summary>
+    public bool AddFireball(Projectile p, float interpolation)
+    {
+        if (!FireballArt.IsTarget(p)) return false;
+        var age = Math.Max(0f, p.Age + interpolation * World.Dt);
+        var fade = Math.Clamp(age / 0.04f, 0f, 1f) * Math.Clamp(p.TimeLeft / 0.06f, 0f, 1f);
+        var scale = p.Scale > 0f ? p.Scale / 0.7f : 1f;   // 데이터 크기 0.7 이 기준
+        var angle = MathF.Atan2(-p.Vel.Y, -p.Vel.X);
+        _balls.Add(new Ball(Vector2.Lerp(p.PrevPos, p.Pos, interpolation), angle, BallRadius * scale, fade,
+            StableHash.ToUnit(StableHash.Of((uint)p.Id.Slot, (uint)p.Id.Gen)), p.Vel, age));
+        return true;
+    }
+
+    /// <summary>파이어볼 폭발 효과면 모아 두고 참. <paramref name="age"/> = 효과 나이(초, 보간 포함).</summary>
+    public bool AddExplosion(ActiveFx fx, float age)
+    {
+        if (fx.Event.Def.Id != FireballArt.ImpactId) return false;
+        var key = (fx.Event.Tick, fx.Event.Pos.X, fx.Event.Pos.Y);
+        if (!_active.ContainsKey(key))
+        {
+            var radius = (fx.Event.Radius > 0f ? fx.Event.Radius : 50f * fx.Scale) * BurstScale;
+            _active[key] = (new Burst(fx.Event.Pos, radius, 0f,
+                StableHash.ToUnit(StableHash.Of((uint)fx.Event.Tick, BitConverter.SingleToUInt32Bits(fx.Event.Pos.X)))), fx.Event.Tick * World.Dt);
+        }
+        return true;
+    }
+
+    /// <summary>파이어 월 장판이면 모아 두고 참(원화를 그리지 않게). <paramref name="age"/> = 장판 나이(초, 보간 포함).</summary>
+    public bool Add(Hazard hazard, Vector2 pos, float age)
+    {
+        if (hazard.Removed || hazard.Effect is not { Id: EffectId }) return false;
+        var seed = StableHash.ToUnit(StableHash.Of(hazard.Id.Key, (uint)hazard.SpawnTick));
+        var rise = Math.Clamp(age / RiseTime, 0f, 1f);
+        rise = 1f - (1f - rise) * (1f - rise);
+        _flames.Add(new Flame(pos, new Vector2(hazard.Radius * WidthMul, hazard.Radius * HeightMul * (0.9f + 0.2f * seed)), rise,
+                              FireWallArt.Fade(hazard, age), seed));
+        return true;
+    }
+
+    /// <summary>
+    /// 파이어 월 불기둥(빛 곱한 뒤, 장판 층 다음). <paramref name="iso"/>·<paramref name="depth"/> = 3D 방 깊이(없으면 안 가림), <paramref name="ground"/> = 바닥 y 버퍼.
+    /// </summary>
+    public void Draw(SpriteBatch batch, Texture2D pixel, Matrix world, Int2 size, DepthStencilState? depth, IsoMath? iso,
+                     Texture2D? ground, Vector2 camera, Vector2 viewSize, float time)
+    {
+        DrawLava(batch, pixel, world, size, ground, camera, viewSize, time);
+        if (_flames.Count == 0) return;
+        _flames.Sort(static (a, b) => a.Foot.Y.CompareTo(b.Foot.Y));
+        var p = Common(world, size, iso, ground, camera, viewSize, time);
+        _effect.CurrentTechnique = _effect.Techniques["Wall"];
+        batch.Begin(SpriteSortMode.Immediate, BlendState.AlphaBlend, SamplerState.LinearClamp, depth, RasterizerState.CullNone, _effect);
+        foreach (var f in _flames)
+        {
+            if (f.Alpha <= 0.01f) continue;
+            p["FootY"]?.SetValue(f.Foot.Y);
+            // 판: 발이 판 높이의 0.9 자리(셰이더 FOOT), 가로 가운데
+            var w = f.Size.X;
+            var h = f.Size.Y;
+            batch.Draw(pixel, new XnaVector2(f.Foot.X - w * 0.5f, f.Foot.Y - h * 0.9f), null,
+                new Color((byte)(f.Seed * 255f), (byte)(f.Rise * 255f), (byte)0, (byte)(f.Alpha * 255f)), 0f, XnaVector2.Zero,
+                new XnaVector2(w / pixel.Width, h / pixel.Height), SpriteEffects.None,
+                depth is null ? 0f : Math.Clamp(f.Foot.Y / 4096f, 1e-5f, 1f));
+        }
+        batch.End();
+    }
+
+    /// <summary>
+    /// 파이어볼 바닥 용암(바닥 판 — 방 깊이 대신 바닥 y 버퍼로만 가림, 웅덩이처럼). 파이어 월과 같은 차례(빛 곱한 뒤·표시 색 구간)라 유닛 몸 뒤 바닥에 깔린다.
+    /// </summary>
+    private void DrawLava(SpriteBatch batch, Texture2D pixel, Matrix world, Int2 size, Texture2D? ground, Vector2 camera, Vector2 viewSize, float time)
+    {
+        EffectParameterCollection? p = null;
+        foreach (var (_, (burst, start)) in _active)
+        {
+            var a = (time - start - LavaDelay) / LavaLife;
+            if (a <= 0f || a >= 1f) continue;
+            if (p is null)
+            {
+                p = Common(world, size, null, ground, camera, viewSize, time);
+                _effect.CurrentTechnique = _effect.Techniques["Lava"];
+                batch.Begin(SpriteSortMode.Immediate, BlendState.AlphaBlend, SamplerState.LinearClamp, DepthStencilState.None, RasterizerState.CullNone, _effect);
+            }
+            var ext = burst.Radius * LavaExtent;
+            // 꼭짓점 색: r = 씨앗, g = 나이(상수 Age 는 이 기법에서 갱신되지 않았다)
+            batch.Draw(pixel, new XnaVector2(burst.Foot.X - ext, burst.Foot.Y - ext * 0.5f), null,
+                new Color((byte)(burst.Seed * 255f), (byte)(a * 255f), (byte)0, (byte)255), 0f, XnaVector2.Zero,
+                new XnaVector2(ext * 2f / pixel.Width, ext / pixel.Height), SpriteEffects.None, 0f);
+        }
+        if (p is not null) batch.End();
+    }
+
+    /// <summary>불똥(더하기 — 움직임 방향으로 늘인 점, 스스로 빛남)·불덩이 꼬리 불씨·연기(알파 — 어두운 덩이). 표시 색 구간 안.</summary>
+    private void DrawParticles(SpriteBatch batch, Texture2D dot, Matrix world, float time)
+    {
+        if (_active.Count == 0 && _balls.Count == 0) return;
+        var origin = new XnaVector2(dot.Width * 0.5f, dot.Height * 0.5f);
+        batch.Begin(SpriteSortMode.Deferred, BlendState.Additive, SamplerState.LinearClamp, DepthStencilState.None, RasterizerState.CullNone, null, world);
+        foreach (var (_, (burst, start)) in _active)
+        {
+            var age = time - start;
+            var scale = burst.Radius / 30f;
+            var bseed = (uint)(burst.Seed * 1_000_000f);
+            for (var i = 0; i < Sparks; i++)
+            {
+                var key = StableHash.Of(bseed, (uint)i, 91u);
+                float R(uint salt) => StableHash.ToUnit(StableHash.Of(key, salt));
+                var t = age - R(1) * 0.08f;
+                var life = 0.35f + 0.45f * R(2);
+                if (t <= 0f || t >= life) continue;
+                var ang = R(3) * MathF.Tau;
+                var hs = (60f + 150f * R(4)) * scale;
+                var vu = (90f + 210f * R(5)) * scale;
+                var drag = MathF.Exp(-2.5f * t);
+                var dist = hs * (1f - drag) / 2.5f;
+                var land = 2f * vu / SparkGravity;
+                float up, vUp;
+                if (t < land) { up = vu * t - 0.5f * SparkGravity * t * t; vUp = vu - SparkGravity * t; }
+                else
+                {
+                    var t2 = t - land;
+                    var v2 = vu * 0.3f;
+                    up = MathF.Max(0f, v2 * t2 - 0.5f * SparkGravity * t2 * t2);
+                    vUp = up > 0f ? v2 - SparkGravity * t2 : 0f;
+                }
+                var pos = burst.Foot + new Vector2(MathF.Cos(ang) * dist, MathF.Sin(ang) * dist * 0.5f - up);
+                var vel = new Vector2(MathF.Cos(ang) * hs * drag, MathF.Sin(ang) * hs * drag * 0.5f - vUp);
+                var k = t / life;
+                var color = k < 0.4f ? Lerp(SparkHot, SparkMid, k / 0.4f) : Lerp(SparkMid, SparkCool, (k - 0.4f) / 0.6f);
+                var a = MathF.Pow(1f - k, 1.2f);
+                var s = (2.3f + 1.8f * R(6)) * MathF.Sqrt(scale);
+                var len = Math.Clamp(vel.Length() * 0.045f, 0f, 22f);
+                batch.Draw(dot, pos.ToXna(), null, color.ToXna(a), MathF.Atan2(vel.Y, vel.X), origin,
+                    new XnaVector2((s * 2f + len) / dot.Width, s * 2f / dot.Height), SpriteEffects.None, 0f);
+            }
+        }
+        // 날아가는 불덩이 꼬리 불씨: 지나온 자리에서 생겨 살짝 떠오르며 흩어져 식음
+        foreach (var b in _balls)
+        {
+            var bseed = (uint)(b.Seed * 1_000_000f);
+            var last = (int)(b.Age / TrailStep);
+            var first = Math.Max(0, last - (int)MathF.Ceiling(TrailLife / TrailStep));
+            for (var i = first; i <= last; i++)
+            {
+                var te = b.Age - i * TrailStep;
+                if (te < 0f || te >= TrailLife) continue;
+                var key = StableHash.Of(bseed, (uint)i, 93u);
+                float R(uint salt) => StableHash.ToUnit(StableHash.Of(key, salt));
+                var side = new Vector2(R(1) - 0.5f, R(2) - 0.5f) * b.Radius * 0.9f;
+                var drift = new Vector2((R(3) - 0.5f) * 40f, -(18f + 30f * R(4))) * te;
+                var pos = b.Foot - b.Vel * te + side + drift - new Vector2(0f, BallLift);
+                var k = te / TrailLife;
+                var color = Lerp(SparkHot, SparkCool, k);
+                var s = 1.1f + 1.2f * R(5);
+                batch.Draw(dot, pos.ToXna(), null, color.ToXna(MathF.Pow(1f - k, 1.4f) * b.Alpha * 0.9f), 0f, origin,
+                    new XnaVector2(s * 2f / dot.Width, s * 2f / dot.Height), SpriteEffects.None, 0f);
+            }
+        }
+        batch.End();
+        // 연기: 가라앉을 무렵 어두운 덩이가 피어올라 퍼지며 옅어짐
+        batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.LinearClamp, DepthStencilState.None, RasterizerState.CullNone, null, world);
+        foreach (var (_, (burst, start)) in _active)
+        {
+            var age = time - start;
+            var scale = burst.Radius / 30f;
+            var bseed = (uint)(burst.Seed * 1_000_000f);
+            for (var j = 0; j < Smokes; j++)
+            {
+                var key = StableHash.Of(bseed, (uint)j, 97u);
+                float R(uint salt) => StableHash.ToUnit(StableHash.Of(key, salt));
+                var t = age - (0.25f + 0.25f * R(1));
+                if (t <= 0f || t >= SmokeLife) continue;
+                var k = t / SmokeLife;
+                var pos = burst.Foot + new Vector2((R(2) - 0.5f) * 40f * scale + (R(3) - 0.5f) * 30f * t, -(20f + 55f * t) * scale);
+                var s = (12f + 26f * k) * scale;
+                var a = 0.38f * MathF.Sin(MathF.PI * k) * (0.7f + 0.3f * R(4));
+                batch.Draw(dot, pos.ToXna(), null, SmokeColor.ToXna(a), R(5) * MathF.Tau, origin,
+                    new XnaVector2(s * 2f / dot.Width, s * 2f / dot.Height), SpriteEffects.None, 0f);
+            }
+        }
+        batch.End();
+    }
+
+    private static Rgb Lerp(Rgb a, Rgb b, float t)
+    {
+        t = Math.Clamp(t, 0f, 1f);
+        return new((byte)(a.R + (b.R - a.R) * t), (byte)(a.G + (b.G - a.G) * t), (byte)(a.B + (b.B - a.B) * t));
+    }
+
+    /// <summary>방울 <paramref name="k"/> 의 난수 둘(0..1) — 셰이더 BlobSeeds 와 광원이 같은 값을 쓴다.</summary>
+    private static (float H1, float H2) BlobSeed(float seed, int k)
+    {
+        var key = StableHash.Of((uint)(seed * 1_000_000f), (uint)k, 61u);
+        return (StableHash.ToUnit(key), StableHash.ToUnit(StableHash.Of(key, 2u)));
+    }
+
+    /// <summary>
+    /// 불길 가닥마다 주황 점 빛(2026-12-02 사용자 "용암이니까 발광") — 셰이더 BurstPS 와 같은 가닥 자리·높이(솟았다 가라앉음)의 절반 높이에 뜨고,
+    /// 가라앉으며 식을수록 약해진다. 바닥 자리 = 터진 자리 + (가로, 깊이(셰이더 Z, + = 앞) → 바닥 y 절반).
+    /// </summary>
+    public void AddLights(WorldFrame frame, float time)
+    {
+        foreach (var (_, (burst, start)) in _active)
+        {
+            // 바닥 용암: 가운데 낮게 뜬 붉은 빛 하나 — 식을수록 약해짐
+            var la = (time - start - LavaDelay) / LavaLife;
+            if (la > 0f && la < 1f)
+            {
+                var cool = Math.Clamp((la - 0.12f) / 0.88f, 0f, 1f);
+                cool = cool * cool * (3f - 2f * cool);
+                frame.ShortLights.Add(new PointLight(burst.Foot, burst.Radius * LavaPoolLightRadius, LavaPoolLight,
+                    LavaPoolLightIntensity * MathF.Pow(1f - cool, 1.5f) * Math.Clamp(la / 0.1f, 0f, 1f), 6f));
+            }
+            var a = (time - start) / BurstLife;
+            if (a <= 0f || a >= 1f) continue;
+            var fade = 1f - Math.Clamp((a - 0.8f) / 0.2f, 0f, 1f);
+            // 셰이더 BurstPS 와 같은 높이 배율(솟았다 가라앉음)·퍼짐
+            var rise = 1f - MathF.Pow(1f - Math.Clamp(a / 0.18f, 0f, 1f), 3f);
+            var s = Math.Clamp((a - 0.3f) / 0.55f, 0f, 1f);
+            var sink = s * s * (3f - 2f * s);
+            var env = rise * (1f - 0.92f * sink);
+            var spread = 1f + 0.9f * sink;
+            for (var k = 0; k < Blobs; k++)
+            {
+                var (h1, h2) = BlobSeed(burst.Seed, k);
+                var centre = k == 0 ? 1f : 0f;
+                var ang = (k + h2 * 0.8f) / Blobs * MathF.Tau;
+                var dir = new Vector2(MathF.Cos(ang), MathF.Sin(ang) * 0.8f);
+                var h = MathF.Min((1f + 0.6f * h2) * (1f + 0.35f * centre), 2f) * env;
+                if (h < 0.04f) continue;
+                // 가닥 가운데(높이 절반) — 바닥 자리 = 밑동 + 기울기, 깊이(셰이더 Z, + = 앞)는 바닥 y 절반
+                var at = dir * ((0.2f + 0.4f * h1) * spread + (0.3f + 0.45f * h1) * 0.5f * h * 0.6f) * (1f - centre);
+                var ground = burst.Foot + new Vector2(at.X, at.Y * 0.5f) * burst.Radius;
+                var hot = 1f - 0.55f * sink;
+                frame.ShortLights.Add(new PointLight(ground, burst.Radius * LavaLightRadius * (0.8f + 0.4f * env), LavaLight,
+                    LavaLightIntensity * (0.3f + 0.7f * hot) * (0.4f + 0.6f * env) * fade, h * 0.5f * burst.Radius));
+            }
+        }
+    }
+
+    private EffectParameterCollection Common(Matrix world, Int2 size, IsoMath? iso, Texture2D? ground, Vector2 camera, Vector2 viewSize, float time)
+    {
+        var p = _effect.Parameters;
+        p["MatrixTransform"]?.SetValue(world * Matrix.CreateOrthographicOffCenter(0, size.X, size.Y, 0, 0, -1));
+        p["Time"]?.SetValue(time);
+        p["Depth3D"]?.SetValue(iso is null ? 0f : 1f);
+        p["IsoN"]?.SetValue((float)(iso?.N ?? 1));
+        p["IsoH16"]?.SetValue((iso?.H ?? 0) + 16f);
+        p["Camera"]?.SetValue(camera.ToXna());
+        p["ViewSize"]?.SetValue(viewSize.ToXna());
+        p["Occlude"]?.SetValue(ground is null ? 0f : 1f);
+        if (ground is not null) p["GroundTexture"]?.SetValue(ground);
+        p["NoiseVolume"]?.SetValue(_noise);
+        return p;
+    }
+
+    /// <summary>파이어볼 불덩이·터짐(7층에서 모은 뒤 — 표시 색 구간 안). 인자는 <see cref="Draw"/> 와 같다.</summary>
+    public void DrawAir(SpriteBatch batch, Texture2D pixel, Texture2D dot, Matrix world, Int2 size, DepthStencilState? depth, IsoMath? iso,
+                        Texture2D? ground, Vector2 camera, Vector2 viewSize, float time)
+    {
+        // 진행 중인 터짐: 연기까지 끝났거나 시간이 거꾸로 가면(방 이동·새 판) 버림. 불길(셰이더)은 BurstLife 동안만
+        _bursts.Clear();
+        _expired.Clear();
+        foreach (var (key, (burst, start)) in _active)
+        {
+            var age = time - start;
+            if (age >= ActiveLife || age < -1f) _expired.Add(key);
+            else if (age >= 0f && age < BurstLife) _bursts.Add(burst with { Age = age / BurstLife });
+        }
+        foreach (var key in _expired) _active.Remove(key);
+        DrawParticles(batch, dot, world, time);
+        if (_balls.Count == 0 && _bursts.Count == 0) return;
+        var p = Common(world, size, iso, ground, camera, viewSize, time);
+        if (_bursts.Count > 0)
+        {
+            // 터짐: 터진 자리 둘레(반지름 단위 가로 4.8 · 세로 2.6, 발이 위에서 2.2 — 셰이더 BurstPS)
+            _effect.CurrentTechnique = _effect.Techniques["Burst"];
+            batch.Begin(SpriteSortMode.Immediate, BlendState.AlphaBlend, SamplerState.LinearClamp, depth, RasterizerState.CullNone, _effect);
+            foreach (var b in _bursts)
+            {
+                p["FootY"]?.SetValue(b.Foot.Y);
+                p["Age"]?.SetValue(b.Age);
+                for (var k = 0; k < Blobs; k++)
+                {
+                    var (h1, h2) = BlobSeed(b.Seed, k);
+                    _blobSeeds[k] = new Microsoft.Xna.Framework.Vector4(h1, h2, 0f, 0f);
+                }
+                p["BlobSeeds"]?.SetValue(_blobSeeds);
+                var w = b.Radius * 4.8f;
+                var h = b.Radius * 2.6f;
+                batch.Draw(pixel, new XnaVector2(b.Foot.X - w * 0.5f, b.Foot.Y - b.Radius * 2.2f), null,
+                    new Color((byte)(b.Seed * 255f), (byte)255, (byte)0, (byte)255), 0f, XnaVector2.Zero,
+                    new XnaVector2(w / pixel.Width, h / pixel.Height), SpriteEffects.None,
+                    depth is null ? 0f : Math.Clamp(b.Foot.Y / 4096f, 1e-5f, 1f));
+            }
+            batch.End();
+        }
+        if (_balls.Count > 0)
+        {
+            // 불덩이: 진행 반대쪽으로 누운 띠(길이 4.2·폭 2.6 반지름, 머리가 앞에서 1.3), 투사체 빛 높이만큼 뜸
+            _effect.CurrentTechnique = _effect.Techniques["Ball"];
+            batch.Begin(SpriteSortMode.Immediate, BlendState.AlphaBlend, SamplerState.LinearClamp, depth, RasterizerState.CullNone, _effect);
+            foreach (var b in _balls)
+            {
+                if (b.Alpha <= 0.01f) continue;
+                p["FootY"]?.SetValue(b.Foot.Y);
+                batch.Draw(pixel, new XnaVector2(b.Foot.X, b.Foot.Y - BallLift), null,
+                    new Color((byte)(b.Seed * 255f), (byte)255, (byte)0, (byte)(b.Alpha * 255f)), b.Angle, new XnaVector2(pixel.Width * 1.3f / 4.2f, pixel.Height * 0.5f),
+                    new XnaVector2(b.Radius * 4.2f / pixel.Width, b.Radius * 2.6f / pixel.Height), SpriteEffects.None,
+                    depth is null ? 0f : Math.Clamp(b.Foot.Y / 4096f, 1e-5f, 1f));
+            }
+            batch.End();
+        }
+    }
+
+    /// <summary>
+    /// 타일 3D 값 잡음(<see cref="NoiseSize"/>³): R·G·B 에 격자 4·8·16 짜리 한 겹씩(경계에서 이어져 Wrap 으로 끝없이 흐름). 시뮬레이션 난수와 무관한 고정 해시.
+    /// </summary>
+    private static Texture3D NoiseTexture(GraphicsDevice device)
+    {
+        const int n = NoiseSize;
+        var data = new Color[n * n * n];
+        ReadOnlySpan<int> cells = [4, 8, 16];
+        var values = new float[3][];
+        for (var o = 0; o < 3; o++)
+        {
+            var c = cells[o];
+            var lattice = new float[c * c * c];
+            for (var i = 0; i < lattice.Length; i++) lattice[i] = StableHash.ToUnit(StableHash.Of((uint)i, (uint)(o + 1), 911u));
+            var v = new float[n * n * n];
+            for (var z = 0; z < n; z++)
+            for (var y = 0; y < n; y++)
+            for (var x = 0; x < n; x++)
+            {
+                float fx = x * c / (float)n, fy = y * c / (float)n, fz = z * c / (float)n;
+                int x0 = (int)fx, y0 = (int)fy, z0 = (int)fz;
+                float tx = S(fx - x0), ty = S(fy - y0), tz = S(fz - z0);
+                int x1 = (x0 + 1) % c, y1 = (y0 + 1) % c, z1 = (z0 + 1) % c;
+                float L(int a, int b, int d) => lattice[(d * c + b) * c + a];
+                var a0 = Lerp(Lerp(L(x0, y0, z0), L(x1, y0, z0), tx), Lerp(L(x0, y1, z0), L(x1, y1, z0), tx), ty);
+                var a1 = Lerp(Lerp(L(x0, y0, z1), L(x1, y0, z1), tx), Lerp(L(x0, y1, z1), L(x1, y1, z1), tx), ty);
+                v[(z * n + y) * n + x] = Lerp(a0, a1, tz);
+            }
+            values[o] = v;
+        }
+        for (var i = 0; i < data.Length; i++)
+            data[i] = new Color((byte)(values[0][i] * 255f), (byte)(values[1][i] * 255f), (byte)(values[2][i] * 255f), (byte)255);
+        var texture = new Texture3D(device, n, n, n, false, SurfaceFormat.Color);
+        texture.SetData(data);
+        return texture;
+
+        static float S(float t) => t * t * (3f - 2f * t);
+        static float Lerp(float a, float b, float t) => a + (b - a) * t;
+    }
+
+    public void Dispose()
+    {
+        _effect.Dispose();
+        _noise.Dispose();
+    }
+}

@@ -52,7 +52,8 @@ public sealed class FxSystem : IWorldBound
         {
             AddEffect(e);
             // 그을음(2026-11-29): 불씨 빛 + 흔들림이 붙은 이펙트 = 불 폭발(파이어볼·메테오)
-            if (e.Def.Light is { Fx: LightFx.Embers } && e.Def.Shake is not null)
+            // 바닥 용암이 대신하는 폭발(2026-12-02 사용자 "둥근 자국이 인위적" — 파이어볼, LavaImpactId)은 남기지 않음
+            if (e.Def.Light is { Fx: LightFx.Embers } && e.Def.Shake is not null && e.Def.Id != LavaImpactId)
                 Marks.AddScorch(e.Pos, e.Radius > 0f ? e.Radius : 40f * (e.Scale > 0f ? e.Scale : 1f), now);
         }
         foreach (ref readonly var d in buffer.DamageNumbers.AsSpan())
@@ -94,6 +95,9 @@ public sealed class FxSystem : IWorldBound
 
     /// <summary>피해 숫자의 적을 찾을 월드(바닥 피 자국 — 피가 나는 적인지·최대 체력).</summary>
     private World? _world;
+
+    /// <summary>그을음 대신 바닥 용암(<see cref="VolumeFireArt"/>)이 남는 폭발 이펙트 id — 입체 불 셰이더가 없으면 null(그을음 그대로).</summary>
+    public string? LavaImpactId { get; set; }
 
     /// <summary>그을음·피 자국(2026-11-29 — 그리기는 <c>BloodPoolRenderer.DrawMarks</c>).</summary>
     public FloorMarks Marks { get; } = new();

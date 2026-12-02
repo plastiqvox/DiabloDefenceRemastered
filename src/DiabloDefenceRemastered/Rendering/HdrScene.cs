@@ -19,6 +19,8 @@ public sealed class HdrScene : IDisposable
         AlphaSourceBlend = Blend.Zero, AlphaDestinationBlend = Blend.One,
     };
     private RenderTarget2D? _copy;
+    /// <summary>톤매핑 노출(ACES 앞 배율) — <see cref="ToneMap"/>·<see cref="ToDisplay"/>·<see cref="FromDisplay"/> 가 같은 값을 써야 왕복이 맞는다.</summary>
+    public const float Exposure = 0.65f;
     private readonly RenderTarget2D?[] _down = new RenderTarget2D?[4], _up = new RenderTarget2D?[4];
     private HdrScene(Effect scene, Effect kawase, IAppLog log, bool inspect) => (_scene, _kawase, _log, _inspect) = (scene, kawase, log, inspect);
 
@@ -67,11 +69,30 @@ public sealed class HdrScene : IDisposable
         batch.End();
     }
 
+    /// <summary>
+    /// 표시 색 구간 시작(2026-12-02): 월드를 마지막 톤매핑과 같은 식으로 표시 색으로 바꾼다. 빛 받은 뒤 그리는 효과(얼음·김·번개·디아2 효과 그림 등)는
+    /// HDR 전 표시 색 기준으로 만들어져 선형 월드에 그대로 그리면 옅고 뿌옇게 보이고 블룸도 잃었다 — 이 구간 안에서 예전처럼 그린 뒤 <see cref="FromDisplay"/> 로 되돌린다.
+    /// 안개·빛줄기처럼 선형으로 고친 것과 파이어볼(HDR 발광)은 구간 밖에서 그린다.
+    /// </summary>
+    public void ToDisplay(SpriteBatch batch, RenderTarget2D world) => Convert(batch, world, "ToDisplay");
+
+    /// <summary>표시 색 구간 끝: 정확히 거꾸로(sRGB → 선형, ACES 역함수 ÷ 노출). 바탕은 왕복해 그대로이고, 하얗게 그린 효과는 1 을 넘어 블룸을 받는다.</summary>
+    public void FromDisplay(SpriteBatch batch, RenderTarget2D world) => Convert(batch, world, "FromDisplay");
+
+    private void Convert(SpriteBatch batch, RenderTarget2D world, string technique)
+    {
+        Ensure(batch.GraphicsDevice, world.Width, world.Height);
+        _scene.CurrentTechnique = _scene.Techniques[technique];
+        _scene.Parameters["Exposure"]?.SetValue(Exposure);
+        Pass(batch, world, _copy!, _scene);
+        Pass(batch, _copy!, world, null);
+    }
+
     public void ToneMap(SpriteBatch batch, RenderTarget2D world, bool probe = false)
     {
         Ensure(batch.GraphicsDevice, world.Width, world.Height);
         _scene.CurrentTechnique = _scene.Techniques["Tone"];
-        _scene.Parameters["Exposure"]?.SetValue(0.65f);
+        _scene.Parameters["Exposure"]?.SetValue(Exposure);
         Pass(batch, world, _copy!, _scene);
         if (_inspect && !_probed && probe)
         {
