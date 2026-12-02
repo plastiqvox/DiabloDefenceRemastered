@@ -2231,10 +2231,21 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var frame1 = 1 + ((int)(local / TorchFrameTime) + (int)(r1 * def.Frames)) % Math.Max(1, def.Frames);
             var breathe = 0.9f + 0.1f * r2 + 0.08f * MathF.Sin(time * (2.3f + 1.4f * r3) + r1 * 6.28f);
             var foot = ArtScale.RoundToTarget(pos + new Vector2(0f, TorchSink), _scale);
-            if (!Art.Source(def, fh, 0, frame1, out var page, out var src, out var dest, foot, TorchScale * breathe)) continue;
-            dest = new RectF(foot.X + (dest.X0 - foot.X) * TorchWidth, dest.Y0, foot.X + (dest.X1 - foot.X) * TorchWidth, dest.Y1);   // 불벽 그림은 가로로 넓다 — 폭만 좁혀 횃불대에 맞춤
-            DrawUnit(batch, fh.Pages[page], src, dest, Rgb.White, 1f, h16 + 16f * (t.X + t.Y + 0.8165f * t.Z + TorchDepthBias));
-            _torchFx?.Source(new Vector2(foot.X, dest.Y0 + (dest.Y1 - dest.Y0) * 0.3f));   // 불씨·연기가 나올 불꽃 꼭대기
+            var depthY = h16 + 16f * (t.X + t.Y + 0.8165f * t.Z + TorchDepthBias);
+            if (_volumeFire is not null)
+            {
+                // 입체 불(2026-12-03 사용자 "배경 등불도 파이어월·파이어볼 불로"): 파이어 월과 같은 불길을 작게. 일렁임은 셰이더가(씨앗마다 다르게), 크기만 숨쉬듯
+                var flameH = TorchFlameHeight * breathe;
+                _volumeFire.AddTorch(foot, TorchFlameWidth * (0.9f + 0.2f * r3), flameH, r0, floor.Y, depthY);
+                _torchFx?.Source(new Vector2(foot.X, foot.Y - flameH * 0.65f));   // 불씨·연기가 나올 불꽃 꼭대기
+            }
+            else
+            {
+                if (!Art.Source(def, fh, 0, frame1, out var page, out var src, out var dest, foot, TorchScale * breathe)) continue;
+                dest = new RectF(foot.X + (dest.X0 - foot.X) * TorchWidth, dest.Y0, foot.X + (dest.X1 - foot.X) * TorchWidth, dest.Y1);   // 불벽 그림은 가로로 넓다 — 폭만 좁혀 횃불대에 맞춤
+                DrawUnit(batch, fh.Pages[page], src, dest, Rgb.White, 1f, depthY);
+                _torchFx?.Source(new Vector2(foot.X, dest.Y0 + (dest.Y1 - dest.Y0) * 0.3f));   // 불씨·연기가 나올 불꽃 꼭대기
+            }
             var flicker = 0.8f + 0.12f * MathF.Sin(time * (7.5f + 3f * r3) + r0 * 6.28f) + 0.08f * MathF.Sin(time * (19f + 9f * r1) + r2 * 6.28f);
             // 그림자 흔들림(2026-11-29 사용자 "횃불이 일렁일 때 빛 위치를 1~2px 흔들어 그림자도 같이 떨리게" — LightShake): 횃불마다 박자가 달라 같이 움직이지 않는다
             var (shake, shakeLift) = LightShake.Offset(time, r0, r1, r2, r3);
@@ -2251,6 +2262,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     }
 
     private const string TorchSprite = "firewal2";
+    /// <summary>입체 불 횃불 크기(월드 px — 판 폭·높이, 불꽃은 판 안에서 가늘게 솟음). 입체 불 셰이더가 없으면 예전 그림(<see cref="TorchSprite"/>).</summary>
+    private const float TorchFlameWidth = 14f, TorchFlameHeight = 40f;   // 처음 26×46 은 가닥 여럿이 퍼져 작은 파이어 월 같았다
     private const float TorchFrameTime = 0.06f;
     /// <summary>불 그림 배율(128px 칸의 불벽 — 횃불 머리 위 불꽃 크기로).</summary>
     private const float TorchScale = 0.26f;

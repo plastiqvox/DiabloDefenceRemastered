@@ -34,7 +34,11 @@ public sealed class VolumeFireArt : IDisposable
     private readonly Texture3D _noise;
     private RenderTarget2D? _hazeCopy;
     private readonly List<Flame> _flames = new(32);
-    private readonly record struct Flame(Vector2 Foot, Vector2 Size, float Rise, float Alpha, float Seed);
+    /// <summary>불길 하나. <paramref name="GroundY"/> = 가림 견주기의 바닥 y(바닥 y 버퍼), <paramref name="DepthY"/> = 방 깊이 견주기 y — 바닥 불은 둘 다 발 y, 벽 횃불은 벽 밑동.</summary>
+    private readonly record struct Flame(Vector2 Foot, Vector2 Size, float Rise, float Alpha, float Seed, float GroundY, float DepthY)
+    {
+        public Flame(Vector2 foot, Vector2 size, float rise, float alpha, float seed) : this(foot, size, rise, alpha, seed, foot.Y, foot.Y) { }
+    }
     private readonly List<Ball> _balls = new(16);
     /// <summary>
     /// 진행 중인 터짐(처음 본 순간부터 <see cref="BurstLife"/> 동안 — 폭발 효과 자체 수명(빛 0.44초)이 짧아 효과 목록에서 빠져도 떨어지는 용암까지 그린다).
@@ -154,6 +158,14 @@ public sealed class VolumeFireArt : IDisposable
     }
 
     /// <summary>
+    /// 벽 횃불(2026-12-03 사용자 "배경 등불도 파이어월·파이어볼에 쓰인 불로 — 불 기법으로"): 파이어 월과 같은 불길(Wall 기법 — 가닥·불규칙 일렁임·열 아지랑이)을 작게.
+    /// 예전엔 파이어 월 원화(firewal2)를 가로로 좁혀 깜박였다. <paramref name="foot"/> = 불꽃 밑(횃불대 위 — 벽에서 들린 자리),
+    /// <paramref name="groundY"/>·<paramref name="depthY"/> = 벽 밑동의 바닥 y·깊이 y(앞에 선 유닛·기둥이 가리고 붙은 벽은 안 가리게).
+    /// </summary>
+    public void AddTorch(Vector2 foot, float width, float height, float seed, float groundY, float depthY) =>
+        _flames.Add(new Flame(foot, new Vector2(width, height), 1f, 1f, seed, groundY, depthY));
+
+    /// <summary>
     /// 파이어 월 불기둥(빛 곱한 뒤, 장판 층 다음). <paramref name="iso"/>·<paramref name="depth"/> = 3D 방 깊이(없으면 안 가림), <paramref name="ground"/> = 바닥 y 버퍼.
     /// </summary>
     /// <param name="scene">지금 그리는 대상(열 아지랑이가 사본을 떠 비춤 — 없으면 아지랑이 없음).</param>
@@ -169,14 +181,14 @@ public sealed class VolumeFireArt : IDisposable
         foreach (var f in _flames)
         {
             if (f.Alpha <= 0.01f) continue;
-            p["FootY"]?.SetValue(f.Foot.Y);
+            p["FootY"]?.SetValue(f.GroundY);
             // 판: 발이 판 높이의 0.9 자리(셰이더 FOOT), 가로 가운데
             var w = f.Size.X;
             var h = f.Size.Y;
             batch.Draw(pixel, new XnaVector2(f.Foot.X - w * 0.5f, f.Foot.Y - h * 0.9f), null,
                 new Color((byte)(f.Seed * 255f), (byte)(f.Rise * 255f), (byte)0, (byte)(f.Alpha * 255f)), 0f, XnaVector2.Zero,
                 new XnaVector2(w / pixel.Width, h / pixel.Height), SpriteEffects.None,
-                depth is null ? 0f : Math.Clamp(f.Foot.Y / 4096f, 1e-5f, 1f));
+                depth is null ? 0f : Math.Clamp(f.DepthY / 4096f, 1e-5f, 1f));
         }
         batch.End();
         if (scene is not null)
