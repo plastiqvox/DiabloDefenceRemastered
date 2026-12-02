@@ -69,6 +69,8 @@ sampler2D NormalSampler : register(s3) = sampler_state
 float NormalStrength;   // 0 = 법선 끔
 float NormalHeight;     // 높이 0 인 빛(주인공 빛·점 빛)을 법선 계산에서 볼 높이(월드 px)
 float NormalMax;        // 법선 배율 상한
+#define UNIT_BACK 0.6     // 유닛 — 바로 뒤에서 오는 빛 배율
+#define UNIT_FRONT 1.25   // 유닛 — 바로 앞에서 오는 빛 배율
 float SpecStrength;     // 반사광 세기(0 = 끔)
 float SpecLight;        // 이 빛의 반사광 배율(주인공 등불은 작게 — 화면 가운데가 늘 번들거리지 않게)
 
@@ -211,13 +213,18 @@ LightOut MainPS(VSOut input)
         float4 nt = tex2Dlod(NormalSampler, float4(screenUv, 0, 0));
         if (nt.a > 0.5)
         {
-            float3 n = normalize(nt.rgb * 2.0 - 1.0);
+            float3 raw = nt.rgb * 2.0 - 1.0;
+            bool unit = dot(raw, raw) < 0.5;   // 유닛 법선은 길이 절반(NormalWrite UnitPS)
+            float3 n = normalize(raw);
             float h = max(0.0, ground.y - world.y) / 0.866;
             float lh = (LightHeight > 0.0 ? LightHeight : NormalHeight) / 0.866;
             float3 l = float3(LightPos.x - world.x, 2.0 * (LightPos.y - ground.y), lh - h);
             float len = length(l);
             l = len > 0.001 ? l / len : float3(0, 0, 1);
             float k = saturate(dot(n, l)) / max(l.z, 0.2);
+            // 유닛(2026-12-02 사용자 "여기 있으니 캐릭터들이 검게 됨"): 명암으로 만든 법선이 늘 카메라 쪽이라 뒤(화면 위)에 있는 횃불에서는 N·l ≤ 0 → 새까맸다.
+            // 감싸는 빛으로 뒤에서 와도 UNIT_BACK, 앞에서 오면 UNIT_FRONT(법선 쓰기 전 유닛은 방향과 무관하게 1)
+            if (unit) k = lerp(UNIT_BACK, UNIT_FRONT, saturate(dot(n, l) * 0.5 + 0.5));
             shade *= lerp(1.0, min(k, NormalMax), NormalStrength);
             float shine = saturate((1.0 - nt.a) / 0.4);
             if (shine > 0.01 && SpecStrength > 0.0 && dot(n, l) > 0.0)
@@ -257,9 +264,10 @@ float4 AoPS(VSOut input) : COLOR0
     float ao = 1.0;
     if (g.a > 0.5)
     {
-        // 서 있는 픽셀: 법선 있는 방 메시만 — 바닥에 가까운 밑동(바닥과 만나는 모서리)
+        // 서 있는 픽셀: 법선 있는 방 메시만 — 바닥에 가까운 밑동(바닥과 만나는 모서리). 유닛(법선 길이 절반)은 그대로
         float4 nt = tex2Dlod(NormalSampler, float4(screenUv, 0, 0));
-        if (nt.a > 0.5)
+        float3 raw = nt.rgb * 2.0 - 1.0;
+        if (nt.a > 0.5 && dot(raw, raw) >= 0.5)
         {
             float k = 1.0 - saturate(max(0.0, GroundY(g) - world.y) / AoWallHeight);
             ao = 1.0 - AoWall * k * k;

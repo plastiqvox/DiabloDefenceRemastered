@@ -65,7 +65,8 @@ float4 UnitPS(VSOut input):COLOR0
     float3 n=normalize(float3(0,0.8660254,0.5)+float3(-dx,dy*0.5,-dy*0.8660254)*1.6);
     float luminance=dot(c.rgb,float3(0.2126,0.7152,0.0722))/max(c.a,0.001);
     float shine=0.10+0.18*smoothstep(0.35,0.80,luminance);
-    return float4(n*0.5+0.5,1-0.4*shine);
+    // 길이 절반으로 적는다 = 유닛 표시(2026-12-02) — LightAdd 가 유닛만 감싸는 빛으로(뒤에서 오는 횃불에 새까매지지 않게), Ao 는 유닛을 건너뜀
+    return float4(n*0.25+0.5,1-0.4*shine);
 }
 
 technique Write
