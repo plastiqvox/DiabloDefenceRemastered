@@ -5,7 +5,7 @@
     // spawn_taper(2026-11-19 사용자 "정리가 늘어진다 — 초반엔 광역기 없이 잡아야 해서"): 일반 방 생존이 끝나기 이 초 전부터 생성 속도·동시 최대를 끝에 0 이 되게 줄여 정리 단계에 남는 적을 줄인다
     "rooms": { "grace": 3, "spawn_taper": 20, "elite_spawn_cap": "02:30", "transition": 0.5, "transition_floor": 1.0,
                "gates": { "entry": ["gate_sw", "gate_se"], "boss_entry": "gate_sw", "exits": ["gate_nw", "gate_ne"], "single_exit": "gate_ne" },
-               "portals": { "exit": { "effect": "fx_portal_blue" }, "enemy": { "effect": "fx_portal_red" }, "enemy_cooldown": 1.5, "arrival": 1.6, "arrival_close": 0.5 },   // 2026-11-15 둘레 문 → 포탈(출구 푸름, 적 입구 붉음), 들어올 때 주인공 자리에 도착 포탈 1.6초 → 0.5초 닫힘
+               "portals": { "exit": { "effect": "fx_portal_blue" }, "enemy": { "effect": "fx_portal_red" }, "enemy_cooldown": 1.5, "arrival": 1.6, "arrival_close": 0.8 },   // 2026-11-15 둘레 문 → 포탈(출구 푸름, 적 입구 붉음), 들어올 때 주인공 자리에 도착 포탈 1.6초 → 0.8초 닫힘(2026-12-02 0.5 → 0.8 — 조여 빨아들이고 터지는 닫힘 연출). 2026-12-02 닫힐 때까지(2.4초) 주인공 명령을 받지 않음(RoomFlow.ArrivalHold)
                "exits": { "three_chance": 0.4 },
                "area_scale": { "reference": "cathedral_arena", "min": 0.6, "max": 1.0 },
                "reward_spot": { "distance": 100, "spacing": 40, "clearance": 30 }, "fallback_reward": "reward_chest",

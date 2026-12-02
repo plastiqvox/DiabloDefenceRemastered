@@ -29,6 +29,7 @@ public readonly record struct CheatResult(string Message, int? WarpTo = null);
 /// <item>2026-11-29 사용자 "스펠 콘솔로 배우게, 패시브도": <c>learn id [레벨] [버릴 칸]</c> — 주문(무기)·패시브를 새로 배운다(레벨업 카드 고르기와 같은 <see cref="Build.Apply"/>).
 /// 레벨이 없으면 1. 줄이 꽉 찼으면 버릴 칸(주문은 <c>q</c>~<c>r</c>·무기 id, 패시브는 패시브 id)을 버리고, 주지 않으면 게임 기본(그 줄에서 레벨이 가장 낮은 칸).
 /// id 는 정확히, 아니면 앞부분이 하나만 맞을 때. 이미 가진 것·진화형은 거절(주문 레벨은 <c>weapon</c>).</item>
+/// <item>2026-12-02 사용자 "콘솔에 타운 포탈 열고 닫게": <c>portal [open|close] [red]</c> — 주인공 뒤에 시험 포탈을 열고 닫는다(표시 전용 — 콘솔 창이 그림 쪽에 넘김)</item>
 /// <item>2026-11-29(기둥·석관 그림자 확인용): <c>tp X Y</c> — 주인공을 하위 칸(X, Y — 0 부터, 메가타일 하나 = 2칸) 바닥 가운데로 옮긴다. 걷기 막힘 칸이면 거절</item>
 /// </list>
 /// </summary>
@@ -44,7 +45,7 @@ public static class CheatCommands
         switch (parts[0])
         {
             case "help":
-                return new CheatResult("clear · next · room N · boss · rooms · god · sight [N|+N|-N|reset] · weapon [대상 N|+N|max] · learn 주문·패시브 [레벨] [버릴 칸] · spawn 적 [수] [elite|unique] · drop 획득물 [수] · tp X Y · kill · heal · gold N · lvup N · shards N");
+                return new CheatResult("clear · next · room N · boss · rooms · god · sight [N|+N|-N|reset] · weapon [대상 N|+N|max] · learn 주문·패시브 [레벨] [버릴 칸] · spawn 적 [수] [elite|unique] · drop 획득물 [수] · tp X Y · kill · heal · gold N · lvup N · shards N · portal [open|close] [red]");
             case "sight":
                 return Sight(session, parts.Length > 1 ? parts[1] : null);
             case "clear":
@@ -115,15 +116,16 @@ public static class CheatCommands
         return new CheatResult($"주인공 → ({tx}, {ty})");
     }
 
-    /// <summary>명령 이름(Tab 자동 완성 — 2026-11-28). <c>shards</c> 는 콘솔 창이 직접 처리하지만 완성 목록에는 넣는다.</summary>
-    public static readonly string[] Names = ["boss", "clear", "drop", "gold", "god", "heal", "help", "kill", "learn", "lvup", "next", "room", "rooms", "shards", "sight", "spawn", "tp", "weapon"];
+    /// <summary>명령 이름(Tab 자동 완성 — 2026-11-28). <c>shards</c>·<c>portal</c> 은 콘솔 창이 직접 처리하지만 완성 목록에는 넣는다.</summary>
+    public static readonly string[] Names = ["boss", "clear", "drop", "gold", "god", "heal", "help", "kill", "learn", "lvup", "next", "portal", "room", "rooms", "shards", "sight", "spawn", "tp", "weapon"];
     /// <summary>뒤에 값을 받는 명령(완성하면 띄어쓰기까지 붙임).</summary>
-    private static readonly string[] TakesArg = ["drop", "gold", "learn", "lvup", "room", "shards", "sight", "spawn", "tp", "weapon"];
+    private static readonly string[] TakesArg = ["drop", "gold", "learn", "lvup", "portal", "room", "shards", "sight", "spawn", "tp", "weapon"];
 
     /// <summary>명령별 둘째 낱말 후보 — <c>weapon</c> 은 가진 무기 id, <c>spawn</c> 은 적 id(세션이 있을 때).</summary>
     private static string[] Args(string cmd, RunSession? session) => cmd switch
     {
         "sight" => ["reset"],
+        "portal" => ["close", "open", "red"],
         "weapon" => session is null ? ["all", "max"]
             : ["all", "max", .. OwnedWeapons(session.World.Hero).Select(i => session.World.Hero.Weapons[i].Def!.Id).Order(StringComparer.Ordinal)],
         "spawn" => session is null ? [] : [.. session.World.Defs.Enemies.All.Select(e => e.Id).Order(StringComparer.Ordinal)],

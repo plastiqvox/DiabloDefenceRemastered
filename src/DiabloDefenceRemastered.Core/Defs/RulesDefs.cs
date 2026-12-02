@@ -189,10 +189,13 @@ public sealed record RoomPortalsDef
     public required EffectRef Exit { get; init; }
     public required EffectRef Enemy { get; init; }
     public float EnemyCooldown { get; init; } = 1.5f;
-    /// <summary>도착 포탈(2026-11-15 — 방에 들어오면 주인공 자리에 출구 포탈 그림): 열려 있는 시간(초). 0 이면 없음. 표시 전용.</summary>
+    /// <summary>
+    /// 도착 포탈(2026-11-15 — 방에 들어오면 주인공 자리에 출구 포탈 그림): 열려 있는 시간(초). 0 이면 없음.
+    /// 2026-12-02: 표시만이 아니다 — 열려 있다 닫힐 때까지(+ <see cref="ArrivalClose"/>) 주인공 명령을 받지 않는다(<c>RoomFlow.ArrivalHold</c>).
+    /// </summary>
     public float Arrival { get; init; } = 1.6f;
-    /// <summary>도착 포탈이 줄어들며 닫히는 시간(초).</summary>
-    public float ArrivalClose { get; init; } = 0.5f;
+    /// <summary>도착 포탈이 조여 빨아들이고 터지며 닫히는 시간(초).</summary>
+    public float ArrivalClose { get; init; } = 0.8f;
 }
 
 public sealed record RoomGatesDef

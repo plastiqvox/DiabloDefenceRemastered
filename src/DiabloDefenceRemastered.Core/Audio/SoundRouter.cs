@@ -319,6 +319,11 @@ public static class UiKeys
     public const string EnemyShatter = "enemy_shatter";
     /// <summary>블리자드 얼음 조각이 바닥에 닿음(그림 쪽 시간표 — 2026-12-01 디아2 blizzboom, 자리 있음).</summary>
     public const string BlizzardImpact = "blizzard_impact";
+    /// <summary>포탈이 조여 터지며 닫힘(2026-12-02 — 그림 쪽 시간표): 도착 푸른 포탈·적 붉은 포탈(자리 있음).</summary>
+    public const string PortalClose = "portal_close";
+    public const string PortalRedClose = "portal_red_close";
+    /// <summary>붉은 포탈 열림을 이펙트 없이 틀 때(콘솔 시험 포탈 — 적 포탈은 이펙트 fx_portal_red 소리).</summary>
+    public const string PortalRedOpen = "portal_red_open";
     /// <summary>장비 끼우기(칸 종류를 모르거나 그 칸 키가 없을 때).</summary>
     public const string EquipOther = "equip";
     public const string EquipHead = "equip_head";
@@ -344,6 +349,6 @@ public static class UiKeys
     public static IReadOnlyList<string> All { get; } =
     [
         MenuMove, MenuSelect, LevelUp, ChestOpen, ElitePack, DoorOpen, RoomClear, PotionDrink,
-        PotionDenied, HealOnEnter, ShopBuy, ShopDenied, ChestDrop, Blink, EnemyShatter, BlizzardImpact, EquipOther, EquipHead, EquipBody, EquipBodyHeavy, EquipShield, EquipStaff, EquipRing,
+        PotionDenied, HealOnEnter, ShopBuy, ShopDenied, ChestDrop, Blink, EnemyShatter, BlizzardImpact, PortalClose, PortalRedClose, PortalRedOpen, EquipOther, EquipHead, EquipBody, EquipBodyHeavy, EquipShield, EquipStaff, EquipRing,
     ];
 }

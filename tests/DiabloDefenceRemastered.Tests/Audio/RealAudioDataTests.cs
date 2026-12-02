@@ -178,10 +178,15 @@ public class RealAudioDataTests
         Assert.Equal(["d1/sound/sfx/sorceror/mage69.wav", "d1/sound/sfx/sorceror/mage69b.wav"], hurt.Files);
         Assert.Equal(["d1/sound/sfx/sorceror/mage71.wav"], defs.Sounds.Get(defs.SoundBindings.Hero["sorcerer"].Death!.Id).Files);
         // 2026-11-15 포탈: 출구가 열리면 푸른 포탈 소리, 적 포탈은 다른 소리(사용자 결정 "빨간 포탈 파란포탈 소리 다르게")
-        Assert.Equal("d1/sound/sfx/misc/sentinel.wav", Assert.Single(defs.Sounds.Get(defs.SoundBindings.Ui["door_open"].Id).Files));
+        // 2026-12-02 "포탈 소리 디아2 소리로": 디아2 타운 포탈 열림(portalopen)·들어감(portalenter — 닫힘), 붉은 적 포탈은 같은 소리를 낮게(음높이로 다름)
+        var blue = defs.Sounds.Get(defs.SoundBindings.Ui["door_open"].Id);
+        Assert.Equal("d2/sound/portalopen.wav", Assert.Single(blue.Files));
         var red = defs.Sounds.Get(defs.SoundBindings.Effects["fx_portal_red"].Id);
-        Assert.Equal("d1/sound/sfx/misc/elementl.wav", Assert.Single(red.Files));
+        Assert.Equal("d2/sound/portalopen.wav", Assert.Single(red.Files));
+        Assert.True(red.Pitch < blue.Pitch);
         Assert.True(red.Offscreen);
+        Assert.Equal("d2/sound/portalenter.wav", Assert.Single(defs.Sounds.Get(defs.SoundBindings.Ui[UiKeys.PortalClose].Id).Files));
+        Assert.Equal("d2/sound/portalenter.wav", Assert.Single(defs.Sounds.Get(defs.SoundBindings.Ui[UiKeys.PortalRedClose].Id).Files));
         Assert.False(defs.SoundBindings.Ui.ContainsKey("room_clear"));   // 기획 12.7 v0.8: 방 정리는 소리 없이
         Assert.Equal("snd_invpot", defs.SoundBindings.Ui["potion_drink"].Id);   // v0.9.1 물약 마심 = 물약 소리(v0.8 belt_potion)
     }

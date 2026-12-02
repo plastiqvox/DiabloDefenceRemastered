@@ -130,11 +130,18 @@ public sealed class ConsoleOverlay(GameFlow flow, PlayScene play) : IScene
         // shards N(2026-11-15 영구 성장 시험용): 저장 파일 재화에 바로 더함 — 판 상태가 아니라 저장이라 여기서
         var words = line.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
         CheatResult result;
+        var portal = false;
         if (words[0].Equals("shards", StringComparison.OrdinalIgnoreCase))
         {
             var n = words.Length > 1 && int.TryParse(words[1], out var v) && v > 0 ? v : 100;
             flow.App.Save.AddMetaShards(n);
             result = new CheatResult($"영구 재화 +{n} (보유 {flow.App.Save.MetaShards})");
+        }
+        // portal [open|close] [red](2026-12-02 사용자 "콘솔에 타운 포탈 열고 닫게"): 그림 쪽 시험 포탈이라 여기서 — 치고 나면 콘솔을 닫아 바로 보이게
+        else if (RunPortal(play, line) is { } portalMessage)
+        {
+            result = new CheatResult(portalMessage);
+            portal = true;
         }
         else result = CheatCommands.Run(play.Session, line);
         play.ConsoleLog.Add("> " + line.Trim());
@@ -146,6 +153,15 @@ public sealed class ConsoleOverlay(GameFlow flow, PlayScene play) : IScene
             play.CheatWarp(index);
         }
         else if (line.Trim().Equals("clear", StringComparison.OrdinalIgnoreCase) && result.Message == "방 클리어") _stack?.Pop();
+        else if (portal) _stack?.Pop();
+    }
+
+    /// <summary><c>portal [open|close] [red]</c> 이면 그림 쪽 시험 포탈을 열고 닫아 결과 문구, 아니면 null(콘솔 창·<c>--cheat</c> 가 같이 씀).</summary>
+    public static string? RunPortal(PlayScene play, string line)
+    {
+        var words = line.Trim().ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (words.Length == 0 || words[0] != "portal") return null;
+        return play.Renderer?.DebugPortal(words.Contains("close") ? "close" : "open", words.Contains("red")) ?? "그림이 없는 판이다";
     }
 
     public void Draw(RenderContext rc, float alpha)

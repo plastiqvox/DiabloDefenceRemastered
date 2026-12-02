@@ -99,10 +99,14 @@
     { "id": "snd_magic1",    "files": ["d1/sound/sfx/items/magic1.wav"],   "category": "ui", "volume": 0.5 },
     { "id": "snd_chest",     "files": ["d1/sound/sfx/items/chest.wav"],    "category": "ui" },
     // 포탈(2026-11-15 둘레 문 → 포탈 — 나무 문 소리 dooropen 은 뺐다). 원작은 마을 포탈·붉은 포탈 모두 sentinel(SpellPortal)이지만 사용자 결정으로 둘을 다르게:
-    // 푸른 출구 포탈 = 원작 포탈 소리(출구가 열릴 때 ui.door_open), 붉은 적 포탈 = 원작 엘리멘탈 불 소리(이펙트 fx_portal_red).
+    // 푸른 출구·도착 포탈 = ui.door_open, 붉은 적 포탈 = 이펙트 fx_portal_red(처음엔 원작 sentinel·elementl).
     // 붉은 포탈은 화면 밖에서 열려도 들리게(적이 어디서 오는지 알림) — 같은 틱에 여러 문이 열려도 한 번만.
-    { "id": "snd_portal_blue", "files": ["d1/sound/sfx/misc/sentinel.wav"], "category": "ui" },
-    { "id": "snd_portal_red",  "files": ["d1/sound/sfx/misc/elementl.wav"], "category": "monster", "volume": 0.9, "offscreen": true, "min_interval": 0.4 },
+    // 2026-12-02 사용자 "포탈 소리 디아2 소리로"(직접 합성한 전기음·바람·합창 후보는 어울리지 않았다): 디아2 타운 포탈 열림(portalopen)·들어감(portalenter — 닫힘).
+    // 닫힘은 도착 포탈이 닫히기 시작할 때, 적 포탈은 이펙트 끝 0.6초 전에 그림 쪽이 튼다. 붉은 적 포탈은 같은 소리를 낮게.
+    { "id": "snd_portal_blue", "files": ["d2/sound/portalopen.wav"], "category": "ui" },
+    { "id": "snd_portal_blue_close", "files": ["d2/sound/portalenter.wav"], "category": "ui" },
+    { "id": "snd_portal_red",  "files": ["d2/sound/portalopen.wav"], "category": "monster", "pitch": 0.75, "volume": 0.9, "offscreen": true, "min_interval": 0.4 },
+    { "id": "snd_portal_red_close", "files": ["d2/sound/portalenter.wav"], "category": "monster", "pitch": 0.78, "volume": 0.8, "offscreen": true, "min_interval": 0.4 },
     { "id": "snd_readbook",  "files": ["d1/sound/sfx/items/readbook.wav"], "category": "ui" },
 
     // 단계 2(wp4 — 기획 11.6·11.7·12.7·12.8): 상인에게 삼 = 원작 금화 소리(ui 로 — 줍기 금화와 분류만 다름), 상자 → 책 떨어짐 = flipbook,

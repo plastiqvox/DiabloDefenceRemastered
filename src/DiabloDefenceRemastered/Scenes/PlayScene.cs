@@ -80,6 +80,8 @@ public sealed class PlayScene : IScene
     public bool DrawsBelow => false;
 
     public RunSession Session => _session;
+    /// <summary>월드 그리기(콘솔 표시 전용 명령 — <c>portal</c>). 그림 자원이 없으면 null.</summary>
+    public WorldRenderer? Renderer => _renderer;
     public World World => _session.World;
     public Hud Hud => _hud;
     public ShopWindow Shop => _shop;
@@ -130,6 +132,11 @@ public sealed class PlayScene : IScene
             _startCheatsRun = true;
             foreach (var line in _flow.App.Options.Cheats)
             {
+                if (ConsoleOverlay.RunPortal(this, line) is { } portal)   // 그림 쪽 시험 포탈(2026-12-02)
+                {
+                    _flow.Log.Info($"CHEAT \"{line.Trim()}\" → {portal}");
+                    continue;
+                }
                 var r = Core.Dev.CheatCommands.Run(_session, line);
                 _flow.Log.Info($"CHEAT \"{line.Trim()}\" → {(r.WarpTo is null ? r.Message : "방 옮기기는 --cheat 에서 건너뜀")}");
             }

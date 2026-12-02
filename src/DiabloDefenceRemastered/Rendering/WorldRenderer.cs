@@ -52,6 +52,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private FireWallArt? _fireWall;
     /// <summary>입체 불(2026-12-02 사용자 "불 마법을 디아2 레저렉션처럼 — 스프라이트 대신 3D", 첫 시험 = 파이어 월, <see cref="VolumeFireArt"/>). 못 읽으면 null — 원화 파이어 월.</summary>
     private VolumeFireArt? _volumeFire;
+    /// <summary>셰이더 포탈(2026-12-02 사용자 "디아2 레저렉션·디아4 같은 포탈 — 안에 다른 차원", <see cref="PortalArt"/>). 못 읽으면 null(원화 그림).</summary>
+    private PortalArt? _portal;
     /// <summary>블리자드 원화(2026-12-01 — 바닥 눈보라 + 떨어지는 얼음 조각, <see cref="BlizzardArt"/>). 못 읽으면 null(예전 흩뿌림 그림).</summary>
     private BlizzardArt? _blizzard;
     /// <summary>프로스트 노바 원화(2026-12-01 — 시전당 퍼지는 냉기 띠 하나, <see cref="FrostNovaArt"/>). 못 읽으면 null(디아2 투사체 그림).</summary>
@@ -202,6 +204,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         // 도착 포탈: 방 월드면 지금 주인공 자리·틱, 들어올 때 푸른 포탈 소리
         _arrivalTick = world.Room is not null ? world.Tick : -1;
         _arrivalPos = world.Hero.Pos;
+        _arrivalCloseSound = false;
+        _portalCloseSounds.Clear();
+        _debugPortal = null;
         if (world.Room is not null && world.Defs.Rules.Rooms?.Portals is { Arrival: > 0f }) _app.Audio?.PlayUi("door_open");
         _footprints.Reset();
     }
@@ -267,6 +272,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _poisonCloud?.Begin(Art.Store.Load(PoisonCloudArt.TextureFile));
         _fireWall?.Begin(Art.Store.Load(FireWallArt.TextureFile));
         _volumeFire?.Begin();
+        _portal?.Begin();
         _blizzard?.Begin(Art.Store.Load(BlizzardArt.ShardFile), Art.Store.Load(BlizzardArt.GroundFile));
         _inferno?.Begin(Art.Store.Load(InfernoArt.TextureFile), world, _heroSet);
         _meteors?.Begin(Art.Store.Load(MeteorArt.Folder + "meteor_core.png"), Art.Store.Load(MeteorArt.Folder + "meteor_tail.png"),
@@ -344,7 +350,35 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         if (ArrivalPortal(f) is { } arrival)
         {
             var def = arrival.Fx.Effect.Def;
-            DrawEffectSprite(batch, f, def, arrival.Age, arrival.Pos - new Vector2(0f, ArrivalBehind), arrival.Scale, arrival.Fx.Tint ?? def.Tint, Vector2.Zero, 0);
+            if (_portal is not null)
+            {
+                // 셰이더 포탈은 7층 뒤에 그린다(바닥 y 버퍼로 앞에 선 주인공이 가림) — 닫힘(줄어든 비)은 셰이더가 조여 빨아들이고 터뜨림
+                var baseScale = arrival.Fx.Scale ?? 1f;
+                if (!_arrivalCloseSound && arrival.Scale < baseScale)
+                {
+                    _arrivalCloseSound = true;
+                    _app.Audio?.PlayUi(Core.Audio.UiKeys.PortalClose);
+                }
+                _portal.Add(arrival.Pos - new Vector2(0f, ArrivalBehind), PortalArt.Opening(arrival.Age), 1f - arrival.Scale / baseScale, baseScale, 1f, IsRedPortal(def));
+            }
+            else DrawEffectSprite(batch, f, def, arrival.Age, arrival.Pos - new Vector2(0f, ArrivalBehind), arrival.Scale, arrival.Fx.Tint ?? def.Tint, Vector2.Zero, 0);
+        }
+        // 콘솔 시험 포탈(portal 명령) — 열림·닫힘 소리는 처음 보일 때·닫히기 시작할 때 한 번
+        if (_portal is not null && _debugPortal is { } dp && DebugPortalPhase(f) is { } dpp)
+        {
+            _portal.Add(dp.Pos, dpp.Open, dpp.Close, 1f, 1f, dp.Red);
+            if (!dp.OpenSound && dpp.Open > 0f)
+            {
+                dp.OpenSound = true;
+                if (dp.Red) _app.Audio?.PlayAt(Core.Audio.UiKeys.PortalRedOpen, dp.Pos);
+                else _app.Audio?.PlayUi(Core.Audio.UiKeys.DoorOpen);
+            }
+            if (!dp.CloseSound && dpp.Close > 0f)
+            {
+                dp.CloseSound = true;
+                if (dp.Red) _app.Audio?.PlayAt(Core.Audio.UiKeys.PortalRedClose, dp.Pos);
+                else _app.Audio?.PlayUi(Core.Audio.UiKeys.PortalClose);
+            }
         }
         DrawLayer4(batch, f, prim);
         if (_room is null) _arena?.DrawGroup(batch, WallGroup.Front, prim, _shaderLight);
@@ -463,6 +497,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
 
         // ── 7층 발광(알파 → 가산) ────────────────────────────────
         DrawLayer7(batch, f, prim, toTarget);
+        // 셰이더 포탈(2026-12-02 — 출구·도착·적 포탈, 표시 색 구간 안 — 스스로 빛남·블룸)
+        _portal?.Draw(batch, prim.Pixel, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), _shaderLight?.GroundRT, cam, world.ViewSize, (f.StageTick + _alphaInterp) * World.Dt);
         // 입체 불 파이어볼 불덩이·터짐(7층에서 모음 — 표시 색 구간 안)
         _volumeFire?.DrawAir(batch, prim.Pixel, prim.Light, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), _room is not null ? DepthRead : null, _room is not null ? _arena?.Iso : null,
             _shaderLight?.GroundRT, cam, world.ViewSize, (f.StageTick + _alphaInterp) * World.Dt);
@@ -547,6 +583,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _meteors = MeteorArt.TryLoad(device, _app.Log);
             _fireWall = FireWallArt.TryLoad(device, _app.Log);
             _volumeFire = VolumeFireArt.TryLoad(device, _app.Log);
+            _portal = PortalArt.TryLoad(device, _app.Log);
             Fx.LavaImpactId = _volumeFire is not null ? FireballArt.ImpactId : null;
             _blizzard = BlizzardArt.TryLoad(device, _app.Log);
             _frostNova = FrostNovaArt.TryLoad(device, _app.Log);
@@ -1640,6 +1677,58 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
 
     private Vector2 _arrivalPos;
     private int _arrivalTick = -1;
+    /// <summary>포탈 닫힘 소리(2026-12-02 — 닫히기 시작할 때 한 번): 도착 포탈은 이 방에서 틀었는지, 적 포탈은 튼 이펙트(틱·자리).</summary>
+    private bool _arrivalCloseSound;
+    private readonly HashSet<(int Tick, float X, float Y)> _portalCloseSounds = [];
+
+    /// <summary>
+    /// 콘솔 시험 포탈(2026-12-02 사용자 "콘솔에 타운 포탈 열고 닫게 하는 명령" — <c>portal [open|close] [red]</c>). 표시 전용(판에 영향 없음).
+    /// 주인공 뒤에 열려 <c>close</c> 까지 열려 있다. 시각은 스테이지 틱이라 콘솔(판 멈춤)을 닫은 뒤 열리기 시작하고, 소리도 그때 낸다.
+    /// </summary>
+    private sealed class DebugPortalState
+    {
+        public Vector2 Pos;
+        public int OpenTick, CloseTick = -1;
+        public bool Red, OpenSound, CloseSound;
+    }
+    private DebugPortalState? _debugPortal;
+
+    /// <summary>콘솔 <c>portal</c> 명령 — 결과 문구.</summary>
+    public string DebugPortal(string action, bool red)
+    {
+        if (_world is not { } w) return "판이 없다";
+        if (_portal is null) return "셰이더 포탈이 없다(Portal 셰이더를 못 읽음)";
+        if (action == "close")
+        {
+            if (_debugPortal is not { CloseTick: < 0 } open) return "열린 시험 포탈이 없다";
+            open.CloseTick = w.Tick;
+            return "포탈 닫음";
+        }
+        _debugPortal = new DebugPortalState { Pos = w.Hero.Pos - new Vector2(0f, ArrivalBehind), OpenTick = w.Tick, Red = red };
+        return red ? "붉은 포탈 엶 — portal close 로 닫기" : "푸른 포탈 엶 — portal close 로 닫기";
+    }
+
+    /// <summary>시험 포탈의 빛 정의(푸름 = 출구 포탈, 붉음 = 적 포탈 이펙트의 빛).</summary>
+    private static EffectLightDef? DebugPortalLight(WorldFrame f, DebugPortalState dp) =>
+        f.World.Defs.Rules.Rooms?.Portals is { } p ? (dp.Red ? p.Enemy : p.Exit).Effect.Def.Light : null;
+
+    /// <summary>시험 포탈 닫힘 시간(초): 푸름 = 도착 포탈 닫힘(rules.rooms.portals.arrival_close), 붉음 = 적 포탈(<see cref="PortalArt.CloseTime"/>) — 닫힘 소리 길이와 같게.</summary>
+    private float DebugPortalCloseTime(World w, bool red) => red ? PortalArt.CloseTime : MathF.Max(0.05f, w.Defs.Rules.Rooms?.Portals?.ArrivalClose ?? 0.8f);
+
+    /// <summary>시험 포탈의 지금 (열림, 닫힘) — 다 닫혔으면 지우고 null.</summary>
+    private (float Open, float Close)? DebugPortalPhase(WorldFrame f)
+    {
+        if (_debugPortal is not { } dp) return null;
+        var now = f.StageTick + _alphaInterp;
+        var age = (now - dp.OpenTick) * World.Dt;
+        if (age < 0f) { _debugPortal = null; return null; }   // 방이 바뀌어 틱이 되돌아감
+        var close = dp.CloseTick < 0 ? 0f : MathF.Max(0f, (now - dp.CloseTick) * World.Dt) / DebugPortalCloseTime(f.World, dp.Red);
+        if (close >= 1f) { _debugPortal = null; return null; }
+        return (PortalArt.Opening(age), close);
+    }
+
+    /// <summary>적 붉은 포탈인지(빛 색이 붉은 쪽) — 셰이더 포탈 색.</summary>
+    private static bool IsRedPortal(EffectDef def) => def.Light is { } l && l.Color.R > l.Color.B;
     /// <summary>도착 포탈을 주인공 발보다 이만큼 뒤(위)에 세운다(px) — 주인공이 포탈 앞에 선 모양.</summary>
     private const float ArrivalBehind = 6f;
 
@@ -1778,6 +1867,12 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         {
             f.ShortLights.Add(new PointLight(arrive.Pos, 48f * arrive.Scale * al.RadiusMul, al.Color, arrive.Scale));
             PortalLight(f, al.Color, arrive.Pos - new Vector2(0f, ArrivalBehind), arrive.Scale, arrive.Scale);
+        }
+        if (_debugPortal is { } dbg && DebugPortalLight(f, dbg) is { } dl)
+        {
+            var k = DebugPortalPhase(f) is { } ph ? ph.Open * (1f - ph.Close) : 0f;
+            f.ShortLights.Add(new PointLight(dbg.Pos, 48f * dl.RadiusMul, dl.Color, k));
+            PortalLight(f, dl.Color, dbg.Pos, 1f, k);
         }
         _fireCast?.AddLights(f);
         LightningCastArt.AddLight(f, _heroSet, (f.StageTick - 1 + _alphaInterp) * World.Dt);
@@ -2532,6 +2627,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             if (fx.Effect.Def.Light is { Fx: LightFx.Portal } el) PortalMotes(prim, pos, fx.Scale ?? 1f, el.Color, now, 1f);
         if (ArrivalPortal(f) is { } arrival && arrival.Fx.Effect.Def.Light is { Fx: LightFx.Portal } al)
             PortalMotes(prim, arrival.Pos - new Vector2(0f, ArrivalBehind), arrival.Scale, al.Color, now, arrival.Scale);
+        if (_debugPortal is { } dbgPortal && DebugPortalLight(f, dbgPortal) is { } dbgLight && DebugPortalPhase(f) is { } dbgPhase)
+            PortalMotes(prim, dbgPortal.Pos, 1f, dbgLight.Color, now, dbgPhase.Open * (1f - dbgPhase.Close));
         foreach (var fx in Fx.Effects)
         {
             if (fx.Event.Def.Light is not { Fx: LightFx.Portal } rl) continue;
@@ -2552,6 +2649,18 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             if (_volumeFire?.AddExplosion(fx, (f.StageTick - fx.Event.Tick + _alphaInterp) * World.Dt) == true) continue;
             if (_fireball?.AddImpact(fx, (f.StageTick - fx.Event.Tick + _alphaInterp) * World.Dt) == true) continue;
             if (_meteors?.AddImpact(fx, (f.StageTick - fx.Event.Tick + _alphaInterp) * World.Dt) == true) continue;
+            if (_portal is not null && def.Light is { Fx: LightFx.Portal })
+            {
+                var pAge = (f.StageTick - fx.Event.Tick + _alphaInterp) * World.Dt;
+                var close = 1f - Math.Clamp((fx.Life - pAge) / PortalArt.CloseTime, 0f, 1f);
+                _portal.Add(fx.Event.Pos, PortalArt.Opening(pAge), close, fx.Scale, 1f, IsRedPortal(def));
+                if (close > 0f && _portalCloseSounds.Add((fx.Event.Tick, fx.Event.Pos.X, fx.Event.Pos.Y)))
+                {
+                    if (_portalCloseSounds.Count > 64) { _portalCloseSounds.Clear(); _portalCloseSounds.Add((fx.Event.Tick, fx.Event.Pos.X, fx.Event.Pos.Y)); }
+                    _app.Audio?.PlayAt(IsRedPortal(def) ? Core.Audio.UiKeys.PortalRedClose : Core.Audio.UiKeys.PortalClose, fx.Event.Pos);
+                }
+                continue;
+            }
             if (def.Sprite is null) continue;
             var age = (f.StageTick - fx.Event.Tick) * World.Dt;
             var tint = Mul(def.Tint, fx.Event.Tint == default ? Rgb.White : fx.Event.Tint);
@@ -2561,7 +2670,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         foreach (var (fx, pos, age) in ExitPortals(f))
         {
             var def = fx.Effect.Def;
-            CollectEffect(def, age, pos, fx.Scale ?? 1f, fx.Tint ?? def.Tint, Vector2.Zero, 0, def.Blend == BlendKind.Additive ? _additive : _alpha7);
+            if (_portal is not null) _portal.Add(pos, PortalArt.Opening(age), 0f, fx.Scale ?? 1f, 1f, IsRedPortal(def));
+            else CollectEffect(def, age, pos, fx.Scale ?? 1f, fx.Tint ?? def.Tint, Vector2.Zero, 0, def.Blend == BlendKind.Additive ? _additive : _alpha7);
         }
 
         batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, null, null, null, toTarget);
@@ -3083,6 +3193,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _meteors?.Dispose();
         _fireWall?.Dispose();
         _volumeFire?.Dispose();
+        _portal?.Dispose();
         _blizzard?.Dispose();
         _frostNova?.Dispose();
         _puddles?.Dispose();
