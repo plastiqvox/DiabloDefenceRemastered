@@ -2278,7 +2278,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     /// 앞벽 새는 빛(2026-12-03): 빠진 돌 틈·창살 창(<see cref="RoomMesh.Leaks"/>)마다 따뜻한 빛 덩이를 빛 곱한 뒤 더한다. 높이 지도에 틈이 없어 빛 셰이더로는 틈 안이 그림자였다.
     /// 빛 덩이는 틈보다 크게 그리되 방 깊이(<see cref="DepthRead"/>)로 둘레 돌·쇠막대 뒤에 가려 구멍 안에만 보인다 — 틈은 바깥 면 바로 안쪽, 창은 안쪽 면(쇠막대 뒤) 자리.
     /// 깊이는 <paramref name="depthFx"/>(SpriteNoShadow — 발 y ÷ 4096 을 그 자리에 세운 세로 판의 시선 깊이로)가 바꾼다. 일반 SpriteBatch 깊이는 방 메시 깊이와 단위가 달라 다 가려졌다.
-    /// 세기는 가장 가까운 횃불이 가까울수록 세고 그 횃불과 같은 박자로 일렁인다(벽 너머 방 안 횃불 빛이 새는 것처럼).
+    /// 세기는 가장 가까운 횃불이 가까울수록 세고(<see cref="LeakReach"/> 밖이면 0) 그 횃불과 같은 박자로 일렁인다(벽 너머 방 안 횃불 빛이 새는 것처럼).
     /// </summary>
     private void DrawWallLeaks(SpriteBatch batch, Matrix toTarget, Texture2D glow, RoomMesh room, float time, RectF view, Effect? depthFx)
     {
@@ -2307,7 +2307,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 var (r0, r1, r2, r3) = TorchSeeds(near);
                 flicker = 0.8f + 0.12f * MathF.Sin(time * (7.5f + 3f * r3) + r0 * 6.28f) + 0.08f * MathF.Sin(time * (19f + 9f * r1) + r2 * 6.28f);
             }
-            var a = (l.Window ? LeakWindow : LeakHole) * (0.35f + 0.65f * reach) * flicker;
+            // 가까운 횃불이 없으면 새지 않는다 — 어두운 벽에 빛 덩이만 떠 벽 밖 횃불처럼 보였다(2026-12-03 사용자 "7시 5시 벽 바깥쪽 횃불은 제거")
+            var a = (l.Window ? LeakWindow : LeakHole) * reach * flicker;
             if (a <= 0.01f) continue;
             if (!begun)
             {
@@ -2315,9 +2316,11 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 begun = true;
             }
             var depth = Math.Clamp((h16 + 16f * (p.X + p.Y)) / 4096f, 1e-5f, 1f);   // 빛 자리 바닥 y(세로 판 발) — 높이는 화면 y 로 셰이더가 넣음
-            var w = l.Width * 32f + 6f;                      // 벽 방향 한 칸 = 화면 가로 32px(+ 세로 16px)
-            var h = l.Height * 39.1918f + l.Width * 16f + 4f;
-            foreach (var (k, ka) in LeakLayers)   // 넓은 번짐 + 밝은 속
+            // 구멍 크기 안으로만(벽 방향 한 칸 = 화면 가로 32px, 높이 한 칸 = 39px). 번짐이 크면 벽 아래 빈 곳(방 메시가 없어 깊이가 비어 가리지 못함)까지 넘쳐
+            // 벽 밖에 떠 있는 횃불처럼 보였다(2026-12-03 사용자 "7시 5시 벽 바깥쪽 횃불은 제거")
+            var w = l.Width * 32f;
+            var h = l.Height * 39.1918f;
+            foreach (var (k, ka) in LeakLayers)   // 조금 큰 번짐 + 밝은 속
                 batch.Draw(glow, new XnaVector2(pos.X, pos.Y), src, new Color(LeakColor.R / 255f * a * ka, LeakColor.G / 255f * a * ka, LeakColor.B / 255f * a * ka, 1f),
                            0f, origin, new XnaVector2(w * k / glow.Width, h * k / glow.Height), SpriteEffects.None, depth);
         }
@@ -2325,9 +2328,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     }
 
     /// <summary>새는 빛 세기(틈·창 — 가까운 횃불이 바로 옆일 때)·횃불이 닿는 거리(하위 칸)·색.</summary>
-    private const float LeakHole = 1.4f, LeakWindow = 1.8f, LeakReach = 5f;
+    private const float LeakHole = 2f, LeakWindow = 2.4f, LeakReach = 5f;
     private static readonly Rgb LeakColor = new(255, 150, 70);
-    private static readonly (float Size, float Alpha)[] LeakLayers = [(1.8f, 0.4f), (1f, 1f)];
+    private static readonly (float Size, float Alpha)[] LeakLayers = [(1.25f, 0.45f), (0.9f, 1f)];
 
     /// <summary>횃불 자리(하위 칸)에서 뽑는 0..1 값 넷 — 순번이 아니라 자리라 방을 다시 지어도 같은 횃불은 같은 박자.</summary>
     private static (float, float, float, float) TorchSeeds(Microsoft.Xna.Framework.Vector3 t)
