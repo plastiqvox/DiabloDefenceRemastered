@@ -120,6 +120,11 @@ public sealed class LightRenderer : IDisposable
     public RenderTarget2D LightRT { get; }
     public Int2 LightSize { get; }
 
+    /// <summary>디버그 화면 <c>view ao</c>(2026-12-03): 켜면 프레임마다 흰 바탕에 주변광 가림만 곱한 <see cref="AoDebug"/> 를 따로 그린다.</summary>
+    public bool DebugAo { get; set; }
+    /// <summary>주변광 가림만(흰 = 가림 없음). <see cref="DebugAo"/> 를 처음 켤 때 만든다.</summary>
+    public RenderTarget2D? AoDebug { get; private set; }
+
     /// <summary>예고 불빛 셰이더(2026-11-15 — WorldRenderer 가 넣음, 없으면 모양 텍스처).</summary>
     public GroundGlowRenderer? Glow { get; set; }
     /// <summary>안개 기억 정도(7.10).</summary>
@@ -201,6 +206,14 @@ public sealed class LightRenderer : IDisposable
             _shader.DrawShadows(f.Shapes, _pickedLights.AsSpan(0, LightCount), LightSize, toLight, f.Camera, w.ViewSize);
             // 주변광 가림(설정 — 3D 방만): 바탕·빛·유닛 그림자에 곱함. 주문 빛 그림·바닥 예고 빛은 이 뒤라 가리지 않는다
             _shader.AmbientOcclusion(batch, LightSize, toLight, f.Camera, w.ViewSize, arena.Iso, _prim.Pixel);
+            if (DebugAo)
+            {
+                AoDebug ??= Target(_device, LightSize);
+                _device.SetRenderTarget(AoDebug);
+                _device.Clear(Color.White);
+                _shader.AmbientOcclusion(batch, LightSize, toLight, f.Camera, w.ViewSize, arena.Iso, _prim.Pixel);
+                _device.SetRenderTarget(LightRT);
+            }
         }
         else
         {
@@ -348,6 +361,7 @@ public sealed class LightRenderer : IDisposable
     public void Dispose()
     {
         LightRT.Dispose();
+        AoDebug?.Dispose();
         _minRT.Dispose();
         _stampRT.Dispose();
         MemRT.Dispose();

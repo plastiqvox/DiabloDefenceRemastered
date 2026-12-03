@@ -156,10 +156,14 @@ public sealed class ConsoleOverlay(GameFlow flow, PlayScene play) : IScene
         else if (portal) _stack?.Pop();
     }
 
-    /// <summary><c>portal [open|close] [red]</c> 이면 그림 쪽 시험 포탈을 열고 닫아 결과 문구, 아니면 null(콘솔 창·<c>--cheat</c> 가 같이 씀).</summary>
+    /// <summary>
+    /// 그림 쪽 명령이면 처리해 결과 문구, 아니면 null(콘솔 창·<c>--cheat</c> 가 같이 씀): <c>portal [open|close] [red]</c> — 시험 포탈,
+    /// <c>view [ao|light|normal|ground|height|marks|off]</c> — 디버그 화면(2026-12-03 사용자 "디버깅이 쉽게").
+    /// </summary>
     public static string? RunPortal(PlayScene play, string line)
     {
         var words = line.Trim().ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (words.Length > 0 && words[0] == "view") return play.Renderer?.DebugView(words.Length > 1 ? words[1] : null) ?? "그림이 없는 판이다";
         if (words.Length == 0 || words[0] != "portal") return null;
         return play.Renderer?.DebugPortal(words.Contains("close") ? "close" : "open", words.Contains("red")) ?? "그림이 없는 판이다";
     }

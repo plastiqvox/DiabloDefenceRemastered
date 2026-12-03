@@ -161,7 +161,12 @@ public sealed class PlayScene : IScene
         var world = World;
         PlayerCommand command;
         if (_input is not null) command = _input.Next(world);
-        else if (_policy is not null) command = _policy.Next(world);
+        else if (_policy is not null)
+        {
+            command = _policy.Next(world);
+            // 콘솔 hold(2026-12-03 디버깅): 같은 자리에서 연출을 비교하게 이동·순간이동만 뺀다(주문은 그대로)
+            if (_session.CheatHold) command = command with { Move = default, Buttons = command.Buttons & ~CommandButtons.Blink };
+        }
         else
         {
             _keys!.Frame = input;

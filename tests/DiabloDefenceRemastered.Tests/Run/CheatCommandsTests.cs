@@ -95,7 +95,7 @@ public class CheatCommandsTests
         Assert.Equal("zz", CheatCommands.Complete("zz", out var c4));
         Assert.Empty(c4);
         Assert.Equal("room 3", CheatCommands.Complete("room 3", out _));        // 둘째 낱말 후보가 없는 명령은 그대로
-        Assert.Equal("kill", CheatCommands.Complete("KI", out _));              // 대소문자 무시
+        Assert.Equal("kill ", CheatCommands.Complete("KI", out _));             // 대소문자 무시(kill 은 2026-12-03 부터 원소 인자를 받아 띄어쓰기까지)
     }
 
     /// <summary>2026-11-28 weapon: 키·id·all 대상, +N·N·max·-N, 범위(1..max) 자르기, 없는 대상. Tab 은 가진 무기 id 까지.</summary>
@@ -167,6 +167,38 @@ public class CheatCommandsTests
         Assert.Equal(-1, DiabloDefenceRemastered.Core.Sim.Progression.Build.PassiveSlotOf(hero, "aura_a"));
 
         Assert.Equal("learn aura_a", CheatCommands.Complete("learn aura", out _, s));   // 가진 aura_b 는 후보에서 빠짐
+    }
+
+    /// <summary>2026-12-03 디버깅 명령: kill fire|ice|hit N 은 가까운 N 마리를 피해로 죽은 것처럼(죽을 때 몸 상태), burn·freeze 는 피해 없는 상태, spawn … at, hold.</summary>
+    [Fact]
+    public void Kill_Element_Status_SpawnAt_Hold()
+    {
+        var s = Session();
+        var w = s.World;
+        foreach (var e in w.Enemies.Items) e.Removed = true;   // 방이 처음 부른 적은 치움
+        Assert.Contains("4 마리 소환", CheatCommands.Run(s, $"spawn {TestDefs.EnemyId} 4 at 10 10").Message);
+        var at = w.Arena!.Iso.CellCenter(10, 10);
+        foreach (var e in w.Enemies.Items) if (e.IsAlive) Assert.InRange(System.Numerics.Vector2.Distance(e.Pos, at), 0f, 51f);
+        Assert.StartsWith("spawn", CheatCommands.Run(s, $"spawn {TestDefs.EnemyId} at 10").Message);   // X Y 가 모자라면 사용법
+
+        Assert.Contains("4 마리 탐", CheatCommands.Run(s, "burn 2").Message);
+        foreach (var e in w.Enemies.Items) if (e.IsAlive) Assert.Equal(2f, e.BurnTime);
+
+        w.Hero.Pos = at;
+        Assert.Equal("적 2 마리 얼어 깨짐", CheatCommands.Run(s, "kill ice 2").Message);
+        var dead = w.Enemies.Items.ToArray().Where(e => e.Dead && !e.Removed).ToArray();
+        Assert.Equal(2, dead.Length);
+        Assert.All(dead, e => Assert.Equal(DeathMark.Shatter, e.DeathMark));
+        Assert.All(dead, e => Assert.Equal(KillCause.Damage, e.KillCause));
+        Assert.Equal("적 2 마리 타 죽음", CheatCommands.Run(s, "kill fire").Message);
+        Assert.Contains(w.Enemies.Items.ToArray(), e => e.Dead && e.DeathMark == DeathMark.Burnt);
+        Assert.StartsWith("kill [fire", CheatCommands.Run(s, "kill zz").Message);
+
+        Assert.False(s.CheatHold);
+        Assert.Equal("자동 조작 제자리 켬", CheatCommands.Run(s, "hold").Message);
+        Assert.True(s.CheatHold);
+        CheatCommands.Run(s, "hold");
+        Assert.False(s.CheatHold);
     }
 
     /// <summary>2026-11-28 spawn·kill·heal·gold·lvup.</summary>

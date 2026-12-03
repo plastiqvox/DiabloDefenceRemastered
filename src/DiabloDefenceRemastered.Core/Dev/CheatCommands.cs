@@ -30,6 +30,9 @@ public readonly record struct CheatResult(string Message, int? WarpTo = null);
 /// 레벨이 없으면 1. 줄이 꽉 찼으면 버릴 칸(주문은 <c>q</c>~<c>r</c>·무기 id, 패시브는 패시브 id)을 버리고, 주지 않으면 게임 기본(그 줄에서 레벨이 가장 낮은 칸).
 /// id 는 정확히, 아니면 앞부분이 하나만 맞을 때. 이미 가진 것·진화형은 거절(주문 레벨은 <c>weapon</c>).</item>
 /// <item>2026-12-02 사용자 "콘솔에 타운 포탈 열고 닫게": <c>portal [open|close] [red]</c> — 주인공 뒤에 시험 포탈을 열고 닫는다(표시 전용 — 콘솔 창이 그림 쪽에 넘김)</item>
+/// <item>2026-12-03 사용자 "디버깅이 쉽게": <c>kill fire|ice|hit [N]</c> — 가까운 적 N 마리(없으면 모두)를 타 죽음·얼어 깨짐·보통 죽음으로(피해로 죽은 것과 같은 길 — 시체·재·조각·경험치),
+/// <c>burn [초]</c>·<c>freeze [초]</c> — 살아 있는 적 모두에 피해 없는 탐·얼음(기본 3초), <c>hold</c> — 자동 조작 주인공이 제자리에 서서 싸움(켜고 끄기, 다음 방에도 이어짐),
+/// <c>spawn … at X Y</c> — 주인공 둘레 대신 하위 칸 (X, Y) 둘레에 소환. 그림 쪽 <c>view</c>(디버그 화면)는 콘솔 창이 처리</item>
 /// <item>2026-11-29(기둥·석관 그림자 확인용): <c>tp X Y</c> — 주인공을 하위 칸(X, Y — 0 부터, 메가타일 하나 = 2칸) 바닥 가운데로 옮긴다. 걷기 막힘 칸이면 거절</item>
 /// </list>
 /// </summary>
@@ -45,7 +48,7 @@ public static class CheatCommands
         switch (parts[0])
         {
             case "help":
-                return new CheatResult("clear · next · room N · boss · rooms · god · sight [N|+N|-N|reset] · weapon [대상 N|+N|max] · learn 주문·패시브 [레벨] [버릴 칸] · spawn 적 [수] [elite|unique] · drop 획득물 [수] · tp X Y · kill · heal · gold N · lvup N · shards N · portal [open|close] [red]");
+                return new CheatResult("clear · next · room N · boss · rooms · god · sight [N|+N|-N|reset] · weapon [대상 N|+N|max] · learn 주문·패시브 [레벨] [버릴 칸] · spawn 적 [수] [elite|unique] [at X Y] · drop 획득물 [수] · tp X Y · kill [fire|ice|hit] [N] · burn [초] · freeze [초] · hold · view [ao|light|normal|ground|height|marks|off] · heal · gold N · lvup N · shards N · portal [open|close] [red]");
             case "sight":
                 return Sight(session, parts.Length > 1 ? parts[1] : null);
             case "clear":
@@ -76,11 +79,18 @@ public static class CheatCommands
                 return Teleport(world, parts[1..]);
             case "kill":
             {
+                if (parts.Length > 1) return Kill(world, parts[1..]);
                 var alive = 0;
                 foreach (var e in world.Enemies.Items) if (e.IsAlive) alive++;
                 world.CollapseEnemies();
                 return new CheatResult($"적 {alive} 마리 무너뜨림");
             }
+            case "burn":
+            case "freeze":
+                return Status(world, parts[0] == "burn", parts.Length > 1 ? parts[1] : null);
+            case "hold":
+                session.CheatHold = !session.CheatHold;
+                return new CheatResult(session.CheatHold ? "자동 조작 제자리 켬" : "자동 조작 제자리 끔");
             case "heal":
                 world.Hero.ManaReady = false;   // 다음 계산에서 마나 가득(방 시작과 같은 길)
                 HeroStats.Recompute(world);
@@ -104,6 +114,53 @@ public static class CheatCommands
         }
     }
 
+    /// <summary>
+    /// <c>kill fire|ice|hit [N]</c>: 주인공에 가까운 살아 있는 적부터 N 마리(없으면 모두)를 피해로 죽은 것처럼 — 죽을 때 몸 상태(<see cref="Contracts.DeathMark"/>)는
+    /// fire = 탐(재로 부서짐·그을린 시체), ice = 얼음(깨져 흩어짐), hit = 둘 다 지움(보통 시체). 죽음 처리(시체·경험치·보스 처치)는 다음 틱 DeathHooks 가 한다.
+    /// </summary>
+    private static CheatResult Kill(World world, string[] args)
+    {
+        const string usage = "kill [fire|ice|hit] [N] — 인자 없으면 모두 무너뜨림";
+        var how = args[0];
+        if (how is not ("fire" or "ice" or "hit")) return new CheatResult(usage);
+        var n = args.Length > 1 ? Count(args, int.MaxValue, 1, int.MaxValue) : int.MaxValue;
+        var hero = world.Hero.Pos;
+        var alive = new List<Enemy>();
+        foreach (var e in world.Enemies.Items) if (e.IsAlive) alive.Add(e);
+        var targets = alive.OrderBy(e => System.Numerics.Vector2.DistanceSquared(e.Pos, hero)).Take(n).ToList();
+        foreach (var e in targets)
+        {
+            e.BurnTime = how == "fire" ? MathF.Max(e.BurnTime, 1f) : 0f;
+            e.FrozenTime = how == "ice" ? MathF.Max(e.FrozenTime, 1f) : 0f;
+            e.ShatterKill = false;
+            e.Hp = 0f;
+            e.Dead = true;
+            e.KillCause = KillCause.Damage;
+            e.KilledBy = EntityId.None;
+        }
+        var name = how switch { "fire" => "타 죽음", "ice" => "얼어 깨짐", _ => "보통 죽음" };
+        return new CheatResult($"적 {targets.Count} 마리 {name}");
+    }
+
+    /// <summary><c>burn [초]</c>·<c>freeze [초]</c>: 살아 있는 적 모두에 피해 없는 탐(주황 일렁임·잔불)·얼음(멈춤·하늘색) — 죽기 전 모습 확인용.</summary>
+    private static CheatResult Status(World world, bool burn, string? arg)
+    {
+        var secs = arg is not null && float.TryParse(arg, NumberStyles.Float, CultureInfo.InvariantCulture, out var v) && v > 0f ? MathF.Min(v, 60f) : 3f;
+        var count = 0;
+        foreach (var e in world.Enemies.Items)
+        {
+            if (!e.IsAlive) continue;
+            if (burn)
+            {
+                e.BurnTime = secs;
+                e.BurnDps = 0f;
+            }
+            else e.FrozenTime = secs;
+            count++;
+        }
+        return new CheatResult(string.Create(CultureInfo.InvariantCulture, $"적 {count} 마리 {(burn ? "탐" : "얼음")} {secs:0.#}초"));
+    }
+
     /// <summary>주인공을 하위 칸 (X, Y) 바닥 가운데로(클래스 설명 <c>tp</c>).</summary>
     private static CheatResult Teleport(World world, string[] args)
     {
@@ -117,15 +174,17 @@ public static class CheatCommands
     }
 
     /// <summary>명령 이름(Tab 자동 완성 — 2026-11-28). <c>shards</c>·<c>portal</c> 은 콘솔 창이 직접 처리하지만 완성 목록에는 넣는다.</summary>
-    public static readonly string[] Names = ["boss", "clear", "drop", "gold", "god", "heal", "help", "kill", "learn", "lvup", "next", "portal", "room", "rooms", "shards", "sight", "spawn", "tp", "weapon"];
+    public static readonly string[] Names = ["boss", "burn", "clear", "drop", "freeze", "gold", "god", "heal", "help", "hold", "kill", "learn", "lvup", "next", "portal", "room", "rooms", "shards", "sight", "spawn", "tp", "view", "weapon"];
     /// <summary>뒤에 값을 받는 명령(완성하면 띄어쓰기까지 붙임).</summary>
-    private static readonly string[] TakesArg = ["drop", "gold", "learn", "lvup", "portal", "room", "shards", "sight", "spawn", "tp", "weapon"];
+    private static readonly string[] TakesArg = ["burn", "drop", "freeze", "gold", "kill", "learn", "lvup", "portal", "room", "shards", "sight", "spawn", "tp", "view", "weapon"];
 
     /// <summary>명령별 둘째 낱말 후보 — <c>weapon</c> 은 가진 무기 id, <c>spawn</c> 은 적 id(세션이 있을 때).</summary>
     private static string[] Args(string cmd, RunSession? session) => cmd switch
     {
         "sight" => ["reset"],
         "portal" => ["close", "open", "red"],
+        "kill" => ["fire", "hit", "ice"],
+        "view" => ["ao", "ground", "height", "light", "marks", "normal", "off"],
         "weapon" => session is null ? ["all", "max"]
             : ["all", "max", .. OwnedWeapons(session.World.Hero).Select(i => session.World.Hero.Weapons[i].Def!.Id).Order(StringComparer.Ordinal)],
         "spawn" => session is null ? [] : [.. session.World.Defs.Enemies.All.Select(e => e.Id).Order(StringComparer.Ordinal)],
@@ -338,6 +397,8 @@ public static class CheatCommands
     public const int SpawnMax = 50;
     /// <summary>주인공에서 소환 자리까지 처음 반경(px) — 못 서면 줄여 본다.</summary>
     private const float SpawnRadius = 150f;
+    /// <summary><c>spawn … at X Y</c> 로 여럿을 놓을 때 그 칸에서 고리 반경(px — 못 서면 30 까지 줄임).</summary>
+    private const float SpawnAtRing = 50f;
 
     /// <summary>spawn: 주인공 둘레 고른 간격(출처 <see cref="SpawnSource.Stress"/> — 상한 검사 없음). id 는 정확히, 아니면 앞부분이 하나만 맞을 때.</summary>
     /// <summary>
@@ -382,7 +443,7 @@ public static class CheatCommands
 
     private static CheatResult Spawn(World world, string[] args)
     {
-        const string usage = "spawn 적id [수] [elite|unique] — Tab 으로 id 완성";
+        const string usage = "spawn 적id [수] [elite|unique] [at X Y] — Tab 으로 id 완성";
         if (args.Length == 0) return new CheatResult(usage);
         var enemies = world.Defs.Enemies;
         if (!enemies.TryGet(args[0], out var def))
@@ -394,21 +455,36 @@ public static class CheatCommands
         }
         var count = 1;
         var rank = EnemyRank.Normal;
-        foreach (var a in args[1..])
+        var hero = world.Hero.Pos;
+        var ring = SpawnRadius;
+        for (var i = 1; i < args.Length; i++)
         {
-            if (int.TryParse(a, NumberStyles.None, CultureInfo.InvariantCulture, out var v)) count = Math.Clamp(v, 1, SpawnMax);
+            var a = args[i];
+            if (a == "at")
+            {
+                // at X Y(2026-12-03 디버깅): 하위 칸 (X, Y) 둘레 — 한 마리면 그 칸 가운데, 여럿이면 작은 고리
+                if (world.Arena is not { } grid || i + 2 >= args.Length
+                    || !int.TryParse(args[i + 1], NumberStyles.None, CultureInfo.InvariantCulture, out var tx)
+                    || !int.TryParse(args[i + 2], NumberStyles.None, CultureInfo.InvariantCulture, out var ty)
+                    || tx >= grid.Size || ty >= grid.Size)
+                    return new CheatResult(usage);
+                hero = grid.Iso.CellCenter(tx, ty);
+                ring = SpawnAtRing;
+                i += 2;
+            }
+            else if (int.TryParse(a, NumberStyles.None, CultureInfo.InvariantCulture, out var v)) count = Math.Clamp(v, 1, SpawnMax);
             else if (a == "elite") rank = EnemyRank.Elite;
             else if (a == "unique") rank = EnemyRank.Unique;
             else return new CheatResult(usage);
         }
-        var hero = world.Hero.Pos;
+        if (ring == SpawnAtRing && count == 1) ring = 0f;
         var r = EnemyFactory.BodyRadius(world, def, rank);
         var start = world.Rng.Spawn.Angle();
         var placed = 0;
         for (var k = 0; k < count; k++)
         {
             var dir = MathX.FromAngle(start + MathF.Tau * k / count);
-            for (var rr = SpawnRadius; rr >= 30f; rr -= 20f)
+            for (var rr = ring; rr >= MathF.Min(ring, 30f); rr -= 20f)
             {
                 var p = hero + dir * rr;
                 if (!world.Nav.IsInsideMap(p) || world.Nav.Clearance(p) < r + 4f) continue;

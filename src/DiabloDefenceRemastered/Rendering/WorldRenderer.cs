@@ -552,6 +552,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         // 계단 줄이기(FXAA, 2026-11-29 — 월드 그림 마지막, UI 앞): 3D 방 테두리·패럴랙스 틈 가장자리의 계단
         if (gfx.Fxaa) _fxaa?.Apply(batch, _worldRT!);
 
+        // ── 디버그 화면(콘솔 view — 2026-12-03): 월드 그림을 버퍼로 덮거나(ao·light·normal·ground·height) 자리 표시를 겹친다(marks) ───
+        if (_debugView != DebugViewMode.Off) DrawDebugView(batch, toTarget, prim);
+
         // ── --debug-nav 겹침(월드 px) ─────────────────────────────
         if (_app.Options.DebugNav.Count > 0)
         {
@@ -1907,6 +1910,88 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private DebugPortalState? _debugPortal;
 
     /// <summary>콘솔 <c>portal</c> 명령 — 결과 문구.</summary>
+    /// <summary>디버그 화면 종류(콘솔 <c>view</c>).</summary>
+    public enum DebugViewMode { Off, Ao, Light, Normal, Ground, Height, Marks }
+    private DebugViewMode _debugView;
+
+    /// <summary>
+    /// 콘솔 <c>view [ao|light|normal|ground|height|marks|off]</c>(2026-12-03 사용자 "디버깅이 쉽게"): 값이 없으면 지금 것과 목록.
+    /// ao = 주변광 가림만(흰 바탕 — 설정 "조명"의 AO 가 꺼져 있거나 3D 방이 아니면 흰 화면), light = 빛 지도, normal = 법선 버퍼, ground = 바닥 y 버퍼(빨강·초록에 나눠 적은 값),
+    /// height = 방 메시 높이 지도(오른쪽 위 작은 창 — 하위 칸 공간이라 마름모가 아닌 네모), marks = 화면 위에 횃불(주황)·새는 빛(하늘)·이번 프레임 빛(노랑 — 고리 = 반경) 자리.
+    /// </summary>
+    public string DebugView(string? mode)
+    {
+        if (mode is null) return $"view {_debugView.ToString().ToLowerInvariant()} — ao|light|normal|ground|height|marks|off";
+        if (!Enum.TryParse<DebugViewMode>(mode, true, out var m) || mode.Length < 2) return $"모르는 화면 '{mode}' — ao|light|normal|ground|height|marks|off";
+        _debugView = m;
+        if (_light is not null) _light.DebugAo = m == DebugViewMode.Ao;
+        var missing = m switch
+        {
+            DebugViewMode.Ao or DebugViewMode.Normal or DebugViewMode.Ground when _shaderLight is null => " (셰이더 빛이 없어 빈 화면)",
+            DebugViewMode.Height or DebugViewMode.Marks when _room is null => " (3D 방이 아니라 표시할 것이 없음)",
+            _ => "",
+        };
+        return $"view {m.ToString().ToLowerInvariant()}{missing}";
+    }
+
+    private void DrawDebugView(SpriteBatch batch, Matrix toTarget, Primitives prim)
+    {
+        var full = new Rectangle(0, 0, _worldRT!.Width, _worldRT.Height);
+        Texture2D? cover = _debugView switch
+        {
+            DebugViewMode.Ao => _light?.AoDebug,
+            DebugViewMode.Light => _light?.LightRT,
+            DebugViewMode.Normal => _shaderLight?.NormalRT,
+            DebugViewMode.Ground => _shaderLight?.GroundRT,
+            _ => null,
+        };
+        if (cover is not null || _debugView is DebugViewMode.Ao or DebugViewMode.Normal or DebugViewMode.Ground)
+        {
+            batch.Begin(SpriteSortMode.Deferred, BlendState.Opaque, SamplerState.PointClamp);
+            if (cover is not null) batch.Draw(cover, full, Color.White);
+            else batch.Draw(prim.Pixel, full, Color.Black);
+            batch.End();
+            return;
+        }
+        if (_debugView == DebugViewMode.Height)
+        {
+            if (_room?.Heights is not { } heights) return;
+            var side = Math.Min(full.Width, full.Height) / 2;
+            batch.Begin(SpriteSortMode.Deferred, BlendState.Opaque, SamplerState.PointClamp);
+            batch.Draw(prim.Pixel, new Rectangle(full.Width - side - 12, 8, side + 8, side + 8), Color.Black);
+            batch.Draw(heights, new Rectangle(full.Width - side - 8, 12, side, side), Color.White);
+            batch.End();
+            return;
+        }
+        // marks: 월드 px 에 표시(카메라·배율은 toTarget)
+        if (_arena is null) return;
+        var iso = _arena.Iso;
+        var h16 = iso.H + 16f;
+        Vector2 Screen(float x, float y, float z) => new(32f * iso.N + 32f * (x - y), h16 + 16f * (x + y) - 39.1918f * z);
+        batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.LinearClamp, null, null, null, toTarget);
+        void Ring(Vector2 p, float rx, float ry, Color c) => BatchX.Centered(batch, prim.Ring, p, new Vector2(rx * 2f, ry * 2f), c);
+        foreach (var l in _light is not null ? _light.PickedLights : [])
+        {
+            Ring(l.Pos, l.Radius, l.Radius * 0.5f, new Color(255, 230, 80) * 0.5f);
+            BatchX.Centered(batch, prim.Pixel, l.Pos - new Vector2(0f, l.Height), new Vector2(5f), new Color(255, 230, 80));
+        }
+        if (_room is { } room)
+        {
+            foreach (var t in room.Torches)
+            {
+                var p = Screen(t.X, t.Y, t.Z);
+                Ring(p, 9f, 9f, new Color(255, 120, 30));
+                BatchX.Centered(batch, prim.Pixel, p, new Vector2(4f), new Color(255, 120, 30));
+            }
+            foreach (var l in room.Leaks)
+            {
+                var p = Screen(l.At.X, l.At.Y, l.At.Z);
+                BatchX.Centered(batch, prim.Pixel, p, new Vector2(l.Width * 32f, l.Height * 39.1918f), new Color(80, 220, 255) * 0.8f);
+            }
+        }
+        batch.End();
+    }
+
     public string DebugPortal(string action, bool red)
     {
         if (_world is not { } w) return "판이 없다";
