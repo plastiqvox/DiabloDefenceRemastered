@@ -251,14 +251,33 @@ public static class RoomFlow
             }
             var floor = NextFloor(plan.Def, next.Def);
             // 2026-11-18 문 위 카드 1장 미리 보기: 마법서 문마다 그 마법서가 낼 카드 하나(카드 난수 — 문 순서대로)
+            var risk = RiskDoor(world, rules, plan, next, picks);
             for (var i = 0; i < gates.Count; i++)
-                exits[i] = new RoomExit(gates[i], picks[i], next.Kind, boss, false, null, floor, progression?.PreviewCard(picks[i], next));
+                exits[i] = new RoomExit(gates[i], picks[i], next.Kind, boss, false, null, floor, progression?.PreviewCard(picks[i], next), i == risk);
         }
 
         room.Exits = exits;
         room.EnterPhase(RoomPhase.Doors, world.Tick);
         room.ExitArmed = HeroExitGate(world, room) is null;
         world.Presentation.Cue(new CueEvent(world.Tick, CueKind.DoorsOpened, room.RewardSpot, null));
+    }
+
+    /// <summary>
+    /// 위험 문 자리(2026-12-03 — <c>rules.rooms.rewards.risk</c>, 없으면 −1): 다음 방이 일반 방·번호 ≥ <c>first_room</c>·출구 둘 이상이고, <c>RunSeeds.Risk</c> 의 첫 값 &lt; <c>chance</c> 면
+    /// 보상 종류가 <c>kinds</c> 에 든 문 중 둘째 값으로 하나(위험 문은 하나뿐이라 출구가 둘 이상이면 안전한 문이 늘 남는다).
+    /// </summary>
+    private static int RiskDoor(World world, RoomRulesDef rules, RoomPlan plan, RoomPlan next, IReadOnlyList<RewardDef> picks)
+    {
+        if (rules.Rewards?.Risk is not { Chance: > 0f } risk || world.Run is not { } run) return -1;
+        if (next.Kind != RoomKind.Normal || picks.Count < 2 || next.Number < risk.FirstRoom) return -1;
+        var (roll, pick) = RunSeeds.Risk(run.Seed, plan.Act, plan.Number);
+        if (roll >= risk.Chance) return -1;
+        Span<int> eligible = stackalloc int[picks.Count];
+        var n = 0;
+        for (var i = 0; i < picks.Count; i++)
+            if (risk.Kinds.Contains(picks[i].Kind)) eligible[n++] = i;
+        if (n == 0) return -1;
+        return eligible[Math.Min(n - 1, (int)(pick * n))];
     }
 
     /// <summary>다음 방 층이 이 방과 다르면 그 층, 같거나 다음 방이 층을 안 적었으면(0) 0.</summary>

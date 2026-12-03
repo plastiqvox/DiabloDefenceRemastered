@@ -28,6 +28,21 @@ public static class RunSeeds
         return SplitMix64(x ^ ((ulong)(uint)card << 32));
     }
 
+    private const ulong RiskSalt = 0x5249534B5F444F52ul;   // "RISK_DOR"
+
+    /// <summary>
+    /// 위험 문 흐름(2026-12-03 — <c>rules.rooms.rewards.risk</c>): 방 <c>(act, number)</c>(문이 열리는 방)의 [0, 1) 두 개 — 위험 문이 생기나·어느 문인가.
+    /// 다른 흐름을 하나도 쓰지 않아 위험 문 규칙을 켜고 꺼도 방 맵·보상 후보·적·드롭이 그대로다.
+    /// </summary>
+    public static (float Roll, float Pick) Risk(ulong runSeed, int act, int number)
+    {
+        var x = Mix(runSeed, RiskSalt, act, number);
+        var y = SplitMix64(x);
+        return (Unit(x), Unit(y));
+    }
+
+    private static float Unit(ulong x) => (x >> 40) * (1f / (1 << 24));
+
     private static ulong Mix(ulong seed, ulong salt, int act, int number)
     {
         var x = SplitMix64(seed ^ salt);

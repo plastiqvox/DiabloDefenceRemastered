@@ -132,6 +132,24 @@ public sealed record RewardRulesDef
     public int ShrineFirstRoom { get; init; }
     /// <summary>첫 판(<c>RunOptions.FirstRun</c>)이면 액트 1 상인 문이 처음 나오는 다음 방 번호(2026-11-22 — 개념 순서, 상인은 4번 방부터). 0 이면 <see cref="MerchantFirstRoom"/> 그대로.</summary>
     public int FirstRunMerchantFirstRoom { get; init; }
+    /// <summary>위험 문(2026-12-03 사용자 "로그라이크 특유의 쫄깃한 느낌" → "위험 문 추가"). 없으면 위험 문 없음.</summary>
+    public RiskDoorDef? Risk { get; init; }
+}
+
+/// <summary>
+/// 위험 문(2026-12-03, gdd 74.4): 문 단계마다 <see cref="Chance"/> 확률로 출구 하나가 위험 문(붉은 포탈)이 된다 — 그 문으로 들어간 방은 적 체력 × <see cref="HpMul"/>·피해 × <see cref="DamageMul"/>,
+/// 그 방 보상은 <see cref="Times"/> 번 받는다. 다음 방이 일반 방이고 출구가 둘 이상일 때만(늘 안전한 문이 하나 남음), 다음 방 번호 ≥ <see cref="FirstRoom"/>.
+/// 보상 종류가 <see cref="Kinds"/> 에 든 문만 위험 문이 될 수 있다(회복·상인·성소는 두 번 받는 뜻이 없어 뺌).
+/// 난수는 <c>RunSeeds.Risk</c>(판 흐름·방 난수와 따로 — 위험 문이 있어도 다른 뽑기가 밀리지 않음).
+/// </summary>
+public sealed record RiskDoorDef
+{
+    public float Chance { get; init; }
+    public int FirstRoom { get; init; }
+    public float HpMul { get; init; } = 1f;
+    public float DamageMul { get; init; } = 1f;
+    public int Times { get; init; } = 2;
+    public IReadOnlyList<RewardKind> Kinds { get; init; } = [];
 }
 
 /// <summary>

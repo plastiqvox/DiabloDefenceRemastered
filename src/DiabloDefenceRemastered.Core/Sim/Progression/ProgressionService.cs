@@ -410,12 +410,27 @@ public sealed class ProgressionService(World world) : IProgression
     /// </summary>
     public void CollectReward(RewardDef reward, Pickup? source = null)
     {
+        // 위험 문으로 들어온 방(2026-12-03 — rules.rooms.rewards.risk)의 보상은 times 번 받는다(마법서 = 창 둘, 상자 = 강화·물약·금화 둘, 파편 = 두 배). 문 위 카드 미리 보기는 첫 창에만
+        var times = RiskTimes(reward);
+        for (var k = 0; k < times; k++) CollectOnce(reward, source, k == 0);
+        S.StatsDirty = true;
+        HeroStats.Recompute(world);
+        UpdateAwaiting();
+    }
+
+    /// <summary>이 보상을 받는 횟수: 위험 문 방의 그 방 보상이고 종류가 <c>risk.kinds</c> 에 들면 <c>risk.times</c>, 아니면 1.</summary>
+    private int RiskTimes(RewardDef reward) =>
+        world.Room is { Risk: true } room && ReferenceEquals(reward, room.Reward) && world.Defs.Rules.Rooms?.Rewards?.Risk is { } risk && risk.Kinds.Contains(reward.Kind)
+            ? Math.Max(1, risk.Times) : 1;
+
+    private void CollectOnce(RewardDef reward, Pickup? source, bool first)
+    {
         switch (reward.Kind)
         {
             case RewardKind.WeaponCards:
-                // 문 위에 보인 카드(2026-11-18)는 이 방 보상(그 문의 마법서)에만 붙는다
+                // 문 위에 보인 카드(2026-11-18)는 이 방 보상(그 문의 마법서)의 첫 창에만 붙는다
                 if (RewardPool(reward).Count > 0)
-                    S.Rewards.Add(new PendingReward(reward, OfferSource.Tome, ReferenceEquals(reward, world.Room?.Reward) ? world.Room?.Preview : null));
+                    S.Rewards.Add(new PendingReward(reward, OfferSource.Tome, first && ReferenceEquals(reward, world.Room?.Reward) ? world.Room?.Preview : null));
                 else Build.Temper(world);
                 break;
             case RewardKind.WeaponBundle:
@@ -441,9 +456,6 @@ public sealed class ProgressionService(World world) : IProgression
                     world.RunStats.Shards += shards.Amount(room.Plan.Index, room.Plan.Kind);
                 break;
         }
-        S.StatsDirty = true;
-        HeroStats.Recompute(world);
-        UpdateAwaiting();
     }
 
     /// <summary>강화 창을 쓰는가(2026-11-18 — <c>rules.rooms.upgrade_reward</c> 가 있음). 아니면 보물 상자·정예 상자는 예전 무작위 +1(강화 창 규칙이 없는 시험 정의).</summary>

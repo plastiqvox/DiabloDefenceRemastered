@@ -2083,7 +2083,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         foreach (var exit in room.Exits)
         {
             if (!w.Gates.TryGetValue(exit.GateId, out var gate) || !IsPortalGate(w, gate) || !r.TryGetEntry(exit.GateId, out var entry)) continue;
-            yield return (portals.Exit, entry.Inside, age);
+            yield return (exit.Risk ? portals.Enemy : portals.Exit, entry.Inside, age);   // 위험 문(2026-12-03)은 붉은 포탈
         }
     }
 
@@ -3542,6 +3542,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var a = near ? 1f : 0.6f;
             _gateLines.Clear();
             if (GateSeals.Label(exit) is { Length: > 0 } label) _gateLines.Add((label, 13f, 16f, new Rgb(235, 215, 160)));
+            // 위험 문(2026-12-03 — rules.rooms.rewards.risk): 이름 아래 붉은 한 줄
+            if (exit.Risk && w.Defs.Rules.Rooms?.Rewards?.Risk is { } risk) _gateLines.Add((RiskLine(risk), 12f, 15f, new Rgb(255, 90, 70)));
             if (GateSeals.Desc(exit) is { } desc) _gateLines.Add((desc, 11f, 14f, new Rgb(210, 210, 210)));
             if (near && GateSeals.FloorLabel(exit) is { } floor) _gateLines.Add((floor, 12f, 15f, new Rgb(200, 200, 200)));
             var textH = 0f;
@@ -3557,7 +3559,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             if (exit.Reward is { } reward)
             {
                 // 32px 칸에 비율대로 맞춤(2026-11-15 "아이콘은 좀 더 작게" — 48 → 32. 상인 문은 상인 그림 첫 프레임, 회복 문은 붉은 물약). 테 = 정예 방 붉게
-                var frame = exit.NextKind == RoomKind.Elite ? new Rgb(220, 40, 40) : new Rgb(200, 170, 90);
+                var frame = exit.NextKind == RoomKind.Elite || exit.Risk ? new Rgb(220, 40, 40) : new Rgb(200, 170, 90);   // 위험 문도 붉은 테
                 _ui.Fill(new RectF(top.X - 18, top.Y - 18, top.X + 18, top.Y + 18), frame, 0.9f);
                 _ui.Fill(new RectF(top.X - 16, top.Y - 16, top.X + 16, top.Y + 16), new Rgb(24, 20, 18), 0.85f);
                 RewardIcons.Door(_ui, art, w.Defs, reward, new RectF(top.X - 15, top.Y - 15, top.X + 15, top.Y + 15));
@@ -3583,6 +3585,10 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             }
         }
     }
+
+    /// <summary>위험 문 한 줄: <c>위험 — 적 체력 +40%·피해 +30% · 보상 ×2</c>.</summary>
+    private static string RiskLine(Core.Defs.RiskDoorDef risk) =>
+        string.Create(System.Globalization.CultureInfo.InvariantCulture, $"위험 — 적 체력 +{(risk.HpMul - 1f) * 100f:0}%·피해 +{(risk.DamageMul - 1f) * 100f:0}% · 보상 ×{risk.Times}");
 
     /// <summary>포탈 아이콘 가운데에서 글자 상자까지(아이콘 반폭 18 + 여유 4).</summary>
     private const float GateTextGap = 22f;

@@ -40,9 +40,9 @@ public sealed class TestWorldBuilder
     /// </summary>
     public TestWorldBuilder WithRoom(RoomPhase phase = RoomPhase.Enter, int clockTicks = 0, RoomDef? room = null, RoomDef? next = null,
                                      string gateIn = "gate_se", IReadOnlyList<string>? exits = null, RewardDef? reward = null,
-                                     bool isLastInRun = false, bool fakeSpawner = true)
+                                     bool isLastInRun = false, bool fakeSpawner = true, bool risk = false)
     {
-        _room = new RoomSpec(phase, clockTicks, room, next, gateIn, exits, reward, isLastInRun, fakeSpawner);
+        _room = new RoomSpec(phase, clockTicks, room, next, gateIn, exits, reward, isLastInRun, fakeSpawner, risk);
         return this;
     }
 
@@ -109,7 +109,7 @@ public sealed class TestWorldBuilder
     }
 
     private sealed record RoomSpec(RoomPhase Phase, int ClockTicks, RoomDef? Room, RoomDef? Next, string GateIn, IReadOnlyList<string>? Exits,
-                                   RewardDef? Reward, bool IsLastInRun, bool FakeSpawner);
+                                   RewardDef? Reward, bool IsLastInRun, bool FakeSpawner, bool Risk = false);
 
     private World BuildRoomWorld(GameDefs defs, StageDef stage, RoomSpec spec)
     {
@@ -122,7 +122,7 @@ public sealed class TestWorldBuilder
         var plans = new List<RoomPlan> { new(1, 0, def, map, spec.GateIn, exits, order, _seed) };
         if (spec.Next is { } next) plans.Add(new RoomPlan(1, 1, next, map, rules.Gates.Entry[0], [], order, _seed + 1));
         var run = new RunState(_seed, stage, _heroClass ?? defs.Rules.Hero?.Class.Def, new ActPlan(stage, 1, plans));
-        var world = new World(defs, new RoomStart(run, plans[0], spec.Reward, 1f, spec.IsLastInRun, spec.ClockTicks));
+        var world = new World(defs, new RoomStart(run, plans[0], spec.Reward, 1f, spec.IsLastInRun, spec.ClockTicks, spec.Risk));
         world.Room!.EnterPhase(spec.Phase, 0);
         return world;
     }

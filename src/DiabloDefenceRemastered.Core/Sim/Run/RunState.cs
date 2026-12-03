@@ -159,6 +159,8 @@ public sealed class RunState
     public RewardDef? NextReward { get; internal set; }
     /// <summary>앞 방에서 고른 문 위의 카드 미리 보기(2026-11-18 — 다음 방의 <c>RoomState.Preview</c>). 계단 저장에는 넣지 않는다(계단 문은 보상이 없음).</summary>
     public CardPreview? NextPreview { get; internal set; }
+    /// <summary>앞 방에서 고른 문이 위험 문이었다(2026-12-03 — 다음 방 <c>RoomState.Risk</c>). 계단 문은 위험 문이 아니라 계단 저장에는 넣지 않는다.</summary>
+    public bool NextRisk { get; internal set; }
 
     // ── v0.9 문 보상 뽑기·상인(6.19 — 쓰기 RunSession, 읽기 RoomFlow 문 열기 RewardDraw) ──
 
