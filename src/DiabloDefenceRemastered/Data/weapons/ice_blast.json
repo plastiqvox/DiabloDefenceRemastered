@@ -1,0 +1,24 @@
+// 아이스 블라스트 — 키 주문, 서클 2, 냉기(2026-12-03 사용자 "아이스볼트와 글레이셜 스파이크 사이 마법도" — 디아2 소서리스 냉기 길 아이스 볼트 → 아이스 블라스트 → 글레이셜 스파이크).
+// 잡은 대상 쪽으로 큰 얼음 덩어리 한 발(패턴 fan 1발), 맞은 적 하나를 바로 얼림(base.freeze — Elements.Freeze: 보스·중간 보스는 얼지 않고 둔화, 정예는 절반, 풀린 뒤 2초 면역).
+// 글레이셜 스파이크는 터지며 둘레를 모두 얼리고, 이건 한 마리만 확실히. 수치는 아이스 볼트(10~25)와 글레이셜 스파이크(35~84) 사이, 얼음 1.2초.
+// 그림은 3D 방이면 3D 결정(IceCrystalArt — 굵은 결정 + 뒤쪽 작은 결정 셋), 아니면 디아2 Icebolt 를 크게. 소리 icebolt(전용 소리 없음), 아이콘 디아2 SoSkillicon 18.
+{
+  "weapons": [
+    { "id": "ice_blast", "circle": 2, "element": "cold", "name": "아이스 블라스트", "icon": { "sprite": "d2icon_ice_blast" }, "cast_clip": "cast_lightning", "mana_cost": 12, "cast_time": 0.3,
+      "pattern": "fan", "targeting": { "type": "locked", "radius": 480 }, "projectile": "pj_ice_blast",
+      "max_level": 8,
+      "base": { "speed": 460, "range": 480, "knockback": 14, "freeze": 1.2 },
+      "levels": {
+        "damage":   [20, 23, 26, 29, 33, 37, 42, 48],
+        "cooldown": [1.4, 1.4, 1.3, 1.3, 1.2, 1.2, 1.1, 1.0],
+        "count":    [1, 1, 1, 1, 1, 1, 1, 1],
+        "pierce":   [1, 1, 1, 1, 1, 1, 1, 1],
+        "spread":   [0, 0, 0, 0, 0, 0, 0, 0] } }
+  ],
+  "projectiles": [
+    { "id": "pj_ice_blast", "sprite": "d2_icebolt", "scale": 1.05, "tint": [90, 150, 255], "blend": "additive",
+      "radius": 10, "turn_rate": 0, "range": 480, "blocked_by_obstacles": true, "pierce": 1,
+      "hit_effect": "fx_ice_hit",
+      "light": { "fx": "frost", "color": [120, 175, 255], "radius": 85, "intensity": 0.6, "height": 30 } }
+  ]
+}

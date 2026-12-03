@@ -61,6 +61,8 @@
     { "out": "d2/icons/meteor",           "dc6": "data\\global\\ui\\SPELLS\\SoSkillicon.DC6", "frame": 40 },
     { "out": "d2/icons/ice_bolt",         "dc6": "data\\global\\ui\\SPELLS\\SoSkillicon.DC6", "frame": 6 },
     { "out": "d2/icons/frost_nova",       "dc6": "data\\global\\ui\\SPELLS\\SoSkillicon.DC6", "frame": 16 },
+    // 아이스 블라스트(2026-12-03 사용자 "아이스볼트와 글레이셜 스파이크 사이 마법도") — 스킬 아이콘은 소서리스 스킬 순서로 두 칸씩(프로스트 노바 16 다음)
+    { "out": "d2/icons/ice_blast",        "dc6": "data\\global\\ui\\SPELLS\\SoSkillicon.DC6", "frame": 18 },
     { "out": "d2/icons/glacial_spike",    "dc6": "data\\global\\ui\\SPELLS\\SoSkillicon.DC6", "frame": 38 },
     { "out": "d2/icons/blizzard",         "dc6": "data\\global\\ui\\SPELLS\\SoSkillicon.DC6", "frame": 46 },
     { "out": "d2/icons/hydra",            "dc6": "data\\global\\ui\\SPELLS\\SoSkillicon.DC6", "frame": 52 },

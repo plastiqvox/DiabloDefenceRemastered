@@ -78,6 +78,7 @@
     { "id": "d2icon_frozen_orb",       "source": "grid", "file": "d2/icons/frozen_orb.png",       "sheet": [48, 48], "frame": [48, 48], "color_key": null, "origin": [24, 24] },
     { "id": "d2icon_meteor",           "source": "grid", "file": "d2/icons/meteor.png",           "sheet": [48, 48], "frame": [48, 48], "color_key": null, "origin": [24, 24] },
     { "id": "d2icon_ice_bolt",         "source": "grid", "file": "d2/icons/ice_bolt.png",         "sheet": [48, 48], "frame": [48, 48], "color_key": null, "origin": [24, 24] },
+    { "id": "d2icon_ice_blast",        "source": "grid", "file": "d2/icons/ice_blast.png",        "sheet": [48, 48], "frame": [48, 48], "color_key": null, "origin": [24, 24] },
     { "id": "d2icon_frost_nova",       "source": "grid", "file": "d2/icons/frost_nova.png",       "sheet": [48, 48], "frame": [48, 48], "color_key": null, "origin": [24, 24] },
     { "id": "d2icon_glacial_spike",    "source": "grid", "file": "d2/icons/glacial_spike.png",    "sheet": [48, 48], "frame": [48, 48], "color_key": null, "origin": [24, 24] },
     { "id": "d2icon_blizzard",         "source": "grid", "file": "d2/icons/blizzard.png",         "sheet": [48, 48], "frame": [48, 48], "color_key": null, "origin": [24, 24] },
