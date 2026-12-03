@@ -13,6 +13,8 @@ namespace DiabloDefenceRemastered.Rendering;
 /// <item>글레이셜 스파이크: 길고 날카로운 5면 창 + 뒤쪽 둘레 들쭉날쭉한 결정 넷.</item>
 /// <item>프로즌 오브: 가운데에서 사방으로 뻗은 양끝 뾰족 결정 열 개가 함께 돈다(성게 모양). 튀는 얼음 탄은 작은 양끝 뾰족 파편.</item>
 /// </list>
+/// 맞음 파편(같은 날 사용자 "얼음 맞음 효과"): 얼음 탄 맞음(<c>fx_ice_hit</c>)·글레이셜 스파이크 터짐(<c>fx_glacial_explode</c>) 자리에서 작은 결정 파편이 튀어 올라
+/// 떨어지고 바닥에서 미끄러지며 사라진다(<see cref="AddBurst"/> — 2D 빛 터짐 그림은 그대로 두고 그 위에).
 /// 높이는 주인공이 쏜 탄이면 손 높이(<see cref="StaffLaunch.HandHeight"/>), 아니면 <see cref="DefaultHeight"/>. 자리·모양은 탄 id·나이만의 함수(상태 없음).
 /// 색(같은 날 사용자 "기존의 푸른빛이 도는 얼음이면" — 아이스볼트·아이스 블라스트·프로즌 오브, 이어서 "글레이셜 스파이크도"): 블리자드처럼 화면을 굴절하면 몸이 투명한 청백이라
 /// 원화의 푸른 얼음과 달라, 굴절 없이 짙은 냉기색 몸·속 푸른 빛(<see cref="BlueBody"/>)으로 그리고 둘레에 푸른 빛 번짐(<see cref="Halos"/> — 그리기가 가산 층에 더함)을 둔다.
@@ -117,6 +119,66 @@ public sealed class IceCrystalArt : IDisposable
         }
         var halo = p.Def.Id switch { "pj_ice_blast" => 24f, "pj_frozen_orb" => 30f, "pj_glacial_spike" => 22f, "pj_frozen_bolt" => 10f, _ => 15f } * scale;
         Halos.Add((StaffLaunch.Pos(p, interpolation) - new Vector2(0f, height), halo * fade));
+        _any = true;
+        return true;
+    }
+
+    /// <summary>맞음 파편: 수·크기 배율·떠 있는 시간(초), 맞은 높이(월드 px), 중력(하위 칸/초² — 블리자드 파편과 같음).</summary>
+    private const int HitPieces = 7, BurstPieces = 16;
+    private const float HitLife = 0.6f, BurstLife = 0.9f, HitHeight = 24f, Gravity = 28f;
+
+    /// <summary>
+    /// 얼음 맞음·글레이셜 터짐 효과면 그 나이(<paramref name="age"/> 초)의 파편을 모으고 참. 파편마다 방향·빠르기·크기는 효과 틱·자리 해시라 프레임마다 같다.
+    /// 처음에 맞은 높이에서 사방(날아온 쪽 <see cref="FxEvent.Dir"/> 으로 조금 더)으로 튀어 올라 떨어지고, 바닥에 닿으면 그 자리에서 미끄러지며 줄어든다.
+    /// </summary>
+    public bool AddBurst(in FxEvent fx, float age)
+    {
+        if (_iso is not { } iso) return false;
+        var burst = fx.Def.Id == "fx_glacial_explode";
+        if (!burst && fx.Def.Id != "fx_ice_hit") return false;
+        var life = burst ? BurstLife : HitLife;
+        if (age < 0f || age >= life) return false;
+        var pieces = burst ? BurstPieces : HitPieces;
+        var size = burst ? 1.6f : 1f;
+        var key = StableHash.Of((uint)fx.Tick, (uint)(int)fx.Pos.X, (uint)(int)fx.Pos.Y);
+        var ground = IceShardMesh.ToIso(iso, fx.Pos, 0f);
+        var z0 = (burst ? HitHeight * 0.5f : HitHeight) / IceShardMesh.PxPerZ;
+        var push = fx.Dir.LengthSquared() > 1e-6f
+            ? Vector3.Normalize(new Vector3((fx.Dir.X / 32f + fx.Dir.Y / 16f) * 0.5f, (fx.Dir.Y / 16f - fx.Dir.X / 32f) * 0.5f, 0f))
+            : Vector3.Zero;
+        var fade = 1f - MathF.Pow(Math.Clamp((age / life - 0.5f) / 0.5f, 0f, 1f), 2f);
+        for (var i = 0; i < pieces; i++)
+        {
+            var pk = StableHash.Of(key, (uint)i, 17u);
+            float P(uint salt) => StableHash.ToUnit(StableHash.Of(pk, salt));
+            var ang = (i + 0.6f * P(1)) / pieces * MathF.Tau;
+            var flat = new Vector3(MathF.Cos(ang), MathF.Sin(ang), 0f) + push * 0.6f;
+            var hs = (1.4f + 1.8f * P(2)) * size;                  // 가로 빠르기(하위 칸/초)
+            var vz = (1.2f + 2.2f * P(3)) * MathF.Sqrt(size);       // 위로 튀는 빠르기
+            // 떨어져 닿는 시각(z0 에서 위로 vz) — 그 뒤로는 바닥에서 미끄러지며 느려짐
+            var land = (vz + MathF.Sqrt(vz * vz + 2f * Gravity * z0)) / Gravity;
+            float z, travel;
+            if (age < land)
+            {
+                z = z0 + vz * age - 0.5f * Gravity * age * age;
+                travel = hs * age;
+            }
+            else
+            {
+                var slide = age - land;
+                z = 0.02f;
+                travel = hs * land + hs * 0.35f * (1f - MathF.Exp(-slide * 6f)) / 6f;
+            }
+            var center = ground + Vector3.Normalize(flat) * travel + new Vector3(0f, 0f, MathF.Max(0.02f, z));
+            // 구르며 도는 축(면 번쩍임)
+            var spinA = Vector3.Normalize(new Vector3(P(4) - 0.5f, P(5) - 0.5f, P(6) - 0.5f) + new Vector3(0.01f, 0f, 0f));
+            var spinB = Vector3.Normalize(Vector3.Cross(spinA, MathF.Abs(spinA.Z) < 0.9f ? Vector3.UnitZ : Vector3.UnitX));
+            var theta = P(7) * MathF.Tau + (10f + 14f * P(8)) * MathF.Min(age, land);
+            var axis = spinA * MathF.Cos(theta) + spinB * MathF.Sin(theta);
+            var len = (0.12f + 0.1f * P(9)) * size;
+            var shrink = age < land ? 1f : MathF.Max(0.3f, 1f - (age - land) / life);
+            _mesh.AddCrystal(center + axis * (len * 0.5f), axis, len * shrink, (0.035f + 0.02f * P(10)) * size, 5, pk, 0f, fade, prism: false);
+        }
         _any = true;
         return true;
     }

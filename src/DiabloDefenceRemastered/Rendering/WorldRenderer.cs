@@ -2990,6 +2990,12 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             }
             else _additive.Add(draw with { Alpha = 0.5f });
         }
+        // 얼음 맞음 파편(2026-12-03 사용자 "얼음 맞음 효과") — 효과 나이는 보간된 스테이지 시간 기준
+        if (_iceCrystals is not null)
+        {
+            var fxNow = (f.StageTick + _alphaInterp) * World.Dt;
+            foreach (var fx in Fx.Effects) _iceCrystals.AddBurst(fx.Event, fxNow - fx.Event.Tick * World.Dt);
+        }
         // 얼음 탄 둘레 푸른 빛 번짐(2026-12-03 — 예전 원화의 가산 푸른 빛)
         if (_iceCrystals is not null)
             foreach (var (c, r) in _iceCrystals.Halos)
