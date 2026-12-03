@@ -173,6 +173,8 @@ public sealed class PlayScene : IScene
             command = _keys.Next(world);
         }
 
+        // 콘솔 mana(2026-12-03): 판 틱 앞에 마나를 가득 — 시전·채널이 마나로 막히지 않는다
+        if (_session.CheatMana) world.Hero.Mana = MathF.Max(world.Hero.Mana, world.Hero.Stats[Core.Defs.StatKey.MaxMana]);
         var step = StageStepper.AppTick(world, command);
         if (step == StageStep.Stepped) Consume(world);
         LogPolicy();

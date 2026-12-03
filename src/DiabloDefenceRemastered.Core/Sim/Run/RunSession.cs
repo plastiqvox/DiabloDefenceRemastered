@@ -150,6 +150,9 @@ public sealed class RunSession
     /// <summary>치트 제자리(2026-12-03 콘솔 <c>hold</c> — 디버깅): 켜 두면 자동 조작 주인공이 걷지 않고 그 자리에서 싸운다(순간이동도 안 함). 게임 화면(PlayScene)이 명령에서 이동을 뺀다.</summary>
     public bool CheatHold { get; set; }
 
+    /// <summary>치트 마나 무한(2026-12-03 콘솔 <c>mana</c>): 켜 두면 게임 화면(PlayScene)이 판 틱마다 마나를 가득 채운다(다음 방에도 이어짐).</summary>
+    public bool CheatMana { get; set; }
+
     /// <summary>
     /// 치트 방 이동(2026-11-15 임시 콘솔 <c>next</c>·<c>room</c>·<c>boss</c> — 패턴 보기용): 지금 방을 문 없이 닫고(기록 한 줄, 다음 보상 없음) 같은 액트의
     /// <paramref name="index"/>(0 부터) 방으로 들어간다. 짐(레벨·무기·체력)은 그대로 가져간다. 판이 진행 중일 때만.

@@ -32,7 +32,7 @@ public readonly record struct CheatResult(string Message, int? WarpTo = null);
 /// <item>2026-12-02 사용자 "콘솔에 타운 포탈 열고 닫게": <c>portal [open|close] [red]</c> — 주인공 뒤에 시험 포탈을 열고 닫는다(표시 전용 — 콘솔 창이 그림 쪽에 넘김)</item>
 /// <item>2026-12-03 사용자 "디버깅이 쉽게": <c>kill fire|ice|hit [N]</c> — 가까운 적 N 마리(없으면 모두)를 타 죽음·얼어 깨짐·보통 죽음으로(피해로 죽은 것과 같은 길 — 시체·재·조각·경험치),
 /// <c>burn [초]</c>·<c>freeze [초]</c> — 살아 있는 적 모두에 피해 없는 탐·얼음(기본 3초), <c>hold</c> — 자동 조작 주인공이 제자리에 서서 싸움(켜고 끄기, 다음 방에도 이어짐),
-/// <c>spawn … at X Y</c> — 주인공 둘레 대신 하위 칸 (X, Y) 둘레에 소환. 그림 쪽 <c>view</c>(디버그 화면)는 콘솔 창이 처리</item>
+/// <c>spawn … at X Y</c> — 주인공 둘레 대신 하위 칸 (X, Y) 둘레에 소환. <c>mana</c> — 마나 무한(켜고 끄기, 다음 방에도 이어짐). 그림 쪽 <c>view</c>(디버그 화면)는 콘솔 창이 처리</item>
 /// <item>2026-11-29(기둥·석관 그림자 확인용): <c>tp X Y</c> — 주인공을 하위 칸(X, Y — 0 부터, 메가타일 하나 = 2칸) 바닥 가운데로 옮긴다. 걷기 막힘 칸이면 거절</item>
 /// </list>
 /// </summary>
@@ -48,7 +48,7 @@ public static class CheatCommands
         switch (parts[0])
         {
             case "help":
-                return new CheatResult("clear · next · room N · boss · rooms · god · sight [N|+N|-N|reset] · weapon [대상 N|+N|max] · learn 주문·패시브 [레벨] [버릴 칸] · spawn 적 [수] [elite|unique] [at X Y] · drop 획득물 [수] · tp X Y · kill [fire|ice|hit] [N] · burn [초] · freeze [초] · hold · view [ao|light|normal|ground|height|marks|off] · heal · gold N · lvup N · shards N · portal [open|close] [red]");
+                return new CheatResult("clear · next · room N · boss · rooms · god · sight [N|+N|-N|reset] · weapon [대상 N|+N|max] · learn 주문·패시브 [레벨] [버릴 칸] · spawn 적 [수] [elite|unique] [at X Y] · drop 획득물 [수] · tp X Y · kill [fire|ice|hit] [N] · burn [초] · freeze [초] · hold · mana · view [ao|light|normal|ground|height|marks|off] · heal · gold N · lvup N · shards N · portal [open|close] [red]");
             case "sight":
                 return Sight(session, parts.Length > 1 ? parts[1] : null);
             case "clear":
@@ -88,6 +88,9 @@ public static class CheatCommands
             case "burn":
             case "freeze":
                 return Status(world, parts[0] == "burn", parts.Length > 1 ? parts[1] : null);
+            case "mana":
+                session.CheatMana = !session.CheatMana;
+                return new CheatResult(session.CheatMana ? "마나 무한 켬" : "마나 무한 끔");
             case "hold":
                 session.CheatHold = !session.CheatHold;
                 return new CheatResult(session.CheatHold ? "자동 조작 제자리 켬" : "자동 조작 제자리 끔");
@@ -174,7 +177,7 @@ public static class CheatCommands
     }
 
     /// <summary>명령 이름(Tab 자동 완성 — 2026-11-28). <c>shards</c>·<c>portal</c> 은 콘솔 창이 직접 처리하지만 완성 목록에는 넣는다.</summary>
-    public static readonly string[] Names = ["boss", "burn", "clear", "drop", "freeze", "gold", "god", "heal", "help", "hold", "kill", "learn", "lvup", "next", "portal", "room", "rooms", "shards", "sight", "spawn", "tp", "view", "weapon"];
+    public static readonly string[] Names = ["boss", "burn", "clear", "drop", "freeze", "gold", "god", "heal", "help", "hold", "kill", "learn", "lvup", "mana", "next", "portal", "room", "rooms", "shards", "sight", "spawn", "tp", "view", "weapon"];
     /// <summary>뒤에 값을 받는 명령(완성하면 띄어쓰기까지 붙임).</summary>
     private static readonly string[] TakesArg = ["burn", "drop", "freeze", "gold", "kill", "learn", "lvup", "portal", "room", "shards", "sight", "spawn", "tp", "view", "weapon"];
 
