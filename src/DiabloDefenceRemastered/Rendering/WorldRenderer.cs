@@ -1181,6 +1181,34 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 tint = Lerp(tint, CharredTint, MathF.Min(1f, age / CharTime));
                 if (age < BurntSmokeTime && fogA >= 0.5f)
                     _burnFx?.Source(c.Pos, new Vector2(16f * c.Scale, (age < 0.6f ? 34f : 10f) * c.Scale));
+                // 재로 부서짐(2026-12-03 사용자 "적이 죽을 때 효과 — 불이면 재가 흩날리게"): 쓰러진 뒤 잠깐 두었다가 위에서부터 타 들어가며 사라지고 재가 흩날린다.
+                // 중간 보스·보스는 그을린 채 쓰러져 남는다(사용자 "큰 적은 그냥 쓰러지게" — "중간 보스 보스". 우두머리 등급은 1.3배로 커져도 부서짐)
+                var crumble0 = clip.Sprite.Def.Frames * (clip.FrameTime ?? set.FrameTime) + AshHold;
+                if (age > crumble0 && c.Enemy.Rank == DefRank.Normal)
+                {
+                    var scale = c.Scale > 0f ? c.Scale : 1f;
+                    var k = MathF.Min(1f, (age - crumble0) / AshCrumble);
+                    // 누운 몸이 그림 칸 어디에 있는지는 그림마다 달라(발 기준점 위로 한참 올라간 것도 있음) 그 프레임의 불투명한 상자로 — 칸 빈 곳에서 시간을 버리거나 한순간에 사라지지 않게
+                    var body = OpaqueBox(h.Pages[page], src, dest);
+                    DrawAsh(c, age, crumble0, body, scale, fogA, prim);
+                    if (k >= 1f) continue;
+                    var cut = MathX.Lerp(body.Y0, body.Y1, k);
+                    if (cut > dest.Y0)
+                    {
+                        var keep = (dest.Y1 - cut) / (dest.Y1 - dest.Y0);
+                        if (keep <= 0f) continue;
+                        var srcTop = src.Y1 - (int)MathF.Round(src.Height * keep);
+                        src = new RectI(src.X0, srcTop, src.X1, src.Y1);
+                        dest = new RectF(dest.X0, dest.Y1 - (dest.Y1 - dest.Y0) * keep, dest.X1, dest.Y1);
+                    }
+                    if (_lightTex is { } edge)   // 타 들어가는 경계선 불씨 띠
+                    {
+                        var hw = (body.X1 - body.X0) * 0.5f;
+                        var cx = (body.X0 + body.X1) * 0.5f;
+                        _additive.Add(new GlowDraw(edge, new RectI(0, 0, edge.Width, edge.Height), new RectF(cx - hw, cut - 3f * scale, cx + hw, cut + 3f * scale),
+                                                   AshEmber, 0.8f * fogA * (1f - k)));
+                    }
+                }
             }
             DrawUnit(batch, h.Pages[page], src, dest, tint, a);
             f.Shapes.Add(new ShapeDraw(h.Pages[page], new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, c.Pos, a, false, true, FogShape: true));
@@ -1190,6 +1218,83 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     /// <summary>타 죽은 시체 색(그을림)·그을는 시간·잔불과 연기가 오르는 시간(초).</summary>
     private static readonly Rgb CharredTint = new(62, 48, 40);
     private const float CharTime = 0.6f, BurntSmokeTime = 2.6f;
+
+    /// <summary>재로 부서짐: 죽음 동작 뒤 기다림·사라지는 시간(초), 재 조각 수·떠 있는 시간(초).</summary>
+    private const float AshHold = 0.35f, AshCrumble = 1.3f, AshLife = 1.6f;
+
+    /// <summary>그림 한 칸의 불투명(알파 ≥ 0.3) 상자 — 칸 안 비율(0..1). 처음 한 번만 질감에서 읽는다(시체 마지막 프레임 정도라 몇 개뿐).</summary>
+    private readonly Dictionary<(Texture2D, RectI), (float L, float T, float R, float B)> _opaque = [];
+
+    /// <summary><paramref name="src"/> 칸의 불투명한 부분이 <paramref name="dest"/> 에서 차지하는 월드 사각형. 읽지 못하면 <paramref name="dest"/> 그대로.</summary>
+    private RectF OpaqueBox(Texture2D tex, RectI src, RectF dest)
+    {
+        if (!_opaque.TryGetValue((tex, src), out var box))
+        {
+            box = (0f, 0f, 1f, 1f);
+            try
+            {
+                var px = new Color[src.Width * src.Height];
+                tex.GetData(0, new Rectangle(src.X0, src.Y0, src.Width, src.Height), px, 0, px.Length);
+                int l = src.Width, tp = src.Height, r = -1, b = -1;
+                for (var y = 0; y < src.Height; y++)
+                    for (var x = 0; x < src.Width; x++)
+                        if (px[y * src.Width + x].A >= 77)
+                        {
+                            if (x < l) l = x;
+                            if (x > r) r = x;
+                            if (y < tp) tp = y;
+                            if (y > b) b = y;
+                        }
+                if (r >= l && b >= tp) box = (l / (float)src.Width, tp / (float)src.Height, (r + 1) / (float)src.Width, (b + 1) / (float)src.Height);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or NotSupportedException) { }
+            _opaque[(tex, src)] = box;
+        }
+        var w = dest.X1 - dest.X0;
+        var hgt = dest.Y1 - dest.Y0;
+        return new RectF(dest.X0 + w * box.L, dest.Y0 + hgt * box.T, dest.X0 + w * box.R, dest.Y0 + hgt * box.B);
+    }
+    private const int AshFlakes = 30;
+    private static readonly Rgb AshDark = new(58, 54, 50), AshPale = new(128, 120, 112), AshEmber = new(255, 140, 50);
+
+    /// <summary>
+    /// 재 조각(2026-12-03): 타 들어가는 경계선이 지나갈 때 그 높이에서 하나씩 떨어져 나와, 위로 떠오르며 느려지고 바람에 한쪽으로 흩날리다 흐려진다.
+    /// 셋에 하나는 처음에 불씨처럼 빛나다 식는다(빛 곱한 뒤 더하기). 자리·속도는 죽은 틱·자리 해시라 프레임마다 같다.
+    /// </summary>
+    private void DrawAsh(in CorpseSpawned c, float age, float crumble0, RectF body, float scale, float fogA, Primitives prim)
+    {
+        var key = StableHash.Of((uint)c.Tick, (uint)(int)c.Pos.X, (uint)(int)c.Pos.Y);
+        var flake = prim.Diamond;
+        var flakeSrc = new RectI(0, 0, flake.Width, flake.Height);
+        var wind = StableHash.ToUnit(StableHash.Of(key, 99u)) < 0.5f ? -1f : 1f;   // 시체마다 한쪽으로
+        for (var i = 0; i < AshFlakes; i++)
+        {
+            var u = (uint)i;
+            var hb = StableHash.ToUnit(StableHash.Of(key, u, 31u));
+            var born = crumble0 + hb * AshCrumble;
+            var life = AshLife * (0.7f + 0.6f * StableHash.ToUnit(StableHash.Of(key, u, 32u)));
+            var tau = age - born;
+            if (tau < 0f || tau >= life) continue;
+            var hx = StableHash.ToSigned(StableHash.Of(key, u, 33u));
+            var hv = StableHash.ToUnit(StableHash.Of(key, u, 34u));
+            var ph = StableHash.ToUnit(StableHash.Of(key, u, 35u)) * MathF.Tau;
+            var y0 = MathX.Lerp(body.Y0, body.Y1, hb);
+            var rise = (28f + 46f * hv) * scale * (1f - MathF.Exp(-tau * 1.6f)) / 1.6f;
+            var drift = wind * (10f + 16f * hv) * tau + MathF.Sin(tau * 3.2f + ph) * 4f * scale;
+            var pos = new Vector2((body.X0 + body.X1) * 0.5f + hx * (body.X1 - body.X0) * 0.45f + drift, y0 - rise);
+            var lt = tau / life;
+            var fade = fogA * (1f - lt * lt);
+            var sz = (1.3f + 1.6f * StableHash.ToUnit(StableHash.Of(key, u, 36u))) * scale;
+            var flat = 0.55f + 0.45f * MathF.Abs(MathF.Sin(tau * 5f + ph));   // 뒤집히며 납작해졌다 넓어짐
+            var color = Lerp(AshDark, AshPale, StableHash.ToUnit(StableHash.Of(key, u, 37u)));
+            _alpha7.Add(new GlowDraw(flake, flakeSrc, new RectF(pos.X - sz, pos.Y - sz * flat, pos.X + sz, pos.Y + sz * flat), color, 0.9f * fade));
+            if (i % 3 == 0 && tau < 0.5f && _lightTex is { } glow)
+            {
+                var r = sz * 2.4f;
+                _additive.Add(new GlowDraw(glow, new RectI(0, 0, glow.Width, glow.Height), new RectF(pos.X - r, pos.Y - r, pos.X + r, pos.Y + r), AshEmber, 0.9f * fade * (1f - tau / 0.5f)));
+            }
+        }
+    }
 
     /// <summary>얼어 죽은 적이 깨져 흩어지는 시간(초)·조각 수·몸이 번쩍이며 사라지는 시간.</summary>
     public const float ShatterTime = 0.95f, ShatterFlash = 0.12f;
