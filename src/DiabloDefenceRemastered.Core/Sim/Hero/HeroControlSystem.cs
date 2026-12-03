@@ -64,8 +64,9 @@ public sealed class HeroControlSystem : ISimSystem
 
         var move = world.Outcome == RunOutcome.Running ? world.Command.Move : Vector2.Zero;
         var len = move.Length();
-        // 채널 주문 중 서 있으면: 줄기 쪽을 보고 그 주문의 시전 그림을 되풀이(걸으면 아래 걷기 — 이동 방향이 곧 줄기 방향)
-        if (hero.ChannelSlot >= 0 && len <= 1e-3f && hero.Weapons[hero.ChannelSlot].Def is { } channel)
+        // 채널 주문 중 서 있으면: 줄기 쪽을 보고 그 주문의 시전 그림을 되풀이(걸으면 아래 걷기 — 이동 방향이 곧 줄기 방향).
+        // 이동 배율 0 이면(2026-12-03 사용자 "인페르노는 시전하는 동안 못 움직이게 — 천천히 걷는 것도 안 됨") 방향을 눌러도 걷지 않고 서서 줄기만 그쪽으로 돈다(FirePatterns 채널 조준)
+        if (hero.ChannelSlot >= 0 && (len <= 1e-3f || hero.ChannelMoveMul <= 0f) && hero.Weapons[hero.ChannelSlot].Def is { } channel)
         {
             var angle = hero.Weapons[hero.ChannelSlot].Pattern.Angle;
             hero.Intent = MoveIntent.Hold;

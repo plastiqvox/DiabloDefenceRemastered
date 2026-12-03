@@ -373,6 +373,41 @@ public class WeaponTests
         Assert.Equal(shots, w.Hero.Weapons[0].Pattern.Counter);
     }
 
+    /// <summary>2026-12-03 인페르노 "시전하는 동안 못 움직이게 — 천천히 걷는 것도 안 됨": channel_move_mul 0 이면 방향을 눌러도 제자리, 줄기만 그쪽으로 돈다. 떼면 다시 걷는다.</summary>
+    [Fact]
+    public void Stream_Channel_MoveMulZero_StandsButTurns()
+    {
+        var flame = CombatKit.MagicMissile() with { Id = "t_chan0", Pattern = "stream", Targeting = Targetings.Part("facing", 300f), MaxLevel = 1, ManaCost = 10f,
+            Levels = new Dictionary<string, float?[]> { ["damage"] = [1], ["count"] = [1], ["pierce"] = [99], ["cooldown"] = [0.3f], ["spread"] = [0] },
+            Base = new Dictionary<string, float> { ["speed"] = 200, ["range"] = 150, ["burst_interval"] = 0.05f,
+                                                   ["channel"] = 1, ["mana_per_sec"] = 20, ["channel_move_mul"] = 0f, ["turn_rate"] = 90 } };
+        var t = CombatKit.World(CombatKit.Defs(extraWeapons: [flame]));
+        var w = t.World;
+        CombatKit.ClearWeapons(w);
+        CombatKit.SetWeapon(w, 0, "t_chan0", 1);
+        w.Combat.Mods[(int)StatKey.MaxMana] = 100f;
+        DiabloDefenceRemastered.Core.Sim.Heroes.HeroStats.Recompute(w);
+        w.Hero.Mana = 100f;
+        t.Hero.Facing = new Vector2(1, 0);
+        void Step(Vector2 move, bool held)
+        {
+            w.Command = new PlayerCommand(move, held ? CommandButtons.Spell1 : CommandButtons.None);
+            t.Step();
+        }
+
+        for (var i = 0; i < 10; i++) Step(Vector2.Zero, true);
+        Assert.Equal(0, w.Hero.ChannelSlot);
+        for (var i = 0; i < 30; i++) Step(new Vector2(0, 1), true);   // 아래를 눌러도 0.5초 제자리(이동 의도 Hold), 줄기는 45도
+        Assert.Equal(MoveKind.Hold, w.Hero.Intent.Kind);
+        Assert.Equal(45f, w.Hero.Weapons[0].Pattern.Angle * 180f / MathF.PI, 0);
+
+        Step(Vector2.Zero, false);                                    // 떼면 짧은 쿨, 다시 걷는다
+        Assert.Equal(-1, w.Hero.ChannelSlot);
+        Assert.InRange(w.Hero.Weapons[0].Cooldown, 0.2f, 0.3f);
+        Step(new Vector2(0, 1), false);
+        Assert.Equal(MoveKind.Heading, w.Hero.Intent.Kind);
+    }
+
     [Fact]
     public void GroundPool_HitsInRadius_PerEnemyInterval()
     {
