@@ -51,11 +51,11 @@ internal static class StaffSpec
             ["release_frame"] = 10, ["gem_hue_degrees"] = new JsonArray(260, 290), ["gem_saturation_min"] = .35,
             ["landmarks_percent"] = new JsonObject { ["eyes"] = 12, ["belt"] = 40, ["tunic_hem"] = 67, ["boot_top"] = 83 },
             ["runtime_integration"] = "Claude" }.ToJsonString(Json));
-        // 현재 그림은 의복 참조다. 새 모델을 승인된 것으로 간주해 가져오지 않는다.
+        // 현재 그림(설치된 지팡이 한 벌 — 예전 갑옷별 slt 는 2026-12-03 지웠다)은 의복 참조다. 새 모델을 승인된 것으로 간주해 가져오지 않는다.
         var directory = Path.Combine(project, "OwnAssets/remaster/own/heroes");
-        var meta = SpriteMeta.Read(Path.Combine(directory, "slt.json"));
+        var meta = SpriteMeta.Read(Path.Combine(directory, Stem + ".json"));
         var neutral = meta.Actions["idle"].Rect(0, 1);
-        var page = Png.Decode(File.ReadAllBytes(Path.Combine(directory, SpriteMeta.PageFile("slt.png", neutral.Page))));
+        var page = Png.Decode(File.ReadAllBytes(Path.Combine(directory, SpriteMeta.PageFile(Stem + ".png", neutral.Page))));
         var model = page.Crop(neutral.X, neutral.Y, neutral.W, neutral.H);
         File.WriteAllBytes(Path.Combine(work, "references/current-hero.png"), Png.Encode(model));
         var modelReferencePath = Path.Combine(work, "model-reference.json");

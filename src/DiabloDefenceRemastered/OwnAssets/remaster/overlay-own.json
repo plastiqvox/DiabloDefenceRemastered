@@ -69,38 +69,6 @@
                       "scale":  4
                   },
                   {
-                      "path":  "own/heroes/slu.png",
-                      "scale":  4
-                  },
-                  {
-                      "path":  "own/heroes/slu.json",
-                      "scale":  4
-                  },
-                  {
-                      "path":  "own/heroes/smn.png",
-                      "scale":  4
-                  },
-                  {
-                      "path":  "own/heroes/smn.json",
-                      "scale":  4
-                  },
-                  {
-                      "path":  "own/heroes/smu.png",
-                      "scale":  4
-                  },
-                  {
-                      "path":  "own/heroes/smu.json",
-                      "scale":  4
-                  },
-                  {
-                      "path":  "own/heroes/shn.png",
-                      "scale":  4
-                  },
-                  {
-                      "path":  "own/heroes/shn.json",
-                      "scale":  4
-                  },
-                  {
                       "path":  "own/monsters/axe.png",
                       "scale":  4
                   },
@@ -209,14 +177,6 @@
                       "scale":  4
                   },
                   {
-                      "path":  "own/heroes/sln.png",
-                      "scale":  4
-                  },
-                  {
-                      "path":  "own/heroes/sln.json",
-                      "scale":  4
-                  },
-                  {
                       "path":  "own/monsters/peddler.json",
                       "scale":  4
                   },
@@ -262,30 +222,6 @@
                   },
                   {
                       "path":  "own/items/dark_shard.png",
-                      "scale":  4
-                  },
-                  {
-                      "path":  "own/heroes/slt.png",
-                      "scale":  4
-                  },
-                  {
-                      "path":  "own/heroes/slt.json",
-                      "scale":  4
-                  },
-                  {
-                      "path":  "own/heroes/smt.png",
-                      "scale":  4
-                  },
-                  {
-                      "path":  "own/heroes/smt.json",
-                      "scale":  4
-                  },
-                  {
-                      "path":  "own/heroes/sht.png",
-                      "scale":  4
-                  },
-                  {
-                      "path":  "own/heroes/sht.json",
                       "scale":  4
                   },
                   {
