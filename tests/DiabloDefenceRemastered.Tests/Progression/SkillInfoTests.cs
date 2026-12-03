@@ -32,11 +32,11 @@ public class SkillInfoTests
         Assert.Equal(["순간이동 거리 +24", "순간이동 칸 +1", "순간이동 무적 +0.1s"], tip.Lines);   // levels 앞 셋의 합
         Assert.Equal(["순간이동 거리 +24"], tip.Next);                                            // Lv4 항목
 
-        w.Hero.Passives[1] = new PassiveSlot { Def = w.Defs.Passives.Get("conqueror"), Level = 5 };
+        w.Hero.Passives[1] = new PassiveSlot { Def = w.Defs.Passives.Get("fire_mastery"), Level = 5 };
         var max = SkillInfo.Passive(w, 1)!;
         Assert.Equal("Lv MAX", max.Sub);
-        Assert.Equal("키 주문이 맞히면 중첩(시전당 1, 최대 10, 6초)", max.Lines[0]);   // desc 먼저
-        Assert.Equal("중첩당 피해 +3%", max.Lines[1]);                  // per_level 0.006 × 5
+        Assert.Equal("불 주문·탐 피해 증가", max.Lines[0]);   // desc 먼저(2026-12-03 패시브 재편 — 정복자 → 화염 숙련)
+        Assert.Equal("불 피해 +50%", max.Lines[1]);           // per_level 0.10 × 5
         Assert.Empty(max.Next);
         Assert.Null(SkillInfo.Passive(w, 2));
     }
@@ -105,18 +105,7 @@ public class SkillInfoTests
         var hero = w.Hero;
         var p = w.Defs.Passives;
 
-        Assert.Equal(default, Procs.View(hero, p.Get("conqueror")));   // 중첩 없으면 아무것도
-        hero.ConquerorStacks = 4;
-        hero.ConquerorTime = 2f;
-        var conq = Procs.View(hero, p.Get("conqueror"));
-        Assert.Equal((4, Procs.ConquerorMax), (conq.Stacks, conq.StacksMax));
-        Assert.False(conq.Glow);                                       // 가득 차야 빛남
-        hero.ConquerorStacks = Procs.ConquerorMax;
-        Assert.True(Procs.View(hero, p.Get("conqueror")).Glow);
-
-        hero.SpellbladeTime = 1f;
-        Assert.True(Procs.View(hero, p.Get("spellblade")).Glow);
-
+        // 2026-12-03 패시브 재편: 쿨·켜짐이 있는 패시브는 수호자뿐(정복자 중첩·주문 칼날 창은 없앰)
         hero.GuardCooldown = 40f;
         var guard = Procs.View(hero, p.Get("guardian_rune"));
         Assert.Equal((40f, Procs.GuardCooldown, 0f), (guard.Cooldown, guard.CooldownMax, guard.Active));   // 보호막이 없으면 켜짐 0
@@ -124,7 +113,7 @@ public class SkillInfoTests
         hero.ShieldTime = 1f;
         Assert.True(Procs.View(hero, p.Get("guardian_rune")).Glow);
 
-        Assert.Equal(default, Procs.View(hero, p.Get("shock")));         // 상태 없는 발동
+        Assert.Equal(default, Procs.View(hero, p.Get("ember_burst")));   // 상태 없는 발동
         Assert.Equal(default, Procs.View(hero, p.Get("blink_mastery")));
     }
 }

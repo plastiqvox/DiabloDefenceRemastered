@@ -812,64 +812,6 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             CollectEffect(amp, (f.StageTick - hero.AmplifyTick) * World.Dt, f.HeroDraw, amp.Scale ?? 1f, amp.Tint, Vector2.Zero, 0, _glows);
             for (var i = start; i < _glows.Count; i++) _glows[i] = _glows[i] with { Alpha = _glows[i].Alpha * MathF.Min(1f, hero.AmplifyTime) };
         }
-        ConquerorAura(f, hero, h.Pages[page], src, dest);
-    }
-
-    /// <summary>정복자 풀스택 빛(금빛) — 몸 덧칠·후광·불씨·고리 색.</summary>
-    private static readonly Rgb ConquerorGold = new(255, 200, 80);
-    private int _conquerorFullTick = int.MinValue;
-    private int _conquerorPrevStacks;
-    private const float ConquerorBurstSeconds = 0.45f;
-    /// <summary>정복자 몸 불 자리(몸 그림 가로 비율 −0.5..0.5, 발에서 위로 높이 비율, 불꽃 배율)와 물들이는 색.</summary>
-    private static readonly (float X, float Y, float Scale)[] ConquerorFlames = [(-0.18f, 0.2f, 0.42f), (0.16f, 0.28f, 0.38f), (-0.1f, 0.5f, 0.36f), (0.12f, 0.6f, 0.34f), (0f, 0.78f, 0.3f), (-0.2f, 0.7f, 0.28f)];
-    private static readonly Rgb ConquerorFlame = new(255, 215, 120);
-
-    /// <summary>
-    /// 정복자 풀스택(2026-11-21 사용자 "정복자도 풀스택일 때 이펙트 같은 거 없나" — 원작 그림 없이): <see cref="Core.Sim.Weapons.Procs.ConquerorMax"/> 중첩인 동안
-    /// 몸에 금빛 덧칠이 맥동하고 금빛 후광·불씨 셋이 몸 둘레를 돈다. 가득 차는 순간 금빛 고리가 퍼진다(그리기가 중첩 바뀜을 잡음).
-    /// </summary>
-    private void ConquerorAura(WorldFrame f, Hero hero, Texture2D tex, RectI src, RectF dest)
-    {
-        var max = Core.Sim.Weapons.Procs.ConquerorMax;
-        var full = !hero.Dead && hero.ConquerorStacks >= max;
-        if (full && _conquerorPrevStacks < max) _conquerorFullTick = f.StageTick;
-        _conquerorPrevStacks = hero.ConquerorStacks;
-        if (_lightTex is not { } light) return;
-        var lsrc = new RectI(0, 0, light.Width, light.Height);
-        var c = dest.Center;
-        var burst = (f.StageTick - _conquerorFullTick + _alphaInterp) * World.Dt;
-        if (burst >= 0f && burst < ConquerorBurstSeconds && _ringTex is { } ring)
-        {
-            var k = burst / ConquerorBurstSeconds;
-            var r = 30f + 90f * k;
-            var foot = f.HeroDraw;
-            _additive.Add(new GlowDraw(ring, new RectI(0, 0, ring.Width, ring.Height), new RectF(foot.X - r, foot.Y - r * 0.5f, foot.X + r, foot.Y + r * 0.5f), ConquerorGold, 1f - k));
-            _additive.Add(new GlowDraw(light, lsrc, new RectF(c.X - r * 0.8f, c.Y - r * 0.8f, c.X + r * 0.8f, c.Y + r * 0.8f), ConquerorGold, 0.7f * (1f - k)));
-        }
-        if (!full) return;
-        var t = f.StageTick * World.Dt;
-        // 몸에 불(사용자 "롤처럼 몸에 불이 생겼던 것 같은데"): 방 등불과 같은 불꽃 그림(obj_lamp_flame)을 몸 여섯 자리에서 엇갈려 피움 — 금빛으로 물들여 가산
-        if (TryLampSprite(f.World, LampFlameSprite, out var fd, out var fh))
-            for (var i = 0; i < ConquerorFlames.Length; i++)
-            {
-                var (fx, fy, s) = ConquerorFlames[i];
-                var at = new Vector2(c.X + fx * dest.Width, dest.Y1 - fy * dest.Height);
-                var frame1 = 1 + (int)(t / 0.045f + i * 5) % Math.Max(1, fd.Frames);
-                if (Art.Source(fd, fh, 0, frame1, out var fpage, out var fsrc, out var fdest, ArtScale.RoundToTarget(at, _scale), s))
-                    _additive.Add(new GlowDraw(fh.Pages[fpage], fsrc, fdest, ConquerorFlame, 0.85f));
-            }
-        var pulse = 0.5f + 0.5f * MathF.Sin(t * 5f);
-        _glows.Add(new GlowDraw(tex, src, dest, ConquerorGold, 0.4f + 0.25f * pulse));   // 몸 금빛 덧칠
-        var half = MathF.Max(dest.Width, dest.Height) * 0.7f;
-        _additive.Add(new GlowDraw(light, lsrc, new RectF(c.X - half, c.Y - half, c.X + half, c.Y + half), ConquerorGold, 0.4f + 0.2f * pulse));
-        for (var i = 0; i < 3; i++)
-        {
-            var a = t * 3.4f + i * MathF.Tau / 3f;
-            var p = c + new Vector2(MathF.Cos(a) * 22f, MathF.Sin(a) * 9f);
-            var depth = MathF.Sin(a) >= 0f ? 1f : 0.45f;
-            _additive.Add(new GlowDraw(light, lsrc, new RectF(p.X - 7f, p.Y - 7f, p.X + 7f, p.Y + 7f), ConquerorGold, 0.9f * depth));
-            _additive.Add(new GlowDraw(light, lsrc, new RectF(p.X - 2.5f, p.Y - 2.5f, p.X + 2.5f, p.Y + 2.5f), Rgb.White, depth));
-        }
     }
 
     private const float ChillGlowAlpha = 0.45f;
@@ -975,49 +917,11 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             CollectEffect(curse, (f.StageTick - e.CurseTick) * World.Dt, draw, curse.Scale ?? 1f, curse.Tint, Vector2.Zero, 0, _glows);
             for (var i = start; i < _glows.Count; i++) _glows[i] = _glows[i] with { Alpha = _glows[i].Alpha * MathF.Min(1f, e.CurseTime) * fogA };
         }
-        // 낙인 중첩(2026-11-19 사용자 "마법 효과 같은 표시", "디아 리소스보다 직접 만들 수 없나"): 원작 그림 없이 기본 텍스처로 그린다(DrawBrand)
-        if (e.MarkStacks > 0 && e.IsAlive && _lightTex is { } brandGlow)
-            DrawBrand(e, draw, MathF.Min(1f, e.MarkTime) * fogA, f.StageTick * World.Dt, brandGlow);
         if (e.Visual.FlashAlpha > 0f) _glows.Add(new GlowDraw(tex, src, dest, e.Visual.FlashColor, e.Visual.FlashAlpha * fogA));
     }
 
     /// <summary>오라 받는 적의 오라 그림 알파(주인 것보다 흐리게 — 누가 주인인지 보이게).</summary>
     private const float BuffOverlayAlpha = 0.6f;
-    /// <summary>낙인 불씨 색(빛무리·속심)과 다 찼을 때 색, 몸 뒤로 돌 때 알파 배율, 회전 속도(라디안/초).</summary>
-    private static readonly Rgb BrandColor = new(255, 70, 40), BrandCore = new(255, 210, 160), BrandFullColor = new(255, 140, 30);
-    private const float BrandBack = 0.4f, BrandSpin = 3.2f;
-
-    /// <summary>
-    /// 낙인 중첩: 중첩 수만큼 붉은 불씨가 몸 허리 높이를 등각 타원으로 돌고(몸 뒤로 갈 때는 흐리게), 발밑에 붉은 빛 고리. 불씨 수 = 중첩이라 몇 개 쌓였는지 바로 보인다.
-    /// 다 차면(<see cref="Core.Sim.Weapons.Procs.MarkMax"/>) 불씨가 크고 주황으로 바뀌고 고리가 맥동. 적마다 위상을 엇갈려 같이 돌지 않게. 원작 그림 없이 기본 빛 텍스처만 쓴다.
-    /// </summary>
-    private void DrawBrand(Enemy e, Vector2 feet, float alpha, float time, Texture2D glow)
-    {
-        var n = Math.Min(e.MarkStacks, Core.Sim.Weapons.Procs.MarkMax);
-        var full = n >= Core.Sim.Weapons.Procs.MarkMax;
-        var src = new RectI(0, 0, glow.Width, glow.Height);
-        var rx = Math.Clamp(e.Radius * 1.6f, 22f, 64f);
-        var ry = rx * 0.38f;
-        var color = full ? BrandFullColor : BrandColor;
-        // 발밑 고리: 납작한 빛 + 테(가산은 실제 세기 ≈ 알파² — BlinkGlowAlpha 주석)
-        var pulse = full ? 0.8f + 0.2f * MathF.Sin(time * MathF.Tau * 2f) : 0.6f + 0.08f * n;
-        _additive.Add(new GlowDraw(glow, src, new RectF(feet.X - rx * 1.3f, feet.Y - ry * 1.3f, feet.X + rx * 1.3f, feet.Y + ry * 1.3f), color, pulse * alpha));
-        if (_ringTex is { } ring)
-            _additive.Add(new GlowDraw(ring, new RectI(0, 0, ring.Width, ring.Height), new RectF(feet.X - rx, feet.Y - ry, feet.X + rx, feet.Y + ry), color, pulse * alpha));
-        // 도는 불씨
-        var waist = feet - new Vector2(0f, (e.BodyTop > 0f ? e.BodyTop : 60f) * 0.45f);
-        var spin = time * BrandSpin + e.Id.Slot * 1.7f;
-        var halo = full ? 15f : 12f;
-        for (var i = 0; i < n; i++)
-        {
-            var a = spin + i * MathF.Tau / n;
-            var p = waist + new Vector2(MathF.Cos(a) * rx, MathF.Sin(a) * ry);
-            var depth = MathF.Sin(a) >= 0f ? 1f : BrandBack;     // 화면 아래쪽(+y) = 몸 앞
-            _additive.Add(new GlowDraw(glow, src, new RectF(p.X - halo, p.Y - halo, p.X + halo, p.Y + halo), color, depth * alpha));
-            var core = halo * 0.4f;
-            _additive.Add(new GlowDraw(glow, src, new RectF(p.X - core, p.Y - core, p.X + core, p.Y + core), BrandCore, depth * alpha));
-        }
-    }
     /// <summary>언 적 하늘색 후광 알파(등급 후광 <c>HaloAlpha</c> 보다 조금 약하게).</summary>
     private const float FrozenHaloAlpha = 0.45f;
     /// <summary>냉기 몸 곱 색(언 적 = 짙은 푸름, 둔화 = 최대일 때 옅은 푸름 — 비율만큼 흰색에서 섞음).</summary>

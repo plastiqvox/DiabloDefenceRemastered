@@ -116,7 +116,7 @@ public class RealCombatDataTests
     public void RealPassives_Pickups_DropTables_Rewards_Hero_ReferencesResolve()
     {
         var passives = RealData.Kind<PassiveDef>("passives.json", "passives");
-        Assert.Equal(["vitality", "arcane_power", "concentration", "mana_shield", "field_runner", "blink_mastery", "spellblade", "conqueror", "brand", "electrocute", "arcane_comet", "thorns", "mana_siphon", "guardian_rune", "phase_rush", "coup_de_grace", "shock", "trait_arcane_affinity"], passives.Select(p => p.Id));   // 2026-11-21 가시(우두머리 손즈를 옮김), 2026-11-15 발동 패시브·CC   // 보스 묶음 B: 순간이동 숙련, 2026-11-15 마나
+        Assert.Equal(["fire_mastery", "cold_mastery", "lightning_mastery", "ember_burst", "shatter", "chain_shock", "element_cross", "blink_mastery", "mana_shield", "field_runner", "mana_siphon", "guardian_rune", "trait_arcane_affinity"], passives.Select(p => p.Id));   // 2026-12-03 패시브 재편(gdd 74.3 — 원소 숙련 셋·연계 넷·유지 다섯·직업 특성)
         Assert.DoesNotContain(passives, p => p.Blessing);                                           // v0.8 E — 축복은 MVP 데이터 밖
         var trait = Assert.Single(passives, p => p.Trait);
         Assert.Equal(0.05f, trait.PerLevel[StatKey.CooldownPct], 5);
@@ -129,7 +129,7 @@ public class RealCombatDataTests
         // 단계 1 가중표 = 마법서·보물 상자. v0.9(WP1g): 회복 문·상인 정의(방 안 물체 없음 — 가중표에 넣는 것은 단계 2). 2026-11-28 상인 셋 → 구울 넝마주이 하나
         Assert.Equal([RewardKind.WeaponCards, RewardKind.WeaponCards, RewardKind.WeaponCards, RewardKind.WeaponBundle, RewardKind.HealNextRoom, RewardKind.Merchant, RewardKind.MetaShards,
                       RewardKind.WeaponCards, RewardKind.Shrine, RewardKind.Shrine, RewardKind.Shrine], rewards.Select(r => r.Kind));   // 영구 재화 2026-11-15, 판 시작 주문(reward_start_spell) 2026-11-18, 강화 창·성소 셋 2026-11-18 육성 개편 1단계, 엘릭서 2026-11-18
-        Assert.Equal(["vitality", "arcane_power", "concentration"], passives.Where(p => !p.Offer).Select(p => p.Id));   // 2026-11-18 능력치형 패시브는 마법서 후보 밖
+        Assert.DoesNotContain(passives, p => !p.Offer);   // 2026-12-03 후보 밖 능력치형 패시브(활력·마력 증폭·정신 집중) 정의도 지움
         foreach (var r in rewards)
             if (r.Object is { } obj) Assert.Contains(obj.Id, pickups);
             else Assert.True(r.Kind is RewardKind.HealNextRoom or RewardKind.Merchant);

@@ -28,6 +28,8 @@ public enum DamageFlags : byte
     Poison = 32,
     /// <summary>맞으면 주인공에게 앰플리파이 데미지 저주(2026-11-18 우두머리 "저주받은" 접두사 — <c>hit_flags</c>). 피해가 실제로 들어갔을 때만.</summary>
     Amplify = 64,
+    /// <summary>냉기 원소의 발동 피해(2026-12-03 산산조각 조각 — 무기 칸이 없는 주인공 피해를 냉기로). 맞은 뒤 냉기 쌓임은 그대로 한다.</summary>
+    Cold = 128,
 }
 
 /// <summary>

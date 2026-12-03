@@ -56,7 +56,7 @@ public sealed class DamageResolveSystem : ISimSystem
             world.Presentation.Damage(new DamageNumber(world.Tick, e.Id, e.Pos, applied, crit, false));
             world.Presentation.Cue(new CueEvent(world.Tick, CueKind.EnemyHit, e.Pos, e.Def, e.Id));
             if (r.WeaponSlot >= 0 && r.WeaponSlot < world.RunStats.DamageByWeapon.Length) world.RunStats.DamageByWeapon[r.WeaponSlot] += applied;
-            Weapons.Procs.OnHit(world, e, r);   // 중첩·CC·감전·혜성·신속(2026-11-15)
+            Weapons.Procs.OnHit(world, e, r);   // 무기 CC·원소 교차(2026-12-03 재편)
             Weapons.Elements.OnHit(world, e, r, element);   // 탐·감전 기절·냉기 얼음(2026-11-18)
             if (e.Hp <= 0f)
             {
@@ -74,7 +74,7 @@ public sealed class DamageResolveSystem : ISimSystem
                     if (corpses.Count >= Progression.CombatState.CorpseCap) corpses.RemoveAt(0);
                     corpses.Add((e.Pos, e.MaxHp));
                 }
-                if (r.From == Faction.Hero) Weapons.Procs.OnKill(world);   // 마나 흡수
+                if (r.From == Faction.Hero) Weapons.Procs.OnKill(world, e);   // 마나 흡수·불씨 터짐·산산조각(2026-12-03)
             }
         }
         if (r.KnockbackDist > 0f && dir != Vector2.Zero && (e.Immunities & Immunity.Knockback) == 0)
@@ -130,9 +130,6 @@ public sealed class DamageResolveSystem : ISimSystem
             world.Presentation.Damage(new DamageNumber(world.Tick, EntityId.Hero, hero.Pos, applied, false, true));
             world.Presentation.Cue(new CueEvent(world.Tick, CueKind.HeroHurt, hero.Pos, null));
             if (bodyHit) CountHiddenHit(world, r.Attacker);
-            // 가시(2026-11-21 사용자 "쏜즈는 주인공 패시브로"): 몸으로 때린 적(근접·돌진)에게 가시 피해 — 주인공 피해 % 를 거침, 탄·장판은 되돌리지 않음
-            if (bodyHit && hero.Stats[StatKey.ThornsDamage] is > 0f and var thorns && world.Enemies.TryGet(r.Attacker, out var foe) && foe.IsAlive)
-                world.Damage.ToEnemy(foe.Id, thorns, hero.Stats[StatKey.DamagePct], 0f, -1);
             Weapons.Procs.OnHeroHurt(world);   // 수호자: 30% 아래로 내려오면 보호막
             // 죽음 거부(2026-11-15 영구 해금): 하나 쓰고 최대 체력의 DefianceHeal 로 되살아나 잠시 무적
             if (hero.Hp <= 0f && world.RunStats.DeathDefiance > 0)

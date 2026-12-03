@@ -50,8 +50,6 @@ public sealed class EnemyThinkSystem : ISimSystem
         if (e.SlowTime > 0f && (e.SlowTime -= dt) <= 0f) e.SlowPct = 0f;
         if (e.StunTime > 0f) e.StunTime -= dt;
         if (e.StunImmuneTime > 0f) e.StunImmuneTime -= dt;
-        if (e.MarkTime > 0f && (e.MarkTime -= dt) <= 0f) e.MarkStacks = 0;
-        if (e.ElectrocuteTime > 0f && (e.ElectrocuteTime -= dt) <= 0f) e.ElectrocuteSlots = 0;
     }
 
     public static void Think(World world, Enemy e)

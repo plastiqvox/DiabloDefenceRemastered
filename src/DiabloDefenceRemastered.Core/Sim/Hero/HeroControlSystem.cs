@@ -40,7 +40,7 @@ public sealed class HeroControlSystem : ISimSystem
         var crowd = world.Defs.Rules.Hero?.CrowdSlow;
         var slow = crowd is not null && hero.TouchingCount >= crowd.Touching ? crowd.Mul : 1f;
         if (hero.ChillTime > 0f && world.Defs.Rules.Hero?.Chill is { } chill) slow *= chill.MoveMul;   // 냉기 둔화(기획 9.3) — 붐빔 둔화와 곱
-        hero.MoveSpeed = HeroStats.MoveSpeed(hero) * slow * Weapons.Procs.MoveMul(hero);   // 신속(2026-11-15)
+        hero.MoveSpeed = HeroStats.MoveSpeed(hero) * slow;
         if (hero.ChannelSlot >= 0) hero.MoveSpeed *= hero.ChannelMoveMul;   // 채널 주문 중(2026-12-02 인페르노) — 천천히 걸으며 쏜다
         if (HeroBlink.Step(world))
         {

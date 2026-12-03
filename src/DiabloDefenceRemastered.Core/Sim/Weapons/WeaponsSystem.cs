@@ -135,7 +135,6 @@ public sealed class WeaponsSystem : ISimSystem
             slot.Pattern.Angle = MathF.Atan2(dir.Y, dir.X);
             slot.Pattern.Active = true;
             hero.SpellCastTotal = 0f;   // 단계 시전 그림의 발사 시각(채널은 곧바로)
-            Procs.OnSpellCast(world, i);
             Fired(world, hero, def);
             return;
         }
@@ -162,7 +161,6 @@ public sealed class WeaponsSystem : ISimSystem
             slot.Cooldown = 0f;
             return;
         }
-        Procs.OnSpellCast(world, i);   // 주문 칼날 창
         Fired(world, hero, def);
     }
 

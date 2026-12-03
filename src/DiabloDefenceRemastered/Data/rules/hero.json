@@ -62,11 +62,14 @@
         "move_pct": { "label": "이동", "format": "pct" }, "pickup_pct": { "label": "획득 반경", "format": "pct" },
         "regen": { "label": "초당 회복" }, "area_pct": { "label": "폭발·장판·구체 범위", "format": "pct" },
         "max_mana": { "label": "최대 마나" }, "mana_regen": { "label": "마나 회복" }, "mana_shield": { "label": "마나 실드", "format": "pct" },
-        "spellblade_pct": { "label": "강화 피해", "format": "pct" }, "conqueror_pct": { "label": "중첩당 피해", "format": "pct" }, "mark_pct": { "label": "중첩당 받는 피해", "format": "pct" },
-        "electrocute_damage": { "label": "번개 피해" }, "thorns_damage": { "label": "가시 피해" }, "comet_damage": { "label": "혜성 피해" }, "mana_on_kill": { "label": "처치 시 마나" },
-        "guard_shield_pct": { "label": "보호막(최대 체력)", "format": "pct" }, "phase_rush_pct": { "label": "이동", "format": "pct" }, "execute_pct": { "label": "피해", "format": "pct" },
-        "shock_stun": { "label": "기절", "unit": "s" },
-        "crit_chance": { "label": "치명", "format": "pct" }, "crit_damage": { "label": "치명 피해", "format": "pct" },"armor": { "label": "방어" }, "knockback_taken_pct": { "label": "받는 넉백", "format": "pct" },
+        "mana_on_kill": { "label": "처치 시 마나" }, "guard_shield_pct": { "label": "보호막(최대 체력)", "format": "pct" },
+        // 2026-12-03 패시브 재편(gdd 74.3): 원소 숙련·연계 라벨(옛 발동 패시브 라벨은 뺌)
+        "fire_pct": { "label": "불 피해", "format": "pct" }, "cold_pct": { "label": "냉기 피해", "format": "pct" }, "lightning_pct": { "label": "번개 피해", "format": "pct" },
+        "burn_pct": { "label": "탐 피해", "format": "pct" }, "freeze_time": { "label": "얼음 시간", "unit": "s" }, "freeze_stacks_down": { "label": "얼기까지 덜 맞힘" },
+        "lightning_floor": { "label": "번개 피해 하한", "format": "pct" }, "ember_burst": { "label": "폭발 피해" }, "shatter_damage": { "label": "조각 피해" },
+        "frozen_pct": { "label": "언 적 추가 피해", "format": "pct" }, "shock_chance": { "label": "감전 확률", "format": "pct" }, "chain_shock": { "label": "튄 번개 피해", "format": "pct" },
+        "cross_pct": { "label": "교차 피해", "format": "pct" },
+        "crit_chance": { "label": "치명", "format": "pct" }, "crit_damage": { "label": "치명 피해", "format": "pct" }, "armor": { "label": "방어" }, "knockback_taken_pct": { "label": "받는 넉백", "format": "pct" },
         "blink_charges": { "label": "순간이동 칸" }, "blink_cast": { "label": "순간이동 시전", "unit": "s" }, "blink_recharge_pct": { "label": "순간이동 충전", "format": "pct" },
         "blink_distance": { "label": "순간이동 거리" }, "blink_invuln": { "label": "순간이동 무적", "unit": "s" }
       }

@@ -37,7 +37,7 @@ public static class StateHasher
         // 2026-11-15: 마나·잡은 대상·키 주문 시전
         h.F(hero.Mana); h.F(hero.ManaIdle); h.Int((int)hero.TargetId.Key); h.F(hero.SpellCast); h.Int(hero.SpellCastSlot);
         h.Int(hero.ManaPotions); h.Int(hero.RejuvPotions); h.Int(hero.ManaHeal.TicksLeft); h.F(hero.ManaHeal.Remaining);
-        h.Int(hero.ConquerorStacks); h.Int(hero.ConquerorArmed ? 1 : 0); h.F(hero.Shield); h.F(hero.HasteTime); h.Int(hero.PendingProcs.Count);   // 발동 패시브(2026-11-15)
+        h.F(hero.Shield); h.Int(hero.LastHitElement); h.Int(hero.PendingProcs.Count);   // 패시브 상태(2026-12-03 재편 — 보호막·원소 교차·예약 발동)
         h.Int(hero.LampBuff); h.F(hero.LampBuffTime);   // 등불 버프(2026-11-21)
         h.Int(world.Lamps.Count); foreach (var lamp in world.Lamps) { h.F(lamp.Pos.X); h.F(lamp.Pos.Y); h.F(lamp.Burn); h.F(lamp.Cooldown); h.Int(lamp.Buff); h.Bool(lamp.Revealed); } h.Int(world.HeldLamp);   // 방 등불(2026-11-21), 켠 등불(2026-11-24)
         foreach (var item in hero.Equipment)
@@ -72,7 +72,7 @@ public static class StateHasher
         {
             if (e.Removed) continue;
             h.Int(e.Id.Slot); h.Int(e.Id.Gen); h.Int(e.DefIndex); h.V2(e.Pos); h.F(e.Hp); h.Bool(e.Dead); h.Int((int)e.Life);
-            h.F(e.SlowTime); h.F(e.StunTime); h.Int(e.MarkStacks);   // CC·낙인(2026-11-15)
+            h.F(e.SlowTime); h.F(e.StunTime);   // CC(2026-11-15 — 낙인은 2026-12-03 없앰)
         }
         h.Int(world.Projectiles.LiveCount);
         foreach (var p in world.Projectiles.Items)

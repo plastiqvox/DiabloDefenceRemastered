@@ -8,6 +8,8 @@ namespace DiabloDefenceRemastered.Core.Sim.Weapons;
 /// <item>냉기: 맞으면 늘 둔화(<see cref="ChillPct"/>·<see cref="ChillTime"/>), <see cref="ColdWindow"/> 초 안에 <see cref="FreezeStacks"/> 번이면 <see cref="FreezeTime"/> 초 얼음
 /// (기절 — 보스·중간 보스 면역), 언 적은 받는 피해 +<see cref="FrozenBonus"/>.</item>
 /// <item>비전: 효과 없음.</item>
+/// <item>패시브(2026-12-03 재편 — gdd 74.3): 원소 숙련 <c>fire_pct</c>·<c>cold_pct</c>·<c>lightning_pct</c>(그 원소 피해 ×), <c>burn_pct</c>(탐·불씨 터짐 ×), <c>freeze_time</c>(얼음 +초), <c>freeze_stacks_down</c>(얼기까지 −),
+/// <c>lightning_floor</c>(흔들림 하한 +), 산산조각 <c>frozen_pct</c>(언 적 추가 피해 +), 연쇄 감전 <c>shock_chance</c>(감전 확률 +)·<c>chain_shock</c>(감전 때 가까운 적 둘에게 튐).</item>
 /// <item>저항: 적 정의 <c>resist</c> — 받는 피해 × (1 − 값), 값 −1..0.9.</item>
 /// </list>
 /// 주인공 → 적 피해에만. <c>DamageResolve</c> 가 피해 전 <see cref="DamageMul"/>, 피해 뒤 <see cref="OnHit"/>, 무기 단계 앞 <c>Procs.Tick</c> 이 <see cref="Tick"/>.
@@ -37,6 +39,7 @@ public static class Elements
     public static void Freeze(World w, Enemy e, float time, bool burst)
     {
         if (!e.IsAlive || time <= 0f) return;
+        time += MathF.Max(0f, w.Hero.Stats[StatKey.FreezeTime]);   // 냉기 숙련(2026-12-03)
         Procs.Stun(e, time);
         if (e.Stunned)
         {
@@ -57,6 +60,9 @@ public static class Elements
     /// "둔화 → 얼음"이 안 보였다(2026-12-01 사용자 "블리자드도 슬로우 걸리다가 얼다가") — 세 번으로.
     /// </summary>
     private static int FreezeStacksOf(World w, in DamageRequest r) =>
+        Math.Max(1, BaseFreezeStacks(w, r) - (int)MathF.Round(MathF.Max(0f, w.Hero.Stats[StatKey.FreezeStacksDown])));   // 냉기 숙련 Lv3(2026-12-03)
+
+    private static int BaseFreezeStacks(World w, in DamageRequest r) =>
         r.WeaponSlot >= 0 && r.WeaponSlot < WeaponSlots.SlotCount && w.Hero.Weapons[r.WeaponSlot].Def is { } d
         && d.Base.TryGetValue("freeze_stacks", out var n) && n >= 1f ? (int)n : FreezeStacks;
 
@@ -70,6 +76,7 @@ public static class Elements
     {
         if ((r.Flags & DamageFlags.Burn) != 0) return Element.Fire;
         if ((r.Flags & DamageFlags.Poison) != 0) return Element.Poison;
+        if ((r.Flags & DamageFlags.Cold) != 0) return Element.Cold;   // 산산조각 조각(2026-12-03)
         return r.From == Faction.Hero && r.WeaponSlot >= 0 && r.WeaponSlot < WeaponSlots.SlotCount && w.Hero.Weapons[r.WeaponSlot].Def is { } d ? d.Element : Element.Magic;
     }
 
@@ -80,9 +87,13 @@ public static class Elements
         var resist = e.Def.Resist?.Of(el) ?? 0f;
         if (e.CurseTime > 0f && el != Element.Magic) resist -= e.CurseResistDown;   // 로워 레지스트(저주)
         var m = 1f - Math.Clamp(resist, -1f, 0.9f);
-        if (e.FrozenTime > 0f) m *= 1f + FrozenBonus;
+        var s = w.Hero.Stats;
+        if (e.FrozenTime > 0f) m *= 1f + FrozenBonus + MathF.Max(0f, s[StatKey.FrozenPct]);   // 산산조각(2026-12-03)이 더함
         if (e.CurseTime > 0f) m *= 1f + e.CurseAmp;                                // 앰플리파이 데미지·디크레피파이(저주)
-        if (el == Element.Lightning) m *= w.Rng.Weapon.Range(LightningMin, LightningMax);
+        // 원소 숙련(2026-12-03 패시브 재편): 그 원소 피해 ×, 탐 틱·불씨 터짐(Burn)은 탐 피해 × 도
+        m *= 1f + MathF.Max(0f, el switch { Element.Fire => s[StatKey.FirePct], Element.Cold => s[StatKey.ColdPct], Element.Lightning => s[StatKey.LightningPct], _ => 0f });
+        if ((r.Flags & DamageFlags.Burn) != 0) m *= 1f + MathF.Max(0f, s[StatKey.BurnPct]);
+        if (el == Element.Lightning) m *= w.Rng.Weapon.Range(MathF.Min(LightningMax, LightningMin + MathF.Max(0f, s[StatKey.LightningFloor])), LightningMax);
         if (el == Element.Poison && (r.Flags & DamageFlags.Poison) == 0) m *= PoisonInstant;   // 독은 맞는 순간 조금만 — 나머지는 독 틱
         return m;
     }
@@ -121,7 +132,12 @@ public static class Elements
                 break;
             }
             case Element.Lightning:
-                if (w.Rng.Weapon.Chance(ShockChance)) Procs.Stun(e, ShockStun);
+                // 연쇄 감전(2026-12-03): 감전 확률 +shock_chance, 감전이 터지면 가까운 적 둘에게 그 맞힘 × chain_shock 이 튀고 그들도 감전
+                if (w.Rng.Weapon.Chance(ShockChance + MathF.Max(0f, w.Hero.Stats[StatKey.ShockChance])))
+                {
+                    Procs.Stun(e, ShockStun);
+                    if (w.Hero.Stats[StatKey.ChainShock] is > 0f and var chain) ChainShock(w, e, r.Amount * chain);
+                }
                 break;
             case Element.Cold:
                 Procs.Slow(e, ChillPct, ChillTime);
@@ -134,6 +150,61 @@ public static class Elements
                 }
                 break;
         }
+    }
+
+    /// <summary>연쇄 감전이 튀는 거리(px)·튀는 수·튄 번개가 닿기까지(초).</summary>
+    public const float ChainRange = 140f, ChainDelay = 0.06f;
+    public const int ChainTargets = 2;
+
+    /// <summary>
+    /// 연쇄 감전(2026-12-03): <paramref name="from"/> 둘레 <see cref="ChainRange"/> 안 가까운 산 적 <see cref="ChainTargets"/> 마리를 감전 기절시키고 번개 피해를 예약한다.
+    /// 튄 번개는 무기 칸이 없는 발동 피해(비전)라 다시 튀지 않는다.
+    /// </summary>
+    private static void ChainShock(World w, Enemy from, float damage)
+    {
+        if (damage <= 0f || w.Spatial is not { } spatial) return;
+        Span<int> buf = stackalloc int[64];
+        var n = Math.Min(spatial.Query(from.Pos, ChainRange, buf), buf.Length);
+        Span<int> best = stackalloc int[ChainTargets];
+        Span<float> bestD = stackalloc float[ChainTargets];
+        best.Fill(-1);
+        bestD.Fill(float.MaxValue);
+        for (var i = 0; i < n; i++)
+        {
+            var o = w.Enemies[buf[i]];
+            if (!o.IsTargetable || !o.IsAlive || o.Id == from.Id) continue;
+            var d = Vector2.DistanceSquared(o.Pos, from.Pos);
+            for (var k = 0; k < ChainTargets; k++)
+            {
+                if (d >= bestD[k]) continue;
+                for (var j = ChainTargets - 1; j > k; j--) { best[j] = best[j - 1]; bestD[j] = bestD[j - 1]; }
+                best[k] = buf[i];
+                bestD[k] = d;
+                break;
+            }
+        }
+        foreach (var idx in best)
+        {
+            if (idx < 0) continue;
+            var o = w.Enemies[idx];
+            Procs.Stun(o, ShockStun);
+            w.Hero.PendingProcs.Add(new PendingProc(o.Id, o.Pos, 0f, damage, ChainDelay, "fx_electrocute"));
+        }
+    }
+
+    /// <summary>탐 걸기(불씨 터짐 — 2026-12-03): 피해 <paramref name="damage"/> 의 <see cref="BurnShare"/> 를 <see cref="BurnTime"/> 동안. 더 센 탐이 덮고, 같거나 약하면 시간만 새로.</summary>
+    public static void Ignite(Enemy e, float damage, float damagePct)
+    {
+        if (!e.IsAlive || damage <= 0f) return;
+        var dps = damage * BurnShare / BurnTime;
+        if (e.BurnTime <= 0f || dps >= e.BurnDps)
+        {
+            e.BurnDps = dps;
+            e.BurnPct = damagePct;
+            e.BurnSlot = -1;
+        }
+        if (e.BurnTime <= 0f) e.BurnTickIn = BurnTick;
+        e.BurnTime = BurnTime;
     }
 
     /// <summary>
