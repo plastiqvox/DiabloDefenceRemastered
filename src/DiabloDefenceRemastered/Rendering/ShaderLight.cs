@@ -32,8 +32,8 @@ public sealed class ShaderLight : IDisposable
     public const float OccSoft = 8f;
     /// <summary>부드러운 그림자의 빛 원반 반지름(월드 px, 2026-11-29 설정 "조명") — 빛 쪽 끝을 옆으로 이만큼 벌린 4줄기 평균.</summary>
     public const float SoftLightRadius = 16f;
-    /// <summary>주변광 가림(2026-11-29 설정 "조명"): 바닥 세기(사방이 다 막히면 이만큼 어둡게)·방 메시 밑동 세기·밑동이 닿는 높이(월드 px).</summary>
-    public const float AoStrength = 0.75f, AoWall = 0.35f, AoWallHeight = 22f;
+    /// <summary>주변광 가림(2026-11-29 설정 "조명"): 바닥 세기(사방이 다 막히면 이만큼 어둡게)·방 메시 밑동 세기·밑동이 닿는 높이(월드 px)·넓은 범위 바닥 세기·벽 안쪽 모서리 세기(2026-12-03 보강).</summary>
+    public const float AoStrength = 0.75f, AoWall = 0.35f, AoWallHeight = 22f, AoWide = 0.4f, AoCorner = 0.7f;
 
     /// <summary>부드러운 그림자(설정 <c>SoftShadows</c> — <c>WorldRenderer</c> 가 프레임마다 넣음). 끄면 빛을 점 하나로 한 줄기 32번(예전 그대로).</summary>
     public bool SoftShadows { get; set; }
@@ -296,6 +296,8 @@ public sealed class ShaderLight : IDisposable
         p["AoStrength"]?.SetValue(AoStrength);
         p["AoWall"]?.SetValue(NormalRT is not null ? AoWall : 0f);
         p["AoWallHeight"]?.SetValue(AoWallHeight);
+        p["AoWide"]?.SetValue(AoWide);
+        p["AoCorner"]?.SetValue(NormalRT is not null ? AoCorner : 0f);
         var rect = new RectF(camera.X, camera.Y, camera.X + viewSize.X, camera.Y + viewSize.Y);
         p["RectMin"]?.SetValue(new XnaVector2(rect.X0, rect.Y0));
         p["RectSize"]?.SetValue(new XnaVector2(rect.Width, rect.Height));

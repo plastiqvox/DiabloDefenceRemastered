@@ -17,6 +17,9 @@
 //
 // Ao 기법(2026-11-29 설정 "조명" — 주변광 가림, 3D 방 높이 지도만): 빛 지도 전체에 곱하기 혼합으로 한 번. 바닥 픽셀은 둘레 8방향 × 3거리의 물체 높이로
 // 하늘이 가린 만큼(벽 밑·모서리·기둥·석관 밑동) 어둡게, 법선 있는 방 메시 픽셀은 바닥에 가까운 밑동만 어둡게(바닥과 만나는 모서리). 유닛·앞 벽(법선 없음)은 그대로
+// 보강(2026-12-03 사용자 "AO 보강 진행"): ① 넓은 범위 — 바닥은 56·96px 거리도 봐서 높은 벽 가까이 바닥 전체가 은은하게 어두워진다(가까운 가림과 곱함)
+// ② 벽 안쪽 모서리 — 방 메시 픽셀은 바닥 자리에서 법선 쪽(벽 앞) 좌우 ±40·±75° 를 보고, 그 자리 물체가 이 픽셀 높이보다 높은 만큼 어둡게.
+//    곧은 벽 앞은 비어 있어 그대로, 두 벽·벽과 기둥이 만나는 안쪽 모서리는 옆 벽이 막아 세로 주름을 따라 꼭대기 가까이까지 어둡다
 #if OPENGL
     #define SV_POSITION POSITION
     #define VS_SHADERMODEL vs_3_0
@@ -46,6 +49,8 @@ float ShadowSoft;        // 0 = 빛을 점 하나로(한 줄기 32번), 0 보다
 float AoStrength;        // 바닥 주변광 가림 세기(사방이 다 막히면 이만큼 어둡게)
 float AoWall;            // 방 메시 밑동 어둡게 세기
 float AoWallHeight;      // 밑동 어둡게가 닿는 높이(월드 px)
+float AoWide;            // 넓은 범위 바닥 가림 세기(사방 먼 데까지 높은 벽이면 이만큼 더 어둡게)
+float AoCorner;          // 벽 안쪽 모서리 어둡게 세기
 
 // 0번 칸은 SpriteBatch 가 패스 적용 뒤 늘 그리는 텍스처(1px 흰색)로 덮는다 — 바닥·막힘 지도는 1·2번 칸에 고정하고, 0번 샘플러는 지워지지 않게 출력에 곱한다(값 1)
 texture SpriteTexture;
@@ -269,15 +274,34 @@ float4 AoPS(VSOut input) : COLOR0
         float3 raw = nt.rgb * 2.0 - 1.0;
         if (nt.a > 0.5 && dot(raw, raw) >= 0.5)
         {
-            float k = 1.0 - saturate(max(0.0, GroundY(g) - world.y) / AoWallHeight);
+            float h = max(0.0, GroundY(g) - world.y);
+            float k = 1.0 - saturate(h / AoWallHeight);
             ao = 1.0 - AoWall * k * k;
+            // 안쪽 모서리: 법선의 바닥 성분(법선 틀은 바닥 y × 2 — 월드로는 세로 반)이 있는 면만. 바닥 자리에서 벽 앞으로 6px 나가 좌우를 본다
+            float2 nf = raw.xy;
+            float side = length(nf);
+            if (AoCorner > 0.0 && side > 0.3)
+            {
+                nf /= side;
+                float2 base = float2(world.x, GroundY(g)) + float2(nf.x, nf.y * 0.5) * 6.0;
+                float occ = 0.0;
+                [unroll] for (int i = 0; i < 4; i++)
+                {
+                    float a = (i < 2 ? 0.6981317 : 1.3089969) * (i % 2 == 0 ? 1.0 : -1.0);   // ±40°·±75°
+                    float2 d = float2(nf.x * cos(a) - nf.y * sin(a), nf.x * sin(a) + nf.y * cos(a));
+                    d.y *= 0.5;
+                    occ += 0.6 * saturate((AoHeight(base + d * 10.0) - h) / 10.0)
+                         + 0.4 * saturate((AoHeight(base + d * 24.0) - h) / 24.0);
+                }
+                ao *= 1.0 - AoCorner * saturate(side * 1.4 - 0.4) * occ / 4.0;
+            }
         }
     }
     else
     {
         // 바닥: 둘레 8방향(픽셀마다 잡음으로 돌림) × 거리 8·18·32 에서 물체 높이 ÷ 거리(올려다보는 기울기) — 가까울수록 무겁게
         float j = Ign(world) * 0.7853982;
-        float occ = 0.0;
+        float occ = 0.0, wide = 0.0;
         [loop] for (int i = 0; i < 8; i++)
         {
             float a = j + i * 0.7853982;
@@ -285,8 +309,10 @@ float4 AoPS(VSOut input) : COLOR0
             occ += 0.5 * saturate(AoHeight(world + dir * 8.0) / 12.0)
                  + 0.3 * saturate(AoHeight(world + dir * 18.0) / 27.0)
                  + 0.2 * saturate(AoHeight(world + dir * 32.0) / 48.0);
+            wide += 0.6 * saturate(AoHeight(world + dir * 56.0) / 84.0)
+                  + 0.4 * saturate(AoHeight(world + dir * 96.0) / 144.0);
         }
-        ao = 1.0 - AoStrength * occ / 8.0;
+        ao = (1.0 - AoStrength * occ / 8.0) * (1.0 - AoWide * wide / 8.0);
     }
     return float4(lerp(1.0, ao, keep).xxx, 1);
 }
