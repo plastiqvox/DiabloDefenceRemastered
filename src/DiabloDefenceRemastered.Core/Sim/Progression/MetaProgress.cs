@@ -166,4 +166,36 @@ public static class MetaProgress
         newShards = shards - cost;
         return true;
     }
+
+    /// <summary>
+    /// 투자 되돌리기(2026-12-03 사용자 "어둠 파편 투자 제거도"): 마지막 단계 하나를 내리고 그 단계 비용을 전부 돌려준다.
+    /// 1단계 → 0 은 이 해금을 선행(<see cref="MetaUpgradeDef.Requires"/>)으로 둔 다른 해금이 1단계 이상이면 막는다(그것부터 되돌림). 0 단계면 거짓.
+    /// 저장 단계가 최대를 넘으면(정의가 줄어든 옛 저장) 넘는 단계는 0 파편으로 내린다.
+    /// </summary>
+    public static bool Refund(MetaRulesDef meta, MetaUpgradeDef u, IReadOnlyDictionary<string, int> ranks, int shards,
+                              out Dictionary<string, int> newRanks, out int newShards)
+    {
+        newRanks = new Dictionary<string, int>(ranks, StringComparer.Ordinal);
+        newShards = shards;
+        var r = Rank(ranks, u.Id);
+        if (r <= 0) return false;
+        if (RefundBlocked(meta, u, ranks)) return false;
+        newShards = shards + (r <= u.Costs.Count ? u.Costs[r - 1] : 0);
+        if (r == 1) newRanks.Remove(u.Id);
+        else newRanks[u.Id] = r - 1;
+        return true;
+    }
+
+    /// <summary>모든 투자 되돌리기: 단계를 다 비우고 쓴 비용 합을 돌려준다(최대를 넘는 단계는 0). 돌려준 양을 반환.</summary>
+    public static int RefundAll(MetaRulesDef meta, IReadOnlyDictionary<string, int> ranks)
+    {
+        var sum = 0;
+        foreach (var u in meta.Upgrades)
+            for (var k = 0; k < Math.Min(Rank(ranks, u.Id), u.Costs.Count); k++) sum += u.Costs[k];
+        return sum;
+    }
+
+    /// <summary>선행 때문에 되돌릴 수 없는가(1단계이고 이것을 선행으로 둔 해금이 1단계 이상).</summary>
+    public static bool RefundBlocked(MetaRulesDef meta, MetaUpgradeDef u, IReadOnlyDictionary<string, int> ranks) =>
+        Rank(ranks, u.Id) == 1 && meta.Upgrades.Any(o => o.Requires == u.Id && Rank(ranks, o.Id) >= 1);
 }

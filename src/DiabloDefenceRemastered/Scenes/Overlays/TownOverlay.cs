@@ -49,6 +49,7 @@ public sealed class TownOverlay(GameFlow flow) : IScene
     {
         _lines.Clear();
         _notice = null;
+        _refundAllArmed = false;   // 모두 되돌리기 확인은 같은 탭에서만(탭을 바꾸면 확인 문구가 지워지므로)
         if (Meta is not { } meta || meta.Npcs.Count == 0)
         {
             Npc = 0;
@@ -97,13 +98,17 @@ public sealed class TownOverlay(GameFlow flow) : IScene
             }
         }
         var pick = _menu.Update(input, mouse, out var moved);
-        if (moved) flow.App.Audio?.PlayUi("menu_move");
+        if (moved) { flow.App.Audio?.PlayUi("menu_move"); _refundAllArmed = false; }
         if (pick >= 0) Buy(pick);
+        // 투자 되돌리기(2026-12-03 사용자 "어둠 파편 투자 제거도"): X = 고른 줄 한 단계(전액 환불), R 두 번 = 모두
+        if (input.IsPressed(UiButtons.Skip)) Refund(_menu.Focus);
+        if (input.IsPressed(UiButtons.Reroll)) RefundAll();
     }
 
     /// <summary>줄 하나 사기(시험·자동 확인용으로 공개). 머리 줄·범위 밖이면 거짓.</summary>
     public bool Buy(int index)
     {
+        _refundAllArmed = false;
         if ((uint)index >= (uint)_lines.Count || _lines[index].Upgrade is not { } u) return false;
         var save = flow.App.Save;
         var open = TierOpen(u.Tier);
@@ -118,6 +123,53 @@ public sealed class TownOverlay(GameFlow flow) : IScene
         flow.App.Audio?.PlayUi("menu_select");
         flow.Log.Info($"META buy={u.Id} rank={ranks[u.Id]} shards={shards}");
         _notice = $"{u.Name} {ranks[u.Id]}단계";
+        return true;
+    }
+
+    /// <summary>R 을 한 번 눌러 "모두 되돌리기" 확인을 기다리는 중.</summary>
+    private bool _refundAllArmed;
+
+    /// <summary>줄 하나 한 단계 되돌리기(시험·자동 확인용으로 공개 — 전액 환불). 머리 줄·0 단계·선행 막힘이면 거짓.</summary>
+    public bool Refund(int index)
+    {
+        _refundAllArmed = false;
+        if ((uint)index >= (uint)_lines.Count || _lines[index].Upgrade is not { } u || Meta is not { } meta) return false;
+        var save = flow.App.Save;
+        if (!MetaProgress.Refund(meta, u, save.MetaRanks, save.MetaShards, out var ranks, out var shards))
+        {
+            _notice = MetaProgress.Rank(save.MetaRanks, u.Id) <= 0 ? "투자한 단계가 없다" : "이것을 먼저 요구하는 해금부터 되돌리라";
+            return false;
+        }
+        var back = shards - save.MetaShards;
+        save.SetMeta(ranks, shards);
+        flow.App.Audio?.PlayUi("menu_select");
+        flow.Log.Info($"META refund={u.Id} rank={MetaProgress.Rank(ranks, u.Id)} shards={shards}");
+        _notice = $"{u.Name} {MetaProgress.Rank(ranks, u.Id)}단계 — 파편 +{back}";
+        return true;
+    }
+
+    /// <summary>모두 되돌리기(공개 — 시험용): 첫 호출은 확인 문구만, 바로 다시 부르면 모든 단계를 비우고 전부 돌려준다.</summary>
+    public bool RefundAll()
+    {
+        if (Meta is not { } meta) return false;
+        var save = flow.App.Save;
+        var back = MetaProgress.RefundAll(meta, save.MetaRanks);
+        if (save.MetaRanks.Count == 0)
+        {
+            _notice = "투자한 것이 없다";
+            return false;
+        }
+        if (!_refundAllArmed)
+        {
+            _refundAllArmed = true;
+            _notice = $"[R] 한 번 더 — 모든 투자를 되돌리고 파편 +{back}";
+            return false;
+        }
+        _refundAllArmed = false;
+        save.SetMeta(new Dictionary<string, int>(StringComparer.Ordinal), save.MetaShards + back);
+        flow.App.Audio?.PlayUi("menu_select");
+        flow.Log.Info($"META refund_all shards={save.MetaShards}");
+        _notice = $"모든 투자를 되돌림 — 파편 +{back}";
         return true;
     }
 
@@ -190,7 +242,7 @@ public sealed class TownOverlay(GameFlow flow) : IScene
         }
         var bottom = Theme.Height - 46f;
         if (_notice is { } note) Ui.Centered(c, note, (Left + Right) / 2f, bottom, Theme.BodyText, Theme.Gold);
-        Ui.HintCentered(c, "[←/→] 사람 바꾸기   [↑/↓] 고르기   [Enter] 사기   [Esc] 닫기", (TabLeft + Right) / 2f, bottom + 22f, Theme.SmallText, Theme.TextDim);   // 키캡(2026-11-28 UI 리뷰)
+        Ui.HintCentered(c, "[←/→] 사람 바꾸기   [↑/↓] 고르기   [Enter] 사기   [X] 되돌리기   [R] 모두 되돌리기   [Esc] 닫기", (TabLeft + Right) / 2f, bottom + 22f, Theme.SmallText, Theme.TextDim);   // 키캡(2026-11-28 UI 리뷰)
         c.End();
     }
 }

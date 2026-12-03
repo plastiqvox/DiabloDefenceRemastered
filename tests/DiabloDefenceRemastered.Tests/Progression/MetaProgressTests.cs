@@ -48,6 +48,27 @@ public class MetaProgressTests
         Assert.True(MetaProgress.Buy(Def, R(("m_vit", 1)), 99, out _, out _));
     }
 
+    /// <summary>투자 되돌리기(2026-12-03 "어둠 파편 투자 제거도"): 마지막 단계 비용을 전부 돌려줌, 선행으로 쓰이는 1단계는 막힘, 모두 되돌리기 = 쓴 합.</summary>
+    [Fact]
+    public void Refund_LastRankFullCost_BlockedByDependent_RefundAllSum()
+    {
+        var meta = new MetaRulesDef { Upgrades = [Vit, Pot, Rer, Def, Orb] };
+        Assert.True(MetaProgress.Refund(meta, Vit, R(("m_vit", 2)), 0, out var ranks, out var left));
+        Assert.Equal((1, 20), (ranks["m_vit"], left));                                   // 2단계 비용 20
+        Assert.True(MetaProgress.Refund(meta, Vit, ranks, left, out ranks, out left));
+        Assert.False(ranks.ContainsKey("m_vit"));
+        Assert.Equal(30, left);
+        Assert.False(MetaProgress.Refund(meta, Vit, ranks, left, out _, out _));            // 0 단계
+
+        var withDef = R(("m_vit", 1), ("m_def", 1));
+        Assert.False(MetaProgress.Refund(meta, Vit, withDef, 0, out _, out var same));     // m_def 가 m_vit 을 요구
+        Assert.Equal(0, same);
+        Assert.True(MetaProgress.Refund(meta, Def, withDef, 0, out var noDef, out _));
+        Assert.True(MetaProgress.Refund(meta, Vit, noDef, 0, out _, out _));
+
+        Assert.Equal(10 + 20 + 5 + 5, MetaProgress.RefundAll(meta, R(("m_vit", 2), ("m_pot", 1), ("m_def", 1), ("m_gone", 3))));   // 모르는 해금은 0
+    }
+
     [Fact]
     public void ApplyStart_StatsPotionsRerollsDefiance_HpFull()
     {
