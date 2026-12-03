@@ -39,16 +39,21 @@
       // 능력치 카드(2026-11-15 사용자 결정 "레벨은 스텟을 성장시키는걸로" — 3장 중 하나, 판 끝까지 쌓임). 무기·패시브는 방 보상(마법서)에서만.
       // 아이콘 그림이 적어 색조로 가른다. 쿨 감소는 DamageMath.CooldownCap 에서 멈춘다.
       // 2026-11-18 육성 개편 1단계: 10 → 8종 — 회복력(초당 회복 +0.4)은 활력에, 집중(마나 회복 +2)은 마력에 합쳤다(한 장이 두 효과를 함께, 값은 그대로)
+      // 2026-12-03 육성 재설계(gdd 74.2 — 사용자 "레벨업하면 무조건 데미지 상승만 고르게 될 것"): 8 → 5종. 순수 피해 카드(힘)를 빼고 피해는 레벨 자동 성장(per_level)이 올린다.
+      // 기민(이동)은 민첩에, 강인(방어)은 활력에 합치고 한 장을 키웠다. 고르는 기준 = 빌드의 병목(쿨 ↔ 마나 ↔ 범위 ↔ 치명 ↔ 생존). 값은 출발값(측정해서 맞춘다)
       "stat_cards": [
-        { "id": "stat_strength",  "name": "힘",     "weight": 100, "stats": { "damage_pct": 0.08 },  "icon": { "sprite": "MagicMissileICon", "tint": [255, 140, 110] } },
-        { "id": "stat_vitality",  "name": "활력",   "weight": 100, "heal": 15, "stats": { "max_hp": 15, "regen": 0.4 }, "icon": { "sprite": "IncHealth" } },
-        { "id": "stat_dexterity", "name": "민첩",   "weight": 90,  "stats": { "cooldown_pct": 0.04 }, "icon": { "sprite": "IncMana", "tint": [190, 210, 255] } },
-        { "id": "stat_swiftness", "name": "기민",   "weight": 80,  "stats": { "move_pct": 0.05 },   "icon": { "sprite": "FieldRunner" } },
-        { "id": "stat_precision", "name": "정밀",   "weight": 80,  "stats": { "crit_chance": 0.04 }, "icon": { "sprite": "MagicMissileICon", "tint": [255, 220, 120] } },
-        { "id": "stat_fortitude", "name": "강인",   "weight": 80,  "stats": { "armor": 2 },          "icon": { "sprite": "IncHealth", "tint": [190, 190, 190] } },
-        { "id": "stat_reach",     "name": "범위",   "weight": 70,  "stats": { "area_pct": 0.08 },    "icon": { "sprite": "MagicMissileICon", "tint": [255, 180, 90] } },
-        { "id": "stat_mana",      "name": "마력",   "weight": 80,  "stats": { "max_mana": 15, "mana_regen": 2 }, "icon": { "sprite": "IncMana" } }
+        { "id": "stat_dexterity", "name": "민첩",   "weight": 100, "stats": { "cooldown_pct": 0.05, "move_pct": 0.04 }, "icon": { "sprite": "IncMana", "tint": [190, 210, 255] } },
+        { "id": "stat_mana",      "name": "마력",   "weight": 100, "stats": { "max_mana": 20, "mana_regen": 3 }, "icon": { "sprite": "IncMana" } },
+        { "id": "stat_reach",     "name": "범위",   "weight": 90,  "stats": { "area_pct": 0.12 },    "icon": { "sprite": "MagicMissileICon", "tint": [255, 180, 90] } },
+        { "id": "stat_precision", "name": "정밀",   "weight": 90,  "stats": { "crit_chance": 0.05, "crit_damage": 0.10 }, "icon": { "sprite": "MagicMissileICon", "tint": [255, 220, 120] } },
+        { "id": "stat_vitality",  "name": "활력",   "weight": 100, "heal": 25, "stats": { "max_hp": 25, "armor": 1 }, "icon": { "sprite": "IncHealth" } }
       ],
+      // 2026-12-03 사용자 "마나 회복은 그대로 두고 자동 회복은 빼자 — 로그라이크 특유의 쫄깃한 느낌이 없음": 활력 카드의 초당 회복을 뺐다(즉시 회복 25 는 고르는 순간 한 번이라 남김).
+      // 장비 접사 of Harmony(초당 회복)도 뺐다. 레벨이 올라 최대 체력이 늘어도 지금 체력은 채우지 않는다. 등불 "생명의 불"(그 영역 안에서만)은 남김
+      // 레벨 자동 성장(2026-12-03 74.2): 레벨 1 을 넘은 레벨마다 — 액트 1 끝(약 Lv17) 피해 +80%·체력 +64. 오른 체력만큼 지금 체력도 찬다
+      "per_level": { "damage_pct": 0.05, "max_hp": 4 },
+      // 희귀 능력치 카드(2026-12-03 74.2): 그 레벨 창부터 카드마다 8% 로 값 ×2(금색 테두리)
+      "rare": { "from_level": 5, "chance": 0.08, "mul": 2 },
       "stat_labels": {
         "damage": { "label": "피해" }, "tick_damage": { "label": "틱 피해" }, "cooldown": { "label": "쿨", "unit": "s" },
         "count": { "label": "발 수" }, "pierce": { "label": "관통" }, "speed": { "label": "속도" },
@@ -61,7 +66,7 @@
         "electrocute_damage": { "label": "번개 피해" }, "thorns_damage": { "label": "가시 피해" }, "comet_damage": { "label": "혜성 피해" }, "mana_on_kill": { "label": "처치 시 마나" },
         "guard_shield_pct": { "label": "보호막(최대 체력)", "format": "pct" }, "phase_rush_pct": { "label": "이동", "format": "pct" }, "execute_pct": { "label": "피해", "format": "pct" },
         "shock_stun": { "label": "기절", "unit": "s" },
-        "crit_chance": { "label": "치명", "format": "pct" }, "armor": { "label": "방어" }, "knockback_taken_pct": { "label": "받는 넉백", "format": "pct" },
+        "crit_chance": { "label": "치명", "format": "pct" }, "crit_damage": { "label": "치명 피해", "format": "pct" },"armor": { "label": "방어" }, "knockback_taken_pct": { "label": "받는 넉백", "format": "pct" },
         "blink_charges": { "label": "순간이동 칸" }, "blink_cast": { "label": "순간이동 시전", "unit": "s" }, "blink_recharge_pct": { "label": "순간이동 충전", "format": "pct" },
         "blink_distance": { "label": "순간이동 거리" }, "blink_invuln": { "label": "순간이동 무적", "unit": "s" }
       }

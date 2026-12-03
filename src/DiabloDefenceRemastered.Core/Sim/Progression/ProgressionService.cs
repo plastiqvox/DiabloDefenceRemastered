@@ -28,6 +28,7 @@ public sealed class ProgressionService(World world) : IProgression
         S.Xp += amount;
         world.RunStats.XpCollected += amount;
         world.Events.Current.XpGained.Add(new XpGained(amount, world.RunStats.XpCollected));
+        var was = S.Level;
         for (var need = XpToNext; S.Xp >= need; need = XpToNext)
         {
             S.Xp -= need;
@@ -35,6 +36,17 @@ public sealed class ProgressionService(World world) : IProgression
             S.PendingLevelUps++;
             world.Events.Current.LevelUpReady.Add(new LevelUpReady(S.Level));
         }
+        if (S.Level > was) GrowWithLevel();
+    }
+
+    /// <summary>
+    /// 레벨 자동 성장(2026-12-03 육성 재설계 74.2 — <c>rules.level_up.per_level</c>): 능력치를 다시 셈한다.
+    /// 늘어난 최대 체력만큼 지금 체력을 채우지는 않는다(같은 날 사용자 "자동 회복은 빼자 — 쫄깃한 느낌" — 레벨업이 회복 수단이 되지 않게).
+    /// </summary>
+    private void GrowWithLevel()
+    {
+        if (world.Defs.Rules.LevelUp is not { PerLevel.Count: > 0 }) return;
+        HeroStats.Recompute(world);
     }
 
     // ── 레벨업 ───────────────────────────────────────────────────
@@ -54,7 +66,13 @@ public sealed class ProgressionService(World world) : IProgression
         if (rules.StatCards.Count > 0)
         {
             var stats = new List<LevelUpCard>(rules.Cards);
-            foreach (var c in Build.Draw(rng, Build.StatCandidates(world), rules.Cards)) stats.Add(Build.Card(world, c));
+            foreach (var c in Build.Draw(rng, Build.StatCandidates(world), rules.Cards))
+            {
+                var card = Build.Card(world, c);
+                // 희귀 카드(2026-12-03 74.2): 그 레벨부터 카드마다 확률로 값 × mul
+                if (rules.Rare is { Chance: > 0f } rare && forLevel >= rare.FromLevel && rng.Chance(rare.Chance)) card = Build.Rare(world, card, rare.Mul);
+                stats.Add(card);
+            }
             return new LevelUpOffer(forLevel, stats, S.RerollsLeft);
         }
         var pool = Build.LevelUpCandidates(world, rules.Weights);

@@ -303,7 +303,7 @@ public sealed class UiPreviewScene(AppServices app) : IScene
         hero.Equipment[(int)EquipSlot.Shield] = Item("eq_large_shield");
         hero.Equipment[(int)EquipSlot.Staff] = Item("eq_long_staff", suffix: ("af_jaguar", 20f));
         hero.Equipment[(int)EquipSlot.Ring1] = Item("eq_ring", ("af_jagged", 0.04f));
-        hero.Equipment[(int)EquipSlot.Ring2] = Item("eq_ring", suffix: ("af_harmony", 0.5f));
+        hero.Equipment[(int)EquipSlot.Ring2] = Item("eq_ring", suffix: ("af_protection", 1f));
     }
 
     // ── 그리기 ───────────────────────────────────────

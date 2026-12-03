@@ -30,6 +30,9 @@ public static class HeroStats
             if (hero.Blessings[i].Def is { } b) Add(s, b, hero.Blessings[i].Level);
         var mods = world.Combat.Mods;
         for (var i = 0; i < mods.Length; i++) s[(StatKey)i] += mods[i];
+        // 레벨 자동 성장(2026-12-03 육성 재설계 74.2): (레벨 − 1) × rules.level_up.per_level
+        if (world.Defs.Rules.LevelUp is { PerLevel.Count: > 0 } levelUp && world.Combat.Level > 1)
+            foreach (var (k, v) in levelUp.PerLevel) s[k] += v * (world.Combat.Level - 1);
         // 등불 버프(2026-11-21 — 켠 방 등불 영역 안·나간 뒤 잠깐, Lantern): 장비 상한 자르기 전에 더한다
         if (Lantern.ActiveBuff(world) is { } lampBuff)
             foreach (var (k, v) in lampBuff.Stats) s[k] += v;

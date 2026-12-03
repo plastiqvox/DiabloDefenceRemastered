@@ -10,7 +10,7 @@ namespace DiabloDefenceRemastered.Tests.Progression;
 /// </summary>
 public class StatCardTests
 {
-    private static GameDefs WithStatCards(bool xpOnKill = false)
+    private static GameDefs WithStatCards(bool xpOnKill = false, RareCardDef? rare = null, Dictionary<StatKey, float>? perLevel = null)
     {
         var d = CombatKit.Defs();
         var rules = d.Rules.LevelUp! with
@@ -25,7 +25,7 @@ public class StatCardTests
         };
         return new GameDefs
         {
-            Rules = d.Rules with { LevelUp = rules with { XpOnKill = xpOnKill } },
+            Rules = d.Rules with { LevelUp = rules with { XpOnKill = xpOnKill, Rare = rare, PerLevel = perLevel ?? [] } },
             Sprites = d.Sprites, SpriteSets = d.SpriteSets, Effects = d.Effects, Projectiles = d.Projectiles,
             Weapons = d.Weapons, Passives = d.Passives, HeroClasses = d.HeroClasses,
             Tilesets = d.Tilesets, Maps = d.Maps, Stages = d.Stages, Enemies = d.Enemies, Rewards = d.Rewards, Pickups = d.Pickups,
@@ -69,6 +69,48 @@ public class StatCardTests
         Assert.Equal(max + w.Combat.Mods[(int)StatKey.MaxHp], w.Hero.MaxHp);
     }
 
+    /// <summary>
+    /// 2026-12-03 육성 재설계(gdd 74.2): 레벨 자동 성장 — (레벨 − 1) × per_level 이 능력치에 붙는다. 지금 체력은 채우지 않는다(같은 날 "자동 회복은 빼자").
+    /// 희귀 카드 — 그 레벨 창부터 확률(여기선 1)로 값 × mul, 고르면 그 배율로 쌓인다. 그 레벨 전 창에는 없다.
+    /// </summary>
+    [Fact]
+    public void PerLevel_Growth_And_RareCards()
+    {
+        var d = WithStatCards(rare: new RareCardDef { FromLevel = 3, Chance = 1f, Mul = 2f },
+                              perLevel: new Dictionary<StatKey, float> { [StatKey.DamagePct] = 0.05f, [StatKey.MaxHp] = 4f });
+        var t = CombatKit.World(d);
+        var w = t.World;
+        var p = (ProgressionService)w.Progression!;
+        var max = w.Hero.MaxHp;
+        var hp = w.Hero.Hp;
+        p.AddXp(p.XpToNext);   // Lv2
+        Assert.Equal(2, p.Level);
+        Assert.Equal(0.05f, w.Hero.Stats[StatKey.DamagePct], 3);
+        Assert.Equal(max + 4, w.Hero.MaxHp);
+        Assert.Equal(hp, w.Hero.Hp, 3);   // 레벨업은 회복이 아님(2026-12-03 "자동 회복은 빼자")
+        Assert.All(p.Offer().Cards, c => Assert.False(c.Rare));   // Lv2 창 — 희귀는 Lv3 부터
+        p.Choose(p.Offer().Cards.ToList().FindIndex(c => c.Id != "s_vit"));
+
+        p.AddXp(p.XpToNext);   // Lv3
+        var offer = p.Offer();
+        Assert.All(offer.Cards, c => Assert.True(c.Rare));
+        var vit = offer.Cards.ToList().FindIndex(c => c.Id == "s_vit");
+        if (vit < 0) return;   // 뽑기에 활력이 없으면 쌓임 확인은 건너뜀(씨앗 고정이라 늘 같은 결과)
+        Assert.Contains(offer.Cards[vit].Lines, l => l.Contains("40"));
+        p.Choose(vit);
+        Assert.Equal(40f, w.Combat.Mods[(int)StatKey.MaxHp], 3);
+    }
+
+    /// <summary>치명 피해(2026-12-03 정밀 카드): 치명 배율 = 2 + crit_damage, 반올림 뒤 방어를 뺀다.</summary>
+    [Fact]
+    public void CritDamage_AddsToCritMultiplier()
+    {
+        Assert.Equal(20, Core.Sim.Combat.DamageMath.HeroToEnemy(10f, 0f, true, 0));
+        Assert.Equal(25, Core.Sim.Combat.DamageMath.HeroToEnemy(10f, 0f, true, 0, 0.5f));
+        Assert.Equal(22, Core.Sim.Combat.DamageMath.HeroToEnemy(10f, 0f, true, 3, 0.5f));
+        Assert.Equal(10, Core.Sim.Combat.DamageMath.HeroToEnemy(10f, 0f, false, 0, 0.5f));   // 치명 아니면 그대로
+    }
+
     /// <summary>경험치 보석 없애기(2026-11-15 — <c>xp_on_kill</c>): 처치 순간 경험치가 바로 들어오고 보석은 떨어지지 않는다. 끄면 예전처럼 보석.</summary>
     [Theory]
     [InlineData(true)]
@@ -96,7 +138,7 @@ public class StatCardTests
     public void RealData_HasStatCards_ElixirGivesPassives()
     {
         var hero = RealData.Read("rules/hero.json")["rules"]!["level_up"]!["stat_cards"]!.AsArray();
-        Assert.True(hero.Count >= 6);
+        Assert.True(hero.Count >= 5);   // 2026-12-03 육성 재설계 8 → 5종
         var tome = RealData.Read("rewards.json")["rewards"]!.AsArray().First(r => (string?)r!["id"] == "reward_elixir")!;   // 2026-11-18 패시브는 엘릭서(마법서는 키 주문만)
         Assert.True((float)tome["cards"]!["new_passive"]! > 0f);
     }

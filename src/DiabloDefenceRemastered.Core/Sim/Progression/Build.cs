@@ -295,6 +295,10 @@ internal static class Build
         }
     }
 
+    /// <summary>희귀 능력치 카드(2026-12-03 74.2): 값 × <paramref name="mul"/>, 문구도 그 값으로. 능력치 카드가 아니면 그대로.</summary>
+    public static LevelUpCard Rare(World world, LevelUpCard card, float mul) =>
+        card.Kind == CardKind.Filler && Filler(world, card.Id) is { } f ? card with { Mul = mul, Lines = FillerLines(world, f, mul) } : card;
+
     /// <summary>원소 이름(카드 — 2026-11-18).</summary>
     public static string ElementName(Element e) => e switch { Element.Fire => "불", Element.Lightning => "번개", Element.Cold => "냉기", Element.Poison => "독", _ => "비전" };
 
@@ -352,13 +356,13 @@ internal static class Build
         return lines;
     }
 
-    private static IReadOnlyList<string> FillerLines(World world, FillerCardDef f)
+    private static IReadOnlyList<string> FillerLines(World world, FillerCardDef f, float mul = 1f)
     {
         var lines = new List<string>(2);
-        if (f.Heal > 0f) lines.Add($"체력 +{Num(f.Heal, null)}");
+        if (f.Heal > 0f) lines.Add($"체력 +{Num(f.Heal * mul, null)}");
         var labels = world.Defs.Rules.LevelUp?.StatLabels;
         foreach (var (key, v) in f.Stats)
-            if (labels is not null && labels.TryGetValue(StatKeys.JsonName(key), out var label)) lines.Add($"{label.Label} {Signed(v, label)}");
+            if (labels is not null && labels.TryGetValue(StatKeys.JsonName(key), out var label)) lines.Add($"{label.Label} {Signed(v * mul, label)}");
         return lines;
     }
 
@@ -444,7 +448,7 @@ internal static class Build
                 break;
             }
             case CardKind.Filler:
-                ApplyFiller(world, Filler(world, card.Id));
+                ApplyFiller(world, Filler(world, card.Id), card.Mul);
                 return;
         }
         world.Combat.StatsDirty = true;
@@ -485,13 +489,13 @@ internal static class Build
     /// </summary>
     public const int BundlePassiveBase = WeaponSlots.SlotCount;
 
-    /// <summary>채움 카드(체력·판 끝까지 능력치 — 짐 <c>Mods</c>).</summary>
-    public static void ApplyFiller(World world, FillerCardDef? f)
+    /// <summary>채움 카드(체력·판 끝까지 능력치 — 짐 <c>Mods</c>). <paramref name="mul"/> = 희귀 카드 배율(2026-12-03).</summary>
+    public static void ApplyFiller(World world, FillerCardDef? f, float mul = 1f)
     {
         if (f is null) return;
-        foreach (var (k, v) in f.Stats) world.Combat.Mods[(int)k] += v;
+        foreach (var (k, v) in f.Stats) world.Combat.Mods[(int)k] += v * mul;
         HeroStats.Recompute(world);
-        world.Hero.Hp = MathF.Min(world.Hero.MaxHp, world.Hero.Hp + f.Heal);
+        world.Hero.Hp = MathF.Min(world.Hero.MaxHp, world.Hero.Hp + f.Heal * mul);
     }
 
     /// <summary><c>단련</c>(<c>rules.level_up.temper</c>) — 강화할 것이 없을 때의 공통 대체(기획 4.4).</summary>

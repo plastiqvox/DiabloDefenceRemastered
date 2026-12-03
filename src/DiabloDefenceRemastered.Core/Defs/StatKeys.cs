@@ -65,6 +65,8 @@ public enum StatKey : byte
     [JsonStringEnumMemberName("blink_invuln")] BlinkInvuln,
     /// <summary>가시(2026-11-21 패시브 — 옛 우두머리 오라 손즈를 옮김): 몸으로 때린 적(근접·돌진)에게 되돌리는 피해(주인공 피해 % 를 거침).</summary>
     [JsonStringEnumMemberName("thorns_damage")] ThornsDamage,
+    /// <summary>치명 피해 더하기(2026-12-03 육성 재설계 74.2 — 정밀 카드): 치명 배율 = 2 + 값.</summary>
+    [JsonStringEnumMemberName("crit_damage")] CritDamage,
 }
 
 /// <summary>
@@ -103,7 +105,7 @@ public enum StatSources : byte
 
 public static class StatKeys
 {
-    public const int Count = 35;   // 2026-11-29 frost_slow 없앰, 2026-11-21 thorns_damage, 2026-11-18 blink_invuln, 2026-11-15 max_mana·mana_regen·mana_shield, 발동 패시브·CC 11
+    public const int Count = 36;   // 2026-12-03 crit_damage(육성 재설계 74.2), 2026-11-29 frost_slow 없앰, 2026-11-21 thorns_damage, 2026-11-18 blink_invuln, 2026-11-15 max_mana·mana_regen·mana_shield, 발동 패시브·CC 11
     public const int EnemyCount = 6;
 
     private static readonly Dictionary<string, StatKey> HeroByName = BuildNames<StatKey>();

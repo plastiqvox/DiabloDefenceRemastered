@@ -118,7 +118,7 @@ public static class RunText
     public static string CardLevel(LevelUpCard card) => card.Kind switch
     {
         CardKind.NewWeapon or CardKind.NewPassive => "새로 얻음",
-        CardKind.Filler => "",
+        CardKind.Filler => card.Rare ? string.Create(Inv, $"희귀 — 값 ×{card.Mul:0.#}") : "",   // 희귀 능력치 카드(2026-12-03 gdd 74.2)
         _ => string.Create(Inv, $"Lv {card.FromLevel} → {card.ToLevel}"),
     };
 

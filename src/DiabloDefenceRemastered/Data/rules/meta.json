@@ -22,7 +22,7 @@
       ],
       "upgrades": [
         // 페핀(생존)
-        { "id": "meta_vitality", "name": "시작 활력", "desc": "판 시작에 활력 카드 1장(최대 체력 +15·회복 +0.4)", "npc": "pepin", "category": "stats",
+        { "id": "meta_vitality", "name": "시작 활력", "desc": "판 시작에 활력 카드 1장(최대 체력 +25·체력 +25·방어 +1)", "npc": "pepin", "category": "stats",
           "costs": [20, 40, 70], "start_cards": { "stat_vitality": 1 }, "icon": { "sprite": "IncHealth" } },
         { "id": "meta_potions", "name": "시작 물약", "desc": "시작 체력 물약 +1", "npc": "pepin", "category": "start",
           "costs": [20, 50], "potions": 1, "icon": { "sprite": "IncHealth", "tint": [255, 120, 120] } },
@@ -33,23 +33,24 @@
           "costs": [40, 90], "potion_speed": 1, "icon": { "sprite": "IncHealth", "tint": [255, 210, 160] } },
         { "id": "meta_defiance", "name": "죽음 거부", "desc": "죽어도 체력 50% 로 한 번 되살아남", "npc": "pepin", "category": "defiance",
           "costs": [80], "death_defiance": 1, "icon": { "sprite": "IncHealth", "tint": [255, 230, 150] } },
-        { "id": "meta_fortitude", "name": "시작 강인", "desc": "판 시작에 강인 카드 1장(방어 +2)", "npc": "pepin", "tier": 2, "category": "stats",
-          "costs": [60, 100], "start_cards": { "stat_fortitude": 1 }, "icon": { "sprite": "IncHealth", "tint": [190, 190, 190] } },
+        { "id": "meta_fortitude", "name": "시작 범위", "desc": "판 시작에 범위 카드 1장(범위 +12%)", "npc": "pepin", "tier": 2, "category": "stats",
+          "costs": [60, 100], "start_cards": { "stat_reach": 1 }, "icon": { "sprite": "MagicMissileICon", "tint": [255, 180, 90] } },
         { "id": "meta_vitality_2", "name": "시작 활력 II", "desc": "판 시작에 활력 카드 1장 더", "npc": "pepin", "tier": 2, "category": "stats",
           "costs": [100, 150], "start_cards": { "stat_vitality": 1 }, "icon": { "sprite": "IncHealth" } },
         { "id": "meta_defiance_2", "name": "죽음 거부 II", "desc": "되살아남 한 번 더", "npc": "pepin", "tier": 2, "category": "defiance",
           "costs": [200], "death_defiance": 1, "icon": { "sprite": "IncHealth", "tint": [255, 230, 150] } },
 
-        // 아드리아(마력) — 바람걸음(이동 +3%)은 시작 기민 카드로(이동 출처를 지우지 않음)
-        { "id": "meta_power", "name": "시작 힘", "desc": "판 시작에 힘 카드 1장(피해 +8%)", "npc": "adria", "category": "stats",
-          "costs": [25, 50, 80], "start_cards": { "stat_strength": 1 }, "icon": { "sprite": "MagicMissileICon", "tint": [255, 140, 110] } },
-        { "id": "meta_mana", "name": "시작 마력", "desc": "판 시작에 마력 카드 1장(최대 마나 +15·마나 회복 +2)", "npc": "adria", "category": "stats",
+        // 아드리아(마력) — 2026-12-03 육성 재설계(gdd 74.2·74.6): 힘·기민·강인 카드가 없어져 시작 힘은 피해 직접(+5%/단계), 시작 기민 → 시작 정밀, 시작 강인 → 시작 범위(id 는 그대로 — 산 단계가 이어짐).
+        // 마을 재편(74.6) 때 다시 정한다
+        { "id": "meta_power", "name": "시작 힘", "desc": "판 시작 피해 +5%(단계마다)", "npc": "adria", "category": "stats",
+          "costs": [25, 50, 80], "stats": { "damage_pct": 0.05 }, "icon": { "sprite": "MagicMissileICon", "tint": [255, 140, 110] } },
+        { "id": "meta_mana", "name": "시작 마력", "desc": "판 시작에 마력 카드 1장(최대 마나 +20·마나 회복 +3)", "npc": "adria", "category": "stats",
           "costs": [20, 45], "start_cards": { "stat_mana": 1 }, "icon": { "sprite": "IncMana" } },
-        { "id": "meta_swift", "name": "시작 기민", "desc": "판 시작에 기민 카드 1장(이동 +5%)", "npc": "adria", "category": "stats",
-          "costs": [25, 55], "start_cards": { "stat_swiftness": 1 }, "icon": { "sprite": "FieldRunner" } },
-        { "id": "meta_power_2", "name": "시작 힘 II", "desc": "판 시작에 힘 카드 1장 더", "npc": "adria", "tier": 2, "category": "stats",
-          "costs": [110, 160], "start_cards": { "stat_strength": 1 }, "icon": { "sprite": "MagicMissileICon", "tint": [255, 140, 110] } },
-        { "id": "meta_dexterity", "name": "시작 민첩", "desc": "판 시작에 민첩 카드 1장(쿨 -4%)", "npc": "adria", "tier": 2, "category": "stats",
+        { "id": "meta_swift", "name": "시작 정밀", "desc": "판 시작에 정밀 카드 1장(치명 +5%·치명 피해 +10%)", "npc": "adria", "category": "stats",
+          "costs": [25, 55], "start_cards": { "stat_precision": 1 }, "icon": { "sprite": "MagicMissileICon", "tint": [255, 220, 120] } },
+        { "id": "meta_power_2", "name": "시작 힘 II", "desc": "판 시작 피해 +5% 더(단계마다)", "npc": "adria", "tier": 2, "category": "stats",
+          "costs": [110, 160], "stats": { "damage_pct": 0.05 }, "icon": { "sprite": "MagicMissileICon", "tint": [255, 140, 110] } },
+        { "id": "meta_dexterity", "name": "시작 민첩", "desc": "판 시작에 민첩 카드 1장(쿨 -5%·이동 +4%)", "npc": "adria", "tier": 2, "category": "stats",
           "costs": [80, 120], "start_cards": { "stat_dexterity": 1 }, "icon": { "sprite": "IncMana", "tint": [190, 210, 255] } },
 
         // 아드리아 — 염력(2026-11-24 사용자 "염력 관련된 것도 업그레이드 요소에 — 근처만 가도 루팅되게 하는 것 정도", "템은 직접 먹어야 함, 일정 시간 지나면 사라지게 — 이것도 투자하는 요소로").

@@ -13,10 +13,14 @@ public static class DamageMath
     /// <summary>적 능력 쿨다운 배율 하한(설계서 6.7).</summary>
     public const float EnemyCooldownFloor = 0.3f;
 
-    /// <summary>round(d×(1+pct))×(crit?2:1) − armor, ≥1.</summary>
-    public static int HeroToEnemy(float weaponDamage, float damagePct, bool crit, int enemyArmor)
+    /// <summary>치명 기본 배율.</summary>
+    public const float CritBase = 2f;
+
+    /// <summary>round(d×(1+pct)) × (치명이면 2 + <paramref name="critBonus"/> — 2026-12-03 치명 피해, 정수로 반올림) − armor, ≥1.</summary>
+    public static int HeroToEnemy(float weaponDamage, float damagePct, bool crit, int enemyArmor, float critBonus = 0f)
     {
-        var d = Round(weaponDamage * (1f + damagePct)) * (crit ? 2 : 1) - enemyArmor;
+        var hit = Round(weaponDamage * (1f + damagePct));
+        var d = (crit ? Round(hit * (CritBase + MathF.Max(0f, critBonus))) : hit) - enemyArmor;
         return Math.Max(1, d);
     }
 

@@ -4,9 +4,13 @@ public enum CardKind : byte { NewWeapon, WeaponUpgrade, NewPassive, PassiveUpgra
 
 /// <summary>
 /// 레벨업 카드 한 장 (기획 4.4·12.2). Lines = 이번 레벨에서 바뀌는 수치 문구(<c>"피해 14 → 18"</c>),
-/// <c>stat_labels</c> 로 만든다(설계서 6.10).
+/// <c>stat_labels</c> 로 만든다(설계서 6.10). <paramref name="Mul"/> = 능력치 카드 값 배율(1 = 보통, 희귀면 <c>rules.level_up.rare.mul</c> — 2026-12-03 74.2).
 /// </summary>
-public sealed record LevelUpCard(CardKind Kind, string Id, string Name, IconDef? Icon, int FromLevel, int ToLevel, IReadOnlyList<string> Lines);
+public sealed record LevelUpCard(CardKind Kind, string Id, string Name, IconDef? Icon, int FromLevel, int ToLevel, IReadOnlyList<string> Lines, float Mul = 1f)
+{
+    /// <summary>희귀 능력치 카드(값 배율이 1 보다 큼).</summary>
+    public bool Rare => Mul > 1f;
+}
 
 /// <summary>
 /// 교체로 버릴 칸(2026-11-15 사용자 결정 "꽉 차면 교체"): <paramref name="Passive"/> 면 패시브 그릇 <paramref name="Slot"/>, 아니면 무기 그릇 <paramref name="Slot"/>

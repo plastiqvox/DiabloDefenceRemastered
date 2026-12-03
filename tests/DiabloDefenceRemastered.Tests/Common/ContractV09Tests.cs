@@ -189,7 +189,7 @@ public class ContractV09Tests
         Assert.False(r.HasErrors, string.Join("\n", r.Errors));
         var d = r.Defs;
         Assert.Equal(18, d.ItemBases.Count);
-        Assert.Equal(11, d.ItemAffixes.Count);
+        Assert.Equal(10, d.ItemAffixes.Count);   // 2026-12-03 of Harmony(체력 자동 회복) 뺌
         Assert.Equal(new HashSet<string> { "peddler" }, d.Merchants.All.Select(m => m.Id).ToHashSet());   // 2026-11-28 상인 셋 → 구울 넝마주이 하나
         Assert.Equal(15f, d.Rules.Equipment!.ArmorCap);                                     // v0.9.2 열린 질문 52 답
         Assert.Equal(13f, new[] { "eq_full_helm", "eq_breast_plate", "eq_kite_shield" }.Sum(id => d.ItemBases.Get(id).Stats[StatKey.Armor]));   // 판금 셋 13 ≤ 15
@@ -255,7 +255,7 @@ public class ContractV09Tests
                                   HpIn: 62.5f, GoldSpent: 180, Shop: "smith", Potions: 2, Drunk: 1);
         var snap = new RunSnapshot(RunSnapshot.CurrentFormat, 9ul, "a1", null, "a2", 2, "abcd1234", FullCarry(), stats, new FairnessCounters(), 777,
                                    new RunDepth(1, 6), [room], ["smith", "witch"]);
-        Assert.Equal(13, RunSnapshot.CurrentFormat);   // StatKey.FrostSlow 없앰에서 13, StatKey.ThornsDamage 에서 12, RoomRecord.Collapsed 없앰에서 11, StatKey.BlinkInvuln 에서 10, v0.9 WP1g 에서 2, 보스 묶음 B(StatKey 셋)에서 3, 순간이동 거리 키(StatKey.BlinkDistance)에서 4, 영구 성장(RunStats.Shards·DeathDefiance)에서 5, 마나 StatKey 둘에서 6
+        Assert.Equal(14, RunSnapshot.CurrentFormat);   // StatKey.CritDamage 에서 14, StatKey.FrostSlow 없앰에서 13, StatKey.ThornsDamage 에서 12, RoomRecord.Collapsed 없앰에서 11, StatKey.BlinkInvuln 에서 10, v0.9 WP1g 에서 2, 보스 묶음 B(StatKey 셋)에서 3, 순간이동 거리 키(StatKey.BlinkDistance)에서 4, 영구 성장(RunStats.Shards·DeathDefiance)에서 5, 마나 StatKey 둘에서 6
         var json = snap.ToJson();
         var back = RunSnapshot.FromJson(json);
         Assert.Equal(json, back.ToJson());

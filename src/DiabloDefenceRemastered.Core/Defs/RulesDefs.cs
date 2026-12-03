@@ -412,6 +412,13 @@ public sealed record LevelUpRulesDef
     /// 무기·패시브는 방 보상(마법서)에서만 얻는다. 고른 능력치는 채움 카드처럼 판 끝까지 쌓인다(짐 <c>Mods</c>). 비어 있으면 예전 무기·패시브 레벨업.
     /// </summary>
     public IReadOnlyList<FillerCardDef> StatCards { get; init; } = [];
+    /// <summary>
+    /// 레벨 자동 성장(2026-12-03 육성 재설계 74.2 — 사용자 "레벨업하면 무조건 데미지 상승만 고르게 될 것"): 레벨 1 을 넘은 레벨마다 더하는 능력치.
+    /// 피해는 카드가 아니라 레벨이 올린다. <c>HeroStats.Recompute</c> 가 (레벨 − 1) × 값으로 더한다.
+    /// </summary>
+    public IReadOnlyDictionary<StatKey, float> PerLevel { get; init; } = new Dictionary<StatKey, float>();
+    /// <summary>희귀 능력치 카드(74.2): 없으면 희귀 없음.</summary>
+    public RareCardDef? Rare { get; init; }
     /// <summary>처치 순간 경험치를 바로 준다(2026-11-15 사용자 결정 "경험치 보석을 없애기") — 거짓이면 예전처럼 경험치 보석을 떨어뜨림.</summary>
     public bool XpOnKill { get; init; }
     /// <summary>
@@ -443,6 +450,14 @@ public sealed record FillerCardDef
     public IconDef? Icon { get; init; }
     /// <summary>능력치 카드 뽑기 가중(<see cref="LevelUpRulesDef.StatCards"/> 에서만 — 2026-11-15).</summary>
     public float Weight { get; init; } = 1f;
+}
+
+/// <summary>희귀 능력치 카드(2026-12-03 육성 재설계 74.2): 창의 레벨이 <see cref="FromLevel"/> 이상이면 카드마다 <see cref="Chance"/> 로 값 × <see cref="Mul"/>.</summary>
+public sealed record RareCardDef
+{
+    public int FromLevel { get; init; } = 5;
+    public float Chance { get; init; }
+    public float Mul { get; init; } = 2f;
 }
 
 public enum StatFormat : byte { Abs, Pct }

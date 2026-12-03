@@ -225,6 +225,7 @@ public sealed class LevelUpOverlay(GameFlow flow, World world, bool reward) : IS
             Ui.Panel(c, r);
             var weapon = card.Kind is CardKind.NewWeapon or CardKind.WeaponUpgrade || _offer.Source != OfferSource.LevelUp;
             c.Fill(new RectF(r.X0, r.Y0, r.X1, r.Y0 + 6), weapon ? Theme.WeaponBand : Theme.PassiveBand, rise);
+            if (card.Rare) Ui.Outline(c, r.Inflate(3), Theme.Gold, rise);   // 희귀 능력치 카드(2026-12-03 gdd 74.2) — 금색 바깥 테두리
             if (i == _focus) Ui.Outline(c, r, Theme.Focus, rise);
             Ui.Icon(c, world.Defs, card.Icon, new RectF(r.X0 + 10, r.Y0 + 14, r.X0 + 58, r.Y0 + 62), rise);
             CardKey(c, r, i, rise);

@@ -48,7 +48,7 @@ public sealed class DamageResolveSystem : ISimSystem
             // 원소(2026-11-18 — 저항·얼음 추가·번개 흔들림, Elements)
             var element = Weapons.Elements.Of(world, r);
             var applied = DamageMath.HeroToEnemy(r.Amount * Weapons.Procs.DamageMul(world, e, r) * Weapons.Elements.DamageMul(world, e, r, element),
-                                                 r.DamagePct, crit, DamageMath.Round(armor));
+                                                 r.DamagePct, crit, DamageMath.Round(armor), crit ? world.Hero.Stats[StatKey.CritDamage] : 0f);
             e.Hp -= applied;
             e.HitFlashTime = HitFlash;
             e.LastHurtTick = world.Tick;
