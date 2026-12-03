@@ -2278,7 +2278,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     /// 앞벽 새는 빛(2026-12-03): 빠진 돌 틈·창살 창(<see cref="RoomMesh.Leaks"/>)마다 따뜻한 빛 덩이를 빛 곱한 뒤 더한다. 높이 지도에 틈이 없어 빛 셰이더로는 틈 안이 그림자였다.
     /// 빛 덩이는 틈보다 크게 그리되 방 깊이(<see cref="DepthRead"/>)로 둘레 돌·쇠막대 뒤에 가려 구멍 안에만 보인다 — 틈은 바깥 면 바로 안쪽, 창은 안쪽 면(쇠막대 뒤) 자리.
     /// 깊이는 <paramref name="depthFx"/>(SpriteNoShadow — 발 y ÷ 4096 을 그 자리에 세운 세로 판의 시선 깊이로)가 바꾼다. 일반 SpriteBatch 깊이는 방 메시 깊이와 단위가 달라 다 가려졌다.
-    /// 세기는 가장 가까운 횃불이 가까울수록 세고(<see cref="LeakReach"/> 밖이면 0) 그 횃불과 같은 박자로 일렁인다(벽 너머 방 안 횃불 빛이 새는 것처럼).
+    /// 세기는 같은 앞벽의 가장 가까운 횃불이 가까울수록 세고(<see cref="LeakReach"/> 밖이면 0) 그 횃불과 같은 박자로 일렁인다(벽 너머 방 안 횃불 빛이 새는 것처럼).
     /// </summary>
     private void DrawWallLeaks(SpriteBatch batch, Matrix toTarget, Texture2D glow, RoomMesh room, float time, RectF view, Effect? depthFx)
     {
@@ -2296,6 +2296,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var near = default(Microsoft.Xna.Framework.Vector3);
             foreach (var t in room.Torches)
             {
+                // 같은 앞벽 횃불만(벽 두께 방향 좌표가 1.5칸 안) — 뒤 벽 모서리 횃불에 앞벽 끝 틈이 켜져 어두운 벽 위에 빛만 떠 보였다(2026-12-03 사용자 "5시쪽은?")
+                if (MathF.Abs(l.AlongX ? t.Y - p.Y : t.X - p.X) > 1.5f) continue;
                 var d2 = (t.X - p.X) * (t.X - p.X) + (t.Y - p.Y) * (t.Y - p.Y);
                 if (d2 < best) { best = d2; near = t; }
             }
