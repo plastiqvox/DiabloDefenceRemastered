@@ -24,6 +24,7 @@ float3 RimColor;      // 가장자리 야광 색
 float Glow;           // 덧더하는 야광 세기
 float3 GlowColor;     // 속에서 나는 푸른 빛(덧더함 — 아이스볼트 탄처럼)
 float HasScene;       // 1 = SceneTexture(화면 사본) 있음
+float SpecScale;      // 면 번쩍임 배율(블리자드·글레이셜 1, 푸른 얼음 탄은 낮게 — 큰 면이 빛을 향할 때 결정 전체가 하얗게 번쩍였다, 2026-12-03)
 float2 RefractUv;     // 굴절 1px 의 화면 UV
 float2 Camera, ViewSize;
 float Occlude;        // 1 = 바닥 y 버퍼로 가림(서리)
@@ -125,7 +126,7 @@ float4 MainPS(VSOut input) : COLOR0
         float a = saturate(0.30 + 0.55 * fresnel) * alpha;
         float3 col = BodyColor * shade + RimColor * fresnel;
         // 미리 곱한 알파 + 덧더함(속 푸른 빛·가장자리 야광·번쩍임 — 블룸이 번짐)
-        float3 add = (GlowColor * (0.30 + 0.15 * jitter) + RimColor * fresnel * Glow + spec * 2.2) * alpha;
+        float3 add = (GlowColor * (0.30 + 0.15 * jitter) + RimColor * fresnel * Glow + spec * 2.2 * SpecScale) * alpha;
         return float4(col * a + add, a);
     }
 
@@ -143,7 +144,7 @@ float4 MainPS(VSOut input) : COLOR0
     float milk = saturate(crack * 0.65 + crack2 * 0.4 + cloud * 0.35 + fresnel * 0.6);
     float3 body = lerp(through, white, milk);
     float a = saturate(0.85 + 0.15 * fresnel) * alpha;
-    float3 add = (GlowColor * (0.05 + 0.03 * jitter) + RimColor * fresnel * Glow * 0.5 + spec * 2.2) * alpha;
+    float3 add = (GlowColor * (0.05 + 0.03 * jitter) + RimColor * fresnel * Glow * 0.5 + spec * 2.2 * SpecScale) * alpha;
     return float4(body * a + add, a);
 }
 

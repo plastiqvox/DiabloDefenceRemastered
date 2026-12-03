@@ -188,7 +188,7 @@ public sealed class IceShardMesh : IDisposable
 
     /// <summary>모은 결정을 그린다(빛 곱한 뒤). <paramref name="toClip"/> = 월드 px → 클립, <paramref name="depth"/> = 방 깊이 읽기(없으면 안 가림).</summary>
     /// <param name="viewSize">굴절 px → 화면 UV(<see cref="CopyScene"/> 를 했을 때). 사본이 없으면 예전 단색 몸.</param>
-    public void Draw(GraphicsDevice device, Matrix toClip, IsoMath iso, DepthStencilState? depth, Rgb body, Rgb rim, Rgb inner, float glow, Vector2 viewSize = default, bool scene = false)
+    public void Draw(GraphicsDevice device, Matrix toClip, IsoMath iso, DepthStencilState? depth, Rgb body, Rgb rim, Rgb inner, float glow, Vector2 viewSize = default, bool scene = false, float spec = 1f)
     {
         if (_count == 0) return;
         var p = _fx.Parameters;
@@ -206,6 +206,7 @@ public sealed class IceShardMesh : IDisposable
         p["BodyColor"]?.SetValue(new XnaVector3(body.R / 255f, body.G / 255f, body.B / 255f));
         p["RimColor"]?.SetValue(new XnaVector3(rim.R / 255f, rim.G / 255f, rim.B / 255f));
         p["Glow"]?.SetValue(glow);
+        p["SpecScale"]?.SetValue(spec);
         p["GlowColor"]?.SetValue(new XnaVector3(inner.R / 255f, inner.G / 255f, inner.B / 255f));
         device.BlendState = BlendState.AlphaBlend;
         device.DepthStencilState = depth ?? DepthStencilState.None;

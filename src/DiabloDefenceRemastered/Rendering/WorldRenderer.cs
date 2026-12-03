@@ -57,6 +57,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private PortalArt? _portal;
     /// <summary>블리자드 원화(2026-12-01 — 바닥 눈보라 + 떨어지는 얼음 조각, <see cref="BlizzardArt"/>). 못 읽으면 null(예전 흩뿌림 그림).</summary>
     private BlizzardArt? _blizzard;
+    private IceCrystalArt? _iceCrystals;
     /// <summary>프로스트 노바 원화(2026-12-01 — 시전당 퍼지는 냉기 띠 하나, <see cref="FrostNovaArt"/>). 못 읽으면 null(디아2 투사체 그림).</summary>
     private FrostNovaArt? _frostNova;
     /// <summary>녹은 얼음 물웅덩이(2026-12-01 — 블리자드 결정 착지·얼어 죽은 적의 깨진 조각, <see cref="MeltPuddles"/> — 빛 곱한 뒤 투명한 물·밟기 물결). 못 읽으면 null(웅덩이 없음).</summary>
@@ -621,6 +622,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _portal = PortalArt.TryLoad(device, _app.Log);
             Fx.LavaImpactId = _volumeFire is not null ? FireballArt.ImpactId : null;
             _blizzard = BlizzardArt.TryLoad(device, _app.Log);
+            _iceCrystals = IceCrystalArt.TryLoad(device, _app.Log);   // 얼음 투사체 3D 결정(2026-12-03)
             _frostNova = FrostNovaArt.TryLoad(device, _app.Log);
             _puddles = MeltPuddles.TryLoad(device, _app.Log);
             if (_blizzard is not null) _blizzard.Puddles = _puddles;
@@ -2959,6 +2961,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         var teleportTexture = Art.Store.Load(TeleportFlashArt.TextureFile);
         var frostNovaTexture = _frostNova is null || !FrostNovaArt.ShowBand ? null : Art.Store.Load(FrostNovaArt.TextureFile);
         // 투사체(속도 방향 열, 주인공 투사체는 가산 한 겹 더, 적 투사체는 붉은 테)
+        _iceCrystals?.Begin(_room is not null ? _arena?.Iso : null);
         foreach (var p in w.Projectiles.Items)
         {
             if (_meteors is { Ready: true } && MeteorArt.IsTarget(p)) continue;
@@ -2971,6 +2974,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             if (_fireball?.AddProjectile(p, _alphaInterp) == true) continue;
             if (InfernoArt.IsTarget(p)) _volumeFire?.AddHaze(p, _alphaInterp);   // 인페르노 불길 둘레 열 아지랑이(2026-12-02)
             if (_inferno?.AddProjectile(p, _alphaInterp) == true) continue;
+            if (_iceCrystals?.Add(p, _alphaInterp) == true) continue;   // 얼음 탄은 3D 결정(3D 방만 — 아니면 원화)
             if (p.Removed || ProjectileSprite(p) is not { } draw) continue;
             var dest = draw.Dest;
             (p.Def.Blend == BlendKind.Additive ? _additive : _alpha7).Add(draw);
@@ -2986,6 +2990,10 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             }
             else _additive.Add(draw with { Alpha = 0.5f });
         }
+        // 얼음 탄 둘레 푸른 빛 번짐(2026-12-03 — 예전 원화의 가산 푸른 빛)
+        if (_iceCrystals is not null)
+            foreach (var (c, r) in _iceCrystals.Halos)
+                _additive.Add(new GlowDraw(prim.Light, new RectI(0, 0, prim.Light.Width, prim.Light.Height), new RectF(c.X - r, c.Y - r, c.X + r, c.Y + r), IceCrystalArt.HaloColor, IceCrystalArt.HaloAlpha));
         // 주문 입자(2026-11-17 — light.fx 종류대로, 가산). 그리는 시간 = 보간된 스테이지 시간(투사체 그림과 같은 순간)
         Fx.Particles.Trails(w, f.StageTick);
         _arcs.Clear();
@@ -3114,6 +3122,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             (f.StageTick + _alphaInterp) * World.Dt);   // 3D 방이면 3D 바위(2026-12-02)
         _blizzard?.DrawShards(batch, toTarget, new Int2(_worldRT.Width, _worldRT.Height), _room is not null ? _arena?.Iso : null, _room is not null ? DepthRead : null,
             _worldRT, prim.Pixel, _shaderLight?.GroundRT, f.Camera, w.ViewSize, (f.StageTick + _alphaInterp) * World.Dt);   // 3D 결정 굴절·바닥 서리(2026-12-02)
+        _iceCrystals?.Draw(batch.GraphicsDevice, toTarget, new Int2(_worldRT.Width, _worldRT.Height), _room is not null ? DepthRead : null);   // 얼음 탄 3D 결정(2026-12-03)
         _frostNova?.Draw(batch, frostNovaTexture, w, _alphaInterp, toTarget, new Int2(_worldRT.Width, _worldRT.Height), _shaderLight?.GroundRT, f.Camera, w.ViewSize);
 
         // 바닥에서 올라오는 예고 불빛(2026-11-15 "바닥에서 붉은 불빛이 나는 느낌으로") — 빛 곱하기 뒤 가산이라 밝은 바닥 위에서도 보이고, 블룸이 번지게 한다
@@ -3599,6 +3608,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _volumeFire?.Dispose();
         _portal?.Dispose();
         _blizzard?.Dispose();
+        _iceCrystals?.Dispose();
         _frostNova?.Dispose();
         _puddles?.Dispose();
         _inferno?.Dispose();
