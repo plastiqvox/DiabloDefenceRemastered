@@ -105,10 +105,10 @@ public static class RunText
     }
 
     /// <summary>레벨업 창 제목(8.1 — 출처별).</summary>
-    public static string OfferTitle(OfferSource source, RewardDef? reward = null) => source switch
+    public static string OfferTitle(OfferSource source, RewardDef? reward = null, Element? tag = null) => source switch
     {
-        // 마법서 꼴 보상은 그 보상 이름(2026-11-18 판 시작 "시작 마법서" — 마법서 자체는 이름이 "마법서")
-        OfferSource.Tome => reward?.Name is { Length: > 0 } n ? n : "마법서",
+        // 마법서 꼴 보상은 그 보상 이름(2026-11-18 판 시작 "시작 마법서" — 마법서 자체는 이름이 "마법서"), 원소 표시 문이면 "불 마법서"(2026-12-04)
+        OfferSource.Tome => reward is { Name.Length: > 0 } ? Core.Art.GateSeals.TaggedName(reward, tag) : "마법서",
         OfferSource.Upgrade => reward?.Name is { Length: > 0 } u ? u : "강화",   // 2026-11-18 강화 창
         OfferSource.Shrine => "매혹의 성소",
         _ => "레벨 업!",

@@ -84,8 +84,9 @@ public static class RewardOsd
             {
                 var bundle = reward.Bundle ?? new RewardBundleDef();
                 var levels = bundle.WeaponLevels;
-                // 2026-11-18 강화 창: 올릴 것은 책에 닿은 뒤 창에서 고른다 — 카드 실루엣 + 횟수
-                if (world.Defs.Rules.Rooms?.UpgradeReward is not null) list.Add(new OsdIcon(OsdIconKind.Card, null, UpgradeLabel(levels)));
+                // 2026-11-18 강화 창: 올릴 것은 책에 닿은 뒤 창에서 고른다 — 카드 실루엣 + 횟수. 2026-12-04 보급 상자(weapon_levels 0)는 강화 아이콘 없음
+                if (levels <= 0) { }
+                else if (world.Defs.Rules.Rooms?.UpgradeReward is not null) list.Add(new OsdIcon(OsdIconKind.Card, null, UpgradeLabel(levels)));
                 else if (!decided) list.Add(new OsdIcon(OsdIconKind.Unknown, null, $"+{levels}레벨"));
                 else if (chosen >= 0 && chosen < WeaponSlots.SlotCount && world.Hero.Weapons[chosen].Def is { } w)
                     list.Add(new OsdIcon(OsdIconKind.Weapon, w.Icon, $"{w.Name} +{levels}"));

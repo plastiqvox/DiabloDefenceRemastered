@@ -35,10 +35,12 @@
       "floor": { "sprite": "dark_shard", "scale": 0.28 } },   // 2026-11-15 영구 재화 보상 물체(연보라 보석 — draw 는 그림이 없을 때의 코드 그림). 2026-11-29 floor = 직접 만든 보랏빛 영혼 결정(sprites/items_own.json)
     { "id": "obj_chest", "kind": "reward", "draw": { "sprite": "GoldIcon" }, "magnet": false, "floor": { "sprite": "obj_chest1", "frame": 1 } },
     // v0.9.1 V8: 보물 상자를 열면 떨어지는 책(rewards.json reward_chest 의 drop) — 닿으면 그 상자의 꾸러미를 받음. 원작 바닥 책(떨어짐 애니 → 마지막 프레임)
-    // 성소 셋(2026-11-18 육성 개편 1단계 — rewards.json shrine_*): 원작 성소 그림은 아직 없어 exe PNG 대체(obj_shrine*). 음산한 성소는 어둡게(0.6)
+    // 성소 셋(2026-11-18 육성 개편 1단계 — rewards.json shrine_*): 원작 성소 그림은 아직 없어 exe PNG 대체(obj_shrine*). 원소의 성소(2026-12-04 — 음산한 성소 대체)는 어두운 성소 그림에 보랏빛
     { "id": "obj_shrine_enchanted",   "kind": "reward", "draw": { "sprite": "obj_shrine" }, "magnet": false },
     { "id": "obj_shrine_fascinating", "kind": "reward", "draw": { "sprite": "obj_shrine_red" }, "magnet": false },
-    { "id": "obj_shrine_gloomy",      "kind": "reward", "draw": { "sprite": "obj_shrine_dark", "tint": [153, 153, 153] }, "magnet": false },
-    { "id": "pk_book",   "kind": "reward", "draw": { "sprite": "MagicMissileICon" }, "magnet": false, "floor": { "sprite": "item_fbook" } }
+    { "id": "obj_shrine_elemental",   "kind": "reward", "draw": { "sprite": "obj_shrine_dark", "tint": [210, 180, 255] }, "magnet": false },
+    { "id": "pk_book",   "kind": "reward", "draw": { "sprite": "MagicMissileICon" }, "magnet": false, "floor": { "sprite": "item_fbook" } },
+    // 보급 상자(2026-12-04 — gdd 74.4)를 열면 떨어지는 금화 더미: 닿으면 물약·금화(꾸러미). 그림 = 금화 획득물과 같음
+    { "id": "pk_supply", "kind": "reward", "draw": { "sprite": "Gold", "scale": 0.5 }, "magnet": false, "floor": { "sprite": "item_goldflip", "scale": 0.45 } }
   ]
 }

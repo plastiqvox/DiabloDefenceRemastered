@@ -126,6 +126,11 @@ public sealed record PassiveDef : IDef
     /// 정의는 남는다(<c>--passives</c>·가진 것의 강화는 그대로).
     /// </summary>
     public bool Offer { get; init; } = true;
+    /// <summary>
+    /// 이 패시브가 붙는 원소(2026-12-04 보상 문 재편 — gdd 74.4, JSON <c>element</c>). 원소 표시 엘릭서(<c>cards.element_tag</c>)가 그 원소 패시브를 먼저 낸다.
+    /// null = 원소 없는 패시브(순간이동 숙련 등 — 어느 엘릭서에서나 나옴).
+    /// </summary>
+    public Element? Element { get; init; }
 }
 
 public sealed record OnAcquireDef

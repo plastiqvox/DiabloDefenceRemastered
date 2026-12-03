@@ -263,7 +263,9 @@ public sealed class RunSession
         // 위험 문(2026-12-03)은 고른 문의 보상으로 들어온 방만(첫 방·계단·워프는 아님 — 미리 보기와 같은 조건)
         var risk = Run.NextRisk && ReferenceEquals(reward, Run.NextReward);
         Run.NextRisk = false;
-        var start = new RoomStart(Run, plan, reward, AreaScaleOf(plan.Map), RunPlanner.IsLastInRun(act, index), startClockTicks, risk);
+        var tag = ReferenceEquals(reward, Run.NextReward) ? Run.NextTag : null;   // 2026-12-04 원소 표시 문도 같은 조건
+        Run.NextTag = null;
+        var start = new RoomStart(Run, plan, reward, AreaScaleOf(plan.Map), RunPlanner.IsLastInRun(act, index), startClockTicks, risk, tag);
         var world = new World(_defs, start);
         _modules.CreateSimulation(world);
         _modules.ApplyRunSetups(world, options);
@@ -314,6 +316,7 @@ public sealed class RunSession
         Run.NextReward = room.ChosenExitInfo?.Reward;
         Run.NextPreview = room.ChosenExitInfo?.Preview;   // 2026-11-18 문 위 카드 미리 보기 → 다음 방 마법서 창
         Run.NextRisk = room.ChosenExitInfo?.Risk ?? false;   // 2026-12-03 위험 문 → 다음 방 적 강화·보상 여러 번
+        Run.NextTag = room.ChosenExitInfo?.Tag;   // 2026-12-04 원소 표시 문 → 다음 방 보상 창의 원소
         Run.HealOnEnter = Run.NextReward?.Kind == RewardKind.HealNextRoom;   // v0.9 회복 문으로 나감 → 다음 방 첫 틱에 회복(v0.9.4 V15: 최대 × heal_amount)
         foreach (var e in room.Exits)
             if (e.Reward?.Kind == RewardKind.Merchant) Run.MerchantShownThisAct = true;   // v0.9 상인 보장 조건(이 액트에 상인 문이 보였음)

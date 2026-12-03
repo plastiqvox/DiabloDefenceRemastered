@@ -5,27 +5,28 @@
 //   주문 칼날(원소 교차로), 비전 혜성(비전 주문이 적음), 후보에서 빠져 정의만 남았던 활력·마력 증폭·정신 집중.
 //   새 패시브 아이콘은 있던 기호 아이콘에 원소 색조를 입힌 임시(새 그림은 아이콘 교체 때).
 // desc = 카드 첫 줄(조건), per_level = 수치. 규칙(반경·튀는 수·창)은 Sim/Weapons/Procs·Elements 상수
+// element(2026-12-04 보상 문 재편 — gdd 74.4): 원소 표시 엘릭서가 그 원소 패시브를 먼저 낸다. 없는 것(원소 교차·유지 다섯)은 어느 엘릭서에서나
 {
   "passives": [
     // ── 원소 숙련 ──
-    { "id": "fire_mastery", "name": "화염 숙련", "desc": "불 주문·탐 피해 증가", "icon": { "sprite": "icon_comet", "tint": [255, 150, 70] }, "max_level": 5,
+    { "id": "fire_mastery", "name": "화염 숙련", "element": "fire", "desc": "불 주문·탐 피해 증가", "icon": { "sprite": "icon_comet", "tint": [255, 150, 70] }, "max_level": 5,
       "per_level": { "fire_pct": 0.10, "burn_pct": 0.10 } },
     // 냉기 숙련: 레벨마다 냉기 피해 +8%·얼음 +0.15초, Lv3 에서 얼기까지 필요한 맞힘 −1(카드 줄은 최대 둘이라 Lv3 항목은 그 효과를 앞에)
-    { "id": "cold_mastery", "name": "냉기 숙련", "desc": "냉기 피해·얼음 시간 증가, Lv3 부터 얼기까지 한 번 덜", "icon": { "sprite": "icon_frost_touch", "tint": [150, 210, 255] }, "max_level": 5,
+    { "id": "cold_mastery", "name": "냉기 숙련", "element": "cold", "desc": "냉기 피해·얼음 시간 증가, Lv3 부터 얼기까지 한 번 덜", "icon": { "sprite": "icon_frost_touch", "tint": [150, 210, 255] }, "max_level": 5,
       "levels": [ { "cold_pct": 0.08, "freeze_time": 0.15 }, { "cold_pct": 0.08, "freeze_time": 0.15 }, { "freeze_stacks_down": 1, "cold_pct": 0.08, "freeze_time": 0.15 },
                   { "cold_pct": 0.08, "freeze_time": 0.15 }, { "cold_pct": 0.08, "freeze_time": 0.15 } ] },
     // 번개 숙련: 흔들림 하한 0.5 → Lv5 0.75(덜 들쭉날쭉)
-    { "id": "lightning_mastery", "name": "번개 숙련", "desc": "번개 피해 증가, 피해 흔들림 하한 상승", "icon": { "sprite": "icon_electrocute", "tint": [190, 210, 255] }, "max_level": 5,
+    { "id": "lightning_mastery", "name": "번개 숙련", "element": "lightning", "desc": "번개 피해 증가, 피해 흔들림 하한 상승", "icon": { "sprite": "icon_electrocute", "tint": [190, 210, 255] }, "max_level": 5,
       "per_level": { "lightning_pct": 0.08, "lightning_floor": 0.05 } },
     // ── 원소 연계 ──
     // 불씨 터짐: 탐으로 타던 적이 죽으면 반경 60 불 폭발(주인공 피해 % 를 거침), 맞은 적에 탐이 옮겨 붙음 — 그 적이 죽으면 또 터짐(사슬)
-    { "id": "ember_burst", "name": "불씨 터짐", "desc": "타던 적이 죽으면 둘레에 불 폭발, 탐이 옮겨 붙음", "icon": { "sprite": "icon_coup_de_grace", "tint": [255, 130, 60] }, "max_level": 5,
+    { "id": "ember_burst", "name": "불씨 터짐", "element": "fire", "desc": "타던 적이 죽으면 둘레에 불 폭발, 탐이 옮겨 붙음", "icon": { "sprite": "icon_coup_de_grace", "tint": [255, 130, 60] }, "max_level": 5,
       "per_level": { "ember_burst": 15 } },
     // 산산조각: 언 적이 죽으면 반경 64 냉기 조각(맞은 적에 냉기가 쌓여 또 얼 수 있음), 언 적 추가 피해 +5%/Lv
-    { "id": "shatter", "name": "산산조각", "desc": "언 적이 죽으면 얼음 조각이 튐, 언 적이 받는 피해 증가", "icon": { "sprite": "icon_spellblade", "tint": [160, 225, 255] }, "max_level": 5,
+    { "id": "shatter", "name": "산산조각", "element": "cold", "desc": "언 적이 죽으면 얼음 조각이 튐, 언 적이 받는 피해 증가", "icon": { "sprite": "icon_spellblade", "tint": [160, 225, 255] }, "max_level": 5,
       "per_level": { "shatter_damage": 12, "frozen_pct": 0.05 } },
     // 연쇄 감전: 번개 맞힘의 감전 확률 10% + 3%/Lv, 감전이 터지면 가까운 적 둘에게 그 맞힘 × 20%/Lv 가 튀고 그들도 감전
-    { "id": "chain_shock", "name": "연쇄 감전", "desc": "감전 확률 증가, 감전 때 가까운 적 둘에게 번개가 튐", "icon": { "sprite": "icon_shock", "tint": [200, 220, 255] }, "max_level": 5,
+    { "id": "chain_shock", "name": "연쇄 감전", "element": "lightning", "desc": "감전 확률 증가, 감전 때 가까운 적 둘에게 번개가 튐", "icon": { "sprite": "icon_shock", "tint": [200, 220, 255] }, "max_level": 5,
       "per_level": { "shock_chance": 0.03, "chain_shock": 0.2 } },
     // 원소 교차: 직전 주문 맞힘과 다른 원소로 맞히면 피해 +8%/Lv(옛 주문 칼날의 번갈아 쓰기를 원소로)
     { "id": "element_cross", "name": "원소 교차", "desc": "직전 주문과 다른 원소로 맞히면 피해 증가", "icon": { "sprite": "icon_phase_rush", "tint": [220, 170, 255] }, "max_level": 5,

@@ -393,7 +393,7 @@ public sealed class UiPreviewScene(AppServices app) : IScene
         if (_page is >= 0 and <= 2)
         {
             var current = _page == 0 ? 0 : _page == 1 ? 4 : 8;
-            string[] rewards = ["reward_tome", "reward_chest", "reward_potion", "reward_peddler", "reward_elixir", "shrine_enchanted", "reward_shards", "shrine_gloomy"];
+            string[] rewards = ["reward_tome", "reward_chest", "reward_potion", "reward_peddler", "reward_elixir", "shrine_enchanted", "reward_shards", "shrine_elemental"];
             var cells = new RoomStripCell[9];
             for (var i = 0; i < cells.Length; i++)
                 cells[i] = new RoomStripCell(i + 1, i == 8 ? RoomKind.Boss : i is 4 or 6 ? RoomKind.Elite : RoomKind.Normal,

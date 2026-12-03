@@ -14,8 +14,9 @@ public enum RoomPhase : byte { Enter, Survive, Cleanup, Reward, Doors, Exit }
 /// <param name="NextFloor">v0.8: 다음 방 층(<c>RoomDef.Floor</c>)이 이 방과 다르면 그 층(문 위 <c>▼ 2층</c>·넘김 어둠 <c>transition_floor</c> — 계단 문도), 같거나 층을 안 적었으면 0.</param>
 /// <param name="Preview">2026-11-18: 마법서 문이면 그 마법서가 낼 카드 하나(<see cref="CardPreview"/> — 문 위에 보이고, 그 마법서 창에 반드시 들어감). 없으면 null.</param>
 /// <param name="Risk">2026-12-03 위험 문(<c>rules.rooms.rewards.risk</c> — 붉은 포탈): 다음 방 적이 강하고 그 방 보상을 여러 번 받는다.</param>
+/// <param name="Tag">2026-12-04 원소 표시 문(gdd 74.4 — <c>cards.element_tag</c> 마법서·엘릭서, 원소의 성소): 그 문 보상의 원소. 없으면 null.</param>
 public readonly record struct RoomExit(string GateId, RewardDef? Reward, RoomKind NextKind, EnemyDef? NextBoss, bool Stairs, string? NextActName,
-                                       int NextFloor = 0, CardPreview? Preview = null, bool Risk = false);
+                                       int NextFloor = 0, CardPreview? Preview = null, bool Risk = false, Element? Tag = null);
 
 /// <summary>
 /// 방 월드 하나를 만드는 입력(3.6 결정 4). <c>World(defs, RoomStart)</c> 가 씨앗(<c>Plan.RoomSeed</c>)·액트(<c>Run.Act.Act</c>)·직업(<c>Run.HeroClass</c>)을 여기서 읽는다.
@@ -25,7 +26,8 @@ public readonly record struct RoomExit(string GateId, RewardDef? Reward, RoomKin
 /// <param name="IsLastInRun">판의 마지막 방(정리 끝·보스 처치가 승리).</param>
 /// <param name="StartClockTicks">방 시계 시작(<c>--start-at</c>, 판의 첫 방만 — 상한 <c>RoomStartLimits</c>).</param>
 /// <param name="Risk">위험 문으로 들어온 방(2026-12-03 — 적 강화·보상 여러 번).</param>
-public sealed record RoomStart(RunState Run, RoomPlan Plan, RewardDef? Reward, float AreaScale, bool IsLastInRun, int StartClockTicks = 0, bool Risk = false);
+/// <param name="Tag">원소 표시 문으로 들어온 방의 원소(2026-12-04 — 그 방 보상 창·원소의 성소가 씀).</param>
+public sealed record RoomStart(RunState Run, RoomPlan Plan, RewardDef? Reward, float AreaScale, bool IsLastInRun, int StartClockTicks = 0, bool Risk = false, Element? Tag = null);
 
 /// <summary>
 /// 방 하나의 실행 상태 (v0.7, 설계서 3.6 — <c>World.Room</c>). 쓰기는 생성자와 <c>RoomFlowSystem</c> 뿐이다(setter 는 internal — 시험 도우미 <c>WithRoom</c> 이 단계를 손으로 정할 때도 같은 길).
@@ -51,6 +53,7 @@ public sealed class RoomState
         SurviveTicks = def.Kind == RoomKind.Normal && def.To is { } to ? MathX.SecondsToTicks(to.Seconds - def.From.Seconds, World.Dt) : 0;
         _entryOpposite = GateZones.Opposite(Plan.Map, Plan.GateIn);
         Risk = start.Risk;
+        Tag = start.Tag;
         HealOnEnter = Reward?.Kind == RewardKind.HealNextRoom;
     }
 
@@ -60,6 +63,8 @@ public sealed class RoomState
     public bool IsLastInRun { get; }
     /// <summary>위험 문으로 들어온 방(2026-12-03 — <c>rules.rooms.rewards.risk</c>): 적 체력·피해가 세고(<c>EnemyFactory</c>) 이 방 보상을 여러 번 받는다(<c>CollectReward</c>).</summary>
     public bool Risk { get; }
+    /// <summary>원소 표시 문으로 들어온 방의 원소(2026-12-04 — gdd 74.4): 이 방 보상(<see cref="Reward"/>)의 창이 그 원소 카드를 먼저, 원소의 성소는 그 원소 주문을 올린다. 없으면 null.</summary>
+    public Element? Tag { get; }
     public float AreaScale { get; }
 
     /// <summary>지금 단계.</summary>

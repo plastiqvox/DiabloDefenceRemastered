@@ -253,13 +253,25 @@ public static class RoomFlow
             // 2026-11-18 문 위 카드 1장 미리 보기: 마법서 문마다 그 마법서가 낼 카드 하나(카드 난수 — 문 순서대로)
             var risk = RiskDoor(world, rules, plan, next, picks);
             for (var i = 0; i < gates.Count; i++)
-                exits[i] = new RoomExit(gates[i], picks[i], next.Kind, boss, false, null, floor, progression?.PreviewCard(picks[i], next), i == risk);
+            {
+                // 2026-12-04 원소 표시 문(gdd 74.4): 미리 보기보다 먼저 정해 미리 보기 카드도 그 원소에서 — 난수는 따로 흐름(RunSeeds.Element)
+                var tag = DoorTag(world, progression, plan, next, picks[i], i);
+                exits[i] = new RoomExit(gates[i], picks[i], next.Kind, boss, false, null, floor, progression?.PreviewCard(picks[i], next, tag), i == risk, tag);
+            }
         }
 
         room.Exits = exits;
         room.EnterPhase(RoomPhase.Doors, world.Tick);
         room.ExitArmed = HeroExitGate(world, room) is null;
         world.Presentation.Cue(new CueEvent(world.Tick, CueKind.DoorsOpened, room.RewardSpot, null));
+    }
+
+    /// <summary>문 <paramref name="gate"/> 의 원소 표시(2026-12-04 — <c>IProgression.DoorTag</c>, 난수 <c>RunSeeds.Element</c>). 판·진행이 없거나 보스 방 앞 문이면 null.</summary>
+    private static Element? DoorTag(World world, IProgression? progression, RoomPlan plan, RoomPlan next, RewardDef reward, int gate)
+    {
+        if (progression is null || world.Run is not { } run || next.Kind == RoomKind.Boss) return null;
+        var (roll, pick) = RunSeeds.Element(run.Seed, plan.Act, plan.Number, gate);
+        return progression.DoorTag(reward, next, roll, pick);
     }
 
     /// <summary>

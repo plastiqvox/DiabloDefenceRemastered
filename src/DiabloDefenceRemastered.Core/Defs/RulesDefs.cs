@@ -134,6 +134,11 @@ public sealed record RewardRulesDef
     public int FirstRunMerchantFirstRoom { get; init; }
     /// <summary>위험 문(2026-12-03 사용자 "로그라이크 특유의 쫄깃한 느낌" → "위험 문 추가"). 없으면 위험 문 없음.</summary>
     public RiskDoorDef? Risk { get; init; }
+    /// <summary>
+    /// 원소 표시 문(2026-12-04 보상 문 재편 — gdd 74.4, <c>cards.element_tag</c> 보상)의 원소가 가진 주문의 원소일 확률(0.7 — 빌드를 이어감). 나머지는 후보가 있는 원소 중 균등(갈아탐).
+    /// 난수는 <c>RunSeeds.Element</c>(다른 흐름을 밀지 않음).
+    /// </summary>
+    public float ElementOwnedChance { get; init; } = 0.7f;
 }
 
 /// <summary>

@@ -2,8 +2,9 @@ namespace DiabloDefenceRemastered.Core.Sim.Progression;
 
 /// <summary>
 /// 대기 중인 보상 창 하나(마법서 = Tome, 매혹의 성소 = Shrine — 6.18, 강화 창 = Upgrade — 2026-11-18). <paramref name="Preview"/> = 문 위에 보인 카드(첫 카드 묶음에 반드시 넣음).
+/// <paramref name="Tag"/> = 원소 표시 문의 원소(2026-12-04 — 그 원소 카드를 먼저 뽑음).
 /// </summary>
-public readonly record struct PendingReward(RewardDef Reward, OfferSource Source, CardPreview? Preview = null);
+public readonly record struct PendingReward(RewardDef Reward, OfferSource Source, CardPreview? Preview = null, Element? Tag = null);
 
 /// <summary>
 /// WP3 의 방 수명 상태(<see cref="World.Combat"/>). 판 수명 값(레벨·경험치·재추첨·<c>Mods</c>·<c>Shrines</c>·시간 효과)은 방을 나갈 때

@@ -53,7 +53,7 @@ public class PickupFloorDataTests
     }
 
     [Fact]
-    public void RewardObjects_BookAndChest_PkBook_ChestDropsBookWithPotion()
+    public void RewardObjects_BookAndChest_ChestDropsSupplyWithPotion()
     {
         var defs = RealArtDefs.Defs;
         Assert.Equal(("obj_book1", 2), (defs.Pickups.Get("obj_tome").Floor!.Sprite.Id, defs.Pickups.Get("obj_tome").Floor!.Frame!.Value));
@@ -66,10 +66,13 @@ public class PickupFloorDataTests
         Assert.Null(book.Floor.Frame);
         Assert.NotNull(book.Draw.Sprite);                                                 // 대체 그림
 
+        // 2026-12-04 보상 문 재편(gdd 74.4): 문 상자 = 보급 상자(물약·금화만) — 책 대신 금화 더미가 떨어지고 강화 없음
         var chest = defs.Rewards.Get("reward_chest");
-        Assert.Same(book, chest.Drop!.Def);
+        var supply = defs.Pickups.Get("pk_supply");
+        Assert.Same(supply, chest.Drop!.Def);
+        Assert.Equal((PickupKind.Reward, "item_goldflip"), (supply.Kind, supply.Floor!.Sprite.Id));
         Assert.Equal(1, chest.Bundle!.Potions);
-        Assert.Equal(1, chest.Bundle.WeaponLevels);
+        Assert.Equal(0, chest.Bundle.WeaponLevels);
         Assert.Null(defs.Rewards.Get("reward_tome").Drop);
 
         // 문 위 아이콘(7.11): 마법서·보물 상자 = 원작 물체, 회복 = 붉은 물약 마지막 프레임, 상인 = 상인 그림(icon 없음)

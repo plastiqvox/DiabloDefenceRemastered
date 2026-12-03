@@ -148,11 +148,12 @@ public static class GateSeals
 
     /// <summary>
     /// 문 위 이름(7.11): 정예 방 = <c>정예</c>(덤 보상이 있으면 <c>정예 상자 + 이름</c> 꼴), 보스 방 = 보스 이름, 계단 = <c>&lt;다음 액트&gt;로</c>, 그 밖 = 보상 이름.
+    /// 2026-12-04 원소 표시 문이면 보상 이름이 <see cref="TaggedName"/>(<c>불 마법서</c>·<c>원소의 성소(불)</c>).
     /// </summary>
     public static string Label(in RoomExit exit)
     {
         if (exit.Stairs) return exit.NextActName is { Length: > 0 } act ? $"{act}로" : "계단";
-        var reward = exit.Reward?.Name;
+        var reward = exit.Reward is { } r ? TaggedName(r, exit.Tag) : null;
         return exit.NextKind switch
         {
             RoomKind.Elite => reward is { Length: > 0 } ? $"정예 상자 + {reward}" : "정예",
@@ -169,7 +170,26 @@ public static class GateSeals
         exit.Stairs ? null
         : exit.NextKind == RoomKind.Boss ? exit.Reward?.Name is { Length: > 0 } n ? exit.Preview is { } bp ? $"보상: {n} · {bp.Name}" : $"보상: {n}" : null
         : exit.Preview is { } pv ? $"포함: {pv.Name}({pv.Tag})"
+        : exit.Reward?.Shrine is { ElementWeapons: not 0 } es && exit.Tag is { } el ? ElementShrineLine(es, el)
         : exit.Reward?.Desc is { Length: > 0 } d ? d : null;
+
+    /// <summary>원소 이름(<c>불</c>·<c>냉기</c>·<c>번개</c>·<c>독</c>·<c>비전</c> — 카드 메타 줄과 같은 말).</summary>
+    public static string ElementName(Element element) => Sim.Progression.Build.ElementName(element);
+
+    /// <summary>
+    /// 원소 표시(2026-12-04 — gdd 74.4)를 붙인 보상 이름: 마법서·엘릭서 = <c>불 마법서</c>, 성소 = <c>원소의 성소(불)</c>. <paramref name="tag"/> 가 없으면 보상 이름 그대로.
+    /// 문 위 이름과 보상 창 제목이 같이 쓴다.
+    /// </summary>
+    public static string TaggedName(RewardDef reward, Element? tag) =>
+        tag is not { } el ? reward.Name
+        : reward.Kind == RewardKind.Shrine ? $"{reward.Name}({ElementName(el)})"
+        : $"{ElementName(el)} {reward.Name}";
+
+    /// <summary>원소의 성소 한 줄: <c>불 주문 +1 · 다른 원소 주문 -1</c>.</summary>
+    public static string ElementShrineLine(ShrineDef shrine, Element tag) =>
+        $"{ElementName(tag)} 주문 {Signed(shrine.ElementWeapons)} · 다른 원소 주문 {Signed(shrine.OtherWeapons)}";
+
+    private static string Signed(int n) => n >= 0 ? $"+{n}" : n.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     /// <summary>층 문구(v0.8 — <c>NextFloor</c> 가 0 이 아니면 <c>▼ n층</c>).</summary>
     public static string? FloorLabel(in RoomExit exit) => exit.NextFloor != 0 ? $"▼ {exit.NextFloor}층" : null;

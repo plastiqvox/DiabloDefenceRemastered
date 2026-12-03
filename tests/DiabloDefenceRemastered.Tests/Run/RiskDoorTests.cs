@@ -95,6 +95,27 @@ public class RiskDoorTests
         Assert.True(checkedRuns > 0);
     }
 
+    /// <summary>원소 표시 문(2026-12-04 — gdd 74.4)도 같은 길: 고른 문의 <c>Tag</c> 가 다음 방 <c>RoomState.Tag</c> 로 가고, 판 상태에는 남지 않는다. 원소 난수도 따로 흐름.</summary>
+    [Fact]
+    public void ChosenExitTag_CarriedToNextRoom_ElementSeedSeparate()
+    {
+        var s = Session(RoomActs.Defs(), 3);
+        var w = s.World;
+        ToDoors(w);
+        var exits = w.Room!.Exits;
+        Assert.DoesNotContain(exits, e => e.Tag is not null);                                   // 진행 모듈이 없으면 원소 표시 없음
+        w.Room.Exits = exits.Select((e, i) => e with { Tag = i == 0 ? Element.Cold : null }).ToArray();
+        StageStepper.AppTick(w, new PlayerCommand(Vector2.Zero, CommandButtons.Exit, 0));
+        s.Advance();
+        Assert.Equal(Element.Cold, s.World.Room!.Tag);
+        Assert.Null(s.Run.NextTag);
+
+        var a = RunSeeds.Element(7, 1, 3, 0);
+        Assert.Equal(a, RunSeeds.Element(7, 1, 3, 0));
+        Assert.NotEqual(a, RunSeeds.Element(7, 1, 3, 1));                                       // 문마다 다름
+        Assert.NotEqual(a, RunSeeds.Risk(7, 1, 3));
+    }
+
     [Fact]
     public void SafeExit_NextRoomNotRisk_NoRiskRule_NoRiskDoors_SameRewards()
     {

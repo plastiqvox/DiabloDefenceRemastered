@@ -63,6 +63,11 @@ public sealed record RewardCardsDef
     public bool ActiveOnly { get; init; }
     /// <summary>새 주문 서클 상한(2026-11-28 사용자 "시작 마법서는 서클 1만") — 방 깊이 상한(<c>circle_from</c>)과 둘 중 작은 쪽. null = 방 깊이 상한만.</summary>
     public int? MaxCircle { get; init; }
+    /// <summary>
+    /// 문 위 원소 표시(2026-12-04 보상 문 재편 — gdd 74.4, JSON <c>element_tag</c>): 문을 여는 틱에 원소 하나를 붙인다(<c>rules.rooms.rewards.element_owned_chance</c> 로 가진 주문의 원소, 나머지는 후보가 있는 원소 중 균등).
+    /// 창은 그 원소 카드(주문 = 주문 원소, 패시브 = <c>PassiveDef.Element</c>)를 먼저 뽑고, 모자라면 원소 없는 패시브 → 나머지로 채운다.
+    /// </summary>
+    public bool ElementTag { get; init; }
     // 2026-11-29 사용자 "자동스킬 없애고": 무기 줄 거르기(weapon_row — 마법서 = 키 주문, 엘릭서 = 자동 스킬 + 패시브)를 없앴다. 모든 무기가 키 주문이라
     // 마법서는 무기 가중, 엘릭서는 패시브 가중만 둔다.
 
@@ -102,7 +107,7 @@ public sealed record RewardBundleDef
 }
 
 /// <summary>
-/// 성소 효과(v0.8, 6.18 — 기획 v0.8.1 11.4 원작 성소). 칸 이름은 기획 13.1 과 같다.
+/// 성소 효과(v0.8, 6.18 — 기획 v0.8.1 11.4 원작 성소). 칸 이름은 기획 13.1 과 같다. 2026-12-04 원소의 성소 칸(<see cref="ElementWeapons"/>·<see cref="OtherWeapons"/>)을 더했다.
 /// </summary>
 public sealed record ShrineDef
 {
@@ -113,6 +118,13 @@ public sealed record ShrineDef
     /// <summary>0 이 아니면 고른 무기 하나 +n — 창(<c>LevelUpOffer.Source = Shrine</c>), 후보 = <see cref="PickMaxLevel"/> 이하 진화 아닌 무기.</summary>
     public int PickWeapon { get; init; }
     public int PickMaxLevel { get; init; }
+    /// <summary>
+    /// 원소의 성소(2026-12-04 — 음산한 성소를 대체, gdd 74.4): 문의 원소(<c>RoomState.Tag</c> — 가진 진화 아닌 주문의 원소 중 하나) 주문 모두 +n.
+    /// 0 이 아니면 진화 아닌 주문의 원소가 둘 이상일 때만 나온다(하나뿐이면 대가 없는 +1 이라).
+    /// </summary>
+    public int ElementWeapons { get; init; }
+    /// <summary>원소의 성소: 그 원소가 아닌 진화 아닌 주문 모두 +n(음수 — Lv1 주문은 내려가지 않음).</summary>
+    public int OtherWeapons { get; init; }
     /// <summary>판 끝까지 가는 능력치 더하기(짐 <c>Mods</c>).</summary>
     public IReadOnlyDictionary<StatKey, float> Stats { get; init; } = new Dictionary<StatKey, float>();
 }

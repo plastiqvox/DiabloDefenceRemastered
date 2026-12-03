@@ -38,9 +38,10 @@ public readonly record struct CardPreview(CardKind Kind, string Id, string Name,
 /// 지금 보여 줄 선택지. 3장 미만일 수 있다. <paramref name="Source"/>(v0.7, 끝 인자 — 기존 호출은 그대로 레벨업)로 자동 조작 <c>PickCard</c> 가 규칙을 고른다.
 /// <paramref name="Reward"/>(v0.9 WP1g — WP6 요청 3): 보상 창(<c>Tome</c>·<c>Shrine</c>)이면 그 보상 정의(건너뛰기 회복 문구·성소 카드 둘째 줄), 레벨업 창은 null.
 /// <paramref name="Rerollable"/>(2026-11-18): 재추첨해도 같은 카드뿐이면(강화 창 후보 수 ≤ 카드 수 — 판 초반) 거짓 — 창이 재추첨을 막고 횟수를 쓰지 않는다.
+/// <paramref name="Tag"/>(2026-12-04): 원소 표시 문의 보상 창이면 그 원소(창 제목 <c>불 마법서</c>).
 /// </summary>
 public sealed record LevelUpOffer(int Level, IReadOnlyList<LevelUpCard> Cards, int RerollsLeft, OfferSource Source = OfferSource.LevelUp, RewardDef? Reward = null,
-                                  bool Rerollable = true);
+                                  bool Rerollable = true, Element? Tag = null);
 
 /// <summary>
 /// 상자 한 칸의 종류. v0.8: <see cref="Temper"/> = 정예 상자의 빈 강화(올릴 것이 없을 때 <c>단련</c> — <c>rules.level_up.temper</c>, 기획 v0.8.1 11.1). v0.7 의 <c>Gold</c> 를 바꿨다.
@@ -111,7 +112,14 @@ public interface IProgression
     /// 문 위 카드 미리 보기(2026-11-18): 마법서 꼴 보상(<c>weapon_cards</c>, 시작 주문 창 제외)이 다음 방 <paramref name="next"/> 에서 낼 수 있는 카드 하나를 뽑는다(카드 난수).
     /// 후보가 없으면 null. 문을 여는 틱에 문마다 한 번 부른다. 기본 구현 = 없음(시험용 가짜 진행).
     /// </summary>
-    CardPreview? PreviewCard(RewardDef reward, RoomPlan next) => null;
+    /// <remarks>2026-12-04 원소 표시 문: <paramref name="tag"/> 가 있으면 그 원소 카드에서 뽑는다(없으면 보통 후보).</remarks>
+    CardPreview? PreviewCard(RewardDef reward, RoomPlan next, Element? tag = null) => null;
+
+    /// <summary>
+    /// 문 위 원소 표시(2026-12-04 보상 문 재편 — gdd 74.4): <c>cards.element_tag</c> 보상(마법서·엘릭서)과 원소의 성소에 붙일 원소. <paramref name="roll"/>·<paramref name="pick"/> = <c>RunSeeds.Element</c>.
+    /// 붙이지 않는 보상·고를 원소가 없으면 null. 문을 여는 틱에 문마다 한 번(미리 보기 전에) 부른다. 기본 구현 = 없음.
+    /// </summary>
+    Element? DoorTag(RewardDef reward, RoomPlan next, float roll, float pick) => null;
 
     /// <summary>
     /// 빌드에 남은 칸 레벨(v0.8 — 로그 <c>ROOM picks_left</c>, 9절): 열린 칸마다 (최대 − 지금), 빈 칸은 최대. 0 이면 만렙.

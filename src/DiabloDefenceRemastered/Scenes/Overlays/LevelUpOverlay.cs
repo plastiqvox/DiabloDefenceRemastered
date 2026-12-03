@@ -213,7 +213,7 @@ public sealed class LevelUpOverlay(GameFlow flow, World world, bool reward) : IS
             c.End();
             return;
         }
-        Ui.Centered(c, RunText.OfferTitle(_offer.Source, _offer.Reward), Theme.Width / 2, 110, Theme.TitleText, Theme.Gold);
+        Ui.Centered(c, RunText.OfferTitle(_offer.Source, _offer.Reward, _offer.Tag), Theme.Width / 2, 110, Theme.TitleText, Theme.Gold);
         var rise = Math.Clamp(Age / (float)RiseTicks, 0f, 1f);
         var n = _offer.Cards.Count;
         for (var i = 0; i < n; i++)

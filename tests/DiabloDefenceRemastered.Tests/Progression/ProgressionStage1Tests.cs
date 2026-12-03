@@ -355,9 +355,11 @@ public class ProgressionStage1Tests
         Assert.Equal(3, (int)rooms["rewards"]!["shrine_first_room"]!);
 
         var stage = RealData.Read("stages/stage_cathedral.json")["stages"]![0]!["rewards"]!;
-        Assert.Equal(9f, (float)stage["weights"]!["shrine_enchanted"]!);
-        Assert.Equal(8f, (float)stage["weights"]!["shrine_fascinating"]!);
-        Assert.Equal(8f, (float)stage["weights"]!["shrine_gloomy"]!);
+        // 2026-12-04 보상 문 재편(gdd 74.4): 성소 셋 합쳐 9(한 문 단계에 하나), 음산한 → 원소의 성소
+        Assert.Equal(3f, (float)stage["weights"]!["shrine_enchanted"]!);
+        Assert.Equal(3f, (float)stage["weights"]!["shrine_fascinating"]!);
+        Assert.Equal(3f, (float)stage["weights"]!["shrine_elemental"]!);
+        Assert.Null(stage["weights"]!["shrine_gloomy"]);
         Assert.Equal([200, 40, 15], stage["clear_shards"]!.AsArray().Select(x => (int)x!));
 
         var start = RealData.Read("rewards.json")["rewards"]!.AsArray().First(r => (string?)r!["id"] == "reward_start_spell")!;
@@ -375,9 +377,8 @@ public class ProgressionStage1Tests
         var defs = r.Defs;
         Assert.Equal("reward_upgrade", defs.Rules.Rooms!.UpgradeReward!.Def.Id);
         Assert.Equal(0f, defs.Rules.Rooms.BossHeal);   // 2026-11-24 "전투가 끝나면 회복 없음"
-        var gloomy = defs.Rewards.Get("shrine_gloomy").Shrine!;
-        Assert.Equal(2f, gloomy.Stats[StatKey.Armor]);
-        Assert.Equal(-0.05f, gloomy.Stats[StatKey.DamagePct], 5);
+        var elemental = defs.Rewards.Get("shrine_elemental").Shrine!;   // 2026-12-04 음산한 성소 대체
+        Assert.Equal((1, -1), (elemental.ElementWeapons, elemental.OtherWeapons));
         Assert.Equal(-0.10f, defs.Rewards.Get("shrine_fascinating").Shrine!.Stats[StatKey.MaxHpPct], 5);
         Assert.Equal(-1, defs.Rewards.Get("shrine_enchanted").Shrine!.RandomWeapon);
         var act = defs.Stages.Get("stage_cathedral");
@@ -391,6 +392,7 @@ public class ProgressionStage1Tests
             {
                 var picks = RewardDraw.Pick(act, plan.Rooms[i], plan.Rooms[i + 1], plan.Rooms[i].ExitGates.Count, new RewardDrawState(1f, 1, [], 0, true, false), rules, _ => true);
                 var n = picks.Count(x => x.Kind == RewardKind.Shrine);
+                Assert.True(n <= 1, $"씨앗 {seed} 방 {plan.Rooms[i].Number}: 성소 문 {n}");   // 2026-12-04 한 문 단계에 성소 하나
                 if (plan.Rooms[i + 1].Number < 3) early += n;
                 else later += n;
             }

@@ -240,7 +240,7 @@ public sealed class ProgressionService(World world) : IProgression
         var count = world.Defs.Rules.LevelUp?.Cards ?? 3;
         if (pending.Source == OfferSource.Upgrade) count += MetaProgress.UpgradeCards(world);   // 그리스월드 2계층(2026-11-20 — 강화 창 카드 +1장)
         var pool = RewardPool(pending.Reward);
-        var picked = Build.Draw(world.Rng.LevelUp, pool, count);
+        var picked = DrawTagged(pool, count, pending.Tag);
         // 2026-11-18 문 위 카드 미리 보기: 첫 카드 묶음에 반드시(맨 앞 카드 자리). 그 사이 후보에서 빠졌으면(만렙 등) 넣지 않는다. 재추첨 묶음은 보통 뽑기
         if (first && pending.Preview is { } pv && !picked.Exists(c => c.Kind == pv.Kind && c.Id == pv.Id)
             && pool.FindIndex(c => c.Kind == pv.Kind && c.Id == pv.Id) is >= 0 and var at)
@@ -263,10 +263,37 @@ public sealed class ProgressionService(World world) : IProgression
         var cards = new List<LevelUpCard>(picked.Count);
         foreach (var c in picked) cards.Add(Build.Card(world, c, levels));
         // v0.9: 창이 건너뛰기 문구·성소 카드 둘째 줄에 씀. 2026-11-18: 강화 창은 후보가 카드 수 이하면 재추첨해도 같은 카드 — 막음(Rerollable, 판 초반에 늘 걸림)
-        return new LevelUpOffer(S.Level, cards, S.RerollsLeft, pending.Source, pending.Reward, pending.Source != OfferSource.Upgrade || pool.Count > count);
+        return new LevelUpOffer(S.Level, cards, S.RerollsLeft, pending.Source, pending.Reward, pending.Source != OfferSource.Upgrade || pool.Count > count, pending.Tag);
     }
 
     private bool IsNewActive(Candidate c) => c.Kind == CardKind.NewWeapon && world.Defs.Weapons.TryGet(c.Id, out _);
+
+    /// <summary>
+    /// 원소 표시 창(2026-12-04 — gdd 74.4)의 뽑기: 그 원소 카드 → 원소 없는 패시브 → 나머지 차례로 <paramref name="count"/> 장을 채운다(차례마다 가중 뽑기).
+    /// <paramref name="tag"/> 가 없으면 보통 뽑기(<see cref="Build.Draw"/>).
+    /// </summary>
+    private List<Candidate> DrawTagged(List<Candidate> pool, int count, Element? tag)
+    {
+        if (tag is not { } el) return Build.Draw(world.Rng.LevelUp, pool, count);
+        var picked = new List<Candidate>(count);
+        for (var tier = 0; tier < 3 && picked.Count < count; tier++)
+        {
+            var part = pool.FindAll(c => Tier(c, el) == tier);
+            if (part.Count > 0) picked.AddRange(Build.Draw(world.Rng.LevelUp, part, count - picked.Count));
+        }
+        return picked;
+    }
+
+    /// <summary>원소 표시 창의 카드 차례: 0 = 그 원소(주문 원소·<c>PassiveDef.Element</c>), 1 = 원소 없는 패시브, 2 = 나머지.</summary>
+    private int Tier(Candidate c, Element tag) => CardElement(c) is { } e ? (e == tag ? 0 : 2) : c.Kind is CardKind.NewPassive or CardKind.PassiveUpgrade ? 1 : 2;
+
+    /// <summary>카드의 원소: 주문 = 주문 원소, 패시브 = <c>PassiveDef.Element</c>(없으면 null).</summary>
+    private Element? CardElement(Candidate c) => c.Kind switch
+    {
+        CardKind.NewWeapon or CardKind.WeaponUpgrade => world.Defs.Weapons.Get(c.Id).Element,
+        CardKind.NewPassive or CardKind.PassiveUpgrade => world.Defs.Passives.Get(c.Id).Element,
+        _ => null,
+    };
 
     /// <summary>
     /// 보상 창 후보: 마법서 = 무기·패시브 카드(<c>cards</c> 가중 — 2026-11-15 패시브 더함), 매혹의 성소 = <c>pick_max_level</c> 이하 진화 아닌 가진 무기.
@@ -301,15 +328,15 @@ public sealed class ProgressionService(World world) : IProgression
 
     /// <summary>
     /// 문 위 카드 미리 보기(2026-11-18 — <see cref="IProgression.PreviewCard"/>): 다음 방 <paramref name="next"/> 의 서클 상한으로 후보를 세워 하나를 카드 난수로 뽑는다.
-    /// 시작 주문 창 꼴(<c>active_only</c>)·마법서 꼴이 아닌 보상은 null.
+    /// 시작 주문 창 꼴(<c>active_only</c>)·마법서 꼴이 아닌 보상은 null. 2026-12-04: 원소 표시 <paramref name="tag"/> 가 있으면 그 원소 카드에서(없으면 보통 후보).
     /// </summary>
-    public CardPreview? PreviewCard(RewardDef reward, RoomPlan next)
+    public CardPreview? PreviewCard(RewardDef reward, RoomPlan next, Element? tag = null)
     {
         ArgumentNullException.ThrowIfNull(reward);
         ArgumentNullException.ThrowIfNull(next);
         if (reward.Kind != RewardKind.WeaponCards || reward.Cards is { ActiveOnly: true }) return null;
-        var cap = world.Defs.Rules.Rooms?.CircleFrom is { } from ? Build.CircleCap(from, next.Act, next.Number) : int.MaxValue;
-        var pool = RewardPool(reward, cap);
+        var pool = RewardPool(reward, NextCircleCap(next));
+        if (tag is { } el && pool.FindAll(c => Tier(c, el) == 0) is { Count: > 0 } hit) pool = hit;
         if (pool.Count == 0) return null;
         var c = Build.Draw(world.Rng.LevelUp, pool, 1)[0];
         if (c.Kind is CardKind.NewWeapon or CardKind.WeaponUpgrade)
@@ -319,6 +346,40 @@ public sealed class ProgressionService(World world) : IProgression
         }
         var p = world.Defs.Passives.Get(c.Id);
         return new CardPreview(c.Kind, p.Id, p.Name, p.Icon, "패시브");
+    }
+
+    /// <summary>다음 방 <paramref name="next"/> 의 새 주문 서클 상한(<c>circle_from</c> 이 없으면 끝없음).</summary>
+    private int NextCircleCap(RoomPlan next) =>
+        world.Defs.Rules.Rooms?.CircleFrom is { } from ? Build.CircleCap(from, next.Act, next.Number) : int.MaxValue;
+
+    /// <summary>
+    /// 문 위 원소 표시(2026-12-04 — <see cref="IProgression.DoorTag"/>, gdd 74.4).
+    /// 원소의 성소 = 진화 아닌 가진 주문 중 하나의 원소(<paramref name="pick"/> — 칸마다 같은 몫이라 많이 가진 원소가 잘 나옴).
+    /// <c>cards.element_tag</c> 보상 = 다음 방 후보에 카드가 있는 원소 중, <paramref name="roll"/> &lt; <c>element_owned_chance</c> 면 가진 주문의 원소(칸마다 같은 몫), 아니면 균등.
+    /// </summary>
+    public Element? DoorTag(RewardDef reward, RoomPlan next, float roll, float pick)
+    {
+        ArgumentNullException.ThrowIfNull(reward);
+        ArgumentNullException.ThrowIfNull(next);
+        var hero = world.Hero;
+        var owned = new List<Element>(WeaponSlots.SlotCount);
+        if (reward.Kind == RewardKind.Shrine && reward.Shrine is { ElementWeapons: not 0 })
+        {
+            for (var i = 0; i < WeaponSlots.SlotCount; i++)
+                if (Build.NonEvolved(hero.Weapons[i])) owned.Add(hero.Weapons[i].Def!.Element);
+            return owned.Count > 0 ? owned[Math.Min(owned.Count - 1, (int)(pick * owned.Count))] : null;
+        }
+        if (reward.Kind != RewardKind.WeaponCards || reward.Cards is not { ElementTag: true, ActiveOnly: false }) return null;
+        var choices = new List<Element>();
+        foreach (var c in RewardPool(reward, NextCircleCap(next)))
+            if (CardElement(c) is { } e && !choices.Contains(e)) choices.Add(e);
+        if (choices.Count == 0) return null;
+        choices.Sort();
+        for (var i = 0; i < WeaponSlots.SlotCount; i++)
+            if (hero.Weapons[i].Def is { } w && choices.Contains(w.Element)) owned.Add(w.Element);
+        var chance = world.Defs.Rules.Rooms?.Rewards?.ElementOwnedChance ?? 0f;
+        var from = roll < chance && owned.Count > 0 ? owned : choices;
+        return from[Math.Min(from.Count - 1, (int)(pick * from.Count))];
     }
 
     public void ChooseReward(int index) => ChooseReward(index, null);
@@ -393,11 +454,22 @@ public sealed class ProgressionService(World world) : IProgression
                 }
                 if (shrine.RandomWeapon != 0 && nonEvolved < 2) return false;
                 if (shrine.PickWeapon != 0 && pickable < 1) return false;
+                if (shrine.ElementWeapons != 0 && OwnedElements() < 2) return false;   // 2026-12-04 원소의 성소: 원소가 하나뿐이면 대가 없는 +1
                 return true;
             }
             default:
                 return true;
         }
+    }
+
+    /// <summary>진화 아닌 가진 주문의 원소 가짓수(원소의 성소 조건 — 2026-12-04).</summary>
+    private int OwnedElements()
+    {
+        var hero = world.Hero;
+        var seen = 0;
+        for (var i = 0; i < WeaponSlots.SlotCount; i++)
+            if (Build.NonEvolved(hero.Weapons[i])) seen |= 1 << (int)hero.Weapons[i].Def!.Element;
+        return System.Numerics.BitOperations.PopCount((uint)seen);
     }
 
     // ── 보상 물체 줍기(6.18 "받는 길") ─────────────────────────────
@@ -428,21 +500,28 @@ public sealed class ProgressionService(World world) : IProgression
         switch (reward.Kind)
         {
             case RewardKind.WeaponCards:
-                // 문 위에 보인 카드(2026-11-18)는 이 방 보상(그 문의 마법서)의 첫 창에만 붙는다
+                // 문 위에 보인 카드(2026-11-18)는 이 방 보상(그 문의 마법서)의 첫 창에만 붙는다. 원소 표시(2026-12-04)는 그 방 보상의 창 모두에
                 if (RewardPool(reward).Count > 0)
-                    S.Rewards.Add(new PendingReward(reward, OfferSource.Tome, first && ReferenceEquals(reward, world.Room?.Reward) ? world.Room?.Preview : null));
+                {
+                    var own = ReferenceEquals(reward, world.Room?.Reward);
+                    S.Rewards.Add(new PendingReward(reward, OfferSource.Tome, first && own ? world.Room?.Preview : null, own ? world.Room?.Tag : null));
+                }
                 else Build.Temper(world);
                 break;
             case RewardKind.WeaponBundle:
             {
                 var bundle = reward.Bundle ?? new RewardBundleDef();
                 var (slot, gold) = source is { RewardStage: RewardPickupStage.Dropped } dropped ? (dropped.RewardChosen, dropped.Value) : RollBundle(reward);
-                // 2026-11-18 육성 개편 1단계(사용자 결정 S2 A): 강화 창이 있으면 무작위 +1 대신 고르는 창 weapon_levels 개(책은 그대로 떨어짐)
-                if (UpgradeMode) QueueUpgrades(bundle.WeaponLevels);
-                else if (slot >= Build.BundlePassiveBase && Build.Upgradable(world.Hero.Passives[slot - Build.BundlePassiveBase]))
-                    Build.AddPassiveLevels(world, slot - Build.BundlePassiveBase, bundle.WeaponLevels);
-                else if (slot >= 0 && slot < Build.BundlePassiveBase && Build.Upgradable(world.Hero.Weapons[slot])) Build.AddWeaponLevels(world, slot, bundle.WeaponLevels);
-                else Build.Temper(world);
+                // 2026-11-18 육성 개편 1단계(사용자 결정 S2 A): 강화 창이 있으면 무작위 +1 대신 고르는 창 weapon_levels 개(책은 그대로 떨어짐).
+                // 2026-12-04 보상 문 재편(gdd 74.4): 문 보물 상자는 보급(물약·금화)만 — weapon_levels 0 이면 강화 없음(단련도 아님)
+                if (bundle.WeaponLevels > 0)
+                {
+                    if (UpgradeMode) QueueUpgrades(bundle.WeaponLevels);
+                    else if (slot >= Build.BundlePassiveBase && Build.Upgradable(world.Hero.Passives[slot - Build.BundlePassiveBase]))
+                        Build.AddPassiveLevels(world, slot - Build.BundlePassiveBase, bundle.WeaponLevels);
+                    else if (slot >= 0 && slot < Build.BundlePassiveBase && Build.Upgradable(world.Hero.Weapons[slot])) Build.AddWeaponLevels(world, slot, bundle.WeaponLevels);
+                    else Build.Temper(world);
+                }
                 if (bundle.Potions > 0) HeroPotions.AddLacking(world, bundle.Potions, bundle.RejuvChance);   // 2026-11-15: 체력·마나 중 적은 쪽(가끔 회복 물약), 가득이면 빠짐
                 Wallet.Earn(world, gold);                                         // v0.9: 지갑과 얻은 금화 둘 다
                 break;
@@ -517,7 +596,7 @@ public sealed class ProgressionService(World world) : IProgression
         var hero = world.Hero;
         Span<int> slots = stackalloc int[WeaponSlots.SlotCount + PassiveSlots.SlotCount];
         var n = 0;
-        if (!UpgradeMode)   // 강화 창(2026-11-18)이면 올릴 칸을 뽑지 않는다(책에 닿으면 창에서 고름) — 칸 −1
+        if (!UpgradeMode && bundle.WeaponLevels > 0)   // 강화 창(2026-11-18)·보급만(2026-12-04 weapon_levels 0)이면 올릴 칸을 뽑지 않는다 — 칸 −1
         {
             for (var i = 0; i < WeaponSlots.SlotCount; i++)
                 if (Build.Upgradable(hero.Weapons[i])) slots[n++] = i;
@@ -551,6 +630,16 @@ public sealed class ProgressionService(World world) : IProgression
                 if (!Build.NonEvolved(hero.Weapons[i])) continue;
                 Build.AddWeaponLevels(world, i, i == odd ? shrine.RandomWeapon : shrine.AllWeapons);
             }
+        }
+        // 원소의 성소(2026-12-04 — 음산한 성소 대체): 문의 원소(그 방 보상이면 RoomState.Tag, 아니면 첫 진화 아닌 주문의 원소) 주문 +n, 다른 원소 주문 +m(음수 — Lv1 은 그대로)
+        if (shrine.ElementWeapons != 0 || shrine.OtherWeapons != 0)
+        {
+            var tag = ReferenceEquals(reward, world.Room?.Reward) ? world.Room?.Tag : null;
+            for (var i = 0; i < WeaponSlots.SlotCount && tag is null; i++)
+                if (Build.NonEvolved(hero.Weapons[i])) tag = hero.Weapons[i].Def!.Element;
+            for (var i = 0; i < WeaponSlots.SlotCount; i++)
+                if (Build.NonEvolved(hero.Weapons[i]))
+                    Build.AddWeaponLevels(world, i, hero.Weapons[i].Def!.Element == tag ? shrine.ElementWeapons : shrine.OtherWeapons);
         }
         foreach (var (k, v) in shrine.Stats) S.Mods[(int)k] += v;
         if (shrine.PickWeapon > 0)

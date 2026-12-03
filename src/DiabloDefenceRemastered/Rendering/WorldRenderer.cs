@@ -3467,6 +3467,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 _ui.Fill(new RectF(top.X - 18, top.Y - 18, top.X + 18, top.Y + 18), frame, 0.9f);
                 _ui.Fill(new RectF(top.X - 16, top.Y - 16, top.X + 16, top.Y + 16), new Rgb(24, 20, 18), 0.85f);
                 RewardIcons.Door(_ui, art, w.Defs, reward, new RectF(top.X - 15, top.Y - 15, top.X + 15, top.Y + 15));
+                // 원소 표시 문(2026-12-04 — gdd 74.4): 아이콘 왼쪽 위에 원소 색 점(이름 줄 "불 마법서" 와 함께)
+                if (exit.Tag is { } tag) ElementPip(new Vector2(top.X - 18, top.Y - 18), Particles.CastColor(tag));
                 // 2026-11-18 문 위 카드 미리 보기: 보상 아이콘 오른쪽 아래에 그 카드 아이콘(22px, 주황 테 — 마법서 카드 띠 색)
                 if (exit.Preview is { Icon: { } pi })
                 {
@@ -3488,6 +3490,13 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 y += height;
             }
         }
+    }
+
+    /// <summary>문 아이콘 모서리 <paramref name="c"/> 에 원소 색 점(반지름 6, 검은 테 — 2026-12-04 원소 표시 문).</summary>
+    private void ElementPip(Vector2 c, Rgb color)
+    {
+        _ui.Disc(c, 8f, Rgb.Black, 0.85f);
+        _ui.Disc(c, 6f, color);
     }
 
     /// <summary>위험 문 한 줄: <c>위험 — 적 체력 +40%·피해 +30% · 보상 ×2</c>.</summary>
