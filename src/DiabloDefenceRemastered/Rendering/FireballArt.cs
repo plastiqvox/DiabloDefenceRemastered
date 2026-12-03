@@ -128,7 +128,7 @@ public sealed class FireballArt : IDisposable
         if (_flames.Count >= _settings.Capacity) return true;
         var age = Math.Max(0f, p.Age + interpolation * World.Dt);
         var scale = p.Scale > 0f ? p.Scale : 1f;
-        var foot = StaffLaunch.Pos(p, interpolation);   // 지팡이 끝에서(2026-12-03)
+        var foot = StaffLaunch.Pos(p, interpolation);   // 판 궤도 그대로 — 원래 높이(빛 높이)가 손 높이와 비슷해 띄우지 않음(2026-12-03)
         var height = p.Def.Light?.Height ?? 24f;
         var seed = StableHash.ToUnit(StableHash.Of((uint)p.Id.Slot, (uint)p.Id.Gen));
         var flow = new Vector3(p.Vel.X, p.Vel.Y * 2f, 0f);

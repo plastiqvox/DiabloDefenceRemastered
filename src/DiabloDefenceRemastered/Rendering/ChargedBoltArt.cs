@@ -25,8 +25,8 @@ public sealed class ChargedBoltArt
         {
             if (_tails.Count >= 400) return;
             tail = new Tail { Seed = StableHash.Of((uint)trace.Id.Slot, (uint)trace.Id.Gen, (uint)trace.Tick) };
-            // 주인공이 쏜 것이면 첫 점을 지팡이 끝으로(2026-12-03 지팡이 주인공) — 끝에서 튀어 바닥으로 떨어져 기어감. 꼬리가 짧아(TrailTime) 금방 바닥 줄기만 남는다
-            var start = StaffLaunch.TipFrom(trace.From) is { } tip ? trace.From + tip + new Vector2(0f, Lift) : trace.From;
+            // 주인공이 쏜 것이면 첫 점을 손으로(2026-12-03 사용자 "인페르노 빼고 손으로") — 손에서 튀어 바닥으로 떨어져 기어감. 꼬리가 짧아(TrailTime) 금방 바닥 줄기만 남는다
+            var start = StaffLaunch.HandFrom(trace.From, trace.To - trace.From) is { } hand ? trace.From + hand + new Vector2(0f, Lift) : trace.From;
             tail.Samples.Add(new Sample((trace.Tick - 1) * World.Dt, start));
             _tails.Add(trace.Id, tail);
         }

@@ -35,14 +35,12 @@ public sealed class LightningBoltArt
         if (!_paths.TryGetValue(trace.Id, out var path))
         {
             if (_paths.Count >= 400) return;
-            ReadOnlySpan<Vector2> hands = [new(-9,-29), new(-12,-30), new(-8,-31), new(-11,-32),
-                new(9,-30), new(11,-32), new(8,-31), new(12,-30)];
             path = new Path
             {
                 Chain = trace.Def.Id == "pj_chain_lightning",
                 Seed = StableHash.Of((uint)trace.Id.Slot, (uint)trace.Id.Gen, (uint)trace.Tick),
-                // 지팡이 끝 좌표가 있는 주인공 그림이면 거기서(2026-12-03 지팡이 주인공 — 쏜 순간의 발사 프레임), 없으면 예전 손 자리 표
-                Muzzle = StaffLaunch.TipFrom(trace.From) ?? hands[FacingMath.ToColumn(trace.To - trace.From, 8)],
+                // 손에서(2026-12-03 사용자 "인페르노 빼고 손으로" — 지팡이 끝은 그만둠). 주인공 발에서 나간 경로가 아니어도 같은 손 자리 표
+                Muzzle = StaffLaunch.HandFrom(trace.From, trace.To - trace.From) ?? StaffLaunch.Hand(trace.To - trace.From),
             };
             _paths.Add(trace.Id, path);
         }

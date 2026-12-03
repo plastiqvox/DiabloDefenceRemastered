@@ -2921,7 +2921,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         // 쫓는 소환수(골렘)가 서 있으면(속도가 방향만) 공격 그림 — 2026-11-18
         var sprite = p.Motion == MotionKind.Chase && p.Def.AttackSprite is { } atk && p.Vel.LengthSquared() < 1f ? atk.Def : p.Def.Sprite.Def;
         if (!Art.TryGetSprite(sprite, "", out var h)) return null;
-        var pos = ArtScale.RoundToTarget(StaffLaunch.Pos(p, _alphaInterp), _scale);   // 주인공 탄은 지팡이 끝에서(2026-12-03)
+        var pos = ArtScale.RoundToTarget(StaffLaunch.Pos(p, _alphaInterp) - new Vector2(0f, StaffLaunch.Rise(p, 0f)), _scale);   // 주인공 탄은 손 높이에서 곧게(2026-12-03 — StaffLaunch)
         if (p.Def.Id == "pj_hydra_bolt")
         {
             // 공통 바닥 기준에서 화염 용 입까지의 논리 좌표. 날아간 탄의 방향은 고정이며 판정 자리는 그대로 둔다.
