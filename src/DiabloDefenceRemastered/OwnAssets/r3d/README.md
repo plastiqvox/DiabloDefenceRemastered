@@ -7,7 +7,7 @@
 | `tex/monastery_stone_floor/` | 바닥 석판 |
 | `tex/rock_surface/` | 벽돌 개별 표면·기둥·석관·돌 부스러기 |
 | `tex/front_wall_stone/` | 4시·7시 앞벽 전용 거친 석재 색상 |
-| `tex/stone_block_wall/` | 앞턱의 쌓은 석재 |
+| `tex/stone_block_wall/` | 앞턱의 쌓은 석재(2026-12-03 앞 턱을 없애 지금은 안 씀) |
 | `tex/dark_wooden_planks/` | 나무 문·횃불 자루 |
 | `tex/rusty_metal_04/` | 창살·문 쇠 띠·횃불 받침 |
 
@@ -17,4 +17,4 @@
 
 현재 셰이더는 색상과 법선만 읽는다. 거칠기·금속성 맵을 새로 연결하지 않았다. 게임을 재시작해야 캐시된 질감이 바뀐다. 실제 실행 로그 `ROOM3D ... texture_overrides=10`으로 다섯 쌍의 적용을 확인할 수 있다.
 
-2026-11-29: 앞 두 벽(`front`)에는 작은 돌에서도 균열·박리·거친 입자가 읽히는 `tex/front_wall_stone/diff.png`를 우선한다. 원본 1254×1254 PNG를 그대로 사용하며 프롬프트는 같은 폴더의 `diff.prompt.txt`, 생성 출처·SHA-256은 `manifest.json`에 둔다. 이 재질은 색상 텍스처만 추가했다. 앞벽의 기존 법선 빛 제외(`NormalAlpha=0`)와 그림자·가림 방식은 유지한다. 기존 다섯 쌍과 함께 읽히면 로그는 `texture_overrides=11`이다. 파일이 빠지면 메시의 기존 `rock_surface` 질감으로 돌아간다. 9개 스테이지의 원판·거울판 17개 메시가 같은 재질 이름을 쓰므로 메시 재출력 없이 공통 적용된다.
+2026-11-29: 앞 두 벽(`front`)에는 작은 돌에서도 균열·박리·거친 입자가 읽히는 `tex/front_wall_stone/diff.png`를 우선한다. 원본 1254×1254 PNG를 그대로 사용하며 프롬프트는 같은 폴더의 `diff.prompt.txt`, 생성 출처·SHA-256은 `manifest.json`에 둔다. 이 재질은 색상 텍스처만 추가했다. 앞벽의 기존 법선 빛 제외(`NormalAlpha=0`)와 그림자·가림 방식은 유지한다(2026-12-03: 앞벽을 줄눈 있는 벽 하나로 다시 지으며 법선 빛 제외 대신 앞벽 표시 법선·감싸는 빛으로 바꿈, 앞 턱이 없어져 로그는 `texture_overrides=9`). 기존 다섯 쌍과 함께 읽히면 로그는 `texture_overrides=11`이다. 파일이 빠지면 메시의 기존 `rock_surface` 질감으로 돌아간다. 9개 스테이지의 원판·거울판 17개 메시가 같은 재질 이름을 쓰므로 메시 재출력 없이 공통 적용된다.

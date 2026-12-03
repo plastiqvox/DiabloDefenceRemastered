@@ -36,14 +36,18 @@ public sealed class RoomMesh : IDisposable
 {
     public sealed record Part(string Name, Texture2D? Diffuse, Texture2D? Normal, XnaVector4 Color, VertexBuffer Vertices, IndexBuffer Indices, int Triangles);
 
+    /// <summary>앞벽 새는 빛 자리 하나: 가운데(Tx, Ty, 높이 — 하위 칸), 폭·높이 폭(하위 칸), 벽이 Tx 를 따라 서면 참, 창살 창이면 참(아니면 빠진 돌 틈).</summary>
+    public readonly record struct WallLeak(XnaVector3 At, float Width, float Height, bool AlongX, bool Window);
+
     private readonly List<Part> _parts;
     private readonly List<Texture2D> _owned;
 
-    private RoomMesh(List<Part> parts, List<Texture2D> owned, IReadOnlyList<XnaVector3> torches, int textureOverrides)
+    private RoomMesh(List<Part> parts, List<Texture2D> owned, (List<XnaVector3> Torches, List<WallLeak> Leaks) marks, int textureOverrides)
     {
         _parts = parts;
         _owned = owned;
-        Torches = torches;
+        Torches = marks.Torches;
+        Leaks = marks.Leaks;
         TextureOverrides = textureOverrides;
     }
 
@@ -65,6 +69,12 @@ public sealed class RoomMesh : IDisposable
     /// 불꽃은 메시가 아니라 <c>WorldRenderer</c> 가 불 그림(움직임)·일렁이는 빛으로 그린다.
     /// </summary>
     public IReadOnlyList<XnaVector3> Torches { get; }
+
+    /// <summary>
+    /// 앞 두 변 벽의 빠진 돌 틈·창살 창(2026-12-03 사용자 "벽돌이 빠져 빛이 새게"): <c>torches.json</c> 의 <c>leaks</c>. 없으면 빈 목록.
+    /// 높이 지도에는 틈이 없어 빛 셰이더로는 틈 안이 그림자라, <c>WorldRenderer</c> 가 빛 곱한 뒤 따뜻한 빛을 더해 그린다.
+    /// </summary>
+    public IReadOnlyList<WallLeak> Leaks { get; }
 
     /// <summary>
     /// <paramref name="path"/> 의 방 메시. 질감 경로는 <paramref name="assetRoot"/> 기준. 읽지 못하면 예외.
@@ -158,15 +168,20 @@ public sealed class RoomMesh : IDisposable
         }
     }
 
-    private static List<XnaVector3> ReadTorches(string file)
+    private static (List<XnaVector3> Torches, List<WallLeak> Leaks) ReadTorches(string file)
     {
         var list = new List<XnaVector3>();
-        if (!File.Exists(file)) return list;
+        var leaks = new List<WallLeak>();
+        if (!File.Exists(file)) return (list, leaks);
         using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(file));
-        if (!doc.RootElement.TryGetProperty("torches", out var arr)) return list;
-        foreach (var t in arr.EnumerateArray())
-            list.Add(new XnaVector3(t[0].GetSingle(), t[1].GetSingle(), t[2].GetSingle()));
-        return list;
+        if (doc.RootElement.TryGetProperty("torches", out var arr))
+            foreach (var t in arr.EnumerateArray())
+                list.Add(new XnaVector3(t[0].GetSingle(), t[1].GetSingle(), t[2].GetSingle()));
+        // [Tx, Ty, 높이, 폭, 높이 폭, 벽 방향(0 = Ty 따라, 1 = Tx 따라), 종류(0 틈·1 창)] — export_room.py
+        if (doc.RootElement.TryGetProperty("leaks", out var la))
+            foreach (var l in la.EnumerateArray())
+                leaks.Add(new WallLeak(new XnaVector3(l[0].GetSingle(), l[1].GetSingle(), l[2].GetSingle()), l[3].GetSingle(), l[4].GetSingle(), l[5].GetInt32() == 1, l[6].GetInt32() == 1));
+        return (list, leaks);
     }
 
     private static string Str(BinaryReader r) => Encoding.UTF8.GetString(r.ReadBytes(r.ReadInt32()));
@@ -274,11 +289,13 @@ public sealed class RoomMeshRenderer : IDisposable
     public enum Pass { Color, Ground, Normal }
 
     /// <summary>
-    /// 법선 빛을 받지 않는 재질(2026-11-29 앞 두 변 허리 높이 벽 — <c>tools/Room3D</c> 의 <c>front</c>): 보이는 면(카메라 쪽 바깥 면·윗면)이 방 안 빛을 등지고
-    /// 윗면도 등불 높이쯤이라 법선 빛으로는 새까만 덩어리였다. 법선 패스에서 알파 0(법선 없음)을 써 빛 셰이더가 법선 배율을 빼고 서 있는 바닥 자리 거리로만 비춘다(2D 그림처럼).
-    /// 법선 패스를 건너뛰는 것만으로는 뒤 바닥 법선(위)이 남아 등불 높이 근처 윗면이 여전히 어두웠다.
+    /// 앞 두 변 허리 높이 벽 재질(<c>tools/Room3D</c> 의 <c>front</c>): 보이는 면(카메라 쪽 바깥 면)이 방 안 빛을 등져 보통 법선 빛으로는 새까만 덩어리였다.
+    /// 2026-11-29 에는 법선 없음(알파 0)으로 적어 바닥처럼 거리로만 비췄는데, 그러면 돌 윗면·옆면 구별과 주변광 가림이 없어 판처럼 보였다(2026-12-03 사용자 "위쪽 벽처럼 돌 사이사이 음영").
+    /// 이제 법선을 길이 <see cref="FrontNormalLength"/> 로 적어 표시한다 — <c>LightAdd.fx</c> 가 감싸는 빛(등진 면도 어느 정도 밝게)으로 비추고, 주변광 가림은 보통 벽처럼 받는다.
     /// </summary>
-    public const string NoNormalPart = "front";
+    public const string FrontPart = "front";
+    /// <summary>앞벽 표시 법선 길이(보통 1, 유닛 0.5 — 8비트 버퍼에서도 셋이 갈린다).</summary>
+    public const float FrontNormalLength = 0.75f;
 
     /// <summary>
     /// 가림 걷기(2026-11-24 "주인공을 가리는 벽 반투명"): 주인공 발(월드 px). 있으면 그보다 앞에 선 벽·기둥의 몸 둘레를 격자 무늬로 걸러 낸다(세 패스 같은 무늬).
@@ -316,7 +333,7 @@ public sealed class RoomMeshRenderer : IDisposable
         device.SamplerStates[1] = SamplerState.AnisotropicWrap;
         foreach (var part in mesh.Parts)
         {
-            p["NormalAlpha"]?.SetValue(part.Name == NoNormalPart ? 0f : 1f);
+            p["NormalLength"]?.SetValue(part.Name == FrontPart ? FrontNormalLength : 1f);
             p["Shine"]?.SetValue(Shine(part.Name));
             p["Wet"]?.SetValue(part.Name == "floor" ? 1f : 0f);
             p["MatColor"]?.SetValue(part.Color);

@@ -76,6 +76,8 @@ float NormalHeight;     // 높이 0 인 빛(주인공 빛·점 빛)을 법선 �
 float NormalMax;        // 법선 배율 상한
 #define UNIT_BACK 0.6     // 유닛 — 바로 뒤에서 오는 빛 배율
 #define UNIT_FRONT 1.25   // 유닛 — 바로 앞에서 오는 빛 배율
+#define WALL_BACK 0.68    // 앞 두 변 벽(법선 길이 3/4 표시) — 등진 면 빛 배율
+#define WALL_FRONT 1.5    // 앞 두 변 벽 — 빛을 마주한 면(윗면 등) 배율
 float SpecStrength;     // 반사광 세기(0 = 끔)
 float SpecLight;        // 이 빛의 반사광 배율(주인공 등불은 작게 — 화면 가운데가 늘 번들거리지 않게)
 
@@ -219,7 +221,9 @@ LightOut MainPS(VSOut input)
         if (nt.a > 0.5)
         {
             float3 raw = nt.rgb * 2.0 - 1.0;
-            bool unit = dot(raw, raw) < 0.5;   // 유닛 법선은 길이 절반(NormalWrite UnitPS)
+            float len2 = dot(raw, raw);
+            bool unit = len2 < 0.4;                    // 유닛 법선은 길이 절반(NormalWrite UnitPS)
+            bool frontWall = !unit && len2 < 0.8;      // 앞 두 변 벽은 길이 3/4(RoomMesh FrontNormalLength)
             float3 n = normalize(raw);
             float h = max(0.0, ground.y - world.y) / 0.866;
             float lh = (LightHeight > 0.0 ? LightHeight : NormalHeight) / 0.866;
@@ -230,6 +234,8 @@ LightOut MainPS(VSOut input)
             // 유닛(2026-12-02 사용자 "여기 있으니 캐릭터들이 검게 됨"): 명암으로 만든 법선이 늘 카메라 쪽이라 뒤(화면 위)에 있는 횃불에서는 N·l ≤ 0 → 새까맸다.
             // 감싸는 빛으로 뒤에서 와도 UNIT_BACK, 앞에서 오면 UNIT_FRONT(법선 쓰기 전 유닛은 방향과 무관하게 1)
             if (unit) k = lerp(UNIT_BACK, UNIT_FRONT, saturate(dot(n, l) * 0.5 + 0.5));
+            // 앞 두 변 벽(2026-12-03): 카메라 쪽 면이 방 안 빛을 늘 등지므로 감싸는 빛 — 등진 면은 조금 어둡게, 윗면·빛 쪽 옆면은 밝게(돌 모양이 읽힌다)
+            else if (frontWall) k = lerp(WALL_BACK, WALL_FRONT, saturate(dot(n, l) * 0.5 + 0.5));
             shade *= lerp(1.0, min(k, NormalMax), NormalStrength);
             float shine = saturate((1.0 - nt.a) / 0.4);
             if (shine > 0.01 && SpecStrength > 0.0 && dot(n, l) > 0.0)
@@ -272,13 +278,13 @@ float4 AoPS(VSOut input) : COLOR0
         // 서 있는 픽셀: 법선 있는 방 메시만 — 바닥에 가까운 밑동(바닥과 만나는 모서리). 유닛(법선 길이 절반)은 그대로
         float4 nt = tex2Dlod(NormalSampler, float4(screenUv, 0, 0));
         float3 raw = nt.rgb * 2.0 - 1.0;
-        if (nt.a > 0.5 && dot(raw, raw) >= 0.5)
+        if (nt.a > 0.5 && dot(raw, raw) >= 0.4)   // 유닛(길이 절반)만 뺀다 — 앞 두 변 벽(3/4)도 받음
         {
             float h = max(0.0, GroundY(g) - world.y);
             float k = 1.0 - saturate(h / AoWallHeight);
             ao = 1.0 - AoWall * k * k;
             // 안쪽 모서리: 법선의 바닥 성분(법선 틀은 바닥 y × 2 — 월드로는 세로 반)이 있는 면만. 바닥 자리에서 벽 앞으로 6px 나가 좌우를 본다
-            float2 nf = raw.xy;
+            float2 nf = normalize(raw).xy;
             float side = length(nf);
             if (AoCorner > 0.0 && side > 0.3)
             {

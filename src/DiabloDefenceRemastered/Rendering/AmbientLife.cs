@@ -26,6 +26,8 @@ public sealed class AmbientLife : IDisposable
     public const float RatEvery = 6f, RatEverySpread = 8f, RatSpeed = 150f, RatRun = 220f, RatPause = 0.45f;
     /// <summary>주인공 둘레에서 쥐가 지나가는 거리(월드 px — 최소·폭, 바닥 타원).</summary>
     public const float RatNear = 110f, RatNearSpread = 90f;
+    /// <summary>뒤 벽 횃불로 보는 거리(하위 칸 — 횃불 끝 X·Y 가운데 작은 쪽이 이보다 작으면 뒤 벽).</summary>
+    private const float BackWallTorch = 1.5f;
     /// <summary>사슬 길이(px — 최소·폭)·고리 간격(px)·흔들림 각(라디안).</summary>
     public const float ChainMin = 30f, ChainSpread = 26f, LinkStep = 4.2f, ChainSwing = 0.07f;
     private const float Z1 = 39.1918f;   // 높이 1(하위 칸) = 화면 px
@@ -81,7 +83,8 @@ public sealed class AmbientLife : IDisposable
         // 깊이 y: 벽에 붙은 것은 벽 면보다 조금 앞(WorldRenderer 횃불과 같은 식 — 높이 항 0.8165·z 와 앞당김 0.15). 바닥 y 만 쓰면 벽 뒤로 가려졌다
         float FootY(float x, float y, float z) => iso.H + 16f + 16f * (x + y + 0.8165f * z + 0.15f);
         // 같은 벽(가로·세로 좌표 하나가 같은) 이웃 횃불 사이 가운데에 사슬(가끔 둘)
-        var sorted = torches.OrderBy(t => t.X).ThenBy(t => t.Y).ToList();
+        // 뒤 두 벽(tx·ty 0 쪽) 횃불만 — 앞 두 변 허리 높이 벽 횃불(2026-12-03) 위는 허공이라 사슬이 걸릴 데가 없다
+        var sorted = torches.Where(t => MathF.Min(t.X, t.Y) < BackWallTorch).OrderBy(t => t.X).ThenBy(t => t.Y).ToList();
         foreach (var a in sorted)
             foreach (var b in sorted)
             {

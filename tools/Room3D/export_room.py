@@ -166,12 +166,11 @@ def floor_mat(folder, tint):
 
 FLOOR = floor_mat('monastery_stone_floor', (0.9, 0.84, 0.76, 1))
 # 돌 하나하나로 짓는 것(벽 돌·기둥·석관·부스러기)은 줄눈 없는 돌 질감(2026-11-24 "구조물 디테일이 아직도 이상함"): 줄눈 있는 벽 질감을 돌마다 붙이면
-# 돌 안에 또 줄눈이 지나가 얇은 판을 쌓은 상자 더미처럼 보였다. 긴 앞 턱만 줄눈 있는 벽 질감(LEDGE). 게임 색은 GAME_COL
+# 돌 안에 또 줄눈이 지나가 얇은 판을 쌓은 상자 더미처럼 보였다. 게임 색은 GAME_COL
 WALL = pbr('wall', 'rock_surface', (0.66, 0.62, 0.58, 1))
 TRIM = pbr('trim', 'rock_surface', (0.56, 0.53, 0.5, 1))
-# 앞 두 변 벽(2026-11-29): 벽 돌과 같은 질감이지만 재질 이름이 따로 — 게임이 법선 빛에서 뺀다(카메라 쪽 면이 방 안 빛을 등져 새까맣게 보였다. RoomMeshRenderer)
+# 앞 두 변 벽(2026-11-29): 벽 돌과 같은 질감이지만 재질 이름이 따로 — 게임이 법선에 앞벽 표시를 붙여 감싸는 빛으로 비춘다(카메라 쪽 면이 방 안 빛을 등져 보통 법선 빛으로는 새까맸다. RoomMeshRenderer)
 FRONT = pbr('front', 'rock_surface', (0.66, 0.62, 0.58, 1))
-LEDGE = pbr('ledge', 'stone_block_wall', (0.86, 0.83, 0.79, 1))
 # 쇠·나무(2026-11-24 "창살이 새것·문이 골판지 같음"): 단색 대신 녹슨 쇠·낡은 널빤지 질감. 게임 색은 GAME_COL
 IRON = pbr('iron', 'rusty_metal_04', (0.42, 0.36, 0.32, 1), aged=False)
 WOOD = pbr('wood', 'dark_wooden_planks', (1.0, 0.95, 0.9, 1), aged=False)
@@ -230,8 +229,10 @@ def cut(target, cutter):
     bpy.data.objects.remove(cutter, do_unlink=True)
 
 WH = 3.05
+# 앞 두 변 벽 두께(안쪽 면 = 마지막 걷는 칸 가장자리 바로 바깥). 바닥은 벽 바깥 면까지 — 그 밖은 뒤 벽 너머처럼 어둠(앞 문 자리도 — 바닥을 이으면 어둠 속으로 튀어나온 판처럼 보였다)
+FRONT_IN, FRONT_OUT = N - 2.45, N - 1.85
 # ── 바닥(바닥 패스) ──
-floor = box('floor', (-0.5, -(N - 0.5), -0.2), (N - 0.5, 0.5, 0.0), FLOOR, uv=2.25, struct=False)
+floor = box('floor', (-0.5, -FRONT_OUT, -0.2), (FRONT_OUT, 0.5, 0.0), FLOOR, uv=2.25, struct=False)
 
 # ── 뒤 두 벽(칸 안 얇게): 왼쪽 위 = tx 0 칸(X −0.5..0.1), 오른쪽 위 = ty 0 칸(Y −0.1..0.5) ──
 gates = {g['side'] for g in mdef['layout'].get('gates', [])}
@@ -333,36 +334,67 @@ def mesh_obj(name, bm, mat, loc=None, rot=None):
     if rot: o.rotation_euler = rot
     return o
 
-def masonry(name, base, u, n, s0, s1, d0, d1, height, mat, courses=None, top_loss=0.28, holes=0.04, mortar=True):
-    """벽 하나: base + u·s + n·d + z. s0..s1 을 따라, d0(뒤)..d1(앞) 두께, 높이 height. 돌 = mat, 뒤 줄눈 판 = MORTAR(mortar 거짓이면 없음)."""
+def masonry(name, base, u, n, s0, s1, d0, d1, height, mat, courses=None, top_loss=0.28, holes=0.04, mortar=True, mortar_top=None, mortar_inset=0.0, gap=0.022, inner_loss=None, openings=(), through=0.0, leaks=None):
+    """벽 하나: base + u·s + n·d + z. s0..s1 을 따라, d0(뒤)..d1(앞) 두께, 높이 height. 돌 = mat, 뒤 줄눈 판 = MORTAR(mortar 거짓이면 없음).
+    줄눈 판은 높이 mortar_top(없으면 height − 0.5)까지, 양 끝을 mortar_inset 만큼 들여 돌 끝면 밖으로 검게 드러나지 않게.
+    gap = 돌 사이 틈, inner_loss = 윗줄 바로 아래 줄의 빠짐 확률(없으면 top_loss × 0.35).
+    openings = 창 자리 [(s 시작, s 끝, z 아래, z 위)] — 그 높이 안의 줄은 돌을 창 폭만큼 자르고 줄눈 판도 비운다.
+    through = 맨 아래·위 두 줄을 뺀 줄에서 짧은 돌 하나가 통째로 빠질 확률 — 줄눈 판도 비워 벽 너머(방 안 빛)가 보인다. 둘 다 없으면 예전과 같은 난수·줄눈 판 하나.
+    leaks = 목록을 주면 빠진 돌 자리 (s 시작, s 끝, z 아래, z 위)를 더한다(게임이 새는 빛을 그릴 자리)."""
     bm = bmesh.new(); uvl = bm.loops.layers.uv.verify()
     if courses is None:
         courses = []; z = 0.0
         while z < height - 0.15:
             h = rnd.uniform(0.3, 0.46); h = min(h, height - z); courses.append((z, z + h)); z += h
-    g = 0.022
+    g = gap
+    if inner_loss is None: inner_loss = top_loss * 0.35
+    cut = {ci: [] for ci in range(len(courses))}   # 줄마다 줄눈 판도 비울 s 구간(빠진 돌·창)
     for ci, (z0, z1) in enumerate(courses):
+        for (oa, ob, oz0, oz1) in openings:
+            if z0 >= oz0 - 1e-6 and z1 <= oz1 + 1e-6: cut[ci].append((oa, ob))
         top = ci == len(courses) - 1; second = ci == len(courses) - 2
         sa = s0 - rnd.uniform(0, 0.5) if ci % 2 else s0
         while sa < s1:
             sb = min(s1, sa + rnd.uniform(0.45, 0.95))
-            if (top and rnd.random() < top_loss) or (second and rnd.random() < top_loss * 0.35):
+            if (top and rnd.random() < top_loss) or (second and rnd.random() < inner_loss):
+                sa = sb; continue
+            if through > 0 and 0 < ci < len(courses) - 2 and sb - sa < 0.75 and sa > s0 + 0.3 and sb < s1 - 0.3 and rnd.random() < through:
+                cut[ci].append((sa, sb))   # 통째로 빠진 돌(벽 너머가 보이는 틈)
+                if leaks is not None: leaks.append((sa, sb, z0, z1))
                 sa = sb; continue
             out = rnd.uniform(-0.02, 0.03)
             if rnd.random() < holes: out = -0.2      # 빠진 돌(움푹)
             if rnd.random() < 0.05: out = 0.07       # 튀어나온 돌
             a_ = max(sa, s0) + g / 2; b_ = sb - g / 2
-            if b_ - a_ > 0.08:
-                p0 = Vector(base) + u * a_ + n * d0; p1 = Vector(base) + u * b_ + n * (d1 + out)
-                lo = (min(p0.x, p1.x), min(p0.y, p1.y), z0 + g / 2); hi = (max(p0.x, p1.x), max(p0.y, p1.y), z1 - g / 2 + rnd.uniform(-0.015, 0.015))
-                stone_bm(bm, uvl, lo, hi)
+            pieces = [(a_, b_)]
+            for (oa, ob, oz0, oz1) in openings:   # 창 높이 안의 줄: 창 폭만큼 돌을 잘라 낸다
+                if z0 >= oz0 - 1e-6 and z1 <= oz1 + 1e-6:
+                    pieces = [q for (pa, pb) in pieces for q in ((pa, min(pb, oa - g / 2)), (max(pa, ob + g / 2), pb))]
+            for (pa, pb) in pieces:
+                if pb - pa > 0.08:
+                    p0 = Vector(base) + u * pa + n * d0; p1 = Vector(base) + u * pb + n * (d1 + out)
+                    lo = (min(p0.x, p1.x), min(p0.y, p1.y), z0 + g / 2); hi = (max(p0.x, p1.x), max(p0.y, p1.y), z1 - g / 2 + rnd.uniform(-0.015, 0.015))
+                    stone_bm(bm, uvl, lo, hi)
             sa = sb
     me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
     o = bpy.data.objects.new(name, me); sc.collection.objects.link(o); me.materials.append(mat); STRUCT.append(o)
     if not mortar: return o, courses
     # 뒤 줄눈 판(앞면이 돌 앞면보다 0.05 뒤)
-    p0 = Vector(base) + u * s0 + n * d0; p1 = Vector(base) + u * s1 + n * (d1 - 0.05)
-    box(name + '_mortar', (min(p0.x, p1.x), min(p0.y, p1.y), 0), (max(p0.x, p1.x), max(p0.y, p1.y), height - 0.5), MORTAR)
+    mt = height - 0.5 if mortar_top is None else mortar_top
+    if not any(cut.values()):
+        p0 = Vector(base) + u * (s0 + mortar_inset) + n * d0; p1 = Vector(base) + u * (s1 - mortar_inset) + n * (d1 - 0.05)
+        box(name + '_mortar', (min(p0.x, p1.x), min(p0.y, p1.y), 0), (max(p0.x, p1.x), max(p0.y, p1.y), mt), MORTAR)
+        return o, courses
+    # 빠진 돌·창이 있으면 줄마다 그 구간을 비운 판
+    for ci, (z0, z1) in enumerate(courses):
+        if z0 >= mt: break
+        segs = [(s0 + mortar_inset, s1 - mortar_inset)]
+        for (ca, cb) in cut[ci]:
+            segs = [q for (pa, pb) in segs for q in ((pa, min(pb, ca)), (max(pa, cb), pb))]
+        for k, (pa, pb) in enumerate(segs):
+            if pb - pa < 0.01: continue
+            p0 = Vector(base) + u * pa + n * d0; p1 = Vector(base) + u * pb + n * (d1 - 0.05)
+            box(f'{name}_mortar{ci}_{k}', (min(p0.x, p1.x), min(p0.y, p1.y), z0), (max(p0.x, p1.x), max(p0.y, p1.y), min(z1, mt)), MORTAR)
     return o, courses
 
 WALL_LEN = N - 2.5
@@ -457,13 +489,14 @@ def _cone(bm, base, d, r1, r2, h, seg=8):
     r = bmesh.ops.create_cone(bm, cap_ends=True, segments=seg, radius1=r1, radius2=r2, depth=h)
     q = Vector((0, 0, 1)).rotation_difference(d.normalized())
     for v in r['verts']: v.co = q @ (v.co + Vector((0, 0, h / 2))) + base
-def torch(x, y, out):
-    P = Vector((x, y, 0.0)); up = Vector((0, 0, 1)); side = Vector((-out.y, out.x, 0))
+def torch(x, y, out, lift=0.0):
+    """벽 횃불 하나: (x, y) = 벽 면 자리, out = 벽에서 나오는 쪽, lift = 기본 높이(벽 판 1.45~1.78)에서 올리고 내림."""
+    P = Vector((x, y, lift)); up = Vector((0, 0, 1)); side = Vector((-out.y, out.x, 0))
     bm = TORCH['iron']; uvl = bm.loops.layers.uv.verify()
     a = P + out * 0.02 + up * 1.6
     lo = [min(a[i] - out[i] * 0.025 - side[i] * 0.06, a[i] + out[i] * 0.025 + side[i] * 0.06) for i in range(2)]
     hi = [max(a[i] - out[i] * 0.025 - side[i] * 0.06, a[i] + out[i] * 0.025 + side[i] * 0.06) for i in range(2)]
-    stone_bm(bm, uvl, (lo[0], lo[1], 1.45), (hi[0], hi[1], 1.78), chip=0.004, bevel=0.008, dent=0.0)   # 벽 판
+    stone_bm(bm, uvl, (lo[0], lo[1], 1.45 + lift), (hi[0], hi[1], 1.78 + lift), chip=0.004, bevel=0.008, dent=0.0)   # 벽 판
     C = P + out * 0.2
     _cone(bm, P + out * 0.02 + up * 1.56, out, 0.014, 0.014, 0.19, 6)                                   # 내민 팔
     _cone(bm, P + out * 0.02 + up * 1.46, (out + up * 0.75), 0.011, 0.011, 0.24, 6)                       # 버팀대
@@ -489,36 +522,87 @@ for k, m in (('wood', WOOD), ('iron', IRON)):
 if len(spots) > 1:
     x = spots[1]; box('cv', (x - 0.06, -0.12, 0.9), (x + 0.06, -0.06, 1.95), IRON); box('ch', (x - 0.32, -0.12, 1.5), (x + 0.32, -0.06, 1.62), IRON)
 
-# ── 앞 두 변: 낮은 돌 턱(바닥 패스) ──
-for _st in (False,):   # 앞 턱은 바닥 패스만(겹쳐 두면 겹친 면 그림자가 꼬여 바둑판이 됨)
-    box('ledge_r', (N - 2.5, -(N - 0.5), 0), (N - 0.5, 0.5, 0.28), LEDGE, struct=_st)
-    box('ledge_l', (-0.5, -(N - 0.5), 0), (N - 0.5, -(N - 2.5), 0.28), LEDGE, struct=_st)
+# ── 앞 두 변 벽(2026-11-29 사용자 "7시·4시 방향 끝을 벽으로 감싸는 게 나을 것 같다", 2026-12-03 "이중 벽 — 벽돌 하나로 막게, 위쪽 벽처럼 돌 사이사이 음영"):
+# 예전엔 2칸 폭 낮은 돌 턱(줄눈 질감 판) 위 방 쪽 가장자리에 높이가 들쭉날쭉한 무너진 토막을 따로 쌓아 두 겹으로 보였다.
+# 이제 턱 없이 벽 하나가 같은 줄 높이로 이어지고, 뒤 벽처럼 줄눈 판(검정)을 뒤에 두어 돌 틈이 어둡다.
+# 줄눈 판은 맨 윗줄 바닥보다 조금 아래까지·끝을 들여(윗줄이 빠지거나 벽이 끝나는 자리에서 검은 상자로 드러나지 않게). 낮은 벽은 돌이 작게 보여 틈을 뒤 벽보다 넓게(gap),
+# 빠진 돌·아랫줄 빠짐은 없앰(낮은 벽에서는 줄눈 판이 검은 네모 구멍으로 보였다). 앞 문 자리(se·sw)도 벽으로 막는다(성당 문은 포탈).
+# 보이는 면은 바깥(카메라 쪽)이라 masonry 의 앞(d1)이 바깥이다. 막힘·걷기는 그대로(턱 칸은 원래 못 감).
+# 2026-12-03 사용자 "벽돌이 빠져 빛이 새게(벽 자체가 뚫리지는 말고), 횃불은 벽 반대쪽, 벽을 좀 더 높게, 구멍 듬성듬성·창살": 허리 높이(0.85)에서 FRONT_H 로 올리고,
+# 가운데 줄 돌이 드문드문 하나씩 통째로 빠지며(through — 줄눈 판도 비워 방 안 횃불 빛이 보인다), 횃불 사이마다 두 줄 높이 작은 창에 쇠막대.
+# 횃불은 방 쪽 면 위쪽에 달아(벽 판이 벽 꼭대기 바로 밑) 받침은 벽에 가리고 불꽃만 벽 위로 솟는다 — 빛은 방을 비추고 틈·창으로 새어 나온다
+FRONT_H = 1.3    # 주인공 그림(64px ≈ 1.6)의 어깨쯤 — 벽 뒤 주인공은 가림 걷기·윤곽선으로 보인다
+OLD_FRONT_H = 0.85   # 예전 앞벽 높이(_old_front_rng 가 같은 난수를 쓰려면 그대로)
+FRONT_TORCH_LIFT = FRONT_H - 1.8   # 앞벽 횃불: 벽 판 꼭대기(1.78 + lift)가 벽 꼭대기 바로 밑, 불꽃 끝은 벽 위 0.15 남짓
+FRONT_THROUGH = 0.07   # 가운데 줄 짧은 돌이 빠질 확률(듬성듬성)
+WINDOW_W = 0.72        # 창살 창 폭(하위 칸)
 
-# ── 앞 두 변 벽(2026-11-29 사용자 "7시·4시 방향 끝을 벽으로 감싸는 게 나을 것 같다 — 마감이 이상함", 높이는 "허리 높이 무너진 벽"):
-# 턱 위 방 쪽 가장자리에 돌벽(재질 front — 게임이 법선 빛에서 빼 바닥처럼 서 있는 자리로 빛을 받는다). 카메라와 방 사이에 서므로 높이를 FRONT_H 안팎(화면 40px 남짓)으로 낮게 — 뒤 바닥·유닛을 거의 가리지 않는다.
-# 몇 칸씩 끊어 높이를 달리 쌓아 윗선이 계단처럼 무너지고, 가끔 깊게 무너진 자리. 문 자리(se·sw — 하위 칸 15·16)는 비우고 양옆을 조금 높여 문설주처럼.
-# 보이는 면은 바깥(카메라 쪽)이라 masonry 의 앞(d1)이 바깥이다. 막힘·걷기는 그대로(턱 칸은 원래 못 감)
-FRONT_H = 0.85   # 주인공 그림(64px)의 허리쯤 — 1.0 은 마지막 줄에 선 주인공 다리를 거의 다 가렸다
-FRONT_IN, FRONT_OUT = N - 2.45, N - 1.85   # 벽 두께(안쪽 면 = 마지막 걷는 칸 가장자리 바로 바깥)
-def front_wall(tag, along_y, gate):
+def _old_front_rng(along_y, gate):
+    """예전 무너진 토막 앞벽(2026-11-29)이 쓰던 만큼 공용 난수를 흘려보낸다 — 뒤에 짓는 조각·부스러기가 예전 방과 같은 자리·모양이 되게(지은 돌은 바로 버림)."""
     u, n = (Vector((0, -1, 0)), Vector((1, 0, 0))) if along_y else (Vector((1, 0, 0)), Vector((0, -1, 0)))
-    s_end = FRONT_OUT if along_y else FRONT_IN   # 앞 모서리: 오른쪽 아래 벽이 바깥 끝까지, 왼쪽 아래 벽은 그 안쪽 면에서 멈춤
-    runs = [(-0.5, 14.5), (16.5, s_end)] if gate else [(-0.5, s_end)]
-    k = 0
-    for ri, (r0, r1) in enumerate(runs):
+    s_end = FRONT_OUT if along_y else FRONT_IN
+    for ri, (r0, r1) in enumerate([(-0.5, 14.5), (16.5, s_end)] if gate else [(-0.5, s_end)]):
         s = r0
         while s < r1 - 0.05:
             e = min(r1, s + rnd.uniform(1.4, 3.2))
             if r1 - e < 0.8: e = r1
-            h = FRONT_H * rnd.uniform(0.75, 1.25)
-            if rnd.random() < 0.15: h = FRONT_H * rnd.uniform(0.65, 0.75)     # 깊게 무너진 자리(더 낮으면 윗줄 돌 빠짐과 겹쳐 벽이 거의 사라졌다)
-            if gate and ((ri == 0 and e >= r1) or (ri == 1 and s <= r0)):
-                h = FRONT_H * rnd.uniform(1.35, 1.5)                          # 문설주
-            k += 1
-            masonry(f'front_{tag}{k}', (0, 0, 0), u, n, s, e, FRONT_IN, FRONT_OUT, h, FRONT, top_loss=0.3, holes=0.03, mortar=False)   # 낮은 벽은 줄눈 판(거의 검정)이 끝·무너진 자리에서 검은 상자로 드러나 뺐다
+            h = OLD_FRONT_H * rnd.uniform(0.75, 1.25)
+            if rnd.random() < 0.15: h = OLD_FRONT_H * rnd.uniform(0.65, 0.75)
+            if gate and ((ri == 0 and e >= r1) or (ri == 1 and s <= r0)): h = OLD_FRONT_H * rnd.uniform(1.35, 1.5)
+            o, _ = masonry('_old_front', (0, 0, 0), u, n, s, e, FRONT_IN, FRONT_OUT, h, FRONT, top_loss=0.3, holes=0.03, mortar=False)
+            STRUCT.remove(o); me = o.data; bpy.data.objects.remove(o, do_unlink=True); bpy.data.meshes.remove(me)
             s = e
-front_wall('r', True, 'se' in gates)
-front_wall('l', False, 'sw' in gates)
+_old_front_rng(True, 'se' in gates)
+_old_front_rng(False, 'sw' in gates)
+
+def front_wall(tag, along_y):
+    u, n = (Vector((0, -1, 0)), Vector((1, 0, 0))) if along_y else (Vector((1, 0, 0)), Vector((0, -1, 0)))
+    s_end = FRONT_OUT if along_y else FRONT_IN   # 앞 모서리: 오른쪽 아래 벽이 바깥 끝까지, 왼쪽 아래 벽은 그 안쪽 면에서 멈춤
+    courses = []; z = 0.0   # 벽 전체가 같은 줄 높이(조각마다 줄이 어긋나면 다시 토막으로 보인다)
+    while z < FRONT_H - 0.15:
+        h = min(rnd.uniform(0.26, 0.34), FRONT_H - z); courses.append((z, z + h)); z += h
+    # 앞 문 자리(se·sw)도 막는다(2026-12-03 사용자 "벽이 없는 부분은 벽 채워줘 — 아래 벽들은 막혀 있어야") — 성당 문은 포탈이라 벽 틈은 필요 없다
+    runs = [(-0.5, s_end)]
+    # 횃불은 뒤 벽 간격(6칸)으로, 창은 그 사이 가운데 — 앞 모서리 2칸은 피함
+    torches = [t for t in (4.5 + 6.0 * i for i in range(int(N))) if t <= s_end - 2.0]
+    wins = [t + 3.0 for t in torches if t + 3.0 <= s_end - 1.5]
+    wz0, wz1 = courses[1][0], courses[min(2, len(courses) - 2)][1]   # 둘째·셋째 줄
+    holes = []
+    for k, (r0, r1) in enumerate(runs):
+        ops = [(w - WINDOW_W / 2, w + WINDOW_W / 2, wz0, wz1) for w in wins if r0 < w < r1]
+        masonry(f'front_{tag}{k}', (0, 0, 0), u, n, r0, r1, FRONT_IN, FRONT_OUT, FRONT_H, FRONT, courses=courses, top_loss=0.12, holes=0.0,
+                mortar_top=courses[-1][0] - 0.04, mortar_inset=0.04, gap=0.04, inner_loss=0.0, openings=ops, through=FRONT_THROUGH, leaks=holes)
+    # 새는 빛 자리(torches.json 의 leaks — 게임이 빛 곱한 뒤 따뜻한 빛을 더하고 방 깊이로 가림): [Tx, Ty, 높이, 폭, 높이 폭, 벽 방향(0 = Ty 따라, 1 = Tx 따라), 종류(0 틈·1 창)].
+    # 낮은 틈은 위에서 내려다보면 벽 너머가 안 보여(두께 0.6 이 시선으로 0.35 내려감) 바깥 면 바로 안쪽에, 창은 쇠막대 뒤(안쪽 면)에 둔다
+    for (a, b, z0, z1, kind) in [h + (0,) for h in holes] + [(w - WINDOW_W / 2, w + WINDOW_W / 2, wz0, wz1, 1) for w in wins]:
+        d = FRONT_IN + 0.05 if kind else FRONT_OUT - 0.08
+        p = u * ((a + b) / 2) + n * d
+        LEAKS.append((round(p.x, 3), round(-p.y, 3), round((z0 + z1) / 2, 3), round(b - a, 3), round(z1 - z0, 3), 0 if along_y else 1, kind))
+    for t in torches:   # 방 쪽(벽 안쪽 면 FRONT_IN)에서 방으로 나오게
+        face = u * t + n * FRONT_IN
+        torch(face.x, face.y, -n, lift=FRONT_TORCH_LIFT)
+    bars = bmesh.new()
+    for w in wins:   # 창살: 두께 가운데 쇠막대 셋(위아래 돌에 박힘)
+        for j in (-1, 0, 1):
+            c = u * (w + j * WINDOW_W / 4) + n * ((FRONT_IN + FRONT_OUT) / 2)
+            r = bmesh.ops.create_cone(bars, cap_ends=True, segments=6, radius1=0.028, radius2=0.028, depth=wz1 - wz0 + 0.06)
+            for v in r['verts']: v.co += Vector((c.x + rnd.uniform(-0.01, 0.01), c.y + rnd.uniform(-0.01, 0.01), (wz0 + wz1) / 2))
+    if bars.verts:
+        uvl = bars.loops.layers.uv.verify(); face_uv(bars, bars.faces, uvl, 0.8, (rnd.random(), rnd.random()), long_axis=2)
+        mesh_obj(f'front_{tag}bars', bars, IRON)
+    else: bars.free()
+
+LEAKS = []
+_main_rnd, rnd = rnd, random.Random(f"front:{mdef['id']}:{MIRROR}")   # 앞벽은 따로 정한 난수(방마다 다름) — 앞벽을 고쳐도 다른 조각 배치가 바뀌지 않게
+TORCH = {k: bmesh.new() for k in ('wood', 'iron')}   # 뒤 벽 횃불 메시는 이미 만들어 비웠다 — 앞벽 횃불은 새로
+front_wall('r', True)
+front_wall('l', False)
+for k, m in (('wood', WOOD), ('iron', IRON)):
+    b = TORCH[k]
+    if k == 'wood': uvl = b.loops.layers.uv.verify(); face_uv(b, b.faces, uvl, 0.6, long_axis=2)
+    if b.verts: mesh_obj(f'torch_front_{k}', b, m)
+    else: b.free()
+rnd = _main_rnd
 
 # ── 놓인 조각(맵 데이터 layout.place — at·line(양 끝 포함)·grid(원점 + 행)) ──
 # 기둥·석관은 모양을 짓고, 벽·창살·문 조각은 그 조각 칸(하위 칸 2×2) 안의 막힌 하위 칸(arena.json cells)만 덮는다 — 보이는 벽 = 못 가는 칸.
@@ -980,9 +1064,9 @@ for o in heavy:
 
 # ── 내보내기(실시간 3D 시험판) ──
 import struct
-TEXMAP = {'floor': 'monastery_stone_floor', 'wall': 'rock_surface', 'trim': 'rock_surface', 'front': 'rock_surface', 'ledge': 'stone_block_wall', 'wood': 'dark_wooden_planks', 'iron': 'rusty_metal_04'}
+TEXMAP = {'floor': 'monastery_stone_floor', 'wall': 'rock_surface', 'trim': 'rock_surface', 'front': 'rock_surface', 'wood': 'dark_wooden_planks', 'iron': 'rusty_metal_04'}
 GAME_COL = {'iron': (0.42, 0.36, 0.32, 1), 'wood': (0.95, 0.9, 0.85, 1),    # 질감에 곱할 색(Blender 재질 색이 질감에 이어져 있어 따로)
-            'wall': (0.66, 0.62, 0.58, 1), 'front': (0.66, 0.62, 0.58, 1), 'trim': (0.56, 0.53, 0.5, 1), 'ledge': (1, 1, 1, 1)}
+            'wall': (0.66, 0.62, 0.58, 1), 'front': (0.66, 0.62, 0.58, 1), 'trim': (0.56, 0.53, 0.5, 1)}
 def wstr(f, t):
     b = t.encode('utf-8'); f.write(struct.pack('<i', len(b))); f.write(b)
 groups = {}
@@ -1014,7 +1098,7 @@ for o in sc.objects:
             g[1].append(i)
     o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh_clear()
 os.makedirs(OUT, exist_ok=True)
-json.dump({'torches': TORCH_TIPS}, open(os.path.join(OUT, 'torches.json'), 'w', encoding='utf-8'))   # 횃불 불꽃 자리(Tx, Ty, 높이 — 하위 칸)
+json.dump({'torches': TORCH_TIPS, 'leaks': LEAKS}, open(os.path.join(OUT, 'torches.json'), 'w', encoding='utf-8'))   # 횃불 불꽃 자리(Tx, Ty, 높이 — 하위 칸)·앞벽 새는 빛 자리
 with open(os.path.join(OUT, 'room.r3d'), 'wb') as f:
     f.write(b'R3D1'); f.write(struct.pack('<i', len(groups)))
     for mname, (verts, idx, _) in groups.items():
