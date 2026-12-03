@@ -82,7 +82,10 @@ public sealed class GameApp : Game
             Deactivated += (_, _) => flow.RequestPause();
         }
         if (_options.DevRun || _options.QuitAfter is not null || _options.Timeout is not null)
+        {
             _runner = new DevRunner(_options, _loop, log, _exitCodeAtQuit);
+            flow.Moment += _runner.OnMoment;   // --capture-on(2026-12-03)
+        }
 
         var start = _screen == StartScreen.Normal
             ? Try(() => SceneFactory.CreateStart(_app, _content), "SceneFactory.CreateStart")

@@ -61,7 +61,7 @@ public sealed record DevOptions
 
     public static IReadOnlyList<string> PreviewKinds { get; } = ["sprites", "enemies", "effects", "tiles", "blend", "fog", "ui", "loot", "monsters", "bosses", "hero", "cast-lightning", "lightning-bolts", "charged-bolts", "nova", "teleport", "loading", "lantern-buff", "minimap", "hero-staff", "fire-spells", "fireball", "meteor", "fire-wall", "inferno", "hydra", "fire-cast", "poison-explosion"];   // ui: HUD·상인 창, loot: 바닥 아이템, monsters·bosses·hero: 캐릭터의 모든 동작, cast-lightning: 번개 시전 재질, loading: 로딩 막대, lantern-buff: 어깨 버프 불길, minimap: 지도 기호, hero-staff: 지팡이 외형, fire-spells: 화염 주문 시전·투사체, meteor: 낙하·폭발·잔불, fire-wall: 장판 줄 생성·유지·소멸, inferno: 연속 분사·푸른 가스불, hydra: 화염 용 세 머리·독립 발사
     public static IReadOnlyList<string> DebugNavLayers { get; } = ["grid", "flow", "astar", "shapes", "entries", "tiles", "sight"];
-    public static IReadOnlyList<string> CaptureEvents { get; } = ["levelup", "chest", "boss", "result", "doors", "reward"];
+    public static IReadOnlyList<string> CaptureEvents { get; } = ["levelup", "chest", "boss", "result", "doors", "reward", "kill"];
 
     /// <summary>받은 명령줄 그대로(로그 첫 줄 <c>args=</c>).</summary>
     public IReadOnlyList<string> Args { get; init; } = [];
@@ -100,6 +100,15 @@ public sealed record DevOptions
     /// <summary>앱 시간(초) 목록. 여러 개면 파일 이름 뒤에 <c>_&lt;초&gt;</c>(<see cref="CapturePath"/>).</summary>
     public IReadOnlyList<double> CaptureAt { get; init; } = [];
     public string? CaptureOn { get; init; }
+    /// <summary>
+    /// 연속 캡처(2026-12-03 사용자 "디버깅이 쉽게"): <c>--capture-every 초</c> 간격으로 <c>--capture-from 초</c>(없으면 0)부터 <c>--capture-to 초</c> 까지 —
+    /// 해석이 끝나면 <see cref="CaptureAt"/> 에 펼쳐 넣는다(시각 목록을 손으로 만들던 것 대신).
+    /// </summary>
+    public double? CaptureEvery { get; init; }
+    public double? CaptureFrom { get; init; }
+    public double? CaptureTo { get; init; }
+    /// <summary>확대 캡처(2026-12-03): <c>--capture-rect x,y,w,h</c>(백 버퍼 px) — 그 사각형만 PNG 로(잘라 쓰던 것 대신). 없으면 화면 전체.</summary>
+    public IReadOnlyList<int>? CaptureRect { get; init; }
     public double? QuitAfter { get; init; }
     public bool ExitOnResult { get; init; }
     /// <summary>적은 값. 없으면 개발 옵션 실행은 <see cref="DefaultDevTimeout"/>(<see cref="EffectiveTimeout"/>).</summary>
@@ -252,6 +261,10 @@ public sealed record DevOptions
                         break;
                     case "--capture": o = o with { Capture = Text(name) }; break;
                     case "--capture-at": o = Value(name, ParseSeconds, "<초[,초…]>") is { } ca ? o with { CaptureAt = ca } : o; break;
+                    case "--capture-every": o = Value(name, s => PositiveDouble(s), "0 보다 큰 초") is { } ce ? o with { CaptureEvery = ce } : o; break;
+                    case "--capture-from": o = Value(name, s => NonNegativeDouble(s), "0 이상의 초") is { } cf ? o with { CaptureFrom = cf } : o; break;
+                    case "--capture-to": o = Value(name, s => NonNegativeDouble(s), "0 이상의 초") is { } ct ? o with { CaptureTo = ct } : o; break;
+                    case "--capture-rect": o = Value(name, ParseRect, "x,y,w,h(px)") is { } cr ? o with { CaptureRect = cr } : o; break;
                     case "--capture-on":
                         if (Text(name) is { } on)
                         {
@@ -299,12 +312,39 @@ public sealed record DevOptions
                         break;
                 }
             }
+            o = ExpandEvery(o);
             CrossCheck(o);
             return o;
         }
 
+        /// <summary>--capture-every 를 시각 목록으로 펼친다(--capture-at 과 합침, 0.001초로 반올림, 최대 <see cref="MaxEveryCaptures"/> 장).</summary>
+        private DevOptions ExpandEvery(DevOptions o)
+        {
+            if (o.CaptureEvery is not { } every) return o;
+            if (o.CaptureTo is not { } to)
+            {
+                Errors.Add("--capture-every 에는 --capture-to <초> 가 있어야 한다");
+                return o;
+            }
+            var from = o.CaptureFrom ?? 0.0;
+            var list = new List<double>(o.CaptureAt);
+            for (var k = 0; ; k++)
+            {
+                var s = Math.Round(from + every * k, 3);
+                if (s > to + 1e-9) break;
+                if (list.Count >= MaxEveryCaptures) { Errors.Add($"--capture-every 로 {MaxEveryCaptures} 장 넘게 찍지 않는다"); break; }
+                if (!list.Contains(s)) list.Add(s);
+            }
+            list.Sort();   // --capture-at 처럼 시각 순
+            return o with { CaptureAt = list };
+        }
+
+        private const int MaxEveryCaptures = 2000;
+
         private void CrossCheck(DevOptions o)
         {
+            if ((o.CaptureFrom is not null || o.CaptureTo is not null) && o.CaptureEvery is null) Errors.Add("--capture-from·--capture-to 는 --capture-every 와 함께만 쓴다");
+            if (o.CaptureRect is not null && o.Capture is null) Errors.Add("--capture-rect 에는 --capture <png> 가 있어야 한다");
             if (o.Room is not null && o.Stage is not null) Errors.Add("--room 은 --stage 를 겸한다 — 같이 주지 않는다");
             if (o.AutoplayVisit != AutoplayVisit.None && !o.Autoplay) Errors.Add("--autoplay-visit 은 --autoplay 와 함께만 쓴다");
             if (o.Map is not null && o.Preview is not ("tiles" or "fog" or "meteor" or "fire-wall" or "inferno" or "hydra" or "fire-cast" or "poison-explosion" or "fireball") && o.Room is null) Errors.Add("--map 은 --preview tiles·fog·meteor·fire-wall·inferno·hydra·fire-cast·poison-explosion·fireball 또는 --room 과 함께만 쓴다(--room 이면 그 방의 맵을 바꿈)");
@@ -369,7 +409,7 @@ public sealed record DevOptions
         private static readonly string[] Known =
         [
             "--seed", "--autoplay", "--autoplay-visit", "--background", "--stage", "--room", "--map", "--hero", "--start-at", "--time-scale", "--god",
-            "--level", "--weapons", "--passives", "--affix", "--stress", "--freeze-ai", "--boss-hp", "--capture", "--capture-at", "--capture-on", "--quit-after",
+            "--level", "--weapons", "--passives", "--affix", "--stress", "--freeze-ai", "--boss-hp", "--capture", "--capture-at", "--capture-on", "--capture-every", "--capture-from", "--capture-to", "--capture-rect", "--quit-after",
             "--exit-on-result", "--timeout", "--window", "--vsync", "--mute", "--sound", "--sound-device", "--debug-nav", "--reveal", "--preview",
             "--check", "--validate-data", "--log", "--log-ticks", "--log-hash", "--save-dir", "--meta", "--reward", "--cheat",
         ];
@@ -443,6 +483,17 @@ public sealed record DevOptions
             pj = p;
         }
         return new StressSpec(e, pj);
+    }
+
+    /// <summary>--capture-rect 값: x,y,w,h(정수, x·y ≥ 0, w·h &gt; 0).</summary>
+    private static IReadOnlyList<int>? ParseRect(string s)
+    {
+        var parts = s.Split(',', StringSplitOptions.TrimEntries);
+        if (parts.Length != 4) return null;
+        var v = new int[4];
+        for (var i = 0; i < 4; i++)
+            if (!int.TryParse(parts[i], NumberStyles.None, CultureInfo.InvariantCulture, out v[i])) return null;
+        return v[2] > 0 && v[3] > 0 ? v : null;
     }
 
     private static List<double>? ParseSeconds(string s)

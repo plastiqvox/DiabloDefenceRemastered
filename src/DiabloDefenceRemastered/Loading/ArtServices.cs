@@ -253,6 +253,19 @@ public sealed class ArtServices : IArtServices, IDisposable
     /// 실시간 3D 방 메시(2026-11-22 시험판 → 2026-11-23 성당 방 전부): 맵 그림 폴더에 room.r3d 가 있으면 그 방은 메시로 그린다(바닥 조각·기둥 그림 대신).
     /// 지금 방 하나만 둔다(2026-11-23 사용자 "방을 모두 로드하지 말고") — 다른 방이면 앞 것을 내리고 읽는다(방 이동 어두워짐 안, 한 방 10~40MB). 없으면 null.
     /// </summary>
+    /// <summary>
+    /// 지금 방 메시·질감을 내려 다음 <see cref="RoomFor"/> 가 파일(room.r3d·torches.json·질감)을 새로 읽게 한다 — 콘솔 <c>reload room</c>(2026-12-03 디버깅 도구).
+    /// 게임을 끄지 않고 build_rooms.sh 결과를 본다. 셰이더(.mgfx)는 효과 객체를 여러 곳이 쥐고 있어 다시 읽지 않는다.
+    /// </summary>
+    public void ReloadRoom()
+    {
+        _room?.Dispose();
+        _room = null;
+        _roomRel = null;
+        foreach (var t in _roomTextures.Values) t?.Dispose();
+        _roomTextures.Clear();
+    }
+
     public Rendering.RoomMesh? RoomFor(MapDef? map)
     {
         var rel = map is null || string.IsNullOrEmpty(map.Art) ? null : $"{map.Art.TrimEnd('/')}/room.r3d";

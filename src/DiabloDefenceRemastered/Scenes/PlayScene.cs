@@ -56,6 +56,8 @@ public sealed class PlayScene : IScene
     /// <summary>--cheat 명령을 실행했나(판의 첫 틱 한 번 — 2026-11-29).</summary>
     private bool _startCheatsRun;
     private float _lastAlpha = 1f;
+    /// <summary>콘솔 pause 로 이번 틱을 돌리지 않았나 — 그리기가 보간 값을 고정한다(누적기 값이 흔들려 앞뒤 자리 사이를 떨지 않게).</summary>
+    private bool _cheatFrozen;
 
     /// <param name="continued">이어 하기(계단 저장)로 연 판 — <c>SetLastHero</c> 를 다시 쓰지 않는다.</param>
     /// <param name="input">명령 출처를 바꿔 끼움(그래픽 없는 흐름 시험·다시 보기). null 이면 자동 조작 정책 또는 키보드·마우스.</param>
@@ -159,6 +161,17 @@ public sealed class PlayScene : IScene
         }
 
         var world = World;
+        // 콘솔 pause·step(2026-12-03 디버깅): 멈춘 동안 명령도 읽지 않는다(재생 입력·자동 조작이 앞서 나가지 않게). step 이 남았으면 한 틱씩 소모
+        if (_session.CheatPaused)
+        {
+            if (_session.CheatSteps <= 0)
+            {
+                _cheatFrozen = true;
+                return;
+            }
+            _session.CheatSteps--;
+        }
+        _cheatFrozen = false;
         PlayerCommand command;
         if (_input is not null) command = _input.Next(world);
         else if (_policy is not null)
@@ -175,6 +188,12 @@ public sealed class PlayScene : IScene
 
         // 콘솔 mana(2026-12-03): 판 틱 앞에 마나를 가득 — 시전·채널이 마나로 막히지 않는다
         if (_session.CheatMana) world.Hero.Mana = MathF.Max(world.Hero.Mana, world.Hero.Stats[Core.Defs.StatKey.MaxMana]);
+        // 콘솔 slow(2026-12-03): 보스 처치 슬로모션과 같은 길 — 남은 앱 틱을 늘 2 이상으로 두어 풀 때(off)는 두 틱 뒤 제 빠르기
+        if (_session.CheatSlow is { } slow)
+        {
+            world.SlowMoScale = slow;
+            world.SlowMoAppTicks = Math.Max(world.SlowMoAppTicks, 2);
+        }
         var step = StageStepper.AppTick(world, command);
         if (step == StageStep.Stepped) Consume(world);
         LogPolicy();
@@ -227,6 +246,14 @@ public sealed class PlayScene : IScene
             else if (cue.Kind == CueKind.PotionDrink) _hud.OnPotionDrink(cue.Tick);
         }
         if (boss) _flow.Signal("boss");
+        // 적 죽음(2026-12-03 사용자 "디버깅이 쉽게"): 개발 실행이면 시체마다 KILL 한 줄(종류·자리·죽을 때 몸 상태), 그리고 --capture-on kill 신호
+        if (buffer.Corpses.Count > 0 && _flow.App.Options.DevRun)
+        {
+            foreach (ref readonly var c in buffer.Corpses.AsSpan())
+                _flow.Log.Info(string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                    $"KILL tick={c.Tick} enemy={c.Enemy.Id} x={c.Pos.X:0} y={c.Pos.Y:0} mark={c.Mark.ToString().ToLowerInvariant()} vanish={(c.Vanish ? 1 : 0)} scale={c.Scale:0.##}"));
+            _flow.Signal("kill");
+        }
         _renderer?.Fx.Consume(buffer, world.Tick);
         _flow.App.Audio?.Consume(buffer, world);
         buffer.Clear();
@@ -420,8 +447,8 @@ public sealed class PlayScene : IScene
     public void Draw(RenderContext rc, float alpha)
     {
         var world = World;
-        // 보간: 캡처는 1, 오버레이에 멈춰 있으면 마지막 값 고정(3.2), 아니면 슬로모션 늘임 값 또는 누적기 값
-        var a = rc.Capturing ? 1f : _stack?.Top == this ? StageStepper.Alpha(world, alpha) : _lastAlpha;
+        // 보간: 캡처는 1, 오버레이·콘솔 pause 로 멈춰 있으면 마지막 값 고정(3.2), 아니면 슬로모션 늘임 값 또는 누적기 값
+        var a = rc.Capturing ? 1f : _stack?.Top == this && !_cheatFrozen ? StageStepper.Alpha(world, alpha) : _lastAlpha;
         _lastAlpha = a;
         _renderer?.Draw(world, rc, a);
         // 블리자드 조각 착지 소리(2026-12-01 사용자 "알갱이 떨어질 때마다 둥둥") — 조각 시간표는 그림 쪽이라 그린 뒤 그 자리에 튼다(디아2 blizzboom)

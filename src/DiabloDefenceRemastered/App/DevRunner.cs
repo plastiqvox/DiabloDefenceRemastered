@@ -8,7 +8,8 @@ namespace DiabloDefenceRemastered.App;
 /// <summary>
 /// 개발 실행 감독 (설계서 9절, WP7): 캡처(<c>--capture-at</c> 멈춤 지점), <c>--quit-after</c>, 벽시계 감시(<c>--timeout</c>, 종료 코드 4), 끝 종료 코드(캡처 없음 3).
 /// 일정 계산은 Core <see cref="DevSchedule"/>(시험됨), 여기서는 멈춤 지점을 걸고 백 버퍼를 PNG 로 쓰고 끝을 요청한다.
-/// <c>--capture-on</c>·<c>--exit-on-result</c> 는 씬(WP6)이 알리는 길이 계약에 없어 아직 걸지 않는다(WP1g 요청 — 13장 WP7 구현 기록).
+/// <c>--capture-on</c>(2026-12-03 연결): 앱 신호(<see cref="OnMoment"/> — GameFlow.Signal)가 그 이름으로 처음 오면 그 프레임을 찍는다. <c>--exit-on-result</c> 는 아직 걸지 않는다.
+/// <c>--capture-rect</c>(2026-12-03): 백 버퍼에서 그 사각형만 PNG 로.
 /// </summary>
 public sealed class DevRunner : IDisposable
 {
@@ -18,11 +19,16 @@ public sealed class DevRunner : IDisposable
     private readonly Timer? _watchdog;
     private readonly System.Diagnostics.Stopwatch _wall = System.Diagnostics.Stopwatch.StartNew();
     private CaptureSlot? _pending;
+    private readonly string? _captureOn;
+    private bool _onEventDone;
+    private readonly IReadOnlyList<int>? _rect;
 
     /// <param name="exitCodeAtQuit">끝 종료 코드를 덮어쓴다(자원 안내 화면 캡처 실행은 5, 1.4 끝). null 이면 <see cref="DevSchedule.ExitCode"/>.</param>
     public DevRunner(DevOptions options, FrameLoop loop, IAppLog log, int? exitCodeAtQuit = null)
     {
         _schedule = new DevSchedule(options);
+        _captureOn = options.CaptureOn;
+        _rect = options.CaptureRect;
         _loop = loop;
         _log = log;
         ExitCodeAtQuit = exitCodeAtQuit;
@@ -50,6 +56,19 @@ public sealed class DevRunner : IDisposable
         CheckQuit();
     }
 
+    /// <summary>
+    /// 앱 신호(<c>GameFlow.Signal</c> — <c>levelup</c>·<c>chest</c>·<c>boss</c>·<c>result</c>·<c>doors</c>·<c>reward</c>·<c>kill</c>): <c>--capture-on</c> 과 같은 이름이 처음 오면
+    /// 이번 프레임을 찍는다(한 번만 — <see cref="DevSchedule.OnEventPath"/>).
+    /// </summary>
+    public void OnMoment(string kind)
+    {
+        if (_onEventDone || _captureOn != kind || _schedule.OnEventPath is not { } path) return;
+        _onEventDone = true;
+        var tick = _loop.Accumulator.AppTick;
+        _pending = new CaptureSlot(tick, tick / 60.0, path);
+        _log.Info($"CAPTURE_ON kind={kind} app_tick={tick}");
+    }
+
     /// <summary>이번 프레임이 캡처 프레임인가(alpha = 1, 커서 없음).</summary>
     public bool Capturing => _pending is not null;
 
@@ -60,7 +79,7 @@ public sealed class DevRunner : IDisposable
         _pending = null;
         try
         {
-            Capture(device, slot.Path);
+            Capture(device, slot.Path, _rect);
             _schedule.MarkWritten(slot.Path);
             _log.Info(string.Create(CultureInfo.InvariantCulture, $"CAPTURE path=\"{Path.GetFullPath(slot.Path)}\" app_tick={slot.AppTick} at={slot.Seconds}"));
         }
@@ -81,15 +100,23 @@ public sealed class DevRunner : IDisposable
         QuitRequested = ExitCodeAtQuit ?? _schedule.ExitCode();
     }
 
-    /// <summary>백 버퍼 → PNG(알파는 255 로 — 창 바탕이 투명하게 찍히지 않게).</summary>
-    public static void Capture(GraphicsDevice device, string path)
+    /// <summary>백 버퍼 → PNG(알파는 255 로 — 창 바탕이 투명하게 찍히지 않게). <paramref name="rect"/> = x,y,w,h(백 버퍼 안으로 잘림)면 그 사각형만.</summary>
+    public static void Capture(GraphicsDevice device, string path, IReadOnlyList<int>? rect = null)
     {
         var pp = device.PresentationParameters;
-        var w = pp.BackBufferWidth;
-        var h = pp.BackBufferHeight;
-        if (w <= 0 || h <= 0) throw new InvalidOperationException($"백 버퍼 크기 {w}x{h}");
+        var bw = pp.BackBufferWidth;
+        var bh = pp.BackBufferHeight;
+        if (bw <= 0 || bh <= 0) throw new InvalidOperationException($"백 버퍼 크기 {bw}x{bh}");
+        var (x0, y0, w, h) = (0, 0, bw, bh);
+        if (rect is { Count: 4 })
+        {
+            x0 = Math.Clamp(rect[0], 0, bw - 1);
+            y0 = Math.Clamp(rect[1], 0, bh - 1);
+            w = Math.Clamp(rect[2], 1, bw - x0);
+            h = Math.Clamp(rect[3], 1, bh - y0);
+        }
         var pixels = new Color[w * h];
-        device.GetBackBufferData(pixels);
+        device.GetBackBufferData(new Microsoft.Xna.Framework.Rectangle(x0, y0, w, h), pixels, 0, pixels.Length);
         for (var i = 0; i < pixels.Length; i++) pixels[i].A = 255;
         using var tex = new Texture2D(device, w, h, false, SurfaceFormat.Color);
         tex.SetData(pixels);

@@ -1917,6 +1917,19 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private DebugViewMode _debugView;
 
     /// <summary>
+    /// 콘솔 <c>reload room</c>(2026-12-03 디버깅 도구): 지금 방 메시·질감·torches.json 을 내렸다 다음 그리기에서 새로 읽는다 — build_rooms.sh 결과를 게임을 끄지 않고 본다.
+    /// 셰이더는 다시 읽지 않는다(효과 객체를 여러 그리기가 쥐고 있음).
+    /// </summary>
+    public string DebugReloadRoom()
+    {
+        if (_room is null) return "3D 방이 아니다";
+        _room = null;
+        Art.ReloadRoom();
+        _ambient?.Forget();
+        return "방 메시·질감·횃불 자리를 다시 읽음(다음 그리기)";
+    }
+
+    /// <summary>
     /// 콘솔 <c>view [ao|light|normal|ground|height|marks|off]</c>(2026-12-03 사용자 "디버깅이 쉽게"): 값이 없으면 지금 것과 목록.
     /// ao = 주변광 가림만(흰 바탕 — 설정 "조명"의 AO 가 꺼져 있거나 3D 방이 아니면 흰 화면), light = 빛 지도, normal = 법선 버퍼, ground = 바닥 y 버퍼(빨강·초록에 나눠 적은 값),
     /// height = 방 메시 높이 지도(오른쪽 위 작은 창 — 하위 칸 공간이라 마름모가 아닌 네모), marks = 화면 위에 횃불(주황)·새는 빛(하늘)·이번 프레임 빛(노랑 — 고리 = 반경) 자리.

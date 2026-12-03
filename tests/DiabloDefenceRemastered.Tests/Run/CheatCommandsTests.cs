@@ -201,6 +201,46 @@ public class CheatCommandsTests
         Assert.False(s.CheatHold);
     }
 
+    /// <summary>2026-12-03 디버깅 도구: pause 는 켜고 끄기(남은 step 지움), step N 은 멈추고 N 틱을 쌓음(상한), slow X|off.</summary>
+    [Fact]
+    public void Pause_Step_Slow()
+    {
+        var s = Session();
+        Assert.StartsWith("멈춤", CheatCommands.Run(s, "pause").Message);
+        Assert.True(s.CheatPaused);
+        Assert.Equal(0, s.CheatSteps);
+        Assert.Equal("멈춤 풂", CheatCommands.Run(s, "pause").Message);
+        Assert.False(s.CheatPaused);
+
+        CheatCommands.Run(s, "step");
+        Assert.True(s.CheatPaused);
+        Assert.Equal(1, s.CheatSteps);
+        CheatCommands.Run(s, "step 10");
+        Assert.Equal(11, s.CheatSteps);
+        CheatCommands.Run(s, "step 99999");
+        Assert.Equal(CheatCommands.MaxSteps, s.CheatSteps);
+        CheatCommands.Run(s, "pause");
+        CheatCommands.Run(s, "pause");
+        Assert.Equal(0, s.CheatSteps);   // 다시 멈추면 앞의 step 은 버림
+
+        Assert.Equal("느리게 꺼짐 — slow X|off", CheatCommands.Run(s, "slow").Message);
+        Assert.Equal("느리게 ×0.25", CheatCommands.Run(s, "slow 0.25").Message);
+        Assert.Equal(0.25f, s.CheatSlow);
+        CheatCommands.Run(s, "slow 0.001");
+        Assert.Equal(CheatCommands.SlowMin, s.CheatSlow);
+        Assert.StartsWith("모르는 값", CheatCommands.Run(s, "slow zz").Message);
+        Assert.Equal(CheatCommands.SlowMin, s.CheatSlow);   // 틀린 값은 그대로 둠
+        Assert.Equal("느리게 끔", CheatCommands.Run(s, "slow off").Message);
+        Assert.Null(s.CheatSlow);
+        CheatCommands.Run(s, "slow 0.5");
+        CheatCommands.Run(s, "slow 1");
+        Assert.Null(s.CheatSlow);
+
+        Assert.Equal("slow off", CheatCommands.Complete("slow o", out _));
+        Assert.Equal("reload room", CheatCommands.Complete("reload r", out _));
+        Assert.Equal("step ", CheatCommands.Complete("ste", out _));
+    }
+
     /// <summary>2026-11-28 spawn·kill·heal·gold·lvup.</summary>
     [Fact]
     public void Spawn_Kill_Heal_Gold_LevelUp()

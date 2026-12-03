@@ -3929,7 +3929,9 @@ public interface ISaveService
 | `--freeze-ai` | 적 생각·이동을 멈춘다(렌더 정적 장면, `--stress` 와 함께) |
 | `--capture <png>` | 캡처 파일 경로. 상대 경로는 현재 폴더 기준. 원작 그림이 찍히므로 **저장소 밖**(스크래치·임시 폴더)에 둔다(R24 — 저장소의 `out/`·`logs/` 는 `.gitignore` 로 막지만 다른 곳은 못 막는다) |
 | `--capture-at <초[,초…]>` | 앱 시간(초) 기준. 여러 개면 파일명 뒤에 `_<초>` 를 붙인다. 그 틱에 정확히 멈춰 보간 없이(alpha = 1) 그린 화면 |
-| `--capture-on <levelup\|chest\|boss\|result\|doors\|reward>` | 그 일이 처음 일어나 화면이 다 열린 프레임을 캡처(시각을 미리 모를 때). v0.7: `doors` = 첫 `Doors` 단계(봉인 걷힘·문 위 아이콘), `reward` = 첫 마법서·성소 창 |
+| `--capture-on <levelup\|chest\|boss\|result\|doors\|reward\|kill>` | 그 일이 처음 일어나 화면이 다 열린 프레임을 캡처(시각을 미리 모를 때). v0.7: `doors` = 첫 `Doors` 단계(봉인 걷힘·문 위 아이콘), `reward` = 첫 마법서·성소 창 · (2026-12-03) `kill` = 첫 적 죽음(그 틱) |
+| `--capture-every <초> --capture-to <초> [--capture-from <초>]` (2026-12-03) | 연속 촬영: from(기본 0)부터 to 까지 every 초마다(0.001초 반올림)를 `--capture-at` 목록에 펼쳐 합친다(정렬, 최대 2000장). from·to 만 주면 옵션 오류 |
+| `--capture-rect <x,y,w,h>` (2026-12-03) | 확대 촬영: 백버퍼에서 그 사각형(px — 창 크기 기준, 밖은 잘라 맞춤)만 저장. `--capture` 가 있어야 한다 |
 | `--quit-after <초>` | 앱 시간 기준. 종료 코드 0. 캡처가 남아 있으면 먼저 한다 |
 | `--exit-on-result` | 결과 화면이 열리면 `RESULT` 로그를 쓰고 종료 코드 0 |
 | `--timeout <초>` | **벽시계** 감시. 넘으면 로그에 마지막 앱 틱·씬·스택 요약을 쓰고 종료 코드 4(틱이 안 도는 교착·무한 루프 대비). 개발 옵션 실행 기본 600 |

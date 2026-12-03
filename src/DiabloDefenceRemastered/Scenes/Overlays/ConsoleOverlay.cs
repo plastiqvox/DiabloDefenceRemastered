@@ -154,15 +154,19 @@ public sealed class ConsoleOverlay(GameFlow flow, PlayScene play) : IScene
         }
         else if (line.Trim().Equals("clear", StringComparison.OrdinalIgnoreCase) && result.Message == "방 클리어") _stack?.Pop();
         else if (portal) _stack?.Pop();
+        // pause·step(2026-12-03): 콘솔을 닫아야 멈춘 화면·한 틱 진행이 보인다
+        else if (words[0].ToLowerInvariant() is "pause" or "step") _stack?.Pop();
     }
 
     /// <summary>
     /// 그림 쪽 명령이면 처리해 결과 문구, 아니면 null(콘솔 창·<c>--cheat</c> 가 같이 씀): <c>portal [open|close] [red]</c> — 시험 포탈,
-    /// <c>view [ao|light|normal|ground|height|marks|off]</c> — 디버그 화면(2026-12-03 사용자 "디버깅이 쉽게").
+    /// <c>view [ao|light|normal|ground|height|marks|off]</c> — 디버그 화면(2026-12-03 사용자 "디버깅이 쉽게"), <c>reload room</c> — 방 메시 다시 읽기.
     /// </summary>
     public static string? RunPortal(PlayScene play, string line)
     {
         var words = line.Trim().ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (words is ["reload", ..])
+            return words.Length > 1 && words[1] == "room" ? play.Renderer?.DebugReloadRoom() ?? "그림이 없는 판이다" : "reload room — 방 메시·질감·횃불 자리 다시 읽기";
         if (words.Length > 0 && words[0] == "view") return play.Renderer?.DebugView(words.Length > 1 ? words[1] : null) ?? "그림이 없는 판이다";
         if (words.Length == 0 || words[0] != "portal") return null;
         return play.Renderer?.DebugPortal(words.Contains("close") ? "close" : "open", words.Contains("red")) ?? "그림이 없는 판이다";

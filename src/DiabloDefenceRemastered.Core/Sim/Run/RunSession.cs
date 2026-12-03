@@ -153,6 +153,15 @@ public sealed class RunSession
     /// <summary>치트 마나 무한(2026-12-03 콘솔 <c>mana</c>): 켜 두면 게임 화면(PlayScene)이 판 틱마다 마나를 가득 채운다(다음 방에도 이어짐).</summary>
     public bool CheatMana { get; set; }
 
+    /// <summary>치트 멈춤(2026-12-03 콘솔 <c>pause</c>·<c>step</c> — 디버깅): 켜 두면 게임 화면(PlayScene)이 판 틱을 돌리지 않는다(그리기·촬영은 그대로).</summary>
+    public bool CheatPaused { get; set; }
+
+    /// <summary>멈춤 중 더 돌릴 앱 틱 수(콘솔 <c>step N</c>) — 게임 화면이 한 틱 돌 때마다 하나씩 줄인다.</summary>
+    public int CheatSteps { get; set; }
+
+    /// <summary>치트 느리게(2026-12-03 콘솔 <c>slow X</c>): 있으면 게임 화면이 판 틱마다 슬로모션 배율로 건다(보스 처치 슬로모션과 같은 길 — 그림은 보간).</summary>
+    public float? CheatSlow { get; set; }
+
     /// <summary>
     /// 치트 방 이동(2026-11-15 임시 콘솔 <c>next</c>·<c>room</c>·<c>boss</c> — 패턴 보기용): 지금 방을 문 없이 닫고(기록 한 줄, 다음 보상 없음) 같은 액트의
     /// <paramref name="index"/>(0 부터) 방으로 들어간다. 짐(레벨·무기·체력)은 그대로 가져간다. 판이 진행 중일 때만.

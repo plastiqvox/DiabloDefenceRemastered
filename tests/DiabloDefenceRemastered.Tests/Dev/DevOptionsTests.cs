@@ -21,6 +21,23 @@ public sealed class DevOptionsTests
         return string.Join("\n", errors);
     }
 
+    /// <summary>2026-12-03 연속·확대 촬영: --capture-every 를 from~to 시각으로 펼쳐 --capture-at 과 합치고(정렬·중복 없음), --capture-rect 는 x,y,w,h.</summary>
+    [Fact]
+    public void Capture_Every_And_Rect()
+    {
+        var o = Ok("--capture", "f.png", "--capture-every", "0.25", "--capture-from", "2", "--capture-to", "3", "--capture-at", "2.5,1", "--capture-rect", "10,20,300,200");
+        Assert.Equal([1d, 2d, 2.25d, 2.5d, 2.75d, 3d], o.CaptureAt);
+        Assert.Equal([10, 20, 300, 200], o.CaptureRect);
+        Assert.Equal([0d, 0.1d, 0.2d, 0.3d], Ok("--capture", "f.png", "--capture-every", "0.1", "--capture-to", "0.3").CaptureAt);   // from 기본 0, 0.001초 반올림
+
+        Assert.Contains("--capture-to", Err("--capture", "f.png", "--capture-every", "0.1"));
+        Assert.Contains("--capture-every", Err("--capture", "f.png", "--capture-from", "1"));
+        Assert.Contains("2000", Err("--capture", "f.png", "--capture-every", "0.001", "--capture-to", "10"));
+        Assert.Contains("--capture <png>", Err("--capture-rect", "0,0,10,10"));
+        Assert.NotEmpty(DevOptions.Parse(["--capture", "f.png", "--capture-rect", "0,0,0,10"]).Errors);
+        Assert.NotEmpty(DevOptions.Parse(["--capture", "f.png", "--capture-rect", "1,2,3"]).Errors);
+    }
+
     [Fact]
     public void Parses_Values()
     {

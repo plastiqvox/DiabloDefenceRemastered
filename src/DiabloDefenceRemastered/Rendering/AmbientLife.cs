@@ -55,6 +55,9 @@ public sealed class AmbientLife : IDisposable
     /// <summary>지금 방의 새는 자리·사슬 수(로그).</summary>
     public string Summary => $"leaks={_leaks.Count} chains={_chains.Count}";
 
+    /// <summary>다음 <see cref="Setup"/> 이 같은 방이어도 다시 정하게 — 콘솔 <c>reload room</c>(횃불 자리가 바뀌었을 수 있음).</summary>
+    public void Forget() => _forMap = null;
+
     /// <summary>방이 바뀌면 새는 자리·사슬을 다시 정하고 참. <paramref name="torches"/> = 3D 방 벽 횃불(없으면 사슬 없음).</summary>
     public bool Setup(object map, ArenaGrid grid, IReadOnlyList<XnaVector3>? torches)
     {
