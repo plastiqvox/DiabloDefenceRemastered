@@ -66,6 +66,122 @@
                        "normal_prompt":  "Use case: precise-object-edit\nAsset type: a tangent-space OpenGL RGB normal map paired with the provided albedo image for a real-time 3D material.\nImage 1 is the exact UV-aligned source albedo. Convert only its surface relief into a technical RGB tangent-space normal map. Preserve ALL features at the same image coordinates and SAME 1254x1254 square framing. Material: fine corroded pits, tiny hammered depressions and shallow rust flakes; no huge craters or raised nodules.\nThe result must be a REAL normal texture: flat areas RGB(128,128,255); red encodes local +X slope; GREEN UP/OpenGL +Y; blue remains predominantly bright (roughly230-255), and vectors are normalized. Uniform flat surfaces are neutral lavender-blue. Do NOT produce a blue-tinted photograph or blue stone render. Remove every brown/gray albedo color and every illumination/shadow/specular component. Normal vectors represent GEOMETRY only, never light direction. Keep very restrained microrelief for the game\u0027s existing normal strength1.2. No dramatic inflated shapes or noisy neon rainbow. Tileable seamless wrap on both axes, preserving exact edge layout of Image1. Entire canvas filled; no text, label, borders, legend, checkerboard, vignette, transparency, or scene. Output ONLY the normal map.",
                        "folder":  "rusty_metal_04",
                        "normal_sha256":  "D58D16B6B894E6B9B3B5EE7F1DD49471643926947EA23E4BA3A71E8E5AED6A70"
+                   },
+                   {
+                       "width": 1254,
+                       "height": 1254,
+                       "id": "bone_stack",
+                       "folder": "bone_stack",
+                       "generator": "built-in imagegen",
+                       "albedo_prompt": "Use case: stylized-concept\nAsset type: production tileable base-color/albedo texture for a real-time 3D dark fantasy ossuary game.\nPrimary request: A flat wall face of an underground ossuary, densely stacked human bones seen straight-on: tightly packed rows of long-bone ends (round knobby femur and humerus heads) with occasional rows of skulls facing outward, all fitted together like masonry. Old dry bone, ivory to yellowed gray-brown, dusty, some chipped and cracked, dark gaps between bones. Rows roughly horizontal with natural irregularity, consistent physical scale (a skull about 1/10 of the swatch width). No blood, no gore, no flesh, no symbols, no candles, no stone frame.\nOutput: a single square 2048x2048 texture swatch filling the ENTIRE canvas, no margins, no labels, no text or watermark. This is a real material texture asset, NOT a room rendering, NOT an illustration in perspective. Flat orthographic material scan. Seamlessly periodic in BOTH axes: left/right and top/bottom edges must join naturally, with features continuing across borders. Avoid any compositional center, large unique stain, border, vignette, frame or bright hotspot. Neutral even cross-polarized diffuse capture: NO directional lighting, cast shadows, contact shadow gradients, specular reflections, baked ambient occlusion or tone-mapping. All lighting is added by the game. Detailed natural grain without oversharpened white edges. Desaturated realistic dark-fantasy palette with readable midtones.",
+                       "normal_prompt": "Use case: precise-object-edit\nAsset type: a tangent-space OpenGL RGB normal map paired with the provided albedo image for a real-time 3D material.\nImage 1 is the exact UV-aligned source albedo. Convert only its surface relief into a technical RGB tangent-space normal map. Preserve ALL features at the same image coordinates and SAME 1254x1254 square framing.\nMaterial: rounded bone ends and domed skulls bulging out, deep dark gaps between bones\nThe result must be a REAL normal texture: flat areas RGB(128,128,255); red encodes local +X slope; GREEN UP/OpenGL +Y; blue remains predominantly bright (roughly 230-255), and vectors are normalized. Uniform flat surfaces are neutral lavender-blue. Do NOT produce a blue-tinted photograph. Remove every albedo color and every illumination/shadow/specular component. Normal vectors represent GEOMETRY only, never light direction. Keep restrained microrelief for the game's existing normal strength 1.2. No dramatic inflated shapes or noisy neon rainbow. Tileable seamless wrap on both axes, preserving exact edge layout of Image 1. Entire canvas filled; no text, label, borders, legend, checkerboard, vignette, transparency, or scene. Output ONLY the normal map.",
+                       "normal_restraint_prompt": "Use case: precise-object-edit. Asset type: technical RGB tangent-space OPENGL +Y normal map.\nImage1 EDIT TARGET is a normal map of bone_stack. Image2 exact UV-aligned albedo is FEATURE POSITION reference only.\nChange ONLY excessive slope/color magnitude in image1: keep everybone/fold/drip/edge at exactly samecoordinates1254x1254. Reduce all tangent normalXY slopes to about40% of current strength and RENORMALIZE the encoded vectors: decodeRGB/127.5-1, reduceXY, calculate positiveZ forunitlength, reencode. Keep red/green centered128 without globalgreen/cyan tilt. Blue at least230in98%ofpixels, mostflatinteriorsRGB128128255. Thin symmetricpink/cyan edge detail ONLY along actualsmall surfacechanges, softlydomedboneheads, verysubtlesurfacegrain. FlatregionsNEUTRALlavenderblue, no bluegray/darkpatch or purple photographicshading. Everypixel a normalizedvector, nota colored reliefillustration, no light/shadow/albedocolor. OpenGLGREEN UP, redlocal+X.\nPreserve1254squareframing,allfeaturesandedgewrapandexactregistrations. No reshape, no newdetail, no translation,crop,zoomperspective,labels,borders,legend,transparency. Output ONLY the subdued technical normalmap.",
+                       "normal_reference": "tex/bone_stack/diff.png",
+                       "normal_blue_valid_fraction": 1.0,
+                       "normal_postprocess": {
+                           "id": "bone_stack",
+                           "width": 1254,
+                           "height": 1254,
+                           "normal_xy_bias_removed": [
+                               0.12012798872220701,
+                               0.17823647568878126
+                           ],
+                           "normal_xy_scale": 0.7,
+                           "normal_xy_cap": 0.55,
+                           "normal_z": "positive sqrt(1-x*x-y*y)",
+                           "normal_convention": "OpenGL +Y; green not flipped",
+                           "uv_changed": false,
+                           "albedo_changed": false
+                       },
+                       "albedo_sha256": "4F16BDA0644C11FE6BF887C754F318E8D726A9F192DE18CCD8F1F292003E724B",
+                       "normal_sha256": "EBCF279ACBBADF6FFABC5EB573E7BEFC44A77D3C5B9587836B88FB1415349C39"
+                   },
+                   {
+                       "width": 1254,
+                       "height": 1254,
+                       "id": "bone_pile",
+                       "folder": "bone_pile",
+                       "generator": "built-in imagegen",
+                       "albedo_prompt": "Use case: stylized-concept\nAsset type: production tileable base-color/albedo texture for a real-time 3D dark fantasy ossuary game.\nPrimary request: Top-down orthographic view of a loose heap of old scattered human bones mixed with gray dust and small stone grit: broken ribs, long bones, vertebrae, jaw fragments, a few small skull pieces, randomly overlapping. Dry ivory to gray-brown bone, darker dusty soil between pieces. Even density everywhere, no single dominant skull, consistent scale. No blood, no gore, no flesh, no symbols.\nOutput: a single square 2048x2048 texture swatch filling the ENTIRE canvas, no margins, no labels, no text or watermark. This is a real material texture asset, NOT a room rendering, NOT an illustration in perspective. Flat orthographic material scan. Seamlessly periodic in BOTH axes: left/right and top/bottom edges must join naturally, with features continuing across borders. Avoid any compositional center, large unique stain, border, vignette, frame or bright hotspot. Neutral even cross-polarized diffuse capture: NO directional lighting, cast shadows, contact shadow gradients, specular reflections, baked ambient occlusion or tone-mapping. All lighting is added by the game. Detailed natural grain without oversharpened white edges. Desaturated realistic dark-fantasy palette with readable midtones.",
+                       "normal_prompt": "Use case: precise-object-edit\nAsset type: a tangent-space OpenGL RGB normal map paired with the provided albedo image for a real-time 3D material.\nImage 1 is the exact UV-aligned source albedo. Convert only its surface relief into a technical RGB tangent-space normal map. Preserve ALL features at the same image coordinates and SAME 1254x1254 square framing.\nMaterial: rounded overlapping bones raised above a flat dusty ground\nThe result must be a REAL normal texture: flat areas RGB(128,128,255); red encodes local +X slope; GREEN UP/OpenGL +Y; blue remains predominantly bright (roughly 230-255), and vectors are normalized. Uniform flat surfaces are neutral lavender-blue. Do NOT produce a blue-tinted photograph. Remove every albedo color and every illumination/shadow/specular component. Normal vectors represent GEOMETRY only, never light direction. Keep restrained microrelief for the game's existing normal strength 1.2. No dramatic inflated shapes or noisy neon rainbow. Tileable seamless wrap on both axes, preserving exact edge layout of Image 1. Entire canvas filled; no text, label, borders, legend, checkerboard, vignette, transparency, or scene. Output ONLY the normal map.",
+                       "normal_restraint_prompt": "Use case: precise-object-edit. Asset type: technical RGB tangent-space OPENGL +Y normal map.\nImage1 EDIT TARGET is a normal map of bone_pile. Image2 exact UV-aligned albedo is FEATURE POSITION reference only.\nChange ONLY excessive slope/color magnitude in image1: keep everybone/fold/drip/edge at exactly samecoordinates1254x1254. Reduce all tangent normalXY slopes to about40% of current strength and RENORMALIZE the encoded vectors: decodeRGB/127.5-1, reduceXY, calculate positiveZ forunitlength, reencode. Keep red/green centered128 without globalgreen/cyan tilt. Blue at least230in98%ofpixels, mostflatinteriorsRGB128128255. Thin symmetricpink/cyan edge detail ONLY along actualsmall surfacechanges, softlydomedboneheads, verysubtlesurfacegrain. FlatregionsNEUTRALlavenderblue, no bluegray/darkpatch or purple photographicshading. Everypixel a normalizedvector, nota colored reliefillustration, no light/shadow/albedocolor. OpenGLGREEN UP, redlocal+X.\nPreserve1254squareframing,allfeaturesandedgewrapandexactregistrations. No reshape, no newdetail, no translation,crop,zoomperspective,labels,borders,legend,transparency. Output ONLY the subdued technical normalmap.",
+                       "normal_reference": "tex/bone_pile/diff.png",
+                       "normal_blue_valid_fraction": 1.0,
+                       "normal_postprocess": {
+                           "id": "bone_pile",
+                           "width": 1254,
+                           "height": 1254,
+                           "normal_xy_bias_removed": [
+                               0.12018211953478065,
+                               0.15634011068248113
+                           ],
+                           "normal_xy_scale": 0.7,
+                           "normal_xy_cap": 0.55,
+                           "normal_z": "positive sqrt(1-x*x-y*y)",
+                           "normal_convention": "OpenGL +Y; green not flipped",
+                           "uv_changed": false,
+                           "albedo_changed": false
+                       },
+                       "albedo_sha256": "7E3766D7AF69EC44132EE82573B3095C17795CA1FC325CBD67531C78A61BF724",
+                       "normal_sha256": "D0777785FC4328619E08F26EC437B1813BC40C846CA265C563B9F38D22CDFBE9"
+                   },
+                   {
+                       "width": 1254,
+                       "height": 1254,
+                       "id": "burial_shroud",
+                       "folder": "burial_shroud",
+                       "generator": "built-in imagegen",
+                       "albedo_prompt": "Use case: stylized-concept\nAsset type: production tileable base-color/albedo texture for a real-time 3D dark fantasy ossuary game.\nPrimary request: Flat orthographic swatch of an old coarse linen burial shroud cloth. Loose plain weave, frayed threads, faded off-white to grimy gray-beige, uneven grime and dust stains, small moth holes and thin tears, faint fold creases only as color variation. Matte and dry. No blood, no symbols, no embroidery, no strong wrinkles or shading.\nOutput: a single square 2048x2048 texture swatch filling the ENTIRE canvas, no margins, no labels, no text or watermark. This is a real material texture asset, NOT a room rendering, NOT an illustration in perspective. Flat orthographic material scan. Seamlessly periodic in BOTH axes: left/right and top/bottom edges must join naturally, with features continuing across borders. Avoid any compositional center, large unique stain, border, vignette, frame or bright hotspot. Neutral even cross-polarized diffuse capture: NO directional lighting, cast shadows, contact shadow gradients, specular reflections, baked ambient occlusion or tone-mapping. All lighting is added by the game. Detailed natural grain without oversharpened white edges. Desaturated realistic dark-fantasy palette with readable midtones.",
+                       "normal_prompt": "Use case: precise-object-edit\nAsset type: a tangent-space OpenGL RGB normal map paired with the provided albedo image for a real-time 3D material.\nImage 1 is the exact UV-aligned source albedo. Convert only its surface relief into a technical RGB tangent-space normal map. Preserve ALL features at the same image coordinates and SAME 1254x1254 square framing.\nMaterial: fine woven cloth texture, soft shallow folds, thin frayed threads\nThe result must be a REAL normal texture: flat areas RGB(128,128,255); red encodes local +X slope; GREEN UP/OpenGL +Y; blue remains predominantly bright (roughly 230-255), and vectors are normalized. Uniform flat surfaces are neutral lavender-blue. Do NOT produce a blue-tinted photograph. Remove every albedo color and every illumination/shadow/specular component. Normal vectors represent GEOMETRY only, never light direction. Keep restrained microrelief for the game's existing normal strength 1.2. No dramatic inflated shapes or noisy neon rainbow. Tileable seamless wrap on both axes, preserving exact edge layout of Image 1. Entire canvas filled; no text, label, borders, legend, checkerboard, vignette, transparency, or scene. Output ONLY the normal map.",
+                       "normal_restraint_prompt": null,
+                       "normal_reference": "tex/burial_shroud/diff.png",
+                       "normal_blue_valid_fraction": 1.0,
+                       "normal_postprocess": {
+                           "id": "burial_shroud",
+                           "width": 1254,
+                           "height": 1254,
+                           "normal_xy_bias_removed": [
+                               0.05652517691266695,
+                               0.06194563985604678
+                           ],
+                           "normal_xy_scale": 0.7,
+                           "normal_xy_cap": 0.55,
+                           "normal_z": "positive sqrt(1-x*x-y*y)",
+                           "normal_convention": "OpenGL +Y; green not flipped",
+                           "uv_changed": false,
+                           "albedo_changed": false
+                       },
+                       "albedo_sha256": "EA08D47F30D581EDCC3E943614B8BC5E59D945B558A18E2A5A865BCCB220C706",
+                       "normal_sha256": "A0630852ECC28981CE01F8660C6FC941B8B6146529923C38E7A6639FABA51D09"
+                   },
+                   {
+                       "width": 1254,
+                       "height": 1254,
+                       "id": "candle_wax",
+                       "folder": "candle_wax",
+                       "generator": "built-in imagegen",
+                       "albedo_prompt": "Use case: stylized-concept\nAsset type: production tileable base-color/albedo texture for a real-time 3D dark fantasy ossuary game.\nPrimary request: Flat orthographic swatch of old accumulated candle wax: layered drips and pooled solidified wax, creamy ivory to dirty yellowed beige with soot-gray streaks and embedded dust. Matte, slightly waxy grain. No candles, no flames, no wick, no holder, no symbols.\nOutput: a single square 2048x2048 texture swatch filling the ENTIRE canvas, no margins, no labels, no text or watermark. This is a real material texture asset, NOT a room rendering, NOT an illustration in perspective. Flat orthographic material scan. Seamlessly periodic in BOTH axes: left/right and top/bottom edges must join naturally, with features continuing across borders. Avoid any compositional center, large unique stain, border, vignette, frame or bright hotspot. Neutral even cross-polarized diffuse capture: NO directional lighting, cast shadows, contact shadow gradients, specular reflections, baked ambient occlusion or tone-mapping. All lighting is added by the game. Detailed natural grain without oversharpened white edges. Desaturated realistic dark-fantasy palette with readable midtones.",
+                       "normal_prompt": "Use case: precise-object-edit\nAsset type: a tangent-space OpenGL RGB normal map paired with the provided albedo image for a real-time 3D material.\nImage 1 is the exact UV-aligned source albedo. Convert only its surface relief into a technical RGB tangent-space normal map. Preserve ALL features at the same image coordinates and SAME 1254x1254 square framing.\nMaterial: soft rounded drips and pooled wax layers\nThe result must be a REAL normal texture: flat areas RGB(128,128,255); red encodes local +X slope; GREEN UP/OpenGL +Y; blue remains predominantly bright (roughly 230-255), and vectors are normalized. Uniform flat surfaces are neutral lavender-blue. Do NOT produce a blue-tinted photograph. Remove every albedo color and every illumination/shadow/specular component. Normal vectors represent GEOMETRY only, never light direction. Keep restrained microrelief for the game's existing normal strength 1.2. No dramatic inflated shapes or noisy neon rainbow. Tileable seamless wrap on both axes, preserving exact edge layout of Image 1. Entire canvas filled; no text, label, borders, legend, checkerboard, vignette, transparency, or scene. Output ONLY the normal map.",
+                       "normal_restraint_prompt": "Use case: precise-object-edit. Asset type: technical RGB tangent-space OPENGL +Y normal map.\nImage1 EDIT TARGET is a normal map of candle_wax. Image2 exact UV-aligned albedo is FEATURE POSITION reference only.\nChange ONLY excessive slope/color magnitude in image1: keep everybone/fold/drip/edge at exactly samecoordinates1254x1254. Reduce all tangent normalXY slopes to about40% of current strength and RENORMALIZE the encoded vectors: decodeRGB/127.5-1, reduceXY, calculate positiveZ forunitlength, reencode. Keep red/green centered128 without globalgreen/cyan tilt. Blue at least230in98%ofpixels, mostflatinteriorsRGB128128255. Thin symmetricpink/cyan edge detail ONLY along actualsmall surfacechanges, softlydomedboneheads, verysubtlesurfacegrain. FlatregionsNEUTRALlavenderblue, no bluegray/darkpatch or purple photographicshading. Everypixel a normalizedvector, nota colored reliefillustration, no light/shadow/albedocolor. OpenGLGREEN UP, redlocal+X.\nPreserve1254squareframing,allfeaturesandedgewrapandexactregistrations. No reshape, no newdetail, no translation,crop,zoomperspective,labels,borders,legend,transparency. Output ONLY the subdued technical normalmap.",
+                       "normal_reference": "tex/candle_wax/diff.png",
+                       "normal_blue_valid_fraction": 1.0,
+                       "normal_postprocess": {
+                           "id": "candle_wax",
+                           "width": 1254,
+                           "height": 1254,
+                           "normal_xy_bias_removed": [
+                               0.13328467894505172,
+                               0.196544261604905
+                           ],
+                           "normal_xy_scale": 0.7,
+                           "normal_xy_cap": 0.55,
+                           "normal_z": "positive sqrt(1-x*x-y*y)",
+                           "normal_convention": "OpenGL +Y; green not flipped",
+                           "uv_changed": false,
+                           "albedo_changed": false
+                       },
+                       "albedo_sha256": "E309F60B80B09C5335A1EC01104585158459EE254FD7EDD36396F4E46E45B8E5",
+                       "normal_sha256": "39FD42324CD5CBF456B6EFE82A711622D7CE40071D34A2E07FA8C47646EF7A23"
                    }
                ]
 }

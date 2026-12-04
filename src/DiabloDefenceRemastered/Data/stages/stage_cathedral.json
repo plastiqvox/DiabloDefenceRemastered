@@ -6,7 +6,7 @@
 // 문 보상 가중은 기획 11.4(v0.9 — 회복 문 15·상인 8·8·6), 1번 방 보상 = 마법서 고정, 정예·보스 방 앞 문은 덤 보상(같은 가중 — 3.6 ③).
 {
   "stages": [
-    { "id": "stage_cathedral", "name": "대성당",
+    { "id": "stage_cathedral", "name": "납골당",
       "room_maps": { "normal": ["cathedral_room_a", "cathedral_room_b", "cathedral_room_c", "cathedral_room_d", "cathedral_room_e", "cathedral_room_f", "cathedral_room_g", "cathedral_room_h"],
                      "elite":  ["cathedral_room_a", "cathedral_room_b", "cathedral_room_c", "cathedral_room_d", "cathedral_room_e", "cathedral_room_f", "cathedral_room_g", "cathedral_room_h"],
                      "boss": "cathedral_arena" },
@@ -61,7 +61,7 @@
         // 보스 중 간격 없음(2026-11-18 사용자 결정 "보스전은 보스가 쫄병을 소환 — 일반 스테이지처럼 몹이 나오지 않고 1:1 대결"): v0.9.5 의 during boss 40/1.2 를 뺐다.
         // 쫄병은 해골왕 페이즈마다 부르기(raise3·raise4·raise_p3 — enemies/bosses/act1.json)로만 나온다
       "events": [
-        { "at": "00:00", "type": "banner", "text": "대성당", "duration": 2 },
+        { "at": "00:00", "type": "banner", "text": "납골당", "duration": 2 },
         { "at": "02:00", "type": "march", "enemy": "skeleton_archer", "count": 5, "at_entry": "gate_ne", "toward": "center", "straight": 15 },
         { "at": "03:00", "type": "ring", "enemy": "burning_dead", "count": 8, "radius": 400 },   // 2026-11-21 A: 이벤트 무리도 줄임(12 → 8)
         { "at": "04:30", "type": "elite_pack", "enemy": "skeleton", "count": 4, "affixes": 1 },

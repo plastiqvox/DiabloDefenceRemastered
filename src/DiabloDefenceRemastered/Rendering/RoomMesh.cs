@@ -42,12 +42,13 @@ public sealed class RoomMesh : IDisposable
     private readonly List<Part> _parts;
     private readonly List<Texture2D> _owned;
 
-    private RoomMesh(List<Part> parts, List<Texture2D> owned, (List<XnaVector3> Torches, List<WallLeak> Leaks) marks, int textureOverrides)
+    private RoomMesh(List<Part> parts, List<Texture2D> owned, (List<XnaVector3> Torches, List<WallLeak> Leaks, List<XnaVector3> Candles) marks, int textureOverrides)
     {
         _parts = parts;
         _owned = owned;
         Torches = marks.Torches;
         Leaks = marks.Leaks;
+        Candles = marks.Candles;
         TextureOverrides = textureOverrides;
     }
 
@@ -69,6 +70,12 @@ public sealed class RoomMesh : IDisposable
     /// 불꽃은 메시가 아니라 <c>WorldRenderer</c> 가 불 그림(움직임)·일렁이는 빛으로 그린다.
     /// </summary>
     public IReadOnlyList<XnaVector3> Torches { get; }
+
+    /// <summary>
+    /// 납골당 촛불 무리의 켜진 심지 끝(Tx, Ty, 높이 — 하위 칸, 2026-12-04 납골당 소품): <c>torches.json</c> 의 <c>candles</c>. 없으면 빈 목록(예전 방 메시).
+    /// <c>WorldRenderer</c> 가 횃불처럼 작은 입체 불·바닥 빛을 그린다.
+    /// </summary>
+    public IReadOnlyList<XnaVector3> Candles { get; }
 
     /// <summary>
     /// 앞 두 변 벽의 빠진 돌 틈·창살 창(2026-12-03 사용자 "벽돌이 빠져 빛이 새게"): <c>torches.json</c> 의 <c>leaks</c>. 없으면 빈 목록.
@@ -168,11 +175,12 @@ public sealed class RoomMesh : IDisposable
         }
     }
 
-    private static (List<XnaVector3> Torches, List<WallLeak> Leaks) ReadTorches(string file)
+    private static (List<XnaVector3> Torches, List<WallLeak> Leaks, List<XnaVector3> Candles) ReadTorches(string file)
     {
         var list = new List<XnaVector3>();
         var leaks = new List<WallLeak>();
-        if (!File.Exists(file)) return (list, leaks);
+        var candles = new List<XnaVector3>();
+        if (!File.Exists(file)) return (list, leaks, candles);
         using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(file));
         if (doc.RootElement.TryGetProperty("torches", out var arr))
             foreach (var t in arr.EnumerateArray())
@@ -181,7 +189,10 @@ public sealed class RoomMesh : IDisposable
         if (doc.RootElement.TryGetProperty("leaks", out var la))
             foreach (var l in la.EnumerateArray())
                 leaks.Add(new WallLeak(new XnaVector3(l[0].GetSingle(), l[1].GetSingle(), l[2].GetSingle()), l[3].GetSingle(), l[4].GetSingle(), l[5].GetInt32() == 1, l[6].GetInt32() == 1));
-        return (list, leaks);
+        if (doc.RootElement.TryGetProperty("candles", out var ca))
+            foreach (var c in ca.EnumerateArray())
+                candles.Add(new XnaVector3(c[0].GetSingle(), c[1].GetSingle(), c[2].GetSingle()));
+        return (list, leaks, candles);
     }
 
     private static string Str(BinaryReader r) => Encoding.UTF8.GetString(r.ReadBytes(r.ReadInt32()));

@@ -2399,7 +2399,24 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var (shake, shakeLift) = LightShake.Offset(time, r0, r1, r2, r3);
             f.ShortLights.Add(new PointLight(floor + shake, TorchLightRadius * (0.95f + 0.05f * flicker), TorchLight, flicker, lift + shakeLift));
         }
+        // 납골당 촛불(2026-12-04 — 방 메시 촛불 무리의 심지 끝, RoomMesh.Candles): 주술진 촛불과 같은 크기의 입체 불 + 작은 일렁이는 바닥 빛. 입체 불이 없으면 빛만
+        for (var i = 0; i < room.Candles.Count; i++)
+        {
+            var t = room.Candles[i];
+            var floor = new Vector2(32f * iso.N + 32f * (t.X - t.Y), h16 + 16f * (t.X + t.Y));
+            var lift = 39.1918f * t.Z;
+            var pos = floor - new Vector2(0f, lift);
+            if (pos.X < f.View.X0 - 64f || pos.X > f.View.X1 + 64f || pos.Y < f.View.Y0 - 64f || pos.Y > f.View.Y1 + 64f) continue;
+            var (r0, r1, r2, r3) = TorchSeeds(t);
+            var depthY = h16 + 16f * (t.X + t.Y + 0.8165f * t.Z + TorchDepthBias);
+            _volumeFire?.AddTorch(ArtScale.RoundToTarget(pos, _scale), CandleFlameWidth * RoomCandleScale * (0.9f + 0.2f * r3), CandleFlameHeight * RoomCandleScale * (0.9f + 0.2f * r2), r0, floor.Y, depthY);
+            var flicker = 0.8f + 0.12f * MathF.Sin(time * (8f + 3f * r3) + r0 * 6.28f) + 0.08f * MathF.Sin(time * (21f + 9f * r1) + r2 * 6.28f);
+            f.ShortLights.Add(new PointLight(floor, RoomCandleLightRadius * (0.95f + 0.05f * flicker), TorchLight, RoomCandleLightIntensity * flicker, lift + 4f));
+        }
     }
+
+    /// <summary>방 촛불 불꽃 배율(주술진 촛불 판 크기 대비 — 방 초가 더 가늘다)·바닥 빛 반경·세기.</summary>
+    private const float RoomCandleScale = 0.75f, RoomCandleLightRadius = 52f, RoomCandleLightIntensity = 0.55f;
 
     /// <summary>
     /// 앞벽 새는 빛(2026-12-03): 빠진 돌 틈·창살 창(<see cref="RoomMesh.Leaks"/>)마다 따뜻한 빛 덩이를 빛 곱한 뒤 더한다. 높이 지도에 틈이 없어 빛 셰이더로는 틈 안이 그림자였다.

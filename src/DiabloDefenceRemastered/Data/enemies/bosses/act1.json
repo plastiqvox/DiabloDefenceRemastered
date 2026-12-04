@@ -68,7 +68,7 @@
       "hp": 10000, "speed": 55, "damage": 30, "armor": 0, "knockback_resist": 1.0, "xp": 0, "movement": "astar",
       "immunities": ["knockback", "slow"], "show_boss_bar": true, "time_scaling": false, "elite_eligible": false, "drop_table": "dt_boss",
       "enrage": { "after": "03:00", "damage_mul": 2, "speed_mul": 1.3 },
-      "arrival": { "banner": "해골왕이 깨어났다", "time": 2.5, "shake": { "px": 4, "duration": 0.5 } },
+      "arrival": { "banner": "뼈의 군주가 깨어났다", "time": 2.5, "shake": { "px": 4, "duration": 0.5 } },
       "patterns": [
         // 내려치기(순서 밖, 세 페이즈 모두): 거리 ≤ 90(몸 반경 합 44 + 46), 2.0s, 피해 30 — 단일 대상, 타격 프레임 9 까지 0.4s(heavy_melee_windup 0.35 이상)
         { "id": "slam", "range_band": [0, 90], "cooldown": 2.0, "clip": "attack", "event_frame": 9,

@@ -346,7 +346,7 @@ public sealed class UiPreviewScene(AppServices app) : IScene
             {
                 var phase = MathF.Max(0f, _now / 60f - 14f) % 8f;
                 var buff = rules.Buffs[0];
-                _hud.DrawBossBars(c, [new("해골왕", 0.76f, true, true)], 62f);
+                _hud.DrawBossBars(c, [new("뼈의 군주", 0.76f, true, true)], 62f);
                 Lamp? lamp = phase < 6f ? new Lamp { Burn = rules.Burn * (1f - phase / 6f) } : null;
                 var linger = rules.Linger * Math.Clamp((8f - phase) / 2f, 0f, 1f);
                 Hud.DrawLampBuff(c, app, buff, SkillInfo.LampBuffEffect(w, buff), lamp, rules, linger, w.Tick);
@@ -373,7 +373,7 @@ public sealed class UiPreviewScene(AppServices app) : IScene
             var phase = Math.Max(0, w.Tick - 13 * PageTicks) / 60f % 3.6f;
             var ratio = phase < 0.8f ? 1f : phase < 1.6f ? 0.72f : phase < 2.5f ? 0.35f : phase < 2.9f ? 0.12f : 0f;
             BossBarLine[] bars = _page == 12
-                ? [new("해골왕", 1f, true, true), new("로드피스트", 0.66f, false), new("블랙애시", 0.38f, false), new("해골 대장", 0.15f, false)]
+                ? [new("뼈의 군주", 1f, true, true), new("로드피스트", 0.66f, false), new("블랙애시", 0.38f, false), new("해골 대장", 0.15f, false)]
                 : [new("블랙애시", ratio, true), new("로드피스트", 0.6f, false)];
             _hud.DrawBossBars(c, bars, 48f);
             Ui.Centered(c, _page == 12 ? "우두머리 · 중간 보스 동시 표시" : $"중간 보스 · 체력 {ratio:P0} · 피격 잔량 반복", Theme.Width / 2, 240f, Theme.SmallText, Theme.TextDim);
@@ -398,7 +398,7 @@ public sealed class UiPreviewScene(AppServices app) : IScene
             for (var i = 0; i < cells.Length; i++)
                 cells[i] = new RoomStripCell(i + 1, i == 8 ? RoomKind.Boss : i is 4 or 6 ? RoomKind.Elite : RoomKind.Normal,
                     i < current, i == current, i < current ? rewards[i] : null);
-            Ui.Centered(c, $"대성당 {current + 1} / 9", Theme.Width / 2, 12f, Theme.BodyText, Theme.Text);
+            Ui.Centered(c, $"납골당 {current + 1} / 9", Theme.Width / 2, 12f, Theme.BodyText, Theme.Text);
             Vector2? pathMouse = _page == 1 ? RoomPathArt.Box(3, cells.Length, 32f).Center : null;
             RoomPathArt.Draw(c, app, cells, 32f, pathMouse, out var hovered);
             Ui.Centered(c, "일반: 교차한 검 · 정예: 해골 · 우두머리: 왕관 해골", Theme.Width / 2, 95f, Theme.SmallText, Theme.TextDim);

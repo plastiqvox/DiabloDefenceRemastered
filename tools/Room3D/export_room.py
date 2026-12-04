@@ -1033,6 +1033,128 @@ for i in range(4):
     x, y = rnd.choice(pool_cells)
     bpy.ops.mesh.primitive_plane_add(size=rnd.uniform(1.2, 1.8), location=(x, -y, 0.004)); bpy.context.active_object.data.materials.append(BLOOD)
 
+# ── 납골당 소품(2026-12-04 사용자 "던전이 대성당인데 막상 납골당 느낌" → 액트 1 이름 납골당, "오브젝트를 더 만드는건?") ──
+# 직접 만든 질감 네 쌍(OwnAssets/r3d/tex — ossuary-texture-requests.md)을 쓴다. 게임이 own PNG 를 먼저 읽어 원본 jpg 는 없다(Blender 쪽은 단색 재질 — 굽지 않음).
+#  ① 뒤 두 벽 아치 벽감 아래쪽에 쌓은 뼈(해골·긴 뼈 끝 면 — bone_stack), ② 뒤 벽가 바닥 뼈 무더기(bone_pile), ③ 수의에 싸여 누운 시신(burial_shroud),
+#  ④ 녹아내린 촛불 무리(candle_wax) — 뼈 더미 밑동 앞 바닥(못 가는 벽 칸 가장자리). 가장 큰 초 끝은 torches.json 의 candles(게임이 작은 불·빛).
+# 따로 정한 난수(방마다 다름)라 앞 조각 배치는 그대로. 바닥 소품은 낮게(0.3 아래) — 벽돌 더미처럼 걷기 칸을 막지 않는다.
+BONE_STACK = flat('bone_stack', (0.8, 0.78, 0.72, 1), 0.8)
+BONE_PILE = flat('bone_pile', (0.78, 0.76, 0.7, 1), 0.85)
+SHROUD = flat('shroud', (0.74, 0.72, 0.66, 1), 0.9)
+WAX = flat('wax', (0.85, 0.82, 0.74, 1), 0.6)
+CANDLES = []
+_main_rnd, rnd = rnd, random.Random(f"ossuary:{mdef['id']}:{MIRROR}")
+
+def lump_dome(bm, uvl, cx, cy, rx, ry, h, rough=0.15, uvs=1.6):
+    """낮은 무더기(뼈 무더기): 반구를 (rx, ry, h) 로 눌러 둘레를 울퉁불퉁하게. 아랫면은 바닥 바로 밑."""
+    r = bmesh.ops.create_uvsphere(bm, u_segments=14, v_segments=7, radius=1.0)
+    a0 = rnd.uniform(0, 6.28)
+    for v in r['verts']:
+        x, y, z = v.co
+        k = 1 + rough * (math.sin(3 * math.atan2(y, x) + a0) * 0.5 + rnd.uniform(-0.5, 0.5))
+        v.co = Vector((cx + x * rx * k, cy + y * ry * k, max(z, 0.0) * h * (0.85 + 0.3 * rnd.random()) - 0.02))
+    face_uv(bm, {f for v in r['verts'] for f in v.link_faces}, uvl, uvs, (rnd.random(), rnd.random()))
+
+NICHE_FOOT, NICHE_TOP = 0.3, 0.06   # 뼈 더미 앞면이 벽 면(0.1)에서 방 쪽으로 나온 거리 — 밑동·꼭대기(벽감 밖으로 비스듬히 쏟아짐)
+
+def bone_niche(along_y, t, h):
+    """벽감(niche_a·niche_b 와 같은 자리·폭 1.3·깊이 0.35)에 높이 h 까지 쌓은 뼈. 앞면은 밑동이 벽 면보다 NICHE_FOOT 나오고 위로 갈수록 들어가며(꼭대기 NICHE_TOP 안쪽),
+    윗줄은 울퉁불퉁. 벽 면 안쪽에만 두면 게임 빛 셰이더가 높이 지도(칸당 8×8 텍셀)의 벽 기둥 속으로 보고 늘 그림자로 칠해 검게 보였다(2026-12-04 캡처)."""
+    bm = bmesh.new(); uvl = bm.loops.layers.uv.verify()
+    r = bmesh.ops.create_cube(bm, size=1.0)
+    if along_y: c, s = (-0.11, -t, h / 2), (0.3, 1.28, h)       # 왼쪽 위 벽(벽 면 x 0.1 — 방은 +X)
+    else: c, s = (t, 0.11, h / 2), (1.28, 0.3, h)               # 오른쪽 위 벽(벽 면 y −0.1 — 방은 −Y)
+    for v in r['verts']: v.co = Vector(tuple(c[i] + v.co[i] * s[i] for i in range(3)))
+    bmesh.ops.subdivide_edges(bm, edges=[e for e in bm.edges if abs(e.verts[0].co.z - e.verts[1].co.z) < 1e-4], cuts=5, use_grid_fill=True)
+    bmesh.ops.subdivide_edges(bm, edges=[e for e in bm.edges if abs(e.verts[0].co.z - e.verts[1].co.z) > 1e-4], cuts=3)
+    for v in bm.verts:
+        k = v.co.z / h                                           # 0 밑동 … 1 꼭대기
+        out = NICHE_FOOT + (-NICHE_TOP - NICHE_FOOT) * k + rnd.uniform(-0.02, 0.03)
+        if along_y and v.co.x > 0.03: v.co.x = 0.1 + out
+        if not along_y and v.co.y < -0.03: v.co.y = -0.1 - out
+        if v.co.z > h - 1e-3: v.co.z += rnd.uniform(-0.06, 0.05)    # 윗줄 해골·뼈가 고르지 않게
+    face_uv(bm, bm.faces, uvl, 1.8, (rnd.random(), rnd.random()))
+    mesh_obj(f'bones_{"a" if along_y else "b"}{t}', bm, BONE_STACK)
+
+def shrouded(cx, cy, ang):
+    """수의에 싸여 누운 시신: 길쭉한 몸(발 쪽이 좁고 낮음) + 머리 둥근 끝 + 천 주름 흔들기. (cx, cy) = 가운데, ang = 머리 쪽 방향."""
+    bm = bmesh.new(); uvl = bm.loops.layers.uv.verify()
+    L = rnd.uniform(0.62, 0.72)
+    r = bmesh.ops.create_uvsphere(bm, u_segments=18, v_segments=8, radius=1.0)
+    for v in r['verts']:
+        x, y, z = v.co
+        taper = 1 - 0.38 * max(0.0, -x)                           # 발 쪽(−x)으로 좁아짐
+        v.co = Vector((x * L, y * 0.2 * taper, max(z, -0.2) * 0.11 * (0.75 + 0.25 * taper) + 0.1))
+    r = bmesh.ops.create_uvsphere(bm, u_segments=12, v_segments=6, radius=1.0)
+    for v in r['verts']:
+        x, y, z = v.co
+        v.co = Vector((L + 0.06 + x * 0.12, y * 0.11, max(z, -0.4) * 0.1 + 0.1))
+    ca, sa = math.cos(ang), math.sin(ang)
+    for v in bm.verts:
+        x, y, z = v.co
+        z += rnd.uniform(-0.008, 0.012) if z > 0.08 else 0.0
+        v.co = Vector((cx + x * ca - y * sa, cy + x * sa + y * ca, z - 0.02))
+    face_uv(bm, bm.faces, uvl, 0.9, (rnd.random(), rnd.random()))
+    mesh_obj(f'shroud{len([o for o in sc.objects if o.name.startswith("shroud")])}', bm, SHROUD)
+
+def candle_cluster(bm, uvl, cx, cy, z, n, lit):
+    """녹아내린 촛불 무리: 울퉁불퉁한 촛농 웅덩이 + 높이 제각각인 초 n 개. lit 개(가장 큰 것부터)의 심지 끝을 CANDLES(게임 Tx, Ty, 높이)에."""
+    pr = rnd.uniform(0.13, 0.2)
+    lump_dome(bm, uvl, cx, cy, pr, pr * rnd.uniform(0.75, 1.0), 0.035, rough=0.25, uvs=0.5)
+    tops = []
+    for _ in range(n):
+        a = rnd.uniform(0, 6.28); d = math.sqrt(rnd.random()) * pr * 0.65
+        x, y = cx + math.cos(a) * d, cy + math.sin(a) * d
+        rad = rnd.uniform(0.02, 0.038); hh = rnd.uniform(0.05, 0.24)
+        res = bmesh.ops.create_cone(bm, cap_ends=True, segments=8, radius1=rad * 1.15, radius2=rad, depth=hh)
+        for v in res['verts']:
+            v.co = Vector((x + v.co.x + rnd.uniform(-0.003, 0.003), y + v.co.y + rnd.uniform(-0.003, 0.003), z + v.co.z + hh / 2 + (rnd.uniform(-0.012, 0.004) if v.co.z > 0 else 0.0)))
+        face_uv(bm, {f for v in res['verts'] for f in v.link_faces}, uvl, 0.5, (rnd.random(), rnd.random()), long_axis=None)
+        tops.append((hh, x, y))
+    for hh, x, y in sorted(tops, reverse=True)[:lit]:
+        CANDLES.append((round(x, 3), round(-y, 3), round(z + hh + 0.01, 3)))
+
+wbm = bmesh.new(); wuv = wbm.loops.layers.uv.verify()
+for t in spots:
+    for along_y in (True, False):
+        if rnd.random() < 0.25: continue                          # 몇 벽감은 비워 둔다(어두운 아치)
+        cross = (not along_y) and len(spots) > 1 and t == spots[1]   # 십자가 앞 벽감은 낮게(쇠 십자가 0.9~1.95 가 가리지 않게)
+        h = rnd.uniform(0.6, 0.8) if cross else rnd.uniform(0.75, 1.12)
+        bone_niche(along_y, t, h)
+        # 뼈 더미 밑동 바로 앞 바닥(벽 칸 끝 — 못 가는 자리 가장자리). 뼈 더미 위(벽감 안)는 벽 기둥 그림자 속이라 두지 않는다
+        if rnd.random() < 0.6:
+            d = 0.1 + NICHE_FOOT + 0.06
+            px, py = (d, -t + rnd.uniform(-0.4, 0.4)) if along_y else (t + rnd.uniform(-0.4, 0.4), -d)
+            candle_cluster(wbm, wuv, px, py, 0.0, rnd.randint(4, 7), rnd.randint(1, 2))
+if wbm.verts: mesh_obj('wax', wbm, WAX)
+else: wbm.free()
+# 뒤 벽가 바닥(벽에서 1~3칸, 문 자리·조각에 막힌 칸 빼고): 뼈 무더기·누운 시신
+back_cells = [c for c in open_cells if (c[0] <= 3 or c[1] <= 3) and not ledge(*c) and 1 <= c[0] and 1 <= c[1]
+              and not (GATE[0] - 1 <= (c[1] if c[0] <= 3 else c[0]) <= GATE[1] + 1)
+              and all((c[0] + dx, c[1] + dy) not in blocked for dx, dy in ((1, 0), (0, 1), (1, 1)))]
+rnd.shuffle(back_cells)
+pbm = bmesh.new(); puv = pbm.loops.layers.uv.verify()
+used = []
+def far(c, d): return all(abs(c[0] - u[0]) + abs(c[1] - u[1]) >= d for u in used)
+for c in back_cells:
+    if len([u for u in used if u[2] == 'pile']) >= 3: break
+    if not far(c, 4): continue
+    lump_dome(pbm, puv, c[0] + rnd.uniform(-0.2, 0.2), -c[1] + rnd.uniform(-0.2, 0.2), rnd.uniform(0.45, 0.8), rnd.uniform(0.4, 0.7), rnd.uniform(0.16, 0.3))
+    used.append((c[0], c[1], 'pile'))
+if pbm.verts: mesh_obj('bonepile', pbm, BONE_PILE)
+else: pbm.free()
+for c in back_cells:
+    if len([u for u in used if u[2] == 'body']) >= 2: break
+    if not far(c, 3): continue
+    along_y = c[0] <= 3                                           # 왼쪽 위 벽 가까이면 벽과 나란히 y 로 눕는다(몸 길이 1.5칸 남짓 — 양옆 칸도 비어야)
+    ends = [(c[0], c[1] - 1), (c[0], c[1] + 1)] if along_y else [(c[0] - 1, c[1]), (c[0] + 1, c[1])]
+    if any(e in blocked or ledge(*e) or e[0] < 1 or e[1] < 1 for e in ends): continue
+    ang = (math.pi / 2 if along_y else 0.0) + rnd.choice((0.0, math.pi)) + rnd.uniform(-0.2, 0.2)
+    shrouded(c[0] + rnd.uniform(-0.1, 0.1), -c[1] + rnd.uniform(-0.1, 0.1), ang)
+    used.append((c[0], c[1], 'body'))
+print('ossuary niches', len([o for o in sc.objects if o.name.startswith('bones_')]), 'candles', len(CANDLES), 'props', len(used), flush=True)
+rnd = _main_rnd
+
 # ── 빛(굽기용 — 고른 하늘 + 왼쪽 위 약한 해) ──
 sun = bpy.data.lights.new('sun', 'SUN'); sun.energy = 0.0; sun.angle = math.radians(10)
 so = bpy.data.objects.new('sun', sun); sc.collection.objects.link(so); so.rotation_euler = (math.radians(38), 0, math.radians(-125))   # 화면 뒤 위에서 — 두 벽 안쪽 면이 다 빛을 받게
@@ -1064,9 +1186,12 @@ for o in heavy:
 
 # ── 내보내기(실시간 3D 시험판) ──
 import struct
-TEXMAP = {'floor': 'monastery_stone_floor', 'wall': 'rock_surface', 'trim': 'rock_surface', 'front': 'rock_surface', 'wood': 'dark_wooden_planks', 'iron': 'rusty_metal_04'}
+TEXMAP = {'floor': 'monastery_stone_floor', 'wall': 'rock_surface', 'trim': 'rock_surface', 'front': 'rock_surface', 'wood': 'dark_wooden_planks', 'iron': 'rusty_metal_04',
+          'bone_stack': 'bone_stack', 'bone_pile': 'bone_pile', 'shroud': 'burial_shroud', 'wax': 'candle_wax'}   # 뒤 넷 = 직접 만든 질감(게임이 own PNG 로 읽음 — 원본 jpg 없음)
 GAME_COL = {'iron': (0.42, 0.36, 0.32, 1), 'wood': (0.95, 0.9, 0.85, 1),    # 질감에 곱할 색(Blender 재질 색이 질감에 이어져 있어 따로)
-            'wall': (0.66, 0.62, 0.58, 1), 'front': (0.66, 0.62, 0.58, 1), 'trim': (0.56, 0.53, 0.5, 1)}
+            'wall': (0.66, 0.62, 0.58, 1), 'front': (0.66, 0.62, 0.58, 1), 'trim': (0.56, 0.53, 0.5, 1),
+            # 납골당 소품: 질감이 돌보다 밝아 0.8 이면 주인공 빛 아래 하얗게 떴다(2026-12-04 캡처) — 돌벽(0.66)쯤으로
+            'bone_stack': (0.62, 0.58, 0.52, 1), 'bone_pile': (0.64, 0.6, 0.54, 1), 'shroud': (0.52, 0.5, 0.46, 1), 'wax': (0.8, 0.76, 0.66, 1)}
 def wstr(f, t):
     b = t.encode('utf-8'); f.write(struct.pack('<i', len(b))); f.write(b)
 groups = {}
@@ -1098,7 +1223,7 @@ for o in sc.objects:
             g[1].append(i)
     o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh_clear()
 os.makedirs(OUT, exist_ok=True)
-json.dump({'torches': TORCH_TIPS, 'leaks': LEAKS}, open(os.path.join(OUT, 'torches.json'), 'w', encoding='utf-8'))   # 횃불 불꽃 자리(Tx, Ty, 높이 — 하위 칸)·앞벽 새는 빛 자리
+json.dump({'torches': TORCH_TIPS, 'leaks': LEAKS, 'candles': CANDLES}, open(os.path.join(OUT, 'torches.json'), 'w', encoding='utf-8'))   # 횃불 불꽃 자리(Tx, Ty, 높이 — 하위 칸)·앞벽 새는 빛 자리·납골당 촛불 심지 끝
 with open(os.path.join(OUT, 'room.r3d'), 'wb') as f:
     f.write(b'R3D1'); f.write(struct.pack('<i', len(groups)))
     for mname, (verts, idx, _) in groups.items():
