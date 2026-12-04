@@ -109,6 +109,16 @@ public sealed record DevOptions
     public double? CaptureTo { get; init; }
     /// <summary>확대 캡처(2026-12-03): <c>--capture-rect x,y,w,h</c>(백 버퍼 px) — 그 사각형만 PNG 로(잘라 쓰던 것 대신). 없으면 화면 전체.</summary>
     public IReadOnlyList<int>? CaptureRect { get; init; }
+    /// <summary>
+    /// 동영상 녹화(2026-12-04 사용자 "게임을 동영상으로"): <c>--record out.mp4 --record-to 초 [--record-from 초] [--record-fps 30]</c>.
+    /// 앱 틱마다 멈춰 백 버퍼를 ffmpeg 에 넘긴다 — 무거운 장면에서도 프레임이 빠지지 않는다(실시간보다 오래 걸릴 뿐). 소리는 재생한 틱을 적었다가 끝에 다시 섞어 붙인다(게임 <c>Audio/AudioTape</c>).
+    /// </summary>
+    public string? Record { get; init; }
+    /// <summary>녹화 초당 프레임. 60 의 약수만(앱 틱 간격이 정수).</summary>
+    public int RecordFps { get; init; } = DefaultRecordFps;
+    public const int DefaultRecordFps = 30;
+    public double? RecordFrom { get; init; }
+    public double? RecordTo { get; init; }
     public double? QuitAfter { get; init; }
     public bool ExitOnResult { get; init; }
     /// <summary>적은 값. 없으면 개발 옵션 실행은 <see cref="DefaultDevTimeout"/>(<see cref="EffectiveTimeout"/>).</summary>
@@ -136,15 +146,18 @@ public sealed record DevOptions
     /// <c>--reveal</c>·<c>--god</c>·<c>--level</c>·<c>--weapons</c>·<c>--passives</c>·<c>--hero</c>·<c>--boss-hp</c>(v0.9.4) 중 하나라도.
     /// </summary>
     public bool DevRun =>
-        Autoplay || Stage is not null || Room is not null || Map is not null || Capture is not null || CaptureAt.Count > 0 || CaptureOn is not null
+        Autoplay || Stage is not null || Room is not null || Map is not null || Capture is not null || CaptureAt.Count > 0 || CaptureOn is not null || Record is not null
         || Preview is not null || ValidateData || Stress is not null || Reveal || God || Level is not null || Weapons.Count > 0 || Passives.Count > 0 || Hero is not null
         || BossHp is not null || Meta is not null || Reward is not null || Cheats.Count > 0;
 
     /// <summary>개발 옵션 실행이고 <c>--save-dir</c> 가 없으면 사용자 저장을 읽지도 쓰지도 않는다(8.3).</summary>
     public bool ProtectUserSave => DevRun && SaveDir is null;
 
-    /// <summary>소리를 재생하지 않음: <c>--mute</c>, 또는 개발 옵션 실행인데 <c>--sound</c>·<c>--sound-device</c> 가 없음(7.9).</summary>
-    public bool Muted => Mute || DevRun && !Sound && SoundDevice is null;
+    /// <summary>
+    /// 소리를 재생하지 않음: <c>--mute</c>, 또는 개발 옵션 실행인데 <c>--sound</c>·<c>--sound-device</c>·<c>--record</c> 가 없음(7.9).
+    /// <c>--record</c> 는 동영상에 소리를 섞으려고 재생을 켠다 — 장치는 그대로 출력 없는 것(<see cref="NullAudioDevice"/>)이라 스피커로는 안 난다.
+    /// </summary>
+    public bool Muted => Mute || DevRun && !Sound && SoundDevice is null && Record is null;
 
     /// <summary>
     /// 장치를 출력 없는 것으로 연다(<c>ALSOFT_DRIVERS=null</c>): 개발 옵션 실행이고 <c>--sound-device default</c> 가 없을 때(7.9).
@@ -272,6 +285,10 @@ public sealed record DevOptions
                             else Errors.Add($"--capture-on 값은 {string.Join("|", CaptureEvents)} 중 하나다('{on}')");
                         }
                         break;
+                    case "--record": o = o with { Record = Text(name) }; break;
+                    case "--record-fps": o = Value(name, s => int.TryParse(s, NumberStyles.None, CultureInfo.InvariantCulture, out var v) && v is > 0 and <= 60 && 60 % v == 0 ? v : (int?)null, "60 의 약수(10·12·15·20·30·60)") is { } rf ? o with { RecordFps = rf } : o; break;
+                    case "--record-from": o = Value(name, s => NonNegativeDouble(s), "0 이상의 초") is { } rfr ? o with { RecordFrom = rfr } : o; break;
+                    case "--record-to": o = Value(name, s => NonNegativeDouble(s), "0 이상의 초") is { } rto ? o with { RecordTo = rto } : o; break;
                     case "--quit-after": o = Value(name, s => NonNegativeDouble(s), "0 이상의 초") is { } qa ? o with { QuitAfter = qa } : o; break;
                     case "--exit-on-result": o = o with { ExitOnResult = true }; break;
                     case "--timeout": o = Value(name, s => PositiveDouble(s), "0 보다 큰 초") is { } to ? o with { Timeout = to } : o; break;
@@ -351,6 +368,9 @@ public sealed record DevOptions
             if (o.Mute && o.Sound) Errors.Add("--mute 와 --sound 를 같이 주지 않는다");
             if (o.CaptureAt.Count > 0 && o.Capture is null) Errors.Add("--capture-at 에는 --capture <png> 가 있어야 한다");
             if (o.CaptureOn is not null && o.Capture is null) Errors.Add("--capture-on 에는 --capture <png> 가 있어야 한다");
+            if (o.Record is null && (o.RecordFrom is not null || o.RecordTo is not null || _seen.Contains("--record-fps"))) Errors.Add("--record-from·--record-to·--record-fps 는 --record 와 함께만 쓴다");
+            if (o.Record is not null && o.RecordTo is null) Errors.Add("--record 에는 --record-to <초> 가 있어야 한다");
+            if (o.RecordTo is { } rt && rt <= (o.RecordFrom ?? 0)) Errors.Add("--record-to 는 --record-from(기본 0) 보다 늦어야 한다");
         }
 
         private string? Text(string name)
@@ -409,7 +429,7 @@ public sealed record DevOptions
         private static readonly string[] Known =
         [
             "--seed", "--autoplay", "--autoplay-visit", "--background", "--stage", "--room", "--map", "--hero", "--start-at", "--time-scale", "--god",
-            "--level", "--weapons", "--passives", "--affix", "--stress", "--freeze-ai", "--boss-hp", "--capture", "--capture-at", "--capture-on", "--capture-every", "--capture-from", "--capture-to", "--capture-rect", "--quit-after",
+            "--level", "--weapons", "--passives", "--affix", "--stress", "--freeze-ai", "--boss-hp", "--capture", "--capture-at", "--capture-on", "--capture-every", "--capture-from", "--capture-to", "--capture-rect", "--record", "--record-fps", "--record-from", "--record-to", "--quit-after",
             "--exit-on-result", "--timeout", "--window", "--vsync", "--mute", "--sound", "--sound-device", "--debug-nav", "--reveal", "--preview",
             "--check", "--validate-data", "--log", "--log-ticks", "--log-hash", "--save-dir", "--meta", "--reward", "--cheat",
         ];

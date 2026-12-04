@@ -3932,6 +3932,7 @@ public interface ISaveService
 | `--capture-on <levelup\|chest\|boss\|result\|doors\|reward\|kill>` | 그 일이 처음 일어나 화면이 다 열린 프레임을 캡처(시각을 미리 모를 때). v0.7: `doors` = 첫 `Doors` 단계(봉인 걷힘·문 위 아이콘), `reward` = 첫 마법서·성소 창 · (2026-12-03) `kill` = 첫 적 죽음(그 틱) |
 | `--capture-every <초> --capture-to <초> [--capture-from <초>]` (2026-12-03) | 연속 촬영: from(기본 0)부터 to 까지 every 초마다(0.001초 반올림)를 `--capture-at` 목록에 펼쳐 합친다(정렬, 최대 2000장). from·to 만 주면 옵션 오류 |
 | `--capture-rect <x,y,w,h>` (2026-12-03) | 확대 촬영: 백버퍼에서 그 사각형(px — 창 크기 기준, 밖은 잘라 맞춤)만 저장. `--capture` 가 있어야 한다 |
+| `--record <mp4> --record-to <초> [--record-from <초>] [--record-fps <n>]` (2026-12-04) | 동영상 녹화: from(기본 0)~to 를 60/fps 틱(fps 는 60 의 약수, 기본 30)마다 멈춰 alpha = 1 로 그린 백버퍼를 ffmpeg 표준 입력(RGBA)에 넘겨 H.264 mp4(yuv420p·CRF 18·`+faststart`)로. 무거운 장면에서도 프레임이 빠지지 않고 실시간보다 오래 걸릴 뿐. 소리: 녹화는 재생을 켜되(`--mute` 가 아니면) 장치는 출력 없는 것 그대로, 효과음·반복음·곡 인스턴스가 틀고·음량을 바꾸고·멈춘 앱 틱을 `AudioTape` 에 적었다가 끝에 같은 WAV 를 그 틱에 맞춰 48kHz 스테레오로 다시 섞어 AAC 로 합친다(실시간 녹음은 느린 녹화와 어긋나서 — 1/60초 단위로 맞음, 일시정지는 안 적음). ffmpeg 는 환경 변수 `DDR_FFMPEG`, 없으면 PATH. `--quit-after` 가 없으면 마지막 프레임에서 끝내고, 파일이 안 생기면 종료 코드 3. 로그 `RECORD start`·`RECORD done frames=찍은/요청` |
 | `--quit-after <초>` | 앱 시간 기준. 종료 코드 0. 캡처가 남아 있으면 먼저 한다 |
 | `--exit-on-result` | 결과 화면이 열리면 `RESULT` 로그를 쓰고 종료 코드 0 |
 | `--timeout <초>` | **벽시계** 감시. 넘으면 로그에 마지막 앱 틱·씬·스택 요약을 쓰고 종료 코드 4(틱이 안 도는 교착·무한 루프 대비). 개발 옵션 실행 기본 600 |

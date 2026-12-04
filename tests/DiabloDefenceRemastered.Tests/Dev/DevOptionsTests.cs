@@ -38,6 +38,26 @@ public sealed class DevOptionsTests
         Assert.NotEmpty(DevOptions.Parse(["--capture", "f.png", "--capture-rect", "1,2,3"]).Errors);
     }
 
+    /// <summary>2026-12-04 동영상 녹화: --record 는 --record-to 가 있어야 하고, fps 는 60 의 약수(기본 30), 녹화만으로도 개발 실행(저장 보호).</summary>
+    [Fact]
+    public void Record_Options()
+    {
+        var o = Ok("--record", "v.mp4", "--record-from", "1", "--record-to", "3", "--record-fps", "20");
+        Assert.Equal("v.mp4", o.Record);
+        Assert.Equal((1d, 3d, 20), (o.RecordFrom, o.RecordTo, o.RecordFps));
+        Assert.True(o.ProtectUserSave);
+        Assert.False(o.Muted);            // 동영상에 소리를 섞으려고 재생은 켜고
+        Assert.True(o.NullAudioDevice);   // 장치는 출력 없는 것(스피커로 안 남)
+        Assert.True(Ok("--record", "v.mp4", "--record-to", "2", "--mute").Muted);
+        Assert.Equal(DevOptions.DefaultRecordFps, Ok("--record", "v.mp4", "--record-to", "2").RecordFps);
+
+        Assert.Contains("--record-to", Err("--record", "v.mp4"));
+        Assert.Contains("--record", Err("--record-to", "2"));
+        Assert.Contains("--record", Err("--record-fps", "30"));
+        Assert.Contains("60 의 약수", Err("--record", "v.mp4", "--record-to", "2", "--record-fps", "25"));
+        Assert.Contains("늦어야", Err("--record", "v.mp4", "--record-from", "2", "--record-to", "2"));
+    }
+
     [Fact]
     public void Parses_Values()
     {

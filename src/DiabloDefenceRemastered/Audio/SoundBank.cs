@@ -63,6 +63,7 @@ public sealed class SoundBank : ISoundSink, IDisposable
             instance.Pitch = PitchOctaves(play.Pitch);
             instance.Play();   // 일시정지 중에 고른 소리(메뉴 이동 등 UI)는 멈추지 않는다
             _voices[slot] = new Voice(instance, play.Volume);
+            AudioTape.Active?.Start(instance, Path.Combine(_root, play.File), play.Def.Start, instance.Volume, instance.Pan, instance.Pitch, looped: false);
         }
         catch (Exception ex) when (ex is InstancePlayLimitException or NoAudioHardwareException)
         {
@@ -83,6 +84,7 @@ public sealed class SoundBank : ISoundSink, IDisposable
             instance.Play();
             if (_paused) instance.Pause();
             _loops[sound.Id] = new Loop(instance, volume);
+            AudioTape.Active?.Start(instance, Path.Combine(_root, sound.Files[0]), 0f, instance.Volume, 0f, 0f, looped: true);
         }
         catch (Exception ex) when (ex is InstancePlayLimitException or NoAudioHardwareException)
         {
@@ -94,7 +96,9 @@ public sealed class SoundBank : ISoundSink, IDisposable
     {
         gain = Math.Clamp(gain, 0f, 1f);
         _loopGain[sound.Id] = gain;
-        if (_loops.TryGetValue(sound.Id, out var loop)) loop.Instance.Volume = Math.Clamp(loop.Volume * gain * _master * _sfx, 0f, 1f);
+        if (!_loops.TryGetValue(sound.Id, out var loop)) return;
+        loop.Instance.Volume = Math.Clamp(loop.Volume * gain * _master * _sfx, 0f, 1f);
+        AudioTape.Active?.Volume(loop.Instance, loop.Instance.Volume);
     }
 
     private float LoopGain(string id) => _loopGain.TryGetValue(id, out var g) ? g : 1f;
@@ -103,6 +107,7 @@ public sealed class SoundBank : ISoundSink, IDisposable
     {
         _loopGain.Remove(sound.Id);
         if (!_loops.Remove(sound.Id, out var loop)) return;
+        AudioTape.Active?.Stop(loop.Instance);
         loop.Instance.Stop();
         loop.Instance.Dispose();
     }
@@ -122,8 +127,16 @@ public sealed class SoundBank : ISoundSink, IDisposable
         _master = master;
         _sfx = sfx;
         foreach (var v in _voices)
-            if (v.Instance is { IsDisposed: false } i) i.Volume = Math.Clamp(v.Volume * _master * _sfx, 0f, 1f);
-        foreach (var (id, l) in _loops) l.Instance.Volume = Math.Clamp(l.Volume * LoopGain(id) * _master * _sfx, 0f, 1f);
+            if (v.Instance is { IsDisposed: false } i)
+            {
+                i.Volume = Math.Clamp(v.Volume * _master * _sfx, 0f, 1f);
+                AudioTape.Active?.Volume(i, i.Volume);
+            }
+        foreach (var (id, l) in _loops)
+        {
+            l.Instance.Volume = Math.Clamp(l.Volume * LoopGain(id) * _master * _sfx, 0f, 1f);
+            AudioTape.Active?.Volume(l.Instance, l.Instance.Volume);
+        }
     }
 
     /// <summary>앱 틱마다: 다 난 인스턴스를 놓아 칸을 비운다.</summary>

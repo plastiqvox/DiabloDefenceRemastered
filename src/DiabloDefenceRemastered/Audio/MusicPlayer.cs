@@ -93,7 +93,11 @@ public sealed class MusicPlayer : IDisposable
                 fading.Dispose();
                 _fading = null;
             }
-            else fading.Instance.Volume = Mixed(fadeLeft, now);
+            else
+            {
+                fading.Instance.Volume = Mixed(fadeLeft, now);
+                AudioTape.Active?.Volume(fading.Instance, fading.Instance.Volume);
+            }
         }
 
         // 읽기가 끝났고 옛 곡이 다 줄었으면 새 곡을 만든다(주 스레드)
@@ -105,7 +109,11 @@ public sealed class MusicPlayer : IDisposable
             else _current = Create(next, bytes);
         }
 
-        if (_current is { } cur) cur.Instance.Volume = Mixed(1f, now);
+        if (_current is { } cur)
+        {
+            cur.Instance.Volume = Mixed(1f, now);
+            AudioTape.Active?.Volume(cur.Instance, cur.Instance.Volume);
+        }
     }
 
     public void Dispose()
@@ -125,6 +133,7 @@ public sealed class MusicPlayer : IDisposable
             instance.IsLooped = music.Loop;
             instance.Volume = 0f;
             instance.Play();
+            AudioTape.Active?.Start(instance, Path.Combine(_root, music.File), 0f, 0f, 0f, 0f, music.Loop);
             return new Track(effect, instance);
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or NotSupportedException or InstancePlayLimitException or NoAudioHardwareException)
@@ -172,6 +181,7 @@ public sealed class MusicPlayer : IDisposable
 
         public void Dispose()
         {
+            AudioTape.Active?.Stop(Instance);
             Instance.Stop();
             Instance.Dispose();
             effect.Dispose();
