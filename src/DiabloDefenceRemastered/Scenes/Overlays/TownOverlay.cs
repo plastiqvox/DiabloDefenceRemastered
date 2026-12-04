@@ -42,7 +42,7 @@ public sealed class TownOverlay(GameFlow flow) : IScene
     private MetaRulesDef? Meta => flow.App.Defs.Rules.Meta;
     private int NpcCount => Meta?.Npcs.Count ?? 0;
 
-    private bool TierOpen(int tier) => Meta is not { } m || MetaProgress.TierOpen(m, tier, flow.App.Save.ActClears);
+    private bool TierOpen(int tier) => Meta is not { } m || MetaProgress.TierOpen(m, tier, flow.App.Save.ActClears, flow.App.Save.Milestones);
 
     /// <summary>NPC 탭 바꾸기(시험·미리보기용으로 공개). 해금 줄을 계층 순(같은 계층은 데이터 순)으로, 계층마다 머리 줄.</summary>
     public void SelectNpc(int index)

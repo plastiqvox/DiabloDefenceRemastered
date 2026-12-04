@@ -501,8 +501,32 @@ internal static class DataRules
                     if (n <= 0) RuleErr("meta", at + ".start_cards", $"해금 '{u.Id}' 의 시작 카드 '{card}' 장 수 {n} 은 양수다");
                 }
             }
+            var milestones = new HashSet<string>(StringComparer.Ordinal);
+            for (var i = 0; i < meta.Milestones.Count; i++)
+            {
+                // 해금 이정표(2026-12-04 — gdd 74.5): 액트·방이 있나, 여는 것이 잠긴 무기·패시브인가
+                var m = meta.Milestones[i];
+                var at = $".milestones[{i}]";
+                if (!milestones.Add(m.Id)) RuleErr("meta", at + ".id", $"이정표 ID '{m.Id}' 가 겹친다");
+                if (!defs.Stages.TryGet(m.Stage, out var stage)) RuleErr("meta", at + ".stage", $"이정표 '{m.Id}' 의 액트 '{m.Stage}' 가 stages 에 없다");
+                else if (stage.Rooms.All(r => r.Number != m.Room)) RuleErr("meta", at + ".room", $"이정표 '{m.Id}' 의 방 {m.Room} 이 액트 '{m.Stage}' 에 없다");
+                foreach (var c in m.Circles)
+                    if (c < 1) RuleErr("meta", at + ".circles", $"이정표 '{m.Id}' 의 서클 {c} 은 1 이상이다");
+                foreach (var id in m.Unlocks)
+                {
+                    var locked = defs.Weapons.TryGet(id, out var w) ? w.MetaLocked : defs.Passives.TryGet(id, out var p) ? p.MetaLocked : (bool?)null;
+                    if (locked is null) RuleErr("meta", at + ".unlocks", $"이정표 '{m.Id}' 의 '{id}' 가 무기·패시브에 없다");
+                    else if (locked == false) RuleErr("meta", at + ".unlocks", $"이정표 '{m.Id}' 의 '{id}' 가 meta_locked 가 아니라 늘 나온다");
+                }
+            }
             foreach (var t in meta.Tiers)
-                if (defs.Stages.All.All(s => s.Id != t.Clear)) RuleErr("meta", ".tiers", $"계층 {t.Tier} 의 조건 액트 '{t.Clear}' 가 stages 에 없다");
+            {
+                if ((t.Clear is null) == (t.Milestone is null)) RuleErr("meta", ".tiers", $"계층 {t.Tier} 의 조건은 clear·milestone 중 하나만 적는다");
+                if (t.Clear is { } clear && defs.Stages.All.All(s => s.Id != clear)) RuleErr("meta", ".tiers", $"계층 {t.Tier} 의 조건 액트 '{clear}' 가 stages 에 없다");
+                if (t.Milestone is { } ms && !milestones.Contains(ms)) RuleErr("meta", ".tiers", $"계층 {t.Tier} 의 조건 이정표 '{ms}' 가 milestones 에 없다");
+            }
+            foreach (var r in meta.Retired)
+                if (ids.Contains(r.Id)) RuleErr("meta", ".retired", $"없앤 해금 '{r.Id}' 가 upgrades 에 아직 있다");
         }
 
         /// <summary>

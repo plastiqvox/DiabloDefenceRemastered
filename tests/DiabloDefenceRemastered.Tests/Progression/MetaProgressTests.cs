@@ -142,7 +142,7 @@ public class MetaProgressTests
     }
 
     [Fact]
-    public void RealData_EveryUpgradeHasTownNpc_Tier2OpensOnCathedralClear()
+    public void RealData_EveryUpgradeHasTownNpc_Tier2OpensOnRotfeastMilestone()
     {
         var meta = RealData.Read("rules/meta.json")["rules"]!["meta"]!;
         var npcs = meta["npcs"]!.AsArray().Select(n => (string)n!["id"]!).ToList();
@@ -151,7 +151,8 @@ public class MetaProgressTests
             Assert.Contains((string)u!["npc"]!, npcs);
         var tier = Assert.Single(meta["tiers"]!.AsArray());
         Assert.Equal(2, (int)tier!["tier"]!);
-        Assert.Equal("stage_cathedral", (string)tier["clear"]!);
+        Assert.Equal("ms_rotfeast", (string)tier["milestone"]!);   // 2026-12-04 해골왕 클리어 → 로트피스트 첫 처치 이정표(gdd 74.5)
+        Assert.Null(tier["clear"]);
     }
 
     [Fact]
@@ -247,9 +248,14 @@ public class MetaProgressTests
         var meta = RealData.Read("rules/meta.json")["rules"]!["meta"]!;
         var upgrades = meta["upgrades"]!.AsArray();
         Assert.True(upgrades.Count >= 6);
-        var unlocks = upgrades.SelectMany(u => u!["unlocks"]?.AsArray().Select(x => (string)x!) ?? []).ToHashSet();
-        Assert.Contains("arcane_orbit", unlocks);
+        // 2026-12-04 주문·패시브 해금은 파편 해금에서 처치 이정표로(gdd 74.5) — 해금에는 unlocks 가 없고, 옛 케인 해금은 retired(환불)
+        Assert.DoesNotContain(upgrades, u => u!["unlocks"] is not null);
+        var unlocks = meta["milestones"]!.AsArray().SelectMany(m => m!["unlocks"]?.AsArray().Select(x => (string)x!) ?? []).ToHashSet();
         Assert.Contains("field_runner", unlocks);
+        Assert.Contains("ember_burst", unlocks);
+        var retired = meta["retired"]!.AsArray().Select(r => (string)r!["id"]!).ToList();
+        Assert.Contains("meta_unlock_orbit", retired);
+        Assert.Contains("meta_unlock_nova", retired);
         var shards = RealData.Read("rewards.json")["rewards"]!.AsArray().First(r => (string?)r!["id"] == "reward_shards")!;
         Assert.Equal("meta_shards", (string?)shards["kind"]);
     }

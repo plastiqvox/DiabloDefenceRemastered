@@ -66,6 +66,8 @@ public sealed class ResultScene(GameFlow flow, ResultSummary summary) : IScene
     public int ClearShards { get; private set; }
     /// <summary>판 끝 파편이 저장 파일에 남았는가(읽기 전용 저장 — 더 높은 판의 save.json — 이면 거짓: 화면에 "저장 안 됨").</summary>
     public bool Saved { get; private set; } = true;
+    /// <summary>이 판에서 처음 넘은 해금 이정표(2026-12-04 — 화면 "새로 열림").</summary>
+    public IReadOnlyList<string> NewMilestones { get; private set; } = [];
 
     private int LockTicks => (int)MathF.Round((flow.Defs.Rules.LevelUp?.InputLock ?? 0.4f) * World.TicksPerSecond);
 
@@ -82,7 +84,11 @@ public sealed class ResultScene(GameFlow flow, ResultSummary summary) : IScene
         if (summary.Result.HeroClassId.Length > 0) flow.App.Save.RecordResult(summary.Result);
         // 2026-11-18 첫 클리어 플래그(육성 개편 1단계 — 요구 7): 이긴 판이면 그 액트 클리어 수를 세고 몇 번째인지에 따라 파편 덩이(첫 +200 · 둘째 +40 · 그 뒤 +15 — 액트 clear_shards)
         // 영구 재화(2026-11-15 — 죽어도 모은 만큼 남음)와 클리어 수·덩이를 한 번에 쓴다(사이에 꺼져 덩이만 빠지는 일이 없게)
-        var saved = flow.App.Save.RecordRunEnd(summary.Shards, summary.Result.Victory ? summary.ReachedAct.Id : null);
+        // 2026-12-04 해금 이정표(gdd 74.5): 도달 깊이로 넘은 이정표를 같이 쓰고, 처음 넘은 것은 "새로 열림" 으로 보인다
+        var reached = Core.Sim.Progression.MetaProgress.Reached(flow.Defs, summary.ReachedAct.Id, summary.Result.Reached, summary.Result.Victory);
+        var saved = flow.App.Save.RecordRunEnd(summary.Shards, summary.Result.Victory ? summary.ReachedAct.Id : null, reached);
+        NewMilestones = saved.NewMilestones ?? [];
+        foreach (var id in NewMilestones) flow.Log.Info($"META milestone={id}");
         ClearNth = saved.ClearNth;
         ClearShards = saved.ClearShards;
         Saved = saved.Saved;
@@ -141,6 +147,11 @@ public sealed class ResultScene(GameFlow flow, ResultSummary summary) : IScene
         if (flow.App.Defs.Rules.Meta is { } meta) Row(meta.Currency.Name, $"+{RunText.Number(summary.Shards + ClearShards)}  (보유 {RunText.Number(flow.App.Save.MetaShards)})");
         if (ClearShards > 0)
             Row("클리어 보상", (ClearNth == 1 ? $"첫 클리어! +{RunText.Number(ClearShards)}" : $"{ClearNth}번째 클리어 +{RunText.Number(ClearShards)}") + (Saved ? "" : " (저장 안 됨)"));
+        // 해금 이정표(2026-12-04 — gdd 74.5): 처음 넘은 것마다 "새로 열림 — 로트피스트 첫 처치: 서클 4 주문 · 비전 구체 · 마을 2계층"
+        if (flow.App.Defs.Rules.Meta is { } mm)
+            foreach (var id in NewMilestones)
+                if (mm.Milestones.FirstOrDefault(m => m.Id == id) is { } ms)
+                    Row("새로 열림", $"{ms.Name}: {Core.Sim.Progression.MetaProgress.Opens(flow.Defs, ms)}");
         // 장비 여섯 칸(기획 12.4 v0.9 — HUD 장비 줄과 같은 그림)
         c.Text("장비", new Vector2(240, y), Theme.BodyText, Theme.TextDim);
         Hud.DrawEquipmentRow(c, flow.App, summary.Equipment ?? new EquipItem?[6], 400, y, 20, 24);
@@ -154,16 +165,15 @@ public sealed class ResultScene(GameFlow flow, ResultSummary summary) : IScene
             c.Fill(new RectF(x, y + 4, x + 12, y + 16), color, 0.9f);
             x += 16;
         }
-        y += 30;
-
-        // 무기별 피해
+        // 무기별 피해 — 2026-12-04 오른쪽 열(값이 짧은 위쪽 줄 옆)로: "새로 열림" 줄이 늘어 아래에 두면 메뉴와 겹쳤다
+        var wy = 120f;
         foreach (var w in summary.Weapons)
         {
-            Ui.Icon(c, flow.Defs, w.Weapon.Icon, new RectF(240, y, 264, y + 24));
-            c.Text(w.Weapon.Name, new Vector2(272, y + 4), Theme.SmallText, Theme.Text);
-            Ui.Right(c, RunText.Number((long)w.Damage), 560, y + 4, Theme.SmallText, Theme.Text);
-            Ui.Right(c, $"{RunText.Number((long)w.PerSecond)}/초", 680, y + 4, Theme.SmallText, Theme.TextDim);
-            y += 25;
+            Ui.Icon(c, flow.Defs, w.Weapon.Icon, new RectF(640, wy, 664, wy + 24));
+            c.Text(w.Weapon.Name, new Vector2(672, wy + 4), Theme.SmallText, Theme.Text);
+            Ui.Right(c, RunText.Number((long)w.Damage), 860, wy + 4, Theme.SmallText, Theme.Text);
+            Ui.Right(c, $"{RunText.Number((long)w.PerSecond)}/초", 930, wy + 4, Theme.SmallText, Theme.TextDim);
+            wy += 25;
         }
 
         _menu.Draw(c);

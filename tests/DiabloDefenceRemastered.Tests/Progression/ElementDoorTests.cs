@@ -88,6 +88,14 @@ public class ElementDoorTests
     {
         var (w, p) = NewWorld(("firebolt", 2));
         var elixir = w.Defs.Rewards.Get("reward_elixir");
+        // 이정표 전(2026-12-04 — 원소 연계는 블랙애시 첫 처치 뒤): 냉기 패시브는 냉기 숙련 하나, 나머지 둘은 원소 없는 것
+        w.Combat.Rewards.Add(new PendingReward(elixir, OfferSource.Tome, null, Element.Cold));
+        var early = p.RewardOffer();
+        Assert.Equal("cold_mastery", early.Cards[0].Id);
+        Assert.All(early.Cards.Skip(1), c => Assert.Null(CardElement(w.Defs, c)));
+        p.SkipReward();
+
+        w.Options = w.Options with { Milestones = ["ms_blackash"] };
         for (var k = 0; k < 20; k++)
         {
             w.Combat.Rewards.Add(new PendingReward(elixir, OfferSource.Tome, null, Element.Cold));

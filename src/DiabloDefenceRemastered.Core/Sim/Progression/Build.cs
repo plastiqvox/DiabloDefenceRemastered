@@ -173,7 +173,7 @@ internal static class Build
         // 줄이 꽉 차도 낸다 — 고르면 교체(2026-11-15). 그 줄 칸이 0 이면 안 냄
         var cap = circleCap ?? CircleCap(world);
         foreach (var w in world.Defs.Weapons.All)
-            if (Selectable(world, w) && w.Circle <= cap && WeaponSlotOf(hero, w.Id) < 0 && (!w.MetaLocked || MetaProgress.Unlocked(world, w.Id))
+            if (Selectable(world, w) && w.Circle <= cap && MetaProgress.CircleOpen(world, w.Circle) && WeaponSlotOf(hero, w.Id) < 0 && (!w.MetaLocked || MetaProgress.Unlocked(world, w.Id))
                 && ActiveCap(hero) > 0)
                 list.Add(new Candidate(CardKind.NewWeapon, w.Id, fresh));
     }

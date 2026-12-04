@@ -15,6 +15,34 @@ public sealed record MetaRulesDef
     /// <summary>1 보다 높은 계층이 열리는 조건. 없는 계층(1 포함)은 늘 열림.</summary>
     public IReadOnlyList<MetaTierDef> Tiers { get; init; } = [];
     public IReadOnlyList<MetaUpgradeDef> Upgrades { get; init; } = [];
+    /// <summary>해금 이정표(2026-12-04 — gdd 74.5): 판에서 그 방을 처음 넘으면 주문 서클·잠긴 주문·패시브·마을 계층이 열린다(파편으로 사지 않음).</summary>
+    public IReadOnlyList<MetaMilestoneDef> Milestones { get; init; } = [];
+    /// <summary>없앤 해금(2026-12-04 — 케인 주문 해금을 이정표로 옮김): 저장에 단계가 남아 있으면 쓴 파편을 돌려주고 지운다(<c>SaveBook</c> 읽을 때).</summary>
+    public IReadOnlyList<MetaRetiredDef> Retired { get; init; } = [];
+}
+
+/// <summary>
+/// 해금 이정표(2026-12-04 보상·해금 재설계 — gdd 74.5, 사용자 "액트를 깨야 어둠파편 업글요소 해금되게할것, 스펠도 해금??"):
+/// 판이 액트 <see cref="Stage"/> 의 <see cref="Room"/> 번 방(중간 보스·보스 방)을 넘으면(그 방을 정리하고 다음 방에 닿거나, 마지막 방이면 이김) 저장 <c>milestones</c> 에 남는다.
+/// 넘은 이정표의 <see cref="Circles"/> 서클 새 주문과 <see cref="Unlocks"/>(<c>meta_locked</c> 무기·패시브)가 보상 후보에 나온다. 마을 계층은 <see cref="MetaTierDef.Milestone"/> 이 가리킨다.
+/// 어느 이정표에도 없는 서클은 처음부터 열림.
+/// </summary>
+public sealed record MetaMilestoneDef
+{
+    public required string Id { get; init; }
+    /// <summary>결과 화면·마을에 보이는 이름(<c>로트피스트 첫 처치</c>).</summary>
+    public string Name { get; init; } = "";
+    public required string Stage { get; init; }
+    public int Room { get; init; }
+    public IReadOnlyList<int> Circles { get; init; } = [];
+    public IReadOnlyList<string> Unlocks { get; init; } = [];
+}
+
+/// <summary>없앤 해금 하나: 저장에 남은 단계만큼 <see cref="Costs"/> 앞쪽 합을 돌려준다(그 해금이 있던 때의 비용).</summary>
+public sealed record MetaRetiredDef
+{
+    public required string Id { get; init; }
+    public IReadOnlyList<int> Costs { get; init; } = [];
 }
 
 public sealed record MetaCurrencyDef
@@ -35,11 +63,15 @@ public sealed record MetaNpcDef
     public IconDef? Icon { get; init; }
 }
 
-/// <summary>계층 열림 조건: 액트(스테이지 정의 ID) <see cref="Clear"/> 를 한 번 이상 이김(저장 <c>act_clears</c>). <see cref="Label"/> = 잠겼을 때 보이는 말.</summary>
+/// <summary>
+/// 계층 열림 조건: 액트(스테이지 정의 ID) <see cref="Clear"/> 를 한 번 이상 이김(저장 <c>act_clears</c>), 또는 이정표 <see cref="Milestone"/> 을 넘음(2026-12-04 — 저장 <c>milestones</c>).
+/// 둘 중 하나만 적는다. <see cref="Label"/> = 잠겼을 때 보이는 말.
+/// </summary>
 public sealed record MetaTierDef
 {
     public int Tier { get; init; }
-    public required string Clear { get; init; }
+    public string? Clear { get; init; }
+    public string? Milestone { get; init; }
     public string Label { get; init; } = "";
 }
 

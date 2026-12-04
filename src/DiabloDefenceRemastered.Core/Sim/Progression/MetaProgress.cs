@@ -21,8 +21,60 @@ public static class MetaProgress
         if (world.Defs.Rules.Meta is not { } meta) return true;
         foreach (var u in meta.Upgrades)
             if (u.Unlocks.Contains(contentId) && Rank(world.Options.MetaRanks, u.Id) >= 1) return true;
+        foreach (var m in meta.Milestones)   // 2026-12-04 해금 이정표(gdd 74.5)
+            if (m.Unlocks.Contains(contentId) && world.Options.Milestones.Contains(m.Id)) return true;
         return false;
     }
+
+    /// <summary>
+    /// 새 주문 서클 <paramref name="circle"/> 이 보상 후보에 나올 수 있나(2026-12-04 해금 이정표 — gdd 74.5): 그 서클을 <c>circles</c> 에 둔 이정표를 모두 넘었으면 참.
+    /// 어느 이정표에도 없는 서클·영구 성장 규칙이 없는 정의는 참. 판 안 방 깊이 상한(<c>circle_from</c>)과 따로 — 둘 다 맞아야 나온다.
+    /// </summary>
+    public static bool CircleOpen(World world, int circle)
+    {
+        if (world.Defs.Rules.Meta is not { } meta) return true;
+        foreach (var m in meta.Milestones)
+            if (m.Circles.Contains(circle) && !world.Options.Milestones.Contains(m.Id)) return false;
+        return true;
+    }
+
+    /// <summary>
+    /// 이 판이 넘은 이정표(2026-12-04): 도달한 액트 <paramref name="reachedActId"/>·깊이 <paramref name="reached"/>(방 = 액트 안 방 번호)·이김 <paramref name="victory"/> 로 판정한다.
+    /// 같은 액트면 방 번호 &gt; 이정표 방(그 방을 정리하고 다음 방에 닿음), 또는 이겼고 방 번호 ≥ 이정표 방(마지막 보스 방). 사슬에서 더 뒤 액트에 닿았으면 앞 액트 이정표는 모두 넘음.
+    /// </summary>
+    public static List<string> Reached(GameDefs defs, string reachedActId, RunDepth reached, bool victory)
+    {
+        var list = new List<string>();
+        if (defs.Rules.Meta is not { } meta) return list;
+        var order = new List<string>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        for (var s = RunPlanner.Root(defs); s is not null && seen.Add(s.Id); s = RunPlanner.Next(defs, s)) order.Add(s.Id);
+        var at = order.IndexOf(reachedActId);
+        foreach (var m in meta.Milestones)
+        {
+            var mAt = order.IndexOf(m.Stage);
+            if (mAt < 0 || at < 0) continue;
+            if (at > mAt || at == mAt && (reached.Room > m.Room || victory && reached.Room >= m.Room)) list.Add(m.Id);
+        }
+        return list;
+    }
+
+    /// <summary>이정표가 여는 것 한 줄(결과 화면 "새로 열림"): <c>서클 4 주문 · 비전 구체 · 마을 2계층</c>.</summary>
+    public static string Opens(GameDefs defs, MetaMilestoneDef m)
+    {
+        var parts = new List<string>();
+        foreach (var c in m.Circles) parts.Add($"서클 {c} 주문");
+        foreach (var id in m.Unlocks)
+            parts.Add(defs.Weapons.TryGet(id, out var w) ? w.Name : defs.Passives.TryGet(id, out var p) ? p.Name : id);
+        if (defs.Rules.Meta is { } meta)
+            foreach (var t in meta.Tiers)
+                if (t.Milestone == m.Id) parts.Add($"마을 {t.Tier}계층");
+        return string.Join(" · ", parts);
+    }
+
+    /// <summary><c>--meta</c> 묶음의 이정표(2026-12-04): t2·max·half = 모두 넘음, 그 밖(none·t1·t1half) = 없음.</summary>
+    public static IReadOnlyCollection<string> PresetMilestones(MetaRulesDef? meta, string preset) =>
+        meta is not null && preset is "t2" or "max" or "half" ? meta.Milestones.Select(m => m.Id).ToArray() : [];
 
     /// <summary>강화 창 카드에 더할 수(해금 <c>upgrade_cards</c> × 단계 합).</summary>
     public static int UpgradeCards(World world)
@@ -144,11 +196,18 @@ public static class MetaProgress
     public static bool RequiresMet(MetaUpgradeDef u, IReadOnlyDictionary<string, int> ranks) =>
         u.Requires is null || Rank(ranks, u.Requires) >= 1;
 
-    /// <summary>계층 <paramref name="tier"/> 가 열렸나: 조건(<see cref="MetaRulesDef.Tiers"/>)이 없으면 참, 있으면 그 액트를 이긴 판 수(<paramref name="clears"/>) ≥ 1.</summary>
-    public static bool TierOpen(MetaRulesDef meta, int tier, Func<string, int> clears)
+    /// <summary>
+    /// 계층 <paramref name="tier"/> 가 열렸나: 조건(<see cref="MetaRulesDef.Tiers"/>)이 없으면 참, 있으면 그 액트를 이긴 판 수(<paramref name="clears"/>) ≥ 1
+    /// 또는(2026-12-04) 그 이정표를 넘음(<paramref name="milestones"/> — 없으면 넘지 않은 것으로).
+    /// </summary>
+    public static bool TierOpen(MetaRulesDef meta, int tier, Func<string, int> clears, IReadOnlyCollection<string>? milestones = null)
     {
         foreach (var t in meta.Tiers)
-            if (t.Tier == tier && clears(t.Clear) <= 0) return false;
+        {
+            if (t.Tier != tier) continue;
+            if (t.Clear is { } act && clears(act) <= 0) return false;
+            if (t.Milestone is { } ms && milestones?.Contains(ms) != true) return false;
+        }
         return true;
     }
 

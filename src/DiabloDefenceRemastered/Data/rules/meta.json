@@ -17,8 +17,22 @@
         { "id": "ogden", "name": "오그던", "role": "여관 주인 — 여정·등불", "greeting": "성당은 어둡다네. 등불 채비부터 하게.",
           "empty": "지하묘지 길이 열리면 지름길 채비를 도와주지(액트 2).", "icon": { "sprite": "FieldRunner", "tint": [230, 200, 150] } }
       ],
+      // 2026-12-04 해금 이정표(gdd 74.5): 2계층은 해골왕 첫 클리어 → 로트피스트 첫 처치
       "tiers": [
-        { "tier": 2, "clear": "stage_cathedral", "label": "해골왕을 한 번 쓰러뜨리면 열린다" }
+        { "tier": 2, "milestone": "ms_rotfeast", "label": "로트피스트 첫 처치 시 열림" }
+      ],
+      // 해금 이정표(2026-12-04 — gdd 74.5, 사용자 "액트를 깨야 어둠파편 업글요소 해금되게할것, 스펠도 해금??"): 주문은 힘이 아니라 새 내용물이라 파편으로 사지 않고 처치로 연다.
+      //   판에서 그 방을 넘으면(중간 보스·보스를 잡고 다음 방에 닿거나 이김) 저장 milestones 에 남고, 그 뒤 판부터 circles 서클 새 주문·unlocks(meta_locked)가 보상 후보에 나온다.
+      //   어느 이정표에도 없는 서클(1~3)은 처음부터 열림. 판 안 방 깊이 상한(rooms.circle_from)은 그대로 같이 걸린다
+      "milestones": [
+        { "id": "ms_rotfeast", "name": "로트피스트 첫 처치", "stage": "stage_cathedral", "room": 5, "circles": [4], "unlocks": ["arcane_orbit"] },
+        { "id": "ms_blackash", "name": "블랙애시 첫 처치", "stage": "stage_cathedral", "room": 7, "unlocks": ["ember_burst", "shatter", "chain_shock", "mana_shield", "field_runner"] },
+        { "id": "ms_skeleton_king", "name": "뼈의 군주 첫 처치", "stage": "stage_cathedral", "room": 9, "circles": [5] }
+      ],
+      // 없앤 해금(2026-12-04): 저장에 단계가 남아 있으면 그때 비용을 돌려주고 지운다(SaveBook 읽을 때 — 로그 SAVE retired)
+      "retired": [
+        { "id": "meta_unlock_orbit", "costs": [40] }, { "id": "meta_unlock_runner", "costs": [30] }, { "id": "meta_unlock_chain", "costs": [50] },
+        { "id": "meta_unlock_nova", "costs": [60] }, { "id": "meta_unlock_fire_wall", "costs": [60] }, { "id": "meta_unlock_mana_shield", "costs": [40] }
       ],
       "upgrades": [
         // 페핀(생존)
@@ -60,20 +74,8 @@
         { "id": "meta_tk_hold", "name": "보존의 주문", "desc": "떨어진 물약·룬이 사라지기까지 +4초", "npc": "adria", "category": "start",
           "costs": [20, 40, 70], "pickup_life": 4, "icon": { "sprite": "IncMana", "tint": [255, 230, 140] } },
 
-        // 케인(지식) — 주문 해금(처음엔 파이어볼트·파이어볼·라이트닝·차지드 볼트 등만)·재추첨
-        { "id": "meta_unlock_orbit", "name": "비전 구체 해금", "desc": "보상 후보에 '비전 구체'가 나옴", "npc": "cain", "category": "unlock",
-          "costs": [40], "unlocks": ["arcane_orbit"], "icon": { "sprite": "MagicMissileICon", "tint": [200, 160, 255] } },
-        { "id": "meta_unlock_runner", "name": "질주 해금", "desc": "보상 후보에 '질주'가 나옴", "npc": "cain", "category": "unlock",
-          "costs": [30], "unlocks": ["field_runner"], "icon": { "sprite": "FieldRunner", "tint": [200, 160, 255] } },
-        { "id": "meta_unlock_chain", "name": "체인 라이트닝 해금", "desc": "보상 후보에 '체인 라이트닝'(키 주문)이 나옴", "npc": "cain", "category": "unlock",
-          "costs": [50], "unlocks": ["chain_lightning"], "icon": { "sprite": "icon_chain_lightning" } },
-        { "id": "meta_unlock_nova", "name": "노바 해금", "desc": "보상 후보에 '노바'(키 주문)가 나옴", "npc": "cain", "category": "unlock",
-          "costs": [60], "unlocks": ["nova"], "icon": { "sprite": "icon_nova" } },
-        { "id": "meta_unlock_fire_wall", "name": "파이어 월 해금", "desc": "보상 후보에 '파이어 월'(키 주문)이 나옴", "npc": "cain", "category": "unlock",
-          "costs": [60], "unlocks": ["fire_wall"], "icon": { "sprite": "icon_fire_wall" } },
-        { "id": "meta_unlock_mana_shield", "name": "마나 실드 해금", "desc": "보상 후보에 '마나 실드'(패시브)가 나옴", "npc": "cain", "category": "unlock",
-          "costs": [40], "unlocks": ["mana_shield"], "icon": { "sprite": "icon_mana_shield" } },
-        { "id": "meta_rerolls", "name": "운명 다시 쓰기", "desc": "재추첨 +1", "npc": "cain", "category": "start",
+        // 케인(지식) — 재추첨. 2026-12-04 주문·패시브 해금(비전 구체·질주·체인 라이트닝·노바·파이어 월·마나 실드)은 처치 이정표로 옮김(milestones — gdd 74.5, 산 저장은 retired 로 환불)
+        { "id": "meta_rerolls", "name": "운명 다시 쓰기", "desc": "다시 뽑기 +1", "npc": "cain", "category": "start",
           "costs": [25, 50], "rerolls": 1, "icon": { "sprite": "IncMana", "tint": [190, 210, 255] } },
         { "id": "meta_rerolls_2", "name": "운명 다시 쓰기 II", "desc": "재추첨 +1 더", "npc": "cain", "tier": 2, "category": "start",
           "costs": [90], "rerolls": 1, "icon": { "sprite": "IncMana", "tint": [190, 210, 255] } },
