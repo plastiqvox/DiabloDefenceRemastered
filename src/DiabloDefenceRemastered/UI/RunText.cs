@@ -92,11 +92,11 @@ public static class RunText
         };
     }
 
-    /// <summary>문 위 이름(기획 11.4 — 보상 이름, 정예·보스 앞 문은 <c>정예</c>·보스 이름, 계단은 <c>&lt;액트&gt;로</c>, 층이 바뀌면 <c>▼ n층</c>).</summary>
+    /// <summary>문 위 이름(기획 11.4 — 보상 이름, 정예·보스 앞 문은 <c>정예</c>·보스 이름, 계단은 <c>&lt;액트&gt;(으)로</c>, 층이 바뀌면 <c>▼ n층</c>).</summary>
     public static string DoorLabel(RoomExit exit)
     {
         string label;
-        if (exit.Stairs) label = exit.NextActName is { Length: > 0 } act ? $"{act}로" : "계단";
+        if (exit.Stairs) label = exit.NextActName is { Length: > 0 } act ? KoreanText.To(act) : "계단";
         else if (exit.NextKind == RoomKind.Boss && exit.NextBoss is { } boss) label = boss.Name.Length > 0 ? boss.Name : "보스";
         else if (exit.NextKind == RoomKind.Elite) label = "정예";
         else label = exit.Reward?.Name is { Length: > 0 } n ? n : "";
@@ -107,7 +107,7 @@ public static class RunText
     /// <summary>레벨업 창 제목(8.1 — 출처별).</summary>
     public static string OfferTitle(OfferSource source, RewardDef? reward = null, Element? tag = null) => source switch
     {
-        // 마법서 꼴 보상은 그 보상 이름(2026-11-18 판 시작 "시작 마법서" — 마법서 자체는 이름이 "마법서"), 원소 표시 문이면 "불 마법서"(2026-12-04)
+        // 마법서 꼴 보상은 그 보상 이름(2026-11-18 판 시작 "시작 마법서" — 마법서 자체는 이름이 "마법서"), 원소 표시 문이면 "화염 마법서"(2026-12-04)
         OfferSource.Tome => reward is { Name.Length: > 0 } ? Core.Art.GateSeals.TaggedName(reward, tag) : "마법서",
         OfferSource.Upgrade => reward?.Name is { Length: > 0 } u ? u : "강화",   // 2026-11-18 강화 창
         OfferSource.Shrine => "매혹의 성소",
@@ -118,32 +118,32 @@ public static class RunText
     public static string CardLevel(LevelUpCard card) => card.Kind switch
     {
         CardKind.NewWeapon or CardKind.NewPassive => "새로 얻음",
-        CardKind.Filler => card.Rare ? string.Create(Inv, $"희귀 — 값 ×{card.Mul:0.#}") : "",   // 희귀 능력치 카드(2026-12-03 gdd 74.2)
+        CardKind.Filler => card.Rare ? string.Create(Inv, $"희귀 · 효과 ×{card.Mul:0.#}") : "",   // 희귀 능력치 카드(2026-12-03 gdd 74.2)
         _ => string.Create(Inv, $"Lv {card.FromLevel} → {card.ToLevel}"),
     };
 
-    /// <summary>건너뛰기 문구(<c>[X] 건너뛰기 (+10 체력)</c>). 회복이 없으면 괄호를 뺀다.</summary>
+    /// <summary>건너뛰기 문구(<c>[X] 건너뛰기 (체력 +10)</c>). 회복이 없으면 괄호를 뺀다.</summary>
     public static string SkipLine(float heal) =>
-        heal > 0f ? string.Create(Inv, $"[X] 건너뛰기 (+{heal:0.#} 체력)") : "[X] 건너뛰기";
+        heal > 0f ? string.Create(Inv, $"[X] 건너뛰기 (체력 +{heal:0.#})") : "[X] 건너뛰기";
 
     /// <summary>
-    /// 매혹의 성소 카드에 붙는 줄(기획 12.2 — <c>+2Lv · 최대 체력 −10%</c>): 고른 무기 레벨 더하기 + 성소 대가 능력치. 대가 키 이름은 아는 것만 한국어, 나머지는 키 그대로.
+    /// 매혹의 성소 카드에 붙는 줄(기획 12.2 — <c>레벨 +2 · 최대 체력 -10%</c>): 고른 무기 레벨 더하기 + 성소 대가 능력치. 대가 키 이름은 아는 것만 한국어, 나머지는 키 그대로.
     /// </summary>
     public static string ShrineLine(ShrineDef shrine)
     {
         var parts = new List<string>();
-        if (shrine.PickWeapon > 0) parts.Add(string.Create(Inv, $"+{shrine.PickWeapon}Lv"));
+        if (shrine.PickWeapon > 0) parts.Add(string.Create(Inv, $"레벨 +{shrine.PickWeapon}"));   // 2026-12-04 문구 정리: "+2Lv" → 보상 OSD 와 같은 "레벨 +2"
         foreach (var (key, value) in shrine.Stats.OrderBy(kv => kv.Key))
         {
             var pct = key is StatKey.MaxHpPct or StatKey.DamagePct or StatKey.CooldownPct or StatKey.MovePct or StatKey.AreaPct;
             var amount = pct ? value * 100f : value;
-            var sign = amount < 0 ? "-" : "+";   // U+2212 는 화면 글꼴에서 빈칸으로 찍혔다(단계 2 wp6 캡처)
+            var sign = amount < 0 && key != StatKey.CooldownPct ? "-" : "+";   // U+2212 는 화면 글꼴에서 빈칸으로 찍혔다(단계 2 wp6 캡처). 쿨다운은 이름이 부호를 맡음
             var name = key switch
             {
                 StatKey.MaxHpPct or StatKey.MaxHp => "최대 체력",
                 StatKey.DamagePct => "피해",
-                StatKey.CooldownPct => "쿨",
-                StatKey.MovePct or StatKey.MoveSpeed => "이동",
+                StatKey.CooldownPct => amount < 0 ? "쿨다운 증가" : "쿨다운 감소",   // 2026-12-04 문구 정리: 음수는 "증가 +n%"
+                StatKey.MovePct or StatKey.MoveSpeed => "이동 속도",
                 StatKey.Armor => "방어",
                 _ => key.ToString(),
             };

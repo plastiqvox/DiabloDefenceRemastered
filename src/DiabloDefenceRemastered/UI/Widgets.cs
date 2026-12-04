@@ -178,7 +178,7 @@ public static class Ui
 
     /// <summary>
     /// 키 안내 글(2026-11-28 UI 리뷰 "키 표시가 대괄호·키캡·화살표 셋으로 갈림"): 글 안의 <c>[키]</c> 를 키캡(<see cref="Keycap"/>)으로 그리고 나머지는 글자로 —
-    /// 문구는 그대로 <c>"[R] 재추첨 (3)"</c> 꼴로 쓰면 된다. <paramref name="x"/> = 왼쪽 끝, <paramref name="y"/> = 글자 위. 그린 너비를 돌려준다.
+    /// 문구는 그대로 <c>"[R] 다시 뽑기 (3)"</c> 꼴로 쓰면 된다. <paramref name="x"/> = 왼쪽 끝, <paramref name="y"/> = 글자 위. 그린 너비를 돌려준다.
     /// </summary>
     public static float Hint(UiCanvas c, string text, float x, float y, float size, Rgb color, float alpha = 1f, bool draw = true)
     {

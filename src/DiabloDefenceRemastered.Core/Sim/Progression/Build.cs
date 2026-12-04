@@ -300,7 +300,7 @@ internal static class Build
         card.Kind == CardKind.Filler && Filler(world, card.Id) is { } f ? card with { Mul = mul, Lines = FillerLines(world, f, mul) } : card;
 
     /// <summary>원소 이름(카드 — 2026-11-18).</summary>
-    public static string ElementName(Element e) => e switch { Element.Fire => "불", Element.Lightning => "번개", Element.Cold => "냉기", Element.Poison => "독", Element.Wind => "바람", _ => "비전" };
+    public static string ElementName(Element e) => e switch { Element.Fire => "화염", Element.Lightning => "번개", Element.Cold => "냉기", Element.Poison => "독", Element.Wind => "바람", _ => "비전" };
 
     /// <summary>카드 문구 "피해 14 → 18"(레벨 표 두 행을 <c>stat_labels</c> 로, 바뀐 키만, 최대 두 줄 — 6.10).</summary>
     internal static IReadOnlyList<string> WeaponLines(World world, WeaponDef w, int from, int to)
@@ -320,7 +320,7 @@ internal static class Build
                 first.Add(stats.Count > 1 ? string.Create(CultureInfo.InvariantCulture, $"{dmg} × {stats.Count}발") : dmg);   // 여러 발(티스·차지드 볼트) — 한 발 피해만 보이면 약해 보였다
             }
             if (stats.HasCooldown && stats.Cooldown > 0f)
-                first.Add(labels is not null && labels.TryGetValue("cooldown", out var cl) ? $"{cl.Label} {Num(stats.Cooldown, cl)}" : $"쿨 {Num(stats.Cooldown, null)}s");
+                first.Add(labels is not null && labels.TryGetValue("cooldown", out var cl) ? $"{cl.Label} {Num(stats.Cooldown, cl)}" : $"쿨다운 {Num(stats.Cooldown, null)}초");
             return first;
         }
         if (labels is null) return [];
@@ -351,7 +351,7 @@ internal static class Build
             if (lines.Count == max) break;
             var name = StatKeys.JsonName(key);
             if (labels is null || !labels.TryGetValue(name, out var label)) continue;
-            lines.Add($"{label.Label} {Signed(v, label)}");
+            lines.Add(Line(label, v));
         }
         return lines;
     }
@@ -359,10 +359,10 @@ internal static class Build
     private static IReadOnlyList<string> FillerLines(World world, FillerCardDef f, float mul = 1f)
     {
         var lines = new List<string>(2);
-        if (f.Heal > 0f) lines.Add($"체력 +{Num(f.Heal * mul, null)}");
+        if (f.Heal > 0f) lines.Add($"즉시 회복 {Num(f.Heal * mul, null)}");   // 2026-12-04 문구 정리: "체력 +25" 가 최대 체력 줄과 헷갈려
         var labels = world.Defs.Rules.LevelUp?.StatLabels;
         foreach (var (key, v) in f.Stats)
-            if (labels is not null && labels.TryGetValue(StatKeys.JsonName(key), out var label)) lines.Add($"{label.Label} {Signed(v * mul, label)}");
+            if (labels is not null && labels.TryGetValue(StatKeys.JsonName(key), out var label)) lines.Add(Line(label, v * mul));
         return lines;
     }
 
@@ -375,6 +375,13 @@ internal static class Build
     }
 
     internal static string Signed(float v, StatLabelDef label) => (v >= 0 ? "+" : "") + Num(v, label);
+
+    /// <summary>
+    /// 능력치 한 줄 "라벨 +값". 음수이고 <see cref="StatLabelDef.Negative"/> 가 있으면 그 라벨로 부호를 뒤집는다
+    /// (2026-12-04 문구 정리 — 저주 등불 <c>쿨다운 감소 -20%</c> 대신 <c>쿨다운 증가 +20%</c>).
+    /// </summary>
+    public static string Line(StatLabelDef label, float v) =>
+        v < 0f && label.Negative is { Length: > 0 } neg ? $"{neg} {Signed(-v, label)}" : $"{label.Label} {Signed(v, label)}";
 
     public static FillerCardDef? Filler(World world, string? id)
     {

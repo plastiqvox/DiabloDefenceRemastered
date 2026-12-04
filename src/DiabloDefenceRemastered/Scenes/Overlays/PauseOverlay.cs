@@ -44,7 +44,7 @@ public sealed class PauseOverlay(GameFlow flow, PlayScene play) : IScene
         _items.Add(Item.Forfeit);
         _menu.SetItems(_items.Select(i => new MenuItem(i switch
         {
-            Item.Resume => "이어하기",
+            Item.Resume => "계속하기",
             Item.Settings => "설정",
             Item.SaveQuit => "저장하고 끝내기",
             _ => "포기",
@@ -79,7 +79,7 @@ public sealed class PauseOverlay(GameFlow flow, PlayScene play) : IScene
             case Item.SaveQuit:
                 if (!play.SuspendRun())
                 {
-                    _notice = "저장 못 함";
+                    _notice = "저장하지 못했다";
                     BuildMenu();
                 }
                 break;
@@ -199,15 +199,16 @@ public sealed class PauseOverlay(GameFlow flow, PlayScene play) : IScene
         _ => "반지",
     };
 
-    /// <summary>능력치 요약(기획 12.3): 최대 체력, 이동, 피해 %, 쿨 %, 치명 %, 방어, 획득 반경.</summary>
+    /// <summary>능력치 요약(기획 12.3): 최대 체력, 이동 속도, 피해 %, 쿨다운 %, 치명타 확률 %, 방어, 획득 반경.</summary>
     public static IEnumerable<string> StatLines(float maxHp, StatBlock s)
     {
         var inv = CultureInfo.InvariantCulture;
         yield return string.Create(inv, $"최대 체력 {maxHp:0}");
-        yield return string.Create(inv, $"이동 {s[StatKey.MoveSpeed]:0}");
+        yield return string.Create(inv, $"이동 속도 {s[StatKey.MoveSpeed]:0}");
         yield return string.Create(inv, $"피해 {s[StatKey.DamagePct] * 100:+0;-0;0}%");
-        yield return string.Create(inv, $"쿨 {s[StatKey.CooldownPct] * 100:+0;-0;0}%");
-        yield return string.Create(inv, $"치명 {s[StatKey.CritChance] * 100:0}%");
+        var cd = s[StatKey.CooldownPct] * 100;   // 2026-12-04 문구 정리: 음수(저주 등불)는 "쿨다운 증가 +n%"
+        yield return cd < 0 ? string.Create(inv, $"쿨다운 증가 +{-cd:0}%") : string.Create(inv, $"쿨다운 감소 {cd:+0;-0;0}%");
+        yield return string.Create(inv, $"치명타 확률 {s[StatKey.CritChance] * 100:0}%");
         yield return string.Create(inv, $"방어 {s[StatKey.Armor]:0}");
         yield return string.Create(inv, $"획득 반경 {s[StatKey.PickupRadius]:0}");
     }

@@ -154,9 +154,10 @@ public class FxLightFogMathTests
         var (rewards, _) = TestDefs.Rewards();
         var tome = rewards[0];
         Assert.Equal(tome.Name, GateSeals.Label(new RoomExit("gate_nw", tome, RoomKind.Normal, null, false, null)));
-        Assert.Equal($"정예 상자 + {tome.Name}", GateSeals.Label(new RoomExit("gate_nw", tome, RoomKind.Elite, null, false, null)));
+        Assert.Equal($"정예 · {tome.Name}", GateSeals.Label(new RoomExit("gate_nw", tome, RoomKind.Elite, null, false, null)));
         Assert.Equal("정예", GateSeals.Label(new RoomExit("gate_nw", null, RoomKind.Elite, null, false, null)));
         Assert.Equal("지하묘지로", GateSeals.Label(new RoomExit("gate_ne", null, RoomKind.Normal, null, true, "지하묘지")));
+        Assert.Equal("대성당으로", GateSeals.Label(new RoomExit("gate_ne", null, RoomKind.Normal, null, true, "대성당")));   // 받침 있으면 으로(2026-12-04 문구 정리)
         Assert.Equal("▼ 2층", GateSeals.FloorLabel(new RoomExit("gate_ne", null, RoomKind.Normal, null, false, null, 2)));
         Assert.Null(GateSeals.FloorLabel(new RoomExit("gate_ne", null, RoomKind.Normal, null, false, null)));
     }

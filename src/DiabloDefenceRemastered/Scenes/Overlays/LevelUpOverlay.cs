@@ -236,7 +236,7 @@ public sealed class LevelUpOverlay(GameFlow flow, World world, bool reward) : IS
             CardLines(c, card, r, rise);
         }
         var bottom = Theme.Height / 2 + CardHeight / 2 + 30;
-        Ui.HintCentered(c, $"[R] 재추첨 ({_offer.RerollsLeft})", Theme.Width / 2 - 140, bottom, Theme.BodyText, _offer.RerollsLeft > 0 && _offer.Rerollable ? Theme.Text : Theme.Grey);
+        Ui.HintCentered(c, $"[R] 다시 뽑기 ({_offer.RerollsLeft})", Theme.Width / 2 - 140, bottom, Theme.BodyText, _offer.RerollsLeft > 0 && _offer.Rerollable ? Theme.Text : Theme.Grey);
         if (CanSkip) Ui.HintCentered(c, RunText.SkipLine(SkipHeal), Theme.Width / 2 + 140, bottom, Theme.BodyText, Theme.Text);
         c.End();
     }
@@ -280,18 +280,18 @@ public sealed class LevelUpOverlay(GameFlow flow, World world, bool reward) : IS
         }
     }
 
-    /// <summary>교체 단계: 위에 새로 받을 카드(작게), 가운데 그 줄의 지금 칸들(버릴 것을 고름), 아래 돌아가기 안내.</summary>
+    /// <summary>교체 단계: 위에 새로 얻을 카드(작게), 가운데 그 줄의 지금 칸들(버릴 것을 고름), 아래 돌아가기 안내.</summary>
     private void DrawReplace(Rendering.UiCanvas c)
     {
         var card = _offer.Cards[_pending];
-        var row = card.Kind == CardKind.NewWeapon ? "키 주문" : "패시브";
-        Ui.Centered(c, $"{row} 칸이 꽉 찼다 — 버릴 것을 고르라", Theme.Width / 2, 80, Theme.TitleText, Theme.Gold);
-        // 새로 받을 것
+        var row = card.Kind == CardKind.NewWeapon ? "주문" : "패시브";
+        Ui.Centered(c, $"{row} 칸이 가득 찼다 — 버릴 것을 고르라", Theme.Width / 2, 80, Theme.TitleText, Theme.Gold);
+        // 새로 얻을 것
         var newBox = new RectF(Theme.Width / 2 - 130, 124, Theme.Width / 2 + 130, 176);
         Ui.Panel(c, newBox);
         Ui.Outline(c, newBox, Theme.Gold);
         Ui.Icon(c, world.Defs, card.Icon, new RectF(newBox.X0 + 8, newBox.Y0 + 6, newBox.X0 + 48, newBox.Y0 + 46));
-        c.Text("새로 받음", new Vector2(newBox.X0 + 58, newBox.Y0 + 6), Theme.SmallText, Theme.TextDim);
+        c.Text("새로 얻음", new Vector2(newBox.X0 + 58, newBox.Y0 + 6), Theme.SmallText, Theme.TextDim);
         c.Text(card.Name, new Vector2(newBox.X0 + 58, newBox.Y0 + 22), Theme.BodyText, Theme.Text);
         // 버릴 후보
         var n = _replace.Count;

@@ -29,21 +29,21 @@ public static class SkillInfo
 
         var lines = new List<string>(8)
         {
-            $"키 주문 · 서클 {def.Circle} · {Build.ElementName(def.Element)} · 마나 {def.ManaCost.ToString("0.#", Inv)}",
+            $"주문 · 서클 {def.Circle} · {Build.ElementName(def.Element)} · 마나 {def.ManaCost.ToString("0.#", Inv)}",
         };
         if (stats.Damage > 0f)
         {
             var tick = (def.BaseWeapon?.Def ?? def).Levels.ContainsKey("tick_damage");   // 장판 틱 피해(블리자드 등) — 다음 레벨 줄과 같은 라벨
-            var dmg = tick ? Stat(labels, "tick_damage", "틱 피해", stats.Damage) : Stat(labels, "damage", "피해", stats.Damage);
+            var dmg = tick ? Stat(labels, "tick_damage", "지속 피해", stats.Damage) : Stat(labels, "damage", "피해", stats.Damage);
             lines.Add(stats.DamagePct != 0f ? $"{dmg} ({(stats.DamagePct >= 0f ? "+" : "")}{(stats.DamagePct * 100f).ToString("0.#", Inv)}%)" : dmg);
         }
-        if (stats.HasCooldown && stats.Cooldown > 0f) lines.Add(Stat(labels, "cooldown", "쿨", stats.Cooldown, "s"));
-        if (def.CastTime > 0f) lines.Add($"시전 {def.CastTime.ToString("0.##", Inv)}s");
+        if (stats.HasCooldown && stats.Cooldown > 0f) lines.Add(Stat(labels, "cooldown", "쿨다운", stats.Cooldown, "초"));
+        if (def.CastTime > 0f) lines.Add($"시전 {def.CastTime.ToString("0.##", Inv)}초");
         if (stats.Count > 1) lines.Add(Stat(labels, "count", "발 수", stats.Count));
         if (stats.Pierce > 1) lines.Add(Stat(labels, "pierce", "관통", stats.Pierce));
         if (stats.Bounces > 0) lines.Add($"튕김 {stats.Bounces}");
         if (stats.Radius > 0f) lines.Add(Stat(labels, "radius", "반경", stats.Radius));
-        if (!stats.Permanent && stats.Duration > 0f) lines.Add(Stat(labels, "duration", "지속", stats.Duration, "s"));
+        if (!stats.Permanent && stats.Duration > 0f) lines.Add(Stat(labels, "duration", "지속", stats.Duration, "초"));
 
         IReadOnlyList<string> next = !s.Evolved && def.BaseWeapon is null && s.Level < def.MaxLevel
             ? Build.WeaponLines(world, def, s.Level, s.Level + 1)
@@ -92,7 +92,10 @@ public static class SkillInfo
             : Heroes.Lantern.HeroLamp(world) is { } lamp
             ? $"등불이 꺼지기까지 {lamp.Burn.ToString("0", Inv)}초 — 영역을 나가도 {r.Linger.ToString("0.#", Inv)}초 남음"
             : $"영역 밖 — {world.Hero.LampBuffTime.ToString("0.0", Inv)}초 뒤 사라짐");
-        lines.Add($"방 등불: 둘레에 {r.KindleTime.ToString("0.#", Inv)}초 머물면 켜지고 무작위 버프(불꽃 색, 가끔 저주) — 직접 켠 등불의 버프는 다 탈 때까지 어디서든 유지. 다 타면 꺼지고 잠시 뒤 다시 켜면 같은 버프");
+        // 2026-12-04 문구 정리: 한 줄(약 90자)이 설명 창(Hud.DrawTip — 줄바꿈 없음)을 넘어 세 줄로 나눔
+        lines.Add($"방 등불: 둘레에 {r.KindleTime.ToString("0.#", Inv)}초 머물면 켜지고 무작위 버프(불꽃 색, 가끔 저주)");
+        lines.Add("직접 켠 등불의 버프는 다 탈 때까지 어디서든 유지");
+        lines.Add("다 타면 꺼지고, 잠시 뒤 다시 켜면 같은 버프");
         return new SkillTip(buff.Name, buff.Curse ? "등불 저주" : "등불", lines, []);
     }
 
@@ -114,13 +117,13 @@ public static class SkillInfo
         var lines = new List<string>(6)
         {
             "이동 방향으로 순간이동(벽 너머도)",
-            $"칸 {max} · 충전 {HeroBlink.RechargeTime(hero, rules).ToString("0.##", Inv)}s",
+            $"충전 {max}회 · 재충전 {HeroBlink.RechargeTime(hero, rules).ToString("0.##", Inv)}초",
             $"거리 {HeroBlink.Distance(hero, rules).ToString("0", Inv)}",
         };
         var invuln = HeroBlink.InvulnTime(hero, rules);
-        if (invuln > 0f) lines.Add($"도착 무적 {invuln.ToString("0.##", Inv)}s");
+        if (invuln > 0f) lines.Add($"도착 무적 {invuln.ToString("0.##", Inv)}초");
         var cast = HeroBlink.CastTime(hero, rules);
-        if (cast > 0f) lines.Add($"시전 {cast.ToString("0.##", Inv)}s");
+        if (cast > 0f) lines.Add($"시전 {cast.ToString("0.##", Inv)}초");
         return new SkillTip("순간이동", "Space", lines, []);
     }
 
@@ -137,6 +140,6 @@ public static class SkillInfo
     {
         if (labels is null) return;
         foreach (var (key, v) in entries)
-            if (v != 0f && labels.TryGetValue(StatKeys.JsonName(key), out var label)) lines.Add($"{label.Label} {Build.Signed(v, label)}");
+            if (v != 0f && labels.TryGetValue(StatKeys.JsonName(key), out var label)) lines.Add(Build.Line(label, v));
     }
 }

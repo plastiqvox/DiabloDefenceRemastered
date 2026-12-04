@@ -198,7 +198,7 @@ public class RewardSpotTests
         t.Step(3);                                                       // 생존 단계를 넘긴 뒤 같은 처치가 또 와도 한 번만
         Assert.True(t.World.Room!.Phase >= RoomPhase.Cleanup);
         Assert.Equal(full ? open : open + 1, t.Hero.PassiveSlotsOpen);
-        Assert.Equal(!full, t.World.Banner.IsActive(t.World.Tick) && t.World.Banner.Text == RoomFlow.BossSlotsBanner);
+        Assert.Equal(!full, t.World.Banner.IsActive(t.World.Tick) && t.World.Banner.Text == RoomFlow.BossSlotsBanner(1));
     }
 
     [Fact]

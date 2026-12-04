@@ -35,7 +35,7 @@ public class RewardOsdTests
 
         var closed = RewardOsd.Icons(chest, w);
         Assert.Equal([OsdIconKind.Unknown, OsdIconKind.Potion, OsdIconKind.Gold], closed.Select(i => i.Kind));
-        Assert.Equal("+1레벨", closed[0].Label);                                         // 2026-11-17 무기·패시브 중 하나
+        Assert.Equal("레벨 +1", closed[0].Label);                                         // 2026-11-17 무기·패시브 중 하나
         Assert.Equal("금화 30~60", closed[2].Label);                                     // 아직 안 굴림 — 범위 × gold_scale(1)
         Assert.False(closed[1].Dim);
 
@@ -57,7 +57,7 @@ public class RewardOsdTests
         w.Hero.Potions = HeroPotions.Capacity(w);
         var full = RewardOsd.Icons(book, w);
         Assert.True(full[1].Dim);
-        Assert.Equal("가득", full[1].Label);
+        Assert.Equal("가득 참", full[1].Label);
 
         // 정한 무기가 없음(−1) → 단련
         book.RewardChosen = -1;

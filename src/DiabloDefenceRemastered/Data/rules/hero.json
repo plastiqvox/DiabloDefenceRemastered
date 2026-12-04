@@ -54,24 +54,27 @@
       "per_level": { "damage_pct": 0.05, "max_hp": 4 },
       // 희귀 능력치 카드(2026-12-03 74.2): 그 레벨 창부터 카드마다 8% 로 값 ×2(금색 테두리)
       "rare": { "from_level": 5, "chance": 0.08, "mul": 2 },
+      // 2026-12-04 문구 정리: negative = 값이 음수일 때 쓰는 라벨(쿨다운 감소 -20% → 쿨다운 증가 +20% — 저주 등불), 시간 단위는 "초"
       "stat_labels": {
-        "damage": { "label": "피해" }, "tick_damage": { "label": "틱 피해" }, "cooldown": { "label": "쿨", "unit": "s" },
+        "damage": { "label": "피해" }, "tick_damage": { "label": "지속 피해" }, "cooldown": { "label": "쿨다운", "unit": "초" },
         "count": { "label": "발 수" }, "pierce": { "label": "관통" }, "speed": { "label": "속도" },
-        "radius": { "label": "반경" }, "orbit_radius": { "label": "회전 반경" }, "duration": { "label": "지속", "unit": "s" },
-        "max_hp": { "label": "최대 체력" }, "damage_pct": { "label": "피해", "format": "pct" }, "cooldown_pct": { "label": "쿨 감소", "format": "pct" },
-        "move_pct": { "label": "이동", "format": "pct" }, "pickup_pct": { "label": "획득 반경", "format": "pct" },
-        "regen": { "label": "초당 회복" }, "area_pct": { "label": "폭발·장판·구체 범위", "format": "pct" },
-        "max_mana": { "label": "최대 마나" }, "mana_regen": { "label": "마나 회복" }, "mana_shield": { "label": "마나 실드", "format": "pct" },
-        "mana_on_kill": { "label": "처치 시 마나" }, "guard_shield_pct": { "label": "보호막(최대 체력)", "format": "pct" },
+        "radius": { "label": "반경" }, "orbit_radius": { "label": "회전 반경" }, "duration": { "label": "지속", "unit": "초" },
+        "max_hp": { "label": "최대 체력" }, "damage_pct": { "label": "피해", "format": "pct" }, "cooldown_pct": { "label": "쿨다운 감소", "negative": "쿨다운 증가", "format": "pct" },
+        "move_pct": { "label": "이동 속도", "format": "pct" }, "pickup_pct": { "label": "획득 반경", "format": "pct" },
+        "regen": { "label": "초당 체력 회복" }, "area_pct": { "label": "효과 범위", "format": "pct" },
+        "max_mana": { "label": "최대 마나" }, "mana_regen": { "label": "초당 마나 회복" }, "mana_shield": { "label": "마나로 받는 피해", "format": "pct" },
+        "mana_on_kill": { "label": "처치 시 마나 회복" }, "guard_shield_pct": { "label": "보호막(최대 체력 비례)", "format": "pct" },
         // 2026-12-03 패시브 재편(gdd 74.3): 원소 숙련·연계 라벨(옛 발동 패시브 라벨은 뺌)
-        "fire_pct": { "label": "불 피해", "format": "pct" }, "cold_pct": { "label": "냉기 피해", "format": "pct" }, "lightning_pct": { "label": "번개 피해", "format": "pct" },
-        "burn_pct": { "label": "탐 피해", "format": "pct" }, "freeze_time": { "label": "얼음 시간", "unit": "s" }, "freeze_stacks_down": { "label": "얼기까지 덜 맞힘" },
-        "lightning_floor": { "label": "번개 피해 하한", "format": "pct" }, "ember_burst": { "label": "폭발 피해" }, "shatter_damage": { "label": "조각 피해" },
-        "frozen_pct": { "label": "언 적 추가 피해", "format": "pct" }, "shock_chance": { "label": "감전 확률", "format": "pct" }, "chain_shock": { "label": "튄 번개 피해", "format": "pct" },
-        "cross_pct": { "label": "교차 피해", "format": "pct" },
-        "crit_chance": { "label": "치명", "format": "pct" }, "crit_damage": { "label": "치명 피해", "format": "pct" }, "armor": { "label": "방어" }, "knockback_taken_pct": { "label": "받는 넉백", "format": "pct" },
-        "blink_charges": { "label": "순간이동 칸" }, "blink_cast": { "label": "순간이동 시전", "unit": "s" }, "blink_recharge_pct": { "label": "순간이동 충전", "format": "pct" },
-        "blink_distance": { "label": "순간이동 거리" }, "blink_invuln": { "label": "순간이동 무적", "unit": "s" }
+        "fire_pct": { "label": "화염 피해", "format": "pct" }, "cold_pct": { "label": "냉기 피해", "format": "pct" }, "lightning_pct": { "label": "번개 피해", "format": "pct" },
+        "burn_pct": { "label": "화상 피해", "format": "pct" }, "freeze_time": { "label": "빙결 시간", "unit": "초" }, "freeze_stacks_down": { "label": "빙결까지 필요한 적중 감소" },
+        "lightning_floor": { "label": "번개 최소 피해", "format": "pct" }, "ember_burst": { "label": "불씨 폭발 피해" }, "shatter_damage": { "label": "얼음 조각 피해" },
+        "frozen_pct": { "label": "빙결된 적 추가 피해", "format": "pct" }, "shock_chance": { "label": "감전 확률", "format": "pct" }, "chain_shock": { "label": "연쇄 번개 피해", "format": "pct" },
+        "cross_pct": { "label": "원소 교차 피해", "format": "pct" },
+        "wind_pct": { "label": "바람 피해", "format": "pct" }, "wind_pull": { "label": "끌어당기는 거리", "unit": "px" },   // 2026-12-04 바람 숙련
+        "whirl_burst": { "label": "돌개바람 피해" }, "caught_pct": { "label": "휘말린 적 추가 피해", "format": "pct" },   // 2026-12-04 바람 연계
+        "crit_chance": { "label": "치명타 확률", "format": "pct" }, "crit_damage": { "label": "치명타 피해", "format": "pct" }, "armor": { "label": "방어" }, "knockback_taken_pct": { "label": "받는 넉백", "format": "pct" },
+        "blink_charges": { "label": "순간이동 충전 횟수" }, "blink_cast": { "label": "순간이동 시전", "unit": "초" }, "blink_recharge_pct": { "label": "순간이동 충전 속도", "format": "pct" },
+        "blink_distance": { "label": "순간이동 거리" }, "blink_invuln": { "label": "순간이동 무적", "unit": "초" }
       }
     },
     "level_up_push": { "radius": 150, "distance": 80 }       // 선택 창이 닫힌 다음 틱(기획 12.6)

@@ -419,8 +419,8 @@ public sealed class HeroBlinkTests
         Assert.Equal([24f, 1f, 0.1f, 24f, -0.05f], mastery.Levels!.Select(l => Assert.Single(l).Value));
 
         var labels = defs.Rules.LevelUp!.StatLabels;
-        Assert.Equal("순간이동 칸", labels["blink_charges"].Label);
-        Assert.Equal("s", labels["blink_cast"].Unit);
+        Assert.Equal("순간이동 충전 횟수", labels["blink_charges"].Label);
+        Assert.Equal("초", labels["blink_cast"].Unit);
         Assert.Equal(StatFormat.Pct, labels["blink_recharge_pct"].Format);
         Assert.Equal("순간이동 거리", labels["blink_distance"].Label);
 

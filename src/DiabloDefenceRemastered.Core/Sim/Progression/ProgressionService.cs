@@ -225,7 +225,7 @@ public sealed class ProgressionService(World world) : IProgression
     }
 
     /// <summary>올릴 것이 없는 강화 창이 <c>단련</c> 으로 바뀌었을 때 알림 문구(2026-11-18).</summary>
-    public const string TemperBanner = "강화할 것이 없어 단련";
+    public const string TemperBanner = "올릴 것이 없어 단련으로 대신함";
 
     // ── 보상 창(마법서·매혹의 성소) ─────────────────────────────────
 
@@ -342,7 +342,7 @@ public sealed class ProgressionService(World world) : IProgression
         if (c.Kind is CardKind.NewWeapon or CardKind.WeaponUpgrade)
         {
             var w = world.Defs.Weapons.Get(c.Id);
-            return new CardPreview(c.Kind, w.Id, w.Name, w.Icon, Build.ElementName(w.Element));
+            return new CardPreview(c.Kind, w.Id, w.Name, w.Icon, $"{Build.ElementName(w.Element)} 주문");   // 문 위 "화염 주문: 파이어 볼"(2026-12-04 문구 정리)
         }
         var p = world.Defs.Passives.Get(c.Id);
         return new CardPreview(c.Kind, p.Id, p.Name, p.Icon, "패시브");

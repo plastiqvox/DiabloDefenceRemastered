@@ -147,16 +147,16 @@ public static class GateSeals
     }
 
     /// <summary>
-    /// 문 위 이름(7.11): 정예 방 = <c>정예</c>(덤 보상이 있으면 <c>정예 상자 + 이름</c> 꼴), 보스 방 = 보스 이름, 계단 = <c>&lt;다음 액트&gt;로</c>, 그 밖 = 보상 이름.
-    /// 2026-12-04 원소 표시 문이면 보상 이름이 <see cref="TaggedName"/>(<c>불 마법서</c>·<c>원소의 성소(불)</c>).
+    /// 문 위 이름(7.11): 정예 방 = <c>정예</c>(덤 보상이 있으면 <c>정예 · 이름</c> 꼴 — 2026-12-04 문구 정리), 보스 방 = 보스 이름, 계단 = <c>&lt;다음 액트&gt;(으)로</c>(<see cref="KoreanText.To"/>), 그 밖 = 보상 이름.
+    /// 2026-12-04 원소 표시 문이면 보상 이름이 <see cref="TaggedName"/>(<c>화염 마법서</c>·<c>원소의 성소(화염)</c>).
     /// </summary>
     public static string Label(in RoomExit exit)
     {
-        if (exit.Stairs) return exit.NextActName is { Length: > 0 } act ? $"{act}로" : "계단";
+        if (exit.Stairs) return exit.NextActName is { Length: > 0 } act ? KoreanText.To(act) : "계단";
         var reward = exit.Reward is { } r ? TaggedName(r, exit.Tag) : null;
         return exit.NextKind switch
         {
-            RoomKind.Elite => reward is { Length: > 0 } ? $"정예 상자 + {reward}" : "정예",
+            RoomKind.Elite => reward is { Length: > 0 } ? $"정예 · {reward}" : "정예",
             RoomKind.Boss => exit.NextBoss?.Name is { Length: > 0 } boss ? boss : "보스",
             _ => reward ?? "",
         };
@@ -164,20 +164,20 @@ public static class GateSeals
 
     /// <summary>
     /// 포탈 위 한 줄 설명(2026-11-15 — 보상 <c>desc</c>, 보스방은 <c>보상: 이름</c>(이름 줄이 보스 이름이라), 계단은 없음).
-    /// 2026-11-18 문 위 카드 미리 보기가 있으면 설명 대신 <c>포함: 파이어볼(불)</c>(보스방은 <c>보상: 마법서 · 파이어볼</c>).
+    /// 2026-11-18 문 위 카드 미리 보기가 있으면 설명 대신 <c>화염 주문: 파이어 볼</c>·<c>패시브: 화염 숙련</c>(보스방은 <c>보상: 마법서 · 파이어 볼</c> — 2026-12-04 문구 정리, 옛 <c>포함: 이름(태그)</c>).
     /// </summary>
     public static string? Desc(in RoomExit exit) =>
         exit.Stairs ? null
         : exit.NextKind == RoomKind.Boss ? exit.Reward?.Name is { Length: > 0 } n ? exit.Preview is { } bp ? $"보상: {n} · {bp.Name}" : $"보상: {n}" : null
-        : exit.Preview is { } pv ? $"포함: {pv.Name}({pv.Tag})"
+        : exit.Preview is { } pv ? $"{pv.Tag}: {pv.Name}"
         : exit.Reward?.Shrine is { ElementWeapons: not 0 } es && exit.Tag is { } el ? ElementShrineLine(es, el)
         : exit.Reward?.Desc is { Length: > 0 } d ? d : null;
 
-    /// <summary>원소 이름(<c>불</c>·<c>냉기</c>·<c>번개</c>·<c>독</c>·<c>비전</c> — 카드 메타 줄과 같은 말).</summary>
+    /// <summary>원소 이름(<c>화염</c>·<c>냉기</c>·<c>번개</c>·<c>독</c>·<c>비전</c> — 카드 메타 줄과 같은 말).</summary>
     public static string ElementName(Element element) => Sim.Progression.Build.ElementName(element);
 
     /// <summary>
-    /// 원소 표시(2026-12-04 — gdd 74.4)를 붙인 보상 이름: 마법서·엘릭서 = <c>불 마법서</c>, 성소 = <c>원소의 성소(불)</c>. <paramref name="tag"/> 가 없으면 보상 이름 그대로.
+    /// 원소 표시(2026-12-04 — gdd 74.4)를 붙인 보상 이름: 마법서·엘릭서 = <c>화염 마법서</c>, 성소 = <c>원소의 성소(화염)</c>. <paramref name="tag"/> 가 없으면 보상 이름 그대로.
     /// 문 위 이름과 보상 창 제목이 같이 쓴다.
     /// </summary>
     public static string TaggedName(RewardDef reward, Element? tag) =>
@@ -185,9 +185,9 @@ public static class GateSeals
         : reward.Kind == RewardKind.Shrine ? $"{reward.Name}({ElementName(el)})"
         : $"{ElementName(el)} {reward.Name}";
 
-    /// <summary>원소의 성소 한 줄: <c>불 주문 +1 · 다른 원소 주문 -1</c>.</summary>
+    /// <summary>원소의 성소 한 줄: <c>화염 주문 레벨 +1 · 다른 원소 주문 레벨 -1</c>.</summary>
     public static string ElementShrineLine(ShrineDef shrine, Element tag) =>
-        $"{ElementName(tag)} 주문 {Signed(shrine.ElementWeapons)} · 다른 원소 주문 {Signed(shrine.OtherWeapons)}";
+        $"{ElementName(tag)} 주문 레벨 {Signed(shrine.ElementWeapons)} · 다른 원소 주문 레벨 {Signed(shrine.OtherWeapons)}";
 
     private static string Signed(int n) => n >= 0 ? $"+{n}" : n.ToString(System.Globalization.CultureInfo.InvariantCulture);
 

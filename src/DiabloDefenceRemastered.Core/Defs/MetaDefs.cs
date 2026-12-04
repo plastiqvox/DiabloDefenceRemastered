@@ -47,7 +47,7 @@ public sealed record MetaRetiredDef
 
 public sealed record MetaCurrencyDef
 {
-    public string Name { get; init; } = "영혼의 파편";
+    public string Name { get; init; } = "어둠 파편";
     public IconDef? Icon { get; init; }
 }
 

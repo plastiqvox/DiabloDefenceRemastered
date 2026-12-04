@@ -5,7 +5,7 @@
 // 2026-12-04: 두 발(Lv5~8)이 spread 12 로 ±6° 갈라져 가운데로 가는 발이 없었다 — 220px 넘는 한 마리는 둘 다 비껴감(측정 초당 0). spread 3(±1.5°, 사거리 420 끝에서도 둘 다 맞음)으로.
 {
   "weapons": [
-    { "id": "firebolt", "circle": 1, "element": "fire", "name": "파이어볼트", "icon": { "sprite": "icon_firebolt" }, "cast_clip": "cast_fire", "mana_cost": 10, "cast_time": 0.2,
+    { "id": "firebolt", "circle": 1, "element": "fire", "name": "파이어 볼트", "icon": { "sprite": "icon_firebolt" }, "cast_clip": "cast_fire", "mana_cost": 10, "cast_time": 0.2,
       "pattern": "fan", "targeting": { "type": "locked", "radius": 480 }, "projectile": "pj_firebolt",
       "max_level": 8,
       "base": { "speed": 520, "range": 420, "knockback": 15 },

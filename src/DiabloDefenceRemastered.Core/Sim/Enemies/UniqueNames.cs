@@ -20,7 +20,7 @@ public static class UniqueNames
     }
 
     /// <summary>
-    /// 머리 위 이름판(기획 9.1·9.2): 정예 = ("광폭한 해골", null), 우두머리 = ("썩은이빨 도살자", "해골 · 불꽃 강화 · 힘의 오라"), 일반 = (정의 이름, null).
+    /// 머리 위 이름판(기획 9.1·9.2): 정예 = ("광폭한 해골", null), 우두머리 = ("썩은이빨 도살자", "해골 · 화염 강화 · 힘의 오라"), 일반 = (정의 이름, null).
     /// 우두머리 이름 굴림이 없으면 정의 이름이 첫 줄이고 둘째 줄에 종류를 다시 쓰지 않는다.
     /// </summary>
     public static (string Name, string? Affixes) Plate(World world, Enemy e)

@@ -39,5 +39,5 @@ public static class SceneFactory
     /// 자원 없음·낡음 안내(1.4 끝 ①~⑤ — DataError 화면 재사용): <paramref name="problems"/> = 무엇이 없는지(시작 검사 WP7 의 문장), 끝에 가져오기 명령 한 줄.
     /// </summary>
     public static IScene CreateAssetError(AppServices app, IReadOnlyList<string> problems) =>
-        new DataErrorScene(GameFlow.Of(app), "자원이 없거나 낡았다", problems, ImportCommand);
+        new DataErrorScene(GameFlow.Of(app), "원본 게임 파일이 없거나 오래되었다", problems, ImportCommand);
 }

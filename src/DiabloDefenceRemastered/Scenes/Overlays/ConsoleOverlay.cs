@@ -135,7 +135,7 @@ public sealed class ConsoleOverlay(GameFlow flow, PlayScene play) : IScene
         {
             var n = words.Length > 1 && int.TryParse(words[1], out var v) && v > 0 ? v : 100;
             flow.App.Save.AddMetaShards(n);
-            result = new CheatResult($"영구 재화 +{n} (보유 {flow.App.Save.MetaShards})");
+            result = new CheatResult($"어둠 파편 +{n} (보유 {flow.App.Save.MetaShards})");
         }
         // portal [open|close] [red](2026-12-02 사용자 "콘솔에 타운 포탈 열고 닫게"): 그림 쪽 시험 포탈이라 여기서 — 치고 나면 콘솔을 닫아 바로 보이게
         else if (RunPortal(play, line) is { } portalMessage)

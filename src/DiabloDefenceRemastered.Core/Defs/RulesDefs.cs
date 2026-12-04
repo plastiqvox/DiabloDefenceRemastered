@@ -488,6 +488,8 @@ public enum StatFormat : byte { Abs, Pct }
 public sealed record StatLabelDef
 {
     public string Label { get; init; } = "";
+    /// <summary>값이 음수일 때 라벨(2026-12-04 문구 정리 — <c>쿨다운 감소 -20%</c> 대신 <c>쿨다운 증가 +20%</c>). 있으면 값은 부호를 뒤집어 + 로 보인다.</summary>
+    public string? Negative { get; init; }
     public string? Unit { get; init; }
     public StatFormat Format { get; init; } = StatFormat.Abs;
 }

@@ -13,7 +13,7 @@
 
     // ── 우두머리 전용: 강화(enchant — 하나만) ──
     // 불꽃 강화: 피해 +20%, 죽을 때 0.5s 예고 원 → 반경 70 폭발 12(옛 fire_enchanted M 안)
-    { "id": "fire_enchanted", "name": "불타는", "label": "불꽃 강화", "ranks": ["unique"], "group": "enchant", "exclude_tags": ["fire"],
+    { "id": "fire_enchanted", "name": "불타는", "label": "화염 강화", "ranks": ["unique"], "group": "enchant", "exclude_tags": ["fire"],
       "stats": { "damage_pct": 0.2 }, "glow": [255, 140, 40], "light": { "color": [255, 120, 40], "radius": 120, "intensity": 0.8, "height": 50 },
       "behaviors_add": [ { "type": "telegraphed_blast", "trigger": "on_death", "points": "self",
                            "telegraph": { "effect": "fx_warning_circle", "time": 0.5 }, "radius": 70, "damage": 12, "effect": "fx_fire_explosion" } ] },
@@ -39,16 +39,16 @@
       "light": { "color": [190, 90, 210], "radius": 100, "intensity": 0.6, "height": 50 } },
     // ── 주인공을 해치는 오라(hostile_aura — 피해는 그 적의 damage 배율을 거침). 손즈(때리면 가시 피해가 되돌아옴)는 2026-11-21 사용자 "쏜즈는 빼자" 로 없앰 ──
     // 홀리 파이어: 반경 안 주인공에게 1.5초마다 불 펄스
-    { "id": "aura_holy_fire", "name": "성화의", "label": "홀리 파이어", "ranks": ["unique"], "group": "aura", "glow": [255, 140, 60], "overlay": "fx_aura_holyfire",
+    { "id": "aura_holy_fire", "name": "성화의", "label": "성화의 오라", "ranks": ["unique"], "group": "aura", "glow": [255, 140, 60], "overlay": "fx_aura_holyfire",
       "behaviors_add": [ { "type": "hostile_aura", "radius": 200, "interval": 1.5, "damage": 4, "hit_effect": "fx_hit_holyfire" } ] },
     // 홀리 프리즈: 반경 안 주인공을 늘 냉기 둔화(rules.hero.chill)
-    { "id": "aura_holy_freeze", "name": "성빙의", "label": "홀리 프리즈", "ranks": ["unique"], "group": "aura", "glow": [140, 200, 255], "overlay": "fx_aura_holyfreeze",
+    { "id": "aura_holy_freeze", "name": "성빙의", "label": "성빙의 오라", "ranks": ["unique"], "group": "aura", "glow": [140, 200, 255], "overlay": "fx_aura_holyfreeze",
       "behaviors_add": [ { "type": "hostile_aura", "radius": 220, "chill": true } ] },
     // 홀리 쇼크: 2초마다 센 번개 펄스
-    { "id": "aura_holy_shock", "name": "성뢰의", "label": "홀리 쇼크", "ranks": ["unique"], "group": "aura", "glow": [190, 210, 255], "overlay": "fx_aura_holyshock",
+    { "id": "aura_holy_shock", "name": "성뢰의", "label": "성뢰의 오라", "ranks": ["unique"], "group": "aura", "glow": [190, 210, 255], "overlay": "fx_aura_holyshock",
       "behaviors_add": [ { "type": "hostile_aura", "radius": 200, "interval": 2.0, "damage": 6, "hit_effect": "fx_hit_holyshock" } ] },
     // 컨빅션: 반경 안 주인공 방어 −5
-    { "id": "aura_conviction", "name": "확신의", "label": "컨빅션", "ranks": ["unique"], "group": "aura", "glow": [200, 120, 255], "overlay": "fx_aura_conviction",
+    { "id": "aura_conviction", "name": "확신의", "label": "확신의 오라", "ranks": ["unique"], "group": "aura", "glow": [200, 120, 255], "overlay": "fx_aura_conviction",
       "behaviors_add": [ { "type": "hostile_aura", "radius": 260, "armor_down": 5 } ] },
 
     // ── 우두머리 전용: 그 밖 ──

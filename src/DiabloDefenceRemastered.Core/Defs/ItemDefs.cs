@@ -34,7 +34,7 @@ public static class EquipSlots
 
 /// <summary>
 /// 기본 아이템 <c>items[]</c>(v0.9 → v0.9.1, 설계서 6.19, 기획 11.6 표 — 파일 <c>Data/items/bases.json</c>, 소유 WP3). 기본 능력치는 굴리지 않는다.
-/// 이름은 원작 영어 이름 그대로(기획 11.6 "이름").
+/// 이름은 원작 기본 아이템 이름을 한국어로 옮긴 것(2026-12-04 문구 정리 — 옛 영어 이름, 기획 11.6 "이름").
 /// </summary>
 public sealed record ItemBaseDef : IDef
 {
@@ -67,7 +67,7 @@ public sealed record ItemBaseDef : IDef
 public sealed record ItemAffixDef : IDef
 {
     public required string Id { get; init; }
-    /// <summary>원작 접사 이름(영어 — <c>Fine</c>·<c>of the Fox</c>).</summary>
+    /// <summary>원작 접사 이름을 한국어로(<c>튼튼한</c>·<c>여우의</c> — 2026-12-04 문구 정리, 옛 영어 <c>Fine</c>·<c>of the Fox</c>).</summary>
     public required string Name { get; init; }
     /// <summary>참 = 접두사, 거짓 = 접미사.</summary>
     public required bool Prefix { get; init; }

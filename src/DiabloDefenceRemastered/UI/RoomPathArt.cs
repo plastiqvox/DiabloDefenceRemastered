@@ -48,11 +48,11 @@ public static class RoomPathArt
 
     public static SkillTip Tip(AppServices app, RoomStripCell cell)
     {
-        var kind = cell.Kind switch { RoomKind.Boss => "우두머리", RoomKind.Elite => "정예", _ => "일반 전투" };
+        var kind = cell.Kind switch { RoomKind.Boss => "보스", RoomKind.Elite => "정예", _ => "일반 전투" };
         var state = cell.Current ? "현재 위치" : cell.Past ? "지나온 방" : "앞으로 갈 방";
         return cell.Past && cell.RewardId is { } id && app.Defs.Rewards.TryGet(id, out var reward)
             ? new SkillTip($"{cell.Number}번 방 · {kind}", state, reward.Desc is { Length: > 0 } desc ? [reward.Name, desc] : [reward.Name], [])
-            : new SkillTip($"{cell.Number}번 방 · {kind}", state, [cell.Current ? "이 방을 진행 중입니다." : cell.Past ? "이 방을 지나왔습니다." : "아직 도착하지 않은 방입니다."], []);
+            : new SkillTip($"{cell.Number}번 방 · {kind}", state, [cell.Current ? "진행 중" : cell.Past ? "지나옴" : "아직 도착 전"], []);
     }
 
     private static Mark RewardMark(RewardDef reward) => reward.Kind switch

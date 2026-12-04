@@ -87,7 +87,7 @@ public static class RewardOsd
                 // 2026-11-18 강화 창: 올릴 것은 책에 닿은 뒤 창에서 고른다 — 카드 실루엣 + 횟수. 2026-12-04 보급 상자(weapon_levels 0)는 강화 아이콘 없음
                 if (levels <= 0) { }
                 else if (world.Defs.Rules.Rooms?.UpgradeReward is not null) list.Add(new OsdIcon(OsdIconKind.Card, null, UpgradeLabel(levels)));
-                else if (!decided) list.Add(new OsdIcon(OsdIconKind.Unknown, null, $"+{levels}레벨"));
+                else if (!decided) list.Add(new OsdIcon(OsdIconKind.Unknown, null, $"레벨 +{levels}"));
                 else if (chosen >= 0 && chosen < WeaponSlots.SlotCount && world.Hero.Weapons[chosen].Def is { } w)
                     list.Add(new OsdIcon(OsdIconKind.Weapon, w.Icon, $"{w.Name} +{levels}"));
                 else if (chosen >= Build.BundlePassiveBase && chosen < Build.BundlePassiveBase + PassiveSlots.SlotCount
@@ -97,7 +97,7 @@ public static class RewardOsd
                 if (bundle.Potions > 0)
                 {
                     var full = HeroPotions.Full(world);
-                    var label = full ? "가득" : bundle.Potions > 1 ? $"물약 {bundle.Potions}" : "물약";
+                    var label = full ? "가득 참" : bundle.Potions > 1 ? $"물약 {bundle.Potions}" : "물약";
                     list.Add(new OsdIcon(OsdIconKind.Potion, PotionIcon(world), label, full));
                 }
                 if (decided ? gold > 0 : bundle.Gold is [_, _])
@@ -106,12 +106,12 @@ public static class RewardOsd
             }
             case RewardKind.WeaponCards:
                 list.Add(new OsdIcon(OsdIconKind.Card, null, ""));
-                // 2026-11-18 사용자 "무기 카드란 용어도 이상해": 마법서 = 주문, 엘릭서 = 패시브, 그 밖(강화 창) = 스킬
+                // 2026-11-18 사용자 "무기 카드란 용어도 이상해": 마법서 = 주문, 엘릭서 = 패시브, 그 밖(강화 창) = 강화(2026-12-04 문구 정리 — 옛 "스킬 카드")
                 list.Add(new OsdIcon(OsdIconKind.Card, null, reward.Cards switch
                 {
                     { SpellsOnly: true } => "주문 카드",
                     { PassivesOnly: true } => "패시브 카드",
-                    _ => "스킬 카드",
+                    _ => "강화 카드",
                 }));
                 list.Add(new OsdIcon(OsdIconKind.Card, null, ""));
                 break;

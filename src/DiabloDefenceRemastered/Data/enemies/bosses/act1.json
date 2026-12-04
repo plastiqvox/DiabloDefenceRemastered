@@ -14,7 +14,7 @@
       "sprites": "set_rotfeast_remaster", "variant": "", "glow": { "color": [150, 210, 70], "alpha": 0.15 }, "scale": 1.6, "radius": 22,
       "hp": 1800, "speed": 38, "damage": 20, "armor": 2, "knockback_resist": 0.9, "xp": 100, "movement": "astar",
       "immunities": ["slow"], "show_boss_bar": true, "time_scaling": false, "elite_eligible": false, "drop_table": "dt_miniboss",
-      "arrival": { "banner": "굶주린 로트피스트", "time": 2.0, "shake": { "px": 3, "duration": 0.3 } },
+      "arrival": { "banner": "굶주린 로트피스트가 나타났다", "time": 2.0, "shake": { "px": 3, "duration": 0.3 } },
       "behaviors": [
         { "type": "ground_hazard", "trigger": "cooldown", "cooldown": 8.0, "effect": "fx_poison_pool", "radius": 80, "duration": 4.0,
           "tick": 0.5, "damage": 6, "cap_group": "poison", "cap": 20 } ],
@@ -39,7 +39,7 @@
       "sprites": "set_blackash_remaster", "variant": "", "glow": { "color": [255, 120, 40], "alpha": 0.2 }, "scale": 1.5, "radius": 18,
       "hp": 2500, "speed": 62, "damage": 0, "armor": 1, "knockback_resist": 0.9, "xp": 150, "movement": "astar",
       "immunities": ["slow"], "show_boss_bar": true, "time_scaling": false, "elite_eligible": false, "drop_table": "dt_miniboss",
-      "arrival": { "banner": "불타는 블랙애시", "time": 2.0, "shake": { "px": 3, "duration": 0.3 } },
+      "arrival": { "banner": "불타는 블랙애시가 나타났다", "time": 2.0, "shake": { "px": 3, "duration": 0.3 } },
       "behaviors": [ { "type": "kite", "range_band": [220, 320] } ],
       "patterns": [
         { "id": "raise_60", "hp_once": 0.6, "clip": "special",

@@ -77,7 +77,7 @@ public class ElementDoorTests
         Assert.Equal(3, offer.Cards.Count);
         Assert.All(offer.Cards, c => Assert.Equal(Element.Fire, CardElement(w.Defs, c)));   // 불 카드가 셋 이상이라 모두 불
         Assert.Equal(Element.Fire, offer.Tag);
-        Assert.Equal("불 마법서", GateSeals.TaggedName(tome, offer.Tag));
+        Assert.Equal("화염 마법서", GateSeals.TaggedName(tome, offer.Tag));
 
         var preview = p.PreviewCard(tome, Room7(), Element.Cold)!.Value;
         Assert.Equal(Element.Cold, w.Defs.Weapons.Get(preview.Id).Element);
@@ -139,8 +139,8 @@ public class ElementDoorTests
         Assert.Equal(Element.Fire, p.DoorTag(shrine, Room7(), 0f, 0.4f));   // 가진 주문 칸 중 하나(넷 중 둘째)
         p.CollectReward(shrine);                                            // 방 보상이 아니면 첫 칸의 원소(냉기)
         Assert.Equal((4, 2, 1, 1), (w.Hero.Weapons[0].Level, w.Hero.Weapons[1].Level, w.Hero.Weapons[2].Level, w.Hero.Weapons[3].Level));   // 냉기 +1, 다른 원소 −1(Lv1 은 그대로)
-        Assert.Equal("불 주문 +1 · 다른 원소 주문 -1", GateSeals.ElementShrineLine(shrine.Shrine!, Element.Fire));
-        Assert.Equal("원소의 성소(불)", GateSeals.TaggedName(shrine, Element.Fire));
+        Assert.Equal("화염 주문 레벨 +1 · 다른 원소 주문 레벨 -1", GateSeals.ElementShrineLine(shrine.Shrine!, Element.Fire));
+        Assert.Equal("원소의 성소(화염)", GateSeals.TaggedName(shrine, Element.Fire));
     }
 
     [Fact]

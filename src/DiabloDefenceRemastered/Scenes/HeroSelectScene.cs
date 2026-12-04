@@ -111,7 +111,7 @@ public sealed class HeroSelectScene(GameFlow flow) : IScene
             {
                 var missing = flow.Content.MissingFor(h);
                 var names = string.Join(", ", missing.Select(ContentBundles.MpqName));
-                Ui.Centered(c, $"자원 필요({names})", r.Center.X, r.Y1 - 28, Theme.SmallText, Theme.Red);
+                Ui.Centered(c, $"원본 파일 필요({names})", r.Center.X, r.Y1 - 28, Theme.SmallText, Theme.Red);
             }
         }
         c.End();

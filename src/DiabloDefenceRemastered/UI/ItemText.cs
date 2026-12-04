@@ -5,7 +5,7 @@ namespace DiabloDefenceRemastered.UI;
 /// <summary>
 /// 장비·페핀 카드 문구 (기획 11.6·11.7·12.3·12.8 — 단계 2 wp6). 상인 창 카드·일시정지 장비 목록이 같은 모양을 쓴다. 그림과 무관한 순수 함수.
 /// <list type="bullet">
-/// <item>이름: 원작 영어 그대로 <c>접두사 + 기본 이름 + 접미사</c>(<c>Fine Skull Cap of the Fox</c> — 기획 11.6 "이름").</item>
+/// <item>이름: 한국어 <c>접미사 + 접두사 + 기본 이름</c>(<c>여우의 튼튼한 해골 투구</c> — 2026-12-04 문구 정리: 원작 영어 이름을 한국어로, "~의" 꼴 접미사가 앞).</item>
 /// <item>효과 줄: 기본 능력치 한 줄(<c>최대 체력 +15 · 방어 +1</c>) + 굴린 접사마다 한 줄(실제 값 — 기본 능력치와 같은 키면 기본 줄에 합침). 무게 줄 <c>중갑 · 이동 −5%</c>.</item>
 /// <item>차이 줄: 그 칸 지금 장비와 <c>EquipStats.Sum</c> 을 견줌(<c>최대 체력 +10 → +25</c>), 빈 칸이면 <c>빈 칸</c>.</item>
 /// </list>
@@ -25,12 +25,12 @@ public static class ItemText
     /// <summary>차이 줄에 보이는 키 수(카드 폭 200 안 — 넘으면 <c>…</c>).</summary>
     public const int DiffParts = 2;
 
-    /// <summary>장비 이름(접두사 + 기본 + 접미사). 정의에 없는 ID 는 ID 그대로.</summary>
+    /// <summary>장비 이름(접미사 + 접두사 + 기본 — <c>여우의 튼튼한 모자</c>). 정의에 없는 ID 는 ID 그대로.</summary>
     public static string Name(EquipItem item, GameDefs defs)
     {
         var name = defs.ItemBases.TryGet(item.BaseId, out var b) && b.Name.Length > 0 ? b.Name : item.BaseId;
         if (item.Prefix is { } p && defs.ItemAffixes.TryGet(p.Id, out var pre)) name = $"{pre.Name} {name}";
-        if (item.Suffix is { } s && defs.ItemAffixes.TryGet(s.Id, out var suf)) name = $"{name} {suf.Name}";
+        if (item.Suffix is { } s && defs.ItemAffixes.TryGet(s.Id, out var suf)) name = $"{suf.Name} {name}";
         return name;
     }
 
@@ -39,10 +39,10 @@ public static class ItemText
     {
         StatKey.MaxHp => "최대 체력",
         StatKey.Armor => "방어",
-        StatKey.Regen => "체력 재생",
+        StatKey.Regen => "초당 체력 회복",
         StatKey.DamagePct => "피해",
         StatKey.CooldownPct => "쿨다운 감소",
-        StatKey.MovePct or StatKey.MoveSpeed => "이동",
+        StatKey.MovePct or StatKey.MoveSpeed => "이동 속도",
         StatKey.PickupPct or StatKey.PickupRadius => "획득 반경",
         StatKey.KnockbackTakenPct => "받는 넉백",
         StatKey.GoldPct => "금화",
@@ -53,18 +53,19 @@ public static class ItemText
     public static bool IsPct(StatKey key) => key is StatKey.DamagePct or StatKey.CooldownPct or StatKey.MovePct or StatKey.PickupPct
         or StatKey.KnockbackTakenPct or StatKey.GoldPct or StatKey.MaxHpPct or StatKey.AreaPct or StatKey.DurationPct;
 
-    /// <summary>값만(<c>+15</c>·<c>+3%</c>·<c>+0.5/s</c>·<c>−5%</c>·<c>0</c>).</summary>
+    /// <summary>값만(<c>+15</c>·<c>+3%</c>·<c>+0.5</c>·<c>−5%</c>·<c>0</c>).</summary>
     public static string Value(StatKey key, float v)
     {
         var amount = IsPct(key) ? v * 100f : v;
         if (MathF.Abs(amount) < 0.05f) return "0";
         var sign = amount < 0 ? "-" : "+";
-        var unit = IsPct(key) ? "%" : key == StatKey.Regen ? "/s" : "";
+        var unit = IsPct(key) ? "%" : "";   // 초당 회복은 이름이 "초당 체력 회복"(2026-12-04 문구 정리 — 옛 "/s")
         return string.Create(Inv, $"{sign}{MathF.Abs(amount):0.#}{unit}");
     }
 
-    /// <summary><c>최대 체력 +15</c>.</summary>
-    public static string Stat(StatKey key, float v) => $"{StatName(key)} {Value(key, v)}";
+    /// <summary><c>최대 체력 +15</c>. 음수 쿨다운 감소는 <c>쿨다운 증가 +n%</c>(2026-12-04 문구 정리).</summary>
+    public static string Stat(StatKey key, float v) =>
+        key == StatKey.CooldownPct && v < 0f ? $"쿨다운 증가 {Value(key, -v)}" : $"{StatName(key)} {Value(key, v)}";
 
     /// <summary>기본 능력치(<see cref="Order"/> 차례, 그 밖의 키는 뒤에). 이동(무게)은 무게 줄로 따로.</summary>
     private static List<(StatKey Key, float Value)> BaseStats(ItemBaseDef b)
@@ -199,7 +200,7 @@ public static class ItemText
     };
 
     /// <summary>
-    /// 페핀 카드 효과 줄(기획 12.8): <c>물약 칸 3 → 4</c>·<c>한 병 3초 → 2초</c>·<c>2병 채움</c>. 다 올렸으면 지금 값만(<c>물약 칸 5</c>·<c>한 병 1.2초</c>), 칸이 가득이면 <c>칸이 가득</c>.
+    /// 페핀 카드 효과 줄(기획 12.8): <c>물약 칸 3 → 4</c>·<c>회복 시간 3초 → 2초</c>·<c>2병 채움</c>. 다 올렸으면 지금 값만(<c>물약 칸 5</c>·<c>회복 시간 2초</c>), 칸이 가득이면 <c>가득 참</c>.
     /// </summary>
     public static string PotionEffect(PotionUpgrade kind, PotionRulesDef rules, int potions, int slotsLevel, int speedLevel, bool maxed)
     {
@@ -213,16 +214,16 @@ public static class ItemText
             case PotionUpgrade.Speed:
             {
                 var now = rules.Duration(speedLevel);
-                return maxed ? string.Create(Inv, $"한 병 {now:0.#}초") : string.Create(Inv, $"한 병 {now:0.#}초 → {rules.Duration(speedLevel + 1):0.#}초");
+                return maxed ? string.Create(Inv, $"회복 시간 {now:0.#}초") : string.Create(Inv, $"회복 시간 {now:0.#}초 → {rules.Duration(speedLevel + 1):0.#}초");
             }
             default:
             {
                 var empty = Math.Max(0, rules.Capacity(slotsLevel) - potions);
-                return empty > 0 ? string.Create(Inv, $"{empty}병 채움") : "칸이 가득";
+                return empty > 0 ? string.Create(Inv, $"{empty}병 채움") : "가득 참";
             }
         }
     }
 
-    /// <summary>살 수 없는 페핀 카드의 표시(<c>다 올림</c> / 채우기는 <c>칸 가득</c>).</summary>
-    public static string PotionDone(PotionUpgrade kind) => kind == PotionUpgrade.Refill ? "칸 가득" : "다 올림";
+    /// <summary>살 수 없는 페핀 카드의 표시(<c>최대</c> / 채우기는 <c>가득 참</c>).</summary>
+    public static string PotionDone(PotionUpgrade kind) => kind == PotionUpgrade.Refill ? "가득 참" : "최대";
 }

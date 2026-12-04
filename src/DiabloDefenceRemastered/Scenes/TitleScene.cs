@@ -190,8 +190,8 @@ public sealed class TitleScene(GameFlow flow) : IScene
         foreach (var b in d.Bundles)
             if (content.Skipped(b) is { } skip && skip.Reason is not (ManifestSkippedBundle.ReasonMissing or ManifestSkippedBundle.ReasonSkipped))
                 unreadable.Add(skip.Mpq);
-        var head = unreadable.Count > 0 ? $"헬파이어 자원을 읽지 못함({string.Join(", ", unreadable)})" : "헬파이어 자원 없음";
-        return $"{head} — {string.Join("·", names)} 꺼짐";
+        var head = unreadable.Count > 0 ? $"헬파이어 원본 파일을 읽지 못함({string.Join(", ", unreadable)})" : "헬파이어 원본 파일 없음";
+        return $"{head} — {string.Join("·", names)} 사용 불가";
     }
 
     public void Draw(RenderContext rc, float alpha)

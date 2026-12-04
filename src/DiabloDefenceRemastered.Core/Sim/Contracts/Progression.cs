@@ -30,7 +30,7 @@ public enum OfferSource : byte { LevelUp, Tome, Shrine, Upgrade }
 
 /// <summary>
 /// 문 위 카드 미리 보기(2026-11-18 육성 개편 1단계 — 마법서 문 위에 그 마법서가 낼 카드 하나): 문을 여는 틱에 뽑고, 그 문의 마법서 창 첫 카드 묶음에 반드시 넣는다
-/// (집는 순간 그 카드가 후보에 없으면 — 만렙 등 — 빠짐). <paramref name="Tag"/> = 원소 이름(주문)·<c>패시브</c>, 문 위 글자에 쓴다.
+/// (집는 순간 그 카드가 후보에 없으면 — 만렙 등 — 빠짐). <paramref name="Tag"/> = <c>화염 주문</c>(원소 이름 + 주문)·<c>패시브</c>, 문 위 글자 <c>태그: 이름</c> 에 쓴다(2026-12-04 문구 정리).
 /// </summary>
 public readonly record struct CardPreview(CardKind Kind, string Id, string Name, IconDef? Icon, string Tag);
 
@@ -38,7 +38,7 @@ public readonly record struct CardPreview(CardKind Kind, string Id, string Name,
 /// 지금 보여 줄 선택지. 3장 미만일 수 있다. <paramref name="Source"/>(v0.7, 끝 인자 — 기존 호출은 그대로 레벨업)로 자동 조작 <c>PickCard</c> 가 규칙을 고른다.
 /// <paramref name="Reward"/>(v0.9 WP1g — WP6 요청 3): 보상 창(<c>Tome</c>·<c>Shrine</c>)이면 그 보상 정의(건너뛰기 회복 문구·성소 카드 둘째 줄), 레벨업 창은 null.
 /// <paramref name="Rerollable"/>(2026-11-18): 재추첨해도 같은 카드뿐이면(강화 창 후보 수 ≤ 카드 수 — 판 초반) 거짓 — 창이 재추첨을 막고 횟수를 쓰지 않는다.
-/// <paramref name="Tag"/>(2026-12-04): 원소 표시 문의 보상 창이면 그 원소(창 제목 <c>불 마법서</c>).
+/// <paramref name="Tag"/>(2026-12-04): 원소 표시 문의 보상 창이면 그 원소(창 제목 <c>화염 마법서</c>).
 /// </summary>
 public sealed record LevelUpOffer(int Level, IReadOnlyList<LevelUpCard> Cards, int RerollsLeft, OfferSource Source = OfferSource.LevelUp, RewardDef? Reward = null,
                                   bool Rerollable = true, Element? Tag = null);

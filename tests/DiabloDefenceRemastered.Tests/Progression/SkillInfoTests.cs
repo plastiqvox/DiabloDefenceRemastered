@@ -29,16 +29,26 @@ public class SkillInfoTests
         w.Hero.Passives[0] = new PassiveSlot { Def = w.Defs.Passives.Get("blink_mastery"), Level = 3 };
         var tip = SkillInfo.Passive(w, 0)!;
         Assert.Equal("Lv 3 / 5", tip.Sub);
-        Assert.Equal(["순간이동 거리 +24", "순간이동 칸 +1", "순간이동 무적 +0.1s"], tip.Lines);   // levels 앞 셋의 합
+        Assert.Equal(["순간이동 거리 +24", "순간이동 충전 횟수 +1", "순간이동 무적 +0.1초"], tip.Lines);   // levels 앞 셋의 합
         Assert.Equal(["순간이동 거리 +24"], tip.Next);                                            // Lv4 항목
 
         w.Hero.Passives[1] = new PassiveSlot { Def = w.Defs.Passives.Get("fire_mastery"), Level = 5 };
         var max = SkillInfo.Passive(w, 1)!;
         Assert.Equal("Lv MAX", max.Sub);
-        Assert.Equal("불 주문·탐 피해 증가", max.Lines[0]);   // desc 먼저(2026-12-03 패시브 재편 — 정복자 → 화염 숙련)
-        Assert.Equal("불 피해 +50%", max.Lines[1]);           // per_level 0.10 × 5
+        Assert.Equal("화염 주문·화상 피해 증가", max.Lines[0]);   // desc 먼저(2026-12-03 패시브 재편 — 정복자 → 화염 숙련)
+        Assert.Equal("화염 피해 +50%", max.Lines[1]);           // per_level 0.10 × 5
         Assert.Empty(max.Next);
         Assert.Null(SkillInfo.Passive(w, 2));
+    }
+
+    /// <summary>음수 쿨다운 감소(저주 등불 "둔함의 불" -20%)는 <c>쿨다운 증가 +20%</c>, 양수는 <c>쿨다운 감소 +20%</c>(2026-12-04 문구 정리 — stat_labels <c>negative</c>).</summary>
+    [Fact]
+    public void LampBuffEffect_NegativeCooldown_ReadsAsIncrease()
+    {
+        var w = NewWorld();
+        var buffs = w.Defs.Rules.Lantern!.Lamps!.Buffs;   // 방이 없는 월드라 판 규칙(LampRules) 대신 데이터 그대로
+        Assert.Equal("쿨다운 증가 +20%", SkillInfo.LampBuffEffect(w, buffs.Single(b => b.Id == "dull")));
+        Assert.Equal("쿨다운 감소 +20%", SkillInfo.LampBuffEffect(w, buffs.Single(b => b.Id == "haste")));
     }
 
     [Fact]
@@ -49,8 +59,8 @@ public class SkillInfoTests
         HeroStats.Recompute(w);
         var tip = SkillInfo.Weapon(w, 0)!;
         Assert.Equal("블리자드", tip.Title);
-        Assert.StartsWith("키 주문 · 서클 ", tip.Lines[0]);
-        Assert.Contains(tip.Lines, l => l.StartsWith("틱 피해 ", StringComparison.Ordinal));   // 다음 레벨 줄과 같은 라벨
+        Assert.StartsWith("주문 · 서클 ", tip.Lines[0]);
+        Assert.Contains(tip.Lines, l => l.StartsWith("지속 피해 ", StringComparison.Ordinal));   // 다음 레벨 줄과 같은 라벨
         Assert.All(tip.Next, l => Assert.Contains("→", l));
         Assert.Null(SkillInfo.Weapon(w, 1));
 
@@ -59,7 +69,7 @@ public class SkillInfoTests
 
         var blink = SkillInfo.Blink(w)!;
         Assert.Equal("Space", blink.Sub);
-        Assert.Contains("칸 1 · 충전 1.6s", blink.Lines);
+        Assert.Contains("충전 1회 · 재충전 1.6초", blink.Lines);
     }
 
     /// <summary>

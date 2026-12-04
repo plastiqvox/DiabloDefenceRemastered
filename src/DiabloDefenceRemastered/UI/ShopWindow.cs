@@ -162,7 +162,7 @@ public sealed class ShopWindow(AppServices app)
                 else DrawEquipCard(c, v, r, i, card);
             }
 
-        // 아래 단추 — 다시 굴리기(페핀·반지 바꾸기 중은 어둡게) · 떠나기
+        // 아래 단추 — 다시 뽑기(페핀·반지 바꾸기 중은 어둡게) · 떠나기
         var merchant = v.Merchant;
         var rerollable = merchant is { Rerollable: true, SellsEquipment: true } && pending is null;
         string reroll;
@@ -171,9 +171,9 @@ public sealed class ShopWindow(AppServices app)
         {
             var price = ShopStock.RerollPrice(rules, shop.Rerolls);
             rerollOk = hero.Gold >= price;
-            reroll = string.Create(Inv, $"[R] 다시 굴리기 (금화 {RunText.Number(price)})");
+            reroll = string.Create(Inv, $"[R] 다시 뽑기 (금화 {RunText.Number(price)})");
         }
-        else reroll = merchant is { Rerollable: false } ? "[R] 다시 굴리기 없음" : "[R] 다시 굴리기";
+        else reroll = merchant is { Rerollable: false } ? "[R] 다시 뽑기 불가" : "[R] 다시 뽑기";
         DrawButton(c, RerollRect, reroll, rerollOk ? Theme.Text : Theme.Grey);
         DrawButton(c, LeaveRect, pending is null ? "[X] 떠나기" : "[X] 사지 않음", Theme.Text);
     }
@@ -254,9 +254,9 @@ public sealed class ShopWindow(AppServices app)
         if (!card.Bought)
         {
             var slot = DiffSlot(v.Hero, b.Kind);
-            // 지금 장비와 견준 줄(2026-11-28 UI 리뷰 — 작은 회색이라 구매 판단의 핵심이 묻혔다): 빈 칸이면 "빈 칸에 낌"(초록), 차이 없음은 흐리게, 나머지는 본문 색
+            // 지금 장비와 견준 줄(2026-11-28 UI 리뷰 — 작은 회색이라 구매 판단의 핵심이 묻혔다): 빈 칸이면 "빈 칸에 장착"(초록), 차이 없음은 흐리게, 나머지는 본문 색
             var empty = slot is { } es && v.Hero.Equipment[(int)es] is null;
-            var diff = slot is { } s ? empty ? "빈 칸에 낌" : ItemText.DiffLine(v.Hero.Equipment[(int)s], item, defs, rules) : "반지 둘 — 고르면 바꿀 것을 묻는다";
+            var diff = slot is { } s ? empty ? "빈 칸에 장착" : ItemText.DiffLine(v.Hero.Equipment[(int)s], item, defs, rules) : "반지 칸 2개 — 사면 바꿀 반지를 고른다";
             var diffColor = empty ? GainText : diff == "차이 없음" ? Theme.TextDim : Theme.Text;
             FitText(c, diff, new Vector2(r.X0 + 10, r.Y1 - 46), r.Width - 20, Theme.SmallText, diffColor);
         }

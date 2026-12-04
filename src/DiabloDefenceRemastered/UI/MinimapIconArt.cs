@@ -109,7 +109,7 @@ public static class MinimapIconArt
 
     public static void Preview(UiCanvas c, RenderContext rc)
     {
-        string[] names = ["남은 적", "내 위치", "보물 상자", "등불", "상인", "계단", "열린 출구", "마법서·강화", "물약·엘릭서", "성소", "영혼의 파편", "보스", "정예"];
+        string[] names = ["남은 적", "내 위치", "보물 상자", "등불", "상인", "계단", "열린 출구", "마법서·강화", "물약·엘릭서", "성소", "어둠 파편", "보스", "정예"];
         Rgb[] colors = [Theme.Red, Theme.White, Theme.Gold, Minimap.LampLitColor, Minimap.MerchantColor, Theme.White, Theme.WeaponBand, Theme.WeaponBand, Minimap.ElixirColor, new(130, 170, 255), new(190, 150, 255), new(250, 95, 80), new(110, 170, 255)];
         Ui.Centered(c, "미니맵 아이콘", Theme.Width / 2, 25, Theme.MenuText, Theme.Text);
         Ui.Centered(c, "왼쪽: 실제 표시 크기 / 오른쪽: 확대 견본", Theme.Width / 2, 58, Theme.SmallText, Theme.TextDim);

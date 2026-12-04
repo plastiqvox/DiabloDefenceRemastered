@@ -97,7 +97,7 @@ public sealed class TitleArt : IDisposable
                 !item.Enabled ? Theme.Grey : active ? Theme.Focus : Ivory, active ? 1f : 0.75f);
         }
         c.Fill(new RectF(720, 500, 920, 500.5f), Iron, 0.7f);
-        c.Text("↑↓ 선택   Enter 확인", new Vector2(720, 510), 10f, Theme.TextDim, 0.75f);
+        Ui.Hint(c, "[↑/↓] 고르기   [Enter] 확인", 720, 510, 10f, Theme.TextDim, 0.75f);   // 키캡(2026-12-04 문구 정리 — 다른 창의 키 안내와 같은 꼴)
 
         void Word(string text, Vector2 pos, float size)
         {

@@ -10,14 +10,14 @@
 {
   "passives": [
     // ── 원소 숙련 ──
-    { "id": "fire_mastery", "name": "화염 숙련", "element": "fire", "desc": "불 주문·탐 피해 증가", "icon": { "sprite": "icon_comet", "tint": [255, 150, 70] }, "max_level": 5,
+    { "id": "fire_mastery", "name": "화염 숙련", "element": "fire", "desc": "화염 주문·화상 피해 증가", "icon": { "sprite": "icon_comet", "tint": [255, 150, 70] }, "max_level": 5,
       "per_level": { "fire_pct": 0.10, "burn_pct": 0.10 } },
     // 냉기 숙련: 레벨마다 냉기 피해 +8%·얼음 +0.15초, Lv3 에서 얼기까지 필요한 맞힘 −1(카드 줄은 최대 둘이라 Lv3 항목은 그 효과를 앞에)
-    { "id": "cold_mastery", "name": "냉기 숙련", "element": "cold", "desc": "냉기 피해·얼음 시간 증가, Lv3 부터 얼기까지 한 번 덜", "icon": { "sprite": "icon_frost_touch", "tint": [150, 210, 255] }, "max_level": 5,
+    { "id": "cold_mastery", "name": "냉기 숙련", "element": "cold", "desc": "냉기 피해·빙결 시간 증가, Lv 3부터 빙결에 필요한 적중 -1", "icon": { "sprite": "icon_frost_touch", "tint": [150, 210, 255] }, "max_level": 5,
       "levels": [ { "cold_pct": 0.08, "freeze_time": 0.15 }, { "cold_pct": 0.08, "freeze_time": 0.15 }, { "freeze_stacks_down": 1, "cold_pct": 0.08, "freeze_time": 0.15 },
                   { "cold_pct": 0.08, "freeze_time": 0.15 }, { "cold_pct": 0.08, "freeze_time": 0.15 } ] },
     // 번개 숙련: 흔들림 하한 0.5 → Lv5 0.75(덜 들쭉날쭉)
-    { "id": "lightning_mastery", "name": "번개 숙련", "element": "lightning", "desc": "번개 피해 증가, 피해 흔들림 하한 상승", "icon": { "sprite": "icon_electrocute", "tint": [190, 210, 255] }, "max_level": 5,
+    { "id": "lightning_mastery", "name": "번개 숙련", "element": "lightning", "desc": "번개 피해 증가, 최소 피해 상승", "icon": { "sprite": "icon_electrocute", "tint": [190, 210, 255] }, "max_level": 5,
       "per_level": { "lightning_pct": 0.08, "lightning_floor": 0.05 } },
     // 바람 숙련(2026-12-04 사용자 "각 원소별 숙련 패시브"): 바람 피해 +8%·끌어당김 +2px(Lv5 트위스터 10 → 20px — 흩어진 적을 더 세게 모음). 아이콘은 빼 둔 옛 집중 기호에 잿빛 초록 색조(임시)
     { "id": "wind_mastery", "name": "바람 숙련", "element": "wind", "desc": "바람 피해 증가, 끌어당기는 거리 증가", "icon": { "sprite": "icon_concentration", "tint": [200, 230, 205] }, "max_level": 5,
@@ -52,7 +52,7 @@
       "per_level": { "move_pct": 0.08, "pickup_pct": 0.20 } },
     { "id": "mana_siphon", "name": "마나 흡수", "desc": "적을 처치하면 마나 회복", "icon": { "sprite": "icon_mana_siphon" }, "max_level": 5,
       "per_level": { "mana_on_kill": 5 } },   // 2026-11-21 A: 3 → 5 — 처치 수가 약 절반이 되어
-    { "id": "guardian_rune", "name": "수호자", "desc": "체력 30% 아래가 되면 보호막 3초(쿨 60초)", "icon": { "sprite": "icon_guardian_rune" }, "max_level": 5,
+    { "id": "guardian_rune", "name": "수호자", "desc": "체력이 30% 아래로 떨어지면 3초간 보호막(쿨다운 60초)", "icon": { "sprite": "icon_guardian_rune" }, "max_level": 5,
       "per_level": { "guard_shield_pct": 0.06 } },
     // 직업 특성(6.16) — 레벨업·상자·--passives 후보에 안 나오고 직업 traits 로만 붙는다(슬롯 밖, 1레벨). MVP 는 HUD 에 아이콘을 그리지 않음
     { "id": "trait_arcane_affinity", "name": "마력 친화", "trait": true, "max_level": 1,

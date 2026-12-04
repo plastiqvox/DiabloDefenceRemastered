@@ -133,12 +133,13 @@ public static class RoomFlow
         if (rules.BossPassiveSlots <= 0) return;
         var open = Math.Min(PassiveSlots.SlotCount, world.Hero.PassiveSlotsOpen + rules.BossPassiveSlots);
         if (open <= world.Hero.PassiveSlotsOpen) return;
+        var added = open - world.Hero.PassiveSlotsOpen;
         world.Hero.PassiveSlotsOpen = open;
-        world.Banner.Show(BossSlotsBanner, world.Tick, 2f);
+        world.Banner.Show(BossSlotsBanner(added), world.Tick, 2f);
     }
 
-    /// <summary>패시브 칸이 늘었을 때 알림 문구(HUD 는 새 칸을 잠깐 빛냄).</summary>
-    public const string BossSlotsBanner = "패시브 칸 +1";
+    /// <summary>패시브 칸이 <paramref name="n"/> 늘었을 때 알림 문구(HUD 는 새 칸을 잠깐 빛냄 — 2026-12-04 문구 정리: 고정 "+1" 대신 실제 수).</summary>
+    public static string BossSlotsBanner(int n) => $"패시브 칸 +{n}";
 
     /// <summary>
     /// 치트 <c>clear</c>(2026-11-15 임시 — 패턴 보기용 콘솔): 살아 있는 적을 모두 무너뜨리고 보상 단계로. 들어옴·생존·정리 단계에서만(그 뒤면 거짓).

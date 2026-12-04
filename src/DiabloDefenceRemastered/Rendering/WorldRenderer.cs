@@ -3824,9 +3824,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _ui.Disc(c, 6f, color);
     }
 
-    /// <summary>위험 문 한 줄: <c>위험 — 적 체력 +40%·피해 +30% · 보상 ×2</c>.</summary>
+    /// <summary>위험 문 한 줄: <c>위험: 적 체력 +40% · 적 피해 +30% · 보상 ×2</c>(2026-12-04 문구 정리).</summary>
     private static string RiskLine(Core.Defs.RiskDoorDef risk) =>
-        string.Create(System.Globalization.CultureInfo.InvariantCulture, $"위험 — 적 체력 +{(risk.HpMul - 1f) * 100f:0}%·피해 +{(risk.DamageMul - 1f) * 100f:0}% · 보상 ×{risk.Times}");
+        string.Create(System.Globalization.CultureInfo.InvariantCulture, $"위험: 적 체력 +{(risk.HpMul - 1f) * 100f:0}% · 적 피해 +{(risk.DamageMul - 1f) * 100f:0}% · 보상 ×{risk.Times}");
 
     /// <summary>포탈 아이콘 가운데에서 글자 상자까지(아이콘 반폭 18 + 여유 4).</summary>
     private const float GateTextGap = 22f;

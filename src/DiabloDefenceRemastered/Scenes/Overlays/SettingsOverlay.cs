@@ -61,13 +61,13 @@ public sealed class SettingsOverlay(GameFlow flow, SettingsOverlay.Page page = S
             Row.Lighting => $"조명  {LightingLabel(_settings)}",
             Row.Bloom => $"빛 번짐  {_settings.Bloom switch { 0 => "끔", 1 => "약하게", _ => "보통" }}",
             Row.TiltShift => $"가장자리 흐림  {OnOff(_settings.TiltShift)}",
-            Row.Fxaa => $"계단 줄이기 (FXAA)  {OnOff(_settings.Fxaa)}",
+            Row.Fxaa => $"계단 현상 줄이기 (FXAA)  {OnOff(_settings.Fxaa)}",
             Row.FilmGrain => $"필름 그레인  {OnOff(_settings.FilmGrain)}",
             Row.Remaster => $"리마스터 그림  {OnOff(_settings.RemasterSprites)}  (재시작 시 적용)",
             Row.Shake => $"화면 흔들림  {OnOff(_settings.ScreenShake)}",
             Row.Minimap => $"미니맵  {OnOff(_settings.ShowMinimap)}",
             Row.Damage => $"피해 숫자  {OnOff(_settings.ShowDamageNumbers)}",
-            Row.Walls => $"가린 벽  {(_settings.SeeThroughWalls ? "반투명" : "윤곽만")}",
+            Row.Walls => $"가리는 벽  {(_settings.SeeThroughWalls ? "반투명" : "윤곽만")}",
             Row.Master => $"전체 음량  {RunText.Percent(m)}",
             Row.Sfx => $"효과음  {RunText.Percent(s)}",
             Row.Music => $"음악  {RunText.Percent(mu)}",
@@ -199,7 +199,7 @@ public sealed class SettingsOverlay(GameFlow flow, SettingsOverlay.Page page = S
         Ui.Backdrop(c, new RectF(Theme.Width / 2 - 240, 52, Theme.Width / 2 + 240, hintY + 28), 0.75f);
         Ui.Centered(c, page == Page.Graphics ? "그래픽" : "설정", Theme.Width / 2, 64, Theme.TitleText, Theme.Gold);
         _menu.Draw(c);
-        Ui.Centered(c, "←→ 바꾸기 · Esc 돌아가기", Theme.Width / 2, hintY, Theme.SmallText, Theme.TextDim);
+        Ui.HintCentered(c, "[←/→] 바꾸기   [Esc] 돌아가기", Theme.Width / 2, hintY, Theme.SmallText, Theme.TextDim);
         c.End();
     }
 }

@@ -83,7 +83,7 @@ public sealed class ChestOverlay(GameFlow flow, World world) : IScene
             };
             c.Text(line, new Vector2(r.X0 + 64, r.Y0 + 18), Theme.BodyText, item.Kind == ChestItemKind.Evolution ? Theme.Gold : Theme.Text, appear);
         }
-        if (t >= 1f) Ui.Centered(c, "Enter — 계속", Theme.Width / 2, Theme.Height - 60, Theme.BodyText, Theme.TextDim);
+        if (t >= 1f) Ui.HintCentered(c, "[Enter] 계속", Theme.Width / 2, Theme.Height - 60, Theme.BodyText, Theme.TextDim);
         c.End();
     }
 }

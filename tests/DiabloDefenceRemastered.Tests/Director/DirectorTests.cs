@@ -133,7 +133,7 @@ public sealed class DirectorTests(ITestOutputHelper output)
         var t = new TestWorldBuilder().WithDefs(defs).WithRoom(RoomPhase.Enter).WithModules(FakeArena.Modules(weapons: false)).Build();
         var w = t.World;
         t.Step();
-        Assert.Equal($"{w.Stage!.Name} — 1", w.Banner.Text);
+        Assert.Equal($"{w.Stage!.Name} · 1번 방", w.Banner.Text);
 
         var grace = MathX.SecondsToTicks(w.Defs.Rules.Rooms!.Grace, SimWorld.Dt);
         t.Step(grace - 2);

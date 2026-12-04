@@ -116,7 +116,7 @@ public sealed class TownOverlay(GameFlow flow) : IScene
         {
             _notice = !open ? Meta is { } m ? MetaProgress.TierLabel(m, u.Tier) ?? "아직 열리지 않았다" : "아직 열리지 않았다"
                 : MetaProgress.NextCost(u, save.MetaRanks) is null ? "이미 최대 단계"
-                : !MetaProgress.RequiresMet(u, save.MetaRanks) ? "먼저 해금할 것이 있다" : "재화가 모자란다";
+                : !MetaProgress.RequiresMet(u, save.MetaRanks) ? "먼저 해금할 것이 있다" : "파편이 모자란다";
             return false;
         }
         save.SetMeta(ranks, shards);
@@ -137,7 +137,7 @@ public sealed class TownOverlay(GameFlow flow) : IScene
         var save = flow.App.Save;
         if (!MetaProgress.Refund(meta, u, save.MetaRanks, save.MetaShards, out var ranks, out var shards))
         {
-            _notice = MetaProgress.Rank(save.MetaRanks, u.Id) <= 0 ? "투자한 단계가 없다" : "이것을 먼저 요구하는 해금부터 되돌리라";
+            _notice = MetaProgress.Rank(save.MetaRanks, u.Id) <= 0 ? "올린 단계가 없다" : "이것이 필요한 다른 해금부터 되돌리라";
             return false;
         }
         var back = shards - save.MetaShards;
@@ -156,20 +156,20 @@ public sealed class TownOverlay(GameFlow flow) : IScene
         var back = MetaProgress.RefundAll(meta, save.MetaRanks);
         if (save.MetaRanks.Count == 0)
         {
-            _notice = "투자한 것이 없다";
+            _notice = "되돌릴 것이 없다";
             return false;
         }
         if (!_refundAllArmed)
         {
             _refundAllArmed = true;
-            _notice = $"[R] 한 번 더 — 모든 투자를 되돌리고 파편 +{back}";
+            _notice = $"[R] 한 번 더 — 모두 되돌리고 파편 +{back}";
             return false;
         }
         _refundAllArmed = false;
         save.SetMeta(new Dictionary<string, int>(StringComparer.Ordinal), save.MetaShards + back);
         flow.App.Audio?.PlayUi("menu_select");
         flow.Log.Info($"META refund_all shards={save.MetaShards}");
-        _notice = $"모든 투자를 되돌림 — 파편 +{back}";
+        _notice = $"모두 되돌림 — 파편 +{back}";
         return true;
     }
 
@@ -184,7 +184,7 @@ public sealed class TownOverlay(GameFlow flow) : IScene
         Ui.Backdrop(c, new RectF(TabLeft - 16f, Top - 30f, Right + 16f, Theme.Height - 8f));
         c.Text("트리스트럼", new Vector2(TabLeft, Top - 26f), Theme.TitleText, Theme.Gold);   // 왼쪽 맞춤(2026-11-28 UI 리뷰 — 제목만 가운데라 정렬이 섞였다)
         var currency = meta?.Currency;
-        var amount = $"{currency?.Name ?? "재화"} {shards.ToString(CultureInfo.InvariantCulture)}";
+        var amount = $"{currency?.Name ?? "어둠 파편"} {shards.ToString(CultureInfo.InvariantCulture)}";
         Ui.Right(c, amount, Right, Top + 16f, Theme.MenuText, new Rgb(200, 160, 255));
         // 재화 그림(2026-11-29 — 영혼의 파편 그림 rules.meta.currency.icon): 글자 왼쪽, 글자 높이보다 조금 크게
         var amountSize = c.MeasureText(amount, Theme.MenuText);
@@ -241,7 +241,7 @@ public sealed class TownOverlay(GameFlow flow) : IScene
             Ui.Right(c, right, Right - 8f, y + 6f, Theme.BodyText, open && cost is { } kk && kk <= shards ? new Rgb(200, 160, 255) : Theme.TextDim, dim);
         }
         var bottom = Theme.Height - 46f;
-        if (_notice is { } note) Ui.Centered(c, note, (Left + Right) / 2f, bottom, Theme.BodyText, Theme.Gold);
+        if (_notice is { } note) Ui.HintCentered(c, note, (Left + Right) / 2f, bottom, Theme.BodyText, Theme.Gold);   // "[R] 한 번 더" 의 [R] 도 키캡(2026-12-04 문구 정리)
         Ui.HintCentered(c, "[←/→] 사람 바꾸기   [↑/↓] 고르기   [Enter] 사기   [X] 되돌리기   [R] 모두 되돌리기   [Esc] 닫기", (TabLeft + Right) / 2f, bottom + 22f, Theme.SmallText, Theme.TextDim);   // 키캡(2026-11-28 UI 리뷰)
         c.End();
     }
