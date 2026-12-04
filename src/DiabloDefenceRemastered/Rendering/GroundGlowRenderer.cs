@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.Xna.Framework.Graphics;
 using Color = Microsoft.Xna.Framework.Color;
 using Matrix = Microsoft.Xna.Framework.Matrix;
+using Rectangle = Microsoft.Xna.Framework.Rectangle;
 using XnaVector3 = Microsoft.Xna.Framework.Vector3;
 
 namespace DiabloDefenceRemastered.Rendering;
@@ -94,6 +95,32 @@ public sealed class GroundGlowRenderer : IDisposable
             }
         }
         if (open) batch.End();
+    }
+
+    /// <summary>
+    /// 바닥 무늬 빛(2026-12-04 촛불 주술진 — <c>GroundGlow.fx</c> 의 <c>Decal</c>): 그림 × 색을 가산으로 그리되, 바닥 y·법선 버퍼(<see cref="Surface"/>)로
+    /// 유닛·세로 벽·앞 벽 픽셀은 칠하지 않는다. 버퍼가 없으면 false(부르는 쪽이 다른 방식으로).
+    /// </summary>
+    public bool DrawDecals(SpriteBatch batch, IReadOnlyList<(Texture2D Texture, Rectangle Source, RectF Dest, Color Color)> decals, Matrix toTarget, Int2 targetSize)
+    {
+        if (Surface is not { } s || _effect.Techniques["Decal"] is not { } decal) return false;
+        if (decals.Count == 0) return true;
+        var p = _effect.Parameters;
+        p["Conform"]?.SetValue(1f);
+        p["Camera"]?.SetValue(new XnaVector2(s.Camera.X, s.Camera.Y));
+        p["ViewSize"]?.SetValue(new XnaVector2(s.ViewSize.X, s.ViewSize.Y));
+        p["GroundTexture"]?.SetValue(s.Ground);
+        p["NormalTexture"]?.SetValue(s.Normal ?? s.Ground);
+        p["MatrixTransform"]?.SetValue(toTarget * Matrix.CreateOrthographicOffCenter(0, targetSize.X, targetSize.Y, 0, 0, -1));
+        var previous = _effect.CurrentTechnique;
+        _effect.CurrentTechnique = decal;
+        batch.Begin(SpriteSortMode.Deferred, BlendState.Additive, SamplerState.LinearClamp, null, null, _effect);
+        foreach (var d in decals)
+            batch.Draw(d.Texture, new XnaVector2(d.Dest.X0, d.Dest.Y0), d.Source, d.Color, 0f, XnaVector2.Zero,
+                       new XnaVector2((d.Dest.X1 - d.Dest.X0) / d.Source.Width, (d.Dest.Y1 - d.Dest.Y0) / d.Source.Height), SpriteEffects.None, 0f);
+        batch.End();
+        _effect.CurrentTechnique = previous;
+        return true;
     }
 
     /// <summary>바닥 면에 맞출 때 쓰는 버퍼(셰이더 빛의 바닥 y·법선 — 둘 다 WorldRT 크기·카메라 기준). 프레임마다 <c>WorldRenderer</c> 가 넣는다. null = 화면에 그대로.</summary>

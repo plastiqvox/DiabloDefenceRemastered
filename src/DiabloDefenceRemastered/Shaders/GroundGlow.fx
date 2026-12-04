@@ -147,11 +147,40 @@ float4 MainPS(VSOut input) : COLOR0
     return float4(c, 1.0);
 }
 
+// 바닥 무늬 빛(Decal — 2026-12-04 촛불 주술진): 그림 × 정점 색(premultiplied)을 가산으로. Occlude 와 같은 판정으로 유닛·세로 벽·앞 벽 픽셀은 칠하지 않는다
+// (7층 가산으로 그렸더니 진 안에 선 주인공 다리와 앞 철창 위로 무늬가 덧칠됐다). 바닥 면에 맞추지 않은 화면(Conform 0)은 그대로.
+float4 DecalPS(VSOut input) : COLOR0
+{
+    float4 c = tex2D(SpriteSampler, input.Tex) * input.Color;
+    if (Conform > 0.5)
+    {
+        float2 screenUv = (input.World - Camera) / ViewSize;
+        float4 g = tex2Dlod(GroundSampler, float4(screenUv, 0, 0));
+        if (g.a > 0.5)
+        {
+            float4 nt = tex2Dlod(NormalSampler, float4(screenUv, 0, 0));
+            if (!(nt.a > 0.5 && nt.b * 2.0 - 1.0 > 0.6))
+                return float4(0, 0, 0, 0);
+        }
+    }
+    return c;
+}
+
 technique GroundGlow
 {
     pass P0
     {
         VertexShader = compile VS_SHADERMODEL MainVS();
         PixelShader = compile PS_SHADERMODEL MainPS();
+    }
+};
+
+// 기본 기법(Techniques[0])은 GroundGlow 로 둔다 — Decal 은 이름으로 고른다
+technique Decal
+{
+    pass P0
+    {
+        VertexShader = compile VS_SHADERMODEL MainVS();
+        PixelShader = compile PS_SHADERMODEL DecalPS();
     }
 };

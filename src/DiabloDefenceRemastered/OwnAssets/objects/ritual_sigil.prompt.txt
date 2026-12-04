@@ -1,0 +1,18 @@
+Use case: game-ready decal
+Asset type: a single top-down magic circle decal for a dark fantasy ossuary floor, to be tinted and made to glow by the game engine.
+Primary request: An original arcane ritual circle seen exactly from above: two thin concentric outer rings with a band of small invented angular rune glyphs between them, five evenly spaced small round candle seats on the outer ring (at 72-degree intervals, one at the top), thin lines connecting the candle seats into an irregular five-point web that is NOT a pentagram or star, and a small closed eye-like sigil in the center. Hand-scratched chalk-and-bone-dust line quality, slightly uneven but symmetric overall. Must NOT contain any real religious or cultural symbol: no Star of David, no hexagram, no pentagram, no cross, no crescent, no swastika, no real alphabet or readable letters.
+Output: pure white lines on a fully TRANSPARENT background (PNG with alpha), 1024x1024, circle centered and touching the canvas edges with a small margin, no shading, no color, no glow, no shadow, no texture fill, no text, no watermark, no perspective.
+
+Generator: built-in imagegen
+Source: C:\Users\plast\.codex\generated_images\01a2035e-2d3f-7b13-998a-1c09d0599ec6\exec-36497397-1cc0-493e-b6f9-f91fbb863663.png
+
+INTERIOR WEB CORRECTION
+Use case: precise-object-edit.
+Image1 EDIT TARGET is a white-line transparent ritual decal. Keep the two outer concentric circles, rune band, exactly FIVE round candle seats at72degreeintervals withoneattop, thin handchalk linequality, white palette and squareframing.
+Change ONLY the interior connecting web: REMOVE every long straight diagonal spanning opposing seats and every pentagram/star shape. Instead use five curved meandering filaments from seats to a broken circular track surrounding a SMALL CLOSED EYE atcenter. The filaments split into short nonuniform curved branches joining nearbyfilaments, an irregular rounded web with FIVE anchor seats but NO pointed lobes, NO star outline, NO intersecting five-point polygon. Never connect seats by straightcrosschords. Keep overall balanced. Central eye should be a plain closed almond shape without lashes/spikes or culturallyrecognizable motifs.
+Genuine alpha0 background and enclosed blank areas. ONLY thin PURE WHITE chalk lines are visible; no filled region, white haze, matte, shadow,glow, floor,texturefill,text,realalphabet/religioussymbol. Transparent1024x1024 output withsmallmargin; effect centered, flatorthographic topview.
+
+Source: C:\Users\plast\.codex\generated_images\01a2035e-2d3f-7b13-998a-1c09d0599ec6\exec-d4e7370f-b1ef-4a8e-8d4f-f75ea4eaa594.png
+
+EXPORT
+Native 1254 RGBA area-downsampled to requested 1024 RGBA; white RGB with source alpha coverage, source alpha<=8 cleared. Five seats at 72-degree intervals, no pentagram/star.

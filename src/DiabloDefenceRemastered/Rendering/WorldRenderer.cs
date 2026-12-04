@@ -265,6 +265,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _glows.Clear();
         _additive.Clear();
         _alpha7.Clear();
+        _ritualGlows.Clear();
         _enemiesDrawn = _enemiesHidden = 0;
         _outlines.Clear();
         _rim?.Clear();
@@ -365,7 +366,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         }
         DrawCorpses(batch, f, prim);
         DrawPickups(batch, f, prim);
-        DrawLampStands(batch, f);   // 방 등불 받침(2026-11-21 — 원작 큰 촛대, 바닥 조명을 받음)
+        DrawLampStands(batch, f, prim);   // 방 등불 받침(2026-11-21 — 원작 큰 촛대, 바닥 조명을 받음) → 촛불 주술진(2026-12-04)
         DrawTorches(batch, f);      // 3D 방 벽 횃불 불꽃(2026-11-24)
         if (_ambient is not null && world.Arena is { } ambientGrid && world.Map is { } ambientMap)
         {
@@ -495,6 +496,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         if (_room is { Leaks.Count: > 0 } leakRoom && _arena is not null)
             DrawWallLeaks(batch, toTarget, prim.Light, leakRoom, (f.StageTick + _alphaInterp) * World.Dt, f.View,
                 _shaderLight?.NoShadowEffect(toTarget, new Int2(_worldRT!.Width, _worldRT.Height)));
+        // 촛불 주술진 무늬 빛(2026-12-04) — 새는 빛과 같은 방식으로 방 깊이에 가림(앞벽·철창 위로 비치지 않게)
+        DrawRitualGlows(batch, toTarget, _room is not null ? _shaderLight?.NoShadowEffect(toTarget, new Int2(_worldRT!.Width, _worldRT.Height)) : null);
         // 타는 적 몸 잔불·연기(2026-11-30 사용자 "화염 마법 도트딜 들어갈 때 몸에 잔불과 연기") — 횃불과 같은 차례·방식(DrawEnemy 가 내는 곳을 알려 줌)
         if (_burnFx is not null)
         {
@@ -2067,7 +2070,22 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         // 켜진 방 등불(2026-11-21): 바닥을 비추는 빛(반경 = rules.lantern.lamps.radius, 조금 일렁임, 색 = 버프 색)
         if (Core.Sim.Heroes.Lantern.LampRules(f.World) is { } lampRules)
             foreach (var lamp in f.World.Lamps)
-                if (lamp.Lit)
+                if (RitualSigil() is not null)
+                {
+                    // 촛불 주술진(2026-12-04): 켜는 중엔 붙은 촛불마다 작은 빛, 켜지면 진 가운데 위에서 버프 영역만큼(촛대보다 낮은 자리라 높이로 띄움)
+                    if (lamp.Lit)
+                    {
+                        var fade = MathF.Min(1f, lamp.Burn / LampFadeSeconds);
+                        var flicker = 0.9f + 0.1f * MathF.Sin(f.StageTick * 0.21f + lamp.Pos.X * 0.01f);
+                        var (r0, r1, r2, r3) = LightShake.Seeds(null, lamp.Pos);
+                        var (shake, shakeLift) = LightShake.Offset((f.StageTick + _alphaInterp) * World.Dt, r0, r1, r2, r3);
+                        f.ShortLights.Add(new PointLight(lamp.Pos + shake, lampRules.Radius, Lerp(LampLight, LampColor(f.World, lamp), 0.6f), fade * flicker, RitualLightHeight + shakeLift));
+                    }
+                    else for (var i = 0; i < RitualCandles.Count; i++)
+                        if (CandleFlame(lamp, lampRules, i) > 0f)
+                            f.ShortLights.Add(new PointLight(RitualSeat(lamp.Pos, lampRules, i), CandleLightRadius, LampLight, CandleLightIntensity, CandleLightHeight));
+                }
+                else if (lamp.Lit)
                 {
                     var fade = MathF.Min(1f, lamp.Burn / LampFadeSeconds);
                     var flicker = 0.9f + 0.1f * MathF.Sin(f.StageTick * 0.21f + lamp.Pos.X * 0.01f);
@@ -2466,11 +2484,252 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private const float TorchLightRadius = 120f;
     private static readonly Rgb TorchLight = new(255, 150, 70);
 
-    /// <summary>방 등불 받침(월드 층 — 바닥 조명을 받고 안개에 가린다. 불·막대·숯불은 <see cref="DrawLamp"/> 가 안개 위에).</summary>
-    private void DrawLampStands(SpriteBatch batch, WorldFrame f)
+    // ── 촛불 주술진(2026-12-04 사용자 "버프 촛불을 주술진으로"·"주술진 안에 있으면 불이 켜지고") ─────────────
+    // 원작 큰 촛대 대신 바닥 주술진 무늬(직접 제작 — 실제 종교 상징 없음) + 촛대 자리 촛불 다섯. 진 안에 서면 켜는 진행 ⅕ 마다 촛불이 하나씩 붙고(RitualCandles),
+    // 진 밖에서 진행이 줄면 하나씩 꺼진다. 다 켜지면 무늬가 버프 색으로(저주면 핏빛으로 느리게 맥동) 빛난다. 켜는 반경·시간·감소 규칙은 그대로 — 그림만 바뀐다.
+    // 무늬 그림이 없으면 예전 촛대(obj_lamp_stand) → 코드 그림 순으로 돌아간다.
+
+    private const string RitualSigilFile = "own/objects/ritual_sigil.png";
+    /// <summary>무늬 반폭 = 켜는 반경 × 이 값(테두리 고리가 켜는 둘레와 거의 겹침). 바닥이라 세로는 반.</summary>
+    private const float RitualScale = 1.1f;
+    /// <summary>무늬를 미리 줄인 크기(가로 — 세로는 반). 1024² 원본을 실제 표시 크기(1080p 에서 약 260×130px) 가까이 상자 평균으로 줄여 가는 선이 점 샘플링에 끊기지 않게.</summary>
+    private const int RitualSigilWidth = 256;
+    /// <summary>줄일 때 세기 배율(premultiplied 그대로 곱함 — 흰 선이라 색이 바래지 않는다).</summary>
+    private const int RitualSigilGain = 3;
+    /// <summary>바닥 분필 선(월드 층 — 바닥 빛을 받음)·저주 빛 색.</summary>
+    private static readonly Rgb RitualChalk = new(176, 164, 142), RitualCurse = new(210, 30, 40);
+    private const float RitualChalkAlpha = 0.55f;
+    /// <summary>촛불 높이(월드 px — 녹은 정도가 달라 보이게 촛대마다 다름)·반폭.</summary>
+    private static readonly float[] CandleHeights = [12f, 9f, 11f, 8f, 10f];
+    private const float CandleHalfWidth = 2f;
+    private static readonly Rgb CandleWax = new(214, 200, 160), CandleWaxDark = new(146, 126, 92), CandleWaxLight = new(242, 232, 204), CandleWick = new(40, 32, 26);
+    /// <summary>입체 불 촛불 판 크기(월드 px — 불꽃은 판 안에서 가늘게 솟음, 횃불 14×40 의 절반쯤).</summary>
+    private const float CandleFlameWidth = 7f, CandleFlameHeight = 18f;
+    /// <summary>켜는 중 붙은 촛불 하나의 바닥 빛(반경·세기·높이), 켜진 주술진 빛 높이.</summary>
+    private const float CandleLightRadius = 44f, CandleLightIntensity = 0.5f, CandleLightHeight = 12f, RitualLightHeight = 28f;
+    private const float RitualLabelLift = 60f;
+
+    private Texture2D? _ritualSigil;
+    private bool _ritualSigilTried;
+
+    /// <summary>줄인 주술진 무늬(처음 부를 때 한 번 만듦). 그림이 없으면 null.</summary>
+    private Texture2D? RitualSigil()
+    {
+        if (_ritualSigilTried) return _ritualSigil;
+        _ritualSigilTried = true;
+        if (Art.Store.Load(RitualSigilFile) is not { } full) return null;
+        _ritualSigil = Squash(full, RitualSigilWidth, RitualSigilWidth / 2);
+        _app.Log.Info($"RITUAL sigil={full.Width}x{full.Height} -> {_ritualSigil.Width}x{_ritualSigil.Height}");
+        return _ritualSigil;
+    }
+
+    /// <summary><paramref name="full"/> 을 <paramref name="w"/>×<paramref name="h"/> 로 상자 평균 × <see cref="RitualSigilGain"/>(premultiplied 라 그대로 평균해도 테두리가 검게 번지지 않는다).</summary>
+    private static Texture2D Squash(Texture2D full, int w, int h)
+    {
+        var src = new Color[full.Width * full.Height];
+        full.GetData(src);
+        int bx = Math.Max(1, full.Width / w), by = Math.Max(1, full.Height / h), n = bx * by;
+        var dst = new Color[w * h];
+        for (var y = 0; y < h; y++)
+            for (var x = 0; x < w; x++)
+            {
+                int r = 0, g = 0, b = 0, a = 0;
+                for (var yy = y * by; yy < (y + 1) * by && yy < full.Height; yy++)
+                    for (var xx = x * bx; xx < (x + 1) * bx && xx < full.Width; xx++)
+                    {
+                        var c = src[yy * full.Width + xx];
+                        r += c.R; g += c.G; b += c.B; a += c.A;
+                    }
+                // 선이 가늘어(원본 6px → 가로 1.5px·세로 0.75px) 평균만 하면 거의 안 보였다 — 세기를 키워 선 굵기만큼 다시 채움
+                int Gain(int v) => Math.Min(255, v * RitualSigilGain / n);
+                dst[y * w + x] = new Color((byte)Gain(r), (byte)Gain(g), (byte)Gain(b), (byte)Gain(a));
+            }
+        var t = new Texture2D(full.GraphicsDevice, w, h, false, SurfaceFormat.Color) { Name = full.Name + "#ritual" };
+        t.SetData(dst);
+        return t;
+    }
+
+    /// <summary>바닥 무늬 사각형(등각 — 세로 반).</summary>
+    private static RectF RitualRect(Vector2 p, LampRulesDef rules)
+    {
+        var half = rules.KindleRadius * RitualScale;
+        return new RectF(p.X - half, p.Y - half * 0.5f, p.X + half, p.Y + half * 0.5f);
+    }
+
+    /// <summary>촛불 <paramref name="i"/> 의 발(바닥 자리).</summary>
+    private static Vector2 RitualSeat(Vector2 p, LampRulesDef rules, int i)
+    {
+        var half = rules.KindleRadius * RitualScale;
+        var s = RitualCandles.Seats[i];
+        return p + new Vector2(s.X * half, s.Y * half * 0.5f);
+    }
+
+    /// <summary>촛불 불꽃 크기 몫(0 = 꺼짐). 켜짐 = 모두(끄는 중이면 작아짐), 켜는 중 = 붙은 것만.</summary>
+    private static float CandleFlame(Lamp lamp, LampRulesDef rules, int i)
+    {
+        if (lamp.Lit) return 0.55f + 0.45f * MathF.Min(1f, lamp.Burn / LampFadeSeconds);
+        if (!lamp.Ready || rules.KindleTime <= 0f) return 0f;
+        return i < RitualCandles.Lit(lamp.Kindle / rules.KindleTime) ? 0.85f : 0f;
+    }
+
+    /// <summary>
+    /// 주술진 바닥 층(월드 — 바닥 빛을 받고 안개에 가림): 분필 무늬 + 촛불 몸통·심지·촛농 웅덩이, 붙은 촛불은 입체 불(횃불과 같은 불길, 작게).
+    /// 입체 불은 빛 곱한 뒤 한꺼번에 그려지므로 여기(월드 층)서 모은다 — 7층(<see cref="DrawRitualGlow"/>)에서는 이미 늦다.
+    /// </summary>
+    private void DrawRitualFloor(SpriteBatch batch, WorldFrame f, Primitives prim, Texture2D sigil)
     {
         var w = f.World;
-        if (w.Lamps.Count == 0 || !TryLampSprite(w, LampStandSprite, out var sd, out var sh)) return;
+        if (Core.Sim.Heroes.Lantern.LampRules(w) is not { } rules) return;
+        var src = new RectI(0, 0, sigil.Width, sigil.Height);
+        var px = new RectI(0, 0, 1, 1);
+        var lightSrc = new RectI(0, 0, prim.Light.Width, prim.Light.Height);
+        var time = (f.StageTick - 1 + _alphaInterp) * World.Dt;   // 7층 등불 그리기와 같은 시계
+        foreach (var lamp in w.Lamps)
+        {
+            CollectRitualGlow(w, prim, lamp, rules, sigil, time);   // 안개 위 길잡이라 안개 알파와 상관없이
+            var fogA = f.Fog ? FogMath.PosAlpha(w.Visibility, lamp.Pos, f.StageTick, f.HeroDraw) : 1f;
+            if (fogA <= 0f) continue;
+            DrawUnit(batch, sigil, src, RitualRect(lamp.Pos, rules), RitualChalk, RitualChalkAlpha * fogA);
+            for (var i = 0; i < RitualCandles.Count; i++)
+            {
+                var foot = RitualSeat(lamp.Pos, rules, i);
+                var h = CandleHeights[i];
+                var x0 = foot.X - CandleHalfWidth;
+                var x1 = foot.X + CandleHalfWidth;
+                DrawUnit(batch, prim.Light, lightSrc, new RectF(foot.X - 5f, foot.Y - 2f, foot.X + 5f, foot.Y + 2f), CandleWaxDark, 0.8f * fogA, foot.Y);   // 촛농 웅덩이
+                DrawUnit(batch, prim.Pixel, px, new RectF(x0, foot.Y - h, x1, foot.Y), CandleWax, fogA, foot.Y);
+                DrawUnit(batch, prim.Pixel, px, new RectF(x0, foot.Y - h, x0 + 1f, foot.Y), CandleWaxDark, fogA, foot.Y);            // 그늘진 왼쪽
+                DrawUnit(batch, prim.Pixel, px, new RectF(x1 - 1.5f, foot.Y - h, x1 - 0.5f, foot.Y), CandleWaxLight, 0.7f * fogA, foot.Y);   // 밝은 오른쪽
+                DrawUnit(batch, prim.Pixel, px, new RectF(x0, foot.Y - h, x1, foot.Y - h + 1f), CandleWaxLight, 0.8f * fogA, foot.Y);     // 윗면
+                DrawUnit(batch, prim.Pixel, px, new RectF(foot.X - 0.5f, foot.Y - h - 2f, foot.X + 0.5f, foot.Y - h), CandleWick, fogA, foot.Y);
+                var flame = CandleFlame(lamp, rules, i);
+                if (flame <= 0f || _volumeFire is null) continue;
+                var seed = StableHash.ToUnit(StableHash.Of((uint)MathF.Round(lamp.Pos.X), (uint)MathF.Round(lamp.Pos.Y), (uint)i));
+                _volumeFire.AddTorch(foot - new Vector2(0f, h + 1f), CandleFlameWidth * flame, CandleFlameHeight * flame, seed, foot.Y, foot.Y);
+            }
+        }
+    }
+
+    /// <summary>
+    /// 주술진 무늬 빛 모으기(월드 층에서 — 그리기는 빛 곱한 뒤 <see cref="DrawRitualGlows"/>): 켜짐 = 버프 색(저주면 핏빛 느린 맥동) + 진 안 엷은 빛,
+    /// 켤 수 있음 = 엷게 숨 쉬다(어둠 속 길잡이 — 버프를 알면 그 색) 켜는 진행만큼 차오름. 꺼진 뒤 기다림 = 없음.
+    /// </summary>
+    private void CollectRitualGlow(World w, Primitives prim, Lamp lamp, LampRulesDef rules, Texture2D sigil, float time)
+    {
+        var color = LampColor(w, lamp);
+        var src = new RectI(0, 0, sigil.Width, sigil.Height);
+        var dest = RitualRect(lamp.Pos, rules);
+        var phase = lamp.Pos.X * 0.01f;
+        if (lamp.Lit)
+        {
+            var fade = MathF.Min(1f, lamp.Burn / LampFadeSeconds);
+            var curse = Core.Sim.Heroes.Lantern.BuffDef(w, lamp.Buff) is { Curse: true };
+            var pulse = 0.5f + 0.5f * MathF.Sin(time * (curse ? 1.3f : 2f) + phase);
+            var glow = curse ? RitualCurse : color;
+            _ritualGlows.Add(new GlowDraw(sigil, src, dest, glow, (0.6f + 0.3f * pulse) * fade));
+            _ritualGlows.Add(new GlowDraw(prim.Light, new RectI(0, 0, prim.Light.Width, prim.Light.Height), dest, glow, (0.12f + 0.08f * pulse) * fade));
+        }
+        else if (lamp.Ready)
+        {
+            var ratio = rules.KindleTime > 0f ? Math.Clamp(lamp.Kindle / rules.KindleTime, 0f, 1f) : 0f;
+            var pulse = 0.5f + 0.5f * MathF.Sin(time * 2.5f + phase);
+            _ritualGlows.Add(new GlowDraw(sigil, src, dest, color, 0.12f + 0.1f * pulse + 0.45f * ratio));
+        }
+    }
+
+    /// <summary>
+    /// 주술진 무늬 빛(빛 곱한 뒤 더하기 — 어둠 속에서도 보임). 7층에 그렸더니 진 안에 선 주인공 다리·앞 철창 위로 무늬가 덧칠돼(2026-12-04 캡처)
+    /// 바닥 예고 불빛과 같은 판정(<see cref="GroundGlowRenderer.DrawDecals"/> — 바닥 y·법선 버퍼)으로 유닛·세로 벽 픽셀을 건너뛴다.
+    /// 그 버퍼가 없으면 방 깊이로만 가린다: 바닥 무늬라 한 장(발 하나)으로는 무늬를 가로지르는 철창 뒤쪽을 못 가려, 가로 띠 <see cref="RitualStrips"/> 개로 잘라 띠마다 그 아랫변을 발 깊이로.
+    /// </summary>
+    private void DrawRitualGlows(SpriteBatch batch, Matrix toTarget, Effect? depthFx)
+    {
+        if (_ritualGlows.Count == 0) return;
+        if (_groundGlow is not null)
+        {
+            _ritualDecals.Clear();
+            foreach (var g in _ritualGlows)
+                _ritualDecals.Add((g.Texture, new Rectangle(g.Src.X0, g.Src.Y0, g.Src.Width, g.Src.Height), g.Dest, g.Color.ToXna(g.Alpha)));
+            if (_groundGlow.DrawDecals(batch, _ritualDecals, toTarget, new Int2(_worldRT!.Width, _worldRT.Height))) return;
+        }
+        batch.Begin(SpriteSortMode.Deferred, BlendState.Additive, SamplerState.LinearClamp, depthFx is not null ? DepthRead : DepthStencilState.None, RasterizerState.CullNone, depthFx, toTarget);
+        foreach (var g in _ritualGlows)
+        {
+            var tex = g.Texture;
+            var color = g.Color.ToXna(g.Alpha);
+            var h = g.Dest.Y1 - g.Dest.Y0;
+            var sx = (g.Dest.X1 - g.Dest.X0) / g.Src.Width;
+            for (var k = 0; k < RitualStrips; k++)
+            {
+                var r0 = g.Src.Y0 + g.Src.Height * k / RitualStrips;
+                var r1 = g.Src.Y0 + g.Src.Height * (k + 1) / RitualStrips;
+                if (r1 <= r0) continue;
+                var y0 = g.Dest.Y0 + h * (r0 - g.Src.Y0) / g.Src.Height;
+                var y1 = g.Dest.Y0 + h * (r1 - g.Src.Y0) / g.Src.Height;
+                batch.Draw(tex, new XnaVector2(g.Dest.X0, y0), new Rectangle(g.Src.X0, r0, g.Src.Width, r1 - r0), color, 0f, XnaVector2.Zero,
+                           new XnaVector2(sx, (y1 - y0) / (r1 - r0)), SpriteEffects.None, Math.Clamp(y1 / 4096f, 1e-5f, 1f));
+            }
+        }
+        batch.End();
+    }
+
+    private const int RitualStrips = 16;
+    private readonly List<GlowDraw> _ritualGlows = new(8);
+    private readonly List<(Texture2D Texture, Rectangle Source, RectF Dest, Color Color)> _ritualDecals = new(8);
+
+    /// <summary>
+    /// 주술진 촛불 빛(7층 — 안개 위 가산): 켜짐 = 촛불마다 버프 색 빛무리 + 영역 고리.
+    /// 켤 수 있음 = 붙은 촛불은 따뜻한 빛무리, 다음 촛불 심지는 진행만큼 달아오르고, 나머지는 숯불(버프를 알면 그 색).
+    /// 입체 불이 없으면 불꽃도 빛무리로 그린다. 무늬 빛은 <see cref="CollectRitualGlow"/>.
+    /// </summary>
+    private void DrawRitualGlow(Primitives prim, Lamp lamp, float time, LampRulesDef rules, Texture2D sigil)
+    {
+        var w = _world!;
+        var color = LampColor(w, lamp);
+        var phase = lamp.Pos.X * 0.01f;
+        Vector2 Tip(int i) => RitualSeat(lamp.Pos, rules, i) - new Vector2(0f, CandleHeights[i] + 1f);
+        void Flame(int i, float scale, Rgb halo, float alpha)
+        {
+            var tip = Tip(i);
+            if (_volumeFire is null)
+            {
+                Glow(prim, tip - new Vector2(0f, 3f * scale), 5f * scale, LampFlame, alpha);
+                Glow(prim, tip - new Vector2(0f, 2f * scale), 2f * scale, new Rgb(255, 236, 190), alpha);
+            }
+            Glow(prim, tip - new Vector2(0f, 4f), 9f * scale, halo, 0.45f * alpha);
+        }
+        if (lamp.Lit)
+        {
+            var fade = MathF.Min(1f, lamp.Burn / LampFadeSeconds);
+            for (var i = 0; i < RitualCandles.Count; i++) Flame(i, CandleFlame(lamp, rules, i), color, fade);
+            LampZone(prim, lamp, rules, color, fade, time);
+        }
+        else if (lamp.Ready)
+        {
+            var ratio = rules.KindleTime > 0f ? Math.Clamp(lamp.Kindle / rules.KindleTime, 0f, 1f) : 0f;
+            var lit = RitualCandles.Lit(ratio);
+            var ember = RitualCandles.Ember(ratio);
+            var pulse = 0.5f + 0.5f * MathF.Sin(time * 2.5f + phase);
+            for (var i = 0; i < RitualCandles.Count; i++)
+            {
+                if (i < lit) Flame(i, 0.85f, LampFlame, 0.9f);
+                else if (i == lit) Glow(prim, Tip(i), 2f + 4f * ember + pulse, Lerp(color, LampFlame, ember), 0.6f + 0.4f * ember);   // 다음 심지가 달아오름
+                else Glow(prim, Tip(i), 2f + pulse, color, 0.6f);                                                                    // 숯불
+            }
+        }
+    }
+
+    /// <summary>방 등불 받침(월드 층 — 바닥 조명을 받고 안개에 가린다. 불·막대·숯불은 <see cref="DrawLamp"/> 가 안개 위에).</summary>
+    private void DrawLampStands(SpriteBatch batch, WorldFrame f, Primitives prim)
+    {
+        var w = f.World;
+        if (w.Lamps.Count == 0) return;
+        if (RitualSigil() is { } sigil)
+        {
+            DrawRitualFloor(batch, f, prim, sigil);
+            return;
+        }
+        if (!TryLampSprite(w, LampStandSprite, out var sd, out var sh)) return;
         foreach (var lamp in w.Lamps)
         {
             var fogA = f.Fog ? FogMath.PosAlpha(w.Visibility, lamp.Pos, f.StageTick, f.HeroDraw) : 1f;
@@ -2485,6 +2744,11 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     {
         var p = lamp.Pos;
         var w = _world!;
+        if (RitualSigil() is { } sigil && rules is not null)
+        {
+            DrawRitualGlow(prim, lamp, time, rules, sigil);
+            return;
+        }
         if (TryLampSprite(w, LampStandSprite, out _, out _))
         {
             DrawLampCandles(prim, lamp, time, rules);
@@ -3267,7 +3531,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var text = LampBuffLabel(buff);
             const float size = 14f;
             var m = _ui.MeasureText(text, size);
-            var at = lamp.Pos - f.Camera - new Vector2(m.X * 0.5f, LampLabelLift);
+            var at = lamp.Pos - f.Camera - new Vector2(m.X * 0.5f, RitualSigil() is not null ? RitualLabelLift : LampLabelLift);
             var a = lamp.Ready ? 0.9f : 0.5f;
             foreach (var o in CritOutline) _ui.Text(text, at + o, size, Rgb.Black, a * 0.85f);
             _ui.Text(text, at, size, buff.Color, a);
@@ -3544,6 +3808,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _meteors?.Dispose();
         _fireWall?.Dispose();
         _volumeFire?.Dispose();
+        _ritualSigil?.Dispose();
         _portal?.Dispose();
         _blizzard?.Dispose();
         _iceCrystals?.Dispose();

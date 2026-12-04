@@ -35,7 +35,8 @@ public readonly record struct CheatResult(string Message, int? WarpTo = null);
 /// <c>spawn … at X Y</c> — 주인공 둘레 대신 하위 칸 (X, Y) 둘레에 소환. <c>mana</c> — 마나 무한(켜고 끄기, 다음 방에도 이어짐). 그림 쪽 <c>view</c>(디버그 화면)는 콘솔 창이 처리</item>
 /// <item>2026-12-03 디버깅 도구: <c>pause</c> — 판 멈춤 켜고 끄기, <c>step [N]</c> — 멈춘 채 앱 틱 N 개(기본 1, 최대 <see cref="MaxSteps"/>)만 돌림, <c>slow X|off</c> — 판을 X 배 빠르기로(보스 처치 슬로모션 길).
 /// 그림 쪽 <c>reload room</c>(방 메시·질감·횃불 자리 다시 읽기)은 콘솔 창이 처리</item>
-/// <item>2026-11-29(기둥·석관 그림자 확인용): <c>tp X Y</c> — 주인공을 하위 칸(X, Y — 0 부터, 메가타일 하나 = 2칸) 바닥 가운데로 옮긴다. 걷기 막힘 칸이면 거절</item>
+/// <item>2026-11-29(기둥·석관 그림자 확인용): <c>tp X Y</c> — 주인공을 하위 칸(X, Y — 0 부터, 메가타일 하나 = 2칸) 바닥 가운데로 옮긴다. 걷기 막힘 칸이면 거절.
+/// 2026-12-04(촛불 주술진 확인용): <c>tp lamp [N]</c> — N 번째(1 부터, 기본 1) 방 등불 가운데로. 방 첫 틱 전이면(<c>--cheat</c>) 등불을 먼저 놓는다(같은 자리 — 난수 없음)</item>
 /// </list>
 /// </summary>
 public static class CheatCommands
@@ -50,7 +51,7 @@ public static class CheatCommands
         switch (parts[0])
         {
             case "help":
-                return new CheatResult("clear · next · room N · boss · rooms · god · sight [N|+N|-N|reset] · weapon [대상 N|+N|max] · learn 주문·패시브 [레벨] [버릴 칸] · spawn 적 [수] [elite|unique] [at X Y] · drop 획득물 [수] · tp X Y · kill [fire|ice|hit] [N] · burn [초] · freeze [초] · hold · mana · pause · step [N] · slow [X|off] · view [ao|light|normal|ground|height|marks|off] · reload room · heal · gold N · lvup N · shards N · portal [open|close] [red]");
+                return new CheatResult("clear · next · room N · boss · rooms · god · sight [N|+N|-N|reset] · weapon [대상 N|+N|max] · learn 주문·패시브 [레벨] [버릴 칸] · spawn 적 [수] [elite|unique] [at X Y] · drop 획득물 [수] · tp X Y|lamp [N] · kill [fire|ice|hit] [N] · burn [초] · freeze [초] · hold · mana · pause · step [N] · slow [X|off] · view [ao|light|normal|ground|height|marks|off] · reload room · heal · gold N · lvup N · shards N · portal [open|close] [red]");
             case "sight":
                 return Sight(session, parts.Length > 1 ? parts[1] : null);
             case "clear":
@@ -183,12 +184,24 @@ public static class CheatCommands
     private static CheatResult Teleport(World world, string[] args)
     {
         if (world.Arena is not { } grid) return new CheatResult("맵이 없는 판이다");
+        if (args.Length > 0 && args[0] == "lamp") return TeleportLamp(world, args[1..]);
         if (args.Length < 2 || !int.TryParse(args[0], NumberStyles.None, CultureInfo.InvariantCulture, out var tx)
             || !int.TryParse(args[1], NumberStyles.None, CultureInfo.InvariantCulture, out var ty))
             return new CheatResult($"tp X Y (0~{grid.Size - 1})");
         if (!grid.IsWalkable(tx, ty)) return new CheatResult($"({tx}, {ty}) 는 걸을 수 없는 칸이다");
         world.Hero.Pos = world.Hero.PrevPos = grid.Iso.CellCenter(tx, ty);
         return new CheatResult($"주인공 → ({tx}, {ty})");
+    }
+
+    /// <summary>주인공을 N 번째 방 등불 가운데로(클래스 설명 <c>tp lamp</c>). 방 첫 틱 전이면 <see cref="Lantern.Tick"/> 의 놓기 단계만 먼저(그 틱엔 놓기만 한다).</summary>
+    private static CheatResult TeleportLamp(World world, string[] args)
+    {
+        if (!world.LampsPlaced) Lantern.Tick(world);
+        if (world.Lamps.Count == 0) return new CheatResult("이 방에는 등불이 없다");
+        var n = args.Length > 0 && int.TryParse(args[0], NumberStyles.None, CultureInfo.InvariantCulture, out var v) ? v : 1;
+        if (n < 1 || n > world.Lamps.Count) return new CheatResult($"tp lamp N (1~{world.Lamps.Count})");
+        world.Hero.Pos = world.Hero.PrevPos = world.Lamps[n - 1].Pos;
+        return new CheatResult($"주인공 → 등불 {n}/{world.Lamps.Count}");
     }
 
     /// <summary>명령 이름(Tab 자동 완성 — 2026-11-28). <c>shards</c>·<c>portal</c> 은 콘솔 창이 직접 처리하지만 완성 목록에는 넣는다.</summary>
@@ -203,6 +216,7 @@ public static class CheatCommands
         "portal" => ["close", "open", "red"],
         "kill" => ["fire", "hit", "ice"],
         "slow" => ["off"],
+        "tp" => ["lamp"],
         "reload" => ["room"],
         "view" => ["ao", "ground", "height", "light", "marks", "normal", "off"],
         "weapon" => session is null ? ["all", "max"]
