@@ -22,6 +22,11 @@ public sealed record WeaponDef : IDef
     /// <summary>영구 해금 전엔 보상 후보에 나오지 않음(2026-11-15 — <c>rules.meta.upgrades[].unlocks</c>).</summary>
     public bool MetaLocked { get; init; }
     /// <summary>
+    /// 플레이어 후보(2026-12-04 사용자 "코프스·플레임 웨이브 제외, 독·비전 등은 일단 제외 — 나중에 적들이 쓰는 마법으로 둘지도"): false 면 레벨업·상자·시작 마법서·해금 후보에서 빠진다.
+    /// 정의·그림·소리는 남겨 둔다(치트 <c>learn</c> 은 그대로 배움 — 미리보기·시험용).
+    /// </summary>
+    public bool Offered { get; init; } = true;
+    /// <summary>
     /// 주문 서클 1~5(2026-11-17 사용자 결정). 높을수록 늦게 열리고(<c>rules.rooms.circle_from</c> — 방 깊이) 마나·쿨·시전이 크다.
     /// 같은 서클끼리는 힘 예산을 맞추고 모양(한 대상·범위·제어·지속)만 다르게 — 고를 때 고민이 생기게.
     /// </summary>
@@ -157,8 +162,8 @@ public sealed record EvolutionDef : IDef
 /// v0.9.1(V9, 6.19 "물약 칸"): <see cref="PotionStack"/>(JSON <c>potion_stack</c>) = 체력 물약 — 닿으면 물약 칸에 하나 쌓인다(바로 마시지 않음). 칸이 가득이면 안 집힌다(그대로 남음).
 /// v0.8 까지의 <c>heal</c>(닿는 순간 <c>amount</c> 회복)을 바꿨다 — 6.19 의 <c>PickupEffect.PotionStack</c> 은 이 열거형 값이다(13장 WP1g 구현 기록).
 /// </summary>
-/// <summary>주문 원소(2026-11-18, JSON <c>magic</c>·<c>fire</c>·<c>lightning</c>·<c>cold</c>·<c>poison</c> — 독 2026-11-18). 기본 비전.</summary>
-public enum Element : byte { Magic, Fire, Lightning, Cold, Poison }
+/// <summary>주문 원소(2026-11-18, JSON <c>magic</c>·<c>fire</c>·<c>lightning</c>·<c>cold</c>·<c>poison</c>·<c>wind</c> — 독 2026-11-18, 바람 2026-12-04). 기본 비전.</summary>
+public enum Element : byte { Magic, Fire, Lightning, Cold, Poison, Wind }
 
 /// <summary>불 무기가 탐을 거는 맞힘(2026-11-30, JSON <c>burn</c>: <c>none</c>·<c>ground</c>·<c>all</c> — <see cref="WeaponDef.Burn"/>).</summary>
 public enum BurnMode : byte { None, Ground, All }
@@ -171,8 +176,9 @@ public sealed record ResistDef
     public float Lightning { get; init; }
     public float Cold { get; init; }
     public float Poison { get; init; }
+    public float Wind { get; init; }
 
-    public float Of(Element e) => e switch { Element.Fire => Fire, Element.Lightning => Lightning, Element.Cold => Cold, Element.Poison => Poison, _ => Magic };
+    public float Of(Element e) => e switch { Element.Fire => Fire, Element.Lightning => Lightning, Element.Cold => Cold, Element.Poison => Poison, Element.Wind => Wind, _ => Magic };
 }
 
 public enum PickupKind : byte { Xp, Gold, PotionStack, Surge, Magnet, Chest, Reward, ManaPotionStack, RejuvPotionStack }   // 끝 둘 2026-11-15 마나·회복 물약

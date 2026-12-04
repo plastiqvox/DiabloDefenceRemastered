@@ -49,6 +49,12 @@
     { "id": "snd_elecimp",  "files": ["d1/sound/sfx/misc/elecimp1.wav"], "category": "weapon_hit", "pitch_jitter": 0.05 },
     // 감전 발동(2026-11-19) — 직접 합성한 소리(원작 아님, tools/make-own-sounds.ps1 → OwnAssets/sound, 출력 Assets/own/sound)
     { "id": "snd_electrocute", "files": ["own/sound/electrocute.wav"], "category": "weapon_hit", "pitch_jitter": 0.05 },
+    // 바람 주문(2026-12-04) — 직접 합성한 휘잉 소리(같은 스크립트 -WindOnly)
+    { "id": "snd_wind_twister",   "files": ["own/sound/wind_twister.wav"],   "category": "weapon_fire" },
+    { "id": "snd_wind_tornado",   "files": ["own/sound/wind_tornado.wav"],   "category": "weapon_fire" },
+    { "id": "snd_wind_hurricane", "files": ["own/sound/wind_hurricane.wav"], "category": "weapon_fire" },
+    { "id": "snd_wind_armor",     "files": ["own/sound/wind_armor.wav"],     "category": "weapon_fire" },
+    { "id": "snd_wind_vortex",    "files": ["own/sound/wind_vortex.wav"],    "category": "weapon_fire" },
     // 적 투사체: 화살(같은 이름이 sfx\items 에도 있지만 원작 활 소리는 misc — 기획 12.7 v0.5)
     { "id": "snd_bfire",    "files": ["d1/sound/sfx/misc/bfire.wav"],    "category": "monster" },
 

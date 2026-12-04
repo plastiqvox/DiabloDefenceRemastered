@@ -11,7 +11,7 @@ public enum Faction : byte { Hero, Enemy, Ally, Neutral }
 public enum KillCause : byte { Damage, Collapse, Culled }
 
 [Flags]
-public enum DamageFlags : byte
+public enum DamageFlags : ushort
 {
     None = 0,
     /// <summary>피격 무적을 무시한다.</summary>
@@ -30,6 +30,8 @@ public enum DamageFlags : byte
     Amplify = 64,
     /// <summary>냉기 원소의 발동 피해(2026-12-03 산산조각 조각 — 무기 칸이 없는 주인공 피해를 냉기로). 맞은 뒤 냉기 쌓임은 그대로 한다.</summary>
     Cold = 128,
+    /// <summary>바람 원소의 발동 피해(2026-12-04 돌개바람 — 무기 칸이 없는 주인공 피해를 바람으로). 맞은 뒤 휘말림은 그대로 건다. 8 비트가 차서 열거형을 ushort 로 넓혔다.</summary>
+    Wind = 256,
 }
 
 /// <summary>

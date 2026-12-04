@@ -117,9 +117,9 @@ public class ElementDoorTests
         var tome = d.Rewards.Get("reward_tome");
         Assert.Equal(Element.Fire, p.DoorTag(elixir, next, 0f, 0.99f));     // 0.7 아래 → 가진 주문의 원소
         Assert.Equal(Element.Fire, p.DoorTag(tome, next, 0.69f, 0.5f));
-        // 0.7 이상 → 후보가 있는 원소 중 균등(엘릭서 = 원소 패시브가 있는 불·번개·냉기, 열거 순)
+        // 0.7 이상 → 후보가 있는 원소 중 균등(엘릭서 = 원소 패시브가 있는 불·번개·냉기·바람 — 2026-12-04 바람 숙련, 열거 순)
         Assert.Equal(Element.Fire, p.DoorTag(elixir, next, 0.9f, 0f));
-        Assert.Equal(Element.Cold, p.DoorTag(elixir, next, 0.9f, 0.99f));
+        Assert.Equal(Element.Wind, p.DoorTag(elixir, next, 0.9f, 0.99f));
         var seen = new HashSet<Element>();
         for (var k = 0; k < 20; k++) seen.Add(p.DoorTag(tome, next, 0.9f, k / 20f)!.Value);
         Assert.True(seen.Count >= 3 && seen.Contains(Element.Cold) && seen.Contains(Element.Lightning), string.Join(",", seen));   // 가지지 않은 원소로 갈아탈 수 있음

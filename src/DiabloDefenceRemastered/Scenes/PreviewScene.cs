@@ -699,9 +699,8 @@ public sealed class PreviewScene : IScene, IDisposable
             var scale = Math.Min(fx.Scale ?? 1f, 80f / Math.Max(1, sprite.Frame.Y));
             Art.DrawFrame(batch, sprite, "", 0, sample.Frame1, pos.ToXna(), scale, fx.Tint.ToXna(fx.Alpha));
         }
-        else if (pj is not null)
+        else if (pj?.Sprite?.Def is { } sprite)
         {
-            var sprite = pj.Sprite.Def;
             var dir = (int)(_now / 20 % Math.Max(1, sprite.Directions));
             var frame1 = 1 + (int)(t / 0.05f) % Math.Max(1, sprite.Frames);
             Art.DrawFrame(batch, sprite, "", dir, frame1, pos.ToXna(), pj.Scale, pj.Tint.ToXna());

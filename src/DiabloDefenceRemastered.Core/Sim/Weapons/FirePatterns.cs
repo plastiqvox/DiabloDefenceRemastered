@@ -28,13 +28,13 @@ public interface IFirePattern
     bool HoldsCooldownWhileActive => false;
 }
 
-/// <summary>발사 패턴(homing·straight_explode·orbit·ricochet·fan·charged_bolt·nova·ground_pool·turret·meteor·spiral·curse·corpse_explosion·summon·stream). 등록 이름 = <see cref="IFirePattern.Id"/>.</summary>
+/// <summary>발사 패턴(homing·straight_explode·orbit·ricochet·fan·charged_bolt·nova·ground_pool·turret·meteor·spiral·curse·corpse_explosion·summon·stream·storm·ward). 등록 이름 = <see cref="IFirePattern.Id"/>.</summary>
 public static class FirePatterns
 {
     public static readonly IReadOnlyList<IFirePattern> All =
     [
         new HomingPattern(), new StraightExplodePattern(), new OrbitPattern(), new RicochetPattern(), new FanPattern(), new FanPattern("charged_bolt", wander: true), new GroundPoolPattern(), new TurretPattern(),
-        new MeteorPattern(), new SpiralPattern(), new CursePattern(), new CorpseExplosionPattern(), new SummonPattern(), new StreamPattern(), new NovaPattern(),
+        new MeteorPattern(), new SpiralPattern(), new CursePattern(), new CorpseExplosionPattern(), new SummonPattern(), new StreamPattern(), new NovaPattern(), new StormPattern(), new WardPattern(),
     ];
 
     public static IFirePattern Get(string id)
@@ -784,5 +784,101 @@ internal sealed class TurretPattern : IFirePattern
             hz.Facing = d;
             hz.AttackTick = world.Tick;
         }
+    }
+}
+
+/// <summary>
+/// 폭풍(2026-12-04 사용자 "썬더 스톰" — 디아2 소서리스 썬더 스톰): 쓰면 <c>duration</c> 초 동안 켜져 <c>burst_interval</c> 마다 주인공 둘레 <c>base.range</c> 안
+/// 아무 적 하나(<c>random_in_radius</c> — 고정 대상을 먼저 노리지 않음)에 하늘에서 번개가 떨어진다. 떨어진 자리 반경 <c>radius</c> 안 적 모두 피해(메테오처럼 맞히지 않는
+/// 표시 투사체가 곧바로 터짐 — 그림은 투사체 정의 <c>explosion.effect</c>). 폭풍은 주인공을 따라다닌다. 켜진 동안 쿨이 흐르지 않는다(끝난 뒤 쿨).
+/// 둘레에 적이 없으면 그 틱은 쉬고 다음 틱에 다시 찾는다(헛번개 없음).
+/// </summary>
+internal sealed class StormPattern : IFirePattern
+{
+    public string Id => "storm";
+    public IReadOnlyList<string> LevelKeys { get; } = ["damage", "radius", "duration", "cooldown", "burst_interval"];
+    public IReadOnlyList<string> NullableKeys { get; } = [];
+    public string? CountKey => null;
+    public IReadOnlyList<string> AreaKeys { get; } = ["radius"];
+    public IReadOnlyList<string> DurationKeys { get; } = ["duration"];
+    public bool HoldsCooldownWhileActive => true;
+
+    /// <summary>쓴 뒤 첫 번개까지(초) — 시전 동작이 끝나자마자 한 번 떨어지게 짧게.</summary>
+    public const float FirstStrike = 0.15f;
+    /// <summary><c>base.range</c> 가 없을 때 번개가 떨어지는 둘레 반경(px).</summary>
+    public const float DefaultRange = 320f;
+
+    public bool Fire(World world, int slotIndex, ref WeaponSlot slot, in WeaponStats stats)
+    {
+        slot.Pattern.Active = true;
+        slot.Pattern.Timer = stats.Duration;
+        slot.Pattern.BurstTimer = FirstStrike;
+        return true;
+    }
+
+    public void Tick(World world, int slotIndex, ref WeaponSlot slot, in WeaponStats stats)
+    {
+        if (!slot.Pattern.Active) return;
+        slot.Pattern.Timer -= World.Dt;
+        if (slot.Pattern.Timer <= 0f)
+        {
+            slot.Pattern.Active = false;
+            return;
+        }
+        slot.Pattern.BurstTimer -= World.Dt;
+        if (slot.Pattern.BurstTimer > 0f) return;
+        var range = stats.Range > 0f ? stats.Range : DefaultRange;
+        if (Targetings.Create("random_in_radius", range).Aim(world, world.Hero.Pos, 1, out var point, out _) != AimResult.Target) return;
+        slot.Pattern.BurstTimer = MathF.Max(0.1f, stats.BurstInterval);
+        var p = HeroShots.Spawn(world, slotIndex, slot.Def!, stats with { Lifetime = World.Dt }, point, new Vector2(0f, 1f), 0f);
+        p.Motion = MotionKind.Straight;
+        p.NoHit = true;
+        p.RangeLeft = float.PositiveInfinity;
+        p.ExplodeRadius = stats.Radius;
+        p.ExplodeDamage = stats.Damage;
+    }
+}
+
+/// <summary>
+/// 보호막(2026-12-04 사용자 "바람 서클 2·4 채워줘" — 디아2 드루이드 사이클론 아머): 쓰면 최대 체력의 <c>shield_pct</c> 만큼 피해를 대신 받는 막(<c>Hero.Shield</c> —
+/// 수호자 보호막과 같은 칸, 더 큰 쪽)을 <c>duration</c> 초 동안 두른다. 막이 다 깎이거나 시간이 끝나면 꺼지고 그때부터 쿨이 흐른다.
+/// 디아2 는 원소 피해만 막지만 여기 적은 대부분 몸으로 치므로 모든 피해를 막는다. 그림은 주인공 둘레를 도는 바람 띠(<c>WhirlwindArt.AddArmor</c>).
+/// </summary>
+public sealed class WardPattern : IFirePattern
+{
+    public string Id => "ward";
+    public IReadOnlyList<string> LevelKeys { get; } = ["shield_pct", "duration", "cooldown"];
+    public IReadOnlyList<string> NullableKeys { get; } = [];
+    public string? CountKey => null;
+    public IReadOnlyList<string> AreaKeys { get; } = [];
+    public IReadOnlyList<string> DurationKeys { get; } = ["duration"];
+    public bool HoldsCooldownWhileActive => true;
+
+    /// <summary>그 레벨 막 크기 = 최대 체력 × <c>shield_pct</c>.</summary>
+    public static float Amount(Hero hero, WeaponDef def, int level) =>
+        def.Levels.TryGetValue("shield_pct", out var col) && col.Length > 0 ? hero.MaxHp * (col[Math.Clamp(level - 1, 0, col.Length - 1)] ?? 0f) : 0f;
+
+    public bool Fire(World world, int slotIndex, ref WeaponSlot slot, in WeaponStats stats)
+    {
+        var hero = world.Hero;
+        var amount = Amount(hero, slot.Def!, slot.Level);
+        if (amount <= 0f) return false;
+        hero.Shield = MathF.Max(hero.Shield, amount);
+        hero.ShieldTime = MathF.Max(hero.ShieldTime, stats.Duration);
+        slot.Pattern.Active = true;
+        return true;
+    }
+
+    public void Tick(World world, int slotIndex, ref WeaponSlot slot, in WeaponStats stats)
+    {
+        if (slot.Pattern.Active && (world.Hero.Shield <= 0f || world.Hero.ShieldTime <= 0f || world.Hero.Dead)) slot.Pattern.Active = false;
+    }
+
+    /// <summary>이 주인공이 지금 바람 막(이 패턴 칸이 켜짐)을 두르고 있나 — 그리기가 수호자 금빛 덧칠 대신 바람 띠를 그린다.</summary>
+    public static bool Active(Hero hero)
+    {
+        for (var i = 0; i < WeaponSlots.SlotCount; i++)
+            if (hero.Weapons[i].Def is { Pattern: "ward" } && hero.Weapons[i].Pattern.Active) return true;
+        return false;
     }
 }

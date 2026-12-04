@@ -8,8 +8,11 @@ namespace DiabloDefenceRemastered.Core.Sim.Weapons;
 /// <item>냉기: 맞으면 늘 둔화(<see cref="ChillPct"/>·<see cref="ChillTime"/>), <see cref="ColdWindow"/> 초 안에 <see cref="FreezeStacks"/> 번이면 <see cref="FreezeTime"/> 초 얼음
 /// (기절 — 보스·중간 보스 면역), 언 적은 받는 피해 +<see cref="FrozenBonus"/>.</item>
 /// <item>비전: 효과 없음.</item>
-/// <item>패시브(2026-12-03 재편 — gdd 74.3): 원소 숙련 <c>fire_pct</c>·<c>cold_pct</c>·<c>lightning_pct</c>(그 원소 피해 ×), <c>burn_pct</c>(탐·불씨 터짐 ×), <c>freeze_time</c>(얼음 +초), <c>freeze_stacks_down</c>(얼기까지 −),
-/// <c>lightning_floor</c>(흔들림 하한 +), 산산조각 <c>frozen_pct</c>(언 적 추가 피해 +), 연쇄 감전 <c>shock_chance</c>(감전 확률 +)·<c>chain_shock</c>(감전 때 가까운 적 둘에게 튐).</item>
+/// <item>바람(2026-12-04 사용자 "드루이드 바람 마법을 다른 원소처럼 계층적으로"): 맞은 적을 밀치지 않고 그 바람(투사체 가운데·장판 가운데) 쪽으로 <see cref="Pull(WeaponDef)"/> px(+ 바람 숙련 <c>wind_pull</c>) 끌어당긴다(휘말림 —
+/// 흩어진 적을 모아 다른 범위 주문과 짝이 됨). 넉백 저항·면역(보스·중간 보스)이 그대로 깎는다. 판정은 <c>ProjectilesSystem.HitOne</c>.</item>
+/// <item>패시브(2026-12-03 재편 — gdd 74.3): 원소 숙련 <c>fire_pct</c>·<c>cold_pct</c>·<c>lightning_pct</c>·<c>wind_pct</c>(2026-12-04)(그 원소 피해 ×), <c>burn_pct</c>(탐·불씨 터짐 ×), <c>freeze_time</c>(얼음 +초), <c>freeze_stacks_down</c>(얼기까지 −),
+/// <c>lightning_floor</c>(흔들림 하한 +), 산산조각 <c>frozen_pct</c>(언 적 추가 피해 +), 연쇄 감전 <c>shock_chance</c>(감전 확률 +)·<c>chain_shock</c>(감전 때 가까운 적 둘에게 튐),
+/// 돌개바람(2026-12-04) — 바람에 맞으면 <see cref="CaughtWindow"/> 초 휘말림(<c>Enemy.CaughtTime</c>), 휘말린 적 받는 피해 + <c>caught_pct</c>, 휘말린 채 죽으면 <c>whirl_burst</c>(<c>Procs.OnKill</c>).</item>
 /// <item>저항: 적 정의 <c>resist</c> — 받는 피해 × (1 − 값), 값 −1..0.9.</item>
 /// </list>
 /// 주인공 → 적 피해에만. <c>DamageResolve</c> 가 피해 전 <see cref="DamageMul"/>, 피해 뒤 <see cref="OnHit"/>, 무기 단계 앞 <c>Procs.Tick</c> 이 <see cref="Tick"/>.
@@ -27,6 +30,26 @@ public static class Elements
     public const int FreezeStacks = 4;
     /// <summary>독(2026-11-18 네크로맨서): 맞는 순간은 피해의 <see cref="PoisonInstant"/> 만, 무기 원값의 <see cref="PoisonShare"/> 를 <see cref="PoisonTime"/> 초 동안 나눠 줌(늦지만 합이 큼).</summary>
     public const float PoisonInstant = 0.25f, PoisonShare = 1f, PoisonTime = 4f, PoisonTick = 0.5f;
+
+    /// <summary>바람 끌어당김 기본값(px, 무기 <c>base.pull</c> 이 없을 때).</summary>
+    public const float WindPull = 12f;
+
+    /// <summary>휘말림 창(초 — 바람에 맞은 뒤 이만큼 돌개바람·<c>caught_pct</c> 대상, 2026-12-04).</summary>
+    public const float CaughtWindow = 2f;
+
+    /// <summary>
+    /// 바람 무기가 맞힐 때 끌어당기는 거리(px): 무기(진화면 재료 무기) 원소가 바람이면 <c>base.pull</c>(없으면 <see cref="WindPull"/>), 아니면 0.
+    /// </summary>
+    public static float Pull(WeaponDef? weapon)
+    {
+        if (weapon is null) return 0f;
+        var root = weapon.BaseWeapon?.Def ?? weapon;
+        if (weapon.Element != Element.Wind && root.Element != Element.Wind) return 0f;
+        return weapon.Base.TryGetValue("pull", out var v) || root.Base.TryGetValue("pull", out v) ? MathF.Max(0f, v) : WindPull;
+    }
+
+    /// <summary>주인공 바람 숙련(<c>wind_pull</c>)까지 더한 끌어당김 거리 — 바람이 아니면 0(숙련만으로 끌지 않음). 판정(투사체·장판)은 이쪽을 쓴다.</summary>
+    public static float Pull(World w, WeaponDef? weapon) => Pull(weapon) is > 0f and var p ? p + MathF.Max(0f, w.Hero.Stats[StatKey.WindPull]) : 0f;
 
     /// <summary>얼 때 그 자리 얼음 터짐(2026-11-18 사용자 "얼어 보이는 시각 효과" — 그림만, 피해 없음). 이펙트 정의가 없으면 그리지 않는다.</summary>
     public const string FreezeEffect = "fx_frostnova_hit";
@@ -77,6 +100,7 @@ public static class Elements
         if ((r.Flags & DamageFlags.Burn) != 0) return Element.Fire;
         if ((r.Flags & DamageFlags.Poison) != 0) return Element.Poison;
         if ((r.Flags & DamageFlags.Cold) != 0) return Element.Cold;   // 산산조각 조각(2026-12-03)
+        if ((r.Flags & DamageFlags.Wind) != 0) return Element.Wind;   // 돌개바람(2026-12-04)
         return r.From == Faction.Hero && r.WeaponSlot >= 0 && r.WeaponSlot < WeaponSlots.SlotCount && w.Hero.Weapons[r.WeaponSlot].Def is { } d ? d.Element : Element.Magic;
     }
 
@@ -89,9 +113,10 @@ public static class Elements
         var m = 1f - Math.Clamp(resist, -1f, 0.9f);
         var s = w.Hero.Stats;
         if (e.FrozenTime > 0f) m *= 1f + FrozenBonus + MathF.Max(0f, s[StatKey.FrozenPct]);   // 산산조각(2026-12-03)이 더함
+        if (e.CaughtTime > 0f && s[StatKey.CaughtPct] > 0f) m *= 1f + s[StatKey.CaughtPct];                     // 돌개바람(2026-12-04): 휘말린 적 받는 피해 +(기본 덤은 없음)
         if (e.CurseTime > 0f) m *= 1f + e.CurseAmp;                                // 앰플리파이 데미지·디크레피파이(저주)
         // 원소 숙련(2026-12-03 패시브 재편): 그 원소 피해 ×, 탐 틱·불씨 터짐(Burn)은 탐 피해 × 도
-        m *= 1f + MathF.Max(0f, el switch { Element.Fire => s[StatKey.FirePct], Element.Cold => s[StatKey.ColdPct], Element.Lightning => s[StatKey.LightningPct], _ => 0f });
+        m *= 1f + MathF.Max(0f, el switch { Element.Fire => s[StatKey.FirePct], Element.Cold => s[StatKey.ColdPct], Element.Lightning => s[StatKey.LightningPct], Element.Wind => s[StatKey.WindPct], _ => 0f });
         if ((r.Flags & DamageFlags.Burn) != 0) m *= 1f + MathF.Max(0f, s[StatKey.BurnPct]);
         if (el == Element.Lightning) m *= w.Rng.Weapon.Range(MathF.Min(LightningMax, LightningMin + MathF.Max(0f, s[StatKey.LightningFloor])), LightningMax);
         if (el == Element.Poison && (r.Flags & DamageFlags.Poison) == 0) m *= PoisonInstant;   // 독은 맞는 순간 조금만 — 나머지는 독 틱
@@ -138,6 +163,9 @@ public static class Elements
                     Procs.Stun(e, ShockStun);
                     if (w.Hero.Stats[StatKey.ChainShock] is > 0f and var chain) ChainShock(w, e, r.Amount * chain);
                 }
+                break;
+            case Element.Wind:
+                e.CaughtTime = CaughtWindow;   // 휘말림(2026-12-04 돌개바람) — 이 동안 죽으면 Procs.OnKill 이 돌개바람
                 break;
             case Element.Cold:
                 Procs.Slow(e, ChillPct, ChillTime);
@@ -250,6 +278,7 @@ public static class Elements
             if (!e.IsAlive) continue;
             if (e.CurseTime > 0f && (e.CurseTime -= dt) <= 0f) Uncurse(e);
             if (e.FrozenTime > 0f) e.FrozenTime -= dt;
+            if (e.CaughtTime > 0f) e.CaughtTime -= dt;
             if (e.ColdTime > 0f && (e.ColdTime -= dt) <= 0f) e.ColdStacks = 0;
             if (e.PoisonTime > 0f)
             {

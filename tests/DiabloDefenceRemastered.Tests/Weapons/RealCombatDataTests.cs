@@ -116,7 +116,7 @@ public class RealCombatDataTests
     public void RealPassives_Pickups_DropTables_Rewards_Hero_ReferencesResolve()
     {
         var passives = RealData.Kind<PassiveDef>("passives.json", "passives");
-        Assert.Equal(["fire_mastery", "cold_mastery", "lightning_mastery", "ember_burst", "shatter", "chain_shock", "element_cross", "blink_mastery", "mana_shield", "field_runner", "mana_siphon", "guardian_rune", "trait_arcane_affinity"], passives.Select(p => p.Id));   // 2026-12-03 패시브 재편(gdd 74.3 — 원소 숙련 셋·연계 넷·유지 다섯·직업 특성)
+        Assert.Equal(["fire_mastery", "cold_mastery", "lightning_mastery", "wind_mastery", "ember_burst", "shatter", "chain_shock", "whirl_burst", "element_cross", "blink_mastery", "mana_shield", "field_runner", "mana_siphon", "guardian_rune", "trait_arcane_affinity"], passives.Select(p => p.Id));   // 2026-12-03 패시브 재편(gdd 74.3 — 원소 숙련 셋·연계 넷·유지 다섯·직업 특성), 2026-12-04 바람 숙련·돌개바람
         Assert.DoesNotContain(passives, p => p.Blessing);                                           // v0.8 E — 축복은 MVP 데이터 밖
         var trait = Assert.Single(passives, p => p.Trait);
         Assert.Equal(0.05f, trait.PerLevel[StatKey.CooldownPct], 5);

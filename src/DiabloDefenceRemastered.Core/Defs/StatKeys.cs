@@ -75,6 +75,14 @@ public enum StatKey : byte
     [JsonStringEnumMemberName("chain_shock")] ChainShock,
     /// <summary>원소 교차: 직전 주문 맞힘과 다른 원소로 맞히면 피해 + 값.</summary>
     [JsonStringEnumMemberName("cross_pct")] CrossPct,
+    /// <summary>바람 숙련(2026-12-04 사용자 "각 원소별 숙련 패시브"): 바람 원소 피해 × (1 + 값).</summary>
+    [JsonStringEnumMemberName("wind_pct")] WindPct,
+    /// <summary>바람 숙련: 바람 끌어당김 거리 + 값(px — 투사체·장판 모두, <c>Elements.Pull(World, …)</c>).</summary>
+    [JsonStringEnumMemberName("wind_pull")] WindPull,
+    /// <summary>돌개바람(2026-12-04 바람 연계): 휘말린 적(바람에 맞은 뒤 <c>Elements.CaughtWindow</c> 초 안)이 죽으면 둘레 바람 폭발 피해(주인공 피해 % 를 거침) + 가운데로 끌어당김.</summary>
+    [JsonStringEnumMemberName("whirl_burst")] WhirlBurst,
+    /// <summary>돌개바람: 휘말린 적이 받는 피해 + 값(모든 원소 — 바람으로 모아 다른 원소로 터뜨리는 짝).</summary>
+    [JsonStringEnumMemberName("caught_pct")] CaughtPct,
 }
 
 /// <summary>
@@ -113,7 +121,7 @@ public enum StatSources : byte
 
 public static class StatKeys
 {
-    public const int Count = 40;   // 2026-12-03 패시브 재편 − 9 + 13(gdd 74.3), 2026-12-03 crit_damage(육성 재설계 74.2), 2026-11-29 frost_slow 없앰, 2026-11-21 thorns_damage, 2026-11-18 blink_invuln, 2026-11-15 max_mana·mana_regen·mana_shield, 발동 패시브·CC 11
+    public const int Count = 44;   // 2026-12-04 바람 연계 whirl_burst·caught_pct, 2026-12-04 바람 숙련 wind_pct·wind_pull, 2026-12-03 패시브 재편 − 9 + 13(gdd 74.3), 2026-12-03 crit_damage(육성 재설계 74.2), 2026-11-29 frost_slow 없앰, 2026-11-21 thorns_damage, 2026-11-18 blink_invuln, 2026-11-15 max_mana·mana_regen·mana_shield, 발동 패시브·CC 11
     public const int EnemyCount = 6;
 
     private static readonly Dictionary<string, StatKey> HeroByName = BuildNames<StatKey>();

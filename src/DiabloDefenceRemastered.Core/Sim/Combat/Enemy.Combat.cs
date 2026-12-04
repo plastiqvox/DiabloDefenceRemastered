@@ -36,6 +36,8 @@ public sealed partial class Enemy
     /// <summary>냉기 중첩(창 안 맞은 수)·창 남은 시간·얼어 있는 남은 시간(이동 멈춤은 기절로, 받는 피해 증가는 이것으로).</summary>
     public int ColdStacks;
     public float ColdTime, FrozenTime;
+    /// <summary>휘말림(2026-12-04 바람 연계 돌개바람): 바람에 맞은 뒤 남은 시간(<c>Elements.CaughtWindow</c>). 이 동안 죽으면 돌개바람, 받는 피해 + <c>caught_pct</c>.</summary>
+    public float CaughtTime;
     /// <summary>
     /// 저주(2026-11-18 네크로맨서 — 패턴 <c>curse</c>, 한 번에 하나 — 새 저주가 덮음): 남은 시간·받는 피해 증가·주는 피해 감소·불·번개·냉기 저항 감소, 머리 위 그림·건 틱.
     /// </summary>
@@ -51,7 +53,7 @@ public sealed partial class Enemy
         Array.Clear(NextHitBySlot);
         LastHurtTick = -1;
         SlowTime = SlowPct = StunTime = StunImmuneTime = 0f;
-        BurnTime = BurnDps = BurnTickIn = BurnPct = ColdTime = FrozenTime = 0f;
+        BurnTime = BurnDps = BurnTickIn = BurnPct = ColdTime = FrozenTime = CaughtTime = 0f;
         BurnSlot = -1;
         PoisonTime = PoisonDps = PoisonTickIn = PoisonPct = 0f;
         PoisonSlot = -1;

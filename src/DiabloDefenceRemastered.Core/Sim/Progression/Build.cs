@@ -88,7 +88,7 @@ internal static class Build
 
     /// <summary>고를 수 있는 새 무기(진화 결과·패턴 없는 무기 제외, <c>classes</c>·<c>requires ⊆ 스테이지 ∪ 직업</c> — 6.8·6.17).</summary>
     public static bool Selectable(World world, WeaponDef w) =>
-        w.BaseWeapon is null && w.MaxLevel >= 1 && FirePatterns.TryGet(w.Pattern, out _) && ClassOk(world, w.Classes) && RequiresOk(world, w.Requires);
+        w.Offered && w.BaseWeapon is null && w.MaxLevel >= 1 && FirePatterns.TryGet(w.Pattern, out _) && ClassOk(world, w.Classes) && RequiresOk(world, w.Requires);
 
     /// <summary>레벨업·상자·<c>--passives</c> 후보 패시브(특성·축복 제외, <c>classes</c>).</summary>
     public static bool Selectable(World world, PassiveDef p) => !p.Trait && !p.Blessing && p.MaxLevel >= 1 && ClassOk(world, p.Classes);
@@ -300,7 +300,7 @@ internal static class Build
         card.Kind == CardKind.Filler && Filler(world, card.Id) is { } f ? card with { Mul = mul, Lines = FillerLines(world, f, mul) } : card;
 
     /// <summary>원소 이름(카드 — 2026-11-18).</summary>
-    public static string ElementName(Element e) => e switch { Element.Fire => "불", Element.Lightning => "번개", Element.Cold => "냉기", Element.Poison => "독", _ => "비전" };
+    public static string ElementName(Element e) => e switch { Element.Fire => "불", Element.Lightning => "번개", Element.Cold => "냉기", Element.Poison => "독", Element.Wind => "바람", _ => "비전" };
 
     /// <summary>카드 문구 "피해 14 → 18"(레벨 표 두 행을 <c>stat_labels</c> 로, 바뀐 키만, 최대 두 줄 — 6.10).</summary>
     internal static IReadOnlyList<string> WeaponLines(World world, WeaponDef w, int from, int to)

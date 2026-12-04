@@ -44,7 +44,14 @@
       "frost_nova":       { "fire": "snd_nova" },
       "glacial_spike":    { "fire": "snd_d2_icebolt" },
       "blizzard":         { "fire": "snd_d2_frozen_orb" },
-      "hydra":            { "fire": "snd_hydra_summon" }
+      "hydra":            { "fire": "snd_hydra_summon" },
+      // 바람 주문(2026-12-04) — 직접 합성
+      "twister":          { "fire": "snd_wind_twister" },
+      "thunder_storm":    { "fire": "snd_electrocute" },   // 2026-12-04 — 켤 때 한 번(번개마다는 fx_thunder_strike)
+      "tornado":          { "fire": "snd_wind_tornado" },
+      "hurricane":        { "fire": "snd_wind_hurricane" },
+      "cyclone_armor":    { "fire": "snd_wind_armor" },
+      "vortex":           { "fire": "snd_wind_vortex" }
     },
     "projectiles": {
       "pj_enemy_arrow": { "fire": "snd_bfire" },
@@ -63,6 +70,8 @@
       "fx_bolt_hit":       "snd_elecimp",
       "fx_lightning_arc_hit": "snd_elecimp",
       "fx_electrocute":    "snd_electrocute",
+      "fx_thunder_strike": "snd_electrocute",   // 썬더 스톰 번개(2026-12-04) — 감전과 같은 직접 만든 소리
+      "fx_whirl_burst":    "snd_wind_twister",  // 돌개바람(2026-12-04) — 트위스터 휘잉
       "fx_meteor_explode": "snd_d2_meteor_impact",
       "fx_portal_red":     "snd_portal_red"
     },

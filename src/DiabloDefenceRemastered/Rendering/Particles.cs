@@ -117,6 +117,7 @@ public sealed class Particles
         Element.Lightning => new Rgb(150, 190, 255),
         Element.Cold => new Rgb(150, 225, 255),
         Element.Poison => new Rgb(120, 230, 90),
+        Element.Wind => new Rgb(200, 220, 205),   // 2026-12-04 바람 — 잿빛 초록
         _ => new Rgb(190, 170, 255),
     };
 
@@ -176,7 +177,7 @@ public sealed class Particles
                 var radial = new Vector2(MathF.Cos(a), MathF.Sin(a) * 0.45f);
                 var tangent = new Vector2(-MathF.Sin(a), MathF.Cos(a) * 0.45f);
                 Add(new Particle(c + radial * r, tangent * w * r, -radial * w * w * r, born, 0.3f + 0.2f * Unit(), 1.5f + 1.5f * Unit(),
-                                 element == Element.Poison ? CastColor(element) : Unit() < 0.5f ? SwirlPale : Rgb.White, Alpha: 0.8f));
+                                 element is Element.Poison or Element.Wind ? CastColor(element) : Unit() < 0.5f ? SwirlPale : Rgb.White, Alpha: 0.8f));
                 break;
             }
         }

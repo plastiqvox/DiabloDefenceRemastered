@@ -1,8 +1,9 @@
+// 2026-12-04 플레이어 후보에서 뺌(offered false — 사용자 "코프스·플레임 웨이브 제외, 독·비전 등은 일단 제외, 나중에 적들이 쓰는 마법으로 둘지도"). 정의는 남김.
 // 본 스피릿 — 키 주문, 서클 4, 비전(2026-11-18 네크로맨서 뼈 주문). 잡은 대상을 끝까지 쫓아가는 뼈 혼령 하나, 맞으면 크게 터짐(패턴 homing, 한 대상 큰 피해).
 // 블러드 스타(서클 5 한 방)보다 약하고 싸지만 빗나가지 않는다. 그림 디아2 BoneSpirit(8방향)·BoneSpiritExplode, 아이콘 = 원작 본 스피릿(spelicon 30).
 {
   "weapons": [
-    { "id": "bone_spirit", "circle": 4, "element": "magic", "name": "본 스피릿", "icon": { "sprite": "icon_bone_spirit" }, "cast_clip": "cast_magic", "mana_cost": 32, "cast_time": 0.5,
+    { "id": "bone_spirit", "offered": false, "circle": 4, "element": "magic", "name": "본 스피릿", "icon": { "sprite": "icon_bone_spirit" }, "cast_clip": "cast_magic", "mana_cost": 32, "cast_time": 0.5,
       "pattern": "homing", "targeting": { "type": "locked", "radius": 480 }, "projectile": "pj_bone_spirit",
       "max_level": 8,
       "base": { "turn_rate": 300, "lifetime": 4.0, "knockback": 30 },

@@ -87,7 +87,10 @@ public enum LightFx : byte
 public sealed record ProjectileDef : IDef
 {
     public required string Id { get; init; }
-    public required DefRef<SpriteDef> Sprite { get; init; }
+    /// <summary>
+    /// 날아가는 그림. 없으면 그림 없음(2026-12-04 — 코드로만 그리는 투사체: 바람 회오리 <c>WhirlwindArt</c>. 예전엔 필수라 쓰지 않는 원작 그림을 형식상 걸었다).
+    /// </summary>
+    public DefRef<SpriteDef>? Sprite { get; init; }
     public Rgb Tint { get; init; } = Rgb.White;
     public float Scale { get; init; } = 1f;
     public BlendKind Blend { get; init; } = BlendKind.Alpha;

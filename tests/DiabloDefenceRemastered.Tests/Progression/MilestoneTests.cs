@@ -53,17 +53,20 @@ public class MilestoneTests
         Assert.Contains("chain_lightning", start);                                     // 서클 3 이하는 처음부터(옛 케인 해금)
         Assert.Contains("fire_wall", start);
         Assert.DoesNotContain(start, id => w.Defs.Weapons.Get(id).Circle >= 4);
-        Assert.DoesNotContain("arcane_orbit", start);
         Assert.False(MetaProgress.Unlocked(w, "ember_burst"));
 
         w.Options = w.Options with { Milestones = ["ms_rotfeast"] };
         var mid = Fresh();
-        Assert.Contains("arcane_orbit", mid);
         Assert.Contains(mid, id => w.Defs.Weapons.Get(id).Circle == 4);
         Assert.DoesNotContain(mid, id => w.Defs.Weapons.Get(id).Circle == 5);
 
         w.Options = w.Options with { Milestones = ["ms_rotfeast", "ms_blackash", "ms_skeleton_king"] };
-        Assert.Contains("nova", Fresh());
+        var all = Fresh();
+        Assert.Contains("nova", all);
+        // 2026-12-04 플레이어 후보에서 뺀 주문(offered false — 코프스·플레임 웨이브·독·비전)은 이정표를 다 열어도 나오지 않는다
+        Assert.DoesNotContain(all, id => !w.Defs.Weapons.Get(id).Offered);
+        Assert.DoesNotContain("arcane_orbit", all);
+        Assert.DoesNotContain("corpse_explosion", all);
         Assert.True(MetaProgress.Unlocked(w, "ember_burst"));
         Assert.True(MetaProgress.Unlocked(w, "mana_shield"));
     }
@@ -76,7 +79,7 @@ public class MilestoneTests
         Assert.True(MetaProgress.TierOpen(meta, 2, _ => 0, ["ms_rotfeast"]));
         Assert.True(MetaProgress.TierOpen(meta, 1, _ => 0, []));
         var rot = meta.Milestones.First(m => m.Id == "ms_rotfeast");
-        Assert.Equal("서클 4 주문 · 비전 구체 · 마을 2계층", MetaProgress.Opens(Defs.Value, rot));
+        Assert.Equal("서클 4 주문 · 마을 2계층", MetaProgress.Opens(Defs.Value, rot));   // 비전 구체 해금은 2026-12-04 뺌(offered false)
         Assert.Equal(["ms_rotfeast", "ms_blackash", "ms_skeleton_king"], MetaProgress.PresetMilestones(meta, "max"));
         Assert.Empty(MetaProgress.PresetMilestones(meta, "t1"));
     }

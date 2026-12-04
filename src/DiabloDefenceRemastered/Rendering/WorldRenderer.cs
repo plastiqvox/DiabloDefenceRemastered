@@ -39,6 +39,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private readonly List<GlowDraw> _glows = new(256);
     private readonly List<GlowDraw> _additive = new(256);
     private readonly List<GlowDraw> _alpha7 = new(256);
+    private readonly List<WhirlwindArt.Puff> _whirl = new(64);
     private readonly List<Telegraph> _telegraphs = new(64);
     private readonly UnitOutlines _outlines = new();
     private readonly LightningCastRibbon _castLightning = new();
@@ -795,7 +796,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         }
         else if (hero.HitFlashTime > 0f) _glows.Add(new GlowDraw(h.Pages[page], src, dest, Rgb.White, 0.8f));
         // 수호자 보호막(2026-11-15): 금빛 덧칠
-        else if (!hero.Dead && hero.Shield > 0f) _glows.Add(new GlowDraw(h.Pages[page], src, dest, ShieldTint, 0.4f));
+        // 사이클론 아머(2026-12-04)도 같은 막(Hero.Shield)이지만 금빛 대신 바람 띠(DrawLayer7)로 그린다
+        else if (!hero.Dead && hero.Shield > 0f && !Core.Sim.Weapons.WardPattern.Active(hero)) _glows.Add(new GlowDraw(h.Pages[page], src, dest, ShieldTint, 0.4f));
         // 냉기 둔화(2026-11-14, 기획 9.3): 둔화 동안 몸에 하늘색 덧칠 + 둘레 빛(순간이동 덧칠과 같은 방식 — 붉은 옷 위에서도 보이게)
         else if (!hero.Dead && hero.ChillTime > 0f && f.World.Defs.Rules.Hero?.Chill is { } chill)
         {
@@ -2983,9 +2985,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     /// </summary>
     private void CastSwirl(WorldFrame f)
     {
-        if (Particles.CastAura(f.World) is not { Element: Element.Magic or Element.Poison } aura || aura.Strength < 0.05f) return;
+        if (Particles.CastAura(f.World) is not { Element: Element.Magic or Element.Poison or Element.Wind } aura || aura.Strength < 0.05f) return;
         var k = aura.Strength;
-        var (glow, body) = aura.Element == Element.Poison ? (PoisonGlow, PoisonBody) : (SwirlGlow, SwirlBody);
+        var (glow, body) = aura.Element switch { Element.Poison => (PoisonGlow, PoisonBody), Element.Wind => (WindGlow, WindBody), _ => (SwirlGlow, SwirlBody) };   // 바람(2026-12-04) = 잿빛 초록 바람
         var time = (f.StageTick - 1 + _alphaInterp) * World.Dt;
         var foot = Vector2.Lerp(f.World.Hero.PrevPos, f.World.Hero.Pos, _alphaInterp);
         ReadOnlySpan<(float Height, float Radius, float Speed, float Phase)> bands = [(-12f, 1f, 5.5f, 0f), (-30f, 0.85f, -4.2f, 2.1f), (-48f, 0.65f, 6.8f, 4.2f)];
@@ -3013,7 +3015,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         }
     }
 
-    private static readonly Rgb SwirlGlow = new(50, 60, 230), SwirlBody = new(150, 170, 255), PoisonGlow = new(40, 160, 40), PoisonBody = new(150, 240, 120);
+    private static readonly Rgb SwirlGlow = new(50, 60, 230), SwirlBody = new(150, 170, 255), PoisonGlow = new(40, 160, 40), PoisonBody = new(150, 240, 120),
+                                WindGlow = new(70, 105, 90), WindBody = new(200, 220, 205);
 
     /// <summary>
     /// 빙결 시전(2026-11-23 사용자 "빙결은 빙결로 — 몸 둘레에 서리가 퍼지듯, 바닥 선이 아니라", "글레이셜 스파이크 맞았을 때 그림 느낌, 푸른 계열"):
@@ -3119,8 +3122,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private GlowDraw? ProjectileSprite(Projectile p)
     {
         // 쫓는 소환수(골렘)가 서 있으면(속도가 방향만) 공격 그림 — 2026-11-18
-        var sprite = p.Motion == MotionKind.Chase && p.Def.AttackSprite is { } atk && p.Vel.LengthSquared() < 1f ? atk.Def : p.Def.Sprite.Def;
-        if (!Art.TryGetSprite(sprite, "", out var h)) return null;
+        var sprite = p.Motion == MotionKind.Chase && p.Def.AttackSprite is { } atk && p.Vel.LengthSquared() < 1f ? atk.Def : p.Def.Sprite?.Def;
+        if (sprite is null || !Art.TryGetSprite(sprite, "", out var h)) return null;
         var pos = ArtScale.RoundToTarget(StaffLaunch.Pos(p, _alphaInterp) - new Vector2(0f, StaffLaunch.Rise(p, 0f)), _scale);   // 주인공 탄은 손 높이에서 곧게(2026-12-03 — StaffLaunch)
         if (p.Def.Id == "pj_hydra_bolt")
         {
@@ -3152,6 +3155,24 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         return null;
     }
 
+    /// <summary>사이클론 아머 띠가 가장 진할 때의 막 크기(최대 체력 비율) — 이보다 깎이면 띠가 옅어진다(<see cref="WhirlwindArt.AddArmor"/>).</summary>
+    private const float ArmorFullPct = 0.3f;
+
+    /// <summary>주인공 바람 장판(볼텍스 — 장판 effect 없이 코드 소용돌이로 그림): 쏜 칸의 무기가 바람 원소 장판 패턴.</summary>
+    private static bool IsWindPool(World w, Hazard hz) =>
+        hz.Faction == Faction.Hero && hz.Effect is null && hz.WeaponSlot is >= 0 and < WeaponSlots.SlotCount
+        && w.Hero.Weapons[hz.WeaponSlot].Def is { Element: Element.Wind, Pattern: "ground_pool" };
+
+    /// <summary>모은 바람 덩이(<see cref="_whirl"/>)를 부드러운 빛 그림으로 — 가산이면 가산 목록, 아니면 알파 목록. 비운다.</summary>
+    private void FlushWhirl(Primitives prim)
+    {
+        var lightSrc = new RectI(0, 0, prim.Light.Width, prim.Light.Height);
+        foreach (var puff in _whirl)
+            (puff.Additive ? _additive : _alpha7).Add(new GlowDraw(prim.Light, lightSrc,
+                new RectF(puff.Center.X - puff.HalfW, puff.Center.Y - puff.HalfH, puff.Center.X + puff.HalfW, puff.Center.Y + puff.HalfH), puff.Color, puff.Alpha));
+        _whirl.Clear();
+    }
+
     private void DrawLayer7(SpriteBatch batch, WorldFrame f, Primitives prim, Matrix toTarget)
     {
         var w = f.World;
@@ -3160,6 +3181,14 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         var frostNovaTexture = _frostNova is null || !FrostNovaArt.ShowBand ? null : Art.Store.Load(FrostNovaArt.TextureFile);
         // 투사체(속도 방향 열, 주인공 투사체는 가산 한 겹 더, 적 투사체는 붉은 테)
         _iceCrystals?.Begin(_room is not null ? _arena?.Iso : null);
+        // 바람 장판·막(2026-12-04 볼텍스·사이클론 아머): 바닥 소용돌이·몸 둘레 바람 띠 — 장판 effect·덧칠 그림 없이 코드로
+        _whirl.Clear();
+        foreach (var hz in w.Hazards.Items)
+            if (!hz.Removed && IsWindPool(w, hz))
+                WhirlwindArt.AddVortex(Vector2.Lerp(hz.PrevPos, hz.Pos, _alphaInterp), hz.Radius, (f.StageTick - hz.SpawnTick + _alphaInterp) * World.Dt, hz.TimeLeft, hz.Id.Key, _whirl);
+        if (!w.Hero.Dead && Core.Sim.Weapons.WardPattern.Active(w.Hero))
+            WhirlwindArt.AddArmor(f.HeroDraw, (f.StageTick + _alphaInterp) * World.Dt, w.Hero.Shield / MathF.Max(1f, w.Hero.MaxHp * ArmorFullPct), _whirl);
+        FlushWhirl(prim);
         foreach (var p in w.Projectiles.Items)
         {
             if (_meteors is { Ready: true } && MeteorArt.IsTarget(p)) continue;
@@ -3173,6 +3202,14 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             if (InfernoArt.IsTarget(p)) _volumeFire?.AddHaze(p, _alphaInterp);   // 인페르노 불길 둘레 열 아지랑이(2026-12-02)
             if (_inferno?.AddProjectile(p, _alphaInterp) == true) continue;
             if (_iceCrystals?.Add(p, _alphaInterp) == true) continue;   // 얼음 탄은 3D 결정(3D 방만 — 아니면 원화)
+            if (WhirlwindArt.IsTarget(p))
+            {
+                // 바람 주문 회오리(2026-12-04): 코드 바람 띠·흙먼지 — 투사체 정의에 그림이 없다
+                _whirl.Clear();
+                WhirlwindArt.Add(p, _alphaInterp, _whirl);
+                FlushWhirl(prim);
+                continue;
+            }
             if (p.Removed || ProjectileSprite(p) is not { } draw) continue;
             var dest = draw.Dest;
             (p.Def.Blend == BlendKind.Additive ? _additive : _alpha7).Add(draw);
@@ -3257,6 +3294,13 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         foreach (var fx in Fx.Effects)
             if (fx.Event.Def.Procedural == "strike")
                 Strike(prim, fx.Event, (f.StageTick - fx.Event.Tick) * World.Dt);
+        // 돌개바람(2026-12-04 바람 연계): 휘말린 채 죽은 자리 짧은 회오리 — 코드 바람 띠(WhirlwindArt.AddBurst)
+        _whirl.Clear();
+        foreach (var fx in Fx.Effects)
+            if (fx.Event.Def.Procedural == "whirl")
+                WhirlwindArt.AddBurst(fx.Event.Pos, fx.Event.Radius > 0f ? fx.Event.Radius : Core.Sim.Weapons.Procs.WhirlRadius,
+                                      (f.StageTick - fx.Event.Tick + _alphaInterp) * World.Dt, (uint)fx.Event.Tick, _whirl);
+        FlushWhirl(prim);
         // 표시 이펙트(늘 그림 — 안개 위)
         foreach (var fx in Fx.Effects)
         {

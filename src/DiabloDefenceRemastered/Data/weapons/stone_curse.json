@@ -1,8 +1,9 @@
+// 2026-12-04 플레이어 후보에서 뺌(offered false — 사용자 "코프스·플레임 웨이브 제외, 독·비전 등은 일단 제외, 나중에 적들이 쓰는 마법으로 둘지도"). 정의는 남김.
 // 스톤 커스 — 키 주문(2026-11-17 디아1 주문 1묶음). 잡은 대상 자리를 굳힘: 빠른 탄이 닿은 자리 반경 안 적 모두 기절(패턴 straight_explode + base.stun — Procs.WeaponCc).
 // 보스·중간 보스는 기절 면역이라 거의 쓸모없음(원작도 보스에 안 걸림). 피해는 거의 없음. 원작은 투사체 그림이 없어 잿빛 작은 번개 + 잿빛 폭발로 대신. 아이콘 spelicon 8.
 {
   "weapons": [
-    { "id": "stone_curse", "circle": 3, "element": "magic", "name": "스톤 커스", "icon": { "sprite": "icon_stone_curse" }, "cast_clip": "cast_lightning", "mana_cost": 30, "cast_time": 0.4,
+    { "id": "stone_curse", "offered": false, "circle": 3, "element": "magic", "name": "스톤 커스", "icon": { "sprite": "icon_stone_curse" }, "cast_clip": "cast_lightning", "mana_cost": 30, "cast_time": 0.4,
       "pattern": "straight_explode", "targeting": { "type": "locked", "radius": 480 }, "projectile": "pj_stone_curse",
       "max_level": 8,
       "base": { "speed": 900, "range": 480, "knockback": 0, "stun": 1.6 },

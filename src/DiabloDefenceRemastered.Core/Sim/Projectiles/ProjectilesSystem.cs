@@ -306,7 +306,13 @@ public sealed class ProjectilesSystem : ISimSystem
 
     private static void HitOne(World world, Projectile p, Enemy e, Vector2 dir, float damage)
     {
-        world.Damage.ToEnemy(e.Id, damage, p.DamagePct, p.CritChance, p.WeaponSlot, dir, p.Knockback);
+        // 바람(2026-12-04 — Elements.Pull): 밀치는 대신 그 바람(투사체 가운데) 쪽으로 끌어당긴다 — 회오리가 지나가며 적을 휘말아 모음
+        if (p.Faction == Faction.Hero && Weapons.Elements.Pull(world, p.Weapon) is > 0f and var pull)
+        {
+            var to = p.Pos - e.Pos;
+            world.Damage.ToEnemy(e.Id, damage, p.DamagePct, p.CritChance, p.WeaponSlot, to, MathF.Min(pull, MathF.Max(0f, to.Length() - e.Radius)));
+        }
+        else world.Damage.ToEnemy(e.Id, damage, p.DamagePct, p.CritChance, p.WeaponSlot, dir, p.Knockback);
         if (p.Def.HitEffect is { } fx) CombatFx.Effect(world, fx, e.Pos, 0f, dir);
     }
 

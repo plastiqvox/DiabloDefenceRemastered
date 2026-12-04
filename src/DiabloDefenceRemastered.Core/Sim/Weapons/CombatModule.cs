@@ -63,7 +63,7 @@ public sealed record FirePatternParams;
 
 /// <summary>
 /// 무기 레벨 표 검사(13.5-2, WP3): 배열 길이 = <c>max_level</c>, 키 = 패턴 <c>LevelKeys</c> 뿐(모두 있어야 함), null 은 <c>NullableKeys</c> 에서만,
-/// <c>cooldown</c> null 은 같은 레벨 <c>duration</c> 이 null 일 때만, 단조성(쿨다운은 늘지 않고 나머지는 줄지 않음 — <c>duration</c> null = 가장 큼, <c>cooldown</c> null 은 뺌).
+/// <c>cooldown</c> null 은 같은 레벨 <c>duration</c> 이 null 일 때만, 단조성(쿨다운·<c>burst_interval</c> 은 늘지 않고 나머지는 줄지 않음 — <c>duration</c> null = 가장 큼, <c>cooldown</c> null 은 뺌).
 /// 진화 무기: 레벨 표 없음·<c>override</c> 의 수치 키 ∈ 재료 패턴 <c>LevelKeys</c> ∪ 재료 <c>base</c> 키.
 /// </summary>
 public sealed class WeaponTableValidator : IDataValidator
@@ -113,8 +113,9 @@ public sealed class WeaponTableValidator : IDataValidator
                     }
                     if (prev is { } p)
                     {
-                        var bad = key == "cooldown" ? v.Value > p : v.Value < p;
-                        if (bad) ctx.Add(ctx.File, $"{path}.levels.{key}[{i}]", key == "cooldown" ? "쿨다운이 레벨이 오르며 늘었다" : "값이 레벨이 오르며 줄었다");
+                        var lower = key is "cooldown" or "burst_interval";   // 작을수록 센 열(2026-12-04 썬더 스톰 — 번개 간격)
+                        var bad = lower ? v.Value > p : v.Value < p;
+                        if (bad) ctx.Add(ctx.File, $"{path}.levels.{key}[{i}]", key == "cooldown" ? "쿨다운이 레벨이 오르며 늘었다" : lower ? "간격이 레벨이 오르며 늘었다" : "값이 레벨이 오르며 줄었다");
                     }
                     prev = v.Value;
                 }

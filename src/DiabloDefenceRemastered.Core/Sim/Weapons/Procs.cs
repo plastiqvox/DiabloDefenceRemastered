@@ -9,7 +9,7 @@ namespace DiabloDefenceRemastered.Core.Sim.Weapons;
 /// <list type="bullet">
 /// <item><see cref="DamageMul"/>: <c>DamageResolve</c> 가 주인공 → 적 피해를 계산하기 전 — 원소 교차(직전 주문 맞힘과 다른 원소).</item>
 /// <item><see cref="OnHit"/>: 피해가 들어간 뒤 — 무기 CC(무기 정의 <c>slow_pct</c>·<c>slow_time</c>·<c>stun</c>·<c>freeze</c>), 원소 교차의 직전 원소 기억.</item>
-/// <item><see cref="OnKill"/>: 마나 흡수, 타던 적 → 불씨 터짐, 언 적 → 산산조각(예약 — 같은 틱 피해 목록을 건드리지 않게).</item>
+/// <item><see cref="OnKill"/>: 마나 흡수, 타던 적 → 불씨 터짐, 언 적 → 산산조각, 휘말린 적 → 돌개바람(2026-12-04)(예약 — 같은 틱 피해 목록을 건드리지 않게).</item>
 /// <item><see cref="AbsorbShield"/>·<see cref="OnHeroHurt"/>: 수호자 보호막.</item>
 /// <item><see cref="Tick"/>: 무기 단계 맨 앞(<c>WeaponsSystem</c>) — 시간 줄이기, 예약 피해 내보내기(같은 틱 DamageResolve 가 처리).</item>
 /// </list>
@@ -19,8 +19,10 @@ public static class Procs
 {
     public const float GuardBelow = 0.3f, ShieldDuration = 3f, GuardCooldown = 60f;
     public const float SlowCap = 0.6f, StunImmune = 2f;
-    /// <summary>불씨 터짐·산산조각 반경(px)·터지기까지(초 — 죽는 그림과 겹치지 않게 조금 뒤).</summary>
+    /// <summary>불씨 터짐·산산조각 반경(px)·터지기까지(초 — 죽는 그림과 겹치지 않게 조금 뒤, 돌개바람도 같은 지연).</summary>
     public const float EmberRadius = 60f, ShatterRadius = 64f, BurstDelay = 0.12f;
+    /// <summary>돌개바람(2026-12-04) 반경(px)·가운데로 끌어당기는 거리(px — 바람 숙련 <c>wind_pull</c> 도 더함).</summary>
+    public const float WhirlRadius = 80f, WhirlPull = 24f;
 
     private static float S(World w, StatKey k) => w.Hero.Stats[k];
 
@@ -123,7 +125,13 @@ public static class Procs
                 hero.PendingProcs.Add(new PendingProc(EntityId.None, e.Pos, ShatterRadius, shatter, BurstDelay, Elements.FreezeEffect, DamageFlags.Cold));
                 break;
         }
+        // 돌개바람(2026-12-04 바람 연계): 휘말린 채 죽으면 그 자리 바람 폭발 — 몸 상태(탐·얼음)와 따로라 같이 터질 수 있다
+        if (e.CaughtTime > 0f && S(w, StatKey.WhirlBurst) is > 0f and var whirl)
+            hero.PendingProcs.Add(new PendingProc(EntityId.None, e.Pos, WhirlRadius, whirl, BurstDelay, WhirlEffect, DamageFlags.Wind));
     }
+
+    /// <summary>돌개바람 그림(코드 회오리 — <c>procedural: "whirl"</c>).</summary>
+    public const string WhirlEffect = "fx_whirl_burst";
 
     /// <summary>수호자 보호막으로 받는 피해 일부를 막는다. 남은 피해를 돌려준다.</summary>
     public static int AbsorbShield(Hero hero, int applied)
@@ -172,7 +180,7 @@ public static class Procs
     }
 
     /// <summary>
-    /// 예약 피해 내보내기: 대상 하나(연쇄 감전) 또는 반경 안 모두(불씨 터짐·산산조각). 원소는 <see cref="PendingProc.Flags"/>(<c>Burn</c> = 불, <c>Cold</c> = 냉기, 없으면 비전).
+    /// 예약 피해 내보내기: 대상 하나(연쇄 감전) 또는 반경 안 모두(불씨 터짐·산산조각). 원소는 <see cref="PendingProc.Flags"/>(<c>Burn</c> = 불, <c>Cold</c> = 냉기, <c>Wind</c> = 바람 — 가운데로 끌어당김, 없으면 비전).
     /// 불씨 터짐은 맞은 산 적에게 탐을 옮겨 붙인다(그 터짐 피해의 <see cref="Elements.BurnShare"/> 를 <see cref="Elements.BurnTime"/> 동안).
     /// </summary>
     private static void Release(World w, in PendingProc p)
@@ -195,7 +203,11 @@ public static class Procs
         {
             var e = w.Enemies[buf[i]];
             if (!e.IsTargetable) continue;
-            w.Damage.Add(new DamageRequest(e.Id, EntityId.None, Faction.Hero, p.Damage, pct, 0f, -1, e.Pos - p.Pos, 20f, p.Flags));
+            // 돌개바람(바람)은 밀치지 않고 가운데로 끌어당긴다(가운데를 넘지 않게 남은 거리까지) — 나머지 터짐은 밖으로 20px
+            var wind = (p.Flags & DamageFlags.Wind) != 0;
+            var to = p.Pos - e.Pos;
+            var (dir, dist) = wind ? (to, MathF.Min(WhirlPull + MathF.Max(0f, S(w, StatKey.WindPull)), to.Length())) : (e.Pos - p.Pos, 20f);
+            w.Damage.Add(new DamageRequest(e.Id, EntityId.None, Faction.Hero, p.Damage, pct, 0f, -1, dir, dist, p.Flags));
             if ((p.Flags & DamageFlags.Burn) != 0) Elements.Ignite(e, p.Damage, pct);
         }
     }

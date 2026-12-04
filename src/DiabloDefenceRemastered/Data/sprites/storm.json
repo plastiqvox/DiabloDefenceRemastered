@@ -1,0 +1,6 @@
+// 썬더 스톰 아이콘(2026-12-04 — 직접 그림, 원작 아님). tools/make-own-storm-icon.ps1 이 OwnAssets/icons/ 에 48² PNG 를 쓴다.
+{
+  "sprites": [
+    { "id": "icon_thunder_storm", "source": "grid", "file": "own/icons/thunder_storm.png", "sheet": [48, 48], "frame": [48, 48], "color_key": null, "origin": [24, 24] }
+  ]
+}

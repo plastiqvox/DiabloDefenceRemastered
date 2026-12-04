@@ -1,8 +1,9 @@
+// 2026-12-04 플레이어 후보에서 뺌(offered false — 사용자 "코프스·플레임 웨이브 제외, 독·비전 등은 일단 제외, 나중에 적들이 쓰는 마법으로 둘지도"). 정의는 남김.
 // 본 스피어 — 키 주문, 서클 3, 비전(2026-11-18 네크로맨서 뼈 주문). 잡은 대상 쪽으로 빠른 뼈 창 하나가 줄 위 모든 적을 꿰뚫는다(패턴 fan 1발, 관통 무한).
 // 라이트닝(서클 2 번개)보다 비싸고 세다. 그림 디아2 BoneSpear(16방향)·맞음 teethexplode. 아이콘 = 디아2 원작(DC6 — 원본 skills.txt 의 IconCel, 2026-11-18).
 {
   "weapons": [
-    { "id": "bone_spear", "circle": 3, "element": "magic", "name": "본 스피어", "icon": { "sprite": "d2icon_bone_spear" }, "cast_clip": "cast_magic", "mana_cost": 22, "cast_time": 0.35,
+    { "id": "bone_spear", "offered": false, "circle": 3, "element": "magic", "name": "본 스피어", "icon": { "sprite": "d2icon_bone_spear" }, "cast_clip": "cast_magic", "mana_cost": 22, "cast_time": 0.35,
       "pattern": "fan", "targeting": { "type": "locked", "radius": 480 }, "projectile": "pj_bone_spear",
       "max_level": 8,
       "base": { "speed": 620, "range": 540, "knockback": 15 },

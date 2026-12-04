@@ -43,6 +43,7 @@ public sealed class HazardsSystem : ISimSystem
         var n = Math.Min(world.Spatial.Query(h.Pos, h.Radius + ProjectilesSystem.MaxEnemyRadius, buf), buf.Length);
         var now = world.StageTime;
         var buffIndex = h.Buff is { } b ? world.Defs.Buffs.IndexOf(b.Id) : -1;
+        var pull = h.WeaponSlot >= 0 && h.WeaponSlot < WeaponSlots.SlotCount ? Weapons.Elements.Pull(world, world.Hero.Weapons[h.WeaponSlot].Def) : 0f;
         for (var k = 0; k < n; k++)
         {
             var e = world.Enemies[buf[k]];
@@ -55,7 +56,12 @@ public sealed class HazardsSystem : ISimSystem
             }
             // 장판 틱 = 지속 피해라 치명 없음(2026-11-25 사용자 "도트딜은 크리티컬 안 터지게" — 탐·독 틱과 같음)
             if (h.TickDamage > 0f)
-                world.Damage.ToEnemy(e.Id, h.TickDamage, h.DamagePct, 0f, h.WeaponSlot, default, 0f, DamageFlags.FromHazard);
+            {
+                // 바람 장판(2026-12-04 볼텍스): 밀치지 않고 장판 가운데로 끌어당긴다(투사체 바람과 같은 Elements.Pull — 가운데를 넘지 않게 남은 거리까지만)
+                var to = h.Pos - e.Pos;
+                var drag = pull > 0f ? MathF.Min(pull, to.Length()) : 0f;
+                world.Damage.ToEnemy(e.Id, h.TickDamage, h.DamagePct, 0f, h.WeaponSlot, drag > 0f ? to : default, drag, DamageFlags.FromHazard);
+            }
             if (h.Buff is { } buff && buffIndex >= 0)
                 e.Buffs.Apply(buff, buffIndex, world.Tick + Math.Max(1, MathX.SecondsToTicks(h.BuffDuration, World.Dt)), 1f, e.Immunities);
         }
