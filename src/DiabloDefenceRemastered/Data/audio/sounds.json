@@ -6,22 +6,27 @@
 {
   "sounds": [
     // 무기 발사(발동 한 번에 하나, 기획 12.7)
-    { "id": "snd_cbolt",    "files": ["d1/sound/sfx/misc/cbolt.wav"],    "category": "weapon_fire" },
-    { "id": "snd_fbolt",    "files": ["d1/sound/sfx/misc/fbolt1.wav"],   "category": "weapon_fire" },
-    { "id": "snd_holybolt", "files": ["d1/sound/sfx/misc/holybolt.wav"], "category": "weapon_fire" },
-    // 새 주문(2026-11-15): 라이트닝·체인 라이트닝, 노바, 파이어 월(원작 불벽 소리 — 길어서 작게), 가디언 세움. 차지드 볼트는 원작대로 cbolt(snd_cbolt)
-    { "id": "snd_lightning", "files": ["d1/sound/sfx/misc/lning1.wav"],   "category": "weapon_fire" },
-    { "id": "snd_nova",      "files": ["d1/sound/sfx/misc/nova.wav"],     "category": "weapon_fire" },
-    { "id": "snd_fire_wall", "files": ["d1/sound/sfx/misc/wallloop.wav"], "category": "weapon_fire", "volume": 0.6 },
+    // 2026-12-06 사용자 "디아2 사운드로 대체할 수 있는 건 다 바꾸자": 디아1·직접 만든 소리를 원본 표(sounds.txt)의 같은 쓰임 디아2 소리로(이름 id 는 그대로 — 묶음 표를 덜 흔든다).
+    // 크기는 원본 그대로 두되 예전 소리와 평균 8dB 넘게 차이 나는 것만 맞춤(성스러운 화살·메뉴 고름 1.5, 정예 알림 0.3). 해골 궁수 활 당김은 원본이 거의 무음(-48dB) — 디아2 처럼 쏠 때 활 소리만 들린다
+    // 못 바꾼 것: 음악(d2music.mpq 없음)·해골왕 등장 대사·구울 넝마주이 인사(목소리 — d2speech.mpq 없음, 맞는 대사도 없음)
+    { "id": "snd_cbolt",    "files": ["d2/sound/chargedbolt1.wav"],    "category": "weapon_fire" },
+    { "id": "snd_fbolt",    "files": ["d2/sound/firebolt1.wav", "d2/sound/firebolt2.wav", "d2/sound/firebolt3.wav"], "category": "weapon_fire" },
+    { "id": "snd_holybolt", "files": ["d2/sound/holybolt1.wav", "d2/sound/holybolt2.wav", "d2/sound/holybolt3.wav"], "category": "weapon_fire", "volume": 1.5 },
+    // 새 주문(2026-11-15): 라이트닝·체인 라이트닝, 파이어 월(시전 — 디아2 는 불 시전 소리 + 불 반복), 골렘 시전
+    { "id": "snd_lightning", "files": ["d2/sound/lightning1.wav", "d2/sound/lightning2.wav", "d2/sound/lightning3.wav"], "category": "weapon_fire" },
+    { "id": "snd_fire_wall", "files": ["d2/sound/firecast.wav"], "category": "weapon_fire" },
     // 파이어 월 불 타는 반복음(2026-12-02 사용자 "주변에 가면 불 타는 소리" — 디아2 디아블로 파이어 월 fireloop, "WAV 자체가 조금 큼" → 0.45 로 줄였다가 "작게 들림" → 0.9).
     // 주인공이 불기둥 가장자리에 붙으면 다 들리고 260px 떨어지면 0(hear_radius)
     { "id": "snd_d2_fireloop", "files": ["d2/sound/fireloop.wav"], "category": "ambient", "loop": true, "volume": 0.9, "hear_radius": 260 },
-    { "id": "snd_guardian",  "files": ["d1/sound/sfx/misc/grdlanch.wav"], "category": "weapon_fire" },
-    // 디아1 주문 1묶음(2026-11-17): 플레임 웨이브, 스톤 커스, 블러드 스타. 라이트닝 월은 snd_lightning, 인페르노는 전용 소리가 없어 snd_fbolt(2026-12-02 채널이 되며 디아2 불 시전·인페르노 반복으로)
-    { "id": "snd_flame_wave",  "files": ["d1/sound/sfx/misc/flamwave.wav"], "category": "weapon_fire" },
-    { "id": "snd_stone_curse", "files": ["d1/sound/sfx/misc/scurse.wav"],   "category": "weapon_fire" },
+    { "id": "snd_guardian",  "files": ["d2/sound/golemcast3.wav"], "category": "weapon_fire" },
+    // 디아1 주문 1묶음(2026-11-17): 플레임 웨이브, 스톤 커스, 블러드 스타. 디아2 에 같은 주문이 없어 플레임 웨이브 = 불 시전, 스톤 커스 = 저주 시전,
+    // 블러드 스타 = 그레이터 머미 부정한 화살(붉은 마법 탄)
+    { "id": "snd_flame_wave",  "files": ["d2/sound/firecast.wav"],   "category": "weapon_fire" },
+    { "id": "snd_stone_curse", "files": ["d2/sound/cursecast.wav"],  "category": "weapon_fire" },
     // 디아2 주문(2026-11-18 "소리도 디아2 꺼 써도 돼" — 가져오기 d2 명령, Assets/d2/sound). 프로즌 오브 전용 소리는 원본 표에 없어 얼음 화살
     { "id": "snd_d2_nova",          "files": ["d2/sound/novaelec.wav"],      "category": "weapon_fire" },
+    // 프로스트 노바(2026-12-06 사용자 "프로스트 노바도 디아2 꺼로" — 디아1 노바 소리였다): 소서리스 냉기 노바 novaice
+    { "id": "snd_d2_frostnova",     "files": ["d2/sound/novaice.wav"],       "category": "weapon_fire" },
     { "id": "snd_d2_frozen_orb",    "files": ["d2/sound/icebolt1.wav"],      "category": "weapon_fire" },
     // 메테오(2026-11-29 사용자 "바닥에 떨어졌을 때 소리가 없음"): 낙하음 3.5초는 2.5~3초가 가장 크고 3.2초에 끝난다(디아2 낙하 시간). 우리 돌은 1.2초에 떨어져
     // 최고조가 착지 뒤에 와 충돌음을 덮었다 → 앞 1.8초를 건너뛰어 원래 3.0초 지점이 착지와 맞게.
@@ -42,50 +47,60 @@
     // 인페르노(2026-12-02 사용자 "소리 바꾸자" — 누르는 동안 뿜는 채널이 되며 파이어볼트 한 번 소리만 났다): 누를 때 소서리스 불 시전, 누르는 동안 인페르노 반복
     { "id": "snd_d2_firecast",      "files": ["d2/sound/firecast.wav"],      "category": "weapon_fire" },
     { "id": "snd_d2_infernoloop",   "files": ["d2/sound/infernoloop.wav"],   "category": "weapon_fire", "loop": true, "volume": 0.8 },
-    { "id": "snd_hydra_summon",     "files": ["own/sound/hydra_summon.wav"], "category": "weapon_fire" },
-    { "id": "snd_blood_star",  "files": ["d1/sound/sfx/misc/blodstar.wav"], "category": "weapon_fire" },
-    // 무기 맞음: 불 계열 / 번개·비전 계열. 같은 소리 반복이 덜 거슬리게 ±5%
-    { "id": "snd_firimp",   "files": ["d1/sound/sfx/misc/firimp2.wav"],  "category": "weapon_hit", "pitch_jitter": 0.05 },
-    { "id": "snd_elecimp",  "files": ["d1/sound/sfx/misc/elecimp1.wav"], "category": "weapon_hit", "pitch_jitter": 0.05 },
-    // 감전 발동(2026-11-19) — 직접 합성한 소리(원작 아님, tools/make-own-sounds.ps1 → OwnAssets/sound, 출력 Assets/own/sound)
-    { "id": "snd_electrocute", "files": ["own/sound/electrocute.wav"], "category": "weapon_hit", "pitch_jitter": 0.05 },
-    // 바람 주문(2026-12-04) — 직접 합성한 휘잉 소리(같은 스크립트 -WindOnly)
-    { "id": "snd_wind_twister",   "files": ["own/sound/wind_twister.wav"],   "category": "weapon_fire" },
-    { "id": "snd_wind_tornado",   "files": ["own/sound/wind_tornado.wav"],   "category": "weapon_fire" },
-    { "id": "snd_wind_hurricane", "files": ["own/sound/wind_hurricane.wav"], "category": "weapon_fire" },
-    { "id": "snd_wind_armor",     "files": ["own/sound/wind_armor.wav"],     "category": "weapon_fire" },
-    { "id": "snd_wind_vortex",    "files": ["own/sound/wind_vortex.wav"],    "category": "weapon_fire" },
-    // 적 투사체: 화살(같은 이름이 sfx\items 에도 있지만 원작 활 소리는 misc — 기획 12.7 v0.5)
-    { "id": "snd_bfire",    "files": ["d1/sound/sfx/misc/bfire.wav"],    "category": "monster" },
+    // 하이드라 소환: 2026-11-29 직접 합성한 소리로 바꿨다가 2026-12-06 "디아2 로 대체할 수 있는 건 다" — 디아2 하이드라 나타남(셋 중 하나)
+    { "id": "snd_hydra_summon",     "files": ["d2/sound/hydraappear1.wav", "d2/sound/hydraappear2.wav", "d2/sound/hydraappear3.wav"], "category": "weapon_fire" },
+    { "id": "snd_blood_star",  "files": ["d2/sound/unholybolt1.wav", "d2/sound/unholybolt2.wav", "d2/sound/unholybolt3.wav"], "category": "weapon_fire" },
+    // 무기 맞음: 불 계열(파이어볼트 맞음) / 번개·비전 계열(zap). 같은 소리 반복이 덜 거슬리게 ±5%
+    { "id": "snd_firimp",   "files": ["d2/sound/largefireimpact1.wav", "d2/sound/largefireimpact2.wav", "d2/sound/largefireimpact3.wav"], "category": "weapon_hit", "pitch_jitter": 0.05 },
+    { "id": "snd_elecimp",  "files": ["d2/sound/zap1.wav", "d2/sound/zap2.wav", "d2/sound/zap3.wav"], "category": "weapon_hit", "pitch_jitter": 0.05 },
+    // 감전 발동(2026-11-19 직접 합성 → 2026-12-06 디아2 번개 맞음 정전기 static). 원본이 작아(평균 -24dB) 키운다
+    { "id": "snd_electrocute", "files": ["d2/sound/static1.wav", "d2/sound/static2.wav", "d2/sound/static3.wav"], "category": "weapon_hit", "pitch_jitter": 0.05, "volume": 1.6 },
+    // 썬더 스톰(2026-12-06 — 감전 소리를 빌려 쓰던 자리): 켤 때 소서리스 썬더 스톰 시전, 번개마다 썬더 스톰 벼락
+    { "id": "snd_d2_thundercast",  "files": ["d2/sound/thundercast.wav"], "category": "weapon_fire" },
+    { "id": "snd_d2_thunderbolt",  "files": ["d2/sound/thunderbolt.wav"], "category": "weapon_hit", "pitch_jitter": 0.05 },
+    // 돌개바람(fx_whirl_burst — 2026-12-04 직접 합성 휘잉 → 2026-12-06 디아2 바바리안 훨윈드, 반복용이라 가져올 때 끝을 서서히 줄임)
+    { "id": "snd_d2_whirlwind",    "files": ["d2/sound/whirlwind1.wav"],     "category": "weapon_fire" },
+    // 바람 주문 디아2 소리(2026-12-06 사용자 "소리가 너무 가벼움 — 디아블로 소스에서" → 디아2 드루이드): 사이클론 아머·토네이도·허리케인 = 드루이드 원본(d2exp),
+    // 트위스터 = 원본 표도 백작부인 안개 반복음, 볼텍스(디아2 에 없는 자리 — 먹구름 벼락·비) = 천둥. 길어서(3~6초) 같은 소리는 둘까지만 겹친다. 되돌리려면 직접 만든 정의를 다시 넣고 bindings 를 바꾼다
+    { "id": "snd_d2_twister",      "files": ["d2/sound/mistloop.wav"],       "category": "weapon_fire", "max_instances": 2 },
+    { "id": "snd_d2_tornado",      "files": ["d2/sound/tornado.wav"],        "category": "weapon_fire", "max_instances": 2 },
+    { "id": "snd_d2_hurricane",    "files": ["d2/sound/hurricane.wav"],      "category": "weapon_fire", "max_instances": 1 },
+    { "id": "snd_d2_cyclone_armor", "files": ["d2/sound/cyclonearmor.wav"],  "category": "weapon_fire" },
+    { "id": "snd_d2_thunder",      "files": ["d2/sound/thunder_norm_1.wav"], "category": "weapon_fire", "max_instances": 1 },
+    // 먹구름 벼락마다 천둥(2026-12-06 사용자 "토네이도 번개 칠 때도 천둥소리"): 벼락이 초당 두 번쯤 쳐서 1.2초에 하나·둘까지만 겹치고 조금 작게, 두 가지 중 무작위·높낮이 흔들림
+    { "id": "snd_d2_storm_thunder", "files": ["d2/sound/thunder_norm_1.wav", "d2/sound/thunder_norm_2.wav"], "category": "weapon_hit", "volume": 0.7, "max_instances": 2, "min_interval": 1.2, "pitch_jitter": 0.05 },
+    // 적 투사체: 화살(디아2 활 쏨 — 셋 중 하나)
+    { "id": "snd_bfire",    "files": ["d2/sound/bow1.wav", "d2/sound/bow2.wav", "d2/sound/bow3.wav"], "category": "monster" },
 
-    // 몬스터 a·h·d(공격 시작·맞음·죽음) — 출처: DevilutionX 참고(monstdat 소리 이름 규칙 SklAx·SklBw·Zombie)
-    { "id": "snd_skelaxe_attack", "files": ["d1/sound/monsters/skelaxe/sklaxa1.wav", "d1/sound/monsters/skelaxe/sklaxa2.wav"], "category": "monster" },
-    { "id": "snd_skelaxe_hit",    "files": ["d1/sound/monsters/skelaxe/sklaxh1.wav", "d1/sound/monsters/skelaxe/sklaxh2.wav"], "category": "monster_hit", "pitch_jitter": 0.05 },
-    { "id": "snd_skelaxe_death",  "files": ["d1/sound/monsters/skelaxe/sklaxd1.wav", "d1/sound/monsters/skelaxe/sklaxd2.wav"], "category": "monster" },
-    { "id": "snd_skelbow_attack", "files": ["d1/sound/monsters/skelbow/sklbwa1.wav", "d1/sound/monsters/skelbow/sklbwa2.wav"], "category": "monster" },
-    { "id": "snd_skelbow_hit",    "files": ["d1/sound/monsters/skelbow/sklbwh1.wav", "d1/sound/monsters/skelbow/sklbwh2.wav"], "category": "monster_hit", "pitch_jitter": 0.05 },
-    { "id": "snd_skelbow_death",  "files": ["d1/sound/monsters/skelbow/sklbwd1.wav", "d1/sound/monsters/skelbow/sklbwd2.wav"], "category": "monster" },
-    { "id": "snd_zombie_attack",  "files": ["d1/sound/monsters/zombie/zombiea1.wav", "d1/sound/monsters/zombie/zombiea2.wav"], "category": "monster" },
-    { "id": "snd_zombie_hit",     "files": ["d1/sound/monsters/zombie/zombieh1.wav", "d1/sound/monsters/zombie/zombieh2.wav"], "category": "monster_hit", "pitch_jitter": 0.05 },
-    { "id": "snd_zombie_death",   "files": ["d1/sound/monsters/zombie/zombied1.wav", "d1/sound/monsters/zombie/zombied2.wav"], "category": "monster" },
-    // 단계 2(wp4): 특수 s(로트피스트 시체 부르기·블랙애시 해골 일으키기 — 같은 묶음 소리 그대로, 기획 9.4), 해골 대장 skelsd·해골왕 sking 묶음.
-    // 파일 이름 = 원본 확인(probe files — skelsd 소리 접두는 그림과 같은 sklsr, sking 은 sking)
-    { "id": "snd_skelbow_special", "files": ["d1/sound/monsters/skelbow/sklbws1.wav", "d1/sound/monsters/skelbow/sklbws2.wav"], "category": "monster" },
-    { "id": "snd_zombie_special",  "files": ["d1/sound/monsters/zombie/zombies1.wav", "d1/sound/monsters/zombie/zombies2.wav"], "category": "monster" },
-    { "id": "snd_skelsd_attack",  "files": ["d1/sound/monsters/skelsd/sklsra1.wav", "d1/sound/monsters/skelsd/sklsra2.wav"], "category": "monster" },
-    { "id": "snd_skelsd_hit",     "files": ["d1/sound/monsters/skelsd/sklsrh1.wav", "d1/sound/monsters/skelsd/sklsrh2.wav"], "category": "monster_hit", "pitch_jitter": 0.05 },
-    { "id": "snd_skelsd_death",   "files": ["d1/sound/monsters/skelsd/sklsrd1.wav", "d1/sound/monsters/skelsd/sklsrd2.wav"], "category": "monster" },
-    { "id": "snd_skelsd_special", "files": ["d1/sound/monsters/skelsd/sklsrs1.wav", "d1/sound/monsters/skelsd/sklsrs2.wav"], "category": "monster" },
-    { "id": "snd_sking_attack",   "files": ["d1/sound/monsters/sking/skinga1.wav", "d1/sound/monsters/sking/skinga2.wav"], "category": "monster" },
-    { "id": "snd_sking_hit",      "files": ["d1/sound/monsters/sking/skingh1.wav", "d1/sound/monsters/sking/skingh2.wav"], "category": "monster_hit", "pitch_jitter": 0.05 },
-    { "id": "snd_sking_death",    "files": ["d1/sound/monsters/sking/skingd1.wav", "d1/sound/monsters/sking/skingd2.wav"], "category": "monster" },
-    { "id": "snd_sking_special",  "files": ["d1/sound/monsters/sking/skings1.wav", "d1/sound/monsters/sking/skings2.wav"], "category": "monster" },
-    // 해골왕 등장 대사(기획 12.7 — sfx\monsters\sking01.wav, 원본 확인). 분류 boss_voice = 음악을 줄임(voice_duck)
+    // 몬스터 a·h·d(공격 시작·맞음·죽음). 2026-12-06 디아2 로("대체할 수 있는 건 다"): 해골은 디아2 에 공격 목소리가 없어 무기 휘두름(궁수는 활 당김),
+    // 맞음·죽음은 디아2 해골·좀비 원본(셋 중 하나)
+    { "id": "snd_skelaxe_attack", "files": ["d2/sound/swing_small01.wav", "d2/sound/swing_small02.wav"], "category": "monster" },
+    { "id": "snd_skelaxe_hit",    "files": ["d2/sound/skeleton_gethit1.wav", "d2/sound/skeleton_gethit2.wav", "d2/sound/skeleton_gethit3.wav"], "category": "monster_hit", "pitch_jitter": 0.05 },
+    { "id": "snd_skelaxe_death",  "files": ["d2/sound/skeleton_death1.wav", "d2/sound/skeleton_death2.wav", "d2/sound/skeleton_death3.wav"], "category": "monster" },
+    { "id": "snd_skelbow_attack", "files": ["d2/sound/bowpull1.wav", "d2/sound/bowpull2.wav"], "category": "monster" },
+    { "id": "snd_skelbow_hit",    "files": ["d2/sound/skeleton_gethit1.wav", "d2/sound/skeleton_gethit2.wav", "d2/sound/skeleton_gethit3.wav"], "category": "monster_hit", "pitch_jitter": 0.05 },
+    { "id": "snd_skelbow_death",  "files": ["d2/sound/skeleton_death1.wav", "d2/sound/skeleton_death2.wav", "d2/sound/skeleton_death3.wav"], "category": "monster" },
+    { "id": "snd_zombie_attack",  "files": ["d2/sound/zombie_attack1.wav", "d2/sound/zombie_attack2.wav", "d2/sound/zombie_attack3.wav"], "category": "monster" },
+    { "id": "snd_zombie_hit",     "files": ["d2/sound/zombie_gethit1.wav", "d2/sound/zombie_gethit2.wav", "d2/sound/zombie_gethit3.wav"], "category": "monster_hit", "pitch_jitter": 0.05 },
+    { "id": "snd_zombie_death",   "files": ["d2/sound/zombie_death1.wav", "d2/sound/zombie_death2.wav", "d2/sound/zombie_death3.wav"], "category": "monster" },
+    // 단계 2(wp4): 특수 s(로트피스트 시체 부르기·블랙애시 해골 일으키기, 기획 9.4), 해골 대장 skelsd·해골왕 sking 묶음.
+    // 디아2: 시체 부르기 = 좀비 일어남, 해골 일으키기 = 네크로맨서 해골 일으키기. 해골 대장·해골왕은 디아2 에 짝이 없어 해골 소리를 낮게(0.9·0.78 배)
+    { "id": "snd_skelbow_special", "files": ["d2/sound/skeletonraise1.wav", "d2/sound/skeletonraise2.wav"], "category": "monster" },
+    { "id": "snd_zombie_special",  "files": ["d2/sound/zombie_raise1.wav", "d2/sound/zombie_raise4.wav"], "category": "monster" },
+    { "id": "snd_skelsd_attack",  "files": ["d2/sound/swing_large13.wav", "d2/sound/swing_large14.wav"], "category": "monster", "pitch": 0.9 },
+    { "id": "snd_skelsd_hit",     "files": ["d2/sound/skeleton_gethit1.wav", "d2/sound/skeleton_gethit2.wav", "d2/sound/skeleton_gethit3.wav"], "category": "monster_hit", "pitch": 0.9, "pitch_jitter": 0.05 },
+    { "id": "snd_skelsd_death",   "files": ["d2/sound/skeleton_death1.wav", "d2/sound/skeleton_death2.wav", "d2/sound/skeleton_death3.wav"], "category": "monster", "pitch": 0.9 },
+    { "id": "snd_skelsd_special", "files": ["d2/sound/skeletonraise1.wav", "d2/sound/skeletonraise2.wav"], "category": "monster", "pitch": 0.9 },
+    { "id": "snd_sking_attack",   "files": ["d2/sound/swing_large13.wav", "d2/sound/swing_large14.wav"], "category": "monster", "pitch": 0.78 },
+    { "id": "snd_sking_hit",      "files": ["d2/sound/skeleton_gethit1.wav", "d2/sound/skeleton_gethit2.wav", "d2/sound/skeleton_gethit3.wav"], "category": "monster_hit", "pitch": 0.78, "pitch_jitter": 0.05 },
+    { "id": "snd_sking_death",    "files": ["d2/sound/skeleton_death1.wav", "d2/sound/skeleton_death2.wav", "d2/sound/skeleton_death3.wav"], "category": "monster", "pitch": 0.78 },
+    { "id": "snd_sking_special",  "files": ["d2/sound/skeletonraise1.wav", "d2/sound/skeletonraise2.wav"], "category": "monster", "pitch": 0.78 },
+    // 해골왕 등장 대사(기획 12.7 — sfx\monsters\sking01.wav, 원본 확인). 분류 boss_voice = 음악을 줄임(voice_duck). 디아2 에 맞는 대사가 없어 디아1 그대로
     { "id": "snd_sking_voice",    "files": ["d1/sound/sfx/monsters/sking01.wav"], "category": "boss_voice" },
 
-    // 주인공(마법사, 기획 4.0·12.7): 맞음 = 신음 둘 중 무작위, 죽음 = mage71(dead.wav 는 전사 소리라 안 씀). 원작 폴더 철자 sorceror
-    { "id": "snd_sorcerer_hurt",  "files": ["d1/sound/sfx/sorceror/mage69.wav", "d1/sound/sfx/sorceror/mage69b.wav"], "category": "hero" },
-    { "id": "snd_sorcerer_death", "files": ["d1/sound/sfx/sorceror/mage71.wav"], "category": "hero" },
+    // 주인공(마법사, 기획 4.0·12.7): 2026-12-06 디아2 소서리스 맞음(약하게 둘·세게 하나 중 무작위)·죽음(둘 중 하나)
+    { "id": "snd_sorcerer_hurt",  "files": ["d2/sound/sorc_soft1.wav", "d2/sound/sorc_soft3.wav", "d2/sound/sorc_hard3.wav"], "category": "hero" },
+    { "id": "snd_sorcerer_death", "files": ["d2/sound/sorc_death1.wav", "d2/sound/sorc_death2.wav"], "category": "hero" },
     // 순간이동(보스 묶음 B — 기획 v0.9.5 열린 질문 58): 2026-12-01 사용자 "텔레포트 사운드도 디아2 껄" — 디아2 소서리스 순간이동(skill/sorceress/teleport.wav, 가져오기 d2 명령).
     // 그전엔 성스러운 화살 소리를 빌려 0.7 로 썼다. 디아2 소리는 평균 크기가 그 약 0.6배(RMS 0.16 대 0.27)라 1.0 으로 올려 비슷하게.
     // 설계 6.20 ⑲ 의 높낮이 흔들기 0.05 는 넣지 않는다 — 기획 12.7 "높낮이 흔들기는 맞음 소리만" 규칙(RealAudioDataTests)이 우선
@@ -97,19 +112,19 @@
     { "id": "snd_d2_blizzboom", "files": ["d2/sound/blizzboom1.wav", "d2/sound/blizzboom2.wav", "d2/sound/blizzboom3.wav"], "category": "weapon_hit",
       "volume": 0.8, "max_instances": 3, "min_interval": 0.08, "pitch_jitter": 0.05 },
 
-    // 줍기(기획 12.7·11.1): 보석 0.06s 에 한 번·음량 40%
-    { "id": "snd_gem",     "files": ["d1/sound/sfx/items/invgrab.wav"], "category": "pickup", "volume": 0.4, "min_interval": 0.06 },
-    { "id": "snd_gold",    "files": ["d1/sound/sfx/items/gold.wav"],    "category": "pickup" },
-    { "id": "snd_invpot",  "files": ["d1/sound/sfx/items/invpot.wav"],  "category": "pickup" },
-    { "id": "snd_flippot", "files": ["d1/sound/sfx/items/flippot.wav"], "category": "pickup" },
-    { "id": "snd_invbook", "files": ["d1/sound/sfx/items/invbook.wav"], "category": "pickup" },
+    // 줍기(기획 12.7·11.1): 보석 0.06s 에 한 번·음량 40%. 2026-12-06 디아2 아이템 소리(보석·금화·물약·떨어짐 flippy·책)
+    { "id": "snd_gem",     "files": ["d2/sound/item_gem.wav"], "category": "pickup", "volume": 0.4, "min_interval": 0.06 },
+    { "id": "snd_gold",    "files": ["d2/sound/item_gold.wav"],    "category": "pickup" },
+    { "id": "snd_invpot",  "files": ["d2/sound/item_potionui.wav"],  "category": "pickup" },
+    { "id": "snd_flippot", "files": ["d2/sound/item_flippy.wav"], "category": "pickup" },
+    { "id": "snd_invbook", "files": ["d2/sound/item_book.wav"], "category": "pickup" },
 
-    // UI·레벨업·상자·정예·문(기획 12.7): 레벨업은 원작 신전 소리 magic.wav, 정예 무리는 magic1.wav 작게
-    { "id": "snd_titlemov",  "files": ["d1/sound/sfx/items/titlemov.wav"], "category": "ui" },
-    { "id": "snd_titlslct",  "files": ["d1/sound/sfx/items/titlslct.wav"], "category": "ui" },
-    { "id": "snd_magic",     "files": ["d1/sound/sfx/items/magic.wav"],    "category": "ui" },
-    { "id": "snd_magic1",    "files": ["d1/sound/sfx/items/magic1.wav"],   "category": "ui", "volume": 0.5 },
-    { "id": "snd_chest",     "files": ["d1/sound/sfx/items/chest.wav"],    "category": "ui" },
+    // UI·레벨업·상자·정예·문(기획 12.7): 2026-12-06 디아2 로 — 메뉴 이동·고름 = 커서 pass·button, 레벨업 = 디아2 레벨업, 정예 무리 = 적대 알림 hostile 작게, 상자 = 큰 상자 열림
+    { "id": "snd_titlemov",  "files": ["d2/sound/cursor_pass.wav"], "category": "ui" },
+    { "id": "snd_titlslct",  "files": ["d2/sound/cursor_button.wav"], "category": "ui", "volume": 1.5 },
+    { "id": "snd_magic",     "files": ["d2/sound/cursor_levelup.wav"],    "category": "ui" },
+    { "id": "snd_magic1",    "files": ["d2/sound/cursor_hostile.wav"],   "category": "ui", "volume": 0.3 },
+    { "id": "snd_chest",     "files": ["d2/sound/chestbig.wav"],    "category": "ui" },
     // 포탈(2026-11-15 둘레 문 → 포탈 — 나무 문 소리 dooropen 은 뺐다). 원작은 마을 포탈·붉은 포탈 모두 sentinel(SpellPortal)이지만 사용자 결정으로 둘을 다르게:
     // 푸른 출구·도착 포탈 = ui.door_open, 붉은 적 포탈 = 이펙트 fx_portal_red(처음엔 원작 sentinel·elementl).
     // 붉은 포탈은 화면 밖에서 열려도 들리게(적이 어디서 오는지 알림) — 같은 틱에 여러 문이 열려도 한 번만.
@@ -119,21 +134,21 @@
     { "id": "snd_portal_blue_close", "files": ["d2/sound/portalenter.wav"], "category": "ui" },
     { "id": "snd_portal_red",  "files": ["d2/sound/portalopen.wav"], "category": "monster", "pitch": 0.75, "volume": 0.9, "offscreen": true, "min_interval": 0.4 },
     { "id": "snd_portal_red_close", "files": ["d2/sound/portalenter.wav"], "category": "monster", "pitch": 0.78, "volume": 0.8, "offscreen": true, "min_interval": 0.4 },
-    { "id": "snd_readbook",  "files": ["d1/sound/sfx/items/readbook.wav"], "category": "ui" },
+    { "id": "snd_readbook",  "files": ["d2/sound/towertome.wav"], "category": "ui" },
 
-    // 단계 2(wp4 — 기획 11.6·11.7·12.7·12.8): 상인에게 삼 = 원작 금화 소리(ui 로 — 줍기 금화와 분류만 다름), 상자 → 책 떨어짐 = flipbook,
+    // 단계 2(wp4 — 기획 11.6·11.7·12.7·12.8): 상인에게 삼 = 금화 소리(ui 로 — 줍기 금화와 분류만 다름), 상자 → 책 떨어짐 = 아이템 떨어짐, 장비 = 디아2 아이템별 소리(2026-12-06),
     // 상인 인사(원작 마을 사람 대사 bsmith44·witch38·healer37)는 2026-11-28 던전 상인을 구울 넝마주이로 바꾸며 뗐다. 파일 이름 = 원본 확인(probe files)
-    { "id": "snd_shop_gold",   "files": ["d1/sound/sfx/items/gold.wav"],     "category": "ui" },
-    { "id": "snd_flipbook",    "files": ["d1/sound/sfx/items/flipbook.wav"], "category": "ui" },
-    { "id": "snd_invgrab",     "files": ["d1/sound/sfx/items/invgrab.wav"],  "category": "ui" },
+    { "id": "snd_shop_gold",   "files": ["d2/sound/item_gold.wav"],     "category": "ui" },
+    { "id": "snd_flipbook",    "files": ["d2/sound/item_flippy.wav"], "category": "ui" },
+    { "id": "snd_invgrab",     "files": ["d2/sound/cursor_pickup.wav"],  "category": "ui" },
     // 구울 넝마주이 인사(2026-11-28 직접 만든 소리 — tools/make-own-sounds.ps1: 한국어 TTS 를 낮추고 쉰 소리·등짐 짤랑). 셋 중 하나
     { "id": "snd_peddler_greet", "files": ["own/sound/peddler_greet1.wav", "own/sound/peddler_greet2.wav", "own/sound/peddler_greet3.wav"], "category": "ui" },
-    { "id": "snd_invcap",      "files": ["d1/sound/sfx/items/invcap.wav"],   "category": "ui" },
-    { "id": "snd_invlarm",     "files": ["d1/sound/sfx/items/invlarm.wav"],  "category": "ui" },
-    { "id": "snd_invharm",     "files": ["d1/sound/sfx/items/invharm.wav"],  "category": "ui" },
-    { "id": "snd_invshiel",    "files": ["d1/sound/sfx/items/invshiel.wav"], "category": "ui" },
-    { "id": "snd_invstaf",     "files": ["d1/sound/sfx/items/invstaf.wav"],  "category": "ui" },
-    { "id": "snd_invring",     "files": ["d1/sound/sfx/items/invring.wav"],  "category": "ui" }
+    { "id": "snd_invcap",      "files": ["d2/sound/item_cap.wav"],   "category": "ui" },
+    { "id": "snd_invlarm",     "files": ["d2/sound/item_lightarmor.wav"],  "category": "ui" },
+    { "id": "snd_invharm",     "files": ["d2/sound/item_platearmor.wav"],  "category": "ui" },
+    { "id": "snd_invshiel",    "files": ["d2/sound/item_metalshield.wav"], "category": "ui" },
+    { "id": "snd_invstaf",     "files": ["d2/sound/item_staff.wav"],  "category": "ui" },
+    { "id": "snd_invring",     "files": ["d2/sound/item_ring.wav"],  "category": "ui" }
   ],
   "music": [
     // 기획 12.7 곡 목록. 같은 액트 안 방 이동에서는 다시 시작하지 않는다(7.9). 액트 2(dlvlb)는 그 액트 정의와 함께 더한다

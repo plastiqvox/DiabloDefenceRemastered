@@ -1,7 +1,7 @@
 // 볼텍스 — 바람 서클 4(2026-12-04 사용자 "바람 서클 2·4 채워줘" — 디아2 에 없는 자리라 새로 만듦). 잡은 대상 자리에 소용돌이 장판을 깔아
 // duration 동안 hit_interval 마다 안의 적을 치고 가운데로 끌어당긴다(바람 원소 — HazardsSystem 이 Elements.Pull 로, base.pull px). 흩어진 적을 한데 모아
 // 메테오·노바·블리자드 같은 범위 주문과 짝이 되게. 블리자드(서클 5 냉기 장판)보다 피해가 낮은 대신 끌어당김.
-// 그림은 코드 소용돌이(Rendering/WhirlwindArt.AddVortex — 장판 effect 없음), 아이콘·소리 직접 만듦.
+// 그림은 코드 소용돌이(Rendering/WhirlwindArt.AddVortex — 장판 effect 없음), 아이콘 직접 만듦, 소리는 2026-12-06 부터 디아2 천둥(snd_d2_thunder — 먹구름 벼락·비 그림과 짝).
 {
   "weapons": [
     { "id": "vortex", "circle": 4, "element": "wind", "name": "볼텍스", "icon": { "sprite": "icon_vortex" }, "cast_clip": "cast_magic", "mana_cost": 32, "cast_time": 0.5,

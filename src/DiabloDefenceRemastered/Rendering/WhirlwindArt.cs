@@ -10,14 +10,25 @@ namespace DiabloDefenceRemastered.Rendering;
 /// 위쪽은 나이에 따라 흔들려 기울고, 발밑엔 흙먼지가 낮게 퍼진다. 자리·크기는 투사체 나이·ID 해시라 같은 프레임이면 같다(그리기 전용 — 판정은 판 그대로).
 /// 크기는 범위 배율(<c>p.Scale / def.Scale</c>)을 따른다. 나타날 때·사라지기 직전엔 흐려진다.
 /// 같은 띠로 사이클론 아머(몸 둘레 낮은 바람 통 — <see cref="AddArmor"/>)와 볼텍스(바닥 나선 + 가운데 작은 회오리 — <see cref="AddVortex"/>)도 그린다(2026-12-04 서클 2·4).
+/// 2026-12-04 "바람 마법 그래픽 제대로": 셰이더가 있으면 입체 회오리(<see cref="WindVolumeArt"/> — 이 클래스는 깔때기 값 <see cref="TryFunnel"/>·<see cref="ArmorFunnel"/>·<see cref="VortexStorm"/>·<see cref="HurricaneShell"/>·<see cref="TryBurstFunnel"/> 만 넘김)로 그리고,
+/// 점 띠 덩이(<see cref="Add"/> 등)는 셰이더를 못 읽을 때 대신 쓴다.
 /// </summary>
 public static class WhirlwindArt
 {
     /// <summary>덩이 하나: 가운데·반폭·반높이(월드 px)·색·알파, <see cref="Additive"/> 면 가산(앞쪽 띠의 빛).</summary>
     public readonly record struct Puff(Vector2 Center, float HalfW, float HalfH, Rgb Color, float Alpha, bool Additive);
 
-    /// <summary>깔때기 모양: 높이·아래 반지름·위 반지름(px)·고리 수·도는 빠르기(rad/s)·띠 굵기 배율·발밑 먼지 세기.</summary>
-    private readonly record struct Shape(float Height, float Bottom, float Top, int Rings, float Spin, float Thick, float Dust);
+    /// <summary>
+    /// 깔때기 모양: 높이·아래 반지름·위 반지름(px)·고리 수·도는 빠르기(rad/s)·띠 굵기 배율·발밑 먼지 세기,
+    /// 휘청임(진행 옆으로 몸 전체가 흔들리는 폭 px — <see cref="Meander"/>)·잔해 조각 수(셰이더 회오리만 — <see cref="WindVolumeArt.Funnel.Debris"/>),
+    /// 먹구름(토네이도 — 2026-12-06 사용자 "토네이도는 먹구름 회오리", 넣었던 번개는 같은 날 "안에 번개는 없애도 됨")·옅은 바람결(트위스터 — 같은 날 "트위스터 색을 좀 더 옅게, 너무 연기 같음"),
+    /// 둘레 원통 잔해 수(반지름 = 위 반지름 × <see cref="OrbitWiden"/>, 높이 = 깔때기 높이 × <see cref="OrbitTall"/> — <see cref="WindVolumeArt.Funnel.Orbit"/>).
+    /// </summary>
+    private readonly record struct Shape(float Height, float Bottom, float Top, int Rings, float Spin, float Thick, float Dust, float Wander = 0f, int Debris = 0,
+                                         bool Storm = false, float Pale = 0f, int Orbit = 0);
+
+    /// <summary>원통 잔해 반지름(위 반지름 배)·높이(깔때기 높이 배).</summary>
+    private const float OrbitWiden = 1.6f, OrbitTall = 0.75f;
 
     /// <summary>띠 하나가 덮는 각(rad, 약 200°)·고리마다 띠 시작이 어긋나는 각(나선).</summary>
     private const float BandArc = 3.5f, Twist = 0.75f;
@@ -28,11 +39,26 @@ public static class WhirlwindArt
 
     private static Shape? ShapeOf(string id) => id switch
     {
-        "pj_twister" => new Shape(46f, 4f, 15f, 8, 11f, 0.8f, 0.6f),
-        "pj_tornado" => new Shape(92f, 6f, 34f, 13, 8f, 1.2f, 1f),
-        "pj_hurricane" => new Shape(58f, 5f, 20f, 9, 12f, 0.9f, 0.8f),
+        "pj_twister" => new Shape(46f, 4f, 15f, 8, 11f, 0.8f, 0.6f, Wander: 5f, Debris: 6, Pale: 0.8f),
+        "pj_tornado" => new Shape(92f, 6f, 34f, 13, 8f, 1.2f, 1f, Wander: 9f, Debris: 16, Storm: true, Orbit: 34),
+        "pj_hurricane" => new Shape(58f, 5f, 20f, 9, 12f, 0.9f, 0.8f, Wander: 3f, Debris: 7),
         _ => null,
     };
+
+    /// <summary>
+    /// 휘청임(2026-12-05 사용자 "드루이드 스킬 참고 — 갈지자"): 진행 방향 옆(등각 바닥 기준 수직)으로 회오리 몸 전체를 흔든다 — 빠르기가 다른 사인 둘을 겹쳐 불규칙하게.
+    /// 그리기 전용(판정 자리는 판 그대로) — 경로 자체의 갈지자는 판의 <c>wander_angle</c>(트위스터 40°·토네이도 30°)가 이미 만든다. 쏜 직후엔 0 에서 커져 시전자 손에서 떨어져 나가지 않는다.
+    /// </summary>
+    private static Vector2 Meander(Projectile p, in Shape s, float area, float age, float phase)
+    {
+        var v = p.Pos - p.PrevPos;                                                            // 궤도(허리케인)는 Vel 없이 자리만 옮긴다
+        if (v.LengthSquared() < 1e-6f) v = p.Vel;
+        if (s.Wander <= 0f || v.LengthSquared() < 1e-6f) return Vector2.Zero;
+        var ground = Vector2.Normalize(new Vector2(-v.Y * 2f, v.X));                         // 바닥 면에서 진행에 수직
+        var side = new Vector2(ground.X, ground.Y * 0.5f);
+        var wave = MathF.Sin(age * 4.1f + phase) + 0.6f * MathF.Sin(age * 7.3f + phase * 2.3f);
+        return side * (wave * s.Wander * area * Math.Clamp(age / 0.35f, 0f, 1f));
+    }
 
     /// <summary>회오리 하나의 덩이를 그릴 순서대로 <paramref name="into"/> 에 더한다(발밑 먼지 → 뒤쪽 띠 → 몸통 → 앞쪽 띠).</summary>
     public static void Add(Projectile p, float interpolation, List<Puff> into)
@@ -46,6 +72,7 @@ public static class WhirlwindArt
         var fade = Math.Clamp(age / 0.15f, 0f, 1f);
         if (!float.IsPositiveInfinity(p.TimeLeft)) fade *= Math.Clamp(p.TimeLeft / 0.25f, 0f, 1f);
         if (fade <= 0.01f) return;
+        foot += Meander(p, s, area, age, phase);
 
         var height = s.Height * area;
         var sway = MathF.Sin(age * 2.3f + phase) * s.Top * 0.4f * area;   // 위쪽이 좌우로 흔들림
@@ -68,6 +95,118 @@ public static class WhirlwindArt
             into.Add(new Puff(c, radius * 0.8f, radius * 0.45f + 3f * area, DustBack, 0.13f * fade, false));
         }
         Bands(s, foot, area, age, phase, sway, height, fade, front: true, into);
+    }
+
+    /// <summary>
+    /// 셰이더 회오리 반지름 배율(아래·위). 2026-12-06 고리 회오리(셋째 판 빛 줄기 → 넷째 판 회색 연기 고리, 사용자 참고 그림): 밑동은 뾰족하게(0.5), 꼭대기는 넓게(1.0) — 참고 그림처럼 깔때기가 위로 크게 벌어진다.
+    /// (첫 판 1.35·1.35 는 반투명 먼지라 위가 벌어진 회백 부채꼴로, 둘째 판 1.5·0.72 는 흙기둥이라 굵은 밑동이 맞았다)
+    /// </summary>
+    private const float VolumeBottom = 0.5f, VolumeTop = 1f;
+
+    /// <summary>
+    /// 꼭대기 기울기(2026-12-06 사용자 "회오리 위와 아래가 어긋나는 모양이면 좋겠어" — 높이 배, 쪽은 씨앗으로 왼쪽·오른쪽 반반, 허리는 반대로 휨 — <see cref="WindVolumeArt"/> 축).
+    /// 투사체 0.4·돌개바람 0.22(볼텍스 가운데 회오리 0.15 는 2026-12-06 회오리째 뺐다. 처음 투사체 0.3·허리 0.4 는 어긋남이 약했다). 사이클론 아머는 몸을 둘러야 해서 0(곧게).
+    /// </summary>
+    private static float LeanOf(uint seed, float amount) => (StableHash.Of(seed, 11u) & 1u) == 0u ? amount : -amount;
+
+    /// <summary>회오리 투사체의 깔때기(발·높이·반지름·쏠림·빠르기·흐림). 바람 투사체가 아니거나 다 흐려졌으면 false.</summary>
+    public static bool TryFunnel(Projectile p, float interpolation, out WindVolumeArt.Funnel funnel)
+    {
+        funnel = default;
+        if (ShapeOf(p.Def.Id) is not { } s) return false;
+        var area = p.Def.Scale > 0f && p.Scale > 0f ? p.Scale / p.Def.Scale : 1f;
+        var age = p.Age + interpolation * World.Dt;
+        var seed = StableHash.Of((uint)p.Id.Slot, (uint)p.Id.Gen, (uint)p.SpawnTick);
+        var phase = StableHash.ToUnit(seed) * MathF.Tau;
+        var fade = Math.Clamp(age / 0.15f, 0f, 1f);
+        if (!float.IsPositiveInfinity(p.TimeLeft)) fade *= Math.Clamp(p.TimeLeft / 0.25f, 0f, 1f);
+        if (fade <= 0.01f) return false;
+        var sway = MathF.Sin(age * 2.3f + phase) * s.Top * 0.4f * area;
+        funnel = new WindVolumeArt.Funnel(Vector2.Lerp(p.PrevPos, p.Pos, interpolation) + Meander(p, s, area, age, phase), s.Height * area, s.Bottom * VolumeBottom * area, s.Top * VolumeTop * area,
+            sway, s.Spin, StableHash.ToUnit(seed), fade, Rise: Math.Clamp(age / 0.2f, 0.3f, 1f), Skirt: s.Bottom * 4.5f * area * s.Dust, Debris: s.Debris, Lean: LeanOf(seed, 0.4f), Storm: s.Storm, Pale: s.Pale,
+            Orbit: s.Top * VolumeTop * area * OrbitWiden, OrbitHeight: s.Height * area * OrbitTall, OrbitDebris: s.Orbit);
+        return true;
+    }
+
+    /// <summary>사이클론 아머 깔때기: 몸을 두른 낮은 통 — 뒤쪽을 옅게 해(BackFade) 주인공이 보인다. <paramref name="strength"/> 0~1 = 남은 막 비율.</summary>
+    public static WindVolumeArt.Funnel ArmorFunnel(Vector2 foot, float strength) =>
+        new(foot, Armor.Height, Armor.Bottom, Armor.Top, 0f, Armor.Spin, 0.7f, 0.3f + 0.4f * Math.Clamp(strength, 0f, 1f), BackFade: 0.9f, Skirt: 26f, Density: 0.8f);   // 뒤 반 옅게 — 먼지 판에선 진하면 주인공이 묻혔다
+
+    /// <summary>바닥 소용돌이 세기(볼텍스 장판 나타남·사라짐).</summary>
+    public static float VortexFade(float age, float timeLeft) => Math.Clamp(age / 0.25f, 0f, 1f) * Math.Clamp(timeLeft / 0.4f, 0f, 1f);
+
+    // ── 둘레 투명 원통(2026-12-06 사용자 "허리케인·볼텍스가 캐릭터 주변으로 잔해가 도는 거 — 옛날 마오카이 궁처럼, 캐릭터 위로 투명 원통이 있는 것처럼") ──
+    /// <summary>원통 높이(px)·벽 띠가 도는 빠르기(rad/s).</summary>
+    private const float ShellHeight = 140f, ShellSpin = 4f;   // 72 → 140(사용자 "원 높이를 높이고")
+
+    /// <summary>원통 막 세기 배율 — 거의 비치게(사용자 "원통 모양의 토네이도는 거의 투명에 가깝게"). 잔해는 세기(Alpha)를 따라 그대로 진하다.</summary>
+    private const float ShellDensity = 0.22f;
+
+    /// <summary>
+    /// 둘레 막 원통: 위아래 같은 너비의 빈 통(<see cref="WindVolumeArt.Funnel.Hollow"/> — 속이 비치고 가장자리 벽·위아래 테만 보임)에
+    /// 돌·쓰레기·잎이 벽을 따라 돈다(<see cref="WindVolumeArt.Funnel.Orbit"/>). <paramref name="center"/> = 통 바닥 가운데, <paramref name="radius"/> = 통 반지름.
+    /// </summary>
+    private static WindVolumeArt.Funnel Shell(Vector2 center, float radius, float alpha, float rise, uint seed, int debris) =>
+        new(center, ShellHeight, radius, radius, 0f, ShellSpin, StableHash.ToUnit(seed), alpha, Rise: rise, BackFade: 0.3f, Density: ShellDensity,
+            Orbit: radius, OrbitHeight: ShellHeight * 0.85f, OrbitDebris: debris, Hollow: 1f);
+
+    /// <summary>
+    /// 볼텍스 폭풍(2026-12-06 사용자 "볼텍스는 원통 회오리는 제거하되 잔해만 돌고, 위에 구름이 있고 천둥을 치게" / "원통 안에서 벼락과 비가 내리게"):
+    /// 원통 막 없이 장판 둘레를 원통으로 도는 잔해 48 + 높이 <see cref="VortexCloudHeight"/> 에 뜬 먹구름(<see cref="WindVolumeArt.Funnel.Cloud"/>) +
+    /// 구름에서 원통 안 바닥으로 내리치는 벼락(토네이도와 같은 번개 마법 리본·색) + 빗줄기 <see cref="VortexRain"/>. 볼텍스는 잡은 대상 자리에 깔리므로 장판 가운데가 원통 가운데다.
+    /// </summary>
+    public static WindVolumeArt.Funnel VortexStorm(Vector2 center, float radius, float age, float timeLeft, uint seed)
+    {
+        var r = radius * 0.9f;
+        return new(center, VortexCloudHeight, r, r, 0f, ShellSpin, StableHash.ToUnit(seed ^ 0x5Eu), VortexFade(age, timeLeft), Rise: Math.Clamp(age / 0.35f, 0.15f, 1f),
+            Storm: true, Orbit: r, OrbitHeight: VortexCloudHeight * 0.75f, OrbitDebris: 48, Cloud: true, Rain: VortexRain);
+    }
+
+    /// <summary>볼텍스 먹구름 높이(px)·빗줄기 수.</summary>
+    private const float VortexCloudHeight = 150f;
+    private const int VortexRain = 70;
+
+    /// <summary>
+    /// 볼텍스 비가 고인 물웅덩이(2026-12-06 사용자 "떨어지고 나면 물이 흥건해지도록"): 장판이 깔린 뒤 <see cref="PuddleStart"/> 초부터 <see cref="PuddleEvery"/> 초마다
+    /// 원통 안(빗줄기가 닿는 범위) 아무 자리에 웅덩이가 하나씩 생겨 겹치며 번진다 — 블리자드 녹은 물과 같은 <see cref="MeltPuddles"/>(투명한 물·밟기 물결, 15초 뒤 마름).
+    /// <paramref name="spawnTime"/> = 장판이 생긴 스테이지 초, <paramref name="age"/> = 지금까지 지난 초. 같은 키는 한 번만 들어가 프레임마다 불러도 된다.
+    /// </summary>
+    public static void VortexPuddles(MeltPuddles puddles, Vector2 center, float radius, float spawnTime, float age, uint key)
+    {
+        var reach = radius * 0.9f * 0.85f;
+        for (var k = 0; k < PuddleCount; k++)
+        {
+            var at = PuddleStart + k * PuddleEvery;
+            if (at > age) break;
+            float U(uint i) => StableHash.ToUnit(StableHash.Of(key, (uint)k, i));
+            var a = U(1) * MathF.Tau;
+            var d = MathF.Sqrt(U(2)) * reach;
+            puddles.Add((5UL << 40) | ((ulong)k << 32) | key, center + new Vector2(MathF.Cos(a) * d, MathF.Sin(a) * d * 0.5f), spawnTime + at, 24f + 20f * U(3));   // 크게 겹쳐 한 덩이 젖은 바닥으로
+        }
+    }
+
+    /// <summary>볼텍스 물웅덩이 수·첫 웅덩이까지(초)·사이 간격(초).</summary>
+    private const int PuddleCount = 30;
+    private const float PuddleStart = 0.4f, PuddleEvery = 0.15f;
+
+    /// <summary>허리케인인지(주인공 둘레를 도는 회오리 — 둘레 원통을 주인공 발에 하나 그린다).</summary>
+    public static bool IsHurricane(Projectile p) => p.Def.Id == "pj_hurricane";
+
+    /// <summary>허리케인 둘레 원통: 주인공 발 가운데, 반지름 = 회오리가 도는 궤도, 세기 = 회오리 깔때기 세기.</summary>
+    public static WindVolumeArt.Funnel HurricaneShell(Vector2 heroFoot, float orbitRadius, float alpha, uint seed) =>
+        Shell(heroFoot, orbitRadius, alpha * 0.85f, 1f, seed, 52);
+
+    /// <summary>돌개바람 깔때기: 처음 0.15초에 솟고 돌다 꺼짐. 흐려졌으면 false.</summary>
+    public static bool TryBurstFunnel(Vector2 center, float age, uint seed, out WindVolumeArt.Funnel funnel)
+    {
+        funnel = default;
+        if (age < 0f || age > BurstTime) return false;
+        var fade = Math.Clamp(age / 0.06f, 0f, 1f) * Math.Clamp((BurstTime - age) / 0.2f, 0f, 1f);
+        if (fade <= 0.01f) return false;
+        var phase = StableHash.ToUnit(seed) * MathF.Tau;
+        funnel = new(center, Burst.Height, Burst.Bottom * VolumeBottom, Burst.Top * VolumeTop, MathF.Sin(age * 9f + phase) * 3f, Burst.Spin * 1.3f,
+            StableHash.ToUnit(seed), fade, Rise: 0.4f + 0.6f * MathF.Min(1f, age / 0.15f), Skirt: 30f, Debris: 10, Lean: LeanOf(seed, 0.22f));
+        return true;
     }
 
     /// <summary>사이클론 아머(2026-12-04 — 패턴 ward): 주인공 몸을 감싸는 낮고 넓은 바람 통 — 고리가 아래·위 거의 같은 너비라 깔때기가 아니라 몸을 두른 띠로 읽힌다.</summary>

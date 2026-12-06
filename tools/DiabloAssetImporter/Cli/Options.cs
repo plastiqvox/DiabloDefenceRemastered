@@ -10,7 +10,7 @@ internal sealed class Options
     public List<string> Positional { get; } = [];
     private readonly Dictionary<string, string?> _values = new(StringComparer.Ordinal);
 
-    private static readonly HashSet<string> Flags = ["--force"];
+    private static readonly HashSet<string> Flags = ["--force", "--sounds-only"];
 
     public static Options Parse(IReadOnlyList<string> args)
     {

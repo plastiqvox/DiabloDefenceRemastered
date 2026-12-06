@@ -128,18 +128,15 @@ public class RealAudioDataTests
             Assert.NotNull(u.Attack); Assert.NotNull(u.Hit); Assert.NotNull(u.Death);
         }
 
-        // 몬스터 소리 파일 = d1/sound/monsters/<그림 묶음 폴더>/… — 그림 파일(d1/monsters/<폴더>.png)과 같은 원작 폴더
+        // 몬스터 소리 파일 = 디아2 가져오기 출력 d2/sound/…(2026-12-06 사용자 "디아2 사운드로 대체할 수 있는 건 다" — 그전엔 그림 묶음과 같은 원작 폴더 d1/sound/monsters/<폴더>/)
         // 보스 전용 재작화 묶음(set_*_remaster — 2026-11-25)은 그림만 새것이고 소리는 원작 묶음 것을 그대로 쓴다: 그 소리를 원작 묶음 하나가 같이 쓰면 된다
         static bool Remaster(string id) => id.EndsWith("_remaster", StringComparison.Ordinal);
         foreach (var (setId, u) in b.SpriteSets.Where(p => Remaster(p.Key)))
             foreach (var r in new[] { u.Attack, u.Hit, u.Death })
                 Assert.Contains(b.SpriteSets, p => !Remaster(p.Key) && new[] { p.Value.Attack, p.Value.Hit, p.Value.Death }.Any(o => o?.Id == r!.Id));
         foreach (var (setId, u) in b.SpriteSets.Where(p => !Remaster(p.Key)))
-        {
-            var folder = setId["set_".Length..];
-            foreach (var r in new[] { u.Attack, u.Hit, u.Death })
-                Assert.All(defs.Sounds.Get(r!.Id).Files, f => Assert.StartsWith($"d1/sound/monsters/{folder}/", f));
-        }
+            foreach (var r in new[] { u.Attack, u.Hit, u.Death, u.Special }.Where(r => r is not null))
+                Assert.All(defs.Sounds.Get(r!.Id).Files, f => Assert.StartsWith("d2/sound/", f));
 
         // 맞음 소리만 높낮이 흔들림(기획 12.7 "몬스터·무기 맞음 소리는 ±5%")
         foreach (var s in defs.Sounds.All)
@@ -159,10 +156,11 @@ public class RealAudioDataTests
         var greet = defs.Sounds.Get(b.Rewards["reward_peddler"].Open!.Id);
         Assert.Equal(("ui", 3), (greet.Category, greet.Files.Count));
         Assert.All(greet.Files, f => Assert.StartsWith("own/sound/peddler_greet", f));
-        Assert.Equal("d1/sound/sfx/items/gold.wav", File(b.Ui[UiKeys.ShopBuy]));
-        Assert.Equal("d1/sound/sfx/items/flipbook.wav", File(b.Ui[UiKeys.ChestDrop]));
-        Assert.Equal("d1/sound/sfx/items/invring.wav", File(b.Ui[UiKeys.EquipRing]));
-        Assert.Equal("d1/sound/sfx/items/invgrab.wav", File(b.Ui[UiKeys.EquipOther]));
+        // 2026-12-06 디아2 아이템·커서 소리로(사기 = 금화, 상자 → 책 = 아이템 떨어짐 flippy, 반지, 그 밖 장비 = 커서 집음)
+        Assert.Equal("d2/sound/item_gold.wav", File(b.Ui[UiKeys.ShopBuy]));
+        Assert.Equal("d2/sound/item_flippy.wav", File(b.Ui[UiKeys.ChestDrop]));
+        Assert.Equal("d2/sound/item_ring.wav", File(b.Ui[UiKeys.EquipRing]));
+        Assert.Equal("d2/sound/cursor_pickup.wav", File(b.Ui[UiKeys.EquipOther]));
         Assert.False(b.Ui.ContainsKey(UiKeys.PotionDenied));
         Assert.False(b.Ui.ContainsKey(UiKeys.ShopDenied));
         Assert.All(b.Ui.Keys, k => Assert.Contains(k, UiKeys.All));
@@ -176,8 +174,9 @@ public class RealAudioDataTests
         var gem = defs.Sounds.Get("snd_gem");
         Assert.Equal((0.4f, (float?)0.06f, "pickup"), (gem.Volume, gem.MinInterval, gem.Category));
         var hurt = defs.Sounds.Get(defs.SoundBindings.Hero["sorcerer"].Hurt!.Id);
-        Assert.Equal(["d1/sound/sfx/sorceror/mage69.wav", "d1/sound/sfx/sorceror/mage69b.wav"], hurt.Files);
-        Assert.Equal(["d1/sound/sfx/sorceror/mage71.wav"], defs.Sounds.Get(defs.SoundBindings.Hero["sorcerer"].Death!.Id).Files);
+        // 2026-12-06 디아2 소서리스 맞음(약하게 둘·세게 하나)·죽음 — 그전엔 디아1 마법사 mage69·69b·71
+        Assert.Equal(["d2/sound/sorc_soft1.wav", "d2/sound/sorc_soft3.wav", "d2/sound/sorc_hard3.wav"], hurt.Files);
+        Assert.Equal(["d2/sound/sorc_death1.wav", "d2/sound/sorc_death2.wav"], defs.Sounds.Get(defs.SoundBindings.Hero["sorcerer"].Death!.Id).Files);
         // 2026-11-15 포탈: 출구가 열리면 푸른 포탈 소리, 적 포탈은 다른 소리(사용자 결정 "빨간 포탈 파란포탈 소리 다르게")
         // 2026-12-02 "포탈 소리 디아2 소리로": 디아2 타운 포탈 열림(portalopen)·들어감(portalenter — 닫힘), 붉은 적 포탈은 같은 소리를 낮게(음높이로 다름)
         var blue = defs.Sounds.Get(defs.SoundBindings.Ui["door_open"].Id);

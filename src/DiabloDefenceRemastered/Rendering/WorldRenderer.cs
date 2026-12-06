@@ -43,6 +43,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private readonly List<Telegraph> _telegraphs = new(64);
     private readonly UnitOutlines _outlines = new();
     private readonly LightningCastRibbon _castLightning = new();
+    private readonly LightningCastRibbon _stormLightning = new();   // 먹구름 토네이도 번개(2026-12-06 — 회오리 연기 뒤에 그려 묻히지 않게)
     private FireSpellArt? _fireSpells;
     private FireballArt? _fireball;
     private FireCastArt? _fireCast;
@@ -54,6 +55,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private FireWallArt? _fireWall;
     /// <summary>입체 불(2026-12-02 사용자 "불 마법을 디아2 레저렉션처럼 — 스프라이트 대신 3D", 첫 시험 = 파이어 월, <see cref="VolumeFireArt"/>). 못 읽으면 null — 원화 파이어 월.</summary>
     private VolumeFireArt? _volumeFire;
+    private WindVolumeArt? _windVolume;   // 입체 회오리(2026-12-04 — 바람 주문, 없으면 WhirlwindArt 점 띠)
     /// <summary>셰이더 포탈(2026-12-02 사용자 "디아2 레저렉션·디아4 같은 포탈 — 안에 다른 차원", <see cref="PortalArt"/>). 못 읽으면 null(원화 그림).</summary>
     private PortalArt? _portal;
     /// <summary>블리자드 원화(2026-12-01 — 바닥 눈보라 + 떨어지는 얼음 조각, <see cref="BlizzardArt"/>). 못 읽으면 null(예전 흩뿌림 그림).</summary>
@@ -65,6 +67,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private MeltPuddles? _puddles;
     /// <summary>이번 프레임 바닥에 닿은 블리자드 조각 자리(씬이 착지 소리를 튼다 — 2026-12-01).</summary>
     public IReadOnlyList<Vector2> BlizzardImpacts => _blizzard?.NewImpacts ?? [];
+    /// <summary>이번 프레임에 새로 친 먹구름 벼락 자리(토네이도·볼텍스 — 2026-12-06 천둥 소리, <see cref="WindVolumeArt.NewStrikes"/>).</summary>
+    public IReadOnlyList<Vector2> StormStrikes => _windVolume?.NewStrikes ?? [];
     private InfernoArt? _inferno;
     private readonly UiCanvas _ui;
     private World? _world;
@@ -285,6 +289,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _poisonCloud?.Begin(Art.Store.Load(PoisonCloudArt.TextureFile));
         _fireWall?.Begin(Art.Store.Load(FireWallArt.TextureFile));
         _volumeFire?.Begin();
+        _windVolume?.Begin();
         _portal?.Begin();
         _blizzard?.Begin(Art.Store.Load(BlizzardArt.ShardFile), Art.Store.Load(BlizzardArt.GroundFile));
         _inferno?.Begin(Art.Store.Load(InfernoArt.TextureFile), world, _heroSet);
@@ -537,6 +542,17 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         // 입체 불 파이어볼 불덩이·터짐(7층에서 모음 — 표시 색 구간 안)
         _volumeFire?.DrawAir(batch, prim.Pixel, prim.Light, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), _room is not null ? DepthRead : null, _room is not null ? _arena?.Iso : null,
             _shaderLight?.GroundRT, cam, world.ViewSize, (f.StageTick + _alphaInterp) * World.Dt, _worldRT);   // _worldRT = 터진 자리 아지랑이 사본(2026-12-02)
+        // 셰이더 회오리(2026-12-04 — 바람 주문, 7층에서 모음): 2026-12-06 부터 회색 연기 고리 회오리(방 빛을 받음)
+        _windVolume?.Draw(batch, prim.Pixel, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), _room is not null ? DepthRead : null, _room is not null ? _arena?.Iso : null,
+            _shaderLight?.GroundRT, _light.LightRT, cam, world.ViewSize, (f.StageTick + _alphaInterp) * World.Dt, _worldRT);   // _worldRT = 볼텍스 장판 빈 공간 판정 사본
+        // 먹구름 토네이도 번개(2026-12-06 — 번개 계통 마법과 같은 리본·재질·색, 회오리 연기 다음에 그려 묻히지 않게)
+        if (_windVolume is not null && Art.Store.Load(LightningCastRibbon.MaterialFile) is { } stormMaterial)
+        {
+            _stormLightning.Clear();
+            _windVolume.BuildStorm(_stormLightning, stormMaterial, (f.StageTick + _alphaInterp) * World.Dt);
+            _stormLightning.Draw(batch.GraphicsDevice, toTarget, new Int2(_worldRT!.Width, _worldRT.Height),
+                _room is not null ? _shaderLight?.NoShadowEffect(toTarget, new Int2(_worldRT.Width, _worldRT.Height)) : null);
+        }
         // ── 표시 색 구간 끝 — 선형으로 되돌린 뒤 HDR 발광(파이어볼 3D 화염)을 그린다 ───
         _hdr?.FromDisplay(batch, _worldRT!);
         _fireball?.Draw(batch, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), _room is not null ? _arena?.Iso : null, _room is not null ? DepthRead : null,
@@ -622,6 +638,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _meteors = MeteorArt.TryLoad(device, _app.Log);
             _fireWall = FireWallArt.TryLoad(device, _app.Log);
             _volumeFire = VolumeFireArt.TryLoad(device, _app.Log);
+            _windVolume = WindVolumeArt.TryLoad(device, _app.Log);
             if (_meteors is not null) _meteors.VolumeFlames = _volumeFire is not null;   // 메테오 불 장판의 불꽃도 입체 불(2026-12-02)
             _portal = PortalArt.TryLoad(device, _app.Log);
             Fx.LavaImpactId = _volumeFire is not null ? FireballArt.ImpactId : null;
@@ -3181,14 +3198,29 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         var frostNovaTexture = _frostNova is null || !FrostNovaArt.ShowBand ? null : Art.Store.Load(FrostNovaArt.TextureFile);
         // 투사체(속도 방향 열, 주인공 투사체는 가산 한 겹 더, 적 투사체는 붉은 테)
         _iceCrystals?.Begin(_room is not null ? _arena?.Iso : null);
-        // 바람 장판·막(2026-12-04 볼텍스·사이클론 아머): 바닥 소용돌이·몸 둘레 바람 띠 — 장판 effect·덧칠 그림 없이 코드로
+        // 바람 장판·막(2026-12-04 볼텍스·사이클론 아머): 바닥 소용돌이·몸 둘레 바람 — 입체 회오리(WindVolumeArt)가 있으면 그것, 없으면 코드 점 띠
         _whirl.Clear();
         foreach (var hz in w.Hazards.Items)
-            if (!hz.Removed && IsWindPool(w, hz))
-                WhirlwindArt.AddVortex(Vector2.Lerp(hz.PrevPos, hz.Pos, _alphaInterp), hz.Radius, (f.StageTick - hz.SpawnTick + _alphaInterp) * World.Dt, hz.TimeLeft, hz.Id.Key, _whirl);
+        {
+            if (hz.Removed || !IsWindPool(w, hz)) continue;
+            var at = Vector2.Lerp(hz.PrevPos, hz.Pos, _alphaInterp);
+            var hzAge = (f.StageTick - hz.SpawnTick + _alphaInterp) * World.Dt;
+            if (_windVolume is not null)
+            {
+                _windVolume.AddFunnel(WhirlwindArt.VortexStorm(at, hz.Radius, hzAge, hz.TimeLeft, hz.Id.Key));   // 둘레를 도는 잔해 + 뜬 먹구름·벼락·비(2026-12-06 — 가운데 작은 회오리·바닥 소용돌이·투명 원통 막은 뺐다)
+                if (_puddles is not null) WhirlwindArt.VortexPuddles(_puddles, at, hz.Radius, hz.SpawnTick * World.Dt, hzAge, hz.Id.Key);   // 비가 고인 물웅덩이(2026-12-06 — 블리자드 녹은 물과 같은 웅덩이)
+            }
+            else WhirlwindArt.AddVortex(at, hz.Radius, hzAge, hz.TimeLeft, hz.Id.Key, _whirl);
+        }
         if (!w.Hero.Dead && Core.Sim.Weapons.WardPattern.Active(w.Hero))
-            WhirlwindArt.AddArmor(f.HeroDraw, (f.StageTick + _alphaInterp) * World.Dt, w.Hero.Shield / MathF.Max(1f, w.Hero.MaxHp * ArmorFullPct), _whirl);
+        {
+            var armor = w.Hero.Shield / MathF.Max(1f, w.Hero.MaxHp * ArmorFullPct);
+            if (_windVolume is not null) _windVolume.AddFunnel(WhirlwindArt.ArmorFunnel(f.HeroDraw, armor));
+            else WhirlwindArt.AddArmor(f.HeroDraw, (f.StageTick + _alphaInterp) * World.Dt, armor, _whirl);
+        }
         FlushWhirl(prim);
+        var hurricaneRadius = 0f;
+        var hurricaneAlpha = 0f;
         foreach (var p in w.Projectiles.Items)
         {
             if (_meteors is { Ready: true } && MeteorArt.IsTarget(p)) continue;
@@ -3204,7 +3236,21 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             if (_iceCrystals?.Add(p, _alphaInterp) == true) continue;   // 얼음 탄은 3D 결정(3D 방만 — 아니면 원화)
             if (WhirlwindArt.IsTarget(p))
             {
-                // 바람 주문 회오리(2026-12-04): 코드 바람 띠·흙먼지 — 투사체 정의에 그림이 없다
+                // 바람 주문 회오리(2026-12-04): 투사체 정의에 그림이 없다 — 입체 회오리(셰이더), 없으면 코드 바람 띠·흙먼지
+                if (_windVolume is not null)
+                {
+                    if (WhirlwindArt.TryFunnel(p, _alphaInterp, out var funnel))
+                    {
+                        // 허리케인: 회오리는 그리지 않고 주인공 둘레 투명 원통 하나만(가장 먼 궤도·가장 진한 세기 — 루프 뒤에 더함, 2026-12-06 사용자 "토네이도들은 빼자")
+                        if (WhirlwindArt.IsHurricane(p))
+                        {
+                            hurricaneRadius = MathF.Max(hurricaneRadius, Vector2.Distance(Vector2.Lerp(p.PrevPos, p.Pos, _alphaInterp), f.HeroDraw));
+                            hurricaneAlpha = MathF.Max(hurricaneAlpha, funnel.Alpha);
+                        }
+                        else _windVolume.AddFunnel(funnel);
+                    }
+                    continue;
+                }
                 _whirl.Clear();
                 WhirlwindArt.Add(p, _alphaInterp, _whirl);
                 FlushWhirl(prim);
@@ -3225,6 +3271,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             }
             else _additive.Add(draw with { Alpha = 0.5f });
         }
+        if (_windVolume is not null && hurricaneRadius > 1f && !w.Hero.Dead)
+            _windVolume.AddFunnel(WhirlwindArt.HurricaneShell(f.HeroDraw, hurricaneRadius, hurricaneAlpha, 0x4855u));   // 허리케인 둘레 투명 원통 + 도는 잔해(2026-12-06)
         // 얼음 맞음 파편(2026-12-03 사용자 "얼음 맞음 효과") — 효과 나이는 보간된 스테이지 시간 기준
         if (_iceCrystals is not null)
         {
@@ -3297,9 +3345,21 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         // 돌개바람(2026-12-04 바람 연계): 휘말린 채 죽은 자리 짧은 회오리 — 코드 바람 띠(WhirlwindArt.AddBurst)
         _whirl.Clear();
         foreach (var fx in Fx.Effects)
-            if (fx.Event.Def.Procedural == "whirl")
-                WhirlwindArt.AddBurst(fx.Event.Pos, fx.Event.Radius > 0f ? fx.Event.Radius : Core.Sim.Weapons.Procs.WhirlRadius,
-                                      (f.StageTick - fx.Event.Tick + _alphaInterp) * World.Dt, (uint)fx.Event.Tick, _whirl);
+        {
+            if (fx.Event.Def.Procedural != "whirl") continue;
+            var burstAge = (f.StageTick - fx.Event.Tick + _alphaInterp) * World.Dt;
+            var burstRadius = fx.Event.Radius > 0f ? fx.Event.Radius : Core.Sim.Weapons.Procs.WhirlRadius;
+            if (_windVolume is not null)
+            {
+                // 입체: 가운데 회오리가 솟고, 바닥 소용돌이가 끌어당긴 범위에서 가운데로 오므라듦
+                if (WhirlwindArt.TryBurstFunnel(fx.Event.Pos, burstAge, (uint)fx.Event.Tick, out var burst))
+                {
+                    _windVolume.AddFunnel(burst);
+                    _windVolume.AddFloor(fx.Event.Pos, burstRadius * (1f - 0.6f * burstAge / WhirlwindArt.BurstTime), 7f, StableHash.ToUnit((uint)fx.Event.Tick), burst.Alpha * 0.8f);
+                }
+            }
+            else WhirlwindArt.AddBurst(fx.Event.Pos, burstRadius, burstAge, (uint)fx.Event.Tick, _whirl);
+        }
         FlushWhirl(prim);
         // 표시 이펙트(늘 그림 — 안개 위)
         foreach (var fx in Fx.Effects)
@@ -3861,6 +3921,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _light?.Dispose();
         _outlines.Dispose();
         _castLightning.Dispose();
+        _stormLightning.Dispose();
         _fireSpells?.Dispose();
         _fireball?.Dispose();
         _fireCast?.Dispose();
@@ -3869,6 +3930,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _meteors?.Dispose();
         _fireWall?.Dispose();
         _volumeFire?.Dispose();
+        _windVolume?.Dispose();
         _ritualSigil?.Dispose();
         _portal?.Dispose();
         _blizzard?.Dispose();

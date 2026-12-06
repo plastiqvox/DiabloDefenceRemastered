@@ -570,7 +570,7 @@ public sealed class VolumeFireArt : IDisposable
     /// <summary>
     /// 타일 3D 값 잡음(<see cref="NoiseSize"/>³): R·G·B 에 격자 4·8·16 짜리 한 겹씩(경계에서 이어져 Wrap 으로 끝없이 흐름). 시뮬레이션 난수와 무관한 고정 해시.
     /// </summary>
-    private static Texture3D NoiseTexture(GraphicsDevice device)
+    internal static Texture3D NoiseTexture(GraphicsDevice device)   // 입체 회오리(WindVolumeArt)도 같은 잡음을 씀(2026-12-04)
     {
         const int n = NoiseSize;
         var data = new Color[n * n * n];

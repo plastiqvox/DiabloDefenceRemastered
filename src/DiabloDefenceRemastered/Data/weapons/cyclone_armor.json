@@ -1,7 +1,7 @@
 // 사이클론 아머 — 바람 서클 2(2026-12-04 사용자 "바람 서클 2·4 채워줘" — 디아2 드루이드 사이클론 아머). 쓰면 주인공 둘레에 바람이 감돌며
 // 최대 체력의 shield_pct 만큼 피해를 대신 받는다(패턴 ward — Hero.Shield, 수호자 보호막과 같은 칸). 다 깎이거나 duration 이 끝나면 꺼지고 그때부터 쿨.
 // 디아2 는 원소 피해만 막지만 여기 적은 대부분 몸으로 치므로 모든 피해를 막는다. 바람 길의 방어 — 붙어 싸우는 트위스터·허리케인과 짝.
-// 그림은 코드 바람 띠(Rendering/WhirlwindArt.AddArmor — 수호자 금빛 덧칠 대신), 아이콘·소리 직접 만듦(tools/make-own-wind-icons.ps1·make-own-sounds.ps1 -WindOnly).
+// 그림은 코드 바람 띠(Rendering/WhirlwindArt.AddArmor — 수호자 금빛 덧칠 대신), 아이콘 직접 만듦(tools/make-own-wind-icons.ps1), 소리는 2026-12-06 부터 디아2 드루이드 사이클론 아머(snd_d2_cyclone_armor).
 {
   "weapons": [
     { "id": "cyclone_armor", "circle": 2, "element": "wind", "name": "사이클론 아머", "icon": { "sprite": "icon_cyclone_armor" }, "cast_clip": "cast_magic", "mana_cost": 18, "cast_time": 0.3,

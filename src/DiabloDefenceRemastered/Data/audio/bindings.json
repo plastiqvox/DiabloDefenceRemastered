@@ -6,7 +6,7 @@
   "sound_bindings": {
     "weapons": {
       "fireball":      { "fire": "snd_fbolt" },
-      "firebolt":      { "fire": "snd_fbolt" },   // 2026-11-16 — 원작 파이어볼트 소리(fbolt1)
+      "firebolt":      { "fire": "snd_fbolt" },   // 2026-11-16 — 원작 파이어볼트 소리(2026-12-06 디아2 firebolt1~3)
       "arcane_orbit":  { "fire": "snd_holybolt" },
       // 새 주문(2026-11-15). 가디언은 세울 때 한 번(포탑 불 탄은 맞음 소리 fx_fire_explosion 만)
       "lightning":       { "fire": "snd_lightning" },
@@ -41,17 +41,17 @@
       // 디아2 냉기 주문·하이드라(2026-11-18) — 프로스트 노바·블리자드 전용 소리는 원본 표에 없어 얼음 화살·원작 노바
       "ice_bolt":         { "fire": "snd_d2_icebolt" },
       "ice_blast":        { "fire": "snd_d2_icebolt" },
-      "frost_nova":       { "fire": "snd_nova" },
+      "frost_nova":       { "fire": "snd_d2_frostnova" },
       "glacial_spike":    { "fire": "snd_d2_icebolt" },
       "blizzard":         { "fire": "snd_d2_frozen_orb" },
       "hydra":            { "fire": "snd_hydra_summon" },
-      // 바람 주문(2026-12-04) — 직접 합성
-      "twister":          { "fire": "snd_wind_twister" },
-      "thunder_storm":    { "fire": "snd_electrocute" },   // 2026-12-04 — 켤 때 한 번(번개마다는 fx_thunder_strike)
-      "tornado":          { "fire": "snd_wind_tornado" },
-      "hurricane":        { "fire": "snd_wind_hurricane" },
-      "cyclone_armor":    { "fire": "snd_wind_armor" },
-      "vortex":           { "fire": "snd_wind_vortex" }
+      // 바람 주문(2026-12-04 직접 합성 → 2026-12-06 디아2 드루이드 소리 — 사용자 "너무 가벼움")
+      "twister":          { "fire": "snd_d2_twister" },
+      "thunder_storm":    { "fire": "snd_d2_thundercast" },   // 2026-12-04 — 켤 때 한 번(번개마다는 fx_thunder_strike). 2026-12-06 디아2 썬더 스톰 시전
+      "tornado":          { "fire": "snd_d2_tornado" },
+      "hurricane":        { "fire": "snd_d2_hurricane" },
+      "cyclone_armor":    { "fire": "snd_d2_cyclone_armor" },
+      "vortex":           { "fire": "snd_d2_thunder" }
     },
     "projectiles": {
       "pj_enemy_arrow": { "fire": "snd_bfire" },
@@ -70,8 +70,8 @@
       "fx_bolt_hit":       "snd_elecimp",
       "fx_lightning_arc_hit": "snd_elecimp",
       "fx_electrocute":    "snd_electrocute",
-      "fx_thunder_strike": "snd_electrocute",   // 썬더 스톰 번개(2026-12-04) — 감전과 같은 직접 만든 소리
-      "fx_whirl_burst":    "snd_wind_twister",  // 돌개바람(2026-12-04) — 트위스터 휘잉
+      "fx_thunder_strike": "snd_d2_thunderbolt",   // 썬더 스톰 번개(2026-12-04) — 2026-12-06 디아2 썬더 스톰 벼락
+      "fx_whirl_burst": "snd_d2_whirlwind",   // 돌개바람(2026-12-04) — 2026-12-06 디아2 바바리안 훨윈드
       "fx_meteor_explode": "snd_d2_meteor_impact",
       "fx_portal_red":     "snd_portal_red"
     },
@@ -118,6 +118,7 @@
       "enemy_shatter": "snd_d2_shatter",
       // 블리자드 얼음 조각이 바닥에 닿을 때마다(2026-12-01 사용자 "둥둥 소리") — 그림 쪽 시간표, 자리에서
       "blizzard_impact": "snd_d2_blizzboom",
+      "storm_strike":    "snd_d2_storm_thunder",   // 토네이도·볼텍스 먹구름 벼락마다(2026-12-06)
       // 포탈이 조여 터지며 닫힘(2026-12-02 — 그림 쪽 시간표): 도착 푸른 포탈, 적 붉은 포탈(자리 있음)
       "portal_close": "snd_portal_blue_close", "portal_red_close": "snd_portal_red_close", "portal_red_open": "snd_portal_red"
     },
