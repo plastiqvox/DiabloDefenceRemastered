@@ -119,6 +119,7 @@
       // 블리자드 얼음 조각이 바닥에 닿을 때마다(2026-12-01 사용자 "둥둥 소리") — 그림 쪽 시간표, 자리에서
       "blizzard_impact": "snd_d2_blizzboom",
       "storm_strike":    "snd_d2_storm_thunder",   // 토네이도·볼텍스 먹구름 벼락마다(2026-12-06)
+      "lamp_candle": "snd_d2_candle", "lamp_lit": "snd_d2_ritual_lit", "lamp_cursed": "snd_d2_cursecast",   // 촛불 주술진 촛불 붙음·켜짐·저주(2026-12-06)
       // 포탈이 조여 터지며 닫힘(2026-12-02 — 그림 쪽 시간표): 도착 푸른 포탈, 적 붉은 포탈(자리 있음)
       "portal_close": "snd_portal_blue_close", "portal_red_close": "snd_portal_red_close", "portal_red_open": "snd_portal_red"
     },

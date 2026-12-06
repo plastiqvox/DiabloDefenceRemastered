@@ -321,6 +321,10 @@ public static class UiKeys
     public const string BlizzardImpact = "blizzard_impact";
     /// <summary>먹구름 벼락이 침(토네이도·볼텍스 — 그림 쪽 시간표, 2026-12-06 디아2 천둥, 자리 있음).</summary>
     public const string StormStrike = "storm_strike";
+    /// <summary>촛불 주술진 촛불 하나가 붙음 · 다 켜져 버프가 걸림 · 저주 불이 걸림(2026-12-06 — 그림 쪽이 촛불 수 바뀜을 잡음, 자리 있음).</summary>
+    public const string LampCandle = "lamp_candle";
+    public const string LampLit = "lamp_lit";
+    public const string LampCursed = "lamp_cursed";
     /// <summary>포탈이 조여 터지며 닫힘(2026-12-02 — 그림 쪽 시간표): 도착 푸른 포탈·적 붉은 포탈(자리 있음).</summary>
     public const string PortalClose = "portal_close";
     public const string PortalRedClose = "portal_red_close";
@@ -351,6 +355,6 @@ public static class UiKeys
     public static IReadOnlyList<string> All { get; } =
     [
         MenuMove, MenuSelect, LevelUp, ChestOpen, ElitePack, DoorOpen, RoomClear, PotionDrink,
-        PotionDenied, HealOnEnter, ShopBuy, ShopDenied, ChestDrop, Blink, EnemyShatter, BlizzardImpact, StormStrike, PortalClose, PortalRedClose, PortalRedOpen, EquipOther, EquipHead, EquipBody, EquipBodyHeavy, EquipShield, EquipStaff, EquipRing,
+        PotionDenied, HealOnEnter, ShopBuy, ShopDenied, ChestDrop, Blink, EnemyShatter, BlizzardImpact, StormStrike, LampCandle, LampLit, LampCursed, PortalClose, PortalRedClose, PortalRedOpen, EquipOther, EquipHead, EquipBody, EquipBodyHeavy, EquipShield, EquipStaff, EquipRing,
     ];
 }

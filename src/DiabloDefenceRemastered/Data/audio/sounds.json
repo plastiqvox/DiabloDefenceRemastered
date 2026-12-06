@@ -98,9 +98,10 @@
     // 해골왕 등장 대사(기획 12.7 — sfx\monsters\sking01.wav, 원본 확인). 분류 boss_voice = 음악을 줄임(voice_duck). 디아2 에 맞는 대사가 없어 디아1 그대로
     { "id": "snd_sking_voice",    "files": ["d1/sound/sfx/monsters/sking01.wav"], "category": "boss_voice" },
 
-    // 주인공(마법사, 기획 4.0·12.7): 2026-12-06 디아2 소서리스 맞음(약하게 둘·세게 하나 중 무작위)·죽음(둘 중 하나)
-    { "id": "snd_sorcerer_hurt",  "files": ["d2/sound/sorc_soft1.wav", "d2/sound/sorc_soft3.wav", "d2/sound/sorc_hard3.wav"], "category": "hero" },
-    { "id": "snd_sorcerer_death", "files": ["d2/sound/sorc_death1.wav", "d2/sound/sorc_death2.wav"], "category": "hero" },
+    // 주인공(마법사, 기획 4.0·12.7): 디아2 네크로맨서 맞음(약하게 둘·세게 하나 중 무작위)·죽음(둘 중 하나). 2026-12-06 디아2 소서리스로 바꿨다가
+    // 같은 날 사용자 "소서리스 목소리인데 남자 캐릭터 중 어울리는 걸로" — 지팡이 든 로브 남자 마법사라 네크로맨서
+    { "id": "snd_sorcerer_hurt",  "files": ["d2/sound/necro_soft1.wav", "d2/sound/necro_soft3.wav", "d2/sound/necro_hard1.wav"], "category": "hero" },
+    { "id": "snd_sorcerer_death", "files": ["d2/sound/necro_death1.wav", "d2/sound/necro_death3.wav"], "category": "hero" },
     // 순간이동(보스 묶음 B — 기획 v0.9.5 열린 질문 58): 2026-12-01 사용자 "텔레포트 사운드도 디아2 껄" — 디아2 소서리스 순간이동(skill/sorceress/teleport.wav, 가져오기 d2 명령).
     // 그전엔 성스러운 화살 소리를 빌려 0.7 로 썼다. 디아2 소리는 평균 크기가 그 약 0.6배(RMS 0.16 대 0.27)라 1.0 으로 올려 비슷하게.
     // 설계 6.20 ⑲ 의 높낮이 흔들기 0.05 는 넣지 않는다 — 기획 12.7 "높낮이 흔들기는 맞음 소리만" 규칙(RealAudioDataTests)이 우선
@@ -109,6 +110,10 @@
     { "id": "snd_d2_shatter", "files": ["d2/sound/shatter1.wav", "d2/sound/shatter2.wav", "d2/sound/shatter3.wav"], "category": "monster" },
     // 블리자드 얼음 조각 착지(2026-12-01 사용자 "알갱이 떨어질 때마다 둥둥 소리") — 디아2 skill/sorceress/blizzboom1~3. 조각이 초에 열 개 넘게 떨어져
     // 동시 셋·간격 0.08초로 묶는다(다 틀면 웅웅 뭉개짐)
+    // 촛불 주술진(2026-12-06 사용자 "촛불 켜질 때·활성화될 때 효과음"): 촛불 하나 붙을 때 = 웨이포인트 점화를 높고 작게(작은 불),
+    // 다 켜져 버프가 걸릴 때 = 성소 발동, 저주 불이면 저주 시전. 그림 쪽(촛불 수 바뀜)이 자리와 함께 튼다
+    { "id": "snd_d2_candle", "files": ["d2/sound/waypointignite2.wav"], "category": "ui", "pitch": 1.4, "volume": 0.5, "max_instances": 2 },
+    { "id": "snd_d2_ritual_lit", "files": ["d2/sound/shrine_skill.wav"], "category": "ui" },
     { "id": "snd_d2_blizzboom", "files": ["d2/sound/blizzboom1.wav", "d2/sound/blizzboom2.wav", "d2/sound/blizzboom3.wav"], "category": "weapon_hit",
       "volume": 0.8, "max_instances": 3, "min_interval": 0.08, "pitch_jitter": 0.05 },
 

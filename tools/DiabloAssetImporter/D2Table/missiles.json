@@ -188,12 +188,15 @@
     { "out": "d2/sound/zombie_death3.wav", "path": "data\\global\\sfx\\monster\\zombie\\death3.wav" },
     { "out": "d2/sound/zombie_raise1.wav", "path": "data\\global\\sfx\\monster\\zombie\\raise1.wav" },
     { "out": "d2/sound/zombie_raise4.wav", "path": "data\\global\\sfx\\monster\\zombie\\raise4.wav" },
-    // 주인공 소서리스 맞음·죽음(원본 표 ESOUND_SORCERESS_HIT·DEATH — 목소리가 아닌 효과음 폴더라 d2sfx 에 있다)
-    { "out": "d2/sound/sorc_soft1.wav",    "path": "data\\global\\sfx\\combat\\player\\sorceress\\soft1.wav" },
-    { "out": "d2/sound/sorc_soft3.wav",    "path": "data\\global\\sfx\\combat\\player\\sorceress\\soft3.wav" },
-    { "out": "d2/sound/sorc_hard3.wav",    "path": "data\\global\\sfx\\combat\\player\\sorceress\\hard3.wav" },
-    { "out": "d2/sound/sorc_death1.wav",   "path": "data\\global\\sfx\\combat\\player\\sorceress\\death1.wav" },
-    { "out": "d2/sound/sorc_death2.wav",   "path": "data\\global\\sfx\\combat\\player\\sorceress\\death2.wav" },
+    // 주인공 맞음·죽음을 남자 목소리로(2026-12-06 사용자 "소서리스 목소리 말고 남자 캐릭터 중 어울리는 걸로"): 지팡이 든 로브 마법사라 네크로맨서(원본 표 ESOUND_NECROMANCER_HIT·DEATH)
+    { "out": "d2/sound/necro_soft1.wav",   "path": "data\\global\\sfx\\combat\\player\\necromancer\\soft1.wav" },
+    { "out": "d2/sound/necro_soft3.wav",   "path": "data\\global\\sfx\\combat\\player\\necromancer\\soft3.wav" },
+    { "out": "d2/sound/necro_hard1.wav",   "path": "data\\global\\sfx\\combat\\player\\necromancer\\hard1.wav" },
+    { "out": "d2/sound/necro_death1.wav",  "path": "data\\global\\sfx\\combat\\player\\necromancer\\death1.wav" },
+    { "out": "d2/sound/necro_death3.wav",  "path": "data\\global\\sfx\\combat\\player\\necromancer\\death3.wav" },
+    // 촛불 주술진(2026-12-06 사용자 "촛불 켜질 때·활성화될 때 효과음"): 촛불 하나 붙음 = 웨이포인트 점화(ESOUND_OBJECT_WAYPOINT_OPEN), 다 켜져 버프 = 성소 발동(shrine)
+    { "out": "d2/sound/waypointignite2.wav", "path": "data\\global\\sfx\\object\\waypointignite2.wav" },
+    { "out": "d2/sound/shrine_skill.wav",  "path": "data\\global\\sfx\\object\\shrine\\skill.wav" },
     // 줍기·UI·장비: 아이템(item\), 커서(cursor\), 상자·책장(object\)
     { "out": "d2/sound/item_gem.wav",      "path": "data\\global\\sfx\\item\\gem.wav" },
     { "out": "d2/sound/item_gold.wav",     "path": "data\\global\\sfx\\item\\gold.wav" },

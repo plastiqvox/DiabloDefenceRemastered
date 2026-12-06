@@ -174,9 +174,9 @@ public class RealAudioDataTests
         var gem = defs.Sounds.Get("snd_gem");
         Assert.Equal((0.4f, (float?)0.06f, "pickup"), (gem.Volume, gem.MinInterval, gem.Category));
         var hurt = defs.Sounds.Get(defs.SoundBindings.Hero["sorcerer"].Hurt!.Id);
-        // 2026-12-06 디아2 소서리스 맞음(약하게 둘·세게 하나)·죽음 — 그전엔 디아1 마법사 mage69·69b·71
-        Assert.Equal(["d2/sound/sorc_soft1.wav", "d2/sound/sorc_soft3.wav", "d2/sound/sorc_hard3.wav"], hurt.Files);
-        Assert.Equal(["d2/sound/sorc_death1.wav", "d2/sound/sorc_death2.wav"], defs.Sounds.Get(defs.SoundBindings.Hero["sorcerer"].Death!.Id).Files);
+        // 2026-12-06 디아2 네크로맨서 맞음(약하게 둘·세게 하나)·죽음 — 남자 마법사라(그전엔 디아1 마법사 mage69·69b·71, 잠깐 디아2 소서리스)
+        Assert.Equal(["d2/sound/necro_soft1.wav", "d2/sound/necro_soft3.wav", "d2/sound/necro_hard1.wav"], hurt.Files);
+        Assert.Equal(["d2/sound/necro_death1.wav", "d2/sound/necro_death3.wav"], defs.Sounds.Get(defs.SoundBindings.Hero["sorcerer"].Death!.Id).Files);
         // 2026-11-15 포탈: 출구가 열리면 푸른 포탈 소리, 적 포탈은 다른 소리(사용자 결정 "빨간 포탈 파란포탈 소리 다르게")
         // 2026-12-02 "포탈 소리 디아2 소리로": 디아2 타운 포탈 열림(portalopen)·들어감(portalenter — 닫힘), 붉은 적 포탈은 같은 소리를 낮게(음높이로 다름)
         var blue = defs.Sounds.Get(defs.SoundBindings.Ui["door_open"].Id);

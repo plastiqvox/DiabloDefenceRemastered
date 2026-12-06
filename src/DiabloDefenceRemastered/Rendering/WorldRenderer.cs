@@ -3620,14 +3620,33 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private readonly List<(Vector2 Pos, int Tick, int Buff)> _lampPops = [];
     private const float LampPopSeconds = 1.4f, LampPopRise = 34f;
 
+    /// <summary>
+    /// 이번 프레임 촛불 주술진 소리(2026-12-06 사용자 "촛불 켜질 때·활성화될 때 효과음" — 씬이 틀어 줌): 켜는 중 촛불 수가 늘면 그 촛대 자리에 <see cref="Core.Audio.UiKeys.LampCandle"/>,
+    /// 다 켜지면 진 가운데에 <see cref="Core.Audio.UiKeys.LampLit"/>(저주 불이면 <see cref="Core.Audio.UiKeys.LampCursed"/>). 다 켜지는 순간의 마지막 촛불은 켜짐 소리만.
+    /// </summary>
+    public IReadOnlyList<(string Key, Vector2 Pos)> LampSounds => _lampSounds;
+    private readonly List<(string Key, Vector2 Pos)> _lampSounds = [];
+    private readonly Dictionary<Lamp, int> _lampCandles = new(ReferenceEqualityComparer.Instance);
+
     private void LampPops(World w, WorldFrame f)
     {
+        _lampSounds.Clear();
         if (w.Lamps.Count == 0 && _lampPops.Count == 0) return;
+        var rules = Core.Sim.Heroes.Lantern.LampRules(w);
         foreach (var lamp in w.Lamps)
         {
             var was = _lampWasLit.TryGetValue(lamp, out var v) && v;
-            if (lamp.Lit && !was) _lampPops.Add((f.HeroDraw, f.StageTick, lamp.Buff));
+            if (lamp.Lit && !was)
+            {
+                _lampPops.Add((f.HeroDraw, f.StageTick, lamp.Buff));
+                var curse = Core.Sim.Heroes.Lantern.BuffDef(w, lamp.Buff) is { Curse: true };
+                _lampSounds.Add((curse ? Core.Audio.UiKeys.LampCursed : Core.Audio.UiKeys.LampLit, lamp.Pos));
+            }
             _lampWasLit[lamp] = lamp.Lit;
+            var candles = !lamp.Lit && lamp.Ready && rules is { KindleTime: > 0f } ? RitualCandles.Lit(lamp.Kindle / rules.KindleTime) : 0;
+            if (_lampCandles.TryGetValue(lamp, out var before) && candles > before && candles < RitualCandles.Count && rules is not null)
+                _lampSounds.Add((Core.Audio.UiKeys.LampCandle, RitualSeat(lamp.Pos, rules, candles - 1)));
+            _lampCandles[lamp] = candles;
         }
         for (var i = _lampPops.Count - 1; i >= 0; i--)
         {
