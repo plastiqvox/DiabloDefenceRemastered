@@ -5,7 +5,8 @@ public enum AimResult : byte { Target, Fallback, None }
 
 /// <summary>
 /// 조준 (설계서 5.3, 기획 5.1 표 — WP3 소유 형). <c>nearest</c>·<c>random_in_radius</c>·<c>facing</c>·<c>densest</c>·<c>none</c>.
-/// 시야를 보지 않는다(기획 5.1 — 시야 밖·벽 너머 적도 고른다). 후보는 <c>ISpatialQuery</c>(조준 가능한 적 — 입장·등장 중 제외)뿐이다.
+/// 후보는 <c>ISpatialQuery</c>(조준 가능한 적 — 입장·등장 중 제외) 중 <b>시야 안</b>(<see cref="Targetings.Visible"/> — 시야 반경 안이고 벽에 가리지 않은 칸)인 적뿐이다.
+/// 2026-12-07 사용자 "타게팅이 시야 안에 있는 것만 되게": 그전엔 시야를 보지 않아(기획 5.1) 어둠·벽 너머 적도 골라 보이지 않는 곳에 주문이 날아갔다.
 /// </summary>
 public interface ITargeting
 {
@@ -64,14 +65,23 @@ public static class Targetings
     /// <paramref name="origin"/> 에서 <paramref name="radius"/> 안이면 그 적, 아니면 null.
     /// </summary>
     internal static Enemy? Locked(World world, Vector2 origin, float radius) =>
-        world.Enemies.Get(world.Hero.TargetId) is { IsTargetable: true } e && Vector2.DistanceSquared(e.Pos, origin) <= radius * radius ? e : null;
+        world.Enemies.Get(world.Hero.TargetId) is { IsTargetable: true } e && Visible(world, e) && Vector2.DistanceSquared(e.Pos, origin) <= radius * radius ? e : null;
 
-    /// <summary>반경 안 조준 가능한 적 밀집 인덱스(결정적 순서). 버퍼보다 많으면 버퍼만큼.</summary>
+    /// <summary>
+    /// 조준할 수 있게 보이는 적인가(2026-12-07 사용자 "타게팅이 시야 안에 있는 것만"): 발 자리가 주인공 시야(<c>VisibilityField.IsVisible</c> — 시야 반경 안·벽에 가리지 않은 칸).
+    /// 시야가 꺼진 월드(맵 없는 시험)는 늘 참.
+    /// </summary>
+    public static bool Visible(World world, Enemy e) => world.Visibility.IsVisible(e.Pos);
+
+    /// <summary>반경 안 조준 가능하고 시야 안인 적 밀집 인덱스(결정적 순서). 버퍼보다 많으면 버퍼만큼.</summary>
     internal static int Candidates(World world, Vector2 origin, float radius, out int[] buffer)
     {
         buffer = world.Combat.Query;
-        var n = world.Spatial.Query(origin, radius, buffer);
-        return Math.Min(n, buffer.Length);
+        var n = Math.Min(world.Spatial.Query(origin, radius, buffer), buffer.Length);
+        var m = 0;
+        for (var i = 0; i < n; i++)
+            if (Visible(world, world.Enemies[buffer[i]])) buffer[m++] = buffer[i];
+        return m;
     }
 }
 
@@ -201,6 +211,7 @@ internal sealed class DensestTargeting(float radius) : ITargeting
         {
             var center = new Vector2((cx * 2 + 1) * Cell, (cy * 2 + 1) * Cell);
             if (Vector2.DistanceSquared(center, origin) > r2) continue;
+            if (!world.Visibility.IsVisible(center)) continue;   // 시야 밖 칸은 고르지 않는다(2026-12-07 — 칸 가운데로 잼)
             var c = spatial.CellCount(cx * 2, cy * 2) + spatial.CellCount(cx * 2 + 1, cy * 2)
                   + spatial.CellCount(cx * 2, cy * 2 + 1) + spatial.CellCount(cx * 2 + 1, cy * 2 + 1);
             if (c > best) { best = c; bestPoint = center; }
@@ -247,7 +258,7 @@ internal sealed class LockedTargeting(float radius, float? fallbackDistance = nu
     public AimResult Aim(World world, Vector2 origin, int shotIndex, out Vector2 point, out EntityId target)
     {
         // 소프트 대상(자동)은 이 주문 반경 안일 때만 — 반경을 줄인 주문(파이어 월 300)이 화면 밖 먼 적 자리에 깔리던 것(2026-12-02). F 로 잠근 대상은 거리 무관
-        if (world.Enemies.Get(world.Hero.TargetId) is { IsTargetable: true } e
+        if (world.Enemies.Get(world.Hero.TargetId) is { IsTargetable: true } e && Targetings.Visible(world, e)
             && (world.Hero.TargetLocked || Vector2.DistanceSquared(e.Pos, origin) <= radius * radius))
         {
             point = e.Pos;

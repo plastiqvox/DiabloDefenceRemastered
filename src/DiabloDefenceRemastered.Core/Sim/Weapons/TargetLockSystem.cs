@@ -10,8 +10,9 @@ namespace DiabloDefenceRemastered.Core.Sim.Weapons;
 /// 명령에 조준 방향(<c>PlayerCommand.Aim</c> — 나중 오른쪽 스틱, 자동 조작)이 있으면 바라보는 방향 대신 그것.</item>
 /// <item><see cref="CommandButtons.TargetNext"/>(F 짧게): 잠금이 없으면 지금 소프트 대상을 잠그고, 잠겨 있으면 바라보는 쪽 ±60° 안 적을 가까운 순으로 세워
 /// 다음으로 넘긴다(끝이면 처음, 앞쪽에 아무도 없으면 둘레 전체 — 2026-11-18 "바라보는 방향에서 가까운 순으로 스위칭").</item>
-/// <item><see cref="CommandButtons.TargetUnlock"/>(F 길게): 잠금 해제. 잠근 적이 죽거나 범위를 벗어나도 풀린다.</item>
+/// <item><see cref="CommandButtons.TargetUnlock"/>(F 길게): 잠금 해제. 잠근 적이 죽거나 범위·시야를 벗어나도 풀린다.</item>
 /// </list>
+/// 후보는 모두 시야 안 적뿐이다(<see cref="Targetings.Visible"/> — 2026-12-07 사용자 "타게팅이 시야 안에 있는 것만"). 잠근 적이 시야를 벗어나도 잠금이 풀린다.
 /// 같은 비용·거리는 저장소 순서(결정적).
 /// </summary>
 public sealed class TargetLockSystem : ISimSystem
@@ -47,12 +48,12 @@ public sealed class TargetLockSystem : ISimSystem
 
         if (hero.TargetLocked)
         {
-            if (world.Enemies.Get(hero.TargetId) is { IsTargetable: true } cur && Vector2.DistanceSquared(cur.Pos, hero.Pos) <= r2)
+            if (world.Enemies.Get(hero.TargetId) is { IsTargetable: true } cur && Targetings.Visible(world, cur) && Vector2.DistanceSquared(cur.Pos, hero.Pos) <= r2)
             {
                 if (tap) Cycle(world, r2);
                 return;
             }
-            hero.TargetLocked = false;   // 잠근 적이 죽거나 범위를 벗어남 — 소프트로
+            hero.TargetLocked = false;   // 잠근 적이 죽거나 범위·시야를 벗어남 — 소프트로
         }
 
         hero.TargetId = SoftPick(world, range);
@@ -71,7 +72,7 @@ public sealed class TargetLockSystem : ISimSystem
         var bestCost = float.PositiveInfinity;
         foreach (var e in world.Enemies.Items)
         {
-            if (!e.IsTargetable) continue;
+            if (!e.IsTargetable || !Targetings.Visible(world, e)) continue;
             var to = e.Pos - hero.Pos;
             var d2 = to.LengthSquared();
             if (d2 > r2) continue;
@@ -122,7 +123,7 @@ public sealed class TargetLockSystem : ISimSystem
         for (var i = 0; i < enemies.Length; i++)
         {
             var e = enemies[i];
-            if (!e.IsTargetable) continue;
+            if (!e.IsTargetable || !Targetings.Visible(world, e)) continue;
             var to = e.Pos - hero.Pos;
             var d2 = to.LengthSquared();
             if (d2 > r2) continue;
@@ -131,7 +132,7 @@ public sealed class TargetLockSystem : ISimSystem
         }
     }
 
-    /// <summary>바꿀 다른 대상이 있나(범위 안 조준 가능한 적 중 지금 대상 말고 하나 이상) — 화면의 대상 전환 안내(2026-11-15)가 읽는다.</summary>
+    /// <summary>바꿀 다른 대상이 있나(범위·시야 안 조준 가능한 적 중 지금 대상 말고 하나 이상) — 화면의 대상 전환 안내(2026-11-15)가 읽는다.</summary>
     public static bool HasOtherTarget(World world)
     {
         var hero = world.Hero;
@@ -139,7 +140,7 @@ public sealed class TargetLockSystem : ISimSystem
         var range = world.Defs.Rules.Hero?.TargetRange ?? 480f;
         var r2 = range * range;
         foreach (var e in world.Enemies.Items)
-            if (e.IsTargetable && e.Id != hero.TargetId && Vector2.DistanceSquared(e.Pos, hero.Pos) <= r2) return true;
+            if (e.IsTargetable && e.Id != hero.TargetId && Targetings.Visible(world, e) && Vector2.DistanceSquared(e.Pos, hero.Pos) <= r2) return true;
         return false;
     }
 }

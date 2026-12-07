@@ -78,18 +78,28 @@ public class FairnessTests
     }
 
     [Fact]
-    public void WeaponTargeting_IgnoresSight()
+    public void WeaponTargeting_OnlyInSight()
     {
-        // v0.5(기획 5.1): 무기 조준은 시야를 보지 않는다 — 안 보이는 먼 적도 매직 미사일이 노린다
+        // 2026-12-07 사용자 "타게팅이 시야 안에 있는 것만 되게"(기획 5.1 — 그전 v0.5 는 시야를 보지 않아 안 보이는 먼 적도 노렸다):
+        // 시야 밖 먼 적은 매직 미사일이 노리지 않고(대상 없음 — 바라보는 아래쪽으로 쏨), 시야 안에 들어온 적만 노린다
         var t = Sighted();
         var w = t.World;
         var far = t.AddEnemy(t.Hero.Pos + new Vector2(300, 0), CombatKit.Skeleton);
         far.Hp = far.MaxHp = 1000f;
         t.Step(10);
-        Assert.False(w.Visibility.IsClearlyVisible(far.Pos, far.BodyTop));
+        Assert.False(w.Visibility.IsVisible(far.Pos));
         CombatKit.SetWeapon(w, 0, CombatKit.Mm, 1);
         t.HoldSpells();   // 2026-11-29 자동 무기 없음 — 주문 키를 누른 채로
         t.Step(120);
-        Assert.True(far.Hp < 1000f);
+        Assert.Equal(1000f, far.Hp);
+        Assert.Equal(EntityId.None, t.Hero.TargetId);
+
+        var near = t.AddEnemy(t.Hero.Pos + new Vector2(90, 0), CombatKit.Skeleton);
+        near.Hp = near.MaxHp = 1000f;
+        t.Step(2);
+        Assert.True(w.Visibility.IsVisible(near.Pos));
+        t.Step(120);
+        Assert.True(near.Hp < 1000f);
+        Assert.Equal(1000f, far.Hp);
     }
 }

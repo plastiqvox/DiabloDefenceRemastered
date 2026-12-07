@@ -4508,7 +4508,7 @@ WP1f 와 같은 까닭으로 형과 구현을 한 작업에서 낸다 — 바뀌
 - **계약**: 발사 패턴 6종·조준 5종·무기 효과 부품 등록, `DamageMath`, `HeroControl`·`Weapons`·`Projectiles`·`Hazards`·`DamageResolve`·`DeathRewards`·`Pickups` 시스템,
   `ICombatSpawner`·`IProgression`·`IHostileQuery`(MVP: 주인공만) 구현, `RunStats` 채우기, `IRunSetup`(`--god`·`--level`·`--weapons`·`--passives`).
   v0.3: 무기 `cast_clip` 재생, 투사체 `Vel` 에 그림 방향(도는 구체는 접선), **`ProjectileDef.OnEnd` 장판**, 신호 `WeaponFired`·`EnemyHit`·`HeroHurt`·`HeroDied`·`PickupCollected`·`PickupDropped`(7.9).
-  v0.5: 무기 조준은 시야를 보지 않는다(기획 5.1 — 바꾸기로 하면 조준 후보 거르기에 `World.Visibility.IsVisible` 하나, 기획 열린 질문 23).
+  v0.5: 무기 조준은 시야를 보지 않았다. 2026-12-07 기획 5.1 이 시야 안만으로 바뀌어(열린 질문 23 결정) 조준 후보·소프트/잠금 대상을 `Targetings.Visible`(= `World.Visibility.IsVisible(적 발)`)로 거른다(`Targeting.cs`·`TargetLockSystem`).
   v0.5.1: 공정성 수 세기 — `ICombatSpawner` 의 적 진영 투사체 생성에서 `Fairness.UnseenShots`, `DamageResolve` 의 주인공 피해에서 `Fairness.HiddenHits`(10.1 공정성 열). 피해 요청에 원인 종류(적 본체 / 투사체 / 장판 / 예고 패턴)가 있어야 가른다.
   v0.6(직업): 주인공 만들기는 `World.HeroClass` 만 읽는다(능력치 = `rules.hero.stats` → 직업 덮어쓰기 → 특성 더하기, 시작 무기, 그림 묶음 — 6.16), 시전 클립을 직업 그림 묶음에서(`attack` 포함, 5.3),
   레벨업 후보·상자·`--weapons` 가 무기 `classes` 와 `requires ⊆ 스테이지 ∪ 직업`(6.8)으로 거름, `heroes/sorcerer.json`(특성 마력 친화 `cooldown_pct` +0.05 — 기획 4.1). `melee_arc` 는 WP9.
@@ -5286,7 +5286,7 @@ WP1b 코드 리뷰(검증·설계 담당) 중 문서를 고친 것만 적는다.
 1. 안개 값(`edge` 40·`memory_ratio` 0.5·`fade` 0.15)과 빛 반경 R — 미리보기·10.2 "안개" 캡처로 고른다(기획 열린 질문 20). 양옆 압박이 거칠면 R 을 올린다(상한 480, 13.5-15 가 하한을 지킴). 값은 `rules/sight.json`·스테이지 조명 두 곳만 고친다.
 2. L2 조각, 특히 스테이지 2 협로 벽의 시야 비트(기획 열린 질문 15) — WP0 단계 3 이 원본으로 확인한다.
 3. 기둥이 시야를 막게 할지(기획 열린 질문 22) — 바꾸면 `design_diffs` 에 기둥 칸 `x` → `X` 한 원소(6.11). L1 뒷벽 1·2·모서리·문 끝 조각·아치 보정 칸의 시야 비트는 WP0a 가 원본으로 확인한다.
-4. 무기가 시야 밖·벽 너머 적을 조준할지(기획 열린 질문 23) — 바꾸면 WP3 조준 후보에 `IsVisible` 하나(4.11).
+4. ~~무기가 시야 밖·벽 너머 적을 조준할지(기획 열린 질문 23)~~ — 2026-12-07 시야 안만으로 결정, WP3 조준 후보에 `IsVisible`(4.11).
 5. (설계) 7.10 의 화면 공간 합성(벽·대상 모양 최댓값)이 캡처에서 맞는지 — WP5 첫 캡처로 본다. 어긋나면 R28 의 대체 길.
 6. (설계) 꼭짓점 규칙(12.1 `[해석]`)을 기획이 받는지 — 원작의 시야 계산과 경계 칸 몇 개가 다를 수 있다(원작 방식은 확인하지 않았다). 기획 확인을 기다린다.
 
