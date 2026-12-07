@@ -1128,6 +1128,90 @@ for t in spots:
             candle_cluster(wbm, wuv, px, py, 0.0, rnd.randint(4, 7), rnd.randint(1, 2))
 if wbm.verts: mesh_obj('wax', wbm, WAX)
 else: wbm.free()
+
+# ── 관 벽감(2026-12-06 사용자 "벽에 무덤관이 수납되어 있는 묘사도"): 뒤 두 벽 아치 벽감 몇 곳에 돌 선반을 2~3단 걸고 관을 벽과 나란히 눕혀 넣는다(카타콤 벽감).
+# 관 옆면(널 결이 길게)이 보여야 관으로 읽혀 길게 눕혔다 — 처음엔 벽기둥 옆 좁은 벽(폭 0.57)에 네모 칸을 파 관 머리만 내밀었는데 작은 상자처럼 보였다.
+# 뼈 더미가 있던 벽감의 약 40% 는 뼈를 걷고 관으로, 빈 벽감은 약 70% 를 관으로. 관 앞면은 벽 면(0.1)보다 0.04~0.12 앞 — 벽 면 안쪽은 게임 빛 셰이더가
+# 높이 지도의 벽 기둥 속으로 보고 늘 그림자로 칠한다(뼈 더미와 같은 까닭). 선반 돌판도 벽 면 밖으로 0.1 나온 턱.
+# 따로 정한 난수(loculi:<맵 id>:<거울>)라 뼈 더미·바닥 소품 배치는 예전과 같다. 돌판 이름은 'lid' 로 시작 — 모양 낡음(복셀 다시 짓기)에서 빠지게.
+_oss_rnd, rnd = rnd, random.Random(f"loculi:{mdef['id']}:{MIRROR}")
+NICHE_BACK = -0.35                                  # 아치 벽감 안쪽 면(벽 면 0.1 에서 깊이 0.35 — 벽 기준 o)
+TIERS = [(0.0, 0.33), (0.42, 0.75), (0.84, 1.17)]   # 관 칸(바닥·선반 위), 그 사이 선반 돌판(두께 0.06 + 틈)
+def loc_box(along_y, a0, a1, o0, o1, z0, z1):
+    """벽 기준(벽 따라 a·방 쪽으로 나옴 o — 벽 면 0·높이 z) 상자를 월드 lo/hi 로. 왼쪽 위 벽 = X 가 o(면 0.1), Y = −a / 오른쪽 위 벽 = X 가 a, Y = −0.1 − o."""
+    if along_y: return (0.1 + o0, -a1, z0), (0.1 + o1, -a0, z1)
+    return (a0, -0.1 - o1, z0), (a1, -0.1 - o0, z1)
+def shelf(along_y, t, z, k):
+    """벽감을 가로지르는 선반 돌판(양끝이 벽감 옆벽에 박힘, 앞은 벽 면 밖 턱)."""
+    sbm = bmesh.new(); suv = sbm.loops.layers.uv.verify()
+    lo, hi = loc_box(along_y, t - 0.66, t + 0.66, NICHE_BACK + 0.01, 0.1, z, z + 0.06)
+    stone_bm(sbm, suv, lo, hi, chip=0.01, bevel=0.012, dent=0.4)
+    mesh_obj(f'lid_shelf{k}', sbm, TRIM)
+def loc_pt(along_y, a, o, z):
+    """벽 기준 점(벽 따라 a·방 쪽 o·높이 z) → 월드."""
+    return Vector((0.1 + o, -a, z)) if along_y else Vector((a, -0.1 - o, z))
+def coffin_prism(bm, uvl, along_y, outline, z0, z1, la):
+    """벽 기준 평면 다각형 outline [(a, o), …](반시계 아니어도 됨)을 z0..z1 로 세운 기둥. UV 결은 la 축(관 길이)."""
+    bot = [bm.verts.new(loc_pt(along_y, a, o, z0)) for a, o in outline]
+    top = [bm.verts.new(loc_pt(along_y, a, o, z1)) for a, o in outline]
+    n = len(outline); faces = [bm.faces.new(bot[::-1]), bm.faces.new(top)]
+    for i in range(n): faces.append(bm.faces.new([bot[i], bot[(i + 1) % n], top[(i + 1) % n], top[i]]))
+    for v in bot + top: v.co += Vector(tuple(rnd.uniform(-0.004, 0.004) for _ in range(3)))
+    bmesh.ops.recalc_face_normals(bm, faces=faces)
+    face_uv(bm, faces, uvl, 2.4, (rnd.random(), rnd.random()), long_axis=la)
+    return top
+def coffin(cbm, ibm, along_y, t, z0, z1):
+    """벽과 나란히 누운 나무 관. 위에서 본 모양이 관(머리 쪽 ⅓ 어깨가 가장 넓고 양끝으로 좁아짐) — 뒤(벽감 안) 면은 곧고 방 쪽 면이 어깨에서 꺾여,
+    처음의 네모 상자(서랍처럼 보였다)보다 관으로 읽힌다. 몸통 + 같은 모양으로 조금 큰 뚜껑(가끔 길이 방향으로 비껴 열리거나 한쪽 끝이 들림), 가끔 옆면 쇠 고리 둘."""
+    cuv = cbm.loops.layers.uv.verify()
+    L = rnd.uniform(0.92, 1.12); c = t + rnd.uniform(-0.06, 0.06)
+    head = rnd.choice((-1, 1))                                           # 머리 쪽(벽 따라 −/+)
+    front = rnd.uniform(0.05, 0.13); back = NICHE_BACK + 0.02
+    h = (z1 - z0) - rnd.uniform(0.02, 0.05); zb = z0 + 0.005
+    la, oa = (1, 0) if along_y else (0, 1)          # 결(관 길이) 축 = 벽 따라, 두께 축 = 방 쪽
+    D = front - back
+    def outline(grow, shift):
+        af, ah = c - head * L / 2 + shift, c + head * L / 2 + shift      # 발 끝·머리 끝
+        ash = af + (ah - af) * 0.7                                       # 어깨(발에서 70%)
+        b = back - grow
+        pts = [(af - head * grow, b), (ah + head * grow, b), (ah + head * grow, b + (D * 0.78 + grow)),
+               (ash, b + D + 2 * grow), (af - head * grow, b + (D * 0.62 + grow))]
+        return pts if head > 0 else pts[::-1]
+    coffin_prism(cbm, cuv, along_y, outline(0.0, 0.0), zb, zb + h - 0.05, la)              # 몸통
+    sh = rnd.uniform(0.04, 0.12) * rnd.choice((-1, 1)) if rnd.random() < 0.3 else 0.0   # 열린 뚜껑: 길이 방향으로 비껴 나감
+    top = coffin_prism(cbm, cuv, along_y, outline(0.014, sh), zb + h - 0.05, zb + h, la)  # 뚜껑
+    if rnd.random() < 0.25:                                              # 한쪽 끝이 들린 뚜껑
+        lift = rnd.uniform(0.015, 0.04); end = rnd.choice((-1, 1))
+        lid = set(top)                                                   # 윗면만 들어 쐐기처럼(한쪽 끝이 벌어진 틈)
+        mids = [v.co[la] for v in top]; mid = (max(mids) + min(mids)) / 2; half = max(1e-3, (max(mids) - min(mids)) / 2)
+        for v in lid:
+            v.co.z += lift * max(0.0, (v.co[la] - mid) * end / half)
+    if rnd.random() < 0.5:                                               # 옆면 쇠 고리 손잡이 둘(방 쪽 면 — 어깨 양쪽)
+        for k in (0.3, 0.75):
+            a = c - head * L / 2 + head * L * k
+            o = back + D * (0.62 + 0.38 * k / 0.7) if k <= 0.7 else back + D * (1 - 0.22 * (k - 0.7) / 0.3)
+            p = loc_pt(along_y, a, o + 0.006, zb + h * 0.5)
+            ring_bm(ibm, p, la, oa, R=0.03, r=0.006, seg=10, tube=4)
+cbm = bmesh.new(); ibm = bmesh.new()
+loc_niches = 0
+for t in spots:
+    for along_y in (True, False):
+        name = f'bones_{"a" if along_y else "b"}{t}'
+        bones = bpy.data.objects.get(name)
+        if (not along_y) and len(spots) > 1 and t == spots[1]: continue  # 십자가 앞 벽감은 뼈 그대로(쇠 십자가 0.9~1.95 가 관을 가림)
+        if rnd.random() >= (0.4 if bones else 0.7): continue
+        if bones: STRUCT.remove(bones); bpy.data.objects.remove(bones, do_unlink=True)
+        loc_niches += 1
+        tiers = TIERS if rnd.random() < 0.6 else TIERS[:2]
+        for i, (z0, z1) in enumerate(tiers):
+            if i > 0: shelf(along_y, t, z0 - 0.08, loc_niches * 10 + i)
+            if i == 0 or rnd.random() < 0.85: coffin(cbm, ibm, along_y, t, z0 + (0.0 if i == 0 else -0.02), z1)
+if cbm.verts: mesh_obj('coffins', cbm, WOOD)
+else: cbm.free()
+if ibm.verts: mesh_obj('coffin_rings', ibm, IRON)
+else: ibm.free()
+print('coffin niches', loc_niches, flush=True)
+rnd = _oss_rnd
 # 뒤 벽가 바닥(벽에서 1~3칸, 문 자리·조각에 막힌 칸 빼고): 뼈 무더기·누운 시신
 back_cells = [c for c in open_cells if (c[0] <= 3 or c[1] <= 3) and not ledge(*c) and 1 <= c[0] and 1 <= c[1]
               and not (GATE[0] - 1 <= (c[1] if c[0] <= 3 else c[0]) <= GATE[1] + 1)
