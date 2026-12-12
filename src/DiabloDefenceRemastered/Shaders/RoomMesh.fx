@@ -20,6 +20,7 @@ float IsoN;           // 하위 칸 수 N
 float IsoH16;         // H + 16
 float CameraY;        // 바닥 y 부호화(ShaderLight.Encode 와 같음)
 float4 MatColor;
+float SealRed;
 float HasDiffuse;
 float HasNormal;
 float NormalStrength;
@@ -182,6 +183,13 @@ float4 ColorPS(VSOut i) : COLOR0
     float4 c = MatColor;
     if (HasDiffuse > 0.5) c *= tex2D(DiffuseSampler, ParallaxUV(i));
     if (Wet > 0.5) c.rgb = AgedStone(c.rgb, i.Iso.xy);
+    if (SealRed > 0.0)
+    {
+        // 문장의 금실만 물들인다. 바탕 천과 금속의 닳은 결은 그대로 남긴다.
+        float gold = smoothstep(0.035, 0.21, c.r - c.b) * smoothstep(0.08, 0.34, c.r);
+        float3 crimson = float3(c.r * 1.62, c.g * 0.075, c.b * 0.19);
+        c.rgb = lerp(c.rgb, crimson, gold * SealRed);
+    }
     return float4(c.rgb, 1);
 }
 

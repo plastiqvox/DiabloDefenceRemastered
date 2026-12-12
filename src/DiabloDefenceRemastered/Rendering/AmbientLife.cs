@@ -8,7 +8,7 @@ namespace DiabloDefenceRemastered.Rendering;
 
 /// <summary>
 /// 방의 작은 생명감(2026-12-03 사용자 "매달린 사슬·거미줄 흔들림, 천장 물방울과 바닥 잔물결, 가끔 지나가는 쥐 — 적용해보자"). 표시 전용(판과 무관한 자체 난수, 시간은 스테이지 초).
-/// 거미줄은 코드로 그린 부채꼴이 어색해(사용자 "거미줄은 이상함") 뺐다 — 넣는다면 원화로.
+/// 납골당의 기둥 사이 거미줄과 바닥 유골은 <see cref="OssuaryDetails"/>에서 방을 읽을 때 배치한다.
 /// <list type="bullet">
 /// <item>물방울: 방마다 새는 자리 <see cref="Leaks"/> 곳(벽 가까운 바닥)을 정해, 자리마다 다른 간격으로 천장(<see cref="CeilingHeight"/>)에서 물방울이 떨어져 바닥에 잔물결 고리 둘이 퍼진다.</item>
 /// <item>쥐: <see cref="RatEvery"/> 초쯤마다 쪼르르 달리다 잠깐 멈췄다 다시 달려 사라진다. 절반은 주인공 둘레 빛 닿는 바닥을 가로질러(<see cref="RatNear"/>), 나머지는 화면 안 벽·기둥 밑을 따라.
@@ -35,6 +35,7 @@ public sealed class AmbientLife : IDisposable
     private static readonly Rgb Water = new(196, 210, 226), RatFur = new(62, 52, 46), RatSheen = new(96, 84, 76), RatTail = new(110, 86, 80), Iron = new(235, 228, 220);
 
     private readonly Texture2D _link, _oval;
+    internal OssuaryDetails Details { get; } = new();
     /// <summary>쥐 크기 배율 — 처음(1)은 게임 크기에서 흐린 얼룩이라 쥐로 안 읽혔다.</summary>
     public const float RatScale = 1.4f;
     private readonly Random _rng = new(0xA11F3);
@@ -53,7 +54,7 @@ public sealed class AmbientLife : IDisposable
     private float U() => (float)_rng.NextDouble();
 
     /// <summary>지금 방의 새는 자리·사슬 수(로그).</summary>
-    public string Summary => $"leaks={_leaks.Count} chains={_chains.Count}";
+    public string Summary => $"leaks={_leaks.Count} chains={_chains.Count} {Details.Summary}";
 
     /// <summary>다음 <see cref="Setup"/> 이 같은 방이어도 다시 정하게 — 콘솔 <c>reload room</c>(횃불 자리가 바뀌었을 수 있음).</summary>
     public void Forget() => _forMap = null;
@@ -67,6 +68,13 @@ public sealed class AmbientLife : IDisposable
         _chains.Clear();
         _rat = null;
         var iso = grid.Iso;
+        Details.Setup(grid, torches);
+        // 뒤 벽 첫 아치 앞은 횃불이 닿는다. 두 곳은 이 자리에 두고 나머지는 방마다 흩어 놓는다.
+        if (torches is not null && grid.Map.Id.StartsWith("cathedral_", StringComparison.Ordinal))
+        {
+            if (grid.IsWalkable(5, 3)) _leaks.Add((iso.CellCenter(5, 3), 3.6f, 1.18f));
+            if (grid.IsWalkable(3, 5)) _leaks.Add((iso.CellCenter(3, 5), 4.3f, 0.3f));
+        }
         // 벽 가까운 바닥(벽에서 1~4칸)만 — 물은 벽을 타고 새고, 횃불 빛이 닿아 보인다(맵 아무 데나 두면 대부분 어둠 속·화면 밖이었다)
         bool NearWall(int tx, int ty)
         {
@@ -78,8 +86,10 @@ public sealed class AmbientLife : IDisposable
         for (var tries = 0; tries < 400 && _leaks.Count < Leaks; tries++)
         {
             var (tx, ty) = (_rng.Next(grid.Size), _rng.Next(grid.Size));
-            if (grid.IsWalkable(tx, ty) && grid.IsWalkable(tx + 1, ty) && grid.IsWalkable(tx, ty + 1) && NearWall(tx, ty))
-                _leaks.Add((iso.CellCenter(tx, ty) + new Vector2((U() - 0.5f) * 24f, (U() - 0.5f) * 12f), DripMin + DripSpread * U(), U() * 10f));
+            if (!grid.IsWalkable(tx, ty) || !grid.IsWalkable(tx + 1, ty) || !grid.IsWalkable(tx, ty + 1) || !NearWall(tx, ty)) continue;
+            var ground = iso.CellCenter(tx, ty) + new Vector2((U() - 0.5f) * 24f, (U() - 0.5f) * 12f);
+            if (_leaks.Any(l => Vector2.DistanceSquared(l.Ground, ground) < 105f * 105f)) continue;
+            _leaks.Add((ground, DripMin + DripSpread * U(), U() * 10f));
         }
         if (torches is null || torches.Count < 2) return true;
         Vector2 Screen(float x, float y, float z) => new(32f * iso.N + 32f * (x - y), iso.H + 16f + 16f * (x + y) - Z1 * z);
@@ -132,12 +142,18 @@ public sealed class AmbientLife : IDisposable
         {
             if (!Seen(g, 40f)) continue;
             var t = (time + phase) % period;
+            // 같은 곳으로 계속 떨어져 젖은 줄눈과 얇은 반사가 남는다.
+            Blob(g, 46f, 21f, 0f, new Rgb(14, 22, 28), 0.44f, g.Y);
+            Blob(g + new Vector2(3f, 1.5f), 18f, 2.1f, -0.16f, Water, 0.25f, g.Y);
             if (t < fall)
             {
                 var drop = 0.5f * Gravity * t * t;
                 var v = Gravity * t;
-                var len = Math.Clamp(v * 0.016f, 3f, 10f);   // 처음 1.6×2~7 은 거의 안 보였다
-                Blob(g - new Vector2(0f, CeilingHeight - drop + len * 0.5f), 2.2f, len, 0f, Water, 1f, g.Y);
+                var len = Math.Clamp(v * 0.022f, 3f, 13f);
+                var tip = g - new Vector2(0f, CeilingHeight - drop);
+                Blob(tip - new Vector2(0f, len * 0.42f), 2.6f, len, 0f, Water, 0.85f, g.Y);
+                Oval(tip, 1.9f, 3.2f, 0f, Water, 0.88f, g.Y);
+                Oval(tip - new Vector2(0.3f, 0.7f), 1f, 1.5f, 0f, Rgb.White, 1f, g.Y);
             }
             else
             {
@@ -156,7 +172,7 @@ public sealed class AmbientLife : IDisposable
                     {
                         var ang = phase * 7f + s * 2.1f;
                         var up = 9f * (k / 0.25f) * (1f - k / 0.25f) * 4f;
-                        Blob(g + new Vector2(MathF.Cos(ang) * 5f * (k / 0.25f), MathF.Sin(ang) * 2.5f * (k / 0.25f) - up), 1.4f, 1.4f, 0f, Water, 0.8f * (1f - k / 0.25f), g.Y);
+                        Oval(g + new Vector2(MathF.Cos(ang) * 8f * (k / 0.25f), MathF.Sin(ang) * 4f * (k / 0.25f) - up), 1.6f, 2f, 0f, Water, 0.95f * (1f - k / 0.25f), g.Y);
                     }
             }
         }
@@ -331,6 +347,7 @@ public sealed class AmbientLife : IDisposable
 
     public void Dispose()
     {
+        Details.Dispose();
         _link.Dispose();
         _oval.Dispose();
     }

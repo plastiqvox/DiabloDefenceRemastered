@@ -197,8 +197,8 @@ public sealed class RoomMesh : IDisposable
 
     private static string Str(BinaryReader r) => Encoding.UTF8.GetString(r.ReadBytes(r.ReadInt32()));
 
-    /// <summary>이미지 + 상자 필터 밉맵(불투명 질감).</summary>
-    private static Texture2D LoadMipmapped(GraphicsDevice device, string full)
+    /// <summary>이미지 + 상자 필터 밉맵. 투명 그림도 미리 곱한 알파로 평균한다.</summary>
+    internal static Texture2D LoadMipmapped(GraphicsDevice device, string full)
     {
         using var s = File.OpenRead(full);
         using var src = Texture2D.FromStream(device, s);
@@ -332,7 +332,7 @@ public sealed class RoomMeshRenderer : IDisposable
         _cutPx = new XnaVector3(camera.X, camera.Y, scale);
     }
 
-    public void Draw(GraphicsDevice device, RoomMesh mesh, Pass pass, Matrix toClip, IsoMath iso, float cameraY)
+    public void Draw(GraphicsDevice device, RoomMesh mesh, Pass pass, Matrix toClip, IsoMath iso, float cameraY, float sealRed = 0f)
     {
         var p = _fx.Parameters;
         p["ToClip"]?.SetValue(toClip);
@@ -360,6 +360,7 @@ public sealed class RoomMeshRenderer : IDisposable
             p["Roughness"]?.SetValue(Roughness(part.Name));
             p["Wet"]?.SetValue(part.Name == "floor" ? 1f : 0f);
             p["MatColor"]?.SetValue(part.Color);
+            if (pass == Pass.Color) p["SealRed"]?.SetValue(part.Name is "royal_seal" or "front_seal" ? sealRed : 0f);
             p["HasDiffuse"]?.SetValue(part.Diffuse is null ? 0f : 1f);
             p["HasNormal"]?.SetValue(part.Normal is null ? 0f : 1f);
             if (part.Diffuse is not null) p["DiffuseTexture"]?.SetValue(part.Diffuse);

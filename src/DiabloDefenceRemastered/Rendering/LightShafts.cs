@@ -36,11 +36,11 @@ public sealed class LightShafts : IDisposable
     private readonly Texture2D _dot;
     private RenderTarget2D? _rt;
 
-    // 방 중심에서 가로·세로 반경에 대한 비율로 지정한 천장 틈. 중심 문장과 양쪽 회랑에 폭이 다른 빛을 둔다.
-    private readonly record struct Opening(float X, float Y, float Radius, float Power);
+    // 표면 채광은 다섯 곳에 유지하고 공기 중에 보이는 빛줄기는 방 중앙에만 둔다.
+    private readonly record struct Opening(float X, float Y, float Radius, float Power, float AirPower = 0f);
     private static readonly Opening[] Openings =
     [
-        new(0f, 0f, 82f, 1f), new(-0.39f, -0.20f, 51f, 0.68f), new(0.34f, -0.28f, 63f, 0.78f),
+        new(0f, 0f, 82f, 1f, AirPower: 0.72f), new(-0.39f, -0.20f, 51f, 0.68f), new(0.34f, -0.28f, 63f, 0.78f),
         new(-0.39f, 0.29f, 60f, 0.76f), new(0.15f, 0.54f, 52f, 0.64f),
     ];
     private const float SkySlope = 0.48f, SkyHeight = 310f;
@@ -129,21 +129,23 @@ public sealed class LightShafts : IDisposable
         Common(camera, viewSize, ground, 0f);
         SetRoom(iso, heights, heightCells);
         _effect.Parameters["MatrixTransform"]?.SetValue(toLight * Ortho(size.X, size.Y));
-        DrawOpenings(batch, pixel, camera, viewSize, "SkySurface");
+        DrawOpenings(batch, pixel, camera, viewSize, air: false);
     }
 
-    private void DrawOpenings(SpriteBatch batch, Texture2D pixel, Vector2 camera, Vector2 viewSize, string technique)
+    private void DrawOpenings(SpriteBatch batch, Texture2D pixel, Vector2 camera, Vector2 viewSize, bool air)
     {
-        _effect.CurrentTechnique = _effect.Techniques[technique];
+        _effect.CurrentTechnique = _effect.Techniques[air ? "SkyAir" : "SkySurface"];
         var p = _effect.Parameters;
         batch.Begin(SpriteSortMode.Immediate, Add, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone, _effect);
         foreach (var opening in Openings)
         {
+            var power = air ? opening.AirPower : opening.Power;
+            if (power <= 0f) continue;
             var foot = Foot(opening);
             var r = opening.Radius;
             var rect = new RectF(foot.X - SkyHeight * SkySlope - r, foot.Y - SkyHeight - r, foot.X + r * 1.4f, foot.Y + r);
             if (rect.X1 < camera.X || rect.X0 > camera.X + viewSize.X || rect.Y1 < camera.Y || rect.Y0 > camera.Y + viewSize.Y) continue;
-            p["Sky"]?.SetValue(new Microsoft.Xna.Framework.Vector4(foot.X, foot.Y, r, opening.Power));
+            p["Sky"]?.SetValue(new Microsoft.Xna.Framework.Vector4(foot.X, foot.Y, r, power));
             BatchX.Blit(batch, pixel, rect, new Rectangle(0, 0, 1, 1), Color.White);
         }
         batch.End();
@@ -172,7 +174,7 @@ public sealed class LightShafts : IDisposable
         _device.SetRenderTarget(_rt);
         _device.Clear(Color.Black);
         p["LightTexture"]?.SetValue(visibility);
-        DrawOpenings(batch, pixel, camera, viewSize, "SkyAir");
+        DrawOpenings(batch, pixel, camera, viewSize, air: true);
         _effect.CurrentTechnique = _effect.Techniques["Shaft"];
         batch.Begin(SpriteSortMode.Immediate, Add, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone, _effect);
         foreach (var (pos, radius, color, k, height, lantern) in lights)
@@ -222,8 +224,9 @@ public sealed class LightShafts : IDisposable
             float r = 0f, gc = 0f, b = 0f;
             foreach (var opening in Openings)
             {
+                if (opening.AirPower <= 0f) continue;
                 var offset = (g + new Vector2(hgt * SkySlope, 0f) - Foot(opening)) / opening.Radius;
-                var v = MathF.Max(0f, 1f - offset.X * offset.X - 4f * offset.Y * offset.Y) * opening.Power;
+                var v = MathF.Max(0f, 1f - offset.X * offset.X - 4f * offset.Y * offset.Y) * opening.AirPower;
                 r += v * 0.20f; gc += v * 0.28f; b += v * 0.38f;
             }
             foreach (var (pos, radius, color, k, height, _) in lights)

@@ -187,7 +187,9 @@ float4 SkyAirPS(VSOut input) : COLOR0
     float h = Sky.y - input.World.y;
     float t = saturate(h / SkyHeight);
     float x = (input.World.x - Sky.x + SkySlope * h) / (Sky.z * (1.0 - 0.35 * t));
-    float k = Slits(x) * smoothstep(-0.42, 0.45, (h - surface) / Sky.z) * (1.0 - smoothstep(0.70, 1.0, t));
+    // 가는 틈의 무늬는 바닥에만 남기고 공기 중에는 부드러운 한 줄기만 보인다.
+    float beam = 0.78 * (1.0 - smoothstep(0.04, 0.56, abs(x + 0.07)));
+    float k = beam * smoothstep(-0.42, 0.45, (h - surface) / Sky.z) * (1.0 - smoothstep(0.70, 1.0, t));
     float2 center = input.World + float2(0, h);
     k *= SkyVisible(center, max(0.0, h)) * Sky.w;
     k *= 0.62 + 0.65 * Noise(input.World / 77.0 + Time * float2(0.05, -0.022));

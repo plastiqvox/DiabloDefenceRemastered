@@ -105,7 +105,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private Distortion? _distortion;
     /// <summary>냉기 김(2026-11-29 — 빙결 탄 꼬리·노바·냉기 장판).</summary>
     private FrostMist? _mist;
-    /// <summary>방의 작은 생명감 — 물방울·잔물결·쥐·사슬·거미줄(2026-12-03, <see cref="AmbientLife"/>).</summary>
+    /// <summary>방의 작은 생명감 — 물방울·잔물결·쥐·사슬·거미줄·유골(<see cref="AmbientLife"/>).</summary>
     private AmbientLife? _ambient;
     /// <summary>횃불 불씨·연기(2026-11-29).</summary>
     private TorchFx? _torchFx;
@@ -326,10 +326,18 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _roomRenderer?.SetCutaway(_room is not null && _app.Save.Settings.SeeThroughWalls ? heroDraw : null, cam, s);
         if (_shaderLight is not null) { _shaderLight.Room = _room; _shaderLight.RoomRenderer = _roomRenderer; if (_arena is not null) _shaderLight.RoomIso = _arena.Iso; }
         if (_shaderLight is not null) { _shaderLight.SoftShadows = _app.Save.Settings.SoftShadows; _shaderLight.Ao = _app.Save.Settings.AmbientOcclusion; }   // 설정 "조명"(2026-11-29) — 바로 적용
+        var hall = _room is not null && _arena is not null ? RoyalHall.Prepare(f, _arena.Iso, _alphaInterp) : null;
         if (_room is not null && _arena is not null)
-            _roomRenderer!.Draw(device, _room, RoomMeshRenderer.Pass.Color, toTarget * Matrix.CreateOrthographicOffCenter(0, _worldRT!.Width, _worldRT.Height, 0, 0, -1), _arena.Iso, cam.Y);
+            _roomRenderer!.Draw(device, _room, RoomMeshRenderer.Pass.Color, toTarget * Matrix.CreateOrthographicOffCenter(0, _worldRT!.Width, _worldRT.Height, 0, 0, -1), _arena.Iso, cam.Y, hall?.SealRed ?? 0f);
         // 셰이더 그림자면 원작 구운 그림자 픽셀을 버리고 그린다(그림자는 빛 지도에서 빛 반대쪽으로 다시 — ShaderLight.DrawShadows)
         var noShadow = _shaderLight?.NoShadowEffect(toTarget, new Int2(_worldRT!.Width, _worldRT.Height));
+        if (_ambient is not null && world.Arena is { } grid && world.Map is { } map)
+        {
+            if (_ambient.Setup(map, grid, _room?.Torches)) _app.Log.Info($"AMBIENT {_ambient.Summary} torches={_room?.Torches.Count ?? 0}");
+            // 정적인 장식은 바닥 자국·마법·아이템보다 먼저 그린다.
+            if (_room is not null && noShadow is not null)
+                _ambient.Details.Draw(device, Art.Store.AssetRoot, noShadow, DepthRead);
+        }
         batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, _room is not null ? DepthRead : null, null, noShadow, toTarget);
         if (_room is null)
         {
@@ -376,11 +384,10 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         DrawCorpses(batch, f, prim);
         DrawPickups(batch, f, prim);
         DrawLampStands(batch, f, prim);   // 방 등불 받침(2026-11-21 — 원작 큰 촛대, 바닥 조명을 받음) → 촛불 주술진(2026-12-04)
-        DrawTorches(batch, f);      // 3D 방 벽 횃불 불꽃(2026-11-24)
-        if (_ambient is not null && world.Arena is { } ambientGrid && world.Map is { } ambientMap)
+        DrawTorches(batch, f, hall);      // 3D 방 벽 횃불 불꽃(2026-11-24)
+        if (_ambient is not null && world.Arena is { } ambientGrid && world.Map is not null)
         {
             // 방의 작은 생명감(2026-12-03): 빛 곱하기 앞이라 횃불·주문 빛이 닿는 곳에서만 보임
-            if (_ambient.Setup(ambientMap, ambientGrid, _room?.Torches)) _app.Log.Info($"AMBIENT {_ambient.Summary} torches={_room?.Torches.Count ?? 0}");
             _ambient.Draw(batch, prim.Light, prim.Ring, f.View, (f.StageTick + _alphaInterp) * World.Dt, _room is not null, ambientGrid, f.HeroDraw);
         }
         // 도착 포탈(2026-11-15) — 유닛(4층)보다 먼저: 주인공이 포탈 앞으로 걸어 나오게("포탈 뒤에 주인공이 있는 느낌"), 닫힐 때 줄어듦
@@ -503,8 +510,10 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         }
         // 앞벽 새는 빛(2026-12-03 사용자 "벽돌이 빠져 빛이 새게") — 빛 곱한 뒤 더하기, 방 깊이로 가려 틈·창 안에만 보인다
         if (_room is { Leaks.Count: > 0 } leakRoom && _arena is not null)
-            DrawWallLeaks(batch, toTarget, prim.Light, leakRoom, (f.StageTick + _alphaInterp) * World.Dt, f.View,
+            DrawWallLeaks(batch, toTarget, prim.Light, leakRoom, (f.StageTick + _alphaInterp) * World.Dt, f.View, hall,
                 _shaderLight?.NoShadowEffect(toTarget, new Int2(_worldRT!.Width, _worldRT.Height)));
+        if (hall is { Backlight: > 0f } royal && _shaderLight?.NoShadowEffect(toTarget, new Int2(_worldRT!.Width, _worldRT.Height)) is { } throneFx)
+            royal.DrawBacklight(batch, toTarget, prim.Light, throneFx, DepthRead);
         // 촛불 주술진 무늬 빛(2026-12-04) — 새는 빛과 같은 방식으로 방 깊이에 가림(앞벽·철창 위로 비치지 않게)
         DrawRitualGlows(batch, toTarget, _room is not null ? _shaderLight?.NoShadowEffect(toTarget, new Int2(_worldRT!.Width, _worldRT.Height)) : null);
         // 타는 적 몸 잔불·연기(2026-11-30 사용자 "화염 마법 도트딜 들어갈 때 몸에 잔불과 연기") — 횃불과 같은 차례·방식(DrawEnemy 가 내는 곳을 알려 줌)
@@ -2422,7 +2431,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     /// 횃불마다 프레임·빠르기를 엇갈려 같이 움직이지 않게 하고, 두 사인을 겹친 일렁이는 점 빛(뜬 높이 = 불꽃 높이)이 둘레 벽·바닥을 비춘다.
     /// 월드 층이라 방 메시 깊이로 앞 벽에 가리고(발 깊이 대신 높이까지 넣은 같은 D — RoomMesh.fx), 빛 곱하기를 받지만 자기 빛이 비춰 밝게 보인다.
     /// </summary>
-    private void DrawTorches(SpriteBatch batch, WorldFrame f)
+    private void DrawTorches(SpriteBatch batch, WorldFrame f, RoyalHall? hall)
     {
         if (_room is not { Torches.Count: > 0 } room || _arena is null) return;
         if (!f.World.Defs.Sprites.TryGet(TorchSprite, out var def) || !Art.TryGetSprite(def, "", out var fh)) return;
@@ -2433,6 +2442,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         for (var i = 0; i < room.Torches.Count; i++)
         {
             var t = room.Torches[i];
+            var flame = hall?.Flame(t) ?? 1f;
+            if (flame < 0.05f) continue;
             var floor = new Vector2(32f * iso.N + 32f * (t.X - t.Y), h16 + 16f * (t.X + t.Y));
             var lift = 39.1918f * t.Z;
             var pos = floor - new Vector2(0f, lift);
@@ -2450,13 +2461,13 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             if (_volumeFire is not null)
             {
                 // 입체 불(2026-12-03 사용자 "배경 등불도 파이어월·파이어볼 불로"): 파이어 월과 같은 불길을 작게. 일렁임은 셰이더가(씨앗마다 다르게), 크기만 숨쉬듯
-                var flameH = TorchFlameHeight * breathe;
-                _volumeFire.AddTorch(foot, TorchFlameWidth * (0.9f + 0.2f * r3), flameH, r0, floor.Y, depthY);
+                var flameH = TorchFlameHeight * breathe * flame;
+                _volumeFire.AddTorch(foot, TorchFlameWidth * (0.9f + 0.2f * r3) * MathF.Sqrt(flame), flameH, r0, floor.Y, depthY);
                 _torchFx?.Source(new Vector2(foot.X, foot.Y - flameH * 0.65f));   // 불씨·연기가 나올 불꽃 꼭대기
             }
             else
             {
-                if (!Art.Source(def, fh, 0, frame1, out var page, out var src, out var dest, foot, TorchScale * breathe)) continue;
+                if (!Art.Source(def, fh, 0, frame1, out var page, out var src, out var dest, foot, TorchScale * breathe * flame)) continue;
                 dest = new RectF(foot.X + (dest.X0 - foot.X) * TorchWidth, dest.Y0, foot.X + (dest.X1 - foot.X) * TorchWidth, dest.Y1);   // 불벽 그림은 가로로 넓다 — 폭만 좁혀 횃불대에 맞춤
                 DrawUnit(batch, fh.Pages[page], src, dest, Rgb.White, 1f, depthY);
                 _torchFx?.Source(new Vector2(foot.X, dest.Y0 + (dest.Y1 - dest.Y0) * 0.3f));   // 불씨·연기가 나올 불꽃 꼭대기
@@ -2464,7 +2475,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var flicker = 0.8f + 0.12f * MathF.Sin(time * (7.5f + 3f * r3) + r0 * 6.28f) + 0.08f * MathF.Sin(time * (19f + 9f * r1) + r2 * 6.28f);
             // 그림자 흔들림(2026-11-29 사용자 "횃불이 일렁일 때 빛 위치를 1~2px 흔들어 그림자도 같이 떨리게" — LightShake): 횃불마다 박자가 달라 같이 움직이지 않는다
             var (shake, shakeLift) = LightShake.Offset(time, r0, r1, r2, r3);
-            f.ShortLights.Add(new PointLight(floor + shake, TorchLightRadius * (0.95f + 0.05f * flicker), TorchLight, flicker, lift + shakeLift));
+            f.ShortLights.Add(new PointLight(floor + shake, TorchLightRadius * (0.95f + 0.05f * flicker), TorchLight, flicker * flame, lift + shakeLift));
         }
         // 납골당 촛불(2026-12-04 — 방 메시 촛불 무리의 심지 끝, RoomMesh.Candles): 주술진 촛불과 같은 크기의 입체 불 + 작은 일렁이는 바닥 빛. 입체 불이 없으면 빛만
         for (var i = 0; i < room.Candles.Count; i++)
@@ -2492,7 +2503,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     /// 깊이는 <paramref name="depthFx"/>(SpriteNoShadow — 발 y ÷ 4096 을 그 자리에 세운 세로 판의 시선 깊이로)가 바꾼다. 일반 SpriteBatch 깊이는 방 메시 깊이와 단위가 달라 다 가려졌다.
     /// 세기는 같은 앞벽의 가장 가까운 횃불이 가까울수록 세고(<see cref="LeakReach"/> 밖이면 0) 그 횃불과 같은 박자로 일렁인다(벽 너머 방 안 횃불 빛이 새는 것처럼).
     /// </summary>
-    private void DrawWallLeaks(SpriteBatch batch, Matrix toTarget, Texture2D glow, RoomMesh room, float time, RectF view, Effect? depthFx)
+    private void DrawWallLeaks(SpriteBatch batch, Matrix toTarget, Texture2D glow, RoomMesh room, float time, RectF view, RoyalHall? hall, Effect? depthFx)
     {
         var iso = _arena!.Iso;
         var h16 = iso.H + 16f;
@@ -2518,6 +2529,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             if (best < float.MaxValue)
             {
                 reach = Math.Clamp(1f - MathF.Sqrt(best) / LeakReach, 0f, 1f);
+                reach *= hall?.Flame(near) ?? 1f;
                 var (r0, r1, r2, r3) = TorchSeeds(near);
                 flicker = 0.8f + 0.12f * MathF.Sin(time * (7.5f + 3f * r3) + r0 * 6.28f) + 0.08f * MathF.Sin(time * (19f + 9f * r1) + r2 * 6.28f);
             }
