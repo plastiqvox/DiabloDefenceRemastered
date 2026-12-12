@@ -400,11 +400,14 @@ public sealed class HeroBlinkTests
         Assert.Null(fx.Sprite);
         Assert.Equal("teleport", fx.Procedural);
         Assert.Equal(BlendKind.Additive, fx.Blend);
-        Assert.Equal(Rgb.White, fx.Tint);   // 원화의 청백색을 그대로 사용한다.
+        Assert.Equal(Rgb.White, fx.Tint);   // 전류 자체의 청백색을 유지한다.
         Assert.NotNull(fx.Light);
         Assert.InRange(fx.Light.Duration ?? 0f, Core.Sim.World.Dt, 0.3f);
-        // 도착 자리(2026-12-01): 같은 원화를 옅게·짧게 — 주인공 몸을 덮는 시간이 짧게
+        // 도착은 몸 양옆으로 갈라지는 전류를 옅고 짧게 그린다.
         var arrive = blink.ArriveEffect!.Effect.Def;
+        Assert.Equal("fx_hero_teleport_arrive", arrive.Id);
+        Assert.Null(arrive.Sprite);
+        Assert.Equal(BlendKind.Additive, arrive.Blend);
         Assert.Equal("teleport", arrive.Procedural);
         Assert.True(arrive.Alpha < fx.Alpha);
         Assert.True((arrive.Light!.Duration ?? 0f) < (fx.Light.Duration ?? 0f));

@@ -47,8 +47,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private FireSpellArt? _fireSpells;
     private FireballArt? _fireball;
     private readonly FireCastArt _fireCast = new();
-    private TeleportFlashArt? _teleportFlash;
-    private Action<Vector2, Vector2, float>? _teleportFallback;
+    private readonly TeleportArt _teleport = new();
     private PoisonCloudArt? _poisonCloud;
     private MeteorArt? _meteors;
     private Texture2D?[] _meteorPages = [];
@@ -646,7 +645,6 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _fireSpells = FireSpellArt.TryLoad(device, _app.Log);
             _fireball = FireballArt.TryLoad(device, _app.Log) ?? throw new InvalidOperationException("파이어볼 필수 3D 셰이더를 읽지 못했습니다. 로그를 확인하세요.");
             Fx.Particles.FireballMeshes = _fireball is { Ready: true };
-            _teleportFlash = TeleportFlashArt.TryLoad(device, _app.Log);
             _poisonCloud = PoisonCloudArt.TryLoad(device, _app.Log);
             _meteors = MeteorArt.TryLoad(device, _app.Log);
             _fireWall = FireWallArt.TryLoad(device, _app.Log);
@@ -3328,7 +3326,6 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     {
         var w = f.World;
         var lightningMaterial = Art.Store.Load(LightningCastRibbon.MaterialFile);
-        var teleportTexture = Art.Store.Load(TeleportFlashArt.TextureFile);
         // 투사체(속도 방향 열, 주인공 투사체는 가산 한 겹 더, 적 투사체는 붉은 테)
         // 바람 장판·막(2026-12-04 볼텍스·사이클론 아머): 바닥 소용돌이·몸 둘레 바람 — 입체 회오리(WindVolumeArt)가 있으면 그것, 없으면 코드 점 띠
         _whirl.Clear();
@@ -3428,10 +3425,6 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         var now = (f.StageTick - 1 + _alphaInterp) * World.Dt;
         NovaArt.Build(_castLightning, lightningMaterial, f, _alphaInterp,
             lightningMaterial is null ? (a, b, alpha) => BoltLine(a, b, alpha, 1.3f) : null);
-        foreach (var fx in Fx.Effects)
-            if (TeleportArt.IsTarget(fx.Event.Def) && (_teleportFlash is null || teleportTexture is null))
-                TeleportArt.Build(_castLightning, lightningMaterial, fx.Event, TeleportArt.Age(f, fx.Event, _alphaInterp),
-                    lightningMaterial is null ? (_teleportFallback ??= DrawTeleportFallback) : null);
         if (lightningMaterial is not null)
         {
             Fx.LightningBolts.Build(_castLightning, lightningMaterial, now);
@@ -3559,9 +3552,10 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         foreach (var d in _glows) BatchX.Blit(batch, d.Texture, d.Dest, new Rectangle(d.Src.X0, d.Src.Y0, d.Src.Width, d.Src.Height), d.Color.ToXna(d.Alpha));
         foreach (var l in _arcs) BatchX.Line(batch, prim.Pixel, l.A, l.B, l.Width, l.Color.ToXna(l.Alpha));
         batch.End();
-        _castLightning.Draw(batch.GraphicsDevice, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), _room is not null ? _shaderLight?.NoShadowEffect(toTarget, new Int2(_worldRT.Width, _worldRT.Height)) : null);
-        _teleportFlash?.Draw(batch, teleportTexture, Fx.Effects, f, _alphaInterp, toTarget,
-            new Int2(_worldRT.Width, _worldRT.Height), _room is not null ? DepthRead : null);
+        var targetSize = new Int2(_worldRT!.Width, _worldRT.Height);
+        var ribbonDepth = _room is not null ? _shaderLight?.NoShadowEffect(toTarget, targetSize) : null;
+        _castLightning.Draw(batch.GraphicsDevice, toTarget, targetSize, ribbonDepth);
+        _teleport.Draw(batch.GraphicsDevice, Fx.Effects, f, _alphaInterp, toTarget, targetSize, ribbonDepth);
         _fireSpells?.Draw(batch, toTarget, new Int2(_worldRT.Width, _worldRT.Height));
         _inferno?.Draw(batch, toTarget, new Int2(_worldRT.Width, _worldRT.Height));
         _meteors?.DrawAir(batch, toTarget, new Int2(_worldRT.Width, _worldRT.Height), _room is not null ? _arena?.Iso : null, _room is not null ? DepthRead : null,
@@ -3575,8 +3569,6 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _groundGlow?.Draw(batch, prim.Pixel, f.GroundLights, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), BlendState.Additive, filter: false,
                           TelegraphEmissive, f.StageTick / (float)World.TicksPerSecond, occlude: true);   // 발광은 바닥·윗면에만(유닛·벽 위에 덧칠하지 않음)
     }
-
-    private void DrawTeleportFallback(Vector2 a, Vector2 b, float alpha) => BoltLine(a, b, alpha, 1f);
 
     private void DrawLightningCast(WorldFrame f, Primitives prim, float time)
     {
@@ -4081,7 +4073,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _stormLightning.Dispose();
         _fireSpells?.Dispose();
         _fireball?.Dispose();
-        _teleportFlash?.Dispose();
+        _teleport.Dispose();
         _poisonCloud?.Dispose();
         _meteors?.Dispose();
         _fireWall?.Dispose();

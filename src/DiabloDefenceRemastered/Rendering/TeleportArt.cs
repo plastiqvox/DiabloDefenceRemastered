@@ -4,10 +4,14 @@ using Color = Microsoft.Xna.Framework.Color;
 
 namespace DiabloDefenceRemastered.Rendering;
 
-/// <summary>순간이동 원화의 데이터 수명·빛과, 원화 누락 때 표시하는 짧은 전신 방전.</summary>
-public static class TeleportArt
+/// <summary>순간이동 출발지에서 수축하고 도착지에서 퍼지는 입체 전류와 순간광.</summary>
+public sealed class TeleportArt : IDisposable
 {
-    public static float Duration(EffectDef def) => Math.Max(0f, def.Light?.Duration ?? 0f);
+    private readonly LightningCastRibbon _ribbon = new();
+    private Texture2D? _profile;
+
+    private static bool Arriving(EffectDef def) => def.Id == "fx_hero_teleport_arrive";
+    private static float Duration(EffectDef def) => Math.Max(0f, def.Light?.Duration ?? 0f);
     public static bool IsTarget(EffectDef def) => def.Procedural == "teleport";
     public static float Age(WorldFrame frame, in FxEvent e, float interpolation) =>
         (frame.StageTick - e.Tick + Math.Clamp(interpolation, 0f, 1f)) * World.Dt;
@@ -25,65 +29,133 @@ public static class TeleportArt
         var energy = Energy(e.Def, age);
         if (energy <= 0f) return;
         var radius = (e.Radius > 0f ? e.Radius : 48f * EffectPlayback.Scale(e.Def, e.Radius, e.Scale)) * light.RadiusMul;
-        frame.ShortLights.Add(new PointLight(e.Pos, radius, light.Color, energy * light.Intensity, 34f));
+        var t = age / Duration(e.Def);
+        var focus = Arriving(e.Def) ? t : 1f - t;
+        frame.ShortLights.Add(new PointLight(e.Pos, radius * (0.8f + 0.4f * focus), light.Color,
+            energy * light.Intensity, 12f + 32f * focus));
     }
 
-    public static void Build(LightningCastRibbon ribbon, Texture2D? texture, in FxEvent e, float age,
-                             Action<Vector2, Vector2, float>? fallback = null)
+    public void Draw(GraphicsDevice device, ReadOnlySpan<ActiveFx> effects, WorldFrame frame, float interpolation,
+                     Microsoft.Xna.Framework.Matrix world, Int2 size, Effect? depth)
     {
-        var energy = Energy(e.Def, age) * e.Def.Alpha;
-        if (energy <= 0.01f) return;
-        var scale = EffectPlayback.Scale(e.Def, e.Radius, e.Scale);
-        var phase = (uint)MathF.Floor(age * 30f);
-        var anchor = StableHash.Of((uint)e.Tick, BitConverter.SingleToUInt32Bits(e.Pos.X), BitConverter.SingleToUInt32Bits(e.Pos.Y));
-        Span<Vector2> points = stackalloc Vector2[5];
-        Span<float> widths = stackalloc float[4];
-        Span<Vector2> fork = stackalloc Vector2[3];
-        ReadOnlySpan<float> forkWidths = [0.4f, 0.2f];
-
-        // 발·허리·어깨 높이에서 동시에 갈라지는 짧은 전류. 높이와 중심은 수명 내내 고정한다.
-        for (var strand = 0; strand < 6; strand++)
+        _ribbon.Clear();
+        foreach (ref readonly var fx in effects)
         {
-            var key = StableHash.Of(anchor, (uint)strand);
-            var seed = StableHash.Of(key, phase);
-            var side = strand % 2 == 0 ? -1f : 1f;
-            var height = 10f + strand / 2 * 25f + StableHash.ToSigned(StableHash.Of(key, 1u)) * 4f;
-            var from = e.Pos + new Vector2(side * (2f + 3f * StableHash.ToUnit(StableHash.Of(key, 6u))), -height) * scale;
-            var to = e.Pos + new Vector2(side * (16f + 7f * StableHash.ToUnit(StableHash.Of(key, 2u))),
-                -height + StableHash.ToSigned(StableHash.Of(key, 3u)) * 16f) * scale;
-            var normal = Vector2.Normalize(new Vector2(-(to - from).Y, (to - from).X));
-            var pulse = 0.7f + 0.3f * StableHash.ToUnit(StableHash.Of(seed, 4u));
-            for (var i = 0; i < points.Length; i++)
+            if (!IsTarget(fx.Event.Def)) continue;
+            var age = Age(frame, fx.Event, interpolation);
+            var energy = Energy(fx.Event.Def, age);
+            if (energy <= 0f) continue;
+            _profile ??= CreateProfile(device);
+            Build(fx.Event, fx.Scale, age / Duration(fx.Event.Def), energy * fx.Event.Def.Alpha);
+        }
+        _ribbon.Draw(device, world, size, depth);
+    }
+
+    // 리본 폭 방향의 한 줄만 만든다. 가는 청백색 심에서 바깥쪽 보랏빛으로 번진다.
+    private static Texture2D CreateProfile(GraphicsDevice device)
+    {
+        var pixels = new Color[128];
+        for (var i = 0; i < pixels.Length; i++)
+        {
+            var x = (i + 0.5f) * 2f / pixels.Length - 1f;
+            var core = MathF.Exp(-x * x * 780f);
+            var blue = MathF.Exp(-x * x * 56f);
+            var halo = MathF.Exp(-x * x * 7f);
+            pixels[i] = new Color(core + 0.09f * halo, core + 0.39f * blue + 0.08f * halo, core + 0.75f * blue + 0.38f * halo, 1f);
+        }
+        var profile = new Texture2D(device, 1, pixels.Length);
+        profile.SetData(pixels);
+        return profile;
+    }
+
+    private void Build(in FxEvent e, float scale, float t, float energy)
+    {
+        var arrive = Arriving(e.Def);
+        var seed = StableHash.Of((uint)e.Tick, BitConverter.SingleToUInt32Bits(e.Pos.X), BitConverter.SingleToUInt32Bits(e.Pos.Y));
+        var spread = arrive ? 1f - (1f - t) * (1f - t) : (1f - t) * (1f - t);
+        var spin = MathF.Atan2(e.Dir.Y * 2f, e.Dir.X) + (arrive ? t : -t) * 1.8f;
+        var tint = e.Tint.ToXna();
+        Span<Vector2> path = stackalloc Vector2[17];
+        Span<float> heights = stackalloc float[17];
+        Span<float> widths = stackalloc float[16];
+
+        // 발밑에서 갈라지는 세 조각. 타원 전체가 몸을 따라 떠오르지 않게 지면에 붙인다.
+        for (uint arc = 0; arc < 3; arc++)
+        {
+            var key = StableHash.Of(seed, arc);
+            for (var i = 0; i <= 16; i++)
             {
-                var t = i / (float)(points.Length - 1);
-                var jitter = i == 0 || i == points.Length - 1 ? 0f
-                    : StableHash.ToSigned(StableHash.Of(seed, (uint)i + 10u)) * 1.8f * scale;
-                points[i] = Vector2.Lerp(from, to, t) + normal * jitter;
-                if (i < widths.Length) widths[i] = 0.7f - t * 0.35f;
+                var u = i / 16f;
+                var a = spin + arc * MathF.Tau / 3f + u * 1.92f;
+                var radius = 10f + spread * 21f + Noise(key, (uint)i, t) * 1.7f;
+                heights[i] = scale;
+                path[i] = e.Pos + new Vector2(MathF.Cos(a) * radius, MathF.Sin(a) * radius * 0.5f - 1f) * scale;
+                if (i < 16) widths[i] = 1f - u;
             }
-            Emit(ribbon, texture, points, widths, energy * pulse, seed, e.Pos.Y, fallback);
+            Emit(17, 0.95f, energy, key, path, heights, widths, tint);
+        }
 
-            fork[0] = points[2];
-            fork[2] = fork[0] + new Vector2(side * 8f, StableHash.ToSigned(StableHash.Of(key, 5u)) < 0f ? 8f : -8f) * scale;
-            fork[1] = Vector2.Lerp(fork[0], fork[2], 0.5f) + new Vector2(0f, StableHash.ToSigned(StableHash.Of(seed, 25u)) * 1.5f * scale);
-            Emit(ribbon, texture, fork, forkWidths, energy * pulse * 0.6f, seed, e.Pos.Y, fallback);
+        // 출발은 가운데로 오므라들고 도착은 몸 양옆을 열어 얼굴과 손이 보인다.
+        var strands = arrive ? 4 : 6;
+        for (uint strand = 0; strand < strands; strand++)
+        {
+            var key = StableHash.Of(seed, strand, 13u);
+            var side = (strand & 1) == 0 ? 1f : -1f;
+            var length = (55f + 24f * StableHash.ToUnit(key)) * (arrive ? 1f : 1f - 0.42f * t * t);
+            for (var i = 0; i <= 16; i++)
+            {
+                var u = i / 16f;
+                var arch = MathF.Sin(u * MathF.PI);
+                var r = (4f + 14f * spread) * (0.72f + 0.58f * arch);
+                var a = spin + strand * MathF.Tau / strands + u * 2.2f;
+                var x = r * MathF.Cos(a);
+                if (arrive) x = side * (10f + arch * (4f + 9f * spread)) + x * 0.4f;
+                x += Noise(key, (uint)i, t) * (1.2f + 2.8f * arch);
+                var z = u * length;
+                heights[i] = z * scale;
+                path[i] = e.Pos + new Vector2(x, r * MathF.Sin(a) * 0.5f - z) * scale;
+                if (i < 16) widths[i] = 0.2f + 0.8f * arch;
+            }
+            var gain = strand < 2 ? 1.25f : 0.69f;
+            Emit(17, strand < 2 ? 0.97f : 0.59f, energy * gain * (arrive ? 0.8f : 1f), key, path, heights, widths, tint);
+        }
+
+        // 3차원 공간에 남는 짧은 빛 조각. 전투 난수나 화면 갱신 횟수에 의존하지 않는다.
+        for (uint i = 0; i < 18; i++)
+        {
+            var key = StableHash.Of(seed, i, 29u);
+            var a = i * 2.3999632f + StableHash.ToUnit(key);
+            var dir = new Vector2(MathF.Cos(a), MathF.Sin(a) * 0.5f);
+            var z = 6f + StableHash.ToUnit(StableHash.Of(key, 1u)) * 53f;
+            var radius = 11f + StableHash.ToUnit(StableHash.Of(key, 2u)) * 26f;
+            for (var j = 0; j < 3; j++)
+            {
+                var u = t - j * 0.055f;
+                heights[j] = (z + 24f * u - 18f * u * u) * scale;
+                path[j] = e.Pos + dir * ((arrive ? 10f + radius * u : radius * (1f - u)) * scale) - Vector2.UnitY * heights[j];
+            }
+            widths[0] = 0.45f;
+            widths[1] = 0.1f;
+            Emit(3, 0.64f, energy * 1.25f, key, path, heights, widths, tint);
         }
     }
 
-    private static void Emit(LightningCastRibbon ribbon, Texture2D? texture, ReadOnlySpan<Vector2> points,
-                             ReadOnlySpan<float> widths, float alpha, uint seed, float footY,
-                             Action<Vector2, Vector2, float>? fallback)
+    private void Emit(int count, float width, float energy, uint seed, ReadOnlySpan<Vector2> path,
+                      ReadOnlySpan<float> heights, ReadOnlySpan<float> widths, Color tint) =>
+        _ribbon.Add(path[..count], widths[..(count - 1)], _profile!, MathF.Sqrt(energy), seed, 1f,
+            groundPlane: true, pointLifts: heights[..count], widthScale: width, tint: tint);
+
+    private static float Noise(uint seed, uint index, float t)
     {
-        if (texture is null)
-        {
-            for (var i = 1; i < points.Length; i++) fallback?.Invoke(points[i - 1], points[i], alpha);
-            return;
-        }
-        ribbon.Add(points, widths, texture, alpha * 0.4f, seed, footY,
-            tint: new Color(65, 135, 255), widthScale: 1.5f);
-        ribbon.Add(points, widths, texture, alpha, seed, footY,
-            tint: new Color(175, 220, 255), widthScale: 0.85f);
-        ribbon.Add(points, widths, texture, alpha * 0.6f, seed, footY,
-            tint: Color.White, widthScale: 0.5f);
+        var phase = t * 5f;
+        var tick = (uint)phase;
+        return float.Lerp(StableHash.ToSigned(StableHash.Of(seed, index, tick)),
+                          StableHash.ToSigned(StableHash.Of(seed, index, tick + 1)), phase - tick);
+    }
+
+    public void Dispose()
+    {
+        _ribbon.Dispose();
+        _profile?.Dispose();
     }
 }
