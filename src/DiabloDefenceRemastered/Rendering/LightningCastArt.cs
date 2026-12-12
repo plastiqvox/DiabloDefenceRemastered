@@ -1,10 +1,11 @@
 namespace DiabloDefenceRemastered.Rendering;
 
-/// <summary>차지드 볼트는 손으로 전류를 모은다. 다른 번개 주문은 발 주변에서 위로 솟아 흩어진다.</summary>
+/// <summary>번개 주문은 바닥에서 모인 전류가 위로 솟는다. 차지드 볼트는 쏘는 손까지 이어진다.</summary>
 public static class LightningCastArt
 {
     public const float MaxHeight = 30f;
     private const float GatherEnd = 0.38f, OuterRadius = 28f, FootRadius = 5f;
+    private const float ChargedTail = 16f;
     public readonly record struct Cast(float Strength, float Flash, uint Seed, float Progress, Vector2? Hand);
 
     public static bool Active(Hero hero) => !hero.Dead && Particles.CastElement(hero) == Element.Lightning
@@ -30,29 +31,32 @@ public static class LightningCastArt
         return true;
     }
 
-    /// <summary>차지드 볼트는 짧은 가닥이 손으로 모이고, 다른 주문은 바닥에서 위로 이동한다.</summary>
+    // 0.15초 안에 네 가닥이 차례로 손에 닿도록 시작을 앞당긴다. 점광원은 가운데 두 가닥을 따라간다.
+    private static float ChargedAge(float progress, float index) => progress * 1.2f + 0.12f - index * 0.05f;
+
+    /// <summary>바닥에서 발로 모인 뒤 위로 이동한다. 차지드 볼트는 한 번에 더 긴 구간을 보여 준다.</summary>
     public static bool Strand(Cast cast, Vector2 foot, int index, out Vector2 start, out Vector2 end, out float alpha, out bool rising)
     {
         start = end = default; alpha = 0f; rising = false;
-        if (cast.Hand is { } hand)
-        {
-            var theta = index * MathF.Tau / 4f + cast.Progress * 1.3f;
-            var dir = new Vector2(MathF.Cos(theta), MathF.Sin(theta));
-            end = foot + hand + dir * (1f - cast.Progress) * 6f;
-            start = end + dir * 8f;
-            rising = true;
-            alpha = cast.Flash * 0.85f;
-            return true;
-        }
-        var age = cast.Progress * 1.25f - index * 0.055f;
-        if (age <= 0f || age >= 1f) return false;
+        var charged = cast.Hand.HasValue;
+        var age = charged ? ChargedAge(cast.Progress, index) : cast.Progress * 1.25f - index * 0.055f;
+        if (age <= 0f || (!charged && age >= 1f)) return false;
         var angle = index * MathF.Tau / 4f + 0.35f;
         var radial = new Vector2(MathF.Cos(angle), MathF.Sin(angle) * 0.5f);
         if (age < GatherEnd)
         {
             var distance = OuterRadius + (FootRadius - OuterRadius) * (age / GatherEnd);
-            start = foot + radial * Math.Min(OuterRadius, distance + 9f);
+            start = foot + radial * (charged ? distance + ChargedTail : Math.Min(OuterRadius, distance + 9f));
             end = foot + radial * distance;
+        }
+        else if (cast.Hand is { } hand)
+        {
+            rising = true;
+            var t = Math.Clamp((age - GatherEnd) / (1f - GatherEnd), 0f, 1f);
+            var root = radial * FootRadius;
+            // 앞쪽이 솟을 때도 꼬리는 바닥에서 이어져야 전류가 한 점으로 사라지지 않는다.
+            start = foot + Vector2.Lerp(root, hand, Math.Max(0f, t - 0.55f)) + radial * (ChargedTail * Math.Max(0f, 1f - 2f * t));
+            end = foot + Vector2.Lerp(root, hand, t);
         }
         else
         {
@@ -64,7 +68,7 @@ public static class LightningCastArt
             start = root + new Vector2(side * tailHeight * 0.10f, -tailHeight);
             end = root + new Vector2(side * tipHeight * 0.16f, -tipHeight);
         }
-        alpha = cast.Flash * MathF.Sin(age * MathF.PI) * 0.95f;
+        alpha = cast.Flash * (charged ? 1.25f : MathF.Sin(age * MathF.PI) * 0.95f);
         return alpha > 0.01f;
     }
 
@@ -72,10 +76,16 @@ public static class LightningCastArt
     public static void AddLight(WorldFrame frame, SpriteSetDef? set, float time)
     {
         if (!Sample(frame, set, time, out var cast)) return;
-        var age = Math.Clamp(cast.Progress * 1.25f - 0.08f, 0f, 1f);
-        var height = 4f + MaxHeight * Math.Clamp((age - GatherEnd) / (1f - GatherEnd), 0f, 1f);
-        var pos = frame.HeroDraw + new Vector2(cast.Hand?.X ?? 0f, 0f);
+        var age = cast.Hand.HasValue ? ChargedAge(cast.Progress, 1.5f) : cast.Progress * 1.25f - 0.08f;
+        var rise = Math.Clamp((age - GatherEnd) / (1f - GatherEnd), 0f, 1f);
+        var height = 4f + MaxHeight * rise;
+        var pos = frame.HeroDraw;
+        if (cast.Hand is { } hand)
+        {
+            pos.X += hand.X * rise;
+            height = MathX.Lerp(4f, -hand.Y, rise);
+        }
         frame.ShortLights.Add(new PointLight(pos, 38f + 18f * cast.Strength,
-            new Rgb(145, 190, 255), 0.30f + 0.4f * cast.Flash, -cast.Hand?.Y ?? height));
+            new Rgb(145, 190, 255), 0.30f + 0.4f * cast.Flash, height));
     }
 }
