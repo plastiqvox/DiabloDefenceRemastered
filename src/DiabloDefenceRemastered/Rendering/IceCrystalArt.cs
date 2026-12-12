@@ -77,6 +77,41 @@ public sealed class IceCrystalArt : IDisposable
         _any = true;
     }
 
+    /// <summary>고리가 지날 때 바닥에 붙은 결정이 바깥으로 비스듬히 솟고 녹는다. 황금각으로 펼쳐 동심원 줄무늬를 피한다.</summary>
+    public void AddNova(World world, Projectile wave, float interpolation)
+    {
+        if (_iso is not { } iso || wave.Removed) return;
+        var radius = NovaWave.Radius(wave, interpolation);
+        var strength = FrostNovaArt.Fade(wave, radius);
+        if (strength <= 0f) return;
+        var nav = wave.Def.BlockedByObstacles ? world.Nav : null;
+        var key = StableHash.Of((uint)wave.Id.Slot, (uint)wave.Id.Gen, 71u);
+        var start = StableHash.ToUnit(key) * MathF.Tau;
+        const float spacing = 19f, wake = 64f;
+        var inner = MathF.Max(0f, radius - wake);
+        var first = (int)(inner * inner / (spacing * spacing));
+        for (var i = first; ; i++)
+        {
+            var r = spacing * MathF.Sqrt(i + 0.5f);
+            if (r >= radius) break;
+            var age = (radius - r) / wake;
+            if (age >= 1f) continue;
+            var seed = StableHash.Of(key, (uint)i);
+            float R(uint salt) => StableHash.ToUnit(StableHash.Of(seed, salt));
+            var angle = start + i * 2.3999632f + R(1) * 0.08f;
+            var at = wave.Pos + NovaWave.Offset(r, angle);
+            if (nav is not null && !nav.ProjectileLineClear(wave.Pos, at)) continue;
+            var foot = IceShardMesh.ToIso(iso, at, 0f);
+            var (s, c) = MathF.SinCos(angle - MathF.PI / 4f);
+            var axis = Vector3.Normalize(new Vector3(c, s, 0.55f + 1.5f * R(2)));
+            var rise = MathF.Min(1f, age * 5f) * (1f - age * age);
+            var length = (0.2f + 0.42f * R(3)) * rise;
+            _mesh.AddCrystal(foot + axis * length, axis, length, length * 0.16f, 5, seed, angle,
+                             strength * rise, prism: true);
+            _any = true;
+        }
+    }
+
     /// <summary>결정으로 그릴 탄이면 모아 두고 참(원화는 그리지 않는다).</summary>
     public bool Add(Projectile p, float interpolation)
     {
@@ -154,21 +189,22 @@ public sealed class IceCrystalArt : IDisposable
     private const float HitLife = 0.6f, BurstLife = 0.9f, HitHeight = 24f, Gravity = 28f;
 
     /// <summary>
-    /// 얼음 맞음·글레이셜 터짐 효과면 그 나이(<paramref name="age"/> 초)의 파편을 모으고 참. 파편마다 방향·빠르기·크기는 효과 틱·자리 해시라 프레임마다 같다.
+    /// 얼음 맞음·글레이셜 터짐·프로스트 노바 직격의 파편을 모은다. 방향·빠르기·크기는 효과 틱·자리 해시라 프레임마다 같다.
     /// 처음에 맞은 높이에서 사방(날아온 쪽 <see cref="FxEvent.Dir"/> 으로 조금 더)으로 튀어 올라 떨어지고, 바닥에 닿으면 그 자리에서 미끄러지며 줄어든다.
     /// </summary>
     public bool AddBurst(in FxEvent fx, float age)
     {
         if (_iso is not { } iso) return false;
         var burst = fx.Def.Id == "fx_glacial_explode";
-        if (!burst && fx.Def.Id != "fx_ice_hit") return false;
-        var life = burst ? BurstLife : HitLife;
+        var nova = fx.Def.Procedural == FrostNovaArt.Impact;
+        if (!burst && !nova && fx.Def.Id != "fx_ice_hit") return false;
+        var life = nova ? 0.45f : burst ? BurstLife : HitLife;
         if (age < 0f || age >= life) return false;
         var pieces = burst ? BurstPieces : HitPieces;
-        var size = burst ? 1.6f : 1f;
+        var size = nova ? 0.82f : burst ? 1.6f : 1f;
         var key = StableHash.Of((uint)fx.Tick, (uint)(int)fx.Pos.X, (uint)(int)fx.Pos.Y);
         var ground = IceShardMesh.ToIso(iso, fx.Pos, 0f);
-        var z0 = (burst ? HitHeight * 0.5f : HitHeight) / IceShardMesh.PxPerZ;
+        var z0 = (nova ? 6f : burst ? HitHeight * 0.5f : HitHeight) / IceShardMesh.PxPerZ;
         var push = fx.Dir.LengthSquared() > 1e-6f
             ? Vector3.Normalize(new Vector3((fx.Dir.X / 32f + fx.Dir.Y / 16f) * 0.5f, (fx.Dir.Y / 16f - fx.Dir.X / 32f) * 0.5f, 0f))
             : Vector3.Zero;

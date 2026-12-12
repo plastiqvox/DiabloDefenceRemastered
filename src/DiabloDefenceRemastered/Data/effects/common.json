@@ -73,11 +73,14 @@
       "light": { "fx": "poison", "color": [120, 230, 90], "radius_mul": 1.5 } },
     { "id": "fx_poison_hit", "sprite": "d2_poisonsparks", "frames": [1, 31], "loop": false, "frame_time": 0.02, "scale": 0.5, "blend": "additive",
       "light": { "fx": "poison", "color": [120, 230, 90], "radius_mul": 2.5, "duration": 0.25 } },
-    // 디아2 냉기 주문·하이드라(2026-11-18): 블리자드 장판(떨어지는 얼음을 흩뿌림), 프로스트 노바 맞음, 하이드라 몸(포탑 — 반복)
+    // 냉기 주문과 하이드라
     { "id": "fx_blizzard", "sprite": "d2_icestormfall", "frames": [1, 6], "loop": true, "frame_time": 0.06, "scale": 0.8, "tint": [100, 170, 255], "blend": "additive",
       "scatter": { "per_radius": 22, "min": 4 }, "light": { "fx": "frost", "color": [100, 150, 255], "radius_mul": 1.4, "intensity": 0.4 } },
     { "id": "fx_glacial_explode", "sprite": "d2_freezeexplode", "frames": [1, 15], "loop": false, "frame_time": 0.035, "fit_radius": 80, "tint": [100, 170, 255], "blend": "additive",
       "light": { "fx": "frost", "color": [120, 170, 255], "radius_mul": 2.5, "duration": 0.4 } },
+    // 노바 직격과 공용 빙결 발동(fx_frostnova_hit)을 분리한다.
+    { "id": "fx_frost_nova_impact", "procedural": "frost_nova_impact", "scale": 0.55,
+      "light": { "fx": "frost", "color": [125, 205, 255], "radius_mul": 2.0, "intensity": 0.48, "duration": 0.22 } },
     { "id": "fx_frostnova_hit", "sprite": "d2_icestormimpact", "frames": [1, 6], "loop": false, "frame_time": 0.04, "scale": 0.5, "tint": [100, 170, 255], "blend": "additive",
       "light": { "fx": "frost", "color": [140, 190, 255], "radius_mul": 2.0, "duration": 0.25 } },
     // 자체 화염 용: 대기 반복, 발사 첫 프레임부터 공격 한 번 — 간격 0.5초 안에 복귀(0.035 × 12).

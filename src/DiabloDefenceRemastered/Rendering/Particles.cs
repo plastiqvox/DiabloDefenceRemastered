@@ -232,6 +232,7 @@ public sealed class Particles
     public void Burst(in FxEvent e, float radius)
     {
         if (FireballMeshes && e.Def.Id == FireballArt.ImpactId) return;
+        if (e.Def.Procedural == FrostNovaArt.Impact) return;   // 발밑에 빛점이 겹치지 않도록 결정 파편과 김만 남긴다.
         if (e.Def.Light is not { } light) return;
         var born = e.Tick * World.Dt;
         var c = light.Color;

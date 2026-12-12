@@ -1,8 +1,5 @@
-// 프로스트 노바 원화 띠(2026-12-01 — FrostNovaArt). 16칸 원화의 한 칸을 쿼드에 그리되 두 가지로 가린다(사용자 "남은 거 적용" — 벽·기둥 위로 비치던 것):
-//  ① 앞에 선 것: 바닥 y 버퍼(ShaderLight.GroundRT — 벽·기둥·유닛이 서 있는 바닥 y, 바닥 픽셀은 비어 있음)가 이 픽셀의 바닥 자리(월드 y)보다 앞(아래)이면
-//     그 벽·유닛이 이 바닥 점을 가린다 → 지움. 바닥 위 띠는 그대로(GroundGlow.fx 와 같은 해독).
-//  ② 막힌 방향: 벽 너머 방향은 띠도 끊는다. CPU 가 각도마다 중심 → 고리 자리 선 검사로 만든 마스크(2026-12-03 고리 판정 — 예전엔 살아 있는 발 방향)(가로 = 각도 −π..π,
-//     바닥 2:1 을 펴서 atan2(2dy, dx))를 곱한다.
+// 프로스트 노바. 2:1 바닥에 고정한 불규칙한 얼음 결이 앞선에서 얼었다가 뒤쪽부터 녹는다.
+// 방향 마스크는 막힌 쪽을 끊고 바닥 y 버퍼는 앞에 선 벽·유닛을 가린다.
 #if OPENGL
     #define SV_POSITION POSITION
     #define VS_SHADERMODEL vs_3_0
@@ -13,19 +10,11 @@
 #endif
 
 float4x4 MatrixTransform;
-float4 FrameRect;   // 아틀라스 안 칸(xy = 왼쪽 위, zw = 크기, 반 텍셀 안쪽)
+float Radius, Strength;
 float2 Camera;      // 월드 px
 float2 ViewSize;    // 월드 px
-float2 Center;      // 띠 중심(월드 px)
+float2 Center;      // 시전 중심(월드 px)
 float Occlude;      // 1 = 바닥 y 버퍼로 가림
-
-texture SpriteTexture;
-sampler2D SpriteSampler : register(s0) = sampler_state
-{
-    Texture = <SpriteTexture>;
-    MinFilter = Linear; MagFilter = Linear;
-    AddressU = Clamp; AddressV = Clamp;
-};
 
 texture GroundTexture;
 sampler2D GroundSampler : register(s1) = sampler_state
@@ -46,30 +35,39 @@ sampler2D MaskSampler : register(s2) = sampler_state
 struct VSOut
 {
     float4 Position : SV_POSITION;
-    float4 Color : COLOR0;
-    float2 Tex : TEXCOORD0;
-    float2 World : TEXCOORD1;
+    float2 World : TEXCOORD0;
 };
 
 VSOut MainVS(float4 position : POSITION0, float4 color : COLOR0, float2 tex : TEXCOORD0)
 {
     VSOut o;
     o.Position = mul(position, MatrixTransform);
-    o.Color = color;
-    o.Tex = tex;
     o.World = position.xy;
     return o;
 }
 
+float hash21(float2 p)
+{
+    float3 h = frac(p.xyx * float3(0.1031, 0.1030, 0.0973));
+    h += dot(h, h.yzx + 33.33);
+    return frac((h.x + h.y) * h.z);
+}
+
+float iceNoise(float2 p)
+{
+    float2 i = floor(p), f = frac(p);
+    return lerp(lerp(hash21(i), hash21(i + float2(1,0)), f.x),
+                lerp(hash21(i + float2(0,1)), hash21(i + 1.0), f.x), f.y);
+}
+
 float4 MainPS(VSOut input) : COLOR0
 {
-    float2 uv = saturate(input.Tex);
-    float4 c = tex2Dlod(SpriteSampler, float4(FrameRect.xy + uv * FrameRect.zw, 0, 0));
-    c *= smoothstep(0.02, 0.16, c.a);   // 생성 잔여 알파(2/255) 버림
-
-    float2 d = input.World - Center;
-    float angle = atan2(d.y * 2.0, d.x);   // 바닥 2:1 을 편 각도
-    c *= tex2Dlod(MaskSampler, float4(angle / 6.2831853 + 0.5, 0.5, 0, 0)).r;
+    float2 d = (input.World - Center) * float2(1,2);
+    float r = length(d);
+    float behind = Radius - r;
+    clip(min(behind + 12, 92 - behind));
+    float angle = atan2(d.y, d.x + 0.0001);
+    float open = tex2Dlod(MaskSampler, float4(angle / 6.2831853 + 0.5, 0.5, 0, 0)).r;
 
     if (Occlude > 0.5)
     {
@@ -78,10 +76,24 @@ float4 MainPS(VSOut input) : COLOR0
         if (g.a > 0.5)
         {
             float groundY = (g.r * 255.0 * 256.0 + g.g * 255.0) / 16.0 - 512.0 + Camera.y;
-            if (groundY > input.World.y + 2.0) c = float4(0, 0, 0, 0);
+            clip(input.World.y + 2.0 - groundY);
         }
     }
-    return c * input.Color;
+
+    // 중심에서 뻗는 가는 결정 사이에 짧고 비스듬한 금을 섞는다.
+    float2 ray = d * rsqrt(dot(d,d) + 40.0 * 40.0);
+    float2 q = d * 0.047 + Center * 0.031;
+    float cloud = iceNoise(q);
+    float veins = iceNoise(ray * 43.0 + q * 0.58);
+    float grain = iceNoise(q * 3.8 + ray * 16.0);
+    float depth = behind + (cloud - 0.5) * 19.0 + (grain - 0.5) * 9.0;
+    float cover = smoothstep(-2, 6, depth) * (1.0 - smoothstep(9, 78, depth));
+    float fissure = 1.0 - smoothstep(0.0, 0.10, abs(grain - 0.5));
+    float streak = smoothstep(0.47, 0.88, veins) * (0.35 + 0.65 * cloud);
+    float ice = streak + fissure * (0.16 + 0.63 * veins);
+    float a = open * Strength * cover * (0.13 + 0.28 * cloud + 0.55 * ice);
+    float3 rgb = lerp(float3(0.21, 0.49, 0.69), float3(0.83, 0.98, 1.0), saturate(ice + 0.18 * grain));
+    return float4(rgb, 1.0) * saturate(a);
 }
 
 technique FrostNova

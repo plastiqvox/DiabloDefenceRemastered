@@ -31,16 +31,16 @@ public sealed class FrostMist : IDisposable
     public const int Variants = 4, TextureSize = 64;
     /// <summary>
     /// 프로스트 노바 김 고리(2026-12-03 사용자 "얼음 김이 전기 노바처럼 퍼지게" → "밝은 링이 아니라 얼음 안개·김이 노바 모양으로 퍼지게 — 지금은 전기 같다"):
-    /// 밝은 띠 그림(<see cref="FrostNovaArt.ShowBand"/>)은 끄고 이 안개가 노바 자체다. 틱마다 앞선 반경 × <see cref="NovaPerRadius"/> 덩이
+    /// 바닥 서리와 결정 뒤로 김이 번진다. 틱마다 앞선 반경 × <see cref="NovaPerRadius"/> 덩이
     /// (<see cref="NovaMinPuffs"/>~<see cref="NovaMaxPuffs"/>)를 고리 둘레 아무 각·앞선에서 조금 안쪽(<see cref="NovaDepth"/>)에 — 벽 너머(판정과 같은 선 검사)는 안 나옴.
     /// 덩이는 크고(꼬리 김의 1.4~2.4배) 짙으며(<see cref="NovaAlpha"/>) 바깥으로 앞선 속도 × <see cref="NovaDrift"/> 로 밀려 두꺼운 안개 띠가 퍼지며 흐려진다.
     /// 예전엔 발(16~24)마다 꼬리를 남겨 바퀴살 같은 줄이 됐다.
     /// <para>얼음 안개(2026-12-03 사용자 "얼음 안개 느낌이 들게"): 처음 흰 회색(178,200,226)·알파 0.55·높이 4~16 은 연기처럼 보였다 →
     /// 차가운 하늘색(<see cref="NovaFogColor"/>)으로 옅게(<see cref="NovaAlpha"/>), 바닥에 낮고 납작하게(<see cref="NovaSquash"/> — 꼬리 김 0.75),
     /// 같은 덩이를 서늘한 푸른빛으로 한 겹 더 더해(<see cref="NovaGlow"/> 세기, 가산 — 블룸 문턱 아래) 속이 은은히 빛나는 냉기로.
-    /// 알파 0.38·빛 0.35 는 조금 옅어(사용자 "조금 농도를 높이자") 0.48·0.42.</para>
+    /// 서리 위에서는 결정이 드러나도록 김의 수명과 이동 거리를 줄인다.</para>
     /// </summary>
-    public const float NovaPerRadius = 0.12f, NovaDrift = 0.4f, NovaLife = 0.9f, NovaAlpha = 0.48f, NovaDepth = 0.25f, NovaSquash = 0.5f, NovaGlow = 0.42f;
+    public const float NovaPerRadius = 0.12f, NovaDrift = 0.19f, NovaLife = 0.68f, NovaAlpha = 0.46f, NovaDepth = 0.18f, NovaSquash = 0.5f, NovaGlow = 0.42f;
     public const int NovaMinPuffs = 3, NovaMaxPuffs = 26;
     public static readonly Rgb NovaFogColor = new(150, 196, 238), NovaGlowColor = new(70, 140, 220);
     /// <summary>김 색(회청색 — 흰색이면 겹친 자리가 블룸을 받아 빛났다).</summary>

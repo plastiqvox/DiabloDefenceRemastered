@@ -44,7 +44,7 @@ public sealed class SpellSurface : IDisposable
 
     public void Impact(in FxEvent fx)
     {
-        if (fx.Def.Id is not ("fx_ice_hit" or "fx_glacial_explode" or "fx_frostnova_hit" or "fx_iceorb_explode")) return;
+        if (fx.Def.Procedural != FrostNovaArt.Impact && fx.Def.Id is not ("fx_ice_hit" or "fx_glacial_explode" or "fx_frostnova_hit" or "fx_iceorb_explode")) return;
         var pos = fx.Pos;
         var radius = Math.Clamp(fx.Radius, 27f, 76f);
         var time = fx.Tick * World.Dt;
