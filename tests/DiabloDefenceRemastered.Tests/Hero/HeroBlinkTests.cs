@@ -413,7 +413,7 @@ public sealed class HeroBlinkTests
         Assert.Equal(5, mastery.MaxLevel);
         Assert.Empty(mastery.PerLevel);
         Assert.Null(mastery.Icon!.Tint);
-        Assert.Equal("d2icon_teleport", mastery.Icon.Sprite.Id);   // 2026-11-25 디아2 순간이동 아이콘으로(HUD 순간이동 칸과 같음)
+        Assert.Equal("skill_icon_blink_mastery", mastery.Icon.Sprite.Id);   // 순간이동 숙련 전용 원화. HUD 순간이동 아이콘과 구분한다.
         Assert.Equal([StatKey.BlinkDistance, StatKey.BlinkCharges, StatKey.BlinkInvuln, StatKey.BlinkDistance, StatKey.BlinkCast],
                      mastery.Levels!.Select(l => Assert.Single(l).Key));
         Assert.Equal([24f, 1f, 0.1f, 24f, -0.05f], mastery.Levels!.Select(l => Assert.Single(l).Value));

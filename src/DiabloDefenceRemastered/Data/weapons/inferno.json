@@ -1,3 +1,4 @@
+// 2026-12-06 스킬 아이콘을 자체 제작 고딕 원화로 교체. 아래 원작 아이콘 출처 설명은 교체 전 기록이다.
 // 인페르노 — 키 주문, 서클 2(2026-11-17 디아1 주문 1묶음). 아이콘 spelicon 15. 원작 전용 소리는 diabdat 에 없어 파이어볼트 소리(bindings).
 // 2026-11-29 사용자 "자동스킬 없애고": 자동 발사 → 키 주문(마나 10·시전 0.15). 조준은 가까운 적 180 안(없으면 바라보는 쪽).
 // 2026-11-29 사용자 "디아2 방식의 인페르노로": 부채꼴 한 번(fan, 디아1 inferno 그림) → 화염 줄기(stream) — 0.02초마다 불길 한 발씩 21~30발(0.4~0.6초),
@@ -10,7 +11,7 @@
 // 2026-12-03 사용자 "시전하는 동안 못 움직이게 — 천천히 걷는 것도 안 됨, 풀리면 쿨타임 짧게": channel_move_mul 0 — 방향을 눌러도 서서 줄기만 그쪽으로 돈다. 쿨은 levels.cooldown(0.4 → 0.25초) 그대로.
 {
   "weapons": [
-    { "id": "inferno", "circle": 2, "element": "fire", "burn": "all", "name": "인페르노", "icon": { "sprite": "icon_inferno" }, "cast_clip": "cast_fire", "mana_cost": 14, "cast_time": 0.15,
+    { "id": "inferno", "circle": 2, "element": "fire", "burn": "all", "name": "인페르노", "icon": {"sprite": "skill_icon_inferno"}, "cast_clip": "cast_fire", "mana_cost": 14, "cast_time": 0.15,
       "pattern": "stream", "targeting": { "type": "nearest", "radius": 180 }, "projectile": "pj_inferno_flame",
       "max_level": 8,
       "base": { "speed": 215, "range": 160, "knockback": 1, "burst_interval": 0.02,

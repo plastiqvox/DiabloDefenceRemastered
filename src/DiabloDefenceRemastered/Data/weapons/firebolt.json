@@ -1,3 +1,4 @@
+// 2026-12-06 스킬 아이콘을 자체 제작 고딕 원화로 교체. 아래 원작 아이콘 출처 설명은 교체 전 기록이다.
 // 파이어볼트 — 키 주문, 서클 1(2026-11-16 사용자 요청 "파이어볼트는 없나? 파이어볼 말고"). 원작 기본 화염 주문: 잡은 대상 쪽으로 빠른 불 탄 하나(패턴 fan — 발이 늘면 좁게 갈라짐).
 // 매직 미사일(유도·여러 발)과 달리 곧게 빠르고 한 발이 셈. 그림 fireba 작게, 아이콘 = 원작 파이어볼트(spelicon 1).
 // 2026-11-29 사용자 "자동스킬 없애고, 1서클은 파이어볼트·매직 미사일·아이스 볼트": 자동 발사 → 키 주문. 마나·시전·쿨은 아이스 볼트와 같게(7·0.2·0.7),
@@ -5,7 +6,7 @@
 // 2026-12-04: 두 발(Lv5~8)이 spread 12 로 ±6° 갈라져 가운데로 가는 발이 없었다 — 220px 넘는 한 마리는 둘 다 비껴감(측정 초당 0). spread 3(±1.5°, 사거리 420 끝에서도 둘 다 맞음)으로.
 {
   "weapons": [
-    { "id": "firebolt", "circle": 1, "element": "fire", "name": "파이어 볼트", "icon": { "sprite": "icon_firebolt" }, "cast_clip": "cast_fire", "mana_cost": 10, "cast_time": 0.2,
+    { "id": "firebolt", "circle": 1, "element": "fire", "name": "파이어 볼트", "icon": {"sprite": "skill_icon_firebolt"}, "cast_clip": "cast_fire", "mana_cost": 10, "cast_time": 0.2,
       "pattern": "fan", "targeting": { "type": "locked", "radius": 480 }, "projectile": "pj_firebolt",
       "max_level": 8,
       "base": { "speed": 520, "range": 420, "knockback": 15 },

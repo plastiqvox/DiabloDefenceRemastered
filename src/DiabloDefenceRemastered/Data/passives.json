@@ -1,58 +1,58 @@
-// 패시브 (설계서 6.9, 기획 6절, 소유 WP3). 아이콘은 원작 exe PNG·원작 마법 아이콘(기획 6절).
+// 패시브 (설계서 6.9, 기획 6절, 소유 WP3). 아이콘은 자체 제작 고딕 원화(OwnAssets/icons/skills, docs/skill-icon-art.md).
 // 2026-12-03 패시브 재편(gdd 74.3 — 사용자 "패시브 재편 진행", 방향 "원소 숙련 + 연계 섞기"): 13종 → 12종.
 //   원소 숙련 셋(그 원소 빌드의 축 — 2026-12-04 바람 숙련 더해 넷) + 원소 연계 넷(2026-12-04 바람 돌개바람 더해 다섯)(탐·얼음·감전·번갈아 쓰기에 붙음) + 유지 다섯(순간이동 숙련·마나 실드·질주·마나 흡수·수호자).
 //   뺌: 정복자·낙인·마무리 일격(체감 없는 범용 배율), 가시(원거리 마법사와 안 맞음), 충격(번개 감전과 겹침), 신속(민첩 카드와 겹침),
 //   주문 칼날(원소 교차로), 비전 혜성(비전 주문이 적음), 후보에서 빠져 정의만 남았던 활력·마력 증폭·정신 집중.
-//   새 패시브 아이콘은 있던 기호 아이콘에 원소 색조를 입힌 임시(새 그림은 아이콘 교체 때).
+//   2026-12-06 패시브14종 전용 아이콘으로 교체. 임시 원소 색조는 제거하고 원화 색을 사용한다.
 // desc = 카드 첫 줄(조건), per_level = 수치. 규칙(반경·튀는 수·창)은 Sim/Weapons/Procs·Elements 상수
 // element(2026-12-04 보상 문 재편 — gdd 74.4): 원소 표시 엘릭서가 그 원소 패시브를 먼저 낸다. 없는 것(원소 교차·유지 다섯)은 어느 엘릭서에서나
 // meta_locked(2026-12-04 해금 이정표 — gdd 74.5): 원소 연계 셋·마나 실드·질주는 블랙애시 첫 처치 뒤 판부터 후보에 나온다
 {
   "passives": [
     // ── 원소 숙련 ──
-    { "id": "fire_mastery", "name": "화염 숙련", "element": "fire", "desc": "화염 주문·화상 피해 증가", "icon": { "sprite": "icon_comet", "tint": [255, 150, 70] }, "max_level": 5,
+    { "id": "fire_mastery", "name": "화염 숙련", "element": "fire", "desc": "화염 주문·화상 피해 증가", "icon": {"sprite": "skill_icon_fire_mastery"}, "max_level": 5,
       "per_level": { "fire_pct": 0.10, "burn_pct": 0.10 } },
     // 냉기 숙련: 레벨마다 냉기 피해 +8%·얼음 +0.15초, Lv3 에서 얼기까지 필요한 맞힘 −1(카드 줄은 최대 둘이라 Lv3 항목은 그 효과를 앞에)
-    { "id": "cold_mastery", "name": "냉기 숙련", "element": "cold", "desc": "냉기 피해·빙결 시간 증가, Lv 3부터 빙결에 필요한 적중 -1", "icon": { "sprite": "icon_frost_touch", "tint": [150, 210, 255] }, "max_level": 5,
+    { "id": "cold_mastery", "name": "냉기 숙련", "element": "cold", "desc": "냉기 피해·빙결 시간 증가, Lv 3부터 빙결에 필요한 적중 -1", "icon": {"sprite": "skill_icon_cold_mastery"}, "max_level": 5,
       "levels": [ { "cold_pct": 0.08, "freeze_time": 0.15 }, { "cold_pct": 0.08, "freeze_time": 0.15 }, { "freeze_stacks_down": 1, "cold_pct": 0.08, "freeze_time": 0.15 },
                   { "cold_pct": 0.08, "freeze_time": 0.15 }, { "cold_pct": 0.08, "freeze_time": 0.15 } ] },
     // 번개 숙련: 흔들림 하한 0.5 → Lv5 0.75(덜 들쭉날쭉)
-    { "id": "lightning_mastery", "name": "번개 숙련", "element": "lightning", "desc": "번개 피해 증가, 최소 피해 상승", "icon": { "sprite": "icon_electrocute", "tint": [190, 210, 255] }, "max_level": 5,
+    { "id": "lightning_mastery", "name": "번개 숙련", "element": "lightning", "desc": "번개 피해 증가, 최소 피해 상승", "icon": {"sprite": "skill_icon_lightning_mastery"}, "max_level": 5,
       "per_level": { "lightning_pct": 0.08, "lightning_floor": 0.05 } },
     // 바람 숙련(2026-12-04 사용자 "각 원소별 숙련 패시브"): 바람 피해 +8%·끌어당김 +2px(Lv5 트위스터 10 → 20px — 흩어진 적을 더 세게 모음). 아이콘은 빼 둔 옛 집중 기호에 잿빛 초록 색조(임시)
-    { "id": "wind_mastery", "name": "바람 숙련", "element": "wind", "desc": "바람 피해 증가, 끌어당기는 거리 증가", "icon": { "sprite": "icon_concentration", "tint": [200, 230, 205] }, "max_level": 5,
+    { "id": "wind_mastery", "name": "바람 숙련", "element": "wind", "desc": "바람 피해 증가, 끌어당기는 거리 증가", "icon": {"sprite": "skill_icon_wind_mastery"}, "max_level": 5,
       "per_level": { "wind_pct": 0.08, "wind_pull": 2 } },
     // ── 원소 연계 ──
     // 불씨 터짐: 탐으로 타던 적이 죽으면 반경 60 불 폭발(주인공 피해 % 를 거침), 맞은 적에 탐이 옮겨 붙음 — 그 적이 죽으면 또 터짐(사슬)
-    { "id": "ember_burst", "name": "불씨 터짐", "element": "fire", "meta_locked": true, "desc": "불타던 적이 죽으면 주변에 화염 폭발, 화상이 옮겨 붙음", "icon": { "sprite": "icon_coup_de_grace", "tint": [255, 130, 60] }, "max_level": 5,
+    { "id": "ember_burst", "name": "불씨 터짐", "element": "fire", "meta_locked": true, "desc": "불타던 적이 죽으면 주변에 화염 폭발, 화상이 옮겨 붙음", "icon": {"sprite": "skill_icon_ember_burst"}, "max_level": 5,
       "per_level": { "ember_burst": 15 } },
     // 산산조각: 언 적이 죽으면 반경 64 냉기 조각(맞은 적에 냉기가 쌓여 또 얼 수 있음), 언 적 추가 피해 +5%/Lv
-    { "id": "shatter", "name": "산산조각", "element": "cold", "meta_locked": true, "desc": "빙결된 적이 죽으면 얼음 조각이 튐, 빙결된 적이 받는 피해 증가", "icon": { "sprite": "icon_spellblade", "tint": [160, 225, 255] }, "max_level": 5,
+    { "id": "shatter", "name": "산산조각", "element": "cold", "meta_locked": true, "desc": "빙결된 적이 죽으면 얼음 조각이 튐, 빙결된 적이 받는 피해 증가", "icon": {"sprite": "skill_icon_shatter"}, "max_level": 5,
       "per_level": { "shatter_damage": 12, "frozen_pct": 0.05 } },
     // 연쇄 감전: 번개 맞힘의 감전 확률 10% + 3%/Lv, 감전이 터지면 가까운 적 둘에게 그 맞힘 × 20%/Lv 가 튀고 그들도 감전
-    { "id": "chain_shock", "name": "연쇄 감전", "element": "lightning", "meta_locked": true, "desc": "감전 확률 증가, 감전 시 가까운 적 둘에게 번개가 튐", "icon": { "sprite": "icon_shock", "tint": [200, 220, 255] }, "max_level": 5,
+    { "id": "chain_shock", "name": "연쇄 감전", "element": "lightning", "meta_locked": true, "desc": "감전 확률 증가, 감전 시 가까운 적 둘에게 번개가 튐", "icon": {"sprite": "skill_icon_chain_shock"}, "max_level": 5,
       "per_level": { "shock_chance": 0.03, "chain_shock": 0.2 } },
     // 돌개바람(2026-12-04 사용자 "바람 원소 연계 패시브도"): 바람에 맞은 적은 2초 휘말림 — 휘말린 적이 받는 피해 +5%/Lv(어느 원소든 — 바람으로 모아 다른 원소로 터뜨림),
-    // 휘말린 채 죽으면 반경 80 바람 폭발(피해 Lv 당 12 — 주인공 피해 % 를 거침) + 가운데로 24px 끌어당김(바람 숙련 끌어당김도 더함) — 터진 자리에 남은 적을 또 모음. 아이콘은 빼 둔 옛 낙인 기호에 바람 색조(임시)
-    { "id": "whirl_burst", "name": "돌개바람", "element": "wind", "meta_locked": true, "desc": "바람에 휘말린 적이 받는 피해 증가, 휘말린 채 죽으면 돌개바람이 주변 적을 끌어당김", "icon": { "sprite": "icon_brand", "tint": [205, 235, 210] }, "max_level": 5,
+    // 휘말린 채 죽으면 반경 80 바람 폭발(피해 Lv 당 12 — 주인공 피해 % 를 거침) + 가운데로 24px 끌어당김(바람 숙련 끌어당김도 더함) — 터진 자리에 남은 적을 또 모음. 아이콘은 자체 제작 돌개바람 원화
+    { "id": "whirl_burst", "name": "돌개바람", "element": "wind", "meta_locked": true, "desc": "바람에 휘말린 적이 받는 피해 증가, 휘말린 채 죽으면 돌개바람이 주변 적을 끌어당김", "icon": {"sprite": "skill_icon_whirl_burst"}, "max_level": 5,
       "per_level": { "whirl_burst": 12, "caught_pct": 0.05 } },
     // 원소 교차: 직전 주문 맞힘과 다른 원소로 맞히면 피해 +8%/Lv(옛 주문 칼날의 번갈아 쓰기를 원소로)
-    { "id": "element_cross", "name": "원소 교차", "desc": "직전 주문과 다른 원소로 맞히면 피해 증가", "icon": { "sprite": "icon_phase_rush", "tint": [220, 170, 255] }, "max_level": 5,
+    { "id": "element_cross", "name": "원소 교차", "desc": "직전 주문과 다른 원소로 맞히면 피해 증가", "icon": {"sprite": "skill_icon_element_cross"}, "max_level": 5,
       "per_level": { "cross_pct": 0.08 } },
     // ── 유지 ──
     // 순간이동 숙련(기획 v0.9.5 6절 V21, 설계서 6.20 ⑯ — 2026-11-13 사용자 결정: 1칸·짧은 거리에서 시작해 숙련으로 자람): 레벨마다 다른 효과 levels[k] = Lv(k+1) 에 더함.
-    // 거리 120 → 2칸 → 도착 무적 0.3초 → 거리 144 → 시전 0초. 아이콘은 원작 순간이동 마법 아이콘(2026-11-25 디아2 것 d2icon_teleport — HUD 순간이동 칸과 같게)
+    // 거리 120 → 2칸 → 도착 무적 0.3초 → 거리 144 → 시전 0초. 순간이동 숙련은 전용 보행·공간 틈 문양, HUD는 별도 순간이동 원화를 쓴다.
     // (2026-11-18 구르기처럼 한 칸 2초·시전 0.05초가 되며 Lv3 충전 −15% 는 0.3초뿐이라 도착 무적 +0.1초로, Lv5 시전 −0.10 은 −0.05 로 바꿈)
-    { "id": "blink_mastery", "name": "순간이동 숙련", "icon": { "sprite": "d2icon_teleport" }, "max_level": 5,
+    { "id": "blink_mastery", "name": "순간이동 숙련", "icon": {"sprite": "skill_icon_blink_mastery"}, "max_level": 5,
       "levels": [ { "blink_distance": 24 }, { "blink_charges": 1 }, { "blink_invuln": 0.1 }, { "blink_distance": 24 }, { "blink_cast": -0.05 } ] },
     // 마나 실드(2026-11-15 — 기력 방식 마나와 짝): 받는 피해 일부를 마나로. 2026-12-04 마을 해금 → 블랙애시 첫 처치 이정표(rules/meta.json milestones)
-    { "id": "mana_shield", "meta_locked": true, "name": "마나 실드", "desc": "받는 피해 일부를 마나가 대신 받음", "icon": { "sprite": "icon_mana_shield" }, "max_level": 5,
+    { "id": "mana_shield", "meta_locked": true, "name": "마나 실드", "desc": "받는 피해 일부를 마나가 대신 받음", "icon": {"sprite": "skill_icon_mana_shield"}, "max_level": 5,
       "per_level": { "mana_shield": 0.12 } },
-    { "id": "field_runner", "name": "질주", "meta_locked": true, "icon": { "sprite": "FieldRunner" }, "max_level": 5,
+    { "id": "field_runner", "name": "질주", "meta_locked": true, "icon": {"sprite": "skill_icon_field_runner"}, "max_level": 5,
       "per_level": { "move_pct": 0.08, "pickup_pct": 0.20 } },
-    { "id": "mana_siphon", "name": "마나 흡수", "desc": "적을 처치하면 마나 회복", "icon": { "sprite": "icon_mana_siphon" }, "max_level": 5,
+    { "id": "mana_siphon", "name": "마나 흡수", "desc": "적을 처치하면 마나 회복", "icon": {"sprite": "skill_icon_mana_siphon"}, "max_level": 5,
       "per_level": { "mana_on_kill": 5 } },   // 2026-11-21 A: 3 → 5 — 처치 수가 약 절반이 되어
-    { "id": "guardian_rune", "name": "수호자", "desc": "체력이 30% 아래로 떨어지면 3초간 보호막(쿨다운 60초)", "icon": { "sprite": "icon_guardian_rune" }, "max_level": 5,
+    { "id": "guardian_rune", "name": "수호자", "desc": "체력이 30% 아래로 떨어지면 3초간 보호막(쿨다운 60초)", "icon": {"sprite": "skill_icon_guardian_rune"}, "max_level": 5,
       "per_level": { "guard_shield_pct": 0.06 } },
     // 직업 특성(6.16) — 레벨업·상자·--passives 후보에 안 나오고 직업 traits 로만 붙는다(슬롯 밖, 1레벨). MVP 는 HUD 에 아이콘을 그리지 않음
     { "id": "trait_arcane_affinity", "name": "마력 친화", "trait": true, "max_level": 1,

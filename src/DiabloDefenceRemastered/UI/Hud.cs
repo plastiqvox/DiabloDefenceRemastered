@@ -235,8 +235,8 @@ public sealed class Hud(AppServices app) : IWorldBound
     /// 순간이동 칸(기획 v0.9.5 12.1 V21, 설계서 6.20 ⑳ — 물약 칸 오른쪽, 같은 28×28, 왼쪽 위 키 <c>Space</c>). <see cref="DrawBlinkSlot"/>.
     /// </summary>
     public static readonly RectF TeleportReserve = new(270, 490, 298, 518);   // 2026-11-15 마나·회복 물약 칸 오른쪽으로
-    /// <summary>순간이동 칸 아이콘(디아2 원작 순간이동 아이콘 — <c>sprites/missiles.json</c>, 2026-11-25 사용자 "텔포 아이콘 바꿨으면" 으로 디아1 것에서 바꿈).</summary>
-    public const string BlinkIcon = "d2icon_teleport";
+    /// <summary>순간이동 칸 아이콘(자체 제작 고딕 원화 — <c>sprites/skill_icons.json</c>).</summary>
+    public const string BlinkIcon = "skill_icon_teleport";
     /// <summary>"못 함" 붉은 테 길이(스테이지 틱, 0.2s).</summary>
     public const int BlinkDeniedTicks = 12;
     private static readonly Rgb BlinkFallbackColor = new(120, 180, 255);

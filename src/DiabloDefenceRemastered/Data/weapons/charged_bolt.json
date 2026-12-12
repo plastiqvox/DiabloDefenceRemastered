@@ -1,3 +1,4 @@
+// 2026-12-06 스킬 아이콘을 자체 제작 고딕 원화로 교체. 아래 원작 아이콘 출처 설명은 교체 전 기록이다.
 // 차지드 볼트 — 여러 발의 푸른 전기가 제각각 지면을 기어가며 퍼진다(패턴 charged_bolt). miniltng은 재질 누락 시 폴백.
 // 2026-11-15 사용자 관찰 "차지드 볼트가 너무 셈, 액티브 스킬급": 피해 7~16 → 5~11, 발 3~7 → 3~6, 쿨 1.4~0.9 → 1.6~1.2, 관통 2 → 1. 초당(다 맞으면) Lv1 15 → 9·Lv8 124 → 55(매직 미사일 8·103)
 {
@@ -8,7 +9,7 @@
     // 2026-12-04 사용자 "차지드 볼트 고레벨 올려": Lv8 군중(12마리) 초당 피해가 65 로 서클 1 중 가장 낮았다(파이어볼트 225·아이스 볼트 262 — 두 발이 다 맞게 고친 뒤).
     // 전기 = 광역이 강하고 명중이 낮다(Elements 원소 밸런스)에 맞춰 Lv5~8 피해 12·13·14·16 → 14·16·22·26, 관통 1 → Lv5~7 2·Lv8 3(발 수는 그대로).
     // 결과 군중 86·98·127·219, 무리 5마리 54·62·64·113, 단일 대상은 여전히 낮다(Lv8 150px 32 — 파이어볼트 130). 측정: 같은 자리 20초, 저항 없는 적, 시드 4개 평균.
-    { "id": "charged_bolt", "circle": 1, "element": "lightning", "name": "차지드 볼트", "icon": { "sprite": "icon_charged_bolt" }, "cast_clip": "cast_lightning", "mana_cost": 8, "cast_time": 0.15,
+    { "id": "charged_bolt", "circle": 1, "element": "lightning", "name": "차지드 볼트", "icon": {"sprite": "skill_icon_charged_bolt"}, "cast_clip": "cast_lightning", "mana_cost": 8, "cast_time": 0.15,
       "pattern": "charged_bolt", "targeting": { "type": "locked", "radius": 480 }, "projectile": "pj_charged_bolt",
       "max_level": 8,
       "base": { "speed": 240, "range": 300, "knockback": 10, "wander_angle": 80 },

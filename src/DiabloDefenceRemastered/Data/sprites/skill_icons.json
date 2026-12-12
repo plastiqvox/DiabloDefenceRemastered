@@ -1,0 +1,977 @@
+// 고딕 스킬 아이콘 — 2026-12-06. 논리56px, 4x는 overlay-own.json에서224px로 교체.
+{
+  "sprites": [
+    {
+      "id": "skill_icon_amplify_damage",
+      "source": "grid",
+      "file": "own/icons/skills/amplify_damage.png",
+      "sheet": [
+        56,
+        56
+      ],
+      "frame": [
+        56,
+        56
+      ],
+      "color_key": null,
+      "origin": [
+        28,
+        28
+      ]
+    },
+    {
+      "id": "skill_icon_arcane_orbit",
+      "source": "grid",
+      "file": "own/icons/skills/arcane_orbit.png",
+      "sheet": [
+        56,
+        56
+      ],
+      "frame": [
+        56,
+        56
+      ],
+      "color_key": null,
+      "origin": [
+        28,
+        28
+      ]
+    },
+    {
+      "id": "skill_icon_blessed_hammer",
+      "source": "grid",
+      "file": "own/icons/skills/blessed_hammer.png",
+      "sheet": [
+        56,
+        56
+      ],
+      "frame": [
+        56,
+        56
+      ],
+      "color_key": null,
+      "origin": [
+        28,
+        28
+      ]
+    },
+    {
+      "id": "skill_icon_blizzard",
+      "source": "grid",
+      "file": "own/icons/skills/blizzard.png",
+      "sheet": [
+        56,
+        56
+      ],
+      "frame": [
+        56,
+        56
+      ],
+      "color_key": null,
+      "origin": [
+        28,
+        28
+      ]
+    },
+    {
+      "id": "skill_icon_blood_star",
+      "source": "grid",
+      "file": "own/icons/skills/blood_star.png",
+      "sheet": [
+        56,
+        56
+      ],
+      "frame": [
+        56,
+        56
+      ],
+      "color_key": null,
+      "origin": [
+        28,
+        28
+      ]
+    },
+    {
+      "id": "skill_icon_bone_spear",
+      "source": "grid",
+      "file": "own/icons/skills/bone_spear.png",
+      "sheet": [
+        56,
+        56
+      ],
+      "frame": [
+        56,
+        56
+      ],
+      "color_key": null,
+      "origin": [
+        28,
+        28
+      ]
+    },
+    {
+      "id": "skill_icon_bone_spirit",
+      "source": "grid",
+      "file": "own/icons/skills/bone_spirit.png",
+      "sheet": [
+        56,
+        56
+      ],
+      "frame": [
+        56,
+        56
+      ],
+      "color_key": null,
+      "origin": [
+        28,
+        28
+      ]
+    },
+    {
+      "id": "skill_icon_chain_lightning",
+      "source": "grid",
+      "file": "own/icons/skills/chain_lightning.png",
+      "sheet": [
+        56,
+        56
+      ],
+      "frame": [
+        56,
+        56
+      ],
+      "color_key": null,
+      "origin": [
+        28,
+        28
+      ]
+    },
+    {
+      "id": "skill_icon_charged_bolt",
+      "source": "grid",
+      "file": "own/icons/skills/charged_bolt.png",
+      "sheet": [
+        56,
+        56
+      ],
+      "frame": [
+        56,
+        56
+      ],
+      "color_key": null,
+      "origin": [
+        28,
+        28
+      ]
+    },
+    {
+      "id": "skill_icon_corpse_explosion",
+      "source": "grid",
+      "file": "own/icons/skills/corpse_explosion.png",
+      "sheet": [
+        56,
+        56
+      ],
+      "frame": [
+        56,
+        56
+      ],
+      "color_key": null,
+      "origin": [
+        28,
+        28
+      ]
+    },
+    {
+      "id": "skill_icon_cyclone_armor",
+      "source": "grid",
+      "file": "own/icons/skills/cyclone_armor.png",
+      "sheet": [
+        56,
+        56
+      ],
+      "frame": [
+        56,
+        56
+      ],
+      "color_key": null,
+      "origin": [
+        28,
+        28
+      ]
+    },
+    {
+      "id": "skill_icon_decrepify",
+      "source": "grid",
+      "file": "own/icons/skills/decrepify.png",
+      "sheet": [
+        56,
+        56
+      ],
+      "frame": [
+        56,
+        56
+      ],
+      "color_key": null,
+      "origin": [
+        28,
+        28
+      ]
+    },
+    {
+      "id": "skill_icon_fireball",
+      "source": "grid",
+      "file": "own/icons/skills/fireball.png",
+      "sheet": [
+        56,
+        56
+      ],
+      "frame": [
+        56,
+        56
+      ],
+      "color_key": null,
+      "origin": [
+        28,
+        28
+      ]
+    },
+    {
+      "id": "skill_icon_firebolt",
+      "source": "grid",
+      "file": "own/icons/skills/firebolt.png",
+      "sheet": [
+        56,
+        56
+      ],
+      "frame": [
+        56,
+        56
+      ],
+      "color_key": null,
+      "origin": [
+        28,
+        28
+      ]
+    },
+    {
+      "id": "skill_icon_fire_wall",
+      "source": "grid",
+      "file": "own/icons/skills/fire_wall.png",
+      "sheet": [
+        56,
+        56
+      ],
+      "frame": [
+        56,
+        56
+      ],
+      "color_key": null,
+      "origin": [
+        28,
+        28
+      ]
+    },
+    {
+      "id": "skill_icon_flame_wave",
+      "source": "grid",
+      "file": "own/icons/skills/flame_wave.png",
+      "sheet": [
+        56,
+        56
+      ],
+      "frame": [
+        56,
+        56
+      ],
+      "color_key": null,
+      "origin": [
+        28,
+        28
+      ]
+    },
+    {
+      "id": "skill_icon_frost_nova",
+      "source": "grid",
+      "file": "own/icons/skills/frost_nova.png",
+      "sheet": [
+        56,
+        56
+      ],
+      "frame": [
+        56,
+        56
+      ],
+      "color_key": null,
+      "origin": [
+        28,
+        28
+      ]
+    },
+    {
+      "id": "skill_icon_frozen_orb",
+      "source": "grid",
+      "file": "own/icons/skills/frozen_orb.png",
+      "sheet": [
+        56,
+        56
+      ],
+      "frame": [
+        56,
+        56
+      ],
+      "color_key": null,
+      "origin": [
+        28,
+        28
+      ]
+    },
+    {
+      "id": "skill_icon_glacial_spike",
+      "source": "grid",
+      "file": "own/icons/skills/glacial_spike.png",
+      "sheet": [
+        56,
+        56
+      ],
+      "frame": [
+        56,
+        56
+      ],
+      "color_key": null,
+      "origin": [
+        28,
+        28
+      ]
+    },
+    {
+      "id": "skill_icon_golem",
+      "source": "grid",
+      "file": "own/icons/skills/golem.png",
+      "sheet": [
+        56,
+        56
+      ],
+      "frame": [
+        56,
+        56
+      ],
+      "color_key": null,
+      "origin": [
+        28,
+        28
+      ]
+    },
+    {
+      "id": "skill_icon_hurricane",
+      "source": "grid",
+      "file": "own/icons/skills/hurricane.png",
+      "sheet": [
+        56,
+        56
+      ],
+      "frame": [
+        56,
+        56
+      ],
+      "color_key": null,
+      "origin": [
+        28,
+        28
+      ]
+    },
+    {
+      "id": "skill_icon_hydra",
+      "source": "grid",
+      "file": "own/icons/skills/hydra.png",
+      "sheet": [
+        56,
+        56
+      ],
+      "frame": [
+        56,
+        56
+      ],
+      "color_key": null,
+      "origin": [
+        28,
+        28
+      ]
+    },
+    {
+      "id": "skill_icon_ice_blast",
+      "source": "grid",
+      "file": "own/icons/skills/ice_blast.png",
+      "sheet": [
+        56,
+        56
+      ],
+      "frame": [
+        56,
+        56
+      ],
+      "color_key": null,
+      "origin": [
+        28,
+        28
+      ]
+    },
+    {
+      "id": "skill_icon_ice_bolt",
+      "source": "grid",
+      "file": "own/icons/skills/ice_bolt.png",
+      "sheet": [
+        56,
+        56
+      ],
+      "frame": [
+        56,
+        56
+      ],
+      "color_key": null,
+      "origin": [
+        28,
+        28
+      ]
+    },
+    {
+      "id": "skill_icon_inferno",
+      "source": "grid",
+      "file": "own/icons/skills/inferno.png",
+      "sheet": [
+        56,
+        56
+      ],
+      "frame": [
+        56,
+        56
+      ],
+      "color_key": null,
+      "origin": [
+        28,
+        28
+      ]
+    },
+    {
+      "id": "skill_icon_lightning",
+      "source": "grid",
+      "file": "own/icons/skills/lightning.png",
+      "sheet": [
+        56,
+        56
+      ],
+      "frame": [
+        56,
+        56
+      ],
+      "color_key": null,
+      "origin": [
+        28,
+        28
+      ]
+    },
+    {
+      "id": "skill_icon_lightning_wall",
+      "source": "grid",
+      "file": "own/icons/skills/lightning_wall.png",
+      "sheet": [
+        56,
+        56
+      ],
+      "frame": [
+        56,
+        56
+      ],
+      "color_key": null,
+      "origin": [
+        28,
+        28
+      ]
+    },
+    {
+      "id": "skill_icon_lower_resist",
+      "source": "grid",
+      "file": "own/icons/skills/lower_resist.png",
+      "sheet": [
+        56,
+        56
+      ],
+      "frame": [
+        56,
+        56
+      ],
+      "color_key": null,
+      "origin": [
+        28,
+        28
+      ]
+    },
+    {
+      "id": "skill_icon_meteor",
+      "source": "grid",
+      "file": "own/icons/skills/meteor.png",
+      "sheet": [
+        56,
+        56
+      ],
+      "frame": [
+        56,
+        56
+      ],
+      "color_key": null,
+      "origin": [
+        28,
+        28
+      ]
+    },
+    {
+      "id": "skill_icon_nova",
+      "source": "grid",
+      "file": "own/icons/skills/nova.png",
+      "sheet": [
+        56,
+        56
+      ],
+      "frame": [
+        56,
+        56
+      ],
+      "color_key": null,
+      "origin": [
+        28,
+        28
+      ]
+    },
+    {
+      "id": "skill_icon_poison_explosion",
+      "source": "grid",
+      "file": "own/icons/skills/poison_explosion.png",
+      "sheet": [
+        56,
+        56
+      ],
+      "frame": [
+        56,
+        56
+      ],
+      "color_key": null,
+      "origin": [
+        28,
+        28
+      ]
+    },
+    {
+      "id": "skill_icon_poison_nova",
+      "source": "grid",
+      "file": "own/icons/skills/poison_nova.png",
+      "sheet": [
+        56,
+        56
+      ],
+      "frame": [
+        56,
+        56
+      ],
+      "color_key": null,
+      "origin": [
+        28,
+        28
+      ]
+    },
+    {
+      "id": "skill_icon_stone_curse",
+      "source": "grid",
+      "file": "own/icons/skills/stone_curse.png",
+      "sheet": [
+        56,
+        56
+      ],
+      "frame": [
+        56,
+        56
+      ],
+      "color_key": null,
+      "origin": [
+        28,
+        28
+      ]
+    },
+    {
+      "id": "skill_icon_teeth",
+      "source": "grid",
+      "file": "own/icons/skills/teeth.png",
+      "sheet": [
+        56,
+        56
+      ],
+      "frame": [
+        56,
+        56
+      ],
+      "color_key": null,
+      "origin": [
+        28,
+        28
+      ]
+    },
+    {
+      "id": "skill_icon_thunder_storm",
+      "source": "grid",
+      "file": "own/icons/skills/thunder_storm.png",
+      "sheet": [
+        56,
+        56
+      ],
+      "frame": [
+        56,
+        56
+      ],
+      "color_key": null,
+      "origin": [
+        28,
+        28
+      ]
+    },
+    {
+      "id": "skill_icon_tornado",
+      "source": "grid",
+      "file": "own/icons/skills/tornado.png",
+      "sheet": [
+        56,
+        56
+      ],
+      "frame": [
+        56,
+        56
+      ],
+      "color_key": null,
+      "origin": [
+        28,
+        28
+      ]
+    },
+    {
+      "id": "skill_icon_twister",
+      "source": "grid",
+      "file": "own/icons/skills/twister.png",
+      "sheet": [
+        56,
+        56
+      ],
+      "frame": [
+        56,
+        56
+      ],
+      "color_key": null,
+      "origin": [
+        28,
+        28
+      ]
+    },
+    {
+      "id": "skill_icon_vortex",
+      "source": "grid",
+      "file": "own/icons/skills/vortex.png",
+      "sheet": [
+        56,
+        56
+      ],
+      "frame": [
+        56,
+        56
+      ],
+      "color_key": null,
+      "origin": [
+        28,
+        28
+      ]
+    },
+    {
+      "id": "skill_icon_weaken",
+      "source": "grid",
+      "file": "own/icons/skills/weaken.png",
+      "sheet": [
+        56,
+        56
+      ],
+      "frame": [
+        56,
+        56
+      ],
+      "color_key": null,
+      "origin": [
+        28,
+        28
+      ]
+    },
+    {
+      "id": "skill_icon_fire_mastery",
+      "source": "grid",
+      "file": "own/icons/skills/fire_mastery.png",
+      "sheet": [
+        56,
+        56
+      ],
+      "frame": [
+        56,
+        56
+      ],
+      "color_key": null,
+      "origin": [
+        28,
+        28
+      ]
+    },
+    {
+      "id": "skill_icon_cold_mastery",
+      "source": "grid",
+      "file": "own/icons/skills/cold_mastery.png",
+      "sheet": [
+        56,
+        56
+      ],
+      "frame": [
+        56,
+        56
+      ],
+      "color_key": null,
+      "origin": [
+        28,
+        28
+      ]
+    },
+    {
+      "id": "skill_icon_lightning_mastery",
+      "source": "grid",
+      "file": "own/icons/skills/lightning_mastery.png",
+      "sheet": [
+        56,
+        56
+      ],
+      "frame": [
+        56,
+        56
+      ],
+      "color_key": null,
+      "origin": [
+        28,
+        28
+      ]
+    },
+    {
+      "id": "skill_icon_wind_mastery",
+      "source": "grid",
+      "file": "own/icons/skills/wind_mastery.png",
+      "sheet": [
+        56,
+        56
+      ],
+      "frame": [
+        56,
+        56
+      ],
+      "color_key": null,
+      "origin": [
+        28,
+        28
+      ]
+    },
+    {
+      "id": "skill_icon_ember_burst",
+      "source": "grid",
+      "file": "own/icons/skills/ember_burst.png",
+      "sheet": [
+        56,
+        56
+      ],
+      "frame": [
+        56,
+        56
+      ],
+      "color_key": null,
+      "origin": [
+        28,
+        28
+      ]
+    },
+    {
+      "id": "skill_icon_shatter",
+      "source": "grid",
+      "file": "own/icons/skills/shatter.png",
+      "sheet": [
+        56,
+        56
+      ],
+      "frame": [
+        56,
+        56
+      ],
+      "color_key": null,
+      "origin": [
+        28,
+        28
+      ]
+    },
+    {
+      "id": "skill_icon_chain_shock",
+      "source": "grid",
+      "file": "own/icons/skills/chain_shock.png",
+      "sheet": [
+        56,
+        56
+      ],
+      "frame": [
+        56,
+        56
+      ],
+      "color_key": null,
+      "origin": [
+        28,
+        28
+      ]
+    },
+    {
+      "id": "skill_icon_whirl_burst",
+      "source": "grid",
+      "file": "own/icons/skills/whirl_burst.png",
+      "sheet": [
+        56,
+        56
+      ],
+      "frame": [
+        56,
+        56
+      ],
+      "color_key": null,
+      "origin": [
+        28,
+        28
+      ]
+    },
+    {
+      "id": "skill_icon_element_cross",
+      "source": "grid",
+      "file": "own/icons/skills/element_cross.png",
+      "sheet": [
+        56,
+        56
+      ],
+      "frame": [
+        56,
+        56
+      ],
+      "color_key": null,
+      "origin": [
+        28,
+        28
+      ]
+    },
+    {
+      "id": "skill_icon_blink_mastery",
+      "source": "grid",
+      "file": "own/icons/skills/blink_mastery.png",
+      "sheet": [
+        56,
+        56
+      ],
+      "frame": [
+        56,
+        56
+      ],
+      "color_key": null,
+      "origin": [
+        28,
+        28
+      ]
+    },
+    {
+      "id": "skill_icon_mana_shield",
+      "source": "grid",
+      "file": "own/icons/skills/mana_shield.png",
+      "sheet": [
+        56,
+        56
+      ],
+      "frame": [
+        56,
+        56
+      ],
+      "color_key": null,
+      "origin": [
+        28,
+        28
+      ]
+    },
+    {
+      "id": "skill_icon_field_runner",
+      "source": "grid",
+      "file": "own/icons/skills/field_runner.png",
+      "sheet": [
+        56,
+        56
+      ],
+      "frame": [
+        56,
+        56
+      ],
+      "color_key": null,
+      "origin": [
+        28,
+        28
+      ]
+    },
+    {
+      "id": "skill_icon_mana_siphon",
+      "source": "grid",
+      "file": "own/icons/skills/mana_siphon.png",
+      "sheet": [
+        56,
+        56
+      ],
+      "frame": [
+        56,
+        56
+      ],
+      "color_key": null,
+      "origin": [
+        28,
+        28
+      ]
+    },
+    {
+      "id": "skill_icon_guardian_rune",
+      "source": "grid",
+      "file": "own/icons/skills/guardian_rune.png",
+      "sheet": [
+        56,
+        56
+      ],
+      "frame": [
+        56,
+        56
+      ],
+      "color_key": null,
+      "origin": [
+        28,
+        28
+      ]
+    },
+    {
+      "id": "skill_icon_teleport",
+      "source": "grid",
+      "file": "own/icons/skills/teleport.png",
+      "sheet": [
+        56,
+        56
+      ],
+      "frame": [
+        56,
+        56
+      ],
+      "color_key": null,
+      "origin": [
+        28,
+        28
+      ]
+    }
+  ]
+}

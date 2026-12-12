@@ -1,3 +1,4 @@
+// 2026-12-06 스킬 아이콘을 자체 제작 고딕 원화로 교체. 아래 원작 아이콘 출처 설명은 교체 전 기록이다.
 // 트위스터 — 바람 서클 1(2026-12-04 사용자 "드루이드 바람 마법을 다른 원소처럼 계층적으로" — 디아2 드루이드 트위스터 → 토네이도 → 허리케인).
 // 작은 회오리 여럿이 부채꼴로 비틀거리며 나아가(fan + wander_angle) 맞은 적을 짧게 기절(base.stun)시키고 회오리 쪽으로 끌어당긴다(바람 원소 — Elements.Pull).
 // 피해는 서클 1 중 낮은 편 — 대신 관통·기절·끌어당김. 사거리가 짧아(300) 붙어 싸우는 주문이다.
@@ -7,7 +8,7 @@
 // 그림은 코드 회오리(Rendering/WhirlwindArt — 투사체 sprite 없음), 아이콘은 직접 그림(tools/make-own-wind-icons.ps1).
 {
   "weapons": [
-    { "id": "twister", "circle": 1, "element": "wind", "name": "트위스터", "icon": { "sprite": "icon_twister" }, "cast_clip": "cast_magic", "mana_cost": 7, "cast_time": 0.2,
+    { "id": "twister", "circle": 1, "element": "wind", "name": "트위스터", "icon": {"sprite": "skill_icon_twister"}, "cast_clip": "cast_magic", "mana_cost": 7, "cast_time": 0.2,
       "pattern": "fan", "targeting": { "type": "locked", "radius": 360 }, "projectile": "pj_twister",
       "max_level": 8,
       "base": { "speed": 190, "range": 300, "wander_angle": 40, "stun": 0.3, "pull": 10 },

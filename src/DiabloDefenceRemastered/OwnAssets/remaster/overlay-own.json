@@ -259,6 +259,222 @@
                   {
                       "path":  "own/heroes/staff_unified.json",
                       "scale":  4
+                  },
+                  {
+                      "path": "own/icons/skills/amplify_damage.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/arcane_orbit.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/blessed_hammer.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/blizzard.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/blood_star.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/bone_spear.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/bone_spirit.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/chain_lightning.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/charged_bolt.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/corpse_explosion.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/cyclone_armor.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/decrepify.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/fireball.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/firebolt.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/fire_wall.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/flame_wave.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/frost_nova.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/frozen_orb.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/glacial_spike.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/golem.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/hurricane.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/hydra.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/ice_blast.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/ice_bolt.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/inferno.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/lightning.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/lightning_wall.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/lower_resist.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/meteor.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/nova.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/poison_explosion.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/poison_nova.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/stone_curse.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/teeth.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/thunder_storm.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/tornado.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/twister.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/vortex.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/weaken.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/fire_mastery.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/cold_mastery.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/lightning_mastery.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/wind_mastery.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/ember_burst.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/shatter.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/chain_shock.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/whirl_burst.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/element_cross.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/blink_mastery.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/mana_shield.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/field_runner.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/mana_siphon.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/guardian_rune.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/teleport.png",
+                      "scale": 4
                   }
               ]
 }

@@ -1,3 +1,4 @@
+// 2026-12-06 스킬 아이콘을 자체 제작 고딕 원화로 교체. 아래 원작 아이콘 출처 설명은 교체 전 기록이다.
 // 2026-12-04 플레이어 후보에서 뺌(offered false — 사용자 "코프스·플레임 웨이브 제외, 독·비전 등은 일단 제외, 나중에 적들이 쓰는 마법으로 둘지도"). 정의는 남김.
 // 티스 — 키 주문, 서클 2(2026-11-29 사용자 "1서클은 파이어볼트·매직 미사일·아이스 볼트" — 서클 1 에서 옮김), 비전(2026-11-18 네크로맨서 뼈 주문). 잡은 대상 쪽으로 뼈 이빨 부채(패턴 fan). 차지드 볼트보다 곧고 빠르며 발 수가 적다.
 // 그림 디아2 teethMissile(32방향)·맞음 teethexplode. 아이콘 = 디아2 원작(DC6 — 원본 skills.txt 의 IconCel, 2026-11-18).
@@ -6,7 +7,7 @@
 // 2026-11-25 사용자 "티스 사거리 줄이자, 너무 좋다": 사거리 280 → 200(차지드 볼트 300 보다 짧게 — 붙어 쏘는 산탄). 피해·발 수는 그대로
 {
   "weapons": [
-    { "id": "teeth", "offered": false, "circle": 2, "element": "magic", "name": "티스", "icon": { "sprite": "d2icon_teeth" }, "cast_clip": "cast_magic", "mana_cost": 7, "cast_time": 0.15,
+    { "id": "teeth", "offered": false, "circle": 2, "element": "magic", "name": "티스", "icon": {"sprite": "skill_icon_teeth"}, "cast_clip": "cast_magic", "mana_cost": 7, "cast_time": 0.15,
       "pattern": "fan", "targeting": { "type": "locked", "radius": 480 }, "projectile": "pj_teeth",
       "max_level": 8,
       "base": { "speed": 380, "range": 200, "knockback": 8 },

@@ -1,9 +1,10 @@
+// 2026-12-06 스킬 아이콘을 자체 제작 고딕 원화로 교체. 아래 원작 아이콘 출처 설명은 교체 전 기록이다.
 // 2026-12-04 플레이어 후보에서 뺌(offered false — 사용자 "코프스·플레임 웨이브 제외, 독·비전 등은 일단 제외, 나중에 적들이 쓰는 마법으로 둘지도"). 정의는 남김.
 // 로워 레지스트 — 키 주문 저주, 서클 3(2026-11-18 네크로맨서). 잡은 대상 자리 반경 안 적 모두에게 duration 초(패턴 curse — 한 번에 하나, 새 저주가 덮음). 불·번개·냉기 저항 −30%(약점이 더 깊어짐) — 원소 주문과 짝.
 // 머리 위 그림 디아2 overlays(CurseLowerResistEffect), 아이콘 = 디아2 원작(DC6, 2026-11-18 — 예전엔 원작 spelicon 의 안 쓰던 칸).
 {
   "weapons": [
-    { "id": "lower_resist", "offered": false, "circle": 3, "element": "magic", "name": "로워 레지스트", "icon": { "sprite": "d2icon_lower_resist" }, "cast_clip": "cast_magic", "mana_cost": 22, "cast_time": 0.35,
+    { "id": "lower_resist", "offered": false, "circle": 3, "element": "magic", "name": "로워 레지스트", "icon": {"sprite": "skill_icon_lower_resist"}, "cast_clip": "cast_magic", "mana_cost": 22, "cast_time": 0.35,
       "pattern": "curse", "targeting": { "type": "locked", "radius": 480 }, "effect": "fx_curse_lowerres",
       "max_level": 8,
       "base": { "resist_down": 0.3 },

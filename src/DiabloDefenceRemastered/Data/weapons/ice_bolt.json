@@ -1,10 +1,11 @@
+// 2026-12-06 스킬 아이콘을 자체 제작 고딕 원화로 교체. 아래 원작 아이콘 출처 설명은 교체 전 기록이다.
 // 아이스 볼트 — 키 주문, 서클 1, 냉기(2026-11-18 디아2 냉기 주문 — 냉기 길 보강). 잡은 대상 쪽으로 얼음 화살 하나(패턴 fan 1발), 냉기라 맞으면 늘 둔화·네 번이면 얼음(2026-12-03 원소 밸런스 — 피해 ×0.7 대신 얼림이 쉬움).
 // 그림 디아2 Icebolt(16방향 — 프로즌 오브 조각과 같은 그림)·맞음 fx_ice_hit, 소리 icebolt2, 아이콘 디아2(DC6).
 // 2026-12-04: 파이어볼트와 같은 문제 — Lv5~7 두 발이 spread 10(±5°)으로 갈라져 250px 넘는 한 마리를 둘 다 비껴감 → spread 3.
 // 다 맞게 되자 Lv8(세 발) 한 마리 초당 피해가 161 로 파이어볼트(125)보다 높아져(냉기 = 피해 낮음에 어긋남) Lv8 도 두 발 — 한 마리 104·군중 177(파이어볼트 225).
 {
   "weapons": [
-    { "id": "ice_bolt", "circle": 1, "element": "cold", "name": "아이스 볼트", "icon": { "sprite": "d2icon_ice_bolt" }, "cast_clip": "cast_lightning", "mana_cost": 6, "cast_time": 0.2,
+    { "id": "ice_bolt", "circle": 1, "element": "cold", "name": "아이스 볼트", "icon": {"sprite": "skill_icon_ice_bolt"}, "cast_clip": "cast_lightning", "mana_cost": 6, "cast_time": 0.2,
       "pattern": "fan", "targeting": { "type": "locked", "radius": 480 }, "projectile": "pj_ice_bolt",
       "max_level": 8,
       "base": { "speed": 420, "range": 480, "knockback": 10 },

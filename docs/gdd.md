@@ -915,6 +915,8 @@ v0.7: 마법사 특성 "마력 친화"(`cooldown_pct` +0.05, 4.5)가 MVP 에도 
 
 ### 5.9 무기 아이콘
 
+> **2026-12-06 교체:** 주문39종·패시브14종·HUD 순간이동1종을 자체 제작 고딕 아이콘으로 전면 교체했다. `OwnAssets/icons/skills`의56px 폴백과 `OwnAssets/remaster/own/icons/skills`의224px 원본을 `sprites/skill_icons.json`·`overlay-own.json`으로 연결한다. 임시 원소 tint는 제거하고 원화 색을 쓴다. 순간이동 숙련과 HUD 순간이동도 각각 전용 그림이다. 아래 원작 출처·아이콘 재사용 설명은 교체 전 기록이며 현재 규격은 `docs/skill-icon-art.md`를 따른다.
+
 아이콘은 원작 마법 아이콘 **`ctrlpan\spelicon.cel`**(56×56 칸, 프레임 머리 없는 CEL — 설계 부록 A.2)의 한 칸이다(v0.9.1 결정, v0.9.2 에 코드 `9128cc9` 에 맞춤).
 가져오기 도구가 그 칸을 줄이지 않고 56×56 그대로 옮기고, 화면이 자리 크기에 맞춰 그린다(레벨업 카드 48 — 12.2, HUD 무기 칸 32 — 12.1).
 원작 exe 의 `MagicMissileICon`·`FireBallICon` 은 무기 그림이 달라져 **무기 아이콘으로는** 쓰지 않는다(E 패시브 `multicast` 의 아이콘으로는 그대로 쓴다, 6절).
