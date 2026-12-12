@@ -82,14 +82,15 @@ float3 Ramp(float t)
 // 빛나는 심 + 둘레에서 뻗어 뒤로 끌리는 불길 가닥들(BallPS 머리말).
 float Age;            // 폭발 나이(0..1 — Burst)
 
-bool Hidden(float2 world)
+float GroundAt(float2 world)
 {
-    if (Occlude < 0.5) return false;
+    if (Occlude < 0.5) return -100000.0;
     float4 g = tex2Dlod(GroundSampler, float4((world - Camera) / ViewSize, 0, 0));
-    if (g.a < 0.5) return false;
-    float groundY = (g.r * 255.0 * 256.0 + g.g * 255.0) / 16.0 - 512.0 + Camera.y;
-    return groundY > FootY + 2.0;
+    if (g.a < 0.5) return -100000.0;
+    return (g.r * 255.0 * 256.0 + g.g * 255.0) / 16.0 - 512.0 + Camera.y;
 }
+
+bool Hidden(float2 world) { return GroundAt(world) > FootY + 2.0; }
 
 float Noise3(float3 q)
 {
@@ -299,6 +300,54 @@ float4 BurstPS(VSOut i) : COLOR0
     float fade = 1.0 - smoothstep(0.8, 1.0, a);
     return float4(col, alpha * 0.8) * strength * fade;
 }
+
+// 불타는 해골. 가슴의 불덩이가 옆으로 터진 뒤 뜨거운 부분은 솟고 겉은 검은 연기로 식는다.
+// 등각 시선(고도 30도)을 따라 앞에서 뒤로 밀도를 쌓는다. 한 단위는 자폭 반경.
+float2 HeroFoot;
+float4 DetonationPS(VSOut i) : COLOR0
+{
+    float groundY = GroundAt(i.World);
+    if (groundY > FootY + 2.0) return 0;
+    // 바로 옆에서 터져도 주인공의 자세를 읽을 수 있게 몸에 겹친 화염만 줄인다.
+    float cover = abs(groundY - HeroFoot.y) < 0.1 && abs(i.World.x - HeroFoot.x) < 38.0 ? 0.32 : 1.0;
+    float a = saturate(Age);
+    float2 screen = i.Tex * float2(2.6, 2.5) - float2(1.3, 1.85);
+    float seed = i.Color.r * 17.0;
+    float expand = 1.0 - pow(1.0 - saturate(a * 2.6), 3.0);
+    float radius = 0.17 + 0.50 * expand + 0.12 * a;
+    float cool = smoothstep(0.12, 0.88, a);
+    float4 cloud = 0;
+    [unroll] for (int s = 0; s < STEPS; ++s)
+    {
+        float z = 1.2 - (s + 0.5) * (2.4 / STEPS);
+        float3 q = float3(screen.x, screen.y * 0.5 + z * 0.8660254, z * 0.5 - screen.y * 0.8660254);
+        if (q.z < 0.0) continue;
+        float3 d = q - float3(0, 0, 0.46 + 0.48 * a);
+        d.z *= 1.12 - 0.21 * a;
+        float r = length(d) / radius;
+        if (r > 1.28) continue;
+        // 잡음도 폭발 중심에서 바깥으로 팽창한다. 상승류가 외곽을 찢어 불꽃 사이로 연기가 보인다.
+        float3 uvw = d * (1.65 / radius) + float3(seed, seed * 0.37, -a * 1.9);
+        float n = Noise3(uvw);
+        float billow = tex3Dlod(NoiseSampler, float4(uvw * 0.075, 0)).b - 0.5;
+        float density = (1.0 - r) + (n - 0.53) * 1.55 + billow * 0.5;
+        float opacity = smoothstep(0.0, 0.38, density) * (0.55 - 0.21 * cool);
+        float heat = 1.07 - 0.79 * r + 1.5 * (n - 0.5) + billow * 0.55 - cool * 1.2;
+        float3 smoke = float3(0.16, 0.114, 0.094) * (0.3 + n + 0.24 * q.z);
+        float3 color = lerp(smoke, Ramp(saturate(heat)) * 1.32, smoothstep(-0.12, 0.19, heat));
+        cloud += (1.0 - cloud.a) * float4(color, 1.0) * opacity;
+    }
+    // 바닥을 따라 번지는 낮은 화염. 외곽은 피해 범위에서 식는다.
+    float2 floorPos = screen * float2(1, 2);
+    float wave = 1.0 - pow(1.0 - saturate(a * 2.0), 2.0);
+    float edge = Noise3(float3(floorPos * 2.4, seed + a));
+    float ring = saturate(1.0 - abs(length(floorPos) - wave + (edge - 0.5) * 0.17) * 8.0);
+    ring *= (1.0 - smoothstep(0.24, 0.55, a)) * edge;
+    cloud.rgb += float3(1.0, 0.32, 0.045) * ring * (1.0 - cloud.a);
+    return cloud * cover * (1.0 - smoothstep(0.57, 1.0, a));
+}
+
+technique Detonation { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL DetonationPS(); } };
 
 // ── 바닥 용암(2026-12-02 사용자 "둥근 자국이 인위적 — 픽셀 셰이더로 붉은 용암이 생기면서 사라지게") ──
 // 판 = 터진 자리 둘레 바닥(가로 ±LAVA_EXTENT·세로 절반 — 등각 바닥이라 세로를 두 배로 펴 반지름 단위 바닥 좌표 P).

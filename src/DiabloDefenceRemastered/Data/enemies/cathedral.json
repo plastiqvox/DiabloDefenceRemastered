@@ -28,7 +28,7 @@
       "hp": 8, "speed": 100, "damage": 15, "armor": 0, "knockback_resist": 0, "xp": 2, "movement": "flow", "drop_table": "dt_common",
       "behaviors": [
         { "type": "self_destruct", "trigger_range": 10, "fuse": 0.6, "radius": 60,
-          "effect": { "effect": "fx_fire_explosion", "scale": 0.8 }, "fizzle_effect": "fx_spark" } ] },
+          "effect": "fx_burning_dead_burst", "fizzle_effect": "fx_spark" } ] },
 
     { "id": "ghoul", "name": "구울", "resist": { "fire": -0.25, "lightning": 0.25, "wind": 0.25 }, "tags": ["zombie", "undead"],
       "sprites": "set_zombie_remaster", "variant": "", "tint": [125, 165, 255],

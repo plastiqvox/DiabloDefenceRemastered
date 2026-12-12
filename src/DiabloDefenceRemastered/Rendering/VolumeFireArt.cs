@@ -29,6 +29,7 @@ public sealed class VolumeFireArt : IDisposable
     public const float WidthMul = 3.0f, HeightMul = 4.2f, RiseTime = 0.35f;
     /// <summary>3D 잡음 한 변(칸) — 바둑판처럼 이어지는(타일) 값 잡음 세 겹(R·G·B = 4·8·16 격자).</summary>
     public const int NoiseSize = 32;
+    public const string DetonationEffect = "burning_dead_burst";
 
     private readonly Effect _effect;
     private readonly Texture3D _noise;
@@ -57,7 +58,7 @@ public sealed class VolumeFireArt : IDisposable
     public const float SmokeLife = 1.1f, TrailStep = 0.018f, TrailLife = 0.32f, SparkGravity = 520f;
     private static readonly Rgb SparkHot = new(255, 236, 170), SparkMid = new(255, 140, 40), SparkCool = new(190, 40, 8), SmokeColor = new(40, 34, 30);
     /// <summary>터짐: 바닥 자리·반지름(px)·나이(0..1)·씨앗.</summary>
-    private readonly record struct Burst(Vector2 Foot, float Radius, float Age, float Seed);
+    private readonly record struct Burst(Vector2 Foot, float Radius, float Age, float Seed, bool Detonation = false);
     /// <summary>불덩이 머리 반지름(px, 투사체 크기 배율 1 기준)·뜬 높이(px — 투사체 빛 높이와 같게)·터짐 수명(초)·터짐 반지름(폭발 반경 배).</summary>
     /// <summary>불길 가닥 수(셰이더 BLOBS 와 같게 — 0번이 가운데 큰 가닥)·가닥 빛 색·세기·반경(터짐 반지름 배).</summary>
     public const int Blobs = 7;
@@ -99,6 +100,7 @@ public sealed class VolumeFireArt : IDisposable
     public void Begin()
     {
         _flames.Clear();
+        _bursts.Clear();
         _balls.Clear();
         _extraHaze.Clear();
         _falls.Clear();
@@ -117,9 +119,16 @@ public sealed class VolumeFireArt : IDisposable
         return true;
     }
 
-    /// <summary>파이어볼 폭발 효과면 모아 두고 참. <paramref name="age"/> = 효과 나이(초, 보간 포함).</summary>
+    /// <summary>파이어볼과 불타는 해골의 폭발. <paramref name="age"/> = 효과 나이(초, 보간 포함).</summary>
     public bool AddExplosion(ActiveFx fx, float age)
     {
+        if (fx.Event.Def.Procedural == DetonationEffect)
+        {
+            // 파이어볼과 달리 바닥에 용암이 남지 않는다. 표시 이벤트의 수명만큼만 그린다.
+            var seed = StableHash.Of((uint)fx.Event.Tick, BitConverter.SingleToUInt32Bits(fx.Event.Pos.X), BitConverter.SingleToUInt32Bits(fx.Event.Pos.Y));
+            _bursts.Add(new Burst(fx.Event.Pos, fx.Event.Radius, age / fx.Life, StableHash.ToUnit(seed), Detonation: true));
+            return true;
+        }
         if (fx.Event.Def.Id != FireballArt.ImpactId) return false;
         var key = (fx.Event.Tick, fx.Event.Pos.X, fx.Event.Pos.Y);
         if (!_active.ContainsKey(key))
@@ -499,10 +508,9 @@ public sealed class VolumeFireArt : IDisposable
     /// <summary>파이어볼 불덩이·터짐(7층에서 모은 뒤 — 표시 색 구간 안). 인자는 <see cref="Draw"/> 와 같다.</summary>
     /// <param name="scene">지금 그리는 대상(터진 자리 아지랑이 사본 — 없으면 아지랑이 없음).</param>
     public void DrawAir(SpriteBatch batch, Texture2D pixel, Texture2D dot, Matrix world, Int2 size, DepthStencilState? depth, IsoMath? iso,
-                        Texture2D? ground, Vector2 camera, Vector2 viewSize, float time, RenderTarget2D? scene = null)
+                        Texture2D? ground, Vector2 camera, Vector2 viewSize, Vector2 heroFoot, float time, RenderTarget2D? scene = null)
     {
         // 진행 중인 터짐: 연기까지 끝났거나 시간이 거꾸로 가면(방 이동·새 판) 버림. 불길(셰이더)은 BurstLife 동안만
-        _bursts.Clear();
         _expired.Clear();
         foreach (var (key, (burst, start)) in _active)
         {
@@ -526,22 +534,28 @@ public sealed class VolumeFireArt : IDisposable
         var p = Common(world, size, iso, ground, camera, viewSize, time);
         if (_bursts.Count > 0)
         {
-            // 터짐: 터진 자리 둘레(반지름 단위 가로 4.8 · 세로 2.6, 발이 위에서 2.2 — 셰이더 BurstPS)
-            _effect.CurrentTechnique = _effect.Techniques["Burst"];
+            var eruption = _effect.Techniques["Burst"];
+            var detonation = _effect.Techniques["Detonation"];
+            p["HeroFoot"]?.SetValue(new XnaVector2(heroFoot.X, heroFoot.Y));
             batch.Begin(SpriteSortMode.Immediate, BlendState.AlphaBlend, SamplerState.LinearClamp, depth, RasterizerState.CullNone, _effect);
             foreach (var b in _bursts)
             {
+                _effect.CurrentTechnique = b.Detonation ? detonation : eruption;
                 p["FootY"]?.SetValue(b.Foot.Y);
                 p["Age"]?.SetValue(b.Age);
-                for (var k = 0; k < Blobs; k++)
+                if (!b.Detonation)
                 {
-                    var (h1, h2) = BlobSeed(b.Seed, k);
-                    _blobSeeds[k] = new Microsoft.Xna.Framework.Vector4(h1, h2, 0f, 0f);
+                    for (var k = 0; k < Blobs; k++)
+                    {
+                        var (h1, h2) = BlobSeed(b.Seed, k);
+                        _blobSeeds[k] = new Microsoft.Xna.Framework.Vector4(h1, h2, 0f, 0f);
+                    }
+                    p["BlobSeeds"]?.SetValue(_blobSeeds);
                 }
-                p["BlobSeeds"]?.SetValue(_blobSeeds);
-                var w = b.Radius * 4.8f;
-                var h = b.Radius * 2.6f;
-                batch.Draw(pixel, new XnaVector2(b.Foot.X - w * 0.5f, b.Foot.Y - b.Radius * 2.2f), null,
+                // 반지름 단위의 폭·높이·발 위치를 각 셰이더의 광선 시작면과 맞춘다.
+                var w = b.Radius * (b.Detonation ? 2.6f : 4.8f);
+                var h = b.Radius * (b.Detonation ? 2.5f : 2.6f);
+                batch.Draw(pixel, new XnaVector2(b.Foot.X - w * 0.5f, b.Foot.Y - b.Radius * (b.Detonation ? 1.85f : 2.2f)), null,
                     new Color((byte)(b.Seed * 255f), (byte)255, (byte)0, (byte)255), 0f, XnaVector2.Zero,
                     new XnaVector2(w / pixel.Width, h / pixel.Height), SpriteEffects.None,
                     depth is null ? 0f : Math.Clamp(b.Foot.Y / 4096f, 1e-5f, 1f));

@@ -555,7 +555,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _portal?.Draw(batch, prim.Pixel, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), _shaderLight?.GroundRT, cam, world.ViewSize, (f.StageTick + _alphaInterp) * World.Dt);
         // 입체 불 파이어볼 불덩이·터짐(7층에서 모음 — 표시 색 구간 안)
         _volumeFire?.DrawAir(batch, prim.Pixel, prim.Light, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), _room is not null ? DepthRead : null, _room is not null ? _arena?.Iso : null,
-            _shaderLight?.GroundRT, cam, world.ViewSize, (f.StageTick + _alphaInterp) * World.Dt, _worldRT);   // _worldRT = 터진 자리 아지랑이 사본(2026-12-02)
+            _shaderLight?.GroundRT, cam, world.ViewSize, f.HeroDraw, (f.StageTick + _alphaInterp) * World.Dt, _worldRT);   // _worldRT = 터진 자리 아지랑이 사본(2026-12-02)
         // 셰이더 회오리(2026-12-04 — 바람 주문, 7층에서 모음): 2026-12-06 부터 회색 연기 고리 회오리(방 빛을 받음)
         _windVolume?.Draw(batch, prim.Pixel, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), _room is not null ? DepthRead : null, _room is not null ? _arena?.Iso : null,
             _shaderLight?.GroundRT, _light.LightRT, cam, world.ViewSize, (f.StageTick + _alphaInterp) * World.Dt, _worldRT);   // _worldRT = 볼텍스 장판 빈 공간 판정 사본
@@ -913,6 +913,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         f.Shapes.Add(new ShapeDraw(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, draw, a, forced, !FrontWallCovers(dest), FogShape: true,
                                    Caster: _arena is not null && _arena.Iso.IsInsideMap(e.Pos)));
         if (e.Visual.GlowAlpha > 0f) _glows.Add(new GlowDraw(tex, src, dest, e.Visual.GlowColor, e.Visual.GlowAlpha * fogA));
+        if (e.Igniting && _lightTex is { } spark) DrawIgnition(e, draw, dest, spark, a);
         // 등급·보스 몸 빛(2026-11-15 "챔피언몹은 연푸른빛, 유니크 보스도", "바디 자체에 빛이 나면"): 빛 곱하기 뒤 가산 후광이라 어둠 속에서도 몸이 빛나 보임.
         // 등급 덧칠이 없는 보스는 몸에도 같은 색 덧칠. 바닥·벽을 비추는 빛은 CollectEffectLights
         if (e.IsAlive && RankLight(w, e) is { } rl)
@@ -2118,8 +2119,25 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
 
     // ── 6층 빛 모으기·7층 ───────────────────────────────────────
 
+    // 주인공 주위에 불타는 해골이 몰리면 몸 빛과 폭발 빛이 겹쳐 발밑이 하얗게 날아간다.
+    // 가까워질 때부터 겹치는 양을 세고 폭발 뒤에는 빛과 함께 줄인다. 한 마리까지는 원래 밝기다.
+    private static float DetonationOverlap(WorldFrame f, Vector2 pos) =>
+        Math.Clamp((100f - Vector2.Distance(pos, f.HeroDraw)) / 60f, 0f, 1f);
+
+    private float DetonationLightGain(WorldFrame f)
+    {
+        var overlap = 0f;
+        foreach (var e in f.World.Enemies.Items)
+            if (e.IsAlive && e.Def.Id == "burning_dead") overlap += DetonationOverlap(f, e.Pos);
+        foreach (var fx in Fx.Effects)
+            if (fx.Event.Def.Procedural == VolumeFireArt.DetonationEffect)
+                overlap += DetonationOverlap(f, fx.Event.Pos) * Math.Clamp(1f - (f.StageTick - fx.Event.Tick) * World.Dt / fx.Life, 0f, 1f);
+        return 1f / (1f + MathF.Max(0f, overlap - 1f) * 0.55f);
+    }
+
     private void CollectEffectLights(WorldFrame f)
     {
+        var detonationGain = DetonationLightGain(f);
         _blizzard?.AddLights(f);   // 블리자드 원화 조각마다 작은 푸른 빛(2026-12-01)
         _volumeFire?.AddLights(f, (f.StageTick + _alphaInterp) * World.Dt);   // 파이어볼 불길 가닥마다 주황 빛·바닥 용암 붉은 빛(2026-12-02)
         // 번개 섬광: 쏜 자리 위 흰푸른 빛. 차지드 볼트는 주변만, 상위 주문은 방 벽·기둥 그림자까지 넓게 비춘다.
@@ -2166,6 +2184,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             if (age > duration) continue;
             var radius = (fx.Event.Radius > 0f ? fx.Event.Radius : 48f * fx.Scale) * light.RadiusMul;
             var k = 1f - age / Math.Max(0.01f, duration);
+            if (fx.Event.Def.Procedural == VolumeFireArt.DetonationEffect)
+                k *= float.Lerp(1f, detonationGain, DetonationOverlap(f, fx.Event.Pos));
             if (fx.Event.ProjectileId is "pj_chain_lightning" or "pj_lightning")
             {
                 var chain = fx.Event.ProjectileId == "pj_chain_lightning";
@@ -2261,7 +2281,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         foreach (var e in f.World.Enemies.Items)
         {
             if (!e.IsAlive || (e.Def.Light ?? AffixLight(f.World, e) ?? RankLight(f.World, e)) is not { } el) continue;
-            f.ShortLights.Add(new PointLight(Vector2.Lerp(e.PrevPos, e.Pos, _alphaInterp), el.Radius, el.Color, el.Intensity, el.Height));
+            var heat = e.Visual.Ignition * e.Visual.Ignition;
+            var gain = e.Def.Id == "burning_dead" ? float.Lerp(1f, detonationGain, DetonationOverlap(f, e.Pos)) : 1f;
+            f.ShortLights.Add(new PointLight(Vector2.Lerp(e.PrevPos, e.Pos, _alphaInterp), el.Radius, el.Color, el.Intensity * gain * (1f + 0.55f * heat), el.Height - 20f * heat));
         }
         // 입자 빛(2026-11-17 사용자 요청 "맞아서 생기는 폭발 파티클도 광원으로"): 불티·빛점·전기 줄기마다 작은 빛을 그림 모양 빛 RT 에 —
         // 점 빛 상한과 따로라 수백 개도 가볍다. 꼬리는 이번에 미리 내 둔다(7층은 같은 틱이라 다시 내지 않음)
@@ -2939,6 +2961,29 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     }
 
     /// <summary>둥근 빛무리 하나(가산, 기본 빛 텍스처 — 반지름 <paramref name="r"/>).</summary>
+    // 발은 고정하고 몸을 숙일 때 갈비뼈 높이로 불씨를 끌어모은다. 중단되면 잔상도 남기지 않는다.
+    private void DrawIgnition(Enemy e, Vector2 foot, RectF dest, Texture2D spark, float alpha)
+    {
+        var t = e.Visual.Ignition;
+        var chest = new Vector2(float.Lerp(foot.X, dest.Center.X, 0.65f), foot.Y - dest.Height * 0.48f);
+        var src = new RectI(0, 0, spark.Width, spark.Height);
+        void Ember(Vector2 p, float r, Rgb color, float intensity) =>
+            _additive.Add(new GlowDraw(spark, src, new RectF(p.X - r, p.Y - r, p.X + r, p.Y + r), color, alpha * intensity));
+
+        Ember(chest, 16f + 12f * t, new Rgb(255, 74, 10), 0.45f + 0.48f * t);
+        Ember(chest, 4f + 10f * t * t, new Rgb(255, 226, 130), t);
+        var phase = StableHash.ToUnit(e.Id.Key) * MathF.Tau;
+        for (var i = 0; i < 16; i++)
+        {
+            var u = Math.Clamp((t - (i % 4) * 0.075f) / 0.78f, 0f, 1f);
+            if (u <= 0f || u >= 1f) continue;
+            var angle = phase + i * 2.4f + u * 3.4f;
+            var r = (32f + i % 5 * 3f) * (1f - u * u);
+            var p = Vector2.Lerp(foot, chest, u) + new Vector2(MathF.Cos(angle), MathF.Sin(angle) * 0.5f) * r;
+            Ember(p, 2.2f + i % 3, new Rgb(255, 170, 48), MathF.Sin(u * MathF.PI));
+        }
+    }
+
     private void Glow(Primitives prim, Vector2 c, float r, Rgb color, float alpha) =>
         _additive.Add(new GlowDraw(prim.Light, new RectI(0, 0, prim.Light.Width, prim.Light.Height), new RectF(c.X - r, c.Y - r, c.X + r, c.Y + r), color, alpha));
 

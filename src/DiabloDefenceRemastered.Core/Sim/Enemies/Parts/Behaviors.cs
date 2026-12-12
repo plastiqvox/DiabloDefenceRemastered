@@ -219,7 +219,7 @@ public sealed record SelfDestructParams
 {
     /// <summary>두 반경 + 이 값 안이면 점화(기획 8.3 — 10).</summary>
     public float TriggerRange { get; init; } = 10f;
-    /// <summary>점화 번쩍임 시간 = 예고(13.5-13).</summary>
+    /// <summary>점화 동작 시간 = 예고(13.5-13).</summary>
     public float Fuse { get; init; } = 0.6f;
     public float Radius { get; init; } = 60f;
     public float? Damage { get; init; }
@@ -228,7 +228,7 @@ public sealed record SelfDestructParams
 }
 
 /// <summary>
-/// 자폭(기획 8.3): 닿으면 멈추고 fuse 동안 번쩍임(<c>Visual.ForceShown</c>) → 반경 안 주인공 피해·폭발 그림 → 자기는 사라진다.
+/// 자폭(기획 8.3): 닿으면 멈추고 fuse 동안 몸을 숙이며 점화 → 반경 안 주인공 피해·폭발 그림 → 자기는 사라진다.
 /// 점화 중에 죽으면 폭발하지 않고 <c>fizzle_effect</c> 만(<see cref="Interrupt"/>).
 /// 터진 적은 <see cref="KillCause.Culled"/> 로 없앤다 — 보상·시체·죽음 훅 없음(자기 폭발로 경험치를 주지 않게, WP4 구현 기록).
 /// </summary>
@@ -244,13 +244,21 @@ public sealed class SelfDestruct(SelfDestructParams p) : IAbilityPart, IDamageIn
         action.T = 0f;
         action.Dir = ctx.DirToHero;
         ctx.Self.Igniting = true;
+        // 공격의 준비 자세부터 몸을 숙이는 타격 프레임까지만 쓴다. 근접 공격 소리나 판정은 내지 않는다.
+        var (frameTime, frames, strike) = ctx.ClipInfo(ClipKind.Attack);
+        if (frames > 0 && p.Fuse > 0f)
+            ctx.Self.Anim.Play(ClipKind.Attack, loop: false, frameTime * (strike > 0 ? strike : frames) / p.Fuse);
         return true;
     }
 
     public ActionStatus Tick(in EnemyCtx ctx, ref PartSlot slot, ref ActionState action)
     {
         action.T += ctx.Dt;
-        if (action.T < p.Fuse) return ActionStatus.Running;
+        if (action.T < p.Fuse)
+        {
+            if (ctx.Self.Anim.Clip == ClipKind.Attack) ctx.AdvanceClip();
+            return ActionStatus.Running;
+        }
         var self = ctx.Self;
         var w = ctx.World;
         if (ctx.DistToHero <= p.Radius + w.Hero.Radius) ctx.HitHero(ctx.FinalDamage(p.Damage));

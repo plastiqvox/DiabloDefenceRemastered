@@ -26,6 +26,33 @@ public sealed class EnemyBehaviorTests(ITestOutputHelper output)
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public void BurningDead_WindupFollowsFuse_AndOnlyCompletedFuseBursts(bool killed)
+    {
+        var t = World(Sim.Wp4Data.Defs, presentation: true);
+        var e = Spawn(t, "burning_dead", t.Hero.Pos + new Vector2(t.Hero.Radius + 12f, 0f), source: SpawnSource.Escort);
+        for (var i = 0; i < 10 && !e.Igniting; i++) t.Step();
+        Assert.True(e.Igniting && e.Visual.ForceShown);
+        Assert.Equal(ClipKind.Attack, e.Anim.Clip);
+        Assert.False(e.Anim.Loop);
+        var start = e.Pos;
+        var startTick = t.World.Tick;
+        t.Step(18);
+        Assert.Equal(start, e.Pos);
+        Assert.InRange(e.Visual.Ignition, 0.49f, 0.51f);
+        Assert.Equal(0.2f, e.Anim.Time, 4);   // 공격 그림 8번째 프레임 끝까지 0.4초
+        if (killed) Kill(e);
+        t.Step(22);
+        var effect = Assert.Single(t.World.Presentation.Effects.AsSpan().ToArray(),
+            fx => fx.Def.Id is "fx_burning_dead_burst" or "fx_spark");
+        if (!killed) Assert.InRange(effect.Tick - startTick, 35, 36);
+        Assert.Equal(killed ? "fx_spark" : "fx_burning_dead_burst", effect.Def.Id);
+        Assert.Equal(killed ? 0f : 60f, effect.Radius);
+        Assert.Equal(start, effect.Pos);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public void Self_destruct_killed_while_igniting_does_not_explode(bool killDuringFuse)
     {
         var bomber = Enemy("beh_bomber", B("self_destruct", new SelfDestructParams { Fuse = 0.6f, Radius = 60f, Damage = 15f }));

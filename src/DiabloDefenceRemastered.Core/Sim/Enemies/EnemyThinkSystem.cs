@@ -325,8 +325,12 @@ public sealed class EnemyThinkSystem : ISimSystem
 
         if (e.Igniting)
         {
-            var k = 0.5f + 0.5f * MathF.Sin(w.Tick * 0.9f);
-            v.GlowAlpha = MathX.Lerp(0.35f, 0.9f, k);
+            if (e.Action.Active && e.Kit.Part(e.PhaseIdx, e.Action.PartIndex) is SelfDestruct { Params.Fuse: > 0f } fuse)
+                v.Ignition = Math.Clamp(e.Action.T / fuse.Params.Fuse, 0f, 1f);
+            var t = v.Ignition;
+            var pulse = 0.5f - 0.5f * MathF.Cos(MathF.Tau * (t + 1.5f * t * t));
+            v.GlowColor = new Rgb(255, (byte)(85 + 130 * t), (byte)(30 + 85 * t * t));
+            v.GlowAlpha = 0.32f + 0.36f * t + 0.22f * pulse;
             v.ForceShown = true;
         }
         if (e.ChargeWarn)

@@ -160,7 +160,8 @@ public sealed class FireballArt : IDisposable
 
     public bool AddImpact(ActiveFx fx, float age)
     {
-        if (fx.Event.Def.Id != ImpactId) return false;
+        // 입체 불 셰이더를 쓸 수 없으면 불타는 해골도 화염 메시로 터뜨린다.
+        if (fx.Event.Def.Id != ImpactId && fx.Event.Def.Procedural != VolumeFireArt.DetonationEffect) return false;
         if (age < 0f || age >= Math.Min(fx.Life, _settings.ImpactLife) || _flames.Count >= _settings.Capacity) return true;
         var radius = fx.Event.Radius > 0f ? fx.Event.Radius : 50f * fx.Scale;
         var seed = StableHash.Of((uint)fx.Event.Tick, BitConverter.SingleToUInt32Bits(fx.Event.Pos.X), BitConverter.SingleToUInt32Bits(fx.Event.Pos.Y));
