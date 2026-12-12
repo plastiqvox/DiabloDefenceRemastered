@@ -71,6 +71,7 @@ public sealed class InputMap
         if (Hit(Keys.R)) pressed |= UiButtons.Reroll;                            // 창에서만 — 판에서 R 은 주문 칸 4(SpellsHeld)
         if (Hit(Keys.X)) pressed |= UiButtons.Skip;
         if (Hit(Keys.Tab)) pressed |= UiButtons.Minimap;
+        if (Hit(Keys.K)) pressed |= UiButtons.SpellTree;
         if (Hit(Keys.A)) pressed |= UiButtons.Drink;
         if (Hit(Keys.S)) pressed |= UiButtons.DrinkMana;
         if (Hit(Keys.D)) pressed |= UiButtons.DrinkRejuv;

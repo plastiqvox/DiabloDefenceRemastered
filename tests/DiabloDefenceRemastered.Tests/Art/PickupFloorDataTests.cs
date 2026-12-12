@@ -37,19 +37,33 @@ public class PickupFloorDataTests
     }
 
     [Fact]
-    public void GoldPotionSurge_FloorItems_FullDropAnim()
+    public void GoldAndPotions_FloorItems_FullDropAnim()
     {
         var defs = RealArtDefs.Defs;
-        foreach (var (id, sprite, frames) in new[] { ("gold", "item_goldflip", 10), ("healing_potion", "item_fbttlebr", 16), ("mana_surge", "item_fbttleor", 16), ("mana_potion", "item_fbttlebb", 16), ("rejuv_potion", "item_fbttleby", 16) })
+        foreach (var (id, sprite, frames) in new[] { ("gold", "item_goldflip", 10), ("healing_potion", "item_fbttlebr", 16), ("mana_potion", "item_fbttlebb", 16), ("rejuv_potion", "item_potion_rejuv", 16) })
         {
             var floor = defs.Pickups.Get(id).Floor!;
             Assert.Equal(sprite, floor.Sprite.Id);
             Assert.Null(floor.Frame);                                                     // 떨어짐 애니 전부 → 마지막 프레임
             Assert.Equal(frames, floor.Sprite.Def.Frames);
-            Assert.NotNull(defs.Pickups.Get(id).Draw.Sprite);                             // exe PNG 대체가 남아 있다
+            Assert.NotNull(defs.Pickups.Get(id).Draw.Sprite);
         }
         Assert.Null(defs.Pickups.Get("magnet_rune").Floor);                               // 원작 아이템 없음
         Assert.Null(defs.Pickups.Get("elite_chest").Floor);
+    }
+
+    [Fact]
+    public void RejuvIsPurpleAndSurgeIsNoLongerAPickup()
+    {
+        var defs = RealArtDefs.Defs;
+        Assert.False(defs.Pickups.TryGet("mana_surge", out _));
+        var potion = defs.Pickups.Get("rejuv_potion");
+        Assert.Equal(PickupArt.RejuvColor, potion.Glow!.Color);
+        Assert.Equal("inv_potion_rejuv", potion.Draw.Sprite!.Id);
+        Assert.NotEqual(defs.Pickups.Get("obj_elixir").Floor!.Sprite.Id, potion.Floor!.Sprite.Id);
+        byte[] pixels = [255, 150, 0, 255, 90, 90, 90, 128, 0, 0, 0, 0];
+        PickupArt.RecolorRejuv(pixels);
+        Assert.Equal(new byte[] { 186, 82, 255, 255, 90, 90, 90, 128, 0, 0, 0, 0 }, pixels);
     }
 
     [Fact]

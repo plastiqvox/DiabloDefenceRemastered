@@ -1,6 +1,5 @@
-// 입체 불(2026-12-02 사용자 "불 마법을 디아2 레저렉션처럼 — 스프라이트 대신 3D" — VolumeFireArt, 첫 시험 = 파이어 월).
-// 불기둥 하나 = 바닥에 선 판 하나. 픽셀마다 판 뒤쪽 깊이(z)를 STEPS 번 훑으며 위로 흐르는 3D 잡음(NoiseVolume)으로 불 밀도를 쌓는다:
-//  모양  = 가닥 여럿이 각자 솟았다 잦아듦(WallPS — 2026-12-02 파이어볼 터짐 가닥 방식으로) × 잡음 — 위로 갈수록 문턱이 높아 혀처럼 갈라진다.
+// 입체 불(VolumeFireArt). 파이어 월은 중심선을 따라 이어진 부피(FireWallPS), 메테오 잔불은 개별 불기둥(WallPS).
+// 픽셀마다 시선을 따라 위로 흐르는 3D 잡음(NoiseVolume)으로 불 밀도를 쌓는다.
 //  색    = 온도(밀도 × 높이 낮을수록 뜨거움) → 흰 노랑 심 · 주황 · 붉은 끝 · 어두운 꼭대기(흑체 근사).
 //  합성  = 앞에서 뒤로 쌓아 미리 곱한 알파: 대부분 발광(더함), 조금은 뒤를 가림(불 몸). 빛 곱한 뒤에 그려 스스로 빛나고 블룸이 번진다.
 // 가림: 방 메시 깊이(꼭짓점 — 판이 선 높이로 PoisonCloud.fx 와 같은 식), 앞에 선 유닛·벽은 바닥 y 버퍼(FrostNova.fx 와 같은 해독).
@@ -101,7 +100,7 @@ float Noise3(float3 q)
          + tex3Dlod(NoiseSampler, float4(q * 2.6, 0)).b * 0.15;
 }
 
-// ── 파이어 월 불기둥(2026-12-02 사용자 "파이어월 불도 파이어볼 피격 때 불길 표현 방식으로") ──
+// ── 메테오 착탄 뒤 남는 개별 불기둥 ──
 // 처음엔 기둥 하나를 잡음으로 갈라 혀를 만들었다(밋밋한 커튼). 파이어볼 터짐(BurstPS)처럼 가닥 WALL_TONGUES 개가 각자 솟았다 잦아든다 —
 // 높이·기울기가 시간 잡음이라 박자 없이 불규칙하게 일렁이고 가끔 치솟는다. 위로 가늘어지며 잡음으로 혀가 갈라진다. 색·온도도 BurstPS 와 같은 식.
 // 좌표는 장판 반지름 단위: 가로 X(판 폭 WALL_W), 발 위 높이 Y(판 높이 WALL_H × (0.9~1.1) × FOOT), 깊이 Z.
@@ -175,6 +174,66 @@ float4 WallPS(VSOut i) : COLOR0
 }
 
 technique Wall { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL WallPS(); } };
+
+// 파이어 월 한 줄 = 두 끝이 둥근 하나의 부피. 지면 좌표는 등각 투영의 세로를 두 배로 펴고 반경으로 나눈다.
+float2 WallStart, WallAxis, WallSize; // 시작점(월드 px), 단위 방향, (중심선 길이, 반경 px)
+
+float4 FireWallPS(VSOut i) : COLOR0
+{
+    float r = WallSize.y;
+    float len = WallSize.x;
+    float2 p = (i.World - WallStart) * float2(1, 2) / r;
+    float2 normal = float2(-WallAxis.y, WallAxis.x);
+    float along = dot(p, WallAxis);
+    float across = dot(p, normal);
+    float rise = max(0.05, i.Color.g);
+    float seed = i.Color.r * 9.7;
+
+    // 화면 한 점에서 높이 h를 따라가면 지면 y는 2h만큼 전진한다.
+    // 벽·유닛 뒤쪽과 불길 폭 밖은 미리 잘라내 세로로 긴 벽도 같은 횟수로 적분한다.
+    float front = GroundAt(i.World);
+    float lo = max(0.0, (front - i.World.y - 1.5) / r);
+    float hi = 3.22 * rise;
+    lo = max(lo, (min(0.0, WallAxis.y * len) - 1.35 - p.y) * 0.5);
+    hi = min(hi, (max(0.0, WallAxis.y * len) + 1.35 - p.y) * 0.5);
+    if (abs(normal.y) > 0.001)
+    {
+        float mid = -across * 0.5 / normal.y;
+        float halfSpan = 0.68 / abs(normal.y);
+        lo = max(lo, mid - halfSpan);
+        hi = min(hi, mid + halfSpan);
+    }
+    if (hi <= lo) return 0;
+
+    float4 fire = 0;
+    float stepH = (hi - lo) / 14.0;
+    float flow = Time * 0.94 + seed;
+    [unroll] for (int k = 0; k < 14; k++)
+    {
+        float h = hi - (k + 0.5) * stepH;
+        float a = along + 2.0 * h * WallAxis.y;
+        float b = across + 2.0 * h * normal.y;
+        float u = h / rise;
+        // 가닥이 같은 바람에 휘면서도 높이와 갈라지는 지점은 길이 전체에서 연속적으로 바뀐다.
+        // 벽을 돌려도 불꽃 결은 위로 흐른다. 깊이 방향 주파수는 낮춰 세로 벽의 가로 줄무늬를 줄인다.
+        float3 q = float3(p.x * 0.34 + seed, (p.y + 2.0 * h) * 0.135 + Time * 0.067, h * 0.19 - flow);
+        float3 eddy = tex3Dlod(NoiseSampler, float4(q, 0)).rgb - 0.5;
+        float3 detail = tex3Dlod(NoiseSampler, float4(q * 1.92 + eddy * 0.23, 0)).rgb - 0.5;
+        float bend = eddy.r * 0.40 + detail.g * 0.17;
+        float end = max(-a, a - len);
+        float dist = length(float2(max(0.0, end), b - bend * u));
+        float rough = eddy.g * 0.57 + eddy.b * 0.24 + detail.r * 0.50 + detail.b * 0.21;
+        float fuel = 1.0 - dist * 1.06 - u * 0.48 + rough * (0.56 + 0.64 * u);
+        float density = smoothstep(0.08, 0.48, fuel) * (1.0 - smoothstep(1.5, 3.18, u));
+        float opacity = 1.0 - exp2(-density * stepH * 5.2);
+        float heat = saturate(0.14 + fuel * 1.23 - u * 0.12 + detail.g * 0.42);
+        float3 col = Ramp(heat) * (0.87 + 0.60 * heat);
+        fire += (1.0 - fire.a) * float4(col, 1.0) * opacity;
+    }
+    return fire * i.Color.a;
+}
+
+technique FireWall { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL FireWallPS(); } };
 
 // 벽 횃불. 심지 하나에서 시작해 위로 갈수록 휘어지는 불길을 등각 시선으로 적분한다.
 // 깊이 d가 카메라 쪽으로 1px 가까워지면 화면에서는 0.5px 아래에 맺힌다.

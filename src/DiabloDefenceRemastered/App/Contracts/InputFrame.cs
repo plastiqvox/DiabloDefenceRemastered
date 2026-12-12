@@ -29,6 +29,7 @@ public enum UiButtons : uint
     TargetNext = 1 << 19, // F — 잡은 대상 바꾸기(2026-11-15, E → S → F)
     DrinkMana = 1 << 20,  // S — 마나 물약(2026-11-15, 없으면 회복 물약). 판 명령 CommandButtons.DrinkMana
     DrinkRejuv = 1 << 21, // D — 회복 물약(2026-11-15). 판 명령 CommandButtons.DrinkRejuv
+    SpellTree = 1 << 22, // K — 스펠 트리
 }
 
 /// <summary>

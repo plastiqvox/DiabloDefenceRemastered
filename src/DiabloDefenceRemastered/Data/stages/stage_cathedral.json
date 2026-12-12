@@ -77,7 +77,6 @@
         { "at": "09:30", "type": "banner", "text": "땅이 울린다…", "duration": 3, "shake": { "px": 1, "duration": 30 } },
         { "at": "10:00", "type": "boss", "enemy": "skeleton_king", "at_entry": "gate_ne" },
         { "at": "10:40", "type": "room_supply", "anchor": "room_blood", "pickup": "healing_potion" },
-        { "at": "11:40", "type": "room_supply", "anchor": "room_grate", "pickup": "mana_surge" },
         { "at": "12:40", "type": "room_supply", "anchor": "room_blood", "pickup": "magnet_rune" },
         { "at": "13:40", "type": "room_supply", "anchor": "room_grate", "pickup": "healing_potion" } ] }
   ]

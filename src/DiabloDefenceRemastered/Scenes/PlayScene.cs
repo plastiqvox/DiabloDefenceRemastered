@@ -162,6 +162,11 @@ public sealed class PlayScene : IScene
             _stack?.Push(new PauseOverlay(_flow, this));
             return;
         }
+        if (_policy is null && !shopOpen && input.IsPressed(UiButtons.SpellTree))
+        {
+            _stack?.Push(new SpellTreeOverlay(_flow, World));
+            return;
+        }
 
         var world = World;
         // 콘솔 pause·step(2026-12-03 디버깅): 멈춘 동안 명령도 읽지 않는다(재생 입력·자동 조작이 앞서 나가지 않게). step 이 남았으면 한 틱씩 소모

@@ -11,6 +11,23 @@ namespace DiabloDefenceRemastered.Core.Art;
 /// </summary>
 public static class PickupArt
 {
+    public static readonly Rgb RejuvColor = new(186, 82, 255);
+
+    /// <summary>병의 명암·유리 반사·투명도를 유지하고 유색 부분만 보라색으로 통일한다.</summary>
+    public static void RecolorRejuv(Span<byte> rgba)
+    {
+        for (var i = 0; i < rgba.Length; i += 4)
+        {
+            if (rgba[i + 3] == 0) continue;
+            var low = Math.Min(rgba[i], Math.Min(rgba[i + 1], rgba[i + 2]));
+            var high = Math.Max(rgba[i], Math.Max(rgba[i + 1], rgba[i + 2]));
+            var chroma = high - low;
+            rgba[i] = (byte)(low + chroma * RejuvColor.R / 255);
+            rgba[i + 1] = (byte)(low + chroma * RejuvColor.G / 255);
+            rgba[i + 2] = high;
+        }
+    }
+
     /// <summary>바닥 아이템 떨어짐 애니 프레임 시간(초, 기획 11.1 V8 "0.05s").</summary>
     public const float FrameTime = 0.05f;
     /// <summary>원작 돌 보석의 빛 배율(마름모 빛 대비, 기획 v0.9.3 "0.6배").</summary>

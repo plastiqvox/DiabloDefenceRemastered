@@ -5,18 +5,14 @@ using Matrix = Microsoft.Xna.Framework.Matrix;
 namespace DiabloDefenceRemastered.Rendering;
 
 /// <summary>
-/// 입체 불(2026-12-02 사용자 "불 마법을 디아2 레저렉션처럼 — 스프라이트 대신 3D", 첫 시험 = 파이어 월).
-/// 원화 연속 그림 대신 <c>VolumeFire.fx</c> 가 불기둥마다 3D 잡음을 시선 깊이로 쌓아 불꽃 모양·색을 만든다(매 순간 모양이 달라 되풀이가 없다).
-/// 빛 곱한 뒤에 그려 스스로 빛나고(블룸이 번짐), 방 깊이·바닥 y 버퍼로 벽·앞에 선 유닛 뒤는 가린다. 바닥을 비추는 빛·열 아지랑이·그을음은 장판 빛 그대로.
-/// 타는 적의 불씨(TorchFx.Burning)를 불기둥에서 솟게 했더니 밝은 불 위에서 HDR 블룸을 받아 크고 흐린 흰 점으로 번져 뺐다(2026-12-02 사용자 "흰 입자 이상함").
-/// 셰이더를 못 읽으면 null — 원화 파이어 월(<see cref="FireWallArt"/>).
+/// <c>VolumeFire.fx</c>에서 3D 잡음을 시선 깊이에 따라 쌓는다. 파이어 월은 시전당 하나의 연속된 불길로 그린다.
+/// 벽·유닛의 가림은 바닥 y 버퍼로 판정하고 작은 불씨는 별도로 그린다.
 /// <para>파이어볼(2026-12-02 사용자 "파이어볼도 레저렉션 스타일로 — 아까 파이어 월도 괜찮았음"): 날아가는 불덩이 = 하얗게 빛나는 심 + 둘레에서 뻗어 뒤로 끌리며 일렁이는 불길 가닥(<c>Ball</c> — 2026-12-02 "주황 공 같음"),
 /// 터짐 = 불길 가닥이 용암처럼 솟았다 녹아내리듯 가라앉음(<c>Burst</c>) + 불똥·연기 + 바닥에 흘러 퍼졌다 식어 사라지는 용암(<c>Lava</c> — 그을음 대신). 빛·흔들림·소리·판정은 그대로(<see cref="FireballArt"/> 의 광원, 폭발 정의).
 /// 3D 화염 메시(<see cref="FireballArt"/>)는 그리지 않는다.</para>
 /// </summary>
 public sealed class VolumeFireArt : IDisposable
 {
-    public const string EffectId = "fx_fire_wall";
     /// <summary>
     /// 메테오 떨어진 자리 불 장판(2026-12-02 사용자 "메테오 떨어진 뒤 불도 파이어월과 같은 방식으로"): 반경이 커(45) 기둥 하나면 너무 높아서,
     /// 장판 반경 × <see cref="MeteorFlameRadius"/> 짜리 작은 불기둥 <see cref="MeteorFlames"/> 개를 장판 안(반경 × <see cref="MeteorSpread"/>)에 무더기로 놓는다.
@@ -141,29 +137,23 @@ public sealed class VolumeFireArt : IDisposable
         return true;
     }
 
-    /// <summary>파이어 월 장판이면 모아 두고 참(원화를 그리지 않게). <paramref name="age"/> = 장판 나이(초, 보간 포함).</summary>
+    /// <summary>메테오가 남긴 원형 장판 위의 불길을 모은다.</summary>
     public bool Add(Hazard hazard, Vector2 pos, float age)
     {
-        if (hazard.Removed || hazard.Effect is not { Id: EffectId or MeteorFireId } def) return false;
+        if (hazard.Removed || hazard.Effect?.Id != MeteorFireId) return false;
         var seed = StableHash.ToUnit(StableHash.Of(hazard.Id.Key, (uint)hazard.SpawnTick));
         var rise = Math.Clamp(age / RiseTime, 0f, 1f);
         rise = 1f - (1f - rise) * (1f - rise);
-        if (def.Id == MeteorFireId)
+        var r = hazard.Radius * MeteorFlameRadius;
+        var fade = Math.Clamp(age / 0.08f, 0f, 1f) * Math.Clamp(hazard.TimeLeft / 0.45f, 0f, 1f);
+        for (var k = 0; k < MeteorFlames; k++)
         {
-            var r = hazard.Radius * MeteorFlameRadius;
-            var fade = FireWallArt.Fade(hazard, age);
-            for (var k = 0; k < MeteorFlames; k++)
-            {
-                var ks = StableHash.ToUnit(StableHash.Of(hazard.Id.Key, (uint)hazard.SpawnTick, (uint)k + 1u));
-                var a = (k + 0.4f * ks) / MeteorFlames * MathF.Tau + seed * MathF.Tau;
-                var d = hazard.Radius * MeteorSpread * (k == 0 ? 0.25f : 0.8f + 0.2f * ks);
-                var foot = pos + new Vector2(MathF.Cos(a) * d, MathF.Sin(a) * d * 0.5f);   // 등각 바닥(세로 반)
-                _flames.Add(new Flame(foot, new Vector2(r * WidthMul, r * HeightMul * (0.85f + 0.3f * ks)), rise, fade, ks));
-            }
-            return true;
+            var ks = StableHash.ToUnit(StableHash.Of(hazard.Id.Key, (uint)hazard.SpawnTick, (uint)k + 1u));
+            var a = (k + 0.4f * ks) / MeteorFlames * MathF.Tau + seed * MathF.Tau;
+            var d = hazard.Radius * MeteorSpread * (k == 0 ? 0.25f : 0.8f + 0.2f * ks);
+            var foot = pos + new Vector2(MathF.Cos(a) * d, MathF.Sin(a) * d * 0.5f);   // 등각 바닥(세로 반)
+            _flames.Add(new Flame(foot, new Vector2(r * WidthMul, r * HeightMul * (0.85f + 0.3f * ks)), rise, fade, ks));
         }
-        _flames.Add(new Flame(pos, new Vector2(hazard.Radius * WidthMul, hazard.Radius * HeightMul * (0.9f + 0.2f * seed)), rise,
-                              FireWallArt.Fade(hazard, age), seed));
         return true;
     }
 
@@ -182,16 +172,17 @@ public sealed class VolumeFireArt : IDisposable
         _flames.Add(new Flame(foot, new Vector2(64f, 60f), rise, alpha, seed, foot.Y, foot.Y + 14f, FlameKind.Cast));
 
     /// <summary>
-    /// 파이어 월 불기둥(빛 곱한 뒤, 장판 층 다음). <paramref name="iso"/>·<paramref name="depth"/> = 3D 방 깊이(없으면 안 가림), <paramref name="ground"/> = 바닥 y 버퍼.
+    /// 파이어 월과 개별 화염(빛 곱한 뒤, 장판 층 다음). <paramref name="iso"/>·<paramref name="depth"/> = 3D 방 깊이(없으면 안 가림), <paramref name="ground"/> = 바닥 y 버퍼.
     /// </summary>
     /// <param name="scene">지금 그리는 대상(열 아지랑이가 사본을 떠 비춤 — 없으면 아지랑이 없음).</param>
     public void Draw(SpriteBatch batch, Texture2D pixel, Matrix world, Int2 size, DepthStencilState? depth, IsoMath? iso,
-                     Texture2D? ground, Vector2 camera, Vector2 viewSize, float time, RenderTarget2D? scene = null)
+                     Texture2D? ground, Vector2 camera, Vector2 viewSize, float time, FireWallArt fireWall, RenderTarget2D? scene = null)
     {
         DrawLava(batch, pixel, world, size, ground, camera, viewSize, time);
+        var p = Common(world, size, iso, ground, camera, viewSize, time);
+        fireWall.Draw(batch, pixel, _effect);
         if (_flames.Count == 0) return;
         _flames.Sort(static (a, b) => a.Foot.Y.CompareTo(b.Foot.Y));
-        var p = Common(world, size, iso, ground, camera, viewSize, time);
         var wall = _effect.Techniques["Wall"];
         var torch = _effect.Techniques["Torch"];
         var candle = _effect.Techniques["Candle"];

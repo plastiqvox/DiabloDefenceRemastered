@@ -51,8 +51,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private PoisonCloudArt? _poisonCloud;
     private MeteorArt? _meteors;
     private Texture2D?[] _meteorPages = [];
-    private FireWallArt? _fireWall;
-    /// <summary>입체 불(2026-12-02 사용자 "불 마법을 디아2 레저렉션처럼 — 스프라이트 대신 3D", 첫 시험 = 파이어 월, <see cref="VolumeFireArt"/>). 못 읽으면 null — 원화 파이어 월.</summary>
+    private readonly FireWallArt _fireWall = new();
+    /// <summary>입체 불을 그리지 못하면 파이어 월의 범위는 바닥에 표시한다.</summary>
     private VolumeFireArt? _volumeFire;
     private WindVolumeArt? _windVolume;   // 입체 회오리(2026-12-04 — 바람 주문, 없으면 WhirlwindArt 점 띠)
     /// <summary>셰이더 포탈(2026-12-02 사용자 "디아2 레저렉션·디아4 같은 포탈 — 안에 다른 차원", <see cref="PortalArt"/>). 못 읽으면 null(원화 그림).</summary>
@@ -289,7 +289,6 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _fireCast.Update(world, heroDraw, _alphaInterp);
         _iceCrystals?.Begin(_room is not null ? _arena?.Iso : null);
         _poisonCloud?.Begin(Art.Store.Load(PoisonCloudArt.TextureFile));
-        _fireWall?.Begin(Art.Store.Load(FireWallArt.TextureFile));
         _volumeFire?.Begin();
         _windVolume?.Begin();
         _portal?.Begin();
@@ -373,11 +372,10 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         DrawOutsideEnemies(batch, f, back: true);
         if (_room is null) _arena?.DrawGroup(batch, WallGroup.Back, prim, _shaderLight);
         DrawLayer1(batch, f, prim);
-        if (_meteors is { HasGround: true } || _fireWall is { HasFlames: true } || _blizzard is { HasStorms: true })
+        if (_meteors is { HasGround: true } || _blizzard is { HasStorms: true })
         {
             batch.End();
             _meteors?.DrawGround(batch, toTarget, new Int2(_worldRT!.Width, _worldRT.Height));
-            _fireWall?.Draw(batch, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), _room is not null ? DepthRead : null);
             _blizzard?.DrawGround(batch, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), _room is not null ? DepthRead : null, _room is not null ? _arena?.Iso : null);
             batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, _room is not null ? DepthRead : null, null, noShadow, toTarget);
         }
@@ -496,7 +494,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _hdr?.ToDisplay(batch, _worldRT!);
         // 입체 불(2026-12-02 — 파이어 월): 빛 곱한 뒤 스스로 빛남, 방 깊이·바닥 y 버퍼로 가림
         _volumeFire?.Draw(batch, prim.Pixel, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), _room is not null ? DepthRead : null, _room is not null ? _arena?.Iso : null,
-            _shaderLight?.GroundRT, cam, world.ViewSize, (f.StageTick + _alphaInterp) * World.Dt, _worldRT);   // _worldRT = 열 아지랑이 사본(2026-12-02)
+            _shaderLight?.GroundRT, cam, world.ViewSize, (f.StageTick + _alphaInterp) * World.Dt, _fireWall, _worldRT);
         // 야광 독가스: 3D 높이로 퍼지는 입자, 빛 곱한 뒤·블룸 앞에 반투명 몸과 녹색 발광을 그린다.
         _poisonCloud?.Draw(batch, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), _room is not null ? DepthRead : null, _room is not null ? _arena?.Iso : null);
         // 횃불 연기·불씨(2026-11-29 사용자 "횃불에서 불씨가 튀어 오르고 연기가 천장으로 흐름") — 빛 곱한 뒤: 연기는 색 그대로(불꽃 가까이 따뜻한 회색 → 위로 어둡게),
@@ -647,7 +645,6 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             Fx.Particles.FireballMeshes = _fireball is { Ready: true };
             _poisonCloud = PoisonCloudArt.TryLoad(device, _app.Log);
             _meteors = MeteorArt.TryLoad(device, _app.Log);
-            _fireWall = FireWallArt.TryLoad(device, _app.Log);
             _volumeFire = VolumeFireArt.TryLoad(device, _app.Log);
             _windVolume = WindVolumeArt.TryLoad(device, _app.Log);
             if (_meteors is not null) _meteors.VolumeFlames = _volumeFire is not null;   // 메테오 불 장판의 불꽃도 입체 불(2026-12-02)
@@ -1035,6 +1032,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     {
         var w = f.World;
         var tick = f.StageTick;
+        _fireWall.Prepare(f, _alphaInterp, batch, prim.Pixel, _volumeFire is not null);
         foreach (var hz in w.Hazards.Items)
         {
             if (hz.Removed || hz.Effect is not { } def) continue;
@@ -1042,9 +1040,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var age = (tick - hz.SpawnTick) * World.Dt;
             var scale = hz.EffectScale > 0f ? hz.EffectScale : EffectPlayback.Scale(def, hz.Radius, 1f);
             var tint = Mul(def.Tint, hz.Tint);
-            var modernHazard = _meteors?.AddHazard(hz, pos, age + _alphaInterp * World.Dt) == true
+            var modernHazard = def.Id == FireWallSpan.EffectId
+                || _meteors?.AddHazard(hz, pos, age + _alphaInterp * World.Dt) == true
                 || _volumeFire?.Add(hz, pos, age + _alphaInterp * World.Dt) == true
-                || _fireWall?.Add(hz, pos, age + _alphaInterp * World.Dt) == true
                 || _blizzard?.Add(hz, pos, age + _alphaInterp * World.Dt) == true
                 || _poisonCloud?.Add(hz, pos, age + _alphaInterp * World.Dt) == true;
             if (!modernHazard && def.Scatter is { } scatter)
@@ -1068,19 +1066,17 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 }
                 DrawEffectSprite(batch, f, show, showAge, pos, scale, tint, hz.Turret ? hz.Facing : Vector2.Zero, 0);
             }
-            if (def.Light is { } light)
+            if (def.Id != FireWallSpan.EffectId && def.Light is { } light)
             {
-                var wallFade = (_fireWall is { Ready: true } || _volumeFire is not null) && def.Id == "fx_fire_wall"
-                    ? FireWallArt.Fade(hz, age + _alphaInterp * World.Dt) : 1f;
                 if (_poisonCloud is { Ready: true } gas && def.Id == "fx_poison_cloud") gas.AddLights(f, hz, pos, age + _alphaInterp * World.Dt);
-                else f.ShortLights.Add(new PointLight(pos, hz.Radius * light.RadiusMul, light.Color, wallFade * light.Intensity));
+                else f.ShortLights.Add(new PointLight(pos, hz.Radius * light.RadiusMul, light.Color, light.Intensity));
                 AddHeat(f);
                 // 바닥 빛(흩뿌린 조각 장판은 점 빛만) — 2026-11-17 엔 불길·번개 기둥 그림을 키워 찍었는데 서 있는 불길 뒤에 흐린 큰 불길이 잔상처럼 남았다(FloorStamp)
                 if (def.Scatter is null)
                 {
                     _scratch.Clear();
                     CollectEffect(def, age, pos, scale, tint, Vector2.Zero, 0, _scratch);
-                    FloorStamp(f, _scratch, pos, light.Color, EffectStampGain * wallFade * light.Intensity);
+                    FloorStamp(f, _scratch, pos, light.Color, EffectStampGain * light.Intensity);
                 }
             }
             f.Shapes.Add(new ShapeDraw(prim.Circle, new Rectangle(0, 0, prim.Circle.Width, prim.Circle.Height),
@@ -4048,7 +4044,6 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _teleport.Dispose();
         _poisonCloud?.Dispose();
         _meteors?.Dispose();
-        _fireWall?.Dispose();
         _volumeFire?.Dispose();
         _windVolume?.Dispose();
         _ritualSigil?.Dispose();

@@ -108,7 +108,7 @@ public sealed class ArtServices : IArtServices, IDisposable
     /// </summary>
     private static readonly string[] RendererFiles =
     [
-        Rendering.FireSpellArt.BoltFile, Rendering.FireWallArt.TextureFile, Rendering.InfernoArt.TextureFile,
+        Rendering.FireSpellArt.BoltFile, Rendering.InfernoArt.TextureFile,
         Rendering.FireSpellArt.LoopFile,
         Rendering.PoisonCloudArt.TextureFile,
         Rendering.BlizzardArt.ShardFile, Rendering.BlizzardArt.GroundFile,

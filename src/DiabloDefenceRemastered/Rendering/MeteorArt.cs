@@ -178,8 +178,7 @@ public sealed class MeteorArt : IDisposable
     }
 
     /// <summary>
-    /// 불꽃은 입체 불(<see cref="VolumeFireArt"/> — 파이어 월과 같은 불기둥, 2026-12-02 사용자 "메테오 떨어진 뒤 불도 파이어월처럼")이 그린다:
-    /// 참이면 탄 바닥 돌만 그리고 거짓을 돌려 입체 불이 이 장판을 이어 받는다.
+    /// 참이면 탄 바닥 돌만 그리고 거짓을 돌려 <see cref="VolumeFireArt"/>가 장판 위에 개별 불기둥을 그리게 한다.
     /// </summary>
     public bool VolumeFlames { get; set; }
 

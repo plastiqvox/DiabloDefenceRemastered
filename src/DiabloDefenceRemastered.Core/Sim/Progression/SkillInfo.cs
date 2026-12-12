@@ -23,9 +23,16 @@ public static class SkillInfo
     {
         var hero = world.Hero;
         if ((uint)slot >= WeaponSlots.SlotCount || hero.Weapons[slot] is not { Def: { } def } s) return null;
+        return WeaponAtLevel(world, def, s.Level, s.Evolved);
+    }
+
+    /// <summary>스펠 트리에서도 HUD와 같은 능력치로 계산한다. 장착한 주문의 레벨은 건드리지 않는다.</summary>
+    public static SkillTip WeaponAtLevel(World world, WeaponDef def, int level, bool evolved = false)
+    {
+        var hero = world.Hero;
         var labels = world.Defs.Rules.LevelUp?.StatLabels;
         var state = world.Combat;
-        var stats = WeaponStats.Resolve(def, s.Level, hero.Stats, FirePatterns.Of(def), state.SurgeTicks > 0 ? state.SurgePct : 0f);
+        var stats = WeaponStats.Resolve(def, level, hero.Stats, FirePatterns.Of(def), state.SurgeTicks > 0 ? state.SurgePct : 0f);
 
         var lines = new List<string>(8)
         {
@@ -56,10 +63,10 @@ public static class SkillInfo
         if (stats.Radius > 0f) lines.Add(Stat(labels, "radius", "반경", stats.Radius));
         if (!stats.Permanent && stats.Duration > 0f) lines.Add(Stat(labels, "duration", "지속", stats.Duration, "초"));
 
-        IReadOnlyList<string> next = !s.Evolved && def.BaseWeapon is null && s.Level < def.MaxLevel
-            ? Build.WeaponLines(world, def, s.Level, s.Level + 1)
+        IReadOnlyList<string> next = !evolved && def.BaseWeapon is null && level < def.MaxLevel
+            ? Build.WeaponLines(world, def, level, level + 1)
             : [];
-        return new SkillTip(def.Name, LevelText(s.Level, def.MaxLevel, s.Evolved || def.BaseWeapon is not null), lines, next);
+        return new SkillTip(def.Name, LevelText(level, def.MaxLevel, evolved || def.BaseWeapon is not null), lines, next);
     }
 
     /// <summary>패시브 칸 <paramref name="slot"/>. 지금 효과 = 레벨까지 쌓인 합(<c>per_level</c> × 레벨, <c>levels</c> 는 앞 L 개의 합). 빈 칸이면 null.</summary>

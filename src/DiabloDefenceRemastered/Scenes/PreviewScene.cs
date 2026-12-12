@@ -224,7 +224,7 @@ public sealed class PreviewScene : IScene, IDisposable
         {
             loot.Tick = (int)_now;
             foreach (var p in loot.Pickups.Items)
-                p.Age = p.Id.Slot < 5 ? (_now % 180) * World.Dt : 1f + _now * World.Dt;
+                p.Age = p.Id.Slot < loot.Pickups.Count / 2 ? (_now % 180) * World.Dt : 1f + _now * World.Dt;
             _begin.Tick(loot);
             return;
         }
@@ -336,7 +336,7 @@ public sealed class PreviewScene : IScene, IDisposable
             case "tiles": DrawTiles(rc); break;
             case "loot":
                 if (_world is not null && _renderer is not null) _renderer.Draw(_world, rc, 1f);
-                DrawTitle(rc, "물약·금화 — 위: 낙하 반복 / 아래: 놓인 모습·금 반짝임 (체력·마나·회복·폭주·금)");
+                DrawTitle(rc, "물약·금화 — 위: 낙하 반복 / 아래: 놓인 모습·금 반짝임 (체력·마나·회복·금)");
                 break;
             case "fog":
                 if (_world is not null && _renderer is not null) _renderer.Draw(_world, rc, 1f);
@@ -502,7 +502,7 @@ public sealed class PreviewScene : IScene, IDisposable
 
     /// <summary>
     /// 단계 2 견본 한 화면(설계서 9 <c>--preview sprites</c>, 13장 WP5 단계 2 기록 — 캡처 판정용): ① 겉모습 아홉 벌(서기, 남쪽) ② 바닥 아이템 — 작은 영혼석(마름모)·영혼석·큰 영혼석(돌 + 색)·
-    /// 금화·체력 물약·마력 폭주·책(놓인 모습)과 보석 빛 ③ 상인 셋(서기 반복)·상자(닫힘·열림)·책 받침 ④ 둘레 아이콘 견본(합성 <c>Pickup</c> — 닫힌 상자·연 뒤 책·물약 칸 가득·마법서·정예 상자).
+    /// 금화·체력 물약·회복 물약·책(놓인 모습)과 보석 빛 ③ 상인 셋(서기 반복)·상자(닫힘·열림)·책 받침 ④ 둘레 아이콘 견본(합성 <c>Pickup</c> — 닫힌 상자·연 뒤 책·물약 칸 가득·마법서·정예 상자).
     /// 칸마다 발 기준점 십자. 원작 그림이 없으면 그 칸은 대체 그림(획득물 <c>draw</c>)이나 빈 칸.
     /// </summary>
     private void DrawShowcase(RenderContext rc, int pages)
@@ -539,7 +539,7 @@ public sealed class PreviewScene : IScene, IDisposable
 
         // ② 바닥 아이템(놓인 모습)과 보석
         const float y2 = 250f;
-        string[] items = ["gem_blue", "gem_green", "gem_red", "gold", "healing_potion", "mana_surge", "pk_book"];
+        string[] items = ["gem_blue", "gem_green", "gem_red", "gold", "healing_potion", "rejuv_potion", "pk_book"];
         for (var i = 0; i < items.Length; i++)
         {
             if (!defs.Pickups.TryGet(items[i], out var p)) continue;
@@ -841,7 +841,7 @@ public sealed class PreviewScene : IScene, IDisposable
     /// <summary>시뮬레이션·줍기 없이 실제 월드 렌더로 낙하와 놓인 아이템을 함께 확인한다.</summary>
     private static void SetupLoot(World w)
     {
-        string[] items = ["healing_potion", "mana_potion", "rejuv_potion", "mana_surge", "gold"];
+        string[] items = ["healing_potion", "mana_potion", "rejuv_potion", "gold"];
         var center = w.Hero.Pos;
         w.Enemies.Clear();
         w.Pickups.Clear();
@@ -850,7 +850,7 @@ public sealed class PreviewScene : IScene, IDisposable
             {
                 var p = w.Pickups.Add();
                 p.Def = w.Defs.Pickups.Get(items[col]);
-                p.Pos = p.PrevPos = center + new Vector2((col - 2) * 80f, 55f + row * 80f);
+                p.Pos = p.PrevPos = center + new Vector2((col - (items.Length - 1) * 0.5f) * 80f, 55f + row * 80f);
                 p.Age = row;
                 p.Value = 10;
             }

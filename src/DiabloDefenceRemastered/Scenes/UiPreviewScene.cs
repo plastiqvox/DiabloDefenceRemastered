@@ -27,13 +27,15 @@ namespace DiabloDefenceRemastered.Scenes;
 /// <item>보스 체력바 — 네 줄 배치와 우두머리 등급.</item>
 /// <item>보스 체력바 — 중간 보스의 피격 잔량과 빈 상태 반복.</item>
 /// <item>등불 — 실제 HUD에서 점차 작아지는 불길·잔불과 버프별 색상 비교.</item>
+/// <item>스펠 트리 — 습득한 주문의 현재 레벨과 다음 단계.</item>
+/// <item>스펠 트리 — 잠긴 주문의 해금 조건과 레벨 미리보기.</item>
 /// </list>
 /// 쪽이 바뀔 때 <c>PREVIEW ui page=&lt;k&gt; …</c> 로그 한 줄.
 /// </summary>
 public sealed class UiPreviewScene(AppServices app) : IScene
 {
     public const int PageTicks = 60;
-    public const int Pages = 15;
+    public const int Pages = 17;
 
     private readonly GameFlow _flow = GameFlow.Of(app);
     private readonly Hud _hud = new(app);
@@ -44,6 +46,7 @@ public sealed class UiPreviewScene(AppServices app) : IScene
     private ResultScene? _result;
     /// <summary>11쪽 마을(영구 성장 — 2026-11-20 메뉴형 마을, 저장이 메모리면 재화 0·단계 0).</summary>
     private TownOverlay? _meta;
+    private SpellTreeView? _tree;
     private SceneStack? _stack;
     private int _page = -1;
     private long _now;
@@ -94,6 +97,8 @@ public sealed class UiPreviewScene(AppServices app) : IScene
         12 => "boss_stack",
         13 => "boss_damage",
         14 => "lantern_flame",
+        15 => "spell_tree",
+        16 => "spell_tree_locked",
         _ => "result",
     };
 
@@ -123,6 +128,7 @@ public sealed class UiPreviewScene(AppServices app) : IScene
         _merchant = null;
         _result = null;
         _meta = null;
+        _tree = null;
         switch (page)
         {
             case 0:
@@ -193,6 +199,11 @@ public sealed class UiPreviewScene(AppServices app) : IScene
             case 12:
             case 13:
             case 14:
+                break;
+            case 15:
+            case 16:
+                SampleBuild(hero);
+                _tree = new SpellTreeView(w, page == 15 ? "firebolt" : "frozen_orb");
                 break;
             case 8:
                 hero.Hp = 100f;
@@ -319,6 +330,12 @@ public sealed class UiPreviewScene(AppServices app) : IScene
         }
         if (_flow.Canvas is not { } c || _world is not { } w) return;
         c.Begin(rc);
+        if (_tree is not null)
+        {
+            _tree.Draw(c);
+            c.End();
+            return;
+        }
         if (_page == 11)
         {
             c.Text("체력 · 마나 — 수위와 회복 예정량", new Vector2(48, 46), Theme.BodyText, Theme.Text);

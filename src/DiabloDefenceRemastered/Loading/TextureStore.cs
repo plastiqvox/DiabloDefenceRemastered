@@ -136,6 +136,9 @@ public sealed class TextureStore(GraphicsDevice device, string assetRoot, bool r
         if (_missing.Contains(rel)) return null;
         var decoded = _pending.Remove(rel, out var task) ? task.GetAwaiter().GetResult() : Decode(Full(rel), colorKey, Shrink(rel));
         if (decoded is null) { _missing.Add(rel); return null; }
+        // 일반·리마스터 모두 GPU에 올리기 전에 한 번만 변환한다.
+        if (rel is "d1/items/fbttleor.png" or "d1/inv/potion_rejuv.png")
+            PickupArt.RecolorRejuv(decoded.Data);
         t = new Texture2D(Device, decoded.Width, decoded.Height, false, SurfaceFormat.Color);
         t.SetData(decoded.Data);
         t.Name = rel;

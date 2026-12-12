@@ -58,6 +58,13 @@ public sealed class LevelUpOverlay(GameFlow flow, World world, bool reward) : IS
     {
         flow.Now = t;
         if (_done) return;
+        if (input.IsPressed(UiButtons.SpellTree))
+        {
+            var spell = _focus < _offer.Cards.Count && _offer.Cards[_focus].Kind is CardKind.NewWeapon or CardKind.WeaponUpgrade
+                ? _offer.Cards[_focus].Id : null;
+            _stack?.Push(new SpellTreeOverlay(flow, world, spell));
+            return;
+        }
         // 키보드 우선(2026-11-16): 마우스 올림은 마우스가 움직인 틱에만 포커스를 바꾼다 — 잠금 틱에도 자리를 기억
         var mouse = flow.MouseVirtual(input);
         var mouseMoved = _mouse.Moved(mouse);
@@ -214,6 +221,7 @@ public sealed class LevelUpOverlay(GameFlow flow, World world, bool reward) : IS
             return;
         }
         Ui.Centered(c, RunText.OfferTitle(_offer.Source, _offer.Reward, _offer.Tag), Theme.Width / 2, 110, Theme.TitleText, Theme.Gold);
+        Ui.HintCentered(c, "[K] 스펠 트리", Theme.Width / 2, 461, Theme.BodyText, Theme.TextDim);
         var rise = Math.Clamp(Age / (float)RiseTicks, 0f, 1f);
         var n = _offer.Cards.Count;
         for (var i = 0; i < n; i++)
