@@ -36,7 +36,7 @@ public sealed class VolumeFireArt : IDisposable
     private RenderTarget2D? _hazeCopy;
     private readonly List<Flame> _flames = new(32);
     /// <summary>불길 하나. <paramref name="GroundY"/> = 가림 견주기의 바닥 y(바닥 y 버퍼), <paramref name="DepthY"/> = 방 깊이 견주기 y — 바닥 불은 둘 다 발 y, 벽 횃불은 벽 밑동.</summary>
-    private readonly record struct Flame(Vector2 Foot, Vector2 Size, float Rise, float Alpha, float Seed, float GroundY, float DepthY)
+    private readonly record struct Flame(Vector2 Foot, Vector2 Size, float Rise, float Alpha, float Seed, float GroundY, float DepthY, float? TorchLean = null, bool Cast = false)
     {
         public Flame(Vector2 foot, Vector2 size, float rise, float alpha, float seed) : this(foot, size, rise, alpha, seed, foot.Y, foot.Y) { }
     }
@@ -167,12 +167,18 @@ public sealed class VolumeFireArt : IDisposable
     }
 
     /// <summary>
-    /// 벽 횃불(2026-12-03 사용자 "배경 등불도 파이어월·파이어볼에 쓰인 불로 — 불 기법으로"): 파이어 월과 같은 불길(Wall 기법 — 가닥·불규칙 일렁임·열 아지랑이)을 작게.
-    /// 예전엔 파이어 월 원화(firewal2)를 가로로 좁혀 깜박였다. <paramref name="foot"/> = 불꽃 밑(횃불대 위 — 벽에서 들린 자리),
-    /// <paramref name="groundY"/>·<paramref name="depthY"/> = 벽 밑동의 바닥 y·깊이 y(앞에 선 유닛·기둥이 가리고 붙은 벽은 안 가리게).
+    /// 촛불과 왕의 묘실 화로는 여러 갈래 불길(Wall)을 쓴다.
     /// </summary>
     public void AddTorch(Vector2 foot, float width, float height, float seed, float groundY, float depthY) =>
         _flames.Add(new Flame(foot, new Vector2(width, height), 1f, 1f, seed, groundY, depthY));
+
+    /// <summary>벽 횃불은 밑동이 하나인 불길. 기울기(-1~1)를 꼭짓점의 파란 채널로 보낸다.</summary>
+    public void AddWallTorch(Vector2 foot, float height, float lean, float seed, float groundY, float depthY) =>
+        _flames.Add(new Flame(foot, new Vector2(24f, height), 1f, 1f, seed, groundY, depthY, lean));
+
+    /// <summary>발 둘레의 불길은 앞쪽 바닥까지 덮는다. 방 깊이는 앞 가장자리로, 유닛 가림은 셰이더에서 가닥별로 비교한다.</summary>
+    public void AddCast(Vector2 foot, float rise, float alpha, float seed) =>
+        _flames.Add(new Flame(foot, new Vector2(64f, 60f), rise, alpha, seed, foot.Y, foot.Y + 14f, Cast: true));
 
     /// <summary>
     /// 파이어 월 불기둥(빛 곱한 뒤, 장판 층 다음). <paramref name="iso"/>·<paramref name="depth"/> = 3D 방 깊이(없으면 안 가림), <paramref name="ground"/> = 바닥 y 버퍼.
@@ -185,17 +191,21 @@ public sealed class VolumeFireArt : IDisposable
         if (_flames.Count == 0) return;
         _flames.Sort(static (a, b) => a.Foot.Y.CompareTo(b.Foot.Y));
         var p = Common(world, size, iso, ground, camera, viewSize, time);
-        _effect.CurrentTechnique = _effect.Techniques["Wall"];
+        var wall = _effect.Techniques["Wall"];
+        var torch = _effect.Techniques["Torch"];
+        var cast = _effect.Techniques["Cast"];
         batch.Begin(SpriteSortMode.Immediate, BlendState.AlphaBlend, SamplerState.LinearClamp, depth, RasterizerState.CullNone, _effect);
         foreach (var f in _flames)
         {
             if (f.Alpha <= 0.01f) continue;
+            _effect.CurrentTechnique = f.Cast ? cast : f.TorchLean.HasValue ? torch : wall;
+            var tilt = f.TorchLean is float lean ? (byte)((lean + 1f) * 127.5f) : (byte)0;
             p["FootY"]?.SetValue(f.GroundY);
-            // 판: 발이 판 높이의 0.9 자리(셰이더 FOOT), 가로 가운데
+            // 시전은 발 앞쪽으로도 불이 돌아서 아래 여백을 더 둔다.
             var w = f.Size.X;
             var h = f.Size.Y;
-            batch.Draw(pixel, new XnaVector2(f.Foot.X - w * 0.5f, f.Foot.Y - h * 0.9f), null,
-                new Color((byte)(f.Seed * 255f), (byte)(f.Rise * 255f), (byte)0, (byte)(f.Alpha * 255f)), 0f, XnaVector2.Zero,
+            batch.Draw(pixel, new XnaVector2(f.Foot.X - w * 0.5f, f.Foot.Y - h * (f.Cast ? 0.74f : 0.9f)), null,
+                new Color((byte)(f.Seed * 255f), (byte)(f.Rise * 255f), tilt, (byte)(f.Alpha * 255f)), 0f, XnaVector2.Zero,
                 new XnaVector2(w / pixel.Width, h / pixel.Height), SpriteEffects.None,
                 depth is null ? 0f : Math.Clamp(f.DepthY / 4096f, 1e-5f, 1f));
         }
@@ -204,7 +214,7 @@ public sealed class VolumeFireArt : IDisposable
         {
             _haze.Clear();
             foreach (var f in _flames)
-                if (f.Alpha > 0.01f) _haze.Add(new HazeItem(f.Foot, f.Size.X * HazeWidthMul, f.Size.Y * 0.9f * HazeHeightMul, f.Seed, f.Rise * f.Alpha));
+                if (!f.Cast && f.Alpha > 0.01f) _haze.Add(new HazeItem(f.Foot, f.Size.X * HazeWidthMul, f.Size.Y * 0.9f * HazeHeightMul, f.Seed, f.Rise * f.Alpha * (f.TorchLean.HasValue ? 0.28f : 1f)));
             DrawHaze(batch, pixel, scene, p);
         }
     }

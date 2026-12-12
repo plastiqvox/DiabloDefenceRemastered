@@ -102,7 +102,7 @@ public sealed class Particles
 
     // ── 주인공 시전 오라(2026-11-23 사용자 요청 "스프라이트에 들어 있던 시전 효과를 빼고 광원으로", 이어서 "원작 느낌으로 — 원작 픽셀 없이 엔진 효과") ──
     // 시전 그림(cast_fire·cast_lightning·cast_magic)은 리마스터 팩에서 효과를 걷어낸 같은 몸 동작이고, 원소는 엔진이 그린다:
-    // 불 = 발밑 생성·소멸 원화(FireCastArt), 번개 = 발밑 상승 전류(LightningCastArt), 빙결 = 글레이셜 스파이크 폭발 그림 겹침·몸 서리 덧칠(WorldRenderer.CastFrost) + 결정 반짝임,
+    // 불 = 발밑 입체 불길(FireCastArt), 번개 = 발밑 상승 전류(LightningCastArt), 빙결 = 글레이셜 스파이크 폭발 그림 겹침·몸 서리 덧칠(WorldRenderer.CastFrost) + 결정 반짝임,
     // 마법·독 = 몸을 감아 도는 띠(WorldRenderer.CastSwirl) + 빛점. 종류는 시전 동작이 아니라 주문 원소(빙결 주문도 번개 시전 동작을 씀). 불 빛은 FireCastArt, 나머지는 CastAura 점 빛.
 
     /// <summary>입자 크기가 이 이상인 전기 줄기는 벼락 모양으로 그린다(<c>WorldRenderer.Bolt</c>).</summary>

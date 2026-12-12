@@ -26,7 +26,7 @@ public sealed class TorchFx : IDisposable
                                float EmberSize, float EmberRise, float EmberSide,
                                float SmokeSize, float SmokeGrow, float SmokeAlpha, float SmokeRise, Rgb SmokeLit, Rgb SmokeDark);
 
-    /// <summary>3D 방 벽 횃불: 불꽃 꼭대기 한 점에서 굵은 연기가 천장까지.</summary>
+    /// <summary>3D 방 횃불과 화로의 불씨·연기. 벽 횃불은 불길 크기에 맞춰 작게 낸다.</summary>
     public static readonly Style Torch = new(512, 384, 0.07f, 0.16f, 1.3f, 3.2f, 1.2f, 38f, 14f, 22f, 3.5f, 1f, 95f, new(120, 100, 82), new(34, 31, 29));
     /// <summary>
     /// 타는 적: 몸 둘레에서 잔불이 자주 튀고(짧게) 옅고 짙은 연기가 머리 위로 조금 오른다. 적이 움직이면 연기가 뒤에 남아 꼬리가 된다.
@@ -43,7 +43,7 @@ public sealed class TorchFx : IDisposable
     private readonly Ember[] _embers;
     private readonly Smoke[] _smokes;
     private int _emberCount, _emberNext, _smokeCount, _smokeNext;
-    private readonly List<(Vector2 At, Vector2 Spread)> _sources = new(32);
+    private readonly List<(Vector2 At, Vector2 Spread, float Scale)> _sources = new(32);
     private readonly Texture2D[] _cloud;
     private readonly Random _rng = new(0x70C4);
     private int _lastTick = -1;
@@ -63,7 +63,7 @@ public sealed class TorchFx : IDisposable
     public void BeginFrame() => _sources.Clear();
 
     /// <summary>보이는 내는 곳 하나(월드 px) — 횃불은 불꽃 꼭대기 한 점. <paramref name="spread"/> = 그 점 둘레 상자(가로 ±X, 위로 Y — 타는 몸).</summary>
-    public void Source(Vector2 at, Vector2 spread = default) => _sources.Add((at, spread));
+    public void Source(Vector2 at, Vector2 spread = default, float scale = 1f) => _sources.Add((at, spread, scale));
 
     /// <summary>스테이지 틱이 넘어갔으면 횃불마다 새 불씨·연기. 틱이 거꾸로 가면(새 월드) 모두 비운다.</summary>
     public void Update(int stageTick)
@@ -74,16 +74,16 @@ public sealed class TorchFx : IDisposable
         _lastTick = stageTick;
         var now = stageTick * World.Dt;
         var st = _style;
-        foreach (var (top, spread) in _sources)
+        foreach (var (top, spread, scale) in _sources)
             for (var s = 0; s < steps; s++)
             {
-                if (U() < st.EmberChance)
+                if (U() < st.EmberChance * scale)
                 {
                     _embers[_emberNext] = new Ember
                     {
                         Origin = top + new Vector2((U() * 2f - 1f) * (3f + spread.X), U() * 3f - U() * spread.Y),
                         Vel = new Vector2((U() * 2f - 1f) * st.EmberSide, -st.EmberRise * (1f + 1.05f * U())),
-                        Born = now, Life = st.EmberLife * (0.6f + 0.6f * U()), Size = st.EmberSize * (1f + 1.1f * U()), Phase = U() * MathF.Tau,
+                        Born = now, Life = st.EmberLife * (0.6f + 0.6f * U()), Size = st.EmberSize * scale * (1f + 1.1f * U()), Phase = U() * MathF.Tau,
                     };
                     _emberNext = (_emberNext + 1) % _embers.Length;
                     if (_emberCount < _embers.Length) _emberCount++;
@@ -94,7 +94,7 @@ public sealed class TorchFx : IDisposable
                     _smokes[_smokeNext] = new Smoke
                     {
                         Origin = top + new Vector2((U() * 2f - 1f) * (2f + spread.X * 0.7f), -2f - spread.Y * (0.5f + 0.5f * U())),
-                        Born = now, Life = st.SmokeLife * (0.75f + 0.5f * U()), Size = st.SmokeSize * (0.8f + 0.4f * U()),
+                        Born = now, Life = st.SmokeLife * (0.75f + 0.5f * U()), Size = st.SmokeSize * MathF.Sqrt(scale) * (0.8f + 0.4f * U()),
                         Drift = (U() * 2f - 1f) * 22f, Rot = U() * MathF.Tau, Spin = (U() * 2f - 1f) * 0.5f, Tex = _rng.Next(_cloud.Length),
                     };
                     _smokeNext = (_smokeNext + 1) % _smokes.Length;
@@ -155,9 +155,10 @@ public sealed class TorchFx : IDisposable
             var flicker = 0.75f + 0.25f * MathF.Sin(age * 23f + e.Phase * 3f);
             var a = (1f - k) * flicker;
             var c = Lerp(EmberHot, EmberCool, k);
+            // 작은 불씨가 식을 때 크기가 한 픽셀씩 튀지 않도록 소수점 좌표를 유지한다.
             var r = e.Size * (1.6f - 0.6f * k);
-            batch.Draw(dot, new Rectangle((int)MathF.Round(pos.X - r * 2f), (int)MathF.Round(pos.Y - r * 2f), (int)MathF.Ceiling(r * 4f), (int)MathF.Ceiling(r * 4f)),
-                       src, new Color(c.R / 255f * a, c.G / 255f * a, c.B / 255f * a, 1f));
+            BatchX.Blit(batch, dot, new RectF(pos.X - r, pos.Y - r, pos.X + r, pos.Y + r),
+                        src, new Color(c.R / 255f * a, c.G / 255f * a, c.B / 255f * a, 1f));
         }
         if (begun) batch.End();
     }

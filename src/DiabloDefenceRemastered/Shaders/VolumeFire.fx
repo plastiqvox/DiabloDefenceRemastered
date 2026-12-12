@@ -4,7 +4,7 @@
 //  색    = 온도(밀도 × 높이 낮을수록 뜨거움) → 흰 노랑 심 · 주황 · 붉은 끝 · 어두운 꼭대기(흑체 근사).
 //  합성  = 앞에서 뒤로 쌓아 미리 곱한 알파: 대부분 발광(더함), 조금은 뒤를 가림(불 몸). 빛 곱한 뒤에 그려 스스로 빛나고 블룸이 번진다.
 // 가림: 방 메시 깊이(꼭짓점 — 판이 선 높이로 PoisonCloud.fx 와 같은 식), 앞에 선 유닛·벽은 바닥 y 버퍼(FrostNova.fx 와 같은 해독).
-// 꼭짓점 색: r = 씨앗, g = 솟음(처음 번질 때 0 → 1), a = 세기(꺼질 때).
+// 꼭짓점 색: r = 씨앗, g = 솟음(처음 번질 때 0 → 1), b = 벽 횃불 기울기, a = 세기(꺼질 때).
 #if OPENGL
     #define SV_POSITION POSITION
     #define VS_SHADERMODEL vs_3_0
@@ -175,6 +175,82 @@ float4 WallPS(VSOut i) : COLOR0
 }
 
 technique Wall { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL WallPS(); } };
+
+// 벽 횃불. 심지 하나에서 시작해 위로 갈수록 휘어지는 불길을 등각 시선으로 적분한다.
+// 깊이 d가 카메라 쪽으로 1px 가까워지면 화면에서는 0.5px 아래에 맺힌다.
+float4 TorchPS(VSOut i) : COLOR0
+{
+    if (Hidden(i.World)) return 0;
+    float x = (i.Tex.x - 0.5) * 24.0;
+    float y = (FOOT - i.Tex.y) * 34.0;
+    float seed = i.Color.r;
+    float lean = i.Color.b * 2.0 - 1.0;
+    float flow = Time * (1.12 + 0.38 * seed);
+    // 헝겊 양옆에서 따로 올라오는 작은 불길. 한쪽이 먼저 꺼지면서 끝이 갈라진다.
+    float2 side = tex3Dlod(NoiseSampler, float4(seed * 3.8, flow * 0.56, 0.71, 0)).rg;
+    float4 fire = 0;
+    [unroll] for (int s = 0; s < STEPS; s++)
+    {
+        float d = 6.0 - (s + 0.5) * (12.0 / STEPS);
+        float h = y + 0.5 * d;
+        float u = saturate(h / 26.0);
+        // 큰 소용돌이로 중심선을 굽히고, 더 빠른 작은 소용돌이로 끝을 갈라 준다.
+        float3 q = float3(x * 0.027 + seed, d * 0.029 + seed * 3.1, h * 0.022 - flow);
+        float3 swirl = tex3Dlod(NoiseSampler, float4(q, 0)).rgb - 0.5;
+        float2 axis = float2(lean * 5.4 * u, 0) + swirl.rg * (0.85 + u * 10.0);
+        float2 local = float2(x, d) - axis;
+        float width = (3.6 + 1.5 * smoothstep(-1.0, 4.0, h)) * (1.0 - 0.91 * u);
+        float radial = length(local) / width;
+        float curl = swirl.g + swirl.b + 0.75 * (tex3Dlod(NoiseSampler, float4(q * 1.8, 0)).g - 0.5);
+        float tip = local.x < 0 ? side.x : side.y;
+        float branch = length(float2(abs(local.x) - 1.6 - 5.3 * u, local.y + swirl.r * 3.0));
+        float fringe = 1.0 - branch / (2.7 - 1.6 * u) - smoothstep(0.1, 0.2 + 0.64 * tip, u);
+        float density = max(1.0 - radial, fringe) + curl * (0.33 + 1.12 * u);
+        density *= smoothstep(-2.0, 1.8, h) * (1.0 - smoothstep(14.0, 27.0, h - swirl.r * 10.0));
+        float alpha = smoothstep(0.08, 0.75, density) * 0.49;
+        float heat = saturate(1.12 - 0.92 * u - 0.59 * min(radial, 1.0) + 0.52 * curl);
+        float3 tint = lerp(float3(0.88, 0.097, 0.012), float3(1.0, 0.48, 0.046), smoothstep(0.0, 0.59, heat));
+        tint = lerp(tint, float3(1.0, 0.94, 0.61), smoothstep(0.65, 1.0, heat));
+        fire += (1.0 - fire.a) * float4(tint * (1.02 + 0.31 * heat), 1.0) * alpha;
+    }
+    return fire;
+}
+
+technique Torch { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL TorchPS(); } };
+
+// 불 주문 시전. 발 주변의 빈 고리를 앞에서 뒤로 훑는다. 시선 쪽은 낮게 열어 발과 옷자락이 보이게 한다.
+float4 CastPS(VSOut i) : COLOR0
+{
+    float ground = GroundAt(i.World);
+    float x = (i.Tex.x - 0.5) * 64.0;
+    float y = FootY - i.World.y;
+    float rise = i.Color.g;
+    float seed = i.Color.r * 7.1;
+    float radius = 16.0 + 5.0 * rise;
+    float4 fire = 0;
+    [loop] for (int s = 0; s < 20; s++)
+    {
+        float d = 27.0 - (s + 0.5) * 2.7;
+        float h = y + d * 0.5;
+        if (h < -0.8 || ground > FootY + d * 0.5 + 0.2) continue;
+        float radial = length(float2(x, d)) - radius;
+        if (abs(radial) > 8.0) continue;
+        float side = smoothstep(0.0, 17.0, abs(x));
+        float u = h / (1.5 + rise * (4.0 + 14.0 * side));
+        float3 q = float3(x * 0.026 + seed, d * 0.021, h * 0.019 - Time * 1.05);
+        float3 swirl = tex3Dlod(NoiseSampler, float4(q, 0)).rgb - 0.5;
+        float detail = tex3Dlod(NoiseSampler, float4(q * 1.8 + swirl * 0.23, 0)).g - 0.5;
+        float edge = abs(radial + swirl.r * (2.5 + 7.0 * u) + detail * 1.6);
+        float density = 0.97 - edge * 0.29 - u + (swirl.g + swirl.b * 0.35 + detail * 0.55) * (0.72 + 0.65 * u);
+        float a = smoothstep(0.02, 0.85, density) * smoothstep(-0.8, 1.4, h) * (1.0 - smoothstep(0.55, 1.15, u));
+        a *= 0.12 + 0.42 * side;
+        float heat = saturate(0.65 * density + 0.36 - 0.44 * u);
+        fire += (1.0 - fire.a) * float4(Ramp(heat), 1.0) * a;
+    }
+    return float4(fire.rgb * 0.92, fire.a * 0.64) * i.Color.a;
+}
+
+technique Cast { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL CastPS(); } };
 
 // 날아가는 불덩이(2026-12-02 사용자 "오렌지 공이 날아가는 느낌 — 공은 빛나고 둘레에 파이어 월·터짐처럼 불이 일렁이게"):
 // 처음엔 뜨거운 공 + 뒤로 가늘어지는 꼬리 덩이 하나(주황 공). 이제 가운데는 작고 하얗게 빛나는 심(+ 빛무리 — 더하기, 가림 없음),

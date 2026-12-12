@@ -39,9 +39,11 @@ internal readonly record struct RoyalHall(float Age, float SealRed, Vector2 Thro
     }
 
     // royal_hall의 화로 끝은 앞문 2.41칸, 중앙 2.19칸이다. 벽 횃불은 1.95칸 아래에 있다.
+    public static bool IsBrazier(XnaVector3 tip) => tip.Z >= 2f;
+
     public float Flame(XnaVector3 tip)
     {
-        if (tip.Z < 2f) return 1f;
+        if (!IsBrazier(tip)) return 1f;
         // 남서 입구 → 남동문 → 중앙 문장 양옆. 각 쌍은 화면 왼쪽부터 켠다.
         var order = tip switch
         {

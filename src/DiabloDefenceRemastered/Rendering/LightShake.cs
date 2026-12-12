@@ -3,7 +3,7 @@ namespace DiabloDefenceRemastered.Rendering;
 /// <summary>
 /// 그림자 흔들림(2026-11-29 사용자 "횃불이 일렁일 때 빛 위치를 1~2px 흔들어 그림자도 같이 떨리게", "방 등불·2D 맵 불빛에도"): 불빛의 자리를 일렁임 박자의 사인 둘로 조금 흔든다.
 /// 셰이더 그림자가 빛 자리에서 다시 계산되므로 둘레 그림자 끝이 같이 떨린다. 빛마다 씨앗(0..1 넷)이 달라 같이 움직이지 않는다. 그리기 전용 — 시뮬레이션과 무관.
-/// 쓰는 곳: 3D 방 벽 횃불(<c>WorldRenderer.DrawTorches</c>), 켜진 방 등불(<c>CollectEffectLights</c>), 맵 점 빛 가운데 일렁이는 것(<c>flicker</c> &gt; 0 — <see cref="LightRenderer"/>).
+/// 쓰는 곳: 왕의 묘실 화로(<c>WorldRenderer.DrawTorches</c>), 켜진 방 등불(<c>CollectEffectLights</c>), 맵 점 빛 가운데 일렁이는 것(<c>flicker</c> &gt; 0 — <see cref="LightRenderer"/>).
 /// </summary>
 public static class LightShake
 {
