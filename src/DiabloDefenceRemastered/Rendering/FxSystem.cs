@@ -82,6 +82,7 @@ public sealed class FxSystem : IWorldBound
         foreach (ref readonly var cue in buffer.Cues.AsSpan())
             if (cue.Kind == CueKind.WeaponFired && cue.Subject is WeaponDef { Element: Element.Lightning } wd)
             {
+                if (wd.Id == "charged_bolt" && _world is not null) ChargedBolts.Launch(_world.Hero.Facing);
                 var profile = FlashProfile(wd);
                 if (stageTick - _flashTick < FlashGapTicks && profile.Strength <= _flashStrength) continue;
                 _flashTick = stageTick;
@@ -99,7 +100,7 @@ public sealed class FxSystem : IWorldBound
         Clear();
     }
 
-    /// <summary>피해 숫자의 적을 찾을 월드(바닥 피 자국 — 피가 나는 적인지·최대 체력).</summary>
+    /// <summary>피격 대상의 출혈 여부와 발사 순간의 주인공 방향을 읽을 월드.</summary>
     private World? _world;
 
     /// <summary>그을음 대신 바닥 용암(<see cref="VolumeFireArt"/>)이 남는 폭발 이펙트 id — 입체 불 셰이더가 없으면 null(그을음 그대로).</summary>

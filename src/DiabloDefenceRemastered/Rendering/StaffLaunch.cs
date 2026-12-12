@@ -9,7 +9,7 @@ namespace DiabloDefenceRemastered.Rendering;
 /// 그래서 지금은:
 /// <list type="bullet">
 /// <item>투사체: 주인공 발에서 나간 탄은 그림만 손 높이(<see cref="HandHeight"/>)까지 띄워(<see cref="Rise"/>) 판 궤도 위를 곧게 난다. 그림마다 원래 띄우던 높이가 달라 모자란 몫만 더한다.</item>
-/// <item>번개·체인 라이트닝·차지드 볼트(경로 그림): 첫 점을 방향별 손 자리(<see cref="Hand"/>)로.</item>
+/// <item>번개·체인 라이트닝은 첫 점을 방향별 손 자리(<see cref="Hand"/>)로 옮긴다. 차지드 볼트는 <see cref="ChargedBoltArt.Hand"/>에서 지면으로 내려간다.</item>
 /// <item>인페르노만 지팡이 끝(<see cref="TipOffset"/> — 그리기가 프레임마다 <see cref="Begin"/> 으로 넣음, 원화 tips 가 없으면 null).</item>
 /// </list>
 /// 한 번에 그리기(WorldRenderer) 하나라 정적으로 둔다. 판이 바뀌면 <see cref="Clear"/>.

@@ -2258,7 +2258,10 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var firePulse = chargedBolt ? 0.85f : modernLightning ? 0.42f : modernInferno ? 0.45f : modernFire ? 0.72f * (0.90f + 0.10f * MathF.Sin((p.Age + _alphaInterp * World.Dt) * 23f + p.Id.Slot)) : 1f;
             var color = modernInferno ? InfernoArt.LightColor(pl.Color, p.Age + _alphaInterp * World.Dt) : pl.Color;
             if (p.Def.Id == "pj_chain_lightning") color = LightningBoltArt.ChainLight;
-            f.ShortLights.Add(new PointLight(StaffLaunch.Pos(p, _alphaInterp), pl.Radius * (p.Scale > 0f ? p.Scale : 1f) * (modernLightning && !chargedBolt ? 0.55f : 1f), color, pl.Intensity * firePulse, pl.Height));
+            var projectileLight = new PointLight(StaffLaunch.Pos(p, _alphaInterp), pl.Radius * (p.Scale > 0f ? p.Scale : 1f) * (modernLightning && !chargedBolt ? 0.55f : 1f), color, pl.Intensity * firePulse, pl.Height);
+            if (chargedBolt && modernLightning)
+                projectileLight = Fx.ChargedBolts.AdjustLight(p.Id, projectileLight, p.Age - (1f - _alphaInterp) * World.Dt);
+            f.ShortLights.Add(projectileLight);
             AddHeat(f);
             // 빙결 탄은 그림 모양 빛을 찍지 않는다(2026-11-29 사용자 "빙결 마법은 잔상에 광원보다 김이 나도록" — 파편마다 키운 그림이 빛 지도·발광·블룸으로 하얀 점 무리를 남겼다). 점 빛·김(FrostMist)은 그대로
             if (pl.Fx == LightFx.Frost) continue;

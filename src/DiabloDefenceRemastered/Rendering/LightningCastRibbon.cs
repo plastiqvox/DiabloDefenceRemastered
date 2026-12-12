@@ -21,8 +21,9 @@ public sealed class LightningCastRibbon : IDisposable
     }
 
     /// <summary>길이를 따라 UV를 잇고 꺾인 이음새는 마이터로 연결한다. 시전 전류는 발 깊이를 넣어 3D 방과 맞물린다.</summary>
-    public void Add(ReadOnlySpan<Vector2> points, ReadOnlySpan<float> widths, Texture2D texture, float alpha, uint seed, float footY = 0f, bool groundPlane = false, float depthLift = 0f, Color? tint = null, float widthScale = 1f, bool fadeEnds = true)
+    public void Add(ReadOnlySpan<Vector2> points, ReadOnlySpan<float> widths, Texture2D texture, float alpha, uint seed, float footY = 0f, bool groundPlane = false, float depthLift = 0f, Color? tint = null, float widthScale = 1f, bool fadeEnds = true, ReadOnlySpan<float> pointLifts = default)
     {
+        if (!pointLifts.IsEmpty && pointLifts.Length != points.Length) return;
         if (points.Length < 2 || points.Length > 65 || widths.Length != points.Length - 1 || alpha <= 0f) return;
         _texture = texture;
         var needed = _count + (points.Length - 1) * 6;
@@ -57,10 +58,12 @@ public sealed class LightningCastRibbon : IDisposable
             var gain = footY > 0f ? 2.2f : 1f;
             var c0 = Tint(alpha * (fadeEnds && i == 0 ? 0.35f : 1f), gain, tint);
             var c1 = Tint(alpha * (fadeEnds && i + 1 == points.Length - 1 ? 0.15f : 1f), gain, tint);
-            var a = Vertex(left[i], u[i], 0f, c0, footY, groundPlane, depthLift);
-            var b = Vertex(right[i], u[i], 1f, c0, footY, groundPlane, depthLift);
-            var c = Vertex(left[i + 1], u[i + 1], 0f, c1, footY, groundPlane, depthLift);
-            var d = Vertex(right[i + 1], u[i + 1], 1f, c1, footY, groundPlane, depthLift);
+            var lift0 = pointLifts.IsEmpty ? depthLift : pointLifts[i];
+            var lift1 = pointLifts.IsEmpty ? depthLift : pointLifts[i + 1];
+            var a = Vertex(left[i], u[i], 0f, c0, footY, groundPlane, lift0);
+            var b = Vertex(right[i], u[i], 1f, c0, footY, groundPlane, lift0);
+            var c = Vertex(left[i + 1], u[i + 1], 0f, c1, footY, groundPlane, lift1);
+            var d = Vertex(right[i + 1], u[i + 1], 1f, c1, footY, groundPlane, lift1);
             _vertices[_count++] = a;
             _vertices[_count++] = b;
             _vertices[_count++] = c;

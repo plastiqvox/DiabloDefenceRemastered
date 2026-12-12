@@ -127,6 +127,7 @@ public sealed class PreviewScene : IScene, IDisposable
         {
             _renderer = new WorldRenderer(_app);
             _renderer.Attach(_world);
+            if (_target == "charged-bolts") _renderer.Fx.Attach(_world);
             if (_target == "meteor") SetupMeteor(_world);
             if (_target == "fire-wall") SetupFireWall(_world);
             if (_target == "inferno") SetupInferno(_world);
