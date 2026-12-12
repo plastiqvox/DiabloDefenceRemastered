@@ -16,10 +16,14 @@ namespace DiabloDefenceRemastered.App;
 public static class WindowControl
 {
     public const string NoActivationVar = "SDL_WINDOW_NO_ACTIVATION_WHEN_SHOWN";
+    private const string DirectInputVar = "SDL_DIRECTINPUT_ENABLED";
     public const string OpenAlDriversVar = "ALSOFT_DRIVERS";
 
     public static void BeforeCreate(DevOptions o)
     {
+        // 키보드·마우스만 쓰는 게임에서 SDL의 구형 패드 탐색이 창 생성을 수십 초 막을 수 있다.
+        if (OperatingSystem.IsWindows() && Environment.GetEnvironmentVariable(DirectInputVar) is null)
+            Environment.SetEnvironmentVariable(DirectInputVar, "0");
         if (o.EffectiveBackground) Environment.SetEnvironmentVariable(NoActivationVar, "1");
         if (o.NullAudioDevice) Environment.SetEnvironmentVariable(OpenAlDriversVar, "null");
     }
