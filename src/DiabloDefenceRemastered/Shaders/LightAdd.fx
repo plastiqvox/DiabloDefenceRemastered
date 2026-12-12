@@ -52,6 +52,14 @@ float AoWallHeight;      // 밑동 어둡게가 닿는 높이(월드 px)
 float AoWide;            // 넓은 범위 바닥 가림 세기(사방 먼 데까지 높은 벽이면 이만큼 더 어둡게)
 float AoCorner;          // 벽 안쪽 모서리 어둡게 세기
 
+texture AlbedoTexture;
+sampler2D AlbedoSampler : register(s4) = sampler_state
+{
+    Texture = <AlbedoTexture>;
+    MinFilter = Linear; MagFilter = Linear; MipFilter = Point;
+    AddressU = Clamp; AddressV = Clamp;
+};
+
 // 0번 칸은 SpriteBatch 가 패스 적용 뒤 늘 그리는 텍스처(1px 흰색)로 덮는다 — 바닥·막힘 지도는 1·2번 칸에 고정하고, 0번 샘플러는 지워지지 않게 출력에 곱한다(값 1)
 texture SpriteTexture;
 sampler2D SpriteSampler : register(s0) = sampler_state { Texture = <SpriteTexture>; };
@@ -266,6 +274,49 @@ float AoHeight(float2 p)
     return tex2Dlod(OccSampler, float4(CellUv(p), 0, 0)).r * OccHeight;
 }
 
+// 한 번 튕긴 확산광. 선형 표면색 × 직접광을 모아 색 번짐을 만들고, 강한 주문의 한 점이 방 전체를 물들이지 않게 제한한다.
+float3 Reflected(float2 uv)
+{
+    return min(0.65, tex2D(SpriteSampler, uv).rgb * tex2D(AlbedoSampler, uv).rgb);
+}
+
+float4 RadiancePS(VSOut input) : COLOR0
+{
+    float2 uv = input.Tex;
+    float2 d = 1.0 / ViewSize;
+    float3 energy = (Reflected(uv + d) + Reflected(uv - d) + Reflected(uv + float2(d.x, -d.y)) + Reflected(uv + float2(-d.x, d.y))) * 0.25;
+    float4 g = tex2D(GroundSampler, uv);
+    float h = g.a > 0.5 ? max(0.0, GroundY(g) - (Camera.y + uv.y * ViewSize.y)) : 0.0;
+    return float4(energy, h);
+}
+
+float4 BouncePS(VSOut input) : COLOR0
+{
+    float2 uv = input.Tex;
+    float2 world = Camera + uv * ViewSize;
+    float h = tex2D(SpriteSampler, uv).a;
+    float3 sum = 0.0;
+    // 등각 바닥 위 타원 안을 고정된 나선으로 훑는다. 중간에 높은 벽이 있거나 실제 높이 차가 크면 덜 받는다.
+    float2 dir = float2(1, 0);
+    [loop] for (int i = 0; i < 32; i++)
+    {
+        float2 delta = dir * float2(1, 0.62) * (10.0 + 3.1 * i);
+        dir = float2(-0.737369 * dir.x - 0.675490 * dir.y, 0.675490 * dir.x - 0.737369 * dir.y);
+        float2 q = uv + delta / ViewSize;
+        float4 src = tex2Dlod(SpriteSampler, float4(q, 0, 0));
+        float mid = (h + src.a) * 0.5;
+        float blocker = AoHeight(world + 0.5 * delta + float2(0, mid));
+        float visible = 1.0 - smoothstep(5.0, 32.0, blocker - mid);
+        float2 edge = saturate(min(q, 1.0 - q) * ViewSize / 12.0);
+        float dh = (src.a - h) / 54.0;
+        sum += src.rgb * (edge.x * edge.y * visible / (1.0 + dh * dh));
+    }
+    // 약한 간접광은 벽감에 남기고, 여러 광원이 겹쳐도 원래 색 비율을 유지하며 밝기를 제한한다.
+    float3 indirect = sum / 32.0;
+    float peak = max(indirect.r, max(indirect.g, indirect.b));
+    return float4(indirect * (1.55 / (1.0 + 15.0 * peak)), 0);
+}
+
 float4 AoPS(VSOut input) : COLOR0
 {
     float2 world = RectMin + input.Tex * RectSize;
@@ -307,11 +358,15 @@ float4 AoPS(VSOut input) : COLOR0
     {
         // 바닥: 둘레 8방향(픽셀마다 잡음으로 돌림) × 거리 8·18·32 에서 물체 높이 ÷ 거리(올려다보는 기울기) — 가까울수록 무겁게
         float j = Ign(world) * 0.7853982;
-        float occ = 0.0, wide = 0.0;
+        float occ = 0.0, wide = 0.0, contact = 0.0;
         [loop] for (int i = 0; i < 8; i++)
         {
             float a = j + i * 0.7853982;
             float2 dir = float2(cos(a), sin(a) * 0.5);              // 바닥 원(등각이라 세로 반)
+            // 실제 발과 기둥 밑동에 닿은 바닥만 좁게 가린다. 위로 들린 팔과 무기에는 그림자를 붙이지 않는다.
+            float2 offset = dir * 4.0;
+            float4 nearG = tex2Dlod(GroundSampler, float4(screenUv + offset / ViewSize, 0, 0));
+            contact += nearG.a * (1.0 - smoothstep(2.0, 8.0, abs(GroundY(nearG) - world.y)));
             occ += 0.5 * saturate(AoHeight(world + dir * 8.0) / 12.0)
                  + 0.3 * saturate(AoHeight(world + dir * 18.0) / 27.0)
                  + 0.2 * saturate(AoHeight(world + dir * 32.0) / 48.0);
@@ -319,9 +374,28 @@ float4 AoPS(VSOut input) : COLOR0
                   + 0.4 * saturate(AoHeight(world + dir * 96.0) / 144.0);
         }
         ao = (1.0 - AoStrength * occ / 8.0) * (1.0 - AoWide * wide / 8.0);
+        ao *= 1.0 - 0.52 * (contact / 8.0);
     }
     return float4(lerp(1.0, ao, keep).xxx, 1);
 }
+
+technique Radiance
+{
+    pass P0
+    {
+        VertexShader = compile VS_SHADERMODEL MainVS();
+        PixelShader = compile PS_SHADERMODEL RadiancePS();
+    }
+};
+
+technique Bounce
+{
+    pass P0
+    {
+        VertexShader = compile VS_SHADERMODEL MainVS();
+        PixelShader = compile PS_SHADERMODEL BouncePS();
+    }
+};
 
 technique Ao
 {

@@ -1,5 +1,5 @@
 // 마지막 출력(월드 그림을 PresentRT 로 옮길 때 — UI 는 이 뒤에 그려 그대로). 차례대로:
-// ① 밝기(2026-11-29 그래픽 설정): 출력 = 색^Gamma(1 보다 작으면 어두운 쪽이 밝아짐). 검정·흰색은 그대로.
+// ① 대비 적응형 선명화 뒤 밝기(그래픽 설정): 출력 = 색^Gamma(1 보다 작으면 어두운 쪽이 밝아짐). 검정·흰색은 그대로.
 // ② 색 보정(2026-11-30 사용자 "그래픽 좋게 — 추천대로"): 그늘은 차갑게·밝은 곳은 따뜻하게 나눠 곱하고(검정은 검정 그대로), 채도·대비를 조금.
 //    횃불 빛이 주황으로 겹쳐도 그늘이 푸르스름해 색이 갈려 보인다.
 // ③ 디더링: 8비트 타깃의 어두운 그라데이션 줄무늬(밴딩)를 ±1 단계 삼각 잡음으로 흩뜨린다 — 늘 켬(눈에 띄지 않음).
@@ -57,9 +57,29 @@ float Hash(float2 p)
     return frac((p.x + p.y) * p.x);
 }
 
+static const float3 W = float3(0.2126, 0.7152, 0.0722);
+
+// CAS의 십자 표본을 휘도에 적용한다. 출력 1px 간격으로 읽고 어두운 노이즈와 큰 명암 단차는 건드리지 않는다.
+float3 Sharpen(float2 uv, float3 center)
+{
+    float2 px = 1.0 / PixelSize;
+    float l = dot(tex2D(SpriteSampler, uv - float2(px.x, 0)).rgb, W);
+    float r = dot(tex2D(SpriteSampler, uv + float2(px.x, 0)).rgb, W);
+    float u = dot(tex2D(SpriteSampler, uv - float2(0, px.y)).rgb, W);
+    float d = dot(tex2D(SpriteSampler, uv + float2(0, px.y)).rgb, W);
+    float y = dot(center, W);
+    float lo = min(y, min(min(l, r), min(u, d)));
+    float hi = max(y, max(max(l, r), max(u, d)));
+    float amp = sqrt(saturate(min(lo, 1.0 - hi) / max(hi, 0.001)));
+    float weight = -0.115 * amp * smoothstep(0.035, 0.18, y) * (1.0 - smoothstep(0.18, 0.46, hi - lo));
+    float detail = (l + r + u + d - 4.0 * y) * weight / (1.0 + 4.0 * weight);
+    return center * (1.0 + clamp(detail, -0.035, 0.035) / max(y, 0.08));
+}
+
 float4 MainPS(VSOut input) : COLOR0
 {
     float4 c = tex2D(SpriteSampler, input.Tex) * input.Color;
+    c.rgb = Sharpen(input.Tex, c.rgb);
     float2 radial = input.Tex - 0.5;
     if (Aberration > 0.0)
     {
@@ -69,17 +89,18 @@ float4 MainPS(VSOut input) : COLOR0
     }
     float3 rgb = pow(max(c.rgb, 0.0), Gamma);
 
-    const float3 W = float3(0.2126, 0.7152, 0.0722);
     float lum = dot(rgb, W);
-    float shadow = 1.0 - smoothstep(0.0, 0.5, lum);
-    float high = smoothstep(0.3, 1.0, lum);
+    // 따뜻한 불빛은 암부의 청색 보정에서, 차가운 빛과 흰색은 황금색 보정에서 뺀다.
+    float warm = smoothstep(0.015, 0.18, rgb.r - rgb.b);
+    float shadow = (1.0 - smoothstep(0.09, 0.52, lum)) * (1.0 - warm);
+    float high = smoothstep(0.12, 0.65, lum) * (1.0 - smoothstep(0.78, 1.0, lum)) * warm;
     rgb *= lerp(float3(1.0, 1.0, 1.0), ShadowTint, shadow);
     rgb *= lerp(float3(1.0, 1.0, 1.0), HighTint, high);
     lum = dot(rgb, W);
     rgb = max(lerp(float3(lum, lum, lum), rgb, Saturation), 0.0);
-    // 대비: 가운데(0.5)를 두고 S 곡선 — 아주 어두운 쪽은 거의 그대로(검정이 뭉개지지 않게 x² 무게)
+    // 대비는 중간 밝기부터 서서히 올려 그늘 속 계조를 남긴다.
     float3 s = rgb * rgb * (3.0 - 2.0 * rgb);
-    rgb = lerp(rgb, s, Contrast * saturate(rgb * 4.0));
+    rgb = lerp(rgb, s, Contrast * smoothstep(0.055, 0.40, lum));
 
     if (Vignette > 0.0)
     {

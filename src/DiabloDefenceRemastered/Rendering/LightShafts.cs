@@ -36,6 +36,16 @@ public sealed class LightShafts : IDisposable
     private readonly Texture2D _dot;
     private RenderTarget2D? _rt;
 
+    // 방 중심에서 가로·세로 반경에 대한 비율로 지정한 천장 틈. 중심 문장과 양쪽 회랑에 폭이 다른 빛을 둔다.
+    private readonly record struct Opening(float X, float Y, float Radius, float Power);
+    private static readonly Opening[] Openings =
+    [
+        new(0f, 0f, 82f, 1f), new(-0.39f, -0.20f, 51f, 0.68f), new(0.34f, -0.28f, 63f, 0.78f),
+        new(-0.39f, 0.29f, 60f, 0.76f), new(0.15f, 0.54f, 52f, 0.64f),
+    ];
+    private const float SkySlope = 0.48f, SkyHeight = 310f;
+    private Vector2 _roomCenter, _roomRadius;
+
     private readonly record struct Mote(Vector2 Origin, Vector2 Drift, float Height, float Size, float Phase, float Twinkle);
 
     private static readonly BlendState Add = new()
@@ -98,14 +108,54 @@ public sealed class LightShafts : IDisposable
         p["Time"]?.SetValue(time);
     }
 
+    private Vector2 Foot(Opening o) => _roomCenter + _roomRadius * new Vector2(o.X, o.Y);
+
+    private void SetRoom(IsoMath iso, Texture2D heights, int heightCells)
+    {
+        _roomRadius = new Vector2(32f * iso.N, 16f * iso.N);
+        _roomCenter = _roomRadius + new Vector2(0f, iso.H);
+        var p = _effect.Parameters;
+        p["Iso"]?.SetValue(new Microsoft.Xna.Framework.Vector4(32f * iso.N, iso.H + 16f, iso.N, heightCells));
+        p["OccHeight"]?.SetValue(RoomHeightMap.MaxZ * RoomHeightMap.ZPx);
+        p["OccTexture"]?.SetValue(heights);
+        p["SkySlope"]?.SetValue(SkySlope);
+        p["SkyHeight"]?.SetValue(SkyHeight);
+    }
+
+    // 빛 지도에는 원래 해상도로 빛이 닿은 면만 그린다. 공기 산란은 뒤에서 기존 빛줄기 타깃에 더한다.
+    public void DrawSkylight(SpriteBatch batch, Matrix toLight, Int2 size, Vector2 camera, Vector2 viewSize, IsoMath iso,
+                             Texture2D heights, int heightCells, RenderTarget2D ground, Texture2D pixel)
+    {
+        Common(camera, viewSize, ground, 0f);
+        SetRoom(iso, heights, heightCells);
+        _effect.Parameters["MatrixTransform"]?.SetValue(toLight * Ortho(size.X, size.Y));
+        DrawOpenings(batch, pixel, camera, viewSize, "SkySurface");
+    }
+
+    private void DrawOpenings(SpriteBatch batch, Texture2D pixel, Vector2 camera, Vector2 viewSize, string technique)
+    {
+        _effect.CurrentTechnique = _effect.Techniques[technique];
+        var p = _effect.Parameters;
+        batch.Begin(SpriteSortMode.Immediate, Add, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone, _effect);
+        foreach (var opening in Openings)
+        {
+            var foot = Foot(opening);
+            var r = opening.Radius;
+            var rect = new RectF(foot.X - SkyHeight * SkySlope - r, foot.Y - SkyHeight - r, foot.X + r * 1.4f, foot.Y + r);
+            if (rect.X1 < camera.X || rect.X0 > camera.X + viewSize.X || rect.Y1 < camera.Y || rect.Y0 > camera.Y + viewSize.Y) continue;
+            p["Sky"]?.SetValue(new Microsoft.Xna.Framework.Vector4(foot.X, foot.Y, r, opening.Power));
+            BatchX.Blit(batch, pixel, rect, new Rectangle(0, 0, 1, 1), Color.White);
+        }
+        batch.End();
+    }
+
     /// <summary>
     /// 빛줄기를 <paramref name="world"/> 에 더한다(끝나면 <paramref name="world"/> 가 걸린 채). <paramref name="heights"/> = 방 높이 지도(<see cref="RoomMesh.Heights"/>),
     /// <paramref name="flatHeight"/> = 높이 0 인 빛을 볼 높이(월드 px).
     /// </summary>
     public void DrawShafts(SpriteBatch batch, RenderTarget2D world, ReadOnlySpan<PointLight> lights, Vector2 camera, Vector2 viewSize,
-                           IsoMath iso, Texture2D heights, int heightCells, RenderTarget2D ground, Texture2D pixel, float time, float flatHeight)
+                           IsoMath iso, Texture2D heights, int heightCells, RenderTarget2D ground, Texture2D pixel, float time, float flatHeight, Texture2D visibility)
     {
-        if (lights.Length == 0) return;
         int w = Math.Max(1, world.Width / Div), h = Math.Max(1, world.Height / Div);
         if (_rt is null || _rt.Width != w || _rt.Height != h)
         {
@@ -115,16 +165,15 @@ public sealed class LightShafts : IDisposable
         Common(camera, viewSize, ground, time);
         var p = _effect.Parameters;
         p["MatrixTransform"]?.SetValue(Matrix.CreateTranslation(-camera.X, -camera.Y, 0f) * Matrix.CreateScale(w / viewSize.X, h / viewSize.Y, 1f) * Ortho(w, h));
-        p["Iso"]?.SetValue(new Microsoft.Xna.Framework.Vector4(32f * iso.N, iso.H + 16f, iso.N, heightCells));
-        p["OccHeight"]?.SetValue(RoomHeightMap.MaxZ * RoomHeightMap.ZPx);
+        SetRoom(iso, heights, heightCells);
         p["OccSoft"]?.SetValue(ShaderLight.OccSoft);
-        p["OccTexture"]?.SetValue(heights);
         p["FogTop"]?.SetValue(FogTop);
         p["FogFall"]?.SetValue(FogFall);
-        _effect.CurrentTechnique = _effect.Techniques["Shaft"];
-
         _device.SetRenderTarget(_rt);
         _device.Clear(Color.Black);
+        p["LightTexture"]?.SetValue(visibility);
+        DrawOpenings(batch, pixel, camera, viewSize, "SkyAir");
+        _effect.CurrentTechnique = _effect.Techniques["Shaft"];
         batch.Begin(SpriteSortMode.Immediate, Add, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone, _effect);
         foreach (var (pos, radius, color, k, height, lantern) in lights)
         {
@@ -155,7 +204,6 @@ public sealed class LightShafts : IDisposable
                           RenderTarget2D ground, float time, float flatHeight)
     {
         var dot = _dot;
-        if (lights.Length == 0) return;
         Common(camera, viewSize, ground, time);
         var p = _effect.Parameters;
         p["MatrixTransform"]?.SetValue(toTarget * Ortho(targetSize.X, targetSize.Y));
@@ -172,6 +220,12 @@ public sealed class LightShafts : IDisposable
             var g = origin + new Vector2(Wrap(raw.X - origin.X, span.X), Wrap(raw.Y - origin.Y, span.Y));
             var hgt = Math.Clamp(m.Height + MathF.Sin(time * 0.4f + m.Phase * 1.3f) * 8f, 0f, MoteMaxHeight);
             float r = 0f, gc = 0f, b = 0f;
+            foreach (var opening in Openings)
+            {
+                var offset = (g + new Vector2(hgt * SkySlope, 0f) - Foot(opening)) / opening.Radius;
+                var v = MathF.Max(0f, 1f - offset.X * offset.X - 4f * offset.Y * offset.Y) * opening.Power;
+                r += v * 0.20f; gc += v * 0.28f; b += v * 0.38f;
+            }
             foreach (var (pos, radius, color, k, height, _) in lights)
             {
                 var lh = height > 0f ? height : flatHeight;

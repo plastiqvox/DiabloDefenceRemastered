@@ -440,7 +440,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         // 예고 불빛을 바닥 면에 맞춤(2026-11-29 사용자 "스킬 붉은 궤적을 바닥 매쉬 면에 맞게"): 셰이더 빛의 바닥 y·법선 버퍼
         if (_groundGlow is not null)
             _groundGlow.Surface = _shaderLight?.GroundRT is { } glowGround ? new GroundGlowRenderer.GlowSurface(glowGround, _shaderLight.NormalRT, cam, world.ViewSize) : null;
-        _light!.Build(batch, f, _arena, _app.Options.Reveal);
+        _light!.Build(batch, f, _arena, _app.Options.Reveal, _worldRT!, _shafts);
         device.SetRenderTarget(_worldRT);
         batch.Begin(SpriteSortMode.Deferred, FogBlend.Multiply, SamplerState.LinearClamp);
         batch.Draw(_light.LightRT, new Rectangle(0, 0, _worldRT!.Width, _worldRT.Height), Color.White);
@@ -479,7 +479,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         {
             var lights = _light.PickedLights;
             var shaftTime = (f.StageTick + _alphaInterp) * World.Dt;
-            _shafts.DrawShafts(batch, _worldRT!, lights, cam, world.ViewSize, _arena.Iso, heightMap, _room.HeightCells, groundRt, prim.Pixel, shaftTime, ShaderLight.FlatLightHeight);
+            _shafts.DrawShafts(batch, _worldRT!, lights, cam, world.ViewSize, _arena.Iso, heightMap, _room.HeightCells, groundRt, prim.Pixel, shaftTime, ShaderLight.FlatLightHeight, _light.VisibilityMask);
             _shafts.DrawMotes(batch, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), lights, cam, world.ViewSize, groundRt, shaftTime, ShaderLight.FlatLightHeight);
         }
         // ── 표시 색 구간(2026-12-02, HdrScene.ToDisplay): 여기부터 7층 끝까지는 HDR 전처럼 표시 색 기준으로 그린다(선형 월드에 그대로 그리면 옅고 뿌옇고 블룸을 잃었다) ───
@@ -1138,6 +1138,21 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                         var cx = (body.X0 + body.X1) * 0.5f;
                         _additive.Add(new GlowDraw(edge, new RectI(0, 0, edge.Width, edge.Height), new RectF(cx - hw, cut - 3f * scale, cx + hw, cut + 3f * scale),
                                                    AshEmber, 0.8f * fogA * (1f - k)));
+                    }
+                }
+            }
+            // 누운 뒤에만 몸 윤곽을 따라 짧은 접촉 그림자. 재로 잘린 부분과 시야 알파도 그대로 따른다.
+            if (_room is not null && _shaderLight is { Ao: true })
+            {
+                var settled = Math.Clamp((anim.Time - (clip.Sprite.Def.Frames - 1) * (clip.FrameTime ?? set.FrameTime)) * 6f, 0f, 1f);
+                if (settled > 0f)
+                {
+                    var d = Math.Clamp(c.Scale, 0.75f, 2f);
+                    for (var side = -1; side <= 1; side += 2)
+                    {
+                        var dx = side * d;
+                        DrawUnit(batch, h.Pages[page], src, new RectF(dest.X0 + dx, dest.Y0 + d, dest.X1 + dx, dest.Y1 + d),
+                                 default, a * settled * 0.18f, dest.Y1);
                     }
                 }
             }
@@ -3606,8 +3621,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     /// 색 보정(2026-11-30 사용자 "그래픽 좋게 — 추천대로", <c>Brightness.fx</c> ②): 그늘 곱은 푸르스름, 밝은 곳 곱은 따뜻하게(검정은 그대로) — 횃불 주황과 그늘 푸름이 갈려 보임.
     /// 채도·대비는 조금만(어두운 게임이라 대비를 올리면 그늘이 뭉갠다).
     /// </summary>
-    private static readonly Microsoft.Xna.Framework.Vector3 GradeShadow = new(0.9f, 0.97f, 1.12f), GradeHigh = new(1.05f, 1f, 0.9f);
-    private const float GradeSaturation = 1.08f, GradeContrast = 0.12f;
+    private static readonly Microsoft.Xna.Framework.Vector3 GradeShadow = new(0.84f, 0.99f, 1.18f), GradeHigh = new(1.07f, 1.035f, 0.90f);
+    private const float GradeSaturation = 1.11f, GradeContrast = 0.15f;
     /// <summary>필름 그레인 세기(밝기 0..1 기준 잡음 폭 — 중간 밝기에서 이것 × 약 1).</summary>
     private const float FilmGrainStrength = 0.035f;
     /// <summary>그레인·디더링 잡음 씨앗(프레임마다 — 멈춤 화면에서도 잡음이 흐른다).</summary>

@@ -154,7 +154,11 @@ public sealed class LightRenderer : IDisposable
 
     public const float StampNudge = 0.25f;
 
-    public void Build(SpriteBatch batch, WorldFrame f, ArenaRenderer? arena, bool reveal)
+    /// <summary>이번 프레임의 시야 알파. 전장 안개를 칠하지 않을 때는 흰 픽셀로 빛줄기를 통과시킨다.</summary>
+    public Texture2D VisibilityMask => _paintFog ? Fog.FogRT : _prim.Pixel;
+    private bool _paintFog;
+
+    public void Build(SpriteBatch batch, WorldFrame f, ArenaRenderer? arena, bool reveal, Texture2D albedo, LightShafts? shafts)
     {
         var w = f.World;
         var lighting = w.Lighting;
@@ -202,6 +206,10 @@ public sealed class LightRenderer : IDisposable
             _shader.AddLights(batch, _pickedLights.AsSpan(0, LightCount), LightSize, toLight, f.Camera, w.ViewSize, arena.Iso, _prim.Pixel);
             if (_specRT is not null) _device.SetRenderTarget(LightRT);
             Specular = _specRT;
+            if (shafts is not null && _shader.Room?.Heights is { } heights && _shader.GroundRT is { } ground)
+                shafts.DrawSkylight(batch, toLight, LightSize, f.Camera, w.ViewSize, arena.Iso, heights, _shader.Room.HeightCells, ground, _prim.Pixel);
+            // 직접광에 비친 표면색을 한 번만 되비춘다. 그림자·주변광 가림·시야 처리는 합친 빛에 적용한다.
+            _shader.BounceLight(batch, LightRT, albedo, f.Camera, w.ViewSize, arena.Iso);
             // 유닛 그림자: 빛 반대쪽 바닥의 빛을 깎는다(벽·유닛 픽셀은 바닥 y 버퍼로 뺌)
             _shader.DrawShadows(f.Shapes, _pickedLights.AsSpan(0, LightCount), LightSize, toLight, f.Camera, w.ViewSize);
             // 주변광 가림(설정 — 3D 방만): 바탕·빛·유닛 그림자에 곱함. 주문 빛 그림·바닥 예고 빛은 이 뒤라 가리지 않는다
@@ -265,7 +273,8 @@ public sealed class LightRenderer : IDisposable
         }
 
         // ③ 안개 합치기
-        if (f.Fog && !reveal && arena is not null && w.Defs.Rules.Sight?.PaintFog != false)   // paint_fog 거짓이면 검은 칠 없음(2026-11-14)
+        _paintFog = f.Fog && !reveal && arena is not null && w.Defs.Rules.Sight?.PaintFog != false;
+        if (_paintFog && arena is not null)
         {
             Fog.Build(batch, f, arena);
             var m = LightMath.Memory(lighting.Ambient, lighting.Darkness, w.Defs.Rules.Sight?.MemoryRatio ?? 0f);

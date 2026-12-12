@@ -10,7 +10,7 @@ namespace DiabloDefenceRemastered.Tests.Weapons;
 
 public class LightningWanderTests
 {
-    private static (TestWorld Test, Projectile Bolt) Spawn(string id, ulong seed = 7, bool presentation = true, bool straight = false)
+    private static (TestWorld Test, Projectile Bolt) Spawn(string id, ulong seed = 7, bool presentation = true, bool straight = false, int level = 1)
     {
         var context = GameModules.CreateContext();
         var data = DataLoader.Load(RealData.Dir, context.Parts, context.Validators);
@@ -23,9 +23,9 @@ public class LightningWanderTests
         var values = definition.Base.ToDictionary(p => p.Key, p => p.Value);
         if (straight) values["wander_angle"] = 0f;
         var spell = definition with { Base = values, Targeting = Targetings.Part("facing", 480f) };
-        world.Hero.Weapons[0] = new WeaponSlot { Def = spell, Level = 1 };
+        world.Hero.Weapons[0] = new WeaponSlot { Def = spell, Level = level };
         var pattern = FirePatterns.Of(spell);
-        var stats = WeaponStats.Resolve(spell, 1, world.Hero.Stats, pattern);
+        var stats = WeaponStats.Resolve(spell, level, world.Hero.Stats, pattern);
         var rng = world.Rng.Weapon.GetState();
         Assert.True(pattern.Fire(world, 0, ref world.Hero.Weapons[0], stats));
         Assert.Equal(rng, world.Rng.Weapon.GetState());
@@ -154,5 +154,24 @@ public class LightningWanderTests
         Assert.Equal(0f, next.WanderAngle);
         Assert.Equal(0f, next.WanderHeading);
         Assert.Equal(0u, next.WanderSeed);
+    }
+
+    [Theory]
+    [InlineData(1, 8, 4)]
+    [InlineData(2, 9, 5)]
+    [InlineData(3, 10, 5)]
+    [InlineData(4, 11, 6)]
+    [InlineData(5, 12, 7)]
+    [InlineData(6, 13, 8)]
+    [InlineData(7, 14, 9)]
+    [InlineData(8, 99, 10)]
+    public void LightningPierces_OnlyChainLightningBounces(int level, int pierce, int bounces)
+    {
+        var (_, bolt) = Spawn("lightning", level: level);
+        Assert.Equal((MotionKind.Wander, pierce, 0), (bolt.Motion, bolt.PierceLeft, bolt.BouncesLeft));
+
+        var (_, chain) = Spawn("chain_lightning", level: level);
+        Assert.Equal((MotionKind.Ricochet, 1, bounces, 160f),
+                     (chain.Motion, chain.PierceLeft, chain.BouncesLeft, chain.BounceRange));
     }
 }

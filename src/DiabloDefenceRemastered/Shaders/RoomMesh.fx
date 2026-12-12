@@ -24,8 +24,8 @@ float HasDiffuse;
 float HasNormal;
 float NormalStrength;
 float NormalLength;   // 법선 패스에 적는 법선 길이 — 1 = 보통, 0.75 = 앞 두 변 벽 front 표시(LightAdd 가 감싸는 빛으로 비춤, 2026-12-03 — 예전엔 알파 0 "법선 없음")
-float Shine;          // 재질 광택 0..1(2026-11-29 반사광 — 법선 알파 = 1 − 0.4 × 광택, LightAdd.fx ⑦)
-float Wet;            // 1 = 젖은 바닥 얼룩(광택을 큰 무늬로 군데군데 줄임)
+float4 Roughness;     // 홈·닳은 면 거칠기, 질감 밝기의 하한·상한
+float Wet;            // 1 = 젖은 바닥 얼룩
 float ParallaxScale;  // 바닥 입체감(패럴랙스) 깊이 — 질감 UV 단위(0 = 끔). 2026-11-29
 float2 ParallaxRange; // 색 질감 밝기 → 높이: x 이하 = 가장 깊음(틈), y 이상 = 돌 윗면
 float3 CutPos;        // 주인공 발(월드 px x, y), z = 켜짐(1)
@@ -46,6 +46,14 @@ texture NormalTexture;
 sampler2D NormalSampler = sampler_state
 {
     Texture = <NormalTexture>;
+    MinFilter = Linear; MagFilter = Linear; MipFilter = Linear;
+    AddressU = Wrap; AddressV = Wrap;
+};
+
+texture WearTexture;
+sampler2D WearSampler = sampler_state
+{
+    Texture = <WearTexture>;
     MinFilter = Linear; MagFilter = Linear; MipFilter = Linear;
     AddressU = Wrap; AddressV = Wrap;
 };
@@ -151,11 +159,29 @@ float2 ParallaxUV(VSOut i)
     return lerp(uv, uv + duv, saturate(w));
 }
 
+float3 AgedStone(float3 stone, float2 tile)
+{
+    // 바닥의 반복 UV와 다른 방향·주기로 두 번 읽는다. 방 좌표에 고정해 카메라를 따라 흐르지 않게 한다.
+    float2 uv = float2(tile.x + 0.36 * tile.y, tile.y - 0.36 * tile.x) / 17.0;
+    float3 wear = tex2D(WearSampler, uv).rgb;
+    float3 fine = tex2D(WearSampler, uv.yx * float2(-2.37, 2.37) + 0.31).rgb;
+    float patch = wear.b + (fine.b - 0.5) * 0.55;
+    float groove = 1.0 - smoothstep(0.25, 0.37, dot(stone, float3(0.30, 0.59, 0.11)));
+    float moss = smoothstep(0.59, 0.74, patch + 0.11 * groove);
+    float dust = 1.0 - smoothstep(0.29, 0.45, patch);
+    stone = lerp(stone, stone * float3(0.58, 0.78, 0.49), moss);
+    stone = lerp(stone, float3(0.48, 0.43, 0.36), dust * 0.36);
+    stone *= 1.0 - 0.50 * wear.r - 0.20 * fine.r;
+    float stain = wear.g * smoothstep(0.21, 0.57, fine.b);
+    return stone * lerp(float3(1, 1, 1), float3(0.76, 0.32, 0.24), stain);
+}
+
 float4 ColorPS(VSOut i) : COLOR0
 {
     Cutaway(i.Iso);
     float4 c = MatColor;
     if (HasDiffuse > 0.5) c *= tex2D(DiffuseSampler, ParallaxUV(i));
+    if (Wet > 0.5) c.rgb = AgedStone(c.rgb, i.Iso.xy);
     return float4(c.rgb, 1);
 }
 
@@ -170,20 +196,30 @@ float4 GroundPS(VSOut i) : COLOR0
     return float4(hi / 255.0, lo / 255.0, 0, 1);
 }
 
+float WetHash(float2 cell)
+{
+    return frac(sin(floor(dot(cell, float2(1271, 3117))) * 0.1) * 43758.5453);
+}
+
 float4 NormalPS(VSOut i) : COLOR0
 {
     Cutaway(i.Iso);
     float3 n = normalize(i.Nrm);
+    float2 uv = ParallaxUV(i);
+    // 거칠기 맵은 색·법선과 같은 UV와 밉을 써서 돌 틈이 움직여도 반사광이 어긋나지 않는다.
+    float luma = HasDiffuse > 0.5 ? dot(tex2D(DiffuseSampler, uv).rgb, float3(0.299, 0.587, 0.114)) : 0.44;
+    float wear = smoothstep(Roughness.z, Roughness.w, luma);
+    float roughness = lerp(Roughness.x, Roughness.y, wear);
     if (HasNormal > 0.5)
     {
         float3 t = normalize(i.Tan.xyz - n * dot(i.Tan.xyz, n));
         float3 b = cross(n, t) * i.Tan.w;
-        float3 ts = tex2D(NormalSampler, ParallaxUV(i)).rgb * 2.0 - 1.0;
+        float3 ts = tex2D(NormalSampler, uv).rgb * 2.0 - 1.0;
+        roughness += 0.10 * saturate(dot(ts.xy, ts.xy) * 3.0);
         ts.xy *= NormalStrength;
         n = normalize(t * ts.x + b * ts.y + n * ts.z);
     }
     float3 f = float3((n.x + n.y) * 0.7071068, (n.x - n.y) * 0.7071068, n.z);
-    float shine = Shine;
     if (Wet > 0.5)
     {
         // 젖은 얼룩: 하위 칸 몇 개 크기의 부드러운 무늬 — 고인 자리는 번들, 마른 자리는 덜
@@ -191,13 +227,13 @@ float4 NormalPS(VSOut i) : COLOR0
         float2 c = floor(q);
         float2 t = frac(q);
         t = t * t * (3.0 - 2.0 * t);
-        float a = frac(sin(dot(c, float2(127.1, 311.7))) * 43758.5453);
-        float b = frac(sin(dot(c + float2(1, 0), float2(127.1, 311.7))) * 43758.5453);
-        float cc = frac(sin(dot(c + float2(0, 1), float2(127.1, 311.7))) * 43758.5453);
-        float d = frac(sin(dot(c + float2(1, 1), float2(127.1, 311.7))) * 43758.5453);
+        float a = WetHash(c), b = WetHash(c + float2(1, 0));
+        float cc = WetHash(c + float2(0, 1)), d = WetHash(c + float2(1, 1));
         float wet = lerp(lerp(a, b, t.x), lerp(cc, d, t.x), t.y);
-        shine *= 0.25 + 0.75 * smoothstep(0.35, 0.75, wet);
+        roughness -= (0.09 + 0.16 * wear) * smoothstep(0.35, 0.78, wet);
     }
+    // 기존 법선 알파 규약 유지. LightAdd에서 같은 구간으로 GGX 거칠기를 복원한다.
+    float shine = saturate((0.85 - roughness) / (0.85 - 0.16));
     return float4(f * (0.5 * NormalLength) + 0.5, 1.0 - 0.4 * shine);
 }
 

@@ -50,7 +50,8 @@ public class MilestoneTests
         Assert.False(MetaProgress.CircleOpen(w, 4));
         Assert.False(MetaProgress.CircleOpen(w, 5));
         var start = Fresh();
-        Assert.Contains("chain_lightning", start);                                     // 서클 3 이하는 처음부터(옛 케인 해금)
+        Assert.Contains("lightning", start);
+        Assert.Contains("chain_lightning", start);
         Assert.Contains("fire_wall", start);
         Assert.DoesNotContain(start, id => w.Defs.Weapons.Get(id).Circle >= 4);
         Assert.False(MetaProgress.Unlocked(w, "ember_burst"));
@@ -69,6 +70,33 @@ public class MilestoneTests
         Assert.DoesNotContain("corpse_explosion", all);
         Assert.True(MetaProgress.Unlocked(w, "ember_burst"));
         Assert.True(MetaProgress.Unlocked(w, "mana_shield"));
+    }
+
+    [Fact]
+    public void LightningSpells_CanBeLearnedAndUpgradedIndependently()
+    {
+        var w = new World(Defs.Value, 1);
+        HeroSetup.Create(w);
+        List<Candidate> Pool(int cap)
+        {
+            var pool = new List<Candidate>();
+            Build.WeaponCandidates(w, pool, 1f, 1f, cap);
+            return pool;
+        }
+
+        void Pick(int cap, string id, CardKind kind, int levels = 1)
+        {
+            var choice = Assert.Single(Pool(cap), c => c.Id == id && c.Kind == kind);
+            Build.Apply(w, Build.Card(w, choice, levels), levels);
+        }
+
+        Assert.DoesNotContain(Pool(2), c => c.Id == "chain_lightning");
+        Pick(2, "lightning", CardKind.NewWeapon);
+        Pick(2, "lightning", CardKind.WeaponUpgrade, 4);
+        Pick(3, "chain_lightning", CardKind.NewWeapon);
+        Pick(3, "chain_lightning", CardKind.WeaponUpgrade);
+        Assert.Equal(5, w.Hero.Weapons[Build.WeaponSlotOf(w.Hero, "lightning")].Level);
+        Assert.Equal(2, w.Hero.Weapons[Build.WeaponSlotOf(w.Hero, "chain_lightning")].Level);
     }
 
     [Fact]

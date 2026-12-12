@@ -8,8 +8,8 @@ namespace DiabloDefenceRemastered.Rendering;
 
 /// <summary>
 /// 바닥 안개(2026-11-29 사용자 "바닥 안개 층 적용하자" — <c>VolumeLight.fx</c> GroundFog 기법). 빛줄기가 공중 공기라면 이건 바닥에 낮게 깔려 천천히 흐르는 안개다.
-/// 화면 전체를 1/<see cref="Div"/> 타깃에 그리고(픽셀마다 공기 기둥 8번 — 두께 <see cref="Height"/>, 바닥에서 지수로 옅어짐, 흐르는 무늬·큰 얼룩)
-/// <c>WorldRT</c> 에 선형으로 늘려 알파 혼합으로 덮는다. 색은 안개 색 × 그 픽셀 빛 지도라 횃불 둘레는 따뜻하게 물들고 어둠 속에서는 거의 안 보인다.
+/// 안개 짙기만 1/<see cref="Div"/> 타깃의 RGBA에 높이별로 담는다(네 층에 두 번씩 표본).
+/// <c>WorldRT</c> 해상도에서 보이는 높이와 빛 지도를 읽어 합성한다. 횃불 둘레는 따뜻하게 물들고 어둠 속에서는 거의 안 보인다.
 /// 벽은 밑동만, 유닛은 발목까지 잠긴다(바닥 y 버퍼의 보이는 면 높이). 빛 지도를 곱한 뒤·빛줄기와 블룸 앞. 셰이더 빛일 때만, 못 읽으면 null.
 /// </summary>
 public sealed class GroundFog : IDisposable
@@ -81,7 +81,9 @@ public sealed class GroundFog : IDisposable
         batch.End();
 
         _device.SetRenderTarget(world);
-        batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.LinearClamp);
+        p["MatrixTransform"]?.SetValue(Matrix.CreateOrthographicOffCenter(0, world.Width, world.Height, 0, 0, -1));
+        _effect.CurrentTechnique = _effect.Techniques["GroundFogComposite"];
+        batch.Begin(SpriteSortMode.Immediate, BlendState.AlphaBlend, SamplerState.LinearClamp, DepthStencilState.None, RasterizerState.CullNone, _effect);
         batch.Draw(_rt, new Rectangle(0, 0, world.Width, world.Height), Color.White);
         batch.End();
     }

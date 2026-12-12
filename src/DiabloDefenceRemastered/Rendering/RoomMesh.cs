@@ -206,6 +206,11 @@ public sealed class RoomMesh : IDisposable
         var h = src.Height;
         var data = new Color[w * h];
         src.GetData(data);
+        return WithMips(device, data, w, h);
+    }
+
+    internal static Texture2D WithMips(GraphicsDevice device, Color[] data, int w, int h)
+    {
         var tex = new Texture2D(device, w, h, true, SurfaceFormat.Color);
         tex.SetData(0, null, data, 0, data.Length);
         for (var level = 1; level < tex.LevelCount; level++)
@@ -254,23 +259,24 @@ public sealed class RoomMeshRenderer : IDisposable
     public const float ParallaxScale = 0.025f, ParallaxLow = 0.33f, ParallaxHigh = 0.47f;
 
     /// <summary>
-    /// 재질 광택 0..1(2026-11-29 사용자 "젖은 돌바닥·쇠창살·석관 모서리에 횃불이 반짝 맺힘" — 반사광, LightAdd.fx ⑦). 방 메시 파일의 거칠기는 모두 0.8(내보내기 기본값)이라
-    /// 재질 이름으로 정한다: 쇠 0.85, 젖은 바닥 0.35(얼룩으로 군데군데 줄임 — 0.5 는 바닥 전체가 번들거림), 석관·장식 0.3, 뼈 0.3, 돌 블록 0.2, 벽 0.15, 나무 0.08, 그 밖 0.
+    /// 재질별 거칠기 맵. XY는 홈과 닳은 면의 GGX 거칠기, ZW는 원본 색 질감에서 두 면을 나누는 밝기 범위다.
+    /// 같은 돌 질감을 쓰는 벽·몰딩·금속 장식도 광택이 다르다. 왕실 직물은 어두운 천보다 밝은 금실만 빛난다.
     /// </summary>
-    public static float Shine(string part) => part switch
+    private static XnaVector4 Roughness(string part) => part switch
     {
-        "iron" => 0.85f,
-        "gilt" => 0.52f,
-        "royal_seal" => 0.15f,
-        "floor" => 0.35f,
-        "trim" => 0.3f,
-        "bone" => 0.3f,
-        "ledge" => 0.2f,
-        "wall" => 0.15f,
-        "wood" => 0.08f,
-        _ => 0f,
+        "iron" => new(0.59f, 0.28f, 0.20f, 0.32f),
+        "gilt" => new(0.46f, 0.27f, 0.39f, 0.58f),
+        "floor" => new(0.83f, 0.65f, 0.36f, 0.51f),
+        "trim" or "grave_slab" => new(0.76f, 0.47f, 0.32f, 0.59f),
+        "bone" or "bone_stack" or "bone_pile" or "front_bones" => new(0.80f, 0.52f, 0.22f, 0.59f),
+        "wall" or "front" or "ledge" => new(0.84f, 0.65f, 0.33f, 0.58f),
+        "wood" => new(0.84f, 0.70f, 0.20f, 0.38f),
+        "wax" => new(0.72f, 0.42f, 0.43f, 0.64f),
+        "royal_seal" or "front_seal" or "royal_velvet" or "front_velvet" => new(0.85f, 0.37f, 0.25f, 0.56f),
+        _ => new(0.85f, 0.85f, 0f, 1f),
     };
     private readonly Effect _fx;
+    private Texture2D? _floorWear;
 
     private RoomMeshRenderer(Effect fx) => _fx = fx;
 
@@ -333,6 +339,8 @@ public sealed class RoomMeshRenderer : IDisposable
         p["IsoN"]?.SetValue((float)iso.N);
         p["IsoH16"]?.SetValue(iso.H + 16f);
         p["CameraY"]?.SetValue(cameraY);
+        if (pass == Pass.Color)
+            p["WearTexture"]?.SetValue(_floorWear ??= FloorWear.Create(device));
         p["NormalStrength"]?.SetValue(NormalStrength);
         p["ParallaxRange"]?.SetValue(new Microsoft.Xna.Framework.Vector2(ParallaxLow, ParallaxHigh));
         p["CutPos"]?.SetValue(_cutFoot is { } cf ? new XnaVector3(cf.X, cf.Y, 1f) : XnaVector3.Zero);
@@ -346,10 +354,10 @@ public sealed class RoomMeshRenderer : IDisposable
         foreach (var part in mesh.Parts)
         {
             // 왕실 융단과 상감은 어두운 무늬도 같은 높이다. 석판처럼 파면 금실과 문장이 밀린다.
-            p["ParallaxScale"]?.SetValue(part.Name is "royal_velvet" or "royal_seal" ? 0f : ParallaxScale);
+            p["ParallaxScale"]?.SetValue(part.Name is "royal_velvet" or "royal_seal" or "front_velvet" or "front_seal" ? 0f : ParallaxScale);
             // 앞벽 선반과 왕실 깃발도 방 안 횃불을 등진다.
             p["NormalLength"]?.SetValue(part.Name is FrontPart or "front_bones" or "front_velvet" or "front_seal" ? FrontNormalLength : 1f);
-            p["Shine"]?.SetValue(Shine(part.Name));
+            p["Roughness"]?.SetValue(Roughness(part.Name));
             p["Wet"]?.SetValue(part.Name == "floor" ? 1f : 0f);
             p["MatColor"]?.SetValue(part.Color);
             p["HasDiffuse"]?.SetValue(part.Diffuse is null ? 0f : 1f);
@@ -366,5 +374,9 @@ public sealed class RoomMeshRenderer : IDisposable
         }
     }
 
-    public void Dispose() => _fx.Dispose();
+    public void Dispose()
+    {
+        _floorWear?.Dispose();
+        _fx.Dispose();
+    }
 }

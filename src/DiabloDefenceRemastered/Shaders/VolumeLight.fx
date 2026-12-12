@@ -30,6 +30,9 @@ float FogTop;            // 공기 기둥 꼭대기(월드 px)
 float FogFall;           // 짙기가 1/e 로 줄어드는 높이(월드 px)
 float Time;              // 초(안개 무늬 흐름)
 float MoteHeightScale;   // 먼지 정점 알파 1 의 높이(월드 px)
+float4 Sky;              // 천장 빛이 닿는 바닥 중심 xy, 반경, 세기
+float SkySlope;
+float SkyHeight;
 // 바닥 안개(2026-11-29 — GroundFog 기법)
 float GroundFogHeight;   // 안개 두께(월드 px)
 float GroundFogDensity;  // 짙기 배율
@@ -102,7 +105,9 @@ float Ign(float2 p)
 
 float Hash(float2 p)
 {
-    return frac(sin(dot(p, float2(127.1, 311.7))) * 43758.5453);
+    // 이웃 격자가 공유하는 꼭짓점은 같은 값이어야 한다. 정수로 내적한 뒤 소수 배율을 적용해 반올림 차이를 막는다.
+    float seed = floor(dot(p, float2(1271.0, 3117.0)));
+    return frac(sin(seed * 0.1) * 43758.5453);
 }
 
 // 값 잡음(0..1, 부드러움)
@@ -129,6 +134,57 @@ float Density(float2 ground, float h)
     float2 q = ground / 110.0 + float2(Time * 0.05, Time * 0.02);
     float n = 0.65 * Noise(q) + 0.35 * Noise(q * 2.3 - float2(Time * 0.04, 0.0));
     return exp(-h / FogFall) * (0.35 + 1.3 * n);
+}
+
+// 천장 돌 사이의 넓은 틈 하나와 가는 틈 두 개. 바닥을 향해 빛이 퍼진다.
+float Slits(float x)
+{
+    return 0.64 * (1.0 - smoothstep(0.06, 0.42, abs(x + 0.07)))
+         + 0.38 * (1.0 - smoothstep(0.02, 0.17, abs(x - 0.41)))
+         + 0.24 * (1.0 - smoothstep(0.01, 0.12, abs(x + 0.56)))
+         + 0.14 * (1.0 - smoothstep(0.18, 1.0, abs(x)));
+}
+
+float SkyVisible(float2 ground, float height)
+{
+    float occ = 0.0;
+    [unroll] for (int i = 1; i <= 6; i++)
+    {
+        float dz = i * 24.0;
+        float2 p = ground - float2(SkySlope * dz, 0);
+        float blocker = tex2Dlod(OccSampler, float4(CellUv(p), 0, 0)).r * OccHeight;
+        occ = max(occ, smoothstep(-8.0, 8.0, blocker - height - dz));
+    }
+    return 1.0 - occ;
+}
+
+float4 SkySurfacePS(VSOut input) : COLOR0
+{
+    float2 uv = (input.World - Camera) / ViewSize;
+    float4 g = tex2Dlod(GroundSampler, float4(uv, 0, 0));
+    float h = g.a > 0.5 ? max(0.0, GroundY(g) - input.World.y) : 0.0;
+    float2 ground = input.World + float2(0, h);
+    float2 d = (ground + float2(SkySlope * h, 0) - Sky.xy) / Sky.z;
+    float k = Slits(d.x) * (1.0 - smoothstep(0.08, 0.54, abs(d.y)));
+    k *= SkyVisible(ground, h) * Sky.w * tex2D(SpriteSampler, input.Tex).a;
+    return float4(float3(0.20, 0.31, 0.48) * k, 0);
+}
+
+float4 SkyAirPS(VSOut input) : COLOR0
+{
+    float2 uv = (input.World - Camera) / ViewSize;
+    float4 g = tex2Dlod(GroundSampler, float4(uv, 0, 0));
+    float surface = g.a > 0.5 ? max(0.0, GroundY(g) - input.World.y) : 0.0;
+    float h = Sky.y - input.World.y;
+    float t = saturate(h / SkyHeight);
+    float x = (input.World.x - Sky.x + SkySlope * h) / (Sky.z * (1.0 - 0.35 * t));
+    float k = Slits(x) * smoothstep(-0.42, 0.45, (h - surface) / Sky.z) * (1.0 - smoothstep(0.70, 1.0, t));
+    float2 center = input.World + float2(0, h);
+    k *= SkyVisible(center, max(0.0, h)) * Sky.w;
+    k *= 0.62 + 0.65 * Noise(input.World / 77.0 + Time * float2(0.05, -0.022));
+    k *= tex2D(LightSampler, uv).a * tex2D(SpriteSampler, input.Tex).a;
+    // 바닥 바로 위는 얇게, 위로 올라갈수록 긴 광로를 보이게 한다.
+    return float4(float3(0.028, 0.046, 0.073) * k * smoothstep(-0.16, 0.36, t), 0);
 }
 
 float4 ShaftPS(VSOut input) : COLOR0
@@ -181,8 +237,7 @@ float4 MotePS(VSOut input) : COLOR0
     return float4(AirToLinear(input.Color.rgb) * a, 0);
 }
 
-// 바닥 안개(2026-11-29 사용자 "바닥 안개 층 적용하자"): 바닥에 낮게 깔려 천천히 흐르는 안개. 화면 전체 사각형(1/Div 타깃), 픽셀마다
-// 보이는 면 높이 h0(바닥 0 — 벽·유닛은 서 있는 바닥에서 그 높이)부터 GroundFogHeight 까지 공기 기둥을 8번 본다(빛줄기와 같은 등각 — 높이 h 의 점 = 바닥 y 가 h 만큼 앞).
+// 바닥 안개 — 1/Div 타깃에는 천천히 흐르는 무늬만 담고, 벽·유닛의 높이와 빛은 원래 해상도에서 적용한다.
 // 짙기 = 바닥에서 지수로 옅어짐 × 흐르는 두 겹 무늬 × 큰 얼룩(군데군데 끊김). 색 = 안개 색 × 그 픽셀 빛 지도(횃불 둘레는 따뜻하게 물들고 어둠 속에선 거의 안 보임).
 // 벽 높은 곳(h0 ≥ 두께)은 안개 없음 — 벽 밑동·유닛 발목만 잠긴다. 출력은 미리 곱한 알파(늘려 알파 혼합으로 덮음).
 float GroundFogDens(float2 ground, float h)
@@ -197,22 +252,26 @@ float GroundFogDens(float2 ground, float h)
 float4 GroundFogPS(VSOut input) : COLOR0
 {
     float2 world = RectMin + input.Tex * RectSize;
-    float2 screenUv = (world - Camera) / ViewSize;
-    float4 g = tex2Dlod(GroundSampler, float4(screenUv, 0, 0));
-    float h0 = g.a > 0.5 ? max(0.0, GroundY(g) - world.y) : 0.0;
-    if (h0 >= GroundFogHeight)
-        return float4(0, 0, 0, 0);
-    float span = GroundFogHeight - h0;
-    float j = Ign(world * 1.3);
-    float sum = 0.0;
-    [loop] for (int i = 0; i < 8; i++)
+    // 아래부터 네 층의 광학 두께를 RGBA에 저장한다. 표본을 구간 중앙에 고정해 확대되는 잡음을 막는다.
+    float dh = GroundFogHeight / 8.0;
+    float4 layers = 0.0;
+    [loop] for (int i = 0; i < 4; i++)
     {
-        float h = h0 + span * (i + j) / 8.0;
-        sum += GroundFogDens(float2(world.x, world.y + h), h);
+        float h = (2.0 * i + 0.5) * dh;
+        float d = GroundFogDens(world + float2(0, h), h) + GroundFogDens(world + float2(0, h + dh), h + dh);
+        layers = float4(layers.yzw, d);
     }
-    sum *= span / 8.0;
-    float a = 1.0 - exp(-sum * GroundFogDensity);
-    float3 light = tex2Dlod(LightSampler, float4(screenUv, 0, 0)).rgb;
+    return layers * (dh * GroundFogDensity);
+}
+
+float4 GroundFogCompositePS(VSOut input) : COLOR0
+{
+    float4 g = tex2D(GroundSampler, input.Tex);
+    float h0 = g.a > 0.5 ? max(0.0, GroundY(g) - (Camera.y + input.Tex.y * ViewSize.y)) : 0.0;
+    // 보이는 면이 걸친 층은 그 위에 남은 비율만 더한다.
+    float4 visible = saturate(float4(1, 2, 3, 4) - h0 * (4.0 / GroundFogHeight));
+    float a = 1.0 - exp(-dot(tex2D(SpriteSampler, input.Tex), visible));
+    float3 light = tex2D(LightSampler, input.Tex).rgb;
     // 안개의 색만 선형화하고 광학 두께로 구한 알파는 그대로 유지한다.
     float3 color = AirToLinear(GroundFogColor * (light + GroundFogAmbient));
     return float4(color * a, a);
@@ -224,6 +283,33 @@ technique GroundFog
     {
         VertexShader = compile VS_SHADERMODEL MainVS();
         PixelShader = compile PS_SHADERMODEL GroundFogPS();
+    }
+};
+
+technique GroundFogComposite
+{
+    pass P0
+    {
+        VertexShader = compile VS_SHADERMODEL MainVS();
+        PixelShader = compile PS_SHADERMODEL GroundFogCompositePS();
+    }
+};
+
+technique SkySurface
+{
+    pass P0
+    {
+        VertexShader = compile VS_SHADERMODEL MainVS();
+        PixelShader = compile PS_SHADERMODEL SkySurfacePS();
+    }
+};
+
+technique SkyAir
+{
+    pass P0
+    {
+        VertexShader = compile VS_SHADERMODEL MainVS();
+        PixelShader = compile PS_SHADERMODEL SkyAirPS();
     }
 };
 

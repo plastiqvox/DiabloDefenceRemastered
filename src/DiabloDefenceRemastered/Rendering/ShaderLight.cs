@@ -92,6 +92,7 @@ public sealed class ShaderLight : IDisposable
     public RenderTarget2D? GroundRT { get; private set; }
     /// <summary>법선 버퍼(<c>WorldRT</c> 크기 — RGB = 법선 × 0.5 + 0.5, A = 1 이면 값 있음).</summary>
     public RenderTarget2D? NormalRT { get; private set; }
+    private RenderTarget2D? _radiance, _bounce;
 
     /// <summary>출력 <c>Shaders\</c> 의 두 셰이더를 읽는다. 없거나 실패하면 null(로그 한 줄).</summary>
     public static ShaderLight? TryLoad(GraphicsDevice device, IAppLog log)
@@ -266,6 +267,41 @@ public sealed class ShaderLight : IDisposable
             BatchX.Blit(batch, pixel, rect, new Rectangle(0, 0, 1, 1), Color.White);
         }
         batch.End();
+    }
+
+    // 월드 4px마다 반사하는 빛을 모은다. 두 타깃 모두 간접광 전용이라 직접광과 그림자 해상도는 유지된다.
+    public void BounceLight(SpriteBatch batch, RenderTarget2D light, Texture2D albedo, Vector2 camera, Vector2 viewSize, IsoMath iso)
+    {
+        if (Room?.Heights is not { } heights || GroundRT is null) return;
+        int w = ArtScale.Virtual.X / 4, h = ArtScale.Virtual.Y / 4;
+        _radiance ??= new RenderTarget2D(_device, w, h, false, SurfaceFormat.HalfVector4, DepthFormat.None);
+        _bounce ??= new RenderTarget2D(_device, w, h, false, SurfaceFormat.HalfVector4, DepthFormat.None);
+        var p = _light.Parameters;
+        p["MatrixTransform"]?.SetValue(Matrix.CreateOrthographicOffCenter(0, w, h, 0, 0, -1));
+        p["Camera"]?.SetValue(new XnaVector2(camera.X, camera.Y));
+        p["ViewSize"]?.SetValue(new XnaVector2(viewSize.X, viewSize.Y));
+        p["Iso"]?.SetValue(new Microsoft.Xna.Framework.Vector4(32f * iso.N, iso.H + 16f, iso.N, Room.HeightCells));
+        p["OccHeight"]?.SetValue(RoomHeightMap.MaxZ * RoomHeightMap.ZPx);
+        p["OccTexture"]?.SetValue(heights);
+        p["GroundTexture"]?.SetValue(GroundRT);
+        p["AlbedoTexture"]?.SetValue(albedo);
+        var rect = new Rectangle(0, 0, w, h);
+        _device.SetRenderTarget(_radiance);
+        _light.CurrentTechnique = _light.Techniques["Radiance"];
+        batch.Begin(SpriteSortMode.Immediate, BlendState.Opaque, SamplerState.LinearClamp, DepthStencilState.None, RasterizerState.CullNone, _light);
+        batch.Draw(light, rect, Color.White);
+        batch.End();
+
+        _device.SetRenderTarget(_bounce);
+        _light.CurrentTechnique = _light.Techniques["Bounce"];
+        batch.Begin(SpriteSortMode.Immediate, BlendState.Opaque, SamplerState.LinearClamp, DepthStencilState.None, RasterizerState.CullNone, _light);
+        batch.Draw(_radiance, rect, Color.White);
+        batch.End();
+        _device.SetRenderTarget(light);
+        batch.Begin(SpriteSortMode.Deferred, Add, SamplerState.LinearClamp);
+        batch.Draw(_bounce, new Rectangle(0, 0, light.Width, light.Height), Color.White);
+        batch.End();
+        _light.CurrentTechnique = _light.Techniques["Light"];
     }
 
     private static readonly BlendState Multiply = new()
@@ -533,6 +569,8 @@ public sealed class ShaderLight : IDisposable
     {
         GroundRT?.Dispose();
         NormalRT?.Dispose();
+        _radiance?.Dispose();
+        _bounce?.Dispose();
         _normalWrite?.Dispose();
         _occ?.Dispose();
         _ground.Dispose();
