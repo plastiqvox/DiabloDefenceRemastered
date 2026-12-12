@@ -232,11 +232,13 @@ WH = 3.05
 # 앞 두 변 벽 두께(안쪽 면 = 마지막 걷는 칸 가장자리 바로 바깥). 바닥은 벽 바깥 면까지 — 그 밖은 뒤 벽 너머처럼 어둠(앞 문 자리도 — 바닥을 이으면 어둠 속으로 튀어나온 판처럼 보였다)
 FRONT_IN, FRONT_OUT = N - 2.45, N - 1.85
 # ── 바닥(바닥 패스) ──
-floor = box('floor', (-0.5, -FRONT_OUT, -0.2), (FRONT_OUT, 0.5, 0.0), FLOOR, uv=2.25, struct=False)
+floor = box('floor', (-0.5, -FRONT_OUT, -0.2), (FRONT_OUT, 0.5, 0.0), FLOOR, uv=3.4, struct=False)
 
 # ── 뒤 두 벽(칸 안 얇게): 왼쪽 위 = tx 0 칸(X −0.5..0.1), 오른쪽 위 = ty 0 칸(Y −0.1..0.5) ──
 gates = {g['side'] for g in mdef['layout'].get('gates', [])}
-GATE = (14.5, 17.5)   # 문 자리(하위 칸 15·16 + 테두리)
+ROYAL = mdef['id'] == 'cathedral_arena'
+GATE_AT = (N-1)/2   # 작은 방은 15·16, 왕의 묘실은 19·20
+GATE = (GATE_AT-1, GATE_AT+2)
 # ── 돌 쌓기(2026-11-22): 줄마다 높이가 다른 돌덩이를 엇갈려 쌓는다 — 모서리 깎음·꼭짓점 흔들기·돌마다 질감 자리, 가끔 빠지거나 튀어나온 돌, 윗줄은 군데군데 무너짐. 뒤에 어두운 줄눈 판 ──
 def stone_bm(bm, uvl, lo, hi, chip=0.035, bevel=0.03, dent=0.3):
     """돌 하나(lo..hi 축 정렬 상자)를 bm 에 더한다: 모서리 깎고 꼭짓점 흔들기, 질감 자리는 돌마다 무작위. dent = 꼭짓점 하나가 이 빠질 확률."""
@@ -416,8 +418,8 @@ def niche_b(tx, w=1.3, spring=1.2, depth=0.35, through=False):
 spots = [t for t in range(3, N - 3, 3) if not (GATE[0] - 1.5 <= t <= GATE[1] + 1.5)]
 for t in spots:
     niche_a(t); niche_b(t)
-if 'nw' in gates: niche_a(15.5, w=1.8, spring=1.5, through=True)
-if 'ne' in gates: niche_b(15.5, w=1.8, spring=1.5, through=True)
+if 'nw' in gates: niche_a(GATE_AT, w=1.8, spring=1.5, through=True)
+if 'ne' in gates: niche_b(GATE_AT, w=1.8, spring=1.5, through=True)
 # 줄눈 판(<벽>_mortar)은 불리언 뚫기(FAST)가 판을 뚫지 않고 자르개 면까지 붙여 아치를 통째로 막고 있었다(2026-11-24 "문이 검은색" — 광선으로 확인).
 # 문 폭만큼 빼고 둘로 다시 만든다. 두께 축은 masonry 값(앞면이 돌 앞면 0.1 보다 0.05 뒤) — 꼭짓점 범위는 자르개 면 때문에 믿지 않는다
 def split_mortar(name, along_y, at, half=0.9):
@@ -434,12 +436,12 @@ def split_mortar(name, along_y, at, half=0.9):
         if s1 - s0 < 0.01: continue
         l, h = list(lo), list(hi); l[a], h[a] = s0, s1
         box(f'{name}{k}', tuple(l), tuple(h), MORTAR)
-if 'nw' in gates: split_mortar('wall_a_mortar', True, 15.5)
-if 'ne' in gates: split_mortar('wall_b_mortar', False, 15.5)
+if 'nw' in gates: split_mortar('wall_a_mortar', True, GATE_AT)
+if 'ne' in gates: split_mortar('wall_b_mortar', False, GATE_AT)
 print('masonry walls', len(wa.data.polygons), len(wb.data.polygons), flush=True)
 # 문 통로 안쪽은 어둠(통로 뒤 막음판 — 검게)
-if 'nw' in gates: box('void_a', (-0.5, -16.6, 0), (-0.45, -14.4, 2.9), VOID, struct=True)
-if 'ne' in gates: box('void_b', (14.4, 0.45, 0), (16.6, 0.5, 2.9), VOID, struct=True)
+if 'nw' in gates: box('void_a', (-0.5, -GATE_AT-1.1, 0), (-0.45, -GATE_AT+1.1, 2.9), VOID, struct=True)
+if 'ne' in gates: box('void_b', (GATE_AT-1.1, 0.45, 0), (GATE_AT+1.1, 0.5, 2.9), VOID, struct=True)
 # 아치 안 닫힌 나무 문(2026-11-24 "경계벽에 있는 문이 검은색으로 보임" — 막음판만 있어 검은 구멍이었다): 벽 두께 안쪽으로 조금 들인 세로 널빤지,
 # 널 윗끝은 뾰족 아치(반지름 w 두 호)를 따라 자르고, 쇠 띠 둘·징·고리 손잡이. 성당 문은 포탈 문이라 열리지 않는다(적은 문 앞에서 나온다).
 def arch_door(name, along_y, at, w=1.8, spring=1.5):
@@ -477,10 +479,13 @@ def arch_door(name, along_y, at, w=1.8, spring=1.5):
     ring_bm(bm, hp, wa, na)
     face_uv(bm, bm.faces, uvl, 0.8, (rnd.random(), rnd.random()))
     mesh_obj(name + 'band', bm, IRON)
-if 'nw' in gates: arch_door('gdoor_a', True, 15.5)
-if 'ne' in gates: arch_door('gdoor_b', False, 15.5)
+if 'nw' in gates: arch_door('gdoor_a', True, GATE_AT)
+if 'ne' in gates and not ROYAL: arch_door('gdoor_b', False, GATE_AT)
 # 벽기둥·처마돌·횃불(칸 안 — tx 0 칸은 X ≤ 0.45, ty 0 칸은 Y ≥ −0.45)
 pil = [t + 1.5 for t in spots] + [GATE[0] - 0.5, GATE[1] + 0.5]
+if ROYAL:
+    # 왕좌 옆 장막과 겹치지 않게 양쪽 벽기둥을 문 중심에서 같은 거리로 맞춘다.
+    pil = [t for t in pil if abs(t-GATE_AT) > 3] + [GATE_AT+d for d in (-3.2,-1.48,1.48,3.2)]
 # 벽 횃불(2026-11-24 "등불이 LED 전구처럼 보임 — 횃불이면"): 벽기둥 앞면 쇠 판 + 내민 팔·받침 고리 + 바깥으로 기운 나무 자루 + 헝겊 머리.
 # 불꽃은 메시로 두면 멈춰 있어 이글거리지 않는다("불이 매쉬로 고정") — 머리 끝 자리만 torches.json 으로 내보내 게임이 불 그림(움직임)·일렁이는 빛을 그린다
 TORCH = {k: bmesh.new() for k in ('wood', 'iron')}
@@ -510,7 +515,9 @@ for i, t in enumerate(sorted(set(pil))):
     if t > N - 3: continue
     masonry(f'pa{t}', (0, 0, 0), Vector((0, -1, 0)), Vector((1, 0, 0)), t - 0.28, t + 0.28, 0.1, 0.42, WH, TRIM, courses=courses_a, top_loss=0.15, holes=0.0)
     masonry(f'pb{t}', (0, 0, 0), Vector((1, 0, 0)), Vector((0, -1, 0)), t - 0.28, t + 0.28, 0.1, 0.42, WH, TRIM, courses=courses_b, top_loss=0.15, holes=0.0)
-    if i % 2 == 0:
+    lit = i % 2 == 0
+    if ROYAL and abs(t-GATE_AT) < 4: lit = abs(t-GATE_AT) > 3
+    if lit:
         torch(0.42, -t, Vector((1, 0, 0))); torch(t, -0.42, Vector((0, -1, 0)))
 for k, m in (('wood', WOOD), ('iron', IRON)):
     b = TORCH[k]
@@ -580,7 +587,7 @@ def front_wall(tag, along_y):
         LEAKS.append((round(p.x, 3), round(-p.y, 3), round((z0 + z1) / 2, 3), round(b - a, 3), round(z1 - z0, 3), 0 if along_y else 1, kind))
     for t in torches:   # 방 쪽(벽 안쪽 면 FRONT_IN)에서 방으로 나오게
         face = u * t + n * FRONT_IN
-        torch(face.x, face.y, -n, lift=FRONT_TORCH_LIFT)
+        if not ROYAL or abs(t-GATE_AT) > 3: torch(face.x, face.y, -n, lift=FRONT_TORCH_LIFT)
     bars = bmesh.new()
     for w in wins:   # 창살: 두께 가운데 쇠막대 셋(위아래 돌에 박힘)
         for j in (-1, 0, 1):
@@ -664,6 +671,7 @@ def brick_pile(bm, uvl, cx, cy, n, rx, ry, h):
         a = rnd.uniform(0, 6.283); r = math.sqrt(rnd.random()) * 0.8
         chunk_bm(bm, uvl, cx + math.cos(a) * rx * r, cy + math.sin(a) * ry * r, rnd.uniform(0.3, 0.45), flat=0.7, sink=0.2)
 
+wall_heights = {}
 def build_walls(cells):
     """안쪽 벽(2026-11-24 "구조물 디테일이 아직도 이상함" — 칸마다 따로 쌓은 판이 상자 더미처럼 보임): 이어진 막힌 칸 덩어리를 벽 하나로 짓는다."""
     cells = set(cells); seen = set()
@@ -749,6 +757,7 @@ def wall_block(comp):
     bm = bmesh.new()
     for c in comp:
         top = courses[keep[c] - 1][1] - 0.1   # 무너진 윗줄 돌은 0.06 까지 낮춘다 — 그보다 아래
+        wall_heights[c] = top
         r = bmesh.ops.create_cube(bm, size=1.0)
         for v in r['verts']: v.co = Vector((c[0] + v.co.x * 0.78, -c[1] + v.co.y * 0.78, top / 2 + v.co.z * top))   # 빠진 돌(앞면 0.05 들어감)보다 안쪽
     mesh_obj(name + '_core', bm, MORTAR)
@@ -965,16 +974,13 @@ def sarcophagus(tx, ty):
 def sub_cells(mx, my): return [(2 * mx + dx, 2 * my + dy) for dx in (0, 1) for dy in (0, 1)]
 
 places = expand_places(mdef['layout'])
-covered = set(); first_pillar = True; wall_cells = []
+covered = set(); first_pillar = True; wall_cells = []; memorials = []
 for (piece, mx, my) in places:
     tx, ty = 2 * mx, 2 * my
     if piece == 'pillar':
         covered |= set(sub_cells(mx, my))
         if first_pillar: first_pillar = False; broken_pillar(tx, ty); continue
-        bm = bmesh.new(); uvl = bm.loops.layers.uv.verify()
-        drum_stack(bm, uvl, tx, -ty, 2.75, False)
-        stone_bm(bm, uvl, (tx - 0.42, -ty - 0.42, 2.75), (tx + 0.42, -ty + 0.42, 2.9)); stone_bm(bm, uvl, (tx - 0.48, -ty - 0.48, 2.9), (tx + 0.48, -ty + 0.48, 3.05), chip=0.06)
-        mesh_obj(f'drum{tx}{ty}', bm, WALL)
+        memorials.append((tx, ty))
         continue
     if piece == 'sarcophagus':
         covered |= set(sub_cells(mx, my)) | {(tx, ty + 1), (tx + 1, ty + 1)}
@@ -1045,14 +1051,14 @@ WAX = flat('wax', (0.85, 0.82, 0.74, 1), 0.6)
 CANDLES = []
 _main_rnd, rnd = rnd, random.Random(f"ossuary:{mdef['id']}:{MIRROR}")
 
-def lump_dome(bm, uvl, cx, cy, rx, ry, h, rough=0.15, uvs=1.6):
+def lump_dome(bm, uvl, cx, cy, rx, ry, h, rough=0.15, uvs=1.6, base=0.0):
     """낮은 무더기(뼈 무더기): 반구를 (rx, ry, h) 로 눌러 둘레를 울퉁불퉁하게. 아랫면은 바닥 바로 밑."""
     r = bmesh.ops.create_uvsphere(bm, u_segments=14, v_segments=7, radius=1.0)
     a0 = rnd.uniform(0, 6.28)
     for v in r['verts']:
         x, y, z = v.co
         k = 1 + rough * (math.sin(3 * math.atan2(y, x) + a0) * 0.5 + rnd.uniform(-0.5, 0.5))
-        v.co = Vector((cx + x * rx * k, cy + y * ry * k, max(z, 0.0) * h * (0.85 + 0.3 * rnd.random()) - 0.02))
+        v.co = Vector((cx + x * rx * k, cy + y * ry * k, base + max(z, 0.0) * h * (0.85 + 0.3 * rnd.random()) - 0.02))
     face_uv(bm, {f for v in r['verts'] for f in v.link_faces}, uvl, uvs, (rnd.random(), rnd.random()))
 
 NICHE_FOOT, NICHE_TOP = 0.3, 0.06   # 뼈 더미 앞면이 벽 면(0.1)에서 방 쪽으로 나온 거리 — 밑동·꼭대기(벽감 밖으로 비스듬히 쏟아짐)
@@ -1100,7 +1106,7 @@ def shrouded(cx, cy, ang):
 def candle_cluster(bm, uvl, cx, cy, z, n, lit):
     """녹아내린 촛불 무리: 울퉁불퉁한 촛농 웅덩이 + 높이 제각각인 초 n 개. lit 개(가장 큰 것부터)의 심지 끝을 CANDLES(게임 Tx, Ty, 높이)에."""
     pr = rnd.uniform(0.13, 0.2)
-    lump_dome(bm, uvl, cx, cy, pr, pr * rnd.uniform(0.75, 1.0), 0.035, rough=0.25, uvs=0.5)
+    lump_dome(bm, uvl, cx, cy, pr, pr * rnd.uniform(0.75, 1.0), 0.035, rough=0.25, uvs=0.5, base=z)
     tops = []
     for _ in range(n):
         a = rnd.uniform(0, 6.28); d = math.sqrt(rnd.random()) * pr * 0.65
@@ -1239,6 +1245,315 @@ for c in back_cells:
 print('ossuary niches', len([o for o in sc.objects if o.name.startswith('bones_')]), 'candles', len(CANDLES), 'props', len(used), flush=True)
 rnd = _main_rnd
 
+# ── 납골당 회랑: 입구 양옆 묘판과 공동묘, 앞벽 납골함, 기둥 부조, 뒤 벽감의 아치 ──
+# 평평한 묘판·격자는 RoomHeightMap.FloorZ(0.03) 아래. 캐릭터 발과 투사체를 가리지 않는다.
+SLAB = flat('grave_slab', (0.82, 0.81, 0.77, 1))
+FRONT_BONES = flat('front_bones', (0.82, 0.78, 0.69, 1))
+rnd = random.Random(f"crypt:{mdef['id']}:{MIRROR}")
+panels = {}
+def panel_face(mat, pts, uv):
+    if mat not in panels:
+        bm = bmesh.new()
+        panels[mat] = bm, bm.loops.layers.uv.verify()
+    bm, uvl = panels[mat]
+    face = bm.faces.new([bm.verts.new(p) for p in pts])
+    for lp, st in zip(face.loops, uv): lp[uvl].uv = st
+
+def panel(mat, c, u, v, w, h, uv=(0, 0, 1, 1)):
+    """정면에서 본 가로·세로 축 u, v. u × v 가 표면 바깥쪽이다."""
+    a, b = u * (w / 2), v * (h / 2)
+    s, t, e, f = uv
+    panel_face(mat, (c-a-b, c+a-b, c+a+b, c-a+b), ((s,t), (e,t), (e,f), (s,f)))
+
+def grave(c, u, v, width, length, opened):
+    n = u.cross(v)
+    panel(MORTAR, c, u, v, width + 0.08, length + 0.08)
+    if not opened:
+        # 두 묘판이 한 장. 밉맵·패럴랙스에서 이웃 무늬가 새지 않게 가장자리를 조금 들인다.
+        s = rnd.choice((0, 0.5))
+        panel(SLAB, c + n * 0.012, u, v, width, length, (s+0.018, 0.024, s+0.482, 0.976))
+        return
+    panel(BONE_PILE, c + n * 0.005, u, v, width, length, (0, 0, 0.56, 1))
+    for side in (-1, 1):
+        panel(TRIM, c + n * 0.017 + u * side * (width/2-0.07), u, v, 0.14, length)
+        panel(TRIM, c + n * 0.017 + v * side * (length/2-0.07), u, v, width-0.28, 0.14)
+        panel(IRON, c + n * 0.011 + u * side * 0.24, u, v, 0.065, length-0.28)
+    for j in range(-3, 4):
+        panel(IRON, c + n * 0.014 + v * j * 0.29, u, v, width-0.28, 0.085)
+
+up = Vector((0, 0, 1))
+center = Vector(((N-1)/2, -(N-1)/2, 0))
+wax = bmesh.new(); wax_uv = wax.loops.layers.uv.verify()
+# 중앙 공동묘를 둘러싼 납골 띠. 뼈 사이를 쇠살이 가로지르고 바깥은 방사형 쐐기돌.
+# 통로가 좁은 방은 가장 가까운 장애물 모서리까지 줄인다.
+clearance = min(math.hypot(max(abs(x-center.x)-0.5, 0), max(abs(y+center.y)-0.5, 0)) for x,y in blocked)
+scale = min(1, (clearance-0.12)/3.72)
+def vault_band(mat, r0, r1, z, count, gap, repeats):
+    r0 *= scale; r1 *= scale
+    for j in range(count):
+        a, b = math.tau * j/count + gap, math.tau * (j+1)/count - gap
+        def pt(r, angle): return center + Vector((r*math.cos(angle), r*math.sin(angle), z))
+        s, t = j * repeats/count, (j+1) * repeats/count
+        h = (r1-r0) / 2.5
+        panel_face(mat, (pt(r1,a), pt(r1,b), pt(r0,b), pt(r0,a)), ((s,0), (t,0), (t,h), (s,h)))
+
+def common_vault():
+    vault_band(MORTAR, 2.05, 3.72, 0.004, 64, 0, 1)
+    vault_band(BONE_PILE, 2.36, 3.15, 0.008, 64, 0, 6)
+    vault_band(IRON, 2.32, 3.19, 0.014, 48, 0.048, 8)
+    vault_band(IRON, 2.71, 2.79, 0.017, 64, 0, 8)
+    vault_band(TRIM, 2.09, 2.38, 0.021, 32, 0.006, 6)
+    vault_band(WALL, 3.13, 3.67, 0.021, 32, 0.006, 9)
+    for i in range(4):
+        a = math.pi * (0.25 + i*0.5)
+        v = Vector((math.cos(a), math.sin(a), 0)); u = v.cross(up)
+        p = center + v*(2.84*scale)
+        panel(MORTAR, p + up*0.023, u, v, 0.98*scale, 1.25*scale)
+        panel(SLAB, p + up*0.026, u, v, 0.92*scale, 1.19*scale, (0.516,0.36,0.984,0.98))
+        if scale > 0.8:
+            c = p + u*(0.67*scale) + v*(0.47*scale)
+            candle_cluster(wax, wax_uv, c.x, c.y, 0.021, rnd.randint(3,6), 1)
+
+def royal_floor():
+    # 어느 문으로 들어와도 묘실 중심이 보인다. 융단 끝은 원형 석재 테두리 밑으로 들어간다.
+    for v in (Vector((1,0,0)), Vector((0,1,0)), Vector((-1,0,0)), Vector((0,-1,0))):
+        u = v.cross(up)
+        end = FRONT_IN-GATE_AT if v.x > 0 or v.y < 0 else GATE_AT-0.1
+        length = end-2.6
+        panel(VELVET, center + v*(end-length/2) + up*0.006, u, v, 3.12, length, (0,0,1,length/6.24))
+        for d in (5.8, 11.8, 15.4):
+            for side in (-1, 1):
+                p = center + v*d + u*(side*1.73)
+                if (round(p.x),round(-p.y)) in open_set:
+                    candle_cluster(wax, wax_uv, p.x, p.y, 0, rnd.randint(4,7), 1)
+    vault_band(MORTAR, 3.0, 3.97, 0.009, 64, 0, 1)
+    vault_band(TRIM, 3.18, 3.93, 0.012, 32, 0.004, 10)
+    vault_band(GOLD, 3.76, 3.83, 0.016, 64, 0, 9)
+    # 문장이 화면 위쪽을 바라보도록 등각 축으로 45도 돌린다.
+    crest(center + up*0.02, Vector((1,1,0)).normalized(), Vector((-1,1,0)).normalized(), 3.26)
+    for i in range(8):
+        a = math.tau*(i+0.5)/8
+        p = center + Vector((3.58*math.cos(a), 3.58*math.sin(a), 0))
+        candle_cluster(wax, wax_uv, p.x, p.y, 0.012, 5, 1)
+
+def crest(c, u, v, radius, front=False):
+    # 원판을 부채꼴로 나눠 문장 밖 네 귀퉁이는 그리지 않는다.
+    for i in range(64):
+        a, b = math.tau*i/64, math.tau*(i+1)/64
+        xy = ((0,0), (math.cos(a),math.sin(a)), (math.cos(b),math.sin(b)))
+        panel_face(FRONT_SEAL if front else SEAL, [c + (u*x+v*y)*radius for x,y in xy], [(0.5+x*0.5,0.5+y*0.5) for x,y in xy])
+
+open_set = set(open_cells)
+if ROYAL:
+    SEAL = flat('royal_seal', (0.87,0.85,0.8,1))
+    VELVET = flat('royal_velvet', (1.12,1.06,1.03,1))
+    FRONT_SEAL = flat('front_seal', (1.1,1.07,1,1))
+    FRONT_VELVET = flat('front_velvet', (1.3,1.15,1.08,1))
+    GOLD = flat('gilt', (1.4,1.06,0.58,1))
+    royal_floor()
+else:
+    common_vault()
+
+
+# 네 통로 양쪽에 매장 열을 낸다. 벽, 석관, 기둥 아래로 덮개가 잘리는 자리는 건너뛴다.
+for dx, dy in ((1, 0), (0, 1), (-1, 0), (0, -1)):
+    v = Vector((dx, dy, 0)); u = v.cross(up)
+    for side in (-1, 1):
+        for i in range((N-8)//6):
+            c = center + v * (5.25 + i*3.0) + u * (side * 2.45) + up * 0.004
+            if all((round(p.x), round(-p.y)) in open_set for p in
+                   (c + u*x + v*y for x in (-0.68, 0, 0.68) for y in (-1.32, -0.5, 0.5, 1.32))):
+                grave(c, u, v, 1.32, 2.64, rnd.random() < 0.32)
+
+# 뒤쪽 뾰족 아치는 벽을 뚫은 두 원호(arch_prism)에 맞춰 돌을 쐐기꼴로 깎는다.
+stone = bmesh.new(); stone_uv = stone.loops.layers.uv.verify()
+front_stone = bmesh.new(); front_uv = front_stone.loops.layers.uv.verify()
+def ashlar(c, size, chip=0.012, front=False):
+    half = Vector(size) * 0.5
+    bm, uv = (front_stone, front_uv) if front else (stone, stone_uv)
+    stone_bm(bm, uv, c-half, c+half, chip=chip, bevel=min(0.024, min(size)/5), dent=0.12)
+
+def surround(along_y, t, width, spring):
+    for sign in (-1, 1):
+        a = t + sign * (width/2 + 0.115)
+        for i in range(3):
+            c = loc_pt(along_y, a, 0.08, (i+0.5)*spring/3)
+            ashlar(c, (0.32, 0.21, spring/3-0.02) if along_y else (0.21, 0.32, spring/3-0.02))
+        ashlar(loc_pt(along_y, a, 0.09, spring), (0.36, 0.36, 0.12))
+        for i in range(5):
+            lo = math.pi/3 * i/5 + 0.008
+            hi = math.pi/3 * (i+1)/5 - 0.008
+            depth = rnd.uniform(0.16, 0.23)
+            vs = []
+            for d in (-0.06, depth):
+                for r, angle in ((width,lo), (width+0.23,lo), (width+0.23,hi), (width,hi)):
+                    # 맨 윗돌은 가운데 선에서 맞닿는다.
+                    x = 0.01 if i == 4 and angle == hi else r*math.cos(angle) - width/2
+                    z = spring + r*math.sin(angle)
+                    vs.append(stone.verts.new(loc_pt(along_y, t+sign*x, d, z)))
+            faces = [stone.faces.new(vs[:4]), stone.faces.new(vs[4:])]
+            for k in range(4):
+                j = (k+1)%4
+                faces.append(stone.faces.new((vs[k], vs[j], vs[j+4], vs[k+4])))
+            bmesh.ops.recalc_face_normals(stone, faces=faces)
+    ashlar(loc_pt(along_y, t, 0.16, spring+width*math.sin(math.pi/3)+0.065), (0.32, 0.32, 0.33))
+
+def arch_bones(along_y, t):
+    """선반 위부터 아치 꼭짓점까지 뼈를 채운다. 쇠 십자가는 그대로 드러낸다."""
+    n = Vector((1,0,0)) if along_y else Vector((0,-1,0))
+    u = up.cross(n)
+    c = loc_pt(along_y, t, 0.09, 1.2)
+    ashlar(c, (0.34,1.38,0.09) if along_y else (1.38,0.34,0.09))
+    for i in range(5):
+        a, b = math.pi*i/15, math.pi*(i+1)/15
+        x0 = 1.3*math.cos(a)-0.63; x1 = 1.3*math.cos(b)-0.63
+        z0 = 1.3*math.sin(a); z1 = 1.3*math.sin(b)
+        pts = ((-x0,z0), (x0,z0), (x1,z1), (-x1,z1))
+        panel_face(BONE_STACK, [c + u*x + up*z for x,z in pts], [(0.5+x/2.4,z/2.4) for x,z in pts])
+
+def memorial(c):
+    """모서리 돌기둥 네 개가 묘판을 감싸고, 돌림 몰딩 위에 뚜껑 달린 유골함이 앉는다."""
+    for w, z0, z1 in ((0.97,0,0.16), (0.88,0.16,0.32), (0.94,0.32,0.42), (0.72,0.42,2.02),
+                      (0.9,2.02,2.12), (0.98,2.12,2.26), (0.78,2.26,2.34)):
+        ashlar(c + up*((z0+z1)/2), (w,w,z1-z0))
+    for x in (-0.365, 0.365):
+        for y in (-0.365, 0.365):
+            ashlar(c + Vector((x,y,1.22)), (0.125,0.125,1.62), 0.005)
+    for n in (Vector((1,0,0)), Vector((0,-1,0))):
+        p = c + n*0.382 + up*1.22
+        panel(BONE_STACK, p, up.cross(n), up, 0.6, 1.6, (0,0,0.32,0.85))
+        panel(SLAB, p+n*0.006, up.cross(n), up, 0.59, 1.16, (0.012,0.02,0.488,0.98))
+    urn = bmesh.new(); uv = urn.loops.layers.uv.verify()
+    lathe_bm(urn, uv, c.x, c.y, [(0,2.33), (0.21,2.33), (0.21,2.4), (0.13,2.45), (0.26,2.61),
+             (0.29,2.75), (0.24,2.82), (0.16,2.86), (0.23,2.89), (0.23,2.93), (0.08,3.01), (0.07,3.08), (0,3.1)], wobble=0.025)
+    mesh_obj('urn_memorial', urn, WALL)
+    candle_cluster(wax, wax_uv, c.x+0.55, c.y-0.55, 0, 5, 1)
+
+def bone_shelf(c, n, width, height, front=False):
+    """벽 앞에 내민 돌 선반. 뼈 단면을 상하 돌턱과 양옆 기둥보다 안으로 들인다."""
+    u = up.cross(n)
+    def beam(x, z, w, h):
+        dims = (0.31,w,h) if n.x else (w,0.31,h)
+        ashlar(c + u*x + up*z + n*0.085, dims, 0.008, front)
+    beam(0, 0.075, width, 0.15)
+    beam(0, height-0.075, width, 0.15)
+    for side in (-1,1): beam(side*(width/2-0.075), height/2, 0.15, height-0.3)
+    p = c + up*(height/2) + n*0.12
+    s = rnd.random()
+    panel(FRONT_BONES if front else BONE_STACK, p, u, up, width-0.28, height-0.28, (s,0,s+(width-0.28)/2.45,(height-0.28)/2.45))
+    if height > 1.3: beam(0, height/2, width-0.28, 0.09)
+
+for along_y in (True, False):
+    for t in spots:
+        surround(along_y, t, 1.3, 1.2)
+        if along_y or t != spots[1]: arch_bones(along_y, t)
+    if ('nw' if along_y else 'ne') in gates: surround(along_y, GATE_AT, 1.8, 1.5)
+    n = Vector((1,0,0)) if along_y else Vector((0,-1,0))
+    # 앞벽은 창과 빠진 돌을 비워 두고 바깥쪽에 납골함을 단다.
+    for t in range(3, N-3, 3):
+        if ROYAL and abs(t-GATE_AT) < 3: continue
+        if any(axis == (0 if along_y else 1) and abs((ty if along_y else tx)-t) < 1.06+w/2
+               for tx,ty,_,w,_,axis,_ in LEAKS): continue
+        c = Vector((FRONT_OUT,-t,0)) if along_y else Vector((t,-FRONT_OUT,0))
+        bone_shelf(c, n, 2.04, 1.27, front=True)
+        if t % 6 == 3:
+            p = c + n*0.045
+            candle_cluster(wax, wax_uv, p.x, p.y, 1.27, 5, 1)
+
+# 왕의 묘실. 높이가 있는 소품은 벽과 기존 기둥 위에만 올려 길을 비워 둔다.
+def royal_hall():
+    metal = bmesh.new(); uv = metal.loops.layers.uv.verify()
+    def gilt(c, size):
+        half = Vector(size)*0.5
+        stone_bm(metal, uv, c-half, c+half, chip=0.004, bevel=0.015, dent=0)
+
+    def brazier(c):
+        # 깊은 잔과 뾰족한 꽃잎 여덟 개. 불은 게임의 일렁이는 횃불과 같은 방식으로 켠다.
+        lathe_bm(metal, uv, c.x, c.y, [(r,c.z+z) for r,z in (
+            (0,-0.05), (0.29,-0.05), (0.29,0.07), (0.15,0.12), (0.12,0.26),
+            (0.32,0.39), (0.39,0.55), (0.39,0.61), (0.32,0.61), (0.24,0.5), (0,0.5))], seg=16)
+        for j in range(8):
+            a = j*math.tau/8
+            d = Vector((math.cos(a),math.sin(a),0))
+            _cone(metal, c+d*0.34+up*0.55, up+d*0.32, 0.065, 0, 0.24, 5)
+        TORCH_TIPS.append((round(c.x,3), round(-c.y,3), round(c.z+0.65,3)))
+
+    def banner(c, n, w, h, front=False):
+        # 가로 봉에 걸린 천. 세로 주름이 끝으로 갈수록 벌어지고 가운데 끝은 길게 늘어진다.
+        u = up.cross(n)
+        _cone(metal, c-u*(w/2+0.12), u, 0.045, 0.045, w+0.24)
+        def fold(s, t):
+            f = (0.04+0.045*t)*math.sin(s*math.tau*3)
+            drop = t*(h - 0.32*abs(2*s-1))
+            return c + u*((s-0.5)*w) + n*(f+0.04+t*0.05) - up*drop
+        for j in range(12):
+            a, b = j/12, (j+1)/12
+            panel_face(FRONT_VELVET if front else VELVET, (fold(a,1), fold(b,1), fold(b,0), fold(a,0)), ((a,0),(b,0),(b,1),(a,1)))
+        crest(c + n*0.17 - up*(h*0.38), u, up, w*0.32, front)
+
+    # 왕좌의 등받이는 북동쪽 뾰족 아치 안으로 들이고 팔걸이 앞끝은 벽 칸에 맞춘다.
+    x = GATE_AT
+    for w, depth, z in ((1.8,0.94,0.09), (1.63,0.84,0.26), (1.48,0.76,0.43)):
+        ashlar(Vector((x,-0.015,z)), (w,depth,0.17))
+    ashlar(Vector((x,0.05,1.41)), (1.63,0.3,2.0))
+    panel(VELVET, Vector((x,-0.12,1.48)), Vector((1,0,0)), up, 1.4, 1.92)
+    panel(VELVET, Vector((x,-0.25,0.53)), Vector((1,0,0)), Vector((0,1,0)), 1.23, 0.39)
+    crest(Vector((x,-0.15,1.8)), Vector((1,0,0)), up, 0.55)
+    for side in (-1,1):
+        sx = x + side*0.7
+        ashlar(Vector((sx,-0.24,0.69)), (0.21,0.44,0.43))
+        gilt(Vector((sx,-0.25,0.94)), (0.24,0.46,0.1))
+        gilt(Vector((sx,-0.14,1.68)), (0.1,0.1,1.47))
+        for j in range(3):
+            p = Vector((x + side*(0.14+j*0.24),-0.08,2.32))
+            _cone(metal, p, up, 0.15, 0.105, 0.23, 6)
+            _cone(metal, p+up*0.23, up, 0.13, 0, 0.56-j*0.17, 6)
+        candle_cluster(wax, wax_uv, sx, -0.34, 0.99, 4, 1)
+
+    for along_y in (True, False):
+        n = Vector((1,0,0)) if along_y else Vector((0,-1,0))
+        u = up.cross(n)
+        for side in (-1,1):
+            # 뒤 문에는 장막, 앞 문에는 불붙은 돌기둥과 짧은 깃발.
+            a = GATE_AT + side*2.27
+            banner(loc_pt(along_y, a, 0.35, 2.96), n, 1.14, 2.52)
+            p = n*((FRONT_IN+FRONT_OUT)/2) + u*(-a if along_y else a)
+            ashlar(p + up*0.86, (0.87,0.87,1.72), front=True)
+            gilt(p + up*1.7, (0.96,0.96,0.1))
+            banner(p + n*0.46 + up*1.58, n, 0.8, 1.4, front=True)
+            brazier(p + up*1.76)
+
+    for tx, ty in memorials:
+        if math.hypot(tx-GATE_AT, ty-GATE_AT) < 6:   # 중앙 문장 양옆 두 기둥
+            p = Vector((tx,-ty,0))
+            for w, z, h in ((0.96,0.1,0.2), (0.83,0.27,0.14), (0.72,0.86,1.04), (0.95,1.46,0.16)):
+                ashlar(p + up*z, (w,w,h))
+            gilt(p + up*1.35, (0.86,0.86,0.08))
+            for n in (Vector((1,0,0)), Vector((0,-1,0))):
+                crest(p + n*0.38 + up*0.86, up.cross(n), up, 0.33)
+            brazier(p + up*1.54)
+        else: memorial(Vector((tx,-ty,0)))
+    face_uv(metal, metal.faces, uv, 1.2)
+    mesh_obj('regalia', metal, GOLD)
+
+if ROYAL: royal_hall()
+else:
+    for tx, ty in memorials: memorial(Vector((tx,-ty,0)))
+for (tx,ty), high in wall_heights.items():
+    for dx, dy in ((1,0),(0,1)):
+        if high < 1.85 or (tx+dx,ty+dy) not in open_set or (tx+ty)%2: continue
+        n = Vector((dx,-dy,0))
+        bone_shelf(Vector((tx,-ty,0)) + n*0.49, n, 0.98, 1.68)
+
+face_uv(stone, stone.faces, stone_uv, 1.65)
+mesh_obj('lid_crypt', stone, TRIM)
+if front_stone.verts: mesh_obj('front_shelves', front_stone, FRONT)
+else: front_stone.free()
+if wax.verts: mesh_obj('crypt_wax', wax, WAX)
+else: wax.free()
+for mat, (bm, _) in panels.items(): mesh_obj('lid_inlay', bm, mat)
+rnd = _main_rnd
+
 # ── 빛(굽기용 — 고른 하늘 + 왼쪽 위 약한 해) ──
 sun = bpy.data.lights.new('sun', 'SUN'); sun.energy = 0.0; sun.angle = math.radians(10)
 so = bpy.data.objects.new('sun', sun); sc.collection.objects.link(so); so.rotation_euler = (math.radians(38), 0, math.radians(-125))   # 화면 뒤 위에서 — 두 벽 안쪽 면이 다 빛을 받게
@@ -1270,9 +1585,13 @@ for o in heavy:
 
 # ── 내보내기(실시간 3D 시험판) ──
 import struct
-TEXMAP = {'floor': 'monastery_stone_floor', 'wall': 'rock_surface', 'trim': 'rock_surface', 'front': 'rock_surface', 'wood': 'dark_wooden_planks', 'iron': 'rusty_metal_04',
+TEXMAP = {'floor': 'monastery_stone_floor', 'grave_slab': 'grave_slab', 'front_bones': 'bone_stack',
+          'royal_seal': 'royal_seal', 'royal_velvet': 'royal_velvet', 'gilt': 'rock_surface',
+          'front_seal': 'royal_seal', 'front_velvet': 'royal_velvet',
+          'wall': 'rock_surface', 'trim': 'rock_surface', 'front': 'rock_surface', 'wood': 'dark_wooden_planks', 'iron': 'rusty_metal_04',
           'bone_stack': 'bone_stack', 'bone_pile': 'bone_pile', 'shroud': 'burial_shroud', 'wax': 'candle_wax'}   # 뒤 넷 = 직접 만든 질감(게임이 own PNG 로 읽음 — 원본 jpg 없음)
 GAME_COL = {'iron': (0.42, 0.36, 0.32, 1), 'wood': (0.95, 0.9, 0.85, 1),    # 질감에 곱할 색(Blender 재질 색이 질감에 이어져 있어 따로)
+            'floor': (0.76, 0.81, 0.86, 1),
             'wall': (0.66, 0.62, 0.58, 1), 'front': (0.66, 0.62, 0.58, 1), 'trim': (0.56, 0.53, 0.5, 1),
             # 납골당 소품: 질감이 돌보다 밝아 0.8 이면 주인공 빛 아래 하얗게 떴다(2026-12-04 캡처) — 돌벽(0.66)쯤으로
             'bone_stack': (0.62, 0.58, 0.52, 1), 'bone_pile': (0.64, 0.6, 0.54, 1), 'shroud': (0.52, 0.5, 0.46, 1), 'wax': (0.8, 0.76, 0.66, 1)}
@@ -1314,7 +1633,7 @@ with open(os.path.join(OUT, 'room.r3d'), 'wb') as f:
         m = bpy.data.materials.get(mname)
         tex = TEXMAP.get(mname)
         diff = f'r3d/tex/{tex}/diff.jpg' if tex else ''
-        nor = f'r3d/tex/{tex}/nor.jpg' if tex else ''
+        nor = f'r3d/tex/{tex}/nor.jpg' if tex and tex not in ('royal_seal', 'royal_velvet') else ''
         col = (1, 1, 1, 1)
         if m and m.use_nodes and 'Principled BSDF' in m.node_tree.nodes:
             bc = m.node_tree.nodes['Principled BSDF'].inputs['Base Color']

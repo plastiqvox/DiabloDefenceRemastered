@@ -260,6 +260,8 @@ public sealed class RoomMeshRenderer : IDisposable
     public static float Shine(string part) => part switch
     {
         "iron" => 0.85f,
+        "gilt" => 0.52f,
+        "royal_seal" => 0.15f,
         "floor" => 0.35f,
         "trim" => 0.3f,
         "bone" => 0.3f,
@@ -332,7 +334,6 @@ public sealed class RoomMeshRenderer : IDisposable
         p["IsoH16"]?.SetValue(iso.H + 16f);
         p["CameraY"]?.SetValue(cameraY);
         p["NormalStrength"]?.SetValue(NormalStrength);
-        p["ParallaxScale"]?.SetValue(ParallaxScale);
         p["ParallaxRange"]?.SetValue(new Microsoft.Xna.Framework.Vector2(ParallaxLow, ParallaxHigh));
         p["CutPos"]?.SetValue(_cutFoot is { } cf ? new XnaVector3(cf.X, cf.Y, 1f) : XnaVector3.Zero);
         p["CutPx"]?.SetValue(_cutPx);
@@ -344,7 +345,10 @@ public sealed class RoomMeshRenderer : IDisposable
         device.SamplerStates[1] = SamplerState.AnisotropicWrap;
         foreach (var part in mesh.Parts)
         {
-            p["NormalLength"]?.SetValue(part.Name == FrontPart ? FrontNormalLength : 1f);
+            // 왕실 융단과 상감은 어두운 무늬도 같은 높이다. 석판처럼 파면 금실과 문장이 밀린다.
+            p["ParallaxScale"]?.SetValue(part.Name is "royal_velvet" or "royal_seal" ? 0f : ParallaxScale);
+            // 앞벽 선반과 왕실 깃발도 방 안 횃불을 등진다.
+            p["NormalLength"]?.SetValue(part.Name is FrontPart or "front_bones" or "front_velvet" or "front_seal" ? FrontNormalLength : 1f);
             p["Shine"]?.SetValue(Shine(part.Name));
             p["Wet"]?.SetValue(part.Name == "floor" ? 1f : 0f);
             p["MatColor"]?.SetValue(part.Color);
