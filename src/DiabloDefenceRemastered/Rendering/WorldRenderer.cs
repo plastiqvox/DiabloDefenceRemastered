@@ -288,6 +288,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _fireSpells?.Begin(Art.Store.Load(FireSpellArt.BoltFile), Art.Store.Load(FireSpellArt.LoopFile));
         _fireball?.Begin();
         _fireCast.Update(world, heroDraw, _alphaInterp);
+        _iceCrystals?.Begin(_room is not null ? _arena?.Iso : null);
         _poisonCloud?.Begin(Art.Store.Load(PoisonCloudArt.TextureFile));
         _fireWall?.Begin(Art.Store.Load(FireWallArt.TextureFile));
         _volumeFire?.Begin();
@@ -706,6 +707,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         return spell?.Element == Element.Fire && (hero.SpellCast > 0f || hero.Anim.Clip == spell.CastClip) ? spell : null;
     }
 
+    private static bool HasCastLight(Hero hero) =>
+        ModernFireSpell(hero) is not null || LightningCastArt.Active(hero) || Particles.CastElement(hero) == Element.Cold;
+
     /// <summary>주인공을 그릴 자세(클립·시계·방향·알파·단계 프레임 — 0 이면 시계대로). 포탈에서 나타나기 전이면 null.</summary>
     private (ClipKind Clip, AnimClock Anim, Vector2 Facing, float Alpha, int Frame)? HeroPose(World w, SpriteSetDef set)
     {
@@ -810,7 +814,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         else if (!hero.Dead && hero.SpellCast > 0f && hero.SpellCastTotal > 0f)
         {
             var (color, p, size) = CastGlow(hero);
-            var focusedCast = ModernFireSpell(hero) is not null || LightningCastArt.Active(hero);
+            var focusedCast = HasCastLight(hero);
             if (!focusedCast) _glows.Add(new GlowDraw(h.Pages[page], src, dest, color, 0.08f + 0.2f * p));
             if (!focusedCast && _lightTex is { } light)
             {
@@ -2225,18 +2229,18 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         LightningCastArt.AddLight(f, _heroSet, (f.StageTick - 1 + _alphaInterp) * World.Dt);
         if (Art.Store.Load(LightningCastRibbon.MaterialFile) is not null)
             Fx.LightningBolts.AddLights(f, (f.StageTick - 1 + _alphaInterp) * World.Dt);
-        // 불·전기는 발둘레에서 올라오는 효과가 비춘다. 나머지 원소는 기존 시전 점 빛을 사용한다.
+        // 불·전기·냉기는 전용 시전 효과가 비춘다. 나머지 원소는 기존 시전 점 빛을 사용한다.
         if (f.World.Hero is { Dead: false, SpellCast: > 0f, SpellCastTotal: > 0f } caster)
         {
             var (color, p, size) = CastGlow(caster);
-            var focusedCast = ModernFireSpell(caster) is not null || LightningCastArt.Active(caster);
+            var focusedCast = HasCastLight(caster);
             if (!focusedCast) f.ShortLights.Add(new PointLight(Vector2.Lerp(caster.PrevPos, caster.Pos, _alphaInterp), size * 2f * (0.4f + 0.6f * p), color, 0.5f + 0.6f * p, 40f));
         }
         // 시전 오라 빛(2026-11-23 — 시전 그림에서 걷어낸 원소 효과를 광원으로): 원소 색, 시전 가운데에서 가장 밝고, 번개는 깜빡임
         if (f.World.Hero.SpellCast <= 0f && Particles.CastAura(f.World) is { } aura)   // 키 주문을 모으는 중이면 위 시전 빛이 맡음
         {
             var flicker = aura.Element == Element.Lightning ? 0.55f + 0.45f * MathF.Abs(MathF.Sin(f.StageTick * 2.3f)) : 1f;
-            var focusedCast = ModernFireSpell(f.World.Hero) is not null || LightningCastArt.Active(f.World.Hero);
+            var focusedCast = HasCastLight(f.World.Hero);
             if (!focusedCast) f.ShortLights.Add(new PointLight(Vector2.Lerp(f.World.Hero.PrevPos, f.World.Hero.Pos, _alphaInterp), 60f + 50f * aura.Strength,
                                              Particles.CastColor(aura.Element), (0.3f + 0.9f * aura.Strength) * flicker, 35f));
         }
@@ -3138,30 +3142,32 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private static readonly Rgb SwirlGlow = new(50, 60, 230), SwirlBody = new(150, 170, 255), PoisonGlow = new(40, 160, 40), PoisonBody = new(150, 240, 120),
                                 WindGlow = new(70, 105, 90), WindBody = new(200, 220, 205);
 
-    /// <summary>
-    /// 빙결 시전(2026-11-23 사용자 "빙결은 빙결로 — 몸 둘레에 서리가 퍼지듯, 바닥 선이 아니라", "글레이셜 스파이크 맞았을 때 그림 느낌, 푸른 계열"):
-    /// 글레이셜 스파이크 폭발 그림(fx_glacial_explode 의 d2_freezeexplode)을 같은 푸른 색조로 몸 둘레에 두 겹(가슴·발밑, 크기·프레임 엇갈림) 가산 겹침 —
-    /// 몸 둘레에 빙결 원화를 겹친다. 몸에는 옅은 서리 덧칠, 결정 반짝임은 입자, 빛은 하늘색 점 빛. 시전 세기만큼 크고 밝아진다.
-    /// </summary>
+    /// <summary>냉기 주문의 실제 시전 시간에 맞춰 서리와 얼음 결정을 띄운다. 발사 뒤에만 짧게 흩어진다.</summary>
     private void CastFrost(WorldFrame f, Texture2D page, RectI src, RectF dest)
     {
-        if (Particles.CastAura(f.World) is not { Element: Element.Cold } aura || aura.Strength < 0.05f) return;
-        var k = aura.Strength;
-        _glows.Add(new GlowDraw(page, src, dest, FrostTint, 0.1f + 0.2f * k));
-        if (!f.World.Defs.Sprites.TryGet(CastFrostSprite, out var def) || !Art.TryGetSprite(def, "", out var fh)) return;
-        var time = (f.StageTick - 1 + _alphaInterp) * World.Dt;
-        ReadOnlySpan<(float Dy, float Scale, int Phase, float Alpha)> layers = [(-28f, 0.45f, 0, 0.9f), (-4f, 0.6f, 7, 0.6f)];
-        foreach (var (dy, s, phase, a) in layers)
+        var hero = f.World.Hero;
+        if (hero.Dead || hero.SpellCastTotal <= 0f) return;
+        var release = 0f;
+        if (hero.SpellCast > 0f)
         {
-            var frame1 = 1 + ((int)(time / CastFrostFrameTime) + phase) % Math.Max(1, def.Frames);
-            if (Art.Source(def, fh, 0, frame1, out var fp, out var fsrc, out var fdest, ArtScale.RoundToTarget(f.HeroDraw + new Vector2(0f, dy), _scale), s * (0.4f + 0.6f * k)))
-                _additive.Add(new GlowDraw(fh.Pages[fp], fsrc, fdest, FrostExplodeTint, a * (0.3f + 0.7f * k)));
+            if (Particles.CastElement(hero) != Element.Cold) return;
         }
+        else
+        {
+            if (hero.CastAnimSpell?.Element != Element.Cold || hero.CastReleaseTick < 0) return;
+            release = (f.World.Tick - hero.CastReleaseTick + _alphaInterp) * World.Dt / IceCrystalArt.CastRelease;
+            if (release is < 0f or >= 1f) return;
+        }
+        var elapsed = Math.Clamp(hero.SpellCastTotal - hero.SpellCast + _alphaInterp * World.Dt, 0f, hero.SpellCastTotal);
+        var progress = elapsed / hero.SpellCastTotal;
+        var strength = Math.Clamp(progress * 4f, 0f, 1f) * (1f - release);
+        _glows.Add(new GlowDraw(page, src, dest, FrostTint, 0.16f * strength));
+        f.ShortLights.Add(new PointLight(f.HeroDraw, 54f + 22f * progress, IceCrystalArt.HaloColor,
+            (0.52f + 0.38f * progress) * strength, 10f + 22f * progress));
+        _iceCrystals?.AddCast(f.HeroDraw, elapsed, progress, release, strength);
     }
 
-    private const string CastFrostSprite = "d2_freezeexplode";
-    private const float CastFrostFrameTime = 0.05f;
-    private static readonly Rgb FrostTint = new(170, 225, 255), FrostExplodeTint = new(100, 170, 255);   // 폭발 색조 = fx_glacial_explode tint
+    private static readonly Rgb FrostTint = new(170, 225, 255);
 
     private void Zigzag(Vector2 a, Vector2 b, uint seed, Rgb color, float alpha)
     {
@@ -3325,7 +3331,6 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         var teleportTexture = Art.Store.Load(TeleportFlashArt.TextureFile);
         var frostNovaTexture = _frostNova is null || !FrostNovaArt.ShowBand ? null : Art.Store.Load(FrostNovaArt.TextureFile);
         // 투사체(속도 방향 열, 주인공 투사체는 가산 한 겹 더, 적 투사체는 붉은 테)
-        _iceCrystals?.Begin(_room is not null ? _arena?.Iso : null);
         // 바람 장판·막(2026-12-04 볼텍스·사이클론 아머): 바닥 소용돌이·몸 둘레 바람 — 입체 회오리(WindVolumeArt)가 있으면 그것, 없으면 코드 점 띠
         _whirl.Clear();
         foreach (var hz in w.Hazards.Items)

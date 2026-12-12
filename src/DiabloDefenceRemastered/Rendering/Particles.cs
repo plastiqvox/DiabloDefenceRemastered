@@ -102,13 +102,13 @@ public sealed class Particles
 
     // ── 주인공 시전 오라(2026-11-23 사용자 요청 "스프라이트에 들어 있던 시전 효과를 빼고 광원으로", 이어서 "원작 느낌으로 — 원작 픽셀 없이 엔진 효과") ──
     // 시전 그림(cast_fire·cast_lightning·cast_magic)은 리마스터 팩에서 효과를 걷어낸 같은 몸 동작이고, 원소는 엔진이 그린다:
-    // 불 = 발밑 입체 불길(FireCastArt), 번개 = 발밑 상승 전류(LightningCastArt), 빙결 = 글레이셜 스파이크 폭발 그림 겹침·몸 서리 덧칠(WorldRenderer.CastFrost) + 결정 반짝임,
-    // 마법·독 = 몸을 감아 도는 띠(WorldRenderer.CastSwirl) + 빛점. 종류는 시전 동작이 아니라 주문 원소(빙결 주문도 번개 시전 동작을 씀). 불 빛은 FireCastArt, 나머지는 CastAura 점 빛.
+    // 불 = 발밑 입체 불길(FireCastArt), 번개 = 발밑 상승 전류(LightningCastArt), 빙결 = 입체 결정·서리·냉기 안개(WorldRenderer.CastFrost, FrostMist),
+    // 마법·독 = 몸을 감아 도는 띠(WorldRenderer.CastSwirl) + 빛점. 종류는 주문 원소로 정한다(빙결 주문도 번개 시전 동작을 씀).
 
     /// <summary>입자 크기가 이 이상인 전기 줄기는 벼락 모양으로 그린다(<c>WorldRenderer.Bolt</c>).</summary>
     public const float BoltSize = 2f;
 
-    private static readonly Rgb SwirlPale = new(175, 195, 255), FrostShard = new(205, 240, 255);
+    private static readonly Rgb SwirlPale = new(175, 195, 255), FrostShard = new(105, 190, 255);
 
     /// <summary>원소 색(빛·입자 같이).</summary>
     public static Rgb CastColor(Element element) => element switch
@@ -129,11 +129,18 @@ public sealed class Particles
     {
         var hero = world.Hero;
         if (hero.Dead || hero.Anim.Done || hero.Anim.Clip is not (ClipKind.CastFire or ClipKind.CastLightning or ClipKind.CastMagic)) return null;
+        var element = CastElement(hero);
+        // 얼음 가루는 결정과 같은 시계를 쓰고, 발사 뒤 남은 몸 동작에서는 새로 내지 않는다.
+        if (element == Element.Cold)
+        {
+            if (hero.SpellCast <= 0f || hero.SpellCastTotal <= 0f) return null;
+            return (element, hero.Pos, MathF.Sin(MathF.PI * hero.SpellCast / hero.SpellCastTotal));
+        }
         if (world.HeroClass?.Sprites.Def is not { } set || set.Clips.Get(hero.Anim.Clip) is not { } clip) return null;
         var length = clip.Sprite.Def.Frames * (clip.FrameTime ?? set.FrameTime);
         if (length <= 0f) return null;
         var p = Math.Clamp(hero.Anim.Time / length, 0f, 1f);
-        return (CastElement(hero), hero.Pos, MathF.Sin(p * MathF.PI));
+        return (element, hero.Pos, MathF.Sin(p * MathF.PI));
     }
 
     /// <summary>지금 시전의 원소(<see cref="CastAura"/>).</summary>
@@ -157,9 +164,14 @@ public sealed class Particles
                 break;
             case Element.Cold:
             {
-                // 결정 반짝임: 몸 가까이에서 잠깐 반짝이는 작은 흰 결정(심 있는 빛점). 서리 덩이는 WorldRenderer.CastFrost 의 폭발 그림
+                // 몸 가까이에서 입체 결정 사이로 잠깐 반짝이는 작은 빛점
                 if (Unit() < 0.5f * k)
-                    Add(new Particle(foot + new Vector2((Unit() * 2f - 1f) * 16f, -4f - Unit() * 52f), Jitter(6f), Vector2.Zero, born, 0.25f + 0.2f * Unit(), 1.2f + 1.2f * Unit(), FrostShard));
+                {
+                    var side = Unit() < 0.5f ? -1f : 1f;
+                    var offset = new Vector2(side * (9f + 15f * Unit()), -4f - Unit() * 40f);
+                    Add(new Particle(foot + offset, Jitter(7f) - new Vector2(0f, 20f), Vector2.Zero, born,
+                        0.16f + 0.12f * Unit(), 0.6f + 0.6f * Unit(), FrostShard, Alpha: 0.78f));
+                }
                 break;
             }
 

@@ -5,7 +5,7 @@ using Matrix = Microsoft.Xna.Framework.Matrix;
 namespace DiabloDefenceRemastered.Rendering;
 
 /// <summary>
-/// 얼음 투사체 3D 결정(2026-12-03 사용자 "얼음 투사체를 입체 결정으로 — 아이스볼트·글레이셜 스파이크·프로즌 오브, 아이스 블라스트도"). 3D 방이면 원화 대신
+/// 냉기 시전과 얼음 투사체의 3D 결정. 3D 방이면 투사체 원화 대신
 /// 블리자드와 같은 코드로 지은 결정(<see cref="IceShardMesh"/> — 면마다 번쩍임, 속 금·기포)으로 그린다. 3D 방이 아니면 원화 그대로.
 /// <list type="bullet">
 /// <item>아이스 볼트: 가늘고 긴 6면 결정 하나, 축 둘레로 빠르게 돌며 난다.</item>
@@ -23,6 +23,7 @@ public sealed class IceCrystalArt : IDisposable
 {
     /// <summary>주인공 손에서 나가지 않은 탄(프로즌 오브 조각 등)의 높이(월드 px).</summary>
     public const float DefaultHeight = 24f;
+    public const float CastRelease = 0.15f;
 
     /// <summary>푸른 얼음 색: 몸·가장자리·속 빛, 둘레 번짐 색.</summary>
     public static readonly Rgb BlueBody = new(70, 140, 255), BlueRim = new(130, 195, 255), BlueInner = new(60, 125, 255), HaloColor = new(90, 160, 255);
@@ -49,6 +50,31 @@ public sealed class IceCrystalArt : IDisposable
         _any = false;
         _mesh.Clear();
         Halos.Clear();
+    }
+
+    /// <summary>발 양옆에서 자란 결정이 몸을 감싸며 올라온다. 뒤쪽 결정은 몸에 가려지도록 양옆에서만 드러낸다.</summary>
+    public void AddCast(Vector2 foot, float elapsed, float progress, float release, float strength)
+    {
+        if (_iso is not { } iso || strength <= 0f) return;
+        var time = elapsed + release * CastRelease;
+        for (var i = 0; i < 12; i++)
+        {
+            var seed = StableHash.Of(0xF2057u, (uint)i);
+            var size = StableHash.ToUnit(seed);
+            var phase = i * 2.39996f + time * 2.8f + progress * 0.9f;   // 황금각 간격으로 높이가 다른 결정이 겹치지 않게 배치
+            var (sin, cos) = MathF.SinCos(phase);
+            var radius = 21f + size * 9f - 5f * progress + release * 10f;
+            var ground = foot + new Vector2(cos, sin * 0.5f) * radius;
+            var height = 7f + (8f + 33f * progress) * StableHash.ToUnit(StableHash.Of(seed, 2u))
+                + 3f * MathF.Sin(phase + time * 3f) + 8f * release;
+            var center = IceShardMesh.ToIso(iso, ground, height);
+            // 회전 방향으로 살짝 기울이고, 큰 결정 사이로 작은 파편이 반짝이게 한다.
+            var axis = Vector3.Normalize(new Vector3(cos - sin, cos + sin, 1.6f + size));
+            var length = (0.12f + 0.23f * size) * (0.5f + 0.5f * strength);
+            var alpha = strength * (sin < 0f ? Math.Clamp((MathF.Abs(cos) - 0.42f) * 2f, 0f, 1f) : 0.9f);
+            _mesh.AddCrystal(center + axis * (length * 0.5f), axis, length, length * 0.17f, 5, seed, phase + time * 6f, alpha, prism: false);
+        }
+        _any = true;
     }
 
     /// <summary>결정으로 그릴 탄이면 모아 두고 참(원화는 그리지 않는다).</summary>

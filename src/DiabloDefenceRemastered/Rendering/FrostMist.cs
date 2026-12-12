@@ -88,6 +88,20 @@ public sealed class FrostMist : IDisposable
         _lastTick = stageTick;
         var now = stageTick * World.Dt;
 
+        // 시전 중 양옆에서 차가운 김이 흘러내린다. 틱마다 한 번만 생성해 멈춘 화면에서는 쌓이지 않는다.
+        if (world.Hero is { Dead: false, SpellCast: > 0f, SpellCastTotal: > 0f } hero && Particles.CastElement(hero) == Element.Cold)
+        {
+            var charge = 1f - hero.SpellCast / hero.SpellCastTotal;
+            for (var t = stageTick - steps + 1; t <= stageTick; t++)
+            {
+                if (t % 2 != 0) continue;
+                var side = t % 4 == 0 ? 1f : -1f;
+                var at = hero.Pos + new Vector2(side * (10f + 9f * U()), 6f * U());
+                Spawn(at, 7f + charge * (12f + 19f * U()), new Vector2(side * 18f, 4f), t * World.Dt,
+                      0.42f, 29f + 10f * U(), 0.5f, NovaFogColor, glow: 0.36f);
+            }
+        }
+
         // 탄: 지난 자리 → 지금 자리 사이에 간격마다
         _seen.Clear();
         foreach (var p in world.Projectiles.Items)
