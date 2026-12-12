@@ -220,6 +220,7 @@ float4 NormalPS(VSOut i) : COLOR0
         n = normalize(t * ts.x + b * ts.y + n * ts.z);
     }
     float3 f = float3((n.x + n.y) * 0.7071068, (n.x - n.y) * 0.7071068, n.z);
+    float wetness = 0.0;
     if (Wet > 0.5)
     {
         // 젖은 얼룩: 하위 칸 몇 개 크기의 부드러운 무늬 — 고인 자리는 번들, 마른 자리는 덜
@@ -230,11 +231,13 @@ float4 NormalPS(VSOut i) : COLOR0
         float a = WetHash(c), b = WetHash(c + float2(1, 0));
         float cc = WetHash(c + float2(0, 1)), d = WetHash(c + float2(1, 1));
         float wet = lerp(lerp(a, b, t.x), lerp(cc, d, t.x), t.y);
-        roughness -= (0.09 + 0.16 * wear) * smoothstep(0.35, 0.78, wet);
+        wetness = smoothstep(0.35, 0.78, wet);
+        roughness -= (0.09 + 0.16 * wear) * wetness;
     }
     // 기존 법선 알파 규약 유지. LightAdd에서 같은 구간으로 GGX 거칠기를 복원한다.
     float shine = saturate((0.85 - roughness) / (0.85 - 0.16));
-    return float4(f * (0.5 * NormalLength) + 0.5, 1.0 - 0.4 * shine);
+    // 젖은 바닥만 길이 0.92~1로 기록한다. 앞벽 0.75와 유닛 0.5 영역은 건드리지 않는다.
+    return float4(f * (0.5 * (NormalLength - 0.08*wetness)) + 0.5, 1.0 - 0.4 * shine);
 }
 
 technique Color

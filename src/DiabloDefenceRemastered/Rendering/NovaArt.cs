@@ -12,7 +12,7 @@ public static class NovaArt
     /// <summary>번개 노바 고리 — 같은 고리 판정을 쓰는 프로스트 노바(<see cref="FrostNovaArt"/>, 2026-12-03)는 뺀다.</summary>
     public static bool IsTarget(Projectile p) => NovaWave.IsTarget(p) && !FrostNovaArt.IsTarget(p);
 
-    private static float Energy(Projectile p, float radius)
+    internal static float Energy(Projectile p, float radius)
     {
         var total = Math.Max(1f, p.NovaRadius + p.RangeLeft);
         return Math.Clamp(radius / 15f, 0f, 1f) * Math.Clamp((1f - radius / total) / 0.16f, 0f, 1f);

@@ -138,6 +138,47 @@ public sealed class BloodPoolRenderer : IDisposable
         }
     }
 
+    public void DrawSpells(SpriteBatch batch, Texture2D pixel, SpellSurface surface, float time, RectF view,
+                           Matrix toTarget, Int2 targetSize, IsoMath? roomIso)
+    {
+        if (!surface.HasMarks) return;
+        var depth = SetRoom(roomIso);
+        _effect.Parameters["MatrixTransform"]?.SetValue(toTarget * Matrix.CreateOrthographicOffCenter(0, targetSize.X, targetSize.Y, 0, 0, -1));
+        var src = new Rectangle(0, 0, 1, 1);
+        bool Outside(Vector2 c, float r) => c.X + r < view.X0 || c.X - r > view.X1 || c.Y + r < view.Y0 || c.Y - r > view.Y1;
+        if (surface.Scars.Count > 0)
+        {
+            _effect.CurrentTechnique = _effect.Techniques["LightningScar"];
+            batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, depth, null, _effect);
+            foreach (var scar in surface.Scars)
+            {
+                var c = (scar.From + scar.To) * 0.5f;
+                var delta = (scar.To - scar.From) * 0.5f;
+                var r = delta.Length() + 7f;
+                if (Outside(c, r)) continue;
+                var fade = Math.Clamp((SpellSurface.ScarLife - time + scar.Born) * 0.5f, 0f, 1f);
+                var dir = delta * (0.5f / r);
+                BatchX.Blit(batch, pixel, new RectF(c.X - r, c.Y - r, c.X + r, c.Y + r), src,
+                    new Color(0.5f + dir.X, 0.5f + dir.Y, scar.Seed, fade));
+            }
+            batch.End();
+        }
+        if (surface.Ice.Count == 0) return;
+        _effect.CurrentTechnique = _effect.Techniques["Frost"];
+        batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, depth, null, _effect);
+        foreach (var ice in surface.Ice)
+        {
+            var c = ice.Pos;
+            var r = ice.Radius;
+            if (Outside(c, r)) continue;
+            var age = time - ice.Born;
+            var fade = Math.Clamp((SpellSurface.FrostLife - age) / 3f, 0f, 1f);
+            BatchX.Blit(batch, pixel, new RectF(c.X - r, c.Y - r * 0.5f, c.X + r, c.Y + r * 0.5f), src,
+                new Color(ice.Seed, Math.Clamp(age * 3f, 0f, 1f), 0f, fade));
+        }
+        batch.End();
+    }
+
     private readonly Microsoft.Xna.Framework.Vector4[] _ripples = new Microsoft.Xna.Framework.Vector4[BloodRipples.PerPool];
 
     public void Dispose() => _effect.Dispose();

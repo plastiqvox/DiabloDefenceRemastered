@@ -26,7 +26,12 @@ public sealed class GroundFog : IDisposable
 
     private readonly GraphicsDevice _device;
     private readonly Effect _effect;
-    private RenderTarget2D? _rt;
+    private RenderTarget2D? _rt, _flow;
+    private readonly BlendState _add = new()
+    {
+        ColorSourceBlend = Blend.One, ColorDestinationBlend = Blend.One,
+        AlphaSourceBlend = Blend.One, AlphaDestinationBlend = Blend.One,
+    };
 
     private GroundFog(GraphicsDevice device, Effect effect)
     {
@@ -50,12 +55,14 @@ public sealed class GroundFog : IDisposable
     }
 
     /// <summary><paramref name="world"/> 에 안개를 덮는다(끝나면 <paramref name="world"/> 가 걸린 채). <paramref name="light"/> = 빛 지도(같은 화면 크기).</summary>
-    public void Draw(SpriteBatch batch, RenderTarget2D world, Texture2D light, Vector2 camera, Vector2 viewSize, RenderTarget2D ground, Texture2D pixel, float time)
+    public void Draw(SpriteBatch batch, RenderTarget2D world, Texture2D light, Vector2 camera, Vector2 viewSize, RenderTarget2D ground, Texture2D pixel, float time, SpellSurface surface)
     {
         int w = Math.Max(1, world.Width / Div), h = Math.Max(1, world.Height / Div);
         if (_rt is null || _rt.Width != w || _rt.Height != h)
         {
             _rt?.Dispose();
+            _flow?.Dispose();
+            _flow = null;
             _rt = new RenderTarget2D(_device, w, h, false, SurfaceFormat.HalfVector4, DepthFormat.None, 0, RenderTargetUsage.DiscardContents);
         }
         var p = _effect.Parameters;
@@ -72,6 +79,11 @@ public sealed class GroundFog : IDisposable
         p["GroundFogDensity"]?.SetValue(Density);
         p["GroundFogColor"]?.SetValue(Color3);
         p["GroundFogAmbient"]?.SetValue(Ambient);
+        if (surface.HasFlow)
+        {
+            _flow ??= new RenderTarget2D(_device, w, h, false, SurfaceFormat.HalfVector4, DepthFormat.None);
+            DrawFlow(batch, pixel, surface, time, _flow);
+        }
         _effect.CurrentTechnique = _effect.Techniques["GroundFog"];
 
         _device.SetRenderTarget(_rt);
@@ -81,6 +93,8 @@ public sealed class GroundFog : IDisposable
         batch.End();
 
         _device.SetRenderTarget(world);
+        p["HasFlow"]?.SetValue(surface.HasFlow ? 1f : 0f);
+        p["FlowTexture"]?.SetValue(surface.HasFlow ? (Texture2D)_flow! : pixel);
         p["MatrixTransform"]?.SetValue(Matrix.CreateOrthographicOffCenter(0, world.Width, world.Height, 0, 0, -1));
         _effect.CurrentTechnique = _effect.Techniques["GroundFogComposite"];
         batch.Begin(SpriteSortMode.Immediate, BlendState.AlphaBlend, SamplerState.LinearClamp, DepthStencilState.None, RasterizerState.CullNone, _effect);
@@ -88,9 +102,39 @@ public sealed class GroundFog : IDisposable
         batch.End();
     }
 
+    // 안개와 같은 해상도에서 영향이 닿는 사각형만 더한다. XY는 이동량, Z는 밀도 변화, W는 먼지.
+    private void DrawFlow(SpriteBatch batch, Texture2D pixel, SpellSurface surface, float time, RenderTarget2D flow)
+    {
+        _device.SetRenderTarget(flow);
+        _device.Clear(Color.Transparent);
+        _effect.CurrentTechnique = _effect.Techniques["Flow"];
+        var src = new Rectangle(0, 0, 1, 1);
+        batch.Begin(SpriteSortMode.Deferred, _add, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone, _effect);
+        foreach (var wake in surface.Wakes)
+        {
+            var t = Math.Clamp((time - wake.Born) / SpellSurface.WakeLife, 0f, 1f);
+            var c = wake.Pos;
+            var r = wake.Radius * (0.7f + t);
+            BatchX.Blit(batch, pixel, new RectF(c.X - r, c.Y - r * 0.5f, c.X + r, c.Y + r * 0.5f), src,
+                new Color(0.5f + wake.Dir.X * 0.5f, 0.5f + wake.Dir.Y * 0.5f, t * 0.45f, 1f - t));
+        }
+        for (var i = 0; i < surface.Waves.Count; i++)
+        {
+            var wave = surface.Waves[i];
+            var c = wave.Pos;
+            var r = wave.Radius + wave.Width;
+            var mask = wave.Mask ?? pixel;
+            BatchX.Blit(batch, mask, new RectF(c.X - r, c.Y - r * 0.5f, c.X + r, c.Y + r * 0.5f), mask.Bounds,
+                new Color(wave.Radius / r, wave.Width / r, 0.5f + 0.5f * wave.Dust, Math.Min(1f, wave.Strength)));
+        }
+        batch.End();
+    }
+
     public void Dispose()
     {
         _rt?.Dispose();
+        _flow?.Dispose();
+        _add.Dispose();
         _effect.Dispose();
     }
 }

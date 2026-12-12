@@ -42,6 +42,15 @@ float GroundFogAmbient;  // 빛 지도에 더하는 바닥값 — 어두운 곳�
 texture SpriteTexture;
 sampler2D SpriteSampler : register(s0) = sampler_state { Texture = <SpriteTexture>; };
 
+float HasFlow;
+texture FlowTexture;
+sampler2D FlowSampler : register(s4) = sampler_state
+{
+    Texture = <FlowTexture>;
+    MinFilter = Linear; MagFilter = Linear; MipFilter = Point;
+    AddressU = Clamp; AddressV = Clamp;
+};
+
 texture GroundTexture;
 sampler2D GroundSampler : register(s1) = sampler_state
 {
@@ -264,18 +273,66 @@ float4 GroundFogPS(VSOut input) : COLOR0
     return layers * (dh * GroundFogDensity);
 }
 
+float4 FlowPS(VSOut input) : COLOR0
+{
+    float2 p = input.Tex * 2.0 - 1.0;
+    float r = length(p);
+    float strength = input.Color.a * (1.0 - smoothstep(0.95,1.0,r));
+    if (input.Color.b < 0.48)
+    {
+        // 진행 축 양옆에 서로 반대로 도는 두 소용돌이.
+        float2 dir = input.Color.rg * 2.0 - 1.0;
+        float2 side = float2(-dir.y, dir.x);
+        float x = dot(p,dir), y = dot(p,side);
+        float age = input.Color.b / 0.45;
+        float2 q = float2(x,abs(y) - 0.28 - 0.22*age);
+        float fall = saturate(1.0 - r*r);
+        float2 advect = dir*q.y - side*sign(y)*q.x;
+        float curl = exp(-dot(q,q)*5.0);
+        float2 v = advect * curl * (40.0 + 65.0*age) + side*y*11.0;
+        v.y *= 0.5;
+        return float4(v, (abs(y)-0.32)*1.5, 0) * (strength*fall);
+    }
+    float k = (r-input.Color.r) / max(input.Color.g,0.01);
+    float angle = atan2(p.y,p.x+0.00001);
+    strength *= tex2Dlod(SpriteSampler, float4(angle/6.2831853 + 0.5,0.5,0,0)).r;
+    float rough = Noise(input.World * float2(0.055,0.11) + Time*0.65);
+    float rim = saturate(1.0 - abs(k + (rough-0.5)*0.65));
+    float2 radial = float2(p.x,p.y*0.5) / max(r,0.001);
+    float density = rim*1.5 - saturate(-k)*0.92;
+    // 전기 고리와 먼지 띠가 겹치지 않도록 먼지는 파면보다 뒤에서 퍼뜨린다.
+    float dustFront = saturate(1.0 - abs(k + 0.84 + (rough-0.5)*1.4)*0.76);
+    float dust = dustFront * saturate(input.Color.b*2.0-1.01) * smoothstep(0.12,0.80,rough);
+    return float4(radial*rim*33.0, density, dust) * strength;
+}
+
 float4 GroundFogCompositePS(VSOut input) : COLOR0
 {
     float4 g = tex2D(GroundSampler, input.Tex);
     float h0 = g.a > 0.5 ? max(0.0, GroundY(g) - (Camera.y + input.Tex.y * ViewSize.y)) : 0.0;
     // 보이는 면이 걸친 층은 그 위에 남은 비율만 더한다.
     float4 visible = saturate(float4(1, 2, 3, 4) - h0 * (4.0 / GroundFogHeight));
-    float a = 1.0 - exp(-dot(tex2D(SpriteSampler, input.Tex), visible));
+    float4 flow = 0;
+    if (HasFlow > 0.5) flow = tex2Dlod(FlowSampler, float4(input.Tex,0,0));
+    float2 uv = input.Tex - clamp(flow.xy,-36.0,36.0) / ViewSize;
+    float density = dot(tex2D(SpriteSampler, uv), visible) * clamp(1.0 + flow.z, 0.12, 2.5);
+    float a = 1.0 - exp(-density);
     float3 light = tex2D(LightSampler, input.Tex).rgb;
     // 안개의 색만 선형화하고 광학 두께로 구한 알파는 그대로 유지한다.
     float3 color = AirToLinear(GroundFogColor * (light + GroundFogAmbient));
-    return float4(color * a, a);
+    float dust = saturate(flow.w * 0.94) * visible.x;
+    float3 earth = float3(0.48,0.35,0.23) * (0.18 + min(light,1.6));
+    return lerp(float4(color*a,a),float4(earth,1.0),dust);
 }
+
+technique Flow
+{
+    pass P0
+    {
+        VertexShader = compile VS_SHADERMODEL MainVS();
+        PixelShader = compile PS_SHADERMODEL FlowPS();
+    }
+};
 
 technique GroundFog
 {

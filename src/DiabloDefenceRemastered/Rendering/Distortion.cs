@@ -12,7 +12,7 @@ namespace DiabloDefenceRemastered.Rendering;
 /// <item>열 왜곡: 불 마법 빛(<see cref="WorldFrame.HeatLights"/> — 장판·폭발 같은 이펙트·날아가는 탄·떨어지는 돌 가운데 따뜻한 색, 2026-11-29 사용자 "불 마법 위주로, 포션은 빼고")마다
 /// 빛 자리 위로 아지랑이. 처음엔 고른 빛 전부에서 따뜻한 색을 골라 포션·횃불까지 일렁였다.</item>
 /// <item>충격파: 흔들림이 붙은 이펙트(불 폭발·메테오·시체 폭발·감전 — 데이터 <c>shake</c>)마다 바닥에 누운 고리가 <see cref="WaveTime"/> 동안 퍼진다.
-/// 크기는 이펙트 반경(없으면 배율 × <see cref="WaveBaseRadius"/>), 세기는 흔들림 px.</item>
+/// 노바는 실제 전기 고리의 반경과 벽 가림을 따른다. <see cref="SpellSurface"/>가 안개와 굴절에 같은 고리를 넘긴다.</item>
 /// </list>
 /// 둘을 <see cref="Div"/> 배 줄인 왜곡 지도에 더한 뒤, 사본을 그만큼 비틀어 다시 그린다. 원천이 없으면 아무것도 안 한다. 셰이더를 못 읽으면 null.
 /// </summary>
@@ -68,10 +68,10 @@ public sealed class Distortion : IDisposable
 
     /// <summary>
     /// <paramref name="world"/> 를 비튼다(끝나면 <paramref name="world"/> 가 걸린 채). <paramref name="toWorldPx"/> = 월드 → <paramref name="world"/> px,
-    /// <paramref name="stageTick"/>·<paramref name="alpha"/> = 이펙트 나이 계산, <paramref name="time"/> = 아지랑이 흐름(초).
+    /// <paramref name="waves"/> = 이번 프레임의 충격파, <paramref name="time"/> = 아지랑이 흐름(초).
     /// </summary>
-    public void Apply(SpriteBatch batch, RenderTarget2D world, Matrix toWorldPx, Vector2 viewSize, ReadOnlySpan<PointLight> lights, ReadOnlySpan<ActiveFx> effects,
-                      int stageTick, float alpha, float flatHeight, float time, Texture2D pixel)
+    public void Apply(SpriteBatch batch, RenderTarget2D world, Matrix toWorldPx, Vector2 viewSize, ReadOnlySpan<PointLight> lights,
+                      IReadOnlyList<SpellSurface.Wave> waves, float flatHeight, float time, Texture2D pixel)
     {
         int w = Math.Max(1, world.Width / Div), h = Math.Max(1, world.Height / Div);
         if (_map is null || _map.Width != w || _map.Height != h)
@@ -110,28 +110,23 @@ public sealed class Distortion : IDisposable
         // 2. 충격파(이펙트마다 진행·크기가 달라 바로 그리기)
         _effect.CurrentTechnique = _effect.Techniques["Wave"];
         var began = false;
-        foreach (var fx in effects)
+        for (var i = 0; i < waves.Count; i++)
         {
-            var ev = fx.Event;
-            if (ev.Def.Shake is not { Px: > 0f } shake) continue;
-            var age = (stageTick - ev.Tick + alpha) * World.Dt;
-            if (age < 0f || age >= WaveTime) continue;
-            var reach = (ev.Radius > 0f ? ev.Radius : WaveBaseRadius * fx.Scale) * WaveReach;
-            var strength = Math.Min(WaveMaxStrength, shake.Px * WavePerShakePx);
-            var t = age / WaveTime;
+            var wave = waves[i];
             if (!began)
             {
                 batch.Begin(SpriteSortMode.Immediate, Add, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone, _effect);
                 began = true;
             }
             // 사각형 = 고리 끝까지(+ 띠 두께), y 는 바닥 타원이라 절반
-            var rx = reach + WaveWidth;
+            var rx = wave.Radius + wave.Width;
             var ry = rx * 0.5f;
-            p["Progress"]?.SetValue(1f - (1f - t) * (1f - t));   // 빨리 퍼졌다 느려짐
+            p["WaveRadius"]?.SetValue(wave.Radius);
             p["WaveSize"]?.SetValue(new XnaVector2(rx, ry));
-            p["WaveWidth"]?.SetValue(WaveWidth * (0.6f + 0.6f * t));
-            p["Strength"]?.SetValue(strength);
-            BatchX.Blit(batch, pixel, new RectF(ev.Pos.X - rx, ev.Pos.Y - ry, ev.Pos.X + rx, ev.Pos.Y + ry), src, Color.White);
+            p["WaveWidth"]?.SetValue(wave.Width);
+            p["Strength"]?.SetValue(wave.Strength);
+            var mask = wave.Mask ?? pixel;
+            BatchX.Blit(batch, mask, new RectF(wave.Pos.X - rx, wave.Pos.Y - ry, wave.Pos.X + rx, wave.Pos.Y + ry), mask.Bounds, Color.White);
             any = true;
         }
         if (began) batch.End();

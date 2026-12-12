@@ -15,7 +15,7 @@
 float4x4 MatrixTransform;
 float Time;          // 초
 float Strength;      // 0..1(이 원천의 세기 — 이미 MaxPx 로 나눈 값)
-float Progress;      // 충격파 0..1
+float WaveRadius;    // 안개·먼지와 공유하는 현재 반경
 float2 WaveSize;     // 충격파 사각형 반지름(월드 px, x = 고리 끝 반지름, y = 그 절반)
 float WaveWidth;     // 고리 띠 두께(월드 px)
 float2 MaxUv;        // Apply: 채널 1 = 이만큼 uv
@@ -91,15 +91,15 @@ float4 WavePS(VSOut input) : COLOR0
     float2 d = (input.Tex * 2.0 - 1.0) * WaveSize;     // 가운데부터(월드 px)
     float2 g = float2(d.x, d.y * 2.0);                 // 바닥 평면(등각 y 2배)
     float r = length(g);
-    float ring = Progress * WaveSize.x;
-    float k = (r - ring) / WaveWidth;
+    float k = (r - WaveRadius) / WaveWidth;
     if (abs(k) >= 1.0 || r < 1e-3)
         return float4(0, 0, 0, 0);
     // 띠 안: 앞쪽은 밖으로, 뒤쪽은 안으로(굴절 테 — 가운데가 0)
     float amp = sin(k * 3.14159) * sqrt(1.0 - abs(k));
-    float fade = 1.0 - Progress;
     float2 dir = normalize(float2(g.x, g.y * 0.5));
-    return Pack(-dir * amp * fade * Strength);
+    float angle = atan2(g.y, g.x);
+    float open = tex2Dlod(SpriteSampler, float4(angle/6.2831853 + 0.5,0.5,0,0)).r;
+    return Pack(-dir * amp * Strength * open);
 }
 
 float4 ApplyPS(VSOut input) : COLOR0

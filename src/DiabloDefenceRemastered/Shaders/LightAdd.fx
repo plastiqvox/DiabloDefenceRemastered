@@ -260,6 +260,17 @@ LightOut MainPS(VSOut input)
                 float geometry=(nv/(nv*(1-k)+k))*(nl/(nl*(1-k)+k));
                 float fresnel=0.04+0.96*pow(1-vh,5);
                 spec=distribution*geometry*fresnel/max(4*nv*nl,0.001)*nl*shine*SpecStrength*SpecLight;
+                // 젖은 석판의 세로 반사. 카메라 쪽으로 늘리고 요철마다 반사선이 끊기게 한다.
+                if (len2 > 0.81 && len2 < 0.985 && n.z > 0.55 && SpecLight > 0.5)
+                {
+                    float wet = saturate((0.985-len2)*7.5);
+                    float along = (world.y-LightPos.y)/LightRadius;
+                    float across = (world.x-LightPos.x)/LightRadius + n.x*(0.09 + 0.23*saturate(along));
+                    float w = 0.030 + 0.055*saturate(along) + 0.04*(1.0-shine);
+                    float streak = exp(-across*across/(w*w)) * smoothstep(-0.04,0.10,along);
+                    float ripple = saturate(0.48 + n.y*2.8 + n.x*1.7);
+                    spec += streak * wet * (0.10 + 0.90*ripple) * (0.12 + shine) * SpecStrength * 0.65;
+                }
             }
         }
     }

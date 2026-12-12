@@ -27,6 +27,7 @@ public sealed class FxSystem : IWorldBound
     private readonly List<ShakeEvent> _shakes = [];
 
     public DamageNumberPool Numbers { get; } = new();
+    public SpellSurface Surface { get; } = new();
 
     public ReadOnlySpan<ActiveFx> Effects => _effects.AsSpan(0, _effectCount);
 
@@ -45,12 +46,17 @@ public sealed class FxSystem : IWorldBound
         var now = stageTick * World.Dt;
         foreach (ref readonly var trace in buffer.ProjectileTraces.AsSpan())
             if (trace.Def.Id == "pj_charged_bolt") ChargedBolts.Add(trace);
-            else LightningBolts.Add(trace);
+            else
+            {
+                LightningBolts.Add(trace);
+                Surface.Track(trace);
+            }
         LightningBolts.Expire(now);
         ChargedBolts.Expire(now);
         foreach (ref readonly var e in buffer.Effects.AsSpan())
         {
             AddEffect(e);
+            Surface.Impact(e);
             // 그을음(2026-11-29): 불씨 빛 + 흔들림이 붙은 이펙트 = 불 폭발(파이어볼·메테오)
             // 바닥 용암이 대신하는 폭발(2026-12-02 사용자 "둥근 자국이 인위적" — 파이어볼, LavaImpactId)은 남기지 않음
             if (e.Def.Light is { Fx: LightFx.Embers } && e.Def.Shake is not null && e.Def.Id != LavaImpactId)
@@ -151,6 +157,7 @@ public sealed class FxSystem : IWorldBound
         FlashRadiusMultiplier = 1f;
         Numbers.Clear();
         Marks.Clear();
+        Surface.Clear();
         LightningBolts.Clear();
         ChargedBolts.Clear();
         Particles.Clear();

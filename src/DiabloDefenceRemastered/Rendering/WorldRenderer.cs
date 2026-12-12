@@ -258,6 +258,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         f.Camera = cam;
         f.HeroDraw = heroDraw;
         f.StageTick = tick;
+        Fx.Surface.Prepare(device, f, _alphaInterp, Fx.Effects);
         f.Fog = !_app.Options.Reveal && world.Visibility.Enabled;
         f.View = new RectF(cam.X, cam.Y, cam.X + world.ViewSize.X, cam.Y + world.ViewSize.Y);
         f.Shapes.Clear();
@@ -335,7 +336,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _arena?.DrawFloor(batch, f.View, prim);
             if (_shaderLight is not null) _arena?.AddFloorNormals(_shaderLight, f.View);   // 법선 빛(2026-11-22 3D 배경 A)
         }
-        if (_blood is not null && (_bloodPools.Count > 0 || Fx.Marks.Count > 0))
+        if (_blood is not null && (_bloodPools.Count > 0 || Fx.Marks.Count > 0 || Fx.Surface.HasMarks))
         {
             // 핏웅덩이: 바닥 바로 뒤(벽·유닛 앞) — 셰이더가 달라 배치를 잠깐 닫는다. 걷는 주인공·적이 밟으면 물결, 나와서 걸으면 핏자국 발자국
             var bloodTime = tick / (float)World.TicksPerSecond;
@@ -354,6 +355,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             batch.End();
             // 그을음·피 자국(2026-11-29 — FloorMarks): 웅덩이 아래
             _blood.DrawMarks(batch, prim.Pixel, Fx.Marks.Items, (f.StageTick + _alphaInterp) * World.Dt, f.View, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), _room is not null ? _arena?.Iso : null);
+            _blood.DrawSpells(batch, prim.Pixel, Fx.Surface, (tick + _alphaInterp) * World.Dt, f.View, toTarget,
+                              new Int2(_worldRT.Width, _worldRT.Height), _room is not null ? _arena?.Iso : null);
             _blood.Draw(batch, prim.Pixel, _bloodPools, _bloodRipples, bloodTime, f.View, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), _room is not null ? _arena?.Iso : null);
             _blood.DrawFootprints(batch, prim.Pixel, _footprints.Prints, bloodTime, f.View, toTarget, new Int2(_worldRT.Width, _worldRT.Height), _room is not null ? _arena?.Iso : null);
             batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, _room is not null ? DepthRead : null, null, noShadow, toTarget);
@@ -472,7 +475,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         }
         // 바닥 안개(2026-11-29 사용자 "바닥 안개 층 적용하자") — 빛 곱한 뒤·빛줄기 앞, 색은 빛 지도라 횃불 둘레만 물듦
         if (_groundFog is not null && _shaderLight?.GroundRT is { } fogGround)
-            _groundFog.Draw(batch, _worldRT!, _light.LightRT, cam, world.ViewSize, fogGround, prim.Pixel, (f.StageTick + _alphaInterp) * World.Dt);
+            _groundFog.Draw(batch, _worldRT!, _light.LightRT, cam, world.ViewSize, fogGround, prim.Pixel, (f.StageTick + _alphaInterp) * World.Dt, Fx.Surface);
 
         // 빛줄기·떠다니는 먼지(2026-11-29 — 3D 방만, 발광·블룸 앞이라 함께 번짐)
         if (_shafts is not null && _room?.Heights is { } heightMap && _shaderLight?.GroundRT is { } groundRt && _arena is not null)
@@ -564,7 +567,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         if (gfx.Bloom > 0) _hdr?.Bloom(batch, _worldRT!, gfx.Bloom == 1 ? 0.5f : 1f);
 
         // ── 블룸 뒤 열 왜곡·충격파(2026-11-29 — 빛 번짐까지 함께 일렁이게, 틸트 시프트 앞) ───
-        _distortion?.Apply(batch, _worldRT!, toTarget, world.ViewSize, System.Runtime.InteropServices.CollectionsMarshal.AsSpan(f.HeatLights), Fx.Effects, f.StageTick, _alphaInterp, ShaderLight.FlatLightHeight,
+        _distortion?.Apply(batch, _worldRT!, toTarget, world.ViewSize, System.Runtime.InteropServices.CollectionsMarshal.AsSpan(f.HeatLights), Fx.Surface.Waves, ShaderLight.FlatLightHeight,
                            (f.StageTick + _alphaInterp) * World.Dt, prim.Pixel);
 
         _hdr?.ToneMap(batch, _worldRT!, _fireball is { HasVisibleCore: true });
@@ -3988,6 +3991,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _blizzard?.Dispose();
         _iceCrystals?.Dispose();
         _frostNova?.Dispose();
+        Fx.Surface.Dispose();
         _puddles?.Dispose();
         _inferno?.Dispose();
         _shaderLight?.Dispose();

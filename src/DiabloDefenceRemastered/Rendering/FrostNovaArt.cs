@@ -160,15 +160,20 @@ public sealed class FrostNovaArt : IDisposable
     private void BuildMask(int index, Wave w, World world)
     {
         _masks[index] ??= new Texture2D(_device, MaskSize, 1, false, SurfaceFormat.Color);
-        var r = MathF.Max(1f, w.Radius);
-        var nav = w.Blocked ? world.Nav : null;
+        FillMask(_masks[index], _maskData, world, w.Center, w.Radius, w.Blocked);
+    }
+
+    internal static void FillMask(Texture2D mask, Color[] data, World world, Vector2 center, float radius, bool blocked)
+    {
+        var r = MathF.Max(1f, radius);
+        var nav = blocked ? world.Nav : null;
         for (var i = 0; i < MaskSize; i++)
         {
             var a = ((i + 0.5f) / MaskSize - 0.5f) * MathF.Tau;
-            var open = nav is null || nav.ProjectileLineClear(w.Center, w.Center + NovaWave.Offset(r, a));
-            _maskData[i] = open ? Color.White : Color.Transparent;
+            var open = nav is null || nav.ProjectileLineClear(center, center + NovaWave.Offset(r, a));
+            data[i] = open ? Color.White : Color.Transparent;
         }
-        _masks[index].SetData(_maskData);
+        mask.SetData(data);
     }
 
     private static readonly BlendState GlowBlend = new()

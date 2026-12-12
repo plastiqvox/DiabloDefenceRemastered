@@ -198,6 +198,65 @@ float4 SplatPS(VSOut input) : COLOR0
     return float4(col * a, a);
 }
 
+// 실제 이동 선분 양 끝에서는 변위를 0으로 두어 틱 사이의 그을음이 이어지게 한다.
+float4 LightningScarPS(VSOut input) : COLOR0
+{
+    float2 v = input.Color.rg * 2.0 - 1.0;
+    float len = max(length(v), 0.01);
+    float2 axis = v / len;
+    float2 p = input.Tex * 2.0 - 1.0;
+    float x = dot(p, axis), y = dot(p, float2(-axis.y,axis.x));
+    float seed = input.Color.b * 57.0;
+    float t = saturate(0.5 + 0.5 * x / len);
+    float bend = (Noise(float2(t * 4, seed)) - 0.5) * 0.44 * sin(t * 3.14159);
+    float d = length(float2(max(0, abs(x)-len), y-bend));
+    float fork = (y-bend) * (input.Color.b > 0.5 ? 1.0 : -1.0);
+    float branch = abs(x + len*0.1 - fork*0.48) + max(-fork,0) + max(0,fork-0.55);
+    d = min(d, branch*1.7);
+    float soot = 1.0 - smoothstep(0.0, 0.37, d);
+    float a = (soot*0.33 + 0.62*(1.0-smoothstep(0.024,0.10,d))) * input.Color.a;
+    return float4(float3(0.046,0.033,0.028)*a, a);
+}
+
+float4 FrostPS(VSOut input) : COLOR0
+{
+    float2 p = input.Tex * 2.0 - 1.0;
+    float seed = input.Color.r * 91;
+    float cloud = Fbm(p*3.1 + seed);
+    float r = length(p);
+    float edge = r + (cloud - 0.5)*0.78;
+    float cover = (1.0 - smoothstep(0.18,0.78,edge)) * smoothstep(edge-0.12, edge+0.12, input.Color.g);
+    // 각 격자 안에 비스듬한 얼음 조각을 놓고 양쪽 면을 다르게 비춘다.
+    float2 grid = p * 5.6 + seed;
+    float id = Hash(floor(grid));
+    float2 q = frac(grid) - 0.5;
+    float2 axis = float2(cos(id*6.28),sin(id*6.28));
+    float side = dot(q,axis);
+    float facet = abs(side)*7.0 + abs(dot(q,float2(-axis.y,axis.x)))*2.4;
+    float shard = (1.0-smoothstep(0.64,1.04,facet)) * step(0.52,id) * (1.0-smoothstep(0.40,0.93,r));
+    float a = saturate(cover * (0.18 + cloud*0.54) + shard*input.Color.g) * input.Color.a;
+    float3 col = lerp(float3(0.37,0.59,0.74), lerp(float3(0.3,0.55,0.76), float3(0.86,0.97,1),step(0,side)),shard);
+    return float4(col*a,a);
+}
+
+technique LightningScar
+{
+    pass P0
+    {
+        VertexShader = compile VS_SHADERMODEL MainVS();
+        PixelShader = compile PS_SHADERMODEL LightningScarPS();
+    }
+};
+
+technique Frost
+{
+    pass P0
+    {
+        VertexShader = compile VS_SHADERMODEL MainVS();
+        PixelShader = compile PS_SHADERMODEL FrostPS();
+    }
+};
+
 technique Scorch
 {
     pass P0
