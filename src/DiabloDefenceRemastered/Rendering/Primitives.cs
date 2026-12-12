@@ -194,11 +194,11 @@ public static class FogBlend
 public static class BatchX
 {
     /// <param name="depth">정점 깊이(0..1 — 깊이 버퍼를 쓰는 패스만, <see cref="UnitOutlines"/>). 보통은 0.</param>
-    public static void Blit(SpriteBatch batch, Texture2D tex, RectF dest, Microsoft.Xna.Framework.Rectangle src, Color color, float depth = 0f)
+    public static void Blit(SpriteBatch batch, Texture2D tex, RectF dest, Microsoft.Xna.Framework.Rectangle src, Color color, float depth = 0f, SpriteEffects effects = SpriteEffects.None)
     {
         if (src.Width <= 0 || src.Height <= 0) return;
         var scale = new XnaVector2(dest.Width / src.Width, dest.Height / src.Height);
-        batch.Draw(tex, new XnaVector2(dest.X0, dest.Y0), src, color, 0f, XnaVector2.Zero, scale, SpriteEffects.None, depth);
+        batch.Draw(tex, new XnaVector2(dest.X0, dest.Y0), src, color, 0f, XnaVector2.Zero, scale, effects, depth);
     }
 
     /// <summary>텍스처 전체를 가운데 <paramref name="center"/>, 크기 <paramref name="size"/> 로.</summary>

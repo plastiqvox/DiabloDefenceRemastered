@@ -1661,11 +1661,22 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
 
     /// <summary>문 그림·진열대 그림 정의 ID.</summary>
     public const string ShopDoorSprite = "merchant_door", ShopStallSprite = "merchant_stall";
-    /// <summary>문 폭 반(벽을 따라, px)·높이(px) — 코드 그림 문, 그림 문이면 그 문틀 안 어둠.</summary>
+    /// <summary>코드 그림 문의 폭 반(벽을 따라, px)·높이(px).</summary>
     private const float ShopDoorHalf = 20f, ShopDoorHeight = 72f;
 
+    // 벽에 붙은 불꽃은 문보다 나중에 그린다. 문틀에 가려진 받침의 불꽃과 광원은 함께 뺀다.
+    private static bool BehindShopDoor(ShopPlace? door, Vector2 floor, Vector2 flame)
+    {
+        if (door is null) return false;
+        // merchant_door의 닫힌 문틀은 원점에서 좌우 32px, 벽의 기울기를 따라 높이 90px.
+        var dx = floor.X - door.Door.X;
+        if (MathF.Abs(dx) > 32f) return false;
+        var sill = door.Door.Y + dx * door.Along.Y / door.Along.X;
+        return floor.Y <= sill + 16f && sill - flame.Y is >= 0f and <= 90f;
+    }
+
     /// <summary>정지 물체 그림 한 프레임(1방향)을 원점 <paramref name="at"/> 에 — <paramref name="flip"/> 이면 원점 기준 좌우 반전. 그림이 없으면 거짓.</summary>
-    private bool DrawObject(SpriteBatch batch, World w, string spriteId, int frame1, Vector2 at, bool flip, float fogA, float depth)
+    private bool DrawObject(SpriteBatch batch, World w, string spriteId, int frame1, Vector2 at, bool flip, Color tint, float depth)
     {
         if (!w.Defs.Sprites.TryGet(spriteId, out var sprite) || !Art.TryGetSprite(sprite, "", out var h)) return false;
         var anchor = ArtScale.RoundToTarget(at, _scale);
@@ -1674,9 +1685,11 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         // 2026-11-28 3D 방은 그림을 깊이 y 의 세로 판으로 세운다. 진열대처럼 바닥에 깊이가 있는 물체는 원점(가운데) 아래로 앞다리가 내려와
         // 그 판이면 앞쪽이 바닥 아래로 들어가 잘렸다(사용자 "탁자가 파묻힌 것 같다") — 판을 그림 맨 아래(앞 끝)로 당긴다
         if (_room is not null) depth = MathF.Max(depth, Math.Clamp(dest.Y1 / 4096f, 1e-5f, 1f));
-        var scale = new XnaVector2(dest.Width / src.Width, dest.Height / src.Height);
-        batch.Draw(h.Pages[page], new XnaVector2(dest.X0, dest.Y0), new Rectangle(src.X0, src.Y0, src.Width, src.Height), Rgb.White.ToXna(fogA),
-                   0f, XnaVector2.Zero, scale, flip ? SpriteEffects.FlipHorizontally : SpriteEffects.None, depth);
+        var source = new Rectangle(src.X0, src.Y0, src.Width, src.Height);
+        var effects = flip ? SpriteEffects.FlipHorizontally : SpriteEffects.None;
+        BatchX.Blit(batch, h.Pages[page], dest, source, tint, depth, effects);
+        // 문 뒤 돌벽과 바닥의 명암이 비치지 않게 같은 방향으로 바닥 높이와 법선도 덮는다.
+        _shaderLight?.AddGround(h.Pages[page], source, dest, at.Y, unit: true, effects: effects);
         return true;
     }
 
@@ -1688,34 +1701,31 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     {
         var w = f.World;
         if (w.Room?.Shop is not { Place: { } p } shop) return;
-        var fogA = f.Fog ? FogMath.PosAlpha(w.Visibility, p.Door + p.Inward * 20f, f.StageTick, f.HeroDraw) : 1f;
-        if (fogA <= 0f) return;
+        if (f.Fog && FogMath.PosAlpha(w.Visibility, p.Door + p.Inward * 20f, f.StageTick, f.HeroDraw) <= 0f) return;
         var depth = _room is null ? 0f : Math.Clamp((p.Door.Y + 4f) / 4096f, 1e-5f, 1f);
         var up = new Vector2(0f, -ShopDoorHeight);
         if (w.Defs.Sprites.TryGet(ShopDoorSprite, out var doorDef))
         {
-            var dark = new Rgb(8, 6, 6).ToXna(fogA);
-            var da = p.Door - p.Along * (ShopDoorHalf + 2f);
-            var db = p.Door + p.Along * (ShopDoorHalf + 2f);
-            var tall = new Vector2(0f, -ShopDoorHeight - 10f);
-            if (shop.DoorTick >= 0) FillQuad(batch, prim.Pixel, da, db, db + tall, da + tall, dark, depth);   // 열린 문틀 안(그림은 투명)
             var frame1 = 1 + Math.Min(doorDef.Frames - 1, (int)(shop.DoorOpen(w.Tick + _alphaInterp) * doorDef.Frames));
-            if (DrawObject(batch, w, ShopDoorSprite, frame1, p.Door, p.Side == GateSide.Nw, fogA, depth)) return;
+            var flip = p.Side == GateSide.Nw;
+            // 닫힌 문의 윤곽만큼 통로를 어둡게 가려 열린 문틀 사이로 벽이 드러나지 않게 한다.
+            if (frame1 > 1) DrawObject(batch, w, ShopDoorSprite, 1, p.Door, flip, new Color(12, 10, 8), depth);
+            if (DrawObject(batch, w, ShopDoorSprite, frame1, p.Door, flip, Color.White, depth)) return;
         }
         var a = p.Door - p.Along * ShopDoorHalf;
         var b = p.Door + p.Along * ShopDoorHalf;
         var fa = p.Door - p.Along * (ShopDoorHalf + 5f);
         var fb = p.Door + p.Along * (ShopDoorHalf + 5f);
-        FillQuad(batch, prim.Pixel, fa, fb, fb + up + new Vector2(0f, -7f), fa + up + new Vector2(0f, -7f), new Rgb(46, 41, 36).ToXna(fogA), depth);   // 문틀
-        FillQuad(batch, prim.Pixel, a, b, b + up, a + up, new Rgb(8, 6, 6).ToXna(fogA), depth);                                                         // 안쪽 어둠
+        FillQuad(batch, prim.Pixel, fa, fb, fb + up + new Vector2(0f, -7f), fa + up + new Vector2(0f, -7f), new Color(46, 41, 36), depth);   // 문틀
+        FillQuad(batch, prim.Pixel, a, b, b + up, a + up, new Color(8, 6, 6), depth);                                                        // 안쪽 어둠
         var open = shop.DoorOpen(w.Tick + _alphaInterp);
         // 문짝: 경첩(a)에서 바깥 끝이 벽 면(b) → 방 안쪽(a + 안쪽 × 폭)으로 돈다
         var swing = open * MathF.PI * 0.5f;
         var free = a + (p.Along * MathF.Cos(swing) + p.Inward * MathF.Sin(swing)) * (ShopDoorHalf * 2f);
         var shade = 1f - 0.35f * open;   // 열리며 빛을 덜 받음
         var wood = new Rgb((byte)(92 * shade), (byte)(63 * shade), (byte)(40 * shade));
-        FillQuad(batch, prim.Pixel, a, free, free + up, a + up, wood.ToXna(fogA), depth);
-        var band = new Rgb(36, 34, 32).ToXna(fogA);
+        FillQuad(batch, prim.Pixel, a, free, free + up, a + up, wood.ToXna(1f), depth);
+        var band = new Color(36, 34, 32);
         foreach (var h in (ReadOnlySpan<float>)[0.22f, 0.72f])
         {
             var y0 = new Vector2(0f, -ShopDoorHeight * h);
@@ -1734,7 +1744,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         var fogA = f.Fog ? FogMath.PosAlpha(w.Visibility, p.Stall, f.StageTick, f.HeroDraw) : 1f;
         if (fogA <= 0f) return;
         var depth = _room is null ? 0f : Math.Clamp((p.Stall.Y + 8f) / 4096f, 1e-5f, 1f);
-        if (DrawObject(batch, w, ShopStallSprite, 1, p.Stall, p.Side == GateSide.Nw, fogA, depth)) return;
+        if (DrawObject(batch, w, ShopStallSprite, 1, p.Stall, p.Side == GateSide.Nw, Rgb.White.ToXna(fogA), depth)) return;
         const float half = 30f, deep = 11f, height = 22f;
         var top = new Vector2(0f, -height);
         var c0 = p.Stall - p.Along * half - p.Inward * deep;
@@ -2419,6 +2429,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         var iso = _arena.Iso;
         var h16 = iso.H + 16f;
         var time = (f.StageTick - 1 + _alphaInterp) * World.Dt;
+        var shopDoor = f.World.Room?.Shop?.Place;
         for (var i = 0; i < room.Torches.Count; i++)
         {
             var t = room.Torches[i];
@@ -2426,6 +2437,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var lift = 39.1918f * t.Z;
             var pos = floor - new Vector2(0f, lift);
             if (pos.X < f.View.X0 - 64f || pos.X > f.View.X1 + 64f || pos.Y < f.View.Y0 - 64f || pos.Y > f.View.Y1 + 64f) continue;
+            if (BehindShopDoor(shopDoor, floor, pos)) continue;
             // 횃불마다 자리에서 뽑은 값(2026-11-24 "횃불끼리 칼군무처럼 보이지 않게"): 빠르기·시작 프레임·크기·일렁임 박자가 모두 다르고,
             // 빠르기도 느린 사인 둘로 시간에 따라 흔들려 두 횃불이 잠깐 맞아도 곧 어긋난다
             var (r0, r1, r2, r3) = TorchSeeds(t);
@@ -2462,6 +2474,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var lift = 39.1918f * t.Z;
             var pos = floor - new Vector2(0f, lift);
             if (pos.X < f.View.X0 - 64f || pos.X > f.View.X1 + 64f || pos.Y < f.View.Y0 - 64f || pos.Y > f.View.Y1 + 64f) continue;
+            if (BehindShopDoor(shopDoor, floor, pos)) continue;
             var (r0, r1, r2, r3) = TorchSeeds(t);
             var depthY = h16 + 16f * (t.X + t.Y + 0.8165f * t.Z + TorchDepthBias);
             _volumeFire?.AddTorch(ArtScale.RoundToTarget(pos, _scale), CandleFlameWidth * RoomCandleScale * (0.9f + 0.2f * r3), CandleFlameHeight * RoomCandleScale * (0.9f + 0.2f * r2), r0, floor.Y, depthY);

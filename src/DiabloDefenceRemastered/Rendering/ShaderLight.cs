@@ -54,7 +54,7 @@ public sealed class ShaderLight : IDisposable
     public const float SliceWidth = 2f;
 
     /// <param name="Normal">구운 법선 그림(같은 자리·같은 원본 사각형 — 2026-11-22 3D 배경 A). null 이면 Unit에 따라 명암 기반 법선을 만들거나 그 픽셀을 지운다.</param>
-    private readonly record struct GroundDraw(Texture2D Texture, Rectangle Source, RectF Dest, float GroundY, Texture2D? Normal = null, bool Unit = false);
+    private readonly record struct GroundDraw(Texture2D Texture, Rectangle Source, RectF Dest, float GroundY, Texture2D? Normal = null, bool Unit = false, SpriteEffects Effects = SpriteEffects.None);
 
     /// <summary>법선 빛 세기·높이 0 인 빛을 볼 높이(월드 px)·배율 상한(2026-11-22 3D 배경 A).</summary>
     public const float NormalStrength = 1f, NormalHeight = 70f, NormalMax = 1.8f;
@@ -133,9 +133,9 @@ public sealed class ShaderLight : IDisposable
     }
 
     /// <summary>바닥 y 가 <paramref name="groundY"/> 인 그림 하나(유닛 — 발 y).</summary>
-    public void AddGround(Texture2D texture, Rectangle source, RectF dest, float groundY, Texture2D? normal = null, bool unit = false)
+    public void AddGround(Texture2D texture, Rectangle source, RectF dest, float groundY, Texture2D? normal = null, bool unit = false, SpriteEffects effects = SpriteEffects.None)
     {
-        _draws.Add(new GroundDraw(texture, source, dest, groundY, normal, unit));
+        _draws.Add(new GroundDraw(texture, source, dest, groundY, normal, unit, effects));
         if (normal is not null || unit) _anyNormal = true;
     }
 
@@ -188,7 +188,7 @@ public sealed class ShaderLight : IDisposable
         DrawRoom(RoomMeshRenderer.Pass.Ground, toTarget, targetSize, camera.Y);
         _ground.Parameters["MatrixTransform"]?.SetValue(toTarget * Ortho(targetSize));
         batch.Begin(SpriteSortMode.Deferred, BlendState.Opaque, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone, _ground);
-        foreach (var d in _draws) BatchX.Blit(batch, d.Texture, d.Dest, d.Source, Encode(d.GroundY - camera.Y));
+        foreach (var d in _draws) BatchX.Blit(batch, d.Texture, d.Dest, d.Source, Encode(d.GroundY - camera.Y), effects: d.Effects);
         batch.End();
     }
 
@@ -219,7 +219,7 @@ public sealed class ShaderLight : IDisposable
             _normalWrite.CurrentTechnique = d.Normal is not null ? write : d.Unit ? _normalWrite.Techniques["Unit"] : erase;
             _normalWrite.Parameters["FrameUV"]?.SetValue(new Microsoft.Xna.Framework.Vector4(d.Source.Left / (float)d.Texture.Width, d.Source.Top / (float)d.Texture.Height, d.Source.Right / (float)d.Texture.Width, d.Source.Bottom / (float)d.Texture.Height));
             _normalWrite.Parameters["Texel"]?.SetValue(new XnaVector2(1f / d.Texture.Width, 1f / d.Texture.Height));
-            BatchX.Blit(batch, d.Normal ?? d.Texture, d.Dest, d.Source, Color.White);
+            BatchX.Blit(batch, d.Normal ?? d.Texture, d.Dest, d.Source, Color.White, effects: d.Effects);
         }
         batch.End();
     }
