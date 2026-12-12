@@ -94,13 +94,13 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
         if (ShouldDrink(world)) command = command with { Buttons = command.Buttons | CommandButtons.Drink };
         if (ShouldDrinkMana(world)) command = command with { Buttons = command.Buttons | CommandButtons.DrinkMana };
         if (ShouldBlink(world, out var blink)) command = command with { Move = blink, Buttons = command.Buttons | CommandButtons.Blink };
-        command = command with { Buttons = command.Buttons | SpellButtons(world) };   // 2026-11-15 키로 쓰는 주문: 대상이 있고 쓸 수 있으면 누름
         // 2026-11-29 소프트 타깃: 달아나며 싸워 바라보는 쪽이 적 반대라, 조준은 가장 가까운 적 쪽(사람의 오른쪽 스틱 자리)
-        return command with { Aim = NearestEnemyDir(world) };
+        var aim = NearestEnemyDir(world, out var distanceSq);
+        return command with { Aim = aim, Buttons = command.Buttons | SpellButtons(world, distanceSq) };
     }
 
     /// <summary>대상 범위 안 가장 가까운 조준 가능한 적 쪽 단위 방향(없으면 0).</summary>
-    private static Vector2 NearestEnemyDir(World world)
+    private static Vector2 NearestEnemyDir(World world, out float distanceSq)
     {
         var hero = world.Hero;
         var range = world.Defs.Rules.Hero?.TargetRange ?? 480f;
@@ -115,6 +115,7 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
             best = d2;
             dir = to / MathF.Sqrt(d2);
         }
+        distanceSq = dir == Vector2.Zero ? float.PositiveInfinity : best;
         return dir;
     }
 
@@ -573,15 +574,19 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
         };
     }
 
-    /// <summary>자동 조작 주문(2026-11-15): 잡은 대상이 있으면 쓸 수 있는(쿨·마나) active 칸의 주문 키를 모두 누름 — 마나를 남겨 두지 않는 단순 규칙.</summary>
-    private static CommandButtons SpellButtons(World world)
+    /// <summary>자동 조작은 쓸 수 있는 주문 키를 누른다. 제자리 분사는 조준한 적이 사거리 안일 때만 유지한다.</summary>
+    private static CommandButtons SpellButtons(World world, float distanceSq)
     {
         var hero = world.Hero;
         if (hero.TargetId == EntityId.None) return CommandButtons.None;
         var b = CommandButtons.None;
         for (var i = 0; i < WeaponSlots.SlotCount; i++)
         {
-            if (!Weapons.WeaponsSystem.CanCast(hero, hero.Weapons[i])) continue;
+            ref readonly var slot = ref hero.Weapons[i];
+            // 채널 유지에는 최초 마나가 필요 없다. 키를 일찍 떼면 소진 대기 없이 짧은 재시전이 반복된다.
+            if (hero.ChannelSlot != i && !Weapons.WeaponsSystem.CanCast(hero, slot)) continue;
+            if (slot.Def is { Pattern: "stream" } stream && stream.Base.TryGetValue("range", out var range)
+                && distanceSq > range * range) continue;
             var key = Weapons.WeaponsSystem.SpellIndex(hero, i);
             if (key >= 0) b |= Weapons.WeaponsSystem.SpellButtons[key];
         }

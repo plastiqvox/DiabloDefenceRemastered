@@ -46,6 +46,9 @@ public sealed partial class Projectile
     /// <summary>폭발 반경(0 = 폭발 없음)·폭발 피해 원값.</summary>
     public float ExplodeRadius;
     public float ExplodeDamage;
+    /// <summary>한 시전의 폭발들이 공유하는 피격 목록. 다른 발이 남아 있을 수 있어 반납할 때 참조만 끊는다.</summary>
+    public HashSet<EntityId>? ExplosionHits;
+    public float RepeatDamageMul;
     /// <summary>궤도: 주인공 기준 각(라디안)·반경·각속도(라디안/초)·적별 타격 간격(초).</summary>
     public float OrbitAngle;
     public float OrbitRadius;
@@ -106,6 +109,8 @@ public sealed partial class Projectile
         Hits = default;
         HitCount = 0;
         ExplodeRadius = ExplodeDamage = 0f;
+        ExplosionHits = null;
+        RepeatDamageMul = 1f;
         OrbitAngle = OrbitRadius = AngularSpeed = HitInterval = 0f;
         BouncesLeft = 0;
         BounceRange = 0f;

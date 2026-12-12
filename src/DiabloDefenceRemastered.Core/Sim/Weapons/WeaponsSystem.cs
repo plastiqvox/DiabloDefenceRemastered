@@ -51,7 +51,8 @@ public sealed class WeaponsSystem : ISimSystem
         if (pattern.HoldsCooldownWhileActive && slot.Pattern.Active) return 0f;
         var state = world.Combat;
         var stats = WeaponStats.Resolve(def, slot.Level, hero.Stats, pattern, state.SurgeTicks > 0 ? state.SurgePct : 0f);
-        return stats.HasCooldown && stats.Cooldown > 0f ? Math.Clamp(slot.Cooldown / stats.Cooldown, 0f, 1f) : 0f;
+        var duration = stats.Channel && slot.Pattern.Timer > 0f ? slot.Pattern.Timer : stats.Cooldown;
+        return duration > 0f ? Math.Clamp(slot.Cooldown / duration, 0f, 1f) : 0f;
     }
 
     private static void Fired(World world, Hero hero, WeaponDef def)
@@ -175,6 +176,10 @@ public sealed class WeaponsSystem : ISimSystem
         if (!held || hero.BlinkCast > 0f || hero.Mana + 1e-4f < drain)
         {
             StopChannel(hero, ref slot, stats);
+            // 마나가 바닥나면 한두 발만 쏘고 다시 끊기는 일을 막는다. 직접 떼면 기존의 짧은 쿨을 쓴다.
+            if (held && hero.BlinkCast <= 0f && slot.Def!.Base.TryGetValue("depleted_cooldown", out var delay))
+                slot.Cooldown = MathF.Max(slot.Cooldown, delay);
+            slot.Pattern.Timer = slot.Cooldown;
             return;
         }
         hero.Mana -= drain;

@@ -2,13 +2,13 @@
 // 노바 — 2:1 지면을 따라 퍼지는 전기 고리. 적마다 한 번 맞히며 벽 뒤에는 닿지 않는다.
 {
   "weapons": [
-    { "id": "nova", "circle": 5, "element": "lightning", "name": "노바", "icon": {"sprite": "skill_icon_nova"}, "cast_clip": "cast_lightning", "mana_cost": 45, "cast_time": 0.9,
+    { "id": "nova", "circle": 3, "element": "lightning", "name": "노바", "icon": {"sprite": "skill_icon_nova"}, "cast_clip": "cast_lightning", "mana_cost": 32, "cast_time": 0.5,
       "pattern": "nova", "targeting": { "type": "none" }, "projectile": "pj_nova",
       "max_level": 8,
       "base": { "speed": 560, "radius": 280, "knockback": 30 },   // 기본 반경까지 0.5초에 확산. 둔화는 냉기 원소만.
       "levels": {
         "damage":   [70, 79, 88, 98, 110, 122, 138, 160],
-        "cooldown": [8, 8, 7.5, 7.5, 7, 7, 6.5, 6] } }
+        "cooldown": [5.2, 5, 4.8, 4.6, 4.4, 4.2, 4, 3.8] } }
   ],
   "projectiles": [
     { "id": "pj_nova", "sprite": "lghning", "scale": 0.55, "blend": "additive",

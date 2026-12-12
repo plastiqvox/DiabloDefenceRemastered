@@ -259,6 +259,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         f.HeroDraw = heroDraw;
         f.StageTick = tick;
         Fx.Surface.Prepare(device, f, _alphaInterp, Fx.Effects);
+        _thunder = ThunderStormNow(world, heroDraw, tick);   // 썬더 스톰 먹구름(2026-12-07) — 구름 그리기·번개 시작 자리가 같이 씀
         f.Fog = !_app.Options.Reveal && world.Visibility.Enabled;
         f.View = new RectF(cam.X, cam.Y, cam.X + world.ViewSize.X, cam.Y + world.ViewSize.Y);
         f.Shapes.Clear();
@@ -861,6 +862,17 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     /// </summary>
     private const float BlinkGlowAlpha = 0.6f;
 
+    /// <summary>띄우기 높이(월드 px — 몸 크기 비례). 떠 있는 시간 동안 반 사인으로 떴다 내려온다(뜬 순간·땅에 닿는 순간이 빠름).</summary>
+    private float LiftOffset(Enemy e)
+    {
+        if (e.LiftTime <= 0f || e.LiftTotal <= 0f) return 0f;
+        var k = Math.Clamp(1f - (e.LiftTime - _alphaInterp * World.Dt) / e.LiftTotal, 0f, 1f);
+        return LiftHeight * e.Def.Scale * MathF.Sin(MathF.PI * k);
+    }
+
+    /// <summary>띄우기 최고 높이(월드 px, 몸 크기 1 기준).</summary>
+    private const float LiftHeight = 30f;
+
     private void DrawEnemy(SpriteBatch batch, WorldFrame f, Enemy e)
     {
         var w = f.World;
@@ -869,7 +881,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         if (fogA <= 0f) { _enemiesHidden++; return; }
         var def = e.Def;
         var a = fogA * Math.Clamp(e.Visual.AlphaMul, 0f, 1f);
-        if (!UnitFrame(def.Sprites.Def, e.Anim.Clip, e.Anim, e.Facing, def.Variant, def.Scale, draw, out var h, out var page, out var src, out var dest)) return;
+        // 띄우기(2026-12-07 바람 CC): 몸 그림만 위로(빠르게 떴다 떨어짐 — 반 사인), 깊이 순서·발 그림자·잔불은 땅 자리 그대로
+        var lifted = draw - new Vector2(0f, LiftOffset(e));
+        if (!UnitFrame(def.Sprites.Def, e.Anim.Clip, e.Anim, e.Facing, def.Variant, def.Scale, lifted, out var h, out var page, out var src, out var dest)) return;
         _enemiesDrawn++;
         var tex = h.Pages[page];
         // 냉기 몸 물들이기(2026-11-19 — 가산 덧칠만으로는 하얀 해골이 하얗게 날아가 얼어 보이지 않았다): 언 적은 몸 색 × 짙은 푸름, 둔화는 비율만큼 옅은 푸름
@@ -927,7 +941,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 _additive.Add(new GlowDraw(ice, new RectI(0, 0, ice.Width, ice.Height), new RectF(c.X - half, c.Y - half, c.X + half, c.Y + half), FrozenTint, FrozenHaloAlpha * fogA));
             }
         }
-        else if (e.Stunned && status.Shock == 0f) _glows.Add(new GlowDraw(tex, src, dest, StunTint, (0.35f + 0.2f * MathF.Sin(f.StageTick * 0.6f)) * fogA));
+        else if (e.Stunned && e.LiftTime <= 0f && status.Shock == 0f) _glows.Add(new GlowDraw(tex, src, dest, StunTint, (0.35f + 0.2f * MathF.Sin(f.StageTick * 0.6f)) * fogA));
         else if (e.SlowTime > 0f) _glows.Add(new GlowDraw(tex, src, dest, SlowTint, MathF.Min(0.9f, 0.5f + 0.4f * e.SlowPct) * fogA));
         // 잔불·연기(2026-11-30): 발 위 몸 상자(가로 ±반지름, 위로 그림 높이의 절반 — 몸 그림 칸은 위에 빈 곳이 많다). 안개에 반 넘게 가리면 내지 않음
         if (e.BurnTime > 0f && e.IsAlive && a >= 0.5f)
@@ -2326,6 +2340,16 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         var hit = e.Pos - new Vector2(0f, 30f);
         var sway = (StableHash.ToUnit(StableHash.Of((uint)e.Tick)) * 2f - 1f) * 40f;
         var top = hit + new Vector2(sway, -StrikeHeight);
+        // 썬더 스톰 번개(2026-12-07)는 주인공 위 먹구름 밑에서 시작 — 구름 쪽으로 조금 기울어 내리꽂힘(구름 밖 먼 적도 구름에서 뻗어 나온 듯)
+        if (_thunder is { } storm && e.Def.Id == ThunderStrikeFx)
+        {
+            // 구름 밑(바닥 타원 반지름 R·R/2 안)으로 당긴 자리 — 구름 밖 먼 적은 구름 가장자리에서 비스듬히 뻗음
+            var off = e.Pos - storm.Foot;
+            var len = new Vector2(off.X / storm.Radius, off.Y / (storm.Radius * 0.5f)).Length();
+            if (len > 0.85f) off *= 0.85f / len;
+            top = storm.Foot + off + new Vector2(sway * 0.2f, -WhirlwindArt.ThunderCloudHeight * 0.92f);
+            top.Y = MathF.Min(top.Y, hit.Y - StrikeHeight * 0.45f);   // 주인공 뒤(화면 위쪽) 적은 구름 높이와 비슷해 번개가 옆으로 누웠다 — 늘 맞는 자리 위에서
+        }
         var mid = Vector2.Lerp(top, hit, 0.5f) + new Vector2((StableHash.ToUnit(seed) * 2f - 1f) * 18f, 0f);
         Zigzag(top, mid, seed, color, a);
         Zigzag(mid, hit, StableHash.Of(seed, 7u), color, a);
@@ -2920,6 +2944,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
 
     /// <summary>내리꽂는 번개 높이(px)와 길이(초).</summary>
     private const float StrikeHeight = 240f, StrikeTime = 0.35f;
+    /// <summary>썬더 스톰 번개 이펙트(먹구름에서 시작 — <see cref="Strike"/>).</summary>
+    private const string ThunderStrikeFx = "fx_thunder_strike";
 
     /// <summary><paramref name="c"/> 둘레에 <paramref name="count"/> 개의 짧은 지그재그(모양 = <paramref name="seed"/> — 틱마다 바뀜).</summary>
     private void Crackle(Vector2 c, float reach, uint seed, int count, Rgb color, float alpha)
@@ -3215,6 +3241,31 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private const float ArmorFullPct = 0.3f;
 
     /// <summary>주인공 바람 장판(볼텍스 — 장판 effect 없이 코드 소용돌이로 그림): 쏜 칸의 무기가 바람 원소 장판 패턴.</summary>
+    /// <summary>이번 프레임 썬더 스톰 먹구름(켜져 있지 않으면 null) — 발(주인공 그리는 자리)·구름 반지름·세기·켜진 뒤 초·켜진 스테이지 틱.</summary>
+    private readonly record struct ThunderState(Vector2 Foot, float Radius, float Fade, float Age, int StartTick);
+    private ThunderState? _thunder;
+    /// <summary>먹구름 반지름 = 번개가 떨어지는 둘레(<c>base.range</c>)의 이 몫 — 구름이 화면을 다 덮지 않게.</summary>
+    private const float ThunderCloudShare = 0.3f;   // 0.55 는 화면 위쪽을 다 덮어 안개처럼 보였다(2026-12-07 캡처)
+
+    /// <summary>주인공 무기 칸 중 켜져 있는 폭풍(패턴 <c>storm</c> — 썬더 스톰). 켜진 뒤 초 = 지속 − 남은 시간, 0.5초에 짙어지고 끝나기 0.6초 전부터 걷힘.</summary>
+    private static ThunderState? ThunderStormNow(World w, Vector2 heroDraw, int tick)
+    {
+        var hero = w.Hero;
+        if (hero.Dead) return null;
+        for (var i = 0; i < WeaponSlots.SlotCount; i++)
+        {
+            ref readonly var slot = ref hero.Weapons[i];
+            if (slot.Def is not { Pattern: "storm" } def || !slot.Pattern.Active) continue;
+            var pattern = Core.Sim.Weapons.FirePatterns.Of(def);
+            var stats = Core.Sim.Weapons.WeaponStats.Resolve(def, slot.Level, hero.Stats, pattern);
+            var age = MathF.Max(0f, stats.Duration - slot.Pattern.Timer);
+            var range = stats.Range > 0f ? stats.Range : 320f;   // StormPattern.DefaultRange
+            var fade = Math.Clamp(age / 0.5f, 0f, 1f) * Math.Clamp(slot.Pattern.Timer / 0.6f, 0f, 1f);
+            return new ThunderState(heroDraw, range * ThunderCloudShare, fade, age, tick - (int)MathF.Round(age * World.TicksPerSecond));
+        }
+        return null;
+    }
+
     private static bool IsWindPool(World w, Hazard hz) =>
         hz.Faction == Faction.Hero && hz.Effect is null && hz.WeaponSlot is >= 0 and < WeaponSlots.SlotCount
         && w.Hero.Weapons[hz.WeaponSlot].Def is { Element: Element.Wind, Pattern: "ground_pool" };
@@ -3246,10 +3297,16 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var hzAge = (f.StageTick - hz.SpawnTick + _alphaInterp) * World.Dt;
             if (_windVolume is not null)
             {
-                _windVolume.AddFunnel(WhirlwindArt.VortexStorm(at, hz.Radius, hzAge, hz.TimeLeft, hz.Id.Key));   // 둘레를 도는 잔해 + 뜬 먹구름·벼락·비(2026-12-06 — 가운데 작은 회오리·바닥 소용돌이·투명 원통 막은 뺐다)
-                if (_puddles is not null) WhirlwindArt.VortexPuddles(_puddles, at, hz.Radius, hz.SpawnTick * World.Dt, hzAge, hz.Id.Key);   // 비가 고인 물웅덩이(2026-12-06 — 블리자드 녹은 물과 같은 웅덩이)
+                _windVolume.AddFunnel(WhirlwindArt.VortexRing(at, hz.Radius, hzAge, hz.TimeLeft, hz.Id.Key));   // 둘레를 도는 잔해만(2026-12-07 — 먹구름·벼락·비·물웅덩이는 썬더 스톰으로)
             }
             else WhirlwindArt.AddVortex(at, hz.Radius, hzAge, hz.TimeLeft, hz.Id.Key, _whirl);
+        }
+        // 썬더 스톰 먹구름·비·물웅덩이(2026-12-07 사용자 "볼텍스가 전기의 썬더 스톰으로 가는 게 맞다 — 벼락 칠 때마다 딜로"): 켜진 동안 주인공 위에 떠 따라다님.
+        // 벼락은 구름이 저절로 치지 않고, 실제로 피해를 준 번개(fx_thunder_strike)를 Strike 가 이 구름 밑에서 내리꽂는다
+        if (_windVolume is not null && _thunder is { } storm)
+        {
+            _windVolume.AddFunnel(WhirlwindArt.ThunderCloud(storm.Foot, storm.Radius, storm.Fade, Math.Clamp(storm.Age / 0.6f, 0.15f, 1f), (uint)storm.StartTick));
+            if (_puddles is not null) WhirlwindArt.StormPuddles(_puddles, storm.Foot, storm.Radius, storm.StartTick * World.Dt, storm.Age, (uint)storm.StartTick ^ 0x7357u);
         }
         if (!w.Hero.Dead && Core.Sim.Weapons.WardPattern.Active(w.Hero))
         {

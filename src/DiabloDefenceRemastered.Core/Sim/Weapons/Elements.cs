@@ -28,6 +28,7 @@ public static class Elements
     /// </remarks>
     public const float ChillPct = 0.35f, ChillTime = 1.5f, ColdWindow = 3f, FreezeTime = 1f, FrozenBonus = 0.25f;
     public const int FreezeStacks = 4;
+    public const float BossFreezeBonus = 0.2f;
     /// <summary>독(2026-11-18 네크로맨서): 맞는 순간은 피해의 <see cref="PoisonInstant"/> 만, 무기 원값의 <see cref="PoisonShare"/> 를 <see cref="PoisonTime"/> 초 동안 나눠 줌(늦지만 합이 큼).</summary>
     public const float PoisonInstant = 0.25f, PoisonShare = 1f, PoisonTime = 4f, PoisonTick = 0.5f;
 
@@ -53,6 +54,22 @@ public static class Elements
 
     /// <summary>얼 때 그 자리 얼음 터짐(2026-11-18 사용자 "얼어 보이는 시각 효과" — 그림만, 피해 없음). 이펙트 정의가 없으면 그리지 않는다.</summary>
     public const string FreezeEffect = "fx_frostnova_hit";
+
+    /// <summary>
+    /// 띄우기(2026-12-07 사용자 "바람은 맞히기 쉽고 사거리가 짧고 화력은 약간 낮게 — 바람에 어울리는 CC"):
+    /// 바람 무기 <c>base.lift</c> 초 동안 공중에 띄움 = 기절과 같은 규칙(보스·중간 보스 면역, 정예·우두머리 절반, 풀린 뒤 2초 면역)에 <c>Enemy.LiftTime</c>(그림이 몸을 띄움).
+    /// 기절이 막히면 대신 둔화 <see cref="LiftSlowPct"/>. 번개 감전 기절(짧고 확률)·냉기 얼림(쌓아서)과 달리 맞히면 늘 뜬다 — 대신 피해가 낮다.
+    /// </summary>
+    public static void Lift(Enemy e, float time)
+    {
+        if (!e.IsAlive || time <= 0f) return;
+        Procs.Stun(e, time);
+        if (e.Stunned && e.LiftTime <= 0f) e.LiftTime = e.LiftTotal = e.StunTime;
+        else if (!e.Stunned) Procs.Slow(e, LiftSlowPct, time);
+    }
+
+    /// <summary>띄우기가 막힌 적(보스·중간 보스·기절 면역 중)에게 대신 거는 둔화 — 바람에 휘청임.</summary>
+    public const float LiftSlowPct = 0.3f;
 
     /// <summary>
     /// 얼림(<paramref name="time"/> 초 — 기절과 같은 규칙: 보스·중간 보스 면역, 정예·우두머리 절반, 풀린 뒤 2초 면역). 언 적은 받는 피해 +<see cref="FrozenBonus"/>.
@@ -113,6 +130,11 @@ public static class Elements
         var m = 1f - Math.Clamp(resist, -1f, 0.9f);
         var s = w.Hero.Stats;
         if (e.FrozenTime > 0f) m *= 1f + FrozenBonus + MathF.Max(0f, s[StatKey.FrozenPct]);   // 산산조각(2026-12-03)이 더함
+        // 보스는 얼지 않는다. 즉시 빙결 또는 중첩을 완성하는 그 냉기 타격에 한 번만 보상한다.
+        if (el == Element.Cold && e.Def.Rank is (DefRank.Boss or DefRank.Miniboss)
+            && (e.ColdStacks + 1 >= FreezeStacksOf(w, r)
+                || (uint)r.WeaponSlot < WeaponSlots.SlotCount && w.Hero.Weapons[r.WeaponSlot].Def?.Base.GetValueOrDefault("freeze", 0f) > 0f))
+            m *= 1f + BossFreezeBonus;
         if (e.CaughtTime > 0f && s[StatKey.CaughtPct] > 0f) m *= 1f + s[StatKey.CaughtPct];                     // 돌개바람(2026-12-04): 휘말린 적 받는 피해 +(기본 덤은 없음)
         if (e.CurseTime > 0f) m *= 1f + e.CurseAmp;                                // 앰플리파이 데미지·디크레피파이(저주)
         // 원소 숙련(2026-12-03 패시브 재편): 그 원소 피해 ×, 탐 틱·불씨 터짐(Burn)은 탐 피해 × 도
@@ -279,6 +301,7 @@ public static class Elements
             if (e.CurseTime > 0f && (e.CurseTime -= dt) <= 0f) Uncurse(e);
             if (e.FrozenTime > 0f) e.FrozenTime -= dt;
             if (e.CaughtTime > 0f) e.CaughtTime -= dt;
+            if (e.LiftTime > 0f) e.LiftTime -= dt;
             if (e.ColdTime > 0f && (e.ColdTime -= dt) <= 0f) e.ColdStacks = 0;
             if (e.PoisonTime > 0f)
             {

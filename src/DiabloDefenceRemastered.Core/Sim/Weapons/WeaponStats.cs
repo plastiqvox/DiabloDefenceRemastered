@@ -46,6 +46,10 @@ public readonly record struct WeaponStats
     /// </summary>
     public bool Channel { get; init; }
     public float ManaPerSec { get; init; }
+    /// <summary>장판 끝 터짐(2026-12-07 볼텍스 — 레벨 표 <c>burst_damage</c>, 0 = 없음)·터짐 반경(장판 반경 × <c>base.burst_share</c>, 기본 0.6)·띄우기 초(<c>base.burst_lift</c>).</summary>
+    public float BurstDamage { get; init; }
+    public float BurstRadius { get; init; }
+    public float BurstLift { get; init; }
     public float ChannelMoveMul { get; init; }
 
     /// <summary>그림 크기 배율 1 + area_pct(기획 13.2 "그림 크기만").</summary>
@@ -112,6 +116,9 @@ public readonly record struct WeaponStats
             Line = src.Get("line", 0f) > 0f,
             Channel = src.Get("channel", 0f) > 0f,
             ManaPerSec = src.Get("mana_per_sec", 0f),
+            BurstDamage = src.Get("burst_damage", 0f),
+            BurstRadius = radius * src.Get("burst_share", 0.6f),
+            BurstLift = src.Get("burst_lift", 0f),
             ChannelMoveMul = src.Get("channel_move_mul", 1f),
             AreaMul = areaMul,
             DamagePct = stats[StatKey.DamagePct],

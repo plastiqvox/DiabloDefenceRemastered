@@ -73,7 +73,7 @@ public static class Procs
         WeaponCc(w, e, def, w.Hero.Weapons[r.WeaponSlot].Level);
     }
 
-    /// <summary>무기 정의의 CC(<c>base.slow_pct</c> 또는 레벨 표 <c>slow_pct</c>·<c>base.slow_time</c>(기본 1)·<c>base.stun</c>·<c>base.freeze</c>).</summary>
+    /// <summary>무기 정의의 CC(<c>base.slow_pct</c> 또는 레벨 표 <c>slow_pct</c>·<c>base.slow_time</c>(기본 1)·<c>base.stun</c>·<c>base.freeze</c>·<c>base.lift</c>).</summary>
     private static void WeaponCc(World w, Enemy e, WeaponDef def, int level)
     {
         var slow = def.Levels.TryGetValue("slow_pct", out var col) && col.Length > 0
@@ -84,6 +84,8 @@ public static class Procs
         if (stun > 0f) Stun(e, stun);
         var freeze = def.Base.GetValueOrDefault("freeze", 0f);   // 글레이셜 스파이크(2026-11-18 — 맞은 적을 바로 얼림)
         if (freeze > 0f) Elements.Freeze(w, e, freeze, burst: false);
+        var lift = def.Base.GetValueOrDefault("lift", 0f);      // 바람 띄우기(2026-12-07 — 트위스터·토네이도)
+        if (lift > 0f) Elements.Lift(e, lift);
     }
 
     private static bool IsBoss(Enemy e) => e.Def.Rank is DefRank.Miniboss or DefRank.Boss;

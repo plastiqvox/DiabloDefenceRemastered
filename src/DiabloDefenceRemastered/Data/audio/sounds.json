@@ -61,12 +61,11 @@
     // 돌개바람(fx_whirl_burst — 2026-12-04 직접 합성 휘잉 → 2026-12-06 디아2 바바리안 훨윈드, 반복용이라 가져올 때 끝을 서서히 줄임)
     { "id": "snd_d2_whirlwind",    "files": ["d2/sound/whirlwind1.wav"],     "category": "weapon_fire" },
     // 바람 주문 디아2 소리(2026-12-06 사용자 "소리가 너무 가벼움 — 디아블로 소스에서" → 디아2 드루이드): 사이클론 아머·토네이도·허리케인 = 드루이드 원본(d2exp),
-    // 트위스터 = 원본 표도 백작부인 안개 반복음, 볼텍스(디아2 에 없는 자리 — 먹구름 벼락·비) = 천둥. 길어서(3~6초) 같은 소리는 둘까지만 겹친다. 되돌리려면 직접 만든 정의를 다시 넣고 bindings 를 바꾼다
+    // 트위스터 = 원본 표도 백작부인 안개 반복음, 볼텍스(디아2 에 없는 자리) = 처음엔 천둥(먹구름 벼락·비)이었으나 2026-12-07 먹구름이 썬더 스톰으로 가며 토네이도 바람 소리(snd_d2_tornado). 길어서(3~6초) 같은 소리는 둘까지만 겹친다. 되돌리려면 직접 만든 정의를 다시 넣고 bindings 를 바꾼다
     { "id": "snd_d2_twister",      "files": ["d2/sound/mistloop.wav"],       "category": "weapon_fire", "max_instances": 2 },
     { "id": "snd_d2_tornado",      "files": ["d2/sound/tornado.wav"],        "category": "weapon_fire", "max_instances": 2 },
     { "id": "snd_d2_hurricane",    "files": ["d2/sound/hurricane.wav"],      "category": "weapon_fire", "max_instances": 1 },
     { "id": "snd_d2_cyclone_armor", "files": ["d2/sound/cyclonearmor.wav"],  "category": "weapon_fire" },
-    { "id": "snd_d2_thunder",      "files": ["d2/sound/thunder_norm_1.wav"], "category": "weapon_fire", "max_instances": 1 },
     // 먹구름 벼락마다 천둥(2026-12-06 사용자 "토네이도 번개 칠 때도 천둥소리"): 벼락이 초당 두 번쯤 쳐서 1.2초에 하나·둘까지만 겹치고 조금 작게, 두 가지 중 무작위·높낮이 흔들림
     { "id": "snd_d2_storm_thunder", "files": ["d2/sound/thunder_norm_1.wav", "d2/sound/thunder_norm_2.wav"], "category": "weapon_hit", "volume": 0.7, "max_instances": 2, "min_interval": 1.2, "pitch_jitter": 0.05 },
     // 적 투사체: 화살(디아2 활 쏨 — 셋 중 하나)

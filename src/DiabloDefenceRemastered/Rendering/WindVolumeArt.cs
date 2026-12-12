@@ -21,12 +21,12 @@ namespace DiabloDefenceRemastered.Rendering;
 public sealed class WindVolumeArt : IDisposable
 {
     /// <summary>
-    /// 깔때기 하나(월드 px): 발·높이·아래·위 반지름, 꼭대기 쏠림, 도는 빠르기(rad/s), 씨앗 0..1, 세기 0..1, 솟음 0..1, 뒤쪽 옅게 0..1, 발밑 고리 반폭(0 = 없음), 휘말린 잔해 조각 수, 세기 배율, 꼭대기 기울기(높이 배 — 부호 = 쪽, 허리는 반대로 휨 — <see cref="AxisX"/>), 먹구름 회오리(토네이도 — 짙은 몸·꼭대기 덮개 없음·번개 <see cref="BuildStorm"/>), 옅은 바람결 0..1(밝고 투명 — 트위스터), 둘레를 원통으로 도는 돌·쓰레기의 반지름·높이·수(0 = 없음 — <see cref="TryOrbit"/>), 빈 원통 0..1(속이 비치는 유리 통 — 몸통 연기 대신 가장자리 벽만, 허리케인 둘레 막), 뜬 먹구름(깔때기 없이 높이에 떠 도는 구름만 — 볼텍스, 벼락은 구름 → 바닥), 빗줄기 수(<see cref="TryRain"/>).
+    /// 깔때기 하나(월드 px): 발·높이·아래·위 반지름, 꼭대기 쏠림, 도는 빠르기(rad/s), 씨앗 0..1, 세기 0..1, 솟음 0..1, 뒤쪽 옅게 0..1, 발밑 고리 반폭(0 = 없음), 휘말린 잔해 조각 수, 세기 배율, 꼭대기 기울기(높이 배 — 부호 = 쪽, 허리는 반대로 휨 — <see cref="AxisX"/>), 먹구름 회오리(토네이도 — 짙은 몸·꼭대기 덮개 없음·번개 <see cref="BuildStorm"/>), 옅은 바람결 0..1(밝고 투명 — 트위스터), 둘레를 원통으로 도는 돌·쓰레기의 반지름·높이·수(0 = 없음 — <see cref="TryOrbit"/>), 빈 원통 0..1(속이 비치는 유리 통 — 몸통 연기 대신 가장자리 벽만, 허리케인 둘레 막), 뜬 먹구름(깔때기 없이 높이에 떠 도는 구름만 — 볼텍스, 벼락은 구름 → 바닥), 빗줄기 수(<see cref="TryRain"/>), 저절로 치는 벼락(거짓 = 구름만 — 썬더 스톰은 실제 번개 자리를 그림 쪽 Strike 가 구름에서 내리꽂음, 2026-12-07).
     /// </summary>
     public readonly record struct Funnel(Vector2 Foot, float Height, float Bottom, float Top, float Sway, float Spin, float Seed, float Alpha,
                                          float Rise = 1f, float BackFade = 0f, float Skirt = 0f, int Debris = 0, float Density = 1f, float Lean = 0f, bool Storm = false, float Pale = 0f,
                                          float Orbit = 0f, float OrbitHeight = 0f, int OrbitDebris = 0, float Hollow = 0f,
-                                         bool Cloud = false, int Rain = 0);
+                                         bool Cloud = false, int Rain = 0, bool Bolts = true);
 
     private readonly record struct Floor(Vector2 Center, float Radius, float Spin, float Seed, float Alpha);
 
@@ -153,7 +153,7 @@ public sealed class WindVolumeArt : IDisposable
             p["Pale"]?.SetValue(f.Pale);
             p["Hollow"]?.SetValue(f.Hollow);
             p["Cloud"]?.SetValue(f.Cloud ? 1f : 0f);
-            p["Flash"]?.SetValue(f.Storm ? StormFlash(f, time, out _) : 0f);
+            p["Flash"]?.SetValue(f.Storm && f.Bolts ? StormFlash(f, time, out _) : 0f);
             batch.Draw(pixel, new XnaVector2(f.Foot.X - half, top), null, Tint(f.Seed, f.Alpha), 0f, XnaVector2.Zero,
                 new XnaVector2(w / pixel.Width, h / pixel.Height), SpriteEffects.None, Layer(depth, f.Foot.Y));
         }
@@ -235,7 +235,7 @@ public sealed class WindVolumeArt : IDisposable
         _liveBolts.Clear();
         foreach (var f in _funnels)
         {
-            if (!f.Storm) continue;
+            if (!f.Storm || !f.Bolts) continue;
             var flash = StormFlash(f, time, out var seed);
             if (flash <= 0.01f) continue;
             float U(uint k) => StableHash.ToUnit(StableHash.Of(seed, k));

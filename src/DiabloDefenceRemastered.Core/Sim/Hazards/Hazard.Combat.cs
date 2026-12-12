@@ -23,6 +23,12 @@ public sealed partial class Hazard
     public float BurstIn;
     public Vector2 Facing;
     public int AttackTick = -1;
+    /// <summary>
+    /// 끝날 때 터짐(2026-12-07 볼텍스 — 사용자 "끌어모아 터뜨림"): 장판이 다 되는 틱에 가운데 <see cref="BurstRadius"/> 안 적에게 <see cref="BurstDamage"/>(원값 — 무기 칸 피해·치명 없음,
+    /// 장판 틱과 같음)와 띄우기 <see cref="BurstLift"/> 초, 그 자리에 <see cref="BurstEffect"/>. 0 이면 없음.
+    /// </summary>
+    public float BurstDamage, BurstRadius, BurstLift;
+    public EffectDef? BurstEffect;
 
     partial void ResetCombat()
     {
@@ -36,5 +42,7 @@ public sealed partial class Hazard
         Buff = null;
         BuffDuration = 0f;
         CapGroup = null;
+        BurstDamage = BurstRadius = BurstLift = 0f;
+        BurstEffect = null;
     }
 }

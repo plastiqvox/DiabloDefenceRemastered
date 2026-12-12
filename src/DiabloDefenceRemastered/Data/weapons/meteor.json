@@ -10,8 +10,8 @@
       "max_level": 8,
       "base": { "lifetime": 1.2, "knockback": 45 },
       "levels": {
-        "damage":   [188, 213, 244, 275, 313, 350, 394, 450],
-        "radius":   [70, 70, 75, 75, 80, 85, 90, 100],
+        "damage":   [335, 390, 455, 530, 615, 710, 815, 940],
+        "radius":   [85, 90, 95, 100, 105, 110, 115, 120],
         "cooldown": [8.4, 8.4, 7.9, 7.9, 7.4, 7.4, 7, 6.6],
         "count":    [1, 1, 1, 1, 1, 1, 1, 1] },
       "on_explode": [ { "type": "ground_pool", "effect": "fx_meteor_fire", "tick_damage": 18, "radius": 45, "duration": 3, "tick": 0.5 } ] }

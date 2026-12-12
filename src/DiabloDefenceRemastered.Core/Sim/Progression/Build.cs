@@ -317,7 +317,8 @@ internal static class Build
             {
                 var key = w.Levels.ContainsKey("tick_damage") ? "tick_damage" : "damage";
                 var dmg = labels is not null && labels.TryGetValue(key, out var dl) ? $"{dl.Label} {Num(stats.Damage, dl)}" : $"피해 {Num(stats.Damage, null)}";
-                first.Add(stats.Count > 1 ? string.Create(CultureInfo.InvariantCulture, $"{dmg} × {stats.Count}발") : dmg);   // 여러 발(티스·차지드 볼트) — 한 발 피해만 보이면 약해 보였다
+                first.Add(stats.Channel ? $"{dmg} · 초당 마나 {stats.ManaPerSec:0.#}"
+                    : stats.Count > 1 ? string.Create(CultureInfo.InvariantCulture, $"{dmg} × {stats.Count}발") : dmg);
             }
             if (stats.HasCooldown && stats.Cooldown > 0f)
                 first.Add(labels is not null && labels.TryGetValue("cooldown", out var cl) ? $"{cl.Label} {Num(stats.Cooldown, cl)}" : $"쿨다운 {Num(stats.Cooldown, null)}초");

@@ -395,7 +395,8 @@ public sealed class ProjectilesSystem : ISimSystem
             var e = world.Enemies[buf[k]];
             if (Vector2.Distance(e.Pos, at) > p.ExplodeRadius + e.Radius) continue;
             if (p.Def.Id == "pj_fireball" && p.HasHit(e.Id)) effectAt = e.Pos;
-            world.Damage.ToEnemy(e.Id, p.ExplodeDamage * mul, p.DamagePct, p.CritChance, p.WeaponSlot, FirePatternsDir(e.Pos - at, p.Vel), p.Knockback);
+            var scale = p.ExplosionHits is { } hits && !hits.Add(e.Id) ? p.RepeatDamageMul : 1f;
+            world.Damage.ToEnemy(e.Id, p.ExplodeDamage * mul * scale, p.DamagePct, p.CritChance, p.WeaponSlot, FirePatternsDir(e.Pos - at, p.Vel), p.Knockback);
         }
         var fx = p.Weapon?.Override?.ExplosionEffect ?? p.Def.Explosion?.Effect;
         if (fx is not null) CombatFx.Effect(world, fx, effectAt, p.ExplodeRadius, default);

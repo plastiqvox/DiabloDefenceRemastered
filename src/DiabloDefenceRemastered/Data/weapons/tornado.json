@@ -2,14 +2,16 @@
 // 토네이도 — 바람 서클 3(2026-12-04, 디아2 드루이드 바람 길의 가운데). 큰 회오리 하나가 천천히 비틀거리며 나아가 길 위 적을 여럿 꿰뚫고(관통)
 // 회오리 쪽으로 세게 끌어당긴다(base.pull 18 — 바람 원소). Lv5 부터 두 개. 체인 라이트닝(서클 3)과 같은 쿨·마나 무게에 한 대상 피해가 조금 낮고 관통이 많다.
 // 그림은 코드 회오리(Rendering/WhirlwindArt — 투사체 sprite 없음).
+// 2026-12-07 원소 역할(트위스터 머리말): 사거리 360 → 250·조준 반경 400 → 280, 흔들림 30° → 10°·맞는 반지름 20 → 26, 띄우기 0.6. 맞히기 쉬워지고 뜬 적이 제자리에 멈춰
+// 피해 15% 만 낮춰서는 오히려 세져(Lv8 1마리 54~86 — 라이트닝 45) 처음 값의 약 0.68 배로. 측정 Lv8 무리 체인 라이트닝 320~433 보다 낮게.
 {
   "weapons": [
     { "id": "tornado", "circle": 3, "element": "wind", "name": "토네이도", "icon": {"sprite": "skill_icon_tornado"}, "cast_clip": "cast_magic", "mana_cost": 24, "cast_time": 0.4,
-      "pattern": "fan", "targeting": { "type": "locked", "radius": 400 }, "projectile": "pj_tornado",
+      "pattern": "fan", "targeting": { "type": "locked", "radius": 280 }, "projectile": "pj_tornado",
       "max_level": 8,
-      "base": { "speed": 150, "range": 360, "wander_angle": 30, "pull": 18 },
+      "base": { "speed": 150, "range": 250, "wander_angle": 10, "lift": 0.6, "pull": 18 },
       "levels": {
-        "damage":   [40, 45, 52, 58, 65, 72, 82, 95],
+        "damage":   [27, 30, 35, 39, 44, 49, 56, 65],
         "cooldown": [2.6, 2.6, 2.4, 2.4, 2.2, 2.2, 2.0, 1.8],
         "count":    [1, 1, 1, 1, 2, 2, 2, 2],
         "pierce":   [6, 6, 7, 7, 8, 8, 9, 10],
@@ -17,7 +19,7 @@
   ],
   "projectiles": [
     { "id": "pj_tornado", "scale": 0.8, "blend": "alpha",
-      "radius": 20, "turn_rate": 0, "range": 360, "blocked_by_obstacles": true, "pierce": 6,
+      "radius": 26, "turn_rate": 0, "range": 250, "blocked_by_obstacles": true, "pierce": 6,
       "light": { "fx": "none", "color": [200, 210, 195], "radius": 70, "intensity": 0.25, "height": 30 } }
   ]
 }

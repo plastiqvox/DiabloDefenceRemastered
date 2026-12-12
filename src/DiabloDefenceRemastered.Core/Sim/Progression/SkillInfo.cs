@@ -31,6 +31,17 @@ public static class SkillInfo
         {
             $"주문 · 서클 {def.Circle} · {Build.ElementName(def.Element)} · 마나 {def.ManaCost.ToString("0.#", Inv)}",
         };
+        // 채널 주문(2026-12-07 사용자 "인페르노 같은 채널링 스킬도 직관적으로"): 처음 마나 + 누르는 동안 초당 마나
+        if (stats.Channel && stats.ManaPerSec > 0f)
+            lines.Add($"채널링 — 누르는 동안 쏨, 초당 마나 {stats.ManaPerSec.ToString("0.#", Inv)}");
+        if (def.Base.TryGetValue("depleted_cooldown", out var delay))
+            lines.Add($"마나 소진 시 재사용 대기 {delay.ToString("0.#", Inv)}초");
+        if (def.Base.TryGetValue("repeat_damage_mul", out var repeat) && stats.Count > 1)
+            lines.Add($"같은 적에게 겹친 폭발은 피해 {(repeat * 100f).ToString("0.#", Inv)}%");
+        if (def.Base.ContainsKey("burst_min_range"))
+            lines.Add("발사할 때 조준한 거리에서 폭발");
+        if (def.Element == Element.Cold)
+            lines.Add($"보스 빙결 조건 달성 시 해당 타격 피해 +{Elements.BossFreezeBonus * 100f:0}%");
         if (stats.Damage > 0f)
         {
             var tick = (def.BaseWeapon?.Def ?? def).Levels.ContainsKey("tick_damage");   // 장판 틱 피해(블리자드 등) — 다음 레벨 줄과 같은 라벨
@@ -39,7 +50,7 @@ public static class SkillInfo
         }
         if (stats.HasCooldown && stats.Cooldown > 0f) lines.Add(Stat(labels, "cooldown", "쿨다운", stats.Cooldown, "초"));
         if (def.CastTime > 0f) lines.Add($"시전 {def.CastTime.ToString("0.##", Inv)}초");
-        if (stats.Count > 1) lines.Add(Stat(labels, "count", "발 수", stats.Count));
+        if (stats.Count > 1 && !stats.Channel) lines.Add(Stat(labels, "count", "발 수", stats.Count));
         if (stats.Pierce > 1) lines.Add(Stat(labels, "pierce", "관통", stats.Pierce));
         if (stats.Bounces > 0) lines.Add($"튕김 {stats.Bounces}");
         if (stats.Radius > 0f) lines.Add(Stat(labels, "radius", "반경", stats.Radius));

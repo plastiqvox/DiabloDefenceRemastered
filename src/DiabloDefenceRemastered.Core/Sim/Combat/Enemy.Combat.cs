@@ -20,6 +20,8 @@ public sealed partial class Enemy
     /// <summary>탐: 남은 시간(초)·초당 피해(무기 원값 기준 — 탐 틱 요청의 Amount)·다음 틱까지(초)·건 무기 칸.</summary>
     public float BurnTime, BurnDps, BurnTickIn, BurnPct;
     public sbyte BurnSlot = -1;
+    /// <summary>인페르노가 이 적에게 준 피해의 반올림 오차. 다음 직격에 이월한다.</summary>
+    public float StreamRemainder;
 
     /// <summary>
     /// 지금 죽으면 남는 몸 상태(2026-11-30 원소 죽음): 얼어 있으면 깨짐, 타고 있으면 그을림(둘 다면 얼음 먼저). 시체 그림(<c>DeathHooksSystem</c>)과
@@ -41,6 +43,11 @@ public sealed partial class Enemy
     /// <summary>휘말림(2026-12-04 바람 연계 돌개바람): 바람에 맞은 뒤 남은 시간(<c>Elements.CaughtWindow</c>). 이 동안 죽으면 돌개바람, 받는 피해 + <c>caught_pct</c>.</summary>
     public float CaughtTime;
     /// <summary>
+    /// 띄우기(2026-12-07 사용자 "바람에 어울리는 CC"): 바람(무기 <c>base.lift</c>)에 맞아 공중에 뜬 남은 시간·처음 길이. 뜬 동안은 기절(이동·행동 멈춤)과 같고,
+    /// 그림이 몸을 위로 띄웠다 내린다(<c>WorldRenderer</c>). 기절이 막히면(보스·면역) 뜨지 않는다 — <c>Elements.Lift</c>.
+    /// </summary>
+    public float LiftTime, LiftTotal;
+    /// <summary>
     /// 저주(2026-11-18 네크로맨서 — 패턴 <c>curse</c>, 한 번에 하나 — 새 저주가 덮음): 남은 시간·받는 피해 증가·주는 피해 감소·불·번개·냉기 저항 감소, 머리 위 그림·건 틱.
     /// </summary>
     public float CurseTime, CurseAmp, CurseWeaken, CurseResistDown;
@@ -56,8 +63,9 @@ public sealed partial class Enemy
         LastHurtTick = -1;
         SlowTime = SlowPct = StunTime = StunImmuneTime = 0f;
         StunFromShock = false;
-        BurnTime = BurnDps = BurnTickIn = BurnPct = ColdTime = FrozenTime = CaughtTime = 0f;
+        BurnTime = BurnDps = BurnTickIn = BurnPct = ColdTime = FrozenTime = CaughtTime = LiftTime = LiftTotal = 0f;
         BurnSlot = -1;
+        StreamRemainder = 0f;
         PoisonTime = PoisonDps = PoisonTickIn = PoisonPct = 0f;
         PoisonSlot = -1;
         ColdStacks = 0;

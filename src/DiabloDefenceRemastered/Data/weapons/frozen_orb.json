@@ -1,5 +1,5 @@
 // 2026-12-06 스킬 아이콘을 자체 제작 고딕 원화로 교체. 아래 원작 아이콘 출처 설명은 교체 전 기록이다.
-// 프로즌 오브 — 키 주문, 서클 5(2026-11-17 디아2 주문). 잡은 대상 쪽으로 느리게 나아가는 얼음 구슬이 날아가는 동안 사방으로 얼음 조각을 돌려 뿌리고(emit),
+// 프로즌 오브 — 키 주문, 서클 5(2026-11-17 디아2 주문). 발사할 때 잡은 대상 거리(100~380px, 대상이 없으면 380px)까지 나아가는 얼음 구슬이 날아가는 동안 사방으로 얼음 조각을 돌려 뿌리고(emit),
 // 끝나면 고리로 16개를 한 번 더. 구슬은 맞히지 않고 조각이 맞힌다(조각마다 같은 적은 한 번). 냉기 — 맞으면 둔화.
 // 그림 디아2 IceOrb·IceBolt·IceOrbExplode(d2 명령). 아이콘 = 디아2 원작(DC6 — 원본 skills.txt 의 IconCel, 2026-11-18).
 {
@@ -7,7 +7,7 @@
     { "id": "frozen_orb", "circle": 5, "element": "cold", "name": "프로즌 오브", "icon": {"sprite": "skill_icon_frozen_orb"}, "cast_clip": "cast_lightning", "mana_cost": 43, "cast_time": 0.9,
       "pattern": "fan", "targeting": { "type": "locked", "radius": 480 }, "projectile": "pj_frozen_orb",
       "max_level": 8,
-      "base": { "speed": 130, "range": 380, "knockback": 5 },
+      "base": { "speed": 200, "range": 380, "knockback": 5, "burst_min_range": 100 },
       "levels": {
         "damage":   [8, 10, 11, 13, 15, 17, 19, 22],
         "cooldown": [5.4, 5.4, 5, 5, 4.7, 4.7, 4.3, 4.1],
@@ -18,7 +18,7 @@
   "projectiles": [
     { "id": "pj_frozen_orb", "sprite": "d2_iceorb", "scale": 0.9, "tint": [100, 170, 255], "blend": "additive",
       "radius": 12, "turn_rate": 0, "range": 380, "blocked_by_obstacles": true, "pierce": 1,
-      "emit": { "projectile": "pj_frozen_bolt", "interval": 0.08, "count": 1, "spin": 137.5, "damage_mul": 1.0, "end_count": 16 },
+      "emit": { "projectile": "pj_frozen_bolt", "interval": 0.052, "count": 1, "spin": 137.5, "damage_mul": 1.0, "end_count": 16 },
       "light": { "fx": "frost", "color": [110, 150, 255], "radius": 130, "intensity": 0.55, "height": 35 } },
     { "id": "pj_frozen_bolt", "sprite": "d2_icebolt", "scale": 0.6, "tint": [100, 170, 255], "blend": "additive",
       "radius": 6, "speed": 300, "turn_rate": 0, "range": 220, "blocked_by_obstacles": true, "pierce": 1,

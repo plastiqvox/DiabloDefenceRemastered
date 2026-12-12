@@ -1,7 +1,9 @@
 // 2026-12-06 스킬 아이콘을 자체 제작 고딕 원화로 교체. 아래 원작 아이콘 출처 설명은 교체 전 기록이다.
 // 트위스터 — 바람 서클 1(2026-12-04 사용자 "드루이드 바람 마법을 다른 원소처럼 계층적으로" — 디아2 드루이드 트위스터 → 토네이도 → 허리케인).
-// 작은 회오리 여럿이 부채꼴로 비틀거리며 나아가(fan + wander_angle) 맞은 적을 짧게 기절(base.stun)시키고 회오리 쪽으로 끌어당긴다(바람 원소 — Elements.Pull).
-// 피해는 서클 1 중 낮은 편 — 대신 관통·기절·끌어당김. 사거리가 짧아(300) 붙어 싸우는 주문이다.
+// 작은 회오리 여럿이 부채꼴로 나아가(fan + wander_angle) 맞은 적을 잠깐 띄우고(base.lift — 2026-12-07 전엔 기절 base.stun 0.3) 회오리 쪽으로 끌어당긴다(바람 원소 — Elements.Pull).
+// 피해는 서클 1 중 낮은 편 — 대신 관통·띄우기·끌어당김. 사거리가 짧아(210) 붙어 싸우는 주문이다.
+// 2026-12-07 사용자 원소 역할 "바람은 맞히기 쉬우나 사거리가 짧고 화력은 약간 낮게, 바람에 어울리는 CC"(번개 = 맞히기 어렵고 관통·중간 화력): 사거리 300 → 210·조준 반경 360 → 240,
+// 흔들림 40° → 12°·맞는 반지름 10 → 16(맞히기 쉽게), 기절 0.3 → 띄우기 0.45. 측정(실제 데이터 20초, 마나 무한) Lv8 무리 88~146 대 차지드 볼트 170~222, 330px 밖은 못 닿음.
 // 2026-12-04 사용자 "차지드 볼트와 비교해 밸런스": 처음 값(피해 6~14·발 3~5·관통 2~5·쿨 0.9~0.7)은 발·관통·피해가 곱으로 함께 늘어 Lv8 군중 초당 피해가
 // 차지드 볼트의 2.5배였다. 같은 날 차지드 볼트 고레벨을 올린 뒤 군중(12마리)에서 차지드 볼트의 0.7~0.8배(Lv5~8 66·73·102·146 대 86·98·127·219),
 // 무리·단일 대상은 그보다 낮게 맞춤 — 대신 기절·끌어당김·마나 7(차지드 볼트 8). 측정: 같은 자리 20초, 저항 없는 적, 시드 4개 평균.
@@ -9,9 +11,9 @@
 {
   "weapons": [
     { "id": "twister", "circle": 1, "element": "wind", "name": "트위스터", "icon": {"sprite": "skill_icon_twister"}, "cast_clip": "cast_magic", "mana_cost": 7, "cast_time": 0.2,
-      "pattern": "fan", "targeting": { "type": "locked", "radius": 360 }, "projectile": "pj_twister",
+      "pattern": "fan", "targeting": { "type": "locked", "radius": 240 }, "projectile": "pj_twister",
       "max_level": 8,
-      "base": { "speed": 190, "range": 300, "wander_angle": 40, "stun": 0.3, "pull": 10 },
+      "base": { "speed": 190, "range": 210, "wander_angle": 12, "lift": 0.45, "pull": 10 },
       "levels": {
         "damage":   [6, 7, 7, 8, 10, 11, 13, 17],
         "cooldown": [0.9, 0.9, 0.9, 0.85, 0.85, 0.85, 0.8, 0.8],
@@ -21,7 +23,7 @@
   ],
   "projectiles": [
     { "id": "pj_twister", "scale": 0.5, "blend": "alpha",
-      "radius": 10, "turn_rate": 0, "range": 300, "blocked_by_obstacles": true, "pierce": 2,
+      "radius": 16, "turn_rate": 0, "range": 210, "blocked_by_obstacles": true, "pierce": 2,
       "light": { "fx": "none", "color": [200, 210, 195], "radius": 40, "intensity": 0.2, "height": 20 } }
   ]
 }

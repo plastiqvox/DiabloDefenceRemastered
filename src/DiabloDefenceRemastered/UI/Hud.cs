@@ -810,13 +810,15 @@ public sealed class Hud(AppServices app) : IWorldBound
     }
 
     /// <summary>
-    /// 무기 칸 하나(무기 그릇 <paramref name="i"/>): 아이콘·레벨 + 쿨 덮개(키 주문·자동 모두 — 순간이동 칸처럼 12시부터 시계 방향으로 걷힘, 1초 넘게 남으면 가운데 남은 초).
-    /// 키 주문이면 왼쪽 위 키 글자, 시전 중이면 금빛 테, 쿨이 끝났는데 마나가 모자라면 어둡게 + 아래 푸른 줄.
+    /// 무기 칸 하나(무기 그릇 <paramref name="i"/>): 아이콘 + 쿨 덮개(키 주문·자동 모두 — 순간이동 칸처럼 12시부터 시계 방향으로 걷힘, 1초 넘게 남으면 가운데 남은 초).
+    /// 위 줄 = 왼쪽 키 글자·오른쪽 레벨, 아래 줄 = 마나 소모(푸른 글씨 — 2026-12-07 사용자 "마나 소모량과 스킬 레벨이 둘 다 보이게").
+    /// 채널 주문(인페르노 등 — 누르는 동안 쏨)은 초당 소모 <c>21/s</c>, 쓰는 중이면 금빛 테 + 칸 아래로 흘러 나가는 푸른 막대("채널링도 직관적으로").
+    /// 시전 중이면 금빛 테, 쿨이 끝났는데 마나가 모자라면 어둡게 + 마나 글씨 붉게(예전 아래 푸른 줄 자리를 글씨가 맡음).
     /// </summary>
     private void DrawWeaponCell(UiCanvas c, RectF box, Hero hero, int i, string? key)
     {
         var slot = hero.Weapons[i];
-        DrawSlot(c, box, slot.Def?.Icon, slot.IsEmpty ? 0 : slot.Level, slot.Def?.MaxLevel ?? 0, slot.Evolved);
+        DrawSlot(c, box, slot.Def?.Icon, slot.IsEmpty ? 0 : slot.Level, slot.Def?.MaxLevel ?? 0, slot.Evolved, levelTop: true);
         var cool = Core.Sim.Weapons.WeaponsSystem.CooldownRatio(_world!, i);
         if (cool > 0f)
         {
@@ -826,15 +828,40 @@ public sealed class Hud(AppServices app) : IWorldBound
         }
         if (slot.Def is { } spell)
         {
-            if (cool <= 0f && hero.Mana < spell.ManaCost)
+            var stats = Core.Sim.Weapons.WeaponStats.Resolve(spell, slot.Level, hero.Stats, Core.Sim.Weapons.FirePatterns.Of(spell));
+            var channel = stats.Channel && stats.ManaPerSec > 0f;
+            var channeling = channel && hero.ChannelSlot == i;
+            // 모자람: 쓰기 시작에는 mana_cost(채널도 처음에 냄), 채널 중이면 한 틱 소모
+            var shortMana = channeling ? hero.Mana < stats.ManaPerSec * World.Dt : cool <= 0f && hero.Mana < spell.ManaCost;
+            if (shortMana) c.Fill(box, Theme.Black, 0.45f);
+            var cost = channel ? string.Create(Inv, $"{stats.ManaPerSec:0}/s") : spell.ManaCost.ToString("0", Inv);
+            if (channel || spell.ManaCost > 0f)
             {
-                c.Fill(box, Theme.Black, 0.45f);
-                c.Fill(new RectF(box.X0, box.Y1 - 3, box.X1, box.Y1), new Rgb(60, 110, 230), 0.9f);
+                var size = c.MeasureText(cost, ManaCostText);
+                var at = new Vector2(box.X0 + 2, box.Y1 - size.Y - 1);
+                c.Fill(new RectF(box.X0 + 1, at.Y, at.X + size.X + 2, box.Y1 - 1), Theme.Black, 0.6f);
+                c.Text(cost, at, ManaCostText, shortMana ? ManaShortColor : ManaCostColor);
             }
-            if (hero.SpellCastSlot == i) Ui.Outline(c, box, Theme.Gold);
+            if (hero.SpellCastSlot == i || channeling) Ui.Outline(c, box, Theme.Gold);
+            if (channeling)
+            {
+                // 칸 아래 흐르는 막대: 짧은 푸른 마디가 왼쪽 → 오른쪽으로 흘러 "마나가 계속 빠져나감"
+                var bar = new RectF(box.X0, box.Y1 + 2, box.X1, box.Y1 + 5);
+                c.Fill(bar, Theme.Black, 0.7f);
+                var phase = _world!.Tick * World.Dt * 1.6f % 1f;
+                for (var s = 0; s < 4; s++)
+                {
+                    var x0 = bar.X0 + ((s / 4f + phase) % 1f) * bar.Width;
+                    c.Fill(new RectF(x0, bar.Y0, MathF.Min(bar.X1, x0 + bar.Width * 0.14f), bar.Y1), ManaCostColor, 0.95f);
+                }
+            }
         }
         if (key is not null) c.Text(key, new Vector2(box.X0 + 3, box.Y0 + 1), Theme.SmallText, Theme.Gold);
     }
+
+    /// <summary>무기 칸 마나 소모 글씨(2026-12-07): 크기·푸른색(마나 구슬과 같은 계열, 어두운 칸 위에서 읽히게 밝게)·모자랄 때 붉은색.</summary>
+    private const float ManaCostText = 11f;
+    private static readonly Rgb ManaCostColor = new(120, 170, 255), ManaShortColor = new(235, 90, 80);
 
     /// <summary>
     /// 패시브 칸 발동 표시(2026-11-18 사용자 결정 "롤처럼"): 쿨 = 무기 칸과 같은 덮개(1초 넘게 남으면 가운데 초), 켜짐 = 금빛 맥동 테 + 아래 남은 시간 막대,
@@ -869,14 +896,25 @@ public sealed class Hud(AppServices app) : IWorldBound
         }
     }
 
-    private void DrawSlot(UiCanvas c, RectF box, IconDef? icon, int level, int maxLevel, bool evolved)
+    /// <summary>칸 바탕·아이콘·레벨. <paramref name="levelTop"/> = 레벨을 오른쪽 위에(무기 칸 — 아래 줄은 마나 소모, 2026-12-07), 아니면 오른쪽 아래(패시브 칸).</summary>
+    private void DrawSlot(UiCanvas c, RectF box, IconDef? icon, int level, int maxLevel, bool evolved, bool levelTop = false)
     {
         c.Fill(box, Theme.Panel, 0.85f);
         Ui.Outline(c, box, evolved ? Theme.Gold : Theme.PanelEdge);
         if (level <= 0) return;
         Ui.Icon(c, app.Defs, icon, Shrink(box, 2));
         var max = maxLevel > 0 && level >= maxLevel;
-        Ui.Right(c, max ? "MAX" : level.ToString(Inv), box.X1 - 1, box.Y1 - 13, Theme.SmallText, max ? Theme.Gold : Theme.Text);
+        // 무기 칸은 최대 레벨도 숫자(금빛) — "MAX" 는 위 줄 왼쪽 키 글자에 붙어 "WMAX" 로 읽혔다(2026-12-07 캡처)
+        var text = levelTop ? string.Create(Inv, $"Lv{level}") : max ? "MAX" : level.ToString(Inv);
+        if (levelTop)
+        {
+            var size = c.MeasureText(text, ManaCostText);
+            var at = new Vector2(box.X1 - size.X - 2, box.Y0 + 1);
+            c.Fill(new RectF(at.X - 1, at.Y, box.X1 - 1, at.Y + size.Y), Theme.Black, 0.55f);
+            c.Text(text, at, ManaCostText, max ? Theme.Gold : Theme.Text);
+            return;
+        }
+        Ui.Right(c, text, box.X1 - 1, box.Y1 - 13, Theme.SmallText, max ? Theme.Gold : Theme.Text);
     }
 
     /// <summary>코드 구슬(대체) 반지름(가상 px — 지름 72, 기획 12.1 V12)과 돌 테·유리 색.</summary>

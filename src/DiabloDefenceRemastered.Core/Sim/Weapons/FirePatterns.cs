@@ -148,6 +148,8 @@ internal sealed class StraightExplodePattern : IFirePattern
         var def = slot.Def!;
         var aim = FirePatterns.TargetingOf(def);
         var origin = world.Hero.Pos;
+        var repeat = def.Base.GetValueOrDefault("repeat_damage_mul", 1f);
+        HashSet<EntityId>? hits = stats.Count > 1 && repeat < 1f ? [] : null;
         for (var i = 0; i < stats.Count; i++)
         {
             var point = Targetings.FacingPoint(world, origin, 1f);
@@ -158,6 +160,8 @@ internal sealed class StraightExplodePattern : IFirePattern
             p.PierceLeft = 1;
             p.ExplodeRadius = stats.Radius;
             p.ExplodeDamage = stats.Damage;
+            p.ExplosionHits = hits;
+            p.RepeatDamageMul = repeat;
             if (stats.Range > 0f) p.RangeLeft = stats.Range;
         }
         return stats.Count > 0;
@@ -544,7 +548,11 @@ internal sealed class FanPattern(string id = "fan", bool wander = false) : IFire
         var aim = FirePatterns.TargetingOf(def);
         var origin = world.Hero.Pos;
         var point = Targetings.FacingPoint(world, origin, 1f);
-        aim?.Aim(world, origin, 0, out point, out _);
+        var aimed = aim?.Aim(world, origin, 0, out point, out _) == AimResult.Target;
+        // 프로즌 오브는 발사 순간의 표적 거리에서 터진다. 허공에 쏘면 최대 사거리까지 간다.
+        var range = stats.Range;
+        if (aimed && def.Base.TryGetValue("burst_min_range", out var minRange))
+            range = Math.Clamp(Vector2.Distance(origin, point), minRange, stats.Range);
         var center = FirePatterns.Dir(origin, point, world.Hero.Facing);
         var baseAngle = MathF.Atan2(center.Y, center.X);
         var spread = stats.Spread * (MathF.PI / 180f);
@@ -558,7 +566,7 @@ internal sealed class FanPattern(string id = "fan", bool wander = false) : IFire
             p.Motion = wanderAngle > 0f ? MotionKind.Wander : MotionKind.Straight;
             if (wanderAngle > 0f) FirePatterns.SetWander(world, p, direction, wanderAngle);
             p.PierceLeft = stats.Pierce;
-            if (stats.Range > 0f) p.RangeLeft = stats.Range;
+            if (range > 0f) p.RangeLeft = range;
         }
         return n > 0;
     }
@@ -671,7 +679,7 @@ internal sealed class StreamPattern : IFirePattern
 internal sealed class GroundPoolPattern : IFirePattern
 {
     public string Id => "ground_pool";
-    public IReadOnlyList<string> LevelKeys { get; } = ["tick_damage", "radius", "duration", "count", "cooldown", "slow_pct"];
+    public IReadOnlyList<string> LevelKeys { get; } = ["tick_damage", "radius", "duration", "count", "cooldown", "slow_pct", "burst_damage"];
     public IReadOnlyList<string> NullableKeys { get; } = [];
     public string? CountKey => "count";
     public IReadOnlyList<string> AreaKeys { get; } = ["radius"];
@@ -696,8 +704,16 @@ internal sealed class GroundPoolPattern : IFirePattern
                 var a = MathF.Tau * (i - 1) / Math.Max(1, stats.Count - 1);
                 at += new Vector2(MathF.Cos(a), MathF.Sin(a)) * stats.Radius;
             }
-            HeroShots.Pool(world, slotIndex, def.Effect ?? def.BaseWeapon?.Def.Effect, at, stats.Radius, stats.Duration, stats.HitInterval,
-                           stats.Damage, stats.DamagePct, stats.AreaMul);
+            var h = HeroShots.Pool(world, slotIndex, def.Effect ?? def.BaseWeapon?.Def.Effect, at, stats.Radius, stats.Duration, stats.HitInterval,
+                                   stats.Damage, stats.DamagePct, stats.AreaMul);
+            if (stats.BurstDamage > 0f)
+            {
+                // 끝날 때 터짐(2026-12-07 볼텍스 — 사용자 "끌어모아 터뜨림"): 끌어모은 가운데에서 바람 터짐(돌개바람 그림)
+                h.BurstDamage = stats.BurstDamage;
+                h.BurstRadius = stats.BurstRadius;
+                h.BurstLift = stats.BurstLift;
+                h.BurstEffect = world.Defs.Effects.TryGet(Procs.WhirlEffect, out var whirl) ? whirl : null;
+            }
         }
         return stats.Count > 0;
     }

@@ -50,9 +50,12 @@ public class MilestoneTests
         Assert.False(MetaProgress.CircleOpen(w, 4));
         Assert.False(MetaProgress.CircleOpen(w, 5));
         var start = Fresh();
+        Assert.Contains("fireball", start);
         Assert.Contains("lightning", start);
         Assert.Contains("chain_lightning", start);
         Assert.Contains("fire_wall", start);
+        Assert.Contains("nova", start);
+        Assert.Equal(3, w.Defs.Weapons.Get("nova").Circle);
         Assert.DoesNotContain(start, id => w.Defs.Weapons.Get(id).Circle >= 4);
         Assert.False(MetaProgress.Unlocked(w, "ember_burst"));
 
@@ -63,7 +66,7 @@ public class MilestoneTests
 
         w.Options = w.Options with { Milestones = ["ms_rotfeast", "ms_blackash", "ms_skeleton_king"] };
         var all = Fresh();
-        Assert.Contains("nova", all);
+        Assert.Contains("thunder_storm", all);
         // 2026-12-04 플레이어 후보에서 뺀 주문(offered false — 코프스·플레임 웨이브·독·비전)은 이정표를 다 열어도 나오지 않는다
         Assert.DoesNotContain(all, id => !w.Defs.Weapons.Get(id).Offered);
         Assert.DoesNotContain("arcane_orbit", all);

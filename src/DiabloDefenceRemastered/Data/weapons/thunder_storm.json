@@ -2,8 +2,10 @@
 // 썬더 스톰 — 전기 서클 5(2026-12-04 사용자 "썬더 스톰 추가" — 디아2 소서리스 썬더 스톰). 쓰면 duration 초 동안 폭풍이 주인공을 따라다니며
 // burst_interval 마다 둘레 base.range 안 아무 적 하나에 하늘에서 번개가 떨어진다(패턴 storm — 떨어진 자리 반경 radius 안 모두 피해).
 // 노바(같은 서클 전기)가 한 번에 둘레를 쓸면, 썬더 스톰은 켜 두고 피해 다니는 동안 저절로 떨어지는 지속 피해다. 켜진 동안 쿨이 흐르지 않는다(끝난 뒤 쿨).
+// 2026-12-07 원소 역할(체인 라이트닝 머리말): 저절로 대상을 찾아 맞히기 쉬워 피해 0.8 배(Lv8 무리 599~655 → 478~524).
 // 그림은 코드 번개(WorldRenderer.Strike — 감전과 같은 그림, 푸른 흰색 fx_thunder_strike), 투사체 sprite 없음. 아이콘 직접 그림(tools/make-own-storm-icon.ps1).
 // 수치는 첫 값 — 원소 밸런스 측정 도구로 다시 맞춘다.
+// 2026-12-07 볼텍스의 먹구름·빗줄기·물웅덩이를 받음: 켜진 동안 주인공 위 먹구름에서 실제 피해 번개(explosion.effect fx_thunder_strike)를 내리꽂는다 — 보이는 벼락 = 피해 벼락(WorldRenderer.Strike·WhirlwindArt.ThunderCloud).
 {
   "weapons": [
     { "id": "thunder_storm", "circle": 5, "element": "lightning", "name": "썬더 스톰", "icon": {"sprite": "skill_icon_thunder_storm"}, "cast_clip": "cast_lightning", "mana_cost": 50, "cast_time": 0.8,
@@ -11,7 +13,7 @@
       "max_level": 8,
       "base": { "range": 320 },
       "levels": {
-        "damage":         [60, 68, 76, 86, 96, 108, 122, 140],
+        "damage":         [48, 54, 61, 69, 77, 86, 98, 112],
         "radius":         [40, 40, 45, 45, 50, 50, 55, 60],
         "burst_interval": [1.0, 1.0, 0.9, 0.9, 0.8, 0.8, 0.7, 0.6],
         "duration":       [8, 8, 9, 9, 10, 10, 11, 12],

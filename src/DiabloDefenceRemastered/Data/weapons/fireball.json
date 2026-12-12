@@ -3,14 +3,13 @@
 // 비행·꼬리는 3D 화염 메시다. fireba 참조는 필수 sprite 스키마 호환용이며 실제 표시하지 않는다. 전용 폭발은 effects/fireball.json에서 정의한다.
 {
   "weapons": [
-    // 2026-11-15 사용자 결정 "파이어볼은 키입력으로", "강한 주문만 키·마나": 주문 칸 키로 쓰고 마나 25, 잡은 대상(locked)에게.
-    // 저절로 쏘지 않으니 피해는 크게·쿨은 짧게(마나가 한계) — 예전 자동: 피해 20~56·쿨 2.5~1.8
+    // 첫 발은 잡은 적, 추가 발은 다른 가까운 적을 우선한다. 같은 시전에서 이미 맞은 적은 겹친 폭발마다 8%만 받는다.
     { "id": "fireball", "circle": 3, "element": "fire", "name": "파이어 볼", "icon": {"sprite": "skill_icon_fireball"}, "cast_clip": "cast_fire", "mana_cost": 35, "cast_time": 0.4,
-      "pattern": "straight_explode", "targeting": { "type": "locked", "radius": 480 }, "projectile": "pj_fireball",
+      "pattern": "straight_explode", "targeting": { "type": "nearest", "radius": 480 }, "projectile": "pj_fireball",
       "max_level": 8,
-      "base": { "speed": 380, "range": 450, "knockback": 40 },
+      "base": { "speed": 380, "range": 450, "knockback": 40, "repeat_damage_mul": 0.08 },
       "levels": {
-        "damage":   [138, 150, 175, 194, 225, 250, 288, 338],
+        "damage":   [138, 150, 175, 194, 215, 235, 260, 285],
         "radius":   [50, 60, 60, 60, 70, 80, 80, 90],
         "cooldown": [3, 3, 2.8, 2.8, 2.5, 2.5, 2.3, 2],
         "count":    [1, 1, 1, 2, 2, 2, 3, 3] } }

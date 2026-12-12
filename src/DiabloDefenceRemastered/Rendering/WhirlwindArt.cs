@@ -10,7 +10,7 @@ namespace DiabloDefenceRemastered.Rendering;
 /// 위쪽은 나이에 따라 흔들려 기울고, 발밑엔 흙먼지가 낮게 퍼진다. 자리·크기는 투사체 나이·ID 해시라 같은 프레임이면 같다(그리기 전용 — 판정은 판 그대로).
 /// 크기는 범위 배율(<c>p.Scale / def.Scale</c>)을 따른다. 나타날 때·사라지기 직전엔 흐려진다.
 /// 같은 띠로 사이클론 아머(몸 둘레 낮은 바람 통 — <see cref="AddArmor"/>)와 볼텍스(바닥 나선 + 가운데 작은 회오리 — <see cref="AddVortex"/>)도 그린다(2026-12-04 서클 2·4).
-/// 2026-12-04 "바람 마법 그래픽 제대로": 셰이더가 있으면 입체 회오리(<see cref="WindVolumeArt"/> — 이 클래스는 깔때기 값 <see cref="TryFunnel"/>·<see cref="ArmorFunnel"/>·<see cref="VortexStorm"/>·<see cref="HurricaneShell"/>·<see cref="TryBurstFunnel"/> 만 넘김)로 그리고,
+/// 2026-12-04 "바람 마법 그래픽 제대로": 셰이더가 있으면 입체 회오리(<see cref="WindVolumeArt"/> — 이 클래스는 깔때기 값 <see cref="TryFunnel"/>·<see cref="ArmorFunnel"/>·<see cref="VortexRing"/>·<see cref="ThunderCloud"/>·<see cref="HurricaneShell"/>·<see cref="TryBurstFunnel"/> 만 넘김)로 그리고,
 /// 점 띠 덩이(<see cref="Add"/> 등)는 셰이더를 못 읽을 때 대신 쓴다.
 /// </summary>
 public static class WhirlwindArt
@@ -133,7 +133,7 @@ public static class WhirlwindArt
         new(foot, Armor.Height, Armor.Bottom, Armor.Top, 0f, Armor.Spin, 0.7f, 0.3f + 0.4f * Math.Clamp(strength, 0f, 1f), BackFade: 0.9f, Skirt: 26f, Density: 0.8f);   // 뒤 반 옅게 — 먼지 판에선 진하면 주인공이 묻혔다
 
     /// <summary>바닥 소용돌이 세기(볼텍스 장판 나타남·사라짐).</summary>
-    public static float VortexFade(float age, float timeLeft) => Math.Clamp(age / 0.25f, 0f, 1f) * Math.Clamp(timeLeft / 0.4f, 0f, 1f);
+    public static float VortexFade(float age, float timeLeft) => Math.Clamp(age / 0.15f, 0f, 1f) * Math.Clamp(timeLeft / 0.12f, 0f, 1f);   // 2026-12-07 1초 장판 — 빨리 짙어지고 터지기 직전까지 보임
 
     // ── 둘레 투명 원통(2026-12-06 사용자 "허리케인·볼텍스가 캐릭터 주변으로 잔해가 도는 거 — 옛날 마오카이 궁처럼, 캐릭터 위로 투명 원통이 있는 것처럼") ──
     /// <summary>원통 높이(px)·벽 띠가 도는 빠르기(rad/s).</summary>
@@ -151,29 +151,42 @@ public static class WhirlwindArt
             Orbit: radius, OrbitHeight: ShellHeight * 0.85f, OrbitDebris: debris, Hollow: 1f);
 
     /// <summary>
-    /// 볼텍스 폭풍(2026-12-06 사용자 "볼텍스는 원통 회오리는 제거하되 잔해만 돌고, 위에 구름이 있고 천둥을 치게" / "원통 안에서 벼락과 비가 내리게"):
-    /// 원통 막 없이 장판 둘레를 원통으로 도는 잔해 48 + 높이 <see cref="VortexCloudHeight"/> 에 뜬 먹구름(<see cref="WindVolumeArt.Funnel.Cloud"/>) +
-    /// 구름에서 원통 안 바닥으로 내리치는 벼락(토네이도와 같은 번개 마법 리본·색) + 빗줄기 <see cref="VortexRain"/>. 볼텍스는 잡은 대상 자리에 깔리므로 장판 가운데가 원통 가운데다.
+    /// 볼텍스 소용돌이(바람 — 2026-12-07): 장판 둘레를 원통으로 도는 잔해 48 만(몸통 연기 없음 — Density 0), 시간이 갈수록 가운데로 오므라듦. 2026-12-06 의 뜬 먹구름·벼락·비·물웅덩이는
+    /// 사용자 "볼텍스가 전기의 썬더 스톰으로 가는 게 맞는 것 같다 — 벼락 칠 때마다 딜로"에 따라 썬더 스톰(<see cref="ThunderCloud"/>)으로 옮겼다(바람이 번개 연출을 빌려 원소 구분이 흐려졌다).
     /// </summary>
-    public static WindVolumeArt.Funnel VortexStorm(Vector2 center, float radius, float age, float timeLeft, uint seed)
+    public static WindVolumeArt.Funnel VortexRing(Vector2 center, float radius, float age, float timeLeft, uint seed)
     {
-        var r = radius * 0.9f;
-        return new(center, VortexCloudHeight, r, r, 0f, ShellSpin, StableHash.ToUnit(seed ^ 0x5Eu), VortexFade(age, timeLeft), Rise: Math.Clamp(age / 0.35f, 0.15f, 1f),
-            Storm: true, Orbit: r, OrbitHeight: VortexCloudHeight * 0.75f, OrbitDebris: 48, Cloud: true, Rain: VortexRain);
+        // 끌어모음(2026-12-07 "끌어모아 터뜨림"): 장판 시간 동안 잔해 원통이 가운데로 오므라든다(끝에 바람 터짐 — 돌개바람 그림)
+        var k = Math.Clamp(age / MathF.Max(0.05f, age + timeLeft), 0f, 1f);
+        var r = radius * 0.9f * (1f - 0.6f * k * k);
+        return new(center, VortexRingHeight, r, r, 0f, ShellSpin, StableHash.ToUnit(seed ^ 0x5Eu), VortexFade(age, timeLeft), Rise: Math.Clamp(age / 0.35f, 0.15f, 1f),
+            Density: 0f, Orbit: r, OrbitHeight: VortexRingHeight * 0.75f, OrbitDebris: 48);
     }
 
-    /// <summary>볼텍스 먹구름 높이(px)·빗줄기 수.</summary>
-    private const float VortexCloudHeight = 150f;
-    private const int VortexRain = 70;
+    /// <summary>볼텍스 잔해 원통 높이(px).</summary>
+    private const float VortexRingHeight = 150f;
 
     /// <summary>
-    /// 볼텍스 비가 고인 물웅덩이(2026-12-06 사용자 "떨어지고 나면 물이 흥건해지도록"): 장판이 깔린 뒤 <see cref="PuddleStart"/> 초부터 <see cref="PuddleEvery"/> 초마다
-    /// 원통 안(빗줄기가 닿는 범위) 아무 자리에 웅덩이가 하나씩 생겨 겹치며 번진다 — 블리자드 녹은 물과 같은 <see cref="MeltPuddles"/>(투명한 물·밟기 물결, 15초 뒤 마름).
-    /// <paramref name="spawnTime"/> = 장판이 생긴 스테이지 초, <paramref name="age"/> = 지금까지 지난 초. 같은 키는 한 번만 들어가 프레임마다 불러도 된다.
+    /// 썬더 스톰 먹구름(번개 — 2026-12-07, 볼텍스에서 옮김): 켜진 동안 주인공 위 높이 <see cref="ThunderCloudHeight"/> 에 떠 천천히 도는 먹구름(<see cref="WindVolumeArt.Funnel.Cloud"/>)과
+    /// 빗줄기 <see cref="ThunderRain"/>. 저절로 치는 벼락은 끈다(<see cref="WindVolumeArt.Funnel.Bolts"/> 거짓) — 벼락은 실제로 피해를 준 번개(<c>fx_thunder_strike</c>)를 그림 쪽 <c>Strike</c> 가
+    /// 이 구름 밑에서 내리꽂는다(보이는 벼락 = 피해 벼락). <paramref name="radius"/> = 구름 반지름(번개가 떨어지는 둘레보다 작게), <paramref name="fade"/> = 켜짐·꺼짐 세기.
     /// </summary>
-    public static void VortexPuddles(MeltPuddles puddles, Vector2 center, float radius, float spawnTime, float age, uint key)
+    public static WindVolumeArt.Funnel ThunderCloud(Vector2 heroFoot, float radius, float fade, float rise, uint seed) =>
+        new(heroFoot, ThunderCloudHeight, radius, radius, 0f, ShellSpin, StableHash.ToUnit(seed ^ 0x5Eu), fade, Rise: rise,
+            Storm: true, Cloud: true, Rain: ThunderRain, Bolts: false);
+
+    /// <summary>썬더 스톰 먹구름 높이(px — 번개가 구름 밑에서 시작)·빗줄기 수.</summary>
+    public const float ThunderCloudHeight = 150f;
+    private const int ThunderRain = 70;
+
+    /// <summary>
+    /// 썬더 스톰 비가 고인 물웅덩이(2026-12-06 볼텍스 "떨어지고 나면 물이 흥건해지도록" → 2026-12-07 썬더 스톰으로): 켜진 뒤 <see cref="PuddleStart"/> 초부터 <see cref="PuddleEvery"/> 초마다
+    /// 구름 밑(빗줄기가 닿는 범위) 아무 자리에 웅덩이가 하나씩 — 블리자드 녹은 물과 같은 <see cref="MeltPuddles"/>(투명한 물·밟기 물결, 15초 뒤 마름).
+    /// 같은 키는 한 번만 들어가므로 구름이 주인공을 따라 움직여도 웅덩이는 생긴 자리에 남는다(지나간 길이 젖음). <paramref name="spawnTime"/> = 켜진 스테이지 초, <paramref name="age"/> = 지난 초.
+    /// </summary>
+    public static void StormPuddles(MeltPuddles puddles, Vector2 center, float radius, float spawnTime, float age, uint key)
     {
-        var reach = radius * 0.9f * 0.85f;
+        var reach = radius * 0.85f;
         for (var k = 0; k < PuddleCount; k++)
         {
             var at = PuddleStart + k * PuddleEvery;
@@ -185,9 +198,9 @@ public static class WhirlwindArt
         }
     }
 
-    /// <summary>볼텍스 물웅덩이 수·첫 웅덩이까지(초)·사이 간격(초).</summary>
-    private const int PuddleCount = 30;
-    private const float PuddleStart = 0.4f, PuddleEvery = 0.15f;
+    /// <summary>썬더 스톰 물웅덩이 수·첫 웅덩이까지(초)·사이 간격(초).</summary>
+    private const int PuddleCount = 40;
+    private const float PuddleStart = 0.4f, PuddleEvery = 0.2f;
 
     /// <summary>허리케인인지(주인공 둘레를 도는 회오리 — 둘레 원통을 주인공 발에 하나 그린다).</summary>
     public static bool IsHurricane(Projectile p) => p.Def.Id == "pj_hurricane";

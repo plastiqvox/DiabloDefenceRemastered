@@ -94,7 +94,8 @@ public sealed class WeaponTableValidator : IDataValidator
             {
                 if (!w.Levels.TryGetValue(key, out var column))
                 {
-                    if (key != "slow_pct") ctx.Add(ctx.File, $"{path}.levels", $"레벨 표에 '{key}' 가 없다(패턴 '{pattern.Id}')");
+                    // 없어도 되는 열: slow_pct, burst_damage(장판 끝 터짐 — 볼텍스만), 2026-12-07
+                    if (key is not ("slow_pct" or "burst_damage")) ctx.Add(ctx.File, $"{path}.levels", $"레벨 표에 '{key}' 가 없다(패턴 '{pattern.Id}')");
                     continue;
                 }
                 if (column.Length != w.MaxLevel) ctx.Add(ctx.File, $"{path}.levels.{key}", $"길이 {column.Length} ≠ max_level {w.MaxLevel}");

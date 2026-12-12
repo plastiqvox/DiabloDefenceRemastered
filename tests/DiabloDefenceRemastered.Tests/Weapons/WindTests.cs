@@ -31,7 +31,7 @@ public class WindTests
         Assert.Equal(10f, Elements.Pull(defs.Weapons.Get("twister")));
         Assert.Equal(18f, Elements.Pull(defs.Weapons.Get("tornado")));
         Assert.Equal(16f, Elements.Pull(defs.Weapons.Get("hurricane")));
-        Assert.Equal(14f, Elements.Pull(defs.Weapons.Get("vortex")));
+        Assert.Equal(26f, Elements.Pull(defs.Weapons.Get("vortex")));   // 2026-12-07 끌어모아 터뜨림 — 1초 동안 세게
         Assert.Equal(0f, Elements.Pull(defs.Weapons.Get("firebolt")));          // 바람이 아니면 끌지 않음
         Assert.Equal(0f, Elements.Pull(null));
         Assert.Equal(Elements.WindPull, Elements.Pull(defs.Weapons.Get("twister") with { Base = new Dictionary<string, float>() }));   // pull 이 없으면 기본값
@@ -116,10 +116,12 @@ public class WindTests
         Assert.True(w.Hero.Weapons[0].Cooldown < held);                 // 꺼진 뒤 쿨이 흐름
     }
 
-    /// <summary>볼텍스: 장판 안 적을 치면서 장판 가운데로 끌어당긴다(HazardsSystem — 넉백 방향이 가운데, 거리 ≤ base.pull).</summary>
+    /// <summary>볼텍스: 1초 동안 장판 안 적을 가운데로 끌어당기고(넉백 방향이 가운데, 거리 ≤ base.pull) 끝에 터져 피해·띄우기(HazardsSystem.EndBurst — 2026-12-07).</summary>
     [Fact]
-    public void Vortex_PullsEnemiesTowardCenter()
+    public void Vortex_PullsEnemiesTowardCenter_ThenBursts()
     {
+        // 2026-12-07 사용자 "볼텍스는 끌어모아 터뜨림": 1초 동안 가운데로 끌어당기고(넉백이 가운데 쪽·pull 26 이하), 다 되는 틱에 가운데 반경(장판 × 0.55)에서 터져
+        // burst_damage 를 주고 띄운다
         var defs = RealDefs();
         var t = CombatKit.World(defs, 5);
         var w = t.World;
@@ -135,18 +137,28 @@ public class WindTests
         t.HoldSpells();
         var start = enemy.Pos;
         Vector2? at = null;
-        for (var i = 0; i < 3 * World.TicksPerSecond; i++)
+        var pulled = false;
+        for (var i = 0; i < 3 * World.TicksPerSecond && enemy.LiftTime <= 0f; i++)
         {
             w.Hero.Hp = 100f;
             t.Step();
-            foreach (var h in w.Hazards.Items) if (!h.Removed && h.WeaponSlot == 0) at = h.Pos;
+            foreach (var h in w.Hazards.Items)
+                if (!h.Removed && h.WeaponSlot == 0)
+                {
+                    at = h.Pos;
+                    Assert.True(h.BurstDamage > 0f && h.BurstRadius > 60f);
+                }
+            // 모으는 동안: 시험 월드엔 이동 시스템이 없어 자리는 그대로 — 넉백 속도가 장판 가운데를 향하고 pull(26) 이하
+            if (at is { } c && enemy.KnockbackTime > 0f && enemy.LiftTime <= 0f && !pulled)
+            {
+                Assert.True(Vector2.Dot(enemy.KnockbackVel, c - start) > 0f, $"{enemy.KnockbackVel} 가운데 쪽 {c - start}");
+                Assert.InRange(enemy.KnockbackVel.Length() * enemy.KnockbackTime, 1f, 26.01f);
+                pulled = true;
+            }
         }
-        Assert.NotNull(at);
-        Assert.True(enemy.Hp < 1e6f);
-        // 시험 월드엔 이동 시스템이 없어 자리는 그대로 — 마지막 맞힘이 건 넉백 속도가 장판 가운데를 향하고 pull(14) 이하인지 본다
-        Assert.True(enemy.KnockbackTime > 0f);
-        Assert.True(Vector2.Dot(enemy.KnockbackVel, at.Value - start) > 0f, $"{enemy.KnockbackVel} 가운데 쪽 {at.Value - start}");
-        Assert.InRange(enemy.KnockbackVel.Length() * enemy.KnockbackTime, 1f, 14.01f);
+        Assert.True(pulled);
+        Assert.True(enemy.LiftTime > 0f);                                   // 터짐 — 띄움
+        Assert.True(1e6f - enemy.Hp > 50f, $"{1e6f - enemy.Hp}");           // 터짐 피해(Lv1 60) — 모으는 동안은 피해 없음
     }
 
     /// <summary>바람 숙련(2026-12-04 사용자 "각 원소별 숙련 패시브"): 레벨마다 바람 피해 +8%·끌어당김 +2px. 끌어당김 보너스는 바람 무기에만(숙련만으로 다른 원소가 끌지 않음).</summary>
@@ -210,5 +222,44 @@ public class WindTests
         dead.CaughtTime = 0f;
         Procs.OnKill(w, dead);
         Assert.Empty(w.Hero.PendingProcs);
+    }
+
+    /// <summary>
+    /// 띄우기(2026-12-07 사용자 원소 역할 "바람은 맞히기 쉽고 사거리가 짧고 화력은 약간 낮게, 바람에 어울리는 CC"): 트위스터·토네이도는 기절 대신 <c>base.lift</c>.
+    /// 일반 적은 맞으면 뜬다(기절과 같이 멈춤 + 뜬 시간), 보스는 뜨지 않고 둔화, 풀린 뒤 기절 면역 동안은 다시 뜨지 않는다. 사거리는 번개보다 짧다.
+    /// </summary>
+    [Fact]
+    public void RealData_WindLifts_InsteadOfStun_ShortRange()
+    {
+        var defs = RealDefs();
+        var twister = defs.Weapons.Get("twister");
+        Assert.Equal(0.45f, twister.Base["lift"]);
+        Assert.False(twister.Base.ContainsKey("stun"));
+        Assert.Equal(0.6f, defs.Weapons.Get("tornado").Base["lift"]);
+        Assert.False(defs.Weapons.Get("chain_lightning").Base.ContainsKey("stun"));   // CC 는 바람 몫(번개는 감전 확률만)
+        Assert.True(twister.Base["range"] < defs.Weapons.Get("charged_bolt").Base["range"]);
+        Assert.True(defs.Weapons.Get("tornado").Base["range"] < defs.Weapons.Get("chain_lightning").Base["range"]);
+
+        var t = CombatKit.World(defs, 7);
+        var w = t.World;
+        CombatKit.ClearWeapons(w);
+        CombatKit.SetWeapon(w, 0, "twister", 1);
+        var zombie = t.AddEnemy(w.Hero.Pos + new Vector2(100f, 0f), "zombie");
+        zombie.Hp = zombie.MaxHp = 1e6f;
+        var hit = new DamageRequest(zombie.Id, EntityId.None, Faction.Hero, 1f, 0f, 0f, 0, Vector2.Zero, 0f, DamageFlags.None);
+        Procs.OnHit(w, zombie, hit);
+        Assert.True(zombie.Stunned);
+        Assert.Equal(0.45f, zombie.LiftTime, 4);
+        Assert.Equal(zombie.LiftTotal, zombie.LiftTime);
+        zombie.StunTime = zombie.LiftTime = 0f;                       // 내려옴(이 시험 월드엔 기절을 줄이는 적 생각 단계가 없다) — 기절 면역은 남음
+        Procs.OnHit(w, zombie, hit);                                  // 기절 면역 동안은 다시 뜨지 않고 둔화
+        Assert.True(zombie.LiftTime <= 0f);
+        Assert.Equal(Elements.LiftSlowPct, zombie.SlowPct, 4);
+
+        var boss = t.AddEnemy(defs.Enemies.Get("zombie") with { Rank = DefRank.Boss }, w.Hero.Pos + new Vector2(-100f, 0f));
+        Elements.Lift(boss, 0.45f);
+        Assert.False(boss.Stunned);
+        Assert.Equal(0f, boss.LiftTime);
+        Assert.True(boss.SlowTime > 0f);
     }
 }

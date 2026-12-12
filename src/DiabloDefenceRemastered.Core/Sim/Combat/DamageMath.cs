@@ -1,7 +1,7 @@
 namespace DiabloDefenceRemastered.Core.Sim.Combat;
 
 /// <summary>
-/// 피해 식 한 곳 (설계서 5.2, 기획 4.2, 소유 WP3). <c>damage_pct</c> 는 <see cref="HeroToEnemy"/> 에서만 곱한다.
+/// 피해 식 한 곳 (설계서 5.2, 기획 4.2, 소유 WP3). <c>damage_pct</c> 는 주인공 피해 계산에서 한 번 곱한다.
 /// 반올림은 모두 <see cref="Round"/>(0.5 는 0 에서 먼 쪽) 하나로 한다 — 기획의 "반올림" 을 은행가 반올림으로 읽지 않게.
 /// </summary>
 public static class DamageMath
@@ -19,7 +19,20 @@ public static class DamageMath
     /// <summary>round(d×(1+pct)) × (치명이면 2 + <paramref name="critBonus"/> — 2026-12-03 치명 피해, 정수로 반올림) − armor, ≥1.</summary>
     public static int HeroToEnemy(float weaponDamage, float damagePct, bool crit, int enemyArmor, float critBonus = 0f)
     {
-        var hit = Round(weaponDamage * (1f + damagePct));
+        return AfterArmor(Round(weaponDamage * (1f + damagePct)), crit, enemyArmor, critBonus);
+    }
+
+    /// <summary>연속 분사 직격만 반올림 오차를 이월한다. 치명타와 방어는 매번 따로 적용한다.</summary>
+    public static int StreamToEnemy(float damage, float damagePct, bool crit, int armor, float critBonus, ref float remainder)
+    {
+        var exact = damage * (1f + damagePct) + remainder;
+        var hit = Round(exact);
+        remainder = exact - hit;
+        return AfterArmor(hit, crit, armor, critBonus);
+    }
+
+    private static int AfterArmor(int hit, bool crit, int enemyArmor, float critBonus)
+    {
         var d = (crit ? Round(hit * (CritBase + MathF.Max(0f, critBonus))) : hit) - enemyArmor;
         return Math.Max(1, d);
     }

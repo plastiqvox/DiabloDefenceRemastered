@@ -73,6 +73,7 @@ public static class StateHasher
             if (e.Removed) continue;
             h.Int(e.Id.Slot); h.Int(e.Id.Gen); h.Int(e.DefIndex); h.V2(e.Pos); h.F(e.Hp); h.Bool(e.Dead); h.Int((int)e.Life);
             h.F(e.SlowTime); h.F(e.StunTime);   // CC(2026-11-15 — 낙인은 2026-12-03 없앰)
+            if (e.StreamRemainder != 0f) h.F(e.StreamRemainder);
         }
         h.Int(world.Projectiles.LiveCount);
         foreach (var p in world.Projectiles.Items)
@@ -83,6 +84,12 @@ public static class StateHasher
             {
                 h.F(p.WanderHeading); h.F(p.WanderAngle); h.Int(unchecked((int)p.WanderSeed)); h.F(p.Age);
             }
+            if (p.ExplosionHits is { } explosions)
+            {
+                h.F(p.RepeatDamageMul); h.Int(explosions.Count);
+                foreach (var id in explosions.OrderBy(id => id.Slot).ThenBy(id => id.Gen)) { h.Int(id.Slot); h.Int(id.Gen); }
+            }
+            if (p.Def.Emit is not null) h.F(p.RangeLeft);
             if (p.Motion == MotionKind.NovaRing)
             {
                 h.F(p.NovaRadius); h.F(p.RangeLeft); h.F(p.Speed);

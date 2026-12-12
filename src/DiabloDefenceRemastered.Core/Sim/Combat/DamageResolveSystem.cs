@@ -47,8 +47,13 @@ public sealed class DamageResolveSystem : ISimSystem
             // 발동 패시브 배율(2026-11-15 — 마무리 일격·정복자·낙인·주문 칼날, Procs)
             // 원소(2026-11-18 — 저항·얼음 추가·번개 흔들림, Elements)
             var element = Weapons.Elements.Of(world, r);
-            var applied = DamageMath.HeroToEnemy(r.Amount * Weapons.Procs.DamageMul(world, e, r) * Weapons.Elements.DamageMul(world, e, r, element),
-                                                 r.DamagePct, crit, DamageMath.Round(armor), crit ? world.Hero.Stats[StatKey.CritDamage] : 0f);
+            var damage = r.Amount * Weapons.Procs.DamageMul(world, e, r) * Weapons.Elements.DamageMul(world, e, r, element);
+            var critBonus = crit ? world.Hero.Stats[StatKey.CritDamage] : 0f;
+            var stream = r.From == Faction.Hero && r.Flags == DamageFlags.None && (uint)r.WeaponSlot < WeaponSlots.SlotCount
+                         && world.Hero.Weapons[r.WeaponSlot].Def?.Pattern == "stream";
+            var applied = stream
+                ? DamageMath.StreamToEnemy(damage, r.DamagePct, crit, DamageMath.Round(armor), critBonus, ref e.StreamRemainder)
+                : DamageMath.HeroToEnemy(damage, r.DamagePct, crit, DamageMath.Round(armor), critBonus);
             e.Hp -= applied;
             e.HitFlashTime = HitFlash;
             e.LastHurtTick = world.Tick;
