@@ -29,7 +29,8 @@ public sealed class RimLight : IDisposable
     public const float NearFade = 20f;
 
     /// <summary>림라이트를 받을 그림 하나(그린 그림 그대로, 알파 = 안개 등 투명도).</summary>
-    public readonly record struct Target(Texture2D Texture, Rectangle Source, RectF Dest, Vector2 Foot, float Alpha);
+    public readonly record struct Affliction(float Shock, float Burn, float Frost, float Seed);
+    public readonly record struct Target(Texture2D Texture, Rectangle Source, RectF Dest, Vector2 Foot, float Alpha, Affliction Status);
 
     private readonly Effect _effect;
     private readonly List<Target> _targets = new(128);
@@ -62,19 +63,22 @@ public sealed class RimLight : IDisposable
 
     public void Clear() => _targets.Clear();
 
-    public void Add(Texture2D texture, Rectangle source, RectF dest, Vector2 foot, float alpha)
+    public void Add(Texture2D texture, Rectangle source, RectF dest, Vector2 foot, float alpha, Affliction status = default)
     {
-        if (alpha > 0.05f) _targets.Add(new Target(texture, source, dest, foot, alpha));
+        if (alpha > 0.05f) _targets.Add(new Target(texture, source, dest, foot, alpha, status));
     }
 
     /// <summary>
     /// 지금 걸린 타깃(<c>WorldRT</c>)에 더한다. <paramref name="toTarget"/> = 월드 → 타깃 px, <paramref name="flatHeight"/> = 높이 0 인 빛을 볼 높이(월드 px).
     /// </summary>
     public void Draw(SpriteBatch batch, Matrix toTarget, Int2 targetSize, ReadOnlySpan<PointLight> lights, Vector2 camera, Vector2 viewSize,
-                     RenderTarget2D ground, float flatHeight)
+                     RenderTarget2D ground, float flatHeight, float time)
     {
-        if (_targets.Count == 0 || lights.Length == 0) return;
+        if (_targets.Count == 0) return;
         var p = _effect.Parameters;
+        p["Time"]?.SetValue(time);
+        var rim = _effect.Techniques["Rim"];
+        var status = _effect.Techniques["Status"];
         p["MatrixTransform"]?.SetValue(toTarget * Matrix.CreateOrthographicOffCenter(0, targetSize.X, targetSize.Y, 0, 0, -1));
         p["Camera"]?.SetValue(new XnaVector2(camera.X, camera.Y));
         p["ViewSize"]?.SetValue(new XnaVector2(viewSize.X, viewSize.Y));
@@ -110,11 +114,19 @@ public sealed class RimLight : IDisposable
                 }
                 best[slot] = (w, dir, new Vector3(color.R / 255f, color.G / 255f, color.B / 255f));
             }
-            if (n == 0) continue;
+            if (n == 0 && t.Status == default) continue;
             var tex = t.Texture;
             p["SrcMin"]?.SetValue(new XnaVector2((t.Source.X + 0.5f) / tex.Width, (t.Source.Y + 0.5f) / tex.Height));
             p["SrcMax"]?.SetValue(new XnaVector2((t.Source.Right - 0.5f) / tex.Width, (t.Source.Bottom - 0.5f) / tex.Height));
             p["FootY"]?.SetValue(t.Foot.Y);
+            // 조명 개수와 무관하게 상태 무늬는 한 번만 더한다. 같은 몸 마스크와 지형 깊이를 쓴다.
+            if (t.Status != default)
+            {
+                _effect.CurrentTechnique = status;
+                p["PhaseSeed"]?.SetValue(t.Status.Seed);
+                BatchX.Blit(batch, tex, t.Dest, t.Source, new Color(t.Status.Shock, t.Status.Burn, t.Status.Frost, t.Alpha));
+            }
+            _effect.CurrentTechnique = rim;
             for (var s = 0; s < n; s++)
             {
                 var (w, dir, rgb) = best[s];

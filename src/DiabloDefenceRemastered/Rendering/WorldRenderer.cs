@@ -522,7 +522,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         }
         // 림라이트(2026-11-29 — 주인공·적의 빛 쪽 가장자리, 빛 지도 곱한 뒤라 어둠에 묻히지 않고 블룸과 함께 번짐)
         if (_rim is not null && _shaderLight?.GroundRT is { } rimGround)
-            _rim.Draw(batch, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), _light.PickedLights, cam, world.ViewSize, rimGround, ShaderLight.FlatLightHeight);
+            _rim.Draw(batch, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), _light.PickedLights, cam, world.ViewSize, rimGround,
+                      ShaderLight.FlatLightHeight, (f.StageTick + _alphaInterp) * World.Dt);
 
         // ── 6층 뒤: 벽 뒤 유닛 윤곽선(빛에 어두워지지 않게 곱한 뒤, 발광 앞) ─────
         // 3D 방이면 방 메시 깊이로 가림 판정(2026-11-27) — 셰이더가 없으면 벽 칸 상자 깊이
@@ -864,7 +865,16 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         if (e.FrozenTime > 0f) bodyTint = Mul(bodyTint, FrozenBody);
         else if (e.SlowTime > 0f) bodyTint = Mul(bodyTint, Lerp(Rgb.White, SlowBody, Math.Clamp(0.4f + e.SlowPct, 0.6f, 1f)));
         DrawUnit(batch, tex, src, dest, bodyTint, a, draw.Y);
-        _rim?.Add(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, draw, a);
+        var status = default(RimLight.Affliction);
+        if (e.IsAlive && _rim is not null && _shaderLight?.GroundRT is not null)
+        {
+            var shock = e.StunFromShock ? Math.Clamp(e.StunTime * 16f, 0f, 1f) : 0f;
+            var burn = Math.Clamp(e.BurnTime * 4f, 0f, 1f);
+            var frost = e.FrozenTime > 0f ? 1f : Math.Min(0.85f, e.ColdStacks * 0.24f) * Math.Clamp(e.ColdTime * 4f, 0f, 1f);
+            if (shock + burn + frost > 0f)
+                status = new RimLight.Affliction(shock, burn, frost, StableHash.ToUnit(e.Id.Key));
+        }
+        _rim?.Add(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, draw, a, status);
         _shaderLight?.AddGround(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, draw.Y, unit: true);
         // 벽 뒤 윤곽(안개에 반 넘게 가린 적·맵 밖 입장 중인 적은 뺌)
         if (_arena is not null && a >= 0.5f && _arena.Iso.IsInsideMap(e.Pos))
@@ -897,7 +907,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         // 가산 덧칠은 실제 세기 ≈ 알파²(BlinkGlowAlpha 주석)라 둔화를 0.5 + 0.4 × 비율로 올림(30% → 실제 ≈ 0.38). 언 적은 하늘색 후광도 둘러 몸이 얼음에 싸인 듯
         if (e.FrozenTime > 0f)
         {
-            _glows.Add(new GlowDraw(tex, src, dest, FrozenTint, 0.95f * fogA));
+            _glows.Add(new GlowDraw(tex, src, dest, FrozenTint, (status.Frost > 0f ? 0.65f : 0.95f) * fogA));
             if (_lightTex is { } ice)
             {
                 var c = dest.Center;
@@ -905,7 +915,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 _additive.Add(new GlowDraw(ice, new RectI(0, 0, ice.Width, ice.Height), new RectF(c.X - half, c.Y - half, c.X + half, c.Y + half), FrozenTint, FrozenHaloAlpha * fogA));
             }
         }
-        else if (e.Stunned) _glows.Add(new GlowDraw(tex, src, dest, StunTint, (0.35f + 0.2f * MathF.Sin(f.StageTick * 0.6f)) * fogA));
+        else if (e.Stunned && status.Shock == 0f) _glows.Add(new GlowDraw(tex, src, dest, StunTint, (0.35f + 0.2f * MathF.Sin(f.StageTick * 0.6f)) * fogA));
         else if (e.SlowTime > 0f) _glows.Add(new GlowDraw(tex, src, dest, SlowTint, MathF.Min(0.9f, 0.5f + 0.4f * e.SlowPct) * fogA));
         // 잔불·연기(2026-11-30): 발 위 몸 상자(가로 ±반지름, 위로 그림 높이의 절반 — 몸 그림 칸은 위에 빈 곳이 많다). 안개에 반 넘게 가리면 내지 않음
         if (e.BurnTime > 0f && e.IsAlive && a >= 0.5f)
@@ -2142,6 +2152,13 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             if (age > duration) continue;
             var radius = (fx.Event.Radius > 0f ? fx.Event.Radius : 48f * fx.Scale) * light.RadiusMul;
             var k = 1f - age / Math.Max(0.01f, duration);
+            if (fx.Event.ProjectileId is "pj_chain_lightning" or "pj_lightning")
+            {
+                var chain = fx.Event.ProjectileId == "pj_chain_lightning";
+                f.ShortLights.Add(new PointLight(fx.Event.Pos, (chain ? 82f : 65f) + 2f * fx.Event.Level,
+                    chain ? LightningBoltArt.ChainLight : light.Color, k * k * (chain ? 0.68f : 0.45f), 38f));
+                continue;
+            }
             f.ShortLights.Add(new PointLight(fx.Event.Pos, radius, light.Color, k * light.Intensity));
             AddHeat(f);
             // 적 붉은 포탈은 그림 모양 대신 바닥 번짐(서 있는 문 그림을 찍으면 경계 뚜렷한 빛 기둥)
@@ -2209,6 +2226,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var chargedBolt = p.Def.Id == "pj_charged_bolt";
             var firePulse = chargedBolt ? 0.85f : modernLightning ? 0.42f : modernInferno ? 0.45f : modernFire ? 0.72f * (0.90f + 0.10f * MathF.Sin((p.Age + _alphaInterp * World.Dt) * 23f + p.Id.Slot)) : 1f;
             var color = modernInferno ? InfernoArt.LightColor(pl.Color, p.Age + _alphaInterp * World.Dt) : pl.Color;
+            if (p.Def.Id == "pj_chain_lightning") color = LightningBoltArt.ChainLight;
             f.ShortLights.Add(new PointLight(StaffLaunch.Pos(p, _alphaInterp), pl.Radius * (p.Scale > 0f ? p.Scale : 1f) * (modernLightning && !chargedBolt ? 0.55f : 1f), color, pl.Intensity * firePulse, pl.Height));
             AddHeat(f);
             // 빙결 탄은 그림 모양 빛을 찍지 않는다(2026-11-29 사용자 "빙결 마법은 잔상에 광원보다 김이 나도록" — 파편마다 키운 그림이 빛 지도·발광·블룸으로 하얀 점 무리를 남겼다). 점 빛·김(FrostMist)은 그대로

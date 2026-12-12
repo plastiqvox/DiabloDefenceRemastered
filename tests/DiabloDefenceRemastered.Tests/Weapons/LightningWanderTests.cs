@@ -157,6 +157,28 @@ public class LightningWanderTests
     }
 
     [Theory]
+    [InlineData("lightning")]
+    [InlineData("chain_lightning")]
+    public void TraceAndImpact_KeepLaunchLevelAfterSlotChanges(string id)
+    {
+        var (test, bolt) = Spawn(id, level: 7);
+        var w = test.World;
+        CombatKit.ClearWeapons(w);
+        test.AddEnemy(bolt.Pos + new Vector2(8f, 0f), "zombie");
+        w.Tick = 1;
+        new ProjectilesSystem().Tick(w);
+        var trace = Assert.Single(w.Presentation.ProjectileTraces.AsSpan().ToArray());
+        var hit = Assert.Single(w.Presentation.Effects.AsSpan().ToArray(), fx => fx.Def.Id == "fx_lightning_arc_hit");
+        Assert.Equal(7, trace.Level);
+        Assert.Equal((trace.Def.Id, trace.Level), (hit.ProjectileId, hit.Level));
+        if (!bolt.Removed) w.Projectiles.Remove(bolt.Id);
+        w.Projectiles.Compact();
+        var next = w.Projectiles.Add();
+        Assert.Same(bolt, next);
+        Assert.Equal(1, next.VisualLevel);
+    }
+
+    [Theory]
     [InlineData(1, 8, 4)]
     [InlineData(2, 9, 5)]
     [InlineData(3, 10, 5)]

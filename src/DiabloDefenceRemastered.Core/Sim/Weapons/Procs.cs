@@ -98,11 +98,12 @@ public static class Procs
     }
 
     /// <summary>기절(보스 면역, 정예·우두머리 절반, 끝난 뒤 2초 면역).</summary>
-    public static void Stun(Enemy e, float time)
+    public static void Stun(Enemy e, float time, bool shock = false)
     {
         if (!e.IsAlive || time <= 0f || IsBoss(e) || e.StunImmuneTime > 0f) return;
         if (e.Rank != EnemyRank.Normal) time *= 0.5f;
         e.StunTime = MathF.Max(e.StunTime, time);
+        e.StunFromShock = shock;
         e.StunImmuneTime = e.StunTime + StunImmune;
     }
 

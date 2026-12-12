@@ -168,7 +168,7 @@ public sealed class ProjectilesSystem : ISimSystem
                 ended = blocked || p.RangeLeft <= 0f || p.TimeLeft <= 1e-5f;
             }
             if (world.Presentation.Enabled && ProjectileTrace.Tracks(p))
-                world.Presentation.Trace(new ProjectileTrace(world.Tick, p.Id, p.Def, from, p.Pos, p.BouncesLeft != bounces, ended));
+                world.Presentation.Trace(new ProjectileTrace(world.Tick, p.Id, p.Def, from, p.Pos, p.BouncesLeft != bounces, ended, p.VisualLevel));
             if (ended)
             {
                 End(world, p);
@@ -313,7 +313,7 @@ public sealed class ProjectilesSystem : ISimSystem
             world.Damage.ToEnemy(e.Id, damage, p.DamagePct, p.CritChance, p.WeaponSlot, to, MathF.Min(pull, MathF.Max(0f, to.Length() - e.Radius)));
         }
         else world.Damage.ToEnemy(e.Id, damage, p.DamagePct, p.CritChance, p.WeaponSlot, dir, p.Knockback);
-        if (p.Def.HitEffect is { } fx) CombatFx.Effect(world, fx, e.Pos, 0f, dir);
+        if (p.Def.HitEffect is { } fx) CombatFx.Effect(world, fx, e.Pos, 0f, dir, p);
     }
 
     /// <summary>적 투사체의 맞음(적대 대상 = 주인공, MVP).</summary>

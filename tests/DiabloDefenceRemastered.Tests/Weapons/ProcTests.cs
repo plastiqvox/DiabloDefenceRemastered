@@ -147,12 +147,28 @@ public class ProcTests
         var c = Tank(t, 150f + 100f, 80f);                                 // 셋 중 가장 멂(반경 140 안)
         Hit(w, e, 100f, Lightning);
         Assert.True(e.Stunned && a.Stunned && b.Stunned);
+        Assert.True(e.StunFromShock && a.StunFromShock && b.StunFromShock);
         Assert.False(c.Stunned);
         Assert.Equal(2, w.Hero.PendingProcs.Count);
         var hp = a.Hp;
         for (var i = 0; i < 10; i++) t.Step();
         Assert.True(a.Hp < hp);
         Assert.Empty(w.Hero.PendingProcs);                                // 튄 번개(비전 발동 피해)는 다시 튀지 않음
+    }
+
+    [Fact]
+    public void ShockVisual_OnlyChangesWhenStunApplies()
+    {
+        var e = Tank(World());
+        Procs.Stun(e, 0.5f);
+        Procs.Stun(e, Elements.ShockStun, shock: true);
+        Assert.False(e.StunFromShock);
+        e.StunTime = e.StunImmuneTime = 0f;
+        Procs.Stun(e, Elements.ShockStun, shock: true);
+        Assert.True(e.StunFromShock);
+        e.StunTime = e.StunImmuneTime = 0f;
+        Procs.Stun(e, 0.5f);
+        Assert.False(e.StunFromShock);
     }
 
     /// <summary>원소 교차: 직전 주문 맞힘과 다른 원소면 피해 +, 같은 원소가 이어지면 없음. 발동 피해(칸 없음)는 직전 원소를 바꾸지 않는다.</summary>

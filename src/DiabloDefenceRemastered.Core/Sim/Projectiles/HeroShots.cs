@@ -30,6 +30,8 @@ public static class HeroShots
         p.TimeLeft = p.Duration = life;
         p.Owner = EntityId.None;
         p.WeaponSlot = (sbyte)slotIndex;
+        if ((uint)slotIndex < WeaponSlots.SlotCount)
+            p.VisualLevel = Math.Max(1, world.Hero.Weapons[slotIndex].Level);
         p.SpawnTick = world.Tick;
         p.Damage = stats.Damage;
         p.DamagePct = stats.DamagePct;
@@ -61,6 +63,7 @@ public static class HeroShots
         p.TimeLeft = p.Duration = life;
         p.Owner = EntityId.None;
         p.WeaponSlot = parent.WeaponSlot;
+        p.VisualLevel = parent.VisualLevel;
         p.SpawnTick = world.Tick;
         p.Damage = damage;
         p.DamagePct = parent.DamagePct;

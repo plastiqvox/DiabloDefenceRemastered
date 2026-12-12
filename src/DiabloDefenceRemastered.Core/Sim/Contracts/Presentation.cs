@@ -7,7 +7,8 @@ namespace DiabloDefenceRemastered.Core.Sim.Contracts;
 /// 규칙에 영향 없는 이펙트 한 번(폭발·맞음 불꽃·빛 기둥 …).
 /// 크기: <paramref name="Radius"/> &gt; 0 이고 정의가 fit_radius 를 가지면 배율 = Radius / fit_radius, 아니면 정의 scale. 거기에 <paramref name="Scale"/> 을 곱한다.
 /// </summary>
-public readonly record struct FxEvent(int Tick, EffectDef Def, Vector2 Pos, float Scale, Rgb Tint, float Radius = 0f, Vector2 Dir = default);
+public readonly record struct FxEvent(int Tick, EffectDef Def, Vector2 Pos, float Scale, Rgb Tint, float Radius = 0f, Vector2 Dir = default,
+                                      string? ProjectileId = null, int Level = 1);
 
 /// <summary>피해 숫자. 같은 대상 0.1s 합치기는 게임 쪽.</summary>
 public readonly record struct DamageNumber(int Tick, EntityId Target, Vector2 Pos, int Value, bool Crit, bool ToHero);
@@ -89,7 +90,7 @@ public enum CueKind : byte
 public readonly record struct CueEvent(int Tick, CueKind Kind, Vector2 Pos, IDef? Subject, EntityId Source = default);
 
 /// <summary>실제 이동·충돌로 확정된 번개 경로. 프레임 사이의 튕김도 표시 쪽에 전달한다.</summary>
-public readonly record struct ProjectileTrace(int Tick, EntityId Id, ProjectileDef Def, Vector2 From, Vector2 To, bool Turn, bool End)
+public readonly record struct ProjectileTrace(int Tick, EntityId Id, ProjectileDef Def, Vector2 From, Vector2 To, bool Turn, bool End, int Level = 1)
 {
     public static bool Tracks(Projectile p) => p.Faction == Faction.Hero && p.Def.Id is "pj_lightning" or "pj_chain_lightning" or "pj_charged_bolt";
 }

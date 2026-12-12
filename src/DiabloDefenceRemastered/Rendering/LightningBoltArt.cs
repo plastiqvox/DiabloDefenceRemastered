@@ -6,7 +6,10 @@ namespace DiabloDefenceRemastered.Rendering;
 /// <summary>이동하는 번개 머리까지 이어지는 방전. 실제 충돌·튕김 경로만 사용하며 전투 난수를 읽지 않는다.</summary>
 public sealed class LightningBoltArt
 {
-    private const float Lift = 24f, FadeTime = 0.22f;
+    private const float Lift = 24f;
+    public static readonly Rgb ChainLight = new(165, 112, 255);
+    private static readonly Color ChainHalo = new(185, 82, 255), BoltHalo = new(77, 157, 255);
+    private static float Growth(int level) => Math.Clamp((level - 1) / 7f, 0f, 1f);
     private readonly Dictionary<EntityId, Path> _paths = new();
     private readonly List<EntityId> _expired = new();
 
@@ -16,6 +19,8 @@ public sealed class LightningBoltArt
         public Leg? Current;
         public float Updated;
         public bool Chain;
+        public float Power;
+        public float FadeTime => (Chain ? 0.18f : 0.22f) + 0.10f * Power;
         public uint Seed;
         public Vector2 Muzzle;
     }
@@ -38,6 +43,7 @@ public sealed class LightningBoltArt
             path = new Path
             {
                 Chain = trace.Def.Id == "pj_chain_lightning",
+                Power = Growth(trace.Level),
                 Seed = StableHash.Of((uint)trace.Id.Slot, (uint)trace.Id.Gen, (uint)trace.Tick),
                 // 손에서(2026-12-03 사용자 "인페르노 빼고 손으로" — 지팡이 끝은 그만둠). 주인공 발에서 나간 경로가 아니어도 같은 손 자리 표
                 Muzzle = StaffLaunch.HandFrom(trace.From, trace.To - trace.From) ?? StaffLaunch.Hand(trace.To - trace.From),
@@ -63,12 +69,12 @@ public sealed class LightningBoltArt
     {
         _expired.Clear();
         foreach (var (id, path) in _paths)
-            if (time - path.Updated > FadeTime + World.Dt * 2f) _expired.Add(id);
+            if (time - path.Updated > path.FadeTime + World.Dt * 2f) _expired.Add(id);
         foreach (var id in _expired) _paths.Remove(id);
     }
 
     private static float Alpha(Path path, Leg leg, float time) =>
-        Math.Clamp(1f - Math.Max(0f, time - Math.Min(leg.Closed, path.Updated + World.Dt * 2f)) / FadeTime, 0f, 1f);
+        Math.Clamp(1f - Math.Max(0f, time - Math.Min(leg.Closed, path.Updated + World.Dt * 2f)) / path.FadeTime, 0f, 1f);
 
     public void AddLights(WorldFrame frame, float time)
     {
@@ -77,8 +83,8 @@ public sealed class LightningBoltArt
             {
                 var alpha = Alpha(path, leg, time);
                 if (alpha <= 0f) continue;
-                frame.ShortLights.Add(new PointLight(leg.Points[leg.Points.Count / 2], 100f,
-                    new Rgb(130, 180, 255), alpha * (path.Chain ? 0.35f : 0.28f), Lift * 2f));
+                frame.ShortLights.Add(new PointLight(leg.Points[leg.Points.Count / 2], 100f + 22f * path.Power,
+                    path.Chain ? ChainLight : new Rgb(130, 180, 255), alpha * (path.Chain ? 0.35f : 0.28f), Lift * 2f));
             }
     }
 
@@ -86,20 +92,38 @@ public sealed class LightningBoltArt
     {
         if (age < 0f || age >= 0.16f) return;
         var alpha = 1f - age / 0.16f;
-        var seed = StableHash.Of((uint)effect.Tick, (uint)MathF.Floor(age * 30f), 0xB017u);
+        var chain = effect.ProjectileId == "pj_chain_lightning";
+        var piercing = effect.ProjectileId == "pj_lightning";
+        var power = chain || piercing ? Growth(effect.Level) : 0f;
+        var seed = StableHash.Of((uint)effect.Tick, (uint)(int)effect.Pos.X, (uint)(int)effect.Pos.Y);
+        var phase = StableHash.Of(seed, (uint)MathF.Floor(age * 30f));
+        if (!chain && !piercing) seed = phase = StableHash.Of((uint)effect.Tick, (uint)MathF.Floor(age * 30f), 0xB017u);
         var center = effect.Pos - new Vector2(0f, Lift);
         Span<Vector2> points = stackalloc Vector2[4];
         ReadOnlySpan<float> widths = [0.8f, 0.55f, 0.25f];
-        for (var ray = 0; ray < 5; ray++)
+        var rays = (chain ? 8 : 5) + (int)(4f * power);
+        var heading = MathF.Atan2(effect.Dir.Y, effect.Dir.X);
+        for (var ray = 0; ray < rays; ray++)
         {
-            var angle = ray * MathF.Tau / 5f + StableHash.ToSigned(StableHash.Of(seed, (uint)ray)) * 0.3f;
+            // 관통은 진행 방향 양옆으로 튀고 연쇄는 새 대상에 닿을 때마다 사방으로 터진다.
+            var spread = StableHash.ToSigned(StableHash.Of(seed, (uint)ray));
+            var angle = piercing ? heading + (ray % 2 == 0 ? 1.25f : -1.25f) + spread * 0.8f
+                                 : ray * MathF.Tau / rays + spread * 0.3f;
             var direction = new Vector2(MathF.Cos(angle), MathF.Sin(angle));
             var normal = new Vector2(-direction.Y, direction.X);
             var reach = 10f + 8f * StableHash.ToUnit(StableHash.Of(seed, 10u + (uint)ray));
+            if (chain || piercing) reach *= (chain ? 1.45f : 1.1f) + power * 0.45f;
             for (var i = 0; i < 4; i++)
                 points[i] = center + direction * (2f + reach * i / 3f)
-                    + normal * (i is 1 or 2 ? StableHash.ToSigned(StableHash.Of(seed, (uint)(ray * 4 + i))) * 3f : 0f);
-            ribbon.Add(points, widths, texture, alpha * 0.8f, seed, 1f, groundPlane: true, depthLift: Lift, tint: new Color(220, 240, 255));
+                    + normal * (i is 1 or 2 ? StableHash.ToSigned(StableHash.Of(phase, (uint)(ray * 4 + i))) * 3f : 0f);
+            ribbon.Add(points, widths, texture, alpha * (chain ? 1f : 0.8f), phase, 1f, groundPlane: true, depthLift: Lift,
+                       tint: chain ? new Color(232, 150, 255) : new Color(220, 240, 255), widthScale: 1f + 0.38f * power);
+            if ((!chain && !piercing) || ray % 2 != 0) continue;
+            // 불티은 방전이 사라지는 동안 같은 방향으로 빠져나간다.
+            points[0] = center + direction * reach * (0.45f + (1f - alpha) * 1.25f);
+            points[1] = points[0] + direction * (3f + 5f * alpha);
+            ribbon.Add(points[..2], widths[..1], texture, alpha, seed, 1f, groundPlane: true, depthLift: Lift,
+                       tint: chain ? ChainHalo : BoltHalo, widthScale: 0.65f, fadeEnds: false);
         }
     }
 
@@ -125,7 +149,8 @@ public sealed class LightningBoltArt
                 if (length < 2f) continue;
                 var direction = delta / MathF.Max(delta.Length(), 1e-4f);
                 var normal = new Vector2(-direction.Y, direction.X);
-                var seed = StableHash.Of(path.Seed, (uint)legIndex, phase);
+                // 닫힌 구간은 마지막 모양을 유지해 연쇄 순서를 읽을 수 있게 한다.
+                var seed = StableHash.Of(path.Seed, (uint)legIndex, time >= leg.Closed ? (uint)(leg.Closed * 26f) : phase);
                 var count = Math.Clamp((int)MathF.Ceiling(length / 12f), 3, 64);
                 // 두 번개 모두 주 줄기가 크게 꺾인다. 시작·명중·연쇄 지점은 고정한다.
                 var amplitude = Math.Min(18f, length * (path.Chain ? 0.14f : 0.1f));
@@ -161,18 +186,27 @@ public sealed class LightningBoltArt
                         * (0.85f + 0.2f * StableHash.ToUnit(StableHash.Of(seed, 100u + (uint)i)));
                 }
                 var pulse = 0.82f + 0.18f * StableHash.ToUnit(StableHash.Of(seed, 99u));
+                var width = (path.Chain ? 1.0f : 1.22f) + path.Power * (path.Chain ? 0.4f : 0.65f);
+                var glow = path.Chain ? ChainHalo : BoltHalo;
+                ribbon.Add(points[..(count + 1)], widths[..count], texture, alpha * pulse * (path.Chain ? 0.62f : 0.39f), seed, 1f,
+                           groundPlane: true, depthLift: Lift, tint: glow, widthScale: width * 2.55f);
                 if (!path.Chain)
                 {
-                    // 넓고 약한 푸른 후광과 밝은 흰 심을 겹쳐 가시보다 빛나는 방전으로 읽히게 한다.
-                    ribbon.Add(points[..(count + 1)], widths[..count], texture, alpha * pulse * 0.32f, seed, 1f,
-                        groundPlane: true, depthLift: Lift, tint: new Color(85, 155, 255), widthScale: 2.6f);
-                    ribbon.Add(points[..(count + 1)], widths[..count], texture, alpha * pulse * 0.65f, seed, 1f,
-                        groundPlane: true, depthLift: Lift, tint: Color.White, widthScale: 1.15f);
+                    ribbon.Add(points[..(count + 1)], widths[..count], texture, alpha * alpha * pulse * 0.73f, seed, 1f,
+                        groundPlane: true, depthLift: Lift, tint: Color.White, widthScale: width * 1.12f);
+                }
+                else if (leg == path.Current)
+                {
+                    // 점등 중인 구간의 선두만 희게 빛난다. 튕겼던 지점은 보랏빛 잔광으로 남는다.
+                    var start = Math.Max(0, count - 3);
+                    ribbon.Add(points[start..(count + 1)], widths[start..count], texture, 0.85f, seed, 1f,
+                               groundPlane: true, depthLift: Lift, tint: new Color(210, 225, 255), widthScale: width, fadeEnds: false);
                 }
                 ribbon.Add(points[..(count + 1)], widths[..count], texture, alpha * pulse, seed, 1f, groundPlane: true, depthLift: Lift,
-                    tint: path.Chain ? new Color(225, 240, 255) : Color.White);
+                    tint: path.Chain ? new Color(253, 154, 255) : Color.Lerp(BoltHalo, Color.White, alpha), widthScale: width);
                 // 체인은 주 줄기를 가리지 않도록 긴 구간에만 약한 잔가지를 남긴다.
-                for (var b = 0; b < count / (path.Chain ? 18 : 12); b++)
+                var branches = count / ((path.Chain ? 18 : 12) - (int)(path.Power * (path.Chain ? 11f : 5f)));
+                for (var b = 0; b < branches; b++)
                 {
                     var branchSeed = StableHash.Of(seed, 200u + (uint)b);
                     var at = 1 + (int)(StableHash.ToUnit(branchSeed) * (count - 1));
@@ -185,7 +219,8 @@ public sealed class LightningBoltArt
                             + direction * (j == 0 ? 0f : StableHash.ToSigned(StableHash.Of(branchSeed, 3u + (uint)j)) * 3f);
                         if (j < 3) branchWidths[j] = 0.55f - j * 0.15f;
                     }
-                    ribbon.Add(branch, branchWidths, texture, alpha * (path.Chain ? 0.3f : 0.55f), branchSeed, 1f, groundPlane: true, depthLift: Lift, tint: new Color(185, 220, 255));
+                    ribbon.Add(branch, branchWidths, texture, alpha * (path.Chain ? 0.48f : 0.6f), branchSeed, 1f, groundPlane: true, depthLift: Lift,
+                               tint: path.Chain ? ChainHalo : new Color(185, 220, 255));
                 }
             }
     }

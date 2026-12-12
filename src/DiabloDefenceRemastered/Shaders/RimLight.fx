@@ -20,6 +20,8 @@ float2 SrcMax;
 float2 LightDir;            // 화면 방향(단위 벡터, y 아래로)
 float RimPixels;            // 테 두께(타깃 px)
 float FootY;                // 이 유닛 발 y(월드 px)
+float Time;
+float PhaseSeed;
 
 texture SpriteTexture;
 sampler2D SpriteSampler : register(s0) = sampler_state
@@ -83,11 +85,80 @@ float4 RimPS(VSOut input) : COLOR0
     return float4(input.Color.rgb * rim, 0);
 }
 
+// 그림의 현재 프레임에 고정한 좌표. 카메라와 몬스터가 움직여도 균열이 몸에서 미끄러지지 않는다.
+float HashCell(float2 p)
+{
+    float3 h = frac(float3(p.xyx) * float3(0.1031, 0.11369, 0.13787));
+    h += dot(h, h.yzx + 19.19);
+    return frac((h.x + h.y) * h.z);
+}
+
+float4 StatusPS(VSOut input) : COLOR0
+{
+    float2 uv = (input.Tex - SrcMin) / max(SrcMax - SrcMin, 0.00001);
+    float2 pixel = float2(ddx(input.Tex.x), ddy(input.Tex.y)) * RimPixels;
+    float4 g = tex2Dlod(GroundSampler, float4((input.World - Camera) / ViewSize, 0, 0));
+    float mask = Body(input.Tex) * input.Color.a;
+    if (g.a > 0.5 && GroundY(g) > FootY + 2.0) mask = 0;
+    float2 p = uv * 9.0 + PhaseSeed * 23.0;
+    float grain = HashCell(floor(p * 4.0));
+    float3 light = 0;
+
+    // 불규칙하게 꺾이는 두 줄기. 같은 틱에서는 같은 모양을 유지한다.
+    if (input.Color.r > 0)
+    {
+        float y = uv.y * 15.0;
+        float phase = floor(Time * 18.0 + PhaseSeed * 7.0);
+        float2 key = float2(floor(y), phase + PhaseSeed * 17.0);
+        float x = lerp(HashCell(key), HashCell(key + float2(1,0)), frac(y));
+        float fork = lerp(HashCell(key + float2(0,7)), HashCell(key + float2(1,7)), frac(y));
+        float d = abs(uv.x - 0.33 - x * 0.34);
+        float side = abs(uv.x - 0.26 - fork * 0.48);
+        float arc = max(saturate(1.0 - d * 85.0), saturate(1.0 - side * 105.0) * 0.65);
+        light += input.Color.r * (float3(0.08,0.32,0.85) * saturate(1.0 - min(d,side) * 18.0)
+                                + float3(0.66,0.83,1.0) * arc);
+    }
+
+    // 비스듬히 교차한 결정면. 불은 틈새만 빛나고 서리는 아래에서부터 면을 채운다.
+    float2 plane = float2(p.x + p.y * 0.61, p.y - p.x * 0.45);
+    // 평행선이 반복되지 않게 면의 꼭짓점을 흔든다. 몸에 붙은 무늬라 시간은 섞지 않는다.
+    plane += 0.20 * sin(p.yx * 3.1 + p * 1.7) + 0.075 * sin(p * 7.7 - p.yx * 4.1);
+    float2 f = frac(plane);
+    float face = HashCell(floor(plane));
+    float seam = min(min(f.x,1.0-f.x), min(f.y,1.0-f.y));
+    float diagonal = abs(f.x + (face < 0.5 ? f.y : 1.0 - f.y) - 1.0);
+    float crack = min(seam + 0.025, diagonal) + grain * 0.045;
+    if (input.Color.g > 0)
+    {
+        float ember = saturate(0.44 + 0.44 * sin(Time * 5.0 + face * 6.28) + (face - 0.5) * 0.8);
+        light += input.Color.g * ember * (float3(0.82,0.16,0.015) * saturate(1.0 - crack * 7.5)
+                                      + float3(0.55,0.38,0.08) * saturate(1.0 - crack * 18.0));
+    }
+    if (input.Color.b > 0)
+    {
+        float frost = saturate((uv.y + input.Color.b * 0.86 - 0.78 + (face - 0.5) * 0.12) * 13.0);
+        float edge = 1.0 - Body(input.Tex - pixel);
+        float glint = saturate(1.0 - diagonal * 12.0);
+        light += frost * (float3(0.07,0.28,0.43) * (0.3 + face * 0.52)
+                        + float3(0.44,0.76,0.98) * (edge * 0.58 + glint * face * 0.52));
+    }
+    return float4(min(light,1.1) * mask, 0);
+}
+
 technique Rim
 {
     pass P0
     {
         VertexShader = compile VS_SHADERMODEL MainVS();
         PixelShader = compile PS_SHADERMODEL RimPS();
+    }
+};
+
+technique Status
+{
+    pass P0
+    {
+        VertexShader = compile VS_SHADERMODEL MainVS();
+        PixelShader = compile PS_SHADERMODEL StatusPS();
     }
 };

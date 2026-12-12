@@ -14,6 +14,8 @@ public sealed partial class Enemy
     public float SlowTime, SlowPct;
     /// <summary>기절 남은 시간(초) — 이동·생각을 멈춘다. <see cref="StunImmuneTime"/> 동안은 새 기절이 안 걸림.</summary>
     public float StunTime, StunImmuneTime;
+    /// <summary>표시 전용. 기절 중에만 감전 전류를 그린다.</summary>
+    public bool StunFromShock;
     // ── 원소(2026-11-18 사용자 결정 "불·전기·얼음 차별성") — Elements 가 쓰고 DamageResolve·그리기가 읽음 ──
     /// <summary>탐: 남은 시간(초)·초당 피해(무기 원값 기준 — 탐 틱 요청의 Amount)·다음 틱까지(초)·건 무기 칸.</summary>
     public float BurnTime, BurnDps, BurnTickIn, BurnPct;
@@ -53,6 +55,7 @@ public sealed partial class Enemy
         Array.Clear(NextHitBySlot);
         LastHurtTick = -1;
         SlowTime = SlowPct = StunTime = StunImmuneTime = 0f;
+        StunFromShock = false;
         BurnTime = BurnDps = BurnTickIn = BurnPct = ColdTime = FrozenTime = CaughtTime = 0f;
         BurnSlot = -1;
         PoisonTime = PoisonDps = PoisonTickIn = PoisonPct = 0f;

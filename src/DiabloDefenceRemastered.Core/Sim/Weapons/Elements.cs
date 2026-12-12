@@ -160,7 +160,7 @@ public static class Elements
                 // 연쇄 감전(2026-12-03): 감전 확률 +shock_chance, 감전이 터지면 가까운 적 둘에게 그 맞힘 × chain_shock 이 튀고 그들도 감전
                 if (w.Rng.Weapon.Chance(ShockChance + MathF.Max(0f, w.Hero.Stats[StatKey.ShockChance])))
                 {
-                    Procs.Stun(e, ShockStun);
+                    Procs.Stun(e, ShockStun, shock: true);
                     if (w.Hero.Stats[StatKey.ChainShock] is > 0f and var chain) ChainShock(w, e, r.Amount * chain);
                 }
                 break;
@@ -215,7 +215,7 @@ public static class Elements
         {
             if (idx < 0) continue;
             var o = w.Enemies[idx];
-            Procs.Stun(o, ShockStun);
+            Procs.Stun(o, ShockStun, shock: true);
             w.Hero.PendingProcs.Add(new PendingProc(o.Id, o.Pos, 0f, damage, ChainDelay, "fx_electrocute"));
         }
     }

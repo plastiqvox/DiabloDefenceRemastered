@@ -263,7 +263,7 @@ public sealed class PreviewScene : IScene, IDisposable
                 break;
             case "lightning-bolts":
                 if (_world is not null && _renderer is not null) _renderer.Draw(_world, rc, 1f);
-                DrawTitle(rc, $"{_boltSpell?.Name} — 진행하는 번개·관통·적 사이 연쇄 / 8방향");
+                DrawTitle(rc, $"{_boltSpell?.Name} Lv{_world?.Hero.Weapons[0].Level} — 관통·적 사이 연쇄 / 8방향");
                 break;
             case "poison-explosion":
                 if (_world is not null && _renderer is not null) _renderer.Draw(_world, rc, 1f);
@@ -899,8 +899,12 @@ public sealed class PreviewScene : IScene, IDisposable
         var nova = _target == "nova";
         var fireball = _target == "fireball";
         var spell = _boltSpell = w.Defs.Weapons.Get(fireball ? "fireball" : nova ? "nova" : charged ? "charged_bolt" : cycle % 2 == 0 ? "lightning" : "chain_lightning");
-        var level = (charged || nova || fireball) && cycle % 2 == 0 ? 1 : spell.MaxLevel;
-        var direction = Vector2.Normalize(FacingMath.FromColumn(cycle / 2 % 8, 8));
+        // 같은 방향에서 두 번개 주문의 최고 레벨과 1레벨을 차례로 비교한다.
+        var bolts = _target == "lightning-bolts";
+        var lowLevel = bolts ? cycle % 4 >= 2 : cycle % 2 == 0;
+        var level = lowLevel ? 1 : spell.MaxLevel;
+        var column = cycle / (bolts ? 4 : 2) % 8;
+        var direction = Vector2.Normalize(FacingMath.FromColumn(column, 8));
         if (cycle != _boltCycle)
         {
             if (charged && _boltCycle >= 0)
@@ -943,7 +947,7 @@ public sealed class PreviewScene : IScene, IDisposable
             var stats = WeaponStats.Resolve(spell, level, w.Hero.Stats, pattern);
             _boltFired = pattern.Fire(w, 0, ref w.Hero.Weapons[0], stats);
             w.Presentation.Cue(new CueEvent(w.Tick, CueKind.WeaponFired, w.Hero.Pos, spell));
-            _app.Log.Info($"{(fireball ? "FIREBALL_PREVIEW" : "LIGHTNING_BOLT")} spell={spell.Id} level={level} count={stats.Count} fired={_boltFired} direction={cycle / 2 % 8}");
+            _app.Log.Info($"{(fireball ? "FIREBALL_PREVIEW" : "LIGHTNING_BOLT")} spell={spell.Id} level={level} count={stats.Count} fired={_boltFired} direction={column}");
         }
         _boltProjectiles.Tick(w);
         if (fireball)
