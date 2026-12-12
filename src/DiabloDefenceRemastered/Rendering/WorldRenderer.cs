@@ -49,6 +49,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private readonly FireCastArt _fireCast = new();
     private readonly TeleportArt _teleport = new();
     private PoisonCloudArt? _poisonCloud;
+    private RotAcidArt? _rotAcid;
     private MeteorArt? _meteors;
     private Texture2D?[] _meteorPages = [];
     private readonly FireWallArt _fireWall = new();
@@ -289,6 +290,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _fireCast.Update(world, heroDraw, _alphaInterp);
         _iceCrystals?.Begin(_room is not null ? _arena?.Iso : null);
         _poisonCloud?.Begin(Art.Store.Load(PoisonCloudArt.TextureFile));
+        _rotAcid?.Begin();
         _volumeFire?.Begin();
         _windVolume?.Begin();
         _portal?.Begin();
@@ -492,6 +494,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         }
         // ── 표시 색 구간(2026-12-02, HdrScene.ToDisplay): 여기부터 7층 끝까지는 HDR 전처럼 표시 색 기준으로 그린다(선형 월드에 그대로 그리면 옅고 뿌옇고 블룸을 잃었다) ───
         _hdr?.ToDisplay(batch, _worldRT!);
+        _rotAcid?.Draw(batch, prim.Pixel, toTarget, new Int2(_worldRT!.Width, _worldRT.Height),
+            _shaderLight?.GroundRT, _light.LightRT, cam, world.ViewSize, (f.StageTick + _alphaInterp) * World.Dt, _room, _arena?.Iso);
         // 입체 불(2026-12-02 — 파이어 월): 빛 곱한 뒤 스스로 빛남, 방 깊이·바닥 y 버퍼로 가림
         _volumeFire?.Draw(batch, prim.Pixel, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), _room is not null ? DepthRead : null, _room is not null ? _arena?.Iso : null,
             _shaderLight?.GroundRT, cam, world.ViewSize, (f.StageTick + _alphaInterp) * World.Dt, _fireWall, _worldRT);
@@ -644,6 +648,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _fireball = FireballArt.TryLoad(device, _app.Log) ?? throw new InvalidOperationException("파이어볼 필수 3D 셰이더를 읽지 못했습니다. 로그를 확인하세요.");
             Fx.Particles.FireballMeshes = _fireball is { Ready: true };
             _poisonCloud = PoisonCloudArt.TryLoad(device, _app.Log);
+            _rotAcid = RotAcidArt.TryLoad(device, _app.Log);
             _meteors = MeteorArt.TryLoad(device, _app.Log);
             _volumeFire = VolumeFireArt.TryLoad(device, _app.Log);
             _windVolume = WindVolumeArt.TryLoad(device, _app.Log);
@@ -1040,7 +1045,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var age = (tick - hz.SpawnTick) * World.Dt;
             var scale = hz.EffectScale > 0f ? hz.EffectScale : EffectPlayback.Scale(def, hz.Radius, 1f);
             var tint = Mul(def.Tint, hz.Tint);
+            var hydra = def.Id == HydraPose.EffectId;
             var modernHazard = def.Id == FireWallSpan.EffectId
+                || _rotAcid?.AddPool(f, hz, pos, age + _alphaInterp * World.Dt) == true
                 || _meteors?.AddHazard(hz, pos, age + _alphaInterp * World.Dt) == true
                 || _volumeFire?.Add(hz, pos, age + _alphaInterp * World.Dt) == true
                 || _blizzard?.Add(hz, pos, age + _alphaInterp * World.Dt) == true
@@ -1056,17 +1063,26 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             }
             else if (!modernHazard)
             {
-                // 설치형 머리(2026-11-18 하이드라): 쏜 쪽을 보고, 쏜 직후엔 공격 그림(attack)을 한 번 — 끝나면 본 그림 반복
+                // 머리마다 발사 직후 한 번만 공격 원화를 재생한다.
                 var (show, showAge) = (def, age);
+                var atkAge = hz.AttackTick < 0 ? 1f : (tick - hz.AttackTick) * World.Dt;
                 if (hz.Turret && def.Attack is not null && hz.AttackTick >= 0)
                 {
                     var atk = AttackClip(def);
-                    var atkAge = (tick - hz.AttackTick) * World.Dt;
                     if (!EffectPlayback.Sample(atk, atkAge, 0).Done) (show, showAge) = (atk, atkAge);
                 }
-                DrawEffectSprite(batch, f, show, showAge, pos, scale, tint, hz.Turret ? hz.Facing : Vector2.Zero, 0);
+                if (hydra) scale *= HydraPose.Scale;
+                if (hydra && _volumeFire is not null)
+                {
+                    _scratch.Clear();
+                    CollectEffect(show, showAge, pos, scale, tint, hz.Facing, 0, _scratch);
+                    foreach (var d in _scratch)
+                        _volumeFire.Hydra.Add(f, hz, pos, age + _alphaInterp * World.Dt, atkAge + _alphaInterp * World.Dt,
+                            d.Texture, d.Src, d.Dest);
+                }
+                else DrawEffectSprite(batch, f, show, showAge, pos, scale, tint, hz.Turret ? hz.Facing : Vector2.Zero, 0);
             }
-            if (def.Id != FireWallSpan.EffectId && def.Light is { } light)
+            if ((!hydra || _volumeFire is null) && def.Id != FireWallSpan.EffectId && def.Light is { } light)
             {
                 if (_poisonCloud is { Ready: true } gas && def.Id == "fx_poison_cloud") gas.AddLights(f, hz, pos, age + _alphaInterp * World.Dt);
                 else f.ShortLights.Add(new PointLight(pos, hz.Radius * light.RadiusMul, light.Color, light.Intensity));
@@ -2228,6 +2244,17 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         foreach (var p in f.World.Projectiles.Items)
         {
             if (p.Removed || p.Def.Light is not { } pl) continue;
+            if (_rotAcid is not null && p.Def.Id == RotAcidMotion.GlobId)
+            {
+                _rotAcid.AddGlob(f, p, _alphaInterp, pl);
+                continue;
+            }
+            if (_volumeFire is not null && p.Def.Id == HydraPose.BoltId)
+            {
+                _volumeFire.AddHydraBolt(f, p, _alphaInterp, pl);
+                AddHeat(f);
+                continue;
+            }
             if (_fireball is { Ready: true } fireball && FireballArt.IsTarget(p))
             {
                 fireball.AddProjectileLights(f, p, _alphaInterp);
@@ -2249,8 +2276,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             AddHeat(f);
             // 빙결 탄은 그림 모양 빛을 찍지 않는다(2026-11-29 사용자 "빙결 마법은 잔상에 광원보다 김이 나도록" — 파편마다 키운 그림이 빛 지도·발광·블룸으로 하얀 점 무리를 남겼다). 점 빛·김(FrostMist)은 그대로
             if (pl.Fx == LightFx.Frost) continue;
-            // 화염탄의 움직이는 불꼬리는 본 그림에 있다. 키운 그림 모양 빛이 원화를 희게 덮지 않도록 점 빛만 남긴다.
-            if (p.Def.Id == "pj_hydra_bolt" || ProjectileTrace.Tracks(p)) continue;
+            // 셰이더가 없을 때 하이드라 화염탄은 원화가 희게 번지지 않도록 점 빛만 남긴다.
+            if (p.Def.Id == HydraPose.BoltId || ProjectileTrace.Tracks(p)) continue;
             // 그림 모양 빛은 주문 탄만 — 소환수(골렘, 서서 때리는 그림이 있는 쫓는 투사체)는 몸 그림이 1.8배로 번져 둘레에 잔상처럼 남았다(2026-11-28 사용자 "골렘 주변에 잔상"). 점 빛은 그대로
             if (!modernFire && !modernInferno && !(_meteors is { Ready: true } && MeteorArt.IsTarget(p)) && p.Def.AttackSprite is null && ProjectileSprite(p) is { } draw) Stamp(f, draw, pl.Color, pl.Intensity * ProjectileStampGain);
             // 떨어지는 돌(메테오)도 빛 — 내려올수록 바닥이 밝아짐. 그림 모양 빛은 찍지 않는다(2026-11-29 사용자 "메테오가 잔상지는 것처럼": 공중의 돌을 키워 찍어 흐린 큰 돌이 따라다녔다)
@@ -3217,15 +3244,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         var sprite = p.Motion == MotionKind.Chase && p.Def.AttackSprite is { } atk && p.Vel.LengthSquared() < 1f ? atk.Def : p.Def.Sprite?.Def;
         if (sprite is null || !Art.TryGetSprite(sprite, "", out var h)) return null;
         var pos = ArtScale.RoundToTarget(StaffLaunch.Pos(p, _alphaInterp) - new Vector2(0f, StaffLaunch.Rise(p, 0f)), _scale);   // 주인공 탄은 손 높이에서 곧게(2026-12-03 — StaffLaunch)
-        if (p.Def.Id == "pj_hydra_bolt")
-        {
-            // 공통 바닥 기준에서 화염 용 입까지의 논리 좌표. 날아간 탄의 방향은 고정이며 판정 자리는 그대로 둔다.
-            ReadOnlySpan<Vector2> mouths = [new(0, -34), new(-15, -31), new(-16, -31), new(-15, -43),
-                                           new(0, -52), new(15, -43), new(16, -31), new(15, -31)];
-            pos += mouths[FacingMath.ToColumn(p.Vel, 8)];
-        }
+        if (p.Def.Id == HydraPose.BoltId) pos += HydraPose.BoltOffset(p.Vel, p.Age);
         var dir = sprite.Directions > 1 && p.Vel.LengthSquared() > 1e-6f ? FacingMath.ToColumn(p.Vel, sprite.Directions) : 0;
-        var frameTime = p.Def.Id == "pj_hydra_bolt" ? HydraBoltFrameTime : ProjectileFrameTime;
+        var frameTime = p.Def.Id == HydraPose.BoltId ? HydraBoltFrameTime : ProjectileFrameTime;
         var frame1 = 1 + (int)(p.Age / frameTime) % Math.Max(1, sprite.Frames);
         var scale = p.Def.Scale * (p.Scale > 0f ? p.Scale : 1f);
         if (!Art.Source(sprite, h, dir, frame1, out var page, out var src, out var dest, pos, scale)) return null;
@@ -3328,6 +3349,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         {
             if (_meteors is { Ready: true } && MeteorArt.IsTarget(p)) continue;
             if (NovaArt.IsTarget(p)) continue;
+            if (_volumeFire is not null && p.Def.Id == HydraPose.BoltId && p.Def.Light is not null) continue;
+            if (_rotAcid is not null && p.Def.Id == RotAcidMotion.GlobId && p.Def.Light is not null) continue;
             if (FrostNovaArt.IsRing(p)) { _iceCrystals?.AddNova(w, p, _alphaInterp); continue; }
             if (lightningMaterial is not null && ProjectileTrace.Tracks(p)) continue;
             if (!p.Removed && FallSprite(p) is { } fall) (p.Def.Fall!.Blend == BlendKind.Additive ? _additive : _alpha7).Add(fall);
@@ -4043,6 +4066,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _fireball?.Dispose();
         _teleport.Dispose();
         _poisonCloud?.Dispose();
+        _rotAcid?.Dispose();
         _meteors?.Dispose();
         _volumeFire?.Dispose();
         _windVolume?.Dispose();

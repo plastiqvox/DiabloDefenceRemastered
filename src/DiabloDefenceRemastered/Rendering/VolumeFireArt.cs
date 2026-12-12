@@ -1,3 +1,4 @@
+using DiabloDefenceRemastered.Core.Art;
 using Microsoft.Xna.Framework.Graphics;
 using Color = Microsoft.Xna.Framework.Color;
 using Matrix = Microsoft.Xna.Framework.Matrix;
@@ -38,6 +39,7 @@ public sealed class VolumeFireArt : IDisposable
         public Flame(Vector2 foot, Vector2 size, float rise, float alpha, float seed) : this(foot, size, rise, alpha, seed, foot.Y, foot.Y) { }
     }
     private readonly List<Ball> _balls = new(16);
+    internal HydraArt Hydra { get; } = new();
     /// <summary>
     /// 진행 중인 터짐(처음 본 순간부터 <see cref="BurstLife"/> 동안 — 폭발 효과 자체 수명(빛 0.44초)이 짧아 효과 목록에서 빠져도 떨어지는 용암까지 그린다).
     /// 키 = 효과 틱·자리, 값 = 터진 스테이지 초.
@@ -46,7 +48,7 @@ public sealed class VolumeFireArt : IDisposable
     private readonly List<(int Tick, float X, float Y)> _expired = new(8);
     private readonly List<Burst> _bursts = new(8);
     /// <summary>날아가는 불덩이: 바닥 자리·띠 방향(라디안, 꼬리 쪽)·머리 반지름(px)·세기·씨앗.</summary>
-    private readonly record struct Ball(Vector2 Foot, float Angle, float Radius, float Alpha, float Seed, Vector2 Vel, float Age);
+    private readonly record struct Ball(Vector2 Foot, float Angle, float Radius, float Alpha, float Seed, Vector2 Vel, float Age, float Lift = BallLift);
     /// <summary>
     /// 불씨·연기(2026-12-02 사용자 — 레저렉션처럼 입체감: 작은 것들이 3D 로 날아감). 터짐마다 불똥 <see cref="Sparks"/> 개가 포물선으로 튀어 꼬리를 끌고 바닥에 한 번 튕겨 식고,
     /// 가라앉을 무렵 어두운 연기 <see cref="Smokes"/> 덩이가 피어오른다. 날아가는 불덩이 뒤로는 불씨가 흩날린다. 모두 터진 자리·투사체 나이의 해시라 프레임마다 같다.
@@ -97,10 +99,22 @@ public sealed class VolumeFireArt : IDisposable
     public void Begin()
     {
         _flames.Clear();
+        Hydra.Clear();
         _bursts.Clear();
         _balls.Clear();
         _extraHaze.Clear();
         _falls.Clear();
+    }
+
+    public void AddHydraBolt(WorldFrame frame, Projectile p, float interpolation, CarriedLightDef light)
+    {
+        var age = Math.Max(0f, p.Age + interpolation * World.Dt);
+        var offset = HydraPose.BoltOffset(p.Vel, age);
+        var foot = StaffLaunch.Pos(p, interpolation) + new Vector2(offset.X, 0f);
+        var seed = StableHash.ToUnit(StableHash.Of(p.Id.Key, (uint)p.SpawnTick));
+        _balls.Add(new Ball(foot, MathF.Atan2(-p.Vel.Y, -p.Vel.X), 10f, Math.Clamp(p.TimeLeft / 0.05f, 0f, 1f),
+            seed, p.Vel, age, -offset.Y));
+        frame.ShortLights.Add(new PointLight(foot, light.Radius, light.Color, light.Intensity, -offset.Y / HydraPose.Projection));
     }
 
     /// <summary>파이어볼 투사체면 모아 두고 참(3D 화염 메시를 그리지 않게).</summary>
@@ -181,6 +195,7 @@ public sealed class VolumeFireArt : IDisposable
         DrawLava(batch, pixel, world, size, ground, camera, viewSize, time);
         var p = Common(world, size, iso, ground, camera, viewSize, time);
         fireWall.Draw(batch, pixel, _effect);
+        Hydra.Draw(batch, pixel, _effect, depth);
         if (_flames.Count == 0) return;
         _flames.Sort(static (a, b) => a.Foot.Y.CompareTo(b.Foot.Y));
         var wall = _effect.Techniques["Wall"];
@@ -412,7 +427,7 @@ public sealed class VolumeFireArt : IDisposable
                 float R(uint salt) => StableHash.ToUnit(StableHash.Of(key, salt));
                 var side = new Vector2(R(1) - 0.5f, R(2) - 0.5f) * b.Radius * 0.9f;
                 var drift = new Vector2((R(3) - 0.5f) * 40f, -(18f + 30f * R(4))) * te;
-                var pos = b.Foot - b.Vel * te + side + drift - new Vector2(0f, BallLift);
+                var pos = b.Foot - b.Vel * te + side + drift - new Vector2(0f, b.Lift);
                 var k = te / TrailLife;
                 var color = Lerp(SparkHot, SparkCool, k);
                 var s = 1.1f + 1.2f * R(5);
@@ -584,7 +599,7 @@ public sealed class VolumeFireArt : IDisposable
             {
                 if (b.Alpha <= 0.01f) continue;
                 p["FootY"]?.SetValue(b.Foot.Y);
-                batch.Draw(pixel, new XnaVector2(b.Foot.X, b.Foot.Y - BallLift), null,
+                batch.Draw(pixel, new XnaVector2(b.Foot.X, b.Foot.Y - b.Lift), null,
                     new Color((byte)(b.Seed * 255f), (byte)255, (byte)0, (byte)(b.Alpha * 255f)), b.Angle, new XnaVector2(pixel.Width * 1.3f / 4.2f, pixel.Height * 0.5f),
                     new XnaVector2(b.Radius * 4.2f / pixel.Width, b.Radius * 2.6f / pixel.Height), SpriteEffects.None,
                     depth is null ? 0f : Math.Clamp(b.Foot.Y / 4096f, 1e-5f, 1f));

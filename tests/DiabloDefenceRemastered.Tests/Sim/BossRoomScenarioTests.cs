@@ -43,7 +43,7 @@ public sealed class BossRoomScenarioTests(ITestOutputHelper output)
         Assert.Equal(2, kit.Count);
         foreach (var id in new[] { "pj_sk_orb", "pj_sk_orb_big", "pj_ash_arrow", "pj_rot_glob" })
             Assert.Equal(6f, defs.Projectiles.Get(id).HeroHitRadius);
-        Assert.Equal(("rot_glob", 8, 40f, 5f), (defs.Projectiles.Get("pj_rot_glob").OnEnd!.CapGroup, defs.Projectiles.Get("pj_rot_glob").OnEnd!.Cap,
+        Assert.Equal(("rot_glob", 8, 32f, 5f), (defs.Projectiles.Get("pj_rot_glob").OnEnd!.CapGroup, defs.Projectiles.Get("pj_rot_glob").OnEnd!.Cap,
                                                defs.Projectiles.Get("pj_rot_glob").OnEnd!.Radius, defs.Projectiles.Get("pj_rot_glob").OnEnd!.Duration));
         Assert.Null(defs.Projectiles.Get("pj_fire_arrow").HeroHitRadius);          // 일반 불타는 해골 궁수는 그대로(열린 질문 57)
         Assert.Equal(280, defs.Rules.Caps!.EnemyProjectiles);

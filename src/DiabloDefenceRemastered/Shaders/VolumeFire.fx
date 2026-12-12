@@ -235,6 +235,47 @@ float4 FireWallPS(VSOut i) : COLOR0
 
 technique FireWall { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL FireWallPS(); } };
 
+// 불정령의 발과 소환 지점을 잇는 불길. 바닥에서 위로 흩어지는 가닥만 남긴다.
+float4 SpiritSpan;
+texture SpriteTexture;
+sampler2D SpiritSampler : register(s0) = sampler_state { Texture = <SpriteTexture>; };
+
+float4 HydraRootPS(VSOut i) : COLOR0
+{
+    float2 axis = SpiritSpan.zw - SpiritSpan.xy;
+    float2 p = i.World - SpiritSpan.xy;
+    float3 q = float3(i.World * float2(0.045, 0.061), i.Color.r * 3.0);
+    q.y += Time * 1.7;
+    float3 n = tex3Dlod(NoiseSampler, float4(q, 0)).rgb;
+    p += float2((n.b - 0.5) * 5.0, 1.0 + 7.0 * n.g);
+    float t = saturate(dot(p, axis) / max(dot(axis, axis), 0.01));
+    clip(SpiritSpan.y + axis.y * t + 2.0 - GroundAt(i.World));
+    float2 delta = p - axis * t;
+    float width = 8.0 + 4.0 * t + 1.5 * i.Color.g;
+    float fire = saturate(1.0 - length(delta * float2(1.0, 1.55)) / width + (n.r - 0.5) * 0.82);
+    float a = fire * i.Color.a * (0.39 + t * 0.49);
+    return float4(Ramp(fire * fire * 0.64) * a, a * 0.74);
+}
+
+// 8방향 원화가 얼굴과 목의 움직임을 결정한다. 밝은 불결만 흐르게 해 눈과 입은 선명하게 둔다.
+float4 HydraPS(VSOut i) : COLOR0
+{
+    if (Hidden(i.World)) return 0;
+    float4 sprite = tex2D(SpiritSampler, i.Tex);
+    float h = saturate((FootY - i.World.y) / 68.0);
+    float3 q = float3(i.World * float2(0.068, 0.044), i.Color.r * 3.0);
+    q.y += Time * 2.1;
+    float3 n = tex3Dlod(NoiseSampler, float4(q, 0)).rgb;
+    float life = smoothstep(0.0, 0.25, i.Color.a * 1.3 - h * 0.75 - n.r * 0.3);
+    float glow = smoothstep(0.2, 0.72, h) * i.Color.g;
+    float3 color = sprite.rgb * (0.90 + 0.30 * n.g + glow * 0.18);
+    color += float3(0.34, 0.14, 0.015) * sprite.r * (n.b * (1.0 - h) + glow);
+    return float4(color, sprite.a * 0.92) * life;
+}
+
+technique HydraRoot { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL HydraRootPS(); } };
+technique Hydra { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL HydraPS(); } };
+
 // 벽 횃불. 심지 하나에서 시작해 위로 갈수록 휘어지는 불길을 등각 시선으로 적분한다.
 // 깊이 d가 카메라 쪽으로 1px 가까워지면 화면에서는 0.5px 아래에 맺힌다.
 float4 TorchPS(VSOut i) : COLOR0

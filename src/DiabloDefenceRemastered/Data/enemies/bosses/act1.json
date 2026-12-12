@@ -5,7 +5,7 @@
 // 타격·발사 프레임: 해골왕은 기획 9.5 첫 값(내려치기 9·특수 8)을 패턴 event_frame 에 둔다(원작 표와 대조하지 못해 그림 묶음에 적지 않음).
 // 로트피스트·블랙애시는 기존 좀비·해골 궁수의 클립 시간과 판정을 이어받고, 소환(special)은 이벤트 프레임 없이 클립 끝.
 // v0.9.5(보스 묶음 A — 설계서 6.20, 기획 9.4·9.5·38.1·13.7): 해골왕 3페이즈 탄막(정해진 순서 sequence — 순서 패턴은 조건 키가 없고 슬롯을 쓰지 않음),
-// 로트피스트 바닥액·블랙애시 불화살 연사(barrage), 새 탄 넷은 아래 projectiles(이미 가져온 fireba·farrow 를 크기·색조로 — 새 그림 없음, 주인공 판정 hero_hit_radius 6).
+// 로트피스트 부식액·블랙애시 불화살 연사(barrage) 등 보스 탄은 아래 projectiles에 정의한다. 주인공 판정은 hero_hit_radius 6.
 {
   "enemies": [
     // 굶주린 로트피스트(기획 9.4): 전용 재작화 묶음 ×1.6, 반경 22, HP 1800. 근접 탱커 + 독 웅덩이(클립 없는 쿨 동작) + HP 50% 시체 부르기
@@ -16,7 +16,7 @@
       "immunities": ["slow"], "show_boss_bar": true, "time_scaling": false, "elite_eligible": false, "drop_table": "dt_miniboss",
       "arrival": { "banner": "굶주린 로트피스트가 나타났다", "time": 2.0, "shake": { "px": 3, "duration": 0.3 } },
       "behaviors": [
-        { "type": "ground_hazard", "trigger": "cooldown", "cooldown": 8.0, "effect": "fx_poison_pool", "radius": 80, "duration": 4.0,
+        { "type": "ground_hazard", "trigger": "cooldown", "cooldown": 8.0, "effect": "fx_poison_pool", "radius": 64, "duration": 4.0,
           "tick": 0.5, "damage": 6, "cap_group": "poison", "cap": 20 } ],
       "patterns": [
         // 내려치기: 사거리(몸 반경 합 + 16) 안, 1.6s — 단일 대상이라 예고 없음(공격 그림이 예고)
@@ -182,12 +182,12 @@
     { "id": "pj_ash_arrow", "sprite": "farrow", "scale": 0.9, "blend": "alpha",
       "radius": 5, "hero_hit_radius": 6, "speed": 240, "range": 380, "blocked_by_obstacles": true, "pierce": 1, "hit_effect": "fx_spark",
       "light": { "fx": "embers", "color": [255, 150, 70], "radius": 90, "intensity": 0.6, "height": 36 } },
-    // 로트피스트 독 덩어리: fireba ×0.6 초록 색조, 반경 6, 150px/s, 사거리는 패턴이 정함(주인공까지 × 0.7~1.3, 40~360).
-    // 끝나면(맞음·사거리 끝·장애물) 장판 fx_poison_pool 반경 40·5s·0.5s 마다 5, 묶음 rot_glob 동시 8(발밑 독 웅덩이 poison 과 따로 — 열린 질문 59)
-    { "id": "pj_rot_glob", "sprite": "fireba", "scale": 0.6, "tint": [120, 230, 90], "blend": "alpha",
+    // 로트피스트 부식액: RotAcidArt가 비행 높이와 점광원을 함께 계산한다. fireba는 셰이더가 없을 때만 쓴다.
+    // 끝나면(맞음·사거리 끝·장애물) 장판 fx_poison_pool 반경 32·5s·0.5s 마다 5, 묶음 rot_glob 동시 8(발밑 독 웅덩이 poison 과 따로 — 열린 질문 59)
+    { "id": "pj_rot_glob", "sprite": "fireba", "scale": 0.6, "tint": [118, 114, 49], "blend": "alpha",
       "radius": 6, "hero_hit_radius": 6, "speed": 150, "range": 360, "blocked_by_obstacles": true, "pierce": 1,
-      "on_end": { "effect": "fx_poison_pool", "radius": 40, "duration": 5.0, "tick": 0.5, "damage": 5, "cap_group": "rot_glob", "cap": 8 },
-      "light": { "fx": "poison", "color": [120, 230, 90], "radius": 100, "intensity": 0.6, "height": 36 } }
+      "on_end": { "effect": "fx_poison_pool", "radius": 32, "duration": 5.0, "tick": 0.5, "damage": 5, "cap_group": "rot_glob", "cap": 8 },
+      "light": { "fx": "poison", "color": [171, 158, 79], "radius": 77, "intensity": 0.17, "height": 36 } }
   ],
   "drop_tables": [
     // 액트 보스 드롭(기획 11.7 v0.9 금화 경제·9.5): 정예 상자(3회 강화) + 금화 100. 마지막 액트(지금 액트 1)면 승리로 끝나 줍지 않는다 — 계단이 생기는 단계 3 에서 쓰인다

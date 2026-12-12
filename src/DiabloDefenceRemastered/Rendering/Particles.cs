@@ -61,8 +61,9 @@ public sealed class Particles
                 // 메테오의 불티는 공중 꼬리에 포함된다. 표식 자리에 큰 빛점을 내면 착탄 전 바닥에 흰 불덩이가 생긴다.
                 if (MeteorArt.IsTarget(p)) continue;
                 if (FireballMeshes && FireballArt.IsTarget(p)) continue;
-                // 하이드라 화염탄의 연소·불티는 프레임 원화에 있다. 바닥 자리에 큰 빛점 꼬리를 중복해서 남기지 않는다.
-                if (p.Def.Id == "pj_hydra_bolt") continue;
+                // 하이드라 화염탄은 자체 불꼬리를 쓴다. 바닥에 큰 빛점을 중복해서 남기지 않는다.
+                if (p.Def.Id == HydraPose.BoltId) continue;
+                if (p.Def.Id == RotAcidMotion.GlobId) continue;   // 독액 꼬리의 물방울은 공중 궤적에서 떨어진다.
                 if (ProjectileTrace.Tracks(p)) continue;   // 연속 번개 경로는 LightningBoltArt가 그린다.
                 if (NovaArt.IsTarget(p)) continue;
                 var r = p.Def.Radius * (p.Scale > 0f ? p.Scale : 1f);
@@ -81,6 +82,8 @@ public sealed class Particles
             foreach (var hz in world.Hazards.Items)
             {
                 if (hz.Removed || hz.Effect?.Light is not { Fx: LightFx.Embers } light) continue;
+                // 불정령의 밑동과 바닥 불길이 흰 불씨에 가리지 않게 한다.
+                if (hz.Effect.Id == HydraPose.EffectId) continue;
                 if (hz.Effect.Id == "fx_fire_wall")
                 {
                     if (t % 8 == 0)

@@ -6,7 +6,7 @@ namespace DiabloDefenceRemastered.Tests.Enemies;
 /// <summary>
 /// 액트 1 중간 보스·보스·해골 대장 (기획 8.2·8.3·9.4·9.5, 설계 6.5·6.6 — 단계 2 wp4): 실제 <c>Data/enemies</c>(<see cref="Wp4Data"/> — 페이즈는 로더와 같은 풀기)를
 /// 가짜 이웃 월드(<see cref="FakeArena"/> — 투사체·장판·예고는 기록만)에서 돌린다.
-/// 해골왕 3페이즈(v0.9.5 — 70%·40%, 1.5s 무적·속도 70·75·순서 처음부터, P2 부르기 상한 8, 슬롯 2); 로트피스트 독 웅덩이(80·4s·0.5s·6)·HP 50% 좀비 6·바닥액 5발;
+/// 해골왕 3페이즈(v0.9.5 — 70%·40%, 1.5s 무적·속도 70·75·순서 처음부터, P2 부르기 상한 8, 슬롯 2); 로트피스트 독 웅덩이(64·4s·0.5s·6)·HP 50% 좀비 6·바닥액 5발;
 /// 블랙애시 kite 띠(220~320)·불화살 부채 5발 ±30°·연사 3발 × 5번은 또렷이 보일 때만(<c>clear_sight</c>, 탄 <c>pj_ash_arrow</c>); 해골 대장 지휘 오라가 반경 안 해골(호위 포함)에 걸리고 보스·자신에는 안 걸림.
 /// </summary>
 public sealed class BossAct1Tests
@@ -129,7 +129,7 @@ public sealed class BossAct1Tests
         var rot = Spawn(t, "rotfeast", t.Hero.Pos + new Vector2(220f, 0f), SpawnSource.Miniboss);   // 시야(빛 반경 300 — 2026-11-29, 경계 흐림 40) 안: 안 보이는 적은 패턴을 쓰지 않는다
         t.Step(2);
         var pool = Assert.Single(Rec(t).Hazards);
-        Assert.Equal(("fx_poison_pool", 80f, 4f, 0.5f), (pool.Effect!.Effect.Id, pool.Radius, pool.Duration, pool.TickInterval));
+        Assert.Equal(("fx_poison_pool", 64f, 4f, 0.5f), (pool.Effect!.Effect.Id, pool.Radius, pool.Duration, pool.TickInterval));
         Assert.Equal(Boss(t, 6), pool.TickDamage);                              // 중간 보스 본체는 시간 배율 없음 — 액트 boss_damage 만
         t.Step(8 * 60);
         Assert.Equal(2, Rec(t).Hazards.Count);                                  // 8s 마다

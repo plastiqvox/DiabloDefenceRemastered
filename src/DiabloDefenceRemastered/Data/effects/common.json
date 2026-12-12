@@ -37,7 +37,6 @@
     // 썬더 스톰 번개(2026-12-04): 감전과 같은 코드 번개(WorldRenderer.Strike)를 푸른 흰색으로, 빛·흔들림은 조금 크게
     { "id": "fx_thunder_strike", "procedural": "strike", "tint": [170, 205, 255],
       "light": { "fx": "none", "color": [160, 200, 255], "radius_mul": 5.0, "duration": 0.35 }, "shake": { "px": 3, "duration": 0.14 } },
-    // 기획 13.7: 산 웅덩이 acidpud1 1~9(생김, 한 번) → acidpud2 1~4(유지 반복), 반경에 맞춤 — 로트피스트 독 웅덩이. fit_radius 는 첫 값(그림 반폭 어림) — 미리보기로 맞춘다
     // 시전마다 이어진 한 줄의 입체 불길. 광원은 지면 길이에 맞춰 분포한다.
     { "id": "fx_fire_wall", "procedural": "fire_wall", "loop": true,
       "light": { "fx": "embers", "color": [255, 135, 52], "radius_mul": 3.0, "intensity": 0.68 } },
@@ -79,7 +78,7 @@
       "light": { "fx": "frost", "color": [125, 205, 255], "radius_mul": 2.0, "intensity": 0.48, "duration": 0.22 } },
     { "id": "fx_frostnova_hit", "sprite": "d2_icestormimpact", "frames": [1, 6], "loop": false, "frame_time": 0.04, "scale": 0.5, "tint": [100, 170, 255], "blend": "additive",
       "light": { "fx": "frost", "color": [140, 190, 255], "radius_mul": 2.0, "duration": 0.25 } },
-    // 자체 화염 용: 대기 반복, 발사 첫 프레임부터 공격 한 번 — 간격 0.5초 안에 복귀(0.035 × 12).
+    // 불정령 대기 반복, 발사 직후 0.42초간 공격. 불결과 발광은 VolumeFire에서 합성한다.
     { "id": "fx_hydra", "sprite": "hydra_idle", "frames": [1, 12], "loop": true, "frame_time": 0.08, "scale": 1.0, "blend": "alpha",
       "attack": { "sprite": "hydra_attack", "frames": [1, 12], "frame_time": 0.035 },
       "light": { "fx": "embers", "color": [255, 150, 60], "radius_mul": 12.0 } },
@@ -107,6 +106,7 @@
     { "id": "fx_stone_curse", "sprite": "bigexp", "frames": [1, 16], "loop": false, "frame_time": 0.04,
       "fit_radius": 68, "tint": [170, 170, 160], "alpha": 0.8, "blend": "alpha",
       "light": { "fx": "dust", "color": [200, 200, 190], "radius_mul": 1.2, "duration": 0.25 } },
+    // 로트피스트 부식액은 RotAcidArt가 장판 반경대로 그린다. 아래 그림은 셰이더가 없을 때만 쓴다.
     { "id": "fx_poison_pool", "sprite": "acidpud2", "frames": [1, 4], "loop": true, "frame_time": 0.1,
       "intro": { "sprite": "acidpud1", "frames": [1, 9] }, "fit_radius": 40, "blend": "alpha" },
     // 포탈(2026-11-15 사용자 결정 "둘레 문을 없애고 출구는 포탈, 적은 붉은 포탈에서"): 열림(16) 한 번 → 유지(16) 반복. 출구 푸른 포탈은 방이 끝날 때까지 그리기가 반복하고,

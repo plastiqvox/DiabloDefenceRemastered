@@ -276,7 +276,7 @@ public sealed class PreviewScene : IScene, IDisposable
                 break;
             case "hydra":
                 if (_world is not null && _renderer is not null) _renderer.Draw(_world, rc, 1f);
-                DrawTitle(rc, $"하이드라 Lv{_hydraLevel} — 붉은 화염 용 / 대기·발사·8방향 (실제 turret 패턴)");
+                DrawTitle(rc, $"하이드라 Lv{_hydraLevel} — 불정령 / 대기·발사·소멸·8방향");
                 break;
             case "inferno":
                 if (_world is not null && _renderer is not null) _renderer.Draw(_world, rc, 1f);
@@ -1206,7 +1206,8 @@ public sealed class PreviewScene : IScene, IDisposable
         }
         // 처음 1초는 대기를 검수한다. 이후에는 실제 패턴의 어긋난 첫 발과 반복 발사를 본다.
         if (phase >= 1f) pattern.Tick(w, 0, ref slot, stats);
-        foreach (var hz in w.Hazards.Items) hz.TimeLeft = Math.Max(0f, stats.Duration - phase);
+        // 미리보기 한 주기 안에서 소멸까지 확인한다.
+        foreach (var hz in w.Hazards.Items) hz.TimeLeft = Math.Max(0f, 3.2f - phase);
         for (var i = 0; i < w.Projectiles.Count; i++)
         {
             var p = w.Projectiles[i];
