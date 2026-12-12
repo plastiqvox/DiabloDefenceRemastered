@@ -8,7 +8,7 @@ using DiabloDefenceRemastered.Core.Sim.Weapons;
 namespace DiabloDefenceRemastered.Core.Dev;
 
 /// <summary>콘솔 명령 결과: 보일 줄, 옮겨 갈 방 자리(0 부터 — 있으면 부르는 쪽이 방 넘김 화면 처리와 함께 <see cref="RunSession.Warp"/>).</summary>
-public readonly record struct CheatResult(string Message, int? WarpTo = null);
+public readonly record struct CheatResult(string Message, int? WarpTo = null, RewardDef? ShopReward = null);
 
 /// <summary>
 /// 치트 콘솔 명령(2026-11-15 사용자 요청 "임시로 패턴보고 싶은데 치트키로 넘어가게", "`로 열려하는건? 퀘이크처럼") — 임시. 판 안에서 ` 로 연다.
@@ -16,6 +16,7 @@ public readonly record struct CheatResult(string Message, int? WarpTo = null);
 /// <item><c>help</c> — 명령 목록</item>
 /// <item><c>clear</c> — 지금 방 적을 모두 무너뜨리고 보상·포탈 단계로(<see cref="RoomFlow.CheatClear"/>)</item>
 /// <item><c>next</c> — 다음 방으로 바로, <c>room N</c> — 이 액트의 N 번째 방으로(1 부터), <c>boss</c> — 이 액트 마지막(보스) 방으로</item>
+/// <item><c>shop</c> — 같은 액트의 일반 방을 정리한 뒤 상인 앞으로</item>
 /// <item><c>god</c> — 무적 켜고 끄기(다음 방에도 이어짐)</item>
 /// <item><c>rooms</c> — 이 액트 방 목록(번호·종류·맵)</item>
 /// <item><c>sight</c> — 시야(주인공 빛) 반경 보기, <c>sight N</c>·<c>sight +N</c>·<c>sight -N</c> — 정하기·늘리기·줄이기(px, <see cref="SightMin"/>~<see cref="SightMax"/>),
@@ -51,7 +52,7 @@ public static class CheatCommands
         switch (parts[0])
         {
             case "help":
-                return new CheatResult("clear · next · room N · boss · rooms · god · sight [N|+N|-N|reset] · weapon [대상 N|+N|max] · learn 주문·패시브 [레벨] [버릴 칸] · spawn 적 [수] [elite|unique] [at X Y] · drop 획득물 [수] · tp X Y|lamp [N] · kill [fire|ice|hit] [N] · burn [초] · freeze [초] · hold · mana · pause · step [N] · slow [X|off] · view [ao|light|normal|ground|height|marks|off] · reload room · heal · gold N · lvup N · shards N · portal [open|close] [red]");
+                return new CheatResult("clear · next · room N · boss · shop · rooms · god · sight [N|+N|-N|reset] · weapon [대상 N|+N|max] · learn 주문·패시브 [레벨] [버릴 칸] · spawn 적 [수] [elite|unique] [at X Y] · drop 획득물 [수] · tp X Y|lamp [N] · kill [fire|ice|hit] [N] · burn [초] · freeze [초] · hold · mana · pause · step [N] · slow [X|off] · view [ao|light|normal|ground|height|marks|off] · reload room · heal · gold N · lvup N · shards N · portal [open|close] [red]");
             case "sight":
                 return Sight(session, parts.Length > 1 ? parts[1] : null);
             case "clear":
@@ -60,6 +61,18 @@ public static class CheatCommands
                 return here + 1 < rooms.Count ? Warp(here + 1, rooms.Count) : new CheatResult("마지막 방이다 — clear 로 끝내기");
             case "boss":
                 return Warp(rooms.Count - 1, rooms.Count);
+            case "shop":
+                if (session.Concluded || session.Suspended || world.Outcome != RunOutcome.Running)
+                    return new CheatResult("판이 끝나서 상인 방으로 갈 수 없다");
+                if (world.Progression is { PendingRewards: > 0 } or { PendingLevelUps: > 0 } or { PendingChests: > 0 })
+                    return new CheatResult("대기 중인 보상을 먼저 고르세요.");
+                var shop = world.Defs.Rewards.All.FirstOrDefault(r => r.Kind == RewardKind.Merchant && r.Merchant is not null);
+                if (shop is null) return new CheatResult("상인 보상이 없다");
+                // 마지막 방 클리어는 승리, 정예 클리어는 칸 보상이다. 둘 다 건너뛴다.
+                var normal = rooms.Take(rooms.Count - 1).Where(r => r.Kind == RoomKind.Normal);
+                var target = normal.FirstOrDefault(r => r.Index > here) ?? normal.LastOrDefault();
+                return target is null ? new CheatResult("이 액트에 상인을 만날 일반 방이 없다")
+                    : new CheatResult($"상인 방 {target.Number}/{rooms.Count} — 전투 완료", target.Index, shop);
             case "room":
                 if (parts.Length < 2 || !int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var n) || n < 1 || n > rooms.Count)
                     return new CheatResult($"room 1~{rooms.Count}");
@@ -205,7 +218,7 @@ public static class CheatCommands
     }
 
     /// <summary>명령 이름(Tab 자동 완성 — 2026-11-28). <c>shards</c>·<c>portal</c> 은 콘솔 창이 직접 처리하지만 완성 목록에는 넣는다.</summary>
-    public static readonly string[] Names = ["boss", "burn", "clear", "drop", "freeze", "gold", "god", "heal", "help", "hold", "kill", "learn", "lvup", "mana", "next", "pause", "portal", "reload", "room", "rooms", "shards", "sight", "slow", "spawn", "step", "tp", "view", "weapon"];
+    public static readonly string[] Names = ["boss", "burn", "clear", "drop", "freeze", "gold", "god", "heal", "help", "hold", "kill", "learn", "lvup", "mana", "next", "pause", "portal", "reload", "room", "rooms", "shards", "shop", "sight", "slow", "spawn", "step", "tp", "view", "weapon"];
     /// <summary>뒤에 값을 받는 명령(완성하면 띄어쓰기까지 붙임).</summary>
     private static readonly string[] TakesArg = ["burn", "drop", "freeze", "gold", "kill", "learn", "lvup", "portal", "reload", "room", "shards", "sight", "slow", "spawn", "step", "tp", "view", "weapon"];
 

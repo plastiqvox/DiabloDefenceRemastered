@@ -49,22 +49,6 @@
       ]
     },
     {
-      "id": "merchant_stall",
-      "source": "atlas",
-      "file": "own/objects/merchant_stall.png",
-      "action": "idle",
-      "frame": [
-        160,
-        128
-      ],
-      "directions": 1,
-      "frames": 1,
-      "origin": [
-        80,
-        96
-      ]
-    },
-    {
       "id": "merchant_door",
       "source": "atlas",
       "file": "own/objects/merchant_door.png",

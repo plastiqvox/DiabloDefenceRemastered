@@ -46,6 +46,17 @@ public class AudioDataValidatorTests
     }
 
     [Fact]
+    public void Subtitles_RejectUnknownFileAndBlankText()
+    {
+        var voice = Sound("greet", "ui", "own/sound/a.wav") with
+        {
+            Subtitles = new Dictionary<string, string> { ["own/sound/a.wav"] = " ", ["own/sound/b.wav"] = "인사" },
+        };
+        var errors = Validate(With(sounds: [.. Defs().Sounds.All, voice]));
+        Assert.Equal(2, errors.Count(e => e.JsonPath.EndsWith(".subtitles", StringComparison.Ordinal)));
+    }
+
+    [Fact]
     public void Module_RegistersValidator()
     {
         Assert.Contains(GameModules.CreateContext().Validators, v => v is AudioDataValidator);

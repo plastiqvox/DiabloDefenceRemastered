@@ -12,6 +12,8 @@ public sealed record SoundDef : IDef
     public required string Id { get; init; }
     /// <summary>여럿이면 무작위(게임 쪽 난수 — 시뮬레이션 난수와 따로).</summary>
     public IReadOnlyList<string> Files { get; init; } = [];
+    /// <summary>재생 파일 경로별 한국어 자막. 파일 순서가 바뀌어도 대사와 함께 간다.</summary>
+    public IReadOnlyDictionary<string, string>? Subtitles { get; init; }
     /// <summary><c>rules.audio.categories</c> 의 ID. 우선순위는 그 목록 순서(앞이 높음).</summary>
     public required string Category { get; init; }
     /// <summary>분류 배율에 곱한다.</summary>

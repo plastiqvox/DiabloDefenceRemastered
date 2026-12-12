@@ -80,7 +80,7 @@ public sealed record DevOptions
     public string? Reward { get; init; }
     /// <summary>
     /// --cheat "명령; 명령"(2026-11-29 사용자 "콘솔 이용해서 확인"): 판의 첫 틱에 치트 콘솔 명령을 ; 로 나눠 차례로 실행(캡처로 확인할 때.
-    /// 방 옮기기 명령(next·room·boss)은 건너뜀). 예: <c>--cheat "drop obj_shards 3; drop healing_potion"</c>.
+    /// next·room·boss는 건너뛴다. shop을 넣으면 시작 주문을 고른 뒤 실행한다). 예: <c>--cheat "shop"</c>.
     /// </summary>
     public IReadOnlyList<string> Cheats { get; init; } = [];
     public double TimeScale { get; init; } = 1;

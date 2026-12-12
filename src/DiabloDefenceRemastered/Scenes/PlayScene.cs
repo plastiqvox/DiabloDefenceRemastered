@@ -128,8 +128,10 @@ public sealed class PlayScene : IScene
             return;
         }
 
-        // --cheat(2026-11-29 사용자 "콘솔 이용해서 확인"): 판의 첫 틱에 콘솔 명령을 차례로 — 방 옮기기는 넘김 화면이 필요해 건너뜀
-        if (!_startCheatsRun)
+        // --cheat: 첫 틱에 콘솔 명령을 차례로 실행한다. 방 이동은 상인 확인용 shop만 허용한다.
+        // 첫 방에서 시작 주문을 고르기 전에는 방 이동용 짐을 담을 수 없다.
+        if (!_startCheatsRun && !(World.Progression is { PendingRewards: > 0 } &&
+            _flow.App.Options.Cheats.Any(line => line.Equals("shop", StringComparison.OrdinalIgnoreCase))))
         {
             _startCheatsRun = true;
             foreach (var line in _flow.App.Options.Cheats)
@@ -140,7 +142,8 @@ public sealed class PlayScene : IScene
                     continue;
                 }
                 var r = Core.Dev.CheatCommands.Run(_session, line);
-                _flow.Log.Info($"CHEAT \"{line.Trim()}\" → {(r.WarpTo is null ? r.Message : "방 옮기기는 --cheat 에서 건너뜀")}");
+                if (r.WarpTo is { } index && r.ShopReward is { } shopReward) CheatWarp(index, shopReward);
+                _flow.Log.Info($"CHEAT \"{line.Trim()}\" → {(r.WarpTo is null || r.ShopReward is not null ? r.Message : "방 옮기기는 --cheat 에서 건너뜀")}");
             }
         }
         // 치트 콘솔(2026-11-15 임시 — ` 로 연다, 자동 조작 판에서는 열지 않음)
@@ -337,13 +340,13 @@ public sealed class PlayScene : IScene
     /// <summary>치트 콘솔에서 실행한 명령(오래된 것부터 — ↑/↓ 로 다시 불러옴, 2026-11-28). 열고 닫아도 남음.</summary>
     public List<string> ConsoleHistory { get; } = [];
 
-    /// <summary>치트 방 이동(콘솔 <c>next</c>·<c>room</c>·<c>boss</c>): <see cref="Advance"/> 와 같은 붙이기를 어두워짐 없이 바로.</summary>
-    public void CheatWarp(int index)
+    /// <summary>치트 방 이동(콘솔 <c>next</c>·<c>room</c>·<c>boss</c>·<c>shop</c>): <see cref="Advance"/> 와 같은 붙이기를 어두워짐 없이 바로.</summary>
+    public void CheatWarp(int index, RewardDef? shopReward = null)
     {
         var old = World;
         Consume(old);
         LogInnerRooms(old);
-        _session.Warp(index);
+        _session.Warp(index, shopReward);
         LogRooms(old);
         var world = World;
         _maxHpIn = world.Hero.MaxHp;
@@ -464,6 +467,14 @@ public sealed class PlayScene : IScene
         _hud.Draw(c, rc, _session.Run, tips: _stack?.Top == this && _transitionAge < 0 && !_finished && !shopOpen);
         if (world.Room?.Shop is { Open: true } shop)
             _shop.Draw(c, new ShopView(shop, world.Defs.Merchants.TryGet(shop.MerchantId, out var merchant) ? merchant : null, world.Hero, world.Defs));
+        // 상점을 바로 닫아도 인사는 계속된다. 단추와 기술 칸 사이에 같은 위치로 유지한다.
+        if (_flow.App.Audio?.Subtitle is { } line)
+        {
+            var size = c.MeasureText(line, 20f);
+            var pos = new Vector2(Theme.Width / 2 - size.X / 2, 429f - size.Y / 2);
+            c.Fill(new RectF(pos.X - 12, pos.Y - 3, pos.X + size.X + 12, pos.Y + size.Y + 3), Theme.Black, 0.83f);
+            c.Text(line, pos, 20f, Theme.Focus);
+        }
         if (_transitionAge >= 0 && _transitionTicks > 0)
         {
             // 어두워짐: 가운데(Advance)에서 가장 어둡다

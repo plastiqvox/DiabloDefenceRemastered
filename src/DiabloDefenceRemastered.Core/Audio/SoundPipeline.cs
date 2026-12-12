@@ -44,9 +44,20 @@ public sealed class SoundPipeline
     /// <summary>마지막 고르기에서 보스 대사(<c>boss_voice</c>)를 골랐나 — 음악 줄이기(<c>voice_duck</c>) 신호.</summary>
     public bool BossVoicePlayed { get; private set; }
 
+    public string? Subtitle { get; private set; }
+    private long _subtitleTicks;
+
+    /// <summary>상점에서도 흐르는 앱 틱으로 센다. 효과음을 일시정지한 동안은 호출하지 않는다.</summary>
+    public void TickSubtitle()
+    {
+        if (_subtitleTicks > 0 && --_subtitleTicks == 0) Subtitle = null;
+    }
+
     /// <summary>새 월드(방 이동·판 시작): 옛 월드의 장판 반복을 끄고 간격 기록을 비운다.</summary>
     public void Attach()
     {
+        Subtitle = null;
+        _subtitleTicks = 0;
         _stopped.Clear();
         _loops.Clear(_stopped);
         if (!Muted)
@@ -99,6 +110,12 @@ public sealed class SoundPipeline
         foreach (var p in _mixer.Mix(now, view))
         {
             if (string.Equals(p.Category, SoundRouter.BossVoiceCategory, StringComparison.Ordinal)) BossVoicePlayed = true;
+            if (p.Def.Subtitles?.TryGetValue(p.File, out var text) == true)
+            {
+                // 직접 만든 WAV는 가져오기 색인에 없다. 짧은 대사도 2초는 읽을 수 있게 한다.
+                Subtitle = text;
+                _subtitleTicks = Math.Max(2 * SoundMixer.TicksPerSecond, p.EndTick - p.StartTick);
+            }
             if (!Muted) _sink!.Play(p);
         }
     }

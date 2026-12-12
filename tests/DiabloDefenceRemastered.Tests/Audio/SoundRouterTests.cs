@@ -274,6 +274,40 @@ public class SoundRouterTests
     }
 
     [Fact]
+    public void Subtitle_FollowsSelectedFile_WithoutNeedingSoundOrWorldTicks()
+    {
+        var greeting = Sound("greet", "ui", "a.wav", "b.wav") with
+        {
+            Subtitles = new Dictionary<string, string> { ["b.wav"] = "둘", ["a.wav"] = "하나" },
+        };
+        var sink = new RecordingSink();
+        var world = NewWorld().World;
+        var audible = new SoundPipeline(D, Rules(), new FakeDurations(0), 7, false, sink);
+        var silent = new SoundPipeline(D, Rules(), new FakeDurations(0), 7, true, null);
+        foreach (var pipeline in new[] { audible, silent })
+        {
+            pipeline.Mixer.Request(new SoundRequest(greeting, 0));
+            pipeline.Consume(world, 0);
+        }
+        var file = Assert.Single(sink.Plays).File;
+        Assert.Equal(greeting.Subtitles[file], audible.Subtitle);
+        Assert.Equal(audible.Subtitle, silent.Subtitle);
+        foreach (var pipeline in new[] { audible, silent })
+        {
+            pipeline.PlayUi("level_up", 1, View);
+            for (var i = 1; i < 2 * SoundMixer.TicksPerSecond; i++) pipeline.TickSubtitle();
+            Assert.Equal(greeting.Subtitles[file], pipeline.Subtitle);
+            pipeline.TickSubtitle();
+            Assert.Null(pipeline.Subtitle);
+            pipeline.Mixer.Request(new SoundRequest(greeting, 150));
+            pipeline.Consume(world, 150);
+            Assert.NotNull(pipeline.Subtitle);
+            pipeline.Attach();
+            Assert.Null(pipeline.Subtitle);
+        }
+    }
+
+    [Fact]
     public void Pipeline_MutedAndSoundSameCounts_SinkOnlyWhenNotMuted()
     {
         static (AudioCounts Counts, RecordingSink Sink) Run(bool muted)

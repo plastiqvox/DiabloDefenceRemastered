@@ -76,6 +76,10 @@ public sealed class AudioDataValidator : IDataValidator
             for (var f = 0; f < s.Files.Count; f++)
                 if (!IsSoundPath(s.Files[f]))
                     ctx.Add(SoundsFile, $"{at}.files[{f}]", $"소리 '{s.Id}' 파일 '{s.Files[f]}' 는 {SoundRoot}·{D2SoundRoot}·{OwnSoundRoot}… 아래 소문자 .wav 여야 한다");
+            if (s.Subtitles is { } subtitles)
+                foreach (var (file, text) in subtitles)
+                    if (!s.Files.Contains(file) || string.IsNullOrWhiteSpace(text))
+                        ctx.Add(SoundsFile, $"{at}.subtitles", $"소리 '{s.Id}' 의 자막 '{file}' 은 재생 파일과 비어 있지 않은 문장이 필요하다");
             if (categories is not null && !categories.Contains(s.Category))
                 ctx.Add(SoundsFile, $"{at}.category", $"소리 '{s.Id}' 의 분류 '{s.Category}' 가 rules.audio.categories 에 없다");
             if (s.Volume < 0f) ctx.Add(SoundsFile, $"{at}.volume", $"소리 '{s.Id}' 음량 {s.Volume} < 0");

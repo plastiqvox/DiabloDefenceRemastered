@@ -211,14 +211,14 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                                world.Gates.Values.SelectMany(z => z.Cells).Select(c => bloodGrid.Iso.CellCenter(c.X, c.Y)))
             : [];
         _bloodRipples.Reset(_bloodPools.Count);
-        // 도착 포탈: 방 월드면 주인공 시작 자리 뒤·지금 틱, 들어올 때 푸른 포탈 소리
-        _arrivalTick = world.Room is not null ? world.Tick : -1;
+        // shop으로 이미 정리된 방에 붙으면 상인 앞에 입장 포탈과 푸른 빛을 만들지 않는다.
+        _arrivalTick = world.Room is { Phase: RoomPhase.Enter } ? world.Tick : -1;
         _arrivalPos = world.Hero.Pos - new Vector2(0f, EmergeBack);   // 포탈은 시작 자리 뒤 — 주인공이 그 안에서 걸어 나옴(2026-12-03)
         _arrivalFacing = world.Hero.Facing;
         _arrivalCloseSound = false;
         _portalCloseSounds.Clear();
         _debugPortal = null;
-        if (world.Room is not null && world.Defs.Rules.Rooms?.Portals is { Arrival: > 0f }) _app.Audio?.PlayUi("door_open");
+        if (_arrivalTick >= 0 && world.Defs.Rules.Rooms?.Portals is { Arrival: > 0f }) _app.Audio?.PlayUi("door_open");
         _footprints.Reset();
     }
 
@@ -1551,14 +1551,19 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _items.Add(new DrawItem(sort, (int)e.Id.Key, DrawKind.Enemy, i));
         }
         if (_room is null) _arena?.CollectLayer4(f.View, _items);   // 3D 방이면 벽·기둥은 메시가 그림
-        if (MerchantSpot(w) is { } shopSpot)
-            _items.Add(new DrawItem(_arena is null ? shopSpot.Y : DrawOrder.UnitSortY(_arena.Table, _arena.Iso, shopSpot), int.MaxValue, DrawKind.Merchant, 0));
+        var doorY = float.NegativeInfinity;
         if (w.Room?.Shop?.Place is { } shopPlace)
         {
-            // 2026-11-28 행상 진열대(1)·문(2) — 방 내내(전투 중엔 문이 닫혀 있음). 문은 벽 면 바로 앞 정렬
-            _items.Add(new DrawItem(_arena is null ? shopPlace.Stall.Y : DrawOrder.UnitSortY(_arena.Table, _arena.Iso, shopPlace.Stall), int.MaxValue - 1, DrawKind.Merchant, 1));
+            // 상인 문은 전투 중에도 벽 바로 앞에 그린다.
             var doorSort = shopPlace.Door + shopPlace.Inward * 4f;
-            _items.Add(new DrawItem(_arena is null ? doorSort.Y : DrawOrder.UnitSortY(_arena.Table, _arena.Iso, doorSort), int.MaxValue - 2, DrawKind.Merchant, 2));
+            doorY = _arena is null ? doorSort.Y : DrawOrder.UnitSortY(_arena.Table, _arena.Iso, doorSort);
+            _items.Add(new DrawItem(doorY, int.MaxValue - 1, DrawKind.Merchant, 1));
+        }
+        if (MerchantSpot(w) is { } shopSpot)
+        {
+            // 발이 문턱에 걸친 첫 프레임에도 문 안쪽의 검은 면을 상인보다 먼저 그린다.
+            var sort = _arena is null ? shopSpot.Y : DrawOrder.UnitSortY(_arena.Table, _arena.Iso, shopSpot);
+            _items.Add(new DrawItem(MathF.Max(sort, doorY), int.MaxValue, DrawKind.Merchant, 0));
         }
         CollectGrates(f);
         System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_items).Sort(DrawItem.Comparer.Compare);
@@ -1571,7 +1576,6 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 case DrawKind.Enemy: DrawEnemy(batch, f, enemies[it.Index]); break;
                 case DrawKind.Merchant:
                     if (it.Index == 0) DrawMerchant(batch, f, prim);
-                    else if (it.Index == 1) DrawShopStall(batch, f, prim);
                     else DrawShopDoor(batch, f, prim);
                     break;
                 case DrawKind.Grate: DrawGrate(batch, it, _grateDraws); break;
@@ -1623,7 +1627,16 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         var tick = w.Tick + _alphaInterp;
         var walking = shop.Walking(tick);
         var set = w.Defs.Merchants.TryGet(shop.MerchantId, out var m) ? m.Sprite?.Def : null;
-        // 2026-11-28 행상: 걷는 동안 walk(문을 나선 뒤부터 반복), 진열대 뒤에 다 서면 greet 한 번(손을 들어 부름) → idle 반복
+        // 문 안의 그늘에서 나올 때 몸과 허리 등불을 함께 밝힌다.
+        var tint = Rgb.White;
+        if (shop.Place is not null)
+        {
+            var reveal = Math.Clamp((tick - shop.DoorTick - ShopState.DoorOpenTicks * 0.5f) / ShopState.DoorOpenTicks, 0f, 1f);
+            reveal *= reveal * (3f - 2f * reveal);
+            tint = Lerp(new Rgb(96, 82, 72), Rgb.White, reveal);
+            f.ShortLights.Add(new PointLight(spot, 76f, new Rgb(255, 163, 78), 0.23f * reveal * fogA, 24f));
+        }
+        // 걸어 나오는 동안 walk, 멈추면 greet 한 번 → idle 반복
         var clip = set?.Clips.Idle;
         var since = tick * World.Dt;   // 그 클립을 시작한 뒤 지난 초
         if (walking && set?.Clips.Walk is { } walkClip)
@@ -1643,12 +1656,12 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         {
             var ft = clip.FrameTime ?? (set is null ? MerchantFrameTime : set.FrameTime);
             var frame1 = 1 + (int)(MathF.Max(0f, since) / MathF.Max(1e-3f, ft)) % Math.Max(1, sprite.Frames);
-            // 걷는 동안은 방 안쪽, 선 뒤엔 진열대 너머(손님 쪽)를 본다
+            // 문을 나와 손님 쪽을 본다.
             var dir = sprite.Directions > 1 && shop.Place is { } face ? FacingMath.ToColumn(face.Inward, sprite.Directions) : 0;
             if (Art.Source(sprite, h, dir, frame1, out var page, out var src, out var dest, ArtScale.RoundToTarget(spot, _scale), 1f))
             {
                 // 2026-11-28 적과 같은 길: 발 깊이·빛 계산의 몸 자리(없으면 바닥 빛이 몸 위에 깔려 비쳐 보임)·그림자
-                DrawUnit(batch, h.Pages[page], src, dest, Rgb.White, fogA, spot.Y);
+                DrawUnit(batch, h.Pages[page], src, dest, tint, fogA, spot.Y);
                 _shaderLight?.AddGround(h.Pages[page], new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, spot.Y, unit: true);
                 f.Shapes.Add(new ShapeDraw(h.Pages[page], new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, spot, fogA, false, !FrontWallCovers(dest), FogShape: true,
                                            Caster: _arena is not null && _arena.Iso.IsInsideMap(spot)));
@@ -1665,11 +1678,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         Disc(batch, prim.Circle, p - new Vector2(10f, 20f), new Vector2(7f, 7f), new Rgb(240, 190, 90).ToXna(fogA), depth);            // 허리 등불
     }
 
-    // ── 행상 문·진열대(2026-11-28) ─────────────
-    // 그림(merchant_door·merchant_stall — 남서·북동 벽과 나란히 그림, 북서 벽이면 원점 기준 좌우 반전)이 있으면 그것, 없으면 코드 그림.
-
-    /// <summary>문 그림·진열대 그림 정의 ID.</summary>
-    public const string ShopDoorSprite = "merchant_door", ShopStallSprite = "merchant_stall";
+    /// <summary>행상 문 그림 정의 ID. 북서 벽에서는 좌우 반전한다.</summary>
+    public const string ShopDoorSprite = "merchant_door";
     /// <summary>코드 그림 문의 폭 반(벽을 따라, px)·높이(px).</summary>
     private const float ShopDoorHalf = 20f, ShopDoorHeight = 72f;
 
@@ -1691,8 +1701,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         var anchor = ArtScale.RoundToTarget(at, _scale);
         if (!Art.Source(sprite, h, 0, frame1, out var page, out var src, out var dest, anchor, 1f) || src.Width <= 0 || src.Height <= 0) return false;
         if (flip) dest = new RectF(2f * anchor.X - dest.X1, dest.Y0, 2f * anchor.X - dest.X0, dest.Y1);
-        // 2026-11-28 3D 방은 그림을 깊이 y 의 세로 판으로 세운다. 진열대처럼 바닥에 깊이가 있는 물체는 원점(가운데) 아래로 앞다리가 내려와
-        // 그 판이면 앞쪽이 바닥 아래로 들어가 잘렸다(사용자 "탁자가 파묻힌 것 같다") — 판을 그림 맨 아래(앞 끝)로 당긴다
+        // 3D 바닥에 문턱이 잘리지 않게 그림의 아래끝까지 깊이를 당긴다.
         if (_room is not null) depth = MathF.Max(depth, Math.Clamp(dest.Y1 / 4096f, 1e-5f, 1f));
         var source = new Rectangle(src.X0, src.Y0, src.Width, src.Height);
         var effects = flip ? SpriteEffects.FlipHorizontally : SpriteEffects.None;
@@ -1741,37 +1750,6 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var y1 = new Vector2(0f, -ShopDoorHeight * h - 4f);
             FillQuad(batch, prim.Pixel, a + y0, free + y0, free + y1, a + y1, band, depth);
         }
-    }
-
-    /// <summary>
-    /// 진열대(문 앞 바닥 — 벽과 나란한 낡은 나무 좌판): 윗면 + 보이는 두 옆면 + 앞 천, 위에 물약·금화·투구 몇 개.
-    /// </summary>
-    private void DrawShopStall(SpriteBatch batch, WorldFrame f, Primitives prim)
-    {
-        var w = f.World;
-        if (w.Room?.Shop?.Place is not { } p) return;
-        var fogA = f.Fog ? FogMath.PosAlpha(w.Visibility, p.Stall, f.StageTick, f.HeroDraw) : 1f;
-        if (fogA <= 0f) return;
-        var depth = _room is null ? 0f : Math.Clamp((p.Stall.Y + 8f) / 4096f, 1e-5f, 1f);
-        if (DrawObject(batch, w, ShopStallSprite, 1, p.Stall, p.Side == GateSide.Nw, Rgb.White.ToXna(fogA), depth)) return;
-        const float half = 30f, deep = 11f, height = 22f;
-        var top = new Vector2(0f, -height);
-        var c0 = p.Stall - p.Along * half - p.Inward * deep;
-        var c1 = p.Stall + p.Along * half - p.Inward * deep;
-        var c2 = p.Stall + p.Along * half + p.Inward * deep;
-        var c3 = p.Stall - p.Along * half + p.Inward * deep;
-        FillQuad(batch, prim.Pixel, c3, c2, c2 + top, c3 + top, new Rgb(66, 45, 29).ToXna(fogA), depth);              // 앞면(방 안쪽)
-        FillQuad(batch, prim.Pixel, c1, c2, c2 + top, c1 + top, new Rgb(50, 34, 22).ToXna(fogA), depth);              // 옆면
-        FillQuad(batch, prim.Pixel, c0 + top, c1 + top, c2 + top, c3 + top, new Rgb(108, 77, 48).ToXna(fogA), depth);  // 윗면
-        var cloth = new Vector2(0f, -height + 3f);
-        var clothLow = new Vector2(0f, -height * 0.45f);
-        FillQuad(batch, prim.Pixel, c3 + cloth, c2 + cloth, c2 + clothLow, c3 + clothLow, new Rgb(96, 30, 28).ToXna(fogA), depth);   // 앞 천
-        // 위의 물건(진열대 윗면 위 — 벽 쪽부터)
-        var o = p.Stall + top;
-        Disc(batch, prim.Circle, o - p.Along * 18f - new Vector2(0f, 5f), new Vector2(8f, 10f), new Rgb(170, 34, 30).ToXna(fogA), depth);   // 체력 물약
-        Disc(batch, prim.Circle, o - p.Along * 8f - new Vector2(0f, 5f), new Vector2(8f, 10f), new Rgb(40, 70, 170).ToXna(fogA), depth);    // 마나 물약
-        Disc(batch, prim.Circle, o + p.Along * 6f - new Vector2(0f, 2f), new Vector2(10f, 5f), new Rgb(214, 172, 70).ToXna(fogA), depth);   // 금화
-        Disc(batch, prim.Circle, o + p.Along * 19f - new Vector2(0f, 5f), new Vector2(13f, 10f), new Rgb(130, 128, 122).ToXna(fogA), depth); // 투구
     }
 
     /// <summary>가운데·크기로 원 그림(깊이값 — 3D 방에서 벽 뒤면 가림).</summary>

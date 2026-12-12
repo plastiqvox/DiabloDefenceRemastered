@@ -6,8 +6,8 @@ using DiabloDefenceRemastered.Tests.Data;
 namespace DiabloDefenceRemastered.Tests.Shops;
 
 /// <summary>
-/// 2026-11-28 사용자 "상인 있는 방은 몬스터를 모두 물리친 뒤 가장자리 문을 열고 나오고, 문 앞에 진열대", "윗벽, 출구 문 사이 빈 자리":
-/// 행상 문 자리(<see cref="ShopDoor"/>)·문 열림·걸어 나옴·다 나온 뒤 진열대 앞에서만 창이 열림.
+/// 윗벽의 출구 문 사이에서 행상 문 자리를 찾는다.
+/// 행상 문 자리(<see cref="ShopDoor"/>)·문 열림·걸어 나옴·다 나온 뒤 상인 앞에서만 창이 열림.
 /// </summary>
 public class ShopDoorTests
 {
@@ -23,7 +23,7 @@ public class ShopDoorTests
         new(Real.Value, GameModules.CreateContext(),
             new RunStart(5, Real.Value.Stages.Get("stage_cathedral"), null, new RunOptions { God = true, ForceReward = "reward_peddler", ForceMap = map }, 3));
 
-    /// <summary>성당 방 맵마다(거울판 포함) 윗벽에 자리가 있고, 문은 맵 문 칸과 떨어졌고, 진열대·손님 자리는 걸을 수 있는 바닥이다. 같은 맵이면 같은 자리.</summary>
+    /// <summary>성당 방 맵마다(거울판 포함) 윗벽에 자리가 있고, 문은 맵 문 칸과 떨어졌고, 상인·손님 자리는 걸을 수 있는 바닥이다. 같은 맵이면 같은 자리.</summary>
     [Fact]
     public void RealCathedralRooms_HavePlace_OnUpperWall_AwayFromGates_OnFloor()
     {
@@ -35,7 +35,7 @@ public class ShopDoorTests
                 Assert.True(p is not null, id);
                 Assert.True(p.Side is GateSide.Nw or GateSide.Ne, id);
                 var iso = w.Arena!.Iso;
-                foreach (var spot in new[] { p.Stand, p.Stall, p.Front })
+                foreach (var spot in new[] { p.Stand, p.Front })
                 {
                     var t = iso.ToTile(spot);
                     Assert.True(w.Arena.IsWalkable((int)MathF.Round(t.Tx), (int)MathF.Round(t.Ty)), $"{id} {spot}");
@@ -68,7 +68,7 @@ public class ShopDoorTests
         Assert.False(shop.Walking(shop.ArriveTick));
     }
 
-    /// <summary>창은 상인이 다 걸어 나온 뒤(<see cref="ShopState.ArriveTick"/>), 진열대 앞 손님 자리(<see cref="ShopPlace.Front"/>)에서만 열린다.</summary>
+    /// <summary>창은 상인이 다 걸어 나온 뒤(<see cref="ShopState.ArriveTick"/>), 상인 앞 손님 자리(<see cref="ShopPlace.Front"/>)에서만 열린다.</summary>
     [Fact]
     public void Open_OnlyAfterArrival_AtFront()
     {
@@ -79,7 +79,7 @@ public class ShopDoorTests
         var along = new Vector2(-0.894f, 0.447f);
         var inward = new Vector2(0.894f, 0.447f);
         var door = hero + new Vector2(0f, -200f);
-        shop.Place = new ShopPlace(GateSide.Nw, 0, door, door + inward * 30f, door + inward * 70f, door + inward * 110f, along, inward);
+        shop.Place = new ShopPlace(GateSide.Nw, 0, door, door + inward * 70f, door + inward * 110f, along, inward);
         shop.DoorTick = w.Tick;
 
         t.PlaceHero(shop.Place.Front);

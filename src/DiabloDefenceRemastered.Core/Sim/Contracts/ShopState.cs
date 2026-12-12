@@ -30,7 +30,7 @@ public sealed class ShopState
     public int RingPending { get; set; } = -1;
 
     /// <summary>
-    /// 행상 문·진열대 자리(2026-11-28 사용자 "몬스터를 모두 물리친 뒤 가장자리 문을 열고 나오고, 문 앞에 진열대" — <c>ShopDoor.Find</c>, 들어오는 틱에 정함).
+    /// 행상 문과 상인이 서는 자리. 방에 들어갈 때 <c>ShopDoor.Find</c>로 정한다.
     /// 없으면(맵에 자리가 없음·합성 시험) 예전처럼 보상 자리(<c>RoomState.RewardSpot</c>)에 선다.
     /// </summary>
     public ShopPlace? Place { get; set; }
@@ -42,13 +42,13 @@ public sealed class ShopState
     /// <summary>문에서 서는 자리까지 걷는 틱(1.4초).</summary>
     public const int WalkTicks = 84;
 
-    /// <summary>상인이 진열대 뒤에 다 선 틱(그 전엔 창을 열지 않음). 자리가 없으면 0(곧바로).</summary>
+    /// <summary>상인이 걸어 나와 멈춘 틱(그 전엔 창을 열지 않음). 자리가 없으면 0(곧바로).</summary>
     public int ArriveTick => Place is null ? 0 : DoorTick < 0 ? int.MaxValue : DoorTick + DoorOpenTicks + WalkTicks;
 
     /// <summary>문 열림 0..1(<paramref name="tick"/> 시점 — 그리기는 소수 틱).</summary>
     public float DoorOpen(float tick) => DoorTick < 0 ? 0f : Math.Clamp((tick - DoorTick) / DoorOpenTicks, 0f, 1f);
 
-    /// <summary>상인 자리(문 → 서는 자리, 걷는 동안 고르게). 문이 다 열리기 전이면 null(안 보임). 자리가 없으면 null.</summary>
+    /// <summary>상인 자리(문 → 서는 자리, 걷는 동안 고르게). 문이 반쯤 열리기 전이면 null(안 보임). 자리가 없으면 null.</summary>
     public Vector2? MerchantPos(float tick)
     {
         if (Place is not { } p || DoorTick < 0 || tick < DoorTick + DoorOpenTicks * 0.5f) return null;
@@ -62,7 +62,7 @@ public sealed class ShopState
 
 /// <summary>
 /// 행상 문 자리(2026-11-28 — <c>ShopDoor.Find</c>). 윗벽(북서·북동 — <paramref name="Side"/>)의 하위 칸 두 줄(<paramref name="Slot"/>·+1 — 맵 문에서 떨어진 줄)의 벽 안쪽 면에 문,
-/// 안쪽으로 차례로 <paramref name="Stand"/>(상인)·<paramref name="Stall"/>(진열대 가운데)·<paramref name="Front"/>(손님 — 가까이 오면 창이 열림). 모두 월드 px.
-/// <paramref name="Along"/> = 벽을 따라가는 화면 방향(단위 — 문·진열대 그리기), <paramref name="Inward"/> = 벽에서 방 안쪽 화면 방향(단위).
+/// 안쪽으로 차례로 <paramref name="Stand"/>(상인)·<paramref name="Front"/>(손님 — 가까이 오면 창이 열림). 모두 월드 px.
+/// <paramref name="Along"/> = 벽을 따라가는 화면 방향(단위 — 문 그리기), <paramref name="Inward"/> = 벽에서 방 안쪽 화면 방향(단위).
 /// </summary>
-public sealed record ShopPlace(GateSide Side, int Slot, Vector2 Door, Vector2 Stand, Vector2 Stall, Vector2 Front, Vector2 Along, Vector2 Inward);
+public sealed record ShopPlace(GateSide Side, int Slot, Vector2 Door, Vector2 Stand, Vector2 Front, Vector2 Along, Vector2 Inward);

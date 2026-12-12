@@ -23,6 +23,7 @@ public sealed class AudioSystem : IAudioServices
     private readonly HashSet<string> _warnedUi = new(StringComparer.Ordinal);
     private RectF _view;
     private AppTick _now;
+    private bool _paused;
     private bool _disposed;
 
     public AudioSystem(GameDefs defs, AudioRulesDef rules, string assetRoot, ISoundDurations durations, ContentAvailability availability,
@@ -39,6 +40,7 @@ public sealed class AudioSystem : IAudioServices
     }
 
     public bool Muted { get; }
+    public string? Subtitle => _pipeline.Subtitle;
 
     /// <summary>지금까지 고르기 수(로그·검증용).</summary>
     public AudioCounts Counts => _pipeline.Counts;
@@ -84,6 +86,7 @@ public sealed class AudioSystem : IAudioServices
 
     public void SetPaused(bool paused)
     {
+        _paused = paused;
         _bank?.SetPaused(paused);
         _music.SetPaused(paused);
     }
@@ -98,6 +101,7 @@ public sealed class AudioSystem : IAudioServices
     public void Update(AppTick now)
     {
         _now = now;
+        if (!_paused) _pipeline.TickSubtitle();
         _bank?.Update();
         _music.Update(now);
     }

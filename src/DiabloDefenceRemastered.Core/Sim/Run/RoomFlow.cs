@@ -145,7 +145,7 @@ public static class RoomFlow
     /// 치트 <c>clear</c>(2026-11-15 임시 — 패턴 보기용 콘솔): 살아 있는 적을 모두 무너뜨리고 보상 단계로. 들어옴·생존·정리 단계에서만(그 뒤면 거짓).
     /// 마지막 방이면 승리. 보스·정예 방도 같은 길(우두머리를 이긴 것과 같게 보상).
     /// </summary>
-    public static bool CheatClear(World world)
+    public static bool CheatClear(World world, bool grantShards = true)
     {
         var room = world.Room;
         if (room is null || world.Outcome != RunOutcome.Running || room.Phase > RoomPhase.Cleanup) return false;
@@ -155,7 +155,7 @@ public static class RoomFlow
         // 우두머리를 아직 안 잡은 정예·보스 방이면 처치 보상도 같게(정리 단계 = 이미 받음)
         if (room.Plan.Kind is RoomKind.Elite or RoomKind.Boss && room.Phase < RoomPhase.Cleanup && !room.IsLastInRun) GrantBossSlots(world, rules);
         if (room.IsLastInRun) world.BeginVictory();
-        else BeginReward(world, room, rules);
+        else BeginReward(world, room, rules, grantShards);
         return true;
     }
 
@@ -184,7 +184,7 @@ public static class RoomFlow
     /// v0.9: 방 안 물체가 없는 보상(회복 문 — 들어올 때 이미 받음, 상인 — <c>RoomState.Shop</c> 이 보상 자리에 섬)은 놓지 않는다(줄의 첫 자리 = 상인 자리).
     /// v0.7 의 <c>reward_anchor</c>(<c>center</c>)·<c>chest_ring</c> 은 없앴다.
     /// </summary>
-    private static void BeginReward(World world, RoomState room, RoomRulesDef rules)
+    private static void BeginReward(World world, RoomState room, RoomRulesDef rules, bool grantShards = true)
     {
         room.EnterPhase(RoomPhase.Reward, world.Tick);
         var spot = RewardSpot.Find(world, rules.RewardSpot, out var threshold);
@@ -214,7 +214,7 @@ public static class RoomFlow
         }
 
         // 영구 재화 기본 수입(2026-11-18 사용자 결정 B2 — 방을 정리할 때마다, 액트 rewards.room_shards)
-        if ((world.Run?.Act.Act ?? world.Stage)?.Rewards.RoomShards is { } shards)
+        if (grantShards && (world.Run?.Act.Act ?? world.Stage)?.Rewards.RoomShards is { } shards)
             world.RunStats.Shards += shards.Amount(room.Plan.Index, room.Plan.Kind);
 
         world.Events.Current.RoomCleared.Add(new RoomCleared(room.Plan.Kind));

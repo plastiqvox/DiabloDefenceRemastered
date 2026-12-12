@@ -2,7 +2,7 @@
 // 화면 이름 = 무덤뒤짐이 모르그(2026-11-29 사용자 — 이름 후보 중 고름. 종족은 그대로 구울 넝마주이).
 // 죽은 모험가의 장비·물약을 주워 파는 구울. 장비 카드 셋(pools — 방어구 하나·장신구 하나·아무거나 하나) + 물약 채우기(빈 칸 × 25).
 // 물약 주머니 칸·빠른 물약은 마을 페핀 해금(rules/meta.json meta_potion_slots·meta_potion_speed)으로 옮겼다.
-// 그림 = 구울 넝마주이(sprites/peddler.json set_ghoul_peddler — idle·walk·greet 8방향, 2026-11-28 직접 제작). 진열대·문 그림은 merchant_stall·merchant_door.
+// 그림 = 구울 넝마주이(sprites/peddler.json set_ghoul_peddler — idle·walk·greet 8방향, 2026-11-28 직접 제작). 문 그림은 merchant_door.
 {
   "merchants": [
     { "id": "peddler", "sprite": "set_ghoul_peddler", "name": "무덤뒤짐이 모르그", "stock": "mixed",

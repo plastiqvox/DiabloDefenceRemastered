@@ -150,7 +150,7 @@ public sealed class ConsoleOverlay(GameFlow flow, PlayScene play) : IScene
         if (result.WarpTo is { } index)
         {
             _stack?.Pop();
-            play.CheatWarp(index);
+            play.CheatWarp(index, result.ShopReward);
         }
         else if (line.Trim().Equals("clear", StringComparison.OrdinalIgnoreCase) && result.Message == "방 클리어") _stack?.Pop();
         else if (portal) _stack?.Pop();

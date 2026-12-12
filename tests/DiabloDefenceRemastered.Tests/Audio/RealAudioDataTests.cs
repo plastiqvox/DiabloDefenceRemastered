@@ -152,10 +152,13 @@ public class RealAudioDataTests
         string File(DefRef<SoundDef> r) => Assert.Single(defs.Sounds.Get(r.Id).Files);
         var voice = defs.Sounds.Get(b.Enemies["skeleton_king"].Voice!.Id);
         Assert.Equal(("boss_voice", "d1/sound/sfx/monsters/sking01.wav"), (voice.Category, Assert.Single(voice.Files)));
-        // 2026-11-28 원작 마을 사람 인사를 떼고 직접 만든 구울 넝마주이 목소리(셋 중 하나 — tools/make-own-sounds.ps1)
+        // 모르그의 상점 인사 세 개가 각각 한 번씩 후보에 들어간다.
         var greet = defs.Sounds.Get(b.Rewards["reward_peddler"].Open!.Id);
-        Assert.Equal(("ui", 3), (greet.Category, greet.Files.Count));
-        Assert.All(greet.Files, f => Assert.StartsWith("own/sound/peddler_greet", f));
+        Assert.Equal("ui", greet.Category);
+        Assert.Equal(Enumerable.Range(1, 3).Select(i => $"own/sound/peddler_greet{i}.wav"), greet.Files.Order());
+        Assert.NotNull(greet.Subtitles);
+        Assert.Equal(greet.Files.Order(), greet.Subtitles.Keys.Order());
+        Assert.Equal(3, greet.Subtitles.Values.Distinct().Count());
         // 2026-12-06 디아2 아이템·커서 소리로(사기 = 금화, 상자 → 책 = 아이템 떨어짐 flippy, 반지, 그 밖 장비 = 커서 집음)
         Assert.Equal("d2/sound/item_gold.wav", File(b.Ui[UiKeys.ShopBuy]));
         Assert.Equal("d2/sound/item_flippy.wav", File(b.Ui[UiKeys.ChestDrop]));

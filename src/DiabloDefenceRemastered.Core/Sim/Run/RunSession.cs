@@ -166,7 +166,7 @@ public sealed class RunSession
     /// 치트 방 이동(2026-11-15 임시 콘솔 <c>next</c>·<c>room</c>·<c>boss</c> — 패턴 보기용): 지금 방을 문 없이 닫고(기록 한 줄, 다음 보상 없음) 같은 액트의
     /// <paramref name="index"/>(0 부터) 방으로 들어간다. 짐(레벨·무기·체력)은 그대로 가져간다. 판이 진행 중일 때만.
     /// </summary>
-    public void Warp(int index)
+    public void Warp(int index, RewardDef? shopReward = null)
     {
         if (_concluded || _suspended) throw new InvalidOperationException("판이 끝났거나 끊었다");
         if (World.Outcome != RunOutcome.Running) throw new InvalidOperationException($"판이 끝나 간다({World.Outcome})");
@@ -176,7 +176,13 @@ public sealed class RunSession
         CloseRoom(null);
         Run.NextReward = null;
         Run.HealOnEnter = false;
-        World = Enter(index, null, 0, _nextOptions, carry);
+        World = Enter(index, shopReward, 0, _nextOptions, carry);
+        if (shopReward is not null)
+        {
+            // 상인 입장·창 열기·인사는 평소와 같은 경로로 진행한다.
+            RoomFlow.CheatClear(World, grantShards: false);
+            World.Hero.Pos = World.Hero.PrevPos = Shops.ShopService.Spot(World);
+        }
     }
 
     /// <summary>
@@ -284,7 +290,7 @@ public sealed class RunSession
             var hero = world.Hero;
             room.Shop = ShopStock.Create(merchant, act.ActNumber, plan.Number, Run.Seed, _defs,
                                          new ShopPotions(hero.Potions, hero.PotionSlotsLevel, hero.PotionSpeedLevel, hero.ManaPotions));
-            room.Shop.Place = ShopDoor.Find(world);   // 2026-11-28 행상 문·진열대 자리(윗벽 빈 칸 — 없으면 예전처럼 보상 자리)
+            room.Shop.Place = ShopDoor.Find(world);   // 2026-11-28 행상 문 자리(윗벽 빈 칸 — 없으면 예전처럼 보상 자리)
             Run.MerchantRoomsThisAct++;
             Run.LastRoomWasMerchant = true;
             Run.MeetMerchant(merchant.Id);

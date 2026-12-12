@@ -146,8 +146,15 @@
     { "id": "snd_shop_gold",   "files": ["d2/sound/item_gold.wav"],     "category": "ui" },
     { "id": "snd_flipbook",    "files": ["d2/sound/item_flippy.wav"], "category": "ui" },
     { "id": "snd_invgrab",     "files": ["d2/sound/cursor_pickup.wav"],  "category": "ui" },
-    // 구울 넝마주이 인사(2026-11-28 직접 만든 소리 — tools/make-own-sounds.ps1: 한국어 TTS 를 낮추고 쉰 소리·등짐 짤랑). 셋 중 하나
-    { "id": "snd_peddler_greet", "files": ["own/sound/peddler_greet1.wav", "own/sound/peddler_greet2.wav", "own/sound/peddler_greet3.wav"], "category": "ui" },
+    // 무덤뒤짐이 모르그의 영어 인사 세 개 중 하나. tools/make-peddler-voice.py로 합성한다.
+    { "id": "snd_peddler_greet", "category": "ui",
+      "files": ["own/sound/peddler_greet1.wav", "own/sound/peddler_greet2.wav", "own/sound/peddler_greet3.wav"],
+      "subtitles": {
+        "own/sound/peddler_greet1.wav": "한 닢만 줍쇼… 이왕이면 세 닢?",
+        "own/sound/peddler_greet2.wav": "인심 좀 쓰시죠… 두 개 사세요!",
+        "own/sound/peddler_greet3.wav": "헤, 죽은 놈들은 값을 안 깎거든."
+      }
+    },
     { "id": "snd_invcap",      "files": ["d2/sound/item_cap.wav"],   "category": "ui" },
     { "id": "snd_invlarm",     "files": ["d2/sound/item_lightarmor.wav"],  "category": "ui" },
     { "id": "snd_invharm",     "files": ["d2/sound/item_platearmor.wav"],  "category": "ui" },

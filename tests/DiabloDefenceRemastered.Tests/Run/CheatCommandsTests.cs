@@ -68,6 +68,42 @@ public class CheatCommandsTests
     }
 
     [Fact]
+    public void Shop_WarpsToClearedNormalRoom_AndKeepsHeroAndShards()
+    {
+        var defs = RoomActs.Defs();
+        var act = defs.Stages.Get(RoomActs.Act1Id);
+        act = act with { Rewards = act.Rewards with { RoomShards = new RoomShardsDef { Base = 5, PerRoom = 1 } } };
+        var modules = Modules();
+        modules.SetHeroCarry(new FakeHeroCarry());
+        var s = new RunSession(defs, modules, new RunStart(11, act, null, RunOptions.Default, 2));
+        s.World.Hero.Gold = 123;
+        var result = CheatCommands.Run(s, "SHOP");
+        Assert.Equal(4, result.WarpTo); // 4번 정예를 건너뛰고 5번 일반 방
+        Assert.Equal(RewardKind.Merchant, result.ShopReward!.Kind);
+        s.Warp(result.WarpTo!.Value, result.ShopReward);
+        var w = s.World;
+        var room = w.Room!;
+        Assert.Equal(RoomPhase.Reward, room.Phase);
+        Assert.False(room.SpawningOpen);
+        Assert.Equal(0, room.ClearTick);
+        Assert.NotNull(room.Shop);
+        Assert.NotEmpty(room.Shop.Cards);
+        Assert.Equal(room.Shop.Place?.Front ?? room.RewardSpot, w.Hero.Pos);
+        Assert.Equal(w.Hero.Pos, w.Hero.PrevPos);
+        Assert.Equal(123, w.Hero.Gold);
+        Assert.Equal(0, w.RunStats.Shards);
+        Assert.Equal(1, s.Run.MerchantRoomsThisAct);
+        for (var i = 0; i < 150; i++) StageStepper.AppTick(w, PlayerCommand.None);
+        Assert.Equal(RoomPhase.Reward, room.Phase);
+        foreach (var enemy in w.Enemies.Items) Assert.False(enemy.IsAlive);
+        s.Warp(5);
+        Assert.Null(s.World.Room!.Shop);
+        Assert.Equal(4, CheatCommands.Run(s, "shop").WarpTo); // 보스 방에서는 마지막 일반 방
+        Assert.Equal("shop", CheatCommands.Complete("sho", out _));
+        Assert.Contains("shop", CheatCommands.Run(s, "help").Message);
+    }
+
+    [Fact]
     public void God_TogglesAndCarriesToNextRoom()
     {
         var s = Session();

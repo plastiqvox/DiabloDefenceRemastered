@@ -168,7 +168,7 @@ public sealed class Minimap(AppServices app) : IWorldBound
 
         // 상인 방 보상·문 단계에 서는 자리(WorldRenderer.MerchantSpot 와 같은 조건) — 금색 돈주머니.
         if (room is { Shop: { } shop, Phase: RoomPhase.Reward or RoomPhase.Doors })
-            into.Add(new MinimapDot(shop.Place?.Stall ?? room.RewardSpot, MerchantColor, 14f, MinimapSymbol.Merchant));
+            into.Add(new MinimapDot(shop.Place?.Stand ?? room.RewardSpot, MerchantColor, 14f, MinimapSymbol.Merchant));
 
         // 방 등불(2026-11-21): 늘 보임 — 켜짐 = 버프 색, 켤 수 있음 흐린 주황(버프를 알면 그 색 — 2026-11-24 미리 보기), 꺼진 뒤 기다림 회색(찾아가게)
         foreach (var lamp in world.Lamps)
