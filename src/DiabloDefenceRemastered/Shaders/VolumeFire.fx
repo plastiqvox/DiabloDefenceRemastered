@@ -218,6 +218,65 @@ float4 TorchPS(VSOut i) : COLOR0
 
 technique Torch { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL TorchPS(); } };
 
+// 심지에 붙은 불꽃. 아래쪽은 둥글게 부풀고 위로 갈수록 바람을 따라 가늘어진다.
+float4 CandlePS(VSOut i) : COLOR0
+{
+    if (Hidden(i.World)) return 0;
+    float x = (i.Tex.x - 0.5) * 9.0;
+    float y = (FOOT - i.Tex.y) * 17.0;
+    float lean = i.Color.b * 2.0 - 1.0;
+    float4 fire = 0;
+    [unroll] for (int s = 0; s < 6; s++)
+    {
+        float d = 2.5 - s;
+        float h = y + 0.5 * d;
+        float u = saturate(h / 13.0);
+        float radius = (0.85 + 1.32 * smoothstep(-0.5, 3.2, h)) * (1.0 - 0.94 * u);
+        float r = length(float2(x - 2.25 * lean * u * u, d));
+        float a = (1.0 - smoothstep(radius - 0.48, radius + 0.36, r))
+            * smoothstep(-0.8, 1.4, h) * (1.0 - smoothstep(0.82, 1.0, u));
+        float heat = saturate(1.32 - 0.87 * u - 0.46 * r);
+        float3 col = lerp(float3(1, 0.23, 0.02), float3(1.5, 1.23, 0.67), heat);
+        col = lerp(float3(0.35, 0.35, 0.9), col, smoothstep(0.0, 1.6, h));
+        fire += (1.0 - fire.a) * float4(col, 1.0) * a * 0.73;
+    }
+    return fire * i.Color.a;
+}
+
+technique Candle { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL CandlePS(); } };
+
+// 화로의 둥근 숯층에서 여러 갈래 불이 피어오른다. 잔 안쪽의 불씨는 고정하고 끝에서만 소용돌이를 키운다.
+float4 BrazierPS(VSOut i) : COLOR0
+{
+    if (Hidden(i.World)) return 0;
+    float x = (i.Tex.x - 0.5) * 42.0;
+    float y = (FOOT - i.Tex.y) * 49.0;
+    float seed = i.Color.r;
+    float lean = i.Color.b * 2.0 - 1.0;
+    float flow = Time * (0.91 + 0.24 * seed);
+    float4 fire = 0;
+    [unroll] for (int s = 0; s < STEPS; s++)
+    {
+        float d = 13.5 - s * 3.0;
+        float h = y + d * 0.5;
+        float u = saturate(h / 38.0);
+        float3 q = float3(x * 0.024 + seed, d * 0.027 + seed * 2.7, h * 0.019 - flow);
+        float3 curl = tex3Dlod(NoiseSampler, float4(q, 0)).rgb - 0.5;
+        float detail = tex3Dlod(NoiseSampler, float4(q * 2.1 + curl * 0.14, 0)).r - 0.5;
+        float2 p = float2(x - lean * 6.0 * u, d) - curl.xy * (1.2 + 11.0 * u);
+        float r = length(p);
+        float body = 1.0 - r / (12.6 - 9.6 * u) - 0.72 * u;
+        float side = 1.0 - length(float2(abs(p.x) - 7.3, p.y + 2.0)) / 5.2 - 1.64 * u;
+        float fuel = max(body, side) + (curl.z + detail * 0.65) * (0.53 + 1.65 * u);
+        float a = smoothstep(0.04, 0.63, fuel) * smoothstep(-1.0, 2.0, h) * (1.0 - smoothstep(0.54, 1.0, u));
+        float heat = saturate(0.34 + 0.92 * fuel - 0.42 * u);
+        fire += (1.0 - fire.a) * float4(Ramp(heat) * (1.0 + 0.54 * heat), 1.0) * a * 0.64;
+    }
+    return fire;
+}
+
+technique Brazier { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL BrazierPS(); } };
+
 // 불 주문 시전. 발 주변의 빈 고리를 앞에서 뒤로 훑는다. 시선 쪽은 낮게 열어 발과 옷자락이 보이게 한다.
 float4 CastPS(VSOut i) : COLOR0
 {

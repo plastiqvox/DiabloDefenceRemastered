@@ -2145,29 +2145,15 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         // 켜진 방 등불(2026-11-21): 바닥을 비추는 빛(반경 = rules.lantern.lamps.radius, 조금 일렁임, 색 = 버프 색)
         if (Core.Sim.Heroes.Lantern.LampRules(f.World) is { } lampRules)
             foreach (var lamp in f.World.Lamps)
-                if (RitualSigil() is not null)
+                if (lamp.Lit)
                 {
-                    // 촛불 주술진(2026-12-04): 켜는 중엔 붙은 촛불마다 작은 빛, 켜지면 진 가운데 위에서 버프 영역만큼(촛대보다 낮은 자리라 높이로 띄움)
-                    if (lamp.Lit)
-                    {
-                        var fade = MathF.Min(1f, lamp.Burn / LampFadeSeconds);
-                        var flicker = 0.9f + 0.1f * MathF.Sin(f.StageTick * 0.21f + lamp.Pos.X * 0.01f);
-                        var (r0, r1, r2, r3) = LightShake.Seeds(null, lamp.Pos);
-                        var (shake, shakeLift) = LightShake.Offset((f.StageTick + _alphaInterp) * World.Dt, r0, r1, r2, r3);
-                        f.ShortLights.Add(new PointLight(lamp.Pos + shake, lampRules.Radius, Lerp(LampLight, LampColor(f.World, lamp), 0.6f), fade * flicker, RitualLightHeight + shakeLift));
-                    }
-                    else for (var i = 0; i < RitualCandles.Count; i++)
-                        if (CandleFlame(lamp, lampRules, i) > 0f)
-                            f.ShortLights.Add(new PointLight(RitualSeat(lamp.Pos, lampRules, i), CandleLightRadius, LampLight, CandleLightIntensity, CandleLightHeight));
-                }
-                else if (lamp.Lit)
-                {
+                    // 심지마다 작은 빛은 불꽃과 함께 모은다. 점화 완료 시 버프 영역을 넓게 비춘다.
                     var fade = MathF.Min(1f, lamp.Burn / LampFadeSeconds);
                     var flicker = 0.9f + 0.1f * MathF.Sin(f.StageTick * 0.21f + lamp.Pos.X * 0.01f);
-                    // 그림자 흔들림(2026-11-29 사용자 "방 등불에도" — LightShake): 등불 자리에서 뽑은 박자
                     var (r0, r1, r2, r3) = LightShake.Seeds(null, lamp.Pos);
-                    var (shake, _) = LightShake.Offset((f.StageTick + _alphaInterp) * World.Dt, r0, r1, r2, r3);
-                    f.ShortLights.Add(new PointLight(lamp.Pos - new Vector2(0f, LampFlameHeight) + shake, lampRules.Radius, Lerp(LampLight, LampColor(f.World, lamp), 0.6f), fade * flicker));
+                    var (shake, shakeLift) = LightShake.Offset((f.StageTick + _alphaInterp) * World.Dt, r0, r1, r2, r3);
+                    var height = RitualSigil() is not null ? RitualLightHeight : LampFlameHeight;
+                    f.ShortLights.Add(new PointLight(lamp.Pos + shake, lampRules.Radius, Lerp(LampLight, LampColor(f.World, lamp), 0.6f), fade * flicker, height + shakeLift));
                 }
         foreach (var fx in Fx.Effects)
         {
@@ -2386,47 +2372,27 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private static readonly Rgb LampLight = new(255, 180, 90), LampPost = new(48, 40, 34), LampPostEdge = new(90, 76, 60), LampFlame = new(255, 170, 70);
     private const float LampFlameHeight = 46f, LampFadeSeconds = 3f;
 
-    /// <summary>
-    /// 방 등불 하나(2026-11-21 — 원작 그림 없이): 짙은 쇠기둥(발에서 위로) + 꼭대기 불. 켜짐 = 일렁이는 큰 불꽃·흰 심, 다시 켤 수 있음 = 작은 숯불(어둠 속 길잡이),
-    /// 꺼진 뒤 기다림 = 숯불 없음. 기둥은 안개 위 알파 층(늘 보임 — 미니맵 점과 함께 찾을 수 있게), 불은 가산.
-    /// </summary>
-    /// <summary>방 등불 받침·불꽃 그림(<c>obj_lamp_stand</c>·<c>obj_lamp_flame</c>, 2026-11-21 사용자 "등불에 어울리는 에셋" — 원작 큰 촛대·화로 불꽃, 임시). 없으면 코드 그림.</summary>
-    private const string LampStandSprite = "obj_lamp_stand", LampFlameSprite = "obj_lamp_flame";
-    /// <summary>받침 그림이 있을 때 불꽃 밑동 높이(발에서 px — 촛대 가운데 초 끝)·불꽃 그림 배율.</summary>
-    private const float LampFlameScale = 0.4f;
+    private const string LampStandSprite = "obj_lamp_stand";
     /// <summary>큰 촛대 세 초 끝(발에서 px — 그림 픽셀로 잼, 사용자 "삼지창 세 개 끝에 붙어야"). 왼쪽 가장 높고 오른쪽 가장 낮다.</summary>
     private static readonly Vector2[] LampCandleTips = [new(-7f, -64f), new(-2f, -61f), new(4f, -59f)];
 
-    /// <summary>
-    /// 받침 그림이 있을 때 등불 불(안개 위): 세 초 끝마다 원작 화로 불꽃(가산, 끄는 중이면 작아짐) + 작은 빛무리, 가운데에 넓은 빛무리 하나.
-    /// 켜는 중에는 진행 ⅓ 마다 초가 하나씩 작은 불로 켜지고 나머지는 숯불. 막대는 가장 높은 초 위.
-    /// </summary>
+    /// <summary>대체 촛대의 버프 색과 진행 표시. 불꽃은 DrawLampStands에서 모은다.</summary>
     private void DrawLampCandles(Primitives prim, Lamp lamp, float time, LampRulesDef? rules)
     {
         var p = lamp.Pos;
         var w = _world!;
         var color = LampColor(w, lamp);
-        var hasFlame = TryLampSprite(w, LampFlameSprite, out var fd, out var fh);
         var barAt = p + new Vector2(-2f, -64f);
         if (rules is not null)
         {
             if (lamp.Ready && lamp.Kindle > 0f) LampBar(prim, barAt, lamp.Kindle / rules.KindleTime, LampFlame);
         }
-        void Flame(Vector2 at, int i, float scale, float alpha)
-        {
-            if (hasFlame)
-            {
-                var frame1 = 1 + (int)(time / 0.05f + p.X * 0.1f + i * 7) % Math.Max(1, fd.Frames);
-                if (Art.Source(fd, fh, 0, frame1, out var page, out var src, out var dest, ArtScale.RoundToTarget(at, _scale), scale))
-                    _additive.Add(new GlowDraw(fh.Pages[page], src, dest, lamp.Lit ? Lerp(Rgb.White, color, 0.7f) : Rgb.White, alpha));
-            }
-            Glow(prim, at - new Vector2(0f, 4f), 8f, color, 0.7f * alpha);
-        }
+        void Halo(Vector2 at, float alpha) => Glow(prim, at - new Vector2(0f, 4f), 8f, color, 0.7f * alpha);
         if (lamp.Lit)
         {
             var fade = MathF.Min(1f, lamp.Burn / LampFadeSeconds);
             var flick = 0.85f + 0.15f * MathF.Sin(time * 11f + p.X * 0.03f) * MathF.Sin(time * 7.3f + p.Y * 0.05f);
-            for (var i = 0; i < LampCandleTips.Length; i++) Flame(p + LampCandleTips[i], i, LampFlameScale * (0.55f + 0.45f * fade), fade);
+            foreach (var tip in LampCandleTips) Halo(p + tip, fade);
             Glow(prim, p + new Vector2(-2f, -66f), 26f * flick, color, 0.5f * fade);
             LampZone(prim, lamp, rules, color, fade, time);
         }
@@ -2438,7 +2404,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             for (var i = 0; i < LampCandleTips.Length; i++)
             {
                 var tip = p + LampCandleTips[i];
-                if (i < lit) Flame(tip, i, LampFlameScale * 0.5f, 0.9f);
+                if (i < lit) Halo(tip, 0.9f);
                 else Glow(prim, tip, 3f + pulse, color, 0.8f);   // 숯불(어둠 속 길잡이 — 버프를 알면 그 색)
             }
             var src = new RectI(0, 0, prim.Light.Width, prim.Light.Height);
@@ -2452,15 +2418,13 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         return w.Defs.Sprites.TryGet(id, out def!) && Art.TryGetSprite(def, "", out handle);
     }
 
-    /// <summary>
-    /// 벽 횃불의 불꽃·불씨·광원을 같은 횃불대 끝에 맞춘다. 화로와 촛불은 기존 불길을 유지한다.
-    /// </summary>
+    /// <summary>벽 횃불과 화로, 방 촛불의 위치와 높이는 방 메시의 불씨 자리에서 읽는다.</summary>
     private void DrawTorches(WorldFrame f, RoyalHall? hall)
     {
         if (_room is not { } room || _arena is null) return;
         var iso = _arena.Iso;
         var h16 = iso.H + 16f;
-        var time = (f.StageTick - 1 + _alphaInterp) * World.Dt;
+        var time = (f.StageTick + _alphaInterp) * World.Dt;
         var shopDoor = f.World.Room?.Shop?.Place;
         for (var i = 0; i < room.Torches.Count; i++)
         {
@@ -2474,19 +2438,20 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             if (BehindShopDoor(shopDoor, floor, pos)) continue;
             var (r0, r1, r2, r3) = TorchSeeds(t);
             var depthY = h16 + 16f * (t.X + t.Y + 0.8165f * t.Z + TorchDepthBias);
+            var (heat, lean) = TorchMotion(time, r0, r1, r2, r3);
             if (hall is not null && RoyalHall.IsBrazier(t))
             {
-                var height = 40f * (0.9f + 0.1f * r2 + 0.08f * MathF.Sin(time * (2.3f + 1.4f * r3) + r1 * 6.28f)) * flame;
-                var foot = ArtScale.RoundToTarget(pos + new Vector2(0f, 3f), _scale);
-                _volumeFire?.AddTorch(foot, 14f * (0.9f + 0.2f * r3) * MathF.Sqrt(flame), height, r0, floor.Y, depthY);
-                _torchFx?.Source(foot - new Vector2(0f, height * 0.65f));
-                var flicker = 0.8f + 0.12f * MathF.Sin(time * (7.5f + 3f * r3) + r0 * 6.28f) + 0.08f * MathF.Sin(time * (19f + 9f * r1) + r2 * 6.28f);
-                var (shake, shakeLift) = LightShake.Offset(time, r0, r1, r2, r3);
-                f.ShortLights.Add(new PointLight(floor + shake, TorchLightRadius * (0.95f + 0.05f * flicker), TorchLight, flicker * flame, lift + shakeLift));
+                // 잔의 안지름은 약 29px. 점화 때는 불길과 광원을 함께 키운다.
+                var height = (40f + 16f * heat + 4f * r2) * flame;
+                var foot = pos + Vector2.UnitY;
+                var size = new Vector2(43f * MathF.Sqrt(flame), height);
+                _volumeFire?.AddBrazier(foot, size, lean, r0, floor.Y, depthY);
+                _torchFx?.Source(foot + new Vector2(lean * 2f, -height * 0.42f), scale: 0.62f * MathF.Min(flame, 1f));
+                var glow = Lerp(new Rgb(255, 110, 32), new Rgb(255, 177, 82), heat);
+                f.ShortLights.Add(new PointLight(floor + new Vector2(lean * 2f, 0f), TorchLightRadius * (0.96f + 0.2f * heat),
+                    glow, (0.76f + 0.48f * heat) * flame, lift + height * 0.23f));
                 continue;
             }
-
-            var (heat, lean) = TorchMotion((f.StageTick + _alphaInterp) * World.Dt, r0, r1, r2, r3);
             var flameH = 34f * (0.78f + 0.28f * heat + 0.08f * r2);
             // 헝겊 끝에 1px 겹쳐 심지를 고정한다. 빛은 불길의 아래쪽 1/3을 따라간다.
             var wick = pos + Vector2.UnitY;
@@ -2496,7 +2461,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var color = Lerp(new Rgb(255, 119, 43), new Rgb(255, 170, 83), heat);
             f.ShortLights.Add(new PointLight(center, TorchLightRadius * (0.92f + heat * 0.14f), color, 0.64f + heat * 0.42f, lift + flameH * 0.2f));
         }
-        // 납골당 촛불(2026-12-04 — 방 메시 촛불 무리의 심지 끝, RoomMesh.Candles): 주술진 촛불과 같은 크기의 입체 불 + 작은 일렁이는 바닥 빛. 입체 불이 없으면 빛만
+        // 납골당 소품의 켜진 심지. 상인 문 뒤의 불빛은 문이 열려도 제외한다.
         for (var i = 0; i < room.Candles.Count; i++)
         {
             var t = room.Candles[i];
@@ -2505,16 +2470,27 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var pos = floor - new Vector2(0f, lift);
             if (pos.X < f.View.X0 - 64f || pos.X > f.View.X1 + 64f || pos.Y < f.View.Y0 - 64f || pos.Y > f.View.Y1 + 64f) continue;
             if (BehindShopDoor(shopDoor, floor, pos)) continue;
-            var (r0, r1, r2, r3) = TorchSeeds(t);
             var depthY = h16 + 16f * (t.X + t.Y + 0.8165f * t.Z + TorchDepthBias);
-            _volumeFire?.AddTorch(ArtScale.RoundToTarget(pos, _scale), CandleFlameWidth * RoomCandleScale * (0.9f + 0.2f * r3), CandleFlameHeight * RoomCandleScale * (0.9f + 0.2f * r2), r0, floor.Y, depthY);
-            var flicker = 0.8f + 0.12f * MathF.Sin(time * (8f + 3f * r3) + r0 * 6.28f) + 0.08f * MathF.Sin(time * (21f + 9f * r1) + r2 * 6.28f);
-            f.ShortLights.Add(new PointLight(floor, RoomCandleLightRadius * (0.95f + 0.05f * flicker), TorchLight, RoomCandleLightIntensity * flicker, lift + 4f));
+            AddCandle(f, floor, pos, depthY, RoomCandleScale, RoomCandleLightRadius, RoomCandleLightIntensity);
         }
     }
 
     /// <summary>방 촛불 불꽃 배율(주술진 촛불 판 크기 대비 — 방 초가 더 가늘다)·바닥 빛 반경·세기.</summary>
     private const float RoomCandleScale = 0.75f, RoomCandleLightRadius = 52f, RoomCandleLightIntensity = 0.55f;
+
+    /// <summary>심지 끝은 고정하고 불꽃과 광원이 같은 박자로 기울고 밝아진다.</summary>
+    private void AddCandle(WorldFrame f, Vector2 floor, Vector2 wick, float depthY, float scale, float radius, float intensity, float alpha = 1f)
+    {
+        if (scale <= 0f || alpha <= 0.01f) return;
+        var (a, b, c, d) = TorchSeeds(new(wick.X, wick.Y, 0f));
+        var (heat, lean) = TorchMotion((f.StageTick + _alphaInterp) * World.Dt, a, b, c, d);
+        var size = new Vector2(9f, 14f + heat * 5f + d * 2f) * scale;
+        _volumeFire?.AddCandle(wick, size, lean, a, floor.Y, depthY, alpha);
+        var lift = floor.Y - wick.Y + size.Y * 0.26f;
+        var center = new Vector2(wick.X + lean * scale * 0.55f, floor.Y);
+        f.ShortLights.Add(new PointLight(center, radius * (0.92f + heat * 0.14f), Lerp(TorchLight, LampLight, heat),
+            intensity * (0.7f + 0.3f * heat) * alpha, lift));
+    }
 
     /// <summary>
     /// 앞벽 새는 빛(2026-12-03): 빠진 돌 틈·창살 창(<see cref="RoomMesh.Leaks"/>)마다 따뜻한 빛 덩이를 빛 곱한 뒤 더한다. 높이 지도에 틈이 없어 빛 셰이더로는 틈 안이 그림자였다.
@@ -2619,10 +2595,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private static readonly float[] CandleHeights = [12f, 9f, 11f, 8f, 10f];
     private const float CandleHalfWidth = 2f;
     private static readonly Rgb CandleWax = new(214, 200, 160), CandleWaxDark = new(146, 126, 92), CandleWaxLight = new(242, 232, 204), CandleWick = new(40, 32, 26);
-    /// <summary>입체 불 촛불 판 크기(월드 px — 불꽃은 판 안에서 가늘게 솟음, 횃불 14×40 의 절반쯤).</summary>
-    private const float CandleFlameWidth = 7f, CandleFlameHeight = 18f;
-    /// <summary>켜는 중 붙은 촛불 하나의 바닥 빛(반경·세기·높이), 켜진 주술진 빛 높이.</summary>
-    private const float CandleLightRadius = 44f, CandleLightIntensity = 0.5f, CandleLightHeight = 12f, RitualLightHeight = 28f;
+    /// <summary>심지 하나의 바닥 빛과 점화된 주술진의 중심광 높이.</summary>
+    private const float CandleLightRadius = 44f, CandleLightIntensity = 0.5f, RitualLightHeight = 28f;
     private const float RitualLabelLift = 60f;
 
     private Texture2D? _ritualSigil;
@@ -2689,7 +2663,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     }
 
     /// <summary>
-    /// 주술진 바닥 층(월드 — 바닥 빛을 받고 안개에 가림): 분필 무늬 + 촛불 몸통·심지·촛농 웅덩이, 붙은 촛불은 입체 불(횃불과 같은 불길, 작게).
+    /// 주술진 바닥 층(월드 — 바닥 빛을 받고 안개에 가림): 분필 무늬 + 촛불 몸통·심지·촛농 웅덩이, 켜진 심지마다 입체 불꽃과 작은 광원.
     /// 입체 불은 빛 곱한 뒤 한꺼번에 그려지므로 여기(월드 층)서 모은다 — 7층(<see cref="DrawRitualGlow"/>)에서는 이미 늦다.
     /// </summary>
     private void DrawRitualFloor(SpriteBatch batch, WorldFrame f, Primitives prim, Texture2D sigil)
@@ -2719,9 +2693,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 DrawUnit(batch, prim.Pixel, px, new RectF(x0, foot.Y - h, x1, foot.Y - h + 1f), CandleWaxLight, 0.8f * fogA, foot.Y);     // 윗면
                 DrawUnit(batch, prim.Pixel, px, new RectF(foot.X - 0.5f, foot.Y - h - 2f, foot.X + 0.5f, foot.Y - h), CandleWick, fogA, foot.Y);
                 var flame = CandleFlame(lamp, rules, i);
-                if (flame <= 0f || _volumeFire is null) continue;
-                var seed = StableHash.ToUnit(StableHash.Of((uint)MathF.Round(lamp.Pos.X), (uint)MathF.Round(lamp.Pos.Y), (uint)i));
-                _volumeFire.AddTorch(foot - new Vector2(0f, h + 1f), CandleFlameWidth * flame, CandleFlameHeight * flame, seed, foot.Y, foot.Y);
+                var fade = lamp.Lit ? MathF.Min(1f, lamp.Burn / LampFadeSeconds) : 1f;
+                AddCandle(f, foot, foot - new Vector2(0f, h + 1f), foot.Y, flame, CandleLightRadius,
+                    lamp.Lit ? 0.22f : CandleLightIntensity, fade * fogA);
             }
         }
     }
@@ -2835,7 +2809,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         }
     }
 
-    /// <summary>방 등불 받침(월드 층 — 바닥 조명을 받고 안개에 가린다. 불·막대·숯불은 <see cref="DrawLamp"/> 가 안개 위에).</summary>
+    /// <summary>방 등불 받침을 그리고 입체 불꽃을 모은다. 막대와 숯불은 <see cref="DrawLamp"/>에서 표시한다.</summary>
     private void DrawLampStands(SpriteBatch batch, WorldFrame f, Primitives prim)
     {
         var w = f.World;
@@ -2845,10 +2819,23 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             DrawRitualFloor(batch, f, prim, sigil);
             return;
         }
-        if (!TryLampSprite(w, LampStandSprite, out var sd, out var sh)) return;
+        var hasStand = TryLampSprite(w, LampStandSprite, out var sd, out var sh);
+        var rules = Core.Sim.Heroes.Lantern.LampRules(w);
         foreach (var lamp in w.Lamps)
         {
             var fogA = f.Fog ? FogMath.PosAlpha(w.Visibility, lamp.Pos, f.StageTick, f.HeroDraw) : 1f;
+            var fade = lamp.Lit ? MathF.Min(1f, lamp.Burn / LampFadeSeconds) : 1f;
+            if (!hasStand)
+            {
+                if (lamp.Lit) AddCandle(f, lamp.Pos, lamp.Pos - Vector2.UnitY * LampFlameHeight, lamp.Pos.Y,
+                    1.5f, CandleLightRadius, CandleLightIntensity, fade);
+                continue;
+            }
+            var lit = lamp.Lit ? LampCandleTips.Length : lamp.Ready && rules is { KindleTime: > 0f }
+                ? (int)(Math.Clamp(lamp.Kindle / rules.KindleTime, 0f, 1f) * LampCandleTips.Length) : 0;
+            for (var i = 0; i < lit; i++)
+                AddCandle(f, lamp.Pos, lamp.Pos + LampCandleTips[i], lamp.Pos.Y, lamp.Lit ? 1f : 0.7f,
+                    CandleLightRadius, CandleLightIntensity, fade);
             if (fogA <= 0f) continue;
             if (!Art.Source(sd, sh, 0, 1, out var page, out var src, out var dest, ArtScale.RoundToTarget(lamp.Pos, _scale), 1f)) continue;
             DrawUnit(batch, sh.Pages[page], src, dest, Rgb.White, fogA);
@@ -2879,10 +2866,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         DrawLampFire(prim, lamp, time, rules, p - new Vector2(0f, LampFlameHeight));
     }
 
-    /// <summary>
-    /// 등불 불·막대·숯불(안개 위 — 어둠 속에서 길잡이). <paramref name="top"/> = 불꽃 밑동. 불꽃 그림(<c>obj_lamp_flame</c>)이 있으면 켜진 동안 그 그림을 가산으로 돌리고
-    /// (끄는 중이면 작아짐), 빛무리는 작게 받친다. 없으면 빛무리만(코드 그림).
-    /// </summary>
+    /// <summary>쇠기둥 대체 등불의 진행 막대와 숯불, 버프 색을 표시한다.</summary>
     private void DrawLampFire(Primitives prim, Lamp lamp, float time, LampRulesDef? rules, Vector2 top)
     {
         var p = lamp.Pos;
@@ -2896,20 +2880,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         {
             var fade = MathF.Min(1f, lamp.Burn / LampFadeSeconds);
             var flick = 0.85f + 0.15f * MathF.Sin(time * 11f + p.X * 0.03f) * MathF.Sin(time * 7.3f + p.Y * 0.05f);
-            if (_world is { } fw && TryLampSprite(fw, LampFlameSprite, out var fd, out var fh))
-            {
-                var frame1 = 1 + (int)(time / 0.05f + p.X * 0.1f) % Math.Max(1, fd.Frames);
-                var scale = LampFlameScale * (0.55f + 0.45f * fade);
-                if (Art.Source(fd, fh, 0, frame1, out var page, out var src, out var dest, ArtScale.RoundToTarget(top, _scale), scale))
-                    _additive.Add(new GlowDraw(fh.Pages[page], src, dest, Lerp(Rgb.White, color, 0.7f), fade));
-                Glow(prim, top - new Vector2(0f, 8f), 22f * flick, color, 0.6f * fade);
-                LampZone(prim, lamp, rules, color, fade, time);
-                return;
-            }
-            Glow(prim, top, 30f * flick, color, 0.9f * fade);
+            Glow(prim, top - new Vector2(0f, 8f), 22f * flick, color, 0.6f * fade);
             LampZone(prim, lamp, rules, color, fade, time);
-            Glow(prim, top - new Vector2(0f, 3f), 10f * flick, new Rgb(255, 230, 170), fade);
-            Glow(prim, top - new Vector2(0f, 5f), 4f, Rgb.White, fade);
         }
         else if (lamp.Ready)
         {

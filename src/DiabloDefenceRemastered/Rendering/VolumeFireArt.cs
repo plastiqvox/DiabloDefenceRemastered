@@ -35,8 +35,9 @@ public sealed class VolumeFireArt : IDisposable
     private readonly Texture3D _noise;
     private RenderTarget2D? _hazeCopy;
     private readonly List<Flame> _flames = new(32);
+    private enum FlameKind { Wall, Torch, Candle, Brazier, Cast }
     /// <summary>불길 하나. <paramref name="GroundY"/> = 가림 견주기의 바닥 y(바닥 y 버퍼), <paramref name="DepthY"/> = 방 깊이 견주기 y — 바닥 불은 둘 다 발 y, 벽 횃불은 벽 밑동.</summary>
-    private readonly record struct Flame(Vector2 Foot, Vector2 Size, float Rise, float Alpha, float Seed, float GroundY, float DepthY, float? TorchLean = null, bool Cast = false)
+    private readonly record struct Flame(Vector2 Foot, Vector2 Size, float Rise, float Alpha, float Seed, float GroundY, float DepthY, FlameKind Kind = FlameKind.Wall, float Lean = 0f)
     {
         public Flame(Vector2 foot, Vector2 size, float rise, float alpha, float seed) : this(foot, size, rise, alpha, seed, foot.Y, foot.Y) { }
     }
@@ -166,19 +167,19 @@ public sealed class VolumeFireArt : IDisposable
         return true;
     }
 
-    /// <summary>
-    /// 촛불과 왕의 묘실 화로는 여러 갈래 불길(Wall)을 쓴다.
-    /// </summary>
-    public void AddTorch(Vector2 foot, float width, float height, float seed, float groundY, float depthY) =>
-        _flames.Add(new Flame(foot, new Vector2(width, height), 1f, 1f, seed, groundY, depthY));
+    public void AddCandle(Vector2 wick, Vector2 size, float lean, float seed, float groundY, float depthY, float alpha) =>
+        _flames.Add(new Flame(wick, size, 1f, alpha, seed, groundY, depthY, FlameKind.Candle, lean));
+
+    public void AddBrazier(Vector2 bed, Vector2 size, float lean, float seed, float groundY, float depthY) =>
+        _flames.Add(new Flame(bed, size, 1f, 1f, seed, groundY, depthY, FlameKind.Brazier, lean));
 
     /// <summary>벽 횃불은 밑동이 하나인 불길. 기울기(-1~1)를 꼭짓점의 파란 채널로 보낸다.</summary>
     public void AddWallTorch(Vector2 foot, float height, float lean, float seed, float groundY, float depthY) =>
-        _flames.Add(new Flame(foot, new Vector2(24f, height), 1f, 1f, seed, groundY, depthY, lean));
+        _flames.Add(new Flame(foot, new Vector2(24f, height), 1f, 1f, seed, groundY, depthY, FlameKind.Torch, lean));
 
     /// <summary>발 둘레의 불길은 앞쪽 바닥까지 덮는다. 방 깊이는 앞 가장자리로, 유닛 가림은 셰이더에서 가닥별로 비교한다.</summary>
     public void AddCast(Vector2 foot, float rise, float alpha, float seed) =>
-        _flames.Add(new Flame(foot, new Vector2(64f, 60f), rise, alpha, seed, foot.Y, foot.Y + 14f, Cast: true));
+        _flames.Add(new Flame(foot, new Vector2(64f, 60f), rise, alpha, seed, foot.Y, foot.Y + 14f, FlameKind.Cast));
 
     /// <summary>
     /// 파이어 월 불기둥(빛 곱한 뒤, 장판 층 다음). <paramref name="iso"/>·<paramref name="depth"/> = 3D 방 깊이(없으면 안 가림), <paramref name="ground"/> = 바닥 y 버퍼.
@@ -193,18 +194,27 @@ public sealed class VolumeFireArt : IDisposable
         var p = Common(world, size, iso, ground, camera, viewSize, time);
         var wall = _effect.Techniques["Wall"];
         var torch = _effect.Techniques["Torch"];
+        var candle = _effect.Techniques["Candle"];
+        var brazier = _effect.Techniques["Brazier"];
         var cast = _effect.Techniques["Cast"];
         batch.Begin(SpriteSortMode.Immediate, BlendState.AlphaBlend, SamplerState.LinearClamp, depth, RasterizerState.CullNone, _effect);
         foreach (var f in _flames)
         {
             if (f.Alpha <= 0.01f) continue;
-            _effect.CurrentTechnique = f.Cast ? cast : f.TorchLean.HasValue ? torch : wall;
-            var tilt = f.TorchLean is float lean ? (byte)((lean + 1f) * 127.5f) : (byte)0;
+            _effect.CurrentTechnique = f.Kind switch
+            {
+                FlameKind.Torch => torch,
+                FlameKind.Candle => candle,
+                FlameKind.Brazier => brazier,
+                FlameKind.Cast => cast,
+                _ => wall,
+            };
+            var tilt = f.Kind is FlameKind.Cast or FlameKind.Wall ? (byte)0 : (byte)((f.Lean + 1f) * 127.5f);
             p["FootY"]?.SetValue(f.GroundY);
             // 시전은 발 앞쪽으로도 불이 돌아서 아래 여백을 더 둔다.
             var w = f.Size.X;
             var h = f.Size.Y;
-            batch.Draw(pixel, new XnaVector2(f.Foot.X - w * 0.5f, f.Foot.Y - h * (f.Cast ? 0.74f : 0.9f)), null,
+            batch.Draw(pixel, new XnaVector2(f.Foot.X - w * 0.5f, f.Foot.Y - h * (f.Kind == FlameKind.Cast ? 0.74f : 0.9f)), null,
                 new Color((byte)(f.Seed * 255f), (byte)(f.Rise * 255f), tilt, (byte)(f.Alpha * 255f)), 0f, XnaVector2.Zero,
                 new XnaVector2(w / pixel.Width, h / pixel.Height), SpriteEffects.None,
                 depth is null ? 0f : Math.Clamp(f.DepthY / 4096f, 1e-5f, 1f));
@@ -214,8 +224,10 @@ public sealed class VolumeFireArt : IDisposable
         {
             _haze.Clear();
             foreach (var f in _flames)
-                if (!f.Cast && f.Alpha > 0.01f) _haze.Add(new HazeItem(f.Foot, f.Size.X * HazeWidthMul, f.Size.Y * 0.9f * HazeHeightMul, f.Seed, f.Rise * f.Alpha * (f.TorchLean.HasValue ? 0.28f : 1f)));
-            DrawHaze(batch, pixel, scene, p);
+                if (f.Kind is not (FlameKind.Cast or FlameKind.Candle) && f.Alpha > 0.01f)
+                    _haze.Add(new HazeItem(f.Foot, f.Size.X * HazeWidthMul, f.Size.Y * 0.9f * HazeHeightMul, f.Seed,
+                        f.Rise * f.Alpha * (f.Kind == FlameKind.Torch ? 0.28f : f.Kind == FlameKind.Brazier ? 0.45f : 1f)));
+            if (_haze.Count > 0) DrawHaze(batch, pixel, scene, p);
         }
     }
 
