@@ -21,7 +21,7 @@ namespace DiabloDefenceRemastered.Scenes;
 /// <item>구울 넝마주이 — 물약 채우기(체력 1·마나 0, 칸 3), 금화가 모자람.</item>
 /// <item>구울 넝마주이 — 물약 칸 가득(채우기 살 수 없음).</item>
 /// <item>일시정지 빌드·장비 목록, 순간이동 1/2 "못 함"(칸 테 붉음 — 보스 묶음 B).</item>
-/// <item>결과 화면(<c>얻은 금화 · 쓴 금화</c>·장비 여섯 칸).</item>
+/// <item>결과 화면(방 메달·전투 기록·주문별 피해·장비 여섯 칸).</item>
 /// <item>마을(영구 성장 — 2026-11-20 메뉴형 마을).</item>
 /// <item>체력·마나 구슬 — 가득·일부·빈 상태와 회복 예정량 비교.</item>
 /// <item>보스 체력바 — 네 줄 배치와 우두머리 등급.</item>
@@ -217,7 +217,12 @@ public sealed class UiPreviewScene(AppServices app) : IScene
                 var act = RunPlanner.Root(defs);
                 if (act is null) break;
                 var result = new RunResult(act.Id, _flow.DefaultHero()?.Id ?? "", false, new RunDepth(1, 6), act.Id, 612f, 14, 1534, 1240);
-                var summary = new ResultSummary(result, app.Options.Seed, act, _flow.DefaultHero(), act, [], [], null, 980, [.. hero.Equipment]);
+                string[] rewards = ["reward_tome", "reward_chest", "reward_potion", "reward_peddler", "reward_elixir", "reward_shards"];
+                var rooms = rewards.Select((id, i) => new RoomRecord(1, i + 1, "", "", id, null, 0, 0, 0, 14)).ToArray();
+                List<WeaponDamageLine> spells = [];
+                foreach (var (id, damage) in new[] { ("firebolt", 68724), ("charged_bolt", 39680), ("chain_lightning", 21728), ("blizzard", 8450) })
+                    if (defs.Weapons.TryGet(id, out var def)) spells.Add(new WeaponDamageLine(def, damage, damage / result.RunTime));
+                var summary = new ResultSummary(result, app.Options.Seed, act, _flow.DefaultHero(), act, rooms, spells, null, 980, [.. hero.Equipment], 35);
                 _result = new ResultScene(_flow, summary);
                 break;
             }
