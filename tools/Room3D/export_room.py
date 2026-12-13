@@ -1089,8 +1089,7 @@ def lump_dome(bm, uvl, cx, cy, rx, ry, h, rough=0.15, uvs=1.6, base=0.0):
 NICHE_FOOT, NICHE_TOP = 0.3, 0.06   # 뼈 더미 앞면이 벽 면(0.1)에서 방 쪽으로 나온 거리 — 밑동·꼭대기(벽감 밖으로 비스듬히 쏟아짐)
 
 def bone_niche(along_y, t, h):
-    """벽감(niche_a·niche_b 와 같은 자리·폭 1.3·깊이 0.35)에 높이 h 까지 쌓은 뼈. 앞면은 밑동이 벽 면보다 NICHE_FOOT 나오고 위로 갈수록 들어가며(꼭대기 NICHE_TOP 안쪽),
-    윗줄은 울퉁불퉁. 벽 면 안쪽에만 두면 게임 빛 셰이더가 높이 지도(칸당 8×8 텍셀)의 벽 기둥 속으로 보고 늘 그림자로 칠해 검게 보였다(2026-12-04 캡처)."""
+    """뒤 벽감 바닥의 잔뼈 층. 예전 더미의 배치 난수와 높이 h를 유지하고 큰 뼈는 관 배치 후에 쌓는다."""
     bm = bmesh.new(); uvl = bm.loops.layers.uv.verify()
     r = bmesh.ops.create_cube(bm, size=1.0)
     if along_y: c, s = (-0.11, -t, h / 2), (0.3, 1.28, h)       # 왼쪽 위 벽(벽 면 x 0.1 — 방은 +X)
@@ -1104,12 +1103,16 @@ def bone_niche(along_y, t, h):
         if along_y and v.co.x > 0.03: v.co.x = 0.1 + out
         if not along_y and v.co.y < -0.03: v.co.y = -0.1 - out
         if v.co.z > h - 1e-3: v.co.z += rnd.uniform(-0.06, 0.05)    # 윗줄 해골·뼈가 고르지 않게
+        v.co.z *= .53
+        if along_y: v.co.x = min(.15, v.co.x)
+        else: v.co.y = max(-.15, v.co.y)
     face_uv(bm, bm.faces, uvl, 1.8, (rnd.random(), rnd.random()))
     for f in bm.faces:
         f.smooth = True
     for e in bm.edges:
         if e.is_manifold and e.calc_face_angle() > 0.9: e.smooth = False
-    mesh_obj(f'bones_{"a" if along_y else "b"}{t}', bm, BONE_STACK)
+    obj = mesh_obj(f'bones_{"a" if along_y else "b"}{t}', bm, BONE_PILE)
+    obj['fill_height'] = h
 
 def shrouded(cx, cy, ang):
     """수의에 싸여 누운 시신: 길쭉한 몸(발 쪽이 좁고 낮음) + 머리 둥근 끝 + 천 주름 흔들기. (cx, cy) = 가운데, ang = 머리 쪽 방향."""
@@ -1540,8 +1543,229 @@ def surround(along_y, t, width, spring):
             bmesh.ops.recalc_face_normals(stone, faces=faces)
     ashlar(loc_pt(along_y, t, 0.16, spring+width*math.sin(math.pi/3)+0.065), (0.32, 0.32, 0.33))
 
+# 눈구멍과 코의 윤곽이 무너지지 않도록 두개골은 잔뼈의 면 축소 단계에서 분리한다.
+skull_parts = {}
+
+def relics(c, n, width, height, seed, front=False, arched=False, full=False):
+    """c는 선반 바닥의 뒤쪽 가운데. u는 선반 길이, n은 벽에서 방 쪽, up은 높이."""
+    rng = random.Random(seed)
+    u = up.cross(n)
+    mat = FRONT_BONES if front else BONE_STACK
+    if mat not in panels:
+        bm = bmesh.new()
+        panels[mat] = bm, bm.loops.layers.uv.verify()
+    bm, uv = panels[mat]
+
+    if mat not in skull_parts:
+        heads = bmesh.new()
+        skull_parts[mat] = heads, heads.loops.layers.uv.verify()
+    heads, head_uv = skull_parts[mat]
+
+    def face(verts, coords, mesh=bm, layer=uv):
+        f = mesh.faces.new(verts)
+        f.smooth = True
+        for loop, st in zip(f.loops, coords): loop[layer].uv = st
+
+    def patch(verts, coords):
+        face(verts, coords, heads, head_uv)
+
+    def skull(p, r):
+        # 이마·눈구멍·광대·윗니를 따라 단면을 만들고 뒤통수를 둥글게 감싼다.
+        # bone_stack 첫 줄에서 한 얼굴씩만 읽어 앞면과 실제 눈구멍 위치를 맞춘다.
+        s,t = rng.choice(((.052,.093),(.162,.101),(.266,.090),(.384,.082),(.496,.095)))
+        yaw = (.38 if n.y else -.38) + rng.uniform(-.58,.58)
+        pitch = rng.uniform(.08,.55)
+        roll = rng.uniform(-0.42,0.42) if rng.random() < .8 else rng.choice((-1,1))*1.12
+        forward = n*math.cos(yaw) + u*math.sin(yaw)
+        right = u*math.cos(yaw) - n*math.sin(yaw)
+        vertical = up*math.cos(pitch) - forward*math.sin(pitch)
+        forward = forward*math.cos(pitch) + up*math.sin(pitch)
+        xaxis = right*math.cos(roll) + vertical*math.sin(roll)
+        zaxis = vertical*math.cos(roll) - right*math.sin(roll)
+        # 정면의 각 줄은 콧등부터 관자놀이까지 다섯 점을 좌우로 반사한다.
+        # 눈과 코는 면을 비워 둔 뒤 테두리에서 뒤로 들어가는 벽과 어두운 바닥을 따로 잇는다.
+        grid, tex = [], []
+        for j,(z, width, depth) in enumerate((
+                (-1.00, (.11,.23,.34,.44), (1.00,.99,.95,.88,.74)),  # 윗니
+                (-.79, (.14,.27,.40,.55), (1.03,1.02,.97,.89,.63)),
+                (-.61, (.19,.37,.56,.73), (1.02,.99,.89,.78,.41)),
+                (-.31, (.15,.47,.77,.99), (1.12,.99,.88,.79,.31)),   # 광대
+                ( .02, (.13,.49,.85,.97), (1.07,.98,.91,.70,.24)),
+                ( .35, (.20,.49,.77,.98), (1.01,1.03,.98,.77,.27)),  # 눈썹뼈
+                ( .61, (.20,.46,.72,.92), (.91,.89,.82,.64,.18)),
+                ( .85, (.17,.39,.58,.73), (.70,.67,.58,.45,.09)),
+                (1.02, (.12,.24,.36,.45), (.36,.34,.29,.21,.04)))):
+            row, st = [], []
+            for i in range(-4,5):
+                k = abs(i)
+                x = math.copysign(width[k-1],i) if i else 0
+                h = z
+                # 앞니 사이와 송곳니 옆이 살짝 들어가도록 끝과 뿌리를 엇갈리게 놓는다.
+                if j == 0: h += (.06,-.04,.09,.00,.19)[k]
+                if j == 2 and k == 0: h += .06
+                if j == 3 and k in (1,3): h += .085
+                if j == 5 and k in (1,3): h -= .095
+                if j == 8: h += .065*(1-(k/4)**2)
+                d = depth[k]
+                if j < 2 and k % 2: d += .075 if j == 0 else .045
+                row.append(heads.verts.new(p + r*(xaxis*x + zaxis*h + forward*d)))
+                st.append((s+x*.052, 1-t+h*.054))
+            grid.append(row)
+            tex.append(st)
+
+        cavities = ((1,3,3,5),(5,3,7,5),(3,2,5,4))
+        for j in range(8):
+            for i in range(8):
+                if any(x0 <= i < x1 and z0 <= j < z1 for x0,z0,x1,z1 in cavities): continue
+                patch((grid[j][i],grid[j][i+1],grid[j+1][i+1],grid[j+1][i]),
+                      (tex[j][i],tex[j][i+1],tex[j+1][i+1],tex[j+1][i]))
+
+        for x0,z0,x1,z1 in cavities:
+            nose = x0 == 3
+            outline = [(x0,z0),(x0+1,z0),(x1,z0),(x1,z0+1),
+                       (x1,z1),(x1-1,z1),(x0,z1),(x0,z1-1)]
+            if nose:
+                outline = [(3,2),(4,2),(5,2),(5,3),(4,4),(3,3)]
+                for tri in (((3,3),(4,4),(3,4)), ((4,4),(5,3),(5,4))):
+                    patch([grid[j][i] for i,j in tri], [tex[j][i] for i,j in tri])
+            edge = [grid[j][i] for i,j in outline]
+            st = [tex[j][i] for i,j in outline]
+            center = sum((v.co for v in edge), Vector()) / len(edge)
+            # 바깥 단면과 깊은 곳 사이에 둥근 골연을 만든다. 눈썹 쪽은 더 도드라지게 한다.
+            lip, lip_uv = [], []
+            for i,v in enumerate(edge):
+                nxt = edge[(i+1)%len(edge)]
+                q = v.co*.75 + (edge[i-1].co+nxt.co)*.125
+                for point in (q, (v.co+nxt.co)*.5):
+                    offset = (point-center)*(.86 if nose else .94)
+                    lift = .024 if nose else .052 + .12*offset.dot(zaxis)/r
+                    lip.append(heads.verts.new(center + offset + forward*(r*lift)))
+                    delta = (lip[-1].co-p)/r
+                    lip_uv.append((s+delta.dot(xaxis)*.052, 1-t+delta.dot(zaxis)*.054))
+            inner = [heads.verts.new(center + (v.co-center)*.79 - forward*r*(.27 if nose else .43)) for v in lip[::2]]
+            uc, vc = s+(x0-3)*.013, 1-t-(.018 if nose else 0)
+            inside = [(uc+(a-uc)*.45,vc+(b-vc)*.45) for a,b in st]
+            for i in range(len(edge)):
+                # 돌출부만 점을 두 배로 두고 양쪽을 삼각형으로 연결한다.
+                j = 2*i
+                for ring, uv_ring, outside in ((edge,st,True),(inner,inside,False)):
+                    vs = (ring[i-1], ring[i], lip[j], lip[j-1], lip[j-2])
+                    ts = (uv_ring[i-1], uv_ring[i], lip_uv[j], lip_uv[j-1], lip_uv[j-2])
+                    for tri in ((0,1,3),(1,2,3),(0,3,4)):
+                        order = tri if outside else tri[::-1]
+                        patch([vs[k] for k in order], [ts[k] for k in order])
+            # 깊은 곳에는 빛을 거의 반사하지 않는 기존 줄눈 재질을 쓴다.
+            panel_face(MORTAR, [v.co for v in inner], inside)
+
+        # 뒤통수는 가려지는 곳이라 정면 둘레의 절반만 따라간다.
+        rim = grid[0] + [row[-1] for row in grid[1:-1]] + grid[-1][::-1] + [row[0] for row in grid[-2:0:-1]]
+        back = heads.verts.new(p - forward*r + zaxis*(.12*r))
+        mid, rear = [], []
+        for v in rim[::2]:
+            d = v.co-p
+            x, z = d.dot(xaxis), d.dot(zaxis)
+            mid.append(heads.verts.new(p + xaxis*(x*.99) + zaxis*(z*.94+.055*r) - forward*(.24*r)))
+            rear.append(heads.verts.new(p + xaxis*(x*.69) + zaxis*(z*.64+.13*r) - forward*(.72*r)))
+        def crown(v):
+            q = (v.co-p)/r
+            return (s + q.dot(xaxis)*.027, 1-t+.034+q.dot(zaxis)*.016)
+        for i,v in enumerate(mid):
+            for vs in ((rim[2*i],rim[2*i-1],v), (rim[2*i-1],rim[2*i-2],mid[i-1],v),
+                       (v,mid[i-1],rear[i-1],rear[i]), (rear[i],rear[i-1],back)):
+                patch(vs, [crown(q) for q in vs])
+
+    def bone(a, b, r):
+        # 마디로 갈수록 두 갈래로 부풀고 가운뎃대는 완만하게 휜다.
+        axis = (b-a).normalized()
+        side = axis.cross(n).normalized()
+        across = axis.cross(side)
+        s = rng.choice((.024,.236,.354,.466))
+        prev = []
+        for k,thick in ((0,.90),(.065,1.58),(.19,.83),(.52,.68),(.81,.79),(.94,1.52),(1,.89)):
+            center = a.lerp(b,k) + side*(r*.55*math.sin(k*math.pi))
+            row = []
+            for i in range(8):
+                angle = math.tau*i/8
+                bulge = 1+.16*math.cos(2*angle) if k < .1 or k > .9 else 1
+                row.append(bm.verts.new(center + (side*math.cos(angle)+across*math.sin(angle))*(thick*r*bulge)))
+            if prev:
+                for i in range(8):
+                    v0, v1 = .946+i*.0025, .9485+i*.0025
+                    face((prev[i-1],prev[i],row[i],row[i-1]),
+                         ((last,v0),(last,v1),(s+k*.06,v1),(s+k*.06,v0)))
+            else:
+                cap = [(s+.01*math.cos(i*math.tau/8),.956+.01*math.sin(i*math.tau/8)) for i in range(8)]
+                face(row[::-1], cap[::-1])
+            prev, last = row, s+k*.06
+        face(row, cap)
+
+    def fragments(base, span, h, depth):
+        # 쌓인 뼈의 단면이 두개골 밑을 받친다. 얼굴이 없는 마디 부분만 각 층에 다르게 감는다.
+        layers = max(1,round(h/.17))
+        x = span/2
+        prev = []
+        for j in range(layers+1):
+            row = []
+            for k in range(5):
+                z = h*j/layers + (rng.uniform(-.018,.018) if j else 0)
+                d = depth + rng.uniform(-.028,.02) - .035*j/layers
+                row.append(bm.verts.new(base + u*(k/2-1)*x + n*d + up*z))
+            if prev:
+                s = rng.random()
+                for k in range(4):
+                    t = s + k*span/6
+                    face((prev[k],prev[k+1],row[k+1],row[k]),
+                         ((t,.748),(t+span/6,.748),(t+span/6,.844),(t,.844)))
+            prev = row
+        # 옆과 윗면도 막아 사선에서 틈 사이로 배경이 비치지 않게 한다.
+        rear = [bm.verts.new(v.co - n*(v.co-base).dot(n)) for v in row]
+        for k in range(4):
+            t = s + k*span/6
+            face((row[k],row[k+1],rear[k+1],rear[k]),
+                 ((t,.844),(t+span/6,.844),(t+span/6,.75),(t,.75)))
+        for i,shift in ((0,1),(4,-1)):
+            a = row[i]
+            b = rear[i]
+            low = base - u*x*shift
+            d = bm.verts.new(low+n*depth)
+            f = bm.verts.new(low)
+            face((b,a,d,f) if i else (a,b,f,d), ((s,.84),(s+.07,.84),(s+.07,.75),(s,.75)))
+
+    # 선반마다 쌓인 높이와 비탈 방향을 바꾼다. 뼈가 남긴 틈에는 어두운 안쪽 면이 보인다.
+    count = max(2,round(width/rng.uniform(.28,.33)))
+    step = width/count
+    slope = rng.choice((-1,1))
+    for i in range(count):
+        x = (i+.5)*step - width/2
+        t = 2*x/width
+        limit = height
+        if arched:
+            limit = math.sqrt(max(0,1.3**2-(.65+abs(x)+.09)**2))-.06
+        fill = .86 + slope*t*.13 if full else .66 + slope*t*.34
+        if arched: fill = rng.uniform(.62,.91)
+        top = max(.22,limit*fill*rng.uniform(.84,1.05))
+        radius = min(.128,step*.43,top*.38)*rng.uniform(.87,1.05)
+        levels = 2 if top > radius*3.95 and (rng.random() < .73 or top > .63) else 1
+        base = c + u*x
+        support = min(.235, max(.055,top - radius*1.98*levels))
+        depth = rng.uniform(.145,.195)
+        fragments(base, step*1.02, support+radius*.35, depth)
+        for j in range(levels):
+            z = support + radius*(.88+1.87*j)
+            shift = rng.uniform(-.022,.022) + (slope*.056 if j else 0)
+            p = base + u*shift + up*z + n*(depth-.018-j*.038)
+            skull(p, radius)
+        # 선반 바닥과 해골 사이에 짧은 뼈를 엇갈리게 쌓고 맨 앞쪽은 돌턱 바로 위에 눕힌다.
+        for j in range(2 if support > .125 else 1):
+            half = min(rng.uniform(.14,.26),width/2-.02)
+            offset = max(half-width/2,min(width/2-half,x+rng.uniform(-.06,.06)))
+            z = rng.uniform(.032,.048) if j == 0 else support*.66
+            mid = c + u*offset + up*z + n*(depth+.032)
+            delta = u*half + up*rng.uniform(-1,1)*min(.095,z-.023) + n*rng.uniform(-.018,.018)
+            bone(mid-delta,mid+delta,rng.uniform(.017,.028))
+
 def arch_bones(along_y, t):
-    """선반 위부터 아치 꼭짓점까지 뼈를 채운다. 쇠 십자가는 그대로 드러낸다."""
+    """아치 안쪽 빈 공간은 어둡게 남기고 선반 위에 뼈를 쌓는다."""
     n = Vector((1,0,0)) if along_y else Vector((0,-1,0))
     u = up.cross(n)
     c = loc_pt(along_y, t, 0.09, 1.2)
@@ -1551,7 +1775,8 @@ def arch_bones(along_y, t):
         x0 = 1.3*math.cos(a)-0.63; x1 = 1.3*math.cos(b)-0.63
         z0 = 1.3*math.sin(a); z1 = 1.3*math.sin(b)
         pts = ((-x0,z0), (x0,z0), (x1,z1), (-x1,z1))
-        panel_face(BONE_STACK, [c + u*x + up*z for x,z in pts], [(0.5+x/2.4,z/2.4) for x,z in pts])
+        panel_face(MORTAR, [c - n*.105 + u*x + up*z for x,z in pts], [(0.5+x/2.4,z/2.4) for x,z in pts])
+    relics(c - n*.078 + up*.045, n, 1.22, 1.04, f'arch:{t}:{along_y}', arched=True)
 
 def memorial(c):
     """모서리 돌기둥 네 개가 묘판을 감싸고, 돌림 몰딩 위에 뚜껑 달린 유골함이 앉는다."""
@@ -1563,7 +1788,9 @@ def memorial(c):
             ashlar(c + Vector((x,y,1.22)), (0.125,0.125,1.62), 0.005)
     for n in (Vector((1,0,0)), Vector((0,-1,0))):
         p = c + n*0.382 + up*1.22
-        panel(BONE_STACK, p, up.cross(n), up, 0.6, 1.6, (0,0,0.32,0.85))
+        panel(MORTAR, p, up.cross(n), up, 0.6, 1.6)
+        for z in (-.8,.58):
+            relics(p + up*z - n*.07, n, .55, .21, f'memorial:{p}:{z}', full=True)
         panel(SLAB, p+n*0.006, up.cross(n), up, 0.59, 1.16, (0.012,0.02,0.488,0.98))
     urn = bmesh.new(); uv = urn.loops.layers.uv.verify()
     lathe_bm(urn, uv, c.x, c.y, [(0,2.33), (0.21,2.33), (0.21,2.4), (0.13,2.45), (0.26,2.61),
@@ -1572,7 +1799,7 @@ def memorial(c):
     candle_cluster(wax, wax_uv, c.x+0.55, c.y-0.55, 0, 5, 1)
 
 def bone_shelf(c, n, width, height, front=False):
-    """벽 앞에 내민 돌 선반. 뼈 단면을 상하 돌턱과 양옆 기둥보다 안으로 들인다."""
+    """돌턱 안쪽에 어두운 뒷면을 두고 폭과 단 높이에 맞춰 유골을 쌓는다."""
     u = up.cross(n)
     def beam(x, z, w, h):
         dims = (0.31,w,h) if n.x else (w,0.31,h)
@@ -1580,11 +1807,16 @@ def bone_shelf(c, n, width, height, front=False):
     beam(0, 0.075, width, 0.15)
     beam(0, height-0.075, width, 0.15)
     for side in (-1,1): beam(side*(width/2-0.075), height/2, 0.15, height-0.3)
-    p = c + up*(height/2) + n*0.12
-    s = rnd.random()
-    panel(FRONT_BONES if front else BONE_STACK, p, u, up, width-0.28, height-0.28, (s,0,s+(width-0.28)/2.45,(height-0.28)/2.45))
+    p = c + up*(height/2) + n*.025
+    seed = rnd.random()
+    panel(MORTAR, p, u, up, width-.28, height-.28)
+    if height > 1.3:
+        relics(c + up*.15, n, width-.30, height/2-.20, seed, full=True)
+        relics(c + up*(height/2+.045), n, width-.30, height/2-.20, 1-seed)
+    else:
+        relics(c + up*.15, n, width-.30, height-.30, seed, front=front)
     if height > 1.3: beam(0, height/2, width-0.28, 0.09)
-    # 장식은 모든 선반의 배치를 정한 뒤에 깎아 기존 선반의 위치와 질감 좌표를 유지한다.
+    # 장식은 모든 선반의 배치를 정한 뒤에 깎아 기존 선반의 위치를 유지한다.
     mouldings.append((c,n,width,height,front))
 
 def shelf_trim(c,n,width,height,front):
@@ -1606,6 +1838,11 @@ for along_y in (True, False):
     for t in spots:
         surround(along_y, t, 1.3, 1.2)
         if along_y or t != spots[1]: arch_bones(along_y, t)
+        base = bpy.data.objects.get(f'bones_{"a" if along_y else "b"}{t}')
+        if base is not None:
+            normal = Vector((1,0,0)) if along_y else Vector((0,-1,0))
+            relics(loc_pt(along_y, t, .01, .01), normal, 1.23, base['fill_height'],
+                   f'{mdef["id"]}:{MIRROR}:{base.name}', full=True)
     if ('nw' if along_y else 'ne') in gates: surround(along_y, GATE_AT, 1.8, 1.5)
     n = Vector((1,0,0)) if along_y else Vector((0,-1,0))
     # 앞벽은 창과 빠진 돌을 비워 두고 바깥쪽에 납골함을 단다.
@@ -1711,7 +1948,10 @@ if front_stone.verts: mesh_obj('front_shelves', front_stone, FRONT)
 else: front_stone.free()
 if wax.verts: mesh_obj('crypt_wax', wax, WAX)
 else: wax.free()
-for mat, (bm, _) in panels.items(): mesh_obj('lid_inlay', bm, mat)
+for mat, (bm, _) in panels.items():
+    obj = mesh_obj('lid_inlay', bm, mat)
+    if mat in (BONE_STACK, FRONT_BONES): simplify_prop(obj, .36)
+for mat, (heads, _) in skull_parts.items(): mesh_obj('lid_skulls', heads, mat)
 rnd = _main_rnd
 
 # ── 빛(굽기용 — 고른 하늘 + 왼쪽 위 약한 해) ──
