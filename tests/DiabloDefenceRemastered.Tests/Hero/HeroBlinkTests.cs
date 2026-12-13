@@ -151,6 +151,20 @@ public sealed class HeroBlinkTests
         Assert.Equal(Right, t.Hero.BlinkDir);
     }
 
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(80, 0)]
+    public void PerfectDodge_CountsOnlyIntersectingProjectiles(int offset, int expected)
+    {
+        var t = World();
+        var pj = CombatKit.Projectile("t_pj_bullet", 5f, 600f, range: 900f, blocked: false);
+        var start = t.Hero.Pos + Right * 40 + new Vector2(0, offset);
+        t.World.Spawner.SpawnProjectile(new EnemyProjectileSpawn(pj, start, -Right, 9, EntityId.None));
+        t.AppTick(Blink(Right));
+        for (var i = 1; i < 12; i++) t.AppTick();
+        Assert.Equal(expected, t.World.RunStats.PerfectDodges);
+    }
+
     [Fact]
     public void InvulnerableOnPress_BulletPasses_RecoveryIsVulnerable()
     {

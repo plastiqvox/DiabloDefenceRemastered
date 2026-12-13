@@ -51,6 +51,8 @@ public enum DamageCause : byte
     Hazard,
     /// <summary>예고된 지연 폭발(<c>telegraphed_blast</c>).</summary>
     Telegraph,
+    Charge,
+    Explosion,
 }
 
 /// <summary>

@@ -221,6 +221,15 @@ public sealed partial class World
     /// 판 누적 기록. 방 월드는 <c>Run.Stats</c> 를 가리키고(v0.7 — 방 사이에 이어짐), 방 없는 월드는 새로 만든다. 지우는 곳이 없다(v0.7.1, 3.6).
     /// </summary>
     public RunStats RunStats { get; }
+    public string? FatalEnemy { get; internal set; }
+    public DamageCause FatalCause { get; internal set; }
+
+    /// <summary>회복 후 체력을 적용하고 실제 증가분만 센다. 시작 체력과 장비 교체는 제외한다.</summary>
+    internal void ApplyHealing(float hp)
+    {
+        RunStats.Healing += MathF.Max(0f, hp - Hero.Hp);
+        Hero.Hp = hp;
+    }
 
     // ── WP4 가 쓰고 WP5·WP6 이 읽는 것 ─────────────────────────────────
 

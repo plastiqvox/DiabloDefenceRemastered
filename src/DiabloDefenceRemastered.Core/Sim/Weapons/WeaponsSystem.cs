@@ -55,8 +55,9 @@ public sealed class WeaponsSystem : ISimSystem
         return duration > 0f ? Math.Clamp(slot.Cooldown / duration, 0f, 1f) : 0f;
     }
 
-    private static void Fired(World world, Hero hero, WeaponDef def)
+    private static void Fired(World world, Hero hero, WeaponDef def, int level)
     {
+        world.RunStats.Cast(def, level);
         world.Presentation.Cue(new CueEvent(world.Tick, CueKind.WeaponFired, hero.Pos, def));
         if (hero.Intent.Kind == MoveKind.Hold && !(hero.Anim.Clip == def.CastClip && !hero.Anim.Done)) hero.Anim.Play(def.CastClip, loop: false);
         hero.CastAnimSpell = def;   // 같은 동작이 이어 재생 중이어도 원소는 방금 쏜 주문(그리기 — Particles.CastElement)
@@ -139,7 +140,7 @@ public sealed class WeaponsSystem : ISimSystem
             slot.Pattern.Angle = MathF.Atan2(dir.Y, dir.X);
             slot.Pattern.Active = true;
             hero.SpellCastTotal = 0f;   // 단계 시전 그림의 발사 시각(채널은 곧바로)
-            Fired(world, hero, def);
+            Fired(world, hero, def, slot.Level);
             return;
         }
         slot.Cooldown = stats.HasCooldown ? stats.Cooldown : 0f;
@@ -168,7 +169,7 @@ public sealed class WeaponsSystem : ISimSystem
             slot.Cooldown = 0f;
             return;
         }
-        Fired(world, hero, def);
+        Fired(world, hero, def, slot.Level);
     }
 
     /// <summary>

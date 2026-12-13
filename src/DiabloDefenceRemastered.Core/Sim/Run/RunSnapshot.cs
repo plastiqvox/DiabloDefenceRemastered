@@ -11,7 +11,7 @@ namespace DiabloDefenceRemastered.Core.Sim.Run;
 /// <list type="bullet">
 /// <item><see cref="Carry"/> 는 <see cref="IHeroCarry"/> 가 없는 판(WP3 없는 시험)에서만 null — 등록 여부와 null 여부가 다르면 불일치.</item>
 /// <item><see cref="Format"/>: 짐·<see cref="RunStats"/>·<see cref="FairnessCounters"/>·<see cref="RoomRecord"/>·<see cref="RunDepth"/>·이 record 의 모양이 바뀌면 <see cref="CurrentFormat"/> 을 올린다
-/// (모양 지문 시험이 지킴). 다른 <see cref="Format"/> 의 저장은 버린다(R41 — "없는 값 = 기본" 규칙을 두지 않음).</item>
+/// (모양 지문 시험이 지킴). 표시용 통계만 추가한 18은 17도 변환해 읽으며 나머지 불일치는 거부한다.</item>
 /// </list>
 /// </summary>
 /// <param name="NextActRoomsHash">다음 액트 <c>rooms</c> 표 해시(<see cref="RoomsHash"/> — 8.3 깊이 기록과 같은 식).</param>
@@ -27,19 +27,19 @@ public sealed record RunSnapshot(int Format, ulong Seed, string StartActId, stri
     /// 액트 1 보스 방 문 단계의 계단 저장(<c>RunSession.CanSuspend</c> — 다음 액트가 있으면 열림)으로 판 2 저장을 해 둔 사용자는 그 판 하나를 잃는다(8.3, 6.20 ⑮ 가 받아들임).
     /// 4 — <c>StatKey.BlinkDistance</c>(2026-11-13 순간이동 1칸·96px 시작, 숙련이 거리를 늘림). 옛 판 3 의 계단 저장은 같은 식으로 버려진다.
     /// </summary>
-    public const int CurrentFormat = 17;   // 17: StatKey 바람 연계 whirl_burst·caught_pct(2026-12-04 — 뒤에 더함), 16: StatKey 바람 숙련 wind_pct·wind_pull(2026-12-04 — 뒤에 더함), 15: StatKey 패시브 재편(2026-12-03 — 옛 발동 키 9 빼고 원소 숙련·연계 키 13), 14: StatKey.CritDamage(2026-12-03 육성 재설계 — 정밀 카드), 13: StatKey.FrostSlow 없앰(2026-11-29 자동 스킬·서리 손길 없앰 — 뒤 키 번호가 당겨짐), 12: StatKey.ThornsDamage(2026-11-21 가시 패시브), 11: RoomRecord.Collapsed 없앰(2026-11-19 정리 안전장치 없앰), 10: StatKey.BlinkInvuln(2026-11-18 순간이동 숙련 Lv3), 9: StatKey 발동 패시브·CC 11(2026-11-15), 8: 짐 ManaPotions·RejuvPotions(2026-11-15 마나·회복 물약), 7: 무기 그릇 6 → 8(DamageByWeapon·짐 칸 길이 — 액티브 4 + 자동 4)
+    public const int CurrentFormat = 18;   // 18: 결과 화면 전투·주문·방 기록, 17: StatKey 바람 연계 whirl_burst·caught_pct(2026-12-04 — 뒤에 더함), 16: StatKey 바람 숙련 wind_pct·wind_pull(2026-12-04 — 뒤에 더함), 15: StatKey 패시브 재편(2026-12-03 — 옛 발동 키 9 빼고 원소 숙련·연계 키 13), 14: StatKey.CritDamage(2026-12-03 육성 재설계 — 정밀 카드), 13: StatKey.FrostSlow 없앰(2026-11-29 자동 스킬·서리 손길 없앰 — 뒤 키 번호가 당겨짐), 12: StatKey.ThornsDamage(2026-11-21 가시 패시브), 11: RoomRecord.Collapsed 없앰(2026-11-19 정리 안전장치 없앰), 10: StatKey.BlinkInvuln(2026-11-18 순간이동 숙련 Lv3), 9: StatKey 발동 패시브·CC 11(2026-11-15), 8: 짐 ManaPotions·RejuvPotions(2026-11-15 마나·회복 물약), 7: 무기 그릇 6 → 8(DamageByWeapon·짐 칸 길이 — 액티브 4 + 자동 4)
 
     /// <summary>
     /// <see cref="CurrentFormat"/> 의 모양 지문(v0.8.1, R41) — <see cref="ComputeShapeFingerprint"/> 가 이 값이어야 한다(시험). WP3·WP4 가 <c>RunStats</c> 조각에 멤버를 더하거나
     /// 짐 모양을 바꾸면 계산 값이 달라져 시험이 깨진다 → 고치는 사람이 <see cref="CurrentFormat"/> 을 올리고 이 값을 새 계산 값으로 바꾼다(옛 저장은 버려진다).
     /// </summary>
-    public const string ShapeFingerprint = "1e831000";   // 17: StatKey 바람 연계 (16 = "c029a110" — StatKey 바람 숙련) (15 = "8d988274" — StatKey 패시브 재편) (14 = "335b55df" — StatKey.CritDamage) (13 = "83a41f88" — StatKey.FrostSlow 없앰) (12 = "a3e05d16" — StatKey.ThornsDamage) (11 = "85527ddb" — RoomRecord.Collapsed 없앰) (10 = "1c8054b8" — StatKey.BlinkInvuln) (9 = "8b6b55c8" — StatKey 발동 패시브·CC) (8 = "935376f8" — 짐 마나·회복 물약 (7 은 모양 같음 — 무기 그릇 길이만) (6 = "c3e9aa44" — StatKey.MaxMana·ManaRegen(2026-11-15 마나) (5 = "b8df6b56" — RunStats.Shards·DeathDefiance(2026-11-15 영구 성장) (4 = "5bf3231e" — StatKey.BlinkDistance, 3 = "505f4283" — 보스 묶음 B 순간이동 키 셋·RunStats.Blinks, 2 = "4bf0bbef" — v0.9 WP1g)
+    public const string ShapeFingerprint = "5804156c";   // 18: 결과 화면 통계 (17 = "1e831000") 17: StatKey 바람 연계 (16 = "c029a110" — StatKey 바람 숙련) (15 = "8d988274" — StatKey 패시브 재편) (14 = "335b55df" — StatKey.CritDamage) (13 = "83a41f88" — StatKey.FrostSlow 없앰) (12 = "a3e05d16" — StatKey.ThornsDamage) (11 = "85527ddb" — RoomRecord.Collapsed 없앰) (10 = "1c8054b8" — StatKey.BlinkInvuln) (9 = "8b6b55c8" — StatKey 발동 패시브·CC) (8 = "935376f8" — 짐 마나·회복 물약 (7 은 모양 같음 — 무기 그릇 길이만) (6 = "c3e9aa44" — StatKey.MaxMana·ManaRegen(2026-11-15 마나) (5 = "b8df6b56" — RunStats.Shards·DeathDefiance(2026-11-15 영구 성장) (4 = "5bf3231e" — StatKey.BlinkDistance, 3 = "505f4283" — 보스 묶음 B 순간이동 키 셋·RunStats.Blinks, 2 = "4bf0bbef" — v0.9 WP1g)
 
     /// <summary>모양 지문에 드는 형(<see cref="RunSnapshot"/> 에서 닿는 형 전부).</summary>
     public static IReadOnlyList<Type> ShapeTypes { get; } =
         [typeof(RunSnapshot), typeof(HeroCarry), typeof(CarriedSlot), typeof(CarriedStat), typeof(CarriedEffect),
          typeof(CarriedEquip), typeof(EquipItem), typeof(RolledAffix),
-         typeof(RunStats), typeof(FairnessCounters), typeof(RoomRecord), typeof(RunDepth)];
+         typeof(RunStats), typeof(SpellTally), typeof(FairnessCounters), typeof(RoomRecord), typeof(RunDepth)];
 
     /// <summary>
     /// 모양 지문 계산: <see cref="ShapeTypes"/> 마다 공개 인스턴스 필드·속성의 (형 이름, 멤버 이름, 멤버 형)과,
@@ -127,7 +127,7 @@ public sealed record RunSnapshot(int Format, ulong Seed, string StartActId, stri
 
 /// <summary>
 /// 이어 하기 정의 불일치(v0.8 → v0.8.1, 3.6 "정의가 안 맞으면"): <c>Format</c> 다름, 시작·다음 액트·직업 없음, <c>rooms_hash</c>·액트 번호 다름, 짐의 정의 ID 없음,
-/// <c>DamageByWeapon</c> 길이 ≠ 6, <c>IHeroCarry</c> 등록 여부와 <c>Carry</c> null 여부가 다름, <c>IHeroCarry.Validate</c> 가 이유를 돌려줌. 모두 <c>Restore</c> 전에 본다.
+/// <c>DamageByWeapon</c> 길이 ≠ 8, <c>IHeroCarry</c> 등록 여부와 <c>Carry</c> null 여부가 다름, <c>IHeroCarry.Validate</c> 가 이유를 돌려줌. 모두 <c>Restore</c> 전에 본다.
 /// v0.9: 짐 장비의 기본 아이템·접사 ID, 만난 상인 ID 가 없음도 불일치.
 /// 앱은 저장을 버리고(이미 <c>TakeRun</c> 이 지움) 로그 한 줄 + 타이틀 한 줄(8.3).
 /// </summary>

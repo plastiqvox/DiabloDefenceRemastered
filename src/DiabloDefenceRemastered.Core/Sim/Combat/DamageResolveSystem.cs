@@ -55,6 +55,7 @@ public sealed class DamageResolveSystem : ISimSystem
                 ? DamageMath.StreamToEnemy(damage, r.DamagePct, crit, DamageMath.Round(armor), critBonus, ref e.StreamRemainder)
                 : DamageMath.HeroToEnemy(damage, r.DamagePct, crit, DamageMath.Round(armor), critBonus);
             e.Hp -= applied;
+            if (r.From == Faction.Hero) world.RunStats.Hit(world.Hero, r.WeaponSlot, applied, crit, e.Hp <= 0f);
             e.HitFlashTime = HitFlash;
             e.LastHurtTick = world.Tick;
             world.Events.Current.HitLanded.Add(new HitLanded(r.Attacker, e.Id, applied));
@@ -107,7 +108,11 @@ public sealed class DamageResolveSystem : ISimSystem
         var hero = world.Hero;
         if (world.Outcome != RunOutcome.Running || hero.Dead || r.From == Faction.Hero) return;
         // 보스 묶음 B(6.20 ⑱): 대시 무적 동안은 피해·넉백을 모두 버린다(장판·몸·폭발 — 탄은 HitHero 가 판정부터 하지 않음). IgnoreInvuln 만 지나간다
-        if (hero.BlinkInvulnTime > 0f && (r.Flags & DamageFlags.IgnoreInvuln) == 0) return;
+        if (hero.BlinkInvulnTime > 0f && (r.Flags & DamageFlags.IgnoreInvuln) == 0)
+        {
+            if (r.Amount > 0f && (r.Flags & DamageFlags.NoDamage) == 0) world.RunStats.Dodge(hero);
+            return;
+        }
         var dir = r.KnockbackDir.LengthSquared() > 1e-6f ? Vector2.Normalize(r.KnockbackDir) : Vector2.Zero;
         if ((r.Flags & DamageFlags.NoDamage) == 0)
         {
@@ -139,6 +144,7 @@ public sealed class DamageResolveSystem : ISimSystem
                 hero.AmplifyTime = Weapons.Elements.HeroAmplifyTime;
             }
             world.RunStats.DamageTaken += applied;
+            if (applied > 0) world.RunStats.SafeTicks = 0;
             world.Events.Current.HeroDamaged.Add(new HeroDamaged(r.Attacker, applied, (int)MathF.Ceiling(MathF.Max(0f, hero.Hp))));
             world.Events.Current.HitLanded.Add(new HitLanded(r.Attacker, EntityId.Hero, applied));
             var incoming = dir;
@@ -156,7 +162,8 @@ public sealed class DamageResolveSystem : ISimSystem
             if (hero.Hp <= 0f && world.RunStats.DeathDefiance > 0)
             {
                 world.RunStats.DeathDefiance--;
-                hero.Hp = MathF.Max(1f, hero.MaxHp * DefianceHeal);
+                hero.Hp = 0f;
+                world.ApplyHealing(MathF.Max(1f, hero.MaxHp * DefianceHeal));
                 hero.InvulnTime = MathF.Max(hero.InvulnTime, DefianceInvuln);
                 world.Presentation.Cue(new CueEvent(world.Tick, CueKind.HealOnEnter, hero.Pos, null));
                 return;
@@ -165,6 +172,8 @@ public sealed class DamageResolveSystem : ISimSystem
             {
                 hero.Hp = 0f;
                 hero.Dead = true;
+                world.FatalEnemy = world.Enemies.TryGet(r.Attacker, out var killer) ? killer.Def.Name : null;
+                world.FatalCause = r.Cause;
                 hero.Intent = MoveIntent.Hold;
                 hero.Anim.Play(ClipKind.Die, loop: false);
                 world.Presentation.Cue(new CueEvent(world.Tick, CueKind.HeroDied, hero.Pos, null));

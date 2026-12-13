@@ -26,7 +26,8 @@ public sealed class RunSession
     private float _hpIn = -1f;
     private int _potionsIn;
     private int _goldSpentIn;
-    private int _drunkIn;
+    private int _drunkIn, _killsIn, _combatIn;
+    private float _damageIn;
 
     public RunSession(GameDefs defs, ModuleContext modules, RunStart start)
     {
@@ -85,6 +86,16 @@ public sealed class RunSession
             Carry = snapshot.Carry,
         };
         Run.AddRooms(snapshot.Rooms);
+        if (snapshot.Format == 17)
+        {
+            Run.Stats.PartialHistory = true;
+            Run.Stats.DamageDealt = Run.Stats.DamageByWeapon.Sum();
+            if (snapshot.Carry is { } old)
+                Run.Stats.Spells = old.Weapons.Take(WeaponSlots.SlotCount)
+                    .Select((slot, i) => new SpellTally(slot.Id, slot.Level, 0, 0, Run.Stats.DamageByWeapon[i]))
+                    .Where(s => !string.IsNullOrEmpty(s.Id)).GroupBy(s => s.Id)
+                    .Select(g => g.First() with { Damage = g.Sum(s => s.Damage) }).ToArray();
+        }
         // 없어진 상인은 건너뜀(2026-11-28 smith·witch·healer → peddler — 만난 상인은 가중에만 쓰여 빠져도 판이 이어진다)
         foreach (var id in snapshot.MerchantsMet)
             if (_defs.Merchants.TryGet(id, out _)) Run.MeetMerchant(id);
@@ -302,6 +313,9 @@ public sealed class RunSession
         _potionsIn = h.Potions;
         _goldSpentIn = Run.Stats.GoldSpent;
         _drunkIn = Run.Stats.PotionsDrunk;
+        _killsIn = Run.Stats.Kills;
+        _damageIn = Run.Stats.DamageTaken;
+        _combatIn = Run.Stats.CombatTicks;
         return world;
     }
 
@@ -313,7 +327,7 @@ public sealed class RunSession
     {
         var stairs = Run.RoomIndex + 1 >= Run.Act.Rooms.Count;
         // v0.9.1: 계단 문을 나가는 틱에 마시던 회복을 바로 채운다 — 짐·계단 저장에 회복 중 상태를 넣지 않는다(6.19 "계단 저장", 기획 11.5)
-        if (stairs) FinishHeal(World.Hero);
+        if (stairs) FinishHeal(World);
 
         var carry = _modules.HeroCarry?.Capture(World);
         if (carry is not null) Run.Carry = carry;
@@ -346,15 +360,18 @@ public sealed class RunSession
         Run.AddRoom(new RoomRecord(plan.Act, plan.Number, plan.MapId, plan.GateIn, room.Reward?.Id, door,
                                    room.ClearTick, room.CleanupTicks, world.Tick, level,
                                    plan.Mirrored, room.BossClockTicks, world.Progression?.PicksLeft ?? -1,
-                                   _hpIn, Run.Stats.GoldSpent - _goldSpentIn, room.Shop?.MerchantId, _potionsIn, Run.Stats.PotionsDrunk - _drunkIn));
+                                   _hpIn, Run.Stats.GoldSpent - _goldSpentIn, room.Shop?.MerchantId, _potionsIn, Run.Stats.PotionsDrunk - _drunkIn,
+                                   Run.Stats.Kills - _killsIn, Run.Stats.DamageTaken - _damageIn, world.Hero.Hp,
+                                   Run.Stats.CombatTicks - _combatIn, room.RewardCollected));
         Run.ElapsedTicks += world.Tick;
         world.Fairness.AddTo(Run.Fairness);
     }
 
     /// <summary>마시던 서서히 회복의 남은 양을 바로 채운다(최대 체력에서 자름, 죽었으면 비우기만).</summary>
-    private static void FinishHeal(Hero hero)
+    private static void FinishHeal(World world)
     {
-        if (hero.Heal.Active && !hero.Dead) hero.Hp = MathF.Min(hero.MaxHp, hero.Hp + hero.Heal.Remaining);
+        var hero = world.Hero;
+        if (hero.Heal.Active && !hero.Dead) world.ApplyHealing(MathF.Min(hero.MaxHp, hero.Hp + hero.Heal.Remaining));
         hero.Heal = default;
     }
 
@@ -389,7 +406,8 @@ public sealed class RunSession
     {
         static RunSnapshotMismatchException Fail(string why) => new($"계단 저장을 이을 수 없다 — {why}");
 
-        if (s.Format != RunSnapshot.CurrentFormat) throw Fail($"저장 모양 판 {s.Format} ≠ 지금 {RunSnapshot.CurrentFormat}");
+        // 17에서 18로 바뀐 값은 표시 전용 통계뿐이다. 기존 계단 저장은 누락된 항목을 이어 하는 시점부터 센다.
+        if (s.Format is not (17 or RunSnapshot.CurrentFormat)) throw Fail($"저장 모양 판 {s.Format} ≠ 지금 {RunSnapshot.CurrentFormat}");
         if (!defs.Stages.TryGet(s.StartActId, out var startAct)) throw Fail($"시작 액트 '{s.StartActId}' 가 없다");
         if (!defs.Stages.TryGet(s.NextActId, out var nextAct)) throw Fail($"다음 액트 '{s.NextActId}' 가 없다");
         HeroClassDef? heroClass = null;
@@ -400,6 +418,9 @@ public sealed class RunSession
             ?? throw Fail($"다음 액트 '{nextAct.Id}' 가 시작 액트 '{startAct.Id}' 뒤의 next_act 사슬에 없다");
         if (actNumber != s.NextActNumber) throw Fail($"액트 '{nextAct.Id}' 의 번호가 바뀌었다({s.NextActNumber} → {actNumber})");
         if (s.Stats is null || s.Fairness is null || s.Rooms is null || s.MerchantsMet is null) throw Fail("판 기록(stats·fairness·rooms·merchants_met)이 없다");
+        if (s.Stats.Spells is null || s.Stats.Spells.Any(x => string.IsNullOrEmpty(x.Id))
+            || s.Stats.Spells.DistinctBy(x => x.Id).Count() != s.Stats.Spells.Length)
+            throw Fail("주문 기록이 올바르지 않다");
         if (s.Stats.DamageByWeapon is not { Length: WeaponSlots.SlotCount })
             throw Fail($"무기별 피해 칸이 {s.Stats.DamageByWeapon?.Length ?? 0}개다({WeaponSlots.SlotCount}개여야 함)");
 

@@ -60,6 +60,7 @@ public sealed class RoomState
     public RoomPlan Plan { get; }
     /// <summary>이 방을 정리하면 받는 보상. v0.8: 정예·보스 방은 덤 보상(그 방으로 들어온 문의 보상) — 정예 상자와 함께 보상 자리 줄에 놓인다.</summary>
     public RewardDef? Reward { get; }
+    public bool RewardCollected { get; internal set; }
     public bool IsLastInRun { get; }
     /// <summary>위험 문으로 들어온 방(2026-12-03 — <c>rules.rooms.rewards.risk</c>): 적 체력·피해가 세고(<c>EnemyFactory</c>) 이 방 보상을 여러 번 받는다(<c>CollectReward</c>).</summary>
     public bool Risk { get; }

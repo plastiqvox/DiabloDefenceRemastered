@@ -654,7 +654,7 @@ public sealed class ProgressionService(World world) : IProgression
     private void Heal(float amount)
     {
         var hero = world.Hero;
-        hero.Hp = MathF.Min(hero.MaxHp, hero.Hp + amount);
+        world.ApplyHealing(MathF.Min(hero.MaxHp, hero.Hp + amount));
     }
 
     /// <summary>창이 닫힘: 다음 틱 밀어내기, 대기 순서대로 <c>AwaitingChoice</c>.</summary>

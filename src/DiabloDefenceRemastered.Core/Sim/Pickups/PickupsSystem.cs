@@ -113,7 +113,7 @@ public sealed class PickupsSystem : ISimSystem
         for (var i = 0; i < cleared.Count; i++)
         {
             MagnetizeAll(world, includeGold: true);
-            if (cleared[i].Kind == RoomKind.Boss && !hero.Dead) hero.Hp = hero.MaxHp;
+            if (cleared[i].Kind == RoomKind.Boss && !hero.Dead) world.ApplyHealing(hero.MaxHp);
         }
         if (hero.Dead) return;
 
@@ -187,6 +187,7 @@ public sealed class PickupsSystem : ISimSystem
                 return false;
             }
             progression?.CollectReward(reward, p);
+            if (world.Room is { } current && current.Reward == reward) current.RewardCollected = true;
             world.Presentation.Cue(new CueEvent(world.Tick, CueKind.RewardCollected, p.Pos, reward));
             if (p.SupplyRoom is { } room) world.Events.Current.SupplyCollected.Add(new SupplyCollected(room, def, p.Pos));
             return true;

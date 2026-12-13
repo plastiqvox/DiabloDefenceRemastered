@@ -4,17 +4,41 @@ using DiabloDefenceRemastered.UI;
 
 namespace DiabloDefenceRemastered.Scenes;
 
-/// <summary>무기 칸 하나의 결과(기획 12.4 무기별 피해 표).</summary>
-public readonly record struct WeaponDamageLine(WeaponDef Weapon, float Damage, float PerSecond);
+public readonly record struct WeaponDamageLine(WeaponDef Weapon, float Damage, float PerSecond, int Level, int Casts, int Kills);
+public readonly record struct PassiveLine(PassiveDef Def, int Level, SkillTip Tip);
 
 /// <summary>
 /// 결과 화면이 읽는 것 (설계서 8.1 — v0.7.1: <c>RunSession.Conclude()</c> 뒤의 <see cref="RunState"/> 만). 저장 결과(<see cref="RunResult"/>)·앞 기록·방 줄·무기별 피해.
-/// 단계 2 wp6(기획 12.4 v0.9): <paramref name="GoldSpent"/> = <c>RunStats.GoldSpent</c>(<c>쓴 금화</c>·<c>RESULT gold_spent</c>), <paramref name="Equipment"/> = 판 끝 장비 여섯 칸.
+/// 단계 2 wp6(기획 12.4 v0.9): <see cref="GoldSpent"/> = <c>RunStats.GoldSpent</c>(<c>쓴 금화</c>·<c>RESULT gold_spent</c>), <paramref name="Equipment"/> = 판 끝 장비 여섯 칸.
 /// </summary>
 public sealed record ResultSummary(RunResult Result, ulong Seed, StageDef StartAct, HeroClassDef? Hero, StageDef ReachedAct,
                                    IReadOnlyList<RoomRecord> Rooms, IReadOnlyList<WeaponDamageLine> Weapons, RunRecord? Previous,
-                                   int GoldSpent = 0, IReadOnlyList<EquipItem?>? Equipment = null, int Shards = 0, bool Forfeited = false)
+                                   RunStats Stats, IReadOnlyList<PassiveLine> Passives, string? FatalHit,
+                                   IReadOnlyList<EquipItem?> Equipment, bool Forfeited = false)
 {
+    public int GoldSpent => Stats.GoldSpent;
+    public int Shards => Stats.Shards;
+
+    public static List<PassiveLine> PassiveLines(World world)
+    {
+        var list = new List<PassiveLine>();
+        for (var i = 0; i < PassiveSlots.SlotCount; i++)
+            if (world.Hero.Passives[i] is { Def: { } def } slot && SkillInfo.Passive(world, i) is { } tip)
+                list.Add(new PassiveLine(def, slot.Level, tip));
+        return list;
+    }
+
+    private static string? Death(World world)
+    {
+        if (!world.Hero.Dead) return null;
+        var attack = world.FatalCause switch
+        {
+            DamageCause.Charge => "돌진", DamageCause.Projectile => "투사체",
+            DamageCause.Hazard => "지속 피해", DamageCause.Explosion => "자폭",
+            DamageCause.Telegraph => "폭발", _ => "공격"
+        };
+        return world.FatalEnemy is { } enemy ? $"{enemy}의 {attack}" : attack;
+    }
     /// <summary>
     /// 판 끝 정산 뒤 값으로 결과를 만든다(8.3): <c>HeroClassId = World.HeroClass.Id</c>(없으면 <c>rules.hero.class</c>), 깊이 = <c>RunState.Depth</c>·그 액트,
     /// 걸린 시간 = <c>ElapsedTicks</c> 초, 레벨 = 마지막 방의 성장 모듈(없으면 짐), 처치·금화 = <c>RunState.Stats</c>.
@@ -30,17 +54,20 @@ public sealed record ResultSummary(RunResult Result, ulong Seed, StageDef StartA
         var result = new RunResult(run.StartAct.Id, heroId, victory, run.Depth, run.Act.Act.Id, seconds, level, run.Stats.Kills, run.Stats.Gold);
 
         var weapons = new List<WeaponDamageLine>();
-        var damage = run.Stats.DamageByWeapon;
+        // 도중에 교체한 주문을 남기고, 한 번도 쓰지 않은 최종 주문도 함께 표시한다.
+        var spells = run.Stats.Spells.ToDictionary(s => s.Id);
         for (var i = 0; i < WeaponSlots.SlotCount; i++)
         {
             var slot = lastWorld.Hero.Weapons[i];
             if (slot.Def is not { } def) continue;
-            var d = i < damage.Length ? damage[i] : 0f;
-            weapons.Add(new WeaponDamageLine(def, d, seconds > 0f ? d / seconds : 0f));
+            spells[def.Id] = spells.GetValueOrDefault(def.Id) with { Id = def.Id, Level = slot.Level };
         }
+        foreach (var s in spells.Values.OrderByDescending(s => s.Damage))
+            if (flow.Defs.Weapons.TryGet(s.Id, out var def))
+                weapons.Add(new WeaponDamageLine(def, s.Damage, seconds > 0f ? s.Damage / seconds : 0f, s.Level, s.Casts, s.Kills));
         var previous = heroId.Length > 0 ? flow.App.Save.BestRecord(run.StartAct.Id, heroId) : null;
         return new ResultSummary(result, run.Seed, run.StartAct, hero, run.Act.Act, [.. run.Rooms], weapons, previous,
-                                 run.Stats.GoldSpent, [.. lastWorld.Hero.Equipment], run.Stats.Shards,
+                                 run.Stats, PassiveLines(lastWorld), victory ? null : Death(lastWorld), [.. lastWorld.Hero.Equipment],
                                  Forfeited: !victory && !lastWorld.Hero.Dead);
     }
 
@@ -53,10 +80,10 @@ public sealed record ResultSummary(RunResult Result, ulong Seed, StageDef StartA
 /// 보스 묶음 B: 열린 뒤 <c>rules.level_up.input_lock</c>(0.4s) 동안 메뉴 입력을 버린다 — 판 중 대시 키 <c>Space</c> 가 <c>Confirm</c> 도 겸해서,
 /// 연타하다 죽으면 결과 화면이 열리자마자 <c>다시 도전</c>으로 넘어가 결과를 못 본다(레벨업 창과 같은 잠금).
 /// </summary>
-public sealed class ResultScene(GameFlow flow, ResultSummary summary) : IScene
+public sealed partial class ResultScene(GameFlow flow, ResultSummary summary) : IScene
 {
     private readonly MenuList _menu = CreateMenu();
-    private readonly IReadOnlyList<EquipItem?> _equipment = summary.Equipment ?? new EquipItem?[EquipSlots.Count];
+    private readonly IReadOnlyList<EquipItem?> _equipment = summary.Equipment;
     private readonly RoomStripCell[] _path = ResultPath(summary);
     private Vector2? _mouse;
 
@@ -130,6 +157,7 @@ public sealed class ResultScene(GameFlow flow, ResultSummary summary) : IScene
         flow.Now = t;
         _mouse = flow.MouseVirtual(input);
         if (InputLocked) return;
+        if (ChangeTab(input)) return;
         var pick = _menu.Update(input, _mouse, out var moved);
         if (moved) flow.App.Audio?.PlayUi("menu_move");
         if (pick >= 0) Choose(pick);
@@ -156,19 +184,20 @@ public sealed class ResultScene(GameFlow flow, ResultSummary summary) : IScene
         DrawHeading(c);
         var pathY = 102f;
         RoomPathArt.Draw(c, flow.App, _path, pathY, _mouse, out var hovered);
-        DrawRecord(c);
-        DrawDamage(c);
+        DrawStats(c);
+        Divider(c, 313);
+        c.Text("착용 장비", new Vector2(463, 329), 15, Theme.TextDim);
         DrawRewards(c);
         var gear = Hud.DrawEquipmentRow(c, flow.App, _equipment, 537, 324, 30, 35, _mouse);
         _menu.Draw(c);
+        DrawStatTip(c);
 
         if (hovered >= 0)
         {
             var cell = _path[hovered];
             var tip = RoomPathArt.Tip(flow.App, cell);
             var state = cell.Current ? (summary.Forfeited ? "포기한 방" : "전사한 방") : cell.Past ? "돌파한 방" : "미도달";
-            string[] lines = cell.RewardId is { } id && flow.Defs.Rewards.TryGet(id, out var reward) ? [reward.Name] : [];
-            Hud.DrawTip(c, tip with { Sub = state, Lines = lines }, RoomPathArt.Box(hovered, _path.Length, pathY));
+            Hud.DrawTip(c, tip with { Sub = state, Lines = RoomLines(cell) }, RoomPathArt.Box(hovered, _path.Length, pathY));
         }
         if (gear is { } hit)
         {
@@ -194,74 +223,19 @@ public sealed class ResultScene(GameFlow flow, ResultSummary summary) : IScene
         Ui.Centered(c, title, 480, 23, 40, r.Victory ? Theme.Bronze : Theme.DarkRed);
         Ui.Centered(c, title, 480, 21.5f, 40, tint);
 
-        var place = RunText.RoomLine(summary.ReachedAct, r.Reached.Room);
+        var place = RunText.RoomLine(summary.ReachedAct, r.Reached.Room) + $"   ·   Lv {r.Level}";
+        if (summary.FatalHit is { } cause) place += $"   ·   사망 원인   {cause}";
         if (r.Victory && summary.ReachedAct.Rooms.LastOrDefault()?.Boss is { IsBound: true } boss)
             place += $"   ·   {boss.Def.Name} 처치";
         if (summary.NewRecord) place += summary.Previous?.BestDepth is null ? "   ·   첫 기록" : "   ·   최고 기록 경신";
-        Ui.Centered(c, place, 480, 74, 17, summary.NewRecord ? Theme.Focus : Theme.Text);
+        Ui.Centered(c, place, 480, 74, Fit(c, place, 17, 605), summary.NewRecord ? Theme.Focus : Theme.Text);
     }
 
     private static readonly Rgb Engraving = new(211, 177, 117);
     private static void Divider(UiCanvas c, float y)
     {
         Ui.Rule(c, 208, 746, y, Theme.Brass, 0.75f);
-        Ui.Stud(c, 442, y, Theme.Brass);
-    }
-
-    private void DrawRecord(UiCanvas c)
-    {
-        var r = summary.Result;
-        c.Text("전투 기록", new Vector2(216, 149), 16, Engraving);
-        Divider(c, 173);
-        var y = 181f;
-        void Row(string label, string value)
-        {
-            c.Text(label, new Vector2(216, y), 15, Theme.TextDim);
-            Ui.Right(c, value, 419, y, 16, Theme.Text);
-            y += 26;
-        }
-        Row("전투 시간", RunText.ClockSeconds(r.RunTime));
-        Row("최종 레벨", RunText.Number(r.Level));
-        Row("처치 수", RunText.Number(r.Kills));
-        Row("획득 금화", RunText.Number(r.Gold));
-        Row("사용한 금화", RunText.Number(summary.GoldSpent));
-        Divider(c, 313);
-        c.Text("착용 장비", new Vector2(463, 329), 15, Theme.TextDim);
-    }
-
-    private void DrawDamage(UiCanvas c)
-    {
-        c.Text("주문", new Vector2(463, 149), 16, Engraving);
-        Ui.Right(c, "총 피해", 655, 150, 14, Engraving);
-        Ui.Right(c, "초당 피해", 742, 150, 14, Engraving);
-        if (summary.Weapons.Count == 0)
-        {
-            Ui.Centered(c, "배운 주문이 없습니다", 602, 231, 14, Theme.TextDim);
-            return;
-        }
-
-        // 통상 주문은 네 칸이다. 추가 칸이 있을 때도 장비 줄 위에 모두 넣는다.
-        var step = MathF.Min(33, 132f / summary.Weapons.Count);
-        var size = MathF.Min(14, step * 0.72f);
-        var icon = step - 5;
-        var total = summary.Weapons.Sum(w => w.Damage);
-        var y = 178f;
-        foreach (var w in summary.Weapons)
-        {
-            var box = new RectF(463, y, 463 + icon, y + icon);
-            UiRelief.Slot(c, box, false, 1);
-            Ui.Icon(c, flow.Defs, w.Weapon.Icon, box.Inflate(-1.5f));
-            var left = box.X1 + 7;
-            var label = w.Weapon.Name;
-            var labelSize = size * MathF.Min(1, (590 - left) / MathF.Max(1, c.MeasureText(label, size).X));
-            var bar = total > 0 && step >= 25;
-            c.Text(label, new Vector2(left, box.Center.Y - labelSize * 0.65f - (bar ? 3 : 0)), labelSize, Theme.Text);
-            if (bar)
-                Ui.Bar(c, new RectF(left, y + 22, 586, y + 24), w.Damage / total, Theme.Brass, new Rgb(59, 44, 32));
-            Ui.Right(c, RunText.Number((long)w.Damage), 655, box.Center.Y - size * 0.65f, size, Theme.Text);
-            Ui.Right(c, RunText.Number((long)w.PerSecond), 742, box.Center.Y - size * 0.65f, size, Theme.TextDim);
-            y += step;
-        }
+        Ui.Stud(c, 480, y, Theme.Brass);
     }
 
     private void DrawRewards(UiCanvas c)

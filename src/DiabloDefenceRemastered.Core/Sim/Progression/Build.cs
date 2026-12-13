@@ -444,7 +444,7 @@ internal static class Build
                 HeroStats.Recompute(world);
                 if (def.OnAcquire is { } on)
                 {
-                    hero.Hp = MathF.Min(hero.MaxHp, hero.Hp + on.Heal);
+                    world.ApplyHealing(MathF.Min(hero.MaxHp, hero.Hp + on.Heal));
                     Wallet.Earn(world, on.Gold);
                 }
                 break;
@@ -503,7 +503,7 @@ internal static class Build
         if (f is null) return;
         foreach (var (k, v) in f.Stats) world.Combat.Mods[(int)k] += v * mul;
         HeroStats.Recompute(world);
-        world.Hero.Hp = MathF.Min(world.Hero.MaxHp, world.Hero.Hp + f.Heal * mul);
+        world.ApplyHealing(MathF.Min(world.Hero.MaxHp, world.Hero.Hp + f.Heal * mul));
     }
 
     /// <summary><c>단련</c>(<c>rules.level_up.temper</c>) — 강화할 것이 없을 때의 공통 대체(기획 4.4).</summary>

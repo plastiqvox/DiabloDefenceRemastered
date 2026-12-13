@@ -266,7 +266,7 @@ public sealed class SelfDestruct(SelfDestructParams p) : IAbilityPart, IDamageIn
         }
         var self = ctx.Self;
         var w = ctx.World;
-        if (ctx.DistToHero <= p.Radius + w.Hero.Radius) ctx.HitHero(ctx.FinalDamage(p.Damage));
+        if (ctx.DistToHero <= p.Radius + w.Hero.Radius) ctx.HitHero(ctx.FinalDamage(p.Damage), cause: DamageCause.Explosion);
         EnemyFx.Effect(w, p.Effect, self.Pos, p.Radius);
         self.Igniting = false;
         self.Dead = true;

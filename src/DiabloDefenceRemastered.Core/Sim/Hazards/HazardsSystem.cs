@@ -104,7 +104,7 @@ public sealed class HazardsSystem : ISimSystem
         var hero = world.Hero;
         if (hero.Dead || h.TickDamage <= 0f) return;
         if (Vector2.Distance(hero.Pos, h.Pos) > h.Radius + hero.Radius) return;
-        world.Damage.ToHero(h.Owner, h.TickDamage, default, 0f, DamageFlags.FromHazard);
+        world.Damage.ToHero(h.Owner, h.TickDamage, default, 0f, DamageFlags.FromHazard, DamageCause.Hazard);
     }
 
     private static void TickTelegraphs(World world)
@@ -143,7 +143,7 @@ public sealed class HazardsSystem : ISimSystem
         {
             var hero = world.Hero;
             if (!hero.Dead && Distance(t, hero.Pos) <= blast.Radius + hero.Radius)
-                world.Damage.ToHero(t.Owner, blast.Damage, Away(hero.Pos, t), blast.Knockback);
+                world.Damage.ToHero(t.Owner, blast.Damage, Away(hero.Pos, t), blast.Knockback, cause: DamageCause.Telegraph);
         }
         if (blast.Effect is { } fx) CombatFx.Effect(world, fx, center, blast.Radius, default);
         if (blast.Shake is { } shake && world.Presentation.Enabled) world.Presentation.Shake(new ShakeEvent(world.Tick, shake.Px, shake.Duration));

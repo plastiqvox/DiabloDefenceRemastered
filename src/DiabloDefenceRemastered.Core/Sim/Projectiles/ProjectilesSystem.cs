@@ -341,11 +341,15 @@ public sealed class ProjectilesSystem : ISimSystem
         var hero = world.Hero;
         if (hero.Dead || p.Faction == Faction.Hero) return false;
         if (HitGolem(world, p, from, to)) return true;
-        if (hero.BlinkInvulnTime > 0f) return false;   // 보스 묶음 B(6.20 ⑱): 대시 시작 무적 — 탄이 몸을 지나간다(지우지 않음)
         // 보스 묶음 A 이음새(6.20 ⑤): 탄 정의에 hero_hit_radius 가 있으면 주인공 몸 반경 대신 그 값(보스·중간 보스 탄 6)
         if (MathX.DistanceSqToSegment(hero.Pos, from, to) > Sq(p.Radius + (p.Def.HeroHitRadius ?? hero.Radius))) return false;
+        if (hero.BlinkInvulnTime > 0f)
+        {
+            if (p.Damage > 0 && (p.HitFlags & DamageFlags.NoDamage) == 0) world.RunStats.Dodge(hero);
+            return false;   // 실제 교차만 세고 탄은 그대로 통과시킨다.
+        }
         var dir = FirePatternsDir(p.Vel, hero.Pos - from);
-        world.Damage.ToHero(p.Owner, p.Damage, dir, p.Knockback, p.HitFlags);
+        world.Damage.ToHero(p.Owner, p.Damage, dir, p.Knockback, p.HitFlags, DamageCause.Projectile);
         p.Pos = Vector2.Lerp(from, to, Math.Clamp(Vector2.Dot(hero.Pos - from, to - from) / MathF.Max((to - from).LengthSquared(), 1e-6f), 0f, 1f));
         if (p.Def.HitEffect is { } fx) CombatFx.Effect(world, fx, hero.Pos, 0f, dir);
         return true;

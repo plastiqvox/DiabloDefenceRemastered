@@ -103,6 +103,7 @@ public class CombatTests
         for (var i = 0; i < 4; i++) t.AddEnemy(t.Hero.Pos + new Vector2(300 + i * 5, 0), CombatKit.Skeleton);
         t.Step(30);                                                 // 0.5s — 쿨 0.85 × 0.95 안
         Assert.Equal(1, Cues(w, CueKind.WeaponFired));
+        Assert.Equal(1, Assert.Single(w.RunStats.Spells).Casts);
         var shots = 0;
         foreach (var p in w.Projectiles.Items) if (!p.Removed && p.Faction == Faction.Hero) shots++;
         Assert.Equal(4, shots);
@@ -311,6 +312,69 @@ public class CombatTests
         var hit = t.World.Presentation.DamageNumbers.AsSpan()[0];
         Assert.True(hit.Value > 0);
         Assert.Equal(default, hit.Impact);
+    }
+
+    [Fact]
+    public void PerfectDodge_RequiresDamageAndCountsOncePerDash()
+    {
+        var t = Quiet();
+        var w = t.World;
+        w.RunStats.Blinks++;
+        t.Hero.BlinkInvulnTime = 0.2f;
+        w.Damage.ToHero(EntityId.None, 12f, flags: DamageFlags.NoDamage);
+        t.Step();
+        Assert.Equal(0, w.RunStats.PerfectDodges);
+        w.Damage.ToHero(EntityId.None, 12f);
+        w.Damage.ToHero(EntityId.None, 8f);
+        t.Step();
+        w.Damage.ToHero(EntityId.None, 12f);
+        t.Step();
+        Assert.Equal(1, w.RunStats.PerfectDodges);
+        Assert.Equal(100f, t.Hero.Hp);
+        w.RunStats.Blinks++;
+        w.Damage.ToHero(EntityId.None, 5f, flags: DamageFlags.IgnoreInvuln);
+        t.Step();
+        Assert.Equal(1, w.RunStats.PerfectDodges);
+        Assert.Equal(5f, w.RunStats.DamageTaken);
+    }
+
+    [Fact]
+    public void SpellTotals_AreSeparateWhenSlotIsReused()
+    {
+        var t = Quiet();
+        var w = t.World;
+        var enemy = t.AddEnemy(t.Hero.Pos + new Vector2(200, 0), CombatKit.Skeleton);
+        CombatKit.SetWeapon(w, 0, CombatKit.Mm, 2);
+        w.Damage.ToEnemy(enemy.Id, 7f, 0f, 0f, 0);
+        t.Step();
+        CombatKit.SetWeapon(w, 0, CombatKit.Fb, 1);
+        w.Damage.ToEnemy(enemy.Id, 24f, 0f, 1f, 0);
+        t.Step();
+        var stats = w.RunStats;
+        Assert.Equal(new SpellTally(CombatKit.Mm, 2, 0, 0, 7), stats.Spells[0]);
+        Assert.Equal(CombatKit.Fb, stats.Spells[1].Id);
+        Assert.Equal(1, stats.Spells[1].Kills);
+        Assert.Equal(2, stats.Hits);
+        Assert.Equal(1, stats.Crits);
+        Assert.Equal(stats.Spells[1].Damage, stats.MaxHit);
+        Assert.Equal(stats.DamageByWeapon[0], stats.DamageDealt);
+    }
+
+    [Fact]
+    public void FatalHit_OnlyRecordedAfterDeathDefianceIsSpent()
+    {
+        var t = Quiet();
+        var w = t.World;
+        var enemy = t.AddEnemy(t.Hero.Pos + new Vector2(200, 0), CombatKit.Skeleton);
+        w.RunStats.DeathDefiance = 1;
+        w.Damage.ToHero(enemy.Id, 200, cause: DamageCause.Projectile);
+        t.Step();
+        Assert.Null(w.FatalEnemy);
+        Assert.Equal(50f, w.RunStats.Healing);
+        w.Damage.ToHero(enemy.Id, 90, flags: DamageFlags.IgnoreInvuln, cause: DamageCause.Charge);
+        t.Step();
+        Assert.Equal(enemy.Def.Name, w.FatalEnemy);
+        Assert.Equal(DamageCause.Charge, w.FatalCause);
     }
 
     [Fact]

@@ -54,7 +54,8 @@ public static class RoomFlow
         {
             room.HealOnEnter = false;
             var hero = world.Hero;
-            hero.Hp = HpAfterHealOnEnter(hero, rules);
+            world.ApplyHealing(HpAfterHealOnEnter(hero, rules));
+            room.RewardCollected = true;
             world.Presentation.Cue(new CueEvent(world.Tick, CueKind.HealOnEnter, hero.Pos, room.Reward));
         }
 
@@ -121,7 +122,7 @@ public static class RoomFlow
                 world.CollapseEnemies();
                 if (!room.IsLastInRun) GrantBossSlots(world, rules);
                 if (rules.BossHeal > 0f && !world.Hero.Dead)
-                    world.Hero.Hp = MathF.Min(world.Hero.MaxHp, world.Hero.Hp + world.Hero.MaxHp * rules.BossHeal);
+                    world.ApplyHealing(MathF.Min(world.Hero.MaxHp, world.Hero.Hp + world.Hero.MaxHp * rules.BossHeal));
                 BeginReward(world, room, rules);
                 break;
         }

@@ -6,7 +6,7 @@ namespace DiabloDefenceRemastered.Core.Sim.Enemies.Parts;
 /// 돌진 몸통(v0.9.4, 6.20 ⑦ — 기획 8.3 V19·9.5): <c>charge</c>(일반 적)·<c>dash</c>(패턴 동작) 공용.
 /// 달리는 단계에 들어갈 때 공격 클립을 처음부터 반복(<c>anim_speed</c>)하고, 틱마다 클립을 돌린다(행동 중에는 EnemyThink 8번이 클립을 돌리지 않음).
 /// 닿음은 지나간 길: 지난 틱 자리(<c>ActionState.From</c>) → 지금 자리 선분과 주인공 발의 거리 ≤ 두 반경 + 4 이면 한 번(<c>ActionState.Hit</c>, 돌진 하나에 한 번) —
-/// 빠른 돌진(440px/s = 틱 7.3px)이 주인공을 한 틱에 건너뛰어도 맞는다. 원인은 <c>DamageCause.Body</c>(<see cref="EnemyCtx.HitHero"/>).
+/// 빠른 돌진(440px/s = 틱 7.3px)이 주인공을 한 틱에 건너뛰어도 맞는다. 원인은 <c>DamageCause.Charge</c>(<see cref="EnemyCtx.HitHero"/>).
 /// </summary>
 public static class DashBody
 {
@@ -31,7 +31,7 @@ public static class DashBody
         if (!action.Hit && !ctx.World.Hero.Dead && MathX.DistanceSqToSegment(ctx.HeroPos, action.From, self.Pos) <= reach * reach)
         {
             action.Hit = true;
-            ctx.HitHero(damage, action.Dir, 0f);
+            ctx.HitHero(damage, action.Dir, 0f, DamageCause.Charge);
         }
         action.From = self.Pos;
     }

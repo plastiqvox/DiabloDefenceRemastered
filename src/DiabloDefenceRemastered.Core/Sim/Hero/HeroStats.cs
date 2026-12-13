@@ -228,6 +228,6 @@ public static class HeroPotions
         if (!hero.Heal.Active) return;
         var (amount, next) = hero.Heal.Step();
         hero.Heal = next;
-        hero.Hp = MathF.Min(hero.MaxHp, hero.Hp + amount);
+        world.ApplyHealing(MathF.Min(hero.MaxHp, hero.Hp + amount));
     }
 }

@@ -29,13 +29,16 @@ namespace DiabloDefenceRemastered.Scenes;
 /// <item>등불 — 실제 HUD에서 점차 작아지는 불길·잔불과 버프별 색상 비교.</item>
 /// <item>스펠 트리 — 습득한 주문의 현재 레벨과 다음 단계.</item>
 /// <item>스펠 트리 — 잠긴 주문의 해금 조건과 레벨 미리보기.</item>
+/// <item>결과 화면 주문 분석.</item>
+/// <item>결과 화면 성장 기록.</item>
+/// <item>결과 화면 방 메달 설명.</item>
 /// </list>
 /// 쪽이 바뀔 때 <c>PREVIEW ui page=&lt;k&gt; …</c> 로그 한 줄.
 /// </summary>
 public sealed class UiPreviewScene(AppServices app) : IScene
 {
     public const int PageTicks = 60;
-    public const int Pages = 17;
+    public const int Pages = 20;
 
     private readonly GameFlow _flow = GameFlow.Of(app);
     private readonly Hud _hud = new(app);
@@ -99,6 +102,9 @@ public sealed class UiPreviewScene(AppServices app) : IScene
         14 => "lantern_flame",
         15 => "spell_tree",
         16 => "spell_tree_locked",
+        17 => "result_spells",
+        18 => "result_growth",
+        19 => "result_room",
         _ => "result",
     };
 
@@ -211,16 +217,24 @@ public sealed class UiPreviewScene(AppServices app) : IScene
             default:
             {
                 FullEquipment(hero);
+                SampleBuild(hero);
                 var act = RunPlanner.Root(defs);
                 if (act is null) break;
                 var result = new RunResult(act.Id, _flow.DefaultHero()?.Id ?? "", false, new RunDepth(1, 6), act.Id, 612f, 14, 1534, 1240);
                 string[] rewards = ["reward_tome", "reward_chest", "reward_potion", "reward_peddler", "reward_elixir", "reward_shards"];
-                var rooms = rewards.Select((id, i) => new RoomRecord(1, i + 1, "", "", id, null, 0, 0, 0, 14)).ToArray();
+                var rooms = rewards.Select((id, i) => new RoomRecord(1, i + 1, "", "", id, null, 0, 0, 6120, 14,
+                    HpIn: 130, Kills: 251, DamageTaken: 87, HpOut: i == 5 ? 0 : 63, CombatTicks: 4980, RewardCollected: i < 5)).ToArray();
                 List<WeaponDamageLine> spells = [];
                 foreach (var (id, damage) in new[] { ("firebolt", 68724), ("charged_bolt", 39680), ("chain_lightning", 21728), ("blizzard", 8450) })
-                    if (defs.Weapons.TryGet(id, out var def)) spells.Add(new WeaponDamageLine(def, damage, damage / result.RunTime));
-                var summary = new ResultSummary(result, app.Options.Seed, act, _flow.DefaultHero(), act, rooms, spells, null, 980, [.. hero.Equipment], 35);
+                    if (defs.Weapons.TryGet(id, out var def)) spells.Add(new WeaponDamageLine(def, damage, damage / result.RunTime, 5 - spells.Count, 103 - spells.Count * 29, damage / 100));
+                var stats = new RunStats { GoldSpent = 980, Shards = 35, EliteKills = 15, DamageTaken = 542, Healing = 412,
+                    Blinks = 58, PerfectDodges = 19, LongestSafeTicks = 4270, PotionsDrunk = 12, MaxHit = 1275,
+                    DamageDealt = spells.Sum(s => s.Damage), Crits = 560, Hits = 2300 };
+                var summary = new ResultSummary(result, app.Options.Seed, act, _flow.DefaultHero(), act, rooms, spells, null,
+                    stats, ResultSummary.PassiveLines(w), "푸른 구울의 돌진", [.. hero.Equipment]);
                 _result = new ResultScene(_flow, summary);
+                if (page is 17 or 18) _result.PreviewTab(page - 16);
+                if (page == 19) _result.PreviewTab(0, RoomPathArt.Box(4, act.Rooms.Count, 102).Center);
                 break;
             }
         }

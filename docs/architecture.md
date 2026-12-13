@@ -977,8 +977,8 @@ public static class RunSlots { public static (int Weapons, int Passives) OpenAt(
   **저장 멤버 규칙**(v0.8.1 — v0.8 의 "공개 필드만" 을 바꿈): `RunStats`·`FairnessCounters` 의 상태는 **공개 읽기·쓰기 멤버**(공개 필드, 또는 공개 get·set 속성)이고 형은 값 형식·그 배열뿐이다. get 만 있는 속성(특히 배열·컬렉션)은 STJ 가 역직렬화 때 건너뛰어 조용히 0 이 되므로 금지 — `RunStats.DamageByWeapon` 은 `{ get; set; } = new float[WeaponSlots.SlotCount]`(6)이고 `WeaponSlotCount = 4` 상수는 없앤다.
   STJ 는 필드 포함 옵션으로 왕복한다. 시험(WP1f): 반사로 **공개 필드 + 공개 속성 전부**를 0 아닌 값으로 채워 왕복 → 다시 쓴 JSON 바이트 같음, get 만 있는 공개 속성·허용 밖 형이 하나라도 있으면 실패(규칙 강제).
   **모양 지문**(v0.8.1 — R41): `RunSnapshot` 에서 닿는 형 전부(짐·`CarriedSlot`·`RunStats`·`FairnessCounters`·`RoomRecord`·`RunDepth`)의 공개 멤버 (이름, 형) 목록과 거기서 닿는 열거형의 값 JSON 이름 목록(v0.8.2 — `StatKey` 값을 없애거나 바꿔도 깨지게)을 서수로 이은 해시를 시험이 계산해 `RunSnapshot.CurrentFormat` 옆 기대 값과 견준다 — WP3·WP4 가 `RunStats` 조각에 멤버를 더하면 시험이 깨지고, 고치는 사람이 `CurrentFormat` 과 기대 값을 함께 올린다. 다른 `Format` 의 저장은 버린다(아래).
-  **정의가 안 맞으면**(이어 하기 생성자, `Restore` 전에 모두 확인 → `RunSnapshotMismatchException`): `Format` ≠ `CurrentFormat`, 시작·다음 액트·직업이 없음, `rooms_hash` 다름, 다음 액트 번호 다름(v0.8.2 — 시작 액트의 번호 + 시작 액트에서 `next_act` 를 따라간 걸음 수, 사슬에 없으면 불일치. 13.22), 짐의 정의 ID 가 없음(v0.8.1 — `Weapons`·`Passives`·`Blessings` 의 `Id` = 무기·패시브 정의, `Shrines` = 성소 보상 정의),
-  `DamageByWeapon` 길이 ≠ 6, `IHeroCarry` 등록 여부와 `Carry` null 여부가 다름(`Carry` 는 `IHeroCarry` 가 없는 판 — WP3 없는 시험 — 에서만 null), `IHeroCarry.Validate` 가 이유를 돌려줌(시간 효과 ID·진화 짝 등 WP3 만 아는 것).
+  **정의가 안 맞으면**(이어 하기 생성자, `Restore` 전에 모두 확인 → `RunSnapshotMismatchException`): `Format` ≠ `CurrentFormat`(18에서 17은 예외로 읽는다), 시작·다음 액트·직업이 없음, `rooms_hash` 다름, 다음 액트 번호 다름(v0.8.2 — 시작 액트의 번호 + 시작 액트에서 `next_act` 를 따라간 걸음 수, 사슬에 없으면 불일치. 13.22), 짐의 정의 ID 가 없음(v0.8.1 — `Weapons`·`Passives`·`Blessings` 의 `Id` = 무기·패시브 정의, `Shrines` = 성소 보상 정의),
+  `DamageByWeapon` 길이 ≠ 8, `IHeroCarry` 등록 여부와 `Carry` null 여부가 다름(`Carry` 는 `IHeroCarry` 가 없는 판 — WP3 없는 시험 — 에서만 null), `IHeroCarry.Validate` 가 이유를 돌려줌(시간 효과 ID·진화 짝 등 WP3 만 아는 것).
   앱은 저장을 버리고 로그 한 줄(8.3) — `TakeRun` 이 이미 지웠으므로 예외가 `Restore` 안에서 터져 앱이 죽거나 짐 일부가 조용히 빠진 판으로 이어지는 길을 막는다. `Suspend` 는 `CanSuspend` 일 때만(아니면 예외).
   자동 조작 정책(WP4)은 방마다의 판단 상태를 월드가 바뀔 때 비운다 — 판단이 (`World`, 그 방 상태)의 함수여야 끊었다 이은 판이 같다. 로그용 목록(`DoorSkips` 등)은 판단에 쓰지 않는다.
 - **`Conclude()`**(v0.7.1): 판이 끝난 방(마지막 방의 승리, 어느 방이든 패배·포기)은 `Exit` 에 닿지 않아 `Advance` 가 불리지 않는다 — 그 방을 같은 `CloseRoom` 으로 닫는다(`RoomRecord.Door = null`).
@@ -1399,7 +1399,8 @@ public readonly record struct DamageRequest(                        // 계약 (W
   번쩍임 타이머 → 넉백(거리 × (1 − 넉백 저항) 또는 × `knockback_taken_pct`, 넉백 면역이면 0) → `HitLanded(Attacker, Target, Applied)` 틱 이벤트 →
   피해 숫자 표시 이벤트(같은 대상 0.1s 합치기는 게임 쪽) → HP ≤ 0 이면 `Dead`, `KillCause.Damage`(죽음 처리는 13·14 단계).
 - 주인공은 피격 무적 0.25s 동안 무시, `--god` 이면 피해만 0(넉백은 받음). `World.Outcome` 이 `Running` 이 아니면 주인공 피해를 모두 무시한다(3.5 승리 처리).
-- 무기별 준 피해 합계(결과 화면)는 `RunStats.DamageByWeapon[칸]` 에 이 단계에서 더한다.
+- `DamageResolveSystem`은 칸별 피해 합계를 유지하고 결과 화면용 `RunStats.Spells`에 피격 시점의 주문 ID별 피해와 처치를 기록한다. 시전 횟수는 `WeaponsSystem.Fired`에서 더한다. 방마다 `RunSession.CloseRoom`에서 입장 시점과의 차이를 `RoomRecord`에 남긴다.
+- 계단 저장 형식 18은 17의 칸별 피해를 당시 보유 주문에 연결한다. 기존 저장에 없는 새 통계는 이어 하는 시점부터 집계하고 이전 방의 상세 수치는 숨긴다.
 - **적중 수정 부품**(`heavy_strike`, E `lifesteal`·접두사 `vampiric`): 넉백처럼 정의 값으로 정해지는 것은 요청을 만들 때 채운다(`IHitModifierPart.ModifyOutgoing`, 6.6).
   실제로 들어간 피해가 필요한 것(흡혈)은 다음 틱 `EnemyThink` 가 `HitLanded` 를 읽어 처리한다(1틱 늦음 허용).
 - **적대 대상**(기획 E 아군 대비): 적 부품·적 투사체는 대상을 "주인공" 으로 박아 두지 않고 `IHostileQuery`(WP1 계약, WP3 구현)에 묻는다:

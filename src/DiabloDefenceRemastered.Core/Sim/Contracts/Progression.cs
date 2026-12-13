@@ -170,7 +170,7 @@ public sealed partial class RunStats
     public int Blinks { get; set; }
     public int XpCollected { get; set; }
     public float DamageTaken { get; set; }
-    /// <summary>무기 칸별 준 피해 합계(결과 화면). 길이 = <see cref="WeaponSlots.SlotCount"/>(6, v0.8.1 — v0.8 은 4 로 남아 5번째 칸이 범위 밖이었다).</summary>
+    /// <summary>무기 칸별 준 피해 합계. 길이 = <see cref="WeaponSlots.SlotCount"/>. 결과 화면은 교체 전후를 구분하는 <see cref="Spells"/>를 쓴다.</summary>
     public float[] DamageByWeapon { get; set; } = new float[WeaponSlots.SlotCount];
     /// <summary>이 판에 모은 영구 재화(2026-11-15 — 보상 <c>meta_shards</c>). 판이 끝나면(죽어도) 저장 파일에 더한다.</summary>
     public int Shards { get; set; }
