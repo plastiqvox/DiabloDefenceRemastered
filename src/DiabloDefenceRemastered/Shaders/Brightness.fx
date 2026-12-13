@@ -101,6 +101,9 @@ float4 MainPS(VSOut input) : COLOR0
     // 대비는 중간 밝기부터 서서히 올려 그늘 속 계조를 남긴다.
     float3 s = rgb * rgb * (3.0 - 2.0 * rgb);
     rgb = lerp(rgb, s, Contrast * smoothstep(0.055, 0.40, lum));
+    // 어두운 돌과 인물의 중간 명암만 살린다. 미탐색 영역의 검정과 밝은 불꽃은 유지한다.
+    float peak = max(rgb.r, max(rgb.g, rgb.b));
+    rgb *= 1.0 + 0.13 * (1.0 - smoothstep(0.10, 0.56, peak));
 
     if (Vignette > 0.0)
     {

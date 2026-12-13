@@ -278,6 +278,8 @@ def stone_bm(bm, uvl, lo, hi, chip=0.035, bevel=0.03, dent=0.3):
         for lp in f.loops:
             p = lp.vert.co; u, w = {0: (p.y, p.z), 1: (p.x, p.z), 2: (p.x, p.y)}[ax]
             lp[uvl].uv = (u / 2.4 + off[0], w / 2.4 + off[1])
+    # 모서리 가공 중 BMesh가 빈 정점 번호를 재사용하므로 마지막 N개가 이 돌의 정점이라는 보장이 없다.
+    return newv
 
 def face_uv(bm, faces, uvl, scale, off=(0.0, 0.0), long_axis=None):
     """면마다 법선 축을 뺀 두 축으로 UV. long_axis 가 남은 축이면 그 축을 U 로(결 방향)."""
@@ -661,21 +663,17 @@ _blk = [0]
 def chunk_bm(bm, uvl, x, y, s, flat=0.6, sink=0.3):
     """떨어진 돌 하나(x, y 는 Blender 좌표): 모서리 깎고 이 빠진 납작한 돌을 기울여 바닥에 조금 묻는다. 20면체 부스러기는 검은 보석처럼 보였다(2026-11-24)."""
     sx, sy, sz = s * rnd.uniform(0.75, 1.3), s * rnd.uniform(0.6, 1.05), s * rnd.uniform(0.35, flat)
-    bm.verts.ensure_lookup_table(); n0 = len(bm.verts)
-    stone_bm(bm, uvl, (-sx / 2, -sy / 2, -sz / 2), (sx / 2, sy / 2, sz / 2), chip=s * 0.22, bevel=s * 0.12, dent=0.8)
-    bm.verts.ensure_lookup_table()
+    verts = stone_bm(bm, uvl, (-sx / 2, -sy / 2, -sz / 2), (sx / 2, sy / 2, sz / 2), chip=s * 0.22, bevel=s * 0.12, dent=0.8)
     rot = Euler((rnd.uniform(-0.3, 0.3), rnd.uniform(-0.3, 0.3), rnd.uniform(0, 6.28))).to_matrix()
-    for v in bm.verts[n0:]:
+    for v in verts:
         if v.is_valid: v.co = rot @ v.co + Vector((x, y, sz * (0.5 - sink)))
 
 def brick_bm(bm, uvl, x, y, z, ang, tilt=0.25, k=1.0):
     """벽돌 하나(벽 돌과 같은 모양·질감, 조금 작게): z = 밑면 높이, ang = 바닥 방향 회전, tilt = 기울기 한도(라디안)."""
     sx, sy, sz = rnd.uniform(0.3, 0.5) * k, rnd.uniform(0.17, 0.26) * k, rnd.uniform(0.12, 0.2) * k
-    bm.verts.ensure_lookup_table(); n0 = len(bm.verts)
-    stone_bm(bm, uvl, (-sx / 2, -sy / 2, -sz / 2), (sx / 2, sy / 2, sz / 2), chip=0.016, bevel=0.02, dent=0.35)
-    bm.verts.ensure_lookup_table()
+    verts = stone_bm(bm, uvl, (-sx / 2, -sy / 2, -sz / 2), (sx / 2, sy / 2, sz / 2), chip=0.016, bevel=0.02, dent=0.35)
     rot = Euler((rnd.uniform(-tilt, tilt), rnd.uniform(-tilt, tilt), ang)).to_matrix()
-    for v in bm.verts[n0:]:
+    for v in verts:
         if v.is_valid: v.co = rot @ v.co + Vector((x, y, z + sz * 0.4))
 
 def brick_pile(bm, uvl, cx, cy, n, rx, ry, h):

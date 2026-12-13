@@ -257,7 +257,8 @@ float4 ColorPS(VSOut i) : COLOR0
         float3 wear = Patina(i.Iso);
         if (Weather < 1.5)
         {
-            c.rgb *= lerp(float3(1,1,1),float3(0.54,0.67,0.63),wear.x)*(1-0.55*wear.z);
+            // 습기는 색과 반사광으로 드러내고, 그늘진 벽의 돌결까지 검게 눌리지 않게 한다.
+            c.rgb *= lerp(float3(1,1,1),float3(0.84,0.91,0.89),wear.x)*(1-0.24*wear.z);
             c.rgb = lerp(c.rgb,float3(0.52,0.49,0.40),wear.y*0.38);
         }
         else
