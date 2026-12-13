@@ -221,7 +221,6 @@ public sealed class LevelUpOverlay(GameFlow flow, World world, bool reward) : IS
             return;
         }
         Ui.Centered(c, RunText.OfferTitle(_offer.Source, _offer.Reward, _offer.Tag), Theme.Width / 2, 110, Theme.TitleText, Theme.Gold);
-        Ui.HintCentered(c, "[K] 스펠 트리", Theme.Width / 2, 461, Theme.BodyText, Theme.TextDim);
         var rise = Math.Clamp(Age / (float)RiseTicks, 0f, 1f);
         var n = _offer.Cards.Count;
         for (var i = 0; i < n; i++)
@@ -230,11 +229,9 @@ public sealed class LevelUpOverlay(GameFlow flow, World world, bool reward) : IS
             var r = CardRect(i, n);
             var lift = (1f - rise) * 60f + (i == _focus ? -4f : 0f);
             r = new RectF(r.X0, r.Y0 + lift, r.X1, r.Y1 + lift);
-            Ui.Panel(c, r);
             var weapon = card.Kind is CardKind.NewWeapon or CardKind.WeaponUpgrade || _offer.Source != OfferSource.LevelUp;
-            c.Fill(new RectF(r.X0, r.Y0, r.X1, r.Y0 + 6), weapon ? Theme.WeaponBand : Theme.PassiveBand, rise);
+            Ui.CardFrame(c, r, weapon ? Theme.WeaponBand : Theme.PassiveBand, i == _focus, rise);
             if (card.Rare) Ui.Outline(c, r.Inflate(3), Theme.Gold, rise);   // 희귀 능력치 카드(2026-12-03 gdd 74.2) — 금색 바깥 테두리
-            if (i == _focus) Ui.Outline(c, r, Theme.Focus, rise);
             Ui.Icon(c, world.Defs, card.Icon, new RectF(r.X0 + 10, r.Y0 + 14, r.X0 + 58, r.Y0 + 62), rise);
             CardKey(c, r, i, rise);
             c.Text(card.Name, new Vector2(r.X0 + 66, r.Y0 + 16), Theme.BodyText, Theme.Text, rise);
@@ -244,8 +241,10 @@ public sealed class LevelUpOverlay(GameFlow flow, World world, bool reward) : IS
             CardLines(c, card, r, rise);
         }
         var bottom = Theme.Height / 2 + CardHeight / 2 + 30;
-        Ui.HintCentered(c, $"[R] 다시 뽑기 ({_offer.RerollsLeft})", Theme.Width / 2 - 140, bottom, Theme.BodyText, _offer.RerollsLeft > 0 && _offer.Rerollable ? Theme.Text : Theme.Grey);
-        if (CanSkip) Ui.HintCentered(c, RunText.SkipLine(SkipHeal), Theme.Width / 2 + 140, bottom, Theme.BodyText, Theme.Text);
+        var spacing = CanSkip ? CardWidth + CardGap : 140f;
+        Ui.HintCentered(c, $"[R] 다시 뽑기 ({_offer.RerollsLeft})", Theme.Width / 2 - spacing, bottom, Theme.BodyText, _offer.RerollsLeft > 0 && _offer.Rerollable ? Theme.Text : Theme.Grey);
+        Ui.HintCentered(c, "[K] 스펠 트리", Theme.Width / 2 + (CanSkip ? 0f : spacing), bottom, Theme.BodyText, Theme.TextDim);
+        if (CanSkip) Ui.HintCentered(c, RunText.SkipLine(SkipHeal), Theme.Width / 2 + spacing, bottom, Theme.BodyText, Theme.Text);
         c.End();
     }
 
@@ -308,8 +307,7 @@ public sealed class LevelUpOverlay(GameFlow flow, World world, bool reward) : IS
             var o = _replace[i];
             var r = CardRect(i, n);
             r = new RectF(r.X0, r.Y0 + 40, r.X1, r.Y0 + 40 + 96);
-            Ui.Panel(c, r);
-            c.Fill(new RectF(r.X0, r.Y0, r.X1, r.Y0 + 6), o.Target.Passive ? Theme.PassiveBand : Theme.WeaponBand);
+            Ui.CardFrame(c, r, o.Target.Passive ? Theme.PassiveBand : Theme.WeaponBand, i == _focus);
             if (i == _focus) Ui.Outline(c, r, Theme.Red);
             Ui.Icon(c, world.Defs, o.Icon, new RectF(r.X0 + 10, r.Y0 + 14, r.X0 + 58, r.Y0 + 62));
             CardKey(c, r, i, 1f);

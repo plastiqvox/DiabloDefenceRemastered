@@ -120,9 +120,19 @@ public sealed class MenuList
             var item = _items[i];
             var r = ItemRect(i);
             var size = c.MeasureText(item.Label, TextSize);
-            var pos = new Vector2(CenterX - size.X / 2, r.Y0);
+            var pos = r.Center - size / 2f;
             var color = !item.Enabled ? Theme.Grey : i == Focus ? Theme.Focus : Theme.Text;
-            if (i == Focus && item.Enabled) c.Fill(new RectF(r.X0, r.Y0, r.X1, r.Y1), Theme.DarkRed, 0.35f * alpha);
+            if (i == Focus && item.Enabled)
+            {
+                c.Fill(r, Theme.DarkRed, 0.32f * alpha);
+                Ui.Rule(c, r.X0, r.X1, r.Y0, Theme.Brass, alpha);
+                Ui.Rule(c, r.X0, r.X1, r.Y1, Theme.Brass, alpha);
+                if (size.X < r.Width - 32f)
+                {
+                    Ui.Stud(c, r.X0 + 9, r.Center.Y, Theme.Focus, alpha);
+                    Ui.Stud(c, r.X1 - 9, r.Center.Y, Theme.Focus, alpha);
+                }
+            }
             c.Text(item.Label, pos, TextSize, color, alpha);
         }
     }
@@ -151,8 +161,39 @@ public static class Ui
     /// <summary>테두리 있는 판.</summary>
     public static void Panel(UiCanvas c, RectF r, float alpha = 0.92f)
     {
-        c.Fill(new RectF(r.X0 - 2, r.Y0 - 2, r.X1 + 2, r.Y1 + 2), Theme.PanelEdge, alpha);
-        c.Fill(r, Theme.Panel, alpha);
+        c.Fill(new RectF(r.X0 - 3, r.Y0 - 1, r.X1 + 3, r.Y1 + 5), Theme.Black, alpha * 0.62f);
+        UiRelief.Panel(c, r.Inflate(2), alpha);
+    }
+
+    // 끝이 어두워지는 금속 선과 마름모 못. 좁은 시간 표시와 큰 선택창이 같은 장식을 쓴다.
+    internal static void Rule(UiCanvas c, float left, float right, float y, Rgb tint, float alpha = 1f)
+    {
+        var w = (right - left) * 0.18f;
+        c.Fill(new RectF(left, y, right, y + 1), tint, alpha * 0.35f);
+        c.Fill(new RectF(left + w, y, right - w, y + 1), tint, alpha * 0.62f);
+    }
+
+    internal static void Stud(UiCanvas c, float x, float y, Rgb tint, float alpha = 1f)
+    {
+        for (var i = -3; i <= 3; i++)
+        {
+            var half = 3.5f - Math.Abs(i);
+            c.Fill(new RectF(x - half, y + i, x + half, y + i + 1), tint, alpha * (i <= 0 ? 1f : 0.56f));
+        }
+    }
+
+    public static void CardFrame(UiCanvas c, RectF r, Rgb band, bool focused, float alpha = 1f)
+    {
+        Panel(c, r);
+        var x = r.Center.X;
+        c.Fill(new RectF(r.X0 + 10, r.Y0 + 2, r.X1 - 10, r.Y0 + 5), band, 0.70f * alpha);
+        Rule(c, r.X0 + 10, r.X1 - 10, r.Y0 + 2, band, alpha);
+        if (!focused) return;
+        Outline(c, r.Inflate(2), Theme.Brass, alpha);
+        c.Fill(new RectF(r.X0 + 4, r.Y0 + 5, r.X1 - 4, r.Y0 + 33), Theme.Brass, 0.065f * alpha);
+        Rule(c, r.X0 + 2, r.X1 - 2, r.Y0 - 2, Theme.Focus, alpha);
+        Stud(c, x, r.Y0 - 2, Theme.Focus, alpha);
+        Stud(c, x, r.Y1 + 1, Theme.Focus, alpha);
     }
 
     /// <summary>가운데 맞춘 글자(<paramref name="y"/> = 글자 위).</summary>
@@ -170,7 +211,7 @@ public static class Ui
         c.Fill(new RectF(r.X0, r.Y0 + 2, r.X1, r.Y1 + 2), Theme.Black, 0.55f * alpha);
         c.Fill(r, new Rgb(36, 30, 24), 0.95f * alpha);
         c.Fill(new RectF(r.X0 + 1, r.Y0 + 1, r.X1 - 1, r.Y0 + 2), new Rgb(130, 108, 72), alpha);
-        Outline(c, r, Theme.Gold, alpha);
+        Outline(c, r, Theme.Brass, alpha);
         var size = r.Height * 0.7f;
         var s = c.MeasureText(key, size);
         c.Text(key, new Vector2(r.Center.X - s.X / 2, r.Center.Y - s.Y / 2), size, Theme.Text, alpha);

@@ -397,10 +397,11 @@ public sealed class UiPreviewScene(AppServices app) : IScene
             c.End();
             return;
         }
-        // 스킬 설명 견본(2026-11-18): 1쪽 스킬 줄 둘째 칸, 2쪽 스킬 줄 첫 칸, 3쪽 순간이동 칸에 마우스를 둔 것처럼
+        // 첫 두 쪽 전반부에는 빈 갑옷 칸과 착용한 갑옷을, 후반부에는 기존 주문 설명을 보여 준다.
         var hero = w.Hero;
         _hud.Mouse = _page switch
         {
+            0 or 1 when (_now - 1) % PageTicks < PageTicks / 2 => new Vector2(52, 24),
             0 => Hud.ActiveBox(1, Math.Clamp(hero.WeaponSlotsOpen, 1, WeaponSlots.ActiveSlots)).Center,   // 견본 빌드의 파이어볼트 = 둘째 칸(W 자리)
             1 => Hud.ActiveBox(0, Math.Clamp(hero.WeaponSlotsOpen, 1, WeaponSlots.ActiveSlots)).Center,
             2 => Hud.TeleportReserve.Center,
@@ -419,7 +420,7 @@ public sealed class UiPreviewScene(AppServices app) : IScene
             Vector2? pathMouse = _page == 1 ? RoomPathArt.Box(3, cells.Length, 32f).Center : null;
             RoomPathArt.Draw(c, app, cells, 32f, pathMouse, out var hovered);
             Ui.Centered(c, "일반: 교차한 검 · 정예: 해골 · 우두머리: 왕관 해골", Theme.Width / 2, 95f, Theme.SmallText, Theme.TextDim);
-            Ui.Centered(c, "지나온 방: 보상 · 현재 방: 황동 고리", Theme.Width / 2, 115f, Theme.SmallText, Theme.TextDim);
+            Ui.Centered(c, "지나온 방은 보상과 체크 · 현재 방은 붉은 바탕과 황동 테", Theme.Width / 2, 115f, Theme.SmallText, Theme.TextDim);
             if (hovered >= 0) Hud.DrawTip(c, RoomPathArt.Tip(app, cells[hovered]), RoomPathArt.Box(hovered, cells.Length, 32f));
         }
         if (_shop is { } shop) _shopWindow.Draw(c, new ShopView(shop, _merchant, w.Hero, app.Defs));

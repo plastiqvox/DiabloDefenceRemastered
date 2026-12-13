@@ -1,0 +1,177 @@
+<!-- UI/HudInsignia.cs 순서로 96·48·24px 세 벌. node -e "require('sharp')('tools/UI/hud-insignia.svg').png().toFile('src/DiabloDefenceRemastered/OwnAssets/ui/hud-insignia.png')" -->
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="768" height="432" viewBox="0 0 512 288">
+  <defs>
+    <linearGradient id="brass" x1="0" y1="0" x2=".35" y2="1">
+      <stop stop-color="#fff1bd"/><stop offset=".22" stop-color="#bc9154"/><stop offset=".49" stop-color="#785332"/>
+      <stop offset=".61" stop-color="#e6bd79"/><stop offset=".82" stop-color="#976530"/><stop offset="1" stop-color="#5c4025"/>
+    </linearGradient>
+    <linearGradient id="bone" x2=".25" y2="1">
+      <stop stop-color="#fffbe3"/><stop offset=".44" stop-color="#ecddbf"/><stop offset="1" stop-color="#b39776"/>
+    </linearGradient>
+    <linearGradient id="steel" x2=".3" y2="1">
+      <stop stop-color="#eee6d2"/><stop offset=".35" stop-color="#a49c8f"/><stop offset=".58" stop-color="#554e48"/>
+      <stop offset=".82" stop-color="#aba596"/><stop offset="1" stop-color="#655e54"/>
+    </linearGradient>
+    <linearGradient id="gold" x2=".2" y2="1">
+      <stop stop-color="#fffbd7"/><stop offset=".42" stop-color="#fadc8c"/><stop offset="1" stop-color="#bc763b"/>
+    </linearGradient>
+    <linearGradient id="blue" x2=".1" y2="1">
+      <stop stop-color="#d1f9ff"/><stop offset=".45" stop-color="#759be8"/><stop offset="1" stop-color="#394f9d"/>
+    </linearGradient>
+    <radialGradient id="socket" cy=".67" r=".64">
+      <stop stop-color="#312820"/><stop offset=".74" stop-color="#181410"/><stop offset="1" stop-color="#090807"/>
+    </radialGradient>
+    <radialGradient id="lapis" cy=".72" r=".72">
+      <stop stop-color="#334781"/><stop offset=".64" stop-color="#14213d"/><stop offset="1" stop-color="#080916"/>
+    </radialGradient>
+    <radialGradient id="ember">
+      <stop stop-color="#974228"/><stop offset=".75" stop-color="#531712"/><stop offset="1" stop-color="#270e0a"/>
+    </radialGradient>
+    <path id="rim" d="M12 3H52L61 12V52L52 61H12L3 52V12Z"/>
+    <path id="well" d="M14 8H50L56 14V50L50 56H14L8 50V14Z"/>
+    <g id="clasp">
+      <path d="M3 18V10L10 3H18L15 7L8 14Z" fill="url(#brass)" stroke="#1d150c"/>
+      <path d="M4 12L12 4" stroke="#fff3c4" stroke-width="1.7"/>
+      <circle cx="9" cy="9" r="2.5" fill="#251909"/><circle cx="8.8" cy="8.4" r="1.5" fill="#ffd489"/>
+    </g>
+    <g id="mount">
+      <use xlink:href="#rim" stroke="#050404" stroke-width="5"/>
+      <use xlink:href="#rim" fill="#2b2118" stroke="url(#brass)" stroke-width="3"/>
+      <use xlink:href="#well" fill="url(#socket)" stroke="#956d44" stroke-width="1.5"/>
+      <use xlink:href="#clasp"/><use xlink:href="#clasp" transform="rotate(90 32 32)"/>
+      <use xlink:href="#clasp" transform="rotate(180 32 32)"/><use xlink:href="#clasp" transform="rotate(270 32 32)"/>
+    </g>
+    <g id="gem">
+      <path d="M19 57L26 55L32 50L38 55L45 57L38 59L32 63L26 59Z" fill="url(#brass)" stroke="#0b0806"/>
+      <path d="M26 57L32 52L38 57L32 61Z" fill="url(#blue)" stroke="#111321"/>
+      <path d="M27 57L32 53V57Z" fill="#f0fbff"/>
+    </g>
+  </defs>
+  <g id="sheet">
+  <!-- 장비 틀과 빈 장비 칸의 양각 문양 -->
+  <use xlink:href="#mount"/>
+  <g transform="translate(64)">
+    <use xlink:href="#mount"/><use xlink:href="#well" fill="none" stroke="url(#gold)" stroke-width="2"/>
+  </g>
+  <g transform="translate(128)">
+    <use xlink:href="#mount"/><use xlink:href="#well" fill="url(#lapis)" stroke="url(#blue)" stroke-width="3.5"/>
+    <use xlink:href="#gem"/>
+  </g>
+  <g fill="url(#bone)" stroke="#100d09" stroke-width="2" stroke-linejoin="round">
+    <g transform="translate(192)">
+      <path d="M9 27Q9 8 32 4Q55 8 55 27L52 49L39 58V36L51 29L36 31L32 58L28 31L13 29L25 36V58L12 49Z"/>
+      <path d="M32 5V25M12 24L32 27L52 24" fill="none"/>
+    </g>
+    <g transform="translate(256)">
+      <path d="M4 25L8 12L22 6Q32 19 42 6L56 12L60 25L49 27L45 45L48 53L32 59L16 53L19 45L15 27Z"/>
+      <path d="M22 7L17 23L32 33L47 23L42 7M32 34V47M18 43L32 48L46 43" fill="none" stroke-width="3.5"/>
+    </g>
+    <g transform="translate(320)">
+      <path d="M7 15L32 4L57 15Q56 47 32 60Q8 47 7 15Z"/>
+      <path d="M14 19L32 11L50 19Q48 40 32 52Q16 40 14 19Z" fill="#16110d"/>
+      <path d="M32 14L46 21Q43 40 32 47Z" stroke="none"/>
+    </g>
+    <g transform="translate(384)">
+      <path d="M5 56L36 22Q25 8 44 4L40 11Q36 21 47 23L58 18Q55 36 40 29L10 60Z"/>
+      <path d="M51 3L57 11L49 20L43 12Z" stroke="none"/>
+    </g>
+    <g transform="translate(448)">
+      <circle cx="32" cy="36" r="18" fill="none" stroke="url(#bone)" stroke-width="7"/>
+      <path d="M17 12L24 5H40L47 12L32 28Z"/><path d="M20 13H44M27 6L32 23L37 6" fill="none"/>
+    </g>
+  </g>
+  <!-- 방 메달. 지나갈 방, 지난 방, 현재 방, 연결부, 완료 표시, 일반·정예·보스 -->
+  <defs>
+    <g id="medal">
+      <circle cx="32" cy="32" r="29" fill="#080706" stroke="#050404" stroke-width="2"/>
+      <circle cx="32" cy="32" r="27" fill="url(#socket)" stroke="url(#steel)" stroke-width="3"/>
+      <circle cx="32" cy="32" r="23.5" fill="none" stroke="#86704f"/>
+    </g>
+    <g id="tooth">
+      <path d="M24 8L32 1L40 8L32 6Z" fill="url(#gold)" stroke="#1e1108"/>
+    </g>
+    <g id="sword" stroke="#1b120e" stroke-linejoin="round" stroke-width="1.7">
+      <path d="M24 39V9L32 0L40 9V39Z" fill="url(#bone)"/>
+      <path d="M32 3L38 10V39H32Z" fill="#97846b" stroke="none"/>
+      <path d="M27 40H37V56L40 59L32 64L24 59L27 56Z" fill="url(#brass)"/>
+      <path d="M14 33L32 38L50 33L47 43L32 46L17 43Z" fill="url(#gold)"/>
+    </g>
+    <g id="skull">
+      <path d="M9 28Q7 4 32 4Q57 4 55 28L51 35L53 41L44 45L42 57L32 60L22 57L20 45L11 41L13 35Z"
+            fill="url(#bone)" stroke="#221813" stroke-width="2"/>
+      <path d="M15 23L29 28Q27 39 17 35Q13 32 15 23M49 23L35 28Q37 39 47 35Q51 32 49 23M32 33L27 43L32 41L37 43Z" fill="#201412"/>
+      <path d="M27 50V58M37 50V58M32 48V59" stroke="#453326" stroke-width="3"/>
+    </g>
+  </defs>
+  <g transform="translate(0 64)">
+    <use xlink:href="#medal"/>
+    <g transform="translate(64)">
+      <use xlink:href="#medal"/><circle cx="32" cy="32" r="27" stroke="url(#brass)" stroke-width="4" fill="none"/>
+    </g>
+    <g transform="translate(128)">
+      <use xlink:href="#medal"/>
+      <circle cx="32" cy="32" r="26" fill="url(#ember)" stroke="url(#gold)" stroke-width="4"/>
+      <circle cx="32" cy="32" r="22.5" fill="none" stroke="#a57442" stroke-width="1.5"/>
+      <use xlink:href="#tooth"/><use xlink:href="#tooth" transform="rotate(90 32 32)"/>
+      <use xlink:href="#tooth" transform="rotate(270 32 32)"/>
+      <path d="M23 56L32 53L41 56L32 64Z" fill="url(#gold)" stroke="#3d2010"/>
+    </g>
+    <g transform="translate(192)">
+      <path d="M2 28H19L32 16L45 28H62V36H45L32 48L19 36H2Z" fill="url(#brass)" stroke="#080604" stroke-width="3"/>
+      <path d="M32 24L41 32L32 40L23 32Z" fill="url(#gold)"/>
+    </g>
+    <g transform="translate(256)">
+      <circle cx="32" cy="32" r="30" fill="#191208" stroke="#916539" stroke-width="3"/>
+      <path d="M13 31L26 45L51 17" fill="none" stroke="#ffe6a1" stroke-width="9" stroke-linejoin="round"/>
+    </g>
+    <g transform="translate(320)">
+      <use xlink:href="#sword" transform="rotate(-45 32 32)"/><use xlink:href="#sword" transform="rotate(45 32 32)"/>
+    </g>
+    <use xlink:href="#skull" x="384"/>
+    <g transform="translate(448)">
+      <use xlink:href="#skull" transform="translate(3 11) scale(.9)"/>
+      <path d="M2 6L20 14L32 1L44 14L62 6L52 26L32 23L12 26Z" fill="url(#gold)" stroke="#3f1f10" stroke-width="2"/>
+      <path d="M26 15L32 7L38 15L32 21Z" fill="#b62616"/>
+    </g>
+  </g>
+  <!-- 지나온 방의 보상 -->
+  <g transform="translate(0 128)" stroke="#241709" stroke-width="2" fill="url(#bone)">
+    <path d="M3 13L22 9L32 15L42 9L61 13V56L42 52L32 58L22 52L3 56Z" fill="url(#brass)"/>
+    <path d="M7 8Q19 3 32 11Q45 3 57 8V48Q43 43 32 51Q21 43 7 48Z"/>
+    <path d="M32 12V51M13 18L25 20M13 29L25 31M39 20L51 18M39 31L51 29" fill="none" stroke="#69543a" stroke-width="3"/>
+    <defs>
+      <g id="bottle">
+        <path d="M23 12H41V23C65 39 51 60 32 60S-1 39 23 23Z"/>
+        <path d="M18 5H46V15H18Z" fill="url(#gold)"/>
+        <path d="M20 35L24 30" stroke="#fffdfa" stroke-width="4"/>
+      </g>
+    </defs>
+    <g transform="translate(64)">
+      <use xlink:href="#bottle"/><path d="M16 39Q32 32 48 39Q43 65 21 49Z" fill="#8062b8"/>
+      <path d="M51 9L54 17L63 20L54 23L51 32L48 23L39 20L48 17Z" fill="#fff9d3"/>
+    </g>
+    <g transform="translate(128)">
+      <path d="M4 26Q4 10 16 10H48Q60 10 60 26V55H4Z" fill="url(#brass)"/>
+      <path d="M14 12V54M50 12V54" stroke="#ffe0a2" stroke-width="6"/><path d="M4 29H60" stroke-width="5"/>
+      <path d="M25 24H39V39H25Z"/>
+    </g>
+    <g transform="translate(192)">
+      <use xlink:href="#bottle"/><path d="M16 39Q32 32 48 39Q43 65 21 49Z" fill="#bd3f35"/>
+    </g>
+    <g transform="translate(256)">
+      <path d="M13 6L24 10L32 4L40 10L51 6L43 20C67 49 59 59 32 59S-3 49 21 20Z" fill="url(#gold)"/>
+      <path d="M17 20H47" stroke-width="5"/><circle cx="32" cy="41" r="9" fill="#714627"/>
+    </g>
+    <g transform="translate(320)">
+      <path d="M3 21L32 3L61 21V25H3ZM11 28H20V50H11ZM44 28H53V50H44ZM5 52H59V59H5Z"/>
+      <path d="M25 39L32 27L39 39L32 49Z" fill="#ffd075"/>
+    </g>
+    <g transform="translate(384)">
+      <path d="M32 2L54 24L37 61L19 54L9 24Z" fill="#ae8cdc"/>
+      <path d="M32 2L37 22L19 54L9 24Z" fill="#eedaff"/><path d="M37 22L54 24L37 61Z" fill="#7453a4"/>
+    </g>
+  </g>
+  </g>
+  <use xlink:href="#sheet" transform="translate(0 192) scale(.5)"/>
+  <use xlink:href="#sheet" transform="translate(256 192) scale(.25)"/>
+</svg>

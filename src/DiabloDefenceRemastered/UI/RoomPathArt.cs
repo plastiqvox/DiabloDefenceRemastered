@@ -1,49 +1,63 @@
 using DiabloDefenceRemastered.Core.Sim.Progression;
 using DiabloDefenceRemastered.Rendering;
+using Mark = DiabloDefenceRemastered.UI.Insignia;
 
 namespace DiabloDefenceRemastered.UI;
 
-/// <summary>방 진행 줄. 색 네모 대신 전투·보상 그림을 쓰고 현재 방만 황동 고리로 감싼다.</summary>
+/// <summary>전투·보상 메달과 방 사이의 연결 장식. 현재 방은 붉은 칠과 황동 테로 강조한다.</summary>
 public static class RoomPathArt
 {
-    private const float Step = 26f;
+    private const float Step = 31f;
     private static readonly Rgb Brass = new(185, 153, 99), Ink = new(17, 15, 17), Future = new(150, 143, 132);
-    private enum Mark { Swords, Skull, Crown, Book, Elixir, Chest, Potion, Merchant, Shrine, Shards }
 
     public static RectF Box(int index, int count, float y)
     {
         var x = Theme.Width / 2f + (index - (count - 1) / 2f) * Step;
-        return new RectF(x - 12f, y, x + 12f, y + 26f);
+        return new RectF(x - 14f, y, x + 14f, y + 28f);
     }
 
     public static float Draw(UiCanvas c, AppServices app, IReadOnlyList<RoomStripCell> cells, float y, Vector2? mouse, out int hovered)
     {
         hovered = -1;
+        var sheet = HudInsignia.Sheet(app);
         for (var i = 0; i < cells.Count; i++)
         {
             var cell = cells[i];
             var box = Box(i, cells.Count, y);
-            var center = box.Center - new Vector2(0f, 1f);
+            var center = box.Center;
+            if (mouse is { } m && box.Contains(m)) hovered = i;
+            var mark = cell.Kind switch { RoomKind.Boss => Mark.Crown, RoomKind.Elite => Mark.Skull, _ => Mark.Swords };
+            if (cell.Past && cell.RewardId is { } id && app.Defs.Rewards.TryGet(id, out var reward)) mark = RewardMark(reward);
+            var bright = cell.Current || hovered == i;
+            if (sheet is not null)
+            {
+                if (i + 1 < cells.Count)
+                    HudInsignia.Draw(c, sheet, Mark.Link, center + new Vector2(Step / 2, 0), 14, cell.Past ? Rgb.White : Future);
+                var rim = cell.Current ? Mark.Current : cell.Past ? Mark.Past : Mark.Future;
+                var tint = bright || cell.Past ? Rgb.White : new Rgb(168, 164, 160);
+                HudInsignia.Draw(c, sheet, rim, center, cell.Current ? 30 : 25, tint);
+                HudInsignia.Draw(c, sheet, mark, center, bright ? 19 : 17, tint);
+                if (cell.Past) HudInsignia.Draw(c, sheet, Mark.Check, center + new Vector2(8, 8), 10, Rgb.White);
+                continue;
+            }
+            // 자원 없이 실행할 때도 방 종류와 보상을 구분한다.
             if (i + 1 < cells.Count)
                 c.Fill(new RectF(center.X + 11f, center.Y, center.X + Step - 11f, center.Y + 0.5f), cell.Past ? Brass : Future, cell.Past ? 0.55f : 0.25f);
-            if (mouse is { } m && box.Contains(m)) hovered = i;
             c.Disc(center, cell.Current ? 11f : 9.5f, cell.Current ? Brass : Ink, cell.Current ? 1f : 0.65f);
             if (cell.Current)
             {
                 c.Disc(center, 10f, Ink);
                 c.Fill(new RectF(center.X - 3f, center.Y + 12f, center.X + 3f, center.Y + 13f), Theme.Focus);
             }
-            var mark = cell.Kind switch { RoomKind.Boss => Mark.Crown, RoomKind.Elite => Mark.Skull, _ => Mark.Swords };
-            if (cell.Past && cell.RewardId is { } id && app.Defs.Rewards.TryGet(id, out var reward)) mark = RewardMark(reward);
-            var color = cell.Current ? Theme.Focus : cell.Past ? Theme.Text : Future;
-            Icon(c, center, mark, color, cell.Past ? 0.85f : cell.Current ? 1f : 0.7f);
+            var color = bright ? Theme.Focus : cell.Past ? Theme.Text : Future;
+            Icon(c, center, mark, color, bright ? 1f : cell.Past ? 0.85f : 0.7f);
             if (cell.Past)
             {
                 c.Disc(center + new Vector2(7f, 7f), 3f, Ink);
                 Shape(c, center + new Vector2(5f, 6f), Brass, 1f, [new(0, 0), new(1.5f, 1.5f), new(4, -1), new(4.8f, -0.2f), new(1.5f, 3), new(-0.8f, 0.8f)]);
             }
         }
-        return cells.Count > 0 ? y + 30f : y;
+        return cells.Count > 0 ? y + 33f : y;
     }
 
     public static SkillTip Tip(AppServices app, RoomStripCell cell)

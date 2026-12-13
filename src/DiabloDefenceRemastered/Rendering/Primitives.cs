@@ -14,6 +14,7 @@ public sealed class Primitives : IDisposable
 
     public Primitives(GraphicsDevice device)
     {
+        Relief = UiRelief.Bake(device);
         Pixel = new Texture2D(device, 1, 1);
         Pixel.SetData([Color.White]);
         Light = Make(device, LightSize, LightSize, (x, y) =>
@@ -38,6 +39,7 @@ public sealed class Primitives : IDisposable
     }
 
     public Texture2D Pixel { get; }
+    internal Texture2D Relief { get; }
     public Texture2D Light { get; }
     public Texture2D Circle { get; }
     public Texture2D Ring { get; }
@@ -91,6 +93,7 @@ public sealed class Primitives : IDisposable
     public void Dispose()
     {
         Pixel.Dispose();
+        Relief.Dispose();
         Light.Dispose();
         Circle.Dispose();
         Ring.Dispose();

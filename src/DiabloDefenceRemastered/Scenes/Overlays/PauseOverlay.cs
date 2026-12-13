@@ -182,32 +182,19 @@ public sealed class PauseOverlay(GameFlow flow, PlayScene play) : IScene
         for (var i = 0; i < EquipSlots.Count; i++)
         {
             var item = hero.Equipment[i];
-            var icon = new RectF(ex, ey + 2, ex + 20, ey + 22);
-            c.Fill(icon, Theme.Panel, 0.85f);
+            var icon = new RectF(ex - 3, ey + 1, ex + 21, ey + 25);
+            HudInsignia.Equipment(c, app, (EquipSlot)i, item, icon);
             if (item is null)
             {
-                ItemArt.Silhouette(c, ItemArt.KindOf((EquipSlot)i), icon, Theme.PanelEdge, 0.45f);
-                c.Text(SlotName((EquipSlot)i), new Vector2(ex + 26, ey), Theme.BodyText, Theme.Grey);
+                c.Text(ItemText.SlotName((EquipSlot)i), new Vector2(ex + 26, ey), Theme.BodyText, Theme.Grey);
                 ey += EquipRow;
                 continue;
             }
-            Ui.Outline(c, icon, item.Magic ? ShopWindow.MagicText : Theme.PanelEdge);
-            ItemArt.Item(c, app, item, icon, 1f, item.Magic ? ShopWindow.MagicText : Theme.Text);
             ShopWindow.FitText(c, ItemText.Name(item, defs), new Vector2(ex + 26, ey), width, 15f, item.Magic ? ShopWindow.MagicText : Theme.White);
             ShopWindow.FitText(c, ItemText.OneLine(item, defs, rules), new Vector2(ex + 26, ey + 18), width, 11f, Theme.TextDim);
             ey += EquipRow;
         }
     }
-
-    /// <summary>빈 칸 이름(투구·갑옷·방패·지팡이·반지).</summary>
-    public static string SlotName(EquipSlot slot) => slot switch
-    {
-        EquipSlot.Head => "투구",
-        EquipSlot.Body => "갑옷",
-        EquipSlot.Shield => "방패",
-        EquipSlot.Staff => "지팡이",
-        _ => "반지",
-    };
 
     /// <summary>능력치 요약(기획 12.3): 최대 체력, 이동 속도, 피해 %, 쿨다운 %, 치명타 확률 %, 방어, 획득 반경.</summary>
     public static IEnumerable<string> StatLines(float maxHp, StatBlock s)

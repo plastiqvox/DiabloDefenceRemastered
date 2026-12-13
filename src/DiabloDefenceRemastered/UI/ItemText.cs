@@ -15,6 +15,15 @@ public static class ItemText
 {
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
+    public static string SlotName(EquipSlot slot) => slot switch
+    {
+        EquipSlot.Head => "투구",
+        EquipSlot.Body => "갑옷",
+        EquipSlot.Shield => "방패",
+        EquipSlot.Staff => "지팡이",
+        _ => "반지",
+    };
+
     /// <summary>차이 줄·효과 줄의 키 차례(장비가 쓰는 키 — 기획 11.6 "능력치").</summary>
     public static readonly StatKey[] Order =
     [
