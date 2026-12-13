@@ -50,7 +50,7 @@ public static class HeroSetup
         if (defs.Rules.Rooms?.StartReward is { } start && world.Room is { Plan: { Act: 1, Number: 1 } } && world.Run is { Rooms.Count: 0, Carry: null })
             state.Rewards.Add(new PendingReward(start.Def, OfferSource.Tome));
         hero.MoveSpeed = HeroStats.MoveSpeed(hero);
-        HeroBlink.Fill(world);   // 보스 묶음 B: 순간이동 칸은 방마다 가득(짐 Restore·개발 옵션도 끝에 다시 채움)
+        HeroBlink.Fill(world);   // 새 방에서는 스태미나를 가득 채운다.
     }
 }
 

@@ -39,7 +39,7 @@ public sealed class FireCastArt
             var duration = clip is null ? 0.6f : clip.Sprite.Def.Frames * (clip.FrameTime ?? set!.FrameTime);
             Add(foot, hero.Anim.Time, duration);
         }
-        // 순간이동·취소 때 남은 불만 짧게 소멸시킨다. 정상 발사 뒤에는 잔불이 자연스럽게 식는다.
+        // 대시·취소 때 남은 불만 짧게 소멸시킨다. 정상 발사 뒤에는 잔불이 자연스럽게 식는다.
         if (_charging && !charging && _remaining > World.Dt * 2f)
             for (var i = 0; i < _flares.Count; i++)
                 if (_flares[i].Born == _activeBorn) _flares[i] = _flares[i] with { End = _now + Release };

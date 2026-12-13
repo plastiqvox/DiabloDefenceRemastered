@@ -186,7 +186,7 @@ public sealed class PlayScene : IScene
         else if (_policy is not null)
         {
             command = _policy.Next(world);
-            // 콘솔 hold(2026-12-03 디버깅): 같은 자리에서 연출을 비교하게 이동·순간이동만 뺀다(주문은 그대로)
+            // 콘솔 hold(2026-12-03 디버깅): 같은 자리에서 연출을 비교하게 이동·대시만 뺀다(주문은 그대로)
             if (_session.CheatHold) command = command with { Move = default, Buttons = command.Buttons & ~CommandButtons.Blink };
         }
         else
@@ -208,7 +208,7 @@ public sealed class PlayScene : IScene
         {
             Consume(world);
             var hero = world.Hero;
-            var walking = !hero.Dead && world.Outcome == RunOutcome.Running && hero.Anim.Clip == ClipKind.Walk;
+            var walking = !hero.Dead && hero.DashTime <= 0f && world.Outcome == RunOutcome.Running && hero.Anim.Clip == ClipKind.Walk;
             if (_flow.App.Audio is { } audio && _footsteps.Advance(hero.Pos - hero.PrevPos, walking))
             {
                 var weight = Core.Sim.Items.HeroLook.BodyWeight(hero.Equipment, world.Defs);

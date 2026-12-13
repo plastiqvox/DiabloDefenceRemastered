@@ -166,7 +166,7 @@ public sealed partial class RunStats
     public int GoldSpent { get; set; }
     /// <summary>마신 물약 수(v0.9.1 — 로그 <c>ROOM drunk</c> 의 방 차이, WP3 <c>Drink</c> 가 센다).</summary>
     public int PotionsDrunk { get; set; }
-    /// <summary>순간이동을 쓴 수(보스 묶음 B — 칸을 쓴 누름, 못 함은 세지 않음. 로그 <c>ROOM blinks</c> 의 방 차이·보스 방 시나리오 기록, WP3 <c>HeroBlink</c> 가 센다).</summary>
+    /// <summary>회피 대시에 성공한 횟수. 저장과 방 로그의 blinks 키를 유지한다.</summary>
     public int Blinks { get; set; }
     public int XpCollected { get; set; }
     public float DamageTaken { get; set; }

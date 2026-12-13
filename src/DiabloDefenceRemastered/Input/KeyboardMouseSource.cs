@@ -3,7 +3,7 @@ using DiabloDefenceRemastered.UI;
 namespace DiabloDefenceRemastered.Input;
 
 /// <summary>
-/// 사람 조작 명령 (설계서 11.1 WP6 계약, 기획 3절): 키보드 이동(WASD·방향키) 우선, 키 이동이 없고 왼쪽 버튼을 누르고 있으면 커서 쪽으로 걷기.
+/// 사람 조작 명령 (설계서 11.1 WP6 계약, 기획 3절): 키보드 이동(방향키) 우선, 키 이동이 없고 왼쪽 버튼을 누르고 있으면 커서 쪽으로 걷기.
 /// <c>PlayScene</c> 이 앱 틱마다 <see cref="Frame"/> 에 그 틱의 <see cref="InputFrame"/> 을 넣고 <see cref="Next"/> 를 부른다.
 /// 마우스 창 좌표 → 월드는 <see cref="AppServices.Render"/>.<c>ScreenToWorld</c>(WP5) 하나 — 그리기 맥락이 없으면(그래픽 없는 실행) 마우스 이동은 없다.
 /// <para>단계 2 wp6: <c>Q</c>(<see cref="UiButtons.Drink"/>) → <see cref="CommandButtons.Drink"/>(한 번짜리 버튼이라 프레임의 첫 틱에만 — 3.2. 레벨업·상자·보상 창은 판을 멈추는
@@ -38,17 +38,16 @@ public sealed class KeyboardMouseSource(AppServices app) : IInputSource
         if (f.IsPressed(UiButtons.DrinkMana)) drink |= CommandButtons.DrinkMana;    // S — 마나 물약(2026-11-15)
         if (f.IsPressed(UiButtons.DrinkRejuv)) drink |= CommandButtons.DrinkRejuv;  // D — 회복 물약
         if (world.Room?.Shop is { Open: true } shop && Shop is { } window)
-            return new PlayerCommand(Vector2.Zero, window.Buttons(f, MouseVirtual?.Invoke(f), shop) | drink);   // 순간이동 없음 — Space 는 창 고르기
+            return new PlayerCommand(Vector2.Zero, window.Buttons(f, MouseVirtual?.Invoke(f), shop) | drink);   // 대시 없음 — Space 는 창 고르기
         var move = f.Move;
         if (move == Vector2.Zero && f.MouseDown && f.MouseInWindow && ScreenToWorld(f.MouseScreen) is { } target)
             move = Toward(world.Hero.Pos, target);
-        var blink = f.IsPressed(UiButtons.Blink) ? CommandButtons.Blink : CommandButtons.None;
-        // 2026-11-15 액티브 칸 1~4 = Q W E R(누르고 있는 동안)·S 대상 바꾸기
-        var spells = CommandButtons.None;
+        var buttons = drink | TargetKey(f.TargetHeld);
+        if (f.IsPressed(UiButtons.Blink)) buttons |= CommandButtons.Blink;
+        if (f.SprintHeld) buttons |= CommandButtons.Sprint;
         for (var i = 0; i < Core.Sim.Weapons.WeaponsSystem.SpellButtons.Length; i++)
-            if ((f.SpellsHeld & (1 << i)) != 0) spells |= Core.Sim.Weapons.WeaponsSystem.SpellButtons[i];
-        spells |= TargetKey(f.TargetHeld);
-        return new PlayerCommand(move, drink | blink | spells);
+            if ((f.SpellsHeld & (1 << i)) != 0) buttons |= Core.Sim.Weapons.WeaponsSystem.SpellButtons[i];
+        return new PlayerCommand(move, buttons);
     }
 
     /// <summary>F 를 이만큼(앱 틱) 누르고 있으면 잠금 해제 — 그 전에 떼면 짧게(잠금·다음). 0.4초.</summary>

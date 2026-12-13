@@ -148,6 +148,7 @@ public sealed class PreviewScene : IScene, IDisposable
             if (_target == "teleport")
             {
                 _world.Nav = Core.Nav.NavWorld.Build(_world);
+                HeroStats.Recompute(_world);
                 _teleportOrigin = _world.Arena is { } arena
                     ? arena.Iso.ToWorld(new TileCoord(arena.Size * 0.5f, arena.Size * 0.5f)) : _world.Hero.Pos;
                 TickTeleport(_world);
@@ -248,7 +249,7 @@ public sealed class PreviewScene : IScene, IDisposable
         {
             case "teleport":
                 if (_world is not null && _renderer is not null) _renderer.Draw(_world, rc, 1f);
-                DrawTitle(rc, "순간이동 — 실제 출발·도착·짧은 전신 방전·소멸 / 8방향");
+                DrawTitle(rc, "달리기와 회피 대시 · 8방향");
                 break;
             case "nova":
                 if (_world is not null && _renderer is not null) _renderer.Draw(_world, rc, 1f);
@@ -856,7 +857,9 @@ public sealed class PreviewScene : IScene, IDisposable
             }
     }
 
-    /// <summary>실제 순간이동 규칙으로 출발·도착 이펙트를 8방향에서 확인한다. 주인공 위치와 효과 위치는 이동 처리 결과를 그대로 쓴다.</summary>
+    private readonly HeroControlSystem _mobility = new();
+
+    /// <summary>기존 teleport 미리 보기 명령으로 여덟 방향 달리기와 회피를 확인한다.</summary>
     private void TickTeleport(World w)
     {
         w.Tick = (int)_now;
@@ -869,21 +872,22 @@ public sealed class PreviewScene : IScene, IDisposable
             _teleportCycle = cycle;
             w.Enemies.Clear(); w.Projectiles.Clear(); w.Pickups.Clear(); w.Lamps.Clear(); w.LampsPlaced = true;
             _renderer!.Fx.Clear();
-            var distance = HeroBlink.Distance(w.Hero, w.Defs.Rules.Hero!.Blink!);
-            w.Hero.Pos = w.Hero.PrevPos = _teleportOrigin - direction * distance * 0.5f;
+            var rules = w.Defs.Rules.Hero!.Blink!;
+            var runUp = HeroStats.MoveSpeed(w.Hero) * rules.SprintMultiplier * (19 * World.Dt);
+            w.Hero.Pos = w.Hero.PrevPos = _teleportOrigin - direction * (HeroBlink.Distance(w.Hero, rules) * 0.5f + runUp);
             w.Hero.Facing = direction;
-            w.Hero.BlinkCharges = HeroBlink.MaxCharges(w);
-            w.Hero.BlinkCast = w.Hero.BlinkRecharge = w.Hero.BlinkInvulnTime = 0f;
+            HeroBlink.Fill(w);
             w.Hero.SpellCast = 0f; w.Hero.SpellCastSlot = -1; w.Hero.CastAnimSpell = null;
             w.Hero.Anim.Play(ClipKind.Idle, loop: true);
         }
         var before = w.Hero.Pos;
-        w.Command = new PlayerCommand(direction, tick == 27 ? CommandButtons.Blink : CommandButtons.None);
-        HeroBlink.Step(w);
+        w.Command = tick is >= 8 and <= 27 ? new PlayerCommand(direction, tick == 27 ? CommandButtons.Blink : CommandButtons.Sprint) : default;
+        _mobility.Tick(w);
+        Core.Sim.Movement.LocomotionSystem.MoveHero(w.Hero);
+        HeroBlink.FinishMovement(w);
         foreach (ref readonly var cue in w.Presentation.Cues.AsSpan())
             if (cue.Kind == CueKind.Blink)
-                _app.Log.Info($"TELEPORT direction={cycle % 8} from={before} to={w.Hero.Pos} effects={w.Presentation.Effects.Count}");
-        w.Hero.Anim.Time += World.Dt;
+                _app.Log.Info($"DASH direction={cycle % 8} from={before} to={w.Hero.Pos} stamina={w.Hero.Stamina}");
         _renderer!.Fx.Consume(w.Presentation, w.Tick);
         w.Presentation.Clear();
     }

@@ -129,24 +129,19 @@ public static class SkillInfo
         return string.Join(" · ", lines);
     }
 
-    /// <summary>순간이동(Space 칸). 규칙이 없거나 칸이 0 이면 null.</summary>
+    /// <summary>회피와 달리기에 실제 적용하는 비용과 숙련 수치.</summary>
     public static SkillTip? Blink(World world)
     {
         if (world.Defs.Rules.Hero?.Blink is not { } rules) return null;
         var hero = world.Hero;
-        var max = HeroBlink.MaxCharges(hero, rules);
-        if (max <= 0) return null;
-        var lines = new List<string>(6)
-        {
-            "이동 방향으로 순간이동(벽 너머도)",
-            $"충전 {max}회 · 재충전 {HeroBlink.RechargeTime(hero, rules).ToString("0.##", Inv)}초",
-            $"거리 {HeroBlink.Distance(hero, rules).ToString("0", Inv)}",
-        };
-        var invuln = HeroBlink.InvulnTime(hero, rules);
-        if (invuln > 0f) lines.Add($"도착 무적 {invuln.ToString("0.##", Inv)}초");
-        var cast = HeroBlink.CastTime(hero, rules);
-        if (cast > 0f) lines.Add($"시전 {cast.ToString("0.##", Inv)}초");
-        return new SkillTip("순간이동", "Space", lines, []);
+        return new SkillTip("회피 대시", "Space",
+        [
+            "이동 방향으로 회피 · 멈춰 있으면 전방으로",
+            $"스태미나 {rules.Cost:0} 소모 · 거리 {HeroBlink.Distance(hero, rules):0}",
+            $"회피 시작 후 {HeroBlink.InvulnTime(hero, rules):0.##}초 무적",
+            $"Shift 달리기 · 초당 {rules.SprintDrain:0} 소모",
+            $"{HeroBlink.Delay(hero, rules):0.##}초 뒤 초당 {HeroBlink.Regen(hero, rules):0.##} 회복",
+        ], []);
     }
 
     private static string LevelText(int level, int max, bool evolved) =>

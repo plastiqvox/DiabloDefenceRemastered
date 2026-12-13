@@ -5,7 +5,7 @@ using DiabloDefenceRemastered.Tests.Heroes;
 namespace DiabloDefenceRemastered.Tests.Sim;
 
 /// <summary>
-/// 자동 조작 순간이동(보스 묶음 B — 설계서 6.20 ㉒, 기획 v0.9.5 15절): ⓐ 0.3초 안에 닿는 탄 → 탄 피하기 방향으로 <c>Blink</c>(이동 = 그 방향), 칸 0 이면 안 씀,
+/// 자동 조작 대시(보스 묶음 B — 설계서 6.20 ㉒, 기획 v0.9.5 15절): ⓐ 0.3초 안에 닿는 탄 → 탄 피하기 방향으로 <c>Blink</c>(이동 = 그 방향), 스태미나 부족 이면 안 씀,
 /// 그 방향이 벽(80px 못 감)이면 반대쪽, ⓒ 체력 &lt; 50% 이고 닿은 적 ≥ 3 이면 무리에서 멀어지는 쪽. 탄이 멀면 쓰지 않는다.
 /// </summary>
 public sealed class AutoplayBlinkTests
@@ -25,10 +25,10 @@ public sealed class AutoplayBlinkTests
         Assert.Equal(1f, cmd.Move.Length(), 3);
         Assert.True(MathF.Abs(cmd.Move.X) < 1e-3f, $"탄 길에 수직이 아니다: {cmd.Move}");
 
-        // 같은 명령으로 판을 돌리면 순간이동이 난다(사람 입력과 같은 길)
+        // 같은 명령으로 판을 돌리면 대시가 시작된다(사람 입력과 같은 길)
         t.AppTick(cmd);
-        Assert.True(t.Hero.BlinkCast > 0f);
-        Assert.Equal(1, t.Hero.BlinkCharges);
+        Assert.True(t.Hero.DashTime > 0f);
+        Assert.Equal(70f, t.Hero.Stamina);
 
         // 탄이 멀면(1.2s) 쓰지 않는다 — 걸어서 피함
         var far = BlinkKit.World();
@@ -37,21 +37,21 @@ public sealed class AutoplayBlinkTests
     }
 
     [Fact]
-    public void NoCharge_NoBlink()
+    public void NoStamina_NoDash()
     {
         var t = BlinkKit.World();
-        t.Hero.BlinkCharges = 0;
+        t.Hero.Stamina = 0;
         Shoot(t, new Vector2(40f, 0f), new Vector2(-1f, 0f));
         Assert.False(AutoplayPolicy.ShouldBlink(t.World, out _));
         var cmd = new AutoplayPolicy(AutoplayVisit.None).Next(t.World);
         Assert.Equal(CommandButtons.None, cmd.Buttons & CommandButtons.Blink);
 
-        // 시전 중·도착 무적 중에도 쓰지 않는다
+        // 대시 중·회피 무적 중에도 쓰지 않는다
         var c = BlinkKit.World();
         Shoot(c, new Vector2(40f, 0f), new Vector2(-1f, 0f));
-        c.Hero.BlinkCast = 0.1f;
+        c.Hero.DashTime = 0.1f;
         Assert.False(AutoplayPolicy.ShouldBlink(c.World, out _));
-        c.Hero.BlinkCast = 0f;
+        c.Hero.DashTime = 0f;
         c.Hero.BlinkInvulnTime = 0.1f;
         Assert.False(AutoplayPolicy.ShouldBlink(c.World, out _));
     }

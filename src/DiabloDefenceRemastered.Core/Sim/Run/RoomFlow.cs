@@ -35,7 +35,7 @@ public static class RoomFlow
 
     /// <summary>
     /// 도착 대기(2026-12-02 사용자 "레벨에 도착해 주인공이 포탈에서 나올 때 닫힐 때까지 기다리게"): 방에 들어온 단계(Enter)에서
-    /// 도착 포탈이 다 닫힐 때까지(<c>portals.arrival + arrival_close</c> 초) 주인공 명령(이동·주문·물약·순간이동)을 받지 않는다 — <see cref="StageStepper.AppTick"/> 이 명령을 비운다.
+    /// 도착 포탈이 다 닫힐 때까지(<c>portals.arrival + arrival_close</c> 초) 주인공 명령(이동·주문·물약·대시)을 받지 않는다 — <see cref="StageStepper.AppTick"/> 이 명령을 비운다.
     /// 들어온 단계가 그보다 짧으면(grace) 단계가 바뀔 때 함께 끝난다.
     /// </summary>
     public static bool ArrivalHold(World world) =>

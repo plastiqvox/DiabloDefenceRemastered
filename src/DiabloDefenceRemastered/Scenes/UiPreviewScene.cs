@@ -12,15 +12,15 @@ namespace DiabloDefenceRemastered.Scenes;
 /// 화면 확인 씬(<c>--preview ui</c>, 단계 2 wp6 — 소유 WP6). 합성 상태로 HUD·상인 창·일시정지 장비 목록·결과 금화 줄을 쪽마다 1초(60 앱 틱)씩 차례로 그린다.
 /// 쪽 k(1부터)는 앱 시간 k 초에 캡처하면 늘 같은 그림이다(<c>--capture-at 1,2,…</c>). 상인 물건은 실제 데이터로 <c>ShopStock.Create</c>(상인 전용 흐름 — 고정 씨앗)가 정한다.
 /// <list type="number">
-/// <item>HUD — 구슬 100%, 물약 0/2, 장비 줄 빈 것, 지갑 0, 순간이동 2/2(가득). 견본 빌드(키 주문 둘·패시브 넷 — 화염 숙련·불씨 터짐·원소 교차·수호자 보호막, 2026-12-03 패시브 재편), 둘째 칸 스킬 설명.</item>
-/// <item>HUD — 구슬 40%, 물약 2/2(가득), 장비 줄 찬 것(보통·마법), 지갑 1,240 번쩍, 순간이동 1/2(둘째 칸 반쯤 참). 같은 견본 빌드, 액티브 줄 첫 칸 스킬 설명.</item>
-/// <item>HUD — 구슬 40% 마시는 중(차오름 띠 → 80%), 물약 3/5, 물약 칸 번쩍, 순간이동 0/3(숙련 Lv2 — 첫 칸 30%)·시전 중(쓰는 칸 맥동). 순간이동 칸 스킬 설명.</item>
+/// <item>HUD — 구슬 100%, 물약 0/2, 장비 줄 빈 것, 지갑 0, 스태미나 100%. 견본 빌드(키 주문 둘·패시브 넷 — 화염 숙련·불씨 터짐·원소 교차·수호자 보호막, 2026-12-03 패시브 재편), 둘째 칸 스킬 설명.</item>
+/// <item>HUD — 구슬 40%, 물약 2/2(가득), 장비 줄 찬 것(보통·마법), 지갑 1,240 번쩍, 스태미나 50%. 같은 견본 빌드, 액티브 줄 첫 칸 스킬 설명.</item>
+/// <item>HUD — 구슬 40% 마시는 중(차오름 띠 → 80%), 물약 3/5, 물약 칸 번쩍, 스태미나 70%·회피 중. 대시 칸 설명.</item>
 /// <item>구울 넝마주이(액트 1 — 2026-11-28 던전 상인 하나로) — 카드 넷(장비 셋 + 물약 채우기), 산 것 하나·금화 모자란 카드.</item>
 /// <item>구울 넝마주이(액트 2) — 접사 둘 카드가 나오는 씨앗.</item>
 /// <item>구울 넝마주이 — 반지 둘이 찬 채 반지를 고름(<c>RingPending</c> — 바꿀 반지 두 장).</item>
 /// <item>구울 넝마주이 — 물약 채우기(체력 1·마나 0, 칸 3), 금화가 모자람.</item>
 /// <item>구울 넝마주이 — 물약 칸 가득(채우기 살 수 없음).</item>
-/// <item>일시정지 빌드·장비 목록, 순간이동 1/2 "못 함"(칸 테 붉음 — 보스 묶음 B).</item>
+/// <item>일시정지 빌드·장비 목록, 스태미나 15% "못 함"(칸 테 붉음 — 보스 묶음 B).</item>
 /// <item>결과 화면(방 메달·전투 기록·주문별 피해·장비 여섯 칸).</item>
 /// <item>마을(영구 성장 — 2026-11-20 메뉴형 마을).</item>
 /// <item>체력·마나 구슬 — 가득·일부·빈 상태와 회복 예정량 비교.</item>
@@ -116,10 +116,9 @@ public sealed class UiPreviewScene(AppServices app) : IScene
         hero.PotionSpeedLevel = 0;
         hero.Gold = 0;
         Array.Clear(hero.Equipment);
-        // 순간이동 충전 칸(보스 묶음 B): 기본 가득, 쪽마다 아래에서 바꿈
+        // 스태미나: 기본 가득, 쪽마다 아래에서 바꿈
         hero.Stats.Clear();
-        hero.BlinkCharges = HeroBlink.MaxCharges(hero, defs.Rules.Hero?.Blink);
-        hero.BlinkRecharge = hero.BlinkCast = 0f;
+        HeroBlink.Fill(w);
         hero.BlinkDeniedTick = int.MinValue / 2;
         for (var i = 0; i < WeaponSlots.SlotCount; i++) hero.Weapons[i] = default;
         for (var i = 0; i < PassiveSlots.SlotCount; i++) hero.Passives[i] = default;
@@ -140,7 +139,7 @@ public sealed class UiPreviewScene(AppServices app) : IScene
                 hero.Potions = 2;
                 hero.Gold = 1240;
                 FullEquipment(hero);
-                Blink(hero, charges: 0, fill: 0.5f);   // 1칸 — 다 써서 충전 중(짙은 덮개)
+                hero.Stamina *= 0.5f;
                 break;
             case 2:
                 hero.Hp = 48f;
@@ -149,9 +148,8 @@ public sealed class UiPreviewScene(AppServices app) : IScene
                 hero.PotionSlotsLevel = 3;
                 hero.Gold = 380;
                 FullEquipment(hero);
-                hero.Stats[StatKey.BlinkCharges] = 1;   // 숙련 Lv2 — 2칸
-                Blink(hero, charges: 0, fill: 0.3f);
-                hero.BlinkCast = 0.1f;
+                hero.Stamina *= 0.7f;
+                hero.DashTime = 0.1f;
                 break;
             case 3:
                 hero.Hp = 90f;
@@ -208,8 +206,7 @@ public sealed class UiPreviewScene(AppServices app) : IScene
             case 8:
                 hero.Hp = 100f;
                 FullEquipment(hero);
-                hero.Stats[StatKey.BlinkCharges] = 1;   // 2칸 중 1칸 — 다음 칸 충전 중(옅은 덮개)
-                Blink(hero, charges: 1, fill: 0.6f);
+                hero.Stamina *= 0.15f;
                 break;
             default:
             {
@@ -246,13 +243,6 @@ public sealed class UiPreviewScene(AppServices app) : IScene
         hero.GuardCooldown = 40f;
         hero.Shield = 20f;
         hero.ShieldTime = 1.5f;
-    }
-
-    /// <summary>순간이동 칸 견본: 지금 칸·충전 중인 칸 진행(0..1).</summary>
-    private void Blink(Hero hero, int charges, float fill)
-    {
-        hero.BlinkCharges = charges;
-        hero.BlinkRecharge = app.Defs.Rules.Hero?.Blink is { } rules ? HeroBlink.RechargeTime(hero, rules) * fill : 0f;
     }
 
     private void OpenShop(string merchantId, int act, int room, ulong seed)
@@ -409,7 +399,7 @@ public sealed class UiPreviewScene(AppServices app) : IScene
             0 or 1 when (_now - 1) % PageTicks < PageTicks / 2 => new Vector2(52, 24),
             0 => Hud.ActiveBox(1, Math.Clamp(hero.WeaponSlotsOpen, 1, WeaponSlots.ActiveSlots)).Center,   // 견본 빌드의 파이어볼트 = 둘째 칸(W 자리)
             1 => Hud.ActiveBox(0, Math.Clamp(hero.WeaponSlotsOpen, 1, WeaponSlots.ActiveSlots)).Center,
-            2 => Hud.TeleportReserve.Center,
+            2 => Hud.DashBox.Center,
             _ => null,
         };
         _hud.Draw(c, rc, null, tips: true);

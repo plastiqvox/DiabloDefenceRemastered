@@ -627,11 +627,12 @@ internal static class DataRules
             }
             if (defs.Rules.Hero?.Blink is { } blink)
             {
-                // 보스 묶음 B(6.20 ⑭): 순간이동 규칙 값 범위
-                if (blink.Charges < 1) RuleErr("hero", ".blink.charges", $"순간이동 칸은 1 이상이다({blink.Charges})");
-                if (blink.Recharge <= 0f) RuleErr("hero", ".blink.recharge", $"충전 시간은 0 보다 크다({blink.Recharge})");
-                if (blink.Cast < 0f) RuleErr("hero", ".blink.cast", $"시전 시간은 0 이상이다({blink.Cast})");
-                if (blink.Invuln < 0f) RuleErr("hero", ".blink.invuln", $"도착 무적은 0 이상이다({blink.Invuln})");
+                if (blink.Stamina <= 0f || blink.Cost <= 0f || blink.Cost > blink.Stamina)
+                    RuleErr("hero", ".blink.cost", "대시 비용은 0보다 크고 최대 스태미나 이하여야 한다.");
+                if (blink.SprintMultiplier <= 1f || blink.SprintDrain <= 0f || blink.Regen <= 0f || blink.RegenDelay < 0f)
+                    RuleErr("hero", ".blink", "달리기 배율은 1 초과, 소모량과 회복량은 양수, 회복 대기는 0 이상이어야 한다.");
+                if (blink.Duration <= 0f || blink.Invuln < 0f || blink.Invuln >= blink.Duration)
+                    RuleErr("hero", ".blink.invuln", "무적 시간은 0 이상이며 대시보다 짧아야 한다.");
                 if (blink.Distance <= 0f || blink.MinDistance < 0f || blink.MinDistance > blink.Distance)
                     RuleErr("hero", ".blink.min_distance", $"거리 {blink.Distance}·최소 거리 {blink.MinDistance} 는 0 ≤ min_distance ≤ distance, distance > 0 이다");
             }

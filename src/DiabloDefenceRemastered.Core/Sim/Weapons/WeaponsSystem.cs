@@ -109,14 +109,14 @@ public sealed class WeaponsSystem : ISimSystem
         }
         // 마나 집계(2026-11-21 — ROOM mana_short): 키를 누르든 말든, 쿨이 끝났고 다른 시전이 없는 칸 틱 중 마나가 모자란 틱
         // 궤도·포탑이 켜져 있는 동안은 다시 쓰지 않는다(2026-11-29 키 주문이 되며 — 상시 궤도를 다시 누르면 구체가 새로 생겨 적별 맞음 간격이 풀렸다)
-        var idle = hero.SpellCastSlot < 0 && hero.ChannelSlot < 0 && hero.BlinkCast <= 0f && slot.Cooldown <= 1e-5f && !(pattern.HoldsCooldownWhileActive && slot.Pattern.Active);
+        var idle = hero.SpellCastSlot < 0 && hero.ChannelSlot < 0 && hero.DashTime <= 0f && slot.Cooldown <= 1e-5f && !(pattern.HoldsCooldownWhileActive && slot.Pattern.Active);
         if (idle && key >= 0)
         {
             world.Combat.KeyReadyTicks++;
             if (!CanCast(hero, slot)) world.Combat.KeyManaShortTicks++;
         }
         if (key < 0 || (world.Command.Buttons & SpellButtons[key]) == 0) return;
-        // 다른 주문 시전·순간이동 시전 중에는 새로 시작하지 않는다
+        // 다른 주문 시전·회피 중에는 새로 시작하지 않는다
         if (!idle || !CanCast(hero, slot)) return;
         world.Combat.KeyCasts++;
         // 누른 틱에 마나·쿨을 낸다(시전 중 다시 누르기·다른 칸과 겹치기 방지)
@@ -167,17 +167,17 @@ public sealed class WeaponsSystem : ISimSystem
 
     /// <summary>
     /// 채널 유지(2026-12-02): 키를 누르고 있고 마나가 초당 비용만큼 있으면 마나를 내고 계속(쏘기는 패턴 Tick), 아니면 멈추고 쿨을 돌린다.
-    /// 순간이동 시전이 시작되면 끊는다.
+    /// 회피가 시작되면 끊는다.
     /// </summary>
     private static void Channeling(World world, Hero hero, int i, ref WeaponSlot slot, int key, in WeaponStats stats)
     {
         var held = key >= 0 && (world.Command.Buttons & SpellButtons[key]) != 0;
         var drain = stats.ManaPerSec * World.Dt;
-        if (!held || hero.BlinkCast > 0f || hero.Mana + 1e-4f < drain)
+        if (!held || hero.DashTime > 0f || hero.Mana + 1e-4f < drain)
         {
             StopChannel(hero, ref slot, stats);
             // 마나가 바닥나면 한두 발만 쏘고 다시 끊기는 일을 막는다. 직접 떼면 기존의 짧은 쿨을 쓴다.
-            if (held && hero.BlinkCast <= 0f && slot.Def!.Base.TryGetValue("depleted_cooldown", out var delay))
+            if (held && hero.DashTime <= 0f && slot.Def!.Base.TryGetValue("depleted_cooldown", out var delay))
                 slot.Cooldown = MathF.Max(slot.Cooldown, delay);
             slot.Pattern.Timer = slot.Cooldown;
             return;
@@ -194,7 +194,7 @@ public sealed class WeaponsSystem : ISimSystem
         slot.Cooldown = stats.HasCooldown ? stats.Cooldown : 0f;
     }
 
-    /// <summary>시전을 끊는다(순간이동 — 2026-11-15). 낸 마나·쿨은 돌려주지 않는다.</summary>
+    /// <summary>시전을 끊는다(회피 대시). 낸 마나·쿨은 돌려주지 않는다.</summary>
     public static void CancelCast(Hero hero)
     {
         hero.SpellCast = 0f;

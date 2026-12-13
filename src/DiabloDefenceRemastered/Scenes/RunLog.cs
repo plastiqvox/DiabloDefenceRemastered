@@ -5,7 +5,7 @@ namespace DiabloDefenceRemastered.Scenes;
 
 /// <summary>
 /// <c>ROOM</c> 줄에 <c>RoomRecord</c> 밖에서 더하는 값(단계 2 wp6): 들어올 때 최대 체력(<c>hp_in</c> 비율), 그 방 처치·얻은 금화.
-/// 보스 묶음 B: 그 방 순간이동 수(<c>RunStats.Blinks</c> 차이)·받은 피해(<c>RunStats.DamageTaken</c> 차이 — 열린 질문 56·58 의 보스 방 자료).
+/// 보스 묶음 B: 그 방 대시 수(<c>RunStats.Blinks</c> 차이)·받은 피해(<c>RunStats.DamageTaken</c> 차이 — 열린 질문 56·58 의 보스 방 자료).
 /// 2026-11-18 육성 개편 1단계: 그 방에서 닫은 선택 창 수(<c>IProgression.WindowsClosed</c>)·방을 나갈 때 스킬 레벨 합·최고 스킬 레벨(무기·패시브 칸, 특성 빼고 — <see cref="SkillLevels"/>).
 /// 2026-11-21 조작 정체성 A: 그 방에서 키 주문이 넣은 피해(<c>RunStats.DamageByWeapon</c> 칸별 차이 — <see cref="KeyDamage"/>). 2026-11-29 자동 스킬을 없애며 자동 피해(<c>dmg_auto</c>)는 뺐다.
 /// </summary>

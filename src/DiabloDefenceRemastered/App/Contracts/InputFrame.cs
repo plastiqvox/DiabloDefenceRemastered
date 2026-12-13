@@ -23,7 +23,7 @@ public enum UiButtons : uint
     Fullscreen = 1 << 13, // F11 / Alt+Enter
     Click = 1 << 14,      // 왼쪽 버튼을 이번에 눌렀다
     Drink = 1 << 15,      // Q — 물약 마시기(v0.9.1 V9, 기획 3절). 판 명령 CommandButtons.Drink 로 간다(단계 2 wp6 — WP1h 요청)
-    Blink = 1 << 16,      // Space — 순간이동(보스 묶음 B, 6.20 ⑳). Confirm 과 함께 눌림 — 창이 열려 있으면 창 고르기, 판에서만 CommandButtons.Blink 로 간다
+    Blink = 1 << 16,      // Space — 회피 대시(보스 묶음 B, 6.20 ⑳). Confirm 과 함께 눌림 — 창이 열려 있으면 창 고르기, 판에서만 CommandButtons.Blink 로 간다
     Console = 1 << 17,    // ` — 치트 콘솔(2026-11-15 임시, 퀘이크처럼)
     Choice4 = 1 << 18,    // 4 — 창에서 넷째 고르기(교체 창 — 2026-11-15. 판의 주문 칸은 QWER 로 옮김)
     TargetNext = 1 << 19, // F — 잡은 대상 바꾸기(2026-11-15, E → S → F)
@@ -60,6 +60,7 @@ public sealed class InputFrame
 
     /// <summary>대상 키(F)를 누르고 있나(2026-11-29 — 짧게 = 잠금·다음, 길게 = 잠금 해제, <c>KeyboardMouseSource</c> 가 가름).</summary>
     public bool TargetHeld { get; set; }
+    public bool SprintHeld { get; set; }
 
     /// <summary>이번 프레임에 새로 친 글자(영문 소문자·숫자·띄어쓰기 — 치트 콘솔용). 한 번만 일어나는 값이라 <see cref="ClearPressed"/> 가 같이 비운다.</summary>
     public string Typed { get; set; } = "";
@@ -78,6 +79,7 @@ public sealed class InputFrame
         MouseDown = false;
         Pressed = UiButtons.None;
         SpellsHeld = 0;
+        SprintHeld = false;
         Typed = "";
     }
 }

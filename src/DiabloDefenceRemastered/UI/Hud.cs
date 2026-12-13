@@ -42,14 +42,11 @@ public sealed record HudModel
     public int RejuvSlots { get; init; }
     /// <summary>마나 물약을 마시는 중이면 끝났을 때의 마나 비율(마나 구슬 차오름 띠), 아니면 −1.</summary>
     public float ManaTarget { get; init; } = -1f;
-    /// <summary>순간이동 지금 칸(보스 묶음 B — <c>Hero.BlinkCharges</c>).</summary>
-    public int BlinkCharges { get; init; }
-    /// <summary>순간이동 최대 칸(<c>HeroBlink.MaxCharges</c> — 규칙이 없으면 0, 칸을 그리지 않음).</summary>
-    public int BlinkMax { get; init; }
-    /// <summary>충전 중인 칸의 진행(0..1 — 아이콘 위 덮개가 시계 방향으로 걷힘).</summary>
-    public float BlinkFill { get; init; }
-    /// <summary>시전 중(아이콘이 맥동).</summary>
-    public bool BlinkCasting { get; init; }
+    public float Stamina { get; init; }
+    public float MaxStamina { get; init; }
+    public float DashCost { get; init; }
+    public bool Dashing { get; init; }
+    public bool Sprinting { get; init; }
     /// <summary>"못 함" 뒤 0.2s(칸 테가 모두 붉음 — <see cref="Hud.BlinkDeniedTicks"/>).</summary>
     public bool BlinkDenied { get; init; }
     public int WeaponSlotsOpen { get; init; }
@@ -106,10 +103,11 @@ public sealed record HudModel
             RejuvSlots = world.Defs.Rules.Hero?.Potions?.RejuvSlots ?? 0,
             ManaTarget = hero.ManaHeal.Active && hero.Stats[StatKey.MaxMana] > 0f
                 ? Math.Clamp((hero.Mana + hero.ManaHeal.Remaining) / hero.Stats[StatKey.MaxMana], 0f, 1f) : -1f,
-            BlinkCharges = hero.BlinkCharges,
-            BlinkMax = HeroBlink.MaxCharges(hero, blink),
-            BlinkFill = blink is null ? 0f : HeroBlink.RechargeRatio(hero, blink),
-            BlinkCasting = hero.BlinkCast > 0f,
+            Stamina = hero.Stamina,
+            MaxStamina = HeroBlink.MaxStamina(world),
+            DashCost = blink?.Cost ?? 0f,
+            Dashing = hero.DashTime > 0f,
+            Sprinting = hero.Sprinting,
             BlinkDenied = world.Tick - hero.BlinkDeniedTick < Hud.BlinkDeniedTicks,
             WeaponSlotsOpen = Math.Clamp(hero.WeaponSlotsOpen, 0, WeaponSlots.SlotCount),
             PassiveSlotsOpen = Math.Clamp(hero.PassiveSlotsOpen, 0, PassiveSlots.SlotCount),
@@ -170,7 +168,7 @@ public sealed record HudModel
 /// HUD (설계서 8.2, 기획 12.1). <see cref="IWorldBound"/> — 방마다 그 월드에 다시 붙는다(7.11, <c>PlayScene</c> 이 <c>WorldRenderer → FxSystem → Hud → 미니맵 → 소리</c> 순서로).
 /// 그리기 값은 <see cref="HudModel"/>, 그리기는 <c>UiCanvas</c>(WP5).
 /// 단계 2 wp6(기획 12.1 V9·V12): 왼쪽 아래 원작 체력 구슬(<c>ui_panel8</c> 의 구슬을 둥글게 오려 청동 테 — 잃은 비율만큼 위에서 어둡게)·물약 칸 하나(<c>2/3</c>·키 <c>Q</c>),
-/// 왼쪽 위 장비 줄 여섯 칸, 오른쪽 위 지갑 금화(늘면 0.3s 금색). 그림이 없으면 코드 그림. 물약 칸 오른쪽 <see cref="TeleportReserve"/> 에 순간이동 칸(원작 순간이동 아이콘 + 쿨타임 덮개).
+/// 왼쪽 위 장비 줄 여섯 칸, 오른쪽 위 지갑 금화(늘면 0.3s 금색). 그림이 없으면 코드 그림. 물약 칸 오른쪽 <see cref="DashBox"/> 에 회피 대시와 스태미나.
 /// </summary>
 public sealed class Hud(AppServices app) : IWorldBound
 {
@@ -235,14 +233,13 @@ public sealed class Hud(AppServices app) : IWorldBound
     /// <summary>마나 물약(S)과 회복 물약(D). 체력 물약 칸과 같은 28×28.</summary>
     public static readonly RectF ManaPotionBox = new(202, 490, 230, 518), RejuvPotionBox = new(236, 490, 264, 518);
     /// <summary>
-    /// 순간이동 칸(기획 v0.9.5 12.1 V21, 설계서 6.20 ⑳ — 물약 칸 오른쪽, 같은 28×28, 키 <c>Space</c>). <see cref="DrawBlinkSlot"/>.
+    /// 물약 옆 회피 대시 칸과 그 위의 스태미나 막대.
     /// </summary>
-    public static readonly RectF TeleportReserve = new(270, 490, 298, 518);   // 2026-11-15 마나·회복 물약 칸 오른쪽으로
-    /// <summary>순간이동 칸 아이콘(자체 제작 고딕 원화 — <c>sprites/skill_icons.json</c>).</summary>
-    public const string BlinkIcon = "skill_icon_teleport";
+    public static readonly RectF DashBox = new(270, 490, 298, 518);
+    private static readonly RectF StaminaBar = new(173, 460, 293, 467);
     /// <summary>"못 함" 붉은 테 길이(스테이지 틱, 0.2s).</summary>
     public const int BlinkDeniedTicks = 12;
-    private static readonly Rgb BlinkFallbackColor = new(120, 180, 255);
+    private static readonly Rgb StaminaGreen = new(101, 177, 111);
     /// <summary>원작 조작판 체력 구슬 칸 좌표.</summary>
     public static readonly RectI OrbCell = new(96, 0, 184, 88);
     /// <summary>원작 조작판 마나 구슬 칸 (464,0,88,88) — 가져오기 표 주석의 자리.</summary>
@@ -417,7 +414,7 @@ public sealed class Hud(AppServices app) : IWorldBound
         ItemArt.Gold(c, app, new RectF(Theme.Width - 30 - goldWidth, 30, Theme.Width - 12 - goldWidth, 48));
         Minimap.Draw(c, rc, new Vector2(Theme.Width - 8, 52));
 
-        // 왼쪽 아래 체력·마나 구슬, 그 위 경험치 막대 + Lv, 오른쪽에 물약·순간이동 칸
+        // 왼쪽 아래 체력·마나 구슬, 그 위 경험치 막대 + Lv, 오른쪽에 물약·회피 대시 칸
         var ratio = m.MaxHp > 0 ? Math.Clamp(m.Hp / m.MaxHp, 0f, 1f) : 0f;
         DrawOrb(c, app, OrbBox, OrbCell, ratio, m.HealTarget, _world.Tick, Theme.Red, Theme.DarkRed);
         Ui.Centered(c, string.Create(Inv, $"{MathF.Ceiling(m.Hp):0} / {MathF.Ceiling(m.MaxHp):0}"), OrbBox.Center.X, OrbBox.Y1 + 2, Theme.SmallText, Theme.Text);
@@ -434,8 +431,12 @@ public sealed class Hud(AppServices app) : IWorldBound
         DrawPotionSlot(c, app, m.Potions, m.PotionSlots, m.HealTarget >= 0f, BeltFlashing, _world.Tick);
         DrawPotionSlot(c, app, ManaPotionBox, ItemArt.ManaPotionSprite, ManaLiquid, "S", m.ManaPotions, m.PotionSlots, m.ManaTarget >= 0f, false, _world.Tick);
         if (m.RejuvSlots > 0) DrawPotionSlot(c, app, RejuvPotionBox, ItemArt.RejuvPotionSprite, PickupArt.RejuvColor, "D", m.RejuvPotions, m.RejuvSlots, false, false, _world.Tick);
-        DrawBlinkSlot(c, app, m.BlinkCharges, m.BlinkMax, m.BlinkFill, m.BlinkCasting, m.BlinkDenied, _world.Tick);
-        if (mouse is { } bm && m.BlinkMax > 0 && TeleportReserve.Contains(bm)) (tip, tipAnchor) = (SkillInfo.Blink(_world), TeleportReserve);
+        if (m.MaxStamina > 0f)
+        {
+            DrawMobility(c, app, m);
+            if (mouse is { } bm && (DashBox.Contains(bm) || StaminaBar.Inflate(5).Contains(bm)))
+                (tip, tipAnchor) = (SkillInfo.Blink(_world), StaminaBar);
+        }
         // 등불 버프 설명(2026-11-21): 버프 칸에 마우스 — 효과·남은 시간·등불 규칙
         if (mouse is { } lm && lampBuff is not null && LampBuffBox.Contains(lm)) (tip, tipAnchor) = (SkillInfo.LampBuff(_world), LampBuffBox);
 
@@ -464,8 +465,8 @@ public sealed class Hud(AppServices app) : IWorldBound
         var height = TipPad * 2f + 20f + tip.Lines.Count * TipLine + (tip.Next.Count > 0 ? 6f + (tip.Next.Count + 1) * TipLine : 0f);
 
         var x = Math.Clamp(anchor.Center.X - width / 2f, 4f, Theme.Width - 4f - width);
-        // 순간이동 설명은 옆 물약의 단축키까지 가리지 않도록 키 줄 위로 띄운다.
-        var y = anchor.Y0 - (anchor == TeleportReserve ? 24f : 8f) - height;
+        // 회피 대시 설명은 옆 물약의 단축키까지 가리지 않도록 키 줄 위로 띄운다.
+        var y = anchor.Y0 - (anchor == StaminaBar ? 20f : 8f) - height;
         if (y < 4f) y = MathF.Min(anchor.Y1 + 8f, Theme.Height - 4f - height);
         var r = new RectF(x, y, x + width, y + height);
         Ui.Panel(c, r, 0.95f);
@@ -592,28 +593,41 @@ public sealed class Hud(AppServices app) : IWorldBound
         Ui.Centered(c, text, r.Center.X, r.Y1 + 2, Theme.SmallText, count >= capacity ? Theme.Gold : count > 0 ? Theme.Text : Theme.TextDim);
     }
 
-    /// <summary>
-    /// 순간이동 칸(기획 12.1 V21, 설계서 6.20 ⑳). 물약과 같은 금속 틀에 순간이동 아이콘을 놓는다.
-    /// 충전 중이면 남은 시간만큼 어두운 덮개가 12시부터 시계 방향으로 걷힌다(<paramref name="fill"/>) — 칸이 0 이면 짙게(못 씀), 남은 칸이 있으면 옅게.
-    /// 최대 칸이 2 이상이면 아래에 <c>1/2</c>. 시전 중이면 아이콘이 맥동, "못 함" 뒤 0.2s 는 테가 붉다. 위에 키 <c>Space</c>.
-    /// </summary>
-    public static void DrawBlinkSlot(UiCanvas c, AppServices app, int charges, int max, float fill, bool casting, bool denied, int stageTick)
+    private static void DrawMobility(UiCanvas c, AppServices app, HudModel m)
     {
-        if (max <= 0) return;
-        var r = TeleportReserve;
-        UiRelief.Slot(c, r.Inflate(1), false, 1f);
-        var icon = Shrink(r, 2);
-        if (!ItemArt.FitSprite(c, app, BlinkIcon, 1, icon, Rgb.White, 1f))
-            c.Disc(icon.Center, icon.Width / 2f - 2f, BlinkFallbackColor);
-        if (charges < max) c.Sweep(icon, fill, Theme.Black, charges > 0 ? 0.35f : 0.7f);
-        if (casting)
+        var ready = m.Stamina + HeroBlink.Eps >= m.DashCost;
+        var bar = StaminaBar;
+        var sheet = (app.Art as ArtServices)?.Store.Load("own/ui/hud-focus.png");
+        var color = m.BlinkDenied ? Theme.Red : ready ? StaminaGreen : new Rgb(186, 116, 62);
+        c.Fill(bar.Inflate(1), OrbRimDark);
+        c.Fill(bar, XpTrough);
+        var left = bar.X0 + 5;
+        var width = bar.Width - 10;
+        var right = left + width * Math.Clamp(m.Stamina / m.MaxStamina, 0f, 1f);
+        if (right > left)
         {
-            var pulse = 0.2f + 0.15f * MathF.Sin(stageTick * MathF.Tau / World.TicksPerSecond * 4f);
-            c.Fill(icon, Theme.White, pulse);
+            c.Fill(new RectF(left, bar.Y0, right, bar.Y1), color);
+            c.Fill(new RectF(left, bar.Y0, right, bar.Y0 + 2), Theme.Focus, 0.45f);
+            c.Fill(new RectF(left, bar.Y1 - 2, right, bar.Y1), Theme.Black, 0.44f);
         }
-        if (denied) Ui.Outline(c, Shrink(r, -1), Theme.Red, 1f, 2f);
+        var notch = left + width * m.DashCost / m.MaxStamina;
+        c.Fill(new RectF(notch - 1, bar.Y0, notch, bar.Y1), Theme.Black);
+        c.Fill(new RectF(notch, bar.Y0, notch + 1, bar.Y1), Theme.Focus);
+        if (sheet is not null)
+            c.Texture(sheet, FocusSource(c, 0, 60, 168, 75), new RectF(bar.X0 - 8, bar.Y0 - 4, bar.X1 + 8, bar.Y1 + 4), Rgb.White);
+        else Ui.Outline(c, bar.Inflate(1), Theme.Brass);
+        var text = string.Create(Inv, $"{(int)(m.Stamina + HeroBlink.Eps)} / {m.MaxStamina:0}");
+        c.Text("Shift 달리기", new Vector2(bar.X0 + 1, 445), 10, Theme.Black);
+        c.Text("Shift 달리기", new Vector2(bar.X0, 444), 10, m.Sprinting ? Theme.Focus : Theme.TextDim);
+        Ui.Right(c, text, bar.X1 + 1, 445, 10, Theme.Black);
+        Ui.Right(c, text, bar.X1, 444, 10, ready ? Theme.Text : color);
 
-        BeltLabels(c, r, "Space", charges, max >= 2 ? max : 0);
+        var r = DashBox;
+        UiRelief.Slot(c, r.Inflate(1), false, 1f);
+        ItemArt.FitSprite(c, app, "skill_icon_blink_mastery", 1, Shrink(r, 2), Rgb.White, ready ? 1f : 0.4f);
+        if (m.Dashing) Ui.Outline(c, r, Theme.Focus);
+        if (m.BlinkDenied) Ui.Outline(c, r.Inflate(1), Theme.Red, 1f, 2f);
+        BeltLabels(c, r, "Space", ready ? 1 : 0, 0);
     }
 
     /// <summary>HUD와 결과 화면의 장비 줄. 그린 칸과 같은 위치로 마우스가 가리킨 장비를 찾는다.</summary>
@@ -820,7 +834,7 @@ public sealed class Hud(AppServices app) : IWorldBound
     }
 
     /// <summary>
-    /// 무기 칸 하나(무기 그릇 <paramref name="i"/>): 아이콘 + 쿨 덮개(키 주문·자동 모두 — 순간이동 칸처럼 12시부터 시계 방향으로 걷힘, 1초 넘게 남으면 가운데 남은 초).
+    /// 무기 칸 하나(무기 그릇 <paramref name="i"/>): 아이콘 + 쿨 덮개(키 주문·자동 모두 — 회피 대시 칸처럼 12시부터 시계 방향으로 걷힘, 1초 넘게 남으면 가운데 남은 초).
     /// 위 줄 = 왼쪽 키 글자·오른쪽 레벨, 아래 줄 = 마나 소모(푸른 글씨 — 2026-12-07 사용자 "마나 소모량과 스킬 레벨이 둘 다 보이게").
     /// 채널 주문(인페르노 등 — 누르는 동안 쏨)은 초당 소모 <c>21/s</c>, 쓰는 중이면 금빛 테 + 칸 아래로 흘러 나가는 푸른 막대("채널링도 직관적으로").
     /// 시전 중이면 금빛 테, 쿨이 끝났는데 마나가 모자라면 어둡게 + 마나 글씨 붉게(예전 아래 푸른 줄 자리를 글씨가 맡음).

@@ -26,13 +26,13 @@ public enum StatKey : byte
     [JsonStringEnumMemberName("gold_pct")] GoldPct,
     /// <summary>최대 체력 비율(v0.8, 6.10 — 매혹의 성소 대가 −10%). 최대 체력 = (기본 + 더하기) × (1 + 합), 지금 체력도 같은 비율로(WP3).</summary>
     [JsonStringEnumMemberName("max_hp_pct")] MaxHpPct,
-    /// <summary>순간이동 칸(v0.9.5 기획 4.1, 6.20 ⑮) — 최대 칸 = <c>rules.hero.blink.charges</c> + round(값). 숙련 Lv2 가 +1(1 → 2칸).</summary>
+    /// <summary>최대 스태미나 가산치. 저장 호환을 위해 blink 계열 키를 유지한다.</summary>
     [JsonStringEnumMemberName("blink_charges")] BlinkCharges,
-    /// <summary>순간이동 시전(초) — 시전 = <c>cast</c> + 값, 0 아래는 0. 숙련 Lv5 가 −0.05(2026-11-18 — 시전 0.05 → 0).</summary>
+    /// <summary>스태미나 회복 대기 시간 가산치(초).</summary>
     [JsonStringEnumMemberName("blink_cast")] BlinkCast,
-    /// <summary>순간이동 충전 비율 — 한 칸 = <c>recharge</c> × (1 + max(−0.5, 값)). 지금 주는 출처 없음(2026-11-18 숙련 Lv3 를 도착 무적으로 바꿈 — 장비 옵션 몫).</summary>
+    /// <summary>스태미나 회복 속도 증가율.</summary>
     [JsonStringEnumMemberName("blink_recharge_pct")] BlinkRechargePct,
-    /// <summary>순간이동 거리(px) — 거리 = max(<c>min_distance</c>, <c>rules.hero.blink.distance</c> + 값). 숙련 Lv1·4 가 +24(2026-11-13 사용자 결정 — 첫 거리가 길다).</summary>
+    /// <summary>회피 대시 거리 가산치(px).</summary>
     [JsonStringEnumMemberName("blink_distance")] BlinkDistance,
     /// <summary>최대 마나(2026-11-15 — 기력처럼 빠르게 차는 작은 통, 키로 쓰는 주문이 씀).</summary>
     [JsonStringEnumMemberName("max_mana")] MaxMana,
@@ -45,7 +45,7 @@ public enum StatKey : byte
     [JsonStringEnumMemberName("mana_on_kill")] ManaOnKill,
     /// <summary>수호자: 체력이 30% 아래가 되면 최대 체력 × 값 보호막 3초(쿨 60초).</summary>
     [JsonStringEnumMemberName("guard_shield_pct")] GuardShieldPct,
-    /// <summary>순간이동 도착 무적(초) — 무적 = <c>rules.hero.blink.invuln</c> + 값, 0 아래는 0. 숙련 Lv3 가 +0.1(2026-11-18 구르기처럼 충전이 짧아져 충전 −15% 를 바꿈).</summary>
+    /// <summary>대시 초반 무적 시간 가산치(초). 마지막 한 틱은 무적에서 제외한다.</summary>
     [JsonStringEnumMemberName("blink_invuln")] BlinkInvuln,
     /// <summary>치명 피해 더하기(2026-12-03 육성 재설계 74.2 — 정밀 카드): 치명 배율 = 2 + 값.</summary>
     [JsonStringEnumMemberName("crit_damage")] CritDamage,

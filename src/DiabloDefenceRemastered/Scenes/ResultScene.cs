@@ -51,7 +51,7 @@ public sealed record ResultSummary(RunResult Result, ulong Seed, StageDef StartA
 /// <summary>
 /// 결과 (설계서 8.1, 기획 12.4). 들어올 때 <c>RESULT</c> 로그 한 줄 → <c>RecordResult</c> → 음악 <c>title</c> → 화면 신호 <c>result</c>(<c>--capture-on result</c>·<c>--exit-on-result</c>).
 /// 메뉴 <c>다시 도전</c>(같은 시작 액트·직업, 새 씨앗) / <c>메인 메뉴로</c>. 자동 조작은 메뉴 대기 뒤 다시 도전.
-/// 보스 묶음 B: 열린 뒤 <c>rules.level_up.input_lock</c>(0.4s) 동안 메뉴 입력을 버린다 — 판 중 순간이동 키 <c>Space</c> 가 <c>Confirm</c> 도 겸해서,
+/// 보스 묶음 B: 열린 뒤 <c>rules.level_up.input_lock</c>(0.4s) 동안 메뉴 입력을 버린다 — 판 중 대시 키 <c>Space</c> 가 <c>Confirm</c> 도 겸해서,
 /// 연타하다 죽으면 결과 화면이 열리자마자 <c>다시 도전</c>으로 넘어가 결과를 못 본다(레벨업 창과 같은 잠금).
 /// </summary>
 public sealed class ResultScene(GameFlow flow, ResultSummary summary) : IScene

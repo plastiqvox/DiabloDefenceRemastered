@@ -3,7 +3,7 @@ namespace DiabloDefenceRemastered.Core.Sim.Heroes;
 /// <summary>
 /// 단계 3 HeroControl (WP3, 설계서 3.5): 능력치 다시 계산(바뀌었으면) → 레벨업 밀어내기(창이 닫힌 다음 틱) → 재생·시간 효과·물약 마시기(<c>Drink</c>)·서서히 회복 →
 /// 명령의 이동 벡터 → <c>Hero.Intent</c>·<c>MoveSpeed</c>(무리 끈적임)·바라보는 방향 → 그림 클립(걷기·서기, 시전은 무기가 시작). 위치 적분은 WP2 <c>Locomotion</c>.
-/// 보스 묶음 B(6.20 ⑰): 물약 다음·이동 의도 앞에서 순간이동(<see cref="HeroBlink.Step"/>) — 시전 중·도착 틱은 제자리(이동 입력 무시), 시전 클립.
+/// 물약 뒤에 회피를 우선 처리한다. 달리기는 이동이 가능한 동안만 적용한다.
 /// </summary>
 public sealed class HeroControlSystem : ISimSystem
 {
@@ -24,7 +24,8 @@ public sealed class HeroControlSystem : ISimSystem
         if (hero.Dead)
         {
             hero.Intent = MoveIntent.Hold;
-            hero.BlinkCast = 0f;
+            hero.DashTime = 0f;
+            hero.Sprinting = false;
             Animate(world, hero, ClipKind.Die, loop: false);
             return;
         }
@@ -44,10 +45,7 @@ public sealed class HeroControlSystem : ISimSystem
         if (hero.ChannelSlot >= 0) hero.MoveSpeed *= hero.ChannelMoveMul;   // 채널 주문 중(2026-12-02 인페르노) — 천천히 걸으며 쏜다
         if (HeroBlink.Step(world))
         {
-            // 시전 중: 시전 클립(무기가 다른 시전 클립을 틀고 있으면 그것), 도착 틱: 서기와 같은 규칙
-            var weaponCast = IsCastClip(hero.Anim.Clip) && !hero.Anim.Done;
-            if (hero.BlinkCast > 0f) Animate(world, hero, weaponCast ? hero.Anim.Clip : ClipKind.CastMagic, loop: false);
-            else Animate(world, hero, weaponCast ? hero.Anim.Clip : ClipKind.Idle, loop: !weaponCast);
+            Animate(world, hero, ClipKind.Walk, loop: true);
             return;
         }
 
@@ -78,6 +76,12 @@ public sealed class HeroControlSystem : ISimSystem
         {
             var dir = move / len;
             hero.Facing = dir;
+            if ((world.Command.Buttons & CommandButtons.Sprint) != 0 && !hero.Exhausted && hero.Stamina > 0f
+                && hero.ChannelSlot < 0 && hero.KnockbackTime <= 0f && world.Defs.Rules.Hero?.Blink is { } rules)
+            {
+                hero.Sprinting = true;
+                hero.MoveSpeed *= rules.SprintMultiplier;
+            }
             hero.Intent = MoveIntent.Heading(dir, MathF.Min(1f, len));
             Animate(world, hero, ClipKind.Walk, loop: true);
         }
@@ -110,7 +114,7 @@ public sealed class HeroControlSystem : ISimSystem
         }
         // 주인공 이동은 화면 단위 속도다. 같은 입력 세기에 방향별 등각 배율을 더하면 발 교대만 빨라진다.
         var rate = clip == ClipKind.Walk && set.BaseSpeed > 0f
-            ? hero.MoveSpeed * hero.Intent.SpeedMul / set.BaseSpeed : 1f;
+            ? hero.DashTime > 0f ? 1.85f : hero.MoveSpeed * hero.Intent.SpeedMul / set.BaseSpeed : 1f;
         // 시전 그림을 fitSeconds 안에 끝냄(빨라지기만 — 원래보다 느리게 늘이지 않음)
         if (fitSeconds > 0f) rate = MathF.Max(1f, def.Sprite.Def.Frames * (def.FrameTime ?? set.FrameTime) / fitSeconds);
         hero.Anim.Rate = rate;

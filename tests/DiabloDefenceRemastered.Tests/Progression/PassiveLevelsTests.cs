@@ -6,8 +6,7 @@ using static DiabloDefenceRemastered.Tests.Heroes.BlinkKit;
 namespace DiabloDefenceRemastered.Tests.Progression;
 
 /// <summary>
-/// 패시브 레벨별 효과 <c>levels</c>(보스 묶음 B — 설계서 6.20 ⑯, 기획 v0.9.5 6절 순간이동 숙련): 레벨 L = 앞 L 개의 합, <c>per_level</c> 과 함께면 오류·길이 ≠ <c>max_level</c> 오류,
-/// 카드 줄 = 다음 레벨의 항목, Lv2 를 얻는 순간 늘어난 칸이 참, Lv4 충전 5.28s, Lv5 시전 0(누른 틱에 이동).
+/// 패시브는 레벨별 효과를 누적하고, 카드에는 다음 레벨에 얻는 효과만 표시한다.
 /// </summary>
 public sealed class PassiveLevelsTests
 {
@@ -16,14 +15,14 @@ public sealed class PassiveLevelsTests
     {
         var t = World();
         var s = t.Hero.Stats;
-        foreach (var (level, cast, charges, recharge) in new[] { (1, -0.05f, 0f, 0f), (2, -0.05f, 1f, 0f), (3, -0.10f, 1f, 0f), (4, -0.10f, 1f, -0.12f), (5, -0.15f, 1f, -0.12f) })
+        foreach (var (level, cast, charges, recharge) in new[] { (1, -0.05f, 0f, 0f), (2, -0.05f, 20f, 0f), (3, -0.10f, 20f, 0f), (4, -0.10f, 20f, 0.12f), (5, -0.15f, 20f, 0.12f) })
         {
             SetMastery(t.World, level);
             Assert.Equal(cast, s[StatKey.BlinkCast], 5);
             Assert.Equal(charges, s[StatKey.BlinkCharges], 5);
             Assert.Equal(recharge, s[StatKey.BlinkRechargePct], 5);
         }
-        Assert.Equal(3, Core.Sim.Heroes.HeroBlink.MaxCharges(t.World));
+        Assert.Equal(120f, Core.Sim.Heroes.HeroBlink.MaxStamina(t.World));
     }
 
     [Fact]
@@ -67,8 +66,8 @@ public sealed class PassiveLevelsTests
     {
         var t = World();
         var w = t.World;
-        Assert.Equal(["순간이동 시전 -0.05s"], Build.Card(w, new Candidate(CardKind.NewPassive, Mastery, 1f)).Lines);
-        foreach (var (level, line) in new[] { (1, "순간이동 칸 +1"), (2, "순간이동 시전 -0.05s"), (3, "순간이동 충전 -12%"), (4, "순간이동 시전 -0.05s") })
+        Assert.Equal(["회복 대기 -0.05s"], Build.Card(w, new Candidate(CardKind.NewPassive, Mastery, 1f)).Lines);
+        foreach (var (level, line) in new[] { (1, "최대 스태미나 +20"), (2, "회복 대기 -0.05s"), (3, "회복 속도 +12%"), (4, "회복 대기 -0.05s") })
         {
             SetMastery(w, level);
             var card = Build.Card(w, new Candidate(CardKind.PassiveUpgrade, Mastery, 1f));
@@ -80,58 +79,39 @@ public sealed class PassiveLevelsTests
     }
 
     [Fact]
-    public void Lv2_GrantsChargeImmediately()
+    public void Lv2_GrantsStaminaImmediately()
     {
         var t = World();
-        var w = t.World;
-        SetMastery(w, 1);
-        t.AppTick(Blink(new Vector2(1f, 0f)));
-        for (var i = 0; i < 60; i++) t.AppTick();
-        Assert.Equal(1, t.Hero.BlinkCharges);
-        var recharge = t.Hero.BlinkRecharge;
-
-        Build.Apply(w, Build.Card(w, new Candidate(CardKind.PassiveUpgrade, Mastery, 1f)));   // 카드로 Lv2 — 능력치는 다음 판 틱 HeroControl 이 다시 계산
-        Assert.Equal(2, t.Hero.Passives[0].Level);
+        SetMastery(t.World, 1);
+        t.AppTick(Blink(Vector2.UnitX));
+        var before = t.Hero.Stamina;
+        Build.Apply(t.World, Build.Card(t.World, new Candidate(CardKind.PassiveUpgrade, Mastery, 1f)));
         t.AppTick();
-        Assert.Equal(3, Core.Sim.Heroes.HeroBlink.MaxCharges(w));
-        Assert.Equal(2, t.Hero.BlinkCharges);                                                    // 늘어난 칸 하나가 바로 참(쓴 칸은 그대로 충전 중)
-        Assert.True(t.Hero.BlinkRecharge > recharge);
+        Assert.Equal(2, t.Hero.Passives[0].Level);
+        Assert.Equal(before + 20f, t.Hero.Stamina);
+        Assert.Equal(120f, Core.Sim.Heroes.HeroBlink.MaxStamina(t.World));
     }
 
     [Fact]
-    public void Lv4_Recharge528()
+    public void Lv4_IncreasesRecovery()
     {
         var t = World();
         SetMastery(t.World, 4);
-        Assert.Equal(5.28f, Core.Sim.Heroes.HeroBlink.RechargeTime(t.Hero, t.World.Defs.Rules.Hero!.Blink!), 4);
-        t.AppTick(Blink(new Vector2(1f, 0f)));
-        Assert.Equal(2, t.Hero.BlinkCharges);
-        for (var i = 0; i < 316; i++) t.AppTick();
-        Assert.Equal(2, t.Hero.BlinkCharges);
-        t.AppTick();                                                                             // 5.28s = 316.8틱 → 317틱째
-        Assert.Equal(3, t.Hero.BlinkCharges);
+        t.Hero.Stamina = 10f;
+        for (var i = 0; i < 60; i++) t.AppTick();
+        Assert.Equal(38f, t.Hero.Stamina, 3);
     }
 
     [Fact]
-    public void Lv5_CastZero_MovesSameTick()
+    public void Lv5_ReducesDelay()
     {
         var t = World();
         SetMastery(t.World, 5);
-        Assert.Equal(0f, Core.Sim.Heroes.HeroBlink.CastTime(t.Hero, t.World.Defs.Rules.Hero!.Blink!));
-        var start = t.Hero.Pos;
-        t.AppTick(Blink(new Vector2(0f, 1f)));
-        Assert.Equal(start + new Vector2(0f, 160f), t.Hero.Pos);
-        Assert.Equal(0f, t.Hero.BlinkCast);
-        Assert.Single(Shops.ShopKit.Cues(t.World, CueKind.Blink));
-
-        // Lv1(시전 0.10 = 6틱)
-        var u = World();
-        SetMastery(u.World, 1);
-        var s = u.Hero.Pos;
-        u.AppTick(Blink(new Vector2(0f, 1f)));
-        for (var i = 0; i < 5; i++) u.AppTick();
-        Assert.Equal(s, u.Hero.Pos);
-        u.AppTick();
-        Assert.Equal(s + new Vector2(0f, 160f), u.Hero.Pos);
+        t.AppTick(Blink(Vector2.UnitY));
+        Assert.Equal(0.5f, t.Hero.StaminaDelay, 4);
+        for (var i = 0; i < 30; i++) t.AppTick();
+        Assert.Equal(90f, t.Hero.Stamina);
+        t.AppTick();
+        Assert.True(t.Hero.Stamina > 90f);
     }
 }

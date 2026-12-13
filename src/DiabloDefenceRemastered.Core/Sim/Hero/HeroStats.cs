@@ -15,7 +15,7 @@ public static class HeroStats
     {
         var hero = world.Hero;
         var s = hero.Stats;
-        var blinkMax = HeroBlink.MaxCharges(world);   // 보스 묶음 B: 최대 칸이 늘면 늘어난 만큼 바로 찬다(6.20 ⑯)
+        var oldStamina = HeroBlink.MaxStamina(world);
         s.Clear();
         if (world.Defs.Rules.Hero is { } rules)
             foreach (var (k, v) in rules.Stats) s[k] = v;
@@ -48,7 +48,7 @@ public static class HeroStats
         hero.MaxHpFactor = factor;
         hero.MaxHp = max;
         hero.Hp = MathF.Min(hero.Hp, max);
-        HeroBlink.OnMaxChanged(hero, blinkMax, HeroBlink.MaxCharges(world));
+        HeroBlink.OnMaxChanged(hero, oldStamina, HeroBlink.MaxStamina(world));
         // 마나(2026-11-15 기력 방식): 처음 계산(방 시작)에는 가득, 그 뒤엔 최대를 넘지 않게
         var maxMana = MathF.Max(0f, s[StatKey.MaxMana]);
         if (!hero.ManaReady) { hero.Mana = maxMana; hero.ManaReady = maxMana > 0f; }

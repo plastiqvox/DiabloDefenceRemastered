@@ -76,8 +76,7 @@ public enum CommandButtons : uint
     /// </summary>
     Drink = 1 << 10,
     /// <summary>
-    /// 순간이동(v0.9.4 V21, 6.20 ⑫ — 사람 <c>Space</c>, 자동 조작 <c>ShouldBlink</c>). 방향 = 같은 명령의 <see cref="PlayerCommand.Move"/>(길이 &gt; 1e-3 이면 정규화) 아니면 <c>Hero.Facing</c>.
-    /// 못 하면(칸 0·시전 중·그 방향 24px 미만) <c>CueKind.BlinkDenied</c>. 한 번짜리 버튼이라 프레임의 첫 틱에만 넣는다(3.2). 사람 입력·자동 조작·재생이 같은 길이다.
+    /// Space 회피 대시. 이동 입력이 없으면 바라보는 방향을 쓴다. 한 번 누를 때 한 번만 보낸다.
     /// </summary>
     Blink = 1 << 11,
     /// <summary>주문 칸 1~4(2026-11-15 — 키로 쓰는 무기 <c>active</c>, 무기 칸 순서의 N 번째. 사람 1~4, 자동 조작은 대상이 있고 쓸 수 있을 때). 한 번짜리 버튼.</summary>
@@ -97,6 +96,7 @@ public enum CommandButtons : uint
     Choice4 = 1u << 19,
     /// <summary>대상 잠금 해제(2026-11-29 — 사람 F 길게, 나중 게임패드 R3 길게). 한 번짜리 버튼.</summary>
     TargetUnlock = 1u << 20,
+    Sprint = 1u << 21,   // Shift를 누르는 동안 계속 보낸다.
 }
 
 /// <summary>

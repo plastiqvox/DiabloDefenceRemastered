@@ -146,7 +146,7 @@ public sealed class SoundRouter(GameDefs defs)
             case CueKind.ChestDrop:
                 if (cue.Subject is RewardDef) sound = Ui(UiKeys.ChestDrop);
                 break;
-            // 보스 묶음 B(6.20 ⑲): 순간이동 도착 = ui.blink(원작 holybolt 빌림), 자리 없음(UI 소리 — 주인공 소리라 화면 어디서나 같은 크기). BlinkDenied 는 연결하지 않는다(무음 — HUD 만)
+            // 대시 시작은 한 번만 재생한다. 스태미나가 모자라면 HUD에서만 알린다.
             case CueKind.Blink:
                 sound = Ui(UiKeys.Blink);
                 pos = null;
@@ -313,7 +313,7 @@ public static class UiKeys
     public const string ShopDenied = "shop_denied";
     /// <summary>보물 상자가 열려 책이 떨어짐(v0.9.1 <c>ChestDrop</c>).</summary>
     public const string ChestDrop = "chest_drop";
-    /// <summary>순간이동 도착(보스 묶음 B <c>CueKind.Blink</c> — 2026-12-01 부터 디아2 순간이동 소리).</summary>
+    /// <summary>회피 대시 시작.</summary>
     public const string Blink = "blink";
     /// <summary>적이 깨져 죽음(시체 <c>DeathMark.Shatter</c> — 2026-12-01 디아2 shatter). 몬스터 죽음 소리 대신.</summary>
     public const string EnemyShatter = "enemy_shatter";

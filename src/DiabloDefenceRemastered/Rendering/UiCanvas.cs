@@ -110,7 +110,7 @@ public sealed class UiCanvas(AppServices app)
     }
 
     /// <summary>
-    /// 쿨타임 덮개(HUD 순간이동 칸, 6.20 ⑳): 사각형 <paramref name="box"/> 가운데에서 12시를 0 으로 시계 방향 각이 2π·<paramref name="from"/> 이상인 부분을 칠한다
+    /// 쿨타임 덮개(HUD 주문 칸, 6.20 ⑳): 사각형 <paramref name="box"/> 가운데에서 12시를 0 으로 시계 방향 각이 2π·<paramref name="from"/> 이상인 부분을 칠한다
     /// — <paramref name="from"/> 이 0 → 1 로 자라면 덮개가 시계 방향으로 걷힌다. 창 픽셀 줄마다 덮인 가로 구간을 한 번씩 채워 겹치지 않으므로 반투명으로 써도 고르다.
     /// </summary>
     public void Sweep(RectF box, float from, Rgb color, float alpha = 1f)

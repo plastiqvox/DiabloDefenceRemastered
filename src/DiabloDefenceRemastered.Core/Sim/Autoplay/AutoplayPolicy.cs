@@ -33,7 +33,7 @@ public readonly record struct RewardStall(int Act, int Room, RoomPhase Phase, in
 /// 문 단계는 문 우선순위로 고른 문의 나가는 자리로. 문 단계가 <c>autoplay_door_skip</c> 을 넘으면 <c>Exit</c> 명령 + <see cref="DoorSkips"/>, 보상 단계가 넘으면 <see cref="RewardStalls"/>.</item>
 /// <item>방마다 판단 상태는 월드가 바뀔 때 비운다(v0.8 — 계단 저장으로 끊고 이은 판이 같게).</item>
 /// <item>보스 탄막(v0.9.4, 6.20 ⑪ — 기획 15절): 다가오는 적 탄을 피해 탄 길에 수직으로 비킴(<see cref="Dodge"/>), 보스와 180~280 을 두고 둘레를 돎(<see cref="BossOrbit"/>). 탄·보스가 없으면 0.</item>
-/// <item>순간이동(보스 묶음 B, 6.20 ㉒ — 기획 15절): <see cref="ShouldBlink"/> 이면 그 틱에 <c>Blink</c> + 이동 = 그 방향(물약 <c>Drink</c> 와 같은 길).</item>
+/// <item>회피 대시(보스 묶음 B, 6.20 ㉒ — 기획 15절): <see cref="ShouldBlink"/> 이면 그 틱에 <c>Blink</c> + 이동 = 그 방향(물약 <c>Drink</c> 와 같은 길).</item>
 /// </list>
 /// </summary>
 public sealed class AutoplayPolicy(AutoplayVisit visit)
@@ -119,22 +119,22 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
         return dir;
     }
 
-    /// <summary>순간이동 판단(6.20 ㉒): 탄이 닿을 시간(초)·판정 여유(px)·자동 조작이 요구하는 최소 거리(px)·체력 비율·닿은 적 수.</summary>
+    /// <summary>회피 대시 판단(6.20 ㉒): 탄이 닿을 시간(초)·판정 여유(px)·자동 조작이 요구하는 최소 거리(px)·체력 비율·닿은 적 수.</summary>
     public const float BlinkBulletTime = 0.3f, BlinkBulletMargin = 2f, BlinkMinDistance = 80f, BlinkLowHp = 0.5f;
     public const int BlinkTouching = 3;
 
     /// <summary>
-    /// 순간이동(보스 묶음 B — 6.20 ㉒, 기획 15절 v0.9.5, 결정적): 시전 중 아님 ∧ 도착 무적 아님 ∧ 칸 ≥ 1 이고 다음 중 하나면 참 —
+    /// 회피 중이 아니고 스태미나가 충분할 때 다음 중 하나면 참 —
     /// ⓐ 다가오는 적 탄 하나가 0.3초 안에 탄 반경 + 판정(<c>hero_hit_radius</c> ?? 몸 반경) + 2 안으로 옴, ⓑ 주인공이 적 줄 예고(<c>Telegraph</c> Line — 돌진) 띠 안,
     /// ⓒ 체력 &lt; 50% ∧ 몸이 닿은 적 ≥ 3. 방향 = <see cref="Dodge"/> 합(ⓒ 는 <c>Avoid</c> — 적 무리에서 멀어짐), 0 이면 위협 진행 방향에 수직이고 방 가운데에 가까운 쪽.
-    /// 그 방향으로 80px 도 못 가면(<c>PlacementResolver.Throw</c>) 반대쪽, 그래도 못 가면 쓰지 않는다. 도착 무적 동안은 탄이 지나가므로 쓰지 않는다(칸 아끼기).
+    /// 그 방향으로 80px 도 못 가면(<c>PlacementResolver.Throw</c>) 반대쪽, 그래도 못 가면 쓰지 않는다.
     /// </summary>
     public static bool ShouldBlink(World world, out Vector2 dir)
     {
         dir = Vector2.Zero;
         var hero = world.Hero;
         if (world.Defs.Rules.Hero?.Blink is not { } rules || hero.Dead || world.Outcome != RunOutcome.Running) return false;
-        if (hero.BlinkCast > 0f || hero.BlinkInvulnTime > 0f || hero.BlinkCharges < 1) return false;
+        if (hero.DashTime > 0f || hero.BlinkInvulnTime > 0f || hero.Stamina < rules.Cost) return false;
 
         Vector2? threat = null;   // 위협의 진행 방향(탄 속도·돌진 줄 방향)
         foreach (var p in world.Projectiles.Items)
@@ -413,7 +413,7 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
     /// <summary>
     /// 탄 피하기(v0.9.4, 6.20 ⑪ — 기획 15절, 결정적): 주인공 200px 안 적 투사체마다 v = 속도, r = 주인공 − 탄. 다가오면(v·r &gt; 0) t* = clamp(v·r / |v|², 0, 0.8),
     /// 가까움 d = |r − v t*|. d &lt; 탄 반경 + (<c>hero_hit_radius</c> ?? 몸 반경) + 10 이면 normalize(r − v t*)(d ≈ 0 이면 v 의 왼쪽 수직) × (1 − t*/0.8) × 2.0 을 더한다.
-    /// 탄이 없으면 0. 묶음 B 의 자동 순간이동도 이 합을 방향으로 쓴다.
+    /// 탄이 없으면 0. 묶음 B 의 자동 회피 대시도 이 합을 방향으로 쓴다.
     /// </summary>
     public static Vector2 Dodge(World world)
     {

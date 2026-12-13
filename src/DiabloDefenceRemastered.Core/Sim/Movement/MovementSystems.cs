@@ -77,7 +77,7 @@ public sealed class LocomotionSystem(SpatialHash hash, Navigator navigator) : IS
         MoveHero(world.Hero);
     }
 
-    private static void MoveHero(Hero hero)
+    public static void MoveHero(Hero hero)
     {
         var v = Vector2.Zero;
         if (!hero.Dead)
@@ -184,6 +184,7 @@ public sealed class CollisionSystem(NavWorld nav, SpatialHash hash) : ISimSystem
         }
         PushOut(ref world.Hero.Pos, world.Hero.Radius, false, EntityId.Hero);
         HeroGateBlock(world);
+        Heroes.HeroBlink.FinishMovement(world);
         UpdateBlocked(enemies);
     }
 
@@ -217,6 +218,11 @@ public sealed class CollisionSystem(NavWorld nav, SpatialHash hash) : ISimSystem
     private void ResolveHero(World world, ReadOnlySpan<Enemy> enemies)
     {
         var hero = world.Hero;
+        if (hero.DashTime > 0f && hero.BlinkInvulnTime > 0f)
+        {
+            hero.TouchingCount = 0;
+            return;
+        }
         var touching = 0;
         var count = Math.Min(hash.Query(hero.Pos, hero.Radius + hash.MaxRadius, _buf), _buf.Length);
         for (var k = 0; k < count; k++)

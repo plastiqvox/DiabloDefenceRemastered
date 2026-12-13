@@ -29,8 +29,8 @@ public class SkillInfoTests
         w.Hero.Passives[0] = new PassiveSlot { Def = w.Defs.Passives.Get("blink_mastery"), Level = 3 };
         var tip = SkillInfo.Passive(w, 0)!;
         Assert.Equal("Lv 3 / 5", tip.Sub);
-        Assert.Equal(["순간이동 거리 +24", "순간이동 충전 횟수 +1", "순간이동 무적 +0.1초"], tip.Lines);   // levels 앞 셋의 합
-        Assert.Equal(["순간이동 거리 +24"], tip.Next);                                            // Lv4 항목
+        Assert.Equal(["대시 거리 +12", "최대 스태미나 +20", "회피 무적 +0.05초"], tip.Lines);   // levels 앞 셋의 합
+        Assert.Equal(["대시 거리 +12"], tip.Next);                                            // Lv4 항목
 
         w.Hero.Passives[1] = new PassiveSlot { Def = w.Defs.Passives.Get("fire_mastery"), Level = 5 };
         var max = SkillInfo.Passive(w, 1)!;
@@ -69,7 +69,9 @@ public class SkillInfoTests
 
         var blink = SkillInfo.Blink(w)!;
         Assert.Equal("Space", blink.Sub);
-        Assert.Contains("충전 1회 · 재충전 1.6초", blink.Lines);
+        Assert.Equal("회피 대시", blink.Title);
+        Assert.Contains("스태미나 30 소모 · 거리 128", blink.Lines);
+        Assert.Contains("Shift 달리기 · 초당 18 소모", blink.Lines);
     }
 
     /// <summary>

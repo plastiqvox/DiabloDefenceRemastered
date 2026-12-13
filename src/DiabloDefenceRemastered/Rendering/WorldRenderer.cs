@@ -820,6 +820,17 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         HeroDrawFacing = pose.Facing;
         var alpha = pose.Alpha;
         if (!UnitFrame(set, pose.Clip, pose.Anim, pose.Facing, "", 1f, f.HeroDraw, out var h, out var page, out var src, out var dest, pose.Frame)) return;
+        if (hero.DashTime > 0f && !hero.Dead)
+        {
+            var stride = hero.Pos - hero.PrevPos;
+            var opacity = MathF.Min(1f, stride.Length() / 8f);
+            for (var i = 3; i >= 1; i--)
+            {
+                var offset = stride * (i * 0.72f);
+                var trail = new RectF(dest.X0 - offset.X, dest.Y0 - offset.Y, dest.X1 - offset.X, dest.Y1 - offset.Y);
+                DrawUnit(batch, h.Pages[page], src, trail, new Rgb(224, 200, 163), alpha * opacity * (4 - i) * 0.09f, f.HeroDraw.Y);
+            }
+        }
         DrawUnit(batch, h.Pages[page], src, dest, Rgb.White, alpha, f.HeroDraw.Y);
         if (alpha >= 1f)
         {
@@ -833,7 +844,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         f.Shapes.Add(shape);
         if (_emerge is { Glow: > 0.01f } glowing)
         {
-            // 포탈 빛을 두르고 나와 걸으며 식음(순간이동 덧칠과 같은 푸른색)
+            // 포탈 빛을 두르고 나와 걸으며 식음
             _glows.Add(new GlowDraw(h.Pages[page], src, dest, BlinkGlow, glowing.Glow * EmergeGlowAlpha));
             if (_lightTex is { } emergeLight)
             {
@@ -844,21 +855,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             return;
         }
         CastFrost(f, h.Pages[page], src, dest);
-        // 보스 묶음 B(6.20 ㉑): 순간이동 시전 중·도착 무적 동안 푸른 가산 덧칠 — 피격 번쩍임과 겹치면 덧칠만.
-        // 그림 색조 덧칠은 그림 색에 곱해져 붉은 옷 위에서는 거의 안 보여(캡처) 몸 둘레 푸른 빛(빛 텍스처)을 같은 색·알파로 한 겹 더 깐다(기획 38.2 "주인공에 푸른 빛")
-        if (!hero.Dead && (hero.BlinkCast > 0f || hero.BlinkInvulnTime > 0f))
-        {
-            _glows.Add(new GlowDraw(h.Pages[page], src, dest, BlinkGlow, BlinkGlowAlpha));
-            if (_lightTex is { } light)
-            {
-                var c = dest.Center;
-                var half = MathF.Max(dest.Width, dest.Height) * 0.6f;
-                _additive.Add(new GlowDraw(light, new RectI(0, 0, light.Width, light.Height), new RectF(c.X - half, c.Y - half, c.X + half, c.Y + half), BlinkGlow, BlinkGlowAlpha));
-            }
-        }
         // 키 주문 시전(2026-11-15 사용자 결정 "강한 상위 마법일수록 모션이 크게"): 시전이 끝나 갈수록 몸 덧칠·둘레 빛이 차오르고,
         // 둘레 빛의 최대 크기는 시전 시간(센 주문일수록 김)에 비례 — 원소 색(불 주황·번개 파랑·그 밖 보라)
-        else if (!hero.Dead && hero.SpellCast > 0f && hero.SpellCastTotal > 0f)
+        if (!hero.Dead && hero.SpellCast > 0f && hero.SpellCastTotal > 0f)
         {
             var (color, p, size) = CastGlow(hero);
             var focusedCast = HasCastLight(hero);
@@ -877,7 +876,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         // 수호자 보호막(2026-11-15): 금빛 덧칠
         // 사이클론 아머(2026-12-04)도 같은 막(Hero.Shield)이지만 금빛 대신 바람 띠(DrawLayer7)로 그린다
         else if (!hero.Dead && hero.Shield > 0f && !Core.Sim.Weapons.WardPattern.Active(hero)) _glows.Add(new GlowDraw(h.Pages[page], src, dest, ShieldTint, 0.4f));
-        // 냉기 둔화(2026-11-14, 기획 9.3): 둔화 동안 몸에 하늘색 덧칠 + 둘레 빛(순간이동 덧칠과 같은 방식 — 붉은 옷 위에서도 보이게)
+        // 냉기 둔화(2026-11-14, 기획 9.3): 둔화 동안 몸에 하늘색 덧칠 + 둘레 빛(붉은 옷 위에서도 보이게)
         else if (!hero.Dead && hero.ChillTime > 0f && f.World.Defs.Rules.Hero?.Chill is { } chill)
         {
             _glows.Add(new GlowDraw(h.Pages[page], src, dest, chill.Tint, ChillGlowAlpha));
@@ -902,13 +901,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     /// <summary>우두머리 이름판 둘째 줄(종류·접두사) 색.</summary>
     private static readonly Rgb NamePlateAffixColor = new(215, 210, 195);
 
-    /// <summary>순간이동 덧칠 색(150,190,255 — 숙련 아이콘 색조와 같음).</summary>
+    /// <summary>포탈 입장 연출의 푸른빛.</summary>
     private static readonly Rgb BlinkGlow = new(150, 190, 255);
-    /// <summary>
-    /// 덧칠 알파. 가산 묶음은 미리 곱한 색에 알파를 한 번 더 곱해(SourceAlpha) 실제 세기 ≈ 알파² 다 — 설계 α0.35 를 그대로 넣으면 0.12 라 캡처에서 보이지 않아
-    /// 0.6(실제 ≈ 0.36)으로 둔다.
-    /// </summary>
-    private const float BlinkGlowAlpha = 0.6f;
 
     /// <summary>띄우기 높이(월드 px — 몸 크기 비례). 떠 있는 시간 동안 반 사인으로 떴다 내려온다(뜬 순간·땅에 닿는 순간이 빠름).</summary>
     private float LiftOffset(Enemy e)
@@ -979,7 +973,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         // CC(2026-11-15): 기절 = 노란 덧칠 깜빡임, 둔화 = 푸른 덧칠(셀수록 짙게)
         // 원소(2026-11-18): 얼음 = 짙은 하늘색(기절보다 먼저), 탐 = 주황 일렁임(둔화·기절과 겹치면 탐을 따로 한 겹)
         // 2026-11-18 사용자 "둔화 걸렸을 때 표시가 없나, 얼어 보이는 시각 효과": 맞음 번쩍임과 따로 그린다(계속 맞는 블리자드 안에서 번쩍임이 늘 덮어 안 보였다).
-        // 가산 덧칠은 실제 세기 ≈ 알파²(BlinkGlowAlpha 주석)라 둔화를 0.5 + 0.4 × 비율로 올림(30% → 실제 ≈ 0.38). 언 적은 하늘색 후광도 둘러 몸이 얼음에 싸인 듯
+        // 가산 덧칠은 실제 세기 ≈ 알파²(가산 혼합)라 둔화를 0.5 + 0.4 × 비율로 올림(30% → 실제 ≈ 0.38). 언 적은 하늘색 후광도 둘러 몸이 얼음에 싸인 듯
         if (e.FrozenTime > 0f)
         {
             _glows.Add(new GlowDraw(tex, src, dest, FrozenTint, (status.Frost > 0f ? 0.65f : 0.95f) * fogA));

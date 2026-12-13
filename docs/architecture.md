@@ -1479,7 +1479,7 @@ public interface ITargeting   // nearest / random_in_radius / facing / densest /
     패시브 줄 = 자동 무기 + 패시브(칸 수 `PassiveSlotsOpen`). `Build.FirstEmptyWeapon(hero, def)` 는 키 주문을 마지막 키 주문 뒤 빈자리에 넣어 키가 밀리지 않게 한다.
     줄이 꽉 차도 후보에 새 카드를 넣고, `IProgression.ReplaceOptions(card)` 가 버릴 후보를, `ChooseReward(index, ReplaceTarget?)` 가 그 칸을 비우고(시전 끊기·그 칸의 투사체·장판 지우기) 받는다 —
     무기끼리는 버린 자리에 넣어 키 자리를 지킨다. 교체 칸이 없으면 `Build.DefaultReplace`(그 줄에서 레벨이 가장 낮은 칸). 레벨업 창(`LevelUpOverlay`)은 보상 창에서 교체 단계로 바뀐다.
-  - 입력(앱): 방향키 이동, Q W E R = `InputFrame.SpellsHeld`(누르고 있는 동안 → `CommandButtons.Spell1..4`), A 체력·S 마나·D 회복 물약, F 대상 바꾸기, Space 순간이동, 숫자 1~4 = 창 고르기(사용자 결정 "ASD 로 포션 단축키, 텔포는 스페이스").
+  - 입력(앱): 방향키 이동, Q W E R = `InputFrame.SpellsHeld`(누르고 있는 동안 → `CommandButtons.Spell1..4`), A 체력·S 마나·D 회복 물약, F 대상 바꾸기, Shift 달리기, Space 회피 대시, 숫자 1~4 = 창 고르기.
 
 ### 5.4 투사체
 
@@ -3230,9 +3230,9 @@ public sealed class ShopState
 
 - 확인 전·실패 때는 코드 그림 대체(6.3 대체 규칙 — 단계가 그림 때문에 막히지 않는다). 아이콘이 어둡던 문제(통합 뒤 플레이)의 원인은 `IconBaker` 가 미리 곱한 색을 255 로 두 번 나눈 굽기 버그였다(`9128cc9` 에서 고침 — 불투명 칸도 바탕색 가까이 검게 구워짐). 원작 아이콘으로 바꾸면서 그 버그도 고쳤으므로 대체 아이콘을 가산으로 굽는 일은 두지 않는다(v0.9.1).
 
-### 6.20 보스 탄막·순간이동 (v0.9.4, 기획 v0.9.5 38절·9.5·9.4·8.3·3절·6절·12.1·15절 — 사용자 결정 V17~V21)
+### 6.20 보스 탄막과 주인공 회피 (v0.9.4, 기획 v0.9.5 38절·9.5·9.4·8.3·3절·6절·12.1·15절 — 사용자 결정 V17~V21)
 
-기획서가 수치·패턴 순서를 정했고(9.5 두 표, 38.1), 이 절은 그것을 담는 계약이다. 묶음 A(적 탄막)가 ①~⑪, 묶음 B(주인공 순간이동)가 ⑫~㉒ 를 구현한다. 계약 형을 바꾸는 줄에는 **계약** 을 붙였다(13.24 목록).
+기획서가 수치·패턴 순서를 정했고(9.5 두 표, 38.1), 이 절은 그것을 담는 계약이다. 묶음 A(적 탄막)가 ①~⑪, 묶음 B(주인공 이동)가 ⑫~㉒ 를 구현한다. 계약 형을 바꾸는 줄에는 **계약** 을 붙였다(13.24 목록).
 
 **A. 적 탄막**
 
@@ -3330,55 +3330,36 @@ public sealed class ShopState
 - `BossOrbit(world)`: 방이 생존 단계이고 `rank: boss` 가 살아 있으면 거리 dist 를 [180, 280] 로 — dist < 180 이면 멀어지기, > 280 이면 다가가기(길 방향) × 0.6, 그리고 접선 × 0.4(도는 쪽 = 방 가운데 기준점에 가까워지는 쪽).
 - `Decide` 의 이동 합에 둘을 더한 뒤 정규화(지금 `Avoid`·보석·정리 쫓기·`EdgePull` 그대로). 탄·보스가 없으면 0 이라 지금 판과 같은 명령이다(기존 자동 조작 시험이 그대로 통과해야 함).
 
-**B. 주인공 순간이동**
+**B. 달리기와 회피 대시 (2026-12-13)**
 
-⑫ **명령**(계약 — `CommandButtons.Blink = 1 << 11`): 한 번짜리 버튼(프레임의 첫 틱에만, 3.2). 방향 = 같은 명령의 `Move`(길이 > 1e-3 이면 정규화) 아니면 `Hero.Facing`. 사람 입력·자동 조작·재생이 같은 길이다.
+⑫ **명령**. `CommandButtons.Sprint`(비트 21)는 Shift를 누르고 있는 동안 유지한다. `CommandButtons.Blink`(비트 11)는 Space를 누른 첫 틱에만 보낸다. 명령과 저장에 쓰이는 `blink` 이름은 유지한다.
 
-⑬ **주인공 상태**(계약 — `Hero` 공통 조각, 쓰기 WP3, 읽기 WP4 자동 조작·WP5 그리기·WP6 HUD·WP7 해시):
+⑬ **상태**. `Hero.Stamina`와 `StaminaDelay`는 잔량과 회복까지 남은 초다. `Sprinting`은 달리기 여부, `Exhausted`는 소진 후 달리기 제한이다. 대시는 `DashTime`, `DashDistance`, `BlinkDir`, `BlinkInvulnTime`으로 진행한다. 거절 시 `BlinkDeniedTick`을 기록한다.
 
-```csharp
-public int BlinkCharges;        // 지금 칸(0..최대)
-public float BlinkRecharge;     // 다음 칸까지 찬 시간(초) — 칸이 가득이면 0
-public float BlinkCast;         // 남은 시전(초), 0 = 시전 중 아님
-public Vector2 BlinkDir;        // 시전 중 방향(누른 틱에 굳음)
-public float BlinkInvulnTime;   // 도착 무적 남은 시간(초) — BeginTick 이 피격 무적과 같은 자리에서 줄임
-public int BlinkDeniedTick = int.MinValue / 2;   // 마지막 "못 함" 틱(HUD 붉은 테 0.2s)
-```
+- 방을 시작하거나 이전 방의 장비와 숙련을 복원한 뒤 `HeroBlink.Fill`이 스태미나를 채우고 회피 상태를 초기화한다.
 
-- `Reset` 은 모두 0(·`BlinkDeniedTick` 초기값). **주인공 만들기**(WP3 `HeroSetup` — 짐 `Restore`·능력치 다시 계산 뒤)가 `BlinkCharges = HeroBlink.MaxCharges(hero, rules)` — 방마다 가득(기획 3절, 짐·`RunSnapshot` 에 넣지 않음).
+⑭ **규칙**. `rules.hero.blink`에 스태미나 상한·달리기 배율·초당 소모·회복 속도·회복 대기·대시 비용·지속 시간·거리·무적 시간·최소 거리를 둔다. 수치는 기획 3절을 따른다.
 
-⑭ **규칙**(계약 — `rules.hero.blink`, WP3 `rules/hero.json`, `RulesDefs.HeroBlinkRules`): `{ "charges": 2, "recharge": 6.0, "cast": 0.15, "distance": 160, "invuln": 0.2, "min_distance": 24 }`.
-  `HeroBlink`(WP3 `Sim/Hero/HeroBlink.cs` static): `MaxCharges = charges + round(Stats[BlinkCharges])`(≥ 1), `CastTime = max(0, cast + Stats[BlinkCast])`, `RechargeTime = recharge × (1 + max(−0.5, Stats[BlinkRechargePct]))`.
-
-⑮ **능력치 키 셋**(계약 — `StatKey` 끝에 `blink_charges`·`blink_cast`·`blink_recharge_pct`, 기획 4.1): `CarriedStat` 이 `StatKey` 를 담아 **모양 지문이 바뀐다** → `RunSnapshot.CurrentFormat` 2 → **3**, `ShapeFingerprint` 새 값(옛 `run.json` 은 불일치로 버려짐 — 8.3. 액트 2 데이터가 있어 액트 1 보스 방 문 단계에서 계단 저장(`CanSuspend`)이 열리므로, 판 2 로 계단 저장을 해 둔 사용자는 그 판 하나를 잃는다. 받아들임).
-  `rules.level_up.stat_labels` 에 `blink_charges`(`순간이동 칸`)·`blink_cast`(`순간이동 시전`, unit `s`)·`blink_recharge_pct`(`순간이동 충전`, pct).
-  (2026-11-13) `blink_distance`(`순간이동 거리`) 를 끝에 더함 — `HeroBlink.Distance` = max(`min_distance`, `distance` + 값). 모양 지문이 다시 바뀌어 `CurrentFormat` 3 → **4**(판 3 계단 저장은 버려짐).
-  규칙 첫 값도 바뀜: `charges` 1·`distance` 96, 숙련 = 거리 +24 · 칸 +1 · 충전 −15% · 거리 +24 · 시전 −0.10(기획 6절).
+⑮ **능력치**. `blink_charges`는 최대 스태미나, `blink_cast`는 회복 대기 시간, `blink_recharge_pct`는 회복 속도 증가율이다. `blink_distance`와 `blink_invuln`은 대시 거리와 초반 무적 시간을 늘린다.
 
 ⑯ **패시브 레벨별 효과**(계약 — `PassiveDef.Levels`, JSON `levels`, 선택): `IReadOnlyList<IReadOnlyDictionary<StatKey, float>>`, `levels[k]` = Lv(k+1) 에 더하는 값. `HeroStats` 합산 = `per_level × L`(지금) 또는 `levels[0..L−1]` 의 합. 둘 다 적으면 오류, `levels` 길이 ≠ `max_level` 이면 오류(13.5 보탬).
-  `Build.PassiveLines`(카드 효과 줄) = `levels` 가 있으면 **다음 레벨의 항목**(`levels[L]`), 없으면 지금 규칙. 데이터: `passives.json` 에 `blink_mastery`(아이콘 `{ "sprite": "FieldRunner", "tint": [150, 190, 255] }`, `max_level` 5, `levels` 기획 6절 표) — WP3.
-  최대 칸이 늘면(Lv2) `HeroStats.Recompute` 가 늘어난 만큼 `BlinkCharges` 도 더한다(기획 6절 "얻는 순간 바로 찬다").
+  `blink_mastery`(회피 숙련) 레벨별 효과는 기획 6절을 따른다. 최대 스태미나가 늘면 `HeroStats.Recompute`가 증가량만큼 즉시 채운다.
 
-⑰ **진행**(WP3 `HeroControlSystem` — 물약 마시기 다음, 이동 의도 앞):
-1. 충전: `BlinkCharges < 최대` 면 `BlinkRecharge += Dt`, `≥ RechargeTime` 이면 칸 +1, `BlinkRecharge −= RechargeTime`(가득이면 0). 판 시간이 멈추면(창·넘김 — 판 틱이 안 돎) 같이 멈춤.
-2. `Blink` 버튼: `Outcome == Running` ∧ 살아 있음 ∧ `BlinkCast == 0` ∧ 칸 ≥ 1 ∧ `Throw` 거리 ≥ `min_distance` → 칸 −1(가득에서 썼으면 `BlinkRecharge = 0` 부터), `BlinkDir` = 방향, `BlinkCast = CastTime`. 아니면 `BlinkDeniedTick = Tick`, `CueKind.BlinkDenied`(소리 연결 없음 — 무음).
-3. 시전 중(`BlinkCast > 0`): `Intent = Hold`, `Facing = BlinkDir`, 클립 = 시전(`CastMagic`, 무기가 다른 시전 클립을 틀면 그것), `BlinkCast −= Dt` → 0 이하면 4. 시전 0 이면 누른 그 틱에 바로 4.
-4. 도착: `to = PlacementResolver.Throw(nav, Pos, BlinkDir, distance, Radius)`(4px 마다 `Clearance ≥ 몸 반경` — 벽·닫힌 문 틈·맵 끝 앞에서 멈춤, 적 몸은 막지 않음), `FxEvent(fx_blink)` 를 떠난 자리·도착 자리에, `Pos = PrevPos = to`, `Vel = 0`, `KnockbackTime = 0`, `BlinkInvulnTime = invuln`, `BlinkCast = 0`, `CueKind.Blink`. 그 틱 이동 의도는 `Hold`.
-- 닫힌 문 틈이 `Clearance` 로 막히는지는 B 가 시험으로 확인한다(막히지 않으면 문 틈 칸도 막힘으로 보는 판정을 `HeroBlink` 에 더함 — 맵 밖으로 나가지 않는 것이 기준).
+⑰ **진행**. `HeroControlSystem`에서 물약 처리 뒤 `HeroBlink.Step`이 이동 입력 또는 현재 방향을 사용한다.
+1. 대시할 공간을 `PlacementResolver.Throw`로 확인한다. 거리가 부족하거나 스태미나가 모자라거나 이미 대시 중이면 소모 없이 거절한다.
+2. 성공하면 시전과 넉백을 끊고 방향을 고정한다. 남은 거리 비율은 남은 시간 비율의 제곱이다. 매 틱 이동량을 속도로 변환해 보행과 같은 이동·충돌 처리를 거친다.
+3. `CollisionSystem`의 벽·문 처리 후 `HeroBlink.FinishMovement`가 달리기로 실제 전진한 경우에만 비용을 낸다. 대시와 달리기는 같은 스태미나를 쓰며 소모한 틱에는 회복하지 않는다.
 
-⑱ **도착 무적**(WP3): `DamageResolve.ToHero` — `BlinkInvulnTime > 0` 이면 피해를 버림(`IgnoreInvuln` 제외 — 피격 무적과 같은 자리, 넉백도 없음). `ProjectilesSystem.HitHero` — `BlinkInvulnTime > 0` 이면 맞음 판정을 하지 않는다(탄이 몸을 지나감, 지우지 않음). 장판·몸·폭발은 `ToHero` 에서 버려진다.
+⑱ **무적**. 대시를 시작한 틱부터 `BlinkInvulnTime` 동안 적 탄과 적 몸을 통과하며 일반 피해·넉백을 무시한다. `IgnoreInvuln`은 예외다. 마지막 한 틱 이상은 무적이 없다.
 
-⑲ **신호·소리**(계약 — `CueKind.Blink`·`BlinkDenied`): WP8 소리 연결 `ui.blink` → 새 소리 `snd_blink`(`d1/sound/sfx/misc/holybolt.wav`, 볼륨 0.7, 높낮이 흔들기 0.05 — 이미 가져온 파일, 기획 열린 질문 58). `BlinkDenied` 는 연결하지 않는다(원작 "못 함" 소리 없음 — wp4 기록).
+⑲ **신호·소리**. `CueKind.Blink`는 시작 시 한 번 `ui.blink` → `snd_blink`를 재생한다. `BlinkDenied`는 소리 없이 HUD에서 알린다.
 
-⑳ **입력·HUD**(WP6): `InputMap` — `Space` 눌림이면 `UiButtons.Confirm` 과 함께 새 `UiButtons.Blink`(Enter 는 Confirm 만). `KeyboardMouseSource.Next` — 상인 창이 열렸거나, 그 프레임 입력을 오버레이(레벨업·상자·보상·일시정지)가 먹었으면(**창을 닫은 그 프레임 포함**) `Blink` 를 넣지 않는다.
-  HUD — `Hud.TeleportReserve`(122,494)~(214,518) 안에 칸 수만큼 지름 20 원(22px 간격, 왼쪽부터): 찬 칸 밝은 파랑 + 흰 테, 충전 중인 첫 빈 칸은 위에서 시계 방향 부채꼴(`BlinkRecharge / RechargeTime`), 나머지 빈 칸 어두운 테, 왼쪽 위 `Space`, 시전 중 맥동, `BlinkDeniedTick` 뒤 0.2s 붉은 테. 코드 그림. `--preview ui` 에 2/2·1/2(반쯤)·0/3·시전 중 견본.
-  (2026-11-13 바꿈) `Hud.DrawBlinkSlot` — `TeleportReserve` = (122,490)~(150,518), 물약 칸과 같은 허리띠 칸 그림 + 아이콘 `icon_teleport`(가져오기 표 `icons.json` — `spelicon.cel` 24번).
-  충전 중이면 `UiCanvas.Sweep`(12시부터 시계 방향 각 ≥ 2π·진행인 부분을 창 픽셀 줄마다 한 번씩 채움 — 겹침 없어 반투명 가능, 옛 `Wedge` 를 대신함)으로 검은 덮개(칸 0 이면 0.7, 남으면 0.35). 최대 칸 ≥ 2 이면 오른쪽 아래 `1/2`.
+⑳ **입력·HUD**. 창이 열리면 Space는 선택 키로만 동작한다. 물약 위의 스태미나 막대에 대시 한 번에 필요한 최소량을 표시한다. 막대와 대시 칸에 마우스를 올리면 비용과 회복 규칙을 보여 준다.
 
-㉑ **그리기**(WP5): 이펙트 `fx_blink` = `{ "sprite": "miniltng", "frames": [1, 8], "frame_time": 0.03, "scale": 0.9, "tint": [170, 200, 255], "blend": "additive" }`(`effects/common.json` — 새 그림 없음). 시전 중·`BlinkInvulnTime > 0` 동안 주인공에 푸른(150,190,255) 가산 덧칠 α0.35 — 피격 무적의 반투명 깜빡임과 겹치면 덧칠만.
+㉑ **그리기**. 기존 8방향 보행 프레임을 달리기 속도에 맞춰 재생한다. 대시 중에는 `WorldRenderer.DrawHero`가 실제 변위에 맞춰 잔상을 그린다.
 
-㉒ **자동 조작·해시**: WP4 `AutoplayPolicy.ShouldBlink`(기획 15절 — ⓐ 다가오는 탄 0.3s 안 탄 반경 + 판정 + 2, ⓑ 적 `Telegraph` Line 띠 안, ⓒ 체력 < 50% ∧ 닿은 적 ≥ 3. 시전 중 아님 ∧ 칸 ≥ 1. 방향 = ⑪ `Dodge` 합(0 이면 위협에 수직·방 가운데 쪽), `Throw` 거리 < 80 이면 반대쪽, 그래도면 쓰지 않음).
-  WP7 `StateHasher` 주인공 줄에 `BlinkCharges`·`BlinkRecharge`·`BlinkCast`·`BlinkDir`·`BlinkInvulnTime`. 같은 씨앗 두 번 = 같은 해시, `--time-scale` 무관(3.4).
+㉒ **자동 조작·해시**: WP4 `AutoplayPolicy.ShouldBlink`(기획 15절 — ⓐ 다가오는 탄 0.3s 안 탄 반경 + 판정 + 2, ⓑ 적 `Telegraph` Line 띠 안, ⓒ 체력 < 50% ∧ 닿은 적 ≥ 3. 대시·회피 무적 중이 아니고 스태미나가 충분함. 방향 = ⑪ `Dodge` 합(0 이면 위협에 수직·방 가운데 쪽), `Throw` 거리 < 80 이면 반대쪽, 그래도면 쓰지 않음).
+  `StateHasher`는 스태미나·회복 대기·달리기·소진 여부와 대시 시간·거리·방향·무적 시간을 포함한다.
 
 - **결정성**: 탄막의 난수는 `World.Rng.Ai`(벽 빈틈·순간이동 자리)뿐이고, 파도 시각은 틱 정수, 순간이동은 시뮬레이션 안이다. 소리·그리기(판정 점·덧칠)는 시뮬레이션을 읽기만 한다.
 

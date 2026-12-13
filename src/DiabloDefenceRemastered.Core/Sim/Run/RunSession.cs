@@ -147,7 +147,7 @@ public sealed class RunSession
     /// <summary>치트 시야 반경(2026-11-28 콘솔 <c>sight</c>): 있으면 새 방 월드에도 <c>Lighting.HeroLightRadiusOverride</c> 로 다시 건다.</summary>
     public float? CheatSight { get; set; }
 
-    /// <summary>치트 제자리(2026-12-03 콘솔 <c>hold</c> — 디버깅): 켜 두면 자동 조작 주인공이 걷지 않고 그 자리에서 싸운다(순간이동도 안 함). 게임 화면(PlayScene)이 명령에서 이동을 뺀다.</summary>
+    /// <summary>치트 제자리(2026-12-03 콘솔 <c>hold</c> — 디버깅): 켜 두면 자동 조작 주인공이 걷지 않고 그 자리에서 싸운다(대시도 안 함). 게임 화면(PlayScene)이 명령에서 이동을 뺀다.</summary>
     public bool CheatHold { get; set; }
 
     /// <summary>치트 마나 무한(2026-12-03 콘솔 <c>mana</c>): 켜 두면 게임 화면(PlayScene)이 판 틱마다 마나를 가득 채운다(다음 방에도 이어짐).</summary>
