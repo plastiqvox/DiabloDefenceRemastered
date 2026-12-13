@@ -15,7 +15,8 @@ public enum StatKey : byte
     [JsonStringEnumMemberName("regen")] Regen,
     [JsonStringEnumMemberName("damage_pct")] DamagePct,
     [JsonStringEnumMemberName("cooldown_pct")] CooldownPct,
-    [JsonStringEnumMemberName("area_pct")] AreaPct,
+    // 기존 이어하기 저장을 읽고 이후 능력치의 번호를 유지하기 위한 자리.
+    [JsonStringEnumMemberName("area_pct")] LegacyAreaPct,
     [JsonStringEnumMemberName("projectile_count")] ProjectileCount,
     [JsonStringEnumMemberName("duration_pct")] DurationPct,
     [JsonStringEnumMemberName("crit_chance")] CritChance,

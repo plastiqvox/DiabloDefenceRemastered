@@ -10,7 +10,7 @@ public interface IWeaponEffect
 
 /// <summary>
 /// <c>ground_pool</c> 효과 매개변수(연옥불 <c>on_explode</c> — 6.8 예): 그 자리에 주인공 쪽 장판.
-/// <c>area_scaled</c>·<c>duration_scaled</c> 면 주인공 <c>area_pct</c>·<c>duration_pct</c> 를 곱한다. 틱 간격 <c>tick</c>(기본 0.5).
+/// <c>duration_scaled</c> 면 주인공 <c>duration_pct</c> 를 곱한다. 틱 간격 <c>tick</c>(기본 0.5).
 /// </summary>
 public sealed record GroundPoolEffectParams
 {
@@ -19,7 +19,6 @@ public sealed record GroundPoolEffectParams
     public float Radius { get; init; }
     public float Duration { get; init; }
     public float Tick { get; init; } = 0.5f;
-    public bool AreaScaled { get; init; }
     public bool DurationScaled { get; init; }
 }
 
@@ -28,9 +27,8 @@ internal sealed class GroundPoolEffect(GroundPoolEffectParams p) : IWeaponEffect
     public void Apply(World world, Projectile source, Vector2 at)
     {
         var stats = world.Hero.Stats;
-        var radius = p.Radius * (p.AreaScaled ? 1f + stats[StatKey.AreaPct] : 1f);
         var duration = p.Duration * (p.DurationScaled ? 1f + stats[StatKey.DurationPct] : 1f);
-        HeroShots.Pool(world, source.WeaponSlot, p.Effect, at, radius, duration, p.Tick, p.TickDamage, source.DamagePct);
+        HeroShots.Pool(world, source.WeaponSlot, p.Effect, at, p.Radius, duration, p.Tick, p.TickDamage, source.DamagePct);
     }
 }
 

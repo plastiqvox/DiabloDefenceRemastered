@@ -212,6 +212,8 @@ public sealed class UiPreviewScene(AppServices app) : IScene
             case 8:
                 hero.Hp = 100f;
                 FullEquipment(hero);
+                SampleBuild(hero);
+                HeroStats.Recompute(w);
                 hero.Stamina *= 0.15f;
                 break;
             default:
@@ -435,8 +437,8 @@ public sealed class UiPreviewScene(AppServices app) : IScene
         if (_shop is { } shop) _shopWindow.Draw(c, new ShopView(shop, _merchant, w.Hero, app.Defs));
         if (_page == 8)
         {
-            Ui.Backdrop(c, new RectF(PauseOverlay.PanelRight - 540, 110, PauseOverlay.PanelRight, PauseOverlay.BuildHeight(w.Hero) + 16f));
-            PauseOverlay.DrawBuild(c, app, w.Hero);
+            Ui.Backdrop(c, new RectF(PauseOverlay.PanelRight - 540, 110, PauseOverlay.PanelRight, PauseOverlay.BuildHeight(w) + 16f));
+            PauseOverlay.DrawBuild(c, app, w);
         }
         c.Text($"--preview ui {_page + 1}/{Pages} — {PageName(_page)}", new Vector2(300, 524), Theme.SmallText, Theme.TextDim);
         c.End();

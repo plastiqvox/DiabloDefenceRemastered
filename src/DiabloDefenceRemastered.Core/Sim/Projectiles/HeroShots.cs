@@ -22,7 +22,7 @@ public static class HeroShots
         p.Vel = dir * speed;
         p.Radius = def.Radius;
         p.Tint = def.Tint;
-        p.Scale = def.Scale * stats.AreaMul;
+        p.Scale = def.Scale;
         p.Age = 0f;
         var life = stats.Lifetime > 0f ? stats.Lifetime : def.Lifetime ?? float.PositiveInfinity;
         p.RangeLeft = def.Range ?? float.PositiveInfinity;
@@ -77,12 +77,12 @@ public static class HeroShots
 
     /// <summary>주인공 쪽 장판(지옥불 장판·진화 <c>ground_pool</c> 효과). 틱은 만든 다음 틱부터.</summary>
     public static Hazard Pool(World world, int slotIndex, EffectRef? effect, Vector2 pos, float radius, float duration, float tickInterval,
-                              float tickDamage, float damagePct, float effectScale = 1f)
+                              float tickDamage, float damagePct)
     {
         var h = world.Hazards.Add();
         h.Effect = effect?.Effect.Def;
         h.Tint = effect?.Tint ?? effect?.Effect.Def.Tint ?? Rgb.White;
-        h.EffectScale = (effect?.Scale ?? 1f) * effectScale;
+        h.EffectScale = effect?.Scale ?? 1f;
         h.Faction = Faction.Hero;
         h.Pos = h.PrevPos = pos;
         h.Radius = radius;

@@ -68,10 +68,8 @@ public sealed class ProgressionService(World world) : IProgression
             var stats = new List<LevelUpCard>(rules.Cards);
             foreach (var c in Build.Draw(rng, Build.StatCandidates(world), rules.Cards))
             {
-                var card = Build.Card(world, c);
-                // 희귀 카드(2026-12-03 74.2): 그 레벨부터 카드마다 확률로 값 × mul
-                if (rules.Rare is { Chance: > 0f } rare && forLevel >= rare.FromLevel && rng.Chance(rare.Chance)) card = Build.Rare(world, card, rare.Mul);
-                stats.Add(card);
+                var mul = rules.Rare is { Chance: > 0f } rare && forLevel >= rare.FromLevel && rng.Chance(rare.Chance) ? rare.Mul : 1f;
+                stats.Add(Build.StatCard(world, c, forLevel, mul));
             }
             return new LevelUpOffer(forLevel, stats, S.RerollsLeft);
         }

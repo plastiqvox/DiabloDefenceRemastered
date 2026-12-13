@@ -108,7 +108,8 @@ public sealed class HeroCarrier : IHeroCarry
             hero.Blessings[i] = string.IsNullOrEmpty(c.Id) ? default : new PassiveSlot { Def = defs.Passives.Get(c.Id), Level = c.Level };
         }
         Array.Clear(s.Mods);
-        foreach (var m in carry.Mods) s.Mods[(int)m.Stat] += m.Add;
+        foreach (var m in carry.Mods)
+            if (m.Stat != StatKey.LegacyAreaPct) s.Mods[(int)m.Stat] += m.Add;
         s.Shrines.Clear();
         s.Shrines.AddRange(carry.Shrines);
         s.SurgeTicks = 0;

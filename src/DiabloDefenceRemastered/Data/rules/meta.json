@@ -29,8 +29,9 @@
         { "id": "ms_blackash", "name": "블랙애시 첫 처치", "stage": "stage_cathedral", "room": 7, "unlocks": ["ember_burst", "shatter", "chain_shock", "whirl_burst", "mana_shield", "field_runner"] },   // 돌개바람 2026-12-04 — 다른 원소 연계와 같이
         { "id": "ms_skeleton_king", "name": "뼈의 군주 첫 처치", "stage": "stage_cathedral", "room": 9, "circles": [5] }
       ],
-      // 없앤 해금(2026-12-04): 저장에 단계가 남아 있으면 그때 비용을 돌려주고 지운다(SaveBook 읽을 때 — 로그 SAVE retired)
+      // 삭제한 강화: 저장에 단계가 남아 있으면 그때 비용을 돌려주고 지운다(SaveBook 읽을 때 — 로그 SAVE retired)
       "retired": [
+        { "id": "meta_fortitude", "costs": [60, 100] },
         { "id": "meta_unlock_orbit", "costs": [40] }, { "id": "meta_unlock_runner", "costs": [30] }, { "id": "meta_unlock_chain", "costs": [50] },
         { "id": "meta_unlock_nova", "costs": [60] }, { "id": "meta_unlock_fire_wall", "costs": [60] }, { "id": "meta_unlock_mana_shield", "costs": [40] }
       ],
@@ -47,14 +48,12 @@
           "costs": [40, 90], "potion_speed": 1, "icon": { "sprite": "IncHealth", "tint": [255, 210, 160] } },
         { "id": "meta_defiance", "name": "죽음 거부", "desc": "죽으면 체력 50%로 한 번 되살아남", "npc": "pepin", "category": "defiance",
           "costs": [80], "death_defiance": 1, "icon": { "sprite": "IncHealth", "tint": [255, 230, 150] } },
-        { "id": "meta_fortitude", "name": "시작 범위", "desc": "판 시작에 범위 카드 1장(범위 +12%)", "npc": "pepin", "tier": 2, "category": "stats",
-          "costs": [60, 100], "start_cards": { "stat_reach": 1 }, "icon": { "sprite": "MagicMissileICon", "tint": [255, 180, 90] } },
         { "id": "meta_vitality_2", "name": "시작 활력 II", "desc": "판 시작에 활력 카드 1장 더", "npc": "pepin", "tier": 2, "category": "stats",
           "costs": [100, 150], "start_cards": { "stat_vitality": 1 }, "icon": { "sprite": "IncHealth" } },
         { "id": "meta_defiance_2", "name": "죽음 거부 II", "desc": "되살아남 한 번 더", "npc": "pepin", "tier": 2, "category": "defiance",
           "costs": [200], "death_defiance": 1, "icon": { "sprite": "IncHealth", "tint": [255, 230, 150] } },
 
-        // 아드리아(마력) — 2026-12-03 육성 재설계(gdd 74.2·74.6): 힘·기민·강인 카드가 없어져 시작 힘은 피해 직접(+5%/단계), 시작 기민 → 시작 정밀, 시작 강인 → 시작 범위(id 는 그대로 — 산 단계가 이어짐).
+        // 아드리아(마력) — 2026-12-03 육성 재설계(gdd 74.2·74.6): 힘·기민·강인 카드가 없어져 시작 힘은 피해 직접(+5%/단계), 시작 기민 → 시작 정밀(id 는 그대로 — 산 단계가 이어짐).
         // 마을 재편(74.6) 때 다시 정한다
         { "id": "meta_power", "name": "시작 힘", "desc": "피해 +5%(단계마다, 판 내내)", "npc": "adria", "category": "stats",
           "costs": [25, 50, 80], "stats": { "damage_pct": 0.05 }, "icon": { "sprite": "MagicMissileICon", "tint": [255, 140, 110] } },
@@ -64,8 +63,8 @@
           "costs": [25, 55], "start_cards": { "stat_precision": 1 }, "icon": { "sprite": "MagicMissileICon", "tint": [255, 220, 120] } },
         { "id": "meta_power_2", "name": "시작 힘 II", "desc": "피해 +5% 더(단계마다)", "npc": "adria", "tier": 2, "category": "stats",
           "costs": [110, 160], "stats": { "damage_pct": 0.05 }, "icon": { "sprite": "MagicMissileICon", "tint": [255, 140, 110] } },
-        { "id": "meta_dexterity", "name": "시작 민첩", "desc": "판 시작에 민첩 카드 1장(쿨다운 감소 +5%·이동 속도 +4%)", "npc": "adria", "tier": 2, "category": "stats",
-          "costs": [80, 120], "start_cards": { "stat_dexterity": 1 }, "icon": { "sprite": "IncMana", "tint": [190, 210, 255] } },
+        { "id": "meta_dexterity", "name": "시작 민첩", "desc": "단계마다 쿨다운 감소 +5%·이동 속도 +4%", "npc": "adria", "tier": 2, "category": "stats",
+          "costs": [80, 120], "stats": { "cooldown_pct": 0.05, "move_pct": 0.04 }, "icon": { "sprite": "IncMana", "tint": [190, 210, 255] } },
 
         // 아드리아 — 염력(2026-11-24 사용자 "염력 관련된 것도 업그레이드 요소에 — 근처만 가도 루팅되게 하는 것 정도", "템은 직접 먹어야 함, 일정 시간 지나면 사라지게 — 이것도 투자하는 요소로").
         //   염력 = 보석·금화 획득 반경(기본 80, 능력치 pickup_pct — 짐 Mods). 물약·룬은 여전히 몸에 닿아야 먹고, 떨어지고 12초(pickups.json life) 뒤 사라짐 — 보존의 주문이 늘린다.

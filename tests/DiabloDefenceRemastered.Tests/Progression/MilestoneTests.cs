@@ -130,6 +130,21 @@ public class MilestoneTests
         Assert.Equal(3, SaveData.CurrentVersion);
     }
 
+    [Theory]
+    [InlineData(1, 60)]
+    [InlineData(2, 160)]
+    public void SaveBook_RetiredStartingArea_RefundsPaidRanksOnce(int rank, int refund)
+    {
+        using var dir = new TempDir();
+        var path = Path.Combine(dir.Path, SaveBook.SaveFileName);
+        File.WriteAllText(path, $$"""{ "version": 3, "meta_shards": 10, "meta_ranks": { "meta_fortitude": {{rank}}, "meta_vitality": 2 } }""");
+        var book = SaveBook.Open(dir.Path, Defs.Value);
+        Assert.Equal(10 + refund, book.MetaShards);
+        Assert.Equal(["meta_vitality"], book.MetaRanks.Keys);
+        Assert.Equal(2, book.MetaRanks["meta_vitality"]);
+        Assert.Equal(10 + refund, SaveBook.Open(dir.Path, Defs.Value).MetaShards);
+    }
+
     [Fact]
     public void SaveBook_RetiredCainUnlocks_RefundedAndRemovedOnce()
     {

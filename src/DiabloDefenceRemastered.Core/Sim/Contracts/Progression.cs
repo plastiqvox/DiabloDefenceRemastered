@@ -8,6 +8,9 @@ public enum CardKind : byte { NewWeapon, WeaponUpgrade, NewPassive, PassiveUpgra
 /// </summary>
 public sealed record LevelUpCard(CardKind Kind, string Id, string Name, IconDef? Icon, int FromLevel, int ToLevel, IReadOnlyList<string> Lines, float Mul = 1f)
 {
+    /// <summary>선택 시 화면에 표시했던 레벨의 일반 카드 수치를 그대로 쓴다. 희귀 배율은 Mul에 둔다.</summary>
+    internal FillerCardDef? StatBonus { get; init; }
+
     /// <summary>희귀 능력치 카드(값 배율이 1 보다 큼).</summary>
     public bool Rare => Mul > 1f;
 }

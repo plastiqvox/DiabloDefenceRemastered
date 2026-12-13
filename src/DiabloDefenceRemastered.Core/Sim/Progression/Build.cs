@@ -1,4 +1,5 @@
 using System.Globalization;
+using DiabloDefenceRemastered.Core.Sim.Combat;
 using DiabloDefenceRemastered.Core.Sim.Heroes;
 using DiabloDefenceRemastered.Core.Sim.Weapons;
 
@@ -143,7 +144,13 @@ internal static class Build
     {
         var list = new List<Candidate>();
         if (world.Defs.Rules.LevelUp is { } rules)
-            foreach (var s in rules.StatCards) list.Add(new Candidate(CardKind.Filler, s.Id, s.Weight));
+            foreach (var s in rules.StatCards)
+            {
+                // 쿨다운만 줄이는 카드는 평상시 상한에 닿으면 제외한다. 일시적인 마력 폭주는 무시한다.
+                if (s.Heal == 0 && s.Stats.Count == 1 && s.Stats.ContainsKey(StatKey.CooldownPct)
+                    && world.Hero.Stats[StatKey.CooldownPct] >= DamageMath.CooldownCap - 1e-6f) continue;
+                list.Add(new Candidate(CardKind.Filler, s.Id, s.Weight));
+            }
         return list;
     }
 
@@ -295,9 +302,29 @@ internal static class Build
         }
     }
 
-    /// <summary>희귀 능력치 카드(2026-12-03 74.2): 값 × <paramref name="mul"/>, 문구도 그 값으로. 능력치 카드가 아니면 그대로.</summary>
-    public static LevelUpCard Rare(World world, LevelUpCard card, float mul) =>
-        card.Kind == CardKind.Filler && Filler(world, card.Id) is { } f ? card with { Mul = mul, Lines = FillerLines(world, f, mul) } : card;
+    /// <summary>여러 레벨이 쌓여도 이번 선택 창의 레벨로 계산한다. 일반 카드 수치를 먼저 확정해 희귀 효과가 정확히 그 배수가 되게 한다.</summary>
+    public static LevelUpCard StatCard(World world, in Candidate c, int forLevel, float mul)
+    {
+        var f = Filler(world, c.Id)!;
+        var scale = world.Defs.Rules.LevelUp!.StatCardScale(forLevel);
+        if (scale < 1f)
+        {
+            // 최대치·거리·즉시 회복은 정수, 비율은 0.1%p, 방어와 초당 마나 회복은 소수 둘째 자리까지 누적한다.
+            float Scaled(StatKey key, float value) => MathF.Round(value * scale, key switch
+            {
+                StatKey.MaxHp or StatKey.MaxMana or StatKey.BlinkCharges or StatKey.BlinkDistance => 0,
+                StatKey.Armor or StatKey.ManaRegen => 2,
+                _ => 3,
+            }, MidpointRounding.AwayFromZero);
+
+            f = f with
+            {
+                Heal = Scaled(StatKey.MaxHp, f.Heal),
+                Stats = f.Stats.ToDictionary(kv => kv.Key, kv => Scaled(kv.Key, kv.Value)),
+            };
+        }
+        return new LevelUpCard(CardKind.Filler, f.Id, f.Name, f.Icon, 0, 0, FillerLines(world, f, mul), mul) { StatBonus = f };
+    }
 
     /// <summary>원소 이름(카드 — 2026-11-18).</summary>
     public static string ElementName(Element e) => e switch { Element.Fire => "화염", Element.Lightning => "번개", Element.Cold => "냉기", Element.Poison => "독", Element.Wind => "바람", _ => "비전" };
@@ -456,7 +483,7 @@ internal static class Build
                 break;
             }
             case CardKind.Filler:
-                ApplyFiller(world, Filler(world, card.Id), card.Mul);
+                ApplyFiller(world, card.StatBonus ?? Filler(world, card.Id), card.Mul);
                 return;
         }
         world.Combat.StatsDirty = true;

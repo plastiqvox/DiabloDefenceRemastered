@@ -137,7 +137,7 @@ public static class RunText
         if (shrine.PickWeapon > 0) parts.Add(string.Create(Inv, $"레벨 +{shrine.PickWeapon}"));   // 2026-12-04 문구 정리: "+2Lv" → 보상 OSD 와 같은 "레벨 +2"
         foreach (var (key, value) in shrine.Stats.OrderBy(kv => kv.Key))
         {
-            var pct = key is StatKey.MaxHpPct or StatKey.DamagePct or StatKey.CooldownPct or StatKey.MovePct or StatKey.AreaPct;
+            var pct = key is StatKey.MaxHpPct or StatKey.DamagePct or StatKey.CooldownPct or StatKey.MovePct;
             var amount = pct ? value * 100f : value;
             var sign = amount < 0 && key != StatKey.CooldownPct ? "-" : "+";   // U+2212 는 화면 글꼴에서 빈칸으로 찍혔다(단계 2 wp6 캡처). 쿨다운은 이름이 부호를 맡음
             var name = key switch

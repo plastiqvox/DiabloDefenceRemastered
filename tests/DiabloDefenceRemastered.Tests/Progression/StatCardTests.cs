@@ -1,3 +1,7 @@
+using DiabloDefenceRemastered.Core.Data.Loading;
+using DiabloDefenceRemastered.Core.Modules;
+using DiabloDefenceRemastered.Core.Sim.Combat;
+using DiabloDefenceRemastered.Core.Sim.Heroes;
 using DiabloDefenceRemastered.Core.Sim.Progression;
 using DiabloDefenceRemastered.Tests.Combat;
 using DiabloDefenceRemastered.Tests.Data;
@@ -10,6 +14,148 @@ namespace DiabloDefenceRemastered.Tests.Progression;
 /// </summary>
 public class StatCardTests
 {
+    private static readonly Lazy<GameDefs> RealDefs = new(() =>
+    {
+        var ctx = GameModules.CreateContext();
+        var data = DataLoader.Load(RealData.Dir, ctx.Parts, ctx.Validators);
+        Assert.False(data.HasErrors, string.Join("\n", data.Errors));
+        return data.Defs;
+    });
+
+    [Fact]
+    public void RealData_OffersThreeDistinctCardsAndStopsOfferingCappedFocus()
+    {
+        var w = CombatKit.World(RealDefs.Value).World;
+        var pool = Build.StatCandidates(w);
+        var seen = new HashSet<string>();
+        for (var i = 0; i < 40; i++)
+        {
+            var draw = Build.Draw(w.Rng.LevelUp, pool, w.Defs.Rules.LevelUp!.Cards);
+            Assert.Equal(3, draw.Count);
+            Assert.Equal(3, draw.Select(c => c.Id).Distinct().Count());
+            foreach (var c in draw) seen.Add(c.Id);
+        }
+        Assert.Equal(6, seen.Count);
+        var focus = Build.Card(w, pool.Single(c => c.Id == "stat_focus"));
+        Assert.Equal(["쿨다운 감소 +6%"], focus.Lines);
+        for (var i = 0; i < 9; i++) Build.Apply(w, focus);
+        Assert.Contains(Build.StatCandidates(w), c => c.Id == focus.Id);
+        Build.Apply(w, focus);
+        var cooldown = w.Hero.Stats[StatKey.CooldownPct];
+        Assert.Equal(0.65f, cooldown, 4); // 마력 친화 5% + 집중 10장
+        Assert.Equal(0.4f, DamageMath.FinalCooldown(1f, cooldown, 0f), 4);
+        Assert.DoesNotContain(Build.StatCandidates(w), c => c.Id == focus.Id);
+        Assert.Equal(80f, HeroStats.MoveSpeed(w.Hero));
+    }
+
+    [Fact]
+    public void RealData_MovementAndEnduranceHaveSeparateEffects()
+    {
+        var w = CombatKit.World(RealDefs.Value).World;
+        var blink = w.Defs.Rules.Hero!.Blink!;
+        var pool = Build.StatCandidates(w);
+        Build.Apply(w, Build.Card(w, pool.Single(c => c.Id == "stat_dexterity")));
+        Assert.Equal(84f, HeroStats.MoveSpeed(w.Hero), 3);
+        Assert.Equal(134f, HeroBlink.Distance(w.Hero, blink));
+        Assert.Equal(0.05f, w.Hero.Stats[StatKey.CooldownPct], 4); // 마력 친화만 유지
+        Assert.Equal(100f, HeroBlink.MaxStamina(w));
+        var rare = Build.StatCard(w, pool.Single(c => c.Id == "stat_endurance"), 2, w.Defs.Rules.LevelUp!.Rare!.Mul);
+        Assert.Equal(["최대 스태미나 +30", "스태미나 회복 속도 +20%"], rare.Lines);
+        Build.Apply(w, rare);
+        Assert.Equal(130f, HeroBlink.MaxStamina(w));
+        Assert.Equal(30f, HeroBlink.Regen(w.Hero, blink), 3);
+        Assert.Equal(134f, HeroBlink.Distance(w.Hero, blink));
+    }
+
+    [Fact]
+    public void RealData_StartingDexterityKeepsBothOriginalBonuses()
+    {
+        var w = CombatKit.World(RealDefs.Value).World;
+        w.Options = w.Options with { MetaRanks = new Dictionary<string, int> { ["meta_dexterity"] = 2 } };
+        MetaProgress.ApplyStart(w);
+        Assert.Equal(0.15f, w.Hero.Stats[StatKey.CooldownPct], 4); // 마력 친화 5% + 시작 민첩 2단계
+        Assert.Equal(0.08f, w.Hero.Stats[StatKey.MovePct], 4);
+        Assert.Equal(0f, w.Hero.Stats[StatKey.BlinkDistance]);
+    }
+
+    [Theory]
+    [InlineData(2, 1f)]
+    [InlineData(7, 0.9f)]
+    [InlineData(12, 0.8f)]
+    [InlineData(17, 0.7f)]
+    [InlineData(27, 0.5f)]
+    [InlineData(80, 0.5f)]
+    public void RealData_NewCardsDecayWithLevelAndKeepRareMultiplier(int level, float scale)
+    {
+        var w = CombatKit.World(RealDefs.Value).World;
+        var rules = w.Defs.Rules.LevelUp!;
+        Assert.Equal(scale, rules.StatCardScale(level), 4);
+        foreach (var c in Build.StatCandidates(w))
+        {
+            var normal = Build.StatCard(w, c, level, 1f);
+            var rare = Build.StatCard(w, c, level, rules.Rare!.Mul);
+            Assert.False(normal.Rare);
+            Assert.True(rare.Rare);
+            var before = w.Combat.Mods.ToArray();
+            Build.Apply(w, normal);
+            var after = w.Combat.Mods.ToArray();
+            Build.Apply(w, rare);
+            foreach (var (key, value) in Build.Filler(w, c.Id)!.Stats)
+            {
+                var i = (int)key;
+                var delta = after[i] - before[i];
+                var tolerance = key is StatKey.MaxHp or StatKey.MaxMana or StatKey.BlinkCharges or StatKey.BlinkDistance ? 0.501f : 0.00051f;
+                Assert.InRange(delta, value * scale - tolerance, value * scale + tolerance);
+                Assert.Equal(delta * 2, w.Combat.Mods[i] - after[i], 4);
+            }
+        }
+    }
+
+    [Fact]
+    public void RealData_QueuedOffersUseTheirOwnLevelAndPreserveAutomaticGrowth()
+    {
+        var w = CombatKit.World(RealDefs.Value).World;
+        var p = (ProgressionService)w.Progression!;
+        var hp = w.Hero.MaxHp;
+        p.AddXp(12 + 37);
+        Assert.Equal(3, p.Level);
+        Assert.Equal(hp + 8, w.Hero.MaxHp);
+        Assert.Equal(0.10f, w.Hero.Stats[StatKey.DamagePct], 4);
+        Assert.Equal(2, p.Offer().Level);
+        foreach (var card in p.Offer().Cards)
+            Assert.Equal(Build.Filler(w, card.Id)!.Stats, card.StatBonus!.Stats);
+        p.Choose(0);
+        var saved = w.Combat.Mods.ToArray();
+        p.AddRerolls(1);
+        for (var i = 0; i < 2; i++)
+        {
+            if (i == 1) p.Reroll();
+            Assert.Equal(3, p.Offer().Level);
+            Assert.Equal(3, p.Offer().Cards.Count);
+            foreach (var card in p.Offer().Cards)
+            {
+                var candidate = Build.StatCandidates(w).Single(c => c.Id == card.Id);
+                Assert.Equal(Build.StatCard(w, candidate, 3, 1f).Lines, card.Lines);
+            }
+        }
+        Assert.Equal(saved, w.Combat.Mods);
+    }
+
+    [Fact]
+    public void RealData_FloorKeepsVitalityHealingAndDisplayedValuesInSync()
+    {
+        var w = CombatKit.World(RealDefs.Value).World;
+        var vit = Build.StatCandidates(w).Single(c => c.Id == "stat_vitality");
+        var card = Build.StatCard(w, vit, 27, 1f);
+        Assert.Equal(["즉시 회복 13", "최대 체력 +13", "방어 +0.5"], card.Lines);
+        var hp = w.Hero.Hp;
+        var max = w.Hero.MaxHp;
+        Build.Apply(w, card);
+        Assert.Equal(hp + 13, w.Hero.Hp);
+        Assert.Equal(max + 13, w.Hero.MaxHp);
+        Assert.Equal(0.5f, w.Hero.Stats[StatKey.Armor]);
+    }
+
     private static GameDefs WithStatCards(bool xpOnKill = false, RareCardDef? rare = null, Dictionary<StatKey, float>? perLevel = null)
     {
         var d = CombatKit.Defs();
@@ -138,7 +284,7 @@ public class StatCardTests
     public void RealData_HasStatCards_ElixirGivesPassives()
     {
         var hero = RealData.Read("rules/hero.json")["rules"]!["level_up"]!["stat_cards"]!.AsArray();
-        Assert.True(hero.Count >= 5);   // 2026-12-03 육성 재설계 8 → 5종
+        Assert.Equal(6, hero.Count);
         var tome = RealData.Read("rewards.json")["rewards"]!.AsArray().First(r => (string?)r!["id"] == "reward_elixir")!;   // 2026-11-18 패시브는 엘릭서(마법서는 키 주문만)
         Assert.True((float)tome["cards"]!["new_passive"]! > 0f);
     }

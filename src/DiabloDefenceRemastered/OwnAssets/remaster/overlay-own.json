@@ -499,6 +499,30 @@
                   {
                       "path": "own/icons/skills/teleport.png",
                       "scale": 4
+                  },
+                  {
+                      "path": "own/icons/stats/focus.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/stats/mana.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/stats/precision.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/stats/dexterity.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/stats/endurance.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/stats/vitality.png",
+                      "scale": 4
                   }
               ]
 }

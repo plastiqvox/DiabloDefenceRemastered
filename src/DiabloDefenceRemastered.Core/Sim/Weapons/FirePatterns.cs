@@ -15,7 +15,6 @@ public interface IFirePattern
     IReadOnlyList<string> NullableKeys { get; }
     /// <summary><c>projectile_count</c> 가 더해지는 키.</summary>
     string? CountKey { get; }
-    IReadOnlyList<string> AreaKeys { get; }
     IReadOnlyList<string> DurationKeys { get; }
 
     /// <summary>쿨다운이 끝났을 때. 쏘지 않았으면(유도형의 대상 없음) false — 칸은 다음 틱에 다시 시도한다.</summary>
@@ -85,7 +84,6 @@ internal sealed class HomingPattern : IFirePattern
     public IReadOnlyList<string> LevelKeys { get; } = ["damage", "cooldown", "count", "pierce", "speed"];
     public IReadOnlyList<string> NullableKeys { get; } = [];
     public string? CountKey => "count";
-    public IReadOnlyList<string> AreaKeys { get; } = [];
     public IReadOnlyList<string> DurationKeys { get; } = [];
 
     public bool Fire(World world, int slotIndex, ref WeaponSlot slot, in WeaponStats stats)
@@ -140,7 +138,6 @@ internal sealed class StraightExplodePattern : IFirePattern
     public IReadOnlyList<string> LevelKeys { get; } = ["damage", "radius", "cooldown", "count"];
     public IReadOnlyList<string> NullableKeys { get; } = [];
     public string? CountKey => "count";
-    public IReadOnlyList<string> AreaKeys { get; } = ["radius"];
     public IReadOnlyList<string> DurationKeys { get; } = [];
 
     public bool Fire(World world, int slotIndex, ref WeaponSlot slot, in WeaponStats stats)
@@ -181,7 +178,6 @@ internal sealed class MeteorPattern : IFirePattern
     public IReadOnlyList<string> LevelKeys { get; } = ["damage", "radius", "cooldown", "count"];
     public IReadOnlyList<string> NullableKeys { get; } = [];
     public string? CountKey => "count";
-    public IReadOnlyList<string> AreaKeys { get; } = ["radius"];
     public IReadOnlyList<string> DurationKeys { get; } = [];
 
     public bool Fire(World world, int slotIndex, ref WeaponSlot slot, in WeaponStats stats)
@@ -215,7 +211,6 @@ internal sealed class CursePattern : IFirePattern
     public IReadOnlyList<string> LevelKeys { get; } = ["radius", "duration", "cooldown"];
     public IReadOnlyList<string> NullableKeys { get; } = [];
     public string? CountKey => null;
-    public IReadOnlyList<string> AreaKeys { get; } = ["radius"];
     public IReadOnlyList<string> DurationKeys { get; } = ["duration"];
 
     public bool Fire(World world, int slotIndex, ref WeaponSlot slot, in WeaponStats stats)
@@ -249,7 +244,6 @@ internal sealed class CorpseExplosionPattern : IFirePattern
     public IReadOnlyList<string> LevelKeys { get; } = ["damage", "radius", "cooldown"];
     public IReadOnlyList<string> NullableKeys { get; } = [];
     public string? CountKey => null;
-    public IReadOnlyList<string> AreaKeys { get; } = ["radius"];
     public IReadOnlyList<string> DurationKeys { get; } = [];
 
     /// <summary>독 구름(<c>base.cloud</c>) 틱 간격(초).</summary>
@@ -286,7 +280,7 @@ internal sealed class CorpseExplosionPattern : IFirePattern
         {
             var ticks = MathF.Max(1f, cloud / CloudTick);
             var per = amount / (ticks * Elements.PoisonInstant + (cloud + Elements.PoisonTime) * Elements.PoisonShare / Elements.PoisonTime);
-            HeroShots.Pool(world, slotIndex, def.Effect, pos, stats.Radius, cloud, CloudTick, per, stats.DamagePct, stats.AreaMul);
+            HeroShots.Pool(world, slotIndex, def.Effect, pos, stats.Radius, cloud, CloudTick, per, stats.DamagePct);
             return true;
         }
         var buf = world.Combat.Query;
@@ -314,7 +308,6 @@ internal sealed class SummonPattern : IFirePattern
     public IReadOnlyList<string> LevelKeys { get; } = ["damage", "duration", "cooldown"];
     public IReadOnlyList<string> NullableKeys { get; } = [];
     public string? CountKey => null;
-    public IReadOnlyList<string> AreaKeys { get; } = [];
     public IReadOnlyList<string> DurationKeys { get; } = ["duration"];
 
     public bool Fire(World world, int slotIndex, ref WeaponSlot slot, in WeaponStats stats)
@@ -360,7 +353,6 @@ internal sealed class SpiralPattern : IFirePattern
     public IReadOnlyList<string> LevelKeys { get; } = ["damage", "count", "cooldown"];
     public IReadOnlyList<string> NullableKeys { get; } = [];
     public string? CountKey => "count";
-    public IReadOnlyList<string> AreaKeys { get; } = [];
     public IReadOnlyList<string> DurationKeys { get; } = [];
 
     public bool Fire(World world, int slotIndex, ref WeaponSlot slot, in WeaponStats stats)
@@ -389,7 +381,7 @@ internal sealed class SpiralPattern : IFirePattern
 
 /// <summary>
 /// 회전(비전 구체): 켜지면 N 개가 같은 간격으로 주인공 둘레를 돈다. 지속이 끝나면 지우고 쿨만큼 쉰다(켜진 동안 쿨이 흐르지 않음).
-/// 상시(지속 null)면 끄지 않고 다시 쏘지 않는다. 레벨·범위가 바뀌어 수·반경이 달라지면 그 자리에서 다시 띄운다(같은 각에서).
+/// 상시(지속 null)면 끄지 않고 다시 쏘지 않는다. 주문 레벨이 바뀌어 수·반경이 달라지면 그 자리에서 다시 띄운다(같은 각에서).
 /// </summary>
 internal sealed class OrbitPattern : IFirePattern
 {
@@ -397,7 +389,6 @@ internal sealed class OrbitPattern : IFirePattern
     public IReadOnlyList<string> LevelKeys { get; } = ["damage", "count", "orbit_radius", "duration", "cooldown"];
     public IReadOnlyList<string> NullableKeys { get; } = ["duration", "cooldown"];
     public string? CountKey => "count";
-    public IReadOnlyList<string> AreaKeys { get; } = ["orbit_radius"];
     public IReadOnlyList<string> DurationKeys { get; } = ["duration"];
     public bool HoldsCooldownWhileActive => true;
 
@@ -430,7 +421,7 @@ internal sealed class OrbitPattern : IFirePattern
         if (count != stats.Count || radius != stats.OrbitRadius) Spawn(world, slotIndex, ref slot, stats);
     }
 
-    /// <summary>이 칸이 지금 띄운 구체 수·반경(레벨·범위가 바뀌었는지 보려고 — 칸 상태에 필드를 더하지 않는다).</summary>
+    /// <summary>이 칸이 지금 띄운 구체 수·반경(주문 레벨이 바뀌었는지 보려고 — 칸 상태에 필드를 더하지 않는다).</summary>
     private static (int Count, float Radius) Orbs(World world, int slotIndex)
     {
         var n = 0;
@@ -484,7 +475,6 @@ internal sealed class RicochetPattern : IFirePattern
     public IReadOnlyList<string> LevelKeys { get; } = ["damage", "bounces", "cooldown", "count"];
     public IReadOnlyList<string> NullableKeys { get; } = [];
     public string? CountKey => "count";
-    public IReadOnlyList<string> AreaKeys { get; } = [];
     public IReadOnlyList<string> DurationKeys { get; } = [];
 
     public bool Fire(World world, int slotIndex, ref WeaponSlot slot, in WeaponStats stats)
@@ -518,7 +508,6 @@ internal sealed class NovaPattern : IFirePattern
     public IReadOnlyList<string> LevelKeys { get; } = ["damage", "cooldown"];
     public IReadOnlyList<string> NullableKeys { get; } = [];
     public string? CountKey => null;
-    public IReadOnlyList<string> AreaKeys { get; } = ["radius"];
     public IReadOnlyList<string> DurationKeys { get; } = [];
 
     public bool Fire(World world, int slotIndex, ref WeaponSlot slot, in WeaponStats stats)
@@ -542,7 +531,6 @@ internal sealed class FanPattern(string id = "fan", bool wander = false) : IFire
     public IReadOnlyList<string> LevelKeys { get; } = ["damage", "count", "pierce", "cooldown", "spread"];
     public IReadOnlyList<string> NullableKeys { get; } = [];
     public string? CountKey => "count";
-    public IReadOnlyList<string> AreaKeys { get; } = [];
     public IReadOnlyList<string> DurationKeys { get; } = [];
 
     public bool Fire(World world, int slotIndex, ref WeaponSlot slot, in WeaponStats stats)
@@ -586,7 +574,6 @@ internal sealed class StreamPattern : IFirePattern
     public IReadOnlyList<string> LevelKeys { get; } = ["damage", "count", "pierce", "cooldown", "spread"];
     public IReadOnlyList<string> NullableKeys { get; } = [];
     public string? CountKey => "count";
-    public IReadOnlyList<string> AreaKeys { get; } = [];
     public IReadOnlyList<string> DurationKeys { get; } = [];
 
     public bool Fire(World world, int slotIndex, ref WeaponSlot slot, in WeaponStats stats)
@@ -685,7 +672,6 @@ internal sealed class GroundPoolPattern : IFirePattern
     public IReadOnlyList<string> LevelKeys { get; } = ["tick_damage", "radius", "duration", "count", "cooldown", "slow_pct", "burst_damage"];
     public IReadOnlyList<string> NullableKeys { get; } = [];
     public string? CountKey => "count";
-    public IReadOnlyList<string> AreaKeys { get; } = ["radius"];
     public IReadOnlyList<string> DurationKeys { get; } = ["duration"];
 
     public bool Fire(World world, int slotIndex, ref WeaponSlot slot, in WeaponStats stats)
@@ -708,7 +694,7 @@ internal sealed class GroundPoolPattern : IFirePattern
                 at += new Vector2(MathF.Cos(a), MathF.Sin(a)) * stats.Radius;
             }
             var h = HeroShots.Pool(world, slotIndex, def.Effect ?? def.BaseWeapon?.Def.Effect, at, stats.Radius, stats.Duration, stats.HitInterval,
-                                   stats.Damage, stats.DamagePct, stats.AreaMul);
+                                   stats.Damage, stats.DamagePct);
             if (stats.BurstDamage > 0f)
             {
                 // 끝날 때 터짐(2026-12-07 볼텍스 — 사용자 "끌어모아 터뜨림"): 끌어모은 가운데에서 바람 터짐(돌개바람 그림)
@@ -734,7 +720,6 @@ internal sealed class TurretPattern : IFirePattern
     public IReadOnlyList<string> LevelKeys { get; } = ["damage", "duration", "cooldown"];
     public IReadOnlyList<string> NullableKeys { get; } = [];
     public string? CountKey => null;
-    public IReadOnlyList<string> AreaKeys { get; } = [];
     public IReadOnlyList<string> DurationKeys { get; } = ["duration"];
     public bool HoldsCooldownWhileActive => true;
 
@@ -818,7 +803,6 @@ internal sealed class StormPattern : IFirePattern
     public IReadOnlyList<string> LevelKeys { get; } = ["damage", "radius", "duration", "cooldown", "burst_interval"];
     public IReadOnlyList<string> NullableKeys { get; } = [];
     public string? CountKey => null;
-    public IReadOnlyList<string> AreaKeys { get; } = ["radius"];
     public IReadOnlyList<string> DurationKeys { get; } = ["duration"];
     public bool HoldsCooldownWhileActive => true;
 
@@ -869,7 +853,6 @@ public sealed class WardPattern : IFirePattern
     public IReadOnlyList<string> LevelKeys { get; } = ["shield_pct", "duration", "cooldown"];
     public IReadOnlyList<string> NullableKeys { get; } = [];
     public string? CountKey => null;
-    public IReadOnlyList<string> AreaKeys { get; } = [];
     public IReadOnlyList<string> DurationKeys { get; } = ["duration"];
     public bool HoldsCooldownWhileActive => true;
 

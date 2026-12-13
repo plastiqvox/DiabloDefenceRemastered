@@ -5,7 +5,7 @@ namespace DiabloDefenceRemastered.Core.Sim.Weapons;
 
 /// <summary>
 /// 무기 한 칸의 지금 수치(설계서 5.3) — 레벨 표 + <c>base</c> + 진화 <c>override</c> + 주인공 능력치를 <see cref="Resolve"/> 한 곳에서 합친 읽기 전용 값.
-/// 기획 13.2 표(패턴마다 <c>projectile_count</c> 가 더해지는 키, <c>area_pct</c>·<c>duration_pct</c> 가 곱해지는 키)는 패턴의 키 목록 선언대로 적용한다.
+/// 기획 13.2 표(패턴마다 <c>projectile_count</c> 가 더해지는 키, <c>duration_pct</c> 가 곱해지는 키)는 패턴의 키 목록 선언대로 적용한다.
 /// <b><c>damage_pct</c> 는 적용하지 않는다</b>(5.2 — <see cref="DamageMath.HeroToEnemy"/> 에서만 곱한다). <see cref="DamagePct"/>·<see cref="CritChance"/> 는 발사 순간 복사할 값일 뿐이다.
 /// 레벨 표 <c>null</c>: <see cref="Cooldown"/> = NaN(발동 없음), <see cref="Duration"/> = +∞(상시, <c>duration_pct</c> 를 곱하지 않음).
 /// </summary>
@@ -17,7 +17,7 @@ public readonly record struct WeaponStats
     public int Count { get; init; }
     public int Pierce { get; init; }
     public float Speed { get; init; }
-    /// <summary>폭발·장판 반경(area_pct 적용).</summary>
+    /// <summary>폭발·장판 반경.</summary>
     public float Radius { get; init; }
     public float OrbitRadius { get; init; }
     /// <summary>지속(duration_pct 적용, 상시 = +∞).</summary>
@@ -52,8 +52,6 @@ public readonly record struct WeaponStats
     public float BurstLift { get; init; }
     public float ChannelMoveMul { get; init; }
 
-    /// <summary>그림 크기 배율 1 + area_pct(기획 13.2 "그림 크기만").</summary>
-    public float AreaMul { get; init; }
     /// <summary>발사 순간 복사할 값(적용은 DamageMath 에서만).</summary>
     public float DamagePct { get; init; }
     public float CritChance { get; init; }
@@ -77,7 +75,6 @@ public readonly record struct WeaponStats
         lv = Math.Clamp(lv, 1, Math.Max(1, table.MaxLevel));
         var src = new Source(table, lv, def.BaseWeapon is null ? null : def.Override);
 
-        var areaMul = 1f + stats[StatKey.AreaPct];
         var durMul = 1f + stats[StatKey.DurationPct];
         var cd = src.Get("cooldown", float.NaN);
         var duration = src.Has("duration") ? src.Get("duration", float.PositiveInfinity) : float.PositiveInfinity;
@@ -88,9 +85,7 @@ public readonly record struct WeaponStats
         if (pattern.CountKey == "count") count += (int)MathF.Round(stats[StatKey.ProjectileCount]);
 
         var radius = src.Get("radius", 0f);
-        if (Contains(pattern.AreaKeys, "radius")) radius *= areaMul;
         var orbit = src.Get("orbit_radius", 0f);
-        if (Contains(pattern.AreaKeys, "orbit_radius")) orbit *= areaMul;
 
         return new WeaponStats
         {
@@ -120,7 +115,6 @@ public readonly record struct WeaponStats
             BurstRadius = radius * src.Get("burst_share", 0.6f),
             BurstLift = src.Get("burst_lift", 0f),
             ChannelMoveMul = src.Get("channel_move_mul", 1f),
-            AreaMul = areaMul,
             DamagePct = stats[StatKey.DamagePct],
             CritChance = stats[StatKey.CritChance],
         };

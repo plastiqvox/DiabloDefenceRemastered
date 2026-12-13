@@ -29,18 +29,14 @@ public class WeaponTests
     }
 
     [Fact]
-    public void Resolve_AreaPctOnlyOnDeclaredKeys()
+    public void Resolve_BaseRadiiAndDuration()
     {
         var fb = CombatKit.Fireball();
-        var r = WeaponStats.Resolve(fb, 1, Stats((StatKey.AreaPct, 0.2f)), FirePatterns.Of(fb));
-        Assert.Equal(60f, r.Radius, 3);                             // radius 50 × 1.2
-        var mm = CombatKit.MagicMissile();
-        var m = WeaponStats.Resolve(mm, 1, Stats((StatKey.AreaPct, 0.2f)), FirePatterns.Of(mm));
-        Assert.Equal(0f, m.Radius);                                 // homing 에 area 키 없음(그림 크기만)
-        Assert.Equal(1.2f, m.AreaMul, 3);
+        var r = WeaponStats.Resolve(fb, 1, Stats(), FirePatterns.Of(fb));
+        Assert.Equal(50f, r.Radius, 3);
         var orb = CombatKit.ArcaneOrbit();
-        var o = WeaponStats.Resolve(orb, 1, Stats((StatKey.AreaPct, 0.2f), (StatKey.DurationPct, 0.5f)), FirePatterns.Of(orb));
-        Assert.Equal(84f, o.OrbitRadius, 3);
+        var o = WeaponStats.Resolve(orb, 1, Stats((StatKey.DurationPct, 0.5f)), FirePatterns.Of(orb));
+        Assert.Equal(70f, o.OrbitRadius, 3);
         Assert.Equal(4.5f, o.Duration, 3);
     }
 

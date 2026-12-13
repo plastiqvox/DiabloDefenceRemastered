@@ -336,15 +336,15 @@ public class ProgressionStage1Tests
     {
         var rules = RealData.Read("rules/hero.json")["rules"]!;
         var cards = rules["level_up"]!["stat_cards"]!.AsArray();
-        Assert.Equal(["stat_dexterity", "stat_mana", "stat_reach", "stat_precision", "stat_vitality"],
-                     cards.Select(c => (string)c!["id"]!));                                 // 10 → 8 → 5(2026-12-03 gdd 74.2 — 순수 피해 카드 없음)
+        Assert.Equal(["stat_focus", "stat_mana", "stat_precision", "stat_dexterity", "stat_endurance", "stat_vitality"],
+                     cards.Select(c => (string)c!["id"]!));                                 // 6종(gdd 74.2 — 순수 피해 카드 없음)
         Assert.DoesNotContain(cards, c => c!["stats"]!["damage_pct"] is not null);
         var vit = cards.First(c => (string)c!["id"]! == "stat_vitality")!["stats"]!;
         Assert.Null(vit["regen"]);                                                          // 2026-12-03 체력 자동 회복 뺌
         Assert.Equal(1f, (float)vit["armor"]!, 3);                                          // 강인을 합침
         var mana = cards.First(c => (string)c!["id"]! == "stat_mana")!["stats"]!;
         Assert.Equal(3f, (float)mana["mana_regen"]!, 3);
-        Assert.Equal(0.04f, (float)cards.First(c => (string)c!["id"]! == "stat_dexterity")!["stats"]!["move_pct"]!, 3);   // 기민을 합침
+        Assert.DoesNotContain(cards, c => c!["stats"]!["area_pct"] is not null);
         Assert.Equal(0.05f, (float)rules["level_up"]!["per_level"]!["damage_pct"]!, 3);     // 피해는 레벨이 올림
         Assert.Equal(2f, (float)rules["level_up"]!["rare"]!["mul"]!, 3);
         Assert.Equal(0.4f, (float)rules["hero"]!["mana_delay"]!, 3);                         // 사용자 결정 B4

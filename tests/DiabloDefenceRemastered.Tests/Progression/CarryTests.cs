@@ -56,6 +56,22 @@ public class CarryTests
     }
 
     [Fact]
+    public void Carry_Restore_DropsRetiredAreaOnly()
+    {
+        var defs = EvoDefs();
+        var carrier = new HeroCarrier();
+        var carry = carrier.Capture(Built(defs));
+        var old = carry with { Mods = [.. carry.Mods, new CarriedStat(StatKey.LegacyAreaPct, 0.12f)] };
+        var json = Json(old);
+        Assert.Contains("area_pct", json);
+        var back = JsonSerializer.Deserialize<HeroCarry>(json, RunSnapshot.JsonOptions)!;
+        Assert.Null(carrier.Validate(back, defs));
+        var world = CombatKit.World(defs).World;
+        carrier.Restore(world, back);
+        Assert.Equal(carry.Mods, carrier.Capture(world).Mods);
+    }
+
+    [Fact]
     public void Carry_RoundTrip_SameSlotNumbers_Evolved_AllFields()
     {
         var defs = EvoDefs();

@@ -474,6 +474,10 @@ internal static class DataRules
                 if (rooms.BossHeal is < 0f or > 1f)
                     RuleErr("rooms", ".boss_heal", $"보스 처치 회복 {rooms.BossHeal} 은 0~1 이다");
             }
+            if (defs.Rules.LevelUp is { CardDecayPerLevel: < 0 or > 1 })
+                RuleErr("level_up", ".card_decay_per_level", "카드 효과 감소량은 0~1 사이여야 한다");
+            if (defs.Rules.LevelUp is { CardMinScale: <= 0 or > 1 })
+                RuleErr("level_up", ".card_min_scale", "카드 효과 하한은 0보다 크고 1 이하여야 한다");
             if (defs.Rules.LevelUp is { Temper: { } temper } lu && !lu.Fillers.Any(f => f.Id == temper))
                 RuleErr("level_up", ".temper", $"temper '{temper}' 가 fillers 에 없다{IdSuggest.Hint(temper, lu.Fillers.Select(f => f.Id))}(13.5-23 ④)");
             if (defs.Rules.Meta is { } meta) Meta(meta);

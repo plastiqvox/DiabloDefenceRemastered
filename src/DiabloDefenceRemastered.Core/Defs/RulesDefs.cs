@@ -423,6 +423,12 @@ public sealed record LevelUpRulesDef
     /// 무기·패시브는 방 보상(마법서)에서만 얻는다. 고른 능력치는 채움 카드처럼 판 끝까지 쌓인다(짐 <c>Mods</c>). 비어 있으면 예전 무기·패시브 레벨업.
     /// </summary>
     public IReadOnlyList<FillerCardDef> StatCards { get; init; } = [];
+    /// <summary>Lv2 이후 새 능력치 카드의 레벨당 배율 감소량과 하한. 희귀 배율은 별도로 적용한다.</summary>
+    public float CardDecayPerLevel { get; init; }
+    public float CardMinScale { get; init; } = 0.5f;
+
+    public float StatCardScale(int level) => MathF.Max(CardMinScale, 1f - Math.Max(0, level - 2) * CardDecayPerLevel);
+
     /// <summary>
     /// 레벨 자동 성장(2026-12-03 육성 재설계 74.2 — 사용자 "레벨업하면 무조건 데미지 상승만 고르게 될 것"): 레벨 1 을 넘은 레벨마다 더하는 능력치.
     /// 피해는 카드가 아니라 레벨이 올린다. <c>HeroStats.Recompute</c> 가 (레벨 − 1) × 값으로 더한다.

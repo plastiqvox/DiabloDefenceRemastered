@@ -10,7 +10,6 @@ internal sealed class TeleportPattern : IFirePattern
     public IReadOnlyList<string> LevelKeys { get; } = ["damage", "radius", "cooldown"];
     public IReadOnlyList<string> NullableKeys { get; } = [];
     public string? CountKey => null;
-    public IReadOnlyList<string> AreaKeys { get; } = ["radius"];
     public IReadOnlyList<string> DurationKeys { get; } = [];
 
     private const float MinDistance = 16f;
@@ -38,7 +37,7 @@ internal sealed class TeleportPattern : IFirePattern
         hero.Pos = hero.PrevPos = to;
         hero.Facing = dir;
 
-        var pathRadius = slot.Def!.Base["path_radius"] * stats.AreaMul;
+        var pathRadius = slot.Def!.Base["path_radius"];
         for (var i = 0; i < world.Enemies.Count; i++)
         {
             var e = world.Enemies[i];

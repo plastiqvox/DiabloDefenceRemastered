@@ -11,7 +11,7 @@ namespace DiabloDefenceRemastered.Core.Sim.Progression;
 public sealed record SkillTip(string Title, string Sub, IReadOnlyList<string> Lines, IReadOnlyList<string> Next);
 
 /// <summary>
-/// HUD 칸의 스킬 설명 문구. 수치는 지금 실제로 쓰는 값(<see cref="WeaponStats.Resolve"/>·<see cref="HeroBlink"/> — 진화·쿨 감소·범위·숙련 반영)이고,
+/// HUD 칸의 스킬 설명 문구. 수치는 지금 실제로 쓰는 값(<see cref="WeaponStats.Resolve"/>·<see cref="HeroBlink"/> — 진화·쿨 감소·숙련 반영)이고,
 /// 라벨·단위는 카드 문구와 같은 <c>rules.level_up.stat_labels</c> 를 쓴다(<c>Build.Num</c>·<c>Signed</c>).
 /// </summary>
 public static class SkillInfo

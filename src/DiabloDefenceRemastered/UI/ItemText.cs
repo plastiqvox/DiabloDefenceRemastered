@@ -60,7 +60,7 @@ public static class ItemText
 
     /// <summary>비율 키(값 0.03 = 3%).</summary>
     public static bool IsPct(StatKey key) => key is StatKey.DamagePct or StatKey.CooldownPct or StatKey.MovePct or StatKey.PickupPct
-        or StatKey.KnockbackTakenPct or StatKey.GoldPct or StatKey.MaxHpPct or StatKey.AreaPct or StatKey.DurationPct;
+        or StatKey.KnockbackTakenPct or StatKey.GoldPct or StatKey.MaxHpPct or StatKey.DurationPct;
 
     /// <summary>값만(<c>+15</c>·<c>+3%</c>·<c>+0.5</c>·<c>−5%</c>·<c>0</c>).</summary>
     public static string Value(StatKey key, float v)
