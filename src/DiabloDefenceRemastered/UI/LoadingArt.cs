@@ -1,89 +1,110 @@
+using System.Runtime.CompilerServices;
+using DiabloDefenceRemastered.Loading;
 using DiabloDefenceRemastered.Rendering;
+using Microsoft.Xna.Framework.Graphics;
 
 namespace DiabloDefenceRemastered.UI;
 
-/// <summary>구슬·보스 게이지와 같은 금속 틀에 호박빛이 차오르는 로딩 화면. 진행률은 실제 읽기 작업의 값만 쓴다.</summary>
+/// <summary>납골당의 봉인과 진행 막대. 불빛만 시간에 따라 흔들리고 채움과 점등은 실제 읽기 진행률을 따른다.</summary>
 public static class LoadingArt
 {
-    private static readonly Rgb Ink = new(7, 8, 10), Iron = new(51, 51, 55);
-    private static readonly Rgb Brass = new(182, 154, 99), Amber = new(230, 173, 82), Ivory = new(230, 220, 201);
-    private static readonly RectF Bar = new(284, 310, 676, 322);
+    private static readonly ConditionalWeakTable<Texture2D, Texture2D> Sigils = new();
+    private const string Trim = "own/ui/hud-focus.png";
+    private static readonly Rgb Ember = new(255, 93, 24), Amber = new(255, 174, 68);
+    private static readonly RectF Bar = new(318, 343, 642, 352);
+    private static readonly Vector2 Center = new(480, 205);
+
+    internal static void Prefetch(TextureStore store)
+    {
+        store.Prefetch(OssuaryBackdrop.File);
+        store.Prefetch(ReliquaryOrbArt.FrameFile);
+        store.Prefetch(WorldRenderer.RitualSigilFile);
+        store.Prefetch(Trim);
+        store.Prefetch(BossBarArt.FrameFile);
+    }
 
     public static void Draw(UiCanvas c, AppServices app, float progress, double seconds)
     {
         var p = float.IsFinite(progress) ? Math.Clamp(progress, 0f, 1f) : 0f;
-        var pulse = 0.82f + 0.12f * MathF.Sin((float)(seconds % 60d) * 2.1f);
-        c.Fill(Ui.Screen, Ink);
-        // 넓고 약한 주광만 둔다. 로딩 화면을 위해 큰 배경 그림을 추가로 읽지 않는다.
-        Glow(c, app, new Vector2(480, 276), new Vector2(260, 180), Brass, 0.055f);
+        var time = (float)seconds;
+        var pulse = 0.82f + 0.12f * MathF.Sin(time * 2.1f);
+        OssuaryBackdrop.Draw(c, app, time);
+        var art = app.Art as ArtServices;
+        var store = art?.Store;
+        Seal(c, app, store, p, pulse, time);
 
-        Glow(c, app, new Vector2(480, 218), new Vector2(36, 42), Amber, 0.075f * pulse);
-        Seal(c, new Vector2(480, 218), pulse);
-        Ui.Centered(c, "불러오는 중", 480, 272, 18f, Ivory);
+        var label = art?.Stage?.Name is { Length: > 0 } name ? $"{KoreanText.To(name)} 이동 중" : "불러오는 중";
+        const float size = 22f;
+        if (store?.Load(Trim) is { } ribbon)
+        {
+            var gap = c.MeasureText(label, size).X / 2 + 12;
+            c.Texture(ribbon, new RectI(18, 141, 201, 171), new RectF(404 - gap, 303, 480 - gap, 315), Rgb.White);
+            c.Texture(ribbon, new RectI(303, 141, 486, 171), new RectF(480 + gap, 303, 556 + gap, 315), Rgb.White);
+        }
+        Ui.Centered(c, label, 480, 297.5f, size, Theme.Bronze);
+        Ui.Centered(c, label, 480, 296, size, Theme.Text);
 
         var frame = BossBarArt.Frame(app);
-        if (frame is not null)
-        {
-            BossBarArt.Well(c, frame, Bar);
-            if (p > 0f)
-                BossBarArt.Liquid(c, frame, Bar, Bar.X0, Bar.X0 + Bar.Width * p, trail: true);
-        }
+        if (frame is not null) BossBarArt.Well(c, frame, Bar);
         else
         {
-            c.Fill(new RectF(Bar.X0 - 2, Bar.Y0 - 2, Bar.X1 + 2, Bar.Y1 + 2), Iron);
-            c.Fill(Bar, new Rgb(11, 14, 23));
-            BossBarArt.Liquid(c, null, Bar, Bar.X0, Bar.X0 + Bar.Width * p, trail: true);
+            c.Fill(Bar, Theme.Panel);
+            Ui.Outline(c, Bar.Inflate(1), Theme.Brass);
         }
-
-        if (p > 0f && p < 1f)
-        {
-            var tip = Bar.X0 + Bar.Width * p;
-            // 움직이는 별도 주사선 대신 실제 채움 끝만 빛나게 한다.
-            Glow(c, app, new Vector2(tip, Bar.Center.Y), new Vector2(11, 16), Amber, 0.18f * pulse);
-            c.Fill(new RectF(MathF.Max(Bar.X0, tip - 0.65f), Bar.Y0 + 1f, tip, Bar.Y1 - 1f), Ivory, 0.55f * pulse);
-        }
-
+        var tip = Bar.X0 + Bar.Width * p;
+        BossBarArt.Liquid(c, frame, Bar, Bar.X0, tip, trail: true);
         if (frame is not null)
         {
             BossBarArt.Glass(c, frame, Bar);
             BossBarArt.Draw(c, frame, Bar);
         }
-        else
+        if (p > 0f)
         {
-            c.Fill(new RectF(Bar.X0 - 2, Bar.Y0 - 2, Bar.X1 + 2, Bar.Y0 - 1), Brass, 0.8f);
-            c.Fill(new RectF(Bar.X0 - 2, Bar.Y1 + 1, Bar.X1 + 2, Bar.Y1 + 2), Brass, 0.35f);
+            Glow(c, app, new Vector2(tip, Bar.Center.Y), new Vector2(15, 20), Amber, 0.32f * pulse);
+            c.Fill(new RectF(MathF.Max(Bar.X0, tip - 1), Bar.Y0, tip, Bar.Y1), Theme.Focus, pulse);
         }
-
-        Ui.Centered(c, $"{(int)(p * 100f)}%", 480, 346, Theme.SmallText, Brass);
+        Ui.Centered(c, $"{(int)(p * 100f)}%", 480, 367, 16, Theme.Focus);
     }
 
-    private static void Seal(UiCanvas c, Vector2 at, float pulse)
+    private static void Seal(UiCanvas c, AppServices app, TextureStore? store, float progress, float pulse, float time)
     {
-        // 성당의 뾰족한 문틀과 안쪽 창살. 회전하는 표식 대신 고정된 인장의 불빛만 숨을 쉰다.
-        Arch(15f, -28f, -9f, 19f, 1.4f, Iron, 1f);
-        Arch(13f, -25f, -8f, 17f, 0.65f, Brass, 0.72f);
-        Arch(9f, -17f, -4f, 13f, 0.6f, Brass, 0.32f);
-        c.Fill(new RectF(at.X - 16, at.Y + 20, at.X + 16, at.Y + 21), Brass, 0.45f);
-        c.Fill(new RectF(at.X - 21, at.Y + 23, at.X + 21, at.Y + 24), Iron);
-        c.Fill(new RectF(at.X - 0.35f, at.Y - 10, at.X + 0.35f, at.Y + 13), Brass, 0.42f);
-        c.Fill(new RectF(at.X - 8, at.Y + 5, at.X + 8, at.Y + 5.6f), Brass, 0.35f);
-        c.Disc(at, 2.1f, Amber, pulse);
-        c.Disc(at + new Vector2(-0.4f, -0.6f), 0.7f, Ivory, pulse);
-        for (var side = -1; side <= 1; side += 2)
+        Glow(c, app, Center, new Vector2(178, 165), Ember, 0.11f * pulse);
+        c.Disc(Center, 53, new Rgb(24, 10, 9));
+        Glow(c, app, Center, new Vector2(62), Ember, (0.14f + 0.22f * progress) * pulse);
+        if (store?.Load(WorldRenderer.RitualSigilFile) is { } full)
         {
-            c.Fill(new RectF(at.X + side * 32 - 14, at.Y + 1, at.X + side * 32 + 14, at.Y + 1.5f), Brass, 0.22f);
-            c.Disc(at + new Vector2(side * 52, 1.25f), 1f, Brass, 0.45f);
-        }
-
-        void Arch(float width, float top, float shoulder, float bottom, float stroke, Rgb color, float alpha)
-        {
-            for (var y = top; y < bottom; y += 0.5f)
+            // 작은 화면에서도 가는 선이 끊어지지 않게 바닥 주술진과 같은 방법으로 축소한다.
+            var sigil = Sigils.GetValue(full, static image =>
             {
-                var w = width * MathF.Pow(Math.Clamp((y - top + 0.25f) / (shoulder - top), 0f, 1f), 0.7f);
-                c.Fill(new RectF(at.X - w - stroke / 2, at.Y + y, at.X - w + stroke / 2, at.Y + y + 0.5f), color, alpha);
-                c.Fill(new RectF(at.X + w - stroke / 2, at.Y + y, at.X + w + stroke / 2, at.Y + y + 0.5f), color, alpha);
+                var reduced = WorldRenderer.ReduceRitualSigil(image, 256, 256);
+                image.Disposing += (_, _) => reduced.Dispose();
+                return reduced;
+            });
+            var source = new RectI(0, 0, sigil.Width, sigil.Height);
+            var box = new RectF(431, 156, 529, 254);
+            c.Texture(sigil, source, new RectF(431, 157, 529, 255), Theme.Black, 0.85f);
+            c.Texture(sigil, source, box, Theme.Brass);
+            c.Texture(sigil, source, box, Theme.Focus, 0.55f * progress);
+
+            // 원화의 다섯 홈을 위에서부터 시계 방향으로 밝힌다.
+            ReadOnlySpan<Vector2> sockets = [new(511, 99), new(903, 383), new(754, 846), new(269, 846), new(118, 383)];
+            for (var i = 0; i < sockets.Length; i++)
+            {
+                var at = box.Min + sockets[i] * (box.Width / 1024f);
+                var heat = Math.Clamp(progress * sockets.Length - i, 0f, 1f);
+                c.Disc(at, 2.6f, new Rgb(65, 24, 8));
+                if (heat <= 0) continue;
+                Glow(c, app, at, new Vector2(12), Ember, heat * pulse);
+                c.Disc(at, 2.2f, Amber, heat);
+                c.Disc(at, 1.2f, Theme.Focus, heat);
             }
         }
+        if (store?.Load(ReliquaryOrbArt.FrameFile) is { } ring)
+            c.Texture(ring, new RectI(0, 0, ring.Width, ring.Height), new RectF(399, 124, 563, 288), Rgb.White);
+
+        Glow(c, app, Center, new Vector2(23, 19), Ember, 0.68f * pulse);
+        Glow(c, app, Center, new Vector2(5, 10), Theme.Focus, pulse);
+        c.Disc(Center, 1.1f, Theme.Focus);
     }
 
     private static void Glow(UiCanvas c, AppServices app, Vector2 center, Vector2 radius, Rgb color, float alpha)

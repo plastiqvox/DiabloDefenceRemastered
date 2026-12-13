@@ -2713,7 +2713,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     // 진 밖에서 진행이 줄면 하나씩 꺼진다. 다 켜지면 무늬가 버프 색으로(저주면 핏빛으로 느리게 맥동) 빛난다. 켜는 반경·시간·감소 규칙은 그대로 — 그림만 바뀐다.
     // 무늬 그림이 없으면 예전 촛대(obj_lamp_stand) → 코드 그림 순으로 돌아간다.
 
-    private const string RitualSigilFile = "own/objects/ritual_sigil.png";
+    internal const string RitualSigilFile = "own/objects/ritual_sigil.png";
     /// <summary>무늬 반폭 = 켜는 반경 × 이 값(테두리 고리가 켜는 둘레와 거의 겹침). 바닥이라 세로는 반.</summary>
     private const float RitualScale = 1.1f;
     /// <summary>무늬를 미리 줄인 크기(가로 — 세로는 반). 1024² 원본을 실제 표시 크기(1080p 에서 약 260×130px) 가까이 상자 평균으로 줄여 가는 선이 점 샘플링에 끊기지 않게.</summary>
@@ -2740,13 +2740,13 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         if (_ritualSigilTried) return _ritualSigil;
         _ritualSigilTried = true;
         if (Art.Store.Load(RitualSigilFile) is not { } full) return null;
-        _ritualSigil = Squash(full, RitualSigilWidth, RitualSigilWidth / 2);
+        _ritualSigil = ReduceRitualSigil(full, RitualSigilWidth, RitualSigilWidth / 2);
         _app.Log.Info($"RITUAL sigil={full.Width}x{full.Height} -> {_ritualSigil.Width}x{_ritualSigil.Height}");
         return _ritualSigil;
     }
 
     /// <summary><paramref name="full"/> 을 <paramref name="w"/>×<paramref name="h"/> 로 상자 평균 × <see cref="RitualSigilGain"/>(premultiplied 라 그대로 평균해도 테두리가 검게 번지지 않는다).</summary>
-    private static Texture2D Squash(Texture2D full, int w, int h)
+    internal static Texture2D ReduceRitualSigil(Texture2D full, int w, int h)
     {
         var src = new Color[full.Width * full.Height];
         full.GetData(src);

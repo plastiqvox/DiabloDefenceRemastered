@@ -36,6 +36,7 @@ public sealed class LoadingScene(GameFlow flow, PreloadJob job, IScene? next = n
     {
         _stack = stack;
         flow.LogScene("Loading");
+        if (flow.App.Art is ArtServices art) LoadingArt.Prefetch(art.Store);
     }
 
     public void Exit() { }
