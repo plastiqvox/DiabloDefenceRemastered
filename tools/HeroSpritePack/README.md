@@ -6,6 +6,8 @@
 
 - 작업 폴더는 저장소 옆 `art-previews/DiabloDefenceRemastered/hero-mobility-20261213`이다. `prompts.json`과 원화 `d0.png`~`d4.png` 및 `registration.json`을 보관한다.
 - 각 시트는 4열로 달리기 8장과 회피 8장을 담는다. 원화 전체 좌표로 발 축과 보석 위치를 지정한다. 한 방향에 한 배율을 쓰고, 반대편 세 방향은 발 축을 기준으로 반전한다.
+- `MobilityPack.Matches`는 기존 `staff_unified`의 대기·걷기와 맞춘 시트별 고정 보정값이다. 가로·세로 보정은 발 축에서 그림과 보석 끝 좌표에 함께 적용한다. 옷의 명암과 색은 같은 방향의 대기·보행을 기준으로 맞추며 달리기와 대시가 한 값을 공유한다. 원화와 `registration.json`에는 이 보정값을 미리 곱하지 않는다.
+- `HoodCenters`는 각 방향의 재생 순서대로 달리기 8장과 대시 8장의 후드 중심을 기록한다. 좌표는 체격 보정 후 4배율 발 축에서 잰다. 후드 가로 폭은 정면과 앞 대각선 8%, 측면과 뒤 대각선 10%, 뒷면 15% 축소하며 목과 옷깃에서 원래 배율로 돌아온다. 반전 전에 원화 축소와 한 번에 처리해 지팡이 끝과 발 등록은 유지한다.
 - 4x·2x·1x 검사를 통과하면 `pack/heroes`와 `pack/remaster/own/heroes`에 `staff_mobility` PNG와 JSON을 쓴다. 게임에 설치할 때는 같은 구조로 `OwnAssets`에 복사한다. 기존 `staff_unified`는 유지한다.
 
 ## 지팡이 통합 규격 · 남쪽 시전 우선 검수 (2026-12-03 개정)

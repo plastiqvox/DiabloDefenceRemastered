@@ -124,12 +124,14 @@ internal static RgbaImage Cell(RgbaImage image, int row, int col, int rows = 5, 
             foreach (var p in part.Pixels) Array.Clear(cell.Pixels, p * 4, 4);
     return cell;
 }
-internal static RgbaImage Resize(RgbaImage src, int w, int h, bool mirror)
+internal static RgbaImage Resize(RgbaImage src, int w, int h, bool mirror,
+    Func<int, int, (double X, double Y)>? sampleAt = null)
 {
     var dst = new RgbaImage(w, h);
     for (var y = 0; y < h; y++) for (var x = 0; x < w; x++)
     {
-        double sx = Math.Clamp((x + 0.5) * src.Width / w - 0.5, 0, src.Width - 1), sy = Math.Clamp((y + 0.5) * src.Height / h - 0.5, 0, src.Height - 1);
+        var (px, py) = sampleAt?.Invoke(x, y) ?? ((double)x, (double)y);
+        double sx = Math.Clamp((px + 0.5) * src.Width / w - 0.5, 0, src.Width - 1), sy = Math.Clamp((py + 0.5) * src.Height / h - 0.5, 0, src.Height - 1);
         if (mirror) sx = src.Width - 1 - sx;
         int ix = (int)sx, iy = (int)sy; double fx = sx - ix, fy = sy - iy, a = 0;
         var rgb = new double[3];

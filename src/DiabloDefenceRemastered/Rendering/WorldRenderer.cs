@@ -828,7 +828,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             {
                 var offset = stride * (i * 0.72f);
                 var trail = new RectF(dest.X0 - offset.X, dest.Y0 - offset.Y, dest.X1 - offset.X, dest.Y1 - offset.Y);
-                DrawUnit(batch, h.Pages[page], src, trail, new Rgb(224, 200, 163), alpha * opacity * (4 - i) * 0.09f, f.HeroDraw.Y);
+                DrawUnit(batch, h.Pages[page], src, trail, Rgb.White, alpha * opacity * (4 - i) * 0.045f, f.HeroDraw.Y);
             }
         }
         DrawUnit(batch, h.Pages[page], src, dest, Rgb.White, alpha, f.HeroDraw.Y);
