@@ -58,9 +58,9 @@ public static class RewardIcons
     public static void Osd(UiCanvas ui, ArtServices art, IReadOnlyList<OsdIcon> icons, Vector2 anchor, int stageTick, bool labels, float alpha)
     {
         if (icons.Count == 0 || alpha <= 0f) return;
-        if (icons[0].Kind == OsdIconKind.Tome)
+        if (icons[0].Kind is OsdIconKind.Tome or OsdIconKind.Elixir)
         {
-            if (labels) TomeName(ui, icons[0].Label, anchor - Vector2.UnitY * 55f, alpha);
+            if (labels) PedestalName(ui, icons[0].Label, anchor - Vector2.UnitY * 55f, alpha);
             return;
         }
         var bob = RewardOsd.Bob(stageTick);
@@ -89,7 +89,7 @@ public static class RewardIcons
         }
     }
 
-    private static void TomeName(UiCanvas ui, string name, Vector2 center, float alpha)
+    private static void PedestalName(UiCanvas ui, string name, Vector2 center, float alpha)
     {
         const float size = 11f;
         var extent = ui.MeasureText(name, size);
@@ -115,7 +115,7 @@ public static class RewardIcons
         switch (kind)
         {
             case OsdIconKind.Card:
-                // 엘릭서·강화 카드
+                // 상자 강화 횟수
                 var card = new RectF(c.X - 7f, c.Y - 10f, c.X + 7f, c.Y + 10f);
                 ui.Fill(card, CardBody, a);
                 ui.Fill(new RectF(card.X0, card.Y0, card.X1, card.Y0 + 5f), CardBand, a);

@@ -17,12 +17,14 @@ public enum OsdIconKind : byte
     Potion,
     /// <summary>금화 + 값.</summary>
     Gold,
-    /// <summary>엘릭서·강화 카드 실루엣.</summary>
+    /// <summary>상자의 강화 선택 횟수.</summary>
     Card,
     /// <summary>주문 보상은 필드에 떠 있는 마법서 자체가 표시이므로 이름만 그린다.</summary>
     Tome,
     /// <summary>진화 결과 무기 아이콘(금색 테).</summary>
     Evolution,
+    /// <summary>돌 받침 위 엘릭서. 이름만 그린다.</summary>
+    Elixir,
 }
 
 /// <summary>
@@ -38,7 +40,7 @@ public readonly record struct OsdIcon(OsdIconKind Kind, IconDef? Icon, string La
 /// <item>보물 상자(<see cref="RewardKind.WeaponBundle"/>): 올릴 무기(<see cref="Pickup.RewardChosen"/> — 상자를 연 뒤 책에. −1 이면 <c>단련</c>, 닫힌 상자는 아직 안 정해 <c>?</c>)
 /// + <c>+n</c>, 체력 물약(꾸러미에 있으면 — 칸이 가득이면 흐리게 + <c>가득</c>), 금화(연 뒤 = 정한 값, 닫힌 상자 = 범위 × 액트 <c>gold_scale</c>).
 /// 두 단계 보상의 <b>열린 상자</b>는 아이콘이 없다(받을 것은 떨어진 책에).</item>
-/// <item>마법서: 책 이름 하나. 엘릭서·강화는 카드 실루엣 셋. 내용은 집는 순간 정한다.</item>
+/// <item>마법서·엘릭서·강화: 받침 위 보상의 이름 하나. 내용은 집는 순간 정한다.</item>
 /// <item>정예 상자(<see cref="PickupKind.Chest"/>): 진화할 수 있으면 진화 결과 아이콘(<c>Build.FindEvolution</c> — 상자가 실제로 고르는 것과 같은 함수), 아니면 <c>?</c> 셋.</item>
 /// <item>그 밖(적이 떨군 물약·금화·보석, 성소 — 단계 3, 상인·회복 문 — 물체 없음): 없음.</item>
 /// </list>
@@ -56,8 +58,12 @@ public static class RewardOsd
     /// <summary>글자를 보이는 주인공 거리(px).</summary>
     public const float LabelRange = 300f;
 
-    public static bool IsSpellTome(RewardDef? reward) =>
-        reward is { Kind: RewardKind.WeaponCards, Cards.SpellsOnly: true };
+    public static OsdIconKind? Pedestal(RewardDef? reward) => reward switch
+    {
+        { Kind: RewardKind.WeaponCards, Cards.PassivesOnly: true } => OsdIconKind.Elixir,
+        { Kind: RewardKind.WeaponCards } => OsdIconKind.Tome,
+        _ => null,
+    };
 
     public static IReadOnlyList<OsdIcon> Icons(Pickup pickup, World world)
     {
@@ -82,6 +88,7 @@ public static class RewardOsd
     {
         ArgumentNullException.ThrowIfNull(reward);
         ArgumentNullException.ThrowIfNull(world);
+        if (Pedestal(reward) is { } kind) return [new OsdIcon(kind, null, reward.Name)];
         var list = new List<OsdIcon>(MaxIcons);
         switch (reward.Kind)
         {
@@ -109,20 +116,6 @@ public static class RewardOsd
                     list.Add(new OsdIcon(OsdIconKind.Gold, GoldIcon(world), decided ? $"금화 {gold.ToString(CultureInfo.InvariantCulture)}" : GoldRange(world, bundle)));
                 break;
             }
-            case RewardKind.WeaponCards:
-                if (IsSpellTome(reward))
-                {
-                    list.Add(new OsdIcon(OsdIconKind.Tome, null, reward.Name));
-                    break;
-                }
-                list.Add(new OsdIcon(OsdIconKind.Card, null, ""));
-                list.Add(new OsdIcon(OsdIconKind.Card, null, reward.Cards switch
-                {
-                    { PassivesOnly: true } => "패시브 카드",
-                    _ => "강화 카드",
-                }));
-                list.Add(new OsdIcon(OsdIconKind.Card, null, ""));
-                break;
         }
         if (list.Count > MaxIcons) list.RemoveRange(MaxIcons, list.Count - MaxIcons);
         return list;

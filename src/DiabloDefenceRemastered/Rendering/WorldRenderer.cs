@@ -62,7 +62,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     /// <summary>블리자드 원화(2026-12-01 — 바닥 눈보라 + 떨어지는 얼음 조각, <see cref="BlizzardArt"/>). 못 읽으면 null(예전 흩뿌림 그림).</summary>
     private BlizzardArt? _blizzard;
     private IceCrystalArt? _iceCrystals;
-    private SpellTomeArt? _spellTome;
+    private RewardPedestalArt? _spellTome, _elixir;
     /// <summary>프로스트 노바의 바닥 서리. 셰이더가 없으면 김과 결정만 그린다.</summary>
     private FrostNovaArt? _frostNova;
     /// <summary>녹은 얼음 물웅덩이(2026-12-01 — 블리자드 결정 착지·얼어 죽은 적의 깨진 조각, <see cref="MeltPuddles"/> — 빛 곱한 뒤 투명한 물·밟기 물결). 못 읽으면 null(웅덩이 없음).</summary>
@@ -329,12 +329,20 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             }
         _ringTex = prim.Ring;
 
-        Texture2D? tome = null;
+        Texture2D? tome = null, elixir = null;
+        var rewardTime = (tick + _alphaInterp) * World.Dt;
         foreach (var pickup in world.Pickups.Items)
         {
-            if (pickup.Removed || !RewardOsd.IsSpellTome(pickup.Reward)) continue;
-            tome = (_spellTome ??= new SpellTomeArt()).Render(device, (tick + _alphaInterp) * World.Dt);
-            break;
+            if (pickup.Removed) continue;
+            switch (RewardOsd.Pedestal(pickup.Reward))
+            {
+                case OsdIconKind.Tome:
+                    tome ??= (_spellTome ??= new RewardPedestalArt(elixir: false)).Render(device, rewardTime);
+                    break;
+                case OsdIconKind.Elixir:
+                    elixir ??= (_elixir ??= new RewardPedestalArt(elixir: true)).Render(device, rewardTime);
+                    break;
+            }
         }
 
         // ── 0~5층 ───────────────────────────────────────────────
@@ -408,7 +416,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, _room is not null ? DepthRead : null, null, noShadow, toTarget);
         }
         DrawCorpses(batch, f, prim);
-        DrawPickups(batch, f, prim, tome);
+        DrawPickups(batch, f, prim, tome, elixir);
         DrawLampStands(batch, f, prim);   // 방 등불 받침(2026-11-21 — 원작 큰 촛대, 바닥 조명을 받음) → 촛불 주술진(2026-12-04)
         DrawTorches(f, hall);
         if (_ambient is not null && world.Arena is { } ambientGrid && world.Map is not null)
@@ -1473,7 +1481,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     /// </summary>
     private const float PickupBlinkSeconds = 3f;
 
-    private void DrawPickups(SpriteBatch batch, WorldFrame f, Primitives prim, Texture2D? tome)
+    private void DrawPickups(SpriteBatch batch, WorldFrame f, Primitives prim, Texture2D? tome, Texture2D? elixir)
     {
         var w = f.World;
         foreach (var p in w.Pickups.Items)
@@ -1485,9 +1493,11 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             // 사라지기 직전 깜빡임(2026-11-24 "일정 시간 지나면 사라지게") — 끝 몇 초, 남은 시간이 짧을수록 빠르게
             if (Core.Sim.Pickups.PickupsSystem.LifeLeft(w, p) is var left && left < PickupBlinkSeconds)
                 fogA *= MathF.Sin(f.StageTick * World.Dt * (8f + 10f * (1f - left / PickupBlinkSeconds))) > 0f ? 1f : 0.25f;
-            if (tome is not null && RewardOsd.IsSpellTome(p.Reward))
+            var kind = RewardOsd.Pedestal(p.Reward);
+            var pedestal = kind switch { OsdIconKind.Tome => tome, OsdIconKind.Elixir => elixir, _ => null };
+            if (pedestal is not null)
             {
-                DrawTome(batch, f, prim, tome, pos, fogA);
+                DrawPedestal(batch, f, prim, pedestal, pos, fogA, kind == OsdIconKind.Elixir);
                 continue;
             }
             var opened = PickupArt.IsOpenedObject(p);
@@ -1520,32 +1530,33 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     /// <summary>야광 바닥 빛 높이(월드 px — 병 높이쯤)·그림 덧칠 세기·둘레 번짐 반경(바닥 빛 반경 배)·번짐 세기.</summary>
     private const float GlowLightHeight = 12f, GlowBodyAlpha = 0.45f, GlowHaloScale = 0.35f, GlowHaloAlpha = 0.5f;
 
-    private void DrawTome(SpriteBatch batch, WorldFrame f, Primitives prim, Texture2D texture, Vector2 pos, float alpha)
+    private void DrawPedestal(SpriteBatch batch, WorldFrame f, Primitives prim, Texture2D texture, Vector2 pos, float alpha, bool elixir)
     {
         var time = (f.StageTick + _alphaInterp) * World.Dt;
-        var lift = SpellTomeArt.Lift(time);
+        var lift = RewardPedestalArt.Lift(time);
         var pulse = 0.92f + 0.08f * MathF.Sin(time * 2.7f);
         var foot = ArtScale.RoundToTarget(pos, _scale);
-        var dest = new RectF(foot.X - SpellTomeArt.Width * 0.5f, foot.Y - SpellTomeArt.Foot,
-            foot.X + SpellTomeArt.Width * 0.5f, foot.Y + SpellTomeArt.Height - SpellTomeArt.Foot);
+        var dest = new RectF(foot.X - RewardPedestalArt.Width * 0.5f, foot.Y - RewardPedestalArt.Foot,
+            foot.X + RewardPedestalArt.Width * 0.5f, foot.Y + RewardPedestalArt.Height - RewardPedestalArt.Foot);
         var src = new RectI(0, 0, texture.Width, texture.Height);
         var light = new RectI(0, 0, prim.Light.Width, prim.Light.Height);
         DrawUnit(batch, prim.Light, light, new RectF(foot.X - 26, foot.Y - 13, foot.X + 26, foot.Y + 13), Rgb.Black, 0.9f * alpha, foot.Y);
         DrawUnit(batch, texture, src, dest, Rgb.White, alpha, foot.Y);
         f.Shapes.Add(new ShapeDraw(texture, texture.Bounds, dest, pos, alpha, false, true, FogShape: true));
         var gold = new Rgb(255, 191, 96);
-        f.ShortLights.Add(new PointLight(pos, 96f, gold, 0.48f * alpha * pulse, lift - 7f));
+        var aura = elixir ? new Rgb(87, 210, 151) : gold;
+        f.ShortLights.Add(new PointLight(pos, 96f, aura, (elixir ? 0.4f : 0.48f) * alpha * pulse, lift - 7f));
         if (FrontWallCovers(dest)) return;
         var center = foot - Vector2.UnitY * lift;
-        // 받침은 방의 빛을 받고, 떠 있는 책만 스스로 빛난다.
-        var book = new RectI(0, 0, texture.Width, texture.Height / 2);
+        // 받침은 방의 빛을 받고, 떠 있는 보상만 스스로 빛난다.
+        var item = new RectI(0, 0, texture.Width, texture.Height / 2);
         var top = new RectF(dest.X0, dest.Y0, dest.X1, dest.Center.Y);
-        _glows.Add(new GlowDraw(texture, book, top, new Rgb(255, 243, 216), 0.49f * alpha * pulse));
-        Glow(prim, center, 40f, gold, 0.24f * alpha * pulse);
-        Glow(prim, center - Vector2.UnitY * 3f, 12f, new Rgb(255, 236, 167), 0.31f * alpha * pulse);
-        Glow(prim, foot - Vector2.UnitY * 25f, 13f, gold, 0.22f * alpha * pulse);
-        // 책장 사이의 금빛 먼지는 전투 난수를 쓰지 않는다.
-        for (var i = 0; i < 12; i++)
+        _glows.Add(new GlowDraw(texture, item, top, elixir ? Rgb.White : new Rgb(255, 243, 216), 0.49f * alpha * pulse));
+        Glow(prim, center, elixir ? 28f : 40f, aura, 0.24f * alpha * pulse);
+        if (!elixir) Glow(prim, center - Vector2.UnitY * 3f, 12f, new Rgb(255, 236, 167), 0.31f * alpha * pulse);
+        Glow(prim, foot - Vector2.UnitY * 25f, 13f, aura, 0.22f * alpha * pulse);
+        // 보상 주변의 금빛 먼지는 전투 난수를 쓰지 않는다.
+        for (var i = 0; i < (elixir ? 7 : 12); i++)
         {
             var phase = (time * (0.43f + i % 4 * 0.075f) + i * 0.618f) % 1f;
             var a = i * 2.4f + time * 1.5f;
@@ -4188,6 +4199,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _blizzard?.Dispose();
         _iceCrystals?.Dispose();
         _spellTome?.Dispose();
+        _elixir?.Dispose();
         _frostNova?.Dispose();
         Fx.Surface.Dispose();
         _puddles?.Dispose();

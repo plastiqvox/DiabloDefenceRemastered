@@ -5,8 +5,8 @@ using Point3 = Microsoft.Xna.Framework.Vector3;
 
 namespace DiabloDefenceRemastered.Rendering;
 
-/// <summary>회전하는 마법서와 돌 받침. 작게 투영한 메시를 획득물과 같은 조명·가림 경로로 보낸다.</summary>
-internal sealed class SpellTomeArt : IDisposable
+/// <summary>돌 받침 위에 떠 있는 마법서와 엘릭서. 획득물과 같은 조명·가림 경로로 보낸다.</summary>
+internal sealed class RewardPedestalArt(bool elixir) : IDisposable
 {
     public const int Width = 56, Height = 96, Foot = 84;
     private const int Scale = 3;
@@ -18,7 +18,7 @@ internal sealed class SpellTomeArt : IDisposable
 
     public static float Lift(float t) => 52f + 2.3f * MathF.Sin(t * 1.85f);
 
-    // 월드 타깃을 묶기 전에 호출한다. 한 방의 마법서는 같은 회전 위상을 공유한다.
+    // 월드 타깃을 묶기 전에 호출한다. 같은 종류끼리 한 장을 공유한다.
     public Texture2D Render(GraphicsDevice device, float time)
     {
         _target ??= new RenderTarget2D(device, Width * Scale, Height * Scale, false, SurfaceFormat.Color, DepthFormat.Depth24);
@@ -31,9 +31,13 @@ internal sealed class SpellTomeArt : IDisposable
         Pedestal();
         (_sin, _cos) = MathF.SinCos(time * 0.72f - 0.9f);
         _lift = Lift(time) / 0.8660254f;
-        Leaf(-1, time);
-        Leaf(1, time);
-        TurnPage(time);
+        if (elixir) Flask();
+        else
+        {
+            Leaf(-1, time);
+            Leaf(1, time);
+            TurnPage(time);
+        }
 
         device.SetRenderTarget(_target);
         device.Clear(Color.Transparent);
@@ -96,6 +100,48 @@ internal sealed class SpellTomeArt : IDisposable
             var gilt = new Color(232, 172, 79);
             var bronze = new Color(130, 76, 29);
             Quad(Inlay(2, 0), Inlay(4, -1.25f), Inlay(10, 0), Inlay(4, 1.25f), gilt, bronze);
+        }
+    }
+
+    // 병받침, 짙은 약액과 수면, 유리 어깨, 황동 띠와 마개 순으로 단면을 쌓는다.
+    private void Flask()
+    {
+        ReadOnlySpan<(float Radius, float Z, Color Tint)> profile =
+        [
+            (0, -15, new(58, 28, 12)), (6, -15, new(97, 48, 18)), (7, -14, new(245, 183, 89)),
+            (7, -13, new(104, 55, 18)), (9, -11, new(14, 61, 42)), (11, -8, new(24, 133, 74)),
+            (12, -4, new(40, 198, 103)), (11.7f, 0, new(9, 93, 63)), (11.3f, 1, new(135, 241, 169)),
+            (11, 1.6f, new(23, 83, 68)), (9, 5, new(40, 113, 95)), (5, 8, new(115, 165, 137)),
+            (3.5f, 9, new(36, 69, 58)), (5, 10, new(115, 61, 23)), (5, 11, new(254, 205, 121)),
+            (3.5f, 12, new(100, 55, 24)), (3.5f, 15, new(58, 104, 81)), (5, 15.5f, new(118, 69, 32)),
+            (5, 17, new(253, 204, 115)), (3, 17.5f, new(88, 47, 19)), (3.5f, 20, new(177, 98, 45)),
+            (0, 20.5f, new(241, 175, 92))
+        ];
+        const int sides = 24;
+        var half = MathF.Tan(MathF.PI / sides);
+        for (var j = 0; j < sides; j++)
+        {
+            var (s, c) = MathF.SinCos(j * MathF.Tau / sides);
+            var x = c * _cos - s * _sin;
+            var y = c * _sin + s * _cos;
+            var key = Math.Max(0f, 0.82f * y - 0.57f * x);
+            var glint = MathF.Pow(key, 36f);
+            var rim = MathF.Pow(MathF.Abs(x), 8f);
+            var facet = 0.52f + 0.45f * key + 0.1f * (j % 2);
+            for (var i = 1; i < profile.Length; i++)
+            {
+                var (r, z, tint) = profile[i - 1];
+                var (next, top, end) = profile[i];
+                var glass = z >= -13 && top <= 9;
+                var shine = glass ? glint * (z >= 1 ? 0.92f : 0.3f) + rim * 0.42f : glint * 0.58f;
+                Color Shade(Color baseColor) => Color.Lerp(Color.Lerp(Color.Black, baseColor, facet),
+                    glass ? new Color(216, 255, 244) : new Color(255, 231, 167), shine);
+                Vector3 Point(float radius, float height, float side) =>
+                    new(radius * (x - side * y), radius * (y + side * x), _lift + height);
+                // 각 면의 양끝은 반 각도의 탄젠트만큼 벌려 이웃 면과 맞춘다.
+                Quad(Point(r, z, -half), Point(next, top, -half), Point(next, top, half), Point(r, z, half),
+                     Shade(tint), Shade(end));
+            }
         }
     }
 

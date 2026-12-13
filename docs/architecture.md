@@ -3208,7 +3208,7 @@ public sealed class ShopState
 **보상 물체 둘레 아이콘**(v0.9.1 V8)
 
 - `RewardDef.Drop`(`DefRef<PickupDef>?`): 물체에 닿으면 열리고 이 물체가 떨어지는 보상(보물 상자 → `pk_book` = `items\fbook`). 두 단계 상태 `RewardPickup.Stage`(`Closed` → `Dropped`) — 상자에 닿으면 `Dropped`, 책에 닿으면 받음. 책 자리 = 상자 앞 30px(`RewardSpot.Row` 의 당김 규칙).
-- 둘레 아이콘 목록은 **표시 전용 순수 함수** `RewardOsd.Icons(RewardDef, World) → IReadOnlyList<OsdIcon>`(WP3 본문, 그리기 WP5). 보물 상자의 올릴 무기는 **상자를 여는 틱**에 방 난수 `Drop` 으로 정해 `RewardPickup.Chosen` 에 둔다 — 책을 집는 틱에 다시 뽑지 않는다(보이는 것과 받는 것이 같게). 주문 전용 마법서는 `SpellTomeArt`가 책과 받침을 렌더링하고 `RewardOsd`는 이름 하나만 돌려준다. 카드는 집는 순간 정한다.
+- 둘레 아이콘 목록은 **표시 전용 순수 함수** `RewardOsd.Icons(RewardDef, World) → IReadOnlyList<OsdIcon>`(WP3 본문, 그리기 WP5). 보물 상자의 올릴 무기는 **상자를 여는 틱**에 방 난수 `Drop` 으로 정해 `RewardPickup.Chosen` 에 둔다 — 책을 집는 틱에 다시 뽑지 않는다(보이는 것과 받는 것이 같게). 카드 보상은 `RewardPedestalArt`가 돌 받침 위에 엘릭서 병(패시브 전용) 또는 마법서를 그리고 `RewardOsd`는 이름 하나만 돌려준다. 카드는 집는 순간 정한다.
 
 **주인공 겉모습**(v0.9.1 V10)
 

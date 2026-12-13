@@ -90,6 +90,21 @@ public class RewardOsdTests
         Assert.Equal(2, w.Hero.Passives[1].Level);
     }
 
+    [Theory]
+    [InlineData("reward_elixir", OsdIconKind.Elixir)]
+    [InlineData("reward_tome", OsdIconKind.Tome)]
+    [InlineData("reward_upgrade", OsdIconKind.Tome)]
+    public void CardReward_OnlyPedestalName(string id, OsdIconKind kind)
+    {
+        var w = CombatKit.World(RealArtDefs.Defs).World;
+        var reward = w.Defs.Rewards.Get(id);
+        var pickup = CombatKit.Drop(w, reward.Object!.Id, w.Hero.Pos + new Vector2(200f, 0f), reward: reward);
+        var label = Assert.Single(RewardOsd.Icons(pickup, w));
+        Assert.Equal(kind, label.Kind);
+        Assert.Equal(reward.Name, label.Label);
+        Assert.Null(label.Icon);
+    }
+
     [Fact]
     public void Tome_OnlyBookName_NonRewardPickupsNone()
     {
