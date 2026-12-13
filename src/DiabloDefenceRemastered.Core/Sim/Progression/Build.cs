@@ -80,8 +80,12 @@ internal static class Build
         return -1;
     }
 
-    /// <summary>진화 아닌(레벨 표가 있는) 가진 무기 칸.</summary>
-    public static bool Upgradable(in WeaponSlot s) => s.Def is { BaseWeapon: null } d && !s.Evolved && s.Level < d.MaxLevel;
+    // 바람은 육성에서만 잠시 제외한다. 기존 보유 주문·패시브와 개발 명령은 그대로 둔다.
+    public static bool InProgression(Element? element) => element != Element.Wind;
+
+    public static bool CanAdjustLevel(in WeaponSlot s) => NonEvolved(s) && InProgression(s.Def!.Element);
+
+    public static bool Upgradable(in WeaponSlot s) => CanAdjustLevel(s) && s.Level < s.Def!.MaxLevel;
 
     public static bool NonEvolved(in WeaponSlot s) => s.Def is { BaseWeapon: null } && !s.Evolved;
 
@@ -89,10 +93,10 @@ internal static class Build
 
     /// <summary>고를 수 있는 새 무기(진화 결과·패턴 없는 무기 제외, <c>classes</c>·<c>requires ⊆ 스테이지 ∪ 직업</c> — 6.8·6.17).</summary>
     public static bool Selectable(World world, WeaponDef w) =>
-        w.Offered && w.BaseWeapon is null && w.MaxLevel >= 1 && FirePatterns.TryGet(w.Pattern, out _) && ClassOk(world, w.Classes) && RequiresOk(world, w.Requires);
+        w.Offered && InProgression(w.Element) && w.BaseWeapon is null && w.MaxLevel >= 1 && FirePatterns.TryGet(w.Pattern, out _) && ClassOk(world, w.Classes) && RequiresOk(world, w.Requires);
 
     /// <summary>레벨업·상자·<c>--passives</c> 후보 패시브(특성·축복 제외, <c>classes</c>).</summary>
-    public static bool Selectable(World world, PassiveDef p) => !p.Trait && !p.Blessing && p.MaxLevel >= 1 && ClassOk(world, p.Classes);
+    public static bool Selectable(World world, PassiveDef p) => InProgression(p.Element) && !p.Trait && !p.Blessing && p.MaxLevel >= 1 && ClassOk(world, p.Classes);
 
     public static bool ClassOk<T>(World world, IReadOnlyList<DefRef<T>> classes) where T : class, IDef
     {
@@ -131,7 +135,7 @@ internal static class Build
     {
         var hero = world.Hero;
         for (var i = 0; i < PassiveSlots.SlotCount; i++)
-            if (owned > 0f && hero.Passives[i].Def is { } p && hero.Passives[i].Level < p.MaxLevel) list.Add(new Candidate(CardKind.PassiveUpgrade, p.Id, owned));
+            if (owned > 0f && Upgradable(hero.Passives[i])) list.Add(new Candidate(CardKind.PassiveUpgrade, hero.Passives[i].Def!.Id, owned));
         // 줄이 꽉 차도 낸다 — 고르면 교체(2026-11-15 "꽉 차면 교체"). 줄 칸이 0 이면 넣을 데가 없어 안 냄.
         // 2026-11-18 육성 개편 1단계: offer: false(능력치형 패시브 — 레벨업 능력치 카드와 같은 키)는 새 후보에서 뺌
         if (fresh > 0f && hero.PassiveSlotsOpen > 0)
@@ -508,7 +512,7 @@ internal static class Build
     }
 
     /// <summary>패시브 칸이 아직 오를 수 있음(있고 만렙 아님).</summary>
-    public static bool Upgradable(in PassiveSlot s) => s.Def is { } p && s.Level < p.MaxLevel;
+    public static bool Upgradable(in PassiveSlot s) => s.Def is { } p && InProgression(p.Element) && s.Level < p.MaxLevel;
 
     /// <summary>패시브 칸 레벨 ± (1..max).</summary>
     public static void AddPassiveLevels(World world, int slot, int delta)
@@ -584,12 +588,12 @@ internal static class Build
         for (var i = 0; i < WeaponSlots.SlotCount; i++)
         {
             ref var s = ref hero.Weapons[i];
-            if (s.Def is not null && NonEvolved(s)) left += Math.Max(0, s.Def.MaxLevel - s.Level);
+            if (Upgradable(s)) left += s.Def!.MaxLevel - s.Level;
         }
         for (var i = 0; i < PassiveSlots.SlotCount; i++)
         {
             ref var s = ref hero.Passives[i];
-            if (s.Def is not null) left += Math.Max(0, s.Def.MaxLevel - s.Level);
+            if (Upgradable(s)) left += s.Def!.MaxLevel - s.Level;
         }
         left += Math.Max(0, ActiveCap(hero) - SkillCount(hero)) * maxW;
         left += Math.Max(0, hero.PassiveSlotsOpen - PassiveRowCount(hero)) * maxP;

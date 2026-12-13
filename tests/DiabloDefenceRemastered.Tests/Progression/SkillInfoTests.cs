@@ -75,17 +75,17 @@ public class SkillInfoTests
     }
 
     /// <summary>
-    /// 매직 미사일 제거 뒤 시작 마법서는 파이어볼트·아이스 볼트·차지드 볼트, 2026-12-04 바람 원소의 서클 1 트위스터가 더해짐. 일반 마법서에서도 제거한 주문은 나오지 않는다.
+    /// 시작 마법서는 화염·냉기·번개 서클 1 주문만 제시한다.
     /// </summary>
     [Fact]
-    public void RealStartSpell_Circle1_FireboltIceBoltChargedBoltTwister_WithoutMagicMissile()
+    public void RealStartSpell_Circle1_FireboltIceBoltChargedBolt_WithoutMagicMissile()
     {
         var w = NewWorld();
         HeroSetup.Create(w);
         var p = new ProgressionService(w);
         w.Progression = p;
         var ids = p.RewardPool(w.Defs.Rewards.Get("reward_start_spell"), int.MaxValue).Select(c => c.Id).Order().ToList();
-        Assert.Equal(["charged_bolt", "firebolt", "ice_bolt", "twister"], ids);
+        Assert.Equal(["charged_bolt", "firebolt", "ice_bolt"], ids);
         Assert.False(w.Defs.Weapons.TryGet("magic_missile", out _));
         Assert.False(w.Defs.Projectiles.TryGet("pj_magic_missile", out _));
         Assert.DoesNotContain(p.RewardPool(w.Defs.Rewards.Get("reward_tome"), int.MaxValue), c => c.Id == "magic_missile");

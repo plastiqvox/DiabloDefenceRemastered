@@ -158,7 +158,7 @@ public sealed class ProgressionService(World world) : IProgression
             for (var i = 0; i < WeaponSlots.SlotCount; i++)
                 if (Build.Upgradable(hero.Weapons[i])) pool.Add(new Candidate(CardKind.WeaponUpgrade, hero.Weapons[i].Def!.Id, 1f));
             for (var i = 0; i < PassiveSlots.SlotCount; i++)
-                if (hero.Passives[i].Def is { } p && hero.Passives[i].Level < p.MaxLevel) pool.Add(new Candidate(CardKind.PassiveUpgrade, p.Id, 1f));
+                if (Build.Upgradable(hero.Passives[i])) pool.Add(new Candidate(CardKind.PassiveUpgrade, hero.Passives[i].Def!.Id, 1f));
             if (pool.Count == 0)
             {
                 var t = Build.Temper(world);
@@ -294,7 +294,7 @@ public sealed class ProgressionService(World world) : IProgression
     };
 
     /// <summary>
-    /// 보상 창 후보: 마법서 = 무기·패시브 카드(<c>cards</c> 가중 — 2026-11-15 패시브 더함), 매혹의 성소 = <c>pick_max_level</c> 이하 진화 아닌 가진 무기.
+    /// 보상 창 후보: 마법서 = 무기·패시브 카드(<c>cards</c> 가중 — 2026-11-15 패시브 더함), 매혹의 성소 = <c>pick_max_level</c> 이하 육성 가능한 보유 무기.
     /// 강화 창(2026-11-18)은 새 가중 0 인 마법서 꼴이라 가중 0 후보는 뺀다(뽑기에서도 빠지므로 개수만 맞춤). <paramref name="cap"/> = 새 주문 서클 상한(null 이면 지금 방 — 문 위 미리 보기는 다음 방).
     /// </summary>
     internal List<Candidate> RewardPool(RewardDef reward, int? cap = null)
@@ -304,7 +304,7 @@ public sealed class ProgressionService(World world) : IProgression
         {
             var hero = world.Hero;
             for (var i = 0; i < WeaponSlots.SlotCount; i++)
-                if (Build.NonEvolved(hero.Weapons[i]) && hero.Weapons[i].Level <= shrine.PickMaxLevel)
+                if (Build.CanAdjustLevel(hero.Weapons[i]) && hero.Weapons[i].Level <= shrine.PickMaxLevel)
                     pool.Add(new Candidate(CardKind.WeaponUpgrade, hero.Weapons[i].Def!.Id, 1f));
             return pool;
         }
@@ -352,7 +352,7 @@ public sealed class ProgressionService(World world) : IProgression
 
     /// <summary>
     /// 문 위 원소 표시(2026-12-04 — <see cref="IProgression.DoorTag"/>, gdd 74.4).
-    /// 원소의 성소 = 진화 아닌 가진 주문 중 하나의 원소(<paramref name="pick"/> — 칸마다 같은 몫이라 많이 가진 원소가 잘 나옴).
+    /// 원소의 성소 = 육성 가능한 보유 주문 중 하나의 원소(<paramref name="pick"/> — 칸마다 같은 몫이라 많이 가진 원소가 잘 나옴).
     /// <c>cards.element_tag</c> 보상 = 다음 방 후보에 카드가 있는 원소 중, <paramref name="roll"/> &lt; <c>element_owned_chance</c> 면 가진 주문의 원소(칸마다 같은 몫), 아니면 균등.
     /// </summary>
     public Element? DoorTag(RewardDef reward, RoomPlan next, float roll, float pick)
@@ -364,7 +364,7 @@ public sealed class ProgressionService(World world) : IProgression
         if (reward.Kind == RewardKind.Shrine && reward.Shrine is { ElementWeapons: not 0 })
         {
             for (var i = 0; i < WeaponSlots.SlotCount; i++)
-                if (Build.NonEvolved(hero.Weapons[i])) owned.Add(hero.Weapons[i].Def!.Element);
+                if (Build.CanAdjustLevel(hero.Weapons[i])) owned.Add(hero.Weapons[i].Def!.Element);
             return owned.Count > 0 ? owned[Math.Min(owned.Count - 1, (int)(pick * owned.Count))] : null;
         }
         if (reward.Kind != RewardKind.WeaponCards || reward.Cards is not { ElementTag: true, ActiveOnly: false }) return null;
@@ -442,15 +442,15 @@ public sealed class ProgressionService(World world) : IProgression
             {
                 if (S.Shrines.Contains(reward.Id) || reward.Shrine is not { } shrine) return false;
                 var hero = world.Hero;
-                var nonEvolved = 0;
+                var adjustable = 0;
                 var pickable = 0;
                 for (var i = 0; i < WeaponSlots.SlotCount; i++)
                 {
-                    if (!Build.NonEvolved(hero.Weapons[i])) continue;
-                    nonEvolved++;
+                    if (!Build.CanAdjustLevel(hero.Weapons[i])) continue;
+                    adjustable++;
                     if (hero.Weapons[i].Level <= shrine.PickMaxLevel) pickable++;
                 }
-                if (shrine.RandomWeapon != 0 && nonEvolved < 2) return false;
+                if (shrine.RandomWeapon != 0 && adjustable < 2) return false;
                 if (shrine.PickWeapon != 0 && pickable < 1) return false;
                 if (shrine.ElementWeapons != 0 && OwnedElements() < 2) return false;   // 2026-12-04 원소의 성소: 원소가 하나뿐이면 대가 없는 +1
                 return true;
@@ -460,13 +460,13 @@ public sealed class ProgressionService(World world) : IProgression
         }
     }
 
-    /// <summary>진화 아닌 가진 주문의 원소 가짓수(원소의 성소 조건 — 2026-12-04).</summary>
+    /// <summary>육성 가능한 보유 주문의 원소 가짓수(원소의 성소 조건 — 2026-12-04).</summary>
     private int OwnedElements()
     {
         var hero = world.Hero;
         var seen = 0;
         for (var i = 0; i < WeaponSlots.SlotCount; i++)
-            if (Build.NonEvolved(hero.Weapons[i])) seen |= 1 << (int)hero.Weapons[i].Def!.Element;
+            if (Build.CanAdjustLevel(hero.Weapons[i])) seen |= 1 << (int)hero.Weapons[i].Def!.Element;
         return System.Numerics.BitOperations.PopCount((uint)seen);
     }
 
@@ -621,11 +621,11 @@ public sealed class ProgressionService(World world) : IProgression
             Span<int> slots = stackalloc int[WeaponSlots.SlotCount];
             var n = 0;
             for (var i = 0; i < WeaponSlots.SlotCount; i++)
-                if (Build.NonEvolved(hero.Weapons[i]) && (shrine.RandomWeapon >= 0 || hero.Weapons[i].Level > 1)) slots[n++] = i;
+                if (Build.CanAdjustLevel(hero.Weapons[i]) && (shrine.RandomWeapon >= 0 || hero.Weapons[i].Level > 1)) slots[n++] = i;
             var odd = shrine.RandomWeapon != 0 && n > 0 ? slots[world.Rng.Drop.Index(n)] : -1;
             for (var i = 0; i < WeaponSlots.SlotCount; i++)
             {
-                if (!Build.NonEvolved(hero.Weapons[i])) continue;
+                if (!Build.CanAdjustLevel(hero.Weapons[i])) continue;
                 Build.AddWeaponLevels(world, i, i == odd ? shrine.RandomWeapon : shrine.AllWeapons);
             }
         }
@@ -634,9 +634,9 @@ public sealed class ProgressionService(World world) : IProgression
         {
             var tag = ReferenceEquals(reward, world.Room?.Reward) ? world.Room?.Tag : null;
             for (var i = 0; i < WeaponSlots.SlotCount && tag is null; i++)
-                if (Build.NonEvolved(hero.Weapons[i])) tag = hero.Weapons[i].Def!.Element;
+                if (Build.CanAdjustLevel(hero.Weapons[i])) tag = hero.Weapons[i].Def!.Element;
             for (var i = 0; i < WeaponSlots.SlotCount; i++)
-                if (Build.NonEvolved(hero.Weapons[i]))
+                if (Build.CanAdjustLevel(hero.Weapons[i]))
                     Build.AddWeaponLevels(world, i, hero.Weapons[i].Def!.Element == tag ? shrine.ElementWeapons : shrine.OtherWeapons);
         }
         foreach (var (k, v) in shrine.Stats) S.Mods[(int)k] += v;

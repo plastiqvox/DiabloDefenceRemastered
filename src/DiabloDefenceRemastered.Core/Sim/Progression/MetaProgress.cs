@@ -65,7 +65,17 @@ public static class MetaProgress
         var parts = new List<string>();
         foreach (var c in m.Circles) parts.Add($"서클 {c} 주문");
         foreach (var id in m.Unlocks)
-            parts.Add(defs.Weapons.TryGet(id, out var w) ? w.Name : defs.Passives.TryGet(id, out var p) ? p.Name : id);
+        {
+            if (defs.Weapons.TryGet(id, out var w))
+            {
+                if (Build.InProgression(w.Element)) parts.Add(w.Name);
+            }
+            else if (defs.Passives.TryGet(id, out var p))
+            {
+                if (Build.InProgression(p.Element)) parts.Add(p.Name);
+            }
+            else parts.Add(id);
+        }
         if (defs.Rules.Meta is { } meta)
             foreach (var t in meta.Tiers)
                 if (t.Milestone == m.Id) parts.Add($"마을 {t.Tier}계층");

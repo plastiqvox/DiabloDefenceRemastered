@@ -7,15 +7,17 @@ namespace DiabloDefenceRemastered.UI;
 internal sealed class SpellTreeView
 {
     private static readonly Rgb Brass = new(159, 126, 76), Ink = new(13, 12, 14), Muted = new(181, 167, 143);
-    private static readonly (Element Element, string Name, Rgb Color)[] Schools =
+    private static readonly (Element Element, string Name, Rgb Color)[] AllSchools =
     [
         (Element.Fire, "화염", new(250, 139, 75)),
         (Element.Lightning, "번개", new(172, 157, 255)),
         (Element.Cold, "냉기", new(107, 200, 252)),
         (Element.Wind, "바람", new(110, 212, 175)),
     ];
-    private const float Pitch = 142, Row = 74;
-    private static float Axis(int column) => 144 + column * Pitch;
+    private readonly (Element Element, string Name, Rgb Color)[] _schools;
+    private const float Row = 74;
+    private float Pitch => 568f / Math.Max(1, _schools.Length);
+    private float Axis(int column) => 73 + (column + 0.5f) * Pitch;
     private static float Y(int circle) => 128 + (circle - 1) * Row;
     public static readonly RectF Close = new(844, 27, 922, 57);
 
@@ -36,9 +38,10 @@ internal sealed class SpellTreeView
     {
         _world = world;
         var spells = SpellTree.Read(world);
-        for (var col = 0; col < Schools.Length; col++)
+        _schools = AllSchools.Where(s => spells.Any(n => n.Spell.Element == s.Element)).ToArray();
+        for (var col = 0; col < _schools.Length; col++)
         {
-            var school = Schools[col].Element;
+            var school = _schools[col].Element;
             foreach (var group in spells.Where(n => n.Spell.Element == school).GroupBy(n => n.Spell.Circle))
             {
                 var width = Pitch / group.Count();
@@ -143,7 +146,7 @@ internal sealed class SpellTreeView
             c.Disc(new Vector2(51, y), 12, Ink);
             Ui.Centered(c, i.ToString(), 51, y - 9, 15, _focus?.Circle == i ? Theme.Focus : Muted);
         }
-        for (var i = 0; i < Schools.Length; i++) DrawColumn(c, i);
+        for (var i = 0; i < _schools.Length; i++) DrawColumn(c, i);
         foreach (var node in _nodes) DrawNode(c, node);
         if (_focus is { } focus && _tip is { } tip) DrawDetails(c, focus, tip);
         Ui.HintCentered(c, _pinned
@@ -155,10 +158,11 @@ internal sealed class SpellTreeView
 
     private void DrawColumn(UiCanvas c, int col)
     {
-        var (_, name, color) = Schools[col];
+        var (_, name, color) = _schools[col];
         var x = Axis(col);
         var selected = _focus?.Column == col;
-        c.Fill(new RectF(x - 69, 67, x + 69, 477), color, selected ? 0.065f : 0.023f);
+        var half = Pitch / 2 - 2;
+        c.Fill(new RectF(x - half, 67, x + half, 477), color, selected ? 0.065f : 0.023f);
         Ui.Centered(c, name, x, 74, 16, color);
         c.Fill(new RectF(x - 55, 85, x - 26, 86), color, 0.5f);
         c.Fill(new RectF(x + 26, 85, x + 55, 86), color, 0.5f);
@@ -188,7 +192,7 @@ internal sealed class SpellTreeView
     {
         var selected = _focus == n;
         var data = n.Data;
-        var color = Schools[n.Column].Color;
+        var color = _schools[n.Column].Color;
         var x = n.X;
         var y = Y(n.Circle);
         var edge = data.Learned ? Theme.Gold : data.Available ? color : Theme.PanelEdge;
@@ -223,7 +227,7 @@ internal sealed class SpellTreeView
     {
         var data = n.Data;
         var spell = data.Spell;
-        var school = Schools[n.Column];
+        var school = _schools[n.Column];
         var box = new RectF(670, 79, 726, 135);
         Ui.Icon(c, _world.Defs, spell.Icon, box);
         Ui.Outline(c, box, school.Color);

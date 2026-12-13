@@ -117,14 +117,40 @@ public class ElementDoorTests
         var tome = d.Rewards.Get("reward_tome");
         Assert.Equal(Element.Fire, p.DoorTag(elixir, next, 0f, 0.99f));     // 0.7 아래 → 가진 주문의 원소
         Assert.Equal(Element.Fire, p.DoorTag(tome, next, 0.69f, 0.5f));
-        // 0.7 이상 → 후보가 있는 원소 중 균등(엘릭서 = 원소 패시브가 있는 불·번개·냉기·바람 — 2026-12-04 바람 숙련, 열거 순)
+        // 0.7 이상 → 후보가 있는 원소 중 균등(화염·번개·냉기, 열거 순)
         Assert.Equal(Element.Fire, p.DoorTag(elixir, next, 0.9f, 0f));
-        Assert.Equal(Element.Wind, p.DoorTag(elixir, next, 0.9f, 0.99f));
+        Assert.Equal(Element.Cold, p.DoorTag(elixir, next, 0.9f, 0.99f));
         var seen = new HashSet<Element>();
         for (var k = 0; k < 20; k++) seen.Add(p.DoorTag(tome, next, 0.9f, k / 20f)!.Value);
-        Assert.True(seen.Count >= 3 && seen.Contains(Element.Cold) && seen.Contains(Element.Lightning), string.Join(",", seen));   // 가지지 않은 원소로 갈아탈 수 있음
+        Assert.Equal([Element.Fire, Element.Lightning, Element.Cold], seen.Order());
         Assert.Null(p.DoorTag(d.Rewards.Get("reward_chest"), next, 0f, 0f));
         Assert.Null(p.DoorTag(d.Rewards.Get("shrine_enchanted"), next, 0f, 0f));
+    }
+
+    [Fact]
+    public void WindExcludedFromProgressionEvenAfterUnlocks_ExistingSkillsRemain()
+    {
+        var (w, p) = NewWorld(("twister", 2), ("firebolt", 2));
+        w.Options = w.Options with { Milestones = ["ms_rotfeast", "ms_blackash", "ms_skeleton_king"] };
+        w.Hero.Passives[0] = new PassiveSlot { Def = w.Defs.Passives.Get("wind_mastery"), Level = 2 };
+        var blackash = w.Defs.Rules.Meta!.Milestones.Single(m => m.Id == "ms_blackash");
+        Assert.DoesNotContain("돌개바람", MetaProgress.Opens(w.Defs, blackash));
+        Assert.Single(SpellTree.Read(w), n => n.Spell.Element == Element.Wind && n.Learned);
+        Assert.DoesNotContain(SpellTree.Read(w), n => n.Spell.Element == Element.Wind && !n.Learned);
+        foreach (var id in new[] { "reward_tome", "reward_elixir", "reward_upgrade", "shrine_fascinating" })
+        {
+            var pool = p.RewardPool(w.Defs.Rewards.Get(id), 5);
+            Assert.NotEmpty(pool);
+            Assert.DoesNotContain(pool, c => (w.Defs.Weapons.TryGet(c.Id, out var spell)
+                ? spell.Element : w.Defs.Passives.Get(c.Id).Element) == Element.Wind);
+        }
+        var shrine = w.Defs.Rewards.Get("shrine_elemental");
+        Assert.False(p.RewardAvailable(shrine));
+        w.Hero.Weapons[2] = new WeaponSlot { Def = w.Defs.Weapons.Get("ice_bolt"), Level = 2 };
+        Assert.True(p.RewardAvailable(shrine));
+        Assert.Equal(Element.Fire, p.DoorTag(shrine, Room7(), 0f, 0f));
+        p.CollectReward(shrine);
+        Assert.Equal((2, 3, 1), (w.Hero.Weapons[0].Level, w.Hero.Weapons[1].Level, w.Hero.Weapons[2].Level));
     }
 
     [Fact]
