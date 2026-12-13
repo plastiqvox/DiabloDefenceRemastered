@@ -130,18 +130,18 @@ public sealed class ConsoleOverlay(GameFlow flow, PlayScene play) : IScene
         // shards N(2026-11-15 영구 성장 시험용): 저장 파일 재화에 바로 더함 — 판 상태가 아니라 저장이라 여기서
         var words = line.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
         CheatResult result;
-        var portal = false;
+        var closeAfterRenderCommand = false;
         if (words[0].Equals("shards", StringComparison.OrdinalIgnoreCase))
         {
             var n = words.Length > 1 && int.TryParse(words[1], out var v) && v > 0 ? v : 100;
             flow.App.Save.AddMetaShards(n);
             result = new CheatResult($"어둠 파편 +{n} (보유 {flow.App.Save.MetaShards})");
         }
-        // portal [open|close] [red](2026-12-02 사용자 "콘솔에 타운 포탈 열고 닫게"): 그림 쪽 시험 포탈이라 여기서 — 치고 나면 콘솔을 닫아 바로 보이게
-        else if (RunPortal(play, line) is { } portalMessage)
+        // 그림 명령은 콘솔을 닫아 결과가 바로 보이게 한다.
+        else if (RunPortal(play, line) is { } message)
         {
-            result = new CheatResult(portalMessage);
-            portal = true;
+            result = new CheatResult(message);
+            closeAfterRenderCommand = true;
         }
         else result = CheatCommands.Run(play.Session, line);
         play.ConsoleLog.Add("> " + line.Trim());
@@ -153,18 +153,23 @@ public sealed class ConsoleOverlay(GameFlow flow, PlayScene play) : IScene
             play.CheatWarp(index, result.ShopReward);
         }
         else if (line.Trim().Equals("clear", StringComparison.OrdinalIgnoreCase) && result.Message == "방 클리어") _stack?.Pop();
-        else if (portal) _stack?.Pop();
+        else if (closeAfterRenderCommand) _stack?.Pop();
         // pause·step(2026-12-03): 콘솔을 닫아야 멈춘 화면·한 틱 진행이 보인다
         else if (words[0].ToLowerInvariant() is "pause" or "step") _stack?.Pop();
     }
 
     /// <summary>
     /// 그림 쪽 명령이면 처리해 결과 문구, 아니면 null(콘솔 창·<c>--cheat</c> 가 같이 씀): <c>portal [open|close] [red]</c> — 시험 포탈,
-    /// <c>view [ao|light|normal|ground|height|marks|off]</c> — 디버그 화면(2026-12-03 사용자 "디버깅이 쉽게"), <c>reload room</c> — 방 메시 다시 읽기.
+    /// <c>fog [on|off]</c> — 바닥 안개 전환, <c>view [ao|light|normal|ground|height|marks|off]</c> — 디버그 화면, <c>reload room</c> — 방 메시 다시 읽기.
     /// </summary>
     public static string? RunPortal(PlayScene play, string line)
     {
         var words = line.Trim().ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (words is ["fog", ..])
+        {
+            if (words is not (["fog"] or ["fog", "on" or "off"])) return "fog [on|off] — 바닥 안개 전환";
+            return play.Renderer?.DebugGroundFog(words.Length == 1 ? null : words[1] == "on") ?? "그림이 없는 판이다";
+        }
         if (words is ["reload", ..])
             return words.Length > 1 && words[1] == "room" ? play.Renderer?.DebugReloadRoom() ?? "그림이 없는 판이다" : "reload room — 방 메시·질감·횃불 자리 다시 읽기";
         if (words.Length > 0 && words[0] == "view") return play.Renderer?.DebugView(words.Length > 1 ? words[1] : null) ?? "그림이 없는 판이다";

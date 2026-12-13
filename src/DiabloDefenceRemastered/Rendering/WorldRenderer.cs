@@ -101,6 +101,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private LightShafts? _shafts;
     /// <summary>바닥 안개(<c>VolumeLight.fx</c> GroundFog, 2026-11-29). 못 읽으면 null.</summary>
     private GroundFog? _groundFog;
+    private bool _groundFogEnabled = true;
     /// <summary>림라이트(<c>RimLight.fx</c>, 2026-11-29). 못 읽으면 null.</summary>
     private RimLight? _rim;
     /// <summary>열 왜곡·충격파(<c>Distortion.fx</c>, 2026-11-29). 못 읽으면 null.</summary>
@@ -513,7 +514,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             puddles.Draw(batch, prim.Pixel, _worldRT!, toTarget, _shaderLight?.GroundRT, cam, world.ViewSize, puddleTime);
         }
         // 바닥 안개(2026-11-29 사용자 "바닥 안개 층 적용하자") — 빛 곱한 뒤·빛줄기 앞, 색은 빛 지도라 횃불 둘레만 물듦
-        if (_groundFog is not null && _shaderLight?.GroundRT is { } fogGround)
+        if (_groundFogEnabled && _groundFog is not null && _shaderLight?.GroundRT is { } fogGround)
             _groundFog.Draw(batch, _worldRT!, _light.LightRT, cam, world.ViewSize, fogGround, prim.Pixel, (f.StageTick + _alphaInterp) * World.Dt, Fx.Surface);
 
         // 빛줄기·떠다니는 먼지(2026-11-29 — 3D 방만, 발광·블룸 앞이라 함께 번짐)
@@ -1979,6 +1980,13 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     /// <summary>디버그 화면 종류(콘솔 <c>view</c>).</summary>
     public enum DebugViewMode { Off, Ao, Light, Normal, Ground, Height, Marks }
     private DebugViewMode _debugView;
+
+    /// <summary>콘솔 fog — 이 판의 바닥 안개만 전환한다. 시야와 마법 효과는 유지한다.</summary>
+    public string DebugGroundFog(bool? enabled)
+    {
+        _groundFogEnabled = enabled ?? !_groundFogEnabled;
+        return _groundFogEnabled ? "바닥 안개 켬" : "바닥 안개 끔";
+    }
 
     /// <summary>
     /// 콘솔 <c>reload room</c>(2026-12-03 디버깅 도구): 지금 방 메시·질감·torches.json 을 내렸다 다음 그리기에서 새로 읽는다 — build_rooms.sh 결과를 게임을 끄지 않고 본다.

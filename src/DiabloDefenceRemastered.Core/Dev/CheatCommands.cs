@@ -18,6 +18,7 @@ public readonly record struct CheatResult(string Message, int? WarpTo = null, Re
 /// <item><c>next</c> — 다음 방으로 바로, <c>room N</c> — 이 액트의 N 번째 방으로(1 부터), <c>boss</c> — 이 액트 마지막(보스) 방으로</item>
 /// <item><c>shop</c> — 같은 액트의 일반 방을 정리한 뒤 상인 앞으로</item>
 /// <item><c>god</c> — 무적 켜고 끄기(다음 방에도 이어짐)</item>
+/// <item><c>fog [on|off]</c> — 바닥 안개를 전환하거나 지정한 상태로 설정(콘솔 창에서 처리)</item>
 /// <item><c>rooms</c> — 이 액트 방 목록(번호·종류·맵)</item>
 /// <item><c>sight</c> — 시야(주인공 빛) 반경 보기, <c>sight N</c>·<c>sight +N</c>·<c>sight -N</c> — 정하기·늘리기·줄이기(px, <see cref="SightMin"/>~<see cref="SightMax"/>),
 /// <c>sight reset</c> — 정의 값으로(2026-11-28 사용자 "캐릭터 시야를 콘솔로 조절"). 조명 바꾸기 이벤트보다 우선하고 다음 방에도 이어짐</item>
@@ -52,7 +53,7 @@ public static class CheatCommands
         switch (parts[0])
         {
             case "help":
-                return new CheatResult("clear · next · room N · boss · shop · rooms · god · sight [N|+N|-N|reset] · weapon [대상 N|+N|max] · learn 주문·패시브 [레벨] [버릴 칸] · spawn 적 [수] [elite|unique] [at X Y] · drop 획득물 [수] · tp X Y|lamp [N] · kill [fire|ice|hit] [N] · burn [초] · freeze [초] · hold · mana · pause · step [N] · slow [X|off] · view [ao|light|normal|ground|height|marks|off] · reload room · heal · gold N · lvup N · shards N · portal [open|close] [red]");
+                return new CheatResult("clear · next · room N · boss · shop · rooms · god · sight [N|+N|-N|reset] · weapon [대상 N|+N|max] · learn 주문·패시브 [레벨] [버릴 칸] · spawn 적 [수] [elite|unique] [at X Y] · drop 획득물 [수] · tp X Y|lamp [N] · kill [fire|ice|hit] [N] · burn [초] · freeze [초] · hold · mana · pause · step [N] · slow [X|off] · fog [on|off] · view [ao|light|normal|ground|height|marks|off] · reload room · heal · gold N · lvup N · shards N · portal [open|close] [red]");
             case "sight":
                 return Sight(session, parts.Length > 1 ? parts[1] : null);
             case "clear":
@@ -218,14 +219,15 @@ public static class CheatCommands
     }
 
     /// <summary>명령 이름(Tab 자동 완성 — 2026-11-28). <c>shards</c>·<c>portal</c> 은 콘솔 창이 직접 처리하지만 완성 목록에는 넣는다.</summary>
-    public static readonly string[] Names = ["boss", "burn", "clear", "drop", "freeze", "gold", "god", "heal", "help", "hold", "kill", "learn", "lvup", "mana", "next", "pause", "portal", "reload", "room", "rooms", "shards", "shop", "sight", "slow", "spawn", "step", "tp", "view", "weapon"];
+    public static readonly string[] Names = ["boss", "burn", "clear", "drop", "fog", "freeze", "gold", "god", "heal", "help", "hold", "kill", "learn", "lvup", "mana", "next", "pause", "portal", "reload", "room", "rooms", "shards", "shop", "sight", "slow", "spawn", "step", "tp", "view", "weapon"];
     /// <summary>뒤에 값을 받는 명령(완성하면 띄어쓰기까지 붙임).</summary>
-    private static readonly string[] TakesArg = ["burn", "drop", "freeze", "gold", "kill", "learn", "lvup", "portal", "reload", "room", "shards", "sight", "slow", "spawn", "step", "tp", "view", "weapon"];
+    private static readonly string[] TakesArg = ["burn", "drop", "fog", "freeze", "gold", "kill", "learn", "lvup", "portal", "reload", "room", "shards", "sight", "slow", "spawn", "step", "tp", "view", "weapon"];
 
     /// <summary>명령별 둘째 낱말 후보 — <c>weapon</c> 은 가진 무기 id, <c>spawn</c> 은 적 id(세션이 있을 때).</summary>
     private static string[] Args(string cmd, RunSession? session) => cmd switch
     {
         "sight" => ["reset"],
+        "fog" => ["off", "on"],
         "portal" => ["close", "open", "red"],
         "kill" => ["fire", "hit", "ice"],
         "slow" => ["off"],

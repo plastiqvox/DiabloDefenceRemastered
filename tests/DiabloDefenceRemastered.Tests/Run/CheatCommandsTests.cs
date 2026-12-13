@@ -124,6 +124,11 @@ public class CheatCommandsTests
         Assert.Empty(c1);
         Assert.Equal("sight ", CheatCommands.Complete("si", out _));
         Assert.Equal("sight reset", CheatCommands.Complete("sight r", out _));
+        Assert.Contains("fog [on|off]", CheatCommands.Run(Session(), "help").Message);
+        Assert.Equal("fog ", CheatCommands.Complete("fo", out _));
+        Assert.Equal("fog o", CheatCommands.Complete("fog ", out var fog));
+        Assert.Equal(["off", "on"], fog);
+        Assert.Equal("fog off", CheatCommands.Complete("FOG of", out _));
         Assert.Equal("room", CheatCommands.Complete("ro", out var c2));          // room · rooms
         Assert.Equal(["room", "rooms"], c2);
         Assert.Equal("room", CheatCommands.Complete("room", out var c3));
