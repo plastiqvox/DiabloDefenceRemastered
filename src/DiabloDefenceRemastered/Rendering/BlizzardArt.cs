@@ -323,8 +323,8 @@ public sealed class BlizzardArt : IDisposable
                 float R(uint salt) => StableHash.ToUnit(StableHash.Of(key, salt, 77u));
                 float S(uint salt) => StableHash.ToSigned(StableHash.Of(key, salt, 78u));
                 var ground = IceShardMesh.ToIso(iso, sh.Foot, 0f);
-                var length = CrystalLength * (0.8f + 0.35f * R(1)) * sh.Scale;
-                var radius = CrystalRadius * (0.85f + 0.3f * R(2)) * sh.Scale;
+                var length = CrystalLength * (0.86f + 0.69f * R(1)) * sh.Scale;
+                var radius = CrystalRadius * (0.8f + 0.48f * R(2)) * sh.Scale;
                 if (sh.T < impact)
                 {
                     // 떨어짐: 김과 같은 길(착지점 기준 화면 FallFrom·한 변·FallHeight3D 위에서) — 조금씩 빨라지며, 축 둘레로 돌며(면 번쩍임)
@@ -333,7 +333,17 @@ public sealed class BlizzardArt : IDisposable
                     var start = ground + new Vector3(dx / 64f, -dx / 64f, -FallFrom.Y * side * FallHeight3D / IceShardMesh.PxPerZ);
                     var tip = Vector3.Lerp(start, ground, k);
                     var axis = Vector3.Normalize(ground - start + new Vector3(S(3), S(4), 0f) * 0.12f * (ground - start).Length());
-                    mesh.AddCrystal(tip, axis, length, radius, 6, key, R(5) * MathF.Tau + sh.T * 9f, a * Math.Clamp(sh.T / 0.03f, 0f, 1f), prism: true);
+                    var alpha = a * Math.Clamp(sh.T / 0.03f, 0f, 1f);
+                    mesh.AddCrystal(tip, axis, length, radius, 6, key, R(5) * MathF.Tau + sh.T * 9f, alpha, prism: true);
+                    // 큰 결정에서 떨어진 얇은 조각들이 같은 바람을 타고 내려온다.
+                    var wing = Vector3.Normalize(Vector3.Cross(axis, Vector3.UnitY));
+                    for (uint j = 0; j < 2; j++)
+                    {
+                        var drift = wing * (j == 0 ? -1f : 1f) * (0.17f + R(104 + j) * 0.28f);
+                        var at = tip + drift - axis * (length * (0.3f + R(106 + j) * 0.65f));
+                        mesh.AddCrystal(at, axis, length * (0.22f + R(108 + j) * 0.31f), radius * 0.33f, 5,
+                                        StableHash.Of(key, j), sh.T * 14f, alpha * (1f - k * k), prism: false);
+                    }
                     continue;
                 }
                 var tau = sh.T - impact;
@@ -346,7 +356,7 @@ public sealed class BlizzardArt : IDisposable
                     var ang = (i + 0.5f * S(10 + (uint)i)) / stubs * MathF.Tau + R(7) * MathF.Tau;
                     var lean = 0.35f + 0.35f * R(20 + (uint)i);
                     var axis = Vector3.Normalize(new Vector3(MathF.Cos(ang) * lean, MathF.Sin(ang) * lean, 1f));
-                    var len = length * (0.22f + 0.14f * R(30 + (uint)i));
+                    var len = length * (0.23f + 0.26f * R(30 + (uint)i)) * (1f - 0.4f * Smooth(0f, rest, tau));
                     var baseAt = ground + new Vector3(MathF.Cos(ang), MathF.Sin(ang), 0f) * (radius * 0.6f) - axis * (len * 0.25f);
                     mesh.AddCrystal(baseAt + axis * len, axis, len, radius * 0.7f, 5, StableHash.Of(key, (uint)i, 40u), R(50 + (uint)i) * MathF.Tau, stubAlpha, prism: true);
                 }
@@ -379,6 +389,21 @@ public sealed class BlizzardArt : IDisposable
                     mesh.AddCrystal(center + axis * (len * 0.5f), axis, len, radius * (0.65f + 0.25f * P(10)), 5, pk, 0f, pieceAlpha, prism: false);
                 }
             }
+        // 큰 결정을 먼저 채워서 폭풍이 겹칠 때는 잔눈부터 생략한다.
+        foreach (var storm in _storms)
+        {
+            for (uint i = 0; i < 42; i++)
+            {
+                var seed = StableHash.Of(storm.Seed, i, 175u);
+                float R(uint salt) => StableHash.ToUnit(StableHash.Of(seed, salt));
+                var t = (Math.Max(0f, storm.Age) * (0.72f + 0.68f * R(1)) + R(2)) % 1f;
+                var angle = R(3) * MathF.Tau + t * 0.76f;
+                var foot = storm.Pos + new Vector2(MathF.Cos(angle), MathF.Sin(angle) * 0.5f) * (storm.Radius * MathF.Sqrt(R(4)));
+                var tip = IceShardMesh.ToIso(iso, foot, 5f + 96f * (1f - t));
+                var axis = Vector3.Normalize(new Vector3(-0.45f, 0.52f, -1f));
+                mesh.AddCrystal(tip, axis, 0.06f + 0.12f * R(5), 0.023f, 4, seed, angle, storm.Alpha * MathF.Sin(t * MathF.PI), prism: false);
+            }
+        }
         mesh.Draw(device, toClip, iso, depth, IceTint, CrystalRim, GlowTint, CrystalGlow, viewSize, scene: viewSize.X > 0f);
     }
 

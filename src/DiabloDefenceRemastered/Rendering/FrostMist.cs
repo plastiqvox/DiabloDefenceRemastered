@@ -119,7 +119,8 @@ public sealed class FrostMist : IDisposable
                     var at = prev + d * ((i + U()) / n);
                     var side = new Vector2(-d.Y, d.X);
                     side = side.LengthSquared() > 1e-4f ? Vector2.Normalize(side) : Vector2.UnitX;
-                    Spawn(at + side * ((U() * 2f - 1f) * size * 0.35f), light.Height * (0.6f + 0.5f * U()),
+                    var height = p.Motion == MotionKind.IceLob ? IceCrystalArt.LobHeight(p, p.Age) : light.Height;
+                    Spawn(at + side * ((U() * 2f - 1f) * size * 0.35f), height * (0.78f + 0.32f * U()),
                           side * ((U() * 2f - 1f) * 10f) - Vector2.Normalize(d.LengthSquared() > 1e-4f ? d : Vector2.UnitX) * 6f,
                           now, TrailLife * (0.75f + 0.5f * U()), size * (0.7f + 0.5f * U()), TrailAlpha);
                 }
@@ -138,7 +139,7 @@ public sealed class FrostMist : IDisposable
             maxTick = Math.Max(maxTick, ev.Tick);
             if (ev.Def.Light is not { Fx: LightFx.Frost }) continue;
             var radius = ev.Radius > 0f ? ev.Radius : 48f * fx.Scale;
-            var n = Math.Clamp(10 + (int)(radius / 6f), 10, 40);
+            var n = ev.ProjectileId == "pj_frozen_bolt" ? 3 : Math.Clamp(10 + (int)(radius / 6f), 10, 40);
             for (var i = 0; i < n; i++)
             {
                 var a = (i + U() * 0.7f) / n * MathF.Tau;

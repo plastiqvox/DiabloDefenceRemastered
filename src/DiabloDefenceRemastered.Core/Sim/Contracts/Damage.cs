@@ -32,6 +32,8 @@ public enum DamageFlags : ushort
     Cold = 128,
     /// <summary>바람 원소의 발동 피해(2026-12-04 돌개바람 — 무기 칸이 없는 주인공 피해를 바람으로). 맞은 뒤 휘말림은 그대로 건다. 8 비트가 차서 열거형을 ushort 로 넓혔다.</summary>
     Wind = 256,
+    /// <summary>직격에 딸린 파편 피해. 원소와 피해 집계는 유지하고 상태 이상과 빙결 보너스는 적용하지 않는다.</summary>
+    Splash = 512,
 }
 
 /// <summary>

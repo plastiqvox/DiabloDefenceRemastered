@@ -2,7 +2,9 @@ using System.Globalization;
 using DiabloDefenceRemastered.Core.Art;
 using DiabloDefenceRemastered.Core.Sim.Heroes;
 using DiabloDefenceRemastered.Core.Sim.Progression;
+using DiabloDefenceRemastered.Loading;
 using DiabloDefenceRemastered.Rendering;
+using Microsoft.Xna.Framework.Graphics;
 
 namespace DiabloDefenceRemastered.UI;
 
@@ -225,7 +227,7 @@ public sealed class Hud(AppServices app) : IWorldBound
 
     /// <summary>
     /// 경험치 막대(2026-11-15 사용자 결정 "경험치 바는 마나 체력 구슬 위에, 디아블로에 어울리게" — v0.9 의 화면 맨 위 8px 푸른 막대를 옮김).
-    /// 두 구슬 위를 덮는 너비, 청동 테 + 금빛 채움 + 10칸 눈금(원작 2편 경험치 막대 느낌). <see cref="DrawXpBar"/>.
+    /// 두 구슬 위를 덮는 너비, 황동 테와 호박색 채움, 10칸 눈금. <see cref="DrawXpBar"/>.
     /// </summary>
     public static readonly RectF XpBox = new(10, 432, 158, 439);
     /// <summary>물약 칸(28×28 — 마나 구슬 오른쪽 아래에 맞춤).</summary>
@@ -335,22 +337,6 @@ public sealed class Hud(AppServices app) : IWorldBound
             DrawSlot(c, box, null, 0, 0, false, levelTop: true);
             c.Text(SpellKeys[k], new Vector2(box.X0 + 4, box.Y0 + 2), Theme.SmallText, Theme.TextDim);
         }
-        // 대상 안내(2026-11-15 "콘솔 게임들처럼 화면에 표시" → "아래 두지 말고 좌측에"): 화면 왼쪽, 경험치 막대·Lv 위에 [F] — 늘.
-        // 2026-11-29 소프트 타깃 + 잠금(사용자 "좌측에 키설명 추가해야할듯"): 두 줄 — [F] 짧게(잠금 전 "대상 고정", 잠근 뒤 "다음 대상"),
-        // [F] 길게 "고정 해제"(잠갔을 때만 또렷이). 할 수 없을 때는 흐리게
-        {
-            var locked = hero.TargetLocked;
-            var tapA = locked ? (Core.Sim.Weapons.TargetLockSystem.HasOtherTarget(_world!) ? 1f : 0.55f) : hero.TargetId != EntityId.None ? 1f : 0.55f;
-            var tap = new RectF(TargetPromptKey.X0, TargetPromptKey.Y0 - TargetPromptStep, TargetPromptKey.X1, TargetPromptKey.Y1 - TargetPromptStep);
-            Ui.Keycap(c, tap, TargetKey, tapA);
-            c.Text(locked ? "다음 대상" : "대상 고정", new Vector2(tap.X1 + 6, tap.Center.Y - 8), Theme.SmallText, Theme.Text, tapA);
-            var holdA = locked ? 1f : 0.5f;
-            var hold = TargetPromptKey;
-            Ui.Keycap(c, hold, TargetKey, holdA);
-            var holdLabel = c.MeasureText("길게", Theme.SmallText);
-            c.Text("길게", new Vector2(hold.X1 + 6, hold.Center.Y - 8), Theme.SmallText, Theme.TextDim, holdA);
-            c.Text("고정 해제", new Vector2(hold.X1 + 12 + holdLabel.X, hold.Center.Y - 8), Theme.SmallText, Theme.Text, holdA);
-        }
         var open = m.PassiveSlotsOpen;
         var p = 0;
         for (var i = 0; i < PassiveSlots.SlotCount && p < open; i++)
@@ -427,11 +413,11 @@ public sealed class Hud(AppServices app) : IWorldBound
             DrawOrb(c, app, ManaOrbBox, ManaOrbCell, Math.Clamp(m.Mana / m.MaxMana, 0f, 1f), m.ManaTarget, _world.Tick, ManaLiquid, ManaDark);
             Ui.Centered(c, string.Create(Inv, $"{MathF.Floor(m.Mana):0} / {MathF.Round(m.MaxMana):0}"), ManaOrbBox.Center.X, ManaOrbBox.Y1 + 2, Theme.SmallText, Theme.Text);
         }
-        DrawXpBar(c, XpBox, m.XpRatio);
+        var canTap = hero.TargetLocked ? Core.Sim.Weapons.TargetLockSystem.HasOtherTarget(_world) : hero.TargetId != EntityId.None;
+        DrawFocus(c, hero.TargetLocked, canTap, m.Level, m.XpRatio);
         var lampBuff = Lantern.ActiveBuff(_world);
         if (lampBuff is not null && Lantern.LampRules(_world) is { } lampRules)
             DrawLampBuff(c, app, lampBuff, SkillInfo.LampBuffEffect(_world, lampBuff), Lantern.HeroLamp(_world), lampRules, _world.Hero.LampBuffTime, _world.Tick);
-        Ui.Centered(c, string.Create(Inv, $"Lv {m.Level}"), XpBox.Center.X, XpBox.Y0 - 17, Theme.SmallText, XpGoldLight);
         DrawPotionSlot(c, app, m.Potions, m.PotionSlots, m.HealTarget >= 0f, BeltFlashing, _world.Tick);
         DrawPotionSlot(c, app, ManaPotionBox, ItemArt.ManaPotionSprite, ManaLiquid, "S", m.ManaPotions, m.PotionSlots, m.ManaTarget >= 0f, false, _world.Tick);
         if (m.RejuvSlots > 0) DrawPotionSlot(c, app, RejuvPotionBox, ItemArt.RejuvPotionSprite, PickupArt.RejuvColor, "D", m.RejuvPotions, m.RejuvSlots, false, false, _world.Tick);
@@ -633,12 +619,9 @@ public sealed class Hud(AppServices app) : IWorldBound
 
     /// <summary>액티브 칸 키 글자(칸 순서 = 키 순서).</summary>
     private static readonly string[] SpellKeys = ["Q", "W", "E", "R"];
-    /// <summary>대상 전환 키 글자(InputMap — S).</summary>
+    /// <summary>대상 고정·전환·해제에 쓰는 키.</summary>
     public const string TargetKey = "F";
-    /// <summary>대상 전환 안내 키 자리(화면 왼쪽, 경험치 막대 Lv 위 — 2026-11-15 "좌측에, 다른 콘솔 게임처럼").</summary>
-    public static readonly RectF TargetPromptKey = new(10, 388, 30, 408);
-    /// <summary>대상 안내 두 줄 간격(윗줄 = 짧게, 아랫줄 = 길게 — 2026-11-29).</summary>
-    public const float TargetPromptStep = 24f;
+    public static readonly RectF TargetPromptKey = new(24, 376, 52, 404);
     /// <summary>액티브 칸 크기·간격(아래 가운데, 2026-11-15).</summary>
     public const float ActiveCell = 40f, ActiveGap = 6f;
 
@@ -948,44 +931,74 @@ public sealed class Hud(AppServices app) : IWorldBound
     /// <summary>마나 구슬 수면 줄·코드 구슬 액체(푸른)·어두운 액체.</summary>
     private static readonly Rgb ManaLiquid = new(70, 120, 240);
     private static readonly Rgb ManaDark = new(20, 30, 90);
-    /// <summary>경험치 막대 채움(금빛 — 위 밝은 줄·아래 그늘 줄)·빈 홈.</summary>
-    private static readonly Rgb XpGold = new(178, 128, 46);
-    private static readonly Rgb XpGoldLight = new(238, 200, 112);
-    private static readonly Rgb XpGoldShade = new(104, 66, 22);
-    private static readonly Rgb XpTrough = new(18, 13, 10);
-    /// <summary>경험치 막대 눈금 수(원작 2편 경험치 막대처럼 10칸).</summary>
+    private static readonly Rgb XpGold = new(211, 143, 47);
+    private static readonly Rgb XpTrough = new(24, 16, 12);
     public const int XpSegments = 10;
 
-    /// <summary>
-    /// 경험치 막대(2026-11-15 사용자 결정 "디아블로에 어울리게"): 그림자 → 구슬과 같은 청동 테(바깥 밝은 청동·안쪽 어두운 줄) → 어두운 홈 →
-    /// 금빛 채움(위 1px 밝게·아래 1px 그늘) → 10칸 눈금 → 양 끝 청동 둥근 장식. 원작 그림이 아니라 코드 그림(조작판에 경험치 막대가 없음).
-    /// </summary>
-    public static void DrawXpBar(UiCanvas c, RectF box, float ratio)
+    // hud-focus.svg의 위쪽은 3배, 아래쪽은 2배 원화. 키와 글자는 기존 전투 HUD와 같은 크기로 따로 그린다.
+    private void DrawFocus(UiCanvas c, bool locked, bool canTap, int level, float ratio)
     {
-        ratio = Math.Clamp(ratio, 0f, 1f);
-        c.Fill(new RectF(box.X0 - 2, box.Y0 - 1, box.X1 + 2, box.Y1 + 3), Theme.Black, 0.45f);
-        c.Fill(new RectF(box.X0 - 2, box.Y0 - 2, box.X1 + 2, box.Y1 + 2), OrbRim);
-        c.Fill(new RectF(box.X0 - 1, box.Y0 - 1, box.X1 + 1, box.Y1 + 1), OrbRimDark);
-        c.Fill(box, XpTrough);
-        var fillX = box.X0 + box.Width * ratio;
-        if (fillX > box.X0)
+        var sheet = (app.Art as ArtServices)?.Store.Load("own/ui/hud-focus.png");
+        var key = TargetPromptKey;
+        if (sheet is not null)
+            c.Texture(sheet, FocusSource(c, 0, 0, 168, 60), new RectF(0, 368, 168, 428), Rgb.White);
+        if (HudInsignia.Sheet(app) is { } insignia)
+            HudInsignia.Draw(c, insignia, locked ? Insignia.Normal : Insignia.Empty,
+                key.Center, key.Width, canTap || locked ? Rgb.White : Theme.TextDim);
+        else UiRelief.Slot(c, key, false, 1f);
+        Ui.Centered(c, TargetKey, key.Center.X, key.Center.Y - 9.5f, Theme.BodyText, locked ? Theme.Focus : Theme.Text);
+
+        HintRow("짧게", locked ? "다음 대상" : "대상 고정", key.Center.Y - 9, canTap);
+        HintRow("길게", "고정 해제", key.Center.Y + 9, locked);
+        var label = string.Create(Inv, $"Lv {level}");
+        Ui.Centered(c, label, XpBox.Center.X + 0.5f, XpBox.Y0 - 18.5f, Theme.SmallText, Theme.Black);
+        Ui.Centered(c, label, XpBox.Center.X, XpBox.Y0 - 19.5f, Theme.SmallText, Theme.Focus);
+        DrawXpBar(c, XpBox, ratio, sheet);
+
+        void HintRow(string press, string action, float y, bool enabled)
         {
-            c.Fill(new RectF(box.X0, box.Y0, fillX, box.Y1), XpGold);
-            c.Fill(new RectF(box.X0, box.Y0, fillX, box.Y0 + 1), XpGoldLight, 0.85f);
-            c.Fill(new RectF(box.X0, box.Y1 - 1, fillX, box.Y1), XpGoldShade);
+            var pos = new Vector2(key.X1 + 17, y - 7.5f);
+            var text = new Vector2(key.X1 + 50, y - 7.5f);
+            c.Text(press, pos + Vector2.One, Theme.SmallText, Theme.Black);
+            c.Text(action, text + Vector2.One, Theme.SmallText, Theme.Black);
+            c.Text(press, pos, Theme.SmallText, Theme.Brass, enabled ? 1f : 0.68f);
+            c.Text(action, text, Theme.SmallText, Theme.Text, enabled ? 1f : 0.65f);
+        }
+    }
+
+    private static RectI FocusSource(UiCanvas c, int x0, int y0, int x1, int y1)
+    {
+        var scale = c.Scale > 2.25f ? 3 : 2;
+        var top = scale == 3 ? 0 : 252;
+        return new RectI(x0 * scale, top + y0 * scale, x1 * scale, top + y1 * scale);
+    }
+
+    /// <summary>호박색 채움 위에 10칸 눈금을 새기고 황동 테와 마름모 장식을 덧댄다.</summary>
+    public static void DrawXpBar(UiCanvas c, RectF box, float ratio, Texture2D? sheet = null)
+    {
+        c.Fill(box.Inflate(1), OrbRimDark);
+        c.Fill(box, XpTrough);
+        // 양끝 장식에 첫 경험치나 마지막 빈칸이 가려지지 않게 보이는 홈만 10등분한다.
+        var inset = sheet is null ? 0f : 6f;
+        var start = box.X0 + inset;
+        var width = box.Width - 2 * inset;
+        var fillX = start + width * Math.Clamp(ratio, 0f, 1f);
+        if (fillX > start)
+        {
+            var fill = new RectF(start, box.Y0, fillX, box.Y1);
+            if (sheet is not null) c.Texture(sheet, FocusSource(c, 10, 76, 158, 83), fill, Rgb.White);
+            else c.Fill(fill, XpGold);
+            c.Fill(new RectF(Math.Max(start, fillX - 1), box.Y0, fillX, box.Y1), Theme.Focus, 0.8f);
         }
         for (var i = 1; i < XpSegments; i++)
         {
-            var x = MathF.Round(box.X0 + box.Width * i / XpSegments);
-            c.Fill(new RectF(x - 0.5f, box.Y0, x + 0.5f, box.Y1), OrbRimDark, 0.9f);
+            var x = start + width * i / XpSegments;
+            c.Fill(new RectF(x - 0.5f, box.Y0, x + 0.5f, box.Y1), x < fillX ? OrbRimDark : Theme.Bronze, 0.55f);
         }
-        foreach (var x in (ReadOnlySpan<float>)[box.X0 - 3, box.X1 + 3])
-        {
-            var mid = new Vector2(x, (box.Y0 + box.Y1) * 0.5f);
-            c.Disc(mid, 5f, OrbRimDark);
-            c.Disc(mid, 4f, OrbRim);
-            c.Disc(mid, 2f, XpGoldLight, 0.9f);
-        }
+        if (sheet is not null)
+            c.Texture(sheet, FocusSource(c, 0, 60, 168, 75),
+                new RectF(box.X0 - 10, box.Y0 - 4, box.X1 + 10, box.Y1 + 4), Rgb.White);
+        else Ui.Outline(c, box.Inflate(1), Theme.Brass);
     }
 
     private static RectF Shrink(RectF r, float d) => new(r.X0 + d, r.Y0 + d, r.X1 - d, r.Y1 - d);

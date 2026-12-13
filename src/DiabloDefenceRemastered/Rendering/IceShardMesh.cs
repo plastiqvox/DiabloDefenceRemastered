@@ -124,6 +124,46 @@ public sealed class IceShardMesh : IDisposable
         }
     }
 
+    // 프로즌 오브의 구면은 법선을 공유하고, 결정의 음영 값(-1..1) 밖인 2로 재질을 구별한다.
+    private const int Rings = 12, Segments = 20;
+    private static readonly Vector3[] OrbNormals = BuildSphere();
+
+    private static Vector3[] BuildSphere()
+    {
+        var normals = new Vector3[(Rings + 1) * Segments];
+        for (var i = 0; i <= Rings; i++)
+        {
+            var (r, z) = MathF.SinCos(i * MathF.PI / Rings);
+            for (var j = 0; j < Segments; j++)
+            {
+                var (s, c) = MathF.SinCos(j * MathF.Tau / Segments);
+                normals[i * Segments + j] = new Vector3(c * r, s * r, z);
+            }
+        }
+        return normals;
+    }
+
+    public void AddOrb(Vector3 center, float radius, float spin, float alpha)
+    {
+        if (_count + (Rings - 1) * Segments * 6 > MaxVertices) return;
+        var (s, c) = MathF.SinCos(spin);
+        void Vertex(int index)
+        {
+            var n = OrbNormals[index];
+            var pos = center + n * radius;
+            var local = new XnaVector3(n.X * c - n.Y * s, n.X * s + n.Y * c, n.Z);
+            _verts[_count++] = new IceVertex(new XnaVector3(pos.X, pos.Y, pos.Z), new XnaVector3(n.X, n.Y, n.Z), new XnaVector2(alpha, 2f), local);
+        }
+        for (var i = 0; i < Rings; i++)
+        for (var j = 0; j < Segments; j++)
+        {
+            var a = i * Segments + j;
+            var b = i * Segments + (j + 1) % Segments;
+            if (i > 0) { Vertex(a); Vertex(a + Segments); Vertex(b); }
+            if (i < Rings - 1) { Vertex(b); Vertex(a + Segments); Vertex(b + Segments); }
+        }
+    }
+
     private void Tri(Vector3 a, Vector3 b, Vector3 c, Vector3 center, float alpha, float shade)
     {
         var n = Vector3.Cross(b - a, c - a);

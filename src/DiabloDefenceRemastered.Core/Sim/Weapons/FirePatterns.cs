@@ -153,7 +153,8 @@ internal sealed class StraightExplodePattern : IFirePattern
         for (var i = 0; i < stats.Count; i++)
         {
             var point = Targetings.FacingPoint(world, origin, 1f);
-            aim?.Aim(world, origin, i, out point, out _);
+            var target = EntityId.None;
+            aim?.Aim(world, origin, i, out point, out target);
             var dir = FirePatterns.Dir(origin, point, world.Hero.Facing);
             var p = HeroShots.Spawn(world, slotIndex, def, stats, origin, dir, stats.Speed);
             p.Motion = MotionKind.Straight;
@@ -163,6 +164,8 @@ internal sealed class StraightExplodePattern : IFirePattern
             p.ExplosionHits = hits;
             p.RepeatDamageMul = repeat;
             if (stats.Range > 0f) p.RangeLeft = stats.Range;
+            if (p.Def.Id == "pj_ice_blast")
+                IceBurst.Launch(p, target, point);
         }
         return stats.Count > 0;
     }

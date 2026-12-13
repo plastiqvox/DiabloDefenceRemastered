@@ -47,6 +47,10 @@ public static class SkillInfo
             lines.Add($"같은 적에게 겹친 폭발은 피해 {(repeat * 100f).ToString("0.#", Inv)}%");
         if (def.Base.ContainsKey("burst_min_range"))
             lines.Add("발사할 때 조준한 거리에서 폭발");
+        if (def.Base.TryGetValue("freeze", out var freeze))
+            lines.Add(def.Base.TryGetValue("splash_damage_mul", out var splash)
+                ? $"직격 빙결 {freeze:0.#}초 · 파편 피해 {splash * 100f:0}%"
+                : $"가시 범위 빙결 {freeze:0.#}초");
         if (def.Element == Element.Cold)
             lines.Add($"보스 빙결 조건 달성 시 해당 타격 피해 +{Elements.BossFreezeBonus * 100f:0}%");
         if (stats.Damage > 0f)

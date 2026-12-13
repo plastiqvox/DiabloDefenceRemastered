@@ -67,8 +67,11 @@ public sealed class DamageResolveSystem : ISimSystem
             });
             world.Presentation.Cue(new CueEvent(world.Tick, CueKind.EnemyHit, e.Pos, e.Def, e.Id));
             if (r.WeaponSlot >= 0 && r.WeaponSlot < world.RunStats.DamageByWeapon.Length) world.RunStats.DamageByWeapon[r.WeaponSlot] += applied;
-            Weapons.Procs.OnHit(world, e, r);   // 무기 CC·원소 교차(2026-12-03 재편)
-            Weapons.Elements.OnHit(world, e, r, element);   // 탐·감전 기절·냉기 얼음(2026-11-18)
+            if ((r.Flags & DamageFlags.Splash) == 0)
+            {
+                Weapons.Procs.OnHit(world, e, r);   // 무기 CC·원소 교차(2026-12-03 재편)
+                Weapons.Elements.OnHit(world, e, r, element);   // 탐·감전 기절·냉기 얼음(2026-11-18)
+            }
             if (e.Hp <= 0f)
             {
                 e.Hp = 0f;

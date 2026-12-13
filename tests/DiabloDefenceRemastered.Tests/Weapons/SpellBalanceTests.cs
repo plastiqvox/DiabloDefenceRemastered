@@ -114,6 +114,121 @@ public class SpellBalanceTests
         Assert.InRange(t.Hero.Weapons[0].Cooldown, 0.2f, 0.25f);
     }
 
+    [Fact]
+    public void IceBlast_ClearsInterveningEnemyAndBurstsAfterBounce()
+    {
+        var t = Setup("ice_blast");
+        var underFlight = Target(t, 90);
+        var landing = Target(t, 240);
+        var edge = Target(t, 240, 53);
+        t.Hero.TargetId = landing.Id;
+        t.Hero.TargetLocked = true;
+        t.HoldSpells();
+        t.Step(44); // 0.3초 시전 뒤 첫 착지를 지난 시점
+        var lob = Assert.Single(t.World.Projectiles.Items.ToArray());
+        Assert.Equal(MotionKind.IceLob, lob.Motion);
+        Assert.InRange(lob.Age / lob.Duration, 0.7f, 0.99f);
+        Assert.Equal(landing.MaxHp, landing.Hp);
+        Assert.Equal(underFlight.MaxHp, underFlight.Hp);
+        for (var i = 0; i < 10 && landing.Hp == landing.MaxHp; i++) t.Step();
+        Assert.InRange(landing.FrozenTime, 1.45f, 1.5f);
+        Assert.Equal(edge.MaxHp, edge.Hp);
+        t.Step(8);
+        Assert.Equal(65, landing.MaxHp - landing.Hp);
+        Assert.Equal(26, edge.MaxHp - edge.Hp);
+        Assert.Equal(0f, edge.FrozenTime);
+    }
+
+    [Fact]
+    public void GlacialSpike_SpikesReachOuterTargetsLaterAndStopAtWalls()
+    {
+        var t = Setup("glacial_spike");
+        var center = Target(t, 120);
+        var edge = Target(t, 120, 56);
+        var blocked = Target(t, 180);
+        t.World.Nav = new WallNav(t.World.Nav!, t.Hero.Pos.X + 155);
+        t.HoldSpells();
+        for (var i = 0; i < 50 && center.Hp == center.MaxHp; i++) t.Step();
+        Assert.Equal(156, center.MaxHp - center.Hp);
+        Assert.Equal(edge.MaxHp, edge.Hp);
+        t.Step(16);
+        Assert.Equal(156, edge.MaxHp - edge.Hp);
+        Assert.Equal(156, center.MaxHp - center.Hp);
+        Assert.Equal(blocked.MaxHp, blocked.Hp);
+    }
+
+    [Theory]
+    [InlineData(1, 26, 10, 36)]
+    [InlineData(8, 65, 26, 54)]
+    public void IceBlast_FreezesOnlyDirectHitAndSplashesOnce(int level, int damage, int splash, int radius)
+    {
+        var t = Setup("ice_blast", level);
+        var direct = Target(t, 120);
+        var near = Target(t, 120, radius - 1);
+        var far = Target(t, 120, radius + 30);
+        near.ColdStacks = Elements.FreezeStacks - 1;
+        near.ColdTime = 3f;
+        t.HoldSpells();
+        t.Step(50);
+        Assert.Equal(damage, direct.MaxHp - direct.Hp);
+        Assert.True(direct.FrozenTime > 0);
+        Assert.Equal(splash, near.MaxHp - near.Hp);
+        Assert.Equal(0f, near.FrozenTime);
+        Assert.Equal(Elements.FreezeStacks - 1, near.ColdStacks);
+        Assert.Equal(far.MaxHp, far.Hp);
+        Assert.Equal(damage + splash, t.World.RunStats.DamageByWeapon[0]);
+    }
+
+    [Fact]
+    public void IceBlast_SplashDoesNotTriggerBossFreezeBonus()
+    {
+        var t = Setup("ice_blast");
+        var direct = Target(t, 120);
+        var boss = Target(t, 120, 50, "skeleton_king");
+        t.Hero.TargetId = direct.Id;
+        t.Hero.TargetLocked = true;
+        t.HoldSpells();
+        t.Step(50);
+        Assert.Equal(26, boss.MaxHp - boss.Hp);
+        Assert.Equal(0, boss.ColdStacks);
+    }
+
+    [Theory]
+    [InlineData(95, 0)]
+    [InlineData(140, 65)]
+    public void IceBlast_WallDoesNotTriggerOrTransmitSplash(int wallX, int damage)
+    {
+        var t = Setup("ice_blast");
+        var direct = Target(t, 120);
+        var behind = Target(t, 160);
+        t.World.Nav = new WallNav(t.World.Nav!, t.Hero.Pos.X + wallX);
+        t.HoldSpells();
+        t.Step(50);
+        Assert.Equal(damage, direct.MaxHp - direct.Hp);
+        Assert.Equal(behind.MaxHp, behind.Hp);
+    }
+
+    [Theory]
+    [InlineData(1, 65, 76)]
+    [InlineData(8, 156, 116)]
+    public void GlacialSpike_FreezesWholeGroupAtFullDamage(int level, int damage, int radius)
+    {
+        var t = Setup("glacial_spike", level);
+        var direct = Target(t, 120);
+        var near = Target(t, 120, radius * 0.5f - 1);
+        var far = Target(t, 120, radius * 0.5f + 24);
+        var side = Target(t, 120 + radius - 1);
+        var outside = Target(t, 120 + radius + 24);
+        t.HoldSpells();
+        t.Step(55);
+        Assert.Equal(damage, direct.MaxHp - direct.Hp);
+        Assert.Equal(damage, near.MaxHp - near.Hp);
+        Assert.Equal(damage, side.MaxHp - side.Hp);
+        Assert.Equal(outside.MaxHp, outside.Hp);
+        Assert.True(direct.FrozenTime > 0 && near.FrozenTime > 0);
+        Assert.Equal(far.MaxHp, far.Hp);
+    }
+
     [Theory]
     [InlineData("skeleton_king")]
     [InlineData("rotfeast")]

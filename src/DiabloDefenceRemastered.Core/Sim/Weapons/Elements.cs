@@ -131,7 +131,7 @@ public static class Elements
         var s = w.Hero.Stats;
         if (e.FrozenTime > 0f) m *= 1f + FrozenBonus + MathF.Max(0f, s[StatKey.FrozenPct]);   // 산산조각(2026-12-03)이 더함
         // 보스는 얼지 않는다. 즉시 빙결 또는 중첩을 완성하는 그 냉기 타격에 한 번만 보상한다.
-        if (el == Element.Cold && e.Def.Rank is (DefRank.Boss or DefRank.Miniboss)
+        if (el == Element.Cold && (r.Flags & DamageFlags.Splash) == 0 && e.Def.Rank is (DefRank.Boss or DefRank.Miniboss)
             && (e.ColdStacks + 1 >= FreezeStacksOf(w, r)
                 || (uint)r.WeaponSlot < WeaponSlots.SlotCount && w.Hero.Weapons[r.WeaponSlot].Def?.Base.GetValueOrDefault("freeze", 0f) > 0f))
             m *= 1f + BossFreezeBonus;

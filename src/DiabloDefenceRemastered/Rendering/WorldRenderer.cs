@@ -2221,6 +2221,13 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var k = 1f - age / Math.Max(0.01f, duration);
             if (fx.Event.Def.Procedural == VolumeFireArt.DetonationEffect)
                 k *= float.Lerp(1f, detonationGain, DetonationOverlap(f, fx.Event.Pos));
+            if (_iceCrystals?.Replaces(fx.Event) == true)
+            {
+                var chip = fx.Event.ProjectileId == "pj_frozen_bolt";
+                f.ShortLights.Add(new PointLight(fx.Event.Pos, chip ? 36f : 52f + fx.Event.Radius,
+                    new Rgb(118, 196, 255), k * k * (chip ? 0.22f : 0.78f), chip ? 24f : 15f));
+                continue;
+            }
             if (fx.Event.ProjectileId is "pj_chain_lightning" or "pj_lightning")
             {
                 var chain = fx.Event.ProjectileId == "pj_chain_lightning";
@@ -2308,7 +2315,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var firePulse = chargedBolt ? 0.85f : modernLightning ? 0.42f : modernInferno ? 0.45f : modernFire ? 0.72f * (0.90f + 0.10f * MathF.Sin((p.Age + _alphaInterp * World.Dt) * 23f + p.Id.Slot)) : 1f;
             var color = modernInferno ? InfernoArt.LightColor(pl.Color, p.Age + _alphaInterp * World.Dt) : pl.Color;
             if (p.Def.Id == "pj_chain_lightning") color = LightningBoltArt.ChainLight;
-            var projectileLight = new PointLight(StaffLaunch.Pos(p, _alphaInterp), pl.Radius * (p.Scale > 0f ? p.Scale : 1f) * (modernLightning && !chargedBolt ? 0.55f : 1f), color, pl.Intensity * firePulse, pl.Height);
+            var height = p.Motion == MotionKind.IceLob ? IceCrystalArt.LobHeight(p, p.Age - (1f - _alphaInterp) * World.Dt) : pl.Height;
+            var projectileLight = new PointLight(StaffLaunch.Pos(p, _alphaInterp), pl.Radius * (p.Scale > 0f ? p.Scale : 1f) * (modernLightning && !chargedBolt ? 0.55f : 1f), color, pl.Intensity * firePulse, height);
             if (chargedBolt && modernLightning)
                 projectileLight = Fx.ChargedBolts.AdjustLight(p.Id, projectileLight, p.Age - (1f - _alphaInterp) * World.Dt);
             f.ShortLights.Add(projectileLight);
@@ -3286,7 +3294,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         // 쫓는 소환수(골렘)가 서 있으면(속도가 방향만) 공격 그림 — 2026-11-18
         var sprite = p.Motion == MotionKind.Chase && p.Def.AttackSprite is { } atk && p.Vel.LengthSquared() < 1f ? atk.Def : p.Def.Sprite?.Def;
         if (sprite is null || !Art.TryGetSprite(sprite, "", out var h)) return null;
-        var pos = ArtScale.RoundToTarget(StaffLaunch.Pos(p, _alphaInterp) - new Vector2(0f, StaffLaunch.Rise(p, 0f)), _scale);   // 주인공 탄은 손 높이에서 곧게(2026-12-03 — StaffLaunch)
+        var height = p.Motion == MotionKind.IceLob ? IceCrystalArt.LobHeight(p, p.Age - (1f - _alphaInterp) * World.Dt) : StaffLaunch.Rise(p, 0f);
+        var pos = ArtScale.RoundToTarget(StaffLaunch.Pos(p, _alphaInterp) - new Vector2(0f, height), _scale);
         if (p.Def.Id == HydraPose.BoltId) pos += HydraPose.BoltOffset(p.Vel, p.Age);
         var dir = sprite.Directions > 1 && p.Vel.LengthSquared() > 1e-6f ? FacingMath.ToColumn(p.Vel, sprite.Directions) : 0;
         var frameTime = p.Def.Id == HydraPose.BoltId ? HydraBoltFrameTime : ProjectileFrameTime;
@@ -3356,6 +3365,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
 
     private void DrawLayer7(SpriteBatch batch, WorldFrame f, Primitives prim, Matrix toTarget)
     {
+        var lightSrc = new RectI(0, 0, prim.Light.Width, prim.Light.Height);
         var w = f.World;
         var lightningMaterial = Art.Store.Load(LightningCastRibbon.MaterialFile);
         // 투사체(속도 방향 열, 주인공 투사체는 가산 한 겹 더, 적 투사체는 붉은 테)
@@ -3402,6 +3412,14 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             if (_fireball?.AddProjectile(p, _alphaInterp) == true) continue;
             if (InfernoArt.IsTarget(p)) _volumeFire?.AddHaze(p, _alphaInterp);   // 인페르노 불길 둘레 열 아지랑이(2026-12-02)
             if (_inferno?.AddProjectile(p, _alphaInterp) == true) continue;
+            if (!p.Removed && p.Motion == MotionKind.IceLob)
+            {
+                var baseAt = StaffLaunch.Pos(p, _alphaInterp);
+                var lift = IceCrystalArt.LobHeight(p, p.Age - (1f - _alphaInterp) * World.Dt);
+                var half = 16f + 0.14f * lift;
+                _alpha7.Add(new GlowDraw(prim.Light, lightSrc, new RectF(baseAt.X - half, baseAt.Y - half * 0.45f,
+                    baseAt.X + half, baseAt.Y + half * 0.45f), Rgb.Black, 0.82f - 0.007f * lift));
+            }
             if (_iceCrystals?.Add(p, _alphaInterp) == true) continue;   // 얼음 탄은 3D 결정(3D 방만 — 아니면 원화)
             if (WhirlwindArt.IsTarget(p))
             {
@@ -3446,12 +3464,15 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         if (_iceCrystals is not null)
         {
             var fxNow = (f.StageTick + _alphaInterp) * World.Dt;
-            foreach (var fx in Fx.Effects) _iceCrystals.AddBurst(fx.Event, fxNow - fx.Event.Tick * World.Dt);
+            foreach (var fx in Fx.Effects) _iceCrystals.AddBurst(fx.Event, fxNow - fx.Event.Tick * World.Dt, w.Nav);
+            foreach (var (at, r, strength) in _iceCrystals.Roots)
+                _additive.Add(new GlowDraw(prim.Light, lightSrc, new RectF(at.X - r, at.Y - r * 0.5f, at.X + r, at.Y + r * 0.5f),
+                    IceCrystalArt.BlueRim, strength));
         }
         // 얼음 탄 둘레 푸른 빛 번짐(2026-12-03 — 예전 원화의 가산 푸른 빛)
         if (_iceCrystals is not null)
             foreach (var (c, r) in _iceCrystals.Halos)
-                _additive.Add(new GlowDraw(prim.Light, new RectI(0, 0, prim.Light.Width, prim.Light.Height), new RectF(c.X - r, c.Y - r, c.X + r, c.Y + r), IceCrystalArt.HaloColor, IceCrystalArt.HaloAlpha));
+                _additive.Add(new GlowDraw(prim.Light, lightSrc, new RectF(c.X - r, c.Y - r, c.X + r, c.Y + r), IceCrystalArt.HaloColor, IceCrystalArt.HaloAlpha));
         // 주문 입자(2026-11-17 — light.fx 종류대로, 가산). 그리는 시간 = 보간된 스테이지 시간(투사체 그림과 같은 순간)
         Fx.Particles.Trails(w, f.StageTick);
         _arcs.Clear();
@@ -3545,7 +3566,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 }
                 continue;
             }
-            if (def.Sprite is null) continue;
+            if (def.Sprite is null || _iceCrystals?.Replaces(fx.Event) == true) continue;
             var age = (f.StageTick - fx.Event.Tick) * World.Dt;
             var tint = Mul(def.Tint, fx.Event.Tint == default ? Rgb.White : fx.Event.Tint);
             CollectEffect(def, age, fx.Event.Pos, fx.Scale, tint, fx.Event.Dir, 0, def.Blend == BlendKind.Additive ? _additive : _alpha7);

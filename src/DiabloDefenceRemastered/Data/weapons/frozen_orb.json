@@ -18,6 +18,7 @@
   "projectiles": [
     { "id": "pj_frozen_orb", "sprite": "d2_iceorb", "scale": 0.9, "tint": [100, 170, 255], "blend": "additive",
       "radius": 12, "turn_rate": 0, "range": 380, "blocked_by_obstacles": true, "pierce": 1,
+      "hit_effect": "fx_iceorb_explode",
       "emit": { "projectile": "pj_frozen_bolt", "interval": 0.052, "count": 1, "spin": 137.5, "damage_mul": 1.0, "end_count": 16 },
       "light": { "fx": "frost", "color": [110, 150, 255], "radius": 130, "intensity": 0.55, "height": 35 } },
     { "id": "pj_frozen_bolt", "sprite": "d2_icebolt", "scale": 0.6, "tint": [100, 170, 255], "blend": "additive",

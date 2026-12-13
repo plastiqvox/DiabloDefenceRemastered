@@ -113,21 +113,33 @@ float4 MainPS(VSOut input) : COLOR0
     {
         // 안쪽 면: 어둡고 짙은 냉기 색 — 앞면 너머로 비치는 두께
         float a = 0.22 * alpha;
-        return float4(BodyColor * (0.22 + 0.08 * jitter) * a + GlowColor * 0.18 * alpha, a);
+        return float4(BodyColor * (0.22 + 0.08 * jitter) * a + GlowColor * (HasScene > 0.5 ? 0.18 : 0.06) * alpha, a);
     }
 
     float ndl = saturate(dot(n, KeyDir));
     float fresnel = pow(1.0 - saturate(facing), 2.5);
     float3 h = normalize(KeyDir + ViewDir);
     float spec = pow(saturate(dot(n, h)), 60.0);
+    if (jitter > 1.5)
+    {
+        // 회전하는 얼음층 안쪽을 따라 휘는 흰 결, 표면에는 조명 방향을 따르는 반사점.
+        float3 q = input.Local;
+        float turbulence = VNoise(q * 2.5);
+        float band = q.z * 2.1 + turbulence + 0.45 * VNoise(q * 5.0);
+        float vein = 1.0 - smoothstep(0.0, 0.18, abs(frac(band) - 0.5));
+        float core = pow(saturate(facing), 5.0);
+        float3 ice = lerp(float3(0.025, 0.10, 0.32), float3(0.22, 0.74, 1.0), turbulence * 0.62 + ndl * 0.35);
+        ice += float3(0.55, 0.85, 1.0) * (0.32 * vein + core * 0.68 + fresnel * 1.3) + spec;
+        return float4(ice * alpha, 0.92 * alpha);
+    }
     if (HasScene < 0.5)
     {
-        float shade = 0.22 + 0.38 * ndl + 0.14 * jitter;
-        float a = saturate(0.30 + 0.55 * fresnel) * alpha;
-        float3 col = BodyColor * shade + RimColor * fresnel;
-        // 미리 곱한 알파 + 덧더함(속 푸른 빛·가장자리 야광·번쩍임 — 블룸이 번짐)
-        float3 add = (GlowColor * (0.30 + 0.15 * jitter) + RimColor * fresnel * Glow + spec * 2.2 * SpecScale) * alpha;
-        return float4(col * a + add, a);
+        float vein = 1.0 - smoothstep(0.0, 0.075, abs(VNoise(input.Local * 2.7) - 0.5));
+        float a = (0.72 + 0.25 * fresnel) * alpha;
+        float3 ice = lerp(BodyColor * float3(0.32, 0.58, 0.64), float3(0.81, 0.98, 1.0),
+                          saturate(0.18 + ndl * 0.74 + jitter * 0.28 + vein * 0.42));
+        float3 edge = RimColor * fresnel * Glow * 0.65 + spec * 2.2 * SpecScale + GlowColor * 0.045;
+        return float4(ice * a + edge * alpha, a);
     }
 
     // 속: 금(잡음 등고선 0.5 근처의 얇은 판)·뿌연 기포

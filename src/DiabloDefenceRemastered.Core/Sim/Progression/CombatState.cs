@@ -47,6 +47,7 @@ public sealed class CombatState
     public LevelUpOffer? RewardOffer;
     /// <summary>이번 틱 <c>DamageQueue</c> 에서 WP3(투사체·장판·예고)가 넣은 적 쪽 요청이 시작하는 자리(공정성 <c>hidden_hits</c> 가르기).</summary>
     public int OwnEnemyRequestsFrom = int.MaxValue;
+    internal readonly List<Projectiles.IceBurst> IceBursts = [];
     /// <summary>
     /// 만렙 시각의 밑(v0.9 — <see cref="HeroCarrier.Restore"/> 가 짐의 만렙 순번 수로 둠, 첫 방 0). 이 방에서 만렙이 된 무기의 <c>MaxedAtTick</c> = <c>Tick + MaxedBase</c>
     /// (<see cref="Build.MaxedStamp"/>) — 짐에서 푼 순번(0..MaxedBase−1)보다 늘 뒤라 새 방 첫 틱에 만렙이 되어도 "먼저 만렙이 된 무기" 순서가 섞이지 않는다.

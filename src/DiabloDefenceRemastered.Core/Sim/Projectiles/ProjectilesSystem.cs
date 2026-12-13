@@ -11,6 +11,9 @@ public static class ProjectileMotion
         var dt = World.Dt;
         switch (p.Motion)
         {
+            case MotionKind.IceLob:
+                IceBurst.Move(world, p);
+                break;
             case MotionKind.Homing:
                 if (TargetPos(world, p, out var tp))
                 {
@@ -140,6 +143,9 @@ public sealed class ProjectilesSystem : ISimSystem
     public void Tick(World world)
     {
         world.Combat.OwnEnemyRequestsFrom = world.Damage.Count;
+        var bursts = world.Combat.IceBursts;
+        for (var j = 0; j < bursts.Count; j++)
+            if (bursts[j].Advance(world)) bursts.RemoveAt(j--);
         var store = world.Projectiles;
         for (var i = 0; i < store.Count; i++)
         {
@@ -184,7 +190,7 @@ public sealed class ProjectilesSystem : ISimSystem
                 world.Presentation.Trace(new ProjectileTrace(world.Tick, p.Id, p.Def, from, p.Pos, p.BouncesLeft != bounces, ended, p.VisualLevel));
             if (ended)
             {
-                End(world, p);
+                if (p.Motion != MotionKind.IceLob || !blocked) End(world, p);
                 store.RemoveAt(i);
             }
         }
@@ -371,7 +377,11 @@ public sealed class ProjectilesSystem : ISimSystem
     {
         if (p.Faction == Faction.Hero && p.ExplodeRadius > 0f) Explode(world, p, p.Pos);
         if (p.Def.OnEnd is { } onEnd) CombatSpawner.OnEndHazard(world, p, onEnd);
-        if (p.Faction == Faction.Hero && p.Def.Emit is { EndCount: > 0 } emit) Emit(world, p, emit, emit.EndCount, 0f);
+        if (p.Faction == Faction.Hero && p.Def.Emit is { EndCount: > 0 } emit)
+        {
+            Emit(world, p, emit, emit.EndCount, 0f);
+            if (p.Def.HitEffect is { } fx) CombatFx.Effect(world, fx, p.Pos, p.Radius * 3f, default, p);
+        }
     }
 
     /// <summary>자식 뿌리기 시간(<c>ProjectileDef.Emit</c> — 2026-11-17 프로즌 오브): 쏜 다음 틱부터 <c>interval</c> 마다.</summary>
@@ -399,6 +409,11 @@ public sealed class ProjectilesSystem : ISimSystem
 
     private static void Explode(World world, Projectile p, Vector2 at)
     {
+        if (p.Motion == MotionKind.IceLob || p.Def.Id == "pj_glacial_spike")
+        {
+            IceBurst.Start(world, p);
+            return;
+        }
         var mul = p.Def.Explosion?.DamageMul ?? 1f;
         var buf = world.Combat.Query;
         var n = Math.Min(world.Spatial.Query(at, p.ExplodeRadius + MaxEnemyRadius, buf), buf.Length);
