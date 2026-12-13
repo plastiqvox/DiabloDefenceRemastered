@@ -321,6 +321,10 @@ public static class UiKeys
     public const string BlizzardImpact = "blizzard_impact";
     /// <summary>먹구름 벼락이 침(토네이도·볼텍스 — 그림 쪽 시간표, 2026-12-06 디아2 천둥, 자리 있음).</summary>
     public const string StormStrike = "storm_strike";
+    public const string StepLight = "step_light";
+    public const string StepMedium = "step_medium";
+    public const string StepHeavy = "step_heavy";
+    public const string StepWater = "step_water";
     /// <summary>촛불 주술진 촛불 하나가 붙음 · 다 켜져 버프가 걸림 · 저주 불이 걸림(2026-12-06 — 그림 쪽이 촛불 수 바뀜을 잡음, 자리 있음).</summary>
     public const string LampCandle = "lamp_candle";
     public const string LampLit = "lamp_lit";
@@ -340,6 +344,13 @@ public static class UiKeys
     public const string EquipStaff = "equip_staff";
     public const string EquipRing = "equip_ring";
 
+    public static string Step(ArmorWeight weight) => weight switch
+    {
+        ArmorWeight.Medium => StepMedium,
+        ArmorWeight.Heavy => StepHeavy,
+        _ => StepLight,
+    };
+
     /// <summary>장비 칸 종류(·무게)의 끼우기 키.</summary>
     public static string Equip(EquipKind kind, ArmorWeight weight) => kind switch
     {
@@ -355,6 +366,7 @@ public static class UiKeys
     public static IReadOnlyList<string> All { get; } =
     [
         MenuMove, MenuSelect, LevelUp, ChestOpen, ElitePack, DoorOpen, RoomClear, PotionDrink,
+        StepLight, StepMedium, StepHeavy, StepWater,
         PotionDenied, HealOnEnter, ShopBuy, ShopDenied, ChestDrop, Blink, EnemyShatter, BlizzardImpact, StormStrike, LampCandle, LampLit, LampCursed, PortalClose, PortalRedClose, PortalRedOpen, EquipOther, EquipHead, EquipBody, EquipBodyHeavy, EquipShield, EquipStaff, EquipRing,
     ];
 }

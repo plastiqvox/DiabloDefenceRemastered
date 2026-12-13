@@ -145,6 +145,15 @@
     { "id": "snd_shop_gold",   "files": ["d2/sound/item_gold.wav"],     "category": "ui" },
     { "id": "snd_flipbook",    "files": ["d2/sound/item_flippy.wav"], "category": "ui" },
     { "id": "snd_invgrab",     "files": ["d2/sound/cursor_pickup.wav"],  "category": "ui" },
+    // 디아2 실내 돌바닥. 물을 밟으면 물 튀는 소리만 따로 겹친다.
+    { "id": "snd_step_light", "category": "ambient", "volume": 0.90,
+      "files": ["d2/sound/step_light1.wav", "d2/sound/step_light2.wav", "d2/sound/step_light3.wav", "d2/sound/step_light4.wav"] },
+    { "id": "snd_step_medium", "category": "ambient", "volume": 0.90,
+      "files": ["d2/sound/step_med1.wav", "d2/sound/step_med2.wav", "d2/sound/step_med3.wav", "d2/sound/step_med4.wav"] },
+    { "id": "snd_step_heavy", "category": "ambient", "volume": 0.90,
+      "files": ["d2/sound/step_heavy1.wav", "d2/sound/step_heavy2.wav", "d2/sound/step_heavy3.wav", "d2/sound/step_heavy4.wav"] },
+    { "id": "snd_step_water", "category": "ambient", "volume": 0.24,
+      "files": ["own/sound/step_water1.wav", "own/sound/step_water2.wav", "own/sound/step_water3.wav", "own/sound/step_water4.wav"] },
     // 무덤뒤짐이 모르그의 영어 인사 세 개 중 하나. tools/make-peddler-voice.py로 합성한다.
     { "id": "snd_peddler_greet", "category": "ui",
       "files": ["own/sound/peddler_greet1.wav", "own/sound/peddler_greet2.wav", "own/sound/peddler_greet3.wav"],

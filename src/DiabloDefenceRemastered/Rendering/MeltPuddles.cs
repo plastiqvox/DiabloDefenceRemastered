@@ -90,17 +90,31 @@ public sealed class MeltPuddles : IDisposable
 
     private static float Extent(Puddle p, float age) => p.Radius * (0.85f + 0.15f * Strength(age));
 
+    public bool Contains(Vector2 pos, float now)
+    {
+        foreach (var p in _items)
+            if (Inside(p, pos, now, out _)) return true;
+        return false;
+    }
+
+    // 발소리와 물결은 같은 경계를 쓰되 물결의 재생 간격은 발소리에 적용하지 않는다.
+    private static bool Inside(Puddle p, Vector2 pos, float now, out Vector2 local)
+    {
+        local = default;
+        var age = now - p.Born;
+        if (age <= 0f || age >= Life) return false;
+        var r = Extent(p, age);
+        local = new Vector2((pos.X - p.Pos.X) / r, (pos.Y - p.Pos.Y) / (r * 0.5f));
+        return local.Length() <= StepInside * Grow(age);
+    }
+
     /// <summary>걷는 것 하나(이번 틱 자리·지난 틱 자리) — 웅덩이 안에서 움직이면 그 웅덩이에 물결(웅덩이마다 <see cref="BloodRipples.Interval"/> 초에 하나).</summary>
     public void Observe(float now, Vector2 pos, Vector2 prev)
     {
         if (_items.Count == 0 || Vector2.DistanceSquared(pos, prev) < BloodRipples.MinMove * BloodRipples.MinMove) return;
         foreach (var p in _items)
         {
-            var age = now - p.Born;
-            if (age <= 0f || now - p.LastRipple < BloodRipples.Interval) continue;
-            var r = Extent(p, age);
-            var local = new Vector2((pos.X - p.Pos.X) / r, (pos.Y - p.Pos.Y) / (r * 0.5f));
-            if (local.Length() > StepInside * Grow(age)) continue;
+            if (now - p.LastRipple < BloodRipples.Interval || !Inside(p, pos, now, out var local)) continue;
             var variation = StableHash.ToUnit(StableHash.Of(p.Seed, (uint)(now * World.TicksPerSecond)));
             p.Ripples[p.Next] = new XnaVector4(local.X, local.Y, now, variation);
             p.Next = (p.Next + 1) % p.Ripples.Length;

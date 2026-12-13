@@ -83,6 +83,19 @@
   ],
   // 소리(d2sfx.mpq — 드루이드는 d2exp.mpq. 이름은 원본 data\global\excel\sounds.txt 의 FileName). 프로즌 오브 전용 소리는 표에 없어 얼음 화살(icebolt1)
   "sounds": [
+    // 실내 돌바닥. 원본 한 걸음의 평균 음량이 경갑·중갑·판금 순으로 약 -48·-39·-36 dB라 무게별로 보정한다.
+    { "out": "d2/sound/step_light1.wav", "path": "data\\global\\sfx\\ambient\\footstep\\LightIStone1.wav", "gain": 16 },
+    { "out": "d2/sound/step_light2.wav", "path": "data\\global\\sfx\\ambient\\footstep\\LightIStone2.wav", "gain": 16 },
+    { "out": "d2/sound/step_light3.wav", "path": "data\\global\\sfx\\ambient\\footstep\\LightIStone3.wav", "gain": 16 },
+    { "out": "d2/sound/step_light4.wav", "path": "data\\global\\sfx\\ambient\\footstep\\LightIStone4.wav", "gain": 16 },
+    { "out": "d2/sound/step_med1.wav", "path": "data\\global\\sfx\\ambient\\footstep\\MedIStone1.wav", "gain": 7 },
+    { "out": "d2/sound/step_med2.wav", "path": "data\\global\\sfx\\ambient\\footstep\\MedIStone2.wav", "gain": 7 },
+    { "out": "d2/sound/step_med3.wav", "path": "data\\global\\sfx\\ambient\\footstep\\MedIStone3.wav", "gain": 7 },
+    { "out": "d2/sound/step_med4.wav", "path": "data\\global\\sfx\\ambient\\footstep\\MedIStone4.wav", "gain": 7 },
+    { "out": "d2/sound/step_heavy1.wav", "path": "data\\global\\sfx\\ambient\\footstep\\HeavyIStone1.wav", "gain": 5 },
+    { "out": "d2/sound/step_heavy2.wav", "path": "data\\global\\sfx\\ambient\\footstep\\HeavyIStone2.wav", "gain": 5 },
+    { "out": "d2/sound/step_heavy3.wav", "path": "data\\global\\sfx\\ambient\\footstep\\HeavyIStone3.wav", "gain": 5 },
+    { "out": "d2/sound/step_heavy4.wav", "path": "data\\global\\sfx\\ambient\\footstep\\HeavyIStone4.wav", "gain": 5 },
     { "out": "d2/sound/novaelec.wav",      "path": "data\\global\\sfx\\skill\\sorceress\\novaelec.wav" },
     { "out": "d2/sound/novaice.wav",       "path": "data\\global\\sfx\\skill\\sorceress\\novaice.wav" },
     { "out": "d2/sound/icebolt1.wav",      "path": "data\\global\\sfx\\skill\\sorceress\\icebolt1.wav" },

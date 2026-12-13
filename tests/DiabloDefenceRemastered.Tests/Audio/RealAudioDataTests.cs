@@ -144,6 +144,21 @@ public class RealAudioDataTests
             Assert.Equal(s.Category is "monster_hit" or "weapon_hit" ? 0.05f : 0f, s.PitchJitter);
     }
 
+    [Theory]
+    [InlineData(ArmorWeight.None, "light")]
+    [InlineData(ArmorWeight.Light, "light")]
+    [InlineData(ArmorWeight.Medium, "med")]
+    [InlineData(ArmorWeight.Heavy, "heavy")]
+    public void Footsteps_UseIndoorStoneByArmorAndSeparateSplash(ArmorWeight weight, string name)
+    {
+        var defs = RealAudioDefs();
+        var ui = defs.SoundBindings.Ui;
+        var stone = defs.Sounds.Get(ui[UiKeys.Step(weight)].Id);
+        var water = defs.Sounds.Get(ui[UiKeys.StepWater].Id);
+        Assert.Equal(Enumerable.Range(1, 4).Select(i => $"d2/sound/step_{name}{i}.wav"), stone.Files.Order());
+        Assert.Equal(Enumerable.Range(1, 4).Select(i => $"own/sound/step_water{i}.wav"), water.Files.Order());
+    }
+
     [Fact]
     public void Stage2_Bindings_MatchDesign()
     {

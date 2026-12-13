@@ -120,6 +120,10 @@
       "enemy_shatter": "snd_d2_shatter",
       // 블리자드 얼음 조각이 바닥에 닿을 때마다(2026-12-01 사용자 "둥둥 소리") — 그림 쪽 시간표, 자리에서
       "blizzard_impact": "snd_d2_blizzboom",
+      "step_light": "snd_step_light",
+      "step_medium": "snd_step_medium",
+      "step_heavy": "snd_step_heavy",
+      "step_water": "snd_step_water",
       "storm_strike":    "snd_d2_storm_thunder",   // 토네이도 먹구름 벼락마다(2026-12-06 — 볼텍스 벼락은 2026-12-07 썬더 스톰으로 옮겨 그쪽 실제 번개 소리 fx_thunder_strike)
       "lamp_candle": "snd_d2_candle", "lamp_lit": "snd_d2_ritual_lit", "lamp_cursed": "snd_d2_cursecast",   // 촛불 주술진 촛불 붙음·켜짐·저주(2026-12-06)
       // 포탈이 조여 터지며 닫힘(2026-12-02 — 그림 쪽 시간표): 도착 푸른 포탈, 적 붉은 포탈(자리 있음)

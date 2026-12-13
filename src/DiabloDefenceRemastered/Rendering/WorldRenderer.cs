@@ -182,12 +182,21 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     /// <summary>지금 맵 그리기(미리보기·디버그 겹침).</summary>
     public ArenaRenderer? Arena => _arena;
 
+    public bool InWater(Vector2 pos, float now)
+    {
+        if (_puddles?.Contains(pos, now) == true) return true;
+        if (_room is null || _arena is null) return false;
+        var tile = _arena.Iso.ToTile(pos);
+        return Core.Audio.Footsteps.OnWetStone(tile.Tx, tile.Ty);
+    }
+
     private ArtServices Art => _app.Art as ArtServices ?? throw new InvalidOperationException("그림 서비스(RenderServices.CreateArt)가 없다");
 
     /// <summary>새 월드(7.11): 맵 그림·안개 텍스처를 다시 만들고, 액트가 바뀌었으면 그림을 미리 읽는다(같은 액트면 그대로).</summary>
     public void Attach(World world)
     {
         _world = world;
+        _puddles?.Clear();
         StaffLaunch.Clear();
         _lampWispTick = -1;
         var art = Art;

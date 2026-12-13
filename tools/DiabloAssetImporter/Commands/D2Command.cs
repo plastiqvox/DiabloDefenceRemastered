@@ -106,8 +106,8 @@ internal static class D2Command
         {
             var outName = (string)entry!["out"]!;
             var c = Wav.ToPcm16(Read((string)entry["path"]!));
-            if (entry["fade_in"] is not null || entry["fade_out"] is not null)
-                Fade(c.Bytes, c.Rate, c.Channels, (double?)entry["fade_in"] ?? 0, (double?)entry["fade_out"] ?? 0);
+            if (entry["fade_in"] is not null || entry["fade_out"] is not null || entry["gain"] is not null)
+                Fade(c.Bytes, c.Rate, c.Channels, (double?)entry["fade_in"] ?? 0, (double?)entry["fade_out"] ?? 0, (double?)entry["gain"] ?? 1);
             Write(assets, outName, c.Bytes);
             sounds.Add(new SoundInfo { Path = outName, Samples = c.Samples, Rate = c.Rate, Channels = c.Channels });
             output.WriteLine($"{outName}: {c.Rate}Hz {c.Channels}ch {c.Samples} 표본");
@@ -127,7 +127,7 @@ internal static class D2Command
     /// 반복용 원본을 한 번 트는 소리로 쓸 때 앞·뒤를 서서히(2026-12-06 사용자 "바람 소리가 다 끝나면 툭 하고 끊기는데" — 디아2 토네이도·허리케인·안개 반복음은
     /// 이어 붙여 돌게 만들어져 끝이 잘려 있다). 표 줄의 <c>fade_in</c>·<c>fade_out</c>(초)만큼 부드러운 곡선(smoothstep)으로 0 에서 오르고 0 으로 내린다. 16비트 PCM, 44바이트 머리.
     /// </summary>
-    private static void Fade(byte[] wav, int rate, int channels, double inSec, double outSec)
+    private static void Fade(byte[] wav, int rate, int channels, double inSec, double outSec, double gain)
     {
         var frames = (wav.Length - 44) / 2 / channels;
         var fin = (int)(inSec * rate);
@@ -137,13 +137,14 @@ internal static class D2Command
             var g = 1.0;
             if (f < fin) g = (double)f / fin;
             if (f >= frames - fout) g = Math.Min(g, (double)(frames - 1 - f) / fout);
-            if (g >= 1.0) continue;
-            g = g * g * (3.0 - 2.0 * g);
+            if (g >= 1.0 && gain == 1.0) continue;
+            g = g * g * (3.0 - 2.0 * g) * gain;
             for (var ch = 0; ch < channels; ch++)
             {
                 var at = 44 + (f * channels + ch) * 2;
                 var s = System.Buffers.Binary.BinaryPrimitives.ReadInt16LittleEndian(wav.AsSpan(at));
-                System.Buffers.Binary.BinaryPrimitives.WriteInt16LittleEndian(wav.AsSpan(at), (short)Math.Round(s * g));
+                var sample = Math.Clamp(Math.Round(s * g), short.MinValue, short.MaxValue);
+                System.Buffers.Binary.BinaryPrimitives.WriteInt16LittleEndian(wav.AsSpan(at), (short)sample);
             }
         }
     }
