@@ -5,6 +5,7 @@
 import bpy, bmesh, json, math, os, random, re, sys
 import numpy as np
 from mathutils import Euler, Vector
+from mathutils.bvhtree import BVHTree
 
 argv = sys.argv[sys.argv.index('--') + 1:]
 SRC, MAPJ, TEX, OUT = (os.path.abspath(a) for a in argv[:4])
@@ -1032,6 +1033,7 @@ for i in range(18):
     bbm.verts.ensure_lookup_table()
     rot = Euler((math.radians(90), 0, rnd.uniform(0, 6.28))).to_matrix()
     for v in bbm.verts[n0:]: v.co = rot @ v.co + Vector((x, y, 0.028))
+for f in bbm.faces: f.smooth = True
 mesh_obj('bones', bbm, BONE)
 # 핏자국(Blender 미리보기만 — 내보내기에서 빼고 게임이 따로 그림): 게임 BloodPools 처럼 둘레 8칸이 다 열린 칸에만, 크기도 그 안(2026-11-24 "피웅덩이가 벽에")
 pool_cells = [(x, y) for (x, y) in open_cells if all((x + dx, y + dy) not in blocked for dx in (-1, 0, 1) for dy in (-1, 0, 1))] or open_cells
@@ -1051,15 +1053,38 @@ WAX = flat('wax', (0.85, 0.82, 0.74, 1), 0.6)
 CANDLES = []
 _main_rnd, rnd = rnd, random.Random(f"ossuary:{mdef['id']}:{MIRROR}")
 
+def rounded_prop(name, bm, mat):
+    """원래 배치용 망에서 곡면을 만든다. 세분화가 방의 배치 난수나 불꽃 위치를 바꾸지 않는다."""
+    for f in bm.faces: f.smooth = True
+    obj = mesh_obj(name, bm, mat)
+    mod = obj.modifiers.new('folds', 'SUBSURF')
+    mod.levels = mod.render_levels = 2
+    bpy.context.view_layer.objects.active = obj
+    bpy.ops.object.modifier_apply(modifier=mod.name)
+    return obj
+
+def simplify_prop(obj, ratio):
+    """형태를 만든 뒤 평평한 부분부터 정리한다. 원본 표면은 뼈를 얹는 높이 계산까지 유지한다."""
+    mod = obj.modifiers.new('reduce', 'DECIMATE')
+    mod.ratio = ratio
+
 def lump_dome(bm, uvl, cx, cy, rx, ry, h, rough=0.15, uvs=1.6, base=0.0):
-    """낮은 무더기(뼈 무더기): 반구를 (rx, ry, h) 로 눌러 둘레를 울퉁불퉁하게. 아랫면은 바닥 바로 밑."""
+    """촛농과 유골 더미. 바닥을 따라 가장자리가 얇아지며 윗면 전체가 하나의 질감으로 이어진다."""
     r = bmesh.ops.create_uvsphere(bm, u_segments=14, v_segments=7, radius=1.0)
     a0 = rnd.uniform(0, 6.28)
     for v in r['verts']:
         x, y, z = v.co
-        k = 1 + rough * (math.sin(3 * math.atan2(y, x) + a0) * 0.5 + rnd.uniform(-0.5, 0.5))
-        v.co = Vector((cx + x * rx * k, cy + y * ry * k, base + max(z, 0.0) * h * (0.85 + 0.3 * rnd.random()) - 0.02))
-    face_uv(bm, {f for v in r['verts'] for f in v.link_faces}, uvl, uvs, (rnd.random(), rnd.random()))
+        a = math.atan2(y, x)
+        k = 1 + rough * (math.sin(3*a + a0) + 0.6*math.cos(5*a - a0) + rnd.uniform(-0.45, 0.45))
+        peak = max(0, z)
+        rise = peak ** 1.7 * (0.86 + 0.28*rnd.random() + 0.22*x*math.cos(a0) + 0.24*y*math.sin(a0))
+        v.co = Vector((cx + x*rx*k, cy + y*ry*k, base + rise*h - min(h*0.22, 0.016)))
+    s, t = rnd.random(), rnd.random()
+    for f in {f for v in r['verts'] for f in v.link_faces}:
+        f.smooth = True
+        for loop in f.loops:
+            p = loop.vert.co
+            loop[uvl].uv = (s + (p.x-cx)/uvs, t + (p.y-cy)/uvs)
 
 NICHE_FOOT, NICHE_TOP = 0.3, 0.06   # 뼈 더미 앞면이 벽 면(0.1)에서 방 쪽으로 나온 거리 — 밑동·꼭대기(벽감 밖으로 비스듬히 쏟아짐)
 
@@ -1080,6 +1105,10 @@ def bone_niche(along_y, t, h):
         if not along_y and v.co.y < -0.03: v.co.y = -0.1 - out
         if v.co.z > h - 1e-3: v.co.z += rnd.uniform(-0.06, 0.05)    # 윗줄 해골·뼈가 고르지 않게
     face_uv(bm, bm.faces, uvl, 1.8, (rnd.random(), rnd.random()))
+    for f in bm.faces:
+        f.smooth = True
+    for e in bm.edges:
+        if e.is_manifold and e.calc_face_angle() > 0.9: e.smooth = False
     mesh_obj(f'bones_{"a" if along_y else "b"}{t}', bm, BONE_STACK)
 
 def shrouded(cx, cy, ang):
@@ -1095,13 +1124,27 @@ def shrouded(cx, cy, ang):
     for v in r['verts']:
         x, y, z = v.co
         v.co = Vector((L + 0.06 + x * 0.12, y * 0.11, max(z, -0.4) * 0.1 + 0.1))
-    ca, sa = math.cos(ang), math.sin(ang)
     for v in bm.verts:
         x, y, z = v.co
+        bottom = z < 0.08
         z += rnd.uniform(-0.008, 0.012) if z > 0.08 else 0.0
-        v.co = Vector((cx + x * ca - y * sa, cy + x * sa + y * ca, z - 0.02))
-    face_uv(bm, bm.faces, uvl, 0.9, (rnd.random(), rnd.random()))
-    mesh_obj(f'shroud{len([o for o in sc.objects if o.name.startswith("shroud")])}', bm, SHROUD)
+        v.co = Vector((x, y, -0.015 if bottom else z - 0.02))
+    off = rnd.random(), rnd.random()
+    for f in bm.faces:
+        for lp in f.loops:
+            p = lp.vert.co
+            lp[uvl].uv = (off[0]+p.x/0.9, off[1]+p.y/0.9)
+    body = rounded_prop(f'shroud{len([o for o in sc.objects if o.name.startswith("shroud")])}', bm, SHROUD)
+    for v in body.data.vertices:
+        x,y,z = v.co
+        # 어깨와 가슴을 높이고 종아리 쪽으로 천을 좁힌다. 비스듬히 묶은 자국 옆으로 천이 접힌다.
+        wrap = sum(math.exp(-((x/L + 0.32*y - b)/0.065)**2) for b in (-0.69,-0.1,0.74))
+        width = 0.89 + 0.25*math.exp(-((x/L-0.48)/0.24)**2) - 0.19*wrap
+        fold = 0.011*math.sin(35*x+10*y) + 0.006*math.cos(51*x-6*y)
+        v.co = (x, y*width, z*(width+0.12) + fold*max(0,z/0.18))
+    body.location = (cx,cy,0)
+    body.rotation_euler.z = ang
+    simplify_prop(body, 0.16)
 
 def candle_cluster(bm, uvl, cx, cy, z, n, lit):
     """녹아내린 촛불 무리: 울퉁불퉁한 촛농 웅덩이 + 높이 제각각인 초 n 개. lit 개(가장 큰 것부터)의 심지 끝을 CANDLES(게임 Tx, Ty, 높이)에."""
@@ -1115,7 +1158,9 @@ def candle_cluster(bm, uvl, cx, cy, z, n, lit):
         res = bmesh.ops.create_cone(bm, cap_ends=True, segments=8, radius1=rad * 1.15, radius2=rad, depth=hh)
         for v in res['verts']:
             v.co = Vector((x + v.co.x + rnd.uniform(-0.003, 0.003), y + v.co.y + rnd.uniform(-0.003, 0.003), z + v.co.z + hh / 2 + (rnd.uniform(-0.012, 0.004) if v.co.z > 0 else 0.0)))
-        face_uv(bm, {f for v in res['verts'] for f in v.link_faces}, uvl, 0.5, (rnd.random(), rnd.random()), long_axis=None)
+        faces = {f for v in res['verts'] for f in v.link_faces}
+        face_uv(bm, faces, uvl, 0.5, (rnd.random(), rnd.random()))
+        for f in faces: f.smooth = len(f.verts) == 4
         tops.append((hh, x, y))
     for hh, x, y in sorted(tops, reverse=True)[:lit]:
         CANDLES.append((round(x, 3), round(-y, 3), round(z + hh + 0.01, 3)))
@@ -1218,6 +1263,80 @@ if ibm.verts: mesh_obj('coffin_rings', ibm, IRON)
 else: ibm.free()
 print('coffin niches', loc_niches, flush=True)
 rnd = _oss_rnd
+def pile_details(obj, piles):
+    """완성된 더미 표면을 따라 해골과 긴 뼈를 얹는다. 방 배치와 독립된 난수로 각도와 크기를 섞는다."""
+    rand = random.Random(f"relics:{mdef['id']}:{MIRROR}")
+    surface = BVHTree.FromPolygons([v.co for v in obj.data.vertices], [p.vertices[:] for p in obj.data.polygons])
+    skulls = bmesh.new(); uv = skulls.loops.layers.uv.verify()
+    rods = bmesh.new()
+
+    def ground(x, y):
+        hit = surface.ray_cast((x,y,1), (0,0,-1))[0]
+        return Vector((x, y, max(0, hit.z) if hit else 0))
+
+    def cranium(p, radius):
+        # bone_stack 질감 첫 줄의 두개골 중심과 폭. 정면에서 뒤통수까지 둘러 붙이고 눈 자리를 들인다.
+        s, t = rand.choice(((0.052,0.093), (0.162,0.101), (0.266,0.09), (0.384,0.082), (0.496,0.095)))
+        rot = Euler((rand.uniform(0.66,1.28), rand.uniform(-0.42,0.42), rand.uniform(-0.25,1.38))).to_matrix()
+        front, right, top = (rot @ Vector(d) for d in ((0,0,1), (1,0,0), (0,1,0)))
+        prev = [skulls.verts.new(p + front*radius)]*16
+        for j in range(1, 10):
+            phi = j*math.pi/10
+            row = []
+            for i in range(16):
+                a = i*math.tau/16
+                x, y = math.cos(a)*math.sin(phi), math.sin(a)*math.sin(phi)
+                z = math.cos(phi)
+                if z > 0:
+                    z -= 0.23*math.exp(-((abs(x)-0.42)**2 + (y+0.12)**2)*14)
+                    x *= 1 - 0.32*max(0,-y)
+                row.append(skulls.verts.new(p + (right*x + top*(y*1.1) + front*z)*radius))
+            for i in range(16):
+                q = (prev[i-1], row[i-1], row[i]) if j == 1 else (prev[i-1], row[i-1], row[i], prev[i])
+                f = skulls.faces.new(q); f.smooth = True
+                for lp in f.loops:
+                    d = (lp.vert.co-p)/radius
+                    lp[uv].uv = (s + d.dot(right)*0.054, 1-t + d.dot(top)*0.056)
+            prev = row
+        skulls.faces.new(prev[::-1])
+
+    def long_bone(a, b):
+        # 바닥에 놓인 뼈 양끝은 굵고 가운데는 살짝 휜다.
+        axis = (b-a).normalized()
+        side = axis.cross(Vector((0,0,1))).normalized()
+        up = axis.cross(side)
+        prev = []
+        thick = rand.uniform(0.011,0.022)
+        for k,r in ((0,0.6),(.04,1.55),(.11,1.25),(.24,.76),(.65,.65),(.89,1.05),(.96,1.55),(1,.75)):
+            mid = a.lerp(b, k)
+            mid.z = max(mid.z, ground(mid.x, mid.y).z) + thick*(0.5+0.62*math.sin(k*math.pi))
+            row = []
+            for i in range(7):
+                angle = i*math.tau/7
+                row.append(rods.verts.new(mid + (side*math.cos(angle)+up*math.sin(angle))*thick*r))
+            if prev:
+                for i in range(7): rods.faces.new((prev[i-1],prev[i],row[i],row[i-1])).smooth = True
+            else: rods.faces.new(row[::-1])
+            prev = row
+        rods.faces.new(prev)
+
+    for cx,cy,rx,ry in piles:
+        angle = rand.uniform(0,math.tau)
+        for i in range(rand.randint(4,6)):
+            a = angle + i*2.4
+            d = 0.12 + 0.16*i
+            cranium(ground(cx+rx*d*math.cos(a),cy+ry*d*math.sin(a)), rand.uniform(.092,.129))
+        for i in range(rand.randint(24,36)):
+            a = angle + i*2.4
+            d = rand.uniform(0.12,1.06)
+            x, y = cx + rx*d*math.cos(a), cy + ry*d*math.sin(a)
+            theta = a + rand.uniform(0,math.pi)
+            half = rand.uniform(.09,.22)
+            dx, dy = half*math.cos(theta), half*math.sin(theta)
+            long_bone(ground(x-dx,y-dy),ground(x+dx,y+dy))
+    simplify_prop(mesh_obj('pile_skulls', skulls, BONE_STACK), 0.60)
+    simplify_prop(mesh_obj('pile_bones', rods, BONE), 0.40)
+
 # 뒤 벽가 바닥(벽에서 1~3칸, 문 자리·조각에 막힌 칸 빼고): 뼈 무더기·누운 시신
 back_cells = [c for c in open_cells if (c[0] <= 3 or c[1] <= 3) and not ledge(*c) and 1 <= c[0] and 1 <= c[1]
               and not (GATE[0] - 1 <= (c[1] if c[0] <= 3 else c[0]) <= GATE[1] + 1)
@@ -1225,13 +1344,24 @@ back_cells = [c for c in open_cells if (c[0] <= 3 or c[1] <= 3) and not ledge(*c
 rnd.shuffle(back_cells)
 pbm = bmesh.new(); puv = pbm.loops.layers.uv.verify()
 used = []
+piles = []
 def far(c, d): return all(abs(c[0] - u[0]) + abs(c[1] - u[1]) >= d for u in used)
 for c in back_cells:
     if len([u for u in used if u[2] == 'pile']) >= 3: break
     if not far(c, 4): continue
-    lump_dome(pbm, puv, c[0] + rnd.uniform(-0.2, 0.2), -c[1] + rnd.uniform(-0.2, 0.2), rnd.uniform(0.45, 0.8), rnd.uniform(0.4, 0.7), rnd.uniform(0.16, 0.3))
+    pile = (c[0] + rnd.uniform(-0.2, 0.2), -c[1] + rnd.uniform(-0.2, 0.2), rnd.uniform(0.45, 0.8), rnd.uniform(0.4, 0.7))
+    piles.append(pile)
+    lump_dome(pbm, puv, *pile, rnd.uniform(0.16, 0.3))
     used.append((c[0], c[1], 'pile'))
-if pbm.verts: mesh_obj('bonepile', pbm, BONE_PILE)
+if pbm.verts:
+    heap = rounded_prop('bonepile', pbm, BONE_PILE)
+    for vertex in heap.data.vertices:
+        x, y, z = vertex.co
+        if z > 0:
+            # 더미가 한 덩어리로 보이지 않게 뼈 마디 크기의 굴곡을 주고 바닥에 가까울수록 줄인다.
+            vertex.co.z += min(1,z/0.07)*(0.029*math.sin(18*x+5*y)*math.sin(17*y) + 0.014*math.cos(29*y-13*x))
+    pile_details(heap, piles)
+    simplify_prop(heap, 0.23)
 else: pbm.free()
 for c in back_cells:
     if len([u for u in used if u[2] == 'body']) >= 2: break
@@ -1265,6 +1395,18 @@ def panel(mat, c, u, v, w, h, uv=(0, 0, 1, 1)):
     s, t, e, f = uv
     panel_face(mat, (c-a-b, c+a-b, c+a+b, c-a+b), ((s,t), (e,t), (e,f), (s,f)))
 
+def grave_rail(mat, c, u, v, width, length, height):
+    """철살과 돌틀 윗면 양쪽에 폭이 좁은 사면을 둔다. 질감은 부재의 실제 길이로 잇는다."""
+    n = u.cross(v)
+    half = width*0.5
+    cut = width*0.19
+    end = v*(length/2)
+    sections = ((-half,0.006), (cut-half,height), (half-cut,height), (half,0.006))
+    for (x,z), (xx,zz) in zip(sections,sections[1:]):
+        a, b = c + u*x + n*z, c + u*xx + n*zz
+        panel_face(mat, (a-end,b-end,b+end,a+end),
+                   [(p.dot(u)/1.4,p.dot(v)/1.4) for p in (a-end,b-end,b+end,a+end)])
+
 def grave(c, u, v, width, length, opened):
     n = u.cross(v)
     panel(MORTAR, c, u, v, width + 0.08, length + 0.08)
@@ -1275,11 +1417,11 @@ def grave(c, u, v, width, length, opened):
         return
     panel(BONE_PILE, c + n * 0.005, u, v, width, length, (0, 0, 0.56, 1))
     for side in (-1, 1):
-        panel(TRIM, c + n * 0.017 + u * side * (width/2-0.07), u, v, 0.14, length)
-        panel(TRIM, c + n * 0.017 + v * side * (length/2-0.07), u, v, width-0.28, 0.14)
-        panel(IRON, c + n * 0.011 + u * side * 0.24, u, v, 0.065, length-0.28)
+        grave_rail(TRIM, c + u*side*(width/2-0.07), u, v, 0.14, length, 0.024)
+        grave_rail(TRIM, c + v*side*(length/2-0.07), v, -u, 0.14, width-0.28, 0.024)
+        grave_rail(IRON, c + u*side*0.24, u, v, 0.065, length-0.28, 0.013)
     for j in range(-3, 4):
-        panel(IRON, c + n * 0.014 + v * j * 0.29, u, v, width-0.28, 0.085)
+        grave_rail(IRON, c + v*j*0.29, v, -u, 0.085, width-0.28, 0.019)
 
 up = Vector((0, 0, 1))
 center = Vector(((N-1)/2, -(N-1)/2, 0))
@@ -1442,7 +1584,24 @@ def bone_shelf(c, n, width, height, front=False):
     s = rnd.random()
     panel(FRONT_BONES if front else BONE_STACK, p, u, up, width-0.28, height-0.28, (s,0,s+(width-0.28)/2.45,(height-0.28)/2.45))
     if height > 1.3: beam(0, height/2, width-0.28, 0.09)
+    # 장식은 모든 선반의 배치를 정한 뒤에 깎아 기존 선반의 위치와 질감 좌표를 유지한다.
+    mouldings.append((c,n,width,height,front))
 
+def shelf_trim(c,n,width,height,front):
+    """선반 상·하단에 돌림띠를 두고 세로 기둥 끝을 넓혀 돌끼리 맞물린 그늘을 만든다."""
+    u = up.cross(n)
+    bm, uv = (front_stone, front_uv) if front else (stone, stone_uv)
+    for z in (0.13, height-0.13):
+        dims = (0.12,width+0.055,0.065) if n.x else (width+0.055,0.12,0.065)
+        half = Vector(dims)*0.5
+        pos = c + up*z + n*0.214
+        stone_bm(bm, uv, pos-half, pos+half, chip=0.009, bevel=0.016, dent=0)
+        for side in (-1,1):
+            pos = c + u*side*(width/2-0.075) + up*(z + (0.08 if z < height/2 else -0.08)) + n*0.18
+            half = Vector((0.09,0.10,0.05))
+            stone_bm(bm, uv, pos-half, pos+half, chip=0.008, bevel=0.016, dent=0)
+
+mouldings = []
 for along_y in (True, False):
     for t in spots:
         surround(along_y, t, 1.3, 1.2)
@@ -1545,6 +1704,7 @@ for (tx,ty), high in wall_heights.items():
         n = Vector((dx,-dy,0))
         bone_shelf(Vector((tx,-ty,0)) + n*0.49, n, 0.98, 1.68)
 
+for moulding in mouldings: shelf_trim(*moulding)
 face_uv(stone, stone.faces, stone_uv, 1.65)
 mesh_obj('lid_crypt', stone, TRIM)
 if front_stone.verts: mesh_obj('front_shelves', front_stone, FRONT)
