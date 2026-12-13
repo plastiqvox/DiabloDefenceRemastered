@@ -308,7 +308,7 @@ public sealed record ChargeParams
 }
 
 /// <summary>
-/// 돌진(기획 8.3·6.6): 길 트임·거리 띠·또렷이 보임이면 예고(제자리 붉은 번쩍임 + 바닥 선) → 직선 돌진(시간 또는 막힐 때까지) → 멍함.
+/// 돌진(기획 8.3·6.6): 길 트임·거리 띠·또렷이 보임이면 예고(구울은 눈빛) → 직선 돌진(시간 또는 막힐 때까지) → 멍함.
 /// 돌진 중 안 보이게 되어도 끊지 않는다(시작 조건일 뿐). v0.9.4(V19, 6.20 ⑦): 달리는 동안 공격 클립을 반복하고 지나간 길로 닿음을 본다(<see cref="DashBody"/>, 돌진 하나에 한 번).
 /// </summary>
 public sealed class Charge(ChargeParams p) : IAbilityPart, IDamageInfo
@@ -332,6 +332,8 @@ public sealed class Charge(ChargeParams p) : IAbilityPart, IDamageInfo
         action.T = 0f;
         action.Hit = false;
         action.Dir = ctx.DirToHero;
+        // 예고 때의 예상 접촉 지점까지 변위. 도약 그림만 쓰며 회피한 주인공을 다시 조준하지 않는다.
+        action.Point = action.Dir * MathF.Max(0f, d - ctx.Contact - DashBody.Slack);
         self.ChargeWarn = true;
         if (p.Telegraph is { } tel && tel.Time > 0f && w.Spawner is not null)
             w.Spawner.SpawnTelegraph(new TelegraphSpawn(new EffectRef { Effect = tel.Effect }, TelegraphShape.Line, self.Pos,

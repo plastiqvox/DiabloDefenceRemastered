@@ -145,6 +145,16 @@
       ]
     },
     {
+      "id": "ghoul_charge",
+      "source": "atlas",
+      "file": "own/monsters/ghoul_charge.png",
+      "action": "charge",
+      "frame": [160, 192],
+      "directions": 8,
+      "frames": 11,
+      "origin": [80, 136]
+    },
+    {
       "id": "zombie_remaster_attack",
       "source": "atlas",
       "file": "own/monsters/zombie.png",
@@ -379,6 +389,9 @@
         },
         "walk": {
           "sprite": "zombie_remaster_walk"
+        },
+        "dash": {
+          "sprite": "ghoul_charge"
         },
         "attack": {
           "sprite": "zombie_remaster_attack",

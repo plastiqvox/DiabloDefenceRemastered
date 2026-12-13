@@ -925,8 +925,11 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         var def = e.Def;
         var a = fogA * Math.Clamp(e.Visual.AlphaMul, 0f, 1f);
         // 띄우기(2026-12-07 바람 CC): 몸 그림만 위로(빠르게 떴다 떨어짐 — 반 사인), 깊이 순서·발 그림자·잔불은 땅 자리 그대로
-        var lifted = draw - new Vector2(0f, LiftOffset(e));
-        if (!UnitFrame(def.Sprites.Def, e.Anim.Clip, e.Anim, e.Facing, def.Variant, def.Scale, lifted, out var h, out var page, out var src, out var dest)) return;
+        var charge = GhoulChargeArt.Sample(e);
+        var lifted = draw - new Vector2(0f, LiftOffset(e) + charge.Height * def.Scale);
+        var clip = charge.Frame > 0 ? ClipKind.Dash : e.Anim.Clip;
+        var facing = charge.Frame > 0 ? e.Action.Dir : e.Facing;
+        if (!UnitFrame(def.Sprites.Def, clip, e.Anim, facing, def.Variant, def.Scale, lifted, out var h, out var page, out var src, out var dest, charge.Frame)) return;
         _enemiesDrawn++;
         var tex = h.Pages[page];
         // 냉기 몸 물들이기(2026-11-19 — 가산 덧칠만으로는 하얀 해골이 하얗게 날아가 얼어 보이지 않았다): 언 적은 몸 색 × 짙은 푸름, 둔화는 비율만큼 옅은 푸름
@@ -1003,7 +1006,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             CollectEffect(curse, (f.StageTick - e.CurseTick) * World.Dt, draw, curse.Scale ?? 1f, curse.Tint, Vector2.Zero, 0, _glows);
             for (var i = start; i < _glows.Count; i++) _glows[i] = _glows[i] with { Alpha = _glows[i].Alpha * MathF.Min(1f, e.CurseTime) * fogA };
         }
-        if (e.Visual.FlashAlpha > 0f) _glows.Add(new GlowDraw(tex, src, dest, e.Visual.FlashColor, e.Visual.FlashAlpha * fogA));
+        if (charge.Alpha > 0f && _lightTex is { } light)
+            DrawGhoulEyes(light, dest, FacingMath.ToColumn(facing, 8), charge.Frame, def.Scale, charge.Tint, charge.Alpha * a);
+        else if (e.Visual.FlashAlpha > 0f) _glows.Add(new GlowDraw(tex, src, dest, e.Visual.FlashColor, e.Visual.FlashAlpha * fogA));
     }
 
     /// <summary>언 적 하늘색 후광 알파(등급 후광 <c>HaloAlpha</c> 보다 조금 약하게).</summary>
@@ -1127,6 +1132,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         foreach (var t in w.Telegraphs.Items)
         {
             if (t.Removed) continue;
+            // 구울은 눈빛으로 예고한다. 자동 회피가 읽는 돌진 선은 시뮬레이션에만 남긴다.
+            if (t.Effect?.Procedural == GhoulChargeArt.EyeEffect) continue;
             // 보스의 비폭발 예고는 실제 준비 동작에서만 그린다. 순간이동과 취소된 패턴에는 위험 원을 남기지 않는다.
             if (t.BossWarning && t.Blast.Radius <= 0f) continue;
             if (AshRainArt.TryGet(t, _alphaInterp, out var arrow)) _enemyMagic.AddRainArrow(f, arrow);
@@ -3057,6 +3064,54 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         var y = top.Y - 20f;
         _alpha7.Add(new GlowDraw(prim.Pixel, px, new RectF(top.X - 17f, y - 1f, top.X + 17f, y + 5f), Rgb.Black, 0.75f));
         _alpha7.Add(new GlowDraw(prim.Pixel, px, new RectF(top.X - 16f, y, top.X - 16f + 32f * ratio, y + 4f), color, 1f));
+    }
+
+    // 잘라낸 원화 왼쪽 위부터 잰 눈 위치(1배). 정면은 두 눈의 중점, 사선은 가까운 눈.
+    private static readonly Vector2[] GhoulEyes =
+    [
+        new(14.5f, 5.75f), new(17, 6), new(16.75f, 6.25f),
+        new(5, 7.25f), new(8.25f, 7.25f), new(10.5f, 9.5f),
+        new(1.25f, 4.25f), new(2.75f, 5.5f), new(1.5f, 5.5f),
+        new(0, 5.25f), new(2.75f, 5.25f), new(6.75f, 5.25f),
+        new(15.75f, 0), new(16.75f, 0), new(19.75f, 0),
+    ];
+
+    private void DrawGhoulEyes(Texture2D light, RectF dest, int dir, int frame, float scale, Rgb tint, float alpha)
+    {
+        var view = Math.Min(dir, 8 - dir);
+        var offset = GhoulEyes[view * 3 + frame - 1] * scale;
+        var eye = new Vector2(dir > 4 ? dest.X1 - offset.X : dest.X0 + offset.X, dest.Y0 + offset.Y);
+        var src = new RectI(0, 0, light.Width, light.Height);
+        void Glow(Vector2 p, float w, float h, Rgb color, float strength)
+        {
+            w *= scale;
+            h *= scale;
+            _additive.Add(new GlowDraw(light, src, new RectF(p.X - w, p.Y - h, p.X + w, p.Y + h), color, alpha * strength));
+        }
+
+        // 뒤에서는 얼굴 앞쪽으로 새는 빛만 보인다.
+        if (view >= 3)
+        {
+            var spill = view == 4 ? new Vector2(0, -2) : new Vector2(dir > 4 ? 2 : -2, 0);
+            Glow(eye + spill * scale, 8, 6, tint, 0.72f);
+            return;
+        }
+        Glow(eye, 8, 6, tint, 0.68f);
+        void Pupil(Vector2 p, float strength)
+        {
+            Glow(p, 2.1f, 1.5f, tint, strength);
+            Glow(p, 1.1f, 0.8f, new Rgb(255, 105, 48), strength);
+        }
+        if (view == 0)
+        {
+            Pupil(eye - Vector2.UnitX * (1.65f * scale), 1f);
+            Pupil(eye + Vector2.UnitX * (1.65f * scale), 1f);
+        }
+        else
+        {
+            Pupil(eye, 1f);
+            if (view == 1) Pupil(eye + Vector2.UnitX * ((dir > 4 ? 2 : -2) * scale), 0.65f);
+        }
     }
 
     /// <summary>둥근 빛무리 하나(가산, 기본 빛 텍스처 — 반지름 <paramref name="r"/>).</summary>

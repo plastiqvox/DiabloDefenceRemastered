@@ -93,6 +93,14 @@
                       "scale":  4
                   },
                   {
+                      "path":  "own/monsters/ghoul_charge.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/ghoul_charge.json",
+                      "scale":  4
+                  },
+                  {
                       "path":  "own/monsters/zombie.png",
                       "scale":  4
                   },

@@ -2058,7 +2058,7 @@ public struct EnemyVisual { public Rgb GlowColor; public float GlowAlpha; public
 - `EnemyThink` 8번에서 정의·등급·접두사·버프·부품이 여기에 쓴다. 렌더(WP5)는 이것만 읽고 부품 종류나 `ActionState` 를 해석하지 않는다 → 새 부품이 렌더 코드를 바꾸지 않는다.
   - 기본: 정의 `glow`·`alpha`. 등급: 정예 파랑 맥동(1.2s, 알파 0.25~0.45 — 스테이지 틱으로 계산), 우두머리 금색.
   - 겹칠 때: **접두사 발광 색 > 등급 발광 색, 맥동 주기는 등급 것**.
-  - 부품: `self_destruct` 점화 중 발광 알파 0.35↔0.9·`ForceShown`, `charge` 예고 중 붉은 `Flash`, `phase_through` 가 장애물 위(`Clearance < 0`)면 `AlphaMul` = `alpha_over`(기본 0.3, 핀드 1.0), 버프의 `overlay`는 수혜자에게 약한 오라로 표시한다. `overlay`가 없으면 `foot_ring`을 쓴다.
+  - 부품: `self_destruct` 점화 중 발광 알파 0.35↔0.9·`ForceShown`, `charge` 예고 중 붉은 `Flash`(구울은 `GhoulChargeArt`가 전신 번쩍임과 바닥 선을 눈빛으로 대체한다. 자동 회피용 선은 유지하며 도약 높이는 몸 그림에만 적용한다), `phase_through` 가 장애물 위(`Clearance < 0`)면 `AlphaMul` = `alpha_over`(기본 0.3, 핀드 1.0), 버프의 `overlay`는 수혜자에게 약한 오라로 표시한다. `overlay`가 없으면 `foot_ring`을 쓴다.
 - 맞을 때 흰 번쩍임은 WP3 가 쓰는 공통 필드 `HitFlashTime` 이고, 렌더가 `Visual` 위에 더한다. 시체에는 `CorpseSpawned` 가 그 순간의 색조·알파·발광을 복사해 간다.
 
 ### 6.7 등급·접두사 `affixes`, 버프 `buffs`

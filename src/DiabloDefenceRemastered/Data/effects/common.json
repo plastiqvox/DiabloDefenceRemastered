@@ -30,6 +30,7 @@
     { "id": "fx_spark", "sprite": "firarwex", "frames": [1, 6], "loop": false, "frame_time": 0.05, "scale": 0.6, "blend": "alpha",
       "light": { "fx": "embers", "color": [255, 160, 80], "radius_mul": 2.0, "duration": 0.25, "intensity": 0.4 } },
     { "id": "fx_warning_line", "procedural": "warning_line", "tint": [255, 40, 40], "alpha": 0.35 },
+    { "id": "fx_ghoul_eyes", "procedural": "ghoul_eyes", "tint": [255, 16, 5] },
     // 단계 2(wp4 — 이번에 한해 이 파일은 wp4). 기획 13.7: 붉은 원 예고(코드 그림 — 그리기가 telegraph 원으로 그림), 붉은색 α0.35. 블랙애시 불비
     { "id": "fx_warning_circle", "procedural": "warning_circle", "tint": [255, 40, 40], "alpha": 0.35 },
     // 감전 발동(2026-11-19 사용자 "감전 터졌을 때 효과나 효과음"): 원작 그림 없이 코드로 — 하늘에서 내리꽂는 보랏빛 번개 줄기 + 맞은 자리 섬광·튀는 전기(WorldRenderer.Strike)
