@@ -40,9 +40,6 @@ public sealed class ArtServices : IArtServices, IDisposable
     /// <summary><see cref="Fonts"/> 요청 크기 배율(<c>FontLoader.GameFontScale</c>).</summary>
     public float FontScale { get; }
 
-    private FontSystem? _systemFonts;
-    /// <summary>시스템 글꼴(맑은 고딕 — 2026-11-28 게임 글꼴을 함렛으로 바꾸며 타이틀 화면은 그대로 두려고). 처음 쓸 때 읽는다.</summary>
-    public FontSystem SystemFonts => _systemFonts ??= FontLoader.CreateSystem(null, out _);
     public MouseCursor? Cursor { get; }
 
     /// <summary>그림 배율 s(7.1).</summary>

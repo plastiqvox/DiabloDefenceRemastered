@@ -6,7 +6,7 @@ namespace DiabloDefenceRemastered.Loading;
 /// 글꼴 (설계서 8.2 "글꼴", 소유 WP5).
 /// 게임 글꼴(<see cref="Create"/>, 2026-11-28 사용자 "폰트가 촌스러워 고딕 다크 판타지 분위기에 맞게" — 견본 비교에서 함렛을 고름): 저장소에 둔 함렛(<c>OwnAssets\fonts</c> → 출력 <c>Assets\own\fonts</c>,
 /// SIL OFL 1.1, SemiBold — 가변 글꼴은 가장 가는 기본 굵기로 그려져 작은 글자가 흐렸다)을 먼저, 그 글꼴에 없는 글자(화살표·기호 등)는 시스템 글꼴로 이어 그린다(FontStashSharp 는 넣은 순서대로 글자를 찾는다).
-/// 시스템 글꼴(<see cref="CreateSystem"/>): <c>C:\Windows\Fonts\malgun.ttf</c> → <c>malgunbd.ttf</c> 순으로 찾고, 모두 없으면 <c>arial.ttf</c> + 로그 경고(한글이 네모로 보임) — 타이틀 화면이 그대로 쓴다.
+/// 시스템 대체 글꼴은 <c>C:\Windows\Fonts\malgun.ttf</c> → <c>malgunbd.ttf</c> 순으로 찾고, 모두 없으면 <c>arial.ttf</c>를 쓴다.
 /// 글꼴 묶음(.ttc)은 <c>FontSystem.AddFont(byte[])</c> 에 몇 번째 글꼴인지 고를 인자가 없어 쓰지 않는다. 크기는 부르는 쪽이 가상 크기 × 배율로 요청한다(늘 선명 — 7.3).
 /// </summary>
 public static class FontLoader
@@ -31,14 +31,6 @@ public static class FontLoader
         else log?.Warn($"FONT {GameFont} 가 없어 시스템 글꼴을 쓴다");
         AddSystem(system, hasGame ? null : log, out var hasSystem);
         loaded = hasGame || hasSystem;
-        return system;
-    }
-
-    /// <summary>시스템 글꼴만(맑은 고딕 → arial).</summary>
-    public static FontSystem CreateSystem(IAppLog? log, out bool loaded)
-    {
-        var system = new FontSystem();
-        AddSystem(system, log, out loaded);
         return system;
     }
 

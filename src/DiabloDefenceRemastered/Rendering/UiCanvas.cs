@@ -40,6 +40,16 @@ public sealed class UiCanvas(AppServices app)
 
     public void End() => Batch.End();
 
+    /// <summary>별도 효과로 글자를 그린 뒤 null로 일반 UI 배치를 복구한다.</summary>
+    internal void TextEffect(Effect? effect)
+    {
+        var size = Present;
+        effect?.Parameters["MatrixTransform"]?.SetValue(
+            Microsoft.Xna.Framework.Matrix.CreateOrthographicOffCenter(0, size.X, size.Y, 0, 0, -1));
+        Batch.End();
+        Batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.LinearClamp, null, null, effect);
+    }
+
     private SpriteBatch Batch => (_rc ?? throw new InvalidOperationException("UiCanvas.Begin 밖에서 그렸다")).Batch;
 
     /// <summary>가상 좌표 → 창 좌표.</summary>
@@ -64,12 +74,13 @@ public sealed class UiCanvas(AppServices app)
     }
 
     /// <summary>타이틀처럼 별도 서체를 쓰는 글자. 크기와 좌표는 다른 UI 글자와 같은 가상 단위다.</summary>
-    public void Text(FontSystem fonts, string text, Vector2 pos, float size, Rgb color, float alpha = 1f)
+    public void Text(FontSystem fonts, string text, Vector2 pos, float size, Rgb color, float alpha = 1f, float spacing = 0)
     {
         if (string.IsNullOrEmpty(text) || alpha <= 0f) return;
         var font = fonts.GetFont(Math.Max(1f, size * Scale));
         var p = ToScreen(pos);
-        font.DrawText(Batch, text, new XnaVector2(MathF.Round(p.X), MathF.Round(p.Y)), color.ToXna(alpha));
+        font.DrawText(Batch, text, new XnaVector2(MathF.Round(p.X), MathF.Round(p.Y)), color.ToXna(alpha),
+                      characterSpacing: spacing * Scale);
     }
 
     public void Fill(RectF rect, Rgb color, float alpha = 1f)
@@ -202,19 +213,11 @@ public sealed class UiCanvas(AppServices app)
         return new Rectangle(x0, y0, (int)MathF.Round(b.X) - x0, (int)MathF.Round(b.Y) - y0);
     }
 
-    /// <summary>
-    /// 시스템 글꼴(맑은 고딕)로 그리나(2026-11-28 — 게임 글꼴은 함렛, 타이틀 화면만 예전 글꼴). 씬 스택이 씬을 그리기 직전에 정한다(<c>GameApp</c>).
-    /// </summary>
-    public bool SystemFont { get; set; }
-
     private SpriteFontBase? Font(float size)
     {
         if (app.Art is ArtServices { HasFont: false }) return null;
-        var system = SystemFont && app.Art is ArtServices;
-        var fonts = system ? ((ArtServices)app.Art!).SystemFonts : app.Art?.Fonts;
-        if (fonts is null) return null;
-        var k = !system && app.Art is ArtServices { FontScale: var fs } ? fs : 1f;
-        return fonts.GetFont(Math.Max(1f, size * k * Scale));
+        var k = app.Art is ArtServices art ? art.FontScale : 1f;
+        return app.Art?.Fonts.GetFont(Math.Max(1f, size * k * Scale));
     }
 
     private static Texture2D MakePixel(GraphicsDevice device)

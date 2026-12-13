@@ -51,7 +51,7 @@ public static class WindowControl
 
         ApplyFrameLimit(game, options.DevRun ? 0 : settings.FrameLimit);
         game.IsMouseVisible = true;
-        game.Window.Title = "Diablo Defence Remastered";
+        game.Window.Title = "Diablo Defence Reborn";
         if (options.Background) game.InactiveSleepTime = TimeSpan.Zero;
         return graphics;
     }

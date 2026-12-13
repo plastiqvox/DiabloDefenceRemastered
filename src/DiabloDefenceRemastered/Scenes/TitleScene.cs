@@ -15,7 +15,7 @@ namespace DiabloDefenceRemastered.Scenes;
 /// </summary>
 public sealed class TitleScene(GameFlow flow) : IScene
 {
-    private readonly MenuList _menu = new(202, 282, spacing: 38, width: 280);
+    private readonly MenuList _menu = new(190, 274, spacing: 38, width: 250) { TextSize = 20 };
     private readonly TitleArt _art = new();
     private SceneStack? _stack;
     private RunSnapshotInfo? _saved;
@@ -72,7 +72,7 @@ public sealed class TitleScene(GameFlow flow) : IScene
         }
         _menu.SetItems(labels);
         _menu.SetFocus(0);
-        _menu.Top = _confirming ? 300f : _items.Count > 4 ? 270f : 282f;
+        _menu.Top = _confirming ? 300f : _items.Count > 4 ? 260f : 274f;
     }
 
     private string ActName(string actId) => flow.Defs.Stages.TryGet(actId, out var a) ? RunText.ActName(a) : actId;
@@ -171,7 +171,7 @@ public sealed class TitleScene(GameFlow flow) : IScene
     private void Fail(string why)
     {
         flow.Log.Warn($"이어 하기 못 함: {why}");
-        _notice = "이어 할 판을 읽지 못했다";
+        _notice = "저장한 게임을 불러올 수 없습니다.";
         BuildMenu();
     }
 
@@ -199,12 +199,16 @@ public sealed class TitleScene(GameFlow flow) : IScene
         if (flow.Canvas is not { } c) return;
         c.Begin(rc);
         _art.Draw(c, flow.App, _menu, (flow.Now.Value - _enterTick) / (double)World.TicksPerSecond);
-        if (_confirming) c.Text("이어 할 판이 지워진다. 새 게임을 시작할까?", new Vector2(64, 260), 12f, Theme.Text);
+        if (_confirming)
+        {
+            Ui.Centered(c, "진행 중인 게임이 삭제됩니다.", _menu.CenterX, 244, 14, Theme.Brass);
+            Ui.Centered(c, "새 게임을 시작하시겠습니까?", _menu.CenterX, 264, 16, Theme.Text);
+        }
 
         var y = _menu.Top + _menu.Items.Count * _menu.Spacing + 8;
         if (RunText.BestLine(flow.Defs, flow.ResolveHero() is { } hero && RunPlanner.Root(flow.Defs) is { } root ? flow.App.Save.BestRecord(root.Id, hero.Id) : null) is { } best)
         {
-            c.Text(best, new Vector2(64, y), 12f, Theme.Gold);
+            Ui.Centered(c, best, _menu.CenterX, y, 13, Theme.Brass);
             y += 17;
         }
         if (DisabledLine(flow.Content, flow.Defs) is { } off)
@@ -212,7 +216,7 @@ public sealed class TitleScene(GameFlow flow) : IScene
             c.Text(off, new Vector2(64, y), 10f, Theme.TextDim);
             y += 15;
         }
-        if (_notice is { } n) c.Text(n, new Vector2(64, y), 11f, Theme.Red);
+        if (_notice is { } n) Ui.Centered(c, n, _menu.CenterX, y, 13, new Rgb(235, 138, 110));
         c.End();
     }
 }

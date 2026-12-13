@@ -13,7 +13,6 @@ public sealed class TitleArt : IDisposable
     public const string CapePlateFile = "own/ui/title/cathedral-cape-cleanplate.png";
     private static readonly Rgb Ivory = new(230, 220, 201);
     private static readonly Rgb Brass = new(182, 154, 99);
-    private static readonly Rgb Iron = new(37, 43, 48);
     private static readonly Rgb Ember = new(166, 65, 37);
     // 원화 픽셀 좌표. 배경을 채우는 배율·여백을 함께 적용해 해상도별로 불빛 위치를 맞춘다.
     private static readonly Vector2[] Candles =
@@ -27,7 +26,8 @@ public sealed class TitleArt : IDisposable
     private FontSystem? _font;
     private bool _fontTried;
     private Effect? _cape;
-    private bool _capeTried;
+    private Effect? _metal;
+    private bool _effectsTried;
 
     public void Draw(UiCanvas c, AppServices app, MenuList menu, double seconds)
     {
@@ -40,7 +40,7 @@ public sealed class TitleArt : IDisposable
             var height = background.Height * scale;
             var dest = new RectF((Theme.Width - width) / 2f, (Theme.Height - height) / 2f,
                                  (Theme.Width + width) / 2f, (Theme.Height + height) / 2f);
-            EnsureCape(background.GraphicsDevice, app.Log);
+            EnsureEffects(background.GraphicsDevice, app.Log);
             var source = new RectI(0, 0, background.Width, background.Height);
             if (_cape is { } cape && art.Store.Load(CapeFile) is { } cloth && art.Store.Load(CapePlateFile) is { } plate)
             {
@@ -68,45 +68,53 @@ public sealed class TitleArt : IDisposable
         }
 
         EnsureFont();
-        Word("DIABLO", new Vector2(62, 87), 49f);
-        Word("DEFENCE", new Vector2(63, 140), 40f);
-        var x0 = 66f;
-        foreach (var ch in "REMASTERED")
-        {
-            c.Text(ch.ToString(), new Vector2(x0, 200), 11f, Brass);
-            x0 += 17.5f;
-        }
-        c.Fill(new RectF(64, 231, 297, 231.6f), Brass, 0.5f);
-        c.Disc(new Vector2(305, 231.3f), 1.8f, Brass, 0.75f);
-        c.Fill(new RectF(313, 231, 342, 231.6f), Brass, 0.25f);
+        DrawTitle(c, menu.CenterX);
+        menu.Draw(c);
 
-        for (var i = 0; i < menu.Items.Count; i++)
-        {
-            var item = menu.Items[i];
-            var r = menu.ItemRect(i);
-            var active = i == menu.Focus && item.Enabled;
-            if (active)
-            {
-                for (var j = 0; j < 20; j++)
-                    c.Fill(new RectF(r.X0 + j * r.Width / 20f, r.Y0, r.X0 + (j + 1) * r.Width / 20f, r.Y1),
-                        Brass, 0.12f * (1f - j / 20f));
-                c.Fill(new RectF(r.X0, r.Y0 + 6f, r.X0 + 1.5f, r.Y1 - 6f), Brass);
-                c.Disc(new Vector2(r.X0 + 11f, r.Center.Y), 1.5f, Brass);
-            }
-            c.Text(item.Label, new Vector2(r.X0 + 25f, r.Y0 + 3f), 18f,
-                !item.Enabled ? Theme.Grey : active ? Theme.Focus : Ivory, active ? 1f : 0.75f);
-        }
-        c.Fill(new RectF(720, 500, 920, 500.5f), Iron, 0.7f);
-        Ui.Hint(c, "[↑/↓] 고르기   [Enter] 확인", 720, 510, 10f, Theme.TextDim, 0.75f);   // 키캡(2026-12-04 문구 정리 — 다른 창의 키 안내와 같은 꼴)
+        // 오른쪽 바닥의 달빛 위에 놓이는 조작 안내는 짙은 바탕과 함께 그린다.
+        const string hint = "[↑] [↓] 이동     [Enter] 선택";
+        var widthHint = Ui.Hint(c, hint, 0, 0, 13, Ivory, draw: false);
+        var left = Theme.Width - 34 - widthHint;
+        c.Fill(new RectF(left - 12, 493, Theme.Width - 22, 526), new Rgb(10, 9, 10), 0.86f);
+        Ui.Rule(c, left - 12, Theme.Width - 22, 493, Brass, 0.65f);
+        Ui.Hint(c, hint, left, 501, 13, Ivory);
+    }
 
-        void Word(string text, Vector2 pos, float size)
+    private void DrawTitle(UiCanvas c, float center)
+    {
+        const float top = 66, bottom = 135;
+        if (_metal is { } metal)
         {
-            if (_font is { } font)
+            // 대문자가 실제로 찍히는 두 띠의 시작과 높이. 화면 픽셀 기준으로 금속 결을 입힌다.
+            metal.Parameters["Bands"]?.SetValue(new Microsoft.Xna.Framework.Vector4(top + 11, 42, bottom + 9, 34) * c.Scale);
+            metal.Parameters["Scale"]?.SetValue(c.Scale);
+            c.TextEffect(metal);
+        }
+        Word("DIABLO", top, 65, 1.6f);
+        Word("DEFENCE", bottom, 53, 1.4f);
+        if (_metal is not null) c.TextEffect(null);
+
+        // 부제 양옆은 선택지와 같은 황동 장식으로 잇는다.
+        Word("REBORN", 204, 19, 8, small: true);
+        Ui.Rule(c, center - 125, center - 75, 214, Brass);
+        Ui.Rule(c, center + 75, center + 125, 214, Brass);
+        Ui.Stud(c, center - 75, 214, Brass);
+        Ui.Stud(c, center + 75, 214, Brass);
+
+        void Word(string text, float y, float size, float spacing, bool small = false)
+        {
+            var color = small ? new Rgb(222, 176, 103) : _metal is null ? Ivory : Rgb.White;
+            if (_font is not { } font)
             {
-                c.Text(font, text, pos + new Vector2(0f, 2f), size, Rgb.Black, 0.8f);
-                c.Text(font, text, pos, size, Ivory);
+                Ui.Centered(c, text, center, y, size * 0.9f, color);
+                return;
             }
-            else c.Text(text, pos, size * 0.9f, Ivory);
+            var width = font.GetFont(size * c.Scale).MeasureString(text, characterSpacing: spacing * c.Scale).X / c.Scale;
+            var pos = new Vector2(center - width / 2f, y);
+            c.Text(font, text, pos + new Vector2(0, small ? 1 : 3), size, Rgb.Black, 0.9f, spacing);
+            c.Text(font, text, pos + new Vector2(0, small ? 0.6f : 1.5f), size, Theme.Bronze, spacing: spacing);
+            c.Text(font, text, pos - new Vector2(0, 0.6f), size, Theme.Focus, spacing: spacing);
+            c.Text(font, text, pos, size, color, spacing: spacing);
         }
     }
 
@@ -171,18 +179,26 @@ public sealed class TitleArt : IDisposable
         }
     }
 
-    private void EnsureCape(GraphicsDevice device, IAppLog log)
+    private void EnsureEffects(GraphicsDevice device, IAppLog log)
     {
-        if (_capeTried) return;
-        _capeTried = true;
-        try
+        if (_effectsTried) return;
+        _effectsTried = true;
+        _cape = Load("TitleCape", "TITLECAPE", " layers=separate");
+        _metal = Load("TitleMetal", "TITLEMETAL", "");
+
+        Effect? Load(string name, string tag, string detail)
         {
-            _cape = new Effect(device, File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Shaders", "TitleCape.mgfxo")));
-            log.Info("TITLECAPE shader=on layers=separate");
-        }
-        catch (Exception e)
-        {
-            log.Info($"TITLECAPE shader=off reason=\"{e.GetType().Name}: {e.Message}\"");
+            try
+            {
+                var effect = new Effect(device, File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Shaders", name + ".mgfxo")));
+                log.Info($"{tag} shader=on{detail}");
+                return effect;
+            }
+            catch (Exception e)
+            {
+                log.Info($"{tag} shader=off reason=\"{e.GetType().Name}: {e.Message}\"");
+                return null;
+            }
         }
     }
 
@@ -205,7 +221,9 @@ public sealed class TitleArt : IDisposable
     {
         _cape?.Dispose();
         _cape = null;
-        _capeTried = false;
+        _metal?.Dispose();
+        _metal = null;
+        _effectsTried = false;
         _font?.Dispose();
         _font = null;
         _fontTried = false;
