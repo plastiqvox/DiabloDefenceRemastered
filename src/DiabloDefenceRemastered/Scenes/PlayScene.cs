@@ -30,7 +30,7 @@ public sealed class PlayScene : IScene
     private readonly ShopWindow _shop;
     private SceneStack? _stack;
     private WorldRenderer? _renderer;
-    private readonly Core.Audio.Footsteps _footsteps = new();
+    private readonly HeroMovementAudio _movementAudio = new();
     private KeyboardMouseSource? _keys;
     private AutoplayPolicy? _policy;
     private readonly IInputSource? _input;
@@ -207,15 +207,7 @@ public sealed class PlayScene : IScene
         if (step == StageStep.Stepped)
         {
             Consume(world);
-            var hero = world.Hero;
-            var walking = !hero.Dead && hero.DashTime <= 0f && world.Outcome == RunOutcome.Running && hero.Anim.Clip == ClipKind.Walk;
-            if (_flow.App.Audio is { } audio && _footsteps.Advance(hero.Pos - hero.PrevPos, walking))
-            {
-                var weight = Core.Sim.Items.HeroLook.BodyWeight(hero.Equipment, world.Defs);
-                audio.PlayAt(Core.Audio.UiKeys.Step(weight), hero.Pos);
-                if (_renderer?.InWater(hero.Pos, world.StageTime) == true)
-                    audio.PlayAt(Core.Audio.UiKeys.StepWater, hero.Pos);
-            }
+            _movementAudio.Tick(world, _flow.App.Audio, _renderer);
         }
         LogPolicy();
         _hud.Tick();
@@ -286,7 +278,7 @@ public sealed class PlayScene : IScene
     /// </summary>
     private void AttachAll(World world)
     {
-        _footsteps.Reset();
+        _movementAudio.Reset();
         if ((object?)_renderer is IWorldBound r) r.Attach(world);
         if ((object?)_renderer?.Fx is IWorldBound fx) fx.Attach(world);
         _hud.Attach(world);

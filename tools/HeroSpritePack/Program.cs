@@ -1,6 +1,6 @@
-if (args.Length is < 2 or > 4 || args.Length >= 3 && args[2] is not ("guides" or "inspect" or "full" or "bindings" or "staff-guides" or "staff-sample" or "staff-pack" or "staff-bindings"))
+if (args.Length is < 2 or > 4 || args.Length >= 3 && args[2] is not ("guides" or "inspect" or "full" or "bindings" or "staff-guides" or "staff-sample" or "staff-pack" or "staff-bindings" or "mobility"))
 {
-    Console.Error.WriteLine("HeroSpritePack <game project> <work> [guides|inspect|full|bindings|staff-guides|staff-sample|staff-pack|staff-bindings] [ln,lu,...]");
+    Console.Error.WriteLine("HeroSpritePack <game project> <work> [guides|inspect|full|bindings|staff-guides|staff-sample|staff-pack|staff-bindings|mobility] [ln,lu,...]");
     return 64;
 }
 try
@@ -15,6 +15,7 @@ try
         case "inspect": Review.Inspect(work, looks); break;
         case "full": HeroPack.Build(project, work, looks); break;
         case "bindings": Bindings.Prepare(project, Path.Combine(work, "pack"), looks); break;
+        case "mobility": MobilityPack.Build(work); break;
         case "staff-guides": StaffSpec.Guides(project, work); break;
         case "staff-sample": StaffPacking.Build(work, sample: true); break;
         case "staff-pack": StaffPacking.Build(work, sample: false); break;

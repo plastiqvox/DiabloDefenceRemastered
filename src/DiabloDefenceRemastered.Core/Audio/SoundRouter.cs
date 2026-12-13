@@ -321,6 +321,8 @@ public static class UiKeys
     public const string BlizzardImpact = "blizzard_impact";
     /// <summary>먹구름 벼락이 침(토네이도·볼텍스 — 그림 쪽 시간표, 2026-12-06 디아2 천둥, 자리 있음).</summary>
     public const string StormStrike = "storm_strike";
+    public const string BreathLight = "breath_light";
+    public const string BreathHard = "breath_hard";
     public const string StepLight = "step_light";
     public const string StepMedium = "step_medium";
     public const string StepHeavy = "step_heavy";
@@ -366,7 +368,7 @@ public static class UiKeys
     public static IReadOnlyList<string> All { get; } =
     [
         MenuMove, MenuSelect, LevelUp, ChestOpen, ElitePack, DoorOpen, RoomClear, PotionDrink,
-        StepLight, StepMedium, StepHeavy, StepWater,
+        StepLight, StepMedium, StepHeavy, StepWater, BreathLight, BreathHard,
         PotionDenied, HealOnEnter, ShopBuy, ShopDenied, ChestDrop, Blink, EnemyShatter, BlizzardImpact, StormStrike, LampCandle, LampLit, LampCursed, PortalClose, PortalRedClose, PortalRedOpen, EquipOther, EquipHead, EquipBody, EquipBodyHeavy, EquipShield, EquipStaff, EquipRing,
     ];
 }

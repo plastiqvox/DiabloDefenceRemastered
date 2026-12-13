@@ -66,6 +66,8 @@ public sealed record ClipSetDef
 {
     public ClipDef? Idle { get; init; }
     public ClipDef? Walk { get; init; }
+    public ClipDef? Run { get; init; }
+    public ClipDef? Dash { get; init; }
     public ClipDef? Attack { get; init; }
     /// <summary>몬스터의 시전·함성·소환(원작 특수 그림). v0.2 의 cast.</summary>
     public ClipDef? Special { get; init; }
@@ -82,6 +84,8 @@ public sealed record ClipSetDef
     {
         ClipKind.Idle => Idle,
         ClipKind.Walk => Walk,
+        ClipKind.Run => Run,
+        ClipKind.Dash => Dash,
         ClipKind.Attack => Attack,
         ClipKind.Special => Special,
         ClipKind.Die => Die,

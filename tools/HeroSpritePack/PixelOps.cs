@@ -89,11 +89,11 @@ internal static int[]? ReadCuts(JsonNode job, RgbaImage image, int rows)
     }
     return cuts;
 }
-internal static RgbaImage Cell(RgbaImage image, int row, int col, int rows = 5, int[]? rowCuts = null)
+internal static RgbaImage Cell(RgbaImage image, int row, int col, int rows = 5, int[]? rowCuts = null, int[]? columns = null)
 {
-    int x = col * image.Width / 4, y = rowCuts is null ? row * image.Height / rows : rowCuts[row];
+    int x = columns?[col] ?? col * image.Width / 4, y = rowCuts is null ? row * image.Height / rows : rowCuts[row];
     var end = rowCuts is null ? (row + 1) * image.Height / rows : rowCuts[row + 1];
-    var cell = image.Crop(x, y, (col + 1) * image.Width / 4 - x, end - y);
+    var cell = image.Crop(x, y, (columns?[col + 1] ?? (col + 1) * image.Width / 4) - x, end - y);
     // 생성 시트에서 옆 칸으로 넘어온 작은 조각만 제거한다. 몸 안쪽의 얼굴·옷·장비는 보존한다.
     var seen = new bool[cell.Width * cell.Height];
     var parts = new List<(List<int> Pixels, int Left, int Top, int Right, int Bottom)>();

@@ -22,6 +22,22 @@ public sealed class HeroBlinkTests
         for (var i = 1; i < 18; i++) t.AppTick();
     }
 
+    [Theory]
+    [InlineData(5f, 3)]
+    [InlineData(25f, 5)]
+    [InlineData(60f, 8)]
+    public void SpellCost_ClampedAndReserved(float mana, int cost)
+    {
+        var t = World();
+        Assert.Equal(cost, HeroBlink.SpendForCast(t.World, mana));
+        Assert.Equal(100 - cost, t.Hero.Stamina);
+        t.Hero.Stamina = 31.5f;
+        Assert.Equal(1.5f, HeroBlink.SpendForCast(t.World, mana));
+        t.AppTick(Blink(Right));
+        Assert.True(t.Hero.DashTime > 0f);
+        Assert.Equal(0, t.Hero.Stamina);
+    }
+
     [Fact]
     public void DashMovesImmediatelyAndSlowsDown()
     {
@@ -359,6 +375,17 @@ public sealed class HeroBlinkTests
         Assert.False(r.HasErrors, string.Join("\n", r.Errors));
         var defs = r.Defs;
         var rules = defs.Rules.Hero!.Blink!;
+        var t = World(defs);
+        t.AppTick(Walk(Right));
+        Assert.Equal(80f, t.Hero.MoveSpeed);
+        var phase = t.Hero.Anim.Time;
+        t.AppTick(new PlayerCommand(Right, CommandButtons.Sprint));
+        Assert.Equal(148f, t.Hero.MoveSpeed);
+        Assert.Equal(ClipKind.Run, t.Hero.Anim.Clip);
+        Assert.True(t.Hero.Anim.Time > phase);
+        t.AppTick(Blink(Right));
+        Assert.Equal(ClipKind.Dash, t.Hero.Anim.Clip);
+        Assert.Equal(0f, t.Hero.Anim.Time);
         Assert.Equal((100f, 30f, 128f, 0.3f, 0.17f), (rules.Stamina, rules.Cost, rules.Distance, rules.Duration, rules.Invuln));
         var mastery = defs.Passives.Get("blink_mastery");
         Assert.Equal("회피 숙련", mastery.Name);

@@ -193,7 +193,7 @@ internal static class StaffPacking
         return sheet.Crop(column * side, row * (sheet.Height / rows), side, sheet.Height / rows);
     }
 
-    private static RgbaImage ReadStaffSheet(string path)
+    internal static RgbaImage ReadStaffSheet(string path)
     {
         var image = Png.Decode(File.ReadAllBytes(path));
         // 투명 원화에 기존 매트 제거를 겹치면 가는 지팡이와 보석이 깎인다. 옅은 잡음만 지운다.
@@ -202,7 +202,7 @@ internal static class StaffPacking
         return image;
     }
 
-    private static RgbaImage Flip(RgbaImage image)
+    internal static RgbaImage Flip(RgbaImage image)
     {
         var result = new RgbaImage(image.Width, image.Height);
         for (var y = 0; y < image.Height; y++) for (var x = 0; x < image.Width; x++)

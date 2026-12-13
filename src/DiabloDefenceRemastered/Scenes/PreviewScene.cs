@@ -858,12 +858,14 @@ public sealed class PreviewScene : IScene, IDisposable
     }
 
     private readonly HeroControlSystem _mobility = new();
+    private readonly HeroMovementAudio _movementAudio = new();
 
     /// <summary>기존 teleport 미리 보기 명령으로 여덟 방향 달리기와 회피를 확인한다.</summary>
     private void TickTeleport(World w)
     {
         w.Tick = (int)_now;
         _begin.Tick(w);
+        const int walkStart = 3, runStart = 15, dashStart = 58;
         var cycle = (int)(_now / 96);
         var tick = (int)_now - cycle * 96;
         var direction = Vector2.Normalize(FacingMath.FromColumn(cycle % 8, 8));
@@ -873,18 +875,29 @@ public sealed class PreviewScene : IScene, IDisposable
             w.Enemies.Clear(); w.Projectiles.Clear(); w.Pickups.Clear(); w.Lamps.Clear(); w.LampsPlaced = true;
             _renderer!.Fx.Clear();
             var rules = w.Defs.Rules.Hero!.Blink!;
-            var runUp = HeroStats.MoveSpeed(w.Hero) * rules.SprintMultiplier * (19 * World.Dt);
-            w.Hero.Pos = w.Hero.PrevPos = _teleportOrigin - direction * (HeroBlink.Distance(w.Hero, rules) * 0.5f + runUp);
+            var runUp = HeroStats.MoveSpeed(w.Hero) * World.Dt *
+                (runStart - walkStart + rules.SprintMultiplier * (dashStart - runStart));
+            w.Hero.Pos = w.Hero.PrevPos = _teleportOrigin - direction * ((HeroBlink.Distance(w.Hero, rules) + runUp) * 0.5f);
             w.Hero.Facing = direction;
             HeroBlink.Fill(w);
+            if (cycle % 2 == 1) w.Hero.Stamina *= 0.5f;   // 가벼운 호흡과 거친 호흡을 번갈아 확인한다.
+            _movementAudio.Reset();
             w.Hero.SpellCast = 0f; w.Hero.SpellCastSlot = -1; w.Hero.CastAnimSpell = null;
             w.Hero.Anim.Play(ClipKind.Idle, loop: true);
         }
         var before = w.Hero.Pos;
-        w.Command = tick is >= 8 and <= 27 ? new PlayerCommand(direction, tick == 27 ? CommandButtons.Blink : CommandButtons.Sprint) : default;
+        w.Command = tick switch
+        {
+            dashStart => new PlayerCommand(direction, CommandButtons.Blink),
+            >= runStart and < dashStart => new PlayerCommand(direction, CommandButtons.Sprint),
+            >= walkStart and < runStart => new PlayerCommand(direction),
+            _ => default,
+        };
         _mobility.Tick(w);
         Core.Sim.Movement.LocomotionSystem.MoveHero(w.Hero);
         HeroBlink.FinishMovement(w);
+        _app.Audio?.Consume(w.Presentation, w);
+        _movementAudio.Tick(w, _app.Audio, _renderer);
         foreach (ref readonly var cue in w.Presentation.Cues.AsSpan())
             if (cue.Kind == CueKind.Blink)
                 _app.Log.Info($"DASH direction={cycle % 8} from={before} to={w.Hero.Pos} stamina={w.Hero.Stamina}");

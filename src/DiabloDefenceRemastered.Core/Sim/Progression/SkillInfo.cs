@@ -38,6 +38,8 @@ public static class SkillInfo
         {
             $"주문 · 서클 {def.Circle} · {Build.ElementName(def.Element)} · 마나 {def.ManaCost.ToString("0.#", Inv)}",
         };
+        if (world.Defs.Rules.Hero?.Blink is { } mobility)
+            lines.Add($"시전 시 스태미나 최대 {HeroBlink.CastCost(def.ManaCost)} 소모 · {mobility.Cost:0} 보존");
         // 채널 주문(2026-12-07 사용자 "인페르노 같은 채널링 스킬도 직관적으로"): 처음 마나 + 누르는 동안 초당 마나
         if (stats.Channel && stats.ManaPerSec > 0f)
             lines.Add($"채널링 — 누르는 동안 쏨, 초당 마나 {stats.ManaPerSec.ToString("0.#", Inv)}");

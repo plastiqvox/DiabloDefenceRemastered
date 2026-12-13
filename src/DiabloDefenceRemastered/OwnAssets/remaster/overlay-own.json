@@ -249,6 +249,14 @@
                       "scale":  4
                   },
                   {
+                      "path":  "own/heroes/staff_mobility.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/heroes/staff_mobility.json",
+                      "scale":  4
+                  },
+                  {
                       "path":  "own/heroes/staff_unified.png",
                       "scale":  4
                   },

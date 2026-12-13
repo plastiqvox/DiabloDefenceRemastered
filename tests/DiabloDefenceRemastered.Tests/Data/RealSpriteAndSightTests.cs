@@ -96,6 +96,8 @@ public class RealSpriteAndSightTests
         }
         Assert.Equal(20, frames[hero.Clips.Die!.Sprite.Id]);
         Assert.Equal(6, frames[hero.Clips.Channel!.Sprite.Id]);
+        Assert.Equal(8, frames[hero.Clips.Run!.Sprite.Id]);
+        Assert.Equal(8, frames[hero.Clips.Dash!.Sprite.Id]);
         Assert.Equal(14f, hero.BaseRadius);
     }
 }

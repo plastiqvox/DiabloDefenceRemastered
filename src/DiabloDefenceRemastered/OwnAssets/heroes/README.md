@@ -1,5 +1,9 @@
 # 주인공 리마스터
 
+## 달리기와 회피 (2026-12-13)
+
+아홉 외형이 `staff_mobility`의 `run`과 `dash`를 공유한다. 각각 8방향 × 8프레임이다. 기존 대기·걷기·시전·채널·사망은 `staff_unified`에서 읽는다. 재패킹 방법은 `tools/HeroSpritePack/README.md`에 있다.
+
 ## 지팡이 한 벌 (2026-12-03)
 
 아홉 외형 모두 보라 지팡이 한 벌 `staff_unified`(대기 8·걷기 8·시전 16·채널 6·사망 20, 8방향)를 쓴다. 규격은 `docs/hero-staff-sprite-spec.md`, 제작 도구는 `tools/HeroSpritePack/`(staff-* 명령)이다.

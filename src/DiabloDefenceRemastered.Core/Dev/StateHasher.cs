@@ -35,7 +35,7 @@ public static class StateHasher
         h.F(hero.Stamina); h.F(hero.StaminaDelay); h.Int(hero.Sprinting ? 1 : 0); h.Int(hero.Exhausted ? 1 : 0);
         h.F(hero.DashTime); h.F(hero.DashDistance); h.V2(hero.BlinkDir); h.F(hero.BlinkInvulnTime);
         // 2026-11-15: 마나·잡은 대상·키 주문 시전
-        h.F(hero.Mana); h.F(hero.ManaIdle); h.Int((int)hero.TargetId.Key); h.F(hero.SpellCast); h.Int(hero.SpellCastSlot);
+        h.F(hero.Mana); h.F(hero.ManaIdle); h.Int((int)hero.TargetId.Key); h.F(hero.SpellCast); h.F(hero.SpellStaminaPaid); h.Int(hero.SpellCastSlot);
         h.Int(hero.ManaPotions); h.Int(hero.RejuvPotions); h.Int(hero.ManaHeal.TicksLeft); h.F(hero.ManaHeal.Remaining);
         h.F(hero.Shield); h.Int(hero.LastHitElement); h.Int(hero.PendingProcs.Count);   // 패시브 상태(2026-12-03 재편 — 보호막·원소 교차·예약 발동)
         h.Int(hero.LampBuff); h.F(hero.LampBuffTime);   // 등불 버프(2026-11-21)

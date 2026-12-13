@@ -294,7 +294,7 @@ public class ActiveSpellTests
         Assert.Equal(front1.Id, w.Hero.TargetId);                      // 끝이면 앞쪽 처음 — 뒤는 건너뜀
     }
 
-    /// <summary>시전 시간(2026-11-15 "캐스팅 모션", "시전 중 제자리"): 누른 틱에 마나·쿨을 내고 제자리, 시전이 끝나는 틱에 쏜다. 순간이동은 시전을 끊는다.</summary>
+    /// <summary>시전 시간(2026-11-15 "캐스팅 모션", "시전 중 제자리"): 누른 틱에 마나·쿨을 내고 제자리, 시전이 끝나는 틱에 쏜다. 회피 대시는 시전을 끊는다.</summary>
     [Fact]
     public void CastTime_PaysOnPress_HoldsStill_FiresAtEnd_BlinkCancels()
     {
@@ -321,7 +321,7 @@ public class ActiveSpellTests
         Assert.InRange(ticks, 17, 19);                                 // 0.3초(18틱) 시전
         Assert.Equal(1, Shots(w));                                     // 끝나는 틱에 쏨
 
-        // 시전 중 순간이동 → 끊김(HeroBlink 가 CancelCast — 낸 마나는 돌려주지 않고 쏘지도 않음)
+        // 시전 중 회피 대시 → 끊김(HeroBlink 가 CancelCast — 낸 마나는 돌려주지 않고 쏘지도 않음)
         w.Hero.Weapons[0].Cooldown = 0f;
         Step(t, CommandButtons.Spell1);
         Assert.Equal(0, w.Hero.SpellCastSlot);

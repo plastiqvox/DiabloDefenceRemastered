@@ -5,7 +5,7 @@ namespace DiabloDefenceRemastered.Core.Common;
 /// <c>Special</c> = 몬스터의 시전·함성·소환(v0.2 의 cast), <c>Cast*</c> = 주인공 시전(무기 <c>cast_clip</c>).
 /// <c>Channel</c> = 주인공 채널 주문 그림(2026-12-03 지팡이 주인공 — 그리기만 고른다. 시뮬레이션 시계는 채널 중에도 그 주문의 <c>cast_clip</c>).
 /// </summary>
-public enum ClipKind : byte { Idle, Walk, Attack, Special, Die, CastFire, CastLightning, CastMagic, Greet, Channel }
+public enum ClipKind : byte { Idle, Walk, Attack, Special, Die, CastFire, CastLightning, CastMagic, Greet, Channel, Run, Dash }
 
 [Flags]
 public enum AnimStep : byte

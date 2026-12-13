@@ -779,7 +779,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         if (hero.SpellCast > 0f || clip is ClipKind.CastFire or ClipKind.CastLightning or ClipKind.CastMagic && !anim.Done) _castFacing = hero.Facing;
         // 발사 프레임 보장(2026-12-03): 쏜 직후 바로 걸어도 단계 시전 그림의 발사 프레임을 ReleaseHold 초 보인다(그리기만 — 판은 이미 걷기).
         // 방향은 시전 때 그대로 — 걷는 쪽으로 그리면 발사 자세가 번개·탄과 딴 데를 겨눴다(2026-12-03 번개 지팡이 끝 캡처)
-        if (clip is ClipKind.Walk or ClipKind.Idle && _emerge is null && hero.CastReleaseTick >= 0 && hero.CastAnimSpell is { } spell
+        if (clip is ClipKind.Walk or ClipKind.Run or ClipKind.Idle && _emerge is null && hero.CastReleaseTick >= 0 && hero.CastAnimSpell is { } spell
             && (w.Tick - hero.CastReleaseTick + _alphaInterp) * World.Dt < ReleaseHold
             && set.Clips.Get(spell.CastClip) is { Phases: { IsCast: true } held })
             return (spell.CastClip, anim, _castFacing, alpha, held.Release!.Value);

@@ -61,6 +61,18 @@ public static class HeroBlink
         }
     }
 
+    public static int CastCost(float mana) => Math.Clamp((int)MathF.Round(mana * 0.2f), 3, 8);
+
+    // 주문은 회피 한 번을 남기고 쓴다. 거절·환불할 때는 실제로 낸 양만 돌려준다.
+    public static float SpendForCast(World world, float mana)
+    {
+        var hero = world.Hero;
+        if (world.Defs.Rules.Hero?.Blink is not { } rules || hero.Stamina <= rules.Cost) return 0f;
+        var paid = MathF.Min(CastCost(mana), hero.Stamina - rules.Cost);
+        Spend(hero, rules, paid);
+        return paid;
+    }
+
     private static void Spend(Hero hero, BlinkRulesDef rules, float cost)
     {
         hero.Stamina = MathF.Max(0f, hero.Stamina - cost);

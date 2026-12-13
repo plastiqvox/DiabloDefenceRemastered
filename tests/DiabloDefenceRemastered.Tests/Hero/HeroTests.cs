@@ -51,7 +51,7 @@ public class HeroTests
         Assert.Equal(0.05f, h.Stats[StatKey.CooldownPct], 5);
         Assert.Equal(100f, h.MaxHp);
         Assert.Equal(100f, h.Hp);
-        Assert.Equal(95f, h.Stats[StatKey.MoveSpeed]);
+        Assert.Equal(80f, h.Stats[StatKey.MoveSpeed]);
         Assert.Equal(80f, h.Stats[StatKey.PickupRadius]);   // v0.9 기획 4.1(60 → 80)
         for (var i = 0; i < WeaponSlots.SlotCount; i++) Assert.True(h.Weapons[i].IsEmpty);   // 2026-11-28 자동 스킬 없이 시작 — 첫 키 주문은 시작 마법서
         for (var i = 0; i < PassiveSlots.SlotCount; i++) Assert.True(h.Passives[i].IsEmpty);   // 특성은 칸 밖

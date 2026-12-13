@@ -120,6 +120,7 @@
       "enemy_shatter": "snd_d2_shatter",
       // 블리자드 얼음 조각이 바닥에 닿을 때마다(2026-12-01 사용자 "둥둥 소리") — 그림 쪽 시간표, 자리에서
       "blizzard_impact": "snd_d2_blizzboom",
+      "breath_light": "snd_breath_light", "breath_hard": "snd_breath_hard",
       "step_light": "snd_step_light",
       "step_medium": "snd_step_medium",
       "step_heavy": "snd_step_heavy",

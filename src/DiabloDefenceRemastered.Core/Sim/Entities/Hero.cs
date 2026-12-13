@@ -149,6 +149,7 @@ public sealed partial class Hero
     /// </summary>
     public float SpellCast;
     public float SpellCastTotal;
+    public float SpellStaminaPaid;   // 대상이 없어 발사하지 못하면 시전 시작 때 낸 만큼만 환불
     public int SpellCastSlot = -1;
     /// <summary>
     /// 채널 주문(2026-12-02 사용자 "인페르노는 키를 누르는 동안 발사 — 아우렐리온 솔처럼"): 누르고 있는 무기 칸(없으면 −1)·그동안의 이동 배율(<c>base.channel_move_mul</c>).
@@ -266,7 +267,7 @@ public sealed partial class Hero
         Array.Clear(Equipment);
         Stamina = StaminaDelay = DashTime = DashDistance = BlinkInvulnTime = 0f;
         Sprinting = Exhausted = false;
-        SpellCast = SpellCastTotal = 0f;
+        SpellCast = SpellCastTotal = SpellStaminaPaid = 0f;
         CastReleaseTick = -1;
         SpellCastSlot = -1;
         ChannelSlot = -1;

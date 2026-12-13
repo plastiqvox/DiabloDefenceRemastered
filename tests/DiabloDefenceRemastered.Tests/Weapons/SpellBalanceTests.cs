@@ -34,6 +34,38 @@ public class SpellBalanceTests
         return e;
     }
 
+    [Theory]
+    [InlineData(100f, 97f)]
+    [InlineData(31f, 30f)]
+    [InlineData(30f, 30f)]
+    [InlineData(12f, 12f)]
+    public void Inferno_UsesStaminaOnlyOnce_ReservesOneDash(float before, float expected)
+    {
+        var t = Setup("inferno");
+        t.Hero.Stamina = before;
+        t.HoldSpells();
+        t.Step(10);
+        Assert.Equal(0, t.Hero.ChannelSlot);
+        Assert.Equal(expected, t.Hero.Stamina);
+        Assert.True(t.Hero.Mana < 95f);
+    }
+
+    [Fact]
+    public void NoTarget_RefundsOnlyWhatWasPaid_AndOnlyOnce()
+    {
+        var t = Setup("bone_spirit");
+        t.Hero.Stamina = 32f;
+        t.HoldSpells();
+        t.Step();
+        Assert.Equal(30f, t.Hero.Stamina);
+        Assert.Equal(2f, t.Hero.SpellStaminaPaid);
+        t.World.Command = default;
+        t.Step(35);
+        Assert.Equal(0f, t.Hero.SpellStaminaPaid);
+        Assert.Equal(32f, t.Hero.Stamina);
+        Assert.Equal(0f, t.Hero.Weapons[0].Cooldown);
+    }
+
     [Fact]
     public void Fireball_OverlapIsDiscountedPerTargetAndCast()
     {

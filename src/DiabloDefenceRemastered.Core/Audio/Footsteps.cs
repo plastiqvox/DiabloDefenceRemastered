@@ -5,7 +5,7 @@ namespace DiabloDefenceRemastered.Core.Audio;
 /// <summary>주인공이 실제로 걸은 거리만 센다. 시뮬레이션이 진행된 틱마다 한 번 호출한다.</summary>
 public sealed class Footsteps
 {
-    // 기본 95 px/s, 걷기 8프레임 × 0.1초에 두 걸음. 첫 착지는 한 프레임 뒤.
+    // 재생 기준 95 px/s, 걷기·달리기 8프레임 × 0.1초에 두 걸음. 첫 착지는 한 프레임 뒤.
     private const float Stride = 38f;
     private float _remaining = Stride / 4f;
     private int _idleTicks;

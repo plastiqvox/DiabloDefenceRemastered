@@ -119,11 +119,13 @@ public sealed class WeaponsSystem : ISimSystem
         // 다른 주문 시전·회피 중에는 새로 시작하지 않는다
         if (!idle || !CanCast(hero, slot)) return;
         world.Combat.KeyCasts++;
-        // 누른 틱에 마나·쿨을 낸다(시전 중 다시 누르기·다른 칸과 겹치기 방지)
+        // 누른 틱에 마나·스태미나와 쿨을 낸다(시전 중 다시 누르기·다른 칸과 겹치기 방지)
         hero.Mana -= def.ManaCost;
+        hero.SpellStaminaPaid = HeroBlink.SpendForCast(world, def.ManaCost);
         hero.ManaIdle = 0f;
         if (stats.Channel)
         {
+            hero.SpellStaminaPaid = 0f;   // 채널은 즉시 시작하며 유지 중에는 마나만 소모한다.
             // 채널 시작: 쿨은 멈출 때(떼거나 마나 부족) 돈다. 첫 조준 = 무기 조준(가까운 적, 없으면 바라보는 쪽)
             hero.ChannelSlot = i;
             hero.ChannelMoveMul = stats.ChannelMoveMul;
@@ -152,12 +154,15 @@ public sealed class WeaponsSystem : ISimSystem
         hero.CastAnimSpell = def;
     }
 
-    /// <summary>시전이 끝나 쏜다. 쏠 대상이 없어 못 쏘면(유도형 등) 낸 마나·쿨을 돌려준다.</summary>
+    /// <summary>시전이 끝나 쏜다. 쏠 대상이 없어 못 쏘면(유도형 등) 낸 마나·스태미나와 쿨을 돌려준다.</summary>
     private static void Release(World world, Hero hero, int i, ref WeaponSlot slot, WeaponDef def, IFirePattern pattern, in WeaponStats stats)
     {
         slot.Pattern.Counter = 0;
+        var paid = hero.SpellStaminaPaid;
+        hero.SpellStaminaPaid = 0f;
         if (!pattern.Fire(world, i, ref slot, stats))
         {
+            if (paid > 0f) hero.Stamina = MathF.Min(HeroBlink.MaxStamina(world), hero.Stamina + paid);
             hero.Mana = MathF.Min(MathF.Max(0f, hero.Stats[StatKey.MaxMana]), hero.Mana + def.ManaCost);
             slot.Cooldown = 0f;
             return;
@@ -194,10 +199,10 @@ public sealed class WeaponsSystem : ISimSystem
         slot.Cooldown = stats.HasCooldown ? stats.Cooldown : 0f;
     }
 
-    /// <summary>시전을 끊는다(회피 대시). 낸 마나·쿨은 돌려주지 않는다.</summary>
+    /// <summary>시전을 끊는다(회피 대시). 낸 마나·스태미나와 쿨은 돌려주지 않는다.</summary>
     public static void CancelCast(Hero hero)
     {
-        hero.SpellCast = 0f;
+        hero.SpellCast = hero.SpellStaminaPaid = 0f;
         hero.SpellCastSlot = -1;
     }
 }

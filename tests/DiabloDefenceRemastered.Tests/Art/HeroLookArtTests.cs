@@ -43,6 +43,8 @@ public class HeroLookArtTests
             Assert.Equal(file, set.Clips.CastFire!.Sprite.Def.File);
             Assert.Equal(file, set.Clips.Die!.Sprite.Def.File);
             Assert.Equal(file, set.Clips.Channel!.Sprite.Def.File);
+            Assert.Equal("run", set.Clips.Run!.Sprite.Def.Action);
+            Assert.Equal("dash", set.Clips.Dash!.Sprite.Def.Action);
             Assert.Equal(main.Clips.CastFire!.Phases, set.Clips.CastFire.Phases);
         }
     }

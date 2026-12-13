@@ -5,6 +5,22 @@ namespace DiabloDefenceRemastered.Tests.Audio;
 
 public class FootstepsTests
 {
+    [Fact]
+    public void SprintBreathing_IntervalsSurviveKeyTaps_AndCoolDownOnce()
+    {
+        var b = new SprintBreathing();
+        for (var i = 0; i < 35; i++) Assert.Null(b.Advance(true, 1f));
+        Assert.Equal(UiKeys.BreathLight, b.Advance(true, 1f));
+        Assert.Null(b.Advance(false, 0.3f));
+        for (var i = 0; i < 81; i++) Assert.Null(b.Advance(true, 0.3f));
+        Assert.Equal(UiKeys.BreathHard, b.Advance(true, 0.3f));
+        for (var i = 0; i < 62; i++) Assert.Null(b.Advance(false, 0.3f));
+        Assert.Equal(UiKeys.BreathLight, b.Advance(false, 0.3f));
+        for (var i = 0; i < 120; i++) Assert.Null(b.Advance(false, 1f));
+        b.Reset();
+        Assert.Null(b.Advance(true, 0.2f));
+    }
+
     [Theory]
     [InlineData(1, 0)]
     [InlineData(0, 1)]

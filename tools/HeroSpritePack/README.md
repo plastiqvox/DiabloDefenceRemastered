@@ -1,5 +1,13 @@
 # 주인공 리마스터 패킹
 
+## 달리기와 회피 (2026-12-13)
+
+`dotnet run --project tools/HeroSpritePack -c Release -- src/DiabloDefenceRemastered <work> mobility`
+
+- 작업 폴더는 저장소 옆 `art-previews/DiabloDefenceRemastered/hero-mobility-20261213`이다. `prompts.json`과 원화 `d0.png`~`d4.png` 및 `registration.json`을 보관한다.
+- 각 시트는 4열로 달리기 8장과 회피 8장을 담는다. 원화 전체 좌표로 발 축과 보석 위치를 지정한다. 한 방향에 한 배율을 쓰고, 반대편 세 방향은 발 축을 기준으로 반전한다.
+- 4x·2x·1x 검사를 통과하면 `pack/heroes`와 `pack/remaster/own/heroes`에 `staff_mobility` PNG와 JSON을 쓴다. 게임에 설치할 때는 같은 구조로 `OwnAssets`에 복사한다. 기존 `staff_unified`는 유지한다.
+
 ## 지팡이 통합 규격 · 남쪽 시전 우선 검수 (2026-12-03 개정)
 
 새 작업은 [지팡이 주인공 규격](../../docs/hero-staff-sprite-spec.md)을 따른다. 아래의 기존 12프레임 제작 기록과 별도 프로필이다. 현재 결과물은 남쪽 시전 한 시트의 검수용 시안이며 게임에는 설치하지 않았다.
