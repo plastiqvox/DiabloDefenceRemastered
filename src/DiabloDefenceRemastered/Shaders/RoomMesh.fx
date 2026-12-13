@@ -27,6 +27,8 @@ float NormalStrength;
 float NormalLength;   // 법선 패스에 적는 법선 길이 — 1 = 보통, 0.75 = 앞 두 변 벽 front 표시(LightAdd 가 감싸는 빛으로 비춤, 2026-12-03 — 예전엔 알파 0 "법선 없음")
 float4 Roughness;     // 홈·닳은 면 거칠기, 질감 밝기의 하한·상한
 float Wet;            // 1 = 젖은 바닥 얼룩
+float Weather;        // 1 석재, 2 주철, 3 숯
+float3 Braziers[6];   // 화로 중심 xy, 점화 세기
 float SurfaceTime;
 float ParallaxScale;  // 바닥 입체감(패럴랙스) 깊이 — 질감 UV 단위(0 = 끔). 2026-11-29
 float2 ParallaxRange; // 색 질감 밝기 → 높이: x 이하 = 가장 깊음(틈), y 이상 = 돌 윗면
@@ -220,12 +222,50 @@ float WaterFilm(float2 tile, float luma)
     return 0.24*smoothstep(0.38,0.69,level) + 0.76*smoothstep(0.58,0.75,level);
 }
 
+// 줄눈을 가로질러 이어지는 습기. UV가 돌마다 다르므로 방 좌표에 고정한다.
+float3 Patina(float3 p)
+{
+    float2 wall = float2(p.x-p.y, p.z);
+    float3 grain = tex2D(WearSampler, wall*0.24 + (p.x+p.y)*0.035).rgb;
+    float streak = tex2D(WearSampler, wall*float2(0.62,0.043)+grain.b*0.022).b;
+    float bed = 1-smoothstep(0.08,1.25,p.z+0.55*(grain.b-0.5));
+    float wet = smoothstep(0.42,0.71,grain.b*0.60+streak*0.40+bed*0.18);
+    float salt = smoothstep(0.55,0.69,streak+0.28*(grain.b-0.5))*(1-wet*0.75);
+    return float3(wet,salt,grain.r);
+}
+
 float4 ColorPS(VSOut i) : COLOR0
 {
     Cutaway(i.Iso);
     float4 c = MatColor;
     float4 diffuse = HasDiffuse > 0.5 ? tex2D(DiffuseSampler, ParallaxUV(i)) : float4(1,1,1,1);
     c *= diffuse;
+    if (Weather > 2.5)
+    {
+        float heat = 0;
+        [unroll] for (int j=0;j<6;j++)
+        {
+            float2 d = i.Iso.xy-Braziers[j].xy;
+            heat += saturate(1.22-dot(d,d)*3.7)*Braziers[j].z;
+        }
+        float ember = tex2D(WearSampler,i.UV*0.54).b + 0.10*sin(SurfaceTime*3.2+i.Iso.x*18+i.Iso.y*12);
+        float bright = smoothstep(0.46,0.73,ember+0.14*(1-abs(i.Nrm.z)));
+        c.rgb = float3(0.075,0.061,0.055)+heat*bright*float3(1.20,0.24+0.24*bright,0.041);
+    }
+    else if (Weather > 0.5)
+    {
+        float3 wear = Patina(i.Iso);
+        if (Weather < 1.5)
+        {
+            c.rgb *= lerp(float3(1,1,1),float3(0.54,0.67,0.63),wear.x)*(1-0.55*wear.z);
+            c.rgb = lerp(c.rgb,float3(0.52,0.49,0.40),wear.y*0.38);
+        }
+        else
+        {
+            float rust = saturate(wear.x*0.78+wear.y*0.58+wear.z*0.48);
+            c.rgb = lerp(c.rgb, float3(0.32,0.125,0.044)*(0.46+diffuse.r),rust*0.86);
+        }
+    }
     if (Wet > 0.5)
     {
         float film = WaterFilm(i.Iso.xy, dot(diffuse.rgb,float3(0.299,0.587,0.114)));
@@ -266,6 +306,12 @@ float4 NormalPS(VSOut i) : COLOR0
     float luma = HasDiffuse > 0.5 ? dot(tex2D(DiffuseSampler, uv).rgb, float3(0.299, 0.587, 0.114)) : 0.44;
     float wear = smoothstep(Roughness.z, Roughness.w, luma);
     float roughness = lerp(Roughness.x, Roughness.y, wear);
+    if (Weather > 0.5 && Weather < 2.5)
+    {
+        float3 stain = Patina(i.Iso);
+        roughness = Weather < 1.5 ? lerp(roughness,0.46,stain.x)+0.08*stain.y
+                                  : lerp(roughness,0.81,saturate(stain.x+stain.y*0.6));
+    }
     if (HasNormal > 0.5)
     {
         float3 t = normalize(i.Tan.xyz - n * dot(i.Tan.xyz, n));

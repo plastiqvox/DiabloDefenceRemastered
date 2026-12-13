@@ -56,7 +56,7 @@ public sealed class ShaderLight : IDisposable
     public const float SliceWidth = 2f;
 
     /// <param name="Normal">구운 법선 그림(같은 자리·같은 원본 사각형 — 2026-11-22 3D 배경 A). null 이면 Unit에 따라 명암 기반 법선을 만들거나 그 픽셀을 지운다.</param>
-    private readonly record struct GroundDraw(Texture2D Texture, Rectangle Source, RectF Dest, float GroundY, Texture2D? Normal = null, bool Unit = false, SpriteEffects Effects = SpriteEffects.None, Enemy? Enemy = null);
+    private readonly record struct GroundDraw(Texture2D Texture, Rectangle Source, RectF Dest, float GroundY, Texture2D? Normal = null, bool Unit = false, SpriteEffects Effects = SpriteEffects.None, Enemy? Enemy = null, bool Hero = false);
 
     /// <summary>법선 빛 세기·높이 0 인 빛을 볼 높이(월드 px)·배율 상한(2026-11-22 3D 배경 A).</summary>
     public const float NormalStrength = 1f, NormalHeight = 70f, NormalMax = 1.8f;
@@ -135,9 +135,9 @@ public sealed class ShaderLight : IDisposable
     }
 
     /// <summary>바닥 y 가 <paramref name="groundY"/> 인 그림 하나(유닛 — 발 y).</summary>
-    public void AddGround(Texture2D texture, Rectangle source, RectF dest, float groundY, Texture2D? normal = null, bool unit = false, SpriteEffects effects = SpriteEffects.None, Enemy? enemy = null)
+    public void AddGround(Texture2D texture, Rectangle source, RectF dest, float groundY, Texture2D? normal = null, bool unit = false, SpriteEffects effects = SpriteEffects.None, Enemy? enemy = null, bool hero = false)
     {
-        _draws.Add(new GroundDraw(texture, source, dest, groundY, normal, unit, effects, enemy));
+        _draws.Add(new GroundDraw(texture, source, dest, groundY, normal, unit, effects, enemy, hero));
         if (normal is not null || unit) _anyNormal = true;
     }
 
@@ -224,10 +224,10 @@ public sealed class ShaderLight : IDisposable
             if (d.Unit)
             {
                 // xy = 월드 3px에 해당하는 UV, z = 재질, w = 개체별 마모도.
-                _normalWrite.Parameters["UnitSurface"]?.SetValue(d.Enemy is { } enemy
+                _normalWrite.Parameters["UnitSurface"]?.SetValue(d.Enemy is not null || d.Hero
                     ? new Microsoft.Xna.Framework.Vector4(3f * d.Source.Width / Math.Max(1f, d.Dest.Width) / d.Texture.Width,
                         3f * d.Source.Height / Math.Max(1f, d.Dest.Height) / d.Texture.Height,
-                        Material(enemy.Def), Wear(enemy))
+                        d.Hero ? 5f : Material(d.Enemy!.Def), d.Hero ? 0f : Wear(d.Enemy!))
                     : Microsoft.Xna.Framework.Vector4.Zero);
             }
             BatchX.Blit(batch, d.Normal ?? d.Texture, d.Dest, d.Source, Color.White, effects: d.Effects);

@@ -364,6 +364,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         if (_shaderLight is not null) { _shaderLight.Room = _room; _shaderLight.RoomRenderer = _roomRenderer; if (_arena is not null) _shaderLight.RoomIso = _arena.Iso; }
         if (_shaderLight is not null) { _shaderLight.SoftShadows = _app.Save.Settings.SoftShadows; _shaderLight.Ao = _app.Save.Settings.AmbientOcclusion; }   // 설정 "조명"(2026-11-29) — 바로 적용
         var hall = _room is not null && _arena is not null ? RoyalHall.Prepare(f, _arena.Iso, _alphaInterp) : null;
+        if (_room is not null) _roomRenderer!.SetBraziers(_room, hall);
         if (_room is not null && _arena is not null)
             _roomRenderer!.Draw(device, _room, RoomMeshRenderer.Pass.Color, toTarget * Matrix.CreateOrthographicOffCenter(0, _worldRT!.Width, _worldRT.Height, 0, 0, -1), _arena.Iso, cam.Y, hall?.SealRed ?? 0f);
         // 셰이더 그림자면 원작 구운 그림자 픽셀을 버리고 그린다(그림자는 빛 지도에서 빛 반대쪽으로 다시 — ShaderLight.DrawShadows)
@@ -416,7 +417,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _blizzard?.DrawGround(batch, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), _room is not null ? DepthRead : null, _room is not null ? _arena?.Iso : null);
             batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, _room is not null ? DepthRead : null, null, noShadow, toTarget);
         }
-        DrawCorpses(batch, f, prim);
+        DrawCorpses(batch, f, prim, noShadow, toTarget);
         DrawPickups(batch, f, prim, tome, elixir);
         DrawLampStands(batch, f, prim);   // 방 등불 받침(2026-11-21 — 원작 큰 촛대, 바닥 조명을 받음) → 촛불 주술진(2026-12-04)
         DrawTorches(f, hall);
@@ -638,8 +639,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
 
         _hdr?.ToneMap(batch, _worldRT!, _fireball is { HasVisibleCore: true });
 
-        // ── 블룸 뒤 틸트 시프트·비네트(2026-11-15 HD-2D 기법 — 주인공 몸 높이의 띠만 또렷, 디버그 겹침·화면 효과는 그 뒤라 흐리지 않음) ───
-        if (gfx.TiltShift) _tilt?.Apply(batch, _worldRT!, (heroDraw.Y - 30f - cam.Y) / world.ViewSize.Y, s);
+        // 블룸 뒤, HUD 앞에 배경만 흐린다. 현재 프레임의 유닛과 투사체는 초점에 남긴다.
+        if (gfx.TiltShift) _tilt?.Apply(batch, _worldRT!, f, _alphaInterp, s, prim.Light);
         // 계단 줄이기(FXAA, 2026-11-29 — 월드 그림 마지막, UI 앞): 3D 방 테두리·패럴랙스 틈 가장자리의 계단
         if (gfx.Fxaa) _fxaa?.Apply(batch, _worldRT!);
 
@@ -846,7 +847,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         {
             // 나타나는 중(반투명)에는 테두리·가림 버퍼·윤곽을 빼 포탈 막이 몸 위에 덮인다 — "포탈 안에 있다"
             _rim?.Add(h.Pages[page], new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, f.HeroDraw, 1f);
-            _shaderLight?.AddGround(h.Pages[page], new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, f.HeroDraw.Y, unit: true);
+            _shaderLight?.AddGround(h.Pages[page], new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, f.HeroDraw.Y, unit: true, hero: true);
             if (_arena is not null)
                 _outlines.Add(h.Pages[page], new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, DrawOrder.UnitSortY(_arena.Table, _arena.Iso, f.HeroDraw), f.HeroDraw.Y, f.View, UnitOutlines.Kind.Hero);
         }
@@ -1249,9 +1250,19 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
 
     // ── 2층 시체·3층 획득물 ─────────────────────────────────────
 
-    private void DrawCorpses(SpriteBatch batch, WorldFrame f, Primitives prim)
+    private void DrawCorpses(SpriteBatch batch, WorldFrame f, Primitives prim, Effect? noShadow, Matrix toTarget)
     {
         var w = f.World;
+        var burning = false;
+        void SetAshPass(bool active)
+        {
+            if (burning == active || noShadow is null) return;
+            batch.End();
+            noShadow.CurrentTechnique = noShadow.Techniques[active ? "Ash" : "Sprite"];
+            batch.Begin(active ? SpriteSortMode.Immediate : SpriteSortMode.Deferred, BlendState.AlphaBlend,
+                        SamplerState.PointClamp, _room is not null ? DepthRead : null, null, noShadow, toTarget);
+            burning = active;
+        }
         for (var i = 0; i < Fx.CorpseCount; i++)
         {
             ref readonly var c = ref Fx.CorpseAt(i);
@@ -1260,11 +1271,13 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var set = c.Sprites;
             if (c.Vanish)
             {
+                SetAshPass(false);
                 DrawVanish(batch, f, c, fogA);
                 continue;
             }
             if (c.Mark == DeathMark.Shatter)
             {
+                SetAshPass(false);
                 DrawShatter(batch, f, c, fogA, prim);
                 continue;
             }
@@ -1274,15 +1287,37 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             if (!UnitFrame(set, ClipKind.Die, anim, c.Facing, c.Variant, c.Scale, c.Pos, out var h, out var page, out var src, out var dest)) continue;
             var a = fogA * Math.Clamp(c.Alpha <= 0f ? 1f : c.Alpha, 0f, 1f);
             var tint = c.Tint == default ? Rgb.White : c.Tint;
+            var elapsed = anim.Time + _alphaInterp * World.Dt;
+            if (elapsed < 0.32f && c.KillingElement == Element.Lightning && c.Mark == DeathMark.None)
+            {
+                var progress = Math.Clamp(elapsed / 0.32f, 0f, 1f);
+                var pulse = (1f - progress) * (0.78f + 0.22f * MathF.Cos(elapsed * 56f));
+                var seed = StableHash.ToUnit(StableHash.Of((uint)c.Tick, (uint)(int)c.Pos.X, (uint)(int)c.Pos.Y));
+                _rim?.Add(h.Pages[page], new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, c.Pos, a,
+                          new RimLight.Affliction(pulse, 0f, 0f, seed, progress));
+                f.ShortLights.Add(new PointLight(c.Pos, 52f*c.Scale, new Rgb(94, 164, 255), pulse*a*0.65f, 20f));
+            }
             if (c.Mark == DeathMark.None)
             {
+                // 화상 전에 맞고 죽은 경우는 표면의 재만 떨어지고 시체는 남는다.
+                if (c.KillingElement == Element.Fire)
+                {
+                    tint = Lerp(tint, CharredTint, 0.48f * MathF.Min(1f, elapsed / CharTime));
+                    if (elapsed < 1.4f)
+                    {
+                        var height = set.BodyHeight * c.Scale;
+                        var body = new RectF(c.Pos.X - height * 0.24f, c.Pos.Y - height * 0.85f,
+                                             c.Pos.X + height * 0.24f, c.Pos.Y);
+                        DrawAsh(c, elapsed, 0f, body, c.Scale, fogA, prim, impact: true);
+                    }
+                }
                 // 쓰러지는 동안 원색을 유지한다. 피부는 핏기가 빠지고 뼈는 늦게 누렇게 변한다.
-                var elapsed = anim.Time + _alphaInterp * World.Dt;
                 var flesh = c.Enemy.Bleeds;
                 var k = Math.Clamp((elapsed - 1.5f) / (flesh ? 17f : 28f), 0f, 1f);
                 var aged = flesh ? new Rgb(153, 177, 172) : new Rgb(212, 193, 151);
                 tint = Mul(tint, Lerp(Rgb.White, aged, k * k * (3f - 2f * k)));
             }
+            var front = default(Microsoft.Xna.Framework.Vector4);
             if (c.Mark == DeathMark.Burnt)
             {
                 // 타 죽음(2026-11-30 원소 죽음 연출): 쓰러지며 검게 그을고, 한동안 잔불·연기가 오른다(타는 적과 같은 장치 — 누운 몸이라 낮고 넓게)
@@ -1301,24 +1336,12 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                     var body = OpaqueBox(h.Pages[page], src, dest);
                     DrawAsh(c, age, crumble0, body, scale, fogA, prim);
                     if (k >= 1f) continue;
-                    var cut = MathX.Lerp(body.Y0, body.Y1, k);
-                    if (cut > dest.Y0)
-                    {
-                        var keep = (dest.Y1 - cut) / (dest.Y1 - dest.Y0);
-                        if (keep <= 0f) continue;
-                        var srcTop = src.Y1 - (int)MathF.Round(src.Height * keep);
-                        src = new RectI(src.X0, srcTop, src.X1, src.Y1);
-                        dest = new RectF(dest.X0, dest.Y1 - (dest.Y1 - dest.Y0) * keep, dest.X1, dest.Y1);
-                    }
-                    if (_lightTex is { } edge)   // 타 들어가는 경계선 불씨 띠
-                    {
-                        var hw = (body.X1 - body.X0) * 0.5f;
-                        var cx = (body.X0 + body.X1) * 0.5f;
-                        _additive.Add(new GlowDraw(edge, new RectI(0, 0, edge.Width, edge.Height), new RectF(cx - hw, cut - 3f * scale, cx + hw, cut + 3f * scale),
-                                                   AshEmber, 0.8f * fogA * (1f - k)));
-                    }
+                    if (noShadow is null) a *= 1f - k;
+                    else front = new(body.Y0, 1f / MathF.Max(1f, body.Y1 - body.Y0), k, 1f / scale);
                 }
             }
+            SetAshPass(front.Z > 0f);
+            if (burning) noShadow!.Parameters["AshFront"].SetValue(front);
             // 누운 뒤에만 몸 윤곽을 따라 짧은 접촉 그림자. 재로 잘린 부분과 시야 알파도 그대로 따른다.
             if (_room is not null && _shaderLight is { Ao: true })
             {
@@ -1335,8 +1358,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 }
             }
             DrawUnit(batch, h.Pages[page], src, dest, tint, a);
-            f.Shapes.Add(new ShapeDraw(h.Pages[page], new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, c.Pos, a, false, true, FogShape: true));
+            f.Shapes.Add(new ShapeDraw(h.Pages[page], new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, c.Pos, a * (1f - front.Z), false, true, FogShape: true));
         }
+        SetAshPass(false);
     }
 
     /// <summary>타 죽은 시체 색(그을림)·그을는 시간·잔불과 연기가 오르는 시간(초).</summary>
@@ -1385,18 +1409,18 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     /// 재 조각(2026-12-03): 타 들어가는 경계선이 지나갈 때 그 높이에서 하나씩 떨어져 나와, 위로 떠오르며 느려지고 바람에 한쪽으로 흩날리다 흐려진다.
     /// 셋에 하나는 처음에 불씨처럼 빛나다 식는다(빛 곱한 뒤 더하기). 자리·속도는 죽은 틱·자리 해시라 프레임마다 같다.
     /// </summary>
-    private void DrawAsh(in CorpseSpawned c, float age, float crumble0, RectF body, float scale, float fogA, Primitives prim)
+    private void DrawAsh(in CorpseSpawned c, float age, float crumble0, RectF body, float scale, float fogA, Primitives prim, bool impact = false)
     {
         var key = StableHash.Of((uint)c.Tick, (uint)(int)c.Pos.X, (uint)(int)c.Pos.Y);
         var flake = prim.Diamond;
         var flakeSrc = new RectI(0, 0, flake.Width, flake.Height);
         var wind = StableHash.ToUnit(StableHash.Of(key, 99u)) < 0.5f ? -1f : 1f;   // 시체마다 한쪽으로
-        for (var i = 0; i < AshFlakes; i++)
+        for (var i = 0; i < (impact ? 12 : AshFlakes); i++)
         {
             var u = (uint)i;
             var hb = StableHash.ToUnit(StableHash.Of(key, u, 31u));
-            var born = crumble0 + hb * AshCrumble;
-            var life = AshLife * (0.7f + 0.6f * StableHash.ToUnit(StableHash.Of(key, u, 32u)));
+            var born = crumble0 + hb * (impact ? 0.32f : AshCrumble);
+            var life = (impact ? 0.8f : AshLife) * (0.7f + 0.6f * StableHash.ToUnit(StableHash.Of(key, u, 32u)));
             var tau = age - born;
             if (tau < 0f || tau >= life) continue;
             var hx = StableHash.ToSigned(StableHash.Of(key, u, 33u));
@@ -1429,7 +1453,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
 
     /// <summary>
     /// 얼어 죽음(2026-11-30 사용자 "그래픽 좋게 — 원소별 죽음 연출"): 시체 대신 언 몸(선 그림, 하늘색)이 <see cref="ShatterFlash"/> 동안 번쩍이며 사라지고
-    /// 얼음 조각 <see cref="ShardCount"/> 개가 몸 높이 곳곳에서 바깥으로 튀어 떨어져(바닥에서 멈춤) 흐려진다. 조각은 빛 곱한 뒤(7층)라 어둠에서도 반짝, 김 덩이 셋.
+    /// 몸 높이 곳곳에서 3D 얼음 조각이 튀어나와 구르다 멈춘다. 메시를 쓸 수 없으면 평면 조각 <see cref="ShardCount"/> 개로 대신한다.
     /// 자리·속도는 죽은 틱·자리 해시 — 프레임마다 같다.
     /// </summary>
     private void DrawShatter(SpriteBatch batch, WorldFrame f, in CorpseSpawned c, float fogA, Primitives prim)
@@ -1464,9 +1488,10 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         }
         var ft = Math.Clamp((t - 0.5f) / 0.5f, 0f, 1f);
         var fade = fogA * (1f - ft * ft * (3f - 2f * ft));
-        var shard = prim.Diamond;   // 마름모 결정 — 길쭉하게(네모 픽셀은 화면에서 모자이크처럼 보였다)
+        var crystals = _iceCrystals?.Shatter(c.Pos, age, scale, fade, key) == true;
+        var shard = prim.Diamond;   // 방 메시나 결정 셰이더를 쓸 수 없는 경우의 대체 그림
         var shardSrc = new RectI(0, 0, shard.Width, shard.Height);
-        for (var i = 0; i < ShardCount; i++)
+        for (var i = 0; !crystals && i < ShardCount; i++)
         {
             var u = (uint)i;
             var hx = StableHash.ToSigned(StableHash.Of(key, u, 1u));

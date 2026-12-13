@@ -3,7 +3,7 @@ using Color = Microsoft.Xna.Framework.Color;
 
 namespace DiabloDefenceRemastered.Rendering;
 
-/// <summary>돌바닥에만 쓰는 반복 마스크. R은 균열, G는 오래된 혈흔, B는 습기와 먼지를 가르는 얼룩이다.</summary>
+/// <summary>방 표면의 반복 마스크. R은 균열, G는 오래된 혈흔, B는 습기와 먼지를 가르는 얼룩이다.</summary>
 internal static class FloorWear
 {
     private const int Size = 1024;

@@ -79,6 +79,7 @@ public sealed class DamageResolveSystem : ISimSystem
                 e.Dead = true;
                 e.KillCause = KillCause.Damage;
                 e.KilledBy = r.Attacker;
+                e.KillingElement = element;
                 if (r.From == Faction.Hero && r.WeaponSlot >= 0 && r.WeaponSlot < WeaponSlots.SlotCount
                     && world.Hero.Weapons[r.WeaponSlot].Def?.Base.GetValueOrDefault("shatter_kill", 0f) > 0f) e.ShatterKill = true;   // 블리자드(2026-12-01)
                 // 시체(2026-11-18 네크로맨서 시체 폭발): 죽은 자리·최대 체력. 얼어 깨지거나 타 죽은 몸은 남지 않는다

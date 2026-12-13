@@ -29,7 +29,7 @@ public sealed class RimLight : IDisposable
     public const float NearFade = 20f;
 
     /// <summary>림라이트를 받을 그림 하나(그린 그림 그대로, 알파 = 안개 등 투명도).</summary>
-    public readonly record struct Affliction(float Shock, float Burn, float Frost, float Seed);
+    public readonly record struct Affliction(float Shock, float Burn, float Frost, float Seed, float Discharge = 0f);
     public readonly record struct Target(Texture2D Texture, Rectangle Source, RectF Dest, Vector2 Foot, float Alpha, Affliction Status);
 
     private readonly Effect _effect;
@@ -124,6 +124,7 @@ public sealed class RimLight : IDisposable
             {
                 _effect.CurrentTechnique = status;
                 p["PhaseSeed"]?.SetValue(t.Status.Seed);
+                p["Discharge"]?.SetValue(t.Status.Discharge);
                 BatchX.Blit(batch, tex, t.Dest, t.Source, new Color(t.Status.Shock, t.Status.Burn, t.Status.Frost, t.Alpha));
             }
             _effect.CurrentTechnique = rim;

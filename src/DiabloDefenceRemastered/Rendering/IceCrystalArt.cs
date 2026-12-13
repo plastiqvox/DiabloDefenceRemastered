@@ -37,6 +37,7 @@ public sealed class IceCrystalArt : IDisposable
     private readonly IceShardMesh _mesh;
     private IsoMath? _iso;
     private bool _any;
+    private readonly List<(Vector2 At, float Age, float Scale, float Fade, uint Key)> _shatters = [];
 
     /// <summary>이번 프레임 얼음 탄 둘레 빛 번짐(화면 월드 px 가운데·반지름) — 그리기가 가산 층에 더한다.</summary>
     public List<(Vector2 Center, float Radius)> Halos { get; } = [];
@@ -54,6 +55,7 @@ public sealed class IceCrystalArt : IDisposable
         _iso = iso;
         _any = false;
         _mesh.Clear();
+        _shatters.Clear();
         Halos.Clear();
         Roots.Clear();
     }
@@ -300,13 +302,30 @@ public sealed class IceCrystalArt : IDisposable
             ? Vector3.Normalize(new Vector3((fx.Dir.X / 32f + fx.Dir.Y / 16f) * 0.5f, (fx.Dir.Y / 16f - fx.Dir.X / 32f) * 0.5f, 0f))
             : Vector3.Zero;
         var fade = 1f - MathF.Pow(Math.Clamp((age / life - 0.5f) / 0.5f, 0f, 1f), 2f);
+        Scatter(ground, z0, push, key, age, life, pieces, size, burst ? 1.6f * spread : size, fade, false);
+        _any = true;
+        return true;
+    }
+
+    internal bool Shatter(Vector2 at, float age, float scale, float fade, uint key)
+    {
+        if (_iso is null) return false;
+        _shatters.Add((at, age, scale, fade, key));
+        _any = true;
+        return true;
+    }
+
+    private void Scatter(Vector3 ground, float height, Vector3 push, uint key, float age, float life,
+                         int pieces, float size, float speed, float fade, bool shatter)
+    {
         for (var i = 0; i < pieces; i++)
         {
             var pk = StableHash.Of(key, (uint)i, 17u);
             float P(uint salt) => StableHash.ToUnit(StableHash.Of(pk, salt));
             var ang = (i + 0.6f * P(1)) / pieces * MathF.Tau;
             var flat = new Vector3(MathF.Cos(ang), MathF.Sin(ang), 0f) + push * 0.6f;
-            var hs = (1.4f + 1.8f * P(2)) * (burst ? 1.6f * spread : size);   // 가로 빠르기(하위 칸/초)
+            var z0 = shatter ? height * (0.15f + 0.85f * P(11)) : height;
+            var hs = (1.4f + 1.8f * P(2)) * speed;   // 가로 빠르기(하위 칸/초)
             var vz = (1.2f + 2.2f * P(3)) * MathF.Sqrt(size);       // 위로 튀는 빠르기
             // 떨어져 닿는 시각(z0 에서 위로 vz) — 그 뒤로는 바닥에서 미끄러지며 느려짐
             var land = (vz + MathF.Sqrt(vz * vz + 2f * Gravity * z0)) / Gravity;
@@ -328,12 +347,17 @@ public sealed class IceCrystalArt : IDisposable
             var spinB = Vector3.Normalize(Vector3.Cross(spinA, MathF.Abs(spinA.Z) < 0.9f ? Vector3.UnitZ : Vector3.UnitX));
             var theta = P(7) * MathF.Tau + (10f + 14f * P(8)) * MathF.Min(age, land);
             var axis = spinA * MathF.Cos(theta) + spinB * MathF.Sin(theta);
-            var len = (0.12f + 0.1f * P(9)) * size;
+            if (shatter && age >= land)
+            {
+                axis.Z *= MathF.Exp(-(age-land)*25f);
+                axis = Vector3.Normalize(axis);
+            }
+            // 몸이 깨질 때는 큰 덩어리 몇 개를 작은 파편 사이에 섞는다.
+            var pieceSize = shatter && i % 4 == 0 ? size * 1.6f : size;
+            var len = (0.12f + 0.1f * P(9)) * pieceSize;
             var shrink = age < land ? 1f : MathF.Max(0.3f, 1f - (age - land) / life);
-            _mesh.AddCrystal(center + axis * (len * 0.5f), axis, len * shrink, (0.035f + 0.02f * P(10)) * size, 5, pk, 0f, fade, prism: false);
+            _mesh.AddCrystal(center + axis * (len * 0.5f), axis, len * shrink, (0.035f + 0.02f * P(10)) * pieceSize, 5, pk, 0f, fade, prism: false);
         }
-        _any = true;
-        return true;
     }
 
     /// <summary>앞으로 뾰족한 결정 하나 — 가운데가 <paramref name="center"/>, 끝이 날아가는 쪽.</summary>
@@ -344,6 +368,13 @@ public sealed class IceCrystalArt : IDisposable
     public void Draw(GraphicsDevice device, Matrix world, Int2 size, DepthStencilState? depth)
     {
         if (!_any || _iso is not { } iso) return;
+        // 한꺼번에 깨져도 주문과 투사체에 먼저 정점을 배정한다.
+        foreach (var s in _shatters)
+        {
+            var at = IceShardMesh.ToIso(iso, s.At, 0f);
+            Scatter(at, s.Scale, Vector3.Zero, s.Key, s.Age, WorldRenderer.ShatterTime,
+                    14, 1.18f*s.Scale, 0.9f*s.Scale, s.Fade*0.84f, true);
+        }
         _mesh.Draw(device, world * Matrix.CreateOrthographicOffCenter(0, size.X, size.Y, 0, 0, -1), iso, depth, BlueBody, BlueRim, BlueInner, BlueGlow, spec: BlueSpec);
     }
 

@@ -34,7 +34,8 @@ public readonly record struct HitImpact(Vector2 Direction, float Height, float R
 /// <paramref name="Enemy"/> 는 죽음 소리 연결(<c>enemies.&lt;id&gt;</c> → 그림 묶음, 7.9), <paramref name="Variant"/> 는 시체 그림의 TRN 변종 페이지.
 /// </summary>
 public readonly record struct CorpseSpawned(int Tick, EnemyDef Enemy, SpriteSetDef Sprites, string Variant, Vector2 Pos, Vector2 Facing, Rgb Tint,
-                                            float Scale, float Alpha, Rgb GlowColor, float GlowAlpha, DeathStyle Death, bool Vanish = false, DeathMark Mark = DeathMark.None);
+                                            float Scale, float Alpha, Rgb GlowColor, float GlowAlpha, DeathStyle Death, bool Vanish = false, DeathMark Mark = DeathMark.None,
+                                            Element KillingElement = Element.Magic);
 
 /// <summary>
 /// 죽을 때 몸 상태(2026-11-30 원소 죽음 연출 — <see cref="Enemy.DeathMark"/>): 얼어 있었으면 깨져 흩어짐(시체 없음), 타고 있었으면 그을린 시체에 잔불·연기.

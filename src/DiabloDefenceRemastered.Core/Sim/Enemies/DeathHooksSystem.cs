@@ -53,7 +53,10 @@ public sealed class DeathHooksSystem : ISimSystem
             world.Presentation.Corpse(new CorpseSpawned(world.Tick, e.Def, e.Def.Sprites.Def, e.Def.Variant, e.Pos, e.Facing, e.Def.Tint,
                                                         e.FinalScale, v.AlphaMul, v.GlowColor, v.GlowAlpha, e.Def.Death,
                                                         Vanish: e.KillCause == KillCause.Collapse,   // 무너짐은 연기처럼 사라짐(2026-11-15 — 시체 없음)
-                                                        Mark: e.KillCause != KillCause.Damage ? DeathMark.None : e.DeathMark));
+                                                        Mark: e.KillCause != KillCause.Damage ? DeathMark.None : e.DeathMark,
+                                                        KillingElement: e.KillCause != KillCause.Damage ? Element.Magic :
+                                                            e.KillingElement == Element.Magic && e.StunFromShock && e.StunTime > 0f
+                                                                ? Element.Lightning : e.KillingElement));
         }
 
         if (e.KillCause == KillCause.Damage)

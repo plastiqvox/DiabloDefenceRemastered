@@ -253,7 +253,24 @@ def stone_bm(bm, uvl, lo, hi, chip=0.035, bevel=0.03, dent=0.3):
     for v in newv:
         if v.is_valid: v.co += Vector((rnd.uniform(-chip, chip) * 0.5, rnd.uniform(-chip, chip) * 0.5, rnd.uniform(-chip, chip) * 0.5))
     if rnd.random() < dent:   # 이 빠짐: 꼭짓점 하나 쪽을 안으로
-        v = rnd.choice([v for v in newv if v.is_valid]); v.co += (Vector(c) - v.co) * rnd.uniform(0.15, 0.35)
+        v = rnd.choice([v for v in newv if v.is_valid])
+        depth = rnd.uniform(0.15, 0.35)
+        # 큰 벽돌은 모서리의 세 점을 각 변을 따라 물리고, 안으로 파인 파단면을 만든다.
+        # 별도 난수를 소비하지 않아 뒤에 배치할 횃불과 소품의 위치가 바뀌지 않는다.
+        corner = next((f for f in v.link_faces if len(f.verts) == 3), None)
+        if corner is not None and min(sx, sy, sz) > 0.20 and bevel >= 0.02:
+            ring = list(corner.verts)
+            for i, point in enumerate(ring):
+                far = max((e.other_vert(point) for e in point.link_edges), key=lambda w: (w.co-point.co).length_squared)
+                edge = far.co - point.co
+                point.co += edge.normalized() * min(edge.length * 0.22, depth * (0.22 + i*0.11))
+            mid = corner.calc_center_median()
+            core = bm.verts.new(mid + (Vector(c)-mid).normalized()*0.034)
+            newv.add(core)
+            bm.faces.remove(corner)
+            for i in range(3): bm.faces.new((ring[i-1], ring[i], core))
+        else:
+            v.co += (Vector(c) - v.co) * depth
     off = (rnd.random(), rnd.random())
     faces = {f for v in newv if v.is_valid for f in v.link_faces}
     for f in faces:
@@ -1859,19 +1876,47 @@ for along_y in (True, False):
 # 왕의 묘실. 높이가 있는 소품은 벽과 기존 기둥 위에만 올려 길을 비워 둔다.
 def royal_hall():
     metal = bmesh.new(); uv = metal.loops.layers.uv.verify()
+    iron = bmesh.new(); iuv = iron.loops.layers.uv.verify()
+    coals = bmesh.new(); cuv = coals.loops.layers.uv.verify()
+    fuel = random.Random("crypt:brazier")
     def gilt(c, size):
         half = Vector(size)*0.5
         stone_bm(metal, uv, c-half, c+half, chip=0.004, bevel=0.015, dent=0)
 
     def brazier(c):
-        # 깊은 잔과 뾰족한 꽃잎 여덟 개. 불은 게임의 일렁이는 횃불과 같은 방식으로 켠다.
-        lathe_bm(metal, uv, c.x, c.y, [(r,c.z+z) for r,z in (
-            (0,-0.05), (0.29,-0.05), (0.29,0.07), (0.15,0.12), (0.12,0.26),
-            (0.32,0.39), (0.39,0.55), (0.39,0.61), (0.32,0.61), (0.24,0.5), (0,0.5))], seg=16)
-        for j in range(8):
-            a = j*math.tau/8
-            d = Vector((math.cos(a),math.sin(a),0))
-            _cone(metal, c+d*0.34+up*0.55, up+d*0.32, 0.065, 0, 0.24, 5)
+        # 두꺼운 주철 잔에 황동 띠와 굽은 살을 두른다. 불씨 기준 높이는 그대로 둔다.
+        # 예전 잔의 9단 × 16점만큼만 방 난수를 진행해 뒤에 배치할 석비와 심지를 보존한다.
+        for _ in range(9*16): rnd.random()
+        layout_state = rnd.getstate()
+        lathe_bm(iron, iuv, c.x, c.y, [(r,c.z+z) for r,z in (
+            (0,-0.04),(0.33,-0.04),(0.34,0.025),(0.31,0.07),(0.19,0.10),
+            (0.14,0.16),(0.14,0.21),(0.19,0.26),(0.31,0.32),(0.40,0.42),
+            (0.45,0.54),(0.48,0.56),(0.48,0.60),(0.46,0.625),(0.405,0.625),
+            (0.39,0.55),(0.30,0.43),(0,0.43))], seg=40, wobble=0.008)
+        for z,r in ((0.045,0.334),(0.19,0.156),(0.53,0.453)):
+            lathe_bm(metal, uv, c.x, c.y, [(r+dr,c.z+z+dz) for dr,dz in
+                     ((-0.022,-0.022),(0,-0.015),(0.006,0.01),(-0.014,0.021))], seg=32)
+        rnd.setstate(layout_state)
+        for j in range(12):
+            a = j*math.tau/12
+            d = Vector((math.cos(a), math.sin(a), 0))
+            prev = c+d*0.17+up*0.25
+            for r,z in ((0.33,0.32),(0.419,0.42),(0.46,0.526)):
+                pt = c+d*r+up*z
+                _cone(iron, prev, pt-prev, 0.031, 0.027, (pt-prev).length+0.004)
+                prev = pt
+            _cone(metal, prev, d, 0.042, 0.022, 0.043)
+            if j%3 == 0:
+                _cone(iron, prev, up+d*0.35, 0.063, 0.041, 0.14)
+                _cone(iron, prev+up*0.13+d*0.045, up-d*0.32, 0.043, 0.005, 0.115)
+        # 숯덩이마다 기울기와 크기를 달리해 틈 사이로 불씨가 드러난다.
+        for j in range(27):
+            a = j*2.39996
+            dist = 0.344*math.sqrt(j/26)
+            at = c + Vector((math.cos(a)*dist, math.sin(a)*dist, 0.635-dist*0.20+fuel.uniform(-0.024,0.024)))
+            for v in bmesh.ops.create_icosphere(coals, subdivisions=1, radius=fuel.uniform(0.088,0.126))['verts']:
+                v.co.z *= 0.76
+                v.co = at + v.co*fuel.uniform(0.78,1.14)
         TORCH_TIPS.append((round(c.x,3), round(-c.y,3), round(c.z+0.65,3)))
 
     def banner(c, n, w, h, front=False):
@@ -1931,6 +1976,10 @@ def royal_hall():
         else: memorial(Vector((tx,-ty,0)))
     face_uv(metal, metal.faces, uv, 1.2)
     mesh_obj('regalia', metal, GOLD)
+    face_uv(iron, iron.faces, iuv, 0.94)
+    mesh_obj('brazier', iron, IRON)
+    face_uv(coals, coals.faces, cuv, 0.45)
+    mesh_obj('brazier_coals', coals, flat('coals', (0.12,0.08,0.055,1)))
 
 if ROYAL: royal_hall()
 else:

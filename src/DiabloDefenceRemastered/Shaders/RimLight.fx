@@ -22,6 +22,7 @@ float RimPixels;            // 테 두께(타깃 px)
 float FootY;                // 이 유닛 발 y(월드 px)
 float Time;
 float PhaseSeed;
+float Discharge;
 
 texture SpriteTexture;
 sampler2D SpriteSampler : register(s0) = sampler_state
@@ -117,6 +118,17 @@ float4 StatusPS(VSOut input) : COLOR0
         float arc = max(saturate(1.0 - d * 85.0), saturate(1.0 - side * 105.0) * 0.65);
         light += input.Color.r * (float3(0.08,0.32,0.85) * saturate(1.0 - min(d,side) * 18.0)
                                 + float3(0.66,0.83,1.0) * arc);
+        // 감전사 직후 몸 안에서 바깥쪽으로 번지는 방전. 살아 있는 적의 감전에는 쓰지 않는다.
+        if (Discharge > 0)
+        {
+            float2 q = uv - float2(0.5,0.48);
+            float r = length(q);
+            float angle = atan2(q.y,q.x+0.00001);
+            float spokes = abs(sin(4*angle + PhaseSeed*6 + 0.95*x + 0.8*sin(r*68+phase)));
+            float filaments = 1-smoothstep(0.025,0.22,spokes);
+            float front = 1-smoothstep(0.02,0.16,abs(r-Discharge*0.56));
+            light += input.Color.r * (filaments+0.16) * front * float3(0.55,0.88,1.12);
+        }
     }
 
     // 비스듬히 교차한 결정면. 불은 틈새만 빛나고 서리는 아래에서부터 면을 채운다.

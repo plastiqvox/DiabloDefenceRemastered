@@ -91,7 +91,18 @@ float4 UnitPS(VSOut input):COLOR0
             shine=lerp(0.09,0.76-0.29*wear,metal);
             detail=0.62+wear*0.72;
         }
-        else { shine=lerp(cloth,bone,edge); detail=0.38; }
+        else if (UnitSurface.z<4.5) { shine=lerp(cloth,bone,edge); detail=0.38; }
+        else
+        {
+            // 주인공의 모든 동작에서 같은 색 기준을 쓴다. 보라색 수정과 밝은 금속은 좁은 반사광,
+            // 따뜻한 가죽은 완만한 광택, 어두운 로브는 큰 주름만 남긴다.
+            float3 dye = c.rgb / max(c.a,0.01);
+            float gem = smoothstep(0.045,0.22,dye.b-max(dye.r*0.82,dye.g));
+            float leather = smoothstep(0.04,0.20,dye.r-dye.b)*smoothstep(0.12,0.38,luminance);
+            float clasp = smoothstep(0.34,0.68,luminance)*saturate(0.25+pale*0.52+relief*0.56);
+            shine = lerp(lerp(lerp(cloth,0.29,leather),0.77,clasp),0.96,gem);
+            detail = lerp(0.32,0.68,leather)+0.42*max(clasp,gem);
+        }
         slope=float2(bx,by)*1.85+float2(dx,dy)*detail;
     }
     float3 n=normalize(float3(0,0.8660254,0.5)+float3(-slope.x,slope.y*0.5,-slope.y*0.8660254));

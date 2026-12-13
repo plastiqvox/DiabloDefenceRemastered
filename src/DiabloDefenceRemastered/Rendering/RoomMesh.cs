@@ -316,6 +316,20 @@ public sealed class RoomMeshRenderer : IDisposable
     /// <summary>앞벽 표시 법선 길이(보통 1, 유닛 0.5 — 8비트 버퍼에서도 셋이 갈린다).</summary>
     public const float FrontNormalLength = 0.75f;
     public float SurfaceTime { get; set; }
+    private readonly XnaVector3[] _braziers = new XnaVector3[6];
+
+    internal void SetBraziers(RoomMesh mesh, RoyalHall? hall)
+    {
+        var n = 0;
+        foreach (var tip in mesh.Torches)
+        {
+            if (!RoyalHall.IsBrazier(tip)) continue;
+            _braziers[n++] = new XnaVector3(tip.X, tip.Y, hall?.Flame(tip) ?? 1f);
+            if (n == _braziers.Length) break;
+        }
+        Array.Clear(_braziers, n, _braziers.Length - n);
+        if (n > 0) _fx.Parameters["Braziers"]?.SetValue(_braziers);
+    }
 
     /// <summary>
     /// 가림 걷기(2026-11-24 "주인공을 가리는 벽 반투명"): 주인공 발(월드 px). 있으면 그보다 앞에 선 벽·기둥의 몸 둘레를 격자 무늬로 걸러 낸다(세 패스 같은 무늬).
@@ -340,9 +354,11 @@ public sealed class RoomMeshRenderer : IDisposable
         p["IsoN"]?.SetValue((float)iso.N);
         p["IsoH16"]?.SetValue(iso.H + 16f);
         p["CameraY"]?.SetValue(cameraY);
-        if (pass == Pass.Normal) p["SurfaceTime"]?.SetValue(SurfaceTime);
-        if (pass == Pass.Color)
+        if (pass != Pass.Ground)
+        {
+            p["SurfaceTime"]?.SetValue(SurfaceTime);
             p["WearTexture"]?.SetValue(_floorWear ??= FloorWear.Create(device));
+        }
         p["NormalStrength"]?.SetValue(NormalStrength);
         p["ParallaxRange"]?.SetValue(new Microsoft.Xna.Framework.Vector2(ParallaxLow, ParallaxHigh));
         p["CutPos"]?.SetValue(_cutFoot is { } cf ? new XnaVector3(cf.X, cf.Y, 1f) : XnaVector3.Zero);
@@ -361,6 +377,13 @@ public sealed class RoomMeshRenderer : IDisposable
             p["NormalLength"]?.SetValue(part.Name is FrontPart or "front_bones" or "front_velvet" or "front_seal" ? FrontNormalLength : 1f);
             p["Roughness"]?.SetValue(Roughness(part.Name));
             p["Wet"]?.SetValue(part.Name == "floor" ? 1f : 0f);
+            p["Weather"]?.SetValue(part.Name switch
+            {
+                "wall" or "front" or "trim" or "ledge" => 1f,
+                "iron" => 2f,
+                "coals" => 3f,
+                _ => 0f
+            });
             p["MatColor"]?.SetValue(part.Color);
             if (pass == Pass.Color) p["SealRed"]?.SetValue(part.Name is "royal_seal" or "front_seal" ? sealRed : 0f);
             p["HasDiffuse"]?.SetValue(part.Diffuse is null ? 0f : 1f);

@@ -28,16 +28,35 @@ public class DeathMarkTests
         Assert.Equal(expected, Assert.Single(w.Presentation.Corpses.AsSpan().ToArray()).Mark);
     }
 
+    [Theory]
+    [InlineData(Element.Fire)]
+    [InlineData(Element.Lightning)]
+    public void LethalHit_PreservesElementWithoutConsumingCorpse(Element element)
+    {
+        var (w, e, t) = Spawn();
+        var weapon = CombatKit.Fireball() with { Element = element };
+        w.Hero.Weapons[0] = new WeaponSlot { Def = weapon, Level = 1, Cooldown = 999f, MaxedAtTick = -1 };
+        w.Damage.ToEnemy(e.Id, 99999f, 0f, 0f, 0);
+        new Core.Sim.Combat.DamageResolveSystem().Tick(w);
+        Assert.Single(w.Combat.Corpses);
+        t.Step();
+        var corpse = Assert.Single(w.Presentation.Corpses.AsSpan().ToArray());
+        Assert.Equal(element, corpse.KillingElement);
+        Assert.Equal(DeathMark.None, corpse.Mark);
+    }
+
     [Fact]
     public void Collapse_NoMark()
     {
         var (w, e, t) = Spawn();
         e.BurnTime = 2f;
         e.FrozenTime = 1f;
+        e.KillingElement = Element.Lightning;
         w.CollapseEnemies();
         t.Step();
         var corpse = Assert.Single(w.Presentation.Corpses.AsSpan().ToArray());
         Assert.True(corpse.Vanish);
+        Assert.Equal(Element.Magic, corpse.KillingElement);
         Assert.Equal(DeathMark.None, corpse.Mark);
     }
 

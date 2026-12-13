@@ -34,6 +34,8 @@ public sealed partial class Enemy
     /// 얼어 있지 않아도 <see cref="DeathMark"/> 가 깨짐 — 그림·소리·시체 폭발 제외가 얼어 죽은 것과 같다. <c>DamageResolveSystem</c> 이 처치 순간 켠다.
     /// </summary>
     public bool ShatterKill;
+    /// <summary>마지막 일격의 연출 전용. 발동 효과와 시체 판정은 DeathMark를 유지한다.</summary>
+    public Element KillingElement;
     /// <summary>독(2026-11-18 네크로맨서): 탐과 같은 칸 구성.</summary>
     public float PoisonTime, PoisonDps, PoisonTickIn, PoisonPct;
     public sbyte PoisonSlot = -1;
@@ -70,6 +72,7 @@ public sealed partial class Enemy
         PoisonSlot = -1;
         ColdStacks = 0;
         ShatterKill = false;
+        KillingElement = Element.Magic;
         CurseTime = CurseAmp = CurseWeaken = CurseResistDown = 0f;
         CurseFx = null;
         CurseTick = 0;

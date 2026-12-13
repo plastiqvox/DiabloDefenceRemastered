@@ -1,5 +1,5 @@
 // 틸트 시프트 + 비네트 (2026-11-15 사용자 요청 "HD-2D게임들의 기법을 조금" — 설계서 7.7 ⑦c, 블룸 뒤·8층 화면 효과 앞).
-//  ① 초점 띠: 주인공 화면 높이(Focus)에서 위아래로 Band 까지는 또렷, 그 밖은 거리만큼 흐림(최대 MaxBlur 타깃 px) — 미니어처 디오라마 느낌
+//  ① 초점 띠 바깥은 거리만큼 흐리되, 전투 중인 몸과 날아가는 투사체 주변은 초점 마스크로 보호한다.
 //  ② 흐림 = 원판 12점(포아송) 평균 — 흐림 반경이 0 이면 원본 한 점
 //  ③ 비네트: 화면 가운데에서 모서리로 갈수록 어둡게(Vignette 만큼)
 #if OPENGL
@@ -22,6 +22,13 @@ float Aspect;         // 가로 / 세로
 
 texture SpriteTexture;
 sampler2D SpriteSampler : register(s0) = sampler_state { Texture = <SpriteTexture>; };
+texture FocusMask;
+sampler2D FocusSampler : register(s1) = sampler_state
+{
+    Texture = <FocusMask>;
+    MinFilter = Linear; MagFilter = Linear; MipFilter = None;
+    AddressU = Clamp; AddressV = Clamp;
+};
 
 struct VSOut
 {
@@ -51,13 +58,14 @@ float4 MainPS(VSOut input) : COLOR0
     float2 uv = input.Tex;
     float dy = abs(uv.y - Focus);
     float amount = smoothstep(Band, Band + Ramp, dy);
-    float radius = amount * MaxBlur;
+    float subject = smoothstep(0.035,0.43,tex2D(FocusSampler,uv).r);
+    float radius = amount * MaxBlur * (1-subject);
     float4 c = tex2D(SpriteSampler, uv);
     if (radius > 0.25)
     {
         float4 sum = c;
-        for (int i = 0; i < 12; i++)
-            sum += tex2D(SpriteSampler, uv + Disk[i] * radius * TexelSize);
+        [unroll] for (int i = 0; i < 12; i++)
+            sum += tex2Dlod(SpriteSampler, float4(uv + Disk[i] * radius * TexelSize,0,0));
         c = sum / 13.0;
     }
     float2 v = (uv - 0.5) * float2(Aspect, 1.0);
