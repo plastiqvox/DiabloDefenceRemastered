@@ -392,9 +392,11 @@ public sealed class PreviewScene : IScene, IDisposable
         IReadOnlyList<EnemyDef> enemies = bosses
             ? _app.Defs.Enemies.All.Where(e => e.Id is "skeleton_king" or "rotfeast" or "blackash").ToArray()
             : monsters
-                ? _app.Defs.Enemies.All.Where(e => e.Id is "skeleton" or "burning_dead" or "zombie" or "ghoul" or "skeleton_archer" or "skeleton_captain").ToArray()
+                ? _app.Defs.Enemies.All.Where(e => e.Id is "skeleton" or "burning_dead" or "zombie" or "ghoul" or "skeleton_archer" or "skeleton_captain" or "mourning_bride").ToArray()
                 : _app.Defs.Enemies.All;
-        var action = animated ? (int)(_now / PageTicks % 5) : 0;
+        var perPage = (int)((540f - Top) / RowHeight);
+        var pages = Math.Max(1, (enemies.Count + perPage - 1) / perPage);
+        var action = animated ? (int)(_now / (PageTicks * pages) % 5) : 0;
         string[] actions = ["걷기", "공격", "죽기", "대기", "특수"];
         DrawRows(rc, bosses ? "보스 — " + actions[action] : monsters ? "일반 몬스터 — " + actions[action] : "enemies", enemies.Count, (batch, row, y) =>
         {

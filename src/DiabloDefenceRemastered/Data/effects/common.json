@@ -132,6 +132,8 @@
     { "id": "pj_enemy_arrow", "sprite": "exe_arrow", "scale": 0.9, "blend": "alpha",
       "radius": 4, "speed": 260, "range": 350, "blocked_by_obstacles": true, "pierce": 1,
       "light": { "fx": "wind", "color": [230, 215, 190], "radius": 45, "intensity": 0.3, "height": 30 } },
+    { "id": "pj_mourning_shard", "radius": 4, "speed": 180, "range": 335, "blocked_by_obstacles": true, "pierce": 1,
+      "light": { "fx": "wind", "color": [108, 220, 191], "radius": 58, "intensity": 0.45, "height": 30 } },
     // 일반 불화살은 블랙애시의 전용 불화살과 별개다.
     { "id": "pj_fire_arrow", "sprite": "farrow", "scale": 0.9, "blend": "alpha",
       "radius": 5, "speed": 240, "range": 380, "blocked_by_obstacles": true, "pierce": 1, "hit_effect": "fx_spark",

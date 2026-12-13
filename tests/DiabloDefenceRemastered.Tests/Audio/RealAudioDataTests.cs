@@ -137,7 +137,8 @@ public class RealAudioDataTests
                 Assert.Contains(b.SpriteSets, p => !Remaster(p.Key) && new[] { p.Value.Attack, p.Value.Hit, p.Value.Death }.Any(o => o?.Id == r!.Id));
         foreach (var (setId, u) in b.SpriteSets.Where(p => !Remaster(p.Key)))
             foreach (var r in new[] { u.Attack, u.Hit, u.Death, u.Special }.Where(r => r is not null))
-                Assert.All(defs.Sounds.Get(r!.Id).Files, f => Assert.StartsWith("d2/sound/", f));
+                Assert.All(defs.Sounds.Get(r!.Id).Files, f =>
+                    Assert.StartsWith(setId == "set_mourning_bride" ? "own/sound/bride_" : "d2/sound/", f));
 
         // 맞음 소리만 높낮이 흔들림(기획 12.7 "몬스터·무기 맞음 소리는 ±5%")
         foreach (var s in defs.Sounds.All)

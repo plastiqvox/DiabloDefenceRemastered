@@ -55,6 +55,7 @@ public sealed record ShootProjectileParams
     public ClipKind Clip { get; init; } = ClipKind.Attack;
     public float Cooldown { get; init; } = 2.5f;
     public float CooldownJitter { get; init; }
+    public int ShotCount { get; init; } = 1;
     public float Range { get; init; } = 320f;
     public float? Damage { get; init; }
     public int? EventFrame { get; init; }
@@ -91,8 +92,8 @@ public sealed class ShootProjectile(ShootProjectileParams p) : IAbilityPart, IDa
         var step = ctx.AdvanceClip(p.EventFrame ?? 0);
         if ((step & AnimStep.EventFrame) != 0 && ctx.SeenClearly && ctx.World.Nav.ProjectileLineClear(ctx.Self.Pos, ctx.HeroPos))
         {
-            // 다중 사격 접두사(2026-11-14, 기획 9.3): 1 + extra_shots 발을 주인공 쪽 가운데로 MultiShotStep 간격 부채꼴
-            var n = 1 + ctx.Self.ExtraShots;
+            // 고유 발사 수에 다중 사격 접두사의 추가 탄을 더해 주인공 방향을 중심으로 펼친다.
+            var n = Math.Max(1, p.ShotCount) + ctx.Self.ExtraShots;
             var dir = ctx.DirToHero;
             var damage = ctx.FinalDamage(p.Damage);
             if (n == 1) EnemyShots.Fire(ctx, p.Projectile.Def, dir, damage, sightGated: true);

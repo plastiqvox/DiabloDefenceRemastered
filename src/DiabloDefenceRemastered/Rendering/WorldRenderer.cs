@@ -288,6 +288,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _glows.Clear();
         _additive.Clear();
         _alpha7.Clear();
+        _boneShards.Clear();
         _ritualGlows.Clear();
         _enemiesDrawn = _enemiesHidden = 0;
         _outlines.Clear();
@@ -1007,6 +1008,20 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         if (e.PoisonTime > 0f && e.HitFlashTime <= 0f)
             _glows.Add(new GlowDraw(tex, src, dest, PoisonTint, (0.3f + 0.1f * MathF.Sin(f.StageTick * 0.3f + e.Id.Slot)) * fogA));
         _enemyMagic.AddAura(w, e, lifted, a);
+        if (def.Id == "mourning_bride" && e.IsAlive && clip == ClipKind.Attack && def.Sprites.Def.Clips.Attack is { } attack)
+        {
+            // 양팔을 드는 동안 세 조각이 모이고 손을 내미는 프레임에 실제 탄으로 바뀐다.
+            var release = ((attack.EventFrame ?? 1) - 1) * (attack.FrameTime ?? def.Sprites.Def.FrameTime);
+            if (e.Anim.Time < release)
+            {
+                var t = e.Anim.Time / release;
+                for (int i = -1; i <= 1; i++)
+                {
+                    var offset = new Vector2(i * (28f - 21f * t), -EnemyMagic.ShardLaunchHeight - (1f - Math.Abs(i)) * 8f - 9f * MathF.Sin(t * MathF.PI));
+                    MourningShard(lifted + offset * def.Scale, Vector2.Normalize(new Vector2(i * 0.45f, -1)), a * t);
+                }
+            }
+        }
         // 저주(2026-11-18 네크로맨서): 머리 위 디아2 저주 그림(원점이 발 — 그림이 머리 위에 그려져 있다), 끝나기 1초 전부터 흐려짐
         if (e.CurseTime > 0f && e.CurseFx is { } curse)
         {
@@ -2391,7 +2406,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var firePulse = chargedBolt ? 0.85f : modernLightning ? 0.42f : modernInferno ? 0.45f : modernFire ? 0.72f * (0.90f + 0.10f * MathF.Sin((p.Age + _alphaInterp * World.Dt) * 23f + p.Id.Slot)) : 1f;
             var color = modernInferno ? InfernoArt.LightColor(pl.Color, p.Age + _alphaInterp * World.Dt) : pl.Color;
             if (p.Def.Id == "pj_chain_lightning") color = LightningBoltArt.ChainLight;
-            var height = p.Motion == MotionKind.IceLob ? IceCrystalArt.LobHeight(p, p.Age - (1f - _alphaInterp) * World.Dt) : pl.Height;
+            var age = p.Age - (1f - _alphaInterp) * World.Dt;
+            var height = p.Motion == MotionKind.IceLob ? IceCrystalArt.LobHeight(p, age)
+                : p.Def.Id == EnemyMagic.ShardId ? EnemyMagic.ShardHeight(age) : pl.Height;
             var projectileLight = new PointLight(StaffLaunch.Pos(p, _alphaInterp), pl.Radius * (p.Scale > 0f ? p.Scale : 1f) * (modernLightning && !chargedBolt ? 0.55f : 1f), color, pl.Intensity * firePulse, height);
             if (chargedBolt && modernLightning)
                 projectileLight = Fx.ChargedBolts.AdjustLight(p.Id, projectileLight, p.Age - (1f - _alphaInterp) * World.Dt);
@@ -3196,6 +3213,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     /// <summary>전기 줄기 선분(가산 — 빛 색 번짐 + 흰 심).</summary>
     private readonly record struct ArcLine(Vector2 A, Vector2 B, float Width, Rgb Color, float Alpha);
     private readonly List<ArcLine> _arcs = new(256);
+    private readonly List<ArcLine> _boneShards = new(32);
     private static readonly Rgb ArcCore = new(210, 235, 255);
 
     /// <summary>
@@ -3487,6 +3505,27 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _whirl.Clear();
     }
 
+    // 상아색 뼛조각의 갈라진 밑동과 청록색 잔광. 예고와 발사에 같은 형상을 쓴다.
+    private void MourningShard(Vector2 center, Vector2 dir, float alpha)
+    {
+        var side = new Vector2(-dir.Y, dir.X);
+        var root = center - 6f * dir;
+        var tip = center + 9f * dir;
+        var ridge = center - 2f * dir - 0.7f * side;
+        var jade = new Rgb(80, 211, 174);
+        if (_lightTex is { } light)
+            _additive.Add(new GlowDraw(light, new RectI(0, 0, light.Width, light.Height),
+                new RectF(center.X - 17f, center.Y - 17f, center.X + 17f, center.Y + 17f), jade, alpha * 0.46f));
+        var shadow = new Rgb(42, 49, 40);
+        var ivory = new Rgb(245, 226, 184);
+        _boneShards.Add(new ArcLine(root, ridge, 4.6f, shadow, alpha));
+        _boneShards.Add(new ArcLine(ridge, tip, 2.9f, shadow, alpha));
+        _boneShards.Add(new ArcLine(root + side * 2f, ridge, 2f, new Rgb(159, 145, 109), alpha));
+        _boneShards.Add(new ArcLine(root - side * 1.5f, ridge, 2.4f, ivory, alpha));
+        _boneShards.Add(new ArcLine(ridge, tip, 1.45f, ivory, alpha));
+        _boneShards.Add(new ArcLine(ridge - side, center + 4f * dir, 0.8f, Rgb.White, alpha));
+    }
+
     private void DrawLayer7(SpriteBatch batch, WorldFrame f, Primitives prim, Matrix toTarget)
     {
         var lightSrc = new RectI(0, 0, prim.Light.Width, prim.Light.Height);
@@ -3530,6 +3569,12 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             if (_rotAcid is not null && p.Def.Id == RotAcidMotion.GlobId && p.Def.Light is not null) continue;
             if (FrostNovaArt.IsRing(p)) { _iceCrystals?.AddNova(w, p, _alphaInterp); continue; }
             if (lightningMaterial is not null && ProjectileTrace.Tracks(p)) continue;
+            if (!p.Removed && p.Def.Id == EnemyMagic.ShardId)
+            {
+                var center = StaffLaunch.Pos(p, _alphaInterp) - Vector2.UnitY * EnemyMagic.ShardHeight(p.Age - (1f - _alphaInterp) * World.Dt);
+                MourningShard(center, MathX.NormalizeOr(p.Vel, Vector2.UnitY), 1f);
+                continue;
+            }
             if (!p.Removed && FallSprite(p) is { } fall) (p.Def.Fall!.Blend == BlendKind.Additive ? _additive : _alpha7).Add(fall);
             if (!p.Removed && _fireSpells?.AddProjectile(p, _alphaInterp) == true) continue;
             if (_volumeFire?.AddFireball(p, _alphaInterp) == true) continue;   // 입체 불 불덩이(2026-12-02 — 3D 화염 메시 대신)
@@ -3705,6 +3750,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
 
         batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, null, null, null, toTarget);
         foreach (var d in _alpha7) BatchX.Blit(batch, d.Texture, d.Dest, new Rectangle(d.Src.X0, d.Src.Y0, d.Src.Width, d.Src.Height), d.Color.ToXna(d.Alpha));
+        foreach (var l in _boneShards) BatchX.Line(batch, prim.Pixel, l.A, l.B, l.Width, l.Color.ToXna(l.Alpha));
         // 예고 테두리 한 번 더(2px 선) — 벽 위에서도 범위가 보이게(7.3). 불빛 셰이더가 있으면 그 밝은 테가 대신한다(2026-11-15 "그림판으로 그린 느낌")
         if (_groundGlow is null)
         foreach (var t in f.GroundLights)

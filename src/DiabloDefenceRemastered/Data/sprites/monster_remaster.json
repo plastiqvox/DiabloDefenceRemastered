@@ -1,5 +1,11 @@
 {
   "sprites": [
+    { "id": "mourning_bride_hover", "source": "atlas", "file": "own/monsters/mourning_bride.png", "action": "hover",
+      "frame": [160, 192], "directions": 8, "frames": 6, "origin": [80, 136] },
+    { "id": "mourning_bride_attack", "source": "atlas", "file": "own/monsters/mourning_bride.png", "action": "attack",
+      "frame": [160, 192], "directions": 8, "frames": 6, "origin": [80, 136] },
+    { "id": "mourning_bride_die", "source": "atlas", "file": "own/monsters/mourning_bride.png", "action": "die",
+      "frame": [160, 192], "directions": 8, "frames": 4, "origin": [80, 136] },
     {
       "id": "axe_remaster_attack",
       "source": "atlas",
@@ -316,6 +322,15 @@
     }
   ],
   "sprite_sets": [
+    { "id": "set_mourning_bride", "base_speed": 54, "base_radius": 12, "body_height": 78, "frame_time": 0.14,
+      "variants": [""],
+      "clips": {
+        "idle": { "sprite": "mourning_bride_hover", "frame_time": 0.2 },
+        "walk": { "sprite": "mourning_bride_hover", "frame_time": 0.16 },
+        "attack": { "sprite": "mourning_bride_attack", "event_frame": 4, "frame_time": 0.18 },
+        "die": { "sprite": "mourning_bride_die" }
+      }
+    },
     {
       "id": "set_axe_remaster",
       "base_speed": 70,

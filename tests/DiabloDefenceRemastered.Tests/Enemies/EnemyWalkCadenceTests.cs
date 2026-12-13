@@ -9,6 +9,7 @@ public sealed class EnemyWalkCadenceTests
     [InlineData("skeleton")]
     [InlineData("burning_dead")]
     [InlineData("skeleton_archer")]
+    [InlineData("mourning_bride")]
     [InlineData("skeleton_captain")]
     [InlineData("zombie")]
     [InlineData("ghoul")]

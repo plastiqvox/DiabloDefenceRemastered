@@ -31,6 +31,16 @@ internal sealed class EnemyMagic : IDisposable
         }
     }
 
+    // 비탄의 신부가 팔을 내민 높이에서 출발해 서서히 낮아진다. 파편과 잔광이 같은 궤도를 쓴다.
+    public const string ShardId = "pj_mourning_shard";
+    public const float ShardLaunchHeight = 52f;
+
+    public static float ShardHeight(float age)
+    {
+        var t = Math.Clamp(age / 0.62f, 0f, 1f);
+        return ShardLaunchHeight - (ShardLaunchHeight - 18f) * t * t * (3f - 2f * t);
+    }
+
     public void Begin()
     {
         _arrows.Clear();

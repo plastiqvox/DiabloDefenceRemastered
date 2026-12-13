@@ -93,6 +93,14 @@
                       "scale":  4
                   },
                   {
+                      "path":  "own/monsters/mourning_bride.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/mourning_bride.json",
+                      "scale":  4
+                  },
+                  {
                       "path":  "own/monsters/ghoul_charge.png",
                       "scale":  4
                   },

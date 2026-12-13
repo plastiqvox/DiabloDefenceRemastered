@@ -144,6 +144,10 @@
     { "id": "snd_shop_gold",   "files": ["d2/sound/item_gold.wav"],     "category": "ui" },
     { "id": "snd_flipbook",    "files": ["d2/sound/item_flippy.wav"], "category": "ui" },
     { "id": "snd_invgrab",     "files": ["d2/sound/cursor_pickup.wav"],  "category": "ui" },
+    { "id": "snd_bride_wail", "category": "monster", "volume": 0.48,
+      "files": ["own/sound/bride_wail1.wav", "own/sound/bride_wail2.wav"] },
+    { "id": "snd_bride_hit", "category": "monster_hit", "volume": 0.32, "pitch_jitter": 0.05, "files": ["own/sound/bride_hit.wav"] },
+    { "id": "snd_bride_fade", "category": "monster", "volume": 0.4, "files": ["own/sound/bride_fade.wav"] },
     // 달리기 호흡. 들숨과 날숨 한 쌍을 한 번 재생한다.
     { "id": "snd_breath_light", "category": "hero", "volume": 0.38,
       "files": ["own/sound/breath_light1.wav", "own/sound/breath_light2.wav", "own/sound/breath_light3.wav"] },
