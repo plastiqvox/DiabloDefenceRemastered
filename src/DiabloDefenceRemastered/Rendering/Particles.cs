@@ -69,14 +69,6 @@ public sealed class Particles
                 var r = p.Def.Radius * (p.Scale > 0f ? p.Scale : 1f);
                 var at = p.Pos - p.Vel * back;
                 if (p.Def.Id == EnemyMagic.ShardId) at.Y -= EnemyMagic.ShardHeight(p.Age - back);
-                if (light.Fx == LightFx.Embers && FireSpellArt.IsTarget(p.Def.Id))
-                {
-                    // 새 화염은 큰 빛점 대신 작고 짧게 타는 잿불을 남긴다. 다른 불 주문의 꼬리는 유지한다.
-                    if (t % 3 == 0)
-                        Add(new Particle(at + Jitter(1.5f), -p.Vel * 0.03f + Jitter(12f), Up * 0.7f, born,
-                            0.25f + 0.18f * Unit(), 0.7f + 0.7f * Unit(), light.Color, 0.65f));
-                    continue;
-                }
                 Trail(light.Fx, t, born, at, p.Vel, r, light.Color);
             }
             if (t % 4 != 0) continue;

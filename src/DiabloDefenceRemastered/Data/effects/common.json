@@ -26,6 +26,9 @@
     { "id": "fx_burning_dead_burst", "procedural": "burning_dead_burst", "blend": "alpha",
       "light": { "fx": "embers", "color": [255, 144, 52], "radius_mul": 1.8, "duration": 0.5, "intensity": 0.85 },
       "shake": { "px": 1, "duration": 0.08 } },
+    // 파이어 볼트는 몬스터 몸통에 불길과 방향성 불티를 그린다.
+    { "id": "fx_firebolt_hit", "procedural": "firebolt_hit", "blend": "alpha",
+      "light": { "color": [255, 150, 52], "radius_mul": 1.5, "duration": 0.19, "intensity": 0.82 } },
     // 기획: 불화살 폭발 firarwex 1~6(칸 64) ×0.6
     { "id": "fx_spark", "sprite": "firarwex", "frames": [1, 6], "loop": false, "frame_time": 0.05, "scale": 0.6, "blend": "alpha",
       "light": { "fx": "embers", "color": [255, 160, 80], "radius_mul": 2.0, "duration": 0.25, "intensity": 0.4 } },

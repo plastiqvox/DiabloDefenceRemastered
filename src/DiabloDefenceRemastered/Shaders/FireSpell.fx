@@ -1,4 +1,4 @@
-// 파이어볼트 비행 재질: 원래 머리는 고정하고 꼬리의 실제 연속 그림을 교차 합성한다. UV 왜곡은 쓰지 않는다.
+// 파이어 볼트 전용 입체 불길. 주인공과 벽의 가림 판정은 EnemyMagic과 같다.
 #if OPENGL
     #define SV_POSITION POSITION
     #define VS_SHADERMODEL vs_3_0
@@ -9,21 +9,22 @@
 #endif
 
 float4x4 MatrixTransform;
-float Animated, FrameBlend;
-float4 FrameRect, NextFrameRect;
-float Emission;
-texture SpriteTexture;
-sampler2D SpriteSampler : register(s0) = sampler_state
+float Occlude;
+float2 Camera, ViewSize;
+float4 Flame; // 경과 시간, 위상, 이동 거리, 진행 각도
+float FlameScale;
+texture3D NoiseVolume;
+sampler3D NoiseSampler : register(s1) = sampler_state
 {
-    Texture = <SpriteTexture>;
-    MinFilter = Linear; MagFilter = Linear;
-    AddressU = Clamp; AddressV = Clamp;
+    Texture = <NoiseVolume>;
+    MinFilter = Linear; MagFilter = Linear; MipFilter = Point;
+    AddressU = Wrap; AddressV = Wrap; AddressW = Wrap;
 };
-texture AnimationTexture;
-sampler2D AnimationSampler : register(s1) = sampler_state
+texture GroundTexture;
+sampler2D GroundSampler : register(s2) = sampler_state
 {
-    Texture = <AnimationTexture>;
-    MinFilter = Linear; MagFilter = Linear;
+    Texture = <GroundTexture>;
+    MinFilter = Point; MagFilter = Point; MipFilter = Point;
     AddressU = Clamp; AddressV = Clamp;
 };
 
@@ -31,46 +32,121 @@ struct VSOut
 {
     float4 Position : SV_POSITION;
     float4 Color : COLOR0;
-    float2 Tex : TEXCOORD0;
+    float2 UV : TEXCOORD0;
+    float3 World : TEXCOORD1;
 };
-VSOut MainVS(float4 position : POSITION0, float4 color : COLOR0, float2 uv : TEXCOORD0)
+VSOut MainVS(float4 p : POSITION0, float4 color : COLOR0, float2 uv : TEXCOORD0)
 {
     VSOut o;
-    o.Position = mul(position, MatrixTransform);
+    o.World = float3(p.xy, p.z * 4096.0);
+    o.Position = mul(float4(p.xy, 0, 1), MatrixTransform);
     o.Color = color;
-    o.Tex = uv;
+    o.UV = uv;
     return o;
 }
-
-float4 MainPS(VSOut i) : COLOR0
+float Ground(float2 world)
 {
-    float2 uv = i.Tex;
-    float4 c = tex2D(SpriteSampler, uv);
-    if (Animated > 0.5)
-    {
-        float4 current = tex2D(AnimationSampler, FrameRect.xy + uv * FrameRect.zw);
-        float4 next = tex2D(AnimationSampler, NextFrameRect.xy + uv * NextFrameRect.zw);
-        // U=0.78보다 앞은 원래 머리 재질만 쓴다. 꼬리의 갈라짐·소멸은 16장의 서로 다른 그림에서 나온다.
-        float tail = 1.0 - smoothstep(0.60, 0.78, uv.x);
-        c = lerp(c, lerp(current, next, FrameBlend), tail);
-    }
-    // 낮은 알파의 생성 배경·넓은 후광을 줄이고 불꽃의 얇은 가장자리를 남긴다.
-    float edge = smoothstep(0.025, 0.20, c.a);
-    c *= edge;
-    if (Emission > 0.5)
-    {
-        float heat = smoothstep(0.12, 0.72, max(c.r, max(c.g, c.b)));
-        c.rgb *= heat * 0.38;
-        c.a = 0;
-    }
-    return c * i.Color;
+    if (Occlude < 0.5) return -100000;
+    float4 g = tex2Dlod(GroundSampler, float4((world - Camera) / ViewSize, 0, 0));
+    return g.a < 0.5 ? -100000 : (g.r * 65280 + g.g * 255) / 16 - 512 + Camera.y;
+}
+float3 Noise(float3 p) { return tex3Dlod(NoiseSampler, float4(p,0)).rgb; }
+
+// 검붉은 바깥 불과 황금색 심지를 함께 합성한다. 밝은 중심부만 블룸에 닿는다.
+float4 Burn(float energy, float coverage)
+{
+    float heat = saturate(energy);
+    float3 color = lerp(float3(0.58,0.19,0.062), float3(1.12,0.49,0.115), smoothstep(0.02,0.48,heat));
+    color = lerp(color, float3(1.58,1.24,0.83), smoothstep(0.39,0.99,heat));
+    float alpha = smoothstep(0.025,0.55,energy) * coverage;
+    return float4(color * alpha, alpha);
 }
 
-technique Fire
+float4 BoltPS(VSOut i) : COLOR0
 {
-    pass P0
+    float2 p = (i.UV - float2(0.84,0.5)) * float2(112,40);
+    float t = Flame.x, seed = Flame.y;
+    float back = max(0,-p.x);
+    float u = saturate(back / 92.0);
+    // 꼬리도 그 지점의 바닥 깊이로 가린다. 뒤쪽으로 발사해도 손을 지나 뻗지 않는다.
+    clip(i.World.z + p.x * FlameScale * sin(Flame.w) + 2 - Ground(i.World.xy));
+    float extent = 1.0 - smoothstep(max(0,Flame.z-23.0), Flame.z + 1.0, back);
+    float tip = 1.0 - smoothstep(-2.0, 10.0, p.x);
+    float fade = (1.0 - smoothstep(0.44, 1.0, u)) * extent * tip;
+    clip(fade - 0.001);
+    float3 q = float3(p.x * 0.016 + 3.2*t, p.y * 0.046, seed*5.0 + t*0.8);
+    float3 curl = Noise(q*0.59) - 0.5;
+    float3 fine = Noise(q*1.47 + curl*0.23) - 0.5;
+    float y = p.y + (curl.g*0.9+fine.g*0.45) * (1.5 + 14.0*u) + 4.0*u*u*cos(Flame.w);
+    float width = (4.2 + 0.55*sin(u*6.0) - 2.4*u) * (0.35 + 0.65*tip);
+    float energy = 0;
+    // 시선을 따라 불길의 단면을 누적한다. 안쪽은 이어지고, 바깥쪽은 기류를 따라 가는 갈래로 찢어진다.
+    [unroll] for (int j=0; j<5; j++)
     {
-        VertexShader = compile VS_SHADERMODEL MainVS();
-        PixelShader = compile PS_SHADERMODEL MainPS();
+        float z = (j - 2) * 0.43;
+        float3 v = q + float3(0,0,z*0.084) + curl * 0.29;
+        float3 n = Noise(v);
+        float detail = Noise(v * 1.74 + float3(t*0.74,0,0)).b;
+        float warp = (n.r-0.5) * (2.4 + u*8.0) + (n.b-0.5) * (1.4 + 4.5*u);
+        float d = length(float2((y+warp)/width,z));
+        float fuel = 0.95 - d + (n.b-0.5)*1.2 + (detail-0.5)*0.82;
+        energy += saturate(fuel * 1.6 - 0.42*u) * 0.265;
     }
-};
+    // 길쭉한 발광 심지와 두 갈래로 뜯기는 얇은 불혀.
+    float center = exp2(-abs(y)*0.54 - back*0.057);
+    float split = abs(abs(y + fine.r*u*9) - width*(1.0+curl.b));
+    float tongue = saturate(1.0-split*0.71) * smoothstep(-0.17,0.22,fine.b);
+    energy = (energy*(0.94-0.49*u) + center*0.96 + tongue*0.54 + fine.b*(0.38+0.38*u)*saturate(1.0-abs(y)*0.09)) * fade;
+    // 속도에 실려 떨어져 나가는 짧고 가느다란 불티.
+    [unroll] for (int k=0; k<7; k++)
+    {
+        float life = frac(seed + k*0.618 + t*(3.8+0.21*k));
+        float2 offset = float2(-life*(44+8*k), sin(seed*12+k*7.6)*sqrt(life)*13);
+        float2 d = (p-offset) / float2(2.6,0.66);
+        energy += saturate(1.0-dot(d,d)) * (1.0-life*life)*fade;
+    }
+    return Burn(energy, 1.0);
+}
+
+float4 HitPS(VSOut i) : COLOR0
+{
+    clip(i.World.z + 2 - Ground(i.World.xy));
+    float2 p = (i.UV - float2(0.40,0.50)) * float2(74,64);
+    float u = saturate(Flame.x / 0.23);
+    float front = 1.0 - exp2(-u*6);
+    p += float2(sin(Flame.w),cos(Flame.w)) * (u*u*11.0);
+    float3 q = float3(p.x*0.026-u*0.4, p.y*0.042, Flame.y*5.0+u*0.15);
+    float3 curl = Noise(q)-0.5;
+    float2 a = p + (5.0+u*9.0)*curl.rg;
+    // 충돌 방향으로 벌어진 불길. 고리 없이 맞은 지점에서 끝으로 타들어간다.
+    float along = a.x - front*5.0;
+    float reach = 1.0 - saturate(abs(along) / (7.0 + front*(along>0 ? 22.0 : 14.0)));
+    float side = abs(a.y) - max(0.0,along)*0.42;
+    float branches = 1.0-saturate(abs(side)/(3.6+front*5.5));
+    float fuel = reach * branches + (Noise(q*1.8 + curl*0.16).b-0.5)*0.95;
+    float core = exp2(-0.11*abs(p.x)-0.40*abs(p.y))*(1.0-u);
+    float heat = (saturate(fuel-0.25*u)*reach + core*0.95) * (1.0-u) * 1.44;
+    return Burn(heat, 1.0-smoothstep(0.65,1.0,u));
+}
+
+float4 SparkPS(VSOut i) : COLOR0
+{
+    clip(i.World.z + 2 - Ground(i.World.xy));
+    float heat = i.Color.a;
+    float edge = abs(2*i.UV.y-1);
+    float streak = saturate(1.0-edge*edge) * i.UV.x * (1-smoothstep(0.8,1.0,i.UV.x));
+    return Burn(0.26 + heat*0.74, heat*streak);
+}
+
+technique Bolt
+{
+    pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL BoltPS(); }
+}
+technique Hit
+{
+    pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL HitPS(); }
+}
+technique Spark
+{
+    pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL SparkPS(); }
+}

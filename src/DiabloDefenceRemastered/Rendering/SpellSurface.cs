@@ -155,7 +155,8 @@ public sealed class SpellSurface : IDisposable
                 continue;
             }
             // 3틱마다 한 번만 찍는다. 멈춘 투사체와 진행하지 않은 프레임은 제외한다.
-            if (tick == _lastTick || p.Motion == MotionKind.NovaRing) continue;
+            // 손 높이로 날아가는 파이어 볼트는 바닥에 일정 간격의 둥근 흔적을 남기지 않는다.
+            if (tick == _lastTick || p.Motion == MotionKind.NovaRing || FireSpellArt.IsTarget(p.Def.Id)) continue;
             if (_lastTick >= 0 && (tick + p.Id.Slot) / 3 == (_lastTick + p.Id.Slot) / 3) continue;
             var delta = p.Pos - p.PrevPos;
             if (delta.LengthSquared() < 0.01f) continue;

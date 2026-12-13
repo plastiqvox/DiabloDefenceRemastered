@@ -44,7 +44,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private readonly UnitOutlines _outlines = new();
     private readonly LightningCastRibbon _castLightning = new();
     private readonly LightningCastRibbon _stormLightning = new();   // 먹구름 토네이도 번개(2026-12-06 — 회오리 연기 뒤에 그려 묻히지 않게)
-    private FireSpellArt? _fireSpells;
+    private readonly FireSpellArt _fireSpells = new();
     private FireballArt? _fireball;
     private readonly FireCastArt _fireCast = new();
     private readonly TeleportArt _teleport = new();
@@ -302,7 +302,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         var toTarget = Matrix.CreateTranslation(-cam.X, -cam.Y, 0f) * Matrix.CreateScale(s, s, 1f);
         var prim = g.Primitives;
         _lightTex = prim.Light;
-        _fireSpells?.Begin(Art.Store.Load(FireSpellArt.BoltFile), Art.Store.Load(FireSpellArt.LoopFile));
+        _fireSpells.Begin();
         _fireball?.Begin();
         _fireCast.Update(world, heroDraw, _alphaInterp);
         _iceCrystals?.Begin(_room is not null ? _arena?.Iso : null);
@@ -700,13 +700,13 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _ambient = new AmbientLife(device);
             _torchFx = new TorchFx(device, TorchFx.Torch);
             _burnFx = new TorchFx(device, TorchFx.Burning);
-            _fireSpells = FireSpellArt.TryLoad(device, _app.Log);
             _fireball = FireballArt.TryLoad(device, _app.Log) ?? throw new InvalidOperationException("파이어볼 필수 3D 셰이더를 읽지 못했습니다. 로그를 확인하세요.");
             Fx.Particles.FireballMeshes = _fireball is { Ready: true };
             _poisonCloud = PoisonCloudArt.TryLoad(device, _app.Log);
             _rotAcid = RotAcidArt.TryLoad(device, _app.Log);
             _meteors = MeteorArt.TryLoad(device, _app.Log);
             _volumeFire = VolumeFireArt.TryLoad(device, _app.Log);
+            _fireSpells.Load(device, _app.Log, _volumeFire?.NoiseVolume);
             _enemyMagic.Load(device, _app.Log, _volumeFire?.NoiseVolume);
             _windVolume = WindVolumeArt.TryLoad(device, _app.Log);
             if (_meteors is not null) _meteors.VolumeFlames = _volumeFire is not null;   // 메테오 불 장판의 불꽃도 입체 불(2026-12-02)
@@ -2389,6 +2389,11 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             if (age > duration) continue;
             var radius = (fx.Event.Radius > 0f ? fx.Event.Radius : 48f * fx.Scale) * light.RadiusMul;
             var k = 1f - age / Math.Max(0.01f, duration);
+            if (fx.Event.Def.Procedural == FireSpellArt.Impact)
+            {
+                f.ShortLights.Add(new PointLight(fx.Event.Pos, radius, light.Color, k * k * light.Intensity, StaffLaunch.HandHeight));
+                continue;
+            }
             if (fx.Event.Def.Procedural == VolumeFireArt.DetonationEffect)
                 k *= float.Lerp(1f, detonationGain, DetonationOverlap(f, fx.Event.Pos));
             if (_iceCrystals?.Replaces(fx.Event) == true)
@@ -2478,7 +2483,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             }
             if (NovaArt.IsTarget(p)) { NovaArt.AddLights(f, p, _alphaInterp); continue; }
             if (FrostNovaArt.IsRing(p)) { FrostNovaArt.AddLights(f, p, _alphaInterp); continue; }   // 고리 둘레 서리 빛(2026-12-03 — 고리 판정이 된 뒤)
-            var modernFire = _fireSpells is { Ready: true } && FireSpellArt.IsTarget(p.Def.Id);
+            var modernFire = FireSpellArt.IsTarget(p.Def.Id);
             var modernInferno = _inferno is { Ready: true } && InfernoArt.IsTarget(p);
             var modernLightning = ProjectileTrace.Tracks(p);
             var chargedBolt = p.Def.Id == "pj_charged_bolt";
@@ -3662,7 +3667,11 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 continue;
             }
             if (!p.Removed && FallSprite(p) is { } fall) (p.Def.Fall!.Blend == BlendKind.Additive ? _additive : _alpha7).Add(fall);
-            if (!p.Removed && _fireSpells?.AddProjectile(p, _alphaInterp) == true) continue;
+            if (!p.Removed && FireSpellArt.IsTarget(p.Def.Id))
+            {
+                _fireSpells.AddProjectile(p, _alphaInterp);
+                continue;
+            }
             if (_volumeFire?.AddFireball(p, _alphaInterp) == true) continue;   // 입체 불 불덩이(2026-12-02 — 3D 화염 메시 대신)
             if (_fireball?.AddProjectile(p, _alphaInterp) == true) continue;
             if (InfernoArt.IsTarget(p)) _volumeFire?.AddHaze(p, _alphaInterp);   // 인페르노 불길 둘레 열 아지랑이(2026-12-02)
@@ -3806,6 +3815,11 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         foreach (var fx in Fx.Effects)
         {
             var def = fx.Event.Def;
+            if (def.Procedural == FireSpellArt.Impact)
+            {
+                _fireSpells.AddImpact(fx.Event, (f.StageTick - fx.Event.Tick + _alphaInterp) * World.Dt);
+                continue;
+            }
             if (_volumeFire?.AddExplosion(fx, (f.StageTick - fx.Event.Tick + _alphaInterp) * World.Dt) == true) continue;
             if (_fireball?.AddImpact(fx, (f.StageTick - fx.Event.Tick + _alphaInterp) * World.Dt) == true) continue;
             if (_meteors?.AddImpact(fx, (f.StageTick - fx.Event.Tick + _alphaInterp) * World.Dt) == true) continue;
@@ -3869,7 +3883,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         var ribbonDepth = _room is not null ? _shaderLight?.NoShadowEffect(toTarget, targetSize) : null;
         _castLightning.Draw(batch.GraphicsDevice, toTarget, targetSize, ribbonDepth);
         _teleport.Draw(batch.GraphicsDevice, Fx.Effects, f, _alphaInterp, toTarget, targetSize, ribbonDepth);
-        _fireSpells?.Draw(batch, toTarget, new Int2(_worldRT.Width, _worldRT.Height));
+        _fireSpells.Draw(batch, prim.Pixel, toTarget, targetSize, _shaderLight?.GroundRT, f.Camera, w.ViewSize);
         _inferno?.Draw(batch, toTarget, new Int2(_worldRT.Width, _worldRT.Height));
         _meteors?.DrawAir(batch, toTarget, new Int2(_worldRT.Width, _worldRT.Height), _room is not null ? _arena?.Iso : null, _room is not null ? DepthRead : null,
             (f.StageTick + _alphaInterp) * World.Dt);   // 3D 방이면 3D 바위(2026-12-02)
@@ -4317,7 +4331,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _outlines.Dispose();
         _castLightning.Dispose();
         _stormLightning.Dispose();
-        _fireSpells?.Dispose();
+        _fireSpells.Dispose();
         _fireball?.Dispose();
         _teleport.Dispose();
         _poisonCloud?.Dispose();

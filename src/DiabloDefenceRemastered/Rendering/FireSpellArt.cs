@@ -1,116 +1,136 @@
-using System.Text.Json;
 using Microsoft.Xna.Framework.Graphics;
 using Color = Microsoft.Xna.Framework.Color;
 using Matrix = Microsoft.Xna.Framework.Matrix;
 
 namespace DiabloDefenceRemastered.Rendering;
 
-/// <summary>파이어볼트의 실제 경로에 화염 재질을 입힌다. 시전 발밑의 연소는 FireCastArt가 맡는다.</summary>
+/// <summary>파이어 볼트. 발사한 거리만큼만 꼬리가 열리고, 맞은 자리에서 진행 방향을 따라 불티가 튄다.</summary>
 public sealed class FireSpellArt : IDisposable
 {
-    public const string BoltFile = "own/effects/fire/firebolt.png";
-    public const string LoopFile = "own/effects/fire/firebolt_loop.png";
-    private const string AnimationFile = "own/effects/fire/firebolt_loop.json";
-    private readonly Effect _effect;
-    private readonly int _columns, _rows, _frames;
-    private readonly float _frameTime;
-    private readonly List<Flame> _flames = new(32);
-    private Texture2D? _bolt, _loop;
+    public const string Impact = "firebolt_hit";
+    private const float VisualScale = 0.8f;
+    public static bool IsTarget(string id) => id == "pj_firebolt";
 
-    private readonly record struct Flame(Texture2D Texture, Vector2 Position, Vector2 Size, Vector2 Origin, float Rotation, float Alpha, float Frame);
-    private static readonly BlendState Emissive = new()
-    {
-        Name = "FireSpellEmission",
-        ColorSourceBlend = Blend.One, ColorDestinationBlend = Blend.One,
-        AlphaSourceBlend = Blend.Zero, AlphaDestinationBlend = Blend.One,
-    };
+    private readonly record struct Flame(Vector2 Foot, Vector2 Axis, float Age, float Seed, float Travel, float Scale);
+    private readonly record struct Spark(Vector2 Tip, Vector2 Streak, float FootY, float Heat);
+    private readonly List<Flame> _bolts = new(16), _hits = new(16);
+    private readonly List<Spark> _sparks = new(96);
+    private Effect? _shader;
+    private Texture3D? _ownedNoise;
 
-    private FireSpellArt(Effect effect, int columns, int rows, int frames, float frameTime) =>
-        (_effect, _columns, _rows, _frames, _frameTime) = (effect, columns, rows, frames, frameTime);
-
-    public static FireSpellArt? TryLoad(GraphicsDevice device, IAppLog log)
+    public void Load(GraphicsDevice device, IAppLog log, Texture3D? sharedNoise)
     {
         try
         {
-            using var document = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Assets", AnimationFile)));
-            var animation = document.RootElement;
-            var columns = animation.GetProperty("columns").GetInt32();
-            var rows = animation.GetProperty("rows").GetInt32();
-            var frames = animation.GetProperty("frames").GetInt32();
-            var frameTime = animation.GetProperty("frame_time").GetSingle();
-            if (columns is <= 0 or > 16 || rows is <= 0 or > 16 || frames < 2 || frames > columns * rows || !float.IsFinite(frameTime) || frameTime <= 0f)
-                throw new InvalidDataException("파이어볼트 연속 프레임 규격이 잘못되었습니다");
-            var effect = new Effect(device, File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Shaders", "FireSpell.mgfxo")));
-            log.Info($"FIRESPELL shader=on frames={frames}");
-            return new FireSpellArt(effect, columns, rows, frames, frameTime);
+            _shader = new Effect(device, File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Shaders", "FireSpell.mgfxo")));
+            _shader.Parameters["NoiseVolume"].SetValue(sharedNoise ?? (_ownedNoise = VolumeFireArt.NoiseTexture(device)));
+            log.Info("FIRESPELL shader=on volume=1");
         }
         catch (Exception e)
         {
+            Dispose();
             log.Info($"FIRESPELL shader=off reason=\"{e.GetType().Name}: {e.Message}\"");
-            return null;
         }
     }
 
-    public bool Ready => _bolt is not null;
-    public static bool IsTarget(string id) => id == "pj_firebolt";
-
-    public void Begin(Texture2D? bolt, Texture2D? loop)
+    public void Begin()
     {
-        _bolt = bolt;
-        _loop = loop;
-        _flames.Clear();
+        _bolts.Clear();
+        _hits.Clear();
+        _sparks.Clear();
     }
 
-    /// <summary>실제 위치를 보간하고 진행 방향으로 꼬리의 연속 그림을 재생한다. 머리 원점과 크기는 고정한다.</summary>
-    public bool AddProjectile(Projectile projectile, float interpolation)
+    public void AddProjectile(Projectile p, float interpolation)
     {
-        if (!Ready || !IsTarget(projectile.Def.Id) || _flames.Count >= 512) return false;
-        var direction = projectile.Vel.LengthSquared() > 1e-6f ? Vector2.Normalize(projectile.Vel) : Vector2.UnitX;
-        var scale = projectile.Scale > 0f ? projectile.Scale : 1f;
-        var age = Math.Max(0f, projectile.Age + interpolation * World.Dt);
-        var fade = Math.Clamp(age / 0.04f, 0f, 1f) * Math.Clamp(projectile.TimeLeft / 0.08f, 0f, 1f);
-        var position = StaffLaunch.Pos(projectile, interpolation) - new Vector2(0f, 16f + StaffLaunch.Rise(projectile, 16f));   // 주인공 탄은 손 높이에서 곧게(2026-12-03 — StaffLaunch)
-        var seed = StableHash.ToUnit(StableHash.Of((uint)projectile.Id.Slot, (uint)projectile.Id.Gen));
-        _flames.Add(new Flame(_bolt!, position, new Vector2(100f, 32f) * scale,
-            new Vector2(0.84f, 0.5f), MathF.Atan2(direction.Y, direction.X),
-            fade * 0.95f, (age / _frameTime + seed * _frames) % _frames));
-        return true;
+        var age = Math.Max(0f, p.Age - (1f - interpolation) * World.Dt);
+        var foot = StaffLaunch.Pos(p, interpolation);
+        var axis = MathX.NormalizeOr(p.Vel, Vector2.UnitX);
+        var seed = StableHash.ToUnit(StableHash.Of(p.Id.Key));
+        var scale = VisualScale * (p.Scale > 0f ? p.Scale : 1f);
+        _bolts.Add(new Flame(foot, axis, age, seed, p.Vel.Length() * age, scale));
     }
 
-    /// <summary>어두운 저온부를 남기는 일반 합성 위에 가는 고온부만 가산한다.</summary>
-    public void Draw(SpriteBatch batch, Matrix world, Int2 size)
+    public void AddImpact(in FxEvent fx, float age)
     {
-        if (_flames.Count == 0) return;
-        _effect.Parameters["MatrixTransform"]?.SetValue(world * Matrix.CreateOrthographicOffCenter(0, size.X, size.Y, 0, 0, -1));
-        _effect.Parameters["AnimationTexture"]?.SetValue(_loop ?? _bolt!);
-        _effect.Parameters["Animated"]?.SetValue(_loop is null ? 0f : 1f);
-        for (var pass = 0; pass < 2; pass++)
+        if (age < 0f || age >= 0.38f) return;
+        var key = StableHash.Of((uint)fx.Tick, (uint)(int)fx.Pos.X, (uint)(int)fx.Pos.Y);
+        var axis = MathX.NormalizeOr(fx.Dir, Vector2.UnitX);
+        if (age < 0.23f)
+            _hits.Add(new Flame(fx.Pos, axis, age, StableHash.ToUnit(key), 0f, fx.Scale * VisualScale));
+
+        // 정면으로 터진 불티와 살짝 되튀는 불티. 수평 이동과 낙하를 나눠 높은 곳에서 아래로 떨어지게 한다.
+        var side = new Vector2(-axis.Y, axis.X);
+        for (uint i = 0; i < 12; i++)
         {
-            _effect.Parameters["Emission"]?.SetValue(pass == 0 ? 0f : 1f);
-            batch.Begin(SpriteSortMode.Immediate, pass == 0 ? BlendState.AlphaBlend : Emissive, SamplerState.LinearClamp, null, null, _effect);
-            foreach (var flame in _flames)
-            {
-                if (_loop is { } loop)
-                {
-                    var frame = (int)flame.Frame;
-                    _effect.Parameters["FrameRect"]?.SetValue(FrameRect(loop, frame));
-                    _effect.Parameters["NextFrameRect"]?.SetValue(FrameRect(loop, (frame + 1) % _frames));
-                    _effect.Parameters["FrameBlend"]?.SetValue(flame.Frame - frame);
-                }
-                var textureSize = new Vector2(flame.Texture.Width, flame.Texture.Height);
-                batch.Draw(flame.Texture, new XnaVector2(flame.Position.X, flame.Position.Y), null, Color.White * flame.Alpha, flame.Rotation,
-                    new XnaVector2(flame.Origin.X * textureSize.X, flame.Origin.Y * textureSize.Y),
-                    new XnaVector2(flame.Size.X / textureSize.X, flame.Size.Y / textureSize.Y), SpriteEffects.None, 0f);
-            }
-            batch.End();
+            float R(uint n) => StableHash.ToUnit(StableHash.Of(key, i, n));
+            var life = 0.13f + 0.25f * R(1);
+            if (age >= life) continue;
+            var drift = axis * ((i % 4 == 0 ? -1f : 1f) * (40f + 132f * R(2))) + side * (174f * R(3) - 87f);
+            var lift = 18f + 98f * R(4);
+            var drag = MathF.Exp(-5f * age);
+            var foot = fx.Pos + drift * ((1f - drag) / 5f * VisualScale);
+            var z = StaffLaunch.HandHeight + age * (lift - 235f * age) * VisualScale;
+            if (z <= 0f) continue;
+            var velocity = drift * drag + Vector2.UnitY * (470f * age - lift);
+            var heat = 1f - age / life;
+            var streak = MathX.NormalizeOr(velocity, axis) * (1.8f + 0.038f * velocity.Length() * heat);
+            _sparks.Add(new Spark(foot - Vector2.UnitY * z, streak * VisualScale, foot.Y, heat));
         }
     }
 
-    private Microsoft.Xna.Framework.Vector4 FrameRect(Texture2D texture, int frame) => new(
-        frame % _columns / (float)_columns + 0.5f / texture.Width,
-        frame / _columns / (float)_rows + 0.5f / texture.Height,
-        1f / _columns - 1f / texture.Width,
-        1f / _rows - 1f / texture.Height);
+    public void Draw(SpriteBatch batch, Texture2D pixel, Matrix world, Int2 size, Texture2D? ground, Vector2 camera, Vector2 viewSize)
+    {
+        if (_bolts.Count + _hits.Count + _sparks.Count == 0) return;
+        var lift = Vector2.UnitY * StaffLaunch.HandHeight;
+        if (_shader is null)
+        {
+            batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, transformMatrix: world);
+            foreach (var b in _bolts)
+            {
+                var head = b.Foot - lift;
+                BatchX.Line(batch, pixel, head - b.Axis * Math.Min(b.Travel, 42f * b.Scale), head, 4f * b.Scale, new Color(240, 73, 12));
+                BatchX.Line(batch, pixel, head - b.Axis * Math.Min(b.Travel, 17f * b.Scale), head, 2f * b.Scale, new Color(255, 211, 92));
+            }
+            foreach (var s in _sparks)
+                BatchX.Line(batch, pixel, s.Tip - s.Streak, s.Tip, 1f, new Color(255, 160, 50) * s.Heat);
+            batch.End();
+            return;
+        }
 
-    public void Dispose() => _effect.Dispose();
+        var p = _shader.Parameters;
+        p["MatrixTransform"].SetValue(world * Matrix.CreateOrthographicOffCenter(0, size.X, size.Y, 0, 0, -1));
+        p["Camera"].SetValue(camera.ToXna());
+        p["ViewSize"].SetValue(viewSize.ToXna());
+        p["Occlude"].SetValue(ground is null ? 0f : 1f);
+        if (ground is not null) p["GroundTexture"].SetValue(ground);
+        batch.Begin(SpriteSortMode.Immediate, BlendState.AlphaBlend, SamplerState.LinearClamp, null, RasterizerState.CullNone, _shader);
+        void Flames(List<Flame> list, string technique, XnaVector2 extent, float pivot)
+        {
+            if (list.Count == 0) return;
+            _shader.CurrentTechnique = _shader.Techniques[technique];
+            foreach (var b in list)
+            {
+                var angle = MathF.Atan2(b.Axis.Y, b.Axis.X);
+                p["FlameScale"].SetValue(b.Scale);
+                p["Flame"].SetValue(new Microsoft.Xna.Framework.Vector4(b.Age, b.Seed, b.Travel / b.Scale, angle));
+                batch.Draw(pixel, (b.Foot - lift).ToXna(), null, Color.White, angle, new XnaVector2(pivot, 0.5f),
+                    extent * b.Scale, SpriteEffects.None, b.Foot.Y / 4096f);
+            }
+        }
+        Flames(_bolts, "Bolt", new XnaVector2(112f, 40f), 0.84f);
+        Flames(_hits, "Hit", new XnaVector2(74f, 64f), 0.40f);
+        _shader.CurrentTechnique = _shader.Techniques["Spark"];
+        foreach (var s in _sparks)
+            batch.Draw(pixel, s.Tip.ToXna(), null, Color.White * s.Heat, MathF.Atan2(s.Streak.Y, s.Streak.X),
+                new XnaVector2(1f, 0.5f), new XnaVector2(s.Streak.Length(), 1.2f + s.Heat), SpriteEffects.None, s.FootY / 4096f);
+        batch.End();
+    }
+
+    public void Dispose()
+    {
+        _shader?.Dispose();
+        _ownedNoise?.Dispose();
+        _shader = null;
+        _ownedNoise = null;
+    }
 }
