@@ -56,7 +56,7 @@ public sealed record HudModel
     public int PassiveSlotsOpen { get; init; }
     /// <summary><c>대성당 4 / 9</c>(방 없는 월드는 null).</summary>
     public string? RoomLine { get; init; }
-    /// <summary>방 상태 줄(생존 남은 시간·<c>남은 적 n</c>·<c>포탈을 고르라</c>).</summary>
+    /// <summary>방 상태 줄(생존 남은 시간·남은 적 수·다음 방 선택).</summary>
     public string? RoomStatus { get; init; }
     public IReadOnlyList<RoomStripCell> RoomStrip { get; init; } = [];
     public IReadOnlyList<BossBarLine> BossBars { get; init; } = [];
@@ -385,7 +385,20 @@ public sealed class Hud(AppServices app) : IWorldBound
             if (roomHover >= 0)
                 (tip, tipAnchor) = (RoomPathArt.Tip(app, m.RoomStrip[roomHover]), RoomPathArt.Box(roomHover, m.RoomStrip.Count, pathY));
         }
-        if (m.RoomStatus is { } status)
+        if (m.RoomStatus == RunText.ChoosePortal)
+        {
+            var center = Theme.Width * 0.5f;
+            var offset = c.MeasureText(RunText.ChoosePortal, 14f).X * 0.5f + 10f;
+            if ((app.Art as ArtServices)?.Store.Load("own/ui/hud-focus.png") is { } ribbon)
+            {
+                c.Texture(ribbon, FocusSource(c, 6, 47, 67, 57), new RectF(center - offset - 58, y + 3, center - offset + 3, y + 13), Rgb.White);
+                c.Texture(ribbon, FocusSource(c, 101, 47, 162, 57), new RectF(center + offset - 3, y + 3, center + offset + 58, y + 13), Rgb.White);
+            }
+            Ui.Centered(c, RunText.ChoosePortal, center + 1, y + 1, 14f, Theme.Black);
+            Ui.Centered(c, RunText.ChoosePortal, center, y, 14f, Theme.Focus);
+            y += 22;
+        }
+        else if (m.RoomStatus is { } status)
         {
             Ui.Centered(c, status, Theme.Width / 2 + 1, y + 1, 20f, Theme.Black);
             Ui.Centered(c, status, Theme.Width / 2, y, 20f, Theme.Text);

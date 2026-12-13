@@ -69,7 +69,7 @@ public static class RoomPathArt
             : new SkillTip($"{cell.Number}번 방 · {kind}", state, [cell.Current ? "진행 중" : cell.Past ? "지나옴" : "아직 도착 전"], []);
     }
 
-    private static Mark RewardMark(RewardDef reward) => reward.Kind switch
+    internal static Mark RewardMark(RewardDef reward) => reward.Kind switch
     {
         RewardKind.WeaponBundle => Mark.Chest,
         RewardKind.HealNextRoom => Mark.Potion,

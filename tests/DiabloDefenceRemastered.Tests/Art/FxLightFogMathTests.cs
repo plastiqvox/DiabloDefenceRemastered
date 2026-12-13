@@ -162,6 +162,19 @@ public class FxLightFogMathTests
         Assert.Null(GateSeals.FloorLabel(new RoomExit("gate_ne", null, RoomKind.Normal, null, false, null)));
     }
 
+    [Fact]
+    public void GateSeals_PreviewDoesNotRepeatElementOrHideBossReward()
+    {
+        var (rewards, _) = TestDefs.Rewards();
+        var preview = new CardPreview(CardKind.NewWeapon, "test", "빙하", null, "냉기 주문");
+        var exit = new RoomExit("gate_ne", rewards[0], RoomKind.Normal, null, false, null, Preview: preview, Tag: Element.Cold);
+        Assert.Equal($"냉기 {rewards[0].Name}", GateSeals.Label(exit));
+        Assert.Equal("빙하 포함", GateSeals.Desc(exit));
+        Assert.Equal("냉기 주문 · 빙하", GateSeals.Desc(exit with { Tag = null }));
+        Assert.Equal($"{rewards[0].Name} · 빙하", GateSeals.Desc(exit with { NextKind = RoomKind.Boss }));
+        Assert.Null(GateSeals.Desc(exit with { Stairs = true }));
+    }
+
     [Theory]
     [InlineData(GateSide.Nw)]
     [InlineData(GateSide.Ne)]

@@ -483,6 +483,7 @@ public sealed class PlayScene : IScene
         if (_flow.Canvas is not { } c) return;
         c.Begin(rc);
         var shopOpen = world.Room?.Shop is { Open: true };
+        _hud.Minimap.PlayerFacing = _renderer?.HeroDrawFacing ?? world.Hero.Facing;
         _hud.Draw(c, rc, _session.Run, tips: _stack?.Top == this && _transitionAge < 0 && !_finished && !shopOpen);
         if (world.Room?.Shop is { Open: true } shop)
             _shop.Draw(c, new ShopView(shop, world.Defs.Merchants.TryGet(shop.MerchantId, out var merchant) ? merchant : null, world.Hero, world.Defs));

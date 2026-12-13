@@ -1,7 +1,7 @@
+using DiabloDefenceRemastered.Loading;
 using DiabloDefenceRemastered.Rendering;
 using Microsoft.Xna.Framework.Graphics;
 using Color = Microsoft.Xna.Framework.Color;
-using Rectangle = Microsoft.Xna.Framework.Rectangle;
 
 namespace DiabloDefenceRemastered.UI;
 
@@ -46,11 +46,11 @@ public static class MinimapStyle
     /// <summary>칸 둘레로 넓히는 굵기(하위 칸). 하위 한 줄 벽 = 미니맵 약 1.8px → 벽 0.35 로 약 3px, 둘레 0.55 로 약 3.6px.</summary>
     public static MinimapStroke Stroke { get; } = new(Wall: 0.35f, Border: 0.55f, Pillar: 0.3f, WalkOnly: 0.25f);
 
-    public static readonly Rgb Floor = new(62, 56, 48);
-    public static readonly Rgb Wall = new(226, 206, 166);
-    public static readonly Rgb Border = new(170, 152, 118);
-    public static readonly Rgb Pillar = new(226, 206, 166);
-    public static readonly Rgb WalkOnly = new(128, 144, 168);
+    public static readonly Rgb Floor = new(63, 52, 40);
+    public static readonly Rgb Wall = new(212, 178, 122);
+    public static readonly Rgb Border = new(172, 134, 85);
+    public static readonly Rgb Pillar = new(230, 195, 131);
+    public static readonly Rgb WalkOnly = new(130, 144, 161);
 
     public static Color ColorOf(MinimapKind kind) => kind switch
     {
@@ -61,15 +61,41 @@ public static class MinimapStyle
         MinimapKind.WalkOnly => WalkOnly.ToXna(),
         _ => Color.Transparent,
     };
+
+    // 방에 들어올 때 한 번만 지형에 음영을 굽는다. 탐험 가림은 이 그림 위에 적용한다.
+    internal static Color[] Engrave(MinimapKind[] kinds, int width)
+    {
+        var pixels = new Color[kinds.Length];
+        for (var i = 0; i < pixels.Length; i++)
+        {
+            var kind = kinds[i];
+            if (kind == MinimapKind.Outside) continue;
+            var x = i % width;
+            var y = i / width;
+            var above = i >= width ? kinds[i - width] : MinimapKind.Outside;
+            var below = i + width < kinds.Length ? kinds[i + width] : MinimapKind.Outside;
+            var color = ColorOf(kind);
+            if (kind == MinimapKind.Floor)
+            {
+                // 등각 바닥 줄눈과 벽 바로 아래의 그늘.
+                if (above > kind) color = new Color(29, 22, 17);
+                else if ((x + 2 * y) % 16 == 0 || (x - 2 * y) % 16 == 0) color = new Color(49, 39, 30);
+            }
+            else if (above != kind) color = Color.Lerp(color, new Color(255, 229, 177), 0.55f);
+            else if (below != kind) color = Color.Lerp(color, new Color(36, 23, 12), 0.65f);
+            pixels[i] = color;
+        }
+        return pixels;
+    }
 }
 
-/// <summary>미니맵 표식 하나(월드 px, 색, 아이콘 칸 크기). 일반 잔여 적만 작은 점이다.</summary>
+/// <summary>미니맵 표식 하나(월드 px, 색, 아이콘 칸 크기). 일반 적은 작은 점이다.</summary>
 public readonly record struct MinimapDot(Vector2 World, Rgb Color, float Size, MinimapSymbol Symbol = MinimapSymbol.Dot);
 
 /// <summary>
 /// 미니맵 (설계서 8.2, 기획 12.1). 월드 ÷ 16 축척, 오른쪽 위 HUD 아래. <see cref="IWorldBound"/> — 방마다 그 방 맵으로 다시 만든다(7.11).
-/// <para>표시 규칙(<see cref="CollectDots"/>, 순수 함수): 주인공 흰 화살표, 중간 보스·보스 붉은 해골·상자·보상 물체는 늘,
-/// 정예·우두머리 파랑은 <c>FogMath.EnemyAlpha &gt; 0</c> 일 때만(<c>--reveal</c> 이면 늘), 일반 적은 그리지 않음,
+/// <para>표시 규칙(<see cref="CollectDots"/>, 순수 함수): 주인공 방향 화살표, 중간 보스·보스 붉은 해골·상자·보상 물체는 늘,
+/// 정예·우두머리 파란 마름모와 일반 적 붉은 점은 <c>FogMath.EnemyAlpha &gt; 0</c> 일 때만(<c>--reveal</c> 이면 늘),
 /// 방 보급(<c>Pickup.SupplyRoom</c>)은 흰 물품 아이콘으로 늘, 정리 단계에서는 남은 적 모두 붉은 작은 점,
 /// 문 단계에서는 열린 출구 문 가운데에 보상 색 문·계단 아이콘. 물체는 색뿐 아니라 실루엣으로 구분한다.</para>
 /// <para>지형(단계 2 — 10.2 "미니맵 기억"): 처음 그릴 때 그 방 배치 격자로 지형 그림을 만들어(<see cref="MinimapTerrain"/>·<see cref="MinimapStyle"/> — 2026-11-18 부터.
@@ -92,6 +118,7 @@ public sealed class Minimap(AppServices app) : IWorldBound
     private int _shownVersion = -1;
 
     public bool Visible { get; set; } = true;
+    internal Vector2 PlayerFacing { get; set; }
 
     public void Attach(World world)
     {
@@ -113,10 +140,8 @@ public sealed class Minimap(AppServices app) : IWorldBound
         var width = Math.Max(1, (int)MathF.Round(world.MapSize.X * MinimapStyle.PixelsPerWorld));
         var height = Math.Max(1, (int)MathF.Round(world.MapSize.Y * MinimapStyle.PixelsPerWorld));
         var kinds = MinimapTerrain.Render(grid, width, height, MinimapStyle.Stroke);
-        _source = new Color[kinds.Length];
-        for (var i = 0; i < kinds.Length; i++) _source[i] = MinimapStyle.ColorOf(kinds[i]);
+        _source = MinimapStyle.Engrave(kinds, width);
         _texture = new Texture2D(device, width, height);
-        _texture.SetData(_source);
         _shown = new Color[_source.Length];
     }
 
@@ -155,7 +180,7 @@ public sealed class Minimap(AppServices app) : IWorldBound
                 {
                     var sum = Vector2.Zero;
                     foreach (var cell in zone.Cells) sum += arena.Iso.CellCenter(cell.X, cell.Y);
-                    into.Add(new MinimapDot(sum / zone.Cells.Count, exit.Stairs ? Theme.White : RewardColor(exit.Reward), 13f, exit.Stairs ? MinimapSymbol.Stairs : MinimapSymbol.Door));
+                    into.Add(new MinimapDot(sum / zone.Cells.Count, exit.Stairs ? Theme.White : RewardColor(exit.Reward), 15f, exit.Stairs ? MinimapSymbol.Stairs : MinimapSymbol.Door));
                 }
 
         foreach (var p in world.Pickups.Items)
@@ -172,20 +197,24 @@ public sealed class Minimap(AppServices app) : IWorldBound
 
         // 방 등불(2026-11-21): 늘 보임 — 켜짐 = 버프 색, 켤 수 있음 흐린 주황(버프를 알면 그 색 — 2026-11-24 미리 보기), 꺼진 뒤 기다림 회색(찾아가게)
         foreach (var lamp in world.Lamps)
-            into.Add(new MinimapDot(lamp.Pos, lamp.Lit ? Core.Sim.Heroes.Lantern.BuffDef(world, lamp.Buff)?.Color ?? LampLitColor : lamp.Ready ? (lamp.Known ? Core.Sim.Heroes.Lantern.BuffDef(world, lamp.Buff)?.Color : null) ?? LampReadyColor : Theme.Grey, 13f, MinimapSymbol.Lantern));
+            into.Add(new MinimapDot(lamp.Pos, lamp.Lit ? Core.Sim.Heroes.Lantern.BuffDef(world, lamp.Buff)?.Color ?? LampLitColor : lamp.Ready ? (lamp.Known ? Core.Sim.Heroes.Lantern.BuffDef(world, lamp.Buff)?.Color : null) ?? LampReadyColor : Theme.Grey, lamp.Lit ? 12f : 10f, MinimapSymbol.Lantern));
 
         var cleanup = room is { Phase: RoomPhase.Cleanup };
         foreach (var e in world.Enemies.Items)
         {
             if (e.Removed || e.Dead) continue;
-            var boss = IsBoss(world, e);
-            if (boss) into.Add(new MinimapDot(e.Pos, new Rgb(250, 95, 80), 14f, MinimapSymbol.Boss));
-            else if (e.Rank != EnemyRank.Normal && (reveal || !world.Visibility.Enabled || FogMath.EnemyAlpha(world, e, world.Tick) > 0f))
+            if (IsBoss(world, e))
+            {
+                into.Add(new MinimapDot(e.Pos, new Rgb(250, 95, 80), 14f, MinimapSymbol.Boss));
+                continue;
+            }
+            var visible = reveal || FogMath.EnemyAlpha(world, e, world.Tick) > 0f;
+            if (visible && e.Rank != EnemyRank.Normal)
                 into.Add(new MinimapDot(e.Pos, new Rgb(110, 170, 255), 10f, MinimapSymbol.Elite));
-            else if (cleanup) into.Add(new MinimapDot(e.Pos, Theme.Red, 2f));
+            else if (visible || cleanup) into.Add(new MinimapDot(e.Pos, EnemyColor, 2.6f));
         }
 
-        into.Add(new MinimapDot(world.Hero.Pos, Theme.White, 10f, MinimapSymbol.Player));
+        into.Add(new MinimapDot(world.Hero.Pos, Theme.White, 13f, MinimapSymbol.Player));
     }
 
     private static MinimapSymbol PickupSymbol(World world, Pickup pickup)
@@ -224,12 +253,14 @@ public sealed class Minimap(AppServices app) : IWorldBound
         return false;
     }
 
+    internal static readonly Rgb EnemyColor = new(244, 80, 59);
+
     /// <summary>엘릭서(패시브 카드 — 2026-11-18) 색 = 초록 병 색조.</summary>
     public static readonly Rgb ElixirColor = new(120, 230, 140);
     /// <summary>상인 아이콘 색 — 금화 금색.</summary>
     public static readonly Rgb MerchantColor = new(255, 205, 70);
     /// <summary>방 등불 아이콘 색: 켜짐·켤 수 있음.</summary>
-    public static readonly Rgb LampLitColor = new(255, 170, 60), LampReadyColor = new(170, 110, 50);
+    public static readonly Rgb LampLitColor = new(255, 194, 95), LampReadyColor = new(199, 157, 96);
 
     /// <summary>보상 종류 색(문 아이콘·방 줄).</summary>
     public static Rgb RewardColor(RewardDef? reward) => reward?.Kind switch
@@ -244,29 +275,59 @@ public sealed class Minimap(AppServices app) : IWorldBound
     };
 
     /// <summary>
-    /// 오른쪽 위(<paramref name="topRight"/> = 미니맵 오른쪽 위 모서리, 가상 좌표). 지형 그림은 <c>UiCanvas.Begin</c> 이 연 <see cref="RenderContext.Batch"/> 에
-    /// 창 좌표(<c>ToScreen</c>)로 직접 그린다 — <c>UiCanvas</c> 에 텍스처 그리기가 생기면 그쪽으로 옮긴다(13장 WP6 구현 기록).
+    /// 오른쪽 위 금화 아래에 지도와 황동 틀을 함께 그린다. 표식은 탐험 가림과 별개다.
     /// </summary>
     public void Draw(UiCanvas c, RenderContext rc, Vector2 topRight)
     {
         if (!Visible || _world is not { } world) return;
         var size = SizeOf(world);
         if (size.X <= 0f || size.Y <= 0f) return;
-        var origin = new Vector2(topRight.X - size.X, topRight.Y);
-        c.Fill(new RectF(origin.X, origin.Y, origin.X + size.X, origin.Y + size.Y), Theme.Panel, 0.5f * Alpha);
+        var origin = new Vector2(topRight.X - size.X - 6, topRight.Y + 1);
+        var frameBox = new RectF(origin.X - 10, origin.Y - 4, origin.X + size.X + 10, origin.Y + size.Y + 4);
+        if ((app.Art as ArtServices)?.Store.Load("own/ui/hud-minimap.png") is { } frame)
+            c.Texture(frame, new RectI(0, 0, frame.Width, frame.Height), frameBox, Rgb.White);
+        else c.Fill(frameBox, Theme.Panel, 0.5f * Alpha);
+        // 외곽 상자 윗부분은 벽 높이만큼 비어 있다. 실제 바닥 마름모를 틀 가운데에 맞춘다.
+        origin.Y -= (world.Arena?.Iso.H ?? 0) * Scale * 0.5f;
+        var map = new RectF(origin.X, origin.Y, origin.X + size.X, origin.Y + size.Y);
         EnsureTexture(rc.Device, world);
         RefreshMask(world);
-        if (_texture is not null)
-        {
-            var a = c.ToScreen(origin);
-            var b = c.ToScreen(origin + size);
-            rc.Batch.Draw(_texture, new Rectangle((int)a.X, (int)a.Y, (int)MathF.Round(b.X - a.X), (int)MathF.Round(b.Y - a.Y)), Color.White * Alpha);
-        }
+        if (_texture is not null) c.Texture(_texture, new RectI(0, 0, _texture.Width, _texture.Height), map, Rgb.White, Alpha);
         CollectDots(world, app.Options.Reveal, _dots);
+        var player = origin + world.Hero.Pos * Scale;
+        // 적이 몰려도 출구와 보스 표식, 주인공의 방향이 묻히지 않도록 작은 점부터 그린다.
         foreach (var d in _dots)
+            if (d.Symbol == MinimapSymbol.Dot) DrawMark(d);
+        foreach (var d in _dots)
+            if (d.Symbol != MinimapSymbol.Dot) DrawMark(d);
+
+        void DrawMark(MinimapDot d)
         {
             var p = origin + d.World * Scale;
-            MinimapIconArt.Draw(c, rc, d.Symbol, p, d.Size, d.Color);
+            if (d.Symbol == MinimapSymbol.Lantern) p += SeparateFromExit(d.World);
+            // 근접한 적은 방위를 유지한 채 화살표 가장자리까지만 밀어낸다.
+            if (d.Symbol is MinimapSymbol.Dot or MinimapSymbol.Elite or MinimapSymbol.Boss)
+            {
+                var delta = p - player;
+                var clearance = 6f + d.Size * 0.35f;
+                if (delta.LengthSquared() < clearance * clearance)
+                    p = player + (delta == Vector2.Zero ? Vector2.UnitY : Vector2.Normalize(delta)) * clearance;
+            }
+            MinimapIconArt.Draw(c, rc, d.Symbol, p, d.Size, d.Color, PlayerFacing);
         }
+    }
+
+    // 출구 바로 옆 등불이 아치를 덮을 때만 등불 그림을 살짝 비킨다. 출구와 주인공 좌표는 고정한다.
+    private Vector2 SeparateFromExit(Vector2 lamp)
+    {
+        foreach (var dot in _dots)
+        {
+            if (dot.Symbol is not (MinimapSymbol.Door or MinimapSymbol.Stairs)) break;
+            var delta = (lamp - dot.World) * Scale;
+            var distance = delta.Length();
+            if (distance < 10f)
+                return (distance > 0f ? delta / distance : Vector2.UnitY) * (10f - distance);
+        }
+        return Vector2.Zero;
     }
 }

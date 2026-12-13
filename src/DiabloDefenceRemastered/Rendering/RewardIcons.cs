@@ -4,7 +4,7 @@ using DiabloDefenceRemastered.Loading;
 namespace DiabloDefenceRemastered.Rendering;
 
 /// <summary>
-/// 보상 아이콘 그리기 (설계서 7.11·6.19, 기획 11.4 — 소유 WP5, 단계 2 wp5): 문 위 아이콘(48px 칸에 비율대로 맞춤)과 보상 물체 둘레 아이콘(<see cref="RewardOsd"/>, 24px).
+/// 포탈 메달을 불러오지 못할 때 쓰는 보상 그림과 방 안 보상 물체 둘레 아이콘(<see cref="RewardOsd"/>)을 그린다.
 /// 9층 월드 UI(<see cref="UiCanvas"/>, 가상 좌표)에서 그린다. <c>WorldRenderer</c> 와 <c>--preview sprites</c> 가 같이 쓴다.
 /// </summary>
 public static class RewardIcons
@@ -58,6 +58,11 @@ public static class RewardIcons
     public static void Osd(UiCanvas ui, ArtServices art, IReadOnlyList<OsdIcon> icons, Vector2 anchor, int stageTick, bool labels, float alpha)
     {
         if (icons.Count == 0 || alpha <= 0f) return;
+        if (icons[0].Kind == OsdIconKind.Tome)
+        {
+            if (labels) TomeName(ui, icons[0].Label, anchor - Vector2.UnitY * 55f, alpha);
+            return;
+        }
         var bob = RewardOsd.Bob(stageTick);
         var half = RewardOsd.IconSize * 0.5f;
         for (var i = 0; i < icons.Count; i++)
@@ -84,6 +89,25 @@ public static class RewardIcons
         }
     }
 
+    private static void TomeName(UiCanvas ui, string name, Vector2 center, float alpha)
+    {
+        const float size = 11f;
+        var extent = ui.MeasureText(name, size);
+        var at = center - extent * 0.5f;
+        ui.Text(name, at + Vector2.One, size, Rgb.Black, alpha);
+        ui.Text(name, at, size, new Rgb(250, 225, 174), alpha);
+        for (var side = -1; side <= 1; side += 2)
+        {
+            var x = center.X + side * (extent.X * 0.5f + 6f);
+            for (var i = 0; i < 12; i++)
+            {
+                var left = x + side * i;
+                ui.Fill(new RectF(left, center.Y, left + 1f, center.Y + 0.8f), Gold, alpha * (1f - i / 12f));
+            }
+            ui.Fill(new RectF(x - 1f, center.Y - 0.5f, x + 1f, center.Y + 1.5f), Gold, alpha);
+        }
+    }
+
     /// <summary>코드 그림(원작 그림이 없는 종류 — 상표·남의 그림을 본뜨지 않는 일반 모양).</summary>
     private static void Code(UiCanvas ui, OsdIconKind kind, RectF box, float a)
     {
@@ -91,7 +115,7 @@ public static class RewardIcons
         switch (kind)
         {
             case OsdIconKind.Card:
-                // 무기 카드 실루엣: 세로 카드 + 위 주황 띠
+                // 엘릭서·강화 카드
                 var card = new RectF(c.X - 7f, c.Y - 10f, c.X + 7f, c.Y + 10f);
                 ui.Fill(card, CardBody, a);
                 ui.Fill(new RectF(card.X0, card.Y0, card.X1, card.Y0 + 5f), CardBand, a);

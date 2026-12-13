@@ -342,7 +342,7 @@ public sealed class ProgressionService(World world) : IProgression
         if (c.Kind is CardKind.NewWeapon or CardKind.WeaponUpgrade)
         {
             var w = world.Defs.Weapons.Get(c.Id);
-            return new CardPreview(c.Kind, w.Id, w.Name, w.Icon, $"{Build.ElementName(w.Element)} 주문");   // 문 위 "화염 주문: 파이어 볼"(2026-12-04 문구 정리)
+            return new CardPreview(c.Kind, w.Id, w.Name, w.Icon, $"{Build.ElementName(w.Element)} 주문");
         }
         var p = world.Defs.Passives.Get(c.Id);
         return new CardPreview(c.Kind, p.Id, p.Name, p.Icon, "패시브");

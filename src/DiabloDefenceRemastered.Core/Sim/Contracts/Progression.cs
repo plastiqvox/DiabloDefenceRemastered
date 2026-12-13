@@ -30,7 +30,7 @@ public enum OfferSource : byte { LevelUp, Tome, Shrine, Upgrade }
 
 /// <summary>
 /// 문 위 카드 미리 보기(2026-11-18 육성 개편 1단계 — 마법서 문 위에 그 마법서가 낼 카드 하나): 문을 여는 틱에 뽑고, 그 문의 마법서 창 첫 카드 묶음에 반드시 넣는다
-/// (집는 순간 그 카드가 후보에 없으면 — 만렙 등 — 빠짐). <paramref name="Tag"/> = <c>화염 주문</c>(원소 이름 + 주문)·<c>패시브</c>, 문 위 글자 <c>태그: 이름</c> 에 쓴다(2026-12-04 문구 정리).
+/// (집는 순간 그 카드가 후보에 없으면 — 만렙 등 — 빠짐). <paramref name="Tag"/> = <c>화염 주문</c>(원소 이름 + 주문)·<c>패시브</c>, 포탈 이름에 원소가 없을 때 후보 이름 앞에 쓴다.
 /// </summary>
 public readonly record struct CardPreview(CardKind Kind, string Id, string Name, IconDef? Icon, string Tag);
 

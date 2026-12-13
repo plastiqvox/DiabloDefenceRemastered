@@ -62,6 +62,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     /// <summary>블리자드 원화(2026-12-01 — 바닥 눈보라 + 떨어지는 얼음 조각, <see cref="BlizzardArt"/>). 못 읽으면 null(예전 흩뿌림 그림).</summary>
     private BlizzardArt? _blizzard;
     private IceCrystalArt? _iceCrystals;
+    private SpellTomeArt? _spellTome;
     /// <summary>프로스트 노바의 바닥 서리. 셰이더가 없으면 김과 결정만 그린다.</summary>
     private FrostNovaArt? _frostNova;
     /// <summary>녹은 얼음 물웅덩이(2026-12-01 — 블리자드 결정 착지·얼어 죽은 적의 깨진 조각, <see cref="MeltPuddles"/> — 빛 곱한 뒤 투명한 물·밟기 물결). 못 읽으면 null(웅덩이 없음).</summary>
@@ -232,8 +233,12 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _footprints.Reset();
     }
 
+    /// <summary>입장 연출과 시전 자세를 반영한 이번 프레임의 화면 방향.</summary>
+    internal Vector2 HeroDrawFacing { get; private set; }
+
     public void Draw(World world, RenderContext rc, float alpha)
     {
+        HeroDrawFacing = world.Hero.Facing;
         var g = rc as GameRenderContext ?? throw new InvalidOperationException("WorldRenderer 는 RenderServices.CreateContext 의 맥락에서만 그린다");
         if (!ReferenceEquals(world, _world)) Attach(world);
         var device = g.Device;
@@ -323,6 +328,14 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             }
         _ringTex = prim.Ring;
 
+        Texture2D? tome = null;
+        foreach (var pickup in world.Pickups.Items)
+        {
+            if (pickup.Removed || !RewardOsd.IsSpellTome(pickup.Reward)) continue;
+            tome = (_spellTome ??= new SpellTomeArt()).Render(device, (tick + _alphaInterp) * World.Dt);
+            break;
+        }
+
         // ── 0~5층 ───────────────────────────────────────────────
         device.SetRenderTarget(_worldRT);
         device.Clear(Color.Black);
@@ -394,7 +407,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, _room is not null ? DepthRead : null, null, noShadow, toTarget);
         }
         DrawCorpses(batch, f, prim);
-        DrawPickups(batch, f, prim);
+        DrawPickups(batch, f, prim, tome);
         DrawLampStands(batch, f, prim);   // 방 등불 받침(2026-11-21 — 원작 큰 촛대, 바닥 조명을 받음) → 촛불 주술진(2026-12-04)
         DrawTorches(f, hall);
         if (_ambient is not null && world.Arena is { } ambientGrid && world.Map is not null)
@@ -804,6 +817,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         var w = f.World;
         var hero = w.Hero;
         if (_heroSet is not { } set || HeroPose(w, set) is not { } pose) return;
+        HeroDrawFacing = pose.Facing;
         var alpha = pose.Alpha;
         if (!UnitFrame(set, pose.Clip, pose.Anim, pose.Facing, "", 1f, f.HeroDraw, out var h, out var page, out var src, out var dest, pose.Frame)) return;
         DrawUnit(batch, h.Pages[page], src, dest, Rgb.White, alpha, f.HeroDraw.Y);
@@ -1457,7 +1471,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     /// </summary>
     private const float PickupBlinkSeconds = 3f;
 
-    private void DrawPickups(SpriteBatch batch, WorldFrame f, Primitives prim)
+    private void DrawPickups(SpriteBatch batch, WorldFrame f, Primitives prim, Texture2D? tome)
     {
         var w = f.World;
         foreach (var p in w.Pickups.Items)
@@ -1469,6 +1483,11 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             // 사라지기 직전 깜빡임(2026-11-24 "일정 시간 지나면 사라지게") — 끝 몇 초, 남은 시간이 짧을수록 빠르게
             if (Core.Sim.Pickups.PickupsSystem.LifeLeft(w, p) is var left && left < PickupBlinkSeconds)
                 fogA *= MathF.Sin(f.StageTick * World.Dt * (8f + 10f * (1f - left / PickupBlinkSeconds))) > 0f ? 1f : 0.25f;
+            if (tome is not null && RewardOsd.IsSpellTome(p.Reward))
+            {
+                DrawTome(batch, f, prim, tome, pos, fogA);
+                continue;
+            }
             var opened = PickupArt.IsOpenedObject(p);
             var floorDrawn = false;
             var shapesBefore = f.Shapes.Count;
@@ -1498,6 +1517,43 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private const float GlowPulse = 0.18f, GlowPulseSpeed = 2.4f;
     /// <summary>야광 바닥 빛 높이(월드 px — 병 높이쯤)·그림 덧칠 세기·둘레 번짐 반경(바닥 빛 반경 배)·번짐 세기.</summary>
     private const float GlowLightHeight = 12f, GlowBodyAlpha = 0.45f, GlowHaloScale = 0.35f, GlowHaloAlpha = 0.5f;
+
+    private void DrawTome(SpriteBatch batch, WorldFrame f, Primitives prim, Texture2D texture, Vector2 pos, float alpha)
+    {
+        var time = (f.StageTick + _alphaInterp) * World.Dt;
+        var lift = SpellTomeArt.Lift(time);
+        var pulse = 0.92f + 0.08f * MathF.Sin(time * 2.7f);
+        var foot = ArtScale.RoundToTarget(pos, _scale);
+        var dest = new RectF(foot.X - SpellTomeArt.Width * 0.5f, foot.Y - SpellTomeArt.Foot,
+            foot.X + SpellTomeArt.Width * 0.5f, foot.Y + SpellTomeArt.Height - SpellTomeArt.Foot);
+        var src = new RectI(0, 0, texture.Width, texture.Height);
+        var light = new RectI(0, 0, prim.Light.Width, prim.Light.Height);
+        DrawUnit(batch, prim.Light, light, new RectF(foot.X - 26, foot.Y - 13, foot.X + 26, foot.Y + 13), Rgb.Black, 0.9f * alpha, foot.Y);
+        DrawUnit(batch, texture, src, dest, Rgb.White, alpha, foot.Y);
+        f.Shapes.Add(new ShapeDraw(texture, texture.Bounds, dest, pos, alpha, false, true, FogShape: true));
+        var gold = new Rgb(255, 191, 96);
+        f.ShortLights.Add(new PointLight(pos, 96f, gold, 0.48f * alpha * pulse, lift - 7f));
+        if (FrontWallCovers(dest)) return;
+        var center = foot - Vector2.UnitY * lift;
+        // 받침은 방의 빛을 받고, 떠 있는 책만 스스로 빛난다.
+        var book = new RectI(0, 0, texture.Width, texture.Height / 2);
+        var top = new RectF(dest.X0, dest.Y0, dest.X1, dest.Center.Y);
+        _glows.Add(new GlowDraw(texture, book, top, new Rgb(255, 243, 216), 0.49f * alpha * pulse));
+        Glow(prim, center, 40f, gold, 0.24f * alpha * pulse);
+        Glow(prim, center - Vector2.UnitY * 3f, 12f, new Rgb(255, 236, 167), 0.31f * alpha * pulse);
+        Glow(prim, foot - Vector2.UnitY * 25f, 13f, gold, 0.22f * alpha * pulse);
+        // 책장 사이의 금빛 먼지는 전투 난수를 쓰지 않는다.
+        for (var i = 0; i < 12; i++)
+        {
+            var phase = (time * (0.43f + i % 4 * 0.075f) + i * 0.618f) % 1f;
+            var a = i * 2.4f + time * 1.5f;
+            var at = center + new Vector2(MathF.Cos(a) * (11f + 9f * phase), 18f - phase * 43f + 4f * MathF.Sin(a));
+            var intensity = MathF.Sin(phase * MathF.PI) * alpha;
+            Glow(prim, at, 3.6f, gold, intensity * 0.73f);
+            _additive.Add(new GlowDraw(prim.Light, light, new RectF(at.X - 0.9f, at.Y - 1.6f, at.X + 0.9f, at.Y + 1.6f),
+                new Rgb(255, 226, 137), intensity));
+        }
+    }
 
     /// <summary>
     /// 획득물 야광(2026-11-29 사용자 "포션, 파편 주변에 광원효과 — 야광 느낌"): 바닥을 비추는 점 빛(셰이더 빛 — 벽 그림자·법선을 탐) + 그림에 같은 색 덧칠 + 둘레 번짐,
@@ -4009,15 +4065,11 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         }
     }
 
-    /// <summary>열린 출구 문 위(벽 높이 위) 보상 아이콘 48px(<see cref="RewardIcons.Door"/>), 주인공이 300px 안이면 그 아래 이름·층(7.11).</summary>
-    /// <summary>포탈 보상 아이콘 가운데의 바닥 위 높이(px) — 포탈 그림(칸 128·origin 112) 꼭대기 바로 위.</summary>
-    private const float PortalIconLift = 132f;
+
     /// <summary>치명 피해 숫자 크기·처음 튐(배율 +0.4 가 이 틱 동안 줄어듦)·검은 외곽 자리(2026-11-15).</summary>
     private const float CritNumberSize = 24f, CritPop = 0.4f, CritPopTicks = 9f;
     private static readonly Vector2[] CritOutline =
         [new(-2f, 0f), new(3f, 0f), new(0f, -2f), new(0f, 2f), new(-1.5f, -1.5f), new(2.5f, -1.5f), new(-1.5f, 1.5f), new(2.5f, 1.5f)];
-    /// <summary>위쪽 HUD 띠(방 줄·방 상태) 아래 끝(가상 px) — 포탈 글자가 여기 걸리면 발밑에 쓴다.</summary>
-    private const float TopHudBand = 80f;
 
     private void DrawGateIcons(WorldFrame f, ArtServices art)
     {
@@ -4027,76 +4079,13 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         {
             if (!GateSeals.TryGetExit(room, id, out var exit) || gate.Cells.Count == 0) continue;
             var center = Vector2.Zero;
-            foreach (var c in gate.Cells) center += grid.Iso.CellCenter(c.X, c.Y);
+            foreach (var cell in gate.Cells) center += grid.Iso.CellCenter(cell.X, cell.Y);
             center /= gate.Cells.Count;
-            // 아이콘 = 포탈 그림 바로 위(2026-11-15 — 둘레 문 → 포탈이라 기둥 높이 대신 포탈 높이 112 + 여유). 그 위 글자가 화면 위로 나가면 덩어리째 아래로 민다
-            var top = center - new Vector2(0, PortalIconLift) - f.Camera;
-            // 포탈 위 글자 묶음(2026-11-28 사용자 "2층과 음산한 성소 설명 텍스트 상자 겹침"): 이름·한 줄 설명·층(가까울 때)을 한 상자에 차례로 쌓는다 —
-            // 전에는 층 글자를 아이콘 아래 따로 써서 글자를 발밑으로 내리면 이름과 겹쳤고, 상자 너비가 이름 기준이라 긴 설명이 상자 밖으로 나갔다
-            var near = Vector2.Distance(f.HeroDraw, center) <= 300f;
-            var a = near ? 1f : 0.6f;
-            _gateLines.Clear();
-            if (GateSeals.Label(exit) is { Length: > 0 } label) _gateLines.Add((label, 13f, 16f, new Rgb(235, 215, 160)));
-            // 위험 문(2026-12-03 — rules.rooms.rewards.risk): 이름 아래 붉은 한 줄
-            if (exit.Risk && w.Defs.Rules.Rooms?.Rewards?.Risk is { } risk) _gateLines.Add((RiskLine(risk), 12f, 15f, new Rgb(255, 90, 70)));
-            if (GateSeals.Desc(exit) is { } desc) _gateLines.Add((desc, 11f, 14f, new Rgb(210, 210, 210)));
-            if (near && GateSeals.FloorLabel(exit) is { } floor) _gateLines.Add((floor, 12f, 15f, new Rgb(200, 200, 200)));
-            var textH = 0f;
-            var textW = 0f;
-            foreach (var l in _gateLines)
-            {
-                textH += l.Height;
-                textW = MathF.Max(textW, _ui.MeasureText(l.Text, l.Size).X);
-            }
-            // 위쪽 HUD 띠(방 줄·방 상태 — 가상 y 80 까지)와 겹치면 글자는 포탈 발밑으로, 아이콘은 화면 안으로
-            var textBelow = top.Y - GateTextGap - textH < TopHudBand;
-            if (textBelow) top.Y = center.Y - f.Camera.Y + 30f;   // 아이콘도 발밑(글자는 그 아래)
-            if (exit.Reward is { } reward)
-            {
-                // 32px 칸에 비율대로 맞춤(2026-11-15 "아이콘은 좀 더 작게" — 48 → 32. 상인 문은 상인 그림 첫 프레임, 회복 문은 붉은 물약). 테 = 정예 방 붉게
-                var frame = exit.NextKind == RoomKind.Elite || exit.Risk ? new Rgb(220, 40, 40) : new Rgb(200, 170, 90);   // 위험 문도 붉은 테
-                _ui.Fill(new RectF(top.X - 18, top.Y - 18, top.X + 18, top.Y + 18), frame, 0.9f);
-                _ui.Fill(new RectF(top.X - 16, top.Y - 16, top.X + 16, top.Y + 16), new Rgb(24, 20, 18), 0.85f);
-                RewardIcons.Door(_ui, art, w.Defs, reward, new RectF(top.X - 15, top.Y - 15, top.X + 15, top.Y + 15));
-                // 원소 표시 문(2026-12-04 — gdd 74.4): 아이콘 왼쪽 위에 원소 색 점(이름 줄 "불 마법서" 와 함께)
-                if (exit.Tag is { } tag) ElementPip(new Vector2(top.X - 18, top.Y - 18), Particles.CastColor(tag));
-                // 2026-11-18 문 위 카드 미리 보기: 보상 아이콘 오른쪽 아래에 그 카드 아이콘(22px, 주황 테 — 마법서 카드 띠 색)
-                if (exit.Preview is { Icon: { } pi })
-                {
-                    _ui.Fill(new RectF(top.X + 6, top.Y, top.X + 32, top.Y + 26), new Rgb(230, 140, 50), 0.95f);
-                    var box = new RectF(top.X + 8, top.Y + 2, top.X + 30, top.Y + 24);
-                    _ui.Fill(box, new Rgb(24, 20, 18), 0.9f);
-                    RewardIcons.Fit(_ui, art, pi, box, 1f);
-                }
-            }
-            // 포탈 위 이름 + 한 줄 설명(2026-11-15 "포탈 위에 보상을 대략적으로"): 아이콘 위에 늘 — 멀면(300px 넘게) 흐리게.
-            // 발밑이면 카드 미리 보기 칸(아이콘 아래로 26px)보다 아래에서 시작
-            if (_gateLines.Count == 0) continue;
-            var y = textBelow ? top.Y + GateTextGap + (exit.Preview is null ? 0f : 8f) : top.Y - GateTextGap - textH;
-            _ui.Fill(new RectF(top.X - textW * 0.5f - 4, y - 1, top.X + textW * 0.5f + 4, y + textH), Rgb.Black, 0.45f * a);
-            foreach (var (text, size, height, color) in _gateLines)
-            {
-                var m = _ui.MeasureText(text, size);
-                _ui.Text(text, new Vector2(top.X - m.X * 0.5f, y), size, color, a);
-                y += height;
-            }
+            var foot = center - f.Camera;
+            if (!PortalLabel.Visible(foot)) continue;
+            PortalLabel.Draw(_ui, _app, art, exit, foot, Vector2.Distance(f.HeroDraw, center));
         }
     }
-
-    /// <summary>문 아이콘 모서리 <paramref name="c"/> 에 원소 색 점(반지름 6, 검은 테 — 2026-12-04 원소 표시 문).</summary>
-    private void ElementPip(Vector2 c, Rgb color)
-    {
-        _ui.Disc(c, 8f, Rgb.Black, 0.85f);
-        _ui.Disc(c, 6f, color);
-    }
-
-    /// <summary>위험 문 한 줄: <c>위험: 적 체력 +40% · 적 피해 +30% · 보상 ×2</c>(2026-12-04 문구 정리).</summary>
-    private static string RiskLine(Core.Defs.RiskDoorDef risk) =>
-        string.Create(System.Globalization.CultureInfo.InvariantCulture, $"위험: 적 체력 +{(risk.HpMul - 1f) * 100f:0}% · 적 피해 +{(risk.DamageMul - 1f) * 100f:0}% · 보상 ×{risk.Times}");
-
-    /// <summary>포탈 아이콘 가운데에서 글자 상자까지(아이콘 반폭 18 + 여유 4).</summary>
-    private const float GateTextGap = 22f;
-    private readonly List<(string Text, float Size, float Height, Rgb Color)> _gateLines = new(3);
 
     // ── 도우미 ────────────────────────────────────────────────
 
@@ -4141,6 +4130,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _portal?.Dispose();
         _blizzard?.Dispose();
         _iceCrystals?.Dispose();
+        _spellTome?.Dispose();
         _frostNova?.Dispose();
         Fx.Surface.Dispose();
         _puddles?.Dispose();

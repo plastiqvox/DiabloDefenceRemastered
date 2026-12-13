@@ -3208,7 +3208,7 @@ public sealed class ShopState
 **보상 물체 둘레 아이콘**(v0.9.1 V8)
 
 - `RewardDef.Drop`(`DefRef<PickupDef>?`): 물체에 닿으면 열리고 이 물체가 떨어지는 보상(보물 상자 → `pk_book` = `items\fbook`). 두 단계 상태 `RewardPickup.Stage`(`Closed` → `Dropped`) — 상자에 닿으면 `Dropped`, 책에 닿으면 받음. 책 자리 = 상자 앞 30px(`RewardSpot.Row` 의 당김 규칙).
-- 둘레 아이콘 목록은 **표시 전용 순수 함수** `RewardOsd.Icons(RewardDef, World) → IReadOnlyList<OsdIcon>`(WP3 본문, 그리기 WP5). 보물 상자의 올릴 무기는 **상자를 여는 틱**에 방 난수 `Drop` 으로 정해 `RewardPickup.Chosen` 에 둔다 — 책을 집는 틱에 다시 뽑지 않는다(보이는 것과 받는 것이 같게). 마법서 카드는 집는 순간(지금과 같음).
+- 둘레 아이콘 목록은 **표시 전용 순수 함수** `RewardOsd.Icons(RewardDef, World) → IReadOnlyList<OsdIcon>`(WP3 본문, 그리기 WP5). 보물 상자의 올릴 무기는 **상자를 여는 틱**에 방 난수 `Drop` 으로 정해 `RewardPickup.Chosen` 에 둔다 — 책을 집는 틱에 다시 뽑지 않는다(보이는 것과 받는 것이 같게). 주문 전용 마법서는 `SpellTomeArt`가 책과 받침을 렌더링하고 `RewardOsd`는 이름 하나만 돌려준다. 카드는 집는 순간 정한다.
 
 **주인공 겉모습**(v0.9.1 V10)
 
@@ -3779,7 +3779,7 @@ v0.5 처럼 "벽·대상 모양을 값 g 의 회색으로 최댓값 혼합" 하�
 ### 7.11 방 구조 그리기 (v0.7, WP5, 기획 10.8·11.4)
 
 - **문 봉인**: `World.Room.Phase < Doors` 이거나 `Exits` 에 없는 문(들어온 문 포함)은 문 틈 칸(`World.Gates[id].Cells`)에 붉은 봉인(코드 그림, 스테이지 틱으로 느리게 일렁임 — 3.4 표시 시간)을 4층 앞 벽 단계와 같은 자리에 그린다: 칸마다 은은한 붉은 바닥 빛(방사형, 알파 0.3), 방 안쪽 줄(문턱)에 낮은 창살(18px, 칸마다 둘 + 위 가로대), 가운데 작은 바닥 룬 — 모두 문 틈 칸 안(`GateSeals.Shape`). v0.9 플레이 관찰: 칸마다 꽉 찬 마름모 + 벽 높이 사각형을 쌓던 처음 그림은 문 자리마다 계단 모양 붉은 덩어리로 보여 바꿨다.
-  열린 출구 문은 막을 걷고(0.3s 앱 틱 사라짐) 문 위(벽 높이 위)에 보상 아이콘 48px(`RoomExit.Reward.Icon`), 주인공이 300px 안이면 그 아래 이름. 정예 방 문은 아이콘 테를 붉게 + `정예`, 보스 방 문은 보스 이름 글자, 계단은 `지하묘지로`(`NextActName`).
+  열린 출구의 막이 걷히면(0.3s 앱 틱) `PortalLabel`이 보상 메달과 이름, 설명을 표시한다. 정예 방에는 `정예`, 보스 방에는 보스 이름, 계단에는 `지하묘지로`처럼 목적지(`NextActName`)를 쓴다.
   v0.8: 정예·보스 방으로 가는 문에도 덤 보상 아이콘이 있다(이름 `정예 상자 + 마법서` 꼴 — 기획 v0.8.1 11.4), `NextFloor` 가 0 이 아니면 아이콘 아래 `▼ 2층`(계단 문 포함). 성소는 성소 이름.
   막은 그림뿐이다 — 충돌·시야를 바꾸지 않는다(기획 2.5 "봉인 표시만"). 원작 그림으로 바꿀지는 기획 열린 질문 32.
   (v0.9.3) wp5 에서 원작 창살로 바꿈(기획 v0.9.4 10.8 "봉인 표시" — L1 창살 `grate_h` 36·`grate_v` 35 를 벽 높이로 문 틈에, 열리는 출구 문은 창살이 0.6초 동안 바닥 아래로 내려감. 열린 질문 32 의 봉인 부분은 닫힘). 위 코드 그림 문장은 wp5 전의 기록이다.
@@ -3860,7 +3860,7 @@ public interface IAutoplayDriver { AppTick Now { get; } bool Ready(IScene scene)
     월드 점 `(16x + 8, 16y + 8)` 의 칸(`IsoMath` 역변환)이 가 본 칸이면 원래 색, 아니면 투명(0)으로 표시용 배열을 채워 `SetData`(1.4만 픽셀, 1초에 몇 번).
     셰이더·렌더 타깃 가림을 쓰지 않는 이유: 그림이 작고 바뀌는 때가 드물어 CPU 가 가장 단순하고, 같은 가 본 칸이면 같은 픽셀이다. 칸 하나가 4×2px 라 경계 계단은 미니맵 크기에서 문제가 없다.
     `--reveal` 이면 원래 그림 그대로. 원작 자동 지도처럼 벽 선을 따로 그리지 않는다(기획 10.2).
-  - **점 규칙**: 주인공 흰색, 중간 보스·보스 큰 빨강, 정예 상자 금색은 늘. 정예·우두머리 파랑은 `FogMath.EnemyAlpha > 0` 일 때만(그 적이 화면에 그려질 때와 같은 판정). 일반 적은 그리지 않는다.
+  - **점 규칙**은 주인공이 그려진 방향(`WorldRenderer.HeroDrawFacing`)을 따라 회전하는 화살표, 상시 표시하는 보스·중간 보스 붉은 해골과 금색 상자, `FogMath.EnemyAlpha > 0`인 일반 적 붉은 점과 정예·우두머리 파란 마름모다. 정리 단계에는 보이지 않는 적도 붉은 점으로 표시한다.
     v0.6.3: 방 보급(`Pickup.SupplyRoom` 이 있는 획득물)은 흰 점으로 늘 — 가 본 곳이 아니어도, 주울 때까지(기획 10.1, 6.12).
 - 위젯: `Label`, `Button`, `Card`, `Bar`, `IconSlot` — 즉시 모드에 가까운 작은 클래스. 마우스 올림·방향키 선택·Enter 를 같은 "포커스" 개념으로.
 - 글꼴: `C:\Windows\Fonts\malgun.ttf` → `malgunbd.ttf` 순으로 찾고, 모두 없으면 `arial.ttf` + 로그 경고(한글이 네모로 보임).
@@ -6228,7 +6228,7 @@ A 의 처음 판은 통합 검증에서 13.5-4 를 어겼다(Γ [12,12] 가 앞 
 | 상인 그림 묶음 | `MerchantDef.Sprite` 가 그림 **묶음**이라 `set_towner_smith·witch·healer`(서기 클립 하나)를 `sprites/objects.json` 에. `frame_time` 은 적지 않고 그리는 쪽 `WorldRenderer.MerchantFrameTime` 0.15s | 원작 상인 애니 간격을 원본으로 확인하지 못해 13.5-16 출처 주석을 달 수 없다(`SourceCommentTests`) |
 | 주인공 겉모습 | 직업 `sprites` 는 `set_sorcerer`(slt) 그대로 — 시뮬레이션(시전 프레임·걷기 재생)·소리(`hero.<직업>`)가 본다. 그리기만 `HeroLookArt.Pick`(키 → `looks`, 못 그리면 `look`, 그것도 못 그리면 직업 묶음). `ln` 의 죽기는 기존 `sln_die`(slt 페이지, 같은 원본 slndt) | 아홉 벌의 동작 시간이 같음을 시험(`Art/HeroLookArtTests`)이 지켜 그림만 바뀐다. 시작 겉모습은 `ln`(맨손 — 단계 1 의 지팡이 든 slt 대신) |
 | 액트 미리 읽기(7.5) | `ActPreload` 가 겉모습 아홉 벌 전부와 **상인 묶음 셋**을 미리 읽는다. 액트 1 `vram_mb` 318.9(`--room 1:3`, art_scale 1). (2026-11-23 4배 리마스터 — 액트 하나 4.1GB·로딩이 길어짐) 게임은 겉모습을 지금 벌·대신 벌만 읽고 바뀐 벌은 그때(`ArtServices.EnsureSet` — 상점은 시간이 멈춤), 시작은 판 밖 그림만(`ActPreload.MenuSprites`), 렌더 배율보다 큰 그림은 줄여 읽는다(`TextureStore.LoadScale` — FHD 는 2배). 읽기는 로딩 화면(`LoadingScene`)이 나눠 하고 PNG 풀기는 작업 스레드(`TextureStore.Prefetch`). 성당 FHD 875MB·3.1s, QHD 2.9GB | 상인에게 산 장비로 방 안에서 겉모습이 바뀌고(방 이동 때 읽지 않는 규칙), 상인 묶음이 빠져 개발 실행이 문 단계에서 `TryGetSprite` 예외로 멈췄다(캡처 중 발견 — 시험 `ActPreload_RealData_AllLooksMerchantsAndFloorArt`) |
-| 문 위 아이콘(7.11) | `RewardIcons.Door` — 상인 문 = 상인 그림 첫 프레임, 그 밖 = `RewardDef.Icon`, 48px 칸에 **비율대로** 맞춤(단계 1 은 48×48 로 늘림). 원작 그림이 없으면 방 안 물체 `draw`(회복 문은 물약 칸 획득물 `draw`) 마지막 프레임 | 원작 그림 크기가 제각각(물약 13×14, 상인 38×65) |
+| 포탈 안내(7.11) | `PortalLabel`이 `GateSeals`의 이름·설명과 `RoomPathArt`의 보상 문양을 그린다. 메달 시트가 없을 때만 `RewardIcons.Door`를 쓴다. | 미니맵과 하단 HUD를 피하도록 포탈 위아래에 배치한다. |
 | 상인이 서는 자리(기획 11.7) | `Room.Shop != null` ∧ 보상·문 단계면 `Room.RewardSpot` 에 4층 정렬 항목(`DrawKind.Merchant`)으로 서기 반복, 충돌 없음. 그림이 없으면 일반 모양(겉옷 + 머리) | — |
 | 문 봉인 창살(V13) 그림 출처 | 가져오기는 문 틈에 창살을 굽지 않으므로(문 틈 = 열린 바닥 13) **같은 액트 맵 풀에서 그 조각을 쓴 맵**(대성당 D 창살 방·그 거울판·큰 방)의 맵 그림에서 그 메가의 하위 칸 기둥을 빌린다(`GateGrates.FindSource`·`GateGrateArt`). `layout_hash` 가 다르면 그 맵은 건너뜀, 못 찾으면 단계 1 코드 봉인 | 가져오기 도구 코드·자원 형식을 바꾸지 않는 길(이 묶음은 표 한 줄만). 액트 풀에 창살 맵이 없어지면 코드 봉인으로 돌아간다 — 그때는 가져오기에 창살 조각을 따로 굽는 줄을 더한다(WP0) |
 | 창살 자리·열림 | 문 틈 메가 둘에 변의 조각(ne·sw = `grate_h` 36, nw·se = `grate_v` 35 — 거울판은 짝 표대로 바뀜). 조각의 막힌 하위 칸(36 은 위 줄, 35 는 왼 열) 그대로라 뒤 문은 둘레 벽 줄, 앞 문은 문 틈 안쪽 줄에 선다. 4층 정렬(벽과 같은 키). 열림 = 문 단계 첫 틱부터 36틱(0.6초) 동안 그림을 아래로 밀고 **기둥 칸 아래 끝(원래 그림 아래 끝)** 아래를 잘라 냄, 나감 단계부터는 없음 | 충돌·시야·방 흐름은 그대로(기획 2.5). 시간은 스테이지 틱(3.4) |
@@ -6320,7 +6320,7 @@ WP6(화면·UI·입력 — 11.1 WP6) 코드가 문서와 다르게 또는 더 �
 | 8.1 결과 `RecordResult` | 결과 화면이 열릴 때 | `PlayScene` 이 `Conclude` 직후 `ResultSummary.From`(그때 `BestRecord` 를 먼저 읽음) → `ResultScene.Enter` 가 `RESULT` → `RecordResult`(직업 ID 가 빈 시험 데이터면 건너뜀) → 음악 `title` → 신호 `result`. `새 기록` 은 `RunText.IsNewRecord`(8.3 비교 키 — WP7 저장과 같은 순서를 화면에도 둠) | 저장 뒤에 읽으면 늘 "같음" |
 | 12.4 도달한 곳 | 승리면 `도살자 처치` | 승리면 **그 판 마지막 액트의 마지막 방 보스 이름 + 처치**, 보스 방이 없는 판(단계 1 `slice`)은 `대성당 8 / 8 정리`. 결과 `ReachedActId` = 판이 끝난 액트(`Depth` 는 늘 지금 액트 안) | 단계 1 판에는 보스가 없다 |
 | 8.1 보상 창 건너뛰기·성소 카드 | 그 보상의 `skip`, 카드에 `+2Lv · 최대 체력 −10%` | 회복량 = `World.Room.Reward.Skip.Heal`(이 방의 보상 = 주운 마법서·성소), 성소 창 카드 둘째 줄 = `RunText.ShrineLine(Room.Reward.Shrine)`(`pick_weapon` + 대가 능력치) | `RewardOffer()` 가 보상 정의를 주지 않는다(WP1g 요청 3) |
-| 8.2 미니맵 지형 | `minimap.png` + 가 본 칸 | 경로 = 출력 폴더 `Assets/<map.art>/minimap.png`(없으면 어두운 판만), AI 확대 그림이면 그림 폭 ÷ 맵 폭으로 배율을 셈, 가림 = `MinimapMask`(픽셀 가운데 월드 점). 그리기는 `UiCanvas.Begin` 이 연 `RenderContext.Batch` 에 `ToScreen` 좌표로 직접 | `UiCanvas` 에 텍스처 그리기가 없다(WP5 에 넘김) |
+| 8.2 미니맵 지형 | `MinimapTerrain`과 탐험 기록 | 방마다 `MinimapStyle.Engrave`로 바닥과 벽의 음영을 굽는다. `MinimapMask`는 탐험 기록이 바뀔 때만 갱신한다. | `UiCanvas.Texture`로 `hud-minimap.png` 위에 지형을 그린다. 지형과 표식은 같은 원점과 축척을 쓴다. |
 | 8.2 체력 구슬·허리띠 | 원 마스크 + 돌 테, 허리띠 번쩍임 | 사각 채움(비율만큼 아래부터) + 테, 허리띠 칸 = `rules.hero.belt.slots`(없으면 2). `BeltPotion` 신호는 `PlayScene` 이 소비 전에 읽어 `Hud.OnBeltPotion` — 0.3s(스테이지 틱 18) 번쩍임 | `UiCanvas` 에 원·텍스처가 생기면 바꿈(WP5) |
 | 8.2 HUD 경고 | 4줄 넘으면 경고 한 번 | 앱 틱에서 봄(`Hud.Tick`) — 그리기와 무관 | 그래픽 없는 실행에서도 로그가 같게 |
 | 9절 `INNER_ROOMS` | v0.6.3 문장은 WP7, 11.1 WP6 v0.7 은 WP6 | WP6(`PlayScene` — 방이 끝날 때마다, 판 끝·계단 저장 포함) | 방 끝을 아는 곳이 `PlayScene` |

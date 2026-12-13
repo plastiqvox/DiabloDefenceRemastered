@@ -8,7 +8,7 @@ namespace DiabloDefenceRemastered.Tests.Art;
 
 /// <summary>
 /// 보상 물체 둘레 아이콘 <see cref="RewardOsd"/>(v0.9.1 V8, 설계서 6.19, 기획 11.4 표 — 단계 2 wp5): 보물 상자(닫힘 = 아직 안 정함, 연 뒤 책 = 정한 무기·금화, 물약 칸이 가득이면 흐림),
-/// 마법서 실루엣 셋, 정예 상자 진화/<c>?</c>, 아이콘 상한·자리·흔들림. 합성 정의(<see cref="ShopKit"/> — 두 단계 보물 상자).
+/// 마법서 이름, 정예 상자 진화/<c>?</c>, 아이콘 상한·자리·흔들림. 합성 정의(<see cref="ShopKit"/> — 두 단계 보물 상자).
 /// </summary>
 public class RewardOsdTests
 {
@@ -91,15 +91,16 @@ public class RewardOsdTests
     }
 
     [Fact]
-    public void Tome_ThreeCardSilhouettes_NonRewardPickupsNone()
+    public void Tome_OnlyBookName_NonRewardPickupsNone()
     {
         var (t, _) = World();
         var w = t.World;
         var tome = w.Defs.Rewards.Get(TestDefs.RewardTomeId);
         var p = CombatKit.Drop(w, tome.Object!.Id, w.Hero.Pos + new Vector2(200f, 0f), reward: tome);
-        var icons = RewardOsd.Icons(p, w);
-        Assert.Equal(3, icons.Count);
-        Assert.All(icons, i => Assert.Equal(OsdIconKind.Card, i.Kind));
+        var label = Assert.Single(RewardOsd.Icons(p, w));
+        Assert.Equal(OsdIconKind.Tome, label.Kind);
+        Assert.Equal(tome.Name, label.Label);
+        Assert.Null(label.Icon);
 
         Assert.Empty(RewardOsd.Icons(CombatKit.Drop(w, "t_gold", w.Hero.Pos + new Vector2(300f, 0f), 5), w));    // 적이 떨군 금화·물약: 그림으로 충분
         Assert.Empty(RewardOsd.Icons(CombatKit.Drop(w, "t_potion", w.Hero.Pos + new Vector2(300f, 40f)), w));

@@ -79,7 +79,9 @@ public static class RunText
         return result.Victory && result.RunTime < old.BestTime;
     }
 
-    /// <summary>방 상태 줄(8.2): 생존 = 남은 시간, 정리 = <c>남은 적 n</c>, 문 = <c>포탈을 고르라</c>, 그 밖은 null.</summary>
+    public const string ChoosePortal = "다음 방 선택";
+
+    /// <summary>방 상태 줄(8.2): 생존 시간, 남은 적 수 또는 다음 방 선택 안내.</summary>
     public static string? RoomStatus(World world, int liveEnemies)
     {
         if (world.Room is not { } room) return null;
@@ -87,7 +89,7 @@ public static class RunText
         {
             RoomPhase.Survive when room.SurviveTicks > 0 => Clock(room.SurviveTicks - room.ClockTicks, ceil: true),
             RoomPhase.Cleanup => $"남은 적 {Number(liveEnemies)}",
-            RoomPhase.Doors => "포탈을 고르라",   // 2026-11-15 출구 = 포탈
+            RoomPhase.Doors => ChoosePortal,
             _ => null,
         };
     }

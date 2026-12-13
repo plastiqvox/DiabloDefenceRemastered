@@ -163,13 +163,12 @@ public static class GateSeals
     }
 
     /// <summary>
-    /// 포탈 위 한 줄 설명(2026-11-15 — 보상 <c>desc</c>, 보스방은 <c>보상: 이름</c>(이름 줄이 보스 이름이라), 계단은 없음).
-    /// 2026-11-18 문 위 카드 미리 보기가 있으면 설명 대신 <c>화염 주문: 파이어 볼</c>·<c>패시브: 화염 숙련</c>(보스방은 <c>보상: 마법서 · 파이어 볼</c> — 2026-12-04 문구 정리, 옛 <c>포함: 이름(태그)</c>).
+    /// 포탈 보상 설명. 이름에 원소가 들어가면 후보 이름만 남기고, 보스 방은 보상 종류도 함께 알린다.
     /// </summary>
     public static string? Desc(in RoomExit exit) =>
         exit.Stairs ? null
-        : exit.NextKind == RoomKind.Boss ? exit.Reward?.Name is { Length: > 0 } n ? exit.Preview is { } bp ? $"보상: {n} · {bp.Name}" : $"보상: {n}" : null
-        : exit.Preview is { } pv ? $"{pv.Tag}: {pv.Name}"
+        : exit.NextKind == RoomKind.Boss ? exit.Reward?.Name is { Length: > 0 } n ? exit.Preview is { } bp ? $"{n} · {bp.Name}" : $"보상 · {n}" : null
+        : exit.Preview is { } pv ? exit.Tag is null ? $"{pv.Tag} · {pv.Name}" : $"{pv.Name} 포함"
         : exit.Reward?.Shrine is { ElementWeapons: not 0 } es && exit.Tag is { } el ? ElementShrineLine(es, el)
         : exit.Reward?.Desc is { Length: > 0 } d ? d : null;
 

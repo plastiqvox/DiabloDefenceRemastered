@@ -18,7 +18,7 @@ public static class MinimapIconArt
     private static readonly MinimapSymbol[] Symbols = Enum.GetValues<MinimapSymbol>();
     private static readonly ConditionalWeakTable<GraphicsDevice, Texture2D> Atlases = new();
 
-    public static void Draw(UiCanvas c, RenderContext rc, MinimapSymbol symbol, Vector2 at, float size, Rgb color)
+    public static void Draw(UiCanvas c, RenderContext rc, MinimapSymbol symbol, Vector2 at, float size, Rgb color, Vector2 playerFacing = default)
     {
         if (symbol == MinimapSymbol.Dot)
         {
@@ -29,6 +29,14 @@ public static class MinimapIconArt
         var atlas = Atlases.GetValue(rc.Device, Bake);
         var half = size / 2;
         var x = (int)symbol * Cell;
+        if (symbol == MinimapSymbol.Player && playerFacing.LengthSquared() > 1e-6f)
+        {
+            // 원화의 위쪽이 0도다. 방향은 이미 화면 좌표이므로 등각 보정을 다시 하지 않는다.
+            var angle = MathF.Atan2(playerFacing.X, -playerFacing.Y);
+            rc.Batch.Draw(atlas, c.ToScreen(at).ToXna(), new Microsoft.Xna.Framework.Rectangle(x, 0, Cell, Cell),
+                color.ToXna(), angle, new Microsoft.Xna.Framework.Vector2(Cell * 0.5f), size * c.Scale / Cell, SpriteEffects.None, 0f);
+            return;
+        }
         c.Texture(atlas, new RectI(x, 0, x + Cell, Cell), new RectF(at.X - half, at.Y - half, at.X + half, at.Y + half), color);
     }
 
@@ -52,7 +60,10 @@ public static class MinimapIconArt
                         for (var dx = -3; dx <= 3 && !outline; dx++)
                             if (dx * dx + dy * dy <= 9 && x + dx >= 0 && x + dx < Cell && y + dy >= 0 && y + dy < Cell)
                                 outline = mask[(y + dy) * Cell + x + dx];
-                    pixels[y * width + (int)symbol * Cell + x] = ink ? Color.White : outline ? new Color(9, 8, 10) : Color.Transparent;
+                    // 위쪽 금속 면을 밝히고 아래는 그늘지게 한다. 표식마다 원래의 보상 색을 곱한다.
+                    var level = y < Supersample || !mask[(y - Supersample) * Cell + x] ? 255 : 232 - y;
+                    var face = symbol == MinimapSymbol.Player ? new Color(255, 248, 215) : new Color(level, level, level);
+                    pixels[y * width + (int)symbol * Cell + x] = ink ? face : outline ? new Color(9, 8, 10) : Color.Transparent;
                 }
         }
         var atlas = new Texture2D(device, width, Cell);
@@ -63,21 +74,20 @@ public static class MinimapIconArt
 
     private static bool Inside(MinimapSymbol symbol, float x, float y) => symbol switch
     {
-        MinimapSymbol.Player => Poly(x, y, [new(0, -5), new(4, 4), new(0, 2), new(-4, 4)]),
+        MinimapSymbol.Player => Poly(x, y, [new(0, -5.8f), new(4.2f, 4.5f), new(0, 2), new(-4.2f, 4.5f)]),
         MinimapSymbol.Chest => (Box(x, y, -5, -1, 5, 4) || Poly(x, y, [new(-5, -2), new(-3, -5), new(3, -5), new(5, -2)]))
             && (!Box(x, y, -5, -0.5f, 5, 0.5f) || Box(x, y, -0.8f, -1, 0.8f, 2)),
-        MinimapSymbol.Lantern =>
-            ((Disc(x, y + 4, 1.7f) && !Disc(x, y + 4, 0.8f)) || Box(x, y, -4, 4, 4, 5)
-            || Poly(x, y, [new(-4, -2), new(0, -4), new(4, -2)])
-            || (Box(x, y, -3.5f, -1, 3.5f, 3) && !Box(x, y, -2, -1, 2, 3))
-            || Poly(x, y, [new(0, -1.3f), new(1, 1), new(0, 2.8f), new(-1, 1)])),
+        MinimapSymbol.Lantern => Poly(x, y, [new(0, -5.5f), new(4.5f, -1.8f), new(3.6f, -1.8f),
+            new(2.8f, 3), new(3.8f, 4), new(0, 5), new(-3.8f, 4), new(-2.8f, 3), new(-3.6f, -1.8f), new(-4.5f, -1.8f)])
+            && (!Box(x, y, -2.2f, -1.6f, 2.2f, 2.5f) || Disc(x, y - 0.7f, 1.1f)),
         MinimapSymbol.Merchant => Poly(x, y, [new(-3, -5), new(3, -5), new(2, -2), new(5, 1), new(4, 5), new(-4, 5), new(-5, 1), new(-2, -2)])
             && !Box(x, y, -3, -2.5f, 3, -1.5f) && !(Disc(x, y - 1.8f, 1.6f) && !Disc(x, y - 1.8f, 0.65f)),
         MinimapSymbol.Stairs => Box(x, y, -5, 3, 5, 4.5f) || Box(x, y, -2, 0, 5, 1.5f) || Box(x, y, 1, -3, 5, -1.5f)
             || Box(x, y, 3.5f, -5, 5, 4.5f),
-        MinimapSymbol.Door => (((Disc(x, y + 1, 4) && y <= -1) || Box(x, y, -4, -1, 4, 4.5f))
-            && !((Disc(x, y + 1, 2.4f) && y <= -1) || Box(x, y, -2.4f, -1, 2.4f, 5)))
-            || Box(x, y, -1, 1, 4, 2.2f) || Poly(x, y, [new(2, -0.5f), new(5, 1.6f), new(2, 3.7f)]),
+        MinimapSymbol.Door => Poly(x, y, [new(-4.6f, 4.8f), new(-4.6f, -1), new(-3.6f, -3.4f), new(0, -6),
+            new(3.6f, -3.4f), new(4.6f, -1), new(4.6f, 4.8f), new(2.7f, 4.8f), new(2.7f, -1),
+            new(0, -3.8f), new(-2.7f, -1), new(-2.7f, 4.8f)])
+            || Poly(x, y, [new(0, -1.9f), new(1.5f, 0.7f), new(0, 3.3f), new(-1.5f, 0.7f)]),
         MinimapSymbol.Book => Poly(x, y, [new(-5, -4), new(-1.5f, -5), new(0, -3.5f), new(1.5f, -5), new(5, -4), new(5, 4), new(1.5f, 3), new(0, 4.5f), new(-1.5f, 3), new(-5, 4)])
             && !Box(x, y, -0.5f, -3, 0.5f, 4.5f),
         MinimapSymbol.Potion => (Disc(x, y - 1.5f, 3.5f) || Box(x, y, -1.5f, -4, 1.5f, 0) || Box(x, y, -2.5f, -5, 2.5f, -3.5f))
@@ -109,8 +119,8 @@ public static class MinimapIconArt
 
     public static void Preview(UiCanvas c, RenderContext rc)
     {
-        string[] names = ["남은 적", "내 위치", "보물 상자", "등불", "상인", "계단", "열린 출구", "마법서·강화", "물약·엘릭서", "성소", "어둠 파편", "보스", "정예"];
-        Rgb[] colors = [Theme.Red, Theme.White, Theme.Gold, Minimap.LampLitColor, Minimap.MerchantColor, Theme.White, Theme.WeaponBand, Theme.WeaponBand, Minimap.ElixirColor, new(130, 170, 255), new(190, 150, 255), new(250, 95, 80), new(110, 170, 255)];
+        string[] names = ["일반 적", "내 위치", "보물 상자", "등불", "상인", "계단", "열린 출구", "마법서·강화", "물약·엘릭서", "성소", "어둠 파편", "보스", "정예"];
+        Rgb[] colors = [Minimap.EnemyColor, Theme.White, Theme.Gold, Minimap.LampLitColor, Minimap.MerchantColor, Theme.White, Theme.WeaponBand, Theme.WeaponBand, Minimap.ElixirColor, new(130, 170, 255), new(190, 150, 255), new(250, 95, 80), new(110, 170, 255)];
         Ui.Centered(c, "미니맵 아이콘", Theme.Width / 2, 25, Theme.MenuText, Theme.Text);
         Ui.Centered(c, "왼쪽: 실제 표시 크기 / 오른쪽: 확대 견본", Theme.Width / 2, 58, Theme.SmallText, Theme.TextDim);
         for (var i = 0; i < Symbols.Length; i++)
@@ -119,7 +129,15 @@ public static class MinimapIconArt
             var y = 112 + i % 7 * 53;
             c.Fill(new RectF(x - 16, y - 17, x + 135, y + 18), MinimapStyle.Floor);
             c.Fill(new RectF(x - 16, y + 1, x + 135, y + 2), MinimapStyle.Wall, 0.6f);
-            var size = Symbols[i] == MinimapSymbol.Dot ? 2 : Symbols[i] == MinimapSymbol.Player ? 10 : 13;
+            var size = Symbols[i] switch
+            {
+                MinimapSymbol.Dot => 2.6f,
+                MinimapSymbol.Door or MinimapSymbol.Stairs => 15,
+                MinimapSymbol.Merchant or MinimapSymbol.Boss => 14,
+                MinimapSymbol.Player => 13,
+                MinimapSymbol.Elite => 10,
+                _ => 12,
+            };
             Draw(c, rc, Symbols[i], new Vector2(x, y), size, colors[i]);
             Draw(c, rc, Symbols[i], new Vector2(x + 85, y), size * 2, colors[i]);
             c.Text(names[i], new Vector2(x + 150, y - 8), Theme.BodyText, Theme.Text);
