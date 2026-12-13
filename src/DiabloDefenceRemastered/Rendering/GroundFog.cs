@@ -118,6 +118,20 @@ public sealed class GroundFog : IDisposable
             BatchX.Blit(batch, pixel, new RectF(c.X - r, c.Y - r * 0.5f, c.X + r, c.Y + r * 0.5f), src,
                 new Color(0.5f + wake.Dir.X * 0.5f, 0.5f + wake.Dir.Y * 0.5f, t * 0.45f, 1f - t));
         }
+        foreach (var draft in surface.Drafts)
+        {
+            var age = Math.Clamp((time - draft.Born) / SpellSurface.DraftLife, 0f, 1f);
+            var fade = 1f - age * age * (3f - 2f * age);
+            var burst = draft.Dir == Vector2.Zero;
+            var spread = burst ? 1f - MathF.Pow(1f - age, 8f) : 0.76f + 0.76f * age;
+            var r = draft.Radius * spread;
+            var c = draft.Pos;
+            // 폭발은 기존 충격파 뒤에 천천히 걷히는 밀도 변화만 더한다.
+            var color = burst
+                ? new Color(0.69f, 0.31f, 0.5f, draft.Strength * fade * Math.Min(1f, age * 5f))
+                : new Color(0.5f + draft.Dir.X * 0.5f, 0.5f + draft.Dir.Y * 0.5f, age * 0.45f, draft.Strength * fade);
+            BatchX.Blit(batch, pixel, new RectF(c.X - r, c.Y - r * 0.5f, c.X + r, c.Y + r * 0.5f), src, color);
+        }
         for (var i = 0; i < surface.Waves.Count; i++)
         {
             var wave = surface.Waves[i];

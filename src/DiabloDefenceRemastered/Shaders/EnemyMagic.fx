@@ -142,6 +142,58 @@ float4 ImpactPS(VSOut i) : COLOR0
     return float4(rgb,flash*0.45);
 }
 
+// 바닥 가까이 흐르는 검은 베일. 옷자락에서 떨어져 나온 가느다란 실만 푸른빛을 띤다.
+float4 HemPS(VSOut i) : COLOR0
+{
+    clip(i.World.z + 2 - Ground(i.World.xy));
+    float2 p = float2(2*i.UV.x-1,i.UV.y);
+    float phase = i.Color.r*6.2831853;
+    float3 n = Noise(float3(p.x*0.45+phase,p.y*0.48-Time*0.19,Time*0.09));
+    float3 fine = Noise(float3(p.x*1.5+n.g*0.36,p.y*0.85-Time*0.38,phase+Time*0.17));
+    float x = p.x + (n.g-0.5)*0.48 + 0.11*sin(p.y*6+phase+Time*1.8);
+    float width = 0.26+p.y*0.41;
+    float cloud = (1-smoothstep(0.0,width,abs(x))) * (1-smoothstep(0.78,0.99,abs(p.x)));
+    cloud *= smoothstep(0.04,0.47,p.y)*(1-smoothstep(0.57,1.0,p.y));
+    float threads = smoothstep(0.38,0.83,fine.g*0.66+n.b*0.47);
+    float curl = 1-smoothstep(0.01,0.18,abs(x+0.22*sin(9*p.y+phase+Time*1.6)+(fine.r-0.5)*0.42));
+    float wisp = (0.17+threads)*(0.33+curl)*cloud;
+    float3 smoke = float3(0.043,0.058,0.069)*cloud + float3(0.19,0.36,0.39)*wisp;
+    return float4(smoke,cloud*0.65+wisp*0.25)*i.Color.a;
+}
+
+// 골편의 중심은 판정과 같은 궤도에 고정한다. 깨진 단면과 휘감는 두 가닥만 탄별로 다르다.
+float4 ShardPS(VSOut i) : COLOR0
+{
+    clip(i.World.z + 2 - Ground(i.World.xy));
+    float2 p = (i.UV-float2(0.75,0.5))*float2(64,32);
+    float seed = i.Color.r;
+    float t = Time*7.3 + seed*21.0;
+    float3 n = Noise(float3(p.x*0.042+Time*0.81,p.y*0.075+seed,Time*0.29));
+    float tail = saturate(-p.x/46);
+    float reach = 1-smoothstep(i.Color.g*0.79,i.Color.g*0.79+0.20,tail);
+    float taper = reach*(1-smoothstep(-2,11,p.x))*(1-smoothstep(11,15,abs(p.y)));
+    float angle = p.x*(0.13+0.05*seed) + t*0.72 + (n.g-0.5)*0.52;
+    float y = p.y + (n.r-0.5)*(2+4*tail);
+    float coil = sin(angle)*(4.1+2.3*tail);
+    float front = exp(-abs(y-coil)*0.78)*(0.64+0.36*cos(angle));
+    float back = exp(-abs(y+coil)*0.55)*(0.64-0.36*cos(angle));
+    float mist = exp(-abs(y)*0.25)*(0.48+n.g);
+    float spirit = (front+back+mist*0.62)*taper*(1-tail*0.83);
+    float3 rgb = float3(0.14,0.37,0.32)*spirit + float3(0.055,0.14,0.14)*DotMask(p/15);
+    float u = (p.x+8)/18;
+    float ridge = p.y + (seed-0.5)*p.x*0.42 + 0.56*sin(u*5+seed*6);
+    float fracture = abs(frac(u*3.8+seed)-0.48);
+    float width = (3.8+seed*1.6)*(1-saturate(u))*(0.78+fracture*0.64);
+    float base = -8.0 + abs(p.y)*0.86 + 1.4*sin(p.y*2.3+seed*22);
+    float bone = smoothstep(base-0.6,base+0.5,p.x)*(1-smoothstep(9.3,10.5,p.x));
+    bone *= 1-smoothstep(width-0.42,width+0.42,abs(ridge));
+    float bevel = smoothstep(-0.2,0.6,-ridge+0.34*sin(u*9));
+    float3 ivory = lerp(float3(0.32,0.27,0.18),float3(0.94,0.85,0.63),bevel);
+    ivory += float3(0.42,0.54,0.49)*exp(-abs(ridge)*1.95);
+    rgb = lerp(rgb,ivory,bone) + float3(0.11,0.24,0.20)*front*taper*(1-tail);
+    return float4(rgb,saturate(bone+0.38*spirit))*i.Color.a;
+}
+
 // 등각 시선이 원통의 앞·뒤 면을 지나는 높이가 다르다. 뒤쪽은 몸에 가리고 앞쪽은 옷이 비치도록 얇게 둔다.
 float4 VeilPS(VSOut i) : COLOR0
 {
@@ -180,6 +232,8 @@ float4 VeilPS(VSOut i) : COLOR0
     return float4(col,saturate(alpha))*i.Color.a;
 }
 technique Arrow { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL ArrowPS(); } };
+technique Shard { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL ShardPS(); } };
+technique Hem { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL HemPS(); } };
 technique Soul { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL SoulPS(); } };
 technique Impact { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL ImpactPS(); } };
 technique Veil { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL VeilPS(); } };

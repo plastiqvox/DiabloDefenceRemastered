@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Runtime.InteropServices;
+using XnaVector4 = Microsoft.Xna.Framework.Vector4;
 using DiabloDefenceRemastered.Core.Art;
 using DiabloDefenceRemastered.Core.Map;
 using Microsoft.Xna.Framework.Graphics;
@@ -54,7 +56,7 @@ public sealed class ShaderLight : IDisposable
     public const float SliceWidth = 2f;
 
     /// <param name="Normal">구운 법선 그림(같은 자리·같은 원본 사각형 — 2026-11-22 3D 배경 A). null 이면 Unit에 따라 명암 기반 법선을 만들거나 그 픽셀을 지운다.</param>
-    private readonly record struct GroundDraw(Texture2D Texture, Rectangle Source, RectF Dest, float GroundY, Texture2D? Normal = null, bool Unit = false, SpriteEffects Effects = SpriteEffects.None, EnemyDef? Enemy = null);
+    private readonly record struct GroundDraw(Texture2D Texture, Rectangle Source, RectF Dest, float GroundY, Texture2D? Normal = null, bool Unit = false, SpriteEffects Effects = SpriteEffects.None, Enemy? Enemy = null);
 
     /// <summary>법선 빛 세기·높이 0 인 빛을 볼 높이(월드 px)·배율 상한(2026-11-22 3D 배경 A).</summary>
     public const float NormalStrength = 1f, NormalHeight = 70f, NormalMax = 1.8f;
@@ -133,7 +135,7 @@ public sealed class ShaderLight : IDisposable
     }
 
     /// <summary>바닥 y 가 <paramref name="groundY"/> 인 그림 하나(유닛 — 발 y).</summary>
-    public void AddGround(Texture2D texture, Rectangle source, RectF dest, float groundY, Texture2D? normal = null, bool unit = false, SpriteEffects effects = SpriteEffects.None, EnemyDef? enemy = null)
+    public void AddGround(Texture2D texture, Rectangle source, RectF dest, float groundY, Texture2D? normal = null, bool unit = false, SpriteEffects effects = SpriteEffects.None, Enemy? enemy = null)
     {
         _draws.Add(new GroundDraw(texture, source, dest, groundY, normal, unit, effects, enemy));
         if (normal is not null || unit) _anyNormal = true;
@@ -221,11 +223,11 @@ public sealed class ShaderLight : IDisposable
             _normalWrite.Parameters["Texel"]?.SetValue(new XnaVector2(1f / d.Texture.Width, 1f / d.Texture.Height));
             if (d.Unit)
             {
-                // xy = 월드 3px에 해당하는 UV, zw = 피부·뼈의 기본 광택과 밝은 가장자리 광택.
+                // xy = 월드 3px에 해당하는 UV, z = 재질, w = 개체별 마모도.
                 _normalWrite.Parameters["UnitSurface"]?.SetValue(d.Enemy is { } enemy
                     ? new Microsoft.Xna.Framework.Vector4(3f * d.Source.Width / Math.Max(1f, d.Dest.Width) / d.Texture.Width,
                         3f * d.Source.Height / Math.Max(1f, d.Dest.Height) / d.Texture.Height,
-                        enemy.Bleeds ? 0.08f : 0.17f, enemy.Armor > 0f ? 0.54f : enemy.Bleeds ? 0.22f : 0.39f)
+                        Material(enemy.Def), Wear(enemy))
                     : Microsoft.Xna.Framework.Vector4.Zero);
             }
             BatchX.Blit(batch, d.Normal ?? d.Texture, d.Dest, d.Source, Color.White, effects: d.Effects);
@@ -357,6 +359,16 @@ public sealed class ShaderLight : IDisposable
 
     /// <summary>그림자 진하기 상한(빛이 발밑에 가장 셀 때).</summary>
     public const float ShadowMaxAlpha = 0.6f;
+
+    // 방어력은 좀비에게도 있으므로 갑옷 여부를 방어력만으로 정하지 않는다.
+    private static float Material(EnemyDef def) => def.Id switch
+    {
+        "mourning_bride" => 4f,
+        "skeleton_captain" or "skeleton_king" => 3f,
+        _ => def.Bleeds ? 1f : 2f,
+    };
+
+    internal static float Wear(Enemy enemy) => StableHash.ToUnit(StableHash.Of(enemy.Id.Key, (uint)enemy.SpawnTick));
     /// <summary>높이 0 인 빛(주인공 빛·맵 점 빛)을 그림자 계산에서 볼 높이(px) — 머리 위 횃불쯤.</summary>
     public const float FlatLightHeight = 110f;
     /// <summary>유닛 하나가 그림자를 받는 빛 수 상한.</summary>
@@ -370,9 +382,22 @@ public sealed class ShaderLight : IDisposable
         AlphaBlendFunction = BlendFunction.Add, AlphaSourceBlend = Blend.Zero, AlphaDestinationBlend = Blend.One,
     };
 
-    private readonly Dictionary<Texture2D, List<VertexPositionColorTexture>> _shadowQuads = [];
+    // 프레임 경계와 월드 1px의 UV를 정점에 실어 아틀라스별 배치를 유지한다.
+    [StructLayout(LayoutKind.Sequential)]
+    private readonly struct ShadowVertex(XnaVector2 pos, float height, float alpha, XnaVector2 uv, XnaVector2 step, XnaVector4 bounds) : IVertexType
+    {
+        public readonly XnaVector4 Position = new(pos, height, alpha);
+        public readonly XnaVector4 Tex = new(uv.X, uv.Y, step.X, step.Y);
+        public readonly XnaVector4 Bounds = bounds;
+        private static readonly VertexDeclaration Declaration = new(
+            new VertexElement(0, VertexElementFormat.Vector4, VertexElementUsage.Position, 0),
+            new VertexElement(16, VertexElementFormat.Vector4, VertexElementUsage.TextureCoordinate, 0),
+            new VertexElement(32, VertexElementFormat.Vector4, VertexElementUsage.TextureCoordinate, 1));
+        VertexDeclaration IVertexType.VertexDeclaration => Declaration;
+    }
+    private readonly Dictionary<Texture2D, List<ShadowVertex>> _shadowQuads = [];
     private short[] _indices = [];
-    private VertexPositionColorTexture[] _vbuf = new VertexPositionColorTexture[1024];
+    private ShadowVertex[] _vbuf = new ShadowVertex[1024];
 
     /// <summary>0~5층 SpriteBatch 효과: 기본 그리기와 같고 원작 구운 그림자 픽셀만 버린다(<c>SpriteNoShadow.fx</c>).</summary>
     public Effect NoShadowEffect(Matrix toTarget, Int2 targetSize)
@@ -488,8 +513,8 @@ public sealed class ShaderLight : IDisposable
         _device.BlendState = Darken;
         _device.DepthStencilState = DepthStencilState.None;
         _device.RasterizerState = RasterizerState.CullNone;
-        p["Soft"]?.SetValue(0f);
-        foreach (var (tex, list) in _shadowQuads) Flush(tex, list, SamplerState.PointClamp);
+        p["Soft"]?.SetValue(SoftShadows ? 1f : 0f);
+        foreach (var (tex, list) in _shadowQuads) Flush(tex, list, SamplerState.LinearClamp);
     }
 
     /// <summary>
@@ -511,8 +536,8 @@ public sealed class ShaderLight : IDisposable
         var o = Map(s.Dest.X0, s.Dest.Y0);
         var ax = Map(s.Dest.X1, s.Dest.Y0) - o;
         var ay = Map(s.Dest.X0, s.Dest.Y1) - o;
-        if (!_shadowQuads.TryGetValue(s.Texture, out var list)) _shadowQuads[s.Texture] = list = new List<VertexPositionColorTexture>(256);
-        AddQuad(list, s.Texture, s.Source, o, ax, ay, alpha);
+        if (!_shadowQuads.TryGetValue(s.Texture, out var list)) _shadowQuads[s.Texture] = list = new List<ShadowVertex>(256);
+        AddQuad(list, s, o, ax, ay, alpha * s.ShadowOpacity);
     }
 
     /// <summary>빛 하나가 발 자리에 닿는 세기(감쇠 × 밝기 × 세기) — 발과 거의 같은 자리의 빛(자기 빛)·주인공 자신의 허리 등불은 0.</summary>
@@ -524,20 +549,25 @@ public sealed class ShaderLight : IDisposable
         return v * v * (3f - 2f * v) * l.Intensity * (l.Color.R + l.Color.G + l.Color.B) / (3f * 255f);
     }
 
-    private static void AddQuad(List<VertexPositionColorTexture> list, Texture2D tex, Rectangle src, XnaVector2 o, XnaVector2 ax, XnaVector2 ay, float alpha)
+    private static void AddQuad(List<ShadowVertex> list, in ShapeDraw s, XnaVector2 o, XnaVector2 ax, XnaVector2 ay, float alpha)
     {
+        var tex = s.Texture;
+        var src = s.Source;
         var u0 = src.X / (float)tex.Width;
         var v0 = src.Y / (float)tex.Height;
         var u1 = src.Right / (float)tex.Width;
         var v1 = src.Bottom / (float)tex.Height;
-        var c = new Color(0f, 0f, 0f, Math.Clamp(alpha, 0f, 1f));
-        list.Add(new VertexPositionColorTexture(new Microsoft.Xna.Framework.Vector3(o, 0f), c, new XnaVector2(u0, v0)));
-        list.Add(new VertexPositionColorTexture(new Microsoft.Xna.Framework.Vector3(o + ax, 0f), c, new XnaVector2(u1, v0)));
-        list.Add(new VertexPositionColorTexture(new Microsoft.Xna.Framework.Vector3(o + ay, 0f), c, new XnaVector2(u0, v1)));
-        list.Add(new VertexPositionColorTexture(new Microsoft.Xna.Framework.Vector3(o + ax + ay, 0f), c, new XnaVector2(u1, v1)));
+        var step = new XnaVector2((u1 - u0) / Math.Max(1f, s.Dest.Width), (v1 - v0) / Math.Max(1f, s.Dest.Height));
+        var bounds = new XnaVector4(u0 + 0.5f / tex.Width, v0 + 0.5f / tex.Height, u1 - 0.5f / tex.Width, v1 - 0.5f / tex.Height);
+        var top = s.Foot.Y - s.Dest.Y0;
+        var bottom = s.Foot.Y - s.Dest.Y1;
+        list.Add(new(o, top, alpha, new(u0, v0), step, bounds));
+        list.Add(new(o + ax, top, alpha, new(u1, v0), step, bounds));
+        list.Add(new(o + ay, bottom, alpha, new(u0, v1), step, bounds));
+        list.Add(new(o + ax + ay, bottom, alpha, new(u1, v1), step, bounds));
     }
 
-    private void Flush(Texture2D tex, List<VertexPositionColorTexture> verts, SamplerState sampler)
+    private void Flush(Texture2D tex, List<ShadowVertex> verts, SamplerState sampler)
     {
         if (verts.Count == 0) return;
         var quads = verts.Count / 4;
@@ -552,7 +582,7 @@ public sealed class ShaderLight : IDisposable
                 _indices[q * 6 + 3] = (short)(b + 1); _indices[q * 6 + 4] = (short)(b + 3); _indices[q * 6 + 5] = (short)(b + 2);
             }
         }
-        if (_vbuf.Length < verts.Count) _vbuf = new VertexPositionColorTexture[Math.Max(verts.Count, _vbuf.Length * 2)];
+        if (_vbuf.Length < verts.Count) _vbuf = new ShadowVertex[Math.Max(verts.Count, _vbuf.Length * 2)];
         verts.CopyTo(_vbuf);
         _shadow.Parameters["SpriteTexture"]?.SetValue(tex);
         _device.SamplerStates[0] = sampler;

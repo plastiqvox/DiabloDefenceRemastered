@@ -25,6 +25,8 @@ public sealed class FxSystem : IWorldBound
     private int _corpseCount;
     private int _corpseNext;
     private readonly List<ShakeEvent> _shakes = [];
+    internal readonly record struct Echo(EntityId Id, Vector2 Pos, int Tick);
+    internal Queue<Echo> BrideEchoes { get; } = new(48);
 
     public DamageNumberPool Numbers { get; } = new();
     internal HitImpactArt Impacts { get; } = new();
@@ -50,10 +52,23 @@ public sealed class FxSystem : IWorldBound
         if (_world is { } world)
         {
             var hero = world.Hero;
+            Surface.MoveHero(hero, now);
             if (!hero.Dead) Reactions.Walk(BloodFootprints.HeroKey, hero.PrevPos, hero.Pos, stageTick);
+            while (BrideEchoes.TryPeek(out var old) && stageTick - old.Tick >= 21) BrideEchoes.Dequeue();
             foreach (var enemy in world.Enemies.Items)
+            {
+                if (enemy.Def.Id == "mourning_bride")
+                {
+                    if (enemy.IsAlive && (stageTick + enemy.Id.Slot) % 4 == 0 && enemy.Pos != enemy.PrevPos)
+                    {
+                        if (BrideEchoes.Count >= 48) BrideEchoes.Dequeue();
+                        BrideEchoes.Enqueue(new(enemy.Id, enemy.Pos, stageTick));
+                    }
+                    continue; // 떠다니는 망령은 바닥을 밟지 않는다.
+                }
                 if (enemy.IsAlive && enemy.LiftTime <= 0f && Vector2.DistanceSquared(hero.Pos, enemy.Pos) < 480f * 480f)
                     Reactions.Walk(enemy.Id, enemy.PrevPos, enemy.Pos, stageTick);
+            }
             // 불길은 서리 위에 새로 놓이거나, 타는 중에 얼음이 닿아도 반응한다.
             foreach (var h in world.Hazards.Items)
                 if (!h.Removed && h.Effect?.Id is FireWallSpan.EffectId or VolumeFireArt.MeteorFireId &&
@@ -190,6 +205,7 @@ public sealed class FxSystem : IWorldBound
         _corpseCount = 0;
         _corpseNext = 0;
         _shakes.Clear();
+        BrideEchoes.Clear();
         _flashTick = int.MinValue / 2;
         _flashStrength = 0f;
         FlashRadiusMultiplier = 1f;

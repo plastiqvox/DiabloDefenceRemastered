@@ -12,7 +12,11 @@ internal sealed class EnemyMagic : IDisposable
     private readonly record struct Veil(Vector2 Foot, float Width, float Height, float Phase, Rgb Tint, float Alpha);
     private readonly List<Shot> _arrows = new(24), _souls = new(80), _hits = new(12);
     private readonly List<Veil> _veils = new(16);
+    private readonly record struct Shard(Vector2 Foot, Vector2 Center, Vector2 Dir, float Seed, float Age, float Alpha);
+    private readonly List<Shard> _shards = new(24);
+    private readonly List<Veil> _hems = new(8);
     private Effect? _shader;
+    public bool HasShader => _shader is not null;
     private Texture3D? _ownedNoise;
 
     public void Load(GraphicsDevice device, IAppLog log, Texture3D? sharedNoise)
@@ -47,6 +51,15 @@ internal sealed class EnemyMagic : IDisposable
         _souls.Clear();
         _hits.Clear();
         _veils.Clear();
+        _hems.Clear();
+        _shards.Clear();
+    }
+
+    public bool AddShard(Vector2 foot, Vector2 center, Vector2 dir, float seed, float age, float alpha)
+    {
+        if (_shader is null) return false;
+        _shards.Add(new Shard(foot, center, dir, seed, age, alpha));
+        return true;
     }
 
     public bool AddProjectile(WorldFrame f, Projectile p, CarriedLightDef light, float interpolation)
@@ -103,6 +116,8 @@ internal sealed class EnemyMagic : IDisposable
         var phase = StableHash.ToUnit(StableHash.Of(enemy.Id.Key)) * MathF.Tau;
         var width = Math.Clamp(enemy.Radius * 1.32f, 18f, 43f);
         var height = Math.Clamp(enemy.BodyTop * 0.78f, 40f, 122f);
+        if (enemy.Def.Id == "mourning_bride")
+            _hems.Add(new Veil(foot, 33f * enemy.Def.Scale, 54f * enemy.Def.Scale, phase, default, alpha));
         if (ranked || aura is not null)
         {
             var tint = aura?.Tint ?? enemy.Visual.GlowColor;
@@ -114,7 +129,7 @@ internal sealed class EnemyMagic : IDisposable
 
     public void Draw(SpriteBatch batch, Primitives prim, Matrix world, Int2 size, Texture2D? ground, Vector2 camera, Vector2 viewSize, float time)
     {
-        if (_veils.Count + _arrows.Count + _souls.Count + _hits.Count == 0) return;
+        if (_veils.Count + _arrows.Count + _souls.Count + _hits.Count + _hems.Count + _shards.Count == 0) return;
         if (_shader is null)
         {
             // 셰이더 초기화 실패 시에도 피해야 할 탄의 중심은 반드시 보인다.
@@ -133,6 +148,15 @@ internal sealed class EnemyMagic : IDisposable
         p["ViewSize"].SetValue(viewSize.ToXna());
         p["Occlude"].SetValue(ground is null ? 0f : 1f);
         if (ground is not null) p["GroundTexture"].SetValue(ground);
+        if (_hems.Count > 0)
+        {
+            _shader.CurrentTechnique = _shader.Techniques["Hem"];
+            batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.LinearClamp, null, RasterizerState.CullNone, _shader);
+            foreach (var v in _hems)
+                batch.Draw(prim.Pixel, v.Foot.ToXna(), null, new Color(v.Phase / MathF.Tau, 0f, 0f, v.Alpha),
+                    0f, new XnaVector2(0.5f, 0.78f), new XnaVector2(v.Width * 2f, v.Height), SpriteEffects.None, Depth(v.Foot));
+            batch.End();
+        }
         if (_veils.Count > 0)
         {
             _shader.CurrentTechnique = _shader.Techniques["Veil"];
@@ -143,6 +167,18 @@ internal sealed class EnemyMagic : IDisposable
                 batch.Draw(prim.Pixel, v.Foot.ToXna(), null, new Color(v.Tint.R, v.Tint.G, v.Tint.B, (byte)(255 * v.Alpha)),
                     0f, new XnaVector2(0.5f, 0.80f), new XnaVector2(v.Width * 2.8f, v.Height * 1.55f),
                     SpriteEffects.None, Depth(v.Foot));
+            }
+            batch.End();
+        }
+        if (_shards.Count > 0)
+        {
+            _shader.CurrentTechnique = _shader.Techniques["Shard"];
+            batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.LinearClamp, null, RasterizerState.CullNone, _shader);
+            foreach (var s in _shards)
+            {
+                var data = new Color(s.Seed, Math.Clamp(s.Age * 5f, 0f, 1f), 0f, s.Alpha);
+                batch.Draw(prim.Pixel, s.Center.ToXna(), null, data, MathF.Atan2(s.Dir.Y, s.Dir.X),
+                    new XnaVector2(0.75f, 0.5f), new XnaVector2(64f, 32f), SpriteEffects.None, Depth(s.Foot));
             }
             batch.End();
         }

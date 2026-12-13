@@ -10,6 +10,7 @@ public sealed class SpellSurface : IDisposable
     public readonly record struct Scar(Vector2 From, Vector2 To, float Born, float Seed);
     public readonly record struct Frost(Vector2 Pos, float Radius, float Born, float Seed);
     public readonly record struct Wake(Vector2 Pos, Vector2 Dir, float Born, float Radius);
+    internal readonly record struct Draft(Vector2 Pos, Vector2 Dir, float Born, float Radius, float Strength);
     public readonly record struct Wave(Vector2 Pos, float Radius, float Width, float Strength, float Dust, Texture2D? Mask = null);
 
     public const float ScarLife = 5f, FrostLife = 7f, WakeLife = 0.52f;
@@ -17,6 +18,10 @@ public sealed class SpellSurface : IDisposable
     internal Queue<Scar> Scars { get; } = new(ScarCap);
     internal Queue<Frost> Ice { get; } = new(FrostCap);
     internal Queue<Wake> Wakes { get; } = new(WakeCap);
+    internal const float DraftLife = 1.15f;
+    private const int DraftCap = 48;
+    internal Queue<Draft> Drafts { get; } = new(DraftCap);
+    private float _stride;
     private const int WallCap = 48;
     internal List<WallImpact> Walls { get; } = new(WallCap);
     private readonly List<Wave> _waves = new(16);
@@ -25,13 +30,15 @@ public sealed class SpellSurface : IDisposable
     private int _lastTick = -1;
     public IReadOnlyList<Wave> Waves => _waves;
     public bool HasMarks => Scars.Count + Ice.Count > 0;
-    public bool HasFlow => Wakes.Count + _waves.Count > 0;
+    public bool HasFlow => Wakes.Count + Drafts.Count + _waves.Count > 0;
 
     public void Clear()
     {
         Scars.Clear();
         Ice.Clear();
         Wakes.Clear();
+        Drafts.Clear();
+        _stride = 0;
         Walls.Clear();
         _waves.Clear();
         _lastTick = -1;
@@ -67,8 +74,41 @@ public sealed class SpellSurface : IDisposable
             StableHash.ToUnit(StableHash.Of(trace.Id.Key, (uint)trace.Tick))));
     }
 
+    private void PushAir(Draft draft)
+    {
+        if (Drafts.Count == DraftCap) Drafts.Dequeue();
+        Drafts.Enqueue(draft);
+    }
+
+    // 실제 이동 거리로 간격을 맞춘다. 제자리 달리기와 순간이동에는 흔적이 생기지 않는다.
+    internal void MoveHero(Hero hero, float now)
+    {
+        var dash = hero.DashTime > 0f;
+        var delta = hero.Pos - hero.PrevPos;
+        var floor = new Vector2(delta.X, 2f * delta.Y);
+        var length = floor.Length();
+        if (hero.Dead || (!dash && !hero.Sprinting) || length < 0.01f || length > 48f)
+        {
+            _stride = 0;
+            return;
+        }
+        const float spacing = 13f;
+        _stride += length;
+        while (_stride >= spacing)
+        {
+            _stride -= spacing;
+            // 이동 경로에서 여러 겹 합산돼도 바닥에 선처럼 선명한 틈이 생기지 않게 한다.
+            var radius = (dash ? 48f : 33f) * (1f + 0.12f * MathF.Sin(now * 17f));
+            PushAir(new Draft(hero.Pos - delta * (_stride / length), floor / length, now,
+                radius, dash ? 0.28f : 0.18f));
+        }
+    }
+
     public void Impact(in FxEvent fx)
     {
+        // 폭발의 밀려난 안개만 남긴다. 화면 굴절이나 먼지의 수명은 늘리지 않는다.
+        if (fx.Def.Id is "fx_meteor_explode" or "fx_burning_dead_burst" or "fx_ash_rain_burst" or "fx_fireball_explosion" or "fx_fire_explosion" or "fx_corpse_explode")
+            PushAir(new Draft(fx.Pos, Vector2.Zero, fx.Tick * World.Dt, Math.Clamp(fx.Radius, 52f, 145f), 0.88f));
         if (fx.Def.Procedural != FrostNovaArt.Impact && fx.Def.Id is not ("fx_ice_hit" or "fx_glacial_explode" or "fx_frostnova_hit" or "fx_iceorb_explode")) return;
         var pos = fx.Pos;
         var radius = Math.Clamp(fx.Radius, 27f, fx.Def.Id == "fx_glacial_explode" ? 116f : 76f);
@@ -93,6 +133,7 @@ public sealed class SpellSurface : IDisposable
         while (Scars.TryPeek(out var s) && time - s.Born >= ScarLife) Scars.Dequeue();
         while (Ice.TryPeek(out var f) && time - f.Born >= FrostLife) Ice.Dequeue();
         while (Wakes.TryPeek(out var w) && time - w.Born >= WakeLife) Wakes.Dequeue();
+        while (Drafts.TryPeek(out var draft) && time - draft.Born >= DraftLife) Drafts.Dequeue();
         _waves.Clear();
         var masks = 0;
         foreach (var p in frame.World.Projectiles.Items)

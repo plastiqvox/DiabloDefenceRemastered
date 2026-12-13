@@ -925,6 +925,55 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     /// <summary>띄우기 최고 높이(월드 px, 몸 크기 1 기준).</summary>
     private const float LiftHeight = 30f;
 
+    // 같은 종 안에서만 색을 조금 달리한다. 정예 표식·보스·빙결의 고유색은 유지한다.
+    private static Rgb MonsterTint(Enemy e)
+    {
+        var def = e.Def;
+        if (e.Rank != EnemyRank.Normal || def.Rank is DefRank.Miniboss or DefRank.Boss) return def.Tint;
+        var wear = ShaderLight.Wear(e);
+        var tint = def.Id switch
+        {
+            "zombie" or "ghoul" => Lerp(new Rgb(255, 233, 217), new Rgb(188, 216, 179), wear),
+            "skeleton" or "skeleton_archer" => Lerp(new Rgb(232, 243, 255), new Rgb(249, 211, 164), wear),
+            "skeleton_captain" => Lerp(new Rgb(216, 236, 255), new Rgb(235, 181, 143), wear),
+            "mourning_bride" => Lerp(new Rgb(213, 245, 242), new Rgb(244, 216, 255), wear),
+            "burning_dead" => Lerp(Rgb.White, new Rgb(218, 182, 155), wear),
+            _ => Rgb.White,
+        };
+        return Mul(def.Tint, tint);
+    }
+
+    private void DrawBride(SpriteBatch batch, WorldFrame f, Enemy e, Texture2D tex, RectI src, RectF dest, Rgb tint, float alpha, Vector2 foot)
+    {
+        // 실제 지나온 위치에만 짧은 잔상을 남긴다. 벽 뒤의 잔상도 각 위치의 깊이로 가린다.
+        foreach (var echo in Fx.BrideEchoes)
+        {
+            if (echo.Id != e.Id) continue;
+            var offset = echo.Pos - foot;
+            var distance = offset.Length();
+            if (distance is < 1f or > 36f) continue;
+            var t = Math.Clamp((f.StageTick + _alphaInterp - echo.Tick) / 21f, 0f, 1f);
+            var trail = new RectF(dest.X0 + offset.X, dest.Y0 + offset.Y, dest.X1 + offset.X, dest.Y1 + offset.Y);
+            DrawUnit(batch, tex, src, trail, new Rgb(127, 203, 202), alpha * 0.16f * (1f - t) * Math.Min(1f, distance / 5f), echo.Pos.Y);
+        }
+        // 옷자락만 아래로 갈수록 투명해진다. 원화의 좌표와 깊이 기준은 그대로 유지한다.
+        var sy = dest.Height / src.Height;
+        var row = src.Y0;
+        var y = dest.Y0;
+        var hem = foot.Y - 33f * e.Def.Scale;
+        var step = Math.Max(1, (int)MathF.Round(2f / sy));
+        while (row < src.Y1)
+        {
+            var next = Math.Min(src.Y1, row + Math.Max(step, (int)((hem - y) / sy)));
+            var bottom = dest.Y0 + (next - src.Y0) * sy;
+            var fade = Math.Clamp((foot.Y - (y + bottom) * 0.5f) / (foot.Y - hem), 0f, 1f);
+            DrawUnit(batch, tex, new RectI(src.X0, row, src.X1, next), new RectF(dest.X0, y, dest.X1, bottom),
+                tint, alpha * (0.12f + 0.88f * fade * fade * (3f - 2f * fade)), foot.Y);
+            row = next;
+            y = bottom;
+        }
+    }
+
     private void DrawEnemy(SpriteBatch batch, WorldFrame f, Enemy e)
     {
         var w = f.World;
@@ -942,10 +991,12 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _enemiesDrawn++;
         var tex = h.Pages[page];
         // 냉기 몸 물들이기(2026-11-19 — 가산 덧칠만으로는 하얀 해골이 하얗게 날아가 얼어 보이지 않았다): 언 적은 몸 색 × 짙은 푸름, 둔화는 비율만큼 옅은 푸름
-        var bodyTint = def.Tint;
+        var bodyTint = MonsterTint(e);
         if (e.FrozenTime > 0f) bodyTint = Mul(bodyTint, FrozenBody);
         else if (e.SlowTime > 0f) bodyTint = Mul(bodyTint, Lerp(Rgb.White, SlowBody, Math.Clamp(0.4f + e.SlowPct, 0.6f, 1f)));
-        DrawUnit(batch, tex, src, dest, bodyTint, a, draw.Y);
+        var bride = def.Id == "mourning_bride" && e.IsAlive;
+        if (bride) DrawBride(batch, f, e, tex, src, dest, bodyTint, a, draw);
+        else DrawUnit(batch, tex, src, dest, bodyTint, a, draw.Y);
         var status = default(RimLight.Affliction);
         if (e.IsAlive && _rim is not null && _shaderLight?.GroundRT is not null)
         {
@@ -956,7 +1007,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 status = new RimLight.Affliction(shock, burn, frost, StableHash.ToUnit(e.Id.Key));
         }
         _rim?.Add(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, draw, a, status);
-        _shaderLight?.AddGround(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, draw.Y, unit: true, enemy: def);
+        _shaderLight?.AddGround(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, draw.Y, unit: true, enemy: e);
         // 벽 뒤 윤곽(안개에 반 넘게 가린 적·맵 밖 입장 중인 적은 뺌)
         if (_arena is not null && a >= 0.5f && _arena.Iso.IsInsideMap(e.Pos))
             _outlines.Add(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, DrawOrder.UnitSortY(_arena.Table, _arena.Iso, draw), draw.Y, f.View,
@@ -966,7 +1017,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _outlines.SetFocus(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, w.Hero.TargetLocked);
         var forced = fogA >= 1f && f.Fog && (def.Rank is DefRank.Miniboss or DefRank.Boss || e.Visual.ForceShown);
         f.Shapes.Add(new ShapeDraw(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, draw, a, forced, !FrontWallCovers(dest), FogShape: true,
-                                   Caster: _arena is not null && _arena.Iso.IsInsideMap(e.Pos)));
+                                   Caster: _arena is not null && _arena.Iso.IsInsideMap(e.Pos), ShadowOpacity: bride ? 0.34f : 1f));
         if (e.Visual.GlowAlpha > 0f)
             _glows.Add(new GlowDraw(tex, src, dest, e.Visual.GlowColor, e.Visual.GlowAlpha * fogA * (e.Rank == EnemyRank.Normal ? 1f : 0.36f)));
         if (e.Igniting && _lightTex is { } spark) DrawIgnition(e, draw, dest, spark, a);
@@ -1008,7 +1059,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         if (e.PoisonTime > 0f && e.HitFlashTime <= 0f)
             _glows.Add(new GlowDraw(tex, src, dest, PoisonTint, (0.3f + 0.1f * MathF.Sin(f.StageTick * 0.3f + e.Id.Slot)) * fogA));
         _enemyMagic.AddAura(w, e, lifted, a);
-        if (def.Id == "mourning_bride" && e.IsAlive && clip == ClipKind.Attack && def.Sprites.Def.Clips.Attack is { } attack)
+        if (bride && clip == ClipKind.Attack && def.Sprites.Def.Clips.Attack is { } attack)
         {
             // 양팔을 드는 동안 세 조각이 모이고 손을 내미는 프레임에 실제 탄으로 바뀐다.
             var release = ((attack.EventFrame ?? 1) - 1) * (attack.FrameTime ?? def.Sprites.Def.FrameTime);
@@ -1018,7 +1069,10 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 for (int i = -1; i <= 1; i++)
                 {
                     var offset = new Vector2(i * (28f - 21f * t), -EnemyMagic.ShardLaunchHeight - (1f - Math.Abs(i)) * 8f - 9f * MathF.Sin(t * MathF.PI));
-                    MourningShard(lifted + offset * def.Scale, Vector2.Normalize(new Vector2(i * 0.45f, -1)), a * t);
+                    var center = lifted + offset * def.Scale;
+                    var dir = Vector2.Normalize(new Vector2(i * 0.45f, -1));
+                    if (!_enemyMagic.AddShard(draw, center, dir, StableHash.ToUnit(StableHash.Of(e.Id.Key, (uint)(i + 1))), 0f, a * t))
+                        MourningShard(center, dir, a * t);
                 }
             }
         }
@@ -2409,7 +2463,13 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var age = p.Age - (1f - _alphaInterp) * World.Dt;
             var height = p.Motion == MotionKind.IceLob ? IceCrystalArt.LobHeight(p, age)
                 : p.Def.Id == EnemyMagic.ShardId ? EnemyMagic.ShardHeight(age) : pl.Height;
-            var projectileLight = new PointLight(StaffLaunch.Pos(p, _alphaInterp), pl.Radius * (p.Scale > 0f ? p.Scale : 1f) * (modernLightning && !chargedBolt ? 0.55f : 1f), color, pl.Intensity * firePulse, height);
+            var foot = StaffLaunch.Pos(p, _alphaInterp);
+            var projectileLight = new PointLight(foot, pl.Radius * (p.Scale > 0f ? p.Scale : 1f) * (modernLightning && !chargedBolt ? 0.55f : 1f), color, pl.Intensity * firePulse, height);
+            if (p.Def.Id == EnemyMagic.ShardId)
+            {
+                _enemyMagic.AddShard(foot, foot - Vector2.UnitY * height, MathX.NormalizeOr(p.Vel, Vector2.UnitY),
+                    StableHash.ToUnit(StableHash.Of(p.Id.Key)), age, 1f);
+            }
             if (chargedBolt && modernLightning)
                 projectileLight = Fx.ChargedBolts.AdjustLight(p.Id, projectileLight, p.Age - (1f - _alphaInterp) * World.Dt);
             f.ShortLights.Add(projectileLight);
@@ -3571,6 +3631,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             if (lightningMaterial is not null && ProjectileTrace.Tracks(p)) continue;
             if (!p.Removed && p.Def.Id == EnemyMagic.ShardId)
             {
+                if (_enemyMagic.HasShader) continue;
                 var center = StaffLaunch.Pos(p, _alphaInterp) - Vector2.UnitY * EnemyMagic.ShardHeight(p.Age - (1f - _alphaInterp) * World.Dt);
                 MourningShard(center, MathX.NormalizeOr(p.Vel, Vector2.UnitY), 1f);
                 continue;

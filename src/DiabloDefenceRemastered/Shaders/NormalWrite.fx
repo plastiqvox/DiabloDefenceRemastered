@@ -72,10 +72,27 @@ float4 UnitPS(VSOut input):COLOR0
         float2 r=max(Texel,UnitSurface.xy);
         float bx=SpriteHeight(input.Tex+float2(r.x,0))-SpriteHeight(input.Tex-float2(r.x,0));
         float by=SpriteHeight(input.Tex+float2(0,r.y))-SpriteHeight(input.Tex-float2(0,r.y));
-        slope=float2(bx,by)*1.85+float2(dx,dy)*0.85;
-        float chroma=max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b));
-        float edge=smoothstep(0.30,0.78,luminance)*(1-0.75*smoothstep(0.08,0.32,chroma));
-        shine=lerp(UnitSurface.z,UnitSurface.w,edge);
+        // 피부의 젖은 결, 마른 뼈, 노출된 금속, 빛을 먹는 상복. 같은 적의 마모도는 프레임이 바뀌어도 고정한다.
+        float wear=UnitSurface.w;
+        float chroma=(max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b)))/max(c.a,0.01);
+        float pale=1-smoothstep(0.07,0.34,chroma);
+        float relief=saturate(length(float2(dx,dy))*2.8);
+        float edge=smoothstep(0.18,0.66,luminance)*(0.4+0.6*pale);
+        float skin=0.065+0.20*edge+0.08*wear*relief;
+        float bone=0.12+0.31*edge;
+        float metal=smoothstep(0.08,0.55,edge+relief*0.35*pale);
+        float cloth=0.025+0.05*edge;
+        float detail=0.85;
+        if (UnitSurface.z<1.5) { shine=skin; detail=0.56+wear*0.32; }
+        else if (UnitSurface.z<2.5) shine=bone*(1.1-0.33*wear);
+        else if (UnitSurface.z<3.5)
+        {
+            // 마모된 면은 광택을 줄이고 작은 흠집의 요철만 남긴다.
+            shine=lerp(0.09,0.76-0.29*wear,metal);
+            detail=0.62+wear*0.72;
+        }
+        else { shine=lerp(cloth,bone,edge); detail=0.38; }
+        slope=float2(bx,by)*1.85+float2(dx,dy)*detail;
     }
     float3 n=normalize(float3(0,0.8660254,0.5)+float3(-slope.x,slope.y*0.5,-slope.y*0.8660254));
     // 길이 절반으로 적는다 = 유닛 표시(2026-12-02) — LightAdd 가 유닛만 감싸는 빛으로(뒤에서 오는 횃불에 새까매지지 않게), Ao 는 유닛을 건너뜀
