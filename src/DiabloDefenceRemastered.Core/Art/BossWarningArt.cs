@@ -1,0 +1,95 @@
+using DiabloDefenceRemastered.Core.Sim.Enemies;
+using DiabloDefenceRemastered.Core.Sim.Enemies.Parts;
+
+namespace DiabloDefenceRemastered.Core.Art;
+
+public enum BossMarkKind : byte { None, Blast, Dash, Shot, Wall }
+public readonly record struct BossMark(BossMarkKind Kind, Vector2 From, Vector2 To, float Size, float Progress);
+
+/// <summary>폭발은 예약된 판정 자체를 쓰고, 나머지는 현재 준비 중인 공격만 표시한다. 시뮬레이션의 예고 수명과 난수는 건드리지 않는다.</summary>
+public static class BossWarningArt
+{
+    public static void Collect(World world, Enemy e, List<BossMark> marks)
+    {
+        ref readonly var a = ref e.Action;
+        if (!e.IsAlive || e.Def.Rank == DefRank.Normal || !a.Active || a.Stage > 1) return;
+        var pattern = e.Kit.Part(e.PhaseIdx, a.PartIndex) switch
+        {
+            PatternAbility p => p,
+            PatternSequence seq => seq.Current(e.Parts[a.PartIndex]),
+            _ => null,
+        };
+        if (pattern?.Def.Telegraph is not { Time: > 0f } tel) return;
+        var ctx = new EnemyCtx(world, e);
+        if (a.SightGated && !ctx.SeenClearly) return;
+
+        // 첫 발은 이벤트 프레임까지 조준한다. 연속 돌진은 각 준비 구간에만 새 방향을 고정한다.
+        var duration = MathF.Max(tel.Time, ctx.EventTime(pattern.Clip, pattern.Def.EventFrame ?? 0) / MathF.Max(0.001f, e.Anim.Rate));
+        var progress = Math.Clamp(a.T / duration, 0f, 1f);
+        for (var i = 0; i < pattern.Actions.Count; i++)
+        {
+            switch (pattern.Actions[i])
+            {
+                case Barrage b when a.Stage == 0:
+                    Shots(ctx, b, progress, marks);
+                    break;
+                case Dash dash when a.Stage == 0 || (a.Sub == 0 && a.Count > 0 && dash.Params.ChainPause > 0f):
+                    if (a.Stage == 1) progress = Math.Clamp(a.T / dash.Params.ChainPause, 0f, 1f);
+                    var end = dash.EndPoint(ctx, e.Pos, a.Dir);
+                    if (end != e.Pos) marks.Add(new(BossMarkKind.Dash, e.Pos, end, ctx.Contact + DashBody.Slack, progress));
+                    break;
+            }
+        }
+    }
+
+    private static void Shots(in EnemyCtx ctx, Barrage b, float progress, List<BossMark> marks)
+    {
+        var p = b.Params;
+        var angle = b.WaveAngle(ctx, ctx.DirToHero, 0);
+        var nav = ctx.World.Nav;
+        if (p.Shape == BarrageShape.Wall)
+        {
+            // 빈틈은 첫 발사 틱에 뽑는다. 미리 통로를 암시하지 않고 탄이 생길 선만 밝힌다.
+            if (p.Wall is not { } wall) return;
+            var dir = MathX.FromAngle(angle);
+            var center = ctx.HeroPos - dir * wall.Distance;
+            var side = new Vector2(-dir.Y, dir.X);
+            var spacing = MathF.Max(1f, wall.Spacing);
+            var half = MathF.Floor(wall.Width / spacing) * spacing * 0.5f;
+            var left = Reach(nav, center, -side, half);
+            var right = Reach(nav, center, side, half);
+            if (left + right > 0f) marks.Add(new(BossMarkKind.Wall, center - side * left, center + side * right, 4f, progress));
+            return;
+        }
+
+        var dist = ctx.DistToHero;
+        var ring = p.Shape == BarrageShape.Ring;
+        for (var i = 0; i < Math.Max(1, p.Count); i++)
+        {
+            var dir = b.ShotDirection(angle, i);
+            var from = ctx.Self.Pos + dir * ctx.Self.Radius;
+            if (!EnemyShots.CanSpawn(ctx.World, from)) continue;
+            var range = b.ShotRange(dist, i);
+            var length = MathF.Min(ring ? 32f : 82f, range > 0f ? range : p.Projectile.Def.Range ?? float.MaxValue);
+            if (p.Projectile.Def.BlockedByObstacles) length = Reach(nav, from, dir, length);
+            if (length < 4f) continue;
+            marks.Add(new(BossMarkKind.Shot, from, from + dir * length, ring ? 2.8f : 3.6f, progress));
+        }
+    }
+
+    private static float Reach(INavWorld? nav, Vector2 from, Vector2 dir, float distance)
+    {
+        if (nav is null) return distance;
+        var end = from + dir * distance;
+        if (nav.IsInsideMap(end) && nav.ProjectileLineClear(from, end)) return distance;
+        var lo = 0f;
+        while (distance - lo > 1f)
+        {
+            var mid = (lo + distance) * 0.5f;
+            end = from + dir * mid;
+            if (nav.IsInsideMap(end) && nav.ProjectileLineClear(from, end)) lo = mid;
+            else distance = mid;
+        }
+        return lo;
+    }
+}

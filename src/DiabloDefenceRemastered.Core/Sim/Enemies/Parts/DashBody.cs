@@ -156,11 +156,14 @@ public sealed class Dash(DashParams p) : IEnemyAction, IDamageInfo
         if (p.EndSlam is not { } s) return;
         var self = ctx.Self;
         var w = ctx.World;
-        var at = w.Nav is { } nav ? PlacementResolver.Throw(nav, from, dir, Length, self.Radius) : from + dir * Length;
+        var at = EndPoint(ctx, from, dir);
         var effect = s.Telegraph is { IsBound: true } t ? new EffectRef { Effect = t } : null;
         w.Spawner.SpawnTelegraph(new TelegraphSpawn(effect, TelegraphShape.Circle, at, at, s.Radius, lineLeft + p.Time + SlamAfter, Faction.Enemy, self.Id,
                                                     new BlastSpec(s.Radius, ctx.FinalDamage(s.Damage), s.Effect)));
     }
+
+    internal Vector2 EndPoint(in EnemyCtx ctx, Vector2 from, Vector2 dir) =>
+        ctx.World.Nav is { } nav ? PlacementResolver.Throw(nav, from, dir, Length, ctx.Self.Radius) : from + dir * Length;
 
     /// <summary>꼬리 탄: 지난 꼬리 자리에서 <c>every</c> 이상 움직였으면 지금 자리에서 양옆 한 발씩(생성 금지 규칙).</summary>
     private void Tail(in EnemyCtx ctx, ref ActionState action)

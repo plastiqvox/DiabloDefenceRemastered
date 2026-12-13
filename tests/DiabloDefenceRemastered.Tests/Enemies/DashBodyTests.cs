@@ -1,3 +1,4 @@
+using DiabloDefenceRemastered.Core.Art;
 using DiabloDefenceRemastered.Core.Sim.Enemies.Parts;
 using static DiabloDefenceRemastered.Tests.Enemies.BossKit;
 using static DiabloDefenceRemastered.Tests.Enemies.Wp4Defs;
@@ -108,6 +109,33 @@ public sealed class DashBodyTests
             Assert.Equal((70f, 12, 240f), (a.Speed, a.Damage, a.Range));
             if (i >= 2) Assert.True(Vector2.Distance(a.Pos, shots[i - 2].Pos) >= 48f);
         }
+    }
+
+    [Fact]
+    public void DashPreview_LocksDirectionAndOnlyReturnsDuringChainPause()
+    {
+        var (t, boss) = DashWorld(new DashParams { Chain = 2, Speed = 420f, Time = 0.5f }, new Vector2(300f, 0f));
+        Assert.True(StepUntil(t, () => boss.Action.Active));
+        var marks = new List<BossMark>();
+        var dir = boss.Action.Dir;
+        t.Hero.Pos += new Vector2(0f, 160f);
+        BossWarningArt.Collect(t.World, boss, marks);
+        var first = Assert.Single(marks);
+        Assert.Equal(BossMarkKind.Dash, first.Kind);
+        Assert.Equal(boss.Pos + dir * 210f, first.To);
+        Assert.Equal(boss.Radius + t.Hero.Radius + DashBody.Slack, first.Size);
+        marks.Clear();
+        Assert.True(StepUntil(t, () => boss.Action.Stage == 1));
+        BossWarningArt.Collect(t.World, boss, marks);
+        Assert.Empty(marks);
+        Assert.True(StepUntil(t, () => boss.Action.Count == 1));
+        BossWarningArt.Collect(t.World, boss, marks);
+        var next = Assert.Single(marks);
+        Assert.True(Between(next.To - next.From, t.Hero.Pos - boss.Pos) < 0.1f);
+        boss.Dead = true;
+        marks.Clear();
+        BossWarningArt.Collect(t.World, boss, marks);
+        Assert.Empty(marks);
     }
 
     [Fact]

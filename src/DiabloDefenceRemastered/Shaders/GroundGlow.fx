@@ -4,7 +4,7 @@
 //  ② d = 경계 밖 거리(경계 단위, 안쪽은 0 이하) → 안쪽 은은한 빛 + 진행(R)만큼 더 밝게, 경계에 밝은 테, 바깥으로 지수 번짐
 //  ③ 불빛 일렁임: 시간에 따라 흐르는 fbm 노이즈로 밝기를 흔든다
 // Mode 0 = 가산(빛 지도·발광 — Tint × 값), 1 = 필터(빛 지도 곱하기 — (1 − Tint) × 값, 블렌드가 빛 × (1 − 이 값))
-// 정점 색: R = 진행, G = 모양(0 원·1 막대), B = 막대 길이 / 사각형 길이, A = 세기
+// 정점 색: R = 진행, G = 일반 원 0 / 보스 폭발·돌진·탄·벽 0.2·0.4·0.6·0.8 / 일반 막대 1, B = 막대 길이 / 사각형 길이, A = 세기
 // 바닥 면에 맞춤(2026-11-29 사용자 "스킬 붉은 궤적을 바닥 매쉬 면에 맞게", Conform = 1 — 셰이더 빛이면): 판정은 화면 거리라 모양은 그대로 두고, 칠하는 면을 바닥에 맞춘다.
 //  바닥 픽셀(바닥 y 버퍼 비어 있음)은 그 자리, 다른 픽셀은 바닥 y 버퍼의 "서 있는 바닥 자리"까지 내려서 모양을 본다(화면 y 로 내린 만큼 ddy(uv) 로 UV 를 옮김 — 수직 투영).
 //  Occlude = 1(7층 발광): 위를 향한 면(법선 버퍼 z > 0.6 — 부스러기·석관 윗면)만 칠하고 유닛·세로 벽·앞 벽은 칠하지 않는다(예전엔 그 위에 붉은 띠가 덧칠됐다).
@@ -93,10 +93,58 @@ float Fbm(float2 p)
     return v;
 }
 
+// 바깥 경계는 고정하고 안쪽의 끊긴 룬과 균열만 점화한다.
+float BlastMark(float2 p, float2 world, float progress)
+{
+    float r = length(p);
+    float angle = atan2(p.y, p.x + 0.00001) * 1.909859; // 12등분
+    float sector = abs(frac(angle + 0.5) - 0.5);
+    float rune = abs(r - 0.84) + sector * 0.38;
+    float cuts = 1.0 - smoothstep(0.009, 0.031, abs(rune - 0.078));
+    float arc = (1.0 - smoothstep(0.006, 0.025, abs(r - 0.84))) * smoothstep(0.21, 0.28, sector);
+    float stone = Noise(world * 0.075) * 0.64 + Noise(world * 0.25) * 0.19;
+    float seam = abs(frac(angle * 0.5 + stone + 0.5) - 0.5) * r;
+    float crack = (1.0 - smoothstep(0.005, 0.026, seam)) * (1.0 - smoothstep(0.55, 0.79, r));
+    float lit = 1.0 - smoothstep(progress - 0.06, progress + 0.06, r);
+    float edge = abs(r - 1.0);
+    float rim = 1.55 * exp(-edge * 62.0) + 0.31 * exp(-edge * 13.0);
+    float field = (0.10 + 0.21 * lit) * (1.0 - smoothstep(0.94, 1.0, r));
+    return rim + field + (cuts + arc) * (0.38 + 0.94 * progress * progress) + crack * (0.07 + 1.22 * lit);
+}
+
+float DirectionMark(float2 uv, float lenFrac, float shape, float progress)
+{
+    float s = (uv.x - 0.5) / max(lenFrac, 0.001) + 0.5;
+    float y = abs(uv.y - 0.5) * BAR_SPILL * 2.0;
+    if (shape < 0.5)
+    {
+        // 돌진의 양 끝은 선분 거리 판정과 같은 반원. 양옆 테두리 사이에서 화살촉만 진행한다.
+        float aspect = 4.0 * lenFrac / max(1.0 - lenFrac, 0.001);
+        float d = length(float2(max(abs(s - 0.5) - 0.5, 0.0) * aspect, y));
+        float rim = exp(-abs(d - 1.0) * 28.0);
+        float head = (s - progress) * aspect + 0.54 * y;
+        float chevron = exp(-abs(head) * 18.0) + 0.52 * exp(-abs(head + 0.26) * 21.0);
+        float fill = 0.08 + 0.15 * (1.0 - smoothstep(-0.15, 0.12, head));
+        return rim * 1.46 + (fill + chevron * 1.6) * (1.0 - smoothstep(0.85, 1.0, d));
+    }
+    float ends = smoothstep(0.0, 0.11, s) * (1.0 - smoothstep(0.87, 1.0, s));
+    if (shape > 0.7)
+    {
+        float drift = Noise(float2(s * 29.0, progress * 3.0));
+        return ends * exp(-y * 2.8) * (0.45 + progress) * (0.4 + drift);
+    }
+    // 한 발마다 가는 불씨 하나. 진행 방향으로 끝이 가늘어지고 밝은 마디가 이동한다.
+    float spark = exp(-abs(s - (0.19 + 0.62 * progress)) * 14.0);
+    float core = exp(-y * (2.8 + 3.0 * saturate(s)));
+    float ember = 0.52 + 0.58 * Noise(float2(s * 12.0 - progress * 2.0, y));
+    return ends * (core * ((0.92 + 0.48 * progress) * ember + 2.45 * spark) + 0.13 * exp(-y * 1.5));
+}
+
 float4 MainPS(VSOut input) : COLOR0
 {
     float progress = input.Color.r;
     float bar = input.Color.g;
+    bool bossMark = bar > 0.1 && bar < 0.9;
     float strength = input.Color.a * 4.0;   // 정점 알파 = 세기 / 4
     float2 uv = input.Tex;
     float2 uvPerPx = ddy(input.Tex);   // 화면 아래로 타깃 1px 당 UV(분기 밖에서)
@@ -108,11 +156,20 @@ float4 MainPS(VSOut input) : COLOR0
         {
             float4 nt = tex2Dlod(NormalSampler, float4(screenUv, 0, 0));
             float up = (nt.a > 0.5 && nt.b * 2.0 - 1.0 > 0.6) ? 1.0 : 0.0;
-            if (Occlude > 0.5 && up < 0.5)
+            // 보스 문양은 빛 지도에서도 수직면을 제외한다. 같은 바닥 좌표가 벽 높이만큼 반복되는 현상을 막는다.
+            if ((Occlude > 0.5 || bossMark) && up < 0.5)
                 return float4(0, 0, 0, 1);
             float groundY = (g.r * 255.0 * 256.0 + g.g * 255.0) / 16.0 - 512.0 + Camera.y;
             uv += uvPerPx * ((groundY - input.World.y) * PxPerWorld);
         }
+    }
+
+    if (bossMark)
+    {
+        float mark = bar < 0.3 ? BlastMark((uv * 2.0 - 1.0) * CIRCLE_SPILL, input.World, progress)
+                               : DirectionMark(uv, input.Color.b, bar, progress);
+        float power = mark * strength;
+        return float4(Mode < 0.5 ? Tint * power : (1.0 - Tint) * saturate(power), 1.0);
     }
 
     float d;          // 경계 밖 거리(경계 단위)

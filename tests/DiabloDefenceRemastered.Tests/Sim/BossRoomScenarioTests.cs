@@ -1,7 +1,9 @@
+using DiabloDefenceRemastered.Core.Art;
 using DiabloDefenceRemastered.Core.Data.Loading;
 using DiabloDefenceRemastered.Core.Modules;
 using DiabloDefenceRemastered.Core.Sim.Autoplay;
 using DiabloDefenceRemastered.Core.Sim.Enemies;
+using DiabloDefenceRemastered.Core.Sim.Enemies.Parts;
 using DiabloDefenceRemastered.Core.Sim.Movement.Invariants;
 using DiabloDefenceRemastered.Tests.Data;
 
@@ -44,6 +46,35 @@ public sealed class BossRoomScenarioTests(ITestOutputHelper output)
             Assert.Null(shot.HitEffect.Effect.Def.Sprite);
         }
         Assert.NotNull(Real.Projectiles.Get("pj_fire_arrow").Sprite);
+    }
+
+    [Fact]
+    public void BlackashRain_LandsAtBlastCenterAndOnlyUsesProceduralFire()
+    {
+        var rain = Assert.Single(Real.Enemies.Get("blackash").Patterns, p => p.Id == "fire_rain");
+        var blast = Assert.IsType<TelegraphedBlast>(Assert.Single(rain.Actions).Instance).Params;
+        Assert.True(blast.Points.Hero);
+        Assert.Equal(3, blast.Points.Around);
+        Assert.Equal(0.8f, blast.Telegraph!.Time);
+        Assert.Equal(55f, blast.Radius);
+        Assert.Equal(18f, blast.Damage);
+        var effect = blast.Effect!.Effect.Def;
+        Assert.Null(effect.Sprite);
+        Assert.Equal(AshRainArt.Burst, effect.Procedural);
+        Assert.True(effect.Light is { Intensity: > 0 });
+
+        var t = new Telegraph { Pos = new Vector2(157f, 231f), TimeLeft = blast.Telegraph.Time, Blast = new BlastSpec(blast.Radius, 18, blast.Effect) };
+        Assert.False(AshRainArt.TryGet(t, 0f, out _));
+        t.TimeLeft = 0.2f;
+        Assert.True(AshRainArt.TryGet(t, 0f, out var high));
+        Assert.True(AshRainArt.TryGet(t, 0.5f, out var low));
+        Assert.True(high.Lift > low.Lift && low.Lift > 0f && low.Direction.Y > 0f);
+        t.TimeLeft = World.Dt;
+        Assert.True(AshRainArt.TryGet(t, 1f, out var landing));
+        Assert.Equal(t.Pos, landing.Foot);
+        Assert.Equal(0f, landing.Lift);
+        t.Blast = new BlastSpec(70f, 20, new EffectRef { Effect = DefRef<EffectDef>.To(Real.Effects.Get("fx_fire_explosion")) });
+        Assert.False(AshRainArt.TryGet(t, 0f, out _));
     }
 
     [Fact]

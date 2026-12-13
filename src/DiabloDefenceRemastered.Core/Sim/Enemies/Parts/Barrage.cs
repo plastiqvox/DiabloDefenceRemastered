@@ -92,6 +92,34 @@ public sealed class Barrage(BarrageParams p) : IEnemyAction, IDamageInfo
         return since >= WaveOffset(waves - 1) ? ActionStatus.Done : ActionStatus.Running;
     }
 
+    // 첫 파도의 예고도 발사와 같은 조준·오프셋·사거리를 사용한다.
+    internal float WaveAngle(in EnemyCtx ctx, Vector2 aim, int k)
+    {
+        var baseDir = p.Aim switch
+        {
+            BarrageAim.Facing => ctx.Self.Facing,
+            BarrageAim.Fixed => new Vector2(0f, 1f),
+            _ => p.Reaim ? ctx.DirToHero : MathX.NormalizeOr(aim, ctx.DirToHero),
+        };
+        return MathF.Atan2(baseDir.Y, baseDir.X) + (p.Angle + p.Offset + k * p.Turn) * MathX.DegToRad;
+    }
+
+    internal Vector2 ShotDirection(float angle, int i)
+    {
+        var n = Math.Max(1, p.Count);
+        if (p.Shape == BarrageShape.Ring) return MathX.FromAngle(angle + MathF.Tau * i / n);
+        var arc = p.Arc * MathX.DegToRad;
+        return MathX.FromAngle(n == 1 ? angle : angle - arc * 0.5f + arc * i / (n - 1));
+    }
+
+    internal float ShotRange(float dist, int i)
+    {
+        if (p.Shape != BarrageShape.Fan || p.RangeToHero is not { Length: 2 } rh) return 0f;
+        var n = Math.Max(1, p.Count);
+        var mul = n == 1 ? (rh[0] + rh[1]) * 0.5f : rh[0] + (rh[1] - rh[0]) * i / (n - 1);
+        return Math.Clamp(dist * mul, MinRange, p.Projectile.Def.Range ?? float.MaxValue);
+    }
+
     private void Wave(in EnemyCtx ctx, ref ActionState action, int k)
     {
         // 시야 조건 패턴(블랙애시 연사·로트피스트 바닥액 — clear_sight)은 파도마다 다시 본다: 파도 0 은 이벤트 프레임이 이미 봤고, 뒤 파도는 안 보이면 그 파도만 버린다(6.6 "쏘는 순간" 규칙)
@@ -99,41 +127,19 @@ public sealed class Barrage(BarrageParams p) : IEnemyAction, IDamageInfo
         var self = ctx.Self;
         var def = p.Projectile.Def;
         var damage = ctx.FinalDamage(p.Damage);
-        var baseDir = p.Aim switch
-        {
-            BarrageAim.Facing => self.Facing,
-            BarrageAim.Fixed => new Vector2(0f, 1f),
-            _ => p.Reaim ? ctx.DirToHero : MathX.NormalizeOr(action.Dir, ctx.DirToHero),
-        };
-        var angle = MathF.Atan2(baseDir.Y, baseDir.X) + (p.Angle + p.Offset + k * p.Turn) * MathX.DegToRad;
+        var angle = WaveAngle(ctx, action.Dir, k);
         var fired = 0;
         switch (p.Shape)
         {
             case BarrageShape.Ring:
-            {
-                var n = Math.Max(1, p.Count);
-                for (var i = 0; i < n; i++)
-                {
-                    var dir = MathX.FromAngle(angle + MathF.Tau * i / n);
-                    fired += EnemyShots.FireClear(ctx, def, self.Pos + dir * self.Radius, dir, damage, action.SightGated, p.Speed) ? 1 : 0;
-                }
-                break;
-            }
             case BarrageShape.Fan:
             {
                 var n = Math.Max(1, p.Count);
-                var arc = p.Arc * MathX.DegToRad;
                 var dist = ctx.DistToHero;
                 for (var i = 0; i < n; i++)
                 {
-                    var a = n == 1 ? angle : angle - arc * 0.5f + arc * i / (n - 1);
-                    var dir = MathX.FromAngle(a);
-                    var range = 0f;
-                    if (p.RangeToHero is { Length: 2 } rh)
-                    {
-                        var mul = n == 1 ? (rh[0] + rh[1]) * 0.5f : rh[0] + (rh[1] - rh[0]) * i / (n - 1);
-                        range = Math.Clamp(dist * mul, MinRange, def.Range ?? float.MaxValue);
-                    }
+                    var dir = ShotDirection(angle, i);
+                    var range = ShotRange(dist, i);
                     fired += EnemyShots.FireClear(ctx, def, self.Pos + dir * self.Radius, dir, damage, action.SightGated, p.Speed, range) ? 1 : 0;
                 }
                 break;

@@ -91,6 +91,7 @@ public sealed class CombatSpawner(World world) : ICombatSpawner
         t.Owner = s.Owner;
         t.SpawnTick = world.Tick;
         t.Blast = s.Blast;
+        t.BossWarning = s.From == Faction.Enemy && world.Enemies.Get(s.Owner)?.Def.Rank is DefRank.Boss or DefRank.Miniboss;
         return t.Id;
     }
 

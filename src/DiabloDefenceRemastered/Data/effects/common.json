@@ -18,6 +18,10 @@
       "fit_radius": 68, "blend": "alpha",
       "light": { "fx": "embers", "color": [255, 160, 80], "radius_mul": 1.5, "duration": 0.3, "intensity": 0.7 },
       "shake": { "px": 1, "duration": 0.08 } },
+    // 블랙애시 불비. 예고 동안 화살이 내려오고 판정 틱에 바닥에서 터진다.
+    { "id": "fx_ash_rain_burst", "procedural": "ash_rain_burst", "blend": "alpha",
+      "light": { "fx": "embers", "color": [255, 128, 42], "radius_mul": 1.65, "duration": 0.34, "intensity": 0.66 },
+      "shake": { "px": 1, "duration": 0.08 } },
     // 불타는 해골 전용. 가슴에서 터지는 입체 화염과 바닥 충격파는 실제 폭발 반경을 따른다.
     { "id": "fx_burning_dead_burst", "procedural": "burning_dead_burst", "blend": "alpha",
       "light": { "fx": "embers", "color": [255, 144, 52], "radius_mul": 1.8, "duration": 0.5, "intensity": 0.85 },

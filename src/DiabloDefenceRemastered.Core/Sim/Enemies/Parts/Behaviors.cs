@@ -125,8 +125,7 @@ public static class EnemyShots
                                  bool cue = false, bool reactive = false)
     {
         var w = ctx.World;
-        var clear = w.Defs.Rules.Enemies?.Barrage.SpawnClear ?? 48f;
-        if (Vector2.DistanceSquared(pos, w.Hero.Pos) < clear * clear) return false;
+        if (!CanSpawn(w, pos)) return false;
         w.Spawner.SpawnProjectile(new EnemyProjectileSpawn(def, pos, dir, damage, ctx.Self.Id, EntityId.Hero, speed, sightGated, range, reactive));
         if (cue) Cue(ctx, def);
         return true;
@@ -137,6 +136,12 @@ public static class EnemyShots
     {
         var w = ctx.World;
         w.Presentation.Cue(new CueEvent(w.Tick, CueKind.EnemyShot, ctx.Self.Pos, def, ctx.Self.Id));
+    }
+
+    internal static bool CanSpawn(World world, Vector2 pos)
+    {
+        var clear = world.Defs.Rules.Enemies?.Barrage.SpawnClear ?? 48f;
+        return Vector2.DistanceSquared(pos, world.Hero.Pos) >= clear * clear;
     }
 }
 

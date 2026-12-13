@@ -56,7 +56,7 @@ public abstract class TriggeredAction(IEnemyAction action) : IEnemyBehavior
 /// → 이벤트 프레임에서 <c>ActionState.BeginTick</c>·<c>Dir</c>(그 틱 주인공 쪽 — 돌진 패턴은 줄 예고를 그린 방향 그대로)를 쓰고 <c>actions</c> 를 순서대로 Begin
 /// (<c>clear_sight</c> 면 그 프레임에 다시 보고 거짓이면 하나도 안 함) → 여러 틱 동작이 있으면 모두 Done 까지 함께 Tick(<c>barrage</c> 는 몇 개든, <c>dash</c>·<c>teleport</c> 는 마지막 하나) → 클립 끝.
 /// 이벤트 프레임 = 패턴 <c>event_frame</c> → 그림 묶음 클립 값 → 없으면 클립 끝.
-/// 예고 모양(<c>TelegraphDef.Shape</c>): 원 = 보스 자리(반경 = 첫 범위 동작 반경 또는 몸 반경 × 2), 줄 = 보스 → 주인공 쪽(폭 몸 지름, 길이 <c>length</c> 또는 <c>dash</c> 의 속도 × 시간).
+/// 시뮬레이션의 원·줄 예고와 별개로 화면의 보스 탄막·돌진은 현재 동작에서 방향과 폭을 구한다.
 /// </summary>
 public sealed class PatternAbility : IAbilityPart
 {
@@ -223,6 +223,7 @@ public sealed class PatternSequence(SequenceDef def, PatternAbility[] steps) : I
 {
     public SequenceDef Def => def;
     public IReadOnlyList<PatternAbility> Steps => steps;
+    internal PatternAbility Current(in PartSlot slot) => steps[Index(slot)];
 
     public bool TryBegin(in EnemyCtx ctx, ref PartSlot slot, ref ActionState action)
     {

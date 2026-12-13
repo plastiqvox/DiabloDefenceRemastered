@@ -58,7 +58,8 @@ public sealed class VolumeFireArt : IDisposable
     public const float SmokeLife = 1.1f, TrailStep = 0.018f, TrailLife = 0.32f, SparkGravity = 520f;
     private static readonly Rgb SparkHot = new(255, 236, 170), SparkMid = new(255, 140, 40), SparkCool = new(190, 40, 8), SmokeColor = new(40, 34, 30);
     /// <summary>터짐: 바닥 자리·반지름(px)·나이(0..1)·씨앗.</summary>
-    private readonly record struct Burst(Vector2 Foot, float Radius, float Age, float Seed, bool Detonation = false);
+    private enum BurstKind : byte { Fireball, Detonation, Rain }
+    private readonly record struct Burst(Vector2 Foot, float Radius, float Age, float Seed, BurstKind Kind = BurstKind.Fireball);
     /// <summary>불덩이 머리 반지름(px, 투사체 크기 배율 1 기준)·뜬 높이(px — 투사체 빛 높이와 같게)·터짐 수명(초)·터짐 반지름(폭발 반경 배).</summary>
     /// <summary>불길 가닥 수(셰이더 BLOBS 와 같게 — 0번이 가운데 큰 가닥)·가닥 빛 색·세기·반경(터짐 반지름 배).</summary>
     public const int Blobs = 7;
@@ -131,14 +132,15 @@ public sealed class VolumeFireArt : IDisposable
         return true;
     }
 
-    /// <summary>파이어볼과 불타는 해골의 폭발. <paramref name="age"/> = 효과 나이(초, 보간 포함).</summary>
+    /// <summary>파이어볼·불타는 해골·불비의 폭발. <paramref name="age"/> = 효과 나이(초, 보간 포함).</summary>
     public bool AddExplosion(ActiveFx fx, float age)
     {
-        if (fx.Event.Def.Procedural == DetonationEffect)
+        if (fx.Event.Def.Procedural is DetonationEffect or AshRainArt.Burst)
         {
             // 파이어볼과 달리 바닥에 용암이 남지 않는다. 표시 이벤트의 수명만큼만 그린다.
             var seed = StableHash.Of((uint)fx.Event.Tick, BitConverter.SingleToUInt32Bits(fx.Event.Pos.X), BitConverter.SingleToUInt32Bits(fx.Event.Pos.Y));
-            _bursts.Add(new Burst(fx.Event.Pos, fx.Event.Radius, age / fx.Life, StableHash.ToUnit(seed), Detonation: true));
+            var kind = fx.Event.Def.Procedural == AshRainArt.Burst ? BurstKind.Rain : BurstKind.Detonation;
+            _bursts.Add(new Burst(fx.Event.Pos, fx.Event.Radius, age / fx.Life, StableHash.ToUnit(seed), kind));
             return true;
         }
         if (fx.Event.Def.Id != FireballArt.ImpactId) return false;
@@ -569,10 +571,11 @@ public sealed class VolumeFireArt : IDisposable
             batch.Begin(SpriteSortMode.Immediate, BlendState.AlphaBlend, SamplerState.LinearClamp, depth, RasterizerState.CullNone, _effect);
             foreach (var b in _bursts)
             {
-                _effect.CurrentTechnique = b.Detonation ? detonation : eruption;
+                var compact = b.Kind != BurstKind.Fireball;
+                _effect.CurrentTechnique = compact ? detonation : eruption;
                 p["FootY"]?.SetValue(b.Foot.Y);
                 p["Age"]?.SetValue(b.Age);
-                if (!b.Detonation)
+                if (!compact)
                 {
                     for (var k = 0; k < Blobs; k++)
                     {
@@ -582,10 +585,10 @@ public sealed class VolumeFireArt : IDisposable
                     p["BlobSeeds"]?.SetValue(_blobSeeds);
                 }
                 // 반지름 단위의 폭·높이·발 위치를 각 셰이더의 광선 시작면과 맞춘다.
-                var w = b.Radius * (b.Detonation ? 2.6f : 4.8f);
-                var h = b.Radius * (b.Detonation ? 2.5f : 2.6f);
-                batch.Draw(pixel, new XnaVector2(b.Foot.X - w * 0.5f, b.Foot.Y - b.Radius * (b.Detonation ? 1.85f : 2.2f)), null,
-                    new Color((byte)(b.Seed * 255f), (byte)255, (byte)0, (byte)255), 0f, XnaVector2.Zero,
+                var w = b.Radius * (compact ? 2.6f : 4.8f);
+                var h = b.Radius * (compact ? 2.5f : 2.6f);
+                batch.Draw(pixel, new XnaVector2(b.Foot.X - w * 0.5f, b.Foot.Y - b.Radius * (compact ? 1.85f : 2.2f)), null,
+                    new Color((byte)(b.Seed * 255f), (byte)(b.Kind == BurstKind.Rain ? 0 : 255), (byte)0, (byte)255), 0f, XnaVector2.Zero,
                     new XnaVector2(w / pixel.Width, h / pixel.Height), SpriteEffects.None,
                     depth is null ? 0f : Math.Clamp(b.Foot.Y / 4096f, 1e-5f, 1f));
             }

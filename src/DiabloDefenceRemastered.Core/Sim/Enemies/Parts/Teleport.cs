@@ -9,10 +9,10 @@ public sealed record TeleportParams
     public float Max { get; init; } = 210f;
     /// <summary>흐려지며 사라지는 시간(초).</summary>
     public float Vanish { get; init; } = 0.25f;
-    /// <summary>나타날 자리 예고 원 시간(초) — 예고 필수(≥ <c>rules.enemies.barrage.telegraph_min</c>).</summary>
+    /// <summary>나타나기까지 대기 시간(초, ≥ <c>rules.enemies.barrage.telegraph_min</c>).</summary>
     public float Appear { get; init; } = 0.6f;
     public int Tries { get; init; } = 8;
-    /// <summary>나타날 자리 원 예고 그림(없으면 그리기 기본 붉은 원).</summary>
+    /// <summary>나타날 자리의 예고 그림. 보스는 피해가 없는 이동이므로 위험 원을 그리지 않는다.</summary>
     public DefRef<EffectDef>? Telegraph { get; init; }
     /// <summary>떠난 자리 그림.</summary>
     public EffectRef? Effect { get; init; }
@@ -22,7 +22,7 @@ public sealed record TeleportParams
 /// 보스 순간이동(v0.9.4, 6.20 ⑧ — 여러 틱, 목록의 마지막). <see cref="Begin"/>: 자리 고르기 — <c>World.Rng.Ai</c> 로 <c>tries</c> 번 주인공 + 방향 × U(min, max) 를
 /// <c>PlacementResolver.TryPlace(몸 반경, 주인공에서 걸어 닿음)</c>, 주인공에서 <c>min</c> 이상인 첫 자리(없으면 제자리) → <c>ActionState.Point</c>,
 /// 무적 = vanish + appear. <c>vanish</c> 동안 제자리에서 흐려짐(<c>Enemy.FadeOutTick</c>). 끝 틱: 떠난 자리 그림, 자리 옮김, <c>Life = Emerging</c>(조준·맞음·분리 안 됨),
-/// <c>WakeTick</c> = appear 뒤, <c>HiddenUntilTick</c> = 그 0.15s 앞(그때부터 밝아짐), 자리에 원 예고(폭발 없음) → Done. 깰 때까지 EnemyThink 1번이 세워 둔다.
+/// <c>WakeTick</c> = appear 뒤, <c>HiddenUntilTick</c> = 그 0.15s 앞(그때부터 밝아짐), 시뮬레이션에 도착 지점 기록(폭발 없음) → Done. 깰 때까지 EnemyThink 1번이 세워 둔다.
 /// </summary>
 public sealed class Teleport(TeleportParams p) : IEnemyAction
 {

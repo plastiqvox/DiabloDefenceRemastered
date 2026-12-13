@@ -24,6 +24,8 @@ public sealed partial class Telegraph : IEntity
     public float TimeLeft;
     public float Duration;
     public EntityId Owner;
+    // 소유자가 먼저 사라져도 이미 예약한 폭발은 끝까지 표시한다.
+    public bool BossWarning;
     public int SpawnTick;
 
     public float Progress => Duration > 0f ? Math.Clamp(1f - TimeLeft / Duration, 0f, 1f) : 0f;
@@ -40,6 +42,7 @@ public sealed partial class Telegraph : IEntity
         Size = 0f;
         Age = TimeLeft = Duration = 0f;
         Owner = EntityId.None;
+        BossWarning = false;
         SpawnTick = 0;
         ResetCombat();
     }

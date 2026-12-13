@@ -243,6 +243,18 @@ public sealed class Particles
         {
             case LightFx.Embers:
             {
+                if (e.Def.Procedural == AshRainArt.Burst)
+                {
+                    // 네 지점이 함께 터진다. 작은 불티만 화살촉에서 비스듬히 튀어 오른다.
+                    for (var i = 0; i < 12; i++)
+                    {
+                        var v = Dir(Unit() * MathF.Tau) * (radius * (1.5f + 2.3f * Unit()));
+                        v.Y = 0.5f * v.Y - 40f - 65f * Unit();
+                        Add(new Particle(e.Pos, v, new Vector2(-v.X * 2f, 410f), born,
+                            0.2f + 0.23f * Unit(), 0.9f + Unit(), c, 0.84f));
+                    }
+                    break;
+                }
                 var n = Math.Clamp(8 + (int)(radius / 5f), 8, 28);
                 var speed = 40f + radius * 1.6f;
                 for (var i = 0; i < n; i++)

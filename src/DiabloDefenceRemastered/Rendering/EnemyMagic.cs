@@ -1,3 +1,4 @@
+using DiabloDefenceRemastered.Core.Art;
 using Microsoft.Xna.Framework.Graphics;
 using Color = Microsoft.Xna.Framework.Color;
 using Matrix = Microsoft.Xna.Framework.Matrix;
@@ -52,6 +53,17 @@ internal sealed class EnemyMagic : IDisposable
         (arrow ? _arrows : _souls).Add(new Shot(foot, dir, lift, size, seed, age, light.Color));
         f.ShortLights.Add(new PointLight(foot, light.Radius, light.Color, light.Intensity * (1f + 0.12f * pulse), lift));
         return true;
+    }
+
+    public void AddRainArrow(WorldFrame f, in AshRainArt arrow)
+    {
+        var color = new Rgb(255, 129, 38);
+        var size = 1.32f * Math.Clamp(arrow.Age / 0.065f, 0f, 1f);
+        _arrows.Add(new Shot(arrow.Foot, arrow.Direction, arrow.Lift, size, arrow.Seed, arrow.Age, color));
+        // 바닥에 가까워질 때만 룬과 주변 돌을 비춘다.
+        var heat = Math.Clamp(1f - arrow.Lift / 116f, 0f, 1f);
+        if (heat > 0f)
+            f.ShortLights.Add(new PointLight(arrow.Foot, 78f, color, 0.65f * heat, 5f + arrow.Lift / HydraPose.Projection));
     }
 
     public bool AddImpact(WorldFrame f, ActiveFx fx, EffectLightDef light, float interpolation)

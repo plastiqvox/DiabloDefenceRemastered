@@ -25,7 +25,8 @@ public readonly record struct PointLight(Vector2 Pos, float Radius, Rgb Color, f
 /// 바닥 타일 무늬가 그대로 붉게 비치고 그 위 유닛도 물든다. <see cref="Line"/> 이면 A→B 폭 <see cref="Size"/>×2 막대, 아니면 A 중심 반경 <see cref="Size"/> 원.
 /// 전체는 <see cref="Intensity"/>, 진행(<see cref="Progress"/>)만큼은 한 겹 더 밝게.
 /// </summary>
-public readonly record struct GroundLight(bool Line, Vector2 A, Vector2 B, float Size, float Progress, Rgb Color, float Intensity);
+public readonly record struct GroundLight(bool Line, Vector2 A, Vector2 B, float Size, float Progress, Rgb Color, float Intensity,
+                                          BossMarkKind Mark = BossMarkKind.None);
 
 /// <summary>
 /// 그림 모양 빛 하나(2026-11-17 사용자 요청 "마법 스펠을 광원으로 비슷한 모양으로"): 주문 그림 한 장을 <see cref="Dest"/>(월드 px — 그림 자리보다 크게 키운 사각형)에

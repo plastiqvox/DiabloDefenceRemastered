@@ -544,7 +544,7 @@ float4 BurstPS(VSOut i) : COLOR0
     return float4(col, alpha * 0.8) * strength * fade;
 }
 
-// 불타는 해골. 가슴의 불덩이가 옆으로 터진 뒤 뜨거운 부분은 솟고 겉은 검은 연기로 식는다.
+// 불타는 해골은 가슴에서, 불비(G=0)는 화살촉이 닿는 바닥에서 시작한다.
 // 등각 시선(고도 30도)을 따라 앞에서 뒤로 밀도를 쌓는다. 한 단위는 자폭 반경.
 float4 DetonationPS(VSOut i) : COLOR0
 {
@@ -555,8 +555,11 @@ float4 DetonationPS(VSOut i) : COLOR0
     float a = saturate(Age);
     float2 screen = i.Tex * float2(2.6, 2.5) - float2(1.3, 1.85);
     float seed = i.Color.r * 17.0;
+    bool rain = i.Color.g < 0.5;
     float expand = 1.0 - pow(1.0 - saturate(a * 2.6), 3.0);
     float radius = 0.17 + 0.50 * expand + 0.12 * a;
+    float height = rain ? 0.06 + 0.22 * expand + 0.43 * a : 0.46 + 0.48 * a;
+    float flatten = rain ? 1.85 - smoothstep(0.02, 0.55, a) : 1.12 - 0.21 * a;
     float cool = smoothstep(0.12, 0.88, a);
     float4 cloud = 0;
     [unroll] for (int s = 0; s < STEPS; ++s)
@@ -564,8 +567,8 @@ float4 DetonationPS(VSOut i) : COLOR0
         float z = 1.2 - (s + 0.5) * (2.4 / STEPS);
         float3 q = float3(screen.x, screen.y * 0.5 + z * 0.8660254, z * 0.5 - screen.y * 0.8660254);
         if (q.z < 0.0) continue;
-        float3 d = q - float3(0, 0, 0.46 + 0.48 * a);
-        d.z *= 1.12 - 0.21 * a;
+        float3 d = q - float3(0, 0, height);
+        d.z *= flatten;
         float r = length(d) / radius;
         if (r > 1.28) continue;
         // 잡음도 폭발 중심에서 바깥으로 팽창한다. 상승류가 외곽을 찢어 불꽃 사이로 연기가 보인다.
@@ -586,6 +589,16 @@ float4 DetonationPS(VSOut i) : COLOR0
     float ring = saturate(1.0 - abs(length(floorPos) - wave + (edge - 0.5) * 0.17) * 8.0);
     ring *= (1.0 - smoothstep(0.24, 0.55, a)) * edge;
     cloud.rgb += float3(1.0, 0.32, 0.045) * ring * (1.0 - cloud.a);
+    if (rain)
+    {
+        // 화살촉이 박히는 순간의 섬광과 돌바닥을 따라 갈라지는 짧은 불길.
+        float flash = exp(-dot(screen,screen) * 21.0 - a * 14.0);
+        float r = length(floorPos);
+        float sparks = Noise3(float3(floorPos / max(0.1, r) * 0.62, seed));
+        float reach = expand * (0.42 + 0.65 * sparks) + (edge - 0.5) * 0.23;
+        float jets = smoothstep(0.42, 0.72, sparks) * saturate(1.0 - abs(r - reach) * 6.5);
+        cloud.rgb += float3(1.5, 0.84, 0.24) * flash + float3(0.98, 0.39, 0.06) * jets * (1.0 - smoothstep(0.14, 0.48, a));
+    }
     return cloud * cover * (1.0 - smoothstep(0.57, 1.0, a));
 }
 

@@ -40,7 +40,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private readonly List<GlowDraw> _additive = new(256);
     private readonly List<GlowDraw> _alpha7 = new(256);
     private readonly List<WhirlwindArt.Puff> _whirl = new(64);
-    private readonly List<Telegraph> _telegraphs = new(64);
+    private readonly List<BossMark> _bossMarks = new(32);
     private readonly UnitOutlines _outlines = new();
     private readonly LightningCastRibbon _castLightning = new();
     private readonly LightningCastRibbon _stormLightning = new();   // 먹구름 토네이도 번개(2026-12-06 — 회오리 연기 뒤에 그려 묻히지 않게)
@@ -1105,30 +1105,43 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                                        new RectF(pos.X - hz.Radius, pos.Y - hz.Radius, pos.X + hz.Radius, pos.Y + hz.Radius), pos, 1f, false, false, FogShape: true));
         }
 
-        _telegraphs.Clear();
+        _bossMarks.Clear();
         foreach (var t in w.Telegraphs.Items)
         {
             if (t.Removed) continue;
-            _telegraphs.Add(t);
+            // 보스의 비폭발 예고는 실제 준비 동작에서만 그린다. 순간이동과 취소된 패턴에는 위험 원을 남기지 않는다.
+            if (t.BossWarning && t.Blast.Radius <= 0f) continue;
+            if (AshRainArt.TryGet(t, _alphaInterp, out var arrow)) _enemyMagic.AddRainArrow(f, arrow);
             var color = t.Tint == default ? new Rgb(255, 40, 40) : t.Tint;
             var baseAlpha = t.Effect?.Alpha is > 0f and var ea ? ea : 0.35f;
             // 바닥 위 평면 칠 대신 빛 지도에 붉은 빛으로(2026-11-15 "붉은 궤적도 붉은 조명처럼", "바닥 메쉬에 맞게 3d로") — 바닥 무늬가 붉게 비침. 판정 모양은 그대로
-            f.GroundLights.Add(new GroundLight(t.Shape != TelegraphShape.Circle, t.Pos, t.End, t.Size, t.Progress, color, baseAlpha * TelegraphLight));
+            var blast = t.BossWarning && t.Shape == TelegraphShape.Circle;
+            var radius = blast ? t.Blast.Radius + w.Hero.Radius : t.Size;
+            f.GroundLights.Add(blast
+                ? new GroundLight(false, t.Pos, t.End, radius, t.Progress, new Rgb(255, 77, 32), 0.8f, BossMarkKind.Blast)
+                : new GroundLight(t.Shape != TelegraphShape.Circle, t.Pos, t.End, radius, t.Progress, color, baseAlpha * TelegraphLight));
             if (t.Shape == TelegraphShape.Circle)
             {
                 f.Shapes.Add(new ShapeDraw(prim.Circle, new Rectangle(0, 0, prim.Circle.Width, prim.Circle.Height),
-                                           new RectF(t.Pos.X - t.Size, t.Pos.Y - t.Size, t.Pos.X + t.Size, t.Pos.Y + t.Size), t.Pos, 1f, false, false, FogShape: true));
+                                           new RectF(t.Pos.X - radius, t.Pos.Y - radius, t.Pos.X + radius, t.Pos.Y + radius), t.Pos, 1f, false, false, FogShape: true));
             }
         }
 
         // 별도 오라 효과가 없는 버프의 발밑 원. 적 안개 알파를 따른다.
         foreach (var e in w.Enemies.Items)
         {
+            BossWarningArt.Collect(w, e, _bossMarks);
             if (e.Removed || e.Dead || e.Visual.FootRingAlpha <= 0f) continue;
             var draw = Vector2.Lerp(e.PrevPos, e.Pos, _alphaInterp);
             var fogA = f.Fog ? FogMath.EnemyAlpha(w, e, tick, f.HeroDraw, draw) : 1f;
             if (fogA <= 0f) continue;
             BatchX.Centered(batch, prim.Ring, draw, new Vector2(e.Radius * 2.6f, e.Radius * 1.3f), e.Visual.FootRingColor.ToXna(e.Visual.FootRingAlpha * fogA));
+        }
+        foreach (var m in _bossMarks)
+        {
+            var dash = m.Kind == BossMarkKind.Dash;
+            f.GroundLights.Add(new GroundLight(true, m.From, m.To, m.Size, m.Progress,
+                dash ? new Rgb(255, 58, 28) : new Rgb(255, 88, 39), dash ? 0.78f : 1.05f, m.Kind));
         }
     }
 
@@ -3540,15 +3553,17 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         foreach (var d in _alpha7) BatchX.Blit(batch, d.Texture, d.Dest, new Rectangle(d.Src.X0, d.Src.Y0, d.Src.Width, d.Src.Height), d.Color.ToXna(d.Alpha));
         // 예고 테두리 한 번 더(2px 선) — 벽 위에서도 범위가 보이게(7.3). 불빛 셰이더가 있으면 그 밝은 테가 대신한다(2026-11-15 "그림판으로 그린 느낌")
         if (_groundGlow is null)
-        foreach (var t in _telegraphs)
+        foreach (var t in f.GroundLights)
         {
-            var color = (t.Tint == default ? new Rgb(255, 40, 40) : t.Tint).ToXna(TelegraphEdgeAlpha);   // 판정 경계(빛이 주가 된 뒤 2026-11-15 0.6 → 약하게)
-            if (t.Shape == TelegraphShape.Circle) BatchX.Centered(batch, prim.Ring, t.Pos, new Vector2(t.Size * 2f), color);
+            var color = t.Color.ToXna(TelegraphEdgeAlpha);
+            if (!t.Line) BatchX.Centered(batch, prim.Ring, t.A, new Vector2(t.Size * 2f), color);
+            else if (t.Mark is BossMarkKind.Shot or BossMarkKind.Wall)
+                BatchX.Line(batch, prim.Pixel, t.A, t.B, 1.5f, color);
             else
             {
-                var n = Vector2.Normalize(new Vector2(-(t.End - t.Pos).Y, (t.End - t.Pos).X)) * t.Size;
-                BatchX.Line(batch, prim.Pixel, t.Pos + n, t.End + n, 2f, color);
-                BatchX.Line(batch, prim.Pixel, t.Pos - n, t.End - n, 2f, color);
+                var n = MathX.NormalizeOr(new Vector2(-(t.B - t.A).Y, (t.B - t.A).X), Vector2.Zero) * t.Size;
+                BatchX.Line(batch, prim.Pixel, t.A + n, t.B + n, 2f, color);
+                BatchX.Line(batch, prim.Pixel, t.A - n, t.B - n, 2f, color);
             }
         }
         // 판정 점(보스 묶음 A 이음새, 6.20 ⑤): hero_hit_radius 가 있는 적 탄이 주인공 120px 안에 있으면 발 자리에 흰 점(r3)과 엷은 테(r6) — "판정만 작게" 를 읽게

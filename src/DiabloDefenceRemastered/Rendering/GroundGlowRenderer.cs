@@ -1,4 +1,5 @@
 using System.Globalization;
+using DiabloDefenceRemastered.Core.Art;
 using Microsoft.Xna.Framework.Graphics;
 using Color = Microsoft.Xna.Framework.Color;
 using Matrix = Microsoft.Xna.Framework.Matrix;
@@ -74,6 +75,8 @@ public sealed class GroundGlowRenderer : IDisposable
                 open = true;
             }
             var k = Math.Clamp(g.Intensity * strength, 0f, 4f);
+            // G 채널은 GroundGlow.fx와 공유한다. 일반 원 0, 보스 폭발·돌진·탄·벽 0.2~0.8, 일반 줄 1.
+            var shape = g.Mark == BossMarkKind.None ? (g.Line ? 1f : 0f) : (float)g.Mark * 0.2f;
             if (g.Line)
             {
                 var d = g.B - g.A;
@@ -84,13 +87,13 @@ public sealed class GroundGlowRenderer : IDisposable
                 var pad = g.Size * 2f;
                 var start = g.A - dir * pad;
                 var total = len + pad * 2f;
-                batch.Draw(pixel, new XnaVector2(start.X, start.Y), null, new Color(g.Progress, 1f, len / total, k / 4f),
+                batch.Draw(pixel, new XnaVector2(start.X, start.Y), null, new Color(g.Progress, shape, len / total, k / 4f),
                            MathF.Atan2(dir.Y, dir.X), new XnaVector2(0f, 0.5f), new XnaVector2(total, width), SpriteEffects.None, 0f);
             }
             else
             {
                 var r = g.Size * CircleSpill;
-                batch.Draw(pixel, new XnaVector2(g.A.X - r, g.A.Y - r), null, new Color(g.Progress, 0f, 0f, k / 4f),
+                batch.Draw(pixel, new XnaVector2(g.A.X - r, g.A.Y - r), null, new Color(g.Progress, shape, 0f, k / 4f),
                            0f, XnaVector2.Zero, new XnaVector2(r * 2f, r * 2f), SpriteEffects.None, 0f);
             }
         }
