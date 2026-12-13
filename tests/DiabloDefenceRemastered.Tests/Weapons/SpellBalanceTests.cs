@@ -4,6 +4,7 @@ using DiabloDefenceRemastered.Core.Sim.Autoplay;
 using DiabloDefenceRemastered.Core.Sim.Weapons;
 using DiabloDefenceRemastered.Tests.Combat;
 using DiabloDefenceRemastered.Tests.Data;
+using DiabloDefenceRemastered.Tests.Heroes;
 
 namespace DiabloDefenceRemastered.Tests.Weapons;
 
@@ -32,6 +33,72 @@ public class SpellBalanceTests
         var e = t.AddEnemy(def, t.Hero.Pos + new Vector2(x, y));
         e.Hp = e.MaxHp = 10000;
         return e;
+    }
+
+    [Fact]
+    public void Teleport_StrikesPathAndLandingOnce_WithoutSpendingDash()
+    {
+        var t = Setup("teleport", 1);
+        t.World.Presentation.Enabled = true;
+        t.Hero.Stamina = 34f;
+        var start = t.Hero.Pos;
+        var path = Target(t, 65);
+        var both = Target(t, 165);
+        var landing = Target(t, 200, 55);
+        var outside = Target(t, 65, 80);
+        t.HoldSpells();
+        t.Step();
+        Assert.Equal(start + Vector2.UnitX * 200f, t.Hero.Pos);
+        Assert.Equal(t.Hero.Pos, t.Hero.PrevPos);
+        Assert.Equal(30f, t.Hero.Stamina);
+        Assert.Equal(70f, t.Hero.Mana);
+        var spell = t.Hero.Weapons[0].Def!;
+        var stats = WeaponStats.Resolve(spell, 1, t.Hero.Stats, FirePatterns.Of(spell));
+        Assert.Equal(90f, stats.Damage);
+        Assert.Equal(stats.Cooldown, t.Hero.Weapons[0].Cooldown);
+        Assert.Equal(0f, t.Hero.DashTime);
+        Assert.Equal(0, t.World.RunStats.Blinks);
+        Assert.Equal(["fx_hero_teleport", "fx_hero_teleport_arrive"],
+            t.World.Presentation.Effects.AsSpan().ToArray().Where(f => f.Def.Procedural == "teleport").Select(f => f.Def.Id));
+        // 번개 피해량은 매번 달라지므로 타격 신호 수와 대상별 체력을 함께 본다.
+        Assert.Equal(3, t.World.Presentation.Cues.AsSpan().ToArray().Count(c => c.Kind == CueKind.EnemyHit));
+        foreach (var e in new[] { path, both, landing }) Assert.True(e.Hp < e.MaxHp);
+        t.Step();
+        Assert.Equal(start + Vector2.UnitX * 200f, t.Hero.Pos);
+        Assert.Equal(outside.MaxHp, outside.Hp);
+    }
+
+    [Fact]
+    public void Teleport_StopsBeforeWall_AndDoesNotShockThroughIt()
+    {
+        var t = Setup("teleport");
+        var start = t.Hero.Pos;
+        t.World.Nav = new ThinWallNav(t.World.Nav, start.X + 100f, 12f, false);
+        t.Hero.Facing = -Vector2.UnitX;
+        t.World.Command = new PlayerCommand(Vector2.UnitX, CommandButtons.Spell1);
+        var near = Target(t, 55);
+        var behind = Target(t, 130);
+        t.Step();
+        Assert.InRange(t.Hero.Pos.X - start.X, 16f, 100f - t.Hero.Radius);
+        Assert.True(near.Hp < near.MaxHp);
+        Assert.Equal(behind.MaxHp, behind.Hp);
+    }
+
+    [Fact]
+    public void Teleport_BlockedAtStart_DoesNotSpendOrDelayRegen()
+    {
+        var t = Setup("teleport");
+        t.World.Nav = new WallXNav(t.World.Nav, t.Hero.Pos.X + t.Hero.Radius + 8f);
+        var start = t.Hero.Pos;
+        t.Hero.Stamina = 60f;
+        t.HoldSpells();
+        t.Step(3);
+        Assert.Equal(start, t.Hero.Pos);
+        Assert.Equal(60f, t.Hero.Stamina);
+        Assert.Equal(100f, t.Hero.Mana);
+        Assert.Equal(0f, t.Hero.StaminaDelay);
+        Assert.True(t.Hero.ManaIdle > 0f);
+        Assert.Equal(0f, t.Hero.Weapons[0].Cooldown);
     }
 
     [Theory]

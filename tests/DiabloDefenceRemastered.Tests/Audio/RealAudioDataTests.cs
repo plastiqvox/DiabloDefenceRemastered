@@ -95,7 +95,7 @@ public class RealAudioDataTests
             "$.sound_bindings.weapons.fire_wall", "$.sound_bindings.weapons.fireball", "$.sound_bindings.weapons.firebolt", "$.sound_bindings.weapons.flame_wave", "$.sound_bindings.weapons.frost_nova", "$.sound_bindings.weapons.frozen_orb", "$.sound_bindings.weapons.glacial_spike", "$.sound_bindings.weapons.golem",
             "$.sound_bindings.weapons.hurricane", "$.sound_bindings.weapons.hydra", "$.sound_bindings.weapons.ice_blast", "$.sound_bindings.weapons.ice_bolt", "$.sound_bindings.weapons.inferno",
             "$.sound_bindings.weapons.lightning", "$.sound_bindings.weapons.lightning_wall", "$.sound_bindings.weapons.lower_resist", "$.sound_bindings.weapons.meteor", "$.sound_bindings.weapons.nova", "$.sound_bindings.weapons.poison_explosion", "$.sound_bindings.weapons.poison_nova",
-            "$.sound_bindings.weapons.stone_curse", "$.sound_bindings.weapons.teeth", "$.sound_bindings.weapons.thunder_storm", "$.sound_bindings.weapons.tornado", "$.sound_bindings.weapons.twister", "$.sound_bindings.weapons.vortex", "$.sound_bindings.weapons.weaken",
+            "$.sound_bindings.weapons.stone_curse", "$.sound_bindings.weapons.teeth", "$.sound_bindings.weapons.teleport", "$.sound_bindings.weapons.thunder_storm", "$.sound_bindings.weapons.tornado", "$.sound_bindings.weapons.twister", "$.sound_bindings.weapons.vortex", "$.sound_bindings.weapons.weaken",
         ];
         Assert.All(ctx.Errors, e => Assert.Equal(DataSeverity.Error, e.Severity));
         Assert.All(ctx.Errors, e => Assert.EndsWith("가 없다", e.Message));

@@ -162,6 +162,7 @@ public sealed class FxSystem : IWorldBound
     public static (float Strength, float Radius) FlashProfile(WeaponDef weapon) => weapon.Id switch
     {
         "charged_bolt" => (0.18f, 0.35f),
+        "teleport" => (0.32f, 0.5f),   // 이동 직후에도 착지한 곳의 바닥과 적을 구분할 수 있게 한다.
         "lightning" => (0.55f, 0.75f),
         "chain_lightning" => (0.90f, 1f),
         _ => (Math.Clamp(0.55f + 0.1f * weapon.Circle, 0.6f, 1f), 1f),

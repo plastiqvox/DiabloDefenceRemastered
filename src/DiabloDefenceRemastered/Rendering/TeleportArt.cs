@@ -79,7 +79,31 @@ public sealed class TeleportArt : IDisposable
         Span<float> heights = stackalloc float[17];
         Span<float> widths = stackalloc float[16];
 
+        // 출발점에서 실제 착지점까지 한 줄기 전류와 가는 곁가지를 남긴다.
+        if (!arrive && e.Dir.LengthSquared() > 1f && t < 0.7f)
+        {
+            var side = Vector2.Normalize(new Vector2(-e.Dir.Y, e.Dir.X));
+            for (uint strand = 0; strand < 3; strand++)
+            {
+                var key = StableHash.Of(seed, strand, 41u);
+                for (var i = 0; i <= 16; i++)
+                {
+                    var u = i / 16f;
+                    var arch = MathF.Sin(u * MathF.PI);
+                    var fork = strand == 0 ? 0f : MathF.Sin(u * 8f + strand * 2.5f) * 11f;
+                    var bend = fork + Noise(key, (uint)i, t) * (strand == 0 ? 6f : 9f);
+                    var z = 18f + arch * (6f + 7f * Noise(key, (uint)i + 17, t)) - 11f * t;
+                    heights[i] = z;
+                    path[i] = e.Pos + e.Dir * u + side * (arch * bend) - Vector2.UnitY * z;
+                    if (i < 16) widths[i] = strand == 0 ? 0.55f + 0.45f * arch : arch * 0.7f;
+                }
+                Emit(17, strand == 0 ? 1.25f : 0.62f, energy * (1f - t / 0.7f), key, path, heights, widths, tint);
+            }
+        }
+
         // 발밑에서 갈라지는 세 조각. 타원 전체가 몸을 따라 떠오르지 않게 지면에 붙인다.
+        var reach = arrive && e.Radius > 0f ? e.Radius : 31f * scale;
+        var vertical = arrive ? 1f : 0.5f;
         for (uint arc = 0; arc < 3; arc++)
         {
             var key = StableHash.Of(seed, arc);
@@ -87,9 +111,9 @@ public sealed class TeleportArt : IDisposable
             {
                 var u = i / 16f;
                 var a = spin + arc * MathF.Tau / 3f + u * 1.92f;
-                var radius = 10f + spread * 21f + Noise(key, (uint)i, t) * 1.7f;
+                var radius = float.Lerp(10f * scale, reach, spread) + Noise(key, (uint)i, t) * 1.7f;
                 heights[i] = scale;
-                path[i] = e.Pos + new Vector2(MathF.Cos(a) * radius, MathF.Sin(a) * radius * 0.5f - 1f) * scale;
+                path[i] = e.Pos + new Vector2(MathF.Cos(a) * radius, MathF.Sin(a) * radius * vertical - scale);
                 if (i < 16) widths[i] = 1f - u;
             }
             Emit(17, 0.95f, energy, key, path, heights, widths, tint);

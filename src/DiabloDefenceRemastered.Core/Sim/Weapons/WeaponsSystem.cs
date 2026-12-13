@@ -118,6 +118,7 @@ public sealed class WeaponsSystem : ISimSystem
         if (key < 0 || (world.Command.Buttons & SpellButtons[key]) == 0) return;
         // 다른 주문 시전·회피 중에는 새로 시작하지 않는다
         if (!idle || !CanCast(hero, slot)) return;
+        if (pattern is TeleportPattern && !TeleportPattern.CanStart(world)) return;
         world.Combat.KeyCasts++;
         // 누른 틱에 마나·스태미나와 쿨을 낸다(시전 중 다시 누르기·다른 칸과 겹치기 방지)
         hero.Mana -= def.ManaCost;

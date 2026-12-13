@@ -10,6 +10,7 @@
       "arcane_orbit":  { "fire": "snd_holybolt" },
       // 새 주문(2026-11-15). 가디언은 세울 때 한 번(포탑 불 탄은 맞음 소리 fx_fire_explosion 만)
       "lightning":       { "fire": "snd_lightning" },
+      "teleport":        { "fire": "snd_lightning" },
       "chain_lightning": { "fire": "snd_lightning" },
       "nova":            { "fire": "snd_d2_nova" },   // 전기 고리 생성 순간 디아2 전기 노바 소리
       "fire_wall":       { "fire": "snd_fire_wall" },

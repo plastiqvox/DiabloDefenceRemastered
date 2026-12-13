@@ -19,6 +19,11 @@ public class SpellTreeTests
         Assert.DoesNotContain(nodes, n => n.Spell.Id == "stone_curse");
         Assert.True(nodes.Single(n => n.Spell.Id == "fire_wall").Available);
         Assert.Equal(["제3방 도달"], nodes.Single(n => n.Spell.Id == "fireball").Requirements);
+        var teleport = nodes.Single(n => n.Spell.Id == "teleport");
+        Assert.Equal(Element.Lightning, teleport.Spell.Element);
+        Assert.Equal(4, teleport.Spell.Circle);
+        Assert.False(teleport.Available);
+        Assert.Equal(nodes.Single(n => n.Spell.Id == "lightning_wall").Requirements, teleport.Requirements);
         var meteor = nodes.Single(n => n.Spell.Id == "meteor");
         Assert.False(meteor.Available);
         Assert.Equal(["제7방 도달", "뼈의 군주 첫 처치"], meteor.Requirements);

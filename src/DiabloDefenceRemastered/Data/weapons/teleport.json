@@ -1,0 +1,12 @@
+{
+  "weapons": [
+    { "id": "teleport", "circle": 4, "element": "lightning", "name": "텔레포트",
+      "icon": { "sprite": "skill_icon_teleport" }, "cast_clip": "cast_lightning", "mana_cost": 30, "cast_time": 0,
+      "pattern": "teleport", "targeting": { "type": "none" }, "max_level": 8,
+      "base": { "range": 200, "path_radius": 18 },
+      "levels": {
+        "damage":   [90, 105, 120, 136, 154, 174, 196, 220],
+        "radius":   [64, 68, 72, 76, 80, 84, 88, 92],
+        "cooldown": [4.8, 4.6, 4.4, 4.2, 4.0, 3.8, 3.6, 3.4] } }
+  ]
+}

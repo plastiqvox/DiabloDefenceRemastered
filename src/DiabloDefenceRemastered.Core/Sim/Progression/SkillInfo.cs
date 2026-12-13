@@ -47,6 +47,8 @@ public static class SkillInfo
             lines.Add($"마나 소진 시 재사용 대기 {delay.ToString("0.#", Inv)}초");
         if (def.Base.TryGetValue("repeat_damage_mul", out var repeat) && stats.Count > 1)
             lines.Add($"같은 적에게 겹친 폭발은 피해 {(repeat * 100f).ToString("0.#", Inv)}%");
+        if (def.Pattern == "teleport")
+            lines.Add($"전방 {stats.Range:0}px 순간이동 · 적마다 1회 타격");
         if (def.Base.ContainsKey("burst_min_range"))
             lines.Add("발사할 때 조준한 거리에서 폭발");
         if (def.Base.TryGetValue("freeze", out var freeze))
