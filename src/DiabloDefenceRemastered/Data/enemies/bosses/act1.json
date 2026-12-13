@@ -168,20 +168,16 @@
             { "pattern": "dash3", "wait": 1.0 }, { "pattern": "mix", "wait": 1.0 } ] } } ] }
   ],
   "projectiles": [
-    // 새 탄 넷(기획 13.7 v0.9.5): 이미 가져온 원작 그림을 크기·색조로 나눈다(새 가져오기 없음). 주인공 판정 hero_hit_radius 6(열린 질문 57 — 보스·중간 보스 탄만)
-    // 해골왕 작은 탄(부채·고리·나선·연사·벽·꼬리): 파이어볼 fireba ×0.5, 반경 5, 140px/s(패턴이 덮음), 640px, 장애물 막힘, 맞으면 fx_spark ×0.6
-    { "id": "pj_sk_orb", "sprite": "fireba", "scale": 0.5, "blend": "alpha",
-      "radius": 5, "hero_hit_radius": 6, "speed": 140, "range": 640, "blocked_by_obstacles": true, "pierce": 1,
-      "hit_effect": { "effect": "fx_spark", "scale": 0.6 },
-      "light": { "fx": "embers", "color": [255, 140, 60], "radius": 90, "intensity": 0.5, "height": 36 } },   // 탄막 빛(2026-11-13 — 많아서 약하게, 64개 상한은 주인공 가까운 순)
-    // 해골왕 속도 섞기의 느린 큰 탄: fireba ×1.0, 반경 10, 75px/s, 560px
-    { "id": "pj_sk_orb_big", "sprite": "fireba", "scale": 1.0, "blend": "alpha",
-      "radius": 10, "hero_hit_radius": 6, "speed": 75, "range": 560, "blocked_by_obstacles": true, "pierce": 1, "hit_effect": "fx_spark",
-      "light": { "fx": "embers", "color": [255, 140, 60], "radius": 150, "intensity": 0.9, "height": 44 } },
-    // 블랙애시 불화살(부채·연사): 불화살 farrow ×0.9, 반경 5, 240px/s, 380px — 일반 불타는 해골 궁수의 pj_fire_arrow 와 판정만 달라 따로 둔다(열린 질문 57)
-    { "id": "pj_ash_arrow", "sprite": "farrow", "scale": 0.9, "blend": "alpha",
-      "radius": 5, "hero_hit_radius": 6, "speed": 240, "range": 380, "blocked_by_obstacles": true, "pierce": 1, "hit_effect": "fx_spark",
-      "light": { "fx": "embers", "color": [255, 150, 70], "radius": 90, "intensity": 0.6, "height": 36 } },
+    // EnemyMagic가 탄 중심과 꼬리를 함께 그린다. 충돌 반경과 주인공 피격 반경은 별도다.
+    { "id": "pj_sk_orb", "radius": 5, "hero_hit_radius": 6, "speed": 140, "range": 640, "blocked_by_obstacles": true, "pierce": 1,
+      "hit_effect": { "effect": "fx_soul_impact", "scale": 0.65 },
+      "light": { "fx": "soul_orb", "color": [241, 47, 43], "radius": 79, "intensity": 0.45, "height": 19 } },
+    { "id": "pj_sk_orb_big", "radius": 10, "hero_hit_radius": 6, "speed": 75, "range": 560, "blocked_by_obstacles": true, "pierce": 1,
+      "hit_effect": "fx_soul_impact",
+      "light": { "fx": "soul_orb", "color": [255, 48, 39], "radius": 119, "intensity": 0.74, "height": 24 } },
+    { "id": "pj_ash_arrow", "radius": 5, "hero_hit_radius": 6, "speed": 240, "range": 380, "blocked_by_obstacles": true, "pierce": 1,
+      "hit_effect": "fx_ash_impact",
+      "light": { "fx": "ash_arrow", "color": [255, 129, 38], "radius": 82, "intensity": 0.64, "height": 23 } },
     // 로트피스트 부식액: RotAcidArt가 비행 높이와 점광원을 함께 계산한다. fireba는 셰이더가 없을 때만 쓴다.
     // 끝나면(맞음·사거리 끝·장애물) 장판 fx_poison_pool 반경 32·5s·0.5s 마다 5, 묶음 rot_glob 동시 8(발밑 독 웅덩이 poison 과 따로 — 열린 질문 59)
     { "id": "pj_rot_glob", "sprite": "fireba", "scale": 0.6, "tint": [118, 114, 49], "blend": "alpha",

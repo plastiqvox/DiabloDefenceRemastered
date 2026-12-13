@@ -1513,7 +1513,11 @@ public interface ITargeting   // nearest / random_in_radius / facing / densest /
   반복 이펙트(장판 불꽃·산 웅덩이)는 `Hazard` 가 살아 있는 동안 렌더가 직접 그린다(`intro` → 반복, `scatter`, 6.4).
 - 적의 **죽음 애니메이션과 시체**도 표시 쪽이다: 시뮬레이션은 죽은 적을 바로 지우고 표시 이벤트 `CorpseSpawned` 를 낸다
   (WP1 코드: `Tick, Sprites, Pos, Facing, Tint, Scale, Alpha, GlowColor, GlowAlpha, Death` — v0.3 에서 `Enemy`(`EnemyDef`, 죽음 소리)·`Variant`(변종 시트)를 더한다, 계약 변경 WP1b).
-  `Culled`(상한 정리)는 시체를 내지 않는다. 렌더의 `CorpseLayer` 가 죽기 클립 재생 → 2초 → 0.5초 투명, 상한 150. → 시뮬레이션 개체 수가 줄고, 시체 상한이 규칙과 섞이지 않는다.
+  `Culled`(상한 정리)는 시체를 내지 않는다. `FxSystem`은 방마다 최근 시체 150개를 보관한다. `WorldRenderer`는 일반 사망 시 마지막 프레임을 유지하고 사망 틱과 `Bleeds`에 따라 피부와 뼈의 색을 바꾼다.
+- `ProjectilesSystem`은 벽까지 도달한 화염·냉기·번개 투사체만 `WallImpact`로 알린다. `SpellSurface`는 방마다 최대 48개를 보관한다. 지면 높이와 법선 버퍼로 벽면을 가려낸 뒤 조명 계산 전에 흔적을 합성한다.
+- `FxSystem`은 이동 거리와 투사체·피격·폭발 이벤트를 `RoomReactions`에 전달한다. 불꽃·먼지·사슬·거미줄은 같은 충격파의 방향과 도착 시간을 쓴다. 방을 바꾸면 남은 흔적과 충격파를 비운다.
+  - `BloodPool.fx`의 `Fracture`는 반사광 위에 균열과 돌 조각을 그린다. `Surface`는 불꽃을 그린 뒤 법선 길이와 `MeltPuddles.WaterField`로 물이 있는 자리를 찾아 물결·발자국·잔류 전류·수증기를 합성한다. 두 패스 모두 지면 높이로 벽과 유닛을 제외하고 조명 지도를 따른다.
+  - `RoomMesh.fx`는 고인 물의 깊이를 법선 길이로 기록한다. `HdrScene.fx`의 `WetDisplay`는 표시 색 변환 단계에서 깊은 물에만 바닥 높이 버퍼로 가까운 물체의 발 위치를 찾아 조명 합성본을 반사한다. 화면 밖의 물체는 비치지 않는다.
 - 이름: 틱 이벤트(시뮬레이션 안) = `EnemyKilled(Id, DefIndex, Pos, Rank, Cause, Attacker)`, 표시 이벤트(화면) = `CorpseSpawned`. 한 사건에 이름 하나씩이다.
   표시 이벤트 전체: `FxEvent`·`DamageNumber`·`CorpseSpawned`·`ShakeEvent`·`CueEvent`(v0.3, 7.9). 알림 문구는 표시 이벤트가 아니라 `World.Banner`(`BannerState`) 하나다 — WP4 가 쓰고 WP6 HUD 가 읽는다.
 - 주인공 죽음(그 직업의 죽기 클립 — 마법사 20프레임, 기획 4.0·4.5)은 결과 화면 시점이 걸려 있어 시뮬레이션 상태로 둔다. 결과 화면 시점은 기획 2.2 의 초 단위 값으로 세고 클립 길이에 묶지 않는다 — 직업마다 죽기 프레임 수가 달라도(수도사 칸 160) 결과 시각이 같다.
@@ -2054,7 +2058,7 @@ public struct EnemyVisual { public Rgb GlowColor; public float GlowAlpha; public
 - `EnemyThink` 8번에서 정의·등급·접두사·버프·부품이 여기에 쓴다. 렌더(WP5)는 이것만 읽고 부품 종류나 `ActionState` 를 해석하지 않는다 → 새 부품이 렌더 코드를 바꾸지 않는다.
   - 기본: 정의 `glow`·`alpha`. 등급: 정예 파랑 맥동(1.2s, 알파 0.25~0.45 — 스테이지 틱으로 계산), 우두머리 금색.
   - 겹칠 때: **접두사 발광 색 > 등급 발광 색, 맥동 주기는 등급 것**.
-  - 부품: `self_destruct` 점화 중 발광 알파 0.35↔0.9·`ForceShown`, `charge` 예고 중 붉은 `Flash`, `phase_through` 가 장애물 위(`Clearance < 0`)면 `AlphaMul` = `alpha_over`(기본 0.3, 핀드 1.0), 오라를 받는 적은 발밑 원(버프 정의의 `foot_ring`).
+  - 부품: `self_destruct` 점화 중 발광 알파 0.35↔0.9·`ForceShown`, `charge` 예고 중 붉은 `Flash`, `phase_through` 가 장애물 위(`Clearance < 0`)면 `AlphaMul` = `alpha_over`(기본 0.3, 핀드 1.0), 버프의 `overlay`는 수혜자에게 약한 오라로 표시한다. `overlay`가 없으면 `foot_ring`을 쓴다.
 - 맞을 때 흰 번쩍임은 WP3 가 쓰는 공통 필드 `HitFlashTime` 이고, 렌더가 `Visual` 위에 더한다. 시체에는 `CorpseSpawned` 가 그 순간의 색조·알파·발광을 복사해 간다.
 
 ### 6.7 등급·접두사 `affixes`, 버프 `buffs`
@@ -2105,7 +2109,7 @@ public struct EnemyVisual { public Rgb GlowColor; public float GlowAlpha; public
   - 새 접두사 키: `label`, `ranks`, `group`, `require_parts`, `alpha`, `light`, `chill`(→ `Enemy.HitFlags` 의 `DamageFlags.Chill`), `extra_shots`(→ `Enemy.ExtraShots`, `shoot_projectile` 이 1 + n 발을 12° 부채로).
   - 새 부품(EnemyBehavior): `spark_on_hurt`(번개 강화 — 새 계약 `IHurtHookPart`: 지난 틱 자기가 맞은 `HitLanded` 마다 다음 틱 EnemyThink 2b 가 부름, 슬롯 쿨로 간격, `EnemyShots.FireClear` 로 생성 금지 지킴),
     `life_steal`(흡혈 — `IHitModifierPart.OnHitLanded`), `teleport_ability`(순간이동 — 보스 `teleport` 동작을 클립 없는 독점 능력으로 감쌈, 거리 띠·쿨).
-    `command_aura` 에 `include_self`(오라를 우두머리 자신도 받음 — 발밑 고리가 보임).
+    `command_aura` 에 `include_self`(오라를 우두머리 자신도 받음).
   - 냉기 둔화: `DamageFlags.Chill` 이 붙은 주인공 피해가 **실제로 들어가면**(피격 무적으로 버린 요청은 아님) `Hero.ChillTime = rules.hero.chill.duration`, 그동안 이동 × `move_mul`(붐빔 둔화와 곱).
     근접은 `EnemyCtx.HitHero` 가, 적 탄은 생성 때 쏜 적의 `HitFlags` 를 `Projectile.HitFlags` 로 복사해 싣는다 — 쏜 적이 죽은 뒤(죽음 서리 고리)에도 둔화가 걸린다.
   - 버프 `armor`(저항의 오라)는 DamageResolve 가 맞는 순간 `Enemy.Armor` 에 더한다(접두사 `armor` 는 그대로 생성 때 한 번).
@@ -3286,7 +3290,7 @@ public sealed class ShopState
 - `PatternSequence`: 슬롯 `Counter` = 다음 칸, `Cooldown` = 남은 쉼. `TryBegin` — 쉼 0 이면 그 칸 패턴의 `TryBegin`(조건이 없어 늘 시작) 을 부르고 참. `Tick` — 안쪽 패턴의 `Tick`(같은 슬롯·같은 `ActionState` — 안쪽 패턴은 슬롯 값을 쓰지 않음), Done 이면 `Cooldown = wait`, `Counter = (Counter + 1) % 칸 수`. `Interrupt` 는 안쪽으로 넘긴다.
   쉼 동안은 독점 행동이 없으므로 이동(A*)·순서 밖 패턴(내려치기)이 그대로 돈다 — 기획 "내려치기는 쉬는 동안만 끼어든다". 쉼에는 `attack_cooldown_pct` 를 걸지 않는다(정해진 박자).
 
-④ **페이즈 보탬**(계약 — `PhaseDef`): `clear_projectiles`(bool) — 전환 틱에 `Owner == 자신` 인 적 투사체를 모두 지우고(`on_end` 장판 없이), 지운 자리 중 앞 `rules.enemies.barrage.clear_fx_max`(24)곳에 `FxEvent(fx_spark)`. `sequence`(③).
+④ **페이즈 보탬**(계약 — `PhaseDef`): `clear_projectiles`(bool) — 전환 틱에 `Owner == 자신` 인 적 투사체를 모두 지우고(`on_end` 장판 없이), 지운 자리 중 앞 `rules.enemies.barrage.clear_fx_max`(24)곳에 해당 탄의 `hit_effect`. `sequence`(③).
   `PhaseController` 는 전환 때 시퀀서 슬롯을 지우고 `Cooldown = 새 sequence.start`. 무적은 지금 `invulnerable`(해골왕 1.5).
 
 ⑤ **탄 판정**(계약 — `ProjectileDef.HeroHitRadius`, JSON `hero_hit_radius`, 선택): `ProjectilesSystem.HitHero` 의 맞음 = 선분-점 거리 ≤ `p.Radius + (Def.HeroHitRadius ?? hero.Radius)`. 그림·장애물·`on_end`·적 쪽 판정은 그대로. 점은 `hero.Pos`(발 — 시뮬레이션의 주인공 자리, 4.1).
@@ -3417,13 +3421,13 @@ public int BlinkDeniedTick = int.MinValue / 2;   // 마지막 "못 함" 틱(HUD 
 |---|---|---|---|
 | 0 | 바닥 | 아레나 바닥 조각(7.6). 맵 밖은 비운다(검정) | 불투명 |
 | 0b | 뒷둘레 벽 | **뒤에 걸을 수 있는 칸이 하나도 없는 막힌 칸**(뒷둘레 벽 줄, 7.4)의 기둥과 그 칸들의 덧그림. 그보다 먼저, 맵 밖 뒤쪽(4.1 의 nw·ne 변 바깥)에 있는 입장 중 유닛 | 칸 줄(tx+ty) 순, 같은 줄은 tx 순 |
-| 1 | 바닥 장식 | 장판(조각 흩뿌리기 포함), 예고(원·선), 발밑 원(오라·정예·아군), 등장 연출 어두운 원 | 생성 순, 알파/가산 |
+| 1 | 바닥 장식 | 장판(조각 흩뿌리기 포함), 예고(원·선), 발밑 원(`foot_ring`), 등장 연출 어두운 원 | 생성 순, 알파/가산 |
 | 2 | 시체 | `CorpseLayer` | 오래된 순 |
 | 3 | 획득물 | 보석·금화·물약·상자(빛 기둥은 7층) | 알파 |
 | 4 | 유닛·벽 | 주인공·적·**안쪽 벽 기둥·바닥 위 조각·아치 덧그림**(7.6) | **y 정렬**(7.4), 벽 불투명(가려진 유닛은 6층 뒤 윤곽선 — 7.6, 2026-11-13), 알파(+발광은 7층에서 가산 두 번째 그리기) |
 | 5 | 앞둘레 턱 | **앞에 걸을 수 있는 칸이 하나도 없는 막힌 칸**(앞둘레 턱 줄)의 기둥·덧그림. 그다음 맵 밖 앞쪽(se·sw 변 바깥)의 입장 중 유닛 | 칸 줄 순. 주인공 가림 반투명 판정 대상(7.6) |
 | 6 | 빛·안개 | 빛 지도에 안개(보임·기억·검정)를 합친 뒤 곱하기(7.7·7.10, v0.5) | 곱하기 |
-| 7 | 발광 | 투사체, 폭발·맞음 이펙트, 장판 이펙트의 빛 부분, 보석 빛, 정예 발광·번쩍임 덧그림, **예고(원·선)의 테두리를 한 번 더** | 이펙트 정의의 `blend`(기본 보통), 주인공 투사체는 가산 한 겹 더, 적 투사체는 붉은 테(7.5), 예고 테두리는 알파 0.6 의 2px 선 |
+| 7 | 발광 | 투사체, 폭발·맞음 이펙트, 장판 이펙트의 빛 부분, 보석 빛, 정예·우두머리의 입체 오라와 피격 효과, **예고(원·선)의 테두리를 한 번 더** | 이펙트 정의의 `blend`(기본 보통), 주인공 투사체는 가산 한 겹 더, 적 투사체는 붉은 테(7.5), 블랙애시 불화살과 뼈의 군주 영혼 구체는 `EnemyMagic` 전용 셰이더와 이동 광원, 예고 테두리는 알파 0.6 의 2px 선 |
 | 8 | 화면 효과 | 낮은 체력 붉은 비네트, 광폭화 맥동 | 알파 |
 | 9 | 월드 UI | 이름(정예·우두머리), 주인공 발밑 체력 막대, 보스 아래 표시, 피해 숫자 | `PresentRT` 해상도로(글자 선명) |
 | 10 | HUD·오버레이 | 8절 | `PresentRT` 해상도 |
@@ -6409,7 +6413,7 @@ WP6(화면·UI·입력 — 11.1 WP6) 코드가 문서와 다르게 또는 더 �
 | 시퀀서 안쪽 슬롯 | 안쪽 패턴에 **빈 `PartSlot`** 을 넘김(설계 "같은 슬롯") | 순서 패턴은 슬롯 값을 쓰지 않는데, 같은 슬롯을 넘기면 실수로 `Counter`(다음 칸)를 덮을 길이 생긴다 |
 | 순서 검사(13.5-13 보탬) | 조건 없는 패턴은 **그 페이즈의** 순서에 있어야 한다(설계 "어느 순서엔가" 보다 좁게). 순서가 하나도 없는 적은 지금 규칙 그대로(조건 없는 패턴 = 늘 시작 — 합성 시험 정의). 해골왕 데이터는 P2 가 P1 순서 패턴을, P3 가 P2 전용 패턴을 `remove` 로 뺀다 | 페이즈 완성 목록은 앞 페이즈 패턴을 물려받는다 — 그 페이즈 순서에 없는 조건 없는 패턴은 쓰이지 않는 죽은 칸이다 |
 | 없는 순서 ID | 검사기가 먼저 보고(오류 하나), 그때는 부품 표(`EnemyKit.Build` — 같은 경우 예외)를 만들지 않음 | 같은 오류가 두 번 나오지 않게 |
-| 탄 지우기 그림(④) | 지운 탄의 **`hit_effect`**(`pj_sk_orb` = `fx_spark` ×0.6), 앞 24 곳 | 이펙트 ID 를 코드에 박지 않고 탄 정의를 따름 |
+| 탄 지우기 그림(④) | 지운 탄의 **`hit_effect`**(`pj_sk_orb` = `fx_soul_impact` ×0.65), 앞 24 곳 | 이펙트 ID 를 코드에 박지 않고 탄 정의를 따름 |
 | 시야 조건 탄막 | `clear_sight` 패턴의 `barrage` 는 **둘째 파도부터 그 틱에 다시 보고** 안 보이면 그 파도만 버림(파도 0 은 이벤트 프레임이 이미 봄) | 블랙애시 연사(0.18s × 5)가 주인공이 벽 뒤로 돈 뒤에도 쏴 공정성 `unseen_shots` 3(실제 액트 1 씨앗 3 — 기존 시나리오가 잡음). 6.6 "쏘는 순간" 규칙과 같음 |
 | 순간이동 무적 | `InvulnUntilTick = max(지금 값, 시작 + vanish + appear 틱 + 1)`. 페이즈 전환 무적도 `max` 로(지금 값을 줄이지 않음) | 숨은 마지막 틱까지 덮고, 겹친 무적이 짧아지지 않게 |
 | 순간이동 끝 틱 | 그 틱 EnemyThink 7번(이동 의도)을 건너뛰고 `Hold` | 행동이 끝난 틱에 걷기 의도가 나가 나타날 자리에서 1px 밀렸다 |

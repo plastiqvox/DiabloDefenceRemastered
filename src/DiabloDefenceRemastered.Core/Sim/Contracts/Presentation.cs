@@ -10,8 +10,24 @@ namespace DiabloDefenceRemastered.Core.Sim.Contracts;
 public readonly record struct FxEvent(int Tick, EffectDef Def, Vector2 Pos, float Scale, Rgb Tint, float Radius = 0f, Vector2 Dir = default,
                                       string? ProjectileId = null, int Level = 1);
 
+/// <summary>투사체가 막힌 마지막 지면 좌표. 벽 표면 효과에만 쓴다.</summary>
+public readonly record struct WallImpact(int Tick, Vector2 Pos, Element Element, float Radius, uint Seed);
+
 /// <summary>피해 숫자. 같은 대상 0.1s 합치기는 게임 쪽.</summary>
-public readonly record struct DamageNumber(int Tick, EntityId Target, Vector2 Pos, int Value, bool Crit, bool ToHero);
+public readonly record struct DamageNumber(int Tick, EntityId Target, Vector2 Pos, int Value, bool Crit, bool ToHero)
+{
+    // 한 방에 죽으면 그리는 시점에는 대상이 없으므로 맞은 순간의 몸 크기와 방향을 남긴다.
+    public HitImpact Impact { get; init; }
+}
+
+public readonly record struct HitImpact(Vector2 Direction, float Height, float Radius, Element Element, bool Bleeds)
+{
+    public static HitImpact Direct(in DamageRequest hit, Vector2 direction, float height, float radius, Element element, bool bleeds)
+    {
+        if ((hit.Flags & (DamageFlags.FromHazard | DamageFlags.Burn | DamageFlags.Poison)) != 0) return default;
+        return new(direction, height > 0f ? height : radius * 4f, radius, element, bleeds);
+    }
+}
 
 /// <summary>
 /// 적 시체(죽음 애니메이션). 그 순간의 색조·알파·발광을 복사해 간다. Culled 는 내지 않는다.
@@ -113,6 +129,7 @@ public sealed class PresentationBuffer
     /// <summary>소리 신호(7.9). 프레임 끝 PlayScene: FxSystem.Consume → Audio.Consume → Clear.</summary>
     public EventList<CueEvent> Cues { get; } = new(64);
     public EventList<ProjectileTrace> ProjectileTraces { get; } = new(32);
+    public EventList<WallImpact> WallImpacts { get; } = new(16);
 
     public void Effect(in FxEvent e) { if (Enabled) Effects.Add(e); }
     public void Damage(in DamageNumber e) { if (Enabled) DamageNumbers.Add(e); }
@@ -129,5 +146,6 @@ public sealed class PresentationBuffer
         Shakes.Clear();
         Cues.Clear();
         ProjectileTraces.Clear();
+        WallImpacts.Clear();
     }
 }

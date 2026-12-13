@@ -132,7 +132,8 @@ public sealed class BloodPoolRenderer : IDisposable
                     begun = true;
                 }
                 var dest = new Rectangle((int)MathF.Floor(m.Pos.X - r), (int)MathF.Floor(m.Pos.Y - r * 0.5f), (int)MathF.Ceiling(r * 2f), (int)MathF.Ceiling(r));
-                batch.Draw(pixel, dest, new Color(m.Seed, 0f, 0f, alpha));
+                var drying = kind == FloorMarkKind.Blood ? Math.Clamp((time - m.Born) / 17f, 0f, 1f) : 0f;
+                batch.Draw(pixel, dest, new Color(m.Seed, drying, 0f, alpha));
             }
             if (begun) batch.End();
         }
@@ -177,6 +178,84 @@ public sealed class BloodPoolRenderer : IDisposable
                 new Color(ice.Seed, Math.Clamp(age * 3f, 0f, 1f), 0f, fade));
         }
         batch.End();
+    }
+
+    private void SetBuffers(WorldFrame frame, float time, Matrix toTarget, Texture2D ground, Texture2D normals)
+    {
+        var p = _effect.Parameters;
+        p["MatrixTransform"].SetValue(toTarget * Matrix.CreateOrthographicOffCenter(0, ground.Width, ground.Height, 0, 0, -1));
+        p["Depth3D"].SetValue(0f);
+        p["Time"].SetValue(time);
+        p["Camera"].SetValue(frame.Camera.ToXna());
+        p["ViewSize"].SetValue(frame.World.ViewSize.ToXna());
+        p["GroundTexture"].SetValue(ground);
+        p["NormalTexture"].SetValue(normals);
+    }
+
+    /// <summary>가림과 법선이 확정된 뒤 석벽의 색에만 흔적을 남긴다. 방 조명과 시야 처리는 이 다음이다.</summary>
+    public void DrawWallMarks(SpriteBatch batch, Texture2D pixel, SpellSurface surface, WorldFrame frame, float time,
+                              Matrix toTarget, Texture2D ground, Texture2D normals)
+    {
+        SetBuffers(frame, time, toTarget, ground, normals);
+        _effect.CurrentTechnique = _effect.Techniques["Wall"];
+        batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, DepthStencilState.None, null, _effect);
+        foreach (var mark in surface.Walls)
+        {
+            var t = Math.Clamp((time - mark.Tick * World.Dt) / SpellSurface.WallLife(mark.Element), 0f, 1f);
+            var seed = StableHash.ToUnit(mark.Seed);
+            var side = Math.Clamp(28f + mark.Radius * 1.5f, 31f, 48f);
+            var c = mark.Pos - new Vector2(0f, 26f);
+            var kind = mark.Element == Element.Fire ? 0f : mark.Element == Element.Cold ? 0.5f : 1f;
+            BatchX.Blit(batch, pixel, new RectF(c.X - side, c.Y - side, c.X + side, c.Y + side), pixel.Bounds,
+                new Color(seed, kind, side / 64f, t));
+            if (mark.Element == Element.Lightning)
+            {
+                var pulse = 0.7f + 0.3f * MathF.Sin(time * 43f + seed * MathF.Tau);
+                frame.ShortLights.Add(new PointLight(mark.Pos, 73f, new Rgb(117, 173, 255), 0.76f * pulse * (1f - t), 26f));
+            }
+        }
+        batch.End();
+    }
+
+    public void DrawFractures(SpriteBatch batch, Texture2D pixel, RoomReactions reactions, WorldFrame frame, float time,
+                              Matrix toTarget, Texture2D ground, Texture2D normals, Texture2D light)
+    {
+        SetBuffers(frame, time, toTarget, ground, normals);
+        _effect.Parameters["RoomLight"].SetValue(light);
+        _effect.CurrentTechnique = _effect.Techniques["Fracture"];
+        batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, DepthStencilState.None, null, _effect);
+        DrawPatches(batch, pixel, frame.View, time, reactions.Chips, 0.42f);
+        batch.End();
+    }
+
+    public void DrawWater(SpriteBatch batch, Texture2D pixel, RoomReactions reactions, WorldFrame frame, float time,
+                          Matrix toTarget, Texture2D ground, Texture2D normals, Texture2D light, Texture2D? puddles)
+    {
+        SetBuffers(frame, time, toTarget, ground, normals);
+        _effect.Parameters["RoomLight"].SetValue(light);
+        _effect.Parameters["WaterField"].SetValue(puddles ?? pixel);
+        _effect.Parameters["HasPuddles"].SetValue(puddles is null ? 0f : 1f);
+        _effect.CurrentTechnique = _effect.Techniques["Surface"];
+        batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, DepthStencilState.None, null, _effect);
+        DrawPatches(batch, pixel, frame.View, time, reactions.Steps, RoomReactions.StepLife);
+        DrawPatches(batch, pixel, frame.View, time, reactions.Sparks, RoomReactions.CurrentLife);
+        DrawPatches(batch, pixel, frame.View, time, reactions.Steam, RoomReactions.SteamLife);
+        batch.End();
+    }
+
+    private static void DrawPatches(SpriteBatch batch, Texture2D pixel, RectF view, float time, IReadOnlyList<RoomReactions.Patch> patches, float life)
+    {
+        for (var i = 0; i < patches.Count; i++)
+        {
+            var mark = patches[i];
+            var r = mark.Radius;
+            var c = mark.Pos;
+            var steam = mark.Kind is RoomReactions.Kind.Steam or RoomReactions.Kind.MixedSteam;
+            var rect = new RectF(c.X - r, c.Y - r * (steam ? 1.5f : 0.5f), c.X + r, c.Y + r * 0.5f);
+            if (rect.X1 < view.X0 || rect.X0 > view.X1 || rect.Y1 < view.Y0 || rect.Y0 > view.Y1) continue;
+            var age = Math.Clamp((time - mark.Born) / life, 0f, 1f);
+            BatchX.Blit(batch, pixel, rect, pixel.Bounds, new Color(mark.Seed, (int)mark.Kind * 0.25f, r / 128f, age));
+        }
     }
 
     private readonly Microsoft.Xna.Framework.Vector4[] _ripples = new Microsoft.Xna.Framework.Vector4[BloodRipples.PerPool];

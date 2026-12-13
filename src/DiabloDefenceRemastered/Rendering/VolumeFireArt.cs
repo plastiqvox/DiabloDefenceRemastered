@@ -30,6 +30,7 @@ public sealed class VolumeFireArt : IDisposable
 
     private readonly Effect _effect;
     private readonly Texture3D _noise;
+    internal Texture3D NoiseVolume => _noise;
     private RenderTarget2D? _hazeCopy;
     private readonly List<Flame> _flames = new(32);
     private enum FlameKind { Wall, Torch, Candle, Brazier, Cast }

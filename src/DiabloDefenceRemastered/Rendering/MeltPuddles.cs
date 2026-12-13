@@ -46,6 +46,7 @@ public sealed class MeltPuddles : IDisposable
     private MeltPuddles(GraphicsDevice device, Effect fx) => (_device, _fx) = (device, fx);
 
     public bool HasAny => _items.Count > 0;
+    public Texture2D? WaterField { get; private set; }
 
     public static MeltPuddles? TryLoad(GraphicsDevice device, IAppLog log)
     {
@@ -73,7 +74,11 @@ public sealed class MeltPuddles : IDisposable
         _items.Add(new Puddle(key, pos, born, radius, (byte)(StableHash.Of((uint)key, (uint)(key >> 32)) & 0xFF)));
     }
 
-    public void Clear() => _items.Clear();
+    public void Clear()
+    {
+        _items.Clear();
+        WaterField = null;
+    }
 
     private static float Grow(float age)
     {
@@ -96,7 +101,8 @@ public sealed class MeltPuddles : IDisposable
             var r = Extent(p, age);
             var local = new Vector2((pos.X - p.Pos.X) / r, (pos.Y - p.Pos.Y) / (r * 0.5f));
             if (local.Length() > StepInside * Grow(age)) continue;
-            p.Ripples[p.Next] = new XnaVector4(local.X, local.Y, now, 0f);
+            var variation = StableHash.ToUnit(StableHash.Of(p.Seed, (uint)(now * World.TicksPerSecond)));
+            p.Ripples[p.Next] = new XnaVector4(local.X, local.Y, now, variation);
             p.Next = (p.Next + 1) % p.Ripples.Length;
             p.LastRipple = now;
         }
@@ -108,6 +114,7 @@ public sealed class MeltPuddles : IDisposable
     /// </summary>
     public void Draw(SpriteBatch batch, Texture2D pixel, RenderTarget2D world, Matrix toTarget, Texture2D? ground, Vector2 camera, Vector2 viewSize, float now)
     {
+        WaterField = null;
         if (now < _lastNow - 0.5f) _items.Clear();
         _lastNow = now;
         _items.RemoveAll(p => now - p.Born > Life);
@@ -160,6 +167,7 @@ public sealed class MeltPuddles : IDisposable
         batch.End();
         _device.SetRenderTarget(world);
         if (x1 <= x0) return;
+        WaterField = _field;
 
         // ② 물: 웅덩이들을 덮는 사각형 하나 — 물 양이 문턱을 넘는 곳만, 사본을 굴절해 비춤
         prm["Camera"]?.SetValue(camera.ToXna());

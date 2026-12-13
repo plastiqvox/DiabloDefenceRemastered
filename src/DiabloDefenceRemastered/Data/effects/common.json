@@ -82,14 +82,18 @@
     { "id": "fx_hydra", "sprite": "hydra_idle", "frames": [1, 12], "loop": true, "frame_time": 0.08, "scale": 1.0, "blend": "alpha",
       "attack": { "sprite": "hydra_attack", "frames": [1, 12], "frame_time": 0.035 },
       "light": { "fx": "embers", "color": [255, 150, 60], "radius_mul": 12.0 } },
-    // 우두머리 오라(2026-11-18): 발밑 반복 그림(접두사 overlay — 그리기가 늘 그림)·오라가 주인공을 칠 때 그림
-    { "id": "fx_aura_might",      "sprite": "d2_aura_might",      "frames": [1, 15], "loop": true, "frame_time": 0.06, "scale": 1.4, "blend": "additive" },
-    { "id": "fx_aura_defiance",   "sprite": "d2_aura_defiance",   "frames": [1, 15], "loop": true, "frame_time": 0.06, "scale": 1.4, "blend": "additive" },
-    { "id": "fx_aura_fanatic",    "sprite": "d2_aura_fanatic",    "frames": [1, 30], "loop": true, "frame_time": 0.05, "scale": 1.4, "blend": "additive" },
-    { "id": "fx_aura_holyfire",   "sprite": "d2_aura_holyfire",   "frames": [1, 19], "loop": true, "frame_time": 0.06, "scale": 1.4, "blend": "additive" },
-    { "id": "fx_aura_holyfreeze", "sprite": "d2_aura_holyfreeze", "frames": [1, 15], "loop": true, "frame_time": 0.07, "scale": 1.4, "blend": "additive" },
-    { "id": "fx_aura_holyshock",  "sprite": "d2_aura_holyshock",  "frames": [1, 14], "loop": true, "frame_time": 0.06, "scale": 1.4, "blend": "additive" },
-    { "id": "fx_aura_conviction", "sprite": "d2_aura_conviction", "frames": [1, 21], "loop": true, "frame_time": 0.06, "scale": 1.4, "blend": "additive" },
+    { "id": "fx_ash_impact", "procedural": "ash_impact", "tint": [255, 148, 43],
+      "light": { "color": [255, 135, 40], "radius_mul": 1.6, "duration": 0.22, "intensity": 0.48 } },
+    { "id": "fx_soul_impact", "procedural": "soul_impact", "tint": [255, 58, 48],
+      "light": { "color": [248, 45, 42], "radius_mul": 2.1, "duration": 0.26, "intensity": 0.62 } },
+    // 우두머리는 오라를 몸에 두르고 버프를 받은 적은 같은 색을 낮게 두른다.
+    { "id": "fx_aura_might", "procedural": "enemy_aura", "loop": true, "tint": [255, 90, 70] },
+    { "id": "fx_aura_defiance", "procedural": "enemy_aura", "loop": true, "tint": [120, 200, 255] },
+    { "id": "fx_aura_fanatic", "procedural": "enemy_aura", "loop": true, "tint": [255, 210, 90] },
+    { "id": "fx_aura_holyfire", "procedural": "enemy_aura", "loop": true, "tint": [255, 140, 60] },
+    { "id": "fx_aura_holyfreeze", "procedural": "enemy_aura", "loop": true, "tint": [140, 200, 255] },
+    { "id": "fx_aura_holyshock", "procedural": "enemy_aura", "loop": true, "tint": [190, 210, 255] },
+    { "id": "fx_aura_conviction", "procedural": "enemy_aura", "loop": true, "tint": [200, 120, 255] },
     { "id": "fx_hit_holyfire",  "sprite": "d2_hit_holyfire",  "frames": [1, 18], "loop": false, "frame_time": 0.04, "blend": "additive",
       "light": { "fx": "embers", "color": [255, 150, 60], "radius_mul": 2.0, "duration": 0.3 } },
     { "id": "fx_hit_holyshock", "sprite": "d2_hit_holyshock", "frames": [1, 20], "loop": false, "frame_time": 0.03, "blend": "additive",
@@ -123,7 +127,7 @@
     { "id": "pj_enemy_arrow", "sprite": "exe_arrow", "scale": 0.9, "blend": "alpha",
       "radius": 4, "speed": 260, "range": 350, "blocked_by_obstacles": true, "pierce": 1,
       "light": { "fx": "wind", "color": [230, 215, 190], "radius": 45, "intensity": 0.3, "height": 30 } },
-    // 단계 2(wp4 — 이번에 한해 이 파일은 wp4). 기획 13.7: 불화살 farrow1..16(4프레임) ×0.9, 반경 5, 240px/s, 380px, 장애물 막힘, 맞으면 fx_spark(폭발 피해 없음) — 블랙애시 불화살 부채
+    // 일반 불화살은 블랙애시의 전용 불화살과 별개다.
     { "id": "pj_fire_arrow", "sprite": "farrow", "scale": 0.9, "blend": "alpha",
       "radius": 5, "speed": 240, "range": 380, "blocked_by_obstacles": true, "pierce": 1, "hit_effect": "fx_spark",
       "light": { "fx": "embers", "color": [255, 150, 70], "radius": 90, "intensity": 0.6, "height": 36 } },   // 불화살 빛(2026-11-13)

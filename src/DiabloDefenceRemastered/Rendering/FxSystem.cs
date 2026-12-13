@@ -27,7 +27,9 @@ public sealed class FxSystem : IWorldBound
     private readonly List<ShakeEvent> _shakes = [];
 
     public DamageNumberPool Numbers { get; } = new();
+    internal HitImpactArt Impacts { get; } = new();
     public SpellSurface Surface { get; } = new();
+    public RoomReactions Reactions { get; } = new();
 
     public ReadOnlySpan<ActiveFx> Effects => _effects.AsSpan(0, _effectCount);
 
@@ -44,27 +46,61 @@ public sealed class FxSystem : IWorldBound
     public void Consume(PresentationBuffer buffer, int stageTick)
     {
         var now = stageTick * World.Dt;
+        Reactions.Advance(stageTick);
+        if (_world is { } world)
+        {
+            var hero = world.Hero;
+            if (!hero.Dead) Reactions.Walk(BloodFootprints.HeroKey, hero.PrevPos, hero.Pos, stageTick);
+            foreach (var enemy in world.Enemies.Items)
+                if (enemy.IsAlive && enemy.LiftTime <= 0f && Vector2.DistanceSquared(hero.Pos, enemy.Pos) < 480f * 480f)
+                    Reactions.Walk(enemy.Id, enemy.PrevPos, enemy.Pos, stageTick);
+            // 불길은 서리 위에 새로 놓이거나, 타는 중에 얼음이 닿아도 반응한다.
+            foreach (var h in world.Hazards.Items)
+                if (!h.Removed && h.Effect?.Id is FireWallSpan.EffectId or VolumeFireArt.MeteorFireId &&
+                    (stageTick - h.SpawnTick) % 33 == 0)
+                    Reactions.ContactAt(h.Pos, h.Radius, now, true);
+        }
+        foreach (ref readonly var impact in buffer.WallImpacts.AsSpan())
+        {
+            Surface.HitWall(impact);
+            if (impact.Element == Element.Lightning) Reactions.Arc(impact.Pos, now);
+            else Reactions.ContactAt(impact.Pos, 24f, now, impact.Element == Element.Fire);
+        }
         foreach (ref readonly var trace in buffer.ProjectileTraces.AsSpan())
+        {
+            Reactions.Arc(trace.To, now);
             if (trace.Def.Id == "pj_charged_bolt") ChargedBolts.Add(trace);
             else
             {
                 LightningBolts.Add(trace);
                 Surface.Track(trace);
             }
+        }
         LightningBolts.Expire(now);
         ChargedBolts.Expire(now);
         foreach (ref readonly var e in buffer.Effects.AsSpan())
         {
             AddEffect(e);
             Surface.Impact(e);
-            // 그을음(2026-11-29): 불씨 빛 + 흔들림이 붙은 이펙트 = 불 폭발(파이어볼·메테오)
-            // 바닥 용암이 대신하는 폭발(2026-12-02 사용자 "둥근 자국이 인위적" — 파이어볼, LavaImpactId)은 남기지 않음
-            if (e.Def.Light is { Fx: LightFx.Embers } && e.Def.Shake is not null && e.Def.Id != LavaImpactId)
-                Marks.AddScorch(e.Pos, e.Radius > 0f ? e.Radius : 40f * (e.Scale > 0f ? e.Scale : 1f), now);
+            if (e.Def.Light is { Fx: LightFx.Embers } && e.Def.Shake is not null)
+            {
+                var radius = e.Radius > 0f ? e.Radius : 48f;
+                Reactions.Blast(e.Pos, radius, now);
+                Reactions.ContactAt(e.Pos, radius, now, true);
+                // 용암이 있는 파이어볼은 석판 균열과 파편만 남긴다. 나머지는 넓은 검댕도 남긴다.
+                if (e.Def.Id != LavaImpactId)
+                    Marks.AddScorch(e.Pos, e.Radius > 0f ? e.Radius : 40f * (e.Scale > 0f ? e.Scale : 1f), now);
+            }
+            else if (e.Def.Light is { Fx: LightFx.Frost } || e.Def.Procedural == FrostNovaArt.Impact)
+                Reactions.ContactAt(e.Pos, Math.Max(27f, e.Radius), now, false);
         }
         foreach (ref readonly var d in buffer.DamageNumbers.AsSpan())
         {
             Numbers.Add(d);
+            Impacts.Add(d);
+            if (d.Impact.Element == Element.Lightning) Reactions.Arc(d.Pos, now);
+            if (d.Impact.Element is Element.Fire or Element.Cold)
+                Reactions.ContactAt(d.Pos, 18f, now, d.Impact.Element == Element.Fire);
             // 피 자국(2026-11-29): 피가 나는 적의 큰 타격
             if (!d.ToHero && _world?.Enemies.Get(d.Target) is { Def.Bleeds: true } hit)
                 Marks.AddHit(d.Target, d.Pos, d.Value, hit.MaxHp, d.Crit, now);
@@ -157,8 +193,10 @@ public sealed class FxSystem : IWorldBound
         _flashStrength = 0f;
         FlashRadiusMultiplier = 1f;
         Numbers.Clear();
+        Impacts.Clear();
         Marks.Clear();
         Surface.Clear();
+        Reactions.Clear();
         LightningBolts.Clear();
         ChargedBolts.Clear();
         Particles.Clear();

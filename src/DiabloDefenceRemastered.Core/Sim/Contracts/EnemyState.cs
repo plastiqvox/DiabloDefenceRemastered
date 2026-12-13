@@ -44,7 +44,7 @@ public struct EnemyVisual
     public bool ForceShown;
     /// <summary>자폭 예고 진행률(0~1). 실제 행동 시계가 멈추면 점화 연출도 멈춘다.</summary>
     public float Ignition;
-    /// <summary>발밑 버프 그림(<c>BuffDef.Overlay</c>) — 버프 번호 + 1, 0 = 없음(2026-11-18 오라 받는 적 표시).</summary>
+    /// <summary>받은 오라 표시(<c>BuffDef.Overlay</c>) — 버프 번호 + 1, 0 = 없음.</summary>
     public int BuffOverlay;
 }
 

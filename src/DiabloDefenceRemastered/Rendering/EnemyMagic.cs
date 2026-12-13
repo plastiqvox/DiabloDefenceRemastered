@@ -1,0 +1,157 @@
+using Microsoft.Xna.Framework.Graphics;
+using Color = Microsoft.Xna.Framework.Color;
+using Matrix = Microsoft.Xna.Framework.Matrix;
+
+namespace DiabloDefenceRemastered.Rendering;
+
+/// <summary>적 탄막과 등급 오라. 시뮬레이션의 위치를 보간해 점광원과 그림이 한 중심을 따라간다.</summary>
+internal sealed class EnemyMagic : IDisposable
+{
+    private readonly record struct Shot(Vector2 Foot, Vector2 Direction, float Lift, float Size, float Seed, float Age, Rgb Tint);
+    private readonly record struct Veil(Vector2 Foot, float Width, float Height, float Phase, Rgb Tint, float Alpha);
+    private readonly List<Shot> _arrows = new(24), _souls = new(80), _hits = new(12);
+    private readonly List<Veil> _veils = new(16);
+    private Effect? _shader;
+    private Texture3D? _ownedNoise;
+
+    public void Load(GraphicsDevice device, IAppLog log, Texture3D? sharedNoise)
+    {
+        try
+        {
+            _shader = new Effect(device, File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Shaders", "EnemyMagic.mgfxo")));
+            // 화염과 같은 잡음을 읽는다. 화염 셰이더를 못 읽은 경우에만 별도로 만든다.
+            _shader.Parameters["NoiseVolume"].SetValue(sharedNoise ?? (_ownedNoise = VolumeFireArt.NoiseTexture(device)));
+            log.Info("ENEMYMAGIC shader=on");
+        }
+        catch (Exception e)
+        {
+            Dispose();
+            log.Info($"ENEMYMAGIC shader=off fallback=primitives reason=\"{e.Message}\"");
+        }
+    }
+
+    public void Begin()
+    {
+        _arrows.Clear();
+        _souls.Clear();
+        _hits.Clear();
+        _veils.Clear();
+    }
+
+    public bool AddProjectile(WorldFrame f, Projectile p, CarriedLightDef light, float interpolation)
+    {
+        if (light.Fx is not (LightFx.AshArrow or LightFx.SoulOrb)) return false;
+        var arrow = light.Fx == LightFx.AshArrow;
+        var foot = Vector2.Lerp(p.PrevPos, p.Pos, interpolation);
+        var dir = p.Vel.LengthSquared() > 0.001f ? Vector2.Normalize(p.Vel) : Vector2.UnitX;
+        var age = Math.Max(0f, p.Age - (1f - interpolation) * World.Dt);
+        var seed = StableHash.ToUnit(StableHash.Of(p.Id.Key));
+        var pulse = MathF.Sin(age * (arrow ? 31f : 9f) + seed * MathF.Tau);
+        var lift = light.Height + (arrow ? 0f : 1.4f * pulse);
+        var size = arrow ? 1f : p.Radius + 2.5f;
+        (arrow ? _arrows : _souls).Add(new Shot(foot, dir, lift, size, seed, age, light.Color));
+        f.ShortLights.Add(new PointLight(foot, light.Radius, light.Color, light.Intensity * (1f + 0.12f * pulse), lift));
+        return true;
+    }
+
+    public bool AddImpact(WorldFrame f, ActiveFx fx, EffectLightDef light, float interpolation)
+    {
+        var ev = fx.Event;
+        if (ev.Def.Procedural is not ("ash_impact" or "soul_impact")) return false;
+        var t = (f.StageTick - ev.Tick + interpolation) * World.Dt / (light.Duration ?? fx.Life);
+        if (t < 0f || t >= 1f) return true;
+        var seed = StableHash.ToUnit(StableHash.Of((uint)ev.Tick, (uint)ev.Pos.X, (uint)ev.Pos.Y));
+        _hits.Add(new Shot(ev.Pos, ev.Dir, 21f, 32f * fx.Scale, seed, t, ev.Def.Tint));
+        f.ShortLights.Add(new PointLight(ev.Pos, 48f * fx.Scale * light.RadiusMul, light.Color, light.Intensity * (1f - t), 21f));
+        return true;
+    }
+
+    public void AddAura(World world, Enemy enemy, Vector2 foot, float alpha)
+    {
+        if (!enemy.IsAlive || alpha <= 0f) return;
+        EffectDef? aura = null;
+        for (var i = 0; i < AffixSlots.MaxAffixes; i++)
+            if (enemy.AffixIdx[i] >= 0 && world.Defs.Affixes[enemy.AffixIdx[i]].Overlay is { } overlay)
+            {
+                aura = overlay.Effect.Def;
+                break;
+            }
+
+        var ranked = enemy.Rank != EnemyRank.Normal;
+        var phase = StableHash.ToUnit(StableHash.Of(enemy.Id.Key)) * MathF.Tau;
+        var width = Math.Clamp(enemy.Radius * 1.32f, 18f, 43f);
+        var height = Math.Clamp(enemy.BodyTop * 0.78f, 40f, 122f);
+        if (ranked || aura is not null)
+        {
+            var tint = aura?.Tint ?? enemy.Visual.GlowColor;
+            _veils.Add(new Veil(foot, width, height, phase, tint, alpha * (enemy.Rank == EnemyRank.Unique ? 1f : 0.78f)));
+        }
+        if (aura is null && enemy.Visual.BuffOverlay > 0 && world.Defs.Buffs[enemy.Visual.BuffOverlay - 1].Overlay is { } buff)
+            _veils.Add(new Veil(foot, width * 0.86f, height * 0.46f, phase, buff.Effect.Def.Tint, alpha * 0.48f));
+    }
+
+    public void Draw(SpriteBatch batch, Primitives prim, Matrix world, Int2 size, Texture2D? ground, Vector2 camera, Vector2 viewSize, float time)
+    {
+        if (_veils.Count + _arrows.Count + _souls.Count + _hits.Count == 0) return;
+        if (_shader is null)
+        {
+            // 셰이더 초기화 실패 시에도 피해야 할 탄의 중심은 반드시 보인다.
+            batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.LinearClamp, transformMatrix: world);
+            foreach (var shot in _arrows) BatchX.Centered(batch, prim.Diamond, shot.Foot - Vector2.UnitY * shot.Lift, new Vector2(15f), shot.Tint.ToXna());
+            foreach (var shot in _souls) BatchX.Centered(batch, prim.Circle, shot.Foot - Vector2.UnitY * shot.Lift, new Vector2(2f * shot.Size), shot.Tint.ToXna());
+            foreach (var v in _veils) BatchX.Centered(batch, prim.Light, v.Foot - Vector2.UnitY * v.Height * 0.4f, new Vector2(v.Width * 3f, v.Height), v.Tint.ToXna(0.4f * v.Alpha));
+            batch.End();
+            return;
+        }
+
+        var p = _shader.Parameters;
+        p["MatrixTransform"].SetValue(world * Matrix.CreateOrthographicOffCenter(0, size.X, size.Y, 0, 0, -1));
+        p["Time"].SetValue(time);
+        p["Camera"].SetValue(camera.ToXna());
+        p["ViewSize"].SetValue(viewSize.ToXna());
+        p["Occlude"].SetValue(ground is null ? 0f : 1f);
+        if (ground is not null) p["GroundTexture"].SetValue(ground);
+        if (_veils.Count > 0)
+        {
+            _shader.CurrentTechnique = _shader.Techniques["Veil"];
+            batch.Begin(SpriteSortMode.Immediate, BlendState.AlphaBlend, SamplerState.LinearClamp, null, RasterizerState.CullNone, _shader);
+            foreach (var v in _veils)
+            {
+                p["VeilShape"].SetValue(new Microsoft.Xna.Framework.Vector3(v.Width, v.Height, v.Phase));
+                batch.Draw(prim.Pixel, v.Foot.ToXna(), null, new Color(v.Tint.R, v.Tint.G, v.Tint.B, (byte)(255 * v.Alpha)),
+                    0f, new XnaVector2(0.5f, 0.80f), new XnaVector2(v.Width * 2.8f, v.Height * 1.55f),
+                    SpriteEffects.None, Depth(v.Foot));
+            }
+            batch.End();
+        }
+        DrawShots(batch, prim.Pixel, _arrows, "Arrow", new XnaVector2(88f, 36f), new XnaVector2(0.8f, 0.5f));
+        DrawShots(batch, prim.Pixel, _souls, "Soul", new XnaVector2(8f, 4f), new XnaVector2(0.75f, 0.5f));
+        DrawShots(batch, prim.Pixel, _hits, "Impact", new XnaVector2(2f), new XnaVector2(0.5f));
+    }
+
+    private static float Depth(Vector2 foot) => Math.Clamp(foot.Y / 4096f, 1e-5f, 1f);
+
+    private void DrawShots(SpriteBatch batch, Texture2D pixel, List<Shot> shots, string technique, XnaVector2 span, XnaVector2 origin)
+    {
+        if (shots.Count == 0) return;
+        _shader!.CurrentTechnique = _shader.Techniques[technique];
+        batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.LinearClamp, null, RasterizerState.CullNone, _shader);
+        foreach (var s in shots)
+        {
+            var dir = s.Direction;
+            var data = technique == "Impact" ? new Color(s.Tint.R, s.Tint.G, s.Tint.B, (byte)(255 * s.Age))
+                : new Color(0.5f + dir.X * 0.5f, 0.5f + dir.Y * 0.5f, s.Seed, Math.Min(1f, s.Age * 4f));
+            batch.Draw(pixel, new XnaVector2(s.Foot.X, s.Foot.Y - s.Lift), null, data, MathF.Atan2(dir.Y, dir.X),
+                origin, span * s.Size, SpriteEffects.None, Depth(s.Foot));
+        }
+        batch.End();
+    }
+
+    public void Dispose()
+    {
+        _shader?.Dispose();
+        _ownedNoise?.Dispose();
+        _shader = null;
+        _ownedNoise = null;
+    }
+}

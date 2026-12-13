@@ -174,6 +174,47 @@ public class CombatTests
         Assert.InRange(h.Pos.X, t.Hero.Pos.X - 125f, t.Hero.Pos.X - 70f);
     }
 
+    [Theory]
+    [InlineData(Element.Fire)]
+    [InlineData(Element.Cold)]
+    [InlineData(Element.Lightning)]
+    [InlineData(Element.Magic)]
+    [InlineData(Element.Fire, true)]
+    [InlineData(Element.Cold, false, false)]
+    public void WallImpact_OnlyWhenElementReachesWall(Element element, bool enemyFirst = false, bool presentation = true)
+    {
+        var t = Quiet(presentation);
+        var w = t.World;
+        var origin = t.Hero.Pos;
+        w.Nav = new WallNav(w.Nav, origin.X + 120f);
+        if (enemyFirst) t.AddEnemy(origin + new Vector2(65f, 0f), CombatKit.Skeleton);
+        var p = w.Projectiles.Add();
+        p.Def = CombatKit.PjMm;
+        p.Weapon = CombatKit.MagicMissile() with { Element = element };
+        p.Faction = Faction.Hero;
+        p.Pos = p.PrevPos = origin;
+        p.Motion = MotionKind.Straight;
+        p.Vel = new Vector2(150f / World.Dt, 0f);
+        p.Radius = 6f;
+        p.RangeLeft = 300f;
+        p.TimeLeft = p.Duration = 1f;
+        p.PierceLeft = 1;
+        p.Damage = 1f;
+        t.Step(2);
+        Assert.Equal(0, w.Projectiles.LiveCount);
+        var marks = w.Presentation.WallImpacts.AsSpan();
+        if (enemyFirst || !presentation || element == Element.Magic)
+        {
+            Assert.True(marks.IsEmpty);
+            return;
+        }
+        Assert.Equal(1, marks.Length);
+        Assert.Equal(element, marks[0].Element);
+        Assert.InRange(marks[0].Pos.X - origin.X, 118f, 120f);
+        w.Presentation.Clear();
+        Assert.True(w.Presentation.WallImpacts.AsSpan().IsEmpty);
+    }
+
     [Fact]
     public void OnEnd_DamageFixedAtFire_FromOwnerMultiplier()
     {
@@ -222,6 +263,54 @@ public class CombatTests
         Assert.Equal(t.Hero.Pos, pos);
         Assert.False(w.Hostiles.TryNearestHostile(Faction.Enemy, t.Hero.Pos + new Vector2(100, 0), 50f, out _, out _));
         Assert.False(w.Hostiles.TryNearestHostile(Faction.Hero, t.Hero.Pos, 50f, out _, out _));
+    }
+
+    [Fact]
+    public void HeroHit_UsesAttackerWhenKnockbackIsMissing()
+    {
+        var t = Quiet();
+        var e = t.AddEnemy(t.Hero.Pos + new Vector2(200, 0), CombatKit.Skeleton);
+        t.World.Damage.ToHero(e.Id, 7f, flags: DamageFlags.Chill);
+        t.Step();
+        var hit = t.World.Presentation.DamageNumbers.AsSpan()[0];
+        Assert.True(hit.ToHero && hit.Impact.Bleeds);
+        Assert.Equal(Element.Cold, hit.Impact.Element);
+        Assert.True(hit.Impact.Direction.X < -0.9f);
+        Assert.True(hit.Impact.Height > 0f);
+    }
+
+    [Fact]
+    public void LethalHit_PreservesImpactAfterRemoval()
+    {
+        var t = Quiet();
+        var e = t.AddEnemy(t.Hero.Pos + new Vector2(200, 0), CombatKit.Skeleton);
+        var target = e.Id;
+        e.BodyTop = 84f;
+        var bleeds = e.Def.Bleeds;
+        t.World.Damage.ToEnemy(target, 100f, 0f, 0f, 0, new Vector2(0f, -3f), flags: DamageFlags.Cold);
+        t.Step();
+        Assert.False(t.World.Enemies.TryGet(target, out _));
+        var hit = t.World.Presentation.DamageNumbers.AsSpan()[0];
+        Assert.Equal(target, hit.Target);
+        Assert.Equal(-Vector2.UnitY, hit.Impact.Direction);
+        Assert.Equal(84f, hit.Impact.Height);
+        Assert.Equal(Element.Cold, hit.Impact.Element);
+        Assert.Equal(bleeds, hit.Impact.Bleeds);
+    }
+
+    [Theory]
+    [InlineData(DamageFlags.FromHazard)]
+    [InlineData(DamageFlags.Burn)]
+    [InlineData(DamageFlags.Poison)]
+    public void PeriodicDamage_ShowsNumberWithoutImpact(DamageFlags flags)
+    {
+        var t = Quiet();
+        var e = t.AddEnemy(t.Hero.Pos + new Vector2(200, 0), CombatKit.Skeleton);
+        t.World.Damage.ToEnemy(e.Id, 7f, 0f, 0f, 0, flags: flags);
+        t.Step();
+        var hit = t.World.Presentation.DamageNumbers.AsSpan()[0];
+        Assert.True(hit.Value > 0);
+        Assert.Equal(default, hit.Impact);
     }
 
     [Fact]

@@ -482,11 +482,19 @@ float4 BallPS(VSOut i) : COLOR0
 // 가닥 난수(x = 굵기·기울기·밑동 거리, y = 방향·높이) — 코드(VolumeFireArt.BlobSeed)가 정해 넘긴다. 가닥마다 같은 자리로 광원을 띄우려고
 float4 BlobSeeds[BLOBS];
 
+float2 HeroFoot;
+bool OnHero(float2 world, float groundY)
+{
+    return abs(groundY - HeroFoot.y) < 0.1 && abs(world.x - HeroFoot.x) < 38.0;
+}
+
 float4 BurstPS(VSOut i) : COLOR0
 {
     float seed = i.Color.r * 37.0;
-    float strength = i.Color.a;
-    if (Hidden(i.World)) return float4(0, 0, 0, 0);
+    float groundY = GroundAt(i.World);
+    if (groundY > FootY + 2.0) return 0;
+    // 가산 성분이 강한 폭발은 캐릭터 위에서만 약하게 비친다.
+    float strength = i.Color.a * (OnHero(i.World, groundY) ? 0.10 : 1.0);
     float a = saturate(Age);
     float X = (i.Tex.x - 0.5) * 4.8;
     float Y = i.Tex.y * 2.6 - 2.2;            // 위 −, 발 0
@@ -538,13 +546,12 @@ float4 BurstPS(VSOut i) : COLOR0
 
 // 불타는 해골. 가슴의 불덩이가 옆으로 터진 뒤 뜨거운 부분은 솟고 겉은 검은 연기로 식는다.
 // 등각 시선(고도 30도)을 따라 앞에서 뒤로 밀도를 쌓는다. 한 단위는 자폭 반경.
-float2 HeroFoot;
 float4 DetonationPS(VSOut i) : COLOR0
 {
     float groundY = GroundAt(i.World);
     if (groundY > FootY + 2.0) return 0;
     // 바로 옆에서 터져도 주인공의 자세를 읽을 수 있게 몸에 겹친 화염만 줄인다.
-    float cover = abs(groundY - HeroFoot.y) < 0.1 && abs(i.World.x - HeroFoot.x) < 38.0 ? 0.32 : 1.0;
+    float cover = OnHero(i.World, groundY) ? 0.32 : 1.0;
     float a = saturate(Age);
     float2 screen = i.Tex * float2(2.6, 2.5) - float2(1.3, 1.85);
     float seed = i.Color.r * 17.0;

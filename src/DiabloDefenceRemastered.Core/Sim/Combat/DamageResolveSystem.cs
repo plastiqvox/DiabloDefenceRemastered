@@ -58,7 +58,13 @@ public sealed class DamageResolveSystem : ISimSystem
             e.HitFlashTime = HitFlash;
             e.LastHurtTick = world.Tick;
             world.Events.Current.HitLanded.Add(new HitLanded(r.Attacker, e.Id, applied));
-            world.Presentation.Damage(new DamageNumber(world.Tick, e.Id, e.Pos, applied, crit, false));
+            var incoming = dir;
+            if (incoming == Vector2.Zero && r.From == Faction.Hero && Vector2.DistanceSquared(e.Pos, world.Hero.Pos) > 1e-6f)
+                incoming = Vector2.Normalize(e.Pos - world.Hero.Pos);
+            world.Presentation.Damage(new DamageNumber(world.Tick, e.Id, e.Pos, applied, crit, false)
+            {
+                Impact = HitImpact.Direct(r, incoming, e.BodyTop, e.Radius, element, e.Def.Bleeds)
+            });
             world.Presentation.Cue(new CueEvent(world.Tick, CueKind.EnemyHit, e.Pos, e.Def, e.Id));
             if (r.WeaponSlot >= 0 && r.WeaponSlot < world.RunStats.DamageByWeapon.Length) world.RunStats.DamageByWeapon[r.WeaponSlot] += applied;
             Weapons.Procs.OnHit(world, e, r);   // 무기 CC·원소 교차(2026-12-03 재편)
@@ -132,7 +138,14 @@ public sealed class DamageResolveSystem : ISimSystem
             world.RunStats.DamageTaken += applied;
             world.Events.Current.HeroDamaged.Add(new HeroDamaged(r.Attacker, applied, (int)MathF.Ceiling(MathF.Max(0f, hero.Hp))));
             world.Events.Current.HitLanded.Add(new HitLanded(r.Attacker, EntityId.Hero, applied));
-            world.Presentation.Damage(new DamageNumber(world.Tick, EntityId.Hero, hero.Pos, applied, false, true));
+            var incoming = dir;
+            if (incoming == Vector2.Zero && world.Enemies.TryGet(r.Attacker, out var source) && Vector2.DistanceSquared(hero.Pos, source.Pos) > 1e-6f)
+                incoming = Vector2.Normalize(hero.Pos - source.Pos);
+            var element = (r.Flags & (DamageFlags.Chill | DamageFlags.Cold)) != 0 ? Element.Cold : Element.Magic;
+            world.Presentation.Damage(new DamageNumber(world.Tick, EntityId.Hero, hero.Pos, applied, false, true)
+            {
+                Impact = HitImpact.Direct(r, incoming, world.HeroClass?.Sprites.Def?.BodyHeight ?? 0f, hero.Radius, element, true)
+            });
             world.Presentation.Cue(new CueEvent(world.Tick, CueKind.HeroHurt, hero.Pos, null));
             if (bodyHit) CountHiddenHit(world, r.Attacker);
             Weapons.Procs.OnHeroHurt(world);   // 수호자: 30% 아래로 내려오면 보호막

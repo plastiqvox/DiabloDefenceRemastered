@@ -385,7 +385,7 @@ public sealed record CommandAuraParams
     public required DefRef<BuffDef> Buff { get; init; }
     /// <summary>참이면 정의 rank miniboss·boss 에게도 건다(기본 거짓 — 6.5, MVP 데이터에 참 없음).</summary>
     public bool IncludeBosses { get; init; }
-    /// <summary>참이면 자기에게도 건다(우두머리 오라 접두사 — 디아2 오라처럼 우두머리도 받고 발밑 고리가 보임, 2026-11-14).</summary>
+    /// <summary>참이면 오라를 쓰는 우두머리 자신도 버프를 받는다.</summary>
     public bool IncludeSelf { get; init; }
 }
 

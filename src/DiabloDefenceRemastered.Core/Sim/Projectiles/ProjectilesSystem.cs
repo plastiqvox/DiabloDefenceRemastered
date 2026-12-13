@@ -163,6 +163,19 @@ public sealed class ProjectilesSystem : ISimSystem
             var ended = p.Faction == Faction.Hero ? HitEnemies(world, p, from, to) : HitHero(world, p, from, to);
             if (!ended && p.Motion != MotionKind.Orbit)
             {
+                // 같은 틱에 먼저 적에게 맞아 사라지거나 튕긴 탄은 벽까지 닿지 않았다.
+                if (blocked && p.BouncesLeft == bounces && world.Presentation.Enabled)
+                {
+                    var element = p.Weapon?.Element ?? (p.Def.Light?.Fx switch
+                    {
+                        LightFx.AshArrow or LightFx.Embers => Element.Fire,
+                        LightFx.Frost => Element.Cold,
+                        LightFx.Arcs => Element.Lightning,
+                        _ => Element.Magic
+                    });
+                    if (element is Element.Fire or Element.Cold or Element.Lightning)
+                        world.Presentation.WallImpacts.Add(new WallImpact(world.Tick, to, element, p.Radius, StableHash.Of(p.Id.Key, (uint)world.Tick)));
+                }
                 p.RangeLeft -= Vector2.Distance(from, p.Pos);
                 p.TimeLeft -= World.Dt;
                 ended = blocked || p.RangeLeft <= 0f || p.TimeLeft <= 1e-5f;

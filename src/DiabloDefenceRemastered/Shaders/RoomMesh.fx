@@ -27,6 +27,7 @@ float NormalStrength;
 float NormalLength;   // 법선 패스에 적는 법선 길이 — 1 = 보통, 0.75 = 앞 두 변 벽 front 표시(LightAdd 가 감싸는 빛으로 비춤, 2026-12-03 — 예전엔 알파 0 "법선 없음")
 float4 Roughness;     // 홈·닳은 면 거칠기, 질감 밝기의 하한·상한
 float Wet;            // 1 = 젖은 바닥 얼룩
+float SurfaceTime;
 float ParallaxScale;  // 바닥 입체감(패럴랙스) 깊이 — 질감 UV 단위(0 = 끔). 2026-11-29
 float2 ParallaxRange; // 색 질감 밝기 → 높이: x 이하 = 가장 깊음(틈), y 이상 = 돌 윗면
 float3 CutPos;        // 주인공 발(월드 px x, y), z = 켜짐(1)
@@ -177,12 +178,64 @@ float3 AgedStone(float3 stone, float2 tile)
     return stone * lerp(float3(1, 1, 1), float3(0.76, 0.32, 0.24), stain);
 }
 
+float WetHash(float2 cell)
+{
+    return frac(sin(floor(dot(cell, float2(1271, 3117))) * 0.1) * 43758.5453);
+}
+
+// 삼각 격자 꼭짓점에서 뻗는 작은 물결의 기울기. 꼭짓점마다 방향을 바꾸고 경계에서 매끄럽게 잦아든다.
+float2 WaveSlope(float2 cell, float2 d)
+{
+    float3 h = frac(cell.xyx * float3(0.1031,0.1030,0.0973));
+    h += dot(h,h.yzx+33.33);
+    float2 dir = frac((h.xx+h.yz)*h.zy)*2-1;
+    float w = max(0,0.5-dot(d,d));
+    return w*w*w*(w*dir-8*dot(d,dir)*d);
+}
+
+float2 WaterSlope(float2 p)
+{
+    float2 cell = floor(p+(p.x+p.y)*0.3660254);
+    float2 d = p-cell+(cell.x+cell.y)*0.2113249;
+    float2 next = d.x>d.y ? float2(1,0) : float2(0,1);
+    return 22*(WaveSlope(cell,d) + WaveSlope(cell+next,d-next+0.2113249)
+               + WaveSlope(cell+1,d-0.5773503));
+}
+
+float BasinNoise(float2 q)
+{
+    float2 c = floor(q);
+    float2 t = smoothstep(0,1,frac(q));
+    return lerp(lerp(WetHash(c),WetHash(c+float2(1,0)),t.x),
+                lerp(WetHash(c+float2(0,1)),WetHash(c+1),t.x),t.y);
+}
+
+// 같은 높이와 방 좌표를 색·법선 패스에서 공유한다. 낮은 줄눈에 먼저 고이고 마른 돌등은 남는다.
+float WaterFilm(float2 tile, float luma)
+{
+    float wet = BasinNoise(tile*0.45);
+    float detail = BasinNoise(float2(tile.x*1.79+tile.y, tile.y*1.79-tile.x));
+    float low = 1-smoothstep(0.315,0.448,luma);
+    float level = wet*0.88 + low*0.36 + (detail-0.5)*0.23;
+    return 0.24*smoothstep(0.38,0.69,level) + 0.76*smoothstep(0.58,0.75,level);
+}
+
 float4 ColorPS(VSOut i) : COLOR0
 {
     Cutaway(i.Iso);
     float4 c = MatColor;
-    if (HasDiffuse > 0.5) c *= tex2D(DiffuseSampler, ParallaxUV(i));
-    if (Wet > 0.5) c.rgb = AgedStone(c.rgb, i.Iso.xy);
+    float4 diffuse = HasDiffuse > 0.5 ? tex2D(DiffuseSampler, ParallaxUV(i)) : float4(1,1,1,1);
+    c *= diffuse;
+    if (Wet > 0.5)
+    {
+        float film = WaterFilm(i.Iso.xy, dot(diffuse.rgb,float3(0.299,0.587,0.114)));
+        c.rgb = AgedStone(c.rgb, i.Iso.xy) * lerp(float3(1,1,1), float3(0.48,0.61,0.69), film);
+        // 물이 맞닿은 돌의 한쪽에만 빛이 얇게 맺힌다. 완만한 습기와 깊은 곳은 제외한다.
+        float edge = smoothstep(0.27,0.55,film)*(1-smoothstep(0.55,0.90,film));
+        // 한 픽셀 사이에 깊이가 급변하는 돌의 잔무늬에는 반짝이는 점을 찍지 않는다.
+        float lip = edge*saturate((ddy(film)+0.42*ddx(film))*6)*(1-smoothstep(0.13,0.45,fwidth(film)));
+        c.rgb += float3(0.34,0.39,0.43)*lip;
+    }
     if (SealRed > 0.0)
     {
         // 문장의 금실만 물들인다. 바탕 천과 금속의 닳은 결은 그대로 남긴다.
@@ -202,11 +255,6 @@ float4 GroundPS(VSOut i) : COLOR0
     float hi = floor(v / 256.0);
     float lo = v - hi * 256.0;
     return float4(hi / 255.0, lo / 255.0, 0, 1);
-}
-
-float WetHash(float2 cell)
-{
-    return frac(sin(floor(dot(cell, float2(1271, 3117))) * 0.1) * 43758.5453);
 }
 
 float4 NormalPS(VSOut i) : COLOR0
@@ -231,16 +279,15 @@ float4 NormalPS(VSOut i) : COLOR0
     float wetness = 0.0;
     if (Wet > 0.5)
     {
-        // 젖은 얼룩: 하위 칸 몇 개 크기의 부드러운 무늬 — 고인 자리는 번들, 마른 자리는 덜
-        float2 q = i.Iso.xy * 0.45;
-        float2 c = floor(q);
-        float2 t = frac(q);
-        t = t * t * (3.0 - 2.0 * t);
-        float a = WetHash(c), b = WetHash(c + float2(1, 0));
-        float cc = WetHash(c + float2(0, 1)), d = WetHash(c + float2(1, 1));
-        float wet = lerp(lerp(a, b, t.x), lerp(cc, d, t.x), t.y);
-        wetness = smoothstep(0.35, 0.78, wet);
-        roughness -= (0.09 + 0.16 * wear) * wetness;
+        wetness = WaterFilm(i.Iso.xy,luma);
+        roughness = lerp(roughness,0.32,wetness);
+        // 서로 다른 방향으로 흐르는 두 크기의 파문. 큰 굴곡을 따라 잔물결이 휘고 얕은 곳은 잠잠하다.
+        float2 q = float2(i.Iso.x-i.Iso.y,i.Iso.x+i.Iso.y);
+        float2 swell = WaterSlope(q*float2(0.93,1.24) + SurfaceTime*float2(0.13,-0.18));
+        float2 crossFlow = float2(0.8*q.x+0.6*q.y,0.8*q.y-0.6*q.x);
+        float2 fine = WaterSlope(crossFlow*2.62 + 0.24*swell + SurfaceTime*float2(-0.31,0.12));
+        float2 slope = (0.083*swell + 0.048*fine)*(0.36+0.64*wetness);
+        f = normalize(lerp(f,float3(slope,1),wetness*0.89));
     }
     // 기존 법선 알파 규약 유지. LightAdd에서 같은 구간으로 GGX 거칠기를 복원한다.
     float shine = saturate((0.85 - roughness) / (0.85 - 0.16));

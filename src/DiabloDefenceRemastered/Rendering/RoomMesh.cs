@@ -315,6 +315,7 @@ public sealed class RoomMeshRenderer : IDisposable
     public const string FrontPart = "front";
     /// <summary>앞벽 표시 법선 길이(보통 1, 유닛 0.5 — 8비트 버퍼에서도 셋이 갈린다).</summary>
     public const float FrontNormalLength = 0.75f;
+    public float SurfaceTime { get; set; }
 
     /// <summary>
     /// 가림 걷기(2026-11-24 "주인공을 가리는 벽 반투명"): 주인공 발(월드 px). 있으면 그보다 앞에 선 벽·기둥의 몸 둘레를 격자 무늬로 걸러 낸다(세 패스 같은 무늬).
@@ -339,6 +340,7 @@ public sealed class RoomMeshRenderer : IDisposable
         p["IsoN"]?.SetValue((float)iso.N);
         p["IsoH16"]?.SetValue(iso.H + 16f);
         p["CameraY"]?.SetValue(cameraY);
+        if (pass == Pass.Normal) p["SurfaceTime"]?.SetValue(SurfaceTime);
         if (pass == Pass.Color)
             p["WearTexture"]?.SetValue(_floorWear ??= FloorWear.Create(device));
         p["NormalStrength"]?.SetValue(NormalStrength);

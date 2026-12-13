@@ -17,6 +17,8 @@ public sealed class SpellSurface : IDisposable
     internal Queue<Scar> Scars { get; } = new(ScarCap);
     internal Queue<Frost> Ice { get; } = new(FrostCap);
     internal Queue<Wake> Wakes { get; } = new(WakeCap);
+    private const int WallCap = 48;
+    internal List<WallImpact> Walls { get; } = new(WallCap);
     private readonly List<Wave> _waves = new(16);
     private readonly Texture2D[] _masks = new Texture2D[FrostNovaArt.MaxWaves];
     private readonly Color[] _maskData = new Color[FrostNovaArt.MaskSize];
@@ -30,9 +32,32 @@ public sealed class SpellSurface : IDisposable
         Scars.Clear();
         Ice.Clear();
         Wakes.Clear();
+        Walls.Clear();
         _waves.Clear();
         _lastTick = -1;
     }
+
+    internal void HitWall(in WallImpact hit)
+    {
+        // 연사로 같은 자리가 검게 쌓이지 않게 가까운 흔적은 수명만 갱신한다.
+        for (var i = Walls.Count - 1; i >= 0; i--)
+        {
+            var mark = Walls[i];
+            if (mark.Element != hit.Element || Vector2.DistanceSquared(mark.Pos, hit.Pos) > 14f * 14f) continue;
+            Walls.RemoveAt(i);
+            Walls.Add(mark with { Tick = hit.Tick, Radius = Math.Max(mark.Radius, hit.Radius) });
+            return;
+        }
+        if (Walls.Count == WallCap) Walls.RemoveAt(0);
+        Walls.Add(hit);
+    }
+
+    internal static float WallLife(Element element) => element switch
+    {
+        Element.Fire => 22f,
+        Element.Cold => 8f,
+        _ => 0.85f
+    };
 
     public void Track(in ProjectileTrace trace)
     {
@@ -63,6 +88,8 @@ public sealed class SpellSurface : IDisposable
     {
         var tick = frame.StageTick;
         var time = (tick + interpolation) * World.Dt;
+        for (var i = Walls.Count - 1; i >= 0; i--)
+            if (time - Walls[i].Tick * World.Dt >= WallLife(Walls[i].Element)) Walls.RemoveAt(i);
         while (Scars.TryPeek(out var s) && time - s.Born >= ScarLife) Scars.Dequeue();
         while (Ice.TryPeek(out var f) && time - f.Born >= FrostLife) Ice.Dequeue();
         while (Wakes.TryPeek(out var w) && time - w.Born >= WakeLife) Wakes.Dequeue();

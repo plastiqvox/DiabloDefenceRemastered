@@ -31,6 +31,36 @@ public sealed class BossRoomScenarioTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void BossProjectiles_HaveIndependentLightsAndProceduralHits()
+    {
+        foreach (var (id, radius, impact) in new[] { ("pj_sk_orb", 5f, "soul_impact"), ("pj_sk_orb_big", 10f, "soul_impact"), ("pj_ash_arrow", 5f, "ash_impact") })
+        {
+            var shot = Real.Projectiles.Get(id);
+            Assert.Null(shot.Sprite);
+            Assert.Equal(radius, shot.Radius);
+            Assert.True(shot.Light is { Height: > 0, Intensity: > 0 });
+            Assert.Equal(id == "pj_ash_arrow" ? LightFx.AshArrow : LightFx.SoulOrb, shot.Light.Fx);
+            Assert.Equal(impact, shot.HitEffect!.Effect.Def.Procedural);
+            Assert.Null(shot.HitEffect.Effect.Def.Sprite);
+        }
+        Assert.NotNull(Real.Projectiles.Get("pj_fire_arrow").Sprite);
+    }
+
+    [Fact]
+    public void AuraAffixes_AndBuffsUseSameProceduralEffect()
+    {
+        foreach (var id in new[] { "aura_might", "aura_fanatic", "aura_defiance", "aura_holy_fire", "aura_holy_freeze", "aura_holy_shock", "aura_conviction" })
+        {
+            var affix = Real.Affixes.Get(id);
+            var overlay = affix.Overlay!.Effect.Def;
+            Assert.Null(overlay.Sprite);
+            Assert.Equal("enemy_aura", overlay.Procedural);
+            Assert.Equal(affix.Glow, overlay.Tint);
+            if (Real.Buffs.TryGet(id, out var buff)) Assert.Same(overlay, buff.Overlay!.Effect.Def);
+        }
+    }
+
+    [Fact]
     public void RealData_SkeletonKing_ThreePhases_StrictLoad_SlotsWithin12()
     {
         var defs = Real;

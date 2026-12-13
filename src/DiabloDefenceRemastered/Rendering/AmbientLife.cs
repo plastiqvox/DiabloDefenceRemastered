@@ -1,3 +1,4 @@
+using DiabloDefenceRemastered.Core.Art;
 using DiabloDefenceRemastered.Core.Map;
 using Microsoft.Xna.Framework.Graphics;
 using Color = Microsoft.Xna.Framework.Color;
@@ -123,7 +124,7 @@ public sealed class AmbientLife : IDisposable
     /// 그린다(빛 곱하기 앞 — 유닛·벽과 같은 층, 이미 시작한 batch). <paramref name="depth"/> = 3D 방이면 깊이 값(발 y / 4096 — 방 메시가 가림).
     /// <paramref name="view"/> = 보이는 월드 사각형, <paramref name="time"/> = 스테이지 초, <paramref name="grid"/> = 쥐 길 찾기.
     /// </summary>
-    public void Draw(SpriteBatch batch, Texture2D dot, Texture2D ring, RectF view, float time, bool depth, ArenaGrid grid, Vector2 hero)
+    public void Draw(SpriteBatch batch, Texture2D dot, Texture2D ring, RectF view, float time, bool depth, ArenaGrid grid, Vector2 hero, RoomReactions reactions)
     {
         float Layer(float footY) => depth ? Math.Clamp(footY / 4096f, 1e-5f, 1f) : 0f;
         var dotSrc = new Rectangle(0, 0, dot.Width, dot.Height);
@@ -157,14 +158,18 @@ public sealed class AmbientLife : IDisposable
             }
             else
             {
-                var k = (t - fall) / RippleTime;
+                // 물방울마다 세기와 뒤따르는 파문 간격을 바꾼다. 한 번 번지는 동안은 같은 값을 쓴다.
+                var dropId = (uint)MathF.Floor((time + phase) / period);
+                var strength = StableHash.ToUnit(StableHash.Of((uint)(phase * 1000f), dropId));
+                var k = (t - fall) / (RippleTime * (0.74f + 0.26f * strength));
                 if (k >= 1f) continue;
                 for (var r = 0; r < 2; r++)
                 {
-                    var kr = k - r * 0.22f;
+                    var kr = k - r * (0.16f + 0.13f * strength);
                     if (kr <= 0f) continue;
-                    var rad = 2f + RippleRadius * (1f - (1f - kr) * (1f - kr)) * (r == 0 ? 1f : 0.7f);
-                    batch.Draw(ring, g.ToXna(), null, Water.ToXna(0.85f * (1f - kr) * (1f - kr)), 0f, new XnaVector2(ring.Width * 0.5f, ring.Height * 0.5f),
+                    var rad = 2f + RippleRadius * (0.68f + 0.46f * strength) * (1f - (1f - kr) * (1f - kr)) * (r == 0 ? 1f : 0.7f);
+                    var alpha = (r == 0 ? 0.69f : 0.44f * strength) * (1f - kr) * (1f - kr);
+                    batch.Draw(ring, g.ToXna(), null, Water.ToXna(alpha), 0f, new XnaVector2(ring.Width * 0.5f, ring.Height * 0.5f),
                         new XnaVector2(rad * 2f / ring.Width, rad / ring.Height), SpriteEffects.None, Layer(g.Y));
                 }
                 if (k < 0.25f)   // 튀는 물 알갱이 셋
@@ -182,6 +187,8 @@ public sealed class AmbientLife : IDisposable
         {
             if (!Seen(hook, 80f)) continue;
             var swing = ChainSwing * MathF.Sin((time + phase) * MathF.Tau / period) + 0.02f * MathF.Sin((time + phase) * 2.7f);
+            var gust = reactions.Gust(new Vector2(hook.X, footY), time);
+            swing += 0.29f * gust.X + 0.1f * gust.Y;
             var dir = new Vector2(MathF.Sin(swing), MathF.Cos(swing));
             var links = (int)(length / LinkStep);
             for (var i = 0; i <= links; i++)

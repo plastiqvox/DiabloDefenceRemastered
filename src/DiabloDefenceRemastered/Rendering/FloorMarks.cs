@@ -57,7 +57,7 @@ public sealed class FloorMarks
     public void AddDeath(Vector2 pos, float now)
     {
         var jitter = new Vector2(((float)_rng.NextDouble() * 2f - 1f) * 5f, ((float)_rng.NextDouble() * 2f - 1f) * 2.5f);
-        Add(new FloorMark(FloorMarkKind.Blood, pos + jitter, BloodMaxRadius * (0.85f + 0.3f * (float)_rng.NextDouble()), (float)_rng.NextDouble(), now));
+        Add(new FloorMark(FloorMarkKind.Blood, pos + jitter, BloodMaxRadius * (1.35f + 0.4f * (float)_rng.NextDouble()), (float)_rng.NextDouble(), now));
     }
 
     private void Add(in FloorMark m)

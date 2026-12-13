@@ -1,3 +1,4 @@
+using DiabloDefenceRemastered.Core.Art;
 using DiabloDefenceRemastered.Core.Map;
 using Microsoft.Xna.Framework.Graphics;
 using Color = Microsoft.Xna.Framework.Color;
@@ -6,10 +7,11 @@ using XnaVector3 = Microsoft.Xna.Framework.Vector3;
 
 namespace DiabloDefenceRemastered.Rendering;
 
-/// <summary>납골당의 고정 장식. 방마다 한 번만 배치하고 방 메시의 깊이와 조명을 공유한다.</summary>
+/// <summary>방마다 한 번 배치한다. 거미줄은 양쪽 고정점을 유지하고 가운데 실만 충격에 휜다.</summary>
 internal sealed class OssuaryDetails : IDisposable
 {
     private Vertex[] _webs = [], _bones = [];
+    private Vertex[] _silkMesh = [];
     private Texture2D? _silk, _ivory;
     private bool _loaded;
     public string Summary => $"webs={_webs.Length / 6} bones={_bones.Length / 6}";
@@ -74,6 +76,7 @@ internal sealed class OssuaryDetails : IDisposable
                 grid.BlocksWalk(x + 1, y) || grid.BlocksWalk(x, y + 1)) Scatter(x, y);
         }
         _webs = webs.ToArray();
+        _silkMesh = new Vertex[_webs.Length * 4];
         _bones = bones.ToArray();
     }
 
@@ -91,7 +94,34 @@ internal sealed class OssuaryDetails : IDisposable
         dest.Add(c); dest.Add(b); dest.Add(d);
     }
 
-    public void Draw(GraphicsDevice device, string assetRoot, Effect effect, DepthStencilState depth)
+    private void BendSilk(RoomReactions reactions, float time)
+    {
+        for (var i = 0; i < _webs.Length; i += 6)
+        {
+            var mid = (_webs[i].Position + _webs[i + 1].Position) * 0.5f;
+            var gust = reactions.Gust(new Vector2(mid.X, mid.Z * 4096f), time);
+            Vertex At(int row, float u)
+            {
+                var a = _webs[i + row];
+                var b = _webs[i + (row == 0 ? 1 : 5)];
+                var p = XnaVector3.Lerp(a.Position, b.Position, u);
+                var flex = u * (1f - u) * (row == 0 ? 12f : 44f);
+                p.X += gust.X * flex;
+                p.Y += (gust.Y * 0.6f - MathF.Abs(gust.X) * 0.25f) * flex;
+                return new Vertex(p, a.Color, XnaVector2.Lerp(a.TextureCoordinate, b.TextureCoordinate, u));
+            }
+            for (var j = 0; j < 4; j++)
+            {
+                var k = i * 4 + j * 6;
+                _silkMesh[k] = At(0, j * 0.25f);
+                _silkMesh[k + 1] = _silkMesh[k + 4] = At(0, (j + 1) * 0.25f);
+                _silkMesh[k + 2] = _silkMesh[k + 3] = At(2, j * 0.25f);
+                _silkMesh[k + 5] = At(2, (j + 1) * 0.25f);
+            }
+        }
+    }
+
+    public void Draw(GraphicsDevice device, string assetRoot, Effect effect, DepthStencilState depth, RoomReactions reactions, float time)
     {
         if (_webs.Length == 0 && _bones.Length == 0) return;
         if (!_loaded)
@@ -105,7 +135,8 @@ internal sealed class OssuaryDetails : IDisposable
         device.RasterizerState = RasterizerState.CullNone;
         device.SamplerStates[0] = SamplerState.LinearClamp;
         DrawLayer(_bones, _ivory);
-        DrawLayer(_webs, _silk);
+        if (reactions.HasGust) BendSilk(reactions, time);
+        DrawLayer(reactions.HasGust ? _silkMesh : _webs, _silk);
 
         Texture2D? Load(string file)
         {

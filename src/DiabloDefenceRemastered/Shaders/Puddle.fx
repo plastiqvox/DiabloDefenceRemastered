@@ -98,13 +98,14 @@ float4 FieldPS(VSOut i) : COLOR0
         if (age >= 0.0 && age < RIPPLE_LIFE)
         {
             float2 v = p - Ripples[k].xy;
-            float dist = length(v);
+            float variation = Ripples[k].w;
+            float dist = length(v) + (v.x*v.y)*(variation-0.5)*0.36;
             float life = 1.0 - age / RIPPLE_LIFE;
-            float r1 = age * RIPPLE_SPEED;
+            float r1 = age * RIPPLE_SPEED * (0.85 + 0.33*variation);
             float w = 0.035 + age * 0.05;
             float g1 = exp(-((dist - r1) * (dist - r1)) / (w * w));
-            float r2 = max(0.0, r1 - 0.16);
-            float g2 = exp(-((dist - r2) * (dist - r2)) / (w * w)) * 0.5;
+            float r2 = max(0.0, r1 - 0.12 - 0.08*variation);
+            float g2 = exp(-((dist - r2) * (dist - r2)) / (w * w)) * (0.18 + 0.32*variation);
             float g = (g1 + g2) * life * life;
             ring += g;
             push += (dist > 0.0001 ? v / dist : float2(0.0, 0.0)) * g;
@@ -163,10 +164,12 @@ float4 WaterPS(VSOut i) : COLOR0
     float deep = saturate((F.r - thr) / 0.6);
     float rim = 1.0 - smoothstep(thr + 0.03, thr + 0.14, F.r);   // 가장자리 띠(젖은 자국 — 살짝 어둡게)
 
-    // 잔물결: 월드에 붙은 두 겹(겹친 웅덩이도 이어짐) + 밟기 물결 밀림 + 가장자리 휨
-    float2 q = i.World * float2(0.09, 0.18);
-    float2 slope = float2(sin(q.y * 1.3 + Time * 1.6), cos(q.x * 1.1 - Time * 1.3)) * 0.35
-                 + float2(cos((q.x + q.y) * 1.9 - Time * 2.2), sin((q.x - q.y) * 1.6 + Time * 1.9)) * 0.18;
+    // 겹친 웅덩이는 한 수면을 공유한다. 서로 다른 크기의 흐름을 섞어 격자 무늬를 피한다.
+    float2 q = i.World * float2(0.049, 0.098);
+    float2 skew = float2(q.x*0.8+q.y*0.6,q.y*0.8-q.x*0.6);
+    float2 flow = float2(Noise(q+Time*float2(0.24,-0.16)), Noise(skew+Time*float2(-0.13,0.31)))-0.5;
+    float2 fine = skew*2.33 + flow*0.77 + Time*float2(-0.38,-0.22);
+    float2 slope = flow*0.82 + (float2(Noise(fine),Noise(fine.yx+7.19))-0.5)*0.46;
     slope = slope * smoothstep(0.0, 0.4, deep) + F.gb * 1.6 - float2(fx, fy) * 1.0;
 
     float2 uv = i.Screen + slope * float2(1.0, 0.5) * RefractUv;
@@ -174,7 +177,7 @@ float4 WaterPS(VSOut i) : COLOR0
     float lum = dot(under, float3(0.299, 0.587, 0.114));
 
     // 물 몸: 젖은 바닥처럼 비치되 조금 어둡고(가운데 조금 더) 아주 살짝 차갑게, 가장자리는 젖은 자국처럼 살짝 더 어둡게
-    float3 water = under * lerp(0.84, 0.74, deep) * float3(0.97, 0.99, 1.03) * (1.0 - rim * 0.10);
+    float3 water = under * lerp(0.85, 0.67, deep) * float3(0.89, 0.96, 1.02) * (1.0 - rim * 0.10);
 
     // 반사(2026-12-01 사용자 "물웅덩이에 반사"): 서 있는 것(벽·기둥·유닛)의 바닥선 거울상. 등각 정사영이라 바닥 F 위 높이 h 인 점은 화면 F.y − hK,
     // 거울상은 F.y + hK — 이 웅덩이 픽셀(y)에 비치는 것은 화면 y_s = 2·F.y − y 인 물체 픽셀. 바닥 y 버퍼(그 픽셀이 선 바닥 y)로 위쪽을 훑어
@@ -208,6 +211,10 @@ float4 WaterPS(VSOut i) : COLOR0
     float spec = pow(saturate(dot(nrm, normalize(float3(-0.35, -0.55, 0.76)))), 90.0);
     float shine = 0.15 + 1.4 * lum;
     float3 hi = float3(0.80, 0.88, 1.0) * (spec * 0.6 + F.a * 0.18) * shine * smoothstep(0.0, 0.25, deep);
+    // 얕은 가장자리 중 한쪽과 물결의 마루에만 빛이 끊겨 맺힌다.
+    float lip = rim * saturate((fy+0.35*fx)*3.5);
+    float crest = smoothstep(0.10,0.42,flow.y+0.47*flow.x);
+    hi += float3(0.59,0.78,0.95)*smoothstep(0.0006,0.018,lum)*(0.058*lip+0.044*crest*crest*deep);
     return float4((water + hi) * m, m);
 }
 

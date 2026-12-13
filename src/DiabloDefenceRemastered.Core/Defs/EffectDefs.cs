@@ -81,6 +81,10 @@ public enum LightFx : byte
     Wind,
     /// <summary>포탈: 빛점이 둘레를 돌며 빨려 들어가 떠오름(열려 있는 동안 계속).</summary>
     Portal,
+    /// <summary>블랙애시 불화살. 화살촉과 연기·불티를 함께 그린다.</summary>
+    AshArrow,
+    /// <summary>뼈의 군주 영혼 구체. 구면과 흐르는 마력을 함께 그린다.</summary>
+    SoulOrb,
 }
 
 /// <summary>투사체 <c>projectiles[]</c> (설계서 6.4, 기획 13.7). 반경 = 맞음 판정 원.</summary>

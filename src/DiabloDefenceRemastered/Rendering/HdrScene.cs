@@ -47,6 +47,13 @@ public sealed class HdrScene : IDisposable
         Pass(batch, _copy!, world, null);
     }
 
+    public Effect LightEffect(RenderTarget2D world)
+    {
+        _scene.CurrentTechnique = _scene.Techniques["Light"];
+        _scene.Parameters["MatrixTransform"]?.SetValue(Matrix.CreateOrthographicOffCenter(0, world.Width, world.Height, 0, 0, -1));
+        return _scene;
+    }
+
     public void Bloom(SpriteBatch batch, RenderTarget2D world, float strength)
     {
         Ensure(batch.GraphicsDevice, world.Width, world.Height);
@@ -74,9 +81,20 @@ public sealed class HdrScene : IDisposable
     /// HDR 전 표시 색 기준으로 만들어져 선형 월드에 그대로 그리면 옅고 뿌옇게 보이고 블룸도 잃었다 — 이 구간 안에서 예전처럼 그린 뒤 <see cref="FromDisplay"/> 로 되돌린다.
     /// 안개·빛줄기처럼 선형으로 고친 것과 파이어볼(HDR 발광)은 구간 밖에서 그린다.
     /// </summary>
-    public void ToDisplay(SpriteBatch batch, RenderTarget2D world) => Convert(batch, world, "ToDisplay");
+    public void ToDisplay(SpriteBatch batch, RenderTarget2D world, Texture2D? normals, Texture2D? ground, Vector2 viewSize)
+    {
+        if (normals is null || ground is null)
+        {
+            Convert(batch, world, "ToDisplay");
+            return;
+        }
+        _scene.Parameters["FloorNormals"].SetValue(normals);
+        _scene.Parameters["GroundTexture"].SetValue(ground);
+        _scene.Parameters["ViewSize"].SetValue(viewSize.ToXna());
+        Convert(batch, world, "WetDisplay");
+    }
 
-    /// <summary>표시 색 구간 끝: 정확히 거꾸로(sRGB → 선형, ACES 역함수 ÷ 노출). 바탕은 왕복해 그대로이고, 하얗게 그린 효과는 1 을 넘어 블룸을 받는다.</summary>
+    /// <summary>표시 색 구간 끝. 겹친 효과의 밝은 부분을 완만하게 눌러 색을 보존한 뒤 선형으로 되돌린다.</summary>
     public void FromDisplay(SpriteBatch batch, RenderTarget2D world) => Convert(batch, world, "FromDisplay");
 
     private void Convert(SpriteBatch batch, RenderTarget2D world, string technique)

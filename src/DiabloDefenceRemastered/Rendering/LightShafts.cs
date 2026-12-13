@@ -1,4 +1,5 @@
 using System.Globalization;
+using DiabloDefenceRemastered.Core.Art;
 using Microsoft.Xna.Framework.Graphics;
 using Color = Microsoft.Xna.Framework.Color;
 using Matrix = Microsoft.Xna.Framework.Matrix;
@@ -203,7 +204,7 @@ public sealed class LightShafts : IDisposable
     /// 먼지를 지금 걸린 타깃(<c>WorldRT</c>)에 더한다. <paramref name="toTarget"/> = 월드 → 타깃 px.
     /// </summary>
     public void DrawMotes(SpriteBatch batch, Matrix toTarget, Int2 targetSize, ReadOnlySpan<PointLight> lights, Vector2 camera, Vector2 viewSize,
-                          RenderTarget2D ground, float time, float flatHeight)
+                          RenderTarget2D ground, float time, float flatHeight, RoomReactions reactions)
     {
         var dot = _dot;
         Common(camera, viewSize, ground, time);
@@ -220,6 +221,8 @@ public sealed class LightShafts : IDisposable
             // 월드에 붙은 자리: 흐름 + 느린 흔들림, 카메라 둘레 판으로 감아 돈다
             var raw = m.Origin + m.Drift * time + new Vector2(MathF.Sin(time * 0.7f + m.Phase) * 6f, MathF.Cos(time * 0.55f + m.Phase) * 3f);
             var g = origin + new Vector2(Wrap(raw.X - origin.X, span.X), Wrap(raw.Y - origin.Y, span.Y));
+            var gust = reactions.Gust(g, time);
+            g += new Vector2(22f * gust.X, 11f * gust.Y);
             var hgt = Math.Clamp(m.Height + MathF.Sin(time * 0.4f + m.Phase * 1.3f) * 8f, 0f, MoteMaxHeight);
             float r = 0f, gc = 0f, b = 0f;
             foreach (var opening in Openings)

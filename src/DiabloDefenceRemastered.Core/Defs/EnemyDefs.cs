@@ -190,7 +190,7 @@ public sealed record AffixDef : IDef
     public float? Alpha { get; init; }
     /// <summary>몸에 지닌 빛(불꽃·냉기·번개 강화 — 셰이더 빛, 정의 <c>light</c> 가 없을 때).</summary>
     public CarriedLightDef? Light { get; init; }
-    /// <summary>발밑에 늘 도는 그림(2026-11-18 우두머리 오라 — 디아2 오라 그림, 반복 이펙트). 없으면 없음. 그리기만.</summary>
+    /// <summary>우두머리 오라의 표시 효과. 판정과 무관하다.</summary>
     public EffectRef? Overlay { get; init; }
     /// <summary>주인공을 맞히면 냉기 둔화(<c>DamageFlags.Chill</c>, 근접·이 적의 탄 모두).</summary>
     public bool Chill { get; init; }
@@ -219,8 +219,7 @@ public sealed record BuffDef : IDef
     public IReadOnlyDictionary<EnemyStatKey, float> Stats { get; init; } = new Dictionary<EnemyStatKey, float>();
     public Rgb? FootRing { get; init; }
     /// <summary>
-    /// 받는 동안 발밑에 돌리는 그림(2026-11-18 사용자 "오라 영향 받는 애들도 오라 표시"). 우두머리 오라 버프 = 그 오라의 디아2 그림을 작게.
-    /// 있으면 <see cref="FootRing"/> 고리 대신 이것. 오라 주인(접두사 overlay 가 있는 적)은 자기 큰 그림만.
+    /// 오라를 받는 동안 약하게 표시한다. 주인은 자기 오라만 표시하며 <see cref="FootRing"/>보다 우선한다.
     /// </summary>
     public EffectRef? Overlay { get; init; }
     public string? Debuff { get; init; }

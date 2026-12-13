@@ -352,7 +352,7 @@ public sealed class EnemyThinkSystem : ISimSystem
             {
                 var b = e.Buffs[i];
                 if (!b.Active || b.EndTick <= w.Tick) continue;
-                // 그림이 있는 버프(우두머리 오라, 2026-11-18)는 고리 대신 작은 오라 그림 — 오라 주인은 자기 큰 그림이 있어 뺀다
+                // 우두머리 오라는 수혜자에게만 약하게 표시한다. 오라 주인에게는 자기 오라만 남긴다.
                 if (w.Defs.Buffs[b.BuffIndex].Overlay is not null)
                 {
                     if (!HasAffixOverlay(w, e)) v.BuffOverlay = b.BuffIndex + 1;
@@ -368,7 +368,7 @@ public sealed class EnemyThinkSystem : ISimSystem
         e.Visual = v;
     }
 
-    /// <summary>오라 주인인가(접두사 overlay — 발밑 큰 오라 그림이 이미 있음).</summary>
+    /// <summary>접두사의 오라를 직접 두르는 적인가.</summary>
     private static bool HasAffixOverlay(World w, Enemy e)
     {
         for (var i = 0; i < AffixSlots.MaxAffixes; i++)

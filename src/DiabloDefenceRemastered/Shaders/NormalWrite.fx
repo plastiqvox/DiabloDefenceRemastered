@@ -13,6 +13,7 @@
 float4x4 MatrixTransform;
 float4 FrameUV;
 float2 Texel;
+float4 UnitSurface;
 
 texture SpriteTexture;
 sampler2D SpriteSampler = sampler_state
@@ -62,9 +63,21 @@ float4 UnitPS(VSOut input):COLOR0
     float4 c=tex2D(SpriteSampler,input.Tex); clip(c.a-0.5);
     float dx=SpriteHeight(input.Tex+float2(Texel.x,0))-SpriteHeight(input.Tex-float2(Texel.x,0));
     float dy=SpriteHeight(input.Tex+float2(0,Texel.y))-SpriteHeight(input.Tex-float2(0,Texel.y));
-    float3 n=normalize(float3(0,0.8660254,0.5)+float3(-dx,dy*0.5,-dy*0.8660254)*1.6);
     float luminance=dot(c.rgb,float3(0.2126,0.7152,0.0722))/max(c.a,0.001);
     float shine=0.10+0.18*smoothstep(0.35,0.80,luminance);
+    float2 slope=float2(dx,dy)*1.6;
+    if (UnitSurface.z>0)
+    {
+        // 큰 굴곡을 먼저 잡고 작은 픽셀의 요철은 약하게 남긴다. 이웃 프레임은 SpriteHeight에서 차단.
+        float2 r=max(Texel,UnitSurface.xy);
+        float bx=SpriteHeight(input.Tex+float2(r.x,0))-SpriteHeight(input.Tex-float2(r.x,0));
+        float by=SpriteHeight(input.Tex+float2(0,r.y))-SpriteHeight(input.Tex-float2(0,r.y));
+        slope=float2(bx,by)*1.85+float2(dx,dy)*0.85;
+        float chroma=max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b));
+        float edge=smoothstep(0.30,0.78,luminance)*(1-0.75*smoothstep(0.08,0.32,chroma));
+        shine=lerp(UnitSurface.z,UnitSurface.w,edge);
+    }
+    float3 n=normalize(float3(0,0.8660254,0.5)+float3(-slope.x,slope.y*0.5,-slope.y*0.8660254));
     // 길이 절반으로 적는다 = 유닛 표시(2026-12-02) — LightAdd 가 유닛만 감싸는 빛으로(뒤에서 오는 횃불에 새까매지지 않게), Ao 는 유닛을 건너뜀
     return float4(n*0.25+0.5,1-0.4*shine);
 }

@@ -260,16 +260,18 @@ LightOut MainPS(VSOut input)
                 float geometry=(nv/(nv*(1-k)+k))*(nl/(nl*(1-k)+k));
                 float fresnel=0.04+0.96*pow(1-vh,5);
                 spec=distribution*geometry*fresnel/max(4*nv*nl,0.001)*nl*shine*SpecStrength*SpecLight;
+                if (unit) spec=min(spec+0.13*shine*nl*pow(nh,12)*SpecStrength*SpecLight,0.22);
                 // 젖은 석판의 세로 반사. 카메라 쪽으로 늘리고 요철마다 반사선이 끊기게 한다.
                 if (len2 > 0.81 && len2 < 0.985 && n.z > 0.55 && SpecLight > 0.5)
                 {
                     float wet = saturate((0.985-len2)*7.5);
                     float along = (world.y-LightPos.y)/LightRadius;
-                    float across = (world.x-LightPos.x)/LightRadius + n.x*(0.09 + 0.23*saturate(along));
-                    float w = 0.030 + 0.055*saturate(along) + 0.04*(1.0-shine);
-                    float streak = exp(-across*across/(w*w)) * smoothstep(-0.04,0.10,along);
-                    float ripple = saturate(0.48 + n.y*2.8 + n.x*1.7);
-                    spec += streak * wet * (0.10 + 0.90*ripple) * (0.12 + shine) * SpecStrength * 0.65;
+                    float across = (world.x-LightPos.x)/LightRadius + n.x*(0.21 + 0.48*saturate(along));
+                    float width = 0.028 + 0.060*saturate(along) + 0.024*(1.0-shine);
+                    float x = across / width;
+                    float streak = (0.76*exp(-x*x)+0.24*exp(-0.18*x*x))*smoothstep(-0.04,0.10,along);
+                    float ripple = smoothstep(-0.12,0.13,n.y+0.58*n.x);
+                    spec += streak * wet * (0.12 + 0.88*ripple) * (0.10 + shine) * SpecStrength * 0.72;
                 }
             }
         }
@@ -344,7 +346,7 @@ float4 AoPS(VSOut input) : COLOR0
         {
             float h = max(0.0, GroundY(g) - world.y);
             float k = 1.0 - saturate(h / AoWallHeight);
-            ao = 1.0 - AoWall * k * k;
+            ao = 1.0 - AoWall * k * k * (1.45 - 0.25 * k);
             // 안쪽 모서리: 법선의 바닥 성분(법선 틀은 바닥 y × 2 — 월드로는 세로 반)이 있는 면만. 바닥 자리에서 벽 앞으로 6px 나가 좌우를 본다
             float2 nf = normalize(raw).xy;
             float side = length(nf);
@@ -375,9 +377,11 @@ float4 AoPS(VSOut input) : COLOR0
             float a = j + i * 0.7853982;
             float2 dir = float2(cos(a), sin(a) * 0.5);              // 바닥 원(등각이라 세로 반)
             // 실제 발과 기둥 밑동에 닿은 바닥만 좁게 가린다. 위로 들린 팔과 무기에는 그림자를 붙이지 않는다.
-            float2 offset = dir * 4.0;
-            float4 nearG = tex2Dlod(GroundSampler, float4(screenUv + offset / ViewSize, 0, 0));
-            contact += nearG.a * (1.0 - smoothstep(2.0, 8.0, abs(GroundY(nearG) - world.y)));
+            float2 stepUV = dir / ViewSize;
+            float4 nearG = tex2Dlod(GroundSampler, float4(screenUv + stepUV * 2.5, 0, 0));
+            float4 farG = tex2Dlod(GroundSampler, float4(screenUv + stepUV * 7.0, 0, 0));
+            contact += 0.60 * nearG.a * (1.0 - smoothstep(1.0, 5.0, abs(GroundY(nearG) - world.y)))
+                     + 0.40 * farG.a * (1.0 - smoothstep(2.0, 9.0, abs(GroundY(farG) - world.y)));
             occ += 0.5 * saturate(AoHeight(world + dir * 8.0) / 12.0)
                  + 0.3 * saturate(AoHeight(world + dir * 18.0) / 27.0)
                  + 0.2 * saturate(AoHeight(world + dir * 32.0) / 48.0);
@@ -385,7 +389,7 @@ float4 AoPS(VSOut input) : COLOR0
                   + 0.4 * saturate(AoHeight(world + dir * 96.0) / 144.0);
         }
         ao = (1.0 - AoStrength * occ / 8.0) * (1.0 - AoWide * wide / 8.0);
-        ao *= 1.0 - 0.52 * (contact / 8.0);
+        ao *= 1.0 - 0.84 * (contact / 8.0);
     }
     return float4(lerp(1.0, ao, keep).xxx, 1);
 }
