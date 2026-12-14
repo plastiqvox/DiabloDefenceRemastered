@@ -238,8 +238,8 @@ def cut(target, cutter):
 WH = 3.05
 # 앞 두 변 벽 두께(안쪽 면 = 마지막 걷는 칸 가장자리 바로 바깥). 바닥은 벽 바깥 면까지 — 그 밖은 뒤 벽 너머처럼 어둠(앞 문 자리도 — 바닥을 이으면 어둠 속으로 튀어나온 판처럼 보였다)
 FRONT_IN, FRONT_OUT = N - 2.45, N - 1.85
-# ── 바닥(바닥 패스) ──
-floor = box('floor', (-0.5, -FRONT_OUT, -0.2), (FRONT_OUT, 0.5, 0.0), FLOOR, uv=3.4, struct=False)
+# 깨진 틈 아래가 비치지 않게 줄눈을 깐다. 그 위의 석판은 방마다 공유하는 원형을 쓴다.
+box('floor_bed', (-0.5, -FRONT_OUT, -0.2), (FRONT_OUT, 0.5, -.052), MORTAR, struct=False)
 
 # ── 뒤 두 벽(칸 안 얇게): 왼쪽 위 = tx 0 칸(X −0.5..0.1), 오른쪽 위 = ty 0 칸(Y −0.1..0.5) ──
 gates = {g['side'] for g in mdef['layout'].get('gates', [])}
@@ -250,6 +250,28 @@ carvings = []
 def carving(name, pos, size=(1,1,1), rot=(0,0,0)):
     """공유 조각은 방마다 원형을 복제하지 않고 배치만 저장한다. 회전 순서는 Blender XYZ."""
     carvings.append((name, *pos, *size, *rot))
+
+def pave_room():
+    # 가로·세로 10칸 원형을 방 끝에 맞춘다. 긴 판석은 통로 축을 따라가며 왕실은 팔각석을 쓴다.
+    field, aisle = {
+        'a': ('crypt','nave'), 'b': ('weave','crypt'), 'c': ('ruin','crypt'),
+        'd': ('crypt','weave'), 'e': ('ruin','nave'), 'f': ('nave','weave'),
+        'g': ('weave','ruin'), 'h': ('crypt','ruin'), 'royal': ('court','court')
+    }[theme]
+    count = 4 if ROYAL else 3
+    width = (FRONT_OUT+.5)/count
+    for i in range(count):
+        for j in range(count):
+            line = i == 1 or j == 1
+            kind = aisle if line else field
+            turns = int(i == 1) if line else (i+j//2)%2
+            turns += 2*((i+j+int(MIRROR))%2)
+            # 원형의 원점은 왼쪽 아래 모서리. 90도씩 돌린 다음 같은 칸에 맞춘다.
+            ox, oy = ((0,1),(1,1),(1,0),(0,0))[turns]
+            carving('paving_'+kind, ((i+ox)*width-.5,.5-(j+oy)*width,0),
+                    (width/10,width/10,1), (0,0,turns*math.pi/2))
+
+pave_room()
 
 GATE_AT = (N-1)/2   # 작은 방은 15·16, 왕의 묘실은 19·20
 GATE = (GATE_AT-1, GATE_AT+2)
@@ -2055,6 +2077,23 @@ GAME_COL = {'iron': (0.42, 0.36, 0.32, 1), 'wood': (0.95, 0.9, 0.85, 1),    # �
             'bone_stack': (0.62, 0.58, 0.52, 1), 'bone_pile': (0.64, 0.6, 0.54, 1), 'shroud': (0.52, 0.5, 0.46, 1), 'wax': (0.8, 0.76, 0.66, 1)}
 def wstr(f, t):
     b = t.encode('utf-8'); f.write(struct.pack('<i', len(b))); f.write(b)
+def weather_masonry(bm):
+    """아치와 문을 뚫은 뒤, 보이는 큰 벽돌 면에 결을 따라 깎인 턱과 패임을 만든다."""
+    bm.normal_update()
+    faces = [f for f in bm.faces if len(f.verts) == 4 and f.calc_area() > .095
+             and max(f.normal.x,-f.normal.y,f.normal.z) > .96
+             and min(e.calc_length() for e in f.edges) > .16]
+    if not faces: return
+    # 기존 이음새를 건드리지 않도록 새로 생긴 안쪽 고리만 변형한다.
+    border = set(bm.verts)
+    bmesh.ops.inset_individual(bm, faces=faces, thickness=.056, depth=0, use_interpolate=True)
+    bm.normal_update()
+    for v in bm.verts:
+        if v in border: continue
+        x,y,z = v.co
+        grain = math.sin(8*x-5*y+3*z) + .65*math.sin(27*x+19*y+31*z)
+        v.co += v.normal*(.009 + .016*grain)
+
 groups = {}
 for o in sc.objects:
     if o.type != 'MESH' or o.hide_render: continue
@@ -2062,7 +2101,10 @@ for o in sc.objects:
     if not me.polygons: continue
     me = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
     me.transform(o.matrix_world)
-    bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.triangulate(bm, faces=bm.faces[:]); bm.to_mesh(me); bm.free()
+    bm = bmesh.new(); bm.from_mesh(me)
+    if o.name.startswith(('wall_', 'front_', 'blk')) and o.data.materials[0] in (WALL, FRONT):
+        weather_masonry(bm)
+    bmesh.ops.triangulate(bm, faces=bm.faces[:]); bm.to_mesh(me); bm.free()
     has_uv = len(me.uv_layers) > 0
     if has_uv: me.calc_tangents()
     mats = [m.name if m else 'none' for m in o.data.materials] or ['none']
@@ -2087,6 +2129,7 @@ os.makedirs(OUT, exist_ok=True)
 json.dump({'torches': TORCH_TIPS, 'leaks': LEAKS, 'candles': CANDLES}, open(os.path.join(OUT, 'torches.json'), 'w', encoding='utf-8'))   # 횃불 불꽃 자리(Tx, Ty, 높이 — 하위 칸)·앞벽 새는 빛 자리·납골당 촛불 심지 끝
 with open(os.path.join(OUT, 'room.r3d'), 'wb') as f:
     groups.setdefault('gilt', ([], [], {}))
+    groups.setdefault('floor', ([], [], {}))
     f.write(b'R3D2'); f.write(struct.pack('<i', len(carvings)))
     for name, *transform in carvings:
         wstr(f, name)

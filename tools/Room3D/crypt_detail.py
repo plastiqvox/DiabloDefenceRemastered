@@ -1,5 +1,6 @@
 """납골당 조각 원형. Blender -b -P crypt_detail.py -- <출력 폴더> [원형 이름 …]"""
 import math
+import random
 import struct
 import sys
 from math import cos, sin, pi, tau
@@ -13,7 +14,7 @@ from mathutils import Vector
 Z = Vector((0, 0, 1))
 X = Vector((1, 0, 0))
 Y = Vector((0, 1, 0))
-STONE, BRONZE, IRON = range(3)
+STONE, BRONZE, IRON, FLOOR = range(4)
 
 
 def radial(a):
@@ -105,7 +106,7 @@ class Carving:
     def finish(self, name, strength, budget, texture='CLOUDS'):
         bmesh.ops.recalc_face_normals(self.bm, faces=self.bm.faces[:])
         mesh = bpy.data.meshes.new(name)
-        for material in ('wall', 'gilt', 'iron'):
+        for material in ('wall', 'gilt', 'iron', 'floor'):
             mesh.materials.append(bpy.data.materials.get(material) or bpy.data.materials.new(material))
         self.bm.to_mesh(mesh)
         self.bm.free()
@@ -128,12 +129,28 @@ class Carving:
             bpy.ops.object.modifier_apply(modifier=obj.modifiers[0].name)
         if name in ('pier', 'urn', 'spire'):
             self.weather_column(mesh, {'pier': .38, 'urn': -.22, 'spire': .03}[name])
+        if name.startswith('paving_'):
+            # 줄눈 바닥에 가려지는 밑면을 먼저 빼서 윗면과 갈라진 틈에 삼각형을 배분한다.
+            bm = bmesh.new()
+            bm.from_mesh(mesh)
+            hidden = [f for f in bm.faces if all(v.co.z < -.064 for v in f.verts)]
+            bmesh.ops.delete(bm, geom=hidden, context='FACES')
+            bm.to_mesh(mesh)
+            bm.free()
+            mesh.update()
         # 실루엣·단차·패임을 만든 다음 평평한 부분부터 줄인다. 최종 삼각형 수는 파일에 쓰기 직전에 검사한다.
         count = sum(len(p.vertices)-2 for p in mesh.polygons)
         if count > budget:
             reduce = obj.modifiers.new('평면 정리', 'DECIMATE')
             reduce.ratio = budget/count
             bpy.ops.object.modifier_apply(modifier=reduce.name)
+        if name.startswith('paving_'):
+            bm = bmesh.new()
+            bm.from_mesh(mesh)
+            bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
+            bm.to_mesh(mesh)
+            bm.free()
+            mesh.update()
         return mesh
 
 
@@ -250,6 +267,104 @@ def shrine(c):
     c.turn([(.55,.038),(.73,.082),(.808,.131),(.9,.043),(1.08,.014)], BRONZE, 12, 6,.19, origin=-Y*.26)
 
 
+# 바닥 질감에서 줄눈을 피한 석재 안쪽 UV. 물기는 방 좌표를 쓰므로 판을 넘어 이어진다.
+STONE_UV = [(.10,.81,.38,.98),(.11,.60,.45,.77),(.61,.77,.86,.97),
+            (.21,.19,.54,.32),(.66,.39,.97,.51),(.78,.03,.97,.32),
+            (.03,.19,.16,.54),(.14,.02,.70,.14),(.66,.55,.86,.72)]
+
+
+def paving(c, pattern):
+    """10칸 원형. 모서리가 닳은 판과 둘로 갈라진 판의 윗면은 항상 보행면 아래에 둔다."""
+    rng = random.Random('ossuary:'+pattern)
+
+    def block(x, y, w, h, octagon=False, diamond=False):
+        a, b = w/2, h/2
+        corners = []
+        gap = rng.uniform(.009,.016)
+        for sx, sy in ((-1,-1),(1,-1),(1,1),(-1,1)):
+            key = octagon and 2 <= round((x+sx*a)*.7) <= 5 and 2 <= round((y+sy*b)*.7) <= 5
+            cut = min(w,h)*.185 if key else rng.uniform(.028,.065)
+            if not octagon and rng.random() < .16:
+                cut *= 2.6
+            dx, dy = sx*(a-gap), sy*(b-gap)
+            pair = [(dx,dy-sy*cut),(dx-sx*cut,dy)]
+            corners.extend(pair if sx == sy else reversed(pair))
+        outlines = [corners]
+        if not octagon and min(w,h) > .76 and rng.random() < .22:
+            # 양쪽 파단면이 같은 경로를 따르도록 금의 양쪽을 따로 돌린다.
+            line = [(rng.uniform(-.44,.44)*a, (b-gap)*j) for j in (-1,-.35,.13,1)]
+            outlines = [corners[:2]+[(u-.012,v) for u,v in line]+corners[6:],
+                        [(u+.012,v) for u,v in reversed(line)]+corners[2:6]]
+        # 긴 결은 판의 긴 쪽으로 돌린다. 작은 마름모와 좁은 띠의 결도 같은 비율을 유지한다.
+        def mismatch(rect):
+            du,dv = rect[2]-rect[0],rect[3]-rect[1]
+            return abs(abs(math.log(du/dv))-abs(math.log(w/h)))
+        u0,v0,u1,v1 = rng.choice(sorted(STONE_UV,key=mismatch)[:5])
+        swap = (w > h) != (u1-u0 > v1-v0)
+        su,sv = (h,w) if swap else (w,h)
+        unit = min((u1-u0)/su, (v1-v0)/sv, .23)
+        u0 += (u1-u0-su*unit)*.5
+        v0 += (v1-v0-sv*unit)*.5
+        u1,v1 = u0+su*unit,v0+sv*unit
+        if rng.random() < .5: u0,u1 = u1,u0
+        if rng.random() < .5: v0,v1 = v1,v0
+        for outline in outlines:
+            z = rng.uniform(-.022,-.015)
+            tx, ty = rng.uniform(-.005,.005), rng.uniform(-.004,.004)
+            rings = []
+            for level, inset in ((-.105,0),(-.031,0),(0,.031)):
+                ring = []
+                for dx,dy in outline:
+                    u,v = dx*(1-inset/a), dy*(1-inset/b)
+                    rise = z + tx*u/a + ty*v/b
+                    if diamond: u,v = (u-v)*.7071, (u+v)*.7071
+                    ring.append(c.bm.verts.new((x+u,y+v,level if level < -.09 else level+rise)))
+                rings.append(ring)
+            faces = [c.bm.faces.new(rings[0][::-1]), c.bm.faces.new(rings[-1])]
+            for lower,upper in zip(rings,rings[1:]):
+                for j in range(len(upper)):
+                    faces.append(c.bm.faces.new((lower[j-1],lower[j],upper[j],upper[j-1])))
+            for f in faces:
+                f.material_index = FLOOR
+                f.smooth = True
+                for lp in f.loops:
+                    p = lp.vert.co
+                    u,v = (p.x-x)/w,(p.y-y)/h
+                    if diamond: u,v = (u+v)*.7071,(v-u)*.7071
+                    if swap: u,v = v,u
+                    lp[c.uv].uv = (u0+(u1-u0)*(.5+u), v0+(v1-v0)*(.5+v))
+                    lp.edge[c.crease] = .72 if abs(lp.edge.other_vert(lp.vert).co.z-p.z) > .015 else .86
+
+    if pattern == 'court':
+        # 팔각형 사이 마름모 끼움돌. 경계는 작은 네 모서리까지 한 장 안에서 닫는다.
+        for i in range(7):
+            for j in range(7):
+                block((i+.5)*10/7,(j+.5)*10/7,10/7,10/7,0<i<6 and 0<j<6)
+        for i in range(2,6):
+            for j in range(2,6):
+                block(i*10/7,j*10/7,.365,.365,diamond=True)
+        return
+
+    if pattern == 'weave':
+        for i in range(5):
+            for j in range(5):
+                for d in (.5,1.5):
+                    if (i+j)%2: block(i*2+d,j*2+1,1,2)
+                    else: block(i*2+1,j*2+d,2,1)
+        return
+    rows = {'nave': [1.2,1.2,1.2,.5,1.8,.5,1.2,1.2,1.2],
+            'ruin': [.87,1.36,.93,1.53,1.12,1.5,1.63,1.06],
+            'crypt': [1.25]*8}[pattern]
+    y = 0
+    for row,h in enumerate(rows):
+        count = rng.randint(5,8) if pattern == 'ruin' else 6+row%2
+        spread = .38 if pattern == 'ruin' else .16
+        edges = [0]+[(i+rng.uniform(-spread,spread))*10/count for i in range(1,count)]+[10]
+        for left,right in zip(edges,edges[1:]):
+            block((left+right)/2,y+h/2,right-left,h)
+        y += h
+
+
 def write_model(out, name, me):
     me.calc_loop_triangles()
     me.calc_tangents()
@@ -266,6 +381,16 @@ def write_model(out, name, me):
                              values(me.uv_layers.active.data, 'uv', 2)))
     if not np.isfinite(verts).all():
         raise ValueError(name)
+    if name.startswith('paving_'):
+        if verts[:,2].max() >= 0 or verts[:,:2].min() < 0 or verts[:,:2].max() > 10:
+            raise ValueError(f'{name}: 보행면 또는 인접 포장 침범')
+        # 면을 정리한 뒤 아래쪽의 수직 절단면에는 평면 UV 접선이 없을 수 있다.
+        missing = np.linalg.norm(verts[:,6:9],axis=1) < 1e-6
+        normals = verts[missing,3:6]
+        axes = np.eye(3)[np.argmin(np.abs(normals),axis=1)]
+        tangent = np.cross(normals,axes)
+        verts[missing,6:9] = tangent/np.linalg.norm(tangent,axis=1,keepdims=True)
+        verts[missing,9] = 1
     tris = values(me.loop_triangles, 'loops', 3, '<i4')
     mats = values(me.loop_triangles, 'material_index', 1, '<i4')[:,0]
     with (out / (name+'.bin')).open('wb') as f:
@@ -300,6 +425,8 @@ def main(args):
     bake('tomb', slab, .009, 13200)
     bake('censer', censer, .006, 21000)
     bake('canopy', shrine, .011, 15400)
+    for pattern in ('crypt','nave','ruin','weave','court'):
+        bake('paving_'+pattern, paving, .011, 16000, pattern)
     for theme, points, twist, motif in [('a',6,0,'clover'),('b',8,0,'lancet'),('c',5,.62,'petal'),('d',4,0,'lancet'),
                                          ('e',7,-.67,'clover'),('f',12,0,'petal'),('g',8,.69,'lancet'),('h',4,0,'clover')]:
         bake('rose_'+theme, rose, .002, 14100, points, twist, motif)
