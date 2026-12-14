@@ -37,7 +37,13 @@ world.node_tree.nodes['Background'].inputs[0].default_value = (0.72, 0.71, 0.7, 
 
 # ── 재질(CC0 질감) ──
 def img(path, nc=False):
-    i = bpy.data.images.load(path)
+    # 게임에 배포되는 질감 폴더에는 Blender 미리보기용 AO와 거칠기가 없다.
+    name = os.path.basename(path)
+    if name in ('ao.jpg', 'rough.jpg') and not os.path.isfile(path):
+        i = bpy.data.images.new(name, 1, 1)
+        i.generated_color = (1,1,1,1) if name == 'ao.jpg' else (.8,.8,.8,1)
+    else:
+        i = bpy.data.images.load(path)
     if nc: i.colorspace_settings.name = 'Non-Color'
     return i
 
@@ -238,6 +244,13 @@ floor = box('floor', (-0.5, -FRONT_OUT, -0.2), (FRONT_OUT, 0.5, 0.0), FLOOR, uv=
 # ── 뒤 두 벽(칸 안 얇게): 왼쪽 위 = tx 0 칸(X −0.5..0.1), 오른쪽 위 = ty 0 칸(Y −0.1..0.5) ──
 gates = {g['side'] for g in mdef['layout'].get('gates', [])}
 ROYAL = mdef['id'] == 'cathedral_arena'
+theme = 'royal' if ROYAL else mdef['id'].split('_')[-1]
+carvings = []
+
+def carving(name, pos, size=(1,1,1), rot=(0,0,0)):
+    """공유 조각은 방마다 원형을 복제하지 않고 배치만 저장한다. 회전 순서는 Blender XYZ."""
+    carvings.append((name, *pos, *size, *rot))
+
 GATE_AT = (N-1)/2   # 작은 방은 15·16, 왕의 묘실은 19·20
 GATE = (GATE_AT-1, GATE_AT+2)
 # ── 돌 쌓기(2026-11-22): 줄마다 높이가 다른 돌덩이를 엇갈려 쌓는다 — 모서리 깎음·꼭짓점 흔들기·돌마다 질감 자리, 가끔 빠지거나 튀어나온 돌, 윗줄은 군데군데 무너짐. 뒤에 어두운 줄눈 판 ──
@@ -535,10 +548,23 @@ for i, t in enumerate(sorted(set(pil))):
     if t > N - 3: continue
     masonry(f'pa{t}', (0, 0, 0), Vector((0, -1, 0)), Vector((1, 0, 0)), t - 0.28, t + 0.28, 0.1, 0.42, WH, TRIM, courses=courses_a, top_loss=0.15, holes=0.0)
     masonry(f'pb{t}', (0, 0, 0), Vector((1, 0, 0)), Vector((0, -1, 0)), t - 0.28, t + 0.28, 0.1, 0.42, WH, TRIM, courses=courses_b, top_loss=0.15, holes=0.0)
+    # 문 양옆은 기존 벽돌 대신 붙임기둥. 쌓기 난수를 유지해 횃불과 앞벽의 틈을 움직이지 않는다.
+    if abs(t-GATE_AT) <= 2.5 or theme in ('f', 'g') and i % 2 == 1:
+        for prefix in ('pa', 'pb'):
+            for suffix in ('', '_mortar'):
+                sc.objects[f'{prefix}{t}{suffix}'].hide_render = True
+        # 12칸 벽감의 옆 기둥은 문설주와 반 칸 차이라 한 개로 합친다.
+        if ROYAL or t != GATE_AT-2:
+            s = GATE_AT+1.5 if not ROYAL and t == GATE_AT+2.5 else t
+            carving('pier', (.213,-s,0), (.67,.72,1.13))
+            carving('pier', (s,-.213,0), (.72,.67,1.13))
     lit = i % 2 == 0
     if ROYAL and abs(t-GATE_AT) < 4: lit = abs(t-GATE_AT) > 3
     if lit:
         torch(0.42, -t, Vector((1, 0, 0))); torch(t, -0.42, Vector((0, -1, 0)))
+    elif theme in ('c','d','g','h') and 5 < abs(t-GATE_AT) < 11:
+        carving('censer', (.39,-t,0), rot=(0,0,math.pi/2))
+        carving('censer', (t,-.39,0))
 for k, m in (('wood', WOOD), ('iron', IRON)):
     b = TORCH[k]
     if k == 'wood': uvl = b.loops.layers.uv.verify(); face_uv(b, b.faces, uvl, 0.6, long_axis=2)
@@ -973,7 +999,8 @@ def sarcophagus(tx, ty):
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
     face_uv(bm, bm.faces, uvl, 1.6, (rnd.random(), rnd.random()))
     sx = rnd.choice((-1, 1))
-    mesh_obj(f'lid{tx}', bm, WALL, loc=((x0 + x1) / 2 + sx * 0.16, (y0 + y1) / 2 + rnd.uniform(-0.04, 0.04), 0.575), rot=(0.0, sx * 0.03, rnd.uniform(-0.1, 0.1)))
+    lid = mesh_obj(f'lid{tx}', bm, WALL, loc=((x0 + x1) / 2 + sx * 0.16, (y0 + y1) / 2 + rnd.uniform(-0.04, 0.04), 0.575), rot=(0.0, sx * 0.03, rnd.uniform(-0.1, 0.1)))
+    carving('tomb', lid.location, rot=lid.rotation_euler)
     # 떨어진 뚜껑 조각(뚜껑이 밀린 반대쪽 바닥 — 막히지 않은 칸이면)
     end = x0 - 0.35 if sx > 0 else x1 + 0.35
     if open_spot(end, (y0 + y1) / 2, [(0, 0)]):
@@ -1513,6 +1540,7 @@ if ROYAL:
     royal_floor()
 else:
     common_vault()
+    carving('rose_'+theme, center, (scale,scale,1))
 
 
 # 네 통로 양쪽에 매장 열을 낸다. 벽, 석관, 기둥 아래로 덮개가 잘리는 자리는 건너뛴다.
@@ -1794,23 +1822,9 @@ def arch_bones(along_y, t):
     relics(c - n*.078 + up*.045, n, 1.22, 1.04, f'arch:{t}:{along_y}', arched=True)
 
 def memorial(c):
-    """모서리 돌기둥 네 개가 묘판을 감싸고, 돌림 몰딩 위에 뚜껑 달린 유골함이 앉는다."""
-    for w, z0, z1 in ((0.97,0,0.16), (0.88,0.16,0.32), (0.94,0.32,0.42), (0.72,0.42,2.02),
-                      (0.9,2.02,2.12), (0.98,2.12,2.26), (0.78,2.26,2.34)):
-        ashlar(c + up*((z0+z1)/2), (w,w,z1-z0))
-    for x in (-0.365, 0.365):
-        for y in (-0.365, 0.365):
-            ashlar(c + Vector((x,y,1.22)), (0.125,0.125,1.62), 0.005)
-    for n in (Vector((1,0,0)), Vector((0,-1,0))):
-        p = c + n*0.382 + up*1.22
-        panel(MORTAR, p, up.cross(n), up, 0.6, 1.6)
-        for z in (-.8,.58):
-            relics(p + up*z - n*.07, n, .55, .21, f'memorial:{p}:{z}', full=True)
-        panel(SLAB, p+n*0.006, up.cross(n), up, 0.59, 1.16, (0.012,0.02,0.488,0.98))
-    urn = bmesh.new(); uv = urn.loops.layers.uv.verify()
-    lathe_bm(urn, uv, c.x, c.y, [(0,2.33), (0.21,2.33), (0.21,2.4), (0.13,2.45), (0.26,2.61),
-             (0.29,2.75), (0.24,2.82), (0.16,2.86), (0.23,2.89), (0.23,2.93), (0.08,3.01), (0.07,3.08), (0,3.1)], wobble=0.025)
-    mesh_obj('urn_memorial', urn, WALL)
+    """유골함과 첨탑을 올린 독립 기둥. 촛불은 기둥 밑동 앞의 기존 자리 안에 둔다."""
+    cap = 'spire' if theme in ('b','f','royal') else 'urn'
+    carving(cap, c, rot=(0, 0, math.pi/2 if MIRROR else 0))
     candle_cluster(wax, wax_uv, c.x+0.55, c.y-0.55, 0, 5, 1)
 
 def bone_shelf(c, n, width, height, front=False):
@@ -1943,11 +1957,8 @@ def royal_hall():
         ashlar(Vector((sx,-0.24,0.69)), (0.21,0.44,0.43))
         gilt(Vector((sx,-0.25,0.94)), (0.24,0.46,0.1))
         gilt(Vector((sx,-0.14,1.68)), (0.1,0.1,1.47))
-        for j in range(3):
-            p = Vector((x + side*(0.14+j*0.24),-0.08,2.32))
-            _cone(metal, p, up, 0.15, 0.105, 0.23, 6)
-            _cone(metal, p+up*0.23, up, 0.13, 0, 0.56-j*0.17, 6)
         candle_cluster(wax, wax_uv, sx, -0.34, 0.99, 4, 1)
+    carving('canopy', (x,-.165,2.32))
 
     for along_y in (True, False):
         n = Vector((1,0,0)) if along_y else Vector((0,-1,0))
@@ -2075,7 +2086,12 @@ for o in sc.objects:
 os.makedirs(OUT, exist_ok=True)
 json.dump({'torches': TORCH_TIPS, 'leaks': LEAKS, 'candles': CANDLES}, open(os.path.join(OUT, 'torches.json'), 'w', encoding='utf-8'))   # 횃불 불꽃 자리(Tx, Ty, 높이 — 하위 칸)·앞벽 새는 빛 자리·납골당 촛불 심지 끝
 with open(os.path.join(OUT, 'room.r3d'), 'wb') as f:
-    f.write(b'R3D1'); f.write(struct.pack('<i', len(groups)))
+    groups.setdefault('gilt', ([], [], {}))
+    f.write(b'R3D2'); f.write(struct.pack('<i', len(carvings)))
+    for name, *transform in carvings:
+        wstr(f, name)
+        f.write(struct.pack('<9f', *transform))
+    f.write(struct.pack('<i', len(groups)))
     for mname, (verts, idx, _) in groups.items():
         m = bpy.data.materials.get(mname)
         tex = TEXMAP.get(mname)
@@ -2088,6 +2104,7 @@ with open(os.path.join(OUT, 'room.r3d'), 'wb') as f:
             em = m.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value
             if em > 0: col = (col[0] * 4, col[1] * 4, col[2] * 4, 1)   # 불꽃: 밝게(시험판)
         col = GAME_COL.get(mname, col)
+        if mname == 'gilt' and not ROYAL: col = (.72,.635,.48,1)
         wstr(f, mname); wstr(f, diff); wstr(f, nor); f.write(struct.pack('<4f', *col)); f.write(struct.pack('<f', 0.8))
         f.write(struct.pack('<ii', len(verts), len(idx)))
         for vv in verts: f.write(struct.pack('<12f', *vv))

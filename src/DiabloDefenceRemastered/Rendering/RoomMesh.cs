@@ -30,7 +30,7 @@ public readonly struct RoomVertex(XnaVector3 pos, XnaVector3 normal, XnaVector4 
 /// <summary>
 /// 실시간 3D 배경 시험판(2026-11-22 사용자 결정 "FHD·QHD·UHD 지원 — 3D 배경"): 맵 그림 폴더의 <c>room.r3d</c>(Blender 가 지은 방 — <c>export_room.py</c>)를 읽어
 /// 재질별 정점·인덱스 버퍼와 질감(밉맵을 직접 만듦 — 1k 질감이 화면에서 크게 줄어 밉맵 없이는 반짝임)으로 둔다.
-/// 형식: 'R3D1' · 재질 수 · 재질마다 { 이름 · 색 질감 경로 · 법선 질감 경로 · 색 float4 · 거칠기 · 정점 수 · 인덱스 수 · 정점(float 12) · 인덱스(int) }.
+/// R3D2는 R3D1의 재질 목록 앞에 공유 조각 배치(이름·위치·크기·회전)를 둔다.
 /// </summary>
 public sealed class RoomMesh : IDisposable
 {
@@ -89,9 +89,14 @@ public sealed class RoomMesh : IDisposable
     /// <paramref name="shared"/> 를 주면 질감을 그 사전에서 같이 쓴다(방마다 같은 질감 — 밉맵을 방마다 다시 만들지 않음, 내리기는 사전 주인이).
     /// </summary>
     public static RoomMesh Load(GraphicsDevice device, string path, string assetRoot, Dictionary<string, Texture2D?>? shared = null)
+        => Load(device, path, assetRoot, shared, new RoomCarvings());
+
+    internal static RoomMesh Load(GraphicsDevice device, string path, string assetRoot, Dictionary<string, Texture2D?>? shared, RoomCarvings carvings)
     {
         using var r = new BinaryReader(File.OpenRead(path), Encoding.UTF8);
-        if (Encoding.ASCII.GetString(r.ReadBytes(4)) != "R3D1") throw new InvalidDataException($"방 메시 형식이 아니다: {path}");
+        var format = Encoding.ASCII.GetString(r.ReadBytes(4));
+        if (format is not ("R3D1" or "R3D2")) throw new InvalidDataException($"방 메시 형식이 아니다: {path}");
+        carvings.Prepare(r, assetRoot, format == "R3D2" ? r.ReadInt32() : 0);
         var count = r.ReadInt32();
         var parts = new List<Part>(count);
         var owned = new List<Texture2D>();
@@ -134,9 +139,11 @@ public sealed class RoomMesh : IDisposable
             var nv = r.ReadInt32();
             var ni = r.ReadInt32();
             // 정점(float 12 = RoomVertex 48바이트, 작은 끝)·인덱스를 한 번에 읽는다 — float 하나씩 읽으면 큰 방(정점 수십만)에서 수 초 걸렸음
-            var verts = MemoryMarshal.Cast<byte, RoomVertex>(r.ReadBytes(nv * Marshal.SizeOf<RoomVertex>())).ToArray();
-            var idx = MemoryMarshal.Cast<byte, int>(r.ReadBytes(ni * sizeof(int))).ToArray();
-            if (verts.Length != nv || idx.Length != ni) throw new InvalidDataException($"방 메시가 잘렸다: {path}");
+            if (nv < 0 || ni < 0 || nv * 48L + ni * 4L > r.BaseStream.Length - r.BaseStream.Position)
+                throw new InvalidDataException($"방 메시가 잘렸다: {path}");
+            var (verts, idx) = carvings.ReadPart(r.BaseStream, name, nv, ni);
+            nv = verts.Length;
+            ni = idx.Length;
             if (nv == 0 || ni < 3) continue;
             CollectRaised(verts, idx, raised);
             var vb = new VertexBuffer(device, RoomVertex.Declaration, nv, BufferUsage.WriteOnly);

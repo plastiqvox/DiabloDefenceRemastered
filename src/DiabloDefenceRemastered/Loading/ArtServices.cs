@@ -240,13 +240,10 @@ public sealed class ArtServices : IArtServices, IDisposable
 
     private string? _roomRel;
     private Rendering.RoomMesh? _room;
+    private readonly Rendering.RoomCarvings _carvings = new();
     private readonly Dictionary<string, Texture2D?> _roomTextures = new(StringComparer.Ordinal);   // 방 메시 질감(방들이 같이 씀)
     internal Texture2D? RockSurface => _roomTextures.GetValueOrDefault("own/r3d/tex/rock_surface/diff.png");
 
-    /// <summary>
-    /// 실시간 3D 방 메시(2026-11-22 시험판 → 2026-11-23 성당 방 전부): 맵 그림 폴더에 room.r3d 가 있으면 그 방은 메시로 그린다(바닥 조각·기둥 그림 대신).
-    /// 지금 방 하나만 둔다(2026-11-23 사용자 "방을 모두 로드하지 말고") — 다른 방이면 앞 것을 내리고 읽는다(방 이동 어두워짐 안, 한 방 10~40MB). 없으면 null.
-    /// </summary>
     /// <summary>
     /// 지금 방 메시·질감을 내려 다음 <see cref="RoomFor"/> 가 파일(room.r3d·torches.json·질감)을 새로 읽게 한다 — 콘솔 <c>reload room</c>(2026-12-03 디버깅 도구).
     /// 게임을 끄지 않고 build_rooms.sh 결과를 본다. 셰이더(.mgfx)는 효과 객체를 여러 곳이 쥐고 있어 다시 읽지 않는다.
@@ -258,8 +255,10 @@ public sealed class ArtServices : IArtServices, IDisposable
         _roomRel = null;
         foreach (var t in _roomTextures.Values) t?.Dispose();
         _roomTextures.Clear();
+        _carvings.Clear();
     }
 
+    /// <summary>방 이동 중 화면이 어두워질 때 이전 방을 내리고 현재 방만 읽는다. 질감과 조각 원형은 재사용한다.</summary>
     public Rendering.RoomMesh? RoomFor(MapDef? map)
     {
         var rel = map is null || string.IsNullOrEmpty(map.Art) ? null : $"{map.Art.TrimEnd('/')}/room.r3d";
@@ -269,8 +268,8 @@ public sealed class ArtServices : IArtServices, IDisposable
         _roomRel = rel;
         if (rel is null || !Store.Exists(rel)) return null;
         var clock = System.Diagnostics.Stopwatch.StartNew();
-        _room = Rendering.RoomMesh.Load(Store.Device, Path.Combine(Store.AssetRoot, rel), Store.AssetRoot, _roomTextures);
-        _app.Log.Info(string.Create(CultureInfo.InvariantCulture, $"ROOM3D map={map!.Id} parts={_room.Parts.Count} texture_overrides={_room.TextureOverrides} load_ms={clock.Elapsed.TotalMilliseconds:F0}"));
+        _room = Rendering.RoomMesh.Load(Store.Device, Path.Combine(Store.AssetRoot, rel), Store.AssetRoot, _roomTextures, _carvings);
+        _app.Log.Info(string.Create(CultureInfo.InvariantCulture, $"ROOM3D map={map!.Id} parts={_room.Parts.Count} texture_overrides={_room.TextureOverrides} load_ms={clock.Elapsed.TotalMilliseconds:F0} tris={_room.Parts.Sum(p => p.Triangles)} cached_models={_carvings.Count}"));
         return _room;
     }
 
@@ -339,6 +338,7 @@ public sealed class ArtServices : IArtServices, IDisposable
     public void Dispose()
     {
         _room?.Dispose();
+        _carvings.Clear();
         foreach (var t in _roomTextures.Values) t?.Dispose();
         Store.Dispose();
     }
