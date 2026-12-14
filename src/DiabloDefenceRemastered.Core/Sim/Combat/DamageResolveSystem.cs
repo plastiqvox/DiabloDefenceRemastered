@@ -64,7 +64,10 @@ public sealed class DamageResolveSystem : ISimSystem
                 incoming = Vector2.Normalize(e.Pos - world.Hero.Pos);
             world.Presentation.Damage(new DamageNumber(world.Tick, e.Id, e.Pos, applied, crit, false)
             {
-                Impact = HitImpact.Direct(r, incoming, e.BodyTop, e.Radius, element, e.Def.Bleeds)
+                Impact = HitImpact.Direct(r, incoming, e.BodyTop, e.Radius, element, e.Def.Bleeds),
+                FissureHitRadius = applied > 0 && (r.Flags & DamageFlags.FromHazard) != 0 &&
+                    (uint)r.WeaponSlot < WeaponSlots.SlotCount && world.Hero.Weapons[r.WeaponSlot].Def?.Pattern == "meteor"
+                    ? e.Radius : 0f
             });
             world.Presentation.Cue(new CueEvent(world.Tick, CueKind.EnemyHit, e.Pos, e.Def, e.Id));
             if (r.WeaponSlot >= 0 && r.WeaponSlot < world.RunStats.DamageByWeapon.Length) world.RunStats.DamageByWeapon[r.WeaponSlot] += applied;

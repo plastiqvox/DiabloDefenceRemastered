@@ -18,6 +18,8 @@ public readonly record struct DamageNumber(int Tick, EntityId Target, Vector2 Po
 {
     // 한 방에 죽으면 그리는 시점에는 대상이 없으므로 맞은 순간의 몸 크기와 방향을 남긴다.
     public HitImpact Impact { get; init; }
+    // 메테오 균열로 실제 피해를 받은 적의 발밑에만 불티를 낸다. 직격이나 탐에는 0.
+    public float FissureHitRadius { get; init; }
 }
 
 public readonly record struct HitImpact(Vector2 Direction, float Height, float Radius, Element Element, bool Bleeds)
@@ -97,6 +99,8 @@ public enum CueKind : byte
     Blink,
     /// <summary>회피 중이거나 스태미나·이동 공간이 부족해 대시할 수 없다. HUD만 표시한다.</summary>
     BlinkDenied,
+    /// <summary>투사체가 멈추면서 장판을 생성한 순간. Subject = 장판의 EffectDef.</summary>
+    ProjectileLanded,
 }
 
 /// <summary>

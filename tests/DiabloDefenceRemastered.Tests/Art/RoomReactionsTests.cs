@@ -6,6 +6,15 @@ namespace DiabloDefenceRemastered.Tests.Art;
 public class RoomReactionsTests
 {
     [Fact]
+    public void Blast_TransientFissureKeepsGustWithoutPermanentChips()
+    {
+        var room = new RoomReactions();
+        room.Blast(Vector2.Zero, 90, 0, fracture: false);
+        Assert.Empty(room.Chips);
+        Assert.True(room.Gust(new Vector2(78, 0), 0.19f).X > 0);
+    }
+
+    [Fact]
     public void Blast_PropagatesOutwardThenSettles()
     {
         var room = new RoomReactions();

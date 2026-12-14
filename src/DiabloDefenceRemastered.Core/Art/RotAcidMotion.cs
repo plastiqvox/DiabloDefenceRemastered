@@ -1,10 +1,31 @@
+using DiabloDefenceRemastered.Core.Sim;
+
 namespace DiabloDefenceRemastered.Core.Art;
 
 /// <summary>로트피스트의 비행과 착탄 연출. 피해 판정은 기존 지면 좌표를 그대로 사용한다.</summary>
 public static class RotAcidMotion
 {
     public const string GlobId = "pj_rot_glob", PoolId = "fx_poison_pool";
+    public const string LavaId = "fx_meteor_fire";
     public const float Projection = 0.8660254f;
+
+    // 두 장판은 고정이다. 생성 시각으로 한 번만 재생하면 피해 틱이나 화면 재진입 때 다시 터지지 않는다.
+    public static bool TryIgnition(Hazard acid, Hazard lava, float interpolation, out Vector2 contact, out float age)
+    {
+        contact = default;
+        age = 0f;
+        if (acid.Removed || lava.Removed || acid.Effect?.Id != PoolId || lava.Effect?.Id != LavaId) return false;
+        var reach = acid.Radius + lava.Radius;
+        var d2 = Vector2.DistanceSquared(acid.Pos, lava.Pos);
+        if (d2 >= reach * reach || reach <= 0f) return false;
+        // 먼저 떨어진 독늪은 운석의 섬광이 걷히고 균열이 열릴 때, 새 독방울은 퍼지는 순간에 반응한다.
+        var fraction = MathF.Sqrt(d2) / reach;
+        age = MathF.Min(acid.Age - (0.025f + 0.16f * fraction * fraction), lava.Age - (0.38f + 0.12f * fraction))
+            + interpolation * World.Dt;
+        if (age < 0f || age >= 0.82f) return false;
+        contact = Vector2.Lerp(acid.Pos, lava.Pos, acid.Radius / reach);
+        return true;
+    }
 
     // 직선으로 날아가는 탄의 실제 남은 거리로 높이를 정한다. 부채꼴 다섯 발은 각각 사거리가 다르다.
     public static float Height(float distance, float remaining)

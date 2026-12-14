@@ -1,8 +1,8 @@
 ﻿# 직접 만든 효과음(원작 자원 아님 — 저장소에 올린다). 수식으로 합성해 src/DiabloDefenceRemastered/OwnAssets/sound/ 에 WAV 로 쓴다.
 # 같은 씨앗이라 다시 돌려도 같은 파일이 나온다. 소리를 바꾸려면 여기 값을 고치고 다시 돌린다.
 #   powershell -ExecutionPolicy Bypass -File tools\make-own-sounds.ps1
-# -WindOnly는 바람 주문만 다시 만든다. 상인 인사는 별도 도구 make-peddler-voice.py로 만든다.
-param([string]$Out = (Join-Path $PSScriptRoot '..\src\DiabloDefenceRemastered\OwnAssets\sound'), [switch]$WindOnly)
+# -WindOnly, -AcidOnly는 각각 바람 주문, 부식액 착탄음만 다시 만든다. 상인 인사는 별도 도구 make-peddler-voice.py로 만든다.
+param([string]$Out = (Join-Path $PSScriptRoot '..\src\DiabloDefenceRemastered\OwnAssets\sound'), [switch]$WindOnly, [switch]$AcidOnly)
 
 $ErrorActionPreference = 'Stop'
 New-Item -ItemType Directory -Force $Out | Out-Null
@@ -75,6 +75,31 @@ function Write-WindSounds {
     }
 }
 
+function Write-AcidSounds {
+    $script:seed = [uint32]20261214
+    foreach ($variant in 1..3) {
+        $s = [double[]]::new([int](0.42 * $Rate))
+        # 둔탁하게 터지는 액체와 뒤따라 튀는 작은 방울. 기포가 작아질 때 공명 주파수가 올라간다.
+        for ($j = 0; $j -lt 63; $j++) {
+            $size = if ($j -eq 0) { 1.0 } else { 0.056 + 0.37 * [math]::Pow(0.5 + 0.5 * (Rnd), 2) }
+            $start = if ($j -eq 0) { 0 } else { [int]($Rate * (0.004 + 0.255 * [math]::Pow(0.5 + 0.5 * (Rnd), 2.8))) }
+            $freq = (151 + 28 * (Rnd)) / $size
+            $life = 0.008 + 0.032 * $size
+            $low = $body = 0.0
+            for ($i = 0; $i -lt 7 * $life * $Rate; $i++) {
+                $t = $i / $Rate
+                $env = [math]::Min(1.0, $t * 550.0) * [math]::Exp(-$t / $life)
+                $low += (0.43 - 0.29 * $size) * ((Rnd) - $low)
+                $body += 0.055 * ($low - $body)
+                $phase = 2 * [math]::PI * $freq * $t * (1 + 0.077 * $t / $life)
+                $s[$start + $i] += $env * [math]::Pow($size, 0.76) * (0.56 * $low + 2.9 * $body + 0.56 * [math]::Sin($phase))
+            }
+        }
+        Write-Wav (Join-Path $Out "acid_land$variant.wav") $s
+    }
+}
+
+if ($AcidOnly) { Write-AcidSounds; return }
 if ($WindOnly) { Write-WindSounds; return }
 
 # 감전 발동(2026-11-19): 지직 하는 전기 + 짧게 갈라지는 번개 소리 + 낮은 울림. 0.6초
@@ -109,3 +134,4 @@ Write-Wav (Join-Path $Out 'electrocute.wav') (Electrocute)
 Write-Output "썼다: $(Join-Path $Out 'electrocute.wav')"
 
 Write-WindSounds
+Write-AcidSounds

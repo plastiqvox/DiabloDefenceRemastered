@@ -75,8 +75,8 @@ public sealed class Particles
             foreach (var hz in world.Hazards.Items)
             {
                 if (hz.Removed || hz.Effect?.Light is not { Fx: LightFx.Embers } light) continue;
-                // 불정령의 밑동과 바닥 불길이 흰 불씨에 가리지 않게 한다.
-                if (hz.Effect.Id == HydraPose.EffectId) continue;
+                // 불정령의 밑동과 메테오의 발광 균열이 흰 불씨에 가리지 않게 한다.
+                if (hz.Effect.Id is HydraPose.EffectId or MeteorArt.FissureId) continue;
                 if (hz.Effect.Id == "fx_fire_wall")
                 {
                     if (t % 8 == 0)

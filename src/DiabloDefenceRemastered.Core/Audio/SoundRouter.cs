@@ -79,6 +79,10 @@ public sealed class SoundRouter(GameDefs defs)
                     else if (role == UnitRole.Hit) limit = SoundLimit.MonsterHit;
                 }
                 break;
+            case CueKind.ProjectileLanded:
+                if (cue.Subject is EffectDef pool && b.Effects.TryGetValue(pool.Id, out var landing))
+                    sound = Resolve(landing);
+                break;
             case CueKind.EnemyShot:
                 if (cue.Subject is ProjectileDef p && b.Projectiles.TryGetValue(p.Id, out var pf))
                 {

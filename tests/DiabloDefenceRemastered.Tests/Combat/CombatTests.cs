@@ -129,6 +129,25 @@ public class CombatTests
     }
 
     [Fact]
+    public void OnEnd_PoolLandingCueOnlyOnceAtImpact()
+    {
+        var t = Quiet();
+        var w = t.World;
+        var pool = new EffectDef { Id = "fx_poison_pool" };
+        var glob = CombatKit.PjAcid with
+        {
+            OnEnd = CombatKit.PjAcid.OnEnd! with { Effect = new EffectRef { Effect = DefRef<EffectDef>.To(pool) } }
+        };
+        w.Spawner.SpawnProjectile(new EnemyProjectileSpawn(glob, t.Hero.Pos + new Vector2(100, 0), -Vector2.UnitX, 5, EntityId.None));
+        Assert.Equal(0, Cues(w, CueKind.ProjectileLanded));
+        t.Step(60);
+        Assert.Equal(1, Cues(w, CueKind.ProjectileLanded));
+        var landed = w.Presentation.Cues.AsSpan().ToArray().Single(c => c.Kind == CueKind.ProjectileLanded);
+        Assert.Same(pool, landed.Subject);
+        Assert.Equal(w.Hazards.Items[0].Pos, landed.Pos);
+    }
+
+    [Fact]
     public void OnEnd_OnHeroHit_OneHazard()
     {
         var t = Quiet(presentation: false);
@@ -297,6 +316,26 @@ public class CombatTests
         Assert.Equal(84f, hit.Impact.Height);
         Assert.Equal(Element.Cold, hit.Impact.Element);
         Assert.Equal(bleeds, hit.Impact.Bleeds);
+    }
+
+    [Theory]
+    [InlineData("meteor", true)]
+    [InlineData("ground_pool", false)]
+    public void FissureHit_OnlyOnMeteorPoolTicks(string pattern, bool showEmbers)
+    {
+        var t = Quiet();
+        var w = t.World;
+        w.Hero.Weapons[0] = new WeaponSlot { Def = CombatKit.Fireball() with { Pattern = pattern }, Level = 1, Cooldown = 999f };
+        var e = t.AddEnemy(t.Hero.Pos + new Vector2(200, 0), CombatKit.Skeleton);
+        e.Hp = e.MaxHp = 1000f;
+        Core.Sim.Projectiles.HeroShots.Pool(w, 0, null, e.Pos, 45f, 3f, 0.5f, 18f, 0f);
+        t.Step(); // 생성 틱에는 장판 판정이 없다.
+        Assert.Empty(w.Presentation.DamageNumbers.AsSpan().ToArray());
+        t.Step();
+        var hit = Assert.Single(w.Presentation.DamageNumbers.AsSpan().ToArray());
+        Assert.True(e.Radius > 0f);
+        Assert.Equal(showEmbers ? e.Radius : 0f, hit.FissureHitRadius);
+        Assert.Equal(default, hit.Impact);
     }
 
     [Theory]

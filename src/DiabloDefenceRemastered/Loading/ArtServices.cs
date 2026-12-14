@@ -108,9 +108,7 @@ public sealed class ArtServices : IArtServices, IDisposable
         Rendering.InfernoArt.TextureFile,
         Rendering.PoisonCloudArt.TextureFile,
         Rendering.BlizzardArt.ShardFile, Rendering.BlizzardArt.GroundFile,
-        Rendering.MeteorArt.Folder + "meteor_core.png", Rendering.MeteorArt.Folder + "meteor_tail.png", Rendering.MeteorArt.ImpactFile,
-        Rendering.MeteorArt.TailLoopFile, .. Rendering.MeteorArt.ImpactPageFiles,
-        Rendering.MeteorArt.GroundBaseFile, Rendering.MeteorArt.GroundFlameFile, Rendering.LightningCastRibbon.MaterialFile, UI.ReliquaryOrbArt.FrameFile,
+        Rendering.LightningCastRibbon.MaterialFile, UI.ReliquaryOrbArt.FrameFile,
     ];
 
     private enum Mode { None, Menu, All, Stage }
@@ -243,6 +241,7 @@ public sealed class ArtServices : IArtServices, IDisposable
     private string? _roomRel;
     private Rendering.RoomMesh? _room;
     private readonly Dictionary<string, Texture2D?> _roomTextures = new(StringComparer.Ordinal);   // 방 메시 질감(방들이 같이 씀)
+    internal Texture2D? RockSurface => _roomTextures.GetValueOrDefault("own/r3d/tex/rock_surface/diff.png");
 
     /// <summary>
     /// 실시간 3D 방 메시(2026-11-22 시험판 → 2026-11-23 성당 방 전부): 맵 그림 폴더에 room.r3d 가 있으면 그 방은 메시로 그린다(바닥 조각·기둥 그림 대신).

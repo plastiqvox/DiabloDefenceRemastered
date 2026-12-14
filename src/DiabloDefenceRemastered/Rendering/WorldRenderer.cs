@@ -52,7 +52,6 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private RotAcidArt? _rotAcid;
     private readonly EnemyMagic _enemyMagic = new();
     private MeteorArt? _meteors;
-    private Texture2D?[] _meteorPages = [];
     private readonly FireWallArt _fireWall = new();
     /// <summary>입체 불을 그리지 못하면 파이어 월의 범위는 바닥에 표시한다.</summary>
     private VolumeFireArt? _volumeFire;
@@ -199,6 +198,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     {
         _world = world;
         _puddles?.Clear();
+        _meteors?.ClearImpacts();
         StaffLaunch.Clear();
         _lampWispTick = -1;
         var art = Art;
@@ -314,15 +314,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _portal?.Begin();
         _blizzard?.Begin(Art.Store.Load(BlizzardArt.ShardFile), Art.Store.Load(BlizzardArt.GroundFile));
         _inferno?.Begin(Art.Store.Load(InfernoArt.TextureFile), world, _heroSet);
-        if (_meteors is not null)
-        {
-            var pages = _meteors.ImpactFiles;
-            if (_meteorPages.Length != pages.Count) _meteorPages = new Texture2D?[pages.Count];
-            for (var i = 0; i < pages.Count; i++) _meteorPages[i] = Art.Store.Load(pages[i]);
-            _meteors.Begin(Art.Store.Load(MeteorArt.Folder + "meteor_core.png"), Art.Store.Load(MeteorArt.Folder + "meteor_tail.png"), Art.Store.Load(MeteorArt.TailLoopFile),
-                _meteorPages, Art.Store.Load(MeteorArt.ImpactFile), Art.Store.Load(MeteorArt.GroundBaseFile), Art.Store.Load(MeteorArt.GroundFlameFile), prim.Pixel);
-        }
-        if (_meteors is { Ready: true } meteors)
+        _meteors?.Begin(prim.Pixel, Art.RockSurface);
+        if (_meteors is { } meteors)
             foreach (var projectile in world.Projectiles.Items)
             {
                 meteors.AddProjectile(projectile, _alphaInterp);
@@ -542,6 +535,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _shaderLight?.GroundRT is { } stoneGround && _shaderLight.NormalRT is { } stoneNormals)
             _blood.DrawFractures(batch, prim.Pixel, Fx.Reactions, f, (tick + _alphaInterp) * World.Dt,
                 toTarget, stoneGround, stoneNormals, _light.LightRT);
+        if (_shaderLight?.GroundRT is { } floorMask)
+            _meteors?.DrawFissures(batch, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), floorMask, cam, world.ViewSize);
         _enemyMagic.Draw(batch, prim, toTarget, new Int2(_worldRT!.Width, _worldRT.Height),
             _shaderLight?.GroundRT, cam, world.ViewSize, (f.StageTick + _alphaInterp) * World.Dt);
         _rotAcid?.Draw(batch, prim.Pixel, toTarget, new Int2(_worldRT!.Width, _worldRT.Height),
@@ -704,12 +699,11 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             Fx.Particles.FireballMeshes = _fireball is { Ready: true };
             _poisonCloud = PoisonCloudArt.TryLoad(device, _app.Log);
             _rotAcid = RotAcidArt.TryLoad(device, _app.Log);
-            _meteors = MeteorArt.TryLoad(device, _app.Log);
             _volumeFire = VolumeFireArt.TryLoad(device, _app.Log);
+            _meteors = MeteorArt.TryLoad(device, _volumeFire?.NoiseVolume, _app.Log);
             _fireSpells.Load(device, _app.Log, _volumeFire?.NoiseVolume);
             _enemyMagic.Load(device, _app.Log, _volumeFire?.NoiseVolume);
             _windVolume = WindVolumeArt.TryLoad(device, _app.Log);
-            if (_meteors is not null) _meteors.VolumeFlames = _volumeFire is not null;   // 메테오 불 장판의 불꽃도 입체 불(2026-12-02)
             _portal = PortalArt.TryLoad(device, _app.Log);
             Fx.LavaImpactId = _volumeFire is not null ? FireballArt.ImpactId : null;
             _blizzard = BlizzardArt.TryLoad(device, _app.Log);
@@ -1155,10 +1149,12 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var scale = hz.EffectScale > 0f ? hz.EffectScale : EffectPlayback.Scale(def, hz.Radius, 1f);
             var tint = Mul(def.Tint, hz.Tint);
             var hydra = def.Id == HydraPose.EffectId;
-            var modernHazard = def.Id == FireWallSpan.EffectId
+            var meteor = def.Id == MeteorArt.FissureId;
+            if (meteor) _meteors?.AddIgnitions(f, hz, _alphaInterp, _volumeFire);
+            var pulse = meteor && _meteors is not null
+                ? _meteors.AddGround(hz, pos, _alphaInterp, _shaderLight is not null && _arena is not null) : 0f;
+            var modernHazard = meteor || def.Id == FireWallSpan.EffectId
                 || _rotAcid?.AddPool(f, hz, pos, age + _alphaInterp * World.Dt) == true
-                || _meteors?.AddHazard(hz, pos, age + _alphaInterp * World.Dt) == true
-                || _volumeFire?.Add(hz, pos, age + _alphaInterp * World.Dt) == true
                 || _blizzard?.Add(hz, pos, age + _alphaInterp * World.Dt) == true
                 || _poisonCloud?.Add(hz, pos, age + _alphaInterp * World.Dt) == true;
             if (!modernHazard && def.Scatter is { } scatter)
@@ -1194,10 +1190,15 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             if ((!hydra || _volumeFire is null) && def.Id != FireWallSpan.EffectId && def.Light is { } light)
             {
                 if (_poisonCloud is { Ready: true } gas && def.Id == "fx_poison_cloud") gas.AddLights(f, hz, pos, age + _alphaInterp * World.Dt);
+                else if (meteor)
+                {
+                    var heat = (0.29f + 0.16f * MathF.Sin(hz.Progress * MathF.PI) + 0.16f * pulse) * Math.Clamp(hz.TimeLeft / 0.32f, 0f, 1f);
+                    f.ShortLights.Add(new PointLight(pos, hz.Radius * light.RadiusMul, new Rgb(255, 60, 15), light.Intensity * heat, 5f));
+                }
                 else f.ShortLights.Add(new PointLight(pos, hz.Radius * light.RadiusMul, light.Color, light.Intensity));
-                AddHeat(f);
+                if (!meteor) AddHeat(f);
                 // 바닥 빛(흩뿌린 조각 장판은 점 빛만) — 2026-11-17 엔 불길·번개 기둥 그림을 키워 찍었는데 서 있는 불길 뒤에 흐린 큰 불길이 잔상처럼 남았다(FloorStamp)
-                if (def.Scatter is null)
+                if (!meteor && def.Scatter is null)
                 {
                     _scratch.Clear();
                     CollectEffect(def, age, pos, scale, tint, Vector2.Zero, 0, _scratch);
@@ -2359,6 +2360,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     {
         var detonationGain = DetonationLightGain(f);
         _blizzard?.AddLights(f);   // 블리자드 원화 조각마다 작은 푸른 빛(2026-12-01)
+        _meteors?.AddLights(f);
         _volumeFire?.AddLights(f, (f.StageTick + _alphaInterp) * World.Dt);   // 파이어 볼 폭발과 바닥 잔열
         // 번개 섬광: 쏜 자리 위 흰푸른 빛. 차지드 볼트는 주변만, 상위 주문은 방 벽·기둥 그림자까지 넓게 비춘다.
         if (Fx.FlashLevel((f.StageTick + _alphaInterp) * World.Dt) is var flash and > 0.01f)
@@ -2391,6 +2393,12 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             if (age > duration) continue;
             var radius = (fx.Event.Radius > 0f ? fx.Event.Radius : 48f * fx.Scale) * light.RadiusMul;
             var k = 1f - age / Math.Max(0.01f, duration);
+            if (_meteors is not null && fx.Event.Def.Id == MeteorArt.ImpactId)
+            {
+                f.ShortLights.Add(new PointLight(fx.Event.Pos, radius * (1.32f - 0.45f * k), light.Color, k * k * 1.05f * light.Intensity, 18f + 28f * k));
+                AddHeat(f);
+                continue;
+            }
             if (fx.Event.Def.Procedural == FireSpellArt.Impact)
             {
                 f.ShortLights.Add(new PointLight(fx.Event.Pos, radius, light.Color, k * k * light.Intensity, StaffLaunch.HandHeight));
@@ -2466,6 +2474,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         foreach (var p in f.World.Projectiles.Items)
         {
             if (p.Removed || p.Def.Light is not { } pl) continue;
+            if (_meteors is not null && MeteorArt.IsTarget(p)) continue;
             if (_enemyMagic.AddProjectile(f, p, pl, _alphaInterp)) continue;
             if (_rotAcid is not null && p.Def.Id == RotAcidMotion.GlobId)
             {
@@ -2511,7 +2520,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             // 셰이더가 없을 때 하이드라 화염탄은 원화가 희게 번지지 않도록 점 빛만 남긴다.
             if (p.Def.Id == HydraPose.BoltId || ProjectileTrace.Tracks(p)) continue;
             // 그림 모양 빛은 주문 탄만 — 소환수(골렘, 서서 때리는 그림이 있는 쫓는 투사체)는 몸 그림이 1.8배로 번져 둘레에 잔상처럼 남았다(2026-11-28 사용자 "골렘 주변에 잔상"). 점 빛은 그대로
-            if (!modernFire && !modernInferno && !(_meteors is { Ready: true } && MeteorArt.IsTarget(p)) && p.Def.AttackSprite is null && ProjectileSprite(p) is { } draw) Stamp(f, draw, pl.Color, pl.Intensity * ProjectileStampGain);
+            if (!modernFire && !modernInferno && p.Def.AttackSprite is null && ProjectileSprite(p) is { } draw) Stamp(f, draw, pl.Color, pl.Intensity * ProjectileStampGain);
             // 떨어지는 돌(메테오)도 빛 — 내려올수록 바닥이 밝아짐. 그림 모양 빛은 찍지 않는다(2026-11-29 사용자 "메테오가 잔상지는 것처럼": 공중의 돌을 키워 찍어 흐린 큰 돌이 따라다녔다)
             if (FallSprite(p) is { } fall)
             {
@@ -3655,7 +3664,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         var hurricaneAlpha = 0f;
         foreach (var p in w.Projectiles.Items)
         {
-            if (_meteors is { Ready: true } && MeteorArt.IsTarget(p)) continue;
+            if (_meteors is not null && MeteorArt.IsTarget(p)) continue;
             if (NovaArt.IsTarget(p)) continue;
             if (_volumeFire is not null && p.Def.Id == HydraPose.BoltId && p.Def.Light is not null) continue;
             if (_rotAcid is not null && p.Def.Id == RotAcidMotion.GlobId && p.Def.Light is not null) continue;
@@ -3824,7 +3833,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             }
             if (_volumeFire?.AddExplosion(fx, (f.StageTick - fx.Event.Tick + _alphaInterp) * World.Dt) == true) continue;
             if (_fireball?.AddImpact(fx, (f.StageTick - fx.Event.Tick + _alphaInterp) * World.Dt) == true) continue;
-            if (_meteors?.AddImpact(fx, (f.StageTick - fx.Event.Tick + _alphaInterp) * World.Dt) == true) continue;
+            if (_meteors?.AddImpact(fx, (f.StageTick - fx.Event.Tick + _alphaInterp) * World.Dt, _volumeFire) == true) continue;
             if (_portal is not null && def.Light is { Fx: LightFx.Portal })
             {
                 var pAge = (f.StageTick - fx.Event.Tick + _alphaInterp) * World.Dt;
@@ -3888,7 +3897,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _fireSpells.Draw(batch, prim.Pixel, toTarget, targetSize, _shaderLight?.GroundRT, f.Camera, w.ViewSize);
         _inferno?.Draw(batch, toTarget, new Int2(_worldRT.Width, _worldRT.Height));
         _meteors?.DrawAir(batch, toTarget, new Int2(_worldRT.Width, _worldRT.Height), _room is not null ? _arena?.Iso : null, _room is not null ? DepthRead : null,
-            (f.StageTick + _alphaInterp) * World.Dt);   // 3D 방이면 3D 바위(2026-12-02)
+            (f.StageTick + _alphaInterp) * World.Dt, _shaderLight?.GroundRT, f.Camera, w.ViewSize, f.HeroDraw, Art.RockSurface);
         _blizzard?.DrawShards(batch, toTarget, new Int2(_worldRT.Width, _worldRT.Height), _room is not null ? _arena?.Iso : null, _room is not null ? DepthRead : null,
             _worldRT, prim.Pixel, _shaderLight?.GroundRT, f.Camera, w.ViewSize, (f.StageTick + _alphaInterp) * World.Dt);   // 3D 결정 굴절·바닥 서리(2026-12-02)
         _frostNova?.Draw(batch, prim.Pixel, w, _alphaInterp, toTarget, new Int2(_worldRT.Width, _worldRT.Height), _shaderLight?.GroundRT, f.Camera, w.ViewSize);

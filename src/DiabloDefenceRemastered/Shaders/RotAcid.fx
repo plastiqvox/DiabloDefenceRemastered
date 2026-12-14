@@ -83,16 +83,23 @@ float3 Bubbles(float2 pos, float seed)
 {
     float2 cell = floor(pos);
     float3 h = Noise(float3(cell * 0.173, seed * 4.0));
-    float phase = frac(Time * (0.55 + h.g * 0.6) + h.b * 8.0);
-    float2 q = frac(pos) - 0.5 - (h.rg - 0.5) * 0.39;
-    float radius = (0.08 + h.r * 0.22) * smoothstep(0.24, 0.85, phase);
+    float phase = frac(Time * (0.58 + h.g * 0.84) + h.b * 8.0);
+    float2 q = frac(pos) - 0.5 - (h.rg - 0.5) * 0.26;
+    float full = 0.15 + 0.15 * h.r;
+    float radius = full * smoothstep(0.04, 0.72, phase);
+    float pop = smoothstep(0.69, 0.76, phase);
     float d = length(q);
-    float ring = saturate(1.0 - abs(d - radius) * 19.0) * smoothstep(0.13, 0.32, phase) * (1.0 - smoothstep(0.84, 1.0, phase));
-    float film = saturate((radius - d) * 24.0) * (1.0 - smoothstep(0.72, 0.85, phase));
-    float shine = saturate(1.0 - length(q + radius * float2(0.35, 0.42)) * 18.0);
-    float sheen = saturate(0.45 - 2.8 * q.y - 1.4 * q.x);
-    return smoothstep(0.42, 0.68, h.b) * (float3(0.27, 0.25, 0.18) * ring * sheen
-        + film * (shine * float3(0.67, 0.64, 0.52) - float3(0.06, 0.05, 0.02)));
+    // 액막은 부풀수록 위로 솟고, 터진 뒤 물결은 바닥 원근을 따라 퍼진다.
+    float2 cap = (q + float2(0.0, radius * 0.24)) / max(0.04, radius);
+    float dist = length(cap);
+    float dome = (1.0 - smoothstep(0.83, 1.04, dist)) * (1.0 - pop) * smoothstep(0.10, 0.32, phase);
+    float shine = 1.0 - smoothstep(0.08, 0.38, length(cap + float2(0.32, 0.39)));
+    float rim = smoothstep(0.58, 0.93, dist) * saturate(0.46 - cap.x * 0.56 - cap.y * 0.62);
+    float3 film = float3(0.86, 0.82, 0.63) * shine + float3(0.42, 0.45, 0.19) * rim
+                + float3(0.13, 0.14, 0.036) * saturate(0.5 - cap.y) - float3(0.075, 0.069, 0.031);
+    float wave = full + 0.095 * smoothstep(0.69, 1.0, phase);
+    float ring = (1.0 - smoothstep(0.0, 0.034, abs(d - wave))) * pop * (1.0 - smoothstep(0.76, 1.0, phase));
+    return smoothstep(0.30, 0.53, h.b) * (film * dome + float3(0.34, 0.33, 0.16) * ring);
 }
 
 float4 PoolPS(VSOut i) : COLOR0
@@ -150,7 +157,9 @@ float4 PoolPS(VSOut i) : COLOR0
     float spec = pow(saturate(dot(normal, float3(-0.27, -0.33, 0.905))), 178.0);
     float3 light = LightAt(i.World.xy);
     float3 glint = float3(0.88, 0.87, 0.79) * (spec * 0.58 + edge * smoothstep(0.48, 0.83, f.b) * 0.91);
-    glint += Bubbles(xy * 0.058 + n.rg * 0.09, 0.78) + Bubbles(xy * 0.126, 0.41) * 0.39;
+    float3 bubbles = Bubbles(i.World.xy * float2(0.047, 0.061) + n.rg * 0.05, 0.78)
+                   + Bubbles(xy * 0.102, 0.41) * 0.51;
+    glint += bubbles * wet / max(light, 0.46);
     float a = mask * smoothstep(0.0, 0.85, fade) * (0.23 + wet * 0.68);
     return float4(max(liquid * light + glint * light * light, 0.0) * a, a);
 }

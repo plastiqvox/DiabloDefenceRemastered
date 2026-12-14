@@ -153,6 +153,8 @@
       "files": ["own/sound/breath_light1.wav", "own/sound/breath_light2.wav", "own/sound/breath_light3.wav"] },
     { "id": "snd_breath_hard", "category": "hero", "volume": 0.64,
       "files": ["own/sound/breath_hard1.wav", "own/sound/breath_hard2.wav", "own/sound/breath_hard3.wav"] },
+    { "id": "snd_acid_land", "category": "monster", "volume": 0.88, "max_instances": 3, "min_interval": 0.08,
+      "files": ["own/sound/acid_land1.wav", "own/sound/acid_land2.wav", "own/sound/acid_land3.wav"] },
     // 디아2 실내 돌바닥. 물을 밟으면 물 튀는 소리만 따로 겹친다.
     { "id": "snd_step_light", "category": "ambient", "volume": 0.90,
       "files": ["d2/sound/step_light1.wav", "d2/sound/step_light2.wav", "d2/sound/step_light3.wav", "d2/sound/step_light4.wav"] },

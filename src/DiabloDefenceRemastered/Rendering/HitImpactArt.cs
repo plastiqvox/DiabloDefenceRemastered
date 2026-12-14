@@ -4,7 +4,7 @@ using Matrix = Microsoft.Xna.Framework.Matrix;
 
 namespace DiabloDefenceRemastered.Rendering;
 
-/// <summary>직격 순간의 작은 파편. 발 위치와 들어온 방향으로 몸 표면을 추정하고 틱으로 궤적을 재생한다.</summary>
+/// <summary>직격 순간의 작은 파편과 균열에 맞은 적의 발밑 불티. 피격 틱으로 궤적을 재생한다.</summary>
 internal sealed class HitImpactArt
 {
     private readonly DamageNumber[] _hits = new DamageNumber[96];
@@ -14,13 +14,14 @@ internal sealed class HitImpactArt
 
     public void Add(in DamageNumber hit)
     {
-        if (hit.Value <= 0 || hit.Impact.Height <= 0f) return;
+        if (hit.Value <= 0 || (hit.Impact.Height <= 0f && hit.FissureHitRadius <= 0f)) return;
         // 같은 대상에 연속으로 닿는 탄은 한 번만 튀긴다.
         for (var i = 1; i <= _count; i++)
         {
             ref readonly var last = ref _hits[(_next + _hits.Length - i) % _hits.Length];
             if (hit.Tick - last.Tick > 3) break;
-            if (last.Target == hit.Target && last.Impact.Element == hit.Impact.Element) return;
+            if (last.Target == hit.Target && last.Impact.Element == hit.Impact.Element &&
+                (last.FissureHitRadius > 0f) == (hit.FissureHitRadius > 0f)) return;
         }
         _hits[_next] = hit;
         _next = (_next + 1) % _hits.Length;
@@ -49,9 +50,34 @@ internal sealed class HitImpactArt
                             RasterizerState.CullNone, effect, transform);
                 started = true;
             }
-            Scatter(batch, prim, hit, age, alpha);
+            if (hit.FissureHitRadius > 0f) FissureHit(batch, prim, hit, age, alpha);
+            else Scatter(batch, prim, hit, age, alpha);
         }
         if (started) batch.End();
+    }
+
+    private static void FissureHit(SpriteBatch batch, Primitives prim, in DamageNumber hit, float age, float alpha)
+    {
+        if (age >= 0.26f) return;
+        var radius = Math.Clamp(hit.FissureHitRadius, 8f, 23f);
+        var foot = new XnaVector2(hit.Pos.X, hit.Pos.Y - radius * 0.32f);
+        var depth = Math.Clamp(hit.Pos.Y / 4096f, 1e-5f, 1f);
+        var flash = Math.Max(0f, 1f - age / 0.15f);
+        batch.Draw(prim.Light, foot, null, new Color(255, 104, 16) * (flash * alpha), 0f,
+            new XnaVector2(prim.Light.Width * 0.5f), new XnaVector2(3.7f, 2.5f) * (radius / prim.Light.Width), SpriteEffects.None, depth);
+        var seed = StableHash.Of(hit.Target.Key, (uint)hit.Tick);
+        for (uint i = 0; i < 6; i++)
+        {
+            var hash = StableHash.Of(seed, i);
+            var t = age / (0.15f + 0.11f * StableHash.ToUnit(hash));
+            if (t >= 1f) continue;
+            var spread = StableHash.ToSigned(StableHash.Of(hash, 1));
+            var height = 10f + 19f * StableHash.ToUnit(StableHash.Of(hash, 2));
+            var at = foot + new XnaVector2(spread * (radius * 0.56f + t * 10f), -height * t * (1.45f - 0.45f * t));
+            var color = Color.Lerp(new Color(255, 221, 118), new Color(255, 69, 6), t);
+            batch.Draw(prim.Pixel, at, null, color * (alpha * (1f - t * t)), spread * 0.49f,
+                new XnaVector2(0.5f), new XnaVector2(1.2f, 5.2f - 4f * t), SpriteEffects.None, depth);
+        }
     }
 
     private static void Scatter(SpriteBatch batch, Primitives prim, in DamageNumber hit, float age, float alpha)

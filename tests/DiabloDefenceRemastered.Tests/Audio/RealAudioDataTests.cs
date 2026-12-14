@@ -70,6 +70,16 @@ public class RealAudioDataTests
     }
 
     [Fact]
+    public void RotGlob_LandingUsesThreeSplashVariantsAndLimitsTheVolley()
+    {
+        var defs = RealAudioDefs();
+        var splash = defs.Sounds.Get(defs.SoundBindings.Effects["fx_poison_pool"].Id);
+        Assert.Equal(Enumerable.Range(1, 3).Select(i => $"own/sound/acid_land{i}.wav"), splash.Files);
+        Assert.Equal(3, splash.MaxInstances);
+        Assert.Equal(0.08f, splash.MinInterval);
+    }
+
+    [Fact]
     public void Validator_OnlyMissingTargetsOfKindsNotYetInRepo()
     {
         var defs = RealAudioDefs();
@@ -80,7 +90,7 @@ public class RealAudioDataTests
         string[] pending =
         [
             "$.sound_bindings.effects.fx_ash_rain_burst",
-            "$.sound_bindings.effects.fx_bolt_hit", "$.sound_bindings.effects.fx_burning_dead_burst", "$.sound_bindings.effects.fx_electrocute", "$.sound_bindings.effects.fx_fire_explosion", "$.sound_bindings.effects.fx_fireball_explosion", "$.sound_bindings.effects.fx_lightning_arc_hit", "$.sound_bindings.effects.fx_meteor_explode", "$.sound_bindings.effects.fx_portal_red", "$.sound_bindings.effects.fx_thunder_strike", "$.sound_bindings.effects.fx_whirl_burst",
+            "$.sound_bindings.effects.fx_bolt_hit", "$.sound_bindings.effects.fx_burning_dead_burst", "$.sound_bindings.effects.fx_electrocute", "$.sound_bindings.effects.fx_fire_explosion", "$.sound_bindings.effects.fx_fireball_explosion", "$.sound_bindings.effects.fx_lightning_arc_hit", "$.sound_bindings.effects.fx_meteor_explode", "$.sound_bindings.effects.fx_poison_pool", "$.sound_bindings.effects.fx_portal_red", "$.sound_bindings.effects.fx_thunder_strike", "$.sound_bindings.effects.fx_whirl_burst",
             "$.sound_bindings.enemies.skeleton_king",
             "$.sound_bindings.hazard_loops.fx_fire_wall", "$.sound_bindings.hazard_loops.fx_meteor_fire",
             "$.sound_bindings.hero.sorcerer",

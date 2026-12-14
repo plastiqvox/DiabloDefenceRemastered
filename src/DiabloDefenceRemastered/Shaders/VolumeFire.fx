@@ -1,4 +1,4 @@
-// 입체 불(VolumeFireArt). 파이어 월은 중심선을 따라 이어진 부피(FireWallPS), 메테오 잔불은 개별 불기둥(WallPS).
+// 입체 불(VolumeFireArt). 파이어 월은 중심선을 따라 이어진 부피(FireWallPS)로 그린다.
 // 픽셀마다 시선을 따라 위로 흐르는 3D 잡음(NoiseVolume)으로 불 밀도를 쌓는다.
 //  색    = 온도(밀도 × 높이 낮을수록 뜨거움) → 흰 노랑 심 · 주황 · 붉은 끝 · 어두운 꼭대기(흑체 근사).
 //  합성  = 앞에서 뒤로 쌓아 미리 곱한 알파: 대부분 발광(더함), 조금은 뒤를 가림(불 몸). 빛 곱한 뒤에 그려 스스로 빛나고 블룸이 번진다.
@@ -97,80 +97,17 @@ float Noise3(float3 q)
          + tex3Dlod(NoiseSampler, float4(q * 2.6, 0)).b * 0.15;
 }
 
-// ── 메테오 착탄 뒤 남는 개별 불기둥 ──
-// 처음엔 기둥 하나를 잡음으로 갈라 혀를 만들었다(밋밋한 커튼). 가닥 WALL_TONGUES 개가 각자 솟았다 잦아든다 —
-// 높이·기울기가 시간 잡음이라 박자 없이 불규칙하게 일렁이고 가끔 치솟는다. 위로 가늘어지며 잡음으로 혀가 갈라진다. 온도에 따라 색을 정한다.
-// 좌표는 장판 반지름 단위: 가로 X(판 폭 WALL_W), 발 위 높이 Y(판 높이 WALL_H × (0.9~1.1) × FOOT), 깊이 Z.
-#define WALL_TONGUES 5
-#define WALL_W 3.0
-#define WALL_H 4.2
-
-float4 WallPS(VSOut i) : COLOR0
+// 접힌 화염의 그늘은 짙은 적갈색, 열이 비치는 얇은 경계는 황금색으로 남긴다.
+// 밀도와 밝기를 분리해 어두운 앞쪽 불꽃이 뒤의 발광을 가릴 수 있게 한다.
+float3 FlameFold(float heat, float fold)
 {
-    float seed01 = i.Color.r;
-    float seed = seed01 * 37.0;
-    float rise = max(i.Color.g, 0.02);
-    float strength = i.Color.a;
-    float X = (i.Tex.x * 2.0 - 1.0) * (WALL_W * 0.5);
-    float top = WALL_H * (0.9 + 0.2 * seed01) * FOOT;
-    float Y = (FOOT - i.Tex.y) / FOOT * top;
-    if (Y < -0.45) return float4(0, 0, 0, 0);
-    if (Hidden(i.World)) return float4(0, 0, 0, 0);
-    float3 col = float3(0, 0, 0);
-    float alpha = 0.0;
-    // 가닥 값(깊이와 무관 — 훑기 밖에서 한 번): 높이·자리·기울기를 시간 잡음으로(2026-12-02 사용자 "불규칙하게 일렁이게").
-    // 처음엔 가닥마다 정해진 주기로 솟았다 내려앉고 기울기는 사인파라 박자가 느껴졌다 →
-    // 높이 = 느린 잡음 + 빠른 떨림 + 가끔 치솟음, 기울기 = 벽 전체 돌풍 + 가닥마다 흔들림(작게), 밑동은 거의 제자리.
-    // 기울기·떠돎을 크게 줬더니 가닥이 옆으로 하늘거려 미역처럼 보였다 — 불은 밑동이 버티고 끝이 위로 날름거림(높이 떨림을 빠르게)
-    float tH[WALL_TONGUES], tX[WALL_TONGUES], tZ[WALL_TONGUES], tLean[WALL_TONGUES], tR[WALL_TONGUES];
-    float gust = (tex3Dlod(NoiseSampler, float4(Time * 0.21, 0.37, seed * 0.05, 0)).b - 0.5) * 1.1;
-    [unroll] for (int k = 0; k < WALL_TONGUES; k++)
-    {
-        float h1 = frac(sin((k + 1) * 12.9898 + seed * 3.17) * 43758.5);
-        float h2 = frac(sin((k + 1) * 78.233 + seed * 1.91) * 24634.6);
-        float lane = seed * 0.05 + k * 0.37;
-        float slow = tex3Dlod(NoiseSampler, float4(Time * (0.45 + 0.2 * h2), h1 * 7.1, lane, 0)).r;
-        float fast = tex3Dlod(NoiseSampler, float4(Time * (1.7 + 0.6 * h1) + 3.1, h2 * 5.3, lane + 0.5, 0)).g;
-        float flare = smoothstep(0.6, 0.85, slow);
-        float pulse = saturate(0.15 + 0.85 * slow + 0.6 * (fast - 0.5) + 0.25 * flare);
-        tH[k] = (1.5 + 1.3 * h1) * (0.45 + 0.55 * pulse) * rise;
-        float drift = tex3Dlod(NoiseSampler, float4(Time * 0.17 + h1, lane + 0.25, 0.71, 0)).b - 0.5;
-        tX[k] = (k - (WALL_TONGUES - 1) * 0.5) / ((WALL_TONGUES - 1) * 0.5) * 0.62 + (h2 - 0.5) * 0.2 + drift * 0.07;
-        tZ[k] = (h1 - 0.5) * 0.7;
-        tLean[k] = (h2 - 0.5) * 0.15 + gust * 0.15 + (fast - 0.5) * 0.1;
-        tR[k] = 0.34 + 0.12 * h2;
-    }
-    [unroll] for (int s = 0; s < STEPS; s++)
-    {
-        float Z = 1.1 - (s + 0.5) * (2.2 / STEPS);
-        float shape = 0.0;
-        float hBest = 0.0;
-        [unroll] for (int j = 0; j < WALL_TONGUES; j++)
-        {
-            float H = tH[j];
-            float hh = Y / H;                                     // 0 = 밑동 · 1 = 끝
-            float2 axis = float2(tX[j] + tLean[j] * saturate(hh) * H * 0.3, tZ[j]);
-            float r = tR[j] * (1.0 - 0.8 * pow(saturate(hh), 1.2));
-            float v = (1.0 - length(float2(X, Z) - axis) / max(r, 0.02)) * (1.0 - smoothstep(0.85, 1.12, hh)) * smoothstep(-0.3, 0.1, hh);
-            if (v > shape) { shape = v; hBest = saturate(hh); }
-        }
-        if (shape > 0.0)
-        {
-            float3 q = float3(X * 1.8, Y * 1.8 - Time * 3.2, Z * 1.8) + float3(seed * 0.13, seed * 0.29, seed * 0.07);
-            float n = Noise3(q);
-            float v = sqrt(saturate(shape)) * 1.15 - hBest * 0.6 + (n - 0.5) * 1.7;
-            // 밑동: 바닥 근처를 잡음으로 흐트러뜨려 사라지게(처음엔 가닥 밑이 일자로 잘려 보였다)
-            float dens = smoothstep(0.0, 0.12, v) * smoothstep(-0.35, 0.3, Y + (n - 0.5) * 0.6);
-            float hot = 1.0 - 0.7 * hBest;
-            float t = saturate(saturate(v * 1.25) * (0.42 + 0.7 * hot));
-            col += (1.0 - alpha) * Ramp(t) * dens * (0.17 + 0.15 * hot);
-            alpha += (1.0 - alpha) * dens * 0.12;
-        }
-    }
-    return float4(col, alpha * 0.8) * strength;
+    float edge = saturate(1.0 - abs(fold - 0.055) * 9.0);
+    float lit = smoothstep(-0.17, 0.14, fold);
+    float t = saturate(heat * (0.40 + lit * 0.88) + edge * 0.44);
+    float3 c = lerp(float3(0.064, 0.023, 0.012), float3(0.54, 0.095, 0.012), smoothstep(0.06, 0.34, t));
+    c = lerp(c, float3(1.22, 0.41, 0.052), smoothstep(0.31, 0.63, t));
+    return lerp(c, float3(1.94, 1.38, 0.57), smoothstep(0.60, 1.0, t));
 }
-
-technique Wall { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL WallPS(); } };
 
 // 파이어 월 한 줄 = 두 끝이 둥근 하나의 부피. 지면 좌표는 등각 투영의 세로를 두 배로 펴고 반경으로 나눈다.
 float2 WallStart, WallAxis, WallSize; // 시작점(월드 px), 단위 방향, (중심선 길이, 반경 px)
@@ -424,18 +361,6 @@ float3 Magma(float3 p, float heat, float light)
     float3 rock = float3(0.135, 0.107, 0.10) * (0.25 + n.b * 1.8 + grain.g * 0.6) * light;
     rock += float3(0.54, 0.054, 0.008) * heat * exp(-max(gap, 0.0) * 18.0);
     return lerp(rock, Ramp(t) * (0.68 + 1.2 * t), molten);
-}
-
-// 접힌 화염의 그늘은 짙은 적갈색, 열이 비치는 얇은 경계는 황금색으로 남긴다.
-// 밀도와 밝기를 분리해 어두운 앞쪽 불꽃이 뒤의 발광을 가릴 수 있게 한다.
-float3 FlameFold(float heat, float fold)
-{
-    float edge = saturate(1.0 - abs(fold - 0.055) * 9.0);
-    float lit = smoothstep(-0.17, 0.14, fold);
-    float t = saturate(heat * (0.40 + lit * 0.88) + edge * 0.44);
-    float3 c = lerp(float3(0.064, 0.023, 0.012), float3(0.54, 0.095, 0.012), smoothstep(0.06, 0.34, t));
-    c = lerp(c, float3(1.22, 0.41, 0.052), smoothstep(0.31, 0.63, t));
-    return lerp(c, float3(1.94, 1.38, 0.57), smoothstep(0.60, 1.0, t));
 }
 
 // 파이어 볼. 진행축을 따라 흘러가는 난류가 뜨거운 심을 감싸고 뒤로 풀린다.

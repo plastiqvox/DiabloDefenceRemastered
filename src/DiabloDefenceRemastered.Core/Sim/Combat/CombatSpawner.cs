@@ -117,6 +117,8 @@ public sealed class CombatSpawner(World world) : ICombatSpawner
         var damage = p.Faction == Faction.Hero ? onEnd.Damage : p.OnEndDamage;
         world.Spawner.SpawnHazard(new HazardSpawn(onEnd.Effect, p.Pos, onEnd.Radius, onEnd.Duration, onEnd.Tick, DamageMath.Round(damage),
                                                   p.Faction, p.Owner, CapGroup: onEnd.CapGroup, Cap: onEnd.Cap));
+        if (onEnd.Effect?.Effect.Def is { } effect)
+            world.Presentation.Cue(new CueEvent(world.Tick, CueKind.ProjectileLanded, p.Pos, effect, p.Owner));
     }
 
     private void CapGroup(string group, int cap)

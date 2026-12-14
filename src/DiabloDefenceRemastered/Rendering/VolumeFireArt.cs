@@ -13,16 +13,6 @@ namespace DiabloDefenceRemastered.Rendering;
 /// </summary>
 public sealed class VolumeFireArt : IDisposable
 {
-    /// <summary>
-    /// 메테오 떨어진 자리 불 장판(2026-12-02 사용자 "메테오 떨어진 뒤 불도 파이어월과 같은 방식으로"): 반경이 커(45) 기둥 하나면 너무 높아서,
-    /// 장판 반경 × <see cref="MeteorFlameRadius"/> 짜리 작은 불기둥 <see cref="MeteorFlames"/> 개를 장판 안(반경 × <see cref="MeteorSpread"/>)에 무더기로 놓는다.
-    /// 탄 바닥 돌은 메테오 그림(<see cref="MeteorArt"/>)이 그대로 그린다.
-    /// </summary>
-    public const string MeteorFireId = "fx_meteor_fire";
-    public const int MeteorFlames = 3;
-    public const float MeteorFlameRadius = 0.6f, MeteorSpread = 0.5f;
-    /// <summary>불기둥 판 크기(장판 반경 배 — 폭·높이, 셰이더 WALL_W·WALL_H 와 같게 — 2026-12-02 가닥 방식 WallPS 가 반지름 단위로 씀), 솟는 시간(초).</summary>
-    public const float WidthMul = 3.0f, HeightMul = 4.2f, RiseTime = 0.35f;
     /// <summary>3D 잡음 한 변(칸) — 바둑판처럼 이어지는(타일) 값 잡음 세 겹(R·G·B = 4·8·16 격자).</summary>
     public const int NoiseSize = 32;
     public const string DetonationEffect = "burning_dead_burst";
@@ -32,12 +22,9 @@ public sealed class VolumeFireArt : IDisposable
     internal Texture3D NoiseVolume => _noise;
     private RenderTarget2D? _hazeCopy;
     private readonly List<Flame> _flames = new(32);
-    private enum FlameKind { Wall, Torch, Candle, Brazier, Cast }
+    private enum FlameKind { Torch, Candle, Brazier, Cast }
     /// <summary>불길 하나. <paramref name="GroundY"/> = 가림 견주기의 바닥 y(바닥 y 버퍼), <paramref name="DepthY"/> = 방 깊이 견주기 y — 바닥 불은 둘 다 발 y, 벽 횃불은 벽 밑동.</summary>
-    private readonly record struct Flame(Vector2 Foot, Vector2 Size, float Rise, float Alpha, float Seed, float GroundY, float DepthY, FlameKind Kind = FlameKind.Wall, float Lean = 0f)
-    {
-        public Flame(Vector2 foot, Vector2 size, float rise, float alpha, float seed) : this(foot, size, rise, alpha, seed, foot.Y, foot.Y) { }
-    }
+    private readonly record struct Flame(Vector2 Foot, Vector2 Size, float Rise, float Alpha, float Seed, float GroundY, float DepthY, FlameKind Kind, float Lean = 0f);
     private readonly List<Ball> _balls = new(16);
     internal HydraArt Hydra { get; } = new();
     /// <summary>
@@ -57,7 +44,7 @@ public sealed class VolumeFireArt : IDisposable
     public const float SmokeLife = 1.1f, TrailStep = 0.018f, TrailLife = 0.32f, SparkGravity = 520f;
     private static readonly Rgb SparkHot = new(255, 236, 170), SparkMid = new(255, 140, 40), SparkCool = new(190, 40, 8), SmokeColor = new(40, 34, 30);
     /// <summary>터짐: 바닥 자리·반지름(px)·나이(0..1)·씨앗.</summary>
-    private enum BurstKind : byte { Fireball, Detonation, Rain }
+    private enum BurstKind : byte { Fireball, Detonation, Rain, Acid }
     private readonly record struct Burst(Vector2 Foot, float Radius, float Age, float Seed, BurstKind Kind = BurstKind.Fireball);
     private static readonly Rgb LavaLight = new(255, 116, 27), LavaPoolLight = new(255, 65, 12);
     public const float BallRadius = 21f, BurstLife = 0.92f, BurstScale = 0.6f;
@@ -93,6 +80,7 @@ public sealed class VolumeFireArt : IDisposable
         _balls.Clear();
         _extraHaze.Clear();
         _falls.Clear();
+        _meteorSparks.Clear();
     }
 
     public void AddHydraBolt(WorldFrame frame, Projectile p, float interpolation, CarriedLightDef light)
@@ -141,26 +129,6 @@ public sealed class VolumeFireArt : IDisposable
         return true;
     }
 
-    /// <summary>메테오가 남긴 원형 장판 위의 불길을 모은다.</summary>
-    public bool Add(Hazard hazard, Vector2 pos, float age)
-    {
-        if (hazard.Removed || hazard.Effect?.Id != MeteorFireId) return false;
-        var seed = StableHash.ToUnit(StableHash.Of(hazard.Id.Key, (uint)hazard.SpawnTick));
-        var rise = Math.Clamp(age / RiseTime, 0f, 1f);
-        rise = 1f - (1f - rise) * (1f - rise);
-        var r = hazard.Radius * MeteorFlameRadius;
-        var fade = Math.Clamp(age / 0.08f, 0f, 1f) * Math.Clamp(hazard.TimeLeft / 0.45f, 0f, 1f);
-        for (var k = 0; k < MeteorFlames; k++)
-        {
-            var ks = StableHash.ToUnit(StableHash.Of(hazard.Id.Key, (uint)hazard.SpawnTick, (uint)k + 1u));
-            var a = (k + 0.4f * ks) / MeteorFlames * MathF.Tau + seed * MathF.Tau;
-            var d = hazard.Radius * MeteorSpread * (k == 0 ? 0.25f : 0.8f + 0.2f * ks);
-            var foot = pos + new Vector2(MathF.Cos(a) * d, MathF.Sin(a) * d * 0.5f);   // 등각 바닥(세로 반)
-            _flames.Add(new Flame(foot, new Vector2(r * WidthMul, r * HeightMul * (0.85f + 0.3f * ks)), rise, fade, ks));
-        }
-        return true;
-    }
-
     public void AddCandle(Vector2 wick, Vector2 size, float lean, float seed, float groundY, float depthY, float alpha) =>
         _flames.Add(new Flame(wick, size, 1f, alpha, seed, groundY, depthY, FlameKind.Candle, lean));
 
@@ -188,7 +156,6 @@ public sealed class VolumeFireArt : IDisposable
         Hydra.Draw(batch, pixel, _effect, depth);
         if (_flames.Count == 0) return;
         _flames.Sort(static (a, b) => a.Foot.Y.CompareTo(b.Foot.Y));
-        var wall = _effect.Techniques["Wall"];
         var torch = _effect.Techniques["Torch"];
         var candle = _effect.Techniques["Candle"];
         var brazier = _effect.Techniques["Brazier"];
@@ -203,9 +170,9 @@ public sealed class VolumeFireArt : IDisposable
                 FlameKind.Candle => candle,
                 FlameKind.Brazier => brazier,
                 FlameKind.Cast => cast,
-                _ => wall,
+                _ => throw new ArgumentOutOfRangeException(nameof(f.Kind)),
             };
-            var tilt = f.Kind is FlameKind.Cast or FlameKind.Wall ? (byte)0 : (byte)((f.Lean + 1f) * 127.5f);
+            var tilt = f.Kind == FlameKind.Cast ? (byte)0 : (byte)((f.Lean + 1f) * 127.5f);
             p["FootY"]?.SetValue(f.GroundY);
             // 시전은 발 앞쪽으로도 불이 돌아서 아래 여백을 더 둔다.
             var w = f.Size.X;
@@ -241,12 +208,15 @@ public sealed class VolumeFireArt : IDisposable
     private readonly List<HazeItem> _haze = new(16);
     /// <summary>다른 불(인페르노 불길 — 2026-12-02 사용자 "인페르노도 파이어월처럼 열기 왜곡")이 이 프레임에 맡긴 아지랑이 판(<see cref="AddHaze"/>, 터짐 아지랑이와 같이 그림).</summary>
     private readonly List<HazeItem> _extraHaze = new(64);
-    /// <summary>
-    /// 떨어지는 메테오(2026-12-02 사용자 "운석 뒤 불 — 그리기 vs 스프라이트" → 스프라이트 꼬리 + 보강(A안)): 꼬리는 메테오 원화 그대로,
-    /// 여기서는 꼬리를 따라 흩날리는 불씨와 꼬리 둘레 아지랑이만 더한다. 셰이더 꼬리(파이어볼 불길을 위로 늘인 것)는 짧고 뭉툭해 원화보다 못했다.
-    /// </summary>
+    /// <summary>메테오 본체의 가속 궤도를 따라가는 불씨와 열기.</summary>
     private readonly record struct MeteorFall(Vector2 Foot, float FallHeight, float Lift, float Duration, float Radius, float Scale, float Age, float Alpha, float Seed);
     private readonly List<MeteorFall> _falls = new(8);
+    private readonly List<Burst> _meteorSparks = new(4);
+
+    public void AddMeteorSparks(Vector2 foot, float radius, float age, float seed) =>
+        _meteorSparks.Add(new Burst(foot, radius * 0.75f, age, seed));
+    public void AddAcidSparks(Vector2 foot, float radius, float age, float seed) =>
+        _meteorSparks.Add(new Burst(foot, radius * 0.64f, age, seed, BurstKind.Acid));
     /// <summary>메테오 꼬리 불씨: 간격·수명(초), 아지랑이 판 폭(바위 반지름 배)·높이(px, 낙하 배율 1).</summary>
     public const float MeteorEmberStep = 0.015f, MeteorEmberLife = 0.55f, MeteorHazeWidth = 3.2f, MeteorHazeHeight = 220f;
 
@@ -264,7 +234,7 @@ public sealed class VolumeFireArt : IDisposable
     }
 
     private static Vector2 FallCenter(MeteorFall m, float age) =>
-        m.Foot - new Vector2(0f, m.FallHeight * (1f - Math.Clamp(age / m.Duration, 0f, 1f)) + m.Lift);
+        m.Foot + MeteorArt.FallOffset(m.FallHeight, age / m.Duration) - Vector2.UnitY * m.Lift;
 
     /// <summary>인페르노 불길 한 발의 아지랑이 판 폭·높이(px, 배율 1)·세기.</summary>
     public const float InfernoHazeWidth = 70f, InfernoHazeHeight = 90f, InfernoHazeStrength = 0.8f;
@@ -340,15 +310,18 @@ public sealed class VolumeFireArt : IDisposable
     /// <summary>불똥(더하기 — 움직임 방향으로 늘인 점, 스스로 빛남)·불덩이 꼬리 불씨·연기(알파 — 어두운 덩이). 표시 색 구간 안.</summary>
     private void DrawParticles(SpriteBatch batch, Texture2D dot, Matrix world, float time)
     {
-        if (_active.Count == 0 && _balls.Count == 0 && _falls.Count == 0) return;
+        if (_active.Count == 0 && _balls.Count == 0 && _falls.Count == 0 && _meteorSparks.Count == 0) return;
         var origin = new XnaVector2(dot.Width * 0.5f, dot.Height * 0.5f);
         batch.Begin(SpriteSortMode.Deferred, BlendState.Additive, SamplerState.LinearClamp, DepthStencilState.None, RasterizerState.CullNone, null, world);
-        foreach (var (_, (burst, start)) in _active)
+        foreach (var (_, (burst, start)) in _active) DrawSparks(burst, time - start);
+        foreach (var burst in _meteorSparks) DrawSparks(burst, burst.Age);
+
+        void DrawSparks(Burst burst, float age)
         {
-            var age = time - start;
             var scale = burst.Radius / 30f;
             var bseed = (uint)(burst.Seed * 1_000_000f);
-            for (var i = 0; i < Sparks; i++)
+            var count = burst.Kind == BurstKind.Acid ? 10 : Sparks;
+            for (var i = 0; i < count; i++)
             {
                 var key = StableHash.Of(bseed, (uint)i, 91u);
                 float R(uint salt) => StableHash.ToUnit(StableHash.Of(key, salt));

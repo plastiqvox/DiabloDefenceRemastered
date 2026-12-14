@@ -87,11 +87,12 @@ public sealed class RoomReactions
         _walkers[id] = new Walker(pos, travel, left, tick);
     }
 
-    public void Blast(Vector2 pos, float radius, float now)
+    public void Blast(Vector2 pos, float radius, float now, bool fracture = true)
     {
         foreach (var f in _fronts)
             if (now - f.Born < 0.12f && Vector2.DistanceSquared(pos, f.Pos) < 18f * 18f) return;
         Push(_fronts, new Front(pos, now, Math.Clamp(180f + radius * 1.5f, 210f, 360f)));
+        if (!fracture) return;
         // 같은 돌을 다시 치면 금이 넓어진다. 방이 바뀔 때까지 최근 36곳만 남긴다.
         var size = Math.Clamp(radius * 1.34f, 54f, 106f);
         for (var i = _chips.Count - 1; i >= 0; i--)

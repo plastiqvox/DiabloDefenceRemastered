@@ -116,6 +116,14 @@ public class SoundRouterTests
     }
 
     [Fact]
+    public void ProjectileLanded_UsesPoolSoundAtContact()
+    {
+        var hit = Cue(CueKind.ProjectileLanded, D.Effects.Get(ImpactId));
+        Assert.Equal(("snd_imp", (Vector2?)new Vector2(10, 20)), (hit.Def.Id, hit.Pos));
+        Assert.False(HasCue(CueKind.ProjectileLanded, D.Effects.Get(MuteEffectId)));
+    }
+
+    [Fact]
     public void Effects_AndCorpses()
     {
         var router = new SoundRouter(D);

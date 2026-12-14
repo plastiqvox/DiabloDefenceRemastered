@@ -69,9 +69,9 @@ public sealed class FxSystem : IWorldBound
                 if (enemy.IsAlive && enemy.LiftTime <= 0f && Vector2.DistanceSquared(hero.Pos, enemy.Pos) < 480f * 480f)
                     Reactions.Walk(enemy.Id, enemy.PrevPos, enemy.Pos, stageTick);
             }
-            // 불길은 서리 위에 새로 놓이거나, 타는 중에 얼음이 닿아도 반응한다.
+            // 불길과 뜨거운 균열은 서리와 닿으면 순서에 상관없이 반응한다.
             foreach (var h in world.Hazards.Items)
-                if (!h.Removed && h.Effect?.Id is FireWallSpan.EffectId or VolumeFireArt.MeteorFireId &&
+                if (!h.Removed && h.Effect?.Id is FireWallSpan.EffectId or MeteorArt.FissureId &&
                     (stageTick - h.SpawnTick) % 33 == 0)
                     Reactions.ContactAt(h.Pos, h.Radius, now, true);
         }
@@ -100,10 +100,12 @@ public sealed class FxSystem : IWorldBound
             if (e.Def.Light is { Fx: LightFx.Embers } && e.Def.Shake is not null)
             {
                 var radius = e.Radius > 0f ? e.Radius : 48f;
-                Reactions.Blast(e.Pos, radius, now);
+                // 메테오의 균열은 피해 구역과 함께 사라져야 하므로 영구 균열과 검댕은 생략한다.
+                var meteor = e.Def.Id == MeteorArt.ImpactId;
+                Reactions.Blast(e.Pos, radius, now, fracture: !meteor);
                 Reactions.ContactAt(e.Pos, radius, now, true);
-                // 용암이 있는 파이어볼은 석판 균열과 파편만 남긴다. 나머지는 넓은 검댕도 남긴다.
-                if (e.Def.Id != LavaImpactId)
+                // 파이어볼은 석판 균열과 파편만 남긴다.
+                if (!meteor && e.Def.Id != LavaImpactId)
                     Marks.AddScorch(e.Pos, e.Radius > 0f ? e.Radius : 40f * (e.Scale > 0f ? e.Scale : 1f), now);
             }
             else if (e.Def.Light is { Fx: LightFx.Frost } || e.Def.Procedural == FrostNovaArt.Impact)
