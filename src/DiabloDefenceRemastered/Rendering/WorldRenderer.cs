@@ -107,7 +107,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private Distortion? _distortion;
     /// <summary>냉기 김(2026-11-29 — 빙결 탄 꼬리·노바·냉기 장판).</summary>
     private FrostMist? _mist;
-    /// <summary>방의 작은 생명감 — 물방울·잔물결·쥐·사슬·거미줄·유골(<see cref="AmbientLife"/>).</summary>
+    /// <summary>방의 작은 생명감 — 물방울·잔물결·쥐·사슬·거미줄(<see cref="AmbientLife"/>).</summary>
     private AmbientLife? _ambient;
     /// <summary>횃불 불씨·연기(2026-11-29).</summary>
     private TorchFx? _torchFx;
@@ -365,9 +365,6 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         if (_ambient is not null && world.Arena is { } grid && world.Map is { } map)
         {
             if (_ambient.Setup(map, grid, _room?.Torches)) _app.Log.Info($"AMBIENT {_ambient.Summary} torches={_room?.Torches.Count ?? 0}");
-            // 장식은 바닥 자국·마법·아이템보다 먼저 그린다.
-            if (_room is not null && noShadow is not null)
-                _ambient.Details.Draw(device, Art.Store.AssetRoot, noShadow, DepthRead, Fx.Reactions, (tick + _alphaInterp) * World.Dt);
         }
         batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, _room is not null ? DepthRead : null, null, noShadow, toTarget);
         if (_room is null)
@@ -505,6 +502,11 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             batch.Draw(stamps, new Rectangle(0, 0, _worldRT.Width, _worldRT.Height), new Color(StampEmissive, StampEmissive, StampEmissive, 1f));
             batch.End();
         }
+
+        // 공중에 걸린 실은 벽면의 그림자와 법선을 받지 않고, 기둥 가림과 시야를 따른다.
+        if (_room is not null && _ambient is not null && _shaderLight is not null)
+            _ambient.Details.Draw(device, prim.Light, _shaderLight.NoShadowEffect(toTarget, new Int2(_worldRT!.Width, _worldRT.Height)),
+                DepthRead, f, _light.PickedLights, Fx.Reactions, (tick + _alphaInterp) * World.Dt);
 
         // 녹은 얼음 물웅덩이(2026-12-01 사용자 "투명한 물웅덩이", "지나가면 피웅덩이처럼 물결"): 빛 곱한 바닥을 사본으로 떠 굴절해 비친다 — 안개·김·7층 효과 앞.
         // 걷는 주인공·적이 웅덩이 안에서 움직이면 물결

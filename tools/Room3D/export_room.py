@@ -5,6 +5,7 @@
 import bpy, bmesh, json, math, os, random, re, sys
 import numpy as np
 from mathutils import Euler, Vector
+from mathutils.noise import noise
 from mathutils.bvhtree import BVHTree
 
 argv = sys.argv[sys.argv.index('--') + 1:]
@@ -176,6 +177,7 @@ FLOOR = floor_mat('monastery_stone_floor', (0.9, 0.84, 0.76, 1))
 # 돌 안에 또 줄눈이 지나가 얇은 판을 쌓은 상자 더미처럼 보였다. 게임 색은 GAME_COL
 WALL = pbr('wall', 'rock_surface', (0.66, 0.62, 0.58, 1))
 TRIM = pbr('trim', 'rock_surface', (0.56, 0.53, 0.5, 1))
+RUBBLE = pbr('rubble', 'rock_surface', (0.56, 0.53, 0.5, 1))
 # 앞 두 변 벽(2026-11-29): 벽 돌과 같은 질감이지만 재질 이름이 따로 — 게임이 법선에 앞벽 표시를 붙여 감싸는 빛으로 비춘다(카메라 쪽 면이 방 안 빛을 등져 보통 법선 빛으로는 새까맸다. RoomMeshRenderer)
 FRONT = pbr('front', 'rock_surface', (0.66, 0.62, 0.58, 1))
 # 쇠·나무(2026-11-24 "창살이 새것·문이 골판지 같음"): 단색 대신 녹슨 쇠·낡은 널빤지 질감. 게임 색은 GAME_COL
@@ -238,8 +240,8 @@ def cut(target, cutter):
 WH = 3.05
 # 앞 두 변 벽 두께(안쪽 면 = 마지막 걷는 칸 가장자리 바로 바깥). 바닥은 벽 바깥 면까지 — 그 밖은 뒤 벽 너머처럼 어둠(앞 문 자리도 — 바닥을 이으면 어둠 속으로 튀어나온 판처럼 보였다)
 FRONT_IN, FRONT_OUT = N - 2.45, N - 1.85
-# 깨진 틈 아래가 비치지 않게 줄눈을 깐다. 그 위의 석판은 방마다 공유하는 원형을 쓴다.
-box('floor_bed', (-0.5, -FRONT_OUT, -0.2), (FRONT_OUT, 0.5, -.052), MORTAR, struct=False)
+# 방 전체에 끊김 없이 이어지는 낡은 돌바닥. 묘판·상감 아래의 보행면은 Z=0이다.
+floor = box('floor', (-0.5, -FRONT_OUT, -0.2), (FRONT_OUT, 0.5, 0.0), FLOOR, uv=3.4, struct=False)
 
 # ── 뒤 두 벽(칸 안 얇게): 왼쪽 위 = tx 0 칸(X −0.5..0.1), 오른쪽 위 = ty 0 칸(Y −0.1..0.5) ──
 gates = {g['side'] for g in mdef['layout'].get('gates', [])}
@@ -250,28 +252,6 @@ carvings = []
 def carving(name, pos, size=(1,1,1), rot=(0,0,0)):
     """공유 조각은 방마다 원형을 복제하지 않고 배치만 저장한다. 회전 순서는 Blender XYZ."""
     carvings.append((name, *pos, *size, *rot))
-
-def pave_room():
-    # 가로·세로 10칸 원형을 방 끝에 맞춘다. 긴 판석은 통로 축을 따라가며 왕실은 팔각석을 쓴다.
-    field, aisle = {
-        'a': ('crypt','nave'), 'b': ('weave','crypt'), 'c': ('ruin','crypt'),
-        'd': ('crypt','weave'), 'e': ('ruin','nave'), 'f': ('nave','weave'),
-        'g': ('weave','ruin'), 'h': ('crypt','ruin'), 'royal': ('court','court')
-    }[theme]
-    count = 4 if ROYAL else 3
-    width = (FRONT_OUT+.5)/count
-    for i in range(count):
-        for j in range(count):
-            line = i == 1 or j == 1
-            kind = aisle if line else field
-            turns = int(i == 1) if line else (i+j//2)%2
-            turns += 2*((i+j+int(MIRROR))%2)
-            # 원형의 원점은 왼쪽 아래 모서리. 90도씩 돌린 다음 같은 칸에 맞춘다.
-            ox, oy = ((0,1),(1,1),(1,0),(0,0))[turns]
-            carving('paving_'+kind, ((i+ox)*width-.5,.5-(j+oy)*width,0),
-                    (width/10,width/10,1), (0,0,turns*math.pi/2))
-
-pave_room()
 
 GATE_AT = (N-1)/2   # 작은 방은 15·16, 왕의 묘실은 19·20
 GATE = (GATE_AT-1, GATE_AT+2)
@@ -315,6 +295,85 @@ def stone_bm(bm, uvl, lo, hi, chip=0.035, bevel=0.03, dent=0.3):
             lp[uvl].uv = (u / 2.4 + off[0], w / 2.4 + off[1])
     # 모서리 가공 중 BMesh가 빈 정점 번호를 재사용하므로 마지막 N개가 이 돌의 정점이라는 보장이 없다.
     return newv
+
+def worn_brick(bm, uvl, lo, hi, along, chip=.035, bevel=.03, dent=.3, loose=False):
+    """벽돌과 낙석. 높이에 따라 달라지는 파단선을 양쪽 조각이 공유한다."""
+    across = 1 - along
+    length, width, height = (hi[i] - lo[i] for i in (along, across, 2))
+    # 기존 stone_bm의 24개 꼭짓점 변위와 파손 판정만큼 방 난수를 쓴다.
+    # 세분화와 균열에 쓰는 난수는 따로 두어 횃불과 소품 위치를 보존한다.
+    seed = bytes(int(rnd.random()*256) for _ in range(24*3))
+    rng = random.Random(seed)
+    broken = rnd.random() < dent
+    if broken:
+        corner = rnd.randrange(24) % 4
+        depth = rnd.uniform(.15, .35)
+    off = (rnd.random(), rnd.random())
+    size = min(length, height)
+    def end(side):
+        x = length * side
+        edge = [(x, 0), (x, height)]
+        if broken and corner // 2 == side:
+            dx = (1-2*side)*size*depth
+            dz = size*rng.uniform(.16, .36)
+            if corner % 2:
+                edge[1:] = [(x, height-dz), (x+dx, height)]
+            else:
+                edge[:1] = [(x+dx, 0), (x, dz)]
+        return edge
+
+    left, right = end(0), end(1)
+    profiles = [left + right[::-1]]
+    if length > .27 and length > 1.15*height and rng.random() < (.34 if loose else .16):
+        center = length*rng.uniform(.38, .62)
+        lean = size*rng.uniform(-.43, .43)
+        gap = min(.018, size*.048)
+        seam = [(center + lean*(t-.5) + size*rng.uniform(-.115, .115), t*height)
+                for t in (0, .28, .52, .77, 1)]
+        profiles = [left + [(x-gap, z) for x,z in reversed(seam)],
+                    [(x+gap, z) for x,z in seam] + right[::-1]]
+
+    work = bmesh.new()
+    shear = rng.uniform(-.12, .12)*min(size, width)
+    for profile in profiles:
+        rings = []
+        for d in (0, width):
+            ring = []
+            for x,z in profile:
+                p = Vector(lo)
+                # 윗면에서도 갈라진 틈이 벽에 수직인 직선으로만 보이지 않게 한다.
+                p[along] += x + shear*(d/width-.5)*math.sin(math.pi*x/length)
+                p[across] += d
+                p.z += z
+                ring.append(work.verts.new(p))
+            work.faces.new(ring)
+            rings.append(ring)
+        a,b = rings
+        for i in range(len(a)):
+            work.faces.new((a[i-1], a[i], b[i], b[i-1]))
+    bmesh.ops.recalc_face_normals(work, faces=work.faces[:])
+    radius = min(bevel*rng.uniform(1.1, 1.65), size*.16, width*.18)
+    bmesh.ops.bevel(work, geom=work.edges[:] + work.verts[:], offset=radius,
+                    segments=3 if length > .32 else 2, profile=.5, affect='EDGES', clamp_overlap=True)
+    # 인접한 점을 함께 움직여 곡면에 뾰족한 삼각형이 생기지 않게 한다.
+    phase = Vector((off[0]*37, off[1]*31, 9))
+    freq = 1.1/max(.12, size)
+    points = {}
+    for v in work.verts:
+        p = v.co*freq + phase
+        delta = Vector((noise(p), noise(p.yzx), noise(p.zxy)))
+        points[v] = bm.verts.new(v.co + delta*chip*.68)
+    for f in work.faces:
+        face = bm.faces.new([points[v] for v in f.verts])
+        face.smooth = True
+        face.normal_update()
+        axis = max(range(3), key=lambda i: abs(face.normal[i]))
+        a,b = [i for i in range(3) if i != axis]
+        for loop in face.loops:
+            p = loop.vert.co
+            loop[uvl].uv = (p[a]/2.4 + off[0], p[b]/2.4 + off[1])
+    work.free()
+    return points.values()
 
 def face_uv(bm, faces, uvl, scale, off=(0.0, 0.0), long_axis=None):
     """면마다 법선 축을 뺀 두 축으로 UV. long_axis 가 남은 축이면 그 축을 U 로(결 방향)."""
@@ -431,7 +490,7 @@ def masonry(name, base, u, n, s0, s1, d0, d1, height, mat, courses=None, top_los
                 if pb - pa > 0.08:
                     p0 = Vector(base) + u * pa + n * d0; p1 = Vector(base) + u * pb + n * (d1 + out)
                     lo = (min(p0.x, p1.x), min(p0.y, p1.y), z0 + g / 2); hi = (max(p0.x, p1.x), max(p0.y, p1.y), z1 - g / 2 + rnd.uniform(-0.015, 0.015))
-                    stone_bm(bm, uvl, lo, hi)
+                    worn_brick(bm, uvl, lo, hi, 0 if u.x else 1)
             sa = sb
     me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
     o = bpy.data.objects.new(name, me); sc.collection.objects.link(o); me.materials.append(mat); STRUCT.append(o)
@@ -711,7 +770,7 @@ _blk = [0]
 def chunk_bm(bm, uvl, x, y, s, flat=0.6, sink=0.3):
     """떨어진 돌 하나(x, y 는 Blender 좌표): 모서리 깎고 이 빠진 납작한 돌을 기울여 바닥에 조금 묻는다. 20면체 부스러기는 검은 보석처럼 보였다(2026-11-24)."""
     sx, sy, sz = s * rnd.uniform(0.75, 1.3), s * rnd.uniform(0.6, 1.05), s * rnd.uniform(0.35, flat)
-    verts = stone_bm(bm, uvl, (-sx / 2, -sy / 2, -sz / 2), (sx / 2, sy / 2, sz / 2), chip=s * 0.22, bevel=s * 0.12, dent=0.8)
+    verts = worn_brick(bm, uvl, (-sx / 2, -sy / 2, -sz / 2), (sx / 2, sy / 2, sz / 2), 0, chip=s * 0.22, bevel=s * 0.12, dent=0.8, loose=True)
     rot = Euler((rnd.uniform(-0.3, 0.3), rnd.uniform(-0.3, 0.3), rnd.uniform(0, 6.28))).to_matrix()
     for v in verts:
         if v.is_valid: v.co = rot @ v.co + Vector((x, y, sz * (0.5 - sink)))
@@ -719,7 +778,7 @@ def chunk_bm(bm, uvl, x, y, s, flat=0.6, sink=0.3):
 def brick_bm(bm, uvl, x, y, z, ang, tilt=0.25, k=1.0):
     """벽돌 하나(벽 돌과 같은 모양·질감, 조금 작게): z = 밑면 높이, ang = 바닥 방향 회전, tilt = 기울기 한도(라디안)."""
     sx, sy, sz = rnd.uniform(0.3, 0.5) * k, rnd.uniform(0.17, 0.26) * k, rnd.uniform(0.12, 0.2) * k
-    verts = stone_bm(bm, uvl, (-sx / 2, -sy / 2, -sz / 2), (sx / 2, sy / 2, sz / 2), chip=0.016, bevel=0.02, dent=0.35)
+    verts = worn_brick(bm, uvl, (-sx / 2, -sy / 2, -sz / 2), (sx / 2, sy / 2, sz / 2), 0, chip=0.025, bevel=0.02, dent=0.35, loose=True)
     rot = Euler((rnd.uniform(-tilt, tilt), rnd.uniform(-tilt, tilt), ang)).to_matrix()
     for v in verts:
         if v.is_valid: v.co = rot @ v.co + Vector((x, y, z + sz * 0.4))
@@ -791,7 +850,7 @@ def wall_block(comp):
             c0, c1 = k - 0.5 + g / 2 - out0, k + 0.5 - g / 2 + out1
             if along_x: lo, hi = (a0, -c1, z0), (a1, -c0, z1 - top_cut)
             else: lo, hi = (c0, -a1, z0), (c1, -a0, z1 - top_cut)
-            stone_bm(bm, uvl, lo, hi, chip=0.018, bevel=0.022, dent=0.12)
+            worn_brick(bm, uvl, lo, hi, 0 if along_x else 1, chip=.024, bevel=.026, dent=.12)
         rows = {}
         for c in group: rows.setdefault(cr(c), []).append(c)
         for k, row in rows.items():
@@ -841,7 +900,7 @@ def wall_block(comp):
             nx, ny = tx + dx, ty + dy
             if (nx, ny) in blocked or ledge(nx, ny) or nx < 1 or ny < 1: continue
             brick_pile(bm, uvl, tx + dx * 0.75, -(ty + dy * 0.75), rnd.randint(14, 22), 0.55 if dx else 0.45, 0.45 if dx else 0.55, 0.42)
-    if bm.verts: mesh_obj(name + '_fall', bm, TRIM)
+    if bm.verts: mesh_obj(name + '_fall', bm, RUBBLE)
     else: bm.free()
 
 def grate(cells, along_y):
@@ -988,7 +1047,7 @@ def broken_pillar(tx, ty):
     for (px, py) in spots[:3]:
         for k in range(5):
             chunk_bm(bm, uvl, px + rnd.uniform(-0.6, 0.6), py + rnd.uniform(-0.6, 0.6), rnd.uniform(0.1, 0.3))
-    if bm.verts: mesh_obj(f'blkp{tx}{ty}', bm, TRIM)
+    if bm.verts: mesh_obj(f'blkp{tx}{ty}', bm, RUBBLE)
     else: bm.free()
 
 def sarcophagus(tx, ty):
@@ -1083,7 +1142,7 @@ rubble(1.0, -1.0, 26, 0.45)
 near_wall = [c for c in open_cells if any((c[0] + dx, c[1] + dy) in blocked for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))) and 2 <= c[0] <= N - 4 and 2 <= c[1] <= N - 4]
 for c in rnd.sample(near_wall, min(4, len(near_wall))):
     brick_pile(sbm, suv, c[0] + rnd.uniform(-0.2, 0.2), -c[1] + rnd.uniform(-0.2, 0.2), rnd.randint(9, 15), 0.45, 0.45, 0.3)
-mesh_obj('blkscatter', sbm, TRIM)
+mesh_obj('blkscatter', sbm, RUBBLE)
 # 뼈: 가는 대 + 양 끝 마디 둘(흰 막대 하나는 분필처럼 보였다 — 2026-11-24), 색도 누렇게 어둡게
 bbm = bmesh.new()
 for i in range(18):
@@ -1610,12 +1669,13 @@ def surround(along_y, t, width, spring):
 
 # 눈구멍과 코의 윤곽이 무너지지 않도록 두개골은 잔뼈의 면 축소 단계에서 분리한다.
 skull_parts = {}
+LOOSE_BONES = flat('loose_bones', (.85, .80, .70, 1), .82)
 
-def relics(c, n, width, height, seed, front=False, arched=False, full=False):
+def relics(c, n, width, height, seed, front=False, arched=False, full=False, loose=False):
     """c는 선반 바닥의 뒤쪽 가운데. u는 선반 길이, n은 벽에서 방 쪽, up은 높이."""
     rng = random.Random(seed)
     u = up.cross(n)
-    mat = FRONT_BONES if front else BONE_STACK
+    mat = LOOSE_BONES if loose else FRONT_BONES if front else BONE_STACK
     if mat not in panels:
         bm = bmesh.new()
         panels[mat] = bm, bm.loops.layers.uv.verify()
@@ -1641,6 +1701,10 @@ def relics(c, n, width, height, seed, front=False, arched=False, full=False):
         yaw = (.38 if n.y else -.38) + rng.uniform(-.58,.58)
         pitch = rng.uniform(.08,.55)
         roll = rng.uniform(-0.42,0.42) if rng.random() < .8 else rng.choice((-1,1))*1.12
+        if loose:
+            yaw = rng.uniform(-.88, .88)
+            pitch = rng.uniform(.36, 1.12)
+            roll = rng.choice((-1,1))*rng.uniform(.35, 1.65)
         forward = n*math.cos(yaw) + u*math.sin(yaw)
         right = u*math.cos(yaw) - n*math.sin(yaw)
         vertical = up*math.cos(pitch) - forward*math.sin(pitch)
@@ -1722,11 +1786,11 @@ def relics(c, n, width, height, seed, front=False, arched=False, full=False):
             # 깊은 곳에는 빛을 거의 반사하지 않는 기존 줄눈 재질을 쓴다.
             panel_face(MORTAR, [v.co for v in inner], inside)
 
-        # 뒤통수는 가려지는 곳이라 정면 둘레의 절반만 따라간다.
+        # 바닥에 누운 두개골은 뒤통수까지 보인다. 선반 안에서는 둘레를 절반만 쓴다.
         rim = grid[0] + [row[-1] for row in grid[1:-1]] + grid[-1][::-1] + [row[0] for row in grid[-2:0:-1]]
         back = heads.verts.new(p - forward*r + zaxis*(.12*r))
         mid, rear = [], []
-        for v in rim[::2]:
+        for v in (rim if loose else rim[::2]):
             d = v.co-p
             x, z = d.dot(xaxis), d.dot(zaxis)
             mid.append(heads.verts.new(p + xaxis*(x*.99) + zaxis*(z*.94+.055*r) - forward*(.24*r)))
@@ -1734,6 +1798,15 @@ def relics(c, n, width, height, seed, front=False, arched=False, full=False):
         def crown(v):
             q = (v.co-p)/r
             return (s + q.dot(xaxis)*.027, 1-t+.034+q.dot(zaxis)*.016)
+        if loose:
+            dome = [heads.verts.new(back.co.lerp(v.co,.54) - forward*(.075*r)) for v in rear]
+            for ring, inner_ring in ((rim,mid),(mid,rear),(rear,dome)):
+                for i,v in enumerate(ring):
+                    vs = (v,ring[i-1],inner_ring[i-1],inner_ring[i])
+                    patch(vs, [crown(q) for q in vs])
+            for i,v in enumerate(dome):
+                patch((v,dome[i-1],back), [crown(q) for q in (v,dome[i-1],back)])
+            return
         for i,v in enumerate(mid):
             for vs in ((rim[2*i],rim[2*i-1],v), (rim[2*i-1],rim[2*i-2],mid[i-1],v),
                        (v,mid[i-1],rear[i-1],rear[i]), (rear[i],rear[i-1],back)):
@@ -1795,6 +1868,23 @@ def relics(c, n, width, height, seed, front=False, arched=False, full=False):
             d = bm.verts.new(low+n*depth)
             f = bm.verts.new(low)
             face((b,a,d,f) if i else (a,b,f,d), ((s,.84),(s+.07,.84),(s+.07,.75),(s,.75)))
+
+    if loose:
+        # 기울기에 따라 가장 낮은 광대나 뒤통수가 바닥에 닿도록 놓는다.
+        start = len(heads.verts)
+        skull(c, rng.uniform(.134, .159))
+        heads.verts.ensure_lookup_table()
+        points = heads.verts[start:]
+        dz = -.017 - min(v.co.z for v in points)
+        for v in points: v.co.z += dz
+        side = rng.choice((-1, 1))
+        for j in range(rng.randint(1, 3)):
+            angle = rng.uniform(-1.25, 1.25)
+            half = (u*math.sin(angle) + n*math.cos(angle))*rng.uniform(.105, .24)
+            r = rng.uniform(.019, .029)
+            mid = c + u*(side*(.226+.065*j)) + n*rng.uniform(-.19,.19) + up*(r*1.5-.012)
+            bone(mid-half, mid+half, r)
+        return
 
     # 선반마다 쌓인 높이와 비탈 방향을 바꾼다. 뼈가 남긴 틈에는 어두운 안쪽 면이 보인다.
     count = max(2,round(width/rng.uniform(.28,.33)))
@@ -2024,6 +2114,29 @@ for (tx,ty), high in wall_heights.items():
 for moulding in mouldings: shelf_trim(*moulding)
 face_uv(stone, stone.faces, stone_uv, 1.65)
 mesh_obj('lid_crypt', stone, TRIM)
+
+def scatter_bones():
+    """벽과 석관 주변에만 흩어 놓고 중앙 문장과 출입로는 비운다."""
+    rng = random.Random(f"bones:{mdef['id']}:{MIRROR}")
+    mid = (N-1)*.5
+    candidates = near_wall[:]
+    rng.shuffle(candidates)
+    # 뒤쪽 기둥 근처는 횃불이 뼈의 윤곽을 비추는 자리다.
+    for tx,ty,_ in TORCH_TIPS:
+        if min(tx,ty) >= 1.5: continue
+        t = max(tx,ty)
+        k = round(t + (1 if t < mid else -1))
+        candidates.insert(0, (2,k) if tx < ty else (k,2))
+    placed = []
+    for x,y in candidates:
+        if (x,y) not in open_set or min(abs(x-mid), abs(y-mid)) < 2.5 or not far((x,y), 2): continue
+        if any((x-a)**2+(y-b)**2 < 6 for a,b in placed): continue
+        pos = Vector((x+rng.uniform(-.14,.14), -y+rng.uniform(-.14,.14), 0))
+        relics(pos, Vector((1,-1,0)).normalized(), 0, 0, rng.getrandbits(32), loose=True)
+        placed.append((x,y))
+        if len(placed) == N*2//3: break
+
+scatter_bones()
 if front_stone.verts: mesh_obj('front_shelves', front_stone, FRONT)
 else: front_stone.free()
 if wax.verts: mesh_obj('crypt_wax', wax, WAX)
@@ -2065,18 +2178,57 @@ for o in heavy:
 
 # ── 내보내기(실시간 3D 시험판) ──
 import struct
-TEXMAP = {'floor': 'monastery_stone_floor', 'grave_slab': 'grave_slab', 'front_bones': 'bone_stack',
+TEXMAP = {'floor': 'monastery_stone_floor', 'grave_slab': 'grave_slab', 'front_bones': 'bone_stack', 'loose_bones': 'bone_stack',
           'royal_seal': 'royal_seal', 'royal_velvet': 'royal_velvet', 'gilt': 'rock_surface',
           'front_seal': 'royal_seal', 'front_velvet': 'royal_velvet',
-          'wall': 'rock_surface', 'trim': 'rock_surface', 'front': 'rock_surface', 'wood': 'dark_wooden_planks', 'iron': 'rusty_metal_04',
+          'wall': 'rock_surface', 'trim': 'rock_surface', 'rubble': 'rock_surface', 'front': 'rock_surface', 'wood': 'dark_wooden_planks', 'iron': 'rusty_metal_04',
           'bone_stack': 'bone_stack', 'bone_pile': 'bone_pile', 'shroud': 'burial_shroud', 'wax': 'candle_wax'}   # 뒤 넷 = 직접 만든 질감(게임이 own PNG 로 읽음 — 원본 jpg 없음)
 GAME_COL = {'iron': (0.42, 0.36, 0.32, 1), 'wood': (0.95, 0.9, 0.85, 1),    # 질감에 곱할 색(Blender 재질 색이 질감에 이어져 있어 따로)
             'floor': (0.76, 0.81, 0.86, 1),
             'wall': (0.66, 0.62, 0.58, 1), 'front': (0.66, 0.62, 0.58, 1), 'trim': (0.56, 0.53, 0.5, 1),
+            'rubble': (0.56, 0.53, 0.5, 1),
             # 납골당 소품: 질감이 돌보다 밝아 0.8 이면 주인공 빛 아래 하얗게 떴다(2026-12-04 캡처) — 돌벽(0.66)쯤으로
             'bone_stack': (0.62, 0.58, 0.52, 1), 'bone_pile': (0.64, 0.6, 0.54, 1), 'shroud': (0.52, 0.5, 0.46, 1), 'wax': (0.8, 0.76, 0.66, 1)}
 def wstr(f, t):
     b = t.encode('utf-8'); f.write(struct.pack('<i', len(b))); f.write(b)
+def floor_joints():
+    """게임의 바닥 질감에서 주변보다 어두운 줄눈을 찾는다. Blender 픽셀 원점은 UV와 같다."""
+    rel = os.path.join('monastery_stone_floor', 'diff.png')
+    own = os.path.join(os.path.dirname(MAPJ), '..', '..', 'OwnAssets', 'r3d', 'tex', rel)
+    path = own if os.path.isfile(own) else os.path.join(TEX, 'monastery_stone_floor', 'diff.jpg')
+    tex = img(path, nc=True)
+    tex.scale(128, 128)
+    rgb = np.array(tex.pixels[:]).reshape(128, 128, 4)[:, :, :3]
+    bpy.data.images.remove(tex)
+    gray = rgb @ [.299, .587, .114]
+    bed = sum(np.roll(gray, k, axis) for k in (-4, 4) for axis in (0, 1))*.25
+    # 얇은 틈이 격자점 사이로 빠지지 않도록 가장 깊은 부분을 주변 한 픽셀까지 반영한다.
+    joint = np.clip((bed-gray-.018)*9, 0, 1)
+    return np.maximum.reduce([np.roll(joint, (y,x), (0,1)) for y in (-1,0,1) for x in (-1,0,1)])
+
+def worn_floor(bm):
+    """기존 UV를 따라 윗면만 나눈다. 넓게 꺼진 곳과 돌 표면의 얕은 굴곡은 부드럽게 잇는다."""
+    top = max(bm.faces, key=lambda f: f.normal.z)
+    bmesh.ops.subdivide_edges(bm, edges=list(top.edges), cuts=N*8-1, use_grid_fill=True)
+    joints = floor_joints()
+    uv = bm.loops.layers.uv.active
+    bm.normal_update()
+    for f in bm.faces:
+        if f.normal.z > .99:
+            f.smooth = True
+    for v in bm.verts:
+        x, y, z = v.co
+        if z < -.001: continue
+        rim = min(x+.5, FRONT_OUT-x, .5-y, FRONT_OUT+y)
+        basin = noise((x*.63, y*.63, 1.4))
+        chip = noise((x*1.8, y*1.8, 4.6))
+        grain = noise((x*3.4, y*3.4, 5.1))
+        u, w = next(lp[uv].uv for lp in v.link_loops if lp.face.smooth)
+        joint = joints[int((w%1)*128), int((u%1)*128)]
+        depth = max(0, min(.032, .009 + .016*basin + .009*chip + .004*grain + .015*joint))
+        v.co.z = -depth * min(1, max(0, rim*2))
+    bm.normal_update()
+
 def weather_masonry(bm):
     """아치와 문을 뚫은 뒤, 보이는 큰 벽돌 면에 결을 따라 깎인 턱과 패임을 만든다."""
     bm.normal_update()
@@ -2092,7 +2244,7 @@ def weather_masonry(bm):
         if v in border: continue
         x,y,z = v.co
         grain = math.sin(8*x-5*y+3*z) + .65*math.sin(27*x+19*y+31*z)
-        v.co += v.normal*(.009 + .016*grain)
+        v.co += v.normal*(.005 + .010*grain)
 
 groups = {}
 for o in sc.objects:
@@ -2102,7 +2254,9 @@ for o in sc.objects:
     me = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
     me.transform(o.matrix_world)
     bm = bmesh.new(); bm.from_mesh(me)
-    if o.name.startswith(('wall_', 'front_', 'blk')) and o.data.materials[0] in (WALL, FRONT):
+    if o == floor:
+        worn_floor(bm)
+    elif o.name.startswith(('wall_', 'front_', 'blk')) and o.data.materials[0] in (WALL, FRONT):
         weather_masonry(bm)
     bmesh.ops.triangulate(bm, faces=bm.faces[:]); bm.to_mesh(me); bm.free()
     has_uv = len(me.uv_layers) > 0
@@ -2129,7 +2283,6 @@ os.makedirs(OUT, exist_ok=True)
 json.dump({'torches': TORCH_TIPS, 'leaks': LEAKS, 'candles': CANDLES}, open(os.path.join(OUT, 'torches.json'), 'w', encoding='utf-8'))   # 횃불 불꽃 자리(Tx, Ty, 높이 — 하위 칸)·앞벽 새는 빛 자리·납골당 촛불 심지 끝
 with open(os.path.join(OUT, 'room.r3d'), 'wb') as f:
     groups.setdefault('gilt', ([], [], {}))
-    groups.setdefault('floor', ([], [], {}))
     f.write(b'R3D2'); f.write(struct.pack('<i', len(carvings)))
     for name, *transform in carvings:
         wstr(f, name)

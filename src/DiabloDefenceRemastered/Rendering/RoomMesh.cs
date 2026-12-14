@@ -45,6 +45,7 @@ public sealed class RoomMesh : IDisposable
     private RoomMesh(List<Part> parts, List<Texture2D> owned, (List<XnaVector3> Torches, List<WallLeak> Leaks, List<XnaVector3> Candles) marks, int textureOverrides)
     {
         _parts = parts;
+        FlakedStone = parts.Find(p => p.Name == RoomMeshRenderer.FrontPart)?.Diffuse;
         _owned = owned;
         Torches = marks.Torches;
         Leaks = marks.Leaks;
@@ -53,6 +54,7 @@ public sealed class RoomMesh : IDisposable
     }
 
     public IReadOnlyList<Part> Parts => _parts;
+    internal Texture2D? FlakedStone { get; }
 
     /// <summary>
     /// 높이 지도(2026-11-29 벽·기둥·석관 실시간 그림자 — <see cref="RoomHeightMap"/>): 칸 수 <see cref="HeightCells"/> × <see cref="RoomHeightMap.Res"/> 텍셀 한 변.
@@ -275,7 +277,8 @@ public sealed class RoomMeshRenderer : IDisposable
         "gilt" => new(0.46f, 0.27f, 0.39f, 0.58f),
         "floor" => new(0.83f, 0.65f, 0.36f, 0.51f),
         "trim" or "grave_slab" => new(0.76f, 0.47f, 0.32f, 0.59f),
-        "bone" or "bone_stack" or "bone_pile" or "front_bones" => new(0.80f, 0.52f, 0.22f, 0.59f),
+        "rubble" => new(0.88f, 0.66f, 0.32f, 0.59f),
+        "bone" or "bone_stack" or "bone_pile" or "front_bones" or "loose_bones" => new(0.80f, 0.52f, 0.22f, 0.59f),
         "wall" or "front" or "ledge" => new(0.84f, 0.65f, 0.33f, 0.58f),
         "wood" => new(0.84f, 0.70f, 0.20f, 0.38f),
         "wax" => new(0.72f, 0.42f, 0.43f, 0.64f),
@@ -365,6 +368,7 @@ public sealed class RoomMeshRenderer : IDisposable
         {
             p["SurfaceTime"]?.SetValue(SurfaceTime);
             p["WearTexture"]?.SetValue(_floorWear ??= FloorWear.Create(device));
+            p["FlakeTexture"]?.SetValue(mesh.FlakedStone ?? _floorWear);
         }
         p["NormalStrength"]?.SetValue(NormalStrength);
         p["ParallaxRange"]?.SetValue(new Microsoft.Xna.Framework.Vector2(ParallaxLow, ParallaxHigh));
@@ -378,15 +382,16 @@ public sealed class RoomMeshRenderer : IDisposable
         device.SamplerStates[1] = SamplerState.AnisotropicWrap;
         foreach (var part in mesh.Parts)
         {
-            // 왕실 융단과 상감은 어두운 무늬도 같은 높이다. 석판처럼 파면 금실과 문장이 밀린다.
-            p["ParallaxScale"]?.SetValue(part.Name is "royal_velvet" or "royal_seal" or "front_velvet" or "front_seal" ? 0f : ParallaxScale);
+            // 융단과 상감의 무늬는 평평하고 바닥 두개골의 눈은 이미 파여 있다. 색으로 높이를 다시 추정하지 않는다.
+            p["ParallaxScale"]?.SetValue(part.Name is "royal_velvet" or "royal_seal" or "front_velvet" or "front_seal" or "loose_bones" ? 0f : ParallaxScale);
             // 앞벽 선반과 왕실 깃발도 방 안 횃불을 등진다.
             p["NormalLength"]?.SetValue(part.Name is FrontPart or "front_bones" or "front_velvet" or "front_seal" ? FrontNormalLength : 1f);
             p["Roughness"]?.SetValue(Roughness(part.Name));
             p["Wet"]?.SetValue(part.Name == "floor" ? 1f : 0f);
+            p["Rubble"]?.SetValue(part.Name == "rubble" && mesh.FlakedStone is not null ? 1f : 0f);
             p["Weather"]?.SetValue(part.Name switch
             {
-                "wall" or "front" or "trim" or "ledge" => 1f,
+                "wall" or "front" or "trim" or "ledge" or "rubble" => 1f,
                 "iron" => 2f,
                 "coals" => 3f,
                 _ => 0f

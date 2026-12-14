@@ -27,6 +27,7 @@ float NormalStrength;
 float NormalLength;   // 법선 패스에 적는 법선 길이 — 1 = 보통, 0.75 = 앞 두 변 벽 front 표시(LightAdd 가 감싸는 빛으로 비춤, 2026-12-03 — 예전엔 알파 0 "법선 없음")
 float4 Roughness;     // 홈·닳은 면 거칠기, 질감 밝기의 하한·상한
 float Wet;            // 1 = 젖은 바닥 얼룩
+float Rubble;         // 무너진 벽돌 더미와 낱돌
 float Weather;        // 1 석재, 2 주철, 3 숯
 float3 Braziers[6];   // 화로 중심 xy, 점화 세기
 float SurfaceTime;
@@ -58,6 +59,14 @@ texture WearTexture;
 sampler2D WearSampler = sampler_state
 {
     Texture = <WearTexture>;
+    MinFilter = Linear; MagFilter = Linear; MipFilter = Linear;
+    AddressU = Wrap; AddressV = Wrap;
+};
+
+texture FlakeTexture;
+sampler2D FlakeSampler = sampler_state
+{
+    Texture = <FlakeTexture>;
     MinFilter = Linear; MagFilter = Linear; MipFilter = Linear;
     AddressU = Wrap; AddressV = Wrap;
 };
@@ -163,6 +172,32 @@ float2 ParallaxUV(VSOut i)
     return lerp(uv, uv + duv, saturate(w));
 }
 
+// 낱돌마다 방향과 시작점이 다른 UV에 앞벽의 박리 무늬를 작은 크기로 겹친다.
+float FlakeHeight(float2 uv)
+{
+    return dot(tex2D(FlakeSampler, uv).rgb, float3(.30,.59,.11));
+}
+
+float3 WeatheredRock(float3 color, float2 uv, float3 p, float up)
+{
+    float2 st = uv * 1.67;
+    float flake = FlakeHeight(st);
+    float3 grit = tex2D(WearSampler, uv * 1.16 + .17).rgb;
+    // 돌마다 광물색과 깨진 면을 달리하고, 바닥에서 배어 올라온 흙물 자국은 옆 돌까지 잇는다.
+    float vein = tex2D(WearSampler, uv * .32 + float2(.27,.61)).b;
+    float soil = tex2D(WearSampler, p.xy * .38 + p.z * float2(.29,-.42)).b;
+    float low = 1 - smoothstep(.01,.20,p.z + .32*(soil-.5) + .16*(grit.b-.5));
+    float pits = 1 - smoothstep(.32,.45,flake + .25*(grit.b-.5));
+    float chalk = smoothstep(.44,.57,flake + .24*(grit.b-.5));
+    color *= lerp(float3(.83,.86,.91),float3(1.10,1.04,.96),smoothstep(.33,.62,vein));
+    color *= clamp(1 + (flake-.435)*2.9,.54,1.36);
+    color = lerp(color, float3(.55,.53,.49), chalk*(.30 + .20*saturate(up)));
+    float moss = smoothstep(.54,.70,soil + .42*(grit.b-.5) + .12*low);
+    color *= lerp(float3(1,1,1),float3(.79,.86,.68),moss);
+    color *= lerp(float3(1,1,1),float3(.79,.73,.66),low);
+    return color * (1 - .32*pits) * (1 - .74*grit.r);
+}
+
 float3 AgedStone(float3 stone, float2 tile)
 {
     // 바닥의 반복 UV와 다른 방향·주기로 두 번 읽는다. 방 좌표에 고정해 카메라를 따라 흐르지 않게 한다.
@@ -238,7 +273,8 @@ float4 ColorPS(VSOut i) : COLOR0
 {
     Cutaway(i.Iso);
     float4 c = MatColor;
-    float4 diffuse = HasDiffuse > 0.5 ? tex2D(DiffuseSampler, ParallaxUV(i)) : float4(1,1,1,1);
+    float2 uv = ParallaxUV(i);
+    float4 diffuse = HasDiffuse > 0.5 ? tex2D(DiffuseSampler, uv) : float4(1,1,1,1);
     c *= diffuse;
     if (Weather > 2.5)
     {
@@ -267,10 +303,18 @@ float4 ColorPS(VSOut i) : COLOR0
             c.rgb = lerp(c.rgb, float3(0.32,0.125,0.044)*(0.46+diffuse.r),rust*0.86);
         }
     }
+    if (Rubble > .5)
+        c.rgb = WeatheredRock(c.rgb, uv, i.Iso, i.Nrm.z);
     if (Wet > 0.5)
     {
-        float film = WaterFilm(i.Iso.xy, dot(diffuse.rgb,float3(0.299,0.587,0.114)));
+        // 넓은 얼룩은 그대로 두고 주변 돌보다 낮은 틈에만 그늘을 남긴다.
+        float3 weights = float3(0.299,0.587,0.114);
+        float luma = dot(diffuse.rgb, weights);
+        float bed = dot(tex2Dbias(DiffuseSampler, float4(uv,0,2.0)).rgb, weights);
+        float cavity = smoothstep(0.026,0.13,bed-luma);
+        float film = WaterFilm(i.Iso.xy, luma);
         c.rgb = AgedStone(c.rgb, i.Iso.xy) * lerp(float3(1,1,1), float3(0.48,0.61,0.69), film);
+        c.rgb *= 1 - cavity*(0.28 - 0.14*film);
         // 물이 맞닿은 돌의 한쪽에만 빛이 얇게 맺힌다. 완만한 습기와 깊은 곳은 제외한다.
         float edge = smoothstep(0.27,0.55,film)*(1-smoothstep(0.55,0.90,film));
         // 한 픽셀 사이에 깊이가 급변하는 돌의 잔무늬에는 반짝이는 점을 찍지 않는다.
@@ -307,7 +351,7 @@ float4 NormalPS(VSOut i) : COLOR0
     float luma = HasDiffuse > 0.5 ? dot(tex2D(DiffuseSampler, uv).rgb, float3(0.299, 0.587, 0.114)) : 0.44;
     float wear = smoothstep(Roughness.z, Roughness.w, luma);
     float roughness = lerp(Roughness.x, Roughness.y, wear);
-    if (Weather > 0.5 && Weather < 2.5)
+    if (Weather > 0.5 && Weather < 2.5 && Rubble < .5)
     {
         float3 stain = Patina(i.Iso);
         roughness = Weather < 1.5 ? lerp(roughness,0.46,stain.x)+0.08*stain.y
@@ -319,7 +363,18 @@ float4 NormalPS(VSOut i) : COLOR0
         float3 b = cross(n, t) * i.Tan.w;
         float3 ts = tex2D(NormalSampler, uv).rgb * 2.0 - 1.0;
         roughness += 0.10 * saturate(dot(ts.xy, ts.xy) * 3.0);
-        ts.xy *= NormalStrength;
+        // 닳은 모서리에서만 횃불의 방향이 또렷이 읽히게 한다. 평평한 면의 잔결은 유지한다.
+        float bevel = smoothstep(0.04,0.24,length(ts.xy));
+        ts.xy *= NormalStrength * (1 + Wet*0.46*bevel);
+        if (Rubble > .5)
+        {
+            float2 st = uv * 1.67;
+            float h = FlakeHeight(st);
+            float2 slope = h - float2(FlakeHeight(st + float2(.006,0)), FlakeHeight(st + float2(0,.006)));
+            ts.xy += float2(slope.x, -slope.y) * .92;
+            // 부스러진 거친 면은 젖은 벽처럼 번들거리지 않게 한다.
+            roughness = lerp(Roughness.x,roughness,smoothstep(.36,.56,h));
+        }
         n = normalize(t * ts.x + b * ts.y + n * ts.z);
     }
     float3 f = float3((n.x + n.y) * 0.7071068, (n.x - n.y) * 0.7071068, n.z);

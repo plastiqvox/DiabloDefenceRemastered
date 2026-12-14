@@ -1,54 +1,40 @@
 using DiabloDefenceRemastered.Core.Art;
 using DiabloDefenceRemastered.Core.Map;
+using DiabloDefenceRemastered.Core.Sim;
 using Microsoft.Xna.Framework.Graphics;
 using Color = Microsoft.Xna.Framework.Color;
 using Vertex = Microsoft.Xna.Framework.Graphics.VertexPositionColorTexture;
+using Knot = Microsoft.Xna.Framework.Vector4;
 using XnaVector3 = Microsoft.Xna.Framework.Vector3;
 
 namespace DiabloDefenceRemastered.Rendering;
 
-/// <summary>방마다 한 번 배치한다. 거미줄은 양쪽 고정점을 유지하고 가운데 실만 충격에 휜다.</summary>
-internal sealed class OssuaryDetails : IDisposable
+/// <summary>기둥 사이에 실을 건다. 폭발 때 같은 매듭을 공유하는 실은 함께 움직인다.</summary>
+internal sealed class OssuaryDetails
 {
-    private Vertex[] _webs = [], _bones = [];
-    private Vertex[] _silkMesh = [];
-    private Texture2D? _silk, _ivory;
-    private bool _loaded;
-    public string Summary => $"webs={_webs.Length / 6} bones={_bones.Length / 6}";
+    private const int Spans = 6;
+    private readonly record struct Web(Vector2 A, Vector2 B, int Start, int End)
+    {
+        public Microsoft.Xna.Framework.Vector4[] Light { get; } = new Microsoft.Xna.Framework.Vector4[Spans + 1];
+    }
+    private float _lastTime = -1f;
+    private readonly List<Web> _webs = [];
+    private readonly record struct StrandVertex(Vertex Rest, float Flex);
+    private StrandVertex[] _silk = [];
+    private Vertex[] _bent = [];
+    public string Summary => $"webs={_webs.Count} silk_segments={_silk.Length / 6}";
 
     public void Setup(ArenaGrid grid, IReadOnlyList<XnaVector3>? torches)
     {
-        _webs = _bones = [];
+        _webs.Clear();
+        _lastTime = -1f;
+        _silk = [];
+        _bent = [];
         if (torches is null || !grid.Map.Id.StartsWith("cathedral_", StringComparison.Ordinal)) return;
         var rng = new Random(unchecked((int)StableHash.Of(grid.Map.Id)));
-        var iso = grid.Iso;
         var mid = (grid.Size - 1) * 0.5f;
-        var webs = new List<Vertex>();
-        var bones = new List<Vertex>();
-        var scattered = new List<(Vector2 Pos, int Tile)>();
-
-        void Scatter(int x, int y)
-        {
-            // 문에서 중앙으로 이어지는 통로와 문장은 비워 둔다.
-            if (!grid.IsWalkable(x, y) || MathF.Abs(x - mid) < 2.5f || MathF.Abs(y - mid) < 2.5f) return;
-            var pos = iso.CellCenter(x, y) + new Vector2(rng.Next(-7, 8), rng.Next(-3, 4));
-            var tile = rng.Next(4);
-            foreach (var other in scattered)
-            {
-                var spacing = tile == other.Tile ? 275f : 88f;
-                if (Vector2.DistanceSquared(other.Pos, pos) < spacing * spacing) return;
-            }
-            scattered.Add((pos, tile));
-            var size = rng.Next(28, 42);
-            var angle = rng.NextSingle() * 0.8f - 0.4f;
-            var across = new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * size;
-            var down = new Vector2(-across.Y, across.X) * 0.86f;
-            var uv = new XnaVector2(tile % 2, tile / 2) * 0.5f;
-            var corner = pos - (across + down) * 0.5f;
-            Quad(bones, corner, across, down, 0f, 0f, uv, 0.5f, rng.Next(2) == 0, Color.White * 0.94f);
-        }
-
-        // export_room.py의 뒤 벽기둥 간격은 세 칸이다. 아치나 출입문을 가로지르지 않는 구간만 고른다.
+        var silk = new List<StrandVertex>();
+        // 뒤 벽기둥 간격은 세 칸이다. 중앙 문과 앞벽은 비운다.
         foreach (var tip in torches)
         {
             if (MathF.Min(tip.X, tip.Y) >= 1.5f) continue;
@@ -56,109 +42,222 @@ internal sealed class OssuaryDetails : IDisposable
             var t = MathF.Max(tip.X, tip.Y);
             var step = t < mid ? 1f : -1f;
             if (MathF.Abs(t + step * 3f - mid) < 5f) continue;
-            Vector2 Anchor(float at) => iso.ToWorld(alongX ? new(at, 0.48f) : new(0.48f, at));
+            Vector2 Anchor(float at) => grid.Iso.ToWorld(alongX ? new(at, 0.48f) : new(0.48f, at));
             var a = Anchor(t + step * 0.16f);
             var b = Anchor(t + step * 2.84f);
-            var lift = rng.Next(100, 114);
-            var height = rng.Next(45, 71);
-            Quad(webs, a - Vector2.UnitY * lift, b - a, Vector2.UnitY * height,
-                lift, lift - height, XnaVector2.Zero, 1f, rng.Next(2) == 0, new Color(217, 219, 223) * 0.77f);
-            var baseTile = (int)MathF.Round(t + step);
-            Scatter(alongX ? baseTile : 2, alongX ? 2 : baseTile);
+            var start = silk.Count;
+            if (alongX == (step > 0)) Weave(silk, rng, b, a, alongX);
+            else Weave(silk, rng, a, b, alongX);
+            _webs.Add(new Web(a, b, start, silk.Count));
         }
-
-        // 석관, 기둥, 벽 옆의 빈 칸에만 놓는다. 같은 맵에서는 카메라와 무관하게 자리가 고정된다.
-        for (var i = 0; i < 600 && scattered.Count < grid.Size * 2 / 3; i++)
-        {
-            var x = rng.Next(1, grid.Size - 2);
-            var y = rng.Next(1, grid.Size - 2);
-            if (grid.BlocksWalk(x - 1, y) || grid.BlocksWalk(x, y - 1) ||
-                grid.BlocksWalk(x + 1, y) || grid.BlocksWalk(x, y + 1)) Scatter(x, y);
-        }
-        _webs = webs.ToArray();
-        _silkMesh = new Vertex[_webs.Length * 4];
-        _bones = bones.ToArray();
+        _silk = silk.ToArray();
+        _bent = new Vertex[_silk.Length];
     }
 
-    // 네 꼭짓점의 바닥 y를 따로 넘긴다. 기울어진 벽을 따라 붙은 실과 바닥 파편이 기둥 뒤에서 잘리도록 한다.
-    private static void Quad(List<Vertex> dest, Vector2 origin, Vector2 across, Vector2 down, float top, float bottom,
-                             XnaVector2 uv, float span, bool mirror, Color tint)
+    // 매듭은 투영한 x·y, 바닥 y(깊이 판정), 흔들림의 크기를 함께 보관한다.
+    private readonly record struct Cord(Knot A, Knot B, Knot Bow)
     {
-        Vertex At(Vector2 p, float lift, float u, float v) =>
-            new(new XnaVector3(p.X, p.Y, (p.Y + lift + 0.6f) / 4096f), tint, uv + new XnaVector2(mirror ? 1f - u : u, v) * span);
-        var a = At(origin, top, 0, 0);
-        var b = At(origin + across, top, 1, 0);
-        var c = At(origin + down, bottom, 0, 1);
-        var d = At(origin + down + across, bottom, 1, 1);
-        dest.Add(a); dest.Add(b); dest.Add(c);
-        dest.Add(c); dest.Add(b); dest.Add(d);
+        public Knot At(float t) => Knot.Lerp(A, B, t) + Bow * (4f * t * (1f - t));
     }
 
-    private void BendSilk(RoomReactions reactions, float time)
+    private static void Weave(List<StrandVertex> silk, Random rng, Vector2 a, Vector2 b, bool alongX)
     {
-        for (var i = 0; i < _webs.Length; i += 6)
+        float Range(float min, float max) => min + (max - min) * rng.NextSingle();
+        var lift = Range(108, 116);
+        var slope = Range(-6, 6);
+        // 벽에서 방 안으로 한 칸 나올 때의 등각 투영. 실타래마다 높이와 벽에서의 거리가 다르다.
+        var outward = new Vector2(alongX ? -32 : 32, 16);
+        Knot Tie(float t, float drop, float depth = 0f)
         {
-            var mid = (_webs[i].Position + _webs[i + 1].Position) * 0.5f;
-            var gust = reactions.Gust(new Vector2(mid.X, mid.Z * 4096f), time);
-            Vertex At(int row, float u)
+            var foot = Vector2.Lerp(a, b, t) + outward * depth;
+            return new(foot.X, foot.Y - lift + slope * t + drop, foot.Y, 4 * t * (1 - t));
+        }
+
+        void Thread(Cord cord, float width, float opacity, bool frayed = false)
+        {
+            var count = Math.Clamp((int)MathF.Ceiling((cord.B - cord.A).Length() / 4f + cord.Bow.Length() * .5f), 3, 24);
+            var prev = cord.A;
+            // 가느다란 실도 픽셀 사이에서 끊기지 않도록 가장자리 폭을 확보하고 밝기를 보정한다.
+            var half = MathF.Max(.62f, width * 1.24f);
+            var tint = Color.White * (opacity * width / half * (frayed ? 1f : .79f));
+            for (var j = 1; j <= count; j++)
             {
-                var a = _webs[i + row];
-                var b = _webs[i + (row == 0 ? 1 : 5)];
-                var p = XnaVector3.Lerp(a.Position, b.Position, u);
-                var flex = u * (1f - u) * (row == 0 ? 12f : 44f);
-                p.X += gust.X * flex;
-                p.Y += (gust.Y * 0.6f - MathF.Abs(gust.X) * 0.25f) * flex;
-                return new Vertex(p, a.Color, XnaVector2.Lerp(a.TextureCoordinate, b.TextureCoordinate, u));
-            }
-            for (var j = 0; j < 4; j++)
-            {
-                var k = i * 4 + j * 6;
-                _silkMesh[k] = At(0, j * 0.25f);
-                _silkMesh[k + 1] = _silkMesh[k + 4] = At(0, (j + 1) * 0.25f);
-                _silkMesh[k + 2] = _silkMesh[k + 3] = At(2, j * 0.25f);
-                _silkMesh[k + 5] = At(2, (j + 1) * 0.25f);
+                var t = j / (float)count;
+                var next = cord.At(t);
+                var dir = new Vector2(prev.Y - next.Y, next.X - prev.X);
+                var offset = dir * (half / MathF.Max(.01f, dir.Length()));
+                StrandVertex Edge(Knot v, float side, float u)
+                {
+                    var c = frayed ? tint * (1f - u * .79f) : tint;
+                    return new(new Vertex(new(v.X + side * offset.X, v.Y + side * offset.Y, (v.Z + .6f) / 4096f),
+                        c, new(.5f, side > 0 ? 1f : 0f)), v.W);
+                }
+                var l = Edge(prev, -1, (j - 1f) / count);
+                var r = Edge(prev, 1, (j - 1f) / count);
+                var endL = Edge(next, -1, t);
+                var endR = Edge(next, 1, t);
+                silk.Add(l); silk.Add(r); silk.Add(endL);
+                silk.Add(endL); silk.Add(r); silk.Add(endR);
+                prev = next;
             }
         }
+
+        Cord Line(Knot p, Knot q, float sag, float width = .49f, float opacity = .48f)
+        {
+            var cord = new Cord(p, q, new Knot(0, sag, 0, 0));
+            Thread(cord, width, opacity);
+            return cord;
+        }
+
+        // 두 지지실이 만나는 모서리 안쪽에만 휜 잔실을 엮어, 찢어진 가운데는 비워 둔다.
+        void Lace(Cord p, Cord q, float spanP, float spanQ, int rows)
+        {
+            var tension = Range(.21f, .35f);
+            for (var i = 1; i <= rows; i++)
+            {
+                var t = (i + Range(-.14f, .14f)) / (rows + .15f);
+                var x = p.At(spanP * t);
+                var y = q.At(spanQ * t);
+                var bow = (p.A - (x + y) * .5f) * tension;
+                Thread(new Cord(x, y, bow), Range(.29f,.42f), Range(.26f, .51f));
+            }
+        }
+
+        void Fringe(Cord edge, int count, float length)
+        {
+            for (var i = 0; i < count; i++)
+            {
+                var root = edge.At(Range(.04f, .96f));
+                var fall = length * Range(.23f, 1f);
+                var tip = root + new Knot(Range(-1.4f, 1.4f), fall, 0, fall * .037f);
+                Thread(new Cord(root, tip, new Knot(Range(-.45f, .45f), 0, 0, 0)), Range(.34f, .47f), Range(.44f, .72f), true);
+            }
+        }
+
+        // 두 기둥에 매단 윗실과 앞으로 늘어진 아랫실. 지지실의 매듭을 공유해 바람에도 이음이 벌어지지 않는다.
+        var top = Line(Tie(0, 0), Tie(1, 0), Range(9, 16), .54f, .56f);
+        var pivot = top.At(Range(.27f, .43f));
+        var end = Tie(1, Range(31, 53));
+        var low = Tie(Range(.6f, .77f), Range(37, 53), Range(.28f, .46f));
+        var left = Line(top.A, low, Range(5, 10));
+        var right = Line(low, end, Range(3, 7));
+        var rib = Line(pivot, low, Range(0, 2), .41f);
+        var back = Line(pivot, end, Range(3, 6), .39f, .35f);
+        static Cord Reverse(Cord s) => new(s.B, s.A, s.Bow);
+        Lace(top, left, .22f, .38f, 5);
+        var u = Range(.43f, .56f);
+        var snag = left.At(u);
+        var cross = Line(snag, pivot, 1.7f, .36f, .42f);
+        Lace(cross, new Cord(snag, top.A, left.Bow * (u * u)), .65f, .73f, 4);
+        Lace(Reverse(cross), rib, .61f, .38f, 3);
+        Lace(Reverse(left), Reverse(rib), .43f, .52f, 4);
+        Lace(Reverse(rib), right, .48f, .52f, 5);
+        Lace(Reverse(right), Reverse(back), .68f, .55f, 4);
+
+        // 남은 방사형 그물은 한쪽 윗모서리에서만 뻗는다.
+        var tip = top.B;
+        var last = Reverse(top);
+        var span = .44f;
+        for (var i = 1; i <= 5; i++)
+        {
+            var ray = Line(tip, back.At((i + Range(-.18f, .18f)) / 5.4f), Range(.2f, 1.2f), .38f, .4f);
+            Lace(last, ray, span, .86f, rng.Next(4, 7));
+            last = ray;
+            span = .86f;
+        }
+        Fringe(left, 13, Range(16, 27));
+        Fringe(right, 9, Range(15, 24));
+        Fringe(top, 6, 12);
+        var tail = low + new Knot(Range(-2, 2), Range(19, 30), 0, .9f);
+        var strand = Line(low, tail, 0, .4f, .44f);
+        Lace(strand, right, .46f, .33f, 3);
+        Lace(strand, Reverse(left), .46f, .23f, 3);
     }
 
-    public void Draw(GraphicsDevice device, string assetRoot, Effect effect, DepthStencilState depth, RoomReactions reactions, float time)
+    // 벽의 검은 틈이 실에 그대로 비치지 않도록 양쪽 매듭 높이에서 횃불과 주문 빛을 따로 받는다.
+    private static Color SilkLight(Vector2 foot, ReadOnlySpan<PointLight> lights)
     {
-        if (_webs.Length == 0 && _bones.Length == 0) return;
-        if (!_loaded)
+        var light = XnaVector3.Zero;
+        foreach (var l in lights)
         {
-            _ivory = Load("ossuary_bones.png");
-            _silk = Load("ossuary_web.png");
-            _loaded = true;
+            var delta = foot - l.Pos;
+            delta.Y *= 2f;
+            var dz = 88f - l.Height;
+            var d2 = delta.LengthSquared() + dz * dz;
+            var r2 = l.Radius * l.Radius;
+            if (d2 >= r2) continue;
+            light += new XnaVector3(l.Color.R, l.Color.G, l.Color.B) * (l.Intensity * (1f - d2 / r2) / 255f);
         }
+        var strength = Math.Clamp(light.X + light.Y + light.Z, 0f, 1f);
+        var tint = XnaVector3.Min(new XnaVector3(.82f), new XnaVector3(.45f, .46f, .49f) + light * .38f);
+        return new Color(tint) * (.18f + strength * .44f);
+    }
+
+    private static float Visibility(WorldFrame frame, Vector2 foot)
+    {
+        var field = frame.World.Visibility;
+        if (!frame.Fog || !field.Enabled) return 1f;
+        if (field.Rules!.PaintFog)
+            return FogMath.PosAlpha(field, foot, frame.StageTick, frame.HeroDraw);
+
+        // 벽 자체가 보이는 모드에서는 몬스터 시야 경계에 실까지 잘리지 않게 한다.
+        var distance = Vector2.Distance(frame.HeroDraw, foot) / field.Radius;
+        var t = Math.Clamp((distance - .55f) / .8f, 0f, 1f);
+        return 1f - t * t * (3f - 2f * t);
+    }
+
+    private int BendSilk(WorldFrame frame, ReadOnlySpan<PointLight> lights, RoomReactions reactions, float time)
+    {
+        var count = 0;
+        var blend = _lastTime < 0 || time < _lastTime ? 1f : 1f - MathF.Exp(-8f * (time - _lastTime));
+        _lastTime = time;
+        Span<Color> colors = stackalloc Color[Spans + 1];
+        foreach (var web in _webs)
+        {
+            var mid = (web.A + web.B) * .5f;
+            // 매듭을 따라 반 칸 간격으로 밝기를 구하고 광원 교체나 이동 때도 천천히 잇는다.
+            var visible = false;
+            for (var j = 0; j <= Spans; j++)
+            {
+                var foot = Vector2.Lerp(web.A, web.B, j / (float)Spans);
+                var target = SilkLight(foot, lights).ToVector4() * Visibility(frame, foot);
+                web.Light[j] += (target - web.Light[j]) * blend;
+                colors[j] = new Color(web.Light[j]);
+                visible |= colors[j].A > 0;
+            }
+            if (!visible || !frame.View.Inflate(110).Contains(mid - new Vector2(0f, 80f))) continue;
+            var gust = reactions.Gust(mid, time);
+            var phase = time * 1.47f + web.A.X * .13f;
+            var wind = .51f * MathF.Sin(phase) + .24f * MathF.Sin(phase * 1.74f);
+            for (var i = web.Start; i < web.End; i++)
+            {
+                var (v, flex) = _silk[i];
+                v.Position.X += (gust.X * 7.5f + wind) * flex;
+                v.Position.Y += (gust.Y * 4.5f - MathF.Abs(gust.X) * 1.9f + wind * .25f) * flex;
+                var t = Math.Clamp((v.Position.X - web.A.X) / (web.B.X - web.A.X), 0f, 1f) * Spans;
+                var k = Math.Min(Spans - 1, (int)t);
+                v.Color = Color.Lerp(colors[k], colors[k + 1], t - k) * (v.Color.A / 255f);
+                _bent[count++] = v;
+            }
+        }
+        return count;
+    }
+
+    public void Draw(GraphicsDevice device, Texture2D falloff, Effect effect, DepthStencilState depth,
+                     WorldFrame frame, ReadOnlySpan<PointLight> lights, RoomReactions reactions, float time)
+    {
+        if (_silk.Length == 0) return;
+        var count = BendSilk(frame, lights, reactions, time);
+        if (count == 0) return;
         device.BlendState = BlendState.AlphaBlend;
         device.DepthStencilState = depth;
         device.RasterizerState = RasterizerState.CullNone;
         device.SamplerStates[0] = SamplerState.LinearClamp;
-        DrawLayer(_bones, _ivory);
-        if (reactions.HasGust) BendSilk(reactions, time);
-        DrawLayer(reactions.HasGust ? _silkMesh : _webs, _silk);
-
-        Texture2D? Load(string file)
+        effect.Parameters["SpriteTexture"]?.SetValue(falloff);
+        foreach (var pass in effect.CurrentTechnique.Passes)
         {
-            var path = Path.Combine(assetRoot, "own", "objects", file);
-            return File.Exists(path) ? RoomMesh.LoadMipmapped(device, path) : null;
+            pass.Apply();
+            device.DrawUserPrimitives(PrimitiveType.TriangleList, _bent, 0, count / 3);
         }
-
-        void DrawLayer(Vertex[] vertices, Texture2D? texture)
-        {
-            if (vertices.Length == 0 || texture is null) return;
-            effect.Parameters["SpriteTexture"]?.SetValue(texture);
-            foreach (var pass in effect.CurrentTechnique.Passes)
-            {
-                pass.Apply();
-                device.DrawUserPrimitives(PrimitiveType.TriangleList, vertices, 0, vertices.Length / 3);
-            }
-        }
-    }
-
-    public void Dispose()
-    {
-        _ivory?.Dispose();
-        _silk?.Dispose();
     }
 }

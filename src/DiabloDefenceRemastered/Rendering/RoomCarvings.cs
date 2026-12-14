@@ -29,11 +29,7 @@ internal sealed class RoomCarvings
         var surfaces = new Surface[count];
         for (var i = 0; i < count; i++)
         {
-            var name = reader.ReadInt32() switch
-            {
-                0 => "wall", 1 => "gilt", 2 => "iron", 3 => "floor",
-                _ => throw new InvalidDataException(path)
-            };
+            var name = reader.ReadInt32() switch { 0 => "wall", 1 => "gilt", 2 => "iron", _ => throw new InvalidDataException(path) };
             var nv = reader.ReadInt32();
             var ni = reader.ReadInt32();
             if (nv is < 3 or > 500000 || ni is < 3 or > 1500000 || ni % 3 != 0) throw new InvalidDataException(path);

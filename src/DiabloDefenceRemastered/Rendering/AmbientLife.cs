@@ -9,7 +9,7 @@ namespace DiabloDefenceRemastered.Rendering;
 
 /// <summary>
 /// 방의 작은 생명감(2026-12-03 사용자 "매달린 사슬·거미줄 흔들림, 천장 물방울과 바닥 잔물결, 가끔 지나가는 쥐 — 적용해보자"). 표시 전용(판과 무관한 자체 난수, 시간은 스테이지 초).
-/// 납골당의 기둥 사이 거미줄과 바닥 유골은 <see cref="OssuaryDetails"/>에서 방을 읽을 때 배치한다.
+/// 납골당 기둥 사이의 거미줄은 <see cref="OssuaryDetails"/>에서 배치한다. 바닥 유골은 방 메시에 포함된다.
 /// <list type="bullet">
 /// <item>물방울: 방마다 새는 자리 <see cref="Leaks"/> 곳(벽 가까운 바닥)을 정해, 자리마다 다른 간격으로 천장(<see cref="CeilingHeight"/>)에서 물방울이 떨어져 바닥에 잔물결 고리 둘이 퍼진다.</item>
 /// <item>쥐: <see cref="RatEvery"/> 초쯤마다 쪼르르 달리다 잠깐 멈췄다 다시 달려 사라진다. 절반은 주인공 둘레 빛 닿는 바닥을 가로질러(<see cref="RatNear"/>), 나머지는 화면 안 벽·기둥 밑을 따라.
@@ -354,7 +354,6 @@ public sealed class AmbientLife : IDisposable
 
     public void Dispose()
     {
-        Details.Dispose();
         _link.Dispose();
         _oval.Dispose();
     }
