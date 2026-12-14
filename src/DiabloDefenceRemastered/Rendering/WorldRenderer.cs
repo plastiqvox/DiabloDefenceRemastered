@@ -1004,9 +1004,11 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var shock = e.StunFromShock ? Math.Clamp(e.StunTime * 16f, 0f, 1f) : 0f;
             var burn = Math.Clamp(e.BurnTime * 4f, 0f, 1f);
             var frost = e.FrozenTime > 0f ? 1f : Math.Min(0.85f, e.ColdStacks * 0.24f) * Math.Clamp(e.ColdTime * 4f, 0f, 1f);
-            if (shock + burn + frost > 0f)
-                status = new RimLight.Affliction(shock, burn, frost, StableHash.ToUnit(e.Id.Key));
+            if (shock + burn + frost + charge.BodyGlow > 0f)
+                status = new RimLight.Affliction(shock, burn, frost, StableHash.ToUnit(e.Id.Key), GhoulGlow: charge.BodyGlow);
         }
+        else if (charge.BodyGlow > 0f)
+            _glows.Add(new GlowDraw(tex, src, dest, new Rgb(255, 174, 83), charge.BodyGlow * a));
         _rim?.Add(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, draw, a, status);
         _shaderLight?.AddGround(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, draw.Y, unit: true, enemy: e);
         // 벽 뒤 윤곽(안개에 반 넘게 가린 적·맵 밖 입장 중인 적은 뺌)
@@ -1086,7 +1088,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         }
         if (charge.Alpha > 0f && _lightTex is { } light)
             DrawGhoulEyes(light, dest, FacingMath.ToColumn(facing, 8), charge.Frame, def.Scale, charge.Tint, charge.Alpha * a);
-        else if (e.Visual.FlashAlpha > 0f) _glows.Add(new GlowDraw(tex, src, dest, e.Visual.FlashColor, e.Visual.FlashAlpha * fogA));
+        else if (e.Visual.FlashAlpha > 0f && e.Def.Id != "ghoul") _glows.Add(new GlowDraw(tex, src, dest, e.Visual.FlashColor, e.Visual.FlashAlpha * fogA));
     }
 
     /// <summary>언 적 하늘색 후광 알파(등급 후광 <c>HaloAlpha</c> 보다 조금 약하게).</summary>

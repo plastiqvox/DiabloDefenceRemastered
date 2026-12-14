@@ -31,7 +31,7 @@
           "effect": "fx_burning_dead_burst", "fizzle_effect": "fx_spark" } ] },
 
     { "id": "ghoul", "name": "구울", "resist": { "fire": -0.25, "lightning": 0.25, "wind": 0.25 }, "tags": ["zombie", "undead"],
-      "sprites": "set_zombie_remaster", "variant": "", "tint": [125, 165, 255],
+      "sprites": "set_zombie_remaster", "variant": "", "tint": [195, 213, 187],
       "hp": 22, "speed": 52, "damage": 10, "armor": 0, "knockback_resist": 0.2, "xp": 4, "movement": "flow", "drop_table": "dt_common",
       "behaviors": [
         { "type": "charge", "range_band": [0, 260], "telegraph": { "effect": "fx_ghoul_eyes", "time": 0.5 },

@@ -233,7 +233,7 @@ public sealed class UiPreviewScene(AppServices app) : IScene
                     Blinks = 58, PerfectDodges = 19, LongestSafeTicks = 4270, PotionsDrunk = 12, MaxHit = 1275,
                     DamageDealt = spells.Sum(s => s.Damage), Crits = 560, Hits = 2300 };
                 var summary = new ResultSummary(result, app.Options.Seed, act, _flow.DefaultHero(), act, rooms, spells, null,
-                    stats, ResultSummary.PassiveLines(w), "푸른 구울의 돌진", [.. hero.Equipment]);
+                    stats, ResultSummary.PassiveLines(w), "구울의 돌진", [.. hero.Equipment]);
                 _result = new ResultScene(_flow, summary);
                 if (page is 17 or 18) _result.PreviewTab(page - 16);
                 if (page == 19) _result.PreviewTab(0, RoomPathArt.Box(4, act.Rooms.Count, 102).Center);

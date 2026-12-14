@@ -23,6 +23,7 @@ float FootY;                // 이 유닛 발 y(월드 px)
 float Time;
 float PhaseSeed;
 float Discharge;
+float GhoulGlow;
 
 texture SpriteTexture;
 sampler2D SpriteSampler : register(s0) = sampler_state
@@ -104,6 +105,19 @@ float4 StatusPS(VSOut input) : COLOR0
     float2 p = uv * 9.0 + PhaseSeed * 23.0;
     float grain = HashCell(floor(p * 4.0));
     float3 light = 0;
+
+    // 구울은 피부 명암을 남기고 어깨와 팔의 윗선을 밝힌다. 눈빛이 가려져도 돌진 예고가 보인다.
+    if (GhoulGlow > 0)
+    {
+        float3 skin = tex2Dlod(SpriteSampler, float4(input.Tex, 0, 0)).rgb;
+        float value = dot(skin, float3(0.4,0.5,0.1));
+        float edge = 1 - 0.5 * (Body(input.Tex - pixel) + Body(input.Tex + float2(pixel.x,-pixel.y)));
+        // 평소에는 바랜 뼈색, 돌진 예고부터는 호박색. 푸른빛은 빙결에만 쓴다.
+        float warn = smoothstep(0.20, 0.58, GhoulGlow);
+        float3 skinLight = lerp(float3(0.48,0.42,0.29), float3(0.76,0.31,0.065), warn);
+        float3 rim = lerp(float3(0.39,0.34,0.235), float3(0.62,0.34,0.105), warn);
+        light += GhoulGlow * (skinLight * (0.08 + value * value * 1.45) + rim * edge);
+    }
 
     // 불규칙하게 꺾이는 두 줄기. 같은 틱에서는 같은 모양을 유지한다.
     if (input.Color.r > 0)

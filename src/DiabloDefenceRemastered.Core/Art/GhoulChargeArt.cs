@@ -7,13 +7,23 @@ public static class GhoulChargeArt
 {
     public const string EyeEffect = "ghoul_eyes";
 
-    public readonly record struct Pose(int Frame, float Height = 0f, Rgb Tint = default, float Alpha = 0f);
+    private const float RestGlow = 0.18f, RushGlow = 0.78f;
+    public readonly record struct Pose(int Frame, float Height = 0f, Rgb Tint = default, float Alpha = 0f, float BodyGlow = 0f);
 
     public static Pose Sample(Enemy e)
     {
+        if (!e.IsAlive || e.Def.Id != "ghoul") return default;
+        var pose = Motion(e);
+        // 빙결 중에는 자세와 높이를 보존하고 서리 색만 남긴다.
+        return e.FrozenTime > 0f ? pose with { BodyGlow = 0f, Alpha = 0f } : pose;
+    }
+
+    private static Pose Motion(Enemy e)
+    {
         ref readonly var a = ref e.Action;
-        if (!e.IsAlive || !a.Active || e.Def.Sprites.Def.Clips.Dash is null ||
-            e.Kit.Part(e.PhaseIdx, a.PartIndex) is not Charge charge) return default;
+        var idle = new Pose(0, BodyGlow: RestGlow);
+        if (!a.Active || e.Def.Sprites.Def.Clips.Dash is null ||
+            e.Kit.Part(e.PhaseIdx, a.PartIndex) is not Charge charge) return idle;
 
         // 1~3은 두 손을 짚는 준비, 4~9는 양손을 번갈아 뻗는 한 주기. 멈추면 준비를 거꾸로 재생한다.
         var p = charge.Params;
@@ -21,15 +31,18 @@ public static class GhoulChargeArt
         {
             var progress = Math.Clamp(a.T / MathF.Max(World.Dt, p.Telegraph?.Time ?? 0f), 0f, 1f);
             var frame = Math.Max(1, Lower(progress));
+            // 예고 첫 순간에 명암 차이를 내고, 뒷모습에서도 출발 시점을 읽을 수 있게 한다.
+            var glow = RushGlow * (0.65f + 0.35f * progress);
             return p.Telegraph?.Effect.Def is { Procedural: EyeEffect } fx
-                ? new Pose(frame, Tint: fx.Tint, Alpha: fx.Alpha * (0.55f + 0.45f * progress))
-                : new Pose(frame);
+                ? new Pose(frame, Tint: fx.Tint, Alpha: fx.Alpha * (0.55f + 0.45f * progress), BodyGlow: glow)
+                : new Pose(frame, BodyGlow: glow);
         }
         return a.Stage switch
         {
             1 => Pounce(a.T, MathF.Min(p.Time, a.Point.Length() / MathF.Max(1f, p.Speed))),
-            2 => new Pose(Lower(1f - a.T / MathF.Max(World.Dt, p.Stun))),
-            _ => default,
+            2 => new Pose(Lower(1f - a.T / MathF.Max(World.Dt, p.Stun)),
+                BodyGlow: RestGlow + (RushGlow - RestGlow) * Math.Clamp(1f - a.T / 0.18f, 0f, 1f)),
+            _ => idle,
         };
     }
 
@@ -41,13 +54,14 @@ public static class GhoulChargeArt
         var takeoff = landing - duration;
         if (duration >= 0.1f && time >= takeoff - 0.06f && time < landing + 0.08f)
         {
-            if (time < takeoff) return new Pose(6);
-            if (time >= landing) return new Pose(3);
+            if (time < takeoff) return new Pose(6, BodyGlow: RushGlow);
+            if (time >= landing) return new Pose(3, BodyGlow: RushGlow);
             var u = (time - takeoff) / duration;
             var peak = 26f * (duration / flight);
-            return new Pose(u < 0.45f ? 10 : 11, 4f * peak * u * (1f - u));
+            var arc = 4f * u * (1f - u);
+            return new Pose(u < 0.45f ? 10 : 11, peak * arc, BodyGlow: RushGlow + (1f - RushGlow) * arc);
         }
-        return new Pose(4 + (int)(time * 24f) % 6);
+        return new Pose(4 + (int)(time * 24f) % 6, BodyGlow: RushGlow);
     }
 
     private static int Lower(float progress) => progress switch
