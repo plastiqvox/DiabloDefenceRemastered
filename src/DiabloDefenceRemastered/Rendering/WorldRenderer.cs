@@ -2359,7 +2359,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     {
         var detonationGain = DetonationLightGain(f);
         _blizzard?.AddLights(f);   // 블리자드 원화 조각마다 작은 푸른 빛(2026-12-01)
-        _volumeFire?.AddLights(f, (f.StageTick + _alphaInterp) * World.Dt);   // 파이어볼 불길 가닥마다 주황 빛·바닥 용암 붉은 빛(2026-12-02)
+        _volumeFire?.AddLights(f, (f.StageTick + _alphaInterp) * World.Dt);   // 파이어 볼 폭발과 바닥 잔열
         // 번개 섬광: 쏜 자리 위 흰푸른 빛. 차지드 볼트는 주변만, 상위 주문은 방 벽·기둥 그림자까지 넓게 비춘다.
         if (Fx.FlashLevel((f.StageTick + _alphaInterp) * World.Dt) is var flash and > 0.01f)
             f.ShortLights.Add(new PointLight(Fx.FlashPos, LightningFlashRadius * Fx.FlashRadiusMultiplier, LightningFlashColor, flash * LightningFlashIntensity, LightningFlashHeight));

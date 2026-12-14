@@ -93,6 +93,9 @@ public sealed class FireballArt : IDisposable
     public bool HasVisibleCore => _flames.Exists(static f => f.Kind == 0f && f.Age > 0.04f);
     public static bool IsTarget(Projectile p) => !p.Removed && p.Def.Id == "pj_fireball";
 
+    internal static float FlightAge(Projectile p, float interpolation) =>
+        Math.Max(0f, p.Age - (1f - interpolation) * World.Dt);
+
     public static FireballArt? TryLoad(GraphicsDevice device, IAppLog log)
     {
         try
@@ -127,10 +130,10 @@ public sealed class FireballArt : IDisposable
     {
         if (!IsTarget(p)) return false;
         if (_flames.Count >= _settings.Capacity) return true;
-        var age = Math.Max(0f, p.Age + interpolation * World.Dt);
+        var age = FlightAge(p, interpolation);
         var scale = p.Scale > 0f ? p.Scale : 1f;
-        var foot = StaffLaunch.Pos(p, interpolation);   // 판 궤도 그대로 — 원래 높이(빛 높이)가 손 높이와 비슷해 띄우지 않음(2026-12-03)
-        var height = p.Def.Light?.Height ?? 24f;
+        var foot = StaffLaunch.Pos(p, interpolation);
+        var height = p.Def.Light?.Height ?? StaffLaunch.HandHeight;
         var seed = StableHash.ToUnit(StableHash.Of((uint)p.Id.Slot, (uint)p.Id.Gen));
         var flow = new Vector3(p.Vel.X, p.Vel.Y * 2f, 0f);
         flow = flow.LengthSquared() > 1e-6f ? Vector3.Normalize(flow) : Vector3.UnitX;
@@ -263,14 +266,17 @@ public sealed class FireballArt : IDisposable
     {
         if (p.Def.Light is not { } light) return;
         var at = StaffLaunch.Pos(p, interpolation);
-        var age = p.Age + interpolation * World.Dt;
+        var age = FlightAge(p, interpolation);
         var scale = p.Scale > 0f ? p.Scale : 1f;
-        var fade = Math.Clamp(age / 0.035f, 0f, 1f) * Math.Clamp(p.TimeLeft / 0.06f, 0f, 1f);
+        var fade = Math.Clamp(age / 0.055f, 0f, 1f) * Math.Clamp(p.TimeLeft / 0.06f, 0f, 1f);
         var breath = 0.91f + 0.06f * MathF.Sin(age * 17f + p.Id.Slot) + 0.03f * MathF.Sin(age * 31f + p.Id.Gen);
-        f.ShortLights.Add(new PointLight(at, light.Radius * scale * (0.97f + breath * 0.03f), light.Color, light.Intensity * 0.50f * fade * breath, light.Height));
-        var direction = p.Vel.LengthSquared() > 1e-6f ? Vector2.Normalize(p.Vel) : Vector2.UnitX;
-        f.ShortLights.Add(new PointLight(at - direction * (18f * scale), light.Radius * scale * 0.48f,
-            new Rgb(255, 95, 28), light.Intensity * 0.055f * fade, light.Height * 0.75f));
+        var radius = light.Radius * scale;
+        f.ShortLights.Add(new PointLight(at, radius, light.Color, light.Intensity * 0.36f * fade * breath, light.Height));
+        // 뜨거운 머리와 식어 가는 꼬리를 분리한다. 발사 직후에는 지나온 거리까지만 비춘다.
+        var tail = Math.Min(p.Vel.Length() * age, 43f * scale);
+        if (tail > 0f)
+            f.ShortLights.Add(new PointLight(at - MathX.NormalizeOr(p.Vel, Vector2.UnitX) * tail, radius * 0.59f,
+                new Rgb(255, 87, 24), light.Intensity * 0.16f * fade * Math.Min(1f, tail / 24f), light.Height * 0.72f));
     }
 
     public bool AddImpactLights(WorldFrame f, ActiveFx fx, float interpolation)
@@ -280,12 +286,13 @@ public sealed class FireballArt : IDisposable
         var duration = light.Duration ?? _settings.ImpactLife;
         if (age < 0f || age >= duration) return true;
         var progress = age / Math.Max(0.01f, duration);
-        var fade = Math.Clamp(age / 0.025f, 0f, 1f) * (1f - progress) * (1f - progress);
+        // 착탄 순간의 빛은 손 높이에서 바닥 쪽으로 가라앉고, 솟는 불길과 잔열은 VolumeFireArt가 이어받는다.
+        var fade = Math.Clamp(age / 0.025f, 0f, 1f) * MathF.Exp(-5f * progress) * (1f - progress);
         var impactRadius = fx.Event.Radius > 0f ? fx.Event.Radius : 50f * fx.Scale;
-        var flicker = 0.92f + 0.08f * MathF.Sin(age * 27f + fx.Event.Tick);
-        var radius = impactRadius * light.RadiusMul * (0.96f + 0.04f * flicker);
-        f.ShortLights.Add(new PointLight(fx.Event.Pos, radius, light.Color, light.Intensity * fade * 0.75f * flicker, 8f + EruptionHeight(impactRadius, age) * 0.45f));
-        f.ShortLights.Add(new PointLight(fx.Event.Pos, radius * 0.65f, new Rgb(255, 90, 25), light.Intensity * fade * 0.22f, 6f));
+        var open = Math.Clamp(age / 0.10f, 0f, 1f);
+        var radius = impactRadius * light.RadiusMul * (0.85f + 0.28f * open);
+        f.ShortLights.Add(new PointLight(fx.Event.Pos, radius, light.Color, light.Intensity * fade,
+            StaffLaunch.HandHeight * (1f - open) + 9f * open));
         return true;
     }
 

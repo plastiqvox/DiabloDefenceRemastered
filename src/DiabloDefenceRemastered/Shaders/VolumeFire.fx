@@ -76,9 +76,6 @@ float3 Ramp(float t)
 }
 
 
-// ── 파이어볼(2026-12-02 사용자 "파이어볼도 레저렉션 스타일로") ──
-// 판 = 진행 반대쪽으로 누운 띠(Tex.x 0 = 앞 · 1 = 꼬리, Tex.y 가로). 불덩이 반지름 단위로 X = 앞 −1.3 · 머리 0 · 꼬리 2.9, Y = ±1.3.
-// 빛나는 심 + 둘레에서 뻗어 뒤로 끌리는 불길 가닥들(BallPS 머리말).
 float Age;            // 폭발 나이(0..1 — Burst)
 
 float GroundAt(float2 world)
@@ -101,8 +98,8 @@ float Noise3(float3 q)
 }
 
 // ── 메테오 착탄 뒤 남는 개별 불기둥 ──
-// 처음엔 기둥 하나를 잡음으로 갈라 혀를 만들었다(밋밋한 커튼). 파이어볼 터짐(BurstPS)처럼 가닥 WALL_TONGUES 개가 각자 솟았다 잦아든다 —
-// 높이·기울기가 시간 잡음이라 박자 없이 불규칙하게 일렁이고 가끔 치솟는다. 위로 가늘어지며 잡음으로 혀가 갈라진다. 색·온도도 BurstPS 와 같은 식.
+// 처음엔 기둥 하나를 잡음으로 갈라 혀를 만들었다(밋밋한 커튼). 가닥 WALL_TONGUES 개가 각자 솟았다 잦아든다 —
+// 높이·기울기가 시간 잡음이라 박자 없이 불규칙하게 일렁이고 가끔 치솟는다. 위로 가늘어지며 잡음으로 혀가 갈라진다. 온도에 따라 색을 정한다.
 // 좌표는 장판 반지름 단위: 가로 X(판 폭 WALL_W), 발 위 높이 Y(판 높이 WALL_H × (0.9~1.1) × FOOT), 깊이 Z.
 #define WALL_TONGUES 5
 #define WALL_W 3.0
@@ -411,10 +408,92 @@ float4 CastPS(VSOut i) : COLOR0
 
 technique Cast { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL CastPS(); } };
 
-// 날아가는 불덩이(2026-12-02 사용자 "오렌지 공이 날아가는 느낌 — 공은 빛나고 둘레에 파이어 월·터짐처럼 불이 일렁이게"):
-// 처음엔 뜨거운 공 + 뒤로 가늘어지는 꼬리 덩이 하나(주황 공). 이제 가운데는 작고 하얗게 빛나는 심(+ 빛무리 — 더하기, 가림 없음),
-// 둘레는 BALL_TONGUES 개 불길 가닥이 심 표면에서 뻗어 진행 반대쪽으로 끌린다 — 가닥마다 주기·위상이 다르게 길어졌다 짧아지고(빨리 솟고 천천히),
-// 진행축 둘레로 돌며, 잡음이 꼬리 쪽으로 흘러 혀가 갈라진다(WallPS·BurstPS 와 같은 가닥 식). 넓게 벌어진 가닥일수록 짧게(판 밖으로 안 나감).
+// 구체와 착탄 자국의 같은 암질. 큰 판 사이로 흐르는 용암과 가는 균열은 서로 다른 크기의 잡음으로 만든다.
+float3 Magma(float3 p, float heat, float light)
+{
+    float3 warp = tex3Dlod(NoiseSampler, float4(p * 0.41, 0)).rgb - 0.5;
+    float3 q = p + warp * 0.27;
+    float3 n = tex3Dlod(NoiseSampler, float4(q, 0)).rgb;
+    float3 grain = tex3Dlod(NoiseSampler, float4(q * 2.17, 0)).rgb;
+    float fissure = abs(n.r - 0.50 + (n.g - 0.5) * 0.26 + (grain.g - 0.5) * 0.12);
+    float fine = abs(n.g - 0.5 + (grain.r - 0.5) * 0.35);
+    float width = heat * (0.16 + 0.25 * warp.z + 0.08 * (n.b - 0.5)) - (1.0 - heat) * 0.14;
+    float gap = min(fissure - width, fine * 1.7 + 0.06 - width * 0.65);
+    float molten = 1.0 - smoothstep(-0.028, 0.024, gap);
+    float t = saturate(heat * (0.54 + 0.46 * grain.r - gap * 2.45) - 0.21);
+    float3 rock = float3(0.135, 0.107, 0.10) * (0.25 + n.b * 1.8 + grain.g * 0.6) * light;
+    rock += float3(0.54, 0.054, 0.008) * heat * exp(-max(gap, 0.0) * 18.0);
+    return lerp(rock, Ramp(t) * (0.68 + 1.2 * t), molten);
+}
+
+// 접힌 화염의 그늘은 짙은 적갈색, 열이 비치는 얇은 경계는 황금색으로 남긴다.
+// 밀도와 밝기를 분리해 어두운 앞쪽 불꽃이 뒤의 발광을 가릴 수 있게 한다.
+float3 FlameFold(float heat, float fold)
+{
+    float edge = saturate(1.0 - abs(fold - 0.055) * 9.0);
+    float lit = smoothstep(-0.17, 0.14, fold);
+    float t = saturate(heat * (0.40 + lit * 0.88) + edge * 0.44);
+    float3 c = lerp(float3(0.064, 0.023, 0.012), float3(0.54, 0.095, 0.012), smoothstep(0.06, 0.34, t));
+    c = lerp(c, float3(1.22, 0.41, 0.052), smoothstep(0.31, 0.63, t));
+    return lerp(c, float3(1.94, 1.38, 0.57), smoothstep(0.60, 1.0, t));
+}
+
+// 파이어 볼. 진행축을 따라 흘러가는 난류가 뜨거운 심을 감싸고 뒤로 풀린다.
+// G는 실제 이동 거리로 제한한 꼬리 길이. 시전자의 등 뒤에서 불이 생기지 않는다.
+float4 FireballPS(VSOut i) : COLOR0
+{
+    if (Hidden(i.World)) return 0;
+    float x = i.Tex.x * 6.0 - 1.3;
+    float y = (i.Tex.y - 0.5) * 2.6;
+    float travel = i.Color.g * 4.7;
+    float tail = saturate(x / 4.7);
+    float mask = 1.0 - smoothstep(travel, travel + 0.45, x);
+    if (mask <= 0.0 && x > 0.76) return 0;
+    float seed = i.Color.r * 21.0;
+    float spin = x * 2.5 - Time * 10.0 + seed;
+    float2 curl = float2(cos(spin), sin(spin));
+    float4 fire = 0;
+    [unroll] for (int s = 0; s < STEPS; s++)
+    {
+        float z = 1.12 - (s + 0.5) * (2.24 / STEPS);
+        float2 yz = float2(y, z);
+        float3 uvw = float3(x * 0.28 - Time * 2.1, yz * 0.68 + seed);
+        float3 flow = tex3Dlod(NoiseSampler, float4(uvw, 0)).rgb - 0.5;
+        float3 grain = tex3Dlod(NoiseSampler, float4(uvw * 1.78 + flow * 0.24, 0)).rgb - 0.5;
+        float2 q = yz + flow.xy * (0.26 + tail * 0.78);
+        float head = 0.82 - length(float3(x, q));
+        float shaft = 0.65 - length(q) - 0.67 * tail;
+        float strand = 0.17 - length(q - curl * (0.62 + flow.z * 0.32)) - 0.24 * tail;
+        float wake = max(shaft, strand) - max(0.0, -x) * 1.6;
+        float density = max(head, wake) + flow.b * 0.33 + grain.g * 0.34;
+        float t = saturate(0.39 + density * 1.20 - tail * 0.24);
+        float fold = flow.r * 0.85 + grain.r * 0.38 + flow.b * 0.22 + density * 0.38 - 0.09;
+        float a = smoothstep(-0.085, 0.14, density) * (0.82 - tail * 0.34);
+        fire += (1.0 - fire.a) * float4(FlameFold(t, fold), 1.0) * a;
+    }
+    // 회전하는 돌 표면은 시선과 구의 교점에서 읽는다. 불꽃은 테두리와 뒤쪽에만 남긴다.
+    float2 xy = float2(x, y);
+    float radius = 0.67;
+    float r = length(xy) / radius;
+    if (r < 1.12)
+    {
+        float3 normal = float3(xy / radius, sqrt(saturate(1.0 - r*r)));
+        float phase = Time * 5.6 + seed;
+        float2 rot = float2(cos(phase), sin(phase));
+        float3 surface = float3(dot(normal.xz, rot), normal.y, dot(normal.xz, float2(-rot.y,rot.x)));
+        float rough = tex3Dlod(NoiseSampler, float4(surface * 0.43 + seed, 0)).g - 0.5;
+        float edge = r + rough * 0.12;
+        float3 stone = Magma(surface * 0.58 + seed, 0.98, 0.30 + normal.z * 0.9);
+        stone *= 0.80 + 0.42 * normal.z;
+        stone += float3(1.45, 0.34, 0.03) * smoothstep(0.79, 1.04, edge);
+        fire = lerp(float4(stone, 1.0), fire, smoothstep(0.95, 1.04, edge));
+    }
+    fire.rgb += float3(0.19, 0.050, 0.007) * exp(-abs(r - 1.0) * 4.6);
+    return fire * i.Color.a * max(mask, 1.0 - smoothstep(0.90, 1.10, r))
+         * (1.0 - smoothstep(0.78, 1.0, tail)) * (1.0 - smoothstep(1.04, 1.3, abs(y)));
+}
+
+// 히드라의 작은 화염탄.
 #define BALL_TONGUES 8
 #define BALL_CORE 0.42
 
@@ -472,76 +551,70 @@ float4 BallPS(VSOut i) : COLOR0
     return float4(col, alpha * 0.7) * strength;
 }
 
-// ── 파이어볼 폭발(2026-12-02 사용자 "레저렉션처럼 피격 시 불길이 용암처럼 솟은 뒤 용암처럼 내려가게" — 참고 영상: 디아2 레저렉션 화염 소서러) ──
-// 판 = 터진 자리 둘레(반지름 단위 X ±2.4, Y −2.2(위)..+0.4, 발 = Y 0).
-// 불길 가닥: 가운데 큰 가닥 + 둘레 여섯 가닥이 바깥으로 기울며 0.18 만에 솟고(빠르게), 0.3 까지 버틴 뒤 0.85 까지 높이가 줄며
-// 녹아내리듯 가라앉는다 — 가라앉는 동안 밑동이 넓게 퍼지고 식는다(용암). 가닥 모양은 파이어 월 불기둥처럼 위로 가늘고 잡음으로 혀가 갈라진다.
-// 처음엔 둥근 용암 방울을 포물선으로 던졌는데 "둥근 공이 퍼지는 느낌"이었다.
-// 섬광: 처음 0.12 동안 발 위 작은 흰 공.
-#define BLOBS 7
-// 가닥 난수(x = 굵기·기울기·밑동 거리, y = 방향·높이) — 코드(VolumeFireArt.BlobSeed)가 정해 넘긴다. 가닥마다 같은 자리로 광원을 띄우려고
-float4 BlobSeeds[BLOBS];
-
 float2 HeroFoot;
 bool OnHero(float2 world, float groundY)
 {
     return abs(groundY - HeroFoot.y) < 0.1 && abs(world.x - HeroFoot.x) < 38.0;
 }
 
+// 착탄 지점에서 뿜어져 나온 용암의 막이 바깥쪽으로 접히며 주저앉는다.
+// 셰이더와 광원이 같은 높이·퍼짐을 쓰도록 VolumeFireArt에서 계산해 넘긴다.
+float2 Eruption;     // x = 퍼짐 반경, y = 분출 높이
 float4 BurstPS(VSOut i) : COLOR0
 {
-    float seed = i.Color.r * 37.0;
     float groundY = GroundAt(i.World);
     if (groundY > FootY + 2.0) return 0;
-    // 가산 성분이 강한 폭발은 캐릭터 위에서만 약하게 비친다.
-    float strength = i.Color.a * (OnHero(i.World, groundY) ? 0.10 : 1.0);
     float a = saturate(Age);
-    float X = (i.Tex.x - 0.5) * 4.8;
-    float Y = i.Tex.y * 2.6 - 2.2;            // 위 −, 발 0
-    float rise = 1.0 - pow(1.0 - saturate(a / 0.18), 3.0);
-    float sink = smoothstep(0.3, 0.85, a);
-    float env = rise * (1.0 - 0.92 * sink);  // 높이 배율: 솟았다 가라앉음
-    float spread = 1.0 + 0.9 * sink;         // 가라앉으며 밑동이 퍼짐
-    float3 col = float3(0, 0, 0);
-    float alpha = 0.0;
+    float seed = i.Color.r * 13.0;
+    float2 screen = i.Tex * float2(4.8, 3.4) - float2(2.4, 2.45);
+    float4 fire = 0;
+    float cool = smoothstep(0.15, 0.96, a);
+    float rise = Eruption.y;
+    // 바닥과 만나는 곳에서 적분을 끝낸다. 고정 간격으로 자르면 바닥에 수평 단차가 생긴다.
+    float floorY = screen.y * 2.0;
+    float front = min(Eruption.x * 1.48, floorY + 1.73205 * rise * 1.64);
+    float back = max(-Eruption.x * 1.48, floorY);
+    float span = max(0.0, front - back);
     [unroll] for (int s = 0; s < STEPS; s++)
     {
-        float Z = 1.5 - (s + 0.5) * (3.0 / STEPS);
-        float3 P = float3(X, Y, Z);
-        float shape = (1.0 - length(P - float3(0, -0.3, 0)) / (0.25 + 0.8 * a)) * (1.0 - smoothstep(0.0, 0.12, a));
-        float hBest = 0.0;
-        for (int k = 0; k < BLOBS; k++)
-        {
-            float h1 = BlobSeeds[k].x, h2 = BlobSeeds[k].y;
-            float ang = (k + h2 * 0.8) / BLOBS * 6.2831853;
-            float2 dir = float2(cos(ang), sin(ang) * 0.8);
-            float centre = k == 0 ? 1.0 : 0.0;
-            float2 base = dir * (0.2 + 0.4 * h1) * (1.0 - centre) * spread;
-            float H = min((1.0 + 0.6 * h2) * (1.0 + 0.35 * centre), 2.0) * env;
-            if (H < 0.04) continue;
-            float hh = -Y / H;                                   // 0 = 밑동 · 1 = 끝
-            if (hh < -0.2 || hh > 1.15) continue;
-            float2 axis = base + dir * (0.3 + 0.45 * h1) * (1.0 - centre) * saturate(hh) * H * 0.6;
-            float r = (0.3 + 0.12 * h1 + 0.12 * centre) * (1.0 - 0.8 * pow(saturate(hh), 1.2)) * (1.0 + 0.3 * sink);
-            // 낮아진 가닥은 사라짐 — 납작한 밑동이 웅덩이를 가로지르는 밝은 줄로 남았다(바닥은 아래 웅덩이가 맡음)
-            float v = (1.0 - length(float2(X, Z) - axis) / max(r, 0.02)) * (1.0 - smoothstep(0.85, 1.12, hh)) * saturate((hh + 0.2) / 0.2) * smoothstep(0.12, 0.4, env);
-            if (v > shape) { shape = v; hBest = saturate(hh); }
-        }
-        if (shape > 0.0)
-        {
-            float3 q = float3(X * 1.8, Y * 1.8 + Time * 3.2, Z * 1.8) + float3(seed * 0.13, seed * 0.29, seed * 0.07);
-            float n = Noise3(q);
-            float v = sqrt(saturate(shape)) * 1.15 - hBest * 0.6 + (n - 0.5) * 1.7;
-            float dens = smoothstep(0.0, 0.12, v);
-            float hot = (1.0 - 0.7 * hBest) * (1.0 - 0.55 * sink);
-            float t = saturate(saturate(v * 1.25) * (0.45 + 0.75 * hot));
-            col += (1.0 - alpha) * Ramp(t) * dens * (0.26 + 0.22 * hot);
-            alpha += (1.0 - alpha) * dens * 0.12;
-        }
+        float y = front - (s + 0.5) * span / STEPS;
+        float3 p = float3(screen.x, y, (y - floorY) * 0.57735);
+        float d = length(p.xy);
+        float h = p.z / rise;
+        float r = d / Eruption.x;
+        float3 q = float3(p.xy / (0.54 + Eruption.x), p.z * 0.35 - a * 1.5) + seed;
+        float3 flow = tex3Dlod(NoiseSampler, float4(q, 0)).rgb - 0.5;
+        float3 chip = tex3Dlod(NoiseSampler, float4(q * 1.53 + flow * 0.24, 0)).rgb - 0.5;
+        // 중심부는 빠르게 무너지고, 가장자리는 굵은 용암 줄기로 갈라져 떨어진다.
+        float column = 0.78 - r * 1.12 - h * 0.69 - a * 1.46;
+        float lip = 0.21 - abs(r - 0.51 - h * 0.55) - h * 0.37;
+        float shape = max(column, lip) + flow.r * 0.67 + chip.g * 0.34 - cool * 0.24;
+        float density = smoothstep(-0.042, 0.115, shape) * saturate(span * 0.48);
+        float t = saturate(0.58 + 0.70 * shape - 0.63 * cool + 0.18 * chip.r);
+        float fold = flow.g + chip.r * 0.49 + shape * 0.42 - cool * 0.32;
+        float3 col = FlameFold(t, fold);
+        fire += (1.0 - fire.a) * float4(col, 1.0) * density * 0.81;
     }
-    // 바닥에 남는 용암은 LavaPS 가 따로 그린다(처음엔 여기서 바닥 타원을 더했는데 "둥근 자국이 인위적"이었다)
-    float fade = 1.0 - smoothstep(0.8, 1.0, a);
-    return float4(col, alpha * 0.8) * strength * fade;
+    float2 hot = screen + float2(0.0, 0.62);
+    fire.rgb += float3(2.6, 1.64, 0.63) * exp(-dot(hot, hot) * 2.6 - a * 20.0);
+    float fade = 1.0 - smoothstep(0.55, 1.0, a);
+    float edge = 1.0 - smoothstep(0.84, 1.0, max(abs(screen.x / 2.4), abs((screen.y + 0.75) / 1.7)));
+    return fire * (fade * edge * (OnHero(i.World, groundY) ? 0.15 : 1.0));
+}
+
+// 고속으로 튀는 용암은 속도 방향으로 늘어나고 꼬리 끝에서 검게 식는다.
+float4 SpatterPS(VSOut i) : COLOR0
+{
+    float groundY = GroundAt(i.World);
+    if (groundY > FootY + 2.0 || OnHero(i.World, groundY)) return 0;
+    float2 p = i.Tex * 2.0 - 1.0;
+    float t = i.Color.g;
+    float3 n = tex3Dlod(NoiseSampler, float4(p * 0.35, i.Color.r * 9.0 + t * 0.27, 0)).rgb;
+    p.y += (n.r - 0.5) * 0.38;
+    float d = length(float2(p.x, p.y * (1.38 - 0.68 * p.x))) + (n.g - 0.5) * 0.28;
+    float heat = saturate(1.10 - 0.48 * d + 0.44 * (n.b - 0.5) - t * 0.62);
+    float3 col = FlameFold(heat, n.r - 0.42 + p.y * 0.28);
+    return float4(col, 1.0) * (1.0 - smoothstep(0.69, 1.0, d)) * i.Color.a;
 }
 
 // 불타는 해골은 가슴에서, 불비(G=0)는 화살촉이 닿는 바닥에서 시작한다.
@@ -604,71 +677,26 @@ float4 DetonationPS(VSOut i) : COLOR0
 
 technique Detonation { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL DetonationPS(); } };
 
-// ── 바닥 용암(2026-12-02 사용자 "둥근 자국이 인위적 — 픽셀 셰이더로 붉은 용암이 생기면서 사라지게") ──
-// 판 = 터진 자리 둘레 바닥(가로 ±LAVA_EXTENT·세로 절반 — 등각 바닥이라 세로를 두 배로 펴 반지름 단위 바닥 좌표 P).
-// 모양 = 메타볼 합: 가운데 + 둘레로 흘러 나간 혀 여섯(씨앗 해시 방향·거리) + 바깥에 튄 방울 여섯.
-//  자리를 3D 잡음으로 비틀어 가장자리를 들쭉날쭉하게, 문턱도 잡음으로 흔든다 → 타원이 아닌 흘러 퍼진 모양.
-// 시간(꼭짓점 색 g = 나이 0..1): 처음 0.18 동안 밖으로 흘러 나가고, 식으면서 문턱이 올라가 얇은 가장자리부터 조각나며 줄어 사라진다.
-// 색 = 온도(식을수록·가장자리일수록 낮음) → 붉은 용암. 식으면 겉에 검붉은 껍질이 덮이고 갈라진 틈만 빛나다가 그 틈도 어두워진다.
-// 가림: 바닥 y 버퍼가 이 바닥 점보다 앞이면(그 자리에 선 유닛·벽) 그리지 않는다(Puddle.fx 와 같음).
-#define LAVA_EXTENT 2.4
-#define DROPS 6
-
+// 등각 바닥 위로 불규칙하게 퍼진 용암. 흘러나올 때만 좌표를 늘리고, 굳은 암반은 움직이지 않는다.
 float4 LavaPS(VSOut i) : COLOR0
 {
-    float seed = i.Color.r * 37.0;
-    float strength = i.Color.a;
-    if (Occlude > 0.5)
-    {
-        float4 g = tex2Dlod(GroundSampler, float4((i.World - Camera) / ViewSize, 0, 0));
-        if (g.a > 0.5)
-        {
-            float groundY = (g.r * 255.0 * 256.0 + g.g * 255.0) / 16.0 - 512.0 + Camera.y;
-            if (groundY > i.World.y + 2.0) return float4(0, 0, 0, 0);
-        }
-    }
-    float a = i.Color.g;   // 나이 — 꼭짓점 색으로 받음(Age·BlobSeeds 상수로 넘겼더니 이 기법에서는 갱신되지 않아 늘 끝 모습이었다)
-    float2 P = (i.Tex * 2.0 - 1.0) * LAVA_EXTENT;
-    float3 w = tex3Dlod(NoiseSampler, float4(float3(P * 0.33, seed * 0.051 + Time * 0.02), 0)).rgb - 0.5;
-    float2 Q = P + w.xy * 1.1;
-    float flow = 1.0 - pow(1.0 - saturate(a / 0.18), 2.0);
-    float field = 0.5 * 0.5 / (dot(Q, Q) + 0.03);
-    for (int k = 1; k < BLOBS; k++)
-    {
-        float h1 = frac(sin(k * 39.346 + seed * 2.71) * 43758.5);
-        float h2 = frac(sin(k * 11.135 + seed * 5.37) * 24634.6);
-        float ang = (k + h2 * 0.8) / BLOBS * 6.2831853;
-        float2 c = float2(cos(ang), sin(ang) * 0.8) * (0.35 + 0.75 * h1) * (0.3 + 0.7 * flow);
-        float r = 0.22 + 0.2 * h2;
-        field += r * r / (dot(Q - c, Q - c) + 0.02);
-    }
-    for (int d = 0; d < DROPS; d++)
-    {
-        float hA = frac(sin((d + 1) * 12.9898 + seed * 3.17) * 43758.5);
-        float hB = frac(sin((d + 1) * 78.233 + seed * 1.91) * 24634.6);
-        float ang = hA * 6.2831853;
-        float2 c = float2(cos(ang), sin(ang)) * (1.15 + 0.7 * hB) * flow;
-        float r = 0.06 + 0.07 * hB;
-        field += r * r / (dot(Q - c, Q - c) + 0.003);
-    }
-    float cool = smoothstep(0.12, 1.0, a);
-    float n = tex3Dlod(NoiseSampler, float4(float3(P * 0.9, seed * 0.13), 0)).g;
-    float thr = 1.0 + (n - 0.5) * 0.9 + cool * cool * 3.5;
-    float m = smoothstep(thr, thr * 1.12 + 0.04, field);
-    if (m <= 0.001) return float4(0, 0, 0, 0);
-    float deep = saturate((field - thr) / (thr * 1.5));
-    float heat = 1.0 - cool;
-    // 껍질 갈라짐: 잡음 등고선(0.5) 근처 가는 줄만 뜨겁게 — 식을수록 줄이 가늘어짐
-    // 처음 2.6 배 잡음은 줄이 촘촘해 지렁이 무늬처럼 보였다 → 큰 판 조각
-    float cn = Noise3(float3(Q * 1.4, seed * 0.7 + Time * 0.04));
-    float crack = 1.0 - smoothstep(0.02, 0.06 + 0.1 * heat, abs(cn - 0.5));
-    float crust = smoothstep(0.06, 0.45, a);
-    float flick = (Noise3(float3(Q * 1.4, Time * 0.6 + seed)) - 0.5) * 0.18 * heat;
-    float t = saturate(heat * (0.45 + 0.55 * deep) * lerp(1.0, 0.2 + 0.8 * crack, crust) + flick) * 0.8;
-    float glow = saturate(t * 2.4);
-    float3 rgb = lerp(float3(0.09, 0.025, 0.01), Ramp(t) * (0.8 + 0.6 * heat), glow);
-    float alpha = m * (0.5 + 0.45 * glow) * (1.0 - smoothstep(0.82, 1.0, a));
-    return float4(rgb * alpha, alpha) * strength;
+    if (GroundAt(i.World) > i.World.y + 2.0) return 0;
+    float a = i.Color.g;
+    float seed = i.Color.r * 13.0;
+    float spread = 1.0 - pow(1.0 - saturate(a / 0.19), 3.0);
+    float2 p = (i.Tex - 0.5) * 4.8;
+    float3 n = tex3Dlod(NoiseSampler, float4(p * 0.29, seed, 0)).rgb - 0.5;
+    float2 q = p / (0.54 + spread * 0.65) + n.rg * 0.55;
+    float3 detail = tex3Dlod(NoiseSampler, float4(q * 0.46, seed + 0.37, 0)).rgb - 0.5;
+    float d = length(q);
+    float rim = 0.92 - d + n.b * 0.48 + detail.r * 0.76 + detail.g * 0.22;
+    float cool = smoothstep(0.065, 0.80, a);
+    float heat = saturate(1.12 - cool * 1.12 - d * 0.26 + n.b * 0.40);
+    float3 col = Magma(float3(q * 0.93, seed), heat, 0.89);
+    float glow = smoothstep(-0.08, 0.1, rim) * (1.0 - smoothstep(0.50, 0.95, a));
+    float charred = smoothstep(-0.42, 0.14, rim) * 0.67;
+    float alpha = max(charred, glow) * smoothstep(0.0, 0.055, a) * (1.0 - smoothstep(0.46, 1.0, a));
+    return float4(lerp(float3(0.039,0.026,0.021), col, glow) * alpha, alpha);
 }
 
 // ── 열 아지랑이(2026-12-02 사용자 "파이어월 주변도 열기에 의한 왜곡") ──
@@ -705,5 +733,7 @@ float4 HazePS(VSOut i) : COLOR0
 
 technique Haze { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL HazePS(); } };
 technique Lava { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL LavaPS(); } };
+technique Fireball { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL FireballPS(); } };
+technique Spatter { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL SpatterPS(); } };
 technique Ball { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL BallPS(); } };
 technique Burst { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL BurstPS(); } };
