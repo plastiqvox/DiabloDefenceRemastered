@@ -4,6 +4,9 @@ using System.Text.Json.Nodes;
 using DiabloAssetImporter.Imaging;
 using static PixelOps;
 
+if (args is ["--blackash-arms", var source, var destination])
+    return BlackashArms.Build(source, destination);
+
 if (args.Length != 3) { Console.Error.WriteLine("UnitScalePack <baseline> <calibration.json> <output>"); return 64; }
 try
 {

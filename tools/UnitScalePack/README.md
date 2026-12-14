@@ -6,6 +6,18 @@
 
 `calibration-directions-v2-2026-11-27.json`은 방향 보정 기반이다. v2에 남은 프레임별 걷기 배율 변화와 대각선 추가 확대는 v3에서 제거한다. 앞서 만든 14몸체 보정표 `calibration-2026-11-27.json`은 v1 기록이며, 머리 폭으로 방향 배율을 정해 정면·뒷모습이 커지는 문제가 있어 현재 방향 보정에 사용하지 않는다.
 
+## 블랙애시 팔뼈와 활 윤곽 복구
+
+방향과 배율 보정을 마친 뒤 실행한다. 입력은 `154414d`의 `src/DiabloDefenceRemastered/OwnAssets`이며 4배 원본 두 장의 SHA256이 다르면 중지한다.
+
+```sh
+dotnet run -c Release --project tools/UnitScalePack -- --blackash-arms <보정 전 OwnAssets> <별도 출력 폴더>
+```
+
+걷기 첫 프레임의 위팔과 아래팔을 어깨·팔꿈치·손목 위치에 맞춰 기존 그림 뒤에 합성한다. 활은 5개 기준 방향에서 동작별로 손 위치와 기울기를 지정한 뒤 발 축을 기준으로 반전한다. 원래 사각형 밖으로 나오는 양끝까지 담도록 논리 칸에서 다시 잘라 4배 기준 최소 4픽셀의 투명 여백을 둔다.
+
+페이지 내 배치가 바뀌므로 검수 후 출력된 `bosses`와 `remaster/own/bosses`의 `blackash.png`, `blackash_p2.png`, `blackash.json`을 반드시 함께 복사한다.
+
 ## 보정 기준
 
 - 무기·팔·망토까지 포함한 전체 높이를 매 프레임 같게 만들면 공격 자세가 작아지는 문제가 있어 사용하지 않는다.
