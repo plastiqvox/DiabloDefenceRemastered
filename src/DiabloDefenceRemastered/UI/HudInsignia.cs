@@ -17,13 +17,20 @@ internal static class HudInsignia
     public static Texture2D? Sheet(AppServices app) =>
         app.Art is ArtServices art ? art.Store.Load("own/ui/hud-insignia.png") : null;
 
-    public static void Draw(UiCanvas c, Texture2D sheet, Insignia icon, Vector2 center, float size, Rgb tint)
+    public static void Draw(UiCanvas c, Texture2D sheet, Insignia icon, Vector2 center, float size, Rgb tint, AppServices? app = null)
     {
         // 작은 화면에서 메달 테나 체크가 뭉개지지 않게 실제 표시 크기와 가까운 원화를 쓴다.
         var pixels = size * c.Scale;
         var cell = pixels < 34f ? 24 : pixels < 68f ? 48 : 96;
         var x = (cell == 24 ? 384 : 0) + (int)icon % 8 * cell;
         var y = (cell == 96 ? 0 : 288) + (int)icon / 8 * cell;
+        // 펼친 책은 필드의 책장과 같은 원화. 메달 크기에 맞춘 96·48·24px 순서다.
+        if (icon == Insignia.Book && app?.Art is ArtServices art && art.Store.Load(RewardPedestalArt.TomeFile) is { } tome)
+        {
+            sheet = tome;
+            x = cell switch { 96 => 0, 48 => 96, _ => 144 };
+            y = 0;
+        }
         var h = size * 0.5f;
         c.Texture(sheet, new RectI(x, y, x + cell, y + cell),
             new RectF(center.X - h, center.Y - h, center.X + h, center.Y + h), tint);

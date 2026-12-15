@@ -9,8 +9,11 @@ namespace DiabloDefenceRemastered.Rendering;
 internal sealed class RewardPedestalArt(bool elixir) : IDisposable
 {
     public const int Width = 56, Height = 96, Foot = 84;
+    public const string TomeFile = "own/ui/spell-tome.png";
     private const int Scale = 3;
     private readonly VertexPositionColor[] _vertices = new VertexPositionColor[6144];
+    private readonly VertexPositionColorTexture[] _pages = elixir ? [] : new VertexPositionColorTexture[3 * 16 * 6];
+    private int _pageCount;
     private int _count;
     private BasicEffect? _effect;
     private RenderTarget2D? _target;
@@ -19,7 +22,7 @@ internal sealed class RewardPedestalArt(bool elixir) : IDisposable
     public static float Lift(float t) => 52f + 2.3f * MathF.Sin(t * 1.85f);
 
     // 월드 타깃을 묶기 전에 호출한다. 같은 종류끼리 한 장을 공유한다.
-    public Texture2D Render(GraphicsDevice device, float time)
+    public Texture2D Render(GraphicsDevice device, float time, Texture2D? tome = null)
     {
         _target ??= new RenderTarget2D(device, Width * Scale, Height * Scale, false, SurfaceFormat.Color, DepthFormat.Depth24);
         _effect ??= new BasicEffect(device)
@@ -28,6 +31,9 @@ internal sealed class RewardPedestalArt(bool elixir) : IDisposable
             Projection = Matrix.CreateOrthographicOffCenter(0, Width, Height, 0, 0, -1)
         };
         _count = 0;
+        _pageCount = 0;
+        _effect.TextureEnabled = false;
+        _effect.Texture = tome;
         Pedestal();
         (_sin, _cos) = MathF.SinCos(time * 0.72f - 0.9f);
         _lift = Lift(time) / 0.8660254f;
@@ -49,14 +55,43 @@ internal sealed class RewardPedestalArt(bool elixir) : IDisposable
             pass.Apply();
             device.DrawUserPrimitives(PrimitiveType.TriangleList, _vertices, 0, _count / 3);
         }
+        if (_pageCount > 0)
+        {
+            _effect.TextureEnabled = true;
+            var sampler = device.SamplerStates[0];
+            device.SamplerStates[0] = SamplerState.LinearClamp;
+            foreach (var pass in _effect.CurrentTechnique.Passes)
+            {
+                pass.Apply();
+                device.DrawUserPrimitives(PrimitiveType.TriangleList, _pages, 0, _pageCount / 3);
+            }
+            device.SamplerStates[0] = sampler;
+        }
         return _target;
     }
 
-    private void Vertex(Vector3 p, Color color)
+    private static Point3 Screen(Vector3 p) =>
+        new(Width * 0.5f + p.X, Foot + 0.5f * p.Y - 0.8660254f * p.Z, 0.65f - (0.8660254f * p.Y + 0.5f * p.Z) / 128f);
+
+    private void Vertex(Vector3 p, Color color) => _vertices[_count++] = new VertexPositionColor(Screen(p), color);
+
+    // 첫 96px 그림에서 책등 기준 양쪽 양피지만 가져온다. 접히는 책장도 같은 16개 띠에 맞춘다.
+    private void PageStrip(int side, int i, Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color left, Color right)
     {
-        var screen = new Point3(Width * 0.5f + p.X, Foot + 0.5f * p.Y - 0.8660254f * p.Z,
-                                0.65f - (0.8660254f * p.Y + 0.5f * p.Z) / 128f);
-        _vertices[_count++] = new VertexPositionColor(screen, color);
+        if (_effect?.Texture is not { } texture)
+        {
+            Quad(a, b, c, d, left, right);
+            return;
+        }
+        float U(int x) => (48f + side * (1f + 35f * x / 16f)) / texture.Width;
+        var top = 15f / texture.Height;
+        var bottom = 70f / texture.Height;
+        var v0 = new VertexPositionColorTexture(Screen(a), left, new(U(i), top));
+        var v1 = new VertexPositionColorTexture(Screen(b), right, new(U(i + 1), top));
+        var v2 = new VertexPositionColorTexture(Screen(c), right, new(U(i + 1), bottom));
+        var v3 = new VertexPositionColorTexture(Screen(d), left, new(U(i), bottom));
+        _pages[_pageCount++] = v0; _pages[_pageCount++] = v1; _pages[_pageCount++] = v2;
+        _pages[_pageCount++] = v0; _pages[_pageCount++] = v2; _pages[_pageCount++] = v3;
     }
 
     private void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color left, Color right)
@@ -179,13 +214,15 @@ internal sealed class RewardPedestalArt(bool elixir) : IDisposable
                  Page(16, 10.8f, -(i + 1) * 0.64f), Page(16, -10.8f, -(i + 1) * 0.64f), color, color);
         }
 
-        Color Vellum(float x) => Color.Lerp(new Color(255, 249, 209), new Color(159, 99, 44),
-            0.15f + 0.37f * x / 16f + side * _sin * 0.11f);
+        var textured = _effect?.Texture is not null;
+        Color Vellum(float x) => textured
+            ? Color.Lerp(new Color(175, 156, 138), Color.White, 0.48f + 0.4f * MathF.Sin(x * MathF.PI / 16f) - side * _sin * 0.12f)
+            : Color.Lerp(new Color(255, 249, 209), new Color(159, 99, 44), 0.15f + 0.37f * x / 16f + side * _sin * 0.11f);
         for (var i = 0; i < 16; i++)
-            Quad(Page(i, -10.8f), Page(i + 1, -10.8f), Page(i + 1, 10.8f), Page(i, 10.8f), Vellum(i), Vellum(i + 1));
+            PageStrip(side, i, Page(i, -10.8f), Page(i + 1, -10.8f), Page(i + 1, 10.8f), Page(i, 10.8f), Vellum(i), Vellum(i + 1));
 
-        // 글줄이 종이의 굴곡을 따라가도록 짧게 끊어 그린다.
-        for (var line = 0; line < 8; line++)
+        // 원화가 없을 때만 글줄과 문양을 도형으로 대신한다.
+        for (var line = 0; !textured && line < 8; line++)
         {
             var y = line * 2.1f - 7.6f;
             for (var column = 0; column < (line % 3 == 2 ? 3 : 4); column++)
@@ -198,8 +235,11 @@ internal sealed class RewardPedestalArt(bool elixir) : IDisposable
             }
         }
         if (side > 0) return;
-        Quad(Page(8, -8, 0.3f), Page(11, -5, 0.3f), Page(8, -2, 0.3f), Page(5, -5, 0.3f), leather, ink);
-        Quad(Page(8, -7, 0.5f), Page(9, -5, 0.5f), Page(8, -3, 0.5f), Page(7, -5, 0.5f), paper, edge);
+        if (!textured)
+        {
+            Quad(Page(8, -8, 0.3f), Page(11, -5, 0.3f), Page(8, -2, 0.3f), Page(5, -5, 0.3f), leather, ink);
+            Quad(Page(8, -7, 0.5f), Page(9, -5, 0.5f), Page(8, -3, 0.5f), Page(7, -5, 0.5f), paper, edge);
+        }
         var sway = MathF.Sin(time * 2.5f);
         Quad(Page(3, 6, 0.24f), Page(5.3f, 6, 0.24f), Page(5.3f, 12.5f, 0.24f), Page(3, 12.5f, 0.24f), leather, new Color(182, 40, 22));
         Quad(Page(3, 12.5f, 0.24f), Page(5.3f, 12.5f, 0.24f), Book(-5 + sway, 14, -5), Book(-3 + sway, 14, -4), leather, new Color(201, 54, 23));
@@ -215,8 +255,8 @@ internal sealed class RewardPedestalArt(bool elixir) : IDisposable
             + (1.75f + 1.8f * sin) * MathF.Sin(x * MathF.PI / 16f));
         for (var i = 0; i < 16; i++)
         {
-            var color = Color.Lerp(new Color(255, 237, 175), new Color(211, 142, 62), i / 16f);
-            Quad(Sheet(i, -10.5f), Sheet(i + 1, -10.5f), Sheet(i + 1, 10.5f), Sheet(i, 10.5f), color, color);
+            var color = Color.Lerp(Color.White, new Color(219, 188, 149), i / 16f);
+            PageStrip(cos >= 0f ? 1 : -1, i, Sheet(i, -10.5f), Sheet(i + 1, -10.5f), Sheet(i + 1, 10.5f), Sheet(i, 10.5f), color, color);
         }
     }
 

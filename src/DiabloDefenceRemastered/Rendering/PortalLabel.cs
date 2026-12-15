@@ -56,7 +56,7 @@ internal static class PortalLabel
                 : exit.Reward is { } reward ? RoomPathArt.RewardMark(reward)
                 : exit.NextKind == RoomKind.Elite ? Insignia.Skull : Insignia.Swords;
             HudInsignia.Draw(ui, sheet, dangerous ? Insignia.Current : Insignia.Past, medal, 38, Rgb.White);
-            HudInsignia.Draw(ui, sheet, mark, medal, 23, Rgb.White);
+            HudInsignia.Draw(ui, sheet, mark, medal, 23, Rgb.White, app);
         }
         else if (exit.Reward is { } fallback)
         {

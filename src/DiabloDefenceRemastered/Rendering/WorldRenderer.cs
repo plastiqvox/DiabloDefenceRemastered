@@ -338,7 +338,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             switch (RewardOsd.Pedestal(pickup.Reward))
             {
                 case OsdIconKind.Tome:
-                    tome ??= (_spellTome ??= new RewardPedestalArt(elixir: false)).Render(device, rewardTime);
+                    tome ??= (_spellTome ??= new RewardPedestalArt(elixir: false)).Render(device, rewardTime, Art.Store.Load(RewardPedestalArt.TomeFile));
                     break;
                 case OsdIconKind.Elixir:
                     elixir ??= (_elixir ??= new RewardPedestalArt(elixir: true)).Render(device, rewardTime);

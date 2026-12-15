@@ -36,7 +36,7 @@ public static class RoomPathArt
                 var rim = cell.Current ? Mark.Current : cell.Past ? Mark.Past : Mark.Future;
                 var tint = bright || cell.Past ? Rgb.White : new Rgb(168, 164, 160);
                 HudInsignia.Draw(c, sheet, rim, center, cell.Current ? 30 : 25, tint);
-                HudInsignia.Draw(c, sheet, mark, center, bright ? 19 : 17, tint);
+                HudInsignia.Draw(c, sheet, mark, center, bright ? 19 : 17, tint, app);
                 if (cell.Past) HudInsignia.Draw(c, sheet, Mark.Check, center + new Vector2(8, 8), 10, Rgb.White);
                 continue;
             }
