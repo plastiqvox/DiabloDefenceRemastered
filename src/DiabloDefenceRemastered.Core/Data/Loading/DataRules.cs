@@ -117,6 +117,7 @@ internal static class DataRules
 
         private void Enemy(EnemyDef e)
         {
+            if (e.IntervalLimit is <= 0) Err("enemies", e.Id, ".interval_limit", "동시 생존 상한은 1 이상이어야 한다");
             if (!e.Sprites.IsBound) return;
             var set = e.Sprites.Def;
             if (!set.Variants.Contains(e.Variant))

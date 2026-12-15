@@ -99,12 +99,14 @@ public static class Elements
     /// 얼기까지 맞을 수(무기 <c>base.freeze_stacks</c> — 없으면 <see cref="FreezeStacks"/>). 블리자드는 0.25초 장판 틱이라 그때 기본 다섯 번을 채우기 전에 대부분 죽어
     /// "둔화 → 얼음"이 안 보였다(2026-12-01 사용자 "블리자드도 슬로우 걸리다가 얼다가") — 세 번으로.
     /// </summary>
-    private static int FreezeStacksOf(World w, in DamageRequest r) =>
-        Math.Max(1, BaseFreezeStacks(w, r) - (int)MathF.Round(MathF.Max(0f, w.Hero.Stats[StatKey.FreezeStacksDown])));   // 냉기 숙련 Lv3(2026-12-03)
+    internal static int FreezeStacksOf(World w, WeaponDef? def)
+    {
+        var stacks = def is not null && def.Base.TryGetValue("freeze_stacks", out var n) && n >= 1f ? (int)n : FreezeStacks;
+        return Math.Max(1, stacks - (int)MathF.Round(MathF.Max(0f, w.Hero.Stats[StatKey.FreezeStacksDown])));
+    }
 
-    private static int BaseFreezeStacks(World w, in DamageRequest r) =>
-        r.WeaponSlot >= 0 && r.WeaponSlot < WeaponSlots.SlotCount && w.Hero.Weapons[r.WeaponSlot].Def is { } d
-        && d.Base.TryGetValue("freeze_stacks", out var n) && n >= 1f ? (int)n : FreezeStacks;
+    private static int FreezeStacksOf(World w, in DamageRequest r) =>
+        FreezeStacksOf(w, (uint)r.WeaponSlot < WeaponSlots.SlotCount ? w.Hero.Weapons[r.WeaponSlot].Def : null);
 
     /// <summary>이 맞힘이 탐을 거나 — 무기 <see cref="WeaponDef.Burn"/>(Ground 는 장판 틱만).</summary>
     private static bool Burns(World w, in DamageRequest r) =>

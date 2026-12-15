@@ -157,9 +157,10 @@ public sealed class DirectorSystem : ISimSystem
         var maxAlive = world.Room is { } room ? (int)MathF.Round(interval.MaxAlive * room.AreaScale * taper) : interval.MaxAlive;
         var alive = SpawnGate.Alive(world);
         st.Accumulator += interval.PerSecond * taper * World.Dt;
+        var hold = rules.AccumulatorHold > 0f ? rules.AccumulatorHold : 3f;
         if (alive >= maxAlive)
         {
-            st.Accumulator = MathF.Min(st.Accumulator, rules.AccumulatorHold > 0f ? rules.AccumulatorHold : 3f);
+            st.Accumulator = MathF.Min(st.Accumulator, hold);
             return;
         }
         // 방의 첫 무리는 생성이 열린 틱(시작 유예 끝)에 바로 낸다. 누적기가 0 에서 무리 크기까지 차오르는 1~3초 동안 방이 비어 보였다
@@ -172,30 +173,49 @@ public sealed class DirectorSystem : ISimSystem
         for (var guard = 0; guard < 64; guard++)
         {
             if (st.NextDef is null) PickGroup(world, st, interval);
-            if (st.NextDef is not { } def || st.Accumulator < st.NextSize || alive >= maxAlive) break;
-            var size = Math.Min(st.NextSize, maxAlive - alive);
-            var made = SpawnGroup(world, st, def, size);
-            st.Accumulator -= st.NextSize;
+            if (st.NextDef is not { } def)
+            {
+                // 모든 후보가 상한에 닿아도 다음 구간에 한꺼번에 쏟아지지 않도록 한다.
+                st.Accumulator = MathF.Min(st.Accumulator, hold);
+                break;
+            }
+            if (st.Accumulator < st.NextSize || alive >= maxAlive) break;
+            // 무리를 뽑은 뒤 실제 생성 전까지 이벤트나 소환으로 같은 종이 늘 수 있다.
+            var size = Math.Min(st.NextSize, Remaining(world, def));
             st.NextDef = null;
+            if (size == 0) continue;
+            var made = SpawnGroup(world, st, def, Math.Min(size, maxAlive - alive));
+            st.Accumulator -= size;
             alive += made;
         }
+    }
+
+    private static int Remaining(World world, EnemyDef def)
+    {
+        if (def.IntervalLimit is not { } limit) return int.MaxValue;
+        int alive = 0;
+        foreach (var enemy in world.Enemies.Items)
+            if (enemy.IsAlive && enemy.Def.Id == def.Id) alive++;
+        return Math.Max(0, limit - alive);
     }
 
     private static void PickGroup(World world, DirectorState st, SpawnIntervalDef interval)
     {
         var rng = world.Rng.Spawn;
         var sum = 0f;
-        foreach (var w in interval.Weights) if (w.Ref.IsBound) sum += w.Weight;
+        foreach (var w in interval.Weights)
+            if (w.Ref.IsBound && Remaining(world, w.Ref.Def) > 0) sum += w.Weight;
         if (sum <= 0f) return;
         var x = rng.NextFloat() * sum;
         EnemyDef? pick = null;
         foreach (var w in interval.Weights)
         {
-            if (!w.Ref.IsBound) continue;
+            if (!w.Ref.IsBound || w.Weight <= 0f || Remaining(world, w.Ref.Def) == 0) continue;
+            pick = w.Ref.Def;
             x -= w.Weight;
-            if (x < 0f) { pick = w.Ref.Def; break; }
+            if (x < 0f) break;
         }
-        pick ??= interval.Weights[^1].Ref.Def;
+        if (pick is null) return;
         var group = pick.SpawnGroup ?? world.Defs.Rules.Spawn?.Group ?? [1, 3];
         st.NextDef = pick;
         st.NextSize = Math.Max(1, rng.RangeInclusive(group[0], group.Length > 1 ? group[1] : group[0]));

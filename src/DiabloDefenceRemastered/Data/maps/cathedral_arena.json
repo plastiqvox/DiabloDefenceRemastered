@@ -14,7 +14,7 @@
         "gates": [ { "id": "gate_nw", "side": "nw" }, { "id": "gate_ne", "side": "ne" },
                    { "id": "gate_se", "side": "se" }, { "id": "gate_sw", "side": "sw" } ],
         "place": [
-          // 피 방 6×6(2026-11-15 사용자 결정 — 피 타일을 지우고 보통 벽·바닥, 피는 셰이더 핏웅덩이로. 이름 room_blood 은 그대로)(위 모서리): 바깥 두 벽은 둘레 자리에 겹친다(갇힌 띠 없음). 문 = 오른쪽 벽 [5,3..4] 하위 4칸 틈, 막다른 방
+          // 위 모서리 방 6×6(보통 벽·바닥, 보급 위치 이름 room_blood 유지). 바깥 두 벽은 둘레 자리에 겹친다. 문 = 오른쪽 벽 [5,3..4] 하위 4칸 틈, 막다른 방
           { "id": "s1_room_blood", "origin": [0, 0], "over_border": true,
             "decor_why": "닫힌 문(door_closed 26)은 아래 벽 장식 — 문으로 쓰지 않음(기획 10.3)",
             "grid": [ "wall_corner       wall_h       wall_h       wall_h       wall_h       wall_corner      ",

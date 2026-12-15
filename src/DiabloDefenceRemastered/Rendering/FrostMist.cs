@@ -106,7 +106,7 @@ public sealed class FrostMist : IDisposable
         _seen.Clear();
         foreach (var p in world.Projectiles.Items)
         {
-            if (p.Removed || p.Def.Light is not { Fx: LightFx.Frost } light) continue;
+            if (p.Removed || p.Motion == MotionKind.HoverBolt || p.Def.Light is not { Fx: LightFx.Frost } light) continue;
             if (NovaWave.IsTarget(p)) { NovaRing(world, p, now, steps); continue; }
             _seen.Add(p.Id);
             var size = MathF.Max(TrailSize, p.Def.Radius * 1.6f);
@@ -119,7 +119,8 @@ public sealed class FrostMist : IDisposable
                     var at = prev + d * ((i + U()) / n);
                     var side = new Vector2(-d.Y, d.X);
                     side = side.LengthSquared() > 1e-4f ? Vector2.Normalize(side) : Vector2.UnitX;
-                    var height = p.Motion == MotionKind.IceLob ? IceCrystalArt.LobHeight(p, p.Age) : light.Height;
+                    var height = p.BoltDelay > 0f ? IceCrystalArt.BoltHeight(p, p.Age)
+                        : p.Motion == MotionKind.IceLob ? IceCrystalArt.LobHeight(p, p.Age) : light.Height;
                     Spawn(at + side * ((U() * 2f - 1f) * size * 0.35f), height * (0.78f + 0.32f * U()),
                           side * ((U() * 2f - 1f) * 10f) - Vector2.Normalize(d.LengthSquared() > 1e-4f ? d : Vector2.UnitX) * 6f,
                           now, TrailLife * (0.75f + 0.5f * U()), size * (0.7f + 0.5f * U()), TrailAlpha);

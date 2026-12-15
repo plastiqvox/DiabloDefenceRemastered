@@ -106,6 +106,7 @@ public sealed class ArtServices : IArtServices, IDisposable
     private static readonly string[] RendererFiles =
     [
         Rendering.InfernoArt.TextureFile,
+        Rendering.GraveArt.SkullFile,
         Rendering.PoisonCloudArt.TextureFile,
         Rendering.BlizzardArt.ShardFile, Rendering.BlizzardArt.GroundFile,
         Rendering.LightningCastRibbon.MaterialFile, UI.ReliquaryOrbArt.FrameFile,

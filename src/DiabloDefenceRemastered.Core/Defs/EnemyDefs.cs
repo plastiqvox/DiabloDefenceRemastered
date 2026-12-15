@@ -58,6 +58,8 @@ public sealed record EnemyDef : IDef
     public bool EliteEligible { get; init; } = true;
     /// <summary>[최소, 최대] 일반 생성 무리 크기(없으면 rules.spawn.group).</summary>
     public int[]? SpawnGroup { get; init; }
+    /// <summary>일반 생성에서 이 종류를 더 뽑을 수 있는 동시 생존 상한. 이벤트와 소환은 직접 제한하지 않는다.</summary>
+    public int? IntervalLimit { get; init; }
     public float AnimSpeed { get; init; } = 1f;
     public EnrageDef? Enrage { get; init; }
     public ArrivalDef? Arrival { get; init; }

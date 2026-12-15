@@ -1,4 +1,39 @@
-# 캐릭터 프레임 배율 보정
+# 캐릭터 프레임 제작과 배율 보정
+
+## 무덤지기
+
+`dotnet run --project tools/UnitScalePack -c Release -- --gravedigger <work> <output>`
+
+작업 폴더는 `art-previews/DiabloDefenceRemastered/gravedigger-20261215/sweep-decay`다. `source/grave0.png`부터 `grave4.png`까지의 5×5 원화에서 걷기·내려찍기·파내기·대기를 가져온다. `source/arc0.png`부터 `arc4.png`까지의 4×4 원화는 위 두 줄이 휘두르기, 아래 두 줄이 부패하며 쓰러지는 동작이다. 옆과 뒤에서 본 휘두르기는 `source/profile.png`로 보완한다.
+
+걷기는 키 중앙값으로, 휘두르기와 사망은 시작 자세로 배율을 잡아 동작 중 유지한다. 발 기준은 1배에서 아래쪽 경계 y=139로 같고, 삽 끝이 잘리지 않게 휘두르기 셀만 224×160으로 넓힌다. 1배·4배 팩은 출력 폴더에, 검수 시트는 작업 폴더의 `review`에 저장한다.
+
+## 블랙애시 2D 원화 팩
+
+작업 폴더는 `art-previews/DiabloDefenceRemastered/ash-archer-*/painted-2d/production`이다. `source`에 방향별 원화와 프롬프트를, `backup`에 교체 전 팩을 보관한다.
+
+```sh
+dotnet run -c Release --project tools/UnitScalePack -- --blackash-2d <작업 폴더> <별도 출력 폴더>
+```
+
+`PaintedBlackash.cs`는 대기 9장, 걷기 8장, 사격·소환·사망 각 16장을 5방향에서 읽는다. 정면부터 뒤까지의 원화에 대각선과 옆모습을 발 축 기준으로 반전한 3방향을 더한다. 비대칭 장비도 반전된다. 보행은 `move`의 첫 두 행과 `step`의 반대발 동작을 사용한다. 시트별 배율과 색 보정은 동작 중 고정한다. 등록 기준은 4배 칸 640×640의 (320,544)이며 기존 12번째 프레임 발사 판정을 유지한다.
+
+1·2·4배에서 빈 칸과 프레임 중복, 등록 범위를 검사한다. `review`의 방향별 시트와 시험판을 확인한 후 출력의 `bosses`, `remaster/own/bosses`에서 블랙애시 PNG 3장씩과 JSON을 함께 설치한다. `remaster/overlay-own.json`에 세 번째 페이지가 필요하다.
+
+## 이전 해골 궁수와 블랙애시 3D 시안
+
+아래 명령의 블랙애시 출력은 이전 시안이다. 해골 궁수 보정 시에는 `monsters/archer` 묶음만 복사한다.
+
+입력은 `78fd2c4`의 `src/DiabloDefenceRemastered/OwnAssets`다. 작업 원본과 검수표는 `art-previews/DiabloDefenceRemastered/ash-archer-*/`에 보관한다. 보정이 누적되므로 새 출력본을 입력으로 쓰지 않는다.
+
+```sh
+dotnet run -c Release --project tools/UnitScalePack -- --archers <원본> <별도 출력 폴더>
+dotnet run -c Release --project tools/UnitScalePack -- --archer-review <별도 출력 폴더> <검수 폴더>
+```
+
+해골 궁수는 활 높이를 빼고 걷기와 대기·사격의 정수리부터 발까지를 비교한다. 대기·사격은 방향마다 세로 배율을 고정하고 옆모습 대기에서 뜨던 발 위치를 보정한다. 블랙애시는 `BlackashRig`의 비대칭 몸체로 다섯 동작을 만들고 `AshSculpt`에서 방향별 깊이와 명암을 계산한다. 사격 12프레임에 화살이 분리된다. 두 묶음 모두 1·2·4배 중복 프레임 검사를 거친다. 검수 뒤 출력 폴더의 PNG와 JSON을 함께 설치한다.
+
+## 이전 버전의 공통 보정
 
 이미 설치한 일반 몬스터·보스의 크기 변동을 기존 RGBA 그림에서 줄이는 후처리다. 새 포즈를 생성하거나 프레임을 추가하지 않는다. 데이터 정의, 전투 수치, 애니메이션 시간, 이벤트 프레임은 수정하지 않는다. 주인공은 디자인을 다시 만들 예정이므로 이번 방향 보정에서 제외한다.
 
@@ -6,7 +41,7 @@
 
 `calibration-directions-v2-2026-11-27.json`은 방향 보정 기반이다. v2에 남은 프레임별 걷기 배율 변화와 대각선 추가 확대는 v3에서 제거한다. 앞서 만든 14몸체 보정표 `calibration-2026-11-27.json`은 v1 기록이며, 머리 폭으로 방향 배율을 정해 정면·뒷모습이 커지는 문제가 있어 현재 방향 보정에 사용하지 않는다.
 
-## 블랙애시 팔뼈와 활 윤곽 복구
+## 구버전 블랙애시 팔뼈와 활 윤곽 복구
 
 방향과 배율 보정을 마친 뒤 실행한다. 입력은 `154414d`의 `src/DiabloDefenceRemastered/OwnAssets`이며 4배 원본 두 장의 SHA256이 다르면 중지한다.
 

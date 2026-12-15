@@ -1,6 +1,7 @@
 using DiabloDefenceRemastered.Core.Data.Loading;
 using DiabloDefenceRemastered.Core.Modules;
 using DiabloDefenceRemastered.Core.Sim.Autoplay;
+using DiabloDefenceRemastered.Core.Sim.Enemies;
 using DiabloDefenceRemastered.Core.Sim.Weapons;
 using DiabloDefenceRemastered.Tests.Combat;
 using DiabloDefenceRemastered.Tests.Data;
@@ -140,9 +141,9 @@ public class SpellBalanceTests
         var e = Target(t, 120);
         t.HoldSpells();
         t.Step(80);
-        Assert.Equal(285 + 23 + 23, e.MaxHp - e.Hp);
-        t.Step(120);
-        Assert.Equal(2 * (285 + 23 + 23), e.MaxHp - e.Hp);
+        Assert.Equal(235 + 19 + 19, e.MaxHp - e.Hp);
+        t.Step(150);
+        Assert.Equal(2 * (235 + 19 + 19), e.MaxHp - e.Hp);
     }
 
     [Fact]
@@ -154,7 +155,7 @@ public class SpellBalanceTests
         t.Hero.TargetLocked = true;
         t.HoldSpells();
         t.Step(80);
-        Assert.All(enemies, e => Assert.Equal(285f, e.MaxHp - e.Hp));
+        Assert.All(enemies, e => Assert.Equal(235f, e.MaxHp - e.Hp));
     }
 
     [Fact]
@@ -350,6 +351,155 @@ public class SpellBalanceTests
         Assert.Equal(800f, boss.MaxHp - boss.Hp);
         Assert.False(boss.Stunned);
         Assert.Equal(0f, boss.FrozenTime);
+    }
+
+    [Theory]
+    [InlineData(1, 2)]
+    [InlineData(2, 2)]
+    [InlineData(3, 3)]
+    [InlineData(4, 3)]
+    [InlineData(5, 4)]
+    [InlineData(6, 4)]
+    [InlineData(7, 5)]
+    [InlineData(8, 5)]
+    public void IceBolt_SummonsBoltsAndReleasesOneEverySixTicks(int level, int count)
+    {
+        var t = Setup("ice_bolt", level);
+        t.HoldSpells();
+        t.Step(13);
+        t.World.Command = default;
+        var bolts = t.World.Projectiles.Items.ToArray();
+        Assert.Equal(count, bolts.Length);
+        Assert.Equal(94f, t.Hero.Mana);
+        t.Step(59);
+        Assert.All(bolts, p => Assert.Equal(MotionKind.HoverBolt, p.Motion));
+        Assert.Equal(count, bolts.Select(p => p.Pos.X).Distinct().Count());
+        Assert.Equal(0f, t.Hero.SpellCast);
+        for (int i = 0; i < count; i++)
+        {
+            t.Step();
+            Assert.Equal(MotionKind.Straight, bolts[i].Motion);
+            t.Step(5);
+            Assert.Equal(count - i - 1, bolts.Count(p => p.Motion == MotionKind.HoverBolt));
+        }
+    }
+
+    [Fact]
+    public void Autoplay_IceBoltLocksOnceWithoutCyclingTargets()
+    {
+        var t = Setup("ice_bolt", 1);
+        var policy = new AutoplayPolicy(AutoplayVisit.None);
+        t.Hero.TargetId = Target(t, -110).Id;
+        var first = policy.Next(t.World).Buttons;
+        Assert.True(first.HasFlag(CommandButtons.Spell1));
+        Assert.True(first.HasFlag(CommandButtons.TargetNext));
+        t.Hero.TargetLocked = true;
+        Assert.False(policy.Next(t.World).Buttons.HasFlag(CommandButtons.TargetNext));
+    }
+
+    [Fact]
+    public void IceBolt_FollowsFacingUntilEachRelease_AndIgnoresSoftTarget()
+    {
+        var t = Setup("ice_bolt", 1);
+        var behind = Target(t, -55);
+        var above = Target(t, 0, -110);
+        var front = Target(t, 130);
+        t.Hero.TargetId = behind.Id;
+        t.HoldSpells();
+        t.Step(30);
+        t.World.Command = default;
+        var bolts = t.World.Projectiles.Items.ToArray();
+        Assert.Equal(Vector2.UnitX, t.Hero.Facing);
+        Assert.All(bolts, p => Assert.Equal(Vector2.UnitX * p.Speed, p.Vel));
+        t.Hero.Facing = -Vector2.UnitY;
+        t.Step(43);
+        Assert.All(bolts, p => Assert.Equal(-Vector2.UnitY * p.Speed, p.Vel));
+        t.Hero.Facing = Vector2.UnitX;
+        t.Step();
+        Assert.Equal(-Vector2.UnitY * bolts[0].Speed, bolts[0].Vel);
+        Assert.Equal(Vector2.UnitX * bolts[1].Speed, bolts[1].Vel);
+        t.Step(25);
+        Assert.Equal(behind.MaxHp, behind.Hp);
+        Assert.Equal(14f, above.MaxHp - above.Hp);
+        Assert.Equal(14f, front.MaxHp - front.Hp);
+    }
+
+    [Fact]
+    public void IceBolt_FollowsMovementWithoutHitting_AndAimsAgainOnRelease()
+    {
+        var t = Setup("ice_bolt", 1);
+        var crossed = Target(t, 60);
+        t.HoldSpells();
+        t.Step(30);
+        t.World.Command = default;
+        t.PlaceHero(t.Hero.Pos + Vector2.UnitX * 128f);
+        var front = Target(t, 120);
+        var rear = Target(t, 170);
+        t.Hero.TargetId = front.Id;
+        t.Hero.TargetLocked = true;
+        t.Step(35);
+        Assert.Equal(crossed.MaxHp, crossed.Hp);
+        Assert.All(t.World.Projectiles.Items.ToArray(), p =>
+        {
+            Assert.Equal(480f, p.RangeLeft);
+            Assert.Equal(t.Hero.Pos.X + p.BoltOffset, p.Pos.X);
+        });
+        t.Step(8);
+        t.Hero.TargetId = crossed.Id;
+        t.Step(25);
+        Assert.Equal(14f, front.MaxHp - front.Hp);
+        Assert.Equal(14f, crossed.MaxHp - crossed.Hp);
+        Assert.Equal(rear.MaxHp, rear.Hp);
+    }
+
+    [Fact]
+    public void IceBolt_LevelThreePiercesAndFreezesOnThirdBolt()
+    {
+        var t = Setup("ice_bolt", 3);
+        var front = Target(t, 100);
+        var back = Target(t, 155);
+        t.HoldSpells();
+        t.Step(105);
+        foreach (var e in new[] { front, back })
+        {
+            Assert.Equal(3 * 16f, e.MaxHp - e.Hp);
+            Assert.True(e.FrozenTime > 0f);
+        }
+    }
+
+    [Fact]
+    public void IceBolt_CannotFormOrFireThroughAWall()
+    {
+        var t = Setup("ice_bolt");
+        t.World.Nav = new WallXNav(t.World.Nav, t.Hero.Pos.X + 10f);
+        var behind = Target(t, 90);
+        t.HoldSpells();
+        t.Step(63);
+        Assert.All(t.World.Projectiles.Items.ToArray(), p => Assert.True(p.Pos.X < t.Hero.Pos.X + 10f));
+        t.Step(50);
+        Assert.Equal(behind.MaxHp, behind.Hp);
+    }
+
+    [Fact]
+    public void FrostNova_FreezesOnFirstRing_AndOnlyBonusesBossDamage()
+    {
+        // 빙결 표시와 실제 기절이 함께 풀리는지 보려면 적의 상태 시간도 진행해야 한다.
+        var t = CombatKit.World(Defs.Value, configure: b => b.WithSystem(SimPhase.EnemyThink, new EnemyThinkSystem()));
+        t.World.Options = t.World.Options with { FreezeAi = true };
+        CombatKit.ClearWeapons(t.World);
+        CombatKit.SetWeapon(t.World, 0, "frost_nova", 1);
+        var normal = Target(t, 100);
+        var boss = Target(t, -100, id: "skeleton_king");
+        t.HoldSpells();
+        t.Step(55);
+        Assert.Equal(32, normal.MaxHp - normal.Hp);
+        Assert.InRange(normal.FrozenTime, 0.4f, 0.8f);
+        Assert.Equal(38, boss.MaxHp - boss.Hp);
+        Assert.False(boss.Stunned);
+        Assert.Equal(0f, boss.FrozenTime);
+        t.Step(60);
+        Assert.True(normal.FrozenTime <= 0f);
+        Assert.False(normal.Stunned);
     }
 
     [Theory]

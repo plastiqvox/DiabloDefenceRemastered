@@ -91,6 +91,14 @@ public sealed class MeteorArt : IDisposable
         _rocks.Add(new(origin, lift, r, age * (2.2f + seed * 1.35f), fade, 0.58f + 0.42f * t, key));
     }
 
+    // 무덤지기가 내려찍을 때 튀는 돌도 돌 표면과 깊이 판정을 공유한다. 열기와 발광은 없다.
+    internal bool AddEarth(Vector2 foot, float height, float radius, float spin, float alpha, uint seed)
+    {
+        if (_mesh is null) return false;
+        _rocks.Add(new(foot, height, radius, spin, alpha, 0f, seed, Fragment: true));
+        return true;
+    }
+
     public void AddLights(WorldFrame frame)
     {
         // 이 단계에는 낙하 중인 본체만 수집되어 있다. 착탄 파편은 이후 공중 층에서 수집한다.

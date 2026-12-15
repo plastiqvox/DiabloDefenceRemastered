@@ -78,7 +78,8 @@ public sealed class TiltShiftRenderer : IDisposable
             var visible = frame.Fog ? FogMath.PosAlpha(frame.World.Visibility, foot, frame.StageTick, frame.HeroDraw) : 1f;
             if (visible <= 0f) continue;
             var age = Math.Max(0f, p.Age - (1f - alpha) * World.Dt);
-            var height = p.Motion == MotionKind.IceLob ? IceCrystalArt.LobHeight(p, age)
+            var height = p.BoltDelay > 0f ? IceCrystalArt.BoltHeight(p, age)
+                : p.Motion == MotionKind.IceLob ? IceCrystalArt.LobHeight(p, age)
                 : p.Def.Id == EnemyMagic.ShardId ? EnemyMagic.ShardHeight(age) : p.Def.Light?.Height ?? 16f;
             var r = Math.Clamp(32f + p.Radius*2f, 40f, 96f);
             Protect(foot - Vector2.UnitY*height, r, r+16f, visible);

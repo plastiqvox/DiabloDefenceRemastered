@@ -8,9 +8,9 @@
     { "id": "frost_nova", "circle": 3, "element": "cold", "name": "프로스트 노바", "icon": {"sprite": "skill_icon_frost_nova"}, "cast_clip": "cast_lightning", "mana_cost": 21, "cast_time": 0.5,
       "pattern": "nova", "targeting": { "type": "none" }, "projectile": "pj_frost_nova",
       "max_level": 8,
-      "base": { "speed": 300, "radius": 240, "knockback": 0 },
+      "base": { "speed": 300, "radius": 240, "knockback": 0, "freeze": 0.8 },
       "levels": {
-        "damage":   [15, 18, 20, 22, 25, 29, 33, 38],
+        "damage":   [32, 36, 41, 47, 53, 60, 68, 78],
         "cooldown": [3.6, 3.6, 3.4, 3.4, 3.2, 3.2, 2.9, 2.7] } }
   ],
   "projectiles": [

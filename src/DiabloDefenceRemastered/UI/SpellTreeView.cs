@@ -296,7 +296,7 @@ internal sealed class SpellTreeView
         "teleport" => "이동 경로와 도착 지점에 번개 피해를 줍니다.",
         "lightning_wall" => "목표 지점에 번개 장벽을 세웁니다.",
         "thunder_storm" => "주변 적에게 주기적으로 벼락을 내립니다.",
-        "ice_bolt" => "얼음 화살로 적의 움직임을 늦춥니다.",
+        "ice_bolt" => "얼음 화살을 소환해 바라보는 쪽으로 차례로 날립니다.",
         "ice_blast" => "얼음덩이가 한 번 튄 뒤 깨져 직격한 적을 얼리고 파편을 뿌립니다.",
         "frost_nova" => "주위로 서리 고리가 퍼져 나갑니다.",
         "glacial_spike" => "얼음 창이 적중하면 주변에 가시가 솟아 적을 얼립니다.",

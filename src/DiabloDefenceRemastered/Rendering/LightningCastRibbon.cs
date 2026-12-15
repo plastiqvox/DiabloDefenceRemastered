@@ -21,7 +21,7 @@ public sealed class LightningCastRibbon : IDisposable
     }
 
     /// <summary>길이를 따라 UV를 잇고 꺾인 이음새는 마이터로 연결한다. 시전 전류는 발 깊이를 넣어 3D 방과 맞물린다.</summary>
-    public void Add(ReadOnlySpan<Vector2> points, ReadOnlySpan<float> widths, Texture2D texture, float alpha, uint seed, float footY = 0f, bool groundPlane = false, float depthLift = 0f, Color? tint = null, float widthScale = 1f, bool fadeEnds = true, ReadOnlySpan<float> pointLifts = default)
+    public void Add(ReadOnlySpan<Vector2> points, ReadOnlySpan<float> widths, Texture2D texture, float alpha, uint seed, float footY = 0f, bool groundPlane = false, float depthLift = 0f, Color? tint = null, float widthScale = 1f, bool fadeEnds = true, ReadOnlySpan<float> pointLifts = default, bool stretchTexture = false)
     {
         if (!pointLifts.IsEmpty && pointLifts.Length != points.Length) return;
         if (points.Length < 2 || points.Length > 65 || widths.Length != points.Length - 1 || alpha <= 0f) return;
@@ -51,7 +51,8 @@ public sealed class LightningCastRibbon : IDisposable
             left[i] = points[i] - miter * extent;
             right[i] = points[i] + miter * extent;
             if (i > 0) distance += Vector2.Distance(points[i - 1], points[i]) / 90f;
-            u[i] = distance;
+            // 시작과 끝이 그려진 참격 재질은 경로 전체에 한 번만 펼친다.
+            u[i] = stretchTexture ? (float)i / (points.Length - 1) : distance;
         }
         for (var i = 0; i < points.Length - 1; i++)
         {

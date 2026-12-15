@@ -1,6 +1,7 @@
 using System.Globalization;
 using DiabloDefenceRemastered.Core.Art;
 using DiabloDefenceRemastered.Core.Assets;
+using DiabloDefenceRemastered.Core.Sim.Enemies.Parts;
 using DiabloDefenceRemastered.Loading;
 using DiabloDefenceRemastered.UI;
 using Microsoft.Xna.Framework.Graphics;
@@ -36,6 +37,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private readonly AppServices _app;
     private readonly WorldFrame _frame = new();
     private readonly List<DrawItem> _items = new(1024);
+    private readonly GraveSweep _graveSweep = new();
+    private readonly List<(Enemy Enemy, Vector2 At, float Alpha)> _graveDigs = new(4);
+    private readonly List<GraveArt.Skull> _graveSkulls = new(4);
     private readonly List<GlowDraw> _glows = new(256);
     private readonly List<GlowDraw> _additive = new(256);
     private readonly List<GlowDraw> _alpha7 = new(256);
@@ -289,6 +293,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _additive.Clear();
         _alpha7.Clear();
         _boneShards.Clear();
+        _graveDigs.Clear();
+        _graveSkulls.Clear();
+        _graveSweep.Clear();
         _ritualGlows.Clear();
         _enemiesDrawn = _enemiesHidden = 0;
         _outlines.Clear();
@@ -604,6 +611,14 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         // 입체 불 파이어볼 불덩이·터짐(7층에서 모음 — 표시 색 구간 안)
         _volumeFire?.DrawAir(batch, prim.Pixel, prim.Light, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), _room is not null ? DepthRead : null, _room is not null ? _arena?.Iso : null,
             _shaderLight?.GroundRT, cam, world.ViewSize, f.HeroDraw, (f.StageTick + _alphaInterp) * World.Dt, _worldRT);   // _worldRT = 터진 자리 아지랑이 사본(2026-12-02)
+        // 화염을 먼저 그려 해골의 눈구멍과 턱이 불빛에 묻히지 않게 한다.
+        if (_graveSkulls.Count > 0 && Art.Store.Load(GraveArt.SkullFile) is { } skull)
+        {
+            batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.LinearClamp,
+                _room is not null ? DepthRead : null, RasterizerState.CullNone, noShadow, toTarget);
+            foreach (var shot in _graveSkulls) GraveArt.DrawSkull(batch, skull, shot);
+            batch.End();
+        }
         // 수증기는 용암 위로 올라온다. 불과 물을 그린 뒤에도 지면·법선 버퍼로 유닛과 벽을 가린다.
         if (_room is not null && Fx.Reactions.HasWaterEffects && _blood is not null &&
             _shaderLight?.GroundRT is { } wetGround && _shaderLight.NormalRT is { } wetNormals)
@@ -981,6 +996,13 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         var a = fogA * Math.Clamp(e.Visual.AlphaMul, 0f, 1f);
         // 띄우기(2026-12-07 바람 CC): 몸 그림만 위로(빠르게 떴다 떨어짐 — 반 사인), 깊이 순서·발 그림자·잔불은 땅 자리 그대로
         var charge = GhoulChargeArt.Sample(e);
+        if (e.IsAlive && e.Action.Active && def.Id == "gravedigger")
+        {
+            if (e.Action.Stage == Gravedigger.Dig)
+                _graveDigs.Add((e, draw, a));
+            else
+                _graveSweep.Add(batch.GraphicsDevice, f, e, draw, a, _alphaInterp);
+        }
         var lifted = draw - new Vector2(0f, LiftOffset(e) + charge.Height * def.Scale);
         var clip = charge.Frame > 0 ? ClipKind.Dash : e.Anim.Clip;
         var facing = charge.Frame > 0 ? e.Action.Dir : e.Facing;
@@ -1221,6 +1243,15 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             if (t.BossWarning && t.Blast.Radius <= 0f) continue;
             if (AshRainArt.TryGet(t, _alphaInterp, out var arrow)) _enemyMagic.AddRainArrow(f, arrow);
             var color = t.Tint == default ? new Rgb(255, 40, 40) : t.Tint;
+            if (GraveArt.IsThrow(t))
+            {
+                color = new Rgb(255, 126, 49);
+                var shot = GraveArt.Flight(t, _alphaInterp);
+                _graveSkulls.Add(shot);
+                _volumeFire?.AddSkull(shot);
+                f.ShortLights.Add(new PointLight(shot.Foot, 98f, new Rgb(255, 100, 24),
+                    1.15f + .12f * MathF.Sin(shot.Age * 31f), shot.Lift));
+            }
             var baseAlpha = t.Effect?.Alpha is > 0f and var ea ? ea : 0.35f;
             // 바닥 위 평면 칠 대신 빛 지도에 붉은 빛으로(2026-11-15 "붉은 궤적도 붉은 조명처럼", "바닥 메쉬에 맞게 3d로") — 바닥 무늬가 붉게 비침. 판정 모양은 그대로
             var blast = t.BossWarning && t.Shape == TelegraphShape.Circle;
@@ -2504,7 +2535,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var color = modernInferno ? InfernoArt.LightColor(pl.Color, p.Age + _alphaInterp * World.Dt) : pl.Color;
             if (p.Def.Id == "pj_chain_lightning") color = LightningBoltArt.ChainLight;
             var age = p.Age - (1f - _alphaInterp) * World.Dt;
-            var height = p.Motion == MotionKind.IceLob ? IceCrystalArt.LobHeight(p, age)
+            var height = p.BoltDelay > 0f ? IceCrystalArt.BoltHeight(p, age)
+                : p.Motion == MotionKind.IceLob ? IceCrystalArt.LobHeight(p, age)
                 : p.Def.Id == EnemyMagic.ShardId ? EnemyMagic.ShardHeight(age) : pl.Height;
             var foot = StaffLaunch.Pos(p, _alphaInterp);
             var projectileLight = new PointLight(foot, pl.Radius * (p.Scale > 0f ? p.Scale : 1f) * (modernLightning && !chargedBolt ? 0.55f : 1f), color, pl.Intensity * firePulse, height);
@@ -3539,7 +3571,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         // 쫓는 소환수(골렘)가 서 있으면(속도가 방향만) 공격 그림 — 2026-11-18
         var sprite = p.Motion == MotionKind.Chase && p.Def.AttackSprite is { } atk && p.Vel.LengthSquared() < 1f ? atk.Def : p.Def.Sprite?.Def;
         if (sprite is null || !Art.TryGetSprite(sprite, "", out var h)) return null;
-        var height = p.Motion == MotionKind.IceLob ? IceCrystalArt.LobHeight(p, p.Age - (1f - _alphaInterp) * World.Dt) : StaffLaunch.Rise(p, 0f);
+        var age = p.Age - (1f - _alphaInterp) * World.Dt;
+        var height = p.BoltDelay > 0f ? IceCrystalArt.BoltHeight(p, age)
+            : p.Motion == MotionKind.IceLob ? IceCrystalArt.LobHeight(p, age) : StaffLaunch.Rise(p, 0f);
         var pos = ArtScale.RoundToTarget(StaffLaunch.Pos(p, _alphaInterp) - new Vector2(0f, height), _scale);
         if (p.Def.Id == HydraPose.BoltId) pos += HydraPose.BoltOffset(p.Vel, p.Age);
         var dir = sprite.Directions > 1 && p.Vel.LengthSquared() > 1e-6f ? FacingMath.ToColumn(p.Vel, sprite.Directions) : 0;
@@ -3864,6 +3898,14 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, null, null, null, toTarget);
         foreach (var d in _alpha7) BatchX.Blit(batch, d.Texture, d.Dest, new Rectangle(d.Src.X0, d.Src.Y0, d.Src.Width, d.Src.Height), d.Color.ToXna(d.Alpha));
         foreach (var l in _boneShards) BatchX.Line(batch, prim.Pixel, l.A, l.B, l.Width, l.Color.ToXna(l.Alpha));
+        foreach (var (enemy, at, alpha) in _graveDigs)
+            GraveArt.DigGlow(batch, prim, enemy, at, alpha);
+        var earth = _room is not null && _arena is not null ? _meteors : null;
+        foreach (var shot in _graveSkulls)
+            BatchX.Centered(batch, prim.Light, shot.Foot, new Vector2(44, 21), Color.Black * .64f);
+        foreach (var fx in Fx.Effects)
+            if (fx.Event.Def.Procedural is GraveArt.Impact or GraveArt.SkullImpact)
+                GraveArt.Burst(batch, prim, earth, fx.Event, (f.StageTick - fx.Event.Tick + _alphaInterp) * World.Dt);
         // 예고 테두리 한 번 더(2px 선) — 벽 위에서도 범위가 보이게(7.3). 불빛 셰이더가 있으면 그 밝은 테가 대신한다(2026-11-15 "그림판으로 그린 느낌")
         if (_groundGlow is null)
         foreach (var t in f.GroundLights)
@@ -3895,6 +3937,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         var targetSize = new Int2(_worldRT!.Width, _worldRT.Height);
         var ribbonDepth = _room is not null ? _shaderLight?.NoShadowEffect(toTarget, targetSize) : null;
         _castLightning.Draw(batch.GraphicsDevice, toTarget, targetSize, ribbonDepth);
+        _graveSweep.Draw(batch.GraphicsDevice, toTarget, targetSize, ribbonDepth);
         _teleport.Draw(batch.GraphicsDevice, Fx.Effects, f, _alphaInterp, toTarget, targetSize, ribbonDepth);
         _fireSpells.Draw(batch, prim.Pixel, toTarget, targetSize, _shaderLight?.GroundRT, f.Camera, w.ViewSize);
         _inferno?.Draw(batch, toTarget, new Int2(_worldRT.Width, _worldRT.Height));
@@ -4343,6 +4386,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _light?.Dispose();
         _outlines.Dispose();
         _castLightning.Dispose();
+        _graveSweep.Dispose();
         _stormLightning.Dispose();
         _fireSpells.Dispose();
         _fireball?.Dispose();

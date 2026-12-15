@@ -1,6 +1,6 @@
 // 2026-12-06 스킬 아이콘을 자체 제작 고딕 원화로 교체. 아래 원작 아이콘 출처 설명은 교체 전 기록이다.
 // 프로즌 오브 — 키 주문, 서클 5(2026-11-17 디아2 주문). 발사할 때 잡은 대상 거리(100~380px, 대상이 없으면 380px)까지 나아가는 얼음 구슬이 날아가는 동안 사방으로 얼음 조각을 돌려 뿌리고(emit),
-// 끝나면 고리로 16개를 한 번 더. 구슬은 맞히지 않고 조각이 맞힌다(조각마다 같은 적은 한 번). 냉기 — 맞으면 둔화.
+// 끝나면 조각 16개를 더 뿌린다. 조각마다 서로 다른 적 둘까지 관통해 첫 대상 뒤에도 냉기가 닿는다.
 // 그림 디아2 IceOrb·IceBolt·IceOrbExplode(d2 명령). 아이콘 = 디아2 원작(DC6 — 원본 skills.txt 의 IconCel, 2026-11-18).
 {
   "weapons": [
@@ -22,7 +22,7 @@
       "emit": { "projectile": "pj_frozen_bolt", "interval": 0.052, "count": 1, "spin": 137.5, "damage_mul": 1.0, "end_count": 16 },
       "light": { "fx": "frost", "color": [110, 150, 255], "radius": 130, "intensity": 0.55, "height": 35 } },
     { "id": "pj_frozen_bolt", "sprite": "d2_icebolt", "scale": 0.6, "tint": [100, 170, 255], "blend": "additive",
-      "radius": 6, "speed": 300, "turn_rate": 0, "range": 220, "blocked_by_obstacles": true, "pierce": 1,
+      "radius": 6, "speed": 300, "turn_rate": 0, "range": 220, "blocked_by_obstacles": true, "pierce": 2,
       "hit_effect": "fx_ice_hit",
       "light": { "fx": "frost", "color": [120, 170, 255], "radius": 45, "intensity": 0.35, "height": 30 } }
   ]

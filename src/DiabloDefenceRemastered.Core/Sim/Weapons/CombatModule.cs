@@ -88,6 +88,12 @@ public sealed class WeaponTableValidator : IDataValidator
                 continue;
             }
             if (!FirePatterns.TryGet(w.Pattern, out var pattern)) continue;   // 패턴 없는 무기(시작 자리만 채우는 시험 무기)·모르는 패턴은 로더가 본다
+            if (pattern is IceBoltPattern)
+            {
+                foreach (var key in new[] { "launch_delay", "launch_interval" })
+                    if (!(w.Base.GetValueOrDefault(key) > 0f))
+                        ctx.Add(ctx.File, $"{path}.base.{key}", "화살의 대기 시간과 발사 간격은 0보다 커야 한다");
+            }
             foreach (var key in w.Levels.Keys)
                 if (!pattern.LevelKeys.Contains(key)) ctx.Add(ctx.File, $"{path}.levels.{key}", $"패턴 '{pattern.Id}' 의 레벨 표 키가 아니다({string.Join(", ", pattern.LevelKeys)})");
             foreach (var key in pattern.LevelKeys)

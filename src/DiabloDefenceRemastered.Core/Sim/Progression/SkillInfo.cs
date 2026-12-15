@@ -49,12 +49,23 @@ public static class SkillInfo
             lines.Add($"같은 적에게 겹친 폭발은 피해 {(repeat * 100f).ToString("0.#", Inv)}%");
         if (def.Pattern == "teleport")
             lines.Add($"전방 {stats.Range:0}px 순간이동 · 적마다 1회 타격");
+        if (def.Pattern == "ice_volley")
+            lines.Add($"얼음 화살 {stats.Count}발 소환 · {def.Base["launch_delay"]:0.#}초 뒤 순차 발사");
         if (def.Base.ContainsKey("burst_min_range"))
+        {
             lines.Add("발사할 때 조준한 거리에서 폭발");
+            if (def.Projectile?.Def.Emit is { } emit)
+                lines.Add($"파편 하나당 최대 {emit.Projectile.Def.Pierce}마리 관통");
+        }
         if (def.Base.TryGetValue("freeze", out var freeze))
-            lines.Add(def.Base.TryGetValue("splash_damage_mul", out var splash)
-                ? $"직격 빙결 {freeze:0.#}초 · 파편 피해 {splash * 100f:0}%"
-                : $"가시 범위 빙결 {freeze:0.#}초");
+        {
+            if (def.Base.TryGetValue("splash_damage_mul", out var splash))
+                lines.Add($"직격 빙결 {freeze:0.#}초 · 파편 피해 {splash * 100f:0}%");
+            else
+                lines.Add(def.Pattern == "nova" ? $"서리 고리 빙결 {freeze:0.#}초" : $"가시 범위 빙결 {freeze:0.#}초");
+        }
+        else if (def.Base.ContainsKey("freeze_stacks"))
+            lines.Add($"둔화 · {Elements.FreezeStacksOf(world, def)}회 적중 시 빙결");
         if (def.Element == Element.Cold)
             lines.Add($"보스 빙결 조건 달성 시 해당 타격 피해 +{Elements.BossFreezeBonus * 100f:0}%");
         if (stats.Damage > 0f)
@@ -65,7 +76,7 @@ public static class SkillInfo
         }
         if (stats.HasCooldown && stats.Cooldown > 0f) lines.Add(Stat(labels, "cooldown", "쿨다운", stats.Cooldown, "초"));
         if (def.CastTime > 0f) lines.Add($"시전 {def.CastTime.ToString("0.##", Inv)}초");
-        if (stats.Count > 1 && !stats.Channel) lines.Add(Stat(labels, "count", "발 수", stats.Count));
+        if (stats.Count > 1 && !stats.Channel && def.Pattern != "ice_volley") lines.Add(Stat(labels, "count", "발 수", stats.Count));
         if (stats.Pierce > 1) lines.Add(Stat(labels, "pierce", "관통", stats.Pierce));
         if (stats.Bounces > 0) lines.Add($"튕김 {stats.Bounces}");
         if (stats.Radius > 0f) lines.Add(Stat(labels, "radius", "반경", stats.Radius));

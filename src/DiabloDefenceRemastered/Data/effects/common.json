@@ -33,6 +33,12 @@
     { "id": "fx_spark", "sprite": "firarwex", "frames": [1, 6], "loop": false, "frame_time": 0.05, "scale": 0.6, "blend": "alpha",
       "light": { "fx": "embers", "color": [255, 160, 80], "radius_mul": 2.0, "duration": 0.25, "intensity": 0.4 } },
     { "id": "fx_warning_line", "procedural": "warning_line", "tint": [255, 40, 40], "alpha": 0.35 },
+    { "id": "fx_grave_skull", "procedural": "grave_skull", "blend": "alpha",
+      "light": { "fx": "embers", "color": [255, 102, 24], "radius_mul": 1.7, "duration": 0.48, "intensity": 0.9 },
+      "shake": { "px": 1, "duration": 0.09 } },
+    { "id": "fx_grave_earth", "procedural": "grave_earth", "blend": "alpha",
+      "light": { "fx": "dust", "color": [202, 152, 96], "radius_mul": 1.35, "duration": 0.22 },
+      "shake": { "px": 1, "duration": 0.09 } },
     { "id": "fx_ghoul_eyes", "procedural": "ghoul_eyes", "tint": [255, 16, 5] },
     // 단계 2(wp4 — 이번에 한해 이 파일은 wp4). 기획 13.7: 붉은 원 예고(코드 그림 — 그리기가 telegraph 원으로 그림), 붉은색 α0.35. 블랙애시 불비
     { "id": "fx_warning_circle", "procedural": "warning_circle", "tint": [255, 40, 40], "alpha": 0.35 },

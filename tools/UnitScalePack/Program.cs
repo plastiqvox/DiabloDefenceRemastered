@@ -4,6 +4,24 @@ using System.Text.Json.Nodes;
 using DiabloAssetImporter.Imaging;
 using static PixelOps;
 
+if (args is ["--gravedigger", var graveWork, var graveDir])
+{
+    try { return GravediggerPack.Build(graveWork, graveDir); }
+    catch (InvalidDataException e) { Console.Error.WriteLine(e.Message); return 1; }
+}
+
+if (args is ["--blackash-2d", var work, var paintedDir])
+{
+    try { return PaintedBlackash.Build(work, paintedDir); }
+    catch (InvalidDataException e) { Console.Error.WriteLine(e.Message); return 1; }
+}
+
+if (args is ["--archers", var baselineDir, var outputDir])
+    return ArcherPack.Build(baselineDir, outputDir);
+
+if (args is ["--archer-review", var sourceDir, var reviewDir])
+    return ArcherPack.Review(sourceDir, reviewDir);
+
 if (args is ["--blackash-arms", var source, var destination])
     return BlackashArms.Build(source, destination);
 

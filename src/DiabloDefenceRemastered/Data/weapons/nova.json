@@ -7,8 +7,8 @@
       "max_level": 8,
       "base": { "speed": 560, "radius": 280, "knockback": 30 },   // 기본 반경까지 0.5초에 확산. 둔화는 냉기 원소만.
       "levels": {
-        "damage":   [70, 79, 88, 98, 110, 122, 138, 160],
-        "cooldown": [5.2, 5, 4.8, 4.6, 4.4, 4.2, 4, 3.8] } }
+        "damage":   [90, 101, 112, 126, 140, 156, 174, 194],
+        "cooldown": [4.6, 4.5, 4.3, 4.2, 4, 3.9, 3.7, 3.5] } }
   ],
   "projectiles": [
     { "id": "pj_nova", "sprite": "lghning", "scale": 0.55, "blend": "additive",

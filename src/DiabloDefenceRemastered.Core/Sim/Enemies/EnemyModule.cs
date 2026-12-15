@@ -27,6 +27,13 @@ public sealed class EnemyModule : IGameModule
     {
         const PartKind B = PartKind.EnemyBehavior, A = PartKind.EnemyAction, E = PartKind.StageEvent;
 
+        parts.Register<GravediggerParams>(B, "gravedigger", p => new Gravedigger(p), (p, c) =>
+        {
+            Positive(c, "throw_cooldown", p.ThrowCooldown);
+            Positive(c, "throw_damage", p.ThrowDamage);
+            Positive(c, "slam_damage", p.SlamDamage);
+            if (p.ThrowRange <= Gravedigger.ThrowMin) c.Error("throw_range", "투척 최소 거리보다 커야 한다");
+        });
         parts.Register<ChaseMeleeParams>(B, "chase_melee", p => new ChaseMelee(p), (p, c) => Positive(c, "cooldown", p.Cooldown));
         parts.Register<ShootProjectileParams>(B, "shoot_projectile", p => new ShootProjectile(p), (p, c) =>
         {

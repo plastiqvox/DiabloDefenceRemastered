@@ -68,6 +68,11 @@ public sealed class Particles
                 if (NovaArt.IsTarget(p)) continue;
                 var r = p.Def.Radius * (p.Scale > 0f ? p.Scale : 1f);
                 var at = p.Pos - p.Vel * back;
+                if (p.BoltDelay > 0f)
+                {
+                    if (p.Age - back < p.BoltDelay) continue;
+                    at.Y -= IceCrystalArt.BoltHeight(p, p.Age - back);
+                }
                 if (p.Def.Id == EnemyMagic.ShardId) at.Y -= EnemyMagic.ShardHeight(p.Age - back);
                 Trail(light.Fx, t, born, at, p.Vel, r, light.Color);
             }

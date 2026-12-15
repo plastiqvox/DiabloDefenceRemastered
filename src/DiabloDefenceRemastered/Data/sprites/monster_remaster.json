@@ -1,5 +1,17 @@
 {
   "sprites": [
+    { "id": "gravedigger_idle", "source": "atlas", "file": "own/monsters/gravedigger.png", "action": "idle",
+      "frame": [160, 160], "directions": 8, "frames": 1, "origin": [80, 136] },
+    { "id": "gravedigger_walk", "source": "atlas", "file": "own/monsters/gravedigger.png", "action": "walk",
+      "frame": [160, 160], "directions": 8, "frames": 5, "origin": [80, 136] },
+    { "id": "gravedigger_sweep", "source": "atlas", "file": "own/monsters/gravedigger.png", "action": "sweep",
+      "frame": [224, 160], "directions": 8, "frames": 8, "origin": [112, 136] },
+    { "id": "gravedigger_slam", "source": "atlas", "file": "own/monsters/gravedigger.png", "action": "slam",
+      "frame": [160, 160], "directions": 8, "frames": 5, "origin": [80, 136] },
+    { "id": "gravedigger_dig", "source": "atlas", "file": "own/monsters/gravedigger.png", "action": "dig",
+      "frame": [160, 160], "directions": 8, "frames": 5, "origin": [80, 136] },
+    { "id": "gravedigger_die", "source": "atlas", "file": "own/monsters/gravedigger.png", "action": "die",
+      "frame": [160, 160], "directions": 8, "frames": 8, "origin": [80, 136] },
     { "id": "mourning_bride_hover", "source": "atlas", "file": "own/monsters/mourning_bride.png", "action": "hover",
       "frame": [160, 192], "directions": 8, "frames": 6, "origin": [80, 136] },
     { "id": "mourning_bride_attack", "source": "atlas", "file": "own/monsters/mourning_bride.png", "action": "attack",
@@ -322,6 +334,17 @@
     }
   ],
   "sprite_sets": [
+    { "id": "set_gravedigger", "base_speed": 46, "base_radius": 18, "body_height": 82, "frame_time": 0.14,
+      "variants": [""],
+      "clips": {
+        "idle": { "sprite": "gravedigger_idle" },
+        "walk": { "sprite": "gravedigger_walk" },
+        "attack": { "sprite": "gravedigger_sweep" },
+        "channel": { "sprite": "gravedigger_slam" },
+        "special": { "sprite": "gravedigger_dig" },
+        "die": { "sprite": "gravedigger_die", "frame_time": 0.16 }
+      }
+    },
     { "id": "set_mourning_bride", "base_speed": 54, "base_radius": 12, "body_height": 78, "frame_time": 0.14,
       "variants": [""],
       "clips": {

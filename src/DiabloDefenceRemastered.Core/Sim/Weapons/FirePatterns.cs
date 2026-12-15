@@ -32,7 +32,7 @@ public static class FirePatterns
 {
     public static readonly IReadOnlyList<IFirePattern> All =
     [
-        new HomingPattern(), new StraightExplodePattern(), new OrbitPattern(), new RicochetPattern(), new FanPattern(), new FanPattern("charged_bolt", wander: true), new GroundPoolPattern(), new TurretPattern(),
+        new HomingPattern(), new StraightExplodePattern(), new OrbitPattern(), new RicochetPattern(), new FanPattern(), new FanPattern("charged_bolt", wander: true), new IceBoltPattern(), new GroundPoolPattern(), new TurretPattern(),
         new MeteorPattern(), new SpiralPattern(), new CursePattern(), new CorpseExplosionPattern(), new SummonPattern(), new StreamPattern(), new NovaPattern(), new StormPattern(), new WardPattern(), new TeleportPattern(),
     ];
 
@@ -521,6 +521,56 @@ internal sealed class NovaPattern : IFirePattern
         p.RangeLeft = range;
         p.TimeLeft = p.Duration = range / speed;
         return true;
+    }
+}
+
+/// <summary>대기 중에는 주인공과 함께 돌아가고, 발사한 화살은 그 순간의 방향으로 직진한다.</summary>
+internal sealed class IceBoltPattern : IFirePattern
+{
+    public string Id => "ice_volley";
+    public IReadOnlyList<string> LevelKeys { get; } = ["damage", "count", "pierce", "cooldown"];
+    public IReadOnlyList<string> NullableKeys { get; } = [];
+    public string? CountKey => "count";
+    public IReadOnlyList<string> DurationKeys { get; } = [];
+
+    public bool Fire(World world, int slotIndex, ref WeaponSlot slot, in WeaponStats stats)
+    {
+        var def = slot.Def!;
+        var halfWidth = 18f + 6f * (stats.Count - 2);
+        var dir = Aim(world, stats.Range);
+        for (var i = 0; i < stats.Count; i++)
+        {
+            var p = HeroShots.Spawn(world, slotIndex, def, stats, world.Hero.Pos, dir, stats.Speed);
+            p.Motion = MotionKind.HoverBolt;
+            p.BoltOffset = stats.Count == 1 ? 0f : halfWidth * (2f * i / (stats.Count - 1) - 1f);
+            p.BoltDelay = def.Base["launch_delay"] + i * def.Base["launch_interval"];
+            p.PierceLeft = stats.Pierce;
+        }
+        return stats.Count > 0;
+    }
+
+    private static Vector2 Aim(World world, float range)
+    {
+        var hero = world.Hero;
+        if (hero.TargetLocked && Targetings.Locked(world, hero.Pos, range) is { } target)
+            return FirePatterns.Dir(hero.Pos, target.Pos, hero.Facing);
+        return MathX.NormalizeOr(hero.Facing, Vector2.UnitY);
+    }
+
+    public static bool Waiting(World world, Projectile p)
+    {
+        var origin = world.Hero.Pos;
+        // 대기 중 속도는 그림의 조준 방향으로만 쓴다. 각 발을 중앙으로 모아 상하로 쏠 때도 정면의 적을 맞힌다.
+        p.Vel = Aim(world, p.RangeLeft) * p.Speed;
+        var spread = Math.Min(1f, p.Age / 0.2f) * Math.Clamp((p.BoltDelay - p.Age) / 0.1f, 0f, 1f);
+        var to = origin + new Vector2(p.BoltOffset * spread, 0f);
+        // 벽 너머에 화살을 놓지 않는다. 이동·대시한 거리는 비행 거리나 충돌에 포함하지 않는다.
+        p.Pos = world.Nav is { } nav && !nav.ProjectileLineClear(origin, to) ? origin : to;
+        if (p.Age + 1e-5f < p.BoltDelay) return true;
+
+        p.PrevPos = p.Pos = origin;
+        p.Motion = MotionKind.Straight;
+        return false;
     }
 }
 

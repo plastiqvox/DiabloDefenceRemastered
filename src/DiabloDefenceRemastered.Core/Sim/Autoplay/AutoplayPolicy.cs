@@ -588,7 +588,10 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
             if (slot.Def is { Pattern: "stream" } stream && stream.Base.TryGetValue("range", out var range)
                 && distanceSq > range * range) continue;
             var key = Weapons.WeaponsSystem.SpellIndex(hero, i);
-            if (key >= 0) b |= Weapons.WeaponsSystem.SpellButtons[key];
+            if (key < 0) continue;
+            b |= Weapons.WeaponsSystem.SpellButtons[key];
+            // 회피하면서도 아이스 볼트를 적에게 쏘도록 첫 시전에 F로 잠근다. 이미 잠갔으면 순환하지 않는다.
+            if (!hero.TargetLocked && slot.Def?.Pattern == "ice_volley") b |= CommandButtons.TargetNext;
         }
         return b;
     }

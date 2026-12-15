@@ -41,6 +41,44 @@ public sealed class DirectorTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void Interval_limit_counts_pending_event_spawns_and_reopens_after_removal()
+    {
+        var rare = Enemy("limited") with { SpawnGroup = [3, 3], IntervalLimit = 2 };
+        var interval = Interval(0f, 60f, 10f, 20) with
+        {
+            Weights = [new WeightEntry<EnemyDef>(DefRef<EnemyDef>.To(rare), 1f)]
+        };
+        var t = World(Defs([rare], map => TestDefs.Stage(map) with { SpawnIntervals = [interval] }));
+        t.Step();
+        Assert.Equal(rare.Id, t.World.DirectorState.NextDef?.Id);
+        var arrival = Spawn(t, rare.Id, t.Hero.Pos + new Vector2(80, 0), source: SpawnSource.EventOther);
+        t.Step(120);
+        Assert.Equal(2, SpawnGate.Alive(t.World));
+        Assert.Equal(1, t.World.DirectorState.IntervalSpawned);
+        Assert.True(t.World.DirectorState.Accumulator <= SpawnRules.AccumulatorHold);
+
+        arrival.Removed = true;
+        t.Step(60);
+        Assert.Equal(2, SpawnGate.Alive(t.World));
+        Assert.Equal(2, t.World.DirectorState.IntervalSpawned);
+    }
+
+    [Fact]
+    public void Full_species_does_not_block_other_interval_enemies()
+    {
+        var rare = Enemy("limited") with { IntervalLimit = 1 };
+        var interval = Interval(0f, 60f, 15f, 10) with
+        {
+            Weights = [new(DefRef<EnemyDef>.To(rare), 99f), new(DefRef<EnemyDef>.To(Grunt), 1f)]
+        };
+        var t = World(Defs([rare, Grunt], map => TestDefs.Stage(map) with { SpawnIntervals = [interval] }));
+        Spawn(t, rare.Id, t.Hero.Pos + new Vector2(80, 0));
+        t.Step(120);
+        Assert.Equal(10, SpawnGate.Alive(t.World));
+        Assert.Single(t.World.Enemies.Items.ToArray(), e => e.Def.Id == rare.Id);
+    }
+
+    [Fact]
     public void Interval_spawning_holds_at_max_alive_and_cap()
     {
         // 구간 동시 최대 40 → 그 위로 일반 생성 없음

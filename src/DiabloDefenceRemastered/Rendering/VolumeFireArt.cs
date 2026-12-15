@@ -35,7 +35,7 @@ public sealed class VolumeFireArt : IDisposable
     private readonly List<(int Tick, float X, float Y)> _expired = new(8);
     private readonly List<Burst> _bursts = new(8);
     /// <summary>날아가는 불덩이: 바닥 자리·띠 방향(라디안, 꼬리 쪽)·머리 반지름(px)·세기·씨앗.</summary>
-    private readonly record struct Ball(Vector2 Foot, float Angle, float Radius, float Alpha, float Seed, Vector2 Vel, float Age, float Lift, bool Fireball = false);
+    private readonly record struct Ball(Vector2 Foot, float Angle, float Radius, float Alpha, float Seed, Vector2 Vel, float Age, float Lift, bool Fireball = false, float Gravity = 0f);
     /// <summary>
     /// 불씨·연기(2026-12-02 사용자 — 레저렉션처럼 입체감: 작은 것들이 3D 로 날아감). 터짐마다 불똥 <see cref="Sparks"/> 개가 포물선으로 튀어 꼬리를 끌고 바닥에 한 번 튕겨 식고,
     /// 가라앉을 무렵 어두운 연기 <see cref="Smokes"/> 덩이가 피어오른다. 날아가는 불덩이 뒤로는 불씨가 흩날린다. 모두 터진 자리·투사체 나이의 해시라 프레임마다 같다.
@@ -83,6 +83,18 @@ public sealed class VolumeFireArt : IDisposable
         _meteorSparks.Clear();
     }
 
+    internal void AddSkull(in GraveArt.Skull shot)
+    {
+        var v = shot.Velocity;
+        // 불꼬리와 별개로 두개골 윗부분에서 불이 피어난다. 정점에서 속도가 줄어도 얼굴 뒤로 보인다.
+        var crown = shot.Foot - new Vector2(0f, shot.Lift + 9f);
+        var lean = Math.Clamp(-v.X / 260f, -1f, 1f);
+        _flames.Add(new Flame(crown, new Vector2(32f, 27f), 1f, .95f, shot.Seed,
+            shot.Foot.Y, shot.Foot.Y, FlameKind.Torch, lean));
+        _balls.Add(new Ball(shot.Foot, MathF.Atan2(-v.Y - 55f, -v.X), 17f, 1f, shot.Seed,
+            v, shot.Age, shot.Lift, Gravity: shot.Gravity));
+    }
+
     public void AddHydraBolt(WorldFrame frame, Projectile p, float interpolation, CarriedLightDef light)
     {
         var age = Math.Max(0f, p.Age + interpolation * World.Dt);
@@ -110,11 +122,11 @@ public sealed class VolumeFireArt : IDisposable
     /// <summary>파이어볼·불타는 해골·불비의 폭발. <paramref name="age"/> = 효과 나이(초, 보간 포함).</summary>
     public bool AddExplosion(ActiveFx fx, float age)
     {
-        if (fx.Event.Def.Procedural is DetonationEffect or AshRainArt.Burst)
+        if (fx.Event.Def.Procedural is DetonationEffect or AshRainArt.Burst or GraveArt.SkullImpact)
         {
             // 파이어볼과 달리 바닥에 용암이 남지 않는다. 표시 이벤트의 수명만큼만 그린다.
             var seed = StableHash.Of((uint)fx.Event.Tick, BitConverter.SingleToUInt32Bits(fx.Event.Pos.X), BitConverter.SingleToUInt32Bits(fx.Event.Pos.Y));
-            var kind = fx.Event.Def.Procedural == AshRainArt.Burst ? BurstKind.Rain : BurstKind.Detonation;
+            var kind = fx.Event.Def.Procedural == DetonationEffect ? BurstKind.Detonation : BurstKind.Rain;
             _bursts.Add(new Burst(fx.Event.Pos, fx.Event.Radius, age / fx.Life, StableHash.ToUnit(seed), kind));
             return true;
         }
@@ -391,6 +403,8 @@ public sealed class VolumeFireArt : IDisposable
                 var side = new Vector2(R(1) - 0.5f, R(2) - 0.5f) * b.Radius * 0.9f;
                 var drift = new Vector2((R(3) - 0.5f) * 40f, -(18f + 30f * R(4))) * te;
                 var pos = b.Foot - b.Vel * te + side + drift - new Vector2(0f, b.Lift);
+                // 포물선 투사체의 불티는 현재 접선 대신 실제로 지나온 자리에 남긴다.
+                pos.Y += .5f * b.Gravity * te * te;
                 var k = te / TrailLife;
                 var color = Lerp(SparkHot, SparkCool, k);
                 var s = 1.1f + 1.2f * R(5);

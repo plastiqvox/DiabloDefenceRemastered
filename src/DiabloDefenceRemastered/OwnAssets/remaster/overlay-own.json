@@ -93,6 +93,18 @@
                       "scale":  4
                   },
                   {
+                      "path":  "own/monsters/gravedigger.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/gravedigger_p2.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/gravedigger.json",
+                      "scale":  4
+                  },
+                  {
                       "path":  "own/monsters/mourning_bride.png",
                       "scale":  4
                   },
@@ -154,6 +166,10 @@
                   },
                   {
                       "path":  "own/bosses/blackash_p2.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/bosses/blackash_p3.png",
                       "scale":  4
                   },
                   {

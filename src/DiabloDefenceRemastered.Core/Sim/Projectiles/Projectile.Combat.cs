@@ -3,7 +3,7 @@ using System.Runtime.CompilerServices;
 namespace DiabloDefenceRemastered.Core.Sim;
 
 /// <summary>투사체 궤적(설계서 5.4) — 뜨거운 반복이라 가상 호출 대신 열거형 + switch. 새 궤적 = 값 하나 + 함수 하나.</summary>
-public enum MotionKind : byte { Straight, Homing, Orbit, Ricochet, Spiral, Chase, Wander, NovaRing, IceLob }
+public enum MotionKind : byte { Straight, Homing, Orbit, Ricochet, Spiral, Chase, Wander, NovaRing, IceLob, HoverBolt }
 
 /// <summary>맞은 적 목록 16칸(관통·튕김이 같은 적을 두 번 때리지 않게, 넘치면 가장 오래된 것부터 덮음 — 5.4).</summary>
 [InlineArray(Capacity)]
@@ -17,6 +17,8 @@ public struct HitList
 public sealed partial class Projectile
 {
     public MotionKind Motion;
+    /// <summary>얼음 화살의 좌우 간격(px)과 발사 시각(소환 후 초). 비행 중에도 그림의 높이를 계산할 때 쓴다.</summary>
+    public float BoltOffset, BoltDelay;
     /// <summary>주인공 쪽: 무기 원값(damage_pct 없음). 적 쪽: 최종 피해(정수).</summary>
     public float Damage;
     /// <summary>발사 순간 복사한 damage_pct·치명 확률(주인공 쪽, 5.2 발사 시점 고정).</summary>
@@ -94,6 +96,7 @@ public sealed partial class Projectile
     partial void ResetCombat()
     {
         Motion = MotionKind.Straight;
+        BoltOffset = BoltDelay = 0f;
         Damage = DamagePct = CritChance = Knockback = 0f;
         HitFlags = DamageFlags.None;
         PierceLeft = 0;

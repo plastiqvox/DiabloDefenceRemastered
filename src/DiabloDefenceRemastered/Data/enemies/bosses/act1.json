@@ -33,9 +33,9 @@
 
     // 불타는 블랙애시(기획 9.4): 전용 재작화 묶음 + 발광 ×1.5, 반경 18, HP 2500. 원거리 — kite 220~320(다가갈 때 A*),
     // 불화살 부채·불비는 또렷이 보일 때만(clear_sight), HP 60%·30% 에 불타는 해골 4 씩. 근접 없음(damage 0 — 몸이 닿아도 피해 없음)
-    // 2026-11-26: 뼈·가죽·목제 활이 구분되는 전용 전체 프레임(tools/BossSpritePack). 일반 해골 궁수는 기존 그림 유지.
+    // 블랙애시는 반쪽에만 살과 견갑이 남은 2D 원화 5방향과 반전 3방향을 쓴다(tools/UnitScalePack/PaintedBlackash.cs).
     // v0.9.5: 패턴 차례 = 일으키기 둘 → 불비 → 연사 → 부채. 블랙애시 불화살은 판정 6 의 pj_ash_arrow(일반 불타는 해골 궁수는 pj_fire_arrow 그대로 — 열린 질문 57)
-    { "id": "blackash", "bleeds": false, "name": "불타는 블랙애시", "resist": { "fire": 0.75, "cold": -0.25 }, "tags": ["undead", "fire"], "rank": "miniboss",
+    { "id": "blackash", "bleeds": false, "name": "불타는 블랙애시", "resist": { "fire": 0.50, "cold": -0.25 }, "tags": ["undead", "fire"], "rank": "miniboss",
       "sprites": "set_blackash_remaster", "variant": "", "glow": { "color": [255, 120, 40], "alpha": 0.2 }, "scale": 1.5, "radius": 18,
       "hp": 2500, "speed": 62, "damage": 0, "armor": 1, "knockback_resist": 0.9, "xp": 150, "movement": "astar",
       "immunities": ["slow"], "show_boss_bar": true, "time_scaling": false, "elite_eligible": false, "drop_table": "dt_miniboss",

@@ -19,6 +19,8 @@ public sealed class PartsSmokeTests
     /// <summary>행동 부품 type → 시험 정의.</summary>
     private static readonly Dictionary<string, Func<PartDef>> Behaviors = new()
     {
+        ["gravedigger"] = () => B("gravedigger", new GravediggerParams
+            { Impact = new EffectRef { Effect = Tel.Effect }, ThrowImpact = new EffectRef { Effect = Tel.Effect } }),
         ["chase_melee"] = () => B("chase_melee", new ChaseMeleeParams { Cooldown = 0.5f }),
         ["shoot_projectile"] = () => B("shoot_projectile", new ShootProjectileParams { Projectile = DefRef<ProjectileDef>.To(Arrow), Cooldown = 1f, Range = 400f }),
         ["kite"] = () => B("kite", new KiteParams { RangeBand = [100f, 200f] }),

@@ -19,6 +19,16 @@ public sealed class IceCrystalArt : IDisposable
     /// <summary>가장자리 야광 세기·둘레 번짐 세기·면 번쩍임 배율(큰 면이 빛을 향할 때 결정 전체가 하얗게 번쩍여 낮춤).</summary>
     public const float BlueGlow = 1.1f, HaloAlpha = 0.45f, BlueSpec = 0.3f;
 
+    // 양 어깨 위에서 가운데가 높은 호를 이룬다. 발사 직후에는 손 높이까지 내려온다.
+    public static float BoltHeight(Projectile p, float age)
+    {
+        var x = p.BoltOffset / 36f;
+        var hover = 86f - 20f * x * x + 1.6f * MathF.Sin(age * 5f + 2f * x);
+        var rise = Math.Clamp(age / 0.22f, 0f, 1f);
+        var drop = Math.Clamp((age - p.BoltDelay) / 0.14f, 0f, 1f);
+        return StaffLaunch.HandHeight + (hover - StaffLaunch.HandHeight) * rise * (1f - drop);
+    }
+
     public bool Replaces(in FxEvent fx) => _iso is not null &&
         (fx.Def.Id is "fx_glacial_explode" or "fx_iceorb_explode" ||
          fx.Def.Id == "fx_ice_hit" && fx.ProjectileId == "pj_frozen_bolt");
@@ -129,7 +139,8 @@ public sealed class IceCrystalArt : IDisposable
         var scale = p.Scale > 0f ? p.Scale : 1f;
         var seed = StableHash.Of((uint)p.Id.Slot, (uint)p.Id.Gen, 7u);
         float R(uint salt) => StableHash.ToUnit(StableHash.Of(seed, salt));
-        var height = p.Motion == MotionKind.IceLob ? LobHeight(p, age)
+        var height = p.BoltDelay > 0f ? BoltHeight(p, age)
+            : p.Motion == MotionKind.IceLob ? LobHeight(p, age)
             : StaffLaunch.Rise(p, 0f) > 0f ? StaffLaunch.HandHeight : DefaultHeight;
         var center = IceShardMesh.ToIso(iso, StaffLaunch.Pos(p, interpolation), height);
         // 날아가는 쪽(등각 공간 — 월드 px 속도를 바닥 칸 방향으로)

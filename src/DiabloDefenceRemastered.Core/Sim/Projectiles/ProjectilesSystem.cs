@@ -152,6 +152,7 @@ public sealed class ProjectilesSystem : ISimSystem
             var p = store[i];
             if (p.Removed || p.SpawnTick >= world.Tick) continue;
             p.Age += World.Dt;
+            if (p.Motion == MotionKind.HoverBolt && IceBoltPattern.Waiting(world, p)) continue;
             var from = p.Pos;
             ProjectileMotion.Move(world, p);
             if (p.Faction == Faction.Hero && p.Def.Emit is { } emit) EmitTick(world, p, emit);
