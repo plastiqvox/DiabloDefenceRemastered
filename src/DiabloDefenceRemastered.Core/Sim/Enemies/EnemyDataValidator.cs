@@ -231,19 +231,24 @@ public sealed class EnemyDataValidator : IDataValidator
             if (seq is not null)
             {
                 if (seq.Steps.Count == 0) err($"{where}: steps 가 비었다");
-                for (var i = 0; i < seq.Steps.Count; i++)
+                if (seq.Ranged is { Approach: not 0f }) err($"{where}.ranged: 원거리 대체 공격에는 approach를 두지 않는다");
+                var i = 0;
+                foreach (var step in seq.AllSteps())
                 {
-                    var id = seq.Steps[i].Pattern;
+                    var path = i < seq.Steps.Count ? $"{where}.steps[{i}]" : $"{where}.ranged";
+                    i++;
+                    var id = step.Pattern;
                     inSeq.Add(id);
-                    if (seq.Steps[i].Wait < 0f) err($"{where}.steps[{i}]: wait 은 0 이상이어야 한다");
+                    if (step.Wait < 0f) err($"{path}: wait 은 0 이상이어야 한다");
+                    if (step.Approach < 0f) err($"{path}: approach는 0 이상이어야 한다");
                     var found = list.FirstOrDefault(x => string.Equals(x.Id, id, StringComparison.Ordinal));
                     if (found is null)
                     {
-                        err($"{where}.steps[{i}]: 패턴 '{id}' 가 그 페이즈 패턴 목록에 없다(6.20 ③)");
+                        err($"{path}: 패턴 '{id}' 가 그 페이즈 패턴 목록에 없다(6.20 ③)");
                         ok = false;
                     }
                     else if (!PatternAbility.Unconditioned(found))
-                        err($"{where}.steps[{i}]: 순서 패턴 '{id}' 에 조건 키(cooldown·hp_once·range_band·clear_sight)를 두지 않는다(6.20 ③)");
+                        err($"{path}: 순서 패턴 '{id}' 에 조건 키(cooldown·hp_once·range_band·clear_sight)를 두지 않는다(6.20 ③)");
                 }
             }
             // 조건 없는 패턴은 그 페이즈 순서에(아니면 쉼 없이 되풀이되거나 쓰이지 않는다). 순서가 하나도 없는 적은 지금 규칙 그대로(조건 없는 패턴 = 늘 시작)

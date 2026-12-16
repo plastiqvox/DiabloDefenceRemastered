@@ -4,7 +4,7 @@ internal static class PaintedSheet
 {
     internal record struct Ink(RgbaImage Image, double Hip);
 
-    internal static Ink[] Split(string path, int side, int matte = 0, double maxWidth = 1.15)
+    internal static Ink[] Split(string path, int side, int matte = 0, double maxWidth = 1.15, int? rows = null)
     {
         var sheet = Png.Decode(File.ReadAllBytes(path));
         if (matte > 0)
@@ -36,10 +36,11 @@ internal static class PaintedSheet
             if (pixels.Count > 7) parts.Add((pixels, left, right, top, bottom));
         }
 
-        var groups = Enumerable.Range(0, side * side).Select(_ => new List<int>()).ToArray();
+        int rowCount = rows ?? side;
+        var groups = Enumerable.Range(0, side * rowCount).Select(_ => new List<int>()).ToArray();
         foreach (var piece in parts)
         {
-            int col = (piece.Left + piece.Right) * side / (2 * w), row = (piece.Top + piece.Bottom) * side / (2 * h);
+            int col = (piece.Left + piece.Right) * side / (2 * w), row = (piece.Top + piece.Bottom) * rowCount / (2 * h);
             groups[row * side + col].AddRange(piece.Pixels);
         }
         var poses = new Ink[groups.Length];
@@ -49,7 +50,7 @@ internal static class PaintedSheet
             if (g.Count < 600) throw new InvalidDataException($"빈 칸 {path}/{i} ({g.Count})");
             int x = g.Min(p => p % w), y = g.Min() / w;
             int width = g.Max(p => p % w) - x + 1, height = g.Max() / w - y + 1;
-            if (width > w * maxWidth / side || height > h * 1.15 / side)
+            if (width > w * maxWidth / side || height > h * 1.15 / rowCount)
                 throw new InvalidDataException($"인접한 칸 확인 {path}/{i} {width}x{height}");
             if (x == 0 || y == 0 || x + width == w || y + height == h)
                 throw new InvalidDataException($"외곽 확인 {Path.GetFileName(path)}/{i}");

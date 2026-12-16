@@ -26,7 +26,7 @@ public class SpellTreeTests
         Assert.Equal(nodes.Single(n => n.Spell.Id == "lightning_wall").Requirements, teleport.Requirements);
         var meteor = nodes.Single(n => n.Spell.Id == "meteor");
         Assert.False(meteor.Available);
-        Assert.Equal(["제7방 도달", "뼈의 군주 첫 처치"], meteor.Requirements);
+        Assert.Equal(["제7방 도달", "아르켄 첫 처치"], meteor.Requirements);
         world.Options = world.Options with { Milestones = ["ms_skeleton_king"] };
         Assert.Equal(["제7방 도달"], SpellTree.Read(world).Single(n => n.Spell.Id == "meteor").Requirements);
     }

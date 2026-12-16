@@ -189,6 +189,10 @@ public sealed class EnemyThinkSystem : ISimSystem
     private static MoveIntent Movement(in EnemyCtx ctx, bool hunting)
     {
         var e = ctx.Self;
+        // 큰 동작 직후에는 대기 시간이 끝날 때까지 제자리에 남아 반격을 허용한다.
+        var seq = e.Kit.SequencerSlot;
+        if (seq >= 0 && e.Parts[seq] is { Fired: true, Cooldown: > 0f })
+            return MoveIntent.Hold;
         var w = ctx.World;
         switch (e.Order.Kind)
         {

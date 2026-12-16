@@ -385,43 +385,68 @@ public class SpellBalanceTests
     }
 
     [Fact]
-    public void Autoplay_IceBoltLocksOnceWithoutCyclingTargets()
+    public void Autoplay_IceBoltDoesNotForceOrCycleTargetLock()
     {
         var t = Setup("ice_bolt", 1);
         var policy = new AutoplayPolicy(AutoplayVisit.None);
         t.Hero.TargetId = Target(t, -110).Id;
         var first = policy.Next(t.World).Buttons;
         Assert.True(first.HasFlag(CommandButtons.Spell1));
-        Assert.True(first.HasFlag(CommandButtons.TargetNext));
+        Assert.False(first.HasFlag(CommandButtons.TargetNext));
         t.Hero.TargetLocked = true;
         Assert.False(policy.Next(t.World).Buttons.HasFlag(CommandButtons.TargetNext));
     }
 
     [Fact]
-    public void IceBolt_FollowsFacingUntilEachRelease_AndIgnoresSoftTarget()
+    public void IceBolt_UsesSoftTargetEvenWhenFacingAway()
     {
         var t = Setup("ice_bolt", 1);
         var behind = Target(t, -55);
-        var above = Target(t, 0, -110);
         var front = Target(t, 130);
-        t.Hero.TargetId = behind.Id;
         t.HoldSpells();
         t.Step(30);
         t.World.Command = default;
         var bolts = t.World.Projectiles.Items.ToArray();
-        Assert.Equal(Vector2.UnitX, t.Hero.Facing);
-        Assert.All(bolts, p => Assert.Equal(Vector2.UnitX * p.Speed, p.Vel));
-        t.Hero.Facing = -Vector2.UnitY;
-        t.Step(43);
-        Assert.All(bolts, p => Assert.Equal(-Vector2.UnitY * p.Speed, p.Vel));
+        Assert.Equal(-Vector2.UnitX, t.Hero.Facing);
         t.Hero.Facing = Vector2.UnitX;
-        t.Step();
-        Assert.Equal(-Vector2.UnitY * bolts[0].Speed, bolts[0].Vel);
-        Assert.Equal(Vector2.UnitX * bolts[1].Speed, bolts[1].Vel);
+        t.Step(43);
+        Assert.False(t.Hero.TargetLocked);
+        Assert.Equal(behind.Id, t.Hero.TargetId);
+        Assert.All(bolts, p => Assert.Equal(-Vector2.UnitX * p.Speed, p.Vel));
         t.Step(25);
-        Assert.Equal(behind.MaxHp, behind.Hp);
-        Assert.Equal(14f, above.MaxHp - above.Hp);
-        Assert.Equal(14f, front.MaxHp - front.Hp);
+        Assert.Equal(28f, behind.MaxHp - behind.Hp);
+        Assert.Equal(front.MaxHp, front.Hp);
+    }
+
+    [Fact]
+    public void IceBolt_LostLockRetargetsOnlyWaitingBolts_ThenFallsBackToFacing()
+    {
+        var t = Setup("ice_bolt", 3);
+        var locked = Target(t, 0, -175);
+        var nearby = Target(t, -65);
+        t.Hero.TargetId = locked.Id;
+        t.Hero.TargetLocked = true;
+        t.HoldSpells();
+        t.Step(13);
+        t.World.Command = default;
+        t.Step(60);
+        var bolts = t.World.Projectiles.Items.ToArray();
+        Assert.Equal(3, bolts.Length);
+        Assert.All(bolts, p => Assert.Equal(-Vector2.UnitY * p.Speed, p.Vel));
+        locked.Removed = true;
+        t.Hero.Facing = Vector2.UnitX;
+        t.Step(6);
+        Assert.False(t.Hero.TargetLocked);
+        Assert.Equal(nearby.Id, t.Hero.TargetId);
+        Assert.Equal(-Vector2.UnitX * bolts[2].Speed, bolts[2].Vel);
+        nearby.Removed = true;
+        t.Step(6);
+        Assert.Equal(EntityId.None, t.Hero.TargetId);
+        Assert.Equal(Vector2.UnitX, t.Hero.Facing);
+        Assert.All(bolts, p => Assert.Equal(MotionKind.Straight, p.Motion));
+        Assert.Equal(-Vector2.UnitY * bolts[0].Speed, bolts[0].Vel);
+        Assert.Equal(-Vector2.UnitX * bolts[1].Speed, bolts[1].Vel);
+        Assert.Equal(Vector2.UnitX * bolts[2].Speed, bolts[2].Vel);
     }
 
     [Fact]

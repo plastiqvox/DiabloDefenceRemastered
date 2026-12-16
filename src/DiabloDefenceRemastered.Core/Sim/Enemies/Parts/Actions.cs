@@ -11,6 +11,7 @@ namespace DiabloDefenceRemastered.Core.Sim.Enemies.Parts;
 
 public sealed record MeleeSlamParams
 {
+    public EffectRef? Impact { get; init; }
     /// <summary>범위 피해 반경(없으면 단일 대상 근접).</summary>
     public float? Radius { get; init; }
     public float? Damage { get; init; }
@@ -31,7 +32,12 @@ public sealed class MeleeSlam(MeleeSlamParams p) : IEnemyAction, IDamageInfo
     {
         var w = ctx.World;
         var reach = p.Radius is { } r ? r + w.Hero.Radius : ctx.Contact + p.Reach;
-        if (ctx.DistToHero <= reach) ctx.HitHero(ctx.FinalDamage(p.Damage), ctx.DirToHero, p.Knockback);
+        if (p.Impact is not null) EnemyFx.Effect(w, p.Impact, ctx.Self.Pos, p.Radius ?? 0f);
+        if (ctx.DistToHero <= reach && (p.Radius is null || w.Nav.ProjectileLineClear(ctx.Self.Pos, ctx.HeroPos)))
+        {
+            if (p.Radius is not null && ctx.Decoy is { } golem) Weapons.SummonPattern.Hurt(w, golem, ctx.FinalDamage(p.Damage));
+            else ctx.HitHero(ctx.FinalDamage(p.Damage), ctx.DirToHero, p.Knockback);
+        }
         if (p.Shake is { } s) w.Presentation.Shake(new ShakeEvent(w.Tick, s.Px, s.Duration));
     }
 }
@@ -185,6 +191,8 @@ public sealed record SummonParams
     public float Radius { get; init; } = 120f;
     /// <summary>이 적이 불러낸 살아 있는 적 동시 상한.</summary>
     public int AliveCap { get; init; } = 30;
+    /// <summary>병종별 count를 목표 생존 수로 보고 모자란 수만 소환한다.</summary>
+    public bool Replenish { get; init; }
     public EffectRef? Effect { get; init; }
 }
 
@@ -199,21 +207,35 @@ public sealed class Summon(SummonParams p) : IEnemyAction
         var w = ctx.World;
         var self = ctx.Self;
         var alive = 0;
+        Span<int> counts = p.Spawns.Count <= 16 ? stackalloc int[p.Spawns.Count] : new int[p.Spawns.Count];
+        for (int i = 0; i < counts.Length; i++) counts[i] = p.Spawns[i].Count;
         foreach (var e in w.Enemies.Items)
-            if (e.IsAlive && e.Summoner == self.Id) alive++;
+        {
+            if (!e.IsAlive || e.Summoner != self.Id) continue;
+            alive++;
+            if (!p.Replenish) continue;
+            for (int i = 0; i < counts.Length; i++)
+            {
+                if (counts[i] <= 0 || p.Spawns[i].Enemy.Id != e.Def.Id) continue;
+                counts[i]--;
+                break;
+            }
+        }
         var room = Math.Max(0, p.AliveCap - alive);
         var total = 0;
-        foreach (var s in p.Spawns) total += s.Count;
+        foreach (int count in counts) total += count;
+        if (p.Replenish && (total == 0 || room == 0)) return;
         var want = SpawnGate.Reserve(w, SpawnSource.Summon, Math.Min(room, total));
         var detour = w.Defs.Rules.Spawn?.PathDetour ?? 1.5f;
         var start = ctx.Rng.Angle();
         var k = 0;
-        foreach (var s in p.Spawns)
+        for (int entry = 0; entry < counts.Length; entry++)
         {
+            var s = p.Spawns[entry];
             if (!s.Enemy.IsBound) continue;
             var def = s.Enemy.Def;
             var r = EnemyFactory.BodyRadius(w, def, EnemyRank.Normal);
-            for (var i = 0; i < s.Count && k < want; i++, k++)
+            for (var i = 0; i < counts[entry] && k < want; i++, k++)
             {
                 var wish = self.Pos + MathX.FromAngle(start + MathF.Tau * k / Math.Max(1, total)) * p.Radius;
                 if (!EnemyPlacement.TryPlace(w.Nav, self.Pos, wish, r, new Nav.PlaceReach(self.Pos, detour), out var pos)) continue;

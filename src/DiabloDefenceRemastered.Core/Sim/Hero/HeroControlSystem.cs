@@ -54,9 +54,7 @@ public sealed class HeroControlSystem : ISimSystem
         if (hero.SpellCast > 0f && hero.SpellCastSlot >= 0 && hero.Weapons[hero.SpellCastSlot].Def is { } spell)
         {
             hero.Intent = MoveIntent.Hold;
-            // 아이스 볼트는 직접 고정한 적이 있을 때만 시전 방향을 바꾼다.
-            if ((spell.Pattern != "ice_volley" || hero.TargetLocked)
-                && world.Enemies.TryGet(hero.TargetId, out var target) && Vector2.DistanceSquared(target.Pos, hero.Pos) > 1f)
+            if (world.Enemies.TryGet(hero.TargetId, out var target) && Vector2.DistanceSquared(target.Pos, hero.Pos) > 1f)
                 hero.Facing = Vector2.Normalize(target.Pos - hero.Pos);
             Animate(world, hero, spell.CastClip, loop: false, fitSeconds: hero.SpellCastTotal);
             return;

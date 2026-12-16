@@ -21,7 +21,7 @@ public static class AudioReach
         }
 
         void AddUnit(UnitSoundsDef u) { Add(u.Attack); Add(u.Hit); Add(u.Death); Add(u.Special); }
-        void AddEnemy(EnemySoundsDef e) { Add(e.Attack); Add(e.Hit); Add(e.Death); Add(e.Special); Add(e.Voice); }
+        void AddEnemy(EnemySoundsDef e) { Add(e.Attack); Add(e.Hit); Add(e.Death); Add(e.Special); Add(e.Voice); Add(e.PhaseVoice); }
 
         foreach (var w in b.Weapons.Values)
         {

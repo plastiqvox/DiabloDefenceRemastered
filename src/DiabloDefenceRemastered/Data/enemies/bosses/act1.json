@@ -2,9 +2,9 @@
 // 본체 체력·피해는 시간 배율을 받지 않는다(time_scaling false, 기획 2.3). 부른 적은 부른 순간의 배율을 받는다. 늘 보인다(rank miniboss·boss, 기획 10.7).
 // 겨누는 패턴은 clear_sight(블랙애시 불비·불화살 부채 — 기획 9.4), 보스 패턴에는 시야 조건이 없다(기획 9.5).
 // 액트 보스 드롭 dt_boss(정예 상자 3회 + 금화 100 — 기획 11.7 v0.9)는 그 적만 쓰는 표라 이 파일에 둔다(6.1). 중간 보스는 WP3 드롭 표 dt_miniboss.
-// 타격·발사 프레임: 해골왕은 기획 9.5 첫 값(내려치기 9·특수 8)을 패턴 event_frame 에 둔다(원작 표와 대조하지 못해 그림 묶음에 적지 않음).
+// 아르켄의 지팡이는 5번째 프레임에 타격한다. 원거리 낙인은 시전 3번째 프레임에 위치를 고정한다.
 // 로트피스트·블랙애시는 기존 좀비·해골 궁수의 클립 시간과 판정을 이어받고, 소환(special)은 이벤트 프레임 없이 클립 끝.
-// v0.9.5(보스 묶음 A — 설계서 6.20, 기획 9.4·9.5·38.1·13.7): 해골왕 3페이즈 탄막(정해진 순서 sequence — 순서 패턴은 조건 키가 없고 슬롯을 쓰지 않음),
+// 순서에 든 패턴은 독립 재사용 대기시간을 쓰지 않는다. 추격·후딜은 각 단계에서 정한다.
 // 로트피스트 부식액·블랙애시 불화살 연사(barrage) 등 보스 탄은 아래 projectiles에 정의한다. 주인공 판정은 hero_hit_radius 6.
 {
   "enemies": [
@@ -57,115 +57,86 @@
         { "id": "fire_fan", "range_band": [0, 340], "cooldown": 3.5, "clip": "attack", "clear_sight": true,
           "actions": [ { "type": "projectile_spread", "projectile": "pj_ash_arrow", "count": 5, "arc": 60, "aim": "hero", "damage": 10 } ] } ] },
 
-    // 해골왕(기획 9.5): 전용 재작화 묶음, 칸 256(검 여백 포함), 반경 30, HP 10000, 속도 55(P2 70 · P3 75). gate_ne 방 시계 0:03(스테이지 이벤트), 등장 대사(소리 연결 enemies.skeleton_king.voice).
-    // 넉백·둔화 면역, 개별 길찾기, 광폭화 등장 3:00 뒤 피해 ×2·이동 ×1.3(기획 2.2).
-    // v0.9.5 탄막 3페이즈(기획 9.5 "해골왕 탄막 — 3페이즈", 설계 6.20): 페이즈마다 정해진 순서(sequence — 칸마다 끝나고 쉬는 초 wait, 끝 칸 다음은 처음),
-    // 순서 밖은 내려치기 하나(쉬는 동안만 끼어듦). 전환(70%·40%) = 1.5s 무적·흔들림 5px·발광·이 보스가 쏜 탄 모두 지움·1.5s 쉰 뒤 첫 칸부터. 옛 파이어볼 부채·15초 해골 소환은 없앰.
-    // 작은 탄 pj_sk_orb(판정 6) 14 · 큰 탄 22 · 벽 16 · 꼬리 12 · 돌진 25 · 끝 내려찍기 20. 탄막은 첫 파도 방향, 돌진은 접촉 범위, 내려찍기는 폭발 원을 표시한다.
-    // 특수 그림 s 12프레임(이벤트 8 — 기획 9.5 첫 값), 공격 그림 a 16프레임(타격 9).
-    { "id": "skeleton_king", "bleeds": false, "name": "뼈의 군주", "resist": { "fire": 0.25, "lightning": 0.25, "cold": 0.25, "poison": 0.5, "wind": 0.25 }, "tags": ["undead", "boss"], "rank": "boss",
+    // 아르켄. 추격이 길어지면 해당 근접 공격을 낙인으로 대체한다. 반격 시간에는 새 패턴을 시작하지 않는다.
+    { "id": "skeleton_king", "bleeds": false, "name": "몰락한 현왕 아르켄", "resist": { "fire": 0.25, "lightning": 0.25, "cold": 0.25, "poison": 0.5, "wind": 0.25 }, "tags": ["undead", "boss"], "rank": "boss",
       "sprites": "set_skeleton_king_remaster", "variant": "", "radius": 30,
-      "hp": 10000, "speed": 55, "damage": 30, "armor": 0, "knockback_resist": 1.0, "xp": 0, "movement": "astar",
+      "hp": 10000, "speed": 82, "damage": 30, "armor": 0, "knockback_resist": 1.0, "xp": 0, "movement": "astar",
       "immunities": ["knockback", "slow"], "show_boss_bar": true, "time_scaling": false, "elite_eligible": false, "drop_table": "dt_boss",
       "enrage": { "after": "03:00", "damage_mul": 2, "speed_mul": 1.3 },
-      "arrival": { "banner": "뼈의 군주가 깨어났다", "time": 2.5, "shake": { "px": 4, "duration": 0.5 } },
+      "arrival": { "banner": "몰락한 현왕 아르켄", "time": 2.5, "shake": { "px": 4, "duration": 0.5 } },
       "patterns": [
-        // 내려치기(순서 밖, 세 페이즈 모두): 거리 ≤ 90(몸 반경 합 44 + 46), 2.0s, 피해 30 — 단일 대상, 타격 프레임 9 까지 0.4s(heavy_melee_windup 0.35 이상)
-        { "id": "slam", "range_band": [0, 90], "cooldown": 2.0, "clip": "attack", "event_frame": 9,
-          "actions": [ { "type": "melee_slam", "damage": 30, "knockback": 60, "reach": 46, "shake": { "px": 3, "duration": 0.2 } } ] },
-        // P1 — 부채5: 5갈래 0.5s → 5발 60°(주인공 가운데), 150px/s
-        { "id": "fan5", "clip": "special", "event_frame": 8,
-          "telegraph": { "effect": "fx_warning_line", "time": 0.5, "shape": "line" },
-          "actions": [ { "type": "barrage", "shape": "fan", "projectile": "pj_sk_orb", "count": 5, "arc": 60, "speed": 150, "damage": 14 } ] },
-        // P1 — 고리16 빈틈 조준(주인공 쪽이 두 탄 사이 가운데 — 반 칸 11.25° 비킴, 서 있어도 안 맞음): 16갈래 0.6s → 사방 16발 120px/s
-        { "id": "ring16a", "clip": "special", "event_frame": 8,
-          "telegraph": { "effect": "fx_warning_circle", "time": 0.6 },
-          "actions": [ { "type": "barrage", "shape": "ring", "projectile": "pj_sk_orb", "count": 16, "speed": 120, "damage": 14, "offset": 11.25 } ] },
-        // P1 — 고리16 주인공 조준(한 발이 주인공 쪽 — 움직여야 함)
-        { "id": "ring16b", "clip": "special", "event_frame": 8,
-          "telegraph": { "effect": "fx_warning_circle", "time": 0.6 },
-          "actions": [ { "type": "barrage", "shape": "ring", "projectile": "pj_sk_orb", "count": 16, "speed": 120, "damage": 14 } ] },
-        // P1 — 돌진 베기 1번: 줄 0.6s(돌진 길, 접촉 판정 폭) + 끝 자리 원 → 공격 그림을 반복하며 420px/s 0.5s(최대 210px), 지나간 길에 닿으면 25, 끝 자리 내려찍기 반경 70·20
-        { "id": "dash1", "clip": "attack", "event_frame": 9,
-          "telegraph": { "effect": "fx_warning_line", "time": 0.6, "shape": "line" },
-          "actions": [ { "type": "dash", "speed": 420, "time": 0.5, "damage": 25,
-                         "end_slam": { "radius": 70, "damage": 20, "effect": { "effect": "fx_fire_explosion", "scale": 0.8 }, "telegraph": "fx_warning_circle" } } ] },
-        // P1 — 해골 부르기(2026-11-18 사용자 결정 "보스전은 보스가 쫄병을 소환 — 일반 몹은 안 나오고 1:1 느낌"): 해골 3 반경 120, 이 보스가 부른 적 동시 6
-        { "id": "raise3", "clip": "special", "event_frame": 8,
-          "actions": [ { "type": "summon", "spawns": [ { "enemy": "skeleton", "count": 3 } ], "radius": 120, "alive_cap": 6 } ] } ],
-      // P1 순서(약 9.3초): 해골 부르기 → 0.8 → 부채5 → 0.8 → 고리16(빈틈) → 0.8 → 부채5 → 0.8 → 고리16(주인공) → 1.0 → 돌진 베기 1번 → 1.2
-      "sequence": { "start": 1.5, "steps": [
-        { "pattern": "raise3", "wait": 0.8 }, { "pattern": "fan5", "wait": 0.8 }, { "pattern": "ring16a", "wait": 0.8 }, { "pattern": "fan5", "wait": 0.8 },
-        { "pattern": "ring16b", "wait": 1.0 }, { "pattern": "dash1", "wait": 1.2 } ] },
+        { "id": "sentence", "clip": "special", "event_frame": 3,
+          "actions": [ { "type": "telegraphed_blast", "points": { "hero": true },
+                         "telegraph": { "effect": "fx_warning_circle", "time": 0.9 }, "radius": 56, "damage": 17, "effect": "fx_soul_impact" } ] },
+        { "id": "royal_cuts", "clip": "attack", "event_frame": 5,
+          "telegraph": { "effect": "fx_warning_line", "time": 0.58, "shape": "line" },
+          "actions": [ { "type": "royal_combo", "count": 2, "reach": 144, "damage": 16 } ] },
+        { "id": "judgment", "clip": "attack", "event_frame": 5,
+          "telegraph": { "effect": "fx_warning_circle", "time": 1.05 },
+          "actions": [ { "type": "melee_slam", "radius": 148, "damage": 29, "knockback": 48, "impact": "fx_soul_impact", "shake": { "px": 4, "duration": 0.22 } } ] },
+        { "id": "charge", "clip": "attack", "event_frame": 5,
+          "telegraph": { "effect": "fx_warning_line", "time": 0.64, "shape": "line" },
+          "actions": [ { "type": "summon", "spawns": [ { "enemy": "skeleton", "count": 3 } ], "replenish": true, "alive_cap": 3, "radius": 112 },
+                       { "type": "dash", "speed": 460, "time": 0.55, "damage": 22 } ] },
+        // 두 번째 고리는 첫 번째 고리의 빈틈으로 지나간다.
+        { "id": "crown", "clip": "special", "event_frame": 4,
+          "telegraph": { "effect": "fx_warning_circle", "time": 0.8 },
+          "actions": [ { "type": "summon", "spawns": [ { "enemy": "skeleton", "count": 3 } ], "replenish": true, "alive_cap": 3, "radius": 112 },
+                       { "type": "barrage", "shape": "ring", "projectile": "pj_sk_orb", "count": 12, "speed": 145, "damage": 13,
+                         "waves": 2, "interval": 0.56, "turn": 15 } ] } ],
+      "sequence": { "start": 1.4, "ranged": { "pattern": "sentence", "wait": 0.8 }, "steps": [
+        { "pattern": "charge", "wait": 0.32 }, { "pattern": "royal_cuts", "approach": 95, "wait": 1.1, "rest": true },
+        { "pattern": "crown", "wait": 0.68 }, { "pattern": "judgment", "approach": 115, "wait": 1.65, "rest": true },
+        { "pattern": "royal_cuts", "approach": 95, "wait": 1.05, "rest": true } ] },
       "phases": [
-        // P2(HP 70% 아래, 이동 70, 약 15초, 1페이즈 해골 부르기 raise3 는 뺌): 두 팔 나선 → 0.6 → 3연사 부채7 → 0.8 → 돌진 베기 3연속(꼬리 탄) → 1.0 → 해골 부르기 → 0.6 → 속도 섞기 → 1.2
-        { "id": "p2", "hp_below": 0.7, "invulnerable": 1.5, "shake": { "px": 5, "duration": 0.3 },
-          "glow": { "color": [255, 90, 40], "alpha": 0.25 }, "speed": 70, "clear_projectiles": true,
-          "remove": ["fan5", "ring16a", "ring16b", "dash1", "raise3"],
+        { "id": "p2", "hp_below": 0.5, "voice": true, "invulnerable": 1.3, "shake": { "px": 5, "duration": 0.3 },
+          "glow": { "color": [255, 52, 38], "alpha": 0.32 }, "speed": 98, "clear_projectiles": true, "clear_summons": true,
+          "remove": ["royal_cuts", "judgment", "charge", "crown", "sentence"],
           "add": [
-            // 두 팔 나선: 2갈래 0.6s → 2갈래를 0.2s 마다 15번(3초), 번마다 24° 돎 = 30발, 110px/s
-            { "id": "spiral2", "clip": "special", "event_frame": 8,
-              "telegraph": { "effect": "fx_warning_circle", "time": 0.6 },
-              "actions": [ { "type": "barrage", "shape": "ring", "projectile": "pj_sk_orb", "count": 2, "speed": 110, "damage": 14,
-                             "waves": 15, "interval": 0.2, "turn": 24 } ] },
-            // 3연사 부채7: 7갈래 0.5s → 7발 70° 를 0.35s 간격 3번, 번마다 주인공을 다시 노림 = 21발, 165px/s
-            { "id": "burst7", "clip": "special", "event_frame": 8,
-              "telegraph": { "effect": "fx_warning_line", "time": 0.5, "shape": "line" },
-              "actions": [ { "type": "barrage", "shape": "fan", "projectile": "pj_sk_orb", "count": 7, "arc": 70, "speed": 165, "damage": 14,
-                             "waves": 3, "interval": 0.35, "reaim": true } ] },
-            // 돌진 베기 3연속: 첫 줄 0.6s, 다음 줄 0.45s(서서) — 440px/s 0.45s, 둘째·셋째는 다시 노림. 꼬리 탄 48px 마다 양옆(70px/s, 사거리 240, 12), 내려찍기는 마지막 끝에만
-            { "id": "dash3", "clip": "attack", "event_frame": 9,
-              "telegraph": { "effect": "fx_warning_line", "time": 0.6, "shape": "line" },
-              "actions": [ { "type": "dash", "speed": 440, "time": 0.45, "damage": 25, "chain": 3, "chain_pause": 0.45, "reaim": true,
-                             "telegraph": { "effect": "fx_warning_line", "time": 0.45 },
-                             "tail": { "projectile": "pj_sk_orb", "every": 48, "speed": 70, "damage": 12, "range": 240 },
-                             "end_slam": { "radius": 70, "damage": 20, "effect": { "effect": "fx_fire_explosion", "scale": 0.8 }, "telegraph": "fx_warning_circle" } } ] },
-            // 해골 부르기: 특수 그림, 해골 4 반경 120(땅에서 일어남 0.4s), 이 보스가 부른 적 동시 8
-            { "id": "raise4", "clip": "special", "event_frame": 8,
-              "actions": [ { "type": "summon", "spawns": [ { "enemy": "skeleton", "count": 4 } ], "radius": 120, "alive_cap": 8 } ] },
-            // 속도 섞기: 첫 발 방향 0.6s → 같은 순간에 큰 탄 고리 10(75px/s, 22) + 작은 탄 고리 20(160px/s, 9° 비킴, 14)
-            { "id": "mix", "clip": "special", "event_frame": 8,
-              "telegraph": { "effect": "fx_warning_circle", "time": 0.6 },
-              "actions": [ { "type": "barrage", "shape": "ring", "projectile": "pj_sk_orb_big", "count": 10, "speed": 75, "damage": 22 },
-                           { "type": "barrage", "shape": "ring", "projectile": "pj_sk_orb", "count": 20, "speed": 160, "damage": 14, "offset": 9 } ] } ],
-          "sequence": { "start": 1.5, "steps": [
-            { "pattern": "spiral2", "wait": 0.6 }, { "pattern": "burst7", "wait": 0.8 }, { "pattern": "dash3", "wait": 1.0 },
-            { "pattern": "raise4", "wait": 0.6 }, { "pattern": "mix", "wait": 1.2 } ] } },
-        // P3(HP 40% 아래, 이동 75, 약 22초): 해골·좀비 부르기 → 0.6 → 순간이동 → 0 → 나타남 고리20 → 0.6 → 고리+나선 겹침 → 0.8 → 순간이동 → 0 → 나타남 고리20 → 0.6 → 빈틈 벽 3파도 → 0.8
-        //   → 돌진 베기 3연속 → 1.0 → 속도 섞기 → 1.0
-        { "id": "p3", "hp_below": 0.4, "invulnerable": 1.5, "shake": { "px": 5, "duration": 0.3 },
-          "glow": { "color": [255, 40, 40], "alpha": 0.4 }, "speed": 75, "clear_projectiles": true,
-          "remove": ["spiral2", "burst7", "raise4"],
-          "add": [
-            // 순간이동: 0.25s 흐려지며 사라짐(이때부터 나타날 때까지 맞지 않고 조준되지 않음) → 주인공에게서 150~210px 걸어 닿는 자리에 공격 원 없이 0.6s 대기 → 나타남
-            { "id": "blink", "clip": "special", "event_frame": 1,
-              "actions": [ { "type": "teleport", "min": 150, "max": 210, "vanish": 0.25, "appear": 0.6, "tries": 8, "telegraph": "fx_warning_circle",
-                             "effect": { "effect": "fx_spark", "scale": 1.5 } } ] },
-            // 나타남 고리20: 20갈래 0.4s → 사방 20발, 주인공 쪽 반 칸(9°) 비킴, 120px/s
-            { "id": "appear20", "clip": "special", "event_frame": 8,
-              "telegraph": { "effect": "fx_warning_circle", "time": 0.4 },
-              "actions": [ { "type": "barrage", "shape": "ring", "projectile": "pj_sk_orb", "count": 20, "speed": 120, "damage": 14, "offset": 9 } ] },
-            // 고리+나선 겹침: 첫 발 방향 0.6s → 고리 12발을 1.0s 간격 3번(번마다 15° 돎, 125px/s) 과 함께 3갈래 나선을 0.2s 마다 15번(번마다 −20°, 100px/s)
-            { "id": "ring_spiral", "clip": "special", "event_frame": 8,
-              "telegraph": { "effect": "fx_warning_circle", "time": 0.6 },
-              "actions": [ { "type": "barrage", "shape": "ring", "projectile": "pj_sk_orb", "count": 12, "speed": 125, "damage": 14,
-                             "waves": 3, "interval": 1.0, "turn": 15 },
-                           { "type": "barrage", "shape": "ring", "projectile": "pj_sk_orb", "count": 3, "speed": 100, "damage": 14,
-                             "waves": 15, "interval": 0.2, "turn": -20 } ] },
-            // 빈틈 벽 3파도: 생성선 0.6s → 주인공에서 보스 쪽 260px 에 수직 줄(폭 560, 24px 간격), 빈틈 = 탄 3발 자리(통로 약 74px),
-            // 첫 빈틈 ±160px(방 난수), 다음은 앞 빈틈 ±100px, 85px/s 로 밀려옴, 1.6s 간격 3파도. 벽 칸·맵 밖 자리 탄은 만들지 않음
-            { "id": "wall", "clip": "special", "event_frame": 8,
-              "telegraph": { "effect": "fx_warning_circle", "time": 0.6 },
-              "actions": [ { "type": "barrage", "shape": "wall", "projectile": "pj_sk_orb", "speed": 85, "damage": 16, "waves": 3, "interval": 1.6,
-                             "wall": { "distance": 260, "width": 560, "spacing": 24, "gap": 3, "gap_range": 160, "gap_shift": 100 } } ] },
-            // 해골·좀비 부르기(2026-11-18 "보스가 쫄병을 소환"): 해골 3 + 좀비 2 반경 140, 이 보스가 부른 적 동시 10
-            { "id": "raise_p3", "clip": "special", "event_frame": 8,
-              "actions": [ { "type": "summon", "spawns": [ { "enemy": "skeleton", "count": 3 }, { "enemy": "zombie", "count": 2 } ], "radius": 140, "alive_cap": 10 } ] } ],
-          "sequence": { "start": 1.5, "steps": [
-            { "pattern": "raise_p3", "wait": 0.6 },
-            { "pattern": "blink", "wait": 0 }, { "pattern": "appear20", "wait": 0.6 }, { "pattern": "ring_spiral", "wait": 0.8 },
-            { "pattern": "blink", "wait": 0 }, { "pattern": "appear20", "wait": 0.6 }, { "pattern": "wall", "wait": 0.8 },
-            { "pattern": "dash3", "wait": 1.0 }, { "pattern": "mix", "wait": 1.0 } ] } } ] }
+            { "id": "sentence_2", "clip": "special", "event_frame": 3,
+              "actions": [ { "type": "telegraphed_blast", "points": { "hero": true, "around": 2, "radius": 125 },
+                             "telegraph": { "effect": "fx_warning_circle", "time": 0.82 }, "radius": 54, "damage": 19, "effect": "fx_soul_impact" } ] },
+            { "id": "cursed_cuts", "clip": "attack", "event_frame": 5,
+              "telegraph": { "effect": "fx_warning_line", "time": 0.52, "shape": "line" },
+              "actions": [ { "type": "royal_combo", "count": 3, "reach": 164, "damage": 18 } ] },
+            { "id": "last_judgment", "clip": "attack", "event_frame": 5,
+              "telegraph": { "effect": "fx_warning_circle", "time": 1.1 },
+              "actions": [ { "type": "melee_slam", "radius": 174, "damage": 34, "knockback": 58, "impact": "fx_soul_impact", "shake": { "px": 5, "duration": 0.26 } } ] },
+            { "id": "cross_charge", "clip": "attack", "event_frame": 5,
+              "telegraph": { "effect": "fx_warning_line", "time": 0.56, "shape": "line" },
+              "actions": [ { "type": "summon", "spawns": [ { "enemy": "gravedigger", "count": 3 }, { "enemy": "mourning_bride", "count": 2 } ], "replenish": true, "alive_cap": 5, "radius": 130 },
+                           { "type": "dash", "speed": 490, "time": 0.47, "damage": 23, "chain": 2, "chain_pause": 0.58, "reaim": true,
+                             "telegraph": { "effect": "fx_warning_line", "time": 0.58 } } ] },
+            { "id": "broken_crown", "clip": "special", "event_frame": 4,
+              "telegraph": { "effect": "fx_warning_circle", "time": 0.75 },
+              "actions": [ { "type": "barrage", "shape": "ring", "projectile": "pj_sk_orb", "count": 16, "speed": 165, "damage": 14,
+                             "waves": 3, "interval": 0.5, "turn": 11.25 } ] },
+            { "id": "veil", "clip": "special", "event_frame": 1,
+              "actions": [ { "type": "summon", "spawns": [ { "enemy": "gravedigger", "count": 3 }, { "enemy": "mourning_bride", "count": 2 } ], "replenish": true, "alive_cap": 5, "radius": 130 },
+                           { "type": "teleport", "min": 134, "max": 175, "flank": true, "vanish": 0.28, "appear": 0.65, "tries": 12,
+                             "telegraph": "fx_warning_circle", "effect": { "effect": "fx_soul_impact", "scale": 1.35 } } ] },
+            { "id": "lash", "clip": "special", "event_frame": 4,
+              "telegraph": { "effect": "fx_warning_line", "time": 0.92, "shape": "line" },
+              "actions": [ { "type": "tendril", "reach": 245, "radius": 12, "damage": 26 } ] },
+            // 양쪽 촉수에서 세 발씩. 정면은 비워 두고 거리에 따라 낙하지점을 벌린다.
+            { "id": "venom", "clip": "special", "event_frame": 4,
+              "telegraph": { "effect": "fx_warning_line", "time": 1.05, "shape": "line" },
+              "actions": [
+                { "type": "barrage", "shape": "fan", "projectile": "pj_rot_glob", "angle": -61, "arc": 46, "count": 3,
+                  "speed": 170, "damage": 11, "range_to_hero": [0.82, 1.45] },
+                { "type": "barrage", "shape": "fan", "projectile": "pj_rot_glob", "angle": 61, "arc": 46, "count": 3,
+                  "speed": 170, "damage": 11, "range_to_hero": [0.82, 1.45] } ] },
+            { "id": "eclipse", "clip": "special", "event_frame": 4,
+              "telegraph": { "effect": "fx_warning_circle", "time": 0.85 },
+              "actions": [ { "type": "barrage", "shape": "ring", "projectile": "pj_sk_orb_big", "count": 3, "speed": 122, "damage": 16,
+                             "waves": 12, "interval": 0.23, "turn": -17 } ] } ],
+          "sequence": { "start": 1.65, "ranged": { "pattern": "sentence_2", "wait": 0.72 }, "steps": [
+            { "pattern": "veil", "wait": 0.12 }, { "pattern": "lash", "wait": 1, "rest": true },
+            { "pattern": "venom", "wait": 1.25, "rest": true },
+            { "pattern": "cursed_cuts", "approach": 106, "wait": 1.2, "rest": true },
+            { "pattern": "broken_crown", "wait": 0.68 }, { "pattern": "cross_charge", "wait": 0.9, "rest": true },
+            { "pattern": "last_judgment", "approach": 135, "wait": 1.75, "rest": true },
+            { "pattern": "eclipse", "wait": 1.45, "rest": true } ] } } ] }
   ],
   "projectiles": [
     // EnemyMagic가 탄 중심과 꼬리를 함께 그린다. 충돌 반경과 주인공 피격 반경은 별도다.
@@ -174,7 +145,7 @@
       "light": { "fx": "soul_orb", "color": [241, 47, 43], "radius": 79, "intensity": 0.45, "height": 19 } },
     { "id": "pj_sk_orb_big", "radius": 10, "hero_hit_radius": 6, "speed": 75, "range": 560, "blocked_by_obstacles": true, "pierce": 1,
       "hit_effect": "fx_soul_impact",
-      "light": { "fx": "soul_orb", "color": [255, 48, 39], "radius": 119, "intensity": 0.74, "height": 24 } },
+      "light": { "fx": "soul_orb", "color": [255, 48, 39], "radius": 89, "intensity": 0.38, "height": 24 } },
     { "id": "pj_ash_arrow", "radius": 5, "hero_hit_radius": 6, "speed": 240, "range": 380, "blocked_by_obstacles": true, "pierce": 1,
       "hit_effect": "fx_ash_impact",
       "light": { "fx": "ash_arrow", "color": [255, 129, 38], "radius": 82, "intensity": 0.64, "height": 23 } },

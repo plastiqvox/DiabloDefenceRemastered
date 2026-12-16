@@ -38,6 +38,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private readonly WorldFrame _frame = new();
     private readonly List<DrawItem> _items = new(1024);
     private readonly GraveSweep _graveSweep = new();
+    private readonly TendrilArt _tendril = new();
     private readonly List<(Enemy Enemy, Vector2 At, float Alpha)> _graveDigs = new(4);
     private readonly List<GraveArt.Skull> _graveSkulls = new(4);
     private readonly List<GlowDraw> _glows = new(256);
@@ -296,6 +297,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _graveDigs.Clear();
         _graveSkulls.Clear();
         _graveSweep.Clear();
+        _tendril.Clear();
         _ritualGlows.Clear();
         _enemiesDrawn = _enemiesHidden = 0;
         _outlines.Clear();
@@ -996,6 +998,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         var a = fogA * Math.Clamp(e.Visual.AlphaMul, 0f, 1f);
         // 띄우기(2026-12-07 바람 CC): 몸 그림만 위로(빠르게 떴다 떨어짐 — 반 사인), 깊이 순서·발 그림자·잔불은 땅 자리 그대로
         var charge = GhoulChargeArt.Sample(e);
+        var bossPattern = e.Action.Active && def.Rank == DefRank.Boss ? BossWarningArt.Current(e, includeRecovery: true) : null;
         if (e.IsAlive && e.Action.Active && def.Id == "gravedigger")
         {
             if (e.Action.Stage == Gravedigger.Dig)
@@ -1003,6 +1006,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             else
                 _graveSweep.Add(batch.GraphicsDevice, f, e, draw, a, _alphaInterp);
         }
+        else if (e.Action.Stage <= 1 && bossPattern is { Actions: [RoyalCombo combo], Def.Telegraph: { } warning })
+            _graveSweep.Add(batch.GraphicsDevice, f, e, draw, a, _alphaInterp, combo, warning.Time);
         var lifted = draw - new Vector2(0f, LiftOffset(e) + charge.Height * def.Scale);
         var clip = charge.Frame > 0 ? ClipKind.Dash : e.Anim.Clip;
         var facing = charge.Frame > 0 ? e.Action.Dir : e.Facing;
@@ -1014,6 +1019,11 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         if (e.FrozenTime > 0f) bodyTint = Mul(bodyTint, FrozenBody);
         else if (e.SlowTime > 0f) bodyTint = Mul(bodyTint, Lerp(Rgb.White, SlowBody, Math.Clamp(0.4f + e.SlowPct, 0.6f, 1f)));
         var bride = def.Id == "mourning_bride" && e.IsAlive;
+        if (def.Id == "skeleton_king") _tendril.Prepare(batch.GraphicsDevice);
+        if (bossPattern is { Def.Id: "venom", Def.Telegraph: { } tel, Actions: [Barrage left, Barrage right] })
+            _tendril.AddSpray(f, e, draw, a, _alphaInterp, tel.Time, left, right);
+        else if (e.Action.Stage == 1 && bossPattern is { Actions: [Tendril] })
+            _tendril.Add(f, e, draw, a, _alphaInterp);
         if (bride) DrawBride(batch, f, e, tex, src, dest, bodyTint, a, draw);
         else DrawUnit(batch, tex, src, dest, bodyTint, a, draw.Y);
         var status = default(RimLight.Affliction);
@@ -1279,8 +1289,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         foreach (var m in _bossMarks)
         {
             var dash = m.Kind == BossMarkKind.Dash;
-            f.GroundLights.Add(new GroundLight(true, m.From, m.To, m.Size, m.Progress,
-                dash ? new Rgb(255, 58, 28) : new Rgb(255, 88, 39), dash ? 0.78f : 1.05f, m.Kind));
+            f.GroundLights.Add(new GroundLight(m.Kind != BossMarkKind.Blast, m.From, m.To, m.Size, m.Progress,
+                m.Poison ? new Rgb(176, 193, 62) : dash ? new Rgb(255, 58, 28) : new Rgb(255, 88, 39),
+                dash ? 0.78f : 1.05f, m.Kind));
         }
     }
 
@@ -3898,6 +3909,13 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, null, null, null, toTarget);
         foreach (var d in _alpha7) BatchX.Blit(batch, d.Texture, d.Dest, new Rectangle(d.Src.X0, d.Src.Y0, d.Src.Width, d.Src.Height), d.Color.ToXna(d.Alpha));
         foreach (var l in _boneShards) BatchX.Line(batch, prim.Pixel, l.A, l.B, l.Width, l.Color.ToXna(l.Alpha));
+        if (_tendril.Visible)
+        {
+            batch.End();
+            _tendril.Draw(batch.GraphicsDevice, toTarget, new Int2(_worldRT!.Width, _worldRT.Height));
+            batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, null, null, null, toTarget);
+            _tendril.DrawVenom(batch, prim);
+        }
         foreach (var (enemy, at, alpha) in _graveDigs)
             GraveArt.DigGlow(batch, prim, enemy, at, alpha);
         var earth = _room is not null && _arena is not null ? _meteors : null;
@@ -4387,6 +4405,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _outlines.Dispose();
         _castLightning.Dispose();
         _graveSweep.Dispose();
+        _tendril.Dispose();
         _stormLightning.Dispose();
         _fireSpells.Dispose();
         _fireball?.Dispose();

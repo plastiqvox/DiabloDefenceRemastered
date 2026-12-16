@@ -27,7 +27,7 @@
       "milestones": [
         { "id": "ms_rotfeast", "name": "로트피스트 첫 처치", "stage": "stage_cathedral", "room": 5, "circles": [4] },
         { "id": "ms_blackash", "name": "블랙애시 첫 처치", "stage": "stage_cathedral", "room": 7, "unlocks": ["ember_burst", "shatter", "chain_shock", "whirl_burst", "mana_shield", "field_runner"] },   // 돌개바람 2026-12-04 — 다른 원소 연계와 같이
-        { "id": "ms_skeleton_king", "name": "뼈의 군주 첫 처치", "stage": "stage_cathedral", "room": 9, "circles": [5] }
+        { "id": "ms_skeleton_king", "name": "아르켄 첫 처치", "stage": "stage_cathedral", "room": 9, "circles": [5] }
       ],
       // 삭제한 강화: 저장에 단계가 남아 있으면 그때 비용을 돌려주고 지운다(SaveBook 읽을 때 — 로그 SAVE retired)
       "retired": [

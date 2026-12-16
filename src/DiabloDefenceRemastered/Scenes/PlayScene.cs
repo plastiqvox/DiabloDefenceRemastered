@@ -479,7 +479,7 @@ public sealed class PlayScene : IScene
         _hud.Draw(c, rc, _session.Run, tips: _stack?.Top == this && _transitionAge < 0 && !_finished && !shopOpen);
         if (world.Room?.Shop is { Open: true } shop)
             _shop.Draw(c, new ShopView(shop, world.Defs.Merchants.TryGet(shop.MerchantId, out var merchant) ? merchant : null, world.Hero, world.Defs));
-        // 상점을 바로 닫아도 인사는 계속된다. 단추와 기술 칸 사이에 같은 위치로 유지한다.
+        // 상인 인사와 보스 대사는 기술 칸 위에 표시한다. 상점을 닫아도 인사는 계속된다.
         if (_flow.App.Audio?.Subtitle is { } line)
         {
             var size = c.MeasureText(line, 20f);

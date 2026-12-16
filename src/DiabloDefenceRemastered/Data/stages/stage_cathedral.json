@@ -58,8 +58,7 @@
         { "from": "08:00", "to": "08:30", "max_alive": 36, "per_second": 1.25, "weights": { "skeleton": 57, "zombie": 27, "ghoul": 10, "gravedigger": 2, "mourning_bride": 4 } },
         { "from": "08:30", "to": "09:00", "max_alive": 58, "per_second": 2.05, "weights": { "skeleton": 42, "zombie": 16, "skeleton_archer": 7, "burning_dead": 12, "ghoul": 13, "gravedigger": 4, "mourning_bride": 6 } },
         { "from": "09:00", "to": "10:00", "max_alive": 68, "per_second": 2.45, "weights": { "skeleton": 37, "zombie": 15, "burning_dead": 17, "ghoul": 18, "gravedigger": 5, "mourning_bride": 8 } } ],
-        // 보스 중 간격 없음(2026-11-18 사용자 결정 "보스전은 보스가 쫄병을 소환 — 일반 스테이지처럼 몹이 나오지 않고 1:1 대결"): v0.9.5 의 during boss 40/1.2 를 뺐다.
-        // 쫄병은 해골왕 페이즈마다 부르기(raise3·raise4·raise_p3 — enemies/bosses/act1.json)로만 나온다
+        // 보스전에는 일반 적을 시간에 따라 배치하지 않는다. 아르켄이 페이즈별 호위대를 보충한다.
       "events": [
         { "at": "00:00", "type": "banner", "text": "납골당", "duration": 2 },
         { "at": "02:00", "type": "march", "enemy": "skeleton_archer", "count": 3, "at_entry": "gate_ne", "toward": "center", "straight": 15 },

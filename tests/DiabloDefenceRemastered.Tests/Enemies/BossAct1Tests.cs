@@ -1,4 +1,8 @@
+using DiabloDefenceRemastered.Core.Art;
+using DiabloDefenceRemastered.Core.Sim.Combat;
 using DiabloDefenceRemastered.Core.Sim.Enemies;
+using DiabloDefenceRemastered.Core.Sim.Enemies.Parts;
+using DiabloDefenceRemastered.Core.Sim.Hazards;
 using DiabloDefenceRemastered.Tests.Sim;
 
 namespace DiabloDefenceRemastered.Tests.Enemies;
@@ -6,7 +10,7 @@ namespace DiabloDefenceRemastered.Tests.Enemies;
 /// <summary>
 /// 액트 1 중간 보스·보스·해골 대장 (기획 8.2·8.3·9.4·9.5, 설계 6.5·6.6 — 단계 2 wp4): 실제 <c>Data/enemies</c>(<see cref="Wp4Data"/> — 페이즈는 로더와 같은 풀기)를
 /// 가짜 이웃 월드(<see cref="FakeArena"/> — 투사체·장판·예고는 기록만)에서 돌린다.
-/// 해골왕 3페이즈(v0.9.5 — 70%·40%, 1.5s 무적·속도 70·75·순서 처음부터, P2 부르기 상한 8, 슬롯 2); 로트피스트 독 웅덩이(64·4s·0.5s·6)·HP 50% 좀비 6·바닥액 5발;
+/// 아르켄의 연격·반격 시간·탄막·페이즈 전환, 로트피스트 독 웅덩이·좀비 소환과 바닥액을 검증한다.
 /// 블랙애시 kite 띠(220~320)·불화살 부채 5발 ±30°·연사 3발 × 5번은 또렷이 보일 때만(<c>clear_sight</c>, 탄 <c>pj_ash_arrow</c>); 해골 대장 지휘 오라가 반경 안 해골(호위 포함)에 걸리고 보스·자신에는 안 걸림.
 /// </summary>
 public sealed class BossAct1Tests
@@ -40,86 +44,280 @@ public sealed class BossAct1Tests
     }
 
     [Fact]
-    public void Skeleton_king_values_match_design()
+    public void Arken_uses_only_scheduled_patterns_in_both_phases()
     {
         var k = Defs.Enemies.Get("skeleton_king");
-        Assert.Equal((10000f, 55f, 30f, DefRank.Boss, false), (k.Hp, k.Speed, k.Radius!.Value, k.Rank, k.TimeScaling));
+        Assert.Equal((10000f, 82f, 30f, DefRank.Boss, false), (k.Hp, k.Speed, k.Radius!.Value, k.Rank, k.TimeScaling));
         Assert.Contains("knockback", k.Immunities);
         Assert.Contains("slow", k.Immunities);
-        Assert.Equal(2, k.Phases.Count);
-        Assert.Equal((0.7f, 1.5f, 70f, true), (k.Phases[0].HpBelow, k.Phases[0].Invulnerable, k.Phases[0].Speed!.Value, k.Phases[0].ClearProjectiles));
-        Assert.Equal((0.4f, 1.5f, 75f, true), (k.Phases[1].HpBelow, k.Phases[1].Invulnerable, k.Phases[1].Speed!.Value, k.Phases[1].ClearProjectiles));
-        // 순서(기획 9.5): P1 여섯 칸, P2 다섯 칸, P3 아홉 칸 — 2026-11-18 페이즈마다 쫄병 부르기(P1 raise3·P3 raise_p3 더함)
-        Assert.Equal(["raise3", "fan5", "ring16a", "fan5", "ring16b", "dash1"], k.Sequence!.Steps.Select(s => s.Pattern));
-        Assert.Equal(["spiral2", "burst7", "dash3", "raise4", "mix"], k.Phases[0].Sequence!.Steps.Select(s => s.Pattern));
-        Assert.Equal(["raise_p3", "blink", "appear20", "ring_spiral", "blink", "appear20", "wall", "dash3", "mix"], k.Phases[1].Sequence!.Steps.Select(s => s.Pattern));
-        // 옛 파이어볼 부채·15초 해골 소환은 없음, 내려치기는 세 페이즈 모두
-        Assert.All(new[] { k.Patterns, k.Phases[0].Patterns, k.Phases[1].Patterns }, list =>
-        {
-            Assert.DoesNotContain(list, p => p.Id is "fire_fan" or "raise");
-            Assert.Contains(list, p => p.Id == "slam");
-        });
-        var kit = EnemyKit.Build(k, 0, []);
-        Assert.Equal(2, kit.Count);                                             // 내려치기 + 시퀀서(12 안)
+        var p2 = Assert.Single(k.Phases);
+        Assert.Equal((0.5f, 1.3f, 98f, true), (p2.HpBelow, p2.Invulnerable, p2.Speed!.Value, p2.ClearProjectiles));
+        Assert.Equal(["charge", "royal_cuts", "crown", "judgment", "royal_cuts"], k.Sequence!.Steps.Select(s => s.Pattern));
+        Assert.Equal(["veil", "lash", "venom", "cursed_cuts", "broken_crown", "cross_charge", "last_judgment", "eclipse"], p2.Sequence!.Steps.Select(s => s.Pattern));
+        Assert.Equal(1, EnemyKit.Build(k, 0, []).Count);
         Assert.Equal("dt_boss", k.DropTable!.Id);
         Assert.Equal(100f, Defs.Enemies.Get("rotfeast").Xp);
     }
 
-    [Fact]
-    public void Skeleton_king_phases_at_70_and_40_with_invulnerability_and_restart()
+    private static Enemy StartStep(TestWorld t, int step, bool second = false, float distance = 70f)
     {
-        var t = World();
-        var king = Spawn(t, "skeleton_king", t.Hero.Pos + new Vector2(400f, 0f));
+        t.Hero.Hp = t.Hero.MaxHp = 1000f;
+        var king = Spawn(t, "skeleton_king", t.Hero.Pos + new Vector2(distance, 0f));
+        if (second) king.Hp = king.MaxHp * .49f;
         t.Step(2);
+        king.Parts[king.Kit.SequencerSlot] = new PartSlot { Counter = step };
+        t.Step();
+        return king;
+    }
+
+    [Fact]
+    public void Arken_phase_change_interrupts_and_restarts_with_veil_once()
+    {
+        var t = World();
+        t.World.Presentation.Enabled = true;
+        var king = StartStep(t, 1);
+        king.Hp = king.MaxHp * .5f;
+        t.Step();
+        Assert.True(king.Action.Active);
         Assert.Equal(0, king.PhaseIdx);
-        king.Hp = king.MaxHp * 0.69f;
+        king.Hp--;
         t.Step();
+        Assert.False(king.Action.Active);
         Assert.Equal(1, king.PhaseIdx);
-        var until = king.InvulnUntilTick;
-        Assert.Equal(t.World.Tick - 1 + 90, until);                             // 1.5s = 90틱
-        Assert.Equal(70f, king.PhaseSpeed);
+        Assert.Equal(t.World.Tick - 1 + 78, king.InvulnUntilTick);
+        Assert.Equal(98f, king.PhaseSpeed);
+        Assert.Single(t.World.Presentation.Cues.AsSpan().ToArray(), c => c.Kind == CueKind.BossPhase && c.Source == king.Id);
+        t.World.Presentation.Clear();
         var slot = king.Parts[king.Kit.SequencerSlot];
-        Assert.Equal(0, slot.Counter);                                          // 순서 처음부터, 1.5s 쉼
-        Assert.InRange(slot.Cooldown, 1.45f, 1.5f);
+        Assert.Equal(0, slot.Counter);
+        Assert.InRange(slot.Cooldown, 1.6f, 1.65f);
         t.Step(100);
-        king.Hp = king.MaxHp * 0.39f;
-        t.Step();
-        Assert.Equal(2, king.PhaseIdx);
-        Assert.Equal(75f, king.PhaseSpeed);
-        king.Hp = king.MaxHp * 0.1f;
-        t.Step(120);
-        Assert.Equal(2, king.PhaseIdx);                                         // 문턱마다 한 번
+        Assert.Equal("veil", BossWarningArt.Current(king)?.Def.Id);
+        Assert.DoesNotContain(t.World.Presentation.Cues.AsSpan().ToArray(), c => c.Kind == CueKind.BossPhase);
+        Assert.Equal(1000f, t.Hero.Hp);
     }
 
-    [Fact]
-    public void Skeleton_king_p1_opens_with_five_orb_fan_after_line_telegraph()
+    [Theory]
+    [InlineData(false, false, 2)]
+    [InlineData(true, false, 3)]
+    [InlineData(true, true, 0)]
+    public void Arken_cuts_lock_direction_and_leave_an_opening(bool second, bool behind, int expected)
     {
         var t = World();
-        var king = Spawn(t, "skeleton_king", t.Hero.Pos + new Vector2(300f, 0f));
-        var rec = Rec(t);
-        for (var i = 0; i < 300 && rec.Projectiles.Count == 0; i++) t.Step();
-        var fan = rec.Projectiles.ToList();
-        Assert.Equal(5, fan.Count);
-        Assert.All(fan, p => Assert.Equal(("pj_sk_orb", Boss(t, 14), 150f, false), (p.Def.Id, p.Damage, p.Speed, p.SightGated)));   // 보스 패턴은 시야 조건 없음
-        Assert.InRange(Spread(fan), 59f, 61f);                                  // 5발 60°
-        Assert.Equal(6f, fan[0].Def.HeroHitRadius);
-        var line = Assert.Single(rec.Telegraphs);
-        Assert.Equal((TelegraphShape.Line, 0.5f), (line.Shape, line.Time));
-    }
-
-    [Fact]
-    public void Skeleton_king_p2_summon_stops_at_alive_cap_eight()
-    {
-        var t = World();
-        var king = Spawn(t, "skeleton_king", t.Hero.Pos + new Vector2(500f, 0f));
-        king.Hp = king.MaxHp * 0.6f;
-        for (var i = 0; i < 6; i++)
+        var king = StartStep(t, second ? 3 : 1, second);
+        if (behind) t.PlaceHero(king.Pos + new Vector2(70, 0));
+        var hits = new List<int>();
+        for (int i = 0; i < 300 && king.Action.Active; i++)
         {
-            var s = Spawn(t, "skeleton", king.Pos + MathX.FromAngle(i) * (200f + 10f * i), SpawnSource.Summon);
-            s.Summoner = king.Id;
+            var hp = t.Hero.Hp;
+            t.Step();
+            if (t.Hero.Hp < hp) hits.Add(i);
         }
-        for (var i = 0; i < 30 * 60 && Summoned(t, king) <= 6; i++) t.Step();
-        Assert.Equal(8, Summoned(t, king));                                     // 4 마리를 부르려다 동시 8 에서 멈춤
+        Assert.Equal(expected, hits.Count);
+        if (expected == 3) Assert.True(hits[2] - hits[1] > hits[1] - hits[0] + 15);
+        Assert.False(king.Action.Active);
+        var pos = king.Pos;
+        t.PlaceHero(pos + new Vector2(180, 0));
+        Assert.Equal(second ? 1.2f : 1.1f, king.Parts[king.Kit.SequencerSlot].Cooldown);
+        t.Step(60);
+        Assert.Equal(pos, king.Pos);
+        Assert.False(king.Action.Active);
+        Assert.True(t.World.Tick >= king.InvulnUntilTick);
+    }
+
+    [Theory]
+    [InlineData(false, 144f)]
+    [InlineData(true, 164f)]
+    public void Arken_first_sweep_covers_the_front_half_out_to_the_trail(bool second, float reach)
+    {
+        foreach (var (offset, hit) in new[]
+        {
+            (new Vector2(-reach, 0), true),
+            (new Vector2(-reach - 1, 0), false),
+            (new Vector2(-1, reach - 1), true),
+            (new Vector2(1, reach - 1), false),
+        })
+        {
+            var t = World();
+            var king = StartStep(t, second ? 3 : 1, second);
+            t.PlaceHero(king.Pos + offset);
+            t.Step(46);
+            Assert.Equal(hit, t.Hero.Hp < 1000f);
+        }
+    }
+
+    [Theory]
+    [InlineData(false, 2, 12, 2, 15f)]
+    [InlineData(true, 4, 16, 3, 11.25f)]
+    [InlineData(true, 7, 3, 12, -17f)]
+    public void Arken_barrage_rotates_each_wave(bool second, int step, int count, int waves, float turn)
+    {
+        var t = World();
+        var king = StartStep(t, step, second, 240f);
+        var shots = Rec(t).Projectiles;
+        for (int i = 0; i < 300 && king.Action.Active; i++) t.Step();
+        Assert.Equal(count * waves, shots.Count);
+        for (var i = count; i < shots.Count; i += count)
+        {
+            var a = shots[i - count].Dir;
+            var b = shots[i].Dir;
+            var angle = MathF.Atan2(a.X * b.Y - a.Y * b.X, Vector2.Dot(a, b)) * 180f / MathF.PI;
+            Assert.InRange(angle, turn - .01f, turn + .01f);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Tendril_keeps_its_warning_line_and_only_hurts_on_extension(bool dodge)
+    {
+        var t = World();
+        var king = StartStep(t, 1, second: true, distance: 120f);
+        var marks = new List<BossMark>();
+        BossWarningArt.Collect(t.World, king, marks);
+        var mark = Assert.Single(marks);
+        Assert.Equal(12f + t.Hero.Radius, mark.Size);
+        Assert.True(mark.To.X < t.Hero.Pos.X);
+        var initial = t.Hero.Pos;
+        t.Step(45);
+        if (dodge) t.PlaceHero(initial + Vector2.UnitY * (mark.Size + 5f));
+        t.Step(26);
+        Assert.Equal(1000f - (dodge ? 0 : Boss(t, 26)), t.Hero.Hp);
+        var hp = t.Hero.Hp;
+        t.PlaceHero(initial);
+        t.Step(65);
+        Assert.Equal(hp, t.Hero.Hp);
+        Assert.False(king.Action.Active);
+    }
+
+    [Fact]
+    public void Tendril_cannot_damage_through_a_wall()
+    {
+        var t = World();
+        StartStep(t, 1, second: true, distance: 120f);
+        t.World.Nav = new Combat.WallNav(t.World.Nav, t.Hero.Pos.X + 60);
+        t.Step(105);
+        Assert.Equal(1000f, t.Hero.Hp);
+    }
+
+    [Fact]
+    public void Venom_splits_around_a_clear_lane_and_matches_warning()
+    {
+        var t = World();
+        var king = StartStep(t, 2, second: true, distance: 180f);
+        var marks = new List<BossMark>();
+        BossWarningArt.Collect(t.World, king, marks);
+        Assert.Equal(6, marks.Count);
+        Assert.All(marks, m => Assert.True(m.Poison));
+        t.Step(60);
+        var shots = Rec(t).Projectiles;
+        Assert.Empty(shots);
+        t.Step(6);
+        Assert.Equal(6, shots.Count);
+        Assert.Equal(3, shots.Count(s => s.Dir.Y > 0));
+        for (int i = 0; i < shots.Count; i++)
+        {
+            Assert.Equal("pj_rot_glob", shots[i].Def.Id);
+            Assert.True(MathF.Abs(shots[i].Dir.Y) > .6f);
+            Assert.True(Vector2.Dot(shots[i].Dir, Vector2.Normalize(marks[i].To - marks[i].From)) > .999f);
+        }
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void Arken_punishes_kiting_with_fixed_blasts_then_resumes_sequence(bool second, bool dodge)
+    {
+        var t = new TestWorldBuilder().WithDefs(Defs).WithModules(FakeArena.Modules(weapons: false))
+            .WithSystem(SimPhase.Hazards, new HazardsSystem()).Build();
+        t.World.Spawner = new CombatSpawner(t.World);
+        var pos = t.Hero.Pos;
+        var king = StartStep(t, second ? 3 : 1, second, distance: 400f);
+        t.Step(40);
+        Assert.False(king.Action.Active);
+        t.Step(14);
+        Assert.Equal(second ? "sentence_2" : "sentence", BossWarningArt.Current(king)?.Def.Id);
+        t.Step(20);
+        var damage = Boss(t, second ? 19 : 17);
+        var marks = t.World.Telegraphs.Items.ToArray();
+        Assert.Equal(second ? 3 : 1, marks.Length);
+        Assert.Single(marks, m => m.Pos == pos);
+        Assert.All(marks, m =>
+        {
+            Assert.Equal(damage, m.Blast.Damage);
+            Assert.Equal(m.Size, m.Blast.Radius);
+            Assert.Equal(second ? .82f : .9f, m.Duration);
+        });
+        Assert.Equal(1000f, t.Hero.Hp);
+        if (dodge) t.PlaceHero(pos + new Vector2(0f, 210f));
+        t.Step(76);
+        Assert.Equal(1000f - (dodge ? 0 : damage), t.Hero.Hp);
+        Assert.Equal(second ? "broken_crown" : "crown", BossWarningArt.Current(king)?.Def.Id);
+    }
+
+    [Fact]
+    public void Arken_replaces_only_his_guards_then_replenishes_each_kind()
+    {
+        var t = World();
+        var king = StartStep(t, 0, distance: 280f);
+        Enemy[] Guards() => t.World.Enemies.Items.ToArray().Where(e => e.IsAlive && e.Summoner == king.Id).ToArray();
+        t.Step(42);
+        Assert.Equal(3, Summoned(t, king));
+        Assert.All(Guards(), e => Assert.Equal("skeleton", e.Def.Id));
+        var oldGuards = Guards().Select(e => e.Id).ToHashSet();
+        var other = Spawn(t, "skeleton", t.Hero.Pos + new Vector2(-260, 0));
+        king.Hp = king.MaxHp * .49f;
+        t.Step();
+        Assert.Empty(Guards());
+        Assert.True(other.IsAlive);
+        var dismissed = t.World.Events.Current.EnemyKilled.AsSpan().ToArray();
+        Assert.Equal(3, dismissed.Count(k => oldGuards.Contains(k.Id) && k.Cause == KillCause.Collapse));
+        t.Step(107);
+        AssertRetinue();
+        var survivors = Guards();
+        survivors.First(e => e.Def.Id == "gravedigger").Dead = true;
+        survivors.First(e => e.Def.Id == "mourning_bride").Dead = true;
+        t.Step();
+        var slain = t.World.Events.Current.EnemyKilled.AsSpan().ToArray();
+        Assert.Equal(2, slain.Count(k => k.IsSummoned && k.Cause == KillCause.Damage));
+        var kept = Guards().Select(e => e.Id).ToArray();
+        var call = Assert.IsType<Summon>(king.Def.Phases[0].Patterns.Single(p => p.Id == "cross_charge").Actions[0].Instance);
+        var state = new ActionState();
+        call.Begin(new EnemyCtx(t.World, king), ref state);
+        AssertRetinue();
+        call.Begin(new EnemyCtx(t.World, king), ref state);
+        AssertRetinue();
+        Assert.All(kept, id => Assert.Contains(Guards(), e => e.Id == id));
+
+        void AssertRetinue()
+        {
+            var guards = Guards();
+            Assert.Equal(5, guards.Length);
+            Assert.Equal(3, guards.Count(e => e.Def.Id == "gravedigger"));
+            Assert.Equal(2, guards.Count(e => e.Def.Id == "mourning_bride"));
+        }
+    }
+
+    [Theory]
+    [InlineData(false, 148f, 0f, true)]
+    [InlineData(false, 148f, 1f, false)]
+    [InlineData(true, 174f, 0f, true)]
+    [InlineData(true, 174f, 1f, false)]
+    public void Arken_slam_hits_only_inside_the_warning(bool second, float radius, float extra, bool hit)
+    {
+        var t = World();
+        var king = StartStep(t, second ? 6 : 3, second);
+        var marks = new List<BossMark>();
+        BossWarningArt.Collect(t.World, king, marks);
+        var mark = Assert.Single(marks);
+        Assert.Equal((BossMarkKind.Blast, radius + t.Hero.Radius), (mark.Kind, mark.Size));
+        t.PlaceHero(king.Pos - Vector2.UnitX * (mark.Size + extra));
+        t.Step(59);
+        Assert.Equal(1000f, t.Hero.Hp);
+        t.Step(10);
+        Assert.Equal(hit, t.Hero.Hp < 1000f);
     }
 
     [Fact]

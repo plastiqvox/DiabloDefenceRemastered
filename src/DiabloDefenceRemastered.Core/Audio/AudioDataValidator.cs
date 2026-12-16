@@ -140,6 +140,7 @@ public sealed class AudioDataValidator : IDataValidator
             var p = $"{root}.enemies.{k}";
             Target(k, defs.Enemies, "적", p);
             Sound(v.Attack, $"{p}.attack"); Sound(v.Hit, $"{p}.hit"); Sound(v.Death, $"{p}.death"); Sound(v.Special, $"{p}.special"); Sound(v.Voice, $"{p}.voice");
+            Sound(v.PhaseVoice, $"{p}.phase_voice");
         }
         foreach (var (k, v) in Sorted(b.Pickups)) { var p = $"{root}.pickups.{k}"; Target(k, defs.Pickups, "획득물", p); Sound(v.Collect, $"{p}.collect"); Sound(v.Drop, $"{p}.drop"); }
         foreach (var (k, v) in Sorted(b.Hero)) { var p = $"{root}.hero.{k}"; Target(k, defs.HeroClasses, "직업", p); Sound(v.Hurt, $"{p}.hurt"); Sound(v.Death, $"{p}.death"); }

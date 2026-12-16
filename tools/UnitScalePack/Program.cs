@@ -4,6 +4,9 @@ using System.Text.Json.Nodes;
 using DiabloAssetImporter.Imaging;
 using static PixelOps;
 
+if (args is ["--arken", var arkenWork, var arkenDir])
+    return ArkenPack.Build(arkenWork, arkenDir);
+
 if (args is ["--gravedigger", var graveWork, var graveDir])
 {
     try { return GravediggerPack.Build(graveWork, graveDir); }

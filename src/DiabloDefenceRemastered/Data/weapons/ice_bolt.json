@@ -1,10 +1,10 @@
 // 2026-12-06 스킬 아이콘을 자체 제작 고딕 원화로 교체. 아래 원작 아이콘 출처 설명은 교체 전 기록이다.
-// 대기 중인 화살은 주인공이 보는 쪽을 향한다. 직접 대상을 고정한 경우에만 그 적을 조준한다.
+// 각 화살이 발사될 때 고정한 적, 예비 표적, 주인공 정면 순으로 조준한다.
 // 피해는 화살 하나 기준. 3레벨부터 한 발로 두 적을 맞히고 기본 세 번 적중하면 얼린다.
 {
   "weapons": [
     { "id": "ice_bolt", "circle": 1, "element": "cold", "name": "아이스 볼트", "icon": {"sprite": "skill_icon_ice_bolt"}, "cast_clip": "cast_lightning", "mana_cost": 6, "cast_time": 0.2,
-      "pattern": "ice_volley", "targeting": { "type": "facing", "radius": 480 }, "projectile": "pj_ice_bolt",
+      "pattern": "ice_volley", "targeting": { "type": "locked", "radius": 480 }, "projectile": "pj_ice_bolt",
       "max_level": 8,
       "base": { "speed": 580, "range": 480, "knockback": 5, "freeze_stacks": 3, "launch_delay": 1.0, "launch_interval": 0.1 },
       "levels": {

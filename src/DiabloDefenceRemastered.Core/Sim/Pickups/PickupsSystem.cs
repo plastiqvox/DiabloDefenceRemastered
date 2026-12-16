@@ -30,7 +30,8 @@ public sealed class DeathRewardsSystem : ISimSystem
                 EnemyRank.Unique => world.Defs.Rules.Ranks?.Unique,
                 _ => null,
             };
-            var xp = (int)MathF.Round(def.Xp * (rank?.Xp ?? 1f), MidpointRounding.AwayFromZero);
+            // 소환된 부하는 처치 수와 드롭만 인정한다. 즉시 지급과 보석 모두 경험치가 없다.
+            var xp = k.IsSummoned ? 0 : (int)MathF.Round(def.Xp * (rank?.Xp ?? 1f), MidpointRounding.AwayFromZero);
             // 2026-11-15 사용자 결정 "경험치 보석을 없애기": xp_on_kill 이면 처치 순간 바로 경험치(보석을 줍는 동선 없음), 아니면 예전 보석
             if (xp > 0)
             {

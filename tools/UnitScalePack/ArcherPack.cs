@@ -103,13 +103,14 @@ internal static class ArcherPack
             foreach (var (action, clip) in meta.Actions)
             {
                 int span = clip.Cell.X / meta.Scale;
-                var sheet = new RgbaImage(span * clip.Frames, 8 * 124);
+                int height = id == "bosses/skeleton_king" ? 256 : 124;
+                var sheet = new RgbaImage(span * clip.Frames, 8 * height);
                 for (int d = 0; d < 8; d++)
                     for (int f = 0; f < clip.Frames; f++)
                     {
                         var r = clip.Rect(d, f + 1);
                         var image = BoxDown(pages[r.Page].Crop(r.X, r.Y, r.W, r.H), 4);
-                        sheet.Blit(image, 0, 0, image.Width, image.Height, span * f + r.Ox / 4, 124 * d + r.Oy / 4 - 36);
+                        sheet.Blit(image, 0, 0, image.Width, image.Height, span * f + r.Ox / 4, height * d + r.Oy / 4 - (height == 124 ? 36 : 0));
                     }
                 File.WriteAllBytes(Path.Combine(output, Path.GetFileName(id) + "-" + action + ".png"), Png.Encode(sheet));
             }

@@ -122,7 +122,7 @@ public class RealAudioDataTests
         foreach (var v in b.Weapons.Values.Concat(b.Projectiles.Values)) { Use(v.Fire); Use(v.Loop); }   // loop = 채널 무기 반복(2026-12-02 인페르노)
         foreach (var v in b.Effects.Values.Concat(b.HazardLoops.Values).Concat(b.Ui.Values)) Use(v);
         foreach (var v in b.SpriteSets.Values) { Use(v.Attack); Use(v.Hit); Use(v.Death); Use(v.Special); }
-        foreach (var v in b.Enemies.Values) { Use(v.Attack); Use(v.Hit); Use(v.Death); Use(v.Special); Use(v.Voice); }
+        foreach (var v in b.Enemies.Values) { Use(v.Attack); Use(v.Hit); Use(v.Death); Use(v.Special); Use(v.Voice); Use(v.PhaseVoice); }
         foreach (var v in b.Pickups.Values) { Use(v.Collect); Use(v.Drop); }
         foreach (var v in b.Hero.Values) { Use(v.Hurt); Use(v.Death); }
         foreach (var v in b.Rewards.Values) { Use(v.Collect); Use(v.Open); }
@@ -170,15 +170,28 @@ public class RealAudioDataTests
         Assert.Equal(Enumerable.Range(1, 4).Select(i => $"own/sound/step_water{i}.wav"), water.Files.Order());
     }
 
+    [Theory]
+    [InlineData(CueKind.BossArrived, "own/sound/arken_arrival.wav", "내 백성에게 영생을 약속했노라.")]
+    [InlineData(CueKind.BossPhase, "own/sound/arken_phase.wav", "보아라. 모두 내 안에 살아 있다!")]
+    public void Arken_CueUsesItsOwnVoiceAndSubtitle(CueKind cue, string file, string subtitle)
+    {
+        var defs = RealAudioDefs();
+        var boss = Sim.Wp4Data.Defs.Enemies.Get("skeleton_king");
+        var router = new SoundRouter(defs);
+        Assert.True(router.TryCue(new CueEvent(0, cue, Vector2.One, boss), null, out var request));
+        Assert.Null(request.Pos);
+        Assert.Equal("boss_voice", request.Def.Category);
+        Assert.Equal(file, Assert.Single(request.Def.Files));
+        Assert.Equal(subtitle, request.Def.Subtitles![file]);
+        Assert.Contains(request.Def, AudioReach.Sounds(defs, null));
+    }
+
     [Fact]
     public void Stage2_Bindings_MatchDesign()
     {
-        // wp4(단계 2): 해골왕 대사 boss_voice, 상인 인사(2026-11-28 뗌), 사기 = 금화, 상자 → 책 = flipbook, 장비 끼우기 칸마다, "못 함" 은 무음(sfx\items 에 없음 — 기획 11.7)
         var defs = RealAudioDefs();
         var b = defs.SoundBindings;
         string File(DefRef<SoundDef> r) => Assert.Single(defs.Sounds.Get(r.Id).Files);
-        var voice = defs.Sounds.Get(b.Enemies["skeleton_king"].Voice!.Id);
-        Assert.Equal(("boss_voice", "d1/sound/sfx/monsters/sking01.wav"), (voice.Category, Assert.Single(voice.Files)));
         // 모르그의 상점 인사 세 개가 각각 한 번씩 후보에 들어간다.
         var greet = defs.Sounds.Get(b.Rewards["reward_peddler"].Open!.Id);
         Assert.Equal("ui", greet.Category);

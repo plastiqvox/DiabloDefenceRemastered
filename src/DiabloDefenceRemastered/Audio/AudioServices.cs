@@ -42,7 +42,9 @@ public static class AudioServices
         if (!muted && !DeviceUsable(log)) muted = true;
 
         // 디아2 소리 색인(2026-11-18, 가져오기 d2 명령)을 합친다 — 없으면 d2 소리 길이를 1틱으로 센다(경고는 d1 색인만)
-        var index = SoundIndex.Merge(ReadSoundIndex(assetRoot, SoundIndexPath, log, warnMissing: true), ReadSoundIndex(assetRoot, AssetFormat.D2SoundIndexPath, log, warnMissing: false));
+        var index = SoundIndex.Merge(ReadSoundIndex(assetRoot, SoundIndexPath, log, warnMissing: true),
+            ReadSoundIndex(assetRoot, AssetFormat.D2SoundIndexPath, log, warnMissing: false),
+            ReadSoundIndex(assetRoot, "own/sound/arken.json", log, warnMissing: false));
         var availability = ReadAvailability(assetRoot, log);
         return new AudioSystem(app.Defs, rules, assetRoot, new SoundIndexDurations(index), availability, app.Options.Seed, muted, log);
     }

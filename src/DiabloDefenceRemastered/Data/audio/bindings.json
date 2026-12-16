@@ -98,7 +98,7 @@
       "set_sking":   { "attack": "snd_sking_attack",   "hit": "snd_sking_hit",   "death": "snd_sking_death",   "special": "snd_sking_special" }
     },
     "enemies": {
-      "skeleton_king": { "voice": "snd_sking_voice" }
+      "skeleton_king": { "voice": "snd_arken_arrival", "phase_voice": "snd_arken_phase" }
     },
     "pickups": {
       "gem_blue":       { "collect": "snd_gem" },

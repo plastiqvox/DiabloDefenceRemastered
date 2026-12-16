@@ -105,8 +105,9 @@ public sealed record EnemySoundsDef
     public DefRef<SoundDef>? Hit { get; init; }
     public DefRef<SoundDef>? Death { get; init; }
     public DefRef<SoundDef>? Special { get; init; }
-    /// <summary>보스 등장·페이즈 대사(신호 <c>BossArrived</c>·<c>BossPhase</c>).</summary>
+    /// <summary>보스 등장 대사. 전환 대사를 따로 두지 않으면 페이즈에도 쓴다.</summary>
     public DefRef<SoundDef>? Voice { get; init; }
+    public DefRef<SoundDef>? PhaseVoice { get; init; }
 }
 
 public sealed record PickupSoundsDef

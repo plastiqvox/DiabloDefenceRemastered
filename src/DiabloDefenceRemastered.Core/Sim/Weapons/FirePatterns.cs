@@ -524,7 +524,7 @@ internal sealed class NovaPattern : IFirePattern
     }
 }
 
-/// <summary>대기 중에는 주인공과 함께 돌아가고, 발사한 화살은 그 순간의 방향으로 직진한다.</summary>
+/// <summary>각 화살은 발사 직전까지 표시된 표적을 조준하고 발사한 뒤에는 직진한다.</summary>
 internal sealed class IceBoltPattern : IFirePattern
 {
     public string Id => "ice_volley";
@@ -552,7 +552,8 @@ internal sealed class IceBoltPattern : IFirePattern
     private static Vector2 Aim(World world, float range)
     {
         var hero = world.Hero;
-        if (hero.TargetLocked && Targetings.Locked(world, hero.Pos, range) is { } target)
+        // TargetLockSystem이 고정 대상 → 예비 표적 순으로 고른다. 표시된 대상이 없으면 정면으로 쏜다.
+        if (Targetings.Locked(world, hero.Pos, range) is { } target)
             return FirePatterns.Dir(hero.Pos, target.Pos, hero.Facing);
         return MathX.NormalizeOr(hero.Facing, Vector2.UnitY);
     }

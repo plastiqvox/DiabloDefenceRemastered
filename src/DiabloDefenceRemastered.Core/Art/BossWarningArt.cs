@@ -4,21 +4,30 @@ using DiabloDefenceRemastered.Core.Sim.Enemies.Parts;
 namespace DiabloDefenceRemastered.Core.Art;
 
 public enum BossMarkKind : byte { None, Blast, Dash, Shot, Wall }
-public readonly record struct BossMark(BossMarkKind Kind, Vector2 From, Vector2 To, float Size, float Progress);
+public readonly record struct BossMark(BossMarkKind Kind, Vector2 From, Vector2 To, float Size, float Progress, bool Poison = false);
 
 /// <summary>폭발은 예약된 판정 자체를 쓰고, 나머지는 현재 준비 중인 공격만 표시한다. 시뮬레이션의 예고 수명과 난수는 건드리지 않는다.</summary>
 public static class BossWarningArt
 {
-    public static void Collect(World world, Enemy e, List<BossMark> marks)
+    public static PatternAbility? Current(Enemy e, bool includeRecovery = false)
     {
         ref readonly var a = ref e.Action;
-        if (!e.IsAlive || e.Def.Rank == DefRank.Normal || !a.Active || a.Stage > 1) return;
-        var pattern = e.Kit.Part(e.PhaseIdx, a.PartIndex) switch
+        if (!e.IsAlive || e.Def.Rank == DefRank.Normal || !a.Active || (!includeRecovery && a.Stage > 1)) return null;
+        return e.Kit.Part(e.PhaseIdx, a.PartIndex) switch
         {
             PatternAbility p => p,
             PatternSequence seq => seq.Current(e.Parts[a.PartIndex]),
             _ => null,
         };
+    }
+
+    public static Vector2 FanCenter(in EnemyCtx ctx, Barrage fan) =>
+        MathX.FromAngle(fan.WaveAngle(ctx, ctx.Self.Action.Stage == 0 ? ctx.DirToHero : ctx.Self.Action.Dir, 0));
+
+    public static void Collect(World world, Enemy e, List<BossMark> marks)
+    {
+        ref readonly var a = ref e.Action;
+        var pattern = Current(e);
         if (pattern?.Def.Telegraph is not { Time: > 0f } tel) return;
         var ctx = new EnemyCtx(world, e);
         if (a.SightGated && !ctx.SeenClearly) return;
@@ -30,6 +39,13 @@ public static class BossWarningArt
         {
             switch (pattern.Actions[i])
             {
+                case Tendril t when a.Stage == 0:
+                    var tip = t.EndPoint(ctx, a.Dir);
+                    if (tip != e.Pos) marks.Add(new(BossMarkKind.Dash, e.Pos, tip, t.Radius + world.Hero.Radius, progress));
+                    break;
+                case MeleeSlam { Params.Radius: { } radius } when a.Stage == 0:
+                    marks.Add(new(BossMarkKind.Blast, e.Pos, e.Pos, radius + world.Hero.Radius, progress));
+                    break;
                 case Barrage b when a.Stage == 0:
                     Shots(ctx, b, progress, marks);
                     break;
@@ -73,7 +89,8 @@ public static class BossWarningArt
             var length = MathF.Min(ring ? 32f : 82f, range > 0f ? range : p.Projectile.Def.Range ?? float.MaxValue);
             if (p.Projectile.Def.BlockedByObstacles) length = Reach(nav, from, dir, length);
             if (length < 4f) continue;
-            marks.Add(new(BossMarkKind.Shot, from, from + dir * length, ring ? 2.8f : 3.6f, progress));
+            marks.Add(new(BossMarkKind.Shot, from, from + dir * length, ring ? 2.8f : 3.6f, progress,
+                Poison: ctx.Self.Def.Rank == DefRank.Boss && p.Projectile.Id == RotAcidMotion.GlobId));
         }
     }
 

@@ -1,5 +1,13 @@
 # 캐릭터 프레임 제작과 배율 보정
 
+## 몰락한 현왕 아르켄
+
+작업 폴더는 `art-previews/DiabloDefenceRemastered/arken-2026-12-16`이다. `reference.png`, `prompts.txt`, `source`에 원화와 제작 지시를 보관한다.
+
+`dotnet run --project tools/UnitScalePack -c Release -- --arken <work> <output>`으로 제작한다. `king0.png`부터 `king4.png`까지 4열 6행에 보행·지팡이·시전·사망 동작이 들어 있다. `stride.png`로 정면과 남서쪽의 반대발 걸음을 보완하고 `idle.png`로 대기 동작을 만든다. 옆과 사선은 발 축을 기준으로 반전한다.
+
+논리 칸 256×256의 발 기준은 (128,232)다. 8방향마다 걷기 8장, 공격 8장, 시전·사망·대기 각 4장이다. 공격 5번째, 시전 4번째에 판정이 난다. `review` 검수 후 `bosses`와 `remaster/own/bosses`의 `skeleton_king` 4페이지와 JSON을 함께 설치한다. 목록은 `remaster/overlay-own.json`의 해당 항목만 맞춘다.
+
 ## 무덤지기
 
 `dotnet run --project tools/UnitScalePack -c Release -- --gravedigger <work> <output>`

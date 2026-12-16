@@ -244,7 +244,7 @@ public sealed class FakeDeathHooks : ISimSystem
         {
             var e = store[i];
             if (e.Removed || !e.Dead) continue;
-            world.Events.Current.EnemyKilled.Add(new EnemyKilled(e.Id, e.DefIndex, e.Pos, e.Rank, e.KillCause, e.KilledBy));
+            world.Events.Current.EnemyKilled.Add(EnemyKilled.From(e));
             store.RemoveAt(i);
         }
     }

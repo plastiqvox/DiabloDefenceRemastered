@@ -45,7 +45,7 @@ public sealed class DeathHooksSystem : ISimSystem
             FearFollowers(world, e);
         }
 
-        world.Events.Current.EnemyKilled.Add(new EnemyKilled(e.Id, e.DefIndex, e.Pos, e.Rank, e.KillCause, e.KilledBy));
+        world.Events.Current.EnemyKilled.Add(EnemyKilled.From(e));
 
         if (e.KillCause != KillCause.Culled && e.Def.Sprites.IsBound)
         {

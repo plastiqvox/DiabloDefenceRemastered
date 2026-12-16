@@ -54,7 +54,11 @@ public sealed class LocomotionSystem(SpatialHash hash, Navigator navigator) : IS
             e.Nav.Desired = desired;
             var v = desired;
             if (e.IsTargetable && e.Intent.Kind != MoveKind.Straight && desired != Vector2.Zero)
+            {
                 v = Separate(world, e, i, desired);
+                if (!e.PassThroughObstacles && e.Intent.Kind is MoveKind.SeekHero or MoveKind.SeekPoint)
+                    v = navigator.SteerFromWalls(e, v);
+            }
             // 가속 제한(입장·돌진 직선은 그대로)
             if (e.Life != LifeState.Entering && e.Intent.Kind != MoveKind.Straight)
             {

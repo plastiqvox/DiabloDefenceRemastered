@@ -1165,6 +1165,7 @@ v0.4 까지 "시야 검사" 라 부르던 것이다. 주인공 시야(안개, 4.
 1. **희망 속도**: `Navigator` 가 이동 의도 → 방향을 정하고 × `Enemy.MoveSpeed`(WP4 가 버프·둔화·광폭화·접두사를 반영해 매 틱 쓴 값) × `SpeedMul`.
 2. **분리(separation)**: 공간 해시로 이웃을 찾아, 거리 d < (rᵢ + rⱼ + 8) 인 이웃마다 `방향(나 − 이웃) × (1 − d/(rᵢ+rⱼ+8))` 를 더한다. 희망 방향에 가중 1.2 로 더한 뒤 정규화 × 속도.
    멈춰 있는(`Hold`) 이웃은 가중 2 로 피해 돌아가게 한다. 이웃은 가까운 순 최대 8개만 본다.
+   주인공이나 지점을 추적하는 적은 분리 후 약 0.18초 앞(10~20px)의 벽까지 거리를 살핀다. 몸 바깥에 반 칸(8px) 여유를 두도록 방향을 틀되, 좁은 통로에서 여유가 늘지 않으면 원래 방향을 유지한다. 통과 반경은 그대로이며 돌진과 장애물 통과 이동에는 적용하지 않는다.
 3. **가속 제한**: 속도 변화량을 초당 (속도 × 8) 로 제한해 방향 떨림을 줄인다.
 4. **넉백**: `KnockbackVel = 방향 × 거리 / 0.12`, 0.12s 동안 희망 속도 대신 더한다. 넉백 저항·주인공 `knockback_taken_pct` 는 `DamageResolve` 가 거리에 이미 곱해 둔다.
 5. `Pos += Vel × Dt`.
@@ -1518,7 +1519,7 @@ public interface ITargeting   // nearest / random_in_radius / facing / densest /
 - `FxSystem`은 이동 거리와 투사체·피격·폭발 이벤트를 `RoomReactions`에 전달한다. 불꽃·먼지·사슬·거미줄은 같은 충격파의 방향과 도착 시간을 쓴다. 방을 바꾸면 남은 흔적과 충격파를 비운다.
   - `BloodPool.fx`의 `Fracture`는 반사광 위에 균열과 돌 조각을 그린다. `Surface`는 불꽃을 그린 뒤 법선 길이와 `MeltPuddles.WaterField`로 물이 있는 자리를 찾아 물결·발자국·잔류 전류·수증기를 합성한다. 두 패스 모두 지면 높이로 벽과 유닛을 제외하고 조명 지도를 따른다.
   - `RoomMesh.fx`는 고인 물의 깊이를 법선 길이로 기록한다. `HdrScene.fx`의 `WetDisplay`는 표시 색 변환 단계에서 깊은 물에만 바닥 높이 버퍼로 가까운 물체의 발 위치를 찾아 조명 합성본을 반사한다. 화면 밖의 물체는 비치지 않는다.
-- 이름: 틱 이벤트(시뮬레이션 안) = `EnemyKilled(Id, DefIndex, Pos, Rank, Cause, Attacker)`, 표시 이벤트(화면) = `CorpseSpawned`. 한 사건에 이름 하나씩이다.
+- 틱 이벤트는 `EnemyKilled(Id, DefIndex, Pos, Rank, Cause, Attacker, IsSummoned)`, 표시 이벤트는 `CorpseSpawned`다. `DeathHooks`가 `SpawnSource.Summon` 여부를 기록하고 `DeathRewards`는 소환된 적의 경험치만 제외한다.
   표시 이벤트 전체: `FxEvent`·`DamageNumber`·`CorpseSpawned`·`ShakeEvent`·`CueEvent`(v0.3, 7.9). 알림 문구는 표시 이벤트가 아니라 `World.Banner`(`BannerState`) 하나다 — WP4 가 쓰고 WP6 HUD 가 읽는다.
 - 주인공 죽음(그 직업의 죽기 클립 — 마법사 20프레임, 기획 4.0·4.5)은 결과 화면 시점이 걸려 있어 시뮬레이션 상태로 둔다. 결과 화면 시점은 기획 2.2 의 초 단위 값으로 세고 클립 길이에 묶지 않는다 — 직업마다 죽기 프레임 수가 달라도(수도사 칸 160) 결과 시각이 같다.
 
@@ -2834,7 +2835,7 @@ public static class StageReach
     "effects":      { "fx_fire_explosion": "snd_firimp", "fx_bolt_hit": "snd_elecimp", "fx_acid_pool": "snd_puddle" },
     "hazard_loops": { "fx_hellfire_pool": "snd_wallloop" },
     "sprite_sets":  { "set_zombie": { "attack": "snd_zombie_attack", "hit": "snd_zombie_hit", "death": "snd_zombie_death", "special": "snd_zombie_special" } },
-    "enemies":      { "skeleton_king": { "voice": "snd_sking_voice" }, "butcher": { "voice": "snd_butcher_voice" } },
+    "enemies":      { "skeleton_king": { "voice": "snd_arken_arrival", "phase_voice": "snd_arken_phase" } },
     "pickups":      { "gold": { "collect": "snd_gold" }, "healing_potion": { "collect": "snd_invpot", "drop": "snd_flippot" } },
     "hero":         { "sorcerer": { "hurt": "snd_hero_hurt", "death": "snd_hero_death" } },     // v0.6: 키 = 직업 ID(6.16)
     "ui":           { "menu_move": "snd_titlemov", "menu_select": "snd_titlslct", "level_up": "snd_magic", "chest_open": "snd_chest", "elite_pack": "snd_magic1",
@@ -3288,12 +3289,13 @@ public sealed class ShopState
 
 - 정의의 `sequence` = 첫 페이즈, 페이즈의 `sequence` = 그 페이즈(페이즈 `patch` 로 물려받지 않음 — 페이즈마다 새로 적고, 없으면 그 페이즈는 순서 없음). `start` = 그 페이즈가 시작될 때(등장·전환) 첫 칸까지 쉼.
 - 순서가 가리키는 패턴 ID 는 그 페이즈의 완성 목록(`PhaseDef.Patterns`, 정의 `patterns`)에 있어야 한다. **순서 패턴은 조건 키(`cooldown`·`hp_once`·`range_band`·`clear_sight`)를 두지 않는다**(로딩 오류). 조건 키가 하나도 없는 패턴은 어느 순서엔가 들어 있어야 한다(아니면 오류 — 쉼 없이 되풀이되는 일을 막음).
-- **슬롯**: 순서 패턴은 능력 목록(`EnemyKit.Abilities`)에도 슬롯에도 들어가지 않는다. 대신 순서가 있는 페이즈의 능력 목록 **맨 뒤**에 `PatternSequence`(WP4, `IAbilityPart`) 하나가 붙고, 모든 페이즈의 시퀀서가 **슬롯 하나를 나눠 쓴다** → 해골왕 슬롯 = 내려치기 + 시퀀서 = 2(12 안).
-- `PatternSequence`: 슬롯 `Counter` = 다음 칸, `Cooldown` = 남은 쉼. `TryBegin` — 쉼 0 이면 그 칸 패턴의 `TryBegin`(조건이 없어 늘 시작) 을 부르고 참. `Tick` — 안쪽 패턴의 `Tick`(같은 슬롯·같은 `ActionState` — 안쪽 패턴은 슬롯 값을 쓰지 않음), Done 이면 `Cooldown = wait`, `Counter = (Counter + 1) % 칸 수`. `Interrupt` 는 안쪽으로 넘긴다.
-  쉼 동안은 독점 행동이 없으므로 이동(A*)·순서 밖 패턴(내려치기)이 그대로 돈다 — 기획 "내려치기는 쉬는 동안만 끼어든다". 쉼에는 `attack_cooldown_pct` 를 걸지 않는다(정해진 박자).
+- 순서 패턴은 개별 슬롯을 쓰지 않는다. `PatternSequence` 하나가 모든 페이즈에서 슬롯 하나를 공유한다. 아르켄은 내려찍기도 순서에 포함하므로 보스 슬롯은 총 하나다.
+- `Counter`는 다음 칸, `Cooldown`은 남은 대기 시간이다. `approach`가 있으면 거리와 시야를 확인하고 `Timer`로 추격 시간을 잰다. `sequence.ranged`가 있으면 0.85초 뒤 그 칸을 원거리 패턴으로 대체하고 해당 패턴의 `wait`와 `rest`를 쓴다. 없으면 2.4초 뒤 다음 칸으로 넘어간다. 완료 시 `rest`를 `Fired`에 기록해 대기 중 이동을 막는다.
+- 아르켄의 `summon`은 `replenish`를 켜서 같은 소환자의 생존 수를 병종별로 뺀 뒤 `alive_cap` 안에서 보충한다. 소환은 즉시 끝나므로 여러 틱에 걸친 돌진·순간이동·탄막 앞에 둔다. 2페이즈 전환 시 `clear_summons`로 자신이 부른 해골만 `Collapse` 처리해 새 호위대 자리를 비운다.
+- `RoyalCombo`는 방향을 고정한 뒤 클립의 타격 시점에 맞춰 후속타를 시작한다. `Tendril`은 벽까지의 직선 구간 안에서 뻗을 때 한 번만 판정한다. 독 분사는 `barrage` 두 개와 기존 부식액의 착탄 장판을 쓴다.
 
 ④ **페이즈 보탬**(계약 — `PhaseDef`): `clear_projectiles`(bool) — 전환 틱에 `Owner == 자신` 인 적 투사체를 모두 지우고(`on_end` 장판 없이), 지운 자리 중 앞 `rules.enemies.barrage.clear_fx_max`(24)곳에 해당 탄의 `hit_effect`. `sequence`(③).
-  `PhaseController` 는 전환 때 시퀀서 슬롯을 지우고 `Cooldown = 새 sequence.start`. 무적은 지금 `invulnerable`(해골왕 1.5).
+  `PhaseController` 는 전환 때 시퀀서 슬롯을 지우고 `Cooldown = 새 sequence.start`. 무적은 지금 `invulnerable`(아르켄 1.3).
 
 ⑤ **탄 판정**(계약 — `ProjectileDef.HeroHitRadius`, JSON `hero_hit_radius`, 선택): `ProjectilesSystem.HitHero` 의 맞음 = 선분-점 거리 ≤ `p.Radius + (Def.HeroHitRadius ?? hero.Radius)`. 그림·장애물·`on_end`·적 쪽 판정은 그대로. 점은 `hero.Pos`(발 — 시뮬레이션의 주인공 자리, 4.1).
   **판정 점 그리기**(WP5): `hero_hit_radius` 가 있는 적 탄이 주인공에서 120px 안에 하나라도 있으면 주인공 발 자리에 흰 점(반지름 3, α0.9)과 엷은 테(반지름 6) — "판정만 작게" 를 읽게. 시뮬레이션과 무관.
@@ -3625,7 +3627,7 @@ public readonly record struct CueEvent(int Tick, CueKind Kind, Vector2 Pos, IDef
 | `EnemyShot` | WP4 `shoot_projectile`·`projectile_spread` | `ProjectileDef` | `projectiles.<id>.fire` | monster(보스면 boss) |
 | `HeroHurt` / `HeroDied` | WP3 `DamageResolve`(피격 무적이 아닐 때 한 번) / 죽음 처리 | — | `hero.<World.HeroClass.Id>.hurt` / `.death`(v0.6) | hero |
 | `PickupCollected` / `PickupDropped` | WP3 `Pickups` / 드롭 생성 | `PickupDef` | `pickups.<id>.collect` / `.drop` | pickup |
-| `BossArrived` / `BossPhase` | WP4 `boss`·`miniboss` 이벤트 / `PhaseController`(페이즈 `voice: true`) | `EnemyDef` | `enemies.<id>.voice` | boss_voice |
+| `BossArrived` / `BossPhase` | WP4 `boss`·`miniboss` 이벤트 / `PhaseController`(페이즈 `voice: true`) | `EnemyDef` | 등장 `voice`, 전환 `phase_voice`(없으면 `voice`) | boss_voice |
 | `ElitePack` | WP4 정예 무리 등장 | — | `ui.elite_pack` | ui |
 
 - 이미 있는 표시 이벤트에서 나오는 소리: `FxEvent` → `effects.<이펙트 ID>`(무기 맞음·폭발·산 웅덩이·피 분수, 분류 weapon_hit), `CorpseSpawned` → 그 적의 `death`(분류 monster, 같은 종 0.1s 에 한 번).

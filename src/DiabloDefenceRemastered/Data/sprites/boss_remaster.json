@@ -170,7 +170,7 @@
         256
       ],
       "directions": 8,
-      "frames": 16,
+      "frames": 8,
       "origin": [
         128,
         232
@@ -186,7 +186,7 @@
         256
       ],
       "directions": 8,
-      "frames": 16,
+      "frames": 4,
       "origin": [
         128,
         232
@@ -202,7 +202,7 @@
         256
       ],
       "directions": 8,
-      "frames": 8,
+      "frames": 4,
       "origin": [
         128,
         232
@@ -218,7 +218,7 @@
         256
       ],
       "directions": 8,
-      "frames": 12,
+      "frames": 4,
       "origin": [
         128,
         232
@@ -303,7 +303,7 @@
     },
     {
       "id": "set_skeleton_king_remaster",
-      "base_speed": 55,
+      "base_speed": 82,
       "base_radius": 30,
       "body_height": 120,
       "frame_time": 0.05,
@@ -312,20 +312,24 @@
       ],
       "clips": {
         "idle": {
-          "sprite": "skeleton_king_remaster_idle"
+          "sprite": "skeleton_king_remaster_idle",
+          "frame_time": 0.2
         },
         "walk": {
           "sprite": "skeleton_king_remaster_walk",
           "frame_time": 0.1
         },
         "attack": {
-          "sprite": "skeleton_king_remaster_attack"
+          "sprite": "skeleton_king_remaster_attack",
+          "frame_time": 0.1
         },
         "special": {
-          "sprite": "skeleton_king_remaster_special"
+          "sprite": "skeleton_king_remaster_special",
+          "frame_time": 0.15
         },
         "die": {
-          "sprite": "skeleton_king_remaster_die"
+          "sprite": "skeleton_king_remaster_die",
+          "frame_time": 0.2
         }
       }
     }

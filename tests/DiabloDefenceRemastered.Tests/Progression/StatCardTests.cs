@@ -259,25 +259,27 @@ public class StatCardTests
 
     /// <summary>경험치 보석 없애기(2026-11-15 — <c>xp_on_kill</c>): 처치 순간 경험치가 바로 들어오고 보석은 떨어지지 않는다. 끄면 예전처럼 보석.</summary>
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void XpOnKill_GivesXpDirectly_NoGem(bool direct)
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    public void XpOnKill_OnlyUnsummonedEnemiesGiveXpOrGems(bool direct, bool summoned)
     {
         var t = CombatKit.World(WithStatCards(direct));
         var w = t.World;
         var e = t.AddEnemy(w.Hero.Pos + new Vector2(200f, 0f));
+        if (summoned) e.Source = SpawnSource.Summon;
+        var kills = w.RunStats.Kills;
         var xp = w.RunStats.XpCollected;
         e.Dead = true;
         e.KillCause = KillCause.Damage;
         t.Step();
         var gems = 0;
         for (var i = 0; i < w.Pickups.Count; i++) if (!w.Pickups[i].Removed && w.Pickups[i].Def.Kind == PickupKind.Xp) gems++;
-        if (direct)
-        {
-            Assert.Equal(0, gems);
-            Assert.True(w.RunStats.XpCollected > xp);
-        }
-        else Assert.True(gems > 0);
+        Assert.Equal(kills + 1, w.RunStats.Kills);
+        Assert.Equal(!summoned && !direct ? 1 : 0, gems);
+        if (!summoned && direct) Assert.True(w.RunStats.XpCollected > xp);
+        else Assert.Equal(xp, w.RunStats.XpCollected);
     }
 
     [Fact]

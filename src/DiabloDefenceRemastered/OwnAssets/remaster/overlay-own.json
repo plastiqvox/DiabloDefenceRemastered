@@ -193,18 +193,6 @@
                       "scale":  4
                   },
                   {
-                      "path":  "own/bosses/skeleton_king_p5.png",
-                      "scale":  4
-                  },
-                  {
-                      "path":  "own/bosses/skeleton_king_p6.png",
-                      "scale":  4
-                  },
-                  {
-                      "path":  "own/bosses/skeleton_king_p7.png",
-                      "scale":  4
-                  },
-                  {
                       "path":  "own/bosses/skeleton_king.json",
                       "scale":  4
                   },

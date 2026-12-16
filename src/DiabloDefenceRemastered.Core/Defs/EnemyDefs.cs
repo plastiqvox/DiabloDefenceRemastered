@@ -124,6 +124,8 @@ public sealed record PhaseDef
     public SequenceDef? Sequence { get; init; }
     /// <summary>전환 틱에 이 적이 쏜 적 투사체를 모두 지운다(v0.9.4, 6.20 ④ — 계약, 해골왕).</summary>
     public bool ClearProjectiles { get; init; }
+    /// <summary>페이즈가 바뀔 때 이 적이 소환한 부하만 보상 없이 거둔다.</summary>
+    public bool ClearSummons { get; init; }
 
     /// <summary>
     /// 이 페이즈에서 쓰는 완성된 패턴 목록(로더가 채움, JSON 에 적지 않는다). 정의 <c>patterns</c> 에서 시작해
@@ -134,13 +136,17 @@ public sealed record PhaseDef
 }
 
 /// <summary>
-/// 정해진 순서(v0.9.4, 6.20 ③ — 계약, 기획 9.5 "해골왕 탄막 — 3페이즈"): <see cref="Start"/> = 그 페이즈가 시작될 때(등장·전환) 첫 칸까지 쉼(초),
+/// 정해진 순서(설계 6.20 ③, 기획 9.5). <see cref="Start"/>는 등장·페이즈 전환부터 첫 칸까지 쉬는 시간(초)이다.
 /// <see cref="Steps"/> = 칸(패턴 ID + 끝나고 쉬는 초). 끝 칸 다음은 첫 칸. 순서 패턴은 조건 키를 두지 않고 슬롯을 쓰지 않는다(시퀀서 하나가 슬롯 하나).
 /// </summary>
 public sealed record SequenceDef
 {
     public float Start { get; init; }
     public IReadOnlyList<SequenceStepDef> Steps { get; init; } = [];
+    /// <summary>근접 사거리까지 접근하지 못할 때 해당 칸을 대신하는 공격.</summary>
+    public SequenceStepDef? Ranged { get; init; }
+
+    public IEnumerable<SequenceStepDef> AllSteps() => Ranged is null ? Steps : Steps.Append(Ranged);
 }
 
 /// <summary>순서 한 칸: 패턴 ID(그 페이즈 완성 목록 안) + 끝나고 쉬는 초.</summary>
@@ -148,6 +154,10 @@ public sealed record SequenceStepDef
 {
     public required string Pattern { get; init; }
     public float Wait { get; init; }
+    /// <summary>근접 동작을 시작할 거리. 추격 한도에 닿으면 원거리 패턴을 쓰거나 다음 칸으로 넘긴다.</summary>
+    public float Approach { get; init; }
+    /// <summary>동작을 끝낸 뒤 wait 동안 추격도 멈춘다.</summary>
+    public bool Rest { get; init; }
 }
 
 /// <summary>광폭화. after 는 등장 시각부터 센다.</summary>

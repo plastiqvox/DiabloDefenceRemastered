@@ -11,8 +11,8 @@ namespace DiabloDefenceRemastered.Tests.Sim;
 
 /// <summary>
 /// 해골왕 보스 방(보스 묶음 A — 설계서 6.20, 기획 9.5·38.1): 실제 데이터·실제 모듈(Core 만)로 <c>--room 1:9 --god --level 25 --weapons firebolt:8,fireball:8</c> 자동 조작.
-/// 엄격 로딩(해골왕 3페이즈·슬롯 ≤ 12·순서 ID 모두 있음)은 늘 돌고, 판(시나리오)은 <c>DDR_RUN=Scenario</c> 일 때만 —
-/// 방 틱 상한 안 해골왕 처치·P2·P3 를 모두 지남·예외 0·공정성 셋 0·보스 방 최대 동시 적 탄 ≤ 240·같은 씨앗 두 번 같은 판 해시, <c>--boss-hp 0.39</c> 면 P3 가 첫 틱에.
+/// 엄격 로딩(아르켄 2페이즈·슬롯 ≤ 12·순서 ID 모두 있음)은 늘 돌고, 판(시나리오)은 <c>DDR_RUN=Scenario</c> 일 때만 —
+/// 방 틱 상한 안 해골왕 처치·P2 진입·예외 0·공정성 셋 0·보스 방 최대 동시 적 탄 ≤ 240·같은 씨앗 두 번 같은 판 해시, <c>--boss-hp 0.39</c> 면 P2 가 첫 틱에.
 /// <c>--god</c> 없는 판은 기준 없이 결과(살았나·받은 피해·<c>boss_s</c>·순간이동 수 — 보스 묶음 B)만 적는다(열린 질문 56·58 의 첫 자료).
 /// </summary>
 public sealed class BossRoomScenarioTests(ITestOutputHelper output)
@@ -92,16 +92,16 @@ public sealed class BossRoomScenarioTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void RealData_SkeletonKing_ThreePhases_StrictLoad_SlotsWithin12()
+    public void RealData_SkeletonKing_TwoPhases_StrictLoad_SlotsWithin12()
     {
         var defs = Real;
         foreach (var w in Loaded.Value.Errors) output.WriteLine(w.ToString());   // 경고(소리 없는 새 탄 등)
         var king = defs.Enemies.Get("skeleton_king");
-        Assert.Equal(2, king.Phases.Count);
+        Assert.Single(king.Phases);
         Assert.NotNull(king.Sequence);
         var kit = EnemyKit.Build(king, 0, []);                                    // 순서 ID 가 목록에 없으면 여기서 예외
         Assert.True(kit.Count <= 12);
-        Assert.Equal(2, kit.Count);
+        Assert.Equal(1, kit.Count);
         foreach (var id in new[] { "pj_sk_orb", "pj_sk_orb_big", "pj_ash_arrow", "pj_rot_glob" })
             Assert.Equal(6f, defs.Projectiles.Get(id).HeroHitRadius);
         Assert.Equal(("rot_glob", 8, 32f, 5f), (defs.Projectiles.Get("pj_rot_glob").OnEnd!.CapGroup, defs.Projectiles.Get("pj_rot_glob").OnEnd!.Cap,
@@ -221,7 +221,7 @@ public sealed class BossRoomScenarioTests(ITestOutputHelper output)
         var a = Run(seed, Options(god: true));
         Log($"god seed={seed}", a);
         Assert.Equal(RunOutcome.Victory, a.Result);
-        Assert.Equal(2, a.MaxPhase);                                              // P2·P3 를 모두 지남
+        Assert.Equal(1, a.MaxPhase);                                              // P2 진입
         Assert.True(a.Invariants.Passed, $"불변식: nan={a.Invariants.Nan} out={a.Invariants.OutOfMap} over_cap={a.Invariants.OverCap}");
         Assert.Equal(0, a.Fairness.UnseenShots);
         Assert.Equal(0, a.Fairness.UnseenCharges);
@@ -235,12 +235,12 @@ public sealed class BossRoomScenarioTests(ITestOutputHelper output)
     }
 
     [Fact, Trait("Category", TestCategories.Scenario)]
-    public void BossRoom_BossHp039_StartsInP3()
+    public void BossRoom_BossHp039_StartsInP2()
     {
         TestCategories.RequireEnabled(TestCategories.Scenario);
         var r = Run(1, Options(god: true, bossHp: 0.39f));
         Log("boss_hp=0.39", r);
-        Assert.Equal(2, r.FirstActivePhase);                                      // 들어와 첫 틱에 P3(전환 연출 포함)
+        Assert.Equal(1, r.FirstActivePhase);                                      // 들어와 첫 틱에 P2(전환 연출 포함)
         Assert.Equal(RunOutcome.Victory, r.Result);
     }
 

@@ -128,7 +128,10 @@ public sealed class PatternAbility : IAbilityPart
         var effect = new EffectRef { Effect = tel.Effect };
         if (tel.Shape == TelegraphShape.Line)
         {
-            var length = tel.Length ?? (_actions.Length > 0 && _actions[^1] is Dash d ? d.Length : DefaultLineLength);
+            var length = tel.Length ?? (_actions.LastOrDefault() switch
+            {
+                Dash d => d.Length, Tendril t => t.Reach, RoyalCombo c => c.Reach, _ => DefaultLineLength,
+            });
             ctx.World.Spawner.SpawnTelegraph(new TelegraphSpawn(effect, TelegraphShape.Line, self.Pos, self.Pos + dir * length, self.Radius, tel.Time,
                                                                 Faction.Enemy, self.Id));
             return;
@@ -170,9 +173,9 @@ public sealed class PatternAbility : IAbilityPart
                     }
                     else
                     {
-                        // 6.20 ②: 그 틱 주인공 쪽(예고 동안 움직였으면 지금 자리) — 돌진은 줄 예고를 그린 방향 그대로
+                        // 돌진·연격·촉수는 준비 동작에서 보인 방향을 유지한다.
                         action.BeginTick = ctx.Tick;
-                        if (!_owns || _actions[^1] is not Dash) action.Dir = ctx.DirToHero;
+                        if (!_owns || _actions[^1] is not (Dash or RoyalCombo or Tendril)) action.Dir = ctx.DirToHero;
                         for (var i = 0; i < _actions.Length; i++)
                         {
                             action.ActionIndex = (sbyte)i;
@@ -216,20 +219,38 @@ public sealed class PatternAbility : IAbilityPart
 /// <summary>
 /// 정해진 순서(v0.9.4, 6.20 ③ — 기획 9.5): 페이즈마다 하나, 순서가 있는 페이즈의 능력 목록 맨 뒤에 붙고 모든 페이즈의 시퀀서가 슬롯 하나를 나눠 쓴다
 /// (순서 패턴은 능력 목록·슬롯에 들지 않는다). 슬롯 <c>Counter</c> = 다음 칸, <c>Cooldown</c> = 남은 쉼(쿨 배율 없음 — 정해진 박자).
-/// <see cref="TryBegin"/>: 쉼 0 이면 그 칸 패턴의 <c>TryBegin</c>(조건이 없어 늘 시작). <see cref="Tick"/>: 안쪽 패턴(같은 슬롯·같은 행동 상태 — 안쪽 패턴은 슬롯 값을 쓰지 않음),
-/// Done 이면 쉼 = 그 칸 <c>wait</c>, 다음 칸. 쉼 동안은 독점 행동이 없어 이동·순서 밖 패턴(내려치기)이 그대로 돈다.
+/// <see cref="TryBegin"/>은 접근 거리와 시야를 확인하고 추격 시간이 지나면 원거리 공격으로 바꾸거나 다음 칸으로 넘어간다.
+/// 완료 시 <c>wait</c> 동안 대기하며 <c>rest</c>가 켜진 칸은 이동도 멈춘다.
 /// </summary>
-public sealed class PatternSequence(SequenceDef def, PatternAbility[] steps) : IAbilityPart
+public sealed class PatternSequence(SequenceDef def, PatternAbility[] steps, PatternAbility? ranged = null) : IAbilityPart
 {
+    public const float ChaseLimit = 2.4f;
+    private const float RangedDelay = .85f;
     public SequenceDef Def => def;
     public IReadOnlyList<PatternAbility> Steps => steps;
-    internal PatternAbility Current(in PartSlot slot) => steps[Index(slot)];
+    // 공격 도중에 거리가 바뀌어도 예고·실행·중단은 시작할 때 고른 동작을 따른다.
+    internal PatternAbility Current(in PartSlot slot) =>
+        ranged is not null && slot.Timer >= RangedDelay ? ranged : steps[Index(slot)];
 
     public bool TryBegin(in EnemyCtx ctx, ref PartSlot slot, ref ActionState action)
     {
         if (slot.Cooldown > 0f || steps.Length == 0) return false;
         var k = Index(slot);
+        var approach = def.Steps[k].Approach;
         var inner = new PartSlot();
+        if (approach > 0f && (ctx.DistToHero > approach || !ctx.World.Nav.ProjectileLineClear(ctx.Self.Pos, ctx.HeroPos)))
+        {
+            slot.Timer += ctx.Dt;
+            if (ranged is not null && slot.Timer >= RangedDelay)
+                return ranged.TryBegin(ctx, ref inner, ref action);
+            if (slot.Timer >= ChaseLimit)
+            {
+                slot.Counter = (k + 1) % steps.Length;
+                slot.Timer = 0f;
+            }
+            return false;
+        }
+        slot.Timer = 0f;
         return steps[k].TryBegin(ctx, ref inner, ref action);
     }
 
@@ -237,8 +258,12 @@ public sealed class PatternSequence(SequenceDef def, PatternAbility[] steps) : I
     {
         var k = Index(slot);
         var inner = new PartSlot();
-        if (steps[k].Tick(ctx, ref inner, ref action) == ActionStatus.Running) return ActionStatus.Running;
-        slot.Cooldown = def.Steps[k].Wait;
+        var active = Current(slot);
+        if (active.Tick(ctx, ref inner, ref action) == ActionStatus.Running) return ActionStatus.Running;
+        var completed = active == ranged ? def.Ranged! : def.Steps[k];
+        slot.Timer = 0f;
+        slot.Cooldown = completed.Wait;
+        slot.Fired = completed.Rest;
         slot.Counter = (k + 1) % steps.Length;
         return ActionStatus.Done;
     }
@@ -247,7 +272,8 @@ public sealed class PatternSequence(SequenceDef def, PatternAbility[] steps) : I
     {
         if (steps.Length == 0) return;
         var inner = new PartSlot();
-        steps[Index(slot)].Interrupt(ctx, ref inner, ref action, why);
+        Current(slot).Interrupt(ctx, ref inner, ref action, why);
+        slot.Timer = 0f;
     }
 
     private int Index(in PartSlot slot) => steps.Length == 0 ? 0 : ((slot.Counter % steps.Length) + steps.Length) % steps.Length;
@@ -279,6 +305,7 @@ public static class PhaseController
             if (self.Kit.SequencerSlot >= 0)
                 self.Parts[self.Kit.SequencerSlot] = new PartSlot { Cooldown = ph.Sequence?.Start ?? 0f };
             if (ph.ClearProjectiles) ClearProjectiles(w, self);
+            if (ph.ClearSummons) w.CollapseEnemies(self.Id);
             if (ph.Invulnerable > 0f) self.InvulnUntilTick = Math.Max(self.InvulnUntilTick, w.Tick + MathX.SecondsToTicks(ph.Invulnerable, World.Dt));
             if (ph.Shake is { } s) w.Presentation.Shake(new ShakeEvent(w.Tick, s.Px, s.Duration));
             if (ph.Glow is { } g) self.PhaseGlow = g;

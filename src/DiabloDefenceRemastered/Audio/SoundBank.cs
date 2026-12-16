@@ -49,6 +49,15 @@ public sealed class SoundBank : ISoundSink, IDisposable
     public void Play(in SoundPlay play)
     {
         if ((play.Def.Start > 0f ? Trimmed(play.File, play.Def.Start) : Effect(play.File)) is not { } effect) return;
+        // 등장 중에 체력 문턱을 넘으면 자막과 함께 목소리도 전환한다.
+        var dialogue = play.Category == SoundRouter.BossVoiceCategory && play.Def.Subtitles is not null;
+        if (dialogue)
+            foreach (var voice in _voices)
+                if (voice.Dialogue && voice.Instance is { } previous)
+                {
+                    AudioTape.Active?.Stop(previous);
+                    previous.Stop();
+                }
         var slot = FreeSlot();
         if (slot < 0)
         {
@@ -62,7 +71,7 @@ public sealed class SoundBank : ISoundSink, IDisposable
             instance.Pan = Math.Clamp(play.Pan, -1f, 1f);
             instance.Pitch = PitchOctaves(play.Pitch);
             instance.Play();   // 일시정지 중에 고른 소리(메뉴 이동 등 UI)는 멈추지 않는다
-            _voices[slot] = new Voice(instance, play.Volume);
+            _voices[slot] = new Voice(instance, play.Volume, dialogue);
             AudioTape.Active?.Start(instance, Path.Combine(_root, play.File), play.Def.Start, instance.Volume, instance.Pan, instance.Pitch, looped: false);
         }
         catch (Exception ex) when (ex is InstancePlayLimitException or NoAudioHardwareException)
@@ -230,7 +239,7 @@ public sealed class SoundBank : ISoundSink, IDisposable
         else if (!pause && i.State == SoundState.Paused) i.Resume();
     }
 
-    private readonly record struct Voice(SoundEffectInstance? Instance, float Volume);
+    private readonly record struct Voice(SoundEffectInstance? Instance, float Volume, bool Dialogue);
 
     private readonly record struct Loop(SoundEffectInstance Instance, float Volume);
 }

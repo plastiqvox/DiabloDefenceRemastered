@@ -12,6 +12,8 @@ public sealed record TeleportParams
     /// <summary>나타나기까지 대기 시간(초, ≥ <c>rules.enemies.barrage.telegraph_min</c>).</summary>
     public float Appear { get; init; } = 0.6f;
     public int Tries { get; init; } = 8;
+    /// <summary>키가 큰 보스가 주인공이나 상단 체력 막대와 겹치지 않도록 옆자리를 먼저 찾는다.</summary>
+    public bool Flank { get; init; }
     /// <summary>나타날 자리의 예고 그림. 보스는 피해가 없는 이동이므로 위험 원을 그리지 않는다.</summary>
     public DefRef<EffectDef>? Telegraph { get; init; }
     /// <summary>떠난 자리 그림.</summary>
@@ -82,9 +84,13 @@ public sealed class Teleport(TeleportParams p) : IEnemyAction
         var rng = ctx.Rng;
         for (var i = 0; i < Math.Max(1, p.Tries); i++)
         {
-            var dir = MathX.FromAngle(rng.Angle());
+            var angle = rng.Angle();
+            if (p.Flank && i < p.Tries * 3 / 4)
+                angle = (MathF.Cos(angle) < 0 ? MathF.PI : 0f) + MathF.Sin(angle) * .32f;
+            var dir = MathX.FromAngle(angle);
             var wish = hero + dir * rng.Range(p.Min, p.Max);
             if (!PlacementResolver.TryPlace(nav, hero, wish, self.Radius, new PlaceReach(hero, detour, FromHero: true), out var at)) continue;
+            if (p.Flank && !nav.ProjectileLineClear(at, hero)) continue;
             if (Vector2.DistanceSquared(at, hero) >= p.Min * p.Min - 1e-3f) return at;
         }
         return self.Pos;

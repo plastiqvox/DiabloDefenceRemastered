@@ -94,8 +94,11 @@
     { "id": "snd_sking_hit",      "files": ["d2/sound/skeleton_gethit1.wav", "d2/sound/skeleton_gethit2.wav", "d2/sound/skeleton_gethit3.wav"], "category": "monster_hit", "pitch": 0.78, "pitch_jitter": 0.05 },
     { "id": "snd_sking_death",    "files": ["d2/sound/skeleton_death1.wav", "d2/sound/skeleton_death2.wav", "d2/sound/skeleton_death3.wav"], "category": "monster", "pitch": 0.78 },
     { "id": "snd_sking_special",  "files": ["d2/sound/skeletonraise1.wav", "d2/sound/skeletonraise2.wav"], "category": "monster", "pitch": 0.78 },
-    // 해골왕 등장 대사(기획 12.7 — sfx\monsters\sking01.wav, 원본 확인). 분류 boss_voice = 음악을 줄임(voice_duck). 디아2 에 맞는 대사가 없어 디아1 그대로
-    { "id": "snd_sking_voice",    "files": ["d1/sound/sfx/monsters/sking01.wav"], "category": "boss_voice" },
+    // 아르켄의 맹세와 그 결말. tools/make-arken-voice.py로 만든 영어 음성.
+    { "id": "snd_arken_arrival", "files": ["own/sound/arken_arrival.wav"], "category": "boss_voice",
+      "subtitles": { "own/sound/arken_arrival.wav": "내 백성에게 영생을 약속했노라." } },
+    { "id": "snd_arken_phase", "files": ["own/sound/arken_phase.wav"], "category": "boss_voice",
+      "subtitles": { "own/sound/arken_phase.wav": "보아라. 모두 내 안에 살아 있다!" } },
 
     // 주인공(마법사, 기획 4.0·12.7): 디아2 네크로맨서 맞음(약하게 둘·세게 하나 중 무작위)·죽음(둘 중 하나). 2026-12-06 디아2 소서리스로 바꿨다가
     // 같은 날 사용자 "소서리스 목소리인데 남자 캐릭터 중 어울리는 걸로" — 지팡이 든 로브 남자 마법사라 네크로맨서

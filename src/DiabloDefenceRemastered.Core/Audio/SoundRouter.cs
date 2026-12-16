@@ -104,7 +104,15 @@ public sealed class SoundRouter(GameDefs defs)
                 break;
             case CueKind.BossArrived:
             case CueKind.BossPhase:
-                if (cue.Subject is EnemyDef boss && b.Enemies.TryGetValue(boss.Id, out var bs)) sound = Resolve(bs.Voice);
+                if (cue.Subject is EnemyDef boss && b.Enemies.TryGetValue(boss.Id, out var bs))
+                {
+                    // 낮은 체력으로 바로 시작하면 입장 직후 첫 음절에서 전환 대사로 잘린다.
+                    if (cue.Kind == CueKind.BossArrived && bs.PhaseVoice is not null &&
+                        world?.Options.BossHp is { } hp && boss.Phases is [{ Voice: true } first, ..] && hp < first.HpBelow)
+                        break;
+                    sound = Resolve(cue.Kind == CueKind.BossPhase ? bs.PhaseVoice ?? bs.Voice : bs.Voice);
+                    if (sound?.Subtitles is not null) pos = null; // 화면 밖 입구에서도 대사를 중앙에서 들려준다.
+                }
                 break;
             case CueKind.RewardCollected:
                 if (cue.Subject is RewardDef rw && b.Rewards.TryGetValue(rw.Id, out var rs)) sound = Resolve(rs.Collect);

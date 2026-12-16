@@ -59,7 +59,7 @@ public sealed class EnemyKit
         var sequenced = new HashSet<string>(StringComparer.Ordinal);
         foreach (var s in sequences)
             if (s is not null)
-                foreach (var step in s.Steps) sequenced.Add(step.Pattern);
+                foreach (var step in s.AllSteps()) sequenced.Add(step.Pattern);
         var hasSequence = sequences.Exists(s => s is { Steps.Count: > 0 });
         foreach (var list in phaseLists)
             for (var i = 0; i < list.Count; i++)
@@ -124,18 +124,17 @@ public sealed class EnemyKit
     /// <summary>페이즈 하나의 시퀀서: 칸마다 그 페이즈 완성 목록에서 같은 ID 패턴(없으면 예외 — 로딩 검사가 먼저 막는다, 6.20 ③).</summary>
     private static PatternSequence Sequencer(EnemyDef def, int phase, SequenceDef seq, IReadOnlyList<PatternDef> list)
     {
-        var steps = new PatternAbility[seq.Steps.Count];
-        for (var i = 0; i < steps.Length; i++)
+        PatternAbility Bind(SequenceStepDef step)
         {
-            var id = seq.Steps[i].Pattern;
+            var id = step.Pattern;
             PatternDef? found = null;
             foreach (var p in list)
                 if (string.Equals(p.Id, id, StringComparison.Ordinal)) { found = p; break; }
             if (found is null)
-                throw new InvalidOperationException($"적 '{def.Id}' 페이즈 {phase} 순서 칸 {i} 의 패턴 '{id}' 가 그 페이즈 패턴 목록에 없다(6.20 ③)");
-            steps[i] = new PatternAbility(found);
+                throw new InvalidOperationException($"적 '{def.Id}' 페이즈 {phase} 순서 패턴 '{id}' 가 그 페이즈 패턴 목록에 없다(6.20 ③)");
+            return new PatternAbility(found);
         }
-        return new PatternSequence(seq, steps);
+        return new PatternSequence(seq, seq.Steps.Select(Bind).ToArray(), seq.Ranged is null ? null : Bind(seq.Ranged));
     }
 
     private static int[] Indices<T>(IEnemyBehavior?[] row, int count)

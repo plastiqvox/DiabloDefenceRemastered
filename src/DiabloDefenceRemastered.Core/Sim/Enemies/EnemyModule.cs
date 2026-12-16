@@ -73,6 +73,18 @@ public sealed class EnemyModule : IGameModule
         });
 
         parts.Register<MeleeSlamParams>(A, "melee_slam", p => new MeleeSlam(p));
+        parts.Register<TendrilParams>(A, "tendril", p => new Tendril(p), (p, c) =>
+        {
+            Positive(c, "damage", p.Damage);
+            Positive(c, "radius", p.Radius);
+            Positive(c, "reach", p.Reach);
+        });
+        parts.Register<RoyalComboParams>(A, "royal_combo", p => new RoyalCombo(p), (p, c) =>
+        {
+            Positive(c, "damage", p.Damage);
+            Positive(c, "reach", p.Reach);
+            if (p.Count is not (2 or 3)) c.Error("count", "연격은 2타 또는 3타여야 한다");
+        });
         parts.Register<ProjectileSpreadParams>(A, "projectile_spread", p => new ProjectileSpread(p), (p, c) => { if (p.Count < 1) c.Error("count", "1 이상이어야 한다"); });
         parts.Register<TelegraphedBlastParams>(A, "telegraphed_blast", p => new TelegraphedBlast(p), (p, c) => Positive(c, "radius", p.Radius));
         parts.Register<DashParams>(A, "dash", p => new Dash(p), (p, c) =>

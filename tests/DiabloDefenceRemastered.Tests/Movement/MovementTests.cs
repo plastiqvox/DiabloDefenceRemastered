@@ -181,28 +181,64 @@ public class MovementTests
         foreach (var e in list) Assert.True(Vector2.Distance(e.Pos, t.Hero.Pos) < 80f, $"{e.Pos} → 주인공 {t.Hero.Pos}");
     }
 
-    [Fact]
-    public void AStarEnemy_FollowsPathAroundRoomWall()
+    [Theory]
+    [InlineData(MovementKind.Astar, 20f, 11f, 3.5f)]
+    [InlineData(MovementKind.Astar, 30f, 11f, 3.5f)]
+    [InlineData(MovementKind.Flow, 12f, 11f, 3.5f)]
+    [InlineData(MovementKind.Flow, 16f, 11f, 3.5f)]
+    [InlineData(MovementKind.Flow, 20f, 11f, 3.5f)]
+    [InlineData(MovementKind.Flow, 16f, 3f, 11f)]
+    [InlineData(MovementKind.Flow, 16f, 19f, 11f)]
+    public void ChaseAroundRoomWall_KeepsClearanceAndEntersDoor(MovementKind movement, float radius, float x, float y)
     {
         var map = TestDefs.RoomMapOneDoor();
         var basic = TestDefs.Basic();
-        var boss = TestDefs.Enemy(basic.SpriteSets[0], "test_boss", radius: 20f) with { Movement = MovementKind.Astar, Rank = DefRank.Boss };
         var defs = new GameDefs
         {
             Rules = basic.Rules, Sprites = basic.Sprites, SpriteSets = basic.SpriteSets, Weapons = basic.Weapons, Passives = basic.Passives,
-            HeroClasses = basic.HeroClasses, Enemies = new DefTable<EnemyDef>([.. basic.Enemies.All, boss]),
+            HeroClasses = basic.HeroClasses, Enemies = basic.Enemies,
             Tilesets = new DefTable<TilesetDef>([map.Tileset.Def]), Maps = new DefTable<MapDef>([map]), Stages = new DefTable<StageDef>([TestDefs.Stage(map)]),
         };
         var ctx = new ModuleContext();
         new NavModule().Register(ctx);
         var t = new TestWorldBuilder().WithDefs(defs).WithModules(ctx).Build();
         var iso = t.World.Arena!.Iso;
-        t.PlaceHero(iso.ToWorld(new TileCoord(11, 11)));   // 방 안
-        var e = t.AddEnemy(iso.ToWorld(new TileCoord(11, 3.5f)), "test_boss");   // 방 위쪽 벽 바깥
+        t.PlaceHero(iso.ToWorld(new TileCoord(11, 11)));
+        var enemy = basic.Enemies[0] with { Movement = movement, Radius = radius, Speed = 70f };
+        var e = t.AddEnemy(enemy, iso.ToWorld(new TileCoord(x, y)));
+        AssertChase(t, e, maxTicks: 60 * 20, maxCloseTicks: 0);
+        if (movement == MovementKind.Astar) Assert.True(((NavWorld)t.World.Nav).PathsSolved > 0);
+    }
+
+    [Theory]
+    [InlineData(MovementKind.Flow, 16, 110, 6, 32, 5, 5)]
+    [InlineData(MovementKind.Flow, 20, 46, 32, 7, 31, 31)]
+    [InlineData(MovementKind.Astar, 22, 38, 6, 32, 5, 5)]
+    [InlineData(MovementKind.Astar, 30, 82, 31, 31, 6, 32)]
+    public void Cathedral_ChaseBetweenRooms_DoesNotHugWalls(MovementKind movement, int radius, int speed,
+                                                           int fromX, int fromY, int toX, int toY)
+    {
+        var t = MovementPerfTests.CathedralNavWorld();
+        t.PlaceHero(t.CellCenter(toX, toY));
+        var enemy = t.World.Defs.Enemies[0] with { Movement = movement, Radius = radius, Speed = speed };
+        var e = t.AddEnemy(enemy, t.CellCenter(fromX, fromY));
+        // 빠듯한 문턱은 잠깐 스쳐도 되지만 벽을 따라 반 초 이상 붙어 걷지 않는다.
+        AssertChase(t, e, maxTicks: 60 * 35, maxCloseTicks: 29);
+    }
+
+    private static void AssertChase(TestWorld t, Enemy e, int maxTicks, int maxCloseTicks)
+    {
         e.Intent = MoveIntent.SeekHero();
-        t.Step(60 * 20);
-        Assert.True(Vector2.Distance(e.Pos, t.Hero.Pos) < 60f, $"보스 {e.Pos} → 주인공 {t.Hero.Pos}");
-        Assert.True(((NavWorld)t.World.Nav).PathsSolved > 0);
+        var nav = (NavWorld)t.World.Nav;
+        int consecutive = 0;
+        for (int i = 0; i < maxTicks; i++)
+        {
+            t.Step();
+            if (Vector2.Distance(e.Pos, t.Hero.Pos) < 50f) return;
+            consecutive = nav.ExactClearance(e.Pos) - e.Radius < 3f ? consecutive + 1 : 0;
+            Assert.True(consecutive <= maxCloseTicks, $"{e.Pos}에서 벽과 3px 미만으로 {consecutive}틱 연속 이동");
+        }
+        Assert.Fail($"추격 시간 초과 {e.Pos} → 주인공 {t.Hero.Pos}");
     }
 
     [Fact]
