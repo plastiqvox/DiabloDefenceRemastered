@@ -1,439 +1,712 @@
 {
-  "created": "2026-12-06",
+  "created": "2026-12-20",
   "generator": "built-in imagegen",
   "logical_size": 56,
   "high_size": 224,
   "scale": 4,
-  "style": "dark-gothic forged iron and recessed charcoal; elemental focal color",
+  "style": "etched charcoal, gilt relief and elemental spell effects; original forged-iron passives",
   "icons": [
     {
       "id": "amplify_damage",
       "kind": "spell",
       "name": "앰플리파이 데미지",
-      "source_size": 1254,
+      "source_size": 305,
       "logical_size": 56,
       "high_size": 224,
-      "source_sha256": "4D847FC8B9D84FBE0386E63CC06BBD060E2B63E8D375E3198A6E3A7B34C284C4",
-      "low_sha256": "743D438DF2CB92D00FBA08324FF2D7A5872EC16367351AD004B2284F6ABDE3C7",
-      "high_sha256": "B0EE7FE5D1C1D68E732B0051FCDFFA6DB932332F9EC410F8AEF1B80EBD307AE8"
+      "source_sha256": "3E92CAE67E59362EA190E25440DA11D0ED1A823F0406CBC270377AB19701958E",
+      "low_sha256": "DB2563EADB1C80DF5B2E03EBA1EB142A12CC0311316AE08C5919D22A4717B7FC",
+      "high_sha256": "72F760774AF4C1C511D314C5DAEFE64BF38AAAD021B3E0448A826E9CE5E1EC22",
+      "source_sheet": "C.png",
+      "crop": [
+        4,
+        4,
+        305,
+        305
+      ]
     },
     {
       "id": "arcane_orbit",
       "kind": "spell",
       "name": "비전 구체",
-      "source_size": 1254,
+      "source_size": 305,
       "logical_size": 56,
       "high_size": 224,
-      "source_sha256": "8F5ECC38FAD784598243ADE70710A8B104AF08DB3EAD6E6AB243EDCEC47391CF",
-      "low_sha256": "B0285C15449595A14A8E2CD8507406DE4B4C9EEC57F77D7E5E3A9E063A558C60",
-      "high_sha256": "FAD7F83959DE24882FF6FC151B20A76F84AFDE88C3DEB7BC4E6902AE36507B2F"
+      "source_sha256": "3E92CAE67E59362EA190E25440DA11D0ED1A823F0406CBC270377AB19701958E",
+      "low_sha256": "BD7DF774102B9A73E9EA709A7D842E7BB70235F2C10A598736B11AD3144443D4",
+      "high_sha256": "C5735DA7C570F51E339037D12CD8C3FA361DF5160C6AB7D24E4148AEB21E8CCF",
+      "source_sheet": "C.png",
+      "crop": [
+        318,
+        4,
+        305,
+        305
+      ]
     },
     {
       "id": "blessed_hammer",
       "kind": "spell",
       "name": "블레스드 해머",
-      "source_size": 1254,
+      "source_size": 305,
       "logical_size": 56,
       "high_size": 224,
-      "source_sha256": "282A0C35DF1E9F87ACB47A2150C686C8B368838884B42848E01303146DF71D14",
-      "low_sha256": "4917CB2B51517AF2C6C639FCDD1D27EDFA9B4A0663631614AC904C36DC49FC9C",
-      "high_sha256": "61E2271C24FD0CA80D82656E3445B3F436974DB4DF59FC6E94BF3B483E0D2D6E"
+      "source_sha256": "3E92CAE67E59362EA190E25440DA11D0ED1A823F0406CBC270377AB19701958E",
+      "low_sha256": "FBA4D9FFB012136381DC6D53C04EF9A9A5C73198D5A0700C05EDFC22A996498D",
+      "high_sha256": "B7EF9485F00234E71FB936A3AAC921508289AA04FAB34700E9EB79232AD310D6",
+      "source_sheet": "C.png",
+      "crop": [
+        631,
+        4,
+        305,
+        305
+      ]
     },
     {
       "id": "blizzard",
       "kind": "spell",
       "name": "블리자드",
-      "source_size": 1254,
+      "source_size": 354,
       "logical_size": 56,
       "high_size": 224,
-      "source_sha256": "140D5AD70E6E51AD01AFC879A8A3E2F3FC792FBB2E2CB420349A3354C53A7C17",
-      "low_sha256": "A09273AA9A1ADC84A28F9034C58B68B7735FE79A5B34F1B175706FC4436D5B11",
-      "high_sha256": "94E50C5C0E653F5DAD2DD7B55C6C2A2381FAD800BEDE30785575F1CEE643A52A"
+      "source_sha256": "C9ABC6844687D40E95B760D0638A46BC11F4A97EC9318881446CDF0F02B0F564",
+      "low_sha256": "0A6A5C8982AD102F8C432A05798D62AABF47F41C370F1F3524F2F88E4F461FF6",
+      "high_sha256": "3311500D5A760649B2766AB7796E1144475345524D003D57440D7D54AE3808D6",
+      "source_sheet": "A.png",
+      "crop": [
+        728,
+        728,
+        354,
+        354
+      ]
     },
     {
       "id": "blood_star",
       "kind": "spell",
       "name": "블러드 스타",
-      "source_size": 1254,
+      "source_size": 305,
       "logical_size": 56,
       "high_size": 224,
-      "source_sha256": "6E000688A4F07BCA61C600C61D584401AD05DAF56A1B93496A924E618E6680E8",
-      "low_sha256": "42720994B5B4C1484CFECCD00E3D6433BC639ABD5040640DAAACCC0FFDA90F75",
-      "high_sha256": "CECBE657884BA93AAED1539ACC93E90F52DE9E3B18FEEC3E115EA5CF8CFA3A4B"
+      "source_sha256": "3E92CAE67E59362EA190E25440DA11D0ED1A823F0406CBC270377AB19701958E",
+      "low_sha256": "3EB563DAFF61883FA7F05671384863EBC8DFEA6302F188B80A36C713C95B1BFF",
+      "high_sha256": "C00A03597394A4C6F34E2908B93BC50C03A8507C513B5C4A9A9143757D1597FF",
+      "source_sheet": "C.png",
+      "crop": [
+        944,
+        4,
+        305,
+        305
+      ]
     },
     {
       "id": "bone_spear",
       "kind": "spell",
       "name": "본 스피어",
-      "source_size": 1254,
+      "source_size": 305,
       "logical_size": 56,
       "high_size": 224,
-      "source_sha256": "4BE590EE613B3E7D1309FD2CFDE527127DE2107DF9369BB701491B59991A4B43",
-      "low_sha256": "54C26460AE3B0FBA86A6E2DC0BD5406CE75C1870DE41102F9CBF5C90203A9FFE",
-      "high_sha256": "7C161AF1C2F81875BE6279FAC0AFEB046F1B2DF770FE4E78BDBDDECE46AA0DB7"
+      "source_sha256": "3E92CAE67E59362EA190E25440DA11D0ED1A823F0406CBC270377AB19701958E",
+      "low_sha256": "28F15DABCA3212BF7BD1F4DF7A3B25FE9A2DA97032CF7C934FDEDA228A66D45F",
+      "high_sha256": "2FFE29508C9FA349645ECEF61266F0CA96C09AF42BC841810C1780927D86C5CB",
+      "source_sheet": "C.png",
+      "crop": [
+        4,
+        318,
+        305,
+        305
+      ]
     },
     {
       "id": "bone_spirit",
       "kind": "spell",
       "name": "본 스피릿",
-      "source_size": 1254,
+      "source_size": 305,
       "logical_size": 56,
       "high_size": 224,
-      "source_sha256": "21F775A7EE76E34F9A9E9DC8B9BF4CDC950431C6B7C1E501F7822FDC4E2CDA86",
-      "low_sha256": "BEFEBF9F9C086EDF1CA9D52435F6C9AEB51665A551E1C0017F3F144951BE7A3F",
-      "high_sha256": "3F6AFB463E8A4684D0ABE12445DD26226BC8FD5C1C390EBE2B4F91BD66781E20"
+      "source_sha256": "3E92CAE67E59362EA190E25440DA11D0ED1A823F0406CBC270377AB19701958E",
+      "low_sha256": "26AFDED22296F6F31370A62DCB25EC8E9942BD0593ABCBBF9DEECE5F4DB41B39",
+      "high_sha256": "F3C15A72536094659EF1E5438741833914C0F9E4B936DA54FD5A3CF1D647C113",
+      "source_sheet": "C.png",
+      "crop": [
+        318,
+        318,
+        305,
+        305
+      ]
     },
     {
       "id": "chain_lightning",
       "kind": "spell",
       "name": "체인 라이트닝",
-      "source_size": 1254,
+      "source_size": 354,
       "logical_size": 56,
       "high_size": 224,
-      "source_sha256": "7554E97B06ADBFA482B7A309280694538EC3709434D145F64024F815F4F91A26",
-      "low_sha256": "1FB8A2A1153CB42A3B87C4A7F2D17D6AE55153B0FDFFDF6320DE66A8581F45C5",
-      "high_sha256": "889979055E4D0A20AAD60EE0EF291CEC39CA70B5335A94EEAF888E0CD529BFC9"
+      "source_sha256": "2D8103F51A39B419CB6987E761E1DED2DC2EEA66FAF2D2086F9BE2A1FA7785F8",
+      "low_sha256": "08EE3B1BFF01058DF25FA71CDD1B16C893767B992F3DAF74652111C9D632EBEF",
+      "high_sha256": "60AD3A78C26B037747C583A36BD0AEFEB457BBEFA5EB17FE6D5CE10AA739A588",
+      "source_sheet": "B.png",
+      "crop": [
+        728,
+        4,
+        354,
+        354
+      ]
     },
     {
       "id": "charged_bolt",
       "kind": "spell",
       "name": "차지드 볼트",
-      "source_size": 1254,
+      "source_size": 354,
       "logical_size": 56,
       "high_size": 224,
-      "source_sha256": "34DFC8E201B20EECABDE1C1378CEE08A29565D1553FFA7635BE822AF3872C521",
-      "low_sha256": "5578E91546418CEB0EEA695F304369C2B587054C3D23F5FF1A471DCD9845066D",
-      "high_sha256": "E23F34CF4F3A6ED594393B4ED0B01581C899BE7B6E2935222B317E2E3CC6CD96"
+      "source_sha256": "F89B8458D068B7FEC5E51A652C33773D50E459B598BA1694A057EB2F5387F4EA",
+      "low_sha256": "0B4D1CD9A3DC6BD1B5DA6B3DD193C34E0F5CE7D51E0F7BD88292293311DC5756",
+      "high_sha256": "DE5393D1CB32CBFA8D4344E333FDE641969D9371683651229AEDF498868F522E",
+      "source_sheet": "D.png",
+      "crop": [
+        4,
+        366,
+        354,
+        354
+      ]
     },
     {
       "id": "corpse_explosion",
       "kind": "spell",
       "name": "코프스 익스플로전",
-      "source_size": 1254,
+      "source_size": 305,
       "logical_size": 56,
       "high_size": 224,
-      "source_sha256": "DB091BE04374CBE142E2AC1D5900764A349F4F80E9DEFE6F966CF7FB253ED27B",
-      "low_sha256": "0D3E1F083286AC804A810BF91A88120C598ADA25382427BE10B81808ECF963CD",
-      "high_sha256": "310156532C7F22FCFF3DE3D0D898BE18578DFCFFAF961D5773601EDC8FE039C2"
+      "source_sha256": "3E92CAE67E59362EA190E25440DA11D0ED1A823F0406CBC270377AB19701958E",
+      "low_sha256": "46D9981ED578E058C3EA91363E778A189F26B6BE0F024092B4CB89AAF0B10C2C",
+      "high_sha256": "431E90331A09831F8BA6ADFA1C59024EF6ECAC3AD1AB4E70DFF1BB2C2D24BBA7",
+      "source_sheet": "C.png",
+      "crop": [
+        4,
+        631,
+        305,
+        305
+      ]
     },
     {
       "id": "cyclone_armor",
       "kind": "spell",
       "name": "사이클론 아머",
-      "source_size": 1254,
+      "source_size": 354,
       "logical_size": 56,
       "high_size": 224,
-      "source_sha256": "18E9CB3A776255BD7217CD286B19FDCD91C7601B68CD5FAD6A415D14C797D0D3",
-      "low_sha256": "114510B2E0678414BE4C3CFDAF54E3B0CEEFFD7C4BBF333F37EE4348E795CB48",
-      "high_sha256": "86A064AFF442B9B31107AA04A4C9CCCA8EA8081CFB7C8B4541EA4178FFE2F339"
+      "source_sha256": "2D8103F51A39B419CB6987E761E1DED2DC2EEA66FAF2D2086F9BE2A1FA7785F8",
+      "low_sha256": "0416E77995804F4596883A4FF79373D5E1B91BA67B5C74FA8A2A613FD95B14C1",
+      "high_sha256": "467CA81B4BA8823343A6E7E31B2B74ED51600AA5BA8E9D68931A83D3CBF5F952",
+      "source_sheet": "B.png",
+      "crop": [
+        4,
+        728,
+        354,
+        354
+      ]
     },
     {
       "id": "decrepify",
       "kind": "spell",
       "name": "디크레피파이",
-      "source_size": 1254,
+      "source_size": 305,
       "logical_size": 56,
       "high_size": 224,
-      "source_sha256": "BD9A27D8846D59EEFBDEA65B3096F37F7F7D0A47C6BCB798A75AFDC0B512F02F",
-      "low_sha256": "9FEA33641318A5753A2E9E5A3502010A371CF9A3687F96A9BA114C8D9AA88C47",
-      "high_sha256": "F0E0558DEF0D4B922E018C43B9B66AB9EB907EE2F4C784F800A89B1D2823EA47"
+      "source_sha256": "3E92CAE67E59362EA190E25440DA11D0ED1A823F0406CBC270377AB19701958E",
+      "low_sha256": "5DDC81488AA9B63E54358F3DE1787AF3E8681E1F1A826D020D3EA76D63B6B300",
+      "high_sha256": "00CDFD931DF608AEDB8E2036723C73080B0865EBFE4C0509620D81D9794D8621",
+      "source_sheet": "C.png",
+      "crop": [
+        4,
+        944,
+        305,
+        305
+      ]
     },
     {
       "id": "fireball",
       "kind": "spell",
       "name": "파이어 볼",
-      "source_size": 1254,
+      "source_size": 354,
       "logical_size": 56,
       "high_size": 224,
-      "source_sha256": "52DD8531B71B7AD71C1A49148B42186834B0FB201A3171D903236633E2D447D6",
-      "low_sha256": "698E2FBD07A5E73567CE8D7FCF39EA6CAE88ACD403D4ED92862B89E266C54B79",
-      "high_sha256": "41A17CCBCD1E65FB9B87154CA6E8F1894C92436D0834A54BE75254FB7840E884"
+      "source_sha256": "C9ABC6844687D40E95B760D0638A46BC11F4A97EC9318881446CDF0F02B0F564",
+      "low_sha256": "D4D95C5C88FC4E40C545967870B6C50CD8E2E088E71FB57E7FB3588C1FB6F4A5",
+      "high_sha256": "264223F363EC7B459F8264F81929848C855BF4DA60CA0906BEA4DB4E2FDF2AF9",
+      "source_sheet": "A.png",
+      "crop": [
+        1090,
+        4,
+        354,
+        354
+      ]
     },
     {
       "id": "firebolt",
       "kind": "spell",
       "name": "파이어 볼트",
-      "source_size": 1254,
+      "source_size": 354,
       "logical_size": 56,
       "high_size": 224,
-      "source_sha256": "1AF08071058B90897A3D0289495A4B58180F67CC96F1CA4137A7351CB8DF348D",
-      "low_sha256": "0889E1B45282A8AAF1EE28BB31DAE292EE15EDFB01D79F4A929377079F5BC1FC",
-      "high_sha256": "D0C799C870DE2F12AC347693D8AC866D079A3694322741FFA665C667CC0CFE88"
+      "source_sha256": "F89B8458D068B7FEC5E51A652C33773D50E459B598BA1694A057EB2F5387F4EA",
+      "low_sha256": "8B5803D5918882B36D3BCA147F63FB2DE829CB9CD9DABD9B45D2E606B4D3128E",
+      "high_sha256": "25B7EF83EDC4C4200B8C87ED111C2011BE76DA137FEB1DF4D70A0FE3A20CC2B9",
+      "source_sheet": "D.png",
+      "crop": [
+        728,
+        4,
+        354,
+        354
+      ]
     },
     {
       "id": "fire_wall",
       "kind": "spell",
       "name": "파이어 월",
-      "source_size": 1254,
+      "source_size": 354,
       "logical_size": 56,
       "high_size": 224,
-      "source_sha256": "F30D9332BA11C5A28E4D0595BF02D367B2D04EE85C828333A5D3C4F781E49908",
-      "low_sha256": "93A9C0FD752F3F7CC42ECC24922093F331CD3A8B3D4E986438E740D2470B0FC1",
-      "high_sha256": "730B83A39A1230AF4DCE4FF1861CDC00C1ADC2E8E3D17256C535EF81C88626D0"
+      "source_sha256": "C9ABC6844687D40E95B760D0638A46BC11F4A97EC9318881446CDF0F02B0F564",
+      "low_sha256": "DF3425B3E6EA2430DD74AC7F7CC44D2CC5754F97492C3CF1B07B851969487837",
+      "high_sha256": "6EFBECA8D767FCD9E942118A88A4E8BAEF201CB01A74D8978A94113298A213CB",
+      "source_sheet": "A.png",
+      "crop": [
+        366,
+        4,
+        354,
+        354
+      ]
     },
     {
       "id": "flame_wave",
       "kind": "spell",
       "name": "플레임 웨이브",
-      "source_size": 1254,
+      "source_size": 305,
       "logical_size": 56,
       "high_size": 224,
-      "source_sha256": "482EF138EA8ED4CCE7FFF5059686188137255485CC9B186CD01C6FE47ADC893A",
-      "low_sha256": "40DFB70364E9EF13C76785CFA151914DD415BE95DFE1E628F2512941B445105B",
-      "high_sha256": "088A9679279D27E93E190AD23C79B3794754A083415243543C14F43E848A278C"
+      "source_sha256": "3E92CAE67E59362EA190E25440DA11D0ED1A823F0406CBC270377AB19701958E",
+      "low_sha256": "351B168E892D1AD48F4814AAF707444A3472A38DADD18404AAA2F74125798562",
+      "high_sha256": "0345E9CFD81F4B07521B1D3B6F1D87F10BFAC56C741C79C7E529FEDA9D3F7345",
+      "source_sheet": "C.png",
+      "crop": [
+        318,
+        631,
+        305,
+        305
+      ]
     },
     {
       "id": "frost_nova",
       "kind": "spell",
       "name": "프로스트 노바",
-      "source_size": 1254,
+      "source_size": 354,
       "logical_size": 56,
       "high_size": 224,
-      "source_sha256": "2F19041B7CEBE1539DF1A34AD9615880C5AF3C6AAADD5E4DAA882637D3E22EF2",
-      "low_sha256": "C0C1D8BB1BB5CC8420DBE12470D2D804B49E621C7548ED6A4875671E3968494E",
-      "high_sha256": "CB276F4AE2542B831754E86A19F4E7A08359770E01B6F5A63105858944F32B22"
+      "source_sha256": "F89B8458D068B7FEC5E51A652C33773D50E459B598BA1694A057EB2F5387F4EA",
+      "low_sha256": "4E0A763B33D02968CFA3B3B00A0AF889E8F8BA82B98055A33B103576D996721A",
+      "high_sha256": "45DFC502DBCB881946662E93AFE3C0C12220098FD3269077C5CD2C42DA0F970C",
+      "source_sheet": "D.png",
+      "crop": [
+        366,
+        728,
+        354,
+        354
+      ]
     },
     {
       "id": "frozen_orb",
       "kind": "spell",
       "name": "프로즌 오브",
-      "source_size": 1254,
+      "source_size": 354,
       "logical_size": 56,
       "high_size": 224,
-      "source_sha256": "E7F1FBB1DD58FC7351A5E1553B29113D9C03663DA3EBD8CFC948577EC5DEAD35",
-      "low_sha256": "77A2211D8C1ADD393A56C343E1F19B38658BE55DA7217B62BF9A7E7671E0481C",
-      "high_sha256": "712CB62920342BA427DFA0EECFCEE28B6170A2CB18510BA230305B50904984F0"
+      "source_sha256": "F89B8458D068B7FEC5E51A652C33773D50E459B598BA1694A057EB2F5387F4EA",
+      "low_sha256": "60806525AD47229F2F3929A892B691CB65A79BB4B529C45A849E59D825D2E540",
+      "high_sha256": "D72E4B959BFD90E717E3234BC7D2093E097CEB6D332984059307F39EF9B381F7",
+      "source_sheet": "D.png",
+      "crop": [
+        728,
+        728,
+        354,
+        354
+      ]
     },
     {
       "id": "glacial_spike",
       "kind": "spell",
       "name": "글레이셜 스파이크",
-      "source_size": 1254,
+      "source_size": 354,
       "logical_size": 56,
       "high_size": 224,
-      "source_sha256": "9C0F791E2B3599C3CF3582B416E1CFD01C5C0FC1DAAABEB491D350A00B2B2A00",
-      "low_sha256": "7E5D35FF74CFACF4406446EA05920249FF01C7E42205C5D0D478A42928F0A391",
-      "high_sha256": "C21B9BD2D9CBDCBD836EA2675ADBD6A5DF29D28C13A7F4E202562ACA429C282B"
+      "source_sha256": "C9ABC6844687D40E95B760D0638A46BC11F4A97EC9318881446CDF0F02B0F564",
+      "low_sha256": "3994ECF33AFC277B8FE7C77ADA43CDC9044932537568B5134F7C117AB7BC8E1A",
+      "high_sha256": "C8C88752E82CB9614FBA934EA435C2C583CD00F2C31F5199193C32FFB223E15F",
+      "source_sheet": "A.png",
+      "crop": [
+        366,
+        728,
+        354,
+        354
+      ]
     },
     {
       "id": "golem",
       "kind": "spell",
       "name": "골렘",
-      "source_size": 1254,
+      "source_size": 305,
       "logical_size": 56,
       "high_size": 224,
-      "source_sha256": "95638B3290A5E7DCC7F7FF37F746DF19D71E4E23269EE4EEA4DADDA9803C0AC2",
-      "low_sha256": "C7F5630F35429870C38D732A7EE7DD0D634F58AC013E6AFB35031FAEE2FF67C4",
-      "high_sha256": "242560FD852B0247423B0B680A545EC5C836D075C6DFFC5C879222FCC476DFC4"
+      "source_sha256": "3E92CAE67E59362EA190E25440DA11D0ED1A823F0406CBC270377AB19701958E",
+      "low_sha256": "E6EB3236D1F3B7FBE51BA336C673948D1D1FA7BA3D26C80054CD12E11A7F8C6A",
+      "high_sha256": "D3CC0B9F993C9EDBF0E472869C36F77E0B776086461AF2301DB0A19537DD38C4",
+      "source_sheet": "C.png",
+      "crop": [
+        944,
+        318,
+        305,
+        305
+      ]
     },
     {
       "id": "hurricane",
       "kind": "spell",
       "name": "허리케인",
-      "source_size": 1254,
+      "source_size": 354,
       "logical_size": 56,
       "high_size": 224,
-      "source_sha256": "191BF9ECA6BEDC26C34BCDE953FC206164C6A13AAC0245826D23A25DB43B25A2",
-      "low_sha256": "0AF44764CB08862E3C2743ABE417DFA9AFFB3A25790B07557FE85338F13D1CE3",
-      "high_sha256": "496015730B5AE4FF46E62B7C15587EFC0879AB5B33642112DB04C5C562E6E0EE"
+      "source_sha256": "F89B8458D068B7FEC5E51A652C33773D50E459B598BA1694A057EB2F5387F4EA",
+      "low_sha256": "F31051519CCBF97AE4C8E84E1F92D24C99F9BB7EEDF65B029BF35F292DB44F2F",
+      "high_sha256": "5E15C465782EEE2399BA5D99E4A3D6020CFD8B3BCDA41ECCB0C12EBB9DF42401",
+      "source_sheet": "D.png",
+      "crop": [
+        4,
+        728,
+        354,
+        354
+      ]
     },
     {
       "id": "hydra",
       "kind": "spell",
       "name": "하이드라",
-      "source_size": 1254,
+      "source_size": 354,
       "logical_size": 56,
       "high_size": 224,
-      "source_sha256": "8CFD8DA3E80FE850450BC4A43FE36EA6A867E15C3C18115BA9E98BD699D89294",
-      "low_sha256": "4D83747E4573AF5099C6DBAD33DA1D5090328BFC61923B566EA6F74BB38F7AC8",
-      "high_sha256": "210557765CA8915EB2603CFCDC6E12BBA03061E6850F983CA21455B55BBD796B"
+      "source_sha256": "C9ABC6844687D40E95B760D0638A46BC11F4A97EC9318881446CDF0F02B0F564",
+      "low_sha256": "B07D859FAAD92B1F3D7643079307B63105D4845BBCA7E431D3EA3DCA0D979185",
+      "high_sha256": "8D804191235DABE557FACD7D63C94E5FAB4554C37428180ABA36D60796B04BFF",
+      "source_sheet": "A.png",
+      "crop": [
+        4,
+        366,
+        354,
+        354
+      ]
     },
     {
       "id": "ice_blast",
       "kind": "spell",
       "name": "아이스 블라스트",
-      "source_size": 1254,
+      "source_size": 354,
       "logical_size": 56,
       "high_size": 224,
-      "source_sha256": "14E0F3F3F45493135841F036256A2003C997B273739AA0B508EC8686D2B52C9D",
-      "low_sha256": "369317BA96225F3672733956913B8A1A972CC5FB9097F8D38E2EEF33489D8360",
-      "high_sha256": "81EF2938851DCF6C9967E84FFC5DB5662BB343588F5516F345A2E07F18050D3B"
+      "source_sha256": "F89B8458D068B7FEC5E51A652C33773D50E459B598BA1694A057EB2F5387F4EA",
+      "low_sha256": "50CDD6E8ADB875F77DBC5E8354296E53A177E4C3050CA23B9D31D04E6838FAAA",
+      "high_sha256": "8866E6DED3D94BEF06F43578B954F688B4A66D34A65C2BDC3CA0A90B46478204",
+      "source_sheet": "D.png",
+      "crop": [
+        1090,
+        728,
+        354,
+        354
+      ]
     },
     {
       "id": "ice_bolt",
       "kind": "spell",
       "name": "아이스 볼트",
-      "source_size": 1254,
+      "source_size": 354,
       "logical_size": 56,
       "high_size": 224,
-      "source_sha256": "E11B418C4C4617F2D8953FF77301627B0A4B70130BCD577A672B5D0C43DA7BEA",
-      "low_sha256": "D07AAB8FD765959401DBBEB43A887D3F9DC83B7BB399BBB6EA598B034AF8B4B7",
-      "high_sha256": "3D673FCBFCAAE6FE520282F330C71B1FA0D20AF695A7C873542D67A758DBA2FC"
+      "source_sha256": "C9ABC6844687D40E95B760D0638A46BC11F4A97EC9318881446CDF0F02B0F564",
+      "low_sha256": "DE32A9FD8FBC8305C878E918115CCF998C4B8ADB7BB9D56E72DBE6A0ACD08CA8",
+      "high_sha256": "A16C607B6894DFB06290C9C85D0331F85A3572D6A87EA0FC20898FF80D56C58A",
+      "source_sheet": "A.png",
+      "crop": [
+        728,
+        366,
+        354,
+        354
+      ]
     },
     {
       "id": "inferno",
       "kind": "spell",
       "name": "인페르노",
-      "source_size": 1254,
+      "source_size": 354,
       "logical_size": 56,
       "high_size": 224,
-      "source_sha256": "EDDAF9607419450E37FF163BB1C544EC693F298B1489F9F53E127EAA2DD73BDC",
-      "low_sha256": "25E9DB849724B2D28033E2173D8539396B49EDB5C73B80C6EAC092BBB774B616",
-      "high_sha256": "C96ADFB2F5FD313F4FD8C1433B34C5395E6E13028D7DCDE85D1EE365E760E99D"
+      "source_sha256": "F89B8458D068B7FEC5E51A652C33773D50E459B598BA1694A057EB2F5387F4EA",
+      "low_sha256": "ECAA623E4B065AC2740AEC0149BBA3BE0A97C28DBBE67E80664388E64E0410FF",
+      "high_sha256": "49D8E18B679FC5B550C7285A79BC46C3608E3BFD03891B42C394CE1F64A0D92F",
+      "source_sheet": "D.png",
+      "crop": [
+        366,
+        4,
+        354,
+        354
+      ]
     },
     {
       "id": "lightning",
       "kind": "spell",
       "name": "라이트닝",
-      "source_size": 1254,
+      "source_size": 354,
       "logical_size": 56,
       "high_size": 224,
-      "source_sha256": "674AFC7DBF84B6D7378DD1B1F5038D2E225ED0A6353A1F6AFC2C8F32859CB970",
-      "low_sha256": "D06A3A14503A3D3899CC03023D85CFAC7FDA1D37D43B4A03C463561E6DF47952",
-      "high_sha256": "731D68839B1B2F2D45B875B762CEC7063DE970396D82BEE0AC9E530674BAEAF1"
+      "source_sha256": "2D8103F51A39B419CB6987E761E1DED2DC2EEA66FAF2D2086F9BE2A1FA7785F8",
+      "low_sha256": "4BD8A848FC32B2E3BD94E8B9CAA52649B8B3F0719C369493058F1D8F900B8ECC",
+      "high_sha256": "0C8E532310F71873D8CAAA266A82D606E579F24F2176E50AADCD1FAD851FFAE8",
+      "source_sheet": "B.png",
+      "crop": [
+        366,
+        4,
+        354,
+        354
+      ]
     },
     {
       "id": "lightning_wall",
       "kind": "spell",
       "name": "라이트닝 월",
-      "source_size": 1254,
+      "source_size": 354,
       "logical_size": 56,
       "high_size": 224,
-      "source_sha256": "FD9282066E8DC3A0C75808D6B2192C73DBBA6B3AE359E369F0139CB3E7F7743D",
-      "low_sha256": "3ED668BBEC2BC54472AF475471598FE311074BBE1CE108D063AE1DF0DF83C004",
-      "high_sha256": "111BB911D963E824768F0E6E629E402170074DFFC3FB4FECD2A20C3EEB5058D2"
+      "source_sha256": "F89B8458D068B7FEC5E51A652C33773D50E459B598BA1694A057EB2F5387F4EA",
+      "low_sha256": "C57CF2402325BE6887F2992CB33748A3041CF60B2A52BA91567618F4F4A8E27A",
+      "high_sha256": "6B0BC042A2F099043DFCA4C39BC1D750764C3BD611BBE7F7F3FCD2B8D1901025",
+      "source_sheet": "D.png",
+      "crop": [
+        366,
+        366,
+        354,
+        354
+      ]
     },
     {
       "id": "lower_resist",
       "kind": "spell",
       "name": "로워 레지스트",
-      "source_size": 1254,
+      "source_size": 305,
       "logical_size": 56,
       "high_size": 224,
-      "source_sha256": "EECBA18E64267AF64AD726AD17F80205CD354F184E3563390ACC22926095E12A",
-      "low_sha256": "E838F91F8F899156BD39543DD1A1C5DB1C31B5D45FEE87BE4E57121447897673",
-      "high_sha256": "CA8CBE947CB3F8A34F3077DBADC28B609A1264B1B14CD6312147B032F7FCA7CB"
+      "source_sha256": "3E92CAE67E59362EA190E25440DA11D0ED1A823F0406CBC270377AB19701958E",
+      "low_sha256": "F6AEE18453365DE52C3AE9D32D56F7CC78AC98FAF88BEAB3EAF25F7C94BA1A93",
+      "high_sha256": "5A097061844237D3E341B9A7DE897A8852F7F28DC397A0A93A384ECAB65A37EC",
+      "source_sheet": "C.png",
+      "crop": [
+        318,
+        944,
+        305,
+        305
+      ]
     },
     {
       "id": "meteor",
       "kind": "spell",
       "name": "메테오",
-      "source_size": 1254,
+      "source_size": 354,
       "logical_size": 56,
       "high_size": 224,
-      "source_sha256": "94F7CB4328A3F514A7D1D0FAF098AB41F492C1E9CB03D2F74D2D05018B5E6ED9",
-      "low_sha256": "0E5327B2D0D30BBBD0B709A15678821B29457082449AC11E7EB56F6C5A77DC5B",
-      "high_sha256": "F1541E1B552FBDB17C475441F9D3D760C61FF799F1DB0CB9B07FF431807D16F2"
+      "source_sha256": "F89B8458D068B7FEC5E51A652C33773D50E459B598BA1694A057EB2F5387F4EA",
+      "low_sha256": "76DC945219301463C5B65863E4E88C8A444CA9A17AB6185C7E28ED26E32B059B",
+      "high_sha256": "A7825C0350D6026DCD832284930346BDCD024B34372A87D732E724648C44F795",
+      "source_sheet": "D.png",
+      "crop": [
+        1090,
+        4,
+        354,
+        354
+      ]
     },
     {
       "id": "nova",
       "kind": "spell",
       "name": "노바",
-      "source_size": 1254,
+      "source_size": 354,
       "logical_size": 56,
       "high_size": 224,
-      "source_sha256": "14E0197F309F32F471D7DCE1A034B49FAF56BDA370B1FA5555BABAAAA6E5BE6F",
-      "low_sha256": "4651ED08C1C64680F1C98DFBADEEF4034AC8F3235D970FA95DC5AB74C0142451",
-      "high_sha256": "4108E1BF3424497A7B4A75C0019FF1F7877888ACCBED15805FCEBE4F36F1894B"
+      "source_sha256": "2D8103F51A39B419CB6987E761E1DED2DC2EEA66FAF2D2086F9BE2A1FA7785F8",
+      "low_sha256": "12F157728DF45674485B3A91BB2F9EC6FDEE3B5C5359835977119D13AC406459",
+      "high_sha256": "B1C74BA955E74CBA46E05BB04F5763FB706FD5D0D49BCC9C1D4E51F60CA5FDF1",
+      "source_sheet": "B.png",
+      "crop": [
+        1090,
+        4,
+        354,
+        354
+      ]
     },
     {
       "id": "poison_explosion",
       "kind": "spell",
       "name": "포이즌 익스플로전",
-      "source_size": 1254,
+      "source_size": 305,
       "logical_size": 56,
       "high_size": 224,
-      "source_sha256": "C7BEC9CB587817ECFC84505277C3A465F10DCDDFB38D65EBE1085CF1B3564F4E",
-      "low_sha256": "BFD4C816D3E682497C0A335AD87027FD6040949E99B9FAFDADEFBCB443483A26",
-      "high_sha256": "53A7B3006090EF560111ACE5D1BBF3D152B5E6E0C9144F64E0C4DB73AC0C6FE6"
+      "source_sha256": "3E92CAE67E59362EA190E25440DA11D0ED1A823F0406CBC270377AB19701958E",
+      "low_sha256": "AE3AF2E89076AB18BC780ECCFE58A5192185DA00F0C4FBC4FE8D14162760F9DA",
+      "high_sha256": "12901AFB53AD28EE4C6D153C3B21715A9737F713AE88DA4BE647159393BA3F4A",
+      "source_sheet": "C.png",
+      "crop": [
+        631,
+        631,
+        305,
+        305
+      ]
     },
     {
       "id": "poison_nova",
       "kind": "spell",
       "name": "포이즌 노바",
-      "source_size": 1254,
+      "source_size": 305,
       "logical_size": 56,
       "high_size": 224,
-      "source_sha256": "F517107FF43E0CEB51DA13139FF9A07FDE42E3E6D3F36C630A3E4595B5258926",
-      "low_sha256": "80B6C3CD2C3F176E0278890CDE28F088A2BB7808DE97C6CFE8B0CDABFFB0F188",
-      "high_sha256": "758291CE5C3E2E96D8C9DD0BBCFEFF7DC7C7A2C575A2824E9A74C29DCF3A120D"
+      "source_sha256": "3E92CAE67E59362EA190E25440DA11D0ED1A823F0406CBC270377AB19701958E",
+      "low_sha256": "D3FEBB5AA5FC4F8DCA8782FDE0FBF8068F437D7C667BD79969FB0C1C4F46CBA0",
+      "high_sha256": "E2C00D612F53989CA19B9437EDA9F62ECF9FABBECAB82BB44DF36AA88EF08456",
+      "source_sheet": "C.png",
+      "crop": [
+        944,
+        631,
+        305,
+        305
+      ]
     },
     {
       "id": "stone_curse",
       "kind": "spell",
       "name": "스톤 커스",
-      "source_size": 1254,
+      "source_size": 305,
       "logical_size": 56,
       "high_size": 224,
-      "source_sha256": "5B8D547AC662BFF087F1C6462C9D2AC796A5060057A54CF6EBE6F1685FA5FAF6",
-      "low_sha256": "336AA552338855894C14861E17BC5FC06DC166B093D5F394549CBCB71697D547",
-      "high_sha256": "3CF425A58D9B0EDF924E143EF867F81F09C7F34B8A9A703669B381B3E3033E55"
+      "source_sha256": "3E92CAE67E59362EA190E25440DA11D0ED1A823F0406CBC270377AB19701958E",
+      "low_sha256": "2D4F6621A79551791FF46294D8819493649F672284FBDAACA2B7D75B4A279BFB",
+      "high_sha256": "A213A4E2C1429EE174911A2CA2473BA142DE440648A91B34146B1134BEF01EB3",
+      "source_sheet": "C.png",
+      "crop": [
+        631,
+        944,
+        305,
+        305
+      ]
     },
     {
       "id": "teeth",
       "kind": "spell",
       "name": "티스",
-      "source_size": 1254,
+      "source_size": 305,
       "logical_size": 56,
       "high_size": 224,
-      "source_sha256": "4F1ECE075A0A12B1193C8ADBBF4987B9409FA90586999717FA7B6DF052E24138",
-      "low_sha256": "30FBABD86AF8B60DC981B7D7B8A4A46B196D94CCBC3105D8807BB2CBDE4E39AC",
-      "high_sha256": "1422DB12E14F87CE320AB63188E77CCC7448B77AEBC4C632804C1E4B5A6472AC"
+      "source_sha256": "3E92CAE67E59362EA190E25440DA11D0ED1A823F0406CBC270377AB19701958E",
+      "low_sha256": "957905EE24B8B3CB301ECF5E435B229C326B6F2441961D2EBB7A73F99C705934",
+      "high_sha256": "E4A4510C225B1E5C33FDADCB93FCF66D97570D862F4B2C820A4D1A03C05E79E5",
+      "source_sheet": "C.png",
+      "crop": [
+        631,
+        318,
+        305,
+        305
+      ]
     },
     {
       "id": "thunder_storm",
       "kind": "spell",
       "name": "썬더 스톰",
-      "source_size": 1254,
+      "source_size": 354,
       "logical_size": 56,
       "high_size": 224,
-      "source_sha256": "132E48C6D93497767BFD509FC351A1D308F61890754225EF11BFDE6A0EB284E2",
-      "low_sha256": "7041959B129B67C28DBC5C664FCE04B39355B4B7BE766D99A4FE5D5645E89591",
-      "high_sha256": "2025EA49221745939A646687F7CBC0B5D864F903F43A1B3748C304DF6356382B"
+      "source_sha256": "F89B8458D068B7FEC5E51A652C33773D50E459B598BA1694A057EB2F5387F4EA",
+      "low_sha256": "90D245CCBAD580A7CE1DFFCFA691EC5A91BF1FE104E6934C620B474A1C1E4989",
+      "high_sha256": "6156CE6E1423A74FC37E345DF21C776DB7B79A70D6236899270ADBA883B83CDD",
+      "source_sheet": "D.png",
+      "crop": [
+        728,
+        366,
+        354,
+        354
+      ]
     },
     {
       "id": "tornado",
       "kind": "spell",
       "name": "토네이도",
-      "source_size": 1254,
+      "source_size": 354,
       "logical_size": 56,
       "high_size": 224,
-      "source_sha256": "1AA47797C06A6345E9A9540B9655AA4105FDECA24C3C2DB205803EFA97C608DA",
-      "low_sha256": "DDA92FBF2E4F7E26686FF9CA64FDCB60229DC58ED8C3CDAA1304352DE061F425",
-      "high_sha256": "2583ED990E8786EB4E5F48FD72A7C1101A36A2FB5DA3044DCA8E8E785A8685A6"
+      "source_sha256": "2D8103F51A39B419CB6987E761E1DED2DC2EEA66FAF2D2086F9BE2A1FA7785F8",
+      "low_sha256": "BE31886AD9E62E531C737A035DF8A2FC8036054BFFBD39FDBAFF794AC6888E2E",
+      "high_sha256": "91680E54673BD0C2A2C9677EA4C24D99A43125FB42707A6AB2163A097C9203A0",
+      "source_sheet": "B.png",
+      "crop": [
+        366,
+        728,
+        354,
+        354
+      ]
     },
     {
       "id": "twister",
       "kind": "spell",
       "name": "트위스터",
-      "source_size": 1254,
+      "source_size": 354,
       "logical_size": 56,
       "high_size": 224,
-      "source_sha256": "3AF4922872D8F57B94709BEFC1B258E28025BD5C41F9448CD9F5BCEE1EBFEBBA",
-      "low_sha256": "DCAA834912877B3B55238CA2EC004AEF9889A1AE6528AFD680730853FAA9D90B",
-      "high_sha256": "1AD6B59438F2694E765A9473CA9FE4CBF35F4E009210D57E940C55FCED91BAC1"
+      "source_sha256": "2D8103F51A39B419CB6987E761E1DED2DC2EEA66FAF2D2086F9BE2A1FA7785F8",
+      "low_sha256": "A9B71BE45884169B91CD554A3B179F7E4551E6FFE3A8FE6F2A50DECC67338E57",
+      "high_sha256": "E79E69DCFFB386F191F7D6D1EA2A6759A87E8710C10C6F58916F9AE948FA72CB",
+      "source_sheet": "B.png",
+      "crop": [
+        1090,
+        366,
+        354,
+        354
+      ]
     },
     {
       "id": "vortex",
       "kind": "spell",
       "name": "볼텍스",
-      "source_size": 1254,
+      "source_size": 354,
       "logical_size": 56,
       "high_size": 224,
-      "source_sha256": "6C47C8A04DF62EF456C92013D113F573BA91E005DE256F2AA8AED5216E0EBFC1",
-      "low_sha256": "268B866508E695A380C68DA4D1A117C8955A4E5B8743BF97FF14BDBDCB1E0614",
-      "high_sha256": "5B82818F9D20CCEDBEFD7E02F43521718555500225B9C2E59469D47AED96ECDB"
+      "source_sha256": "2D8103F51A39B419CB6987E761E1DED2DC2EEA66FAF2D2086F9BE2A1FA7785F8",
+      "low_sha256": "FE47321FEE0EC7D963FEBEB049D2AC555EA97B94843DDE49C470D3A16BE0DC6A",
+      "high_sha256": "75A425233BC27B1669C944E33637E65C04E067B2A88E68919A5F64792C5549C4",
+      "source_sheet": "B.png",
+      "crop": [
+        728,
+        728,
+        354,
+        354
+      ]
     },
     {
       "id": "weaken",
       "kind": "spell",
       "name": "위큰",
-      "source_size": 1254,
+      "source_size": 305,
       "logical_size": 56,
       "high_size": 224,
-      "source_sha256": "45214B7DDDC078C53969AA4CEEDC3CCC4913DEE39E6DC1D70E8FED7FBBAFD2CA",
-      "low_sha256": "9BE9296EE7CF2AD5559F9AE8B4C368BB36BFC9454B9019DF9DEC1DD1D7E95AA6",
-      "high_sha256": "9361476B4313518164654288E13DD47533F54DD5EECF9C9D060D909650999B26"
+      "source_sha256": "3E92CAE67E59362EA190E25440DA11D0ED1A823F0406CBC270377AB19701958E",
+      "low_sha256": "646664C21E19633216C8365509069ABFF814C53114A7149138D8B0D4CA91A023",
+      "high_sha256": "DC29DBAC3D1DD75135422D1C296BED6911C9E8796FDD4C337F66C3B8E3BCD09E",
+      "source_sheet": "C.png",
+      "crop": [
+        944,
+        944,
+        305,
+        305
+      ]
     },
     {
       "id": "fire_mastery",
@@ -591,14 +864,46 @@
     },
     {
       "id": "teleport",
-      "kind": "ability",
-      "name": "순간이동",
-      "source_size": 1254,
+      "kind": "spell",
+      "name": "텔레포트",
+      "source_size": 354,
       "logical_size": 56,
       "high_size": 224,
-      "source_sha256": "171D83AE940D3D080486C7FEEA02B13D16FAF061C95B2DBB88380BB3BF85E007",
-      "low_sha256": "6A6C40A20CA9E3D6AF8E7A82E710F8A5C47AD731996E8E2F031F29AD7FDD0BFE",
-      "high_sha256": "14EBCBF4446062A859691565DD122F1F0C84BD2042E40A5A2BB47152B0729B95"
+      "source_sha256": "F89B8458D068B7FEC5E51A652C33773D50E459B598BA1694A057EB2F5387F4EA",
+      "low_sha256": "4E0C4C00AC5BB9C9D0949A91ED7928D8492B09AB833E6DFE71494EBEBBCEC2D8",
+      "high_sha256": "08F2D3DD519C3BF2B5C18F6AC2DD60F412BB9DA8DCB28B4AAEED52DB7369B26E",
+      "source_sheet": "D.png",
+      "crop": [
+        1090,
+        366,
+        354,
+        354
+      ]
+    },
+    {
+      "id": "dodge",
+      "kind": "ability",
+      "name": "회피",
+      "source_size": 354,
+      "logical_size": 56,
+      "high_size": 224,
+      "source_sha256": "F89B8458D068B7FEC5E51A652C33773D50E459B598BA1694A057EB2F5387F4EA",
+      "low_sha256": "3944A64D13FF5E9F675E0427C1C1B0B12BCEAFFCEA5C1C273E8B42F10A23DA3B",
+      "high_sha256": "A9986E89B60EFCAFD2DCCACC246C049E411A9CADC86941916376C4B042859BFD",
+      "source_sheet": "D.png",
+      "crop": [
+        4,
+        4,
+        354,
+        354
+      ]
     }
-  ]
+  ],
+  "source_folder": "spell-icons-20261220-005117",
+  "sheet_prompts": {
+    "A": "Use case: stylized-concept. Make ONE production game texture atlas, landscape 4:3. EXACTLY 4 columns × 3 rows of twelve EQUAL SQUARE tiles, edge-to-edge. No margins, borders, frames, lines or gutters. Grid centers x 12.5%,37.5%,62.5%,87.5%; y 16.67%,50%,83.33%. Each square is a different, striking, polished painterly gothic fantasy spell icon, clearly legible when shrunk to 28px. A unified art direction of an ancient ossuary grimoire: sculptural, carved dark metal and luminous enamel reliquary art erupting into tangible elemental energy, chunky dimensional relief forms, bold cut silhouettes, sweeping motion, razor sharp bright edges and selectively placed extremely thin antiqued gilt filigree tracing parts of each subject. High contrast, dramatic directional light, single very bright focal point per icon, sparse embers. Very dark near black engraved slate behind each, subtle arcane etching, slightly colored atmosphere at center. NO UI text, letters, numbers, labels, people unless requested, logos, outer decoration, separators or boxes. No flat vectors, no cartoons. Main motif should fill the central 78 percent of each cell, with breathing room on all sides, darkest at the four corners; each tile fully independent, never touches another tile. Perfect grid. Read each row from left to right. Row 1 — rich scarlet orange with white-hot golden cores. (1) FIRE BOLT one thin barbed molten arrow of magical flame streaks diagonally UP RIGHT leaving a tapered red tail. (2) FIRE WALL a broad horizontal scorched stone ledge with a continuous wall of vertical flames rising in a row. (3) INFERNO a single ferocious horned bronze dragon head in profile at upper left breathing a wide cone of fire down right. (4) FIREBALL a perfectly round solid ball of glowing lava, interrupted by curved dark streaks of black crust with flames whipping around its edge.\nRow 2 — first two fire, next two ice. (1) HYDRA exactly three distinct roaring fiery serpent heads on curving necks spreading from a shared base like a trident. (2) METEOR heavy angular BLACK cracked volcanic boulder descending steeply DOWN LEFT with a blazing long orange plume behind, about to crash. (3) ICE BOLT two parallel separate slender arrow-like icy blue crystalline shards pointing up right side by side with pale glints. (4) ICE BLAST one big irregular faceted turquoise ice chunk shattering on the floor with a small splash of shards underneath it.\nRow 3 — glacial luminous turquoise and frosted silver white. (1) FROST NOVA a very clear radial six-point intricate razor snowflake with a white core. (2) GLACIAL SPIKE a jagged cluster of three tall blue ice stalagmites erupting UP from split ground, tallest central spear. (3) BLIZZARD a dark swirling storm cloud above a heavy diagonal shower of bright long hail shards down left. (4) FROZEN ORB luminous round deep turquoise ice sphere wrapped in spiked arcing silver ice bands and orbiting shards. Twelve independent unmistakably different spell silhouettes, no text.",
+    "B": "Use case: stylized-concept. Make ONE production game texture atlas, landscape 4:3. EXACTLY 4 columns × 3 rows of twelve EQUAL SQUARE tiles, edge-to-edge. No margins, borders, frames, lines or gutters. Grid centers x 12.5%,37.5%,62.5%,87.5%; y 16.67%,50%,83.33%. Each square is a different, striking, polished painterly gothic fantasy spell icon, clearly legible when shrunk to 28px. A unified art direction of an ancient ossuary grimoire: sculptural, carved dark metal and luminous enamel reliquary art erupting into tangible elemental energy, chunky dimensional relief forms, bold cut silhouettes, sweeping motion, razor sharp bright edges and selectively placed extremely thin antiqued gilt filigree tracing parts of each subject. High contrast, dramatic directional light, single very bright focal point per icon, sparse embers. Very dark near black engraved slate behind each, subtle arcane etching, slightly colored atmosphere at center. NO UI text, letters, numbers, labels, people unless requested, logos, outer decoration, separators or boxes. No flat vectors, no cartoons. Main motif should fill the central 78 percent of each cell, with breathing room on all sides, darkest at the four corners; each tile fully independent, never touches another tile. Perfect grid. Read each row from left to right. Row 1 — intense lapis-blue and electric white, indigo shadows. (1) CHARGED BOLT three small separate white cored balls trailing forks of electricity in a fan-shaped volley rushing towards viewer. (2) LIGHTNING one thick jagged brilliant white Z-shaped lightning bolt cracking down left, bright blue corona. (3) CHAIN LIGHTNING three distinct silver metal skulls in a triangle linked by crooked branching electric arcs jumping from one to the next. (4) NOVA a blazing circular blue electrical shockwave, bright crackling arcs around the ring and dark hollow center.\nRow 2 — first three are lapis-blue lightning spells. (1) LIGHTNING WALL a solid horizontal barrier of electricity spanning between two vertical pointed gothic metal pylons. (2) TELEPORT hooded shadow sorcerer stepping out of a vertical electric blue rift trailing spectral afterimage. (3) THUNDER STORM imposing glowering storm deity face emerging from a thundercloud, two glowing white eyes, lightning bolts descending from its beard. (4) TWISTER three tiny separate pale sage silver whirlwind funnels in a cluster throwing up leaves.\nRow 3 — wind silvery verdigris, jade and pale ivory highlights in first 3. (1) CYCLONE ARMOR front facing ornate pointed bronze shield enveloped in swirling white wind. (2) TORNADO one huge twisting white funnel, wider at top, ripping chunks of stone from ground. (3) VORTEX seen from above a flat tight inward turbulent mint spiral of debris sucked into a deep black hole. (4) HURRICANE a sinister ancient wind god face in jade stormclouds exhaling a roaring gust with windblown leaves diagonally down right. Twelve independent unmistakably different spell silhouettes, no text.",
+    "C": "Use case: stylized-concept. Make ONE production game texture atlas, SQUARE 1:1. EXACTLY 4 columns × 4 rows of sixteen EQUAL SQUARE tiles, edge-to-edge. No margins, borders, frames, lines or gutters. Grid centers x 12.5%,37.5%,62.5%,87.5%; y 12.5%,37.5%,62.5%,87.5%. Each square is a different, striking, polished painterly gothic fantasy spell icon, clearly legible when shrunk to 28px. A unified art direction of an ancient ossuary grimoire: sculptural, carved dark metal and luminous enamel reliquary art erupting into tangible elemental energy, chunky dimensional relief forms, bold cut silhouettes, sweeping motion, razor sharp bright edges and selectively placed extremely thin antiqued gilt filigree tracing parts of each subject. High contrast, dramatic directional light, single very bright focal point per icon, sparse embers. Very dark near black engraved slate behind each, subtle arcane etching, slightly colored atmosphere at center. NO UI text, letters, numbers, labels, people unless requested, logos, outer decoration, separators or boxes. No flat vectors, no cartoons. Main motif should fill the central 78 percent of each cell, with breathing room on all sides, darkest at the four corners; each tile fully independent, never touches another tile. Perfect grid. Read each row from left to right. Row 1 — (1) AMPLIFY DAMAGE a bone skull pierced through the forehead by a huge blood-red barbed downward sword. (2) ARCANE ORBIT three separate luminous violet orbs revolving in slim gold elliptical orbit paths around a bright star. (3) BLESSED HAMMER massive winged gold warhammer glowing holy ivory light. (4) BLOOD STAR a brilliant crimson eight-pointed star made of liquid blood around a blood-red cabochon.\nRow 2 — ivory bone with smoky emerald shadows. (1) BONE SPEAR one long diagonal ivory skeletal spear tip facing upper right with vertebrae shaft. (2) BONE SPIRIT a screaming ghostly skull trailing a curving comet of spectral teal smoke. (3) TEETH fan of five separate long curved sharp ivory fangs. (4) GOLEM massive craggy clay and stone guardian bust with a square jaw and orange eyes.\nRow 3 — (1) CORPSE EXPLOSION skull shattering in a violent molten red explosion, pieces flying. (2) FLAME WAVE one large curling ocean wave entirely made of orange flame. (3) POISON EXPLOSION venomous toxic green skull bursting in an acidic splash. (4) POISON NOVA bright sickly lime expanding vapour ring studded with small droplets, dark hole in center.\nRow 4 — ominous curse icons. (1) DECREPIFY sinister robed skeletal hand holding tilted silver hourglass pouring violet sand. (2) LOWER RESIST a broken cracked purple glowing shield split in two. (3) STONE CURSE beautiful petrified silver-grey cracked screaming stone statue head, glowing amber eyes crumbling away. (4) WEAKEN a clenched fist bound by heavy chains with crimson light seeping between the fingers. Sixteen independent unmistakably different spell silhouettes, no text.",
+    "D": "Use case: stylized-concept. Make ONE production game texture atlas, landscape 4:3. EXACTLY 4 columns × 3 rows of twelve EQUAL SQUARE tiles, edge-to-edge. No margins, borders, frames, lines or gutters. Grid centers x 12.5%,37.5%,62.5%,87.5%; y 16.67%,50%,83.33%. Each square is a different, striking, polished painterly gothic fantasy spell icon, clearly legible when shrunk to 28px. A unified art direction of an ancient ossuary grimoire: sculptural, carved dark metal and luminous enamel reliquary art erupting into tangible elemental energy, chunky dimensional relief forms, bold cut silhouettes, sweeping motion, razor sharp bright edges and selectively placed extremely thin antiqued gilt filigree tracing parts of each subject. High contrast, dramatic directional light, single very bright focal point per icon, sparse embers. Very dark near black engraved slate behind each, subtle arcane etching, slightly colored atmosphere at center. NO UI text, letters, numbers, labels, people unless requested, logos, outer decoration, separators or boxes. No flat vectors, no cartoons. Main motif should fill the central 78 percent of each cell, with breathing room on all sides, darkest at the four corners; each tile fully independent, never touches another tile. Perfect grid. Read each row from left to right. This atlas contains concrete action effects, not symbolic deities. Read left to right.\nRow 1. (1) PHYSICAL EVADE a single large sharply silhouetted full-body hooded wanderer in ragged brown cloak and leather boots, side view, very low forward evasive lunge toward right almost parallel to ground, rear leg extended, cape streaming horizontally left with two warm ivory and old gold brush-like speed streaks, dust kicking up off floor. No magic or lightning. Readably a dodging human, fills cell. (2) INFERNO diagonal roaring continuous dense orange-gold flamethrower jet spraying up-right from purple-gem staff tip at bottom left, broad ragged flame plume at top right. (3) FIRE BOLT an elongated narrow brilliant white-gold fiery comet aiming up right, small pointed molten fire head with a thin vivid red flame tail. (4) METEOR a large falling black blazing volcanic boulder making impact against a floor of dark broken stone plates with radiating fiery lava cracks.\nRow 2 electric white highlights with intense deep cobalt blue. (1) CHARGED BOLT exactly three short separate serpentine jagged electric discharges crawling on black ground in a spread fan toward viewer in perspective. No orbs or spheres. (2) LIGHTNING WALL a horizontal barricade of 4 parallel blue vertical lightning columns rising from one shared horizontal electric line. (3) THUNDER STORM a dense ominous dark thundercloud with backlit silver lining casting a vertical white lightning strike down to the floor in a starburst. No face. (4) TELEPORT two silhouettes of same hooded mage, one dissolving on the left, other materializing on the right in a blue white flash, connected by horizontal arc of current. No doorway.\nRow 3. (1) HURRICANE a tiny dark hooded silhouette in the center surrounded by three silvery jade-white wind funnels rotating around them on a large circular orbit. (2) FROST NOVA an expanding icy turquoise ring of frost on stone floor seen at a slight tilt, bursting tips of miniature ice crystals all around the edge, frosted snowflake glint at center. (3) FROZEN ORB a large bright round icy cyan crystal sphere violently spraying a spiral of needle shaped flying ice shards outward in all directions. (4) ICE BLAST jagged lumpy chunk of turquoise ice bouncing once off floor leaving a curved frosty arc and sharp chips bursting from its impact in a radial splash. No text, frames or HUD. Four columns, three rows."
+  }
 }

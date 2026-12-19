@@ -1,4 +1,4 @@
-// 고딕 스킬 아이콘 — 2026-12-06. 논리56px, 4x는 overlay-own.json에서224px로 교체.
+// 고딕 주문·패시브·회피 아이콘. 논리 56px, 4x는 overlay-own.json에서 224px로 교체.
 {
   "sprites": [
     {
@@ -941,6 +941,24 @@
       "id": "skill_icon_guardian_rune",
       "source": "grid",
       "file": "own/icons/skills/guardian_rune.png",
+      "sheet": [
+        56,
+        56
+      ],
+      "frame": [
+        56,
+        56
+      ],
+      "color_key": null,
+      "origin": [
+        28,
+        28
+      ]
+    },
+    {
+      "id": "skill_icon_dodge",
+      "source": "grid",
+      "file": "own/icons/skills/dodge.png",
       "sheet": [
         56,
         56

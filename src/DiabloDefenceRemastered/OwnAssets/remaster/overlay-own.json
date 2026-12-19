@@ -525,6 +525,10 @@
                       "scale": 4
                   },
                   {
+                      "path": "own/icons/skills/dodge.png",
+                      "scale": 4
+                  },
+                  {
                       "path": "own/icons/skills/teleport.png",
                       "scale": 4
                   },

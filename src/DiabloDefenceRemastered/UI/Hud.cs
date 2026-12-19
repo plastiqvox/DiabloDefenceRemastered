@@ -629,7 +629,7 @@ public sealed class Hud(AppServices app) : IWorldBound
 
         var r = DashBox;
         UiRelief.Slot(c, r.Inflate(1), false, 1f);
-        ItemArt.FitSprite(c, app, "skill_icon_blink_mastery", 1, Shrink(r, 2), Rgb.White, ready ? 1f : 0.4f);
+        ItemArt.FitSprite(c, app, "skill_icon_dodge", 1, Shrink(r, 2), Rgb.White, ready ? 1f : 0.4f);
         if (m.Dashing) Ui.Outline(c, r, Theme.Focus);
         if (m.BlinkDenied) Ui.Outline(c, r.Inflate(1), Theme.Red, 1f, 2f);
         BeltLabels(c, r, "Space", ready ? 1 : 0, 0);
