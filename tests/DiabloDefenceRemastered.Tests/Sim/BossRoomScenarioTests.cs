@@ -49,6 +49,21 @@ public sealed class BossRoomScenarioTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void Blackash_trap_stays_planted_before_exploding()
+    {
+        var pattern = Real.Enemies.Get("blackash").Patterns.Single(p => p.Id == "fire_trap");
+        var trap = Assert.IsType<TelegraphedBlast>(Assert.Single(pattern.Actions).Instance).Params;
+        var t = new Telegraph { Pos = new Vector2(140, 200), Duration = trap.Telegraph!.Time,
+            TimeLeft = trap.Telegraph.Time - .35f, Blast = new BlastSpec(trap.Radius, 16, trap.Effect) };
+        Assert.True(AshRainArt.TryGet(t, 0f, out var falling));
+        Assert.True(falling.Lift > 0);
+        t.TimeLeft = 1f;
+        Assert.True(AshRainArt.TryGet(t, 0f, out var stuck));
+        Assert.Equal(0f, stuck.Lift);
+        Assert.Equal(t.Pos, stuck.Foot);
+    }
+
+    [Fact]
     public void BlackashRain_LandsAtBlastCenterAndOnlyUsesProceduralFire()
     {
         var rain = Assert.Single(Real.Enemies.Get("blackash").Patterns, p => p.Id == "fire_rain");

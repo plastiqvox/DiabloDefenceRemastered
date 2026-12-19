@@ -26,7 +26,7 @@ public readonly record struct PointLight(Vector2 Pos, float Radius, Rgb Color, f
 /// 전체는 <see cref="Intensity"/>, 진행(<see cref="Progress"/>)만큼은 한 겹 더 밝게.
 /// </summary>
 public readonly record struct GroundLight(bool Line, Vector2 A, Vector2 B, float Size, float Progress, Rgb Color, float Intensity,
-                                          BossMarkKind Mark = BossMarkKind.None);
+                                          BossMarkKind Mark = BossMarkKind.None, bool RoyalSeal = false);
 
 /// <summary>
 /// 그림 모양 빛 하나(2026-11-17 사용자 요청 "마법 스펠을 광원으로 비슷한 모양으로"): 주문 그림 한 장을 <see cref="Dest"/>(월드 px — 그림 자리보다 크게 키운 사각형)에

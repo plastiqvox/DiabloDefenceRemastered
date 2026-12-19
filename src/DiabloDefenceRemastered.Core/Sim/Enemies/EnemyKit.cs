@@ -34,6 +34,7 @@ public sealed class EnemyKit
     public int[] HurtHooks { get; private set; } = [];
     /// <summary>단일 대상 근접 능력의 가장 긴 사거리 여분(두 반경 위, px). 없으면 0 — <c>TouchReach</c>.</summary>
     public float MeleeReachOver { get; private set; }
+    public int GroupMeleeSlot { get; private set; } = -1;
     /// <summary>정의 페이즈 수 + 1.</summary>
     public int PhaseCount => Phases.Length;
     /// <summary>시퀀서가 나눠 쓰는 슬롯(−1 = 순서 없음, 6.20 ③).</summary>
@@ -102,10 +103,12 @@ public sealed class EnemyKit
             var list = new List<int>();
             for (var s = 0; s < count; s++)
                 if (phases[p][s] is IAbilityPart) list.Add(s);
-            abilities[p] = [.. list];
+            // 전환 직후 추가된 일회성 패턴은 기존 반복기보다 먼저 실행한다.
+            abilities[p] = p == 0 ? [.. list] : [.. list.OrderByDescending(i => phases[p][i] is PatternAbility { Def.HpOnce: not null })];
         }
         kit.Abilities = abilities;
         kit.Positioning = Indices<IPositioningPart>(phases[0], count);
+        kit.GroupMeleeSlot = Array.FindIndex(phases[0], part => part is ChaseMelee { Params.Coordinate: true });
         kit.Auras = Indices<IAuraPart>(phases[0], count);
         kit.SpawnHooks = Indices<ISpawnHookPart>(phases[0], count);
         kit.DeathHooks = Indices<IDeathHookPart>(phases[0], count);

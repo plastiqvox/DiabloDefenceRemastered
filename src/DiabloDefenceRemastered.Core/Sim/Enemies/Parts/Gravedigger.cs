@@ -18,6 +18,11 @@ public sealed class Gravedigger(GravediggerParams p) : IAbilityPart
     public const byte Sweep = 0, Return = 1, Slam = 2, Dig = 3;
     public const float ThrowMin = 142f, Crater = 38f;
     public static float Windup(byte stage) => stage switch { Sweep => .70f, Return => .30f, Slam => .75f, _ => .85f };
+    public static float Delay(in ActionState a) => (a.Sub, a.Stage) switch
+    {
+        (1, Return) => .32f, (2, Slam) => .4f, _ => 0f
+    };
+    public static float Windup(in ActionState a) => Windup(a.Stage) + Delay(a);
     public static float Recovery(byte stage) => stage switch { Sweep => .18f, Return => .20f, Slam => 1.25f, _ => .80f };
     public static float Reach(byte stage) => stage == Slam ? 98f : 80f;
     public static float HalfArc(byte stage) => (stage == Slam ? 32f : 65f) * MathF.PI / 180f;
@@ -33,6 +38,7 @@ public sealed class Gravedigger(GravediggerParams p) : IAbilityPart
         }
         if (!ctx.World.Nav.ProjectileLineClear(ctx.Self.Pos, ctx.HeroPos)) return false;
         if (action.Stage == Dig) slot.Cooldown = ctx.Cooldown(p.ThrowCooldown);
+        else action.Sub = (byte)(slot.Counter++ % 3);
         action.Dir = ctx.DirToHero;
         Begin(ctx, ref action);
         return true;
@@ -53,12 +59,14 @@ public sealed class Gravedigger(GravediggerParams p) : IAbilityPart
     {
         ref var a = ref action;
         a.T += ctx.Dt;
-        float windup = Windup(a.Stage);
+        float windup = Windup(a);
         // 긴 준비 자세가 끝나고 삽이 가속할 때만 소리를 낸다.
         float swing = windup - .11f;
         if (a.T >= swing && a.T - ctx.Dt < swing)
             ctx.World.Presentation.Cue(new CueEvent(ctx.Tick, CueKind.EnemyAttack, ctx.Self.Pos, ctx.Self.Def, ctx.Self.Id));
-        if (a.Stage == Dig && a.T < windup - .30f && ctx.SeenClearly)
+        // 사거리·시야를 벗어난 뒤에는 마지막으로 던질 수 있던 자리만 기억한다.
+        if (a.Stage == Dig && a.T < windup - .30f && ctx.SeenClearly && ctx.DistToHero <= p.ThrowRange &&
+            ctx.World.Nav.ProjectileLineClear(ctx.Self.Pos, ctx.HeroPos))
         {
             a.Point = ctx.HeroPos;
             a.Dir = ctx.DirToHero;
@@ -88,15 +96,15 @@ public sealed class Gravedigger(GravediggerParams p) : IAbilityPart
 
     private static void Pose(in EnemyCtx ctx, in ActionState a)
     {
-        float t = a.T / Windup(a.Stage);
-        float phase = SwingPhase(a.Stage, a.T);
+        float t = a.T / Windup(a);
+        float phase = SwingPhase(a.Stage, a.T - Delay(a));
         int frame = a.Stage switch
         {
             Sweep => t < .20f ? 0 : t < .46f ? 1 : t < .76f ? 2 :
                 phase < .25f ? 3 : phase < .54f ? 4 : phase < .74f ? 5 : phase < .9f ? 6 : 7,
             Return => phase < .08f ? 7 : phase < .30f ? 6 : phase < .48f ? 5 :
-                phase < .66f ? 4 : phase < .84f ? 3 : phase < 1f ? 2 : a.T < .47f ? 1 : 0,
-            Slam => a.Hit ? (a.T < Windup(Slam) + .48f ? 3 : 4) : t < .14f ? 0 : t < .46f ? 1 : 2,
+                phase < .66f ? 4 : phase < .84f ? 3 : phase < 1f ? 2 : a.T < Windup(a) + .17f ? 1 : 0,
+            Slam => a.Hit ? (a.T < Windup(a) + .48f ? 3 : 4) : t < .14f ? 0 : t < .46f ? 1 : 2,
             _ => a.Hit ? (a.T < Windup(Dig) + .30f ? 3 : 4) : t < .17f ? 0 : t < .78f ? 1 : 2
         };
         ctx.Self.Anim.Time = (frame + .5f) * ctx.ClipInfo(ctx.Self.Anim.Clip).FrameTime;
@@ -122,7 +130,7 @@ public sealed class Gravedigger(GravediggerParams p) : IAbilityPart
     {
         var from = ctx.Self.Pos;
         float distance = Vector2.Distance(from, target);
-        if (!ctx.SeenClearly || distance > p.ThrowRange || !ctx.World.Nav.ProjectileLineClear(from, target)) return;
+        if (!ctx.World.Nav.ProjectileLineClear(from, target)) return;
         // 원형 예고의 중심이 착탄점, End는 투척 원점이다. 발사 후에는 시전자와 독립적으로 진행한다.
         ctx.World.Spawner.SpawnTelegraph(new TelegraphSpawn(null, TelegraphShape.Circle, target, from,
             Crater + ctx.World.Hero.Radius, .55f + distance * .001f, Faction.Enemy, ctx.Self.Id,

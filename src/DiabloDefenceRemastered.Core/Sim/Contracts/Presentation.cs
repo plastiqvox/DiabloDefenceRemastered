@@ -13,11 +13,16 @@ public readonly record struct FxEvent(int Tick, EffectDef Def, Vector2 Pos, floa
 /// <summary>투사체가 막힌 마지막 지면 좌표. 벽 표면 효과에만 쓴다.</summary>
 public readonly record struct WallImpact(int Tick, Vector2 Pos, Element Element, float Radius, uint Seed);
 
+public enum WeakPoint : byte { None, Belly, Tendril }
+
 /// <summary>피해 숫자. 같은 대상 0.1s 합치기는 게임 쪽.</summary>
 public readonly record struct DamageNumber(int Tick, EntityId Target, Vector2 Pos, int Value, bool Crit, bool ToHero)
 {
     // 한 방에 죽으면 그리는 시점에는 대상이 없으므로 맞은 순간의 몸 크기와 방향을 남긴다.
     public HitImpact Impact { get; init; }
+    public bool GuardBreak { get; init; }
+    public WeakPoint WeakPoint { get; init; }
+    public Vector2 WeakOffset { get; init; }
     // 메테오 균열로 실제 피해를 받은 적의 발밑에만 불티를 낸다. 직격이나 탐에는 0.
     public float FissureHitRadius { get; init; }
 }
@@ -101,6 +106,7 @@ public enum CueKind : byte
     BlinkDenied,
     /// <summary>투사체가 멈추면서 장판을 생성한 순간. Subject = 장판의 EffectDef.</summary>
     ProjectileLanded,
+    KnifeDraw, WallCrash, RallyCry, BellyRupture, TendrilSever, BellyHit, TendrilHit,
 }
 
 /// <summary>

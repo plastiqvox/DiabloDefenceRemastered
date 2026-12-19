@@ -1,0 +1,98 @@
+using DiabloDefenceRemastered.Core.Sim.Enemies.Parts;
+
+namespace DiabloDefenceRemastered.Core.Art;
+
+// rotfeast_actions.png의 한 칸은 논리 112×112, 발은 (56, 100).
+// 복부는 원화에 그려져 있다. 빛과 피격 파편만 포즈별 배꼽 위치를 따라간다.
+public static class RotfeastArt
+{
+    private const int Brace = 1, Roar = 2, Lunge = 3, Inhale = 12, Down = 16, Rise = 17;
+    public const int Maul = 18, Feast = Maul + 4;
+
+    public static int Pose(Enemy e, PatternAbility? pattern)
+    {
+        ref readonly var a = ref e.Action;
+        if (a.Active && e.Kit.Part(e.PhaseIdx, a.PartIndex) is Devour)
+        {
+            if (!a.Hit) return a.T < .17f ? Brace : Feast;
+            float bite = (a.T - Devour.GrabTime) / Devour.SwallowTime;
+            return Feast + (bite < .28f ? 1 : bite < .65f ? 2 : 3);
+        }
+        if (pattern is { Def.Id: "slam" })
+        {
+            var attack = e.CurrentSprites.Clips.Attack!;
+            float strikeFrame = e.Anim.Time / (attack.FrameTime ?? e.CurrentSprites.FrameTime);
+            float impact = (attack.EventFrame ?? 8) - 1;
+            return Maul + (a.Stage == 0 ? (strikeFrame < impact * .4f ? 0 : 1) : strikeFrame < impact + 2.5f ? 2 : 3);
+        }
+        if (pattern != null)
+        {
+            if (pattern.Actions is [Dash dash])
+            {
+                if (a.Stage == 0)
+                {
+                    float windup = a.T / (pattern.Def.Telegraph?.Time ?? 1f);
+                    return windup switch { < .22f => Inhale, < .82f => Brace, _ => Lunge };
+                }
+                if (a.Sub == 2)
+                {
+                    float remaining = dash.Params.Recovery - a.T;
+                    return remaining switch { > .63f => Down, > .33f => Rise, > .12f => Brace, _ => 0 };
+                }
+                // 2회 보폭. 다리가 교차할 때마다 중간 자세를 거친다.
+                return ((int)(a.T * 8 / dash.Params.Time) % 4) switch { 0 => 13, 2 => 15, _ => 14 };
+            }
+            if (a.Stage == 0)
+            {
+                float u = a.T / (pattern.Def.Telegraph?.Time ?? .35f);
+                return u switch { < .30f => Brace, < .68f => Inhale, _ => Roar };
+            }
+            // 단발 공격은 타격 직후 바로 후딜 단계로 간다. 클립이 끝날 때까지 반동을 보여 준다.
+            var clip = e.CurrentSprites.Clips.Get(pattern.Clip);
+            if (clip is null) return 0;
+            float left = clip.Sprite.Def.Frames * (clip.FrameTime ?? e.CurrentSprites.FrameTime) - e.Anim.Time;
+            return left switch { > .34f => Roar, > .13f => Lunge, > .05f => Brace, _ => 0 };
+        }
+        if (e.Anim.Clip != ClipKind.Walk || e.CurrentSprites.Clips.Walk is not { } walk) return 0;
+        int count = walk.Sprite.Def.Frames;
+        int frame = e.Anim.Frame(walk.FrameTime ?? e.CurrentSprites.FrameTime, count);
+        return 4 + frame * 4 / Math.Max(1, count);
+    }
+
+    // 정면, 좌전방, 왼쪽 순서. 뒷모습은 장기 대신 등 쪽 손상 표시의 기준으로만 쓴다.
+    private static readonly (Vector2 Front, Vector2 Diagonal, Vector2 Side)[] Navel =
+    [
+        (new(0,-31), new(-7,-31), new(-15,-33)),  // 대기
+        (new(2,-27), new(-5,-27), new(-12,-27)), // 웅크리기
+        (new(0,-35), new(-9,-34), new(-17,-35)), // 포효
+        (new(1,-27), new(-6,-26), new(-13,-27)), // 내밀기
+        (new(1,-32), new(-6,-32), new(-15,-33)),
+        (new(2,-34), new(-7,-34), new(-15,-34)),
+        (new(0,-32), new(-6,-32), new(-15,-33)),
+        (new(0,-34), new(-7,-34), new(-15,-34)),
+        default, default, default, default,       // 사망
+        (new(0,-35), new(-9,-34), new(-16,-36)), // 숨 들이쉬기
+        (new(-1,-29), new(-5,-28), new(-13,-28)),
+        (new(5,-30), new(1,-28), new(-13,-27)),
+        (new(2,-32), new(-5,-30), new(-12,-28)),
+        (new(0,-10), new(-2,-10), new(-8,-12)),  // 엎어짐
+        (new(2,-17), new(0,-16), new(-9,-16)),   // 일어나기
+        (new(-2,-18), new(-7,-18), new(-13,-19)), // 주먹 내려찍기
+        (new(3,-30), new(-10,-30), new(-14,-28)),
+        (new(4,-11), new(-1,-12), new(-13,-13)),
+        (new(0,-21), new(-6,-20), new(-13,-21)),
+        (new(0,-27), new(-7,-27), new(-15,-26)), // 포식
+        (new(0,-32), new(-7,-32), new(-15,-30)),
+        (new(0,-24), new(-7,-24), new(-13,-23)),
+        (new(0,-29), new(-7,-29), new(-16,-27))
+    ];
+
+    public static Vector2 BellyOffset(Enemy e, int pose)
+    {
+        int dir = FacingMath.ToColumn(e.Facing, 8);
+        var points = Navel[pose];
+        var at = dir switch { 1 or 7 => points.Diagonal, 2 or 6 => points.Side, _ => points.Front };
+        if (dir > 4) at.X = -at.X;
+        return at * e.Def.Scale;
+    }
+}

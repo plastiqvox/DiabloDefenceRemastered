@@ -16,11 +16,11 @@ internal sealed class HitImpactArt
     {
         if (hit.Value <= 0 || (hit.Impact.Height <= 0f && hit.FissureHitRadius <= 0f)) return;
         // 같은 대상에 연속으로 닿는 탄은 한 번만 튀긴다.
-        for (var i = 1; i <= _count; i++)
+        for (var i = 1; !hit.GuardBreak && i <= _count; i++)
         {
             ref readonly var last = ref _hits[(_next + _hits.Length - i) % _hits.Length];
             if (hit.Tick - last.Tick > 3) break;
-            if (last.Target == hit.Target && last.Impact.Element == hit.Impact.Element &&
+            if (last.Target == hit.Target && last.WeakPoint == hit.WeakPoint && last.Impact.Element == hit.Impact.Element &&
                 (last.FissureHitRadius > 0f) == (hit.FissureHitRadius > 0f)) return;
         }
         _hits[_next] = hit;
@@ -50,10 +50,41 @@ internal sealed class HitImpactArt
                             RasterizerState.CullNone, effect, transform);
                 started = true;
             }
-            if (hit.FissureHitRadius > 0f) FissureHit(batch, prim, hit, age, alpha);
+            if (hit.GuardBreak) BrokenShield(batch, prim, hit, age, alpha);
+            else if (hit.FissureHitRadius > 0f) FissureHit(batch, prim, hit, age, alpha);
             else Scatter(batch, prim, hit, age, alpha);
         }
         if (started) batch.End();
+    }
+
+    private static void BrokenShield(SpriteBatch batch, Primitives prim, in DamageNumber hit, float age, float alpha)
+    {
+        var point = hit.Pos - hit.Impact.Direction * hit.Impact.Radius;
+        var center = new XnaVector2(point.X, point.Y - hit.Impact.Height * .47f);
+        var depth = Math.Clamp(hit.Pos.Y / 4096f, 1e-5f, 1f);
+        var seed = StableHash.Of(hit.Target.Key, (uint)hit.Tick);
+        var fade = alpha * Math.Clamp((.34f - age) * 15f, 0f, 1f);
+        if (age < .1f)
+            batch.Draw(prim.Light, center, null, new Color(255, 190, 94) * (alpha * (1f - age * 10f)), 0f,
+                new XnaVector2(prim.Light.Width * .5f), 58f / prim.Light.Width, SpriteEffects.None, depth);
+        // 산화된 금속 조각의 밝은 절단면과 짧게 튀는 불티.
+        for (uint i = 0; i < 18; i++)
+        {
+            var h = StableHash.Of(seed, i);
+            var spark = i >= 7;
+            var angle = i * 2.4f + StableHash.ToSigned(h) * .35f;
+            var speed = (spark ? 184f : 98f) * (.75f + .45f * StableHash.ToUnit(h));
+            var v = new XnaVector2(MathF.Cos(angle) * speed, MathF.Sin(angle) * speed * .58f - 52f);
+            var pos = center + v * age;
+            pos.Y += 440f * age * age;
+            var spin = spark ? MathF.Atan2(v.Y + 880f * age, v.X) : angle + age * (i % 2 == 0 ? 16f : -19f);
+            var size = spark ? new XnaVector2(6f, 1f) : new XnaVector2(5f + i % 4, 2f + i % 3);
+            var color = spark ? new Color(255, 204, 115) * MathF.Max(0f, 1f - age * 4.8f) : new Color(102, 67, 42);
+            batch.Draw(prim.Pixel, pos, null, color * fade, spin, new XnaVector2(.5f), size, SpriteEffects.None, depth);
+            if (!spark)
+                batch.Draw(prim.Pixel, pos, null, new Color(237, 192, 122) * fade, spin, new XnaVector2(.5f, size.Y * .5f),
+                    new XnaVector2(size.X * .84f, 1f), SpriteEffects.None, depth);
+        }
     }
 
     private static void FissureHit(SpriteBatch batch, Primitives prim, in DamageNumber hit, float age, float alpha)
@@ -86,6 +117,8 @@ internal sealed class HitImpactArt
         var seed = StableHash.Of(hit.Target.Key, (uint)hit.Tick);
         var center = hit.Pos - surface.Direction * (surface.Radius * 0.56f);
         center.Y -= surface.Height * (0.45f + 0.21f * StableHash.ToUnit(seed));
+        var weak = hit.WeakPoint != WeakPoint.None;
+        if (weak) center = hit.Pos + hit.WeakOffset;
         var depth = Math.Clamp(hit.Pos.Y / 4096f, 1e-5f, 1f);
         var tint = surface.Element switch
         {
@@ -94,11 +127,12 @@ internal sealed class HitImpactArt
             Element.Lightning => new Color(190, 209, 255),
             _ => surface.Bleeds ? new Color(175, 30, 16) : new Color(220, 197, 150)
         };
+        if (weak) tint = hit.WeakPoint == WeakPoint.Belly ? new Color(221, 213, 70) : new Color(255, 80, 55);
         if (age < 0.09f)
             batch.Draw(prim.Light, new XnaVector2(center.X, center.Y), null, tint * (alpha * (1f - age / 0.09f)), 0f,
                        new XnaVector2(prim.Light.Width * 0.5f), 34f / prim.Light.Width, SpriteEffects.None, depth);
 
-        for (uint i = 0; i < (hit.Crit ? 10 : 7); i++)
+        for (uint i = 0; i < (weak ? 13 : hit.Crit ? 10 : 7); i++)
         {
             var hash = StableHash.Of(seed, i);
             var life = 0.15f + StableHash.ToUnit(hash) * 0.19f;
@@ -112,6 +146,16 @@ internal sealed class HitImpactArt
             var pos = new XnaVector2(center.X + vx * age, center.Y + (vy + 0.5f * gravity * age) * age);
             var angle = MathF.Atan2(vy + gravity * age, vx);
             var fade = alpha * Math.Clamp((life - age) * 10f, 0f, 1f);
+            if (weak)
+            {
+                var juice = hit.WeakPoint == WeakPoint.Belly;
+                var drop = juice ? prim.Circle : prim.Diamond;
+                var w = (1 - age / life) * (juice ? 5f : 10f);
+                var shade = Color.Lerp(tint, juice ? new Color(113, 91, 13) : new Color(97, 8, 5), i % 4 / 3f);
+                batch.Draw(drop, pos, null, shade * fade, angle, new XnaVector2(drop.Width / 2f, drop.Height / 2f),
+                    new XnaVector2(w / drop.Width, (2 + i % 3) / (float)drop.Height), SpriteEffects.None, depth);
+                continue;
+            }
             var color = blood ? new Color(146, 17, 9) : Color.Lerp(tint, Color.White, 0.36f * (1f - age / life));
             var size = new XnaVector2((ice ? 7f : 4.5f) * (1f - 0.65f * age / life), ice ? 2.1f : 1.4f);
             batch.Draw(prim.Pixel, pos, null, color * fade, angle, new XnaVector2(0.5f), size, SpriteEffects.None, depth);

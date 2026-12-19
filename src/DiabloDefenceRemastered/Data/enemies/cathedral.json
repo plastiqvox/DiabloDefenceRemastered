@@ -6,22 +6,29 @@
   "enemies": [
     // 피해 5 → 8(2026-11-13 사용자 요청 "해골 병사 피해가 너무 낮다")
     { "id": "skeleton", "bleeds": false, "name": "해골", "resist": { "fire": -0.25, "cold": 0.25, "poison": 0.5, "wind": -0.25 }, "tags": ["skeleton", "undead"],
-      "sprites": "set_axe_remaster", "variant": "",
+      "sprites": "set_bone", "variant": "",
       "hp": 10, "speed": 80, "damage": 8, "armor": 0, "knockback_resist": 0, "xp": 2, "movement": "flow", "drop_table": "dt_common",
-      "behaviors": [ { "id": "melee", "type": "chase_melee", "cooldown": 1.0 } ] },
+      "behaviors": [ { "id": "melee", "type": "chase_melee", "coordinate": true, "cooldown": 1.0, "reach": 18, "hold_range": true, "sweep_degrees": 158 } ] },
+
+    { "id": "skeleton_guard", "bleeds": false, "name": "방패 해골", "resist": { "fire": -0.25, "cold": 0.25, "poison": 0.5, "wind": -0.25 }, "tags": ["skeleton", "undead"],
+      "sprites": "set_guard", "variant": "", "front_guard": 0.65, "broken_guard_sprites": "set_guard_broken",
+      "elite_eligible": false, "spawn_group": [1, 1], "interval_limit": 3,
+      "hp": 14, "speed": 63, "damage": 8, "armor": 0, "knockback_resist": 0, "xp": 2, "movement": "flow", "drop_table": "dt_common",
+      "behaviors": [ { "id": "melee", "type": "chase_melee", "coordinate": true, "cooldown": 1.2, "reach": 18, "hold_range": true, "sweep_degrees": 158 } ] },
 
     { "id": "zombie", "name": "좀비", "resist": { "fire": -0.25, "lightning": 0.25, "wind": 0.25 }, "tags": ["zombie", "undead"],
-      "sprites": "set_zombie_remaster", "variant": "",
+      "sprites": "set_flesh", "variant": "",
       "hp": 22, "speed": 45, "damage": 8, "armor": 1, "knockback_resist": 0.3, "xp": 4, "spawn_group": [1, 2], "movement": "flow", "drop_table": "dt_common",
-      "behaviors": [ { "id": "melee", "type": "chase_melee", "cooldown": 1.2 } ] },
+      "behaviors": [ { "id": "melee", "type": "chase_melee", "coordinate": true, "cooldown": 1.2, "sweep_degrees": 146, "grab_every": 2 } ] },
 
     { "id": "skeleton_archer", "bleeds": false, "name": "해골 궁수", "resist": { "fire": -0.25, "cold": 0.25, "poison": 0.5, "wind": -0.25 }, "tags": ["skeleton", "undead", "ranged"],
       "sprites": "set_archer_remaster", "variant": "",
       "hp": 12, "speed": 66, "damage": 5, "armor": 0, "knockback_resist": 0, "xp": 4, "interval_limit": 4, "spawn_group": [1, 2], "movement": "flow", "drop_table": "dt_common",
       "behaviors": [
+        { "type": "knife", "cooldown": 3.2 },
         { "type": "kite", "range_band": [220, 320] },
         { "id": "shoot", "type": "shoot_projectile", "projectile": "pj_enemy_arrow", "clip": "attack",
-          "cooldown": 2.5, "cooldown_jitter": 0.5, "range": 320 } ] },
+          "cooldown": 2.5, "cooldown_jitter": 0.5, "min_range": 54, "range": 320 } ] },
 
     { "id": "burning_dead", "bleeds": false, "name": "불타는 해골", "resist": { "fire": 0.75, "cold": -0.25, "poison": 0.5, "wind": -0.25 }, "tags": ["skeleton", "undead", "fire"],
       "sprites": "set_axe_remaster", "variant": "", "tint": [255, 150, 70], "glow": { "color": [255, 120, 40], "alpha": 0.2 },
@@ -36,7 +43,7 @@
       "hp": 20, "speed": 52, "damage": 10, "armor": 0, "knockback_resist": 0.2, "xp": 5, "spawn_group": [1, 2], "movement": "flow", "drop_table": "dt_common",
       "behaviors": [
         { "type": "charge", "range_band": [0, 260], "telegraph": { "effect": "fx_ghoul_eyes", "time": 0.5 },
-          "speed": 280, "time": 1.0, "stun": 0.8, "cooldown": 4.0, "damage": 10 } ] },
+          "speed": 280, "time": 1.0, "turn_degrees": 18, "stun": 0.8, "cooldown": 4.0, "damage": 10 } ] },
 
     { "id": "gravedigger", "name": "무덤지기", "tags": ["undead", "zombie"],
       "sprites": "set_gravedigger", "variant": "", "elite_eligible": false,
@@ -50,6 +57,7 @@
       "sprites": "set_mourning_bride", "variant": "", "elite_eligible": false,
       "hp": 20, "speed": 54, "damage": 4, "armor": 0, "knockback_resist": 0, "xp": 6, "interval_limit": 2, "spawn_group": [1, 1], "movement": "flow", "drop_table": "dt_common",
       "behaviors": [
+        { "type": "veil_step", "cooldown": 7 },
         { "type": "kite", "range_band": [185, 270] },
         { "id": "wail", "type": "shoot_projectile", "projectile": "pj_mourning_shard", "shot_count": 3,
           "clip": "attack", "cooldown": 3.4, "cooldown_jitter": 0.35, "range": 295 } ] },
@@ -61,6 +69,7 @@
       "hp": 100, "speed": 82, "damage": 10, "armor": 1, "knockback_resist": 0.5, "xp": 12, "movement": "flow", "drop_table": "dt_common",
       "elite_eligible": false,
       "behaviors": [
+        { "type": "rally", "cooldown": 7.5 },
         { "id": "melee", "type": "chase_melee", "cooldown": 1.0, "event_frame": 8 },   // 타격 프레임 첫 값(기획 8.1 "대부분 공격 그림의 8번째" — 원작 표와 대조 못 함)
         { "type": "command_aura", "radius": 200, "target_tag": "skeleton", "buff": "command" },
         { "type": "escort", "default_count": 8, "escort_enemy": "skeleton", "formation_radius": 120, "break_range": 250, "fear_on_leader_death": 1.5 } ] }

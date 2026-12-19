@@ -15,6 +15,10 @@ public sealed partial class Enemy
     /// <summary>지금 페이즈(0 = 정의 <c>patterns</c>, k = <c>phases[k-1]</c>).</summary>
     public int PhaseIdx;
     public MoveOrder Order;
+    // 매 틱 행동을 실행하기 전에 무리 전체를 보고 정한다.
+    internal bool WaitForTurn;
+    internal MoveIntent? GroupMove;
+    internal int LastGroupAttack;
     /// <summary>호위가 따르는 대장.</summary>
     public EntityId Leader;
     /// <summary>불러낸 적(소환 상한 세기).</summary>
@@ -72,6 +76,9 @@ public sealed partial class Enemy
         Action = ActionState.None;
         PhaseIdx = 0;
         Order = default;
+        WaitForTurn = false;
+        GroupMove = null;
+        LastGroupAttack = -1;
         Leader = EntityId.None;
         Summoner = EntityId.None;
         Source = SpawnSource.Interval;

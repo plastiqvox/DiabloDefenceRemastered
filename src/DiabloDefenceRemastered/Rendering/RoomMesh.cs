@@ -327,9 +327,13 @@ public sealed class RoomMeshRenderer : IDisposable
     public const float FrontNormalLength = 0.75f;
     public float SurfaceTime { get; set; }
     private readonly XnaVector3[] _braziers = new XnaVector3[6];
+    private Texture2D? _royalVeins;
 
-    internal void SetBraziers(RoomMesh mesh, RoyalHall? hall)
+    internal void SetRoyalHall(RoomMesh mesh, RoyalHall? hall)
     {
+        if (hall is not null) _royalVeins ??= RoyalVeins.Create(_fx.GraphicsDevice);
+        _fx.Parameters["Rupture"].SetValue(new Microsoft.Xna.Framework.Vector2(hall?.PhaseAge ?? -1f, hall?.Growth ?? 0f));
+        _fx.Parameters["Veins"].SetValue(_royalVeins ?? mesh.FlakedStone);
         var n = 0;
         foreach (var tip in mesh.Torches)
         {
@@ -415,6 +419,7 @@ public sealed class RoomMeshRenderer : IDisposable
     public void Dispose()
     {
         _floorWear?.Dispose();
+        _royalVeins?.Dispose();
         _fx.Dispose();
     }
 }

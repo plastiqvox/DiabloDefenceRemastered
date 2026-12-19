@@ -1,3 +1,4 @@
+using DiabloDefenceRemastered.Core.Geometry;
 using DiabloDefenceRemastered.Core.Sim.Combat;
 using DiabloDefenceRemastered.Core.Sim.Projectiles;
 
@@ -24,7 +25,7 @@ public sealed class HazardsSystem : ISimSystem
             var h = store[i];
             if (h.Removed || h.SpawnTick >= world.Tick) continue;
             h.Age += World.Dt;
-            // 첫 틱은 생긴 다음 틱, 그 뒤 정확히 간격마다(확인 뒤에 줄인다 — 첫 틱이 한 틱을 더 먹지 않게)
+            // 첫 피해는 생성 시 정한 대기 후, 이후에는 간격마다 적용한다.
             if (h.NextTickIn <= 1e-5f)
             {
                 h.NextTickIn += h.TickInterval;
@@ -104,6 +105,7 @@ public sealed class HazardsSystem : ISimSystem
         var hero = world.Hero;
         if (hero.Dead || h.TickDamage <= 0f) return;
         if (Vector2.Distance(hero.Pos, h.Pos) > h.Radius + hero.Radius) return;
+        if (!world.Nav.ProjectileLineClear(h.Pos, hero.Pos)) return;
         world.Damage.ToHero(h.Owner, h.TickDamage, default, 0f, DamageFlags.FromHazard, DamageCause.Hazard);
     }
 
@@ -142,7 +144,9 @@ public sealed class HazardsSystem : ISimSystem
         else
         {
             var hero = world.Hero;
-            if (!hero.Dead && Distance(t, hero.Pos) <= blast.Radius + hero.Radius)
+            var origin = t.Shape == TelegraphShape.Line ? Geo.ClosestOnSegment(hero.Pos, t.Pos, t.End) : t.Pos;
+            if (!hero.Dead && Vector2.Distance(origin, hero.Pos) <= blast.Radius + hero.Radius &&
+                world.Nav.ProjectileLineClear(origin, hero.Pos))
                 world.Damage.ToHero(t.Owner, blast.Damage, Away(hero.Pos, t), blast.Knockback, cause: DamageCause.Telegraph);
         }
         if (blast.Effect is { } fx) CombatFx.Effect(world, fx, center, blast.Radius, default);

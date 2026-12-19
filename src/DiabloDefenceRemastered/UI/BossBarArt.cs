@@ -24,7 +24,7 @@ public static class BossBarArt
     private const int LayerWidth = 2048, LayerHeight = 96;
     private static readonly RectI Whole = new(0, 0, LayerWidth, LayerHeight);
     private static readonly ConditionalWeakTable<Texture2D, Layers> Cache = new();
-    private sealed record Layers(Texture2D Blood, Texture2D Trail, Texture2D Empty, Texture2D Glass);
+    private sealed record Layers(Texture2D Blood, Texture2D Trail, Texture2D Empty);
 
     public static Texture2D? Frame(AppServices app) => app.Art is ArtServices art ? art.Store.Load(FrameFile) : null;
 
@@ -46,8 +46,8 @@ public static class BossBarArt
     }
 
     /// <summary>구슬과 같은 깊은 빈 유리 홈. 액체가 줄어도 명암 위치는 고정한다.</summary>
-    public static void Well(UiCanvas c, Texture2D frame, RectF bar) =>
-        c.Texture(Cache.GetValue(frame, Bake).Empty, Whole, bar, Rgb.White);
+    public static void Well(UiCanvas c, Texture2D frame, RectF bar, float alpha = 1f) =>
+        c.Texture(Cache.GetValue(frame, Bake).Empty, Whole, bar, Rgb.White, alpha);
 
     /// <summary>혈액과 피격 잔량을 같은 입체 명암으로 그린다. 전체 홈의 층을 잘라 채워 광원이 늘어나거나 이동하지 않는다.</summary>
     public static void Liquid(UiCanvas c, Texture2D? frame, RectF bar, float start, float end, bool trail = false, float alpha = 1f)
@@ -75,18 +75,11 @@ public static class BossBarArt
         }
     }
 
-    /// <summary>
-    /// 홈 전체의 넓고 부드러운 유리 반사. 채움 위, 금속 틀 아래에 그린다.
-    /// </summary>
-    public static void Glass(UiCanvas c, Texture2D frame, RectF bar) =>
-        c.Texture(Cache.GetValue(frame, Bake).Glass, Whole, bar, Rgb.White);
-
     private static Layers Bake(Texture2D frame)
     {
         var blood = new Color[LayerWidth * LayerHeight];
         var trail = new Color[blood.Length];
         var empty = new Color[blood.Length];
-        var glass = new Color[blood.Length];
         for (var y = 0; y < LayerHeight; y++)
         for (var x = 0; x < LayerWidth; x++)
         {
@@ -100,23 +93,21 @@ public static class BossBarArt
             var light = Math.Clamp((0.08f + 0.63f * z + 0.23f * well + mist) * edge, 0f, 1f);
             var lower = MathF.Exp(-MathF.Pow((v - 0.86f) * 16f, 2f)) * z;
             var i = y * LayerWidth + x;
-            blood[i] = Pixel(18f + 171f * light + 28f * lower, 3f + 22f * light, 8f + 29f * light, 1f);
-            trail[i] = Pixel(36f + 193f * light + 16f * lower, 15f + 143f * light, 4f + 57f * light, 1f);
-            empty[i] = Pixel(5f + 8f * z * edge, 6f + 9f * z * edge, 10f + 14f * z * edge, 1f);
-
-            // 왼쪽 위에 넓은 반사를 모아, 가느다란 흰 선처럼 평평한 광택이 되지 않게 한다.
+            // 별도 유리층이 체력 색을 덮지 않도록 세 층의 같은 위치에 반사를 미리 합친다.
             var spot = MathF.Exp(-((u - 0.17f) * (u - 0.17f) / 0.008f + (v - 0.25f) * (v - 0.25f) / 0.018f));
             var sheen = MathF.Exp(-((u - 0.30f) * (u - 0.30f) / 0.20f + (v - 0.34f) * (v - 0.34f) / 0.07f));
-            glass[i] = Pixel(205f, 221f, 231f, Math.Clamp(spot * 0.43f + sheen * 0.055f, 0f, 0.48f));
+            var shine = Math.Clamp(spot * 0.43f + sheen * 0.055f, 0f, 0.48f);
+            blood[i] = Pixel(18f + 171f * light + 28f * lower, 3f + 22f * light, 8f + 29f * light, shine);
+            trail[i] = Pixel(36f + 193f * light + 16f * lower, 15f + 143f * light, 4f + 57f * light, shine);
+            empty[i] = Pixel(5f + 8f * z * edge, 6f + 9f * z * edge, 10f + 14f * z * edge, shine);
         }
 
-        var result = new Layers(Make(blood), Make(trail), Make(empty), Make(glass));
+        var result = new Layers(Make(blood), Make(trail), Make(empty));
         frame.Disposing += (_, _) =>
         {
             result.Blood.Dispose();
             result.Trail.Dispose();
             result.Empty.Dispose();
-            result.Glass.Dispose();
         };
         return result;
 
@@ -128,7 +119,6 @@ public static class BossBarArt
         }
     }
 
-    private static Color Pixel(float r, float g, float b, float alpha) =>
-        new((byte)Math.Clamp(r * alpha, 0f, 255f), (byte)Math.Clamp(g * alpha, 0f, 255f),
-            (byte)Math.Clamp(b * alpha, 0f, 255f), (byte)Math.Clamp(255f * alpha, 0f, 255f));
+    private static Color Pixel(float r, float g, float b, float shine) =>
+        new((byte)(r + (205f - r) * shine), (byte)(g + (221f - g) * shine), (byte)(b + (231f - b) * shine));
 }

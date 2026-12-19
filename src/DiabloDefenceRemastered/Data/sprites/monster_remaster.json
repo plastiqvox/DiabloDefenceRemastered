@@ -1,5 +1,31 @@
 {
   "sprites": [
+    { "id": "bone_idle", "source": "atlas", "file": "own/monsters/bone.png", "action": "idle",
+      "frame": [160, 192], "directions": 8, "frames": 2, "origin": [80, 136] },
+    { "id": "bone_walk", "source": "atlas", "file": "own/monsters/bone.png", "action": "walk",
+      "frame": [160, 192], "directions": 8, "frames": 10, "origin": [80, 136] },
+    { "id": "bone_attack", "source": "atlas", "file": "own/monsters/bone.png", "action": "attack",
+      "frame": [160, 192], "directions": 8, "frames": 8, "origin": [80, 136] },
+    { "id": "bone_die", "source": "atlas", "file": "own/monsters/bone.png", "action": "die",
+      "frame": [160, 192], "directions": 8, "frames": 5, "origin": [80, 136] },
+    { "id": "guard_idle", "source": "atlas", "file": "own/monsters/guard.png", "action": "idle",
+      "frame": [160, 192], "directions": 8, "frames": 2, "origin": [80, 136] },
+    { "id": "guard_walk", "source": "atlas", "file": "own/monsters/guard.png", "action": "walk",
+      "frame": [160, 192], "directions": 8, "frames": 10, "origin": [80, 136] },
+    { "id": "guard_attack", "source": "atlas", "file": "own/monsters/guard.png", "action": "attack",
+      "frame": [160, 192], "directions": 8, "frames": 8, "origin": [80, 136] },
+    { "id": "guard_die", "source": "atlas", "file": "own/monsters/guard.png", "action": "die",
+      "frame": [160, 192], "directions": 8, "frames": 5, "origin": [80, 136] },
+    { "id": "flesh_idle", "source": "atlas", "file": "own/monsters/flesh.png", "action": "idle",
+      "frame": [160, 192], "directions": 8, "frames": 2, "origin": [80, 136] },
+    { "id": "flesh_walk", "source": "atlas", "file": "own/monsters/flesh.png", "action": "walk",
+      "frame": [160, 192], "directions": 8, "frames": 10, "origin": [80, 136] },
+    { "id": "flesh_attack", "source": "atlas", "file": "own/monsters/flesh.png", "action": "attack",
+      "frame": [160, 192], "directions": 8, "frames": 8, "origin": [80, 136] },
+    { "id": "flesh_die", "source": "atlas", "file": "own/monsters/flesh.png", "action": "die",
+      "frame": [160, 192], "directions": 8, "frames": 5, "origin": [80, 136] },
+    { "id": "flesh_grab", "source": "atlas", "file": "own/monsters/flesh.png", "action": "grab",
+      "frame": [160, 192], "directions": 8, "frames": 5, "origin": [80, 136] },
     { "id": "gravedigger_idle", "source": "atlas", "file": "own/monsters/gravedigger.png", "action": "idle",
       "frame": [160, 160], "directions": 8, "frames": 1, "origin": [80, 136] },
     { "id": "gravedigger_walk", "source": "atlas", "file": "own/monsters/gravedigger.png", "action": "walk",
@@ -334,6 +360,44 @@
     }
   ],
   "sprite_sets": [
+    { "id": "set_bone", "base_speed": 70, "base_radius": 12, "body_height": 70, "frame_time": 0.12,
+      "variants": [""],
+      "clips": {
+        "idle": { "sprite": "bone_idle", "frame_time": 0.4 },
+        "walk": { "sprite": "bone_walk", "frame_time": 0.08 },
+        "attack": { "sprite": "bone_attack", "event_frame": 5, "frame_time": 0.0875 },
+        "die": { "sprite": "bone_die", "frame_time": 0.15 }
+      }
+    },
+    { "id": "set_guard", "base_speed": 70, "base_radius": 12, "body_height": 70, "frame_time": 0.12,
+      "variants": [""],
+      "clips": {
+        "idle": { "sprite": "guard_idle", "frame_time": 0.4 },
+        "walk": { "sprite": "guard_walk", "frame_time": 0.08 },
+        "attack": { "sprite": "guard_attack", "event_frame": 5, "frame_time": 0.105 },
+        "die": { "sprite": "guard_die", "frame_time": 0.15 }
+      }
+    },
+    // 파괴 후에는 방패 없는 해골 그림을 쓰되, 준비 동작과 타격 시점은 방패병과 같다.
+    { "id": "set_guard_broken", "base_speed": 70, "base_radius": 12, "body_height": 70, "frame_time": 0.12,
+      "variants": [""],
+      "clips": {
+        "idle": { "sprite": "bone_idle", "frame_time": 0.4 },
+        "walk": { "sprite": "bone_walk", "frame_time": 0.08 },
+        "attack": { "sprite": "bone_attack", "event_frame": 5, "frame_time": 0.105 },
+        "die": { "sprite": "bone_die", "frame_time": 0.15 }
+      }
+    },
+    { "id": "set_flesh", "base_speed": 40, "base_radius": 14, "body_height": 66, "frame_time": 0.12,
+      "variants": [""],
+      "clips": {
+        "idle": { "sprite": "flesh_idle", "frame_time": 0.4 },
+        "walk": { "sprite": "flesh_walk", "frame_time": 0.12 },
+        "attack": { "sprite": "flesh_attack", "event_frame": 5, "frame_time": 0.115 },
+        "special": { "sprite": "flesh_grab", "event_frame": 4, "frame_time": 0.17 },
+        "die": { "sprite": "flesh_die", "frame_time": 0.15 }
+      }
+    },
     { "id": "set_gravedigger", "base_speed": 46, "base_radius": 18, "body_height": 82, "frame_time": 0.14,
       "variants": [""],
       "clips": {

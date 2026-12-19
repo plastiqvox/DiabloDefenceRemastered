@@ -49,7 +49,7 @@ public sealed class Tendril(TendrilParams p) : IEnemyAction, IDamageInfo
                 ctx.World.Nav.ProjectileLineClear(origin, ctx.HeroPos))
             {
                 action.Hit = true;
-                var damage = ctx.FinalDamage(p.Damage);
+                var damage = ctx.FinalDamage(p.Damage * (ctx.Self.TendrilBroken ? .6f : 1f));
                 if (ctx.Decoy is { } golem) Weapons.SummonPattern.Hurt(ctx.World, golem, damage);
                 else ctx.HitHero(damage, action.Dir, 24f);
             }

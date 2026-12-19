@@ -4,6 +4,12 @@ using System.Text.Json.Nodes;
 using DiabloAssetImporter.Imaging;
 using static PixelOps;
 
+if (args is ["--ossuary" or "--withered", var undeadWork, var undeadDir])
+{
+    try { return OssuaryPack.Build(undeadWork, undeadDir, withered: args[0] == "--withered"); }
+    catch (InvalidDataException e) { Console.Error.WriteLine(e.Message); return 1; }
+}
+
 if (args is ["--arken", var arkenWork, var arkenDir])
     return ArkenPack.Build(arkenWork, arkenDir);
 

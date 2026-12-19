@@ -68,7 +68,8 @@ public sealed class CombatSpawner(World world) : ICombatSpawner
         h.Owner = s.Owner;
         h.SpawnTick = world.Tick;
         h.TickInterval = MathF.Max(World.Dt, s.TickInterval);
-        h.NextTickIn = 0f;
+        // 부식액이 지면에 퍼진 다음부터만 피해를 준다. 직격 피해와 첫 장판 틱도 분리한다.
+        h.NextTickIn = s.From == Faction.Enemy && h.Effect?.Id == Art.RotAcidMotion.PoolId ? .42f : 0f;
         h.TickDamage = s.TickDamage;
         h.WeaponSlot = -1;
         h.Buff = s.Buff;

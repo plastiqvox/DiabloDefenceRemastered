@@ -18,6 +18,15 @@ public sealed class DeathHooksSystem : ISimSystem
     {
         var enemies = world.Enemies;
         var count = enemies.Count;   // 죽음 훅이 더한 적(분열체)은 이번 틱에 다시 보지 않는다
+        // 소환수가 주인보다 앞 슬롯에 있어도 같은 틱에 보상 없이 거둔다.
+        foreach (var boss in enemies.Items)
+        {
+            if (!boss.Dead || boss.Removed || boss.KillCause != KillCause.Damage ||
+                boss.Def.Rank is not (DefRank.Miniboss or DefRank.Boss)) continue;
+            world.CollapseEnemies(boss.Id);
+            if (world.SlowMoAppTicks == 0)
+                world.SlowMotion(.42f, boss.Def.Rank == DefRank.Boss ? 30 : 18);
+        }
         for (var i = 0; i < count; i++)
         {
             var e = enemies[i];
@@ -50,7 +59,7 @@ public sealed class DeathHooksSystem : ISimSystem
         if (e.KillCause != KillCause.Culled && e.Def.Sprites.IsBound)
         {
             var v = e.Visual;
-            world.Presentation.Corpse(new CorpseSpawned(world.Tick, e.Def, e.Def.Sprites.Def, e.Def.Variant, e.Pos, e.Facing, e.Def.Tint,
+            world.Presentation.Corpse(new CorpseSpawned(world.Tick, e.Def, e.CurrentSprites, e.Def.Variant, e.Pos, e.Facing, e.Def.Tint,
                                                         e.FinalScale, v.AlphaMul, v.GlowColor, v.GlowAlpha, e.Def.Death,
                                                         Vanish: e.KillCause == KillCause.Collapse,   // 무너짐은 연기처럼 사라짐(2026-11-15 — 시체 없음)
                                                         Mark: e.KillCause != KillCause.Damage ? DeathMark.None : e.DeathMark,

@@ -107,7 +107,11 @@ public sealed class ArtServices : IArtServices, IDisposable
     [
         Rendering.InfernoArt.TextureFile,
         Rendering.GraveArt.SkullFile,
+        Rendering.OssuaryVista.Gallery, Rendering.OssuaryVista.Chasm, Rendering.OssuaryVista.Court,
         Rendering.PoisonCloudArt.TextureFile,
+        Rendering.OssuarySkillArt.SacFile,
+        Rendering.OssuaryPose.Boss, Rendering.OssuaryPose.BossMoves, Rendering.OssuaryPose.ArkenSlam,
+        Rendering.OssuaryPose.Troops, Rendering.OssuaryPose.Wounds,
         Rendering.BlizzardArt.ShardFile, Rendering.BlizzardArt.GroundFile,
         Rendering.LightningCastRibbon.MaterialFile, UI.ReliquaryOrbArt.FrameFile,
     ];
@@ -244,6 +248,7 @@ public sealed class ArtServices : IArtServices, IDisposable
     private readonly Rendering.RoomCarvings _carvings = new();
     private readonly Dictionary<string, Texture2D?> _roomTextures = new(StringComparer.Ordinal);   // 방 메시 질감(방들이 같이 씀)
     internal Texture2D? RockSurface => _roomTextures.GetValueOrDefault("own/r3d/tex/rock_surface/diff.png");
+    internal Texture2D? FrontStone => _roomTextures.GetValueOrDefault("own/r3d/tex/front_wall_stone/diff.png") ?? RockSurface;
 
     /// <summary>
     /// 지금 방 메시·질감을 내려 다음 <see cref="RoomFor"/> 가 파일(room.r3d·torches.json·질감)을 새로 읽게 한다 — 콘솔 <c>reload room</c>(2026-12-03 디버깅 도구).

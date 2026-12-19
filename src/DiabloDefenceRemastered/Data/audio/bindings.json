@@ -81,6 +81,10 @@
     },
     "sprite_sets": {
       // 일반 적 재작화도 기존 공격·피격·죽음 소리를 이어받는다.
+      "set_bone": {"attack":"snd_skelaxe_attack","hit":"snd_skelaxe_hit","death":"snd_skelaxe_death"},
+      "set_guard": {"attack":"snd_skelaxe_attack","hit":"snd_skelaxe_hit","death":"snd_skelaxe_death"},
+      "set_guard_broken": {"attack":"snd_skelaxe_attack","hit":"snd_skelaxe_hit","death":"snd_skelaxe_death"},
+      "set_flesh": {"attack":"snd_zombie_attack","hit":"snd_zombie_hit","death":"snd_zombie_death","special":"snd_zombie_attack"},
       "set_axe_remaster": {"attack":"snd_skelaxe_attack","hit":"snd_skelaxe_hit","death":"snd_skelaxe_death"},
       "set_gravedigger": {"attack":"snd_sking_attack","hit":"snd_zombie_hit","death":"snd_zombie_death","special":"snd_zombie_special"},
       "set_mourning_bride": {"attack":"snd_bride_wail","hit":"snd_bride_hit","death":"snd_bride_fade"},
@@ -125,6 +129,13 @@
       // 블리자드 얼음 조각이 바닥에 닿을 때마다(2026-12-01 사용자 "둥둥 소리") — 그림 쪽 시간표, 자리에서
       "blizzard_impact": "snd_d2_blizzboom",
       "breath_light": "snd_breath_light", "breath_hard": "snd_breath_hard",
+      "knife_draw": "snd_knife_draw",
+      "wall_crash": "snd_wall_crash",
+      "rally_cry": "snd_rally_cry",
+      "belly_rupture": "snd_belly_rupture",
+      "tendril_sever": "snd_tendril_sever",
+      "belly_hit": "snd_belly_hit",
+      "tendril_hit": "snd_tendril_hit",
       "step_light": "snd_step_light",
       "step_medium": "snd_step_medium",
       "step_heavy": "snd_step_heavy",

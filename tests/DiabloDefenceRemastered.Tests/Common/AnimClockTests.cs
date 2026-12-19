@@ -99,6 +99,34 @@ public class CameraMathTests
     private static readonly Vector2 Map = new(1536, 1024);
     private static readonly Vector2 View = new(960, 540);
 
+    [Theory]
+    [InlineData(false, 2.1f)]
+    [InlineData(true, 1.25f)]
+    public void BossFocus_ReturnsToHeroAndLimitsPan(bool phase, float duration)
+    {
+        var hero = new Vector2(700, 500);
+        var boss = new Vector2(1800, 0);
+        Vector2 Focus(float age) => CameraMath.BossFocus(hero, boss, View, age, phase);
+        Assert.Equal(hero, Focus(0));
+        Assert.Equal(hero, Focus(duration));
+        Assert.Equal(hero, Focus(duration + 1));
+        var peak = Focus(duration * 0.4f);
+        Assert.InRange(peak.X, hero.X + 1, hero.X + View.X / 4);
+        Assert.InRange(peak.Y, hero.Y - View.Y / 4, hero.Y - 1);
+        Assert.True(Focus(duration * 0.1f).X < peak.X);
+        Assert.True(Focus(duration * 0.8f).X < peak.X);
+    }
+
+    [Fact]
+    public void BossFocus_PhaseStartsAtInterruptedPan()
+    {
+        var hero = new Vector2(700, 500);
+        var boss = new Vector2(450, 250);
+        var arrival = CameraMath.BossFocus(hero, boss, View, 1, false);
+        Assert.Equal(arrival, CameraMath.BossFocus(hero, boss, View, 0, true, arrival - hero));
+        Assert.Equal(hero, CameraMath.BossFocus(hero, boss, View, 1.25f, true, arrival - hero));
+    }
+
     [Fact]
     public void Centered_WhenFarFromEdges()
     {

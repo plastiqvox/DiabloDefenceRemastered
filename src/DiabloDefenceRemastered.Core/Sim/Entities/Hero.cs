@@ -168,6 +168,7 @@ public sealed partial class Hero
     public float InvulnTime;
     /// <summary>냉기 둔화 남은 시간(2026-11-14, 기획 9.3 냉기 강화 — <c>DamageFlags.Chill</c> 피해가 들어가면 <c>rules.hero.chill.duration</c> 으로 채움, 이동 × <c>move_mul</c>).</summary>
     public float ChillTime;
+    public float GrabTime;
     /// <summary>컨빅션 오라(2026-11-18 유니크 오라 — <c>hostile_aura</c> 의 armor_down): 받는 피해 계산의 방어에서 뺄 값·남은 시간(오라 안이면 매 틱 다시 채움).</summary>
     public float AuraArmorDown, AuraArmorTime;
     /// <summary>앰플리파이 데미지 저주(2026-11-18 "저주받은" 우두머리에게 맞음): 남은 시간·건 틱(머리 위 그림). 받는 피해 × (1 + <c>Elements.HeroAmplify</c>).</summary>
@@ -249,7 +250,7 @@ public sealed partial class Hero
         Anim = default;
         Hp = MaxHp = 0f;
         Dead = false;
-        InvulnTime = HitFlashTime = ChillTime = 0f;
+        InvulnTime = HitFlashTime = ChillTime = GrabTime = 0f;
         Intent = MoveIntent.Hold;
         MoveSpeed = 0f;
         KnockbackVel = Vector2.Zero;

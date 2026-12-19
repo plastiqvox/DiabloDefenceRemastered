@@ -193,6 +193,7 @@ public sealed record SummonParams
     public int AliveCap { get; init; } = 30;
     /// <summary>병종별 count를 목표 생존 수로 보고 모자란 수만 소환한다.</summary>
     public bool Replenish { get; init; }
+    public float DamageMul { get; init; } = 1f;
     public EffectRef? Effect { get; init; }
 }
 
@@ -241,6 +242,7 @@ public sealed class Summon(SummonParams p) : IEnemyAction
                 if (!EnemyPlacement.TryPlace(w.Nav, self.Pos, wish, r, new Nav.PlaceReach(self.Pos, detour), out var pos)) continue;
                 var e = EnemyFactory.Create(w, def, EnemyRank.Normal, [], pos, new SpawnContext(SpawnSource.Summon, self.Id), LifeState.Emerging);
                 e.Summoner = self.Id;
+                e.DamageMul *= p.DamageMul;
                 e.WakeTick = w.Tick + MathX.SecondsToTicks(EmergeSeconds, World.Dt);
                 EnemyFx.Effect(w, p.Effect, pos, r);
             }

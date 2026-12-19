@@ -29,6 +29,19 @@ public sealed class ProjectileHitboxTests
     }
 
     [Fact]
+    public void Piercing_arrow_crosses_hero_once()
+    {
+        var t = CombatKit.World(configure: b => b.WithPresentation(false));
+        CombatKit.ClearWeapons(t.World);
+        var hp = t.Hero.Hp;
+        var id = t.World.Spawner.SpawnProjectile(new EnemyProjectileSpawn(Small with { Pierce = 3 },
+            t.Hero.Pos - new Vector2(40, 0), Vector2.UnitX, 9, EntityId.None));
+        t.Step(25);
+        Assert.True(t.World.Projectiles.Get(id)!.Pos.X > t.Hero.Pos.X + 20f);
+        Assert.Equal(hp - 9, t.Hero.Hp);
+    }
+
+    [Fact]
     public void NormalArrow_Unchanged()
     {
         // 판정 값이 없는 탄은 지금처럼 탄 반경 + 몸 반경 14 = 19 — 가운데 15px 옆도 맞는다

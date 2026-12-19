@@ -177,6 +177,7 @@ public sealed class Hud(AppServices app) : IWorldBound
     private bool _warnedBossBars;
 
     public Minimap Minimap { get; } = new(app);
+    internal RectF? BossScreenBounds { get; set; }
 
     /// <summary>물약 칸·금화 번쩍임 길이(스테이지 틱, 0.3s).</summary>
     public const int BeltFlashTicks = 18;
@@ -367,9 +368,10 @@ public sealed class Hud(AppServices app) : IWorldBound
         }
 
         // 위 가운데 방 줄·방 상태
-        var y = 12f;
-        // 방 입장·보스 등장 문구는 잠시 방 이름 자리를 쓴다. 전투 중 캐릭터와 예고 원 위는 비워 둔다.
-        if ((m.Banner ?? m.RoomLine) is { } line)
+        // 중간 보스와 최종 보스가 살아 있는 동안 이름은 체력바에만 표시한다.
+        var fightingBoss = m.BossBars.Count > 0;
+        var y = fightingBoss ? 4f : 12f;
+        if (!fightingBoss && (m.Banner ?? m.RoomLine) is { } line)
         {
             var banner = m.Banner is not null;
             var size = banner ? 20f : Theme.BodyText;
@@ -382,7 +384,13 @@ public sealed class Hud(AppServices app) : IWorldBound
             if (roomHover >= 0)
                 (tip, tipAnchor) = (RoomPathArt.Tip(app, m.RoomStrip[roomHover]), RoomPathArt.Box(roomHover, m.RoomStrip.Count, pathY));
         }
-        if (m.RoomStatus == RunText.ChoosePortal)
+        if (fightingBoss)
+        {
+            y = DrawBossBars(c, m.BossBars, y);
+            if (m.Banner is { } message && !m.BossBars.Any(bar => message.StartsWith(bar.Name, StringComparison.Ordinal)))
+                Ui.Centered(c, message, Theme.Width / 2, y, Theme.BodyText, Theme.Gold);
+        }
+        else if (m.RoomStatus == RunText.ChoosePortal)
         {
             var center = Theme.Width * 0.5f;
             var offset = c.MeasureText(RunText.ChoosePortal, 14f).X * 0.5f + 10f;
@@ -402,9 +410,6 @@ public sealed class Hud(AppServices app) : IWorldBound
             y += 26;
         }
 
-        // 보스 막대 — 구슬과 같은 낡은 금속 틀·상아색 이름·진홍 채움·호박색 피해 꼬리
-        DrawBossBars(c, m.BossBars, y);
-
         // 오른쪽 위 처치·지갑 금화(GoldIcon + 숫자, 늘면 0.3s 금색 — 기획 12.1), 그 아래 미니맵
         // (2026-11-15) Lv 는 경험치 막대와 함께 왼쪽 아래로 옮겨 한 줄씩 올림
         Ui.Right(c, $"처치 {RunText.Number(m.Kills)}", Theme.Width - 8, 10, Theme.BodyText, Theme.Text);
@@ -412,7 +417,7 @@ public sealed class Hud(AppServices app) : IWorldBound
         var goldWidth = c.MeasureText(goldText, Theme.BodyText).X;
         Ui.Right(c, goldText, Theme.Width - 8, 30, Theme.BodyText, GoldFlashing ? Theme.Gold : Theme.Text);
         ItemArt.Gold(c, app, new RectF(Theme.Width - 30 - goldWidth, 30, Theme.Width - 12 - goldWidth, 48));
-        Minimap.Draw(c, rc, new Vector2(Theme.Width - 8, 52));
+        if (!fightingBoss) Minimap.Draw(c, rc, new Vector2(Theme.Width - 8, 52));
 
         // 왼쪽 아래 체력·마나 구슬, 그 위 경험치 막대 + Lv, 오른쪽에 물약·회피 대시 칸
         var ratio = m.MaxHp > 0 ? Math.Clamp(m.Hp / m.MaxHp, 0f, 1f) : 0f;
@@ -760,17 +765,24 @@ public sealed class Hud(AppServices app) : IWorldBound
         _bossLast[i] = ratio;
         _bossTick[i] = tick;
 
-        // 막대 — 틀 그림(BossBarArt — 철·백랍·황동 고딕 틀, 2026-11-28)이 있으면 홈 안은 빈 유리관(어두운 유리) → 꼬리·채움 → 유리 음영 → 눈금 → 틀.
+        // 유리 반사를 합친 빈 홈 → 꼬리·채움 → 눈금 → 금속 틀.
         // 그림이 없으면 코드 테(청동 2px + 위 밝은 줄)와 양 끝 마름모
         var r = new RectF(cx - w / 2, y, cx + w / 2, y + h);
         var frame = BossBarArt.Frame(app);
+        // 위쪽 입구에서 왕관과 공격 준비 자세가 막대에 가려질 때 유리와 테를 함께 옅게 한다.
+        var opacity = 1f;
+        if (frame is not null && BossScreenBounds is { } boss)
+        {
+            var gap = MathF.Max(MathF.Max(boss.X0 - r.X1, r.X0 - boss.X1), MathF.Max(boss.Y0 - r.Y1, r.Y0 - boss.Y1));
+            opacity = 0.32f + 0.68f * Math.Clamp(gap / 32f, 0f, 1f);
+        }
         if (frame is null)
         {
             c.Fill(new RectF(r.X0 - 3, r.Y0 - 3, r.X1 + 3, r.Y1 + 3), Theme.Black, 0.55f);
             c.Fill(new RectF(r.X0 - 2, r.Y0 - 2, r.X1 + 2, r.Y1 + 2), BossEdge);
             c.Fill(new RectF(r.X0 - 2, r.Y0 - 2, r.X1 + 2, r.Y0 - 1), BossEdgeLight, 0.8f);
         }
-        if (frame is not null) BossBarArt.Well(c, frame, r);
+        if (frame is not null) BossBarArt.Well(c, frame, r, opacity * opacity);
         else c.Fill(r, BossTrough);
         // 등장 차오름(BossIntroTicks — 왼쪽에서 오른쪽으로, 끝이 부드럽게): 보스전 시작을 한 번 알리는 움직임. 채움·꼬리 모두 이 폭까지만
         var intro = Math.Clamp((tick - _bossIntro[i]) / (float)BossIntroTicks, 0f, 1f);
@@ -781,15 +793,14 @@ public sealed class Hud(AppServices app) : IWorldBound
         {
             // 꼬리도 혈액과 같은 명암. 붙잡혀 있는 동안 밝고, 줄어드는 동안 조금 가라앉는다.
             var held = tick <= _bossHoldUntil[i];
-            BossBarArt.Liquid(c, frame, r, fillX, trailX, trail: true, alpha: held ? 0.95f : 0.8f);
+            BossBarArt.Liquid(c, frame, r, fillX, trailX, trail: true, alpha: opacity * (held ? 0.95f : 0.8f));
         }
         if (ratio > 0f)
         {
-            BossBarArt.Liquid(c, frame, r, r.X0, fillX);
+            BossBarArt.Liquid(c, frame, r, r.X0, fillX, alpha: opacity);
             // 채움과 꼬리 사이 짙은 선 — 조금 깎였을 때도 깎인 양이 또렷하게
             if (trailX > fillX + 0.5f) c.Fill(new RectF(fillX - 0.5f, r.Y0, fillX + 0.5f, r.Y1), new Rgb(40, 6, 6), 0.9f);
         }
-        if (frame is not null) BossBarArt.Glass(c, frame, r);
         // 25% 눈금 — 체력 단계 규칙이 없어 옅게. 압축 줄은 뺌
         if (!compact)
             for (var q = 1; q < 4; q++)
@@ -799,7 +810,7 @@ public sealed class Hud(AppServices app) : IWorldBound
             }
         if (frame is not null)
         {
-            BossBarArt.Draw(c, frame, r, compact ? 0.78f : 1f);
+            BossBarArt.Draw(c, frame, r, opacity * (compact ? 0.78f : 1f));
             return y + h + h * BossBarArt.Below + 6f;
         }
         if (compact) return y + h + 8;

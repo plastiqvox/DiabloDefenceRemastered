@@ -39,6 +39,25 @@ public sealed class HeroBlinkTests
     }
 
     [Fact]
+    public void ZombieGrabSlowsWalkingAndOnlySuccessfulDashBreaksIt()
+    {
+        var t = World();
+        t.AppTick(Walk(Right));
+        float normal = t.Hero.MoveSpeed;
+        Assert.True(normal > 0);
+        t.Hero.GrabTime = 1.1f;
+        t.AppTick(Walk(Right));
+        Assert.Equal(normal * .6f, t.Hero.MoveSpeed, 3);
+        t.Hero.Stamina = 0;
+        t.AppTick(Blink(Right));
+        Assert.True(t.Hero.GrabTime > 0f);
+        t.Hero.Stamina = 100;
+        t.AppTick(Blink(Right));
+        Assert.True(t.Hero.DashTime > 0f);
+        Assert.Equal(0f, t.Hero.GrabTime);
+    }
+
+    [Fact]
     public void DashMovesImmediatelyAndSlowsDown()
     {
         var t = World();

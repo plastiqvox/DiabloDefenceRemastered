@@ -15,6 +15,7 @@ public sealed class BeginTickSystem : ISimSystem
         hero.PrevPos = hero.Pos;
         hero.InvulnTime = MathF.Max(0f, hero.InvulnTime - World.Dt);
         hero.ChillTime = MathF.Max(0f, hero.ChillTime - World.Dt);
+        hero.GrabTime = MathF.Max(0f, hero.GrabTime - World.Dt);
         // 보스 묶음 B(6.20 ⑱): 대시 시작 무적 — 0.2s 가 부동소수 누적으로 13틱이 되지 않게 아주 작은 나머지는 0(HeroBlink.Eps 와 같은 값)
         var blinkInvuln = hero.BlinkInvulnTime - World.Dt;
         hero.BlinkInvulnTime = blinkInvuln > 1e-4f ? blinkInvuln : 0f;

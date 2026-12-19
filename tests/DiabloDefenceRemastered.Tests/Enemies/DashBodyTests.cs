@@ -1,5 +1,6 @@
 using DiabloDefenceRemastered.Core.Art;
 using DiabloDefenceRemastered.Core.Sim.Enemies.Parts;
+using DiabloDefenceRemastered.Tests.Sim;
 using static DiabloDefenceRemastered.Tests.Enemies.BossKit;
 using static DiabloDefenceRemastered.Tests.Enemies.Wp4Defs;
 
@@ -18,6 +19,46 @@ public sealed class DashBodyTests
         var def = Single("dasher", Pattern("dash", Line(telegraph), A("dash", p)));
         var t = World(Defs([def]));
         return (t, SpawnBoss(t, "dasher", t.Hero.Pos + offset));
+    }
+
+    [Fact]
+    public void Dash_turns_during_the_opening_then_commits_to_the_updated_line()
+    {
+        var (t, boss) = DashWorld(new DashParams { Speed = 345, Time = .65f, TurnDegrees = 24, Damage = 22 },
+            new Vector2(190f, 0f));
+        Assert.True(StepUntil(t, () => boss.Action.Stage == 1));
+        var start = boss.Action.Dir;
+        var hero = t.Hero.Pos;
+        t.PlaceHero(hero + new Vector2(0, 115));
+        t.Step(16);
+        var heading = boss.Action.Dir;
+        Assert.InRange(Between(start, heading), 23.9f, 24.1f);
+        Assert.True(heading.Y > 0);
+        var marks = new List<BossMark>();
+        BossWarningArt.Collect(t.World, boss, marks);
+        var line = Assert.Single(marks);
+        Assert.InRange(Between(line.To - line.From, heading), 0f, .1f);
+        Assert.InRange(Vector2.Distance(line.From, line.To), 131f, 133f);
+        t.PlaceHero(hero - new Vector2(0, 65));
+        t.Step(12);
+        Assert.Equal(heading, boss.Action.Dir);
+    }
+
+    [Fact]
+    public void Ghoul_steers_toward_an_early_sidestep_but_does_not_turn_around()
+    {
+        var t = World(Wp4Data.Defs);
+        var e = Spawn(t, "ghoul", t.Hero.Pos + new Vector2(190, 0));
+        Assert.True(StepUntil(t, () => e.Action.Active && e.Action.Stage == 1, 120));
+        var start = e.Action.Dir;
+        t.PlaceHero(t.Hero.Pos - new Vector2(0, 85));
+        t.Step(12);
+        var heading = e.Action.Dir;
+        Assert.InRange(Between(start, heading), 8.9f, 9.1f);
+        Assert.True(heading.Y < 0);
+        t.PlaceHero(e.Pos - heading * 90);
+        t.Step(10);
+        Assert.Equal(heading, e.Action.Dir);
     }
 
     [Fact]

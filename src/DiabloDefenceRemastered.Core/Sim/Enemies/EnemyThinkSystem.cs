@@ -18,11 +18,14 @@ public sealed class EnemyThinkSystem : ISimSystem
     /// <summary>호위가 대형 자리에 닿았다고 보는 거리(px) — 그 안이면 선다(wp4 단계 2).</summary>
     public const float FollowArrive = 12f;
 
+    private readonly MeleeFormation _formation = new();
+
     public void Tick(World world)
     {
         var enemies = world.Enemies;
         var count = enemies.Count;
         var freeze = world.Options.FreezeAi;
+        if (!freeze) _formation.Prepare(world);
         for (var i = 0; i < count; i++)
         {
             var e = enemies[i];
@@ -138,6 +141,13 @@ public sealed class EnemyThinkSystem : ISimSystem
             }
         }
 
+        // 집결 지점은 호령할 때 고정한다. 근접한 뒤에는 기존 포위·공격 순서를 따른다.
+        if (e.Order.Kind == OrderKind.Rush &&
+            (world.Tick >= e.Order.UntilTick || ctx.DistToHero <= ctx.Contact + e.Kit.MeleeReachOver + 5f ||
+             e.Order.Target is not { } goal || Vector2.Dot(goal - e.Pos, e.Order.Dir) <= 0f || e.MoveBlockedTime > .12f ||
+             world.Enemies.Get(e.Order.Leader) is not { IsAlive: true }))
+            e.Order = default;
+
         // 5 진행 중 행동
         if (e.Action.Active)
         {
@@ -152,7 +162,7 @@ public sealed class EnemyThinkSystem : ISimSystem
             }
             else e.Action = ActionState.None;
         }
-        else
+        else if (!SummonerResting(world, e))
         {
             // 6 능력(슬롯 순서 — 처음 시작한 것이 독점)
             var abilities = kit.Abilities[Math.Min(e.PhaseIdx, kit.Abilities.Length - 1)];
@@ -185,6 +195,14 @@ public sealed class EnemyThinkSystem : ISimSystem
         else Finish(ctx, moving: e.Intent.Kind is MoveKind.Straight);
     }
 
+    // 반격 시간에는 소환수의 새 공격만 늦춘다. 이미 예고한 공격과 이동은 그대로 둔다.
+    private static bool SummonerResting(World w, Enemy e)
+    {
+        if (e.Summoner == EntityId.None || !w.Enemies.TryGet(e.Summoner, out var owner) || !owner.IsAlive) return false;
+        var seq = owner.Kit.SequencerSlot;
+        return seq >= 0 && owner.Parts[seq] is { Fired: true, Cooldown: > 0f };
+    }
+
     /// <summary>독점 행동 없을 때의 이동 의도: 지시(행진·따르기) → 위치 잡기 부품 → SeekHero.</summary>
     private static MoveIntent Movement(in EnemyCtx ctx, bool hunting)
     {
@@ -196,6 +214,8 @@ public sealed class EnemyThinkSystem : ISimSystem
         var w = ctx.World;
         switch (e.Order.Kind)
         {
+            case OrderKind.Rush:
+                return MoveIntent.Heading(e.Order.Dir, 2.35f);
             case OrderKind.March:
             {
                 var done = w.Tick >= e.Order.UntilTick;
@@ -224,20 +244,11 @@ public sealed class EnemyThinkSystem : ISimSystem
                 break;
             }
         }
-        if (!hunting || e.Def.Rank != DefRank.Normal)
-        {
-            var kit = e.Kit;
-            foreach (var s in kit.Positioning)
-                if (kit.Part(e.PhaseIdx, s) is IPositioningPart pos && (!hunting || pos is not Kite) && pos.TryPosition(ctx, ref e.Parts[s], out var intent))
-                    return intent;
-        }
-        else
-        {
-            // 사냥 모드에도 날기(phase_through)는 그대로
-            var kit = e.Kit;
-            foreach (var s in kit.Positioning)
-                if (kit.Part(e.PhaseIdx, s) is PhaseThrough pt && pt.TryPosition(ctx, ref e.Parts[s], out var intent)) return intent;
-        }
+        // 사냥 모드에서 원거리 후퇴만 끈다. 장애물 통과와 근접 공격 사이의 거리 유지는 그대로 둔다.
+        var kit = e.Kit;
+        foreach (var s in kit.Positioning)
+            if (kit.Part(e.PhaseIdx, s) is IPositioningPart pos && (!hunting || pos is not Kite) &&
+                pos.TryPosition(ctx, ref e.Parts[s], out var intent)) return intent;
         return MoveIntent.SeekHero();
     }
 

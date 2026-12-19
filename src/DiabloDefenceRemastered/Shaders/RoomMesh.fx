@@ -21,6 +21,13 @@ float IsoH16;         // H + 16
 float CameraY;        // 바닥 y 부호화(ShaderLight.Encode 와 같음)
 float4 MatColor;
 float SealRed;
+float2 Rupture; // 전환 후 경과 시간과 침식 강도
+texture Veins;
+sampler2D VeinSampler = sampler_state
+{
+    Texture = <Veins>;
+    MinFilter = Linear; MagFilter = Linear; AddressU = Clamp; AddressV = Clamp;
+};
 float HasDiffuse;
 float HasNormal;
 float NormalStrength;
@@ -118,6 +125,12 @@ float Bayer4(float2 p)
 
 void Cutaway(float3 iso)
 {
+    // 왕좌 등받이와 좌판에 같은 균열을 내고 세 패스에서 함께 걷어 낸다.
+    if (Rupture.y > 0 && abs(iso.x-(IsoN-1)*.5)<.85 && abs(iso.y)<.55 && iso.z > .25 && iso.z < 2.64)
+    {
+        float crack = iso.x-(IsoN-1)*.5 + .083*sin(iso.z*11)+.047*sin(iso.z*26);
+        clip(abs(crack)-Rupture.y*(.044+iso.z*.064));
+    }
     if (CutPos.z < 0.5 || iso.z < 0.25) return;
     float sx = 32.0 * IsoN + 32.0 * (iso.x - iso.y);
     float sy = IsoH16 + 16.0 * (iso.x + iso.y) - 39.1918 * iso.z;
@@ -327,6 +340,16 @@ float4 ColorPS(VSOut i) : COLOR0
         float gold = smoothstep(0.035, 0.21, c.r - c.b) * smoothstep(0.08, 0.34, c.r);
         float3 crimson = float3(c.r * 1.62, c.g * 0.075, c.b * 0.19);
         c.rgb = lerp(c.rgb, crimson, gold * SealRed);
+    }
+    if (Rupture.y > 0 && i.Iso.z < .21 && i.Nrm.z > .5)
+    {
+        float2 delta = i.Iso.xy-(IsoN-1)*.5;
+        float dist = length(delta);
+        float3 seam = tex2Dlod(VeinSampler,float4(delta/26+.5,0,0)).rgb;
+        float growth = smoothstep(0,1.4,Rupture.x*10-dist)*saturate(Rupture.y*2);
+        float pulse = pow(.5+.5*cos(dist*1.6-Rupture.x*4.5),4);
+        c.rgb *= 1-growth*seam.b*.88;
+        c.rgb += growth*(seam.r*float3(.54,.038,.057)*(.62+.52*pulse)+seam.g*(1-seam.b)*float3(.32,.22,.18));
     }
     return float4(c.rgb, 1);
 }

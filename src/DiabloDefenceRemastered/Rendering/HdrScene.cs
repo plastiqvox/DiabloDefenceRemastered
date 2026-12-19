@@ -81,7 +81,8 @@ public sealed class HdrScene : IDisposable
     /// HDR 전 표시 색 기준으로 만들어져 선형 월드에 그대로 그리면 옅고 뿌옇게 보이고 블룸도 잃었다 — 이 구간 안에서 예전처럼 그린 뒤 <see cref="FromDisplay"/> 로 되돌린다.
     /// 안개·빛줄기처럼 선형으로 고친 것과 파이어볼(HDR 발광)은 구간 밖에서 그린다.
     /// </summary>
-    public void ToDisplay(SpriteBatch batch, RenderTarget2D world, Texture2D? normals, Texture2D? ground, Vector2 viewSize)
+    public void ToDisplay(SpriteBatch batch, RenderTarget2D world, Texture2D? normals, Texture2D? ground, Vector2 viewSize,
+        OssuaryVista? vista)
     {
         if (normals is null || ground is null)
         {
@@ -91,6 +92,14 @@ public sealed class HdrScene : IDisposable
         _scene.Parameters["FloorNormals"].SetValue(normals);
         _scene.Parameters["GroundTexture"].SetValue(ground);
         _scene.Parameters["ViewSize"].SetValue(viewSize.ToXna());
+        _scene.Parameters["Vista"].SetValue(vista?.Texture ?? normals);
+        _scene.Parameters["Foundation"].SetValue(vista?.Stone ?? normals);
+        _scene.Parameters["RoomEdge"].SetValue(vista?.Edge ?? Microsoft.Xna.Framework.Vector4.Zero);
+        if (vista is { } background)
+        {
+            _scene.Parameters["VistaUV"].SetValue(background.UV);
+            _scene.Parameters["VistaTime"].SetValue(background.Time);
+        }
         Convert(batch, world, "WetDisplay");
     }
 

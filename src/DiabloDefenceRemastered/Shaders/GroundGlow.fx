@@ -4,7 +4,7 @@
 //  ② d = 경계 밖 거리(경계 단위, 안쪽은 0 이하) → 안쪽 은은한 빛 + 진행(R)만큼 더 밝게, 경계에 밝은 테, 바깥으로 지수 번짐
 //  ③ 불빛 일렁임: 시간에 따라 흐르는 fbm 노이즈로 밝기를 흔든다
 // Mode 0 = 가산(빛 지도·발광 — Tint × 값), 1 = 필터(빛 지도 곱하기 — (1 − Tint) × 값, 블렌드가 빛 × (1 − 이 값))
-// 정점 색: R = 진행, G = 일반 원 0 / 보스 폭발·돌진·탄·벽 0.2·0.4·0.6·0.8 / 일반 막대 1, B = 막대 길이 / 사각형 길이, A = 세기
+// 정점 색: R = 진행, G = 일반 원 0 / 보스 폭발·돌진·탄·벽 0.2·0.4·0.6·0.8 / 일반 막대 1, B = 막대 길이 비율 또는 원의 왕실 문장 여부, A = 세기
 // 바닥 면에 맞춤(2026-11-29 사용자 "스킬 붉은 궤적을 바닥 매쉬 면에 맞게", Conform = 1 — 셰이더 빛이면): 판정은 화면 거리라 모양은 그대로 두고, 칠하는 면을 바닥에 맞춘다.
 //  바닥 픽셀(바닥 y 버퍼 비어 있음)은 그 자리, 다른 픽셀은 바닥 y 버퍼의 "서 있는 바닥 자리"까지 내려서 모양을 본다(화면 y 로 내린 만큼 ddy(uv) 로 UV 를 옮김 — 수직 투영).
 //  Occlude = 1(7층 발광): 위를 향한 면(법선 버퍼 z > 0.6 — 부스러기·석관 윗면)만 칠하고 유닛·세로 벽·앞 벽은 칠하지 않는다(예전엔 그 위에 붉은 띠가 덧칠됐다).
@@ -25,6 +25,7 @@ float Mode;
 float Conform;      // 1 = 바닥 면에 맞춤
 float Occlude;      // 1 = 바닥·윗면이 아니면 칠하지 않음
 float2 Camera;      // 월드 px
+float4 RoomEdge;    // 원경 석축과 낙인 폭발에 쓰는 앞벽 경계
 float2 ViewSize;    // 월드 px
 float PxPerWorld;   // 타깃 px / 월드 px
 #define CIRCLE_SPILL 1.45
@@ -112,6 +113,78 @@ float BlastMark(float2 p, float2 world, float progress)
     return rim + field + (cuts + arc) * (0.38 + 0.94 * progress * progress) + crack * (0.07 + 1.22 * lit);
 }
 
+float Stroke(float2 p, float2 a, float2 b)
+{
+    float2 v = b-a;
+    return length(p-a-v*saturate(dot(p-a,v)/dot(v,v)));
+}
+
+// 심판의 낙인. 바닥의 실선이 피해 경계다. 안쪽의 불빛은 저울을 따라 양옆으로, 왕관까지 아래로 흐른다.
+float3 RoyalSeal(float2 p, float2 world, float progress)
+{
+    float r = length(p);
+    if (r > 1.14) return 0;
+    float2 q = float2(abs(p.x),p.y);
+    float grit = Noise(world*.21);
+    float heat = smoothstep(.68,.98,progress);
+    float arc = atan2(q.x+.00001,-q.y) / 3.141593;
+    float lit = 1-smoothstep(progress-.025,progress+.025,arc);
+    float spark = exp(-abs(arc-progress)*51);
+
+    // 안쪽 테에 여덟 개의 고딕 첨두와 작은 마름모를 새긴다. 테 자체는 움직이지 않는다.
+    float sector = abs(frac(arc*4+.5)-.5);
+    float arch = abs(r-(.935-.14*pow(saturate(1-2*sector),3)));
+    float gem = abs(r-.91) + sector*.74;
+    float detail = exp(-arch*68) + 1.15*exp(-abs(gem-.055)*88);
+    float barb = saturate(1-abs(r-.855)*6-sector*11);
+    float rim = exp(-abs(r-1)*92)*1.85 + exp(-abs(r-1)*20)*.39;
+    float lace = abs(r-.82-.036*cos(sector*25)) + max(.2-sector,0);
+    float notch = abs(frac(arc*32+.5)-.5) + abs(r-.895)*6;
+    detail += .88*exp(-lace*84) + 1.55*saturate(1-3*notch);
+    float ruby = rim + detail*(1.05+.8*lit) + barb*1.5 + .19*(1-smoothstep(.76,1,r));
+    float gold = (spark*3.4+.54*heat)*exp(-abs(r-.92)*13) + (lit+.35)*barb;
+
+    // 휘어진 가로대와 양쪽 저울 접시. 중앙에 서 있어도 두 접시가 보인다.
+    float beam = abs(q.y+.17+.18*q.x*q.x) + max(q.x-.68,0);
+    float wing = abs(q.y+.17+.62*q.x*q.x) + max(q.x-.47,0);
+    float2 pan = float2(abs(q.x-.537),q.y+.224);
+    float chains = Stroke(pan,float2(0,0),float2(.171,.38));
+    float dish = abs(pan.y-.458+2.58*pan.x*pan.x)+max(pan.x-.171,0);
+    float base = Stroke(pan,float2(0,.38),float2(.187,.38));
+    float stand = Stroke(q,float2(0,-.52),float2(0,.13));
+    float pivot = abs(length(q-float2(0,-.17))-.087);
+    float spear = abs(q.x+.51*abs(q.y+.512)-.093);
+    float crossbar = Stroke(q,float2(.06,-.45),float2(.21,-.50));
+    float balance = min(min(beam,chains),min(min(dish,base),min(stand,pivot)));
+    float pin = abs(q.x-.537)+abs(q.y+.224)*.64;
+    float scale = exp(-balance*54) + .92*exp(-abs(pin-.048)*78);
+    scale += .85*exp(-min(min(spear,crossbar),wing)*76);
+    float finial = saturate(1-abs(q.x-.537)*25-abs(q.y-.263)*11);
+    float fill = (1-smoothstep(.14,.18,pan.x))*smoothstep(.37,.39,pan.y)*(1-smoothstep(.44,.47,pan.y+2.58*pan.x*pan.x));
+    float swept = smoothstep(-.06,.06,progress-.12-q.x*.69);
+    ruby += scale*(1.48+.66*swept) + fill*(.46+.61*swept) + finial*1.4;
+    gold += swept*(.7*scale + .68*fill) + 2.2*exp(-pin*45) + finial;
+
+    // 왕관은 발아래에 남긴다. 다섯 첨탑과 띠 중앙의 보석이 마지막에 달아오른다.
+    float2 c = q-float2(0,.56);
+    float prong = abs(c.x+.44*abs(c.y+.212)-.076);
+    float archway = abs(length((c-float2(.101,-.307))*float2(1,.59))-.086);
+    float crest = min(prong,archway + max(-c.y-.286,0));
+    crest = min(crest,Stroke(c,float2(.184,-.28),float2(.163,-.07)));
+    crest = min(crest,Stroke(c,float2(.18,-.096),float2(.348,-.26)));
+    crest = min(crest,Stroke(c,float2(.348,-.26),float2(.245,.035)));
+    float belt = abs(abs(c.y+.54*c.x*c.x)-.054)+max(c.x-.26,0);
+    float jewel = abs(c.x+.56*abs(c.y)-.061);
+    float crown = exp(-min(crest,min(belt,jewel))*62);
+    float studs = saturate(1-length((c-float2(.173,-.017))*31))
+                + saturate(1-length((c-float2(.185,-.289))*29));
+    crown += .87*exp(-abs(length(c*float2(.65,1))-.125)*62)*smoothstep(.01,.05,c.y);
+    float heart = saturate(1-length(c*float2(24,12)));
+    ruby += crown*(1.85+1.12*heat) + heart;
+    gold += crown*(.46+1.3*heat) + heart*(1.4+heat) + studs*2.1;
+    return (float3(1,.143,.053)*ruby + float3(1,.65,.28)*gold) * (.83+.34*grit);
+}
+
 float DirectionMark(float2 uv, float lenFrac, float shape, float progress)
 {
     float s = (uv.x - 0.5) / max(lenFrac, 0.001) + 0.5;
@@ -166,6 +239,15 @@ float4 MainPS(VSOut input) : COLOR0
 
     if (bossMark)
     {
+        // 왕의 내려찍기와 낙인 모두 발동 이펙트와 같은 앞벽 경계에서 끊는다.
+        float2 room = RoomEdge.xy + input.World - Camera;
+        if (bar < .3 && Conform > .5 && RoomEdge.z > 0 && room.y + abs(room.x)*.5 > RoomEdge.z) return float4(0,0,0,1);
+        [branch] if (bar < .3 && input.Color.b > .5)
+        {
+            float3 seal = RoyalSeal((uv*2-1)*CIRCLE_SPILL,input.World,progress)*strength;
+            if (Occlude > .5) seal *= 1.85;
+            return float4(Mode < .5 ? seal : (1-Tint)*saturate(seal.r),1);
+        }
         float mark = bar < 0.3 ? BlastMark((uv * 2.0 - 1.0) * CIRCLE_SPILL, input.World, progress)
                                : DirectionMark(uv, input.Color.b, bar, progress);
         float power = mark * strength;

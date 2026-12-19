@@ -18,7 +18,7 @@ public enum OsdIconKind : byte
     /// <summary>금화 + 값.</summary>
     Gold,
     /// <summary>상자의 강화 선택 횟수.</summary>
-    Card,
+    Upgrade,
     /// <summary>주문 보상은 필드에 떠 있는 마법서 자체가 표시이므로 이름만 그린다.</summary>
     Tome,
     /// <summary>진화 결과 무기 아이콘(금색 테).</summary>
@@ -41,7 +41,7 @@ public readonly record struct OsdIcon(OsdIconKind Kind, IconDef? Icon, string La
 /// + <c>+n</c>, 체력 물약(꾸러미에 있으면 — 칸이 가득이면 흐리게 + <c>가득</c>), 금화(연 뒤 = 정한 값, 닫힌 상자 = 범위 × 액트 <c>gold_scale</c>).
 /// 두 단계 보상의 <b>열린 상자</b>는 아이콘이 없다(받을 것은 떨어진 책에).</item>
 /// <item>마법서·엘릭서·강화: 받침 위 보상의 이름 하나. 내용은 집는 순간 정한다.</item>
-/// <item>정예 상자(<see cref="PickupKind.Chest"/>): 진화할 수 있으면 진화 결과 아이콘(<c>Build.FindEvolution</c> — 상자가 실제로 고르는 것과 같은 함수), 아니면 <c>?</c> 셋.</item>
+/// <item>정예 상자(<see cref="PickupKind.Chest"/>): 진화가 있으면 먼저 한 번 쓰고 남은 횟수만 강화 메달에 표시한다.</item>
 /// <item>그 밖(적이 떨군 물약·금화·보석, 성소 — 단계 3, 상인·회복 문 — 물체 없음): 없음.</item>
 /// </list>
 /// 최대 <see cref="MaxIcons"/> 개. 놓는 자리는 <see cref="Offset"/>(물체 위쪽 호 반지름 28, 위 180° 에 고르게), 흔들림 <see cref="Bob"/>(1초 주기 2px).
@@ -78,8 +78,16 @@ public static class RewardOsd
         return pickup.Def.Kind == PickupKind.Chest ? EliteChest(world, Math.Max(1, pickup.Value)) : [];
     }
 
-    /// <summary>강화 창 횟수 글자(<c>강화 고르기</c>·<c>강화 고르기 ×3</c>).</summary>
-    private static string UpgradeLabel(int count) => count > 1 ? string.Create(CultureInfo.InvariantCulture, $"강화 고르기 ×{count}") : "강화 고르기";
+    /// <summary>강화 창과 같은 이름을 쓰고, 여러 번 열릴 때만 횟수를 붙인다.</summary>
+    private static OsdIcon Upgrade(RewardDef reward, int count)
+    {
+        var name = reward.Name is { Length: > 0 } text ? text : "강화";
+        var label = count > 1 ? string.Create(CultureInfo.InvariantCulture, $"{name} ×{count}") : name;
+        return new OsdIcon(OsdIconKind.Upgrade, reward.Icon, label);
+    }
+
+    private static RewardDef? UpgradeReward(World world) =>
+        world.Defs.Rules.Rooms?.UpgradeReward is { } up ? (up.IsBound ? up.Def : world.Defs.Rewards.Get(up.Id)) : null;
 
     /// <summary>
     /// 보상 하나의 아이콘. <paramref name="decided"/> = 올릴 무기·금화를 정했음(두 단계 보상의 책), <paramref name="chosen"/>·<paramref name="gold"/> = 그 값.
@@ -96,9 +104,9 @@ public static class RewardOsd
             {
                 var bundle = reward.Bundle ?? new RewardBundleDef();
                 var levels = bundle.WeaponLevels;
-                // 2026-11-18 강화 창: 올릴 것은 책에 닿은 뒤 창에서 고른다 — 카드 실루엣 + 횟수. 2026-12-04 보급 상자(weapon_levels 0)는 강화 아이콘 없음
+                // 보급 상자(weapon_levels 0)는 강화 아이콘 없음
                 if (levels <= 0) { }
-                else if (world.Defs.Rules.Rooms?.UpgradeReward is not null) list.Add(new OsdIcon(OsdIconKind.Card, null, UpgradeLabel(levels)));
+                else if (UpgradeReward(world) is { } upgrade) list.Add(Upgrade(upgrade, levels));
                 else if (!decided) list.Add(new OsdIcon(OsdIconKind.Unknown, null, $"레벨 +{levels}"));
                 else if (chosen >= 0 && chosen < WeaponSlots.SlotCount && world.Hero.Weapons[chosen].Def is { } w)
                     list.Add(new OsdIcon(OsdIconKind.Weapon, w.Icon, $"{w.Name} +{levels}"));
@@ -121,16 +129,16 @@ public static class RewardOsd
         return list;
     }
 
-    /// <summary>정예 상자: 진화할 수 있으면 진화 결과 아이콘(강화 창이면 + 나머지 횟수), 강화 창(2026-11-18)이면 카드 실루엣 + 횟수, 아니면 <c>?</c> 셋.</summary>
+    /// <summary>정예 상자: 진화 결과와 강화 횟수. 둘 다 없는 옛 규칙에서만 <c>?</c> 셋.</summary>
     private static IReadOnlyList<OsdIcon> EliteChest(World world, int uses)
     {
-        var upgrade = world.Defs.Rules.Rooms?.UpgradeReward is not null;
+        var upgrade = UpgradeReward(world);
         if (Build.FindEvolution(world) is { } evo)
         {
             var e = new OsdIcon(OsdIconKind.Evolution, evo.Evo.Result.Def.Icon, evo.Evo.Result.Def.Name);
-            return upgrade && uses > 1 ? [e, new OsdIcon(OsdIconKind.Card, null, UpgradeLabel(uses - 1))] : [e];   // 진화 1회 + 나머지 강화 창(ProgressionService.QueueChest)
+            return upgrade is not null && uses > 1 ? [e, Upgrade(upgrade, uses - 1)] : [e];   // 진화 1회 + 나머지 강화 창(ProgressionService.QueueChest)
         }
-        if (upgrade) return [new OsdIcon(OsdIconKind.Card, null, UpgradeLabel(uses))];
+        if (upgrade is not null) return [Upgrade(upgrade, uses)];
         return [new OsdIcon(OsdIconKind.Unknown, null, ""), new OsdIcon(OsdIconKind.Unknown, null, "강화"), new OsdIcon(OsdIconKind.Unknown, null, "")];
     }
 

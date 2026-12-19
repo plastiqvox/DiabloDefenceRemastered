@@ -52,6 +52,10 @@ public sealed record EnemyDef : IDef
     public DeathStyle Death { get; init; } = DeathStyle.Anim;
     /// <summary>큰 타격에 바닥 피 자국을 남기나(2026-11-29 그을음·피 자국 — 표시 전용). 해골·불타는 시체는 거짓.</summary>
     public bool Bleeds { get; init; } = true;
+    /// <summary>방패를 들고 있을 때 정면 직격 피해의 감소 비율.</summary>
+    public float FrontGuard { get; init; }
+    /// <summary>방패 파괴 후 사용할 그림. 없으면 기존의 영구 방어를 유지한다.</summary>
+    public DefRef<SpriteSetDef>? BrokenGuardSprites { get; init; }
     public DefRef<DropTableDef>? DropTable { get; init; }
     public DefRank Rank { get; init; } = DefRank.Normal;
     /// <summary>확률 정예 무리의 종류 뽑기에 넣을지. miniboss·boss 는 늘 빠진다.</summary>
@@ -91,8 +95,11 @@ public sealed record PatternDef
     /// <summary>1부터.</summary>
     public int? EventFrame { get; init; }
     public TelegraphDef? Telegraph { get; init; }
+    /// <summary>예고 후 반드시 발사하는 탄막이 조준을 멈추는 시점(발사 전 초).</summary>
+    public float AimLockLead { get; init; } = .18f;
     /// <summary>
-    /// 패턴 조건(v0.5.3, <c>clear_sight</c>): 참이면 시작·이벤트 프레임에 <c>SeenClearly</c>(6.6)를 본다 — 겨누어 멀리 쏘는 중간 보스 패턴.
+    /// 패턴 조건(<c>clear_sight</c>): 시작·이벤트 프레임에 <c>SeenClearly</c>를 본다.
+    /// 직선 예고가 있는 단발 몸통 돌진은 시작할 때만 본다. 꼬리 탄·끝 내려찍기가 붙으면 두 번 모두 검사한다.
     /// 이 패턴이 만드는 투사체는 <see cref="EnemyProjectileSpawn.SightGated"/> 가 참(공정성 <c>unseen_shots</c> 가 센다, 10.1).
     /// </summary>
     public bool ClearSight { get; init; }
@@ -152,6 +159,8 @@ public sealed record SequenceDef
 /// <summary>순서 한 칸: 패턴 ID(그 페이즈 완성 목록 안) + 끝나고 쉬는 초.</summary>
 public sealed record SequenceStepDef
 {
+    /// <summary>다음 칸과 짝지어 가까울 때 근접기, 멀 때 원거리기를 먼저 쓴다.</summary>
+    public bool PairNext { get; init; }
     public required string Pattern { get; init; }
     public float Wait { get; init; }
     /// <summary>근접 동작을 시작할 거리. 추격 한도에 닿으면 원거리 패턴을 쓰거나 다음 칸으로 넘긴다.</summary>

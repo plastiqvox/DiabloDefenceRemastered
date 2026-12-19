@@ -106,6 +106,7 @@ public static class HeroBlink
             {
                 Spend(hero, rules, rules.Cost);
                 hero.DashTime = rules.Duration;
+                hero.GrabTime = 0f;
                 hero.DashDistance = length;
                 hero.BlinkDir = dir;
                 hero.BlinkInvulnTime = InvulnTime(hero, rules);

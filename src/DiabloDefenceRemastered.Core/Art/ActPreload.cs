@@ -47,7 +47,11 @@ public static class ActPreload
                     if (lookKey is null || key == lookKey || key == hero.Look)
                         if (look.IsBound) AddSet(look.Def, "");
             }
-            foreach (var enemy in StageReach.Enemies(stage, defs)) AddSet(enemy.Sprites.Def, enemy.Variant);
+            foreach (var enemy in StageReach.Enemies(stage, defs))
+            {
+                AddSet(enemy.Sprites.Def, enemy.Variant);
+                if (enemy.BrokenGuardSprites is { } broken) AddSet(broken.Def, enemy.Variant);
+            }
             // 상인 묶음(v0.9 — 방 안 상인·문 위 아이콘·상인 창 머리). 어느 액트에서 나올지는 문 뽑기가 정하므로 모두(셋)
             foreach (var m in defs.Merchants.All)
                 if (m.Sprite is { } ms) AddSet(ms.Def, "");

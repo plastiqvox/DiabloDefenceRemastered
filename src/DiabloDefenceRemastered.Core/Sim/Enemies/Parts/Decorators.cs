@@ -54,7 +54,7 @@ public abstract class TriggeredAction(IEnemyAction action) : IEnemyBehavior
 /// <summary>
 /// 패턴 데코레이터 (설계서 6.6·6.20 ②): 조건(<c>range_band</c>·<c>cooldown</c>·<c>hp_once</c>·<c>clear_sight</c>) → 클립 → 예고가 있으면 예고 시간 동안 클립을 이벤트 프레임 앞에서 멈춤
 /// → 이벤트 프레임에서 <c>ActionState.BeginTick</c>·<c>Dir</c>(그 틱 주인공 쪽 — 돌진 패턴은 줄 예고를 그린 방향 그대로)를 쓰고 <c>actions</c> 를 순서대로 Begin
-/// (<c>clear_sight</c> 면 그 프레임에 다시 보고 거짓이면 하나도 안 함) → 여러 틱 동작이 있으면 모두 Done 까지 함께 Tick(<c>barrage</c> 는 몇 개든, <c>dash</c>·<c>teleport</c> 는 마지막 하나) → 클립 끝.
+/// (<c>ActionState.SightGated</c>면 그 프레임에 다시 보고 거짓이면 하나도 안 함) → 여러 틱 동작이 있으면 모두 Done 까지 함께 Tick(<c>barrage</c> 는 몇 개든, <c>dash</c>·<c>teleport</c> 는 마지막 하나) → 클립 끝.
 /// 이벤트 프레임 = 패턴 <c>event_frame</c> → 그림 묶음 클립 값 → 없으면 클립 끝.
 /// 시뮬레이션의 원·줄 예고와 별개로 화면의 보스 탄막·돌진은 현재 동작에서 방향과 폭을 구한다.
 /// </summary>
@@ -66,6 +66,7 @@ public sealed class PatternAbility : IAbilityPart
     private readonly IEnemyAction[] _actions;
     private readonly int[] _multi;
     private readonly bool _owns;
+    private readonly bool _committedShots;
 
     public PatternAbility(PatternDef def)
     {
@@ -79,6 +80,8 @@ public sealed class PatternAbility : IAbilityPart
             if (_actions[i].MultiTick) multi.Add(i);
         }
         _multi = [.. multi];
+        _committedShots = Def.Telegraph is { Time: > 0f } && _actions.Length > 0 &&
+            _actions.All(a => a is Barrage { Params.CommitOnWarning: true });
         _owns = _actions.Length > 0 && _actions[^1].OwnsState;
     }
 
@@ -109,7 +112,15 @@ public sealed class PatternAbility : IAbilityPart
         action.T = 0f;
         action.ActionIndex = -1;
         action.Dir = ctx.DirToHero;
-        action.SightGated = Def.ClearSight;
+        // 시야 안에서 예고가 시작된 단발 공격만 끝까지 실행한다.
+        var committed = Def.Telegraph is { Shape: TelegraphShape.Line, Time: > 0f } &&
+                        _actions is [Dash { Params: { Chain: 1, Tail: null, EndSlam: null } }];
+        if (_committedShots)
+        {
+            action.Point = ctx.HeroPos;
+            committed = true;
+        }
+        action.SightGated = Def.ClearSight && !committed;
         action.BeginTick = ctx.Tick;
         ctx.PlayClip(Clip, Def.Cooldown is { } c ? ctx.Cooldown(c) : 0f);
         if (Def.Telegraph is { Time: > 0f } tel) Telegraph(ctx, tel, action.Dir);
@@ -146,11 +157,38 @@ public sealed class PatternAbility : IAbilityPart
     public ActionStatus Tick(in EnemyCtx ctx, ref PartSlot slot, ref ActionState action)
     {
         var self = ctx.Self;
+        // 연사 도중에도 첫 발과 같은 거리를 확보한다. 후퇴한 틱만큼 파도 시계를 늦춰 빠진 탄을 몰아 쏘지 않는다.
+        if (_actions is [Barrage { Params: { KeepDistance: true } shot }] && Def.RangeBand is [var min, ..] &&
+            action.Stage != 2)
+        {
+            if (action.Stage == RetreatShot.EscapeStage)
+            {
+                ctx.AdvanceClip();
+                return RetreatShot.FireWhileMoving(ctx, ref action, shot.Projectile.Def, shot.Damage);
+            }
+            action.Dir = ctx.DirToHero;
+            if (Vector2.DistanceSquared(self.Pos, ctx.World.Hero.Pos) < min * min)
+            {
+                if (action.Stage == 1) action.BeginTick++;
+                else if (Def.Telegraph is { } warning)
+                    action.T = MathF.Min(action.T, MathF.Max(0f, warning.Time - .15f));
+                return RetreatShot.MakeSpace(ctx, ref action) == ActionStatus.Running
+                    ? ActionStatus.Running : RetreatShot.BreakAway(ctx, ref action);
+            }
+            action.Point = Vector2.Zero;
+        }
         switch (action.Stage)
         {
             case 0:
             {
                 action.T += ctx.Dt;   // 예고 시간(이벤트 뒤의 T 는 상태를 쓰는 여러 틱 동작 — dash·teleport — 의 것)
+                // 양쪽 촉수가 같은 시점의 방향과 낙하 거리를 공유한다. 관통탄은 처음부터 고정한다.
+                if (_committedShots && _actions[0] is Barrage { Params.LockAim: false } &&
+                    Def.Telegraph is { } aim && action.T < aim.Time - Def.AimLockLead && (!Def.ClearSight || ctx.SeenClearly))
+                {
+                    action.Point = ctx.HeroPos;
+                    action.Dir = ctx.DirToHero;
+                }
                 var eventT = ctx.EventTime(Clip, Def.EventFrame ?? 0);
                 var hasEvent = (Def.EventFrame ?? ctx.ClipInfo(Clip).EventFrame) > 0;
                 // 예고 동안 이벤트 프레임 앞에서 멈춤
@@ -167,15 +205,17 @@ public sealed class PatternAbility : IAbilityPart
                 var fire = hasEvent ? (step & AnimStep.EventFrame) != 0 : (step & AnimStep.Finished) != 0;
                 if (fire)
                 {
-                    if (Def.ClearSight && !ctx.SeenClearly)
+                    if (action.SightGated && !ctx.SeenClearly)
                     {
                         action.Stage = 2;
                     }
                     else
                     {
-                        // 돌진·연격·촉수는 준비 동작에서 보인 방향을 유지한다.
+                        // 내려찍기·돌진·연격·촉수와 조준 고정 사격은 준비 동작에서 보인 방향을 유지한다.
                         action.BeginTick = ctx.Tick;
-                        if (!_owns || _actions[^1] is not (Dash or RoyalCombo or Tendril)) action.Dir = ctx.DirToHero;
+                        if (_actions.Length == 0 || _actions[^1] is not (Dash or RoyalCombo or Tendril or MeleeSlam { Params.Radius: not null }
+                            or Barrage { Params.LockAim: true } or Barrage { Params.CommitOnWarning: true }))
+                            action.Dir = ctx.DirToHero;
                         for (var i = 0; i < _actions.Length; i++)
                         {
                             action.ActionIndex = (sbyte)i;
@@ -211,6 +251,8 @@ public sealed class PatternAbility : IAbilityPart
 
     public void Interrupt(in EnemyCtx ctx, ref PartSlot slot, ref ActionState action, InterruptReason why)
     {
+        // 체력 문턱 두 개를 연달아 넘을 때 첫 소환이 발동 전에 끊겼으면 다음 단계에서 다시 시도한다.
+        if (why == InterruptReason.Phase && action.Stage == 0 && Def.HpOnce is not null) slot.Fired = false;
         if (action.Stage != 1) return;
         foreach (var i in _multi) _actions[i].Interrupt(ctx, ref action);
     }
@@ -242,10 +284,18 @@ public sealed class PatternSequence(SequenceDef def, PatternAbility[] steps, Pat
         {
             slot.Timer += ctx.Dt;
             if (ranged is not null && slot.Timer >= RangedDelay)
+            {
+                if (slot.LastRanged)
+                {
+                    slot.Timer = 0f;
+                    Next(ref slot, k, ctx.DistToHero);
+                    return false;
+                }
                 return ranged.TryBegin(ctx, ref inner, ref action);
+            }
             if (slot.Timer >= ChaseLimit)
             {
-                slot.Counter = (k + 1) % steps.Length;
+                Next(ref slot, k, ctx.DistToHero);
                 slot.Timer = 0f;
             }
             return false;
@@ -264,8 +314,32 @@ public sealed class PatternSequence(SequenceDef def, PatternAbility[] steps, Pat
         slot.Timer = 0f;
         slot.Cooldown = completed.Wait;
         slot.Fired = completed.Rest;
-        slot.Counter = (k + 1) % steps.Length;
+        slot.LastRanged = active == ranged;
+        Next(ref slot, k, ctx.DistToHero);
         return ActionStatus.Done;
+    }
+
+    // 짝지은 두 공격만 거리순으로 바꾼다. 미뤄 둔 칸도 반드시 소진해 연계기와 반격 시간을 보존한다.
+    private void Next(ref PartSlot slot, int k, float distance)
+    {
+        if (slot.Pair == PairOrder.SecondFirst)
+        {
+            slot.Counter = k - 1;
+            slot.Pair = PairOrder.DeferredFirst;
+            return;
+        }
+        var next = (k + (slot.Pair == PairOrder.DeferredFirst ? 2 : 1)) % steps.Length;
+        slot.Pair = PairOrder.Normal;
+        slot.Counter = next;
+        if (!def.Steps[next].PairNext || next + 1 >= steps.Length) return;
+        var first = def.Steps[next];
+        var second = def.Steps[next + 1];
+        if (second.Pattern == def.Steps[k].Pattern) return;
+        if (first.Approach > 0f ? distance > first.Approach : distance <= second.Approach)
+        {
+            slot.Counter++;
+            slot.Pair = PairOrder.SecondFirst;
+        }
     }
 
     public void Interrupt(in EnemyCtx ctx, ref PartSlot slot, ref ActionState action, InterruptReason why)
@@ -304,7 +378,16 @@ public static class PhaseController
             }
             if (self.Kit.SequencerSlot >= 0)
                 self.Parts[self.Kit.SequencerSlot] = new PartSlot { Cooldown = ph.Sequence?.Start ?? 0f };
-            if (ph.ClearProjectiles) ClearProjectiles(w, self);
+            if (ph.ClearProjectiles)
+            {
+                ClearProjectiles(w, self);
+                for (var i = 0; i < w.Telegraphs.Count; i++)
+                {
+                    var mark = w.Telegraphs[i];
+                    if (!mark.Removed && mark.Faction == Faction.Enemy && mark.Owner == self.Id)
+                        w.Telegraphs.RemoveAt(i);
+                }
+            }
             if (ph.ClearSummons) w.CollapseEnemies(self.Id);
             if (ph.Invulnerable > 0f) self.InvulnUntilTick = Math.Max(self.InvulnUntilTick, w.Tick + MathX.SecondsToTicks(ph.Invulnerable, World.Dt));
             if (ph.Shake is { } s) w.Presentation.Shake(new ShakeEvent(w.Tick, s.Px, s.Duration));

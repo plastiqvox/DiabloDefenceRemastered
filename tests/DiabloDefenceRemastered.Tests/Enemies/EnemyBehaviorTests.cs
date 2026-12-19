@@ -23,6 +23,21 @@ public sealed class EnemyBehaviorTests(ITestOutputHelper output)
 
     // ── self_destruct ──────────────────────────────────────────────
 
+    [Fact]
+    public void Burning_dead_still_explodes_but_cannot_hit_through_cover()
+    {
+        var t = World(Sim.Wp4Data.Defs, presentation: true);
+        var e = Spawn(t, "burning_dead", t.Hero.Pos + new Vector2(t.Hero.Radius + 12f, 0f), source: SpawnSource.Escort);
+        for (int i = 0; i < 10 && !e.Igniting; i++) t.Step();
+        Assert.True(e.Igniting);
+        float hp = t.Hero.Hp;
+        var id = e.Id;
+        t.World.Nav = new Combat.WallNav(t.World.Nav, (e.Pos.X + t.Hero.Pos.X) / 2);
+        t.Step(60);
+        Assert.False(t.World.Enemies.TryGet(id, out _));
+        Assert.Equal(hp, t.Hero.Hp);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

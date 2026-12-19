@@ -1927,8 +1927,8 @@ public interface IDataValidator { string Name { get; } void Validate(GameDefs de
 { "type": "split_on_death", "spawn": "mud_man", "count": 3, "throw": 80, "delay": 0.3 }
 ```
 
-- **`clear_sight`**(패턴 조건, v0.5.3 — 기획 13.3 "또렷이 보임"): `true` 면 `PatternAbility.TryBegin` 이 다른 조건에 더해 `EnemyCtx.SeenClearly` 를 보고, 이벤트 프레임에 한 번 더 본다(6.6).
-  겨누어 멀리 쏘는 중간 보스 패턴에 단다(블랙애시 `fire_rain`·`fire_fan`, 데스스핏 산성 침 부채). 사방(`arc: 360`)·근접·장판 패턴에는 달지 않는다(기획 9.4). 계약 `PatternDef.ClearSight`(WP1d).
+- **`clear_sight`**(패턴 조건, v0.5.3 — 기획 13.3 "또렷이 보임"): `true` 면 `PatternAbility.TryBegin` 이 다른 조건에 더해 `EnemyCtx.SeenClearly` 를 보고, 이벤트 프레임에 한 번 더 본다(6.6). 직선 예고가 있는 단발 몸통 돌진은 꼬리 탄과 끝 내려찍기가 없으면 시작할 때만 검사한다. 단독 탄막 중 `commit_on_warning`을 켠 로트피스트의 두 분사와 블랙애시 관통 사격도 예고 시작 때만 시야를 검사한다. `ActionState.Dir`과 `Point`가 예고와 실제 발사의 방향 및 사거리를 함께 결정한다.
+  원거리 사격과 로트피스트의 독액 분사·몸통 돌진에 사용한다. 계약 `PatternDef.ClearSight`(WP1d).
 - 중간 보스도 `behaviors` 와 `patterns` 를 함께 가진다(정의 형이 이미 둘을 따로 가진다). 슬롯 = 정의 부품 + 패턴 합집합: 블랙애시 5(`kite` + 4), 데스스핏 3, 슬러지 남작 3(패턴 2 + 죽음 훅) — 12 안.
   `kite` 의 "다가감"(`SeekHero`)은 정의 `movement` 대로 A* 를 탄다(4.4 `MoveIntent`), 물러남(`Away`)·멈춤(`Hold`)은 일반 궁수와 같다.
 - `rank: miniboss` 의 `damage` 는 쓰는 근접 부품이 없으면 0 이다(블랙애시·데스스핏 — 몸이 닿아도 피해 없음, 기획 9.4). 정예 상자·금화·룬은 드롭 표 `dt_miniboss`(WP3)가 낸다.
@@ -1981,12 +1981,14 @@ public struct ActionState { public sbyte PartIndex, ActionIndex; public byte Sta
 public readonly struct EnemyCtx(World world, Enemy self) { /* 거리·길 트임·SeenClearly·난수(Ai)·적대 대상 질의·ICombatSpawner·피해 요청·버프 붙이기·PlacementResolver 도우미 */ }
 ```
 
+- `EnemyThinkSystem`은 적별 처리 전에 `MeleeFormation.Prepare`로 `chase_melee.coordinate`가 켜진 적의 공격 순서와 이동 목표를 정한다. 기존 이동 명령과 골렘 유인을 우선한다. `barrage.keep_distance`가 켜진 단독 연사는 후퇴 중 `BeginTick`도 미뤄 다음 파도까지 남은 틱을 보존한다.
+- 방패가 깨지면 `Enemy.CurrentSprites`가 생존 및 사망 그림을 `broken_guard_sprites`로 바꾼다. 공격 판정은 기존 클립 기준이며 파괴를 일으킨 한 번의 피해에만 `DamageNumber.GuardBreak`를 기록한다.
 - **시야 조건**(v0.5, 기획 10.7 공정성): `EnemyCtx.SeenClearly` = `World.Visibility.IsClearlyVisible(self.Pos, self.BodyTop)`(4.11 — v0.5.1: 몸 위 끝까지).
   v0.5.3: v0.5 의 "정의 `rank` 가 `miniboss`·`boss` 면 늘 참" 을 없앴다 — 등급과 상관없이 실제 시야다(기획 v0.6.2 25절 넘긴 것 1). 보스가 시야를 안 보는 것은 **패턴에 조건이 없어서**이고,
   보스 패턴은 `clear_sight` 를 단 것만 본다(6.5). MVP 의 다른 중간 보스·보스는 `shoot_projectile`·`kite`·`charge` 를 쓰지 않아 바뀌는 것이 없다. `[해석]` 이것을 쓰는 곳은 넷이다.
   - `shoot_projectile.TryBegin`: 거리·쿨·`ProjectileLineClear` 에 더해 `SeenClearly`. v0.5.3: **이벤트(발사) 프레임에 `SeenClearly` 를 한 번 더 보고, 거짓이면 그 발사만 버린다**(클립은 끝까지, 쿨은 씀).
     시작과 발사 사이(활 클립 약 0.5s)에 주인공이 움직여 안 보이게 될 수 있는데, 공정성 `unseen_shots`(10.1)는 투사체가 생기는 순간을 센다 — 기획 8.1 "또렷이 보일 때만 쏜다" 를 쏘는 순간에 맞춘다. `[해석]`
-  - `PatternAbility`(v0.5.3): 패턴에 `clear_sight` 가 있으면 `TryBegin` 조건에 `SeenClearly`, 이벤트 프레임에 다시 보고 거짓이면 그 패턴의 `actions` 를 하나도 `Begin` 하지 않는다(위와 같은 규칙).
+  - `PatternAbility`(v0.5.3): 패턴에 `clear_sight` 가 있으면 `TryBegin` 조건에 `SeenClearly`, `ActionState.SightGated`가 참일 때만 이벤트 프레임에 다시 보고 거짓이면 그 패턴의 `actions` 를 하나도 `Begin` 하지 않는다(위와 같은 규칙).
     `clear_sight` 패턴이 만드는 투사체는 `EnemyProjectileSpawn.SightGated = true`(WP1d) — 공정성 계측이 이 발사를 보스 제외에서 빼고 센다(10.1).
   - `kite.TryPosition`(v0.5.1 — 기획 v0.6.1 8.3 "띠 당기기", 떨림 막기 R29): L = `World.Visibility.ClearReach(normalize(self.Pos − HeroPos), self.BodyTop)`(그 방향으로 또렷이 보이는 가장 먼 거리, 벽 제외).
     쓰는 띠 = 최대' = min(최대, L − 10), 최소' = min(최소, 최대' − 40). ① `SeenClearly` 가 거짓이거나 거리 > 최대' → `SeekHero`(다가감). ② 거리 < 최소' → 물러남. ③ 그 밖 → 멈추고 쏨.
@@ -3292,10 +3294,17 @@ public sealed class ShopState
 - 순서 패턴은 개별 슬롯을 쓰지 않는다. `PatternSequence` 하나가 모든 페이즈에서 슬롯 하나를 공유한다. 아르켄은 내려찍기도 순서에 포함하므로 보스 슬롯은 총 하나다.
 - `Counter`는 다음 칸, `Cooldown`은 남은 대기 시간이다. `approach`가 있으면 거리와 시야를 확인하고 `Timer`로 추격 시간을 잰다. `sequence.ranged`가 있으면 0.85초 뒤 그 칸을 원거리 패턴으로 대체하고 해당 패턴의 `wait`와 `rest`를 쓴다. 없으면 2.4초 뒤 다음 칸으로 넘어간다. 완료 시 `rest`를 `Fired`에 기록해 대기 중 이동을 막는다.
 - 아르켄의 `summon`은 `replenish`를 켜서 같은 소환자의 생존 수를 병종별로 뺀 뒤 `alive_cap` 안에서 보충한다. 소환은 즉시 끝나므로 여러 틱에 걸친 돌진·순간이동·탄막 앞에 둔다. 2페이즈 전환 시 `clear_summons`로 자신이 부른 해골만 `Collapse` 처리해 새 호위대 자리를 비운다.
-- `RoyalCombo`는 방향을 고정한 뒤 클립의 타격 시점에 맞춰 후속타를 시작한다. `Tendril`은 벽까지의 직선 구간 안에서 뻗을 때 한 번만 판정한다. 독 분사는 `barrage` 두 개와 기존 부식액의 착탄 장판을 쓴다.
+- `DeathHooksSystem`은 피해로 사망한 보스의 직속 소환수를 개별 죽음 훅보다 먼저 정리한다. 피해 판정에서 결정한 `WeakPoint`를 숫자와 타격 연출에 함께 전달한다. 절단 위치는 보스가 이동해도 고정한다.
+- `OssuaryPose`는 행동 시간과 방향으로 로트피스트 본체와 궁수·대장·구울의 전용 동작을 고른다. `tools/PackOssuaryActions.ps1`로 5방향 원화와 좌우 반전 3방향을 발 위치에 맞춰 묶는다. 원화·프롬프트·검수 자료는 `G:/Workspace/art-previews/DiabloDefenceRemastered/ossuary-actions-1797540102417/`에 보관한다. 전용 효과음은 `tools/make_ossuary_sounds.py`로 생성한다.
+- 로트피스트는 `RotfeastArt`가 발을 기준으로 자세와 복부 위치를 선택한다. 기본 18개 자세는 `PackOssuaryActions.ps1`에 위 원화 폴더를 `-Source`, `G:/Workspace/art-previews/DiabloDefenceRemastered/rot-motion-1797549704641/`를 `-RushSource`로 전달해 만든다. `-BossOnly`는 로트피스트만 갱신한다. 336px 칸 12×12 중 아래 네 줄은 6개 동작을 각각 8방향씩 저장한다.
+- 로트피스트 내려치기·포식과 블랙애시 도약 사격은 각각 4자세 × 8방향이다. `tools/PackBossMoves.ps1`에 `G:/Workspace/art-previews/DiabloDefenceRemastered/boss-six-1797663855038/`를 `-Source`, `src/DiabloDefenceRemastered/OwnAssets/bosses/boss_moves.png`를 `-Output`으로 전달한다. 384px 칸의 발 기준점은 (192, 330)이다.
+- 적의 독늪, 예고 폭발, 자폭은 피해 발생 시점에 `ProjectileLineClear`로 벽과 기둥을 검사한다. 선형 폭발은 선분 위에서 주인공과 가장 가까운 지점을 기준으로 삼는다.
+- `DashBody.Steer`는 `turn_degrees`를 돌진 시간의 처음 40%에 분배한다. 단발 몸통 돌진은 시야를 잃어도 예고와 이동을 유지한다. 투사체의 시야 검사와 끝 내려찍기의 고정 지점은 유지한다.
+- `RoyalCombo`는 방향을 고정한 뒤 클립의 타격 시점에 맞춰 후속타를 시작한다. `Tendril`은 벽까지의 직선 구간 안에서 뻗을 때 한 번만 판정한다. 독 분사는 두 `barrage`가 같은 조준점을 쓰고 예고 종료 `aim_lock_lead`초 전에 방향과 거리를 고정한다. 회전 탄막은 왕홀 예고와 실제 발사에 `Barrage.WaveAngle`을 함께 쓴다.
 
 ④ **페이즈 보탬**(계약 — `PhaseDef`): `clear_projectiles`(bool) — 전환 틱에 `Owner == 자신` 인 적 투사체를 모두 지우고(`on_end` 장판 없이), 지운 자리 중 앞 `rules.enemies.barrage.clear_fx_max`(24)곳에 해당 탄의 `hit_effect`. `sequence`(③).
   `PhaseController` 는 전환 때 시퀀서 슬롯을 지우고 `Cooldown = 새 sequence.start`. 무적은 지금 `invulnerable`(아르켄 1.3).
+  왕의 묘실은 아르켄의 `BossPhase` 신호를 기준으로 `RoyalHall`이 전환 경과 시간과 처치 후 감쇠를 계산한다. `RoomMesh.fx`는 왕좌의 균열을 세 패스에 함께 적용하고 바닥에 `RoyalVeins`를 입힌다. `RoyalGrowth.cs`는 공격용 촉수와 같은 표면을 사용하되 유닛과 공격 예고를 그리기 전에 장식용 촉수와 종양을 그린다. 사슬과 낙석도 표시 전용이다.
 
 ⑤ **탄 판정**(계약 — `ProjectileDef.HeroHitRadius`, JSON `hero_hit_radius`, 선택): `ProjectilesSystem.HitHero` 의 맞음 = 선분-점 거리 ≤ `p.Radius + (Def.HeroHitRadius ?? hero.Radius)`. 그림·장애물·`on_end`·적 쪽 판정은 그대로. 점은 `hero.Pos`(발 — 시뮬레이션의 주인공 자리, 4.1).
   **판정 점 그리기**(WP5): `hero_hit_radius` 가 있는 적 탄이 주인공에서 120px 안에 하나라도 있으면 주인공 발 자리에 흰 점(반지름 3, α0.9)과 엷은 테(반지름 6) — "판정만 작게" 를 읽게. 시뮬레이션과 무관.
@@ -3396,7 +3405,8 @@ public sealed class ShopState
 
 - 카메라 중심 = 보간된 주인공 위치, **외곽 상자**(4.1, 스테이지 1 2560×1408)에 맞춰 자름. **따라가기 지연 없음**: 시뮬레이션의 생성 띠(화면 사각형 바깥 40~200px)와
   보이는 화면이 정확히 같아야 하고, 지연이 있으면 화면 안에서 적이 생기는 일이 생긴다. 시뮬레이션(`World.ViewRect`)과 렌더 카메라가 **같은 함수** Core `CameraMath.ViewRect(heroPos, mapSize, viewSize)` 를 쓴다.
-  맵이 마름모라 화면 모서리 쪽은 맵 밖(어둠)이 보인다 — 원작과 같다(기획 1절).
+  보스 등장과 페이즈 전환 때는 그리기 중심만 `CameraMath.BossFocus`로 각각 2.1초, 1.25초 동안 옮긴다. 배율과 생성 띠는 고정한다. 화면 흔들림 설정을 끄면 이 이동도 생략한다.
+- 납골당 원경은 `OssuaryVista`가 1~3번 방의 회랑, 4~6번 방의 석관, 7번 방 이후의 왕묘를 고른다. `HdrScene.fx`에서 법선과 발 위치가 모두 비어 있는 방 외곽에만 합성한다. 앞벽 아래는 바닥의 등각 좌표에 고정한 석벽으로 화면 끝까지 채운다. 앞벽 석재와 조명을 공유하고 모서리 양쪽의 돌층 높이를 맞춘다. 석벽 밖 원경에만 두 축에 같은 시차를 주고 방 시계에 맞춰 안개와 불빛이 변한다.
 - 그릴 때 카메라 위치를 정수 픽셀로 내린다(픽셀 그림 떨림 방지). 개체 위치도 그리기 직전에 반올림.
 - **흔들림**: 표시 이벤트 `ShakeEvent(Tick, Px, Duration)` 중 지금 남은 것 가운데 가장 센 것(기획 12.6) → ±px 정수 오프셋 = `StableHash(seed, stageTick)`(3.4, 프레임마다 뽑는 난수 아님). 설정에서 끄면 0.
 - 화면 → 월드 변환(창 좌표 → 레터박스 → 가상 960×540 → 월드)은 `RenderContext.ScreenToWorld(Point)` 하나다(WP5 구현). 마우스 이동(WP6)이 `AppServices.Render` 로 이것을 쓴다.
@@ -3836,6 +3846,8 @@ public interface IAutoplayDriver { AppTick Now { get; } bool Ready(IScene scene)
 - 씬이 바뀔 때마다 로그에 `SCENE <이름> app_tick=…`, 결과 화면이 열릴 때 `RESULT …` 를 쓴다(9절).
 
 ### 8.2 HUD (기획 12.1)
+
+- 보스 체력 막대를 그리는 동안에는 방 표시와 미니맵을 접고 맨 위에 보스 이름과 체력 막대를 배치한다. 이때 Tab으로 미니맵 설정이 바뀌지 않는다. 보스가 막대와 겹칠 때는 화면에 그린 몸의 경계와 막대 사이의 거리에 따라 금속 테와 채움을 옅게 한다.
 
 - `Hud` 하나가 `World` 를 읽어 그린다: 경험치 막대, 시간, 보스 막대(최종 위·중간 아래), 무기·패시브 칸(v0.8: 열린 칸 수 `Hero.WeaponSlotsOpen`·`PassiveSlotsOpen` 만큼 — 계단 뒤 5), 처치·금화, 미니맵, 체력 구슬과 허리띠 칸 둘(v0.8 `Hero.Belt`, `CueKind.BeltPotion` 에 깜빡임), 지속 효과, 알림 문구.
 - **방 줄·방 상태**(v0.7, 기획 12.1 — v0.6 의 판 시간 `07:42` 대신): `Hud` 는 `World` 와 함께 `RunState` 를 받는다. 위 가운데 `대성당 4 / 9`(액트 이름·`RoomPlan.Number` / 그 액트 마지막 방 번호 — v0.7.1, `slice` 판은 `6 / 8`) + `rooms` 원소마다 작은 칸 —

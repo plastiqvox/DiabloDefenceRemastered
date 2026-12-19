@@ -34,6 +34,8 @@ public enum DamageFlags : ushort
     Wind = 256,
     /// <summary>직격에 딸린 파편 피해. 원소와 피해 집계는 유지하고 상태 이상과 빙결 보너스는 적용하지 않는다.</summary>
     Splash = 512,
+    /// <summary>좀비 양팔 붙잡기. 실제 체력 피해가 들어간 경우에만 둔화한다.</summary>
+    Grab = 1024,
 }
 
 /// <summary>

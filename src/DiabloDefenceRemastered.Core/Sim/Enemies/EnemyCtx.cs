@@ -50,7 +50,8 @@ public readonly struct EnemyCtx(World world, Enemy self)
     public float Cooldown(float cooldown) => EnemyMath.Cooldown(cooldown, self.AffixCooldownPct + BuffPct(EnemyStatKey.AttackCooldownPct));
 
     /// <summary>주인공에게 피해 요청(나가는 피해 고치기 부품을 거친다). 원인은 기본적으로 적 본체이며 자폭과 돌진은 따로 기록한다.</summary>
-    public void HitHero(int amount, Vector2 knockDir = default, float knockDist = 0f, DamageCause cause = DamageCause.Body)
+    public void HitHero(int amount, Vector2 knockDir = default, float knockDist = 0f, DamageCause cause = DamageCause.Body,
+                        DamageFlags extraFlags = DamageFlags.None)
     {
         // 골렘을 노리고 있고 닿을 만하면 골렘이 맞는다(2026-11-18 골렘 도발) — 주인공 피해 요청 대신 골렘 체력
         if (Decoy is { } golem && Vector2.Distance(self.Pos, golem.Pos) <= self.Radius + golem.Radius + 20f)
@@ -58,7 +59,7 @@ public readonly struct EnemyCtx(World world, Enemy self)
             Weapons.SummonPattern.Hurt(world, golem, amount);
             return;
         }
-        var request = new DamageRequest(EntityId.Hero, self.Id, Faction.Enemy, amount, 0f, 0f, -1, knockDir, knockDist, self.HitFlags, cause);
+        var request = new DamageRequest(EntityId.Hero, self.Id, Faction.Enemy, amount, 0f, 0f, -1, knockDir, knockDist, self.HitFlags | extraFlags, cause);
         var kit = self.Kit;
         foreach (var s in kit.HitModifiers)
             if (kit.Part(self.PhaseIdx, s) is IHitModifierPart m) m.ModifyOutgoing(this, ref request);

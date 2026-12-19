@@ -14,35 +14,66 @@ public sealed record ChaseMeleeParams
     public float? Damage { get; init; }
     /// <summary>공격을 시작하는 거리 = 두 반경 + 이 값(기획 8.1 — 6).</summary>
     public float Reach { get; init; } = 6f;
+    /// <summary>다음 공격을 기다리는 동안에도 무기가 닿으면 더 파고들지 않는다.</summary>
+    public bool HoldRange { get; init; }
+    /// <summary>주인공을 둘러싸고 다른 근접 적과 공격 순서를 나눈다.</summary>
+    public bool Coordinate { get; init; }
     /// <summary>타격 프레임에 맞는 거리 = 시작 거리 + 이 값(기획 8.1 — 10).</summary>
     public float HitSlack { get; init; } = 10f;
+    /// <summary>휘두르는 전체 각도. 0이면 종전처럼 거리만 검사한다.</summary>
+    public float SweepDegrees { get; init; }
+    /// <summary>매 N번째 공격은 양팔로 붙잡는다. 0이면 사용하지 않는다.</summary>
+    public int GrabEvery { get; init; }
     /// <summary>타격 프레임(1부터, 없으면 그림 묶음 attack 클립 값).</summary>
     public int? EventFrame { get; init; }
 }
 
 /// <summary>추적·근접(기획 8.1·8.3): 사거리 안이면 멈춰 공격 클립, 타격 프레임에 아직 사거리 + 10 안이면 피해. 쿨은 공격 시작부터.</summary>
-public sealed class ChaseMelee(ChaseMeleeParams p) : IAbilityPart, IMeleeReach, IDamageInfo
+public sealed class ChaseMelee(ChaseMeleeParams p) : IAbilityPart, IPositioningPart, IMeleeReach, IDamageInfo
 {
+    public float HalfArc { get; } = p.SweepDegrees * MathF.PI / 360f;
+    public const float GrabHalfArc = MathF.PI / 4f;
     public ChaseMeleeParams Params => p;
     public float ReachOverContact => p.Reach;
     public float? BaseDamage => p.Damage;
     public float? AreaRadius => null;
 
+    private bool InReach(in EnemyCtx ctx) => ctx.DistToHero <= ctx.Contact + p.Reach &&
+        (!p.HoldRange || ctx.World.Nav.ProjectileLineClear(ctx.Self.Pos, ctx.HeroPos));
+
+    public bool TryPosition(in EnemyCtx ctx, ref PartSlot slot, out MoveIntent intent)
+    {
+        if (p.Coordinate && ctx.Self.GroupMove is { } move)
+        {
+            intent = move;
+            return true;
+        }
+        intent = MoveIntent.Hold;
+        return p.HoldRange && slot.Cooldown > 0f && InReach(ctx);
+    }
+
     public bool TryBegin(in EnemyCtx ctx, ref PartSlot slot, ref ActionState action)
     {
-        if (slot.Cooldown > 0f || ctx.DistToHero > ctx.Contact + p.Reach) return false;
+        if (slot.Cooldown > 0f || (p.Coordinate && ctx.Self.WaitForTurn) || !InReach(ctx)) return false;
         var cd = ctx.Cooldown(p.Cooldown);
         slot.Cooldown = cd;
         action.Dir = ctx.DirToHero;
-        ctx.PlayClip(ClipKind.Attack, cd);
+        if (p.Coordinate) ctx.Self.LastGroupAttack = action.BeginTick = ctx.Tick;
+        var grab = p.GrabEvery > 0 && ++slot.Counter >= p.GrabEvery;
+        if (grab) slot.Counter = 0;
+        ctx.PlayClip(grab ? ClipKind.Special : ClipKind.Attack, cd);
         return true;
     }
 
     public ActionStatus Tick(in EnemyCtx ctx, ref PartSlot slot, ref ActionState action)
     {
-        var step = ctx.AdvanceClip(p.EventFrame ?? 0);
-        if ((step & AnimStep.EventFrame) != 0 && ctx.DistToHero <= ctx.Contact + p.Reach + p.HitSlack)
-            ctx.HitHero(ctx.FinalDamage(p.Damage));
+        var grab = ctx.Self.Anim.Clip == ClipKind.Special;
+        var step = ctx.AdvanceClip(grab ? 0 : p.EventFrame ?? 0);
+        if ((step & AnimStep.EventFrame) != 0 && ctx.DistToHero <= ctx.Contact + p.Reach + p.HitSlack &&
+            ((!grab && HalfArc == 0f) ||
+             (Vector2.Dot(action.Dir, ctx.DirToHero) >= MathF.Cos(grab ? GrabHalfArc : HalfArc) &&
+              ctx.World.Nav.ProjectileLineClear(ctx.Self.Pos, ctx.HeroPos))))
+            ctx.HitHero(ctx.FinalDamage(p.Damage), extraFlags: grab ? DamageFlags.Grab : DamageFlags.None);
         return (step & AnimStep.Finished) != 0 ? ActionStatus.Done : ActionStatus.Running;
     }
 }
@@ -51,6 +82,7 @@ public sealed class ChaseMelee(ChaseMeleeParams p) : IAbilityPart, IMeleeReach, 
 
 public sealed record ShootProjectileParams
 {
+    public float MinRange { get; init; }
     public required DefRef<ProjectileDef> Projectile { get; init; }
     public ClipKind Clip { get; init; } = ClipKind.Attack;
     public float Cooldown { get; init; } = 2.5f;
@@ -76,7 +108,7 @@ public sealed class ShootProjectile(ShootProjectileParams p) : IAbilityPart, IDa
 
     public bool TryBegin(in EnemyCtx ctx, ref PartSlot slot, ref ActionState action)
     {
-        if (slot.Cooldown > 0f || ctx.DistToHero > p.Range) return false;
+        if (slot.Cooldown > 0f || ctx.DistToHero < p.MinRange || ctx.DistToHero > p.Range) return false;
         if (!ctx.World.Nav.ProjectileLineClear(ctx.Self.Pos, ctx.HeroPos) || !ctx.SeenClearly) return false;
         var jitter = p.CooldownJitter > 0f ? ctx.Rng.Range(-p.CooldownJitter, p.CooldownJitter) : 0f;
         var cd = ctx.Cooldown(MathF.Max(0.1f, p.Cooldown + jitter));
@@ -92,9 +124,9 @@ public sealed class ShootProjectile(ShootProjectileParams p) : IAbilityPart, IDa
         var step = ctx.AdvanceClip(p.EventFrame ?? 0);
         if ((step & AnimStep.EventFrame) != 0 && ctx.SeenClearly && ctx.World.Nav.ProjectileLineClear(ctx.Self.Pos, ctx.HeroPos))
         {
-            // 고유 발사 수에 다중 사격 접두사의 추가 탄을 더해 주인공 방향을 중심으로 펼친다.
+            // 시야는 다시 확인하되 단발과 다중 사격 모두 준비 자세에서 잡은 방향으로 쏜다.
             var n = Math.Max(1, p.ShotCount) + ctx.Self.ExtraShots;
-            var dir = ctx.DirToHero;
+            var dir = action.Dir;
             var damage = ctx.FinalDamage(p.Damage);
             if (n == 1) EnemyShots.Fire(ctx, p.Projectile.Def, dir, damage, sightGated: true);
             else
@@ -267,7 +299,8 @@ public sealed class SelfDestruct(SelfDestructParams p) : IAbilityPart, IDamageIn
         }
         var self = ctx.Self;
         var w = ctx.World;
-        if (ctx.DistToHero <= p.Radius + w.Hero.Radius) ctx.HitHero(ctx.FinalDamage(p.Damage), cause: DamageCause.Explosion);
+        if (ctx.DistToHero <= p.Radius + w.Hero.Radius && w.Nav.ProjectileLineClear(self.Pos, ctx.HeroPos))
+            ctx.HitHero(ctx.FinalDamage(p.Damage), cause: DamageCause.Explosion);
         EnemyFx.Effect(w, p.Effect, self.Pos, p.Radius);
         self.Igniting = false;
         self.Dead = true;
@@ -302,6 +335,7 @@ public sealed record ChargeParams
     public float[] RangeBand { get; init; } = [0f, 260f];
     public TelegraphDef? Telegraph { get; init; }
     public float Speed { get; init; } = 280f;
+    public float TurnDegrees { get; init; }
     public float Time { get; init; } = 1f;
     public float Stun { get; init; } = 0.8f;
     public float Cooldown { get; init; } = 4f;
@@ -309,7 +343,7 @@ public sealed record ChargeParams
 }
 
 /// <summary>
-/// 돌진(기획 8.3·6.6): 길 트임·거리 띠·또렷이 보임이면 예고(구울은 눈빛) → 직선 돌진(시간 또는 막힐 때까지) → 멍함.
+/// 돌진(기획 8.3·6.6): 길 트임·거리 띠·또렷이 보임이면 예고(구울은 눈빛) → 초반 방향 보정 후 직진 → 멍함.
 /// 돌진 중 안 보이게 되어도 끊지 않는다(시작 조건일 뿐). v0.9.4(V19, 6.20 ⑦): 달리는 동안 공격 클립을 반복하고 지나간 길로 닿음을 본다(<see cref="DashBody"/>, 돌진 하나에 한 번).
 /// </summary>
 public sealed class Charge(ChargeParams p) : IAbilityPart, IDamageInfo
@@ -333,7 +367,7 @@ public sealed class Charge(ChargeParams p) : IAbilityPart, IDamageInfo
         action.T = 0f;
         action.Hit = false;
         action.Dir = ctx.DirToHero;
-        // 예고 때의 예상 접촉 지점까지 변위. 도약 그림만 쓰며 회피한 주인공을 다시 조준하지 않는다.
+        // 도약 시각은 처음 예상한 접촉 거리로 고정한다.
         action.Point = action.Dir * MathF.Max(0f, d - ctx.Contact - DashBody.Slack);
         self.ChargeWarn = true;
         if (p.Telegraph is { } tel && tel.Time > 0f && w.Spawner is not null)
@@ -359,19 +393,29 @@ public sealed class Charge(ChargeParams p) : IAbilityPart, IDamageInfo
                 }
                 return ActionStatus.Running;
             case 1:
+                DashBody.Steer(ctx, ref action, p.Time, p.TurnDegrees);
                 self.Intent = MoveIntent.Straight(action.Dir, p.Speed / MathF.Max(1f, self.MoveSpeed));
                 DashBody.Step(ctx, ref action, ctx.FinalDamage(p.Damage));
-                if (action.T >= p.Time || (action.T > 0.1f && self.MoveBlockedTime > 0.05f))
+                var wall = self.Def.Id == "ghoul" &&
+                    ctx.World.Nav.Clearance(self.Pos + action.Dir * (p.Speed * ctx.Dt + 1f)) < self.Radius;
+                if (wall || action.T >= p.Time || (action.T > 0.1f && self.MoveBlockedTime > 0.05f))
                 {
                     action.Stage = 2;
+                    action.Sub = wall ? (byte)1 : (byte)0;
                     action.T = 0f;
+                    if (wall)
+                    {
+                        self.Intent = MoveIntent.Hold;
+                        ctx.World.Presentation.Cue(new CueEvent(ctx.Tick, CueKind.WallCrash, self.Pos, self.Def, self.Id));
+                    }
                     self.Life = LifeState.Stunned;
                     self.Anim.Play(ClipKind.Idle, loop: true);
                 }
                 return ActionStatus.Running;
             default:
                 self.Intent = MoveIntent.Hold;
-                if (action.T < p.Stun) return ActionStatus.Running;
+                var rest = p.Stun + (action.Sub == 1 ? .75f : 0f);
+                if (action.T < rest) return ActionStatus.Running;
                 self.Life = LifeState.Active;
                 return ActionStatus.Done;
         }

@@ -71,11 +71,88 @@ sampler2D GroundSampler : register(s2) = sampler_state
     Texture=<GroundTexture>; MinFilter=Point; MagFilter=Point; AddressU=Clamp; AddressV=Clamp;
 };
 
+texture Vista;
+float4 RoomEdge, VistaUV;
+float VistaTime;
+sampler2D VistaSampler : register(s3) = sampler_state
+{
+    Texture=<Vista>; MinFilter=Linear; MagFilter=Linear; AddressU=Clamp; AddressV=Clamp;
+};
+
+texture Foundation;
+sampler2D StoneSampler : register(s4) = sampler_state
+{
+    Texture=<Foundation>; MinFilter=Linear; MagFilter=Linear; MipFilter=Linear; AddressU=Wrap; AddressV=Wrap;
+};
+
+// 벽면의 명암을 돌 한 장 간격으로 읽는다. 해골의 세부 무늬가 밑으로 길게 번지지 않게 한다.
+float3 WallLight(float run, float direction)
+{
+    float2 top = float2(direction*run,RoomEdge.z-run*0.5-21)-RoomEdge.xy;
+    float3 spill = tex2Dlod(Source,float4(top/ViewSize,0,0)).rgb
+                 + tex2Dlod(Source,float4((top-float2(0,15))/ViewSize,0,0)).rgb;
+    return min(0.18,sqrt(max(0,spill*Exposure))*0.55);
+}
+
+float3 FoundationWall(float2 p, float depth)
+{
+    float run = abs(p.x);
+    float2 st = float2(p.x,depth);
+    float3 rock = tex2Dlod(StoneSampler,float4(st/float2(126,166),0,2)).rgb;
+    float wear = tex2Dlod(StoneSampler,float4(p/float2(334,271),0,2)).g;
+    rock *= 0.62+wear*0.88;
+    float chip = (rock.g-0.42)*4;
+    // 모서리를 돌아 같은 높이로 이어지는 돌층. 세로 줄눈만 층마다 어긋나게 놓는다.
+    float row = (depth+chip+2.2*sin(depth*0.14))/15;
+    float course = floor(row);
+    float width = 26+13*frac(course*0.73);
+    float block = (p.x+chip+5*sin(p.x*0.051+course*2.7))/width+course*0.47;
+    float2 joint = frac(float2(block,row));
+    float2 edge = min(joint,1-joint)*float2(width,15);
+    float mortar = min(min(edge.x,edge.y),(edge.x+edge.y)*0.61-0.48);
+    float shade = 0.38+0.62*smoothstep(0,1.4,mortar);
+    shade *= 0.86+0.28*frac(floor(block)*0.37+course*0.71);
+    shade *= 1+0.37*(1-smoothstep(0.07,0.19,joint.y));
+    shade *= 0.65+0.35*smoothstep(5,15,depth);
+    shade *= (p.x < 0 ? 1 : 0.82) * (1-0.72*smoothstep(55,260,depth));
+    float3 light = lerp(float3(0.156,0.119,0.089),float3(0.142,0.161,0.184),smoothstep(9,81,depth));
+    if (depth < 63)
+    {
+        float start = floor(run/32)*32;
+        float3 spill = lerp(WallLight(start,sign(p.x)),WallLight(start+32,sign(p.x)),smoothstep(0,32,run-start));
+        light += spill*(1-smoothstep(5,63,depth));
+    }
+    return rock * light * shade;
+}
+
+// 방 외곽에서만 절벽 아래를 내다본다.
+float3 ChasmColor(float2 uv)
+{
+    float2 p = RoomEdge.xy + uv * ViewSize;
+    float side = abs(p.x) * 0.5;
+    float front = side + p.y - RoomEdge.z;
+    if (front >= 0 && abs(p.x) <= RoomEdge.z) return FoundationWall(p,front);
+    float drop = max(side - p.y, front);
+    float rim = smoothstep(0, 128, drop);
+    float2 q = VistaUV.xy + uv * VistaUV.zw;
+    float3 stone = tex2Dlod(VistaSampler,float4(q,0,0)).rgb;
+    float ember = smoothstep(0.12,0.43,stone.r-stone.b);
+    float flicker = sin(VistaTime*3.2 + q.x*47 + q.y*83);
+    float2 haze = uv*ViewSize + RoomEdge.xy*0.49;
+    float veil = sin(haze.y*0.023 + VistaTime*0.39 + sin(haze.x*0.018 - VistaTime*0.15)*1.4);
+    float mist = smoothstep(0.0,1.0,veil) * smoothstep(24,180,drop);
+    return rim * (stone * (0.34 + ember*(0.16+0.04*flicker)) + float3(0.014,0.020,0.027)*mist);
+}
+
 // 표시 색 변환 때 이미 읽는 조명 합성본을 그대로 쓴다. 깊은 물에서만 짧은 거울상을 찾는다.
 float4 WetDisplayPS(VSOut i):COLOR0
 {
     float4 scene = tex2D(Source,i.UV);
-    float3 raw = tex2D(FloorSampler,i.UV).rgb*2-1;
+    float4 surface = tex2D(FloorSampler,i.UV);
+    // 법선이 없는 곳도 유닛과 벽의 발 위치가 기록돼 있으면 보호한다.
+    if (RoomEdge.z > 0 && surface.a == 0 && tex2D(GroundSampler,i.UV).a == 0)
+        return float4(DisplayColor(scene).rgb + ChasmColor(i.UV),1);
+    float3 raw = surface.rgb*2-1;
     float len2 = dot(raw,raw);
     if (len2 < 0.81 || len2 > 0.957 || raw.z < 0.62) return DisplayColor(scene);
     float depth = smoothstep(0.045,0.146,1-len2);

@@ -36,6 +36,7 @@ public sealed class AmbientLife : IDisposable
     private static readonly Rgb Water = new(196, 210, 226), RatFur = new(62, 52, 46), RatSheen = new(96, 84, 76), RatTail = new(110, 86, 80), Iron = new(235, 228, 220);
 
     private readonly Texture2D _link, _oval;
+    internal Texture2D ChainLink => _link;
     internal OssuaryDetails Details { get; } = new();
     /// <summary>쥐 크기 배율 — 처음(1)은 게임 크기에서 흐린 얼룩이라 쥐로 안 읽혔다.</summary>
     public const float RatScale = 1.4f;

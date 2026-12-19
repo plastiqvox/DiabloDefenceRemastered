@@ -12,6 +12,7 @@ float4x4 MatrixTransform;
 float Time, Occlude;
 float2 Camera, ViewSize;
 float3 VeilShape;
+float4 RoomEdge;
 texture3D NoiseVolume;
 sampler3D NoiseSampler : register(s1) = sampler_state
 {
@@ -120,6 +121,103 @@ float4 SoulPS(VSOut i) : COLOR0
     float halo = 1-smoothstep(0.88,1.94,r);
     float3 tail = float3(0.28,0.019,0.046)*(mist*trail+halo) + float3(0.63,0.104,0.074)*thread*trail;
     return float4(lerp(tail,orb,shell),lerp(0.55*mist*trail,1,shell));
+}
+
+// 심판의 낙인. p의 원점은 예고 중심, 1은 붉은 원의 반경. 충격파와 솟는 혼령을 한 번에 그린다.
+float4 SentencePS(VSOut i) : COLOR0
+{
+    // 외벽 아래 합성한 석축에는 바닥 깊이가 없다. 원경과 동일한 경계에서 자른다.
+    float2 room = RoomEdge.xy + i.World.xy - Camera;
+    if (RoomEdge.z > 0) clip(RoomEdge.z - abs(room.x)*.5 - room.y);
+    float ground = Ground(i.World.xy);
+    clip(max(i.World.z, i.World.y) + 2 - ground);
+    float2 p = (i.UV - float2(.5,.7)) * float2(2.4,4);
+    float t = i.Color.a, seed = i.Color.r * 17;
+    float r = length(p);
+    float rise = 1 - exp(-12*t);
+    float3 uvw = float3(p * float2(.41,.19) + float2(seed,t*.62), seed + t*.4);
+    float3 n = Noise(frac(uvw));
+    float3 fine = Noise(frac(uvw*3.3 + .17*n));
+
+    // 판정 직후부터 밝은 금이 퍼지고 바깥쪽부터 재로 흩어진다.
+    float wave = saturate(.28 + t*3.1);
+    float edge = abs(r - wave + (n.g-.5)*.11 + (fine.g-.5)*.041);
+    float shock = (exp(-edge*60) + .29*exp(-edge*14)) * (1-smoothstep(.12,.44,t));
+    float seal = (1-smoothstep(.86,1.02,r)) * (1-smoothstep(.04,.54,t));
+    float angle = atan2(p.y,p.x+.00001);
+    float cracks = abs(sin(angle*6 + 2.4*n.g + .95*fine.g)) * r;
+    float flare = seal * (exp(-cracks*19) + exp(-r*4));
+    float3 color = float3(.82,.29,.105)*shock + float3(.98,.42,.16)*flare + float3(.14,.012,.028)*seal;
+
+    // 붉은 막이 찢어지며 위로 휘감긴다. 뿌리부터 옅어지고 끝이 한 박자 늦게 사라진다.
+    float h = -p.y;
+    float head = .39 + rise*1.49 + (n.b-.5)*1.17 + (fine.g-.5)*.41;
+    float body = smoothstep(-.23,.05,h) * (1-smoothstep(head-.46,head,h))
+               * (1-smoothstep(.24,.96,t)) * smoothstep(t*1.4-.96,t*1.4-.46,h);
+    float curl = .15*sin(h*5 - t*9 + seed) * saturate(h*.74) + (n.r-.5)*.38;
+    float x = abs(p.x + curl + (fine.r-.5)*.17);
+    float w = .43 - .18*saturate(h*.6) + (n.g-.5)*.48;
+    float smoke = (1-smoothstep(w-.12,w+.19,x)) * body;
+    float stream = abs(n.b+.29*fine.r-.68);
+    float flame = smoke * (.34*exp(-x*6) + .85*exp(-stream*21) + .74*exp(-abs(x-w)*22));
+    float core = exp(-x*23)*body*(1-smoothstep(.05,.46,t));
+    color += float3(.062,.009,.022)*smoke + float3(.92,.127,.074)*flame + float3(.95,.74,.44)*core;
+    float alpha = saturate(.47*seal + .33*shock + .76*smoke);
+    // 같은 자리에 선 캐릭터의 윤곽을 남긴다.
+    float cover = abs(ground-i.World.z)<2 && h>.08 ? .28 : 1;
+    return float4(color,alpha)*cover;
+}
+
+// 왕홀 내려찍기. 판정 틱에 바깥 테두리와 금이 함께 번쩍이고, 충격파만 뒤따라 퍼진다.
+float4 JudgmentPS(VSOut i) : COLOR0
+{
+    float2 room = RoomEdge.xy + i.World.xy - Camera;
+    if (RoomEdge.z > 0) clip(RoomEdge.z - abs(room.x)*.5 - room.y);
+    float ground = Ground(i.World.xy);
+    clip(max(i.World.z, i.World.y) + 2 - ground);
+    float2 p = (i.UV-.5)*2.4;
+    float r = length(p);
+    clip(1.19-r);
+    float t = i.Color.a, seed = i.Color.r*19;
+    float3 uvw = float3(p*.53,seed);
+    float3 stone = Noise(uvw);
+    float3 grit = Noise(uvw*4.7 + stone*.21);
+    float3 ash = Noise(uvw*1.85 + float3(0,t*.46,t*.51) + grit*.09);
+    float rough = (stone.g-.5)*.13 + (grit.r-.5)*.048;
+    float edge = abs(r - 1 + rough*.46);
+    float outside = 1-smoothstep(1,1.18,r);
+    float inside = 1-smoothstep(.93,1.01,r + rough);
+    float flash = exp(-t*8);
+    float fade = 1-smoothstep(.25, .98, t);
+
+    // 두 갈래로 찢어진 금은 바닥에 고정하고 남은 열기만 흔들린다.
+    float angle = atan2(p.y,p.x+.00001) + seed;
+    float ray = angle*7 + stone.r*3.7 + grit.g*1.25;
+    float split = abs(sin(ray))*r;
+    float branch = abs(sin(ray*2.0 + r*8 + stone.b*4))*r;
+    float fissure = exp(-split*33) + .53*exp(-branch*45)*smoothstep(.32,.7,grit.b);
+    float heat = saturate(1.3 - t*1.32 + (ash.r-.5)*1.3);
+    float cracks = inside * (fissure + .28*exp(-split*9)) * heat * smoothstep(.02,.14,r);
+    float front = 1 - .88*pow(saturate(1-t*4.1),2);
+    float d = abs(r - front + rough);
+    float wave = (exp(-d*64) + .37*exp(-d*14)) * (1-smoothstep(.15,.43,t));
+    float rim = (exp(-edge*86)+.42*exp(-edge*20)) * (1-smoothstep(.16,.56,t));
+    float plume = exp(-abs(r-front+rough*2)*8) * smoothstep(.29,.77,ash.g+.24*grit.g);
+    float fire = plume * smoothstep(.44,.82,ash.b+.26*grit.r) * heat;
+    // 충격으로 튀는 파편은 각도마다 다른 속도로 날아가다가 꺼진다.
+    float sector = angle * (96.0/6.2831853);
+    float rand = frac(sin(floor(sector)*13.41)*3821.7);
+    float travel = saturate(t*(1.5+rand));
+    float2 spark = float2((frac(sector)-.5)*r, r-(.44+.76*rand)*travel*(2-travel));
+    float sparks = DotMask(spark/float2(.064,.012+.043*(1-travel))) * (1-travel) * smoothstep(.02,.12,t);
+    float3 col = float3(1,.65,.28)*(wave+flash*exp(-r*5)*1.7)
+               + float3(1.7,1.1,.46)*sparks
+               + float3(1,.28,.065)*(rim+cracks)
+               + float3(.68,.048,.012)*(fire+.38*inside*flash+.16*plume)
+               + float3(.10,.032,.042)*plume;
+    float opacity = saturate(.37*inside*heat + .36*plume + .36*wave);
+    float cover = abs(ground-i.World.z)<2 && p.y<-.04 ? .23 : 1;
+    return float4(col,opacity) * (cover * fade * outside);
 }
 
 float4 ImpactPS(VSOut i) : COLOR0
@@ -236,4 +334,6 @@ technique Shard { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); Pixe
 technique Hem { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL HemPS(); } };
 technique Soul { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL SoulPS(); } };
 technique Impact { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL ImpactPS(); } };
+technique Sentence { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL SentencePS(); } };
+technique Judgment { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL JudgmentPS(); } };
 technique Veil { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL VeilPS(); } };

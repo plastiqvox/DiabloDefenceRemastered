@@ -94,6 +94,8 @@ public interface IDamageInfo
     float? AreaRadius { get; }
 }
 
+public enum PairOrder : byte { Normal, SecondFirst, DeferredFirst }
+
 /// <summary>부품 슬롯 하나(적마다 12칸).</summary>
 public struct PartSlot
 {
@@ -101,6 +103,8 @@ public struct PartSlot
     public float Timer;
     public int Counter;
     public bool Fired;
+    public bool LastRanged;
+    public PairOrder Pair;
     public EntityId Ref;
 }
 
@@ -133,7 +137,7 @@ public struct ActionState
     public bool SightGated;
     /// <summary>패턴 이벤트 프레임의 틱(v0.9.4, 6.20 ① — <c>barrage</c> 파도 k 의 틱 = 이것 + round(k × interval / Dt), 상태 없음).</summary>
     public int BeginTick;
-    /// <summary>몇 번째 돌진(<c>dash</c> 연속, 0부터).</summary>
+    /// <summary>몇 번째 돌진(<c>dash</c> 연속, 0부터) 또는 탄막 준비·연사 중 후퇴한 틱 수.</summary>
     public int Count;
     /// <summary>여러 틱 동작의 안쪽 단계(<c>dash</c>: 0 줄 예고 / 1 달림).</summary>
     public byte Sub;
@@ -149,7 +153,7 @@ public struct ActionState
 }
 
 /// <summary>이동 지시 종류(6.6). 공포만 능력을 막는다.</summary>
-public enum OrderKind : byte { None, March, Follow, Flee }
+public enum OrderKind : byte { None, March, Follow, Flee, Rush }
 
 /// <summary>이동 지시. 위치 잡기만 대신한다.</summary>
 public struct MoveOrder
@@ -159,6 +163,6 @@ public struct MoveOrder
     public EntityId Leader;
     public Vector2 Offset;
     public int UntilTick;
-    /// <summary>목표 문 행진의 진입점(월드 px) — 48px 안이거나 지나치면 풀림.</summary>
+    /// <summary>문 행진의 진입점 또는 호령 때 고정한 돌격 지점(월드 px).</summary>
     public Vector2? Target;
 }

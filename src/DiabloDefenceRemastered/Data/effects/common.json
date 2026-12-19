@@ -100,6 +100,10 @@
       "light": { "color": [255, 135, 40], "radius_mul": 1.6, "duration": 0.22, "intensity": 0.48 } },
     { "id": "fx_soul_impact", "procedural": "soul_impact", "tint": [255, 58, 48],
       "light": { "color": [248, 45, 42], "radius_mul": 2.1, "duration": 0.26, "intensity": 0.62 } },
+    { "id": "fx_royal_sentence", "procedural": "royal_sentence", "tint": [255, 61, 35],
+      "light": { "fx": "embers", "color": [255, 56, 32], "radius_mul": 1.85, "duration": 0.58, "intensity": 1.15 } },
+    { "id": "fx_royal_judgment", "procedural": "royal_judgment", "tint": [255, 94, 37],
+      "light": { "fx": "embers", "color": [255, 65, 28], "radius_mul": 1.45, "duration": 0.72, "intensity": 1.4 } },
     // 우두머리는 오라를 몸에 두르고 버프를 받은 적은 같은 색을 낮게 두른다.
     { "id": "fx_aura_might", "procedural": "enemy_aura", "loop": true, "tint": [255, 90, 70] },
     { "id": "fx_aura_defiance", "procedural": "enemy_aura", "loop": true, "tint": [120, 200, 255] },

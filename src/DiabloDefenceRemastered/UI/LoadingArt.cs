@@ -53,11 +53,7 @@ public static class LoadingArt
         }
         var tip = Bar.X0 + Bar.Width * p;
         BossBarArt.Liquid(c, frame, Bar, Bar.X0, tip, trail: true);
-        if (frame is not null)
-        {
-            BossBarArt.Glass(c, frame, Bar);
-            BossBarArt.Draw(c, frame, Bar);
-        }
+        if (frame is not null) BossBarArt.Draw(c, frame, Bar);
         if (p > 0f)
         {
             Glow(c, app, new Vector2(tip, Bar.Center.Y), new Vector2(15, 20), Amber, 0.32f * pulse);

@@ -1,5 +1,6 @@
 using DiabloDefenceRemastered.Core.Art;
 using DiabloDefenceRemastered.Loading;
+using DiabloDefenceRemastered.UI;
 
 namespace DiabloDefenceRemastered.Rendering;
 
@@ -9,8 +10,6 @@ namespace DiabloDefenceRemastered.Rendering;
 /// </summary>
 public static class RewardIcons
 {
-    private static readonly Rgb CardBody = new(48, 38, 30);
-    private static readonly Rgb CardBand = new(235, 140, 40);
     private static readonly Rgb Frame = new(30, 26, 22);
     private static readonly Rgb Gold = new(230, 190, 80);
 
@@ -53,11 +52,11 @@ public static class RewardIcons
 
     /// <summary>
     /// 보상 물체 둘레 아이콘(기획 11.4): 호 가운데 <paramref name="anchor"/>(가상 좌표 — 물체 발 자리 위 <see cref="RewardOsd.ArcLift"/>), 아이콘마다 <see cref="RewardOsd.Offset"/> + 흔들림.
-    /// <paramref name="labels"/> 면 아이콘 아래 짧은 글자(주인공 300px 안). 원작 그림이 없거나 코드 그림 종류(카드·?·단련)는 일반 모양으로 그린다.
+    /// <paramref name="labels"/> 면 아이콘 곁에 짧은 글자(주인공 300px 안). 강화는 포탈과 같은 마법서 메달에 +를 붙인다.
     /// </summary>
-    public static void Osd(UiCanvas ui, ArtServices art, IReadOnlyList<OsdIcon> icons, Vector2 anchor, int stageTick, bool labels, float alpha)
+    public static void Osd(UiCanvas ui, AppServices app, IReadOnlyList<OsdIcon> icons, Vector2 anchor, int stageTick, bool labels, float alpha)
     {
-        if (icons.Count == 0 || alpha <= 0f) return;
+        if (icons.Count == 0 || alpha <= 0f || app.Art is not ArtServices art) return;
         if (icons[0].Kind is OsdIconKind.Tome or OsdIconKind.Elixir)
         {
             if (labels) PedestalName(ui, icons[0].Label, anchor - Vector2.UnitY * 55f, alpha);
@@ -71,6 +70,12 @@ public static class RewardIcons
             var c = anchor + RewardOsd.Offset(icons.Count, i) + new Vector2(0f, bob);
             var box = new RectF(c.X - half, c.Y - half, c.X + half, c.Y + half);
             var a = alpha * (icon.Dim ? 0.4f : 1f);
+            if (icon.Kind == OsdIconKind.Upgrade)
+            {
+                UpgradeMedal(ui, app, art, icon, box, a);
+                if (labels) PedestalName(ui, icon.Label, c - Vector2.UnitY * 22f, a);
+                continue;
+            }
             ui.Fill(Grow(box, 1f), Frame, 0.55f * a);
             if (icon.Kind == OsdIconKind.Evolution) Border(ui, Grow(box, 2f), Gold, a);
             var drawn = icon.Icon is { } def && Fit(ui, art, def, Grow(box, -1f), a);
@@ -87,6 +92,28 @@ public static class RewardIcons
             ui.Fill(new RectF(at.X - 2f, at.Y, at.X + m.X + 2f, at.Y + m.Y), Frame, 0.5f * a);
             ui.Text(icon.Label, at, 10f, color, a);
         }
+    }
+
+    private static void UpgradeMedal(UiCanvas ui, AppServices app, ArtServices art, OsdIcon icon, RectF box, float alpha)
+    {
+        var c = box.Center;
+        if (HudInsignia.Sheet(app) is { } sheet)
+        {
+            HudInsignia.Draw(ui, sheet, Insignia.Past, c, box.Width, Rgb.White, alpha: alpha);
+            HudInsignia.Draw(ui, sheet, Insignia.Book, c, 17f, Rgb.White, app, alpha);
+        }
+        else if (icon.Icon is not { } book || !Fit(ui, art, book, box, alpha))
+        {
+            Code(ui, OsdIconKind.Temper, box, alpha);
+            return;
+        }
+
+        // 진행 메달의 완료 표시와 같은 자리에 강화 표식을 단다.
+        var p = c + new Vector2(8f, 8f);
+        ui.Disc(p, 5.5f, Gold, alpha);
+        ui.Disc(p, 4.7f, Frame, alpha);
+        ui.Fill(new RectF(p.X - 3f, p.Y - 0.8f, p.X + 3f, p.Y + 0.8f), Theme.Focus, alpha);
+        ui.Fill(new RectF(p.X - 0.8f, p.Y - 3f, p.X + 0.8f, p.Y + 3f), Theme.Focus, alpha);
     }
 
     private static void PedestalName(UiCanvas ui, string name, Vector2 center, float alpha)
@@ -114,13 +141,6 @@ public static class RewardIcons
         var c = box.Center;
         switch (kind)
         {
-            case OsdIconKind.Card:
-                // 상자 강화 횟수
-                var card = new RectF(c.X - 7f, c.Y - 10f, c.X + 7f, c.Y + 10f);
-                ui.Fill(card, CardBody, a);
-                ui.Fill(new RectF(card.X0, card.Y0, card.X1, card.Y0 + 5f), CardBand, a);
-                Border(ui, card, new Rgb(150, 120, 90), a);
-                break;
             case OsdIconKind.Temper:
                 // 단련: 둥근 바탕 + 위로 향한 화살
                 ui.Disc(c, 9f, new Rgb(90, 80, 70), a);

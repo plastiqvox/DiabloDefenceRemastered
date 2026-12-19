@@ -25,6 +25,8 @@ public sealed record BarrageWallParams
 
 public sealed record BarrageParams
 {
+    public bool RequiresTendril { get; init; }
+    public bool Rupture { get; init; }
     public BarrageShape Shape { get; init; }
     public required DefRef<ProjectileDef> Projectile { get; init; }
     /// <summary>파도 하나의 발 수(<c>ring</c>·<c>fan</c>). <c>wall</c> 은 폭/간격이 정한다.</summary>
@@ -36,6 +38,11 @@ public sealed record BarrageParams
     /// <summary>기본 피해(null = 그 적의 damage).</summary>
     public float? Damage { get; init; }
     public BarrageAim Aim { get; init; } = BarrageAim.Hero;
+    public bool LockAim { get; init; }
+    /// <summary>시야 안에서 예고한 단발 탄막은 마지막으로 보인 지점에 발사한다.</summary>
+    public bool CommitOnWarning { get; init; }
+    /// <summary>단독 탄막 준비·연사 중 주인공이 최소 사거리 안에 들어오면 물러난다.</summary>
+    public bool KeepDistance { get; init; }
     /// <summary>기준에 더하는 각(도).</summary>
     public float Angle { get; init; }
     /// <summary>기준에 더하는 각(도) — "빈틈 조준"(고리16 = 11.25) 용 이름.</summary>
@@ -47,7 +54,7 @@ public sealed record BarrageParams
     public float Turn { get; init; }
     /// <summary>참이면 파도마다 그 틱의 주인공 쪽(노린 연사).</summary>
     public bool Reaim { get; init; }
-    /// <summary><c>[a, b]</c> — <c>fan</c> 의 i번째 탄 사거리 = 주인공까지 × (a + (b − a) × i/(n − 1)), [40, 정의 사거리]로 자름(바닥액).</summary>
+    /// <summary>부채·고리의 i번째 탄 사거리 = 주인공까지 × (a + (b − a) × i/(n − 1)), [40, 정의 사거리]로 자름.</summary>
     public float[]? RangeToHero { get; init; }
     public BarrageWallParams? Wall { get; init; }
 }
@@ -66,6 +73,8 @@ public sealed class Barrage(BarrageParams p) : IEnemyAction, IDamageInfo
     public const float MinRange = 40f;
 
     public BarrageParams Params => p;
+    public bool Enabled(in EnemyCtx ctx) => (!p.RequiresTendril || !ctx.Self.TendrilBroken) &&
+        (!p.Rupture || ctx.SeenClearly);
     public float? BaseDamage => p.Damage;
     public float? AreaRadius => null;
     public bool MultiTick => p.Waves > 1;
@@ -75,6 +84,11 @@ public sealed class Barrage(BarrageParams p) : IEnemyAction, IDamageInfo
 
     public void Begin(in EnemyCtx ctx, ref ActionState action)
     {
+        if (p.Rupture)
+        {
+            ctx.Self.RuptureTick = ctx.Tick;
+            ctx.World.Presentation.Cue(new CueEvent(ctx.Tick, CueKind.BellyRupture, ctx.Self.Pos, ctx.Self.Def, ctx.Self.Id));
+        }
         if (p.Shape == BarrageShape.Wall) action.From = ctx.HeroPos;
         for (var k = 0; k < Math.Max(1, p.Waves); k++)
             if (WaveOffset(k) <= 0 || k == 0) Wave(ctx, ref action, k);
@@ -93,7 +107,7 @@ public sealed class Barrage(BarrageParams p) : IEnemyAction, IDamageInfo
     }
 
     // 첫 파도의 예고도 발사와 같은 조준·오프셋·사거리를 사용한다.
-    internal float WaveAngle(in EnemyCtx ctx, Vector2 aim, int k)
+    public float WaveAngle(in EnemyCtx ctx, Vector2 aim, int k)
     {
         var baseDir = p.Aim switch
         {
@@ -104,7 +118,7 @@ public sealed class Barrage(BarrageParams p) : IEnemyAction, IDamageInfo
         return MathF.Atan2(baseDir.Y, baseDir.X) + (p.Angle + p.Offset + k * p.Turn) * MathX.DegToRad;
     }
 
-    internal Vector2 ShotDirection(float angle, int i)
+    public Vector2 ShotDirection(float angle, int i)
     {
         var n = Math.Max(1, p.Count);
         if (p.Shape == BarrageShape.Ring) return MathX.FromAngle(angle + MathF.Tau * i / n);
@@ -114,7 +128,7 @@ public sealed class Barrage(BarrageParams p) : IEnemyAction, IDamageInfo
 
     internal float ShotRange(float dist, int i)
     {
-        if (p.Shape != BarrageShape.Fan || p.RangeToHero is not { Length: 2 } rh) return 0f;
+        if (p.Shape == BarrageShape.Wall || p.RangeToHero is not { Length: 2 } rh) return 0f;
         var n = Math.Max(1, p.Count);
         var mul = n == 1 ? (rh[0] + rh[1]) * 0.5f : rh[0] + (rh[1] - rh[0]) * i / (n - 1);
         return Math.Clamp(dist * mul, MinRange, p.Projectile.Def.Range ?? float.MaxValue);
@@ -122,8 +136,8 @@ public sealed class Barrage(BarrageParams p) : IEnemyAction, IDamageInfo
 
     private void Wave(in EnemyCtx ctx, ref ActionState action, int k)
     {
-        // 시야 조건 패턴(블랙애시 연사·로트피스트 바닥액 — clear_sight)은 파도마다 다시 본다: 파도 0 은 이벤트 프레임이 이미 봤고, 뒤 파도는 안 보이면 그 파도만 버린다(6.6 "쏘는 순간" 규칙)
-        if (k > 0 && action.SightGated && !ctx.SeenClearly) return;
+        // 재조준 연사는 매번 시야를 확인한다. 첫 발은 이벤트 프레임에서 확인했다.
+        if (!Enabled(ctx) || (k > 0 && action.SightGated && !ctx.SeenClearly)) return;
         var self = ctx.Self;
         var def = p.Projectile.Def;
         var damage = ctx.FinalDamage(p.Damage);
@@ -135,12 +149,12 @@ public sealed class Barrage(BarrageParams p) : IEnemyAction, IDamageInfo
             case BarrageShape.Fan:
             {
                 var n = Math.Max(1, p.Count);
-                var dist = ctx.DistToHero;
+                var dist = p.CommitOnWarning ? Vector2.Distance(self.Pos, action.Point) : ctx.DistToHero;
                 for (var i = 0; i < n; i++)
                 {
                     var dir = ShotDirection(angle, i);
                     var range = ShotRange(dist, i);
-                    fired += EnemyShots.FireClear(ctx, def, self.Pos + dir * self.Radius, dir, damage, action.SightGated, p.Speed, range) ? 1 : 0;
+                    fired += EnemyShots.FireClear(ctx, def, self.Pos + dir * self.Radius, dir, damage, action.SightGated || p.Rupture, p.Speed, range) ? 1 : 0;
                 }
                 break;
             }

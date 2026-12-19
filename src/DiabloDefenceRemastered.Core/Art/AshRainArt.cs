@@ -11,6 +11,8 @@ public readonly record struct AshRainArt(Vector2 Foot, Vector2 Direction, float 
         arrow = default;
         if (t.Removed || t.Blast.Effect?.Effect.Def.Procedural != Burst) return false;
         var left = MathF.Max(0f, t.TimeLeft - interpolation * World.Dt);
+        // 지연 폭발 화살은 먼저 꽂힌 뒤 폭발 시각까지 땅에 남는다.
+        if (t.Duration > 1f) left = MathF.Max(0f, left - (t.Duration - Flight - .14f));
         if (left > Flight) return false;
 
         // 가로 속도와 기울기는 발마다 조금씩 다르다. 화살촉은 낙하 궤적의 접선을 따른다.

@@ -8,7 +8,12 @@
 // 로트피스트 부식액·블랙애시 불화살 연사(barrage) 등 보스 탄은 아래 projectiles에 정의한다. 주인공 판정은 hero_hit_radius 6.
 {
   "enemies": [
-    // 굶주린 로트피스트(기획 9.4): 전용 재작화 묶음 ×1.6, 반경 22, HP 1800. 근접 탱커 + 독 웅덩이(클립 없는 쿨 동작) + HP 50% 시체 부르기
+    // 복부에서 튀어나오는 작은 기생체. 방의 일반 출현 목록에는 넣지 않는다.
+    { "id": "rot_larva", "name": "부패 기생체", "sprites": "set_zombie_remaster", "variant": "", "tags": ["undead"],
+      "scale": 0.65, "radius": 8, "drop_table": "dt_common", "tint": [192, 218, 112], "glow": { "color": [160, 183, 52], "alpha": 0.22 },
+      "hp": 9, "speed": 105, "damage": 4, "xp": 0, "movement": "flow", "elite_eligible": false,
+      "behaviors": [ { "id": "melee", "type": "chase_melee", "cooldown": 1.3 } ] },
+    // 로트피스트는 체력 절반에 복부가 터지며 좀비와 기생체를 부른다.
     // 2026-11-26: 승인한 썩은 살·독 물집 시안으로 동작별 원본 프레임 수만큼 새로 그림(tools/BossSpritePack). 기존 공격 판정·클립 시간은 유지.
     { "id": "rotfeast", "name": "굶주린 로트피스트", "resist": { "lightning": -0.25, "cold": 0.25, "poison": 0.75, "wind": 0.25 }, "tags": ["undead"], "rank": "miniboss",
       "sprites": "set_rotfeast_remaster", "variant": "", "glow": { "color": [150, 210, 70], "alpha": 0.15 }, "scale": 1.6, "radius": 22,
@@ -16,25 +21,40 @@
       "immunities": ["slow"], "show_boss_bar": true, "time_scaling": false, "elite_eligible": false, "drop_table": "dt_miniboss",
       "arrival": { "banner": "굶주린 로트피스트가 나타났다", "time": 2.0, "shake": { "px": 3, "duration": 0.3 } },
       "behaviors": [
+        { "type": "devour", "radius": 135, "cooldown": 10, "heal": 90, "effect": "fx_poison_hit" },
         { "type": "ground_hazard", "trigger": "cooldown", "cooldown": 8.0, "effect": "fx_poison_pool", "radius": 64, "duration": 4.0,
           "tick": 0.5, "damage": 6, "cap_group": "poison", "cap": 20 } ],
       "patterns": [
         // 내려치기: 사거리(몸 반경 합 + 16) 안, 1.6s — 단일 대상이라 예고 없음(공격 그림이 예고)
         { "id": "slam", "range_band": [0, 52], "cooldown": 1.6, "clip": "attack",
           "actions": [ { "type": "melee_slam", "damage": 20, "knockback": 30 } ] },
-        { "id": "raise", "hp_once": 0.5, "clip": "special",
-          "actions": [ { "type": "summon", "spawns": [ { "enemy": "zombie", "count": 6 } ], "radius": 120, "alive_cap": 30 } ] },
         // 바닥액 뿌리기(기획 9.4 V20 — v0.9.5 첫 값): 또렷이 보임·거리 ≤ 360·6s, 5갈래 예고 0.5s → 공격 그림 타격 프레임에 독 덩어리 5발 70°, 150px/s, 맞으면 10.
         // 덩어리마다 날아갈 거리 = 주인공까지 × 0.7·0.85·1.0·1.15·1.3(40~360), 떨어진 자리마다 장판(pj_rot_glob 의 on_end — 묶음 rot_glob 동시 8, 발밑 웅덩이와 따로)
         { "id": "spit", "range_band": [0, 360], "cooldown": 6.0, "clip": "attack", "clear_sight": true,
           "telegraph": { "effect": "fx_warning_line", "time": 0.5, "shape": "line" },
-          "actions": [ { "type": "barrage", "shape": "fan", "projectile": "pj_rot_glob", "count": 5, "arc": 70, "speed": 150, "damage": 10,
-                         "range_to_hero": [0.7, 1.3] } ] } ] },
+          "actions": [ { "type": "barrage", "commit_on_warning": true, "shape": "fan", "projectile": "pj_rot_glob", "count": 5, "arc": 70, "speed": 150, "damage": 10,
+                         "range_to_hero": [0.7, 1.3] } ] },
+        { "id": "belly_rush", "range_band": [95, 315], "cooldown": 8.5, "clear_sight": true, "clip": "attack",
+          "telegraph": { "effect": "fx_warning_line", "time": 0.85, "shape": "line" },
+          "actions": [ { "type": "dash", "speed": 345, "time": 0.65, "turn_degrees": 24, "damage": 22, "recovery": 1.45 } ] },
+        { "id": "belly_spray", "range_band": [0, 285], "cooldown": 10, "clear_sight": true, "clip": "attack",
+          "telegraph": { "effect": "fx_warning_circle", "time": 1.05 },
+          "actions": [ { "type": "barrage", "commit_on_warning": true, "shape": "ring", "projectile": "pj_rot_glob", "count": 8, "speed": 138,
+                         "damage": 8, "range_to_hero": [0.9, 1.15] } ] } ],
+      "phases": [
+        { "id": "ruptured", "hp_below": 0.5, "speed": 51, "glow": { "color": [182, 205, 60], "alpha": 0.3 },
+          "shake": { "px": 3, "duration": 0.25 },
+          "add": [ { "id": "rupture", "hp_once": 0.5, "clip": "special", "event_frame": 7,
+                     "telegraph": { "effect": "fx_warning_circle", "time": 1.1 },
+                     "actions": [ { "type": "barrage", "shape": "ring", "rupture": true, "projectile": "pj_rot_glob",
+                                    "count": 6, "speed": 135, "damage": 7, "range_to_hero": [0.85, 1.2] },
+                                  { "type": "summon", "spawns": [ { "enemy": "zombie", "count": 6 } ], "radius": 120 },
+                                  { "type": "summon", "spawns": [ { "enemy": "rot_larva", "count": 4 } ], "radius": 42, "effect": "fx_poison_hit" } ] } ] } ] },
 
     // 불타는 블랙애시(기획 9.4): 전용 재작화 묶음 + 발광 ×1.5, 반경 18, HP 2500. 원거리 — kite 220~320(다가갈 때 A*),
     // 불화살 부채·불비는 또렷이 보일 때만(clear_sight), HP 60%·30% 에 불타는 해골 4 씩. 근접 없음(damage 0 — 몸이 닿아도 피해 없음)
     // 블랙애시는 반쪽에만 살과 견갑이 남은 2D 원화 5방향과 반전 3방향을 쓴다(tools/UnitScalePack/PaintedBlackash.cs).
-    // v0.9.5: 패턴 차례 = 일으키기 둘 → 불비 → 연사 → 부채. 블랙애시 불화살은 판정 6 의 pj_ash_arrow(일반 불타는 해골 궁수는 pj_fire_arrow 그대로 — 열린 질문 57)
+    // 근접하면 도약 사격. 부채 사격 준비와 연사 도중에도 최소 사거리까지 물러난다.
     { "id": "blackash", "bleeds": false, "name": "불타는 블랙애시", "resist": { "fire": 0.50, "cold": -0.25 }, "tags": ["undead", "fire"], "rank": "miniboss",
       "sprites": "set_blackash_remaster", "variant": "", "glow": { "color": [255, 120, 40], "alpha": 0.2 }, "scale": 1.5, "radius": 18,
       "hp": 2500, "speed": 62, "damage": 0, "armor": 1, "knockback_resist": 0.9, "xp": 150, "movement": "astar",
@@ -46,16 +66,32 @@
           "actions": [ { "type": "summon", "spawns": [ { "enemy": "burning_dead", "count": 4 } ], "radius": 140, "alive_cap": 12 } ] },
         { "id": "raise_30", "hp_once": 0.3, "clip": "special",
           "actions": [ { "type": "summon", "spawns": [ { "enemy": "burning_dead", "count": 4 } ], "radius": 140, "alive_cap": 12 } ] },
+        { "id": "backstep", "range_band": [0, 135], "cooldown": 5, "clip": "attack", "clear_sight": true,
+          "actions": [ { "type": "retreat_shot", "projectile": "pj_ash_arrow", "damage": 10 } ] },
         { "id": "fire_rain", "cooldown": 8.0, "clip": "attack", "clear_sight": true,
           "actions": [ { "type": "telegraphed_blast", "points": { "hero": true, "around": 3, "radius": 110 },
                          "telegraph": { "effect": "fx_warning_circle", "time": 0.8 }, "radius": 55, "damage": 18, "effect": "fx_ash_rain_burst" } ] },
         // 불화살 연사(V20 — v0.9.5 첫 값): 또렷이 보임·거리 ≤ 340·7s, 3갈래 예고 0.5s → 발사 프레임부터 3발 24° 를 0.18s 간격 5번, 번마다 다시 노림(15발), 240px/s, 9
-        { "id": "volley", "range_band": [0, 340], "cooldown": 7.0, "clip": "attack", "clear_sight": true,
+        { "id": "volley", "range_band": [68, 340], "cooldown": 7.0, "clip": "attack", "clear_sight": true,
           "telegraph": { "effect": "fx_warning_line", "time": 0.5, "shape": "line" },
-          "actions": [ { "type": "barrage", "shape": "fan", "projectile": "pj_ash_arrow", "count": 3, "arc": 24, "speed": 240, "damage": 9,
+          "actions": [ { "type": "barrage", "shape": "fan", "projectile": "pj_ash_arrow", "count": 3, "arc": 24, "speed": 240, "damage": 9, "keep_distance": true,
                          "waves": 5, "interval": 0.18, "reaim": true } ] },
-        { "id": "fire_fan", "range_band": [0, 340], "cooldown": 3.5, "clip": "attack", "clear_sight": true,
-          "actions": [ { "type": "projectile_spread", "projectile": "pj_ash_arrow", "count": 5, "arc": 60, "aim": "hero", "damage": 10 } ] } ] },
+        { "id": "fire_fan", "range_band": [68, 340], "cooldown": 4.5, "clip": "attack", "clear_sight": true,
+          "telegraph": { "effect": "fx_warning_line", "time": 0.45, "shape": "line" },
+          "actions": [ { "type": "barrage", "shape": "fan", "projectile": "pj_ash_arrow", "count": 5, "arc": 60, "damage": 10, "keep_distance": true } ] },
+        { "id": "piercing_shot", "range_band": [100, 450], "cooldown": 8, "clip": "attack", "clear_sight": true,
+          "telegraph": { "effect": "fx_warning_line", "time": 1.15, "shape": "line", "length": 520 },
+          "actions": [ { "type": "barrage", "commit_on_warning": true, "shape": "fan", "projectile": "pj_ash_lance", "count": 1, "lock_aim": true, "damage": 21 } ] },
+        { "id": "fire_trap", "cooldown": 9.5, "clip": "attack", "clear_sight": true,
+          "actions": [ { "type": "telegraphed_blast", "points": { "hero": true, "around": 2, "radius": 98 },
+                         "telegraph": { "effect": "fx_warning_circle", "time": 1.75 }, "radius": 47, "damage": 16, "effect": "fx_ash_rain_burst" } ] } ],
+      "phases": [
+        { "id": "frenzy", "hp_below": 0.3, "glow": { "color": [255, 82, 22], "alpha": 0.36 },
+          "remove": ["volley"], "add": [
+            { "id": "blazing_volley", "range_band": [68, 340], "cooldown": 6, "clip": "attack", "clear_sight": true,
+              "telegraph": { "effect": "fx_warning_line", "time": 0.55, "shape": "line" },
+              "actions": [ { "type": "barrage", "shape": "fan", "projectile": "pj_ash_arrow", "count": 4, "arc": 36, "keep_distance": true,
+                             "speed": 270, "damage": 9, "waves": 6, "interval": 0.16, "reaim": true } ] } ] } ] },
 
     // 아르켄. 추격이 길어지면 해당 근접 공격을 낙인으로 대체한다. 반격 시간에는 새 패턴을 시작하지 않는다.
     { "id": "skeleton_king", "bleeds": false, "name": "몰락한 현왕 아르켄", "resist": { "fire": 0.25, "lightning": 0.25, "cold": 0.25, "poison": 0.5, "wind": 0.25 }, "tags": ["undead", "boss"], "rank": "boss",
@@ -67,17 +103,17 @@
       "patterns": [
         { "id": "sentence", "clip": "special", "event_frame": 3,
           "actions": [ { "type": "telegraphed_blast", "points": { "hero": true },
-                         "telegraph": { "effect": "fx_warning_circle", "time": 0.9 }, "radius": 56, "damage": 17, "effect": "fx_soul_impact" } ] },
+                         "telegraph": { "effect": "fx_warning_circle", "time": 0.9 }, "radius": 56, "damage": 17, "effect": "fx_royal_sentence" } ] },
         { "id": "royal_cuts", "clip": "attack", "event_frame": 5,
           "telegraph": { "effect": "fx_warning_line", "time": 0.58, "shape": "line" },
           "actions": [ { "type": "royal_combo", "count": 2, "reach": 144, "damage": 16 } ] },
         { "id": "judgment", "clip": "attack", "event_frame": 5,
           "telegraph": { "effect": "fx_warning_circle", "time": 1.05 },
-          "actions": [ { "type": "melee_slam", "radius": 148, "damage": 29, "knockback": 48, "impact": "fx_soul_impact", "shake": { "px": 4, "duration": 0.22 } } ] },
+          "actions": [ { "type": "melee_slam", "radius": 148, "damage": 29, "knockback": 48, "impact": "fx_royal_judgment", "shake": { "px": 4, "duration": 0.22 } } ] },
         { "id": "charge", "clip": "attack", "event_frame": 5,
           "telegraph": { "effect": "fx_warning_line", "time": 0.64, "shape": "line" },
           "actions": [ { "type": "summon", "spawns": [ { "enemy": "skeleton", "count": 3 } ], "replenish": true, "alive_cap": 3, "radius": 112 },
-                       { "type": "dash", "speed": 460, "time": 0.55, "damage": 22 } ] },
+                       { "type": "dash", "speed": 460, "time": 0.55, "turn_degrees": 20, "damage": 22 } ] },
         // 두 번째 고리는 첫 번째 고리의 빈틈으로 지나간다.
         { "id": "crown", "clip": "special", "event_frame": 4,
           "telegraph": { "effect": "fx_warning_circle", "time": 0.8 },
@@ -86,7 +122,7 @@
                          "waves": 2, "interval": 0.56, "turn": 15 } ] } ],
       "sequence": { "start": 1.4, "ranged": { "pattern": "sentence", "wait": 0.8 }, "steps": [
         { "pattern": "charge", "wait": 0.32 }, { "pattern": "royal_cuts", "approach": 95, "wait": 1.1, "rest": true },
-        { "pattern": "crown", "wait": 0.68 }, { "pattern": "judgment", "approach": 115, "wait": 1.65, "rest": true },
+        { "pattern": "crown", "pair_next": true, "wait": 0.68 }, { "pattern": "judgment", "approach": 115, "wait": 1.65, "rest": true },
         { "pattern": "royal_cuts", "approach": 95, "wait": 1.05, "rest": true } ] },
       "phases": [
         { "id": "p2", "hp_below": 0.5, "voice": true, "invulnerable": 1.3, "shake": { "px": 5, "duration": 0.3 },
@@ -95,36 +131,36 @@
           "add": [
             { "id": "sentence_2", "clip": "special", "event_frame": 3,
               "actions": [ { "type": "telegraphed_blast", "points": { "hero": true, "around": 2, "radius": 125 },
-                             "telegraph": { "effect": "fx_warning_circle", "time": 0.82 }, "radius": 54, "damage": 19, "effect": "fx_soul_impact" } ] },
+                             "telegraph": { "effect": "fx_warning_circle", "time": 0.82 }, "radius": 54, "damage": 19, "effect": "fx_royal_sentence" } ] },
             { "id": "cursed_cuts", "clip": "attack", "event_frame": 5,
               "telegraph": { "effect": "fx_warning_line", "time": 0.52, "shape": "line" },
               "actions": [ { "type": "royal_combo", "count": 3, "reach": 164, "damage": 18 } ] },
             { "id": "last_judgment", "clip": "attack", "event_frame": 5,
               "telegraph": { "effect": "fx_warning_circle", "time": 1.1 },
-              "actions": [ { "type": "melee_slam", "radius": 174, "damage": 34, "knockback": 58, "impact": "fx_soul_impact", "shake": { "px": 5, "duration": 0.26 } } ] },
+              "actions": [ { "type": "melee_slam", "radius": 174, "damage": 34, "knockback": 58, "impact": "fx_royal_judgment", "shake": { "px": 5, "duration": 0.26 } } ] },
             { "id": "cross_charge", "clip": "attack", "event_frame": 5,
               "telegraph": { "effect": "fx_warning_line", "time": 0.56, "shape": "line" },
-              "actions": [ { "type": "summon", "spawns": [ { "enemy": "gravedigger", "count": 3 }, { "enemy": "mourning_bride", "count": 2 } ], "replenish": true, "alive_cap": 5, "radius": 130 },
-                           { "type": "dash", "speed": 490, "time": 0.47, "damage": 23, "chain": 2, "chain_pause": 0.58, "reaim": true,
+              "actions": [ { "type": "summon", "spawns": [ { "enemy": "gravedigger", "count": 3 }, { "enemy": "mourning_bride", "count": 2 } ], "replenish": true, "alive_cap": 5, "radius": 130, "damage_mul": 0.64 },
+                           { "type": "dash", "speed": 490, "time": 0.47, "turn_degrees": 25, "damage": 23, "chain": 2, "chain_pause": 0.58, "reaim": true,
                              "telegraph": { "effect": "fx_warning_line", "time": 0.58 } } ] },
             { "id": "broken_crown", "clip": "special", "event_frame": 4,
               "telegraph": { "effect": "fx_warning_circle", "time": 0.75 },
               "actions": [ { "type": "barrage", "shape": "ring", "projectile": "pj_sk_orb", "count": 16, "speed": 165, "damage": 14,
                              "waves": 3, "interval": 0.5, "turn": 11.25 } ] },
             { "id": "veil", "clip": "special", "event_frame": 1,
-              "actions": [ { "type": "summon", "spawns": [ { "enemy": "gravedigger", "count": 3 }, { "enemy": "mourning_bride", "count": 2 } ], "replenish": true, "alive_cap": 5, "radius": 130 },
+              "actions": [ { "type": "summon", "spawns": [ { "enemy": "gravedigger", "count": 3 }, { "enemy": "mourning_bride", "count": 2 } ], "replenish": true, "alive_cap": 5, "radius": 130, "damage_mul": 0.64 },
                            { "type": "teleport", "min": 134, "max": 175, "flank": true, "vanish": 0.28, "appear": 0.65, "tries": 12,
                              "telegraph": "fx_warning_circle", "effect": { "effect": "fx_soul_impact", "scale": 1.35 } } ] },
             { "id": "lash", "clip": "special", "event_frame": 4,
               "telegraph": { "effect": "fx_warning_line", "time": 0.92, "shape": "line" },
               "actions": [ { "type": "tendril", "reach": 245, "radius": 12, "damage": 26 } ] },
             // 양쪽 촉수에서 세 발씩. 정면은 비워 두고 거리에 따라 낙하지점을 벌린다.
-            { "id": "venom", "clip": "special", "event_frame": 4,
+            { "id": "venom", "clip": "special", "event_frame": 4, "aim_lock_lead": 0.25,
               "telegraph": { "effect": "fx_warning_line", "time": 1.05, "shape": "line" },
               "actions": [
-                { "type": "barrage", "shape": "fan", "projectile": "pj_rot_glob", "angle": -61, "arc": 46, "count": 3,
+                { "type": "barrage", "shape": "fan", "projectile": "pj_rot_glob", "commit_on_warning": true, "requires_tendril": true, "angle": -61, "arc": 46, "count": 3,
                   "speed": 170, "damage": 11, "range_to_hero": [0.82, 1.45] },
-                { "type": "barrage", "shape": "fan", "projectile": "pj_rot_glob", "angle": 61, "arc": 46, "count": 3,
+                { "type": "barrage", "shape": "fan", "projectile": "pj_rot_glob", "commit_on_warning": true, "angle": 61, "arc": 46, "count": 3,
                   "speed": 170, "damage": 11, "range_to_hero": [0.82, 1.45] } ] },
             { "id": "eclipse", "clip": "special", "event_frame": 4,
               "telegraph": { "effect": "fx_warning_circle", "time": 0.85 },
@@ -133,9 +169,9 @@
           "sequence": { "start": 1.65, "ranged": { "pattern": "sentence_2", "wait": 0.72 }, "steps": [
             { "pattern": "veil", "wait": 0.12 }, { "pattern": "lash", "wait": 1, "rest": true },
             { "pattern": "venom", "wait": 1.25, "rest": true },
-            { "pattern": "cursed_cuts", "approach": 106, "wait": 1.2, "rest": true },
+            { "pattern": "cursed_cuts", "pair_next": true, "approach": 106, "wait": 1.2, "rest": true },
             { "pattern": "broken_crown", "wait": 0.68 }, { "pattern": "cross_charge", "wait": 0.9, "rest": true },
-            { "pattern": "last_judgment", "approach": 135, "wait": 1.75, "rest": true },
+            { "pattern": "last_judgment", "pair_next": true, "approach": 135, "wait": 1.75, "rest": true },
             { "pattern": "eclipse", "wait": 1.45, "rest": true } ] } } ] }
   ],
   "projectiles": [
@@ -146,6 +182,9 @@
     { "id": "pj_sk_orb_big", "radius": 10, "hero_hit_radius": 6, "speed": 75, "range": 560, "blocked_by_obstacles": true, "pierce": 1,
       "hit_effect": "fx_soul_impact",
       "light": { "fx": "soul_orb", "color": [255, 48, 39], "radius": 89, "intensity": 0.38, "height": 24 } },
+    { "id": "pj_ash_lance", "radius": 7, "hero_hit_radius": 6, "speed": 495, "range": 520, "blocked_by_obstacles": true, "pierce": 3,
+      "hit_effect": "fx_ash_impact",
+      "light": { "fx": "ash_arrow", "color": [255, 163, 67], "radius": 112, "intensity": 0.86, "height": 23 } },
     { "id": "pj_ash_arrow", "radius": 5, "hero_hit_radius": 6, "speed": 240, "range": 380, "blocked_by_obstacles": true, "pierce": 1,
       "hit_effect": "fx_ash_impact",
       "light": { "fx": "ash_arrow", "color": [255, 129, 38], "radius": 82, "intensity": 0.64, "height": 23 } },

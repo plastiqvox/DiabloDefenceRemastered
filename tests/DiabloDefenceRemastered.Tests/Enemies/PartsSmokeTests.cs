@@ -19,6 +19,10 @@ public sealed class PartsSmokeTests
     /// <summary>행동 부품 type → 시험 정의.</summary>
     private static readonly Dictionary<string, Func<PartDef>> Behaviors = new()
     {
+        ["veil_step"] = () => B("veil_step", new CounterParams { Cooldown = 7 }),
+        ["knife"] = () => B("knife", new CounterParams { Cooldown = 3 }),
+        ["rally"] = () => B("rally", new CounterParams { Cooldown = 7 }),
+        ["devour"] = () => B("devour", new DevourParams { Radius = 135f, Cooldown = 10f, Heal = 90f }),
         ["gravedigger"] = () => B("gravedigger", new GravediggerParams
             { Impact = new EffectRef { Effect = Tel.Effect }, ThrowImpact = new EffectRef { Effect = Tel.Effect } }),
         ["chase_melee"] = () => B("chase_melee", new ChaseMeleeParams { Cooldown = 0.5f }),
@@ -43,6 +47,7 @@ public sealed class PartsSmokeTests
     /// <summary>동작 type → 시험 동작(패턴 안).</summary>
     private static readonly Dictionary<string, Func<PartDef>> Actions = new()
     {
+        ["retreat_shot"] = () => A("retreat_shot", new RetreatShotParams { Projectile = DefRef<ProjectileDef>.To(Arrow), Damage = 10f }),
         ["melee_slam"] = () => A("melee_slam", new MeleeSlamParams { Radius = 60f, Damage = 12f, Knockback = 30f }),
         ["tendril"] = () => A("tendril", new TendrilParams { Reach = 245f, Radius = 12f, Damage = 26f }),
         ["royal_combo"] = () => A("royal_combo", new RoyalComboParams { Count = 2, Reach = 106f, Damage = 16f }),

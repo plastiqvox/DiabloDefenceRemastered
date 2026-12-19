@@ -17,7 +17,7 @@ internal static class HudInsignia
     public static Texture2D? Sheet(AppServices app) =>
         app.Art is ArtServices art ? art.Store.Load("own/ui/hud-insignia.png") : null;
 
-    public static void Draw(UiCanvas c, Texture2D sheet, Insignia icon, Vector2 center, float size, Rgb tint, AppServices? app = null)
+    public static void Draw(UiCanvas c, Texture2D sheet, Insignia icon, Vector2 center, float size, Rgb tint, AppServices? app = null, float alpha = 1f)
     {
         // 작은 화면에서 메달 테나 체크가 뭉개지지 않게 실제 표시 크기와 가까운 원화를 쓴다.
         var pixels = size * c.Scale;
@@ -33,7 +33,7 @@ internal static class HudInsignia
         }
         var h = size * 0.5f;
         c.Texture(sheet, new RectI(x, y, x + cell, y + cell),
-            new RectF(center.X - h, center.Y - h, center.X + h, center.Y + h), tint);
+            new RectF(center.X - h, center.Y - h, center.X + h, center.Y + h), tint, alpha);
     }
 
     public static void Equipment(UiCanvas c, AppServices app, EquipSlot slot, EquipItem? item, RectF box)

@@ -136,6 +136,12 @@ public sealed class TextureStore(GraphicsDevice device, string assetRoot, bool r
         if (_missing.Contains(rel)) return null;
         var decoded = _pending.Remove(rel, out var task) ? task.GetAwaiter().GetResult() : Decode(Full(rel), colorKey, Shrink(rel));
         if (decoded is null) { _missing.Add(rel); return null; }
+        // 두 칸짜리 독주머니는 화면에서 수십 픽셀이다. 작은 혈관이 이동 중 깜빡이지 않게 미리 평균한다.
+        if (rel == Rendering.OssuarySkillArt.SacFile && decoded.Height >= 640)
+        {
+            const int n = 5;
+            decoded = new Decoded(BoxDown(decoded.Data, decoded.Width, decoded.Height, n), decoded.Width / n, decoded.Height / n);
+        }
         // 일반·리마스터 모두 GPU에 올리기 전에 한 번만 변환한다.
         if (rel is "d1/items/fbttleor.png" or "d1/inv/potion_rejuv.png")
             PickupArt.RecolorRejuv(decoded.Data);

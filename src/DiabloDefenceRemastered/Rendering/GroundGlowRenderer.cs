@@ -52,6 +52,7 @@ public sealed class GroundGlowRenderer : IDisposable
             p["Conform"]?.SetValue(1f);
             p["Occlude"]?.SetValue(occlude ? 1f : 0f);
             p["Camera"]?.SetValue(new XnaVector2(s.Camera.X, s.Camera.Y));
+            p["RoomEdge"].SetValue(s.Edge);
             p["ViewSize"]?.SetValue(new XnaVector2(s.ViewSize.X, s.ViewSize.Y));
             p["PxPerWorld"]?.SetValue(targetSize.X / s.ViewSize.X);
             p["GroundTexture"]?.SetValue(s.Ground);
@@ -93,7 +94,8 @@ public sealed class GroundGlowRenderer : IDisposable
             else
             {
                 var r = g.Size * CircleSpill;
-                batch.Draw(pixel, new XnaVector2(g.A.X - r, g.A.Y - r), null, new Color(g.Progress, shape, 0f, k / 4f),
+                // 원은 길이가 없어 B에 아르켄의 낙인 여부를 싣는다.
+                batch.Draw(pixel, new XnaVector2(g.A.X - r, g.A.Y - r), null, new Color(g.Progress, shape, g.RoyalSeal ? 1f : 0f, k / 4f),
                            0f, XnaVector2.Zero, new XnaVector2(r * 2f, r * 2f), SpriteEffects.None, 0f);
             }
         }
@@ -127,7 +129,8 @@ public sealed class GroundGlowRenderer : IDisposable
     }
 
     /// <summary>바닥 면에 맞출 때 쓰는 버퍼(셰이더 빛의 바닥 y·법선 — 둘 다 WorldRT 크기·카메라 기준). 프레임마다 <c>WorldRenderer</c> 가 넣는다. null = 화면에 그대로.</summary>
-    public readonly record struct GlowSurface(Texture2D Ground, Texture2D? Normal, Vector2 Camera, Vector2 ViewSize);
+    public readonly record struct GlowSurface(Texture2D Ground, Texture2D? Normal, Vector2 Camera, Vector2 ViewSize,
+        Microsoft.Xna.Framework.Vector4 Edge);
 
     public GlowSurface? Surface { get; set; }
 

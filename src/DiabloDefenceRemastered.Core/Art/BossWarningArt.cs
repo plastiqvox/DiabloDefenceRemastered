@@ -22,7 +22,26 @@ public static class BossWarningArt
     }
 
     public static Vector2 FanCenter(in EnemyCtx ctx, Barrage fan) =>
-        MathX.FromAngle(fan.WaveAngle(ctx, ctx.Self.Action.Stage == 0 ? ctx.DirToHero : ctx.Self.Action.Dir, 0));
+        MathX.FromAngle(fan.WaveAngle(ctx, ctx.Self.Action.Dir, 0));
+
+    // 화면은 EndTick 뒤에 그린다. 방금 발사한 파도는 빼고 다음 발사까지의 진행률을 돌려준다.
+    public static int NextWave(Barrage barrage, int tick, in ActionState action, out float progress)
+    {
+        int age = tick - 1 - action.BeginTick;
+        int previous = 0;
+        for (int k = 1; k < barrage.Params.Waves; k++)
+        {
+            int next = barrage.WaveOffset(k);
+            if (next > age)
+            {
+                progress = Math.Clamp((age - previous) / (float)(next - previous), 0f, 1f);
+                return k;
+            }
+            previous = next;
+        }
+        progress = 1f;
+        return -1;
+    }
 
     public static void Collect(World world, Enemy e, List<BossMark> marks)
     {
@@ -46,8 +65,17 @@ public static class BossWarningArt
                 case MeleeSlam { Params.Radius: { } radius } when a.Stage == 0:
                     marks.Add(new(BossMarkKind.Blast, e.Pos, e.Pos, radius + world.Hero.Radius, progress));
                     break;
-                case Barrage b when a.Stage == 0:
+                case Barrage b when a.Stage == 0 && b.Enabled(ctx):
                     Shots(ctx, b, progress, marks);
+                    break;
+                case Barrage spiral when a.Stage == 1 && pattern.Def.Id == "eclipse":
+                    var wave = NextWave(spiral, world.Tick, a, out var charge);
+                    if (wave > 0) Shots(ctx, spiral, charge, marks, wave);
+                    break;
+                case Dash { Params: { TurnDegrees: > 0, EndSlam: null } } moving when a is { Stage: 1, Sub: 1, Hit: false }:
+                    var ahead = moving.EndPoint(ctx, e.Pos, a.Dir, a.T);
+                    if (Vector2.DistanceSquared(e.Pos, ahead) > e.Radius * e.Radius)
+                        marks.Add(new(BossMarkKind.Dash, e.Pos, ahead, ctx.Contact + DashBody.Slack, 1f));
                     break;
                 case Dash dash when a.Stage == 0 || (a.Sub == 0 && a.Count > 0 && dash.Params.ChainPause > 0f):
                     if (a.Stage == 1) progress = Math.Clamp(a.T / dash.Params.ChainPause, 0f, 1f);
@@ -58,10 +86,10 @@ public static class BossWarningArt
         }
     }
 
-    private static void Shots(in EnemyCtx ctx, Barrage b, float progress, List<BossMark> marks)
+    private static void Shots(in EnemyCtx ctx, Barrage b, float progress, List<BossMark> marks, int wave = 0)
     {
         var p = b.Params;
-        var angle = b.WaveAngle(ctx, ctx.DirToHero, 0);
+        var angle = b.WaveAngle(ctx, wave > 0 || p.LockAim || p.CommitOnWarning ? ctx.Self.Action.Dir : ctx.DirToHero, wave);
         var nav = ctx.World.Nav;
         if (p.Shape == BarrageShape.Wall)
         {
@@ -78,7 +106,7 @@ public static class BossWarningArt
             return;
         }
 
-        var dist = ctx.DistToHero;
+        var dist = p.CommitOnWarning ? Vector2.Distance(ctx.Self.Pos, ctx.Self.Action.Point) : ctx.DistToHero;
         var ring = p.Shape == BarrageShape.Ring;
         for (var i = 0; i < Math.Max(1, p.Count); i++)
         {
@@ -86,11 +114,16 @@ public static class BossWarningArt
             var from = ctx.Self.Pos + dir * ctx.Self.Radius;
             if (!EnemyShots.CanSpawn(ctx.World, from)) continue;
             var range = b.ShotRange(dist, i);
-            var length = MathF.Min(ring ? 32f : 82f, range > 0f ? range : p.Projectile.Def.Range ?? float.MaxValue);
+            var length = range > 0f ? range : p.Projectile.Def.Range ?? 82f;
+            if (!p.LockAim) length = MathF.Min(ring && wave == 0 ? 32f : 82f, length);
             if (p.Projectile.Def.BlockedByObstacles) length = Reach(nav, from, dir, length);
             if (length < 4f) continue;
-            marks.Add(new(BossMarkKind.Shot, from, from + dir * length, ring ? 2.8f : 3.6f, progress,
-                Poison: ctx.Self.Def.Rank == DefRank.Boss && p.Projectile.Id == RotAcidMotion.GlobId));
+            if (p.LockAim)
+                marks.Add(new(BossMarkKind.Dash, from, from + dir * length,
+                    p.Projectile.Def.Radius + (p.Projectile.Def.HeroHitRadius ?? ctx.World.Hero.Radius), progress));
+            else
+                marks.Add(new(BossMarkKind.Shot, from, from + dir * length, ring ? 2.8f : 3.6f, progress,
+                    Poison: p.Projectile.Id == RotAcidMotion.GlobId));
         }
     }
 

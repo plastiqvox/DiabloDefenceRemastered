@@ -11,6 +11,10 @@ internal sealed class EnemyMagic : IDisposable
     private readonly record struct Shot(Vector2 Foot, Vector2 Direction, float Lift, float Size, float Seed, float Age, Rgb Tint);
     private readonly record struct Veil(Vector2 Foot, float Width, float Height, float Phase, Rgb Tint, float Alpha);
     private readonly List<Shot> _arrows = new(24), _souls = new(80), _hits = new(12);
+    private readonly record struct Sentence(Vector2 Foot, float Radius, float Seed, float Age);
+    internal const string SentenceEffect = "royal_sentence";
+    private const string JudgmentEffect = "royal_judgment";
+    private readonly List<Sentence> _sentences = new(3), _judgments = new(1);
     private readonly List<Veil> _veils = new(16);
     private readonly record struct Shard(Vector2 Foot, Vector2 Center, Vector2 Dir, float Seed, float Age, float Alpha);
     private readonly List<Shard> _shards = new(24);
@@ -50,6 +54,8 @@ internal sealed class EnemyMagic : IDisposable
         _arrows.Clear();
         _souls.Clear();
         _hits.Clear();
+        _sentences.Clear();
+        _judgments.Clear();
         _veils.Clear();
         _hems.Clear();
         _shards.Clear();
@@ -92,10 +98,20 @@ internal sealed class EnemyMagic : IDisposable
     public bool AddImpact(WorldFrame f, ActiveFx fx, EffectLightDef light, float interpolation)
     {
         var ev = fx.Event;
-        if (ev.Def.Procedural is not ("ash_impact" or "soul_impact")) return false;
+        if (ev.Def.Procedural is not ("ash_impact" or "soul_impact" or SentenceEffect or JudgmentEffect)) return false;
         var t = (f.StageTick - ev.Tick + interpolation) * World.Dt / (light.Duration ?? fx.Life);
         if (t < 0f || t >= 1f) return true;
         var seed = StableHash.ToUnit(StableHash.Of((uint)ev.Tick, (uint)ev.Pos.X, (uint)ev.Pos.Y));
+        if (ev.Def.Procedural is SentenceEffect or JudgmentEffect)
+        {
+            // 보스의 원형 예고와 같은 경계. 회피했어도 처음 찍힌 바닥에서 터진다.
+            float radius = ev.Radius + f.World.Hero.Radius;
+            var seals = ev.Def.Procedural == JudgmentEffect ? _judgments : _sentences;
+            seals.Add(new Sentence(ev.Pos, radius, seed, t));
+            f.ShortLights.Add(new PointLight(ev.Pos, radius * light.RadiusMul, light.Color,
+                light.Intensity * (1 - t) * (1 - t), 14 + radius * MathF.Min(1, t * 4)));
+            return true;
+        }
         _hits.Add(new Shot(ev.Pos, ev.Dir, 21f, 32f * fx.Scale, seed, t, ev.Def.Tint));
         f.ShortLights.Add(new PointLight(ev.Pos, 48f * fx.Scale * light.RadiusMul, light.Color, light.Intensity * (1f - t), 21f));
         return true;
@@ -127,13 +143,30 @@ internal sealed class EnemyMagic : IDisposable
             _veils.Add(new Veil(foot, width * 0.86f, height * 0.46f, phase, buff.Effect.Def.Tint, alpha * 0.48f));
     }
 
-    public void Draw(SpriteBatch batch, Primitives prim, Matrix world, Int2 size, Texture2D? ground, Vector2 camera, Vector2 viewSize, float time)
+    public void Draw(SpriteBatch batch, Primitives prim, Matrix world, Int2 size, Texture2D? ground, Vector2 camera, Vector2 viewSize,
+        float time, Microsoft.Xna.Framework.Vector4 roomEdge)
     {
-        if (_veils.Count + _arrows.Count + _souls.Count + _hits.Count + _hems.Count + _shards.Count == 0) return;
+        if (_veils.Count + _arrows.Count + _souls.Count + _hits.Count + _hems.Count + _shards.Count + _sentences.Count + _judgments.Count == 0) return;
         if (_shader is null)
         {
             // 셰이더 초기화 실패 시에도 피해야 할 탄의 중심은 반드시 보인다.
             batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.LinearClamp, transformMatrix: world);
+            foreach (var s in _judgments)
+            {
+                float fade = 1 - s.Age;
+                BatchX.Centered(batch, prim.Light, s.Foot, new Vector2(2 * s.Radius), new Color(230, 44, 16) * fade);
+                BatchX.Centered(batch, prim.Ring, s.Foot, new Vector2(2 * s.Radius), new Color(255, 113, 45) * fade);
+                BatchX.Centered(batch, prim.Ring, s.Foot, new Vector2(2 * s.Radius * MathF.Min(1, .15f + s.Age * 4)),
+                    new Color(255, 201, 115) * fade);
+            }
+            foreach (var s in _sentences)
+            {
+                float fade = 1 - s.Age;
+                BatchX.Centered(batch, prim.Ring, s.Foot, new Vector2(2 * s.Radius * MathF.Min(1, .28f + s.Age * 3)),
+                    new Color(255, 102, 48) * fade);
+                BatchX.Centered(batch, prim.Light, s.Foot - Vector2.UnitY * s.Radius * s.Age,
+                    new Vector2(s.Radius * fade, 2 * s.Radius), new Color(255, 49, 22) * fade);
+            }
             foreach (var shot in _arrows) BatchX.Centered(batch, prim.Diamond, shot.Foot - Vector2.UnitY * shot.Lift, new Vector2(15f), shot.Tint.ToXna());
             foreach (var shot in _souls) BatchX.Centered(batch, prim.Circle, shot.Foot - Vector2.UnitY * shot.Lift, new Vector2(2f * shot.Size), shot.Tint.ToXna());
             foreach (var v in _veils) BatchX.Centered(batch, prim.Light, v.Foot - Vector2.UnitY * v.Height * 0.4f, new Vector2(v.Width * 3f, v.Height), v.Tint.ToXna(0.4f * v.Alpha));
@@ -182,12 +215,29 @@ internal sealed class EnemyMagic : IDisposable
             }
             batch.End();
         }
+        if (_sentences.Count + _judgments.Count > 0)
+        {
+            p["RoomEdge"].SetValue(roomEdge);
+            DrawSeals(batch, prim.Pixel, _judgments, "Judgment", new XnaVector2(.5f), new XnaVector2(2.4f));
+            DrawSeals(batch, prim.Pixel, _sentences, "Sentence", new XnaVector2(.5f, .7f), new XnaVector2(2.4f, 4f));
+        }
         DrawShots(batch, prim.Pixel, _arrows, "Arrow", new XnaVector2(88f, 36f), new XnaVector2(0.8f, 0.5f));
         DrawShots(batch, prim.Pixel, _souls, "Soul", new XnaVector2(8f, 4f), new XnaVector2(0.75f, 0.5f));
         DrawShots(batch, prim.Pixel, _hits, "Impact", new XnaVector2(2f), new XnaVector2(0.5f));
     }
 
     private static float Depth(Vector2 foot) => Math.Clamp(foot.Y / 4096f, 1e-5f, 1f);
+
+    private void DrawSeals(SpriteBatch batch, Texture2D pixel, List<Sentence> seals, string technique, XnaVector2 origin, XnaVector2 span)
+    {
+        if (seals.Count == 0) return;
+        _shader!.CurrentTechnique = _shader.Techniques[technique];
+        batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.LinearClamp, null, RasterizerState.CullNone, _shader);
+        foreach (var s in seals)
+            batch.Draw(pixel, s.Foot.ToXna(), null, new Color(s.Seed, 0f, 0f, s.Age), 0f,
+                origin, span * s.Radius, SpriteEffects.None, Depth(s.Foot));
+        batch.End();
+    }
 
     private void DrawShots(SpriteBatch batch, Texture2D pixel, List<Shot> shots, string technique, XnaVector2 span, XnaVector2 origin)
     {

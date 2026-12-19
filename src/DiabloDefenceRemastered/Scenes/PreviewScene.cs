@@ -25,7 +25,7 @@ namespace DiabloDefenceRemastered.Scenes;
 /// <item><c>fog</c>(v0.5.1): 같은 맵에 장면 여섯을 1초(60틱)씩 차례로 — 주인공·적 자리 고정, 적 생각·이동 없음(시야만 매 틱 계산). 장면마다 30틱째에 <c>FOG</c> 로그 줄.
 /// <c>_light.png</c> 는 캡처(WP7)가 <see cref="SaveLightPng"/> 를 불러 쓴다.</item>
 /// <item><c>loot</c>: 실제 월드 렌더로 물약 네 종류·금화의 낙하와 놓인 모습·반짝임을 함께 확인한다. 줍기·전투는 진행하지 않는다.</item>
-/// <item><c>monsters</c>: 일반 적 여섯 종의 걷기·공격·죽기·대기·특수를 4초씩 재생한다.</item>
+/// <item><c>monsters</c>: 일반 적의 걷기·공격·죽기·대기·특수를 4초씩 재생한다.</item>
 /// <item><c>bosses</c>: 리마스터 보스 세 종의 8방향·모든 동작을 같은 고정 배율로 확인한다.</item>
 /// <item><c>hero</c>: 주인공의 장비 외형 아홉 벌·8방향·대기·걷기·시전·사망을 차례로 재생한다.</item>
 /// <item><c>cast-lightning</c>: 실제 전기 주문 정의의 시전 시간·발밑 상승 전류·시전 종료를 8방향으로 확인한다.</item>
@@ -392,7 +392,7 @@ public sealed class PreviewScene : IScene, IDisposable
         IReadOnlyList<EnemyDef> enemies = bosses
             ? _app.Defs.Enemies.All.Where(e => e.Id is "skeleton_king" or "rotfeast" or "blackash").ToArray()
             : monsters
-                ? _app.Defs.Enemies.All.Where(e => e.Id is "skeleton" or "burning_dead" or "zombie" or "ghoul" or "skeleton_archer" or "skeleton_captain" or "mourning_bride").ToArray()
+                ? _app.Defs.Enemies.All.Where(e => e.Id is "skeleton" or "skeleton_guard" or "burning_dead" or "zombie" or "ghoul" or "skeleton_archer" or "skeleton_captain" or "mourning_bride").ToArray()
                 : _app.Defs.Enemies.All;
         var perPage = (int)((540f - Top) / RowHeight);
         var pages = Math.Max(1, (enemies.Count + perPage - 1) / perPage);
@@ -633,13 +633,17 @@ public sealed class PreviewScene : IScene, IDisposable
             }
         }
         if (defs.Rewards.TryGet("reward_tome", out var tome)) samples.Add((Make(tome.Object!.Id, tome, RewardPickupStage.Closed, -1, 0), "마법서", false));
-        if (defs.Pickups.All.FirstOrDefault(p => p.Kind == PickupKind.Chest) is { } elite) samples.Add((Make(elite.Id, null, RewardPickupStage.Closed, -1, 3), "정예 상자", false));
+        if (defs.Pickups.All.FirstOrDefault(p => p.Kind == PickupKind.Chest) is { } elite)
+        {
+            samples.Add((Make(elite.Id, null, RewardPickupStage.Closed, -1, 1), "정예 상자", false));
+            samples.Add((Make(elite.Id, null, RewardPickupStage.Closed, -1, 3), "보스 상자", false));
+        }
         for (var i = 0; i < samples.Count; i++)
         {
             var (p, text, full) = samples[i];
             w.Hero.Potions = full ? HeroPotions.Capacity(w) : 0;
-            var anchor = new Vector2(100f + i * 190f, 500f - RewardOsd.ArcLift);
-            RewardIcons.Osd(_ui, Art, RewardOsd.Icons(p, w), anchor, (int)_now, labels: true, 1f);
+            var anchor = new Vector2((i + 0.5f) * Theme.Width / samples.Count, 500f - RewardOsd.ArcLift);
+            RewardIcons.Osd(_ui, _app, RewardOsd.Icons(p, w), anchor, (int)_now, labels: true, 1f);
             var m = _ui.MeasureText(text, 11f);
             _ui.Text(text, new Vector2(anchor.X - m.X * 0.5f, 512f), 11f, new Rgb(255, 210, 120));
         }

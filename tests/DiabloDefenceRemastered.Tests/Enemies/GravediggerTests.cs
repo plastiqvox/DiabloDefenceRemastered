@@ -145,6 +145,22 @@ public sealed class GravediggerTests
         Assert.Equal(hp, t.Hero.Hp);
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(37)]
+    public void Dig_throws_at_last_reachable_point_after_target_leaves(int wait)
+    {
+        var t = Wp4Defs.World(RealArtDefs.Defs);
+        var e = Wp4Defs.Spawn(t, "gravedigger", t.Hero.Pos - new Vector2(195, 0));
+        t.Step(6);
+        var target = e.Pos + new Vector2(165, 42);
+        t.PlaceHero(target);
+        t.Step(3 + wait);
+        t.PlaceHero(e.Pos + new Vector2(0, 360));
+        t.Step(55 - wait);
+        Assert.Equal(target, Assert.Single(Wp4Defs.Spawner(t).Telegraphs).Pos);
+    }
+
     [Fact]
     public void Dig_LocksBeforeReleaseAndHasSeparateCooldown()
     {

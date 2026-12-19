@@ -93,6 +93,30 @@
                       "scale":  4
                   },
                   {
+                      "path":  "own/monsters/bone.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/bone.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/guard.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/guard.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/flesh.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/flesh.json",
+                      "scale":  4
+                  },
+                  {
                       "path":  "own/monsters/gravedigger.png",
                       "scale":  4
                   },

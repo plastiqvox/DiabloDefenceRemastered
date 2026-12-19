@@ -60,6 +60,13 @@ public sealed class SoundRouter(GameDefs defs)
 
         switch (cue.Kind)
         {
+            case CueKind.KnifeDraw: sound = Ui(UiKeys.KnifeDraw); break;
+            case CueKind.WallCrash: sound = Ui(UiKeys.WallCrash); break;
+            case CueKind.RallyCry: sound = Ui(UiKeys.RallyCry); break;
+            case CueKind.BellyRupture: sound = Ui(UiKeys.BellyRupture); break;
+            case CueKind.TendrilSever: sound = Ui(UiKeys.TendrilSever); break;
+            case CueKind.BellyHit: sound = Ui(UiKeys.BellyHit); break;
+            case CueKind.TendrilHit: sound = Ui(UiKeys.TendrilHit); break;
             case CueKind.WeaponFired:
                 if (cue.Subject is WeaponDef w && b.Weapons.TryGetValue(w.Id, out var wf)) sound = Resolve(wf.Fire);
                 break;
@@ -335,6 +342,13 @@ public static class UiKeys
     public const string StormStrike = "storm_strike";
     public const string BreathLight = "breath_light";
     public const string BreathHard = "breath_hard";
+    public const string KnifeDraw = "knife_draw";
+    public const string WallCrash = "wall_crash";
+    public const string RallyCry = "rally_cry";
+    public const string BellyRupture = "belly_rupture";
+    public const string TendrilSever = "tendril_sever";
+    public const string BellyHit = "belly_hit";
+    public const string TendrilHit = "tendril_hit";
     public const string StepLight = "step_light";
     public const string StepMedium = "step_medium";
     public const string StepHeavy = "step_heavy";
@@ -381,6 +395,7 @@ public static class UiKeys
     [
         MenuMove, MenuSelect, LevelUp, ChestOpen, ElitePack, DoorOpen, RoomClear, PotionDrink,
         StepLight, StepMedium, StepHeavy, StepWater, BreathLight, BreathHard,
+        KnifeDraw, WallCrash, RallyCry, BellyRupture, TendrilSever, BellyHit, TendrilHit,
         PotionDenied, HealOnEnter, ShopBuy, ShopDenied, ChestDrop, Blink, EnemyShatter, BlizzardImpact, StormStrike, LampCandle, LampLit, LampCursed, PortalClose, PortalRedClose, PortalRedOpen, EquipOther, EquipHead, EquipBody, EquipBodyHeavy, EquipShield, EquipStaff, EquipRing,
     ];
 }

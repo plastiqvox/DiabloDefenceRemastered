@@ -1,5 +1,13 @@
 # 캐릭터 프레임 제작과 배율 보정
 
+## 납골당 해골·방패 해골·좀비
+
+해골과 방패 해골의 작업 폴더는 `art-previews/DiabloDefenceRemastered/ossuary-undead-2026-12-17-e6c45ad5`이다. `dotnet run --project tools/UnitScalePack -c Release -- --ossuary <work> <output>`으로 제작한다. 이 명령이 함께 만드는 구형 좀비는 설치에서 제외한다.
+
+마른 좀비는 `art-previews/DiabloDefenceRemastered/withered-zombie-2026-12-17-bdd01651`에서 `dotnet run --project tools/UnitScalePack -c Release -- --withered <work> <output>`으로 제작한다. `model.png`가 체형 기준이고 `source/stride.png`는 대각선 걸음과 북서쪽 준비 자세를 보완한다. 대기 높이는 논리 66px이고 발 기준점은 (80, 136)이다.
+
+`source`의 `bone`, `guard`, `flesh` 시트는 남쪽부터 북쪽까지 5방향을 담고 나머지 3방향은 발 축을 기준으로 반전한다. 각 방향에 걷기 10장, 대기 2장, 공격 8장, 사망 5장이 있다. 좀비는 `clasp.png`에서 방향별 붙잡기 5장을 더 쓴다. `review` 검수 후 기본판과 4배판의 PNG 한 장씩과 JSON을 함께 설치한다.
+
 ## 몰락한 현왕 아르켄
 
 작업 폴더는 `art-previews/DiabloDefenceRemastered/arken-2026-12-16`이다. `reference.png`, `prompts.txt`, `source`에 원화와 제작 지시를 보관한다.

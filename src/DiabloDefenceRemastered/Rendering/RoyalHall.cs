@@ -5,10 +5,11 @@ using XnaVector3 = Microsoft.Xna.Framework.Vector3;
 
 namespace DiabloDefenceRemastered.Rendering;
 
-/// <summary>왕의 묘실 연출. 방 시계와 현재 체력만 읽어 일시 정지나 방 전환 때 별도 타이머가 남지 않는다.</summary>
-internal readonly record struct RoyalHall(float Age, float SealRed, Vector2 Throne, float Backlight)
+/// <summary>왕의 묘실 연출. 방 시계와 전환 신호의 틱을 기준으로 일시 정지와 방 전환을 따른다.</summary>
+internal readonly record struct RoyalHall(float Age, float SealRed, Vector2 Throne, float Backlight,
+    float PhaseAge, float Growth, Vector2 Origin)
 {
-    public static RoyalHall? Prepare(WorldFrame f, IsoMath iso, float alpha)
+    public static RoyalHall? Prepare(WorldFrame f, IsoMath iso, float alpha, FxSystem fx)
     {
         if (f.World.Room is not { Plan.Kind: RoomKind.Boss, Plan.Def.Boss.Id: "skeleton_king", Plan.Map.Id: "cathedral_arena" } room)
             return null;
@@ -28,14 +29,25 @@ internal readonly record struct RoyalHall(float Age, float SealRed, Vector2 Thro
         // export_room.py의 royal_hall에서 왕좌는 북동쪽 아치 중앙에 있다.
         var mid = (iso.N - 1) * 0.5f;
         var throne = iso.ToWorld(new(mid, 0f));
+        var elapsed = fx.RoyalPhase is { } cue ? (f.StageTick + alpha - cue.Tick) * World.Dt : -1f;
+        var fade = room.ClearTick < 0 ? 1f : red;
+        var growth = Smooth(elapsed / 1.1f) * fade;
+        var heart = iso.ToWorld(new(mid, mid));
+        if (growth > 0f)
+        {
+            float beat = .76f + .24f * MathF.Cos(elapsed * 4.5f);
+            f.ShortLights.Add(new PointLight(heart, 214f, new Rgb(221, 36, 26), growth * beat * .39f, 56f));
+        }
         var light = Smooth((age - 2.15f) / 0.8f) * (0.94f + 0.06f * MathF.Sin(age * 2.4f));
         if (light > 0f && f.View.Inflate(230).Contains(throne))
         {
-            f.ShortLights.Add(new PointLight(iso.ToWorld(new(mid, -0.12f)), 186f, new Rgb(115, 189, 255), light * 2.1f, 119f));
+            f.ShortLights.Add(new PointLight(iso.ToWorld(new(mid, -0.12f)), 186f, new Rgb(115, 189, 255), light * 2.1f * (1f-growth), 119f));
+            if (growth > 0f)
+                f.ShortLights.Add(new PointLight(iso.ToWorld(new(mid, 1.25f)), 148f, new Rgb(238, 62, 45), growth * 1.17f, 97f));
             if (f.Fog) light *= FogMath.PosAlpha(f.World.Visibility, iso.ToWorld(new(mid, 1.5f)), f.StageTick, f.HeroDraw);
         }
         else light = 0f;
-        return new RoyalHall(age, red, throne, light);
+        return new RoyalHall(age, red, throne, light, elapsed, growth, fx.PhaseCenter);
     }
 
     // royal_hall의 화로 끝은 앞문 2.41칸, 중앙 2.19칸이다. 벽 횃불은 1.95칸 아래에 있다.
@@ -61,6 +73,54 @@ internal readonly record struct RoyalHall(float Age, float SealRed, Vector2 Thro
         return t * t * (3f - 2f * t);
     }
 
+    // 전환 시점에 고정한 사슬. 위쪽은 튕겨 올라가고 아래쪽은 자유 낙하해 바닥에 감긴다.
+    public void DrawCollapse(SpriteBatch batch, Texture2D link, WorldFrame f, IsoMath iso, MeteorArt? stones)
+    {
+        var center = new XnaVector2(link.Width, link.Height) * .5f;
+        for (int i = 0; i < 4; i++)
+        {
+            float side = i % 2 == 0 ? -1 : 1;
+            var foot = Origin + new Vector2(side * (126 + 48 * i), -31 + 34 * i);
+            if (!f.View.Inflate(200).Contains(foot)) continue;
+            float t = PhaseAge - i * .09f;
+            if (t <= 0) continue;
+            float fade = Smooth(t * 9) * (1 - Smooth((PhaseAge - 1.06f) / .48f));
+            float fall = MathF.Max(0, t - .18f);
+            // 끊어진 고정쇠 주변에서 돌이 두 조각씩 떨어진다. 큰 조각은 한 번 튀고 구르다 멈춘다.
+            if (stones is not null)
+            {
+                for (int k = 0; k < 2; k++)
+                {
+                    float age = t - .08f - .12f * k;
+                    if (age <= 0) continue;
+                    float land = MathF.Max(0, age - .62f);
+                    float radius = 10 - 4 * k + 2 * MathF.Sin(i * 5 + k);
+                    float jump = MathF.Min(1, land / .21f);
+                    float height = 210 * MathF.Max(0, 1 - age * age / (.62f * .62f)) + 15 * jump * (1 - jump) * 4;
+                    float roll = MathF.Min(age, .62f) + .24f * (1 - MathF.Exp(-land * 6));
+                    var ground = foot + new Vector2(side * (k == 0 ? -52 : 43), 23 * MathF.Cos(3 * i + k)) * roll;
+                    if (iso.IsInsideMap(ground))
+                        stones.AddEarth(ground, height + radius * .52f, radius, i + side * roll * (6 + k),
+                            fade * Smooth(age * 11), (uint)(3223 + 2 * i + k));
+                }
+            }
+            var previous = Vector2.Zero;
+            for (int j = 0; j < 28; j++)
+            {
+                bool upper = j >= 10;
+                float h = 119 + 9 * j + (upper ? 287 * fall : -568 * fall * fall);
+                float sway = side * (fall * (upper ? -84 : 33 + j * 1.8f) + 8 * MathF.Sin(.19f * j + i + 5 * t));
+                var p = foot + new Vector2(sway, -h);
+                if (h < 0) p = foot + new Vector2(side * (22 + 5 * j + 5 * MathF.Sin(j)), -3 + 4 * MathF.Sin(2.4f * j));
+                float angle = j is 0 or 10 ? 0 : MathF.Atan2(p.Y - previous.Y, p.X - previous.X) + MathF.PI * .5f;
+                previous = p;
+                if (p.Y < f.View.Y0 - 16) continue;
+                batch.Draw(link, p.ToXna(), null, new Color(255, 222, 181) * fade, angle, center,
+                    new XnaVector2(j % 2 == 0 ? 1.7f : .84f, 1.54f), SpriteEffects.None, foot.Y / 4096f);
+            }
+        }
+    }
+
     public void DrawBacklight(SpriteBatch batch, Matrix toTarget, Texture2D glow, Effect depthFx, DepthStencilState depthRead)
     {
         if (Backlight <= 0f) return;
@@ -69,7 +129,8 @@ internal readonly record struct RoyalHall(float Age, float SealRed, Vector2 Thro
         var center = new XnaVector2(Throne.X + 4f, Throne.Y - 98f);
         var origin = new XnaVector2(glow.Width, glow.Height) * 0.5f;
         batch.Begin(SpriteSortMode.Deferred, BlendState.Additive, SamplerState.LinearClamp, depthRead, RasterizerState.CullNone, depthFx, toTarget);
-        batch.Draw(glow, center, null, new Color(0.39f * Backlight, 0.72f * Backlight, 0.96f * Backlight, 1f),
+        var tint = Color.Lerp(new Color(.39f,.72f,.96f), new Color(1f,.13f,.06f), Growth);
+        batch.Draw(glow, center, null, tint * Backlight,
             0f, origin, new XnaVector2(118f / glow.Width, 142f / glow.Height), SpriteEffects.None, depth);
         batch.End();
     }

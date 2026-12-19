@@ -8,6 +8,18 @@ public static class CameraMath
 {
     public static readonly Vector2 DefaultViewSize = new(960, 540);
 
+    // 표시 전용. 주인공을 화면 중앙 절반 안에 두고 보스 상체 쪽으로 시선을 옮겼다가 돌려준다.
+    public static Vector2 BossFocus(Vector2 hero, Vector2 boss, Vector2 viewSize, float age, bool phase,
+        Vector2 previousOffset = default)
+    {
+        var t = age / (phase ? 1.25f : 2.1f);
+        if (t < 0f || t >= 1f) return hero;
+        var ramp = MathF.Min(1f, MathF.Min(t / 0.35f, (1f - t) / 0.5f));
+        var limit = viewSize * (phase ? 0.16f : 0.24f);
+        var offset = Vector2.Clamp((boss - new Vector2(0, 44) - hero) * 0.5f, -limit, limit);
+        return hero + Vector2.Lerp(t < 0.35f ? previousOffset : Vector2.Zero, offset, ramp * ramp * (3f - 2f * ramp));
+    }
+
     public static RectF ViewRect(Vector2 heroPos, Vector2 mapSize, Vector2 viewSize)
     {
         var x0 = Axis(heroPos.X, mapSize.X, viewSize.X);

@@ -20,6 +20,25 @@ public sealed class MourningBrideTests
             Assert.Contains(intervals, i => i.From == room.From);
     }
 
+    [Theory]
+    [InlineData("skeleton_archer", 1)]
+    [InlineData("mourning_bride", 3)]
+    public void Ranged_attack_keeps_windup_direction_when_hero_sidesteps(string id, int count)
+    {
+        var t = Wp4Defs.World(RealArtDefs.Defs);
+        var e = Wp4Defs.Spawn(t, id, t.Hero.Pos - new Vector2(150, 0));
+        var shots = Wp4Defs.Spawner(t).Projectiles;
+        for (int i = 0; i < 60 && !e.Action.Active; i++) t.Step();
+        Assert.True(e.Action.Active);
+        Assert.Equal(Vector2.UnitX, e.Facing);
+        Assert.Empty(shots);
+        t.PlaceHero(t.Hero.Pos + new Vector2(0, 120));
+        for (int i = 0; i < 90 && shots.Count == 0; i++) t.Step();
+        Assert.Equal(count, shots.Count);
+        for (int i = 0; i < count; i++)
+            Assert.Equal((i - count / 2) * ShootProjectile.MultiShotStep, MathF.Atan2(shots[i].Dir.Y, shots[i].Dir.X), 3);
+    }
+
     [Fact]
     public void Wail_ThreeShardsAfterWindup()
     {

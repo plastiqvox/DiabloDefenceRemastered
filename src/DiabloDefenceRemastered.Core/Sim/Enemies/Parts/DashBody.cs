@@ -13,6 +13,22 @@ public static class DashBody
     /// <summary>닿는 거리 여유(px, 두 반경 위).</summary>
     public const float Slack = 4f;
 
+    // 시야를 벗어나거나 몸을 지나친 표적은 쫓지 않는다. 후반 60%는 회피에 쓸 수 있다.
+    public static void Steer(in EnemyCtx ctx, ref ActionState action, float duration, float degrees)
+    {
+        float window = duration * .4f;
+        float dt = Math.Min(ctx.Dt, window - (action.T - ctx.Dt));
+        if (degrees <= 0 || action.T <= 0 || window <= 0 || dt <= 0 || action.Hit || !ctx.SeenClearly) return;
+        var target = ctx.HeroPos - ctx.Self.Pos;
+        var forward = Vector2.Dot(action.Dir, target);
+        if (forward <= ctx.Contact + Slack || !ctx.World.Nav.HasClearLine(ctx.Self.Pos, ctx.HeroPos, ctx.Self.Radius)) return;
+        var cross = action.Dir.X * target.Y - action.Dir.Y * target.X;
+        float limit = degrees * MathX.DegToRad * dt / window;
+        float turn = Math.Clamp(MathF.Atan2(cross, forward), -limit, limit);
+        if (MathF.Abs(turn) > 1e-6f)
+            action.Dir = MathX.FromAngle(MathF.Atan2(action.Dir.Y, action.Dir.X) + turn);
+    }
+
     /// <summary>달리기 시작: 공격 클립 반복, 지난 자리 = 지금 자리, 닿음 지움.</summary>
     public static void Start(in EnemyCtx ctx, ref ActionState action)
     {
@@ -64,7 +80,9 @@ public sealed record DashEndSlamParams
 public sealed record DashParams
 {
     public float Speed { get; init; } = 300f;
+    public float TurnDegrees { get; init; }
     public float Time { get; init; } = 0.8f;
+    public float Recovery { get; init; }
     public float? Damage { get; init; }
     public TelegraphDef? Telegraph { get; init; }
     /// <summary>돌진 수(v0.9.4).</summary>
@@ -78,11 +96,11 @@ public sealed record DashParams
 }
 
 /// <summary>
-/// 보스 돌진(여러 틱 동작 — <c>actions</c> 의 마지막 하나, 다른 여러 틱 동작과 같이 못 둠, 6.20 ⑦): 직선, 지나간 길에 닿으면 돌진마다 한 번 피해(<see cref="DashBody"/>),
+/// 보스 돌진(여러 틱 동작 — <c>actions</c> 의 마지막 하나, 다른 여러 틱 동작과 같이 못 둠, 6.20 ⑦): 지나간 길에 닿으면 돌진마다 한 번 피해(<see cref="DashBody"/>),
 /// 시간 또는 막힐 때까지(0.1s 뒤 <c>MoveBlockedTime &gt; 0.05</c> 면 그 돌진만 끝). <c>chain</c> 이면 사이에 <c>chain_pause</c> 동안 서서 줄 예고(<c>reaim</c> 이면 그때 주인공 쪽),
 /// <c>tail</c> 이면 양옆 꼬리 탄, <c>end_slam</c> 이면 마지막 돌진의 줄 예고가 시작되는 틱에 끝 자리(<c>PlacementResolver.Throw</c>)에 원 예고 + 폭발.
-/// 첫 돌진의 방향은 패턴이 줄 예고를 그린 방향(<c>ActionState.Dir</c> — 패턴 시작 틱의 주인공 쪽)이다 — 보이는 길과 달리는 길이 같게.
-/// 상태: <c>Count</c> = 몇 번째, <c>Sub</c> = 0 줄 예고 / 1 달림, <c>T</c>, <c>Point</c> = 지난 꼬리 자리, <c>From</c> = 지난 틱 자리, <c>Hit</c>.
+/// 예고 방향으로 출발한다. <c>TurnDegrees</c>가 있으면 초반에만 경로를 보정한다. 끝 내려찍기는 예약한 지점을 유지한다.
+/// 상태: <c>Count</c> = 몇 번째, <c>Sub</c> = 0 줄 예고 / 1 달림 / 2 회복, <c>T</c>, <c>Point</c> = 지난 꼬리 자리, <c>From</c> = 지난 틱 자리, <c>Hit</c>.
 /// </summary>
 public sealed class Dash(DashParams p) : IEnemyAction, IDamageInfo
 {
@@ -111,6 +129,11 @@ public sealed class Dash(DashParams p) : IEnemyAction, IDamageInfo
     {
         var self = ctx.Self;
         action.T += ctx.Dt;
+        if (action.Sub == 2)
+        {
+            self.Intent = MoveIntent.Hold;
+            return action.T >= p.Recovery ? ActionStatus.Done : ActionStatus.Running;
+        }
         if (action.Sub == 0)
         {
             self.Intent = MoveIntent.Hold;
@@ -121,12 +144,21 @@ public sealed class Dash(DashParams p) : IEnemyAction, IDamageInfo
             DashBody.Start(ctx, ref action);
         }
 
+        if (p.EndSlam is null) DashBody.Steer(ctx, ref action, p.Time, p.TurnDegrees);
         self.Intent = MoveIntent.Straight(action.Dir, p.Speed / MathF.Max(1f, self.MoveSpeed));
         DashBody.Step(ctx, ref action, ctx.FinalDamage(p.Damage));
         Tail(ctx, ref action);
         if (action.T + 1e-4f < p.Time && !(action.T > 0.1f && self.MoveBlockedTime > 0.05f)) return ActionStatus.Running;
 
-        if (action.Count + 1 >= Math.Max(1, p.Chain)) return ActionStatus.Done;
+        if (action.Count + 1 >= Math.Max(1, p.Chain))
+        {
+            if (p.Recovery <= 0f) return ActionStatus.Done;
+            self.Intent = MoveIntent.Hold;
+            self.Anim.Play(ClipKind.Idle, loop: true);
+            action.Sub = 2;
+            action.T = 0f;
+            return ActionStatus.Running;
+        }
         // 다음 돌진: 서서 줄 예고(그때 주인공 쪽), 마지막이면 끝 자리 원 예고도
         action.Count++;
         action.Sub = 0;
@@ -162,8 +194,11 @@ public sealed class Dash(DashParams p) : IEnemyAction, IDamageInfo
                                                     new BlastSpec(s.Radius, ctx.FinalDamage(s.Damage), s.Effect)));
     }
 
-    internal Vector2 EndPoint(in EnemyCtx ctx, Vector2 from, Vector2 dir) =>
-        ctx.World.Nav is { } nav ? PlacementResolver.Throw(nav, from, dir, Length, ctx.Self.Radius) : from + dir * Length;
+    internal Vector2 EndPoint(in EnemyCtx ctx, Vector2 from, Vector2 dir, float elapsed = 0f)
+    {
+        float length = Math.Max(0, Length - elapsed * p.Speed);
+        return ctx.World.Nav is { } nav ? PlacementResolver.Throw(nav, from, dir, length, ctx.Self.Radius) : from + dir * length;
+    }
 
     /// <summary>꼬리 탄: 지난 꼬리 자리에서 <c>every</c> 이상 움직였으면 지금 자리에서 양옆 한 발씩(생성 금지 규칙).</summary>
     private void Tail(in EnemyCtx ctx, ref ActionState action)

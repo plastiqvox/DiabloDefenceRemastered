@@ -9,7 +9,7 @@ using XnaVector3 = Microsoft.Xna.Framework.Vector3;
 namespace DiabloDefenceRemastered.Rendering;
 
 /// <summary>어깨부터 예고선 끝까지 근육과 혈관이 꼬인 촉수를 그린다. 판정이 끝난 뒤에는 끝을 말며 거둔다.</summary>
-internal sealed class TendrilArt : IDisposable
+internal sealed partial class TendrilArt : IDisposable
 {
     private const int Segments = 80, Sides = 14;
     private readonly VertexPositionColorTexture[] _vertices = new VertexPositionColorTexture[(Segments + 1) * (Sides + 1)];
@@ -18,7 +18,7 @@ internal sealed class TendrilArt : IDisposable
     private Texture2D? _strand;
 
     private readonly record struct Arm(Vector2 Root, Vector2 Tip, Vector2 Side, float Time, float Curl,
-                                       float Opacity, float Venom = 0f, int SpraySide = 0);
+                                       float Opacity, float Venom = 0f, int SpraySide = 0, bool Detached = false);
     private readonly List<Arm> _arms = new(2);
 
     public void Clear() => _arms.Clear();
@@ -35,6 +35,7 @@ internal sealed class TendrilArt : IDisposable
         {
             // 각 부채꼴의 가운데 탄이 실제로 출발하는 위치와 높이까지 뻗고 발사 직후 거둔다.
             var root = foot + new Vector2(13f * i, -96f);
+            if (!(i > 0 ? left : right).Enabled(ctx)) continue;
             var mouth = foot + BossWarningArt.FanCenter(ctx, i > 0 ? left : right) * e.Radius;
             var endPoint = Vector2.Lerp(root, mouth - Vector2.UnitY * (50f * RotAcidMotion.Projection), open);
             _arms.Add(new Arm(root, endPoint, Vector2.Zero, time, open, alpha * open, a.Stage == 0 ? open : 0f, i));
@@ -50,13 +51,26 @@ internal sealed class TendrilArt : IDisposable
         if (extent <= 0f) return;
         var side = new Vector2(a.Dir.Y, -a.Dir.X);
         if (FacingMath.ToColumn(a.Dir, 8) > 4) side = -side;
-        var shoulder = foot + new Vector2(FacingMath.ToColumn(a.Dir, 8) is >= 1 and <= 4 ? -14f : 14f, -96f);
+        var shoulder = foot + new Vector2(e.TendrilBroken || FacingMath.ToColumn(a.Dir, 8) is >= 1 and <= 4 ? -14f : 14f, -96f);
         var end = Vector2.Lerp(foot, a.Point, extent);
         float recoil = Math.Clamp((time - Tendril.Extend) / Tendril.Retract, 0, 1);
         var tip = end - new Vector2(0, 10f + 78f * (1f - extent));
         var opacity = alpha * Math.Clamp(extent * 4f, 0, 1);
         frame.ShortLights.Add(new PointLight(end, 64f, new Rgb(255, 52, 25), opacity * .86f, 12f));
         _arms.Add(new Arm(shoulder, tip, side, time, recoil, opacity));
+    }
+
+    public void Sever(Enemy e, int tick, float interpolation, float alpha)
+    {
+        float age = (tick - e.SeverTick + interpolation) * World.Dt;
+        if (age >= 1.65f) return;
+        float flight = Math.Min(1, age / .46f);
+        float twitch = MathF.Exp(-age * 2.3f);
+        // 절단 순간의 위치에 남는다. 이동하는 왕을 따라가지 않는다.
+        var root = e.SeverPos + new Vector2(13 + flight * 31, -96 + 99 * flight * flight);
+        var tip = root + new Vector2(42 + 12 * flight, -52 * (1 - flight) + 24 * twitch * MathF.Sin(age * 38));
+        _arms.Add(new Arm(root, tip, Vector2.UnitY, age * 2, twitch * MathF.Sin(age * 25),
+            alpha * Math.Clamp((1.65f - age) * 2, 0, 1), Detached: true));
     }
 
     public bool Visible => _arms.Count > 0;
@@ -120,7 +134,7 @@ internal sealed class TendrilArt : IDisposable
 
     private void Strand(in Arm arm)
     {
-        var (shoulder, tip, side, time, curl, opacity, venom, spraySide) = arm;
+        var (shoulder, tip, side, time, curl, opacity, venom, spraySide, detached) = arm;
         Span<Vector2> path = stackalloc Vector2[Segments + 1];
         for (int i = 0; i <= Segments; i++)
         {
@@ -130,15 +144,25 @@ internal sealed class TendrilArt : IDisposable
             var offset = spraySide != 0
                 ? new Vector2(spraySide * (53f + 5f * MathF.Sin(time * 7f + spraySide)), -24f - 35f * MathF.Cos(u * MathF.PI)) * curl
                 : side * (8f * MathF.Sin(u * 8f - time * 9f) + curl * 26f) - Vector2.UnitY * (17f + curl * 22f);
+            if (detached)
+                offset = new Vector2(-10 * curl, 22 * curl + 10 * MathF.Sin(9 * u - time * 9) * MathF.Exp(-time));
             path[i] = Vector2.Lerp(shoulder, tip, u) + offset * bend;
         }
 
+        Skin(path, time, opacity, venom, spraySide, curl);
+    }
+
+    // 공격과 왕묘 침식은 같은 살결을 쓰되 환경은 방 메시의 깊이로 가린다.
+    private void Skin(ReadOnlySpan<Vector2> path, float time, float opacity, float venom, int spraySide, float curl,
+        float size = 1f, float depth = -1f, bool bulb = false)
+    {
         // 직교 카메라를 향한 반원만 만든다. 한 번 펼친 살결은 몸통을 따라 늘어나고 단면이 비틀리며 돌아간다.
         var normal = Vector2.UnitY;
-        for (int i = 0; i <= Segments; i++)
+        int last = path.Length - 1;
+        for (int i = 0; i <= last; i++)
         {
-            float u = (float)i / Segments;
-            var tangent = path[Math.Min(Segments, i + 1)] - path[Math.Max(0, i - 1)];
+            float u = (float)i / last;
+            var tangent = path[Math.Min(last, i + 1)] - path[Math.Max(0, i - 1)];
             normal = MathX.NormalizeOr(new Vector2(-tangent.Y, tangent.X), normal);
             float twist = .19f * MathF.Sin(u * 13f - time * 9f + spraySide);
             float radius = .65f + 8.8f * (1f - u) * (1f + .065f * MathF.Sin(31f * u + .7f));
@@ -146,6 +170,7 @@ internal sealed class TendrilArt : IDisposable
             if (spraySide != 0) radius *= MathF.Min(1f, .35f + curl * 1.5f);
             float sac = venom * Lump((u - .956f) / .044f, 0f);
             radius += sac * 4.6f;
+            radius = bulb ? size * MathF.Sqrt(4f * u * (1f - u)) : radius * size;
             for (int j = 0; j <= Sides; j++)
             {
                 float v = 2f * j / Sides - 1f;
@@ -161,7 +186,7 @@ internal sealed class TendrilArt : IDisposable
                 var tint = new Color(shade + .17f * gloss, shade + .42f * gloss, shade + .64f * gloss);
                 tint = Color.Lerp(tint, new Color(.38f + .35f * z, .55f + .45f * z, .16f), sac);
                 _vertices[i * (Sides + 1) + j] = new VertexPositionColorTexture(
-                    new XnaVector3(p.X, p.Y, z * r), tint * alpha, new XnaVector2(u, .5f + skin * .41f));
+                    new XnaVector3(p.X, p.Y, depth >= 0f ? depth : z * r), tint * alpha, new XnaVector2(u, .5f + skin * .41f));
             }
         }
     }

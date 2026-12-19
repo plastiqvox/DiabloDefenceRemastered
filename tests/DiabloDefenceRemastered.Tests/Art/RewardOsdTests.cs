@@ -121,6 +121,29 @@ public class RewardOsdTests
         Assert.Empty(RewardOsd.Icons(CombatKit.Drop(w, "t_potion", w.Hero.Pos + new Vector2(300f, 40f)), w));
     }
 
+    [Theory]
+    [InlineData(1, "강화")]
+    [InlineData(3, "강화 ×3")]
+    public void EliteChest_UsesUpgradeRewardNameAndCount(int uses, string label)
+    {
+        var w = CombatKit.World(RealArtDefs.Defs).World;
+        var chest = w.Defs.Pickups.All.First(p => p.Kind == PickupKind.Chest);
+        var pickup = CombatKit.Drop(w, chest.Id, w.Hero.Pos, uses);
+        var icon = Assert.Single(RewardOsd.Icons(pickup, w));
+        Assert.Equal(OsdIconKind.Upgrade, icon.Kind);
+        Assert.Equal(label, icon.Label);
+        Assert.Same(w.Defs.Rules.Rooms!.UpgradeReward!.Def.Icon, icon.Icon);
+    }
+
+    [Fact]
+    public void SupplyChest_HasNoUpgradeMedal()
+    {
+        var w = CombatKit.World(RealArtDefs.Defs).World;
+        var supply = w.Defs.Rewards.Get("reward_chest");
+        var icons = RewardOsd.Icons(supply, w, decided: false, chosen: -1, gold: 0);
+        Assert.DoesNotContain(icons, icon => icon.Kind == OsdIconKind.Upgrade);
+    }
+
     [Fact]
     public void EliteChest_EvolutionIconIfReady_ElseThreeQuestionMarks()
     {

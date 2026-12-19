@@ -1,3 +1,4 @@
+using DiabloDefenceRemastered.Core.Art;
 using DiabloDefenceRemastered.Core.Sim.Heroes;
 
 namespace DiabloDefenceRemastered.Core.Sim.Combat;
@@ -48,13 +49,68 @@ public sealed class DamageResolveSystem : ISimSystem
             // 원소(2026-11-18 — 저항·얼음 추가·번개 흔들림, Elements)
             var element = Weapons.Elements.Of(world, r);
             var damage = r.Amount * Weapons.Procs.DamageMul(world, e, r) * Weapons.Elements.DamageMul(world, e, r, element);
+            // 투사체의 실제 입사 방향을 우선한다. 휘두르거나 기절했을 때는 방패가 열린다.
+            var guardBreak = false;
             var critBonus = crit ? world.Hero.Stats[StatKey.CritDamage] : 0f;
+            var direct = r.From == Faction.Hero &&
+                (r.Flags & (DamageFlags.FromHazard | DamageFlags.Burn | DamageFlags.Poison | DamageFlags.Splash)) == 0;
+            var weak = WeakPoint.None;
+            if (direct && e.RuptureTick >= 0)
+            {
+                var source = dir == Vector2.Zero ? MathX.NormalizeOr(world.Hero.Pos - e.Pos, Vector2.Zero) : -dir;
+                if (Vector2.Dot(source, e.Facing) >= .5f)
+                {
+                    damage *= 1.35f;
+                    weak = WeakPoint.Belly;
+                }
+            }
+            if (direct && e.Def.FrontGuard > 0 && !e.GuardBroken && !e.Action.Active && !e.Stunned)
+            {
+                var source = dir == Vector2.Zero ? MathX.NormalizeOr(world.Hero.Pos - e.Pos, Vector2.Zero) : -dir;
+                if (Vector2.Dot(source, e.Facing) >= .5f)
+                {
+                    // 마지막 한 방까지 막는다. 분사 주문도 작은 타격을 반올림하지 않고 누적한다.
+                    if (e.Def.BrokenGuardSprites is not null)
+                    {
+                        var force = damage * (1f + r.DamagePct) * (crit ? DamageMath.CritBase + MathF.Max(0f, critBonus) : 1f);
+                        e.GuardDamage += MathF.Max(0f, force);
+                        if (e.GuardDamage >= e.MaxHp * 1.25f)
+                        {
+                            guardBreak = e.GuardBroken = true;
+                            e.StunTime = .65f;
+                            e.StunFromShock = false;
+                            e.Anim.Play(ClipKind.Idle, loop: true);
+                        }
+                    }
+                    damage *= 1f - e.Def.FrontGuard;
+                }
+            }
             var stream = r.From == Faction.Hero && r.Flags == DamageFlags.None && (uint)r.WeaponSlot < WeaponSlots.SlotCount
                          && world.Hero.Weapons[r.WeaponSlot].Def?.Pattern == "stream";
             var applied = stream
                 ? DamageMath.StreamToEnemy(damage, r.DamagePct, crit, DamageMath.Round(armor), critBonus, ref e.StreamRemainder)
                 : DamageMath.HeroToEnemy(damage, r.DamagePct, crit, DamageMath.Round(armor), critBonus);
             e.Hp -= applied;
+            if (applied > 0 && e.Hp > 0)
+            {
+                int stage = e.Hp <= e.MaxHp * .28f ? 2 : e.Hp <= e.MaxHp * .6f ? 1 : 0;
+                if (stage > e.DamageStage)
+                {
+                    e.DamageStage = stage;
+                    e.DamageTick = world.Tick;
+                }
+            }
+            if (applied <= 0) weak = WeakPoint.None;
+            if (direct && applied > 0 && e.TendrilExposed)
+            {
+                weak = WeakPoint.Tendril;
+                e.TendrilDamage += applied;
+                if (e.TendrilDamage >= e.MaxHp * .04f)
+                {
+                    e.SeverTick = world.Tick;
+                    e.SeverPos = e.Pos;
+                }
+            }
             if (r.From == Faction.Hero) world.RunStats.Hit(world.Hero, r.WeaponSlot, applied, crit, e.Hp <= 0f);
             e.HitFlashTime = HitFlash;
             e.LastHurtTick = world.Tick;
@@ -65,11 +121,25 @@ public sealed class DamageResolveSystem : ISimSystem
             world.Presentation.Damage(new DamageNumber(world.Tick, e.Id, e.Pos, applied, crit, false)
             {
                 Impact = HitImpact.Direct(r, incoming, e.BodyTop, e.Radius, element, e.Def.Bleeds),
+                GuardBreak = guardBreak,
+                WeakPoint = weak,
+                WeakOffset = weak switch
+                {
+                    WeakPoint.Belly => RotfeastArt.BellyOffset(e, RotfeastArt.Pose(e, BossWarningArt.Current(e, includeRecovery: true))),
+                    WeakPoint.Tendril => new Vector2(13, -96),
+                    _ => default
+                },
                 FissureHitRadius = applied > 0 && (r.Flags & DamageFlags.FromHazard) != 0 &&
                     (uint)r.WeaponSlot < WeaponSlots.SlotCount && world.Hero.Weapons[r.WeaponSlot].Def?.Pattern == "meteor"
                     ? e.Radius : 0f
             });
-            world.Presentation.Cue(new CueEvent(world.Tick, CueKind.EnemyHit, e.Pos, e.Def, e.Id));
+            var cue = weak switch
+            {
+                WeakPoint.Belly => CueKind.BellyHit,
+                WeakPoint.Tendril => e.TendrilBroken ? CueKind.TendrilSever : CueKind.TendrilHit,
+                _ => CueKind.EnemyHit
+            };
+            if (applied > 0) world.Presentation.Cue(new CueEvent(world.Tick, cue, e.Pos, e.Def, e.Id));
             if (r.WeaponSlot >= 0 && r.WeaponSlot < world.RunStats.DamageByWeapon.Length) world.RunStats.DamageByWeapon[r.WeaponSlot] += applied;
             if ((r.Flags & DamageFlags.Splash) == 0)
             {
@@ -137,6 +207,7 @@ public sealed class DamageResolveSystem : ISimSystem
             }
             applied = Weapons.Procs.AbsorbShield(hero, applied);   // 수호자 보호막(2026-11-15)
             hero.Hp -= applied;
+            if (applied > 0 && (r.Flags & DamageFlags.Grab) != 0) hero.GrabTime = 1.1f;
             hero.InvulnTime = world.Defs.Rules.Hero?.InvulnAfterHit ?? 0.25f;
             hero.HitFlashTime = HitFlash;
             // 냉기 강화(2026-11-14, 기획 9.3): 들어간 피해에만 — 피격 무적으로 버린 요청은 둔화도 없다

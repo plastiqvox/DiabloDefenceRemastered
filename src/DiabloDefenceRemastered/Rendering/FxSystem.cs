@@ -25,6 +25,10 @@ public sealed class FxSystem : IWorldBound
     private int _corpseCount;
     private int _corpseNext;
     private readonly List<ShakeEvent> _shakes = [];
+    private CueEvent? _bossFocus;
+    internal CueEvent? RoyalPhase => _bossFocus is { Kind: CueKind.BossPhase, Subject.Id: "skeleton_king" } cue ? cue : null;
+    internal Vector2 PhaseCenter { get; private set; }
+    private Vector2 _previousPan;
     internal readonly record struct Echo(EntityId Id, Vector2 Pos, int Tick);
     internal Queue<Echo> BrideEchoes { get; } = new(48);
 
@@ -133,7 +137,15 @@ public sealed class FxSystem : IWorldBound
         foreach (ref readonly var s in buffer.Shakes.AsSpan()) _shakes.Add(s);
         // 번개 섬광: 차지드 볼트 < 라이트닝 < 체인 라이트닝. 더 센 섬광은 직전의 약한 섬광을 덮는다.
         foreach (ref readonly var cue in buffer.Cues.AsSpan())
-            if (cue.Kind == CueKind.WeaponFired && cue.Subject is WeaponDef { Element: Element.Lightning } wd)
+            if (cue.Kind is CueKind.BossArrived or CueKind.BossPhase)
+            {
+                // 등장 도중 페이즈가 바뀌어도 이전 구도에서 이어 간다.
+                _previousPan = _world is { } w ? CameraFocus(w.Hero.Pos, cue.Tick) - w.Hero.Pos : Vector2.Zero;
+                _bossFocus = cue;
+                if (cue.Kind == CueKind.BossPhase)
+                    PhaseCenter = _world is { } stage ? Vector2.Lerp(stage.Hero.Pos, cue.Pos, .24f) : cue.Pos;
+            }
+            else if (cue.Kind == CueKind.WeaponFired && cue.Subject is WeaponDef { Element: Element.Lightning } wd)
             {
                 if (wd.Id == "charged_bolt" && _world is not null) ChargedBolts.Launch(_world.Hero.Facing);
                 var profile = FlashProfile(wd);
@@ -207,6 +219,8 @@ public sealed class FxSystem : IWorldBound
         _corpseCount = 0;
         _corpseNext = 0;
         _shakes.Clear();
+        _bossFocus = null;
+        _previousPan = Vector2.Zero;
         BrideEchoes.Clear();
         _flashTick = int.MinValue / 2;
         _flashStrength = 0f;
@@ -226,6 +240,14 @@ public sealed class FxSystem : IWorldBound
 
     /// <summary>지금 흔들림 세기(px, 남은 것 중 가장 센 것).</summary>
     public float ShakePx(int stageTick) => ShakeMath.Strength(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_shakes), stageTick);
+
+    internal Vector2 CameraFocus(Vector2 hero, float tick)
+    {
+        if (_bossFocus is not { } cue || _world is null) return hero;
+        // 전환 중 순간이동을 따라 화면이 튀지 않도록 신호가 난 위치를 쓴다.
+        return CameraMath.BossFocus(hero, cue.Pos, _world.ViewSize, (tick - cue.Tick) * World.Dt,
+            cue.Kind == CueKind.BossPhase, _previousPan);
+    }
 
     private void AddEffect(in FxEvent e)
     {

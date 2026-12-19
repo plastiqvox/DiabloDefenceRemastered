@@ -201,6 +201,55 @@ public sealed class BossAct1Tests
     }
 
     [Fact]
+    public void Eclipse_warns_each_following_wave_in_the_direction_it_fires()
+    {
+        var t = World();
+        var king = StartStep(t, 7, second: true, distance: 180f);
+        var shots = Rec(t).Projectiles;
+        var marks = new List<BossMark>();
+        for (int wave = 0; wave < 12; wave++)
+        {
+            marks.Clear();
+            BossWarningArt.Collect(t.World, king, marks);
+            Assert.Equal(3, marks.Count);
+            for (int j = 0; j < 90 && shots.Count == wave * 3; j++) t.Step();
+            Assert.Equal((wave + 1) * 3, shots.Count);
+            for (int j = 0; j < 3; j++)
+                Assert.True(Vector2.Dot(shots[wave * 3 + j].Dir, Vector2.Normalize(marks[j].To - marks[j].From)) > .999f);
+            t.PlaceHero(king.Pos + new Vector2(0, -180));
+        }
+        marks.Clear();
+        BossWarningArt.Collect(t.World, king, marks);
+        Assert.Empty(marks);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Venom_locks_both_direction_and_distance_a_quarter_second_before_release(bool broken)
+    {
+        var t = World();
+        var king = StartStep(t, 2, second: true, distance: 180f);
+        if (broken) king.SeverTick = t.World.Tick;
+        t.Step(36);
+        t.PlaceHero(king.Pos + new Vector2(0, 135));
+        t.Step(13);
+        var marks = new List<BossMark>();
+        BossWarningArt.Collect(t.World, king, marks);
+        Assert.Equal(broken ? 3 : 6, marks.Count);
+        t.PlaceHero(king.Pos + new Vector2(210, 0));
+        t.Step(18);
+        var shots = Rec(t).Projectiles;
+        Assert.Equal(marks.Count, shots.Count);
+        for (int i = 0; i < shots.Count; i++)
+        {
+            Assert.True(Vector2.Dot(shots[i].Dir, Vector2.Normalize(marks[i].To - marks[i].From)) > .999f);
+            Assert.True(MathF.Abs(shots[i].Dir.X) > .6f);
+        }
+        Assert.Equal(135f * .82f, shots[0].Range, 2);
+    }
+
+    [Fact]
     public void Venom_splits_around_a_clear_lane_and_matches_warning()
     {
         var t = World();
@@ -235,6 +284,7 @@ public sealed class BossAct1Tests
         t.World.Spawner = new CombatSpawner(t.World);
         var pos = t.Hero.Pos;
         var king = StartStep(t, second ? 3 : 1, second, distance: 400f);
+        t.World.Presentation.Enabled = true;
         t.Step(40);
         Assert.False(king.Action.Active);
         t.Step(14);
@@ -251,8 +301,14 @@ public sealed class BossAct1Tests
             Assert.Equal(second ? .82f : .9f, m.Duration);
         });
         Assert.Equal(1000f, t.Hero.Hp);
+        var expected = marks.Select(m => (m.Pos, m.Size,
+            Tick: m.SpawnTick + (int)MathF.Ceiling(m.Duration * Core.Sim.World.TicksPerSecond))).ToArray();
         if (dodge) t.PlaceHero(pos + new Vector2(0f, 210f));
         t.Step(76);
+        var impacts = t.World.Presentation.Effects.AsSpan().ToArray().Where(e => e.Def.Id == "fx_royal_sentence").ToArray();
+        Assert.Equal(expected.Length, impacts.Length);
+        foreach (var mark in expected)
+            Assert.Single(impacts, e => e.Pos == mark.Pos && e.Radius == mark.Size && e.Tick == mark.Tick);
         Assert.Equal(1000f - (dodge ? 0 : damage), t.Hero.Hp);
         Assert.Equal(second ? "broken_crown" : "crown", BossWarningArt.Current(king)?.Def.Id);
     }
@@ -276,6 +332,8 @@ public sealed class BossAct1Tests
         Assert.Equal(3, dismissed.Count(k => oldGuards.Contains(k.Id) && k.Cause == KillCause.Collapse));
         t.Step(107);
         AssertRetinue();
+        var ordinary = Spawn(t, "gravedigger", t.Hero.Pos + new Vector2(-270, 20), SpawnSource.Summon);
+        Assert.All(Guards(), e => Assert.Equal(ordinary.DamageMul * .64f, e.DamageMul, 4));
         var survivors = Guards();
         survivors.First(e => e.Def.Id == "gravedigger").Dead = true;
         survivors.First(e => e.Def.Id == "mourning_bride").Dead = true;
@@ -309,6 +367,7 @@ public sealed class BossAct1Tests
     {
         var t = World();
         var king = StartStep(t, second ? 6 : 3, second);
+        t.World.Presentation.Enabled = true;
         var marks = new List<BossMark>();
         BossWarningArt.Collect(t.World, king, marks);
         var mark = Assert.Single(marks);
@@ -316,8 +375,120 @@ public sealed class BossAct1Tests
         t.PlaceHero(king.Pos - Vector2.UnitX * (mark.Size + extra));
         t.Step(59);
         Assert.Equal(1000f, t.Hero.Hp);
+        Assert.DoesNotContain(t.World.Presentation.Effects.AsSpan().ToArray(), e => e.Def.Id == "fx_royal_judgment");
         t.Step(10);
         Assert.Equal(hit, t.Hero.Hp < 1000f);
+        var impact = Assert.Single(t.World.Presentation.Effects.AsSpan().ToArray(), e => e.Def.Id == "fx_royal_judgment");
+        Assert.Equal(mark.From, impact.Pos);
+        Assert.Equal(mark.Size, impact.Radius + t.Hero.Radius);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void Direct_hits_on_the_exposed_tendril_weaken_lash_and_remove_one_poison_fan(int step)
+    {
+        var t = World();
+        var king = StartStep(t, step, second: true, distance: 120f);
+        // StartStep은 전환 대기 1.65초를 건너뛰므로 전환 무적도 끝낸다.
+        king.InvulnUntilTick = t.World.Tick;
+        Assert.True(king.TendrilExposed);
+        t.World.Presentation.Enabled = true;
+        var resolve = new DamageResolveSystem();
+        var damage = (int)(king.MaxHp * .05f);
+        t.World.Damage.ToEnemy(king.Id, damage, 0, 0, -1, Vector2.UnitX, flags: DamageFlags.FromHazard);
+        resolve.Tick(t.World);
+        Assert.Equal(0, king.TendrilDamage);
+        t.World.Damage.ToEnemy(king.Id, damage, 0, 0, -1, Vector2.UnitX);
+        resolve.Tick(t.World);
+        Assert.True(king.TendrilBroken);
+        Assert.Equal(king.Pos, king.SeverPos);
+        Assert.Equal(WeakPoint.Tendril, t.World.Presentation.DamageNumbers.AsSpan()[^1].WeakPoint);
+        Assert.Equal(CueKind.TendrilSever, t.World.Presentation.Cues.AsSpan()[^1].Kind);
+        t.World.Damage.ToEnemy(king.Id, 10, 0, 0, -1, Vector2.UnitX);
+        resolve.Tick(t.World);
+        Assert.Equal(WeakPoint.None, t.World.Presentation.DamageNumbers.AsSpan()[^1].WeakPoint);
+        Assert.False(king.TendrilExposed);
+        var marks = new List<BossMark>();
+        BossWarningArt.Collect(t.World, king, marks);
+        Assert.Equal(step == 1 ? 1 : 3, marks.Count);
+        t.Step(72);
+        if (step == 1) Assert.Equal(1000f - MathF.Round(26 * .6f * king.DamageMul), t.Hero.Hp);
+        else
+        {
+            var shots = Rec(t).Projectiles;
+            Assert.Equal(3, shots.Count);
+            for (int i = 0; i < shots.Count; i++)
+                Assert.True(Vector2.Dot(shots[i].Dir, Vector2.Normalize(marks[i].To - marks[i].From)) > .999f);
+        }
+    }
+
+    [Fact]
+    public void Rupture_has_six_warned_shots_then_only_frontal_direct_hits_gain_damage()
+    {
+        var t = World();
+        var e = Spawn(t, "rotfeast", t.Hero.Pos + Vector2.UnitX * 150, SpawnSource.Miniboss);
+        e.Hp = e.MaxHp * .45f;
+        t.Step(5);
+        var marks = new List<BossMark>();
+        BossWarningArt.Collect(t.World, e, marks);
+        Assert.Equal(6, marks.Count);
+        Assert.Equal(-1, e.RuptureTick);
+        t.Step(55);
+        Assert.Empty(Rec(t).Projectiles);
+        t.Step(12);
+        Assert.True(e.RuptureTick > 0);
+        t.World.Presentation.Enabled = true;
+        Assert.Equal(6, Rec(t).Projectiles.Count);
+        var resolve = new DamageResolveSystem();
+        float Hit(Vector2 direction, DamageFlags flags = DamageFlags.None)
+        {
+            float hp = e.Hp;
+            t.World.Damage.ToEnemy(e.Id, 100, 0, 0, -1, direction, flags: flags);
+            resolve.Tick(t.World);
+            return hp - e.Hp;
+        }
+        float normal = Hit(e.Facing);
+        Assert.Equal(WeakPoint.None, t.World.Presentation.DamageNumbers.AsSpan()[^1].WeakPoint);
+        Assert.Equal(normal, Hit(-e.Facing, DamageFlags.FromHazard));
+        Assert.Equal(WeakPoint.None, t.World.Presentation.DamageNumbers.AsSpan()[^1].WeakPoint);
+        Assert.Equal(normal + 35, Hit(-e.Facing));
+        Assert.Equal(WeakPoint.Belly, t.World.Presentation.DamageNumbers.AsSpan()[^1].WeakPoint);
+        Assert.Equal(CueKind.BellyHit, t.World.Presentation.Cues.AsSpan()[^1].Kind);
+    }
+
+    [Fact]
+    public void Miniboss_death_collapses_its_own_summons_even_in_earlier_slots()
+    {
+        var t = World();
+        var p = t.Hero.Pos;
+        var first = Spawn(t, "zombie", p);
+        var rot = Spawn(t, "rotfeast", p, SpawnSource.Miniboss);
+        var last = Spawn(t, "rot_larva", p);
+        var other = Spawn(t, "zombie", p);
+        first.Summoner = last.Summoner = rot.Id;
+        rot.Dead = true;
+        rot.KillCause = KillCause.Damage;
+        new DeathHooksSystem().Tick(t.World);
+        Assert.True(first.Removed && last.Removed);
+        Assert.Equal(KillCause.Collapse, first.KillCause);
+        Assert.Equal(KillCause.Collapse, last.KillCause);
+        Assert.True(other.IsAlive);
+        Assert.Equal(18, t.World.SlowMoAppTicks);
+        Assert.Equal(.42f, t.World.SlowMoScale);
+    }
+
+    [Fact]
+    public void Weak_numbers_merge_only_with_the_same_weak_point()
+    {
+        var pool = new DamageNumberPool();
+        var hit = new DamageNumber(5, EntityId.Hero, Vector2.Zero, 10, false, false);
+        pool.Add(hit);
+        pool.Add(hit with { WeakPoint = WeakPoint.Belly });
+        pool.Add(hit with { WeakPoint = WeakPoint.Belly });
+        var active = pool.Items.ToArray().Where(n => n.Active).ToArray();
+        Assert.Equal(2, active.Length);
+        Assert.Equal(20, active.Single(n => n.WeakPoint == WeakPoint.Belly).Value);
     }
 
     [Fact]
@@ -335,11 +506,420 @@ public sealed class BossAct1Tests
         Assert.Equal(0, Summoned(t, rot));
         rot.Hp = rot.MaxHp * 0.49f;
         for (var i = 0; i < 180 && Summoned(t, rot) == 0; i++) t.Step();
-        Assert.Equal(6, Summoned(t, rot));
-        Assert.All(t.World.Enemies.Items.ToArray().Where(e => e.Summoner == rot.Id), e => Assert.Equal("zombie", e.Def.Id));
+        var brood = t.World.Enemies.Items.ToArray().Where(e => e.Summoner == rot.Id).ToArray();
+        Assert.Equal(6, brood.Count(e => e.Def.Id == "zombie"));
+        Assert.Equal(4, brood.Count(e => e.Def.Id == "rot_larva"));
+        Assert.Equal(1, rot.PhaseIdx);
         rot.Hp = rot.MaxHp * 0.2f;
         t.Step(300);
-        Assert.Equal(6, Summoned(t, rot));                                      // 문턱 1회
+        Assert.All(t.World.Enemies.Items.ToArray().Where(e => e.Summoner == rot.Id), e => Assert.Contains(e, brood));
+    }
+
+    [Fact]
+    public void Arken_phase_change_cancels_only_his_pending_blast()
+    {
+        var t = new TestWorldBuilder().WithDefs(Defs).WithModules(FakeArena.Modules(weapons: false))
+            .WithSystem(SimPhase.Hazards, new HazardsSystem()).Build();
+        t.World.Spawner = new CombatSpawner(t.World);
+        var king = StartStep(t, 1, distance: 400f);
+        t.Step(74);
+        var mark = Assert.Single(t.World.Telegraphs.Items.ToArray());
+        Assert.True(mark.Blast.Damage > 0);
+        var other = t.World.Telegraphs.Add();
+        other.Faction = Faction.Enemy;
+        other.TimeLeft = other.Duration = 2f;
+        other.Owner = EntityId.None;
+        king.Hp = king.MaxHp * .49f;
+        t.Step(65);
+        Assert.Equal(1000f, t.Hero.Hp);
+        Assert.Same(other, Assert.Single(t.World.Telegraphs.Items.ToArray()));
+    }
+
+    [Theory]
+    [InlineData(70f, 3, 2)]
+    [InlineData(280f, 2, 3)]
+    public void Arken_orders_crown_and_judgment_by_range_without_losing_either(float range, int first, int second)
+    {
+        var t = World();
+        var king = StartStep(t, 1, distance: range);
+        ref var slot = ref king.Parts[king.Kit.SequencerSlot];
+        for (int i = 0; i < 240 && slot.Counter == 1; i++) t.Step();
+        Assert.Equal(first, slot.Counter);
+        for (int i = 0; i < 240 && slot.Counter == first; i++) t.Step();
+        Assert.Equal(second, slot.Counter);
+        for (int i = 0; i < 240 && slot.Counter == second; i++) t.Step();
+        Assert.Equal(4, slot.Counter);
+    }
+
+    [Fact]
+    public void Arken_guards_wait_to_start_attacks_during_recovery()
+    {
+        var t = World();
+        var king = StartStep(t, 1);
+        for (int i = 0; i < 200 && king.Action.Active; i++) t.Step();
+        var guard = Spawn(t, "skeleton", t.Hero.Pos + new Vector2(-34, 0), SpawnSource.Summon);
+        guard.Summoner = king.Id;
+        t.Step(10);
+        Assert.True(king.Parts[king.Kit.SequencerSlot].Fired);
+        Assert.False(guard.Action.Active);
+        guard.Summoner = EntityId.None;
+        t.Step();
+        Assert.True(guard.Action.Active);
+    }
+
+    [Fact]
+    public void Rotfeast_finishes_the_warned_charge_if_the_hero_dodges_out_of_sight()
+    {
+        var t = World();
+        var rot = Spawn(t, "rotfeast", t.Hero.Pos + new Vector2(230, 0), SpawnSource.Miniboss);
+        for (int i = 0; i < 300 && BossWarningArt.Current(rot)?.Def.Id != "belly_rush"; i++) t.Step();
+        Assert.Equal("belly_rush", BossWarningArt.Current(rot)?.Def.Id);
+        var marks = new List<BossMark>();
+        BossWarningArt.Collect(t.World, rot, marks);
+        var first = Assert.Single(marks);
+        Assert.Equal(BossMarkKind.Dash, first.Kind);
+        t.PlaceHero(rot.Pos + new Vector2(0, 335));
+        t.Step(20);
+        Assert.False(t.World.Visibility.IsClearlyVisible(rot.Pos, rot.BodyTop));
+        marks.Clear();
+        BossWarningArt.Collect(t.World, rot, marks);
+        Assert.Equal(first.To, Assert.Single(marks).To);
+        for (int i = 0; i < 90 && rot.Action.Sub != 2; i++) t.Step();
+        Assert.Equal("belly_rush", BossWarningArt.Current(rot)?.Def.Id);
+        Assert.Equal(2, rot.Action.Sub);
+        Assert.InRange(Vector2.Distance(rot.Pos, first.To), 0f, 10f);
+    }
+
+    [Fact]
+    public void Rotfeast_charge_stops_for_recovery_then_sprays_acid_in_eight_directions()
+    {
+        var t = World();
+        var rot = Spawn(t, "rotfeast", t.Hero.Pos + new Vector2(230, 0), SpawnSource.Miniboss);
+        for (int i = 0; i < 300 && rot.Action.Sub != 2; i++) t.Step();
+        Assert.Equal("belly_rush", BossWarningArt.Current(rot)?.Def.Id);
+        Assert.Equal(2, rot.Action.Sub);
+        var at = rot.Pos;
+        t.PlaceHero(at + new Vector2(-180, 0));
+        t.Step(70);
+        Assert.Equal(2, rot.Action.Sub);
+        Assert.InRange(Vector2.Distance(at, rot.Pos), 0f, 10f);
+        for (int i = 0; i < 120 && BossWarningArt.Current(rot)?.Def.Id != "belly_spray"; i++) t.Step();
+        var marks = new List<BossMark>();
+        BossWarningArt.Collect(t.World, rot, marks);
+        Assert.Equal(8, marks.Count);
+        Assert.All(marks, m => Assert.True(m.Poison));
+        var count = Rec(t).Projectiles.Count;
+        t.Step(65);
+        Assert.Equal(8, Rec(t).Projectiles.Skip(count).Count(p => p.Def.Id == "pj_rot_glob"));
+    }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    public void Cover_blocks_enemy_pools_and_blasts_only_across_the_wall(bool pool, bool covered)
+    {
+        var t = new TestWorldBuilder().WithDefs(Defs).WithModules(FakeArena.Modules(weapons: false))
+            .WithSystem(SimPhase.Hazards, new HazardsSystem()).Build();
+        var w = t.World;
+        w.Nav = new Combat.WallNav(w.Nav, t.Hero.Pos.X + 16);
+        w.Spawner = new CombatSpawner(w);
+        var origin = t.Hero.Pos + new Vector2(covered ? 32 : -32, 0);
+        if (pool)
+            w.Spawner.SpawnHazard(new HazardSpawn(null, origin, 50f, 2f, .5f, 10, Faction.Enemy, EntityId.None));
+        else
+            w.Spawner.SpawnTelegraph(new TelegraphSpawn(null, TelegraphShape.Circle, origin, origin, 50f, .1f,
+                Faction.Enemy, EntityId.None, new BlastSpec(50f, 10)));
+        float hp = t.Hero.Hp;
+        t.Step(10);
+        Assert.Equal(covered ? hp : hp - 10, t.Hero.Hp);
+    }
+
+    [Fact]
+    public void Rotfeast_pool_waits_for_spread_before_first_tick()
+    {
+        var t = new TestWorldBuilder().WithDefs(Defs).WithModules(FakeArena.Modules(weapons: false))
+            .WithSystem(SimPhase.Hazards, new HazardsSystem()).Build();
+        t.World.Spawner = new CombatSpawner(t.World);
+        var rot = Spawn(t, "rotfeast", t.Hero.Pos + new Vector2(25, 0), SpawnSource.Miniboss);
+        t.Step(2);
+        var h = Assert.Single(t.World.Hazards.Items.ToArray());
+        Assert.InRange(h.NextTickIn, .39f, .43f);
+        rot.Dead = true;
+        var hp = t.Hero.Hp;
+        t.Step(21);
+        Assert.Equal(hp, t.Hero.Hp);
+        t.Step(7);
+        Assert.Equal(hp - h.TickDamage, t.Hero.Hp);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Rotfeast_can_only_devour_a_surviving_guard(bool interrupt)
+    {
+        var t = World();
+        var rot = Spawn(t, "rotfeast", t.Hero.Pos + new Vector2(170, 0), SpawnSource.Miniboss);
+        rot.Hp = rot.MaxHp * .45f;
+        for (int i = 0; i < 360 && (!rot.Action.Active || rot.Kit.Part(rot.PhaseIdx, rot.Action.PartIndex) is not Devour); i++)
+            t.Step();
+        Assert.True(rot.Action.Active);
+        var target = t.World.Enemies.Get(rot.Action.Target)!;
+        Assert.Equal("zombie", target.Def.Id);
+        var hp = rot.Hp;
+        t.Step(15);
+        Assert.Equal(RotfeastArt.Feast, RotfeastArt.Pose(rot, null));
+        if (interrupt) target.Dead = true;
+        t.Step(37);
+        Assert.Equal(hp + (interrupt ? 0 : 90), rot.Hp);
+        if (!interrupt)
+        {
+            Assert.Equal(RotfeastArt.Feast + 1, RotfeastArt.Pose(rot, null));
+            t.Step(7);
+            Assert.Equal(RotfeastArt.Feast + 2, RotfeastArt.Pose(rot, null));
+            t.Step(8);
+            Assert.Equal(RotfeastArt.Feast + 3, RotfeastArt.Pose(rot, null));
+            Assert.Equal(hp + 90, rot.Hp);
+        }
+    }
+
+    [Fact]
+    public void Blackash_jumps_out_of_contact_before_shooting()
+    {
+        var t = World();
+        var ash = Spawn(t, "blackash", t.Hero.Pos + new Vector2(38f, 0f), SpawnSource.Miniboss);
+        t.Step(2);
+        Assert.Equal("backstep", BossWarningArt.Current(ash)?.Def.Id);
+        for (int i = 0; i < 120 && Rec(t).Projectiles.Count == 0; i++) t.Step();
+        var arrow = Assert.Single(Rec(t).Projectiles);
+        Assert.True(Vector2.Distance(arrow.Pos, t.Hero.Pos) > 80f);
+        Assert.True(arrow.Dir.X < -.9f);
+    }
+
+    [Theory]
+    [InlineData("volley", 3)]
+    [InlineData("fire_fan", 5)]
+    [InlineData("blazing_volley", 4)]
+    public void Blackash_makes_room_for_the_entire_first_wave_when_rushed(string pattern, int count)
+    {
+        var t = World();
+        var ash = Spawn(t, "blackash", t.Hero.Pos + new Vector2(250, 0), SpawnSource.Miniboss);
+        if (pattern == "blazing_volley") ash.Hp = ash.MaxHp * .29f;
+        for (int i = 0; i < 900 && BossWarningArt.Current(ash)?.Def.Id != pattern; i++) t.Step();
+        Assert.Equal(pattern, BossWarningArt.Current(ash)?.Def.Id);
+        var warning = BossWarningArt.Current(ash)!.Def.Telegraph!.Time;
+        for (int i = 0; i < 60 && ash.Action.T < warning - .05f; i++) t.Step();
+        Assert.Equal(0, ash.Action.Stage);
+        t.PlaceHero(ash.Pos - Vector2.UnitX * 62f);
+        var shots = Rec(t).Projectiles;
+        var before = shots.Count;
+        var marks = new List<BossMark>();
+        var warned = 0;
+        for (int i = 0; i < 60 && shots.Count == before; i++)
+        {
+            marks.Clear();
+            BossWarningArt.Collect(t.World, ash, marks);
+            if (marks.Count == count) warned++;
+            t.Step();
+        }
+        Assert.True(warned >= 8);
+        Assert.True(Vector2.Distance(ash.Pos, t.Hero.Pos) >= 68f);
+        Assert.Equal(count, shots.Count - before);
+        Assert.All(shots.Skip(before), p =>
+        {
+            Assert.Equal("pj_ash_arrow", p.Def.Id);
+            Assert.True(Vector2.Distance(p.Pos, t.Hero.Pos) >= 48f);
+        });
+    }
+
+    [Theory]
+    [InlineData("volley")]
+    [InlineData("fire_fan")]
+    [InlineData("blazing_volley")]
+    public void Blackash_breaks_away_with_one_shot_if_the_hero_keeps_closing_the_gap(string pattern)
+    {
+        var t = World();
+        var ash = Spawn(t, "blackash", t.Hero.Pos + new Vector2(250, 0), SpawnSource.Miniboss);
+        if (pattern == "blazing_volley") ash.Hp = ash.MaxHp * .29f;
+        for (int i = 0; i < 900 && BossWarningArt.Current(ash)?.Def.Id != pattern; i++) t.Step();
+        Assert.Equal(pattern, BossWarningArt.Current(ash)?.Def.Id);
+        var before = Rec(t).Projectiles.Count;
+        for (int i = 0; i < 30 && ash.Action.Active; i++)
+        {
+            t.PlaceHero(ash.Pos - Vector2.UnitX * 62f);
+            t.Step();
+        }
+        Assert.Equal(RetreatShot.EscapeStage, ash.Action.Stage);
+        Assert.Equal(before, Rec(t).Projectiles.Count);
+        var start = ash.Pos;
+        for (int i = 0; i < 40 && ash.Action.Active; i++) t.Step();
+        Assert.False(ash.Action.Active);
+        Assert.True(MathF.Abs(ash.Pos.Y - start.Y) > 30);
+        var shot = Assert.Single(Rec(t).Projectiles.Skip(before));
+        Assert.Equal("pj_ash_arrow", shot.Def.Id);
+        Assert.True(shot.SightGated);
+        Assert.True(Vector2.Distance(shot.Pos, t.Hero.Pos) >= 48f);
+    }
+
+    [Fact]
+    public void Blackash_pauses_the_volley_during_retreat_and_cancels_under_continuous_pressure()
+    {
+        foreach (bool pursue in new[] { false, true })
+        {
+            var t = World();
+            var ash = Spawn(t, "blackash", t.Hero.Pos + new Vector2(250, 0), SpawnSource.Miniboss);
+            bool Firing() => BossWarningArt.Current(ash)?.Def.Id == "volley" && ash.Action.Stage == 1;
+            for (int i = 0; i < 600 && !Firing(); i++) t.Step();
+            Assert.True(Firing());
+            var shots = Rec(t).Projectiles;
+            var before = shots.Count;
+            var start = ash.Pos;
+            var waves = new List<int>();
+            t.PlaceHero(start - Vector2.UnitX * 38f);
+            for (int i = 1; i <= 100 && Firing(); i++)
+            {
+                if (pursue) t.PlaceHero(ash.Pos - Vector2.UnitX * 38f);
+                var n = shots.Count;
+                t.Step();
+                if (shots.Count == n) continue;
+                Assert.Equal(3, shots.Count - n);
+                waves.Add(i);
+            }
+            Assert.False(Firing());
+            Assert.True(ash.Pos.X > start.X);
+            Assert.Equal(pursue ? 0 : 12, shots.Count - before);
+            if (pursue)
+            {
+                Assert.Equal(RetreatShot.EscapeStage, ash.Action.Stage);
+                for (int i = 0; i < 40 && ash.Action.Active; i++)
+                {
+                    t.PlaceHero(ash.Pos - Vector2.UnitX * 38f);
+                    t.Step();
+                }
+                Assert.Equal(before, shots.Count);
+                continue;
+            }
+            Assert.True(waves[0] > 11);
+            for (int i = 1; i < waves.Count; i++) Assert.InRange(waves[i] - waves[i - 1], 10, 11);
+            Assert.All(shots.Skip(before), p => Assert.True(Vector2.Distance(p.Pos, t.Hero.Pos) >= 48f));
+        }
+    }
+
+    [Theory]
+    [InlineData("rotfeast", "spit", 5)]
+    [InlineData("rotfeast", "belly_spray", 8)]
+    [InlineData("blackash", "piercing_shot", 1)]
+    [InlineData("blackash", "volley", 15)]
+    [InlineData("blackash", "fire_fan", 5)]
+    [InlineData("blackash", "blazing_volley", 24)]
+    public void Only_committed_shots_keep_the_warned_aim_on_lost_sight(string id, string pattern, int count)
+    {
+        foreach (bool hidden in new[] { false, true })
+        {
+            var t = World();
+            // 독 분사는 돌진 거리 안쪽에서 시작해 돌진 직후 발밑의 발사 제한을 피한다.
+            float distance = pattern == "belly_spray" ? 80 : 230;
+            var enemy = Spawn(t, id, t.Hero.Pos + new Vector2(distance, 0), SpawnSource.Miniboss);
+            if (pattern == "blazing_volley") enemy.Hp = enemy.MaxHp * .29f;
+            for (int i = 0; i < 900 && BossWarningArt.Current(enemy)?.Def.Id != pattern; i++) t.Step();
+            Assert.Equal(pattern, BossWarningArt.Current(enemy)?.Def.Id);
+            var marks = new List<BossMark>();
+            BossWarningArt.Collect(t.World, enemy, marks);
+            Assert.NotEmpty(marks);
+            var shots = Rec(t).Projectiles;
+            int before = shots.Count;
+            bool committed = pattern is "spit" or "belly_spray" or "piercing_shot";
+            var original = t.Hero.Pos - enemy.Pos;
+            t.PlaceHero(enemy.Pos + new Vector2(0, hidden ? 335 : -160));
+            t.Step(8);
+            marks.Clear();
+            BossWarningArt.Collect(t.World, enemy, marks);
+            Assert.Equal(!hidden || committed, marks.Count > 0);
+            for (int i = 0; i < 200 && enemy.Action.Active; i++) t.Step();
+            Assert.False(enemy.Action.Active);
+            Assert.Equal(!hidden, t.World.Visibility.IsClearlyVisible(enemy.Pos, enemy.BodyTop));
+            Assert.Equal(hidden && !committed ? 0 : count, shots.Count - before);
+            if (!committed) continue;
+            var center = shots[before + (pattern == "spit" ? 2 : 0)];
+            var expected = hidden || pattern == "piercing_shot" ? original : new Vector2(0, -160);
+            Assert.True(Vector2.Dot(center.Dir, Vector2.Normalize(expected)) > .999f);
+            if (id == "rotfeast")
+                Assert.Equal(expected.Length() * (pattern == "spit" ? 1 : .9f), center.Range, 2);
+        }
+    }
+
+    [Theory]
+    [InlineData("spit", 5)]
+    [InlineData("belly_spray", 8)]
+    public void Rotfeast_releases_at_the_last_warned_position_even_if_the_hero_dashes_behind_him(string pattern, int count)
+    {
+        var t = World();
+        var rot = Spawn(t, "rotfeast", t.Hero.Pos + new Vector2(80, 0), SpawnSource.Miniboss);
+        for (int i = 0; i < 300 && BossWarningArt.Current(rot)?.Def.Id != pattern; i++) t.Step();
+        var warning = BossWarningArt.Current(rot);
+        Assert.Equal(pattern, warning?.Def.Id);
+        var target = new Vector2(-135, -65);
+        t.PlaceHero(rot.Pos + target);
+        for (int i = 0; i < 75 && rot.Action.T < warning!.Def.Telegraph!.Time - .12f; i++) t.Step();
+        var before = Rec(t).Projectiles.Count;
+        var marks = new List<BossMark>();
+        BossWarningArt.Collect(t.World, rot, marks);
+        Assert.Equal(count, marks.Count);
+        t.PlaceHero(rot.Pos - target);
+        t.Step(18);
+        var shots = Rec(t).Projectiles.Skip(before).ToArray();
+        Assert.Equal(count, shots.Length);
+        for (int i = 0; i < count; i++)
+            Assert.True(Vector2.Dot(Vector2.Normalize(marks[i].To - marks[i].From), shots[i].Dir) > .999f);
+        Assert.Equal(target.Length() * (count == 5 ? 1f : .9f), shots[count == 5 ? 2 : 0].Range, 2);
+    }
+
+    [Fact]
+    public void Blackash_piercing_shot_keeps_its_warning_direction()
+    {
+        var t = World();
+        var ash = Spawn(t, "blackash", t.Hero.Pos + new Vector2(220, 0), SpawnSource.Miniboss);
+        for (int i = 0; i < 600 && BossWarningArt.Current(ash)?.Def.Id != "piercing_shot"; i++) t.Step();
+        var marks = new List<BossMark>();
+        BossWarningArt.Collect(t.World, ash, marks);
+        var line = Assert.Single(marks);
+        Assert.True(Vector2.Distance(line.From, line.To) > 300f);
+        t.PlaceHero(t.Hero.Pos + new Vector2(0, 64));
+        t.Step(80);
+        var arrow = Assert.Single(Rec(t).Projectiles, p => p.Def.Id == "pj_ash_lance");
+        Assert.Equal(Vector2.Normalize(line.To - line.From).X, arrow.Dir.X, 3);
+        Assert.Equal(Vector2.Normalize(line.To - line.From).Y, arrow.Dir.Y, 3);
+    }
+
+    [Fact]
+    public void Blackash_does_not_lose_the_first_summon_when_frenzy_interrupts_it()
+    {
+        var t = World();
+        var ash = Spawn(t, "blackash", t.Hero.Pos + new Vector2(240, 0), SpawnSource.Miniboss);
+        ash.Hp = ash.MaxHp * .56f;
+        t.Step(2);
+        Assert.Equal("raise_60", BossWarningArt.Current(ash)?.Def.Id);
+        ash.Hp = ash.MaxHp * .28f;
+        for (int i = 0; i < 190 && Summoned(t, ash) < 8; i++) t.Step();
+        Assert.Equal(8, Summoned(t, ash));
+    }
+
+    [Fact]
+    public void Blackash_frenzy_fires_six_waves_of_four()
+    {
+        var t = World();
+        var ash = Spawn(t, "blackash", t.Hero.Pos + new Vector2(250, 0), SpawnSource.Miniboss);
+        ash.Hp = ash.MaxHp * .29f;
+        t.Hero.Hp = t.Hero.MaxHp = 10000;
+        var waves = 0;
+        for (int i = 0; i < 900 && waves < 6; i++)
+        {
+            var before = Rec(t).Projectiles.Count;
+            t.Step();
+            if (Rec(t).Projectiles.Count - before == 4) waves++;
+        }
+        Assert.Equal(6, waves);
     }
 
     [Fact]

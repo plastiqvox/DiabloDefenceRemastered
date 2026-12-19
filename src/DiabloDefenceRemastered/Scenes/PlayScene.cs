@@ -153,7 +153,7 @@ public sealed class PlayScene : IScene
             _stack?.Push(new ConsoleOverlay(_flow, this));
             return;
         }
-        if (input.IsPressed(UiButtons.Minimap)) _hud.Minimap.Visible = !_hud.Minimap.Visible;
+        if (World.BossBars.Count == 0 && input.IsPressed(UiButtons.Minimap)) _hud.Minimap.Visible = !_hud.Minimap.Visible;
         // 상인 창이 열린 동안 Esc(Pause|Cancel)는 창의 떠나기로 간다 — 일시정지는 P·창 비활성만
         var shopOpen = World.Room?.Shop is { Open: true };
         var pause = input.IsPressed(UiButtons.Pause) && !(shopOpen && input.IsPressed(UiButtons.Cancel));
@@ -476,6 +476,7 @@ public sealed class PlayScene : IScene
         c.Begin(rc);
         var shopOpen = world.Room?.Shop is { Open: true };
         _hud.Minimap.PlayerFacing = _renderer?.HeroDrawFacing ?? world.Hero.Facing;
+        _hud.BossScreenBounds = _renderer?.BossScreenBounds;
         _hud.Draw(c, rc, _session.Run, tips: _stack?.Top == this && _transitionAge < 0 && !_finished && !shopOpen);
         if (world.Room?.Shop is { Open: true } shop)
             _shop.Draw(c, new ShopView(shop, world.Defs.Merchants.TryGet(shop.MerchantId, out var merchant) ? merchant : null, world.Hero, world.Defs));

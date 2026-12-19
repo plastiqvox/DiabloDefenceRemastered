@@ -40,6 +40,7 @@ public static class GhoulChargeArt
         return a.Stage switch
         {
             1 => Pounce(a.T, MathF.Min(p.Time, a.Point.Length() / MathF.Max(1f, p.Speed))),
+            2 when a.Sub == 1 => idle,
             2 => new Pose(Lower(1f - a.T / MathF.Max(World.Dt, p.Stun)),
                 BodyGlow: RestGlow + (RushGlow - RestGlow) * Math.Clamp(1f - a.T / 0.18f, 0f, 1f)),
             _ => idle,

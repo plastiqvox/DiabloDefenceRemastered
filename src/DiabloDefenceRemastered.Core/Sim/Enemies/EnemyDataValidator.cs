@@ -78,6 +78,7 @@ public sealed class EnemyDataValidator : IDataValidator
         void Err(string msg) => ctx.Add("", path, $"적 '{def.Id}': {msg}");
         void Warn(string msg) => ctx.Add("", path, $"적 '{def.Id}': {msg}", DataSeverity.Warning);
 
+        if (def.FrontGuard is < 0 or > 1) Err("front_guard는 0~1이어야 한다");
         // 13.5-14 크기
         var maxScale = defs.Rules.Ranks?.MaxScale ?? 1.6f;
         if (def.Scale is < 0.65f or > 1.6f) Warn($"scale {def.Scale} 이 0.65~1.6 밖이다(13.5-14)");
@@ -99,6 +100,15 @@ public sealed class EnemyDataValidator : IDataValidator
             Err($"부품 슬롯 {kit.Count} + 접두사 {affixParts} > {PartSlots.SlotCount}(6.6)");
 
         var set = def.Sprites.IsBound ? def.Sprites.Def : null;
+        if (def.BrokenGuardSprites is { IsBound: true } broken && set is not null)
+        {
+            if (def.FrontGuard <= 0f) Err("broken_guard_sprites에는 front_guard가 필요하다");
+            var alt = broken.Def;
+            if (alt.BodyHeight != set.BodyHeight || alt.BaseRadius != set.BaseRadius ||
+                alt.Clips.Attack?.EventFrame != set.Clips.Attack?.EventFrame ||
+                (alt.Clips.Attack?.FrameTime ?? alt.FrameTime) != (set.Clips.Attack?.FrameTime ?? set.FrameTime))
+                Err("방패 파괴 전후에 체격과 공격 시점이 일치해야 한다");
+        }
         var contact = (def.Radius ?? MathF.Round((set?.BaseRadius ?? 12f) * def.Scale)) + heroRadius;
         var animSpeed = def.AnimSpeed > 0f ? def.AnimSpeed : 1f;
 
@@ -115,6 +125,8 @@ public sealed class EnemyDataValidator : IDataValidator
                     break;
                 case ChaseMelee cm:
                 {
+                    if (cm.Params.GrabEvery > 0 && set?.Clips.Special?.EventFrame is not > 0)
+                        Err("붙잡기에는 special 클립과 타격 프레임이 필요하다");
                     var reach = cm.Params.Reach + cm.Params.HitSlack;
                     if (reach > rules.MeleeReachOverContact) Warn($"chase_melee 닿는 거리 여분 {reach} > {rules.MeleeReachOverContact}(6.5)");
                     var dmg = Base(cm.Params.Damage, def);
@@ -241,6 +253,9 @@ public sealed class EnemyDataValidator : IDataValidator
                     inSeq.Add(id);
                     if (step.Wait < 0f) err($"{path}: wait 은 0 이상이어야 한다");
                     if (step.Approach < 0f) err($"{path}: approach는 0 이상이어야 한다");
+                    if (step.PairNext && (i >= seq.Steps.Count || seq.Steps[i].PairNext ||
+                        (step.Approach > 0f) == (seq.Steps[i].Approach > 0f)))
+                        err($"{path}: pair_next는 근접기와 원거리기 한 쌍의 첫 칸에만 둔다");
                     var found = list.FirstOrDefault(x => string.Equals(x.Id, id, StringComparison.Ordinal));
                     if (found is null)
                     {
