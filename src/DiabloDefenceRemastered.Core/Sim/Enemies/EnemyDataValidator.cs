@@ -154,6 +154,8 @@ public sealed class EnemyDataValidator : IDataValidator
             {
                 if (set is not null && set.Clips.Get(pattern.Clip ?? ClipKind.Attack) is null)
                     Err($"패턴 '{pattern.Id}' 의 클립 {pattern.Clip ?? ClipKind.Attack} 이 그림 묶음 '{def.Sprites.Id}' 에 없다");
+                if (pattern.PreferredRange is { } band && (band.Length != 2 || band[0] < 0 || band[1] < band[0]))
+                    Err($"패턴 '{pattern.Id}' preferred_range는 [최소, 최대] 거리여야 한다");
                 CheckBarragePattern(pattern, barrage, Err);
                 for (var a = 0; a < pattern.Actions.Count; a++)
                 {

@@ -51,7 +51,7 @@ public static class BossWarningArt
         var ctx = new EnemyCtx(world, e);
         if (a.SightGated && !ctx.SeenClearly) return;
 
-        // 첫 발은 이벤트 프레임까지 조준한다. 연속 돌진은 각 준비 구간에만 새 방향을 고정한다.
+        // 예고 진행률은 이벤트 프레임까지 센다. 조준이 끝난 공격은 고정된 방향을 보여 준다.
         var duration = MathF.Max(tel.Time, ctx.EventTime(pattern.Clip, pattern.Def.EventFrame ?? 0) / MathF.Max(0.001f, e.Anim.Rate));
         var progress = Math.Clamp(a.T / duration, 0f, 1f);
         for (var i = 0; i < pattern.Actions.Count; i++)
@@ -59,8 +59,7 @@ public static class BossWarningArt
             switch (pattern.Actions[i])
             {
                 case Tendril t when a.Stage == 0:
-                    var tip = t.EndPoint(ctx, a.Dir);
-                    if (tip != e.Pos) marks.Add(new(BossMarkKind.Dash, e.Pos, tip, t.Radius + world.Hero.Radius, progress));
+                    Sweep(ctx, t, a.Dir, progress, marks);
                     break;
                 case MeleeSlam { Params.Radius: { } radius } when a.Stage == 0:
                     marks.Add(new(BossMarkKind.Blast, e.Pos, e.Pos, radius + world.Hero.Radius, progress));
@@ -71,6 +70,10 @@ public static class BossWarningArt
                 case Barrage spiral when a.Stage == 1 && pattern.Def.Id == "eclipse":
                     var wave = NextWave(spiral, world.Tick, a, out var charge);
                     if (wave > 0) Shots(ctx, spiral, charge, marks, wave);
+                    break;
+                case Dash { Params.FollowUp.Radius: { } r } slam when a is { Stage: 1, Sub: Dash.WindingUp }:
+                    marks.Add(new(BossMarkKind.Blast, e.Pos, e.Pos, r + world.Hero.Radius,
+                        Math.Clamp(a.T / slam.Params.FollowUpTime, 0f, 1f), Poison: e.Def.Id == "rotfeast"));
                     break;
                 case Dash { Params: { TurnDegrees: > 0, EndSlam: null } } moving when a is { Stage: 1, Sub: 1, Hit: false }:
                     var ahead = moving.EndPoint(ctx, e.Pos, a.Dir, a.T);
@@ -86,10 +89,35 @@ public static class BossWarningArt
         }
     }
 
+    // 채워진 부채꼴 대신 외곽과 두 끝만 긋는다. 출발점부터 빛이 한 바퀴의 절반을 훑는다.
+    private static void Sweep(in EnemyCtx ctx, Tendril lash, Vector2 forward, float progress, List<BossMark> marks)
+    {
+        const int steps = 36;
+        var origin = ctx.Self.Pos;
+        var previous = origin;
+        Span<Vector2> path = stackalloc Vector2[Tendril.Segments + 1];
+        for (int i = 0; i <= steps; i++)
+        {
+            float u = (float)i / steps;
+            int count = lash.Path(ctx.World.Nav, origin, forward, u * Tendril.Sweep, path);
+            var end = path[count - 1];
+            if (count == path.Length)
+                end += (end - origin) / lash.Reach * (lash.Radius + ctx.World.Hero.Radius);
+            if (i == 0 || i == steps)
+                marks.Add(new(BossMarkKind.Wall, origin, end, 3f, progress));
+            if (i > 0 && Vector2.DistanceSquared(previous, end) < 48f * 48f)
+            {
+                float pulse = Math.Clamp(1f - MathF.Abs(progress - u) * 8f, 0f, 1f);
+                marks.Add(new(BossMarkKind.Wall, previous, end, 4f + pulse * 4f, .35f + .35f * progress + .3f * pulse));
+            }
+            previous = end;
+        }
+    }
+
     private static void Shots(in EnemyCtx ctx, Barrage b, float progress, List<BossMark> marks, int wave = 0)
     {
         var p = b.Params;
-        var angle = b.WaveAngle(ctx, wave > 0 || p.LockAim || p.CommitOnWarning ? ctx.Self.Action.Dir : ctx.DirToHero, wave);
+        var angle = b.WaveAngle(ctx, wave > 0 || p.LockAim || p.CommitOnWarning || b.LockBeforeRelease ? ctx.Self.Action.Dir : ctx.DirToHero, wave);
         var nav = ctx.World.Nav;
         if (p.Shape == BarrageShape.Wall)
         {

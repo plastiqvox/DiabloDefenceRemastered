@@ -24,6 +24,64 @@ public sealed class AutoplayPolicyTests
     }
 
     [Fact]
+    public void PassiveChoiceConsidersElementsHealthAndMana()
+    {
+        var t = World(Defs([]));
+        var bot = new AutoplayPolicy(AutoplayVisit.None);
+        bot.Next(t.World);
+        t.Hero.Weapons[0] = new WeaponSlot { Def = TestDefs.Weapon("cold") with { Element = Element.Cold }, Level = 1 };
+        t.Hero.Hp = t.Hero.MaxHp = t.Hero.Mana = t.Hero.Stats[StatKey.MaxMana] = 100f;
+        var offer = new LevelUpOffer(2, [Card(CardKind.PassiveUpgrade, "fire_mastery"),
+            Card(CardKind.NewPassive, "mana_saving"), Card(CardKind.NewPassive, "cold_mastery"),
+            Card(CardKind.NewPassive, "guard")], 0);
+        Assert.Equal(2, bot.PickCard(offer));
+        t.Hero.Mana = 10f;
+        Assert.Equal(1, bot.PickCard(offer));
+        t.Hero.Hp = 25f;
+        Assert.Equal(3, bot.PickCard(offer));
+    }
+
+    [Fact]
+    public void Stat_choices_follow_health_mana_and_existing_bonuses()
+    {
+        var t = World(Defs([]));
+        var bot = new AutoplayPolicy(AutoplayVisit.None);
+        bot.Next(t.World);
+        t.Hero.Hp = t.Hero.MaxHp = 100f;
+        t.Hero.Mana = t.Hero.Stats[StatKey.MaxMana] = 100f;
+        var offer = new LevelUpOffer(2, [Card(CardKind.Filler, "stat_precision"),
+            Card(CardKind.Filler, "stat_mana"), Card(CardKind.Filler, "stat_vitality")], 0);
+        Assert.Equal(2, bot.PickCard(offer));
+        t.World.Combat.Mods[(int)StatKey.MaxHp] = 50f;
+        Assert.Equal(1, bot.PickCard(offer));
+        t.World.Combat.Mods[(int)StatKey.MaxMana] = 20f;
+        Assert.Equal(0, bot.PickCard(offer));
+        t.Hero.Mana = 10f;
+        Assert.Equal(1, bot.PickCard(offer));
+        t.Hero.Mana = 100f;
+        t.World.Combat.KeyReadyTicks = 100;
+        t.World.Combat.KeyManaShortTicks = 30;
+        Assert.Equal(1, bot.PickCard(offer));
+        t.Hero.Hp = 40f;
+        Assert.Equal(2, bot.PickCard(offer));
+    }
+
+    [Fact]
+    public void Rare_bonus_applies_only_to_level_up_stats_and_does_not_override_critical_health()
+    {
+        var t = World(Defs([]));
+        var bot = new AutoplayPolicy(AutoplayVisit.None);
+        bot.Next(t.World);
+        t.Hero.Hp = t.Hero.MaxHp = 100f;
+        var offer = new LevelUpOffer(2, [Card(CardKind.Filler, "stat_vitality"),
+            Card(CardKind.Filler, "stat_precision") with { Mul = 2f }], 0);
+        Assert.Equal(1, bot.PickCard(offer));
+        Assert.Equal(0, bot.PickCard(offer with { Source = OfferSource.Shrine }));
+        t.Hero.Hp = 30f;
+        Assert.Equal(0, bot.PickCard(offer));
+    }
+
+    [Fact]
     public void Evolution_material_upgrade_beats_other_weapon_upgrade()
     {
         // 합성 직업의 특성 패시브(test_trait)를 재료로 하는 진화: test_weapon + test_trait → test_evolved
@@ -47,12 +105,14 @@ public sealed class AutoplayPolicyTests
         Assert.Equal(0, policy.PickCard(offer));   // 재료 패시브가 없으면 보통 강화
     }
 
-    private static (int Index, IReadOnlyList<DoorSkip> Skips) DoorAfterSkip(Func<GameDefs, RewardDef> nw, Func<GameDefs, RewardDef> ne, float hp = 100f)
+    private static (int Index, IReadOnlyList<DoorSkip> Skips) DoorAfterSkip(Func<GameDefs, RewardDef> nw, Func<GameDefs, RewardDef> ne,
+        float hp = 100f, CardPreview? left = null, CardPreview? right = null)
     {
         var defs = Defs([]);
         var t = new TestWorldBuilder().WithDefs(defs).WithRoom(RoomPhase.Doors, exits: ["gate_nw", "gate_ne"]).WithModules(FakeArena.Modules(weapons: false)).Build();
         var room = t.World.Room!;
-        room.Exits = [new RoomExit("gate_nw", nw(defs), RoomKind.Normal, null, false, null), new RoomExit("gate_ne", ne(defs), RoomKind.Normal, null, false, null)];
+        room.Exits = [new RoomExit("gate_nw", nw(defs), RoomKind.Normal, null, false, null, Preview: left),
+                      new RoomExit("gate_ne", ne(defs), RoomKind.Normal, null, false, null, Preview: right)];
         t.Hero.MaxHp = 100f;
         t.Hero.Hp = hp;
         var policy = new AutoplayPolicy(AutoplayVisit.None);
@@ -87,6 +147,50 @@ public sealed class AutoplayPolicyTests
     public void Door_priority_prefers_useful_tome_over_chest()
     {
         Assert.Equal(1, DoorAfterSkip(d => R(d, TestDefs.RewardChestId), d => R(d, TestDefs.RewardTomeId)).Index);
+    }
+
+    [Fact]
+    public void TomePreview_BreaksTiesButDoesNotOverrideEmergencyHeal()
+    {
+        RewardDef Tome(GameDefs d) => R(d, TestDefs.RewardTomeId);
+        var fresh = new CardPreview(CardKind.NewWeapon, "fresh", "", null, "");
+        var upgrade = new CardPreview(CardKind.WeaponUpgrade, TestDefs.WeaponId, "", null, "");
+        Assert.Equal(1, DoorAfterSkip(Tome, Tome, left: fresh, right: upgrade).Index);
+        Assert.Equal(0, DoorAfterSkip(Tome, Tome, left: upgrade, right: fresh).Index);
+        Assert.Equal(0, DoorAfterSkip(d => R(d, TestDefs.RewardPotionId), Tome, hp: 40f, right: upgrade).Index);
+    }
+
+    [Fact]
+    public void CleanupCommitsToTheCornerAfterThreeSecondsWithoutSight()
+    {
+        var t = new TestWorldBuilder().WithDefs(Defs([])).WithRoom(RoomPhase.Cleanup)
+            .WithModules(FakeArena.Modules(weapons: false)).Build();
+        t.Hero.Pos = t.World.MapSize * 0.5f + Vector2.UnitY * 48f;
+        t.AddEnemy(t.Hero.Pos + new Vector2(80f, 0f));
+        var nav = new CornerNav(t.World.Nav);
+        t.World.Nav = nav;
+        var bot = new AutoplayPolicy(AutoplayVisit.None);
+        Assert.True(bot.Next(t.World).Move.X < 0f);
+        t.World.Tick += 3 * SimWorld.TicksPerSecond;
+        Assert.Equal(Vector2.UnitY, bot.Next(t.World).Move);
+        nav.Clear = true;
+        Assert.True(bot.Next(t.World).Move.X < 0f);
+    }
+
+    private sealed class CornerNav(INavWorld inner) : INavWorld
+    {
+        public bool Clear;
+        public float Clearance(Vector2 p) => 12f; // 벽 근처라 중앙으로 당기는 힘이 우회 방향과 반대다.
+        public bool HasClearLine(Vector2 a, Vector2 b, float radius) => inner.HasClearLine(a, b, radius);
+        public bool ProjectileLineClear(Vector2 a, Vector2 b) => Clear;
+        public bool IsInsideMap(Vector2 p) => inner.IsInsideMap(p);
+        public float PathLength(Vector2 from, Vector2 to, float radius, float maxLength) => inner.PathLength(from, to, radius, maxLength);
+        public float PathLengthToHero(Vector2 from, float radius, float maxLength) => inner.PathLengthToHero(from, radius, maxLength);
+        public bool TryPathStep(Vector2 from, Vector2 to, float radius, out Vector2 next)
+        {
+            next = from + 48f * Vector2.UnitY;
+            return true;
+        }
     }
 
     [Fact]

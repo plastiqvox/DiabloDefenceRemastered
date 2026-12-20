@@ -42,6 +42,8 @@ public struct WeaponSlot
     public int Level;
     /// <summary>쿨다운 남은 시간(초).</summary>
     public float Cooldown;
+    // 정신 통일로 줄어든 소수 틱은 같은 주문의 다음 시전으로 넘긴다.
+    public float CastTickCredit;
     public WeaponPatternState Pattern;
     public bool Evolved;
     /// <summary>얻은 스테이지 틱(결과 화면 초당 피해의 분모).</summary>
@@ -132,6 +134,7 @@ public sealed partial class Hero
     /// <summary>바라보는 방향 = 마지막 이동 방향(단위 벡터, 기획 3).</summary>
     public Vector2 Facing = new(0, 1);
     public AnimClock Anim;
+    public Art.HeroFootwork Footwork;
     public float Hp;
     public float MaxHp;
     /// <summary>마나(2026-11-15 — 기력 방식). 방마다 가득 찬 채로 시작(<see cref="ManaReady"/> 거짓이면 첫 계산에서 채움).</summary>
@@ -139,6 +142,8 @@ public sealed partial class Hero
     public bool ManaReady;
     /// <summary>마지막으로 마나를 쓴 뒤 지난 시간(초) — <c>rules.hero.mana_delay</c> 를 넘어야 찬다.</summary>
     public float ManaIdle;
+    public int ReserveTicks;   // 마나 회복 대기와 별개로, 시전·채널 중에는 충전하지 않는다.
+    public float SpellManaPaid;
     /// <summary>잡은 대상(2026-11-15 — 키로 쓰는 주문의 조준 <c>locked</c>). 없으면 <see cref="EntityId.None"/>.</summary>
     public EntityId TargetId;
     /// <summary>대상을 잠갔나(2026-11-29 소프트 타깃 + 잠금 — <c>TargetLockSystem</c>). 거짓이면 대상은 틱마다 소프트로 고른다.</summary>
@@ -175,6 +180,9 @@ public sealed partial class Hero
     public float AmplifyTime;
     public int AmplifyTick;
     public float HitFlashTime;
+    // 그리기 전용. 피격 순간의 몸 방향과 힘의 방향은 이후 입력이 바뀌어도 유지한다.
+    public int RecoilTick = -1, LandingTick = -1;
+    public Vector2 RecoilDir, RecoilFacing;
     public MoveIntent Intent;
     public float MoveSpeed;
     /// <summary>받은 넉백(WP3 DamageResolve 가 쓰고 WP2 Locomotion 이 적분).</summary>
@@ -248,6 +256,7 @@ public sealed partial class Hero
         Radius = 14f;
         Facing = new Vector2(0, 1);
         Anim = default;
+        Footwork = default;
         Hp = MaxHp = 0f;
         Dead = false;
         InvulnTime = HitFlashTime = ChillTime = GrabTime = 0f;
@@ -268,8 +277,11 @@ public sealed partial class Hero
         Array.Clear(Equipment);
         Stamina = StaminaDelay = DashTime = DashDistance = BlinkInvulnTime = 0f;
         Sprinting = Exhausted = false;
-        SpellCast = SpellCastTotal = SpellStaminaPaid = 0f;
+        ReserveTicks = 0;
+        SpellCast = SpellCastTotal = SpellStaminaPaid = SpellManaPaid = 0f;
         CastReleaseTick = -1;
+        RecoilTick = LandingTick = -1;
+        RecoilDir = RecoilFacing = Vector2.Zero;
         SpellCastSlot = -1;
         ChannelSlot = -1;
         ChannelMoveMul = 1f;

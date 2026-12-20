@@ -14,22 +14,22 @@ internal sealed class TeleportPattern : IFirePattern
 
     private const float MinDistance = 16f;
 
-    private static Vector2 Destination(World world, float range)
+    private static Vector2 Destination(World world, float range, Vector2 move)
     {
         var hero = world.Hero;
-        var dir = HeroBlink.Direction(hero, world.Command.Move);
+        var dir = HeroBlink.Direction(hero, move);
         return world.Nav is { } nav ? PlacementResolver.Throw(nav, hero.Pos, dir, range, hero.Radius) : hero.Pos;
     }
 
     // 벽을 향해 키를 계속 눌러도 마나·스태미나 회복 대기가 다시 시작되지 않게 비용 처리 전에 확인한다.
-    internal static bool CanStart(World world) =>
-        Vector2.Distance(world.Hero.Pos, Destination(world, MinDistance)) + HeroBlink.Eps >= MinDistance;
+    internal static bool CanStart(World world, Vector2 move) =>
+        Vector2.Distance(world.Hero.Pos, Destination(world, MinDistance, move)) + HeroBlink.Eps >= MinDistance;
 
     public bool Fire(World world, int slotIndex, ref WeaponSlot slot, in WeaponStats stats)
     {
         var hero = world.Hero;
         var from = hero.Pos;
-        var to = Destination(world, stats.Range);
+        var to = Destination(world, stats.Range, world.Command.Move);
         var travel = to - from;
         var length = travel.Length();
         if (length + HeroBlink.Eps < MinDistance) return false;

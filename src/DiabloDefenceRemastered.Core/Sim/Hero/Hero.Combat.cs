@@ -11,6 +11,11 @@ public sealed partial class Hero
     public float Shield, ShieldTime, GuardCooldown;
     /// <summary>원소 교차(2026-12-03): 직전 주문 맞힘의 원소(<see cref="Element"/> 값, −1 = 아직 없음).</summary>
     public int LastHitElement = -1;
+    public int CrossUntilTick;
+    public int CrossSlot = -1;
+    public readonly HashSet<EntityId> CrossTargets = [];
+    public float ReductionCarry;
+    public int HarvestReadyTick;
     /// <summary>대기 중인 발동 피해(불씨 터짐·산산조각·연쇄 감전 — 무기 단계 맨 앞에서 내보냄).</summary>
     public readonly List<PendingProc> PendingProcs = [];
 
@@ -24,6 +29,11 @@ public sealed partial class Hero
         LampBuff = -1;
         LampBuffTime = 0f;
         LastHitElement = -1;
+        CrossUntilTick = 0;
+        CrossSlot = -1;
+        CrossTargets.Clear();
+        ReductionCarry = 0f;
+        HarvestReadyTick = 0;
         Shield = ShieldTime = GuardCooldown = 0f;
         PendingProcs.Clear();
     }

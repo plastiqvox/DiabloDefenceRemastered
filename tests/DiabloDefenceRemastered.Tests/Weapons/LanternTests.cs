@@ -185,7 +185,7 @@ public class LanternTests
         Assert.Equal(curse, Lantern.ActiveBuff(w)!.Curse);                               // 켠 등불의 저주가 주인공에게 붙는다
     }
 
-    /// <summary>오그던 해금(meta_lamp_*): 켜는 시간 −·타는 시간 +·저주 −·미리 보기 + 가 단계만큼 붙고, 바닥(켜는 0.5초·확률 0..1)에서 멈춘다. 판 설정이 바뀌면 다시 셈.</summary>
+    /// <summary>오그던 해금(growth_lamp_*): 켜는 시간 −·타는 시간 +·저주 −·미리 보기 + 가 단계만큼 붙고, 바닥(켜는 0.5초·확률 0..1)에서 멈춘다. 판 설정이 바뀌면 다시 셈.</summary>
     [Fact]
     public void MetaUpgrades_AdjustLampRules()
     {
@@ -249,6 +249,6 @@ public class LanternTests
             foreach (var (_, v) in c!["stats"]!.AsObject()) Assert.True((float)v! < 0f);
         var ups = RealData.Read("rules/meta.json")["rules"]!["meta"]!["upgrades"]!.AsArray()
             .Where(u => (string?)u!["npc"] == "ogden").Select(u => (string)u!["id"]!).ToList();
-        Assert.Equal(["meta_lamp_flint", "meta_lamp_oil", "meta_lamp_wick", "meta_lamp_omen"], ups);
+        Assert.Equal(["growth_lamp_flint", "growth_lamp_oil", "growth_lamp_wick", "growth_lamp_omen"], ups);
     }
 }

@@ -1,0 +1,164 @@
+using DiabloDefenceRemastered.Core.Sim.Enemies.Parts;
+
+namespace DiabloDefenceRemastered.Core.Sim.Enemies;
+
+// 주인공에게 향하는 공격의 준비와 예상 접촉을 분산한다. 방의 EnemyThinkSystem이 시간을 가진다.
+internal sealed class PackTactics
+{
+    private int _shot, _charge, _ignite, _dig;
+    private int _contact = -1000;
+    private EntityId _charger = EntityId.None;
+    private Vector2 _chargeSide;
+    private readonly MeleeFormation _formation = new();
+
+    public SpellWallTactics Walls { get; } = new();
+
+    public void Prepare(World world)
+    {
+        Walls.Prepare(world);
+        _formation.Prepare(world);
+    }
+
+    // 이미 시작한 예고는 바꾸지 않는다. 다음 구울의 대기 중에만 현재 거리로 다시 계산한다.
+    private static int ContactTick(in EnemyCtx ctx, Charge charge)
+    {
+        var p = charge.Params;
+        var distance = MathF.Max(0f, ctx.DistToHero - ctx.Contact - DashBody.Slack);
+        return ctx.Tick + MathX.SecondsToTicks(p.Telegraph?.Time ?? 0f, World.Dt)
+            + MathX.SecondsToTicks(distance / MathF.Max(1f, p.Speed), World.Dt);
+    }
+
+    public bool Wait(in EnemyCtx ctx, IAbilityPart ability)
+    {
+        if (ctx.Decoy != null) return false;
+        if (ability is Charge charge && ctx.Self.Def.Id == "ghoul")
+            return ctx.Tick < _charge || (ctx.Tick < _contact && ContactTick(ctx, charge) < _contact + 18 &&
+                ctx.World.Enemies.Get(_charger) is { IsAlive: true, Action: { Active: true, Stage: < 2 } });
+        var until = (ctx.Self.Def.Id, ability) switch
+        {
+            ("skeleton_archer" or "mourning_bride", ShootProjectile) => _shot,
+            ("burning_dead", SelfDestruct) => _ignite,
+            ("gravedigger", Gravedigger) when ctx.DistToHero >= Gravedigger.ThrowMin => _dig,
+            _ => 0,
+        };
+        return ctx.Tick < until;
+    }
+
+    public void Started(in EnemyCtx ctx, IAbilityPart ability, ref ActionState action)
+    {
+        if (ctx.Decoy != null) return;
+        switch (ctx.Self.Def.Id, ability)
+        {
+            case ("skeleton_archer" or "mourning_bride", ShootProjectile):
+                _shot = ctx.Tick + 18;
+                // 준비 자세부터 예상 퇴로를 겨눈다. 발사 시점에는 다시 조준하지 않는다.
+                var lead = MathF.Min(34f, ctx.DistToHero * .22f);
+                var hero = ctx.World.Hero;
+                var point = CoverPoint(ctx, lead);
+                // 구울을 옆으로 피한 직후에는 착지 방향을 한 번만 읽는다.
+                if (point == ctx.HeroPos && hero.LandingTick >= 0 && ctx.Tick - hero.LandingTick is >= 0 and <= 12 &&
+                    Math.Abs(hero.LandingTick - _contact) <= 18 &&
+                    ctx.World.Enemies.Get(_charger) is { IsAlive: true, Action: { Active: true, Stage: 1 } } ghoul &&
+                    MathF.Abs(Vector2.Dot(hero.BlinkDir, ghoul.Action.Dir)) < .85f &&
+                    ctx.World.Nav.ProjectileLineClear(ghoul.Pos, hero.Pos))
+                    point = ClearLead(ctx, hero.BlinkDir * lead);
+                action.Dir = MathX.NormalizeOr(point - ctx.Self.Pos, action.Dir);
+                break;
+            case ("ghoul", Charge charge):
+                _charge = ctx.Tick + 42;
+                _contact = ContactTick(ctx, charge);
+                _charger = ctx.Self.Id;
+                _ignite = Math.Max(_ignite, ctx.Tick + 18);
+                _chargeSide = new Vector2(-action.Dir.Y, action.Dir.X);
+                break;
+            case ("burning_dead", SelfDestruct):
+                _ignite = ctx.Tick + 27;
+                // 점화 직후 구울이 같은 곳을 덮치지 않게 한다.
+                if (_charge < ctx.Tick + 28)
+                {
+                    _charge = ctx.Tick + 28;
+                    _chargeSide = new Vector2(-action.Dir.Y, action.Dir.X);
+                }
+                break;
+            case ("gravedigger", Gravedigger) when action.Stage == Gravedigger.Dig:
+                _dig = ctx.Tick + 38;
+                break;
+        }
+    }
+
+    public MoveIntent Reposition(in EnemyCtx ctx, MoveIntent move)
+    {
+        var e = ctx.Self;
+        if (e.Order.Kind != OrderKind.None) return move;
+        // 같은 편에 선 궁수만 방패 뒤로 물러난다. 주인공을 가로질러 엄호를 받으러 가지 않는다.
+        if (move.Kind == MoveKind.Away && e.Def.Id == "skeleton_archer" && _formation.Shield is { IsAlive: true, GuardBroken: false } guard &&
+            ctx.Decoy == null && ctx.SeenClearly)
+        {
+            var dir = MathX.NormalizeOr(guard.Pos - ctx.HeroPos, Vector2.Zero);
+            var target = ctx.HeroPos + dir * 210f;
+            if (Vector2.Dot(dir, -ctx.DirToHero) > .65f && Vector2.Dot(target - e.Pos, -ctx.DirToHero) > 10f &&
+                ctx.World.Nav.HasClearLine(e.Pos, target, e.Radius) && ctx.World.Nav.ProjectileLineClear(target, ctx.HeroPos))
+                return MoveIntent.SeekPoint(target);
+        }
+
+        // 첫 구울이 뛰는 동안 다음 구울은 옆으로 벌려 진입한다. 길이 막히면 원래 길찾기에 맡긴다.
+        if (ctx.Tick >= _charge || e.Def.Id != "ghoul" || move.Kind != MoveKind.SeekHero ||
+            ctx.DistToHero is < 62f or > 235f || !ctx.SeenClearly || ctx.Decoy != null) return move;
+        var offset = e.Pos - ctx.HeroPos;
+        var side = Vector2.Dot(offset, _chargeSide);
+        if (MathF.Abs(side) >= 55f) return move;
+        var at = ctx.HeroPos + offset * .65f + _chargeSide * (side < 0f ? -60f : 60f);
+        return ctx.World.Nav.HasClearLine(e.Pos, at, e.Radius) && ctx.World.Nav.HasClearLine(at, ctx.HeroPos, e.Radius)
+            ? MoveIntent.SeekPoint(at) : move;
+    }
+
+    // 가장 가까운 전열 한 명만 기준으로 삼는다. 골렘을 노리거나 벽 건너에서 싸우는 적은 제외한다.
+    internal static Vector2 Front(in EnemyCtx ctx)
+    {
+        var w = ctx.World;
+        var hero = w.Hero.Pos;
+        var best = 100f * 100f;
+        var result = Vector2.Zero;
+        foreach (var ally in w.Enemies.Items)
+        {
+            if (ally == ctx.Self || !ally.IsAlive || ally.Life != LifeState.Active || ally.Stunned || ally.FrozenTime > 0f || ally.WakeTick > ctx.Tick ||
+                ally.Order.Kind == OrderKind.Flee || ally.SpawnTick >= ctx.Tick) continue;
+            var offset = ally.Pos - hero;
+            var d = offset.LengthSquared();
+            if (d >= best || d < 1f) continue;
+            bool pressing = ally.Def.Id switch
+            {
+                "skeleton_guard" => !ally.GuardBroken || ally.Action.Active,
+                "skeleton" or "zombie" => ally.Action.Active,
+                "burning_dead" => ally.Igniting,
+                "ghoul" => ally.Action.Active && ally.Action.Stage < 2,
+                "gravedigger" => ally.Action.Active && ally.Action.Stage != Gravedigger.Dig,
+                _ => false,
+            };
+            if (!pressing || new EnemyCtx(w, ally).Decoy != null || !w.Nav.ProjectileLineClear(ally.Pos, hero)) continue;
+            best = d;
+            result = Vector2.Normalize(offset);
+        }
+        return result;
+    }
+
+    // 전열을 피해 실제로 움직이고 있을 때만 조금 앞을 노린다. 벽에 막힌 길은 겨누지 않는다.
+    internal static Vector2 CoverPoint(in EnemyCtx ctx, float lead)
+    {
+        var hero = ctx.World.Hero;
+        var pos = ctx.HeroPos;
+        if (ctx.Decoy != null || hero.Vel.LengthSquared() < 30f * 30f) return pos;
+        var front = Front(ctx);
+        var dir = Vector2.Normalize(hero.Vel);
+        if (front == default || Vector2.Dot(front, dir) > .25f) return pos;
+        return ClearLead(ctx, dir * lead);
+    }
+
+    private static Vector2 ClearLead(in EnemyCtx ctx, Vector2 offset)
+    {
+        var pos = ctx.HeroPos;
+        var target = pos + offset;
+        var nav = ctx.World.Nav;
+        return nav.HasClearLine(pos, target, ctx.World.Hero.Radius) && nav.ProjectileLineClear(ctx.Self.Pos, target) ? target : pos;
+    }
+}

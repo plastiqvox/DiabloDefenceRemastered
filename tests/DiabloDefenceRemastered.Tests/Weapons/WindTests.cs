@@ -190,7 +190,7 @@ public class WindTests
         var defs = RealDefs();
         var passive = defs.Passives.Get("whirl_burst");
         Assert.Equal((Element.Wind, true), (passive.Element!.Value, passive.MetaLocked));
-        Assert.Contains("whirl_burst", defs.Rules.Meta!.Milestones.First(m => m.Id == "ms_blackash").Unlocks);
+        Assert.DoesNotContain("whirl_burst", defs.Rules.Meta!.Milestones.First(m => m.Id == "ms_blackash").Unlocks);
 
         var t = CombatKit.World(defs, 9);
         var w = t.World;

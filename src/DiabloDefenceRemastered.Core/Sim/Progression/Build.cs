@@ -184,7 +184,7 @@ internal static class Build
         // 줄이 꽉 차도 낸다 — 고르면 교체(2026-11-15). 그 줄 칸이 0 이면 안 냄
         var cap = circleCap ?? CircleCap(world);
         foreach (var w in world.Defs.Weapons.All)
-            if (Selectable(world, w) && w.Circle <= cap && MetaProgress.CircleOpen(world, w.Circle) && WeaponSlotOf(hero, w.Id) < 0 && (!w.MetaLocked || MetaProgress.Unlocked(world, w.Id))
+            if (Selectable(world, w) && w.Circle <= cap && MetaProgress.SpellOpen(world, w) && WeaponSlotOf(hero, w.Id) < 0 && (!w.MetaLocked || MetaProgress.Unlocked(world, w.Id))
                 && ActiveCap(hero) > 0)
                 list.Add(new Candidate(CardKind.NewWeapon, w.Id, fresh));
     }
@@ -341,7 +341,7 @@ internal static class Build
         // 수치는 HUD 스킬 설명과 같은 실제 값(WeaponStats.Resolve — 지금 능력치 반영)
         if (from <= 0)
         {
-            var meta = $"서클 {w.Circle} · {ElementName(w.Element)} · 마나 {w.ManaCost.ToString("0.#", CultureInfo.InvariantCulture)}";
+            var meta = $"서클 {w.Circle} · {ElementName(w.Element)} · 마나 {WeaponStats.ManaCost(w, world.Hero.Stats).ToString("0.#", CultureInfo.InvariantCulture)}";
             var stats = WeaponStats.Resolve(w, 1, world.Hero.Stats, FirePatterns.Of(w));
             var first = new List<string>(3) { meta };
             if (stats.Damage > 0f)

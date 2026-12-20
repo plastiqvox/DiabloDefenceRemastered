@@ -20,7 +20,7 @@ public sealed record ChaseMeleeParams
     public bool Coordinate { get; init; }
     /// <summary>타격 프레임에 맞는 거리 = 시작 거리 + 이 값(기획 8.1 — 10).</summary>
     public float HitSlack { get; init; } = 10f;
-    /// <summary>휘두르는 전체 각도. 0이면 종전처럼 거리만 검사한다.</summary>
+    /// <summary>휘두르는 전체 각도. 0이면 방향만 무시하고 거리와 벽을 검사한다.</summary>
     public float SweepDegrees { get; init; }
     /// <summary>매 N번째 공격은 양팔로 붙잡는다. 0이면 사용하지 않는다.</summary>
     public int GrabEvery { get; init; }
@@ -39,7 +39,7 @@ public sealed class ChaseMelee(ChaseMeleeParams p) : IAbilityPart, IPositioningP
     public float? AreaRadius => null;
 
     private bool InReach(in EnemyCtx ctx) => ctx.DistToHero <= ctx.Contact + p.Reach &&
-        (!p.HoldRange || ctx.World.Nav.ProjectileLineClear(ctx.Self.Pos, ctx.HeroPos));
+        ctx.World.Nav.ProjectileLineClear(ctx.Self.Pos, ctx.HeroPos);
 
     public bool TryPosition(in EnemyCtx ctx, ref PartSlot slot, out MoveIntent intent)
     {
@@ -70,9 +70,8 @@ public sealed class ChaseMelee(ChaseMeleeParams p) : IAbilityPart, IPositioningP
         var grab = ctx.Self.Anim.Clip == ClipKind.Special;
         var step = ctx.AdvanceClip(grab ? 0 : p.EventFrame ?? 0);
         if ((step & AnimStep.EventFrame) != 0 && ctx.DistToHero <= ctx.Contact + p.Reach + p.HitSlack &&
-            ((!grab && HalfArc == 0f) ||
-             (Vector2.Dot(action.Dir, ctx.DirToHero) >= MathF.Cos(grab ? GrabHalfArc : HalfArc) &&
-              ctx.World.Nav.ProjectileLineClear(ctx.Self.Pos, ctx.HeroPos))))
+            ((!grab && HalfArc == 0f) || Vector2.Dot(action.Dir, ctx.DirToHero) >= MathF.Cos(grab ? GrabHalfArc : HalfArc)) &&
+            ctx.World.Nav.ProjectileLineClear(ctx.Self.Pos, ctx.HeroPos))
             ctx.HitHero(ctx.FinalDamage(p.Damage), extraFlags: grab ? DamageFlags.Grab : DamageFlags.None);
         return (step & AnimStep.Finished) != 0 ? ActionStatus.Done : ActionStatus.Running;
     }
@@ -278,7 +277,8 @@ public sealed class SelfDestruct(SelfDestructParams p) : IAbilityPart, IDamageIn
 
     public bool TryBegin(in EnemyCtx ctx, ref PartSlot slot, ref ActionState action)
     {
-        if (ctx.DistToHero > ctx.Contact + p.TriggerRange) return false;
+        if (ctx.DistToHero > ctx.Contact + p.TriggerRange ||
+            !ctx.World.Nav.ProjectileLineClear(ctx.Self.Pos, ctx.HeroPos)) return false;
         action.T = 0f;
         action.Dir = ctx.DirToHero;
         ctx.Self.Igniting = true;
@@ -495,7 +495,7 @@ public sealed record EscortParams
 /// <summary>
 /// 호위(기획 8.3·6.6): 출처가 <see cref="SpawnSource.Escort"/>(이벤트)일 때만 호위를 데려온다. 수 = <c>EscortCount ≥ 0</c> 이면 그 값, 아니면 <c>default_count</c>.
 /// 호위는 대장 둘레 대형 자리(<c>formation_radius</c>)를 따르고(<c>Follow</c>), 주인공이 <c>break_range</c> 안에 들거나 대장이 죽으면 푼다.
-/// 대장이 <c>Damage</c> 로 죽으면 그 대장을 따르던 호위만 공포(<c>DeathHooks</c>).
+/// 대장이 <c>Damage</c> 로 죽으면 직속 호위와 호령으로 돌격 중인 적이 공포에 빠진다(<c>DeathHooks</c>).
 /// </summary>
 public sealed class Escort(EscortParams p) : ISpawnHookPart
 {

@@ -10,6 +10,9 @@ public static class HeroBlink
     public static float MaxStamina(World world) => world.Defs.Rules.Hero?.Blink is { } rules
         ? MathF.Max(rules.Cost, rules.Stamina + world.Hero.Stats[StatKey.BlinkCharges]) : 0f;
 
+    public static float Cost(Hero hero, BlinkRulesDef rules) =>
+        MathF.Max(1f, rules.Cost - hero.Stats[StatKey.DashCostDown]);
+
     public static float Regen(Hero hero, BlinkRulesDef rules) =>
         rules.Regen * MathF.Max(0.1f, 1f + hero.Stats[StatKey.BlinkRechargePct]);
 
@@ -67,8 +70,8 @@ public static class HeroBlink
     public static float SpendForCast(World world, float mana)
     {
         var hero = world.Hero;
-        if (world.Defs.Rules.Hero?.Blink is not { } rules || hero.Stamina <= rules.Cost) return 0f;
-        var paid = MathF.Min(CastCost(mana), hero.Stamina - rules.Cost);
+        if (world.Defs.Rules.Hero?.Blink is not { } rules || hero.Stamina <= Cost(hero, rules)) return 0f;
+        var paid = MathF.Min(CastCost(mana), hero.Stamina - Cost(hero, rules));
         Spend(hero, rules, paid);
         return paid;
     }
@@ -93,18 +96,21 @@ public static class HeroBlink
             return false;
         }
 
+        bool wasDashing = hero.DashTime > 0f;
         hero.DashTime = MathF.Max(0f, hero.DashTime - World.Dt);
         if (hero.DashTime < Eps || hero.KnockbackTime > 0f) hero.DashTime = 0f;
+
+        if (wasDashing && hero.DashTime <= 0f && hero.KnockbackTime <= 0f) hero.LandingTick = world.Tick;
 
         if (pressed)
         {
             var dir = Direction(hero, world.Command.Move);
-            var length = hero.DashTime > 0f || hero.Stamina + Eps < rules.Cost
+            var length = hero.DashTime > 0f || hero.Stamina + Eps < Cost(hero, rules)
                 ? 0f : Vector2.Distance(hero.Pos, Destination(world, hero.Pos, dir, rules));
             if (length <= Eps || length + Eps < rules.MinDistance) Denied(world);
             else
             {
-                Spend(hero, rules, rules.Cost);
+                Spend(hero, rules, Cost(hero, rules));
                 hero.DashTime = rules.Duration;
                 hero.GrabTime = 0f;
                 hero.DashDistance = length;
@@ -114,6 +120,7 @@ public static class HeroBlink
                 hero.KnockbackVel = Vector2.Zero;
                 Weapons.WeaponsSystem.CancelCast(hero);
                 hero.CastAnimSpell = null;
+                hero.LandingTick = hero.RecoilTick = -1;
                 world.RunStats.Blinks++;
                 world.Presentation.Cue(new CueEvent(world.Tick, CueKind.Blink, hero.Pos, null));
             }

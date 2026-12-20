@@ -77,6 +77,7 @@ public sealed class RunSession
         _rules = defs.Rules.Rooms ?? throw new InvalidOperationException("판(RunSession)에는 rules.rooms 가 있어야 한다(6.10)");
         _nextOptions = NextRoomOptions(options);
 
+        snapshot = snapshot.UpgradePassives(defs);
         var (startAct, nextAct, heroClass) = CheckSnapshot(defs, modules, snapshot);
         var plan = RunPlanner.PlanAct(nextAct, snapshot.NextActNumber, snapshot.Seed, _rules);
         Run = new RunState(snapshot.Seed, startAct, heroClass, plan, snapshot.Stats, snapshot.Fairness)
@@ -407,7 +408,7 @@ public sealed class RunSession
         static RunSnapshotMismatchException Fail(string why) => new($"계단 저장을 이을 수 없다 — {why}");
 
         // 17에서 18로 바뀐 값은 표시 전용 통계뿐이다. 기존 계단 저장은 누락된 항목을 이어 하는 시점부터 센다.
-        if (s.Format is not (17 or RunSnapshot.CurrentFormat)) throw Fail($"저장 모양 판 {s.Format} ≠ 지금 {RunSnapshot.CurrentFormat}");
+        if (s.Format is not (17 or 18 or 19 or RunSnapshot.CurrentFormat)) throw Fail($"저장 모양 판 {s.Format} ≠ 지금 {RunSnapshot.CurrentFormat}");
         if (!defs.Stages.TryGet(s.StartActId, out var startAct)) throw Fail($"시작 액트 '{s.StartActId}' 가 없다");
         if (!defs.Stages.TryGet(s.NextActId, out var nextAct)) throw Fail($"다음 액트 '{s.NextActId}' 가 없다");
         HeroClassDef? heroClass = null;

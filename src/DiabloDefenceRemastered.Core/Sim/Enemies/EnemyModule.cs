@@ -112,6 +112,12 @@ public sealed class EnemyModule : IGameModule
             if (p.Chain > 1 && !(p.ChainPause > 0f)) c.Error("chain_pause", "0 보다 커야 한다");
             if (p.Tail is { } t) Positive(c, "tail.every", t.Every);
             if (p.EndSlam is { } s) Positive(c, "end_slam.radius", s.Radius);
+            if (p.FollowUp is { } next)
+            {
+                Positive(c, "follow_up.radius", next.Radius ?? 0f);
+                Positive(c, "follow_up_time", p.FollowUpTime);
+                if (p.EndSlam is not null) c.Error("follow_up", "end_slam과 함께 사용할 수 없다");
+            }
         });
         parts.Register<BarrageParams>(A, "barrage", p => new Barrage(p), (p, c) =>
         {

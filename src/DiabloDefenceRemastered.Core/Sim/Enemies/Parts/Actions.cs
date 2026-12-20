@@ -33,7 +33,7 @@ public sealed class MeleeSlam(MeleeSlamParams p) : IEnemyAction, IDamageInfo
         var w = ctx.World;
         var reach = p.Radius is { } r ? r + w.Hero.Radius : ctx.Contact + p.Reach;
         if (p.Impact is not null) EnemyFx.Effect(w, p.Impact, ctx.Self.Pos, p.Radius ?? 0f);
-        if (ctx.DistToHero <= reach && (p.Radius is null || w.Nav.ProjectileLineClear(ctx.Self.Pos, ctx.HeroPos)))
+        if (ctx.DistToHero <= reach && w.Nav.ProjectileLineClear(ctx.Self.Pos, ctx.HeroPos))
         {
             if (p.Radius is not null && ctx.Decoy is { } golem) Weapons.SummonPattern.Hurt(w, golem, ctx.FinalDamage(p.Damage));
             else ctx.HitHero(ctx.FinalDamage(p.Damage), ctx.DirToHero, p.Knockback);
@@ -161,6 +161,12 @@ public sealed class TelegraphedBlast(TelegraphedBlastParams p) : IEnemyAction, I
         var hero = ctx.HeroPos;
         if (p.Points.Hero) Spawn(ctx, hero, damage);
         var start = ctx.Rng.Angle();
+        // 예고 원의 수와 중심은 유지하고, 바깥 원 하나를 익숙한 회피 방향이나 소환수 반대편에 둔다.
+        if (ctx.Decoy is null && ctx.Self.Tactics is { } tactics)
+        {
+            var side = tactics.Dodge != default ? tactics.Dodge : tactics.Escape;
+            if (side != default) start = MathF.Atan2(side.Y, side.X);
+        }
         for (var i = 0; i < p.Points.Around; i++)
         {
             var wish = hero + MathX.FromAngle(start + MathF.Tau * i / p.Points.Around) * p.Points.Radius;

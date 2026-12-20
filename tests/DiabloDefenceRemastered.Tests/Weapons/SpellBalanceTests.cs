@@ -55,7 +55,7 @@ public class SpellBalanceTests
         Assert.Equal(70f, t.Hero.Mana);
         var spell = t.Hero.Weapons[0].Def!;
         var stats = WeaponStats.Resolve(spell, 1, t.Hero.Stats, FirePatterns.Of(spell));
-        Assert.Equal(90f, stats.Damage);
+        Assert.Equal(98f, stats.Damage);
         Assert.Equal(stats.Cooldown, t.Hero.Weapons[0].Cooldown);
         Assert.Equal(0f, t.Hero.DashTime);
         Assert.Equal(0, t.World.RunStats.Blinks);
@@ -141,9 +141,9 @@ public class SpellBalanceTests
         var e = Target(t, 120);
         t.HoldSpells();
         t.Step(80);
-        Assert.Equal(235 + 19 + 19, e.MaxHp - e.Hp);
+        Assert.Equal(270 + 22 + 22, e.MaxHp - e.Hp);
         t.Step(150);
-        Assert.Equal(2 * (235 + 19 + 19), e.MaxHp - e.Hp);
+        Assert.Equal(2 * (270 + 22 + 22), e.MaxHp - e.Hp);
     }
 
     [Fact]
@@ -155,7 +155,7 @@ public class SpellBalanceTests
         t.Hero.TargetLocked = true;
         t.HoldSpells();
         t.Step(80);
-        Assert.All(enemies, e => Assert.Equal(235f, e.MaxHp - e.Hp));
+        Assert.All(enemies, e => Assert.Equal(270f, e.MaxHp - e.Hp));
     }
 
     [Fact]
@@ -177,6 +177,62 @@ public class SpellBalanceTests
     }
 
     [Fact]
+    public void Autoplay_SecuresStarterVolleyThenInvestsInAHigherCircle()
+    {
+        var t = Setup("firebolt", 2);
+        var policy = new AutoplayPolicy(AutoplayVisit.None);
+        policy.Next(t.World);
+        LevelUpCard Card(CardKind kind, string id) => new(kind, id, id, null, 0, 1, []);
+        var starter = Card(CardKind.WeaponUpgrade, "firebolt");
+        var blast = Card(CardKind.NewWeapon, "ice_blast");
+        Assert.Equal(0, policy.PickCard(new LevelUpOffer(2, [starter, blast], 0)));
+        t.Hero.Weapons[0].Level = 3;
+        Assert.Equal(1, policy.PickCard(new LevelUpOffer(2, [starter, blast], 0)));
+        var fireball = Card(CardKind.NewWeapon, "fireball");
+        Assert.Equal(1, policy.PickCard(new LevelUpOffer(3, [blast, fireball], 0)));
+        CombatKit.SetWeapon(t.World, 1, "lightning", 1);
+        var upgrade = Card(CardKind.WeaponUpgrade, "lightning");
+        Assert.Equal(2, policy.PickCard(new LevelUpOffer(3, [starter, blast, upgrade], 0)));
+        Assert.Equal(0, policy.PickCard(new LevelUpOffer(4, [upgrade, fireball], 0)));
+    }
+
+    [Fact]
+    public void Autoplay_UsesOneReadySpellAndSavesManaOnlyAtSafeDistance()
+    {
+        var t = Setup("firebolt");
+        CombatKit.SetWeapon(t.World, 1, "nova", 1);
+        var policy = new AutoplayPolicy(AutoplayVisit.None);
+        var e = Target(t, 350);
+        t.Hero.TargetId = e.Id;
+        CommandButtons Spell() => policy.Next(t.World).Buttons & (CommandButtons.Spell1 | CommandButtons.Spell2);
+        Assert.Equal(CommandButtons.Spell1, Spell());
+        e.Pos = t.Hero.Pos + new Vector2(150, 0);
+        Assert.Equal(CommandButtons.Spell2, Spell());
+        t.Hero.Weapons[1].Cooldown = 1f;
+        Assert.Equal(CommandButtons.Spell1, Spell());
+        t.Hero.Weapons[1].Cooldown = 0f;
+        t.Hero.Mana = 10;
+        Assert.Equal(CommandButtons.None, Spell());
+        e.Pos = t.Hero.Pos + new Vector2(65, 0);
+        Assert.Equal(CommandButtons.Spell1, Spell());
+        e.Pos = t.Hero.Pos + new Vector2(150, 0);
+        t.Hero.Stats[StatKey.ManaRegen] = 0;
+        Assert.Equal(CommandButtons.Spell1, Spell());
+    }
+
+    [Fact]
+    public void Autoplay_ActiveHydraDoesNotBlockOtherSpells()
+    {
+        var t = Setup("firebolt");
+        CombatKit.SetWeapon(t.World, 1, "hydra", 1);
+        var policy = new AutoplayPolicy(AutoplayVisit.None);
+        t.Hero.TargetId = Target(t, 150).Id;
+        Assert.True(policy.Next(t.World).Buttons.HasFlag(CommandButtons.Spell2));
+        t.Hero.Weapons[1].Pattern.Active = true;
+        Assert.True(policy.Next(t.World).Buttons.HasFlag(CommandButtons.Spell1));
+    }
+
+    [Fact]
     public void Autoplay_InfernoUsesRangeAndOnlyChecksUpfrontCostAtStart()
     {
         var t = Setup("inferno");
@@ -192,6 +248,27 @@ public class SpellBalanceTests
         t.Step();
         Assert.Equal(0, t.Hero.ChannelSlot);
         Assert.True(Held());
+        CombatKit.SetWeapon(t.World, 1, "fireball", 1);
+        t.Hero.Mana = 100;
+        Assert.True(Held());
+    }
+
+    [Fact]
+    public void Inferno_ReserveDiscountsStartButNotChannelDrain()
+    {
+        var t = Setup("inferno");
+        t.World.Combat.Mods[(int)StatKey.ManaReserve] = 3f;
+        t.World.Combat.StatsDirty = true;
+        t.Step(WeaponStats.ReserveDelay);
+        t.Hero.ManaIdle = 0f;   // 자연 회복과 비축 할인을 분리한다.
+        t.Hero.Mana = 2f;
+        t.HoldSpells();
+        t.Step();
+        Assert.Equal(0, t.Hero.ChannelSlot);
+        Assert.Equal(0f, t.Hero.Mana);
+        t.Step();
+        Assert.Equal(-1, t.Hero.ChannelSlot);
+        Assert.Equal(0, t.Hero.ReserveTicks);
     }
 
     [Fact]
@@ -234,8 +311,8 @@ public class SpellBalanceTests
         Assert.InRange(landing.FrozenTime, 1.45f, 1.5f);
         Assert.Equal(edge.MaxHp, edge.Hp);
         t.Step(8);
-        Assert.Equal(65, landing.MaxHp - landing.Hp);
-        Assert.Equal(26, edge.MaxHp - edge.Hp);
+        Assert.Equal(84, landing.MaxHp - landing.Hp);
+        Assert.Equal(34, edge.MaxHp - edge.Hp);
         Assert.Equal(0f, edge.FrozenTime);
     }
 
@@ -249,17 +326,17 @@ public class SpellBalanceTests
         t.World.Nav = new WallNav(t.World.Nav!, t.Hero.Pos.X + 155);
         t.HoldSpells();
         for (var i = 0; i < 50 && center.Hp == center.MaxHp; i++) t.Step();
-        Assert.Equal(156, center.MaxHp - center.Hp);
+        Assert.Equal(198, center.MaxHp - center.Hp);
         Assert.Equal(edge.MaxHp, edge.Hp);
         t.Step(16);
-        Assert.Equal(156, edge.MaxHp - edge.Hp);
-        Assert.Equal(156, center.MaxHp - center.Hp);
+        Assert.Equal(198, edge.MaxHp - edge.Hp);
+        Assert.Equal(198, center.MaxHp - center.Hp);
         Assert.Equal(blocked.MaxHp, blocked.Hp);
     }
 
     [Theory]
-    [InlineData(1, 26, 10, 36)]
-    [InlineData(8, 65, 26, 54)]
+    [InlineData(1, 29, 12, 36)]
+    [InlineData(8, 84, 34, 54)]
     public void IceBlast_FreezesOnlyDirectHitAndSplashesOnce(int level, int damage, int splash, int radius)
     {
         var t = Setup("ice_blast", level);
@@ -289,13 +366,13 @@ public class SpellBalanceTests
         t.Hero.TargetLocked = true;
         t.HoldSpells();
         t.Step(50);
-        Assert.Equal(26, boss.MaxHp - boss.Hp);
+        Assert.Equal(34, boss.MaxHp - boss.Hp);
         Assert.Equal(0, boss.ColdStacks);
     }
 
     [Theory]
     [InlineData(95, 0)]
-    [InlineData(140, 65)]
+    [InlineData(140, 84)]
     public void IceBlast_WallDoesNotTriggerOrTransmitSplash(int wallX, int damage)
     {
         var t = Setup("ice_blast");
@@ -309,8 +386,8 @@ public class SpellBalanceTests
     }
 
     [Theory]
-    [InlineData(1, 65, 76)]
-    [InlineData(8, 156, 116)]
+    [InlineData(1, 72, 76)]
+    [InlineData(8, 198, 116)]
     public void GlacialSpike_FreezesWholeGroupAtFullDamage(int level, int damage, int radius)
     {
         var t = Setup("glacial_spike", level);
@@ -517,9 +594,9 @@ public class SpellBalanceTests
         var boss = Target(t, -100, id: "skeleton_king");
         t.HoldSpells();
         t.Step(55);
-        Assert.Equal(32, normal.MaxHp - normal.Hp);
+        Assert.Equal(35, normal.MaxHp - normal.Hp);
         Assert.InRange(normal.FrozenTime, 0.4f, 0.8f);
-        Assert.Equal(38, boss.MaxHp - boss.Hp);
+        Assert.Equal(42, boss.MaxHp - boss.Hp);
         Assert.False(boss.Stunned);
         Assert.Equal(0f, boss.FrozenTime);
         t.Step(60);

@@ -16,6 +16,8 @@ public sealed record SkillTip(string Title, string Sub, IReadOnlyList<string> Li
 /// </summary>
 public static class SkillInfo
 {
+    public static string ElementName(Element element) => Build.ElementName(element);
+
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
     /// <summary>무기 그릇 <paramref name="slot"/>(키 주문). 빈 칸이면 null.</summary>
@@ -26,7 +28,7 @@ public static class SkillInfo
         return WeaponAtLevel(world, def, s.Level, s.Evolved);
     }
 
-    /// <summary>스펠 트리에서도 HUD와 같은 능력치로 계산한다. 장착한 주문의 레벨은 건드리지 않는다.</summary>
+    /// <summary>스킬 트리에서도 HUD와 같은 능력치로 계산한다. 장착한 주문의 레벨은 건드리지 않는다.</summary>
     public static SkillTip WeaponAtLevel(World world, WeaponDef def, int level, bool evolved = false)
     {
         var hero = world.Hero;
@@ -36,10 +38,10 @@ public static class SkillInfo
 
         var lines = new List<string>(8)
         {
-            $"주문 · 서클 {def.Circle} · {Build.ElementName(def.Element)} · 마나 {def.ManaCost.ToString("0.#", Inv)}",
+            $"주문 · 서클 {def.Circle} · {Build.ElementName(def.Element)} · 마나 {WeaponStats.ManaCost(def, hero.Stats).ToString("0.#", Inv)}",
         };
         if (world.Defs.Rules.Hero?.Blink is { } mobility)
-            lines.Add($"시전 시 스태미나 최대 {HeroBlink.CastCost(def.ManaCost)} 소모 · {mobility.Cost:0} 보존");
+            lines.Add($"시전 시 스태미나 최대 {HeroBlink.CastCost(def.ManaCost)} 소모 · {HeroBlink.Cost(hero, mobility):0} 보존");
         // 채널 주문(2026-12-07 사용자 "인페르노 같은 채널링 스킬도 직관적으로"): 처음 마나 + 누르는 동안 초당 마나
         if (stats.Channel && stats.ManaPerSec > 0f)
             lines.Add($"채널링 — 누르는 동안 쏨, 초당 마나 {stats.ManaPerSec.ToString("0.#", Inv)}");
@@ -75,7 +77,7 @@ public static class SkillInfo
             lines.Add(stats.DamagePct != 0f ? $"{dmg} ({(stats.DamagePct >= 0f ? "+" : "")}{(stats.DamagePct * 100f).ToString("0.#", Inv)}%)" : dmg);
         }
         if (stats.HasCooldown && stats.Cooldown > 0f) lines.Add(Stat(labels, "cooldown", "쿨다운", stats.Cooldown, "초"));
-        if (def.CastTime > 0f) lines.Add($"시전 {def.CastTime.ToString("0.##", Inv)}초");
+        if (def.CastTime > 0f) lines.Add($"시전 {WeaponStats.CastTime(def, hero.Stats).ToString("0.##", Inv)}초");
         if (stats.Count > 1 && !stats.Channel && def.Pattern != "ice_volley") lines.Add(Stat(labels, "count", "발 수", stats.Count));
         if (stats.Pierce > 1) lines.Add(Stat(labels, "pierce", "관통", stats.Pierce));
         if (stats.Bounces > 0) lines.Add($"튕김 {stats.Bounces}");
@@ -93,6 +95,12 @@ public static class SkillInfo
     {
         var hero = world.Hero;
         if ((uint)slot >= PassiveSlots.SlotCount || hero.Passives[slot] is not { Def: { } def } s) return null;
+        return PassiveAtLevel(world, def, s.Level);
+    }
+
+    public static SkillTip PassiveAtLevel(World world, PassiveDef def, int level)
+    {
+        level = Math.Clamp(level, 1, def.MaxLevel);
         var labels = world.Defs.Rules.LevelUp?.StatLabels;
         var lines = new List<string>(4);
         if (def.Desc is { Length: > 0 } desc) lines.Add(desc);
@@ -100,20 +108,20 @@ public static class SkillInfo
         var total = new Dictionary<StatKey, float>();
         if (def.Levels is { } levels)
         {
-            for (var i = 0; i < s.Level && i < levels.Count; i++)
+            for (var i = 0; i < level && i < levels.Count; i++)
                 foreach (var (key, v) in levels[i]) total[key] = total.GetValueOrDefault(key) + v;
         }
         else
-            foreach (var (key, v) in def.PerLevel) total[key] = v * s.Level;
+            foreach (var (key, v) in def.PerLevel) total[key] = v * level;
         AddSigned(lines, labels, total);
 
         var next = new List<string>(2);
-        if (s.Level < def.MaxLevel)
+        if (level < def.MaxLevel)
         {
-            var entries = def.Levels is { } lv ? s.Level < lv.Count ? lv[s.Level] : null : def.PerLevel;
+            var entries = def.Levels is { } lv ? level < lv.Count ? lv[level] : null : def.PerLevel;
             if (entries is not null) AddSigned(next, labels, entries);
         }
-        return new SkillTip(def.Name, LevelText(s.Level, def.MaxLevel, false), lines, next);
+        return new SkillTip(def.Name, LevelText(level, def.MaxLevel, false), lines, next);
     }
 
     /// <summary>
@@ -152,7 +160,7 @@ public static class SkillInfo
         return new SkillTip("회피 대시", "Space",
         [
             "이동 방향으로 회피 · 멈춰 있으면 전방으로",
-            $"스태미나 {rules.Cost:0} 소모 · 거리 {HeroBlink.Distance(hero, rules):0}",
+            $"스태미나 {HeroBlink.Cost(hero, rules):0} 소모 · 거리 {HeroBlink.Distance(hero, rules):0}",
             $"회피 시작 후 {HeroBlink.InvulnTime(hero, rules):0.##}초 무적",
             $"Shift 달리기 · 초당 {rules.SprintDrain:0} 소모",
             $"{HeroBlink.Delay(hero, rules):0.##}초 뒤 초당 {HeroBlink.Regen(hero, rules):0.##} 회복",

@@ -7,7 +7,7 @@ using DiabloDefenceRemastered.UI;
 namespace DiabloDefenceRemastered.Scenes.Overlays;
 
 /// <summary>
-/// 일시정지 (설계서 8.1, 기획 12.3). Esc/P 로 열고 닫는다. 메뉴: <c>이어하기</c> / <c>스펠 트리</c> / <c>설정</c> / (계단 저장을 할 수 있을 때만) <c>저장하고 끝내기</c> / <c>포기</c>.
+/// 일시정지 (설계서 8.1, 기획 12.3). Esc/P 로 열고 닫는다. 메뉴: <c>이어하기</c> / <c>스킬 트리</c> / <c>설정</c> / (계단 저장을 할 수 있을 때만) <c>저장하고 끝내기</c> / <c>포기</c>.
 /// 가운데에 지금 빌드(무기·패시브·축복과 레벨, 능력치 요약), 오른쪽에 장비 여섯 칸(이름 등급 색 + 효과 한 줄 — v0.9, 단계 2 wp6). 들어오면 <c>Audio.SetPaused(true)</c>, 나가면 false(7.9).
 /// <c>저장하고 끝내기</c> 가 <c>Suspend</c> 예외로 실패하면 <c>저장 못 함</c> 한 줄을 보이고 판을 이어 간다(v0.8.2).
 /// </summary>
@@ -48,7 +48,7 @@ public sealed class PauseOverlay(GameFlow flow, PlayScene play) : IScene
         _menu.SetItems(_items.Select(i => new MenuItem(i switch
         {
             Item.Resume => "계속하기",
-            Item.SpellTree => "스펠 트리  [K]",
+            Item.SpellTree => "스킬 트리  [K]",
             Item.Settings => "설정",
             Item.SaveQuit => "저장하고 끝내기",
             _ => "포기",

@@ -91,7 +91,7 @@ public sealed class PatternAbility : IAbilityPart
     /// <summary>조건 키(<c>cooldown</c>·<c>hp_once</c>·<c>range_band</c>·<c>clear_sight</c>)가 하나도 없음 — 순서(<c>sequence</c>)에만 둘 수 있다(6.20 ③).</summary>
     public static bool Unconditioned(PatternDef def) => def.Cooldown is null && def.HpOnce is null && def.RangeBand is null && !def.ClearSight;
 
-    public bool TryBegin(in EnemyCtx ctx, ref PartSlot slot, ref ActionState action)
+    internal bool CanBegin(in EnemyCtx ctx, in PartSlot slot)
     {
         var self = ctx.Self;
         if (Def.HpOnce is { } once)
@@ -103,9 +103,17 @@ public sealed class PatternAbility : IAbilityPart
         {
             var d = ctx.DistToHero;
             if (d < band[0] || (band.Length > 1 && d > band[1])) return false;
+            if (_actions is [MeleeSlam { Params.Radius: null }] && !ctx.World.Nav.ProjectileLineClear(self.Pos, ctx.HeroPos))
+                return false;
         }
-        if (Def.ClearSight && !ctx.SeenClearly) return false;
+        return !Def.ClearSight || ctx.SeenClearly;
+    }
 
+    public bool TryBegin(in EnemyCtx ctx, ref PartSlot slot, ref ActionState action)
+    {
+        if (!CanBegin(ctx, slot)) return false;
+        var self = ctx.Self;
+        self.Tactics?.Remember(Def.Id);
         if (Def.HpOnce is not null) slot.Fired = true;
         if (Def.Cooldown is { } cd) slot.Cooldown = ctx.Cooldown(cd);
         action.Stage = 0;
@@ -117,7 +125,7 @@ public sealed class PatternAbility : IAbilityPart
                         _actions is [Dash { Params: { Chain: 1, Tail: null, EndSlam: null } }];
         if (_committedShots)
         {
-            action.Point = ctx.HeroPos;
+            AimShot(ctx, ref action);
             committed = true;
         }
         action.SightGated = Def.ClearSight && !committed;
@@ -154,11 +162,17 @@ public sealed class PatternAbility : IAbilityPart
         ctx.World.Spawner.SpawnTelegraph(new TelegraphSpawn(effect, TelegraphShape.Circle, self.Pos, self.Pos, radius, tel.Time, Faction.Enemy, self.Id));
     }
 
+    private void AimShot(in EnemyCtx ctx, ref ActionState action)
+    {
+        action.Point = Def.Id == "spit" ? BossTactics.SpitTarget(ctx) : ctx.HeroPos;
+        action.Dir = MathX.NormalizeOr(action.Point - ctx.Self.Pos, ctx.DirToHero);
+    }
+
     public ActionStatus Tick(in EnemyCtx ctx, ref PartSlot slot, ref ActionState action)
     {
         var self = ctx.Self;
         // 연사 도중에도 첫 발과 같은 거리를 확보한다. 후퇴한 틱만큼 파도 시계를 늦춰 빠진 탄을 몰아 쏘지 않는다.
-        if (_actions is [Barrage { Params: { KeepDistance: true } shot }] && Def.RangeBand is [var min, ..] &&
+        if (_actions is [Barrage { Params: { KeepDistance: true } shot } fan] && Def.RangeBand is [var min, ..] &&
             action.Stage != 2)
         {
             if (action.Stage == RetreatShot.EscapeStage)
@@ -166,15 +180,19 @@ public sealed class PatternAbility : IAbilityPart
                 ctx.AdvanceClip();
                 return RetreatShot.FireWhileMoving(ctx, ref action, shot.Projectile.Def, shot.Damage);
             }
-            action.Dir = ctx.DirToHero;
             if (Vector2.DistanceSquared(self.Pos, ctx.World.Hero.Pos) < min * min)
             {
+                action.Dir = ctx.DirToHero;
                 if (action.Stage == 1) action.BeginTick++;
                 else if (Def.Telegraph is { } warning)
-                    action.T = MathF.Min(action.T, MathF.Max(0f, warning.Time - .15f));
+                    action.T = MathF.Min(action.T, MathF.Max(0f, warning.Time - MathF.Max(.15f, Def.AimLockLead)));
                 return RetreatShot.MakeSpace(ctx, ref action) == ActionStatus.Running
                     ? ActionStatus.Running : RetreatShot.BreakAway(ctx, ref action);
             }
+            var release = MathF.Max(Def.Telegraph?.Time ?? 0f,
+                ctx.EventTime(Clip, Def.EventFrame ?? 0) / MathF.Max(.001f, self.Anim.Rate));
+            if (!fan.LockBeforeRelease || action.Point != default || action.T < release - Def.AimLockLead)
+                action.Dir = ctx.DirToHero;
             action.Point = Vector2.Zero;
         }
         switch (action.Stage)
@@ -186,8 +204,7 @@ public sealed class PatternAbility : IAbilityPart
                 if (_committedShots && _actions[0] is Barrage { Params.LockAim: false } &&
                     Def.Telegraph is { } aim && action.T < aim.Time - Def.AimLockLead && (!Def.ClearSight || ctx.SeenClearly))
                 {
-                    action.Point = ctx.HeroPos;
-                    action.Dir = ctx.DirToHero;
+                    AimShot(ctx, ref action);
                 }
                 var eventT = ctx.EventTime(Clip, Def.EventFrame ?? 0);
                 var hasEvent = (Def.EventFrame ?? ctx.ClipInfo(Clip).EventFrame) > 0;
@@ -214,7 +231,7 @@ public sealed class PatternAbility : IAbilityPart
                         // 내려찍기·돌진·연격·촉수와 조준 고정 사격은 준비 동작에서 보인 방향을 유지한다.
                         action.BeginTick = ctx.Tick;
                         if (_actions.Length == 0 || _actions[^1] is not (Dash or RoyalCombo or Tendril or MeleeSlam { Params.Radius: not null }
-                            or Barrage { Params.LockAim: true } or Barrage { Params.CommitOnWarning: true }))
+                            or Barrage { Params.LockAim: true } or Barrage { Params.CommitOnWarning: true } or Barrage { LockBeforeRelease: true }))
                             action.Dir = ctx.DirToHero;
                         for (var i = 0; i < _actions.Length; i++)
                         {
@@ -280,22 +297,33 @@ public sealed class PatternSequence(SequenceDef def, PatternAbility[] steps, Pat
         var k = Index(slot);
         var approach = def.Steps[k].Approach;
         var inner = new PartSlot();
-        if (approach > 0f && (ctx.DistToHero > approach || !ctx.World.Nav.ProjectileLineClear(ctx.Self.Pos, ctx.HeroPos)))
+        var tactics = ctx.Self.Tactics;
+        var blocked = tactics is not null && steps[k].Actions is [.., Dash dash] && BossTactics.Blocked(ctx, dash);
+        if (blocked || approach > 0f && (ctx.DistToHero > approach || !ctx.World.Nav.ProjectileLineClear(ctx.Self.Pos, ctx.HeroPos)))
         {
             slot.Timer += ctx.Dt;
-            if (ranged is not null && slot.Timer >= RangedDelay)
+            // 회복·시전 중이거나 호위가 붙었으면 추격을 일찍 접는다. 이미 시작한 예고·반격 시간은 줄이지 않는다.
+            var delay = tactics switch
+            {
+                _ when k > 0 && steps[k - 1].Actions is [.., Dash] => RangedDelay,
+                { Opening: true } or { Supported: true } => .35f,
+                { Kiting: true } or { Wounded: true } => .55f,
+                _ => RangedDelay,
+            };
+            if (ranged is not null && slot.Timer >= delay)
             {
                 if (slot.LastRanged)
                 {
                     slot.Timer = 0f;
-                    Next(ref slot, k, ctx.DistToHero);
+                    Next(ref slot, k, ctx);
                     return false;
                 }
+                slot.Timer = RangedDelay;
                 return ranged.TryBegin(ctx, ref inner, ref action);
             }
             if (slot.Timer >= ChaseLimit)
             {
-                Next(ref slot, k, ctx.DistToHero);
+                Next(ref slot, k, ctx);
                 slot.Timer = 0f;
             }
             return false;
@@ -315,12 +343,15 @@ public sealed class PatternSequence(SequenceDef def, PatternAbility[] steps, Pat
         slot.Cooldown = completed.Wait;
         slot.Fired = completed.Rest;
         slot.LastRanged = active == ranged;
-        Next(ref slot, k, ctx.DistToHero);
+        Next(ref slot, k, ctx);
+        // 돌진 직후 비어 있는 사거리를 오래 쫓지 않는다. 근접권에 돌아오면 원래 연격을 쓴다.
+        if (active.Actions is [.., Dash] && ranged is not null && def.Steps[slot.Counter] is { Approach: > 0f, PairNext: false })
+            slot.Timer = RangedDelay - .15f;
         return ActionStatus.Done;
     }
 
-    // 짝지은 두 공격만 거리순으로 바꾼다. 미뤄 둔 칸도 반드시 소진해 연계기와 반격 시간을 보존한다.
-    private void Next(ref PartSlot slot, int k, float distance)
+    // 짝지은 두 공격만 바꾼다. 미뤄 둔 칸도 반드시 소진해 연계기와 반격 시간을 보존한다.
+    private void Next(ref PartSlot slot, int k, in EnemyCtx ctx)
     {
         if (slot.Pair == PairOrder.SecondFirst)
         {
@@ -335,7 +366,11 @@ public sealed class PatternSequence(SequenceDef def, PatternAbility[] steps, Pat
         var first = def.Steps[next];
         var second = def.Steps[next + 1];
         if (second.Pattern == def.Steps[k].Pattern) return;
-        if (first.Approach > 0f ? distance > first.Approach : distance <= second.Approach)
+        var meleeFirst = ctx.DistToHero <= MathF.Max(first.Approach, second.Approach);
+        // 돌진 직후의 연계는 보존한다. 그 외에는 호위가 길을 막을 때 탄막을 먼저 쓴다.
+        if (steps[k].Actions is not [.., Dash] && ctx.Self.Tactics is { Supported: true, Wounded: false })
+            meleeFirst = false;
+        if (meleeFirst != (first.Approach > 0f))
         {
             slot.Counter++;
             slot.Pair = PairOrder.SecondFirst;

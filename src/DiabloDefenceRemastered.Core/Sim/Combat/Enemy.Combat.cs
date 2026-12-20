@@ -11,7 +11,7 @@ public sealed partial class Enemy
     public float GuardDamage;
     public bool GuardBroken;
     public int RuptureTick = -1, SeverTick = -1;
-    public Vector2 SeverPos;
+    public Vector2 SeverPos, SeverFacing;
     public int DamageStage, DamageTick;
     public float TendrilDamage;
     public bool TendrilBroken => SeverTick >= 0;
@@ -78,7 +78,7 @@ public sealed partial class Enemy
         GuardDamage = 0f;
         GuardBroken = false;
         RuptureTick = SeverTick = -1;
-        SeverPos = default;
+        SeverPos = SeverFacing = default;
         DamageStage = DamageTick = 0;
         TendrilDamage = 0;
         SlowTime = SlowPct = StunTime = StunImmuneTime = 0f;

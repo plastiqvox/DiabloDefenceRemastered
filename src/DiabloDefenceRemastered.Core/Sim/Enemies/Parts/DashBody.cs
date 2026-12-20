@@ -44,7 +44,8 @@ public static class DashBody
         var self = ctx.Self;
         ctx.AdvanceClip();
         var reach = ctx.Contact + Slack;
-        if (!action.Hit && !ctx.World.Hero.Dead && MathX.DistanceSqToSegment(ctx.HeroPos, action.From, self.Pos) <= reach * reach)
+        if (!action.Hit && !ctx.World.Hero.Dead && MathX.DistanceSqToSegment(ctx.HeroPos, action.From, self.Pos) <= reach * reach &&
+            ctx.World.Nav.ProjectileLineClear(self.Pos, ctx.HeroPos))
         {
             action.Hit = true;
             ctx.HitHero(damage, action.Dir, 0f, DamageCause.Charge);
@@ -93,6 +94,9 @@ public sealed record DashParams
     public bool Reaim { get; init; } = true;
     public DashTailParams? Tail { get; init; }
     public DashEndSlamParams? EndSlam { get; init; }
+    /// <summary>마지막 돌진을 마친 자리에 표적이 남아 있을 때만 준비하는 근접 후속타.</summary>
+    public MeleeSlamParams? FollowUp { get; init; }
+    public float FollowUpTime { get; init; } = .7f;
 }
 
 /// <summary>
@@ -100,10 +104,12 @@ public sealed record DashParams
 /// 시간 또는 막힐 때까지(0.1s 뒤 <c>MoveBlockedTime &gt; 0.05</c> 면 그 돌진만 끝). <c>chain</c> 이면 사이에 <c>chain_pause</c> 동안 서서 줄 예고(<c>reaim</c> 이면 그때 주인공 쪽),
 /// <c>tail</c> 이면 양옆 꼬리 탄, <c>end_slam</c> 이면 마지막 돌진의 줄 예고가 시작되는 틱에 끝 자리(<c>PlacementResolver.Throw</c>)에 원 예고 + 폭발.
 /// 예고 방향으로 출발한다. <c>TurnDegrees</c>가 있으면 초반에만 경로를 보정한다. 끝 내려찍기는 예약한 지점을 유지한다.
-/// 상태: <c>Count</c> = 몇 번째, <c>Sub</c> = 0 줄 예고 / 1 달림 / 2 회복, <c>T</c>, <c>Point</c> = 지난 꼬리 자리, <c>From</c> = 지난 틱 자리, <c>Hit</c>.
+/// 상태: <c>Count</c> = 몇 번째, <c>Sub</c> = 0 줄 예고 / 1 달림 / 2 회복 / 3 후속타 준비, <c>T</c>, <c>Point</c> = 지난 꼬리 자리, <c>From</c> = 지난 틱 자리, <c>Hit</c>.
 /// </summary>
 public sealed class Dash(DashParams p) : IEnemyAction, IDamageInfo
 {
+    public const byte WindingUp = 3;
+    private readonly MeleeSlam? _followUp = p.FollowUp is { } slam ? new MeleeSlam(slam) : null;
     /// <summary>끝 내려찍기 예고가 돌진 끝보다 더 남는 시간(초, 6.20 ⑦).</summary>
     public const float SlamAfter = 0.15f;
 
@@ -129,6 +135,13 @@ public sealed class Dash(DashParams p) : IEnemyAction, IDamageInfo
     {
         var self = ctx.Self;
         action.T += ctx.Dt;
+        if (action.Sub == WindingUp)
+        {
+            self.Intent = MoveIntent.Hold;
+            if (action.T + 1e-4f < p.FollowUpTime) return ActionStatus.Running;
+            _followUp!.Begin(ctx, ref action);
+            return Recover(self, ref action);
+        }
         if (action.Sub == 2)
         {
             self.Intent = MoveIntent.Hold;
@@ -148,16 +161,25 @@ public sealed class Dash(DashParams p) : IEnemyAction, IDamageInfo
         self.Intent = MoveIntent.Straight(action.Dir, p.Speed / MathF.Max(1f, self.MoveSpeed));
         DashBody.Step(ctx, ref action, ctx.FinalDamage(p.Damage));
         Tail(ctx, ref action);
-        if (action.T + 1e-4f < p.Time && !(action.T > 0.1f && self.MoveBlockedTime > 0.05f)) return ActionStatus.Running;
+        var blocked = action.T > 0.1f && self.MoveBlockedTime > 0.05f;
+        if (action.T + 1e-4f < p.Time && !blocked) return ActionStatus.Running;
 
         if (action.Count + 1 >= Math.Max(1, p.Chain))
         {
-            if (p.Recovery <= 0f) return ActionStatus.Done;
-            self.Intent = MoveIntent.Hold;
-            self.Anim.Play(ClipKind.Idle, loop: true);
-            action.Sub = 2;
-            action.T = 0f;
-            return ActionStatus.Running;
+            // 실제 정지 위치에서 판단한다. 일단 예고한 뒤에는 표적을 따라가지 않는다.
+            if (self.MoveBlockedTime <= 0f && _followUp?.AreaRadius is { } radius && ctx.DistToHero <= radius + ctx.World.Hero.Radius
+                && ctx.SeenClearly && ctx.World.Nav.ProjectileLineClear(self.Pos, ctx.HeroPos))
+            {
+                self.Intent = MoveIntent.Hold;
+                action.Dir = ctx.DirToHero;
+                action.Sub = WindingUp;
+                action.T = 0f;
+                ctx.PlayClip(ClipKind.Attack);
+                ctx.World.Spawner.SpawnTelegraph(new TelegraphSpawn(null, TelegraphShape.Circle, self.Pos, self.Pos,
+                    radius, p.FollowUpTime, Faction.Enemy, self.Id));
+                return ActionStatus.Running;
+            }
+            return Recover(self, ref action);
         }
         // 다음 돌진: 서서 줄 예고(그때 주인공 쪽), 마지막이면 끝 자리 원 예고도
         action.Count++;
@@ -168,6 +190,16 @@ public sealed class Dash(DashParams p) : IEnemyAction, IDamageInfo
         self.Anim.Play(ClipKind.Idle, loop: true);
         LineTelegraph(ctx, self.Pos, action.Dir, p.ChainPause);
         if (action.Count == p.Chain - 1) SpawnEndSlam(ctx, self.Pos, action.Dir, p.ChainPause);
+        return ActionStatus.Running;
+    }
+
+    private ActionStatus Recover(Enemy self, ref ActionState action)
+    {
+        if (p.Recovery <= 0f) return ActionStatus.Done;
+        self.Intent = MoveIntent.Hold;
+        self.Anim.Play(ClipKind.Idle, loop: true);
+        action.Sub = 2;
+        action.T = 0f;
         return ActionStatus.Running;
     }
 

@@ -14,6 +14,43 @@ internal sealed class GraveSweep : IDisposable
 
     public void Clear() => _ribbon.Clear();
 
+    // 끝이 실제로 지난 길만 짧게 남긴다. 벽에 막혔다가 다시 나온 구간을 잔상으로 잇지 않는다.
+    public void AddLash(GraphicsDevice device, WorldFrame frame, Enemy e, Vector2 origin, float alpha, float time, Tendril lash)
+    {
+        const float lifetime = .13f;
+        if (time <= 0 || time >= Tendril.Sweep + lifetime) return;
+        const int segments = 22;
+        Span<Vector2> line = stackalloc Vector2[Tendril.Segments + 1];
+        Span<Vector2> outer = stackalloc Vector2[segments + 1], inner = stackalloc Vector2[segments + 1];
+        Span<float> heights = stackalloc float[segments + 1];
+        float start = MathF.Max(0, time - lifetime), end = MathF.Min(time, Tendril.Sweep);
+        int outerCount = 0, innerCount = 0;
+        const int middle = Tendril.Segments * 3 / 5;
+        for (int i = 0; i <= segments; i++)
+        {
+            float t = float.Lerp(start, end, (float)i / segments);
+            int count = lash.Path(frame.World.Nav, origin, e.Action.Dir, t, line);
+            heights[i] = TendrilArt.TipHeight(t);
+            if (count == line.Length) outer[outerCount++] = line[^1] - Vector2.UnitY * heights[i];
+            else outerCount = 0;
+            if (count > middle) inner[innerCount++] = line[middle] - Vector2.UnitY * (heights[i] + 5f);
+            else innerCount = 0;
+        }
+        _edge ??= Edge(device);
+        float power = alpha * (end - start) / lifetime;
+        Stroke(outer[..outerCount], heights[^outerCount..], 1f);
+        Stroke(inner[..innerCount], heights[^innerCount..], .66f);
+
+        void Stroke(ReadOnlySpan<Vector2> trail, ReadOnlySpan<float> lifts, float weight)
+        {
+            if (trail.Length < 2) return;
+            Span<float> widths = stackalloc float[trail.Length - 1];
+            for (int i = 0; i < widths.Length; i++) widths[i] = 1 + 2.4f * i / widths.Length;
+            _ribbon.Add(trail, widths, _edge, power * weight, e.Id.Key, origin.Y, widthScale: weight,
+                groundPlane: true, tint: new Color(255, 110, 87), pointLifts: lifts, stretchTexture: true);
+        }
+    }
+
     public void Add(GraphicsDevice device, WorldFrame frame, Enemy e, Vector2 origin, float alpha, float interpolation,
                     RoyalCombo? combo = null, float firstWindup = 0f, ChaseMelee? melee = null)
     {

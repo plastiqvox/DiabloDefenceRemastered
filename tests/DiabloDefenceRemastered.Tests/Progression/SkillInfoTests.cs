@@ -26,17 +26,17 @@ public class SkillInfoTests
     public void Passive_ShowsLevelTotals_AndNextLevel()
     {
         var w = NewWorld();
-        w.Hero.Passives[0] = new PassiveSlot { Def = w.Defs.Passives.Get("blink_mastery"), Level = 3 };
+        w.Hero.Passives[0] = new PassiveSlot { Def = w.Defs.Passives.Get("blink_mastery"), Level = 2 };
         var tip = SkillInfo.Passive(w, 0)!;
-        Assert.Equal("Lv 3 / 5", tip.Sub);
-        Assert.Equal(["대시 거리 +12", "최대 스태미나 +20", "회피 무적 +0.05초"], tip.Lines);   // levels 앞 셋의 합
-        Assert.Equal(["대시 거리 +12"], tip.Next);                                            // Lv4 항목
+        Assert.Equal("Lv 2 / 3", tip.Sub);
+        Assert.Equal(["회피 시 스태미나 소모 감소", "회피 소모 감소 +2"], tip.Lines);
+        Assert.Equal(["회피 소모 감소 +1"], tip.Next);
 
-        w.Hero.Passives[1] = new PassiveSlot { Def = w.Defs.Passives.Get("fire_mastery"), Level = 5 };
+        w.Hero.Passives[1] = new PassiveSlot { Def = w.Defs.Passives.Get("fire_mastery"), Level = 3 };
         var max = SkillInfo.Passive(w, 1)!;
         Assert.Equal("Lv MAX", max.Sub);
-        Assert.Equal("화염 주문·화상 피해 증가", max.Lines[0]);   // desc 먼저(2026-12-03 패시브 재편 — 정복자 → 화염 숙련)
-        Assert.Equal("화염 피해 +50%", max.Lines[1]);           // per_level 0.10 × 5
+        Assert.Equal("화염 주문과 화상 피해 증가", max.Lines[0]);
+        Assert.Equal("화염 피해 +7%", max.Lines[1]);
         Assert.Empty(max.Next);
         Assert.Null(SkillInfo.Passive(w, 2));
     }
@@ -119,15 +119,15 @@ public class SkillInfoTests
         var hero = w.Hero;
         var p = w.Defs.Passives;
 
-        // 2026-12-03 패시브 재편: 쿨·켜짐이 있는 패시브는 수호자뿐(정복자 중첩·주문 칼날 창은 없앰)
+        var shield = new PassiveDef { Id = "test_shield", PerLevel = new Dictionary<StatKey, float> { [StatKey.GuardShieldPct] = 0.06f } };
         hero.GuardCooldown = 40f;
-        var guard = Procs.View(hero, p.Get("guardian_rune"));
+        var guard = Procs.View(hero, shield);
         Assert.Equal((40f, Procs.GuardCooldown, 0f), (guard.Cooldown, guard.CooldownMax, guard.Active));   // 보호막이 없으면 켜짐 0
         hero.Shield = 10f;
         hero.ShieldTime = 1f;
-        Assert.True(Procs.View(hero, p.Get("guardian_rune")).Glow);
+        Assert.True(Procs.View(hero, shield).Glow);
 
-        Assert.Equal(default, Procs.View(hero, p.Get("ember_burst")));   // 상태 없는 발동
+        Assert.Equal(default, Procs.View(hero, p.Get("guard")));   // 상태 없는 발동
         Assert.Equal(default, Procs.View(hero, p.Get("blink_mastery")));
     }
 }

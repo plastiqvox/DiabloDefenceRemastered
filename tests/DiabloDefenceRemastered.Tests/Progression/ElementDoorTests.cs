@@ -53,9 +53,9 @@ public class ElementDoorTests
         Assert.False(d.Rewards.Get("reward_start_spell").Cards!.ElementTag);
         Assert.False(d.Rewards.Get("reward_upgrade").Cards!.ElementTag);
         Assert.Equal(0.7f, d.Rules.Rooms!.Rewards.ElementOwnedChance, 3);
-        // 원소마다 숙련 하나 + 연계 하나
+        // 원소마다 숙련 하나
         foreach (var el in new[] { Element.Fire, Element.Cold, Element.Lightning })
-            Assert.Equal(2, d.Passives.All.Count(p => p.Element == el));
+            Assert.Equal(1, d.Passives.All.Count(p => p.Element == el));
         Assert.Null(d.Passives.Get("element_cross").Element);
         Assert.Null(d.Passives.Get("blink_mastery").Element);
 
@@ -88,7 +88,7 @@ public class ElementDoorTests
     {
         var (w, p) = NewWorld(("firebolt", 2));
         var elixir = w.Defs.Rewards.Get("reward_elixir");
-        // 이정표 전(2026-12-04 — 원소 연계는 블랙애시 첫 처치 뒤): 냉기 패시브는 냉기 숙련 하나, 나머지 둘은 원소 없는 것
+        // 이정표 전후 모두 냉기 패시브는 냉기 숙련 하나, 나머지 둘은 원소 없는 것
         w.Combat.Rewards.Add(new PendingReward(elixir, OfferSource.Tome, null, Element.Cold));
         var early = p.RewardOffer();
         Assert.Equal("cold_mastery", early.Cards[0].Id);
@@ -101,8 +101,8 @@ public class ElementDoorTests
             w.Combat.Rewards.Add(new PendingReward(elixir, OfferSource.Tome, null, Element.Cold));
             var offer = p.RewardOffer();
             Assert.Equal(3, offer.Cards.Count);
-            Assert.Equal(["cold_mastery", "shatter"], offer.Cards.Take(2).Select(c => c.Id).Order());   // 냉기 둘 먼저
-            Assert.Null(CardElement(w.Defs, offer.Cards[2]));                                          // 셋째는 원소 없는 패시브(불·번개 아님)
+            Assert.Equal("cold_mastery", offer.Cards[0].Id);
+            Assert.All(offer.Cards.Skip(1), c => Assert.Null(CardElement(w.Defs, c)));
             p.SkipReward();
         }
     }

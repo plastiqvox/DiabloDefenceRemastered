@@ -1,0 +1,126 @@
+using DiabloDefenceRemastered.Core.Nav;
+
+namespace DiabloDefenceRemastered.Core.Sim.Enemies.Parts;
+
+// 개체별 전투 기억. 입력과 남은 자원은 보지 않고 시야 안에서 끝난 회피와 진행 중인 동작만 센다.
+internal sealed class BossTactics(int drinks)
+{
+    private int _drinks = drinks, _drinkTick = -1000, _dashTick = -1000;
+    private int _casting, _far, _nextScan, _shotTick = -1000, _pressureUntil;
+    private Vector2 _lastDash;
+    private int _dodgeStreak;
+    private string? _last, _previous;
+    private bool _lastDelayed;
+
+    public Vector2 Dodge { get; private set; }
+    public Vector2 Escape { get; private set; }
+    public bool Trapped { get; private set; }
+    public bool Opening { get; private set; }
+    public bool Kiting { get; private set; }
+    public bool Supported => Escape != Vector2.Zero;
+    public bool Wounded { get; private set; }
+
+    public void Observe(in EnemyCtx ctx)
+    {
+        var w = ctx.World;
+        var hero = w.Hero;
+        Wounded = ctx.Self.Hp <= ctx.Self.MaxHp * .3f;
+        bool drank = w.RunStats.PotionsDrunk > _drinks;
+        _drinks = w.RunStats.PotionsDrunk;
+        if (ctx.Decoy is not null || !ctx.SeenClearly || !w.Nav.ProjectileLineClear(ctx.Self.Pos, hero.Pos))
+        {
+            _casting = _far = 0;
+            Opening = Trapped = Kiting = false;
+            Dodge = Escape = default;
+            _nextScan = 0;
+            return;
+        }
+
+        if (hero.LandingTick == ctx.Tick)
+        {
+            _dodgeStreak = ctx.Tick - _dashTick <= 6 * World.TicksPerSecond && Vector2.Dot(_lastDash, hero.BlinkDir) >= .8f
+                ? _dodgeStreak + 1 : 1;
+            _lastDash = hero.BlinkDir;
+            _dashTick = ctx.Tick;
+        }
+        // 같은 방향으로 세 번 피할 때마다 한 번은 예측을 쉬어 반격할 여지를 둔다.
+        Dodge = _dodgeStreak >= 2 && _dodgeStreak % 3 != 0 && ctx.Tick - _dashTick <= 5 * World.TicksPerSecond ? _lastDash : default;
+        if (drank) _drinkTick = ctx.Tick;
+        _casting = hero.SpellCast > 0f || hero.ChannelSlot >= 0 ? _casting + 1 : 0;
+        Opening = ctx.Tick - _drinkTick is >= 15 and < 90 || _casting >= 15;
+        _far = ctx.DistToHero >= 210f ? _far + 1 : 0;
+        // 주문 발사는 적 판단 뒤에 처리되므로 지난 틱에 실제로 나간 것만 본다.
+        if (_far > 0 && hero.CastReleaseTick >= 0 && hero.CastReleaseTick == ctx.Tick - 1)
+        {
+            if (ctx.Tick - _shotTick <= 2 * World.TicksPerSecond) _pressureUntil = ctx.Tick + World.TicksPerSecond;
+            _shotTick = ctx.Tick;
+        }
+        Kiting = _far >= World.TicksPerSecond * 2 || _far > 0 && ctx.Tick < _pressureUntil;
+
+        // 0.2초마다 가장 가까이 붙은 자기 소환수와 독늪을 확인한다.
+        if (ctx.Tick < _nextScan) return;
+        _nextScan = ctx.Tick + 12;
+        Escape = default;
+        var best = 115f * 115f;
+        foreach (var ally in w.Enemies.Items)
+        {
+            if (ally.Summoner != ctx.Self.Id || !ally.IsAlive || ally.Life != LifeState.Active || ally.Stunned) continue;
+            var delta = hero.Pos - ally.Pos;
+            if (delta.LengthSquared() >= best || !w.Nav.ProjectileLineClear(ally.Pos, hero.Pos)) continue;
+            best = delta.LengthSquared();
+            Escape = MathX.NormalizeOr(delta, ctx.DirToHero);
+        }
+        Trapped = false;
+        if (ctx.Self.Def.Id != "rotfeast") return;
+        foreach (var pool in w.Hazards.Items)
+        {
+            if (pool.Removed || pool.Faction != Faction.Enemy || pool.CapGroup is not ("poison" or "rot_glob") || pool.TimeLeft < 1f) continue;
+            if (Vector2.Distance(hero.Pos, pool.Pos) > pool.Radius + 65f) continue;
+            if (!w.Nav.ProjectileLineClear(pool.Pos, hero.Pos)) continue;
+            Trapped = true;
+            break;
+        }
+    }
+
+    public void Remember(string? pattern) => (_previous, _last) = (_last, pattern);
+
+    public int Priority(string? id)
+    {
+        if (id is null) return 0;
+        int score = id == _last ? -6 : id == _previous ? -2 : 0;
+        return score + (id switch
+        {
+            "backstep" => 25,
+            "belly_rush" => (Trapped || Opening ? 8 : 0) + (Wounded ? 4 : 0),
+            "spit" => !Trapped && (Dodge != default || Kiting || Supported) ? 6 : 0,
+            "fire_rain" when Opening || Kiting => 9,
+            "fire_trap" when Supported || Dodge != default => 8,
+            "blazing_volley" when Wounded => 6,
+            _ => 0,
+        });
+    }
+
+    // 회피가 반복되거나 체력이 낮을 때 2타를 늦춘다. 두 연격에 연달아 쓰지는 않는다.
+    public bool DelaySecond()
+    {
+        _lastDelayed = !_lastDelayed && (Dodge != default || Wounded);
+        return _lastDelayed;
+    }
+
+    public static bool Blocked(in EnemyCtx ctx, Dash dash)
+    {
+        var reach = MathF.Min(dash.Length * .65f, ctx.DistToHero - ctx.Contact);
+        return reach > 0f && !ctx.World.Nav.HasClearLine(ctx.Self.Pos, ctx.Self.Pos + ctx.DirToHero * reach, ctx.Self.Radius);
+    }
+
+    // 부식액 중심을 한 번의 회피 거리보다 적게 옮긴다. 벽 너머나 골렘을 향한 유도는 하지 않는다.
+    public static Vector2 SpitTarget(in EnemyCtx ctx)
+    {
+        var hero = ctx.HeroPos;
+        if (ctx.Decoy is not null || ctx.Self.Tactics is not { } t) return hero;
+        var dir = t.Dodge != default ? t.Dodge : t.Escape;
+        if (dir == default) return hero;
+        var at = PlacementResolver.Throw(ctx.World.Nav, hero, dir, MathF.Min(48f, ctx.DistToHero * .22f), ctx.World.Hero.Radius);
+        return ctx.World.Nav.ProjectileLineClear(ctx.Self.Pos, at) ? at : hero;
+    }
+}

@@ -85,7 +85,14 @@ public sealed class Teleport(TeleportParams p) : IEnemyAction
         for (var i = 0; i < Math.Max(1, p.Tries); i++)
         {
             var angle = rng.Angle();
-            if (p.Flank && i < p.Tries * 3 / 4)
+            // 호위가 접근하면 반대편, 아니면 반복해서 피한 쪽부터 검사한다. 실패하면 기존 측면 후보로 돌아간다.
+            if (p.Flank && i < p.Tries / 2 && self.Tactics is { } tactics &&
+                (tactics.Supported || tactics.Dodge != default))
+            {
+                var side = tactics.Supported ? tactics.Escape : tactics.Dodge;
+                angle = MathF.Atan2(side.Y, side.X) + MathF.Sin(angle) * .32f;
+            }
+            else if (p.Flank && i < p.Tries * 3 / 4)
                 angle = (MathF.Cos(angle) < 0 ? MathF.PI : 0f) + MathF.Sin(angle) * .32f;
             var dir = MathX.FromAngle(angle);
             var wish = hero + dir * rng.Range(p.Min, p.Max);

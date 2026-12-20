@@ -197,6 +197,42 @@ public class ProcTests
     }
 
     [Fact]
+    public void CrossAppliesOncePerEnemyForEighteenTicks()
+    {
+        var t = World((StatKey.CrossPct, .5f));
+        var w = t.World;
+        var e = Tank(t);
+        var other = Tank(t, 200f);
+        var late = Tank(t, 250f);
+        Hit(w, e, 100f, Fire);
+        Assert.Equal(150f, Hit(w, e, 100f, Cold));
+        Assert.Equal(100f, Hit(w, e, 100f, Cold));
+        w.Tick += 17;
+        Assert.Equal(100f, Hit(w, other, 100f, Fire, DamageFlags.FromHazard));
+        Assert.Equal(100f, Hit(w, other, 100f, Cold, DamageFlags.Splash));
+        Assert.Equal(150f, Hit(w, other, 100f, Cold));
+        w.Tick++;
+        Assert.Equal(100f, Hit(w, late, 100f, Cold));
+    }
+
+    [Fact]
+    public void GuardCarriesSmallReductionsAcrossRealHits()
+    {
+        var t = World((StatKey.DamageReduction, .02f));
+        var w = t.World;
+        w.Hero.Stats[StatKey.Armor] = 0f;
+        w.Hero.Hp = 100f;
+        var resolve = new DamageResolveSystem();
+        for (var i = 0; i < 5; i++)
+        {
+            w.Hero.InvulnTime = 0f;
+            w.Damage.Add(new DamageRequest(EntityId.Hero, EntityId.None, Faction.Enemy, 10f, 0f, 0f, -1, default, 0f, DamageFlags.None));
+            resolve.Tick(w);
+        }
+        Assert.Equal(51f, w.Hero.Hp);
+    }
+
+    [Fact]
     public void ManaOnKill_GuardianShield()
     {
         var t = World((StatKey.ManaOnKill, 7f), (StatKey.GuardShieldPct, 0.2f));

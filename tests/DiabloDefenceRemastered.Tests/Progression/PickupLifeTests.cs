@@ -71,10 +71,10 @@ public class PickupLifeTests
             Assert.Equal(kind is "potion_stack" or "mana_potion_stack" or "rejuv_potion_stack" or "surge" or "magnet", hasLife);
         }
         var ups = RealData.Read("rules/meta.json")["rules"]!["meta"]!["upgrades"]!.AsArray();
-        var reach = ups.Single(u => (string?)u!["id"] == "meta_tk_reach")!;
+        var reach = ups.Single(u => (string?)u!["id"] == "growth_tk_reach")!;
         Assert.Equal("adria", (string?)reach["npc"]);
         Assert.True((float)reach["stats"]!["pickup_pct"]! > 0f);
-        var hold = ups.Single(u => (string?)u!["id"] == "meta_tk_hold")!;
+        var hold = ups.Single(u => (string?)u!["id"] == "growth_tk_hold")!;
         Assert.True((float)hold["pickup_life"]! > 0f);
     }
 }

@@ -9,7 +9,7 @@
       "max_level": 8,
       "base": { "speed": 460, "range": 400, "place": 80, "knockback": 15, "burst_interval": 0.5, "heads": 3 },
       "levels": {
-        "damage":   [16, 18, 20, 22, 25, 28, 31, 35],
+        "damage":   [17, 19, 22, 25, 29, 33, 37, 42],
         "duration": [8, 8, 9, 9, 10, 10, 11, 12],
         "cooldown": [12, 12, 11.4, 11.4, 10.8, 10.8, 10.2, 9.6] } }
   ],

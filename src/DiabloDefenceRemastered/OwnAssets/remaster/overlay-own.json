@@ -293,6 +293,22 @@
                       "scale":  4
                   },
                   {
+                      "path":  "own/heroes/staff_action.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/heroes/staff_action.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/heroes/staff_response.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/heroes/staff_response.json",
+                      "scale":  4
+                  },
+                  {
                       "path":  "own/heroes/staff_mobility.png",
                       "scale":  4
                   },
@@ -306,6 +322,10 @@
                   },
                   {
                       "path":  "own/heroes/staff_unified_p2.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/heroes/staff_unified_p3.png",
                       "scale":  4
                   },
                   {

@@ -1,5 +1,6 @@
 using DiabloDefenceRemastered.Core.Data.Loading;
 using DiabloDefenceRemastered.Core.Modules;
+using DiabloDefenceRemastered.Core.Sim.Progression;
 using DiabloDefenceRemastered.Core.Sim.Projectiles;
 using DiabloDefenceRemastered.Core.Sim.Weapons;
 using DiabloDefenceRemastered.Tests.Combat;
@@ -10,9 +11,15 @@ namespace DiabloDefenceRemastered.Tests.Weapons;
 public class FireboltTests
 {
     [Theory]
-    [InlineData(1, 1, 1)]
-    [InlineData(8, 2, 2)]
-    public void Firebolt_HitsEachTargetWithFlightDirectionAndNoSpriteOrDotTrail(int level, int count, int pierce)
+    [InlineData(1, 1)]
+    [InlineData(2, 1)]
+    [InlineData(3, 2)]
+    [InlineData(4, 2)]
+    [InlineData(5, 3)]
+    [InlineData(6, 3)]
+    [InlineData(7, 3)]
+    [InlineData(8, 3)]
+    public void Firebolt_EachBoltStopsAtFirstTargetWithDirectionalImpact(int level, int count)
     {
         var context = GameModules.CreateContext();
         var data = DataLoader.Load(RealData.Dir, context.Parts, context.Validators);
@@ -27,19 +34,33 @@ public class FireboltTests
         Assert.True(pattern.Fire(w, 0, ref w.Hero.Weapons[0], WeaponStats.Resolve(spell, level, w.Hero.Stats, pattern)));
         var bolts = w.Projectiles.Items.ToArray();
         Assert.Equal(count, bolts.Length);
+        if (count == 3) Assert.Contains(bolts, b => MathF.Abs(b.Vel.Y) < .001f && b.Vel.X > 0f);
         var bolt = bolts[0];
+        var baseDamage = bolt.Damage;
         Assert.Null(bolt.Def.Sprite);
         Assert.Equal(LightFx.None, bolt.Def.Light!.Fx);
         var first = test.AddEnemy(bolt.Pos + new Vector2(8f, 0f), "zombie");
-        var second = test.AddEnemy(bolt.Pos + new Vector2(64f, 0f), "zombie");
+        test.AddEnemy(bolt.Pos + new Vector2(64f, 0f), "zombie");
         var system = new ProjectilesSystem();
-        for (w.Tick = 1; w.Tick <= 10; w.Tick++) system.Tick(w);
+        for (w.Tick = 1; w.Tick <= 15; w.Tick++)
+        {
+            system.Tick(w);
+            w.Projectiles.Compact();
+        }
         var hits = w.Presentation.Effects.AsSpan().ToArray().Where(fx => fx.ProjectileId == "pj_firebolt").ToArray();
-        Assert.Equal(count * pierce, hits.Length);
-        Assert.Equal(count, hits.Count(hit => hit.Pos == first.Pos));
-        Assert.Equal(pierce == 2 ? count : 0, hits.Count(hit => hit.Pos == second.Pos));
+        Assert.Equal(0, w.Projectiles.Items.Length);
+        Assert.Equal(count, hits.Length);
+        var damage = w.Damage.Requests.AsSpan().ToArray();
+        Assert.Equal(count, damage.Length);
+        Assert.All(damage, d =>
+        {
+            Assert.Equal(first.Id, d.Target);
+            Assert.Equal(baseDamage, d.Amount);
+        });
+        Assert.DoesNotContain(SkillInfo.Weapon(w, 0)!.Lines, line => line.Contains("관통"));
         foreach (var hit in hits)
         {
+            Assert.Equal(first.Pos, hit.Pos);
             Assert.Equal("firebolt_hit", hit.Def.Procedural);
             Assert.Null(hit.Def.Sprite);
             Assert.Equal(LightFx.None, hit.Def.Light!.Fx);

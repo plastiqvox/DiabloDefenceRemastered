@@ -139,11 +139,11 @@ public struct ActionState
     public int BeginTick;
     /// <summary>몇 번째 돌진(<c>dash</c> 연속, 0부터) 또는 탄막 준비·연사 중 후퇴한 틱 수.</summary>
     public int Count;
-    /// <summary>여러 틱 동작의 안쪽 단계(<c>dash</c>: 0 줄 예고 / 1 달림).</summary>
+    /// <summary>여러 틱 동작의 안쪽 단계(dash는 0 줄 예고 / 1 달림, royal_combo는 1이면 지연 2타).</summary>
     public byte Sub;
     /// <summary>
     /// 지난 틱 자리(돌진 몸통의 지나간 길 판정 — <c>Enemy.PrevPos</c> 는 BeginTick 이 EnemyThink 앞에서 지금 자리로 덮어 쓰므로 따로 둔다) /
-    /// 빈틈 벽의 줄 기준 주인공 자리(첫 파도 틱). 보스 묶음 A 가 더함(WP4 소유 형).
+    /// 빈틈 벽의 줄 기준 주인공 자리(첫 파도 틱) / 무덤지기 투척의 조준 보정량.
     /// </summary>
     public Vector2 From;
 

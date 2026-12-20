@@ -12,6 +12,7 @@ public sealed partial class Enemy
     public EnemyKit Kit = null!;
     public PartSlots Parts;
     public ActionState Action;
+    internal Enemies.Parts.BossTactics? Tactics;
     /// <summary>지금 페이즈(0 = 정의 <c>patterns</c>, k = <c>phases[k-1]</c>).</summary>
     public int PhaseIdx;
     public MoveOrder Order;
@@ -19,6 +20,9 @@ public sealed partial class Enemy
     internal bool WaitForTurn;
     internal MoveIntent? GroupMove;
     internal int LastGroupAttack;
+    internal Vector2 WallExit;
+    internal int WallExitUntil;
+    internal int WallRetryTick;
     /// <summary>호위가 따르는 대장.</summary>
     public EntityId Leader;
     /// <summary>불러낸 적(소환 상한 세기).</summary>
@@ -73,12 +77,15 @@ public sealed partial class Enemy
     {
         Kit = null!;
         Parts.Clear();
+        Tactics = null;
         Action = ActionState.None;
         PhaseIdx = 0;
         Order = default;
         WaitForTurn = false;
         GroupMove = null;
         LastGroupAttack = -1;
+        WallExit = default;
+        WallExitUntil = WallRetryTick = 0;
         Leader = EntityId.None;
         Summoner = EntityId.None;
         Source = SpawnSource.Interval;

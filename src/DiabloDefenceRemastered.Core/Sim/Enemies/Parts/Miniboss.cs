@@ -2,6 +2,29 @@ using DiabloDefenceRemastered.Core.Nav;
 
 namespace DiabloDefenceRemastered.Core.Sim.Enemies.Parts;
 
+internal static class MinibossTactics
+{
+    // 후보를 살펴볼 때는 쿨다운이나 한 번뿐인 소환을 소비하지 않는다. 동점은 정의 순서다.
+    public static int PickPattern(in EnemyCtx ctx, int[] abilities)
+    {
+        var self = ctx.Self;
+        var distance = ctx.DistToHero;
+        int best = -1, high = int.MinValue;
+        foreach (int i in abilities)
+        {
+            if (self.Kit.Part(self.PhaseIdx, i) is not PatternAbility p || !p.CanBegin(ctx, self.Parts[i])) continue;
+            if (p.Def.HpOnce is not null) return i;
+            if (self.Tactics is not null && p.Actions is [Dash dash] && BossTactics.Blocked(ctx, dash)) continue;
+            var score = self.Tactics?.Priority(p.Def.Id) ?? 0;
+            if (p.Def.PreferredRange is [var near, var far] && distance >= near && distance <= far) score += 4;
+            if (score <= high) continue;
+            best = i;
+            high = score;
+        }
+        return best;
+    }
+}
+
 public sealed record DevourParams
 {
     public float Radius { get; init; }
@@ -105,7 +128,7 @@ public sealed class RetreatShot(RetreatShotParams p) : IEnemyAction, IDamageInfo
 
     private static Vector2 EscapeDirection(in EnemyCtx ctx, Vector2 away, bool diagonal = false)
     {
-        // 등 뒤가 막혀 있으면 대각선, 그다음 옆쪽의 열린 길을 고른다. 이동 자체는 일반 벽 충돌을 따른다.
+        // 착지 후에도 사선과 다음 퇴로가 열려 있는 쪽을 고른다. 이동 자체는 일반 벽 충돌을 따른다.
         var from = ctx.Self.Pos;
         var chosen = Vector2.Zero;
         var angle = MathF.Atan2(away.Y, away.X);
@@ -116,7 +139,14 @@ public sealed class RetreatShot(RetreatShotParams p) : IEnemyAction, IDamageInfo
             var dir = MathX.FromAngle(angle + turn * MathF.PI / 4f);
             var end = PlacementResolver.Throw(ctx.World.Nav, from, dir, Speed * Duration, ctx.Self.Radius);
             float penalty = Math.Abs(Math.Abs(turn) - (diagonal ? 1 : 0));
-            var score = Vector2.Distance(from, end) * (1f - .14f * penalty);
+            var length = Vector2.Distance(from, end);
+            if (length <= 0f) continue;
+            var nav = ctx.World.Nav;
+            var score = length * (1f - .14f * penalty);
+            if (!nav.ProjectileLineClear(end, ctx.HeroPos)) score *= .45f;
+            if (!nav.HasClearLine(end, end + dir * 64f, ctx.Self.Radius)) score *= .72f;
+            if (ctx.Self.Tactics is { } tactics)
+                score -= Vector2.Dot(dir, tactics.Dodge) * 24f;
             if (score <= best) continue;
             best = score;
             chosen = dir;

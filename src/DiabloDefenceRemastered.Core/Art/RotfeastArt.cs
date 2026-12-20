@@ -1,4 +1,5 @@
 using DiabloDefenceRemastered.Core.Sim.Enemies.Parts;
+using static DiabloDefenceRemastered.Core.Art.OssuaryMotion;
 
 namespace DiabloDefenceRemastered.Core.Art;
 
@@ -9,21 +10,53 @@ public static class RotfeastArt
     private const int Brace = 1, Roar = 2, Lunge = 3, Inhale = 12, Down = 16, Rise = 17;
     public const int Maul = 18, Feast = Maul + 4;
 
+    // 원래 보행 시계 24칸에 좌우 발 접지 4장과 중간 보폭 8장을 순서대로 배치한다.
+    private static ReadOnlySpan<int> Stride =>
+        [4, Walk, Walk + 1, 5, Walk + 2, Walk + 3, 6, Walk + 4, Walk + 5, 7, Walk + 6, Walk + 7];
+
+    // 넘어질 때는 빠르게, 손을 짚고 체중을 옮길 때는 천천히.
+    public static int Recovery(float progress) => progress switch
+    {
+        < .045f => GetUp, < .09f => GetUp + 1, < .18f => GetUp + 2,
+        < .29f => GetUp + 3, < .48f => GetUp + 4,
+        < .58f => GetUp + 5, < .78f => GetUp + 6,
+        < .86f => GetUp + 7, < .94f => GetUp + 8, _ => 0
+    };
+
+    public static int Death(float elapsed) => elapsed switch
+    {
+        < .06f => 8, < .12f => Fall, < .17f => Fall + 1, < .22f => 9,
+        < .27f => Fall + 2, < .32f => Fall + 3, < .37f => Fall + 4, < .41f => 10,
+        < .45f => Fall + 5, < .49f => Fall + 6, < .53f => Fall + 7, _ => 11
+    };
+
     public static int Pose(Enemy e, PatternAbility? pattern)
     {
         ref readonly var a = ref e.Action;
         if (a.Active && e.Kit.Part(e.PhaseIdx, a.PartIndex) is Devour)
         {
-            if (!a.Hit) return a.T < .17f ? Brace : Feast;
+            // 실제로 잡기 전에는 손에 소환수가 나타나지 않는다.
+            if (!a.Hit) return a.T < .17f ? Brace : a.T < .46f ? Feast : Eat;
             float bite = (a.T - Devour.GrabTime) / Devour.SwallowTime;
-            return Feast + (bite < .28f ? 1 : bite < .65f ? 2 : 3);
+            return bite switch
+            {
+                < .14f => Eat + 1, < .29f => Feast + 1, < .43f => Eat + 2,
+                < .64f => Feast + 2, < .85f => Feast + 3, _ => Eat + 3
+            };
         }
+        if (pattern?.Actions is [Dash rush] && a.Sub == Dash.WindingUp)
+            return SlamWindup(a.T / rush.Params.FollowUpTime);
         if (pattern is { Def.Id: "slam" })
         {
             var attack = e.CurrentSprites.Clips.Attack!;
             float strikeFrame = e.Anim.Time / (attack.FrameTime ?? e.CurrentSprites.FrameTime);
             float impact = (attack.EventFrame ?? 8) - 1;
-            return Maul + (a.Stage == 0 ? (strikeFrame < impact * .4f ? 0 : 1) : strikeFrame < impact + 2.5f ? 2 : 3);
+            if (a.Stage == 0)
+                return SlamWindup(strikeFrame / Math.Max(1, impact));
+            return (strikeFrame - impact) switch
+            {
+                < 1.45f => Maul + 2, < 2.45f => Slam + 3, < 3.6f => Slam + 4, _ => Maul + 3
+            };
         }
         if (pattern != null)
         {
@@ -36,8 +69,7 @@ public static class RotfeastArt
                 }
                 if (a.Sub == 2)
                 {
-                    float remaining = dash.Params.Recovery - a.T;
-                    return remaining switch { > .63f => Down, > .33f => Rise, > .12f => Brace, _ => 0 };
+                    return Recovery(a.T / dash.Params.Recovery);
                 }
                 // 2회 보폭. 다리가 교차할 때마다 중간 자세를 거친다.
                 return ((int)(a.T * 8 / dash.Params.Time) % 4) switch { 0 => 13, 2 => 15, _ => 14 };
@@ -56,8 +88,14 @@ public static class RotfeastArt
         if (e.Anim.Clip != ClipKind.Walk || e.CurrentSprites.Clips.Walk is not { } walk) return 0;
         int count = walk.Sprite.Def.Frames;
         int frame = e.Anim.Frame(walk.FrameTime ?? e.CurrentSprites.FrameTime, count);
-        return 4 + frame * 4 / Math.Max(1, count);
+        return Stride[frame * Stride.Length / Math.Max(1, count)];
     }
+
+    private static int SlamWindup(float progress) => progress switch
+    {
+        < .18f => Maul, < .35f => Slam, < .50f => Slam + 1,
+        < .84f => Maul + 1, _ => Slam + 2
+    };
 
     // 정면, 좌전방, 왼쪽 순서. 뒷모습은 장기 대신 등 쪽 손상 표시의 기준으로만 쓴다.
     private static readonly (Vector2 Front, Vector2 Diagonal, Vector2 Side)[] Navel =
@@ -90,7 +128,18 @@ public static class RotfeastArt
     public static Vector2 BellyOffset(Enemy e, int pose)
     {
         int dir = FacingMath.ToColumn(e.Facing, 8);
-        var points = Navel[pose];
+        var points = pose switch
+        {
+            >= Walk and < Fall => Navel[4 + (pose - Walk) / 2],
+            Slam => Navel[Maul], Slam + 1 or Slam + 2 => Navel[Maul + 1],
+            Slam + 3 => Navel[Maul + 2], Slam + 4 => Navel[Maul + 3],
+            >= Eat and < Eat + 4 => Navel[Feast + pose - Eat],
+            GetUp => Navel[15], GetUp + 1 => Navel[Rise],
+            GetUp + 2 or GetUp + 3 or GetUp + 4 => Navel[Down],
+            GetUp + 5 or GetUp + 6 => Navel[Rise],
+            GetUp + 7 => Navel[Brace], GetUp + 8 => Navel[0],
+            _ => Navel[pose]
+        };
         var at = dir switch { 1 or 7 => points.Diagonal, 2 or 6 => points.Side, _ => points.Front };
         if (dir > 4) at.X = -at.X;
         return at * e.Def.Scale;

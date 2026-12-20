@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string]$Source, [string]$RushSource, [switch]$BossOnly)
+param([Parameter(Mandatory)][string]$Source, [string]$RushSource, [switch]$BossOnly, [switch]$TroopsOnly)
 $ErrorActionPreference = 'Stop'
 Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @'
 using System;
@@ -14,7 +14,7 @@ public static class OssuaryActions
                      int[] ankle, int[] floor, params int[] poses)
     {
         bool boss = atlas.Width == 336 * 12;
-        int W = boss ? 336 : 256, H = boss ? 336 : 224;
+        int W = boss ? 336 : 256, H = W;
         if (boss) scale *= 1.5;
         using (var source = new Bitmap(file))
         for (int row = 0; row < 5; row++)
@@ -23,9 +23,12 @@ public static class OssuaryActions
             int i = poses[j];
             var crop = Rectangle.FromLTRB(x[i], y[row], x[i+1], y[row+1]);
             int pivot = ankle.Length > poses.Length ? ankle[row * poses.Length + j] : ankle[j];
-            var target = new Rectangle(W/2 + (int)Math.Round((crop.X - pivot) * scale),
-                                       (boss ? 300 : 200) + (int)Math.Round((crop.Y - floor[row]) * scale),
-                                       (int)Math.Round(crop.Width * scale), (int)Math.Round(crop.Height * scale));
+            // 2x troop anchors follow the idle feet, including the offset below the world origin.
+            double sx = boss ? scale : start == 0 ? .56 : .555;
+            int foot = boss ? 300 : 200 + (start == 0 ? KnifeGround : RollGround)[row];
+            var target = new Rectangle(W/2 + (int)Math.Round((crop.X - pivot) * sx),
+                                       foot + (int)Math.Round((crop.Y - floor[row]) * scale),
+                                       (int)Math.Round(crop.Width * sx), (int)Math.Round(crop.Height * scale));
             using (var cell = new Bitmap(W,H))
             using (var part = source.Clone(crop,PixelFormat.Format32bppArgb))
             {
@@ -33,7 +36,8 @@ public static class OssuaryActions
                 {
                     g.InterpolationMode = InterpolationMode.HighQualityBicubic;
                     g.PixelOffsetMode = PixelOffsetMode.Half;
-                    g.DrawImage(part,target);
+                    if (!boss && start == 0) PackArcher(g, part, target, crop, row*4+j);
+                    else g.DrawImage(part,target);
                 }
                 int pixels = 0;
                 for (int a=0; a<W; a+=2)
@@ -55,6 +59,32 @@ public static class OssuaryActions
                 }
             }
         }
+    }
+
+    static readonly int[] KnifeGround = {21,17,10,13,18};
+    static readonly int[] RollGround = {26,20,16,6,10};
+
+    // Skull sockets in knife.png. Keep the neck joint fixed and use one skull scale
+    // for every direction and every pose. The dagger and bow stay on the body layer.
+    static readonly Point[] Neck = {
+        new Point(163,77),new Point(425,71),new Point(703,74),new Point(963,77),
+        new Point(147,347),new Point(406,343),new Point(678,349),new Point(945,351),
+        new Point(148,618),new Point(405,616),new Point(663,619),new Point(939,622),
+        new Point(151,891),new Point(398,878),new Point(654,890),new Point(940,893),
+        new Point(156,1170),new Point(414,1154),new Point(675,1169),new Point(944,1172)
+    };
+    static void PackArcher(Graphics g, Bitmap part, Rectangle target, Rectangle crop, int index)
+    {
+        Point neck = Neck[index];
+        int split = neck.Y - crop.Y;
+        float joint = target.Y + split * target.Height / (float)part.Height;
+        float axis = (neck.X - crop.X) / (float)part.Width;
+        const float head = .475f;
+        var body = new RectangleF(target.X, joint, target.Width, target.Bottom - joint);
+        g.DrawImage(part, body, new RectangleF(0,split,part.Width,part.Height-split), GraphicsUnit.Pixel);
+        var skull = new RectangleF(target.X + axis*(target.Width-part.Width*head),
+            joint - split*head, part.Width*head, (split+2)*head);
+        g.DrawImage(part, skull, new RectangleF(0,0,part.Width,split+2), GraphicsUnit.Pixel);
     }
 
     // Keep the first twelve poses in their original cells. Six more poses fit below them within 4096.
@@ -95,26 +125,34 @@ public static class OssuaryActions
             a.Save(Path.Combine(output,"bosses/rotfeast_actions.png"),ImageFormat.Png);
         }
         if (bossOnly) return;
-        using (var b = new Bitmap(256*13,224*8))
+        BuildTroops(dir,output);
+        using (var wounds = new Bitmap(Path.Combine(dir,"wounds.png")))
+        using (var small = new Bitmap(wounds,384,256))
+            small.Save(Path.Combine(output,"monsters/ossuary_wounds.png"),ImageFormat.Png);
+    }
+
+    public static void BuildTroops(string dir, string output)
+    {
+        using (var b = new Bitmap(256*9,256*8))
         {
             Pack(b,Path.Combine(dir,"knife.png"),0,.60,
                 new[]{0,286,510,831,1122},new[]{0,280,555,823,1102,1402},
                 new[]{163,427,702,965, 158,429,704,966, 157,428,710,964, 155,427,709,963, 160,426,694,963},
                 new[]{255,532,805,1081,1353},0,1,2,3);
-            Pack(b,Path.Combine(dir,"captain.png"),4,.65,
-                new[]{0,271,551,798,1122},new[]{0,288,550,817,1083,1402},
-                new[]{157,434,691,968},new[]{280,545,812,1076,1362},0,1,2,3);
-            Pack(b,Path.Combine(dir,"roll.png"),8,.71,
+            Pack(b,Path.Combine(dir,"roll.png"),4,.625,
                 new[]{0,245,492,756,1035,1268},new[]{0,258,497,743,984,1241},
                 new[]{137,382,624,884,1136},new[]{231,473,718,958,1199},0,1,2,3,4);
             b.Save(Path.Combine(output,"monsters/ossuary_actions.png"),ImageFormat.Png);
         }
-        using (var wounds = new Bitmap(Path.Combine(dir,"wounds.png")))
-        using (var small = new Bitmap(wounds,384,256))
-            small.Save(Path.Combine(output,"monsters/ossuary_wounds.png"),ImageFormat.Png);
     }
 }
 '@
+$assets = (Resolve-Path "$PSScriptRoot/../src/DiabloDefenceRemastered/OwnAssets").Path
+if ($TroopsOnly) {
+    if ($BossOnly) { throw 'Choose either TroopsOnly or BossOnly' }
+    [OssuaryActions]::BuildTroops((Resolve-Path $Source).Path, $assets)
+    return
+}
 if (!$RushSource) { $RushSource = $Source }
-[OssuaryActions]::Build((Resolve-Path $Source).Path, (Resolve-Path "$PSScriptRoot/../src/DiabloDefenceRemastered/OwnAssets").Path,
+[OssuaryActions]::Build((Resolve-Path $Source).Path, $assets,
                         (Resolve-Path $RushSource).Path, $BossOnly.IsPresent)

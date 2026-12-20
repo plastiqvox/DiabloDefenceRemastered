@@ -25,6 +25,9 @@ public sealed class WeaponsSystem : ISimSystem
         Procs.Tick(world);   // 발동 패시브 시간·예약 피해(2026-11-15) — 무기 단계 맨 앞, 같은 틱 DamageResolve 가 처리
         var state = world.Combat;
         if (state.StatsDirty) HeroStats.Recompute(world);
+        if (hero.Stats[StatKey.ManaReserve] > 0f && hero.ChannelSlot < 0 && hero.SpellCastSlot < 0)
+            hero.ReserveTicks = Math.Min(WeaponStats.ReserveDelay, hero.ReserveTicks + 1);
+        else hero.ReserveTicks = 0;
         RegenMana(world, hero);
         var surge = state.SurgeTicks > 0 ? state.SurgePct : 0f;
         for (var i = 0; i < WeaponSlots.SlotCount; i++)
@@ -85,7 +88,7 @@ public sealed class WeaponsSystem : ISimSystem
 
     /// <summary>지금 쓸 수 있나(쿨 끝·마나 충분) — HUD 칸 흐리게·자동 조작 판단.</summary>
     public static bool CanCast(Hero hero, in WeaponSlot slot) =>
-        slot.Def is { } def && slot.Cooldown <= 1e-5f && hero.Mana + 1e-4f >= def.ManaCost;
+        slot.Def is { } def && slot.Cooldown <= 1e-5f && hero.Mana + 1e-4f >= WeaponStats.NextManaCost(def, hero);
 
     private static void CastActive(World world, Hero hero, int i, ref WeaponSlot slot, WeaponDef def, IFirePattern pattern, in WeaponStats stats)
     {
@@ -119,10 +122,13 @@ public sealed class WeaponsSystem : ISimSystem
         if (key < 0 || (world.Command.Buttons & SpellButtons[key]) == 0) return;
         // 다른 주문 시전·회피 중에는 새로 시작하지 않는다
         if (!idle || !CanCast(hero, slot)) return;
-        if (pattern is TeleportPattern && !TeleportPattern.CanStart(world)) return;
+        if (pattern is TeleportPattern && !TeleportPattern.CanStart(world, world.Command.Move)) return;
         world.Combat.KeyCasts++;
         // 누른 틱에 마나·스태미나와 쿨을 낸다(시전 중 다시 누르기·다른 칸과 겹치기 방지)
-        hero.Mana -= def.ManaCost;
+        var mana = WeaponStats.NextManaCost(def, hero);
+        hero.Mana -= mana;
+        hero.SpellManaPaid = stats.Channel ? 0f : mana;
+        hero.ReserveTicks = 0;
         hero.SpellStaminaPaid = HeroBlink.SpendForCast(world, def.ManaCost);
         hero.ManaIdle = 0f;
         if (stats.Channel)
@@ -150,7 +156,15 @@ public sealed class WeaponsSystem : ISimSystem
             Release(world, hero, i, ref slot, def, pattern, stats);
             return;
         }
-        hero.SpellCast = hero.SpellCastTotal = def.CastTime;
+        var duration = WeaponStats.CastTime(def, hero.Stats);
+        if (duration < def.CastTime)
+        {
+            var exact = MathF.Max(1f, duration * World.TicksPerSecond) - slot.CastTickCredit;
+            var ticks = MathF.Max(1f, MathF.Ceiling(exact - 1e-5f));
+            slot.CastTickCredit = MathF.Max(0f, ticks - exact);
+            duration = ticks * World.Dt;
+        }
+        hero.SpellCast = hero.SpellCastTotal = duration;
         hero.SpellCastSlot = i;
         hero.Anim.Play(def.CastClip, loop: false);
         hero.CastAnimSpell = def;
@@ -161,11 +175,13 @@ public sealed class WeaponsSystem : ISimSystem
     {
         slot.Pattern.Counter = 0;
         var paid = hero.SpellStaminaPaid;
+        var mana = hero.SpellManaPaid;
+        hero.SpellManaPaid = 0f;
         hero.SpellStaminaPaid = 0f;
         if (!pattern.Fire(world, i, ref slot, stats))
         {
             if (paid > 0f) hero.Stamina = MathF.Min(HeroBlink.MaxStamina(world), hero.Stamina + paid);
-            hero.Mana = MathF.Min(MathF.Max(0f, hero.Stats[StatKey.MaxMana]), hero.Mana + def.ManaCost);
+            hero.Mana = MathF.Min(MathF.Max(0f, hero.Stats[StatKey.MaxMana]), hero.Mana + mana);
             slot.Cooldown = 0f;
             return;
         }
@@ -204,7 +220,7 @@ public sealed class WeaponsSystem : ISimSystem
     /// <summary>시전을 끊는다(회피 대시). 낸 마나·스태미나와 쿨은 돌려주지 않는다.</summary>
     public static void CancelCast(Hero hero)
     {
-        hero.SpellCast = hero.SpellStaminaPaid = 0f;
+        hero.SpellCast = hero.SpellStaminaPaid = hero.SpellManaPaid = 0f;
         hero.SpellCastSlot = -1;
     }
 }

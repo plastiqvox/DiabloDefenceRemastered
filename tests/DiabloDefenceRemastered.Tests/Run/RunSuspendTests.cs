@@ -423,6 +423,9 @@ public class RunSuspendTests
         Assert.All(saved.Rooms, r => Assert.True(r.HpOut >= 0));
         Assert.Equal(saved.Stats.CombatTicks, saved.Rooms.Sum(r => r.CombatTicks));
 
+        // 19 이후의 능력치 키는 맨 뒤에만 추가했다. 기존 저장의 전투 이력을 유지한다.
+        var previous = new RunSession(defs, Modules(new FakeHeroCarry()), saved with { Format = 19 }, RunOptions.Default);
+        Assert.Equal(snapshot.Stats.Spells, previous.Run.Stats.Spells);
         var old = saved with { Format = 17, Stats = new RunStats() };
         old.Stats.DamageByWeapon[0] = 321;
         var resumed = new RunSession(defs, Modules(new FakeHeroCarry()), old, RunOptions.Default);
@@ -543,7 +546,7 @@ public class RunSuspendTests
     public void ShapeFingerprint_MatchesCurrentFormat_DamageByWeaponIsEight()
     {
         // 짐·RunStats(조각 포함)·FairnessCounters·RoomRecord·RunDepth·RunSnapshot 의 공개 멤버를 바꾸면 깨진다 → RunSnapshot.CurrentFormat 과 ShapeFingerprint 를 함께 올린다
-        Assert.Equal(18, RunSnapshot.CurrentFormat);   // 18: 결과 화면 통계, 17: StatKey 바람 연계, 16: StatKey 바람 숙련, 15: StatKey 패시브 재편, 14: StatKey.CritDamage, 13: StatKey.FrostSlow 없앰, 12: StatKey.ThornsDamage, 11: RoomRecord.Collapsed 없앰, 10: StatKey.BlinkInvuln, 9: StatKey 발동 패시브·CC, 8: 짐 마나·회복 물약, 7: 무기 그릇 8, 6: StatKey 마나 둘, 5: RunStats.Shards·DeathDefiance(영구 성장), 4: StatKey.BlinkDistance, 3 = 보스 묶음 B: StatKey 순간이동 키 셋(CarriedStat)·RunStats.Blinks (2 = v0.9 WP1g: 짐 장비·지갑·물약 칸·만렙 순번, GoldSpent·PotionsDrunk, RoomRecord 새 열, MerchantsMet)
+        Assert.Equal(20, RunSnapshot.CurrentFormat);   // 20: 마력 비축, 19: 보조 패시브·영구 성장, 18: 결과 화면 통계, 17: StatKey 바람 연계, 16: StatKey 바람 숙련, 15: StatKey 패시브 재편, 14: StatKey.CritDamage, 13: StatKey.FrostSlow 없앰, 12: StatKey.ThornsDamage, 11: RoomRecord.Collapsed 없앰, 10: StatKey.BlinkInvuln, 9: StatKey 발동 패시브·CC, 8: 짐 마나·회복 물약, 7: 무기 그릇 8, 6: StatKey 마나 둘, 5: RunStats.Shards·DeathDefiance(영구 성장), 4: StatKey.BlinkDistance, 3 = 보스 묶음 B: StatKey 순간이동 키 셋(CarriedStat)·RunStats.Blinks (2 = v0.9 WP1g: 짐 장비·지갑·물약 칸·만렙 순번, GoldSpent·PotionsDrunk, RoomRecord 새 열, MerchantsMet)
         Assert.Equal(RunSnapshot.ShapeFingerprint, RunSnapshot.ComputeShapeFingerprint());
         Assert.Equal(8, new RunStats().DamageByWeapon.Length);   // 무기 그릇 8(2026-11-15 액티브 4 + 자동 4 — 2026-11-29 자동을 없앴지만 그릇 수는 그대로)
         Assert.Null(typeof(RunStats).GetField("WeaponSlotCount"));    // v0.8.1: 상수 없앰

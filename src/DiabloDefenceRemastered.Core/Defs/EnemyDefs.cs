@@ -86,6 +86,8 @@ public sealed record EnemyDef : IDef
 public sealed record PatternDef
 {
     public string? Id { get; init; }
+    /// <summary>중간 보스가 여러 공격을 쓸 수 있을 때 우선하는 거리. 실제 사거리는 RangeBand로 제한한다.</summary>
+    public float[]? PreferredRange { get; init; }
     /// <summary>[최소, 최대] 거리.</summary>
     public float[]? RangeBand { get; init; }
     public float? Cooldown { get; init; }

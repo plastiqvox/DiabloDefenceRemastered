@@ -423,9 +423,9 @@ public sealed class HeroBlinkTests
         var mastery = defs.Passives.Get("blink_mastery");
         Assert.Equal("회피 숙련", mastery.Name);
         Assert.Equal("skill_icon_blink_mastery", mastery.Icon!.Sprite.Id);
-        Assert.Equal([StatKey.BlinkDistance, StatKey.BlinkCharges, StatKey.BlinkInvuln, StatKey.BlinkDistance, StatKey.BlinkRechargePct],
+        Assert.Equal([StatKey.DashCostDown, StatKey.DashCostDown, StatKey.DashCostDown],
                      mastery.Levels!.Select(l => Assert.Single(l).Key));
-        Assert.Equal([12f, 20f, 0.05f, 12f, 0.25f], mastery.Levels!.Select(l => Assert.Single(l).Value));
+        Assert.Equal([1f, 1f, 1f], mastery.Levels!.Select(l => Assert.Single(l).Value));
         Assert.Equal("최대 스태미나", defs.Rules.LevelUp!.StatLabels["blink_charges"].Label);
         Assert.Equal("snd_blink", defs.SoundBindings.Ui["blink"].Def.Id);
         Assert.False(defs.SoundBindings.Ui.ContainsKey("blink_denied"));

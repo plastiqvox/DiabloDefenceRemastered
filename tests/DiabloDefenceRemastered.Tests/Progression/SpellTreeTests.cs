@@ -7,6 +7,42 @@ namespace DiabloDefenceRemastered.Tests.Progression;
 public class SpellTreeTests
 {
     [Fact]
+    public void PassiveListMatchesRewardsAndShowsBlackashLocks()
+    {
+        var world = new World(RealArtDefs.Defs, 1);
+        world.Hero.PassiveSlotsOpen = 3;
+        var nodes = SpellTree.ReadPassives(world);
+        Assert.Equal(13, nodes.Count);
+        Assert.DoesNotContain(nodes, n => n.Skill.Trait || n.Skill.Blessing || n.Skill.Element == Element.Wind);
+        Assert.Equal(["element_cross", "guard", "mana_siphon"],
+            nodes.Where(n => !n.Available).Select(n => n.Skill.Id).Order(StringComparer.Ordinal));
+        Assert.All(nodes.Where(n => !n.Available), n => Assert.Equal("블랙애시 첫 처치", n.Requirement));
+        world.Options = world.Options with { Milestones = ["ms_blackash"] };
+        Assert.All(SpellTree.ReadPassives(world), n => Assert.True(n.Available));
+    }
+
+    [Fact]
+    public void PassivePreviewShowsTotalsWithoutChangingEquippedLevel()
+    {
+        var world = new World(RealArtDefs.Defs, 1);
+        world.Hero.PassiveSlotsOpen = 1;
+        var skill = world.Defs.Passives.Get("cold_mastery");
+        world.Hero.Passives[0] = new PassiveSlot { Def = skill, Level = 2 };
+        var nodes = SpellTree.ReadPassives(world);
+        Assert.Equal(2, Assert.Single(nodes, n => n.Learned).Level);
+        Assert.True(nodes.Single(n => n.Skill.Id == "vitality").Available);
+        foreach (var node in nodes)
+            for (var level = 1; level <= node.Skill.MaxLevel; level++)
+                Assert.True(SkillInfo.PassiveAtLevel(world, node.Skill, level).Lines.Count > 1);
+        var max = SkillInfo.PassiveAtLevel(world, skill, 3);
+        Assert.Contains("냉기 피해 +5%", max.Lines);
+        Assert.Contains("빙결 지속시간 +12%", max.Lines);
+        Assert.Empty(max.Next);
+        Assert.Equal(2, world.Hero.Passives[0].Level);
+        Assert.Equal(SkillInfo.Passive(world, 0)!.Lines, SkillInfo.PassiveAtLevel(world, skill, 2).Lines);
+    }
+
+    [Fact]
     public void FirstRoomShowsBothRoomAndMilestoneLocks()
     {
         var defs = RealArtDefs.Defs;

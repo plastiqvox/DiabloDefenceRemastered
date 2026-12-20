@@ -10,6 +10,23 @@ public class HeroLookArtTests
 {
     private static readonly string[] Keys = ["ln", "lu", "lt", "mn", "mu", "mt", "hn", "hu", "ht"];
 
+    [Theory]
+    [InlineData(ClipKind.Idle, 16, 1.6f)]
+    [InlineData(ClipKind.Walk, 16, .8f)]
+    [InlineData(ClipKind.Run, 16, .8f)]
+    [InlineData(ClipKind.Channel, 12, .6f)]
+    [InlineData(ClipKind.Die, 40, 2f)]
+    [InlineData(ClipKind.CastFire, 16, .8f)]
+    [InlineData(ClipKind.CastLightning, 16, .8f)]
+    [InlineData(ClipKind.CastMagic, 16, .8f)]
+    public void HeroCadence_KeepsBaseClipDuration(ClipKind kind, int frames, float duration)
+    {
+        var main = RealArtDefs.Defs.HeroClasses.Get("sorcerer").Sprites.Def;
+        var clip = main.Clips.Get(kind)!;
+        Assert.Equal(frames, clip.Sprite.Def.Frames);
+        Assert.Equal(duration, frames * (clip.FrameTime ?? main.FrameTime), 5);
+    }
+
     [Fact]
     public void RealSorcerer_NineKeys_EachSetSameTimingAsClassSet()
     {
@@ -45,6 +62,7 @@ public class HeroLookArtTests
             Assert.Equal(file, set.Clips.Channel!.Sprite.Def.File);
             Assert.Equal("run", set.Clips.Run!.Sprite.Def.Action);
             Assert.Equal("dash", set.Clips.Dash!.Sprite.Def.Action);
+            Assert.Equal(8, set.Clips.Dash.Sprite.Def.Frames);
             Assert.Equal(main.Clips.CastFire!.Phases, set.Clips.CastFire.Phases);
         }
     }

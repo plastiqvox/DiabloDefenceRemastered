@@ -46,6 +46,21 @@ public readonly record struct WeaponStats
     /// </summary>
     public bool Channel { get; init; }
     public float ManaPerSec { get; init; }
+
+    private static float ManaFactor(StatBlock stats) => Math.Clamp(1f - stats[StatKey.ManaCostPct], 0.1f, 1f);
+    public static float ManaCost(WeaponDef spell, StatBlock stats) => spell.ManaCost * ManaFactor(stats);
+    public const int ReserveDelay = 2 * World.TicksPerSecond;
+
+    // 마력 비축은 시전 시작 비용에만 적용한다. 유지 비용과 스킬 트리의 기본 비용은 그대로다.
+    public static float NextManaCost(WeaponDef spell, Hero hero)
+    {
+        var cost = ManaCost(spell, hero.Stats);
+        if (hero.ReserveTicks < ReserveDelay || spell.Pattern is "ward" or "curse" or "summon") return cost;
+        return MathF.Max(0f, cost - hero.Stats[StatKey.ManaReserve]);
+    }
+
+    public static float CastTime(WeaponDef spell, StatBlock stats) =>
+        spell.CastTime * Math.Clamp(1f - stats[StatKey.CastTimePct], 0.1f, 1f);
     /// <summary>장판 끝 터짐(2026-12-07 볼텍스 — 레벨 표 <c>burst_damage</c>, 0 = 없음)·터짐 반경(장판 반경 × <c>base.burst_share</c>, 기본 0.6)·띄우기 초(<c>base.burst_lift</c>).</summary>
     public float BurstDamage { get; init; }
     public float BurstRadius { get; init; }
@@ -110,7 +125,7 @@ public readonly record struct WeaponStats
             BounceRange = src.Get("bounce_range", 200f),
             Line = src.Get("line", 0f) > 0f,
             Channel = src.Get("channel", 0f) > 0f,
-            ManaPerSec = src.Get("mana_per_sec", 0f),
+            ManaPerSec = src.Get("mana_per_sec", 0f) * ManaFactor(stats),
             BurstDamage = src.Get("burst_damage", 0f),
             BurstRadius = radius * src.Get("burst_share", 0.6f),
             BurstLift = src.Get("burst_lift", 0f),

@@ -16,6 +16,71 @@ public sealed class AutoplayBlinkTests
         t.World.Spawner.SpawnProjectile(new EnemyProjectileSpawn(Bullet, t.Hero.Pos + offset, dir, 14, EntityId.None));
 
     [Fact]
+    public void Grave_throw_uses_blast_plus_one_hero_radius()
+    {
+        var t = BlinkKit.World();
+        var at = t.Hero.Pos + Vector2.UnitX * 60f;
+        t.World.Spawner.SpawnTelegraph(new TelegraphSpawn(null, TelegraphShape.Circle, at, at, 52f, .1f,
+            Faction.Enemy, EntityId.None, new BlastSpec(38f, 12)));
+        Assert.False(AutoplayPolicy.ShouldBlink(t.World, out _));
+        t.PlaceHero(at - Vector2.UnitX * 50f);
+        Assert.True(AutoplayPolicy.ShouldBlink(t.World, out _));
+    }
+
+    [Fact]
+    public void Circle_sprints_out_first_and_dashes_only_at_impact()
+    {
+        var t = BlinkKit.World();
+        var bot = new AutoplayPolicy(AutoplayVisit.None);
+        var center = t.Hero.Pos - new Vector2(20f, 0f);
+        t.World.Spawner.SpawnTelegraph(new TelegraphSpawn(null, TelegraphShape.Circle, center, center, 90f, 1f, Faction.Enemy, EntityId.None));
+        var cmd = bot.Next(t.World);
+        Assert.Equal(Vector2.UnitX, cmd.Move);
+        Assert.True(cmd.Buttons.HasFlag(CommandButtons.Sprint));
+        Assert.False(cmd.Buttons.HasFlag(CommandButtons.Blink));
+        t.AppTick(cmd);
+        Assert.True(t.Hero.Sprinting);
+        t.World.Telegraphs.Items[0].TimeLeft = .1f;
+        cmd = bot.Next(t.World);
+        Assert.True(cmd.Buttons.HasFlag(CommandButtons.Blink));
+        Assert.False(cmd.Buttons.HasFlag(CommandButtons.Sprint));
+        t.AppTick(cmd);
+        Assert.True(t.Hero.BlinkInvulnTime > 0f);
+    }
+
+    [Fact]
+    public void Line_uses_open_side_and_reserves_one_dash()
+    {
+        var t = BlinkKit.World(nav: w => new WallXNav(w.Nav, w.MapSize.X * .5f + 20f));
+        var mid = t.Hero.Pos - Vector2.UnitX * 3f;
+        var span = Vector2.UnitY * 100f;
+        t.World.Spawner.SpawnTelegraph(new TelegraphSpawn(null, TelegraphShape.Line, mid - span, mid + span, 30f, .6f, Faction.Enemy, EntityId.None));
+        t.Hero.Stamina = 30f;
+        var bot = new AutoplayPolicy(AutoplayVisit.None);
+        var cmd = bot.Next(t.World);
+        Assert.Equal(-Vector2.UnitX, cmd.Move);
+        Assert.Equal(CommandButtons.None, cmd.Buttons & (CommandButtons.Sprint | CommandButtons.Blink));
+        t.World.Telegraphs.Items[0].TimeLeft = .1f;
+        Assert.True(bot.Next(t.World).Buttons.HasFlag(CommandButtons.Blink));
+    }
+
+    [Fact]
+    public void Friendly_removed_and_distant_warnings_are_ignored()
+    {
+        var t = BlinkKit.World();
+        var bot = new AutoplayPolicy(AutoplayVisit.None);
+        var pos = t.Hero.Pos;
+        var warning = new TelegraphSpawn(null, TelegraphShape.Circle, pos, pos, 100f, .1f, Faction.Enemy, EntityId.None);
+        t.World.Spawner.SpawnTelegraph(warning with { From = Faction.Hero });
+        t.World.Spawner.SpawnTelegraph(warning with { Pos = pos + Vector2.UnitX * 250f });
+        t.World.Spawner.SpawnTelegraph(warning);
+        t.World.Telegraphs.Items[2].Removed = true;
+        var cmd = bot.Next(t.World);
+        Assert.Equal(Vector2.Zero, cmd.Move);
+        Assert.Equal(CommandButtons.None, cmd.Buttons & (CommandButtons.Sprint | CommandButtons.Blink));
+    }
+
+    [Fact]
     public void HeadOnBullet_Blinks()
     {
         var t = BlinkKit.World();

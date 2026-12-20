@@ -8,7 +8,8 @@ public static class GhoulChargeArt
     public const string EyeEffect = "ghoul_eyes";
 
     private const float RestGlow = 0.18f, RushGlow = 0.78f;
-    public readonly record struct Pose(int Frame, float Height = 0f, Rgb Tint = default, float Alpha = 0f, float BodyGlow = 0f);
+    public readonly record struct Pose(int Frame, float Height = 0f, Rgb Tint = default, float Alpha = 0f,
+        float BodyGlow = 0f, int AirStep = 0);
 
     public static Pose Sample(Enemy e)
     {
@@ -60,7 +61,9 @@ public static class GhoulChargeArt
             var u = (time - takeoff) / duration;
             var peak = 26f * (duration / flight);
             var arc = 4f * u * (1f - u);
-            return new Pose(u < 0.45f ? 10 : 11, peak * arc, BodyGlow: RushGlow + (1f - RushGlow) * arc);
+            // 두 발을 차고 무릎을 접은 뒤 기존 10·11번으로 팔을 뻗는다. 낙하 시각과 높이는 그대로 둔다.
+            int step = u switch { < .15f => 1, < .31f => 2, < .45f => 3, < .78f => 4, _ => 5 };
+            return new Pose(u < 0.45f ? 10 : 11, peak * arc, BodyGlow: RushGlow + (1f - RushGlow) * arc, AirStep: step);
         }
         return new Pose(4 + (int)(time * 24f) % 6, BodyGlow: RushGlow);
     }

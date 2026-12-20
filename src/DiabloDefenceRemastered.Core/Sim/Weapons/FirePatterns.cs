@@ -746,6 +746,7 @@ internal sealed class GroundPoolPattern : IFirePattern
             }
             var h = HeroShots.Pool(world, slotIndex, def.Effect ?? def.BaseWeapon?.Def.Effect, at, stats.Radius, stats.Duration, stats.HitInterval,
                                    stats.Damage, stats.DamagePct);
+            h.SpellWall = stats.Line;
             if (stats.BurstDamage > 0f)
             {
                 // 끝날 때 터짐(2026-12-07 볼텍스 — 사용자 "끌어모아 터뜨림"): 끌어모은 가운데에서 바람 터짐(돌개바람 그림)

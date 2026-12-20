@@ -80,6 +80,7 @@ public static class Elements
     {
         if (!e.IsAlive || time <= 0f) return;
         time += MathF.Max(0f, w.Hero.Stats[StatKey.FreezeTime]);   // 냉기 숙련(2026-12-03)
+        time *= 1f + w.Hero.Stats[StatKey.FreezeDurationPct];
         Procs.Stun(e, time);
         if (e.Stunned)
         {

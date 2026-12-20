@@ -73,6 +73,8 @@ public sealed class Barrage(BarrageParams p) : IEnemyAction, IDamageInfo
     public const float MinRange = 40f;
 
     public BarrageParams Params => p;
+    // 거리를 벌리는 단발 부채 사격은 발사 직전 방향을 고정하되 시야 검사는 유지한다.
+    public bool LockBeforeRelease => p.KeepDistance && !p.Reaim && p.Shape == BarrageShape.Fan;
     public bool Enabled(in EnemyCtx ctx) => (!p.RequiresTendril || !ctx.Self.TendrilBroken) &&
         (!p.Rupture || ctx.SeenClearly);
     public float? BaseDamage => p.Damage;

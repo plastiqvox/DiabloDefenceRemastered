@@ -68,13 +68,13 @@ public class StatCardTests
     }
 
     [Fact]
-    public void RealData_StartingDexterityKeepsBothOriginalBonuses()
+    public void RealData_HasteOnlyReducesCooldown()
     {
         var w = CombatKit.World(RealDefs.Value).World;
-        w.Options = w.Options with { MetaRanks = new Dictionary<string, int> { ["meta_dexterity"] = 2 } };
+        w.Options = w.Options with { MetaRanks = new Dictionary<string, int> { ["growth_haste"] = 3 } };
         MetaProgress.ApplyStart(w);
-        Assert.Equal(0.15f, w.Hero.Stats[StatKey.CooldownPct], 4); // 마력 친화 5% + 시작 민첩 2단계
-        Assert.Equal(0.08f, w.Hero.Stats[StatKey.MovePct], 4);
+        Assert.Equal(0.14f, w.Hero.Stats[StatKey.CooldownPct], 4); // 마력 친화 5% + 신속한 시전 9%
+        Assert.Equal(0f, w.Hero.Stats[StatKey.MovePct], 4);
         Assert.Equal(0f, w.Hero.Stats[StatKey.BlinkDistance]);
     }
 

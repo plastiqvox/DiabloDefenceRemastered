@@ -27,18 +27,20 @@ namespace DiabloDefenceRemastered.Scenes;
 /// <item>보스 체력바 — 네 줄 배치와 우두머리 등급.</item>
 /// <item>보스 체력바 — 중간 보스의 피격 잔량과 빈 상태 반복.</item>
 /// <item>등불 — 실제 HUD에서 점차 작아지는 불길·잔불과 버프별 색상 비교.</item>
-/// <item>스펠 트리 — 습득한 주문의 현재 레벨과 다음 단계.</item>
-/// <item>스펠 트리 — 잠긴 주문의 해금 조건과 레벨 미리보기.</item>
+/// <item>스킬 트리 — 습득한 주문의 현재 레벨과 다음 단계.</item>
+/// <item>스킬 트리 — 잠긴 주문의 해금 조건과 레벨 미리보기.</item>
 /// <item>결과 화면 주문 분석.</item>
 /// <item>결과 화면 성장 기록.</item>
 /// <item>결과 화면 방 메달 설명.</item>
+/// <item>스킬 트리 — 습득한 패시브의 누적 효과.</item>
+/// <item>스킬 트리 — 잠긴 패시브의 해금 조건.</item>
 /// </list>
 /// 쪽이 바뀔 때 <c>PREVIEW ui page=&lt;k&gt; …</c> 로그 한 줄.
 /// </summary>
 public sealed class UiPreviewScene(AppServices app) : IScene
 {
     public const int PageTicks = 60;
-    public const int Pages = 20;
+    public const int Pages = 22;
 
     private readonly GameFlow _flow = GameFlow.Of(app);
     private readonly Hud _hud = new(app);
@@ -105,6 +107,8 @@ public sealed class UiPreviewScene(AppServices app) : IScene
         17 => "result_spells",
         18 => "result_growth",
         19 => "result_room",
+        20 => "passive_tree",
+        21 => "passive_tree_locked",
         _ => "result",
     };
 
@@ -209,6 +213,13 @@ public sealed class UiPreviewScene(AppServices app) : IScene
                 SampleBuild(hero);
                 _tree = new SpellTreeView(w, page == 15 ? "firebolt" : "frozen_orb");
                 break;
+            case 20:
+            case 21:
+                hero.PassiveSlotsOpen = 3;
+                hero.Passives[0] = new PassiveSlot { Def = w.Defs.Passives.Get("cold_mastery"), Level = 2 };
+                hero.Passives[1] = new PassiveSlot { Def = w.Defs.Passives.Get("vitality"), Level = 1 };
+                _tree = new SpellTreeView(w, page == 20 ? "cold_mastery" : "mana_siphon");
+                break;
             case 8:
                 hero.Hp = 100f;
                 FullEquipment(hero);
@@ -254,7 +265,7 @@ public sealed class UiPreviewScene(AppServices app) : IScene
         if (defs.Weapons.TryGet("blizzard", out var spell)) hero.Weapons[0] = new WeaponSlot { Def = spell, Level = 2 };
         if (defs.Weapons.TryGet("firebolt", out var bolt)) hero.Weapons[1] = new WeaponSlot { Def = bolt, Level = 3 };
         var k = 0;
-        foreach (var (id, level) in (ReadOnlySpan<(string, int)>)[("fire_mastery", 3), ("ember_burst", 2), ("element_cross", 1), ("guardian_rune", 2)])
+        foreach (var (id, level) in (ReadOnlySpan<(string, int)>)[("fire_mastery", 3), ("mana_saving", 2), ("element_cross", 1), ("guard", 2)])
             if (defs.Passives.TryGet(id, out var pd)) hero.Passives[k++] = new PassiveSlot { Def = pd, Level = level };
         hero.GuardCooldown = 40f;
         hero.Shield = 20f;

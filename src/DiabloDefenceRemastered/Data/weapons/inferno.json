@@ -10,7 +10,7 @@
       "base": { "speed": 215, "range": 160, "knockback": 1, "burst_interval": 0.02,
                 "channel": 1, "mana_per_sec": 16, "depleted_cooldown": 2.4, "channel_move_mul": 0, "turn_rate": 200 },
       "levels": {
-        "damage":   [2.2, 2.7, 3.2, 3.8, 4.5, 5.3, 6.2, 7.2],
+        "damage":   [2.4, 3, 3.7, 4.5, 5.4, 6.5, 7.7, 9],
         "cooldown": [0.4, 0.4, 0.35, 0.35, 0.3, 0.3, 0.25, 0.25],
         "count":    [1, 1, 1, 1, 1, 1, 1, 1],
         "pierce":   [99, 99, 99, 99, 99, 99, 99, 99],

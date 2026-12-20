@@ -105,7 +105,7 @@ public sealed record HudModel
                 ? Math.Clamp((hero.Mana + hero.ManaHeal.Remaining) / hero.Stats[StatKey.MaxMana], 0f, 1f) : -1f,
             Stamina = hero.Stamina,
             MaxStamina = HeroBlink.MaxStamina(world),
-            DashCost = blink?.Cost ?? 0f,
+            DashCost = blink is null ? 0f : HeroBlink.Cost(hero, blink),
             Dashing = hero.DashTime > 0f,
             Sprinting = hero.Sprinting,
             BlinkDenied = world.Tick - hero.BlinkDeniedTick < Hud.BlinkDeniedTicks,
@@ -867,10 +867,11 @@ public sealed class Hud(AppServices app) : IWorldBound
             var channel = stats.Channel && stats.ManaPerSec > 0f;
             var channeling = channel && hero.ChannelSlot == i;
             // 모자람: 쓰기 시작에는 mana_cost(채널도 처음에 냄), 채널 중이면 한 틱 소모
-            var shortMana = channeling ? hero.Mana < stats.ManaPerSec * World.Dt : cool <= 0f && hero.Mana < spell.ManaCost;
+            var manaCost = Core.Sim.Weapons.WeaponStats.NextManaCost(spell, hero);
+            var shortMana = channeling ? hero.Mana < stats.ManaPerSec * World.Dt : cool <= 0f && hero.Mana < manaCost;
             if (shortMana) c.Fill(box, Theme.Black, 0.45f);
-            var cost = channel ? string.Create(Inv, $"{stats.ManaPerSec:0}/s") : spell.ManaCost.ToString("0", Inv);
-            if (channel || spell.ManaCost > 0f)
+            var cost = channel ? string.Create(Inv, $"{stats.ManaPerSec:0.#}/s") : manaCost.ToString("0.#", Inv);
+            if (channel || manaCost > 0f)
             {
                 var size = c.MeasureText(cost, ManaCostText);
                 var at = new Vector2(box.X0 + 2, box.Y1 - size.Y - 1);

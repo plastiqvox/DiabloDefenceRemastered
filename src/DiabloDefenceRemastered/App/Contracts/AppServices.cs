@@ -102,6 +102,9 @@ public interface ISaveService
     int ActClears(string actId) => 0;
     /// <summary>넘은 해금 이정표 ID(2026-12-04 — save.json <c>milestones</c>, gdd 74.5). 기본 구현 = 없음(시험용 가짜 저장).</summary>
     IReadOnlyCollection<string> Milestones => [];
+    WeaponDef[] PendingSpells => [];
+    bool ChooseSpell(string id) => false;
+    bool ResetProgression() => false;
     /// <summary>끝난 판(죽음·승리) 기록이 하나라도 있나(2026-11-22 — 첫 판 개념 순서·마을 메뉴). 기본 구현 = 참(시험용 가짜 저장은 첫 판이 아님).</summary>
     bool AnyRunEnded => true;
     /// <summary>

@@ -77,20 +77,23 @@ public sealed class HeroControlSystem : ISimSystem
         if (len > 1e-3f)
         {
             var dir = move / len;
-            hero.Facing = dir;
             if ((world.Command.Buttons & CommandButtons.Sprint) != 0 && !hero.Exhausted && hero.Stamina > 0f
                 && hero.ChannelSlot < 0 && hero.KnockbackTime <= 0f && world.Defs.Rules.Hero?.Blink is { } rules)
             {
                 hero.Sprinting = true;
                 hero.MoveSpeed *= rules.SprintMultiplier;
             }
+            var gait = hero.Sprinting ? ClipKind.Run : ClipKind.Walk;
+            hero.Footwork = Art.HeroFootwork.Next(hero, gait, dir, world.Tick);
+            hero.Facing = dir;
             hero.Intent = MoveIntent.Heading(dir, MathF.Min(1f, len));
-            Animate(world, hero, hero.Sprinting ? ClipKind.Run : ClipKind.Walk, loop: true);
+            Animate(world, hero, gait, loop: true);
         }
         else
         {
             hero.Intent = MoveIntent.Hold;
             var casting = IsCastClip(hero.Anim.Clip) && !hero.Anim.Done;
+            hero.Footwork = casting ? default : Art.HeroFootwork.Next(hero, ClipKind.Idle, hero.Facing, world.Tick);
             Animate(world, hero, casting ? hero.Anim.Clip : ClipKind.Idle, loop: !casting);
         }
     }

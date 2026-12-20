@@ -320,7 +320,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _fireCast.Update(world, heroDraw, _alphaInterp);
         _iceCrystals?.Begin(_room is not null ? _arena?.Iso : null);
         _poisonCloud?.Begin(Art.Store.Load(PoisonCloudArt.TextureFile));
-        _skillArt.Begin(prim, Art.Store.Load(OssuarySkillArt.SacFile), Art.Store.Load(OssuaryPose.Wounds));
+        _skillArt.Begin(prim, Art.Store.Load(OssuaryPose.Wounds));
         _rotAcid?.Begin();
         _enemyMagic.Begin();
         _volumeFire?.Begin();
@@ -713,6 +713,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         {
             _shaderTried = true;
             _shaderLight = ShaderLight.TryLoad(device, _app.Log) ?? throw new InvalidOperationException("GGX 환경 조명 셰이더를 읽지 못했습니다. 로그를 확인하세요.");
+            _tendril.LoadGrowth(device, _app.Log);
+            _shaderLight.Growth = _tendril;
             _roomRenderer = RoomMeshRenderer.TryLoad(device, _app.Log);   // 실시간 3D 배경 시험판(2026-11-22)
             _shaderLight?.Attach(world.Arena);
             _hdr = HdrScene.TryLoad(device, _app.Log, _app.Options.Preview == "fireball") ?? throw new InvalidOperationException("HDR 필수 셰이더를 읽지 못했습니다. 로그를 확인하세요.");
@@ -831,33 +833,49 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     }
 
     /// <summary>발사 프레임을 적어도 이만큼 보인다(초) — 쏘자마자 걸으면 발사 자세가 한 번도 안 보였다.</summary>
-    private const float ReleaseHold = 0.08f;
+    private const float ReleaseHold = HeroResponse.ReleaseHold;
     /// <summary>마지막으로 시전하던 때 바라본 쪽(그리기만 — 발사 프레임 보장).</summary>
     private Vector2 _castFacing = new(0f, 1f);
 
-    /// <summary>
-    /// 지금 주인공 그림의 지팡이 끝(월드 px — 원화 메타 tips, 2026-12-03 지팡이 주인공). 그림에 tips 가 없거나 주인공이 안 보이면 null.
-    /// 주문 출발점(<see cref="StaffLaunch"/>)·시전 둘레 빛이 쓴다.
-    /// </summary>
+    // 광원과 본체가 같은 칸을 읽어야 지팡이 보석과 주문 시작점이 분리되지 않는다.
+    private (SpriteDef Sprite, SpriteHandle Handle, int Dir, int Frame, Vector2 Facing, float Alpha)? HeroFrame(World w)
+    {
+        if (_heroSet is not { } set || HeroPose(w, set) is not { } pose) return null;
+        if (_emerge is null && set.Clips.Dash?.Sprite.Id == "staff_dash")
+        {
+            float tick = w.Tick + _alphaInterp;
+            var response = HeroResponse.Sample(w.Hero, tick, _castFacing);
+            var action = HeroAction.Sample(w.Hero, pose.Clip, pose.Frame, pose.Facing, tick, response);
+            if ((action ?? response) is { } pick
+                && w.Defs.Sprites.TryGet(action.HasValue ? HeroAction.Sprite : HeroResponse.Sprite, out var extra)
+                && Art.TryGetSprite(extra, "", out var sheet))
+                return (extra, sheet, FacingMath.ToColumn(pick.Facing, extra.Directions), pick.Frame, pick.Facing, pose.Alpha);
+        }
+
+        var c = set.Clips.Get(pose.Clip) ?? set.Clips.Idle ?? set.Clips.Walk;
+        if (c is null || !c.Sprite.IsBound || !Art.TryGetSprite(c.Sprite.Def, "", out var handle)) return null;
+        var sprite = c.Sprite.Def;
+        var frame = pose.Frame >= 1 ? Math.Min(pose.Frame, sprite.Frames) : pose.Anim.Frame(c.FrameTime ?? set.FrameTime, sprite.Frames) + 1;
+        var dir = sprite.Directions > 1 ? FacingMath.ToColumn(pose.Facing, sprite.Directions) : 0;
+        return (sprite, handle, dir, frame, pose.Facing, pose.Alpha);
+    }
+
     private Vector2? HeroTip(World w, Vector2 heroDraw)
     {
-        if (_heroSet is not { } set || w.Hero.Dead || HeroPose(w, set) is not { } pose) return null;
-        var c = set.Clips.Get(pose.Clip) ?? set.Clips.Idle ?? set.Clips.Walk;
-        if (c is null || !c.Sprite.IsBound || !Art.TryGetSprite(c.Sprite.Def, "", out var handle) || handle.Action is not { } action) return null;
-        var sprite = c.Sprite.Def;
-        var frame1 = pose.Frame >= 1 ? Math.Min(pose.Frame, sprite.Frames) : pose.Anim.Frame(c.FrameTime ?? set.FrameTime, sprite.Frames) + 1;
-        var dir = sprite.Directions > 1 ? FacingMath.ToColumn(pose.Facing, sprite.Directions) : 0;
-        return action.TryTip(dir, frame1, out var tip) ? heroDraw + tip : null;
+        if (w.Hero.Dead || HeroFrame(w) is not { } f || f.Handle.Action is not { } action) return null;
+        return action.TryTip(f.Dir, f.Frame, out var tip) ? heroDraw + tip : null;
     }
 
     private void DrawHero(SpriteBatch batch, WorldFrame f)
     {
         var w = f.World;
         var hero = w.Hero;
-        if (_heroSet is not { } set || HeroPose(w, set) is not { } pose) return;
+        if (_heroSet is not { } set || HeroFrame(w) is not { } pose) return;
         HeroDrawFacing = pose.Facing;
         var alpha = pose.Alpha;
-        if (!UnitFrame(set, pose.Clip, pose.Anim, pose.Facing, "", 1f, f.HeroDraw, out var h, out var page, out var src, out var dest, pose.Frame)) return;
+        var h = pose.Handle;
+        if (!Art.Source(pose.Sprite, h, pose.Dir, pose.Frame, out var page, out var src, out var dest,
+            ArtScale.RoundToTarget(f.HeroDraw, _scale), 1f)) return;
         if (hero.DashTime > 0f && !hero.Dead)
         {
             var stride = hero.Pos - hero.PrevPos;
@@ -1055,6 +1073,12 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         var clip = charge.Frame > 0 ? ClipKind.Dash : e.Anim.Clip;
         var facing = charge.Frame > 0 ? e.Action.Dir : e.Facing;
         var frame = charge.Frame;
+        if (def.Id == "skeleton_captain" && e.Action.Active && e.Kit.Part(e.PhaseIdx, e.Action.PartIndex) is Rally)
+        {
+            clip = ClipKind.Attack;
+            frame = OssuaryPose.RallyFrame(e.Action.T);
+            facing = e.Action.Dir;
+        }
         if (e.Order.Kind == Core.Sim.Enemies.OrderKind.Rush && !e.Action.Active &&
             (e.Order.UntilTick - w.Tick) * World.Dt > .57f)
         {
@@ -1070,20 +1094,35 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         }
         if (!UnitFrame(e.CurrentSprites, clip, e.Anim, facing, def.Variant, def.Scale, lifted, out var h, out var page, out var src, out var dest, frame)) return;
         var tex = h.Pages[page];
-        var pose = OssuaryPose.Living(e, bossPattern);
+        bool backstep = def.Id == "blackash" && (airborne || retreat && e.Action.Stage == 0);
+        var pose = backstep ? OssuaryMotion.Backstep(!airborne, e.Action.T, e.Action.Hit)
+                            : OssuaryPose.Living(e, bossPattern, charge.AirStep);
+        var direction = def.Id == "rotfeast" || backstep ? facing : e.Action.Dir;
+        var anchor = ArtScale.RoundToTarget(lifted, _scale);
+        int cadence = pose >= OssuaryMotion.GetUp ? OssuaryCadence.RecoveryStart + pose - OssuaryMotion.GetUp
+                    : pose < 0 && frame == 0 ? OssuaryCadence.Sample(e, clip) : -1;
         if (bossPattern is { Def.Id: "judgment" or "last_judgment", Def.Telegraph: { Time: > 0 } slam } &&
             Art.Store.Peek(OssuaryPose.ArkenSlam) is { } atlas)
             OssuaryPose.ApplySlam(atlas, e, slam.Time, ArtScale.RoundToTarget(lifted, _scale), ref tex, ref src, ref dest);
-        else if (pose >= RotfeastArt.Maul || (def.Id == "blackash" && (airborne || retreat && e.Action.Stage == 0)))
+        else if (cadence >= 0)
+        {
+            if (Art.Store.Peek(cadence < OssuaryCadence.WailStart ? OssuaryPose.Heavy : OssuaryPose.Stride) is { } sheet)
+                OssuaryPose.ApplyCadence(sheet, cadence, facing, anchor, def.Scale, ref tex, ref src, ref dest);
+        }
+        else if (pose >= OssuaryMotion.First)
+        {
+            if (Art.Store.Peek(OssuaryPose.Motion) is { } motion)
+                OssuaryPose.ApplyMotion(motion, pose, direction, anchor, def.Scale, ref tex, ref src, ref dest);
+        }
+        else if (pose >= RotfeastArt.Maul || backstep)
         {
             if (Art.Store.Peek(OssuaryPose.BossMoves) is { } moves)
-                OssuaryPose.ApplyBossMove(moves, e, pose, ArtScale.RoundToTarget(lifted, _scale), ref tex, ref src, ref dest);
+                OssuaryPose.ApplyBossMove(moves, e, pose, anchor, ref tex, ref src, ref dest);
         }
         else if (pose >= 0)
         {
-            var direction = def.Id == "rotfeast" ? facing : e.Action.Dir;
             OssuaryPose.Apply(Art.Store.Peek(def.Id == "rotfeast" ? OssuaryPose.Boss : OssuaryPose.Troops),
-                pose, direction, ArtScale.RoundToTarget(lifted, _scale), def.Scale, ref tex, ref src, ref dest);
+                pose, direction, anchor, def.Scale, ref tex, ref src, ref dest);
         }
         _enemiesDrawn++;
         // 냉기 몸 물들이기(2026-11-19 — 가산 덧칠만으로는 하얀 해골이 하얗게 날아가 얼어 보이지 않았다): 언 적은 몸 색 × 짙은 푸름, 둔화는 비율만큼 옅은 푸름
@@ -1095,8 +1134,12 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         if (e.TendrilBroken) _tendril.Sever(e, w.Tick, _alphaInterp, a);
         if (bossPattern is { Def.Id: "venom", Def.Telegraph: { } tel, Actions: [Barrage left, Barrage right] })
             _tendril.AddSpray(f, e, draw, a, _alphaInterp, tel.Time, left, right);
-        else if (e.Action.Stage == 1 && bossPattern is { Actions: [Tendril] })
-            _tendril.Add(f, e, draw, a, _alphaInterp);
+        else if (e.Action.Stage <= 1 && bossPattern is { Actions: [Tendril lash], Def.Telegraph: { } windup })
+        {
+            float time = e.Action.T + _alphaInterp * World.Dt - (e.Action.Stage == 0 ? windup.Time : 0f);
+            _tendril.AddSwing(f, e, draw, a, time, lash);
+            _graveSweep.AddLash(batch.GraphicsDevice, f, e, draw, a, time, lash);
+        }
         if (e.IsAlive && def.ShowBossBar && a > 0.25f && (BossScreenBounds is null || def.Rank == DefRank.Boss))
             BossScreenBounds = new RectF(dest.X0 - f.Camera.X, dest.Y0 - f.Camera.Y,
                 dest.X1 - f.Camera.X, dest.Y1 - f.Camera.Y);
@@ -1413,15 +1456,22 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var clip = set.Clips.Die;
             if (clip is null) continue;
             var anim = new AnimClock { Clip = ClipKind.Die, Time = (f.StageTick - c.Tick) * World.Dt, Rate = 1f, Loop = false };
-            if (!UnitFrame(set, ClipKind.Die, anim, c.Facing, c.Variant, c.Scale, c.Pos, out var h, out var page, out var src, out var dest)) continue;
+            var foot = c.Pos;
+            if (c.Enemy.Id == "burning_dead" && anim.Frame(clip.FrameTime ?? set.FrameTime, clip.Sprite.Def.Frames) == clip.Sprite.Def.Frames - 1)
+                foot += OssuaryPose.FallenOffset(c.Facing) * c.Scale;
+            if (!UnitFrame(set, ClipKind.Die, anim, c.Facing, c.Variant, c.Scale, foot, out var h, out var page, out var src, out var dest)) continue;
             var a = fogA * Math.Clamp(c.Alpha <= 0f ? 1f : c.Alpha, 0f, 1f);
             var tint = c.Tint == default ? Rgb.White : c.Tint;
             var elapsed = anim.Time + _alphaInterp * World.Dt;
             var corpseTex = h.Pages[page];
             if (c.Enemy.Id == "rotfeast")
-                OssuaryPose.Apply(Art.Store.Peek(OssuaryPose.Boss), elapsed switch
-                    { < .17f => 8, < .37f => 9, < .53f => 10, _ => 11 },
-                    c.Facing, c.Pos, c.Scale, ref corpseTex, ref src, ref dest);
+            {
+                int pose = RotfeastArt.Death(elapsed);
+                if (pose >= OssuaryMotion.First && Art.Store.Peek(OssuaryPose.Motion) is { } motion)
+                    OssuaryPose.ApplyMotion(motion, pose, c.Facing, c.Pos, c.Scale, ref corpseTex, ref src, ref dest);
+                else if (pose < OssuaryMotion.First)
+                    OssuaryPose.Apply(Art.Store.Peek(OssuaryPose.Boss), pose, c.Facing, c.Pos, c.Scale, ref corpseTex, ref src, ref dest);
+            }
             if (c.Enemy.Rank is DefRank.Boss or DefRank.Miniboss && elapsed < 1.4f)
             {
                 SetAshPass(false);
@@ -4502,6 +4552,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _castLightning.Dispose();
         _graveSweep.Dispose();
         _tendril.Dispose();
+        _skillArt.Dispose();
         _stormLightning.Dispose();
         _fireSpells.Dispose();
         _fireball?.Dispose();

@@ -8,14 +8,15 @@ using Rectangle = Microsoft.Xna.Framework.Rectangle;
 namespace DiabloDefenceRemastered.Rendering;
 
 // 상태를 따로 재생하지 않고 판정과 같은 행동 시계 및 발 깊이를 사용한다.
-internal sealed class OssuarySkillArt
+internal sealed class OssuarySkillArt : IDisposable
 {
-    public const string SacFile = "own/bosses/rotfeast_sac.png";
     private Primitives _prim = null!;
-    private Texture2D? _sac, _wounds;
+    private Texture2D? _wounds;
+    private RoyalEye? _eye;
 
-    public void Begin(Primitives prim, Texture2D? sac, Texture2D? wounds) =>
-        (_prim, _sac, _wounds) = (prim, sac, wounds);
+    public void Begin(Primitives prim, Texture2D? wounds) => (_prim, _wounds) = (prim, wounds);
+
+    public void Dispose() => _eye?.Dispose();
 
     public static float Veil(Enemy e, int tick) =>
         e.FadeOutTicks > 0 ? Math.Clamp((tick - e.FadeOutTick) / (float)e.FadeOutTicks, 0, 1) :
@@ -71,15 +72,6 @@ internal sealed class OssuarySkillArt
             Stamp(_prim.Pixel, (a + b) * .5f, v.Length(), width, MathF.Atan2(v.Y, v.X), tint);
         }
 
-        void Organ(Vector2 pos, float w, float h, bool open, float angle)
-        {
-            if (_sac is not { } tex) return;
-            int half = tex.Width / 2;
-            var src = new Rectangle(open ? half : 0, 0, half, tex.Height);
-            batch.Draw(tex, pos.ToXna(), src, Color.White * alpha, angle, new XnaVector2(half / 2f, tex.Height / 2f),
-                new XnaVector2(w / half, h / tex.Height), SpriteEffects.None, depth);
-        }
-
         void Burst(Vector2 pos, float age, Color color, float spread)
         {
             if (age is < 0 or > .52f) return;
@@ -129,7 +121,9 @@ internal sealed class OssuarySkillArt
             var pulse = .5f + .5f * MathF.Sin(clock * (swell > 0 ? 14 : 5));
             var pos = foot + RotfeastArt.BellyOffset(e, pose);
             // 독주머니는 몸 원화의 일부다. 뒤돌거나 땅에 엎드리면 빛을 가린다.
-            if (pose != 16 && pose != RotfeastArt.Feast + 1 && FacingMath.ToColumn(dir, 8) is not (3 or 4 or 5))
+            if (pose is not (16 or RotfeastArt.Feast + 1 or OssuaryMotion.Eat + 1 or OssuaryMotion.Eat + 2)
+                && pose is not (>= OssuaryMotion.GetUp + 2 and <= OssuaryMotion.GetUp + 4)
+                && FacingMath.ToColumn(dir, 8) is not (3 or 4 or 5))
             {
                 var glow = open ? new Color(255, 92, 23) : new Color(198, 186, 43);
                 float size = scale * (open ? 23 : 18);
@@ -184,24 +178,20 @@ internal sealed class OssuarySkillArt
                     f.ShortLights.Add(new PointLight(foot, 118, new Rgb(255, 64, 26), alpha * (.35f + charge * .35f), 125));
                 }
             }
-            var shoulder = foot + new Vector2(13, -96);
-            if (e.TendrilExposed)
+            if (!e.TendrilExposed && !e.TendrilBroken) return;
+            _eye ??= new RoyalEye(batch.GraphicsDevice);
+            _eye.Draw(batch, f, e, foot, alpha, depth, _prim.Light);
+            if (e.TendrilBroken)
             {
-                var size = 20 + 2 * MathF.Sin(clock * 13);
-                Organ(shoulder, size, size * 1.25f, true, -.45f);
-                Stamp(_prim.Light, shoulder, 47, 47, 0, new Color(255, 62, 27) * (.56f * alpha));
-            }
-            else if (e.TendrilBroken)
-            {
-                Burst(shoulder, (tick - e.SeverTick) * World.Dt, new Color(202, 43, 33), 60);
-                Organ(shoulder, 16, 12, true, -.45f);
+                var origin = e.SeverPos + RoyalEye.Socket(e.SeverFacing) * scale;
                 float age = (tick - e.SeverTick) * World.Dt;
+                Burst(origin, age, new Color(202, 43, 33), 60);
                 for (int j = 0; j < 14; j++)
                 {
                     float t = age - j * .023f;
                     if (t is < 0 or > .42f) continue;
-                    var v = new Vector2(60 + j % 5 * 25, -100 + j % 4 * 34);
-                    var end = e.SeverPos + new Vector2(13, -96) + t * (v + Vector2.UnitY * (550 * t));
+                    var v = new Vector2(MathF.CopySign(60 + j % 5 * 25, origin.X - e.SeverPos.X), -100 + j % 4 * 34);
+                    var end = origin + t * (v + Vector2.UnitY * (550 * t));
                     Stroke(end, end - .046f * (v + Vector2.UnitY * (1100 * t)), 2 - t * 3,
                         new Color(159, 19, 11) * (alpha * (1 - t * 2)));
                 }
@@ -233,7 +223,7 @@ internal sealed class OssuarySkillArt
             case Rally:
             {
                 var u = Math.Clamp(action.T / Rally.Signal, 0, 1);
-                var at = foot - new Vector2(0, (75 + u * 7) * scale);
+                var at = foot - new Vector2(0, (64 + u * 7) * scale);
                 var gold = new Color(255, 203, 107) * (alpha * Math.Clamp((1.2f - action.T) * 3, 0, 1));
                 f.ShortLights.Add(new PointLight(foot, 105, new Rgb(255, 172, 69), gold.A / 255f * (1 + u), 69));
                 Stamp(_prim.Light, at, 68, 43, 0, gold * (.45f + .45f * u));

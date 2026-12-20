@@ -22,6 +22,7 @@ namespace DiabloDefenceRemastered.Rendering;
 /// </summary>
 public sealed class ShaderLight : IDisposable
 {
+    internal TendrilArt? Growth { get; set; }
     /// <summary>벽 그림자 진하기(2026-11-13 사용자 결정 "은은하게" 0.45 → 2026-11-15 "구조물들도 그림자" 0.8 — 벽·기둥 뒤가 뚜렷이 어둡게).</summary>
     public const float ShadowStrength = 0.8f;
     /// <summary>주인공 허리 등불의 벽 그림자 진하기(2026-11-29 — 시야를 밝히는 빛이라 벽·기둥 뒤는 거의 어둠).</summary>
@@ -188,6 +189,7 @@ public sealed class ShaderLight : IDisposable
         _device.SetRenderTarget(GroundRT);
         _device.Clear(Color.Transparent);
         DrawRoom(RoomMeshRenderer.Pass.Ground, toTarget, targetSize, camera.Y);
+        Growth?.DrawGrowthSurface(_device, "Ground");
         _ground.Parameters["MatrixTransform"]?.SetValue(toTarget * Ortho(targetSize));
         batch.Begin(SpriteSortMode.Deferred, BlendState.Opaque, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone, _ground);
         foreach (var d in _draws) BatchX.Blit(batch, d.Texture, d.Dest, d.Source, Encode(d.GroundY - camera.Y), effects: d.Effects);
@@ -208,6 +210,7 @@ public sealed class ShaderLight : IDisposable
         _device.SetRenderTarget(NormalRT);
         _device.Clear(Color.Transparent);
         DrawRoom(RoomMeshRenderer.Pass.Normal, toTarget, targetSize, 0f);
+        Growth?.DrawGrowthSurface(_device, "Normal");
         _normalWrite.Parameters["MatrixTransform"]?.SetValue(toTarget * Ortho(targetSize));
         var write = _normalWrite.Techniques["Write"];
         var erase = _normalWrite.Techniques["Erase"];

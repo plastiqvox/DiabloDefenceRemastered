@@ -9,7 +9,7 @@ namespace DiabloDefenceRemastered.Core.Sim.Weapons;
 /// <list type="bullet">
 /// <item><see cref="DamageMul"/>: <c>DamageResolve</c> 가 주인공 → 적 피해를 계산하기 전 — 원소 교차(직전 주문 맞힘과 다른 원소).</item>
 /// <item><see cref="OnHit"/>: 피해가 들어간 뒤 — 무기 CC(무기 정의 <c>slow_pct</c>·<c>slow_time</c>·<c>stun</c>·<c>freeze</c>), 원소 교차의 직전 원소 기억.</item>
-/// <item><see cref="OnKill"/>: 마나 흡수, 타던 적 → 불씨 터짐, 언 적 → 산산조각, 휘말린 적 → 돌개바람(2026-12-04)(예약 — 같은 틱 피해 목록을 건드리지 않게).</item>
+/// <item><see cref="OnKill"/>: 영혼 수확, 타던 적 → 불씨 터짐, 언 적 → 산산조각, 휘말린 적 → 돌개바람(2026-12-04)(예약 — 같은 틱 피해 목록을 건드리지 않게).</item>
 /// <item><see cref="AbsorbShield"/>·<see cref="OnHeroHurt"/>: 수호자 보호막.</item>
 /// <item><see cref="Tick"/>: 무기 단계 맨 앞(<c>WeaponsSystem</c>) — 시간 줄이기, 예약 피해 내보내기(같은 틱 DamageResolve 가 처리).</item>
 /// </list>
@@ -55,13 +55,19 @@ public static class Procs
 
     private static WeaponDef? SlotDef(World w, int slot) => slot >= 0 && slot < WeaponSlots.SlotCount ? w.Hero.Weapons[slot].Def : null;
 
-    /// <summary>주인공 → 적 피해 배율(1 + 합): 원소 교차 — 주문 맞힘의 원소가 직전 주문 맞힘의 원소와 다르면 + <c>cross_pct</c>.</summary>
+    private static bool DirectHit(in DamageRequest r) =>
+        (r.Flags & (DamageFlags.Burn | DamageFlags.Poison | DamageFlags.FromHazard | DamageFlags.Splash)) == 0;
+
+    /// <summary>전환을 일으킨 직격과 그 뒤 0.3초 안에 같은 주문으로 맞힌 다른 적에게 한 번씩 적용한다.</summary>
     public static float DamageMul(World w, Enemy e, in DamageRequest r)
     {
         if (r.From != Faction.Hero || SlotDef(w, r.WeaponSlot) is not { } def) return 1f;   // 탐·독 틱·발동 피해는 원소 교차를 쓰지 않는다
         var cross = S(w, StatKey.CrossPct);
-        var last = w.Hero.LastHitElement;
-        return cross > 0f && last >= 0 && last != (int)def.Element ? 1f + cross : 1f;
+        var hero = w.Hero;
+        if (cross <= 0f || !DirectHit(r) || hero.LastHitElement < 0) return 1f;
+        var switched = hero.LastHitElement != (int)def.Element;
+        var follow = w.Tick < hero.CrossUntilTick && hero.CrossSlot == r.WeaponSlot && !hero.CrossTargets.Contains(e.Id);
+        return switched || follow ? 1f + cross : 1f;
     }
 
     /// <summary>주인공 피해가 적에게 들어감(죽었어도) — 무기 CC, 원소 교차의 직전 원소.</summary>
@@ -69,7 +75,18 @@ public static class Procs
     {
         if (r.From != Faction.Hero || (r.Flags & (DamageFlags.Burn | DamageFlags.Poison)) != 0) return;   // 탐·독 틱은 CC 를 다시 하지 않는다
         if (SlotDef(w, r.WeaponSlot) is not { } def) return;                                                 // 발동 피해(조각·튄 번개)도
-        w.Hero.LastHitElement = (int)def.Element;
+        if (DirectHit(r))
+        {
+            var hero = w.Hero;
+            if (hero.LastHitElement >= 0 && hero.LastHitElement != (int)def.Element && S(w, StatKey.CrossPct) > 0f)
+            {
+                hero.CrossTargets.Clear();
+                hero.CrossSlot = r.WeaponSlot;
+                hero.CrossUntilTick = w.Tick + World.TicksPerSecond * 3 / 10;
+            }
+            hero.LastHitElement = (int)def.Element;
+            if (w.Tick < hero.CrossUntilTick && hero.CrossSlot == r.WeaponSlot) hero.CrossTargets.Add(e.Id);
+        }
         WeaponCc(w, e, def, w.Hero.Weapons[r.WeaponSlot].Level);
     }
 
@@ -118,7 +135,11 @@ public static class Procs
     {
         var hero = w.Hero;
         var gain = S(w, StatKey.ManaOnKill);
-        if (gain > 0f) hero.Mana = MathF.Min(MathF.Max(0f, S(w, StatKey.MaxMana)), hero.Mana + gain);
+        if (gain > 0f && e.Source != Contracts.SpawnSource.Summon && w.Tick >= hero.HarvestReadyTick && hero.Mana < S(w, StatKey.MaxMana))
+        {
+            hero.Mana = MathF.Min(S(w, StatKey.MaxMana), hero.Mana + gain);
+            hero.HarvestReadyTick = w.Tick + World.TicksPerSecond / 2;
+        }
         switch (e.DeathMark)
         {
             case Contracts.DeathMark.Burnt when S(w, StatKey.EmberBurst) is > 0f and var ember:

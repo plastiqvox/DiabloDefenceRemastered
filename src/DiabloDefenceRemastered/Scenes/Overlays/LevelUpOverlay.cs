@@ -60,9 +60,10 @@ public sealed class LevelUpOverlay(GameFlow flow, World world, bool reward) : IS
         if (_done) return;
         if (input.IsPressed(UiButtons.SpellTree))
         {
-            var spell = _focus < _offer.Cards.Count && _offer.Cards[_focus].Kind is CardKind.NewWeapon or CardKind.WeaponUpgrade
+            var skill = _focus < _offer.Cards.Count && _offer.Cards[_focus].Kind is CardKind.NewWeapon or CardKind.WeaponUpgrade
+                or CardKind.NewPassive or CardKind.PassiveUpgrade
                 ? _offer.Cards[_focus].Id : null;
-            _stack?.Push(new SpellTreeOverlay(flow, world, spell));
+            _stack?.Push(new SpellTreeOverlay(flow, world, skill));
             return;
         }
         // 키보드 우선(2026-11-16): 마우스 올림은 마우스가 움직인 틱에만 포커스를 바꾼다 — 잠금 틱에도 자리를 기억
@@ -243,7 +244,7 @@ public sealed class LevelUpOverlay(GameFlow flow, World world, bool reward) : IS
         var bottom = Theme.Height / 2 + CardHeight / 2 + 30;
         var spacing = CanSkip ? CardWidth + CardGap : 140f;
         Ui.HintCentered(c, $"[R] 다시 뽑기 ({_offer.RerollsLeft})", Theme.Width / 2 - spacing, bottom, Theme.BodyText, _offer.RerollsLeft > 0 && _offer.Rerollable ? Theme.Text : Theme.Grey);
-        Ui.HintCentered(c, "[K] 스펠 트리", Theme.Width / 2 + (CanSkip ? 0f : spacing), bottom, Theme.BodyText, Theme.TextDim);
+        Ui.HintCentered(c, "[K] 스킬 트리", Theme.Width / 2 + (CanSkip ? 0f : spacing), bottom, Theme.BodyText, Theme.TextDim);
         if (CanSkip) Ui.HintCentered(c, RunText.SkipLine(SkipHeal), Theme.Width / 2 + spacing, bottom, Theme.BodyText, Theme.Text);
         c.End();
     }

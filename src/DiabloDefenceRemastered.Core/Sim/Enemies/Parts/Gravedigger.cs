@@ -37,11 +37,26 @@ public sealed class Gravedigger(GravediggerParams p) : IAbilityPart
             action.Stage = Dig;
         }
         if (!ctx.World.Nav.ProjectileLineClear(ctx.Self.Pos, ctx.HeroPos)) return false;
-        if (action.Stage == Dig) slot.Cooldown = ctx.Cooldown(p.ThrowCooldown);
+        if (action.Stage == Dig)
+        {
+            slot.Cooldown = ctx.Cooldown(p.ThrowCooldown);
+            // 전열을 피하는 방향은 삽을 들 때 고정한다. 착탄점의 마지막 0.3초는 기존과 같이 잠근다.
+            action.From = PackTactics.CoverPoint(ctx, 32f) - ctx.HeroPos;
+        }
         else action.Sub = (byte)(slot.Counter++ % 3);
         action.Dir = ctx.DirToHero;
         Begin(ctx, ref action);
+        if (action.Stage == Dig) Aim(ctx, ref action);
         return true;
+    }
+
+    private void Aim(in EnemyCtx ctx, ref ActionState a)
+    {
+        var at = ctx.HeroPos + a.From;
+        a.Point = a.From != default && ctx.Decoy == null && Vector2.Distance(ctx.Self.Pos, at) <= p.ThrowRange &&
+            ctx.World.Nav.HasClearLine(ctx.HeroPos, at, ctx.World.Hero.Radius) && ctx.World.Nav.ProjectileLineClear(ctx.Self.Pos, at)
+            ? at : ctx.HeroPos;
+        a.Dir = MathX.NormalizeOr(a.Point - ctx.Self.Pos, ctx.DirToHero);
     }
 
     private static void Begin(in EnemyCtx ctx, ref ActionState a)
@@ -68,8 +83,7 @@ public sealed class Gravedigger(GravediggerParams p) : IAbilityPart
         if (a.Stage == Dig && a.T < windup - .30f && ctx.SeenClearly && ctx.DistToHero <= p.ThrowRange &&
             ctx.World.Nav.ProjectileLineClear(ctx.Self.Pos, ctx.HeroPos))
         {
-            a.Point = ctx.HeroPos;
-            a.Dir = ctx.DirToHero;
+            Aim(ctx, ref a);
         }
         if (!a.Hit && a.T + 1e-5f >= windup)
         {

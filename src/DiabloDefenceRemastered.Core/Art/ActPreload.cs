@@ -62,7 +62,7 @@ public static class ActPreload
     }
 
     /// <summary>판 밖 화면에서 쓰는 그림 폴더가 아닌 것(투사체·이펙트·겹침·몬스터) — <see cref="MenuSprites"/> 가 뺀다.</summary>
-    private static readonly string[] PlayOnlyFolders = ["d1/missiles/", "d2/missiles/", "d2/overlays/", "d1/monsters/"];
+    private static readonly string[] PlayOnlyFolders = ["own/heroes/", "d1/missiles/", "d2/missiles/", "d2/overlays/", "d1/monsters/"];
 
     /// <summary>
     /// 판 밖(타이틀·직업 고르기·마을·결과) 미리 읽기(2026-11-23 — 시작 로딩을 줄임): 묶음에 들지 않은 그림 중 투사체·이펙트·겹침을 뺀 것(타이틀·로고·아이콘·아이템·UI).

@@ -130,7 +130,8 @@ internal readonly record struct RoyalHall(float Age, float SealRed, Vector2 Thro
         var origin = new XnaVector2(glow.Width, glow.Height) * 0.5f;
         batch.Begin(SpriteSortMode.Deferred, BlendState.Additive, SamplerState.LinearClamp, depthRead, RasterizerState.CullNone, depthFx, toTarget);
         var tint = Color.Lerp(new Color(.39f,.72f,.96f), new Color(1f,.13f,.06f), Growth);
-        batch.Draw(glow, center, null, tint * Backlight,
+        // 침식 후에는 왕좌 앞의 점광원이 촉수를 비춘다. 등받이의 역광이 살결 위로 새지 않게 걷는다.
+        batch.Draw(glow, center, null, tint * (Backlight * (1f - Growth)),
             0f, origin, new XnaVector2(118f / glow.Width, 142f / glow.Height), SpriteEffects.None, depth);
         batch.End();
     }

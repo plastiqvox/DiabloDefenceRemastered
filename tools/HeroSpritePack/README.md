@@ -1,5 +1,30 @@
 # 주인공 리마스터 패킹
 
+## 급반전·달리기 출발과 정지·원소별 시전 (2026-12-20)
+
+`dotnet run -c Release --project tools/HeroSpritePack -- src/DiabloDefenceRemastered <작업 폴더> action`
+
+원화와 검수 자료는 `G:/Workspace/art-previews/DiabloDefenceRemastered/hero-action-20261220001637`에 보관한다. 작업 폴더에 투명 원화 `d0.png`부터 `d4.png`까지 둔다. 각 원화는 디딤·화염·냉기·번개 순으로 한 줄에 네 자세씩 있다. `ActionPack`은 방향별 고정 배율과 발 위치로 정렬하고 나머지 세 방향은 좌우 반전한다. 원화를 교체하면 행 경계와 발 기준점을 함께 검수한다.
+
+`pack/heroes`와 `pack/remaster/own/heroes`의 `staff_action.png`와 JSON을 각각 `OwnAssets` 아래 같은 경로에 설치한다. 보석 좌표는 자세별로 기록한다. 시전 중 이동으로 이어지면 회수 초반 두 칸에 해당 원소의 자세를 쓴다.
+
+## 시전 후 이동·피격·착지 (2026-12-19)
+
+`dotnet run -c Release --project tools/HeroSpritePack -- src/DiabloDefenceRemastered <작업 폴더> response`
+
+기존 4배 묶음에 중간 자세를 먼저 적용한다. `ResponsePack`이 시전·보행·대시·대기 포즈에 발 고정, 상체 회전, 옷자락 반동을 적용한다. `pack/heroes`와 `pack/remaster/own/heroes`의 `staff_response.png`와 JSON을 각각 `OwnAssets` 아래 같은 경로에 설치한다. 방향마다 1–8은 시전 후 걷기·달리기, 9는 착지, 10–21은 착지 후 대기·걷기·달리기, 22–37은 화면 아래·왼쪽·위·오른쪽으로 밀리는 반동이다. 좌우 반전 시 피격 방향도 함께 보정한다.
+
+`HeroResponse`가 그림만 선택한다. 기존 시전 발사 자세는 최소 80ms 유지하고, 이동 시계는 연결 자세가 보일 때도 진행한다. 재생 중 새 주문·대시·사망이 발생하면 해당 동작을 우선한다.
+
+## 주인공 중간 자세 패킹 (2026-12-19)
+
+`dotnet run -c Release --project tools/HeroSpritePack -- <원본 프로젝트> <작업 폴더> cadence`
+
+- 입력은 `157564f`의 `OwnAssets/remaster/own/heroes`에 있는 두 묶음의 4배 PNG와 JSON이다. 별도 원본 프로젝트 아래에 이 경로를 유지한다. 이미 확장된 묶음은 중복 처리를 막기 위해 거부한다.
+- 대기·걷기·달리기 원화 8장, 채널 6장, 사망 20장의 발 원점을 유지한다. 격자 추적과 장화 위치, 보석과 자루의 축으로 중간 자세를 만든다. 장화 좌표는 이 원화 전용이다. 원화를 교체하면 발 교차와 지팡이가 떨어지는 구간을 다시 검수한다.
+- 반복 동작은 마지막과 첫 자세도 연결한다. 사망은 끝에서 멈추며 시전과 대시는 그대로 복사한다. 런타임 보간은 없다.
+- 출력은 `pack/heroes`와 `pack/remaster/own/heroes`다. 1·2·4배 메타와 방향별 중복을 검사한다. 두 묶음과 모든 페이지를 함께 설치한다. 페이지 수가 바뀌면 `overlay-own.json`도 갱신한다. `hero.json`은 현재의 프레임 수와 시간을 유지한다. 아래 원화 제작용 bindings로 덮어쓰지 않는다.
+
 ## 달리기와 회피 (2026-12-13)
 
 `dotnet run --project tools/HeroSpritePack -c Release -- src/DiabloDefenceRemastered <work> mobility`

@@ -149,7 +149,9 @@ public class MetaProgressTests
         Assert.Equal(["pepin", "adria", "cain", "griswold", "ogden"], npcs);
         foreach (var u in meta["upgrades"]!.AsArray())
             Assert.Contains((string)u!["npc"]!, npcs);
-        var tier = Assert.Single(meta["tiers"]!.AsArray());
+        var tiers = meta["tiers"]!.AsArray();
+        Assert.Equal(["ms_rotfeast", "ms_blackash", "ms_skeleton_king"], tiers.Select(x => (string)x!["milestone"]!));
+        var tier = tiers[0];
         Assert.Equal(2, (int)tier!["tier"]!);
         Assert.Equal("ms_rotfeast", (string)tier["milestone"]!);   // 2026-12-04 해골왕 클리어 → 로트피스트 첫 처치 이정표(gdd 74.5)
         Assert.Null(tier["clear"]);
@@ -171,7 +173,7 @@ public class MetaProgressTests
     }
 
     [Fact]
-    public void DeathDefiance_RevivesOnceAtHalfHp_ThenDies()
+    public void DeathDefiance_RevivesOnceAtFortyPercentHp_ThenDies()
     {
         var t = CombatKit.World(configure: b => b.WithPresentation(true));
         CombatKit.ClearWeapons(t.World);
@@ -180,7 +182,7 @@ public class MetaProgressTests
         w.Damage.ToHero(EntityId.None, 9999f);
         t.Step();
         Assert.False(w.Hero.Dead);
-        Assert.Equal(w.Hero.MaxHp * 0.5f, w.Hero.Hp, 3);
+        Assert.Equal(w.Hero.MaxHp * 0.4f, w.Hero.Hp, 3);
         Assert.Equal(0, w.RunStats.DeathDefiance);
         t.Step(200);                                                                      // 무적이 풀린 뒤
         w.Damage.ToHero(EntityId.None, 9999f);
@@ -251,8 +253,8 @@ public class MetaProgressTests
         // 2026-12-04 주문·패시브 해금은 파편 해금에서 처치 이정표로(gdd 74.5) — 해금에는 unlocks 가 없고, 옛 케인 해금은 retired(환불)
         Assert.DoesNotContain(upgrades, u => u!["unlocks"] is not null);
         var unlocks = meta["milestones"]!.AsArray().SelectMany(m => m!["unlocks"]?.AsArray().Select(x => (string)x!) ?? []).ToHashSet();
-        Assert.Contains("field_runner", unlocks);
-        Assert.Contains("ember_burst", unlocks);
+        Assert.Contains("guard", unlocks);
+        Assert.Contains("element_cross", unlocks);
         var retired = meta["retired"]!.AsArray().Select(r => (string)r!["id"]!).ToList();
         Assert.Contains("meta_unlock_orbit", retired);
         Assert.Contains("meta_unlock_nova", retired);

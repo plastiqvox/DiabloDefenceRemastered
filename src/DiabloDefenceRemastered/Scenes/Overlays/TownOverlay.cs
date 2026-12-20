@@ -21,6 +21,10 @@ public sealed class TownOverlay(GameFlow flow) : IScene
 
     private readonly MenuList _menu = new((Left + Right) / 2f, ListTop, Row, Right - Left);
     private readonly List<Line> _lines = [];
+    private readonly SpellChoice _choice = new(flow);
+    private static readonly RectF ResetButton = new(TabLeft, 420, TabRight, 458);
+    private readonly MenuList _resetMenu = new(480, 303, spacing: 36, width: 288);
+    private bool _confirmReset;
     private SceneStack? _stack;
     private string? _notice;
 
@@ -34,6 +38,7 @@ public sealed class TownOverlay(GameFlow flow) : IScene
     {
         _stack = stack;
         SelectNpc(0);
+        _choice.Open();
         flow.LogScene("Town");
     }
 
@@ -75,12 +80,32 @@ public sealed class TownOverlay(GameFlow flow) : IScene
     public void FixedTick(in AppTick t, InputFrame input)
     {
         flow.Now = t;
+        var mouse = flow.MouseVirtual(input);
+        if (_confirmReset)
+        {
+            HandleReset(input, mouse);
+            return;
+        }
+        if (_choice.Handle(input, mouse)) return;
         if (input.IsPressed(UiButtons.Pause) || input.IsPressed(UiButtons.Cancel))
         {
             _stack?.Pop();
             return;
         }
-        var mouse = flow.MouseVirtual(input);
+        if (input.IsPressed(UiButtons.Minimap) || (input.IsPressed(UiButtons.Click) && mouse is { } pos && ResetButton.Contains(pos)))
+        {
+            _refundAllArmed = false;
+            _notice = null;
+            if (flow.App.Save.PeekRun() is not null)
+            {
+                _notice = "이어 할 모험이 남아 있습니다. 모험을 마친 뒤 초기화하세요.";
+                return;
+            }
+            _resetMenu.SetItems([new MenuItem("취소"), new MenuItem("성장 초기화")]);
+            _resetMenu.SetFocus(0);
+            _confirmReset = true;
+            return;
+        }
         if (NpcCount > 1)
         {
             var step = (input.IsPressed(UiButtons.Right) ? 1 : 0) - (input.IsPressed(UiButtons.Left) ? 1 : 0);
@@ -173,6 +198,41 @@ public sealed class TownOverlay(GameFlow flow) : IScene
         return true;
     }
 
+    private void HandleReset(InputFrame input, Vector2? mouse)
+    {
+        if (input.IsPressed(UiButtons.Pause) || input.IsPressed(UiButtons.Cancel))
+        {
+            _confirmReset = false;
+            return;
+        }
+        var pick = _resetMenu.Update(input, mouse, out var moved);
+        if (moved) flow.App.Audio?.PlayUi("menu_move");
+        if (pick < 0) return;
+        _confirmReset = false;
+        if (pick == 0) return;
+        if (!flow.App.Save.ResetProgression())
+        {
+            _notice = "성장을 초기화하지 못했습니다. 저장 상태를 확인하세요.";
+            return;
+        }
+        SelectNpc(0);
+        _notice = "성장이 초기화되었습니다.";
+        flow.App.Audio?.PlayUi("menu_select");
+    }
+
+    private void DrawReset(UiCanvas c)
+    {
+        Ui.Backdrop(c, new RectF(231, 132, 729, 407), 0.8f);
+        Ui.Centered(c, "성장을 초기화하시겠습니까?", 480, 153, 22, Theme.Gold);
+        Ui.Rule(c, 263, 697, 191, Theme.Brass);
+        Ui.Centered(c, "보스와 챕터 진행도, 주문과 패시브 해금이 사라집니다.", 480, 204, 15, Theme.Text);
+        Ui.Centered(c, "투자한 파편과 보유 중인 어둠 파편도 모두 사라집니다.", 480, 227, 15, Theme.Text);
+        Ui.Centered(c, "최고 기록과 누적 금화, 설정은 유지됩니다.", 480, 250, 14, Theme.TextDim);
+        Ui.Centered(c, "이 선택은 되돌릴 수 없습니다.", 480, 275, 15, Theme.Gold);
+        _resetMenu.Draw(c);
+        Ui.HintCentered(c, "[Esc] 취소", 480, 380, 13, Theme.TextDim);
+    }
+
     public void Draw(RenderContext rc, float alpha)
     {
         if (flow.Canvas is not { } c) return;
@@ -205,6 +265,9 @@ public sealed class TownOverlay(GameFlow flow) : IScene
                 c.Text(n.Name, new Vector2(TabLeft + 46f, y + 4f), Theme.BodyText, on ? Theme.Focus : Theme.Text);
                 c.Text(n.Role, new Vector2(TabLeft + 46f, y + 24f), Theme.SmallText, Theme.TextDim);
             }
+
+        Ui.Outline(c, ResetButton, Theme.Brass, 0.7f);
+        Ui.HintCentered(c, "[Tab] 성장 초기화", ResetButton.Center.X, ResetButton.Y0 + 10f, Theme.BodyText, Theme.Text);
 
         // 오른쪽 — 고른 NPC
         if (meta is { Npcs.Count: > 0 })
@@ -243,6 +306,8 @@ public sealed class TownOverlay(GameFlow flow) : IScene
         var bottom = Theme.Height - 46f;
         if (_notice is { } note) Ui.HintCentered(c, note, (Left + Right) / 2f, bottom, Theme.BodyText, Theme.Gold);   // "[R] 한 번 더" 의 [R] 도 키캡(2026-12-04 문구 정리)
         Ui.HintCentered(c, "[←/→] 사람 바꾸기   [↑/↓] 고르기   [Enter] 사기   [X] 되돌리기   [R] 모두 되돌리기   [Esc] 닫기", (TabLeft + Right) / 2f, bottom + 22f, Theme.SmallText, Theme.TextDim);   // 키캡(2026-11-28 UI 리뷰)
+        if (_confirmReset) DrawReset(c);
+        else _choice.Draw(c);
         c.End();
     }
 }

@@ -8,7 +8,7 @@
       "max_level": 8,
       "base": { "speed": 580, "range": 480, "knockback": 5, "freeze_stacks": 3, "launch_delay": 1.0, "launch_interval": 0.1 },
       "levels": {
-        "damage":   [14, 15, 16, 18, 19, 21, 22, 25],
+        "damage":   [14, 15, 16, 17, 18, 19, 20, 22],
         "cooldown": [1.25, 1.2, 1.2, 1.18, 1.18, 1.15, 1.15, 1.1],
         "count":    [2, 2, 3, 3, 4, 4, 5, 5],
         "pierce":   [1, 1, 2, 2, 2, 2, 2, 2] } }

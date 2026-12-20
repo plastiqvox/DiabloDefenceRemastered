@@ -42,7 +42,7 @@ public enum StatKey : byte
     /// <summary>마나 실드(2026-11-15 패시브): 받는 피해 중 이 비율을 마나로 대신 받는다(마나가 남아 있는 만큼, 상한 0.8).</summary>
     [JsonStringEnumMemberName("mana_shield")] ManaShield,
     // ── 패시브(2026-12-03 패시브 재편 — gdd 74.3 "원소 숙련 + 연계"). 옛 발동 패시브(정복자·낙인·주문 칼날·감전·비전 혜성·신속·마무리 일격·충격·가시)는 없앰 ──
-    /// <summary>마나 흡수: 처치마다 마나 + 값.</summary>
+    /// <summary>영혼 수확: 소환수를 제외하고 0.5초마다 한 번 처치 시 마나 회복.</summary>
     [JsonStringEnumMemberName("mana_on_kill")] ManaOnKill,
     /// <summary>수호자: 체력이 30% 아래가 되면 최대 체력 × 값 보호막 3초(쿨 60초).</summary>
     [JsonStringEnumMemberName("guard_shield_pct")] GuardShieldPct,
@@ -84,6 +84,12 @@ public enum StatKey : byte
     [JsonStringEnumMemberName("whirl_burst")] WhirlBurst,
     /// <summary>돌개바람: 휘말린 적이 받는 피해 + 값(모든 원소 — 바람으로 모아 다른 원소로 터뜨리는 짝).</summary>
     [JsonStringEnumMemberName("caught_pct")] CaughtPct,
+    [JsonStringEnumMemberName("freeze_duration_pct")] FreezeDurationPct,
+    [JsonStringEnumMemberName("mana_cost_pct")] ManaCostPct,
+    [JsonStringEnumMemberName("cast_time_pct")] CastTimePct,
+    [JsonStringEnumMemberName("dash_cost_down")] DashCostDown,
+    [JsonStringEnumMemberName("damage_reduction")] DamageReduction,
+    [JsonStringEnumMemberName("mana_reserve")] ManaReserve,
 }
 
 /// <summary>
@@ -122,7 +128,7 @@ public enum StatSources : byte
 
 public static class StatKeys
 {
-    public const int Count = 44;   // 2026-12-04 바람 연계 whirl_burst·caught_pct, 2026-12-04 바람 숙련 wind_pct·wind_pull, 2026-12-03 패시브 재편 − 9 + 13(gdd 74.3), 2026-12-03 crit_damage(육성 재설계 74.2), 2026-11-29 frost_slow 없앰, 2026-11-21 thorns_damage, 2026-11-18 blink_invuln, 2026-11-15 max_mana·mana_regen·mana_shield, 발동 패시브·CC 11
+    public const int Count = (int)StatKey.ManaReserve + 1;
     public const int EnemyCount = 6;
 
     private static readonly Dictionary<string, StatKey> HeroByName = BuildNames<StatKey>();

@@ -106,6 +106,7 @@ public sealed partial class ResultScene(GameFlow flow, ResultSummary summary) : 
         }).ToArray();
     }
 
+    private readonly SpellChoice _choice = new(flow);
     private SceneStack? _stack;
     private long _openTick;
 
@@ -117,6 +118,7 @@ public sealed partial class ResultScene(GameFlow flow, ResultSummary summary) : 
     public int ClearNth { get; private set; }
     /// <summary>클리어 파편 덩이(액트 <c>rewards.clear_shards</c>, 판에 모은 파편과 함께 저장에 더함). 0 이면 없음.</summary>
     public int ClearShards { get; private set; }
+    public int BossShards { get; private set; }
     /// <summary>읽기 전용 저장이면 보유량 대신 저장 실패 안내를 보인다.</summary>
     public bool Saved { get; private set; } = true;
     /// <summary>이 판에서 처음 넘은 해금 이정표.</summary>
@@ -137,13 +139,16 @@ public sealed partial class ResultScene(GameFlow flow, ResultSummary summary) : 
         // 2026-11-18 첫 클리어 플래그(육성 개편 1단계 — 요구 7): 이긴 판이면 그 액트 클리어 수를 세고 몇 번째인지에 따라 파편 덩이(첫 +200 · 둘째 +40 · 그 뒤 +15 — 액트 clear_shards)
         // 영구 재화(2026-11-15 — 죽어도 모은 만큼 남음)와 클리어 수·덩이를 한 번에 쓴다(사이에 꺼져 덩이만 빠지는 일이 없게)
         // 도달 깊이로 넘은 이정표를 같이 쓰고 이번에 해금된 항목을 보인다.
-        var reached = Core.Sim.Progression.MetaProgress.Reached(flow.Defs, summary.ReachedAct.Id, summary.Result.Reached, summary.Result.Victory);
+        var reached = Core.Sim.Progression.MetaProgress.Reached(flow.Defs, summary.ReachedAct.Id, summary.Result.Reached, summary.Result.Victory,
+            summary.Rooms.Any(room => room.Act == summary.Result.Reached.Act && room.Number == summary.Result.Reached.Room && room.ClearTick >= 0));
         var saved = flow.App.Save.RecordRunEnd(summary.Shards, summary.Result.Victory ? summary.ReachedAct.Id : null, reached);
         NewMilestones = saved.NewMilestones ?? [];
         foreach (var id in NewMilestones) flow.Log.Info($"META milestone={id}");
         ClearNth = saved.ClearNth;
         ClearShards = saved.ClearShards;
+        BossShards = saved.BossShards;
         Saved = saved.Saved;
+        if (Saved && summary.Result.Victory) _choice.Open();
         if (summary.Result.Victory) flow.Log.Info(RunLog.Clear(summary.ReachedAct.Id, ClearNth, ClearShards));
         flow.App.Audio?.PlayMusic("title");
         flow.Signal("result");
@@ -157,6 +162,7 @@ public sealed partial class ResultScene(GameFlow flow, ResultSummary summary) : 
         flow.Now = t;
         _mouse = flow.MouseVirtual(input);
         if (InputLocked) return;
+        if (_choice.Handle(input, _mouse)) return;
         if (ChangeTab(input)) return;
         var pick = _menu.Update(input, _mouse, out var moved);
         if (moved) flow.App.Audio?.PlayUi("menu_move");
@@ -207,6 +213,7 @@ public sealed partial class ResultScene(GameFlow flow, ResultSummary summary) : 
                 : new SkillTip(ItemText.Name(item, flow.Defs), item.Magic ? $"마법 · {name}" : name,
                     [ItemText.OneLine(item, flow.Defs, flow.Defs.Rules.Equipment)], []), hit.Box);
         }
+        _choice.Draw(c);
         c.End();
     }
 
@@ -242,16 +249,18 @@ public sealed partial class ResultScene(GameFlow flow, ResultSummary summary) : 
     {
         if (flow.Defs.Rules.Meta is not { } meta) return;
         c.Text(meta.Currency.Name, new Vector2(216, 323), 16, Engraving);
-        Ui.Right(c, $"+{RunText.Number(summary.Shards + ClearShards)}", 419, 321, 19, Theme.Focus);
+        Ui.Right(c, $"+{RunText.Number(summary.Shards + ClearShards + BossShards)}", 419, 321, 19, Theme.Focus);
         // 미리 보기에서는 실제 저장 잔액과 예시 획득량을 섞지 않는다.
         if (_stack is not null)
             Ui.Right(c, Saved ? $"보유 {RunText.Number(flow.App.Save.MetaShards)}" : "저장되지 않았습니다",
                      419, 345, 13, Saved ? Theme.TextDim : new Rgb(241, 137, 111));
         var y = 368f;
-        if (ClearShards > 0)
+        if (ClearShards + BossShards > 0)
         {
-            var count = ClearNth == 1 ? "첫 승리" : $"{ClearNth}번째 승리";
-            Ui.Centered(c, $"{count} 보상으로 {meta.Currency.Name} {RunText.Number(ClearShards)}개를 얻었습니다", 480, y, 14, Theme.Gold);
+            var rewards = new List<string>();
+            if (BossShards > 0) rewards.Add($"중간 보스 처치 +{BossShards}");
+            if (ClearShards > 0) rewards.Add($"{(ClearNth == 1 ? "첫 승리" : $"{ClearNth}번째 승리")} +{ClearShards}");
+            Ui.Centered(c, string.Join("   ·   ", rewards), 480, y, 14, Theme.Gold);
             y += 17;
         }
         foreach (var id in NewMilestones)

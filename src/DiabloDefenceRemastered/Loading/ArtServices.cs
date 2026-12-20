@@ -109,9 +109,9 @@ public sealed class ArtServices : IArtServices, IDisposable
         Rendering.GraveArt.SkullFile,
         Rendering.OssuaryVista.Gallery, Rendering.OssuaryVista.Chasm, Rendering.OssuaryVista.Court,
         Rendering.PoisonCloudArt.TextureFile,
-        Rendering.OssuarySkillArt.SacFile,
         Rendering.OssuaryPose.Boss, Rendering.OssuaryPose.BossMoves, Rendering.OssuaryPose.ArkenSlam,
-        Rendering.OssuaryPose.Troops, Rendering.OssuaryPose.Wounds,
+        Rendering.OssuaryPose.Troops, Rendering.OssuaryPose.Wounds, Rendering.OssuaryPose.Motion,
+        Rendering.OssuaryPose.Heavy, Rendering.OssuaryPose.Stride,
         Rendering.BlizzardArt.ShardFile, Rendering.BlizzardArt.GroundFile,
         Rendering.LightningCastRibbon.MaterialFile, UI.ReliquaryOrbArt.FrameFile,
     ];

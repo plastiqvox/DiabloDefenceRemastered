@@ -35,6 +35,9 @@ public sealed record MetaMilestoneDef
     public required string Stage { get; init; }
     public int Room { get; init; }
     public IReadOnlyList<int> Circles { get; init; } = [];
+    public int FirstShards { get; init; }
+    public int RepeatShards { get; init; }
+    public int ChoiceCircle { get; init; }
     public IReadOnlyList<string> Unlocks { get; init; } = [];
 }
 

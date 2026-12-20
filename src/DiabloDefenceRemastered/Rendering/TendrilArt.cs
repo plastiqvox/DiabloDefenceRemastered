@@ -8,20 +8,27 @@ using XnaVector3 = Microsoft.Xna.Framework.Vector3;
 
 namespace DiabloDefenceRemastered.Rendering;
 
-/// <summary>어깨부터 예고선 끝까지 근육과 혈관이 꼬인 촉수를 그린다. 판정이 끝난 뒤에는 끝을 말며 거둔다.</summary>
+/// <summary>어깨에서 감아 올려 반원을 휘두르는 촉수와 독 분사, 절단된 촉수를 그린다.</summary>
 internal sealed partial class TendrilArt : IDisposable
 {
-    private const int Segments = 80, Sides = 14;
+    private const int Segments = Tendril.Segments, Sides = 14;
     private readonly VertexPositionColorTexture[] _vertices = new VertexPositionColorTexture[(Segments + 1) * (Sides + 1)];
     private readonly short[] _indices = MakeIndices();
     private BasicEffect? _effect;
     private Texture2D? _strand;
 
-    private readonly record struct Arm(Vector2 Root, Vector2 Tip, Vector2 Side, float Time, float Curl,
-                                       float Opacity, float Venom = 0f, int SpraySide = 0, bool Detached = false);
+    private readonly record struct Arm(Vector2 Root, Vector2 Tip, float Time, float Curl,
+                                       float Opacity, float Venom = 0f, int SpraySide = 0, Vector2[]? Swing = null);
     private readonly List<Arm> _arms = new(2);
+    private readonly List<Vector2[]> _swings = new(1);
+    private int _swingCount;
 
-    public void Clear() => _arms.Clear();
+    public void Clear()
+    {
+        _arms.Clear();
+        _swingCount = 0;
+        _growthCount = 0;
+    }
 
     public void AddSpray(WorldFrame frame, Enemy e, Vector2 foot, float alpha, float interpolation,
                          float windup, Barrage left, Barrage right)
@@ -38,27 +45,54 @@ internal sealed partial class TendrilArt : IDisposable
             if (!(i > 0 ? left : right).Enabled(ctx)) continue;
             var mouth = foot + BossWarningArt.FanCenter(ctx, i > 0 ? left : right) * e.Radius;
             var endPoint = Vector2.Lerp(root, mouth - Vector2.UnitY * (50f * RotAcidMotion.Projection), open);
-            _arms.Add(new Arm(root, endPoint, Vector2.Zero, time, open, alpha * open, a.Stage == 0 ? open : 0f, i));
+            _arms.Add(new Arm(root, endPoint, time, open, alpha * open, a.Stage == 0 ? open : 0f, i));
             frame.ShortLights.Add(new PointLight(mouth, 82f, new Rgb(180, 203, 55), alpha * open * .82f, 50f));
         }
     }
 
-    public void Add(WorldFrame frame, Enemy e, Vector2 foot, float alpha, float interpolation)
+    public void AddSwing(WorldFrame frame, Enemy e, Vector2 foot, float alpha, float time, Tendril lash)
     {
-        ref readonly var a = ref e.Action;
-        float time = a.T + interpolation * World.Dt;
-        float extent = Tendril.LengthFraction(time);
-        if (extent <= 0f) return;
-        var side = new Vector2(a.Dir.Y, -a.Dir.X);
-        if (FacingMath.ToColumn(a.Dir, 8) > 4) side = -side;
-        var shoulder = foot + new Vector2(e.TendrilBroken || FacingMath.ToColumn(a.Dir, 8) is >= 1 and <= 4 ? -14f : 14f, -96f);
-        var end = Vector2.Lerp(foot, a.Point, extent);
-        float recoil = Math.Clamp((time - Tendril.Extend) / Tendril.Retract, 0, 1);
-        var tip = end - new Vector2(0, 10f + 78f * (1f - extent));
-        var opacity = alpha * Math.Clamp(extent * 4f, 0, 1);
-        frame.ShortLights.Add(new PointLight(end, 64f, new Rgb(255, 52, 25), opacity * .86f, 12f));
-        _arms.Add(new Arm(shoulder, tip, side, time, recoil, opacity));
+        float fold = Math.Clamp(time < 0 ? -time / .74f : (time - Tendril.Sweep) / Tendril.Retract, 0f, 1f);
+        if (fold >= 1f) return;
+        fold = fold * fold * (3 - 2 * fold);
+        var forward = e.Action.Dir;
+        var socket = RoyalEye.Socket(e.Facing) * e.Def.Scale;
+        if (e.TendrilBroken) socket.X = -socket.X;
+        var shoulder = foot + socket + new Vector2(6 * MathF.Sign(socket.X), 5);
+        Span<Vector2> ground = stackalloc Vector2[Segments + 1];
+        int last = lash.Path(frame.World.Nav, foot, forward, time, ground) - 1;
+        if (last < 1) return;
+        if (_swingCount == _swings.Count) _swings.Add(new Vector2[Segments + 1]);
+        var path = _swings[_swingCount++];
+        float height = TipHeight(time);
+        float follow = Math.Clamp((time - Tendril.Sweep) / .22f, 0f, 1f);
+        var recoil = -forward * (72f * MathF.Sin(MathF.PI * follow) * last / Segments);
+        for (int i = 0; i <= Segments; i++)
+        {
+            float u = (float)i / Segments;
+            float at = u * last;
+            int j = Math.Min((int)at, last - 1);
+            var floor = Vector2.Lerp(ground[j], ground[j + 1], at - j);
+            float root = (1 - u) * (1 - u) * (1 - u);
+            var lifted = floor + (shoulder - foot) * root - Vector2.UnitY * (height * (1 - root));
+            // 판정이 끝난 뒤 바깥 마디에 남은 관성이 먼저 빠지고 어깨 쪽으로 접힌다.
+            lifted += recoil * u * u * MathF.Sin(5.4f * u - 3f * follow);
+            // 준비와 회수 때는 어깨 바깥쪽으로 끝을 말아 올린다.
+            float theta = u * 4.8f;
+            var coil = shoulder + new Vector2(MathF.Sign(socket.X) * (1 - MathF.Cos(theta)) * 43f,
+                -MathF.Sin(theta) * 58f - 24f * u);
+            path[i] = Vector2.Lerp(lifted, coil, fold);
+        }
+        float opacity = alpha * MathF.Min(1, (1 - fold) * 5);
+        _arms.Add(new Arm(shoulder, path[^1], time, fold, opacity, Swing: path));
+        if (time >= 0 && time <= Tendril.Sweep)
+        {
+            frame.ShortLights.Add(new PointLight(ground[last], 98f, new Rgb(255, 58, 33), opacity * 1.35f, height));
+            frame.ShortLights.Add(new PointLight(ground[last / 2], 82f, new Rgb(252, 77, 48), opacity * .82f, height + 8));
+        }
     }
+
+    internal static float TipHeight(float time) => 46f - 30f * Math.Clamp(time / Tendril.Sweep, 0f, 1f);
 
     public void Sever(Enemy e, int tick, float interpolation, float alpha)
     {
@@ -67,10 +101,12 @@ internal sealed partial class TendrilArt : IDisposable
         float flight = Math.Min(1, age / .46f);
         float twitch = MathF.Exp(-age * 2.3f);
         // 절단 순간의 위치에 남는다. 이동하는 왕을 따라가지 않는다.
-        var root = e.SeverPos + new Vector2(13 + flight * 31, -96 + 99 * flight * flight);
-        var tip = root + new Vector2(42 + 12 * flight, -52 * (1 - flight) + 24 * twitch * MathF.Sin(age * 38));
-        _arms.Add(new Arm(root, tip, Vector2.UnitY, age * 2, twitch * MathF.Sin(age * 25),
-            alpha * Math.Clamp((1.65f - age) * 2, 0, 1), Detached: true));
+        var socket = RoyalEye.Socket(e.SeverFacing) * e.Def.Scale;
+        float side = MathF.Sign(socket.X);
+        var root = e.SeverPos + socket + new Vector2(side * flight * 31, 99 * flight * flight);
+        var tip = root + new Vector2(side * (42 + 12 * flight), -52 * (1 - flight) + 24 * twitch * MathF.Sin(age * 38));
+        _arms.Add(new Arm(root, tip, age * 2, twitch * MathF.Sin(age * 25),
+            alpha * Math.Clamp((1.65f - age) * 2, 0, 1)));
     }
 
     public bool Visible => _arms.Count > 0;
@@ -134,7 +170,12 @@ internal sealed partial class TendrilArt : IDisposable
 
     private void Strand(in Arm arm)
     {
-        var (shoulder, tip, side, time, curl, opacity, venom, spraySide, detached) = arm;
+        var (shoulder, tip, time, curl, opacity, venom, spraySide, swing) = arm;
+        if (swing is not null)
+        {
+            Skin(swing, time, opacity, 0, 0, curl, size: 1.46f, lash: true);
+            return;
+        }
         Span<Vector2> path = stackalloc Vector2[Segments + 1];
         for (int i = 0; i <= Segments; i++)
         {
@@ -143,18 +184,16 @@ internal sealed partial class TendrilArt : IDisposable
             // 독을 모을 때는 어깨와 발사점이 가깝다. 바깥으로 크게 감아 접히는 지점에 단면이 겹치지 않게 한다.
             var offset = spraySide != 0
                 ? new Vector2(spraySide * (53f + 5f * MathF.Sin(time * 7f + spraySide)), -24f - 35f * MathF.Cos(u * MathF.PI)) * curl
-                : side * (8f * MathF.Sin(u * 8f - time * 9f) + curl * 26f) - Vector2.UnitY * (17f + curl * 22f);
-            if (detached)
-                offset = new Vector2(-10 * curl, 22 * curl + 10 * MathF.Sin(9 * u - time * 9) * MathF.Exp(-time));
+                : new Vector2(-10 * curl, 22 * curl + 10 * MathF.Sin(9 * u - time * 9) * MathF.Exp(-time));
             path[i] = Vector2.Lerp(shoulder, tip, u) + offset * bend;
         }
 
         Skin(path, time, opacity, venom, spraySide, curl);
     }
 
-    // 공격과 왕묘 침식은 같은 살결을 쓰되 환경은 방 메시의 깊이로 가린다.
+    // 왕묘 침식 셰이더를 불러올 수 없는 경우에도 기본 살결로 그린다.
     private void Skin(ReadOnlySpan<Vector2> path, float time, float opacity, float venom, int spraySide, float curl,
-        float size = 1f, float depth = -1f, bool bulb = false)
+        float size = 1f, float depth = -1f, bool bulb = false, bool lash = false)
     {
         // 직교 카메라를 향한 반원만 만든다. 한 번 펼친 살결은 몸통을 따라 늘어나고 단면이 비틀리며 돌아간다.
         var normal = Vector2.UnitY;
@@ -166,6 +205,7 @@ internal sealed partial class TendrilArt : IDisposable
             normal = MathX.NormalizeOr(new Vector2(-tangent.Y, tangent.X), normal);
             float twist = .19f * MathF.Sin(u * 13f - time * 9f + spraySide);
             float radius = .65f + 8.8f * (1f - u) * (1f + .065f * MathF.Sin(31f * u + .7f));
+            if (lash) radius += 2.4f * MathF.Sin(MathF.PI * u) + 3.3f * Lump((u - .87f) * 9f, 0f);
             float alpha = opacity * MathF.Min(1f, u * 14f);
             if (spraySide != 0) radius *= MathF.Min(1f, .35f + curl * 1.5f);
             float sac = venom * Lump((u - .956f) / .044f, 0f);
@@ -248,6 +288,8 @@ internal sealed partial class TendrilArt : IDisposable
 
     public void Dispose()
     {
+        _growthSkin?.Dispose();
+        _growthFx?.Dispose();
         _strand?.Dispose();
         _effect?.Dispose();
     }

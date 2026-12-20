@@ -1,5 +1,3 @@
-using DiabloDefenceRemastered.Core.Nav;
-
 namespace DiabloDefenceRemastered.Core.Sim.Enemies.Parts;
 
 public sealed record TendrilParams
@@ -9,10 +7,11 @@ public sealed record TendrilParams
     public required float Radius { get; init; }
 }
 
-/// <summary>순간이동 뒤 어깨에서 촉수를 내지른다. 예고한 직선으로 뻗을 때만 한 번 타격한다.</summary>
+/// <summary>예고를 시작한 방향의 앞쪽 반원을 휩쓴다. 뿌리부터 돌아가고 끝이 한 박자 늦게 따라온다.</summary>
 public sealed class Tendril(TendrilParams p) : IEnemyAction, IDamageInfo
 {
-    public const float Extend = .22f, Retract = .48f;
+    public const float Sweep = .4f, Retract = .48f;
+    public const int Segments = 80;
     public bool MultiTick => true;
     public bool OwnsState => true;
     public float? BaseDamage => p.Damage;
@@ -20,40 +19,69 @@ public sealed class Tendril(TendrilParams p) : IEnemyAction, IDamageInfo
     public float Radius => p.Radius;
     public float Reach => p.Reach;
 
-    internal Vector2 EndPoint(in EnemyCtx ctx, Vector2 dir) =>
-        PlacementResolver.Throw(ctx.World.Nav, ctx.Self.Pos, dir, p.Reach, p.Radius);
-
-    public static float LengthFraction(float t)
+    // 렌더러도 같은 마디를 사용한다. 벽에 막힌 뒤의 마디는 그리지도, 판정하지도 않는다.
+    public int Path(INavWorld nav, Vector2 origin, Vector2 forward, float time, Span<Vector2> path)
     {
-        if (t <= Extend) return Math.Clamp(t / Extend, 0f, 1f);
-        float u = Math.Clamp((t - Extend) / Retract, 0f, 1f);
-        return 1 - u * u * (3 - 2 * u);
+        float t = Math.Clamp(time / Sweep, 0f, 1f);
+        float phase = t * (.6f + .4f * t * (3f - 2f * t));
+        float lead = .19f * MathF.Sin(phase * MathF.PI);
+        var side = new Vector2(-forward.Y, forward.X);
+        path[0] = origin;
+        for (int i = 1; i <= Segments; i++)
+        {
+            float u = (float)i / Segments;
+            float angle = (phase + lead * (1 - u) - .5f) * MathF.PI;
+            var (sin, cos) = MathF.SinCos(angle);
+            var point = origin + (forward * cos + side * sin) * (u * Reach);
+            if (nav.Clearance(point) < Radius) return i;
+            path[i] = point;
+        }
+        return Segments + 1;
     }
 
     public void Begin(in EnemyCtx ctx, ref ActionState action)
     {
-        action.Point = EndPoint(ctx, action.Dir);
         action.T = 0f;
+        action.Hit = false;
+        ctx.World.Presentation.Cue(new CueEvent(ctx.Tick, CueKind.EnemyAttack, ctx.Self.Pos, ctx.Self.Def, ctx.Self.Id));
     }
 
     public ActionStatus Tick(in EnemyCtx ctx, ref ActionState action)
     {
-        var stretching = action.T < Extend;
+        float previous = action.T;
         action.T += ctx.Dt;
-        if (stretching && !action.Hit)
+        if (previous < Sweep && !action.Hit)
         {
             var origin = ctx.Self.Pos;
-            var tip = Vector2.Lerp(origin, action.Point, MathF.Min(action.T / Extend, 1f));
+            var target = ctx.HeroPos;
             var width = p.Radius + (ctx.Decoy?.Radius ?? ctx.World.Hero.Radius);
-            if (MathX.DistanceSqToSegment(ctx.HeroPos, origin, tip) <= width * width &&
-                ctx.World.Nav.ProjectileLineClear(origin, ctx.HeroPos))
+            if (Vector2.Dot(target - origin, action.Dir) >= 0 && ctx.DistToHero <= Reach + width &&
+                ctx.World.Nav.ProjectileLineClear(origin, target) && Crosses(ctx, action.Dir, previous, action.T, target, width))
             {
                 action.Hit = true;
                 var damage = ctx.FinalDamage(p.Damage * (ctx.Self.TendrilBroken ? .6f : 1f));
                 if (ctx.Decoy is { } golem) Weapons.SummonPattern.Hurt(ctx.World, golem, damage);
-                else ctx.HitHero(damage, action.Dir, 24f);
+                else
+                {
+                    var radial = ctx.DirToHero;
+                    var tangent = new Vector2(-radial.Y, radial.X);
+                    ctx.HitHero(damage, Vector2.Normalize(tangent + radial * .55f), 24f);
+                }
             }
         }
-        return action.T >= Extend + Retract ? ActionStatus.Done : ActionStatus.Running;
+        return action.T >= Sweep + Retract ? ActionStatus.Done : ActionStatus.Running;
+    }
+
+    private bool Crosses(in EnemyCtx ctx, Vector2 dir, float from, float to, Vector2 target, float width)
+    {
+        // 끝이 한 틱에 50px 이상 지나가므로 중간 자세도 검사한다.
+        Span<Vector2> path = stackalloc Vector2[Segments + 1];
+        for (int k = 0; k <= 4; k++)
+        {
+            int count = Path(ctx.World.Nav, ctx.Self.Pos, dir, float.Lerp(from, to, k * .25f), path);
+            for (int i = 1; i < count; i++)
+                if (MathX.DistanceSqToSegment(target, path[i - 1], path[i]) <= width * width) return true;
+        }
+        return false;
     }
 }

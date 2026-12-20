@@ -38,11 +38,40 @@ public static class MetaProgress
         return true;
     }
 
+    // 선택식으로 바뀐 뒤 처음 통과한 이정표에만 표시한다. 이미 서클 전체를 연 저장과 측정용 프리셋은 유지한다.
+    internal static string ChoiceKey(MetaMilestoneDef milestone) => $"choice:{milestone.Id}";
+    internal static string SpellKey(string id) => $"spell:{id}";
+
+    public static bool SpellOpen(World world, WeaponDef spell)
+    {
+        if (!CircleOpen(world, spell.Circle)) return false;
+        if (world.Defs.Rules.Meta is not { } meta) return true;
+        var passed = world.Options.Milestones;
+        foreach (var m in meta.Milestones)
+            if (m.ChoiceCircle > 0 && m.ChoiceCircle == spell.Circle && passed.Contains(ChoiceKey(m)))
+                return passed.Contains(SpellKey(spell.Id));
+        return true;
+    }
+
+    public static WeaponDef[] PendingSpells(GameDefs defs, IReadOnlyDictionary<string, int> passed)
+    {
+        if (defs.Rules.Meta is not { } meta) return [];
+        foreach (var m in meta.Milestones)
+        {
+            if (m.ChoiceCircle <= 0 || !passed.ContainsKey(ChoiceKey(m)) || !passed.TryGetValue(m.Id, out var earned)) continue;
+            var pool = defs.Weapons.All.Where(w => w.Circle == m.ChoiceCircle && w.Offered && w.BaseWeapon is null
+                && Build.InProgression(w.Element)).ToArray();
+            var options = pool.Where(w => !passed.ContainsKey(SpellKey(w.Id))).ToArray();
+            if (pool.Length - options.Length < earned && options.Length > 0) return options;
+        }
+        return [];
+    }
+
     /// <summary>
     /// 이 판이 넘은 이정표(2026-12-04): 도달한 액트 <paramref name="reachedActId"/>·깊이 <paramref name="reached"/>(방 = 액트 안 방 번호)·이김 <paramref name="victory"/> 로 판정한다.
-    /// 같은 액트면 방 번호 &gt; 이정표 방(그 방을 정리하고 다음 방에 닿음), 또는 이겼고 방 번호 ≥ 이정표 방(마지막 보스 방). 사슬에서 더 뒤 액트에 닿았으면 앞 액트 이정표는 모두 넘음.
+    /// 같은 액트면 방 번호 &gt; 이정표 방(그 방을 정리하고 다음 방에 닿음), 또는 현재 이정표 방에서 승리·정리 완료(보상 수령 전 종료 포함). 사슬에서 더 뒤 액트에 닿았으면 앞 액트 이정표는 모두 넘음.
     /// </summary>
-    public static List<string> Reached(GameDefs defs, string reachedActId, RunDepth reached, bool victory)
+    public static List<string> Reached(GameDefs defs, string reachedActId, RunDepth reached, bool victory, bool roomCleared = false)
     {
         var list = new List<string>();
         if (defs.Rules.Meta is not { } meta) return list;
@@ -54,7 +83,7 @@ public static class MetaProgress
         {
             var mAt = order.IndexOf(m.Stage);
             if (mAt < 0 || at < 0) continue;
-            if (at > mAt || at == mAt && (reached.Room > m.Room || victory && reached.Room >= m.Room)) list.Add(m.Id);
+            if (at > mAt || at == mAt && (reached.Room > m.Room || (victory || roomCleared) && reached.Room == m.Room)) list.Add(m.Id);
         }
         return list;
     }
@@ -63,7 +92,7 @@ public static class MetaProgress
     public static string Opens(GameDefs defs, MetaMilestoneDef m)
     {
         var parts = new List<string>();
-        foreach (var c in m.Circles) parts.Add($"서클 {c} 주문");
+        foreach (var c in m.Circles) parts.Add(c == m.ChoiceCircle ? $"서클 {c} 주문 1종 선택" : $"서클 {c} 주문");
         foreach (var id in m.Unlocks)
         {
             if (defs.Weapons.TryGet(id, out var w))
@@ -171,6 +200,8 @@ public static class MetaProgress
         if (!any) return;
         HeroStats.Recompute(world);
         world.Hero.Hp = world.Hero.MaxHp;
+        world.Hero.Mana = MathF.Max(0f, world.Hero.Stats[StatKey.MaxMana]);
+        HeroBlink.Fill(world);
     }
 
     /// <summary>

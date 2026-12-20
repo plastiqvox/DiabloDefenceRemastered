@@ -19,9 +19,9 @@ public sealed class RoyalCombo(RoyalComboParams p) : IEnemyAction, IDamageInfo
     public bool OwnsState => true;
 
     // Count는 현재 타수(1부터). 마지막 3타는 회피를 서두르면 맞도록 한 박자 늦춘다.
-    private static float Windup(int strike) => strike == 3 ? .66f : .36f;
+    private static float Windup(in ActionState a) => a.Count == 3 ? .66f : a.Sub == 1 ? .56f : .36f;
     public static float SinceImpact(in ActionState a, float firstWindup) =>
-        a.Stage == 0 ? a.T - firstWindup : a.Count == 1 ? a.T : a.T - Windup(a.Count);
+        a.Stage == 0 ? a.T - firstWindup : a.Count == 1 ? a.T : a.T - Windup(a);
 
     public void Begin(in EnemyCtx ctx, ref ActionState action)
     {
@@ -44,10 +44,12 @@ public sealed class RoyalCombo(RoyalComboParams p) : IEnemyAction, IDamageInfo
         if (Vector2.Dot(action.Dir, dir) > 0f)
             action.Dir = Vector2.Normalize(Vector2.Lerp(action.Dir, dir, .35f));
         action.Count++;
+        // 두 번째 타격을 늦출지는 준비 시작 때 고정한다. 궤적과 타격도 같은 시계를 쓴다.
+        action.Sub = action.Count == 2 && ctx.Self.Tactics?.DelaySecond() == true ? (byte)1 : (byte)0;
         action.T = 0f;
         action.Hit = false;
         ctx.PlayClip(ClipKind.Attack);
-        ctx.Self.Anim.Rate = ctx.EventTime(ClipKind.Attack, 5) / Windup(action.Count);
+        ctx.Self.Anim.Rate = ctx.EventTime(ClipKind.Attack, 5) / Windup(action);
         return ActionStatus.Running;
     }
 

@@ -60,6 +60,12 @@
         "move_pct": { "label": "이동 속도", "format": "pct" }, "pickup_pct": { "label": "획득 반경", "format": "pct" },
         "regen": { "label": "초당 체력 회복" },
         "max_mana": { "label": "최대 마나" }, "mana_regen": { "label": "초당 마나 회복" }, "mana_shield": { "label": "마나로 받는 피해", "format": "pct" },
+        "freeze_duration_pct": {"label": "빙결 지속시간", "format": "pct"},
+        "mana_reserve": {"label": "비축 시 마나 절약"},
+        "mana_cost_pct": {"label": "마나 소모 감소", "format": "pct"},
+        "cast_time_pct": {"label": "시전시간 감소", "format": "pct"},
+        "dash_cost_down": {"label": "회피 소모 감소"},
+        "damage_reduction": {"label": "받는 피해 감소", "format": "pct"},
         "mana_on_kill": { "label": "처치 시 마나 회복" }, "guard_shield_pct": { "label": "보호막(최대 체력 비례)", "format": "pct" },
         // 2026-12-03 패시브 재편(gdd 74.3): 원소 숙련·연계 라벨(옛 발동 패시브 라벨은 뺌)
         "fire_pct": { "label": "화염 피해", "format": "pct" }, "cold_pct": { "label": "냉기 피해", "format": "pct" }, "lightning_pct": { "label": "번개 피해", "format": "pct" },

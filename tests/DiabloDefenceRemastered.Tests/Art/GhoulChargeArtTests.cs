@@ -64,6 +64,15 @@ public sealed class GhoulChargeArtTests
         Assert.InRange(arrival, 0.45f, 0.6f);
         t.Hero.Pos += new Vector2(0, 200);
         e.Action.Stage = 1;
+        var poses = new HashSet<int>();
+        for (var i = 0; i < 20; i++)
+        {
+            e.Action.T = arrival - .34f + (i + .5f) / 60;
+            var pose = GhoulChargeArt.Sample(e);
+            var extra = OssuaryMotion.Air(pose.AirStep);
+            poses.Add(extra < 0 ? pose.Frame : extra);
+        }
+        Assert.Equal(5, poses.Count);
         e.Action.T = arrival - 0.25f;
         var rising = GhoulChargeArt.Sample(e);
         Assert.Equal(10, rising.Frame);

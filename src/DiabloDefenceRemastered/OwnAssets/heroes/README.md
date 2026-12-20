@@ -1,12 +1,20 @@
 # 주인공 리마스터
 
+## 디딤과 원소별 시전 (2026-12-20)
+
+아홉 외형이 `staff_action`을 공유한다. 8방향마다 달리기 출발·급반전·정지·자세 정리 네 칸과 화염·냉기·번개 시전 각 네 칸을 쓴다. 원화 위치와 재생성 방법은 `tools/HeroSpritePack/README.md`의 `action` 명령을 참고한다.
+
+## 시전 후 이동·피격·대시 착지 (2026-12-19)
+
+아홉 외형의 연결 자세는 `staff_response` 한 장을 공유한다. 8방향에 각각 37칸이며 발 기준점과 지팡이 끝을 함께 기록한다. 원화 묶음이 달라지면 `tools/HeroSpritePack`의 `response` 명령으로 다시 만든다.
+
 ## 달리기와 회피 (2026-12-13)
 
-아홉 외형이 `staff_mobility`의 `run`과 `dash`를 공유한다. 각각 8방향 × 8프레임이다. 기존 대기·걷기·시전·채널·사망은 `staff_unified`에서 읽는다. 재패킹 방법은 `tools/HeroSpritePack/README.md`에 있다.
+아홉 외형이 `staff_mobility`의 `run`과 `dash`를 공유한다. 8방향으로 달리기 16프레임, 회피 8프레임이다. 기존 대기·걷기·시전·채널·사망은 `staff_unified`에서 읽는다. 재패킹 방법은 `tools/HeroSpritePack/README.md`에 있다.
 
 ## 지팡이 한 벌 (2026-12-03)
 
-아홉 외형 모두 보라 지팡이 한 벌 `staff_unified`(대기 8·걷기 8·시전 16·채널 6·사망 20, 8방향)를 쓴다. 규격은 `docs/hero-staff-sprite-spec.md`, 제작 도구는 `tools/HeroSpritePack/`(staff-* 명령)이다.
+아홉 외형 모두 보라 지팡이 한 벌 `staff_unified`(대기 16·걷기 16·시전 16·채널 12·사망 40, 8방향)를 쓴다. 규격은 `docs/hero-staff-sprite-spec.md`, 제작 도구는 `tools/HeroSpritePack/`(staff-* 이후 cadence 명령)이다.
 예전 갑옷별 그림 `sln·slu·slt·smn·smu·smt·shn·sht`(이 폴더와 `OwnAssets/remaster/own/heroes/`)는 쓰지 않게 되어 지웠다. 아래는 그 그림들의 제작 기록이며, 파일은 커밋 기록에서 꺼낼 수 있다.
 
 

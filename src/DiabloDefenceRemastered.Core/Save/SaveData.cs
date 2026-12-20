@@ -15,7 +15,7 @@ public sealed record SaveData
     /// 지금 저장 모양의 판. 파일의 판이 이보다 높으면 읽기 전용. 2(2026-11-18): <see cref="ActClears"/> 더함 — 판 1 파일은 그대로 읽고(빈 표) 쓸 때 2 로 올린다.
     /// 3(2026-12-04): <see cref="Milestones"/> 더함 — 옛 판이 이 파일을 덮어써 이정표를 지우지 않게 올린다.
     /// </summary>
-    public const int CurrentVersion = 3;
+    public const int CurrentVersion = 5;   // 4: 주문 선택 이정표와 새 영구 강화 ID, 5: 마력 강화 가격 차액 정산
 
     public int Version { get; init; } = CurrentVersion;
     public int TotalGold { get; init; }
@@ -108,7 +108,7 @@ public sealed record RecordData
 
 /// <summary>판 끝 영구 재화 저장 결과(2026-11-18 — <c>SaveBook.RecordRunEnd</c>): 몇 번째 클리어(못 이겼으면 0)·클리어 파편 덩이·파일에 남았는가.</summary>
 /// <remarks>2026-12-04: <paramref name="NewMilestones"/> = 이 판에서 처음 넘은 해금 이정표(결과 화면 "새로 열림"). 없으면 빈 목록.</remarks>
-public readonly record struct RunEndSaved(int ClearNth, int ClearShards, bool Saved, IReadOnlyList<string>? NewMilestones = null);
+public readonly record struct RunEndSaved(int ClearNth, int ClearShards, bool Saved, IReadOnlyList<string>? NewMilestones = null, int BossShards = 0);
 
 /// <summary>한 판 결과(게임 <c>RunResult</c> 와 같은 모양 — 8.3).</summary>
 public sealed record RunResultData(string StartActId, string HeroClassId, bool Victory, RunDepth Reached, string ReachedActId, float RunTime, int Level, int Kills, int Gold);

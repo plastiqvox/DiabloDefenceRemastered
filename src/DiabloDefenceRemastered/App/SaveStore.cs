@@ -100,6 +100,9 @@ public sealed class SaveStore : ISaveService
     public void AddMetaShards(int amount) => _book.AddMetaShards(amount);
     public void SetMeta(IReadOnlyDictionary<string, int> ranks, int shards) => _book.SetMeta(ranks, shards);
     public IReadOnlyCollection<string> Milestones => _book.Milestones;
+    public WeaponDef[] PendingSpells => _book.PendingSpells;
+    public bool ChooseSpell(string id) => _book.ChooseSpell(id);
+    public bool ResetProgression() => _book.ResetProgression();
     public RunEndSaved RecordRunEnd(int shards, string? clearedActId, IReadOnlyList<string>? milestones = null) => _book.RecordRunEnd(shards, clearedActId, milestones);
 
     public RunRecord? BestRecord(string startActId, string heroClassId) =>

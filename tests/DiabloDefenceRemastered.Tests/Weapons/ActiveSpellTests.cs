@@ -28,6 +28,54 @@ public class ActiveSpellTests
         return t;
     }
 
+    [Theory]
+    [InlineData(.20f, .00f, 120)]
+    [InlineData(.20f, .05f, 114)]
+    [InlineData(.20f, .07f, 112)]
+    [InlineData(.15f, .07f, 84)]
+    public void ShortCastCarriesFractionalTicks(float duration, float reduction, int expected)
+    {
+        var t = World();
+        var hero = t.Hero;
+        hero.Weapons[0].Def = ActiveFireball() with { CastTime = duration };
+        t.World.Combat.Mods[(int)StatKey.CastTimePct] = reduction;
+        HeroStats.Recompute(t.World);
+        var elapsed = 0;
+        for (var i = 0; i < 10; i++)
+        {
+            hero.Mana = 100f;
+            hero.Weapons[0].Cooldown = 0f;
+            Step(t, CommandButtons.Spell1);
+            Assert.Equal(0, hero.SpellCastSlot);
+            var ticks = 0;
+            while (hero.SpellCastSlot >= 0 && ticks < 30) { Step(t); ticks++; }
+            Assert.Equal(ticks * DiabloDefenceRemastered.Core.Sim.World.Dt, hero.SpellCastTotal, 4);
+            elapsed += ticks;
+        }
+        Assert.Equal(expected, elapsed);
+    }
+
+    [Fact]
+    public void ReserveDiscountsOnlyNextCastAndDoesNotChargeWhileCasting()
+    {
+        var t = World(regen: 0f);
+        var hero = t.Hero;
+        hero.Weapons[0].Def = ActiveFireball() with { CastTime = .2f };
+        t.World.Combat.Mods[(int)StatKey.ManaReserve] = 3;
+        HeroStats.Recompute(t.World);
+        hero.Mana = 22f;
+        for (var i = 0; i < 119; i++) Step(t);
+        Assert.False(WeaponsSystem.CanCast(hero, hero.Weapons[0]));
+        Step(t);
+        Assert.True(WeaponsSystem.CanCast(hero, hero.Weapons[0]));
+        Step(t, CommandButtons.Spell1);
+        Assert.Equal(0f, hero.Mana);
+        Assert.Equal(22f, hero.SpellManaPaid);
+        for (var i = 0; i < 10; i++) Step(t);
+        Assert.Equal(0, hero.ReserveTicks);
+        Assert.Equal(25f, WeaponStats.NextManaCost(hero.Weapons[0].Def!, hero));
+    }
+
     private static int Shots(World w)
     {
         var n = 0;

@@ -16,7 +16,7 @@ public sealed class DamageResolveSystem : ISimSystem
     /// <summary>번쩍임 시간(초).</summary>
     public const float HitFlash = 0.1f;
     /// <summary>죽음 거부로 되살아날 때 체력(최대 × 값)·무적(초) — 2026-11-15 영구 해금.</summary>
-    public const float DefianceHeal = 0.5f, DefianceInvuln = 2f;
+    public const float DefianceHeal = 0.4f, DefianceInvuln = 2f;
     /// <summary>받는 넉백 % 하한(기획 4.1).</summary>
     public const float KnockbackTakenFloor = -0.8f;
 
@@ -109,6 +109,7 @@ public sealed class DamageResolveSystem : ISimSystem
                 {
                     e.SeverTick = world.Tick;
                     e.SeverPos = e.Pos;
+                    e.SeverFacing = e.Facing;
                 }
             }
             if (r.From == Faction.Hero) world.RunStats.Hit(world.Hero, r.WeaponSlot, applied, crit, e.Hp <= 0f);
@@ -192,7 +193,17 @@ public sealed class DamageResolveSystem : ISimSystem
         {
             if (hero.InvulnTime > 0f && (r.Flags & DamageFlags.IgnoreInvuln) == 0) return;
             // 위큰·디크레피파이(저주 — 2026-11-18): 저주 걸린 적이 주는 피해 감소
-            var applied = world.Options.God ? 0 : DamageMath.ToHero(DamageMath.Round(r.Amount * Weapons.Elements.EnemyDamageMul(world, r)), DamageMath.Round(hero.Stats[StatKey.Armor] - (hero.AuraArmorTime > 0f ? hero.AuraArmorDown : 0f)));   // 컨빅션 오라(2026-11-18)
+            var incomingDamage = r.Amount * Weapons.Elements.EnemyDamageMul(world, r);
+            var reduction = Math.Clamp(hero.Stats[StatKey.DamageReduction], 0f, 0.9f);
+            if (!world.Options.God && reduction > 0f && incomingDamage > 0f)
+            {
+                // 감면량의 소수 부분만 이월한다. 방어력과 최소 피해 처리는 기존 순서대로 둔다.
+                var saved = incomingDamage * reduction + hero.ReductionCarry;
+                var whole = MathF.Floor(saved + 1e-5f);
+                hero.ReductionCarry = MathF.Max(0f, saved - whole);
+                incomingDamage -= whole;
+            }
+            var applied = world.Options.God ? 0 : DamageMath.ToHero(DamageMath.Round(incomingDamage), DamageMath.Round(hero.Stats[StatKey.Armor] - (hero.AuraArmorTime > 0f ? hero.AuraArmorDown : 0f)));   // 컨빅션 오라(2026-11-18)
             // 마나 실드(2026-11-15 패시브): 피해 중 mana_shield 비율(상한 0.8)을 남은 마나로 대신 받음 — 마나를 쓴 것이라 회복 대기도 처음부터
             var shield = MathF.Min(0.8f, hero.Stats[StatKey.ManaShield]);
             if (shield > 0f && applied > 0 && hero.Mana >= 1f)
@@ -225,6 +236,12 @@ public sealed class DamageResolveSystem : ISimSystem
             var incoming = dir;
             if (incoming == Vector2.Zero && world.Enemies.TryGet(r.Attacker, out var source) && Vector2.DistanceSquared(hero.Pos, source.Pos) > 1e-6f)
                 incoming = Vector2.Normalize(hero.Pos - source.Pos);
+            if (applied > 0 && hero.Hp > 0 && (r.Flags & (DamageFlags.Burn | DamageFlags.Poison)) == 0)
+            {
+                hero.RecoilTick = world.Tick;
+                hero.RecoilDir = incoming == Vector2.Zero ? -hero.Facing : incoming;
+                hero.RecoilFacing = hero.Facing;
+            }
             var element = (r.Flags & (DamageFlags.Chill | DamageFlags.Cold)) != 0 ? Element.Cold : Element.Magic;
             world.Presentation.Damage(new DamageNumber(world.Tick, EntityId.Hero, hero.Pos, applied, false, true)
             {

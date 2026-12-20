@@ -409,7 +409,7 @@ public class CombatTests
         w.Damage.ToHero(enemy.Id, 200, cause: DamageCause.Projectile);
         t.Step();
         Assert.Null(w.FatalEnemy);
-        Assert.Equal(50f, w.RunStats.Healing);
+        Assert.Equal(40f, w.RunStats.Healing);
         w.Damage.ToHero(enemy.Id, 90, flags: DamageFlags.IgnoreInvuln, cause: DamageCause.Charge);
         t.Step();
         Assert.Equal(enemy.Def.Name, w.FatalEnemy);

@@ -20,6 +20,7 @@ internal sealed class SpellTreeView
     private float Axis(int column) => 73 + (column + 0.5f) * Pitch;
     private static float Y(int circle) => 128 + (circle - 1) * Row;
     public static readonly RectF Close = new(844, 27, 922, 57);
+    private static readonly RectF SpellsTab = new(281, 23, 394, 61), PassivesTab = new(400, 23, 513, 61);
 
     private sealed record Node(SpellNode Data, int Column, float X, float Width)
     {
@@ -28,6 +29,11 @@ internal sealed class SpellTreeView
     }
 
     private readonly World _world;
+    private readonly List<PassiveNode> _passives;
+    private SkillTip[] _passiveTips = [];
+    private bool _showPassives;
+    private int _passiveIndex;
+    private const int Columns = 3;
     private readonly List<Node> _nodes = [];
     private Node? _focus;
     private bool _pinned;
@@ -37,6 +43,10 @@ internal sealed class SpellTreeView
     public SpellTreeView(World world, string? focusId = null)
     {
         _world = world;
+        _passives = [.. SpellTree.ReadPassives(world)];
+        var passive = _passives.FindIndex(n => n.Skill.Id == focusId);
+        _showPassives = passive >= 0;
+        if (_passives.Count > 0) SelectPassive(_showPassives ? passive : Math.Max(0, _passives.FindIndex(n => n.Learned)));
         var spells = SpellTree.Read(world);
         _schools = AllSchools.Where(s => spells.Any(n => n.Spell.Element == s.Element)).ToArray();
         for (var col = 0; col < _schools.Length; col++)
@@ -56,6 +66,13 @@ internal sealed class SpellTreeView
         var initial = _nodes.Find(n => n.Data.Spell.Id == focusId) ?? _nodes.Find(n => n.Data.KeyIndex == 0)
             ?? _nodes.OrderBy(n => n.Circle).FirstOrDefault();
         if (initial is not null) Select(initial);
+    }
+
+    private void SelectPassive(int index)
+    {
+        _passiveIndex = index;
+        var skill = _passives[index].Skill;
+        _passiveTips = Enumerable.Range(1, skill.MaxLevel).Select(level => SkillInfo.PassiveAtLevel(_world, skill, level)).ToArray();
     }
 
     private void Select(Node node)
@@ -79,9 +96,39 @@ internal sealed class SpellTreeView
 
     public bool Update(InputFrame input, Vector2? mouse, bool moved)
     {
+        var click = input.IsPressed(UiButtons.Click);
+        var spells = input.IsPressed(UiButtons.Choice1) || click && mouse is { } a && SpellsTab.Contains(a);
+        var passives = input.IsPressed(UiButtons.Choice2) || click && mouse is { } b && PassivesTab.Contains(b);
+        if (spells || passives)
+        {
+            if (passives == _showPassives) return false;
+            _showPassives = passives;
+            _pinned = false;
+            return true;
+        }
+        var dx = input.IsPressed(UiButtons.Left) ? -1 : input.IsPressed(UiButtons.Right) ? 1 : 0;
+        var dy = input.IsPressed(UiButtons.Up) ? -1 : input.IsPressed(UiButtons.Down) ? 1 : 0;
+        if (_showPassives)
+        {
+            if (_passives.Count == 0) return false;
+            var index = _passiveIndex;
+            if (dx != 0)
+                index = (index + dx + _passives.Count) % _passives.Count;
+            else if (dy != 0)
+            {
+                var col = index % Columns;
+                var rows = (_passives.Count - 1 - col) / Columns + 1;
+                index = col + ((index / Columns + dy + rows) % rows) * Columns;
+            }
+            else if (mouse is { } point && (click || moved))
+                for (var i = 0; i < _passives.Count; i++)
+                    if (PassiveBox(i).Contains(point)) { index = i; break; }
+            if (index == _passiveIndex) return false;
+            SelectPassive(index);
+            return true;
+        }
         if (_focus is not { } current) return false;
         var max = current.Data.Spell.MaxLevel;
-        var click = input.IsPressed(UiButtons.Click);
         Node? next = null;
         if (mouse is { } pos && (click || moved && !_pinned))
         {
@@ -96,8 +143,6 @@ internal sealed class SpellTreeView
                         return true;
                     }
         }
-        var dx = input.IsPressed(UiButtons.Left) ? -1 : input.IsPressed(UiButtons.Right) ? 1 : 0;
-        var dy = input.IsPressed(UiButtons.Up) ? -1 : input.IsPressed(UiButtons.Down) ? 1 : 0;
         if (dx != 0)
         {
             _pinned = true;
@@ -129,15 +174,25 @@ internal sealed class SpellTreeView
         Ui.Outline(c, frame, Brass);
         Ui.Outline(c, new RectF(24, 18, 936, 522), Theme.PanelEdge, 0.75f);
         c.Fill(new RectF(25, 19, 935, 65), new Rgb(36, 28, 21));
-        c.Text("스펠 트리", new Vector2(43, 25), 25, Theme.Focus);
-        c.Text($"습득  {_nodes.Count(n => n.Data.Learned)} / {_nodes.Count}", new Vector2(180, 34), 13, Theme.Gold);
-        Ui.Centered(c, "서클이 열리면 이전 주문을 배우지 않아도 마법서에 등장합니다.", 540, 34, 13, Muted);
+        c.Text("스킬 트리", new Vector2(43, 25), 25, Theme.Focus);
+        var count = _showPassives ? $"{_passives.Count(n => n.Learned)} / {_passives.Count}"
+                                  : $"{_nodes.Count(n => n.Data.Learned)} / {_nodes.Count}";
+        c.Text($"습득  {count}", new Vector2(166, 34), 13, Theme.Gold);
+        DrawTab(c, SpellsTab, "[1] 주문", !_showPassives);
+        DrawTab(c, PassivesTab, "[2] 패시브", _showPassives);
+        Ui.Centered(c, _showPassives ? "습득한 패시브는 자동으로 적용됩니다." : "선행 주문 없이도 열린 서클의 주문을 배울 수 있습니다.", 679, 34, 12, Muted);
         Ui.Outline(c, Close, Theme.PanelEdge);
         Ui.HintCentered(c, "[Esc] 닫기", Close.Center.X, 34, 13, Theme.Text);
         Rule(c, 65);
         Rule(c, 478);
         c.Fill(new RectF(650, 66, 651, 478), Theme.PanelEdge);
         c.Fill(new RectF(651, 66, 935, 478), new Rgb(26, 22, 20));
+        if (_showPassives)
+        {
+            DrawPassives(c);
+            Ui.HintCentered(c, "[방향키] 패시브 선택     [1] 주문 보기     [K] 닫기", 480, 491, 14, Theme.Text);
+            return;
+        }
         Ui.Centered(c, "서클", 51, 78, 12, Muted);
         for (var i = 1; i <= 5; i++)
         {
@@ -155,6 +210,87 @@ internal sealed class SpellTreeView
     }
 
     private static void Rule(UiCanvas c, float y) => c.Fill(new RectF(25, y, 935, y + 1), Theme.PanelEdge);
+
+    private static void DrawTab(UiCanvas c, RectF box, string label, bool selected)
+    {
+        c.Fill(box, selected ? Theme.Brass : Ink, selected ? 0.19f : 0.45f);
+        Ui.Rule(c, box.X0, box.X1, box.Y1, selected ? Theme.Gold : Brass);
+        if (selected) Ui.Stud(c, box.Center.X, box.Y1, Theme.Focus);
+        Ui.HintCentered(c, label, box.Center.X, 32, 15, selected ? Theme.Focus : Muted);
+    }
+
+    private RectF PassiveBox(int index)
+    {
+        var rows = (_passives.Count + Columns - 1) / Columns;
+        var height = 388f / Math.Max(4, rows);
+        float x = 38 + index % Columns * 200;
+        var y = 78 + index / Columns * height;
+        return new(x, y, x + 198, y + height - 2);
+    }
+
+    private void DrawPassives(UiCanvas c)
+    {
+        if (_passives.Count == 0)
+        {
+            Ui.Centered(c, "표시할 패시브가 없습니다.", 338, 260, 16, Muted);
+            return;
+        }
+        for (var i = 0; i < _passives.Count; i++)
+        {
+            var n = _passives[i];
+            var cell = PassiveBox(i);
+            var x = cell.X0 + 14;
+            var y = cell.Center.Y;
+            var selected = i == _passiveIndex;
+            if (selected)
+            {
+                c.Fill(cell, Brass, 0.14f);
+                Ui.Rule(c, cell.X0, cell.X1, cell.Y0, Theme.Gold);
+                Ui.Stud(c, cell.X0 + 2, y, Theme.Focus);
+            }
+            Ui.Rule(c, cell.X0, cell.X1, cell.Y1, selected ? Theme.Gold : Brass, selected ? 1f : 0.45f);
+            var box = new RectF(x, y - 26, x + 52, y + 26);
+            UiRelief.Slot(c, box, !n.Learned, 1f);
+            Ui.Icon(c, _world.Defs, n.Skill.Icon, box.Inflate(-4), n.Available || selected ? 1f : 0.4f);
+            c.Text(n.Skill.Name, new Vector2(x + 64, y - 21), 16,
+                selected ? Theme.Focus : n.Learned ? Theme.Gold : n.Available ? Theme.Text : Muted);
+            var status = n.Learned ? $"Lv {n.Level} / {n.Skill.MaxLevel}" : n.Available ? "미습득" : "잠김";
+            c.Text(status, new Vector2(x + 64, y + 5), 13, n.Learned ? Theme.Gold : Muted);
+        }
+
+        var node = _passives[_passiveIndex];
+        var skill = node.Skill;
+        var icon = new RectF(670, 84, 730, 144);
+        UiRelief.Slot(c, icon, false, 1f);
+        Ui.Icon(c, _world.Defs, skill.Icon, icon.Inflate(-4));
+        c.Text(skill.Name, new Vector2(744, 87), 19, Theme.Focus);
+        var state = node.Learned ? $"습득   Lv {node.Level}" : node.Available ? "보상 후보" : "잠김";
+        c.Text(state, new Vector2(744, 116), 14, node.Learned ? Theme.Gold : Muted);
+        var top = 158f;
+        foreach (var line in Ui.Wrap(c, skill.Desc ?? "", 14, 246))
+        {
+            c.Text(line, new Vector2(670, top), 14, Theme.Text);
+            top += 20;
+        }
+        if (node.Requirement is { } requirement)
+            c.Text($"해금 조건   {requirement}", new Vector2(670, 206), 13, Theme.Gold);
+        Ui.Rule(c, 669, 917, 234, Brass);
+        c.Text("레벨별 누적 효과", new Vector2(670, 246), 15, Theme.Gold);
+        for (var level = 1; level <= skill.MaxLevel; level++)
+        {
+            var tip = _passiveTips[level - 1];
+            var y = 278 + (level - 1) * 62;
+            var current = level == node.Level;
+            if (current) c.Fill(new RectF(663, y, 923, y + 57), Brass, 0.16f);
+            var color = current ? Theme.Focus : Theme.Text;
+            c.Text($"Lv {level}", new Vector2(671, y + 17), 14, current ? Theme.Gold : Muted);
+            var first = string.IsNullOrEmpty(skill.Desc) ? 0 : 1;
+            var lineY = y + 17 - (tip.Lines.Count - first - 1) * 10;
+            for (var j = first; j < tip.Lines.Count; j++, lineY += 20)
+                c.Text(tip.Lines[j], new Vector2(722, lineY), 13, color);
+            if (level < skill.MaxLevel) Ui.Rule(c, 669, 917, y + 59, Brass, 0.55f);
+        }
+    }
 
     private void DrawColumn(UiCanvas c, int col)
     {
@@ -237,7 +373,7 @@ internal sealed class SpellTreeView
         var state = data.Learned ? $"습득   Lv {data.Level}" : data.Available ? "보상 후보" : "잠김";
         if (data.KeyIndex is >= 0 and < 4) state += $"   [{"QWER"[data.KeyIndex]}]";
         c.Text(state, new Vector2(670, 166), 14, data.Learned ? Theme.Gold : Muted);
-        Ui.Right(c, $"마나  {spell.ManaCost:0.#}", 914, 166, 14, new Rgb(135, 192, 255));
+        Ui.Right(c, $"마나  {Core.Sim.Weapons.WeaponStats.ManaCost(spell, _world.Hero.Stats):0.#}", 914, 166, 14, new Rgb(135, 192, 255));
         for (var level = 1; level <= spell.MaxLevel; level++)
         {
             var cell = LevelBox(level, spell.MaxLevel);

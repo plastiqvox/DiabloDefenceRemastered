@@ -83,7 +83,7 @@ public sealed class DeathHooksSystem : ISimSystem
         world.Enemies.Remove(e.Id);
     }
 
-    /// <summary>대장이 죽으면 그 대장을 <c>Leader</c> 로 가진 적만 공포(기획 8.3).</summary>
+    /// <summary>대장이 죽으면 직속 호위와 현재 그 호령으로 돌격 중인 적이 흩어진다.</summary>
     private static void FearFollowers(World world, Enemy leader)
     {
         var fear = 0f;
@@ -93,8 +93,9 @@ public sealed class DeathHooksSystem : ISimSystem
         var until = world.Tick + MathX.SecondsToTicks(fear, World.Dt);
         foreach (var e in world.Enemies.Items)
         {
-            if (!e.IsAlive || e.Leader != leader.Id) continue;
-            e.Leader = EntityId.None;
+            if (!e.IsAlive) continue;
+            if (e.Leader == leader.Id) e.Leader = EntityId.None;
+            else if (e.Order.Kind != OrderKind.Rush || e.Order.Leader != leader.Id) continue;
             e.Order = new MoveOrder { Kind = OrderKind.Flee, UntilTick = until };
         }
     }

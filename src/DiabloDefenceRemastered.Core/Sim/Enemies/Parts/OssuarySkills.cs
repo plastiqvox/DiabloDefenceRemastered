@@ -15,7 +15,10 @@ public sealed class VeilStep(CounterParams p) : IAbilityPart
         var rear = -MathX.NormalizeOr(w.Hero.Facing, Vector2.UnitY);
         var angle = MathF.Atan2(rear.Y, rear.X);
         var radius = ctx.Self.Radius;
-        // 먼저 등 뒤, 막혔으면 좌우 30도와 60도 안에서만 찾는다.
+        // 등 뒤 60도 안에서 전열과 사격 각도가 가장 크게 벌어지는 빈자리를 찾는다.
+        var front = PackTactics.Front(ctx);
+        var best = float.NegativeInfinity;
+        point = default;
         ReadOnlySpan<int> turns = [0, 1, -1, 2, -2];
         foreach (var turn in turns)
         {
@@ -30,10 +33,14 @@ public sealed class VeilStep(CounterParams p) : IAbilityPart
                 var gap = other.Radius + radius + 8f;
                 if (Vector2.DistanceSquared(other.Pos, pos) < gap * gap) { occupied = true; break; }
             }
-            if (!occupied) { point = pos; return true; }
+            if (occupied || !w.Nav.ProjectileLineClear(pos, w.Hero.Pos)) continue;
+            var score = -Vector2.Dot(front, pos - w.Hero.Pos);
+            if (score <= best) continue;
+            point = pos;
+            best = score;
+            if (front == default) break;
         }
-        point = default;
-        return false;
+        return best > float.NegativeInfinity;
     }
 
     public bool TryBegin(in EnemyCtx ctx, ref PartSlot slot, ref ActionState action)
@@ -105,10 +112,19 @@ public sealed class Rally(CounterParams p) : IAbilityPart
 
     private static int Command(in EnemyCtx ctx, Vector2 target, bool issue)
     {
+        // 호령이 끝난 시점에 길을 다시 확인하고, 멀쩡한 방패를 가진 해골을 먼저 보낸다.
+        if (!issue) return Recruit(ctx, target, null, 2);
+        var shields = Recruit(ctx, target, true, 4);
+        return shields == 4 ? shields : shields + Recruit(ctx, target, false, 4 - shields);
+    }
+
+    private static int Recruit(in EnemyCtx ctx, Vector2 target, bool? shield, int limit)
+    {
         int count = 0;
         foreach (var ally in ctx.World.Enemies.Items)
         {
             if (ally.Def.Id is not ("skeleton" or "skeleton_guard") || !ally.IsAlive ||
+                shield.HasValue && shield.Value != (ally.Def.FrontGuard > 0f && !ally.GuardBroken) ||
                 ally.Life != LifeState.Active || ally.WakeTick > ctx.Tick ||
                 ally.Action.Active || ally.Stunned || ally.FrozenTime > 0 ||
                 ally.Order.Kind is not (OrderKind.None or OrderKind.Follow) ||
@@ -116,13 +132,13 @@ public sealed class Rally(CounterParams p) : IAbilityPart
                 Vector2.DistanceSquared(ally.Pos, target) < 80 * 80 ||
                 !ctx.World.Nav.HasClearLine(ally.Pos, target, ally.Radius) ||
                 !ctx.World.Nav.ProjectileLineClear(ctx.Self.Pos, ally.Pos)) continue;
-            if (issue)
+            if (shield.HasValue)
                 ally.Order = new MoveOrder
                 {
                     Kind = OrderKind.Rush, Leader = ctx.Self.Id, Target = target,
                     Dir = Vector2.Normalize(target - ally.Pos), UntilTick = ctx.Tick + MathX.SecondsToTicks(.78f, World.Dt)
                 };
-            if (++count == 4) break;
+            if (++count == limit) break;
         }
         return count;
     }

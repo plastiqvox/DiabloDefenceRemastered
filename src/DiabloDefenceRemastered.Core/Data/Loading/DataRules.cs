@@ -512,6 +512,9 @@ internal static class DataRules
                 // 해금 이정표(2026-12-04 — gdd 74.5): 액트·방이 있나, 여는 것이 잠긴 무기·패시브인가
                 var m = meta.Milestones[i];
                 var at = $".milestones[{i}]";
+                if (m.FirstShards < 0 || m.RepeatShards < 0) RuleErr("meta", at, "보스 파편 보상은 음수일 수 없다");
+                if (m.ChoiceCircle != 0 && !m.Circles.Contains(m.ChoiceCircle))
+                    RuleErr("meta", at + ".choice_circle", "선택할 서클은 이정표가 여는 서클이어야 한다");
                 if (!milestones.Add(m.Id)) RuleErr("meta", at + ".id", $"이정표 ID '{m.Id}' 가 겹친다");
                 if (!defs.Stages.TryGet(m.Stage, out var stage)) RuleErr("meta", at + ".stage", $"이정표 '{m.Id}' 의 액트 '{m.Stage}' 가 stages 에 없다");
                 else if (stage.Rooms.All(r => r.Number != m.Room)) RuleErr("meta", at + ".room", $"이정표 '{m.Id}' 의 방 {m.Room} 이 액트 '{m.Stage}' 에 없다");
