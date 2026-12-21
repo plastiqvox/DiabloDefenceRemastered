@@ -6,22 +6,22 @@
   "sound_bindings": {
     "weapons": {
       "fireball":      { "fire": "snd_fbolt" },
-      "firebolt":      { "fire": "snd_fbolt" },   // 2026-11-16 — 원작 파이어볼트 소리(2026-12-06 디아2 firebolt1~3)
+      "firebolt":      { "fire": "snd_fbolt" },
       "arcane_orbit":  { "fire": "snd_holybolt" },
       // 새 주문(2026-11-15). 가디언은 세울 때 한 번(포탑 불 탄은 맞음 소리 fx_fire_explosion 만)
       "lightning":       { "fire": "snd_lightning" },
       "teleport":        { "fire": "snd_lightning" },
       "chain_lightning": { "fire": "snd_lightning" },
-      "nova":            { "fire": "snd_d2_nova" },   // 전기 고리 생성 순간 디아2 전기 노바 소리
+      "nova":            { "fire": "snd_d2_nova" },   // 전기 고리 생성 순간 전기 노바 소리
       "fire_wall":       { "fire": "snd_fire_wall" },
       "charged_bolt":    { "fire": "snd_cbolt" },
       // 디아1 주문 1묶음(2026-11-17)
       "flame_wave":      { "fire": "snd_flame_wave" },
-      "inferno":         { "fire": "snd_d2_firecast", "loop": "snd_d2_infernoloop" },   // 2026-12-02 채널 — 누를 때 불 시전, 누르는 동안 인페르노 반복(D2)
+      "inferno":         { "fire": "snd_d2_firecast", "loop": "snd_d2_infernoloop" },   // 2026-12-02 채널 — 누를 때 불 시전, 누르는 동안 인페르노 반복
       "blood_star":      { "fire": "snd_blood_star" },
       "lightning_wall":  { "fire": "snd_lightning" },
       "stone_curse":     { "fire": "snd_stone_curse" },
-      // 디아2 주문(2026-11-17) — 디아2 소리(Assets/d2/sound)
+      // 원소와 신성 주문
       "frozen_orb":      { "fire": "snd_d2_frozen_orb" },
       "meteor":          { "fire": "snd_d2_meteor" },
       "blessed_hammer":  { "fire": "snd_d2_hammer" },
@@ -39,70 +39,124 @@
       "corpse_explosion": { "fire": "snd_d2_corpseexplode" },
       "poison_explosion": { "fire": "snd_d2_corpseexplode" },
       "golem":            { "fire": "snd_guardian" },
-      // 디아2 냉기 주문·하이드라(2026-11-18) — 프로스트 노바·블리자드 전용 소리는 원본 표에 없어 얼음 화살·원작 노바
+      // 냉기 주문과 히드라.
       "ice_bolt":         { "fire": "snd_d2_icebolt" },
-      "ice_blast":        { "fire": "snd_d2_icebolt" },
+      "ice_blast":        { "fire": "snd_cold_blast_throw" },
       "frost_nova":       { "fire": "snd_d2_frostnova" },
-      "glacial_spike":    { "fire": "snd_d2_icebolt" },
-      "blizzard":         { "fire": "snd_d2_frozen_orb" },
+      "glacial_spike":    { "fire": "snd_cold_spike_lance" },
+      "blizzard":         { "fire": "snd_blizzard_cast" },
       "hydra":            { "fire": "snd_hydra_summon" },
-      // 바람 주문(2026-12-04 직접 합성 → 2026-12-06 디아2 드루이드 소리 — 사용자 "너무 가벼움")
+      // 바람 주문
       "twister":          { "fire": "snd_d2_twister" },
-      "thunder_storm":    { "fire": "snd_d2_thundercast" },   // 2026-12-04 — 켤 때 한 번(번개마다는 fx_thunder_strike). 2026-12-06 디아2 썬더 스톰 시전
+      "thunder_storm":    { "fire": "snd_d2_thundercast" },   // 2026-12-04 — 켤 때 한 번(번개마다는 fx_thunder_strike)
       "tornado":          { "fire": "snd_d2_tornado" },
       "hurricane":        { "fire": "snd_d2_hurricane" },
       "cyclone_armor":    { "fire": "snd_d2_cyclone_armor" },
       "vortex":           { "fire": "snd_d2_tornado" }   // 2026-12-07 천둥 → 바람(먹구름·벼락은 썬더 스톰으로)
     },
     "projectiles": {
-      "pj_enemy_arrow": { "fire": "snd_bfire" },
+      "pj_ice_bolt":      { "fire": "snd_cold_bolt_release" },
+      // 바닥 반동과 착탄을 별도로 들려주는 두 냉기 주문.
+      "pj_ice_blast":     { "bounce": "snd_cold_blast_bounce", "impact": "snd_cold_blast_break" },
+      "pj_glacial_spike": { "impact": "snd_cold_spike_rise" },
+      "pj_enemy_arrow": { "fire": "snd_d2_bfire" },
       "pj_fire_arrow":  { "fire": "snd_bfire" },
-      "pj_boss_fireball": { "fire": "snd_fbolt" },
-      // 단계 2 보스 묶음 A: 블랙애시 불화살은 전의 pj_fire_arrow 소리, 해골왕 탄막은 전의 pj_boss_fireball 소리를 잇는다.
-      // 탄막은 파도마다 신호 하나 — 나선·연사처럼 촘촘한 파도는 같은 소리 min_interval·same_sound(rules.audio)가 거른다.
-      // pj_rot_glob은 발사음 없이 아래 fx_poison_pool 착탄음만 낸다.
-      "pj_ash_arrow":  { "fire": "snd_bfire" },
-      "pj_sk_orb":     { "fire": "snd_fbolt" },
-      "pj_sk_orb_big": { "fire": "snd_fbolt" }
+      "pj_boss_fireball": { "fire": "snd_boss_fireball" },
+      // 탄막은 파도마다 한 번 발사한다. 독액이 바닥에 닿는 소리는 fx_poison_pool에서 따로 낸다.
+      "pj_ash_arrow": { "fire": "snd_isella_volley" },
+      "pj_ash_lance": { "fire": "snd_isella_lance" },
+      "pj_sk_orb": { "fire": "snd_arken_orb" },
+      "pj_sk_orb_big": { "fire": "snd_arken_eclipse" },
+      "pj_rot_glob": { "fire": "snd_venom_cast" }
     },
     "effects": {
       "fx_fire_explosion": "snd_firimp",
-      "fx_ash_rain_burst": "snd_firimp",
-      "fx_burning_dead_burst": "snd_firimp",
+      "fx_grave_earth": "snd_grave_slam",
+      "fx_grave_skull": "snd_grave_skull",
+      "fx_ash_rain_burst": "snd_isella_rain",
+      "fx_royal_sentence": "snd_arken_sentence",
+      "fx_venom_crush": "snd_venom_crush",
+      "fx_royal_judgment": "snd_arken_judgment",
+      "fx_burning_dead_burst": "snd_monster_fire_impact",
       "fx_fireball_explosion": "snd_firimp",
       "fx_bolt_hit":       "snd_elecimp",
       "fx_lightning_arc_hit": "snd_elecimp",
       "fx_electrocute":    "snd_electrocute",
-      "fx_thunder_strike": "snd_d2_thunderbolt",   // 썬더 스톰 번개(2026-12-04) — 2026-12-06 디아2 썬더 스톰 벼락
-      "fx_whirl_burst": "snd_d2_whirlwind",   // 돌개바람(2026-12-04) — 2026-12-06 디아2 바바리안 훨윈드
+      "fx_thunder_strike": "snd_d2_thunderbolt",   // 썬더 스톰 번개(2026-12-04)
+      "fx_whirl_burst": "snd_d2_whirlwind",   // 돌개바람(2026-12-04)
       "fx_meteor_explode": "snd_d2_meteor_impact",
       "fx_poison_pool":    "snd_acid_land",
       "fx_portal_red":     "snd_portal_red"
     },
     "sprite_sets": {
-      // 일반 적 재작화도 기존 공격·피격·죽음 소리를 이어받는다.
+      // 해골과 좀비는 원작 음원을 사용한다.
       "set_bone": {"attack":"snd_skelaxe_attack","hit":"snd_skelaxe_hit","death":"snd_skelaxe_death"},
       "set_guard": {"attack":"snd_skelaxe_attack","hit":"snd_skelaxe_hit","death":"snd_skelaxe_death"},
       "set_guard_broken": {"attack":"snd_skelaxe_attack","hit":"snd_skelaxe_hit","death":"snd_skelaxe_death"},
-      "set_flesh": {"attack":"snd_zombie_attack","hit":"snd_zombie_hit","death":"snd_zombie_death","special":"snd_zombie_attack"},
+      "set_flesh": {"attack":"snd_d2_zombie_attack","hit":"snd_d2_zombie_hit","death":"snd_d2_zombie_death","special":"snd_d2_zombie_attack"},
       "set_axe_remaster": {"attack":"snd_skelaxe_attack","hit":"snd_skelaxe_hit","death":"snd_skelaxe_death"},
-      "set_gravedigger": {"attack":"snd_sking_attack","hit":"snd_zombie_hit","death":"snd_zombie_death","special":"snd_zombie_special"},
+      "set_gravedigger": { "attack": "snd_grave_swing", "hit": "snd_zombie_hit", "death": "snd_zombie_death", "special": "snd_grave_dig" },
       "set_mourning_bride": {"attack":"snd_bride_wail","hit":"snd_bride_hit","death":"snd_bride_fade"},
-      "set_archer_remaster": {"attack":"snd_skelbow_attack","hit":"snd_skelbow_hit","death":"snd_skelbow_death","special":"snd_skelbow_special"},
+      "set_archer_remaster": {"attack":"snd_d2_skelbow_attack","hit":"snd_d2_skelbow_hit","death":"snd_d2_skelbow_death","special":"snd_d2_skelbow_special"},
       "set_zombie_remaster": {"attack":"snd_zombie_attack","hit":"snd_zombie_hit","death":"snd_zombie_death","special":"snd_zombie_special"},
+      "set_rot_larva": {"attack":"snd_zombie_attack","hit":"snd_zombie_hit","death":"snd_zombie_death"},
       "set_captain_remaster": {"attack":"snd_skelsd_attack","hit":"snd_skelsd_hit","death":"snd_skelsd_death","special":"snd_skelsd_special"},
-      // 전용 재작화 보스도 기존 공격·피격·죽음·소환 소리를 그대로 쓴다.
+      // 공통 소리 묶음. 보스별 피격음은 아래 enemies 항목이 우선한다.
       "set_rotfeast_remaster": { "attack": "snd_zombie_attack", "hit": "snd_zombie_hit", "death": "snd_zombie_death", "special": "snd_zombie_special" },
       "set_blackash_remaster": { "attack": "snd_skelbow_attack", "hit": "snd_skelbow_hit", "death": "snd_skelbow_death", "special": "snd_skelbow_special" },
       "set_skeleton_king_remaster": { "attack": "snd_sking_attack", "hit": "snd_sking_hit", "death": "snd_sking_death", "special": "snd_sking_special" },
       "set_skelaxe": { "attack": "snd_skelaxe_attack", "hit": "snd_skelaxe_hit", "death": "snd_skelaxe_death" },
-      "set_skelbow": { "attack": "snd_skelbow_attack", "hit": "snd_skelbow_hit", "death": "snd_skelbow_death", "special": "snd_skelbow_special" },
-      "set_zombie":  { "attack": "snd_zombie_attack",  "hit": "snd_zombie_hit",  "death": "snd_zombie_death",  "special": "snd_zombie_special" },
+      "set_skelbow": { "attack": "snd_d2_skelbow_attack", "hit": "snd_d2_skelbow_hit", "death": "snd_d2_skelbow_death", "special": "snd_d2_skelbow_special" },
+      "set_zombie":  { "attack": "snd_d2_zombie_attack",  "hit": "snd_d2_zombie_hit",  "death": "snd_d2_zombie_death",  "special": "snd_d2_zombie_special" },
       "set_skelsd":  { "attack": "snd_skelsd_attack",  "hit": "snd_skelsd_hit",  "death": "snd_skelsd_death",  "special": "snd_skelsd_special" },
       "set_sking":   { "attack": "snd_sking_attack",   "hit": "snd_sking_hit",   "death": "snd_sking_death",   "special": "snd_sking_special" }
     },
     "enemies": {
-      "skeleton_king": { "voice": "snd_arken_arrival", "phase_voice": "snd_arken_phase" }
+      "rotfeast": {
+        "hit": "snd_rotfeast_hit",
+        "voice": "snd_rotfeast_arrival",
+        "phase_voice": "snd_rotfeast_phase",
+        "dialogue": {
+          "challenge": "snd_rotfeast_challenge",
+          "devour": "snd_rotfeast_devour",
+          "victory": "snd_rotfeast_victory",
+          "death": "snd_rotfeast_death"
+        }
+      },
+      "blackash": {
+        "hit": "snd_blackash_hit",
+        "voice": "snd_blackash_arrival",
+        "phase_voice": "snd_blackash_phase",
+        "dialogue": {
+          "challenge": "snd_blackash_challenge",
+          "fire_rain": "snd_blackash_volley",
+          "volley": "snd_blackash_volley",
+          "blazing_volley": "snd_blackash_volley",
+          "backstep": "snd_blackash_leap",
+          "victory": "snd_blackash_victory",
+          "death": "snd_blackash_death"
+        }
+      },
+      "skeleton_king": {
+        "voice": "snd_arken_arrival",
+        "phase_voice": "snd_arken_phase",
+        "dialogue": {
+          "challenge": "snd_arken_challenge",
+          "royal_cuts": "snd_arken_slam",
+          "cursed_cuts": "snd_arken_slam",
+          "judgment": "snd_arken_ritual",
+          "last_judgment": "snd_arken_ritual",
+          "crown": "snd_arken_summon",
+          "veil": "snd_arken_summon",
+          "lash": "snd_arken_sweep",
+          "venom": "snd_arken_poison",
+          "eclipse": "snd_arken_barrage",
+          "broken_crown": "snd_arken_barrage",
+          "wounded": "snd_arken_wounded",
+          "victory": "snd_arken_victory",
+          "death": "snd_arken_death"
+        }
+      }
     },
     "pickups": {
       "gem_blue":       { "collect": "snd_gem" },
@@ -115,8 +169,14 @@
       "sorcerer": { "hurt": "snd_sorcerer_hurt", "death": "snd_sorcerer_death" }
     },
     "ui": {
+      "crypt_drip": "snd_crypt_drip",
+      "torch_low": "snd_torch_low",
+      "coffin_knock": "snd_coffin_knock",
+      "bone_step": "snd_bone_step",
+      "shard_gain": "snd_shard_gain",
+      "passive_seal": "snd_passive_seal",
       "menu_move": "snd_titlemov", "menu_select": "snd_titlslct", "level_up": "snd_magic", "chest_open": "snd_chest",
-      "elite_pack": "snd_magic1", "door_open": "snd_portal_blue", "potion_drink": "snd_invpot",
+      "elite_pack": "snd_magic1", "door_open": "snd_portal_blue", "potion_drink": "snd_drink",
       // 단계 2(wp4): 회복 문 들어옴 = 물약 소리(기획 12.7 물약 보상 invpot), 사기 = 금화, 상자 → 책 = flipbook, 장비 끼우기 = 칸마다.
       // potion_denied·shop_denied 는 걸지 않는다 — 기획 11.7 "원작 '못 함' 소리 sfx\items\ 중, 없으면 무음" 인데 sfx\items 에 그런 소리가 없다(cantdoit 없음, 원본 확인)
       "heal_on_enter": "snd_invpot", "shop_buy": "snd_shop_gold", "chest_drop": "snd_flipbook",
@@ -127,7 +187,7 @@
       // 적이 깨져 죽음(얼어 죽음·블리자드 — DeathMark.Shatter): 몬스터 죽음 소리 대신
       "enemy_shatter": "snd_d2_shatter",
       // 블리자드 얼음 조각이 바닥에 닿을 때마다(2026-12-01 사용자 "둥둥 소리") — 그림 쪽 시간표, 자리에서
-      "blizzard_impact": "snd_d2_blizzboom",
+      "blizzard_impact": "snd_blizzard_impact",
       "breath_light": "snd_breath_light", "breath_hard": "snd_breath_hard",
       "knife_draw": "snd_knife_draw",
       "wall_crash": "snd_wall_crash",
@@ -136,19 +196,30 @@
       "tendril_sever": "snd_tendril_sever",
       "belly_hit": "snd_belly_hit",
       "tendril_hit": "snd_tendril_hit",
+      "isella_draw": "snd_isella_draw",
+      "isella_lock": "snd_isella_lock",
+      "ghoul_pounce": "snd_ghoul_pounce",
+      "guard_break": "snd_guard_break",
+      "arken_tendril_sweep": "snd_arken_tendril_sweep",
+      "arken_snap": "snd_arken_snap",
+      "bride_veil": "snd_bride_veil",
+      "bride_step": "snd_bride_step",
+      "judgment_draw": "snd_judgment_draw",
       "step_light": "snd_step_light",
       "step_medium": "snd_step_medium",
       "step_heavy": "snd_step_heavy",
       "step_water": "snd_step_water",
       "storm_strike":    "snd_d2_storm_thunder",   // 토네이도 먹구름 벼락마다(2026-12-06 — 볼텍스 벼락은 2026-12-07 썬더 스톰으로 옮겨 그쪽 실제 번개 소리 fx_thunder_strike)
-      "lamp_candle": "snd_d2_candle", "lamp_lit": "snd_d2_ritual_lit", "lamp_cursed": "snd_d2_cursecast",   // 촛불 주술진 촛불 붙음·켜짐·저주(2026-12-06)
+      "lamp_candle": "snd_d2_candle", "lamp_lit": "snd_d2_ritual_lit", "lamp_cursed": "snd_lamp_curse",   // 촛불 주술진 촛불 붙음·켜짐·저주(2026-12-06)
       // 포탈이 조여 터지며 닫힘(2026-12-02 — 그림 쪽 시간표): 도착 푸른 포탈, 적 붉은 포탈(자리 있음)
       "portal_close": "snd_portal_blue_close", "portal_red_close": "snd_portal_red_close", "portal_red_open": "snd_portal_red"
     },
-    // 장판 반복(2026-12-02): 파이어 월 불기둥이 있는 동안 불 타는 소리 — 가까울수록 크게(소리 hear_radius)
+    // 장판 종류마다 가장 가까운 가장자리까지의 거리로 반복음 크기를 조절한다.
     "hazard_loops": {
+      "fx_blizzard": "snd_blizzard_wind",
       "fx_fire_wall": "snd_d2_fireloop",
-      "fx_meteor_fire": "snd_d2_fireloop"   // 메테오 떨어진 자리 불(2026-12-02 — 파이어 월과 같은 불)
+      "fx_meteor_fire": "snd_meteor_loop",
+      "fx_poison_pool": "snd_venom_brew"
     },
     "rewards": {
       "reward_tome":  { "collect": "snd_invbook", "open": "snd_readbook" },
@@ -159,7 +230,11 @@
     },
     "music": {
       "title": "mus_title",
-      "stage_cathedral": "mus_cathedral"
+      "stage_cathedral": "mus_cathedral",
+      "morden_battle": "mus_morden",
+      "isella_battle": "mus_isella",
+      "arken_arrival": "mus_arken_battle",
+      "arken_phase": "mus_arken_ruin"
     }
   }
 }

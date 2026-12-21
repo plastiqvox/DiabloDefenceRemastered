@@ -143,7 +143,7 @@ public struct ActionState
     public byte Sub;
     /// <summary>
     /// 지난 틱 자리(돌진 몸통의 지나간 길 판정 — <c>Enemy.PrevPos</c> 는 BeginTick 이 EnemyThink 앞에서 지금 자리로 덮어 쓰므로 따로 둔다) /
-    /// 빈틈 벽의 줄 기준 주인공 자리(첫 파도 틱) / 무덤지기 투척의 조준 보정량.
+    /// 빈틈 벽의 줄 기준 주인공 자리(첫 파도 틱) / 무덤지기 투척·블랙애시 저격의 조준 보정량.
     /// </summary>
     public Vector2 From;
 

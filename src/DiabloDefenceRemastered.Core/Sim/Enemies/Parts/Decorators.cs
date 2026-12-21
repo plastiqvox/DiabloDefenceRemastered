@@ -130,8 +130,12 @@ public sealed class PatternAbility : IAbilityPart
         }
         action.SightGated = Def.ClearSight && !committed;
         action.BeginTick = ctx.Tick;
-        ctx.PlayClip(Clip, Def.Cooldown is { } c ? ctx.Cooldown(c) : 0f);
+        ctx.PlayClip(Clip, Def.Cooldown is { } c ? ctx.Cooldown(c) : 0f, Def.Id);
         if (Def.Telegraph is { Time: > 0f } tel) Telegraph(ctx, tel, action.Dir);
+        if (_committedShots && Def.Id == "piercing_shot")
+            ctx.World.Presentation.Cue(new CueEvent(ctx.Tick, CueKind.IsellaDraw, self.Pos, self.Def, self.Id));
+        if (Def.Id is "judgment" or "last_judgment")
+            ctx.World.Presentation.Cue(new CueEvent(ctx.Tick, CueKind.JudgmentDraw, self.Pos, self.Def, self.Id));
         // 끝 내려찍기(돌진 하나): 줄 예고가 시작되는 지금 끝 자리 원 예고(6.20 ⑦) — 남은 줄 = 예고와 이벤트 프레임 중 늦은 쪽
         if (_actions.Length > 0 && _actions[^1] is Dash { Params: { Chain: <= 1, EndSlam: not null } } dash)
         {
@@ -164,7 +168,13 @@ public sealed class PatternAbility : IAbilityPart
 
     private void AimShot(in EnemyCtx ctx, ref ActionState action)
     {
-        action.Point = Def.Id == "spit" ? BossTactics.SpitTarget(ctx) : ctx.HeroPos;
+        action.Point = Def.Id switch
+        {
+            "spit" => BossTactics.SpitTarget(ctx),
+            "piercing_shot" when _actions[0] is Barrage shot =>
+                BossTactics.LanceTarget(ctx, shot.Params, Def.AimLockLead, ref action.From),
+            _ => ctx.HeroPos,
+        };
         action.Dir = MathX.NormalizeOr(action.Point - ctx.Self.Pos, ctx.DirToHero);
     }
 
@@ -199,12 +209,20 @@ public sealed class PatternAbility : IAbilityPart
         {
             case 0:
             {
+                var previous = action.T;
                 action.T += ctx.Dt;   // 예고 시간(이벤트 뒤의 T 는 상태를 쓰는 여러 틱 동작 — dash·teleport — 의 것)
-                // 양쪽 촉수가 같은 시점의 방향과 낙하 거리를 공유한다. 관통탄은 처음부터 고정한다.
-                if (_committedShots && _actions[0] is Barrage { Params.LockAim: false } &&
-                    Def.Telegraph is { } aim && action.T < aim.Time - Def.AimLockLead && (!Def.ClearSight || ctx.SeenClearly))
+                // 확정된 탄막은 고정 시점까지만 추적한다. 시야를 잃어도 마지막으로 보인 사선에 발사한다.
+                if (_committedShots && Def.Telegraph is { } aim && action.T < aim.Time - Def.AimLockLead &&
+                    (!Def.ClearSight || ctx.SeenClearly) &&
+                    (Def.Id != "piercing_shot" || ctx.World.Nav.ProjectileLineClear(self.Pos, ctx.HeroPos)))
                 {
                     AimShot(ctx, ref action);
+                }
+                if (_committedShots && Def.Id == "piercing_shot" && Def.Telegraph is { } warningLine)
+                {
+                    float lockedAt = warningLine.Time - Def.AimLockLead;
+                    if (previous < lockedAt && action.T >= lockedAt)
+                        ctx.World.Presentation.Cue(new CueEvent(ctx.Tick, CueKind.IsellaLock, self.Pos, self.Def, self.Id));
                 }
                 var eventT = ctx.EventTime(Clip, Def.EventFrame ?? 0);
                 var hasEvent = (Def.EventFrame ?? ctx.ClipInfo(Clip).EventFrame) > 0;

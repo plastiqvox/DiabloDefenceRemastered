@@ -16,7 +16,7 @@ public class SpellTreeTests
         Assert.DoesNotContain(nodes, n => n.Skill.Trait || n.Skill.Blessing || n.Skill.Element == Element.Wind);
         Assert.Equal(["element_cross", "guard", "mana_siphon"],
             nodes.Where(n => !n.Available).Select(n => n.Skill.Id).Order(StringComparer.Ordinal));
-        Assert.All(nodes.Where(n => !n.Available), n => Assert.Equal("블랙애시 첫 처치", n.Requirement));
+        Assert.All(nodes.Where(n => !n.Available), n => Assert.Equal("이셀라 첫 처치", n.Requirement));
         world.Options = world.Options with { Milestones = ["ms_blackash"] };
         Assert.All(SpellTree.ReadPassives(world), n => Assert.True(n.Available));
     }

@@ -166,6 +166,10 @@ public sealed class ProjectilesSystem : ISimSystem
                 blocked = true;
             }
 
+            if (!blocked && p.Motion == MotionKind.IceLob && p.Age >= p.Duration * IceBurst.Bounce &&
+                p.Age - World.Dt < p.Duration * IceBurst.Bounce)
+                world.Presentation.Cue(new CueEvent(world.Tick, CueKind.ProjectileBounced, p.Pos, p.Def));
+
             var bounces = p.BouncesLeft;
             var ended = p.Faction == Faction.Hero ? HitEnemies(world, p, from, to) : HitHero(world, p, from, to);
             if (!ended && p.Motion != MotionKind.Orbit)
@@ -410,6 +414,8 @@ public sealed class ProjectilesSystem : ISimSystem
         while (p.EmitTimer <= 1e-6f)
         {
             Emit(world, p, emit, emit.Count, p.EmitIndex * emit.Spin);
+            // 비행 중 방출에만 신호를 보낸다. 마지막 일제 방출은 폭발음 하나로 처리한다.
+            world.Presentation.Cue(new CueEvent(world.Tick, CueKind.ProjectileReleased, p.Pos, emit.Projectile.Def));
             p.EmitIndex++;
             p.EmitTimer += MathF.Max(World.Dt, emit.Interval);
         }

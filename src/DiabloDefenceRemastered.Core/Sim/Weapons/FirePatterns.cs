@@ -571,6 +571,7 @@ internal sealed class IceBoltPattern : IFirePattern
 
         p.PrevPos = p.Pos = origin;
         p.Motion = MotionKind.Straight;
+        world.Presentation.Cue(new CueEvent(world.Tick, CueKind.ProjectileReleased, origin, p.Def));
         return false;
     }
 }

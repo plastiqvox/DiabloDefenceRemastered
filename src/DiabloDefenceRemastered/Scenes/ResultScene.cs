@@ -151,11 +151,13 @@ public sealed partial class ResultScene(GameFlow flow, ResultSummary summary) : 
         if (Saved && summary.Result.Victory) _choice.Open();
         if (summary.Result.Victory) flow.Log.Info(RunLog.Clear(summary.ReachedAct.Id, ClearNth, ClearShards));
         flow.App.Audio?.PlayMusic("title");
+        if (Saved && summary.Shards + ClearShards + BossShards > 0)
+            flow.App.Audio?.PlayUi(Core.Audio.UiKeys.ShardGain);
         flow.Signal("result");
         if (flow.App.Options.ExitOnResult) flow.Quit();   // --exit-on-result(밸런스 측정): RESULT 를 쓴 뒤 바로 끝
     }
 
-    public void Exit() { }
+    public void Exit() => flow.App.Audio?.StopDialogue();
 
     public void FixedTick(in AppTick t, InputFrame input)
     {
@@ -214,6 +216,7 @@ public sealed partial class ResultScene(GameFlow flow, ResultSummary summary) : 
                     [ItemText.OneLine(item, flow.Defs, flow.Defs.Rules.Equipment)], []), hit.Box);
         }
         _choice.Draw(c);
+        PlayScene.DrawSubtitle(c, flow.App.Audio?.Subtitle, 522f);
         c.End();
     }
 

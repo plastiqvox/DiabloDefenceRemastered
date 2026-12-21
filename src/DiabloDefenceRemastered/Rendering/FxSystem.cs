@@ -137,7 +137,7 @@ public sealed class FxSystem : IWorldBound
         foreach (ref readonly var s in buffer.Shakes.AsSpan()) _shakes.Add(s);
         // 번개 섬광: 차지드 볼트 < 라이트닝 < 체인 라이트닝. 더 센 섬광은 직전의 약한 섬광을 덮는다.
         foreach (ref readonly var cue in buffer.Cues.AsSpan())
-            if (cue.Kind is CueKind.BossArrived or CueKind.BossPhase)
+            if (cue.Kind == CueKind.BossArrived || cue is { Kind: CueKind.BossPhase, Subject.Id: "skeleton_king" })
             {
                 // 등장 도중 페이즈가 바뀌어도 이전 구도에서 이어 간다.
                 _previousPan = _world is { } w ? CameraFocus(w.Hero.Pos, cue.Tick) - w.Hero.Pos : Vector2.Zero;

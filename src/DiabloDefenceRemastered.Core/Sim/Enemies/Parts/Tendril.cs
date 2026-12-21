@@ -44,12 +44,25 @@ public sealed class Tendril(TendrilParams p) : IEnemyAction, IDamageInfo
         action.T = 0f;
         action.Hit = false;
         ctx.World.Presentation.Cue(new CueEvent(ctx.Tick, CueKind.EnemyAttack, ctx.Self.Pos, ctx.Self.Def, ctx.Self.Id));
+        TipCue(ctx, action.Dir, 0f, CueKind.TendrilSweep);
+    }
+
+    // 두 소리 모두 해당 순간 벽에 잘린 촉수 끝에서 난다. 피격 여부와 무관하다.
+    private void TipCue(in EnemyCtx ctx, Vector2 dir, float time, CueKind kind)
+    {
+        if (!ctx.World.Presentation.Enabled) return;
+        Span<Vector2> path = stackalloc Vector2[Segments + 1];
+        int count = Path(ctx.World.Nav, ctx.Self.Pos, dir, time, path);
+        ctx.World.Presentation.Cue(new CueEvent(ctx.Tick, kind, path[count - 1], ctx.Self.Def, ctx.Self.Id));
     }
 
     public ActionStatus Tick(in EnemyCtx ctx, ref ActionState action)
     {
         float previous = action.T;
         action.T += ctx.Dt;
+        const float snap = Sweep * .625f;
+        if (previous < snap && action.T >= snap)
+            TipCue(ctx, action.Dir, action.T, CueKind.TendrilSnap);
         if (previous < Sweep && !action.Hit)
         {
             var origin = ctx.Self.Pos;

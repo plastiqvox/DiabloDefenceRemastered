@@ -4,6 +4,7 @@ namespace DiabloDefenceRemastered.Core.Audio;
 public interface ISoundSink
 {
     void Play(in SoundPlay play);
+    void StopDialogue() { }
     void StartLoop(SoundDef sound);
     void StopLoop(SoundDef sound);
     /// <summary>켜 둔 반복 소리의 크기 배율(0..1 — 2026-12-02 거리로 듣는 장판 반복). 기본은 아무것도 안 함.</summary>
@@ -14,11 +15,12 @@ public interface ISoundSink
 /// 신호 → 고르기 → 재생 한 줄 (설계서 7.9 — 순수 로직, 소유 WP8). 게임 <c>AudioSystem</c> 은 이것에 실제 재생(<see cref="ISoundSink"/>)만 붙인다.
 /// <b>무음이어도 고르기를 그대로 돌린다</b>(<see cref="Muted"/> 는 재생만 끔) → 같은 신호 열이면 무음과 소리 켬의 <c>AUDIO</c> 수가 같다(10.1 <c>Audio</c>).
 /// <para>
-/// 시간은 앱 틱(<c>now</c>). 월드가 바뀌면(<see cref="Attach"/>, v0.7.1 <c>IWorldBound</c>) 장판 반복을 끄고 간격 기록을 비운다 — 나는 소리는 끊지 않는다.
+/// 시간은 앱 틱(<c>now</c>). 월드가 바뀌면(<see cref="Attach"/>, v0.7.1 <c>IWorldBound</c>) 장판 반복을 끄고 간격 기록을 비운다 — 대사 외의 단발음은 끊지 않는다.
 /// </para>
 /// </summary>
 public sealed class SoundPipeline
 {
+    private readonly BossDialogue _dialogue;
     private readonly SoundRouter _router;
     private readonly SoundMixer _mixer;
     private readonly HazardLoops _loops;
@@ -29,6 +31,7 @@ public sealed class SoundPipeline
     public SoundPipeline(GameDefs defs, AudioRulesDef rules, ISoundDurations durations, ulong seed, bool muted, ISoundSink? sink)
     {
         _router = new SoundRouter(defs);
+        _dialogue = new BossDialogue(_router);
         _mixer = new SoundMixer(rules, durations, seed);
         _loops = new HazardLoops(_router);
         Muted = muted || sink is null;
@@ -46,18 +49,40 @@ public sealed class SoundPipeline
 
     public string? Subtitle { get; private set; }
     private long _subtitleTicks;
+    private IReadOnlyList<DialogueCaption> _captions = [];
+    private int _elapsed, _next;
+    public bool Speaking => _captions.Count > 0;
 
     /// <summary>상점에서도 흐르는 앱 틱으로 센다. 효과음을 일시정지한 동안은 호출하지 않는다.</summary>
     public void TickSubtitle()
     {
-        if (_subtitleTicks > 0 && --_subtitleTicks == 0) Subtitle = null;
+        _dialogue.Tick();
+        if (_subtitleTicks <= 0) return;
+        if (--_subtitleTicks == 0)
+        {
+            Subtitle = null;
+            _captions = [];
+            return;
+        }
+        _elapsed++;
+        while (_next < _captions.Count && _elapsed >= _captions[_next].At * SoundMixer.TicksPerSecond)
+            Subtitle = _captions[_next++].Text;
+    }
+
+    public void StopDialogue()
+    {
+        _dialogue.Reset();
+        _mixer.StopDialogue();
+        if (!Muted) _sink!.StopDialogue();
+        _captions = [];
+        Subtitle = null;
+        _subtitleTicks = 0;
     }
 
     /// <summary>새 월드(방 이동·판 시작): 옛 월드의 장판 반복을 끄고 간격 기록을 비운다.</summary>
     public void Attach()
     {
-        Subtitle = null;
-        _subtitleTicks = 0;
+        StopDialogue();
         _stopped.Clear();
         _loops.Clear(_stopped);
         if (!Muted)
@@ -69,19 +94,20 @@ public sealed class SoundPipeline
     /// 프레임 끝: 버퍼의 신호·이펙트·시체를 고르고(재생), 장판 반복을 맞춘다. 버퍼는 비우지 않는다.
     /// <paramref name="world"/> = 이 버퍼의 월드(직업·쏜 적·장판·카메라 시야).
     /// </summary>
-    public void Consume(PresentationBuffer buffer, World world, long now)
+    public void Consume(PresentationBuffer buffer, World world, long now, float torchDistance = float.PositiveInfinity)
     {
-        _router.Route(buffer, world, _mixer);
+        _router.Route(buffer, world, _mixer, skipBossVoices: true);
+        if (_dialogue.Select(buffer, world) is { } line) _mixer.Request(line);
         Flush(now, world.ViewRect);
 
         _started.Clear();
         _stopped.Clear();
-        _loops.Update(world, _started, _stopped);
+        _loops.Update(world, _started, _stopped, torchDistance);
         if (Muted) return;
         foreach (var s in _stopped) _sink!.StopLoop(s);
         foreach (var s in _started) _sink!.StartLoop(s);
         foreach (var s in _loops.Active)
-            if (s.HearRadius is not null) _sink!.SetLoopGain(s, _loops.Gain(s.Id));
+            if (s.HearRadius is not null || s.HazardFadeOut > 0f) _sink!.SetLoopGain(s, _loops.Gain(s.Id));
     }
 
     /// <summary>씬 UI 소리(<see cref="SoundRouter.TryUi"/>). 연결이 없으면 아무것도 안 함(거짓).</summary>
@@ -110,9 +136,19 @@ public sealed class SoundPipeline
         foreach (var p in _mixer.Mix(now, view))
         {
             if (string.Equals(p.Category, SoundRouter.BossVoiceCategory, StringComparison.Ordinal)) BossVoicePlayed = true;
-            if (p.Def.Subtitles?.TryGetValue(p.File, out var text) == true)
+            if (p.Def.Captions.Count > 0)
+            {
+                _captions = p.Def.Captions;
+                _next = 1;
+                _elapsed = 0;
+                Subtitle = _captions[0].Text;
+                _subtitleTicks = p.EndTick - p.StartTick;
+                _dialogue.Started((int)_subtitleTicks);
+            }
+            else if (p.Def.Subtitles?.TryGetValue(p.File, out var text) == true)
             {
                 // 직접 만든 WAV는 가져오기 색인에 없다. 짧은 대사도 2초는 읽을 수 있게 한다.
+                _captions = [];
                 Subtitle = text;
                 _subtitleTicks = Math.Max(2 * SoundMixer.TicksPerSecond, p.EndTick - p.StartTick);
             }

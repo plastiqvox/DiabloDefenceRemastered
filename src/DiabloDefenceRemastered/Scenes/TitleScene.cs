@@ -5,7 +5,7 @@ using DiabloDefenceRemastered.UI;
 namespace DiabloDefenceRemastered.Scenes;
 
 /// <summary>
-/// 타이틀 (설계서 8.1, 기획 12.5). 메뉴: (계단 저장이 있으면 맨 위) <c>이어 하기 (지하묘지)</c> / <c>새 게임</c> / <c>설정</c> / <c>종료</c>.
+/// 타이틀 (설계서 8.1, 기획 12.5). 메뉴: (계단 저장이 있으면 맨 위) <c>이어 하기 (지하묘지)</c> / <c>새 게임</c> / <c>마을</c> / <c>로어</c> / (임시) <c>사운드 표</c> / <c>설정</c> / <c>종료</c>.
 /// 메뉴 아래: 고른 직업의 최고 기록 한 줄(<c>최고: 지하묘지 6 / 11</c>), 꺼진 내용이 있으면 그 한 줄(6.17), 이어 하기를 못 읽었으면 그 한 줄.
 /// <list type="bullet">
 /// <item>새 게임 — 저장이 있으면 "이어 할 판이 지워진다" 를 한 번 묻고 <c>DiscardRun()</c>(8.3). 직업 단계면 HeroSelect → Play, 아니면 바로 Play.</item>
@@ -15,7 +15,7 @@ namespace DiabloDefenceRemastered.Scenes;
 /// </summary>
 public sealed class TitleScene(GameFlow flow) : IScene
 {
-    private readonly MenuList _menu = new(190, 274, spacing: 38, width: 250) { TextSize = 20 };
+    private readonly MenuList _menu = new(190, 274, spacing: 34, width: 250) { TextSize = 20 };
     private readonly TitleArt _art = new();
     private SceneStack? _stack;
     private RunSnapshotInfo? _saved;
@@ -23,7 +23,7 @@ public sealed class TitleScene(GameFlow flow) : IScene
     private string? _notice;
     private long _enterTick;
 
-    private enum Item { Continue, NewGame, Meta, Settings, Quit, ConfirmNew, ConfirmBack }
+    private enum Item { Continue, NewGame, Meta, Lore, SoundCatalog, Settings, Quit, ConfirmNew, ConfirmBack }
     private readonly List<Item> _items = [];
 
     public bool PausesBelow => false;
@@ -37,6 +37,7 @@ public sealed class TitleScene(GameFlow flow) : IScene
 
     public void Enter(SceneStack stack)
     {
+        flow.App.Audio?.StopDialogue();
         _stack = stack;
         _enterTick = flow.Now.Value;
         _saved = flow.App.Save.PeekRun();
@@ -67,12 +68,16 @@ public sealed class TitleScene(GameFlow flow) : IScene
             Add(Item.NewGame, "새 게임");
             // 영구 성장 — 메뉴형 마을(2026-11-20 육성 2단계). 2026-11-22 첫 판 개념 순서(gdd 49.2): 판이 한 번 끝난 뒤(파편이 생긴 뒤)에 보인다
             if (flow.App.Defs.Rules.Meta is not null && (flow.App.Save.AnyRunEnded || flow.App.Save.MetaShards > 0)) Add(Item.Meta, "마을");
+            Add(Item.Lore, "로어");
+#if TEMP_SOUND_CATALOG
+            Add(Item.SoundCatalog, "사운드 표");
+#endif
             Add(Item.Settings, "설정");
             Add(Item.Quit, "종료");
         }
         _menu.SetItems(labels);
         _menu.SetFocus(0);
-        _menu.Top = _confirming ? 300f : _items.Count > 4 ? 260f : 274f;
+        _menu.Top = _confirming ? 300f : _items.Count switch { 7 => 240f, 6 => 254f, 5 => 268f, _ => 274f };
     }
 
     private string ActName(string actId) => flow.Defs.Stages.TryGet(actId, out var a) ? RunText.ActName(a) : actId;
@@ -123,6 +128,12 @@ public sealed class TitleScene(GameFlow flow) : IScene
                 break;
             case Item.Meta:
                 _stack?.Push(new TownOverlay(flow));
+                break;
+            case Item.Lore:
+                _stack?.Push(new LoreOverlay(flow));
+                break;
+            case Item.SoundCatalog:
+                _stack?.Push(new SoundCatalogOverlay(flow));
                 break;
             case Item.Settings:
                 _stack?.Push(new SettingsOverlay(flow));

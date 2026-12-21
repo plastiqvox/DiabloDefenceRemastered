@@ -54,7 +54,7 @@ public sealed class Devour(DevourParams p) : IAbilityPart
         action.Target = prey.Id;
         action.Dir = MathX.NormalizeOr(prey.Pos - ctx.Self.Pos, ctx.Self.Facing);
         slot.Cooldown = ctx.Cooldown(p.Cooldown);
-        ctx.PlayClip(ClipKind.Special);
+        ctx.PlayClip(ClipKind.Special, pattern: "devour");
         EnemyFx.Effect(ctx.World, p.Effect, prey.Pos, prey.Radius);
         return true;
     }
@@ -122,7 +122,7 @@ public sealed class RetreatShot(RetreatShotParams p) : IEnemyAction, IDamageInfo
         action.T = 0f;
         action.Hit = false;
         action.Dir = ctx.DirToHero;
-        ctx.PlayClip(ClipKind.Attack, Duration);
+        ctx.PlayClip(ClipKind.Attack, Duration, "backstep");
         return ActionStatus.Running;
     }
 

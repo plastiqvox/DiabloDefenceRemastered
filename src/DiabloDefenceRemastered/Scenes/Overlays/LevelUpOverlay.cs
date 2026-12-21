@@ -126,7 +126,7 @@ public sealed class LevelUpOverlay(GameFlow flow, World world, bool reward) : IS
         }
         if (reward) _progression.ChooseReward(index);
         else _progression.Choose(index);
-        Close();
+        Close(index);
     }
 
     /// <summary>교체 단계 입력: 1~4·방향키+Enter·클릭 = 그 칸을 버리고 받기, Esc·X = 카드 고르기로 돌아감.</summary>
@@ -156,7 +156,7 @@ public sealed class LevelUpOverlay(GameFlow flow, World world, bool reward) : IS
         else if (input.IsPressed(UiButtons.Click) && hovered >= 0) pick = hovered;
         if (pick < 0 || pick >= n || _done) return;
         _progression.ChooseReward(_pending, _replace[pick].Target);
-        Close();
+        Close(_pending);
     }
 
     public void Reroll()
@@ -179,10 +179,12 @@ public sealed class LevelUpOverlay(GameFlow flow, World world, bool reward) : IS
         Close();
     }
 
-    private void Close()
+    private void Close(int chosen = -1)
     {
         _done = true;
-        flow.App.Audio?.PlayUi("menu_select");
+        var passive = (uint)chosen < (uint)_offer.Cards.Count &&
+            _offer.Cards[chosen].Kind is CardKind.NewPassive or CardKind.PassiveUpgrade;
+        flow.App.Audio?.PlayUi(passive ? Core.Audio.UiKeys.PassiveSeal : "menu_select");
         _stack?.Pop();
     }
 

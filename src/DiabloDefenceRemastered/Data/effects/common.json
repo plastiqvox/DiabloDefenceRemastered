@@ -82,6 +82,9 @@
       "light": { "fx": "poison", "color": [120, 230, 90], "radius_mul": 1.5 } },
     { "id": "fx_poison_hit", "sprite": "d2_poisonsparks", "frames": [1, 31], "loop": false, "frame_time": 0.02, "scale": 0.5, "blend": "additive",
       "light": { "fx": "poison", "color": [120, 230, 90], "radius_mul": 2.5, "duration": 0.25 } },
+    // 모르덴의 돌진 후 충격음이 포식·소환·독 주문에서 재생되지 않도록 분리한다.
+    { "id": "fx_venom_crush", "sprite": "d2_poisonsparks", "frames": [1, 31], "loop": false, "frame_time": 0.02, "scale": 0.5, "blend": "additive",
+      "light": { "fx": "poison", "color": [120, 230, 90], "radius_mul": 2.5, "duration": 0.25 } },
     // 냉기 주문과 하이드라
     { "id": "fx_blizzard", "sprite": "d2_icestormfall", "frames": [1, 6], "loop": true, "frame_time": 0.06, "scale": 0.8, "tint": [100, 170, 255], "blend": "additive",
       "scatter": { "per_radius": 22, "min": 4 }, "light": { "fx": "frost", "color": [100, 150, 255], "radius_mul": 1.4, "intensity": 0.4 } },

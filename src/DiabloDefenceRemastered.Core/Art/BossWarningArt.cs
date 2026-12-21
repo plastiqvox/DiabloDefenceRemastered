@@ -3,12 +3,14 @@ using DiabloDefenceRemastered.Core.Sim.Enemies.Parts;
 
 namespace DiabloDefenceRemastered.Core.Art;
 
-public enum BossMarkKind : byte { None, Blast, Dash, Shot, Wall }
+public enum BossMarkKind : byte { None, Blast, Dash, Shot, Wall, Lance }
 public readonly record struct BossMark(BossMarkKind Kind, Vector2 From, Vector2 To, float Size, float Progress, bool Poison = false);
 
 /// <summary>폭발은 예약된 판정 자체를 쓰고, 나머지는 현재 준비 중인 공격만 표시한다. 시뮬레이션의 예고 수명과 난수는 건드리지 않는다.</summary>
 public static class BossWarningArt
 {
+    public const string LanceId = "pj_ash_lance";
+
     public static PatternAbility? Current(Enemy e, bool includeRecovery = false)
     {
         ref readonly var a = ref e.Action;
@@ -147,7 +149,7 @@ public static class BossWarningArt
             if (p.Projectile.Def.BlockedByObstacles) length = Reach(nav, from, dir, length);
             if (length < 4f) continue;
             if (p.LockAim)
-                marks.Add(new(BossMarkKind.Dash, from, from + dir * length,
+                marks.Add(new(p.Projectile.Id == LanceId ? BossMarkKind.Lance : BossMarkKind.Dash, from, from + dir * length,
                     p.Projectile.Def.Radius + (p.Projectile.Def.HeroHitRadius ?? ctx.World.Hero.Radius), progress));
             else
                 marks.Add(new(BossMarkKind.Shot, from, from + dir * length, ring ? 2.8f : 3.6f, progress,

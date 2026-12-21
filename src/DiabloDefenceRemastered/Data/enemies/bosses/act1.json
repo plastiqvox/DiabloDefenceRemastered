@@ -1,25 +1,25 @@
 // 액트 1 중간 보스·보스 (설계서 6.5·6.13, 기획 9.4·9.5 표 값 — 단계 2). 소유 WP4.
 // 본체 체력·피해는 시간 배율을 받지 않는다(time_scaling false, 기획 2.3). 부른 적은 부른 순간의 배율을 받는다. 늘 보인다(rank miniboss·boss, 기획 10.7).
-// 겨누는 패턴은 clear_sight(블랙애시 불비·불화살 부채 — 기획 9.4), 보스 패턴에는 시야 조건이 없다(기획 9.5).
+// 겨누는 패턴은 clear_sight(이셀라 불비·불화살 부채 — 기획 9.4), 보스 패턴에는 시야 조건이 없다(기획 9.5).
 // 액트 보스 드롭 dt_boss(정예 상자 3회 + 금화 100 — 기획 11.7 v0.9)는 그 적만 쓰는 표라 이 파일에 둔다(6.1). 중간 보스는 WP3 드롭 표 dt_miniboss.
 // 아르켄의 지팡이는 5번째 프레임에 타격한다. 원거리 낙인은 시전 3번째 프레임에 위치를 고정한다.
-// 로트피스트·블랙애시는 기존 좀비·해골 궁수의 클립 시간과 판정을 이어받고, 소환(special)은 이벤트 프레임 없이 클립 끝.
+// 모르덴·이셀라는 기존 좀비·해골 궁수의 클립 시간과 판정을 이어받고, 소환(special)은 이벤트 프레임 없이 클립 끝.
 // 순서에 든 패턴은 독립 재사용 대기시간을 쓰지 않는다. 추격·후딜은 각 단계에서 정한다.
-// 로트피스트 부식액·블랙애시 불화살 연사(barrage) 등 보스 탄은 아래 projectiles에 정의한다. 주인공 판정은 hero_hit_radius 6.
+// 모르덴 부식액·이셀라 불화살 연사(barrage) 등 보스 탄은 아래 projectiles에 정의한다. 주인공 판정은 hero_hit_radius 6.
 {
   "enemies": [
     // 복부에서 튀어나오는 작은 기생체. 방의 일반 출현 목록에는 넣지 않는다.
-    { "id": "rot_larva", "name": "부패 기생체", "sprites": "set_zombie_remaster", "variant": "", "tags": ["undead"],
-      "scale": 0.65, "radius": 8, "drop_table": "dt_common", "tint": [192, 218, 112], "glow": { "color": [160, 183, 52], "alpha": 0.22 },
+    { "id": "rot_larva", "name": "부패 기생체", "sprites": "set_rot_larva", "variant": "", "tags": ["undead"],
+      "scale": 0.65, "radius": 8, "drop_table": "dt_common",
       "hp": 9, "speed": 105, "damage": 4, "xp": 0, "movement": "flow", "elite_eligible": false,
       "behaviors": [ { "id": "melee", "type": "chase_melee", "cooldown": 1.3 } ] },
-    // 로트피스트는 체력 절반에 복부가 터지며 좀비와 기생체를 부른다.
+    // 모르덴은 체력 절반에 복부가 터지며 좀비와 기생체를 부른다.
     // 2026-11-26: 승인한 썩은 살·독 물집 시안으로 동작별 원본 프레임 수만큼 새로 그림(tools/BossSpritePack). 기존 공격 판정·클립 시간은 유지.
-    { "id": "rotfeast", "name": "굶주린 로트피스트", "resist": { "lightning": -0.25, "cold": 0.25, "poison": 0.75, "wind": 0.25 }, "tags": ["undead"], "rank": "miniboss",
+    { "id": "rotfeast", "name": "탐식의 옥지기 모르덴", "resist": { "lightning": -0.25, "cold": 0.25, "poison": 0.75, "wind": 0.25 }, "tags": ["undead"], "rank": "miniboss",
       "sprites": "set_rotfeast_remaster", "variant": "", "glow": { "color": [150, 210, 70], "alpha": 0.15 }, "scale": 1.6, "radius": 22,
       "hp": 1800, "speed": 38, "damage": 20, "armor": 2, "knockback_resist": 0.9, "xp": 100, "movement": "astar",
       "immunities": ["slow"], "show_boss_bar": true, "time_scaling": false, "elite_eligible": false, "drop_table": "dt_miniboss",
-      "arrival": { "banner": "굶주린 로트피스트가 나타났다", "time": 2.0, "shake": { "px": 3, "duration": 0.3 } },
+      "arrival": { "banner": "탐식의 옥지기 모르덴이 나타났다", "time": 2.0, "shake": { "px": 3, "duration": 0.3 } },
       "behaviors": [
         { "type": "devour", "radius": 135, "cooldown": 10, "heal": 90, "effect": "fx_poison_hit" },
         { "type": "ground_hazard", "trigger": "cooldown", "cooldown": 8.0, "effect": "fx_poison_pool", "radius": 64, "duration": 4.0,
@@ -38,13 +38,13 @@
           "telegraph": { "effect": "fx_warning_line", "time": 0.85, "shape": "line" },
           "actions": [ { "type": "dash", "speed": 345, "time": 0.65, "turn_degrees": 24, "damage": 22, "recovery": 1.45,
                          "follow_up_time": 0.72, "follow_up": { "radius": 94, "damage": 16, "knockback": 32,
-                           "impact": "fx_poison_hit", "shake": { "px": 3, "duration": 0.18 } } } ] },
+                           "impact": "fx_venom_crush", "shake": { "px": 3, "duration": 0.18 } } } ] },
         { "id": "belly_spray", "range_band": [52, 285], "preferred_range": [53, 135], "cooldown": 10, "clear_sight": true, "clip": "attack",
           "telegraph": { "effect": "fx_warning_circle", "time": 1.05 },
           "actions": [ { "type": "barrage", "commit_on_warning": true, "shape": "ring", "projectile": "pj_rot_glob", "count": 8, "speed": 138,
                          "damage": 8, "range_to_hero": [0.9, 1.15] } ] } ],
       "phases": [
-        { "id": "ruptured", "hp_below": 0.5, "speed": 51, "glow": { "color": [182, 205, 60], "alpha": 0.3 },
+        { "id": "ruptured", "hp_below": 0.5, "voice": true, "speed": 51, "glow": { "color": [182, 205, 60], "alpha": 0.3 },
           "shake": { "px": 3, "duration": 0.25 },
           "add": [ { "id": "rupture", "hp_once": 0.5, "clip": "special", "event_frame": 7,
                      "telegraph": { "effect": "fx_warning_circle", "time": 1.1 },
@@ -53,15 +53,15 @@
                                   { "type": "summon", "spawns": [ { "enemy": "zombie", "count": 6 } ], "radius": 120 },
                                   { "type": "summon", "spawns": [ { "enemy": "rot_larva", "count": 4 } ], "radius": 42, "effect": "fx_poison_hit" } ] } ] } ] },
 
-    // 불타는 블랙애시(기획 9.4): 전용 재작화 묶음 + 발광 ×1.5, 반경 18, HP 3400. 원거리 — kite 220~320(다가갈 때 A*),
+    // 왕의 마지막 화살 이셀라(기획 9.4): 전용 재작화 묶음 + 발광 ×1.5, 반경 18, HP 3400. 원거리 — kite 220~320(다가갈 때 A*),
     // 불화살 부채·불비는 또렷이 보일 때만(clear_sight), HP 60%·30% 에 불타는 해골 4 씩. 근접 없음(damage 0 — 몸이 닿아도 피해 없음)
-    // 블랙애시는 반쪽에만 살과 견갑이 남은 2D 원화 5방향과 반전 3방향을 쓴다(tools/UnitScalePack/PaintedBlackash.cs).
+    // 이셀라는 반쪽에만 살과 견갑이 남은 2D 원화 5방향과 반전 3방향을 쓴다(tools/UnitScalePack/PaintedBlackash.cs).
     // 근접하면 도약 사격. 부채 사격 준비와 연사 도중에도 최소 사거리까지 물러난다.
-    { "id": "blackash", "bleeds": false, "name": "불타는 블랙애시", "resist": { "fire": 0.38, "cold": -0.25 }, "tags": ["undead", "fire"], "rank": "miniboss",
+    { "id": "blackash", "bleeds": false, "name": "왕의 마지막 화살 이셀라", "resist": { "fire": 0.38, "cold": -0.25 }, "tags": ["undead", "fire"], "rank": "miniboss",
       "sprites": "set_blackash_remaster", "variant": "", "glow": { "color": [255, 120, 40], "alpha": 0.2 }, "scale": 1.5, "radius": 18,
       "hp": 3400, "speed": 62, "damage": 0, "armor": 1, "knockback_resist": 0.9, "xp": 150, "movement": "astar",
       "immunities": ["slow"], "show_boss_bar": true, "time_scaling": false, "elite_eligible": false, "drop_table": "dt_miniboss",
-      "arrival": { "banner": "불타는 블랙애시가 나타났다", "time": 2.0, "shake": { "px": 3, "duration": 0.3 } },
+      "arrival": { "banner": "왕의 마지막 화살 이셀라가 나타났다", "time": 2.0, "shake": { "px": 3, "duration": 0.3 } },
       "behaviors": [ { "type": "kite", "range_band": [220, 320] } ],
       "patterns": [
         { "id": "raise_60", "hp_once": 0.6, "clip": "special",
@@ -81,14 +81,14 @@
         { "id": "fire_fan", "range_band": [68, 340], "preferred_range": [136, 205], "cooldown": 4.5, "clip": "attack", "clear_sight": true,
           "telegraph": { "effect": "fx_warning_line", "time": 0.45, "shape": "line" },
           "actions": [ { "type": "barrage", "shape": "fan", "projectile": "pj_ash_arrow", "count": 5, "arc": 60, "damage": 10, "keep_distance": true } ] },
-        { "id": "piercing_shot", "range_band": [100, 450], "preferred_range": [236, 450], "cooldown": 8, "clip": "attack", "clear_sight": true,
+        { "id": "piercing_shot", "aim_lock_lead": 0.2, "range_band": [100, 450], "preferred_range": [236, 450], "cooldown": 8, "clip": "attack", "clear_sight": true,
           "telegraph": { "effect": "fx_warning_line", "time": 1.15, "shape": "line", "length": 520 },
-          "actions": [ { "type": "barrage", "commit_on_warning": true, "shape": "fan", "projectile": "pj_ash_lance", "count": 1, "lock_aim": true, "damage": 21 } ] },
+          "actions": [ { "type": "barrage", "commit_on_warning": true, "shape": "fan", "projectile": "pj_ash_lance", "count": 1, "lock_aim": true, "damage": 32 } ] },
         { "id": "fire_trap", "cooldown": 9.5, "clip": "attack", "clear_sight": true,
           "actions": [ { "type": "telegraphed_blast", "points": { "hero": true, "around": 2, "radius": 98 },
                          "telegraph": { "effect": "fx_warning_circle", "time": 1.75 }, "radius": 47, "damage": 16, "effect": "fx_ash_rain_burst" } ] } ],
       "phases": [
-        { "id": "frenzy", "hp_below": 0.3, "glow": { "color": [255, 82, 22], "alpha": 0.36 },
+        { "id": "frenzy", "hp_below": 0.3, "voice": true, "glow": { "color": [255, 82, 22], "alpha": 0.36 },
           "remove": ["volley"], "add": [
             { "id": "blazing_volley", "range_band": [68, 340], "cooldown": 6, "clip": "attack", "clear_sight": true,
               "telegraph": { "effect": "fx_warning_line", "time": 0.55, "shape": "line" },
@@ -184,13 +184,13 @@
     { "id": "pj_sk_orb_big", "radius": 10, "hero_hit_radius": 6, "speed": 75, "range": 560, "blocked_by_obstacles": true, "pierce": 1,
       "hit_effect": "fx_soul_impact",
       "light": { "fx": "soul_orb", "color": [255, 48, 39], "radius": 89, "intensity": 0.38, "height": 24 } },
-    { "id": "pj_ash_lance", "radius": 7, "hero_hit_radius": 6, "speed": 495, "range": 520, "blocked_by_obstacles": true, "pierce": 3,
+    { "id": "pj_ash_lance", "radius": 16, "hero_hit_radius": 6, "speed": 760, "range": 520, "blocked_by_obstacles": true, "pierce": 3,
       "hit_effect": "fx_ash_impact",
-      "light": { "fx": "ash_arrow", "color": [255, 163, 67], "radius": 112, "intensity": 0.86, "height": 23 } },
+      "light": { "fx": "ash_arrow", "color": [255, 163, 67], "radius": 134, "intensity": 1.15, "height": 14 } },
     { "id": "pj_ash_arrow", "radius": 5, "hero_hit_radius": 6, "speed": 240, "range": 380, "blocked_by_obstacles": true, "pierce": 1,
       "hit_effect": "fx_ash_impact",
       "light": { "fx": "ash_arrow", "color": [255, 129, 38], "radius": 82, "intensity": 0.64, "height": 23 } },
-    // 로트피스트 부식액: RotAcidArt가 비행 높이와 점광원을 함께 계산한다. fireba는 셰이더가 없을 때만 쓴다.
+    // 모르덴 부식액: RotAcidArt가 비행 높이와 점광원을 함께 계산한다. fireba는 셰이더가 없을 때만 쓴다.
     // 끝나면(맞음·사거리 끝·장애물) 장판 fx_poison_pool 반경 32·5s·0.5s 마다 5, 묶음 rot_glob 동시 8(발밑 독 웅덩이 poison 과 따로 — 열린 질문 59)
     { "id": "pj_rot_glob", "sprite": "fireba", "scale": 0.6, "tint": [118, 114, 49], "blend": "alpha",
       "radius": 6, "hero_hit_radius": 6, "speed": 150, "range": 360, "blocked_by_obstacles": true, "pierce": 1,

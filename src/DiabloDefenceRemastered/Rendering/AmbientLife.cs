@@ -53,6 +53,18 @@ public sealed class AmbientLife : IDisposable
         _oval = OvalTexture(device);
     }
 
+    public Vector2? DripAt(Vector2 hero, float time)
+    {
+        var fall = MathF.Sqrt(2f * CeilingHeight / Gravity);
+        foreach (var (ground, period, phase) in _leaks)
+        {
+            float age = (time + phase) % period - fall;
+            if (age >= 0 && age < World.Dt && Vector2.DistanceSquared(hero, ground) < 210f * 210f)
+                return ground;
+        }
+        return null;
+    }
+
     private float U() => (float)_rng.NextDouble();
 
     /// <summary>지금 방의 새는 자리·사슬 수(로그).</summary>

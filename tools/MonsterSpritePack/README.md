@@ -38,3 +38,13 @@ dotnet run -c Release --project tools/MonsterSpritePack -- src/DiabloDefenceRema
 ## 프레임 배율 후처리 (2026-11-27)
 
 현재 설치 그림에는 `tools/UnitScalePack`의 머리 특징·방향별 배율 보정을 추가 적용했다. 이 기본 패커를 다시 실행하면 보정 전 그림이 나오므로 설치 전에 해당 도구의 README에 따라 다시 측정·검토·후처리한다. 프레임 수와 재생 시간은 유지한다.
+
+## 부패 기생체
+
+전용 원화는 `G:/Workspace/art-previews/DiabloDefenceRemastered/larva-1221b/paint`의 `d0.png`부터 `d4.png`까지다. 한 장은 256px 칸 4열 6행이며 이동 8장, 대기 4장, 공격 8장, 사망 4장 순서다. 좌우 반전으로 나머지 세 방향을 만든다. 공격은 준비와 복귀 자세를 연결해 12프레임으로 재생하며 8번째 프레임에 물어뜯는다.
+
+```powershell
+dotnet run -c Release --project tools/MonsterSpritePack -- src/DiabloDefenceRemastered G:/Workspace/art-previews/DiabloDefenceRemastered/larva-1221b/paint larva
+```
+
+`paint/pack/OwnAssets`에 생성된 1배와 4배의 `rot_larva.png`, `rot_larva.json` 네 파일만 게임 프로젝트의 같은 상대 경로에 복사한다. 기생체는 별도 발 기준점을 쓰므로 일반 몬스터용 배율 후처리와 일괄 설치에서 제외한다.

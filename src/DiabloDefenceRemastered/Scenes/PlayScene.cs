@@ -1,3 +1,4 @@
+using DiabloDefenceRemastered.Core.Audio;
 using DiabloDefenceRemastered.Core.Sim.Autoplay;
 using DiabloDefenceRemastered.Input;
 using DiabloDefenceRemastered.Rendering;
@@ -113,7 +114,11 @@ public sealed class PlayScene : IScene
             app.Log.Warn("--autoplay-visit rooms: 이 방 맵에 방 기준점(room_*)이 없다 — 보통 자동 조작");
     }
 
-    public void Exit() => _flow.SettingsChanged -= OnSettings;
+    public void Exit()
+    {
+        _flow.SettingsChanged -= OnSettings;
+        _flow.App.Audio?.StopWorldAudio();
+    }
 
     /// <summary>판 중 설정에서 미니맵을 켜고 끔(Tab 과 같은 값).</summary>
     private void OnSettings(GameSettings s) => _hud.Minimap.Visible = s.ShowMinimap;
@@ -227,6 +232,9 @@ public sealed class PlayScene : IScene
         if (phase != _lastPhase)
         {
             _lastPhase = phase;
+            // 중간 보스 처치 직후 남은 적을 정리하는 동안에는 다시 일반 전투곡을 튼다.
+            if (phase == RoomPhase.Cleanup && world.Room?.Plan.Kind == Core.Defs.RoomKind.Elite)
+                StartActAudio();
             if (phase == RoomPhase.Doors) _flow.Signal("doors");
         }
 
@@ -257,6 +265,12 @@ public sealed class PlayScene : IScene
         {
             if (cue.Kind == CueKind.BossArrived) boss = true;
             else if (cue.Kind == CueKind.PotionDrink) _hud.OnPotionDrink(cue.Tick);
+            if (cue.Kind is CueKind.BossArrived or CueKind.BossPhase &&
+                SoundRouter.BossMusicKey(cue, world.Options.BossHp) is { } key)
+            {
+                _flow.App.Audio?.PlayMusic(key);
+                _musicAct = null; // 같은 액트의 다른 방으로 이동해도 기본 곡을 복원한다.
+            }
         }
         if (boss) _flow.Signal("boss");
         // 적 죽음(2026-12-03 사용자 "디버깅이 쉽게"): 개발 실행이면 시체마다 KILL 한 줄(종류·자리·죽을 때 몸 상태), 그리고 --capture-on kill 신호
@@ -386,6 +400,7 @@ public sealed class PlayScene : IScene
     {
         var world = World;
         if (world.Outcome is RunOutcome.Victory or RunOutcome.Defeat) return;
+        _flow.App.Audio?.StopDialogue();
         world.Outcome = RunOutcome.Defeat;
         world.OutcomeTick = world.Tick;
     }
@@ -458,6 +473,15 @@ public sealed class PlayScene : IScene
 
     // ── 그리기 ───────────────────────────────────────
 
+    internal static void DrawSubtitle(UiCanvas c, string? line, float y)
+    {
+        if (line is null) return;
+        var size = c.MeasureText(line, 20f);
+        var pos = new Vector2(Theme.Width / 2 - size.X / 2, y - size.Y / 2);
+        c.Fill(new RectF(pos.X - 12, pos.Y - 3, pos.X + size.X + 12, pos.Y + size.Y + 3), Theme.Black, 0.83f);
+        c.Text(line, pos, 20f, Theme.Focus);
+    }
+
     public void Draw(RenderContext rc, float alpha)
     {
         var world = World;
@@ -465,7 +489,7 @@ public sealed class PlayScene : IScene
         var a = rc.Capturing ? 1f : _stack?.Top == this && !_cheatFrozen ? StageStepper.Alpha(world, alpha) : _lastAlpha;
         _lastAlpha = a;
         _renderer?.Draw(world, rc, a);
-        // 블리자드 조각 착지 소리(2026-12-01 사용자 "알갱이 떨어질 때마다 둥둥") — 조각 시간표는 그림 쪽이라 그린 뒤 그 자리에 튼다(디아2 blizzboom)
+        // 블리자드 조각 착지 소리(2026-12-01 사용자 "알갱이 떨어질 때마다 둥둥") — 조각 시간표는 그림 쪽이라 그린 뒤 그 자리에 튼다.
         if (_renderer is { } drawn && _flow.App.Audio is { } audio)
         {
             foreach (var p in drawn.BlizzardImpacts) audio.PlayAt(Core.Audio.UiKeys.BlizzardImpact, p);
@@ -481,13 +505,7 @@ public sealed class PlayScene : IScene
         if (world.Room?.Shop is { Open: true } shop)
             _shop.Draw(c, new ShopView(shop, world.Defs.Merchants.TryGet(shop.MerchantId, out var merchant) ? merchant : null, world.Hero, world.Defs));
         // 상인 인사와 보스 대사는 기술 칸 위에 표시한다. 상점을 닫아도 인사는 계속된다.
-        if (_flow.App.Audio?.Subtitle is { } line)
-        {
-            var size = c.MeasureText(line, 20f);
-            var pos = new Vector2(Theme.Width / 2 - size.X / 2, 429f - size.Y / 2);
-            c.Fill(new RectF(pos.X - 12, pos.Y - 3, pos.X + size.X + 12, pos.Y + size.Y + 3), Theme.Black, 0.83f);
-            c.Text(line, pos, 20f, Theme.Focus);
-        }
+        DrawSubtitle(c, _flow.App.Audio?.Subtitle, 429f);
         if (_transitionAge >= 0 && _transitionTicks > 0)
         {
             // 어두워짐: 가운데(Advance)에서 가장 어둡다

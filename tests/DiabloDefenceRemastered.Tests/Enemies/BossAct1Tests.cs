@@ -1,4 +1,5 @@
 using DiabloDefenceRemastered.Core.Art;
+using DiabloDefenceRemastered.Core.Common;
 using DiabloDefenceRemastered.Core.Sim.Combat;
 using DiabloDefenceRemastered.Core.Sim.Enemies;
 using DiabloDefenceRemastered.Core.Sim.Enemies.Parts;
@@ -175,6 +176,7 @@ public sealed class BossAct1Tests
     public void Tendril_sweeps_the_warned_front_only_once(float x, float y, bool hit)
     {
         var t = World();
+        t.World.Presentation.Enabled = true;
         var king = StartStep(t, 1, second: true, distance: 120f);
         var marks = new List<BossMark>();
         BossWarningArt.Collect(t.World, king, marks);
@@ -188,6 +190,11 @@ public sealed class BossAct1Tests
         Assert.Equal(1000f, t.Hero.Hp);
         t.Step(28);
         Assert.Equal(1000f - (hit ? Boss(t, 26) : 0), t.Hero.Hp);
+        var cues = t.World.Presentation.Cues.AsSpan().ToArray();
+        var sweep = Assert.Single(cues, c => c.Kind == CueKind.TendrilSweep);
+        var snap = Assert.Single(cues, c => c.Kind == CueKind.TendrilSnap);
+        Assert.True(sweep.Pos.Y > king.Pos.Y && snap.Pos.Y < king.Pos.Y);
+        Assert.InRange(snap.Tick - sweep.Tick, 15, 16);
         var hp = t.Hero.Hp;
         t.PlaceHero(initial);
         t.Step(65);
@@ -385,8 +392,9 @@ public sealed class BossAct1Tests
     public void Arken_slam_hits_only_inside_the_warning(bool second, float radius, float extra, bool hit)
     {
         var t = World();
-        var king = StartStep(t, second ? 6 : 3, second);
         t.World.Presentation.Enabled = true;
+        var king = StartStep(t, second ? 6 : 3, second);
+        Assert.Single(t.World.Presentation.Cues.AsSpan().ToArray(), c => c.Kind == CueKind.JudgmentDraw && c.Source == king.Id);
         var marks = new List<BossMark>();
         BossWarningArt.Collect(t.World, king, marks);
         var mark = Assert.Single(marks);
@@ -529,7 +537,15 @@ public sealed class BossAct1Tests
         for (var i = 0; i < 180 && Summoned(t, rot) == 0; i++) t.Step();
         var brood = t.World.Enemies.Items.ToArray().Where(e => e.Summoner == rot.Id).ToArray();
         Assert.Equal(6, brood.Count(e => e.Def.Id == "zombie"));
-        Assert.Equal(4, brood.Count(e => e.Def.Id == "rot_larva"));
+        var larvae = brood.Where(e => e.Def.Id == "rot_larva").ToArray();
+        Assert.Equal(4, larvae.Length);
+        var set = larvae[0].Def.Sprites.Def;
+        Assert.Equal("set_rot_larva", set.Id);
+        Assert.Equal(8, set.Clips.Attack!.EventFrame);
+        Assert.Equal(12, set.Clips.Attack.Sprite.Def.Frames);
+        Assert.Equal(0.05f, set.Clips.Attack.FrameTime ?? set.FrameTime);
+        Assert.Equal(larvae[0].Def.Speed, set.BaseSpeed);
+        Assert.Equal("rot_larva_walk", set.Clips.Walk!.Sprite.Id);
         Assert.Equal(1, rot.PhaseIdx);
         rot.Hp = rot.MaxHp * 0.2f;
         t.Step(300);
@@ -1199,7 +1215,7 @@ public sealed class BossAct1Tests
             Assert.Equal(hidden && !committed ? 0 : count, shots.Count - before);
             if (!committed) continue;
             var center = shots[before + (pattern == "spit" ? 2 : 0)];
-            var expected = hidden || pattern == "piercing_shot" ? original : new Vector2(0, -160);
+            var expected = hidden ? original : new Vector2(0, -160);
             Assert.True(Vector2.Dot(center.Dir, Vector2.Normalize(expected)) > .999f);
             if (id == "rotfeast")
                 Assert.Equal(expected.Length() * (pattern == "spit" ? 1 : .9f), center.Range, 2);
@@ -1233,20 +1249,79 @@ public sealed class BossAct1Tests
     }
 
     [Fact]
-    public void Blackash_piercing_shot_keeps_its_warning_direction()
+    public void Blackash_piercing_shot_tracks_early_then_holds_the_final_warning_direction()
     {
         var t = World();
+        t.World.Presentation.Enabled = true;
         var ash = Spawn(t, "blackash", t.Hero.Pos + new Vector2(220, 0), SpawnSource.Miniboss);
         for (int i = 0; i < 600 && BossWarningArt.Current(ash)?.Def.Id != "piercing_shot"; i++) t.Step();
         var marks = new List<BossMark>();
         BossWarningArt.Collect(t.World, ash, marks);
         var line = Assert.Single(marks);
+        Assert.Equal(BossMarkKind.Lance, line.Kind);
+        Assert.Equal(22f, line.Size);
         Assert.True(Vector2.Distance(line.From, line.To) > 300f);
-        t.PlaceHero(t.Hero.Pos + new Vector2(0, 64));
-        t.Step(80);
+        var target = t.Hero.Pos + new Vector2(0, 64);
+        t.PlaceHero(target);
+        t.Step(60);
+        marks.Clear();
+        BossWarningArt.Collect(t.World, ash, marks);
+        var charged = Assert.Single(marks);
+        var locked = Assert.Single(t.World.Presentation.Cues.AsSpan().ToArray(), c => c.Kind == CueKind.IsellaLock);
+        var draw = Assert.Single(t.World.Presentation.Cues.AsSpan().ToArray(), c => c.Kind == CueKind.IsellaDraw);
+        Assert.Equal(ash.Id, draw.Source);
+        Assert.InRange(locked.Tick - draw.Tick, 56, 58);
+        Assert.InRange(t.World.Tick - locked.Tick, 2, 5);
+        Assert.InRange(charged.Progress, .85f, 1f);
+        var aim = Vector2.Normalize(charged.To - charged.From);
+        Assert.True(Vector2.Dot(aim, Vector2.Normalize(target - ash.Pos)) > .999f);
+        Assert.True(Vector2.Dot(aim, Vector2.Normalize(line.To - line.From)) < .98f);
+        t.PlaceHero(target - new Vector2(0, 128));
+        Assert.DoesNotContain(Rec(t).Projectiles, p => p.Def.Id == "pj_ash_lance");
+        t.Step(20);
         var arrow = Assert.Single(Rec(t).Projectiles, p => p.Def.Id == "pj_ash_lance");
-        Assert.Equal(Vector2.Normalize(line.To - line.From).X, arrow.Dir.X, 3);
-        Assert.Equal(Vector2.Normalize(line.To - line.From).Y, arrow.Dir.Y, 3);
+        Assert.Equal(Boss(t, 32), arrow.Damage);
+        Assert.Equal(760f, arrow.Speed > 0 ? arrow.Speed : arrow.Def.Speed);
+        Assert.Equal(line.Size, arrow.Def.Radius + arrow.Def.HeroHitRadius);
+        Assert.Single(t.World.Presentation.Cues.AsSpan().ToArray(), c => c.Kind == CueKind.IsellaLock);
+        Assert.Equal(aim.X, arrow.Dir.X, 3);
+        Assert.Equal(aim.Y, arrow.Dir.Y, 3);
+    }
+
+    [Theory]
+    [InlineData(80f)]
+    [InlineData(148f)]
+    public void Blackash_lance_catches_a_strafe_but_can_be_dodged_by_reversing_after_lock(float speed)
+    {
+        var t = World();
+        var ash = Spawn(t, "blackash", t.Hero.Pos + new Vector2(220, 0), SpawnSource.Miniboss);
+        for (int i = 0; i < 600 && BossWarningArt.Current(ash)?.Def.Id != "piercing_shot"; i++) t.Step();
+        Assert.Equal("piercing_shot", BossWarningArt.Current(ash)?.Def.Id);
+        t.Hero.MoveSpeed = speed;
+        t.World.Command = new PlayerCommand(Vector2.UnitY);
+        t.Step(58);
+        var locked = ash.Action.Dir;
+        var atLock = t.Hero.Pos;
+        var marks = new List<BossMark>();
+        BossWarningArt.Collect(t.World, ash, marks);
+        var mark = Assert.Single(marks);
+        Assert.InRange(ash.Action.Point.Y - atLock.Y, 23f, 72f);
+        var shots = Rec(t).Projectiles;
+        int before = shots.Count;
+        for (int i = 0; i < 20 && shots.Count == before; i++) t.Step();
+        var arrow = Assert.Single(shots.Skip(before));
+        Assert.Equal(BossWarningArt.LanceId, arrow.Def.Id);
+        Assert.True(Vector2.Dot(locked, arrow.Dir) > .999f);
+        // 발사까지 이동한 거리와 발사 후 상대 속도로 두 경로의 최소 간격을 비교한다.
+        float Miss(float sign)
+        {
+            var start = arrow.Pos - (atLock + (t.Hero.Pos - atLock) * sign);
+            var velocity = arrow.Dir * arrow.Def.Speed!.Value - Vector2.UnitY * (speed * sign);
+            var end = start + velocity * (arrow.Def.Range!.Value / arrow.Def.Speed.Value);
+            return MathF.Sqrt(MathX.DistanceSqToSegment(Vector2.Zero, start, end));
+        }
+        Assert.True(Miss(1f) < mark.Size, $"같은 방향 이동 시 간격 {Miss(1f)}px");
+        Assert.True(Miss(-1f) > mark.Size, $"방향 전환 시 간격 {Miss(-1f)}px");
     }
 
     [Fact]

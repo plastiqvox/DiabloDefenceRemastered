@@ -21,14 +21,14 @@ public static class AudioReach
         }
 
         void AddUnit(UnitSoundsDef u) { Add(u.Attack); Add(u.Hit); Add(u.Death); Add(u.Special); }
-        void AddEnemy(EnemySoundsDef e) { Add(e.Attack); Add(e.Hit); Add(e.Death); Add(e.Special); Add(e.Voice); Add(e.PhaseVoice); }
+        void AddEnemy(EnemySoundsDef e) { Add(e.Attack); Add(e.Hit); Add(e.Death); Add(e.Special); Add(e.Voice); Add(e.PhaseVoice); foreach (var line in e.Dialogue.Values) Add(line); }
 
         foreach (var w in b.Weapons.Values)
         {
             Add(w.Fire);
             Add(w.Loop);
         }
-        foreach (var p in b.Projectiles.Values) Add(p.Fire);
+        foreach (var p in b.Projectiles.Values) { Add(p.Fire); Add(p.Bounce); Add(p.Impact); }
         foreach (var e in b.Effects.Values) Add(e);
         foreach (var h in b.HazardLoops.Values) Add(h);
         foreach (var p in b.Pickups.Values) { Add(p.Collect); Add(p.Drop); }

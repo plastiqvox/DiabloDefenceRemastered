@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>납골당 사운드 표</title>
+<style>
+*{box-sizing:border-box}
+body{max-width:910px;margin:auto;padding:0 16px 60px;background:#121111;color:#efe6d6;font:15px/1.55 "Malgun Gothic",sans-serif;color-scheme:dark}
+header{position:sticky;top:0;background:#121111fa;padding:20px 0 10px;border-bottom:1px solid #907145}
+h1{font:700 26px Batang,serif;margin:0;color:#f1cf95}
+a,.source{color:#deb67c}a{float:right}
+nav,section,li,footer{display:flex;align-items:center;gap:10px}
+nav{flex-wrap:wrap;margin-top:16px;gap:0;border-bottom:1px solid #574934}
+button,input,select{color:inherit;background:#221e1b;border:1px solid #665137;border-radius:4px;font:inherit;padding:7px}
+button{cursor:pointer}button:hover,li.active{background:#33271e}
+button:disabled{opacity:.45;cursor:default}
+nav button{background:none;border:none;border-bottom:2px solid transparent;border-radius:0;padding:9px 13px;color:#c3b49e}
+nav button[aria-pressed=true]{color:#ffe0a6;border-color:#dfae65;background:#33271e}
+section{margin:12px 0}input{flex:1;min-width:0}audio{width:100%;height:34px}
+footer{justify-content:space-between;color:#ceb68c;font-size:14px;margin-top:6px}
+ul{margin:0;padding:0}li{padding:12px 5px;gap:16px;border-bottom:1px solid #382f29}li[hidden]{display:none}
+li button{width:42px;height:42px}li div{flex:1;overflow-wrap:anywhere}
+.source{flex:0 0 32%;text-align:right}small{display:block;color:#b6a99a;font-size:13px}
+@media(max-width:570px){nav button{font-size:13px;padding:8px 3px;flex:auto}nav span{display:block}li{gap:8px;padding:10px 0}small{font-size:11px}h1{font-size:21px}section{gap:5px}footer{font-size:12px}}
+</style>
+<header>
+  <a href="sounds.csv" download>전체 CSV</a>
+  <h1>납골당 사운드 표</h1>
+  <nav aria-label="사운드 목록">
+    <button aria-pressed="true">전체 <span></span></button>
+    <button>ElevenLabs <span></span></button>
+    <button data-idea title="아직 제작하지 않은 연출 효과음">추가 제안 <span></span></button>
+    <button>원작 <span></span></button>
+    <button>기타 제작 <span></span></button>
+    <button>출처 미확인 <span></span></button>
+  </nav>
+  <section>
+    <select aria-label="분류"><option value="">모든 분류</option><!--categories--></select>
+    <input type="search" placeholder="이름, 파일명, 사운드 ID 검색" aria-label="검색">
+    <label><input type="checkbox"> 연속 재생</label>
+  </section>
+  <audio controls></audio>
+  <footer><output>목록에서 소리를 선택하세요.</output><a href="elevenlabs-todo.csv" download>추가 제안 CSV</a><span id="count"></span></footer>
+</header>
+<ul><!--rows--></ul>
+<p hidden>조건에 맞는 소리가 없습니다.</p>
+<script>
+const find = selector => document.querySelector(selector);
+const tabs = [...document.querySelectorAll('nav button')];
+const rows = [...document.querySelectorAll('li')];
+const sounds = rows.filter(row => !row.hasAttribute('data-idea'));
+const player = find('audio');
+let current;
+function filter(selected) {
+  const ideas = selected.hasAttribute('data-idea');
+  if (player.hidden !== ideas) {
+    player.hidden = ideas;
+    find('label').hidden = ideas;
+    find('select').value = find('[type=search]').value = '';
+    find('output').textContent = ideas ? 'ElevenLabs 제작 제안 · 미제작' :
+      current ? current.querySelector('b').textContent : '목록에서 소리를 선택하세요.';
+  }
+  const query = find('[type=search]').value.trim().toLowerCase();
+  const category = find('select').value;
+  const visible = rows.filter(row => (!category || row.dataset.category === category)
+    && row.textContent.toLowerCase().includes(query));
+  for (const row of rows) row.hidden = true;
+  for (const tab of tabs) {
+    const provider = tab.firstChild.textContent.trim();
+    const matches = visible.filter(row => tab.hasAttribute('data-idea')
+      ? row.hasAttribute('data-idea')
+      : row.dataset.provider && (tab === tabs[0] || row.dataset.provider === provider));
+    tab.querySelector('span').textContent = matches.length;
+    tab.setAttribute('aria-pressed', tab === selected);
+    if (tab === selected) {
+      for (const row of matches) row.hidden = false;
+      find('#count').textContent = matches.length + '개';
+      find('p').hidden = matches.length !== 0;
+    }
+  }
+  if (current?.hidden) player.pause();
+}
+function play(row) {
+  if (row === current && !player.paused) return player.pause();
+  if (current !== row) {
+    current?.classList.remove('active');
+    if (current) current.querySelector('button').textContent = '▶';
+    current = row;
+    row.classList.add('active');
+    player.src = row.querySelector('button').dataset.src;
+    find('output').textContent = row.querySelector('b').textContent;
+  }
+  player.play().catch(() => { if (current === row) find('output').textContent = '음원 경로를 확인하세요.'; });
+}
+player.onplay = player.onpause = () => {
+  if (current) current.querySelector('button').textContent = player.paused ? '▶' : 'Ⅱ';
+};
+player.onended = () => {
+  if (!find('[type=checkbox]').checked) return;
+  const next = sounds.slice(sounds.indexOf(current)+1).find(row => !row.hidden && !row.querySelector('button').disabled);
+  if (next) play(next);
+};
+for (const row of sounds) row.querySelector('button').onclick = () => play(row);
+for (const tab of tabs) tab.onclick = () => filter(tab);
+find('select').onchange = find('[type=search]').oninput = () => filter(find('[aria-pressed=true]'));
+filter(tabs[0]);
+</script>
+</html>

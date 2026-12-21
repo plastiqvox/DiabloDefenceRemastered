@@ -8,6 +8,35 @@ namespace DiabloDefenceRemastered.Tests.Enemies;
 public sealed class OssuaryMeleeTests
 {
     [Fact]
+    public void Ghoul_scrapes_once_during_pounce_warning()
+    {
+        var t = Wp4Defs.World(Wp4Data.Defs, presentation: true);
+        var ghoul = Wp4Defs.Spawn(t, "ghoul", t.Hero.Pos - Vector2.UnitY * 130);
+        ghoul.Life = LifeState.Active;
+        t.Step(15);
+        Assert.True(ghoul.ChargeWarn);
+        Assert.Single(t.World.Presentation.Cues.AsSpan().ToArray(), c => c.Kind == CueKind.GhoulPounce && c.Source == ghoul.Id);
+    }
+
+    [Fact]
+    public void Veil_cues_follow_the_bride_from_departure_to_landing()
+    {
+        var t = Wp4Defs.World(Wp4Data.Defs, presentation: true);
+        t.Hero.Facing = Vector2.UnitX;
+        var start = t.Hero.Pos + Vector2.UnitX * 52;
+        var bride = Wp4Defs.Spawn(t, "mourning_bride", start);
+        bride.Life = LifeState.Active;
+        t.Step(30);
+        var cues = t.World.Presentation.Cues.AsSpan().ToArray();
+        var vanish = Assert.Single(cues, c => c.Kind == CueKind.VeilVanish && c.Source == bride.Id);
+        var appear = Assert.Single(cues, c => c.Kind == CueKind.VeilReturn && c.Source == bride.Id);
+        Assert.Equal(start, vanish.Pos);
+        Assert.Equal(bride.Pos, appear.Pos);
+        Assert.NotEqual(vanish.Pos, appear.Pos);
+        Assert.Equal(MathX.SecondsToTicks(VeilStep.Vanish, World.Dt), appear.Tick - vanish.Tick);
+    }
+
+    [Fact]
     public void Melee_group_splits_to_both_sides_and_rotates_attackers()
     {
         var t = Wp4Defs.World(Wp4Data.Defs);
@@ -67,6 +96,7 @@ public sealed class OssuaryMeleeTests
         Assert.Equal(e.Def.Sprites.Def.Clips.Attack!.FrameTime, e.CurrentSprites.Clips.Attack!.FrameTime);
         Assert.Equal(e.Def.Sprites.Def.BodyHeight, e.CurrentSprites.BodyHeight);
         Assert.Single(t.World.Presentation.DamageNumbers.AsSpan().ToArray(), h => h.GuardBreak);
+        Assert.Single(t.World.Presentation.Cues.AsSpan().ToArray(), c => c.Kind == CueKind.GuardBreak && c.Source == e.Id);
         t.Step(35);
         Assert.True(e.Stunned);
         Assert.Equal(MoveKind.Hold, e.Intent.Kind);
@@ -75,6 +105,7 @@ public sealed class OssuaryMeleeTests
         var hp = e.Hp;
         Hit(3);
         Assert.Equal(hp - 3, e.Hp);
+        Assert.Single(t.World.Presentation.Cues.AsSpan().ToArray(), c => c.Kind == CueKind.GuardBreak && c.Source == e.Id);
         Assert.False(e.Stunned);
         Hit(50);
         t.Step();
@@ -82,6 +113,36 @@ public sealed class OssuaryMeleeTests
         e.Reset();
         Assert.False(e.GuardBroken);
         Assert.Equal(0, e.GuardDamage);
+    }
+
+    [Theory]
+    [InlineData("skeleton", false, false)]
+    [InlineData("skeleton", false, true)]
+    [InlineData("skeleton_guard", false, true)]
+    [InlineData("skeleton_guard", true, false)]
+    public void Axe_sounds_once_at_sweep_start_even_on_miss(string id, bool broken, bool retreat)
+    {
+        var t = Wp4Defs.World(Wp4Data.Defs, presentation: true);
+        var e = Wp4Defs.Spawn(t, id, t.Hero.Pos - Vector2.UnitX * 24);
+        e.GuardBroken = broken;
+        var ctx = new EnemyCtx(t.World, e);
+        var attack = Assert.IsType<ChaseMelee>(e.Def.Behaviors[0].Instance);
+        var slot = new PartSlot();
+        Assert.True(attack.TryBegin(ctx, ref slot, ref e.Action));
+        if (retreat) t.Hero.Pos += Vector2.UnitX * 120;
+
+        var start = ctx.EventTime(ClipKind.Attack) - attack.SweepDuration * .5f;
+        while (e.Anim.Time + World.Dt * e.Anim.Rate <= start)
+            Assert.Equal(ActionStatus.Running, attack.Tick(ctx, ref slot, ref e.Action));
+        Assert.Empty(Swings());
+        attack.Tick(ctx, ref slot, ref e.Action);
+        Assert.Equal(e.Pos, Assert.Single(Swings()).Pos);
+        Finish(ctx, attack, ref slot);
+        Assert.Single(Swings());
+        Assert.Equal(retreat ? 0 : 1, t.World.Damage.Count);
+
+        IEnumerable<CueEvent> Swings() => t.World.Presentation.Cues.AsSpan().ToArray()
+            .Where(c => c.Kind == CueKind.EnemyAttack && c.Source == e.Id);
     }
 
     [Theory]

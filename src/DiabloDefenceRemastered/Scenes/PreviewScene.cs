@@ -392,7 +392,7 @@ public sealed class PreviewScene : IScene, IDisposable
         IReadOnlyList<EnemyDef> enemies = bosses
             ? _app.Defs.Enemies.All.Where(e => e.Id is "skeleton_king" or "rotfeast" or "blackash").ToArray()
             : monsters
-                ? _app.Defs.Enemies.All.Where(e => e.Id is "skeleton" or "skeleton_guard" or "burning_dead" or "zombie" or "ghoul" or "skeleton_archer" or "skeleton_captain" or "mourning_bride").ToArray()
+                ? _app.Defs.Enemies.All.Where(e => e.Id is "skeleton" or "skeleton_guard" or "burning_dead" or "zombie" or "ghoul" or "skeleton_archer" or "skeleton_captain" or "mourning_bride" or "rot_larva").ToArray()
                 : _app.Defs.Enemies.All;
         var perPage = (int)((540f - Top) / RowHeight);
         var pages = Math.Max(1, (enemies.Count + perPage - 1) / perPage);

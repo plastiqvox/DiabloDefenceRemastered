@@ -178,6 +178,7 @@ public interface IAudioServices : IWorldBound, IDisposable
     bool Muted { get; }
     /// <summary>무음에서도 실제 고른 파일에 맞춰 표시하는 대사.</summary>
     string? Subtitle => null;
+    void StopDialogue() { }
     /// <summary>PlayScene 이 액트를 시작할 때만(v0.7 — 방마다가 아님): 그 액트에 쓸 소리·곡을 미리 읽는다.</summary>
     void PreloadStage(StageDef stage);
     /// <summary>PlayScene 프레임 끝: <c>FxSystem.Consume</c> 다음, <c>buffer.Clear</c> 전.</summary>
@@ -186,7 +187,9 @@ public interface IAudioServices : IWorldBound, IDisposable
     void PlayUi(string key);
     /// <summary>연결 표 <c>ui.&lt;키&gt;</c> 소리를 월드 자리에서(좌우·화면 밖 검사 — 그림 쪽 사건: 블리자드 조각 착지, 2026-12-01). 기본은 자리 없이.</summary>
     void PlayAt(string key, Vector2 pos) => PlayUi(key);
-    /// <summary>"title" 또는 스테이지 ID — 연결 표 <c>music.&lt;키&gt;</c>.</summary>
+    void SetTorchDistance(float distance) { }
+    void StopWorldAudio() { }
+    /// <summary>타이틀·스테이지·보스 전투 음악 키 — 연결 표 <c>music.&lt;키&gt;</c>.</summary>
     void PlayMusic(string key);
     void SetPaused(bool paused);
     /// <summary>설정 화면·시작 때(0~1).</summary>

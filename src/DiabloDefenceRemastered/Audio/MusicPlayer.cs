@@ -7,7 +7,7 @@ namespace DiabloDefenceRemastered.Audio;
 /// <summary>
 /// 음악 (소유 WP8, 설계서 7.9 "재생", 기획 12.7 "음악").
 /// <list type="bullet">
-/// <item>곡 고르기: 연결 표 <c>music.&lt;키&gt;</c>(<c>title</c> 또는 스테이지 ID) → 그 곡의 <c>requires</c> 묶음이 없으면 <c>fallback</c>(6.15·6.17).
+/// <item>곡 고르기: 연결 표 <c>music.&lt;키&gt;</c>(타이틀·스테이지·보스 전투) → 그 곡의 <c>requires</c> 묶음이 없으면 <c>fallback</c>(6.15·6.17).
 /// <b>지금 곡과 같은 곡이면 아무것도 안 한다</b>(v0.7 — 같은 액트의 방 이동에서 이어 틂, <c>PlayScene</c> 이 안 부르는 것과 이중 안전).</item>
 /// <item>바뀔 때: 파일 읽기는 작업 스레드(<see cref="File.ReadAllBytes"/>), 옛 곡은 <c>music_fade</c> 에 걸쳐 줄인다. 읽기가 끝난 뒤 첫 <see cref="Update"/> 에
 /// 주 스레드가 <see cref="SoundEffect.FromStream"/> 으로 만들어 튼다(OpenAL 버퍼 올리기는 주 스레드). 메모리에는 최대 두 곡(옛 곡·새 곡).</item>

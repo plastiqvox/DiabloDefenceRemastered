@@ -1,0 +1,359 @@
+{
+  "format": 1,
+  "files": [
+    {
+      "path": "own/sound/ossuary/blizzard_cast.wav",
+      "samples": 67473,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/blizzard_ice1.wav",
+      "samples": 16317,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/blizzard_ice2.wav",
+      "samples": 16978,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/blizzard_ice3.wav",
+      "samples": 17860,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/blizzard_ice4.wav",
+      "samples": 15435,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/blizzard_ice5.wav",
+      "samples": 17420,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/blizzard_wind.wav",
+      "samples": 308700,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/bone_step1.wav",
+      "samples": 19845,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/bone_step2.wav",
+      "samples": 19845,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/bone_step3.wav",
+      "samples": 19845,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/coffin_knock1.wav",
+      "samples": 78340,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/coffin_knock2.wav",
+      "samples": 84500,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/coffin_knock3.wav",
+      "samples": 68220,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/cold_blast_bounce.wav",
+      "samples": 12568,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/cold_blast_break.wav",
+      "samples": 40131,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/cold_blast_throw.wav",
+      "samples": 26901,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/cold_bolt_form.wav",
+      "samples": 46746,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/cold_bolt_hit1.wav",
+      "samples": 15876,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/cold_bolt_hit2.wav",
+      "samples": 15876,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/cold_bolt_release1.wav",
+      "samples": 3969,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/cold_bolt_release2.wav",
+      "samples": 3969,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/cold_bolt_release3.wav",
+      "samples": 3969,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/cold_nova_hit.wav",
+      "samples": 19404,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/cold_nova_wave.wav",
+      "samples": 64386,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/cold_orb_burst.wav",
+      "samples": 57771,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/cold_orb_form.wav",
+      "samples": 48510,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/cold_orb_hit.wav",
+      "samples": 13230,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/cold_orb_spin1.wav",
+      "samples": 16317,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/cold_orb_spin2.wav",
+      "samples": 16317,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/cold_orb_spin3.wav",
+      "samples": 16317,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/cold_spike_lance.wav",
+      "samples": 29106,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/cold_spike_rise.wav",
+      "samples": 47187,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/crypt_drip1.wav",
+      "samples": 68580,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/crypt_drip2.wav",
+      "samples": 68360,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/crypt_drip3.wav",
+      "samples": 70560,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/crypt_drip4.wav",
+      "samples": 70560,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/drink1.wav",
+      "samples": 25584,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/drink2.wav",
+      "samples": 28224,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/evade1.wav",
+      "samples": 19404,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/evade2.wav",
+      "samples": 19404,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/evade3.wav",
+      "samples": 19404,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/firebolt_trail1.wav",
+      "samples": 74088,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/firebolt_trail2.wav",
+      "samples": 76293,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/firebolt_trail3.wav",
+      "samples": 71001,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/level_up1.wav",
+      "samples": 51156,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/menu_confirm1.wav",
+      "samples": 15668,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/menu_confirm2.wav",
+      "samples": 8188,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/menu_move1.wav",
+      "samples": 7056,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/menu_move2.wav",
+      "samples": 7056,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/passive_seal1.wav",
+      "samples": 30872,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/passive_seal2.wav",
+      "samples": 31752,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/portal_blue_close.wav",
+      "samples": 35280,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/portal_blue_open.wav",
+      "samples": 67914,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/portal_red_close.wav",
+      "samples": 26460,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/portal_red_open.wav",
+      "samples": 49392,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/shard_gain1.wav",
+      "samples": 22084,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/shard_gain2.wav",
+      "samples": 27584,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/torch_low1.wav",
+      "samples": 343539,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/torch_low2.wav",
+      "samples": 343539,
+      "rate": 44100,
+      "channels": 1
+    }
+  ]
+}

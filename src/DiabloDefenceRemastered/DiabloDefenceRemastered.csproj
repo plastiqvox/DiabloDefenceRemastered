@@ -46,15 +46,24 @@
     <Using Include="DiabloDefenceRemastered.App.Contracts" />
   </ItemGroup>
 
+  <!-- 임시 청음 메뉴. 빌드 시 -p:EnableSoundCatalog=false 로 메뉴와 출처 자료를 함께 뺀다. -->
+  <PropertyGroup Condition="'$(EnableSoundCatalog)' != 'false'">
+    <DefineConstants>$(DefineConstants);TEMP_SOUND_CATALOG</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(EnableSoundCatalog)' != 'false'">
+    <None Include="..\..\docs\audio-sources.json;..\..\docs\audio-proposals.json;..\..\docs\elevenlabs-sfx.json"
+          Link="SoundCatalog\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <!-- 자원(git 제외)을 출력 Assets\ 로 폴더 그대로 복사한다(README·가져오기 캐시·실행 보고 제외).
        프로젝트 안 Assets 는 SDK 기본 None 에서 빼고 이 한 줄로만 넣는다(DdrAssetDir 이 다른 곳이어도 출력 경로가 같게) -->
   <ItemGroup>
     <None Remove="Assets\**" />
     <None Include="$(DdrAssetDir)\**\*"
-          Exclude="$(DdrAssetDir)\README.md;$(DdrAssetDir)\d1\.cache\**;$(DdrAssetDir)\d1\import.log"
+          Exclude="$(DdrAssetDir)\README.md;$(DdrAssetDir)\d1\.cache\**;$(DdrAssetDir)\d1\import.log;$(DdrAssetDir)\d1\sound\music\dintro.wav;$(DdrAssetDir)\d1\sound\music\dlvla.wav"
           Link="Assets\%(RecursiveDir)%(Filename)%(Extension)"
           CopyToOutputDirectory="PreserveNewest" />
-    <!-- 직접 만든 자원(원작 아님 — 저장소에 올림, 2026-11-19): OwnAssets\ → 출력 Assets\own\. 소리는 tools\make-own-sounds.ps1 이 합성 -->
+    <!-- 직접 만든 자원(원작 아님 — 저장소에 올림, 2026-11-19): OwnAssets\ → 출력 Assets\own\. -->
     <None Include="OwnAssets\**\*" Exclude="OwnAssets\remaster\**;OwnAssets\effects\teleport\**;OwnAssets\effects\fire_wall\**" Link="Assets\own\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="OwnAssets\remaster\**\*" Link="Assets\remaster\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Data\**\*.json" CopyToOutputDirectory="PreserveNewest" />

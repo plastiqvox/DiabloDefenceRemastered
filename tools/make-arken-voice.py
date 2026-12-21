@@ -1,6 +1,6 @@
-"""아르켄의 등장과 2페이즈 대사를 합성한다. 게임은 완성한 WAV와 길이 색인만 읽는다.
+"""교체 전 아르켄의 등장과 2페이즈 대사를 비교용으로 합성한다.
 
-python -I tools/make-arken-voice.py <모델 폴더>
+python -I tools/make-arken-voice.py <모델 폴더> --out <비교용 폴더>
 onnx-community/Kokoro-82M-v1.0-ONNX의 onnx/model.onnx, voices/bm_george.bin과
 hexgrad/Kokoro-82M의 config.json(lexicon.json으로 저장)을 한 폴더에 둔다.
 필요한 모듈은 numpy, scipy, soundfile, onnxruntime이다.
@@ -14,7 +14,6 @@ import onnxruntime as ort
 import soundfile as sf
 from scipy import signal
 
-OUT = Path(__file__).resolve().parents[1] / "src/DiabloDefenceRemastered/OwnAssets/sound"
 RATE = 22050
 # 단어 강세, 호흡, 영국식 발음을 고정한다.
 LINES = {
@@ -72,7 +71,7 @@ def master(raw, phase):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("model_dir", type=Path)
-    parser.add_argument("--out", type=Path, default=OUT)
+    parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     p = args.model_dir
     vocab = json.loads((p / "lexicon.json").read_text(encoding="utf-8"))["vocab"]

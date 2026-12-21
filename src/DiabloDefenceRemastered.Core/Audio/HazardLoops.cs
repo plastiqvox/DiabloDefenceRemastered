@@ -14,7 +14,7 @@ public sealed class HazardLoops(SoundRouter router)
     private readonly List<string> _scratch = [];
     private readonly Dictionary<string, float> _gain = new(StringComparer.Ordinal);
 
-    /// <summary>켜 둔 반복 소리의 크기 배율(0..1 — <c>hear_radius</c> 가 없으면 1).</summary>
+    /// <summary>켜 둔 반복 소리의 크기 배율(0..1 — 거리·남은 시간에 따른 감쇠가 없으면 1).</summary>
     public float Gain(string soundId) => _gain.TryGetValue(soundId, out var g) ? g : 1f;
 
     /// <summary>거리 → 크기(가장자리 0 이면 1, <paramref name="radius"/> 에서 0, 부드럽게).</summary>
@@ -32,7 +32,7 @@ public sealed class HazardLoops(SoundRouter router)
     /// <summary>
     /// 월드의 장판으로 켤 반복 소리를 다시 센다. 새로 켤 것은 <paramref name="started"/>(장판 저장소 순서), 끌 것은 <paramref name="stopped"/>(소리 ID 서수 순)에 더한다.
     /// </summary>
-    public void Update(World world, List<SoundDef> started, List<SoundDef> stopped)
+    public void Update(World world, List<SoundDef> started, List<SoundDef> stopped, float torchDistance = float.PositiveInfinity)
     {
         var loops = router.Defs.SoundBindings.HazardLoops;
         _want.Clear();
@@ -44,9 +44,12 @@ public sealed class HazardLoops(SoundRouter router)
             {
                 if (h.Removed || h.Effect is null || !loops.TryGetValue(h.Effect.Id, out var r)) continue;
                 if (router.Resolve(r) is not { } sound) continue;
-                if (sound.HearRadius is { } hear)
+                if (sound.HearRadius is not null || sound.HazardFadeOut > 0f)
                 {
-                    var g = GainAt(MathF.Max(0f, Vector2.Distance(hero, h.Pos) - h.Radius), hear);
+                    var g = sound.HearRadius is { } hear
+                        ? GainAt(MathF.Max(0f, Vector2.Distance(hero, h.Pos) - h.Radius), hear) : 1f;
+                    if (sound.HazardFadeOut > 0f)
+                        g *= Math.Clamp(h.TimeLeft / sound.HazardFadeOut, 0f, 1f);
                     _gain[sound.Id] = _gain.TryGetValue(sound.Id, out var old) ? MathF.Max(old, g) : g;
                 }
                 if (_want.Add(sound.Id) && !_active.ContainsKey(sound.Id))
@@ -54,6 +57,18 @@ public sealed class HazardLoops(SoundRouter router)
                     _active[sound.Id] = sound;
                     started.Add(sound);
                 }
+            }
+        }
+        // 켜진 횃불 중 가장 가까운 하나만 재생한다. 경계에서 살짝 멀어져도 재시작하지 않는다.
+        if (router.Ui(UiKeys.TorchLow) is { HearRadius: { } radius } torch &&
+            torchDistance < radius + (_active.ContainsKey(torch.Id) ? 32f : 0f))
+        {
+            _gain[torch.Id] = GainAt(torchDistance, radius);
+            _want.Add(torch.Id);
+            if (!_active.ContainsKey(torch.Id))
+            {
+                _active[torch.Id] = torch;
+                started.Add(torch);
             }
         }
         // 채널 무기를 누르고 있는 동안의 반복(주인공이 내는 소리 — 거리 없음)

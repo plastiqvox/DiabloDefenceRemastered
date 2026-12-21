@@ -13,13 +13,13 @@
           "empty": "지하묘지 길이 열리면 지름길 채비를 도와주지.", "icon": { "sprite": "FieldRunner", "tint": [230, 200, 150] } }
       ],
       "tiers": [
-        {"tier": 2, "milestone": "ms_rotfeast", "label": "로트피스트 첫 처치 시 열림"},
-        {"tier": 3, "milestone": "ms_blackash", "label": "블랙애시 첫 처치 시 열림"},
+        {"tier": 2, "milestone": "ms_rotfeast", "label": "모르덴 첫 처치 시 열림"},
+        {"tier": 3, "milestone": "ms_blackash", "label": "이셀라 첫 처치 시 열림"},
         {"tier": 4, "milestone": "ms_skeleton_king", "label": "아르켄 첫 처치 시 열림"}
       ],
       "milestones": [
-        {"id": "ms_rotfeast", "name": "로트피스트 첫 처치", "stage": "stage_cathedral", "room": 5, "circles": [4], "first_shards": 30, "repeat_shards": 5},
-        {"id": "ms_blackash", "name": "블랙애시 첫 처치", "stage": "stage_cathedral", "room": 7, "unlocks": ["element_cross", "mana_siphon", "guard"], "first_shards": 50, "repeat_shards": 10},
+        {"id": "ms_rotfeast", "name": "모르덴 첫 처치", "stage": "stage_cathedral", "room": 5, "circles": [4], "first_shards": 30, "repeat_shards": 5},
+        {"id": "ms_blackash", "name": "이셀라 첫 처치", "stage": "stage_cathedral", "room": 7, "unlocks": ["element_cross", "mana_siphon", "guard"], "first_shards": 50, "repeat_shards": 10},
         {"id": "ms_skeleton_king", "name": "아르켄 첫 처치", "stage": "stage_cathedral", "room": 9, "circles": [5], "choice_circle": 5}
       ],
       "retired": [

@@ -51,6 +51,7 @@ public sealed class VeilStep(CounterParams p) : IAbilityPart
         action.Dir = ctx.DirToHero;
         ctx.Self.FadeOutTick = ctx.Tick;
         ctx.Self.FadeOutTicks = MathX.SecondsToTicks(Vanish, World.Dt);
+        ctx.World.Presentation.Cue(new CueEvent(ctx.Tick, CueKind.VeilVanish, ctx.Self.Pos, ctx.Self.Def, ctx.Self.Id));
         ctx.Self.Anim.Play(ClipKind.Idle, loop: true);
         return true;
     }
@@ -67,6 +68,7 @@ public sealed class VeilStep(CounterParams p) : IAbilityPart
         e.Life = LifeState.Emerging;
         e.HiddenUntilTick = ctx.Tick;
         e.WakeTick = ctx.Tick + MathX.SecondsToTicks(Appear, World.Dt);
+        ctx.World.Presentation.Cue(new CueEvent(ctx.Tick, CueKind.VeilReturn, point, e.Def, e.Id));
         return ActionStatus.Done;
     }
 

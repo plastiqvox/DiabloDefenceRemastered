@@ -145,6 +145,14 @@
                       "scale":  4
                   },
                   {
+                      "path":  "own/monsters/rot_larva.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/rot_larva.json",
+                      "scale":  4
+                  },
+                  {
                       "path":  "own/monsters/zombie.png",
                       "scale":  4
                   },

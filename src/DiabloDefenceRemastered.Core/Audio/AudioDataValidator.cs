@@ -22,7 +22,7 @@ public sealed class AudioDataValidator : IDataValidator
     /// <summary>소리 파일 이름 머리(가져오기 출력, 1.4).</summary>
     public const string SoundRoot = "d1/sound/";
 
-    /// <summary>음악 키 중 스테이지 ID 가 아닌 것.</summary>
+    /// <summary>타이틀 화면의 음악 키.</summary>
     public const string TitleMusicKey = "title";
 
     public string Name => "audio";
@@ -76,6 +76,13 @@ public sealed class AudioDataValidator : IDataValidator
             for (var f = 0; f < s.Files.Count; f++)
                 if (!IsSoundPath(s.Files[f]))
                     ctx.Add(SoundsFile, $"{at}.files[{f}]", $"소리 '{s.Id}' 파일 '{s.Files[f]}' 는 {SoundRoot}·{D2SoundRoot}·{OwnSoundRoot}… 아래 소문자 .wav 여야 한다");
+            for (var j = 0; j < s.Captions.Count; j++)
+            {
+                var line = s.Captions[j];
+                if (s.Files.Count != 1 || string.IsNullOrWhiteSpace(line.Text) ||
+                    (j == 0 ? line.At != 0 : line.At <= s.Captions[j - 1].At))
+                    ctx.Add(SoundsFile, $"{at}.captions[{j}]", "대사 파일 하나에 0초부터 시간순으로 자막을 지정한다");
+            }
             if (s.Subtitles is { } subtitles)
                 foreach (var (file, text) in subtitles)
                     if (!s.Files.Contains(file) || string.IsNullOrWhiteSpace(text))
@@ -87,6 +94,8 @@ public sealed class AudioDataValidator : IDataValidator
             if (s.MinInterval is < 0f) ctx.Add(SoundsFile, $"{at}.min_interval", $"소리 '{s.Id}' min_interval < 0");
             if (s.Pitch is < 0.5f or > 2f) ctx.Add(SoundsFile, $"{at}.pitch", $"소리 '{s.Id}' pitch {s.Pitch} 는 0.5~2 여야 한다(재생은 ±1 옥타브)");
             if (s.Start < 0f) ctx.Add(SoundsFile, $"{at}.start", $"소리 '{s.Id}' start {s.Start} < 0");
+            if (s.HazardFadeOut < 0f || (s.HazardFadeOut > 0f && !s.Loop))
+                ctx.Add(SoundsFile, $"{at}.hazard_fade_out", $"소리 '{s.Id}' 의 hazard_fade_out은 반복음에만 0 이상의 값으로 지정한다");
             if (s.Start > 0f && s.Loop) ctx.Add(SoundsFile, $"{at}.start", $"반복 소리 '{s.Id}' 는 start 를 쓸 수 없다");
             if (s.PitchJitter is < 0f or >= 0.5f) ctx.Add(SoundsFile, $"{at}.pitch_jitter", $"소리 '{s.Id}' pitch_jitter {s.PitchJitter} 는 0 이상 0.5 미만이어야 한다");
         }
@@ -126,7 +135,7 @@ public sealed class AudioDataValidator : IDataValidator
         }
 
         foreach (var (k, v) in Sorted(b.Weapons)) { var p = $"{root}.weapons.{k}"; Target(k, defs.Weapons, "무기", p); Sound(v.Fire, $"{p}.fire"); Sound(v.Loop, $"{p}.loop", loop: true); }
-        foreach (var (k, v) in Sorted(b.Projectiles)) { var p = $"{root}.projectiles.{k}"; Target(k, defs.Projectiles, "투사체", p); Sound(v.Fire, $"{p}.fire"); }
+        foreach (var (k, v) in Sorted(b.Projectiles)) { var p = $"{root}.projectiles.{k}"; Target(k, defs.Projectiles, "투사체", p); Sound(v.Fire, $"{p}.fire"); Sound(v.Bounce, $"{p}.bounce"); Sound(v.Impact, $"{p}.impact"); }
         foreach (var (k, v) in Sorted(b.Effects)) { var p = $"{root}.effects.{k}"; Target(k, defs.Effects, "이펙트", p); Sound(v, p); }
         foreach (var (k, v) in Sorted(b.HazardLoops)) { var p = $"{root}.hazard_loops.{k}"; Target(k, defs.Effects, "이펙트", p); Sound(v, p, loop: true); }
         foreach (var (k, v) in Sorted(b.SpriteSets))
@@ -141,6 +150,7 @@ public sealed class AudioDataValidator : IDataValidator
             Target(k, defs.Enemies, "적", p);
             Sound(v.Attack, $"{p}.attack"); Sound(v.Hit, $"{p}.hit"); Sound(v.Death, $"{p}.death"); Sound(v.Special, $"{p}.special"); Sound(v.Voice, $"{p}.voice");
             Sound(v.PhaseVoice, $"{p}.phase_voice");
+            foreach (var (key, line) in v.Dialogue) Sound(line, $"{p}.dialogue.{key}");
         }
         foreach (var (k, v) in Sorted(b.Pickups)) { var p = $"{root}.pickups.{k}"; Target(k, defs.Pickups, "획득물", p); Sound(v.Collect, $"{p}.collect"); Sound(v.Drop, $"{p}.drop"); }
         foreach (var (k, v) in Sorted(b.Hero)) { var p = $"{root}.hero.{k}"; Target(k, defs.HeroClasses, "직업", p); Sound(v.Hurt, $"{p}.hurt"); Sound(v.Death, $"{p}.death"); }
@@ -149,12 +159,14 @@ public sealed class AudioDataValidator : IDataValidator
         {
             var p = $"{root}.ui.{k}";
             if (!UiKeys.All.Contains(k)) ctx.Add(BindingsFile, p, $"모르는 UI 키 '{k}'(알려진 키: {string.Join(", ", UiKeys.All)})", DataSeverity.Warning);
-            Sound(v, p);
+            Sound(v, p, loop: k == UiKeys.TorchLow);
         }
         foreach (var (k, v) in Sorted(b.Music))
         {
             var p = $"{root}.music.{k}";
-            if (k != TitleMusicKey) Target(k, defs.Stages, "스테이지", p);
+            if (k is not (TitleMusicKey or SoundRouter.MordenMusic or SoundRouter.IsellaMusic or
+                SoundRouter.ArkenArrivalMusic or SoundRouter.ArkenPhaseMusic))
+                Target(k, defs.Stages, "스테이지", p);
             if (!defs.Music.TryGet(v.Id, out _)) ctx.Add(BindingsFile, p, $"음악 '{v.Id}' 가 없다{Suggest(v.Id, defs.Music)}");
         }
 
@@ -176,8 +188,7 @@ public sealed class AudioDataValidator : IDataValidator
     public const string D2SoundRoot = AssetFormat.D2SoundPrefix;
 
     /// <summary>
-    /// 직접 만든 소리 자리(2026-11-19 — 원작 아님, 저장소 <c>OwnAssets/sound</c> 를 빌드가 출력 <c>Assets/own/sound</c> 로 복사, <c>tools/make-own-sounds.ps1</c> 가 합성).
-    /// 길이 색인이 없어 길이는 1틱으로 센다(d2 색인 없을 때와 같음).
+    /// 자체 효과음과 음성, 음악은 OwnAssets/sound에서 Assets/own/sound로 복사한다.
     /// </summary>
     public const string OwnSoundRoot = "own/sound/";
 

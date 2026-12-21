@@ -156,6 +156,8 @@ public sealed class SoundMixer
         _lastMonsterHit = long.MinValue;
     }
 
+    public void StopDialogue() => _voices.RemoveAll(static v => v.Dialogue);
+
     private void Consider(in SoundRequest r, long now, RectF view, RectF wide)
     {
         var def = r.Def;
@@ -181,14 +183,19 @@ public sealed class SoundMixer
 
         // ③ 자리
         var maxSame = def.MaxInstances ?? _rules.SameSound;
-        int same = 0, deaths = 0;
+        int same = 0, deaths = 0, effects = 0;
         foreach (var v in _voices)
         {
+            if (v.Dialogue) continue;
+            effects++;
             if (string.Equals(v.SoundId, def.Id, StringComparison.Ordinal)) same++;
             if (v.Death) deaths++;
         }
-        if (_voices.Count >= _rules.Voices || same >= maxSame
-            || (r.Limit == SoundLimit.MonsterDeath && deaths >= _rules.MonsterDeath.Voices))
+        // 대사에는 별도 한 자리를 보장한다. 이전 대사는 실제 재생 쪽에서도 동시에 중단한다.
+        var dialogue = categoryId == SoundRouter.BossVoiceCategory;
+        if (dialogue) StopDialogue();
+        if (!dialogue && (effects >= _rules.Voices || same >= maxSame
+            || (r.Limit == SoundLimit.MonsterDeath && deaths >= _rules.MonsterDeath.Voices)))
         {
             _droppedCap++;
             return;
@@ -212,7 +219,7 @@ public sealed class SoundMixer
 
         var volume = (category?.Volume ?? 1f) * def.Volume;
         var end = now + ticks;
-        _voices.Add(new Voice(def.Id, end, r.Limit == SoundLimit.MonsterDeath));
+        _voices.Add(new Voice(def.Id, end, r.Limit == SoundLimit.MonsterDeath, dialogue));
         _lastById[def.Id] = now;
         if (r.Limit == SoundLimit.MonsterHit) _lastMonsterHit = now;
         if (r.Limit == SoundLimit.MonsterDeath) _lastDeathByGroup[r.Group ?? def.Id] = now;
@@ -246,5 +253,5 @@ public sealed class SoundMixer
 
     private readonly record struct Pending(SoundRequest Request, int Priority, int Sequence);
 
-    private readonly record struct Voice(string SoundId, long EndTick, bool Death);
+    private readonly record struct Voice(string SoundId, long EndTick, bool Death, bool Dialogue);
 }

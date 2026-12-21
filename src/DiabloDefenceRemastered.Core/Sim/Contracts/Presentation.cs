@@ -107,6 +107,11 @@ public enum CueKind : byte
     /// <summary>투사체가 멈추면서 장판을 생성한 순간. Subject = 장판의 EffectDef.</summary>
     ProjectileLanded,
     KnifeDraw, WallCrash, RallyCry, BellyRupture, TendrilSever, BellyHit, TendrilHit,
+    /// <summary>소환한 탄이 대기를 마치거나 모체에서 분리됨. Subject = 발사된 ProjectileDef.</summary>
+    ProjectileReleased,
+    /// <summary>곡사 투사체가 첫 착지에서 튀어 오름. Subject = ProjectileDef.</summary>
+    ProjectileBounced,
+    IsellaLock, GhoulPounce, GuardBreak, TendrilSweep, TendrilSnap, VeilVanish, VeilReturn, JudgmentDraw, IsellaDraw,
 }
 
 /// <summary>
@@ -114,7 +119,7 @@ public enum CueKind : byte
 /// </summary>
 /// <param name="Subject">신호의 대상 정의(무기·적·투사체·획득물). 없는 신호는 null.</param>
 /// <param name="Source">낸 개체(보스·적 ID 등, 없으면 default).</param>
-public readonly record struct CueEvent(int Tick, CueKind Kind, Vector2 Pos, IDef? Subject, EntityId Source = default);
+public readonly record struct CueEvent(int Tick, CueKind Kind, Vector2 Pos, IDef? Subject, EntityId Source = default, string? Pattern = null);
 
 /// <summary>실제 이동·충돌로 확정된 번개 경로. 프레임 사이의 튕김도 표시 쪽에 전달한다.</summary>
 public readonly record struct ProjectileTrace(int Tick, EntityId Id, ProjectileDef Def, Vector2 From, Vector2 To, bool Turn, bool End, int Level = 1)

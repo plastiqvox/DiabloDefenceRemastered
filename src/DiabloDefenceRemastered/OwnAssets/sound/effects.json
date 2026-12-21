@@ -1,0 +1,1019 @@
+{
+  "format": 1,
+  "files": [
+    {
+      "path": "own/sound/acid_land1.wav",
+      "samples": 18522,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/acid_land2.wav",
+      "samples": 18522,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/acid_land3.wav",
+      "samples": 18522,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/arken_eclipse.wav",
+      "samples": 19007,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/arken_eclipse2.wav",
+      "samples": 18301,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/arken_judgment.wav",
+      "samples": 85113,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/arken_orb.wav",
+      "samples": 18963,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/arken_sentence.wav",
+      "samples": 51156,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/arken_snap.wav",
+      "samples": 24696,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/arken_tendril_sweep.wav",
+      "samples": 23814,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/belly_hit.wav",
+      "samples": 15876,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/belly_rupture.wav",
+      "samples": 42336,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/breath_hard1.wav",
+      "samples": 31928,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/breath_hard2.wav",
+      "samples": 38984,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/breath_hard3.wav",
+      "samples": 35853,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/breath_light1.wav",
+      "samples": 36427,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/breath_light2.wav",
+      "samples": 44012,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/breath_light3.wav",
+      "samples": 40043,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/bride_fade.wav",
+      "samples": 65268,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/bride_hit.wav",
+      "samples": 65268,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/bride_step.wav",
+      "samples": 32634,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/bride_veil.wav",
+      "samples": 16582,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/bride_wail1.wav",
+      "samples": 65268,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/bride_wail2.wav",
+      "samples": 65268,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/amplifydamage.wav",
+      "samples": 56845,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/bonespear1.wav",
+      "samples": 55213,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/bonespirit1.wav",
+      "samples": 93624,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/bow1.wav",
+      "samples": 25754,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/bow2.wav",
+      "samples": 26019,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/bow3.wav",
+      "samples": 31046,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/bowpull1.wav",
+      "samples": 23152,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/bowpull2.wav",
+      "samples": 19360,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/chargedbolt1.wav",
+      "samples": 58432,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/chestbig.wav",
+      "samples": 24255,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/corpseexplode1.wav",
+      "samples": 41101,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/cursecast.wav",
+      "samples": 65136,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/cursor_hostile.wav",
+      "samples": 54949,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/cursor_pickup.wav",
+      "samples": 5292,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/cyclonearmor.wav",
+      "samples": 70957,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/decrepify.wav",
+      "samples": 66415,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/firebolt1.wav",
+      "samples": 122686,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/firebolt2.wav",
+      "samples": 110382,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/firebolt3.wav",
+      "samples": 130492,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/firecast.wav",
+      "samples": 44629,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/fireloop.wav",
+      "samples": 117394,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/golemcast3.wav",
+      "samples": 36471,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/grave_dig.wav",
+      "samples": 30209,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/grave_skull.wav",
+      "samples": 33648,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/grave_slam.wav",
+      "samples": 41013,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/grave_swing.wav",
+      "samples": 18478,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/grave_swing2.wav",
+      "samples": 18478,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/hammerlaunch1.wav",
+      "samples": 74617,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/holybolt1.wav",
+      "samples": 91375,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/holybolt2.wav",
+      "samples": 101342,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/holybolt3.wav",
+      "samples": 89744,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/hurricane.wav",
+      "samples": 187028,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/hydraappear1.wav",
+      "samples": 20418,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/hydraappear2.wav",
+      "samples": 20418,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/hydraappear3.wav",
+      "samples": 23505,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/infernoloop.wav",
+      "samples": 91596,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/item_book.wav",
+      "samples": 14862,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/item_cap.wav",
+      "samples": 10760,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/item_flippy.wav",
+      "samples": 21697,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/item_gem.wav",
+      "samples": 64518,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/item_gold.wav",
+      "samples": 56757,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/item_lightarmor.wav",
+      "samples": 19051,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/item_metalshield.wav",
+      "samples": 20242,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/item_platearmor.wav",
+      "samples": 24123,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/item_potionui.wav",
+      "samples": 20330,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/item_ring.wav",
+      "samples": 31664,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/item_staff.wav",
+      "samples": 17287,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/largefireimpact1.wav",
+      "samples": 37882,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/largefireimpact2.wav",
+      "samples": 46040,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/largefireimpact3.wav",
+      "samples": 35853,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/lightning1.wav",
+      "samples": 69016,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/lightning2.wav",
+      "samples": 62534,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/lightning3.wav",
+      "samples": 62754,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/meteorimpact.wav",
+      "samples": 54155,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/meteorlaunch.wav",
+      "samples": 74750,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/mistloop.wav",
+      "samples": 149852,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/necro_death1.wav",
+      "samples": 55257,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/necro_death3.wav",
+      "samples": 65533,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/necro_hard1.wav",
+      "samples": 22050,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/necro_soft1.wav",
+      "samples": 20418,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/necro_soft3.wav",
+      "samples": 22712,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/novaelec.wav",
+      "samples": 37838,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/poisonnova.wav",
+      "samples": 78366,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/shatter1.wav",
+      "samples": 37353,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/shatter2.wav",
+      "samples": 36250,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/shatter3.wav",
+      "samples": 36250,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/shrine_skill.wav",
+      "samples": 80130,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/skeleton_death1.wav",
+      "samples": 38588,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/skeleton_death2.wav",
+      "samples": 36735,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/skeleton_death3.wav",
+      "samples": 37970,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/skeleton_gethit1.wav",
+      "samples": 25622,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/skeleton_gethit2.wav",
+      "samples": 19007,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/skeleton_gethit3.wav",
+      "samples": 24431,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/skeletonraise1.wav",
+      "samples": 39690,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/skeletonraise2.wav",
+      "samples": 40528,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/static1.wav",
+      "samples": 45644,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/static2.wav",
+      "samples": 45688,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/static3.wav",
+      "samples": 39734,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/step_heavy1.wav",
+      "samples": 30649,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/step_heavy2.wav",
+      "samples": 36074,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/step_heavy3.wav",
+      "samples": 38499,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/step_heavy4.wav",
+      "samples": 37132,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/step_light1.wav",
+      "samples": 19536,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/step_light2.wav",
+      "samples": 21521,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/step_light3.wav",
+      "samples": 17375,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/step_light4.wav",
+      "samples": 20330,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/step_med1.wav",
+      "samples": 21962,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/step_med2.wav",
+      "samples": 24211,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/step_med3.wav",
+      "samples": 19536,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/step_med4.wav",
+      "samples": 22844,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/swing_large13.wav",
+      "samples": 12172,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/swing_large14.wav",
+      "samples": 11422,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/swing_small01.wav",
+      "samples": 11466,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/swing_small02.wav",
+      "samples": 9526,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/teleport.wav",
+      "samples": 33957,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/thunder_norm_1.wav",
+      "samples": 272891,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/thunder_norm_2.wav",
+      "samples": 359944,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/thunderbolt.wav",
+      "samples": 26945,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/thundercast.wav",
+      "samples": 93448,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/tornado.wav",
+      "samples": 190027,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/towertome.wav",
+      "samples": 16890,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/unholybolt1.wav",
+      "samples": 157790,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/unholybolt2.wav",
+      "samples": 180634,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/unholybolt3.wav",
+      "samples": 158143,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/waypointignite2.wav",
+      "samples": 100945,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/weaken.wav",
+      "samples": 61520,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/whirlwind1.wav",
+      "samples": 144913,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/zap1.wav",
+      "samples": 23549,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/zap2.wav",
+      "samples": 23990,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/zap3.wav",
+      "samples": 28312,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/zombie_attack1.wav",
+      "samples": 22579,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/zombie_attack2.wav",
+      "samples": 33869,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/zombie_attack3.wav",
+      "samples": 23858,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/zombie_death1.wav",
+      "samples": 44806,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/zombie_death2.wav",
+      "samples": 40131,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/zombie_death3.wav",
+      "samples": 39822,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/zombie_gethit1.wav",
+      "samples": 19228,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/zombie_gethit2.wav",
+      "samples": 13980,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/zombie_gethit3.wav",
+      "samples": 15214,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/zombie_raise1.wav",
+      "samples": 75102,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/zombie_raise4.wav",
+      "samples": 92963,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ghoul_pounce.wav",
+      "samples": 20506,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/guard_break.wav",
+      "samples": 40131,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/isella_draw.wav",
+      "samples": 44100,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/isella_lance.wav",
+      "samples": 50714,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/isella_lock.wav",
+      "samples": 8247,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/isella_rain.wav",
+      "samples": 54684,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/isella_volley.wav",
+      "samples": 15126,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/isella_volley2.wav",
+      "samples": 14200,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/judgment_draw.wav",
+      "samples": 43835,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/knife_draw.wav",
+      "samples": 27342,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/peddler_greet1.wav",
+      "samples": 179928,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/peddler_greet2.wav",
+      "samples": 134064,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/peddler_greet3.wav",
+      "samples": 179928,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/rally_cry.wav",
+      "samples": 54684,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/step_water1.wav",
+      "samples": 21168,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/step_water2.wav",
+      "samples": 21168,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/step_water3.wav",
+      "samples": 21168,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/step_water4.wav",
+      "samples": 21168,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/tendril_hit.wav",
+      "samples": 15876,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/tendril_sever.wav",
+      "samples": 40131,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/venom_brew.wav",
+      "samples": 256662,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/venom_cast.wav",
+      "samples": 45864,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/venom_crush.wav",
+      "samples": 48510,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/wall_crash.wav",
+      "samples": 35721,
+      "rate": 44100,
+      "channels": 1
+    }
+  ]
+}

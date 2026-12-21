@@ -1,5 +1,13 @@
 {
   "sprites": [
+    { "id": "rot_larva_idle", "source": "atlas", "file": "own/monsters/rot_larva.png", "action": "idle",
+      "frame": [160, 192], "directions": 8, "frames": 4, "origin": [80, 136] },
+    { "id": "rot_larva_walk", "source": "atlas", "file": "own/monsters/rot_larva.png", "action": "walk",
+      "frame": [160, 192], "directions": 8, "frames": 8, "origin": [80, 136] },
+    { "id": "rot_larva_attack", "source": "atlas", "file": "own/monsters/rot_larva.png", "action": "attack",
+      "frame": [160, 192], "directions": 8, "frames": 12, "origin": [80, 136] },
+    { "id": "rot_larva_die", "source": "atlas", "file": "own/monsters/rot_larva.png", "action": "die",
+      "frame": [160, 192], "directions": 8, "frames": 4, "origin": [80, 136] },
     { "id": "bone_idle", "source": "atlas", "file": "own/monsters/bone.png", "action": "idle",
       "frame": [160, 192], "directions": 8, "frames": 2, "origin": [80, 136] },
     { "id": "bone_walk", "source": "atlas", "file": "own/monsters/bone.png", "action": "walk",
@@ -363,6 +371,15 @@
     }
   ],
   "sprite_sets": [
+    { "id": "set_rot_larva", "base_speed": 105, "base_radius": 12, "body_height": 37, "frame_time": 0.05,
+      "variants": [""],
+      "clips": {
+        "idle": { "sprite": "rot_larva_idle", "frame_time": 0.1 },
+        "walk": { "sprite": "rot_larva_walk" },
+        "attack": { "sprite": "rot_larva_attack", "event_frame": 8 },
+        "die": { "sprite": "rot_larva_die", "frame_time": 0.2 }
+      }
+    },
     { "id": "set_bone", "base_speed": 70, "base_radius": 12, "body_height": 70, "frame_time": 0.12,
       "variants": [""],
       "clips": {

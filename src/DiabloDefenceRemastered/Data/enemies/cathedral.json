@@ -8,13 +8,13 @@
     { "id": "skeleton", "bleeds": false, "name": "해골", "resist": { "fire": -0.25, "cold": 0.25, "poison": 0.5, "wind": -0.25 }, "tags": ["skeleton", "undead"],
       "sprites": "set_bone", "variant": "",
       "hp": 10, "speed": 80, "damage": 8, "armor": 0, "knockback_resist": 0, "xp": 2, "movement": "flow", "drop_table": "dt_common",
-      "behaviors": [ { "id": "melee", "type": "chase_melee", "coordinate": true, "cooldown": 1.0, "reach": 18, "hold_range": true, "sweep_degrees": 158 } ] },
+      "behaviors": [ { "id": "melee", "type": "chase_melee", "coordinate": true, "cooldown": 1.0, "reach": 18, "hold_range": true, "sweep_degrees": 158, "cue_on_sweep": true } ] },
 
     { "id": "skeleton_guard", "bleeds": false, "name": "방패 해골", "resist": { "fire": -0.25, "cold": 0.25, "poison": 0.5, "wind": -0.25 }, "tags": ["skeleton", "undead"],
       "sprites": "set_guard", "variant": "", "front_guard": 0.65, "broken_guard_sprites": "set_guard_broken",
       "elite_eligible": false, "spawn_group": [1, 1], "interval_limit": 3,
       "hp": 14, "speed": 63, "damage": 8, "armor": 0, "knockback_resist": 0, "xp": 2, "movement": "flow", "drop_table": "dt_common",
-      "behaviors": [ { "id": "melee", "type": "chase_melee", "coordinate": true, "cooldown": 1.2, "reach": 18, "hold_range": true, "sweep_degrees": 158 } ] },
+      "behaviors": [ { "id": "melee", "type": "chase_melee", "coordinate": true, "cooldown": 1.2, "reach": 18, "hold_range": true, "sweep_degrees": 158, "cue_on_sweep": true } ] },
 
     { "id": "zombie", "name": "좀비", "resist": { "fire": -0.25, "lightning": 0.25, "wind": 0.25 }, "tags": ["zombie", "undead"],
       "sprites": "set_flesh", "variant": "",

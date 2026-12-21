@@ -1,3 +1,4 @@
+using DiabloDefenceRemastered.Core.Audio;
 using DiabloDefenceRemastered.Core.Data.Loading;
 using DiabloDefenceRemastered.Core.Modules;
 using DiabloDefenceRemastered.Core.Sim.Autoplay;
@@ -289,6 +290,57 @@ public class SpellBalanceTests
         t.World.Command = default;
         t.Step();
         Assert.InRange(t.Hero.Weapons[0].Cooldown, 0.2f, 0.25f);
+    }
+
+    [Theory]
+    [InlineData("ice_bolt", "snd_d2_icebolt", null, "bolt_release")]
+    [InlineData("ice_blast", "blast_throw", "blast_break", "blast_bounce")]
+    [InlineData("frost_nova", "snd_d2_frostnova", null, null)]
+    [InlineData("glacial_spike", "spike_lance", "spike_rise", null)]
+    [InlineData("frozen_orb", "snd_d2_frozen_orb", null, null)]
+    public void ColdSpell_SoundsFollowOneCast(string spell, string cast, string? hit, string? middle)
+    {
+        var t = Setup(spell);
+        var target = Target(t, 180);
+        t.Hero.TargetId = target.Id;
+        t.Hero.TargetLocked = true;
+        var buffer = t.World.Presentation;
+        buffer.Enabled = true;
+        var router = new SoundRouter(Defs.Value);
+        var sounds = new List<string>();
+        t.HoldSpells();
+        for (var i = 0; i < 200; i++)
+        {
+            buffer.Clear();
+            t.Step();
+            foreach (var cue in buffer.Cues.AsSpan())
+            {
+                if (cue.Kind == CueKind.WeaponFired) t.World.Command = default;
+                if (router.TryCue(cue, t.World, out var request)) sounds.Add(request.Def.Id);
+            }
+            foreach (var fx in buffer.Effects.AsSpan())
+                if (router.TryEffect(fx, out var impact)) sounds.Add(impact.Def.Id);
+        }
+        if (hit is null)
+        {
+            Assert.Single(sounds, sound => sound == cast);
+            var effects = sounds.Where(sound => sound.StartsWith("snd_cold_", StringComparison.Ordinal)).ToArray();
+            if (middle is null) Assert.Empty(effects);
+            else
+            {
+                Assert.Equal(Enumerable.Repeat("snd_cold_" + middle, 5), effects);
+                Assert.True(sounds.IndexOf(cast) < sounds.IndexOf(effects[0]));
+            }
+            return;
+        }
+        var start = "snd_cold_" + cast;
+        var end = "snd_cold_" + hit;
+        Assert.Single(sounds, sound => sound == start);
+        Assert.True(sounds.IndexOf(end) > sounds.IndexOf(start));
+        if (middle is null) return;
+        var key = "snd_cold_" + middle;
+        Assert.InRange(sounds.IndexOf(key), sounds.IndexOf(start) + 1, sounds.IndexOf(end) - 1);
+        Assert.Single(sounds, sound => sound == key);
     }
 
     [Fact]

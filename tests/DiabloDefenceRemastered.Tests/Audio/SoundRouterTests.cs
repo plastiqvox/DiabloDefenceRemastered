@@ -255,6 +255,31 @@ public class SoundRouterTests
         Assert.Equal(1f, new HazardLoops(new SoundRouter(D)).Gain("snd_loop"));   // 들리는 거리가 없으면 늘 1
     }
 
+    [Fact]
+    public void HazardLoops_FadeEachPoolBeforeChoosingLoudest()
+    {
+        var tw = NewWorld();
+        var wind = D.Sounds.Get("snd_loop") with { HearRadius = 100f, HazardFadeOut = 0.4f };
+        var defs = new GameDefs
+        {
+            Sounds = D.Sounds, Effects = D.Effects,
+            SoundBindings = D.SoundBindings with { HazardLoops = new Dictionary<string, DefRef<SoundDef>> { [PoolId] = DefRef<SoundDef>.To(wind) } },
+        };
+        var loops = new HazardLoops(new SoundRouter(defs));
+        var near = AddHazard(tw.World, PoolId);
+        near.Pos = tw.Hero.Pos;
+        near.TimeLeft = 0.1f;
+        var far = AddHazard(tw.World, PoolId);
+        far.Pos = tw.Hero.Pos + new Vector2(70f, 0f);
+        far.Radius = 20f;
+        far.TimeLeft = 1f;
+        loops.Update(tw.World, [], []);
+        Assert.Equal(0.5f, loops.Gain(wind.Id), 3);
+        far.TimeLeft = 0.1f;
+        loops.Update(tw.World, [], []);
+        Assert.Equal(0.25f, loops.Gain(wind.Id), 3);
+    }
+
     /// <summary>채널 무기 반복(2026-12-02 인페르노): 주인공이 그 칸을 누르고 있는 동안(<c>Hero.ChannelSlot</c>) 무기의 <c>loop</c> 를 켜 두고, 멈추면 끈다.</summary>
     [Fact]
     public void HazardLoops_ChannelWeaponLoop_WhileChanneling()

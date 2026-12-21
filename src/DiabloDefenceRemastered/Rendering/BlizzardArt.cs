@@ -62,7 +62,7 @@ public sealed class BlizzardArt : IDisposable
     private bool _drop3D;
     private int _mistTick = -1;
     /// <summary>
-    /// 착지(2026-12-01 사용자 "알갱이 떨어질 때마다 둥둥 소리", "녹고 나면 물웅덩이"): 이번 <see cref="EmitMist"/> 에서 바닥에 닿은 조각 자리 — 씬이 디아2 blizzboom 을 그 자리에 튼다.
+    /// 착지(2026-12-01 사용자 "알갱이 떨어질 때마다 둥둥 소리", "녹고 나면 물웅덩이"): 이번 <see cref="EmitMist"/> 에서 바닥에 닿은 조각 자리 — 씬이 그 자리에서 얼음 충돌음을 튼다.
     /// 조각이 녹을 무렵(<see cref="PuddleDelay"/>) <see cref="Puddles"/> 에 물웅덩이(반경 <see cref="PuddleRadius"/> × 조각 크기)를 넣는다.
     /// </summary>
     private readonly List<Vector2> _impacts = new(16);

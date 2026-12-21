@@ -20,15 +20,23 @@ public sealed class GroundGlowRenderer : IDisposable
 
     private readonly Effect _effect;
 
-    private GroundGlowRenderer(Effect effect) => _effect = effect;
+    private readonly Texture3D? _ownedNoise;
+    private readonly List<(Texture2D, Rectangle, RectF, Color)> _sparks = [];
 
-    public static GroundGlowRenderer? TryLoad(GraphicsDevice device, IAppLog log)
+    private GroundGlowRenderer(GraphicsDevice device, Effect effect, Texture3D? sharedNoise)
+    {
+        _effect = effect;
+        effect.Parameters["NoiseVolume"].SetValue(sharedNoise ?? (_ownedNoise = VolumeFireArt.NoiseTexture(device)));
+    }
+
+    public static GroundGlowRenderer? TryLoad(GraphicsDevice device, IAppLog log, Texture3D? sharedNoise)
     {
         try
         {
             var effect = new Effect(device, File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Shaders", "GroundGlow.mgfxo")));
+            var glow = new GroundGlowRenderer(device, effect, sharedNoise);
             log.Info("GROUNDGLOW shader=on");
-            return new GroundGlowRenderer(effect);
+            return glow;
         }
         catch (Exception e)
         {
@@ -46,11 +54,11 @@ public sealed class GroundGlowRenderer : IDisposable
     {
         if (lights.Count == 0) return;
         var p = _effect.Parameters;
+        p["Occlude"]?.SetValue(occlude ? 1f : 0f);
         // 바닥 면에 맞춤(2026-11-29 — GroundGlow.fx): 셰이더 빛의 바닥 y·법선 버퍼가 있을 때만
         if (Surface is { } s)
         {
             p["Conform"]?.SetValue(1f);
-            p["Occlude"]?.SetValue(occlude ? 1f : 0f);
             p["Camera"]?.SetValue(new XnaVector2(s.Camera.X, s.Camera.Y));
             p["RoomEdge"].SetValue(s.Edge);
             p["ViewSize"]?.SetValue(new XnaVector2(s.ViewSize.X, s.ViewSize.Y));
@@ -76,8 +84,13 @@ public sealed class GroundGlowRenderer : IDisposable
                 open = true;
             }
             var k = Math.Clamp(g.Intensity * strength, 0f, 4f);
-            // G 채널은 GroundGlow.fx와 공유한다. 일반 원 0, 보스 폭발·돌진·탄·벽 0.2~0.8, 일반 줄 1.
-            var shape = g.Mark == BossMarkKind.None ? (g.Line ? 1f : 0f) : (float)g.Mark * 0.2f;
+            // G 채널은 GroundGlow.fx와 공유한다. 일반 원 0, 보스 폭발·돌진·탄·벽 0.2~0.8, 관통 사격 0.9, 일반 줄 1.
+            var shape = g.Mark switch
+            {
+                BossMarkKind.None => g.Line ? 1f : 0f,
+                BossMarkKind.Lance => .9f,
+                _ => (float)g.Mark * .2f,
+            };
             if (g.Line)
             {
                 var d = g.B - g.A;
@@ -128,11 +141,67 @@ public sealed class GroundGlowRenderer : IDisposable
         return true;
     }
 
+    // 예고가 사라지면 잔상도 바로 사라진다. 매 프레임 같은 씨앗으로 위치를 복원하고
+    // 주술진 무늬와 같은 가림 검사를 거쳐 캐릭터나 벽을 불티로 덮지 않는다.
+    public void DrawSparks(SpriteBatch batch, Texture2D glow, IReadOnlyList<GroundLight> lights, Matrix toTarget, Int2 size, float time)
+    {
+        if (lights.Count == 0 || Surface is not { } surface) return;
+        _sparks.Clear();
+        var src = glow.Bounds;
+        foreach (var g in lights)
+        {
+            var path = g.B - g.A;
+            float length = path.Length();
+            if (g.Line && length < .5f) continue;
+            if (g.Mark == BossMarkKind.Wall && length < 48f) continue; // 촉수 외곽의 잘게 나뉜 마디
+            var side = g.Line ? new Vector2(-path.Y, path.X) / length : default;
+            int count = g.Mark switch
+            {
+                BossMarkKind.Shot => 2,
+                BossMarkKind.Wall => 9,
+                _ => g.Line ? 26 : Math.Clamp((int)(g.Size * .56f), 12, 88),
+            };
+            var hue = g.Color.G > g.Color.R ? new Color(211, 255, 88) : new Color(255, 191, 83);
+            for (uint i = 0; i < count; ++i)
+            {
+                float a = StableHash.ToUnit(StableHash.Of(i, 51));
+                float b = StableHash.ToUnit(StableHash.Of(i, 84));
+                float cycle = time * (1.35f + .95f * b) + a * 7;
+                float age = cycle - MathF.Floor(cycle);
+                float u = StableHash.ToUnit(StableHash.Of(i, (uint)cycle, 97));
+                Vector2 pos;
+                if (g.Line)
+                {
+                    float along = u * .7f + .3f * age;
+                    pos = g.A + path * along + side * ((2 * a - 1) * g.Size * .88f);
+                }
+                else
+                {
+                    var (sin, cos) = MathF.SinCos(MathF.Tau * u + .38f * age);
+                    pos = g.A + new Vector2(cos, sin) * (g.Size * (.98f - .23f * a - .22f * age * age));
+                }
+                var local = pos - surface.Camera;
+                var edge = surface.Edge;
+                if (edge.Z > 0 && local.Y + edge.Y + MathF.Abs(local.X + edge.X) * .5f > edge.Z) continue;
+                pos.Y -= age * (6 + 17 * b);
+                float brightness = MathF.Sin(MathF.PI * age) * (.5f + .5f * g.Progress);
+                float r = .85f + .68f * b;
+                _sparks.Add((glow, src, new RectF(pos.X - 5*r, pos.Y - 5*r, pos.X + 5*r, pos.Y + 5*r), g.Color.ToXna(.48f * brightness)));
+                _sparks.Add((glow, src, new RectF(pos.X - r, pos.Y - 2*r, pos.X + r, pos.Y + 2*r), hue * brightness));
+            }
+        }
+        DrawDecals(batch, _sparks, toTarget, size);
+    }
+
     /// <summary>바닥 면에 맞출 때 쓰는 버퍼(셰이더 빛의 바닥 y·법선 — 둘 다 WorldRT 크기·카메라 기준). 프레임마다 <c>WorldRenderer</c> 가 넣는다. null = 화면에 그대로.</summary>
     public readonly record struct GlowSurface(Texture2D Ground, Texture2D? Normal, Vector2 Camera, Vector2 ViewSize,
         Microsoft.Xna.Framework.Vector4 Edge);
 
     public GlowSurface? Surface { get; set; }
 
-    public void Dispose() => _effect.Dispose();
+    public void Dispose()
+    {
+        _effect.Dispose();
+        _ownedNoise?.Dispose();
+    }
 }

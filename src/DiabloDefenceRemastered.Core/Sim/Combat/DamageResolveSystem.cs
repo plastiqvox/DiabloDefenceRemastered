@@ -77,6 +77,7 @@ public sealed class DamageResolveSystem : ISimSystem
                         if (e.GuardDamage >= e.MaxHp * 1.25f)
                         {
                             guardBreak = e.GuardBroken = true;
+                            world.Presentation.Cue(new CueEvent(world.Tick, CueKind.GuardBreak, e.Pos, e.Def, e.Id));
                             e.StunTime = .65f;
                             e.StunFromShock = false;
                             e.Anim.Play(ClipKind.Idle, loop: true);

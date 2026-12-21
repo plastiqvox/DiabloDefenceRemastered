@@ -1,5 +1,7 @@
 namespace DiabloDefenceRemastered.Core.Defs;
 
+public sealed record DialogueCaption(float At, string Text);
+
 // 소리 데이터 (설계서 6.15, 계약 WP1b, 데이터·검사기·재생은 WP8). 시뮬레이션(Core Sim/)은 이 형들을 쓰지 않는다 —
 // 시뮬레이션은 신호(CueEvent)만 내고, 게임 AudioSystem 이 연결 표로 소리를 고른다(7.9).
 
@@ -14,6 +16,7 @@ public sealed record SoundDef : IDef
     public IReadOnlyList<string> Files { get; init; } = [];
     /// <summary>재생 파일 경로별 한국어 자막. 파일 순서가 바뀌어도 대사와 함께 간다.</summary>
     public IReadOnlyDictionary<string, string>? Subtitles { get; init; }
+    public IReadOnlyList<DialogueCaption> Captions { get; init; } = [];
     /// <summary><c>rules.audio.categories</c> 의 ID. 우선순위는 그 목록 순서(앞이 높음).</summary>
     public required string Category { get; init; }
     /// <summary>분류 배율에 곱한다.</summary>
@@ -36,9 +39,11 @@ public sealed record SoundDef : IDef
     public float Start { get; init; }
     /// <summary>
     /// 장판 반복 소리의 들리는 거리(월드 px, 2026-12-02 사용자 "파이어월 주변에 가면 불 타는 소리"): 있으면 주인공과 가장 가까운 장판 가장자리 사이 거리가
-    /// 0 이면 다 들리고 이 거리에서 0(부드럽게). 없으면 장판이 있는 동안 늘 같은 크기(<c>HazardLoops</c>).
+    /// 0 이면 다 들리고 이 거리에서 0(부드럽게). 없으면 거리에 따라 줄이지 않는다(<c>HazardLoops</c>).
     /// </summary>
     public float? HearRadius { get; init; }
+    /// <summary>장판이 사라지기 전 반복음을 줄이는 시간(초). 0이면 바로 끈다.</summary>
+    public float HazardFadeOut { get; init; }
 }
 
 /// <summary>음악 <c>music[]</c>.</summary>
@@ -78,7 +83,7 @@ public sealed record SoundBindingsDef
     public IReadOnlyDictionary<string, HeroSoundsDef> Hero { get; init; } = new Dictionary<string, HeroSoundsDef>();
     /// <summary>UI 소리 키(<c>menu_move</c>, <c>menu_select</c>, <c>level_up</c>, <c>chest_open</c>, <c>elite_pack</c>) → 소리.</summary>
     public IReadOnlyDictionary<string, DefRef<SoundDef>> Ui { get; init; } = new Dictionary<string, DefRef<SoundDef>>();
-    /// <summary>음악 키(<c>title</c> 또는 스테이지 ID) → 곡.</summary>
+    /// <summary>음악 키(타이틀·스테이지·아르켄 전투) → 곡.</summary>
     public IReadOnlyDictionary<string, DefRef<MusicDef>> Music { get; init; } = new Dictionary<string, DefRef<MusicDef>>();
     /// <summary>문 보상 ID → 소리(v0.7, 6.15 — 줍기 <c>collect</c>·창 열기 <c>open</c>). 신호 <c>CueKind.RewardCollected</c>(Subject = <c>RewardDef</c>). 13.5-10 귀속: 그 보상.</summary>
     public IReadOnlyDictionary<string, RewardSoundsDef> Rewards { get; init; } = new Dictionary<string, RewardSoundsDef>();
@@ -87,6 +92,9 @@ public sealed record SoundBindingsDef
 public sealed record FireSoundsDef
 {
     public DefRef<SoundDef>? Fire { get; init; }
+    /// <summary>투사체 전용. 바닥에 튀는 순간과 적중·폭발 이펙트가 발생하는 순간을 구분한다.</summary>
+    public DefRef<SoundDef>? Bounce { get; init; }
+    public DefRef<SoundDef>? Impact { get; init; }
     /// <summary>채널 무기(2026-12-02 인페르노 — <c>base.channel</c>)를 누르고 있는 동안 반복하는 소리(<c>loop</c> 소리, 무기만). 장판 반복과 같은 칸(<c>HazardLoops</c>).</summary>
     public DefRef<SoundDef>? Loop { get; init; }
 }
@@ -108,6 +116,7 @@ public sealed record EnemySoundsDef
     /// <summary>보스 등장 대사. 전환 대사를 따로 두지 않으면 페이즈에도 쓴다.</summary>
     public DefRef<SoundDef>? Voice { get; init; }
     public DefRef<SoundDef>? PhaseVoice { get; init; }
+    public IReadOnlyDictionary<string, DefRef<SoundDef>> Dialogue { get; init; } = new Dictionary<string, DefRef<SoundDef>>();
 }
 
 public sealed record PickupSoundsDef

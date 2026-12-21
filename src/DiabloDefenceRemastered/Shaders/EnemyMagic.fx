@@ -53,6 +53,32 @@ float Ground(float2 world)
 float3 Noise(float3 p) { return tex3Dlod(NoiseSampler, float4(p,0)).rgb; }
 float DotMask(float2 p) { return saturate(1.0 - dot(p,p)); }
 
+// 관통 화살. 충돌점에서 앞쪽은 한 반경만큼 뻗고 화염은 뒤로 갈수록 갈라진다.
+float4 LancePS(VSOut i) : COLOR0
+{
+    clip(i.World.z + 2 - Ground(i.World.xy));
+    float2 p = (i.UV - float2(.875,.5)) * float2(160,52);
+    float tail = saturate(-p.x / 140);
+    // 발사 직후에는 지나온 거리까지만 불꼬리를 편다.
+    float fade = (1 - smoothstep(.8,1,tail)) * smoothstep(-9,2,p.x + 140 * i.Color.a);
+    float3 n = Noise(float3(p.x*.012 + Time*3.7, p.y*.044, Time*.65 + i.Color.b));
+    float y = abs(p.y + (n.g-.5)*tail*20);
+    float trail = fade * (1-smoothstep(-30,-5,p.x)) * (1-tail*tail);
+    float flame = saturate(1 - y/(10-6*tail) + (n.r-.54)*1.9) * trail;
+    float sparks = saturate(1-abs(y-10-6*(n.b-.5))*.65) * trail * smoothstep(.36,.68,n.g);
+    // 양쪽 날과 가운데 능선 사이에 어두운 금속 면을 남긴다.
+    float side = abs(p.y) + (p.x-16)*.39;
+    float back = -p.x - 10 - abs(p.y)*1.04;
+    float head = max(side,back);
+    float blade = 1-smoothstep(-.6,.6,head);
+    float rim = exp(-abs(head)*.8);
+    float spine = exp(-abs(p.y)*.68) * fade * (1-smoothstep(13,17,p.x));
+    float3 rgb = float3(.98,.093,.008)*flame + float3(1,.49,.06)*(sparks + flame*flame*.46);
+    rgb = lerp(rgb, float3(.14,.035,.012) + float3(.44,.16,.034)*saturate(.5-p.y*.24), blade);
+    rgb += float3(1,.7,.24)*rim*1.8 + float3(1,.9,.53)*spine*1.55;
+    return float4(rgb, saturate(flame + sparks + blade + rim + spine));
+}
+
 // 화살촉이 원점. 연기는 궤적을 따라가다 위로 흩어진다.
 float4 ArrowPS(VSOut i) : COLOR0
 {
@@ -329,6 +355,7 @@ float4 VeilPS(VSOut i) : COLOR0
     }
     return float4(col,saturate(alpha))*i.Color.a;
 }
+technique Lance { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL LancePS(); } };
 technique Arrow { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL ArrowPS(); } };
 technique Shard { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL ShardPS(); } };
 technique Hem { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL HemPS(); } };

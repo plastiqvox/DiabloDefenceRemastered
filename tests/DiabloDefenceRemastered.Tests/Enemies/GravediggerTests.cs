@@ -1,3 +1,4 @@
+using DiabloDefenceRemastered.Core.Audio;
 using DiabloDefenceRemastered.Core.Sim.Combat;
 using DiabloDefenceRemastered.Core.Sim.Enemies;
 using DiabloDefenceRemastered.Core.Sim.Hazards;
@@ -22,6 +23,24 @@ public sealed class GravediggerTests
             .WithSystem(SimPhase.DamageResolve, new DamageResolveSystem()).Build();
         Wp4Defs.Spawn(t, "gravedigger", t.Hero.Pos - new Vector2(distance, 0));
         return t;
+    }
+
+    [Theory]
+    [InlineData(55, 155, 3, "snd_grave_slam")]
+    [InlineData(200, 100, 1, "snd_grave_skull")]
+    public void ShovelAndImpactSoundsFollowTheAttack(int distance, int ticks, int swings, string impact)
+    {
+        var t = Duel(distance);
+        var router = new SoundRouter(RealArtDefs.Defs);
+        var buffer = t.World.Presentation;
+        buffer.Enabled = true;
+        t.Step(ticks);
+        var sounds = new List<string>();
+        foreach (var cue in buffer.Cues.AsSpan())
+            if (router.TryCue(cue, t.World, out var sound)) sounds.Add(sound.Def.Id);
+        Assert.Equal(swings, sounds.Count(id => id == "snd_grave_swing"));
+        Assert.Equal(distance >= Gravedigger.ThrowMin, sounds.Contains("snd_grave_dig"));
+        Assert.Single(buffer.Effects.AsSpan().ToArray(), fx => router.TryEffect(fx, out var s) && s.Def.Id == impact);
     }
 
     [Fact]

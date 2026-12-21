@@ -113,6 +113,28 @@ internal sealed class BossTactics(int drinks)
         return reach > 0f && !ctx.World.Nav.HasClearLine(ctx.Self.Pos, ctx.Self.Pos + ctx.DirToHero * reach, ctx.Self.Radius);
     }
 
+    // 관통 사격은 이미 보인 이동 속도만 반영한다. 대시 속도를 연장하거나 벽 너머를 겨누지 않는다.
+    public static Vector2 LanceTarget(in EnemyCtx ctx, BarrageParams shot, float lockLead, ref Vector2 offset)
+    {
+        var hero = ctx.World.Hero;
+        if (ctx.Decoy is not null || hero.DashTime > 0f || hero.KnockbackTime > 0f)
+        {
+            offset = default;
+            return ctx.HeroPos;
+        }
+        var speed = shot.Speed > 0f ? shot.Speed : shot.Projectile.Def.Speed ?? 0f;
+        var travel = MathF.Max(0f, ctx.DistToHero - ctx.Self.Radius) / MathF.Max(1f, speed);
+        var lead = hero.Vel * (.85f * (lockLead + travel));
+        const float limit = 72f;
+        if (lead.LengthSquared() > limit * limit) lead = Vector2.Normalize(lead) * limit;
+        // 급선회할 때 예상 위치가 좌우로 순간 이동하지 않도록 보정량만 따라간다.
+        offset = Vector2.Lerp(offset, lead, .24f);
+        var target = hero.Pos + offset;
+        var nav = ctx.World.Nav;
+        return nav.HasClearLine(hero.Pos, target, hero.Radius) && nav.ProjectileLineClear(ctx.Self.Pos, target)
+            ? target : hero.Pos;
+    }
+
     // 부식액 중심을 한 번의 회피 거리보다 적게 옮긴다. 벽 너머나 골렘을 향한 유도는 하지 않는다.
     public static Vector2 SpitTarget(in EnemyCtx ctx)
     {

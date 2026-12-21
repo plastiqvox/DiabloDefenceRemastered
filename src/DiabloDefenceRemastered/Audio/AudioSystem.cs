@@ -40,6 +40,7 @@ public sealed class AudioSystem : IAudioServices
     }
 
     public bool Muted { get; }
+    public void StopDialogue() => _pipeline.StopDialogue();
     public string? Subtitle => _pipeline.Subtitle;
 
     /// <summary>지금까지 고르기 수(로그·검증용).</summary>
@@ -51,16 +52,26 @@ public sealed class AudioSystem : IAudioServices
         _music.Preload(stage.Id);
     }
 
+    private float _torchDistance = float.PositiveInfinity;
+
+    public void SetTorchDistance(float distance) => _torchDistance = distance;
+
+    public void StopWorldAudio()
+    {
+        _torchDistance = float.PositiveInfinity;
+        _pipeline.Attach();
+    }
+
     public void Attach(World world)
     {
-        _pipeline.Attach();
+        StopWorldAudio();
         _view = world.ViewRect;
     }
 
     public void Consume(PresentationBuffer buffer, World world)
     {
         _view = world.ViewRect;
-        _pipeline.Consume(buffer, world, _now.Value);
+        _pipeline.Consume(buffer, world, _now.Value, _torchDistance);
         if (_pipeline.BossVoicePlayed) _music.Duck(_now);
     }
 
@@ -102,6 +113,7 @@ public sealed class AudioSystem : IAudioServices
     {
         _now = now;
         if (!_paused) _pipeline.TickSubtitle();
+        if (_pipeline.Speaking) _music.Duck(now);
         _bank?.Update();
         _music.Update(now);
     }

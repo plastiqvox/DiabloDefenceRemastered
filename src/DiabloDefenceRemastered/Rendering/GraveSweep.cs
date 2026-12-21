@@ -67,7 +67,7 @@ internal sealed class GraveSweep : IDisposable
         if (combo is not null && since < 0)
             frame.ShortLights.Add(new PointLight(origin + a.Dir * 32f, 86f, new Rgb(255, 54, 23),
                 alpha * Math.Clamp(1f + since / .42f, 0, 1), 55f));
-        float duration = melee is null ? .32f : heavy ? .29f : .21f;
+        float duration = melee?.SweepDuration ?? .32f;
         float phase = !grave ? Math.Clamp(.5f + since / duration, 0, 1)
             : slam ? Math.Clamp((since + .17f) / .17f, 0, 1) : Gravedigger.SwingPhase(a.Stage, time - Gravedigger.Delay(a));
         float fade = melee is not null ? Math.Clamp((duration * .5f + .08f - since) / .13f, 0f, 1f)

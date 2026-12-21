@@ -22,6 +22,8 @@ public sealed record ChaseMeleeParams
     public float HitSlack { get; init; } = 10f;
     /// <summary>휘두르는 전체 각도. 0이면 방향만 무시하고 거리와 벽을 검사한다.</summary>
     public float SweepDegrees { get; init; }
+    /// <summary>공격 준비가 아닌 휘두르기 궤적이 시작될 때 공격음을 낸다.</summary>
+    public bool CueOnSweep { get; init; }
     /// <summary>매 N번째 공격은 양팔로 붙잡는다. 0이면 사용하지 않는다.</summary>
     public int GrabEvery { get; init; }
     /// <summary>타격 프레임(1부터, 없으면 그림 묶음 attack 클립 값).</summary>
@@ -33,6 +35,8 @@ public sealed class ChaseMelee(ChaseMeleeParams p) : IAbilityPart, IPositioningP
 {
     public float HalfArc { get; } = p.SweepDegrees * MathF.PI / 360f;
     public const float GrabHalfArc = MathF.PI / 4f;
+    // 궤적과 소리가 타격 프레임을 중심으로 같은 시각에 시작하도록 클립 시간으로 센다.
+    public float SweepDuration => p.GrabEvery > 0 ? .29f : .21f;
     public ChaseMeleeParams Params => p;
     public float ReachOverContact => p.Reach;
     public float? BaseDamage => p.Damage;
@@ -61,14 +65,22 @@ public sealed class ChaseMelee(ChaseMeleeParams p) : IAbilityPart, IPositioningP
         if (p.Coordinate) ctx.Self.LastGroupAttack = action.BeginTick = ctx.Tick;
         var grab = p.GrabEvery > 0 && ++slot.Counter >= p.GrabEvery;
         if (grab) slot.Counter = 0;
-        ctx.PlayClip(grab ? ClipKind.Special : ClipKind.Attack, cd);
+        ctx.PlayClip(grab ? ClipKind.Special : ClipKind.Attack, cd, deferAttackCue: p.CueOnSweep);
         return true;
     }
 
     public ActionStatus Tick(in EnemyCtx ctx, ref PartSlot slot, ref ActionState action)
     {
         var grab = ctx.Self.Anim.Clip == ClipKind.Special;
+        var previous = ctx.Self.Anim.Time;
         var step = ctx.AdvanceClip(grab ? 0 : p.EventFrame ?? 0);
+        if (p.CueOnSweep && !grab)
+        {
+            var start = MathF.Max(0f, ctx.EventTime(ClipKind.Attack, p.EventFrame ?? 0) - SweepDuration * .5f);
+            // 타격 전에 휘두른다. 이때 주인공이 사거리 밖으로 빠져도 소리는 난다.
+            if (previous <= start && start < ctx.Self.Anim.Time)
+                ctx.World.Presentation.Cue(new CueEvent(ctx.Tick, CueKind.EnemyAttack, ctx.Self.Pos, ctx.Self.Def, ctx.Self.Id));
+        }
         if ((step & AnimStep.EventFrame) != 0 && ctx.DistToHero <= ctx.Contact + p.Reach + p.HitSlack &&
             ((!grab && HalfArc == 0f) || Vector2.Dot(action.Dir, ctx.DirToHero) >= MathF.Cos(grab ? GrabHalfArc : HalfArc)) &&
             ctx.World.Nav.ProjectileLineClear(ctx.Self.Pos, ctx.HeroPos))
@@ -370,6 +382,8 @@ public sealed class Charge(ChargeParams p) : IAbilityPart, IDamageInfo
         // 도약 시각은 처음 예상한 접촉 거리로 고정한다.
         action.Point = action.Dir * MathF.Max(0f, d - ctx.Contact - DashBody.Slack);
         self.ChargeWarn = true;
+        if (self.Def.Id == "ghoul" && p.Telegraph is { Time: > 0f })
+            w.Presentation.Cue(new CueEvent(ctx.Tick, CueKind.GhoulPounce, self.Pos, self.Def, self.Id));
         if (p.Telegraph is { } tel && tel.Time > 0f && w.Spawner is not null)
             w.Spawner.SpawnTelegraph(new TelegraphSpawn(new EffectRef { Effect = tel.Effect }, TelegraphShape.Line, self.Pos,
                                                         self.Pos + action.Dir * (p.Speed * p.Time), self.Radius * 2f, tel.Time, Faction.Enemy, self.Id));

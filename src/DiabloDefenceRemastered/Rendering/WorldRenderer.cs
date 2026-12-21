@@ -189,6 +189,21 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     /// <summary>지금 맵 그리기(미리보기·디버그 겹침).</summary>
     public ArenaRenderer? Arena => _arena;
 
+    internal float TorchDistance { get; private set; } = float.PositiveInfinity;
+
+    internal Vector2? DripAt(Vector2 hero, float time) => _ambient?.DripAt(hero, time);
+
+    internal bool OnBones(Vector2 pos)
+    {
+        for (var i = 0; i < Fx.CorpseCount; i++)
+        {
+            ref readonly var corpse = ref Fx.CorpseAt(i);
+            if (!corpse.Vanish && corpse.Mark == DeathMark.None && corpse.Enemy.Tags.Contains("skeleton") &&
+                Vector2.DistanceSquared(corpse.Pos, pos) < 22f * 22f) return true;
+        }
+        return false;
+    }
+
     public bool InWater(Vector2 pos, float now)
     {
         if (_puddles?.Contains(pos, now) == true) return true;
@@ -210,6 +225,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         var art = Art;
         art.PreloadStage(world.Stage, world.HeroClass, HeroLook.Key(world.Hero.Equipment, world.Defs));
         // 3D 방 맵은 2D 바닥·기둥 그림 없이(메시가 그림). 셰이더를 못 띄운 것이 이미 드러났으면 2D 그림까지 — 첫 그리기에서 드러나면 그때 다시 읽는다(Draw)
+        TorchDistance = float.PositiveInfinity;
         _arenaFlat = world.Map is not { } fm || !art.HasRoom(fm) || (_shaderTried && !RoomDrawable);
         _arena = world.Arena is { } grid && world.Map is { } map ? new ArenaRenderer(grid, art.LoadMapArt(map, flat: _arenaFlat)) : null;
         _light?.Fog.Attach(world);
@@ -721,7 +737,6 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _blood = BloodPoolRenderer.TryLoad(device, _app.Log);
             _tilt = TiltShiftRenderer.TryLoad(device, _app.Log);
             _fxaa = FxaaRenderer.TryLoad(device, _app.Log);
-            _groundGlow = GroundGlowRenderer.TryLoad(device, _app.Log);
             _shafts = LightShafts.TryLoad(device, _app.Log);
             _groundFog = GroundFog.TryLoad(device, _app.Log);
             _rim = RimLight.TryLoad(device, _app.Log);
@@ -735,6 +750,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _poisonCloud = PoisonCloudArt.TryLoad(device, _app.Log);
             _rotAcid = RotAcidArt.TryLoad(device, _app.Log);
             _volumeFire = VolumeFireArt.TryLoad(device, _app.Log);
+            _groundGlow = GroundGlowRenderer.TryLoad(device, _app.Log, _volumeFire?.NoiseVolume);
             _meteors = MeteorArt.TryLoad(device, _volumeFire?.NoiseVolume, _app.Log);
             _fireSpells.Load(device, _app.Log, _volumeFire?.NoiseVolume);
             _enemyMagic.Load(device, _app.Log, _volumeFire?.NoiseVolume);
@@ -1087,11 +1103,6 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             frame = 3;
             facing = e.Order.Dir;
         }
-        if (def.Id == "rot_larva" && clip == ClipKind.Walk)
-        {
-            clip = ClipKind.Dash;
-            frame = 4 + (w.Tick / 3 + (int)(e.Id.Key % 6)) % 6;
-        }
         if (!UnitFrame(e.CurrentSprites, clip, e.Anim, facing, def.Variant, def.Scale, lifted, out var h, out var page, out var src, out var dest, frame)) return;
         var tex = h.Pages[page];
         bool backstep = def.Id == "blackash" && (airborne || retreat && e.Action.Stage == 0);
@@ -1413,6 +1424,15 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         }
         foreach (var m in _bossMarks)
         {
+            if (m.Kind == BossMarkKind.Lance)
+            {
+                // 처음부터 최종 판정 폭을 알리고 활 앞의 광원도 함께 달군다.
+                f.GroundLights.Add(new GroundLight(true, m.From, m.To, m.Size, m.Progress,
+                    new Rgb(255, 70, 21), 1f, m.Kind));
+                f.ShortLights.Add(new PointLight(m.From, 60f + 50f * m.Progress, new Rgb(255, 113, 37),
+                    .14f + .8f * m.Progress * m.Progress, 23f));
+                continue;
+            }
             var dash = m.Kind == BossMarkKind.Dash;
             f.GroundLights.Add(new GroundLight(m.Kind != BossMarkKind.Blast, m.From, m.To, m.Size, m.Progress,
                 m.Poison ? new Rgb(176, 193, 62) : dash ? new Rgb(255, 58, 28) : new Rgb(255, 88, 39),
@@ -2872,6 +2892,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     /// <summary>벽 횃불과 화로, 방 촛불의 위치와 높이는 방 메시의 불씨 자리에서 읽는다.</summary>
     private void DrawTorches(WorldFrame f, RoyalHall? hall)
     {
+        TorchDistance = float.PositiveInfinity;
         if (_room is not { } room || _arena is null) return;
         var iso = _arena.Iso;
         var h16 = iso.H + 16f;
@@ -2887,6 +2908,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var pos = floor - new Vector2(0f, lift);
             if (pos.X < f.View.X0 - 64f || pos.X > f.View.X1 + 64f || pos.Y < f.View.Y0 - 64f || pos.Y > f.View.Y1 + 64f) continue;
             if (BehindShopDoor(shopDoor, floor, pos)) continue;
+            TorchDistance = MathF.Min(TorchDistance, Vector2.Distance(floor, f.HeroDraw));
             var (r0, r1, r2, r3) = TorchSeeds(t);
             var depthY = h16 + 16f * (t.X + t.Y + 0.8165f * t.Z + TorchDepthBias);
             var (heat, lean) = TorchMotion(time, r0, r1, r2, r3);
@@ -4077,6 +4099,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             else
             {
                 var n = MathX.NormalizeOr(new Vector2(-(t.B - t.A).Y, (t.B - t.A).X), Vector2.Zero) * t.Size;
+                if (t.Mark == BossMarkKind.Lance)
+                    BatchX.Line(batch, prim.Pixel, t.A, t.B, t.Size * 2 * float.Lerp(.05f, 1f, t.Progress), color);
                 BatchX.Line(batch, prim.Pixel, t.A + n, t.B + n, 2f, color);
                 BatchX.Line(batch, prim.Pixel, t.A - n, t.B - n, 2f, color);
             }
@@ -4111,6 +4135,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         // 바닥에서 올라오는 예고 불빛(2026-11-15 "바닥에서 붉은 불빛이 나는 느낌으로") — 빛 곱하기 뒤 가산이라 밝은 바닥 위에서도 보이고, 블룸이 번지게 한다
         _groundGlow?.Draw(batch, prim.Pixel, f.GroundLights, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), BlendState.Additive, filter: false,
                           TelegraphEmissive, f.StageTick / (float)World.TicksPerSecond, occlude: true);   // 발광은 바닥·윗면에만(유닛·벽 위에 덧칠하지 않음)
+        _groundGlow?.DrawSparks(batch, prim.Light, f.GroundLights, toTarget, targetSize, (f.StageTick + _alphaInterp) * World.Dt);
     }
 
     private void DrawLightningCast(WorldFrame f, Primitives prim, float time)

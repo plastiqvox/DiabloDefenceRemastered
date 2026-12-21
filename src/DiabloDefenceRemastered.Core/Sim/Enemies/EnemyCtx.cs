@@ -69,14 +69,14 @@ public readonly struct EnemyCtx(World world, Enemy self)
     /// <summary>
     /// 클립 시작. 쿨이 클립 길이보다 짧으면 그 클립만 쿨에 맞춰 빠르게 재생한다(기획 8.1). 신호 <c>EnemyAttack</c>/<c>EnemySpecial</c>.
     /// </summary>
-    public void PlayClip(ClipKind clip, float cooldown = 0f)
+    public void PlayClip(ClipKind clip, float cooldown = 0f, string? pattern = null, bool deferAttackCue = false)
     {
         var rate = self.Def.AnimSpeed > 0f ? self.Def.AnimSpeed : 1f;
         var len = ClipLength(clip) / rate;
         if (cooldown > 0f && len > cooldown) rate *= len / cooldown;
         self.Anim.Play(clip, loop: false, rate);
-        if (clip == ClipKind.Attack) world.Presentation.Cue(new CueEvent(world.Tick, CueKind.EnemyAttack, self.Pos, self.Def, self.Id));
-        else if (clip == ClipKind.Special) world.Presentation.Cue(new CueEvent(world.Tick, CueKind.EnemySpecial, self.Pos, self.Def, self.Id));
+        if (clip == ClipKind.Attack && !deferAttackCue) world.Presentation.Cue(new CueEvent(world.Tick, CueKind.EnemyAttack, self.Pos, self.Def, self.Id, pattern));
+        else if (clip == ClipKind.Special) world.Presentation.Cue(new CueEvent(world.Tick, CueKind.EnemySpecial, self.Pos, self.Def, self.Id, pattern));
     }
 
     /// <summary>지금 클립을 한 틱 진행(이벤트 프레임 1부터, 0 = 그림 묶음 값).</summary>

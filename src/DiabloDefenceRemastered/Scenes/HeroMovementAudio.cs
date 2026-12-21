@@ -10,8 +10,13 @@ internal sealed class HeroMovementAudio
     private readonly Footsteps _footsteps = new();
     private readonly SprintBreathing _breathing = new();
 
+    // 환경음은 전투 난수와 분리한다.
+    private readonly Random _ambient = new(1221);
+    private int _nextKnock;
+
     public void Reset()
     {
+        _nextKnock = 0;
         _footsteps.Reset();
         _breathing.Reset();
     }
@@ -20,6 +25,18 @@ internal sealed class HeroMovementAudio
     {
         var hero = world.Hero;
         if (audio is null || hero.Dead || world.Outcome != RunOutcome.Running) return;
+        if (renderer is not null && world.Stage?.Id == "stage_cathedral")
+        {
+            audio.SetTorchDistance(renderer.TorchDistance);
+            if (renderer.DripAt(hero.Pos, world.StageTime) is { } drip)
+                audio.PlayAt(UiKeys.CryptDrip, drip);
+            if (_nextKnock == 0) _nextKnock = _ambient.Next(900, 1920);
+            if (world.Tick >= _nextKnock)
+            {
+                audio.PlayAt(UiKeys.CoffinKnock, hero.Pos + new Vector2(_ambient.Next(2) == 0 ? -270 : 270, 0));
+                _nextKnock = world.Tick + _ambient.Next(1800, 3300);
+            }
+        }
         var max = HeroBlink.MaxStamina(world);
         if (max > 0f && _breathing.Advance(hero.Sprinting, hero.Stamina / max) is { } breath)
             audio.PlayUi(breath);
@@ -30,5 +47,7 @@ internal sealed class HeroMovementAudio
         audio.PlayAt(UiKeys.Step(weight), hero.Pos);
         if (renderer?.InWater(hero.Pos, world.StageTime) == true)
             audio.PlayAt(UiKeys.StepWater, hero.Pos);
+        else if (renderer?.OnBones(hero.Pos) == true && _ambient.Next(3) == 0)
+            audio.PlayAt(UiKeys.BoneStep, hero.Pos);
     }
 }

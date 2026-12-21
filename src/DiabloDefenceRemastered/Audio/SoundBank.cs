@@ -46,18 +46,21 @@ public sealed class SoundBank : ISoundSink, IDisposable
         foreach (var f in files) Effect(f);
     }
 
+    public void StopDialogue()
+    {
+        foreach (var voice in _voices)
+            if (voice.Dialogue && voice.Instance is { } previous)
+            {
+                AudioTape.Active?.Stop(previous);
+                previous.Stop();
+            }
+    }
+
     public void Play(in SoundPlay play)
     {
         if ((play.Def.Start > 0f ? Trimmed(play.File, play.Def.Start) : Effect(play.File)) is not { } effect) return;
-        // 등장 중에 체력 문턱을 넘으면 자막과 함께 목소리도 전환한다.
-        var dialogue = play.Category == SoundRouter.BossVoiceCategory && play.Def.Subtitles is not null;
-        if (dialogue)
-            foreach (var voice in _voices)
-                if (voice.Dialogue && voice.Instance is { } previous)
-                {
-                    AudioTape.Active?.Stop(previous);
-                    previous.Stop();
-                }
+        var dialogue = play.Category == SoundRouter.BossVoiceCategory;
+        if (dialogue) StopDialogue();
         var slot = FreeSlot();
         if (slot < 0)
         {
@@ -80,9 +83,13 @@ public sealed class SoundBank : ISoundSink, IDisposable
         }
     }
 
+    private int _loopVariant;
+
     public void StartLoop(SoundDef sound)
     {
-        if (_loops.ContainsKey(sound.Id) || sound.Files.Count == 0 || Effect(sound.Files[0]) is not { } effect) return;   // 못 읽으면 Effect 가 경고
+        if (_loops.ContainsKey(sound.Id) || sound.Files.Count == 0) return;
+        var file = sound.Files[sound.Files.Count == 1 ? 0 : _loopVariant++ % sound.Files.Count];
+        if (Effect(file) is not { } effect) return;   // 못 읽으면 Effect 가 경고
         _log.Info($"AUDIO loop start={sound.Id}");   // 2026-12-02 — 장판 반복이 켜졌는지 로그로 확인(파이어 월 불 타는 소리)
         var volume = CategoryVolume(sound.Category) * sound.Volume;
         try
@@ -93,7 +100,7 @@ public sealed class SoundBank : ISoundSink, IDisposable
             instance.Play();
             if (_paused) instance.Pause();
             _loops[sound.Id] = new Loop(instance, volume);
-            AudioTape.Active?.Start(instance, Path.Combine(_root, sound.Files[0]), 0f, instance.Volume, 0f, 0f, looped: true);
+            AudioTape.Active?.Start(instance, Path.Combine(_root, file), 0f, instance.Volume, 0f, 0f, looped: true);
         }
         catch (Exception ex) when (ex is InstancePlayLimitException or NoAudioHardwareException)
         {

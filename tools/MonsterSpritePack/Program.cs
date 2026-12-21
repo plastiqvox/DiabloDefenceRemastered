@@ -3,7 +3,7 @@ using System.Text.Json.Nodes;
 using System.Security.Cryptography;
 using DiabloAssetImporter.Imaging;
 
-if (args.Length is < 2 or > 4 || args.Length >= 3 && args[2] is not ("full" or "inspect" or "guides" or "bindings")) { Console.Error.WriteLine("MonsterSpritePack <game project> <animation sheets> [full|inspect|guides|bindings] [monster id]"); return 64; }
+if (args.Length is < 2 or > 4 || args.Length >= 3 && args[2] is not ("full" or "inspect" or "guides" or "bindings" or "larva")) { Console.Error.WriteLine("MonsterSpritePack <game project> <animation sheets> [full|inspect|guides|bindings|larva] [monster id]"); return 64; }
 try
 {
 var project = Path.GetFullPath(args[0]);
@@ -11,6 +11,7 @@ var work = Path.GetFullPath(args[1]);
 var output = Path.Combine(work, "pack");
 if (args.Length >= 3 && args[2] == "guides") { Guides.Generate(project, work); return 0; }
 if (args.Length >= 3 && args[2] == "bindings") { Bindings.Prepare(project, output); return 0; }
+if (args.Length >= 3 && args[2] == "larva") { PackLarva(work, output); return 0; }
 var jobs = JsonNode.Parse(File.ReadAllText(Path.Combine(work, "frames.json")))!.AsArray();
 var json = new JsonSerializerOptions { WriteIndented = true };
 var read = new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
@@ -183,6 +184,65 @@ catch (InvalidDataException exception)
 }
 
 static int Round4(int n) => (int)Math.Round(n / 4.0) * 4;
+// 부패 기생체는 4열 6행 원화의 칸을 그대로 등록한다. 몸을 기준으로 일괄 배치하고 발을 들 때 배율은 고정한다.
+static void PackLarva(string work, string output)
+{
+    var sheets = Enumerable.Range(0, 5).Select(i => LoadSheet(Path.Combine(work, $"d{i}.png"))).ToArray();
+    if (sheets.Any(s => s.Width != 1024 || s.Height != 1536)) throw new InvalidDataException("Expected 4 × 6 cells of 256px");
+    var atlas = new Atlas();
+    var actions = new JsonObject();
+    // 12프레임 중 8번째에 입이 최대한 벌어지도록 준비와 복귀에 중립 자세를 연결한다.
+    (string Name, int[] Keys)[] clips = [
+        ("idle", [8, 9, 11, 10]),
+        ("walk", [0, 1, 2, 3, 4, 5, 6, 7]),
+        ("attack", [8, 9, 12, 13, 14, 15, 16, 17, 18, 19, 10, 0]),
+        ("die", [20, 21, 22, 23])
+    ];
+    int[] ground = [192, 192, 200, 188, 184];
+    foreach (var (name, keys) in clips)
+    {
+        var rects = new JsonArray();
+        for (int dir = 0; dir < 8; dir++)
+        foreach (var key in keys)
+        {
+            int d = Math.Min(dir, 8 - dir);
+            var cell = sheets[d].Crop(key % 4 * 256, key / 4 * 256, 256, 256);
+            var b = cell.AlphaBounds() ?? throw new InvalidDataException($"Empty d{d}/{key}");
+            if (b.X == 0 || b.Y == 0 || b.X+b.W >= 256 || b.Y+b.H >= 256)
+                throw new InvalidDataException($"Clipped d{d}/{key}: {b}");
+            var x = b.X / 4 * 4;
+            var y = b.Y / 4 * 4;
+            var tile = cell.Crop(x, y, Up4(b.X+b.W)-x, Up4(b.Y+b.H)-y);
+            // 화면 왼쪽으로 그린 원화를 발 중심축으로 반전한다.
+            if (dir > 4)
+            {
+                tile = Resize(tile, tile.Width, tile.Height, true);
+                x = 256 - x - tile.Width;
+            }
+            var rect = atlas.Add(tile, 320-128+x, 544-ground[d]+y);
+            rects.Add(JsonSerializer.SerializeToNode(rect));
+        }
+        actions[name] = new JsonObject { ["cell"] = new JsonArray(640, 768), ["directions"] = 8,
+            ["frames"] = keys.Length, ["rects"] = rects };
+    }
+    if (atlas.Pages.Count != 1) throw new InvalidDataException("Update rot_larva overlay pages");
+    var meta = SpriteMeta.Parse(new JsonObject { ["format"] = SpriteMeta.CurrentFormat, ["scale"] = 4,
+        ["pages"] = JsonSerializer.SerializeToNode(atlas.Sizes()), ["actions"] = actions }.ToJsonString());
+    var image = atlas.Final(0);
+    foreach (int factor in new[] { 1, 2, 4 })
+    {
+        var level = meta.Downscale(factor);
+        if (level.Validate().Count != 0) throw new InvalidDataException(string.Join('\n', level.Validate()));
+        var page = factor == 1 ? image : BoxDown(image, factor);
+        VerifyPackedFrames(level, [page]);
+        if (factor == 2) continue;
+        var path = Path.Combine(output, "OwnAssets", factor == 1 ? "remaster/own/monsters" : "monsters");
+        Directory.CreateDirectory(path);
+        File.WriteAllBytes(Path.Combine(path, "rot_larva.json"), AssetJson.Serialize(level));
+        File.WriteAllBytes(Path.Combine(path, "rot_larva.png"), Png.Encode(page));
+    }
+}
+
 static int Up4(int n) => (n + 3) / 4 * 4;
 static bool HasWhiteFringe(RgbaImage image)
 {
