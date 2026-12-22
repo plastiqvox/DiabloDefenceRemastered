@@ -10,6 +10,7 @@ namespace DiabloDefenceRemastered.Rendering;
 /// 바닥 안개(2026-11-29 사용자 "바닥 안개 층 적용하자" — <c>VolumeLight.fx</c> GroundFog 기법). 빛줄기가 공중 공기라면 이건 바닥에 낮게 깔려 천천히 흐르는 안개다.
 /// 안개 짙기만 1/<see cref="Div"/> 타깃의 RGBA에 높이별로 담는다(네 층에 두 번씩 표본).
 /// <c>WorldRT</c> 해상도에서 보이는 높이와 빛 지도를 읽어 합성한다. 횃불 둘레는 따뜻하게 물들고 어둠 속에서는 거의 안 보인다.
+/// 2026-12-22 부터 기본은 끔(사용자 "바닥의 안개 없는게 나아보임") — 콘솔 <c>fog on</c> 으로만 켠다.
 /// 벽은 밑동만, 유닛은 발목까지 잠긴다(바닥 y 버퍼의 보이는 면 높이). 빛 지도를 곱한 뒤·빛줄기와 블룸 앞. 셰이더 빛일 때만, 못 읽으면 null.
 /// </summary>
 public sealed class GroundFog : IDisposable

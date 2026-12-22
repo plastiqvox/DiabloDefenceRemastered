@@ -106,7 +106,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private LightShafts? _shafts;
     /// <summary>바닥 안개(<c>VolumeLight.fx</c> GroundFog, 2026-11-29). 못 읽으면 null.</summary>
     private GroundFog? _groundFog;
-    private bool _groundFogEnabled = true;
+    /// <summary>바닥 안개는 기본으로 끈다(2026-12-22 사용자 "바닥의 안개 없는게 나아보임"). 콘솔 <c>fog on</c> 으로만 켠다.</summary>
+    private bool _groundFogEnabled;
     /// <summary>림라이트(<c>RimLight.fx</c>, 2026-11-29). 못 읽으면 null.</summary>
     private RimLight? _rim;
     /// <summary>열 왜곡·충격파(<c>Distortion.fx</c>, 2026-11-29). 못 읽으면 null.</summary>
@@ -558,7 +559,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 if (e.IsAlive) puddles.Observe(puddleTime, e.Pos, e.PrevPos);
             puddles.Draw(batch, prim.Pixel, _worldRT!, toTarget, _shaderLight?.GroundRT, cam, world.ViewSize, puddleTime);
         }
-        // 바닥 안개(2026-11-29 사용자 "바닥 안개 층 적용하자") — 빛 곱한 뒤·빛줄기 앞, 색은 빛 지도라 횃불 둘레만 물듦
+        // 바닥 안개(기본 끔, 콘솔 fog on) — 빛 곱한 뒤·빛줄기 앞, 색은 빛 지도라 횃불 둘레만 물듦
         if (_groundFogEnabled && _groundFog is not null && _shaderLight?.GroundRT is { } fogGround)
             _groundFog.Draw(batch, _worldRT!, _light.LightRT, cam, world.ViewSize, fogGround, prim.Pixel, (f.StageTick + _alphaInterp) * World.Dt, Fx.Surface);
 
