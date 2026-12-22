@@ -9,7 +9,7 @@ using XnaVector4 = Microsoft.Xna.Framework.Vector4;
 
 namespace DiabloDefenceRemastered.Rendering;
 
-/// <summary>방 메시 정점(위치·법선·접선(w = 바이탱젠트 부호)·UV) — <c>RoomMesh.fx</c>.</summary>
+/// <summary>방 메시 정점(위치·법선·접선·UV). 접선 w는 바이탱젠트 부호이며 천사상은 절댓값에 가시율을 담는다.</summary>
 [StructLayout(LayoutKind.Sequential, Pack = 1)]
 public readonly struct RoomVertex(XnaVector3 pos, XnaVector3 normal, XnaVector4 tangent, XnaVector2 uv) : IVertexType
 {
@@ -402,7 +402,7 @@ public sealed class RoomMeshRenderer : IDisposable
         foreach (var part in mesh.Parts)
         {
             // 융단과 상감의 무늬는 평평하고 바닥 두개골의 눈은 이미 파여 있다. 색으로 높이를 다시 추정하지 않는다.
-            p["ParallaxScale"]?.SetValue(part.Name is "royal_velvet" or "royal_seal" or "front_velvet" or "front_seal" or "loose_bones" or "pall" or "emblem" or "runner" ? 0f : ParallaxScale);
+            p["ParallaxScale"]?.SetValue(part.Name is "royal_velvet" or "royal_seal" or "front_velvet" or "front_seal" or "loose_bones" or "pall" or "emblem" or "runner" or "mourner" ? 0f : ParallaxScale);
             p["Swing"]?.SetValue(mesh.Floor == 2 && part.Name is ("effigy" or "ormolu" or "links") ? 1f : 0f);
             // 앞벽 선반과 왕실 깃발도 방 안 횃불을 등진다.
             p["NormalLength"]?.SetValue(part.Name is FrontPart or "front_bones" or "front_velvet" or "front_seal" ? FrontNormalLength : 1f);
@@ -415,6 +415,7 @@ public sealed class RoomMeshRenderer : IDisposable
                 "iron" or "links" => 2f,
                 "coals" => 3f,
                 "vault" => 4f,
+                "mourner" => 5f,
                 _ => 0f
             });
             p["MatColor"]?.SetValue(part.Color);

@@ -35,7 +35,7 @@ float NormalLength;   // 법선 패스에 적는 법선 길이 — 1 = 보통, 0
 float4 Roughness;     // 홈·닳은 면 거칠기, 질감 밝기의 하한·상한
 float Wet;            // 1 = 젖은 바닥 얼룩
 float Rubble;         // 무너진 벽돌 더미와 낱돌
-float Weather;        // 1 석재, 2 주철, 3 숯, 4 궁륭
+float Weather;        // 1 석재, 2 주철, 3 숯, 4 궁륭, 5 천사상
 float3 Braziers[6];   // 화로 중심 xy, 점화 세기
 float SurfaceTime;
 float FloorIndex;
@@ -308,6 +308,18 @@ float4 VaultWear(float3 p)
     return float4(face,cavity,damp,rib);
 }
 
+// 석회가 벗겨진 면과 흘러내린 물때. 깃마다 끊기는 UV 대신 방 안의 위치를 쓴다.
+float3 MournerWear(float3 p, float exposure)
+{
+    float2 st = float2(p.x-p.y,p.z) + (p.x+p.y)*float2(.18,-.27);
+    float flake = FlakeHeight(st*.39);
+    float2 grain = tex2D(WearSampler,st*.23).rb;
+    float run = tex2D(WearSampler,st*float2(.58,.071)+.03*flake).b;
+    float low = 1-smoothstep(.08,.86,p.z+.44*(grain.y-.5));
+    float damp = smoothstep(.48,.71,.64*run+.36*grain.y+.14*low+.12*(1-exposure));
+    return float3(smoothstep(.27,.62,flake),damp,grain.x);
+}
+
 float4 ColorPS(VSOut i) : COLOR0
 {
     Cutaway(i.Iso);
@@ -315,7 +327,17 @@ float4 ColorPS(VSOut i) : COLOR0
     float2 uv = ParallaxUV(i);
     float4 diffuse = HasDiffuse > 0.5 ? tex2D(DiffuseSampler, uv) : float4(1,1,1,1);
     c *= diffuse;
-    if (Weather > 3.5)
+    if (Weather == 5)
+    {
+        float exposure = abs(i.Tan.w);
+        float3 age = MournerWear(i.Iso,exposure);
+        float chalk = smoothstep(.69,.98,age.x)*saturate(.18+.21*i.Nrm.z);
+        c.rgb *= lerp(.85,1.12,age.x);
+        c.rgb = lerp(c.rgb,float3(.52,.49,.43),chalk);
+        c.rgb *= lerp(float3(1,1,1),float3(.72,.76,.69),age.y);
+        c.rgb *= exposure*(1-.69*age.z);
+    }
+    else if (Weather == 4)
     {
         float4 age = VaultWear(i.Iso);
         float3 stain = Patina(i.Iso);
@@ -407,7 +429,7 @@ float4 GroundPS(VSOut i) : COLOR0
     float lo = v - hi * 256.0;
     // RG는 기존 발 위치다. 비어 있는 B에만 천장 돌결을 따라 스민 간접광을 담는다.
     float bounce = 0;
-    if (Weather > 3.5)
+    if (Weather == 4)
     {
         float4 age = VaultWear(i.Iso);
         float stone = (.61 + .48*age.x) * (1-.66*age.y) * (1-.30*age.z);
@@ -428,7 +450,12 @@ float4 NormalPS(VSOut i) : COLOR0
     float luma = HasDiffuse > 0.5 ? dot(tex2D(DiffuseSampler, uv).rgb, float3(0.299, 0.587, 0.114)) : 0.44;
     float wear = smoothstep(Roughness.z, Roughness.w, luma);
     float roughness = lerp(Roughness.x, Roughness.y, wear);
-    if (Weather > 3.5)
+    if (Weather == 5)
+    {
+        float3 age = MournerWear(i.Iso,abs(i.Tan.w));
+        roughness = lerp(.86,.61,age.y*age.x);
+    }
+    else if (Weather == 4)
     {
         float4 age = VaultWear(i.Iso);
         roughness = lerp(.83,.55,age.z*(1-age.y));
@@ -442,7 +469,7 @@ float4 NormalPS(VSOut i) : COLOR0
     if (HasNormal > 0.5)
     {
         float3 t = normalize(i.Tan.xyz - n * dot(i.Tan.xyz, n));
-        float3 b = cross(n, t) * i.Tan.w;
+        float3 b = cross(n, t) * (Weather == 5 ? sign(i.Tan.w) : i.Tan.w);
         float3 ts = tex2D(NormalSampler, uv).rgb * 2.0 - 1.0;
         roughness += 0.10 * saturate(dot(ts.xy, ts.xy) * 3.0);
         // 닳은 모서리에서만 횃불의 방향이 또렷이 읽히게 한다. 평평한 면의 잔결은 유지한다.

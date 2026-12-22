@@ -29,6 +29,8 @@
 
 윗벽은 돌마다 높이와 돌출 깊이, 깨진 모서리를 달리하고 뒤에 속돌을 댄다. `RoomMesh.fx`의 `VaultWear`는 방 좌표에 기존 석회암 박리 무늬와 습기 자국을 입힌다. 속돌의 그늘과 리브의 간접광은 궁륭의 기준 곡면에서 떨어진 거리로 계산하므로 `floor_sculpt.py`의 `vault`에서 곡률을 바꿀 때 두 식을 함께 맞춘다.
 
+천사상은 석관과 구분되는 `mourner` 재질을 쓴다. `weather_mourner`가 깃과 받침돌의 균열을 파고 후드 안쪽과 주름 사이에 빛이 얼마나 닿는지 미리 계산한다. `crypt_detail.py`는 접선 w의 부호를 유지하면서 절댓값에 이 값을 저장한다. `RoomMesh.fx`는 천사상에서만 부호와 가시율을 구분해 읽고, 윗벽과 같은 석회암 무늬에 물때를 더한다.
+
 `floor_sculpt.py`는 `crypt_detail.py`의 조각 도구로 원형 일곱 개를 굽는다. 아래 명령 끝에 `mourner`, `coffin`, `standard`, `aisle`, `roots`, `creep`, `vault` 중 필요한 이름만 붙여도 된다. 게임에서 `RoomCarvings.Dress`가 배치하므로 기존 방 파일은 다시 굽지 않아도 된다.
 
 ```sh

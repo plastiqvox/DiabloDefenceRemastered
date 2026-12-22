@@ -88,6 +88,7 @@ internal sealed class RoomCarvings
         ("briar", "rock_surface", new(.35f,.165f,.157f,1), true),
         ("runner", "royal_velvet", new(1.08f,1.02f,.99f,1), false),
         ("vault", "rock_surface", new(.72f,.70f,.67f,1), true),
+        ("mourner", "rock_surface", new(.70f,.68f,.64f,1), true),
     ];
 
     internal void Dress(string root, int floor, MapDef map)

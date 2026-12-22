@@ -251,7 +251,7 @@ def shrine(c):
     c.turn([(.55,.038),(.73,.082),(.808,.131),(.9,.043),(1.08,.014)], BRONZE, 12, 6,.19, origin=-Y*.26)
 
 
-def write_model(out, name, me):
+def write_model(out, name, me, visibility=None):
     me.calc_loop_triangles()
     me.calc_tangents()
     if len(me.loop_triangles) < 10000:
@@ -265,6 +265,9 @@ def write_model(out, name, me):
     verts = np.column_stack((values(me.vertices, 'co', 3)[ids], values(me.loops, 'normal', 3),
                              values(me.loops, 'tangent', 3), values(me.loops, 'bitangent_sign', 1),
                              values(me.uv_layers.active.data, 'uv', 2)))
+    # 천사상만 접선 w의 절댓값에 정점별 차폐를 담고, 바이탱젠트 부호는 유지한다.
+    if visibility is not None:
+        verts[:,9] *= np.asarray(visibility)[ids]
     if not np.isfinite(verts).all():
         raise ValueError(name)
     tris = values(me.loop_triangles, 'loops', 3, '<i4')

@@ -7,16 +7,17 @@ from pathlib import Path
 import bmesh
 import bpy
 from mathutils import Vector
+from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from crypt_detail import Carving, X, Y, Z, write_model
 
 # CRY1 0~2는 기존 벽·금속용. 벽에 부착할 때 앞면은 -Y, 밑은 Z=0.
-MATERIALS = ('wall', 'gilt', 'iron', 'effigy', 'ormolu', 'links', 'pall', 'emblem', 'briar', 'runner', 'vault')
-STONE, GOLD, IRON, CLOTH, SEAL, ROOT, RUG, VAULT = range(3, len(MATERIALS))
+MATERIALS = ('wall', 'gilt', 'iron', 'effigy', 'ormolu', 'links', 'pall', 'emblem', 'briar', 'runner', 'vault', 'mourner')
+STONE, GOLD, IRON, CLOTH, SEAL, ROOT, RUG, VAULT, MOURNER = range(3, len(MATERIALS))
 
 
-def body(c, sections, mat=STONE, folds=0, sharp=()):
+def body(c, sections, folds):
     rows = []
     for z, w, d, offset in sections:
         row = []
@@ -25,23 +26,21 @@ def body(c, sections, mat=STONE, folds=0, sharp=()):
             k = 1 + folds*(cos(9*a+z*1.35) + .48*sin(5*a-z))
             row.append(Vector((w*k*cos(a), offset+d*k*sin(a), z)))
         rows.append(row)
-    c.loft(rows, mat, sharp)
+    c.loft(rows, MOURNER)
 
 
 def mourner(c):
-    # 1층 회랑. 망가진 님버스와 한쪽만 남은 날개, 돌 수의 아래 빈 얼굴.
+    # 1층 회랑과 왕묘. 부러진 후광과 날개, 돌 수의 아래 빈 얼굴.
     c.turn([(0,.62),(.12,.65),(.16,.65),(.22,.52),(.33,.50),(.36,.54),(.44,.56)],
-           STONE, 16, square=True, sharp=(1,2,5))
+           MOURNER, 24, square=True, sharp=(1,2,5))
     body(c, [(.41,.48,.42,0),(.49,.57,.46,0),(.63,.46,.42,0),(1.02,.38,.32,.02),
              (1.4,.32,.32,.04),(1.63,.34,.29,.03),(1.94,.41,.33,0),
              (2.13,.59,.32,.02),(2.26,.45,.23,.05),(2.36,.17,.14,.06)], folds=.148)
     body(c, [(2.07,.45,.30,0),(2.25,.41,.36,-.04),(2.49,.34,.38,-.09),
              (2.73,.31,.34,-.11),(2.89,.18,.24,-.05),(2.96,.04,.06,.03)], folds=.055)
-    body(c, [(2.24,.015,.01,-.38),(2.49,.237,.092,-.423),(2.67,.18,.08,-.423),
-             (2.77,.04,.03,-.37)], IRON)
     for s in (-1, 1):
-        def stroke(points, radii, mat=STONE, flat=1):
-            c.rib([Vector((s*x,y,z)) for x,y,z in points], Y, radii, mat, flat=flat)
+        def stroke(points, radii, flat=1):
+            c.rib([Vector((s*x,y,z)) for x,y,z in points], Y, radii, MOURNER, flat=flat)
         stroke([(0,-.43,2.8),(.23,-.49,2.67),(.26,-.49,2.46),(.21,-.43,2.31),
                 (.31,-.31,2.16),(.46,-.21,1.86)], [.066,.077,.064,.05,.062,.02])
         stroke([(.34,0,2.11),(.55,-.11,2.04),(.52,-.25,1.77),(.45,-.38,1.61),
@@ -49,17 +48,88 @@ def mourner(c):
         for j in range(4):
             stroke([(.49,-.25,2.15-j*.07),(.42,-.33,1.75-j*.08),
                     (.37,-.23,1.32-j*.15),(.53,-.24,.52+j*.05)], [.042,.087,.056,.018])
+        # 일부 깃은 끝까지 가늘어지기 전에 꺾여 두꺼운 단면만 남는다.
+        breaks = {1:.63, 4:.24, 6:.56, 7:.19} if s < 0 else {0:.61, 2:.42, 4:.08}
         for j in range(9 if s < 0 else 5):
             a = j/8
-            # 단면마다 깃대와 깃 끝을 다르게 눕힌다.
-            stroke([(.28,.14,1.83+.3*a),(.63,.15,1.71+.62*a),(.94,.11,1.57+a),
-                    (1.13+.32*a,.17,1.14+a*1.95),(.98+.44*a,.18,1.05+a*2.48)],
-                   [.073,.168,.153,.079,.009], flat=.55)
+            root = Vector((.94,.11,1.57+a))
+            mid = Vector((1.13+.32*a,.17,1.14+a*1.95))
+            tip = Vector((.98+.44*a,.18,1.05+a*2.48))
+            if j in breaks:
+                tip = root.lerp(mid,breaks[j])
+                mid = root.lerp(tip,.73)
+            stroke([(.28,.14,1.83+.3*a),(.63,.15,1.71+.62*a),root,mid,tip],
+                   [.073,.168,.141,.095,.082 if j in breaks else .009], flat=.56)
     c.rib([Z*z-Y*.554 for z in (1.28,1.52,1.81,2.22)], X, [.009,.068,.08,.047], GOLD)
     c.rib([Vector((x,-.553,1.905)) for x in (-.28,-.2,0,.2,.28)], Y, [.038,.059,.032,.059,.038], GOLD)
-    for r in (.585,.66):
-        c.rib([Vector((cos(a)*r,.12,2.59+sin(a)*r)) for a in [j*.145-.46 for j in range(24)]],
-              Y, .038, GOLD)
+    def halo(r,a):
+        return Vector((cos(a)*r,.12,2.59+sin(a)*r))
+    for r, start, end in [(.585,-.46,1.83),(.585,2.12,2.88),(.66,-.36,.83),(.66,1.14,2.81)]:
+        c.rib([halo(r,start+j*(end-start)/15) for j in range(16)],Y,.038,GOLD)
+    for a in (.03,1.49,2.71):
+        c.rib([halo(r,a) for r in (.14,.56,.61,.69)],Y,[.043,.028,.052,.032],IRON)
+
+
+def weather_mourner(mesh):
+    # 받침 모서리와 옷자락을 같은 단층으로 파내고, 후드 안쪽은 그늘이 고이도록 비운다.
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    # 금박이 벗겨진 후광과 십자가에 얇게 남은 철녹. 석관과 깃발의 금장에는 적용하지 않는다.
+    for f in bm.faces:
+        if f.material_index == GOLD:
+            x,y,z = f.calc_center_median()
+            loss = sin(13*x-11*z) + .52*sin(27*z+16*y) + .35*cos(53*x+37*z)
+            if loss > .39:
+                f.material_index = IRON
+    visibility = [1.0]*len(bm.verts)
+    for v in bm.verts:
+        if v.link_faces[0].material_index != MOURNER:
+            continue
+        x,y,z = v.co
+        if z < .45:
+            loss = max(0, abs(x)-y-.96-.42*z+.038*sin(29*z+16*x))
+            v.co.x -= (.52 if x > 0 else -.52)*loss
+            v.co.y += .48*loss
+        if y < -.20 and z < 1.55:
+            fault = x + .32 - .39*z + .038*sin(z*15) + .016*sin(z*41)
+            split = max(0,1-abs(fault)/.039)*min(1,(1.55-z)*3)
+            v.co.y += .065*split
+            visibility[v.index] -= .48*split
+        if x < -.67 and z > 1.4:
+            fault = x + .21 + z*.33 + .033*sin(z*17) + .015*cos(z*42)
+            split = max(0,1-abs(fault)/.044)
+            v.co.y += .029*split
+            visibility[v.index] -= .6*split
+        if y < -.18 and 2.25 < z < 2.79:
+            hollow = max(0,1-(x/.235)**2-((z-2.52)/.27)**2)
+            v.co.y += .19*hollow*min(1,(-y-.18)*4)
+            visibility[v.index] -= .76*min(1,hollow*2)
+    bm.normal_update()
+    # 근거리에서 다른 돌에 막힌 만큼 때가 남는다. 법선 뒤쪽과 멀리 떨어진 면은 제외한다.
+    tree = BVHTree.FromBMesh(bm)
+    # 구면에 고르게 분포한 방향 중 정점 앞쪽의 반구만 사용한다.
+    rays = []
+    for j in range(48):
+        t, a = (j+.5)/24-1, j*pi*(3-sqrt(5))
+        rays.append(Vector((sqrt(1-t*t)*cos(a),sqrt(1-t*t)*sin(a),t)))
+    for v in bm.verts:
+        if v.link_faces[0].material_index != MOURNER:
+            continue
+        origin = v.co + v.normal*.006
+        total = shade = 0
+        for ray in rays:
+            weight = v.normal.dot(ray)
+            if weight <= 0:
+                continue
+            total += weight
+            distance = tree.ray_cast(origin,ray,.34)[3]
+            if distance is not None:
+                shade += weight*(1-distance/.34)
+        visibility[v.index] *= 1-.67*shade/max(total,.001)
+    bm.to_mesh(mesh)
+    bm.free()
+    mesh.update()
+    return visibility
 
 
 def coffin(c):
@@ -317,7 +387,7 @@ if __name__ == '__main__':
     out = Path(args[0])
     out.mkdir(parents=True, exist_ok=True)
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    for design, strength, budget in [(mourner,.027,34500),(coffin,.022,55000),(standard,.007,18100),
+    for design, strength, budget in [(mourner,.043,43600),(coffin,.022,55000),(standard,.007,18100),
                                       (roots,.022,29700),(aisle,.002,12400),(creep,.014,23800),
                                       (vault,.072,37800)]:
         if len(args)>1 and design.__name__ not in args[1:]:
@@ -327,4 +397,5 @@ if __name__ == '__main__':
         name = design.__name__
         mesh = c.finish(name,strength,budget,materials=MATERIALS)
         finish_faces(mesh)
-        write_model(out,name,mesh)
+        visibility = weather_mourner(mesh) if design is mourner else None
+        write_model(out,name,mesh,visibility)
