@@ -106,6 +106,7 @@ internal static class D2Command
         {
             var outName = (string)entry!["out"]!;
             var c = Wav.ToPcm16(Read((string)entry["path"]!));
+            if ((double?)entry["length"] is { } length) c = Cut(c, length);
             if (entry["fade_in"] is not null || entry["fade_out"] is not null || entry["gain"] is not null)
                 Fade(c.Bytes, c.Rate, c.Channels, (double?)entry["fade_in"] ?? 0, (double?)entry["fade_out"] ?? 0, (double?)entry["gain"] ?? 1);
             Write(assets, outName, c.Bytes);
@@ -122,6 +123,17 @@ internal static class D2Command
         return 0;
     }
 
+
+    /// <summary>표 줄의 <c>length</c>(초) 뒤를 버린다. 여러 번 겹쳐 나는 소리에 긴 원본의 앞부분만 쓸 때 — 끝은 <c>fade_out</c> 으로 줄인다.</summary>
+    internal static Wav.Converted Cut(Wav.Converted c, double seconds)
+    {
+        var frames = Math.Min(c.Samples, (long)Math.Round(seconds * c.Rate));
+        var data = (int)(frames * c.Channels * 2);
+        var bytes = c.Bytes.AsSpan(0, 44 + data).ToArray();
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(4), 36 + data);
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(40), data);
+        return c with { Bytes = bytes, Samples = frames };
+    }
 
     /// <summary>
     /// 반복용 원본을 한 번 트는 소리로 쓸 때 앞·뒤를 서서히(2026-12-06 사용자 "바람 소리가 다 끝나면 툭 하고 끊기는데" — 디아2 토네이도·허리케인·안개 반복음은

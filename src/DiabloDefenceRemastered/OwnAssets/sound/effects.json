@@ -621,19 +621,19 @@
     },
     {
       "path": "own/sound/effects/shatter1.wav",
-      "samples": 37353,
+      "samples": 25776,
       "rate": 44100,
       "channels": 1
     },
     {
       "path": "own/sound/effects/shatter2.wav",
-      "samples": 36250,
+      "samples": 27380,
       "rate": 44100,
       "channels": 1
     },
     {
       "path": "own/sound/effects/shatter3.wav",
-      "samples": 36250,
+      "samples": 24330,
       "rate": 44100,
       "channels": 1
     },

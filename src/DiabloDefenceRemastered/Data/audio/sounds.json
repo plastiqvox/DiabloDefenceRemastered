@@ -28,17 +28,17 @@
     {"id": "snd_flame_wave", "files": ["d2/sound/firecast.wav"], "category": "weapon_fire"},
     {"id": "snd_stone_curse", "files": ["d2/sound/cursecast.wav"], "category": "weapon_fire"},
     {"id": "snd_d2_nova", "files": ["d2/sound/novaelec.wav"], "category": "weapon_fire"},
-    // 아이스 볼트는 소환 시 원작 소리, 각 발이 출발할 때 짧은 얼음 소리를 낸다.
-    {"id": "snd_cold_bolt_release", "files": ["own/sound/ossuary/cold_bolt_release1.wav", "own/sound/ossuary/cold_bolt_release2.wav", "own/sound/ossuary/cold_bolt_release3.wav"], "category": "weapon_fire", "volume": 0.32, "min_interval": 0.07, "max_instances": 2},
-    {"id": "snd_d2_icebolt", "files": ["d2/sound/icebolt2.wav"], "category": "weapon_fire"},
+    // 아이스 볼트는 소환 시 원작 얼음 시전음, 각 발이 출발할 때 원작 발사음("쏴")의 앞 0.8초를 낸다. 다섯 발이 0.1초 간격으로 겹치므로 여섯까지 허용한다.
+    {"id": "snd_cold_bolt_release", "files": ["d2/sound/icebolt_launch1.wav", "d2/sound/icebolt_launch2.wav", "d2/sound/icebolt_launch3.wav"], "category": "weapon_fire", "volume": 0.75, "min_interval": 0.07, "max_instances": 6},
+    {"id": "snd_d2_icebolt", "files": ["d2/sound/coldcast.wav"], "category": "weapon_fire", "volume": 0.6},
     {"id": "snd_d2_frostnova", "files": ["d2/sound/novaice.wav"], "category": "weapon_fire"},
     {"id": "snd_d2_frozen_orb", "files": ["d2/sound/icebolt1.wav"], "category": "weapon_fire"},
     // 아이스 블라스트의 투척·반동·파열과 글레이셜 스파이크의 발사·가시.
     {"id": "snd_cold_blast_throw", "files": ["own/sound/ossuary/cold_blast_throw.wav"], "category": "weapon_fire", "volume": 0.8},
     {"id": "snd_cold_blast_bounce", "files": ["own/sound/ossuary/cold_blast_bounce.wav"], "category": "weapon_hit", "volume": 0.7, "min_interval": 0.06, "max_instances": 3, "pitch_jitter": 0.05},
-    {"id": "snd_cold_blast_break", "files": ["own/sound/ossuary/cold_blast_break.wav"], "category": "weapon_hit", "volume": 0.86, "min_interval": 0.09, "max_instances": 3, "pitch_jitter": 0.05},
+    {"id": "snd_cold_blast_break", "files": ["own/sound/ossuary/cold_blast_break.wav"], "category": "weapon_hit", "volume": 0.98, "min_interval": 0.09, "max_instances": 3, "pitch_jitter": 0.05},
     {"id": "snd_cold_spike_lance", "files": ["own/sound/ossuary/cold_spike_lance.wav"], "category": "weapon_fire", "volume": 0.82},
-    {"id": "snd_cold_spike_rise", "files": ["own/sound/ossuary/cold_spike_rise.wav"], "category": "weapon_hit", "volume": 0.97, "min_interval": 0.09, "max_instances": 3, "pitch_jitter": 0.05},
+    {"id": "snd_cold_spike_rise", "files": ["own/sound/ossuary/cold_spike_rise.wav"], "category": "weapon_hit", "volume": 1.33, "min_interval": 0.09, "max_instances": 3, "pitch_jitter": 0.05},
     // 메테오는 첫 샘플부터 낙하음을 재생한다. 착지에 맞춰 잦아들고 충돌음은 높낮이를 낮춘다.
     { "id": "snd_d2_meteor",        "files": ["own/sound/effects/meteorlaunch.wav"],  "category": "weapon_fire", "volume": 2.7 },
     { "id": "snd_d2_meteor_impact", "files": ["own/sound/effects/meteorimpact.wav"],  "category": "weapon_hit", "pitch": 0.85, "pitch_jitter": 0.05, "volume": 3.2 },
@@ -296,8 +296,8 @@
     // 대시 시작과 함께 망토가 펄럭이고, 감속할 때 장화가 바닥을 스친다.
     // 설계 6.20 ⑲ 의 높낮이 흔들기 0.05 는 넣지 않는다 — 기획 12.7 "높낮이 흔들기는 맞음 소리만" 규칙(RealAudioDataTests)이 우선
     { "id": "snd_blink", "alert": true, "files": ["own/sound/ossuary/evade1.wav", "own/sound/ossuary/evade2.wav", "own/sound/ossuary/evade3.wav"], "category": "hero", "volume": 0.78 },
-    // 빙결 파괴음.
-    { "id": "snd_d2_shatter", "files": ["own/sound/effects/shatter1.wav", "own/sound/effects/shatter2.wav", "own/sound/effects/shatter3.wav"], "category": "monster" },
+    // 빙결 파괴음. 저음이 두꺼워 파일이 최고점까지 찼는데도 작게 들리므로 음량을 올린다. 분류 음량 0.5를 곱해 1을 넘지 않도록 2가 상한이다.
+    { "id": "snd_d2_shatter", "files": ["own/sound/effects/shatter1.wav", "own/sound/effects/shatter2.wav", "own/sound/effects/shatter3.wav"], "category": "monster", "volume": 2 },
     // 블리자드의 시전과 지속음을 구분한다. 초당 10개 넘게 떨어지는 얼음은 가까운 시각의 충돌을 한 번으로 묶는다.
     { "id": "snd_blizzard_cast", "files": ["own/sound/ossuary/blizzard_cast.wav"], "category": "weapon_fire", "volume": 0.92 },
     { "id": "snd_venom_brew", "files": ["own/sound/venom_brew.wav"], "category": "ambient", "loop": true,

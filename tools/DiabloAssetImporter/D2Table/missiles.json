@@ -112,6 +112,12 @@
     { "out": "d2/sound/corpseexplode1.wav", "path": "data\\global\\sfx\\skill\\necromancer\\corpse explode 1.wav" },
     { "out": "d2/sound/poisonimpact1.wav", "path": "data\\global\\sfx\\combat\\impact\\green1.wav" },
     { "out": "d2/sound/icebolt2.wav",      "path": "data\\global\\sfx\\skill\\sorceress\\icebolt2.wav" },
+    // 얼음 시전(ESOUND_SORCERESS_CAST_COLD)은 아이스 볼트를 소환할 때, "쏴" 하는 원본 셋(ESOUND_SORCERESS_ICEBOLT_1~3)은 한 발이 날아갈 때(2026-12-23 사용자 "발사하는 소리가 쏴 하는 소리여야").
+    // 0.1초 간격으로 다섯 발까지 겹치므로 앞 0.8초만 쓴다(length·fade_out 초)
+    { "out": "d2/sound/coldcast.wav",      "path": "data\\global\\sfx\\skill\\sorceress\\coldcast.wav" },
+    { "out": "d2/sound/icebolt_launch1.wav", "path": "data\\global\\sfx\\skill\\sorceress\\icebolt1.wav", "length": 0.8, "fade_out": 0.4 },
+    { "out": "d2/sound/icebolt_launch2.wav", "path": "data\\global\\sfx\\skill\\sorceress\\icebolt2.wav", "length": 0.8, "fade_out": 0.4 },
+    { "out": "d2/sound/icebolt_launch3.wav", "path": "data\\global\\sfx\\skill\\sorceress\\icebolt3.wav", "length": 0.8, "fade_out": 0.4 },
     { "out": "d2/sound/hydraappear1.wav",  "path": "data\\global\\sfx\\monster\\hydra\\appear1.wav" },
     { "out": "d2/sound/teleport.wav",      "path": "data\\global\\sfx\\skill\\sorceress\\teleport.wav" },
     // 얼어 죽은 몸이 깨질 때(sounds.txt ESOUND_IMPACT_SHATTER_1~3) — 블리자드로 죽은 적(2026-12-01)

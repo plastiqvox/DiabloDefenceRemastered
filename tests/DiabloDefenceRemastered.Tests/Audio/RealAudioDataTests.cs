@@ -320,6 +320,18 @@ public class RealAudioDataTests
         Assert.False(router.TryCue(dash with { Kind = CueKind.BlinkDenied }, null, out _));
     }
 
+    /// <summary>아이스 볼트는 날아가는 순간에 원작 발사음이 난다. 최고 레벨의 모든 발이 간격·겹침 제한에 걸리지 않아야 한다.</summary>
+    [Fact]
+    public void IceBolt_EveryBoltLaunchesWithTheClassicWhoosh()
+    {
+        var defs = RealAudioDefs();
+        Assert.Equal("d2/sound/coldcast.wav", defs.Sounds.Get(defs.SoundBindings.Weapons["ice_bolt"].Fire!.Id).Files.Single());
+        var launch = defs.Sounds.Get(defs.SoundBindings.Projectiles["pj_ice_bolt"].Fire!.Id);
+        Assert.Equal(Enumerable.Range(1, 3).Select(i => $"d2/sound/icebolt_launch{i}.wav"), launch.Files);
+        Assert.True(launch.MinInterval < 0.1f);
+        Assert.True(launch.MaxInstances >= 5);
+    }
+
     [Fact]
     public void Blizzard_HasSeparateCastWindAndShardImpacts()
     {
@@ -366,7 +378,7 @@ public class RealAudioDataTests
         Assert.Empty(index.Validate());
         var sounds = AudioReach.Sounds(defs, null)
             .Where(s => s.Files.Any(f => f.StartsWith("own/sound/ossuary/", StringComparison.Ordinal))).ToArray();
-        Assert.Equal(21, sounds.Length);
+        Assert.Equal(20, sounds.Length);
         Assert.Equal(59, index.Files.Count);
         Assert.All(sounds.SelectMany(s => s.Files), path => Assert.True(index.TryGet(path, out _), path));
         foreach (var f in index.Files)

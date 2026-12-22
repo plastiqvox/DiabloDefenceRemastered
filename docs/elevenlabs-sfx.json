@@ -733,33 +733,18 @@
     },
     {
       "path": "own/sound/effects/shatter1.wav",
-      "generation_id": "x6h8DTgC1fnjxrgJuJgP",
-      "sha256": "521f93aa7bd953379ea8a13129ecfa9f5829da1f9d2dc5daf230ca2299357c23",
-      "additional_generation_ids": [
-        "Kia82ymWLj0cSebmvCSn",
-        "jb32kwHKO8J8HTWP59wy",
-        "aG23tAhRdLt4hzcxS7mU"
-      ]
+      "generation_id": "mPfchmirE5SY3DRXJP9v",
+      "sha256": "51a80035315be549e6785a872cba4f7df3023914f52e3003106ec295d3073661"
     },
     {
       "path": "own/sound/effects/shatter2.wav",
-      "generation_id": "MJPvFflAXVjRKao4EItL",
-      "sha256": "e6d5c5619c0d63ebf71976ce592615540c1e94a92b1ccf2cd528335e3e1bbba6",
-      "additional_generation_ids": [
-        "Kia82ymWLj0cSebmvCSn",
-        "jb32kwHKO8J8HTWP59wy",
-        "aG23tAhRdLt4hzcxS7mU"
-      ]
+      "generation_id": "mPfchmirE5SY3DRXJP9v",
+      "sha256": "125658184cc54d9beebeb21f7807dd786915d0505a1ea6602b21f401a73f3e83"
     },
     {
       "path": "own/sound/effects/shatter3.wav",
-      "generation_id": "wmVG3e5Ox9XwAIjpchJx",
-      "sha256": "57459a5745bc7ddf521890839b24c41ac77506bd3010f37c4536416a71ae1a19",
-      "additional_generation_ids": [
-        "Kia82ymWLj0cSebmvCSn",
-        "jb32kwHKO8J8HTWP59wy",
-        "aG23tAhRdLt4hzcxS7mU"
-      ]
+      "generation_id": "mPfchmirE5SY3DRXJP9v",
+      "sha256": "8387efa8f4da7999cf557da2105e1e761b7a22f0d6bb1ac93a1e1d8892580f2d"
     },
     {
       "path": "own/sound/effects/shrine_skill.wav",
@@ -1407,8 +1392,8 @@
     },
     {
       "path": "own/sound/ossuary/cold_blast_break.wav",
-      "generation_id": "Iz6w2g0EZroWwGPXZfNI",
-      "sha256": "89aad1a7c98a312a39b1517e0dcaf476517ea113990a94e0c467e0e715e1024f"
+      "generation_id": "4Lvz8Ymim00UDsUjlN7U",
+      "sha256": "aea9f89772bdf0df815bb362de1bcec3b118c0285e3bd67f1ee54de541064483"
     },
     {
       "path": "own/sound/ossuary/cold_blast_throw.wav",
@@ -1537,8 +1522,8 @@
     },
     {
       "path": "own/sound/ossuary/cold_spike_rise.wav",
-      "generation_id": "AThoesmxQIwePgaNLHkc",
-      "sha256": "624aa9b0e83bc9321a1ac2a0ce5f5778b96528d36f677645f4d55c5240fcfc57"
+      "generation_id": "INL8d40iywHWpAm6dluf",
+      "sha256": "574df48ac3bccda0ced8a8f70a8ba4ac0280f2875050b8d8482b4ced40520e8b"
     },
     {
       "path": "own/sound/ossuary/crypt_drip1.wav",

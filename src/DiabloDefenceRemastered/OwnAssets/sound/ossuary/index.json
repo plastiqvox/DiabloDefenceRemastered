@@ -87,7 +87,7 @@
     },
     {
       "path": "own/sound/ossuary/cold_blast_break.wav",
-      "samples": 40131,
+      "samples": 39021,
       "rate": 44100,
       "channels": 1
     },
@@ -189,7 +189,7 @@
     },
     {
       "path": "own/sound/ossuary/cold_spike_rise.wav",
-      "samples": 47187,
+      "samples": 49165,
       "rate": 44100,
       "channels": 1
     },
