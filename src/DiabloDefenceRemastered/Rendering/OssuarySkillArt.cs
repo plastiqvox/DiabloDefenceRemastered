@@ -122,7 +122,7 @@ internal sealed class OssuarySkillArt : IDisposable
             var pulse = .5f + .5f * MathF.Sin(clock * (swell > 0 ? 14 : haste ? 11 : 5));
             var pos = foot + RotfeastArt.BellyOffset(e, pose);
             // 독주머니는 몸 원화의 일부다. 뒤돌거나 땅에 엎드리면 빛을 가린다.
-            if (pose is not (16 or RotfeastArt.Feast + 1 or OssuaryMotion.Eat + 1 or OssuaryMotion.Eat + 2)
+            if (pose is not (RotfeastArt.Down or RotfeastArt.Feast + 1 or OssuaryMotion.Eat + 1 or OssuaryMotion.Eat + 2)
                 && pose is not (>= OssuaryMotion.GetUp + 2 and <= OssuaryMotion.GetUp + 4)
                 && FacingMath.ToColumn(dir, 8) is not (3 or 4 or 5))
             {

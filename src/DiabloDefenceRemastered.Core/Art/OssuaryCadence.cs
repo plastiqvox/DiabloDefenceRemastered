@@ -12,6 +12,11 @@ public static class OssuaryCadence
     private static int At(int first, int count, float fraction) =>
         first + Math.Clamp((int)(fraction * count), 0, count - 1);
 
+    // 왕홀을 든 채 힘을 모으는 시간은 그대로 둔다. 마지막 8%에 두 번 가속하고 판정 틱에 닿는다.
+    public static int ArkenSlam(bool windingUp, float progress, float clipTime) => windingUp
+        ? progress switch { < .17f => 0, < .42f => 1, < .92f => 2, < .96f => 3, _ => 4 }
+        : clipTime switch { < .56f => 5, < .64f => 6, < .71f => 7, _ => 0 };
+
     public static int Shovel(in ActionState a)
     {
         float windup = Gravedigger.Windup(a);

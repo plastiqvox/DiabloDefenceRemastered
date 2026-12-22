@@ -74,6 +74,72 @@ public sealed class OssuaryCadenceTests
         Assert.Equal(Enumerable.Range(first, 11), poses);
     }
 
+    [Theory]
+    [InlineData("skeleton", false, 12, .0875f)]
+    [InlineData("skeleton_guard", false, 12, .105f)]
+    [InlineData("skeleton_guard", true, 12, .105f)]
+    [InlineData("zombie", false, 14, .115f)]
+    public void Denser_melee_keeps_the_hit_and_finish_ticks(string id, bool broken, int frames, float oldStep)
+    {
+        var t = Wp4Defs.World(RealArtDefs.Defs);
+        var enemy = Wp4Defs.Spawn(t, id, t.Hero.Pos - Vector2.UnitX * 60);
+        enemy.GuardBroken = broken;
+        var set = enemy.CurrentSprites;
+        var clip = set.Clips.Attack!;
+        float step = clip.FrameTime ?? set.FrameTime;
+        Assert.Equal(frames, clip.Sprite.Def.Frames);
+        Assert.Equal(oldStep * 4, (clip.EventFrame!.Value - 1) * step, 6);
+        Assert.Equal(oldStep * 8, frames * step, 6);
+
+        var original = new AnimClock();
+        original.Play(ClipKind.Attack, false);
+        enemy.Anim.Play(ClipKind.Attack, false);
+        for (int tick = 0; tick < 60; tick++)
+            Assert.Equal(original.Advance(1f / 60, oldStep, 8, 5),
+                enemy.Anim.Advance(1f / 60, step, frames, clip.EventFrame.Value));
+        Assert.True(enemy.Anim.Done);
+    }
+
+    [Theory]
+    [InlineData("skeleton", ClipKind.Die, 10, .75f)]
+    [InlineData("skeleton_guard", ClipKind.Die, 10, .75f)]
+    [InlineData("zombie", ClipKind.Die, 10, .75f)]
+    [InlineData("zombie", ClipKind.Walk, 16, 1.2f)]
+    [InlineData("mourning_bride", ClipKind.Idle, 12, 1.2f)]
+    [InlineData("mourning_bride", ClipKind.Walk, 12, .96f)]
+    [InlineData("mourning_bride", ClipKind.Die, 8, .56f)]
+    [InlineData("blackash", ClipKind.Walk, 12, .8f)]
+    [InlineData("skeleton_king", ClipKind.Die, 10, .8f)]
+    public void Extra_poses_preserve_clip_length(string id, ClipKind kind, int frames, float length)
+    {
+        var t = Wp4Defs.World(RealArtDefs.Defs);
+        var set = Wp4Defs.Spawn(t, id, t.Hero.Pos - Vector2.UnitX * 96).CurrentSprites;
+        var clip = set.Clips.Get(kind)!;
+        Assert.Equal(frames, clip.Sprite.Def.Frames);
+        Assert.Equal(length, frames * (clip.FrameTime ?? set.FrameTime), 6);
+    }
+
+    [Fact]
+    public void King_slam_lands_on_the_hit_and_returns_to_rest()
+    {
+        var windup = Enumerable.Range(0, 63).Select(i => OssuaryCadence.ArkenSlam(true, i / 63f, 0));
+        var recoil = Enumerable.Range(0, 24).Select(i => OssuaryCadence.ArkenSlam(false, 0, .4f + i / 60f));
+        Assert.Equal([0, 1, 2, 3, 4], windup.Distinct());
+        Assert.Equal([5, 6, 7, 0], recoil.Distinct());
+        Assert.Equal(5, recoil.First());
+    }
+
+    [Fact]
+    public void Rush_uses_eight_poses_before_the_recovery_sheet()
+    {
+        var t = Wp4Defs.World(RealArtDefs.Defs);
+        var rot = Wp4Defs.Spawn(t, "rotfeast", t.Hero.Pos - Vector2.UnitX * 100);
+        var poses = Enumerable.Range(0, 25).Select(i => RotfeastArt.RushPose(i / 24f)).Distinct();
+        Assert.Equal(Enumerable.Range(RotfeastArt.Rush, 8), poses);
+        Assert.All(poses, pose => Assert.True(RotfeastArt.BellyOffset(rot, pose).Y < 0));
+        Assert.Equal(RotfeastArt.Down - 1, RotfeastArt.RushPose(1f));
+    }
+
     [Fact]
     public void Rush_recovery_returns_to_idle_with_a_valid_sac_position()
     {

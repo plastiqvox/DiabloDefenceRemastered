@@ -1114,9 +1114,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         if (e.Order.Kind == Core.Sim.Enemies.OrderKind.Rush && !e.Action.Active &&
             (e.Order.UntilTick - w.Tick) * World.Dt > .57f)
         {
-            // 돌격하는 동안 기존 베기 동작의 무기를 치켜든 준비 자세를 유지한다.
+            // 해골과 방패병의 12장 베기 중 도끼를 치켜든 자세로 돌격한다.
             clip = ClipKind.Attack;
-            frame = 3;
+            frame = 4;
             facing = e.Order.Dir;
         }
         if (!UnitFrame(e.CurrentSprites, clip, e.Anim, facing, def.Variant, def.Scale, lifted, out var h, out var page, out var src, out var dest, frame)) return;

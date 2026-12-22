@@ -91,9 +91,7 @@ internal static class OssuaryPose
     {
         ref readonly var a = ref e.Action;
         // 판정 틱에 바로 찍고 공격 클립의 남은 시간 동안 몸을 일으킨다.
-        int pose = a.Stage == 0
-            ? (a.T / warning) switch { < .17f => 0, < .42f => 1, < .92f => 2, _ => 1 }
-            : e.Anim.Time switch { < .56f => 3, < .71f => 4, _ => 0 };
+        int pose = OssuaryCadence.ArkenSlam(a.Stage == 0, a.T / warning, e.Anim.Time);
         int x = 288 * pose, y = 416 * FacingMath.ToColumn(a.Dir, 8);
         tex = atlas;
         src = new RectI(x, y, x + 288, y + 416);
@@ -106,15 +104,15 @@ internal static class OssuaryPose
     {
         if (atlas is null || pose < 0) return;
         bool boss = atlas.Width == 336 * 12;
-        int size = boss ? 336 : 256;
+        // 모르덴의 기존 페이지에서 머리 위 빈 공간만 줄여 8방향 돌진을 함께 담는다.
+        var (width, height, pivot, density) = boss ? (336, 288, 252, 3) : (256, 256, 200, 2);
         int dir = FacingMath.ToColumn(facing, 8);
-        // 기존 12개 자세 아래 네 줄에 돌진용 6개 자세를 방향 순서로 이어 붙였다.
-        int columns = atlas.Width / size;
-        int slot = boss && pose >= 12 ? 96 + (pose - 12) * 8 + dir : dir * columns + pose;
-        int x = slot % columns * size, y = slot / columns * size;
+        int columns = atlas.Width / width;
+        int slot = boss ? pose * 8 + dir : dir * columns + pose;
+        int x = slot % columns * width, y = slot / columns * height;
         tex = atlas;
-        src = new RectI(x, y, x + size, y + size);
-        float half = boss ? 56 : 64;
-        dest = new RectF(foot.X - half * scale, foot.Y - 100 * scale, foot.X + half * scale, foot.Y + (2 * half - 100) * scale);
+        src = new RectI(x, y, x + width, y + height);
+        float pixel = scale / density, half = width * pixel * .5f;
+        dest = new RectF(foot.X - half, foot.Y - pivot * pixel, foot.X + half, foot.Y + (height - pivot) * pixel);
     }
 }

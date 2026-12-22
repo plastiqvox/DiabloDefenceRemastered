@@ -3,12 +3,15 @@ using static DiabloDefenceRemastered.Core.Art.OssuaryMotion;
 
 namespace DiabloDefenceRemastered.Core.Art;
 
-// rotfeast_actions.png의 한 칸은 논리 112×112, 발은 (56, 100).
+// rotfeast_actions.png의 한 칸은 논리 112×96, 발은 (56, 84).
 // 복부는 원화에 그려져 있다. 빛과 피격 파편만 포즈별 배꼽 위치를 따라간다.
 public static class RotfeastArt
 {
-    private const int Brace = 1, Roar = 2, Lunge = 3, Inhale = 12, Down = 16, Rise = 17;
-    public const int Maul = 18, Feast = Maul + 4;
+    private const int Brace = 1, Roar = 2, Lunge = 3, Inhale = 12;
+    public const int Rush = 13, RushFrames = 8, Down = Rush + RushFrames, Rise = Down + 1;
+    public const int Maul = Rise + 1, Feast = Maul + 4;
+
+    public static int RushPose(float progress) => Rush + Math.Clamp((int)(progress * RushFrames), 0, RushFrames - 1);
 
     // 원래 보행 시계 24칸에 좌우 발 접지 4장과 중간 보폭 8장을 순서대로 배치한다.
     private static ReadOnlySpan<int> Stride =>
@@ -71,8 +74,7 @@ public static class RotfeastArt
                 {
                     return Recovery(a.T / dash.Params.Recovery);
                 }
-                // 2회 보폭. 다리가 교차할 때마다 중간 자세를 거친다.
-                return ((int)(a.T * 8 / dash.Params.Time) % 4) switch { 0 => 13, 2 => 15, _ => 14 };
+                return RushPose(a.T / dash.Params.Time);
             }
             if (a.Stage == 0)
             {
@@ -110,9 +112,15 @@ public static class RotfeastArt
         (new(0,-34), new(-7,-34), new(-15,-34)),
         default, default, default, default,       // 사망
         (new(0,-35), new(-9,-34), new(-16,-36)), // 숨 들이쉬기
-        (new(-1,-29), new(-5,-28), new(-13,-28)),
-        (new(5,-30), new(1,-28), new(-13,-27)),
-        (new(2,-32), new(-5,-30), new(-12,-28)),
+        // 돌진 원화의 배꼽. 약점 피격 표시와 독주머니의 광원은 같은 위치를 쓴다.
+        (new(-1,-31), new(-4,-32), new(-16,-30)),
+        (new(4,-28), new(1,-27), new(-13,-27)),
+        (new(5,-30), new(1,-30), new(-15,-30)),
+        (new(3,-38), new(-5,-37), new(-17,-35)),
+        (new(-3,-30), new(-5,-31), new(-14,-30)),
+        (new(0,-24), new(-2,-24), new(-11,-25)),
+        (new(5,-33), new(0,-32), new(-15,-30)),
+        (new(6,-39), new(-1,-38), new(-16,-35)),
         (new(0,-10), new(-2,-10), new(-8,-12)),  // 엎어짐
         (new(2,-17), new(0,-16), new(-9,-16)),   // 일어나기
         (new(-2,-18), new(-7,-18), new(-13,-19)), // 주먹 내려찍기
@@ -134,7 +142,7 @@ public static class RotfeastArt
             Slam => Navel[Maul], Slam + 1 or Slam + 2 => Navel[Maul + 1],
             Slam + 3 => Navel[Maul + 2], Slam + 4 => Navel[Maul + 3],
             >= Eat and < Eat + 4 => Navel[Feast + pose - Eat],
-            GetUp => Navel[15], GetUp + 1 => Navel[Rise],
+            GetUp => Navel[Rush + RushFrames - 1], GetUp + 1 => Navel[Rise],
             GetUp + 2 or GetUp + 3 or GetUp + 4 => Navel[Down],
             GetUp + 5 or GetUp + 6 => Navel[Rise],
             GetUp + 7 => Navel[Brace], GetUp + 8 => Navel[0],

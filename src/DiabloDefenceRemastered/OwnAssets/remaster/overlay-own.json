@@ -105,6 +105,10 @@
                       "scale":  4
                   },
                   {
+                      "path":  "own/monsters/bone_p2.png",
+                      "scale":  4
+                  },
+                  {
                       "path":  "own/monsters/bone.json",
                       "scale":  4
                   },
@@ -113,11 +117,19 @@
                       "scale":  4
                   },
                   {
+                      "path":  "own/monsters/guard_p2.png",
+                      "scale":  4
+                  },
+                  {
                       "path":  "own/monsters/guard.json",
                       "scale":  4
                   },
                   {
                       "path":  "own/monsters/flesh.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/flesh_p2.png",
                       "scale":  4
                   },
                   {

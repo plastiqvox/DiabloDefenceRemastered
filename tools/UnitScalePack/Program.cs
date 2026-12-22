@@ -4,6 +4,9 @@ using System.Text.Json.Nodes;
 using DiabloAssetImporter.Imaging;
 using static PixelOps;
 
+if (args is ["--crypt-cadence", var workDir, var targetDir])
+    return CryptCadencePack.Build(workDir, targetDir);
+
 if (args is ["--burning-dead", var burningWork, var burningDir])
     return BurningPack.Build(burningWork, burningDir);
 

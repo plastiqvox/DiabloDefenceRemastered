@@ -10,7 +10,8 @@ internal static class Tween
     // 이보다 많이 어긋나면 섞지 않는다(몸 넓이에 대한 비율). 25짝을 눈으로 가려 정했다.
     const double Torn = .01;
 
-    public static RgbaImage Middle(RgbaImage a, RgbaImage b, string name)
+    // 동작 시트 패커에서도 관절 주변의 평균 이동을 읽는다. 출력 격자는 원본의 절반 크기다.
+    internal static (float[] U, float[] V) Track(RgbaImage a, RgbaImage b)
     {
         int w = a.Width / 2, h = a.Height / 2;
         var pa = new List<(float[] P, int W, int H)> { (Planes(a, w, h), w, h) };
@@ -24,6 +25,13 @@ internal static class Tween
             for (int warp = 0; warp < 6; warp++) Refine(ia, pb[level].P, lw, lh, u, v);
         }
 
+        return (u, v);
+    }
+
+    public static RgbaImage Middle(RgbaImage a, RgbaImage b, string name)
+    {
+        int w = a.Width / 2, h = a.Height / 2;
+        var (u, v) = Track(a, b);
         var ma = new RgbaImage(a.Width, a.Height); var mb = new RgbaImage(a.Width, a.Height);
         for (int y = 0; y < a.Height; y++)
             for (int x = 0; x < a.Width; x++)
