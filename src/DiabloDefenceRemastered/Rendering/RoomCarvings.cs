@@ -32,6 +32,7 @@ internal sealed class RoomCarvings
             var name = reader.ReadInt32() switch
             {
                 0 => "wall", 1 => "gilt", 2 => "iron",
+                12 => "rubble", // 기둥 파편도 방에 깔린 잔해와 같은 버퍼에 합친다.
                 int id when id >= 3 && id - 3 < Finishes.Length => Finishes[id - 3].Name,
                 _ => throw new InvalidDataException(path)
             };
@@ -77,7 +78,7 @@ internal sealed class RoomCarvings
         foreach (var surface in surfaces) _placements.Add(new Instance(surface, model, normal));
     }
 
-    // floor_sculpt.py의 CRY1 재질 3번부터. 기존 방 파일을 다시 굽지 않고 현재 층에서 쓴 표면만 올린다.
+    // floor_sculpt.py의 CRY1 재질 3~11번. 12번은 위의 rubble로 예약한다.
     internal static readonly (string Name, string Texture, V4 Color, bool Normal)[] Finishes =
     [
         ("effigy", "rock_surface", new(.72f,.71f,.66f,1), true),

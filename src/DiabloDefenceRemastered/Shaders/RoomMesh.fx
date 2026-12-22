@@ -35,7 +35,8 @@ float NormalLength;   // 법선 패스에 적는 법선 길이 — 1 = 보통, 0
 float4 Roughness;     // 홈·닳은 면 거칠기, 질감 밝기의 하한·상한
 float Wet;            // 1 = 젖은 바닥 얼룩
 float Rubble;         // 무너진 벽돌 더미와 낱돌
-float Weather;        // 1 석재, 2 주철, 3 숯, 4 궁륭, 5 천사상
+float SealRim;        // 왕묘 중앙 문장을 둘러싼 받침돌
+float Weather;        // 1 석재, 2 주철, 3 숯, 4 궁륭, 5 천사상, 6 석관, 7 금장, 8 직물, 9 문장
 float3 Braziers[6];   // 화로 중심 xy, 점화 세기
 float SurfaceTime;
 float FloorIndex;
@@ -95,6 +96,7 @@ struct VSOut
     float3 Nrm : TEXCOORD1;
     float4 Tan : TEXCOORD2;
     float3 Iso : TEXCOORD3;   // (Tx, Ty, Z)
+    float3 Rest : TEXCOORD4;  // 흔들기 전 위치에 석관의 녹물과 금박 무늬를 고정
 };
 
 VSOut MainVS(VSIn i)
@@ -103,6 +105,7 @@ VSOut MainVS(VSIn i)
     float tx = i.Pos.x;
     float ty = -i.Pos.y;
     float z = i.Pos.z;
+    o.Rest = float3(tx,ty,z);
     // 고정쇠를 축으로 아래쪽만 흔든다. 세 패스에서 같은 변위를 쓴다.
     if (Swing > .5)
     {
@@ -320,6 +323,113 @@ float3 MournerWear(float3 p, float exposure)
     return float3(smoothstep(.27,.62,flake),damp,grain.x);
 }
 
+float4 PhaseColor(VSOut i, float4 c)
+{
+    if (SealRed > 0.0)
+    {
+        // 문장의 금실만 물들인다. 바탕 천과 금속의 닳은 결은 그대로 남긴다.
+        float gold = smoothstep(0.035, 0.21, c.r - c.b) * smoothstep(0.08, 0.34, c.r);
+        float3 crimson = float3(c.r * 1.62, c.g * 0.075, c.b * 0.19);
+        c.rgb = lerp(c.rgb, crimson, gold * SealRed);
+    }
+    if (Rupture.y > 0 && i.Iso.z < .21 && i.Nrm.z > .5)
+    {
+        float2 delta = i.Iso.xy-(IsoN-1)*.5;
+        float dist = length(delta);
+        float3 seam = tex2Dlod(VeinSampler,float4(delta/26+.5,0,0)).rgb;
+        float growth = smoothstep(0,1.4,Rupture.x*10-dist)*saturate(Rupture.y*2);
+        float pulse = pow(.5+.5*cos(dist*1.6-Rupture.x*4.5),4);
+        c.rgb *= 1-growth*seam.b*.88;
+        c.rgb += growth*(seam.r*float3(.54,.038,.057)*(.62+.52*pulse)+seam.g*(1-seam.b)*float3(.32,.22,.18));
+    }
+    return float4(c.rgb, 1);
+}
+
+// weather_coffin의 투영 폭과 봉인 띠 위치. 세로 면에서만 철녹이 빗물을 따라 흐른다.
+float3 EffigyColor(float3 c, VSOut i)
+{
+    float2 st = i.UV*1.8;
+    float3 age = MournerWear(i.Rest,abs(i.Tan.w));
+    float ripple = tex2D(WearSampler,st*float2(.72,.11)).b;
+    float x = abs(st.x+.055*(ripple-.47));
+    float band = min(abs(x-.92)*.61,min(abs(x-.29),abs(x-.60)));
+    float runoff = 1-smoothstep(.018,.090,band+.061*(age.x-.5));
+    float rust = runoff*smoothstep(.29,.62,ripple+.12*age.y)*(1-saturate(abs(i.Nrm.z)));
+    c *= lerp(float3(.69,.69,.66),float3(1.07,1.03,.98),age.x);
+    c = lerp(c,float3(.51,.475,.415),smoothstep(.65,1,age.x)*.43);
+    c *= lerp(float3(1,1,1),float3(.72,.79,.72),age.y);
+    c = lerp(c,float3(.282,.179,.111)*(.58+age.x),rust*.57);
+    return c * lerp(.18,1,abs(i.Tan.w)) * (1-.73*age.z);
+}
+
+// 손이 닿는 중앙과 금실 사이로 드러난 삼베. 벽에 건 천에는 위에서 흘러내린 얼룩을 남긴다.
+float3 VelvetColor(float3 c, float2 uv, float2 st, float patch, float flake, float floorCloth)
+{
+    float trail = 1-smoothstep(.055,.36,abs(uv.x-.49+.27*(patch-.48)));
+    float mold = smoothstep(.54,.71,patch+.20*(flake-.44));
+    float fray = smoothstep(.52,.72,patch+.155*trail*floorCloth+.24*(flake-.43));
+    float threads = tex2D(WearSampler,st*float2(.43,1.81)).b;
+    float3 backing = float3(.372,.238,.166)*(.48+threads*.98);
+    c *= float3(.86,.83,.78);
+    c = lerp(c,float3(.29,.175,.128)*(.48+flake),(.21+.24*trail*floorCloth));
+    c = lerp(c,backing,fray*.69);
+    c *= lerp(float3(1,1,1),float3(.79,.81,.74),mold);
+    return c * clamp(.94+1.23*(flake-.42),.57,1.23);
+}
+
+// 문장과 청동 테두리에 같은 위치의 금을 내고 그 아래 석판까지 잇는다.
+float RoyalFracture(float2 tile)
+{
+    float2 p = tile-(IsoN-1)*.5;
+    float2 uv = float2(tile.x+.36*tile.y,tile.y-.36*tile.x)/17;
+    float hair = tex2D(WearSampler,uv).r;
+    float chip = tex2D(WearSampler,p*.31).b-.48;
+    float2 s = float2(p.x+.48*p.y-1.73,p.y-.27*p.x-2.04);
+    s += .084*sin(p.yx*8)+.038*cos(p.yx*21)+.27*chip;
+    float fissure = 1-smoothstep(.005,.04,min(abs(s.x),abs(s.y)));
+    return max(hair,fissure*smoothstep(1.32,2.48,length(p)));
+}
+
+float4 RelicPS(VSOut i) : COLOR0
+{
+    Cutaway(i.Iso);
+    float4 c = MatColor;
+    if (HasDiffuse > .5) c *= tex2D(DiffuseSampler,i.UV);
+    if (Weather == 6)
+    {
+        c.rgb = EffigyColor(c.rgb,i);
+        return float4(c.rgb,1);
+    }
+
+    float3 p = i.Rest;
+    float ground = p.z < .11 ? 1 : 0;
+    float2 wall = float2(p.x-p.y,p.z)+(p.x+p.y)*float2(.16,-.1);
+    float2 st = lerp(wall,p.xy,ground);
+    float flake = FlakeHeight(st*lerp(.49,.29,ground));
+    float coarse = tex2D(WearSampler,st*lerp(float2(.22,.074),float2(.094,.094),ground)).b;
+    float fine = tex2D(WearSampler,st*.47).b;
+    float patch = coarse + .62*(fine-.48);
+    float loss = smoothstep(.48,.636,patch+.39*(flake-.42));
+    if (Weather == 8)
+        c.rgb = VelvetColor(c.rgb,i.UV,st,patch,flake,ground);
+    else if (Weather == 7)
+    {
+        float3 bronze = lerp(float3(.27,.134,.062),float3(.13,.164,.128),smoothstep(.42,.7,patch));
+        c.rgb = lerp(c.rgb*float3(.79,.75,.67),bronze*(.56+flake),loss);
+        c.rgb *= .66+.58*flake;
+    }
+    else
+    {
+        float3 undercoat = lerp(float3(.184,.073,.048),float3(.20,.181,.15),ground);
+        float gold = smoothstep(.04,.26,c.r-c.b);
+        c.rgb = lerp(c.rgb*lerp(.90,.95,ground),undercoat*(.52+flake),loss*gold*lerp(.73,.64,ground));
+        c.rgb *= .68+.66*flake;
+    }
+    if (ground > .5 && Weather != 8)
+        c.rgb *= 1-.87*RoyalFracture(p.xy);
+    return PhaseColor(i,c);
+}
+
 float4 ColorPS(VSOut i) : COLOR0
 {
     Cutaway(i.Iso);
@@ -399,24 +509,9 @@ float4 ColorPS(VSOut i) : COLOR0
         float lip = edge*saturate((ddy(film)+0.42*ddx(film))*6)*(1-smoothstep(0.13,0.45,fwidth(film)));
         c.rgb += float3(0.34,0.39,0.43)*lip;
     }
-    if (SealRed > 0.0)
-    {
-        // 문장의 금실만 물들인다. 바탕 천과 금속의 닳은 결은 그대로 남긴다.
-        float gold = smoothstep(0.035, 0.21, c.r - c.b) * smoothstep(0.08, 0.34, c.r);
-        float3 crimson = float3(c.r * 1.62, c.g * 0.075, c.b * 0.19);
-        c.rgb = lerp(c.rgb, crimson, gold * SealRed);
-    }
-    if (Rupture.y > 0 && i.Iso.z < .21 && i.Nrm.z > .5)
-    {
-        float2 delta = i.Iso.xy-(IsoN-1)*.5;
-        float dist = length(delta);
-        float3 seam = tex2Dlod(VeinSampler,float4(delta/26+.5,0,0)).rgb;
-        float growth = smoothstep(0,1.4,Rupture.x*10-dist)*saturate(Rupture.y*2);
-        float pulse = pow(.5+.5*cos(dist*1.6-Rupture.x*4.5),4);
-        c.rgb *= 1-growth*seam.b*.88;
-        c.rgb += growth*(seam.r*float3(.54,.038,.057)*(.62+.52*pulse)+seam.g*(1-seam.b)*float3(.32,.22,.18));
-    }
-    return float4(c.rgb, 1);
+    if (SealRim > .5 && i.Iso.z < .025 && abs(length(i.Iso.xy-(IsoN-1)*.5)-3.56) < .4)
+        c.rgb *= 1-.87*RoyalFracture(i.Iso.xy);
+    return PhaseColor(i,c);
 }
 
 float4 GroundPS(VSOut i) : COLOR0
@@ -450,9 +545,16 @@ float4 NormalPS(VSOut i) : COLOR0
     float luma = HasDiffuse > 0.5 ? dot(tex2D(DiffuseSampler, uv).rgb, float3(0.299, 0.587, 0.114)) : 0.44;
     float wear = smoothstep(Roughness.z, Roughness.w, luma);
     float roughness = lerp(Roughness.x, Roughness.y, wear);
-    if (Weather == 5)
+    if (Weather >= 7)
     {
-        float3 age = MournerWear(i.Iso,abs(i.Tan.w));
+        float2 st = i.Rest.z < .11 ? i.Rest.xy : float2(i.Rest.x-i.Rest.y,i.Rest.z);
+        float wearMask = tex2D(WearSampler,st*.22).b;
+        roughness = Weather == 8 ? lerp(.72,.87,wearMask)
+                                  : lerp(roughness,.81,smoothstep(.34,.63,wearMask));
+    }
+    else if (Weather == 5 || Weather == 6)
+    {
+        float3 age = MournerWear(i.Rest,abs(i.Tan.w));
         roughness = lerp(.86,.61,age.y*age.x);
     }
     else if (Weather == 4)
@@ -469,7 +571,7 @@ float4 NormalPS(VSOut i) : COLOR0
     if (HasNormal > 0.5)
     {
         float3 t = normalize(i.Tan.xyz - n * dot(i.Tan.xyz, n));
-        float3 b = cross(n, t) * (Weather == 5 ? sign(i.Tan.w) : i.Tan.w);
+        float3 b = cross(n, t) * sign(i.Tan.w);
         float3 ts = tex2D(NormalSampler, uv).rgb * 2.0 - 1.0;
         roughness += 0.10 * saturate(dot(ts.xy, ts.xy) * 3.0);
         // 닳은 모서리에서만 횃불의 방향이 또렷이 읽히게 한다. 평평한 면의 잔결은 유지한다.
@@ -512,6 +614,15 @@ technique Color
     {
         VertexShader = compile VS_SHADERMODEL MainVS();
         PixelShader = compile PS_SHADERMODEL ColorPS();
+    }
+};
+
+technique Relic
+{
+    pass P0
+    {
+        VertexShader = compile VS_SHADERMODEL MainVS();
+        PixelShader = compile PS_SHADERMODEL RelicPS();
     }
 };
 

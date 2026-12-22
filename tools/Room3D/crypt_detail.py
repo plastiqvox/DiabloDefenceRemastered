@@ -265,7 +265,7 @@ def write_model(out, name, me, visibility=None):
     verts = np.column_stack((values(me.vertices, 'co', 3)[ids], values(me.loops, 'normal', 3),
                              values(me.loops, 'tangent', 3), values(me.loops, 'bitangent_sign', 1),
                              values(me.uv_layers.active.data, 'uv', 2)))
-    # 천사상만 접선 w의 절댓값에 정점별 차폐를 담고, 바이탱젠트 부호는 유지한다.
+    # 천사상과 매달린 석관은 접선 w의 절댓값에 정점별 차폐를 담고, 바이탱젠트 부호는 유지한다.
     if visibility is not None:
         verts[:,9] *= np.asarray(visibility)[ids]
     if not np.isfinite(verts).all():

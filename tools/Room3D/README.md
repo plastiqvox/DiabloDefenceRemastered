@@ -29,12 +29,24 @@
 
 윗벽은 돌마다 높이와 돌출 깊이, 깨진 모서리를 달리하고 뒤에 속돌을 댄다. `RoomMesh.fx`의 `VaultWear`는 방 좌표에 기존 석회암 박리 무늬와 습기 자국을 입힌다. 속돌의 그늘과 리브의 간접광은 궁륭의 기준 곡면에서 떨어진 거리로 계산하므로 `floor_sculpt.py`의 `vault`에서 곡률을 바꿀 때 두 식을 함께 맞춘다.
 
-천사상은 석관과 구분되는 `mourner` 재질을 쓴다. `weather_mourner`가 깃과 받침돌의 균열을 파고 후드 안쪽과 주름 사이에 빛이 얼마나 닿는지 미리 계산한다. `crypt_detail.py`는 접선 w의 부호를 유지하면서 절댓값에 이 값을 저장한다. `RoomMesh.fx`는 천사상에서만 부호와 가시율을 구분해 읽고, 윗벽과 같은 석회암 무늬에 물때를 더한다.
+천사상과 매달린 석관은 각각 `mourner`와 `effigy` 재질을 쓴다. `weather_mourner`가 깃과 받침돌의 균열을 파고 `weather_coffin`이 뚜껑과 돌 모서리를 깎는다. 두 모형 모두 `stone_shade`에서 오목한 곳에 빛이 얼마나 닿는지 미리 계산한다. `crypt_detail.py`는 접선 w의 부호를 유지하면서 절댓값에 이 값을 저장한다. 석관의 녹물은 조각의 UV와 흔들리기 전 좌표를 써서 사슬과 함께 움직인다.
 
-`floor_sculpt.py`는 `crypt_detail.py`의 조각 도구로 원형 일곱 개를 굽는다. 아래 명령 끝에 `mourner`, `coffin`, `standard`, `aisle`, `roots`, `creep`, `vault` 중 필요한 이름만 붙여도 된다. 게임에서 `RoomCarvings.Dress`가 배치하므로 기존 방 파일은 다시 굽지 않아도 된다.
+`floor_sculpt.py`는 `crypt_detail.py`의 조각 도구로 원형 열 개를 굽는다. 아래 명령 끝에 필요한 이름만 붙여도 된다. `mourner`, `coffin`, `standard`, `aisle`, `roots`, `creep`, `vault`는 게임에서 `RoomCarvings.Dress`가 층에 맞춰 배치한다.
 
 ```sh
 blender -b --factory-startup --python-exit-code 1 -P tools/Room3D/floor_sculpt.py -- src/DiabloDefenceRemastered/OwnAssets/r3d/crypt
+```
+
+## 부러진 기둥과 왕실 장식
+
+부러진 기둥은 받침과 몸통(`stump`), 옆으로 쓰러진 두 토막(`splinter`), 머리돌(`fallen_cap`)을 따로 배치한다. CRY1 재질 12번은 방의 `rubble` 버퍼에 합친다. `broken_pillar`는 이전 돌 배치의 난수 순서를 유지해 다른 석관, 벽과 잔해 위치가 바뀌지 않도록 한다.
+
+왕묘의 융단과 깃발은 방 메시에 해진 가장자리를 만들고, 중앙 문장 둘레의 황동 띠에는 받침돌이 드러나는 틈을 둔다. `RoomMesh.fx`의 `Relic`에서 직물의 탈색과 금박 마모를 계산한 뒤 `PhaseColor`에서 아르켄의 남은 체력과 페이즈에 따라 문장과 균열을 물들인다.
+
+기존 방을 갱신할 때는 위 원형 생성 명령을 먼저 실행하고, 다음 명령으로 기둥이 있는 일반 방 네 곳과 거울판, 왕묘를 다시 굽는다. 한 번 갱신하면 원형 조형만 바꿀 때는 해당 `.bin`만 다시 굽는다.
+
+```sh
+BLENDER=blender sh tools/Room3D/build_rooms.sh src/DiabloDefenceRemastered/Assets/r3d/tex cathedral_room_a cathedral_room_b cathedral_room_e cathedral_room_f cathedral_arena
 ```
 
 ## 납골당 조각과 방 이동 (2026-12-14)

@@ -45,6 +45,7 @@ public sealed class RoomMesh : IDisposable
     private RoomMesh(List<Part> parts, List<Texture2D> owned, (List<XnaVector3> Torches, List<WallLeak> Leaks, List<XnaVector3> Candles) marks, int textureOverrides)
     {
         _parts = parts;
+        IsRoyal = parts.Exists(p => p.Name == "royal_seal");
         FlakedStone = parts.Find(p => p.Name == RoomMeshRenderer.FrontPart)?.Diffuse;
         _owned = owned;
         Torches = marks.Torches;
@@ -55,6 +56,7 @@ public sealed class RoomMesh : IDisposable
 
     public IReadOnlyList<Part> Parts => _parts;
     internal int Floor { get; private init; }
+    internal bool IsRoyal { get; }
     internal Texture2D? FlakedStone { get; }
 
     /// <summary>
@@ -393,7 +395,7 @@ public sealed class RoomMeshRenderer : IDisposable
         p["ParallaxRange"]?.SetValue(new Microsoft.Xna.Framework.Vector2(ParallaxLow, ParallaxHigh));
         p["CutPos"]?.SetValue(_cutFoot is { } cf ? new XnaVector3(cf.X, cf.Y, 1f) : XnaVector3.Zero);
         p["CutPx"]?.SetValue(_cutPx);
-        _fx.CurrentTechnique = _fx.Techniques[pass.ToString()];
+        var technique = _fx.Techniques[pass.ToString()];
         device.BlendState = BlendState.Opaque;
         device.DepthStencilState = DepthStencilState.Default;
         device.RasterizerState = RasterizerState.CullNone;
@@ -409,17 +411,28 @@ public sealed class RoomMeshRenderer : IDisposable
             p["Roughness"]?.SetValue(Roughness(part.Name));
             p["Wet"]?.SetValue(part.Name == "floor" ? 1f : 0f);
             p["Rubble"]?.SetValue(part.Name == "rubble" && mesh.FlakedStone is not null ? 1f : 0f);
-            p["Weather"]?.SetValue(part.Name switch
+            var weather = part.Name switch
             {
-                "wall" or "front" or "trim" or "ledge" or "rubble" or "effigy" => 1f,
+                "wall" or "front" or "trim" or "ledge" or "rubble" => 1f,
                 "iron" or "links" => 2f,
                 "coals" => 3f,
                 "vault" => 4f,
                 "mourner" => 5f,
+                "effigy" => 6f,
+                "gilt" when mesh.IsRoyal => 7f,
+                "ormolu" when mesh.Floor is 2 or 3 => 7f,
+                "pall" or "runner" or "royal_velvet" or "front_velvet" => 8f,
+                "emblem" or "royal_seal" or "front_seal" => 9f,
                 _ => 0f
-            });
+            };
+            p["Weather"]?.SetValue(weather);
+            _fx.CurrentTechnique = pass == Pass.Color && weather >= 6f ? _fx.Techniques["Relic"] : technique;
             p["MatColor"]?.SetValue(part.Color);
-            if (pass == Pass.Color) p["SealRed"]?.SetValue(part.Name is "royal_seal" or "front_seal" ? sealRed : 0f);
+            if (pass == Pass.Color)
+            {
+                p["SealRed"]?.SetValue(part.Name is "royal_seal" or "front_seal" ? sealRed : 0f);
+                p["SealRim"]?.SetValue(mesh.IsRoyal && part.Name == "trim" ? 1f : 0f);
+            }
             p["HasDiffuse"]?.SetValue(part.Diffuse is null ? 0f : 1f);
             p["HasNormal"]?.SetValue(part.Normal is null ? 0f : 1f);
             if (part.Diffuse is not null) p["DiffuseTexture"]?.SetValue(part.Diffuse);

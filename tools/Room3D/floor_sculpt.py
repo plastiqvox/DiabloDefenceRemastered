@@ -10,11 +10,72 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from crypt_detail import Carving, X, Y, Z, write_model
+from crypt_detail import Carving, X, Y, Z, radial, write_model
 
 # CRY1 0~2는 기존 벽·금속용. 벽에 부착할 때 앞면은 -Y, 밑은 Z=0.
-MATERIALS = ('wall', 'gilt', 'iron', 'effigy', 'ormolu', 'links', 'pall', 'emblem', 'briar', 'runner', 'vault', 'mourner')
-STONE, GOLD, IRON, CLOTH, SEAL, ROOT, RUG, VAULT, MOURNER = range(3, len(MATERIALS))
+MATERIALS = ('wall', 'gilt', 'iron', 'effigy', 'ormolu', 'links', 'pall', 'emblem', 'briar', 'runner', 'vault', 'mourner', 'rubble')
+STONE, GOLD, IRON, CLOTH, SEAL, ROOT, RUG, VAULT, MOURNER, RUBBLE = range(3, len(MATERIALS))
+
+
+def fracture(c, foot, height, phase):
+    # 부러진 쪽은 세로 홈 한쪽이 떨어져 나가 거친 속돌이 드러난다.
+    rows = []
+    for t,r in ((0,.94),(.07,1),(.37,1),(.67,.99),(.91,.98),(1,.92),(1,.76),(1,.44),(1,.14)):
+        row = []
+        for i in range(48):
+            a = tau*i/48
+            flute = (.083,.014,0,.014)[i%4]*min(1,t*5+.35)*r**4
+            loss = .10*max(0,cos(a+phase)*3-2)*t*t
+            p = radial(a)*((.326-flute-loss)*r)
+            fault = .46*p.x-.24*p.y+.047*sin(18*p.y+phase)+.022*cos(29*p.x+phase)
+            p.z = foot + t*height + t**3*(fault - 1.37*loss*r)
+            row.append(p)
+        rows.append(row)
+    c.loft(rows,RUBBLE,sharp=(4,5))
+
+
+def stump(c):
+    c.turn([(0,.463),(.11,.465),(.17,.415),(.21,.413),(.265,.366)],
+           RUBBLE,24,square=True,sharp=(1,2,3))
+    c.turn([(.26,.354),(.31,.432),(.368,.43),(.41,.325),(.46,.313),(.49,.369),(.53,.35)],
+           RUBBLE,24,sharp=(2,4,5))
+    fracture(c,.515,.89,1.05)
+
+
+def splinter(c):
+    fracture(c,-.215,.448,2.13)
+
+
+def fallen_cap(c):
+    c.turn([(0,.29),(.05,.338),(.11,.358),(.16,.42),(.21,.424)], RUBBLE, 24, 8, .11)
+    c.turn([(.18,.408),(.223,.465),(.29,.465),(.32,.407)], RUBBLE,24,square=True,sharp=(1,2))
+
+
+def break_stone(mesh, design):
+    # 온전한 기둥의 세로 홈이 읽히도록 결을 길게 편다. 파단면에만 잔 요철을 더한다.
+    for loop in mesh.uv_layers.active.data:
+        loop.uv.x *= .83
+        loop.uv.y *= .52
+    normals = [v.normal.copy() for v in mesh.vertices]
+    for vertex in mesh.vertices:
+        p = vertex.co
+        x,y,z = p
+        if design is fallen_cap or (design is stump and z < .26):
+            chip = max(0, x-y-.54+.054*sin(21*z+9*y))
+            p.x -= .39*chip
+            p.y += .61*chip
+            p.z -= .29*chip
+        if design is stump and z < .54:
+            continue
+        gap = x+.06-.19*y+.034*sin(16*y+9*z)+.014*cos(44*y-18*z)
+        bite = max(0,1-abs(gap)/.039)
+        if design is stump:
+            bite *= min(1,(z-.54)*2.4)
+        normal = normals[vertex.index]
+        cut = max(0,normal.z)*min(1,max(0,(z-1.02)*4 if design is stump else z*6))
+        grain = .015*sin(71*x+43*y)+.012*cos(54*y-19*x)
+        p += normal * (cut*grain-.052*bite)
+    mesh.update()
 
 
 def body(c, sections, folds):
@@ -104,8 +165,12 @@ def weather_mourner(mesh):
             hollow = max(0,1-(x/.235)**2-((z-2.52)/.27)**2)
             v.co.y += .19*hollow*min(1,(-y-.18)*4)
             visibility[v.index] -= .76*min(1,hollow*2)
-    bm.normal_update()
+    return stone_shade(mesh,bm,MOURNER,visibility)
+
+
+def stone_shade(mesh,bm,material,visibility):
     # 근거리에서 다른 돌에 막힌 만큼 때가 남는다. 법선 뒤쪽과 멀리 떨어진 면은 제외한다.
+    bm.normal_update()
     tree = BVHTree.FromBMesh(bm)
     # 구면에 고르게 분포한 방향 중 정점 앞쪽의 반구만 사용한다.
     rays = []
@@ -113,7 +178,7 @@ def weather_mourner(mesh):
         t, a = (j+.5)/24-1, j*pi*(3-sqrt(5))
         rays.append(Vector((sqrt(1-t*t)*cos(a),sqrt(1-t*t)*sin(a),t)))
     for v in bm.verts:
-        if v.link_faces[0].material_index != MOURNER:
+        if v.link_faces[0].material_index != material:
             continue
         origin = v.co + v.normal*.006
         total = shade = 0
@@ -176,6 +241,37 @@ def coffin(c):
         c.rib([Vector((cos(i*pi/8)*r,-.46,.417+sin(i*pi/8)*r)) for i in range(16)], Y,.035,GOLD,True)
 
 
+def weather_coffin(mesh):
+    # 뚜껑과 발치의 깨진 귀, 봉인 띠 아래로 이어지는 금. 수의상의 윤곽은 보존한다.
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    visibility = [1.0]*len(bm.verts)
+    for v in bm.verts:
+        if v.link_faces[0].material_index != STONE:
+            continue
+        x,y,z = v.co
+        loss = max(0,x-y-1.41+.042*sin(37*z))
+        v.co.x -= .54*loss
+        v.co.y += .46*loss
+        if y < -.22:
+            line = x+.43+.34*z+.038*sin(13*z)+.018*sin(37*z)
+            split = max(0,1-abs(line)/.054)
+            v.co.y += .056*split
+            visibility[v.index] *= 1-.63*split
+        if x < -.9:
+            v.co.z -= .13*max(0, -x-y-1.23)*max(0,1-abs(z-.71)*6)
+    # 8각 단면의 긴 면에 결이 늘어지지 않도록 돌의 실제 길이로 UV를 잡는다.
+    uv = bm.loops.layers.uv.active
+    bm.normal_update()
+    for f in bm.faces:
+        if f.material_index != STONE: continue
+        axis = max(range(3),key=lambda j:abs(f.normal[j]))
+        for lp in f.loops:
+            x,y,z = lp.vert.co
+            lp[uv].uv = ((y if axis==0 else x)/1.8, (y if axis==2 else z)/1.8)
+    return stone_shade(mesh,bm,STONE,visibility)
+
+
 def cloth(c, at, nx, ny, mat, uv):
     rows = [[c.bm.verts.new(at(i/nx,j/ny)) for i in range(nx+1)] for j in range(ny+1)]
     for j in range(ny):
@@ -197,11 +293,16 @@ def standard(c):
         fall = 2.53-.51*abs(t)-.15*sin(25*u)-.04*sin(49*u)
         for cut in (.136,.307,.735,.86):
             fall -= .47*max(0,1-52*abs(u-cut))
-        return Vector((.817*t+.09*v*v, -.051-.056*cos(u*18+v*1.8)-.023*sin(u*32+v*3)-.12*v*v,
+        fray = .023*sin(57*v+7*u)+.057*max(0,1-13*abs(v-.64+.37*u))
+        return Vector((.817*t+.09*v*v-t**9*fray, -.051-.056*cos(u*18+v*1.8)-.023*sin(u*32+v*3)-.12*v*v,
                        2.774-2.14*v-(fall-2.25)*v**5))
     cloth(c,drape,72,14,CLOTH,lambda u,v:(u,1-v))
     for u in (.047,.953):
         c.rib([drape(u,j/18)-Y*.013 for j in range(19)],Y,.018,GOLD)
+    for u in (.12,.15,.31,.317,.707,.725,.88):
+        tip = drape(u,1)
+        c.rib([tip+Z*.064,tip,tip-Z*.073,tip+X*.016-Z*(.12+.061*sin(u*95))],
+              Y,[.01,.015,.008,.003],CLOTH)
     # 문장만 둥글게 잘라낸다. 판의 사각 귀퉁이가 벨벳을 가리지 않는다.
     def oval(u,v):
         a,b = u*2-1,v*2-1
@@ -239,11 +340,14 @@ def aisle(c):
     # 왕묘로 이어지는 헤진 융단. 돌이 드러나는 가장자리는 실루엣 자체를 도려낸다.
     def strip(u,v):
         edge = .10*sin(39*v)+.054*cos(112*v)+.02*sin(234*v)
+        bite = sum(depth*max(0,1-abs(v-pos)/width) for pos,width,depth in
+                   ((.16,.024,.26),(.38,.018,-.32),(.61,.048,.22),(.84,.019,-.36)))
+        edge += max(0,bite) if u<.5 else min(0,bite)
         x = (2*u-1)*1.30+abs(2*u-1)**4*edge
         y = 8.25*v-.21*abs(2*u-1)**2+.15*cos(31*u)*(1-v)**4
         y += (1-v)**4*(.68*max(0,1-28*abs(u-.21))+.42*max(0,1-24*abs(u-.73)))
         return Vector((x,y,.020+.007*sin(54*v+u*5)+.014*cos(u*34+v*21)**4*abs(2*u-1)**3))
-    cloth(c,strip,32,72,RUG,lambda u,v:(u,v*1.7))
+    cloth(c,strip,32,106,RUG,lambda u,v:(u,v*1.7))
 
 
 def creep(c):
@@ -387,15 +491,19 @@ if __name__ == '__main__':
     out = Path(args[0])
     out.mkdir(parents=True, exist_ok=True)
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    for design, strength, budget in [(mourner,.043,43600),(coffin,.022,55000),(standard,.007,18100),
+    for design, strength, budget in [(mourner,.043,43600),(coffin,.032,61000),(standard,.007,19100),
                                       (roots,.022,29700),(aisle,.002,12400),(creep,.014,23800),
-                                      (vault,.072,37800)]:
+                                      (vault,.072,37800),(stump,.032,29000),(splinter,.043,14300),
+                                      (fallen_cap,.045,12800)]:
         if len(args)>1 and design.__name__ not in args[1:]:
             continue
         c = Carving()
         design(c)
         name = design.__name__
         mesh = c.finish(name,strength,budget,materials=MATERIALS)
+        if design in (stump,splinter,fallen_cap):
+            break_stone(mesh,design)
         finish_faces(mesh)
-        visibility = weather_mourner(mesh) if design is mourner else None
+        weather = {mourner:weather_mourner,coffin:weather_coffin}.get(design)
+        visibility = weather(mesh) if weather else None
         write_model(out,name,mesh,visibility)

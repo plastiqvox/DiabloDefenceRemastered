@@ -976,48 +976,6 @@ def door(cells, along_y):
     stone_bm(bm, uvl, lo, hi, chip=0.04, bevel=0.03)
     mesh_obj(f'doorlintel{min(xs)}_{min(ys)}', bm, TRIM)
 
-def drum_stack(bm, uvl, x, y, top, jagged):
-    """기둥 몸통: 받침 돌 둘 + 0.3..top 까지 돌 원통(8각, 조금씩 비틀고 이 빠짐). jagged 면 맨 위 원통 윗면을 비스듬히 깨진 모양으로."""
-    stone_bm(bm, uvl, (x - 0.46, y - 0.46, 0.0), (x + 0.46, y + 0.46, 0.16)); stone_bm(bm, uvl, (x - 0.4, y - 0.4, 0.16), (x + 0.4, y + 0.4, 0.3))
-    z = 0.3
-    while z < top - 0.03:
-        h = min(rnd.uniform(0.28, 0.42), top - z)
-        if top - (z + h) < 0.15: h = top - z
-        last = z + h >= top - 0.03
-        r = bmesh.ops.create_cone(bm, cap_ends=True, segments=8, radius1=0.33 + rnd.uniform(-0.02, 0.01), radius2=0.33 + rnd.uniform(-0.02, 0.01), depth=h - 0.02)
-        rot = rnd.uniform(0, 0.8); cz = z + h / 2
-        if last and jagged:
-            topf = [f for f in {f for v in r['verts'] for f in v.link_faces} if all(v.co.z > 0 for v in f.verts)]
-            pk = bmesh.ops.poke(bm, faces=topf)
-            tilt = Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), 0)).normalized() * 0.5
-            for v in r['verts'] + pk['verts']:
-                if v.co.z > 0: v.co.z += -(v.co.x * tilt.x + v.co.y * tilt.y) - rnd.uniform(0.0, 0.16) - (0.1 if v in pk['verts'] else 0.0)
-            vs = list({v for v in r['verts'] + pk['verts']})
-        else:
-            vs = r['verts']
-        for v in vs:
-            vx, vy = v.co.x, v.co.y
-            v.co = Vector((x + vx * math.cos(rot) - vy * math.sin(rot) + rnd.uniform(-0.012, 0.012), y + vx * math.sin(rot) + vy * math.cos(rot) + rnd.uniform(-0.012, 0.012), cz + v.co.z))
-        if rnd.random() < 0.5:
-            v = rnd.choice(r['verts']); v.co += (Vector((x, y, cz)) - v.co) * rnd.uniform(0.2, 0.4)
-        bm.normal_update()
-        for f in {f for v in vs for f in v.link_faces}:
-            ax = max(range(3), key=lambda i: abs(f.normal[i]))
-            for lp in f.loops:
-                pp = lp.vert.co; uu, ww = {0: (pp.y, pp.z), 1: (pp.x, pp.z), 2: (pp.x, pp.y)}[ax]; lp[uvl].uv = (uu / 2.4 + rot, ww / 2.4 + cz)
-        z += h
-
-def lying_drum(bm, uvl, cx, cy, ang, length, rad=0.32):
-    """쓰러진 기둥 토막(옆으로 누운 8각 원통, 바닥에 조금 박힘)."""
-    r = bmesh.ops.create_cone(bm, cap_ends=True, segments=8, radius1=rad, radius2=rad * rnd.uniform(0.94, 1.0), depth=length)
-    ca, sa = math.cos(ang), math.sin(ang)
-    for v in r['verts']:
-        lx, ly, lz = v.co
-        v.co = Vector((cx + lz * ca - lx * sa + rnd.uniform(-0.01, 0.01), cy + lz * sa + lx * ca + rnd.uniform(-0.01, 0.01), rad * 0.9 + ly))
-    if rnd.random() < 0.7:
-        v = rnd.choice(r['verts']); v.co += (Vector((cx, cy, rad * 0.9)) - v.co) * rnd.uniform(0.2, 0.4)
-    face_uv(bm, {f for v in r['verts'] for f in v.link_faces}, uvl, 2.4, (rnd.random(), rnd.random()))
-
 def open_spot(x, y, offs):
     """(x, y) 둘레 후보 중 막히지 않은 바닥 칸 자리."""
     out = []
@@ -1027,22 +985,49 @@ def open_spot(x, y, offs):
     return out
 
 def broken_pillar(tx, ty):
-    """무너진 기둥(2026-11-24 "낮고 뭉툭"): 1.3~1.8 높이에서 비스듬히 깨진 몸통 + 둘레 바닥에 쓰러진 토막 둘·떨어진 머리돌·부스러기."""
+    """조각 원형에 방마다 기울기와 높이를 다르게 준다. 이전 돌 배치와 같은 만큼만 방 난수를 소비한다."""
     x, y = tx, -ty
-    bm = bmesh.new(); uvl = bm.loops.layers.uv.verify()
-    drum_stack(bm, uvl, x, y, rnd.uniform(1.3, 1.8), True)
-    mesh_obj(f'drumb{tx}{ty}', bm, WALL)
+    def old_slab():
+        # 받침과 머리돌의 모따기 정점 24개, 파손 판정, UV 시작점.
+        for _ in range(24*3): rnd.random()
+        if rnd.random() < .3:
+            rnd.randrange(24)
+            rnd.random()
+        rnd.random()
+        rnd.random()
+
+    def old_drum(last, dent):
+        # 옛 8각 돌의 양쪽 테두리와 맨 위 파단면의 중앙점.
+        for _ in range(2*16 + (2+9+2 if last else 0)): rnd.random()
+        if rnd.random() < dent:
+            rnd.randrange(16)
+            rnd.random()
+
+    top = rnd.uniform(1.3,1.8)
+    old_slab()
+    old_slab()
+    z = .3
+    while z < top-.03:
+        z += rnd.uniform(.28,.42)
+        if top-z < .15: z = top
+        rnd.random()
+        rnd.random()
+        angle = rnd.uniform(0,.8)
+        old_drum(z == top, .5)
+    carving('stump', (x,y,0), (1,1,top/1.55), rot=(0,0,angle-.7))
     spots = open_spot(x, y, [(1.15, -0.2), (0.3, -1.15), (-1.1, -0.35), (1.0, 0.75), (-0.4, 1.1), (1.2, -1.1), (-1.1, -1.0)])
-    bm = bmesh.new(); uvl = bm.loops.layers.uv.verify()
-    for (px, py) in spots[:2]:
-        lying_drum(bm, uvl, px, py, rnd.uniform(0, math.pi), rnd.uniform(0.32, 0.42))
-    if bm.verts: mesh_obj(f'drumf{tx}{ty}', bm, WALL)
-    else: bm.free()
+    for i,(px,py) in enumerate(spots[:2]):
+        ang, length = rnd.uniform(0,math.pi), rnd.uniform(.32,.42)
+        radius = rnd.uniform(.94,1)
+        old_drum(False,.7)
+        roll = rnd.random()*math.tau
+        rnd.random()
+        carving('splinter', (px,py,.285), (radius,radius,length/.41), (math.pi/2,roll,ang+(i+.5)*math.pi))
     if len(spots) > 2:
         px, py = spots[2]
-        bm = bmesh.new(); uvl = bm.loops.layers.uv.verify()
-        stone_bm(bm, uvl, (-0.42, -0.42, 0.0), (0.42, 0.42, 0.15)); stone_bm(bm, uvl, (-0.48, -0.48, 0.15), (0.48, 0.48, 0.3), chip=0.06)
-        mesh_obj(f'pcap{tx}{ty}', bm, WALL, loc=(px, py, 0.12), rot=(rnd.uniform(0.25, 0.4), rnd.uniform(-0.15, 0.15), rnd.uniform(0, 6.28)))
+        old_slab()
+        old_slab()
+        carving('fallen_cap', (px,py,.105), rot=(rnd.uniform(.25,.4),rnd.uniform(-.15,.15),rnd.uniform(0,6.28)))
     bm = bmesh.new(); uvl = bm.loops.layers.uv.verify()
     for (px, py) in spots[:3]:
         for k in range(5):
@@ -1563,13 +1548,42 @@ def common_vault():
             c = p + u*(0.67*scale) + v*(0.47*scale)
             candle_cluster(wax, wax_uv, c.x, c.y, 0.021, rnd.randint(3,6), 1)
 
+def royal_runner(u, v, length):
+    # 촛불이 놓인 바깥단만 불규칙하게 뜯어지도록 한다. 남은 금실의 폭은 UV로 유지한다.
+    rng = random.Random(f'hem:{v.x}:{v.y}')
+    cuts = [(rng.choice((-1,1)),rng.uniform(1.6,length),rng.uniform(.08,.33),rng.uniform(.09,.36))
+            for _ in range(21)]
+    def row(t):
+        pts = []
+        for side in (-1,1):
+            loss = .014 + rng.uniform(0,.041)
+            for edge,loc,width,depth in cuts:
+                if side == edge:
+                    loss += depth*max(0,1-abs(t-loc)/width)
+            loss = min(.43,loss)
+            for x in (1.56-loss,.97):
+                lift = .006
+                if x > 1 and t > 1.5:
+                    lift += .014*math.sin(t*5+side)**6 + .012*loss
+                pts.append((center+v*(2.6+t)+u*(x*side)+up*lift, (.5+side*x/3.12,t/6.24)))
+        return [pts[i] for i in (0,1,3,2)]
+
+    prev = row(0)
+    steps = math.ceil(length*12)
+    for i in range(1,steps+1):
+        curr = row(length*i/steps)
+        for j in range(3):
+            pts,uv = zip(prev[j],prev[j+1],curr[j+1],curr[j])
+            panel_face(VELVET, pts, uv)
+        prev = curr
+
 def royal_floor():
     # 어느 문으로 들어와도 묘실 중심이 보인다. 융단 끝은 원형 석재 테두리 밑으로 들어간다.
     for v in (Vector((1,0,0)), Vector((0,1,0)), Vector((-1,0,0)), Vector((0,-1,0))):
         u = v.cross(up)
         end = FRONT_IN-GATE_AT if v.x > 0 or v.y < 0 else GATE_AT-0.1
         length = end-2.6
-        panel(VELVET, center + v*(end-length/2) + up*0.006, u, v, 3.12, length, (0,0,1,length/6.24))
+        royal_runner(u,v,length)
         for d in (5.8, 11.8, 15.4):
             for side in (-1, 1):
                 p = center + v*d + u*(side*1.73)
@@ -1577,7 +1591,17 @@ def royal_floor():
                     candle_cluster(wax, wax_uv, p.x, p.y, 0, rnd.randint(4,7), 1)
     vault_band(MORTAR, 3.0, 3.97, 0.009, 64, 0, 1)
     vault_band(TRIM, 3.18, 3.93, 0.012, 32, 0.004, 10)
-    vault_band(GOLD, 3.76, 3.83, 0.016, 64, 0, 9)
+    # 황동 띠의 들뜬 조각 사이로 받침돌이 드러난다.
+    rng = random.Random('inlay')
+    for j in range(144):
+        if j in (12,13,41,69,92,93,94,117,134): continue
+        def edge(t):
+            a = math.tau*t/144
+            direction = Vector((math.cos(a),math.sin(a),0))
+            inset = .042*rng.random() if rng.random() < .34 else 0
+            return [center + direction*r*scale + up*.016 for r in (3.76+inset,3.83)]
+        a,b = edge(j),edge(j+1)
+        panel_face(GOLD,(a[1],b[1],b[0],a[0]),((0,0),(.16,0),(.16,.06),(0,.06)))
     # 문장이 화면 위쪽을 바라보도록 등각 축으로 45도 돌린다.
     crest(center + up*0.02, Vector((1,1,0)).normalized(), Vector((-1,1,0)).normalized(), 3.26)
     for i in range(8):
@@ -2086,12 +2110,16 @@ def royal_hall():
         # 가로 봉에 걸린 천. 세로 주름이 끝으로 갈수록 벌어지고 가운데 끝은 길게 늘어진다.
         u = up.cross(n)
         _cone(metal, c-u*(w/2+0.12), u, 0.045, 0.045, w+0.24)
+        rng = random.Random(f'banner:{tuple(c)}')
+        tears = [(rng.uniform(.05,.95),rng.uniform(.085,.22)) for _ in range(5)]
         def fold(s, t):
             f = (0.04+0.045*t)*math.sin(s*math.tau*3)
-            drop = t*(h - 0.32*abs(2*s-1))
+            hem = .023*math.sin(57*s)+.014*math.sin(119*s)
+            hem += max(d*max(0,1-abs(s-a)*26) for a,d in tears)
+            drop = t*(h - 0.32*abs(2*s-1) - h*hem)
             return c + u*((s-0.5)*w) + n*(f+0.04+t*0.05) - up*drop
-        for j in range(12):
-            a, b = j/12, (j+1)/12
+        for j in range(64):
+            a, b = j/64, (j+1)/64
             panel_face(FRONT_VELVET if front else VELVET, (fold(a,1), fold(b,1), fold(b,0), fold(a,0)), ((a,0),(b,0),(b,1),(a,1)))
         crest(c + n*0.17 - up*(h*0.38), u, up, w*0.32, front)
 
