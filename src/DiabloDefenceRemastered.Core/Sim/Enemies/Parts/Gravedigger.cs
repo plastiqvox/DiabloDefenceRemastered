@@ -145,6 +145,7 @@ public sealed class Gravedigger(GravediggerParams p) : IAbilityPart
         var from = ctx.Self.Pos;
         float distance = Vector2.Distance(from, target);
         if (!ctx.World.Nav.ProjectileLineClear(from, target)) return;
+        ctx.World.Presentation.Cue(new CueEvent(ctx.Tick, CueKind.GraveFlight, Vector2.Lerp(from, target, .65f), ctx.Self.Def, ctx.Self.Id));
         // 원형 예고의 중심이 착탄점, End는 투척 원점이다. 발사 후에는 시전자와 독립적으로 진행한다.
         ctx.World.Spawner.SpawnTelegraph(new TelegraphSpawn(null, TelegraphShape.Circle, target, from,
             Crater + ctx.World.Hero.Radius, .55f + distance * .001f, Faction.Enemy, ctx.Self.Id,

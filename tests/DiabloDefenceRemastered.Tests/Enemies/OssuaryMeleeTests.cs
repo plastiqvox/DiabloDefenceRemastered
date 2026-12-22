@@ -95,6 +95,7 @@ public sealed class OssuaryMeleeTests
         Assert.Equal("set_guard_broken", e.CurrentSprites.Id);
         Assert.Equal(e.Def.Sprites.Def.Clips.Attack!.FrameTime, e.CurrentSprites.Clips.Attack!.FrameTime);
         Assert.Equal(e.Def.Sprites.Def.BodyHeight, e.CurrentSprites.BodyHeight);
+        Assert.Single(t.World.Presentation.Cues.AsSpan().ToArray(), c => c.Kind == CueKind.GuardBlock && c.Source == e.Id);
         Assert.Single(t.World.Presentation.DamageNumbers.AsSpan().ToArray(), h => h.GuardBreak);
         Assert.Single(t.World.Presentation.Cues.AsSpan().ToArray(), c => c.Kind == CueKind.GuardBreak && c.Source == e.Id);
         t.Step(35);
@@ -213,7 +214,7 @@ public sealed class OssuaryMeleeTests
     [InlineData(false, true)]
     public void Second_zombie_strike_grabs_only_on_actual_hit(bool dodge, bool leave)
     {
-        var t = Wp4Defs.World(Wp4Data.Defs);
+        var t = Wp4Defs.World(Wp4Data.Defs, presentation: true);
         var e = Wp4Defs.Spawn(t, "zombie", t.Hero.Pos - Vector2.UnitX * 20);
         var ctx = new EnemyCtx(t.World, e);
         var attack = Assert.IsType<ChaseMelee>(e.Def.Behaviors[0].Instance);
@@ -229,6 +230,7 @@ public sealed class OssuaryMeleeTests
         if (dodge) t.Hero.BlinkInvulnTime = 1;
         Finish(ctx, attack, ref slot);
         new DamageResolveSystem().Tick(t.World);
+        Assert.Equal(!dodge && !leave, t.World.Presentation.Cues.AsSpan().ToArray().Any(c => c.Kind == CueKind.ZombieGrab));
         Assert.Equal(dodge || leave ? 0f : 1.1f, t.Hero.GrabTime);
     }
 

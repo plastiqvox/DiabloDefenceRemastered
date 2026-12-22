@@ -132,6 +132,8 @@ public sealed class PatternAbility : IAbilityPart
         action.BeginTick = ctx.Tick;
         ctx.PlayClip(Clip, Def.Cooldown is { } c ? ctx.Cooldown(c) : 0f, Def.Id);
         if (Def.Telegraph is { Time: > 0f } tel) Telegraph(ctx, tel, action.Dir);
+        if (self.Def.Id == "skeleton_king" && self.PhaseIdx > 0 && !self.TendrilBroken && Def.Id is "lash" or "venom")
+            ctx.World.Presentation.Cue(new CueEvent(ctx.Tick, CueKind.ArkenEye, self.Pos, self.Def, self.Id));
         if (_committedShots && Def.Id == "piercing_shot")
             ctx.World.Presentation.Cue(new CueEvent(ctx.Tick, CueKind.IsellaDraw, self.Pos, self.Def, self.Id));
         if (Def.Id is "judgment" or "last_judgment")

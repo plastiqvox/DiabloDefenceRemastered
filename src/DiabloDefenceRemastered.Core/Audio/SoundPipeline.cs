@@ -4,6 +4,8 @@ namespace DiabloDefenceRemastered.Core.Audio;
 public interface ISoundSink
 {
     void Play(in SoundPlay play);
+    void StopFuse(EntityId source) { }
+    void SetCombatMix(float monsters, float effects, float dialogue) { }
     void StopDialogue() { }
     void StartLoop(SoundDef sound);
     void StopLoop(SoundDef sound);
@@ -23,6 +25,7 @@ public sealed class SoundPipeline
     private readonly BossDialogue _dialogue;
     private readonly SoundRouter _router;
     private readonly SoundMixer _mixer;
+    private readonly CreatureSounds _creatures = new();
     private readonly HazardLoops _loops;
     private readonly ISoundSink? _sink;
     private readonly List<SoundDef> _started = [];
@@ -51,6 +54,8 @@ public sealed class SoundPipeline
     private long _subtitleTicks;
     private IReadOnlyList<DialogueCaption> _captions = [];
     private int _elapsed, _next;
+    private long _warningUntil, _lockUntil;
+    private float _monsters = 1f, _effects = 1f, _speech = 1f;
     public bool Speaking => _captions.Count > 0;
 
     /// <summary>상점에서도 흐르는 앱 틱으로 센다. 효과음을 일시정지한 동안은 호출하지 않는다.</summary>
@@ -87,6 +92,11 @@ public sealed class SoundPipeline
         _loops.Clear(_stopped);
         if (!Muted)
             foreach (var s in _stopped) _sink!.StopLoop(s);
+        _mixer.StopInactiveFuses(null, Muted ? null : _sink);
+        _warningUntil = _lockUntil = 0;
+        _monsters = _effects = _speech = 1f;
+        if (!Muted) _sink!.SetCombatMix(1f, 1f, 1f);
+        _creatures.Reset();
         _mixer.ResetCooldowns();
     }
 
@@ -98,16 +108,20 @@ public sealed class SoundPipeline
     {
         _router.Route(buffer, world, _mixer, skipBossVoices: true);
         if (_dialogue.Select(buffer, world) is { } line) _mixer.Request(line);
-        Flush(now, world.ViewRect);
+        _creatures.Update(buffer, world, _router, _mixer);
+        _mixer.StopInactiveFuses(world, Muted ? null : _sink);
+        Flush(now, world.ViewRect, world);
+        UpdateCombatMix(now);
 
         _started.Clear();
         _stopped.Clear();
         _loops.Update(world, _started, _stopped, torchDistance);
         if (Muted) return;
         foreach (var s in _stopped) _sink!.StopLoop(s);
-        foreach (var s in _started) _sink!.StartLoop(s);
+        // 첫 프레임부터 거리 감쇠를 적용한다.
         foreach (var s in _loops.Active)
             if (s.HearRadius is not null || s.HazardFadeOut > 0f) _sink!.SetLoopGain(s, _loops.Gain(s.Id));
+        foreach (var s in _started) _sink!.StartLoop(s);
     }
 
     /// <summary>씬 UI 소리(<see cref="SoundRouter.TryUi"/>). 연결이 없으면 아무것도 안 함(거짓).</summary>
@@ -122,19 +136,37 @@ public sealed class SoundPipeline
     /// <summary>
     /// <see cref="PlayUi"/> 와 같은 연결 표 소리를 월드 자리 <paramref name="pos"/> 에서(좌우·화면 밖 버림·분류는 정의 그대로). 그림 쪽 사건용 — 블리자드 조각 착지(2026-12-01).
     /// </summary>
-    public bool PlayUiAt(string key, Vector2 pos, long now, RectF view)
+    public bool PlayUiAt(string key, Vector2 pos, long now, RectF view, World? world = null)
     {
         if (!_router.TryUi(key, out var r)) return false;
         _mixer.Request(r with { Pos = pos });
-        Flush(now, view);
+        Flush(now, view, world);
         return true;
     }
 
-    private void Flush(long now, RectF view)
+    private void UpdateCombatMix(long now)
+    {
+        if (Muted) return;
+        // 예고 직후 빠르게 비우고 서서히 복귀. 조준 고정 순간에만 대사도 잠깐 낮춘다.
+        static float Follow(float gain, float target) =>
+            MathF.Abs(target - gain) < .001f ? target : gain + (target - gain) * (target < gain ? .6f : .11f);
+        bool warning = now < _warningUntil;
+        _monsters = Follow(_monsters, warning ? .50f : Speaking ? .72f : 1f);
+        _effects = Follow(_effects, warning ? .65f : 1f);
+        _speech = Follow(_speech, now < _lockUntil ? .63f : 1f);
+        _sink!.SetCombatMix(_monsters, _effects, _speech);
+    }
+
+    private void Flush(long now, RectF view, World? world = null)
     {
         BossVoicePlayed = false;
-        foreach (var p in _mixer.Mix(now, view))
+        foreach (var p in _mixer.Mix(now, view, world))
         {
+            if (p.Def.Alert && p.Category == SoundRouter.BossCategory)
+            {
+                _warningUntil = Math.Max(_warningUntil, Math.Min(now + 32, p.EndTick));
+                if (p.Def.Id == "snd_isella_lock") _lockUntil = p.EndTick;
+            }
             if (string.Equals(p.Category, SoundRouter.BossVoiceCategory, StringComparison.Ordinal)) BossVoicePlayed = true;
             if (p.Def.Captions.Count > 0)
             {

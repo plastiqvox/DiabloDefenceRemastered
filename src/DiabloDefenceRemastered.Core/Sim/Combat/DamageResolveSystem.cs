@@ -83,6 +83,8 @@ public sealed class DamageResolveSystem : ISimSystem
                             e.Anim.Play(ClipKind.Idle, loop: true);
                         }
                     }
+                    if (!guardBreak && damage > 0f)
+                        world.Presentation.Cue(new CueEvent(world.Tick, CueKind.GuardBlock, e.Pos, e.Def, e.Id));
                     damage *= 1f - e.Def.FrontGuard;
                 }
             }
@@ -141,7 +143,18 @@ public sealed class DamageResolveSystem : ISimSystem
                 WeakPoint.Tendril => e.TendrilBroken ? CueKind.TendrilSever : CueKind.TendrilHit,
                 _ => CueKind.EnemyHit
             };
-            if (applied > 0) world.Presentation.Cue(new CueEvent(world.Tick, cue, e.Pos, e.Def, e.Id));
+            // 불장판 첫 접촉은 들려주고, 불이 붙은 동안 장판과 연소 틱이 피격음을 번갈아 내지 않게 한다.
+            // BurnTime은 아래 Elements.OnHit에서 갱신된다.
+            bool fireTick = (r.Flags & DamageFlags.Burn) != 0 ||
+                (element == Element.Fire && (r.Flags & DamageFlags.FromHazard) != 0 && e.BurnTime > 0f);
+            if (applied > 0 && !fireTick)
+            {
+                // 인페르노는 0.02초마다 직격한다. 마지막 접촉부터 0.45초가 지나야 다시 울린다.
+                // 약점 타격·절단과 다른 주문의 직격은 따로 들려준다.
+                if (!stream || cue != CueKind.EnemyHit || world.Tick >= e.StreamHitSoundReadyTick)
+                    world.Presentation.Cue(new CueEvent(world.Tick, cue, e.Pos, e.Def, e.Id));
+                if (stream) e.StreamHitSoundReadyTick = world.Tick + MathX.SecondsToTicks(.45f, World.Dt);
+            }
             if (r.WeaponSlot >= 0 && r.WeaponSlot < world.RunStats.DamageByWeapon.Length) world.RunStats.DamageByWeapon[r.WeaponSlot] += applied;
             if ((r.Flags & DamageFlags.Splash) == 0)
             {
@@ -219,7 +232,11 @@ public sealed class DamageResolveSystem : ISimSystem
             }
             applied = Weapons.Procs.AbsorbShield(hero, applied);   // 수호자 보호막(2026-11-15)
             hero.Hp -= applied;
-            if (applied > 0 && (r.Flags & DamageFlags.Grab) != 0) hero.GrabTime = 1.1f;
+            if (applied > 0 && (r.Flags & DamageFlags.Grab) != 0)
+            {
+                hero.GrabTime = 1.1f;
+                world.Presentation.Cue(new CueEvent(world.Tick, CueKind.ZombieGrab, hero.Pos, null, r.Attacker));
+            }
             hero.InvulnTime = world.Defs.Rules.Hero?.InvulnAfterHit ?? 0.25f;
             hero.HitFlashTime = HitFlash;
             // 냉기 강화(2026-11-14, 기획 9.3): 들어간 피해에만 — 피격 무적으로 버린 요청은 둔화도 없다
@@ -258,7 +275,7 @@ public sealed class DamageResolveSystem : ISimSystem
                 hero.Hp = 0f;
                 world.ApplyHealing(MathF.Max(1f, hero.MaxHp * DefianceHeal));
                 hero.InvulnTime = MathF.Max(hero.InvulnTime, DefianceInvuln);
-                world.Presentation.Cue(new CueEvent(world.Tick, CueKind.HealOnEnter, hero.Pos, null));
+                world.Presentation.Cue(new CueEvent(world.Tick, CueKind.DeathDefiance, hero.Pos, null));
                 return;
             }
             if (hero.Hp <= 0f)

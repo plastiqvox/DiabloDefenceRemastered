@@ -183,6 +183,7 @@ public class MetaProgressTests
         t.Step();
         Assert.False(w.Hero.Dead);
         Assert.Equal(w.Hero.MaxHp * 0.4f, w.Hero.Hp, 3);
+        Assert.Single(w.Presentation.Cues.AsSpan().ToArray(), c => c.Kind == CueKind.DeathDefiance);
         Assert.Equal(0, w.RunStats.DeathDefiance);
         t.Step(200);                                                                      // 무적이 풀린 뒤
         w.Damage.ToHero(EntityId.None, 9999f);

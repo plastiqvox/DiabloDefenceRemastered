@@ -21,6 +21,7 @@ public sealed class AudioSystem : IAudioServices
     private readonly MusicPlayer _music;
     private readonly IAppLog _log;
     private readonly HashSet<string> _warnedUi = new(StringComparer.Ordinal);
+    private World? _world;
     private RectF _view;
     private AppTick _now;
     private bool _paused;
@@ -59,12 +60,14 @@ public sealed class AudioSystem : IAudioServices
     public void StopWorldAudio()
     {
         _torchDistance = float.PositiveInfinity;
+        _world = null;
         _pipeline.Attach();
     }
 
     public void Attach(World world)
     {
         StopWorldAudio();
+        _world = world;
         _view = world.ViewRect;
     }
 
@@ -86,7 +89,7 @@ public sealed class AudioSystem : IAudioServices
 
     public void PlayAt(string key, Vector2 pos)
     {
-        if (!_pipeline.PlayUiAt(key, pos, _now.Value, _view) && !_warnedUi.Contains(key))
+        if (!_pipeline.PlayUiAt(key, pos, _now.Value, _view, _world) && !_warnedUi.Contains(key))
         {
             _warnedUi.Add(key);
             _log.Warn($"AUDIO ui 소리 '{key}' 연결이 없다");

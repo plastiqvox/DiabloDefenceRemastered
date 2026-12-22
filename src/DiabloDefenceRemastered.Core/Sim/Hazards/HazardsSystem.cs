@@ -1,3 +1,4 @@
+using DiabloDefenceRemastered.Core.Art;
 using DiabloDefenceRemastered.Core.Geometry;
 using DiabloDefenceRemastered.Core.Sim.Combat;
 using DiabloDefenceRemastered.Core.Sim.Projectiles;
@@ -19,11 +20,14 @@ public sealed class HazardsSystem : ISimSystem
 
     private static void TickHazards(World world)
     {
+        bool hasLava = false, hasAcid = false;
         var store = world.Hazards;
         for (var i = 0; i < store.Count; i++)
         {
             var h = store[i];
             if (h.Removed || h.SpawnTick >= world.Tick) continue;
+            hasLava |= h.Effect?.Id == RotAcidMotion.LavaId;
+            hasAcid |= h.Effect?.Id == RotAcidMotion.PoolId && !h.ContactSoundPlayed;
             h.Age += World.Dt;
             // 첫 피해는 생성 시 정한 대기 후, 이후에는 간격마다 적용한다.
             if (h.NextTickIn <= 1e-5f)
@@ -37,6 +41,20 @@ public sealed class HazardsSystem : ISimSystem
             if (h.TimeLeft > 1e-5f) continue;
             if (h.Faction == Faction.Hero && h.BurstDamage > 0f) EndBurst(world, h);
             store.RemoveAt(i);
+        }
+
+        // 두 장판 모두 이번 틱의 나이로 맞춘 뒤 화면의 발화 시점과 위치를 그대로 쓴다.
+        if (!hasLava || !hasAcid) return;
+        foreach (var acid in store.Items)
+        {
+            if (acid.ContactSoundPlayed || acid.Effect?.Id != RotAcidMotion.PoolId) continue;
+            foreach (var lava in store.Items)
+            {
+                if (!RotAcidMotion.TryIgnition(acid, lava, 0f, out var contact, out _)) continue;
+                acid.ContactSoundPlayed = true;
+                world.Presentation.Cue(new CueEvent(world.Tick, CueKind.LavaIgnition, contact, null));
+                break;
+            }
         }
     }
 
@@ -60,6 +78,14 @@ public sealed class HazardsSystem : ISimSystem
             // 장판 틱 = 지속 피해라 치명 없음(2026-11-25 사용자 "도트딜은 크리티컬 안 터지게" — 탐·독 틱과 같음)
             if (h.TickDamage > 0f)
             {
+                if (!h.ContactSoundPlayed && h.Effect?.Id == "fx_lightning_wall")
+                {
+                    // 한 번에 만든 번개벽은 장판 여러 개로 구성된다. 첫 적중에서만 방전한다.
+                    foreach (var part in world.Hazards.Items)
+                        if (part.SpawnTick == h.SpawnTick && part.WeaponSlot == h.WeaponSlot && part.Effect == h.Effect)
+                            part.ContactSoundPlayed = true;
+                    world.Presentation.Cue(new CueEvent(world.Tick, CueKind.WallArc, e.Pos, null));
+                }
                 // 바람 장판(2026-12-04 볼텍스): 밀치지 않고 장판 가운데로 끌어당긴다(투사체 바람과 같은 Elements.Pull — 가운데를 넘지 않게 남은 거리까지만)
                 var to = h.Pos - e.Pos;
                 var drag = pull > 0f ? MathF.Min(pull, to.Length()) : 0f;

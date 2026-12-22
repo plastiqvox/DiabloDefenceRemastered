@@ -1,3 +1,5 @@
+using DiabloDefenceRemastered.Core.Audio;
+using DiabloDefenceRemastered.Tests.Audio;
 using DiabloDefenceRemastered.Core.Sim.Enemies;
 using DiabloDefenceRemastered.Core.Sim.Enemies.Parts;
 using DiabloDefenceRemastered.Tests.Heroes;
@@ -240,6 +242,27 @@ public sealed class PackTacticsTests
         t.Step();
         Assert.Equal(OrderKind.Flee, shield.Order.Kind);
         Assert.Equal(3, group.Count(e => e.Order.Kind == OrderKind.Flee));
+    }
+
+    [Fact]
+    public void InterruptedIgnitionReleasesOnlyItsOwnSound()
+    {
+        var t = Wp4Defs.World(Wp4Data.Defs, presentation: true);
+        var first = Spawn(t, "burning_dead", 27);
+        t.Step(2);
+        var cue = Assert.Single(t.World.Presentation.Cues.AsSpan().ToArray(), c => c.Kind == CueKind.BurningFuse);
+        Assert.Equal(first.Id, cue.Source);
+        var mixer = AudioTestDefs.Mixer();
+        mixer.Request(new SoundRequest(AudioTestDefs.Sound("fuse", "monster"), cue.Tick, Fuse: cue.Source));
+        mixer.Request(new SoundRequest(AudioTestDefs.Sound("swing", "monster"), cue.Tick));
+        Assert.Equal(2, mixer.Mix(2, AudioTestDefs.View).Count);
+        var sink = new AudioTestDefs.RecordingSink();
+        mixer.StopInactiveFuses(t.World, sink);
+        Assert.Empty(sink.StoppedFuses);
+        first.Igniting = false;
+        mixer.StopInactiveFuses(t.World, sink);
+        Assert.Equal(first.Id, Assert.Single(sink.StoppedFuses));
+        Assert.Equal(1, mixer.ActiveVoices(3));
     }
 
     [Fact]

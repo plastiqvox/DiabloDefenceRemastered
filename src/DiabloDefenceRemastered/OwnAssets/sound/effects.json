@@ -152,6 +152,24 @@
       "channels": 1
     },
     {
+      "path": "own/sound/effects/arken_eye.wav",
+      "samples": 31805,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/arken_shift.wav",
+      "samples": 98563,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/ash_impact.wav",
+      "samples": 22712,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
       "path": "own/sound/effects/bonespear1.wav",
       "samples": 55213,
       "rate": 44100,
@@ -190,6 +208,18 @@
     {
       "path": "own/sound/effects/bowpull2.wav",
       "samples": 19360,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/bride_weep.wav",
+      "samples": 111132,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/burning_fuse.wav",
+      "samples": 26460,
       "rate": 44100,
       "channels": 1
     },
@@ -236,8 +266,20 @@
       "channels": 1
     },
     {
+      "path": "own/sound/effects/death_defiance.wav",
+      "samples": 69237,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
       "path": "own/sound/effects/decrepify.wav",
       "samples": 66415,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/devour_heal.wav",
+      "samples": 35280,
       "rate": 44100,
       "channels": 1
     },
@@ -278,8 +320,20 @@
       "channels": 1
     },
     {
+      "path": "own/sound/effects/grave_chain.wav",
+      "samples": 25826,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
       "path": "own/sound/effects/grave_dig.wav",
       "samples": 30209,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/grave_flight.wav",
+      "samples": 32634,
       "rate": 44100,
       "channels": 1
     },
@@ -304,6 +358,12 @@
     {
       "path": "own/sound/effects/grave_swing2.wav",
       "samples": 18478,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/guard_block.wav",
+      "samples": 24696,
       "rate": 44100,
       "channels": 1
     },
@@ -428,6 +488,12 @@
       "channels": 1
     },
     {
+      "path": "own/sound/effects/lance_pass.wav",
+      "samples": 17640,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
       "path": "own/sound/effects/largefireimpact1.wav",
       "samples": 37882,
       "rate": 44100,
@@ -442,6 +508,24 @@
     {
       "path": "own/sound/effects/largefireimpact3.wav",
       "samples": 35853,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/larva_crawl.wav",
+      "samples": 47628,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/larva_spawn.wav",
+      "samples": 35457,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/lava_ignition.wav",
+      "samples": 48946,
       "rate": 44100,
       "channels": 1
     },
@@ -478,6 +562,12 @@
     {
       "path": "own/sound/effects/mistloop.wav",
       "samples": 149852,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/morg_door.wav",
+      "samples": 53715,
       "rate": 44100,
       "channels": 1
     },
@@ -520,6 +610,12 @@
     {
       "path": "own/sound/effects/poisonnova.wav",
       "samples": 78366,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/rally_armor.wav",
+      "samples": 49216,
       "rate": 44100,
       "channels": 1
     },
@@ -592,6 +688,12 @@
     {
       "path": "own/sound/effects/skeletonraise2.wav",
       "samples": 40528,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/soul_impact.wav",
+      "samples": 37044,
       "rate": 44100,
       "channels": 1
     },
@@ -716,6 +818,12 @@
       "channels": 1
     },
     {
+      "path": "own/sound/effects/tendril_pulse.wav",
+      "samples": 53979,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
       "path": "own/sound/effects/thunder_norm_1.wav",
       "samples": 272891,
       "rate": 44100,
@@ -766,6 +874,18 @@
     {
       "path": "own/sound/effects/unholybolt3.wav",
       "samples": 158143,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/venom_slosh.wav",
+      "samples": 39690,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/wall_arc.wav",
+      "samples": 22927,
       "rate": 44100,
       "channels": 1
     },
@@ -856,6 +976,12 @@
     {
       "path": "own/sound/effects/zombie_gethit3.wav",
       "samples": 15214,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/zombie_grab.wav",
+      "samples": 24741,
       "rate": 44100,
       "channels": 1
     },

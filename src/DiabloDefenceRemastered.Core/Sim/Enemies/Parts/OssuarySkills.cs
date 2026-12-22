@@ -117,10 +117,10 @@ public sealed class Rally(CounterParams p) : IAbilityPart
         // 호령이 끝난 시점에 길을 다시 확인하고, 멀쩡한 방패를 가진 해골을 먼저 보낸다.
         if (!issue) return Recruit(ctx, target, null, 2);
         var shields = Recruit(ctx, target, true, 4);
-        return shields == 4 ? shields : shields + Recruit(ctx, target, false, 4 - shields);
+        return shields == 4 ? shields : shields + Recruit(ctx, target, false, 4 - shields, firstGroup: shields == 0);
     }
 
-    private static int Recruit(in EnemyCtx ctx, Vector2 target, bool? shield, int limit)
+    private static int Recruit(in EnemyCtx ctx, Vector2 target, bool? shield, int limit, bool firstGroup = true)
     {
         int count = 0;
         foreach (var ally in ctx.World.Enemies.Items)
@@ -135,11 +135,15 @@ public sealed class Rally(CounterParams p) : IAbilityPart
                 !ctx.World.Nav.HasClearLine(ally.Pos, target, ally.Radius) ||
                 !ctx.World.Nav.ProjectileLineClear(ctx.Self.Pos, ally.Pos)) continue;
             if (shield.HasValue)
+            {
+                if (firstGroup && count == 0)
+                    ctx.World.Presentation.Cue(new CueEvent(ctx.Tick, CueKind.RallyArmor, ally.Pos, ally.Def, ally.Id));
                 ally.Order = new MoveOrder
                 {
                     Kind = OrderKind.Rush, Leader = ctx.Self.Id, Target = target,
                     Dir = Vector2.Normalize(target - ally.Pos), UntilTick = ctx.Tick + MathX.SecondsToTicks(.78f, World.Dt)
                 };
+            }
             if (++count == limit) break;
         }
         return count;

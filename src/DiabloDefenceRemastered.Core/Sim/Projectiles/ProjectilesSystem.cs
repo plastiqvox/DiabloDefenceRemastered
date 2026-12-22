@@ -172,11 +172,25 @@ public sealed class ProjectilesSystem : ISimSystem
 
             var bounces = p.BouncesLeft;
             var ended = p.Faction == Faction.Hero ? HitEnemies(world, p, from, to) : HitHero(world, p, from, to);
+            // 저격 화살이 주인공 옆을 실제로 지나간 순간에만 스침. 직격·벽 너머·발사음과 구분한다.
+            if (!ended && p.Def.Id == "pj_ash_lance" && !p.HasHit(world.Hero.Id) && world.Presentation.Enabled)
+            {
+                var listener = world.Hero.Pos;
+                var step = to - from;
+                if (Vector2.Dot(listener - from, step) > 0f && Vector2.Dot(listener - to, step) <= 0f &&
+                    MathX.DistanceSqToSegment(listener, from, to) <= 52f * 52f &&
+                    (world.Nav is null || world.Nav.ProjectileLineClear(listener, to)))
+                    world.Presentation.Cue(new CueEvent(world.Tick, CueKind.LancePass, to, p.Def));
+            }
             if (!ended && p.Motion != MotionKind.Orbit)
             {
                 // 같은 틱에 먼저 적에게 맞아 사라지거나 튕긴 탄은 벽까지 닿지 않았다.
                 if (blocked && p.BouncesLeft == bounces && world.Presentation.Enabled)
                 {
+                    // 벽 접촉 그림은 아래에서 따로 낸다. 적중 이펙트를 한 번 더 그리지 않는다.
+                    if (p.Faction == Faction.Enemy && p.Def.HitEffect is { Effect.IsBound: true } impact &&
+                        impact.Effect.Id is "fx_ash_impact" or "fx_soul_impact")
+                        world.Presentation.Cue(new CueEvent(world.Tick, CueKind.ProjectileLanded, to, impact.Effect.Def));
                     var element = p.Weapon?.Element ?? (p.Def.Light?.Fx switch
                     {
                         LightFx.AshArrow or LightFx.Embers => Element.Fire,

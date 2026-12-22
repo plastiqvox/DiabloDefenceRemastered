@@ -160,6 +160,37 @@ public class SpellBalanceTests
     }
 
     [Fact]
+    public void Inferno_PlaysHurtOnlyOnContactPerVictimAndRearmsAfterAGap()
+    {
+        var t = Setup("inferno", 1);
+        var w = t.World;
+        w.Presentation.Enabled = true;
+        CombatKit.SetWeapon(w, 1, "firebolt", 1);
+        var a = Target(t, 120, id: "zombie");
+        var b = Target(t, 130, id: "zombie");
+
+        int Hit(Enemy target, sbyte slot = 0)
+        {
+            w.Presentation.Clear();
+            float hp = target.Hp;
+            w.Damage.ToEnemy(target.Id, 2f, 0f, 0f, slot);
+            t.Step();
+            Assert.True(target.Hp < hp);
+            return w.Presentation.Cues.AsSpan().ToArray().Count(c => c.Kind == CueKind.EnemyHit && c.Source == target.Id);
+        }
+
+        Assert.Equal(1, Hit(a));
+        for (int i = 0; i < 60; i++) Assert.Equal(0, Hit(a));
+        Assert.Equal(1, Hit(b));
+        Assert.Equal(1, Hit(a, 1));
+        Assert.Equal(0, Hit(a));
+        t.Step(28);
+        Assert.Equal(1, Hit(a));
+        a.Reset();
+        Assert.Equal(0, a.StreamHitSoundReadyTick);
+    }
+
+    [Fact]
     public void Inferno_FractionsStayWithEachVictim()
     {
         var t = Setup("inferno", 1);

@@ -236,6 +236,7 @@ public sealed class Summon(SummonParams p) : IEnemyAction
         var detour = w.Defs.Rules.Spawn?.PathDetour ?? 1.5f;
         var start = ctx.Rng.Angle();
         var k = 0;
+        bool larvaeHeard = false;
         for (int entry = 0; entry < counts.Length; entry++)
         {
             var s = p.Spawns[entry];
@@ -250,6 +251,11 @@ public sealed class Summon(SummonParams p) : IEnemyAction
                 e.Summoner = self.Id;
                 e.DamageMul *= p.DamageMul;
                 e.WakeTick = w.Tick + MathX.SecondsToTicks(EmergeSeconds, World.Dt);
+                if (!larvaeHeard && def.Id == "rot_larva")
+                {
+                    larvaeHeard = true;
+                    w.Presentation.Cue(new CueEvent(w.Tick, CueKind.LarvaSpawn, self.Pos, def, e.Id));
+                }
                 EnemyFx.Effect(w, p.Effect, pos, r);
             }
         }

@@ -8,9 +8,9 @@ namespace DiabloDefenceRemastered.Audio;
 /// <list type="bullet">
 /// <item>WAV 는 <see cref="SoundEffect.FromFile"/>(파이프라인 없음, 가져오기가 16비트 PCM 으로 바꿔 둠). 액트 시작 때 <see cref="Preload"/>, 빠진 것은 처음 쓸 때 읽는다.
 /// 정의에 <c>start</c> 가 있으면 PCM 을 그만큼 잘라 따로 만든다(<see cref="Trimmed"/> — 파일·초마다 하나).</item>
-/// <item>목소리 칸: 효과음 인스턴스 <c>voices</c> + 8 칸(고르기 수와 장치 상태가 어긋나도 새 소리를 받을 여유 — 고르기 결과와 무관) + 반복 소리 칸(소리 ID 마다 하나).
+/// <item>목소리 칸: 효과음 인스턴스 <c>voices</c> + 경보 여분 + 8 칸(고르기 수와 장치 상태가 어긋나도 새 소리를 받을 여유 — 고르기 결과와 무관) + 반복 소리 칸(소리 ID 마다 하나).
 /// 칸이 실제로 아직 소리를 내고 있으면 그 칸만 건너뛴다(<see cref="SoundState"/> 는 재생에만 쓰고 고르기에 쓰지 않는다).</item>
-/// <item>음량 = 설정(전체 × 효과음) × 분류 × 정의, 높낮이 배율 → MonoGame 옥타브(log2), 좌우 −1..1.</item>
+/// <item>음량 = 설정(전체 × 효과음) × 분류 × 정의 × 거리 × 전투 상황, 높낮이 배율 → MonoGame 옥타브(log2), 좌우 −1..1.</item>
 /// </list>
 /// </summary>
 public sealed class SoundBank : ISoundSink, IDisposable
@@ -34,7 +34,7 @@ public sealed class SoundBank : ISoundSink, IDisposable
         _root = assetRoot;
         _rules = rules;
         _log = log;
-        _voices = new Voice[Math.Max(1, rules.Voices) + SpareVoices];
+        _voices = new Voice[Math.Max(1, rules.Voices) + SoundMixer.AlertReserve + SpareVoices];
     }
 
     /// <summary>모든 칸이 실제로 아직 소리를 내고 있어 틀지 못한 수(고르기 수와 별개 — 로그용).</summary>
@@ -46,10 +46,41 @@ public sealed class SoundBank : ISoundSink, IDisposable
         foreach (var f in files) Effect(f);
     }
 
+    private float _monsters = 1f, _effectsGain = 1f, _dialogue = 1f;
+
+    private float Volume(in Voice voice)
+    {
+        float gain = voice.Alert ? 1f : voice.Category switch
+        {
+            SoundRouter.BossVoiceCategory => _dialogue,
+            "monster" or "monster_hit" => _monsters,
+            "weapon_hit" or "weapon_fire" or "boss" => _effectsGain,
+            _ => 1f,
+        };
+        return Math.Clamp(voice.Volume * gain * _master * _sfx, 0f, 1f);
+    }
+
+    public void SetCombatMix(float monsters, float effects, float dialogue)
+    {
+        if ((_monsters, _effectsGain, _dialogue) == (monsters, effects, dialogue)) return;
+        (_monsters, _effectsGain, _dialogue) = (monsters, effects, dialogue);
+        SetVolumes(_master, _sfx);
+    }
+
+    public void StopFuse(EntityId source)
+    {
+        foreach (var v in _voices)
+            if (v.Fuse == source && v.Instance is { } instance)
+            {
+                AudioTape.Active?.Stop(instance);
+                instance.Stop();
+            }
+    }
+
     public void StopDialogue()
     {
         foreach (var voice in _voices)
-            if (voice.Dialogue && voice.Instance is { } previous)
+            if (voice.Category == SoundRouter.BossVoiceCategory && voice.Instance is { } previous)
             {
                 AudioTape.Active?.Stop(previous);
                 previous.Stop();
@@ -58,7 +89,10 @@ public sealed class SoundBank : ISoundSink, IDisposable
 
     public void Play(in SoundPlay play)
     {
-        if ((play.Def.Start > 0f ? Trimmed(play.File, play.Def.Start) : Effect(play.File)) is not { } effect) return;
+        var effect = play.Def.Start > 0f || play.Tone != RoomTone.Dry
+            ? Trimmed(play.File, play.Def.Start, play.Tone)
+            : Effect(play.File);
+        if (effect is null) return;
         var dialogue = play.Category == SoundRouter.BossVoiceCategory;
         if (dialogue) StopDialogue();
         var slot = FreeSlot();
@@ -70,12 +104,13 @@ public sealed class SoundBank : ISoundSink, IDisposable
         try
         {
             var instance = effect.CreateInstance();
-            instance.Volume = Math.Clamp(play.Volume * _master * _sfx, 0f, 1f);
+            var voice = new Voice(instance, play.Volume, play.Category, play.Def.Alert, play.Fuse);
+            instance.Volume = Volume(voice);
             instance.Pan = Math.Clamp(play.Pan, -1f, 1f);
             instance.Pitch = PitchOctaves(play.Pitch);
             instance.Play();   // 일시정지 중에 고른 소리(메뉴 이동 등 UI)는 멈추지 않는다
-            _voices[slot] = new Voice(instance, play.Volume, dialogue);
-            AudioTape.Active?.Start(instance, Path.Combine(_root, play.File), play.Def.Start, instance.Volume, instance.Pan, instance.Pitch, looped: false);
+            _voices[slot] = voice;
+            AudioTape.Active?.Start(instance, Path.Combine(_root, play.File), play.Def.Start, instance.Volume, instance.Pan, instance.Pitch, looped: false, tone: play.Tone);
         }
         catch (Exception ex) when (ex is InstancePlayLimitException or NoAudioHardwareException)
         {
@@ -145,7 +180,7 @@ public sealed class SoundBank : ISoundSink, IDisposable
         foreach (var v in _voices)
             if (v.Instance is { IsDisposed: false } i)
             {
-                i.Volume = Math.Clamp(v.Volume * _master * _sfx, 0f, 1f);
+                i.Volume = Volume(v);
                 AudioTape.Active?.Volume(i, i.Volume);
             }
         foreach (var (id, l) in _loops)
@@ -216,13 +251,13 @@ public sealed class SoundBank : ISoundSink, IDisposable
     }
 
     /// <summary>앞 <paramref name="start"/> 초를 잘라 낸 소리(16비트 PCM WAV 의 data 덩어리를 블록 단위로 자름). 못 읽으면 null(경고 한 번).</summary>
-    private SoundEffect? Trimmed(string file, float start)
+    private SoundEffect? Trimmed(string file, float start, RoomTone tone)
     {
-        var key = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{file}@{start}");
+        var key = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{file}@{start}/{tone}");
         if (_effects.TryGetValue(key, out var e)) return e;
         try
         {
-            e = WavTrim.Load(Path.Combine(_root, file), start);
+            e = WavTrim.Load(Path.Combine(_root, file), start, tone);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException or NotSupportedException or NoAudioHardwareException or InvalidDataException)
         {
@@ -246,7 +281,7 @@ public sealed class SoundBank : ISoundSink, IDisposable
         else if (!pause && i.State == SoundState.Paused) i.Resume();
     }
 
-    private readonly record struct Voice(SoundEffectInstance? Instance, float Volume, bool Dialogue);
+    private readonly record struct Voice(SoundEffectInstance? Instance, float Volume, string Category, bool Alert, EntityId Fuse);
 
     private readonly record struct Loop(SoundEffectInstance Instance, float Volume);
 }

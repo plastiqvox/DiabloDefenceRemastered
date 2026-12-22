@@ -190,7 +190,7 @@ public sealed class SoundCatalogOverlay(GameFlow flow) : IScene
             if (task.IsCompletedSuccessfully)
             {
                 _sounds = task.Result;
-                _providers = ["전체", "ElevenLabs", Ideas, .. _sounds.Select(s => s.Provider)
+                _providers = ["전체", "ElevenLabs", .. (_ideas.Length > 0 ? new[] { Ideas } : Array.Empty<string>()), .. _sounds.Select(s => s.Provider)
                     .Where(p => p != "ElevenLabs").Distinct().OrderBy(p => p switch
                     {
                         "원작" => 0, "기타 제작" => 1, _ => 2

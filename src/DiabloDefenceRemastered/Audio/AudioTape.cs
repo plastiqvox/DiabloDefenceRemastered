@@ -1,3 +1,5 @@
+using DiabloDefenceRemastered.Core.Audio;
+using System.Runtime.InteropServices;
 using System.Text;
 
 namespace DiabloDefenceRemastered.Audio;
@@ -26,9 +28,9 @@ public sealed class AudioTape(Func<long> clock)
     public int Voices => _all.Count;
 
     /// <summary>인스턴스를 틀었다. <paramref name="trimStart"/> = 앞에서 잘라 낸 초(소리 정의 <c>start</c>).</summary>
-    public void Start(object instance, string path, float trimStart, float volume, float pan, float pitchOctaves, bool looped)
+    public void Start(object instance, string path, float trimStart, float volume, float pan, float pitchOctaves, bool looped, RoomTone tone = RoomTone.Dry)
     {
-        var v = new Voice(path, trimStart, clock(), pan, MathF.Pow(2f, pitchOctaves), looped);
+        var v = new Voice(path, trimStart, clock(), pan, MathF.Pow(2f, pitchOctaves), looped, tone);
         v.Volumes.Add((v.StartTick, volume));
         _live[instance] = v;
         _all.Add(v);
@@ -58,19 +60,20 @@ public sealed class AudioTape(Func<long> clock)
     {
         var total = (int)Math.Ceiling(seconds * Rate);
         var mix = new float[total * 2];
-        var cache = new Dictionary<string, Pcm?>(StringComparer.Ordinal);
+        var cache = new Dictionary<(string, RoomTone, float), Pcm?>();
         var mixed = 0;
         foreach (var v in _all)
         {
-            if (!cache.TryGetValue(v.Path, out var pcm))
+            var key = (v.Path, v.Tone, v.TrimStart);
+            if (!cache.TryGetValue(key, out var pcm))
             {
-                try { pcm = Pcm.Load(v.Path); }
+                try { pcm = Pcm.Load(v.Path, v.Tone, v.TrimStart); }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
                 {
                     warnings.Add($"{v.Path}: {e.Message}");
                     pcm = null;
                 }
-                cache[v.Path] = pcm;
+                cache[key] = pcm;
             }
             if (pcm is null || pcm.Frames == 0) continue;
             if (Mix(v, pcm, fromTick, mix)) mixed++;
@@ -147,8 +150,9 @@ public sealed class AudioTape(Func<long> clock)
         }
     }
 
-    private sealed class Voice(string path, float trimStart, long startTick, float pan, float pitch, bool looped)
+    private sealed class Voice(string path, float trimStart, long startTick, float pan, float pitch, bool looped, RoomTone tone)
     {
+        public RoomTone Tone { get; } = tone;
         public string Path { get; } = path;
         public float TrimStart { get; } = trimStart;
         public long StartTick { get; } = startTick;
@@ -167,7 +171,7 @@ public sealed class AudioTape(Func<long> clock)
         public required float[] Data { get; init; }
         public int Frames => Data.Length / Channels;
 
-        public static Pcm Load(string path)
+        public static Pcm Load(string path, RoomTone tone, float start)
         {
             var bytes = File.ReadAllBytes(path);
             if (bytes.Length < 12 || Encoding.ASCII.GetString(bytes, 0, 4) != "RIFF" || Encoding.ASCII.GetString(bytes, 8, 4) != "WAVE")
@@ -198,6 +202,11 @@ public sealed class AudioTape(Func<long> clock)
             if (!(format == 1 && size is 1 or 2 or 3 || format == 3 && size == 4)) throw new InvalidDataException($"못 읽는 형식 format={format} bits={bits}");
             var count = dataLen / size;
             count -= count % channels;
+            if (format == 1 && bits == 16 && tone != RoomTone.Dry)
+            {
+                int skip = Math.Min(count / channels, (int)(start * rate)) * channels;
+                RoomAcoustics.AddReflections(MemoryMarshal.Cast<byte, short>(bytes.AsSpan(dataAt + 2 * skip, 2 * (count - skip))), rate, channels, tone);
+            }
             var data = new float[count];
             for (var i = 0; i < count; i++)
             {

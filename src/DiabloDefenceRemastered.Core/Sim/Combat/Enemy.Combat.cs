@@ -34,6 +34,8 @@ public sealed partial class Enemy
     public sbyte BurnSlot = -1;
     /// <summary>인페르노가 이 적에게 준 피해의 반올림 오차. 다음 직격에 이월한다.</summary>
     public float StreamRemainder;
+    /// <summary>인페르노가 끊긴 뒤 피격음을 다시 허용할 틱. 피해 판정과는 무관하다.</summary>
+    public int StreamHitSoundReadyTick;
 
     /// <summary>
     /// 지금 죽으면 남는 몸 상태(2026-11-30 원소 죽음): 얼어 있으면 깨짐, 타고 있으면 그을림(둘 다면 얼음 먼저). 시체 그림(<c>DeathHooksSystem</c>)과
@@ -86,6 +88,7 @@ public sealed partial class Enemy
         BurnTime = BurnDps = BurnTickIn = BurnPct = ColdTime = FrozenTime = CaughtTime = LiftTime = LiftTotal = 0f;
         BurnSlot = -1;
         StreamRemainder = 0f;
+        StreamHitSoundReadyTick = 0;
         PoisonTime = PoisonDps = PoisonTickIn = PoisonPct = 0f;
         PoisonSlot = -1;
         ColdStacks = 0;

@@ -27,6 +27,8 @@ public sealed record SoundDef : IDef
     public float? MinInterval { get; init; }
     /// <summary>높낮이 ± 비율.</summary>
     public float PitchJitter { get; init; }
+    /// <summary>위험 예고와 생존 신호. 일반 효과음이 꽉 차도 여분 자리를 사용한다.</summary>
+    public bool Alert { get; init; }
     /// <summary>기본 높낮이 배율(2026-11-29 — 1 보다 작으면 낮고 길게: 메테오 충돌음을 묵직하게). ± 는 <see cref="PitchJitter"/> 를 이 위에 곱한다.</summary>
     public float Pitch { get; init; } = 1f;
     /// <summary>분류의 화면 밖 규칙 덮어쓰기.</summary>

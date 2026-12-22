@@ -73,6 +73,7 @@ public sealed class Devour(DevourParams p) : IAbilityPart
         prey.KillCause = KillCause.Collapse;
         var self = ctx.Self;
         self.Hp = MathF.Min(self.MaxHp, self.Hp + p.Heal);
+        ctx.World.Presentation.Cue(new CueEvent(ctx.Tick, CueKind.DevourHeal, self.Pos, self.Def, self.Id));
         EnemyFx.Effect(ctx.World, p.Effect, self.Pos, self.Radius);
         return ActionStatus.Running;
     }

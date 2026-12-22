@@ -58,6 +58,9 @@ public class ShopDoorTests
         Assert.Equal(-1, shop.DoorTick);
         Assert.Null(shop.MerchantPos(w.Tick));
         Assert.True(RoomFlow.CheatClear(w));
+        var door = Assert.Single(w.Presentation.Cues.AsSpan().ToArray(), c => c.Kind == CueKind.MorgDoor);
+        Assert.Equal(shop.Place!.Door, door.Pos);
+        Assert.Equal(w.Tick, door.Tick);
         Assert.Equal(w.Tick, shop.DoorTick);
         Assert.Equal(0f, shop.DoorOpen(w.Tick));
         Assert.Equal(1f, shop.DoorOpen(w.Tick + ShopState.DoorOpenTicks));

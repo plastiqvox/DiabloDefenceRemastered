@@ -416,11 +416,12 @@ public sealed class BossAct1Tests
     public void Direct_hits_on_the_exposed_tendril_weaken_lash_and_remove_one_poison_fan(int step)
     {
         var t = World();
+        t.World.Presentation.Enabled = true;
         var king = StartStep(t, step, second: true, distance: 120f);
         // StartStep은 전환 대기 1.65초를 건너뛰므로 전환 무적도 끝낸다.
         king.InvulnUntilTick = t.World.Tick;
         Assert.True(king.TendrilExposed);
-        t.World.Presentation.Enabled = true;
+        Assert.Single(t.World.Presentation.Cues.AsSpan().ToArray(), x => x.Kind == CueKind.ArkenEye);
         var resolve = new DamageResolveSystem();
         var damage = (int)(king.MaxHp * .05f);
         t.World.Damage.ToEnemy(king.Id, damage, 0, 0, -1, Vector2.UnitX, flags: DamageFlags.FromHazard);
@@ -533,11 +534,13 @@ public sealed class BossAct1Tests
         Assert.Equal(2, Rec(t).Hazards.Count);                                  // 8s 마다
 
         Assert.Equal(0, Summoned(t, rot));
+        t.World.Presentation.Enabled = true;
         rot.Hp = rot.MaxHp * 0.49f;
         for (var i = 0; i < 180 && Summoned(t, rot) == 0; i++) t.Step();
         var brood = t.World.Enemies.Items.ToArray().Where(e => e.Summoner == rot.Id).ToArray();
         Assert.Equal(6, brood.Count(e => e.Def.Id == "zombie"));
         var larvae = brood.Where(e => e.Def.Id == "rot_larva").ToArray();
+        Assert.Single(t.World.Presentation.Cues.AsSpan().ToArray(), x => x.Kind == CueKind.LarvaSpawn);
         Assert.Equal(4, larvae.Length);
         var set = larvae[0].Def.Sprites.Def;
         Assert.Equal("set_rot_larva", set.Id);
@@ -1033,6 +1036,7 @@ public sealed class BossAct1Tests
     public void Rotfeast_can_only_devour_a_surviving_guard(bool interrupt)
     {
         var t = World();
+        t.World.Presentation.Enabled = true;
         var rot = Spawn(t, "rotfeast", t.Hero.Pos + new Vector2(170, 0), SpawnSource.Miniboss);
         rot.Hp = rot.MaxHp * .45f;
         for (int i = 0; i < 360 && (!rot.Action.Active || rot.Kit.Part(rot.PhaseIdx, rot.Action.PartIndex) is not Devour); i++)
@@ -1045,6 +1049,7 @@ public sealed class BossAct1Tests
         Assert.Equal(RotfeastArt.Feast, RotfeastArt.Pose(rot, null));
         if (interrupt) target.Dead = true;
         t.Step(37);
+        Assert.Equal(interrupt ? 0 : 1, t.World.Presentation.Cues.AsSpan().ToArray().Count(c => c.Kind == CueKind.DevourHeal));
         Assert.Equal(hp + (interrupt ? 0 : 90), rot.Hp);
         if (!interrupt)
         {

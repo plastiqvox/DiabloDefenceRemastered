@@ -193,7 +193,11 @@ public static class RoomFlow
 
         var pickups = world.Pickups;
         // 2026-11-28 행상 문 자리가 있으면 상인은 줄에 서지 않고 그 문에서 걸어 나온다(문은 지금 열리기 시작)
-        if (room.Shop is { Place: not null } walkIn) walkIn.DoorTick = world.Tick;
+        if (room.Shop is { Place: { } place } walkIn)
+        {
+            walkIn.DoorTick = world.Tick;
+            world.Presentation.Cue(new CueEvent(world.Tick, CueKind.MorgDoor, place.Door, null));
+        }
         var count = room.Reward is null || (room.Reward.Object is null && room.Shop is not { Place: null }) ? 0 : 1;
         for (var i = 0; i < pickups.Count; i++)
             if (!pickups[i].Removed && pickups[i].Def.Kind == PickupKind.Chest) count++;

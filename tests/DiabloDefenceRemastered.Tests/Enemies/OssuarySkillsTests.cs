@@ -56,6 +56,7 @@ public sealed class OssuarySkillsTests
     {
         var t = Wp4Defs.World(Wp4Data.Defs);
         var p = t.Hero.Pos;
+        t.World.Presentation.Enabled = true;
         var captain = Wp4Defs.Spawn(t, "skeleton_captain", p - Vector2.UnitX * 200);
         var pack = Enumerable.Range(0, 5).Select(i =>
             Wp4Defs.Spawn(t, i == 0 ? "skeleton_guard" : "skeleton", p + new Vector2(-160, 32 * (i - 2)))).ToArray();
@@ -64,6 +65,7 @@ public sealed class OssuarySkillsTests
         Assert.DoesNotContain(pack, e => e.Order.Kind == OrderKind.Rush);
         t.PlaceHero(p + Vector2.UnitY * 100);
         t.Step(30);
+        Assert.Single(t.World.Presentation.Cues.AsSpan().ToArray(), x => x.Kind == CueKind.RallyArmor);
         var charging = pack.Where(e => e.Order.Kind == OrderKind.Rush).ToArray();
         Assert.Equal(4, charging.Length);
         Assert.All(charging, e => Assert.Equal(p, e.Order.Target));

@@ -17,6 +17,52 @@ public class SoundMixerTests
     }
 
     [Fact]
+    public void WarningsHaveThreeExtraSlotsButKeepTheSameSoundLimit()
+    {
+        var mixer = Mixer();
+        for (int i = 0; i < 24; i++) mixer.Request(new SoundRequest(Sound($"hit{i}", "monster"), 0));
+        Assert.Equal(24, mixer.Mix(0, View).Count);
+        var warning = Sound("lock", "boss") with { Alert = true, MaxInstances = 1 };
+        Assert.Equal(1, mixer.Play(warning, 1));
+        Assert.Equal(0, mixer.Play(warning, 5));
+        Assert.Equal(1, mixer.Play(warning with { Id = "draw" }, 5));
+        Assert.Equal(1, mixer.Play(warning with { Id = "fuse" }, 5));
+        Assert.Equal(0, mixer.Play(warning with { Id = "another" }, 5));
+        Assert.Equal(1, mixer.Play(Sound("line", "boss_voice"), 5));
+    }
+
+    [Fact]
+    public void DistanceAndWallsLowerOrdinaryShotsButLeaveTheWarningClear()
+    {
+        var near = RoomAcoustics.At(40, false, false);
+        var far = RoomAcoustics.At(310, false, false);
+        var wall = RoomAcoustics.At(310, true, false);
+        var alert = RoomAcoustics.At(310, true, true);
+        Assert.Equal(1f, near.Gain);
+        Assert.True(wall.Gain < far.Gain && far.Gain < near.Gain);
+        Assert.True(alert.Gain >= .85f);
+        Assert.Equal(RoomTone.Dry, alert.Tone);
+        Assert.Equal(RoomTone.BehindWall, wall.Tone);
+    }
+
+    [Fact]
+    public void ReflectionsRemainOnTheirChannelAndKeepTheDirectSignal()
+    {
+        short[] impulse = new short[8820];
+        impulse[0] = 20000;
+        RoomAcoustics.AddReflections(impulse, 44100, 2, RoomTone.Stone);
+        Assert.True(impulse[2 * (44100 * 23 / 1000)] > 0);
+        Assert.All(impulse.Where((_, index) => index % 2 == 1), value => Assert.Equal(0, value));
+        foreach (var tone in Enum.GetValues<RoomTone>())
+        {
+            short[] high = [12000, -12000, 12000, -12000];
+            var before = high.ToArray();
+            RoomAcoustics.AddReflections(high, 44100, 1, tone);
+            Assert.Equal(before, high);
+        }
+    }
+
+    [Fact]
     public void SameSound_AtMostThreeAtOnce()
     {
         var mixer = Mixer(seconds: 1.0);

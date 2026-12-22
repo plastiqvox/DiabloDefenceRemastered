@@ -8,6 +8,7 @@ public sealed partial class Hazard
     public float NextTickIn;
     /// <summary>주인공 쪽: 원값(damage_pct 는 만든 순간 복사 — 2026-11-25 장판 틱은 치명 없음). 적 쪽: 최종 피해.</summary>
     public float TickDamage;
+    internal bool ContactSoundPlayed;
     // 시전 당시의 줄 장판 여부. 이후 무기를 교체해도 이미 깔린 벽은 유지된다.
     internal bool SpellWall;
     public float DamagePct;
@@ -40,6 +41,7 @@ public sealed partial class Hazard
         AttackTick = -1;
         TickInterval = NextTickIn = 0f;
         TickDamage = DamagePct = 0f;
+        ContactSoundPlayed = false;
         SpellWall = false;
         WeaponSlot = -1;
         Buff = null;

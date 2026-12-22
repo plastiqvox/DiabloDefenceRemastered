@@ -104,14 +104,17 @@ public enum CueKind : byte
     Blink,
     /// <summary>회피 중이거나 스태미나·이동 공간이 부족해 대시할 수 없다. HUD만 표시한다.</summary>
     BlinkDenied,
-    /// <summary>투사체가 멈추면서 장판을 생성한 순간. Subject = 장판의 EffectDef.</summary>
+    /// <summary>장판 투사체 착지 또는 보스 탄의 벽 충돌. Subject = 착탄음에 대응하는 EffectDef.</summary>
     ProjectileLanded,
     KnifeDraw, WallCrash, RallyCry, BellyRupture, TendrilSever, BellyHit, TendrilHit,
     /// <summary>소환한 탄이 대기를 마치거나 모체에서 분리됨. Subject = 발사된 ProjectileDef.</summary>
     ProjectileReleased,
     /// <summary>곡사 투사체가 첫 착지에서 튀어 오름. Subject = ProjectileDef.</summary>
     ProjectileBounced,
+    BurningFuse, GuardBlock, ZombieGrab, GraveFlight, LancePass, DevourHeal, DeathDefiance,
+    ArkenEye, LarvaSpawn, RallyArmor,
     IsellaLock, GhoulPounce, GuardBreak, TendrilSweep, TendrilSnap, VeilVanish, VeilReturn, JudgmentDraw, IsellaDraw,
+    LavaIgnition, WallArc, MorgDoor,
 }
 
 /// <summary>

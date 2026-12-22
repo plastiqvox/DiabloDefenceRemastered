@@ -39,6 +39,7 @@ public sealed class GravediggerTests
         foreach (var cue in buffer.Cues.AsSpan())
             if (router.TryCue(cue, t.World, out var sound)) sounds.Add(sound.Def.Id);
         Assert.Equal(swings, sounds.Count(id => id == "snd_grave_swing"));
+        Assert.Equal(distance >= Gravedigger.ThrowMin ? 1 : 0, sounds.Count(id => id == "snd_grave_flight"));
         Assert.Equal(distance >= Gravedigger.ThrowMin, sounds.Contains("snd_grave_dig"));
         Assert.Single(buffer.Effects.AsSpan().ToArray(), fx => router.TryEffect(fx, out var s) && s.Def.Id == impact);
     }

@@ -1,3 +1,5 @@
+using DiabloDefenceRemastered.Core.Audio;
+using System.Runtime.InteropServices;
 using System.Text;
 using Microsoft.Xna.Framework.Audio;
 
@@ -9,7 +11,7 @@ namespace DiabloDefenceRemastered.Audio;
 /// </summary>
 public static class WavTrim
 {
-    public static SoundEffect Load(string path, float start)
+    public static SoundEffect Load(string path, float start, RoomTone tone = RoomTone.Dry)
     {
         var bytes = File.ReadAllBytes(path);
         if (bytes.Length < 12 || Encoding.ASCII.GetString(bytes, 0, 4) != "RIFF" || Encoding.ASCII.GetString(bytes, 8, 4) != "WAVE")
@@ -39,6 +41,7 @@ public static class WavTrim
         var skip = Math.Min(dataLen / block, (int)(start * rate)) * block;
         var count = (dataLen - skip) / block * block;
         if (count <= 0) throw new InvalidDataException($"start {start} 가 소리 길이보다 길다");
+        RoomAcoustics.AddReflections(MemoryMarshal.Cast<byte, short>(bytes.AsSpan(dataAt + skip, count)), rate, channels, tone);
         return new SoundEffect(bytes, dataAt + skip, count, rate, channels == 1 ? AudioChannels.Mono : AudioChannels.Stereo, 0, 0);
     }
 }

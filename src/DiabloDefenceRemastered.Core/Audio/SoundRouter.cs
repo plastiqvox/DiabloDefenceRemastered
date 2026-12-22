@@ -45,6 +45,7 @@ public sealed class SoundRouter(GameDefs defs)
         foreach (ref readonly var cue in buffer.Cues.AsSpan())
         {
             if (skipBossVoices && cue.Kind is CueKind.BossArrived or CueKind.BossPhase) continue;
+            if (cue.Kind == CueKind.BurningFuse && world.Enemies.Get(cue.Source) is not { Igniting: true, Dead: false }) continue;
             if (TryCue(cue, world, out var r)) mixer.Request(r);
             if (TryEquip(cue, out var equip)) mixer.Request(equip);   // 상인에게 산 장비: 금화 소리에 더해 끼우는 소리(기획 12.8)
         }
@@ -73,6 +74,19 @@ public sealed class SoundRouter(GameDefs defs)
             case CueKind.TendrilSever: sound = Ui(UiKeys.TendrilSever); break;
             case CueKind.BellyHit: sound = Ui(UiKeys.BellyHit); break;
             case CueKind.TendrilHit: sound = Ui(UiKeys.TendrilHit); break;
+            case CueKind.BurningFuse: sound = Ui(UiKeys.BurningFuse); break;
+            case CueKind.GuardBlock: sound = Ui(UiKeys.GuardBlock); break;
+            case CueKind.ZombieGrab: sound = Ui(UiKeys.ZombieGrab); break;
+            case CueKind.GraveFlight: sound = Ui(UiKeys.GraveFlight); break;
+            case CueKind.LancePass: sound = Ui(UiKeys.LancePass); break;
+            case CueKind.DevourHeal: sound = Ui(UiKeys.DevourHeal); break;
+            case CueKind.DeathDefiance: sound = Ui(UiKeys.DeathDefiance); break;
+            case CueKind.ArkenEye: sound = Ui(UiKeys.ArkenEye); break;
+            case CueKind.LarvaSpawn: sound = Ui(UiKeys.LarvaSpawn); break;
+            case CueKind.LavaIgnition: sound = Ui(UiKeys.LavaIgnition); break;
+            case CueKind.WallArc: sound = Ui(UiKeys.WallArc); break;
+            case CueKind.MorgDoor: sound = Ui(UiKeys.MorgDoor); break;
+            case CueKind.RallyArmor: sound = Ui(UiKeys.RallyArmor); break;
             case CueKind.IsellaDraw: sound = Ui(UiKeys.IsellaDraw); break;
             case CueKind.IsellaLock: sound = Ui(UiKeys.IsellaLock); break;
             case CueKind.GhoulPounce: sound = Ui(UiKeys.GhoulPounce); break;
@@ -102,7 +116,7 @@ public sealed class SoundRouter(GameDefs defs)
                 }
                 break;
             case CueKind.ProjectileLanded:
-                if (cue.Subject is EffectDef pool && b.Effects.TryGetValue(pool.Id, out var landing))
+                if (cue.Subject is EffectDef impact && b.Effects.TryGetValue(impact.Id, out var landing))
                     sound = Resolve(landing);
                 break;
             case CueKind.ProjectileReleased:
@@ -193,7 +207,8 @@ public sealed class SoundRouter(GameDefs defs)
         }
 
         if (sound is null) return false;
-        request = new SoundRequest(sound, cue.Tick, pos, category, limit);
+        request = new SoundRequest(sound, cue.Tick, pos, category, limit,
+            Fuse: cue.Kind == CueKind.BurningFuse ? cue.Source : default);
         return true;
     }
 
@@ -390,6 +405,25 @@ public static class UiKeys
     public const string TendrilSever = "tendril_sever";
     public const string BellyHit = "belly_hit";
     public const string TendrilHit = "tendril_hit";
+    public const string BurningFuse = "burning_fuse";
+    public const string GuardBlock = "guard_block";
+    public const string ZombieGrab = "zombie_grab";
+    public const string GraveFlight = "grave_flight";
+    public const string LancePass = "lance_pass";
+    public const string DevourHeal = "devour_heal";
+    public const string DeathDefiance = "death_defiance";
+    public const string ArkenShift = "arken_shift";
+    public const string TendrilPulse = "tendril_pulse";
+    public const string ArkenEye = "arken_eye";
+    public const string VenomSlosh = "venom_slosh";
+    public const string LarvaSpawn = "larva_spawn";
+    public const string LarvaCrawl = "larva_crawl";
+    public const string GraveChain = "grave_chain";
+    public const string BrideWeep = "bride_weep";
+    public const string LavaIgnition = "lava_ignition";
+    public const string WallArc = "wall_arc";
+    public const string MorgDoor = "morg_door";
+    public const string RallyArmor = "rally_armor";
     public const string IsellaDraw = "isella_draw";
     public const string IsellaLock = "isella_lock";
     public const string GhoulPounce = "ghoul_pounce";
@@ -453,6 +487,9 @@ public static class UiKeys
         CryptDrip, TorchLow, CoffinKnock, BoneStep, ShardGain, PassiveSeal,
         StepLight, StepMedium, StepHeavy, StepWater, BreathLight, BreathHard,
         KnifeDraw, WallCrash, RallyCry, BellyRupture, TendrilSever, BellyHit, TendrilHit,
+        BurningFuse, GuardBlock, ZombieGrab, GraveFlight, LancePass, DevourHeal, DeathDefiance,
+        LavaIgnition, WallArc, MorgDoor,
+        ArkenShift, TendrilPulse, ArkenEye, VenomSlosh, LarvaSpawn, LarvaCrawl, GraveChain, BrideWeep, RallyArmor,
         IsellaDraw, IsellaLock, GhoulPounce, GuardBreak, TendrilSweep, TendrilSnap, VeilVanish, VeilReturn, JudgmentDraw,
         PotionDenied, HealOnEnter, ShopBuy, ShopDenied, ChestDrop, Blink, EnemyShatter, BlizzardImpact, StormStrike, LampCandle, LampLit, LampCursed, PortalClose, PortalRedClose, PortalRedOpen, EquipOther, EquipHead, EquipBody, EquipBodyHeavy, EquipShield, EquipStaff, EquipRing,
     ];

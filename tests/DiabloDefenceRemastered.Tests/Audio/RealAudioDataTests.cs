@@ -96,8 +96,9 @@ public class RealAudioDataTests
         // 다른 묶음이 정의를 넣으면 사라질 오류(합친 뒤 실제 데이터 시험이 0 을 본다). 이 목록 = 다른 묶음에 넘길 ID
         string[] pending =
         [
+            "$.sound_bindings.effects.fx_ash_impact",
             "$.sound_bindings.effects.fx_ash_rain_burst",
-            "$.sound_bindings.effects.fx_bolt_hit", "$.sound_bindings.effects.fx_burning_dead_burst", "$.sound_bindings.effects.fx_electrocute", "$.sound_bindings.effects.fx_fire_explosion", "$.sound_bindings.effects.fx_fireball_explosion", "$.sound_bindings.effects.fx_grave_earth", "$.sound_bindings.effects.fx_grave_skull", "$.sound_bindings.effects.fx_lightning_arc_hit", "$.sound_bindings.effects.fx_meteor_explode", "$.sound_bindings.effects.fx_poison_pool", "$.sound_bindings.effects.fx_portal_red", "$.sound_bindings.effects.fx_royal_judgment", "$.sound_bindings.effects.fx_royal_sentence", "$.sound_bindings.effects.fx_thunder_strike", "$.sound_bindings.effects.fx_venom_crush", "$.sound_bindings.effects.fx_whirl_burst",
+            "$.sound_bindings.effects.fx_bolt_hit", "$.sound_bindings.effects.fx_burning_dead_burst", "$.sound_bindings.effects.fx_electrocute", "$.sound_bindings.effects.fx_fire_explosion", "$.sound_bindings.effects.fx_fireball_explosion", "$.sound_bindings.effects.fx_grave_earth", "$.sound_bindings.effects.fx_grave_skull", "$.sound_bindings.effects.fx_lightning_arc_hit", "$.sound_bindings.effects.fx_meteor_explode", "$.sound_bindings.effects.fx_poison_pool", "$.sound_bindings.effects.fx_portal_red", "$.sound_bindings.effects.fx_royal_judgment", "$.sound_bindings.effects.fx_royal_sentence", "$.sound_bindings.effects.fx_soul_impact", "$.sound_bindings.effects.fx_thunder_strike", "$.sound_bindings.effects.fx_venom_crush", "$.sound_bindings.effects.fx_whirl_burst",
             "$.sound_bindings.enemies.blackash", "$.sound_bindings.enemies.rotfeast", "$.sound_bindings.enemies.skeleton_king",
             "$.sound_bindings.hazard_loops.fx_blizzard", "$.sound_bindings.hazard_loops.fx_fire_wall", "$.sound_bindings.hazard_loops.fx_meteor_fire", "$.sound_bindings.hazard_loops.fx_poison_pool",
             "$.sound_bindings.hero.sorcerer",
@@ -162,9 +163,17 @@ public class RealAudioDataTests
                 Assert.All(defs.Sounds.Get(r!.Id).Files, f => Assert.StartsWith(prefix, f));
         }
 
-        // 맞음 소리만 높낮이 흔들림(기획 12.7 "몬스터·무기 맞음 소리는 ±5%")
+        // 반복 충돌과 몬스터 동작음에 변주를 준다. 회피 신호의 음높이는 고정한다.
         foreach (var s in defs.Sounds.All)
-            Assert.Equal(s.Category is "monster_hit" or "weapon_hit" ? 0.05f : 0f, s.PitchJitter);
+            Assert.Equal(s.Id switch
+            {
+                "snd_grave_dig" => .048f,
+                "snd_grave_swing" => .035f,
+                "snd_grave_skull" => .04f,
+                "snd_grave_chain" or "snd_tendril_pulse" or "snd_venom_slosh" or "snd_larva_crawl" or "snd_rally_armor" => .045f,
+                "snd_guard_block" or "snd_zombie_grab" or "snd_ash_impact" or "snd_soul_impact" => .045f,
+                _ => s.Category is "monster_hit" or "weapon_hit" ? .05f : 0f,
+            }, s.PitchJitter);
     }
 
     [Theory]
@@ -509,6 +518,79 @@ public class RealAudioDataTests
     }
 
     [Theory]
+    [InlineData("gravedigger", "snd_grave_chain")]
+    [InlineData("rot_larva", "snd_larva_crawl")]
+    [InlineData("rotfeast", "snd_venom_slosh")]
+    [InlineData("mourning_bride", "snd_bride_weep")]
+    public void CreatureFoley_UsesOneMovingSourceAndStopsOnDeath(string id, string sound)
+    {
+        var defs = RealArtDefs.Defs;
+        var t = Wp4Defs.World(defs, presentation: true);
+        var sink = new AudioTestDefs.RecordingSink();
+        var pipeline = new SoundPipeline(defs, defs.Rules.Audio!, new AudioTestDefs.FakeDurations(.2), 2, false, sink);
+        var w = t.World;
+        var pack = new[] { 165, 152 }.Select(dx => Wp4Defs.Spawn(t, id, w.Hero.Pos + new Vector2(dx, 0))).ToArray();
+        pipeline.Consume(w.Presentation, w, 0);
+        Assert.Empty(sink.Plays);
+        w.Tick = 100;
+        foreach (var e in pack)
+        {
+            e.Life = LifeState.Active;
+            e.Anim.Play(ClipKind.Walk, loop: true);
+            e.PrevPos -= Vector2.UnitX;
+        }
+        pipeline.Consume(w.Presentation, w, 100);
+        Assert.Equal(sound, Assert.Single(sink.Plays).Def.Id);
+        w.Tick = 1100;
+        foreach (var e in pack) e.Dead = true;
+        pipeline.Consume(w.Presentation, w, 1100);
+        Assert.Single(sink.Plays);
+    }
+
+    [Fact]
+    public void RoyalHall_ShiftAccompaniesSpeechAndPulsesStopOnRoomChange()
+    {
+        var defs = RealArtDefs.Defs;
+        var t = Wp4Defs.World(defs, presentation: true);
+        var w = t.World;
+        var king = Wp4Defs.Spawn(t, "skeleton_king", w.Hero.Pos + new Vector2(110, 0));
+        king.PhaseIdx = 1;
+        king.Life = LifeState.Active;
+        var sink = new AudioTestDefs.RecordingSink();
+        var pipeline = new SoundPipeline(defs, defs.Rules.Audio!, new AudioTestDefs.FakeDurations(.2), 2, false, sink);
+        w.Presentation.Cue(new CueEvent(0, CueKind.BossPhase, king.Pos, king.Def, king.Id));
+        pipeline.Consume(w.Presentation, w, 0);
+        Assert.Contains(sink.Plays, s => s.Def.Id == "snd_arken_shift" && s.Pan == 0);
+        w.Presentation.Clear();
+        king.Action.PartIndex = 0;
+        king.Action.Stage = 0;
+        w.Tick = 336;
+        pipeline.Consume(w.Presentation, w, 336);
+        Assert.DoesNotContain(sink.Plays, s => s.Def.Id == "snd_tendril_pulse");
+        king.Action = Core.Sim.Enemies.ActionState.None;
+        w.Tick = 420;
+        pipeline.Consume(w.Presentation, w, 420);
+        Assert.Single(sink.Plays, s => s.Def.Id == "snd_tendril_pulse");
+        pipeline.Attach();
+        w.Tick = 756;
+        pipeline.Consume(w.Presentation, w, 756);
+        Assert.Single(sink.Plays, s => s.Def.Id == "snd_tendril_pulse");
+    }
+
+    [Theory]
+    [InlineData(CueKind.BurningFuse, "snd_burning_fuse")]
+    [InlineData(CueKind.GuardBlock, "snd_guard_block")]
+    [InlineData(CueKind.ZombieGrab, "snd_zombie_grab")]
+    [InlineData(CueKind.GraveFlight, "snd_grave_flight")]
+    [InlineData(CueKind.LancePass, "snd_lance_pass")]
+    [InlineData(CueKind.DevourHeal, "snd_devour_heal")]
+    [InlineData(CueKind.DeathDefiance, "snd_death_defiance")]
+    [InlineData(CueKind.ArkenEye, "snd_arken_eye")]
+    [InlineData(CueKind.LarvaSpawn, "snd_larva_spawn")]
+    [InlineData(CueKind.LavaIgnition, "snd_lava_ignition")]
+    [InlineData(CueKind.WallArc, "snd_wall_arc")]
+    [InlineData(CueKind.MorgDoor, "snd_morg_door")]
+    [InlineData(CueKind.RallyArmor, "snd_rally_armor")]
     [InlineData(CueKind.IsellaDraw, "snd_isella_draw")]
     [InlineData(CueKind.IsellaLock, "snd_isella_lock")]
     [InlineData(CueKind.GhoulPounce, "snd_ghoul_pounce")]
@@ -540,21 +622,24 @@ public class RealAudioDataTests
         Assert.True(router.TryCue(new CueEvent(30, CueKind.EnemyShot, Vector2.UnitX, shot, default), null, out var sound));
         Assert.Equal(soundId, sound.Def.Id);
         Assert.Equal(SoundRouter.BossCategory, sound.Def.Category);
+        Assert.Equal(id == "pj_ash_lance", sound.Def.Alert);
         Assert.Equal(Vector2.UnitX, sound.Pos);
     }
 
     [Theory]
+    [InlineData("fx_ash_impact", "snd_ash_impact", 2)]
+    [InlineData("fx_soul_impact", "snd_soul_impact", 2)]
     [InlineData("fx_ash_rain_burst", "snd_isella_rain")]
     [InlineData("fx_royal_sentence", "snd_arken_sentence")]
     [InlineData("fx_royal_judgment", "snd_arken_judgment")]
     [InlineData("fx_venom_crush", "snd_venom_crush")]
-    public void BossSpell_PlaysAtImpact(string id, string soundId)
+    public void BossSpell_PlaysAtImpact(string id, string soundId, int maxInstances = 1)
     {
         var router = new SoundRouter(RealAudioDefs());
         var fx = Sim.Wp4Data.Defs.Effects.Get(id);
         Assert.True(router.TryEffect(new FxEvent(30, fx, Vector2.UnitY, 1f, default), out var sound));
         Assert.Equal(soundId, sound.Def.Id);
-        Assert.Equal(1, sound.Def.MaxInstances);
+        Assert.Equal(maxInstances, sound.Def.MaxInstances);
         Assert.Equal(Vector2.UnitY, sound.Pos);
         Assert.Equal(30, sound.Tick);
     }
@@ -571,7 +656,7 @@ public class RealAudioDataTests
             .SelectMany(s => s.Files).Distinct()
             .Where(path => path.StartsWith("own/sound/", StringComparison.Ordinal)
                 && !path.StartsWith("own/sound/ossuary/", StringComparison.Ordinal));
-        Assert.Equal(169, index.Files.Count);
+        Assert.Equal(190, index.Files.Count);
         Assert.All(paths, path => Assert.True(index.TryGet(path, out _), path));
         foreach (var f in index.Files)
         {

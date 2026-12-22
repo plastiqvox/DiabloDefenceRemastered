@@ -249,6 +249,46 @@ public class CombatTests
         Assert.Equal(6f, h.TickDamage);
     }
 
+    private static EffectRef GroundEffect(string id) => new() { Effect = DefRef<EffectDef>.To(new EffectDef { Id = id }) };
+
+    [Fact]
+    public void AcidIgnitesOnceEvenWithTwoOverlappingLavaPools()
+    {
+        var t = Quiet();
+        var w = t.World;
+        var pos = t.Hero.Pos + new Vector2(100, 0);
+        w.Spawner.SpawnHazard(new HazardSpawn(GroundEffect("fx_poison_pool"), pos, 40, 3, .5f, 0, Faction.Enemy, EntityId.None));
+        var lava = new HazardSpawn(GroundEffect("fx_meteor_fire"), pos + new Vector2(40, 0), 40, 3, .5f, 1, Faction.Hero, EntityId.None);
+        w.Spawner.SpawnHazard(lava);
+        t.Step(15);
+        Assert.Equal(0, Cues(w, CueKind.LavaIgnition));
+        w.Spawner.SpawnHazard(lava);
+        t.Step(60);
+        Assert.Equal(1, Cues(w, CueKind.LavaIgnition));
+        var cue = w.Presentation.Cues.AsSpan().ToArray().Single(c => c.Kind == CueKind.LavaIgnition);
+        Assert.Equal(pos + new Vector2(20, 0), cue.Pos);
+    }
+
+    [Fact]
+    public void LightningWallArcsOnceAcrossSegmentsEnemiesAndDamageTicks()
+    {
+        var t = Quiet();
+        var w = t.World;
+        var pos = t.Hero.Pos + new Vector2(100, 0);
+        var wall = new HazardSpawn(GroundEffect("fx_lightning_wall"), pos, 40, 3, .3f, 1, Faction.Hero, EntityId.None);
+        w.Spawner.SpawnHazard(wall);
+        w.Spawner.SpawnHazard(wall with { Pos = pos + new Vector2(20, 0) });
+        t.Step(3);
+        Assert.Equal(0, Cues(w, CueKind.WallArc));
+        t.AddEnemy(pos, CombatKit.Skeleton);
+        t.AddEnemy(pos + new Vector2(20, 0), CombatKit.Skeleton);
+        t.Step(45);
+        Assert.Equal(1, Cues(w, CueKind.WallArc));
+        w.Spawner.SpawnHazard(wall);
+        t.Step(3);
+        Assert.Equal(2, Cues(w, CueKind.WallArc));
+    }
+
     [Fact]
     public void Hazard_EnemySide_TicksOnHero()
     {
@@ -336,6 +376,33 @@ public class CombatTests
         Assert.True(e.Radius > 0f);
         Assert.Equal(showEmbers ? e.Radius : 0f, hit.FissureHitRadius);
         Assert.Equal(default, hit.Impact);
+    }
+
+    [Fact]
+    public void FirePoolAndBurn_KeepFirstContactAndDirectHitWithoutRepeatingHurt()
+    {
+        var t = Quiet();
+        var w = t.World;
+        var fire = CombatKit.Fireball() with { Element = Element.Fire, Burn = BurnMode.All };
+        w.Hero.Weapons[0] = new WeaponSlot { Def = fire, Level = 1, Cooldown = 999f };
+        var e = t.AddEnemy(t.Hero.Pos + new Vector2(200, 0), CombatKit.Skeleton);
+        e.Hp = e.MaxHp = 1000f;
+        void Hit(DamageFlags flags, int sounds)
+        {
+            w.Presentation.Clear();
+            float before = e.Hp;
+            w.Damage.ToEnemy(e.Id, 12f, 0f, 0f, 0, flags: flags);
+            t.Step();
+            Assert.True(e.Hp < before);
+            Assert.Single(w.Presentation.DamageNumbers.AsSpan().ToArray());
+            Assert.Equal(sounds, Cues(w, CueKind.EnemyHit));
+        }
+        Hit(DamageFlags.FromHazard, 1);
+        Hit(DamageFlags.Burn, 0);
+        Hit(DamageFlags.FromHazard, 0);
+        Hit(DamageFlags.None, 1);
+        e.BurnTime = 0;
+        Hit(DamageFlags.FromHazard, 1);
     }
 
     [Theory]

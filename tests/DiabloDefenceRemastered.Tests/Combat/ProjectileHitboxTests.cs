@@ -28,6 +28,29 @@ public sealed class ProjectileHitboxTests
         Assert.Equal(9f, Pass(Small, 10f));
     }
 
+    [Theory]
+    [InlineData(0, false, false, 0, 1)]
+    [InlineData(0, true, false, 1, 0)]
+    [InlineData(33, false, false, 1, 0)]
+    [InlineData(70, false, false, 0, 0)]
+    [InlineData(33, false, true, 0, 0)]
+    public void IsellaLance_OnlyWhistlesOnClosePass(int offset, bool dodge, bool wall, int passes, int hits)
+    {
+        var t = CombatKit.World(configure: b => b.WithPresentation(true));
+        CombatKit.ClearWeapons(t.World);
+        if (wall) t.World.Nav = new WallNav(t.World.Nav, t.Hero.Pos.X - 50f);
+        if (dodge) t.Hero.BlinkInvulnTime = 1;
+        var lance = Sim.Wp4Data.Defs.Projectiles.Get("pj_ash_lance");
+        t.World.Spawner.SpawnProjectile(new EnemyProjectileSpawn(lance,
+            t.Hero.Pos + new Vector2(-145, offset), Vector2.UnitX, 9, EntityId.None));
+        t.Step(24);
+        var buffer = t.World.Presentation;
+        Assert.Equal(passes, buffer.Cues.AsSpan().ToArray().Count(c => c.Kind == CueKind.LancePass));
+        Assert.Equal(hits, buffer.Effects.AsSpan().ToArray().Count(f => f.Def?.Id == "fx_ash_impact"));
+        Assert.Equal(wall ? 1 : 0, buffer.Cues.AsSpan().ToArray().Count(c =>
+            c.Kind == CueKind.ProjectileLanded && c.Subject?.Id == "fx_ash_impact"));
+    }
+
     [Fact]
     public void Piercing_arrow_crosses_hero_once()
     {

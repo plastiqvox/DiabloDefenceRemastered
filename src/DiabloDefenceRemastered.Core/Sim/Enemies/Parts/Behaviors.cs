@@ -294,6 +294,7 @@ public sealed class SelfDestruct(SelfDestructParams p) : IAbilityPart, IDamageIn
         action.T = 0f;
         action.Dir = ctx.DirToHero;
         ctx.Self.Igniting = true;
+        ctx.World.Presentation.Cue(new CueEvent(ctx.Tick, CueKind.BurningFuse, ctx.Self.Pos, ctx.Self.Def, ctx.Self.Id));
         // 공격의 준비 자세부터 몸을 숙이는 타격 프레임까지만 쓴다. 근접 공격 소리나 판정은 내지 않는다.
         var (frameTime, frames, strike) = ctx.ClipInfo(ClipKind.Attack);
         if (frames > 0 && p.Fuse > 0f)
