@@ -362,6 +362,7 @@
     { "id": "snd_venom_cast", "files": ["own/sound/venom_cast.wav"], "category": "boss", "volume": 1.06, "min_interval": 0.25, "max_instances": 1 },
     { "id": "snd_venom_crush", "files": ["own/sound/venom_crush.wav"], "category": "boss", "volume": 1.08, "min_interval": 0.32, "max_instances": 1 },
     { "id": "snd_isella_draw", "alert": true, "files": ["own/sound/isella_draw.wav"], "category": "boss", "volume": 1.07, "min_interval": 0.5, "max_instances": 1 },
+    { "id": "snd_burning_step", "files": ["own/sound/effects/burning_step1.wav", "own/sound/effects/burning_step2.wav", "own/sound/effects/burning_step3.wav"], "category": "monster", "volume": 1.05, "min_interval": 0.125, "max_instances": 2, "pitch_jitter": 0.04 },
     { "id": "snd_burning_fuse", "alert": true, "files": ["own/sound/effects/burning_fuse.wav"], "category": "monster", "volume": 1.13, "min_interval": 0.09, "max_instances": 4 },
     { "id": "snd_guard_block", "files": ["own/sound/effects/guard_block.wav"], "category": "monster", "volume": 0.96, "min_interval": 0.16, "max_instances": 2, "pitch_jitter": 0.045 },
     { "id": "snd_zombie_grab", "files": ["own/sound/effects/zombie_grab.wav"], "category": "monster", "volume": 1.06, "min_interval": 0.33, "max_instances": 1, "pitch_jitter": 0.045 },

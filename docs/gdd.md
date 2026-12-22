@@ -1157,7 +1157,7 @@ v0.3 의 역할(무리·돌격·원거리·탱커·분열·지휘)은 그대로 
 | `zombie` | 좀비 (Zombie) | `set_flesh` | — / 1.0 | 14 | 22 | 45 | 8 | 1 | 0.3 | 4 | 탱커(느린 물량) | 전방 146° 휘두르기와 양팔 붙잡기를 번갈아 사용. 붙잡기 적중 시 1.1초간 이동 속도 40% 감소, 대시로 해제 | zombie, undead | S1 1:00 | 1 |
 | `skeleton_archer` | 해골 궁수 (Skeleton, 활) | `skelbow\sklbw` · `white` | — / 1.0 | 12 | 12 | 66 | 5 | 0 | 0 | 4 | 원거리 | 거리 유지·화살 | skeleton, undead, ranged | S1 2:00 | 1 |
 | `fallen` | 폴른 원 (Fallen One, 창) | `falspear\phall` · `fallent` | — / 1.0 | 10 | 7 | 95 | 4 | 0 | 0 | 1 | 무리(빠른 떼, 4~6마리) | 추적·근접, 동료가 죽으면 겁먹음 | fallen, demon | S1 2:30 | 2 |
-| `burning_dead` | 불타는 해골 (Burning Dead) | `skelaxe\sklax` · 원색 | 발광 (255,120,40) α0.2 + 몸 불빛(셰이더 빛 110px — 2026-11-13) / 1.0 | 12 | 8 | 110 | 13 | 0 | 0 | 3 | 돌격(자폭) | 돌격·자폭 | skeleton, undead, fire | S1 3:00 | 1 |
+| `burning_dead` | 불타는 해골 (Burning Dead) | `set_burning_dead` · 전용 2D | 발광 (255,120,40) α0.2 + 몸 불빛 110px / 0.82 | 12 | 8 | 132 | 13 | 0 | 0 | 3 | 돌격(자폭) | 돌격·자폭 | skeleton, undead, fire | S1 3:00 | 1 |
 | `gravedigger` | 무덤지기 | 흉곽 등불·삽, 8방향 | — / 1.0 | 18 | 100 | 46 | 10 | 0 | 0.65 | 12 | 근접·투척 | 가로 베기·되치기·지연 내려찍기, 불타는 해골 투척 | undead, zombie | S1 6:00 | 1 |
 | `mourning_bride` | 비탄의 신부 | 자체 제작 수의·왕관, 8방향 부유 | — / 1.0 | 12 | 20 | 54 | 4 | 0 | 0 | 6 | 원거리 | 거리 유지·비명과 뼈 파편 세 발 | undead, ranged | S1 6:00 | 1 |
 | `ghoul` | 구울 (Ghoul) | `zombie\zombie` · `bluered` | — / 1.0 | 14 | 20 | 52 | 10 | 0 | 0.2 | 5 | 돌격(돌진) | 돌진 | zombie, undead | S1 4:00 | 1 |

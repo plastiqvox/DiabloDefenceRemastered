@@ -201,7 +201,7 @@ public class RealAudioDataTests
             {
                 "snd_grave_dig" => .048f,
                 "snd_grave_swing" => .035f,
-                "snd_grave_skull" => .04f,
+                "snd_grave_skull" or "snd_burning_step" => .04f,
                 "snd_grave_chain" or "snd_tendril_pulse" or "snd_venom_slosh" or "snd_larva_crawl" or "snd_rally_armor" => .045f,
                 "snd_guard_block" or "snd_zombie_grab" or "snd_ash_impact" or "snd_soul_impact" => .045f,
                 _ => s.Category is "monster_hit" or "weapon_hit" ? .05f : 0f,
@@ -562,6 +562,7 @@ public class RealAudioDataTests
     }
 
     [Theory]
+    [InlineData("burning_dead", "snd_burning_step")]
     [InlineData("gravedigger", "snd_grave_chain")]
     [InlineData("rot_larva", "snd_larva_crawl")]
     [InlineData("rotfeast", "snd_venom_slosh")]
@@ -581,14 +582,43 @@ public class RealAudioDataTests
         {
             e.Life = LifeState.Active;
             e.Anim.Play(ClipKind.Walk, loop: true);
+            if (id == "burning_dead") e.Anim.Time = .06f; // 첫 착지
             e.PrevPos -= Vector2.UnitX;
         }
         pipeline.Consume(w.Presentation, w, 100);
-        Assert.Equal(sound, Assert.Single(sink.Plays).Def.Id);
+        var heard = Assert.Single(sink.Plays);
+        Assert.Equal(sound, heard.Def.Id);
+        Assert.Equal(pack[1].Id, heard.Source);
         w.Tick = 1100;
         foreach (var e in pack) e.Dead = true;
         pipeline.Consume(w.Presentation, w, 1100);
         Assert.Single(sink.Plays);
+    }
+
+    [Fact]
+    public void BurningDead_StepsFollowStrideUntilIgnition()
+    {
+        var defs = RealArtDefs.Defs;
+        var t = Wp4Defs.World(defs, presentation: true);
+        var w = t.World;
+        var sink = new AudioTestDefs.RecordingSink();
+        var pipeline = new SoundPipeline(defs, defs.Rules.Audio!, new AudioTestDefs.FakeDurations(.2), 2, false, sink);
+        var runner = Wp4Defs.Spawn(t, "burning_dead", w.Hero.Pos + new Vector2(240, 0), source: SpawnSource.Escort);
+        var source = runner.Id; // 폭발하면 개체가 풀로 돌아간다.
+        runner.Life = LifeState.Active;
+        for (int i = 0; i < 160; i++)
+        {
+            t.Step();
+            pipeline.Consume(w.Presentation, w, w.Tick);
+            w.Presentation.Clear();
+        }
+
+        var fuse = Assert.Single(sink.Plays, p => p.Def.Id == "snd_burning_fuse");
+        var steps = sink.Plays.Where(p => p.Def.Id == "snd_burning_step").ToArray();
+        Assert.InRange(steps.Length, 6, 8);
+        Assert.All(steps, p => Assert.True(p.StartTick < fuse.StartTick && p.Source == source));
+        for (int i = 1; i < steps.Length; i++)
+            Assert.InRange(steps[i].StartTick - steps[i - 1].StartTick, 13, 14);
     }
 
     /// <summary>구울의 돌진은 소리만으로 알아챌 수 있어야 한다: 으르렁 → 맨발로 달리는 소리 → 뛰어오르며 포효 → 접촉.</summary>
@@ -741,7 +771,7 @@ public class RealAudioDataTests
             .SelectMany(s => s.Files).Distinct()
             .Where(path => path.StartsWith("own/sound/", StringComparison.Ordinal)
                 && !path.StartsWith("own/sound/ossuary/", StringComparison.Ordinal));
-        Assert.Equal(191, index.Files.Count);
+        Assert.Equal(194, index.Files.Count);
         Assert.All(paths, path => Assert.True(index.TryGet(path, out _), path));
         foreach (var f in index.Files)
         {

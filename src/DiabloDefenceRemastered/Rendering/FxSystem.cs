@@ -34,6 +34,7 @@ public sealed class FxSystem : IWorldBound
 
     public DamageNumberPool Numbers { get; } = new();
     internal HitImpactArt Impacts { get; } = new();
+    internal BurningBones Bones { get; } = new();
     public SpellSurface Surface { get; } = new();
     public RoomReactions Reactions { get; } = new();
 
@@ -100,6 +101,8 @@ public sealed class FxSystem : IWorldBound
         foreach (ref readonly var e in buffer.Effects.AsSpan())
         {
             AddEffect(e);
+            if (e.Def.Procedural == VolumeFireArt.DetonationEffect && _world?.Arena is { } arena)
+                Bones.Burst(e, arena);
             Surface.Impact(e);
             if (e.Def.Light is { Fx: LightFx.Embers } && e.Def.Shake is not null)
             {
@@ -227,6 +230,7 @@ public sealed class FxSystem : IWorldBound
         FlashRadiusMultiplier = 1f;
         Numbers.Clear();
         Impacts.Clear();
+        Bones.Clear();
         Marks.Clear();
         Surface.Clear();
         Reactions.Clear();

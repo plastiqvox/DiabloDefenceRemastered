@@ -411,6 +411,7 @@ public static class UiKeys
     public const string TendrilSever = "tendril_sever";
     public const string BellyHit = "belly_hit";
     public const string TendrilHit = "tendril_hit";
+    public const string BurningStep = "burning_step";
     public const string BurningFuse = "burning_fuse";
     public const string GuardBlock = "guard_block";
     public const string ZombieGrab = "zombie_grab";
@@ -496,7 +497,7 @@ public static class UiKeys
         CryptDrip, TorchLow, CoffinKnock, BoneStep, ShardGain, PassiveSeal,
         StepLight, StepMedium, StepHeavy, StepWater, BreathLight, BreathHard,
         KnifeDraw, WallCrash, RallyCry, BellyRupture, TendrilSever, BellyHit, TendrilHit,
-        BurningFuse, GuardBlock, ZombieGrab, GraveFlight, LancePass, DevourHeal, DeathDefiance,
+        BurningStep, BurningFuse, GuardBlock, ZombieGrab, GraveFlight, LancePass, DevourHeal, DeathDefiance,
         LavaIgnition, WallArc, MorgDoor,
         ArkenShift, TendrilPulse, ArkenEye, VenomSlosh, LarvaSpawn, LarvaCrawl, GraveChain, BrideWeep, RallyArmor,
         IsellaDraw, IsellaLock, GhoulPounce, GhoulStep, GhoulLeap, GuardBreak, TendrilSweep, TendrilSnap, VeilVanish, VeilReturn, JudgmentDraw,

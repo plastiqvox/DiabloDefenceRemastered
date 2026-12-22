@@ -89,6 +89,18 @@ blender -b --factory-startup --python-exit-code 1 -P tools/Room3D/crypt_detail.p
 - 앞벽은 기존 `front_bones` 조명을 유지한다. 벽감마다 별도의 난수를 사용한다. 눈썹뼈와 눈구멍이 뭉개지지 않도록 두개골은 별도 메시로 모으고 긴 뼈와 잔뼈만 배치 후 면을 줄인다. 방 전체를 다시 내보낼 때 `torches.json`의 좌표가 바뀌지 않는지 확인한다.
 - `cathedral_room_d`의 `tp 2 11`에서 뒤쪽 아치, `tp 4 12`에서 두 단짜리 선반, `cathedral_room_a`의 `tp 28 24`에서 앞벽을 볼 수 있다.
 
+## 불타는 해골의 자폭 파편
+
+`export_room.py`의 네 번째 인자에 빈 출력 폴더를 지정하고 끝에 `--burst-bones`를 붙인다. 저장소 루트에서 다음 명령을 실행한다.
+
+```sh
+game=src/DiabloDefenceRemastered
+out=$(mktemp -d)
+blender -b --factory-startup -P tools/Room3D/export_room.py -- "$game/Assets/d1/maps/cathedral_room_a/arena.json" "$game/Data/maps/cathedral_room_a.json" "$game/Assets/r3d/tex" "$out" --burst-bones
+```
+
+이때 방을 내보내기 전에 종료한다. 출력된 `bones.r3d`만 `OwnAssets/effects/burning_dead/`에 넣는다. 두개골은 바닥 유골과 같은 조형을 쓰고 긴뼈·갈비뼈·부러진 뼈·잔조각은 `burst_bones.py`가 만든다. 순서는 `BurningBones.Shape`와 같아야 한다. 질감은 현재 방의 `bone_stack`을 공유한다.
+
 ## 납골당 소품의 곡면과 요철 (2026-12-13)
 
 - 유골 더미의 윗면은 질감 좌표를 한 방향으로 이어 붙인다. 표면을 세분화해 굴곡을 만든 뒤 높이를 샘플링해 두개골과 긴 뼈를 얹는다. 부위별 세부 모양을 만든 뒤 평평한 부분의 면을 줄인다. `pile_details`는 별도 난수를 쓰므로 뼈 개수와 방향을 바꿔도 방 배치가 바뀌지 않는다.

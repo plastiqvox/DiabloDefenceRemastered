@@ -202,7 +202,7 @@
       "isella_draw": "snd_isella_draw",
       "isella_lock": "snd_isella_lock",
       "ghoul_pounce": "snd_ghoul_pounce", "ghoul_step": "snd_ghoul_step", "ghoul_leap": "snd_ghoul_leap",
-      "burning_fuse": "snd_burning_fuse",
+      "burning_step": "snd_burning_step", "burning_fuse": "snd_burning_fuse",
       "guard_block": "snd_guard_block",
       "zombie_grab": "snd_zombie_grab",
       "grave_flight": "snd_grave_flight",

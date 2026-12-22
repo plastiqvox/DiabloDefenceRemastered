@@ -1846,6 +1846,14 @@ def sculpt_skull(mat, p, r, center, xaxis, zaxis, forward, loose=False):
     for ring,uv in caps:
         panel_face(MORTAR, [v.co for v in ring], uv)
 
+if '--burst-bones' in argv[4:]:
+    # 방과 같은 두개골을 원점에 한 개만 조각한다. 눈·코 바닥은 파편에 붙여 함께 회전시킨다.
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from burst_bones import export_bones
+    sculpt_skull('burst', Vector(), 1, FACE_CENTERS[1], Vector((1,0,0)), Vector((0,0,1)), Vector((0,-1,0)), True)
+    export_bones(OUT, skull_parts['burst'][0])
+    sys.exit(0)
+
 for pos,radius,center,right,top,front in pile_heads:
     sculpt_skull(BONE_STACK, pos, radius, center, right, top, front)
 

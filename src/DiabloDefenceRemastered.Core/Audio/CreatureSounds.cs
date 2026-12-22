@@ -28,7 +28,7 @@ internal sealed class CreatureSounds
             _pulse = cue.Tick + PulseInterval;
         }
 
-        Enemy? chain = null, crawl = null, weep = null, slosh = null, pulse = null;
+        Enemy? chain = null, crawl = null, weep = null, slosh = null, pulse = null, burning = null;
         var listener = world.Hero.Pos;
         foreach (var e in world.Enemies.Items)
         {
@@ -48,6 +48,9 @@ internal sealed class CreatureSounds
                 case "rotfeast" when tick >= _slosh && e.RuptureTick < 0 && Walking(e):
                     Nearest(ref slosh, e, listener, 340);
                     break;
+                case "burning_dead" when !e.Igniting && Walking(e):
+                    Nearest(ref burning, e, listener, 360);
+                    break;
                 case "ghoul":
                     Charge(e);
                     break;
@@ -61,6 +64,7 @@ internal sealed class CreatureSounds
         Play(crawl, UiKeys.LarvaCrawl, ref _crawl, 104, 49);
         Play(weep, UiKeys.BrideWeep, ref _weep, 630, 282);
         Play(slosh, UiKeys.VenomSlosh, ref _slosh, 119, 54);
+        if (burning != null && FootDown(burning)) Request(burning, UiKeys.BurningStep);
         if (pulse != null)
         {
             // RoyalGrowth의 등 뒤 가지. 공격 예고와 겹치면 한 박자 미루고, 놓친 박동은 몰아 틀지 않는다.
@@ -105,6 +109,16 @@ internal sealed class CreatureSounds
 
     private static bool Walking(Enemy e) => !e.Action.Active && e.Anim.Clip == ClipKind.Walk &&
         Vector2.DistanceSquared(e.PrevPos, e.Pos) > .001f;
+
+    // 불타는 해골의 10장 중 2·7번째에 착지한다. 감속 중에도 해당 프레임에 들어선 틱에만 낸다.
+    private static bool FootDown(Enemy e)
+    {
+        if (e.CurrentSprites.Clips.Walk is not { } walk) return false;
+        float frame = walk.FrameTime ?? e.CurrentSprites.FrameTime;
+        float step = frame * walk.Sprite.Def.Frames * .5f;
+        float sinceFirst = e.Anim.Time - frame;
+        return step > 0 && sinceFirst >= 0 && sinceFirst % step < e.Anim.Rate * World.Dt;
+    }
 
     private static void Nearest(ref Enemy? nearest, Enemy e, Vector2 listener, float radius)
     {

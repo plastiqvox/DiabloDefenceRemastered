@@ -647,6 +647,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         // 입체 불 파이어볼 불덩이·터짐(7층에서 모음 — 표시 색 구간 안)
         _volumeFire?.DrawAir(batch, prim.Pixel, prim.Light, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), _room is not null ? DepthRead : null, _room is not null ? _arena?.Iso : null,
             _shaderLight?.GroundRT, cam, world.ViewSize, f.HeroDraw, (f.StageTick + _alphaInterp) * World.Dt, _worldRT);   // _worldRT = 터진 자리 아지랑이 사본(2026-12-02)
+        // 화염이 걷힌 뒤에도 뼈는 따로 굴러가며 방의 깊이를 따른다.
+        Fx.Bones.Draw(batch, prim, f, _alphaInterp, toTarget, new Int2(_worldRT.Width, _worldRT.Height),
+            _room, _shaderLight?.GroundRT, noShadow);
         // 화염을 먼저 그려 해골의 눈구멍과 턱이 불빛에 묻히지 않게 한다.
         if (_graveSkulls.Count > 0 && Art.Store.Load(GraveArt.SkullFile) is { } skull)
         {
@@ -756,6 +759,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _rim = RimLight.TryLoad(device, _app.Log, _volumeFire?.NoiseVolume);
             _groundGlow = GroundGlowRenderer.TryLoad(device, _app.Log, _volumeFire?.NoiseVolume);
             _meteors = MeteorArt.TryLoad(device, _volumeFire?.NoiseVolume, _app.Log);
+            Fx.Bones.Load(device, Art.Store.AssetRoot, _app.Log);
             _fireSpells.Load(device, _app.Log, _volumeFire?.NoiseVolume);
             _enemyMagic.Load(device, _app.Log, _volumeFire?.NoiseVolume);
             _windVolume = WindVolumeArt.TryLoad(device, _app.Log);
@@ -4599,6 +4603,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _rotAcid?.Dispose();
         _enemyMagic.Dispose();
         _meteors?.Dispose();
+        Fx.Bones.Dispose();
         _volumeFire?.Dispose();
         _windVolume?.Dispose();
         _ritualSigil?.Dispose();

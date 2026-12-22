@@ -224,6 +224,24 @@
       "channels": 1
     },
     {
+      "path": "own/sound/effects/burning_step1.wav",
+      "samples": 7938,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/burning_step2.wav",
+      "samples": 7938,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/burning_step3.wav",
+      "samples": 7938,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
       "path": "own/sound/effects/chargedbolt1.wav",
       "samples": 58432,
       "rate": 44100,
