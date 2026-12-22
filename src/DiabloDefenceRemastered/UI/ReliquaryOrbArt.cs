@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using DiabloDefenceRemastered.Core.Art;
 using DiabloDefenceRemastered.Loading;
 using DiabloDefenceRemastered.Rendering;
 using Microsoft.Xna.Framework.Graphics;
@@ -6,7 +7,10 @@ using Color = Microsoft.Xna.Framework.Color;
 
 namespace DiabloDefenceRemastered.UI;
 
-/// <summary>철·황동 성물함 테와 별도 액체·유리 층. 수위가 바뀌어도 테와 반사는 그대로 남는다.</summary>
+/// <summary>
+/// 철·황동 성물함 테와 별도 액체·유리 층. 수위가 바뀌어도 테와 반사는 그대로 남는다.
+/// 액체는 <c>OrbLiquid.fx</c> 가 출렁이는 수면과 안쪽 소용돌이로 그린다(2026-12-22). 셰이더를 못 읽으면 구워 둔 정지 그림을 수위만큼 잘라 쓴다.
+/// </summary>
 public static class ReliquaryOrbArt
 {
     public const string FrameFile = "own/ui/orb-reliquary.png";
@@ -16,48 +20,65 @@ public static class ReliquaryOrbArt
     private const float Radius = 394f / 1254f * Size;
     private static readonly RectI Whole = new(0, 0, Size, Size);
     private static readonly ConditionalWeakTable<Texture2D, Layers> Cache = new();
-    private sealed record Layers(Texture2D Health, Texture2D Mana, Texture2D Empty, Texture2D Glass);
+    private sealed record Layers(Texture2D Health, Texture2D Mana, Texture2D Empty, Texture2D Glass, Effect? Liquid);
+
     private static readonly Rgb BloodSurface = new(246, 116, 105);
     private static readonly Rgb ManaSurface = new(122, 210, 235);
 
-    public static bool TryDraw(UiCanvas c, AppServices app, RectF box, bool mana, float ratio, float target, int tick)
+    public static bool TryDraw(UiCanvas c, AppServices app, RectF box, bool mana, float ratio, float target, int tick, OrbSlosh? slosh = null)
     {
         if (app.Art is not ArtServices art || art.Store.Load(FrameFile) is not { } frame) return false;
-        var layers = Cache.GetValue(frame, Bake);
+        var layers = Cache.GetValue(frame, f => Bake(f, app.Log));
         ratio = Math.Clamp(ratio, 0f, 1f);
         var dest = new RectF(box.X0 - 4f, box.Y0 - 4f, box.X1 + 4f, box.Y1 + 4f);
         var scale = dest.Height / Size;
         var center = dest.Min + Center * scale;
         var radius = Radius * scale;
-        var full = mana ? layers.Mana : layers.Health;
-        var line = Level(ratio);
 
         c.Disc(center + new Vector2(0f, 2f), radius + 8f, Rgb.Black, 0.45f);
         c.Texture(layers.Empty, Whole, dest, Rgb.White);
-        Slice(full, line, Size, 1f);
-        // 회복 예정량은 옅은 액체 층으로 표시해 현재 수위와 구분한다.
-        if (target > ratio)
-        {
-            var pulse = 0.22f + 0.06f * MathF.Sin(tick * MathF.Tau / World.TicksPerSecond);
-            Slice(full, Level(Math.Clamp(target, 0f, 1f)), line, pulse);
-        }
-
-        if (ratio is > 0f and < 1f)
-        {
-            var surface = dest.Y0 + line * scale;
-            var dy = surface - center.Y;
-            var half = MathF.Sqrt(MathF.Max(0f, radius * radius - dy * dy)) - 0.6f;
-            if (half > 0f)
-            {
-                var color = mana ? ManaSurface : BloodSurface;
-                c.Fill(new RectF(center.X - half, surface - 0.35f, center.X + half, surface + 0.35f), color, 0.8f);
-                c.Fill(new RectF(center.X - half * 0.7f, surface + 0.6f, center.X + half * 0.7f, surface + 1.1f), color, 0.15f);
-            }
-        }
-
+        if (layers.Liquid is { } liquid) DrawLiquid(liquid);
+        else DrawStill();
         c.Texture(layers.Glass, Whole, dest, Rgb.White);
         c.Texture(frame, new RectI(0, 0, frame.Width, frame.Height), dest, Rgb.White);
         return true;
+
+        void DrawLiquid(Effect effect)
+        {
+            if (ratio <= 0f && target <= 0f) return;
+            effect.Parameters["Time"]?.SetValue(tick / (float)World.TicksPerSecond);
+            effect.Parameters["Level"]?.SetValue(ratio);
+            effect.Parameters["Target"]?.SetValue(Math.Clamp(target, 0f, 1f));
+            effect.Parameters["Pulse"]?.SetValue(Pulse());
+            effect.Parameters["Tilt"]?.SetValue(slosh?.Tilt ?? 0f);
+            effect.Parameters["Chop"]?.SetValue(slosh?.Chop ?? 0f);
+            effect.Parameters["Mana"]?.SetValue(mana ? 1f : 0f);
+            effect.Parameters["RadiusPx"]?.SetValue(radius * c.Scale);
+            c.EffectTexture(layers.Empty, effect, Whole, new RectF(center.X - radius, center.Y - radius, center.X + radius, center.Y + radius));
+        }
+
+        float Pulse() => 0.22f + 0.06f * MathF.Sin(tick * MathF.Tau / World.TicksPerSecond);
+
+        void DrawStill()
+        {
+            var full = mana ? layers.Mana : layers.Health;
+            var line = Level(ratio);
+            Slice(full, line, Size, 1f);
+            // 회복 예정량은 옅은 액체 층으로 표시해 현재 수위와 구분한다.
+            if (target > ratio) Slice(full, Level(Math.Clamp(target, 0f, 1f)), line, Pulse());
+            if (ratio is > 0f and < 1f)
+            {
+                var surface = dest.Y0 + line * scale;
+                var dy = surface - center.Y;
+                var half = MathF.Sqrt(MathF.Max(0f, radius * radius - dy * dy)) - 0.6f;
+                if (half > 0f)
+                {
+                    var color = mana ? ManaSurface : BloodSurface;
+                    c.Fill(new RectF(center.X - half, surface - 0.35f, center.X + half, surface + 0.35f), color, 0.8f);
+                    c.Fill(new RectF(center.X - half * 0.7f, surface + 0.6f, center.X + half * 0.7f, surface + 1.1f), color, 0.15f);
+                }
+            }
+        }
 
         void Slice(Texture2D texture, int top, int bottom, float alpha)
         {
@@ -69,7 +90,7 @@ public static class ReliquaryOrbArt
 
     private static int Level(float ratio) => (int)MathF.Round(Center.Y + Radius * (1f - 2f * ratio));
 
-    private static Layers Bake(Texture2D frame)
+    private static Layers Bake(Texture2D frame, IAppLog log)
     {
         var health = new Color[Size * Size];
         var mana = new Color[health.Length];
@@ -104,7 +125,7 @@ public static class ReliquaryOrbArt
             glass[i] = Pixel(205f, 221f, 231f, cover * Math.Clamp(spot * 0.43f + sheen * 0.08f + fresnel, 0f, 0.55f));
         }
 
-        var result = new Layers(Make(health), Make(mana), Make(empty), Make(glass));
+        var result = new Layers(Make(health), Make(mana), Make(empty), Make(glass), LoadLiquid(frame.GraphicsDevice, log));
         // TextureStore가 액트·해상도 변경이나 종료로 원화를 내릴 때 파생 텍스처도 함께 내린다.
         frame.Disposing += (_, _) =>
         {
@@ -112,6 +133,7 @@ public static class ReliquaryOrbArt
             result.Mana.Dispose();
             result.Empty.Dispose();
             result.Glass.Dispose();
+            result.Liquid?.Dispose();
         };
         return result;
 
@@ -120,6 +142,21 @@ public static class ReliquaryOrbArt
             var texture = new Texture2D(frame.GraphicsDevice, Size, Size);
             texture.SetData(pixels);
             return texture;
+        }
+    }
+
+    private static Effect? LoadLiquid(GraphicsDevice device, IAppLog log)
+    {
+        try
+        {
+            var effect = new Effect(device, File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Shaders", "OrbLiquid.mgfxo")));
+            log.Info("ORBLIQUID shader=on");
+            return effect;
+        }
+        catch (Exception e)
+        {
+            log.Info($"ORBLIQUID shader=off reason=\"{e.GetType().Name}: {e.Message}\"");
+            return null;
         }
     }
 

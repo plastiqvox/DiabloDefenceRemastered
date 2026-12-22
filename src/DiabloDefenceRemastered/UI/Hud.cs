@@ -188,6 +188,8 @@ public sealed class Hud(AppServices app) : IWorldBound
     /// <summary>패시브 칸이 늘어난 틱(우두머리 처치 보상 — 새 칸을 <see cref="SlotGainTicks"/> 동안 빛냄)·지난 칸 수.</summary>
     private int _passiveGainTick = int.MinValue / 2;
     private int _lastPassiveOpen;
+    /// <summary>체력·마나 구슬 액체의 출렁임(피격·주문으로 수위가 줄 때).</summary>
+    private readonly Core.Art.OrbSlosh _healthSlosh = new(), _manaSlosh = new();
     /// <summary>새 패시브 칸 빛 길이(스테이지 틱, 2s).</summary>
     public const int SlotGainTicks = 120;
 
@@ -260,6 +262,8 @@ public sealed class Hud(AppServices app) : IWorldBound
         _lastGold = world.Hero.Gold;
         _passiveGainTick = int.MinValue / 2;
         _lastPassiveOpen = world.Hero.PassiveSlotsOpen;
+        _healthSlosh.Reset();
+        _manaSlosh.Reset();
         Array.Clear(_bossName);   // 새 월드(방) — 틱이 다시 0 부터라 보스 막대 꼬리·등장 차오름을 처음부터
     }
 
@@ -284,6 +288,8 @@ public sealed class Hud(AppServices app) : IWorldBound
         var gold = world.Hero.Gold;
         if (gold > _lastGold) _goldFlashTick = world.Tick;
         _lastGold = gold;
+        _healthSlosh.Update(world.Tick, world.Hero.MaxHp > 0f ? world.Hero.Hp / world.Hero.MaxHp : 0f);
+        _manaSlosh.Update(world.Tick, world.Hero.Stats[StatKey.MaxMana] is > 0f and var maxMana ? world.Hero.Mana / maxMana : 0f);
         if (world.Hero.PassiveSlotsOpen > _lastPassiveOpen) _passiveGainTick = world.Tick;
         _lastPassiveOpen = world.Hero.PassiveSlotsOpen;
         if (_warnedBossBars || world.BossBars.Count <= HudModel.MaxBossBars) return;
@@ -421,11 +427,11 @@ public sealed class Hud(AppServices app) : IWorldBound
 
         // 왼쪽 아래 체력·마나 구슬, 그 위 경험치 막대 + Lv, 오른쪽에 물약·회피 대시 칸
         var ratio = m.MaxHp > 0 ? Math.Clamp(m.Hp / m.MaxHp, 0f, 1f) : 0f;
-        DrawOrb(c, app, OrbBox, OrbCell, ratio, m.HealTarget, _world.Tick, Theme.Red, Theme.DarkRed);
+        DrawOrb(c, app, OrbBox, OrbCell, ratio, m.HealTarget, _world.Tick, Theme.Red, Theme.DarkRed, _healthSlosh);
         Ui.Centered(c, string.Create(Inv, $"{MathF.Ceiling(m.Hp):0} / {MathF.Ceiling(m.MaxHp):0}"), OrbBox.Center.X, OrbBox.Y1 + 2, Theme.SmallText, Theme.Text);
         if (m.MaxMana > 0f)
         {
-            DrawOrb(c, app, ManaOrbBox, ManaOrbCell, Math.Clamp(m.Mana / m.MaxMana, 0f, 1f), m.ManaTarget, _world.Tick, ManaLiquid, ManaDark);
+            DrawOrb(c, app, ManaOrbBox, ManaOrbCell, Math.Clamp(m.Mana / m.MaxMana, 0f, 1f), m.ManaTarget, _world.Tick, ManaLiquid, ManaDark, _manaSlosh);
             Ui.Centered(c, string.Create(Inv, $"{MathF.Floor(m.Mana):0} / {MathF.Round(m.MaxMana):0}"), ManaOrbBox.Center.X, ManaOrbBox.Y1 + 2, Theme.SmallText, Theme.Text);
         }
         var canTap = hero.TargetLocked ? Core.Sim.Weapons.TargetLockSystem.HasOtherTarget(_world) : hero.TargetId != EntityId.None;
@@ -512,9 +518,9 @@ public sealed class Hud(AppServices app) : IWorldBound
         DrawOrb(c, app, OrbBox, OrbCell, ratio, healTarget, stageTick, Theme.Red, Theme.DarkRed);
 
     /// <summary>구슬 하나(체력 = <see cref="OrbCell"/> 붉은, 마나 = <see cref="ManaOrbCell"/> 푸른 — 2026-11-15). <paramref name="liquid"/>·<paramref name="dark"/> 는 수면 줄·코드 구슬 색.</summary>
-    public static void DrawOrb(UiCanvas c, AppServices app, RectF box, RectI cell, float ratio, float healTarget, int stageTick, Rgb liquid, Rgb dark)
+    public static void DrawOrb(UiCanvas c, AppServices app, RectF box, RectI cell, float ratio, float healTarget, int stageTick, Rgb liquid, Rgb dark, Core.Art.OrbSlosh? slosh = null)
     {
-        if (ReliquaryOrbArt.TryDraw(c, app, box, cell == ManaOrbCell, ratio, healTarget, stageTick)) return;
+        if (ReliquaryOrbArt.TryDraw(c, app, box, cell == ManaOrbCell, ratio, healTarget, stageTick, slosh)) return;
         var k = box.Height / cell.Height;
         if (OrbArt.TryGet(app, cell, out var full, out var ms))
         {
