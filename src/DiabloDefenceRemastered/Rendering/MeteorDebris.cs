@@ -28,8 +28,7 @@ internal sealed class MeteorDebris : IDisposable
     /// <summary>한 순간의 자세. Landed = 첫 착지 뒤 지난 시간(전이면 음수), Settle = 바닥에 눕는 정도.</summary>
     internal readonly record struct Pose(Vector2 Foot, float Height, float Spin, float FinalSpin, float Settle, float Alpha, float Landed);
 
-    private readonly record struct Corner(Vector3 Pos, Vector3 Normal, float Edge, float Core);
-    private sealed record Shape(Corner[] Corners, Vector3[] Faces);
+    private sealed record Shape(CutRock.Corner[] Corners, Vector3[] Faces);
 
     [StructLayout(LayoutKind.Sequential, Pack = 1)]
     private struct Vertex(XnaVector3 position, XnaVector3 normal, XnaVector4 data, XnaVector4 local, XnaVector3 axis) : IVertexType
@@ -324,7 +323,7 @@ internal sealed class MeteorDebris : IDisposable
         float R(uint i, uint salt) => StableHash.ToUnit(StableHash.Of(seed, i, salt, 509u));
         var half = new Vector3(0.92f + 0.20f * R(0, 1), 0.72f + 0.22f * R(0, 2), 0.54f + 0.20f * R(0, 3));
         // 평면 방향은 고르게 흩되 각도와 깊이를 흔든다. 축에 맞춘 평면은 돌을 상자처럼 보이게 한다.
-        var planes = new List<(Vector3 N, float D)>();
+        var planes = new List<CutRock.Plane>();
         for (uint i = 0; i < sides; i++)
         {
             var z = 1f - 2f * (i + 0.5f) / sides;
@@ -332,44 +331,11 @@ internal sealed class MeteorDebris : IDisposable
             var a = i * 2.39996f + R(1, 8) * MathF.Tau;
             var n = new Vector3(flat * MathF.Cos(a), flat * MathF.Sin(a), z);
             n = Vector3.Normalize(n + new Vector3(R(i, 4) - 0.5f, R(i, 5) - 0.5f, R(i, 6) - 0.5f) * 0.85f);
-            planes.Add((n, (n * half).Length() * (0.64f + 0.36f * R(i, 7))));
+            planes.Add(new(n, (n * half).Length() * (0.64f + 0.36f * R(i, 7)), Math.Clamp((n.Z - 0.42f) * 2.6f, 0f, 1f)));
         }
-        var corners = new List<Corner>();
+        var corners = new List<CutRock.Corner>();
         var faces = new List<Vector3>();
-        List<Vector3> polygon = [], next = [];
-        foreach (var (n, d) in planes)
-        {
-            var u = Vector3.Normalize(Vector3.Cross(n, MathF.Abs(n.Z) < 0.8f ? Vector3.UnitZ : Vector3.UnitX));
-            var v = Vector3.Cross(n, u);
-            polygon.Clear();
-            polygon.AddRange([n * d + (u + v) * 4f, n * d + (v - u) * 4f, n * d - (u + v) * 4f, n * d + (u - v) * 4f]);
-            foreach (var (m, e) in planes)
-            {
-                if (m == n) continue;
-                next.Clear();
-                for (var i = 0; i < polygon.Count; i++)
-                {
-                    var a = polygon[i];
-                    var b = polygon[(i + 1) % polygon.Count];
-                    float da = Vector3.Dot(a, m) - e, db = Vector3.Dot(b, m) - e;
-                    if (da <= 0f) next.Add(a);
-                    if (da * db < 0f) next.Add(Vector3.Lerp(a, b, da / (da - db)));
-                }
-                (polygon, next) = (next, polygon);
-            }
-            if (polygon.Count < 3) continue;
-            var middle = Vector3.Zero;
-            foreach (var p in polygon) middle += p;
-            middle /= polygon.Count;
-            var core = Math.Clamp((n.Z - 0.42f) * 2.6f, 0f, 1f);
-            faces.Add(n);
-            for (var i = 0; i < polygon.Count; i++)
-            {
-                corners.Add(new Corner(middle, n, 0f, core));
-                corners.Add(new Corner(polygon[i], n, 1f, core));
-                corners.Add(new Corner(polygon[(i + 1) % polygon.Count], n, 1f, core));
-            }
-        }
+        CutRock.Carve(planes, corners, faces);
         return new Shape([.. corners], [.. faces]);
     }
 

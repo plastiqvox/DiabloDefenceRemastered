@@ -137,7 +137,7 @@ float4 MainPS(VSOut input) : COLOR0
     float lit = input.Data.w * saturate(0.62 + bump.y * 1.1);
     stone += float3(0.92, 0.30, 0.066) * lit * (0.16 + 0.52 * pores) * (0.75 + 0.45 * wear);
 
-    // 운석 본체와 같은 용암 틈. 껍질에는 실금만 남고 안쪽이 드러난 면에서는 넓게 벌어진다. 식으면서 틈이 좁아진다.
+    // 용암 틈. 껍질에는 실금만 남고 안쪽이 드러난 면에서는 넓게 벌어진다. 식으면서 틈이 좁아진다.
     float core = smoothstep(0.10, 0.80, input.Local.w + (rough - 0.5) * 0.5);
     float field = VNoise(L * 1.9 + 17.0) * 0.56 + VNoise(L * 4.6 + 5.3) * 0.44;
     float seam = abs(field - 0.5) + (grit - 0.5) * 0.055;

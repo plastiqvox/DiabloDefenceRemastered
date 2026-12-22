@@ -17,7 +17,7 @@ public sealed class MeteorArt : IDisposable
     private readonly MeteorDebris? _debris;
     private readonly Texture3D? _ownedNoise;
     private Texture2D _pixel = null!;
-    private readonly List<Layer> _ground = new(4), _fissures = new(4), _air = new(8), _scatter = new(32);
+    private readonly List<Layer> _ground = new(4), _floor = new(6), _air = new(8), _scatter = new(32), _sheath = new(4);
     private RenderTarget2D? _scene;
     private readonly List<Rock> _rocks = new(16);
     private const float SmokeLife = 1.85f, DustLife = 0.62f;
@@ -31,7 +31,9 @@ public sealed class MeteorArt : IDisposable
     }
 
     private readonly record struct Layer(string Technique, Vector2 Foot, Vector2 Center, Vector2 Size, float Progress, float Seed, float Alpha, float TickAge = 0f);
-    private readonly record struct Rock(Vector2 Foot, float Height, float Radius, float Spin, float Alpha, float Heat, uint Key, bool Fragment = false);
+    private readonly record struct Rock(Vector2 Foot, float Height, float Radius, float Spin, float Alpha, float Heat, uint Key, bool Earth = false);
+    private readonly record struct Seal(Vector2 Foot, float Radius, float Strength);
+    private readonly List<Seal> _seals = new(4);
 
     public bool HasGround => _ground.Count > 0;
     public static bool IsTarget(Projectile p) => !p.Removed && p.Def.Id == "pj_meteor";
@@ -85,8 +87,10 @@ public sealed class MeteorArt : IDisposable
         _effect.Parameters["StoneTexture"].SetValue(rockSurface ?? pixel);
         _effect.Parameters["HasStone"].SetValue(rockSurface is null ? 0f : 1f);
         _ground.Clear();
-        _fissures.Clear();
+        _floor.Clear();
+        _seals.Clear();
         _air.Clear();
+        _sheath.Clear();
         _rocks.Clear();
     }
 
@@ -97,7 +101,8 @@ public sealed class MeteorArt : IDisposable
         return new Vector2(-Lean * (1f - t), -(1f - t) * (1f + 0.61f * t)) * height;
     }
 
-    public void AddProjectile(Projectile p, float interpolation)
+    /// <summary><paramref name="hasMask"/> = 바닥 가림 버퍼가 있다. 있으면 문양을 빛 합성 뒤에 그려 스스로 빛나게 한다.</summary>
+    public void AddProjectile(Projectile p, float interpolation, bool hasMask)
     {
         if (!IsTarget(p) || p.Def.Fall is not { } fall || p.Duration <= 0f || !float.IsFinite(p.Duration)) return;
         var age = Math.Max(0f, p.Age + interpolation * World.Dt);
@@ -107,21 +112,25 @@ public sealed class MeteorArt : IDisposable
         var key = StableHash.Of((uint)p.Id.Slot, (uint)p.Id.Gen, 77u);
         var seed = StableHash.ToUnit(key);
         var fade = Math.Clamp(age / 0.08f, 0f, 1f);
-        _ground.Add(new("Target", foot, foot, new Vector2(2.2f, 1.1f) * radius, t, seed, fade));
+        // 문양의 선에서 불꽃이 올라오므로 바닥 타원보다 위로 넓게 잡는다.
+        (hasMask ? _floor : _ground).Add(new("Seal", foot, foot - Vector2.UnitY * (0.14f * radius), new Vector2(2.2f, 1.38f) * radius, t, seed, fade));
+        _seals.Add(new(foot, radius, fade * (0.30f + 0.45f * t * t)));
         var delta = FallOffset(fall.Height, t);
         var lift = RockLift * fall.Scale - delta.Y;
         var r = RockRadius * fall.Scale;
         var origin = foot + new Vector2(delta.X, 0f);
         var center = origin - Vector2.UnitY * lift;
         _air.Add(new("Plume", foot, center - new Vector2(0.9f, 2.45f) * r, new Vector2(5.4f, 7.7f) * r, t, seed, fade));
-        _rocks.Add(new(origin, lift, r, age * (2.2f + seed * 1.35f), fade, 0.58f + 0.42f * t, key));
+        _sheath.Add(new("Sheath", foot, center - new Vector2(0.15f, 0.55f) * r, new Vector2(3.6f, 4.3f) * r, t, seed, fade));
+        // 무거운 돌은 천천히 구른다.
+        _rocks.Add(new(origin, lift, r, age * (1.15f + seed * 0.6f), fade, 0.58f + 0.42f * t, key));
     }
 
     // 무덤지기가 내려찍을 때 튀는 돌도 돌 표면과 깊이 판정을 공유한다. 열기와 발광은 없다.
     internal bool AddEarth(Vector2 foot, float height, float radius, float spin, float alpha, uint seed)
     {
         if (_mesh is null) return false;
-        _rocks.Add(new(foot, height, radius, spin, alpha, 0f, seed, Fragment: true));
+        _rocks.Add(new(foot, height, radius, spin, alpha, 0f, seed, Earth: true));
         return true;
     }
 
@@ -131,12 +140,14 @@ public sealed class MeteorArt : IDisposable
         foreach (var rock in _rocks)
             frame.ShortLights.Add(new PointLight(rock.Foot, rock.Radius * 5.8f, new Rgb(255, 141, 46),
                 rock.Heat * rock.Alpha * 0.86f, rock.Height));
+        foreach (var seal in _seals)
+            frame.ShortLights.Add(new PointLight(seal.Foot, seal.Radius * 1.5f, new Rgb(255, 158, 62), seal.Strength, 9f));
     }
 
     public float AddGround(Hazard hazard, Vector2 pos, float interpolation, bool hasMask)
     {
         // 가림 버퍼가 없으면 벽과 캐릭터가 덮을 수 있게 먼저 그린다.
-        var layers = hasMask ? _fissures : _ground;
+        var layers = hasMask ? _floor : _ground;
         var age = hazard.Age + interpolation * World.Dt;
         var t = hazard.Duration > 0f ? Math.Clamp(age / hazard.Duration, 0f, 1f) : hazard.Progress;
         // HazardsSystem은 타격 직후 NextTickIn에서 한 틱을 뺀다. 첫 타격 전에는 발광하지 않는다.
@@ -227,18 +238,22 @@ public sealed class MeteorArt : IDisposable
         Draw(batch, world, size, _ground);
     }
 
-    public void DrawFissures(SpriteBatch batch, Matrix world, Int2 size, Texture2D ground, Vector2 camera, Vector2 viewSize, RenderTarget2D scene)
+    /// <summary>빛 합성이 끝난 바닥 위에 예고 문양과 균열을 그린다.</summary>
+    public void DrawFloor(SpriteBatch batch, Matrix world, Int2 size, Texture2D ground, Vector2 camera, Vector2 viewSize, RenderTarget2D scene)
     {
-        if (_fissures.Count == 0) return;
-        CopyFloor(batch, world, scene);
+        if (_floor.Count == 0) return;
         var p = _effect.Parameters;
-        p["SceneTexture"].SetValue(_scene);
-        p["HasScene"].SetValue(1f);
+        if (_floor.Exists(static layer => layer.Technique == "Crater"))
+        {
+            CopyFloor(batch, world, scene);
+            p["SceneTexture"].SetValue(_scene);
+            p["HasScene"].SetValue(1f);
+        }
         p["Occlude"].SetValue(1f);
         p["GroundTexture"].SetValue(ground);
         p["Camera"].SetValue(camera.ToXna());
         p["ViewSize"].SetValue(viewSize.ToXna());
-        Draw(batch, world, size, _fissures);
+        Draw(batch, world, size, _floor);
     }
 
     // 깨진 석판에 원래 바닥 그림을 싣기 위해 균열 둘레의 화면만 복사한다.
@@ -252,8 +267,9 @@ public sealed class MeteorArt : IDisposable
         }
         device.SetRenderTarget(_scene);
         batch.Begin(SpriteSortMode.Deferred, BlendState.Opaque, SamplerState.PointClamp);
-        foreach (var layer in _fissures)
+        foreach (var layer in _floor)
         {
+            if (layer.Technique != "Crater") continue;
             var a = XnaVector2.Transform((layer.Center - layer.Size * 0.5f).ToXna(), world);
             var b = XnaVector2.Transform((layer.Center + layer.Size * 0.5f).ToXna(), world);
             var area = Microsoft.Xna.Framework.Rectangle.Intersect(scene.Bounds,
@@ -289,11 +305,20 @@ public sealed class MeteorArt : IDisposable
         _debris?.Draw(batch.GraphicsDevice, toClip, iso, depth, front: false, rockSurface ?? _pixel, ground, light, camera, viewSize);
         Draw(batch, world, size, _air);
         _debris?.Draw(batch.GraphicsDevice, toClip, iso, depth, front: true, rockSurface ?? _pixel, ground, light, camera, viewSize);
-        if (_mesh is null || iso is null || _rocks.Count == 0) return;
-        _mesh.Clear();
-        foreach (var r in _rocks)
-            _mesh.AddRock(IceShardMesh.ToIso(iso.Value, r.Foot, r.Height), r.Radius / MeteorRockMesh.PxPerIsoUnit, r.Key, r.Spin, r.Alpha, r.Heat, r.Fragment);
-        _mesh.Draw(batch.GraphicsDevice, toClip, iso.Value, depth, time, rockSurface ?? _pixel);
+        if (_mesh is not null && iso is not null && _rocks.Count > 0)
+        {
+            _mesh.Clear();
+            foreach (var r in _rocks)
+            {
+                var at = IceShardMesh.ToIso(iso.Value, r.Foot, r.Height);
+                var scale = r.Radius / MeteorRockMesh.PxPerIsoUnit;
+                if (r.Earth) _mesh.AddRock(at, scale, r.Key, r.Spin, r.Alpha);
+                else _mesh.AddBody(at, scale, r.Key, r.Spin, r.Alpha, r.Heat, 0.012f + 0.075f * Math.Clamp((r.Heat - 0.62f) / 0.38f, 0f, 1f), new Vector2(Lean, 1f));
+            }
+            _mesh.Draw(batch.GraphicsDevice, toClip, iso.Value, depth, rockSurface ?? _pixel);
+        }
+        // 앞에서 갈라져 돌을 감싸고 뒤로 흐르는 불길은 돌 위에 덮는다.
+        Draw(batch, world, size, _sheath);
     }
 
     private void Draw(SpriteBatch batch, Matrix world, Int2 size, List<Layer> layers)

@@ -60,22 +60,6 @@ float3 Heat(float h)
     return lerp(c, float3(1.95,1.48,0.68),smoothstep(0.59,0.96,h));
 }
 
-// 실제 폭발 외곽은 고정한다. 안쪽으로 모이는 불씨와 짙어지는 그림자로 남은 시간을 알린다.
-float4 TargetPS(VSOut i) : COLOR0
-{
-    float2 p = (i.Tex - 0.5) * 2.2;
-    float r = length(p);
-    float3 n = Noise(float3(p*0.62,Seed));
-    float3 fine = Noise(float3(p*1.65,Seed));
-    float rim = 1.0 - smoothstep(0.004,0.022,abs(r-0.988));
-    float charred = 1.0 - smoothstep(0.78,1.04,r + n.b*0.12);
-    float flares = saturate(0.52 + n.g + fine.r);
-    float grit = 1.0 - smoothstep(0.0,0.11,abs(r - (1.0-Progress) + n.r*0.13));
-    float hot = rim * (0.57 + 0.46*flares) + charred * (0.68*grit*flares + 0.32*Progress*flares);
-    float shade = charred * (0.2 + 0.44*Progress) + 0.38*exp(-r*r*6.0);
-    return float4(float3(1.29,0.28+Progress*0.27,0.044)*hot,saturate(shade+hot)) * i.Color;
-}
-
 // VolumeFire.fx 와 같은 불색
 float3 Blaze(float t)
 {
@@ -175,7 +159,7 @@ float4 VaporPS(VSOut i) : COLOR0
 
 // 빛 합성까지 끝난 바닥 그림. 깨진 조각이 이 그림을 그대로 싣고 꺼지거나 들린다.
 texture SceneTexture;
-float HasScene, Unit;   // Unit = 피해 반경(월드 px)
+float HasScene, Unit;   // Unit = 반경(월드 px)
 sampler2D SceneSampler : register(s4) = sampler_state
 {
     Texture = <SceneTexture>;
@@ -294,6 +278,152 @@ float4 CraterPS(VSOut i) : COLOR0
     return float4(col * a, a) * i.Color;
 }
 
+// 불이 도화선처럼 선을 따라 달린다. x = 선 위의 자리(0..1), head = 불머리 자리. 지나간 자리는 달아오른 채 남는다.
+float Fuse(float x, float head)
+{
+    float behind = head - x;
+    return smoothstep(0.0, 0.025, behind) * (0.55 + 1.75 * exp(-max(behind, 0.0) * 8.0));
+}
+
+float Stroke(float2 p, float2 a, float2 b)
+{
+    float2 ab = b - a;
+    return length(p - a - ab * saturate(dot(p - a, ab) / dot(ab, ab)));
+}
+
+// 바닥에 새기는 불의 문양. 바깥 원이 실제 폭발 범위다. f = 바닥 좌표(바깥 원의 반지름이 1), width = 선의 폭.
+float Lines(float2 f, float t, float width)
+{
+    float r = length(f);
+    float ang = atan2(f.y, f.x) / 6.28318;
+    float k = 1.0 / (width * width);
+    // 두 불씨가 한 점에서 갈라져 반대편에서 만난다.
+    float run = 1.0 - abs(frac(ang - Seed + 1.0) - 0.5) * 2.0;
+    float d = r - 0.975;
+    float heat = Fuse(run, t / 0.24) * exp(-d * d * k);
+    d = r - 0.735;
+    heat = max(heat, Fuse(1.0 - run, (t - 0.09) / 0.22) * exp(-d * d * k * 1.7));
+    // 안쪽 원에 걸친 일곱 획. 한 획이 끝나 갈 때 다음 획이 붙는다.
+    [loop] for (int i = 0; i < 7; ++i)
+    {
+        float a = (i / 7.0 + Seed) * 6.28318;
+        float2 n = float2(cos(a), sin(a));
+        d = dot(f, n) - 0.4583;
+        float s = dot(f, float2(-n.y, n.x)) / 1.1493 + 0.5;
+        float on = step(0.0, s) * step(s, 1.0);
+        heat = max(heat, on * Fuse(s, (t - 0.13 - i * 0.030) / 0.15) * exp(-d * d * k * 1.35));
+    }
+    return heat;
+}
+
+// 두 원 사이의 글자. 칸마다 획이 다르고 차례 없이 하나씩 붙는다.
+float Glyphs(float2 f, float t)
+{
+    float r = length(f);
+    float slot = (atan2(f.y, f.x) / 6.28318 + 1.0 + Seed * 0.37) * 17.0;
+    float id = floor(slot);
+    float2 p = float2((frac(slot) - 0.5) * 3.85, (r - 0.855) / 0.080);
+    float3 h = frac(sin((fmod(id, 17.0) + Seed * 91.0) * float3(12.99, 78.23, 37.72)) * 43758.5);
+    // 세로 기둥에 꺾인 획을 한쪽으로 붙이고, 절반쯤은 두 번째 기둥이나 가로획이 더 있다.
+    float hand = h.y < 0.5 ? -1.0 : 1.0;
+    float d = Stroke(p, float2(-0.30 * hand, -0.86), float2(-0.30 * hand, 0.86));
+    float2 knee = float2(0.52 * hand, 0.55 - 0.85 * h.x);
+    d = min(d, Stroke(p, float2(-0.30 * hand, 0.86 - 0.35 * h.z), knee));
+    d = min(d, Stroke(p, knee, float2(lerp(-0.30, 0.52, step(0.55, h.z)) * hand, -0.20 - 0.66 * h.z)));
+    d = min(d, Stroke(p, float2(-0.78 * hand, -0.30 + 0.5 * h.x), float2(-0.30 * hand, -0.62 + 0.9 * h.z)) + step(h.x, 0.5));
+    return Fuse(0.0, (t - 0.17 - 0.20 * h.z) / 0.16) * exp(-d * d * 74.0) * step(abs(p.y), 1.2);
+}
+
+#define SEAL_STEPS 20
+float4 SealPS(VSOut i) : COLOR0
+{
+    float t = Progress;
+    float2 p = (i.Tex - 0.5) * float2(2.2, 1.38) - float2(0.0, 0.14);
+    float radius = Unit * 2.0909;   // Unit 은 판 폭을 4.6 으로 나눈 값이다.
+    float4 g = tex2Dlod(GroundSampler, float4((i.World - Camera) / ViewSize, 0, 0));
+    float hidden = Occlude * step(0.5, g.a);
+    float unitY = (g.r * 65280.0 + g.g * 255.0) / 16.0 - 512.0 + Camera.y;
+    // 운석이 가까워지면 문양 전체가 하얗게 달아오르고 불꽃이 높아진다.
+    float call = smoothstep(0.62, 1.0, t);
+
+    // 선에서 피어오르는 낮은 불꽃. 위에서 아래로 내려가며 앞쪽 불부터 겹친다.
+    float grain = frac(sin(dot(floor(i.Tex * 900.0), float2(12.99, 78.23))) * 43758.5);
+    float4 fire = 0;
+    [loop] for (int k = 0; k < SEAL_STEPS; ++k)
+    {
+        float z = 0.262 - (k + grain * 0.35) * 0.0133;
+        float2 f = float2(p.x, (p.y + z) * 2.0);
+        // 불꽃 높이는 바닥 자리마다 정해지고 결만 위로 흐른다. 높이까지 흐르면 불꽃이 선에서 떨어져 뭉친다.
+        float3 root = Noise(float3(f * float2(1.9, 1.5), Seed * 7.0 + t * 1.9));
+        float3 fine = Noise(float3(f.x * 1.7, f.y * 0.85 - z * 2.1 + t * 3.6, Seed * 3.0 + root.b * 0.2));
+        float2 sway = float2(fine.r * 1.25 + root.r * 0.5, fine.g * 0.5) * z;
+        float hot = min(Lines(f + sway, t, lerp(0.044, 0.016, saturate(z * 4.6))), 1.15);
+        float tongue = saturate(0.40 + 1.9 * root.g);
+        float tall = hot * (0.040 + 0.27 * tongue * tongue * (0.80 + 0.55 * call)) + fine.b * 0.050;
+        float body = smoothstep(0.0, 0.060, tall - z) * saturate(hot * 1.4);
+        float core = saturate((tall - z) / max(tall, 0.01));
+        float behind = 1.0 - hidden * step(i.World.y + z * radius + 2.0, unitY);
+        fire += (1.0 - fire.a) * float4(Blaze(0.30 + 0.48 * core + 0.42 * fine.b + 0.16 * call), 1.0) * body * behind * 0.34;
+    }
+
+    // 바닥에 새겨진 홈. 돌이 거칠어 선의 굵기와 밝기가 고르지 않다.
+    float2 ground = float2(p.x, p.y * 2.0);
+    float3 rough = Noise(float3(ground * 2.1, Seed * 5.0));
+    float3 wide = Noise(float3(ground * 0.55 + float2(0.0, t * 0.35), Seed * 11.0 + t * 0.5));
+    float2 worn = ground + rough.xy * 0.020;
+    float r = length(ground);
+    float groove = Lines(worn, t, 0.0135);
+    float bed = Lines(worn, t, 0.052);
+    float rune = Glyphs(worn, t);
+    float ember = max(groove, rune * 1.10) * saturate(0.62 + 1.25 * rough.b + 0.7 * wide.r + 0.35 * call);
+    float3 lit = Blaze(saturate(0.50 + 0.30 * ember + 0.14 * call)) * ember * (1.05 + 0.55 * call);
+    lit += float3(0.86, 0.36, 0.075) * bed * (0.17 + 0.16 * call) * saturate(0.6 + 1.4 * wide.g);
+    float within = 1.0 - smoothstep(0.90, 1.0, r);
+    lit += float3(0.80, 0.36, 0.10) * within * (0.045 + 0.20 * call * call) * saturate(0.45 + 1.5 * wide.b);
+    float dark = saturate(bed * 0.50 + rune * 0.25 + within * 0.20 * smoothstep(0.05, 0.3, t));
+
+    // 돌가루와 불티가 문양에서 떠올라 천천히 하늘로 끌려 올라간다.
+    float2 q = float2(p.x * 8.0 + 0.5 * wide.r, p.y * 6.5 + t * (4.0 + 6.0 * call));
+    float2 cell = floor(q);
+    float3 h = frac(sin(dot(cell, float2(127.1, 311.7)) + Seed * 57.0 + float3(0.0, 2.1, 4.7)) * 43758.5);
+    float2 mote = (frac(q) - 0.25 - 0.5 * h.xy) * float2(1.0, 0.92);
+    float spark = exp(-dot(mote, mote) * lerp(620.0, 240.0, h.x)) * step(0.66, h.z) * (0.5 + 0.8 * h.y)
+                * (1.0 - smoothstep(0.62, 0.98, length(float2(p.x, (p.y + 0.12) * 1.9)))) * smoothstep(0.12, 0.35, t);
+
+    float seen = 1.0 - hidden;
+    float4 floorLayer = float4(lit, saturate(dark + ember)) * seen;
+    float4 c = fire + (1.0 - fire.a) * floorLayer;
+    c.rgb += float3(1.35, 0.72, 0.24) * spark * (1.0 - hidden * step(i.World.y + 0.12 * radius, unitY));
+    return c * i.Color.a;
+}
+
+// 떨어지는 앞쪽에서 갈라져 돌을 감싸고 뒤로 빨려 가는 불길. 돌 가운데는 비워 바위가 보이게 한다.
+float4 SheathPS(VSOut i) : COLOR0
+{
+    float cover = Cover(i.World);
+    if (cover <= 0.0) return 0;
+    float2 p = (i.Tex - 0.5) * float2(3.6, 4.3) + float2(-0.15, -0.55);
+    const float2 fall = float2(0.2785, 0.9604);
+    float front = dot(p, fall);
+    float across = dot(p, float2(fall.y, -fall.x));
+    float r = length(p);
+    float rear = smoothstep(0.95, -0.75, front);
+    float flow = Progress * 4.6;
+    float3 q = float3(across * 0.40, front * 0.21 + flow, Seed * 13.0);
+    float3 n = Noise(q);
+    float3 fine = Noise(float3(across * 1.02 + n.r * 0.5, front * 0.46 + flow * 1.75, Seed * 5.0 + n.b * 0.35));
+    float3 hair = Noise(float3(across * 2.3 + n.g * 0.6, front * 0.80 + flow * 2.6, Seed * 3.0 + fine.b * 0.3));
+    float d = r - 1.00 + (n.r * 0.60 + fine.g * 0.42) * (0.52 + 0.63 * rear) + hair.r * 0.13;
+    float thick = lerp(0.17, 0.50, rear * rear);
+    float shell = smoothstep(thick, thick * 0.12, d) * smoothstep(-0.34 - 0.18 * rear, -0.015, d);
+    // 돌 위를 스치는 가는 불줄기. 옆으로 갈수록 많다.
+    float lick = smoothstep(0.06, 0.30, n.g + fine.r * 0.75 + hair.g * 0.45 - 0.10) * smoothstep(0.35, 1.0, r) * step(d, 0.0) * 0.62;
+    float a = max(shell * saturate(0.50 + 1.3 * fine.r + 1.1 * hair.r + 0.16 * (1.0 - rear)), lick);
+    a *= smoothstep(-2.0, -0.9, front) * (1.0 - smoothstep(1.45, 1.75, max(abs(p.x) * 0.98, abs(p.y + 0.55) * 0.80)));
+    float heat = 0.32 + 0.27 * (1.0 - rear) + 0.62 * fine.b + 0.42 * hair.b + 0.25 * (1.0 - saturate(abs(d) * 3.5)) + 0.10 * Progress;
+    return float4(Blaze(saturate(heat)) * a, a * 0.86) * cover * i.Color;
+}
+
 // 본체에서 떨어져 나가는 불꽃과 연기. 위로 갈수록 흐름이 느려지며 넓게 흩어진다.
 float4 PlumePS(VSOut i) : COLOR0
 {
@@ -316,7 +446,8 @@ float4 PlumePS(VSOut i) : COLOR0
         float a = smoothstep(-0.12,0.22,shape)*(0.78-0.48*h);
         float fold = abs(n.r+fine.g*0.38);
         float t = 0.39+0.57*shape+0.55*n.b+0.38*fine.r-0.58*h+0.37*exp(-fold*12.0);
-        fire += (1.0-fire.a)*float4(Heat(t),1.0)*a;
+        // 불색이 식은 끝자락은 검붉은 그을음으로 풀린다.
+        fire += (1.0-fire.a)*float4(Blaze(saturate(t*0.92-0.05)),1.0)*a;
     }
     float edge = 1.0-smoothstep(0.80,1.0,max(abs(i.Tex.x-0.5),abs(i.Tex.y-0.5))*2.0);
     return fire * edge * (1.0-smoothstep(0.59,1.0,h)) * i.Color;
@@ -467,7 +598,8 @@ float4 CorePS(VSOut i) : COLOR0
     float t = (1.0-smoothstep(0.02,0.17,abs(n.r+n.g*0.18))) * Progress;
     return float4(Heat(t)*a,a)*i.Color;
 }
-technique Target { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL TargetPS(); } };
+technique Seal { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL SealPS(); } };
+technique Sheath { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL SheathPS(); } };
 technique Vapor { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL VaporPS(); } };
 technique Crater { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL CraterPS(); } };
 technique Plume { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL PlumePS(); } };

@@ -351,7 +351,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         if (_meteors is { } meteors)
             foreach (var projectile in world.Projectiles.Items)
             {
-                meteors.AddProjectile(projectile, _alphaInterp);
+                meteors.AddProjectile(projectile, _alphaInterp, _shaderLight is not null && _arena is not null);
                 _volumeFire?.AddMeteor(projectile, _alphaInterp);   // 꼬리 불씨·아지랑이 — 2026-12-02
             }
         _ringTex = prim.Ring;
@@ -581,7 +581,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _blood.DrawFractures(batch, prim.Pixel, Fx.Reactions, f, (tick + _alphaInterp) * World.Dt,
                 toTarget, stoneGround, stoneNormals, _light.LightRT);
         if (_shaderLight?.GroundRT is { } floorMask)
-            _meteors?.DrawFissures(batch, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), floorMask, cam, world.ViewSize, _worldRT);
+            _meteors?.DrawFloor(batch, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), floorMask, cam, world.ViewSize, _worldRT);
         _enemyMagic.Draw(batch, prim, toTarget, new Int2(_worldRT!.Width, _worldRT.Height),
             _shaderLight?.GroundRT, cam, world.ViewSize, (f.StageTick + _alphaInterp) * World.Dt, vista?.Edge ?? default);
         _rotAcid?.Draw(batch, prim.Pixel, toTarget, new Int2(_worldRT!.Width, _worldRT.Height),

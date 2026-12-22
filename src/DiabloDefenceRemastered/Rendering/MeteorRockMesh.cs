@@ -6,9 +6,9 @@ using XnaVector3 = Microsoft.Xna.Framework.Vector3;
 namespace DiabloDefenceRemastered.Rendering;
 
 /// <summary>
-/// 메테오 본체와 무덤지기·천장 낙석의 3D 돌. 방 메시와 투영·깊이를 맞추고, 낙석은 방의 암석 질감을 공유한다. 메테오에서 튀는 파편은 <see cref="MeteorDebris"/>.
-/// 본체와 큰 돌은 320면, 작은 돌조각은 80면을 쓴다. 낙석의 법선은 인접한 면의 넓이에 따라 섞는다.
-/// 떨어지는 동안 씨앗마다 다른 축으로 구른다. 질감은 <c>MeteorRock.fx</c> 가 바위 자체 좌표의 3D 잡음으로 — 현무암 바탕 + 빛나는 용암 틈.
+/// 메테오 본체와 무덤지기·천장 낙석의 3D 돌. 방 메시와 투영·깊이를 맞추고 방의 암석 질감을 공유한다. 메테오에서 튀는 파편은 <see cref="MeteorDebris"/>.
+/// 본체는 녹은 핵을 모난 덩어리 <see cref="Pieces"/> 개가 둘러싼 모양이다. 땅에 가까워질수록 덩어리 사이가 벌어지고, 떨어지는 쪽 면이 달아오른다.
+/// 낙석은 울퉁불퉁한 구다. 큰 돌은 320면, 작은 돌조각은 80면이고 법선은 인접한 면의 넓이에 따라 섞는다.
 /// 좌표 = 등각 공간 (Tx, Ty, Z). 화면 반지름 r px 는 등각 반지름 r ÷ <see cref="PxPerIsoUnit"/>(구가 화면에서 둥글게 보이는 배율).
 /// </summary>
 public sealed class MeteorRockMesh : IDisposable
@@ -31,6 +31,12 @@ public sealed class MeteorRockMesh : IDisposable
     private readonly int[] _faceOrder = new int[BaseFacesCount];
     private const int BaseFacesCount = 320;
     private static readonly Vector3 ViewDir = new(0.6123724f, 0.6123724f, 0.5f);
+
+    private const int Pieces = 10;
+    private readonly record struct Piece(Vector3 Center, int From, int To);
+    private sealed record Body(CutRock.Corner[] Corners, Piece[] Pieces);
+    private static readonly Body[] Bodies = [.. Enumerable.Range(0, 4).Select(i => Break((uint)i))];
+    private readonly (float Depth, int Piece)[] _pieceOrder = new (float, int)[Pieces];
 
     [StructLayout(LayoutKind.Sequential, Pack = 1)]
     private struct RockVertex(XnaVector3 position, XnaVector3 normal, XnaVector3 data, XnaVector3 local, Vector3 axis) : IVertexType
@@ -116,59 +122,149 @@ public sealed class MeteorRockMesh : IDisposable
     public void Clear() => _count = 0;
 
     /// <summary>
-    /// 바위 하나. <paramref name="center"/> = 등각 공간 가운데, <paramref name="radius"/> = 등각 반지름, <paramref name="seed"/> = 모양·구르는 축,
-    /// <paramref name="spin"/> = 구른 각(라디안), <paramref name="alpha"/> = 세기, <paramref name="heat"/> = 열(0..1 — 틈 밝기).
+    /// 떨어지는 메테오 본체. <paramref name="center"/> = 등각 공간 가운데, <paramref name="radius"/> = 등각 반지름, <paramref name="seed"/> = 모양·구르는 축,
+    /// <paramref name="spin"/> = 구른 각(라디안), <paramref name="heat"/> = 열(0..1), <paramref name="open"/> = 덩어리 사이가 벌어진 정도(반지름 배수),
+    /// <paramref name="fall"/> = 화면에서 떨어지는 방향.
     /// </summary>
-    public void AddRock(Vector3 center, float radius, uint seed, float spin, float alpha, float heat, bool fragment)
+    public void AddBody(Vector3 center, float radius, uint seed, float spin, float alpha, float heat, float open, Vector2 fall)
     {
-        var small = fragment && radius * PxPerIsoUnit < 4.5f;
+        var body = Bodies[(int)(Unit(seed, 11) * Bodies.Length)];
+        if (alpha <= 0.004f || _count + body.Corners.Length + FragmentFaces.Length > MaxVertices) return;
+        var facing = Quaternion.Normalize(new Quaternion(Unit(seed, 1) - 0.5f, Unit(seed, 2) - 0.5f, Unit(seed, 3) - 0.5f, 0.2f + Unit(seed, 4)));
+        // 화면 가로에 가까운 축으로 구른다. 축이 조금씩 틀어져 있어 매번 다른 면이 앞에 온다.
+        var axis = Vector3.Normalize(new Vector3(0.62f, -0.62f, 0f) + new Vector3(Unit(seed, 7) - 0.5f, Unit(seed, 8) - 0.5f, Unit(seed, 9) - 0.5f) * 0.9f);
+        var rot = Quaternion.CreateFromAxisAngle(axis, spin) * facing;
+        var data = new XnaVector3(alpha, heat, -24f * Unit(seed, 12));
+        fall = Vector2.Normalize(fall);
+        void Corner(Vector3 pos, Vector3 shift, Vector3 normal, float edge, float core)
+        {
+            var o = Vector3.Transform(pos + shift, rot);
+            var n = Vector3.Transform(normal, rot);
+            // 등각 공간의 길이 1 은 어느 방향으로든 PxPerIsoUnit px 다. 앞쪽 = 화면에서 떨어지는 쪽 끝이 1.
+            var screen = new Vector2(32f * (o.X - o.Y), 16f * (o.X + o.Y) - 39.1918f * o.Z) / PxPerIsoUnit;
+            var at = center + o * radius;
+            _verts[_count++] = new RockVertex(new XnaVector3(at.X, at.Y, at.Z), new XnaVector3(n.X, n.Y, n.Z), data,
+                new XnaVector3(pos.X, pos.Y, pos.Z), new Vector3(edge, core, Vector2.Dot(screen, fall)));
+        }
+        for (var i = 0; i < Pieces; i++)
+            _pieceOrder[i] = (Vector3.Dot(Vector3.Transform(body.Pieces[i].Center, rot), ViewDir), i);
+        Array.Sort(_pieceOrder);
+        var core = false;
+        foreach (var (depth, index) in _pieceOrder)
+        {
+            // 뒤쪽 덩어리 → 핵 → 앞쪽 덩어리. 볼록한 덩어리끼리는 이 순서로 앞뒤가 맞는다.
+            if (depth >= 0f && !core)
+            {
+                core = true;
+                foreach (var k in FragmentFaces) Corner(BaseDirs[k] * 0.62f, Vector3.Zero, BaseDirs[k], 0f, 2f);
+            }
+            var piece = body.Pieces[index];
+            var shift = Vector3.Normalize(piece.Center) * open;
+            for (var k = piece.From; k < piece.To; k++)
+            {
+                ref readonly var c = ref body.Corners[k];
+                Corner(c.Pos, shift, c.Normal, c.Edge, c.Core);
+            }
+        }
+    }
+
+    /// <summary>깎은 돌 하나를 크기가 고르지 않은 덩어리로 쪼갠다. 덩어리마다 겉면 높이가 달라 틈에서 단이 진다.</summary>
+    private static Body Break(uint seed)
+    {
+        float R(uint i, uint salt) => StableHash.ToUnit(StableHash.Of(seed, i, salt, 511u));
+        static Vector3 Spiral(uint i, int count, float turn)
+        {
+            var z = 1f - 2f * (i + 0.5f) / count;
+            var flat = MathF.Sqrt(1f - z * z);
+            return new(flat * MathF.Cos(i * 2.39996f + turn), flat * MathF.Sin(i * 2.39996f + turn), z);
+        }
+        Vector3 Jitter(uint i, uint salt) => new(R(i, salt) - 0.5f, R(i, salt + 1) - 0.5f, R(i, salt + 2) - 0.5f);
+
+        const int sides = 24;
+        var half = new Vector3(1.08f, 0.94f + 0.08f * R(0, 1), 0.99f);
+        var hull = new (Vector3 N, float D)[sides];
+        for (uint i = 0; i < sides; i++)
+        {
+            var n = Vector3.Normalize(Spiral(i, sides, R(1, 2) * MathF.Tau) + Jitter(i, 10) * 0.75f);
+            hull[i] = (n, (n * half).Length() * (0.82f + 0.16f * R(i, 13)));
+        }
+        var centers = new Vector3[Pieces];
+        var weights = new float[Pieces];
+        for (uint i = 0; i < Pieces; i++)
+        {
+            centers[i] = Vector3.Normalize(Spiral(i, Pieces, R(2, 2) * MathF.Tau) + Jitter(i, 20) * 1.1f) * (0.52f + 0.22f * R(i, 23));
+            weights[i] = 0.34f * R(i, 24) * R(i, 24);
+        }
+        var corners = new List<CutRock.Corner>();
+        var pieces = new Piece[Pieces];
+        var planes = new List<CutRock.Plane>();
+        for (var i = 0; i < Pieces; i++)
+        {
+            planes.Clear();
+            var lift = 0.93f + 0.13f * R((uint)i, 25);
+            foreach (var (n, d) in hull) planes.Add(new(n, d * lift, 0f));
+            planes.Add(new(Vector3.Normalize(Vector3.Normalize(centers[i]) + Jitter((uint)i, 30) * 1.3f), 0.84f + 0.12f * R((uint)i, 33), 0f));
+            for (var j = 0; j < Pieces; j++)
+            {
+                if (j == i) continue;
+                var to = centers[j] - centers[i];
+                var length = to.Length();
+                var gap = R((uint)(Math.Min(i, j) * Pieces + Math.Max(i, j)), 40);
+                planes.Add(new(to / length,
+                    (centers[j].LengthSquared() - centers[i].LengthSquared() + weights[i] - weights[j]) / (2f * length) - 0.006f - 0.040f * gap * gap, 1f));
+            }
+            var from = corners.Count;
+            CutRock.Carve(planes, corners);
+            pieces[i] = new Piece(centers[i], from, corners.Count);
+        }
+        return new Body([.. corners], pieces);
+    }
+
+    /// <summary>
+    /// 무덤지기·천장 낙석 하나. <paramref name="center"/> = 등각 공간 가운데, <paramref name="radius"/> = 등각 반지름, <paramref name="seed"/> = 모양·구르는 축,
+    /// <paramref name="spin"/> = 구른 각(라디안), <paramref name="alpha"/> = 세기.
+    /// </summary>
+    public void AddRock(Vector3 center, float radius, uint seed, float spin, float alpha)
+    {
+        var small = radius * PxPerIsoUnit < 4.5f;
         var faces = small ? FragmentFaces : BaseFaces;
         var count = faces.Length / 3;
         if (alpha <= 0.004f || _count + faces.Length > MaxVertices) return;
         // 모양: 방향마다 잡음 높이(큰 덩어리 + 잔 울퉁불퉁) — 같은 방향은 같은 높이라 면이 이어진다
         var so = new Vector3(Unit(seed, 1), Unit(seed, 2), Unit(seed, 3)) * 40f;
-        var squash = fragment
-            ? new Vector3(0.83f + 0.45f * Unit(seed, 4), 0.64f + 0.41f * Unit(seed, 5), 0.53f + 0.44f * Unit(seed, 6))
-            : new Vector3(1f + 0.18f * (Unit(seed, 4) - 0.5f), 1f + 0.18f * (Unit(seed, 5) - 0.5f), 0.85f + 0.2f * Unit(seed, 6));
+        var squash = new Vector3(0.83f + 0.45f * Unit(seed, 4), 0.64f + 0.41f * Unit(seed, 5), 0.53f + 0.44f * Unit(seed, 6));
         var dirs = small ? FragmentDirCount : BaseDirs.Length;
-        if (fragment) Array.Clear(_normals, 0, dirs);
+        Array.Clear(_normals, 0, dirs);
         for (var i = 0; i < dirs; i++)
         {
             var d = BaseDirs[i];
             var h = 1f + 0.32f * (Noise(d * 1.6f + so) - 0.5f) + 0.12f * (Noise(d * 4.2f + so * 1.7f) - 0.5f);
-            // 덩어리마다 다른 돌기와 파인 곳을 만들고 균열을 따라 한쪽만 부서지게 한다.
-            if (fragment)
-            {
-                var fracture = Noise(d * 1.22f + so * 0.53f);
-                var ridge = MathF.Abs(Noise(d * 2.75f + so) - 0.48f);
-                h *= 0.83f + 0.54f * fracture - 0.45f * ridge;
-                h *= 1f - 0.26f * Math.Clamp((fracture - 0.64f) * 7f, 0f, 1f);
-            }
+            // 덩어리마다 다른 돌기와 파인 곳을 만들고 한쪽만 부서지게 한다.
+            var fracture = Noise(d * 1.22f + so * 0.53f);
+            var ridge = MathF.Abs(Noise(d * 2.75f + so) - 0.48f);
+            h *= 0.83f + 0.54f * fracture - 0.45f * ridge;
+            h *= 1f - 0.26f * Math.Clamp((fracture - 0.64f) * 7f, 0f, 1f);
             _shaped[i] = d * h * squash;
         }
         var axis = Vector3.Normalize(new Vector3(Unit(seed, 7) - 0.5f, Unit(seed, 8) - 0.5f, Unit(seed, 9) - 0.5f) + new Vector3(0f, 0f, 0.01f));
         var rot = Quaternion.CreateFromAxisAngle(axis, spin);
-        var data = new XnaVector3(alpha, heat, fragment ? 1f : 0f);
+        var data = new XnaVector3(alpha, 0f, 1f);
         for (var k = 0; k < count; k++)
         {
             var a = faces[k * 3];
             var b = faces[k * 3 + 1];
             var c = faces[k * 3 + 2];
             var m = (_shaped[a] + _shaped[b] + _shaped[c]) / 3f;
-            if (fragment)
-            {
-                var n = Vector3.Cross(_shaped[b] - _shaped[a], _shaped[c] - _shaped[a]);
-                if (Vector3.Dot(n, m) < 0f) n = -n;
-                _normals[a] += n;
-                _normals[b] += n;
-                _normals[c] += n;
-            }
+            var n = Vector3.Cross(_shaped[b] - _shaped[a], _shaped[c] - _shaped[a]);
+            if (Vector3.Dot(n, m) < 0f) n = -n;
+            _normals[a] += n;
+            _normals[b] += n;
+            _normals[c] += n;
             _faceKey[k] = Vector3.Dot(Vector3.Transform(m, rot), ViewDir);
             _faceOrder[k] = k;
         }
-        if (fragment)
-            for (var i = 0; i < dirs; i++)
-                _normals[i] = Vector3.Transform(Vector3.Normalize(_normals[i]), rot);
+        for (var i = 0; i < dirs; i++)
+            _normals[i] = Vector3.Transform(Vector3.Normalize(_normals[i]), rot);
         Array.Sort(_faceKey, _faceOrder, 0, count);
         foreach (var k in _faceOrder.AsSpan(0, count))
         {
@@ -185,7 +281,7 @@ public sealed class MeteorRockMesh : IDisposable
             if (Vector3.Dot(n, (a + b + c) / 3f - center) < 0f) n = -n;
             XnaVector3 Normal(int index)
             {
-                var v = fragment ? Vector3.Lerp(n, _normals[index], 0.84f) : n;
+                var v = Vector3.Lerp(n, _normals[index], 0.84f);
                 return new(v.X, v.Y, v.Z);
             }
             _verts[_count++] = new RockVertex(new XnaVector3(a.X, a.Y, a.Z), Normal(faces[f]), data, Local(la, so), la);
@@ -211,14 +307,13 @@ public sealed class MeteorRockMesh : IDisposable
     }
 
     /// <summary>모은 바위를 그린다(빛 곱한 뒤). <paramref name="toClip"/> = 월드 px → 클립, <paramref name="depth"/> = 방 깊이 읽기(없으면 안 가림).</summary>
-    public void Draw(GraphicsDevice device, Matrix toClip, IsoMath iso, DepthStencilState? depth, float time, Texture2D rockSurface)
+    public void Draw(GraphicsDevice device, Matrix toClip, IsoMath iso, DepthStencilState? depth, Texture2D rockSurface)
     {
         if (_count == 0) return;
         var p = _fx.Parameters;
         p["ToClip"]?.SetValue(toClip);
         p["IsoN"]?.SetValue((float)iso.N);
         p["IsoH16"]?.SetValue(iso.H + 16f);
-        p["Time"]?.SetValue(time);
         p["RockSurface"].SetValue(rockSurface);
         p["HasSurface"].SetValue(rockSurface.Width > 1 ? 1f : 0f);
         device.BlendState = BlendState.AlphaBlend;
