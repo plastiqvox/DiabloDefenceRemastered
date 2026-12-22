@@ -9,7 +9,7 @@
         { "id": "cain", "name": "케인", "role": "현자 — 지식", "greeting": "잠시 내 이야기를 들어 보게.", "icon": { "sprite": "MagicMissileICon", "tint": [190, 210, 255] } },
         { "id": "griswold", "name": "그리스월드", "role": "대장장이 — 장비", "greeting": "무엇이 필요한가?",
           "empty": "물건이 더 들어오면 상인 진열대를 늘려 주겠네.", "icon": { "sprite": "IncHealth", "tint": [190, 190, 190] } },
-        { "id": "ogden", "name": "오그던", "role": "여관 주인 — 여정·등불", "greeting": "납골당은 어둡다네. 등불 채비부터 하게.",
+        { "id": "ogden", "name": "오그던", "role": "여관 주인 — 여정·횃불", "greeting": "납골당은 어둡다네. 횃불부터 챙겨 가게.",
           "empty": "지하묘지 길이 열리면 지름길 채비를 도와주지.", "icon": { "sprite": "FieldRunner", "tint": [230, 200, 150] } }
       ],
       "tiers": [
@@ -70,10 +70,12 @@
         {"id": "growth_tk_reach", "name": "염력", "desc": "금화 획득 반경 +25%", "npc": "adria", "category": "stats", "costs": [20, 40, 70], "stats": {"pickup_pct": 0.25}, "icon": {"sprite": "MagicMissileICon", "tint": [255, 230, 140]}},
         {"id": "growth_tk_hold", "name": "보존의 주문", "desc": "떨어진 물약·룬이 사라지기까지 +4초", "npc": "adria", "category": "start", "costs": [20, 40, 70], "pickup_life": 4, "icon": {"sprite": "IncMana", "tint": [255, 230, 140]}},
         {"id": "growth_upgrade_cards", "name": "강화 선택지 확장", "desc": "강화 보상 선택지 +1", "npc": "griswold", "tier": 4, "category": "start", "costs": [150], "upgrade_cards": 1, "icon": {"sprite": "IncHealth", "tint": [190, 190, 190]}},
-        {"id": "growth_lamp_flint", "name": "부싯돌", "desc": "등불 켜는 시간 -1초", "npc": "ogden", "category": "lamp", "costs": [25, 50], "lamp_kindle": -1, "icon": {"sprite": "FieldRunner", "tint": [255, 170, 90]}},
-        {"id": "growth_lamp_oil", "name": "등불 기름", "desc": "등불 지속 시간 +10초", "npc": "ogden", "category": "lamp", "costs": [25, 50], "lamp_burn": 10, "icon": {"sprite": "IncMana", "tint": [255, 200, 110]}},
-        {"id": "growth_lamp_wick", "name": "축성한 심지", "desc": "저주 등불이 나올 확률 -10%p", "npc": "ogden", "category": "lamp", "costs": [40, 80], "lamp_curse": -0.1, "icon": {"sprite": "IncHealth", "tint": [255, 240, 190]}},
-        {"id": "growth_lamp_omen", "name": "불점", "desc": "등불 효과를 미리 볼 확률 +25%", "npc": "ogden", "category": "lamp", "costs": [30, 60, 90], "lamp_reveal": 0.25, "icon": {"sprite": "MagicMissileICon", "tint": [255, 200, 120]}}
+        {"id": "growth_lamp_count", "name": "횃불 배치", "desc": "납골당 각 방에 횃불 1개 추가", "npc": "ogden", "category": "lamp", "costs": [5, 12, 25, 40], "lamp_count": 1, "icon": {"sprite": "skill_icon_fire_mastery"}},
+        {"id": "growth_lamp_heal", "name": "회복의 불씨", "desc": "점화 중 받은 피해에 비례해 체력 회복 · 회피 1회분 스태미나 회복", "npc": "ogden", "category": "lamp", "requires": "growth_lamp_count", "costs": [10, 20, 35, 55], "lamp_heal_pct": 0.25, "icon": {"sprite": "stat_icon_vitality"}},
+        {"id": "growth_lamp_flint", "name": "부싯돌", "desc": "횃불 점화 시간 -1초", "npc": "ogden", "category": "lamp", "requires": "growth_lamp_count", "costs": [25, 50], "lamp_kindle": -1, "icon": {"sprite": "FieldRunner", "tint": [255, 170, 90]}},
+        {"id": "growth_lamp_oil", "name": "등불 기름", "desc": "횃불 지속 시간 +10초", "npc": "ogden", "category": "lamp", "requires": "growth_lamp_count", "costs": [25, 50], "lamp_burn": 10, "icon": {"sprite": "IncMana", "tint": [255, 200, 110]}},
+        {"id": "growth_lamp_wick", "name": "축성한 심지", "desc": "저주받은 횃불이 나올 확률 -10%p", "npc": "ogden", "category": "lamp", "requires": "growth_lamp_count", "costs": [40, 80], "lamp_curse": -0.1, "icon": {"sprite": "IncHealth", "tint": [255, 240, 190]}},
+        {"id": "growth_lamp_omen", "name": "불점", "desc": "방에 들어설 때 횃불 효과를 미리 볼 확률 +25%p", "npc": "ogden", "category": "lamp", "requires": "growth_lamp_count", "costs": [30, 60, 90], "lamp_reveal": 0.25, "icon": {"sprite": "MagicMissileICon", "tint": [255, 200, 120]}}
       ]
     }
   }

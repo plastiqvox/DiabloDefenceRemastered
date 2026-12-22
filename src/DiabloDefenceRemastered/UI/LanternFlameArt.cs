@@ -1,10 +1,11 @@
 using System.Runtime.CompilerServices;
+using DiabloDefenceRemastered.Loading;
 using DiabloDefenceRemastered.Rendering;
 using Microsoft.Xna.Framework.Graphics;
 
 namespace DiabloDefenceRemastered.UI;
 
-/// <summary>HUD의 쇠 받침 불길과 캐릭터 곁에 떠 있는 불길. 잔량에 따라 전체 높이와 폭이 줄어든다.</summary>
+/// <summary>성물함 안의 등불. 잔량에 따라 불길 전체의 높이와 폭이 줄어든다.</summary>
 public static class LanternFlameArt
 {
     private static readonly ConditionalWeakTable<Texture2D, Material> Cache = new();
@@ -13,9 +14,23 @@ public static class LanternFlameArt
     public static void Draw(UiCanvas c, AppServices app, RectF box, float ratio, Rgb color, int tick, float alpha = 1f)
         => DrawMaterial(c, app, box, ratio, color, tick, alpha, floating: false, curse: false);
 
-    /// <summary>캐릭터 어깨 곁의 상태 불길. 받침 없이 떠 있고 저주일 때 짙은 연기가 섞인다.</summary>
-    public static void DrawWisp(UiCanvas c, AppServices app, RectF box, float ratio, Rgb color, int tick, bool curse, float alpha = 1f)
-        => DrawMaterial(c, app, box, ratio, color, tick, alpha, floating: true, curse);
+    public static void Emblem(UiCanvas c, AppServices app, Vector2 center, float size, float fuel, LampBuffDef buff, int tick, float fade)
+    {
+        if (app.Render is not GameRenderContext render) return;
+        var frame = (app.Art as ArtServices)?.Store.Load(ReliquaryOrbArt.FrameFile);
+        var light = render.Primitives.Light;
+        var src = new RectI(0, 0, light.Width, light.Height);
+        var pulse = .5f + .5f * MathF.Sin(tick * World.Dt * 3.4f);
+        var ember = MathF.Pow(fuel, .72f);
+        var glow = MathF.Sqrt(ember) * (.84f + .16f * pulse) * fade;
+        RectF Square(float half) => new(center.X - half, center.Y - half, center.X + half, center.Y + half);
+        c.Texture(light, src, Square(size * .72f), buff.Color, .23f * glow);
+        c.Disc(center, size * .34f, new Rgb(12, 9, 7), .99f);
+        c.Texture(light, src, Square(size * .36f), buff.Color, .48f * glow);
+        DrawMaterial(c, app, Square(size * .305f), ember, buff.Color, tick, fade, floating: true, curse: buff.Curse);
+        if (frame is not null)
+            c.Texture(frame, new RectI(0, 0, frame.Width, frame.Height), Square(size * .5f), Rgb.White, fade);
+    }
 
     private static void DrawMaterial(UiCanvas c, AppServices app, RectF box, float ratio, Rgb color, int tick, float alpha, bool floating, bool curse)
     {
@@ -27,7 +42,7 @@ public static class LanternFlameArt
             effect.Parameters["Time"]?.SetValue(tick / 60f);
             effect.Parameters["Fuel"]?.SetValue(fuel);
             effect.Parameters["Opacity"]?.SetValue(alpha);
-            // HUD와 월드가 재질을 공유하므로 매번 모드를 덮어쓴다.
+            // 검수용 촛대와 실전 HUD가 재질을 공유한다.
             effect.Parameters["Floating"]?.SetValue(floating ? 1f : 0f);
             effect.Parameters["Curse"]?.SetValue(curse ? 1f : 0f);
             effect.Parameters["Tint"]?.SetValue(new Microsoft.Xna.Framework.Vector3(color.R / 255f, color.G / 255f, color.B / 255f));

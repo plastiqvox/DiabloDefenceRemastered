@@ -67,7 +67,7 @@ float4 MainPS(VSOut input) : COLOR0
     float x = (uv.x - 0.5) / (0.48 * width);
     float y = (0.9 - uv.y) / (0.76 * height);
     float luminance = dot(Tint, float3(0.2126, 0.7152, 0.0722));
-    float3 accent = lerp(luminance.xxx, Tint, 0.7);
+    float3 accent = lerp(luminance.xxx, Tint, 0.94);
     accent /= max(0.45, max(accent.r, max(accent.g, accent.b)));
     float3 rgb = 0;
     float opacity = 0;
@@ -77,21 +77,25 @@ float4 MainPS(VSOut input) : COLOR0
         float taper = 0.82 * pow(saturate(1.0 - y * 0.78), 0.72);
         float base = smoothstep(-0.04, 0.08 + Floating * 0.08, y);
         float tip = 1.0 - smoothstep(0.76, 1.28, y);
-        float bend = sin(y * 7.0 - time * 2.1) * 0.13 * y;
+        float bend = sin(y * 7.0 - time * 2.1) * 0.23 * y;
+        float curl = Fbm(float2(x * 1.9, y * 2.3 - time * 1.7)) - 0.5;
+        float wick = x + bend + curl * (0.26 + 0.53 * y);
         [loop]
         for (int layer = 0; layer < 6; layer++)
         {
             float z = (layer + 0.5) / 3.0 - 1.0;
             float n = Fbm(float2(x * 2.6 + z * 1.8, y * 4.1 - time * 2.6));
-            float radius = length(float2(x + bend + (n - 0.5) * 0.28 * y, z * 0.66));
-            float density = max(0.0, taper - radius + (n - 0.51) * (0.5 + y * 0.32));
+            float radius = length(float2(wick + (n - 0.5) * 0.31 * y, z * 0.78));
+            float forks = abs(sin(wick * 6.5 + curl * 4.0 - y * 2.1));
+            float density = max(0.0, taper - radius + (n - 0.53) * (0.65 + y * 0.46) - forks * y * 0.24);
             density *= base * tip;
             density *= lerp(1.0, 0.62 + 0.38 * Noise(float2(y * 9.0 - time * 3.0, x * 4.0)), Curse);
-            float heat = saturate(density * 2.5 + (1.0 - y) * 0.19);
+            float heat = saturate(density * 2.35 + (1.0 - y) * 0.10);
             float3 edge = accent * float3(0.36, 0.25, 0.22);
             float3 body = accent * 0.94;
             float3 emission = lerp(edge, body, smoothstep(0.04, 0.48, heat));
-            emission = lerp(emission, float3(1.0, 0.82, 0.49), smoothstep(0.56, 0.96, heat) * 0.82);
+            float3 core = lerp(float3(1.0, 0.91, 0.64), float3(1, 0.68, 0.91), Curse);
+            emission = lerp(emission, core, smoothstep(0.6, 1.0, heat) * 0.92);
             float a = 1.0 - exp(-density * 1.6);
             rgb += (1.0 - opacity) * emission * a;
             opacity += (1.0 - opacity) * a;
@@ -119,7 +123,7 @@ float4 MainPS(VSOut input) : COLOR0
     rgb += (1.0 - opacity) * float3(0.5, 0.12, 0.025) * coalA;
     opacity += (1.0 - opacity) * coalA;
 
-    // 그을린 쇠 받침. 불꽃을 둘러싼 틀이나 빈 용기는 그리지 않는다.
+    // 색상 검수 화면의 쇠 받침. 실전 HUD에서는 성물함 안에 불길만 그린다.
     float bowlY = (uv.y - 0.905) / 0.065;
     float bowlW = lerp(0.32, 0.23, saturate(bowlY));
     float bowl = (1.0 - smoothstep(bowlW - 0.009, bowlW + 0.009, abs(uv.x - 0.5))) *

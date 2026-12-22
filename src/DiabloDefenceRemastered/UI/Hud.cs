@@ -198,8 +198,8 @@ public sealed class Hud(AppServices app) : IWorldBound
     public static readonly RectF OrbBox = new(8, 446, 80, 518);
     /// <summary>마나 구슬 자리(2026-11-15 마나 — 체력 구슬 오른쪽, 같은 크기. 원작 조작판 오른쪽 구슬 <see cref="ManaOrbCell"/>).</summary>
     public static readonly RectF ManaOrbBox = new(88, 446, 160, 518);
-    /// <summary>등불 버프 자리. 장비 줄 아래 불꽃 게이지와 이름·효과·잔여 시간.</summary>
-    public static readonly RectF LampBuffBox = new(8, 42, 232, 96);
+    /// <summary>장비 줄 아래의 등불 문장과 이름·효과·잔여 시간. 설명창 판정도 이 범위를 쓴다.</summary>
+    private static RectF LampBuffBox(LampBuffDef buff) => new(6, 42, buff.Curse ? 248 : 200, 94);
 
     /// <summary>
     /// 불꽃 애니메이션 자체가 작아지는 등불 잔량 표시. 밑동을 고정하고 잔불까지 이어 줄여, 꺼지는 순간 다시 커지지 않는다.
@@ -207,23 +207,48 @@ public sealed class Hud(AppServices app) : IWorldBound
     /// </summary>
     public static void DrawLampBuff(UiCanvas c, AppServices app, LampBuffDef buff, string effect, Lamp? lamp, LampRulesDef rules, float linger, int tick)
     {
-        var box = LampBuffBox;
-        var color = buff.Color;
-        var fade = lamp is null ? 0.55f + 0.45f * Math.Clamp(linger / MathF.Max(0.01f, rules.Linger), 0f, 1f) : 1f;
-        var brass = new Rgb(182, 154, 99);
-        c.Fill(box, new Rgb(12, 12, 15), 0.88f);
-        c.Fill(new RectF(box.X0 + 5, box.Y0, box.X1, box.Y0 + 0.5f), brass, 0.4f);
-        c.Fill(new RectF(box.X0 + 5, box.Y1 - 0.5f, box.X1, box.Y1), brass, 0.25f);
+        var box = LampBuffBox(buff);
+        var fade = lamp is null ? 0.65f + 0.35f * Math.Clamp(linger / MathF.Max(0.01f, rules.Linger), 0f, 1f) : 1f;
         var total = MathF.Max(0.01f, rules.Burn + rules.Linger);
-        var frac = (lamp is not null ? MathF.Max(0f, lamp.Burn) + rules.Linger : MathF.Max(0f, linger)) / total;
-        LanternFlameArt.Draw(c, app, new RectF(box.X0 + 4, box.Y0 + 1, box.X0 + 42, box.Y1 - 1), frac, color, tick, fade);
-        c.Text(buff.Name, new Vector2(box.X0 + 48, box.Y0 + 5), 15f, new Rgb(213, 199, 178), fade);
-        var remaining = lamp is not null ? MathF.Max(0f, lamp.Burn) : MathF.Max(0f, linger);
-        var time = lamp is null
-            ? string.Create(Inv, $"잔불 {remaining:0.0}초")
-            : string.Create(Inv, $"{(buff.Curse ? "저주 · " : "")}{MathF.Ceiling(remaining):0}초");
-        Ui.Right(c, time, box.X1 - 8, box.Y0 + 8, 11f, Theme.TextDim);
-        c.Text(effect, new Vector2(box.X0 + 48, box.Y0 + 29), Theme.SmallText, Theme.Text, fade);
+        var remaining = MathF.Max(0f, lamp?.Burn ?? linger);
+        var frac = Math.Clamp((remaining + (lamp is null ? 0f : rules.Linger)) / total, 0f, 1f);
+        var title = buff.Curse ? new Rgb(241, 158, 139) : Theme.Focus;
+        var x = box.X0 + box.Height + 3f;
+        var y = box.Center.Y;
+        var end = box.X1 - 8f;
+        var tip = x + (end - x) * frac;
+        var center = new Vector2(box.X0 + box.Height * .5f, y);
+        if (app.Render is GameRenderContext render)
+        {
+            var light = render.Primitives.Light;
+            var src = new RectI(0, 0, light.Width, light.Height);
+            // 밝은 바닥에서도 글자를 읽을 수 있게 글자 뒤에만 그늘을 드리운다.
+            c.Texture(light, src, new RectF(box.X0 - 80, y - 46, end + 62, y + 46), Rgb.Black, .95f);
+            c.Texture(light, src, new RectF(x - 25, y - 43, end + 77, y + 43), Rgb.Black, .78f);
+            c.Texture(light, src, new RectF(x - 13, y - 4, end + 17, y + 4), Theme.Brass, .25f * fade);
+            c.Texture(light, src, new RectF(tip - 12, y - 6, tip + 12, y + 6), buff.Color, .58f * fade);
+        }
+        c.Fill(new RectF(x - 7, y - .5f, end, y + .5f), Theme.Bronze, .86f * fade);
+        c.Fill(new RectF(x - 7, y - .5f, tip, y + .5f), buff.Color, .88f * fade);
+        if (HudInsignia.Sheet(app) is { } sheet)
+            HudInsignia.Draw(c, sheet, Insignia.Link, new Vector2(end, y), 12f, Rgb.White, alpha: fade);
+        c.Disc(new Vector2(tip, y), 1.25f, Theme.Focus, fade);
+        LanternFlameArt.Emblem(c, app, center, box.Height, frac, buff, tick, fade);
+
+        var name = buff.Curse ? $"저주 · {buff.Name}" : buff.Name;
+        var time = lamp is null ? string.Create(Inv, $"잔불 {remaining:0.0}초") : string.Create(Inv, $"{MathF.Ceiling(remaining):0}초");
+        var timeLeft = end - c.MeasureText(time, 11).X;
+        var size = Math.Min(14f, 14f * (timeLeft - x - 6f) / Math.Max(1, c.MeasureText(name, 14).X));
+        Ink(name, new Vector2(x, y - 4 - size), size, title);
+        Ink(time, new Vector2(timeLeft, y - 15f), 11f, lamp is null ? Theme.TextDim : Theme.Text);
+        var effectSize = Theme.SmallText * Math.Min(1f, (end - x) / Math.Max(1, c.MeasureText(effect, Theme.SmallText).X));
+        Ink(effect, new Vector2(x, y + 4), effectSize, Theme.Text);
+
+        void Ink(string line, Vector2 pos, float px, Rgb ink)
+        {
+            c.Text(line, pos + Vector2.One, px, Rgb.Black, fade);
+            c.Text(line, pos, px, ink, fade);
+        }
     }
 
     /// <summary>
@@ -449,7 +474,7 @@ public sealed class Hud(AppServices app) : IWorldBound
                 (tip, tipAnchor) = (SkillInfo.Blink(_world), StaminaBar);
         }
         // 등불 버프 설명(2026-11-21): 버프 칸에 마우스 — 효과·남은 시간·등불 규칙
-        if (mouse is { } lm && lampBuff is not null && LampBuffBox.Contains(lm)) (tip, tipAnchor) = (SkillInfo.LampBuff(_world), LampBuffBox);
+        if (mouse is { } lm && lampBuff is not null && LampBuffBox(lampBuff).Contains(lm)) (tip, tipAnchor) = (SkillInfo.LampBuff(_world), LampBuffBox(lampBuff));
 
         // 체력 낮음 표시는 월드 출력 셰이더의 붉은 비네트(심장 박동 — WorldRenderer.UpdateScreenEffects). 2026-11-30 사용자 "가장자리 붉은 테두리는 빼자" — UI 위 18px 붉은 띠를 뺐다
 
@@ -1009,6 +1034,14 @@ public sealed class Hud(AppServices app) : IWorldBound
             c.Text(press, pos, Theme.SmallText, Theme.Brass, enabled ? 1f : 0.68f);
             c.Text(action, text, Theme.SmallText, Theme.Text, enabled ? 1f : 0.65f);
         }
+    }
+
+    /// <summary>등불 이름 양옆에 레벨 표식의 황동 장식을 붙인다.</summary>
+    internal static void DrawWings(UiCanvas c, AppServices app, float left, float right, float y, float alpha)
+    {
+        if ((app.Art as ArtServices)?.Store.Load("own/ui/hud-focus.png") is not { } sheet) return;
+        c.Texture(sheet, FocusSource(c, 6, 45, 67, 59), new RectF(left - 49, y - 5, left - 5, y + 5), Rgb.White, alpha);
+        c.Texture(sheet, FocusSource(c, 101, 45, 162, 59), new RectF(right + 5, y - 5, right + 49, y + 5), Rgb.White, alpha);
     }
 
     private static RectI FocusSource(UiCanvas c, int x0, int y0, int x1, int y1)

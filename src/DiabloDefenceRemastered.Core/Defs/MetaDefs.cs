@@ -109,6 +109,9 @@ public sealed record MetaUpgradeDef
     public int Rerolls { get; init; }
     public int DeathDefiance { get; init; }
     public int UpgradeCards { get; init; }
+    /// <summary>단계당 방에 추가할 횃불 수와 점화 시 돌려받을 체력 피해의 비율(0~1).</summary>
+    public int LampCount { get; init; }
+    public float LampHealPct { get; init; }
     /// <summary>방 등불(2026-11-24 사용자 "등불 버프 얻는 시간을 영구 재화로 업그레이드" — 버프 시간·켜는 시간·좋은 등불·미리 보기): 단계마다 켜는 시간에 더할 초(음수 = 빨리 켬)·타는 시간에 더할 초.</summary>
     public float LampKindle { get; init; }
     public float LampBurn { get; init; }

@@ -57,6 +57,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private PoisonCloudArt? _poisonCloud;
     private RotAcidArt? _rotAcid;
     private readonly EnemyMagic _enemyMagic = new();
+    private readonly LanternAura _lanternAura = new();
     private MeteorArt? _meteors;
     private readonly FireWallArt _fireWall = new();
     /// <summary>입체 불을 그리지 못하면 파이어 월의 범위는 바닥에 표시한다.</summary>
@@ -224,7 +225,11 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _puddles?.Clear();
         _meteors?.ClearImpacts();
         StaffLaunch.Clear();
-        _lampWispTick = -1;
+        _lanternAura.Clear();
+        _lampWasLit.Clear();
+        _lampCandles.Clear();
+        _lampPops.Clear();
+        _lampSounds.Clear();
         var art = Art;
         art.PreloadStage(world.Stage, world.HeroClass, HeroLook.Key(world.Hero.Equipment, world.Defs));
         // 3D 방 맵은 2D 바닥·기둥 그림 없이(메시가 그림). 셰이더를 못 띄운 것이 이미 드러났으면 2D 그림까지 — 첫 그리기에서 드러나면 그때 다시 읽는다(Draw)
@@ -322,6 +327,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _graveSweep.Clear();
         _tendril.Clear();
         _ritualGlows.Clear();
+        _lanternAura.Update(f, _alphaInterp);
         _enemiesDrawn = _enemiesHidden = 0;
         _outlines.Clear();
         _rim?.Clear();
@@ -608,6 +614,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             royal.DrawBacklight(batch, toTarget, prim.Light, throneFx, DepthRead);
         // 촛불 주술진 무늬 빛(2026-12-04) — 새는 빛과 같은 방식으로 방 깊이에 가림(앞벽·철창 위로 비치지 않게)
         DrawRitualGlows(batch, toTarget, _room is not null ? _shaderLight?.NoShadowEffect(toTarget, new Int2(_worldRT!.Width, _worldRT.Height)) : null);
+        _lanternAura.Draw(batch, prim, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), _shaderLight?.GroundRT, f);
         // 타는 적 몸 잔불·연기(2026-11-30 사용자 "화염 마법 도트딜 들어갈 때 몸에 잔불과 연기") — 횃불과 같은 차례·방식(DrawEnemy 가 내는 곳을 알려 줌)
         if (_burnFx is not null)
         {
@@ -762,6 +769,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             Fx.Bones.Load(device, Art.Store.AssetRoot, _app.Log);
             _fireSpells.Load(device, _app.Log, _volumeFire?.NoiseVolume);
             _enemyMagic.Load(device, _app.Log, _volumeFire?.NoiseVolume);
+            _lanternAura.Load(device, _app.Log, _volumeFire?.NoiseVolume);
             _windVolume = WindVolumeArt.TryLoad(device, _app.Log);
             _portal = PortalArt.TryLoad(device, _app.Log);
             Fx.LavaImpactId = _volumeFire is not null ? FireballArt.ImpactId : null;
@@ -2873,7 +2881,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         var barAt = p + new Vector2(-2f, -64f);
         if (rules is not null)
         {
-            if (lamp.Ready && lamp.Kindle > 0f) LampBar(prim, barAt, lamp.Kindle / rules.KindleTime, LampFlame);
+            if (lamp.Ready && lamp.KindleTicks > 0) LampBar(prim, barAt, lamp.KindleProgress(rules), LampFlame);
         }
         void Halo(Vector2 at, float alpha) => Glow(prim, at - new Vector2(0f, 4f), 8f, color, 0.7f * alpha);
         if (lamp.Lit)
@@ -2887,7 +2895,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         else if (lamp.Ready)
         {
             var pulse = 0.5f + 0.5f * MathF.Sin(time * 2.5f + p.X * 0.01f);
-            var kindle = rules is { KindleTime: > 0f } kr ? Math.Clamp(lamp.Kindle / kr.KindleTime, 0f, 1f) : 0f;
+            var kindle = rules is null ? 0f : lamp.KindleProgress(rules);
             var lit = (int)(kindle * LampCandleTips.Length);   // 켜는 중: ⅓ 마다 초 하나
             for (var i = 0; i < LampCandleTips.Length; i++)
             {
@@ -3072,7 +3080,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
 
     // ── 촛불 주술진(2026-12-04 사용자 "버프 촛불을 주술진으로"·"주술진 안에 있으면 불이 켜지고") ─────────────
     // 원작 큰 촛대 대신 바닥 주술진 무늬(직접 제작 — 실제 종교 상징 없음) + 촛대 자리 촛불 다섯. 진 안에 서면 켜는 진행 ⅕ 마다 촛불이 하나씩 붙고(RitualCandles),
-    // 진 밖에서 진행이 줄면 하나씩 꺼진다. 다 켜지면 무늬가 버프 색으로(저주면 핏빛으로 느리게 맥동) 빛난다. 켜는 반경·시간·감소 규칙은 그대로 — 그림만 바뀐다.
+    // 진 밖에서도 이미 켠 촛불은 남는다. 다 켜지면 무늬가 버프 색으로(저주면 핏빛으로 느리게 맥동) 빛난다.
     // 무늬 그림이 없으면 예전 촛대(obj_lamp_stand) → 코드 그림 순으로 돌아간다.
 
     internal const string RitualSigilFile = "own/objects/ritual_sigil.png";
@@ -3153,7 +3161,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     {
         if (lamp.Lit) return 0.55f + 0.45f * MathF.Min(1f, lamp.Burn / LampFadeSeconds);
         if (!lamp.Ready || rules.KindleTime <= 0f) return 0f;
-        return i < RitualCandles.Lit(lamp.Kindle / rules.KindleTime) ? 0.85f : 0f;
+        return i < RitualCandles.Lit(lamp.KindleProgress(rules)) ? 0.85f : 0f;
     }
 
     /// <summary>
@@ -3168,9 +3176,20 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         var px = new RectI(0, 0, 1, 1);
         var lightSrc = new RectI(0, 0, prim.Light.Width, prim.Light.Height);
         var time = (f.StageTick - 1 + _alphaInterp) * World.Dt;   // 7층 등불 그리기와 같은 시계
+        // 손에 들어온 순간만 작은 주술진이 발밑에 찍힌다. 지속 중에는 장판처럼 보이지 않게 거둔다.
+        if (_lanternAura.Surge > 0f)
+        {
+            var p = f.HeroDraw;
+            var r = 23f + 21f * _lanternAura.Surge;
+            var seal = new RectF(p.X - r, p.Y - r * .5f, p.X + r, p.Y + r * .5f);
+            _ritualGlows.Add(new GlowDraw(sigil, src, seal, _lanternAura.Color, _lanternAura.Surge));
+            _ritualGlows.Add(new GlowDraw(prim.Light, lightSrc, seal, _lanternAura.Color, .48f * _lanternAura.Surge));
+        }
         foreach (var lamp in w.Lamps)
         {
-            CollectRitualGlow(w, prim, lamp, rules, sigil, time);   // 안개 위 길잡이라 안개 알파와 상관없이
+            // 다른 횃불이 타는 동안 분필 무늬와 꺼진 초만 남기고 심지·바닥 광원은 끈다.
+            var showFire = lamp.Lit || lamp.CanKindle(w);
+            if (showFire) CollectRitualGlow(w, prim, lamp, rules, sigil, time);
             var fogA = f.Fog ? FogMath.PosAlpha(w.Visibility, lamp.Pos, f.StageTick, f.HeroDraw) : 1f;
             if (fogA <= 0f) continue;
             DrawUnit(batch, sigil, src, RitualRect(lamp.Pos, rules), RitualChalk, RitualChalkAlpha * fogA);
@@ -3186,6 +3205,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 DrawUnit(batch, prim.Pixel, px, new RectF(x1 - 1.5f, foot.Y - h, x1 - 0.5f, foot.Y), CandleWaxLight, 0.7f * fogA, foot.Y);   // 밝은 오른쪽
                 DrawUnit(batch, prim.Pixel, px, new RectF(x0, foot.Y - h, x1, foot.Y - h + 1f), CandleWaxLight, 0.8f * fogA, foot.Y);     // 윗면
                 DrawUnit(batch, prim.Pixel, px, new RectF(foot.X - 0.5f, foot.Y - h - 2f, foot.X + 0.5f, foot.Y - h), CandleWick, fogA, foot.Y);
+                if (!showFire) continue;
                 var flame = CandleFlame(lamp, rules, i);
                 var fade = lamp.Lit ? MathF.Min(1f, lamp.Burn / LampFadeSeconds) : 1f;
                 AddCandle(f, foot, foot - new Vector2(0f, h + 1f), foot.Y, flame, CandleLightRadius,
@@ -3215,7 +3235,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         }
         else if (lamp.Ready)
         {
-            var ratio = rules.KindleTime > 0f ? Math.Clamp(lamp.Kindle / rules.KindleTime, 0f, 1f) : 0f;
+            var ratio = lamp.KindleProgress(rules);
             var pulse = 0.5f + 0.5f * MathF.Sin(time * 2.5f + phase);
             _ritualGlows.Add(new GlowDraw(sigil, src, dest, color, 0.12f + 0.1f * pulse + 0.45f * ratio));
         }
@@ -3290,7 +3310,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         }
         else if (lamp.Ready)
         {
-            var ratio = rules.KindleTime > 0f ? Math.Clamp(lamp.Kindle / rules.KindleTime, 0f, 1f) : 0f;
+            var ratio = lamp.KindleProgress(rules);
             var lit = RitualCandles.Lit(ratio);
             var ember = RitualCandles.Ember(ratio);
             var pulse = 0.5f + 0.5f * MathF.Sin(time * 2.5f + phase);
@@ -3325,8 +3345,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                     1.5f, CandleLightRadius, CandleLightIntensity, fade);
                 continue;
             }
-            var lit = lamp.Lit ? LampCandleTips.Length : lamp.Ready && rules is { KindleTime: > 0f }
-                ? (int)(Math.Clamp(lamp.Kindle / rules.KindleTime, 0f, 1f) * LampCandleTips.Length) : 0;
+            var lit = lamp.Lit ? LampCandleTips.Length : lamp.CanKindle(w) && rules is { KindleTime: > 0f }
+                ? (int)(lamp.KindleProgress(rules) * LampCandleTips.Length) : 0;
             for (var i = 0; i < lit; i++)
                 AddCandle(f, lamp.Pos, lamp.Pos + LampCandleTips[i], lamp.Pos.Y, lamp.Lit ? 1f : 0.7f,
                     CandleLightRadius, CandleLightIntensity, fade);
@@ -3341,14 +3361,15 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     {
         var p = lamp.Pos;
         var w = _world!;
+        var showFire = lamp.Lit || lamp.CanKindle(w);
         if (RitualSigil() is { } sigil && rules is not null)
         {
-            DrawRitualGlow(prim, lamp, time, rules, sigil);
+            if (showFire) DrawRitualGlow(prim, lamp, time, rules, sigil);
             return;
         }
         if (TryLampSprite(w, LampStandSprite, out _, out _))
         {
-            DrawLampCandles(prim, lamp, time, rules);
+            if (showFire) DrawLampCandles(prim, lamp, time, rules);
             return;
         }
         var px = new RectI(0, 0, 1, 1);
@@ -3357,7 +3378,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _alpha7.Add(new GlowDraw(prim.Pixel, px, new RectF(p.X - 10f, p.Y - LampFlameHeight + 2f, p.X + 10f, p.Y - LampFlameHeight + 8f), LampPostEdge, 1f));
         _alpha7.Add(new GlowDraw(prim.Pixel, px, new RectF(p.X - 9f, p.Y - LampFlameHeight + 3f, p.X + 9f, p.Y - LampFlameHeight + 7f), LampPost, 1f));
         _alpha7.Add(new GlowDraw(prim.Pixel, px, new RectF(p.X - 9f, p.Y - 3f, p.X + 9f, p.Y + 2f), LampPostEdge, 1f));
-        DrawLampFire(prim, lamp, time, rules, p - new Vector2(0f, LampFlameHeight));
+        if (showFire) DrawLampFire(prim, lamp, time, rules, p - new Vector2(0f, LampFlameHeight));
     }
 
     /// <summary>쇠기둥 대체 등불의 진행 막대와 숯불, 버프 색을 표시한다.</summary>
@@ -3368,7 +3389,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         // 막대(2026-11-21): 켜는 중 = 주황이 참(둘레에 머문 시간)
         if (rules is not null)
         {
-            if (lamp.Ready && lamp.Kindle > 0f) LampBar(prim, top, lamp.Kindle / rules.KindleTime, LampFlame);
+            if (lamp.Ready && lamp.KindleTicks > 0) LampBar(prim, top, lamp.KindleProgress(rules), LampFlame);
         }
         if (lamp.Lit)
         {
@@ -3381,7 +3402,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         {
             // 켤 수 있음: 숯불 + 바닥에 숨 쉬는 주황 고리(어둠 속에서 "여기 켜라")
             var pulse = 0.5f + 0.5f * MathF.Sin(time * 2.5f + p.X * 0.01f);
-            var kindle = rules is { KindleTime: > 0f } kr ? Math.Clamp(lamp.Kindle / kr.KindleTime, 0f, 1f) : 0f;   // 켜는 중이면 숯불이 커짐
+            var kindle = rules is null ? 0f : lamp.KindleProgress(rules);   // 켜는 중이면 숯불이 커짐
             Glow(prim, top, 10f + 2f * pulse + 14f * kindle, color, 0.8f);
             Glow(prim, top, 3f, new Rgb(255, 220, 160), 0.9f);
             var src = new RectI(0, 0, prim.Light.Width, prim.Light.Height);
@@ -4332,8 +4353,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
 
     /// <summary>등불이 켜진 순간 주인공 머리 위에 떠오르는 버프 이름(버프 색 — 2026-11-21 "횃불이 랜덤한 버프 영역"). 등불 켜짐 바뀜을 그리기에서 잡는다.</summary>
     private readonly Dictionary<Lamp, bool> _lampWasLit = new(ReferenceEqualityComparer.Instance);
-    private readonly List<(Vector2 Pos, int Tick, int Buff)> _lampPops = [];
-    private const float LampPopSeconds = 1.4f, LampPopRise = 34f;
+    private readonly List<(Vector2 Pos, int Tick, int Buff, float Heal)> _lampPops = [];
+    private const float LampPopSeconds = 1.55f, LampPopRise = 16f;
 
     /// <summary>
     /// 이번 프레임 촛불 주술진 소리(2026-12-06 사용자 "촛불 켜질 때·활성화될 때 효과음" — 씬이 틀어 줌): 켜는 중 촛불 수가 늘면 그 촛대 자리에 <see cref="Core.Audio.UiKeys.LampCandle"/>,
@@ -4353,85 +4374,72 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var was = _lampWasLit.TryGetValue(lamp, out var v) && v;
             if (lamp.Lit && !was)
             {
-                _lampPops.Add((f.HeroDraw, f.StageTick, lamp.Buff));
+                _lampPops.Add((f.HeroDraw, f.StageTick, lamp.Buff, lamp.LastHeal));
                 var curse = Core.Sim.Heroes.Lantern.BuffDef(w, lamp.Buff) is { Curse: true };
                 _lampSounds.Add((curse ? Core.Audio.UiKeys.LampCursed : Core.Audio.UiKeys.LampLit, lamp.Pos));
             }
             _lampWasLit[lamp] = lamp.Lit;
-            var candles = !lamp.Lit && lamp.Ready && rules is { KindleTime: > 0f } ? RitualCandles.Lit(lamp.Kindle / rules.KindleTime) : 0;
+            // 잠시 꺼 둔 초가 돌아올 때 점화음을 다시 내지 않도록 실제 달성 단계로 비교한다.
+            var candles = lamp.Ready && rules is not null ? RitualCandles.Lit(lamp.KindleProgress(rules)) : 0;
             if (_lampCandles.TryGetValue(lamp, out var before) && candles > before && candles < RitualCandles.Count && rules is not null)
                 _lampSounds.Add((Core.Audio.UiKeys.LampCandle, RitualSeat(lamp.Pos, rules, candles - 1)));
             _lampCandles[lamp] = candles;
         }
         for (var i = _lampPops.Count - 1; i >= 0; i--)
         {
-            var (pos, tick, buffIndex) = _lampPops[i];
+            var (pos, tick, buffIndex, heal) = _lampPops[i];
             if (Core.Sim.Heroes.Lantern.BuffDef(w, buffIndex) is not { } buff) { _lampPops.RemoveAt(i); continue; }
             var text = LampBuffLabel(buff);
             var age = (f.StageTick - tick + _alphaInterp) * World.Dt;
             if (age > LampPopSeconds || age < 0f) { _lampPops.RemoveAt(i); continue; }
             var k = age / LampPopSeconds;
-            var a = k < 0.7f ? 1f : 1f - (k - 0.7f) / 0.3f;
-            var size = 20f * (1f + 0.4f * MathF.Max(0f, 1f - age / 0.15f));
+            var a = Math.Clamp(Math.Min(age / .16f, (1f - k) / .3f), 0f, 1f);
+            const float size = 15f;
             var m = _ui.MeasureText(text, size);
-            var at = pos - f.Camera - new Vector2(m.X * 0.5f, 80f + LampPopRise * k);
-            foreach (var o in CritOutline) _ui.Text(text, at + o, size, Rgb.Black, a * 0.85f);
-            _ui.Text(text, at, size, buff.Color, a);
+            var at = pos - f.Camera - new Vector2(m.X * .5f, (heal > 0f ? 116f : 98f) + LampPopRise * k);
+            if (_app.Render is GameRenderContext render)
+            {
+                var light = render.Primitives.Light;
+                _ui.Texture(light, new RectI(0, 0, light.Width, light.Height),
+                    new RectF(at.X - 51, at.Y - 15, at.X + m.X + 51, at.Y + 34), Rgb.Black, a);
+            }
+            Hud.DrawWings(_ui, _app, at.X, at.X + m.X, at.Y + 9, a);
+            _ui.Text(text, at + Vector2.One, size, Rgb.Black, a);
+            _ui.Text(text, at, size, Lerp(buff.Color, buff.Curse ? new Rgb(255, 176, 153) : Theme.Focus, .72f), a);
+            if (heal > 0f) LampLine($"체력 +{heal:0.##}", at + new Vector2(m.X * .5f, 20f), 13f, new Rgb(164, 237, 159), a);
         }
-        LampBuffWisp(w, f);
-        // 버프를 아는 꺼진 등불(2026-11-24 "버프가 뭔지 미리 알 수 있는 확률"): 등불 위에 이름 — 저주면 피해 가게
+        // 진 안에서는 주인공 위에 두 효과를 함께 보여 준다. 벗어나면 등불 위에 이름만 남긴다.
+        if (w.Hero.Dead || w.HasLitLamp) return;
         foreach (var lamp in w.Lamps)
         {
-            if (lamp.Lit || !lamp.Known || Core.Sim.Heroes.Lantern.BuffDef(w, lamp.Buff) is not { } buff) continue;
+            var kindling = lamp == w.KindlingLamp;
+            var center = f.HeroDraw - f.Camera;
+            if (kindling && lamp.KindleDamage > 0 && rules is not null)
+            {
+                var gain = Core.Sim.Heroes.Lantern.PendingHeal(w, lamp, rules);
+                if (gain > 0f) LampLine($"점화 시 체력 +{gain:0.##}", center - new Vector2(0, 95), 12f, new Rgb(164, 237, 159), .95f);
+            }
+            if (!lamp.Known || Core.Sim.Heroes.Lantern.BuffDef(w, lamp.Buff) is not { } buff) continue;
             var text = LampBuffLabel(buff);
-            const float size = 14f;
-            var m = _ui.MeasureText(text, size);
-            var at = lamp.Pos - f.Camera - new Vector2(m.X * 0.5f, RitualSigil() is not null ? RitualLabelLift : LampLabelLift);
-            var a = lamp.Ready ? 0.9f : 0.5f;
-            foreach (var o in CritOutline) _ui.Text(text, at + o, size, Rgb.Black, a * 0.85f);
-            _ui.Text(text, at, size, buff.Color, a);
+            var ink = buff.Curse ? new Rgb(244, 151, 130) : Lerp(buff.Color, Theme.Focus, .58f);
+            if (kindling)
+            {
+                LampLine(text, center - new Vector2(0, 133), 14f, ink, 1f);
+                LampLine(Core.Sim.Progression.SkillInfo.LampBuffEffect(w, buff), center - new Vector2(0, 113), 12f, Theme.Text, 1f);
+            }
+            else
+                LampLine(text, lamp.Pos - f.Camera - new Vector2(0, RitualSigil() is not null ? RitualLabelLift : LampLabelLift), 14f, ink, lamp.Ready ? .9f : .5f);
+        }
+
+        void LampLine(string text, Vector2 center, float size, Rgb ink, float alpha)
+        {
+            var at = center - new Vector2(_ui.MeasureText(text, size).X * .5f, 0);
+            foreach (var o in CritOutline) _ui.Text(text, at + o, size, Rgb.Black, alpha * .85f);
+            _ui.Text(text, at, size, ink, alpha);
         }
     }
 
     private const float LampLabelLift = 100f;
-
-    private Vector2 _lampWispOffset = new(24f, -45f);
-    private int _lampWispTick = -1;
-
-    /// <summary>
-    /// 버프 유지 중 어깨 바깥에서 타는 작은 불길. 잔여 시간은 HUD가 맡고 이 불은 활성 상태와 저주를 표시한다.
-    /// 방향 전환의 작은 위치 차이는 틱 간격에 따라 부드럽게 잇고, 잔불 구간에는 크기와 밝기를 함께 줄인다.
-    /// </summary>
-    private void LampBuffWisp(World w, WorldFrame f)
-    {
-        if (Core.Sim.Heroes.Lantern.ActiveBuff(w) is not { } buff || Core.Sim.Heroes.Lantern.LampRules(w) is not { } rules)
-        {
-            _lampWispTick = -1;
-            return;
-        }
-        // 화면상 어깨 바깥을 유지해 옆·대각선에서도 몸 위로 돌아 들어오지 않는다.
-        var target = new Vector2(24f, -45f) - w.Hero.Facing * 2f;
-        if (_lampWispTick < 0 || f.StageTick < _lampWispTick) _lampWispOffset = target;
-        else
-        {
-            var dt = Math.Clamp(f.StageTick - _lampWispTick, 0, 6) * World.Dt;
-            _lampWispOffset = Vector2.Lerp(_lampWispOffset, target, 1f - MathF.Exp(-14f * dt));
-        }
-        _lampWispTick = f.StageTick;
-        var fuel = Core.Sim.Heroes.Lantern.HeroLamp(w) is not null ? 1f
-            : Math.Clamp(w.Hero.LampBuffTime / MathF.Max(0.01f, rules.Linger), 0f, 1f);
-        if (fuel <= 0f) return;
-        var time = f.StageTick * World.Dt;
-        var at = f.HeroDraw - f.Camera + _lampWispOffset + new Vector2(0f, MathF.Sin(time * 1.5f) * 0.6f);
-        var alpha = 0.9f * MathF.Min(1f, fuel * 2f);
-        LanternFlameArt.DrawWisp(_ui, _app, new RectF(at.X - 6, at.Y - 12, at.X + 6, at.Y + 6), fuel, buff.Color, f.StageTick, buff.Curse, alpha);
-        for (var i = 0; i < 2; i++)
-        {
-            var rise = (time * 0.65f + i * 0.47f) % 1f;
-            var drift = MathF.Sin(i * 3.1f + rise * 2f) * (1f + rise * 3f);
-            _ui.Disc(at + new Vector2(drift, -5f - rise * 14f), 0.4f, buff.Color, (1f - rise) * 0.45f * fuel * alpha);
-        }
-    }
 
     private static string LampBuffLabel(LampBuffDef buff) => buff.Curse ? buff.Name + " (저주)" : buff.Name;
 
@@ -4602,6 +4610,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _poisonCloud?.Dispose();
         _rotAcid?.Dispose();
         _enemyMagic.Dispose();
+        _lanternAura.Dispose();
         _meteors?.Dispose();
         Fx.Bones.Dispose();
         _volumeFire?.Dispose();

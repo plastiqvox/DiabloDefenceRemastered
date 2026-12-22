@@ -77,6 +77,19 @@ public sealed class TownOverlay(GameFlow flow) : IScene
     private bool CanBuy(MetaUpgradeDef u, IReadOnlyDictionary<string, int> ranks, int shards) =>
         TierOpen(u.Tier) && MetaProgress.NextCost(u, ranks) is { } cost && cost <= shards && MetaProgress.RequiresMet(u, ranks);
 
+    private string RequiredName(MetaUpgradeDef u) =>
+        Meta?.Upgrades.FirstOrDefault(x => x.Id == u.Requires)?.Name ?? "선행 강화";
+
+    private static string UpgradeLabel(MetaUpgradeDef u, int rank)
+    {
+        var label = $"{u.Name}  {rank}/{u.MaxRank}";
+        if (u.LampCount == 0 && u.LampHealPct == 0f) return label;
+        string Amount(int n) => u.LampCount > 0 ? $"{u.LampCount * n}개"
+            : (u.LampHealPct * n).ToString("0%", CultureInfo.InvariantCulture);
+        var next = rank < u.MaxRank ? $" → {Amount(rank + 1)}" : "";
+        return $"{label}   ·   {Amount(rank)}{next}";
+    }
+
     public void FixedTick(in AppTick t, InputFrame input)
     {
         flow.Now = t;
@@ -141,7 +154,7 @@ public sealed class TownOverlay(GameFlow flow) : IScene
         {
             _notice = !open ? Meta is { } m ? MetaProgress.TierLabel(m, u.Tier) ?? "아직 열리지 않았다" : "아직 열리지 않았다"
                 : MetaProgress.NextCost(u, save.MetaRanks) is null ? "이미 최대 단계"
-                : !MetaProgress.RequiresMet(u, save.MetaRanks) ? "먼저 해금할 것이 있다" : "파편이 모자란다";
+                : !MetaProgress.RequiresMet(u, save.MetaRanks) ? $"{RequiredName(u)} 1단계 필요" : "파편이 모자란다";
             return false;
         }
         save.SetMeta(ranks, shards);
@@ -295,13 +308,13 @@ public sealed class TownOverlay(GameFlow flow) : IScene
             var dim = !open ? 0.55f : can || focus ? 1f : 0.6f;   // 잠긴 줄 0.4 → 0.55(2026-11-28 UI 리뷰 — 거의 안 읽혔다)
             if (focus) c.Fill(new RectF(Left, y - 2f, Right, y + Row - 1f), Theme.Focus, 0.08f);   // 설명 줄까지 덮음
             Ui.Icon(c, defs, u.Icon, new RectF(Left + 4f, y + 1f, Left + 30f, y + 27f), dim);
-            var rank = MetaProgress.Rank(ranks, u.Id);
-            c.Text($"{u.Name}  {Math.Min(rank, u.MaxRank)}/{u.MaxRank}", new Vector2(Left + 40f, y), Theme.BodyText, focus ? Theme.Focus : Theme.Text, dim);
+            var rank = Math.Min(MetaProgress.Rank(ranks, u.Id), u.MaxRank);
+            c.Text(UpgradeLabel(u, rank), new Vector2(Left + 40f, y), Theme.BodyText, focus ? Theme.Focus : Theme.Text, dim);
             c.Text(u.Desc, new Vector2(Left + 40f, y + 17f), Theme.SmallText, Theme.TextDim, dim);
             var cost = MetaProgress.NextCost(u, ranks);
             var right = !open ? "잠김" : cost is { } k ? k.ToString(CultureInfo.InvariantCulture) : "최대";
-            if (open && cost is not null && !MetaProgress.RequiresMet(u, ranks)) right = "잠김";
-            Ui.Right(c, right, Right - 8f, y + 6f, Theme.BodyText, open && cost is { } kk && kk <= shards ? new Rgb(200, 160, 255) : Theme.TextDim, dim);
+            if (open && !MetaProgress.RequiresMet(u, ranks)) right = $"{RequiredName(u)} 필요";
+            Ui.Right(c, right, Right - 8f, y + 6f, Theme.BodyText, can ? new Rgb(200, 160, 255) : Theme.TextDim, dim);
         }
         var bottom = Theme.Height - 46f;
         if (_notice is { } note) Ui.HintCentered(c, note, (Left + Right) / 2f, bottom, Theme.BodyText, Theme.Gold);   // "[R] 한 번 더" 의 [R] 도 키캡(2026-12-04 문구 정리)

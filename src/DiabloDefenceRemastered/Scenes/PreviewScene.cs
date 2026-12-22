@@ -30,7 +30,7 @@ namespace DiabloDefenceRemastered.Scenes;
 /// <item><c>hero</c>: 주인공의 장비 외형 아홉 벌·8방향·대기·걷기·시전·사망을 차례로 재생한다.</item>
 /// <item><c>cast-lightning</c>: 실제 전기 주문 정의의 시전 시간·발밑 상승 전류·시전 종료를 8방향으로 확인한다.</item>
 /// <item><c>loading</c>: 실제 로딩 화면의 빈 막대·채움·완료 모습을 8초마다 반복한다. 진행률만 검수용 값이다.</item>
-/// <item><c>lantern-buff</c>: 실제 월드에서 이동·회전하는 주인공의 어깨 불길과 HUD를 함께 그린다. 일반 버프·저주·잔불을 반복한다.</item>
+/// <item><c>lantern-buff</c>: 실제 월드에서 이동·회전하는 주인공의 등불 마법과 HUD를 함께 그린다. 일반 버프·저주·잔불을 반복한다.</item>
 /// <item><c>minimap</c>: 미니맵 기호를 실제 크기·확대 크기로 벽 선 위에 그려 확인한다.</item>
 /// <item><c>hero-staff</c>: 실제 장비 선택 경로로 지팡이 외형 3종의 8방향 이동·대기·시전 전환을 확인한다.</item>
 /// <item><c>fire-spells</c>: 파이어볼트와 인페르노 연속 분사를 번갈아 재생해 8방향의 시전·비행을 비교한다.</item>
@@ -319,7 +319,7 @@ public sealed class PreviewScene : IScene, IDisposable
                     _renderer.Draw(_world, rc, 1f);
                     _ui.Begin(rc);
                     _lanternHud?.Draw(_ui, rc, null, tips: false);
-                    Ui.Centered(_ui, "어깨 불길 — 일반 버프·저주·잔불 / 이동·방향 전환", Theme.Width / 2, 12f, Theme.SmallText, Theme.TextDim);
+                    Ui.Centered(_ui, "등불의 축복과 저주  ·  발동과 잔불", Theme.Width / 2, 12f, Theme.SmallText, Theme.TextDim);
                     _ui.End();
                 }
                 break;

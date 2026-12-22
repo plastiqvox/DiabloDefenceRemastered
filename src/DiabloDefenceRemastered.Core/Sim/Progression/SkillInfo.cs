@@ -130,17 +130,21 @@ public static class SkillInfo
     public static SkillTip? LampBuff(World world)
     {
         if (Heroes.Lantern.LampRules(world) is not { } r || Heroes.Lantern.ActiveBuff(world) is not { } buff) return null;
-        var lines = new List<string>(6);
-        AddSigned(lines, world.Defs.Rules.LevelUp?.StatLabels, buff.Stats);
+        var lines = new List<string>(6) { LampBuffEffect(world, buff) };
         lines.Add(Heroes.Lantern.HeldLamp(world) is { } held
             ? $"켠 등불이 꺼지기까지 {held.Burn.ToString("0", Inv)}초 — 영역 밖에서도 유지"
             : Heroes.Lantern.HeroLamp(world) is { } lamp
             ? $"등불이 꺼지기까지 {lamp.Burn.ToString("0", Inv)}초 — 영역을 나가도 {r.Linger.ToString("0.#", Inv)}초 남음"
             : $"영역 밖 — {world.Hero.LampBuffTime.ToString("0.0", Inv)}초 뒤 사라짐");
-        // 2026-12-04 문구 정리: 한 줄(약 90자)이 설명 창(Hud.DrawTip — 줄바꿈 없음)을 넘어 세 줄로 나눔
-        lines.Add($"방 등불: 둘레에 {r.KindleTime.ToString("0.#", Inv)}초 머물면 켜지고 무작위 버프(불꽃 색, 가끔 저주)");
-        lines.Add("직접 켠 등불의 버프는 다 탈 때까지 어디서든 유지");
-        lines.Add("다 타면 꺼지고, 잠시 뒤 다시 켜면 같은 버프");
+        lines.Add($"점화에 {r.KindleTime.ToString("0.#", Inv)}초 소요 · 완성한 촛불 단계는 유지");
+        if (world.Lamps.Count > 1 && world.HasLitLamp) lines.Add("이 불이 꺼져야 다른 횃불을 켤 수 있음");
+        lines.Add("첫 촛불이 켜지면 축복과 저주가 드러남");
+        if (r.KindleHealPct > 0f)
+        {
+            lines.Add($"점화 완료 시 진 안에서 받은 피해의 {r.KindleHealPct.ToString("0%", Inv)} 회복");
+            if (world.Defs.Rules.Hero?.Blink is not null) lines.Add("회피 1회분의 스태미나도 회복");
+        }
+        else lines.Add("오그던에게 회복의 불씨를 배우면 점화 시 체력 회복");
         return new SkillTip(buff.Name, buff.Curse ? "등불 저주" : "등불", lines, []);
     }
 
@@ -148,7 +152,15 @@ public static class SkillInfo
     public static string LampBuffEffect(World world, LampBuffDef buff)
     {
         var lines = new List<string>(2);
-        AddSigned(lines, world.Defs.Rules.LevelUp?.StatLabels, buff.Stats);
+        foreach (var (key, value) in buff.Stats)
+        {
+            if (value == 0f) continue;
+            if (key == StatKey.CooldownPct) lines.Add($"쿨다운 {(-value).ToString("+0%;-0%", Inv)}");
+            else if (key == StatKey.DamageReduction) lines.Add($"받는 피해 {(-value).ToString("+0%;-0%", Inv)}");
+            else if (key == StatKey.DamagePct && buff.Curse) lines.Add($"주는 피해 {value.ToString("+0%;-0%", Inv)}");
+            else if (world.Defs.Rules.LevelUp?.StatLabels.TryGetValue(StatKeys.JsonName(key), out var label) == true)
+                lines.Add(Build.Line(label, value));
+        }
         return string.Join(" · ", lines);
     }
 

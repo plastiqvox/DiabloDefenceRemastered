@@ -41,14 +41,24 @@ public class SkillInfoTests
         Assert.Null(SkillInfo.Passive(w, 2));
     }
 
-    /// <summary>음수 쿨다운 감소(저주 등불 "둔함의 불" -20%)는 <c>쿨다운 증가 +20%</c>, 양수는 <c>쿨다운 감소 +20%</c>(2026-12-04 문구 정리 — stat_labels <c>negative</c>).</summary>
+    /// <summary>저주와 축복은 실제 쿨다운이 변하는 방향으로 표시한다.</summary>
     [Fact]
     public void LampBuffEffect_NegativeCooldown_ReadsAsIncrease()
     {
         var w = NewWorld();
-        var buffs = w.Defs.Rules.Lantern!.Lamps!.Buffs;   // 방이 없는 월드라 판 규칙(LampRules) 대신 데이터 그대로
-        Assert.Equal("쿨다운 증가 +20%", SkillInfo.LampBuffEffect(w, buffs.Single(b => b.Id == "dull")));
-        Assert.Equal("쿨다운 감소 +20%", SkillInfo.LampBuffEffect(w, buffs.Single(b => b.Id == "haste")));
+        var lamps = w.Defs.Rules.Lantern!.Lamps!;
+        var buffs = lamps.Buffs;
+        Assert.Equal("주는 피해 +60% · 쿨다운 +20%", SkillInfo.LampBuffEffect(w, buffs.Single(b => b.Id == "dull")));
+        Assert.Equal("쿨다운 -20%", SkillInfo.LampBuffEffect(w, buffs.Single(b => b.Id == "haste")));
+        Assert.Equal("받는 피해 -30% · 주는 피해 -15%", SkillInfo.LampBuffEffect(w, buffs.Single(b => b.Id == "frail")));
+        Assert.Equal("쿨다운 -35% · 이동 속도 -15%", SkillInfo.LampBuffEffect(w, buffs.Single(b => b.Id == "shackle")));
+    }
+
+    [Fact]
+    public void Lantern_QuickerInLaterRooms()
+    {
+        var lamps = NewWorld().Defs.Rules.Lantern!.Lamps!;
+        Assert.Equal(new float[] { 5, 5, 5, 4, 4, 4, 3, 3, 3 }, Enumerable.Range(1, 9).Select(lamps.KindleTimeInRoom));
     }
 
     [Fact]

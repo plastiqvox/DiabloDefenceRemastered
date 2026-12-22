@@ -232,6 +232,9 @@ public sealed class DamageResolveSystem : ISimSystem
             }
             applied = Weapons.Procs.AbsorbShield(hero, applied);   // 수호자 보호막(2026-11-15)
             hero.Hp -= applied;
+            // 방어·마나 실드·보호막을 모두 거친 피해만 점화 중인 한 곳에 귀속한다.
+            if (hero.Hp > 0f && world.KindlingLamp is { } lamp && Lantern.LampRules(world) is { KindleHealPct: > 0f })
+                lamp.KindleDamage += applied;
             if (applied > 0 && (r.Flags & DamageFlags.Grab) != 0)
             {
                 hero.GrabTime = 1.1f;
@@ -268,6 +271,12 @@ public sealed class DamageResolveSystem : ISimSystem
             world.Presentation.Cue(new CueEvent(world.Tick, CueKind.HeroHurt, hero.Pos, null));
             if (bodyHit) CountHiddenHit(world, r.Attacker);
             Weapons.Procs.OnHeroHurt(world);   // 수호자: 30% 아래로 내려오면 보호막
+            // 사망 연출이나 죽음 거부 이후까지 점화 안내와 이전 생의 회복량이 남지 않는다.
+            if (hero.Hp <= 0f)
+            {
+                world.KindlingLamp = null;
+                foreach (var pending in world.Lamps) pending.KindleDamage = 0;
+            }
             // 죽음 거부(2026-11-15 영구 해금): 하나 쓰고 최대 체력의 DefianceHeal 로 되살아나 잠시 무적
             if (hero.Hp <= 0f && world.RunStats.DeathDefiance > 0)
             {

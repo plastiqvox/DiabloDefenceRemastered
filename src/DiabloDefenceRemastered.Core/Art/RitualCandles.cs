@@ -2,13 +2,13 @@ namespace DiabloDefenceRemastered.Core.Art;
 
 /// <summary>
 /// 촛불 주술진(방 등불 그림 — 2026-12-04 사용자 "주술진 안에 있으면 불이 켜지고"): 바닥 무늬(<c>own/objects/ritual_sigil.png</c>) 꼭짓점 촛불 다섯이
-/// 켜는 진행(<c>Lamp.Kindle ÷ kindle_time</c>)에 맞춰 하나씩 붙고, 진 밖에서 진행이 줄면 하나씩 꺼진다. 규칙(켜는 시간·반경·감소)은 그대로 — 그림만.
+/// 켜는 진행(<c>Lamp.KindleProgress</c>)에 맞춰 하나씩 붙고, 진 밖에서는 미완성 심지의 열기만 줄어든다.
 /// 그래픽 없는 값만 둔다. 그리기는 게임 <c>WorldRenderer</c>.
 /// </summary>
 public static class RitualCandles
 {
     /// <summary>촛불 수.</summary>
-    public const int Count = 5;
+    public const int Count = Sim.Lamp.CandleCount;
 
     /// <summary>
     /// 촛대 자리(무늬 그림 안 — 가운데 0, 가장자리 ±1, 위가 −y). 그림 1024² 의 촛대 동그라미 중심을 잼(2026-12-04) — 위에서 시계 방향, 켜지는 순서와 같다.

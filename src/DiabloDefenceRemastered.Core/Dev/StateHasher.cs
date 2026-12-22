@@ -39,7 +39,13 @@ public static class StateHasher
         h.Int(hero.ManaPotions); h.Int(hero.RejuvPotions); h.Int(hero.ManaHeal.TicksLeft); h.F(hero.ManaHeal.Remaining);
         h.F(hero.Shield); h.Int(hero.LastHitElement); h.Int(hero.PendingProcs.Count);   // 패시브 상태(2026-12-03 재편 — 보호막·원소 교차·예약 발동)
         h.Int(hero.LampBuff); h.F(hero.LampBuffTime);   // 등불 버프(2026-11-21)
-        h.Int(world.Lamps.Count); foreach (var lamp in world.Lamps) { h.F(lamp.Pos.X); h.F(lamp.Pos.Y); h.F(lamp.Burn); h.F(lamp.Cooldown); h.Int(lamp.Buff); h.Bool(lamp.Revealed); } h.Int(world.HeldLamp);   // 방 등불(2026-11-21), 켠 등불(2026-11-24)
+        h.Int(world.Lamps.Count);
+        foreach (var lamp in world.Lamps)
+        {
+            h.F(lamp.Pos.X); h.F(lamp.Pos.Y); h.F(lamp.Burn); h.F(lamp.Cooldown); h.Int(lamp.Buff); h.Bool(lamp.Revealed);
+            h.Int(lamp.KindleTicks); h.Int(lamp.KindleDamage);
+        }
+        h.Int(world.HeldLamp);
         foreach (var item in hero.Equipment)
         {
             h.Str(item?.BaseId);

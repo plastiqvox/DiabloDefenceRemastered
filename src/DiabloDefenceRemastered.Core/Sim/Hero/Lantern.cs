@@ -11,10 +11,11 @@ namespace DiabloDefenceRemastered.Core.Sim.Heroes;
 /// <list type="bullet">
 /// <item><see cref="Tick"/>(무기 단계 맨 앞 — 같은 틱 능력치 다시 계산 전): 방 첫 틱에 등불 놓기, 생존·정리 단계면 켜기·탐, 그리고 주인공 버프.</item>
 /// <item>버프: 주인공이 마지막으로 켠 등불이 타는 동안은 어디서든 그 버프(2026-11-24 "횃불을 사수하면 영역을 벗어나도 유지" — 둘레에 머물러 켠 것이 지킨 것),
-/// 아니면 켜진 등불 반경 안이면 그 등불 버프(여럿이면 오래 남은 것). 둘 다 아니면 <c>linger</c> 초 남음. 바뀌면 <c>StatsDirty</c> — <see cref="ActiveBuff"/> 를 <c>HeroStats</c> 가 더한다.</item>
+/// 아니면 켜진 등불 반경 안이면 그 등불 버프. 둘 다 아니면 <c>linger</c> 초 남음. 바뀌면 <c>StatsDirty</c> — <see cref="ActiveBuff"/> 를 <c>HeroStats</c> 가 더한다.</item>
+/// <item>방에서 한 번에 한 곳만 불을 밝힌다. 다른 진은 다 탈 때까지 꺼져 있고, 완성한 촛불 단계는 보존한다.</item>
 /// <item>버프는 등불마다 방에 놓을 때 한 번 고르고, 다 타고 다시 켜도 같다(2026-11-24 "동일한 위치에서 두 번 했을 경우 버프는 바뀌지 않도록").
-/// 3번 방쯤부터 일정 확률로 저주 불(능력치를 깎음), 일정 확률로 켜기 전에 버프가 보임(2026-11-24 "디버프도 나올 수 있는 조건", "미리 알 수 있는 확률").</item>
-/// <item>켜는·타는 시간·저주·미리 보기 확률은 영구 해금이 바꾼다 — 규칙은 늘 <see cref="LampRules"/> 로 읽는다.</item>
+/// 3번 방부터 저주 불은 강한 이득과 약점을 함께 준다. 첫 촛불을 켜면 효과를 알 수 있다.</item>
+/// <item>배치 수·점화 회복률·점화와 지속 시간·저주와 미리 보기 확률은 영구 해금이 바꾼다. 규칙은 <see cref="LampRules"/> 로 읽는다.</item>
 /// </list>
 /// </summary>
 public static class Lantern
@@ -28,26 +29,30 @@ public static class Lantern
         return stage is not null && r.Stages.Contains(stage) ? r : null;
     }
 
-    public static bool Active(World w) => Rules(w)?.Lamps is not null;
+    public static bool Active(World w) => LampRules(w) is { Count: > 0 };
 
     /// <summary>
-    /// 이 판의 방 등불 규칙 — 데이터 규칙에 영구 해금(<c>MetaProgress.Lamp</c> — 켜는·타는 시간, 저주·미리 보기 확률)을 더한 것. 규칙이 없으면 null.
-    /// 같은 규칙·같은 판 설정이면 한 번만 만든다(그리기·HUD 가 매 프레임 부른다).
+    /// 이 판의 방 등불 규칙에 영구 해금(<see cref="MetaProgress.Lamp"/>)을 적용한다. 규칙이 없으면 null.
+    /// 같은 방·규칙·판 설정이면 한 번만 만든다(그리기·HUD 가 매 프레임 부른다).
     /// </summary>
     public static LampRulesDef? LampRules(World w)
     {
         if (Rules(w)?.Lamps is not { } raw) return null;
-        if (!ReferenceEquals(w.LampRulesFrom, raw) || !ReferenceEquals(w.LampRulesOptions, w.Options))
+        var room = w.Room?.Plan.Number ?? 1;
+        if (!ReferenceEquals(w.LampRulesFrom, raw) || !ReferenceEquals(w.LampRulesOptions, w.Options) || w.LampRulesRoom != room)
         {
             w.LampRulesFrom = raw;
             w.LampRulesOptions = w.Options;
-            w.LampRulesResolved = MetaProgress.Lamp(w, raw);
+            w.LampRulesRoom = room;
+            var time = raw.KindleTimeInRoom(room);
+            w.LampRulesResolved = MetaProgress.Lamp(w, time == raw.KindleTime ? raw : raw with { KindleTime = time });
         }
         return w.LampRulesResolved;
     }
 
     public static void Tick(World w)
     {
+        w.KindlingLamp = null;
         if (LampRules(w) is not { } rules) return;
         if (!w.LampsPlaced)
         {
@@ -66,6 +71,9 @@ public static class Lantern
     private static void TickLamps(World w, LampRulesDef rules)
     {
         var hero = w.Hero;
+        var total = Lamp.RequiredTicks(rules);
+        // 순회 도중 불이 꺼져도 등불 순서에 따라 점화 시작이 한 틱씩 달라지지 않게 한다.
+        var occupied = w.HasLitLamp;
         for (var i = 0; i < w.Lamps.Count; i++)
         {
             var lamp = w.Lamps[i];
@@ -76,21 +84,50 @@ public static class Lantern
                 if (lamp.Burn <= 0f) { lamp.Burn = 0f; lamp.Cooldown = rules.Cooldown; }
             }
             else if (lamp.Cooldown > 0f) lamp.Cooldown = MathF.Max(0f, lamp.Cooldown - World.Dt);
+            else if (occupied || Vector2.DistanceSquared(hero.Pos, lamp.Pos) > rules.KindleRadius * rules.KindleRadius)
+            {
+                // 완성한 촛불은 지키고 현재 심지만 식힌다. 올림해야 경계에서 한 틱씩 밀리지 않는다.
+                var lit = lamp.KindleTicks * Lamp.CandleCount / total;
+                var saved = (lit * total + Lamp.CandleCount - 1) / Lamp.CandleCount;
+                lamp.KindleTicks = Math.Max(saved, lamp.KindleTicks - 1);
+            }
             else
             {
-                // 켠다(사용자 "반경 안에 오래 있어야"): 둘레에 머문 만큼, 벗어나면 두 배로 줄어듦
-                var d2 = Vector2.DistanceSquared(hero.Pos, lamp.Pos);
-                lamp.Kindle = d2 <= rules.KindleRadius * rules.KindleRadius ? lamp.Kindle + World.Dt : MathF.Max(0f, lamp.Kindle - 2f * World.Dt);
-                if (lamp.Kindle >= rules.KindleTime)
+                lamp.KindleTicks++;
+                if (lamp.KindleTicks * Lamp.CandleCount >= total)
                 {
-                    lamp.Kindle = 0f;
-                    lamp.Burn = rules.Burn;
-                    if (lamp.Buff < 0) lamp.Buff = PickBuff(w, rules, i);   // 같은 등불은 다시 켜도 같은 버프
-                    lamp.Kindles++;
-                    w.HeldLamp = i;
+                    if (lamp.Buff < 0) lamp.Buff = PickBuff(w, rules, i);
+                    lamp.Revealed = true;
                 }
+                if (lamp.KindleTicks < total) { w.KindlingLamp = lamp; continue; }
+                lamp.KindleTicks = 0;
+                lamp.Burn = rules.Burn;
+                lamp.Kindles++;
+                occupied = true;
+                w.KindlingLamp = null;
+                w.HeldLamp = i;
+                RewardKindle(w, lamp, rules);
             }
         }
+    }
+
+    /// <summary>누적한 실피해에 한 번만 투자 비율을 곱한다. 점화 예고와 실제 회복이 같은 값을 쓴다.</summary>
+    public static float PendingHeal(World w, Lamp lamp, LampRulesDef rules) =>
+        MathF.Max(0f, MathF.Min(lamp.KindleDamage * rules.KindleHealPct, w.Hero.MaxHp - w.Hero.Hp));
+
+    // 버프 갱신·잔불·영역 재진입에는 지급하지 않는다. 회피 동작과 무적 시간도 건드리지 않는다.
+    private static void RewardKindle(World w, Lamp lamp, LampRulesDef rules)
+    {
+        var hero = w.Hero;
+        var before = hero.Hp;
+        var heal = PendingHeal(w, lamp, rules);
+        if (heal > 0f) w.ApplyHealing(MathF.Min(hero.MaxHp, before + heal));
+        lamp.LastHeal = hero.Hp - before;
+        lamp.KindleDamage = 0;
+        if (rules.KindleHealPct <= 0f || w.Defs.Rules.Hero?.Blink is not { } blink) return;
+        var max = HeroBlink.MaxStamina(w);
+        hero.Stamina = MathF.Min(max, hero.Stamina + HeroBlink.Cost(hero, blink));
+        if (hero.Stamina >= max * .2f) hero.Exhausted = false;
     }
 
     /// <summary>주인공 버프: 켜진 등불 영역 안이면 그 버프로 채우고, 밖이면 남은 시간이 준다. 바뀌면 능력치 다시 계산.</summary>
