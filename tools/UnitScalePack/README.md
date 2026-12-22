@@ -8,6 +8,19 @@
 
 `source`의 `bone`, `guard`, `flesh` 시트는 남쪽부터 북쪽까지 5방향을 담고 나머지 3방향은 발 축을 기준으로 반전한다. 각 방향에 걷기 10장, 대기 2장, 공격 8장, 사망 5장이 있다. 좀비는 `clasp.png`에서 방향별 붙잡기 5장을 더 쓴다. `review` 검수 후 기본판과 4배판의 PNG 한 장씩과 JSON을 함께 설치한다.
 
+## 납골당 적 대기 10장·무덤지기 걷기 10장 (2026-12-22)
+
+```sh
+dotnet run --project tools/UnitScalePack -c Release -- --idle src/DiabloDefenceRemastered/OwnAssets <출력 폴더> <검수 폴더>
+```
+
+설치된 4배 시트 `bone`·`guard`·`flesh`·`gravedigger`에서 `ossuary_idle` 한 묶음(2페이지)을 만든다. 입력 시트는 고치지 않으므로 같은 입력에 다시 실행해도 결과가 누적되지 않는다. 입력 시트의 대기나 무덤지기 걷기를 바꿨으면 이 명령도 다시 실행한다.
+
+- 대기(`IdlePack.cs`): 대기 첫 장을 발 기준점은 고정하고 가슴·머리·팔이 시간차를 두고 움직이도록 휘어 10장을 만든다. 마지막 장은 첫 장으로 이어진다.
+- 걷기(`Tween.cs`): 원래 5장 사이마다 중간 자세를 하나 넣는다. 두 장을 움직임대로 맞춘 뒤 어긋난 넓이가 1%를 넘으면 섞지 않고 앞 장의 몸통만 반 걸음 옮긴다. 이때 다리는 앞 장의 자세를 한 박자 더 유지한다. 짝마다 어긋난 비율과 선택한 방식을 출력한다.
+
+검수 폴더의 방향별 시트를 확인한 뒤 출력의 `monsters`와 `remaster/own/monsters`에서 PNG 2장과 JSON을 함께 설치한다. `remaster/overlay-own.json`에 세 파일이 있어야 한다. 다리까지 새로 움직이는 보행은 중간 자세 원화를 따로 그려야 한다.
+
 ## 몰락한 현왕 아르켄
 
 작업 폴더는 `art-previews/DiabloDefenceRemastered/arken-2026-12-16`이다. `reference.png`, `prompts.txt`, `source`에 원화와 제작 지시를 보관한다.

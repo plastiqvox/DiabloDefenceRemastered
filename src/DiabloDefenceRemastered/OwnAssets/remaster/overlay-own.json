@@ -583,6 +583,18 @@
                   {
                       "path": "own/icons/stats/vitality.png",
                       "scale": 4
+                  },
+                  {
+                      "path":  "own/monsters/ossuary_idle.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/ossuary_idle_p2.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/ossuary_idle.json",
+                      "scale":  4
                   }
               ]
 }

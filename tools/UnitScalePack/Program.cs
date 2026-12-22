@@ -19,6 +19,12 @@ if (args is ["--gravedigger", var graveWork, var graveDir])
     catch (InvalidDataException e) { Console.Error.WriteLine(e.Message); return 1; }
 }
 
+if (args is ["--idle", var ownAssets, var idleDir, var idleReview])
+{
+    try { return IdlePack.Build(ownAssets, idleDir, idleReview); }
+    catch (InvalidDataException e) { Console.Error.WriteLine(e.Message); return 1; }
+}
+
 if (args is ["--blackash-2d", var work, var paintedDir])
 {
     try { return PaintedBlackash.Build(work, paintedDir); }
