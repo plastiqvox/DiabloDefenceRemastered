@@ -18,6 +18,8 @@ public static class MinimapIconArt
     private static readonly MinimapSymbol[] Symbols = Enum.GetValues<MinimapSymbol>();
     private static readonly ConditionalWeakTable<GraphicsDevice, Texture2D> Atlases = new();
 
+    internal static void Prepare(GraphicsDevice device) => Atlases.GetValue(device, Bake);
+
     public static void Draw(UiCanvas c, RenderContext rc, MinimapSymbol symbol, Vector2 at, float size, Rgb color, Vector2 playerFacing = default)
     {
         if (symbol == MinimapSymbol.Dot)

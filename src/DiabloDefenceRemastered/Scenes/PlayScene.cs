@@ -301,13 +301,13 @@ public sealed class PlayScene : IScene
     }
 
     /// <summary>
-    /// 새 월드 붙이기 + 액트 음악. 액트가 바뀌어 그림을 읽어야 하면 먼저 로딩 화면(2026-11-23 — <see cref="LoadingScene.Run"/>)을 올리고 끝난 뒤 붙인다
+    /// 새 월드 붙이기 + 액트 음악. 액트나 납골당 층이 바뀌면 먼저 로딩 화면(<see cref="LoadingScene.Run"/>)을 올리고 끝난 뒤 붙인다
     /// (그동안 이 씬은 멈추고 그리지 않음 — 방 이동 어두워짐은 로딩 뒤에 이어짐).
     /// </summary>
     private void AttachWorld()
     {
         var look = Core.Sim.Items.HeroLook.Key(World.Hero.Equipment, World.Defs);   // 겉모습은 지금 벌만 — 바뀌면 WorldRenderer 가 그때 읽음
-        var job = (_flow.App.Art as Loading.ArtServices)?.BeginPreload(World.Stage, World.HeroClass, look, World.Map);
+        var job = (_flow.App.Art as Loading.ArtServices)?.BeginPreload(World.Stage, World.HeroClass, look, World.Map, World.Room?.Plan);
         LoadingScene.Run(_flow, _stack, job, () =>
         {
             AttachAll(World);

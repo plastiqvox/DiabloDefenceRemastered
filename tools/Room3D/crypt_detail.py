@@ -51,6 +51,7 @@ class Carving:
                 for i, lp in enumerate(face.loops):
                     a = tau*i/n
                     lp[self.uv].uv = (0.5+0.4*cos(a), 0.5+0.4*sin(a))
+        return rings
 
     def turn(self, profile, mat=STONE, sides=12, lobes=0, cut=0, square=False, sharp=(), origin=Vector()):
         rows = []
@@ -102,10 +103,10 @@ class Carving:
         bm.free()
         mesh.update()
 
-    def finish(self, name, strength, budget, texture='CLOUDS'):
+    def finish(self, name, strength, budget, texture='CLOUDS', materials=('wall', 'gilt', 'iron')):
         bmesh.ops.recalc_face_normals(self.bm, faces=self.bm.faces[:])
         mesh = bpy.data.meshes.new(name)
-        for material in ('wall', 'gilt', 'iron'):
+        for material in materials:
             mesh.materials.append(bpy.data.materials.get(material) or bpy.data.materials.new(material))
         self.bm.to_mesh(mesh)
         self.bm.free()

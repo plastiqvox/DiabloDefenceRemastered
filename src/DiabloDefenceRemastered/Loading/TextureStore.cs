@@ -9,7 +9,7 @@ namespace DiabloDefenceRemastered.Loading;
 /// <list type="bullet">
 /// <item>읽기 = StbImageSharp 로 풀기 + 색 처리(색 키(grid)를 (0,0,0,0) 으로, 그다음 premultiplied(rgb × a)) → <c>Texture2D.SetData</c>.
 /// 풀기는 <see cref="Prefetch"/> 로 작업 스레드에서 미리 할 수 있고(2026-11-23 로딩), GPU 올리기는 <b>주 스레드에서 차례로</b>(DesktopGL 교착 방지 — 7.5).</item>
-/// <item>액트 단위로 읽고 내린다(<see cref="Retain"/> — 이번 액트에 쓰지 않는 것을 내림). 방 이동 때는 읽지 않는다.</item>
+/// <item>액트가 바뀌면 <see cref="Retain"/>으로 정리하고, 층이 바뀌면 이전 층 전용 파일만 <see cref="Release"/>한다.</item>
 /// <item>메모리 어림 <see cref="VramBytes"/> = 폭 × 높이 × 4 의 합(밉맵 없음) — 로그 <c>vram_mb</c>(R7).</item>
 /// </list>
 /// 에셋 최대 배율 s(7.1) = manifest <c>upscale</c> 가 <c>done</c> 이면 <c>output_scale</c>, 아니면 1. 실제 렌더 배율은 창 크기에 맞춰 정한다.
@@ -219,11 +219,13 @@ public sealed class TextureStore(GraphicsDevice device, string assetRoot, bool r
         foreach (var key in _textures.Keys)
             if (!keep.Contains(key)) (drop ??= []).Add(key);
         if (drop is null) return;
-        foreach (var key in drop)
-        {
-            _textures[key].Dispose();
-            _textures.Remove(key);
-        }
+        foreach (var key in drop) Release(key);
+    }
+
+    internal void Release(string rel)
+    {
+        _pending.Remove(rel);
+        if (_textures.Remove(rel, out var texture)) texture.Dispose();
     }
 
     /// <summary>

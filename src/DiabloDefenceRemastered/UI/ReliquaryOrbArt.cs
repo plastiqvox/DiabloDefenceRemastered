@@ -25,6 +25,9 @@ public static class ReliquaryOrbArt
     private static readonly Rgb BloodSurface = new(246, 116, 105);
     private static readonly Rgb ManaSurface = new(122, 210, 235);
 
+    // 방이 바로 바뀌어도 첫 HUD 그리기 도중에 액체와 유리 질감을 만들지 않는다.
+    internal static void Prepare(Texture2D frame, IAppLog log) => Cache.GetValue(frame, f => Bake(f, log));
+
     public static bool TryDraw(UiCanvas c, AppServices app, RectF box, bool mana, float ratio, float target, int tick, OrbSlosh? slosh = null)
     {
         if (app.Art is not ArtServices art || art.Store.Load(FrameFile) is not { } frame) return false;

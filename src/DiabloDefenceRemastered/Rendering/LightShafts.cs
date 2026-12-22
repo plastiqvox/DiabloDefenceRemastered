@@ -37,13 +37,28 @@ public sealed class LightShafts : IDisposable
     private readonly Texture2D _dot;
     private RenderTarget2D? _rt;
 
-    // 표면 채광은 다섯 곳에 유지하고 공기 중에 보이는 빛줄기는 방 중앙에만 둔다.
+    // 상대 좌표는 방 중심에서의 거리. 벽 옆의 채광은 석상과 매장실 앞을 비춘다.
     private readonly record struct Opening(float X, float Y, float Radius, float Power, float AirPower = 0f);
     private static readonly Opening[] Openings =
     [
         new(0f, 0f, 82f, 1f, AirPower: 0.72f), new(-0.39f, -0.20f, 51f, 0.68f), new(0.34f, -0.28f, 63f, 0.78f),
         new(-0.39f, 0.29f, 60f, 0.76f), new(0.15f, 0.54f, 52f, 0.64f),
     ];
+    private static readonly Opening[] VaultOpenings =
+    [
+        new(-.113f,.16f,180,1.04f,.62f),
+        new(-.30f,-.206f,142,.90f,.32f), new(.36f,-.26f,119,.76f,.33f),
+        new(-.38f,.31f,128,.72f), new(.25f,.41f,128,.74f),
+        new(-.06f,-.61f,112,.64f), new(.64f,.015f,97,.63f), new(-.65f,.008f,102,.61f),
+    ];
+    private int _floor;
+    private float _vaultTime;
+
+    internal void SetVault(int floor, float time)
+    {
+        _floor = floor;
+        _vaultTime = time;
+    }
     private const float SkySlope = 0.48f, SkyHeight = 310f;
     private Vector2 _roomCenter, _roomRadius;
 
@@ -127,7 +142,7 @@ public sealed class LightShafts : IDisposable
     public void DrawSkylight(SpriteBatch batch, Matrix toLight, Int2 size, Vector2 camera, Vector2 viewSize, IsoMath iso,
                              Texture2D heights, int heightCells, RenderTarget2D ground, Texture2D pixel)
     {
-        Common(camera, viewSize, ground, 0f);
+        Common(camera, viewSize, ground, _vaultTime);
         SetRoom(iso, heights, heightCells);
         _effect.Parameters["MatrixTransform"]?.SetValue(toLight * Ortho(size.X, size.Y));
         DrawOpenings(batch, pixel, camera, viewSize, air: false);
@@ -138,13 +153,14 @@ public sealed class LightShafts : IDisposable
         _effect.CurrentTechnique = _effect.Techniques[air ? "SkyAir" : "SkySurface"];
         var p = _effect.Parameters;
         batch.Begin(SpriteSortMode.Immediate, Add, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone, _effect);
-        foreach (var opening in Openings)
+        p["FloorIndex"]?.SetValue((float)_floor);
+        foreach (var opening in _floor == 0 ? Openings : VaultOpenings)
         {
             var power = air ? opening.AirPower : opening.Power;
             if (power <= 0f) continue;
             var foot = Foot(opening);
             var r = opening.Radius;
-            var rect = new RectF(foot.X - SkyHeight * SkySlope - r, foot.Y - SkyHeight - r, foot.X + r * 1.4f, foot.Y + r);
+            var rect = new RectF(foot.X - SkyHeight * SkySlope - r * 1.4f, foot.Y - SkyHeight - r, foot.X + r * 1.4f, foot.Y + r);
             if (rect.X1 < camera.X || rect.X0 > camera.X + viewSize.X || rect.Y1 < camera.Y || rect.Y0 > camera.Y + viewSize.Y) continue;
             p["Sky"]?.SetValue(new Microsoft.Xna.Framework.Vector4(foot.X, foot.Y, r, power));
             BatchX.Blit(batch, pixel, rect, new Rectangle(0, 0, 1, 1), Color.White);

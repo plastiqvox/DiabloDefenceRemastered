@@ -33,6 +33,7 @@ float MoteHeightScale;   // 먼지 정점 알파 1 의 높이(월드 px)
 float4 Sky;              // 천장 빛이 닿는 바닥 중심 xy, 반경, 세기
 float SkySlope;
 float SkyHeight;
+float FloorIndex;
 // 바닥 안개(2026-11-29 — GroundFog 기법)
 float GroundFogHeight;   // 안개 두께(월드 px)
 float GroundFogDensity;  // 짙기 배율
@@ -167,6 +168,51 @@ float SkyVisible(float2 ground, float height)
     return 1.0 - occ;
 }
 
+// 위쪽 창의 그림자는 천장 채광에만 곱한다. 횃불, 캐릭터 등불과 주문 빛은 독립적이다.
+float3 VaultLight(float2 d)
+{
+    float2 p = float2(d.x - .72*d.y, 1.98*d.y);
+    float farEdge = 1-smoothstep(.68,1.04,length(p));
+    float3 color;
+    if (FloorIndex == 1)
+    {
+        // 부서진 장미창. 두 겹의 장식살 사이로 한쪽 호와 몇 장의 꽃잎만 남긴다.
+        float r = length(p);
+        float a = atan2(p.y, p.x+.0001);
+        float lens = abs(sin(4*a))*r;
+        float rim = abs(r-.63);
+        float lead = smoothstep(.018,.066,min(abs(r-.238),rim));
+        float lobes = smoothstep(.034,.126,lens) * smoothstep(.018,.085,abs(r-.44-.135*cos(8*a)));
+        float pattern = lead * lerp(.89,lobes,smoothstep(.14,.265,r));
+        float missing = smoothstep(.45,.85,p.x-p.y*.53+Noise(p*4)*.38);
+        float pane = lerp(pattern,.68,missing);
+        color = float3(.53,.73,.99)*(.09+1.04*pane)*lerp(1,.52,missing);
+    }
+    else if (FloorIndex == 2)
+    {
+        // 침수된 묘실. 녹슨 격자창을 가로지르는 사슬은 고리가 번갈아 옆면을 보인다.
+        float2 bar = abs(frac(float2(p.x*.92+p.y*.47,p.y*.56-p.x*.18)*4)-.5);
+        float gate = smoothstep(.035,.185,min(bar.x,bar.y*1.7));
+        float u = p.x-.28*p.y-.18+.075*sin(Time*1.08)*(1+.3*p.y);
+        float v = p.y*4.6;
+        float2 link = float2(u*(13+7*step(.5,frac(v*.5))), (frac(v)-.5)*1.88);
+        float chain = smoothstep(.135,.49,abs(length(link)-.72));
+        color = float3(.24,.55,.68)*(.22+.69*gate)*(.18+.82*chain);
+    }
+    else
+    {
+        // 왕묘의 뾰족창 세 칸과 작은 세잎 장식. 보스전은 바닥의 공격 표식을 가리지 않게 줄인다.
+        float x = abs(frac(p.x*2.16+.5)-.5)*2;
+        float y = p.y + .19 - abs(p.x)*.24;
+        float arch = smoothstep(.01,.16,min(.87-x,y+.51-.36*x*x));
+        float quatre = abs(length(float2(x*.22,y+.09))-.13);
+        float panes = arch * smoothstep(.01,.055,quatre) * smoothstep(.012,.079,abs(y-.36));
+        color = lerp(float3(.63,.43,.235),float3(.59,.26,.185),step(3.5,FloorIndex))
+                 *(.16+.82*panes)*(Iso.z>36 ? .55 : 1);
+    }
+    return color*farEdge*(.65+.55*Noise(p*3.2+Sky.xy*.05));
+}
+
 float4 SkySurfacePS(VSOut input) : COLOR0
 {
     float2 uv = (input.World - Camera) / ViewSize;
@@ -174,9 +220,9 @@ float4 SkySurfacePS(VSOut input) : COLOR0
     float h = g.a > 0.5 ? max(0.0, GroundY(g) - input.World.y) : 0.0;
     float2 ground = input.World + float2(0, h);
     float2 d = (ground + float2(SkySlope * h, 0) - Sky.xy) / Sky.z;
-    float k = Slits(d.x) * (1.0 - smoothstep(0.08, 0.54, abs(d.y)));
-    k *= SkyVisible(ground, h) * Sky.w * tex2D(SpriteSampler, input.Tex).a;
-    return float4(float3(0.20, 0.31, 0.48) * k, 0);
+    float3 color = FloorIndex > 0 ? VaultLight(d)
+        : float3(.20,.31,.48)*Slits(d.x)*(1-smoothstep(.08,.54,abs(d.y)));
+    return float4(color * SkyVisible(ground, h) * Sky.w * tex2D(SpriteSampler, input.Tex).a, 0);
 }
 
 float4 SkyAirPS(VSOut input) : COLOR0
@@ -195,7 +241,9 @@ float4 SkyAirPS(VSOut input) : COLOR0
     k *= 0.62 + 0.65 * Noise(input.World / 77.0 + Time * float2(0.05, -0.022));
     k *= tex2D(LightSampler, uv).a * tex2D(SpriteSampler, input.Tex).a;
     // 바닥 바로 위는 얇게, 위로 올라갈수록 긴 광로를 보이게 한다.
-    return float4(float3(0.028, 0.046, 0.073) * k * smoothstep(-0.16, 0.36, t), 0);
+    float3 tint = FloorIndex >= 3 ? float3(.060,.035,.024)
+                 : FloorIndex == 2 ? float3(.018,.050,.062) : float3(.028,.046,.073);
+    return float4(tint * k * smoothstep(-0.16, 0.36, t), 0);
 }
 
 float4 ShaftPS(VSOut input) : COLOR0

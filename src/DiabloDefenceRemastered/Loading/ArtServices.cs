@@ -12,8 +12,8 @@ namespace DiabloDefenceRemastered.Loading;
 /// <summary>
 /// 그림 서비스 (설계서 6.3·7.5·7.8, 계약 <see cref="IArtServices"/>, 소유 WP5). <c>RenderServices.CreateArt</c> 가 만든다.
 /// <list type="bullet">
-/// <item><see cref="PreloadStage"/>: 액트 시작 때(판 시작·계단) 그 액트에서 나올 수 있는 그림·맵 그림을 읽고 나머지를 내린다(<see cref="ActPreload"/>). 방 이동 때는 읽지 않는다.
-/// 같은 액트면 아무것도 하지 않는다 — <c>WorldRenderer.Attach</c> 가 방마다 불러도 된다. 로그 <c>ASSETS stage=… textures=… vram_mb=… art_scale=…</c>(R7).</item>
+/// <item>납골당은 층 단위로 적과 원경을 교체한다. 같은 층에서는 <c>WorldRenderer.Attach</c>가 방마다 불러도 공통 그림을 유지한다.
+/// 로그 <c>ASSETS stage=… textures=… vram_mb=… art_scale=…</c>(R7).</item>
 /// <item><see cref="Sprite"/>: 미리 읽은 것만(없으면 예외 — 미리 읽기 계산이 빠진 버그). 자원 파일이 없어 못 읽은 것은 <see cref="TryGetSprite"/> 가 거짓(그리는 쪽이 자리 표시를 그림).</item>
 /// </list>
 /// </summary>
@@ -47,6 +47,7 @@ public sealed class ArtServices : IArtServices, IDisposable
 
     /// <summary>지금 읽어 둔 액트(<see cref="PreloadAll"/> 이면 null).</summary>
     public StageDef? Stage => _stage;
+    internal int Floor => _floor;
 
     /// <summary>
     /// 액트 단위 미리 읽기(7.5). 같은 액트를 다시 부르면 아무것도 하지 않는다. <paramref name="stage"/> 가 null 이면 <see cref="PreloadAll"/>.
@@ -66,11 +67,16 @@ public sealed class ArtServices : IArtServices, IDisposable
     /// <param name="lookKey">지금 장비의 겉모습 키 — 주면 그 벌과 대신 쓸 벌만 읽고 나머지는 장비가 바뀔 때(<see cref="EnsureSet"/>). null 이면 아홉 벌 모두.</param>
     /// <param name="room">
     /// 붙일 방의 맵 — 3D 방 메시가 있으면 마지막 단계에서 같이 읽는다(2026-11-24: 첫 방 메시·질감 0.6초 안팎이 첫 그리기에서 멈칫하던 것을 로딩 화면으로).
-    /// 같은 액트라 작업이 없으면(방 이동) 읽지 않는다 — 그때는 어두워짐 한가운데 첫 그리기가 읽는다(<see cref="RoomFor"/>).
+    /// 같은 층의 방 이동 때만 어두워짐 한가운데 첫 그리기가 읽는다(<see cref="RoomFor"/>).
     /// </param>
-    public PreloadJob? BeginPreload(StageDef? stage, HeroClassDef? hero, string? lookKey = null, MapDef? room = null) => stage is null
-        ? Begin(Mode.All, null, ActPreload.Sprites(_app.Defs, null, null), [], "all")
-        : Begin(Mode.Stage, stage, ActPreload.Sprites(_app.Defs, stage, hero, lookKey), ActPreload.Maps(stage), stage.Id, room);
+    /// <param name="plan">납골당 층 전환은 공통 그림을 유지하고 적과 배경을 로딩 화면에서 교체한다.</param>
+    public PreloadJob? BeginPreload(StageDef? stage, HeroClassDef? hero, string? lookKey = null, MapDef? room = null, RoomPlan? plan = null)
+    {
+        if (stage is null) return Begin(Mode.All, null, ActPreload.Sprites(_app.Defs, null, null), [], "all");
+        int floor = stage.Id == "stage_cathedral" && plan is { Act: 1 } ? plan.Def.Floor : 0;
+        var scope = ActPreload.ForFloor(stage, floor);
+        return Begin(Mode.Stage, stage, ActPreload.Sprites(_app.Defs, scope, hero, lookKey), ActPreload.Maps(stage), stage.Id, room, floor);
+    }
 
     /// <summary>
     /// 묶음 하나를 지금 읽는다(없는 것만 — 2026-11-23 주인공 겉모습: 상인에게 산 장비로 바뀔 때. 상점은 시간이 멈춰 있어 짧은 멈칫이 판에 영향 없음).
@@ -107,26 +113,35 @@ public sealed class ArtServices : IArtServices, IDisposable
     [
         Rendering.InfernoArt.TextureFile,
         Rendering.GraveArt.SkullFile,
-        Rendering.OssuaryVista.Gallery, Rendering.OssuaryVista.Chasm, Rendering.OssuaryVista.Court,
         Rendering.PoisonCloudArt.TextureFile,
         Rendering.OssuaryPose.Boss, Rendering.OssuaryPose.BossMoves, Rendering.OssuaryPose.ArkenSlam,
         Rendering.OssuaryPose.Troops, Rendering.OssuaryPose.Wounds, Rendering.OssuaryPose.Motion,
         Rendering.OssuaryPose.Heavy, Rendering.OssuaryPose.Stride,
         Rendering.BlizzardArt.ShardFile, Rendering.BlizzardArt.GroundFile,
-        Rendering.LightningCastRibbon.MaterialFile, UI.ReliquaryOrbArt.FrameFile,
+        Rendering.LightningCastRibbon.MaterialFile, Rendering.RewardPedestalArt.TomeFile,
+        UI.ReliquaryOrbArt.FrameFile, "own/ui/hud-focus.png", "own/ui/hud-minimap.png", "own/ui/hud-insignia.png",
     ];
 
     private enum Mode { None, Menu, All, Stage }
     private Mode _mode;
     private PreloadJob? _job;
 
-    private PreloadJob? Begin(Mode mode, StageDef? stage, IReadOnlyList<SpriteUse> uses, IReadOnlyList<MapDef> maps, string logName, MapDef? room = null)
+    private int _floor;
+
+    private PreloadJob? Begin(Mode mode, StageDef? stage, IReadOnlyList<SpriteUse> uses, IReadOnlyList<MapDef> maps, string logName, MapDef? room = null, int floor = 0)
     {
         var loadScale = WantedLoadScale();
-        if (_mode == mode && ReferenceEquals(_stage, stage) && loadScale == Store.LoadScale) return _job is { Finished: false } running ? running : null;
+        bool sameStage = _mode == mode && ReferenceEquals(_stage, stage) && loadScale == Store.LoadScale;
+        if (sameStage)
+        {
+            if (_job is { Finished: false } running) return running;
+            if (room is null || _floor == floor) return null;
+        }
+        var previous = sameStage ? _keep.ToArray() : null;
         Store.SetLoadScale(loadScale);
         _mode = mode;
         _stage = stage;
+        _floor = floor;
         _handles.Clear();
         _keep.Clear();
         _ensured.Clear();
@@ -138,16 +153,52 @@ public sealed class ArtServices : IArtServices, IDisposable
             files.AddRange(FilesOf(use));
             steps.Add(() => _handles[(use.Sprite.Id, use.Variant)] = LoadUse(use));
         }
+        void AddFile(string rel)
+        {
+            files.Add((rel, null));
+            steps.Add(() => { _keep.Add(rel); Store.Load(rel); });
+        }
         if (mode != Mode.Menu)
+        {
+            bool Has(string id) => floor == 0 || stage!.Rooms.Any(r => r.Floor == floor && (r.Boss?.Id == id || r.Miniboss?.Id == id));
             foreach (var rel in RendererFiles)
             {
-                files.Add((rel, null));
-                steps.Add(() => { _keep.Add(rel); Store.Load(rel); });
+                if (rel == Rendering.OssuaryPose.Boss && !Has("rotfeast")) continue;
+                if (rel == Rendering.OssuaryPose.BossMoves && !Has("rotfeast") && !Has("blackash")) continue;
+                if (rel == Rendering.OssuaryPose.ArkenSlam && !Has("skeleton_king")) continue;
+                AddFile(rel);
             }
-        foreach (var map in maps) steps.Add(() => LoadMapArt(map, flat: !HasRoom(map)));
+            steps.Add(() =>
+            {
+                UI.MinimapIconArt.Prepare(Store.Device);
+                if (Store.Peek(UI.ReliquaryOrbArt.FrameFile) is { } frame) UI.ReliquaryOrbArt.Prepare(frame, _app.Log);
+                // 로딩 화면을 건너뛰는 자동 실행도 HUD 첫 프레임 전에 글자 아틀라스를 준비한다.
+                if (HasFont && _app.Render is { } render && Fonts.Atlases.Count == 0)
+                {
+                    var size = render.PresentSize;
+                    var scale = PresentMath.UiScale(new Int2(size.X, size.Y));
+                    var font = Fonts.GetFont(UI.Theme.SmallText * FontScale * scale);
+                    render.Batch.Begin();
+                    font.DrawText(render.Batch, "0123456789/", XnaVector2.Zero, Color.Transparent);
+                    render.Batch.End();
+                }
+            });
+        }
+        if (Rendering.OssuaryVista.FileFor(floor) is { } vista) AddFile(vista);
+        // 층 밖의 파일은 새 층을 풀기 전에 내린다. UI가 직접 읽어 보관한 그림과 공유 아틀라스는 보존한다.
+        if (previous is not null)
+        {
+            var next = files.Select(f => f.Rel).ToHashSet(StringComparer.Ordinal);
+            foreach (var rel in previous)
+                if (!next.Contains(rel)) Store.Release(rel);
+        }
+        ClearRoom(keepMaterials: sameStage && room is not null && HasRoom(room));
+        // 3D 방은 Attach에서 현재 방의 arena.json만 읽는다. 평면 맵은 문·창살이 공유하는 아틀라스를 유지한다.
+        foreach (var map in maps)
+            if (!HasRoom(map)) steps.Add(() => LoadMapArt(map, flat: true));
         steps.Add(() =>
         {
-            Store.Retain(_keep);
+            if (!sameStage) Store.Retain(_keep);
             Log(logName, clock.Elapsed.TotalMilliseconds);
         });
         if (room is not null && HasRoom(room)) steps.Add(() => RoomFor(room));   // ASSETS 줄 뒤 — 방 메시는 ROOM3D 줄로 따로 잰다
@@ -254,17 +305,20 @@ public sealed class ArtServices : IArtServices, IDisposable
     /// 지금 방 메시·질감을 내려 다음 <see cref="RoomFor"/> 가 파일(room.r3d·torches.json·질감)을 새로 읽게 한다 — 콘솔 <c>reload room</c>(2026-12-03 디버깅 도구).
     /// 게임을 끄지 않고 build_rooms.sh 결과를 본다. 셰이더(.mgfx)는 효과 객체를 여러 곳이 쥐고 있어 다시 읽지 않는다.
     /// </summary>
-    public void ReloadRoom()
+    public void ReloadRoom() => ClearRoom(keepMaterials: false);
+
+    private void ClearRoom(bool keepMaterials)
     {
         _room?.Dispose();
         _room = null;
         _roomRel = null;
+        _carvings.Clear();
+        if (keepMaterials) return;
         foreach (var t in _roomTextures.Values) t?.Dispose();
         _roomTextures.Clear();
-        _carvings.Clear();
     }
 
-    /// <summary>방 이동 중 화면이 어두워질 때 이전 방을 내리고 현재 방만 읽는다. 질감과 조각 원형은 재사용한다.</summary>
+    /// <summary>한 방의 메시만 유지한다. 질감과 조각 원형은 같은 층에서 재사용한다.</summary>
     public Rendering.RoomMesh? RoomFor(MapDef? map)
     {
         var rel = map is null || string.IsNullOrEmpty(map.Art) ? null : $"{map.Art.TrimEnd('/')}/room.r3d";
@@ -274,9 +328,23 @@ public sealed class ArtServices : IArtServices, IDisposable
         _roomRel = rel;
         if (rel is null || !Store.Exists(rel)) return null;
         var clock = System.Diagnostics.Stopwatch.StartNew();
-        _room = Rendering.RoomMesh.Load(Store.Device, Path.Combine(Store.AssetRoot, rel), Store.AssetRoot, _roomTextures, _carvings);
-        _app.Log.Info(string.Create(CultureInfo.InvariantCulture, $"ROOM3D map={map!.Id} parts={_room.Parts.Count} texture_overrides={_room.TextureOverrides} load_ms={clock.Elapsed.TotalMilliseconds:F0} tris={_room.Parts.Sum(p => p.Triangles)} cached_models={_carvings.Count}"));
+        _room = Rendering.RoomMesh.Load(Store.Device, Path.Combine(Store.AssetRoot, rel), Store.AssetRoot, _roomTextures, _carvings, _floor, map!);
+        // 공통 석재는 밉맵까지 재사용하고 이번 방에서 쓰지 않는 이전 층의 천·문양만 내려놓는다.
+        foreach (var (key, texture) in _roomTextures.ToArray())
+        {
+            if (texture is not null && _room.Parts.Any(p => p.Diffuse == texture || p.Normal == texture)) continue;
+            _roomTextures.Remove(key);
+            texture?.Dispose();
+        }
+        _app.Log.Info(string.Create(CultureInfo.InvariantCulture, $"ROOM3D map={map!.Id} parts={_room.Parts.Count} texture_overrides={_room.TextureOverrides} load_ms={clock.Elapsed.TotalMilliseconds:F0} tris={_room.Parts.Sum(p => p.Triangles)} cached_models={_carvings.Count} floor={_floor} vista={Rendering.OssuaryVista.FileFor(_floor)} textures={_roomTextures.Count}"));
         return _room;
+    }
+
+    // 다른 층의 보스를 콘솔에서 소환한 경우에도 전용 동작을 읽고 다음 층에서 함께 내린다.
+    internal Texture2D? FloorSheet(string rel)
+    {
+        if (_floor > 0 && _keep.Add(rel)) return Store.Load(rel);
+        return Store.Peek(rel);
     }
 
     public SpriteHandle Sprite(SpriteDef sprite, string variant)
@@ -286,14 +354,16 @@ public sealed class ArtServices : IArtServices, IDisposable
         return handle ?? throw new FileNotFoundException($"그림 '{sprite.Id}'(변종 '{variant}')의 자원 파일이 없다 — 가져오기를 다시 돌린다");
     }
 
-    /// <summary>미리 읽었고 자원 파일도 있으면 참. 미리 읽지 않았으면 예외(버그).</summary>
+    /// <summary>판 밖 그림과 납골당에서 콘솔로 추가한 적은 필요할 때 읽는다. 그 외 미리 읽기 누락은 예외.</summary>
     public bool TryGetSprite(SpriteDef sprite, string variant, out SpriteHandle handle)
     {
         if (!_handles.TryGetValue((sprite.Id, variant), out var h))
         {
             // 판 밖 목록(MenuSprites)은 폴더로 고른 것이라 아이콘이 이펙트 그림을 빌려 쓰면 빠질 수 있다 — 그때는 그 자리에서 읽는다(작은 그림 몇 장)
-            if (_mode != Mode.Menu)
+            // 일반 실행에서도 콘솔로 다른 층의 적을 소환할 수 있다. 예상 밖의 추가 로딩은 로그에 남긴다.
+            if (_mode != Mode.Menu && _floor == 0)
                 throw new InvalidOperationException($"그림 '{sprite.Id}'(변종 '{variant}')을 미리 읽지 않았다 — 액트 미리 읽기 계산(ActPreload)이 빠뜨렸다");
+            if (_floor > 0) _app.Log.Info($"FLOOR_SPRITE floor={_floor} id={sprite.Id} variant={variant}");
             h = _handles[(sprite.Id, variant)] = LoadUse(new SpriteUse(sprite, variant));
         }
         handle = h ?? default;

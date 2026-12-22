@@ -98,7 +98,7 @@ public readonly record struct MinimapDot(Vector2 World, Rgb Color, float Size, M
 /// 정예·우두머리 파란 마름모와 일반 적 붉은 점은 <c>FogMath.EnemyAlpha &gt; 0</c> 일 때만(<c>--reveal</c> 이면 늘),
 /// 방 보급(<c>Pickup.SupplyRoom</c>)은 흰 물품 아이콘으로 늘, 정리 단계에서는 남은 적 모두 붉은 작은 점,
 /// 문 단계에서는 열린 출구 문 가운데에 보상 색 문·계단 아이콘. 물체는 색뿐 아니라 실루엣으로 구분한다.</para>
-/// <para>지형(단계 2 — 10.2 "미니맵 기억"): 처음 그릴 때 그 방 배치 격자로 지형 그림을 만들어(<see cref="MinimapTerrain"/>·<see cref="MinimapStyle"/> — 2026-11-18 부터.
+/// <para>지형(단계 2 — 10.2 "미니맵 기억"): 방에 들어갈 때 그 방 배치 격자로 지형 그림을 만들어(<see cref="MinimapTerrain"/>·<see cref="MinimapStyle"/> — 2026-11-18 부터.
 /// 그 전에는 가져오기가 구운 <c>minimap.png</c> 를 읽었다) 픽셀을 CPU 배열로 한 벌 두고,
 /// <c>World.Visibility.ExploredVersion</c> 이 바뀐 프레임에만 가 본 칸의 픽셀만 남긴 배열을 <c>SetData</c> 한다(<see cref="MinimapMask"/>, 8.2).
 /// <c>--reveal</c>·시야 없는 월드는 그림 그대로. 배치 격자가 없는 월드(맵 없는 시험 월드)는 어두운 판만.</para>
@@ -130,6 +130,11 @@ public sealed class Minimap(AppServices app) : IWorldBound
         _shown = null;
         _loadTried = false;
         _shownVersion = -1;
+        if (Visible && app.Art is ArtServices art)
+        {
+            EnsureTexture(art.Store.Device, world);
+            RefreshMask(world);
+        }
     }
 
     private void EnsureTexture(GraphicsDevice device, World world)

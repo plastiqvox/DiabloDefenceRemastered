@@ -9,17 +9,23 @@ public readonly record struct OssuaryVista(Texture2D Texture, Texture2D Stone, X
 {
     internal const string Gallery = "own/r3d/gallery.png", Chasm = "own/r3d/chasm.png", Court = "own/r3d/court.png";
 
+    internal static string? FileFor(int floor) => floor switch
+    {
+        1 => Gallery, 2 => Chasm, 3 or 4 => Court, _ => null
+    };
+
     internal static OssuaryVista? Prepare(WorldFrame frame, IsoMath iso, ArtServices art, float time)
     {
         if (frame.World.Room is not { Plan.Act: 1 } room) return null;
         var plan = room.Plan;
-        var (file, width, alignY) = plan.Number switch
+        var file = FileFor(plan.Def.Floor);
+        if (file is null || art.Store.Peek(file) is not { } image || art.FrontStone is not { } stone) return null;
+        var (width, alignY) = file switch
         {
-            <= 3 when plan.Kind != RoomKind.Boss => (Gallery, 1.14f, 0.85f),
-            <= 6 when plan.Kind != RoomKind.Boss => (Chasm, 1.24f, 0.10f),
-            _ => (Court, 1.18f, 0f)
+            Gallery => (1.14f, 0.85f),
+            Chasm => (1.24f, 0.10f),
+            _ => (1.18f, 0f)
         };
-        if (art.Store.Load(file) is not { } image || art.FrontStone is not { } stone) return null;
         var view = frame.World.ViewSize;
         var size = new Vector2(image.Width, image.Height) * Math.Max(view.X * width / image.Width, view.Y / image.Height);
         var travel = Vector2.Max(Vector2.One, iso.BoxSize - view);

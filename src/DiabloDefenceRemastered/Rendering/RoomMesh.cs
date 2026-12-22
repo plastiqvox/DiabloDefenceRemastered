@@ -54,6 +54,7 @@ public sealed class RoomMesh : IDisposable
     }
 
     public IReadOnlyList<Part> Parts => _parts;
+    internal int Floor { get; private init; }
     internal Texture2D? FlakedStone { get; }
 
     /// <summary>
@@ -93,12 +94,14 @@ public sealed class RoomMesh : IDisposable
     public static RoomMesh Load(GraphicsDevice device, string path, string assetRoot, Dictionary<string, Texture2D?>? shared = null)
         => Load(device, path, assetRoot, shared, new RoomCarvings());
 
-    internal static RoomMesh Load(GraphicsDevice device, string path, string assetRoot, Dictionary<string, Texture2D?>? shared, RoomCarvings carvings)
+    internal static RoomMesh Load(GraphicsDevice device, string path, string assetRoot, Dictionary<string, Texture2D?>? shared,
+                                  RoomCarvings carvings, int floor = 0, MapDef? map = null)
     {
         using var r = new BinaryReader(File.OpenRead(path), Encoding.UTF8);
         var format = Encoding.ASCII.GetString(r.ReadBytes(4));
         if (format is not ("R3D1" or "R3D2")) throw new InvalidDataException($"방 메시 형식이 아니다: {path}");
         carvings.Prepare(r, assetRoot, format == "R3D2" ? r.ReadInt32() : 0);
+        if (floor is >= 1 and <= 4 && map is not null) carvings.Dress(assetRoot, floor, map);
         var count = r.ReadInt32();
         var parts = new List<Part>(count);
         var owned = new List<Texture2D>();
@@ -131,6 +134,18 @@ public sealed class RoomMesh : IDisposable
             cache[rel] = t;
             return t;
         }
+        void Upload(string name, Texture2D? diffuse, Texture2D? normal, XnaVector4 color, RoomVertex[] verts, int[] idx)
+        {
+            if (verts.Length == 0 || idx.Length < 3) return;
+            // 매달린 물체를 바닥부터 찬 벽으로 해석하면 아래 촛불까지 차단된다. 천장 그림자는 VolumeLight에서 투영한다.
+            if (name is not ("runner" or "pall" or "emblem" or "vault") && !(floor == 2 && name is ("effigy" or "ormolu" or "links")))
+                CollectRaised(verts, idx, raised);
+            var vb = new VertexBuffer(device, RoomVertex.Declaration, verts.Length, BufferUsage.WriteOnly);
+            vb.SetData(verts);
+            var ib = new IndexBuffer(device, IndexElementSize.ThirtyTwoBits, idx.Length, BufferUsage.WriteOnly);
+            ib.SetData(idx);
+            parts.Add(new Part(name, diffuse, normal, color, vb, ib, idx.Length / 3));
+        }
         for (var m = 0; m < count; m++)
         {
             var name = Str(r);
@@ -144,15 +159,14 @@ public sealed class RoomMesh : IDisposable
             if (nv < 0 || ni < 0 || nv * 48L + ni * 4L > r.BaseStream.Length - r.BaseStream.Position)
                 throw new InvalidDataException($"방 메시가 잘렸다: {path}");
             var (verts, idx) = carvings.ReadPart(r.BaseStream, name, nv, ni);
-            nv = verts.Length;
-            ni = idx.Length;
-            if (nv == 0 || ni < 3) continue;
-            CollectRaised(verts, idx, raised);
-            var vb = new VertexBuffer(device, RoomVertex.Declaration, nv, BufferUsage.WriteOnly);
-            vb.SetData(verts);
-            var ib = new IndexBuffer(device, IndexElementSize.ThirtyTwoBits, ni, BufferUsage.WriteOnly);
-            ib.SetData(idx);
-            parts.Add(new Part(name, diffuse, normal, color, vb, ib, ni / 3));
+            Upload(name, diffuse, normal, color, verts, idx);
+        }
+        foreach (var (name, texture, color, normal) in RoomCarvings.Finishes)
+        {
+            var (verts, idx) = carvings.ReadPart(Stream.Null, name, 0, 0);
+            if (idx.Length == 0) continue;
+            var pathBase = $"own/r3d/tex/{texture}/";
+            Upload(name, Tex(pathBase + "diff.png"), normal ? Tex(pathBase + "nor.png") : null, color, verts, idx);
         }
         var cells = 1;
         foreach (var v in raised) cells = Math.Max(cells, (int)MathF.Ceiling(MathF.Max(v.X, -v.Y) + 0.5f));
@@ -162,6 +176,7 @@ public sealed class RoomMesh : IDisposable
         return new RoomMesh(parts, owned, ReadTorches(Path.Combine(Path.GetDirectoryName(path) ?? "", "torches.json")), overrides.Count)
         {
             Heights = heights,
+            Floor = floor,
             HeightCells = cells,
         };
     }
@@ -273,16 +288,18 @@ public sealed class RoomMeshRenderer : IDisposable
     /// </summary>
     private static XnaVector4 Roughness(string part) => part switch
     {
-        "iron" => new(0.59f, 0.28f, 0.20f, 0.32f),
-        "gilt" => new(0.46f, 0.27f, 0.39f, 0.58f),
+        "iron" or "links" => new(0.59f, 0.28f, 0.20f, 0.32f),
+        "gilt" or "ormolu" => new(0.46f, 0.27f, 0.39f, 0.58f),
+        "briar" => new(.42f, .21f, .25f, .61f),
+        "effigy" => new(.82f, .57f, .31f, .60f),
         "floor" => new(0.83f, 0.65f, 0.36f, 0.51f),
         "trim" or "grave_slab" => new(0.76f, 0.47f, 0.32f, 0.59f),
         "rubble" => new(0.88f, 0.66f, 0.32f, 0.59f),
         "bone" or "bone_stack" or "bone_pile" or "front_bones" or "loose_bones" => new(0.80f, 0.52f, 0.22f, 0.59f),
-        "wall" or "front" or "ledge" => new(0.84f, 0.65f, 0.33f, 0.58f),
+        "wall" or "front" or "ledge" or "vault" => new(0.84f, 0.65f, 0.33f, 0.58f),
         "wood" => new(0.84f, 0.70f, 0.20f, 0.38f),
         "wax" => new(0.72f, 0.42f, 0.43f, 0.64f),
-        "royal_seal" or "front_seal" or "royal_velvet" or "front_velvet" => new(0.85f, 0.37f, 0.25f, 0.56f),
+        "royal_seal" or "front_seal" or "royal_velvet" or "front_velvet" or "pall" or "emblem" or "runner" => new(0.85f, 0.37f, 0.25f, 0.56f),
         _ => new(0.85f, 0.85f, 0f, 1f),
     };
     private readonly Effect _fx;
@@ -368,12 +385,10 @@ public sealed class RoomMeshRenderer : IDisposable
         p["IsoN"]?.SetValue((float)iso.N);
         p["IsoH16"]?.SetValue(iso.H + 16f);
         p["CameraY"]?.SetValue(cameraY);
-        if (pass != Pass.Ground)
-        {
-            p["SurfaceTime"]?.SetValue(SurfaceTime);
-            p["WearTexture"]?.SetValue(_floorWear ??= FloorWear.Create(device));
-            p["FlakeTexture"]?.SetValue(mesh.FlakedStone ?? _floorWear);
-        }
+        p["FloorIndex"]?.SetValue((float)mesh.Floor);
+        p["SurfaceTime"]?.SetValue(SurfaceTime);
+        p["WearTexture"]?.SetValue(_floorWear ??= FloorWear.Create(device));
+        p["FlakeTexture"]?.SetValue(mesh.FlakedStone ?? _floorWear);
         p["NormalStrength"]?.SetValue(NormalStrength);
         p["ParallaxRange"]?.SetValue(new Microsoft.Xna.Framework.Vector2(ParallaxLow, ParallaxHigh));
         p["CutPos"]?.SetValue(_cutFoot is { } cf ? new XnaVector3(cf.X, cf.Y, 1f) : XnaVector3.Zero);
@@ -387,7 +402,8 @@ public sealed class RoomMeshRenderer : IDisposable
         foreach (var part in mesh.Parts)
         {
             // 융단과 상감의 무늬는 평평하고 바닥 두개골의 눈은 이미 파여 있다. 색으로 높이를 다시 추정하지 않는다.
-            p["ParallaxScale"]?.SetValue(part.Name is "royal_velvet" or "royal_seal" or "front_velvet" or "front_seal" or "loose_bones" ? 0f : ParallaxScale);
+            p["ParallaxScale"]?.SetValue(part.Name is "royal_velvet" or "royal_seal" or "front_velvet" or "front_seal" or "loose_bones" or "pall" or "emblem" or "runner" ? 0f : ParallaxScale);
+            p["Swing"]?.SetValue(mesh.Floor == 2 && part.Name is ("effigy" or "ormolu" or "links") ? 1f : 0f);
             // 앞벽 선반과 왕실 깃발도 방 안 횃불을 등진다.
             p["NormalLength"]?.SetValue(part.Name is FrontPart or "front_bones" or "front_velvet" or "front_seal" ? FrontNormalLength : 1f);
             p["Roughness"]?.SetValue(Roughness(part.Name));
@@ -395,9 +411,10 @@ public sealed class RoomMeshRenderer : IDisposable
             p["Rubble"]?.SetValue(part.Name == "rubble" && mesh.FlakedStone is not null ? 1f : 0f);
             p["Weather"]?.SetValue(part.Name switch
             {
-                "wall" or "front" or "trim" or "ledge" or "rubble" => 1f,
-                "iron" => 2f,
+                "wall" or "front" or "trim" or "ledge" or "rubble" or "effigy" => 1f,
+                "iron" or "links" => 2f,
                 "coals" => 3f,
+                "vault" => 4f,
                 _ => 0f
             });
             p["MatColor"]?.SetValue(part.Color);

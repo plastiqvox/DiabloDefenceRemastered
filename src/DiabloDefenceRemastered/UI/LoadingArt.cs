@@ -33,7 +33,9 @@ public static class LoadingArt
         var store = art?.Store;
         Seal(c, app, store, p, pulse, time);
 
-        var label = art?.Stage?.Name is { Length: > 0 } name ? $"{KoreanText.To(name)} 이동 중" : "불러오는 중";
+        var destination = art?.Stage?.Name;
+        if (art is { Floor: > 0 }) destination = $"{destination} {art.Floor}층";
+        var label = destination is { Length: > 0 } ? $"{KoreanText.To(destination)} 이동 중" : "불러오는 중";
         const float size = 22f;
         if (store?.Load(Trim) is { } ribbon)
         {

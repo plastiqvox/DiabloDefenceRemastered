@@ -35,9 +35,11 @@ float NormalLength;   // 법선 패스에 적는 법선 길이 — 1 = 보통, 0
 float4 Roughness;     // 홈·닳은 면 거칠기, 질감 밝기의 하한·상한
 float Wet;            // 1 = 젖은 바닥 얼룩
 float Rubble;         // 무너진 벽돌 더미와 낱돌
-float Weather;        // 1 석재, 2 주철, 3 숯
+float Weather;        // 1 석재, 2 주철, 3 숯, 4 궁륭
 float3 Braziers[6];   // 화로 중심 xy, 점화 세기
 float SurfaceTime;
+float FloorIndex;
+float Swing;
 float ParallaxScale;  // 바닥 입체감(패럴랙스) 깊이 — 질감 UV 단위(0 = 끔). 2026-11-29
 float2 ParallaxRange; // 색 질감 밝기 → 높이: x 이하 = 가장 깊음(틈), y 이상 = 돌 윗면
 float3 CutPos;        // 주인공 발(월드 px x, y), z = 켜짐(1)
@@ -101,6 +103,13 @@ VSOut MainVS(VSIn i)
     float tx = i.Pos.x;
     float ty = -i.Pos.y;
     float z = i.Pos.z;
+    // 고정쇠를 축으로 아래쪽만 흔든다. 세 패스에서 같은 변위를 쓴다.
+    if (Swing > .5)
+    {
+        float sway = .041*sin(SurfaceTime*1.08)*max(0,3.01-z);
+        if (tx < ty) ty += sway;
+        else tx -= sway;
+    }
     float sx = 32.0 * IsoN + 32.0 * (tx - ty);
     float sy = IsoH16 + 16.0 * (tx + ty) - 39.1918 * z;
     // 깊이 0..1 을 입력 z 로 넣고 z 를 그대로 통과시키는 직교 행렬로 곱한다(클립 z 를 곱한 뒤 덮어쓰지 않음). 범위는 N 으로 — RoomMeshRenderer.DepthRange 와 같은 식
@@ -267,6 +276,7 @@ float WaterFilm(float2 tile, float luma)
     float detail = BasinNoise(float2(tile.x*1.79+tile.y, tile.y*1.79-tile.x));
     float low = 1-smoothstep(0.315,0.448,luma);
     float level = wet*0.88 + low*0.36 + (detail-0.5)*0.23;
+    if (FloorIndex == 2) level += .195;
     return 0.24*smoothstep(0.38,0.69,level) + 0.76*smoothstep(0.58,0.75,level);
 }
 
@@ -282,6 +292,22 @@ float3 Patina(float3 p)
     return float3(wet,salt,grain.r);
 }
 
+// 같은 궁륭을 여러 번 놓아도 물자국과 박리된 면은 벽을 따라 이어진다.
+// floor_sculpt.vault의 곡면에서 물러난 깊이로 속돌과 줄눈의 빛을 줄인다.
+float4 VaultWear(float3 p)
+{
+    float h = max(0, p.z - 3.08);
+    float relief = min(p.x,p.y) - (.083 + h*(.13 + .098*h));
+    float2 st = float2(p.x-p.y, p.z + .46*relief);
+    float flake = FlakeHeight(st*.48);
+    float face = smoothstep(.31,.57,flake);
+    float cavity = 1-smoothstep(-.16,-.002,relief + .10*(flake-.43));
+    float drip = tex2D(WearSampler,st*float2(.37,.065)+flake*.031).b;
+    float rib = smoothstep(.035,.16,relief);
+    float damp = smoothstep(.45,.67,drip + cavity*.11 + .045*(1-face))*(1-.68*rib);
+    return float4(face,cavity,damp,rib);
+}
+
 float4 ColorPS(VSOut i) : COLOR0
 {
     Cutaway(i.Iso);
@@ -289,7 +315,18 @@ float4 ColorPS(VSOut i) : COLOR0
     float2 uv = ParallaxUV(i);
     float4 diffuse = HasDiffuse > 0.5 ? tex2D(DiffuseSampler, uv) : float4(1,1,1,1);
     c *= diffuse;
-    if (Weather > 2.5)
+    if (Weather > 3.5)
+    {
+        float4 age = VaultWear(i.Iso);
+        float3 stain = Patina(i.Iso);
+        float damp = saturate(.79*age.z + .35*stain.x);
+        // 벗겨진 석회와 줄눈에서 흘러내린 이끼. 횃불을 받아도 깊은 틈에는 그을음이 남는다.
+        c.rgb *= lerp(float3(.78,.75,.72),float3(1.11,1.07,1.02),age.x);
+        c.rgb = lerp(c.rgb,float3(.50,.47,.39),stain.y*.37*age.x);
+        c.rgb *= lerp(float3(1,1,1),float3(.66,.73,.64),damp);
+        c.rgb *= (1-.44*age.y) * (1-.72*stain.z) * (1-smoothstep(3.45,6.4,i.Iso.z));
+    }
+    else if (Weather > 2.5)
     {
         float heat = 0;
         [unroll] for (int j=0;j<6;j++)
@@ -327,6 +364,12 @@ float4 ColorPS(VSOut i) : COLOR0
         float cavity = smoothstep(0.026,0.13,bed-luma);
         float film = WaterFilm(i.Iso.xy, luma);
         c.rgb = AgedStone(c.rgb, i.Iso.xy) * lerp(float3(1,1,1), float3(0.48,0.61,0.69), film);
+        if (FloorIndex == 1)
+        {
+            float dust = tex2D(WearSampler, i.Iso.xy*.082).b * (1-film);
+            c.rgb = lerp(c.rgb, float3(.55,.49,.41), dust*.31);
+        }
+        if (FloorIndex == 2) c.rgb *= lerp(float3(1,1,1),float3(.84,1.16,1.19),film);
         c.rgb *= 1 - cavity*(0.28 - 0.14*film);
         // 물이 맞닿은 돌의 한쪽에만 빛이 얇게 맺힌다. 완만한 습기와 깊은 곳은 제외한다.
         float edge = smoothstep(0.27,0.55,film)*(1-smoothstep(0.55,0.90,film));
@@ -362,7 +405,18 @@ float4 GroundPS(VSOut i) : COLOR0
     float v = clamp((groundY - CameraY + 512.0) * 16.0, 0.0, 65535.0);
     float hi = floor(v / 256.0);
     float lo = v - hi * 256.0;
-    return float4(hi / 255.0, lo / 255.0, 0, 1);
+    // RG는 기존 발 위치다. 비어 있는 B에만 천장 돌결을 따라 스민 간접광을 담는다.
+    float bounce = 0;
+    if (Weather > 3.5)
+    {
+        float4 age = VaultWear(i.Iso);
+        float stone = (.61 + .48*age.x) * (1-.66*age.y) * (1-.30*age.z);
+        float3 ray = i.Iso.x < i.Iso.y ? float3(.36,.68,-.64) : float3(-.68,-.36,-.64);
+        float shade = saturate(dot(normalize(i.Nrm),ray)*.74+.4);
+        bounce = (.21 + .79*shade) * stone * (.54 + .75*age.w)
+               * smoothstep(2.71,4.18,i.Iso.z) * (1-smoothstep(5.25,7.1,i.Iso.z));
+    }
+    return float4(hi / 255.0, lo / 255.0, bounce, 1);
 }
 
 float4 NormalPS(VSOut i) : COLOR0
@@ -374,7 +428,12 @@ float4 NormalPS(VSOut i) : COLOR0
     float luma = HasDiffuse > 0.5 ? dot(tex2D(DiffuseSampler, uv).rgb, float3(0.299, 0.587, 0.114)) : 0.44;
     float wear = smoothstep(Roughness.z, Roughness.w, luma);
     float roughness = lerp(Roughness.x, Roughness.y, wear);
-    if (Weather > 0.5 && Weather < 2.5 && Rubble < .5)
+    if (Weather > 3.5)
+    {
+        float4 age = VaultWear(i.Iso);
+        roughness = lerp(.83,.55,age.z*(1-age.y));
+    }
+    else if (Weather > 0.5 && Weather < 2.5 && Rubble < .5)
     {
         float3 stain = Patina(i.Iso);
         roughness = Weather < 1.5 ? lerp(roughness,0.46,stain.x)+0.08*stain.y

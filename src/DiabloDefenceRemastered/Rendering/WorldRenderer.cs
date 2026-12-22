@@ -212,7 +212,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         if (_puddles?.Contains(pos, now) == true) return true;
         if (_room is null || _arena is null) return false;
         var tile = _arena.Iso.ToTile(pos);
-        return Core.Audio.Footsteps.OnWetStone(tile.Tx, tile.Ty);
+        return Core.Audio.Footsteps.OnWetStone(tile.Tx, tile.Ty, _room.Floor == 2);
     }
 
     private ArtServices Art => _app.Art as ArtServices ?? throw new InvalidOperationException("그림 서비스(RenderServices.CreateArt)가 없다");
@@ -387,6 +387,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         // 주인공 앞을 가린 벽·기둥 걸러 내기(2026-11-24) — 설정 "가린 벽 반투명"일 때만(2026-11-27, 기본은 벽 불투명 + UnitOutlines 윤곽만)
         _roomRenderer?.SetCutaway(_room is not null && _app.Save.Settings.SeeThroughWalls ? heroDraw : null, cam, s);
         if (_roomRenderer is not null) _roomRenderer.SurfaceTime = (tick + _alphaInterp) * World.Dt;
+        _shafts?.SetVault(_room?.Floor ?? 0, (tick + _alphaInterp) * World.Dt);
         if (_shaderLight is not null) { _shaderLight.Room = _room; _shaderLight.RoomRenderer = _roomRenderer; if (_arena is not null) _shaderLight.RoomIso = _arena.Iso; }
         if (_shaderLight is not null) { _shaderLight.SoftShadows = _app.Save.Settings.SoftShadows; _shaderLight.Ao = _app.Save.Settings.AmbientOcclusion; }   // 설정 "조명"(2026-11-29) — 바로 적용
         var hall = _room is not null && _arena is not null ? RoyalHall.Prepare(f, _arena.Iso, _alphaInterp, Fx) : null;
@@ -1116,7 +1117,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         int cadence = pose >= OssuaryMotion.GetUp ? OssuaryCadence.RecoveryStart + pose - OssuaryMotion.GetUp
                     : pose < 0 && frame == 0 ? OssuaryCadence.Sample(e, clip) : -1;
         if (bossPattern is { Def.Id: "judgment" or "last_judgment", Def.Telegraph: { Time: > 0 } slam } &&
-            Art.Store.Peek(OssuaryPose.ArkenSlam) is { } atlas)
+            Art.FloorSheet(OssuaryPose.ArkenSlam) is { } atlas)
             OssuaryPose.ApplySlam(atlas, e, slam.Time, ArtScale.RoundToTarget(lifted, _scale), ref tex, ref src, ref dest);
         else if (cadence >= 0)
         {
@@ -1130,12 +1131,12 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         }
         else if (pose >= RotfeastArt.Maul || backstep)
         {
-            if (Art.Store.Peek(OssuaryPose.BossMoves) is { } moves)
+            if (Art.FloorSheet(OssuaryPose.BossMoves) is { } moves)
                 OssuaryPose.ApplyBossMove(moves, e, pose, anchor, ref tex, ref src, ref dest);
         }
         else if (pose >= 0)
         {
-            OssuaryPose.Apply(Art.Store.Peek(def.Id == "rotfeast" ? OssuaryPose.Boss : OssuaryPose.Troops),
+            OssuaryPose.Apply(Art.FloorSheet(def.Id == "rotfeast" ? OssuaryPose.Boss : OssuaryPose.Troops),
                 pose, direction, anchor, def.Scale, ref tex, ref src, ref dest);
         }
         _enemiesDrawn++;
@@ -1496,7 +1497,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 if (pose >= OssuaryMotion.First && Art.Store.Peek(OssuaryPose.Motion) is { } motion)
                     OssuaryPose.ApplyMotion(motion, pose, c.Facing, c.Pos, c.Scale, ref corpseTex, ref src, ref dest);
                 else if (pose < OssuaryMotion.First)
-                    OssuaryPose.Apply(Art.Store.Peek(OssuaryPose.Boss), pose, c.Facing, c.Pos, c.Scale, ref corpseTex, ref src, ref dest);
+                    OssuaryPose.Apply(Art.FloorSheet(OssuaryPose.Boss), pose, c.Facing, c.Pos, c.Scale, ref corpseTex, ref src, ref dest);
             }
             if (c.Enemy.Rank is DefRank.Boss or DefRank.Miniboss && elapsed < 1.4f)
             {

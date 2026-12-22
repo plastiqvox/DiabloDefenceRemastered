@@ -7,6 +7,30 @@ namespace DiabloDefenceRemastered.Tests.Art;
 public class ArtDataTests
 {
     [Fact]
+    public void FloorPreload_OnlyCurrentBossAndReachableEnemies()
+    {
+        var defs = RealArtDefs.Defs;
+        var stage = defs.Stages.Get("stage_cathedral");
+        var all = new HashSet<string>();
+        foreach (var floor in stage.Rooms.Select(r => r.Floor).Distinct())
+        {
+            var scope = ActPreload.ForFloor(stage, floor);
+            Assert.All(scope.Rooms, room => Assert.Equal(floor, room.Floor));
+            var ids = StageReach.Enemies(scope, defs).Select(e => e.Id).ToHashSet();
+            foreach (var boss in stage.Rooms.Where(r => r.Boss is not null || r.Miniboss is not null))
+                Assert.Equal(boss.Floor == floor, ids.Contains(boss.Boss?.Id ?? boss.Miniboss!.Id));
+            if (floor == 1)
+            {
+                Assert.Contains("skeleton_archer", ids);
+                Assert.DoesNotContain("mourning_bride", ids);
+            }
+            all.UnionWith(ids);
+        }
+        Assert.True(all.SetEquals(StageReach.Enemies(stage, defs).Select(e => e.Id)));
+        Assert.Same(stage, ActPreload.ForFloor(stage, 0));
+    }
+
+    [Fact]
     public void ObjectSprites_StrictGridSheets_CoverRewardIcons()
     {
         var sprites = RealData.Kind<SpriteDef>("sprites/objects.json", "sprites");

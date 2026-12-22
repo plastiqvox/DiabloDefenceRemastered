@@ -74,4 +74,19 @@ public class FootstepsTests
         Assert.False(Footsteps.OnWetStone(0, 0));
         Assert.True(Footsteps.OnWetStone(2f / 0.45f, 0));
     }
+
+    [Fact]
+    public void FloodedFloor_AddsShallowsAndPreservesDeepWater()
+    {
+        int extra = 0;
+        for (int y = 1; y < 30; y++)
+        for (int x = 1; x < 30; x++)
+        {
+            bool wet = Footsteps.OnWetStone(x, y, flooded: true);
+            if (Footsteps.OnWetStone(x, y)) Assert.True(wet);
+            else if (wet) extra++;
+        }
+        Assert.True(extra > 0);
+        Assert.False(Footsteps.OnWetStone(0, 0, flooded: true));
+    }
 }

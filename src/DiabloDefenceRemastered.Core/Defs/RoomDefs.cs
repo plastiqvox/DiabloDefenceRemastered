@@ -29,7 +29,7 @@ public sealed record RoomDef
     public int Number { get; init; }
     /// <summary>
     /// 층(v0.8, JSON <c>floor</c> 선택, 6.12 — 기획 v0.8.1 2.5 "층"). 0 = 안 적음. 방 문구(<c>대성당 2층 — 3</c>, 감독 <c>Banner</c>)와
-    /// 층이 바뀌는 출구의 <c>RoomExit.NextFloor</c>(문 위 <c>▼ 2층</c>·넘김 어둠 <c>transition_floor</c>)에만 쓴다 — 난이도·씨앗과 무관.
+    /// 층이 바뀌는 출구의 <c>RoomExit.NextFloor</c>, 납골당의 배경·채광과 층별 자원 로딩에 쓴다. 난이도·씨앗과 무관.
     /// </summary>
     public int Floor { get; init; }
 }

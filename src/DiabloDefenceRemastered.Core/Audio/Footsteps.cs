@@ -39,11 +39,11 @@ public sealed class Footsteps
     }
 
     // RoomMesh.fx의 WaterFilm과 같은 물 분포. 발바닥보다 좁은 줄눈의 밝기 변화는 제외한다.
-    public static bool OnWetStone(float tx, float ty)
+    public static bool OnWetStone(float tx, float ty, bool flooded = false)
     {
         var wet = BasinNoise(tx * 0.45f, ty * 0.45f);
         var detail = BasinNoise(tx * 1.79f + ty, ty * 1.79f - tx);
-        return wet * 0.88f + (detail - 0.5f) * 0.23f >= 0.58f;
+        return wet * 0.88f + (detail - 0.5f) * 0.23f + (flooded ? .195f : 0f) >= 0.58f;
     }
 
     private static float BasinNoise(float x, float y)

@@ -6,7 +6,7 @@ namespace DiabloDefenceRemastered.Core.Art;
 public readonly record struct SpriteUse(SpriteDef Sprite, string Variant);
 
 /// <summary>
-/// 액트 시작 때 미리 읽을 것 (설계서 7.5 "그림 메모리", 소유 WP5). 게임 <c>ArtServices</c> 가 이 목록만 읽고 방 이동 때는 읽지 않는다(0.5s 어두워짐 안에 디스크 읽기가 끼지 않게).
+/// 액트 또는 층 시작 때 미리 읽을 그림. 같은 층의 방에서는 공통 그림을 다시 읽지 않는다.
 /// <list type="bullet">
 /// <item>그림 묶음: 그 액트에서 나올 수 있는 적(<c>StageReach.Enemies</c> — 구간 가중치·이벤트·소환·분열·호위)의 (묶음 × 변종)과 주인공 직업 묶음·겉모습 묶음(겉모습 키를 주면 그 벌·대신 벌만 — 2026-11-23), 상인 묶음 전부(원색, v0.9.1).</item>
 /// <item>묶음에 들지 않은 그림(무기·이펙트·투사체·획득물·아이콘·보상 물체)은 모두 원색으로.</item>
@@ -16,6 +16,25 @@ public readonly record struct SpriteUse(SpriteDef Sprite, string Variant);
 /// </summary>
 public static class ActPreload
 {
+    /// <summary>현재 층과 시간이 겹치는 생성 구간·이벤트만 남긴다. 소환·분열·호위는 원래대로 StageReach가 추적한다.</summary>
+    public static StageDef ForFloor(StageDef stage, int floor)
+    {
+        if (floor <= 0) return stage;
+        var rooms = stage.Rooms.Where(r => r.Floor == floor).ToArray();
+        if (rooms.Length == 0) return stage;
+        bool Overlaps(SpawnIntervalDef iv) => iv.During is not null
+            ? rooms.Any(r => r.Kind == RoomKind.Boss)
+            : rooms.Any(r => (iv.From?.Seconds ?? 0f) < (r.To?.Seconds ?? float.PositiveInfinity)
+                          && (iv.To?.Seconds ?? float.PositiveInfinity) > r.From.Seconds);
+        return stage with
+        {
+            Rooms = rooms,
+            SpawnIntervals = stage.SpawnIntervals.Where(Overlaps).ToArray(),
+            Events = stage.Events.Where(e => e.At is not { } at || rooms.Any(r =>
+                at.Seconds >= r.From.Seconds && at.Seconds < (r.To?.Seconds ?? float.PositiveInfinity))).ToArray()
+        };
+    }
+
     /// <param name="lookKey">주인공 겉모습 키(2026-11-23) — 주면 그 벌과 대신 쓸 벌(<c>look</c>)만, null 이면 아홉 벌 모두. 나머지는 게임이 장비가 바뀔 때 읽는다.</param>
     public static IReadOnlyList<SpriteUse> Sprites(GameDefs defs, StageDef? stage, HeroClassDef? hero, string? lookKey = null)
     {

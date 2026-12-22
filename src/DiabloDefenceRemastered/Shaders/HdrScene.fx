@@ -132,8 +132,11 @@ float3 ChasmColor(float2 uv)
     float side = abs(p.x) * 0.5;
     float front = side + p.y - RoomEdge.z;
     if (front >= 0 && abs(p.x) <= RoomEdge.z) return FoundationWall(p,front);
+    // 위쪽 두 벽은 궁륭으로 닫힌다. 방 양옆 모서리를 지나 아래쪽으로 내려갈 때만 원경을 드러낸다.
+    float outside = smoothstep(-24, 90, p.y - RoomEdge.z*.5);
+    if (outside <= 0) return 0;
     float drop = max(side - p.y, front);
-    float rim = smoothstep(0, 128, drop);
+    float rim = outside * smoothstep(0, 128, drop);
     float2 q = VistaUV.xy + uv * VistaUV.zw;
     float3 stone = tex2Dlod(VistaSampler,float4(q,0,0)).rgb;
     float ember = smoothstep(0.12,0.43,stone.r-stone.b);
@@ -150,8 +153,11 @@ float4 WetDisplayPS(VSOut i):COLOR0
     float4 scene = tex2D(Source,i.UV);
     float4 surface = tex2D(FloorSampler,i.UV);
     // 법선이 없는 곳도 유닛과 벽의 발 위치가 기록돼 있으면 보호한다.
-    if (RoomEdge.z > 0 && surface.a == 0 && tex2D(GroundSampler,i.UV).a == 0)
+    float4 ground = tex2D(GroundSampler,i.UV);
+    if (RoomEdge.z > 0 && surface.a == 0 && ground.a == 0)
         return float4(DisplayColor(scene).rgb + ChasmColor(i.UV),1);
+    if (ground.b > 0 && RoomEdge.z > 0)
+        return float4(DisplayColor(scene).rgb + ground.b*float3(.164,.168,.176),1);
     float3 raw = surface.rgb*2-1;
     float len2 = dot(raw,raw);
     if (len2 < 0.81 || len2 > 0.957 || raw.z < 0.62) return DisplayColor(scene);
