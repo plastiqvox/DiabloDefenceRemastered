@@ -97,18 +97,6 @@ float Noise3(float3 q)
          + tex3Dlod(NoiseSampler, float4(q * 2.6, 0)).b * 0.15;
 }
 
-// 접힌 화염의 그늘은 짙은 적갈색, 열이 비치는 얇은 경계는 황금색으로 남긴다.
-// 밀도와 밝기를 분리해 어두운 앞쪽 불꽃이 뒤의 발광을 가릴 수 있게 한다.
-float3 FlameFold(float heat, float fold)
-{
-    float edge = saturate(1.0 - abs(fold - 0.055) * 9.0);
-    float lit = smoothstep(-0.17, 0.14, fold);
-    float t = saturate(heat * (0.40 + lit * 0.88) + edge * 0.44);
-    float3 c = lerp(float3(0.064, 0.023, 0.012), float3(0.54, 0.095, 0.012), smoothstep(0.06, 0.34, t));
-    c = lerp(c, float3(1.22, 0.41, 0.052), smoothstep(0.31, 0.63, t));
-    return lerp(c, float3(1.94, 1.38, 0.57), smoothstep(0.60, 1.0, t));
-}
-
 // 파이어 월 한 줄 = 두 끝이 둥근 하나의 부피. 지면 좌표는 등각 투영의 세로를 두 배로 펴고 반경으로 나눈다.
 float2 WallStart, WallAxis, WallSize; // 시작점(월드 px), 단위 방향, (중심선 길이, 반경 px)
 
@@ -345,77 +333,188 @@ float4 CastPS(VSOut i) : COLOR0
 
 technique Cast { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL CastPS(); } };
 
-// 구체와 착탄 자국의 같은 암질. 큰 판 사이로 흐르는 용암과 가는 균열은 서로 다른 크기의 잡음으로 만든다.
-float3 Magma(float3 p, float heat, float light)
+// ── 파이어 볼 ───────────────────────────────────────────────
+// 2026-12-23 사용자 "파이어볼이 스킬 그림 느낌처럼": 스킬 아이콘의 재질을 비행·폭발·파편·바닥 용암이 함께 쓴다.
+// 뭉글하게 부푼 용암 덩이 사이로 금빛 금이 흐르고, 굳은 바위 껍질이 비스듬한 띠를 이룬다.
+
+// 스킬 그림에서 떼어 낸 용암 구체의 앞면. 원이 판을 꽉 채운다.
+texture MoltenTexture;
+sampler2D MoltenSampler : register(s3) = sampler_state
 {
-    float3 warp = tex3Dlod(NoiseSampler, float4(p * 0.41, 0)).rgb - 0.5;
-    float3 q = p + warp * 0.27;
-    float3 n = tex3Dlod(NoiseSampler, float4(q, 0)).rgb;
-    float3 grain = tex3Dlod(NoiseSampler, float4(q * 2.17, 0)).rgb;
-    float fissure = abs(n.r - 0.50 + (n.g - 0.5) * 0.26 + (grain.g - 0.5) * 0.12);
-    float fine = abs(n.g - 0.5 + (grain.r - 0.5) * 0.35);
-    float width = heat * (0.16 + 0.25 * warp.z + 0.08 * (n.b - 0.5)) - (1.0 - heat) * 0.14;
-    float gap = min(fissure - width, fine * 1.7 + 0.06 - width * 0.65);
-    float molten = 1.0 - smoothstep(-0.028, 0.024, gap);
-    float t = saturate(heat * (0.54 + 0.46 * grain.r - gap * 2.45) - 0.21);
-    float3 rock = float3(0.135, 0.107, 0.10) * (0.25 + n.b * 1.8 + grain.g * 0.6) * light;
-    rock += float3(0.54, 0.054, 0.008) * heat * exp(-max(gap, 0.0) * 18.0);
-    return lerp(rock, Ramp(t) * (0.68 + 1.2 * t), molten);
+    Texture = <MoltenTexture>;
+    MinFilter = Linear; MagFilter = Linear; MipFilter = Linear;
+    AddressU = Clamp; AddressV = Clamp;
+};
+
+// 손으로 그린 불길 한 자락. 가로로 이어지고 알파가 미리 곱해져 있다.
+texture LashTexture;
+sampler2D LashSampler : register(s4) = sampler_state
+{
+    Texture = <LashTexture>;
+    MinFilter = Linear; MagFilter = Linear; MipFilter = Linear;
+    AddressU = Wrap; AddressV = Clamp;
+};
+
+// 그림의 밝은 자리를 표시 한계 위로 올려 금과 심에서 빛이 번지게 한다
+float3 Kindle(float3 c) { return c * (0.92 + 0.95 * smoothstep(0.45, 0.95, dot(c, float3(0.35, 0.50, 0.15)))); }
+
+// 그림에서 회색·분홍빛 껍질 자리(1). 흰 금빛 심과 주황 용암은 0.
+float Ash(float3 c)
+{
+    float r = max(c.r, 0.04);
+    return smoothstep(0.17, 0.32, c.b / r) * (1.0 - smoothstep(0.15, 0.25, (c.g - c.b) / r));
 }
 
-// 파이어 볼. 진행축을 따라 흘러가는 난류가 뜨거운 심을 감싸고 뒤로 풀린다.
+// 껍질은 불 속에서 검붉게 달궈진 바위로 가라앉힌다. 밝은 회색이 그대로 뜨면 살덩이처럼 보인다.
+float3 Scorch(float3 c, float ash) { return lerp(c, c * float3(0.50, 0.24, 0.17) + float3(0.10, 0.009, 0.001), ash); }
+
+// 구체 안쪽 결을 거울처럼 되풀이해 이어지는 용암 면으로 쓴다
+float3 MoltenTile(float2 m, float lod)
+{
+    float2 t = abs(frac(m * 0.5) * 2.0 - 1.0);
+    return tex2Dlod(MoltenSampler, float4(0.5 + (t - 0.5) * 0.62, 0, lod)).rgb;
+}
+
+float3 CellHash(float3 c)
+{
+    float3 q = float3(dot(c, float3(127.1, 311.7, 74.7)), dot(c, float3(269.5, 183.3, 246.1)), dot(c, float3(113.5, 271.9, 124.6)));
+    return frac(sin(q) * 43758.5453);
+}
+
+// 가장 가까운 덩이의 중심(xyz)과 이웃 덩이와의 경계까지 거리(w)
+float4 Lump(float3 p, out float3 id)
+{
+    float3 base = floor(p - 0.5);
+    float near = 9.0, next = 9.0;
+    float3 center = p;
+    id = 0;
+    [unroll] for (int k = 0; k < 8; k++)
+    {
+        float3 cell = base + float3(k % 2, (k / 2) % 2, k / 4);
+        float3 h = CellHash(cell);
+        float3 at = cell + 0.5 + (h - 0.5) * 0.74;
+        float d = distance(p, at);
+        next = min(next, max(d, near));
+        if (d < near) { near = d; center = at; id = h; }
+    }
+    return float4(center, next - near);
+}
+
+float3 Gold(float t) { return lerp(float3(1.0, 0.36, 0.035), float3(1.75, 1.36, 0.60), saturate(t)); }
+
+// p = 덩이 크기 1 인 표면 좌표, n = 화면 기준 법선, l = 빛 방향, heat = 1 끓음 → 0 굳음, focus = 가장 뜨거운 자리
+float3 Molten(float3 p, float3 n, float3 l, float heat, float focus)
+{
+    float3 warp = tex3Dlod(NoiseSampler, float4(p * 0.13, 0)).rgb - 0.5;
+    float3 grain = tex3Dlod(NoiseSampler, float4(p * 0.41, 0)).rgb - 0.5;
+    float3 id;
+    float4 lump = Lump(p + warp * 0.9 + grain * 0.22, id);
+    float crease = lump.w;
+    // 껍질은 덩이째 굳는다. 식을수록 굳은 덩이가 늘고 금은 마지막까지 남는다.
+    float band = sin(dot(lump.xyz, float3(0.62, 1.55, 0.38)) + warp.x * 2.2);
+    float crust = smoothstep(0.0, 0.10, band * 0.62 + (id.x - 0.5) * 0.70 - lerp(-1.2, 0.50, heat));
+    float lit = saturate(dot(n, l));
+
+    float dome = smoothstep(0.02, 0.62, crease + grain.g * 0.34);
+    float3 lava = lerp(float3(0.62, 0.050, 0.008), float3(1.12, 0.36, 0.050), dome);
+    lava = lerp(lava, float3(1.38, 0.78, 0.23), smoothstep(0.50, 1.10, dome * (0.60 + 0.52 * lit) + grain.r * 0.8 + focus * 0.62));
+    lava *= (0.66 + 0.56 * lit) * lerp(0.35, 1.0, heat);
+
+    // 덩이마다 다른 쪽으로 깎인 면. 빛을 받는 모서리에는 밝은 돌결이 선다.
+    float3 facet = normalize(n + (id - 0.5) * 1.5);
+    float cut = saturate(dot(facet, l));
+    float3 rock = float3(0.150, 0.112, 0.106) * (0.22 + 1.75 * cut * cut) * (0.72 + grain.b * 1.5);
+    rock += float3(0.42, 0.33, 0.29) * exp(-abs(crease - 0.115) * 34.0) * cut * lit;
+    rock += float3(0.50, 0.060, 0.006) * exp(-crease * 9.0) * heat;
+
+    float3 col = lerp(lava, rock, crust);
+    float live = saturate(0.30 + focus + grain.g * 1.3 + warp.y * 0.9) * smoothstep(0.0, 0.35, heat);
+    float vein = exp(-crease * lerp(24.0, 40.0, crust)) * (0.45 + 0.85 * live);
+    return col + Gold(live * 1.15) * vein + float3(0.95, 0.24, 0.02) * exp(-crease * 8.0) * live * 0.42 * (1.0 - crust * 0.7);
+}
+
+// 불꽃 채찍의 색: 가장자리는 검붉고 심으로 갈수록 금빛
+float3 Whip(float t)
+{
+    float3 c = lerp(float3(0.16, 0.012, 0.003), float3(0.70, 0.090, 0.010), smoothstep(0.0, 0.26, t));
+    c = lerp(c, float3(1.12, 0.38, 0.040), smoothstep(0.20, 0.50, t));
+    return lerp(c, float3(1.70, 1.22, 0.46), smoothstep(0.46, 0.90, t));
+}
+
+#define BALL 0.62      // 판 단위로 잰 구체 반지름
+// 구르는 구체의 겉면. 앞뒤 반구에 같은 그림을 돌려 붙이고 이음매에서는 밝은 쪽이 이긴다.
+float3 Shell(float3 s, float lod)
+{
+    float2 a = s.xy / sqrt(1.0 + max(s.z, -0.45)) * 0.43;
+    float2 b = s.xy / sqrt(1.0 + max(-s.z, -0.45)) * 0.43;
+    b = float2(b.x * -0.62 - b.y * 0.78, b.x * -0.78 + b.y * 0.62);
+    float3 front = tex2Dlod(MoltenSampler, float4(a + 0.5, 0, lod)).rgb;
+    float3 rear = tex2Dlod(MoltenSampler, float4(b + 0.5, 0, lod)).rgb;
+    return lerp(rear, front, saturate(s.z * 3.2 + (front.g - rear.g) * 0.9 + 0.5));
+}
+
 // G는 실제 이동 거리로 제한한 꼬리 길이. 시전자의 등 뒤에서 불이 생기지 않는다.
 float4 FireballPS(VSOut i) : COLOR0
 {
+    // 구체 반지름 = 1, x = 진행 반대쪽. 판이 진행 방향으로 돌아 있어 화면 위쪽을 미분으로 되찾는다.
+    float2 unit = float2(6.0, 2.6) / BALL;
+    float2 p = (i.Tex - float2(1.3 / 6.0, 0.5)) * unit;
+    float2 up = -normalize(ddy(i.Tex) * unit / ddy(i.World.y));
+    float2 right = normalize(ddx(i.Tex) * unit / ddx(i.World.x));
+    float texel = log2(max(1.0, length(ddx(i.Tex) * unit) * 110.0)) - 0.6;
     if (Hidden(i.World)) return 0;
-    float x = i.Tex.x * 6.0 - 1.3;
-    float y = (i.Tex.y - 0.5) * 2.6;
-    float travel = i.Color.g * 4.7;
-    float tail = saturate(x / 4.7);
-    float mask = 1.0 - smoothstep(travel, travel + 0.45, x);
-    if (mask <= 0.0 && x > 0.76) return 0;
     float seed = i.Color.r * 21.0;
-    float spin = x * 2.5 - Time * 10.0 + seed;
-    float2 curl = float2(cos(spin), sin(spin));
+    float travel = i.Color.g * 4.7 / BALL;
+    float grown = saturate(0.30 + travel * 0.45);
+    float r = length(p);
+
+    // 불길은 구체를 타고 흐르는 물살(원기둥 둘레의 퍼텐셜 흐름)을 따라 테를 감고 뒤에서 풀린다.
     float4 fire = 0;
-    [unroll] for (int s = 0; s < STEPS; s++)
+    float back = saturate(p.x * 0.24);
+    [unroll] for (int k = 0; k < 3; k++)
     {
-        float z = 1.12 - (s + 0.5) * (2.24 / STEPS);
-        float2 yz = float2(y, z);
-        float3 uvw = float3(x * 0.28 - Time * 2.1, yz * 0.68 + seed);
-        float3 flow = tex3Dlod(NoiseSampler, float4(uvw, 0)).rgb - 0.5;
-        float3 grain = tex3Dlod(NoiseSampler, float4(uvw * 1.78 + flow * 0.24, 0)).rgb - 0.5;
-        float2 q = yz + flow.xy * (0.26 + tail * 0.78);
-        float head = 0.82 - length(float3(x, q));
-        float shaft = 0.65 - length(q) - 0.67 * tail;
-        float strand = 0.17 - length(q - curl * (0.62 + flow.z * 0.32)) - 0.24 * tail;
-        float wake = max(shaft, strand) - max(0.0, -x) * 1.6;
-        float density = max(head, wake) + flow.b * 0.33 + grain.g * 0.34;
-        float t = saturate(0.39 + density * 1.20 - tail * 0.24);
-        float fold = flow.r * 0.85 + grain.r * 0.38 + flow.b * 0.22 + density * 0.38 - 0.09;
-        float a = smoothstep(-0.085, 0.14, density) * (0.82 - tail * 0.34);
-        fire += (1.0 - fire.a) * float4(FlameFold(t, fold), 1.0) * a;
+        float layer = k * 0.37 + seed;
+        // 뒤로 갈수록 크게 휘어 끝이 말린다
+        float3 sway = tex3Dlod(NoiseSampler, float4(p.x * 0.10 - Time * 1.1, p.y * 0.11 + layer, Time * 0.35 + layer, 0)).rgb - 0.5;
+        float2 q = p + (sway.rg * float2(0.5, 1.5) + float2(0.0, sway.b * 0.35)) * (0.10 + back) + up * 0.040 * max(0.0, p.x) * p.x;
+        float r2 = max(dot(q, q), 0.90);
+        float along = q.x * (1.0 + 1.0 / r2);
+        float across = q.y * (1.0 - 1.0 / r2);
+        // 물살 좌표에서 그림 한 자락을 흘린다. 층마다 배율·속도·뒤집기가 다르다.
+        float wide = lerp(0.46, 1.22, smoothstep(-0.5, 1.5, q.x)) * (1.0 - 0.055 * max(0.0, q.x - 1.5)) * (0.75 + 0.25 * grown) * (1.10 - k * 0.18);
+        float v = across / wide * (k == 1 ? -0.5 : 0.5) + 0.5;
+        float2 uv = float2(along * (0.23 + k * 0.05) - Time * (1.5 + k * 0.45) + layer * 1.7, v + sway.b * 0.10);
+        float4 lash = tex2Dlod(LashSampler, float4(uv, 0, texel + 0.3));
+        float glow = dot(lash.rgb, float3(0.45, 0.55, 0.0));
+        // 앞쪽은 얇게 달라붙고 뒤로 갈수록 어두운 자리부터 뜯겨 나간다
+        float thin = max(0.0, length(q) - lerp(0.99, 1.17, smoothstep(-1.0, 0.4, q.x)) * (0.85 + 0.15 * grown)) * (1.0 - smoothstep(0.2, 1.7, q.x)) * 2.2;
+        float wear = 0.20 + thin + pow(saturate(q.x / 6.4), 1.1) * 0.62 + smoothstep(0.45, 1.0, abs(v - 0.5) * 2.0) * 0.42 + (sway.r + sway.b) * 0.40;
+        float a = smoothstep(wear, wear + 0.34, glow) * lash.a;
+        float3 hue = lerp(lash.rgb / max(lash.a, 0.05), Whip(saturate(glow * 1.50 - 0.44 - back * 0.12 - 0.16 * (1.0 - smoothstep(-0.2, 1.4, q.x)))), 0.72);
+        fire += (1.0 - fire.a) * float4(hue, 0.82) * a;
     }
-    // 회전하는 돌 표면은 시선과 구의 교점에서 읽는다. 불꽃은 테두리와 뒤쪽에만 남긴다.
-    float2 xy = float2(x, y);
-    float radius = 0.67;
-    float r = length(xy) / radius;
-    if (r < 1.12)
-    {
-        float3 normal = float3(xy / radius, sqrt(saturate(1.0 - r*r)));
-        float phase = Time * 5.6 + seed;
-        float2 rot = float2(cos(phase), sin(phase));
-        float3 surface = float3(dot(normal.xz, rot), normal.y, dot(normal.xz, float2(-rot.y,rot.x)));
-        float rough = tex3Dlod(NoiseSampler, float4(surface * 0.43 + seed, 0)).g - 0.5;
-        float edge = r + rough * 0.12;
-        float3 stone = Magma(surface * 0.58 + seed, 0.98, 0.30 + normal.z * 0.9);
-        stone *= 0.80 + 0.42 * normal.z;
-        stone += float3(1.45, 0.34, 0.03) * smoothstep(0.79, 1.04, edge);
-        fire = lerp(float4(stone, 1.0), fire, smoothstep(0.95, 1.04, edge));
-    }
-    fire.rgb += float3(0.19, 0.050, 0.007) * exp(-abs(r - 1.0) * 4.6);
-    return fire * i.Color.a * max(mask, 1.0 - smoothstep(0.90, 1.10, r))
-         * (1.0 - smoothstep(0.78, 1.0, tail)) * (1.0 - smoothstep(1.04, 1.3, abs(y)));
+    fire *= (1.0 - smoothstep(travel - 1.4, travel + 0.5, p.x)) * (1.0 - smoothstep(1.75, 2.08, abs(p.y))) * (1.0 - smoothstep(5.6, 7.2, p.x));
+
+    // 구체. 진행 방향으로 구르는 표면을 시선과 구의 교점에서 읽는다.
+    float2 rough = tex3Dlod(NoiseSampler, float4(p * 0.42, Time * 0.8 + seed, 0)).gr - 0.5;
+    float edge = r + rough.x * 0.045;
+    float3 n = float3(p, sqrt(max(1.0 - r * r, 0.0004)));
+    float roll = Time * 3.6 + seed;
+    float2 rot = float2(cos(roll), sin(roll));
+    float3 s = float3(dot(n.xz, rot), n.y, dot(n.xz, float2(-rot.y, rot.x)));
+    float2 side = normalize(up * 0.85 - right * 0.50);
+    float lit = saturate(dot(n, normalize(float3(side * 0.80, 0.62))));
+    float3 skin = Shell(s, texel);
+    float3 col = Kindle(Scorch(skin, Ash(skin) * 0.55)) * (0.80 + 0.52 * lit);
+    // 얇은 금테와 그 안쪽으로 스미는 붉은 빛
+    col += float3(0.85, 0.20, 0.014) * smoothstep(0.70, 1.0, r) * 0.42;
+    col = lerp(col, float3(1.95, 1.36, 0.48), saturate(exp(-abs(edge - 0.955) * 26.0) * (0.78 + rough.y * 2.2)));
+    float cover = 1.0 - smoothstep(0.985, 1.035, edge);
+    // 테에서 일어난 불길 몇 가닥은 구체 앞을 스친다
+    float4 lick = fire * smoothstep(0.84, 1.0, r) * 0.36;
+    fire = lerp(fire, float4(col, 1.0) * (1.0 - lick.a) + lick, cover);
+    fire.rgb += float3(0.30, 0.050, 0.004) * exp(-max(r - 1.0, 0.0) * 2.3) * (1.0 - cover) * (1.0 - fire.a * 0.7);
+    return fire * i.Color.a;
 }
 
 // 히드라의 작은 화염탄.
@@ -488,58 +587,88 @@ float2 Eruption;     // x = 퍼짐 반경, y = 분출 높이
 float4 BurstPS(VSOut i) : COLOR0
 {
     float groundY = GroundAt(i.World);
-    if (groundY > FootY + 2.0) return 0;
     float a = saturate(Age);
     float seed = i.Color.r * 13.0;
     float2 screen = i.Tex * float2(4.8, 3.4) - float2(2.4, 2.45);
     float4 fire = 0;
-    float cool = smoothstep(0.15, 0.96, a);
+    float cool = smoothstep(0.10, 0.80, a);
     float rise = Eruption.y;
     // 바닥과 만나는 곳에서 적분을 끝낸다. 고정 간격으로 자르면 바닥에 수평 단차가 생긴다.
     float floorY = screen.y * 2.0;
     float front = min(Eruption.x * 1.48, floorY + 1.73205 * rise * 1.64);
     float back = max(-Eruption.x * 1.48, floorY);
     float span = max(0.0, front - back);
+    float lod = log2(max(1.0, length(ddx(i.Tex)) * 4.8 / (0.56 + Eruption.x * 0.70) * 80.0)) - 0.5;
+    float jitter = tex3Dlod(NoiseSampler, float4(screen * 0.9, seed, 0)).b;   // 적분 층이 가로줄로 보이지 않게
     [unroll] for (int s = 0; s < STEPS; s++)
     {
-        float y = front - (s + 0.5) * span / STEPS;
+        float y = front - (s + jitter) * span / STEPS;
         float3 p = float3(screen.x, y, (y - floorY) * 0.57735);
-        float d = length(p.xy);
-        float h = p.z / rise;
-        float r = d / Eruption.x;
+        // 방향마다 솟는 높이가 달라 둥글게 부푼 덩이와 찢긴 혀가 섞인다
+        float3 lobe = tex3Dlod(NoiseSampler, float4(p.xy / (0.35 + Eruption.x) * 0.17, seed * 0.7 + a * 0.35, 0)).rgb - 0.5;
+        float h = p.z / (rise * (0.92 + lobe.g * 1.5));
+        float r = length(p.xy) / Eruption.x;
         float3 q = float3(p.xy / (0.54 + Eruption.x), p.z * 0.35 - a * 1.5) + seed;
         float3 flow = tex3Dlod(NoiseSampler, float4(q, 0)).rgb - 0.5;
         float3 chip = tex3Dlod(NoiseSampler, float4(q * 1.53 + flow * 0.24, 0)).rgb - 0.5;
         // 중심부는 빠르게 무너지고, 가장자리는 굵은 용암 줄기로 갈라져 떨어진다.
-        float column = 0.78 - r * 1.12 - h * 0.69 - a * 1.46;
-        float lip = 0.21 - abs(r - 0.51 - h * 0.55) - h * 0.37;
+        float column = 0.76 - sqrt(r * r * 1.25 + h * h * 0.62) - a * 1.40;
+        float lip = 0.20 + lobe.r * 0.35 - abs(r - 0.51 - h * 0.34) - h * h * 0.52;
         float shape = max(column, lip) + flow.r * 0.67 + chip.g * 0.34 - cool * 0.24;
-        float density = smoothstep(-0.042, 0.115, shape) * saturate(span * 0.48);
-        float t = saturate(0.58 + 0.70 * shape - 0.63 * cool + 0.18 * chip.r);
-        float fold = flow.g + chip.r * 0.49 + shape * 0.42 - cool * 0.32;
-        float3 col = FlameFold(t, fold);
-        fire += (1.0 - fire.a) * float4(col, 1.0) * density * 0.81;
+        float density = smoothstep(-0.03, 0.09, shape) * saturate(span * 0.48);
+        // 터진 구체의 겉면이 그대로 부풀어 번진다. 식은 자리는 그림의 껍질처럼 가라앉는다.
+        float3 skin = MoltenTile((screen + float2(0.0, 0.62)) / (0.56 + Eruption.x * 0.70) + flow.rg * 0.24 + s * 0.06 + seed, lod);
+        float ash = Ash(skin);
+        skin = Scorch(skin, ash);
+        float heat = saturate(0.62 + shape * 0.95 + column * 0.45 - cool * 0.85);
+        float3 col = lerp(skin * float3(0.62, 0.40, 0.34), Kindle(skin) * 1.18 + Whip(heat * 0.62) * 0.20 * (1.0 - ash * 0.8), heat);
+        fire += (1.0 - fire.a) * float4(col, 1.0) * density * 0.86;
     }
+    // 껍질이 깨지는 첫 순간의 섬광과 바닥을 훑으며 사방으로 뻗는 불길
     float2 hot = screen + float2(0.0, 0.62);
-    fire.rgb += float3(2.6, 1.64, 0.63) * exp(-dot(hot, hot) * 2.6 - a * 20.0);
+    fire.rgb += float3(2.3, 1.50, 0.58) * exp(-dot(hot, hot) * 4.6 - a * 30.0);
+    float2 ground = screen * float2(1, 2);
+    float reach = length(ground);
+    float3 torn = tex3Dlod(NoiseSampler, float4(ground * 0.16, seed + a * 0.9, 0)).rgb - 0.5;
+    float wave = 0.35 + 1.75 * (1.0 - pow(1.0 - saturate(a * 3.2), 2.0));
+    float turn = atan2(ground.y, ground.x) * 0.4774648 + seed + torn.r * 0.55;     // 한 바퀴에 세 자락
+    float4 lash = tex2Dlod(LashSampler, float4(reach * 0.30 - a * 2.6 + seed, 0.08 + 0.84 * abs(frac(turn) * 2.0 - 1.0), 0, lod + 0.5));
+    float glow = dot(lash.rgb, float3(0.45, 0.55, 0.0));
+    float wear = 0.26 + max(0.0, reach - wave * 0.55) * 0.60 + a * 1.25 + torn.g * 0.9 + torn.b * 0.4;
+    float skim = smoothstep(wear, wear + 0.34, glow) * lash.a * (1.0 - smoothstep(0.16, 0.42, a));
+    fire += (1.0 - fire.a) * float4(Whip(saturate(glow * 1.45 - 0.42)), 0.80) * skim;
     float fade = 1.0 - smoothstep(0.55, 1.0, a);
     float edge = 1.0 - smoothstep(0.84, 1.0, max(abs(screen.x / 2.4), abs((screen.y + 0.75) / 1.7)));
+    if (groundY > FootY + 2.0) return 0;
     return fire * (fade * edge * (OnHero(i.World, groundY) ? 0.15 : 1.0));
 }
 
-// 고속으로 튀는 용암은 속도 방향으로 늘어나고 꼬리 끝에서 검게 식는다.
+// 깨진 껍질. 앞쪽은 금 간 바윗덩이, 뒤쪽은 날아가며 끌리는 불꽃이다. 바닥에 닿을 무렵에는 검게 식는다.
 float4 SpatterPS(VSOut i) : COLOR0
 {
     float groundY = GroundAt(i.World);
     if (groundY > FootY + 2.0 || OnHero(i.World, groundY)) return 0;
     float2 p = i.Tex * 2.0 - 1.0;
     float t = i.Color.g;
-    float3 n = tex3Dlod(NoiseSampler, float4(p * 0.35, i.Color.r * 9.0 + t * 0.27, 0)).rgb;
-    p.y += (n.r - 0.5) * 0.38;
-    float d = length(float2(p.x, p.y * (1.38 - 0.68 * p.x))) + (n.g - 0.5) * 0.28;
-    float heat = saturate(1.10 - 0.48 * d + 0.44 * (n.b - 0.5) - t * 0.62);
-    float3 col = FlameFold(heat, n.r - 0.42 + p.y * 0.28);
-    return float4(col, 1.0) * (1.0 - smoothstep(0.69, 1.0, d)) * i.Color.a;
+    float seed = i.Color.r * 9.0;
+    float3 n = tex3Dlod(NoiseSampler, float4(p * float2(0.22, 0.40) - float2(t * 1.1, 0), seed, 0)).rgb - 0.5;
+    // 각진 윤곽: 방향이 다른 네 면으로 깎는다
+    float2 c = (p - float2(0.42, 0.0)) * float2(1.55, 1.0);
+    float turn = seed * 2.7;
+    float2 d0 = float2(cos(turn), sin(turn)), d1 = float2(-d0.y, d0.x);
+    float2 f = float2(dot(c, d0), dot(c, d1));
+    float hull = max(max(abs(f.x) * 1.10, abs(f.y) * 1.32), abs(f.x + f.y) * 0.80) + n.g * 0.16;
+    float chunk = 1.0 - smoothstep(0.60, 0.68, hull);
+    float face = saturate(0.45 - f.y * 0.75 + (f.x > 0.12 ? 0.32 : -0.12));
+    float hot = saturate(1.15 - t * 0.95);
+    // 막 떨어져 나온 조각은 용암 자리, 날아가며 껍질 자리의 결로 옮아간다
+    float3 skin = tex2Dlod(MoltenSampler, float4(lerp(float2(0.41, 0.66), float2(0.44, 0.38), saturate(hot * 1.2 - 0.25)) + f * 0.13, 0, 1.0)).rgb;
+    float3 rock = Kindle(skin) * (0.45 + face * 0.95) * lerp(0.8, 1.15, hot);
+    float tail = (1.0 - abs(p.y) * (1.25 + 0.6 * saturate(-p.x))) * saturate(1.0 - abs(p.x - 0.1) * 0.92) + n.g * 0.95 + n.r * 0.45 - 0.30 - t * 0.42;
+    float flame = smoothstep(0.0, 0.16, tail) * (1.0 - smoothstep(0.55, 0.95, t));
+    float4 col = float4(Whip(saturate(0.18 + tail * 1.15)), 1.0) * flame;
+    col = lerp(col, float4(rock, 1.0), chunk);
+    return col * (i.Color.a * smoothstep(0.02, 0.13, t));   // 분출 한가운데 뭉쳐 있는 첫 순간은 감춘다
 }
 
 // 불타는 해골은 가슴에서, 불비(G=0)는 화살촉이 닿는 바닥에서 시작한다.
@@ -617,7 +746,8 @@ float4 LavaPS(VSOut i) : COLOR0
     float rim = 0.92 - d + n.b * 0.48 + detail.r * 0.76 + detail.g * 0.22;
     float cool = smoothstep(0.065, 0.80, a);
     float heat = saturate(1.12 - cool * 1.12 - d * 0.26 + n.b * 0.40);
-    float3 col = Magma(float3(q * 0.93, seed), heat, 0.89);
+    float3 normal = normalize(float3(n.rg * 0.9, 1.0));
+    float3 col = Molten(float3(q * 2.5, seed), normal, normalize(float3(-0.40, -0.55, 0.73)), heat, heat * heat * 0.45);
     float glow = smoothstep(-0.08, 0.1, rim) * (1.0 - smoothstep(0.50, 0.95, a));
     float charred = smoothstep(-0.42, 0.14, rim) * 0.67;
     float alpha = max(charred, glow) * smoothstep(0.0, 0.055, a) * (1.0 - smoothstep(0.46, 1.0, a));

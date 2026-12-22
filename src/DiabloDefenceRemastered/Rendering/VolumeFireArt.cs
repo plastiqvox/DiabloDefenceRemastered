@@ -19,6 +19,7 @@ public sealed class VolumeFireArt : IDisposable
 
     private readonly Effect _effect;
     private readonly Texture3D _noise;
+    private readonly Texture2D _molten, _lash;
     internal Texture3D NoiseVolume => _noise;
     private RenderTarget2D? _hazeCopy;
     private readonly List<Flame> _flames = new(32);
@@ -47,13 +48,16 @@ public sealed class VolumeFireArt : IDisposable
     private enum BurstKind : byte { Fireball, Detonation, Rain, Acid }
     private readonly record struct Burst(Vector2 Foot, float Radius, float Age, float Seed, BurstKind Kind = BurstKind.Fireball);
     private static readonly Rgb LavaLight = new(255, 116, 27), LavaPoolLight = new(255, 65, 12);
-    public const float BallRadius = 21f, BurstLife = 0.92f, BurstScale = 0.6f;
+    public const float BallRadius = 27f, BurstLife = 0.92f, BurstScale = 0.6f;
     public const float LavaDelay = 0.045f, LavaLife = 2.5f, LavaExtent = 2.4f;
 
     /// <summary>진행 중인 터짐을 버리는 나이(초) — 연기·바닥 용암 중 늦게 끝나는 쪽.</summary>
     private const float ActiveLife = LavaDelay + LavaLife > BurstLife + SmokeLife ? LavaDelay + LavaLife : BurstLife + SmokeLife;
 
-    private VolumeFireArt(Effect effect, Texture3D noise) => (_effect, _noise) = (effect, noise);
+    /// <summary>파이어볼 그림(스킬 아이콘 원화의 용암 구체 · 가로로 이어지는 불길 자락 — <c>OwnAssets/effects/fireball</c>).</summary>
+    public const string MoltenFile = "own/effects/fireball/molten.png", LashFile = "own/effects/fireball/lash.png";
+
+    private VolumeFireArt(Effect effect, Texture3D noise, Texture2D molten, Texture2D lash) => (_effect, _noise, _molten, _lash) = (effect, noise, molten, lash);
 
     public bool HasFlames => _flames.Count > 0 || _balls.Count > 0 || _active.Count > 0;   // _active 는 연기·바닥 용암이 끝날 때까지
 
@@ -62,14 +66,17 @@ public sealed class VolumeFireArt : IDisposable
         try
         {
             var effect = new Effect(device, File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Shaders", "VolumeFire.mgfxo")));
+            var art = new VolumeFireArt(effect, NoiseTexture(device), Load(MoltenFile), Load(LashFile));
             log.Info("VOLUMEFIRE shader=on");
-            return new VolumeFireArt(effect, NoiseTexture(device));
+            return art;
         }
         catch (Exception e)
         {
             log.Info($"VOLUMEFIRE shader=off reason=\"{e.GetType().Name}: {e.Message}\"");
             return null;
         }
+
+        Texture2D Load(string rel) => RoomMesh.LoadMipmapped(device, Path.Combine(AppContext.BaseDirectory, "Assets", rel.Replace('/', Path.DirectorySeparatorChar)));
     }
 
     public void Begin()
@@ -524,6 +531,8 @@ public sealed class VolumeFireArt : IDisposable
         p["Occlude"]?.SetValue(ground is null ? 0f : 1f);
         if (ground is not null) p["GroundTexture"]?.SetValue(ground);
         p["NoiseVolume"]?.SetValue(_noise);
+        p["MoltenTexture"]?.SetValue(_molten);
+        p["LashTexture"]?.SetValue(_lash);
         return p;
     }
 
@@ -646,6 +655,8 @@ public sealed class VolumeFireArt : IDisposable
     {
         _effect.Dispose();
         _noise.Dispose();
+        _molten.Dispose();
+        _lash.Dispose();
         _hazeCopy?.Dispose();
     }
 }
