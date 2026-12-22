@@ -348,6 +348,7 @@ public sealed record ChargeParams
     public float[] RangeBand { get; init; } = [0f, 260f];
     public TelegraphDef? Telegraph { get; init; }
     public float Speed { get; init; } = 280f;
+    public float Overrun { get; init; }
     public float TurnDegrees { get; init; }
     public float Time { get; init; } = 1f;
     public float Stun { get; init; } = 0.8f;
@@ -356,7 +357,7 @@ public sealed record ChargeParams
 }
 
 /// <summary>
-/// 돌진(기획 8.3·6.6): 길 트임·거리 띠·또렷이 보임이면 예고(구울은 눈빛) → 초반 방향 보정 후 직진 → 멍함.
+/// 돌진(기획 8.3·6.6): 길 트임·거리 띠·또렷이 보임이면 예고(구울은 눈빛) → 제한 선회와 돌파 → 멍함.
 /// 돌진 중 안 보이게 되어도 끊지 않는다(시작 조건일 뿐). v0.9.4(V19, 6.20 ⑦): 달리는 동안 공격 클립을 반복하고 지나간 길로 닿음을 본다(<see cref="DashBody"/>, 돌진 하나에 한 번).
 /// </summary>
 public sealed class Charge(ChargeParams p) : IAbilityPart, IDamageInfo
@@ -382,12 +383,14 @@ public sealed class Charge(ChargeParams p) : IAbilityPart, IDamageInfo
         action.Dir = ctx.DirToHero;
         // 도약 시각은 처음 예상한 접촉 거리로 고정한다.
         action.Point = action.Dir * MathF.Max(0f, d - ctx.Contact - DashBody.Slack);
+        action.DashLength = DashBody.Length(p.Speed * p.Time, d, p.Overrun);
+        self.Vel = Vector2.Zero;
         self.ChargeWarn = true;
         if (self.Def.Id == "ghoul" && p.Telegraph is { Time: > 0f })
             w.Presentation.Cue(new CueEvent(ctx.Tick, CueKind.GhoulPounce, self.Pos, self.Def, self.Id));
         if (p.Telegraph is { } tel && tel.Time > 0f && w.Spawner is not null)
             w.Spawner.SpawnTelegraph(new TelegraphSpawn(new EffectRef { Effect = tel.Effect }, TelegraphShape.Line, self.Pos,
-                                                        self.Pos + action.Dir * (p.Speed * p.Time), self.Radius * 2f, tel.Time, Faction.Enemy, self.Id));
+                                                        self.Pos + action.Dir * action.DashLength, self.Radius * 2f, tel.Time, Faction.Enemy, self.Id));
         return true;
     }
 
@@ -404,23 +407,17 @@ public sealed class Charge(ChargeParams p) : IAbilityPart, IDamageInfo
                     action.Stage = 1;
                     action.T = 0f;
                     self.ChargeWarn = false;
-                    DashBody.Start(ctx, ref action);
+                    DashBody.Start(ctx, ref action, p.TurnDegrees);
                 }
                 return ActionStatus.Running;
             case 1:
-                DashBody.Steer(ctx, ref action, p.Time, p.TurnDegrees);
-                self.Intent = MoveIntent.Straight(action.Dir, p.Speed / MathF.Max(1f, self.MoveSpeed));
-                DashBody.Step(ctx, ref action, ctx.FinalDamage(p.Damage));
-                var wall = self.Def.Id == "ghoul" &&
-                    ctx.World.Nav.Clearance(self.Pos + action.Dir * (p.Speed * ctx.Dt + 1f)) < self.Radius;
-                if (wall || action.T >= p.Time || (action.T > 0.1f && self.MoveBlockedTime > 0.05f))
+                if (!DashBody.Step(ctx, ref action, ctx.FinalDamage(p.Damage), p.Speed, p.TurnDegrees / (.5f * p.Time), out var wall))
                 {
                     action.Stage = 2;
                     action.Sub = wall ? (byte)1 : (byte)0;
                     action.T = 0f;
                     if (wall)
                     {
-                        self.Intent = MoveIntent.Hold;
                         ctx.World.Presentation.Cue(new CueEvent(ctx.Tick, CueKind.WallCrash, self.Pos, self.Def, self.Id));
                     }
                     self.Life = LifeState.Stunned;

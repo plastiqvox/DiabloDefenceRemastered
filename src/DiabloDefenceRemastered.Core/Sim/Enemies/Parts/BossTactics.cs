@@ -109,7 +109,8 @@ internal sealed class BossTactics(int drinks)
 
     public static bool Blocked(in EnemyCtx ctx, Dash dash)
     {
-        var reach = MathF.Min(dash.Length * .65f, ctx.DistToHero - ctx.Contact);
+        var distance = ctx.DistToHero;
+        var reach = MathF.Min(dash.LengthFor(distance) * .65f, distance - ctx.Contact);
         return reach > 0f && !ctx.World.Nav.HasClearLine(ctx.Self.Pos, ctx.Self.Pos + ctx.DirToHero * reach, ctx.Self.Radius);
     }
 

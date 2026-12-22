@@ -43,7 +43,7 @@
       "hp": 20, "speed": 52, "damage": 10, "armor": 0, "knockback_resist": 0.2, "xp": 5, "spawn_group": [1, 2], "movement": "flow", "drop_table": "dt_common",
       "behaviors": [
         { "type": "charge", "range_band": [0, 260], "telegraph": { "effect": "fx_ghoul_eyes", "time": 0.5 },
-          "speed": 280, "time": 1.0, "turn_degrees": 18, "stun": 0.8, "cooldown": 4.0, "damage": 10 } ] },
+          "speed": 280, "time": 1.0, "overrun": 80, "turn_degrees": 26, "stun": 0.8, "cooldown": 4.0, "damage": 10 } ] },
 
     { "id": "gravedigger", "name": "무덤지기", "tags": ["undead", "zombie"],
       "sprites": "set_gravedigger", "variant": "", "elite_eligible": false,

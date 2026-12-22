@@ -52,7 +52,13 @@ public sealed class EnemyModule : IGameModule
         });
         parts.Register<KiteParams>(B, "kite", p => new Kite(p), (p, c) => Band(c, p.RangeBand));
         parts.Register<SelfDestructParams>(B, "self_destruct", p => new SelfDestruct(p), (p, c) => Positive(c, "radius", p.Radius));
-        parts.Register<ChargeParams>(B, "charge", p => new Charge(p), (p, c) => { Band(c, p.RangeBand); Positive(c, "speed", p.Speed); });
+        parts.Register<ChargeParams>(B, "charge", p => new Charge(p), (p, c) =>
+        {
+            Band(c, p.RangeBand);
+            Positive(c, "speed", p.Speed);
+            Positive(c, "time", p.Time);
+            if (p.Overrun < 0f) c.Error("overrun", "0 이상이어야 한다");
+        });
         parts.Register<CommandAuraParams>(B, "command_aura", p => new CommandAura(p), (p, c) => Positive(c, "radius", p.Radius));
         parts.Register<EscortParams>(B, "escort", p => new Escort(p), (p, c) => { if (p.DefaultCount < 0) c.Error("default_count", "0 이상이어야 한다"); });
         parts.Register<SplitOnDeathParams>(B, "split_on_death", p => new SplitOnDeath(p), (p, c) => { if (p.Count < 1) c.Error("count", "1 이상이어야 한다"); });
@@ -107,6 +113,7 @@ public sealed class EnemyModule : IGameModule
         {
             Positive(c, "speed", p.Speed);
             Positive(c, "time", p.Time);
+            if (p.Overrun < 0f) c.Error("overrun", "0 이상이어야 한다");
             if (p.Recovery < 0f) c.Error("recovery", "0 이상이어야 한다");
             if (p.Chain < 1) c.Error("chain", "1 이상이어야 한다");
             if (p.Chain > 1 && !(p.ChainPause > 0f)) c.Error("chain_pause", "0 보다 커야 한다");

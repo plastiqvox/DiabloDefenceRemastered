@@ -131,7 +131,13 @@ public sealed class PatternAbility : IAbilityPart
         action.SightGated = Def.ClearSight && !committed;
         action.BeginTick = ctx.Tick;
         ctx.PlayClip(Clip, Def.Cooldown is { } c ? ctx.Cooldown(c) : 0f, Def.Id);
-        if (Def.Telegraph is { Time: > 0f } tel) Telegraph(ctx, tel, action.Dir);
+        if (_actions is [.., Dash rush])
+        {
+            // 달려오던 관성으로 줄 예고의 출발점에서 미끄러지지 않게 한다.
+            self.Vel = Vector2.Zero;
+            action.DashLength = rush.LengthFor(ctx.DistToHero);
+        }
+        if (Def.Telegraph is { Time: > 0f } tel) Telegraph(ctx, tel, action);
         if (self.Def.Id == "skeleton_king" && self.PhaseIdx > 0 && !self.TendrilBroken && Def.Id is "lash" or "venom")
             ctx.World.Presentation.Cue(new CueEvent(ctx.Tick, CueKind.ArkenEye, self.Pos, self.Def, self.Id));
         if (_committedShots && Def.Id == "piercing_shot")
@@ -147,7 +153,7 @@ public sealed class PatternAbility : IAbilityPart
         return true;
     }
 
-    private void Telegraph(in EnemyCtx ctx, TelegraphDef tel, Vector2 dir)
+    private void Telegraph(in EnemyCtx ctx, TelegraphDef tel, in ActionState action)
     {
         var self = ctx.Self;
         var effect = new EffectRef { Effect = tel.Effect };
@@ -155,9 +161,9 @@ public sealed class PatternAbility : IAbilityPart
         {
             var length = tel.Length ?? (_actions.LastOrDefault() switch
             {
-                Dash d => d.Length, Tendril t => t.Reach, RoyalCombo c => c.Reach, _ => DefaultLineLength,
+                Dash => action.DashLength, Tendril t => t.Reach, RoyalCombo c => c.Reach, _ => DefaultLineLength,
             });
-            ctx.World.Spawner.SpawnTelegraph(new TelegraphSpawn(effect, TelegraphShape.Line, self.Pos, self.Pos + dir * length, self.Radius, tel.Time,
+            ctx.World.Spawner.SpawnTelegraph(new TelegraphSpawn(effect, TelegraphShape.Line, self.Pos, self.Pos + action.Dir * length, self.Radius, tel.Time,
                                                                 Faction.Enemy, self.Id));
             return;
         }

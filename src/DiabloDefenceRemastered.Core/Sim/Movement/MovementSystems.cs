@@ -232,6 +232,8 @@ public sealed class CollisionSystem(NavWorld nav, SpatialHash hash) : ISimSystem
         for (var k = 0; k < count; k++)
         {
             var e = enemies[_buf[k]];
+            // 돌진 중에는 몸으로 서로 밀지 않는다. 피해는 DashBody가 이동 선분에서 한 번만 판정한다.
+            if (e.Intent.Kind == MoveKind.Straight && e.Action.DashLength > 0f) continue;
             var delta = e.Pos - hero.Pos;
             var d = delta.Length();
             var overlap = hero.Radius + e.Radius - d;

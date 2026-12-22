@@ -3314,7 +3314,8 @@ public sealed class ShopState
 - 신부·좀비·이셀라·아르켄의 이동은 기존 보행·부유 시트만 사용하고, 무덤지기는 기존 보행 5장과 그 사이를 계산한 5장(아래 `ossuary_idle`)을 쓴다. 서로 다른 원화를 매 프레임 교차하면 몸통과 발 접지가 흔들린다. 공격과 기상은 한 묶음의 자세를 순서대로 재생한다. `OssuaryCadence`는 내려찍기 7번째, 투척 8번째, 신부 발사 6번째, 좀비 붙잡기 4번째 자세를 실제 판정 시점에 맞춘다. 모르덴은 기상 9장 뒤에 대기로 돌아간다.
 - `OwnAssets/monsters/ossuary_idle`(2026-12-22, 2페이지, `tools/UnitScalePack --idle`)은 해골·방패 해골·좀비·무덤지기의 대기 각 10장과 무덤지기 걷기 10장이다. 새 원화가 아니라 기존 시트에서 계산한다. 대기는 첫 장을 발은 고정한 채 휘어 만들고, 걷기는 이웃한 두 장의 움직임을 따라 중간 자세를 만든다(`Tween`). 두 장을 맞춘 결과가 1% 넘게 어긋나면 팔다리가 겹쳐 보이므로 앞 장의 다리를 그대로 두고 몸통만 반 걸음 옮긴다(25짝 중 11짝). 공격·사망·다른 걷기는 기존 시트를 그대로 읽는다. 납골당의 그림 메모리는 약 29MB(3%) 늘었다.
 - 적의 독늪, 예고 폭발, 자폭은 피해 발생 시점에 `ProjectileLineClear`로 벽과 기둥을 검사한다. 선형 폭발은 선분 위에서 주인공과 가장 가까운 지점을 기준으로 삼는다.
-- `DashBody.Steer`는 `turn_degrees`를 돌진 시간의 처음 40%에 분배한다. 단발 몸통 돌진은 시야를 잃어도 예고와 이동을 유지한다. 투사체의 시야 검사와 끝 내려찍기의 고정 지점은 유지한다.
+- `charge`와 `dash`는 예고 시작 때 `ActionState.DashLength`를 정하고 연속 돌진은 매번 다시 계산한다. `overrun`이 양수면 목표 거리(최대 450px)에 이 값을 더하되 기본 거리 `speed × time` 이상을 확보한다. 끝 내려찍기(`end_slam`)는 기본 거리와 예고 지점을 유지한다.
+- `DashBody.Steer`는 총 선회각 `turn_degrees`를 기본 시간의 절반에 걸쳐 쓸 수 있는 속도로 제한한다. 선회할 때마다 `DashTurnLeft`에서 사용한 각도를 뺀다. 목표가 앞쪽 시야에 없거나 길이 막히면 추적하지 않는다. 접촉 거리 안에 들거나 전체 이동 시간의 75%가 지나면 직진한다.
 - `RoyalCombo`는 방향을 고정한 뒤 클립의 타격 시점에 맞춰 후속타를 시작한다. `Tendril`은 벽까지의 직선 구간 안에서 뻗을 때 한 번만 판정한다. 독 분사는 두 `barrage`가 같은 조준점을 쓰고 예고 종료 `aim_lock_lead`초 전에 방향과 거리를 고정한다. 회전 탄막은 왕홀 예고와 실제 발사에 `Barrage.WaveAngle`을 함께 쓴다.
 
 ④ **페이즈 보탬**(계약 — `PhaseDef`): `clear_projectiles`(bool) — 전환 틱에 `Owner == 자신` 인 적 투사체를 모두 지우고(`on_end` 장판 없이), 지운 자리 중 앞 `rules.enemies.barrage.clear_fx_max`(24)곳에 해당 탄의 `hit_effect`. `sequence`(③).
@@ -3328,7 +3329,7 @@ public sealed class ShopState
 
 ⑦ **돌진 몸통 `DashBody`**(WP4 static 도우미 — `charge`(일반 적)·`dash`(패턴 동작) 공용, 기획 8.3 V19·9.5):
 - 그림: 달리는 단계에 들어갈 때 `Anim.Play(Attack, loop: true, rate = anim_speed)`, 틱마다 `AdvanceClip`(행동 중에는 8번 `Finish` 가 클립을 돌리지 않으므로 이 도우미가 돌린다). 예고(멈춤) 단계는 지금 그대로.
-- 닿음: 틱마다 `MathX.DistanceSqToSegment(hero.Pos, self.PrevPos, self.Pos) ≤ (Contact + 4)²` 이면 한 번(`ActionState.Hit`, 돌진 하나에 한 번) — 지난 틱 이동 선분이라 빠른 돌진(440px/s = 틱 7.3px)이 주인공을 건너뛰어도 맞는다. 원인은 지금처럼 `DamageCause.Body`.
+- 돌진하는 동안 `CollisionSystem.ResolveHero`에서 주인공과 돌진하는 적 사이의 밀어내기만 생략한다. 벽과 다른 적의 충돌은 유지한다. `DashBody.Step`이 직전 이동 선분(`ActionState.From`에서 현재 위치까지)과 목표 사이의 거리가 `Contact + 4` 이내이고 사선이 트였을 때 돌진당 한 번만 `DamageCause.Charge` 피해를 요청한다.
 - `dash` 새 매개변수: `chain`(1), `chain_pause`(0.45 — 둘째부터 이만큼 서서 줄 예고), `reaim`(true — 둘째부터 그때 주인공 쪽), `tail`(선택 `{ "projectile", "every": 48, "speed", "damage", "range" }` — 지난 꼬리 자리(`ActionState.Point`)에서 `every` 이상 움직였으면 양옆 ±90° 한 발씩, 생성 금지 규칙), `end_slam`(선택 `{ "radius", "damage", "effect" }` — **마지막** 돌진의 줄 예고가 시작되는 틱에 끝 자리 = `PlacementResolver.Throw(nav, 자리, 방향, speed × time, 몸 반경)` 에 원 예고 + `BlastSpec`, 예고 시간 = 남은 줄 예고 + `time` + 0.15).
 - 상태: `ActionState.Count`(몇 번째 돌진), `ActionState.Sub`(0 줄 예고 / 1 달림), `T`, `Point`, `Hit`. 둘째부터의 줄 예고는 `TelegraphSpawn(Line)`(① 과 같은 폭·길이). 막힘(0.1s 뒤 `MoveBlockedTime > 0.05`)은 그 돌진만 끝냄.
 - `charge` 는 매개변수를 바꾸지 않는다(데이터 그대로 — 그림·판정만 바뀜).

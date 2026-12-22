@@ -133,6 +133,9 @@ public struct ActionState
     public EntityId Target;
     /// <summary>이번 동작이 피해를 한 번 냈음(돌진 닿음).</summary>
     public bool Hit;
+    /// <summary>예고 때 정한 이번 돌진의 전체 길이(px)와 남은 선회각(도). 연속 돌진은 매번 새로 정한다.</summary>
+    public float DashLength;
+    public float DashTurnLeft;
     /// <summary>이 행동이 만드는 투사체가 시야 조건을 지켜야 함(<c>shoot_projectile</c>·<c>clear_sight</c> 패턴 — <c>EnemyProjectileSpawn.SightGated</c>).</summary>
     public bool SightGated;
     /// <summary>패턴 이벤트 프레임의 틱(v0.9.4, 6.20 ① — <c>barrage</c> 파도 k 의 틱 = 이것 + round(k × interval / Dt), 상태 없음).</summary>
