@@ -107,12 +107,13 @@ public sealed class FxSystem : IWorldBound
             if (e.Def.Light is { Fx: LightFx.Embers } && e.Def.Shake is not null)
             {
                 var radius = e.Radius > 0f ? e.Radius : 48f;
-                // 메테오의 균열은 피해 구역과 함께 사라져야 하므로 영구 균열과 검댕은 생략한다.
+                // 메테오의 균열은 피해 구역과 함께 사라져야 하므로 영구 균열은 생략한다. 식은 그을음만 잠시 남긴다.
                 var meteor = e.Def.Id == MeteorArt.ImpactId;
                 Reactions.Blast(e.Pos, radius, now, fracture: !meteor);
                 Reactions.ContactAt(e.Pos, radius, now, true);
                 // 파이어볼은 석판 균열과 파편만 남긴다.
-                if (!meteor && e.Def.Id != LavaImpactId)
+                if (meteor) Marks.AddScorch(e.Pos, radius, now, life: 11f);
+                else if (e.Def.Id != LavaImpactId)
                     Marks.AddScorch(e.Pos, e.Radius > 0f ? e.Radius : 40f * (e.Scale > 0f ? e.Scale : 1f), now);
             }
             else if (e.Def.Light is { Fx: LightFx.Frost } || e.Def.Procedural == FrostNovaArt.Impact)

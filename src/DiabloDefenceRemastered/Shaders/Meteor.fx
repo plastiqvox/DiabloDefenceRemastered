@@ -76,38 +76,60 @@ float4 TargetPS(VSOut i) : COLOR0
     return float4(float3(1.29,0.28+Progress*0.27,0.044)*hot,saturate(shade+hot)) * i.Color;
 }
 
-// 돌마다 높이와 기울기를 따로 두고, 가장 가까운 세 돌의 거리로 틈과 접점을 찾는다.
-float4 Slab(float2 p, out float2 toCenter)
+// VolumeFire.fx 와 같은 불색
+float3 Blaze(float t)
 {
-    float2 cell = floor(p);
-    float2 f = frac(p);
-    float3 d = 8.0;
-    float height = 0.0;
-    float grain = 0.0;
-    toCenter = 0.0;
+    float3 c = lerp(float3(0.17, 0.028, 0.010), float3(0.44, 0.070, 0.018), smoothstep(0.02, 0.26, t));
+    c = lerp(c, float3(0.86, 0.27, 0.052), smoothstep(0.22, 0.46, t));
+    c = lerp(c, float3(1.16, 0.60, 0.17), smoothstep(0.42, 0.68, t));
+    return lerp(c, float3(1.52, 1.18, 0.60), smoothstep(0.66, 0.98, t));
+}
+
+// 충돌로 깨진 석판 한 장. f 는 바닥 좌표(화면 세로의 2배)다. 가운데 조각은 잘고 바깥 조각은 방사형으로 길다.
+// 가장 가까운 두 중심의 수직이등분선까지 재므로 조각의 변이 곧고 모서리가 날카롭다.
+#define BREAK_REACH 2.05
+#define BREAK_COUNT 4.1
+float Plate(float2 f, out float2 center, out float3 rnd)
+{
+    float r = max(length(f), 0.03);
+    float squeeze = pow(r / BREAK_REACH, 0.62) * BREAK_COUNT / r;
+    float2 q = f * squeeze + 0.5;
+    float2 cell = floor(q);
+    float2 at = q - cell;
+    float2 key = cell + floor(Seed * float2(61.0, 47.0));
+    float2 a = 0.0, b = 0.0;
+    float da = 64.0, db = 64.0;
+    rnd = 0.0;
     [loop] for (int y = -1; y <= 1; ++y)
     {
         [unroll] for (int x = -1; x <= 1; ++x)
         {
-            float2 offset = float2(x, y);
-            float3 k = frac((cell + offset).xyx * float3(0.1031,0.1030,0.0973));
+            float2 o = float2(x, y);
+            float3 k = frac((key + o).xyx * float3(0.1031, 0.1030, 0.0973));
             k += dot(k, k.yzx + 33.33);
-            float3 rnd = frac((k.xxy + k.yzz) * k.zyx);
-            float2 delta = offset + 0.045 + rnd.xy * 0.91 - f;
-            float v = dot(delta, delta);
-            if (v < d.x)
-            {
-                toCenter = delta;
-                height = 0.14 + rnd.z * 0.69 + dot(delta, rnd.xy - 0.5) * 0.68;
-                grain = rnd.x;
-            }
-            d.z = min(d.z, max(d.y, v));
-            d.y = min(d.y, max(d.x, v));
-            d.x = min(d.x, v);
+            float3 h = frac((k.xxy + k.yzz) * k.zyx);
+            float2 d = o + 0.07 + h.xy * 0.86 - at;
+            float v = dot(d, d);
+            float first = step(v, da);
+            float second = (1.0 - first) * step(v, db);
+            b = lerp(lerp(b, d, second), a, first);
+            db = lerp(lerp(db, v, second), da, first);
+            a = lerp(a, d, first);
+            da = lerp(da, v, first);
+            rnd = lerp(rnd, h, first);
         }
     }
-    d = sqrt(d);
-    return float4(d.y - d.x, 1.0 - smoothstep(0.04, 0.31, d.z - d.x), saturate(height), grain);
+    float2 c = q + a - 0.5;
+    float cr = max(length(c), 0.02);
+    center = c / cr * BREAK_REACH * pow(cr / BREAK_COUNT, 1.0 / 0.62);
+    float edge = (db - da) * 0.5 / max(length(b - a), 0.05) / (squeeze * 0.82);
+    // 안쪽 판의 절반 남짓은 가운데에서 뻗는 결을 따라 한 번 더 갈라져 모난 조각이 섞인다. 두 쪽은 높이와 기울기가 다르다.
+    float turn = (rnd.x - 0.5) * 1.7;
+    float2 grain = float2(cos(turn), sin(turn)) / max(length(center), 0.05);
+    float v = dot(f - center, float2(-center.y * grain.x - center.x * grain.y, center.x * grain.x - center.y * grain.y)) + (rnd.y - 0.5) * 0.12;
+    float split = step(rnd.z, 0.58) * step(length(center), 1.45);
+    rnd = lerp(rnd, frac(rnd * 5.7 + step(0.0, v) * float3(0.37, 0.61, 0.53)), split);
+    return lerp(edge, min(edge, abs(v)), split);
 }
 
 texture StoneTexture;
@@ -151,95 +173,125 @@ float4 VaporPS(VSOut i) : COLOR0
     return smoke * (fade * cover) * i.Color;
 }
 
+// 빛 합성까지 끝난 바닥 그림. 깨진 조각이 이 그림을 그대로 싣고 꺼지거나 들린다.
+texture SceneTexture;
+float HasScene, Unit;   // Unit = 피해 반경(월드 px)
+sampler2D SceneSampler : register(s4) = sampler_state
+{
+    Texture = <SceneTexture>;
+    MinFilter = Linear; MagFilter = Linear; MipFilter = Point;
+    AddressU = Clamp; AddressV = Clamp;
+};
+
+// 깨진 판의 윗면 높이. 바닥이 0, 단위는 피해 반경이다.
+float Slab(float2 f, float2 center, float3 rnd, float lift, out float2 tilt)
+{
+    float rc = length(center);
+    float2 dir = center / max(rc, 0.05);
+    float inner = 1.0 - smoothstep(0.30, 1.05, rc);
+    float rim = exp(-(rc - 1.18) * (rc - 1.18) * 7.0);
+    float far = 1.0 - smoothstep(1.25, 1.95, rc);
+    // 가운데는 꺼지며 안쪽으로 기울고, 둘레는 안쪽 끝이 들려 바깥으로 젖혀진다.
+    float height = -0.115 * inner - 0.12 * (1.0 - smoothstep(0.32, 0.62, rc + rnd.x * 0.22)) + 0.060 * rim + (rnd.z - 0.5) * 0.085 * far;
+    tilt = (dir * (0.11 * inner - 0.10 * rim) + (rnd.xy - 0.5) * 0.15 * far) * lift;
+    return height * lift + dot(tilt, f - center);
+}
+
 float4 CraterPS(VSOut i) : COLOR0
 {
     if (Occlude > 0.5)
         clip(0.5 - tex2Dlod(GroundSampler, float4((i.World - Camera) / ViewSize, 0, 0)).a);
     float2 p = (i.Tex - 0.5) * 4.6;
-    float radius = length(p);
-    clip(2.20 - radius);
-    float3 n = Noise(float3(p * 0.53, Seed * 13.0));
-    float3 grit = Noise(float3(p * 1.81, Seed * 6.0));
-    float r = radius + n.b * 0.19 + grit.g * 0.065;
-    float2 scale = float2(1.78, 2.76) / (1.0 + 0.11 * p.y);
-    float2 warp = n.xy * 0.54 + grit.xy * 0.081;
-    float2 q = p * scale + warp + Seed * 17.0;
+    float span = length(p * float2(1.0, 2.0));
+    clip(2.45 - span);
+    float secs = Progress * 3.0;
+    float3 n = Noise(float3(p * float2(0.42, 0.84), Seed * 13.0));
+    float3 grit = Noise(float3(p * float2(1.55, 3.1), Seed * 6.0));
 
-    // 깨진 영역은 돌판 단위로 끊는다. 길게 갈라지는 방향과 빠진 조각은 착탄마다 다르다.
-    float2 delta;
-    float4 base = Slab(q, delta);
-    float2 center = p + (delta + warp) / scale;
-    float2 axis = float2(cos(Seed * 6.2832), sin(Seed * 6.2832));
-    float along = dot(center, axis);
-    float reach = length(center - axis * along * 0.29) + (base.w - 0.5) * 0.54;
-    float extent = lerp(reach, r, 0.24) + grit.g * 0.055;
-    float outline = 1.0 - smoothstep(1.08, 1.39, extent);
-    // 일부 금만 돌판 바깥으로 더 뻗는다.
-    float split = (1.0 - smoothstep(0.0, 0.082, base.x)) * (1.0 - smoothstep(1.30, 1.75, extent));
-    float reachMask = max(outline, split * 0.84) * (1.0 - smoothstep(1.85, 2.19, radius));
-    float front = 1.95 * smoothstep(0.0, 0.27, Progress);
-    float open = smoothstep(r - 0.17, r + 0.17, front + n.g * 0.18);
-    float cool = smoothstep(0.845, 1.0, Progress + 0.033 * max(0.0, extent) + 0.021 * n.r);
-    float hotZone = 1.0 - smoothstep(0.98, 1.15 + 0.19 * n.b + 0.09 * (base.w - 0.5), radius);
-    float mask = open * (1.0 - cool) * max(reachMask, hotZone);
-    clip(mask - 0.002);
-
-    // 등각 시선을 따라 솟은 돌, 가라앉은 돌, 맨 아래 용암 순으로 만난다.
-    // 균열이 닫힐 때는 엇갈린 단차도 바닥으로 돌아온다.
-    float depth = mask * (0.43 + n.b * 0.21);
-    // 장판 수명 동안 한 번만 차오른다. 높은 곳까지 물이 닿는 시점은 거리와 지형에 따라 달라진다.
-    float2 flow = axis * Progress + n.xy * 0.36;
-    float3 stream = Noise(float3(p * 0.96 - flow * 0.68, Seed * 13.0 + Progress * 0.66));
-    float3 ripple = Noise(float3(p * 2.21 + stream.xy * 0.46 - flow * 1.33, Seed + Progress * 0.91));
-    float delay = 0.074 * radius + 0.045 * n.g;
-    float surge = smoothstep(0.045, 0.46, Progress - delay) * (1.0 - smoothstep(0.58, 0.98, Progress + delay * 0.55));
-    float level = mask * hotZone * (0.09 + 0.025 * stream.r + surge * (0.32 + n.g * 0.14 + stream.g * 0.055));
-    float surfaceZ = 0.0;
-    float4 slab = 0.0;
-    float side = 0.0;
-    float gap = 0.0;
-    float hit = 0.0;
-    [loop] for (int k = 0; k < 8; ++k)
-    {
-        float z = 1.0 - k / 7.0;
-        slab = Slab(q + float2(0.0, (z - 0.44) * depth), delta);
-        float width = (0.10 + slab.y * 0.086 + n.b * 0.076 + grit.r * 0.038) * mask * (0.25 + 0.75 * hotZone);
-        gap = slab.x - width;
-        float h = slab.z - 0.15 * (1.0 - smoothstep(0.0, 0.16, gap)) + grit.b * 0.054;
-        if (gap > 0.0 && z <= h)
-        {
-            side = smoothstep(0.115, 0.24, h - z);
-            surfaceZ = lerp(h, z + 0.065, side);
-            hit = 1.0;
-            break;
-        }
-    }
-
-    // 흐르는 용암의 결을 살리고, 갈라진 틈이 만나는 곳과 넘치는 가장자리를 밝힌다.
-    float pulse = 0.5 + 0.5 * sin(Progress * 8.6 + n.r * 3.3 - r * 3.4);
-    float wave = Noise(float3(p * 0.51, Seed + Progress * 1.31)).r;
+    // 충돌 순간 판이 크게 튀었다가 주저앉는다. 피해 구역이 끝나면 단차와 틈이 함께 닫힌다.
+    float close = 1.0 - smoothstep(0.88, 1.0, Progress);
+    float open = smoothstep(0.0, 0.016, Progress) * close;
+    float lift = open * (1.0 + 0.85 * exp(-secs * 7.5) * cos(secs * 20.0));
     float beat = smoothstep(0.0, 0.06, TickAge) * (1.0 - smoothstep(0.06, 0.38, TickAge));
-    float fold = abs(stream.r + ripple.g * 0.44 + grit.r * 0.08);
-    float ridge = 1.0 - smoothstep(0.012, 0.088, fold);
-    float heat = saturate(0.25 + 0.40 * pulse + wave * 0.26 + slab.y * 0.21 - r * 0.07 - cool * 0.64
-                          + beat * 0.075 + surge * 0.14 + 0.53 * stream.b + 0.41 * ripple.r + ridge * 0.23);
-    float3 lava = lerp(float3(0.38,0.018,0.004), float3(1.43,0.23,0.008), smoothstep(0.08,0.68,heat));
-    lava = lerp(lava, float3(1.92,1.14,0.14), smoothstep(0.64,1.0,heat));
-    float margin = surfaceZ - level;
-    float spill = smoothstep(-0.035, 0.024, -margin) * hotZone * mask;
-    float rim = max(exp(-max(gap, 0.0) * 10.0), exp(-abs(margin) * 13.0) * hotZone);
-    lava += float3(0.51,0.24,0.034) * exp(-abs(margin) * 36.0) * hit * surge;
-    hit *= 1.0 - spill;
-    float bevel = smoothstep(0.0, 0.11, gap);
-    float top = (0.38 + 0.90 * slab.z + 0.55 * slab.w + 0.54 * grit.b) * (0.56 + 0.44 * bevel);
-    float grain = tex2D(StoneSampler, p * 0.13 + slab.w * 0.47 + Seed).g;
+    // 실제 피해 구역은 월드 좌표의 원이다. 구덩이는 바닥에 눕히고, 붉은 실금으로 원의 끝까지 알린다.
+    float zone = 1.0 - smoothstep(0.93, 1.09, length(p) + 0.10 * n.b);
+    // 맞은 순간 가장 뜨겁고 가장자리부터 식는다. 실금에는 끝날 때까지 붉은 기운이 남는다.
+    float heat = 0.37 + 0.73 * exp(-secs * (0.62 + 0.50 * smoothstep(0.4, 1.6, span))) + 0.10 * beat;
+    heat *= 1.0 - smoothstep(0.85, 0.985, Progress);
+    // 가운데는 웅덩이가 가라앉고, 바깥 틈에는 용암이 윗면 가까이 비집고 올라와 있다.
+    float level = lerp(-0.105 - 0.055 * (1.0 - exp(-secs * 1.1)), -0.030, smoothstep(0.55, 1.25, span + n.g * 0.3));
+
+    // 위에서 아래로 내려가며 처음 만나는 판을 찾고, 그 사이를 다시 좁힌다.
+    float2 center = 0.0, tilt = 0.0;
+    float3 rnd = 0.0;
+    float before = 0.18, surface = -0.4, edge = 0.0, width = 0.0, top = 0.0, hit = 0.0;
+    [loop] for (int k = 0; k < 26; ++k)
+    {
+        float z = hit > 0.5 ? (before + surface) * 0.5 : 0.162 - k * 0.018;
+        float2 f = float2(p.x, (p.y + z) * 2.0);
+        float2 c, t;
+        float3 h;
+        float e = Plate(f, c, h);
+        float y = Slab(f, c, h, lift, t);
+        float reach = smoothstep(0.0, 0.5, 2.0 - length(f) + n.r * 1.5 + 0.35 * zone);
+        float w = open * reach * max(lerp(0.008, 0.040, 1.0 - smoothstep(0.45, 1.6, length(c))) * (0.45 + h.y), 0.027 * zone);
+        float inside = step(w, e) * step(z, y + 0.0005);
+        before = lerp(z, before, inside);
+        surface = lerp(surface, z, inside);
+        center = lerp(center, c, inside);
+        tilt = lerp(tilt, t, inside);
+        rnd = lerp(rnd, h, inside);
+        edge = lerp(edge, e, inside);
+        width = lerp(width, w, inside);
+        top = lerp(top, y, inside);
+        hit = max(hit, inside);
+    }
+    // 윗면보다 한참 아래에서 만났으면 틈을 지나 옆면에 닿은 것이다.
+    float side = smoothstep(0.006, 0.014, top - surface);
+
+    // 얕은 곳부터 검은 딱지가 앉고, 남은 틈이 붉게 버틴다.
+    float2 pool = float2(p.x, (p.y + level) * 2.0);
+    float2 drift = float2(cos(Seed * 6.2832), sin(Seed * 6.2832)) * secs * 0.045;
+    float3 stream = Noise(float3(pool * 0.52 - drift, Seed * 9.0 + secs * 0.05));
+    float3 ripple = Noise(float3(pool * 1.35 + stream.xy * 0.55 - drift * 1.7, Seed + secs * 0.08));
+    float vein = 1.0 - smoothstep(0.0, 0.10 + 0.16 * heat, abs(stream.g + ripple.r * 0.42));
+    float melt = heat * (1.04 - 0.12 * length(pool)) + 0.55 * ripple.b * (0.35 + heat) + 0.22 * vein - 0.10;
+    float skin = smoothstep(-0.10, 0.12, stream.b * 0.9 + ripple.g * 0.55 + 0.40 - heat * 0.72) * (1.0 - 0.88 * vein);
+    skin *= 1.0 - smoothstep(0.9, 1.4, span);
+    float3 lava = lerp(Blaze(saturate(melt)), float3(0.052, 0.031, 0.024) * (0.7 + ripple.b) + Blaze(heat * 0.35) * 0.20, skin * 0.92);
+    lava = lerp(float3(0.016, 0.013, 0.012), lava, zone);
+    hit *= 1.0 - step(surface, level) * zone;
+
+    // 판 윗면은 원래 바닥을 그대로 옮겨 온 그림이다. 밀려난 만큼 되짚어 읽는다.
+    float far = 1.0 - smoothstep(1.25, 1.95, length(center));
+    float2 push = center / max(length(center), 0.05) * (0.030 + 0.050 * rnd.z) * far * lift;
+    float2 from = i.World + (float2(0.0, surface * (1.0 - side)) - push * float2(1.0, 0.5)) * Unit;
+    float busy = tex2Dlod(GroundSampler, float4((from - Camera) / ViewSize, 0, 0)).a;
+    from = lerp(from, i.World, step(0.5, busy));
+    float grain = tex2D(StoneSampler, p * 0.13 + rnd.xy + Seed).g;
     float rock = lerp(1.0, clamp((grain - 0.45) * 3.6 + 1.0, 0.42, 1.79), HasStone);
-    float3 stone = float3(0.146,0.137,0.136) * rock * lerp(top, 0.21 + 0.14 * grit.r, side);
-    stone += hotZone * float3(0.88,0.169,0.013) * rim * (0.30 + 0.81 * heat) * (0.63 + side * 0.51);
-    stone += hotZone * float3(0.49, 0.105, 0.011) * (0.12 + 0.26 * beat) * (0.29 + 0.71 * exp(-max(gap, 0.0) * 4.0));
-    lava = lerp(float3(0.026,0.020,0.017), lava, hotZone);
-    float a = mask * lerp(1.0, saturate(0.74 + 0.24 * side + 0.21 * rim + 0.09 * grit.r), hit);
-    return float4(lerp(lava, stone, hit) * a, a) * i.Color;
+    float3 here = tex2Dlod(SceneSampler, float4((i.World - Camera) / ViewSize, 0, 0)).rgb;
+    float3 slab = lerp(float3(0.146, 0.137, 0.126) * rock, tex2Dlod(SceneSampler, float4((from - Camera) / ViewSize, 0, 0)).rgb, HasScene);
+    float broken = open * (1.0 - smoothstep(1.55, 2.1, span + n.g * 0.5));
+    float relief = 1.0 + broken * clamp(dot(tilt, float2(4.2, 3.4)), -0.55, 0.75);
+    float bevel = 1.0 - smoothstep(0.0, 0.055, edge - width);
+    // 깨진 모서리는 군데군데 이가 빠져 밝은 속살이 드러난다.
+    relief *= 1.0 + broken * bevel * (0.55 * saturate(0.4 + 2.2 * grit.r) - 0.24);
+    float soot = open * (1.0 - smoothstep(0.35, 1.75, span + n.r * 1.1 + grit.g * 0.35));
+    float shade = lerp(1.0, 0.42 + 0.58 * smoothstep(-0.16, 0.02, surface), broken) * lerp(1.0, 0.40, soot);
+    float3 stone = slab * relief * shade;
+
+    // 판의 옆면은 어두운 돌 단면이다. 용암빛은 틈 바닥에 닿은 아래쪽에만 든다.
+    float below = exp(-max(surface - level, 0.0) * 26.0);
+    float3 cut = lerp(here * 0.34, float3(0.050, 0.042, 0.037), 0.45) * rock * (0.7 + 0.8 * saturate(0.5 + grit.b));
+    cut += zone * Blaze(saturate(heat * (0.35 + 0.65 * below) + 0.10 * grit.r)) * below * saturate(heat * 2.6);
+    stone += zone * float3(0.80, 0.215, 0.038) * heat * open
+           * (0.55 * exp(-max(edge - width, 0.0) * 17.0) + 0.20 * smoothstep(0.02, -0.14, surface)) * (0.55 + 0.9 * saturate(0.5 + grit.g));
+    float3 col = lerp(lava, lerp(stone, cut, side), hit);
+
+    float a = 1.0 - smoothstep(0.94, 1.0, Progress);
+    a *= lerp(max(broken, zone * open), 1.0 - smoothstep(2.25, 2.45, span), HasScene);
+    return float4(col * a, a) * i.Color;
 }
 
 // 본체에서 떨어져 나가는 불꽃과 연기. 위로 갈수록 흐름이 느려지며 넓게 흩어진다.
@@ -379,6 +431,32 @@ float4 SmokePS(VSOut i) : COLOR0
     return smoke * edge * cover * i.Color;
 }
 
+// 튄 돌 밑의 접지 그늘
+float4 ContactPS(VSOut i) : COLOR0
+{
+    float2 p = i.Tex * 2.0 - 1.0;
+    float a = saturate(1.0 - dot(p, p));
+    return float4(0.0, 0.0, 0.0, a * sqrt(a) * Cover(i.World)) * i.Color.a;
+}
+
+// 돌이 떨어진 자리에서 낮게 밀려나는 바닥 먼지. 가운데부터 비고 바깥 고리가 뭉게뭉게 흩어진다.
+float4 DustPS(VSOut i) : COLOR0
+{
+    float t = Progress;
+    float2 p = (i.Tex - 0.5) * float2(2.0, 2.0);
+    float open = 1.0 - exp(-4.6 * t);
+    float3 n = Noise(float3(p * float2(0.62, 0.50) / (0.55 + 0.45 * open) + float2(0.0, t * 0.10), Seed * 17.0));
+    float3 fine = Noise(float3(p * float2(1.45, 1.20) + n.xy * 0.35, Seed * 5.0 + t * 0.2));
+    float r = length(p * float2(1.0, 1.25)) + n.r * 0.42 + fine.g * 0.20;
+    float edge = 0.20 + 0.60 * open;
+    float body = (1.0 - smoothstep(edge - 0.26, edge + 0.06, r)) * lerp(1.0, smoothstep(edge - 0.95, edge - 0.20, r), t);
+    float a = body * saturate(0.55 + 1.3 * fine.r + 0.7 * n.b) * pow(saturate(1.0 - t), 1.35) * 0.95;
+    a *= 1.0 - smoothstep(0.78, 1.0, max(abs(p.x), abs(p.y)));
+    a *= Cover(i.World);
+    float3 dust = float3(0.345, 0.285, 0.228) * (0.60 + 0.80 * saturate(0.5 + n.g - p.y * 0.35));
+    return float4(dust * a, a) * i.Color.a;
+}
+
 // 깊이 메시를 쓸 수 없는 2D 화면용 운석.
 float4 CorePS(VSOut i) : COLOR0
 {
@@ -396,4 +474,6 @@ technique Plume { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); Pixe
 technique Ignition { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL IgnitionPS(); } };
 technique Impact { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL ImpactPS(); } };
 technique Smoke { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL SmokePS(); } };
+technique Contact { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL ContactPS(); } };
+technique Dust { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL DustPS(); } };
 technique Core { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL CorePS(); } };

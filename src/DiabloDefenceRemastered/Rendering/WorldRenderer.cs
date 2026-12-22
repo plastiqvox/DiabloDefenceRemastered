@@ -581,7 +581,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _blood.DrawFractures(batch, prim.Pixel, Fx.Reactions, f, (tick + _alphaInterp) * World.Dt,
                 toTarget, stoneGround, stoneNormals, _light.LightRT);
         if (_shaderLight?.GroundRT is { } floorMask)
-            _meteors?.DrawFissures(batch, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), floorMask, cam, world.ViewSize);
+            _meteors?.DrawFissures(batch, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), floorMask, cam, world.ViewSize, _worldRT);
         _enemyMagic.Draw(batch, prim, toTarget, new Int2(_worldRT!.Width, _worldRT.Height),
             _shaderLight?.GroundRT, cam, world.ViewSize, (f.StageTick + _alphaInterp) * World.Dt, vista?.Edge ?? default);
         _rotAcid?.Draw(batch, prim.Pixel, toTarget, new Int2(_worldRT!.Width, _worldRT.Height),
@@ -4061,7 +4061,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             }
             if (_volumeFire?.AddExplosion(fx, (f.StageTick - fx.Event.Tick + _alphaInterp) * World.Dt) == true) continue;
             if (_fireball?.AddImpact(fx, (f.StageTick - fx.Event.Tick + _alphaInterp) * World.Dt) == true) continue;
-            if (_meteors?.AddImpact(fx, (f.StageTick - fx.Event.Tick + _alphaInterp) * World.Dt, _volumeFire) == true) continue;
+            if (_meteors?.AddImpact(fx, (f.StageTick - fx.Event.Tick + _alphaInterp) * World.Dt, _volumeFire, f.World.Arena) == true) continue;
             if (_portal is not null && def.Light is { Fx: LightFx.Portal })
             {
                 var pAge = (f.StageTick - fx.Event.Tick + _alphaInterp) * World.Dt;
@@ -4143,7 +4143,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _fireSpells.Draw(batch, prim.Pixel, toTarget, targetSize, _shaderLight?.GroundRT, f.Camera, w.ViewSize);
         _inferno?.Draw(batch, toTarget, new Int2(_worldRT.Width, _worldRT.Height));
         _meteors?.DrawAir(batch, toTarget, new Int2(_worldRT.Width, _worldRT.Height), _room is not null ? _arena?.Iso : null, _room is not null ? DepthRead : null,
-            (f.StageTick + _alphaInterp) * World.Dt, _shaderLight?.GroundRT, f.Camera, w.ViewSize, f.HeroDraw, Art.RockSurface);
+            (f.StageTick + _alphaInterp) * World.Dt, _shaderLight?.GroundRT, _light?.LightRT, f.Camera, w.ViewSize, f.HeroDraw, Art.RockSurface);
         _blizzard?.DrawShards(batch, toTarget, new Int2(_worldRT.Width, _worldRT.Height), _room is not null ? _arena?.Iso : null, _room is not null ? DepthRead : null,
             _worldRT, prim.Pixel, _shaderLight?.GroundRT, f.Camera, w.ViewSize, (f.StageTick + _alphaInterp) * World.Dt);   // 3D 결정 굴절·바닥 서리(2026-12-02)
         _frostNova?.Draw(batch, prim.Pixel, w, _alphaInterp, toTarget, new Int2(_worldRT.Width, _worldRT.Height), _shaderLight?.GroundRT, f.Camera, w.ViewSize);

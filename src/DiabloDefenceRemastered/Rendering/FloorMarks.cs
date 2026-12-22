@@ -37,8 +37,8 @@ public sealed class FloorMarks
         _lastBlood.Clear();
     }
 
-    public void AddScorch(Vector2 pos, float effectRadius, float now) =>
-        Add(new FloorMark(FloorMarkKind.Scorch, pos, MathF.Max(ScorchMinRadius, effectRadius * ScorchRadiusMul), (float)_rng.NextDouble(), now));
+    public void AddScorch(Vector2 pos, float effectRadius, float now, float life = ScorchLife) =>
+        Add(new FloorMark(FloorMarkKind.Scorch, pos, MathF.Max(ScorchMinRadius, effectRadius * ScorchRadiusMul), (float)_rng.NextDouble(), now + life - ScorchLife));
 
     /// <summary>큰 타격이면 피 자국(같은 적은 <see cref="BloodGap"/> 초에 한 번). 크기는 잃은 체력 비율로.</summary>
     public void AddHit(EntityId target, Vector2 pos, float damage, float maxHp, bool crit, float now)

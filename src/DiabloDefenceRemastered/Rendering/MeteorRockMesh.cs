@@ -6,8 +6,8 @@ using XnaVector3 = Microsoft.Xna.Framework.Vector3;
 namespace DiabloDefenceRemastered.Rendering;
 
 /// <summary>
-/// 메테오 돌 3D. 방 메시와 투영·깊이를 맞추고, 파편은 방의 암석 질감을 공유한다.
-/// 본체와 큰 파편은 320면, 작은 돌조각은 80면을 쓴다. 파편의 법선은 인접한 면의 넓이에 따라 섞는다.
+/// 메테오 본체와 무덤지기·천장 낙석의 3D 돌. 방 메시와 투영·깊이를 맞추고, 낙석은 방의 암석 질감을 공유한다. 메테오에서 튀는 파편은 <see cref="MeteorDebris"/>.
+/// 본체와 큰 돌은 320면, 작은 돌조각은 80면을 쓴다. 낙석의 법선은 인접한 면의 넓이에 따라 섞는다.
 /// 떨어지는 동안 씨앗마다 다른 축으로 구른다. 질감은 <c>MeteorRock.fx</c> 가 바위 자체 좌표의 3D 잡음으로 — 현무암 바탕 + 빛나는 용암 틈.
 /// 좌표 = 등각 공간 (Tx, Ty, Z). 화면 반지름 r px 는 등각 반지름 r ÷ <see cref="PxPerIsoUnit"/>(구가 화면에서 둥글게 보이는 배율).
 /// </summary>

@@ -4,7 +4,7 @@
 //  바탕 = 검은 현무암(잡음으로 얼룩·결), 빛 = 왼쪽 위 주광 + 위쪽 불꼬리의 주황 빛 + 가장자리 테,
 //  갈라진 틈 = 잡음 등고선 0.5 근처의 가는 줄이 용암처럼 주황·노랑으로 빛남(땅에 가까울수록 = 열 높을수록 밝고 굵게, 살짝 맥동),
 //  녹은 자리 = 다른 잡음의 높은 곳이 붉게 달아오름. 빛 곱한 뒤(7층)에 그려 스스로 빛나는 틈이 블룸을 받는다.
-// 꼭짓점 Data: x = 세기(나타남·사라짐), y = 열(0..1), z = 파편 여부.
+// 꼭짓점 Data: x = 세기(나타남·사라짐), y = 열(0..1), z = 차가운 돌 여부(무덤지기·천장 낙석). 메테오에서 튀는 파편은 MeteorDebris.fx 가 그린다.
 #if OPENGL
     #define SV_POSITION POSITION
     #define VS_SHADERMODEL vs_3_0
@@ -100,8 +100,7 @@ float4 MainPS(VSOut input) : COLOR0
     float heat = input.Data.y;
     float3 L = input.Local;
 
-    // 작은 파편에 본체의 잔결을 그대로 쓰면 회전할 때 점처럼 번쩍인다.
-    // 큰 균열만 남기고 깨진 자리를 따라 열이 식으면서 돌이 드러나게 한다.
+    // 작은 돌에 본체의 잔결을 그대로 쓰면 회전할 때 점처럼 번쩍인다. 암석 질감과 굵은 얼룩만 남긴다.
     if (input.Data.z > 0.5)
     {
         // 회전 전 좌표로 세 방향에서 암석 질감을 입힌다. 돌마다 채취 위치가 다르다.
@@ -114,18 +113,9 @@ float4 MainPS(VSOut input) : COLOR0
                     + tex2D(RockSampler, uv.xy).rgb * w.z;
         float rough = VNoise(L * 1.85);
         float pores = lerp(rough, saturate((rock.g - 0.45) * 4.3 + 0.48), HasSurface);
-        float plate = VNoise(L * 0.87 + 11.7) - 0.5 + (rough - 0.5) * 0.31 + (pores - 0.5) * 0.095;
-        float dist = abs(plate);
-        float band = 0.007 + 0.063 * heat * heat;
-        float aa = clamp(fwidth(plate) * 0.48, 0.018, 0.095);
-        float vein = (1.0 - smoothstep(band - aa, band + aa, dist)) * smoothstep(0.12, 0.55, heat);
-        float edge = pow(1.0 - saturate(facing), 2.5);
         float light = 0.32 + 0.92 * saturate(dot(n, KeyDir));
         float3 stone = float3(0.26, 0.22, 0.19) * (0.21 + 1.38 * pores) * (0.48 + rough) * light;
-        stone += float3(0.81, 0.20, 0.034) * heat * (0.24 + 0.93 * pores)
-               * (0.42 * edge + 0.87 * exp(-dist * 11.0) + 0.34 * saturate(-n.z));
-        float3 melt = Lava(saturate(0.12 + 0.76 * heat - 4.5 * dist + (pores - 0.5) * 0.58)) * (0.55 + 0.84 * heat);
-        return float4(lerp(stone, melt, vein) * alpha, alpha);
+        return float4(stone * alpha, alpha);
     }
 
     // 바탕 현무암: 얼룩·결
