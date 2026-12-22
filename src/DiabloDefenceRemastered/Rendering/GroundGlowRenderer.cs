@@ -11,7 +11,7 @@ namespace DiabloDefenceRemastered.Rendering;
 /// <summary>
 /// 바닥 예고 불빛(2026-11-15 "붉은 궤적이 여전히 그림판으로 그린 느낌", "바닥에서 붉은 불빛이 나는 느낌으로" — <c>GroundGlow.fx</c>).
 /// 예고(<see cref="GroundLight"/>) 하나에 둘레까지 넉넉한 사각형 하나 — 원은 반경 × <see cref="CircleSpill"/>, 막대는 폭 × <see cref="BarSpill"/>·끝으로 폭만큼 더.
-/// 셰이더가 부드러운 모양·밝은 테·바깥 번짐·일렁임을 계산한다. 쓰는 곳: 빛 지도(필터 → 가산 — 둘레가 붉게 물듦), 7층 발광(바닥에서 올라오는 불빛).
+/// 셰이더가 돌 틈의 열기와 경계의 잉걸·낮은 불꽃을 계산한다(2026-12-23 — 이어진 테두리 선은 없음). 쓰는 곳: 빛 지도(필터 → 가산 — 둘레가 붉게 물듦), 7층 발광(바닥에서 올라오는 불빛).
 /// 셰이더를 못 읽으면 null(빛 지도는 예전 모양 텍스처로).
 /// </summary>
 public sealed class GroundGlowRenderer : IDisposable
@@ -62,11 +62,11 @@ public sealed class GroundGlowRenderer : IDisposable
             p["Camera"]?.SetValue(new XnaVector2(s.Camera.X, s.Camera.Y));
             p["RoomEdge"].SetValue(s.Edge);
             p["ViewSize"]?.SetValue(new XnaVector2(s.ViewSize.X, s.ViewSize.Y));
-            p["PxPerWorld"]?.SetValue(targetSize.X / s.ViewSize.X);
             p["GroundTexture"]?.SetValue(s.Ground);
             p["NormalTexture"]?.SetValue(s.Normal ?? s.Ground);
         }
         else p["Conform"]?.SetValue(0f);
+        p["PxPerWorld"]?.SetValue(toTarget.M11);   // 불꽃 높이와 경계 폭을 월드 px 로 재므로 늘 필요하다
         p["MatrixTransform"]?.SetValue(toTarget * Matrix.CreateOrthographicOffCenter(0, targetSize.X, targetSize.Y, 0, 0, -1));
         p["Time"]?.SetValue(time);
         p["Mode"]?.SetValue(filter ? 1f : 0f);

@@ -1,6 +1,6 @@
 // 바닥 예고 불빛 (2026-11-15 사용자 요청 "붉은 궤적이 여전히 그림판으로 그린 느낌", "바닥에서 붉은 불빛이 나는 느낌으로").
 // 예고 하나 = 둘레까지 넉넉한 사각형 하나. 텍스처 없이 픽셀마다 모양을 계산한다:
-//  반경과 반폭은 판정에 고정한다. 내부와 가장자리는 입체 잡음과 진행률을 따라 발광한다.
+//  반경과 반폭은 판정에 고정한다. 테두리 선은 긋지 않고, 돌 틈의 열기와 경계의 잉걸·낮은 불꽃으로 범위를 읽게 한다(2026-12-23).
 // Mode 0 = 가산(빛 지도·발광 — Tint × 값), 1 = 필터(빛 지도 곱하기 — (1 − Tint) × 값, 블렌드가 빛 × (1 − 이 값))
 // 정점 색: R = 진행, G = 일반 원 0 / 보스 폭발·돌진·탄·벽 0.2·0.4·0.6·0.8 / 관통 0.9 / 일반 막대 1, B = 막대 길이 비율 또는 원의 왕실 문장 여부, A = 세기
 // 바닥 면에 맞춤(2026-11-29 사용자 "스킬 붉은 궤적을 바닥 매쉬 면에 맞게", Conform = 1 — 셰이더 빛이면): 판정은 화면 거리라 모양은 그대로 두고, 칠하는 면을 바닥에 맞춘다.
@@ -28,6 +28,8 @@ float2 ViewSize;    // 월드 px
 float PxPerWorld;   // 타깃 px / 월드 px
 #define CIRCLE_SPILL 1.45
 #define BAR_SPILL 3.0
+#define HOT 7.0      // 7층 발광은 빛 지도 세기의 0.1 배로 그린다
+#define FLAME 3.4
 
 texture SpriteTexture;
 sampler2D SpriteSampler : register(s0) = sampler_state { Texture = <SpriteTexture>; };
@@ -87,57 +89,111 @@ float Noise(float2 p)
     return lerp(lerp(Hash(i), Hash(i + float2(1.0, 0.0)), u.x), lerp(Hash(i + float2(0.0, 1.0)), Hash(i + float2(1.0, 1.0)), u.x), u.y);
 }
 
-// 화염 주문과 같은 입체 잡음. 큰 소용돌이가 작은 불실의 경로를 휜다.
-// 판정까지의 거리는 왜곡하지 않고 테 안쪽에서만 불꽃을 움직인다.
-float3 Current(float2 q, float t)
+// 2026-12-23 사용자 "마법이펙트처럼", "인위적인것보다 자연스럽게". 모양을 선으로 긋지 않는다.
+// 석판 이음새에서 열기가 새어 나오고, 판정 경계에서는 잉걸과 낮은 불꽃이 들쭉날쭉 탄다.
+// 판정까지의 거리는 흔들지 않는다. 경계 안쪽 몇 px 의 밝기만 잡음으로 깎는다.
+
+// 잡음을 등각 바닥 좌표(세로 2배)에서 읽어 무늬가 바닥에 눕게 한다. x 큰 얼룩, y 잉걸 알갱이, z 중간 결
+float3 FloorNoise(float2 world)
 {
-    float3 curl = tex3Dlod(NoiseSampler, float4(q, t, 0)).rgb;
-    float3 fine = tex3Dlod(NoiseSampler, float4(q * 2.17 + curl.rg * .31, -t * 1.35, 0)).rgb;
-    float cloud = dot(curl, float3(.46,.29,.12)) + .13 * fine.r;
-    float thread = 1 - smoothstep(.008,.095,abs(cloud + .19 * fine.g - .595));
-    return float3(cloud, thread, fine.b);
+    float2 q = float2(world.x, world.y * 2) * .0062;
+    float3 slow = tex3Dlod(NoiseSampler, float4(q, Time * .07, 0)).rgb;
+    float3 fine = tex3Dlod(NoiseSampler, float4(q * 3.3 + slow.gb * .16, Time * .19 + .41, 0)).rgb;
+    return float3(slow.r * .50 + slow.g * .32 + fine.r * .18, fine.g * .55 + fine.b * .45, slow.b * .45 + fine.r * .55);
 }
 
-// 얇은 잔광은 석재 위에 남기고, 가장 뜨거운 마디와 불티만 블룸에 보낸다.
-float3 Kindle(float aura, float hot, float progress)
+// 이음새: 마주 보는 두 비탈이 서로를 향하는 골. 유닛·벽에 닿은 자리는 윤곽이 골로 잡히므로 뺀다.
+float Groove(float2 suv, float px)
 {
-    float finish = smoothstep(.73,1,progress);
-    float3 core = lerp(float3(1,.52,.14), float3(1,.84,.46), finish);
-    if (Tint.g > Tint.r) core = float3(.87,1,.23);
-    return Tint * aura + core * hot * lerp(.38, 2.85 + finish, Occlude);
+    float2 d = px / ViewSize;
+    float4 l = tex2Dlod(NormalSampler, float4(suv - float2(d.x, 0), 0, 0));
+    float4 r = tex2Dlod(NormalSampler, float4(suv + float2(d.x, 0), 0, 0));
+    float4 u = tex2Dlod(NormalSampler, float4(suv - float2(0, d.y), 0, 0));
+    float4 b = tex2Dlod(NormalSampler, float4(suv + float2(0, d.y), 0, 0));
+    return ((l.r - r.r) + (u.g - b.g)) * step(.70, min(min(l.b, r.b), min(u.b, b.b)));
 }
 
-float3 CircleSpell(float2 p, float2 world, float progress, bool seal)
+// 가는 골의 속불과 그 둘레로 배어 나온 빛
+float Seam(float2 suv)
 {
-    float r = length(p);
-    float edge = abs(r - 1);
-    float t = Time * .42 + progress * .36;
-    float2 spin = float2(-p.y,p.x);
-    float2 q = p * (.93 + .18*r) + spin * (.62*r - .31);
-    float sn, cs;
-    sincos(t,sn,cs);
-    q = q * cs + float2(-q.y,q.x) * sn;
-    float3 flow = Current(q + .13 * p * sin(5*r - t*4), .36*t);
-    float grain = Noise(world * .24);
-    float charge = progress * progress;
-    float heat = smoothstep(.28,.74,flow.x);
-    float sparkle = smoothstep(.73,.96,flow.z) * smoothstep(.55,.78,grain);
-    // 안쪽으로 말려 드는 불꽃과 바닥을 가로지르는 마력의 맥. 바깥 테는 고정.
-    float body = 1 - smoothstep(.965,1.005,r);
-    float flame = exp(-edge * lerp(26,3.6,heat));
-    float rim = exp(-edge * 73);
-    float wave = abs(r - (.08 + .86*progress) + .12*(flow.x-.5));
-    float pulse = exp(-wave * 18);
-    float mist = (.22 + heat) * (.31 + flow.y + .4*grain);
-    float aura = rim * (.8 + heat) + .32 * exp(-edge * 12)
-                + flame * (.16 + .65 * mist) * (1 - smoothstep(1,1.12,r));
-    float hot = rim * (.12 + heat * heat) + flame * body * (flow.y * heat + sparkle * 2);
-    if (!seal)
+    return saturate(smoothstep(.08, .26, Groove(suv, .6)) + .45 * smoothstep(.06, .22, Groove(suv, 1.5)));
+}
+
+// 판정 경계에서 안쪽으로 들어온 거리(월드 px, 밖은 음수)와 열기가 닿는 차례(0 먼저, 1 마지막)
+float2 Reach(float2 uv, bool circle, float lenFrac, float unitPx)
+{
+    if (circle)
     {
-        aura += body * (.065 + mist * (.15 + .28*charge + pulse*.61));
-        hot += body * ((pulse + .28*charge) * (heat*.52 + flow.y*.76) + sparkle*heat*2.7);
+        float r = length((uv * 2 - 1) * CIRCLE_SPILL);
+        return float2((1 - r) / unitPx, r);
     }
-    return Kindle(aura, hot * (.57 + .69*progress), progress);
+    float s = (uv.x - .5) / max(lenFrac, .001) + .5;
+    float aspect = 4 * lenFrac / max(1 - lenFrac, .001);
+    float y = (uv.y - .5) * BAR_SPILL * 2;
+    float d = length(float2(max(abs(s - .5) - .5, 0) * aspect, y));
+    return float2((1 - d) / unitPx, saturate(s));
+}
+
+// x = 돌에 비친 열기, y = 이음새와 잉걸의 불빛
+float2 Smolder(float2 world, float e, float reach, float progress, float seam)
+{
+    float3 n = FloorNoise(world);
+    float finish = smoothstep(.70, 1, progress);
+    float body = smoothstep(-.5, 6, e - 10 * saturate(n.z * 1.7 - .55));
+    float lit = smoothstep(-.18, .24, progress * 1.32 - reach - .95 * (n.x - .5));
+    float heat = lerp(.52, 1, lit) + .35 * finish;
+    float stain = smoothstep(.34, .68, n.x);
+    float coal = smoothstep(.52, .71, n.y);
+    // 가장자리는 이어진 선이 아니라 드문드문 살아 있는 잉걸이다
+    float brim = exp(-abs(e - 5) * .17) * smoothstep(-3, 2, e);
+    float head = exp(-abs(progress * 1.32 - reach - .95 * (n.x - .5)) * 7);
+    float aura = body * heat * (.30 + .34 * stain) + brim * (.16 + .40 * coal)
+               + .13 * exp(min(e, 0) * .11) * step(e, 0);
+    float hot = body * seam * (heat * (.52 + .85 * stain) + head * .9)
+              + body * coal * stain * lit * .34
+              + brim * (coal * coal * .42 + seam * .5);
+    return float2(aura, hot);
+}
+
+// 경계에 선 낮은 불꽃. 화면 픽셀에서 바닥까지 내려가며 경계를 찾고, 앞에 선 유닛 뒤로는 숨는다.
+float2 Licks(float2 uv, float2 uvPerWorld, float2 world, float standY, bool circle, float lenFrac, float unitPx, float progress)
+{
+    float cluster = tex3Dlod(NoiseSampler, float4(world.x * .0051, world.y * .0076, Time * .11 + .7, 0)).g;
+    float tall = lerp(2, 21, smoothstep(.42, .82, cluster)) * (.6 + .5 * progress);
+    float inset = 14 * tex3Dlod(NoiseSampler, float4(world.x * .012, world.y * .021, Time * .05, 0)).r;
+    float3 lick = tex3Dlod(NoiseSampler, float4(world.x * .025, world.y * .0078 + Time * .58, Time * .33, 0)).rgb;
+    float tongue = lick.g * .55 + lick.b * .45;
+    float best = 0, low = 0;
+    [unroll] for (int i = 0; i < 7; i++)
+    {
+        float h = i * 2.9 + 1;
+        float e = Reach(uv + uvPerWorld * h, circle, lenFrac, unitPx).x;
+        float k = exp(-abs(e - inset) * .30) * step(standY, world.y + h + 1);
+        float f = k * smoothstep(.0, .42, tongue - .36 - .46 * h / tall);
+        best = max(best, f);
+        low = max(low, f * (1 - h / tall));
+    }
+    return float2(best, low);
+}
+
+// 가는 탄도와 촉수 외곽: 돌이 갈라지며 드러난 실금. 바닥 잡음을 따라 휘고 군데군데 끊긴다.
+float2 Fissure(float2 uv, float2 world, float lenFrac, bool wall, float progress, float seam)
+{
+    float s = (uv.x - .5) / max(lenFrac, .001) + .5;
+    float aspect = 4 * lenFrac / max(1 - lenFrac, .001);
+    float y = (uv.y - .5) * BAR_SPILL * 2;
+    float3 n = FloorNoise(world * 1.7);
+    float live = lerp(wall ? .1 : .55, 1, smoothstep(.36, .62, n.y));
+    // 휩쓸기는 마디 양 끝의 밝기를 서로 보완해 이음새가 겹쳐 밝아지지 않게 한다. 탄도는 끝으로 갈수록 스러진다.
+    float taper = smoothstep(-.6, .6, (.5 - abs(s - .5)) * aspect);
+    if (!wall) taper *= 1.7 * smoothstep(0, .35, .35 + progress - s) * (1 - .6 * saturate(s));
+    // 탄도는 방향을 읽어야 하므로 거의 곧게 두고 굵기만 흔든다
+    float bend = wall ? (n.z - .5) * 7 : (n.x - .5) * 2.4;
+    float core = exp(-abs(y - bend) * (wall ? 1.9 : lerp(2.6, 1.1, n.y)));
+    float glow = exp(-abs(y) * .85);
+    float aura = taper * (glow * (.20 + .30 * n.x) + core * .35 * live) * (.6 + .6 * progress);
+    float hot = taper * (core * live * (.55 + .9 * progress) + glow * seam * .7);
+    return float2(aura, hot);
 }
 
 float Stroke(float2 p, float2 a, float2 b)
@@ -211,102 +267,81 @@ float3 RoyalSeal(float2 p, float2 world, float progress)
     return (float3(1,.143,.053)*ruby + float3(1,.65,.28)*gold) * (.83+.34*grit);
 }
 
-// 선분의 실제 반폭으로 정규화한다. 돌진·관통 사격은 양 끝까지 둥근 판정이며
-// 가는 탄도와 촉수 외곽은 선분마다 잘리지 않도록 빛의 꼬리를 짧게 남긴다.
-float3 PathSpell(float2 uv, float2 world, float lenFrac, float shape, float progress)
+// 식은 잉걸은 검붉고 뜨거울수록 창백한 금빛으로 간다. 독은 같은 결의 황록색.
+float3 Glow(float2 g, float progress)
 {
-    float s = (uv.x - .5) / max(lenFrac,.001) + .5;
-    float aspect = 4 * lenFrac / max(1 - lenFrac,.001);
-    float x = s * aspect;
-    float y = (uv.y - .5) * BAR_SPILL * 2;
-    float d = length(float2(max(abs(s-.5)-.5,0)*aspect, y));
-    float t = Time * .61 + progress*.73;
-    if (shape > .5 && shape < .85)
-    {
-        bool wall = shape > .7;
-        // 휩쓸기 조각은 바닥의 같은 위치에서 같은 불길을 읽는다.
-        // 마디 양 끝의 밝기를 서로 보완해 이음새에 점선이나 겹빛이 생기지 않게 한다.
-        float2 q = wall ? world*.018 + float2(-Time*.42,Time*.28) : float2(x*.038-t,y*.29);
-        float3 strand = Current(q, wall ? Time*.31 : t*.45);
-        float taper = smoothstep(-.6,.6,(.5-abs(s))*aspect);
-        float flick = smoothstep(.19,.73,strand.x);
-        float filament = exp(-abs(y + (strand.x-.5)*1.52)*3.9);
-        float spark = wall ? progress*progress : exp(-abs(s-(.12+.78*progress))*19);
-        float trail = exp(-abs(y)*1.56) * (.52 + flick + strand.y*.65);
-        float wisp = exp(-abs(y)*.86) * strand.y * flick;
-        return Kindle(taper * (trail + filament + wisp) * (.42 + .47*progress),
-                      taper * (filament*(.19 + flick*1.8*spark) + wisp*1.46),progress);
-    }
-
-    float3 w = Current(float2(x*.083 - t, y*.41 + sin(x*.78 - t*3)*.09), .33*t);
-    float edge = abs(d-1);
-    float rim = exp(-edge*23);
-    float body = 1 - smoothstep(.93,1.015,d);
-    float heat = smoothstep(.24,.76,w.x);
-    float plume = exp(-edge * (9 - heat*6));
-    float ember = smoothstep(.76,.98,w.z) * smoothstep(.34,.71,w.x);
-    float v = w.x + .56*w.y;
-    float aura = rim*(.74 + heat*.81) + plume * (.2 + .35*v);
-    float hot = rim*(.06 + .44*heat) + plume*body*(.55*w.y*heat+1.7*ember);
-    if (shape > .85 && shape < .95)
-    {
-        // 이셀라. 발사 0.2초 전 방향 고정과 함께 바깥 선이 금빛으로 변한다.
-        float charge = smoothstep(0,.82,progress);
-        float lock = smoothstep(.82,.86,progress);
-        float width = lerp(.055,1,charge) + (w.x-.5)*.25*sin(charge*3.14159);
-        float fill = 1 - smoothstep(width-.1,width+.035,d);
-        aura += fill*(.16 + .68*v) + exp(-abs(d-width)*14)*.47;
-        hot += exp(-d*11)*(1.04 + heat) + fill*(.56*w.y + heat*lock*.47) + rim*lock*1.6;
-    }
-    else
-    {
-        // 돌진 경로의 불길은 진행 방향으로 뻗고, 밝은 파두가 끝점에 도달할 때 발동한다.
-        float front = (s-progress)*aspect + .65*abs(y) + .34*(w.x-.5);
-        float wake = exp(-abs(front)*1.4);
-        float swept = 1 - smoothstep(-.45,.16,front);
-        aura += body * (.1 + v * (.12 + swept*.34 + wake*.65));
-        hot += body * (wake*(.39 + w.y + heat) + ember*1.9 + w.y*heat*.43*swept);
-    }
-    return Kindle(aura,hot,progress);
+    float finish = smoothstep(.73, 1, progress);
+    float warm = saturate(g.y * .85 + .45 * finish);
+    float3 core = Tint.g > Tint.r ? lerp(float3(.44,.58,.07), float3(.90,.95,.46), warm)
+                                  : lerp(float3(1,.30,.055), float3(1,.72,.32), warm);
+    return Tint * g.x * lerp(1, 3.0, Occlude) + core * g.y * lerp(.42, HOT, Occlude) * (1 + .35 * finish);
 }
 
 float4 MainPS(VSOut input) : COLOR0
 {
     float progress = input.Color.r;
     float bar = input.Color.g;
-    bool bossMark = bar > 0.1 && bar < 0.95;
+    float lenFrac = input.Color.b;
+    bool circle = bar < .3;
+    bool thin = bar > .5 && bar < .85;
+    bool bossMark = bar > .1 && bar < .95;
     float strength = input.Color.a * 4.0;   // 정점 알파 = 세기 / 4
     float2 uv = input.Tex;
-    float2 uvPerPx = ddy(input.Tex);   // 화면 아래로 타깃 1px 당 UV(분기 밖에서)
-    if (Conform > 0.5)
+    // 분기 밖에서: 화면 아래로 월드 1px 당 UV, 판정 단위(반경·반폭 = 1) / 월드 px
+    float2 across = ddx(input.Tex) * PxPerWorld;
+    float2 down = ddy(input.Tex) * PxPerWorld;
+    float unitPx = max(length(float2(across.y, down.y)) * 2 * (circle ? CIRCLE_SPILL : BAR_SPILL), .0005);
+    float2 screenUv = (input.World - Camera) / ViewSize;
+    float4 g = Conform > .5 ? tex2Dlod(GroundSampler, float4(screenUv, 0, 0)) : float4(0,0,0,0);
+    float standY = -100000;
+    bool skin = true;    // 바닥이거나 위를 향한 면
+    if (g.a > .5)
     {
-        float2 screenUv = (input.World - Camera) / ViewSize;
-        float4 g = tex2Dlod(GroundSampler, float4(screenUv, 0, 0));
-        if (g.a > 0.5)
-        {
-            float4 nt = tex2Dlod(NormalSampler, float4(screenUv, 0, 0));
-            float up = (nt.a > 0.5 && nt.b * 2.0 - 1.0 > 0.6) ? 1.0 : 0.0;
-            // 보스 문양은 빛 지도에서도 수직면을 제외한다. 같은 바닥 좌표가 벽 높이만큼 반복되는 현상을 막는다.
-            if ((Occlude > 0.5 || bossMark) && up < 0.5)
-                return float4(0, 0, 0, 1);
-            float groundY = (g.r * 255.0 * 256.0 + g.g * 255.0) / 16.0 - 512.0 + Camera.y;
-            uv += uvPerPx * ((groundY - input.World.y) * PxPerWorld);
-        }
+        float4 nt = tex2Dlod(NormalSampler, float4(screenUv, 0, 0));
+        skin = nt.a > .5 && nt.b * 2.0 - 1.0 > .6;
+        standY = (g.r * 255.0 * 256.0 + g.g * 255.0) / 16.0 - 512.0 + Camera.y;
+        uv += down * (standY - input.World.y);
     }
 
     // 지형 끝을 넘어간 광휘가 허공에 뜨지 않도록 한다.
     float2 room = RoomEdge.xy + input.World - Camera;
     if (Conform > .5 && RoomEdge.z > 0 && room.y + abs(room.x)*.5 > RoomEdge.z) return float4(0,0,0,1);
-    float3 light;
-    [branch] if (bar < .3)
+
+    float3 light = 0;
+    // 보스 문양은 빛 지도에서도 수직면을 제외한다. 같은 바닥 좌표가 벽 높이만큼 반복되는 현상을 막는다.
+    [branch] if (skin || (Occlude < .5 && !bossMark))
     {
-        float2 p = (uv*2-1)*CIRCLE_SPILL;
-        bool royal = input.Color.b > .5;
-        light = CircleSpell(p,input.World,progress,royal);
-        [branch] if (royal)
-            light += RoyalSeal(p,input.World,progress) * lerp(.52,1.15,Occlude);
+        // 앞 두 변 벽은 법선 길이가 0.75 라 바닥(.92~1)과 갈린다. 벽에는 비친 빛만 남기고 줄눈은 달구지 않는다.
+        float seam = 0;
+        [branch] if (Conform > .5 && g.a < .5)
+        {
+            float3 n = tex2Dlod(NormalSampler, float4(screenUv, 0, 0)).rgb * 2 - 1;
+            [branch] if (length(n) > .85) seam = Seam(screenUv);
+        }
+        float2 heat;
+        [branch] if (thin) heat = Fissure(uv, input.World, lenFrac, bar > .7, progress, seam);
+        else
+        {
+            float2 at = Reach(uv, circle, lenFrac, unitPx);
+            // 이셀라의 사격선은 처음부터 끝까지 한꺼번에 달궈지고, 방향이 고정되는 순간(발사 0.2초 전) 확 타오른다.
+            if (bar > .85 && bar < .95)
+            {
+                at.y = .55 * (1 - saturate(at.x * unitPx));
+                progress = lerp(progress * .72, 1, smoothstep(.81, .86, progress));
+            }
+            heat = Smolder(input.World, at.x, at.y, progress, seam);
+        }
+        light = Glow(heat, progress);
+        [branch] if (circle && lenFrac > .5)
+            light = light * .55 + RoyalSeal((uv*2-1)*CIRCLE_SPILL, input.World, progress) * lerp(.52,1.15,Occlude);
     }
-    else light = PathSpell(uv,input.World,input.Color.b,bar,progress);
+    [branch] if (Occlude > .5 && !thin)
+    {
+        float2 lick = Licks(input.Tex, down, input.World, standY, circle, lenFrac, unitPx, progress);
+        float3 tip = Tint.g > Tint.r ? float3(.36,.46,.04) : float3(1,.24,.035);
+        float3 root = Tint.g > Tint.r ? float3(.80,.86,.30) : float3(1,.63,.22);
+        light += (tip * lick.x + root * lick.y * lick.y * 1.3) * FLAME;
+    }
     light *= strength;
     return float4(Mode < .5 ? light : (1-Tint)*saturate(max(light.r,light.g)),1);
 }

@@ -4103,7 +4103,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         foreach (var fx in Fx.Effects)
             if (fx.Event.Def.Procedural is GraveArt.Impact or GraveArt.SkullImpact)
                 GraveArt.Burst(batch, prim, earth, fx.Event, (f.StageTick - fx.Event.Tick + _alphaInterp) * World.Dt);
-        // 예고 테두리 한 번 더(2px 선) — 벽 위에서도 범위가 보이게(7.3). 불빛 셰이더가 있으면 그 밝은 테가 대신한다(2026-11-15 "그림판으로 그린 느낌")
+        // 예고 테두리 한 번 더(2px 선) — 벽 위에서도 범위가 보이게(7.3). 불빛 셰이더가 있으면 경계의 잉걸과 불꽃이 대신한다(2026-11-15 "그림판으로 그린 느낌")
         if (_groundGlow is null)
         foreach (var t in f.GroundLights)
         {
