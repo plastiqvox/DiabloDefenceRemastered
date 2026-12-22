@@ -153,7 +153,7 @@
     },
     {
       "path": "own/sound/effects/arken_eye.wav",
-      "samples": 31805,
+      "samples": 24255,
       "rate": 44100,
       "channels": 1
     },
@@ -693,7 +693,13 @@
     },
     {
       "path": "own/sound/effects/soul_impact.wav",
-      "samples": 37044,
+      "samples": 28224,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/soul_impact2.wav",
+      "samples": 28224,
       "rate": 44100,
       "channels": 1
     },
@@ -981,7 +987,7 @@
     },
     {
       "path": "own/sound/effects/zombie_grab.wav",
-      "samples": 24741,
+      "samples": 28665,
       "rate": 44100,
       "channels": 1
     },

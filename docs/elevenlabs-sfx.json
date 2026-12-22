@@ -174,8 +174,8 @@
     },
     {
       "path": "own/sound/effects/arken_eye.wav",
-      "generation_id": "H5UyfXgYX8rs7yQyQAOY",
-      "sha256": "a2f742d48080c71908d272069cb08746ceb58152b52d8b9838220560229a523c"
+      "generation_id": "1pmQG9kdnJDbdHjlDt4L",
+      "sha256": "db64fa1263d329b62b311bce59f93616133ddaf8ea3a0d17f2c7146c1f3fbd6d"
     },
     {
       "path": "own/sound/effects/arken_shift.wav",
@@ -246,8 +246,11 @@
     },
     {
       "path": "own/sound/effects/burning_fuse.wav",
-      "generation_id": "JTPj4E1qtijym17Jjl1f",
-      "sha256": "d94ef763f6c0ae0f4e28e85e547ac6cefbd662cceaebb7d2b79848696422eb82"
+      "generation_id": "8ZXfHl0uuBgHLY99eXxm",
+      "sha256": "69bc1091e1b5b24782d8fd4ad0c98fc689cd88b8185a077b48c779512175ce89",
+      "additional_generation_ids": [
+        "BMRWScJGJVBp5D9uCq6K"
+      ]
     },
     {
       "path": "own/sound/effects/chargedbolt1.wav",
@@ -837,8 +840,13 @@
     },
     {
       "path": "own/sound/effects/soul_impact.wav",
-      "generation_id": "XmWqvkaJYtq2WRtmZ5sf",
-      "sha256": "34049464a5c0825bd6a0a5b5a10c2eb05d2a2f16c173c240eae118c9b4615c9b"
+      "generation_id": "eWTvZ9XhheFjZ9s9ACOM",
+      "sha256": "525623ae8649cba17bc7436af6352eebeb52af9b326c474614e681927d67a3dd"
+    },
+    {
+      "path": "own/sound/effects/soul_impact2.wav",
+      "generation_id": "xD3bJXafuLlyOWc865zY",
+      "sha256": "756b2fdad99d4f622782494c92b9d49f8c96e033f138ab7e2dd7ee0d3d03b8ef"
     },
     {
       "path": "own/sound/effects/static1.wav",
@@ -1203,8 +1211,11 @@
     },
     {
       "path": "own/sound/effects/zombie_grab.wav",
-      "generation_id": "GggCsAmrkCrCaEzvccgq",
-      "sha256": "04641535c498aeb011cb121be06d7a5f3e8d3a6414a8e6e25ae320973746a2e7"
+      "generation_id": "E3HGO04mIQBmjcT4LxX4",
+      "sha256": "49f4f0fe7970081fd1ad5a0d93c6e589d29eac6d7f838a2664d42173db37c39b",
+      "additional_generation_ids": [
+        "0DQmCENmUogTwob9zxMf"
+      ]
     },
     {
       "path": "own/sound/effects/zombie_raise1.wav",
