@@ -75,6 +75,15 @@ float3 Ramp(float t)
     return lerp(c, float3(1.00, 0.88, 0.55), saturate((t - 0.75) / 0.25));
 }
 
+// 파이어 월의 불색. 횃불과 돌바닥의 색조에 맞춰 형광빛 주황을 피하고 녹슨 적갈색에서 호박색, 옅은 금빛으로 넘어간다.
+float3 Blaze(float t)
+{
+    float3 c = lerp(float3(0.17, 0.028, 0.010), float3(0.44, 0.070, 0.018), smoothstep(0.02, 0.26, t));
+    c = lerp(c, float3(0.86, 0.27, 0.052), smoothstep(0.22, 0.46, t));
+    c = lerp(c, float3(1.16, 0.60, 0.17), smoothstep(0.42, 0.68, t));
+    return lerp(c, float3(1.52, 1.18, 0.60), smoothstep(0.66, 0.98, t));
+}
+
 
 float Age;            // 폭발 나이(0..1 — Burst)
 
@@ -147,9 +156,15 @@ float4 FireWallPS(VSOut i) : COLOR0
         float rough = eddy.g * 0.57 + eddy.b * 0.24 + detail.r * 0.50 + detail.b * 0.21;
         float fuel = 1.0 - dist * 1.06 - u * 0.48 + rough * (0.56 + 0.64 * u);
         float density = smoothstep(0.08, 0.48, fuel) * (1.0 - smoothstep(1.5, 3.18, u));
-        float opacity = 1.0 - exp2(-density * stepH * 5.2);
-        float heat = saturate(0.14 + fuel * 1.23 - u * 0.12 + detail.g * 0.42);
-        float3 col = Ramp(heat) * (0.87 + 0.60 * heat);
+        // 검붉은 불길은 밝은 불길과 같은 부피 안에서 따로 흐르며 뒤의 밝은 불을 가린다. 밑동에는 거의 없고 위로 갈수록 는다.
+        // 세로 벽은 불길 윗면이 길게 겹쳐 보여 얼룩지므로 덜 넣는다. 윤곽(fuel·density)은 건드리지 않는다.
+        // 가로로 갈 때 잡음의 깊이도 함께 옮겨 긴 벽에서 같은 무늬가 되풀이되지 않게 한다.
+        float3 s = float3(p.x * 0.74 + detail.g * 0.30 + eddy.b * 0.22, q.y * 1.7 + p.x * 0.29, q.z * 1.75 + detail.r * 0.16);
+        float3 soot = tex3Dlod(NoiseSampler, float4(s, 0)).rgb - 0.5;
+        float dark = smoothstep(0.10, 0.44, soot.r * 1.05 + soot.g * 0.46 - detail.r * 0.34) * smoothstep(0.15, 0.85, u) * (0.58 + 0.42 * abs(normal.y));
+        float opacity = 1.0 - exp2(-density * stepH * (5.2 + 6.0 * density));
+        float heat = saturate(0.46 + fuel * 0.56 - u * 0.12 + detail.g * 0.52 + soot.b * 0.26 - dark * 0.50);
+        float3 col = Blaze(heat);
         fire += (1.0 - fire.a) * float4(col, 1.0) * opacity;
     }
     return fire * i.Color.a;
