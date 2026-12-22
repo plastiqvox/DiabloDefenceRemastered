@@ -36,7 +36,7 @@
                          "range_to_hero": [0.7, 1.3] } ] },
         { "id": "belly_rush", "range_band": [95, 315], "preferred_range": [165, 290], "cooldown": 8.5, "clear_sight": true, "clip": "attack",
           "telegraph": { "effect": "fx_warning_line", "time": 0.85, "shape": "line" },
-          "actions": [ { "type": "dash", "speed": 345, "time": 0.65, "overrun": 88, "turn_degrees": 32, "damage": 22, "recovery": 1.45,
+          "actions": [ { "id": "rush", "type": "dash", "speed": 345, "time": 0.65, "overrun": 88, "turn_degrees": 32, "damage": 22, "recovery": 1.45,
                          "follow_up_time": 0.72, "follow_up": { "radius": 94, "damage": 16, "knockback": 32,
                            "impact": "fx_venom_crush", "shake": { "px": 3, "duration": 0.18 } } } ] },
         { "id": "belly_spray", "range_band": [52, 285], "preferred_range": [53, 135], "cooldown": 10, "clear_sight": true, "clip": "attack",
@@ -46,12 +46,21 @@
       "phases": [
         { "id": "ruptured", "hp_below": 0.5, "voice": true, "speed": 51, "glow": { "color": [182, 205, 60], "alpha": 0.3 },
           "shake": { "px": 3, "duration": 0.25 },
+          "patch": { "belly_rush": { "cooldown": 9.5, "actions_patch": {
+            "rush": { "chain": 2, "chain_pause": 0.72, "stop_chain_on_block": true, "damage": 19,
+                      "telegraph": { "effect": "fx_warning_line", "time": 0.72, "shape": "line" },
+                      "trail": { "effect": "fx_poison_pool", "radius": 30, "duration": 2.4, "tick": 0.5,
+                                 "damage": 3, "cap_group": "rot_trail", "cap": 8 } } } } },
           "add": [ { "id": "rupture", "hp_once": 0.5, "clip": "special", "event_frame": 7,
                      "telegraph": { "effect": "fx_warning_circle", "time": 1.1 },
                      "actions": [ { "type": "barrage", "shape": "ring", "rupture": true, "projectile": "pj_rot_glob",
                                     "count": 6, "speed": 135, "damage": 7, "range_to_hero": [0.85, 1.2] },
                                   { "type": "summon", "spawns": [ { "enemy": "zombie", "count": 6 } ], "radius": 120 },
-                                  { "type": "summon", "spawns": [ { "enemy": "rot_larva", "count": 4 } ], "radius": 42, "effect": "fx_poison_hit" } ] } ] } ] },
+                                  { "type": "summon", "spawns": [ { "enemy": "rot_larva", "count": 4 } ], "radius": 42, "effect": "fx_poison_hit" } ] },
+                   { "id": "brood", "cooldown": 12, "clip": "special", "event_frame": 7,
+                     "telegraph": { "effect": "fx_warning_circle", "time": 0.8 },
+                     "actions": [ { "type": "summon", "spawns": [ { "enemy": "rot_larva", "count": 2 } ], "radius": 42,
+                                    "effect": "fx_poison_hit", "replenish": true, "alive_cap": 8 } ] } ] } ] },
 
     // 왕의 마지막 화살 이셀라(기획 9.4): 전용 재작화 묶음 + 발광 ×1.5, 반경 18, HP 3400. 원거리 — kite 220~320(다가갈 때 A*),
     // 불화살 부채·불비는 또렷이 보일 때만(clear_sight), HP 60%·30% 에 불타는 해골 4 씩. 근접 없음(damage 0 — 몸이 닿아도 피해 없음)

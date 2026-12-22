@@ -74,7 +74,7 @@ internal sealed class BossTactics(int drinks)
         if (ctx.Self.Def.Id != "rotfeast") return;
         foreach (var pool in w.Hazards.Items)
         {
-            if (pool.Removed || pool.Faction != Faction.Enemy || pool.CapGroup is not ("poison" or "rot_glob") || pool.TimeLeft < 1f) continue;
+            if (pool.Removed || pool.Faction != Faction.Enemy || pool.CapGroup is not ("poison" or "rot_glob" or "rot_trail") || pool.TimeLeft < 1f) continue;
             if (Vector2.Distance(hero.Pos, pool.Pos) > pool.Radius + 65f) continue;
             if (!w.Nav.ProjectileLineClear(pool.Pos, hero.Pos)) continue;
             Trapped = true;

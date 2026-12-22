@@ -1927,7 +1927,7 @@ public interface IDataValidator { string Name { get; } void Validate(GameDefs de
 { "type": "split_on_death", "spawn": "mud_man", "count": 3, "throw": 80, "delay": 0.3 }
 ```
 
-- **`clear_sight`**(패턴 조건, v0.5.3 — 기획 13.3 "또렷이 보임"): `true` 면 `PatternAbility.TryBegin` 이 다른 조건에 더해 `EnemyCtx.SeenClearly` 를 보고, 이벤트 프레임에 한 번 더 본다(6.6). 직선 예고가 있는 단발 몸통 돌진은 꼬리 탄과 끝 내려찍기가 없으면 시작할 때만 검사한다. 단독 탄막 중 `commit_on_warning`을 켠 모르덴의 두 분사와 이셀라 관통 사격은 예고를 시작하면 시야가 끊겨도 취소하지 않는다. 조준은 시야 안에서 `aim_lock_lead`초 전까지 갱신한다. 관통 사격은 이동 속도로 화살 도착 위치를 예측하며 벽 뒤로 숨으면 마지막 사선을 유지한다. `ActionState.Dir`과 `Point`가 예고와 실제 발사의 방향 및 사거리를 함께 결정한다.
+- **`clear_sight`**(패턴 조건, v0.5.3 — 기획 13.3 "또렷이 보임"): `true` 면 `PatternAbility.TryBegin` 이 다른 조건에 더해 `EnemyCtx.SeenClearly` 를 보고, 이벤트 프레임에 한 번 더 본다(6.6). 직선 예고가 있는 몸통 돌진은 꼬리 탄과 끝 내려찍기가 없으면 시작할 때만 검사한다. 단독 탄막 중 `commit_on_warning`을 켠 모르덴의 두 분사와 이셀라 관통 사격은 예고를 시작하면 시야가 끊겨도 취소하지 않는다. 조준은 시야 안에서 `aim_lock_lead`초 전까지 갱신한다. 관통 사격은 이동 속도로 화살 도착 위치를 예측하며 벽 뒤로 숨으면 마지막 사선을 유지한다. `ActionState.Dir`과 `Point`가 예고와 실제 발사의 방향 및 사거리를 함께 결정한다.
   원거리 사격과 모르덴의 독액 분사·몸통 돌진에 사용한다. 계약 `PatternDef.ClearSight`(WP1d).
 - 중간 보스도 `behaviors` 와 `patterns` 를 함께 가진다(정의 형이 이미 둘을 따로 가진다). 슬롯 = 정의 부품 + 패턴 합집합: 이셀라 5(`kite` + 4), 데스스핏 3, 슬러지 남작 3(패턴 2 + 죽음 훅) — 12 안.
   `kite` 의 "다가감"(`SeekHero`)은 정의 `movement` 대로 A* 를 탄다(4.4 `MoveIntent`), 물러남(`Away`)·멈춤(`Hold`)은 일반 궁수와 같다.
@@ -3331,7 +3331,9 @@ public sealed class ShopState
 - 그림: 달리는 단계에 들어갈 때 `Anim.Play(Attack, loop: true, rate = anim_speed)`, 틱마다 `AdvanceClip`(행동 중에는 8번 `Finish` 가 클립을 돌리지 않으므로 이 도우미가 돌린다). 예고(멈춤) 단계는 지금 그대로.
 - 돌진하는 동안 `CollisionSystem.ResolveHero`에서 주인공과 돌진하는 적 사이의 밀어내기만 생략한다. 벽과 다른 적의 충돌은 유지한다. `DashBody.Step`이 직전 이동 선분(`ActionState.From`에서 현재 위치까지)과 목표 사이의 거리가 `Contact + 4` 이내이고 사선이 트였을 때 돌진당 한 번만 `DamageCause.Charge` 피해를 요청한다.
 - `dash` 새 매개변수: `chain`(1), `chain_pause`(0.45 — 둘째부터 이만큼 서서 줄 예고), `reaim`(true — 둘째부터 그때 주인공 쪽), `tail`(선택 `{ "projectile", "every": 48, "speed", "damage", "range" }` — 지난 꼬리 자리(`ActionState.Point`)에서 `every` 이상 움직였으면 양옆 ±90° 한 발씩, 생성 금지 규칙), `end_slam`(선택 `{ "radius", "damage", "effect" }` — **마지막** 돌진의 줄 예고가 시작되는 틱에 끝 자리 = `PlacementResolver.Throw(nav, 자리, 방향, speed × time, 몸 반경)` 에 원 예고 + `BlastSpec`, 예고 시간 = 남은 줄 예고 + `time` + 0.15).
-- 상태: `ActionState.Count`(몇 번째 돌진), `ActionState.Sub`(0 줄 예고 / 1 달림), `T`, `Point`, `Hit`. 둘째부터의 줄 예고는 `TelegraphSpawn(Line)`(① 과 같은 폭·길이). 막힘(0.1s 뒤 `MoveBlockedTime > 0.05`)은 그 돌진만 끝냄.
+- `ActionState.Count`는 현재 돌진 순서, `Sub`는 줄 예고(0), 달리기(1), 회복(2), 후속타 준비(3)를 가리킨다. 둘째 돌진부터 `chain_pause` 동안 새 방향을 예고한다. 돌진이 벽에 막히면 해당 구간을 끝낸다. `stop_chain_on_block`이 켜져 있으면 남은 돌진과 후속타를 건너뛰고 바로 회복한다.
+- 모르덴의 2페이즈 `dash.trail`은 실제 이동 거리가 장판 지름에 닿을 때마다 `GroundHazard`를 남긴다. 돌아올 때 같은 소유자·그룹의 장판이 한 틱 간격보다 오래 남았고 중심 간 거리가 반경의 1.5배보다 가까우면 생성을 건너뛴다. `tail`과 동시에 지정할 수 없다.
+- 모르덴은 복부 파열 시점부터 `brood`의 첫 재사용 시간을 센다. `MinibossTactics`에서 부족한 수를 확인하고 소환 시점에 다시 계산한다. 포식 성공 시 `DevourHasteUntil`까지 공격 클립을 쓰는 패턴의 재사용 속도와 근접 내려치기 재생 속도만 높인다.
 - `charge` 는 매개변수를 바꾸지 않는다(데이터 그대로 — 그림·판정만 바뀜).
 
 ⑧ **`teleport` 동작**(WP4, 여러 틱, 목록의 마지막):

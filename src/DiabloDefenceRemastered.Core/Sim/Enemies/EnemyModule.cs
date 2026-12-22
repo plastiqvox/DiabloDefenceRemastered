@@ -118,6 +118,15 @@ public sealed class EnemyModule : IGameModule
             if (p.Chain < 1) c.Error("chain", "1 이상이어야 한다");
             if (p.Chain > 1 && !(p.ChainPause > 0f)) c.Error("chain_pause", "0 보다 커야 한다");
             if (p.Tail is { } t) Positive(c, "tail.every", t.Every);
+            if (p.Trail is { } trail)
+            {
+                if (p.Tail is not null) c.Error("trail", "tail과 함께 사용할 수 없다");
+                Positive(c, "trail.radius", trail.Radius);
+                Positive(c, "trail.duration", trail.Duration);
+                Positive(c, "trail.tick", trail.Tick);
+                Positive(c, "trail.cap", trail.Cap);
+                if (string.IsNullOrWhiteSpace(trail.CapGroup)) c.Error("trail.cap_group", "장판 상한 묶음이 필요하다");
+            }
             if (p.EndSlam is { } s) Positive(c, "end_slam.radius", s.Radius);
             if (p.FollowUp is { } next)
             {

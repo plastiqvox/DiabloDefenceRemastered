@@ -123,6 +123,8 @@ public sealed record DashParams
     public float ChainPause { get; init; } = 0.45f;
     /// <summary>둘째부터 그때 주인공 쪽으로 다시 노림.</summary>
     public bool Reaim { get; init; } = true;
+    public bool StopChainOnBlock { get; init; }
+    public GroundHazardParams? Trail { get; init; }
     public DashTailParams? Tail { get; init; }
     public DashEndSlamParams? EndSlam { get; init; }
     /// <summary>마지막 돌진을 마친 자리에 표적이 남아 있을 때만 준비하는 근접 후속타.</summary>
@@ -132,7 +134,8 @@ public sealed record DashParams
 
 /// <summary>
 /// 보스 돌진(여러 틱 동작 — <c>actions</c> 의 마지막 하나, 다른 여러 틱 동작과 같이 못 둠, 6.20 ⑦): 지나간 길에 닿으면 돌진마다 한 번 피해(<see cref="DashBody"/>),
-/// 예고 거리까지 또는 막힐 때까지(0.1s 뒤 <c>MoveBlockedTime &gt; 0.05</c> 면 그 돌진만 끝). <c>chain</c> 이면 사이에 <c>chain_pause</c> 동안 서서 줄 예고(<c>reaim</c> 이면 그때 주인공 쪽),
+/// 예고 거리까지 또는 막힐 때까지 달린다. 벽에 막히면 <c>stop_chain_on_block</c>이 켜진 경우 남은 돌진도 취소한다.
+/// <c>chain</c> 이면 사이에 <c>chain_pause</c> 동안 서서 줄 예고(<c>reaim</c> 이면 그때 주인공 쪽),
 /// <c>tail</c> 이면 양옆 꼬리 탄, <c>end_slam</c> 이면 마지막 돌진의 줄 예고가 시작되는 틱에 끝 자리(<c>PlacementResolver.Throw</c>)에 원 예고 + 폭발.
 /// 예고 방향으로 출발한다. <c>TurnDegrees</c> 이내에서 점차 선회한다. 끝 내려찍기는 예약한 지점을 유지한다.
 /// 상태: <c>Count</c> = 몇 번째, <c>Sub</c> = 0 줄 예고 / 1 달림 / 2 회복 / 3 후속타 준비, <c>T</c>, <c>Point</c> = 지난 꼬리 자리, <c>From</c> = 지난 틱 자리, <c>Hit</c>.
@@ -140,6 +143,7 @@ public sealed record DashParams
 public sealed class Dash(DashParams p) : IEnemyAction, IDamageInfo
 {
     public const byte WindingUp = 3;
+    private readonly GroundHazard? _trail = p.Trail is { } trail ? new GroundHazard(trail) : null;
     private readonly MeleeSlam? _followUp = p.FollowUp is { } slam ? new MeleeSlam(slam) : null;
     /// <summary>끝 내려찍기 예고가 돌진 끝보다 더 남는 시간(초, 6.20 ⑦).</summary>
     public const float SlamAfter = 0.15f;
@@ -192,6 +196,7 @@ public sealed class Dash(DashParams p) : IEnemyAction, IDamageInfo
         var running = DashBody.Step(ctx, ref action, ctx.FinalDamage(p.Damage), p.Speed, p.TurnDegrees / (.5f * p.Time), out _);
         Tail(ctx, ref action);
         if (running) return ActionStatus.Running;
+        if (p.StopChainOnBlock && self.MoveBlockedTime > 0f) return Recover(self, ref action);
 
         if (action.Count + 1 >= Math.Max(1, p.Chain))
         {
@@ -264,11 +269,24 @@ public sealed class Dash(DashParams p) : IEnemyAction, IDamageInfo
         return ctx.World.Nav is { } nav ? PlacementResolver.Throw(nav, from, dir, length, ctx.Self.Radius) : from + dir * length;
     }
 
-    /// <summary>꼬리 탄: 지난 꼬리 자리에서 <c>every</c> 이상 움직였으면 지금 자리에서 양옆 한 발씩(생성 금지 규칙).</summary>
+    /// <summary>이동 거리마다 장판을 남기거나 양옆으로 꼬리 탄을 쏜다.</summary>
     private void Tail(in EnemyCtx ctx, ref ActionState action)
     {
-        if (p.Tail is not { } t || !t.Projectile.IsBound) return;
         var self = ctx.Self;
+        if (_trail is { } trail)
+        {
+            float radius = trail.Params.Radius;
+            if (Vector2.DistanceSquared(self.Pos, action.Point) < 4f * radius * radius) return;
+            action.Point = self.Pos;
+            // 돌아오는 길이 겹칠 때 아직 남은 독늪에 같은 피해를 또 쌓지 않는다.
+            foreach (var pool in ctx.World.Hazards.Items)
+                if (!pool.Removed && pool.Owner == self.Id && pool.CapGroup == trail.Params.CapGroup &&
+                    pool.TimeLeft > trail.Params.Tick && Vector2.DistanceSquared(self.Pos, pool.Pos) < 2.25f * radius * radius)
+                    return;
+            trail.Begin(ctx, ref action);
+            return;
+        }
+        if (p.Tail is not { } t || !t.Projectile.IsBound) return;
         if (Vector2.DistanceSquared(self.Pos, action.Point) < t.Every * t.Every) return;
         action.Point = self.Pos;
         var def = t.Projectile.Def;

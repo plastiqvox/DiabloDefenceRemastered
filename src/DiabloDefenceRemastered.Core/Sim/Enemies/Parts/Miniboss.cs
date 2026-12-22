@@ -14,6 +14,13 @@ internal static class MinibossTactics
         {
             if (self.Kit.Part(self.PhaseIdx, i) is not PatternAbility p || !p.CanBegin(ctx, self.Parts[i])) continue;
             if (p.Def.HpOnce is not null) return i;
+            if (p.Def.Id == "brood" && p.Actions is [Summon brood])
+            {
+                // 첫 무리가 나온 뒤 한 주기를 기다린다. 보충할 자리가 없으면 다른 공격을 고른다.
+                if (self.RuptureTick < 0 || (ctx.Tick - self.RuptureTick) * World.Dt < p.Def.Cooldown ||
+                    !brood.NeedsReplenishment(ctx)) continue;
+                return i;
+            }
             if (self.Tactics is not null && p.Actions is [Dash dash] && BossTactics.Blocked(ctx, dash)) continue;
             var score = self.Tactics?.Priority(p.Def.Id) ?? 0;
             if (p.Def.PreferredRange is [var near, var far] && distance >= near && distance <= far) score += 4;
@@ -37,6 +44,7 @@ public sealed record DevourParams
 public sealed class Devour(DevourParams p) : IAbilityPart
 {
     public const float GrabTime = .8f, SwallowTime = .38f;
+    public const float Haste = 1.25f;
 
     private bool Edible(in EnemyCtx ctx, Enemy e) =>
         e.IsTargetable && e.Def.Id == "zombie" && e.Summoner == ctx.Self.Id &&
@@ -73,6 +81,7 @@ public sealed class Devour(DevourParams p) : IAbilityPart
         prey.KillCause = KillCause.Collapse;
         var self = ctx.Self;
         self.Hp = MathF.Min(self.MaxHp, self.Hp + p.Heal);
+        self.DevourHasteUntil = ctx.Tick + 6 * World.TicksPerSecond;
         ctx.World.Presentation.Cue(new CueEvent(ctx.Tick, CueKind.DevourHeal, self.Pos, self.Def, self.Id));
         EnemyFx.Effect(ctx.World, p.Effect, self.Pos, self.Radius);
         return ActionStatus.Running;

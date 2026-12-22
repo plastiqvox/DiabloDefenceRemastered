@@ -687,6 +687,7 @@ public sealed class BossAct1Tests
 
     [Theory]
     [InlineData("rot_glob", 3f, "belly_rush")]
+    [InlineData("rot_trail", 2f, "belly_rush")]
     [InlineData("poison", 3f, "belly_rush")]
     [InlineData("rot_glob", .3f, "spit")]
     public void Rotfeast_charges_while_a_pool_limits_escape(string group, float remaining, string expected)
@@ -930,6 +931,88 @@ public sealed class BossAct1Tests
     }
 
     [Fact]
+    public void Rotfeast_replenishes_only_missing_larvae_after_rupture()
+    {
+        var t = World();
+        t.Hero.Hp = t.Hero.MaxHp = 10000;
+        var rot = Spawn(t, "rotfeast", t.Hero.Pos + Vector2.UnitX * 230, SpawnSource.Miniboss);
+        rot.Hp = rot.MaxHp * .45f;
+        for (int i = 0; i < 180 && rot.RuptureTick < 0; i++) t.Step();
+        Enemy[] Larvae() => t.World.Enemies.Items.ToArray().Where(e => e.IsAlive && e.Summoner == rot.Id && e.Def.Id == "rot_larva").ToArray();
+        Assert.Equal(4, Larvae().Length);
+        foreach (var larva in Larvae().Skip(1)) larva.Dead = true;
+        t.Step(12 * 60 - 2);
+        Assert.Single(Larvae());
+        for (int i = 0; i < 420 && Larvae().Length < 2; i++) t.Step();
+        Assert.Equal(2, Larvae().Length);
+        t.Step(13 * 60);
+        Assert.Equal(2, Larvae().Length);
+        Assert.NotEqual("brood", BossWarningArt.Current(rot)?.Def.Id);
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    public void Rotfeast_ruptured_rush_breaks_on_walls_or_warns_again_without_stacking_poison(bool wall, bool sidestep)
+    {
+        var t = World();
+        t.Hero.Hp = t.Hero.MaxHp = 10000;
+        var rot = Spawn(t, "rotfeast", t.Hero.Pos + Vector2.UnitX * 230, SpawnSource.Miniboss);
+        rot.Hp = rot.MaxHp * .45f;
+        for (int i = 0; i < 180 && rot.RuptureTick < 0; i++) t.Step();
+        foreach (var e in t.World.Enemies.Items)
+            if (e.Summoner == rot.Id) e.Dead = true;
+        for (int i = 0; i < 240 && rot.Action.Sub != 1; i++) t.Step();
+        Assert.Equal("belly_rush", BossWarningArt.Current(rot)?.Def.Id);
+        Assert.Equal(1, rot.Action.Sub);
+        // 실제 장판이 남아 있어야 같은 경로를 되짚을 때의 중복 방지도 검증된다.
+        t.World.Spawner = new CombatSpawner(t.World);
+        Hazard[] Trail() => t.World.Hazards.Items.ToArray().Where(h => !h.Removed && h.CapGroup == "rot_trail").ToArray();
+        var dir = rot.Action.Dir;
+        t.Step(20);
+        var pool = Assert.Single(Trail());
+        Assert.Equal(("fx_poison_pool", 30f, 2.4f), (pool.Effect!.Id, pool.Radius, pool.Duration));
+        Assert.True(pool.NextTickIn > 0f);
+        Assert.Equal(Boss(t, 3), pool.TickDamage);
+        if (wall)
+        {
+            rot.MoveBlockedTime = .1f;
+            t.Step();
+            Assert.Equal(2, rot.Action.Sub);
+            Assert.Equal(0, rot.Action.Count);
+            return;
+        }
+        if (sidestep)
+        {
+            t.Step(29); // 첫 돌진의 선회 구간이 끝난 뒤 옆으로 피한다.
+            t.PlaceHero(rot.Pos + dir * 42 + Vector2.UnitY * 230);
+        }
+        for (int i = 0; i < 90 && rot.Action.Count == 0; i++) t.Step();
+        Assert.Equal(1, rot.Action.Count);
+        Assert.Equal(0, rot.Action.Sub);
+        var second = rot.Action.Dir;
+        Assert.True(Vector2.Dot(sidestep ? Vector2.UnitY : -dir, second) > .95f);
+        var marks = new List<BossMark>();
+        BossWarningArt.Collect(t.World, rot, marks);
+        Assert.Equal(BossMarkKind.Dash, Assert.Single(marks).Kind);
+        var at = rot.Pos;
+        var before = Trail();
+        Assert.InRange(before.Length, 4, 6);
+        t.PlaceHero(at + new Vector2(-second.Y, second.X) * 335);
+        t.Step(41);
+        Assert.Equal(0, rot.Action.Sub);
+        Assert.Equal(at, rot.Pos);
+        t.Step(24);
+        Assert.Equal(1, rot.Action.Sub);
+        Assert.True(Vector2.Dot(rot.Pos - at, second) > 80);
+        t.Step(40);
+        Assert.Equal(2, rot.Action.Sub);
+        if (sidestep) Assert.Equal(8, Trail().Length);
+        else Assert.Equal(before, Trail());
+    }
+
+    [Fact]
     public void Rotfeast_wall_stop_leaves_a_recovery_opening()
     {
         var t = World();
@@ -1051,14 +1134,25 @@ public sealed class BossAct1Tests
         t.Step(37);
         Assert.Equal(interrupt ? 0 : 1, t.World.Presentation.Cues.AsSpan().ToArray().Count(c => c.Kind == CueKind.DevourHeal));
         Assert.Equal(hp + (interrupt ? 0 : 90), rot.Hp);
+        Assert.Equal(!interrupt, rot.DevourHasteUntil > t.World.Tick);
         if (!interrupt)
         {
+            int rush = Assert.Single(rot.Kit.Abilities[1], s => rot.Kit.Part(1, s) is PatternAbility { Def.Id: "belly_rush" });
+            int brood = Assert.Single(rot.Kit.Abilities[1], s => rot.Kit.Part(1, s) is PatternAbility { Def.Id: "brood" });
+            rot.Parts[rush].Cooldown = rot.Parts[brood].Cooldown = 10f;
             Assert.Equal(RotfeastArt.Feast + 1, RotfeastArt.Pose(rot, null));
             t.Step(7);
             Assert.Equal(RotfeastArt.Feast + 2, RotfeastArt.Pose(rot, null));
             t.Step(8);
             Assert.Equal(RotfeastArt.Feast + 3, RotfeastArt.Pose(rot, null));
             Assert.Equal(hp + 90, rot.Hp);
+            Assert.Equal(10f - .25f * 1.25f, rot.Parts[rush].Cooldown, 3);
+            Assert.Equal(10f - .25f, rot.Parts[brood].Cooldown, 3);
+            t.Step(6 * 60);
+            Assert.True(t.World.Tick >= rot.DevourHasteUntil);
+            float cd = rot.Parts[rush].Cooldown;
+            t.Step(15);
+            Assert.Equal(cd - .25f, rot.Parts[rush].Cooldown, 3);
         }
     }
 

@@ -115,19 +115,21 @@ internal sealed class OssuarySkillArt : IDisposable
         if (e.Def.Id == "rotfeast")
         {
             var open = e.RuptureTick >= 0;
-            var swell = action.Stage == 0 && boss?.Def.Id is "rupture" or "belly_spray"
+            var haste = tick < e.DevourHasteUntil;
+            var swell = action.Stage == 0 && boss?.Def.Id is "rupture" or "belly_spray" or "brood"
                 ? Math.Clamp(action.T / (boss.Def.Telegraph?.Time ?? 1f), 0f, 1f) : 0;
             var age = (tick - e.RuptureTick) * World.Dt;
-            var pulse = .5f + .5f * MathF.Sin(clock * (swell > 0 ? 14 : 5));
+            var pulse = .5f + .5f * MathF.Sin(clock * (swell > 0 ? 14 : haste ? 11 : 5));
             var pos = foot + RotfeastArt.BellyOffset(e, pose);
             // 독주머니는 몸 원화의 일부다. 뒤돌거나 땅에 엎드리면 빛을 가린다.
             if (pose is not (16 or RotfeastArt.Feast + 1 or OssuaryMotion.Eat + 1 or OssuaryMotion.Eat + 2)
                 && pose is not (>= OssuaryMotion.GetUp + 2 and <= OssuaryMotion.GetUp + 4)
                 && FacingMath.ToColumn(dir, 8) is not (3 or 4 or 5))
             {
-                var glow = open ? new Color(255, 92, 23) : new Color(198, 186, 43);
-                float size = scale * (open ? 23 : 18);
-                float power = (open ? .46f : .22f) + pulse * .22f + swell * .36f;
+                var glow = boss?.Def.Id == "brood" ? new Color(208, 227, 53)
+                    : haste ? new Color(255, 43, 12) : open ? new Color(255, 92, 23) : new Color(198, 186, 43);
+                float size = scale * (haste ? 27 : open ? 23 : 18);
+                float power = (open ? .46f : .22f) + pulse * (haste ? .45f : .22f) + swell * .36f;
                 Stamp(_prim.Light, pos, size, size * .9f, 0, glow * (alpha * power));
             }
             if (open) Burst(pos, age, new Color(186, 165, 39), 56);

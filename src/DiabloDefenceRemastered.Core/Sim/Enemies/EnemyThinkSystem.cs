@@ -125,7 +125,10 @@ public sealed class EnemyThinkSystem : ISimSystem
         for (var s = 0; s < kit.Count; s++)
         {
             ref var slot = ref e.Parts[s];
-            if (slot.Cooldown > 0f) slot.Cooldown = MathF.Max(0f, slot.Cooldown - World.Dt);
+            if (slot.Cooldown <= 0f) continue;
+            // 포식은 공격의 재사용만 앞당긴다. 기생체·포식·발밑 독늪의 주기는 유지한다.
+            bool faster = world.Tick < e.DevourHasteUntil && kit.Part(e.PhaseIdx, s) is PatternAbility { Clip: ClipKind.Attack };
+            slot.Cooldown = MathF.Max(0f, slot.Cooldown - World.Dt * (faster ? Devour.Haste : 1f));
         }
         foreach (var s in kit.Auras)
             if (kit.Part(e.PhaseIdx, s) is IAuraPart aura) aura.Tick(ctx, ref e.Parts[s]);

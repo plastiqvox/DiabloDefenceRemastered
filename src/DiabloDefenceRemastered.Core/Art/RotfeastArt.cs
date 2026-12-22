@@ -62,9 +62,9 @@ public static class RotfeastArt
         {
             if (pattern.Actions is [Dash dash])
             {
-                if (a.Stage == 0)
+                if (a.Stage == 0 || a.Sub == 0)
                 {
-                    float windup = a.T / (pattern.Def.Telegraph?.Time ?? 1f);
+                    float windup = a.T / (a.Stage == 0 ? pattern.Def.Telegraph?.Time ?? 1f : dash.Params.ChainPause);
                     return windup switch { < .22f => Inhale, < .82f => Brace, _ => Lunge };
                 }
                 if (a.Sub == 2)

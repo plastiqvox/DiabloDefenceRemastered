@@ -120,9 +120,9 @@ public sealed class PatternAbility : IAbilityPart
         action.T = 0f;
         action.ActionIndex = -1;
         action.Dir = ctx.DirToHero;
-        // 시야 안에서 예고가 시작된 단발 공격만 끝까지 실행한다.
+        // 몸통 돌진은 횟수와 관계없이 시야 안에서 예고한 방향으로 출발한다.
         var committed = Def.Telegraph is { Shape: TelegraphShape.Line, Time: > 0f } &&
-                        _actions is [Dash { Params: { Chain: 1, Tail: null, EndSlam: null } }];
+                        _actions is [Dash { Params: { Tail: null, EndSlam: null } }];
         if (_committedShots)
         {
             AimShot(ctx, ref action);
@@ -131,6 +131,8 @@ public sealed class PatternAbility : IAbilityPart
         action.SightGated = Def.ClearSight && !committed;
         action.BeginTick = ctx.Tick;
         ctx.PlayClip(Clip, Def.Cooldown is { } c ? ctx.Cooldown(c) : 0f, Def.Id);
+        // 별도 표식이 없는 근접 공격만 준비 자세와 타격 판정을 함께 가속한다.
+        if (ctx.Tick < self.DevourHasteUntil && Def.Id == "slam") self.Anim.Rate *= Devour.Haste;
         if (_actions is [.., Dash rush])
         {
             // 달려오던 관성으로 줄 예고의 출발점에서 미끄러지지 않게 한다.

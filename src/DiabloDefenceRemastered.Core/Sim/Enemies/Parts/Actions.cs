@@ -209,16 +209,19 @@ public sealed class Summon(SummonParams p) : IEnemyAction
     public const float EmergeSeconds = 0.4f;
     public SummonParams Params => p;
 
-    public void Begin(in EnemyCtx ctx, ref ActionState action)
+    internal bool NeedsReplenishment(in EnemyCtx ctx)
     {
-        var w = ctx.World;
-        var self = ctx.Self;
-        var alive = 0;
         Span<int> counts = p.Spawns.Count <= 16 ? stackalloc int[p.Spawns.Count] : new int[p.Spawns.Count];
+        return Missing(ctx, counts, out int room) > 0 && room > 0;
+    }
+
+    private int Missing(in EnemyCtx ctx, Span<int> counts, out int room)
+    {
+        var alive = 0;
         for (int i = 0; i < counts.Length; i++) counts[i] = p.Spawns[i].Count;
-        foreach (var e in w.Enemies.Items)
+        foreach (var e in ctx.World.Enemies.Items)
         {
-            if (!e.IsAlive || e.Summoner != self.Id) continue;
+            if (!e.IsAlive || e.Summoner != ctx.Self.Id) continue;
             alive++;
             if (!p.Replenish) continue;
             for (int i = 0; i < counts.Length; i++)
@@ -228,9 +231,18 @@ public sealed class Summon(SummonParams p) : IEnemyAction
                 break;
             }
         }
-        var room = Math.Max(0, p.AliveCap - alive);
+        room = Math.Max(0, p.AliveCap - alive);
         var total = 0;
         foreach (int count in counts) total += count;
+        return total;
+    }
+
+    public void Begin(in EnemyCtx ctx, ref ActionState action)
+    {
+        var w = ctx.World;
+        var self = ctx.Self;
+        Span<int> counts = p.Spawns.Count <= 16 ? stackalloc int[p.Spawns.Count] : new int[p.Spawns.Count];
+        var total = Missing(ctx, counts, out int room);
         if (p.Replenish && (total == 0 || room == 0)) return;
         var want = SpawnGate.Reserve(w, SpawnSource.Summon, Math.Min(room, total));
         var detour = w.Defs.Rules.Spawn?.PathDetour ?? 1.5f;
