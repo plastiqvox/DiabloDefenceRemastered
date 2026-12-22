@@ -19,6 +19,8 @@ public sealed record SoundDef : IDef
     public IReadOnlyList<DialogueCaption> Captions { get; init; } = [];
     /// <summary><c>rules.audio.categories</c> 의 ID. 우선순위는 그 목록 순서(앞이 높음).</summary>
     public required string Category { get; init; }
+    /// <summary>자막이 있는 말소리인가. 설정의 대사 음량을 따른다.</summary>
+    public bool Spoken => Subtitles is not null || Captions.Count > 0;
     /// <summary>분류 배율에 곱한다.</summary>
     public float Volume { get; init; } = 1f;
     /// <summary>같은 소리 동시 재생 수(없으면 <c>rules.audio.same_sound</c>).</summary>
@@ -44,6 +46,8 @@ public sealed record SoundDef : IDef
     /// 0 이면 다 들리고 이 거리에서 0(부드럽게). 없으면 거리에 따라 줄이지 않는다(<c>HazardLoops</c>).
     /// </summary>
     public float? HearRadius { get; init; }
+    /// <summary>녹음에 박힌 짧은 '딱' 소리를 읽을 때 누른다(<see cref="Audio.ClickSoftener"/>). 원본 파일은 바꾸지 않는다.</summary>
+    public bool SoftenClicks { get; init; }
     /// <summary>장판이 사라지기 전 반복음을 줄이는 시간(초). 0이면 바로 끈다.</summary>
     public float HazardFadeOut { get; init; }
 }
@@ -157,8 +161,35 @@ public sealed record AudioRulesDef
     public VoiceDuckDef VoiceDuck { get; init; } = new();
     /// <summary>일시정지 중 음악 배율.</summary>
     public float PauseMusic { get; init; } = 0.5f;
+    public MixBalanceDef Mix { get; init; } = new();
+    public ReverbDef Reverb { get; init; } = new();
     /// <summary>분류. 순서 = 우선순위(앞이 높음).</summary>
     public IReadOnlyList<SoundCategoryDef> Categories { get; init; } = [];
+}
+
+/// <summary>겹친 소리의 합이 출력 한계에 다가갈 때 덜 중요한 소리부터 줄이는 규칙(<see cref="Audio.MixBalance"/>).</summary>
+public sealed record MixBalanceDef
+{
+    /// <summary>어림한 합이 이 크기(1 = 출력 한계)를 넘으면 줄이기 시작한다.</summary>
+    public float Ceiling { get; init; } = 0.7f;
+    /// <summary>양보 1 인 소리를 줄이는 한도(dB).</summary>
+    public float MaxCut { get; init; } = 9f;
+    /// <summary>줄인 소리가 되돌아오는 시간(초).</summary>
+    public float Release { get; init; } = 0.3f;
+    public float MusicYield { get; init; } = 0.35f;
+    /// <summary>반복 소리를 끌 때 잦아드는 시간(초).</summary>
+    public float LoopFade { get; init; } = 0.12f;
+}
+
+/// <summary>방 잔향(2026-12-22). 분류의 <see cref="SoundCategoryDef.Send"/> 만큼 보낸 소리가 함께 울린다.</summary>
+public sealed record ReverbDef
+{
+    /// <summary>울림의 크기. 0 이면 잔향을 쓰지 않는다.</summary>
+    public float Level { get; init; } = 0.3f;
+    /// <summary>보통 방(하위 32×32)에서 울림이 60dB 줄어드는 시간(초). 방이 넓으면 그만큼 길어진다.</summary>
+    public float Decay { get; init; } = 1.4f;
+    /// <summary>고역이 잦아드는 시간의 비율(1 = 저역과 같음).</summary>
+    public float HighDecay { get; init; } = 0.6f;
 }
 
 public sealed record MonsterDeathAudioDef
@@ -173,6 +204,7 @@ public sealed record VolumeDefaultsDef
     public float Master { get; init; } = 0.8f;
     public float Sfx { get; init; } = 0.8f;
     public float Music { get; init; } = 0.6f;
+    public float Voice { get; init; } = 0.8f;
 }
 
 public sealed record VoiceDuckDef
@@ -185,6 +217,10 @@ public sealed record SoundCategoryDef
 {
     public required string Id { get; init; }
     public float Volume { get; init; } = 1f;
+    /// <summary>합이 넘칠 때 양보하는 정도(0 = 줄이지 않음, 1 = 가장 먼저).</summary>
+    public float Yield { get; init; } = 1f;
+    /// <summary>방 잔향으로 보내는 양(0 = 울리지 않음).</summary>
+    public float Send { get; init; }
     /// <summary>false 면 시야(+ offscreen_margin) 밖에서 난 소리를 버린다.</summary>
     public bool Offscreen { get; init; }
 }

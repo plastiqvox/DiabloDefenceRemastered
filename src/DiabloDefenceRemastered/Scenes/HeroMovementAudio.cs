@@ -27,7 +27,7 @@ internal sealed class HeroMovementAudio
         if (audio is null || hero.Dead || world.Outcome != RunOutcome.Running) return;
         if (renderer is not null && world.Stage?.Id == "stage_cathedral")
         {
-            audio.SetTorchDistance(renderer.TorchDistance);
+            audio.SetTorches(renderer.TorchSpots);
             if (renderer.DripAt(hero.Pos, world.StageTime) is { } drip)
                 audio.PlayAt(UiKeys.CryptDrip, drip);
             if (_nextKnock == 0) _nextKnock = _ambient.Next(900, 1920);

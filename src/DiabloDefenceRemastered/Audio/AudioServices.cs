@@ -39,6 +39,7 @@ public static class AudioServices
         var device = DeviceName();
         log.Info($"AUDIO device=\"{device}\"");
         if (!muted && !DeviceUsable(log)) muted = true;
+        if (!muted) OutputLimiter.Enable(log);
 
         // 가져온 소리와 자체 음원의 길이를 함께 읽어 무음 실행에서도 같은 시간 동안 재생 슬롯을 차지하게 한다.
         var index = SoundIndex.Merge(ReadSoundIndex(assetRoot, SoundIndexPath, log, warnMissing: true),
@@ -148,7 +149,7 @@ public static class AudioServices
         public void PlayUi(string key) { }
         public void PlayMusic(string key) { }
         public void SetPaused(bool paused) { }
-        public void SetVolumes(float master, float sfx, float music) { }
+        public void SetVolumes(float master, float sfx, float music, float voice) { }
         public void Update(AppTick now) { }
         public void Dispose() { }
     }

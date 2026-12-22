@@ -53,7 +53,7 @@ internal sealed class CreatureSounds
             // RoyalGrowth의 등 뒤 가지. 공격 예고와 겹치면 한 박자 미루고, 놓친 박동은 몰아 틀지 않는다.
             bool busy = pulse.Action.Active && pulse.Action.Stage <= 1;
             if (!busy && router.TryUi(UiKeys.TendrilPulse, out var sound))
-                mixer.Request(sound with { Tick = tick, Pos = pulse.Pos });
+                mixer.Request(sound with { Tick = tick, Pos = pulse.Pos, Source = pulse.Id });
             _pulse = tick + (busy ? Beat : PulseInterval);
         }
 
@@ -61,7 +61,7 @@ internal sealed class CreatureSounds
         {
             if (e == null) return;
             next = tick + interval + (tick * 31 + e.SpawnTick * 13) % variation;
-            if (router.TryUi(key, out var sound)) mixer.Request(sound with { Tick = tick, Pos = e.Pos });
+            if (router.TryUi(key, out var sound)) mixer.Request(sound with { Tick = tick, Pos = e.Pos, Source = e.Id });
         }
     }
 

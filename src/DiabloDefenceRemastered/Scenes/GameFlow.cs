@@ -67,18 +67,18 @@ public sealed class GameFlow : IAppSignals
 
     // ── 설정 ─────────────────────────────────────────
 
-    /// <summary>음량 셋(저장에 없으면 <c>rules.audio.defaults</c> — 8.3).</summary>
-    public (float Master, float Sfx, float Music) Volumes(GameSettings s)
+    /// <summary>음량 넷(저장에 없으면 <c>rules.audio.defaults</c> — 8.3). 대사 음량이 없는 옛 저장은 그때까지 듣던 크기가 되게 효과음 음량을 따른다.</summary>
+    public (float Master, float Sfx, float Music, float Voice) Volumes(GameSettings s)
     {
         var d = Defs.Rules.Audio?.Defaults ?? new VolumeDefaultsDef();
-        return (s.MasterVolume ?? d.Master, s.SfxVolume ?? d.Sfx, s.MusicVolume ?? d.Music);
+        return (s.MasterVolume ?? d.Master, s.SfxVolume ?? d.Sfx, s.MusicVolume ?? d.Music, s.VoiceVolume ?? s.SfxVolume ?? d.Voice);
     }
 
     public void ApplySettings(GameSettings s)
     {
         App.Save.SaveSettings(s);
-        var (m, fx, mu) = Volumes(s);
-        App.Audio?.SetVolumes(m, fx, mu);
+        var (m, fx, mu, voice) = Volumes(s);
+        App.Audio?.SetVolumes(m, fx, mu, voice);
         SettingsChanged?.Invoke(s);
     }
 

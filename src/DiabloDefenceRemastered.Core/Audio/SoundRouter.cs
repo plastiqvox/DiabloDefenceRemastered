@@ -207,8 +207,14 @@ public sealed class SoundRouter(GameDefs defs)
         }
 
         if (sound is null) return false;
+        var source = cue.Kind switch
+        {
+            CueKind.WeaponFired or CueKind.HeroHurt or CueKind.HeroDied or CueKind.DeathDefiance => EntityId.Hero,
+            CueKind.ProjectileLanded => default,   // 쏜 쪽이 아니라 떨어진 자리에서 난다
+            _ => cue.Source.IsHero ? default : cue.Source,
+        };
         request = new SoundRequest(sound, cue.Tick, pos, category, limit,
-            Fuse: cue.Kind == CueKind.BurningFuse ? cue.Source : default);
+            Fuse: cue.Kind == CueKind.BurningFuse ? cue.Source : default, Source: source);
         return true;
     }
 

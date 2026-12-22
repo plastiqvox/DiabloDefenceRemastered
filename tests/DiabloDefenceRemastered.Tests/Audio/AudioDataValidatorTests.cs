@@ -57,6 +57,22 @@ public class AudioDataValidatorTests
     }
 
     [Fact]
+    public void VoiceVolumeAndReverb_AreRangeChecked()
+    {
+        var rules = Rules();
+        Assert.DoesNotContain(Validate(With(rules: rules with { Reverb = new ReverbDef { Level = 0f } })), e => e.Severity == DataSeverity.Error);
+        var bad = rules with
+        {
+            Defaults = rules.Defaults with { Voice = 1.2f },
+            Reverb = new ReverbDef { Level = 2f, Decay = 0f },
+            Categories = [rules.Categories[0] with { Send = -.1f }, .. rules.Categories.Skip(1)],
+        };
+        var paths = Validate(With(rules: bad)).Where(e => e.Severity == DataSeverity.Error).Select(e => e.JsonPath).ToList();
+        foreach (var end in new[] { ".defaults", ".reverb.level", ".reverb", ".categories[0].send" })
+            Assert.Contains(paths, p => p.EndsWith(end, StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void Module_RegistersValidator()
     {
         Assert.Contains(GameModules.CreateContext().Validators, v => v is AudioDataValidator);
@@ -137,10 +153,12 @@ public class AudioDataValidatorTests
         {
             Voices = 0,
             Pan = 2f,
-            Categories = [Category("ui", 0.7f, true), Category("ui", -1f, true)],
+            Mix = new MixBalanceDef { Ceiling = 0f, Release = -1f, MusicYield = 2f },
+            Categories = [Category("ui", 0.7f, true), Category("ui", -1f, true) with { Yield = 1.5f }],
         };
         var errors = Validate(new GameDefs { Rules = d.Rules with { Audio = broken } });
-        Assert.Equal(["$.rules.audio.categories[1].id", "$.rules.audio.categories[1].volume", "$.rules.audio.pan", "$.rules.audio.voices"],
+        Assert.Equal(["$.rules.audio.categories[1].id", "$.rules.audio.categories[1].volume", "$.rules.audio.categories[1].yield",
+            "$.rules.audio.mix", "$.rules.audio.mix.ceiling", "$.rules.audio.mix.music_yield", "$.rules.audio.pan", "$.rules.audio.voices"],
             errors.Select(e => e.JsonPath).Order(StringComparer.Ordinal));
     }
 

@@ -58,6 +58,7 @@ public sealed class SaveStore : ISaveService
                 MasterVolume = s.MasterVolume,
                 SfxVolume = s.SfxVolume,
                 MusicVolume = s.MusicVolume,
+                VoiceVolume = s.VoiceVolume,
             };
         }
     }
@@ -86,6 +87,7 @@ public sealed class SaveStore : ISaveService
         MasterVolume = settings.MasterVolume,
         SfxVolume = settings.SfxVolume,
         MusicVolume = settings.MusicVolume,
+        VoiceVolume = settings.VoiceVolume,
     });
 
     public void RecordResult(RunResult result) => _book.RecordResult(new RunResultData(

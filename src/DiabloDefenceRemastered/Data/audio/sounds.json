@@ -54,7 +54,7 @@
     {"id": "snd_d2_corpseexplode", "files": ["d2/sound/corpseexplode1.wav"], "category": "weapon_fire"},
     // 인페르노는 시전음 뒤에 지속음을 반복한다.
     {"id": "snd_d2_firecast", "files": ["d2/sound/firecast.wav"], "category": "weapon_fire"},
-    {"id": "snd_d2_infernoloop", "files": ["d2/sound/infernoloop.wav"], "category": "weapon_fire", "loop": true, "volume": 0.8},
+    {"id": "snd_d2_infernoloop", "files": ["d2/sound/infernoloop.wav"], "category": "weapon_fire", "loop": true, "volume": 0.8, "soften_clicks": true},
     // 하이드라가 나타날 때 세 가지 소리 중 하나를 고른다.
     {"id": "snd_hydra_summon", "files": ["d2/sound/hydraappear1.wav", "d2/sound/hydraappear2.wav", "d2/sound/hydraappear3.wav"], "category": "weapon_fire"},
     {"id": "snd_blood_star", "files": ["d2/sound/unholybolt1.wav", "d2/sound/unholybolt2.wav", "d2/sound/unholybolt3.wav"], "category": "weapon_fire"},
@@ -78,7 +78,7 @@
     {"id": "snd_d2_storm_thunder", "files": ["d2/sound/thunder_norm_1.wav", "d2/sound/thunder_norm_2.wav"], "category": "weapon_hit", "volume": 0.7, "max_instances": 2, "min_interval": 1.2, "pitch_jitter": 0.05},
     // 일반 해골 궁수와 좀비만 원작을 쓴다. 이셀라·모르덴·구울 등은 기존 소리를 유지한다.
     {"id": "snd_d2_bfire", "files": ["d2/sound/bow1.wav", "d2/sound/bow2.wav", "d2/sound/bow3.wav"], "category": "monster"},
-    {"id": "snd_d2_skelbow_attack", "files": ["d2/sound/bowpull1.wav", "d2/sound/bowpull2.wav"], "category": "monster"},
+    {"id": "snd_d2_skelbow_attack", "files": ["d2/sound/bowpull1.wav", "d2/sound/bowpull2.wav"], "category": "monster", "soften_clicks": true},
     {"id": "snd_d2_skelbow_hit", "files": ["d2/sound/skeleton_gethit1.wav", "d2/sound/skeleton_gethit2.wav", "d2/sound/skeleton_gethit3.wav"], "category": "monster_hit", "pitch_jitter": 0.05},
     {"id": "snd_d2_skelbow_death", "files": ["d2/sound/skeleton_death1.wav", "d2/sound/skeleton_death2.wav", "d2/sound/skeleton_death3.wav"], "category": "monster"},
     {"id": "snd_d2_zombie_attack", "files": ["d2/sound/zombie_attack1.wav", "d2/sound/zombie_attack2.wav", "d2/sound/zombie_attack3.wav"], "category": "monster"},

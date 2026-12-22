@@ -38,15 +38,40 @@ public class RealAudioDataTests
     }
 
     [Fact]
+    public void MixYields_KeepDialogueFirst_AndHitsLast()
+    {
+        var rules = RealAudioDefs().Rules.Audio!;
+        float Yield(string id) => rules.Categories.Single(c => c.Id == id).Yield;
+        Assert.Equal(0f, Yield("boss_voice"));
+        Assert.True(Yield("hero") < Yield("boss") && Yield("boss") < Yield("weapon_fire"));
+        Assert.True(Yield("weapon_fire") < Yield("weapon_hit") && Yield("weapon_hit") <= Yield("monster_hit"));
+        Assert.True(rules.Mix.MusicYield < Yield("weapon_fire"));
+    }
+
+    [Fact]
+    public void ReverbSends_KeepSpeechAndMenusDry()
+    {
+        var defs = RealAudioDefs();
+        float Send(string id) => defs.Rules.Audio!.Categories.Single(c => c.Id == id).Send;
+        Assert.Equal(0f, Send("boss_voice"));
+        Assert.Equal(0f, Send("ui"));
+        Assert.True(Send("monster") > 0f && Send("weapon_hit") > 0f && Send("weapon_fire") < Send("weapon_hit"));
+        // 설정의 대사 음량은 자막이 있는 말소리 전부에 걸린다(보스와 상인 인사)
+        Assert.All(defs.Sounds.All.Where(s => s.Category == "boss_voice"), s => Assert.True(s.Spoken, s.Id));
+        Assert.True(defs.Sounds.Get("snd_peddler_greet").Spoken);
+        Assert.False(defs.Sounds.Get("snd_d2_bfire").Spoken);
+    }
+
+    [Fact]
     public void Rules_AreSection615Values()
     {
         Assert.Equal(["audio"], RealData.Read("rules/audio.json")["rules"]!.AsObject().Select(p => p.Key));
         var real = RealAudioDefs().Rules.Audio!;
         var expected = AudioTestDefs.Rules();
         Assert.Equal(expected with { Categories = [] }, real with { Categories = [], Defaults = expected.Defaults, VoiceDuck = expected.VoiceDuck, MonsterDeath = expected.MonsterDeath });
-        Assert.Equal(expected.Categories, real.Categories);
+        Assert.Equal(expected.Categories, real.Categories.Select(c => c with { Yield = 1f, Send = 0f }));   // 양보·울림 값은 MixYields_…·ReverbSends_… 가 본다
         Assert.Equal(expected.MonsterDeath, real.MonsterDeath);
-        Assert.Equal(new VolumeDefaultsDef { Master = 0.8f, Sfx = 0.8f, Music = 0.6f }, real.Defaults);
+        Assert.Equal(new VolumeDefaultsDef { Master = 0.8f, Sfx = 0.8f, Music = 0.6f, Voice = 0.8f }, real.Defaults);
         Assert.Equal(new VoiceDuckDef { To = 0.5f, Time = 2f }, real.VoiceDuck);
         Assert.Equal((0.5f, 0.5f), (real.MusicFade, real.PauseMusic));
         // 우선순위 = 기획 12.7 순서

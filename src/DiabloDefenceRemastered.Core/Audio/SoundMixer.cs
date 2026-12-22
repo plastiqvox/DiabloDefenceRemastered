@@ -15,16 +15,30 @@ public enum SoundLimit : byte
 /// <summary>
 /// 소리 요청 하나(7.9). <paramref name="Tick"/> = 생긴 틱(정렬 둘째 키 — 스테이지 틱 또는 UI 면 0), <paramref name="Pos"/> = 월드 px(null = 위치 없음: UI·좌우 0·화면 밖 검사 안 함),
 /// <paramref name="Category"/> = 분류 덮어쓰기(보스·중간 보스가 낸 몬스터 소리 → <c>boss</c>, null = 정의 분류).
+/// <paramref name="Source"/> = 소리를 낸 개체. 재생하는 동안 그 개체를 따라간다(<see cref="SoundFollow"/>).
 /// </summary>
 public readonly record struct SoundRequest(SoundDef Def, int Tick, Vector2? Pos = null, string? Category = null,
-                                           SoundLimit Limit = SoundLimit.None, string? Group = null, EntityId Fuse = default);
+                                           SoundLimit Limit = SoundLimit.None, string? Group = null, EntityId Fuse = default, EntityId Source = default);
 
 /// <summary>
 /// 고른 소리 하나. 재생 쪽(게임 <c>AudioSystem</c>)은 이것만 보고 튼다. <paramref name="Volume"/> = 분류 × 정의(설정 음량은 재생 쪽이 곱함),
 /// <paramref name="Pan"/> −pan..+pan, <paramref name="Pitch"/> 재생 배율(1 = 그대로), <paramref name="EndTick"/> = 자리가 비는 앱 틱(소리 길이 색인).
 /// </summary>
 public readonly record struct SoundPlay(SoundDef Def, string File, string Category, float Volume, float Pan, float Pitch, long StartTick, long EndTick,
-                                        RoomTone Tone = RoomTone.Dry, EntityId Fuse = default);
+                                        RoomTone Tone = RoomTone.Dry, EntityId Fuse = default)
+{
+    /// <summary>재생 번호(1부터). 자리가 바뀔 때 <see cref="ISoundSink.Place"/> 가 이 번호로 찾는다.</summary>
+    public int Id { get; init; }
+    /// <summary>소리가 난 월드 자리. 없으면 따라가지 않는다.</summary>
+    public Vector2? Pos { get; init; }
+    public EntityId Source { get; init; }
+    /// <summary>거리 배율을 곱하기 전 음량.</summary>
+    public float Dry { get; init; }
+    /// <summary>거리·벽 배율.</summary>
+    public float Gain { get; init; } = 1f;
+    /// <summary>분류가 방 잔향으로 보내는 양. 방 안에서 난 소리가 아니거나 경보면 0.</summary>
+    public float Send { get; init; }
+}
 
 /// <summary>
 /// 고르기 누적 수(종료 로그 <c>AUDIO muted=… requested=… played=… dropped_cap=… dropped_interval=… dropped_offscreen=…</c>, 7.9).
@@ -81,7 +95,7 @@ public sealed class SoundMixer
     private readonly Dictionary<string, long> _lastById = new(StringComparer.Ordinal);
     private readonly Dictionary<string, long> _lastDeathByGroup = new(StringComparer.Ordinal);
     private long _lastMonsterHit = long.MinValue;
-    private int _sequence;
+    private int _sequence, _plays;
 
     private long _requested, _playedCount, _droppedCap, _droppedInterval, _droppedOffscreen, _missingLength;
 
@@ -231,32 +245,39 @@ public sealed class SoundMixer
             ticks = 1;
         }
 
-        var volume = (category?.Volume ?? 1f) * def.Volume;
-        var tone = RoomTone.Dry;
-        if (world != null && r.Pos is { } at &&
-            categoryId is "monster" or "monster_hit" or "boss" or "weapon_hit" or "weapon_fire" or "ambient")
-        {
-            var listener = world.Hero.Pos;
-            var distance = Vector2.Distance(listener, at);
-            var blocked = distance > 8f && world.Nav != null && !world.Nav.ProjectileLineClear(listener, at);
-            var spatial = RoomAcoustics.At(distance, blocked, def.Alert);
-            volume *= spatial.Gain;
-            tone = spatial.Tone;
-        }
+        var dry = (category?.Volume ?? 1f) * def.Volume;
+        var inRoom = world != null && r.Pos != null;
+        var (gain, pan, tone) = inRoom ? Place(world!, view, r.Pos!.Value, categoryId, def.Alert) : (1f, Pan(r.Pos, view), RoomTone.Dry);
         var end = now + ticks;
         _voices.Add(new Voice(def.Id, end, r.Limit == SoundLimit.MonsterDeath, dialogue, r.Fuse));
         _lastById[def.Id] = now;
         if (r.Limit == SoundLimit.MonsterHit) _lastMonsterHit = now;
         if (r.Limit == SoundLimit.MonsterDeath) _lastDeathByGroup[r.Group ?? def.Id] = now;
-        _played.Add(new SoundPlay(def, file, categoryId, volume, Pan(r.Pos, view), pitch, now, end, tone, r.Fuse));
+        _played.Add(new SoundPlay(def, file, categoryId, dry * gain, pan, pitch, now, end, tone, r.Fuse)
+        {
+            Id = ++_plays, Pos = r.Pos, Source = r.Source, Dry = dry, Gain = gain, Send = inRoom && !def.Alert ? category?.Send ?? 0f : 0f,
+        });
         _playedCount++;
     }
 
+    /// <summary>자리에 따른 크기와 좌우. 소리가 난 순간과 따라가는 동안(<see cref="SoundFollow"/>) 같은 식을 쓴다.</summary>
+    internal (float Gain, float Pan, RoomTone Tone) Place(World world, RectF view, Vector2 at, string category, bool alert)
+    {
+        var pan = Pan(at, view);
+        if (category is not ("monster" or "monster_hit" or "boss" or "weapon_hit" or "weapon_fire" or "ambient")) return (1f, pan, RoomTone.Dry);
+        var listener = world.Hero.Pos;
+        var distance = Vector2.Distance(listener, at);
+        var blocked = distance > 8f && world.Nav != null && !world.Nav.ProjectileLineClear(listener, at);
+        var (gain, tone) = RoomAcoustics.At(distance, blocked, alert);
+        return (gain, pan, tone);
+    }
+
     /// <summary>좌우: (x − 화면 가운데 x) / (화면 폭 / 2) × pan, ±pan 으로 자름. 위치 없음이면 0.</summary>
-    public float Pan(Vector2? pos, RectF view)
+    public float Pan(Vector2? pos, RectF view) => Pan(pos, view, _rules.Pan);
+
+    internal static float Pan(Vector2? pos, RectF view, float pan)
     {
         if (pos is not { } p || view.Width <= 0f) return 0f;
-        var pan = _rules.Pan;
         var v = (p.X - view.Center.X) / (view.Width * 0.5f) * pan;
         return Math.Clamp(v, -pan, pan);
     }

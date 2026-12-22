@@ -54,15 +54,24 @@ public sealed class AudioDataValidator : IDataValidator
         if (rules.OffscreenMargin < 0f) ctx.Add(RulesFile, $"{root}.offscreen_margin", "offscreen_margin 은 0 이상이어야 한다");
         if (rules.Pan is < 0f or > 1f) ctx.Add(RulesFile, $"{root}.pan", $"pan {rules.Pan} 은 0..1 이어야 한다");
         var d = rules.Defaults;
-        if (!Unit(d.Master) || !Unit(d.Sfx) || !Unit(d.Music)) ctx.Add(RulesFile, $"{root}.defaults", "기본 음량은 0..1 이어야 한다");
+        if (!Unit(d.Master) || !Unit(d.Sfx) || !Unit(d.Music) || !Unit(d.Voice)) ctx.Add(RulesFile, $"{root}.defaults", "기본 음량은 0..1 이어야 한다");
         if (!Unit(rules.PauseMusic) || !Unit(rules.VoiceDuck.To)) ctx.Add(RulesFile, root, "pause_music·voice_duck.to 는 0..1 이어야 한다");
         if (rules.MusicFade < 0f || rules.VoiceDuck.Time < 0f) ctx.Add(RulesFile, root, "music_fade·voice_duck.time 은 0 이상이어야 한다");
+        var m = rules.Mix;
+        if (m.Ceiling is <= 0f or > 1f) ctx.Add(RulesFile, $"{root}.mix.ceiling", $"ceiling {m.Ceiling} 은 0 보다 크고 1 이하여야 한다");
+        if (m.MaxCut < 0f || m.Release < 0f || m.LoopFade < 0f) ctx.Add(RulesFile, $"{root}.mix", "max_cut·release·loop_fade 는 0 이상이어야 한다");
+        if (!Unit(m.MusicYield)) ctx.Add(RulesFile, $"{root}.mix.music_yield", "music_yield 는 0..1 이어야 한다");
+        var r = rules.Reverb;
+        if (!Unit(r.Level)) ctx.Add(RulesFile, $"{root}.reverb.level", $"reverb.level {r.Level} 은 0..1 이어야 한다");
+        if (r.Decay is < 0.1f or > 10f || r.HighDecay is < 0.1f or > 1f) ctx.Add(RulesFile, $"{root}.reverb", "reverb.decay 는 0.1..10(초), high_decay 는 0.1..1 이어야 한다");
         if (rules.Categories.Count == 0) ctx.Add(RulesFile, $"{root}.categories", "분류가 하나도 없다");
         for (var i = 0; i < rules.Categories.Count; i++)
         {
             var c = rules.Categories[i];
             if (!categories.Add(c.Id)) ctx.Add(RulesFile, $"{root}.categories[{i}].id", $"분류 '{c.Id}' 가 두 번 있다");
             if (c.Volume < 0f) ctx.Add(RulesFile, $"{root}.categories[{i}].volume", $"분류 '{c.Id}' 음량 {c.Volume} < 0");
+            if (!Unit(c.Yield)) ctx.Add(RulesFile, $"{root}.categories[{i}].yield", $"분류 '{c.Id}' yield {c.Yield} 는 0..1 이어야 한다");
+            if (!Unit(c.Send)) ctx.Add(RulesFile, $"{root}.categories[{i}].send", $"분류 '{c.Id}' send {c.Send} 는 0..1 이어야 한다");
         }
     }
 

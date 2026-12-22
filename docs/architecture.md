@@ -2861,19 +2861,21 @@ public static class StageReach
     "voices": 24, "same_sound": 3, "min_interval": 0.05, "monster_hit_interval": 0.08,
     "monster_death": { "voices": 4, "same_kind_interval": 0.1 },
     "offscreen_margin": 100, "pan": 0.5,
-    "defaults": { "master": 0.8, "sfx": 0.8, "music": 0.6 },
+    "defaults": { "master": 0.8, "sfx": 0.8, "music": 0.6, "voice": 0.8 },
     "music_fade": 0.5, "voice_duck": { "to": 0.5, "time": 2.0 }, "pause_music": 0.5,
+    "mix": { "ceiling": 0.7, "max_cut": 9, "release": 0.3, "music_yield": 0.35, "loop_fade": 0.12 },   // 2026-12-22, 7.9 "합 조절"
+    "reverb": { "level": 0.3, "decay": 1.4, "high_decay": 0.6 },   // 2026-12-22, 7.9 "방 잔향"
     "categories": [
-      { "id": "boss_voice",  "volume": 1.0, "offscreen": true },
-      { "id": "hero",        "volume": 1.0, "offscreen": true },
-      { "id": "ui",          "volume": 0.7, "offscreen": true },
-      { "id": "boss",        "volume": 0.8, "offscreen": true },
-      { "id": "weapon_fire", "volume": 0.6, "offscreen": true },
-      { "id": "weapon_hit",  "volume": 0.5, "offscreen": false },
-      { "id": "monster",     "volume": 0.5, "offscreen": false },
-      { "id": "monster_hit", "volume": 0.5, "offscreen": false },
-      { "id": "pickup",      "volume": 0.4, "offscreen": true },
-      { "id": "ambient",     "volume": 0.6, "offscreen": true } ] } }
+      { "id": "boss_voice",  "volume": 1.0, "yield": 0.0, "send": 0.0,  "offscreen": true },
+      { "id": "hero",        "volume": 1.0, "yield": 0.2, "send": 0.35, "offscreen": true },
+      { "id": "ui",          "volume": 0.7, "yield": 0.2, "send": 0.0,  "offscreen": true },
+      { "id": "boss",        "volume": 0.8, "yield": 0.4, "send": 0.6,  "offscreen": true },
+      { "id": "weapon_fire", "volume": 0.6, "yield": 0.6, "send": 0.45, "offscreen": true },
+      { "id": "weapon_hit",  "volume": 0.5, "yield": 0.8, "send": 0.6,  "offscreen": false },
+      { "id": "monster",     "volume": 0.5, "yield": 0.8, "send": 0.6,  "offscreen": false },
+      { "id": "monster_hit", "volume": 0.5, "yield": 1.0, "send": 0.5,  "offscreen": false },
+      { "id": "pickup",      "volume": 0.4, "yield": 0.8, "send": 0.2,  "offscreen": true },
+      { "id": "ambient",     "volume": 0.6, "yield": 0.8, "send": 0.6,  "offscreen": true } ] } }
 }
 ```
 
@@ -2882,7 +2884,7 @@ public static class StageReach
   ② 소리 데이터와 연결을 WP8 하나가 맡아 무기(WP3)·적(WP4)·이펙트(WP5) 데이터 파일을 고치지 않는다(파일 소유, 11.3). 소리 단계(기획 14.1 의 2단계)가 다른 묶음을 기다리지 않는다.
   ③ 새 적은 그림 묶음이 같으면 소리도 저절로 따라온다(연결 키 = 그림 묶음). 새 그림 묶음에 소리 연결이 없으면 경고(6.14)가 잡는다.
 - `sounds[]`: `files`(여럿이면 무작위 — 게임 쪽 난수, 시뮬레이션 난수와 따로), `category`(`rules.audio.categories` 의 ID — 우선순위는 목록 순서, 앞이 높음 = 기획 12.7 순서),
-  `volume`(분류 배율에 곱함), `max_instances`(기본 `same_sound`), `min_interval`(기본 `rules.audio.min_interval`), `pitch_jitter`(± 비율), `offscreen`(분류 값 덮어쓰기), `loop`, `hear_radius`(들리는 거리), `hazard_fade_out`(장판 종료 전 음량을 줄이는 시간, 초).
+  `volume`(분류 배율에 곱함), `max_instances`(기본 `same_sound`), `min_interval`(기본 `rules.audio.min_interval`), `pitch_jitter`(± 비율), `offscreen`(분류 값 덮어쓰기), `loop`, `hear_radius`(들리는 거리), `hazard_fade_out`(장판 종료 전 음량을 줄이는 시간, 초), `soften_clicks`(녹음에 박힌 짧은 '딱' 소리를 읽을 때 누름 — 7.9 `ClickSoftener`).
 - `music[]`: `file`, `loop`(기본 true). 기획 12.7 의 곡 목록. v0.6: `requires`(6.17)·`fallback`(음악 ID — `requires` 묶음이 없으면 대신 트는 곡, 기획 19.4: 지하실 → `dlvla`, 둥지 → `dlvlc`).
   음악은 그림과 달리 묶음이 없어도 그 스테이지를 끄지 않는다 — 스테이지의 `requires` 에 `hfmusic` 을 넣지 않고 음악 정의에만 둔다. 고르기는 게임 쪽(WP8 `MusicPlayer`)이라 시뮬레이션과 무관하다.
 - **주인공 소리**(v0.6, 기획 4.5·12.7): `hero` 의 키는 **직업 ID** 다(v0.5 는 객체 하나). `AudioSystem` 이 `World.HeroClass.Id` 로 고른다. 소리 정의는 직업 단계에 `snd_<직업>_hurt`·`_death`
@@ -3676,14 +3678,32 @@ public readonly record struct CueEvent(int Tick, CueKind Kind, Vector2 Pos, IDef
 - 시간 기준은 앱 틱(벽시계가 아님) — 같은 실행이면 같은 고르기 결과(로그 수까지 재현). 무음과 소리 켬도 같은 길이 색인을 쓰므로 `AUDIO` 수가 같다(10.1 `Audio` 시험).
 
 **재생**(게임 `Audio/`)
-- `SoundBank`: `SoundEffect.FromFile(path)`(파이프라인 없이, 16비트 PCM — 가져오기가 바꿔 둠). 스테이지 시작 때 연결 표에서 그 스테이지에 쓸 소리만 읽는다(`TextureStore` 와 같은 "나올 수 있는 것" 계산 = `StageReach.Enemies` — v0.6: 고른 직업의 `hero.<id>` 포함). 효과음 전부 수 MB.
+- `SoundBank`: `WavTrim`이 WAV 를 다듬어 `SoundEffect`로 만든다(파이프라인 없이, 16비트 PCM — 가져오기가 바꿔 둠). 스테이지 시작 때 연결 표에서 그 스테이지에 쓸 소리만 읽는다(`TextureStore` 와 같은 "나올 수 있는 것" 계산 = `StageReach.Enemies` — v0.6: 고른 직업의 `hero.<id>` 포함). 효과음 전부 수 MB.
   v0.6: 꺼진 스테이지·직업은 시작되지 않으므로 건너뛴 묶음의 소리를 읽을 일이 없다. 음악은 `MusicPlayer` 가 그 곡의 `requires` 를 `ContentAvailability` 로 보고 없으면 `fallback` 을 튼다(6.15, 로그 `AUDIO music=… fallback=…`).
 - 단발음은 일반 24자리와 경보 여분 3자리를 쓰며 보스 대사는 따로 보장한다. 장치의 재생 종료 지연에 대비해 `SoundBank`에 여유 칸을 둔다.
 - `CreatureSounds`는 방이 바뀌면 재생 시계를 비운다. 이동 중인 무덤지기·기생체·모르덴과 멀리 있는 신부는 종류별로 가까운 한 마리를 고른다. 왕묘의 저음은 전환 대사와 함께 중앙에서 재생하고, 촉수는 네 박자에 한 번 보스 위치에서 울리며 공격 예고와 겹치면 한 박자씩 미룬다. 약점 개방·기생체 출현·집결 응답은 행동이 실제로 시작되는 순간의 신호를 쓴다.
 - `RoomAcoustics.At`은 단발 전투음이 시작될 때 주인공으로부터의 거리와 투사체가 통과할 수 있는지를 확인한다. 65px부터 415px까지 음량이 줄고 벽 너머에서는 음량을 추가로 낮춘다. `alert` 소리는 거리 배율을 최소 87%로 유지한다.
+- **자리 따라가기 `SoundFollow`**(Core, 2026-12-22 사용자 승인): 재생 중인 단발음은 `SoundPlay.Id` 로 구별하고, 프레임마다 소리를 낸 적·주인공·화면의 지금 자리로 좌우와 거리 음량을 다시 구해 `ISoundSink.Place` 로 옮긴다. 식은 시작할 때와 같은 `SoundMixer.Place` 다.
+  적의 몸에서 28px 안에서 난 소리만 그 적을 따라간다. 적이 죽거나 한 틱에 40px 넘게 움직이면(순간이동) 마지막 자리에 남는다. 값은 약 0.15초에 걸쳐 옮겨 벽에 가리는 순간에도 튀지 않는다. 반복음은 `HazardLoops.Pan` 이 크게 들리는 장판·횃불 쪽으로 기울인다.
+- **방 잔향**(2026-12-22 사용자 승인): 단발음을 OpenAL 의 EAX 잔향 하나에 함께 보낸다(`DeviceReverb`, 로그 `AUDIO reverb=on`, 장치가 못 하면 `reverb=off reason=…` 로 남기고 잔향 없이 낸다). 보내는 양은 분류의 `send` 를 거리 배율의 제곱근으로 나눈 값이라 멀거나 벽에 가린 소리일수록 직접음보다 울림이 더 남는다(`RoomAcoustics.Send`).
+  울림 길이는 `decay`(폭 2048px 방 기준)에 방 폭을 비례해 곱한다. 대사·경보·메뉴·반복음·음악은 보내지 않는다. MonoGame 이 내주지 않는 소스 번호는 `DeviceSource` 가 읽는다.
+- **표본율 바꾸기**: 원작 효과음 상당수가 22kHz 라 장치 기본 보간으로는 11kHz 위에 원본에 없는 고음이 생긴다. `DeviceSource` 가 재생할 때마다 `23rd order Sinc` 를 고른다(로그 `AUDIO resampler=…`, 없으면 장치 기본값).
+- **'딱' 소리 누르기 `ClickSoftener`**(Core, 2026-12-22 사용자 "해골궁수가 활 쏠 때도 딱딱소리"): `soften_clicks` 를 켠 소리는 읽을 때 2kHz 위 고역이 앞뒤 25ms 보다 갑자기 튀는 1ms 칸만 주변 크기로 줄인다. 원본 파일과 소리 길이는 그대로다. 디아블로 II 활 당김(`bowpull1`·`2`)과 인페르노 반복음에만 켰다.
+- 녹화는 `AudioTape`가 장치 대신 다시 섞고 `PeakLimiter`(5ms 앞을 보고 0.97 을 넘는 구간만 줄임)로 마무리한다. 로그 `RECORD audio … peak_db=` 는 리미터 전 피크다. 좌우(`StereoPan`)와 잔향(`ReverbTail`)은 장치 출력을 재어 맞춘 근삿값이다.
+- **틀기 전 다듬기 `SoundShaping`**(Core, 2026-12-22 사용자 "인페르노 한틱 쏠 때도 딱딱소리 … 이런 게 많을 것 같은데"): `WavTrim`(실시간)과 `AudioTape`(녹화)가 같은 순서로 다듬는다. 원본 파일은 바꾸지 않는다.
+  읽기는 `WavFile` 하나다. 덩어리를 차례로 찾아(`LIST`·`bext`·홀수 길이 채움 바이트 포함) 8·16·24비트 PCM 과 32비트 float 를 표본으로 바꾸고, MonoGame 에는 16비트로 넘긴다.
+  파형 중간에서 시작하면 1ms, 크게 울리는 중에 잘려 끝나면 5~60ms 를 0 으로 잇는다. 모든 소리의 시작을 5ms 씩 줄이면 처음부터 세게 치는 139개 중 67개의 첫 타격이 3dB 넘게 약해지므로 필요한 소리만 짧게 다듬는다. 반복음은 끝과 시작의 크기가 12dB 넘게 다를 때만 0.1초를 겹쳐 잇는다(인페르노·독 끓는 소리).
+  MonoGame 3.8.6 의 `SoundEffect(buffer, offset, …)` 는 OpenAL 에서 `offset` 을 무시한다. WAV 전체를 넘기면 머리글 44바이트가 소리로 나므로 표본만 담은 배열을 넘긴다. 이 때문에 효과음 295개 중 179개가 원본에 없던 '딱' 소리로 시작했다.
 - `WavTrim`과 `AudioTape`는 직접음에 EQ를 적용하지 않는다. 거리와 차폐에 따라 23·47·79ms의 짧은 반사를 섞고 파일 길이를 유지한다. 메뉴와 대사, 주인공의 제자리 시전에는 적용하지 않는다.
 - 보스 대사 중에는 일반 몬스터 소리를 낮춘다. 보스 경보 중에는 일반 전투음을, 이셀라의 조준 확정 순간에는 대사도 잠시 줄인다. `SoundPipeline`이 선택한 배율을 재생 중인 단발음과 녹화에 함께 반영한다.
 - 점화음은 적 핸들로 추적해 취소·사망·방 이동 시 중단한다. 투사체의 직접 충돌은 적중 이펙트, 벽 충돌은 `ProjectileLanded`, 저격 화살이 비껴가는 소리는 `LancePass`가 담당한다.
+- **합 조절 `MixBalance`**(Core, 2026-12-22 사용자 "출력초과를 방지하면서 사운드는 풍부하게"): 겹친 소리의 합이 출력 한계를 넘지 않게 한다. 두 단계다.
+  1. 앱 틱마다, 그리고 새 소리를 튼 프레임마다 재생 중인 효과음·반복음·음악의 지금 크기를 모아 합을 어림한다. 크기는 파일마다 미리 구한 틱별 최댓값(`LevelEnvelope`)과 앱 틱으로 센 재생 위치로 안다. 다른 파일끼리는 제곱합, 같은 파일이 겹치면 그대로 더한다.
+     합이 `mix.ceiling`(0.7) 이하면 아무것도 바꾸지 않는다. 넘으면 넘은 만큼만 분류의 `yield`(0~1)에 비례해 dB 로 나눠 줄인다(`max_cut` 9dB 까지). `alert` 소리와 보스 대사는 0 이라 줄지 않는다. 줄이기는 바로, 되돌리기는 0.3초에 걸쳐 한다.
+  2. 어림이 빗나간 피크는 최종 출력에서 막는다. OpenAL Soft 는 Float32 로 내보낼 때 리미터를 기본으로 끄므로 `OutputLimiter` 가 시작할 때 `ALC_SOFT_output_limiter` 로 켠다(로그 `AUDIO limiter=on`, 못 켜면 경고 `limiter=off`). 효과음과 음악이 모두 합쳐진 신호에 걸린다.
+  소리 고르기(`SoundMixer`)에는 관여하지 않으므로 `AUDIO` 수는 무음 실행과 같다. `ceiling` 은 같은 녹음을 다시 섞어 정했다. 최대 음량의 난전 네 장면에서 리미터 전 피크가 −0.36~+1.43 dBFS → −1.74~−0.99 dBFS 가 되고, 줄이는 시간은 4~15% 였다. 0.6 이면 줄이는 시간이 최대 47% 로 늘어 소리가 얇아진다.
+  실제 출력을 재려면 `ALSOFT_DRIVERS=wave` 와 `ALSOFT_CONF`(`[general] sample-type=float32`, `[wave] file=…`)를 두고 `--sound --sound-device default` 로 돌린다. 스피커로 나지 않고 WAV 로 남는다(장치를 다시 맞춰 머리가 두 번 쓰이므로 마지막 `data` 부터 읽는다).
+- 반복 소리는 켤 때 0.05초에 걸쳐 커지고 끌 때 `mix.loop_fade`(0.12초)에 걸쳐 잦아든다. 도중에 끊는 점화음과 보스 대사도 같은 시간에 걸쳐 잦아든다. 일시정지 중이면 바로 끊는다.
 - `MusicPlayer`: 곡은 최대 두 곡만 메모리에(바뀌는 동안 옛 곡·새 곡, 일반 전투곡 약 20MB), `SoundEffectInstance.IsLooped`. 보스 대사가 재생되는 동안과 종료 후 2초 동안 음악을 50%로 낮춘다(`voice_duck`).
 - `SoundPipeline`은 `own/sound/boss_voices.json`에 있는 녹음 길이와 `sounds.json`의 `captions[].at`(초)에 맞춰 한국어 자막을 바꾼다. 일시정지 중에는 대사와 자막이 함께 멈춘다. 마지막 대사는 결과 화면에서 이어지며 방 이동이나 결과 화면 종료 시 정지한다.
   중간 보스는 등장 신호에 따라 모르덴 또는 이셀라 전용곡을 튼다. 정예 방이 정리 단계에 들어가면 일반 전투곡으로 복귀한다.
@@ -3712,7 +3732,8 @@ public interface IAudioServices            // 게임 App/Contracts (계약 WP1b,
     void PlayUi(string key);                               // "menu_move", "menu_select", "level_up", "chest_open"
     void PlayMusic(string key);                            // "title" 또는 스테이지 ID
     void SetPaused(bool paused);
-    void SetVolumes(float master, float sfx, float music);  // 설정 화면·시작 때
+    void SetVolumes(float master, float sfx, float music, float voice);  // 설정 화면·시작 때
+    void SetTorches(IReadOnlyList<Vector2> spots);          // PlayScene: 화면에 켜진 횃불의 바닥 자리
     void Update(AppTick now);                              // 앱 틱마다: 페이드·덕킹
 }
 ```
@@ -3934,7 +3955,7 @@ public interface ISaveService
   - 새 게임: 저장이 있으면 "이어 할 판이 지워진다" 를 한 번 묻고 `DiscardRun()`. 버린 판은 기록하지 않는다(첫 값 — 기획 열린 질문, 13.20).
   - 기록: 이어 한 판도 한 판이다 — `RunState` 를 되살리므로 결과의 깊이·시간·처치가 판 전체 값이고 `RecordResult` 는 지금처럼 판 끝에 한 번.
   - 개발 옵션 실행은 `run.json` 도 **읽지도 쓰지도 않는다**(`--save-dir` 이면 그 폴더만 — 아래). `ISaveService` 에 더함: `RunSnapshotInfo? PeekRun()`(`NextActId`·`HeroClassId`·`NextActNumber`), `RunSnapshot? TakeRun()`, `void SaveRun(RunSnapshot)`, `void DiscardRun()`.
-- 설정(`GameSettings`, 계약 변경 WP1b): 전체 화면, 화면 흔들림, 미니맵, 피해 숫자, **음량 셋**(전체·효과음·음악, 0~100% 10% 단위 — 기획 12.3). 저장 파일에 없으면 음량은 `rules.audio.defaults`(80·80·60%) — `GameSettings` 의 음량은 `float?`(null = 없음)이고 기본값은 rules 한 곳에만 둔다.
+- 설정(`GameSettings`, 계약 변경 WP1b): 전체 화면, 화면 흔들림, 미니맵, 피해 숫자, **음량 넷**(전체·효과음·대사·음악, 0~100% 10% 단위 — 기획 12.3). 저장 파일에 없으면 음량은 `rules.audio.defaults`(80·80·80·60%)이고, 대사 값만 없는 옛 저장은 효과음 값을 쓴다 — `GameSettings` 의 음량은 `float?`(null = 없음)이고 기본값은 rules 한 곳에만 둔다.
 - `--save-dir <폴더>` 로 위치를 바꾼다. 개발 옵션 실행(9절 목록)인데 `--save-dir` 가 없으면 사용자 저장 파일을 **읽지도 쓰지도 않는다** — 기본값(창 모드, 기록 없음)으로 시작하고 메모리에만 저장한다.
   읽기까지 막는 이유: 사용자가 켜 둔 전체 화면이 검증 실행에서 화면을 덮고, 사용자의 마지막 직업에 따라 자동 조작의 판이 달라지기 때문이다(brief 7절 — v0.6 까지는 해금 상태도 이유였다).
 
@@ -4036,7 +4057,7 @@ $p.ExitCode
 | `Director` | 누적기(무리 1~3, `spawn_group`, 최대 수에서 3 고정), 생성 위치가 생성 띠 안·걸을 수 있음·여유 거리(v0.5 의 "보이지 않음" 조건은 v0.5.1 에서 뺌 — 6.12), 12번 실패 → 먼 입구, **마름모 모서리 주인공에서 입구 대체 비율 기록**(R23), 상한 300/360 과 출처별 막는 순서·지우는 순서(`Culled` 는 보상·시체 없음), 포위 고리 반경 줄이기·생략(마름모 밖 자리, v0.6: 벽 너머 방 안 자리 — 길 거리 > 직선 × 1.5), 정예 종류 뽑기에서 `elite_eligible: false` 제외, `--start-at` 이 지난 이벤트 건너뜀·**지난 `light_change` 는 차례로 적용**(12:00 시작 스테이지 2 의 `World.Lighting` = 처음부터 돈 판의 12:00 값 — v0.7: `--room 2:11` 의 보스 방 = 처음부터 돈 판의 그 방)·보스 시각 이후면 보스 바로(v0.7: 방 시계 판, 9절), **생성 수**: 상한 무한·처치 없음 월드에서 구간마다 `floor(초당 × 구간 길이)` ± 3, **중간 보스 이벤트(v0.5.3)**: 앞 중간 보스가 살아 있어도 다음 `miniboss` 가 제 시각에 나옴, 13.5-18 검사기가 고장 난 작은 스테이지 셋(간격 1:30, 중간 보스 구간이 앞보다 큼, 같은 묶음 중간 보스 둘)에서 경고 하나씩·실제 두 스테이지에서 경고 0. **v0.7 방**: 감독이 `World.DifficultyMinutes` 로 구간·배율을 고름(방 시계 0:30·t 시작 3:30 → 4:00 구간), `SpawningOpen` 이 거짓이면 누적기·이벤트가 멈춤(유예·정리·정예 방 2:30), 생존 끝에 남은 방 이벤트 버림, 정리 중 분열은 나옴, `max_alive × AreaScale`(0.65 → 200 이 130), 정예 판정 = t 시작 ≥ 2:00 인 일반 방에서 방 시계 0:30 한 번(정예·보스 방에서는 없음), 이벤트 `entry:` 가 들어온 문이면 맞은편 문(행진 목표 문도), 위치 후보가 없는 일반 생성은 들어온 문을 빼고 가장 먼 문, 방 시작 때 지난 `light_change` 다시 적용(액트 2 10번 방 1:30 의 어둠 0.7 이 11번 보스 방에 있음), 방 문구 `대성당 — n` 을 `Banner` 에, 방 없는 월드(`Room == null`)는 v0.6 그대로. 13.5-18 방 판(정예 방 사이 일반 방 0 → 경고)·13.5-23 ⑤(방 밖 이벤트·정예 방 2:30 밖 이벤트 → 오류, 바꾼 문 겹침 → 경고). **v0.7.1**: 정예 방 방 시계 2:00(중간 보스가 1:00 넘게 삶)에도 감독이 그 정예 방 구간(5:00–6:00 줄)을 쓰고 다음 구간의 새 종이 안 나옴, 13.5-18 이 정예 방 전체 `[t 시작, to)` 에 걸친 구간을 봄(정예 방 가운데서 구간이 커지는 고장 스테이지 → 경고), 13.5-23 ⑤ 고장 픽스처(정예 방 `miniboss` 이벤트 적 ≠ `rooms[].miniboss` → 오류, `miniboss` 이벤트 둘 → 오류, 서로 바꾼 뒤 행진 시작 문 = 목표 문 → 오류, 풀의 맵 하나에만 있는 기준점을 `toward` 로 → 오류, 방 맵 둘인 액트의 점 빛 `[tx,ty]` → 오류), 감독이 `toward_entry` 를 `RemapEntry` 로 바꿈(들어온 문 `gate_se` 인 방의 6:30 행진이 `gate_nw` → `gate_se` 로 가로지름). **v0.8.1**: 행진은 `RemapMarch`, 13.5-23 ⑤ 고장 픽스처에 "바꾼 뒤 시작 문 = 들어온 문"(맞은편 문이 없는 합성 맵) → 오류, 실제 두 액트(원판·거울판, 들어올 수 있는 문마다) 오류 0 | WP4 |
 | `Audio` | `SoundMixer`: 전체 24·같은 소리 3·최소 간격 0.05·몬스터 맞음 0.08s 한 번·죽음 4·같은 종 0.1s·보석 0.06s, 자리가 없으면 새 소리를 버리고 높은 우선순위가 먼저 자리를 얻음, **자리는 길이 색인의 끝 틱에 빔(높낮이 배율 반영)**, 화면 밖 버림(분류별), 좌우 값, 같은 입력 같은 결과, **같은 신호 열 → 무음과 소리 켬의 `AUDIO` 수가 같음**. 연결 표 검사기(없는 대상·없는 소리·없는 분류 → 오류, 소리 없는 그림 묶음 → 경고). **`Sim/` 소스 파일이 `Core.Audio` 를 참조하지 않음**(저장소 소스 문자열 검사) | WP8 |
 | `Art` | 아틀라스 메타·PNG 대조 검사기(자원 있을 때만), PNG IHDR 읽기 | WP5 |
-| `Dev`·`Save` | `DevOptions` 파싱(값 형식, 여러 캡처 시각, 오류 메시지, 개발 옵션이면 저장 안 읽음·기본 무음 판정 — **`--reveal`·`--god`·`--level`·`--weapons`·`--passives` 하나만 줘도 개발 옵션**(v0.5.1), `--sound`/`--mute`, `--preview fog`), `StateHasher` 가 같은 상태에 같은 값·가 본 칸 집합만 다르면 다른 값, 저장 직렬화·버전(음량 셋 포함). **v0.6**: `--hero`(개발 옵션 판정, 없는 ID·꺼진 직업), `--autoplay-visit rooms`(`--autoplay` 없으면 오류), 저장 기록 스테이지 × 직업·`last_hero`. **v0.6.1 저장 왕복**: 합성 직업 둘(`a`·`b`)로 같은 스테이지 `RecordResult` → 다시 읽어 `BestRecord(stage, a)`·`(stage, b)` 가 따로 남음, `SetLastHero` → `LastHero` 왕복. **v0.7**: `--room 1:9`·`--room` 범위 밖(64)·`--room` 과 `--stage` 같이(64)·`--map` 이 미리보기 밖(64)·`--start-at` 이 방 생존 이상(64), `--room`·`--map` 이 개발 옵션, 기록 비교(더 깊음 → 새 기록, 같은 깊이 승리 둘 → 짧은 시간, 얕은 승리 없음·같은 깊이 패배 → 그대로), `RunDepth` 사전순, `StateHasher` 가 판 흐름·방 상태만 다르면 다른 값. **v0.7.1**(합성 액트): `--room 1:9 --start-at 03:10`(보스 방) 통과·`--room 1:5 --start-at 02:40`(정예 방 2:30 넘음) 오류(64)·일반 방 생존 길이와 같은 시각 오류, `slice` 판의 없는 번호 `--room 1:5` 오류, 기록 비교 키 **(깊이, 승리, −시간)**(같은 깊이 패배 → 승리 = 새 기록, 같은 깊이 승리 → 패배 = 그대로, 둘 다 승리 → 짧은 시간), **저장 읽기**(v0.6 모양 픽스처 — `unlocked`·`best_depth` 없음 → 예외 없음·금화·설정 유지·기록 없음, 기록 한 줄 깨짐 → 그 줄만 버림, 더 높은 `version` → 읽기 전용(저장해도 파일 바이트 그대로), 방 수가 줄어든 데이터(`rooms_hash` 다름)로 옛 기록 읽기 → 예외 없음·깊이만 비움·새 승리가 기록됨), `StateHasher.Room` 은 `RunStats`·판 흐름만 다르면 같은 값·`Run` 은 다른 값 | WP7 |
+| `Dev`·`Save` | `DevOptions` 파싱(값 형식, 여러 캡처 시각, 오류 메시지, 개발 옵션이면 저장 안 읽음·기본 무음 판정 — **`--reveal`·`--god`·`--level`·`--weapons`·`--passives` 하나만 줘도 개발 옵션**(v0.5.1), `--sound`/`--mute`, `--preview fog`), `StateHasher` 가 같은 상태에 같은 값·가 본 칸 집합만 다르면 다른 값, 저장 직렬화·버전(음량 넷 포함). **v0.6**: `--hero`(개발 옵션 판정, 없는 ID·꺼진 직업), `--autoplay-visit rooms`(`--autoplay` 없으면 오류), 저장 기록 스테이지 × 직업·`last_hero`. **v0.6.1 저장 왕복**: 합성 직업 둘(`a`·`b`)로 같은 스테이지 `RecordResult` → 다시 읽어 `BestRecord(stage, a)`·`(stage, b)` 가 따로 남음, `SetLastHero` → `LastHero` 왕복. **v0.7**: `--room 1:9`·`--room` 범위 밖(64)·`--room` 과 `--stage` 같이(64)·`--map` 이 미리보기 밖(64)·`--start-at` 이 방 생존 이상(64), `--room`·`--map` 이 개발 옵션, 기록 비교(더 깊음 → 새 기록, 같은 깊이 승리 둘 → 짧은 시간, 얕은 승리 없음·같은 깊이 패배 → 그대로), `RunDepth` 사전순, `StateHasher` 가 판 흐름·방 상태만 다르면 다른 값. **v0.7.1**(합성 액트): `--room 1:9 --start-at 03:10`(보스 방) 통과·`--room 1:5 --start-at 02:40`(정예 방 2:30 넘음) 오류(64)·일반 방 생존 길이와 같은 시각 오류, `slice` 판의 없는 번호 `--room 1:5` 오류, 기록 비교 키 **(깊이, 승리, −시간)**(같은 깊이 패배 → 승리 = 새 기록, 같은 깊이 승리 → 패배 = 그대로, 둘 다 승리 → 짧은 시간), **저장 읽기**(v0.6 모양 픽스처 — `unlocked`·`best_depth` 없음 → 예외 없음·금화·설정 유지·기록 없음, 기록 한 줄 깨짐 → 그 줄만 버림, 더 높은 `version` → 읽기 전용(저장해도 파일 바이트 그대로), 방 수가 줄어든 데이터(`rooms_hash` 다름)로 옛 기록 읽기 → 예외 없음·깊이만 비움·새 승리가 기록됨), `StateHasher.Room` 은 `RunStats`·판 흐름만 다르면 같은 값·`Run` 은 다른 값 | WP7 |
 | `Sim` | **결정성**: 같은 씨앗·자동 조작으로 30초(기본) / 3분(`Scenario`) 두 번의 상태 해시 열이 같다. **묶음 독립성**: `TickAccumulator` 로 프레임당 1틱 / 4틱으로 묶어 `StageStepper` 를 돌려도 해시 열이 같다(레벨업 오버레이 흉내 포함). **표시 이벤트 켬/끔**(`Presentation.Enabled`)과 상관없이 해시 같음. **시야(v0.5)**: 같은 씨앗 두 번의 가 본 칸 수 열이 같음, `Sim/Autoplay/` 소스가 `Visibility` 를 참조하지 않음(소스 문자열 검사 — 봇은 안개 무시). **묶음(v0.6)**: `Sim/` 소스가 `ContentAvailability`·`AssetManifest` 를 참조하지 않음(소스 문자열 검사 — 시뮬레이션은 묶음을 모름), 같은 씨앗을 `World(…, heroClass)` 의 합성 직업 둘로 돌리면 해시가 다르고 같은 직업이면 같음. **할당**: 정상 상태 틱 1,000번 동안 증가 0(방 이동은 틱 밖이라 세지 않음). `Scenario`: **액트 1 실행**(v0.7 — `RunSession` 으로 1번 방부터 액트 끝까지, 자동 조작 + `--god`. 단계 1 = 일반 방 여섯, 예외 없음, 불변식 기준 통과 — 공정성 열 포함, `DOOR_SKIP` 0, 같은 씨앗 두 번의 해시 열·`RoomRecord` 목록이 같음. v0.6 의 "`stage_cathedral` 10분"). **v0.7.1 방 틱 상한**: 시나리오는 방마다 방 시계 상한(일반 방 = 생존 길이 + `cleanup_limit` + 60s, 정예 방 = `elite_spawn_cap` + `cleanup_limit` + 60s, 보스 방 = 10:00 — 시나리오 상수)과 `Reward`·`Doors` 단계 상한(각 `autoplay_door_skip` + 10s)을 두고, 넘으면 그 액트·방 번호·단계를 적고 실패한다(시간 초과만으로 끝나 원인을 모르는 일이 없게). `REWARD_STALL` 0. **판 전체**(v0.7.1, 단계 3 완료 기준 — `[Trait("Long")]` 로 따로 돈다): `RunSession` + `AutoplayPolicy` + `--god`, 실제 `Data/`, 씨앗 2개, 액트 1 첫 방부터 판 끝까지(계단 → 액트 2). 기준: 예외 없음, `DOOR_SKIP`·`REWARD_STALL` 0, 공정성 세 열 0, 계단 앞뒤 `RoomRecord.Level` 이 이어짐, 액트 2 첫 방 보상이 `first_room`(보물 상자), 같은 씨앗 두 번의 `RoomRecord` 목록·판 해시 열이 같음. **공정성 합성 맵**(v0.5.1, `Scenario`): 안쪽 `L`·`X` 벽과 문 틈이 있는 `TestDefs` 합성 맵 + 궁수·돌진·자폭·근접 섞은 구간표로 자동 조작 + `--god` 3분, 공정성 세 열 0·`kite_switches` 기준(아래). `Perf`: 4.9 표 | WP4 |
 
 | 프로젝트 `DiabloAssetImporter.Tests` | 무엇을 | 담당 |

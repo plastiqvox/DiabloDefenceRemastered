@@ -56,6 +56,8 @@ public sealed record GameSettings
     public float? MasterVolume { get; init; }
     public float? SfxVolume { get; init; }
     public float? MusicVolume { get; init; }
+    /// <summary>대사(2026-12-22). null = 효과음 음량을 따른다(<c>GameFlow.Volumes</c>).</summary>
+    public float? VoiceVolume { get; init; }
 }
 
 /// <summary>
@@ -187,13 +189,14 @@ public interface IAudioServices : IWorldBound, IDisposable
     void PlayUi(string key);
     /// <summary>연결 표 <c>ui.&lt;키&gt;</c> 소리를 월드 자리에서(좌우·화면 밖 검사 — 그림 쪽 사건: 블리자드 조각 착지, 2026-12-01). 기본은 자리 없이.</summary>
     void PlayAt(string key, Vector2 pos) => PlayUi(key);
-    void SetTorchDistance(float distance) { }
+    /// <summary>화면에 켜진 횃불의 바닥 자리. 가장 가까운 거리로 크기를, 놓인 쪽으로 좌우를 정한다.</summary>
+    void SetTorches(IReadOnlyList<Vector2> spots) { }
     void StopWorldAudio() { }
     /// <summary>타이틀·스테이지·보스 전투 음악 키 — 연결 표 <c>music.&lt;키&gt;</c>.</summary>
     void PlayMusic(string key);
     void SetPaused(bool paused);
     /// <summary>설정 화면·시작 때(0~1).</summary>
-    void SetVolumes(float master, float sfx, float music);
+    void SetVolumes(float master, float sfx, float music, float voice);
     /// <summary>앱 틱마다: 페이드·덕킹(앱 틱으로 센다).</summary>
     void Update(AppTick now);
     /// <summary>

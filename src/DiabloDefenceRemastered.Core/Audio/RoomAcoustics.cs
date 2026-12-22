@@ -16,6 +16,14 @@ public static class RoomAcoustics
             distance > 8f ? RoomTone.Stone : RoomTone.Dry);
     }
 
+    /// <summary>
+    /// 방 잔향으로 보내는 양. 직접음의 음량에 곱해지므로 거리로 줄어든 만큼 덜 줄게 되돌린다. 멀거나 벽에 가릴수록 직접음보다 울림이 더 남는다.
+    /// </summary>
+    public static float Send(float amount, float gain) => gain <= 0f ? 0f : MathF.Min(1f, amount / MathF.Sqrt(gain));
+
+    /// <summary>울림 길이(초). 규칙 값은 보통 방(하위 32×32, 폭 2048px) 기준이고 방 폭에 비례한다.</summary>
+    public static float Decay(ReverbDef rules, float mapWidth) => rules.Decay * Math.Clamp(mapWidth / 2048f, .6f, 1.6f);
+
     /// <summary>원음의 고역을 깎지 않고 같은 채널의 짧은 석벽 반사만 더한다.</summary>
     public static void AddReflections(Span<short> pcm, int rate, int channels, RoomTone tone)
     {

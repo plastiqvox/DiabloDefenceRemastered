@@ -189,7 +189,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     /// <summary>지금 맵 그리기(미리보기·디버그 겹침).</summary>
     public ArenaRenderer? Arena => _arena;
 
-    internal float TorchDistance { get; private set; } = float.PositiveInfinity;
+    /// <summary>화면에 켜진 횃불의 바닥 자리(소리용).</summary>
+    internal IReadOnlyList<Vector2> TorchSpots => _torchSpots;
+    private readonly List<Vector2> _torchSpots = [];
 
     internal Vector2? DripAt(Vector2 hero, float time) => _ambient?.DripAt(hero, time);
 
@@ -225,7 +227,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         var art = Art;
         art.PreloadStage(world.Stage, world.HeroClass, HeroLook.Key(world.Hero.Equipment, world.Defs));
         // 3D 방 맵은 2D 바닥·기둥 그림 없이(메시가 그림). 셰이더를 못 띄운 것이 이미 드러났으면 2D 그림까지 — 첫 그리기에서 드러나면 그때 다시 읽는다(Draw)
-        TorchDistance = float.PositiveInfinity;
+        _torchSpots.Clear();
         _arenaFlat = world.Map is not { } fm || !art.HasRoom(fm) || (_shaderTried && !RoomDrawable);
         _arena = world.Arena is { } grid && world.Map is { } map ? new ArenaRenderer(grid, art.LoadMapArt(map, flat: _arenaFlat)) : null;
         _light?.Fog.Attach(world);
@@ -2895,7 +2897,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     /// <summary>벽 횃불과 화로, 방 촛불의 위치와 높이는 방 메시의 불씨 자리에서 읽는다.</summary>
     private void DrawTorches(WorldFrame f, RoyalHall? hall)
     {
-        TorchDistance = float.PositiveInfinity;
+        _torchSpots.Clear();
         if (_room is not { } room || _arena is null) return;
         var iso = _arena.Iso;
         var h16 = iso.H + 16f;
@@ -2911,7 +2913,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var pos = floor - new Vector2(0f, lift);
             if (pos.X < f.View.X0 - 64f || pos.X > f.View.X1 + 64f || pos.Y < f.View.Y0 - 64f || pos.Y > f.View.Y1 + 64f) continue;
             if (BehindShopDoor(shopDoor, floor, pos)) continue;
-            TorchDistance = MathF.Min(TorchDistance, Vector2.Distance(floor, f.HeroDraw));
+            _torchSpots.Add(floor);
             var (r0, r1, r2, r3) = TorchSeeds(t);
             var depthY = h16 + 16f * (t.X + t.Y + 0.8165f * t.Z + TorchDepthBias);
             var (heat, lean) = TorchMotion(time, r0, r1, r2, r3);

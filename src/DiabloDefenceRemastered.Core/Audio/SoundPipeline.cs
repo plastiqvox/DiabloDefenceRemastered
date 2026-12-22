@@ -11,6 +11,10 @@ public interface ISoundSink
     void StopLoop(SoundDef sound);
     /// <summary>켜 둔 반복 소리의 크기 배율(0..1 — 2026-12-02 거리로 듣는 장판 반복). 기본은 아무것도 안 함.</summary>
     void SetLoopGain(SoundDef sound, float gain) { }
+    /// <summary>켜 둔 반복 소리의 좌우(장판·횃불이 있는 쪽).</summary>
+    void SetLoopPan(SoundDef sound, float pan) { }
+    /// <summary>재생 중인 단발음(<see cref="SoundPlay.Id"/>)의 음량·좌우·잔향으로 보내는 양을 옮긴다. 이미 끝났으면 아무것도 안 한다.</summary>
+    void Place(int id, float volume, float pan, float send) { }
 }
 
 /// <summary>
@@ -27,6 +31,7 @@ public sealed class SoundPipeline
     private readonly SoundMixer _mixer;
     private readonly CreatureSounds _creatures = new();
     private readonly HazardLoops _loops;
+    private readonly SoundFollow _follow;
     private readonly ISoundSink? _sink;
     private readonly List<SoundDef> _started = [];
     private readonly List<SoundDef> _stopped = [];
@@ -37,6 +42,7 @@ public sealed class SoundPipeline
         _dialogue = new BossDialogue(_router);
         _mixer = new SoundMixer(rules, durations, seed);
         _loops = new HazardLoops(_router);
+        _follow = new SoundFollow(_mixer);
         Muted = muted || sink is null;
         _sink = sink;
     }
@@ -97,15 +103,17 @@ public sealed class SoundPipeline
         _monsters = _effects = _speech = 1f;
         if (!Muted) _sink!.SetCombatMix(1f, 1f, 1f);
         _creatures.Reset();
+        _follow.Clear();   // 새 방의 좌표와 섞이지 않게 남은 소리는 마지막 자리에 둔다
         _mixer.ResetCooldowns();
     }
 
     /// <summary>
     /// 프레임 끝: 버퍼의 신호·이펙트·시체를 고르고(재생), 장판 반복을 맞춘다. 버퍼는 비우지 않는다.
-    /// <paramref name="world"/> = 이 버퍼의 월드(직업·쏜 적·장판·카메라 시야).
+    /// <paramref name="world"/> = 이 버퍼의 월드(직업·쏜 적·장판·카메라 시야). <paramref name="torches"/> = 화면에 켜진 횃불의 바닥 자리.
     /// </summary>
-    public void Consume(PresentationBuffer buffer, World world, long now, float torchDistance = float.PositiveInfinity)
+    public void Consume(PresentationBuffer buffer, World world, long now, IReadOnlyList<Vector2>? torches = null)
     {
+        if (!Muted) _follow.Update(world, now, _sink!);
         _router.Route(buffer, world, _mixer, skipBossVoices: true);
         if (_dialogue.Select(buffer, world) is { } line) _mixer.Request(line);
         _creatures.Update(buffer, world, _router, _mixer);
@@ -115,12 +123,15 @@ public sealed class SoundPipeline
 
         _started.Clear();
         _stopped.Clear();
-        _loops.Update(world, _started, _stopped, torchDistance);
+        _loops.Update(world, _started, _stopped, torches);
         if (Muted) return;
         foreach (var s in _stopped) _sink!.StopLoop(s);
-        // 첫 프레임부터 거리 감쇠를 적용한다.
+        // 첫 프레임부터 거리 감쇠와 좌우를 적용한다.
         foreach (var s in _loops.Active)
+        {
             if (s.HearRadius is not null || s.HazardFadeOut > 0f) _sink!.SetLoopGain(s, _loops.Gain(s.Id));
+            _sink!.SetLoopPan(s, _loops.Pan(s.Id));
+        }
         foreach (var s in _started) _sink!.StartLoop(s);
     }
 
@@ -184,7 +195,9 @@ public sealed class SoundPipeline
                 Subtitle = text;
                 _subtitleTicks = Math.Max(2 * SoundMixer.TicksPerSecond, p.EndTick - p.StartTick);
             }
-            if (!Muted) _sink!.Play(p);
+            if (Muted) continue;
+            _sink!.Play(p);
+            if (world is not null) _follow.Add(p, world);
         }
     }
 

@@ -81,6 +81,8 @@ public sealed record SettingsData
     public float? MasterVolume { get; init; }
     public float? SfxVolume { get; init; }
     public float? MusicVolume { get; init; }
+    /// <summary>대사 음량(2026-12-22). 옛 저장에는 없음 = 효과음 음량과 같게.</summary>
+    public float? VoiceVolume { get; init; }
 }
 
 /// <summary>

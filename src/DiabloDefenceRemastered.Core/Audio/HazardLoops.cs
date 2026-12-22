@@ -5,6 +5,7 @@ namespace DiabloDefenceRemastered.Core.Audio;
 /// <c>hazard_loops</c> 에 연결된 이펙트의 장판이 하나라도 살아 있는지 보고, 소리 ID 마다 반복 하나를 켜 두거나 끈다.
 /// 반복 소리는 <see cref="SoundMixer"/> 의 동시 수에 들지 않는다(재생 쪽 반복 칸 — 7.9 "목소리 칸").
 /// 2026-12-02: 채널 무기(<c>Hero.ChannelSlot</c> — 인페르노)를 누르고 있는 동안 그 무기의 <c>weapons.*.loop</c> 도 같은 방식으로 켜 둔다.
+/// 2026-12-22: 좌우(<see cref="Pan"/>)는 그 소리를 내는 장판·횃불들의 자리를 크게 들리는 쪽에 무게를 두고 평균한다.
 /// 2026-12-02: 소리에 <c>hear_radius</c> 가 있으면 주인공과 가장 가까운 그 장판 가장자리까지의 거리로 크기(<see cref="Gain"/>)도 센다 — 다가가면 커지고 멀어지면 0.
 /// </summary>
 public sealed class HazardLoops(SoundRouter router)
@@ -13,9 +14,14 @@ public sealed class HazardLoops(SoundRouter router)
     private readonly SortedDictionary<string, SoundDef> _active = new(StringComparer.Ordinal);
     private readonly List<string> _scratch = [];
     private readonly Dictionary<string, float> _gain = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (float Sum, float Weight)> _sides = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, float> _pan = new(StringComparer.Ordinal);
 
     /// <summary>켜 둔 반복 소리의 크기 배율(0..1 — 거리·남은 시간에 따른 감쇠가 없으면 1).</summary>
     public float Gain(string soundId) => _gain.TryGetValue(soundId, out var g) ? g : 1f;
+
+    /// <summary>켜 둔 반복 소리의 좌우. 가까운 장판이 바뀌어도 튀지 않게 이어진다.</summary>
+    public float Pan(string soundId) => _pan.GetValueOrDefault(soundId);
 
     /// <summary>거리 → 크기(가장자리 0 이면 1, <paramref name="radius"/> 에서 0, 부드럽게).</summary>
     public static float GainAt(float distance, float radius)
@@ -32,11 +38,13 @@ public sealed class HazardLoops(SoundRouter router)
     /// <summary>
     /// 월드의 장판으로 켤 반복 소리를 다시 센다. 새로 켤 것은 <paramref name="started"/>(장판 저장소 순서), 끌 것은 <paramref name="stopped"/>(소리 ID 서수 순)에 더한다.
     /// </summary>
-    public void Update(World world, List<SoundDef> started, List<SoundDef> stopped, float torchDistance = float.PositiveInfinity)
+    public void Update(World world, List<SoundDef> started, List<SoundDef> stopped, IReadOnlyList<Vector2>? torches = null)
     {
+        var side = router.Defs.Rules.Audio?.Pan ?? 0f;
         var loops = router.Defs.SoundBindings.HazardLoops;
         _want.Clear();
         _gain.Clear();
+        _sides.Clear();
         if (loops.Count > 0)
         {
             var hero = world.Hero.Pos;
@@ -44,14 +52,16 @@ public sealed class HazardLoops(SoundRouter router)
             {
                 if (h.Removed || h.Effect is null || !loops.TryGetValue(h.Effect.Id, out var r)) continue;
                 if (router.Resolve(r) is not { } sound) continue;
+                var g = 1f;
                 if (sound.HearRadius is not null || sound.HazardFadeOut > 0f)
                 {
-                    var g = sound.HearRadius is { } hear
+                    g = sound.HearRadius is { } hear
                         ? GainAt(MathF.Max(0f, Vector2.Distance(hero, h.Pos) - h.Radius), hear) : 1f;
                     if (sound.HazardFadeOut > 0f)
                         g *= Math.Clamp(h.TimeLeft / sound.HazardFadeOut, 0f, 1f);
                     _gain[sound.Id] = _gain.TryGetValue(sound.Id, out var old) ? MathF.Max(old, g) : g;
                 }
+                Side(sound.Id, h.Pos, g);
                 if (_want.Add(sound.Id) && !_active.ContainsKey(sound.Id))
                 {
                     _active[sound.Id] = sound;
@@ -59,11 +69,15 @@ public sealed class HazardLoops(SoundRouter router)
                 }
             }
         }
-        // 켜진 횃불 중 가장 가까운 하나만 재생한다. 경계에서 살짝 멀어져도 재시작하지 않는다.
+        // 켜진 횃불 중 가장 가까운 하나의 크기로만 재생한다. 경계에서 살짝 멀어져도 재시작하지 않는다.
+        var torchDistance = float.PositiveInfinity;
+        if (torches is not null)
+            foreach (var t in torches) torchDistance = MathF.Min(torchDistance, Vector2.Distance(world.Hero.Pos, t));
         if (router.Ui(UiKeys.TorchLow) is { HearRadius: { } radius } torch &&
             torchDistance < radius + (_active.ContainsKey(torch.Id) ? 32f : 0f))
         {
             _gain[torch.Id] = GainAt(torchDistance, radius);
+            foreach (var t in torches!) Side(torch.Id, t, GainAt(Vector2.Distance(world.Hero.Pos, t), radius));
             _want.Add(torch.Id);
             if (!_active.ContainsKey(torch.Id))
             {
@@ -87,6 +101,20 @@ public sealed class HazardLoops(SoundRouter router)
         {
             stopped.Add(_active[id]);
             _active.Remove(id);
+            _pan.Remove(id);
+        }
+        foreach (var id in _active.Keys)
+        {
+            var (sum, weight) = _sides.GetValueOrDefault(id);
+            var pan = weight > 0f ? sum / weight : _pan.GetValueOrDefault(id);
+            _pan[id] = _pan.TryGetValue(id, out var old) ? SoundFollow.Approach(old, pan) : pan;
+        }
+
+        void Side(string id, Vector2 at, float gain)
+        {
+            var (sum, weight) = _sides.GetValueOrDefault(id);
+            var w = gain * gain;
+            _sides[id] = (sum + SoundMixer.Pan(at, world.ViewRect, side) * w, weight + w);
         }
     }
 
@@ -95,5 +123,6 @@ public sealed class HazardLoops(SoundRouter router)
     {
         stopped.AddRange(_active.Values);
         _active.Clear();
+        _pan.Clear();
     }
 }

@@ -22,8 +22,9 @@ public sealed class MusicPlayer : IDisposable
     private readonly AudioRulesDef _rules;
     private readonly string _root;
     private readonly bool _muted;
+    private readonly MixBalance _mix;
     private readonly IAppLog _log;
-    private readonly Dictionary<string, Task<byte[]?>> _reads = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Task<Song?>> _reads = new(StringComparer.Ordinal);
 
     private Track? _current;
     private Track? _fading;
@@ -33,10 +34,11 @@ public sealed class MusicPlayer : IDisposable
     private bool _paused;
     private float _volume = 1f;
 
-    public MusicPlayer(SoundRouter router, AudioRulesDef rules, string assetRoot, ContentAvailability availability, bool muted, IAppLog log)
+    public MusicPlayer(SoundRouter router, AudioRulesDef rules, MixBalance mix, string assetRoot, ContentAvailability availability, bool muted, IAppLog log)
     {
         _choice = new MusicChoice(router, availability.Has);
         _rules = rules;
+        _mix = mix;
         _root = assetRoot;
         _muted = muted;
         _log = log;
@@ -80,9 +82,12 @@ public sealed class MusicPlayer : IDisposable
         TrimReads(music.File);
     }
 
-    public void Update(AppTick now)
+    /// <summary>곡 바꾸기와 바라는 음량까지만 정한다. 실제 음량은 <see cref="ApplyVolumes"/> 가 효과음과의 합을 보고 맞춘다.</summary>
+    public void Update(AppTick now, long ticks)
     {
         if (_muted) return;
+        _fading?.Levels.Advance(ticks);
+        _current?.Levels.Advance(ticks);
         var fadeTicks = Ticks(_rules.MusicFade);
         var fadeLeft = fadeTicks <= 0 ? 0f : 1f - Math.Clamp((now.Value - _fadeStart) / (float)fadeTicks, 0f, 1f);
 
@@ -95,8 +100,7 @@ public sealed class MusicPlayer : IDisposable
             }
             else
             {
-                fading.Instance.Volume = Mixed(fadeLeft, now);
-                AudioTape.Active?.Volume(fading.Instance, fading.Instance.Volume);
+                fading.Volume = Mixed(fadeLeft, now);
             }
         }
 
@@ -104,15 +108,35 @@ public sealed class MusicPlayer : IDisposable
         if (_pending is { } next && _fading is null && _reads.TryGetValue(next.File, out var read) && read.IsCompleted)
         {
             _pending = null;
-            var bytes = read.Status == TaskStatus.RanToCompletion ? read.Result : null;
-            if (bytes is null) _log.Warn($"AUDIO 곡 파일을 읽지 못했다: {next.File}");
-            else _current = Create(next, bytes);
+            var song = read.Status == TaskStatus.RanToCompletion ? read.Result : null;
+            if (song is null) _log.Warn($"AUDIO 곡 파일을 읽지 못했다: {next.File}");
+            else _current = Create(next, song);
         }
 
-        if (_current is { } cur)
+        if (_current is { } cur) cur.Volume = Mixed(1f, now);
+    }
+
+    public void AddLevels()
+    {
+        Add(_fading);
+        Add(_current);
+
+        void Add(Track? t)
         {
-            cur.Instance.Volume = Mixed(1f, now);
-            AudioTape.Active?.Volume(cur.Instance, cur.Instance.Volume);
+            if (t is not null) _mix.Add(t.Levels.File, t.Volume * t.Levels.Level, _rules.Mix.MusicYield);
+        }
+    }
+
+    public void ApplyVolumes()
+    {
+        Apply(_fading);
+        Apply(_current);
+
+        void Apply(Track? t)
+        {
+            if (t is null) return;
+            t.Instance.Volume = t.Volume * _mix.Gain(_rules.Mix.MusicYield);
+            AudioTape.Active?.Volume(t.Instance, t.Instance.Volume);
         }
     }
 
@@ -123,18 +147,19 @@ public sealed class MusicPlayer : IDisposable
         _fading = _current = null;
     }
 
-    private Track? Create(MusicDef music, byte[] bytes)
+    private Track? Create(MusicDef music, Song song)
     {
         try
         {
-            using var stream = new MemoryStream(bytes, writable: false);
+            using var stream = new MemoryStream(song.Bytes, writable: false);
             var effect = SoundEffect.FromStream(stream);
             var instance = effect.CreateInstance();
             instance.IsLooped = music.Loop;
             instance.Volume = 0f;
             instance.Play();
+            DeviceSource.Prepare(instance);
             AudioTape.Active?.Start(instance, Path.Combine(_root, music.File), 0f, 0f, 0f, 0f, music.Loop);
-            return new Track(effect, instance);
+            return new Track(effect, instance, new LevelCursor(music.File, song.Levels, looped: music.Loop, mono: false));
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or NotSupportedException or InstancePlayLimitException or NoAudioHardwareException)
         {
@@ -157,8 +182,12 @@ public sealed class MusicPlayer : IDisposable
         var path = Path.Combine(_root, file);
         _reads[file] = Task.Run(() =>
         {
-            try { return File.ReadAllBytes(path); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return (byte[]?)null; }
+            try
+            {
+                var bytes = File.ReadAllBytes(path);
+                return new Song(bytes, LevelEnvelope.FromWav(bytes) ?? new LevelEnvelope([]));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return (Song?)null; }
         });
     }
 
@@ -175,9 +204,14 @@ public sealed class MusicPlayer : IDisposable
 
     private static long Ticks(float seconds) => (long)MathF.Round(seconds * SoundMixer.TicksPerSecond);
 
-    private sealed class Track(SoundEffect effect, SoundEffectInstance instance) : IDisposable
+    private sealed record Song(byte[] Bytes, LevelEnvelope Levels);
+
+    private sealed class Track(SoundEffect effect, SoundEffectInstance instance, LevelCursor levels) : IDisposable
     {
         public SoundEffectInstance Instance { get; } = instance;
+        public LevelCursor Levels { get; } = levels;
+        /// <summary>설정·페이드·덕킹까지 반영한 음량(합 조절 전).</summary>
+        public float Volume { get; set; }
 
         public void Dispose()
         {

@@ -90,7 +90,8 @@ public sealed class VideoRecorder(string path, int fps, IAppLog log) : IDisposab
         var warnings = new List<string>();
         var seconds = Frames / (double)fps;
         int mixed;
-        try { mixed = tape.Render(fromTick, seconds, AudioPart, warnings); }
+        float peak;
+        try { (mixed, peak) = tape.Render(fromTick, seconds, AudioPart, warnings); }
         catch (IOException e)
         {
             log.Warn($"RECORD 소리 WAV 를 못 씀 — 화면만: {e.Message}");
@@ -107,7 +108,7 @@ public sealed class VideoRecorder(string path, int fps, IAppLog log) : IDisposab
         }
         TryDelete(VideoPart);
         TryDelete(AudioPart);
-        log.Info(string.Create(CultureInfo.InvariantCulture, $"RECORD audio voices={tape.Voices} mixed={mixed} skipped_files={warnings.Count}"));
+        log.Info(string.Create(CultureInfo.InvariantCulture, $"RECORD audio voices={tape.Voices} mixed={mixed} skipped_files={warnings.Count} peak_db={20f * MathF.Log10(MathF.Max(peak, 1e-6f)):0.00}"));
         return true;
     }
 

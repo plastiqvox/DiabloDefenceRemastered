@@ -9,6 +9,7 @@ namespace DiabloDefenceRemastered.Audio;
 /// <item><see cref="Consume"/>: <c>PlayScene</c> 프레임 끝(<c>FxSystem.Consume</c> 다음, <c>buffer.Clear</c> 전). 시간은 마지막 <see cref="Update"/> 의 앱 틱.</item>
 /// <item><see cref="Attach"/>(v0.7.1 <c>IWorldBound</c>): 방 이동 — 장판 반복을 끄고 간격 기록을 비운다. 나는 효과음·곡은 끊지 않는다(곡은 액트가 같으면 이어 틂).</item>
 /// <item><see cref="PreloadStage"/>: 액트를 시작할 때만(v0.7) — 그 액트의 소리(<see cref="AudioReach"/>)와 곡을 미리 읽는다. 무음이면 효과음은 읽지 않는다.</item>
+/// <item>소리를 새로 튼 프레임과 앱 틱마다 효과음·음악의 합을 어림해 넘칠 만큼만 나눠 줄인다(<see cref="MixBalance"/>). 남은 피크는 장치의 <see cref="OutputLimiter"/> 가 막는다.</item>
 /// <item>보스 대사를 고른 프레임에 음악을 <c>voice_duck</c>(50%, 2s)로 줄인다.</item>
 /// </list>
 /// 끝낼 때 <see cref="Dispose"/>(계약 <c>IAudioServices : IDisposable</c> — v0.9 WP1g)가 <c>AUDIO muted=…</c> 요약 줄을 쓴다. GameApp 이 종료 때 부른다.
@@ -19,6 +20,8 @@ public sealed class AudioSystem : IAudioServices
     private readonly SoundPipeline _pipeline;
     private readonly SoundBank? _bank;
     private readonly MusicPlayer _music;
+    private readonly MixBalance _mix;
+    private readonly AudioRulesDef _rules;
     private readonly IAppLog _log;
     private readonly HashSet<string> _warnedUi = new(StringComparer.Ordinal);
     private World? _world;
@@ -31,13 +34,15 @@ public sealed class AudioSystem : IAudioServices
                        ulong seed, bool muted, IAppLog log)
     {
         _defs = defs;
+        _rules = rules;
         _log = log;
-        _bank = muted ? null : new SoundBank(assetRoot, rules, log);
+        _mix = new MixBalance(rules.Mix);
+        _bank = muted ? null : new SoundBank(assetRoot, rules, _mix, log);
         _pipeline = new SoundPipeline(defs, rules, durations, seed, muted, _bank);
-        _music = new MusicPlayer(_pipeline.Router, rules, assetRoot, availability, muted, log);
+        _music = new MusicPlayer(_pipeline.Router, rules, _mix, assetRoot, availability, muted, log);
         Muted = muted;
         var d = rules.Defaults;
-        SetVolumes(d.Master, d.Sfx, d.Music);
+        SetVolumes(d.Master, d.Sfx, d.Music, d.Voice);
     }
 
     public bool Muted { get; }
@@ -49,17 +54,17 @@ public sealed class AudioSystem : IAudioServices
 
     public void PreloadStage(StageDef stage)
     {
-        _bank?.Preload(AudioReach.Files(AudioReach.Sounds(_defs, stage)));
+        _bank?.Preload(AudioReach.Sounds(_defs, stage));
         _music.Preload(stage.Id);
     }
 
-    private float _torchDistance = float.PositiveInfinity;
+    private IReadOnlyList<Vector2>? _torches;
 
-    public void SetTorchDistance(float distance) => _torchDistance = distance;
+    public void SetTorches(IReadOnlyList<Vector2> spots) => _torches = spots;
 
     public void StopWorldAudio()
     {
-        _torchDistance = float.PositiveInfinity;
+        _torches = null;
         _world = null;
         _pipeline.Attach();
     }
@@ -69,13 +74,25 @@ public sealed class AudioSystem : IAudioServices
         StopWorldAudio();
         _world = world;
         _view = world.ViewRect;
+        _bank?.SetRoom(RoomAcoustics.Decay(_rules.Reverb, world.MapSize.X));
     }
 
     public void Consume(PresentationBuffer buffer, World world)
     {
         _view = world.ViewRect;
-        _pipeline.Consume(buffer, world, _now.Value, _torchDistance);
+        _pipeline.Consume(buffer, world, _now.Value, _torches);
         if (_pipeline.BossVoicePlayed) _music.Duck(_now);
+        Balance(0);
+    }
+
+    private void Balance(long ticks)
+    {
+        if (_bank is null) return;
+        _bank.AddLevels();
+        _music.AddLevels();
+        _mix.Solve(ticks);
+        _bank.ApplyVolumes();
+        _music.ApplyVolumes();
     }
 
     public void PlayUi(string key)
@@ -105,20 +122,22 @@ public sealed class AudioSystem : IAudioServices
         _music.SetPaused(paused);
     }
 
-    public void SetVolumes(float master, float sfx, float music)
+    public void SetVolumes(float master, float sfx, float music, float voice)
     {
         master = Math.Clamp(master, 0f, 1f);
-        _bank?.SetVolumes(master, Math.Clamp(sfx, 0f, 1f));
+        _bank?.SetVolumes(master, Math.Clamp(sfx, 0f, 1f), Math.Clamp(voice, 0f, 1f));
         _music.SetVolume(master * Math.Clamp(music, 0f, 1f));
     }
 
     public void Update(AppTick now)
     {
+        var ticks = Math.Max(0, now.Value - _now.Value);
         _now = now;
         if (!_paused) _pipeline.TickSubtitle();
         if (_pipeline.Speaking) _music.Duck(now);
-        _bank?.Update();
-        _music.Update(now);
+        _bank?.Update(ticks);
+        _music.Update(now, ticks);
+        Balance(ticks);
     }
 
     public void Dispose()

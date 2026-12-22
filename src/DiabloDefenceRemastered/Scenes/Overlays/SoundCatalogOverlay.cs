@@ -55,8 +55,8 @@ public sealed class SoundCatalogOverlay(GameFlow flow) : IScene
     {
         _stack = stack;
         flow.LogScene("SoundCatalog");
-        var (master, sfx, _) = flow.Volumes(flow.App.Save.Settings);
-        flow.App.Audio?.SetVolumes(master, sfx, 0);
+        var (master, sfx, _, voice) = flow.Volumes(flow.App.Save.Settings);
+        flow.App.Audio?.SetVolumes(master, sfx, 0, voice);
         try
         {
             var path = Path.Combine(AppContext.BaseDirectory, "SoundCatalog", "audio-proposals.json");
@@ -74,8 +74,8 @@ public sealed class SoundCatalogOverlay(GameFlow flow) : IScene
         _cancel.Cancel();
         _cancel.Dispose();
         Stop();
-        var (master, sfx, music) = flow.Volumes(flow.App.Save.Settings);
-        flow.App.Audio?.SetVolumes(master, sfx, music);
+        var (master, sfx, music, voice) = flow.Volumes(flow.App.Save.Settings);
+        flow.App.Audio?.SetVolumes(master, sfx, music, voice);
     }
 
     private void ChooseTab(int index)
@@ -128,7 +128,7 @@ public sealed class SoundCatalogOverlay(GameFlow flow) : IScene
         _error = null;
         _index = index;
         if (!play || toggleOff || _rows[index] is not CatalogSound sound) return;
-        var (master, sfx, music) = flow.Volumes(flow.App.Save.Settings);
+        var (master, sfx, music, _) = flow.Volumes(flow.App.Save.Settings);
         var volume = Math.Clamp(master * (sound.Music ? music : sfx), 0f, 1f);
         if (flow.App.Audio is not { Muted: false } || volume == 0)
         {
@@ -142,6 +142,7 @@ public sealed class SoundCatalogOverlay(GameFlow flow) : IScene
             _voice = _effect.CreateInstance();
             _voice.Volume = volume;
             _voice.Play();
+            DeviceSource.Prepare(_voice);
             AudioTape.Active?.Start(_voice, file, 0, volume, 0, 0, looped: false);
             _started = flow.Now.Value;
         }

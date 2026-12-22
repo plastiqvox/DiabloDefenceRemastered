@@ -5,7 +5,7 @@ namespace DiabloDefenceRemastered.Scenes.Overlays;
 /// <summary>
 /// 설정 (설계서 8.1·8.3, 기획 12.3). 두 쪽:
 /// <list type="bullet">
-/// <item>설정: 그래픽…(아래 쪽을 엶), 화면 흔들림, 미니맵, 피해 숫자, 가린 벽(윤곽만·반투명), 음량 셋(전체·효과음·음악, 0~100% 10% 단위).</item>
+/// <item>설정: 그래픽…(아래 쪽을 엶), 화면 흔들림, 미니맵, 피해 숫자, 가린 벽(윤곽만·반투명), 음량 넷(전체·효과음·대사·음악, 0~100% 10% 단위).</item>
 /// <item>그래픽(2026-11-29 사용자 "그래픽 옵션 넣을 만한 것" — 한 쪽에 다 두면 화면 아래가 넘쳐 나눔): 전체 화면, 해상도(자동 + 모니터에 들어가는 16:9 — <see cref="App.WindowControl.ResolutionChoices"/>),
 /// 수직 동기화, 프레임 제한, 밝기(−3~+3), 조명(주변광 가림·부드러운 그림자 네 가지를 한 줄로 돎), 빛 번짐(끔·약하게·보통), 가장자리 흐림(틸트 시프트·비네트), 계단 줄이기(FXAA), 필름 그레인, 리마스터 그림(재시작).</item>
 /// </list>
@@ -21,8 +21,8 @@ public sealed class SettingsOverlay(GameFlow flow, SettingsOverlay.Page page = S
     private SceneStack? _stack;
     private GameSettings _settings = new();
 
-    private enum Row { Graphics, Fullscreen, Resolution, Vsync, FrameLimit, Brightness, Lighting, Bloom, TiltShift, Fxaa, FilmGrain, Remaster, Shake, Minimap, Damage, Walls, Master, Sfx, Music, Back }
-    private static readonly Row[] MainRows = [Row.Graphics, Row.Shake, Row.Minimap, Row.Damage, Row.Walls, Row.Master, Row.Sfx, Row.Music, Row.Back];
+    private enum Row { Graphics, Fullscreen, Resolution, Vsync, FrameLimit, Brightness, Lighting, Bloom, TiltShift, Fxaa, FilmGrain, Remaster, Shake, Minimap, Damage, Walls, Master, Sfx, Voice, Music, Back }
+    private static readonly Row[] MainRows = [Row.Graphics, Row.Shake, Row.Minimap, Row.Damage, Row.Walls, Row.Master, Row.Sfx, Row.Voice, Row.Music, Row.Back];
     private static readonly Row[] GraphicsRows = [Row.Fullscreen, Row.Resolution, Row.Vsync, Row.FrameLimit, Row.Brightness, Row.Lighting, Row.Bloom, Row.TiltShift, Row.Fxaa, Row.FilmGrain, Row.Remaster, Row.Back];
     private Row[] Rows => page == Page.Graphics ? GraphicsRows : MainRows;
 
@@ -48,7 +48,7 @@ public sealed class SettingsOverlay(GameFlow flow, SettingsOverlay.Page page = S
 
     private void Refresh()
     {
-        var (m, s, mu) = flow.Volumes(_settings);
+        var (m, s, mu, v) = flow.Volumes(_settings);
         static string OnOff(bool v) => v ? "켬" : "끔";
         _menu.SetItems(Rows.Select(r => new MenuItem(r switch
         {
@@ -70,6 +70,7 @@ public sealed class SettingsOverlay(GameFlow flow, SettingsOverlay.Page page = S
             Row.Walls => $"가리는 벽  {(_settings.SeeThroughWalls ? "반투명" : "윤곽만")}",
             Row.Master => $"전체 음량  {RunText.Percent(m)}",
             Row.Sfx => $"효과음  {RunText.Percent(s)}",
+            Row.Voice => $"대사  {RunText.Percent(v)}",
             Row.Music => $"음악  {RunText.Percent(mu)}",
             _ => "돌아가기",
         })));
@@ -117,7 +118,7 @@ public sealed class SettingsOverlay(GameFlow flow, SettingsOverlay.Page page = S
 
     private void Change(Row row, int step)
     {
-        var (m, s, mu) = flow.Volumes(_settings);
+        var (m, s, mu, v) = flow.Volumes(_settings);
         static float Step(float v, int d) => Math.Clamp(MathF.Round(v * 10f + d) / 10f, 0f, 1f);
         var next = row switch
         {
@@ -137,7 +138,8 @@ public sealed class SettingsOverlay(GameFlow flow, SettingsOverlay.Page page = S
             Row.Damage => _settings with { ShowDamageNumbers = !_settings.ShowDamageNumbers },
             Row.Walls => _settings with { SeeThroughWalls = !_settings.SeeThroughWalls },
             Row.Master => _settings with { MasterVolume = Step(m, step) },
-            Row.Sfx => _settings with { SfxVolume = Step(s, step) },
+            Row.Sfx => _settings with { SfxVolume = Step(s, step), VoiceVolume = v },   // 대사 값이 없던 저장은 여기서 갈라진다
+            Row.Voice => _settings with { VoiceVolume = Step(v, step) },
             Row.Music => _settings with { MusicVolume = Step(mu, step) },
             _ => _settings,
         };
