@@ -207,6 +207,17 @@
     { "out": "d2/sound/zombie_death3.wav", "path": "data\\global\\sfx\\monster\\zombie\\death3.wav" },
     { "out": "d2/sound/zombie_raise1.wav", "path": "data\\global\\sfx\\monster\\zombie\\raise1.wav" },
     { "out": "d2/sound/zombie_raise4.wav", "path": "data\\global\\sfx\\monster\\zombie\\raise4.wav" },
+    // 구울 돌진(2026-12-23 사용자 "네 발로 달려올 때 맨발 소리가 들리게"): 으르렁과 포효는 플레이어에게 돌진하는 시체(reanimatedhorde), 발은 맨살 발소리(ESOUND_WALK_FLESH)다.
+    // 원본 발소리가 작고 들쭉날쭉해 gain 으로 크기를 맞춘다. 초당 16번 겹치므로 앞 0.2초만 쓴다
+    { "out": "d2/sound/ghoul_growl1.wav", "path": "data\\global\\sfx\\monster\\reanimatedhorde\\neutral8.wav", "length": 0.75, "fade_out": 0.25 },
+    { "out": "d2/sound/ghoul_growl2.wav", "path": "data\\global\\sfx\\monster\\reanimatedhorde\\neutral6.wav", "length": 0.75, "fade_out": 0.25, "gain": 1.3 },
+    { "out": "d2/sound/ghoul_step1.wav", "path": "data\\global\\sfx\\ambient\\footstep\\flesh1.wav", "length": 0.2, "fade_out": 0.08, "gain": 2.6 },
+    { "out": "d2/sound/ghoul_step2.wav", "path": "data\\global\\sfx\\ambient\\footstep\\flesh2.wav", "length": 0.2, "fade_out": 0.08, "gain": 2.6 },
+    { "out": "d2/sound/ghoul_step3.wav", "path": "data\\global\\sfx\\ambient\\footstep\\flesh3.wav", "length": 0.2, "fade_out": 0.08, "gain": 5 },
+    { "out": "d2/sound/ghoul_step4.wav", "path": "data\\global\\sfx\\ambient\\footstep\\flesh4.wav", "length": 0.2, "fade_out": 0.08, "gain": 4.4 },
+    { "out": "d2/sound/ghoul_leap1.wav", "path": "data\\global\\sfx\\monster\\reanimatedhorde\\attack2.wav", "gain": 0.85 },
+    { "out": "d2/sound/ghoul_leap2.wav", "path": "data\\global\\sfx\\monster\\reanimatedhorde\\attack7.wav" },
+    { "out": "d2/sound/ghoul_leap3.wav", "path": "data\\global\\sfx\\monster\\reanimatedhorde\\attack4.wav", "gain": 1.08 },
     // 주인공 맞음·죽음을 남자 목소리로(2026-12-06 사용자 "소서리스 목소리 말고 남자 캐릭터 중 어울리는 걸로"): 지팡이 든 로브 마법사라 네크로맨서(원본 표 ESOUND_NECROMANCER_HIT·DEATH)
     { "out": "d2/sound/necro_soft1.wav",   "path": "data\\global\\sfx\\combat\\player\\necromancer\\soft1.wav" },
     { "out": "d2/sound/necro_soft3.wav",   "path": "data\\global\\sfx\\combat\\player\\necromancer\\soft3.wav" },

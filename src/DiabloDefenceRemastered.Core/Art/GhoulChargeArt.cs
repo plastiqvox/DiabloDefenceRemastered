@@ -19,6 +19,12 @@ public static class GhoulChargeArt
         return e.FrozenTime > 0f ? pose with { BodyGlow = 0f, Alpha = 0f } : pose;
     }
 
+    /// <summary>이 프레임이 시작될 때 맨살이 바닥을 친다. 질주의 5·8번은 손, 6·9번은 뒷발, 3번은 웅크리거나 착지하며 짚는 두 손이다.</summary>
+    public static bool Touches(int frame) => frame is 3 or 5 or 6 or 8 or 9;
+
+    /// <summary>바닥을 차고 뛰어오르는 첫 프레임.</summary>
+    public const int LeapFrame = 10;
+
     private static Pose Motion(Enemy e)
     {
         ref readonly var a = ref e.Action;
@@ -63,7 +69,7 @@ public static class GhoulChargeArt
             var arc = 4f * u * (1f - u);
             // 두 발을 차고 무릎을 접은 뒤 기존 10·11번으로 팔을 뻗는다. 낙하 시각과 높이는 그대로 둔다.
             int step = u switch { < .15f => 1, < .31f => 2, < .45f => 3, < .78f => 4, _ => 5 };
-            return new Pose(u < 0.45f ? 10 : 11, peak * arc, BodyGlow: RushGlow + (1f - RushGlow) * arc, AirStep: step);
+            return new Pose(u < 0.45f ? LeapFrame : 11, peak * arc, BodyGlow: RushGlow + (1f - RushGlow) * arc, AirStep: step);
         }
         return new Pose(4 + (int)(time * 24f) % 6, BodyGlow: RushGlow);
     }

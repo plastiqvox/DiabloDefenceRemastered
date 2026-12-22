@@ -432,7 +432,10 @@ public static class UiKeys
     public const string RallyArmor = "rally_armor";
     public const string IsellaDraw = "isella_draw";
     public const string IsellaLock = "isella_lock";
+    /// <summary>구울 돌진: 웅크리며 으르렁(<see cref="CueKind.GhoulPounce"/>) · 네 발로 달리는 맨발 · 뛰어오르며 포효(뒤의 둘은 <see cref="CreatureSounds"/>).</summary>
     public const string GhoulPounce = "ghoul_pounce";
+    public const string GhoulStep = "ghoul_step";
+    public const string GhoulLeap = "ghoul_leap";
     public const string GuardBreak = "guard_break";
     public const string TendrilSweep = "arken_tendril_sweep";
     public const string TendrilSnap = "arken_snap";
@@ -496,7 +499,7 @@ public static class UiKeys
         BurningFuse, GuardBlock, ZombieGrab, GraveFlight, LancePass, DevourHeal, DeathDefiance,
         LavaIgnition, WallArc, MorgDoor,
         ArkenShift, TendrilPulse, ArkenEye, VenomSlosh, LarvaSpawn, LarvaCrawl, GraveChain, BrideWeep, RallyArmor,
-        IsellaDraw, IsellaLock, GhoulPounce, GuardBreak, TendrilSweep, TendrilSnap, VeilVanish, VeilReturn, JudgmentDraw,
+        IsellaDraw, IsellaLock, GhoulPounce, GhoulStep, GhoulLeap, GuardBreak, TendrilSweep, TendrilSnap, VeilVanish, VeilReturn, JudgmentDraw,
         PotionDenied, HealOnEnter, ShopBuy, ShopDenied, ChestDrop, Blink, EnemyShatter, BlizzardImpact, StormStrike, LampCandle, LampLit, LampCursed, PortalClose, PortalRedClose, PortalRedOpen, EquipOther, EquipHead, EquipBody, EquipBodyHeavy, EquipShield, EquipStaff, EquipRing,
     ];
 }

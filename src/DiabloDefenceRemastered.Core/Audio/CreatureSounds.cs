@@ -1,11 +1,21 @@
+using DiabloDefenceRemastered.Core.Art;
+
 namespace DiabloDefenceRemastered.Core.Audio;
 
-/// <summary>방 안의 생물 소리. 무리에서는 동작 중인 가장 가까운 한 마리만 들리고, 전투 난수는 쓰지 않는다.</summary>
+/// <summary>
+/// 방 안의 생물 소리. 무리에서는 동작 중인 가장 가까운 한 마리만 들리고, 전투 난수는 쓰지 않는다.
+/// 피할 단서가 되는 구울의 돌진만 마리마다 낸다.
+/// </summary>
 internal sealed class CreatureSounds
 {
     private int _chain, _crawl, _weep, _slosh, _pulse;
+    private readonly Dictionary<EntityId, int> _charge = [];   // 돌진 중인 구울이 마지막으로 보인 프레임
 
-    public void Reset() => _chain = _crawl = _weep = _slosh = _pulse = 0;
+    public void Reset()
+    {
+        _chain = _crawl = _weep = _slosh = _pulse = 0;
+        _charge.Clear();
+    }
 
     public void Update(PresentationBuffer buffer, World world, SoundRouter router, SoundMixer mixer)
     {
@@ -38,6 +48,9 @@ internal sealed class CreatureSounds
                 case "rotfeast" when tick >= _slosh && e.RuptureTick < 0 && Walking(e):
                     Nearest(ref slosh, e, listener, 340);
                     break;
+                case "ghoul":
+                    Charge(e);
+                    break;
                 case "skeleton_king" when _pulse > 0 && tick >= _pulse && e.PhaseIdx > 0:
                     pulse = e;
                     break;
@@ -61,6 +74,27 @@ internal sealed class CreatureSounds
         {
             if (e == null) return;
             next = tick + interval + (tick * 31 + e.SpawnTick * 13) % variation;
+            Request(e, key);
+        }
+
+        // 그림이 바뀌는 순간에 맞춘다. 손발이 바닥을 칠 때마다 맨발 소리, 뛰어오를 때 포효.
+        void Charge(Enemy e)
+        {
+            int frame = GhoulChargeArt.Sample(e).Frame;
+            _charge.TryGetValue(e.Id, out int last);
+            if (frame == last) return;
+            if (frame == 0)
+            {
+                _charge.Remove(e.Id);
+                return;
+            }
+            _charge[e.Id] = frame;
+            if (frame == GhoulChargeArt.LeapFrame) Request(e, UiKeys.GhoulLeap);
+            else if (GhoulChargeArt.Touches(frame)) Request(e, UiKeys.GhoulStep);
+        }
+
+        void Request(Enemy e, string key)
+        {
             if (router.TryUi(key, out var sound)) mixer.Request(sound with { Tick = tick, Pos = e.Pos, Source = e.Id });
         }
     }

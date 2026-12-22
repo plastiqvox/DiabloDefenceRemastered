@@ -584,6 +584,47 @@ public class RealAudioDataTests
         Assert.Single(sink.Plays);
     }
 
+    /// <summary>구울의 돌진은 소리만으로 알아챌 수 있어야 한다: 으르렁 → 맨발로 달리는 소리 → 뛰어오르며 포효 → 접촉.</summary>
+    [Fact]
+    public void GhoulCharge_IsHeardFromGrowlToBareFeetToLeap()
+    {
+        var defs = RealArtDefs.Defs;
+        var t = Wp4Defs.World(defs, presentation: true);
+        var w = t.World;
+        var sink = new AudioTestDefs.RecordingSink();
+        var pipeline = new SoundPipeline(defs, defs.Rules.Audio!, new AudioTestDefs.FakeDurations(.2), 2, false, sink);
+        var ghoul = Wp4Defs.Spawn(t, "ghoul", w.Hero.Pos + new Vector2(240, 0), source: SpawnSource.Escort);
+        ghoul.Life = LifeState.Active;
+        int touched = -1;
+        for (int i = 0; i < 180 && !(ghoul.Action.Active && ghoul.Action.Stage == 2); i++)
+        {
+            t.Step();
+            pipeline.Consume(w.Presentation, w, w.Tick);
+            w.Presentation.Clear();
+            if (touched < 0 && ghoul.Action.Hit) touched = w.Tick;
+        }
+        long[] At(string id) => [.. sink.Plays.Where(p => p.Def.Id == id).Select(p => p.StartTick)];
+        long growl = Assert.Single(At("snd_ghoul_pounce")), leap = Assert.Single(At("snd_ghoul_leap"));
+        var steps = At("snd_ghoul_step");
+        Assert.True(growl < steps[0]);
+        Assert.True(steps.Count(s => s < leap) >= 5);
+        Assert.InRange(touched - leap, 6, 24);
+        Assert.InRange(touched - growl, 45, 100);
+        Assert.All(sink.Plays.Where(p => p.Def.Id.StartsWith("snd_ghoul")), p => Assert.True(p.Def.Alert && p.Source == ghoul.Id));
+
+        // 빙결 중에는 자세가 멈추므로 발소리도 멎는다.
+        ghoul.Action = new Core.Sim.Enemies.ActionState { PartIndex = 0, Stage = 1, T = .05f, Point = new Vector2(200, 0) };
+        ghoul.Life = LifeState.Active;
+        ghoul.FrozenTime = 1f;
+        int before = sink.Plays.Count;
+        for (int i = 1; i <= 20; i++)
+        {
+            ghoul.Action.T += World.Dt;
+            pipeline.Consume(w.Presentation, w, w.Tick + 100 + i);
+        }
+        Assert.Equal(before, sink.Plays.Count);
+    }
+
     [Fact]
     public void RoyalHall_ShiftAccompaniesSpeechAndPulsesStopOnRoomChange()
     {
