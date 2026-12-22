@@ -82,8 +82,8 @@ sampler2D NormalSampler : register(s3) = sampler_state
 float NormalStrength;   // 0 = 법선 끔
 float NormalHeight;     // 높이 0 인 빛(주인공 빛·점 빛)을 법선 계산에서 볼 높이(월드 px)
 float NormalMax;        // 법선 배율 상한
-#define UNIT_BACK 0.6     // 유닛 — 바로 뒤에서 오는 빛 배율
-#define UNIT_FRONT 1.25   // 유닛 — 바로 앞에서 오는 빛 배율
+#define UNIT_BACK 0.3     // 유닛 — 바로 뒤에서 오는 빛 배율
+#define UNIT_FRONT 1.8    // 유닛 — 바로 앞에서 오는 빛 배율
 #define WALL_BACK 0.68    // 앞 두 변 벽(법선 길이 3/4 표시) — 등진 면 빛 배율
 #define WALL_FRONT 1.5    // 앞 두 변 벽 — 빛을 마주한 면(윗면 등) 배율
 float SpecStrength;     // 반사광 세기(0 = 끔)
@@ -239,7 +239,7 @@ LightOut MainPS(VSOut input)
             float len = length(l);
             l = len > 0.001 ? l / len : float3(0, 0, 1);
             float k = saturate(dot(n, l)) / max(l.z, 0.2);
-            // 유닛(2026-12-02 사용자 "여기 있으니 캐릭터들이 검게 됨"): 명암으로 만든 법선이 늘 카메라 쪽이라 뒤(화면 위)에 있는 횃불에서는 N·l ≤ 0 → 새까맸다.
+            // 유닛(2026-12-02 사용자 "여기 있으니 캐릭터들이 검게 됨"): 법선이 카메라 쪽으로 서 있어 뒤(화면 위)에 있는 횃불에서는 N·l ≤ 0 → 새까맸다.
             // 감싸는 빛으로 뒤에서 와도 UNIT_BACK, 앞에서 오면 UNIT_FRONT(법선 쓰기 전 유닛은 방향과 무관하게 1)
             if (unit) k = lerp(UNIT_BACK, UNIT_FRONT, saturate(dot(n, l) * 0.5 + 0.5));
             // 앞 두 변 벽(2026-12-03): 카메라 쪽 면이 방 안 빛을 늘 등지므로 감싸는 빛 — 등진 면은 조금 어둡게, 윗면·빛 쪽 옆면은 밝게(돌 모양이 읽힌다)
@@ -393,6 +393,27 @@ float4 AoPS(VSOut input) : COLOR0
     }
     return float4(lerp(1.0, ao, keep).xxx, 1);
 }
+
+// 유닛 최소 밝기(LightRenderer ④). 한 값으로 칠하면 어두운 쪽 몸이 납작해져서, 위에서 옅게 내리는 빛처럼 몸의 굴곡을 따라 나눈다.
+// 카메라를 보는 면이 1 이고 머리·어깨 윗면은 조금 밝게, 옆과 아래는 절반까지 어둡다. 유닛 법선(길이 절반)이 아닌 픽셀은 값 그대로.
+float4 UnitFloorPS(VSOut input) : COLOR0
+{
+    float4 nt = tex2D(NormalSampler, input.Tex);
+    float3 raw = nt.rgb * 2.0 - 1.0;
+    float k = 1.0;
+    if (nt.a > 0.5 && dot(raw, raw) < 0.4)
+        k = 0.5 + 0.65 * saturate(dot(normalize(raw), float3(0, 0.35, 0.9367)));
+    return float4(input.Color.rgb * tex2D(SpriteSampler, input.Tex).rgb * k, 1);
+}
+
+technique UnitFloor
+{
+    pass P0
+    {
+        VertexShader = compile VS_SHADERMODEL MainVS();
+        PixelShader = compile PS_SHADERMODEL UnitFloorPS();
+    }
+};
 
 technique Radiance
 {

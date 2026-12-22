@@ -283,6 +283,23 @@ public sealed class ShaderLight : IDisposable
         batch.End();
     }
 
+    /// <summary>
+    /// 유닛 최소 밝기 <paramref name="min"/> 을 몸의 굴곡에 따라 나눠 지금 걸린 타깃에 칠한다(<c>LightAdd.fx</c> UnitFloor, 섞는 방식은 <paramref name="blend"/>).
+    /// 이번 프레임에 법선이 없으면 아무것도 안 하고 false.
+    /// </summary>
+    public bool DrawUnitFloor(SpriteBatch batch, Int2 lightSize, Texture2D pixel, float min, BlendState blend)
+    {
+        if (NormalRT is null || (!_anyNormal && Room is null)) return false;
+        _light.Parameters["MatrixTransform"]?.SetValue(Ortho(lightSize));
+        _light.Parameters["NormalTexture"]?.SetValue(NormalRT);
+        _light.CurrentTechnique = _light.Techniques["UnitFloor"];
+        batch.Begin(SpriteSortMode.Immediate, blend, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone, _light);
+        batch.Draw(pixel, new Rectangle(0, 0, lightSize.X, lightSize.Y), new Color(min, min, min, 1f));
+        batch.End();
+        _light.CurrentTechnique = _light.Techniques["Light"];
+        return true;
+    }
+
     // 월드 4px마다 반사하는 빛을 모은다. 두 타깃 모두 간접광 전용이라 직접광과 그림자 해상도는 유지된다.
     public void BounceLight(SpriteBatch batch, RenderTarget2D light, Texture2D albedo, Vector2 camera, Vector2 viewSize, IsoMath iso)
     {

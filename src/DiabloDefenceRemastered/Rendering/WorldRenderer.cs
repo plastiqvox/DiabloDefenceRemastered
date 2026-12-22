@@ -1188,7 +1188,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _outlines.SetFocus(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, w.Hero.TargetLocked);
         var forced = fogA >= 1f && f.Fog && (def.Rank is DefRank.Miniboss or DefRank.Boss || e.Visual.ForceShown);
         f.Shapes.Add(new ShapeDraw(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, draw, a, forced, !FrontWallCovers(dest), FogShape: true,
-                                   Caster: _arena is not null && _arena.Iso.IsInsideMap(e.Pos), ShadowOpacity: bride ? 0.34f : 1f));
+                                   Caster: _arena is not null && _arena.Iso.IsInsideMap(e.Pos), ShadowOpacity: bride ? 0.34f : 1f, Enemy: true));
         if (e.Visual.GlowAlpha > 0f)
             _glows.Add(new GlowDraw(tex, src, dest, e.Visual.GlowColor, e.Visual.GlowAlpha * fogA * (e.Rank == EnemyRank.Normal ? 1f : 0.36f)));
         if (e.Igniting && _lightTex is { } spark) DrawIgnition(e, draw, dest, spark, a);
@@ -1572,10 +1572,18 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 }
             }
             DrawUnit(batch, corpseTex, src, dest, tint, a);
-            f.Shapes.Add(new ShapeDraw(corpseTex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, c.Pos, a * (1f - front.Z), false, true, FogShape: true));
+            var corpseSrc = new Rectangle(src.X0, src.Y0, src.Width, src.Height);
+            f.Shapes.Add(new ShapeDraw(corpseTex, corpseSrc, dest, c.Pos, a * (1f - front.Z), false, false, FogShape: true));
+            // 시체는 바닥과 같은 빛을 받는다. 숨진 순간 갑자기 어두워지지 않도록 적의 최소 밝기를 쓰러지는 동안 서서히 뺀다.
+            var dim = 1f - MathF.Min(1f, elapsed / CorpseDimTime);
+            if (dim > 0f)
+                f.Shapes.Add(new ShapeDraw(corpseTex, corpseSrc, dest, c.Pos, a * (1f - front.Z) * dim, false, true, FogShape: false, Enemy: true));
         }
         SetAshPass(false);
     }
+
+    /// <summary>시체에서 적의 최소 밝기를 빼는 시간(초).</summary>
+    private const float CorpseDimTime = 1.2f;
 
     /// <summary>타 죽은 시체 색(그을림)·그을는 시간·잔불과 연기가 오르는 시간(초).</summary>
     private static readonly Rgb CharredTint = new(62, 48, 40);

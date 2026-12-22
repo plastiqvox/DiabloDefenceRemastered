@@ -48,8 +48,11 @@ public sealed class LightingState
     public float? HeroLightRadiusOverride { get; set; }
     /// <summary>그리는 주인공 빛 반경 배율(<c>hero_light.draw_scale</c> — 시야 판정과 무관).</summary>
     public float HeroLightDrawScale { get; set; } = 1f;
-    /// <summary>유닛(주인공·적·시체·획득물) 밝기 하한(0 = 끔, 7.7).</summary>
+    /// <summary>주인공·획득물 밝기 하한(0 = 끔, 7.7).</summary>
     public float UnitMinLight { get; set; }
+    /// <summary>적 밝기 하한(0 = 끔, 7.7). 정의에 없으면 <see cref="UnitMinLight"/> 를 따라간다.</summary>
+    public float EnemyMinLight => _enemyMinLight ?? UnitMinLight;
+    private float? _enemyMinLight;
 
     /// <summary>점 빛(정의 순서). 매 프레임 for 로 돌려도 할당이 없다.</summary>
     public IReadOnlyList<PointLight> Lights => _lights;
@@ -78,6 +81,7 @@ public sealed class LightingState
         HeroLightRadius = lighting.HeroLight.Radius;
         HeroLightDrawScale = lighting.HeroLight.DrawScale;
         UnitMinLight = lighting.UnitMinLight;
+        _enemyMinLight = lighting.EnemyMinLight;
         _lights.Clear();
         _index.Clear();
         foreach (var l in lighting.Lights)

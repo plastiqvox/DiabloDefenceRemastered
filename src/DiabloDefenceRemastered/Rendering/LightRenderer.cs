@@ -8,10 +8,11 @@ namespace DiabloDefenceRemastered.Rendering;
 
 /// <summary>
 /// 대상 모양 하나(7.7 ④ 최소 밝기·7.10 ④ 안개 덧그림이 같은 목록을 쓴다). <see cref="Dest"/> 는 월드 px, <see cref="Alpha"/> = 안개 알파 × 그림 알파.
-/// <see cref="Forced"/> = 늘 그리는 대상(중간 보스·보스·닿은 적·점화 중 자폭 적 — 안개 4단계 ③), <see cref="MinLight"/> = 최소 밝기 대상(주인공·적·시체·획득물, 앞 벽이 겹친 유닛은 뺌).
+/// <see cref="Forced"/> = 늘 그리는 대상(중간 보스·보스·닿은 적·점화 중 자폭 적 — 안개 4단계 ③), <see cref="MinLight"/> = 최소 밝기 대상(주인공·적·획득물, 앞 벽이 겹친 유닛은 뺌).
+/// <see cref="Enemy"/> = 최소 밝기로 <c>enemy_min_light</c> 를 쓰는 적.
 /// <see cref="Caster"/> = 셰이더 그림자를 드리우는 모양(주인공·맵 안 적 — 2026-11-13, 기둥·석관 — 2026-11-29, <see cref="ShaderLight.DrawShadows"/>).
 /// </summary>
-public readonly record struct ShapeDraw(Texture2D Texture, Rectangle Source, RectF Dest, Vector2 Foot, float Alpha, bool Forced, bool MinLight, bool FogShape, bool Caster = false, float ShadowOpacity = 1f);
+public readonly record struct ShapeDraw(Texture2D Texture, Rectangle Source, RectF Dest, Vector2 Foot, float Alpha, bool Forced, bool MinLight, bool FogShape, bool Caster = false, float ShadowOpacity = 1f, bool Enemy = false);
 
 /// <summary>
 /// 점 빛 하나: 바닥 자리(월드 px)·반경·색·세기, <see cref="Height"/> = 바닥에서 뜬 높이(월드 px, 2026-11-13 — 날아가는 투사체 빛).
@@ -288,9 +289,9 @@ public sealed class LightRenderer : IDisposable
             batch.End();
         }
 
-        // ④ 유닛 최소 밝기
-        var min = lighting.UnitMinLight;
-        if (min > 0f) MinLight(batch, f, toLight, min);
+        // ④ 유닛 최소 밝기. 적은 어두운 곳에서도 명암이 남도록 더 낮은 값을 쓴다.
+        if (lighting.UnitMinLight > 0f) MinLight(batch, f, toLight, lighting.UnitMinLight, enemy: false);
+        if (lighting.EnemyMinLight > 0f) MinLight(batch, f, toLight, lighting.EnemyMinLight, enemy: true);
     }
 
     /// <summary>예고 진행 부분이 전체보다 더 밝은 배율.</summary>
@@ -343,10 +344,10 @@ public sealed class LightRenderer : IDisposable
         n++;
     }
 
-    private void MinLight(SpriteBatch batch, WorldFrame f, Matrix toLight, float m)
+    private void MinLight(SpriteBatch batch, WorldFrame f, Matrix toLight, float m, bool enemy)
     {
         var any = false;
-        foreach (var s in f.Shapes) if (s.MinLight && s.Alpha > 0f) { any = true; break; }
+        foreach (var s in f.Shapes) if (s.MinLight && s.Enemy == enemy && s.Alpha > 0f) { any = true; break; }
         if (!any) return;
 
         _device.SetRenderTarget(_minRT);
@@ -354,12 +355,15 @@ public sealed class LightRenderer : IDisposable
         batch.Begin(SpriteSortMode.Deferred, FogBlend.CopyRgb, SamplerState.PointClamp);
         batch.Draw(LightRT, Vector2Zero, Color.White);
         batch.End();
-        batch.Begin(SpriteSortMode.Deferred, FogBlend.MaxRgb, SamplerState.PointClamp);
-        batch.Draw(_prim.Pixel, new Rectangle(0, 0, LightSize.X, LightSize.Y), new Color(m, m, m, 1f));
-        batch.End();
+        if (_shader?.DrawUnitFloor(batch, LightSize, _prim.Pixel, m, FogBlend.MaxRgb) != true)
+        {
+            batch.Begin(SpriteSortMode.Deferred, FogBlend.MaxRgb, SamplerState.PointClamp);
+            batch.Draw(_prim.Pixel, new Rectangle(0, 0, LightSize.X, LightSize.Y), new Color(m, m, m, 1f));
+            batch.End();
+        }
         batch.Begin(SpriteSortMode.Deferred, FogBlend.MaxA, SamplerState.LinearClamp, null, null, null, toLight);
         foreach (var s in f.Shapes)
-            if (s.MinLight && s.Alpha > 0f)
+            if (s.MinLight && s.Enemy == enemy && s.Alpha > 0f)
                 BatchX.Blit(batch, s.Texture, s.Dest, s.Source, new Color(255, 255, 255, (int)(Math.Clamp(s.Alpha, 0f, 1f) * 255f)));
         batch.End();
         _device.SetRenderTarget(LightRT);
