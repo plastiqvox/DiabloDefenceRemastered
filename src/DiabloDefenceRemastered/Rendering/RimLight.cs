@@ -28,8 +28,10 @@ public sealed class RimLight : IDisposable
     /// <summary>몸 바로 위 빛을 줄이는 바닥 거리(월드 px).</summary>
     public const float NearFade = 20f;
 
+    /// <summary>보스 화상은 도약을 반영한 그림 기준점에 붙이고, 가림 판정은 원래 발 위치를 따른다.</summary>
+    public readonly record struct Affliction(float Shock, float Burn, float Frost, float Seed, float Discharge = 0f,
+        float GhoulGlow = 0f, Vector2? BurnAnchor = null);
     /// <summary>림라이트를 받을 그림 하나(그린 그림 그대로, 알파 = 안개 등 투명도).</summary>
-    public readonly record struct Affliction(float Shock, float Burn, float Frost, float Seed, float Discharge = 0f, float GhoulGlow = 0f);
     public readonly record struct Target(Texture2D Texture, Rectangle Source, RectF Dest, Vector2 Foot, float Alpha, Affliction Status);
 
     private readonly Effect _effect;
@@ -44,11 +46,12 @@ public sealed class RimLight : IDisposable
 
     private RimLight(Effect effect) => _effect = effect;
 
-    public static RimLight? TryLoad(GraphicsDevice device, IAppLog log)
+    public static RimLight? TryLoad(GraphicsDevice device, IAppLog log, Texture3D? fireNoise)
     {
         try
         {
             var effect = new Effect(device, File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Shaders", "RimLight.mgfxo")));
+            if (fireNoise is not null) effect.Parameters["NoiseVolume"].SetValue(fireNoise);
             log.Info("RIMLIGHT shader=on");
             return new RimLight(effect);
         }
@@ -79,6 +82,7 @@ public sealed class RimLight : IDisposable
         p["Time"]?.SetValue(time);
         var rim = _effect.Techniques["Rim"];
         var status = _effect.Techniques["Status"];
+        var smoulder = _effect.Techniques["Smoulder"];
         p["MatrixTransform"]?.SetValue(toTarget * Matrix.CreateOrthographicOffCenter(0, targetSize.X, targetSize.Y, 0, 0, -1));
         p["Camera"]?.SetValue(new XnaVector2(camera.X, camera.Y));
         p["ViewSize"]?.SetValue(new XnaVector2(viewSize.X, viewSize.Y));
@@ -123,6 +127,11 @@ public sealed class RimLight : IDisposable
             if (t.Status != default)
             {
                 _effect.CurrentTechnique = status;
+                if (t.Status.BurnAnchor is { } anchor)
+                {
+                    _effect.CurrentTechnique = smoulder;
+                    p["BurnAnchor"].SetValue(new XnaVector2(anchor.X, anchor.Y));
+                }
                 p["PhaseSeed"]?.SetValue(t.Status.Seed);
                 p["Discharge"]?.SetValue(t.Status.Discharge);
                 p["GhoulGlow"]?.SetValue(t.Status.GhoulGlow);

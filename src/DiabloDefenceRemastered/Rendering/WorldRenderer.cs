@@ -739,7 +739,6 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _fxaa = FxaaRenderer.TryLoad(device, _app.Log);
             _shafts = LightShafts.TryLoad(device, _app.Log);
             _groundFog = GroundFog.TryLoad(device, _app.Log);
-            _rim = RimLight.TryLoad(device, _app.Log);
             _distortion = Distortion.TryLoad(device, _app.Log);
             _mist = new FrostMist(device);
             _ambient = new AmbientLife(device);
@@ -750,6 +749,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _poisonCloud = PoisonCloudArt.TryLoad(device, _app.Log);
             _rotAcid = RotAcidArt.TryLoad(device, _app.Log);
             _volumeFire = VolumeFireArt.TryLoad(device, _app.Log);
+            _rim = RimLight.TryLoad(device, _app.Log, _volumeFire?.NoiseVolume);
             _groundGlow = GroundGlowRenderer.TryLoad(device, _app.Log, _volumeFire?.NoiseVolume);
             _meteors = MeteorArt.TryLoad(device, _volumeFire?.NoiseVolume, _app.Log);
             _fireSpells.Load(device, _app.Log, _volumeFire?.NoiseVolume);
@@ -1165,10 +1165,13 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         if (e.IsAlive && _rim is not null && _shaderLight?.GroundRT is not null)
         {
             var shock = e.StunFromShock ? Math.Clamp(e.StunTime * 16f, 0f, 1f) : 0f;
-            var burn = Math.Clamp(e.BurnTime * 4f, 0f, 1f);
+            var boss = def.Rank is DefRank.Miniboss or DefRank.Boss;
+            // 입체 화염을 못 읽으면 보스는 기본 주황 덧칠과 잔불만 남긴다.
+            var burn = boss && _volumeFire is null ? 0f : Math.Clamp(e.BurnTime * 4f, 0f, 1f);
             var frost = e.FrozenTime > 0f ? 1f : Math.Min(0.85f, e.ColdStacks * 0.24f) * Math.Clamp(e.ColdTime * 4f, 0f, 1f);
             if (shock + burn + frost + charge.BodyGlow > 0f)
-                status = new RimLight.Affliction(shock, burn, frost, StableHash.ToUnit(e.Id.Key), GhoulGlow: charge.BodyGlow);
+                status = new RimLight.Affliction(shock, burn, frost, StableHash.ToUnit(e.Id.Key), GhoulGlow: charge.BodyGlow,
+                    BurnAnchor: burn > 0f && boss ? anchor : null);
         }
         else if (charge.BodyGlow > 0f)
             _glows.Add(new GlowDraw(tex, src, dest, new Rgb(255, 174, 83), charge.BodyGlow * a));
@@ -1219,7 +1222,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         // 잔불·연기(2026-11-30): 발 위 몸 상자(가로 ±반지름, 위로 그림 높이의 절반 — 몸 그림 칸은 위에 빈 곳이 많다). 안개에 반 넘게 가리면 내지 않음
         if (e.BurnTime > 0f && e.IsAlive && a >= 0.5f)
             _burnFx?.Source(new Vector2(draw.X, draw.Y - 4f), new Vector2(e.Radius * 0.8f, MathF.Min(dest.Height * 0.5f, e.Radius * 4f)));
-        if (e.BurnTime > 0f && e.HitFlashTime <= 0f)
+        if (e.BurnTime > 0f && e.HitFlashTime <= 0f && status.BurnAnchor is null)
             _glows.Add(new GlowDraw(tex, src, dest, BurnTint, (0.16f + 0.08f * MathF.Sin(f.StageTick * 0.9f + e.Id.Slot)) * fogA));   // 2026-11-29 0.3±0.15 → 절반(눈부심)
         // 독(2026-11-18 네크로맨서): 초록 덧칠, 느리게 맥동
         if (e.PoisonTime > 0f && e.HitFlashTime <= 0f)

@@ -24,6 +24,7 @@ float Time;
 float PhaseSeed;
 float Discharge;
 float GhoulGlow;
+float2 BurnAnchor;
 
 texture SpriteTexture;
 sampler2D SpriteSampler : register(s0) = sampler_state
@@ -39,6 +40,15 @@ sampler2D GroundSampler : register(s1) = sampler_state
     Texture = <GroundTexture>;
     MinFilter = Point; MagFilter = Point; MipFilter = Point;
     AddressU = Clamp; AddressV = Clamp;
+};
+
+// 보스 화상에만 쓰는 화염 주문의 입체 잡음.
+texture3D NoiseVolume;
+sampler3D NoiseSampler : register(s2) = sampler_state
+{
+    Texture = <NoiseVolume>;
+    MinFilter = Linear; MagFilter = Linear; MipFilter = Point;
+    AddressU = Wrap; AddressV = Wrap; AddressW = Wrap;
 };
 
 struct VSOut
@@ -95,13 +105,42 @@ float HashCell(float2 p)
     return frac((h.x + h.y) * h.z);
 }
 
-float4 StatusPS(VSOut input) : COLOR0
+// 몸에 남는 숯불과 그 위로 짧게 피어나는 불길. 그림 칸 크기가 동작마다 달라져도 불씨의 크기는 일정하다.
+float3 Smoulder(VSOut input, float body)
+{
+    float2 local = input.World - BurnAnchor;
+    float3 bed = float3(local / 83.0, Time * 0.062) + PhaseSeed * 3.7;
+    float3 coal = tex3Dlod(NoiseSampler, float4(bed, 0)).rgb;
+    float3 flow = float3(local * float2(0.030, 0.012), Time * 0.31) + PhaseSeed * 7.9;
+    flow.y += Time * 0.46;
+    float3 curl = tex3Dlod(NoiseSampler, float4(flow, 0)).rgb - 0.5;
+    float3 fire = tex3Dlod(NoiseSampler, float4(flow + curl * 0.23, 0)).rgb;
+
+    // 위쪽 윤곽에서만 불끝이 조금 넘어간다. 아틀라스 경계와 벽 뒤는 그리지 않는다.
+    float2 stepUV = float2(ddx(input.Tex.x) / ddx(input.World.x), ddy(input.Tex.y) / ddy(input.World.y));
+    float2 rise = float2(curl.r * 6.0, 3.0 + fire.r * 11.0) * stepUV;
+    float below = Body(input.Tex + rise * 0.24) * 0.44 + Body(input.Tex + rise * 0.56) * 0.35
+                + Body(input.Tex + rise) * 0.21;
+    float2 margin = min(input.Tex - SrcMin, SrcMax - input.Tex) / stepUV;
+    float outside = (1.0 - body) * below * saturate(min(margin.x, margin.y) / 4.0);
+    float skin = dot(tex2Dlod(SpriteSampler, float4(input.Tex, 0, 0)).rgb, float3(0.33,0.54,0.13));
+    float fuel = coal.r * 0.69 + coal.g * 0.31;
+    float heat = fuel * 0.46 + dot(fire, float3(0.21,0.21,0.12)) + outside * 0.06;
+    float glow = smoothstep(0.50, 0.74, heat);
+    float hot = smoothstep(0.59, 0.75, heat + (coal.b - 0.5) * 0.17);
+    float3 embers = float3(0.53,0.060,0.004) * glow * (0.35 + 1.40 * skin);
+    float3 flame = float3(0.90,0.34,0.018) * hot + float3(0.25,0.46,0.13) * hot * hot * hot;
+    return embers * body + flame * (body * (0.53 + 0.63 * skin) + outside * glow * 0.78);
+}
+
+float4 StatusLight(VSOut input, bool bossBurn)
 {
     float2 uv = (input.Tex - SrcMin) / max(SrcMax - SrcMin, 0.00001);
     float2 pixel = float2(ddx(input.Tex.x), ddy(input.Tex.y)) * RimPixels;
     float4 g = tex2Dlod(GroundSampler, float4((input.World - Camera) / ViewSize, 0, 0));
-    float mask = Body(input.Tex) * input.Color.a;
-    if (g.a > 0.5 && GroundY(g) > FootY + 2.0) mask = 0;
+    float mask = Body(input.Tex);
+    float visible = input.Color.a;
+    if (g.a > 0.5 && GroundY(g) > FootY + 2.0) visible = 0;
     float2 p = uv * 9.0 + PhaseSeed * 23.0;
     float grain = HashCell(floor(p * 4.0));
     float3 light = 0;
@@ -145,7 +184,7 @@ float4 StatusPS(VSOut input) : COLOR0
         }
     }
 
-    // 비스듬히 교차한 결정면. 불은 틈새만 빛나고 서리는 아래에서부터 면을 채운다.
+    // 비스듬히 교차한 결정면. 일반 적의 불은 틈새만 빛나고 서리는 아래에서부터 면을 채운다.
     float2 plane = float2(p.x + p.y * 0.61, p.y - p.x * 0.45);
     // 평행선이 반복되지 않게 면의 꼭짓점을 흔든다. 몸에 붙은 무늬라 시간은 섞지 않는다.
     plane += 0.20 * sin(p.yx * 3.1 + p * 1.7) + 0.075 * sin(p * 7.7 - p.yx * 4.1);
@@ -154,7 +193,7 @@ float4 StatusPS(VSOut input) : COLOR0
     float seam = min(min(f.x,1.0-f.x), min(f.y,1.0-f.y));
     float diagonal = abs(f.x + (face < 0.5 ? f.y : 1.0 - f.y) - 1.0);
     float crack = min(seam + 0.025, diagonal) + grain * 0.045;
-    if (input.Color.g > 0)
+    if (!bossBurn && input.Color.g > 0)
     {
         float ember = saturate(0.44 + 0.44 * sin(Time * 5.0 + face * 6.28) + (face - 0.5) * 0.8);
         light += input.Color.g * ember * (float3(0.82,0.16,0.015) * saturate(1.0 - crack * 7.5)
@@ -168,8 +207,13 @@ float4 StatusPS(VSOut input) : COLOR0
         light += frost * (float3(0.07,0.28,0.43) * (0.3 + face * 0.52)
                         + float3(0.44,0.76,0.98) * (edge * 0.58 + glint * face * 0.52));
     }
-    return float4(min(light,1.1) * mask, 0);
+    light = min(light,1.1) * mask;
+    if (bossBurn) light = min(light + input.Color.g * Smoulder(input, mask), 1.1);
+    return float4(light * visible, 0);
 }
+
+float4 StatusPS(VSOut input) : COLOR0 { return StatusLight(input, false); }
+float4 SmoulderPS(VSOut input) : COLOR0 { return StatusLight(input, true); }
 
 technique Rim
 {
@@ -186,5 +230,14 @@ technique Status
     {
         VertexShader = compile VS_SHADERMODEL MainVS();
         PixelShader = compile PS_SHADERMODEL StatusPS();
+    }
+};
+
+technique Smoulder
+{
+    pass P0
+    {
+        VertexShader = compile VS_SHADERMODEL MainVS();
+        PixelShader = compile PS_SHADERMODEL SmoulderPS();
     }
 };
