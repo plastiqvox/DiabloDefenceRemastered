@@ -66,12 +66,11 @@ internal static class OssuaryPose
                          foot.X + half, foot.Y + (h - pivot) * .5f * scale);
     }
 
-    // 사망 마지막 장의 축이 대각선에서 특히 높다. 월드의 시체 좌표는 유지한다.
-    public static Vector2 FallenOffset(Vector2 facing)
+    // 점화 원화에서 발을 기준으로 잰 갈비뼈 높이. 방향마다 팔이 차지하는 면적은 무시한다.
+    public static float IgnitionHeight(float progress)
     {
-        ReadOnlySpan<Vector2> offset =
-            [new(-4,2), new(-6,11), new(-3,4), new(-2,3), new(-5,1), new(2,3), new(3,4), new(6,11)];
-        return offset[FacingMath.ToColumn(facing, 8)];
+        ReadOnlySpan<float> heights = [47, 48, 50, 51, 49, 47, 46, 43];
+        return heights[Math.Clamp((int)(progress * heights.Length), 0, heights.Length - 1)];
     }
 
     // PackBossMoves의 3배 원화. 도약 고도는 월드에서 한 번만 더한다.

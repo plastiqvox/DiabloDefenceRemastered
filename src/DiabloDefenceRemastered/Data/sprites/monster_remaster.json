@@ -1,5 +1,13 @@
 {
   "sprites": [
+    { "id": "burning_dead_idle", "source": "atlas", "file": "own/monsters/burning_dead.png", "action": "idle",
+      "frame": [160, 192], "directions": 8, "frames": 2, "origin": [80, 136] },
+    { "id": "burning_dead_walk", "source": "atlas", "file": "own/monsters/burning_dead.png", "action": "walk",
+      "frame": [160, 192], "directions": 8, "frames": 10, "origin": [80, 136] },
+    { "id": "burning_dead_ignite", "source": "atlas", "file": "own/monsters/burning_dead.png", "action": "ignite",
+      "frame": [160, 192], "directions": 8, "frames": 8, "origin": [80, 136] },
+    { "id": "burning_dead_die", "source": "atlas", "file": "own/monsters/burning_dead.png", "action": "die",
+      "frame": [160, 192], "directions": 8, "frames": 5, "origin": [80, 136] },
     { "id": "rot_larva_idle", "source": "atlas", "file": "own/monsters/rot_larva.png", "action": "idle",
       "frame": [160, 192], "directions": 8, "frames": 4, "origin": [80, 136] },
     { "id": "rot_larva_walk", "source": "atlas", "file": "own/monsters/rot_larva.png", "action": "walk",
@@ -371,6 +379,15 @@
     }
   ],
   "sprite_sets": [
+    { "id": "set_burning_dead", "base_speed": 110, "base_radius": 12, "body_height": 70, "frame_time": 0.05,
+      "variants": [""],
+      "clips": {
+        "idle": { "sprite": "burning_dead_idle", "frame_time": 0.45 },
+        "walk": { "sprite": "burning_dead_walk", "frame_time": 0.05333333 },
+        "attack": { "sprite": "burning_dead_ignite", "frame_time": 0.075, "event_frame": 8 },
+        "die": { "sprite": "burning_dead_die", "frame_time": 0.17 }
+      }
+    },
     { "id": "set_rot_larva", "base_speed": 105, "base_radius": 12, "body_height": 37, "frame_time": 0.05,
       "variants": [""],
       "clips": {

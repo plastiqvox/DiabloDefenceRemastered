@@ -81,6 +81,14 @@
                       "scale":  4
                   },
                   {
+                      "path":  "own/monsters/burning_dead.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/burning_dead.json",
+                      "scale":  4
+                  },
+                  {
                       "path":  "own/monsters/archer.png",
                       "scale":  4
                   },

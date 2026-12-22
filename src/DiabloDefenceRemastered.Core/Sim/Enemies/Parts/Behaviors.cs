@@ -277,7 +277,7 @@ public sealed record SelfDestructParams
 }
 
 /// <summary>
-/// 자폭(기획 8.3): 닿으면 멈추고 fuse 동안 몸을 숙이며 점화 → 반경 안 주인공 피해·폭발 그림 → 자기는 사라진다.
+/// 자폭(기획 8.3): 닿으면 멈추고 fuse 동안 양팔을 들어 점화 → 반경 안 주인공 피해·폭발 그림 → 자기는 사라진다.
 /// 점화 중에 죽으면 폭발하지 않고 <c>fizzle_effect</c> 만(<see cref="Interrupt"/>).
 /// 터진 적은 <see cref="KillCause.Culled"/> 로 없앤다 — 보상·시체·죽음 훅 없음(자기 폭발로 경험치를 주지 않게, WP4 구현 기록).
 /// </summary>
@@ -295,7 +295,7 @@ public sealed class SelfDestruct(SelfDestructParams p) : IAbilityPart, IDamageIn
         action.Dir = ctx.DirToHero;
         ctx.Self.Igniting = true;
         ctx.World.Presentation.Cue(new CueEvent(ctx.Tick, CueKind.BurningFuse, ctx.Self.Pos, ctx.Self.Def, ctx.Self.Id));
-        // 공격의 준비 자세부터 몸을 숙이는 타격 프레임까지만 쓴다. 근접 공격 소리나 판정은 내지 않는다.
+        // 공격 슬롯에 등록한 점화 동작을 폭발 시점에 맞춘다. 근접 타격음과 판정은 없다.
         var (frameTime, frames, strike) = ctx.ClipInfo(ClipKind.Attack);
         if (frames > 0 && p.Fuse > 0f)
             ctx.Self.Anim.Play(ClipKind.Attack, loop: false, frameTime * (strike > 0 ? strike : frames) / p.Fuse);

@@ -176,6 +176,13 @@ public class RealAudioDataTests
         // 일반 몬스터와 외형을 공유하는 보스·구울의 소리는 독립적으로 선택한다.
         foreach (var (setId, u) in b.SpriteSets)
         {
+            if (setId == "set_burning_dead")
+            {
+                Assert.Equal("snd_burning_fuse", u.Attack!.Id);
+                Assert.Equal("snd_skelaxe_hit", u.Hit!.Id);
+                Assert.Equal("snd_skelaxe_death", u.Death!.Id);
+                continue;
+            }
             var prefix = setId switch
             {
                 "set_bone" or "set_guard" or "set_guard_broken" or "set_axe_remaster" or "set_skelaxe"

@@ -1,5 +1,17 @@
 # 캐릭터 프레임 제작과 배율 보정
 
+## 불타는 해골
+
+작업 폴더는 `art-previews/DiabloDefenceRemastered/burning-charge-1223r/painted`이다. 도감 원화 `model.png`를 기준으로 납골당 일반 몬스터처럼 남·남서·서·북서·북 5방향을 2D로 그렸다. 제작 지시문과 원화는 `source`에 있다.
+
+```sh
+dotnet run --project tools/UnitScalePack -c Release -- --burning-dead <work> <work>/pack
+```
+
+5×5 시트마다 달리기 10장, 대기 2장, 점화 8장, 사망 5장이 들어간다. 발 기준점 (80, 136)을 중심으로 좌우를 반전해 8방향을 만든다. `review`에서 손끝과 접지를 확인한 뒤 `pack`의 기본판과 4배판을 함께 설치한다. 점화 자세를 바꾸면 `OssuaryPose.IgnitionHeight`에 기록한 갈비뼈 높이도 확인한다.
+
+서쪽은 팔을 바로잡은 `profile.png`를 쓴다. 대각선 달리기는 `stride.png`의 앞 두 줄이 남서쪽, 뒤 두 줄이 북서쪽이다. `BurningPack.cs`의 보폭 순서와 `StepOffsets`는 이 원화 기준이다.
+
 ## 납골당 해골·방패 해골·좀비
 
 해골과 방패 해골의 작업 폴더는 `art-previews/DiabloDefenceRemastered/ossuary-undead-2026-12-17-e6c45ad5`이다. `dotnet run --project tools/UnitScalePack -c Release -- --ossuary <work> <output>`으로 제작한다. 이 명령이 함께 만드는 구형 좀비는 설치에서 제외한다.

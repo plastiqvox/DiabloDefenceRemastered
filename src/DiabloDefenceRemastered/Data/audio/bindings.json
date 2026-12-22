@@ -97,6 +97,7 @@
       "set_guard_broken": {"attack":"snd_skelaxe_attack","hit":"snd_skelaxe_hit","death":"snd_skelaxe_death"},
       "set_flesh": {"attack":"snd_d2_zombie_attack","hit":"snd_d2_zombie_hit","death":"snd_d2_zombie_death","special":"snd_d2_zombie_attack"},
       "set_axe_remaster": {"attack":"snd_skelaxe_attack","hit":"snd_skelaxe_hit","death":"snd_skelaxe_death"},
+      "set_burning_dead": {"attack":"snd_burning_fuse","hit":"snd_skelaxe_hit","death":"snd_skelaxe_death"},
       "set_gravedigger": { "attack": "snd_grave_swing", "hit": "snd_zombie_hit", "death": "snd_zombie_death", "special": "snd_grave_dig" },
       "set_mourning_bride": {"attack":"snd_bride_wail","hit":"snd_bride_hit","death":"snd_bride_fade"},
       "set_archer_remaster": {"attack":"snd_d2_skelbow_attack","hit":"snd_d2_skelbow_hit","death":"snd_d2_skelbow_death","special":"snd_d2_skelbow_special"},

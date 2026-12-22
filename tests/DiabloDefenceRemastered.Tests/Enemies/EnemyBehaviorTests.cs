@@ -47,6 +47,10 @@ public sealed class EnemyBehaviorTests(ITestOutputHelper output)
         var e = Spawn(t, "burning_dead", t.Hero.Pos + new Vector2(t.Hero.Radius + 12f, 0f), source: SpawnSource.Escort);
         for (var i = 0; i < 10 && !e.Igniting; i++) t.Step();
         Assert.True(e.Igniting && e.Visual.ForceShown);
+        Assert.True(e.FinalScale < t.World.Defs.Enemies.Get("skeleton").Scale);
+        Assert.Equal(12f, e.Radius); // 작은 체구로도 기존 거리에서 점화한다.
+        Assert.Equal("burning_dead_walk", e.CurrentSprites.Clips.Walk!.Sprite.Id);
+        Assert.Equal("burning_dead_ignite", e.CurrentSprites.Clips.Attack!.Sprite.Id);
         Assert.Equal(ClipKind.Attack, e.Anim.Clip);
         Assert.False(e.Anim.Loop);
         var start = e.Pos;
@@ -54,7 +58,7 @@ public sealed class EnemyBehaviorTests(ITestOutputHelper output)
         t.Step(18);
         Assert.Equal(start, e.Pos);
         Assert.InRange(e.Visual.Ignition, 0.49f, 0.51f);
-        Assert.Equal(0.2f, e.Anim.Time, 4);   // 공격 그림 8번째 프레임 끝까지 0.4초
+        Assert.Equal(0.3f, e.Anim.Time, 4);   // 0.6초 점화 동작의 절반
         if (killed) Kill(e);
         t.Step(22);
         var effect = Assert.Single(t.World.Presentation.Effects.AsSpan().ToArray(),

@@ -4,6 +4,9 @@ using System.Text.Json.Nodes;
 using DiabloAssetImporter.Imaging;
 using static PixelOps;
 
+if (args is ["--burning-dead", var burningWork, var burningDir])
+    return BurningPack.Build(burningWork, burningDir);
+
 if (args is ["--ossuary" or "--withered", var undeadWork, var undeadDir])
 {
     try { return OssuaryPack.Build(undeadWork, undeadDir, withered: args[0] == "--withered"); }

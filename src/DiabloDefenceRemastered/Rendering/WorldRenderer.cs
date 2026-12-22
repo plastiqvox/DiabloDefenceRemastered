@@ -1193,7 +1193,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                                    Caster: _arena is not null && _arena.Iso.IsInsideMap(e.Pos), ShadowOpacity: bride ? 0.34f : 1f, Enemy: true));
         if (e.Visual.GlowAlpha > 0f)
             _glows.Add(new GlowDraw(tex, src, dest, e.Visual.GlowColor, e.Visual.GlowAlpha * fogA * (e.Rank == EnemyRank.Normal ? 1f : 0.36f)));
-        if (e.Igniting && _lightTex is { } spark) DrawIgnition(e, draw, dest, spark, a);
+        if (e.Igniting && _lightTex is { } spark) DrawIgnition(e, lifted, spark, a);
         // 보스는 몸 후광을 유지한다. 정예와 우두머리는 몸을 두르는 오라를 쓴다.
         if (e.IsAlive && e.Rank == EnemyRank.Normal && RankLight(w, e) is { } rl)
         {
@@ -1484,8 +1484,6 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             if (clip is null) continue;
             var anim = new AnimClock { Clip = ClipKind.Die, Time = (f.StageTick - c.Tick) * World.Dt, Rate = 1f, Loop = false };
             var foot = c.Pos;
-            if (c.Enemy.Id == "burning_dead" && anim.Frame(clip.FrameTime ?? set.FrameTime, clip.Sprite.Def.Frames) == clip.Sprite.Def.Frames - 1)
-                foot += OssuaryPose.FallenOffset(c.Facing) * c.Scale;
             if (!UnitFrame(set, ClipKind.Die, anim, c.Facing, c.Variant, c.Scale, foot, out var h, out var page, out var src, out var dest)) continue;
             var a = fogA * Math.Clamp(c.Alpha <= 0f ? 1f : c.Alpha, 0f, 1f);
             var tint = c.Tint == default ? Rgb.White : c.Tint;
@@ -3467,12 +3465,11 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         }
     }
 
-    /// <summary>둥근 빛무리 하나(가산, 기본 빛 텍스처 — 반지름 <paramref name="r"/>).</summary>
-    // 발은 고정하고 몸을 숙일 때 갈비뼈 높이로 불씨를 끌어모은다. 중단되면 잔상도 남기지 않는다.
-    private void DrawIgnition(Enemy e, Vector2 foot, RectF dest, Texture2D spark, float alpha)
+    // 팔 높이가 달라져도 불씨는 갈비뼈로 모인다. 점화가 중단되면 잔상도 남기지 않는다.
+    private void DrawIgnition(Enemy e, Vector2 foot, Texture2D spark, float alpha)
     {
         var t = e.Visual.Ignition;
-        var chest = new Vector2(float.Lerp(foot.X, dest.Center.X, 0.65f), foot.Y - dest.Height * 0.48f);
+        var chest = foot - Vector2.UnitY * (OssuaryPose.IgnitionHeight(t) * e.Def.Scale);
         var src = new RectI(0, 0, spark.Width, spark.Height);
         void Ember(Vector2 p, float r, Rgb color, float intensity) =>
             _additive.Add(new GlowDraw(spark, src, new RectF(p.X - r, p.Y - r, p.X + r, p.Y + r), color, alpha * intensity));
@@ -3491,6 +3488,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         }
     }
 
+    /// <summary>둥근 빛무리 하나(가산, 기본 빛 텍스처 — 반지름 <paramref name="r"/>).</summary>
     private void Glow(Primitives prim, Vector2 c, float r, Rgb color, float alpha) =>
         _additive.Add(new GlowDraw(prim.Light, new RectI(0, 0, prim.Light.Width, prim.Light.Height), new RectF(c.X - r, c.Y - r, c.X + r, c.Y + r), color, alpha));
 
