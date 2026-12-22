@@ -75,7 +75,7 @@ float3 Ramp(float t)
     return lerp(c, float3(1.00, 0.88, 0.55), saturate((t - 0.75) / 0.25));
 }
 
-// 파이어 월의 불색. 횃불과 돌바닥의 색조에 맞춰 형광빛 주황을 피하고 녹슨 적갈색에서 호박색, 옅은 금빛으로 넘어간다.
+// 파이어 월과 횃불·화로·촛불의 불색. 돌바닥의 색조에 맞춰 형광빛 주황을 피하고 녹슨 적갈색에서 호박색, 옅은 금빛으로 넘어간다.
 float3 Blaze(float t)
 {
     float3 c = lerp(float3(0.17, 0.028, 0.010), float3(0.44, 0.070, 0.018), smoothstep(0.02, 0.26, t));
@@ -244,11 +244,12 @@ float4 TorchPS(VSOut i) : COLOR0
         float fringe = 1.0 - branch / (2.7 - 1.6 * u) - smoothstep(0.1, 0.2 + 0.64 * tip, u);
         float density = max(1.0 - radial, fringe) + curl * (0.33 + 1.12 * u);
         density *= smoothstep(-2.0, 1.8, h) * (1.0 - smoothstep(14.0, 27.0, h - swirl.r * 10.0));
-        float alpha = smoothstep(0.08, 0.75, density) * 0.49;
-        float heat = saturate(1.12 - 0.92 * u - 0.59 * min(radial, 1.0) + 0.52 * curl);
-        float3 tint = lerp(float3(0.88, 0.097, 0.012), float3(1.0, 0.48, 0.046), smoothstep(0.0, 0.59, heat));
-        tint = lerp(tint, float3(1.0, 0.94, 0.61), smoothstep(0.65, 1.0, heat));
-        fire += (1.0 - fire.a) * float4(tint * (1.02 + 0.31 * heat), 1.0) * alpha;
+        // 파이어 월처럼 위쪽에만 검붉은 불길이 따로 흐르며 뒤의 밝은 불을 가린다. 윤곽(density)은 건드리지 않는다.
+        float3 soot = tex3Dlod(NoiseSampler, float4(q * float3(2.6, 2.0, 1.9) + float3(swirl.b * 0.24, 0.37, swirl.r * 0.14), 0)).rgb - 0.5;
+        float dark = smoothstep(0.08, 0.42, soot.r * 1.05 + soot.g * 0.46) * smoothstep(0.12, 0.52, u);
+        float alpha = smoothstep(0.08, 0.75, density) * (0.46 + 0.20 * saturate(density));
+        float heat = saturate(1.08 - 0.80 * u - 0.50 * min(radial, 1.0) + 0.46 * curl + 0.36 * soot.b - 0.32 * dark);
+        fire += (1.0 - fire.a) * float4(Blaze(heat), 1.0) * alpha;
     }
     return fire;
 }
@@ -273,8 +274,7 @@ float4 CandlePS(VSOut i) : COLOR0
         float a = (1.0 - smoothstep(radius - 0.48, radius + 0.36, r))
             * smoothstep(-0.8, 1.4, h) * (1.0 - smoothstep(0.82, 1.0, u));
         float heat = saturate(1.32 - 0.87 * u - 0.46 * r);
-        float3 col = lerp(float3(1, 0.23, 0.02), float3(1.5, 1.23, 0.67), heat);
-        col = lerp(float3(0.35, 0.35, 0.9), col, smoothstep(0.0, 1.6, h));
+        float3 col = lerp(float3(0.35, 0.35, 0.9), Blaze(0.30 + 0.80 * heat), smoothstep(0.0, 1.6, h));
         fire += (1.0 - fire.a) * float4(col, 1.0) * a * 0.73;
     }
     return fire * i.Color.a;
@@ -305,9 +305,12 @@ float4 BrazierPS(VSOut i) : COLOR0
         float body = 1.0 - r / (12.6 - 9.6 * u) - 0.72 * u;
         float side = 1.0 - length(float2(abs(p.x) - 7.3, p.y + 2.0)) / 5.2 - 1.64 * u;
         float fuel = max(body, side) + (curl.z + detail * 0.65) * (0.53 + 1.65 * u);
+        // 파이어 월처럼 위쪽에만 검붉은 불길이 따로 흐르며 뒤의 밝은 불을 가린다.
+        float3 soot = tex3Dlod(NoiseSampler, float4(q * float3(2.2, 1.8, 1.7) + float3(curl.b * 0.24, 0.37, curl.r * 0.14), 0)).rgb - 0.5;
+        float dark = smoothstep(0.06, 0.40, soot.r * 1.05 + soot.g * 0.46 - detail * 0.30) * smoothstep(0.08, 0.50, u);
         float a = smoothstep(0.04, 0.63, fuel) * smoothstep(-1.0, 2.0, h) * (1.0 - smoothstep(0.54, 1.0, u));
-        float heat = saturate(0.34 + 0.92 * fuel - 0.42 * u);
-        fire += (1.0 - fire.a) * float4(Ramp(heat) * (1.0 + 0.54 * heat), 1.0) * a * 0.64;
+        float heat = saturate(0.45 + 0.52 * fuel - 0.36 * u + 0.66 * detail + 0.40 * soot.b - 0.40 * dark);
+        fire += (1.0 - fire.a) * float4(Blaze(heat), 1.0) * a * 0.68;
     }
     return fire;
 }
