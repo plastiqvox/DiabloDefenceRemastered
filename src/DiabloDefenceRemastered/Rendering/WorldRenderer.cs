@@ -1101,8 +1101,10 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         bool retreat = bossPattern is { Actions: [RetreatShot] };
         bool airborne = (e.Action.Stage == 1 && retreat) ||
                         (e.Action.Stage == RetreatShot.EscapeStage && bossPattern is { Actions: [Barrage { Params.KeepDistance: true }] });
-        var jump = airborne ? 30f * MathF.Sin(MathF.PI * e.Action.T / RetreatShot.Duration) : 0f;
+        var jump = airborne ? IsellaBow.Jump(e.Action.T) : 0f;
         var lifted = draw - new Vector2(0f, LiftOffset(e) + charge.Height * def.Scale + jump + eggLift);
+        if (e.IsAlive && e.Action is { Active: true, Stage: 0 } && bossPattern is { Actions: [Barrage { Params.Projectile.Id: BossWarningArt.LanceId }] } snipe)
+            _enemyMagic.AddDrawn(e, draw, e.Action.Dir, e.Action.T / BossWarningArt.Duration(new(w, e), snipe));
         if (def.Id == "skeleton_archer" && e.Action.Active && e.Kit.Part(e.PhaseIdx, e.Action.PartIndex) is Knife)
             lifted += e.Action.Dir * (7f * OssuarySkillArt.Thrust(e.Action.T));
         var clip = charge.Frame > 0 ? ClipKind.Dash : e.Anim.Clip;

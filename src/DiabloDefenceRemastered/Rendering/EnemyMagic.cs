@@ -8,7 +8,7 @@ namespace DiabloDefenceRemastered.Rendering;
 /// <summary>적 탄막과 등급 오라. 시뮬레이션의 위치를 보간해 점광원과 그림이 한 중심을 따라간다.</summary>
 internal sealed class EnemyMagic : IDisposable
 {
-    private readonly record struct Shot(Vector2 Foot, Vector2 Direction, float Lift, float Size, float Seed, float Age, Rgb Tint, float Travel = 0f);
+    private readonly record struct Shot(Vector2 Foot, Vector2 Direction, float Lift, float Size, float Seed, float Age, Rgb Tint, float Travel = 0f, Vector2 Shift = default);
     private readonly record struct Veil(Vector2 Foot, float Width, float Height, float Phase, Rgb Tint, float Alpha);
     private readonly List<Shot> _arrows = new(24), _lances = new(2), _souls = new(80), _hits = new(12);
     private readonly record struct Sentence(Vector2 Foot, float Radius, float Seed, float Age);
@@ -22,6 +22,11 @@ internal sealed class EnemyMagic : IDisposable
     private Effect? _shader;
     public bool HasShader => _shader is not null;
     private Texture3D? _ownedNoise;
+
+    /// <summary>이셀라의 화살이 활에서 떠난 자리. Offset = 판정 경로에서 벗어난 만큼.</summary>
+    private readonly record struct Release(Vector2 Offset, float Reach, int Tick);
+    private readonly Dictionary<EntityId, Release> _releases = [];
+    private readonly List<EntityId> _stale = [];
 
     public void Load(GraphicsDevice device, IAppLog log, Texture3D? sharedNoise)
     {
@@ -83,10 +88,50 @@ internal sealed class EnemyMagic : IDisposable
         var lance = p.Def.Id == BossWarningArt.LanceId;
         var shots = lance ? _lances : arrow ? _arrows : _souls;
         // 관통 화살의 꼬리는 실제 비행 거리만큼만 노출한다.
-        var travel = lance ? age * p.Vel.Length() : 0f;
-        shots.Add(new Shot(foot, dir, lift, size, seed, age, light.Color, travel));
-        f.ShortLights.Add(new PointLight(foot, light.Radius, light.Color, light.Intensity * (1f + 0.12f * pulse), lift));
+        var travel = age * p.Vel.Length();
+        var shift = Vector2.Zero;
+        if (arrow && ReleaseOf(f, p, dir, foot - dir * travel, lift, lance) is { Reach: > 0f } release)
+            shift = IsellaBow.Settle(release.Offset, dir, travel, release.Reach, out dir);
+        shots.Add(new Shot(foot, dir, lift, size, seed, age, light.Color, lance ? travel : 0f, shift));
+        f.ShortLights.Add(new PointLight(foot + new Vector2(shift.X, 0f), light.Radius, light.Color, light.Intensity * (1f + 0.12f * pulse), lift - shift.Y));
         return true;
+    }
+
+    /// <summary>시위를 당긴 관통 화살. 촉에 불이 모이며, 겨누는 쪽을 활에서 바로 알린다. 얼굴을 덮지 않게 쏜 화살보다 작고 짧다. <paramref name="progress"/> = 예고 진행(0~1).</summary>
+    public void AddDrawn(Enemy archer, Vector2 foot, Vector2 dir, float progress)
+    {
+        var grow = Math.Clamp((progress - .42f) / .5f, 0f, 1f);
+        if (grow <= 0f) return;
+        grow *= grow * (3f - 2f * grow);
+        // 촉이 활 쥔 손에 오도록 살짝 뒤에서 그린다
+        var hand = IsellaBow.Hand(archer, dir, lance: true) - dir * 4f * grow;
+        _lances.Add(new Shot(foot, dir, 0f, .34f + .16f * grow, StableHash.ToUnit(StableHash.Of(archer.Id.Key)), 0f, new Rgb(255, 110, 40), 12f + 20f * grow, hand));
+    }
+
+    // 처음 본 순간의 자세로 정한다. 쏜 뒤에 돌아서거나 착지해도 날아가는 화살은 흔들리지 않는다.
+    private Release ReleaseOf(WorldFrame f, Projectile p, Vector2 dir, Vector2 start, float lift, bool lance)
+    {
+        if (_releases.TryGetValue(p.Id, out var known) && f.StageTick >= known.Tick) return known;
+        if (_releases.Count > 128)
+        {
+            _stale.Clear();
+            foreach (var (id, r) in _releases) if (f.StageTick < r.Tick || f.StageTick - r.Tick > 300) _stale.Add(id);
+            foreach (var id in _stale) _releases.Remove(id);
+        }
+        var release = new Release(default, 0f, f.StageTick);
+        if (p.Age < 0.06f && f.World.Enemies.Get(p.Owner) is { Def.Id: "blackash" } archer)
+        {
+            // 연사와 저격은 쏜 방향으로 고정한 자세를, 나머지는 바라보는 쪽을 그린다
+            var beat = archer.Beat;
+            var facing = beat.Kind is BodyCue.Volley or BodyCue.Snipe && f.World.Tick - beat.Tick <= 3 ? beat.Direction : archer.Facing;
+            var hand = archer.Pos + IsellaBow.Hand(archer, facing, lance);
+            release = release with
+            {
+                Offset = hand - (start - Vector2.UnitY * lift),
+                Reach = IsellaBow.Reach(Vector2.Distance(start, f.World.Hero.Pos))
+            };
+        }
+        return _releases[p.Id] = release;
     }
 
     public void AddRainArrow(WorldFrame f, in AshRainArt arrow)
@@ -173,8 +218,8 @@ internal sealed class EnemyMagic : IDisposable
                     new Vector2(s.Radius * fade, 2 * s.Radius), new Color(222, 18, 36) * fade);
             }
             foreach (var shot in _lances)
-                BatchX.Line(batch, prim.Pixel, shot.Foot - shot.Direction * 60, shot.Foot, 18, shot.Tint.ToXna());
-            foreach (var shot in _arrows) BatchX.Centered(batch, prim.Diamond, shot.Foot - Vector2.UnitY * shot.Lift, new Vector2(15f), shot.Tint.ToXna());
+                BatchX.Line(batch, prim.Pixel, shot.Foot + shot.Shift - shot.Direction * 60, shot.Foot + shot.Shift, 18, shot.Tint.ToXna());
+            foreach (var shot in _arrows) BatchX.Centered(batch, prim.Diamond, shot.Foot + shot.Shift - Vector2.UnitY * shot.Lift, new Vector2(15f), shot.Tint.ToXna());
             foreach (var shot in _souls) BatchX.Centered(batch, prim.Circle, shot.Foot - Vector2.UnitY * shot.Lift, new Vector2(2f * shot.Size), shot.Tint.ToXna());
             foreach (var v in _veils) BatchX.Centered(batch, prim.Light, v.Foot - Vector2.UnitY * v.Height * 0.4f, new Vector2(v.Width * 3f, v.Height), v.Tint.ToXna(0.4f * v.Alpha));
             batch.End();
@@ -228,7 +273,7 @@ internal sealed class EnemyMagic : IDisposable
             DrawSeals(batch, prim.Pixel, _judgments, "Judgment", new XnaVector2(.5f), new XnaVector2(2.4f));
             DrawSeals(batch, prim.Pixel, _sentences, "Sentence", new XnaVector2(.5f, .7f), new XnaVector2(2.4f, 4f));
         }
-        DrawShots(batch, prim.Pixel, _lances, "Lance", new XnaVector2(160, 52), new XnaVector2(.875f, .5f));
+        DrawShots(batch, prim.Pixel, _lances, "Lance", new XnaVector2(200, 64), new XnaVector2(.88f, .5f));
         DrawShots(batch, prim.Pixel, _arrows, "Arrow", new XnaVector2(88f, 36f), new XnaVector2(0.8f, 0.5f));
         DrawShots(batch, prim.Pixel, _souls, "Soul", new XnaVector2(8f, 4f), new XnaVector2(0.75f, 0.5f));
         DrawShots(batch, prim.Pixel, _hits, "Impact", new XnaVector2(2f), new XnaVector2(0.5f));
@@ -256,8 +301,8 @@ internal sealed class EnemyMagic : IDisposable
         {
             var dir = s.Direction;
             var data = technique == "Impact" ? new Color(s.Tint.R, s.Tint.G, s.Tint.B, (byte)(255 * s.Age))
-                : new Color(0.5f + dir.X * 0.5f, 0.5f + dir.Y * 0.5f, s.Seed, Math.Min(1f, technique == "Lance" ? s.Travel / 140f : s.Age * 4f));
-            batch.Draw(pixel, new XnaVector2(s.Foot.X, s.Foot.Y - s.Lift), null, data, MathF.Atan2(dir.Y, dir.X),
+                : new Color(0.5f + dir.X * 0.5f, 0.5f + dir.Y * 0.5f, s.Seed, Math.Min(1f, technique == "Lance" ? s.Travel / 165f : s.Age * 4f));
+            batch.Draw(pixel, new XnaVector2(s.Foot.X + s.Shift.X, s.Foot.Y + s.Shift.Y - s.Lift), null, data, MathF.Atan2(dir.Y, dir.X),
                 origin, span * s.Size, SpriteEffects.None, Depth(s.Foot));
         }
         batch.End();

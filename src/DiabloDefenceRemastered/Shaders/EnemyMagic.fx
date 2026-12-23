@@ -53,30 +53,64 @@ float Ground(float2 world)
 float3 Noise(float3 p) { return tex3Dlod(NoiseSampler, float4(p,0)).rgb; }
 float DotMask(float2 p) { return saturate(1.0 - dot(p,p)); }
 
-// 관통 화살. 충돌점에서 앞쪽은 한 반경만큼 뻗고 화염은 뒤로 갈수록 갈라진다.
+// 관통 화살. 쇠촉과 살대가 보이는 굵은 화살을 불길이 감싼다. 불길은 촉에서 눌리고 뒤로 갈수록 갈래갈래 찢긴다
+// (2026-12-23 사용자 "너무 화살표인데"). 윤곽선을 밝히면 기호로 읽히므로 촉에는 테두리를 두지 않고 달궈진 쇠의 면으로만 드러낸다.
+#define LANCE float2(200,64)
+#define LANCE_TAIL 165
 float4 LancePS(VSOut i) : COLOR0
 {
     clip(i.World.z + 2 - Ground(i.World.xy));
-    float2 p = (i.UV - float2(.875,.5)) * float2(160,52);
-    float tail = saturate(-p.x / 140);
+    float2 p = (i.UV - float2(.88,.5)) * LANCE;
+    float seed = i.Color.b * 7;
+    float tail = saturate((4 - p.x) / LANCE_TAIL);
     // 발사 직후에는 지나온 거리까지만 불꼬리를 편다.
-    float fade = (1 - smoothstep(.8,1,tail)) * smoothstep(-9,2,p.x + 140 * i.Color.a);
-    float3 n = Noise(float3(p.x*.012 + Time*3.7, p.y*.044, Time*.65 + i.Color.b));
-    float y = abs(p.y + (n.g-.5)*tail*20);
-    float trail = fade * (1-smoothstep(-30,-5,p.x)) * (1-tail*tail);
-    float flame = saturate(1 - y/(10-6*tail) + (n.r-.54)*1.9) * trail;
-    float sparks = saturate(1-abs(y-10-6*(n.b-.5))*.65) * trail * smoothstep(.36,.68,n.g);
-    // 양쪽 날과 가운데 능선 사이에 어두운 금속 면을 남긴다.
-    float side = abs(p.y) + (p.x-16)*.39;
-    float back = -p.x - 10 - abs(p.y)*1.04;
-    float head = max(side,back);
-    float blade = 1-smoothstep(-.6,.6,head);
-    float rim = exp(-abs(head)*.8);
-    float spine = exp(-abs(p.y)*.68) * fade * (1-smoothstep(13,17,p.x));
-    float3 rgb = float3(.98,.093,.008)*flame + float3(1,.49,.06)*(sparks + flame*flame*.46);
-    rgb = lerp(rgb, float3(.14,.035,.012) + float3(.44,.16,.034)*saturate(.5-p.y*.24), blade);
-    rgb += float3(1,.7,.24)*rim*1.8 + float3(1,.9,.53)*spine*1.55;
-    return float4(rgb, saturate(flame + sparks + blade + rim + spine));
+    float shown = smoothstep(-26, 6, p.x + LANCE_TAIL * i.Color.a);
+    float3 n = Noise(float3(p.x*.0105 + Time*3.3, p.y*.030 + seed, Time*.55));
+    float3 m = Noise(float3(p.x*.027 + Time*5.6, p.y*.075 - seed, Time*1.1));
+    float y = p.y + (n.g-.5)*46*tail*tail + (m.g-.5)*13*tail;
+
+    // 불길: 촉 앞에서 둥글게 눌렸다가 뒤로 좁아지며 찢어진다
+    float nose = saturate((p.x + 8) / 28);
+    float wide = lerp(11.5, 6, tail) * sqrt(saturate(1 - nose*nose));
+    float d = abs(y) / max(wide, .01);
+    float torn = m.r*.55 + n.r*.45;
+    float fire = saturate(1.12 - d + (torn-.5)*2.5 - tail*.95) * shown * (1 - smoothstep(.74, 1, tail));
+    float heat = saturate(fire*1.2 - tail*.62 - d*.30 + (m.b-.5)*.75);
+    float3 burn = lerp(float3(.46,.026,.004), float3(1.15,.27,.026), smoothstep(.04,.46,heat));
+    burn = lerp(burn, float3(1.34,.86,.40), smoothstep(.55,.98,heat));
+    float a = smoothstep(.03,.36,fire);
+
+    // 그을음은 불길 뒤에서 넓게 풀린다
+    float soot = saturate(n.b*1.6 - .42 - abs(y)/(7+15*tail)) * smoothstep(.18,.5,tail) * (1-tail) * shown * .72;
+    float3 rgb = lerp(float3(.040,.028,.025)*soot, burn, a);
+    a = max(a, soot);
+
+    // 화살: 살대, 깃, 버들잎 모양 쇠촉
+    float shaft = (1-smoothstep(1.2,2.0,abs(p.y))) * step(-60,p.x) * step(p.x,5);
+    float quill = saturate((p.x + 60) / 18);
+    float fin = (1-smoothstep(-.5,.6,abs(p.y) - 4.6*(1-quill))) * step(-60,p.x) * step(p.x,-42) * step(.32,frac(p.x*.29 + abs(p.y)*.22));
+    float leaf = p.x > 2 ? 5.6*pow(saturate((20-p.x)/18),.8) : 5.6*saturate((p.x+7)/9);
+    float blade = 1-smoothstep(-.5,.7,abs(p.y)-leaf);
+    float3 wood = lerp(float3(.19,.060,.024), float3(1.0,.24,.03), smoothstep(.50,.68,m.g)*.85);
+    // 불 속에서 달궈진 쇠. 검게 두면 불길에 뚫린 구멍으로 보인다. 능선과 끝이 밝고 아랫면은 어둡다
+    float3 iron = lerp(float3(.40,.085,.022), float3(1.30,.62,.22), smoothstep(-2,17,p.x))*(1-.55*saturate(p.y*.28)) + float3(.62,.36,.17)*exp(-abs(p.y+.5)*1.3);
+    float body = max(blade, max(shaft, fin*.9)) * smoothstep(-26,6,p.x + LANCE_TAIL * i.Color.a + 26);
+    float cover = lerp(.40,.12,blade) * smoothstep(.45,.95,heat);    // 센 불길은 살대를 덮고 쇠촉은 남긴다
+    rgb = lerp(rgb, lerp(wood, iron, blade), body*(1-cover));
+    a = max(a, body);
+
+    // 떨어져 나가는 불티
+    [unroll] for (int k = 0; k < 6; k++)
+    {
+        float t = frac(seed + k*.374 + Time*(2.3+.21*k));
+        float2 at = float2(-14 - t*(70+15*k), sin(seed*9+k*17)*(5+19*t));
+        float spark = DotMask((float2(p.x,y)-at)/float2(3.0,1.1))*(1-t*t)*shown;
+        rgb += float3(1.4,.52,.08)*spark;
+        a = max(a,spark);
+    }
+    float halo = DotMask((p-float2(2,0))/float2(22,22));
+    rgb += float3(.40,.075,.010)*halo*halo*(1-a);
+    return float4(rgb, a);
 }
 
 // 화살촉이 원점. 연기는 궤적을 따라가다 위로 흩어진다.
