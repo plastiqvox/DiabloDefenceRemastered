@@ -13,14 +13,22 @@ internal sealed partial class TendrilArt
     private Texture2D? _skin;
     private Task<Microsoft.Xna.Framework.Color[]>? _skinBake;
     private RenderTarget2D? _standing;
+    private SpriteRig? _rig;
+    private Vector3 _tint = Vector3.One, _glow;
 
-    internal void LoadGrowth(GraphicsDevice device, IAppLog log)
+    internal void LoadGrowth(GraphicsDevice device, string assetRoot, IAppLog log)
     {
+        _rig = SpriteRig.Load(assetRoot, "skeleton_king", log);
         try
         {
             _fx = new Effect(device, File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Shaders", "RoyalGrowth.mgfxo")));
             // 왕이 변이하는 순간에 멈칫하지 않도록 살결은 미리 구워 둔다.
             _skinBake = Task.Run(TentacleMesh.BakeSkin);
+            // 왕의 촉수는 왕의 그림에서 뽑은 살색으로 칠한다.
+            var tones = new Microsoft.Xna.Framework.Vector3[4];
+            for (int i = 0; i < 4; i++)
+                tones[i] = _rig?.Flesh is { Count: 4 } flesh ? new(flesh[i][0] / 255f, flesh[i][1] / 255f, flesh[i][2] / 255f) : new(.26f + .16f * i, .14f + .13f * i, .14f + .13f * i);
+            _fx.Parameters["Flesh"].SetValue(tones);
             log.Info("ROYALGROWTH shader=on");
         }
         catch (Exception e)
@@ -59,7 +67,7 @@ internal sealed partial class TendrilArt
     {
         if (mesh.Empty) return;
         device.DepthStencilState = write ? DepthStencilState.Default : DepthStencilState.DepthRead;
-        device.BlendState = technique is "Skin" or "Body" ? BlendState.AlphaBlend : BlendState.Opaque;
+        device.BlendState = technique switch { "Skin" or "Body" or "Burn" => BlendState.AlphaBlend, "Glow" or "Frost" or "Flame" => BlendState.Additive, _ => BlendState.Opaque };
         device.RasterizerState = RasterizerState.CullClockwise;
         if (_fx is null)
         {
@@ -98,7 +106,11 @@ internal sealed partial class TendrilArt
     }
 
     /// <summary>유닛 법선 위에 왕의 촉수 법선을 더한다.</summary>
-    internal void DrawBodyNormal(GraphicsDevice device) => Pass(device, "BodyNormal", _body);
+    internal void DrawBodyNormal(GraphicsDevice device)
+    {
+        _fx?.Parameters["Life"].SetValue(new XnaVector2(_life, _life < 1f ? 0f : 1f));
+        Pass(device, "BodyNormal", _body);
+    }
 
     /// <summary>유닛에 가려지지 않은 왕의 촉수 자리를 지금 걸린 타깃에 찍는다. 적 최소 밝기와 윤곽선 가림에 쓴다.</summary>
     internal void DrawBodyMask(GraphicsDevice device, BlendState blend, DepthStencilState stencil)
@@ -113,13 +125,53 @@ internal sealed partial class TendrilArt
     }
 
     /// <summary>유닛을 다 그린 뒤의 색. 앞에 선 유닛과 기둥은 촉수를 가리고, 촉수는 뒤에 선 유닛을 가린다.</summary>
-    internal void DrawBody(GraphicsDevice device) => Pass(device, _standing is null ? "Skin" : "Body", _body);
+    internal void DrawBody(GraphicsDevice device)
+    {
+        _fx?.Parameters["Tint"].SetValue(new Microsoft.Xna.Framework.Vector3(_tint.X, _tint.Y, _tint.Z));
+        var (hump, open) = (_foot + _socket, _open);
+        _fx?.Parameters["Seam"].SetValue(new Microsoft.Xna.Framework.Vector4(hump.X, hump.Y, 1f + 10f * open, 7f + 9f * open));
+        Pass(device, _standing is null ? "Skin" : "Body", _body);
+    }
+
+    /// <summary>몸에 얹은 가산 덧칠(2페이즈의 붉은 기운, 맞음, 화상 따위) 하나를 촉수에도 얹는다.</summary>
+    internal void Glow(Rgb color, float alpha) => _glow += new Vector3(color.R, color.G, color.B) / 255f * (alpha * alpha);
+
+    /// <summary>이번 프레임에 몸을 덮은 서리와 화상.</summary>
+    internal RimLight.Affliction Status { get; set; }
+
+    /// <summary>화상 불길의 입체 잡음. 살결보다 늦게 준비되므로 따로 받는다.</summary>
+    internal void Kindle(Texture3D? noise)
+    {
+        if (noise is not null) _fx?.Parameters["NoiseVolume"].SetValue(noise);
+    }
+
+    internal void DrawBodyGlow(GraphicsDevice device)
+    {
+        if (_fx is null || _standing is null) return;
+        if (_glow != Vector3.Zero)
+        {
+            _fx.Parameters["Tint"].SetValue(new Microsoft.Xna.Framework.Vector3(_glow.X, _glow.Y, _glow.Z));
+            Pass(device, "Glow", _body, write: false);
+        }
+        if (Status.Frost > 0f)
+        {
+            _fx.Parameters["Frost"].SetValue(Status.Frost);
+            Pass(device, "Frost", _body, write: false);
+        }
+        if (Status.BurnAnchor is not { } fire) return;
+        _fx.Parameters["Tint"].SetValue(new Microsoft.Xna.Framework.Vector3(_tint.X, _tint.Y, _tint.Z));
+        _fx.Parameters["Fire"].SetValue(new Microsoft.Xna.Framework.Vector4(fire.X, fire.Y, Status.Seed, Status.Burn * (1f - .7f * Status.Frost)));
+        _fx.Parameters["Soot"].SetValue(Status.Soot);
+        _fx.Parameters["FlameReach"].SetValue(RimLight.EmberReach * .75f);
+        Pass(device, "Burn", _body, write: false);
+        Pass(device, "Flame", _body, write: false);
+    }
 
     /// <summary>3D 방을 그린 직후, 유닛보다 먼저 그린다. 배경 촉수는 깊이를 남겨 그 뒤를 지나는 유닛을 가리고, 왕의 촉수는 바닥 그림자만 먼저 깐다.</summary>
     internal void DrawGrowth(GraphicsDevice device, Matrix world, Int2 target, WorldFrame f, IsoMath iso, RoomMesh? room, RoyalHall? hall)
     {
         if (hall is { Growth: > 0f } corruption && room is not null) Spread(f, iso, room, corruption);
-        if (_growth.Empty && _body.Empty) return;
+        if (_growth.Empty && _shade.Empty && _next is null) return;
         Begin(device, world, target, f, iso);
         Pass(device, "Skin", _growth);
         if (_fx is not null) Pass(device, "Skin", _shade, write: false);

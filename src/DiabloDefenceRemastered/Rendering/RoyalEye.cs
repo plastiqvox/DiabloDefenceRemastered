@@ -11,7 +11,7 @@ internal sealed class RoyalEye(GraphicsDevice device) : IDisposable
     private readonly Texture2D _iris = Bake(device, Iris);
     private readonly Texture2D _scar = Bake(device, Scar);
 
-    // special 4번째 원화의 발 (128,232) 기준. 등 쪽으로 돌면 종양이 반대편에 보인다.
+    // 자리를 찍지 않은 그림에서만 쓰는 어림값. 등 쪽으로 돌면 종양이 반대편에 보인다.
     internal static Vector2 Socket(Vector2 facing)
     {
         ReadOnlySpan<Vector2> offsets =
@@ -20,18 +20,11 @@ internal sealed class RoyalEye(GraphicsDevice device) : IDisposable
         return offsets[FacingMath.ToColumn(facing, 8)];
     }
 
-    public void Draw(SpriteBatch batch, WorldFrame frame, Enemy king, Vector2 foot, float alpha, float depth, Texture2D light)
+    /// <param name="socket">지금 그린 칸에서 혹이 있는 자리.</param>
+    public void Draw(SpriteBatch batch, WorldFrame frame, Enemy king, Vector2 foot, Vector2 socket, float alpha, float depth, Texture2D light)
     {
         float scale = king.Def.Scale;
-        var offset = Socket(king.Facing);
-        float side = MathF.Sign(offset.X);
-        if (king.Anim.Clip == ClipKind.Special && king.CurrentSprites.Clips.Get(ClipKind.Special) is { } clip)
-        {
-            int pose = king.Anim.Frame(clip.FrameTime ?? king.CurrentSprites.FrameTime, clip.Sprite.Def.Frames);
-            // 팔을 올릴 때 옷자락과 왕홀은 크게 움직여도 어깨는 두 픽셀 안에서 움직인다.
-            offset.Y += pose switch { 0 => 1, 1 => 2, 2 => 1, _ => 0 };
-        }
-        var socket = foot + offset * scale;
+        float side = socket.X < foot.X ? -1f : 1f;
         float angle = -.28f * side;
         void DrawPart(Texture2D tex, Vector2 center, float w, float h, float turn, Color color)
         {
@@ -58,8 +51,8 @@ internal sealed class RoyalEye(GraphicsDevice device) : IDisposable
         DrawPart(_iris, gaze, 10.3f + pulse * .55f, 11.4f, angle * .35f, Color.White);
         DrawPart(light, socket + new Vector2(-1.6f, -2.2f) * scale, 4.3f, 3.1f, -.5f, Color.White);
         if (opened < 1) DrawPart(_scar, socket, 32, 30, angle, Color.White * (1 - opened));
-        frame.ShortLights.Add(new PointLight(foot + Vector2.UnitX * offset.X * scale, 48 * scale,
-            new Rgb(237, 62, 49), alpha * (.18f + .10f * pulse), -offset.Y * scale));
+        frame.ShortLights.Add(new PointLight(foot with { X = socket.X }, 48 * scale,
+            new Rgb(237, 62, 49), alpha * (.18f + .10f * pulse), foot.Y - socket.Y));
     }
 
     private static Texture2D Bake(GraphicsDevice device, Func<float, float, Color> sample)

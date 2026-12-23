@@ -1,0 +1,19 @@
+{
+  // 아르켄: 왼쪽 어깨의 혹. 3D 촉수가 여기서 자란다.
+  "unit": "skeleton_king",
+  "sprite": "bosses/skeleton_king",
+  "origin": [128, 232],
+  "sheets": [
+    { "file": "bosses/arken_combat", "foot": [212, 300], "density": 2 },
+    { "file": "bosses/arken_slam.png", "cell": [288, 416], "foot": [144, 384], "density": 2, "columns": 8, "poses": 8, "byDirection": true }
+  ],
+  // 어깨 중심에서 잰 혹의 자리(px): 남, 남서, 서, 북서, 북. 나머지 세 방향은 그림이 정확한 반전이라 뒤집어 쓴다.
+  "guide": [[18, -20], [24, -20], [13, -19], [6, -20], [-14, -18]],
+  "reach": [11, 9],
+  "mirror": true,
+  // 정후면에서 좌우가 뒤집혀 그려진 원화. 그 사이의 중간 장은 CryptSheet 의 연결을 따라 저절로 정해진다.
+  "flip": ["combat/0-4", "combat/11-13", "arken_slam/0"],
+  // 도구가 틀린 칸만 손으로: "시트/자세/방향": [x, y] (발 기준 px)
+  "fix": {},
+  "doubt": 0.05
+}

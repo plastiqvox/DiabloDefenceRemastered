@@ -387,7 +387,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         if (_room is not null) _roomRenderer!.SetRoyalHall(_room, hall);
         if (_room is not null && _arena is not null)
             _roomRenderer!.Draw(device, _room, RoomMeshRenderer.Pass.Color, toTarget * Matrix.CreateOrthographicOffCenter(0, _worldRT!.Width, _worldRT.Height, 0, 0, -1), _arena.Iso, cam.Y, hall?.SealRed ?? 0f);
-        _tendril.AddKing(f, hall, _alphaInterp, Fx.RoyalPhase);
+        _tendril.AddKing(f, hall, _alphaInterp);
         if (_arena is not null)
             _tendril.DrawGrowth(device, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), f, _arena.Iso, _room, hall);
         // 셰이더 그림자면 원작 구운 그림자 픽셀을 버리고 그린다(그림자는 빛 지도에서 빛 반대쪽으로 다시 — ShaderLight.DrawShadows)
@@ -734,7 +734,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         {
             _shaderTried = true;
             _shaderLight = ShaderLight.TryLoad(device, _app.Log) ?? throw new InvalidOperationException("GGX 환경 조명 셰이더를 읽지 못했습니다. 로그를 확인하세요.");
-            _tendril.LoadGrowth(device, _app.Log);
+            _tendril.LoadGrowth(device, Art.Store.AssetRoot, _app.Log);
             _shaderLight.Growth = _tendril;
             _roomRenderer = RoomMeshRenderer.TryLoad(device, _app.Log);   // 실시간 3D 배경 시험판(2026-11-22)
             _shaderLight?.Attach(world.Arena);
@@ -756,6 +756,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _larva = LarvaArt.TryLoad(device, Art.Store.AssetRoot, _app.Log);
             _volumeFire = VolumeFireArt.TryLoad(device, _app.Log);
             _rim = RimLight.TryLoad(device, _app.Log, _volumeFire?.NoiseVolume);
+            _tendril.Kindle(_volumeFire?.NoiseVolume);
             _groundGlow = GroundGlowRenderer.TryLoad(device, _app.Log, _volumeFire?.NoiseVolume);
             _meteors = MeteorArt.TryLoad(device, _volumeFire?.NoiseVolume, _app.Log);
             Fx.Bones.Load(device, Art.Store.AssetRoot, _app.Log);
@@ -1074,6 +1075,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private void DrawEnemy(SpriteBatch batch, WorldFrame f, Enemy e)
     {
         var w = f.World;
+        var firstGlow = _glows.Count;
         var draw = Vector2.Lerp(e.PrevPos, e.Pos, _alphaInterp);
         var eggLift = 0f;
         if (e.InEgg && !EggAt(w, e, ref draw, ref eggLift)) return;
@@ -1182,6 +1184,12 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         if (e.FrozenTime > 0f) bodyTint = Mul(bodyTint, FrozenBody);
         else if (e.SlowTime > 0f) bodyTint = Mul(bodyTint, Lerp(Rgb.White, SlowBody, Math.Clamp(0.4f + e.SlowPct, 0.6f, 1f)));
         var bride = def.Id == "mourning_bride" && e.IsAlive;
+        var king = def.Id == "skeleton_king" && e.IsAlive;
+        if (king)
+        {
+            _skillArt.Socket = _tendril.Attach(f, Art, e.CurrentSprites, def.Variant, facing, anchor, def.Scale, tex, src, bodyTint);
+            _skillArt.Sever = _tendril.Sever;
+        }
         if (e.Action.Stage == 1 && bossPattern is { Actions: [Tendril lash] })
             _graveSweep.AddLash(batch.GraphicsDevice, f, e, draw, a, e.Action.T + _alphaInterp * World.Dt, lash);
         if (e.IsAlive && def.ShowBossBar && a > 0.25f && (BossScreenBounds is null || def.Rank == DefRank.Boss))
@@ -1201,10 +1209,12 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             // 입체 화염을 못 읽으면 기본 주황 덧칠과 잔불만 남긴다.
             var burn = _volumeFire is null ? 0f : BurnFade(e.BurnTime);
             var frost = e.FrozenTime > 0f ? 1f : Math.Min(0.85f, e.ColdStacks * 0.24f) * Math.Clamp(e.ColdTime * 4f, 0f, 1f);
+            // 서리는 발에서 차오른다. 어깨의 혹까지 덮여야 촉수로 이어진다.
+            if (king) frost = MathF.Min(1f, frost * 1.2f);
             if (shock + burn + frost + charge.BodyGlow > 0f)
                 status = new RimLight.Affliction(shock, burn, frost, StableHash.ToUnit(e.Id.Key), GhoulGlow: charge.BodyGlow,
                     BurnAnchor: burn > 0f ? anchor : null, BurnScale: BurnScale(def), Soot: BurnSoot(def), Flare: BurnFlare(def),
-                    Bare: def.Id == "skeleton_king" && e.TendrilExposed ? marks + RoyalEye.Socket(e.Facing) * def.Scale : null);
+                    Bare: king && e.TendrilExposed ? _skillArt.Socket : null);
         }
         else if (charge.BodyGlow > 0f)
             _glows.Add(new GlowDraw(tex, src, dest, new Rgb(255, 174, 83), charge.BodyGlow * a));
@@ -1291,6 +1301,13 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         if (charge.Alpha > 0f && _lightTex is { } light)
             DrawGhoulEyes(light, dest, FacingMath.ToColumn(facing, 8), charge.Frame, def.Scale, charge.Tint, charge.Alpha * a);
         else if (e.Visual.FlashAlpha > 0f && e.Def.Id != "ghoul") _glows.Add(new GlowDraw(tex, src, dest, e.Visual.FlashColor, e.Visual.FlashAlpha * fogA));
+        // 몸에 얹은 빛과 서리, 화상은 어깨에서 자란 3D 촉수에도 같은 세기로 얹는다.
+        if (king)
+        {
+            _tendril.Status = status;
+            for (var i = firstGlow; i < _glows.Count; i++)
+                if (ReferenceEquals(_glows[i].Texture, tex)) _tendril.Glow(_glows[i].Color, _glows[i].Alpha);
+        }
     }
 
     /// <summary>화상이 끝날 때 불길과 검댕이 0.5초에 걸쳐 가신다.</summary>
@@ -1611,6 +1628,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                     var status = new RimLight.Affliction(0f, 1f, 0f, StableHash.ToUnit(c.Id.Key), BurnAnchor: foot,
                         BurnScale: BurnScale(c.Enemy), Soot: BurnSoot(c.Enemy) * (1f - dark * dark), Flare: BurnFlare(c.Enemy));
                     _rim?.Add(corpseTex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, c.Pos, a * ebb, status);
+                    if (c.Enemy.Id == "skeleton_king") _tendril.Status = status with { Burn = ebb };
                     AddBurnLight(f, c.Pos, c.Enemy.Radius ?? 8f, a * ebb * (0.4f + 0.6f * BurnFlare(c.Enemy)), c.Id.Slot);
                 }
                 if (age > crumble0 && c.Enemy.Rank == DefRank.Normal)
@@ -1647,6 +1665,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             f.Shapes.Add(new ShapeDraw(corpseTex, corpseSrc, dest, c.Pos, a * (1f - front.Z), false, false, FogShape: true));
             // 시체는 바닥과 같은 빛을 받는다. 숨진 순간 갑자기 어두워지지 않도록 적의 최소 밝기를 쓰러지는 동안 서서히 뺀다.
             var dim = 1f - MathF.Min(1f, elapsed / CorpseDimTime);
+            if (c.Enemy.Id == "skeleton_king") _tendril.Attach(f, Art, set, c.Variant, c.Facing, foot, c.Scale, corpseTex, src, tint, MathF.Min(dim, .99f));
             if (dim > 0f)
                 f.Shapes.Add(new ShapeDraw(corpseTex, corpseSrc, dest, c.Pos, a * (1f - front.Z) * dim, false, true, FogShape: false, Enemy: true));
         }
@@ -4249,6 +4268,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         foreach (var d in _glows) BatchX.Blit(batch, d.Texture, d.Dest, new Rectangle(d.Src.X0, d.Src.Y0, d.Src.Width, d.Src.Height), d.Color.ToXna(d.Alpha));
         foreach (var l in _arcs) BatchX.Line(batch, prim.Pixel, l.A, l.B, l.Width, l.Color.ToXna(l.Alpha));
         batch.End();
+        _tendril.DrawBodyGlow(batch.GraphicsDevice);
         var targetSize = new Int2(_worldRT!.Width, _worldRT.Height);
         var ribbonDepth = _room is not null ? _shaderLight?.NoShadowEffect(toTarget, targetSize) : null;
         _castLightning.Draw(batch.GraphicsDevice, toTarget, targetSize, ribbonDepth);

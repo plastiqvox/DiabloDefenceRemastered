@@ -1,6 +1,7 @@
 using DiabloDefenceRemastered.Core.Art;
 using DiabloDefenceRemastered.Core.Sim.Enemies;
 using DiabloDefenceRemastered.Core.Sim.Enemies.Parts;
+using DiabloDefenceRemastered.Loading;
 using Microsoft.Xna.Framework.Graphics;
 using Color = Microsoft.Xna.Framework.Color;
 using Matrix = Microsoft.Xna.Framework.Matrix;
@@ -10,32 +11,49 @@ namespace DiabloDefenceRemastered.Rendering;
 /// <summary>
 /// 아르켄의 등에서 자란 네 갈래 촉수(3D 관, 2026-12-23). 평소에는 등 뒤에서 꿈틀거리고, 위쪽 가지가 그대로 뻗어 나가 채찍처럼 휘두르며 아래쪽 가지는 독을 뿜는다.
 /// 자세는 마디의 방향으로 다룬다. 두 자세를 섞어도 길이가 늘어지지 않고, 끝으로 갈수록 늦게 따라와 관성이 남는다.
+/// 뿌리는 방금 그린 몸 그림의 혹(<see cref="SpriteRig"/>)에 붙고, 살색도 그 그림에서 뽑은 색을 쓴다.
 /// </summary>
 internal sealed partial class TendrilArt : IDisposable
 {
     private const int Links = 64;
     private const float Up = .8660254f, Windup = .92f, Wither = 1.1f, Writhing = 2.3f;
+    /// <summary>평소의 꿈틀거림을 한 장으로 붙드는 시간. 손으로 그린 몸(초당 5~20장) 옆에서 3D만 매끈하게 흐르면 따로 논다.</summary>
+    private const float Hold = 1f / 12f;
 
     private sealed class Arm
     {
-        public readonly Vector3[] Link = new Vector3[Links + 1];
+        /// <summary>관성을 계산하는 마디와, 몸 그림의 박자에 맞춰 붙들어 둔 마디.</summary>
+        public readonly Vector3[] Link = new Vector3[Links + 1], Shown = new Vector3[Links + 1];
         public Vector3 Root;
-        public float Ember;
+        public float Ember, Clock;
     }
 
-    // 왕의 왼쪽 위, 오른쪽 위, 왼쪽 아래, 오른쪽 아래. 눈이 박힌 어깨는 왼쪽이라 눈이 터지면 0번이 끊어진다.
+    private readonly record struct Next(Enemy? King, float Dt, bool Cut, float Presence, float Dead, float Interpolation);
+
+    // 혹에서 왼쪽 위, 오른쪽 위, 왼쪽 아래, 오른쪽 아래로 벌어진다. 혹에 박힌 눈이 터지면 0번이 끊어진다.
     private readonly Arm[] _arms = [new(), new(), new(), new()];
     private readonly TentacleMesh _body = new(), _shade = new();
     private readonly List<(Vector2 Tip, float Size, float Alpha)> _drops = new(2);
-    private Vector2 _foot, _speed, _facing;
-    private float _clock, _beat, _seen = -10f, _alpha, _presence;
+    private Vector2 _foot, _speed, _socket;
+    private int _column, _cell = -1;
+    private Next? _next;
+    private bool _attached;
+    private float _clock, _beat, _seen = -10f, _alpha, _presence, _held, _open, _life = 1f;
+
+    /// <summary>눈이 터지기 직전의 혹 자리(발에서 잰 px). 끊어진 도막과 피가 여기서 나온다.</summary>
+    public Vector2 Sever { get; private set; }
 
     public void Clear()
     {
         _growth.Clear();
         _body.Clear();
-        _shade.Clear();
         _drops.Clear();
+        // 바닥 그늘은 몸보다 먼저 깔리므로 앞 프레임의 모습을 쓴다. 몸을 그리지 않았으면 그늘도 없다.
+        if (!_attached) _shade.Clear();
+        _attached = false;
+        _next = null;
+        _glow = Vector3.Zero;
+        Status = default;
     }
 
     /// <summary>휘두르는 촉수가 화면에서 바닥 위로 뜬 높이(px). 어깨에서 내려와 낮게 깔리고, 솟은 마루가 끝으로 달려간다.</summary>
@@ -46,8 +64,8 @@ internal sealed partial class TendrilArt : IDisposable
         return 98f * root + float.Lerp(40f, 15f, Smooth(swing)) * (1 - root) + 24f * MathF.Sin(MathF.PI * swing) * MathF.Exp(-hump * hump);
     }
 
-    /// <summary>유닛을 그리기 전에 이번 프레임의 자세를 만든다. 바닥 그림자와 높이·법선 패스가 이 모습을 쓴다.</summary>
-    public void AddKing(WorldFrame f, RoyalHall? hall, float interpolation, CueEvent? phase)
+    /// <summary>유닛을 그리기 전에 왕의 상태를 읽어 둔다. 자세는 몸 그림의 칸이 정해진 뒤 <see cref="Attach"/> 가 만든다.</summary>
+    public void AddKing(WorldFrame f, RoyalHall? hall, float interpolation)
     {
         float now = (f.StageTick + interpolation) * World.Dt, dt = now - _clock;
         _clock = now;
@@ -60,7 +78,7 @@ internal sealed partial class TendrilArt : IDisposable
             // 쓰러진 자리에서 힘이 풀려 늘어지다가 말라붙는다.
             float dead = now - _seen;
             if (dead is < 0f or >= Wither || _presence <= 0f || _alpha <= 0f) return;
-            Pose(f, null, dt, 1f - Smooth(dead / Wither), dead);
+            _next = new(null, dt, false, _presence * (1f - Smooth(dead / Wither)), dead, interpolation);
             return;
         }
 
@@ -70,24 +88,58 @@ internal sealed partial class TendrilArt : IDisposable
         _speed = cut ? Vector2.Zero : Vector2.Lerp(_speed, moved / MathF.Max(dt, 1e-3f), 1 - MathF.Exp(-dt * 11f));
         if (dt == 0f) cut = false;
         _foot = foot;
-        _facing = MathX.NormalizeOr(king.Facing, Vector2.UnitY);
         _seen = now;
         _presence = hall?.Growth ?? (king.PhaseIdx > 0 ? 1f : 0f);
         _beat = MathF.Max(0f, hall?.PhaseAge ?? now);
         _alpha = king.Visual.AlphaMul * (f.Fog ? FogMath.EnemyAlpha(f.World, king, f.StageTick, f.HeroDraw, foot) : 1f);
-        if (king.TendrilBroken) Severed(king, (f.World.Tick - king.SeverTick + interpolation) * World.Dt);
+        _next = new(king, cut ? 10f : dt, cut, _presence, 0f, interpolation);
         if (_presence <= .02f || _alpha <= 0f || !f.View.Inflate(360).Contains(foot)) return;
-        f.ShortLights.Add(new PointLight(foot, 114f, new Rgb(255, 75, 60), _alpha * _presence * .62f, 100f));
-        int phaseTick = phase is { } cue && cue.Source == king.Id ? cue.Tick : -1;
-        var motion = CryptCombatArt.Sample(king, BossWarningArt.Current(king, true), f.World.Tick - 1, phaseTick);
-        Pose(f, king, cut ? 10f : dt, _presence, 0f, interpolation, OssuaryPose.MarkOffset(motion) * king.Def.Scale);
+        // 혹과 촉수 높이에 뜬 빛. 짙은 빨강이면 가까운 3D만 물들어 몸 그림과 색이 갈린다.
+        f.ShortLights.Add(new PointLight(foot, 114f, new Rgb(255, 142, 116), _alpha * _presence * .52f, 100f));
     }
 
-    private void Pose(WorldFrame f, Enemy? king, float dt, float presence, float dead, float interpolation = 0f, Vector2 shoulder = default)
+    /// <summary>방금 고른 몸 그림의 칸에서 혹을 찾아 촉수를 붙인다. 혹의 자리(월드 px)를 돌려준다.</summary>
+    /// <param name="anchor">그 그림의 발 자리.</param>
+    /// <param name="life">적의 최소 밝기를 받는 정도. 쓰러지면 시체와 함께 빠진다.</param>
+    public Vector2 Attach(WorldFrame f, ArtServices art, SpriteSetDef set, string variant, Vector2 facing, Vector2 anchor, float scale,
+        Texture2D texture, RectI src, Rgb tint, float life = 1f)
     {
+        if (_rig is null || !_rig.TryFind(art, set, variant, texture, src, out var socket))
+            socket = new(RoyalEye.Socket(facing), FacingMath.ToColumn(facing, 8), -1);
+        var at = anchor + socket.Point * scale;
+        if (_next is not { } next) return at;
+        _next = null;
+        _attached = true;
+        _shade.Clear();
+        _tint = new Vector3(tint.R, tint.G, tint.B) / 255f;
+        _life = life;
+        _socket = at - _foot;
+        _column = socket.Column;
+        _open += ((next.King is { TendrilExposed: true } ? 1f : 0f) - _open) * (1f - MathF.Exp(-next.Dt / .06f));
+        bool turned = socket.Cell != _cell;
+        _cell = socket.Cell;
+        if (next.King is { TendrilBroken: true } king)
+            Severed(king, (f.World.Tick - king.SeverTick + next.Interpolation) * World.Dt);
+        else if (next.King is not null)
+            Sever = _socket;
+        if (next.Presence > .02f && _alpha > 0f && f.View.Inflate(360).Contains(_foot)) Pose(f, next, turned);
+        return at;
+    }
+
+    private void Pose(WorldFrame f, in Next next, bool turned)
+    {
+        var (king, dt, cut, presence, dead, interpolation) = next;
         var origin = TentacleMesh.FromGround(_foot, 0);
-        var front = Flat(_facing);
+        var (sideways, ahead) = MathF.SinCos(_column * MathF.PI / 4f);
+        var front = new Vector3(-sideways, ahead, 0);
         var left = new Vector3(front.Y, -front.X, 0);
+        // 혹이 등을 보이는 방향에서만 몸 앞에서 자라고, 나머지는 혹의 윤곽 뒤에서 솟는다.
+        float depth = _column is >= 3 and <= 5 ? 11f : -11f;
+
+        // 몸이 다음 장으로 넘어가는 순간과 초당 열두 번만 새 자세를 보인다. 휘두르는 가지는 피할 수 있도록 매끈하게 둔다.
+        _held += dt;
+        bool step = cut || turned || _held >= Hold;
+        if (step) _held = turned || cut ? 0f : _held % Hold;
         float t = f.World.Tick * World.Dt + interpolation * World.Dt;
         float clench = king is null ? 0f : Clench(_beat);
 
@@ -97,7 +149,7 @@ internal sealed partial class TendrilArt : IDisposable
         float time = lash is null ? -10f : king!.Action.T + interpolation * World.Dt - (king.Action.Stage == 0 ? windup : 0f);
         int striker = king is { TendrilBroken: true } ? 1 : 0;
 
-        Span<Vector3> rest = stackalloc Vector3[Links + 1], next = stackalloc Vector3[Links + 1], path = stackalloc Vector3[Links + 1];
+        Span<Vector3> rest = stackalloc Vector3[Links + 1], reach = stackalloc Vector3[Links + 1], path = stackalloc Vector3[Links + 1];
         for (int k = 0; k < 4; k++)
         {
             var arm = _arms[k];
@@ -108,11 +160,10 @@ internal sealed partial class TendrilArt : IDisposable
             var away = Vector3.Normalize(Vector3.Cross(spread, Vector3.UnitZ));
             float vigor = lash is not null || pattern is { Def.Id: "venom" } ? 1.35f : 1f;
             float full = high
-                ? Writhe(rest, spread, away, new(8, 84), new(108, 118), new(74, 30), 14f * side, seed, _clock, .82f * vigor, clench, 1f)
-                : Writhe(rest, spread, away, new(66, -14), new(92, 24), new(98, 70), -12f * side, seed, _clock, .82f * vigor, clench, 1f);
-            var root = new Vector3(0, 0, high ? 107 : 99) - front * (high ? 12 : 10) + left * (side * (high ? 11 : 13));
-            // 자세가 낮아져도 발과 이동 속도는 고정하고 등에서 갈라지는 뿌리만 따라간다.
-            root += TentacleMesh.FromGround(new Vector2(shoulder.X, 0), -shoulder.Y);
+                ? Writhe(rest, spread, away, new(6, 66), new(84, 94), new(60, 26), 12f * side, seed, _clock, .82f * vigor, clench, 1f)
+                : Writhe(rest, spread, away, new(50, -8), new(74, 20), new(80, 58), -10f * side, seed, _clock, .82f * vigor, clench, 1f);
+            // 혹 안에서 조금씩 벌어진 자리.
+            var root = Rooted(_socket + left.X * new Vector2(side * 3f, 0) + new Vector2(0, high ? -3f : 3f), depth);
             float stiff = 0f, ember = 0f, venom = 0f;
 
             if (king is null)
@@ -124,26 +175,35 @@ internal sealed partial class TendrilArt : IDisposable
                     var fall = Vector3.Normalize(spread * (.75f + .3f * MathF.Sin(5f * u + seed)) - Vector3.UnitZ * MathF.Min(1.6f, 3f * u) + away * (.5f * MathF.Sin(7f * u + k)));
                     rest[i] = Bend(rest[i], fall * rest[i].Length(), limp);
                 }
-                root.Z *= 1f - .72f * limp;
             }
             else if (lash is not null && k == striker)
-                Strike(f, king, lash, time, windup, t, rest, next, ref root, out stiff, out ember);
+            {
+                root = Rooted(_socket, depth);
+                Strike(f, king, lash, time, windup, t, depth, rest, reach, out stiff, out ember);
+            }
             else if (!high && pattern is { Def.Id: "venom", Def.Telegraph: { } tel, Actions: [Barrage a, Barrage b] })
-                Spit(f, king, side > 0 ? a : b, side, tel.Time, t, spread, origin, rest, next, ref root, out venom);
+                Spit(f, king, side > 0 ? a : b, side, tel.Time, t, spread, origin, root, rest, reach, out venom);
 
-            // 몸이 움직이면 끝은 제자리에 남으려 한다.
+            // 몸이 움직이거나 다음 장에서 어깨가 옮겨 가면 끝은 제자리에 남으려 한다.
+            var jump = cut ? Vector3.Zero : (root - arm.Root) * (1f - stiff);
+            if (jump.LengthSquared() > 40f * 40f) jump *= 40f / jump.Length();
             var drag = new Vector3(-_speed.X, -2f * _speed.Y, 0) * (.30f / Links * (1f - stiff));
             for (int i = 1; i <= Links; i++)
             {
                 float u = (float)i / Links;
                 float follow = stiff >= 1f ? 1f : 1f - MathF.Exp(-dt / (.13f * (.2f + u) * (1f - stiff)));
-                arm.Link[i] = Bend(arm.Link[i], rest[i] + drag * u, follow);
+                arm.Link[i] = Bend(arm.Link[i] - jump * (1.2f * u / Links), rest[i] + drag * u, follow);
             }
-            float settle = 1f - MathF.Exp(-dt / .05f);
-            arm.Root = Vector3.Lerp(arm.Root, root, settle);
-            arm.Ember = float.Lerp(arm.Ember, ember, settle);
+            arm.Root = root;
+            arm.Ember = float.Lerp(arm.Ember, ember, 1f - MathF.Exp(-dt / .05f));
+            if (step || stiff > 0f || ember > 0f || venom > 0f)
+            {
+                arm.Link.CopyTo(arm.Shown, 0);
+                arm.Clock = _clock;
+            }
 
-            float size = (high ? 1.08f + .34f * arm.Ember : .80f) * presence;
+            // 평소에는 그림의 촉수만큼 가늘고, 휘두를 때만 판정 굵기까지 부푼다.
+            float size = (high ? float.Lerp(.60f, 1.36f, arm.Ember) : float.Lerp(.50f, .74f, venom)) * presence;
             var shape = high ? TentacleMesh.Shape.Club : TentacleMesh.Shape.Tentacle;
             int count = Links;
             if (king is { TendrilBroken: true } && k == 0)
@@ -155,14 +215,14 @@ internal sealed partial class TendrilArt : IDisposable
             path[0] = origin + arm.Root;
             for (int i = 1; i <= count; i++)
             {
-                path[i] = path[i - 1] + arm.Link[i] * presence;
+                path[i] = path[i - 1] + arm.Shown[i] * presence;
                 path[i].Z = Over(path[i].Z, TentacleMesh.Radius(shape, (float)i / count) * size * .9f);
             }
             var limb = path[..(count + 1)];
             var belly = Vector3.Normalize(front * .35f - Vector3.UnitZ * .8f + spread * .45f);
-            float roll = (1.2f * MathF.Sin(_clock * .9f + seed) + .5f * clench) * (1f - stiff) + .8f * stiff;
+            float roll = (1.2f * MathF.Sin(arm.Clock * .9f + seed) + .5f * clench) * (1f - stiff) + .8f * stiff;
             // 휘두를 때는 두 배 가까이 늘어난다. 살결이 헤엄치지 않도록 늘어나기 전의 길이에 붙인다.
-            Flesh(_body, limb, belly, roll, new(size, full * count / Links, seed, _alpha, shape, .45f + .55f * arm.Ember, venom), _clock, clench);
+            Flesh(_body, limb, belly, roll, new(size, full * count / Links, seed, _alpha, shape, arm.Ember, venom), arm.Clock, clench);
             Shade(limb, shape, size, _alpha);
 
             if (venom > 0f)
@@ -174,13 +234,13 @@ internal sealed partial class TendrilArt : IDisposable
     }
 
     /// <summary>치켜들어 감았다가 예고한 첫 변으로 풀어 내고, 뿌리부터 돌려 채찍처럼 휩쓴 뒤 끌어들인다.</summary>
-    private void Strike(WorldFrame f, Enemy king, Tendril lash, float time, float windup, float clock,
-        Span<Vector3> rest, Span<Vector3> strike, ref Vector3 root, out float stiff, out float ember)
+    private void Strike(WorldFrame f, Enemy king, Tendril lash, float time, float windup, float clock, float depth,
+        Span<Vector3> rest, Span<Vector3> strike, out float stiff, out float ember)
     {
         var aim = MathX.NormalizeOr(king.Action.Dir, Vector2.UnitY);
-        var socket = RoyalEye.Socket(king.Facing) * king.Def.Scale;
-        if (king.TendrilBroken) socket.X = -socket.X;
-        var shoulder = new Vector2(socket.X + 6 * MathF.Sign(socket.X), -2);
+        // 바닥을 쓸더라도 뿌리는 그림의 혹에 남는다.
+        var shoulder = new Vector2(_socket.X, .5f * depth);
+        float raised = .5f * depth - _socket.Y - Lift(0f, 0f);
         float raise = Smooth((time + windup) / .44f), back = time - Tendril.Sweep - .06f;
         float hold = raise * (1f - Smooth(back / .36f));
         stiff = Math.Clamp(time < 0 ? 1f + time / .24f : 1f - back / .14f, 0f, 1f);
@@ -217,10 +277,10 @@ internal sealed partial class TendrilArt : IDisposable
                 // 뻗은 몸에도 물결이 지나간다. 판정 굵기(반경 14) 안에서만 흔들려 닿는 자리는 그대로다.
                 float loose = 4f * u * (1.04f - u);
                 spot += MathX.NormalizeOr(new Vector2(-spot.Y, spot.X), Vector2.Zero) * (11f * loose * MathF.Sin(7.4f * u - 8f * clock));
-                spot += shoulder * ((1 - u) * (1 - u) * (1 - u));
-                var point = TentacleMesh.FromGround(spot, MathF.Max(6f, Lift(u, swept) + 11f * loose * MathF.Sin(9.5f * u - 10f * clock + 1f)));
-                if (i == 0) root = Vector3.Lerp(root, point, raise * (1f - Smooth(back / .36f)));
-                else strike[i] = point - previous;
+                float near = (1 - u) * (1 - u) * (1 - u);
+                spot += shoulder * near;
+                var point = TentacleMesh.FromGround(spot, MathF.Max(6f, Lift(u, swept) + raised * near + 11f * loose * MathF.Sin(9.5f * u - 10f * clock + 1f)));
+                if (i > 0) strike[i] = point - previous;
                 previous = point;
             }
             else
@@ -240,13 +300,13 @@ internal sealed partial class TendrilArt : IDisposable
         }
 
         if (time < 0f || time > Tendril.Sweep || last < 1) return;
-        f.ShortLights.Add(new PointLight(ground[last], 98f, new Rgb(255, 58, 33), _alpha * 1.35f, Lift(1f, time)));
-        f.ShortLights.Add(new PointLight(ground[last / 2], 82f, new Rgb(252, 77, 48), _alpha * .82f, Lift(.5f, time) + 8));
+        f.ShortLights.Add(new PointLight(ground[last], 98f, new Rgb(255, 146, 120), _alpha * .60f, Lift(1f, time)));
+        f.ShortLights.Add(new PointLight(ground[last / 2], 82f, new Rgb(252, 146, 120), _alpha * .34f, Lift(.5f, time) + 8));
     }
 
     /// <summary>아래쪽 가지가 고개를 치켜들고 독주머니를 부풀렸다가, 부채꼴의 가운데 탄이 실제로 출발하는 자리와 높이까지 내뻗는다.</summary>
-    private void Spit(WorldFrame f, Enemy king, Barrage fan, float side, float windup, float clock, Vector3 spread, Vector3 origin,
-        Span<Vector3> rest, Span<Vector3> reach, ref Vector3 root, out float venom)
+    private void Spit(WorldFrame f, Enemy king, Barrage fan, float side, float windup, float clock, Vector3 spread, Vector3 origin, Vector3 root,
+        Span<Vector3> rest, Span<Vector3> reach, out float venom)
     {
         venom = 0f;
         ref readonly var action = ref king.Action;
@@ -284,9 +344,9 @@ internal sealed partial class TendrilArt : IDisposable
     {
         if (age >= Writhing) return;
         const int count = 44;
-        const float flight = .46f, length = 150f, size = 1.12f;
-        var socket = RoyalEye.Socket(e.SeverFacing) * e.Def.Scale;
-        float side = MathF.Sign(socket.X), fall = Math.Min(1f, age / flight), hop = Math.Clamp((age - flight) / .2f, 0f, 1f);
+        const float flight = .46f, length = 118f, size = .84f;
+        var socket = Sever;
+        float side = socket.X < 0 ? -1f : 1f, fall = Math.Min(1f, age / flight), hop = Math.Clamp((age - flight) / .2f, 0f, 1f);
         float twitch = MathF.Exp(-age * 1.15f), dry = 1f - Smooth((age - Writhing + .6f) / .6f);
         var ground = e.SeverPos + new Vector2(socket.X + side * (6 + 62 * fall), 20 * fall);
         float height = -socket.Y * (1f - fall * fall) + 26f * hop * (1f - hop);
@@ -321,6 +381,9 @@ internal sealed partial class TendrilArt : IDisposable
     }
 
     // ── 공통 ─────────────────────────────────────────────────
+
+    // 그림 속 한 점(발에서 잰 px)을 몸보다 depth 만큼 앞이나 뒤에 둔다. 화면에서는 그 점에 그대로 겹친다.
+    private static Vector3 Rooted(Vector2 at, float depth) => new(at.X, depth, (.5f * depth - at.Y) / Up);
 
     /// <summary>
     /// 꿈틀거리는 가지의 마디(<paramref name="link"/>[1..])를 만든다. 면 위의 3차 곡선을 뼈대로 삼고, 뿌리에서 끝으로 지나가는 굽힘을 면 안과 면 바깥 두 방향으로 준다.
@@ -364,10 +427,12 @@ internal sealed partial class TendrilArt : IDisposable
         Span<float> swell = stackalloc float[path.Length];
         for (int i = 0; i < path.Length; i++)
         {
-            float u = (float)i / (path.Length - 1), sac = (u - .94f) / .045f, squeeze = (u - .3f) / .16f;
+            float u = (float)i / (path.Length - 1), sac = (u - .94f) / .045f, squeeze = (u - .3f) / .16f, neck = u / .13f;
             // 근육이 부푼 자리가 뿌리에서 끝으로 밀려간다.
             swell[i] = 1f + .06f * MathF.Sin(13f * u - 3.1f * time - look.Seed) + .045f * MathF.Sin(29f * u + 3f * look.Seed)
                 + .20f * clench * MathF.Exp(-squeeze * squeeze) + 2.4f * look.Venom * MathF.Exp(-sac * sac);
+            // 휘두르느라 부풀어도 혹에 박힌 목은 그대로다.
+            swell[i] *= 1f - .50f * look.Ember * MathF.Exp(-neck * neck);
         }
         mesh.Tube(path, swell, belly, twist, look);
     }

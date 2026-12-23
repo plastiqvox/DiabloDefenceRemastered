@@ -14,6 +14,10 @@ internal sealed class OssuarySkillArt : IDisposable
     private Texture2D? _wounds;
     private RoyalEye? _eye;
 
+    /// <summary>아르켄의 혹이 지금 그려진 자리와, 촉수가 끊어질 때 있던 자리(발에서 잰 px).</summary>
+    public Vector2 Socket { get; set; }
+    public Vector2 Sever { get; set; }
+
     public void Begin(Primitives prim, Texture2D? wounds) => (_prim, _wounds) = (prim, wounds);
 
     public void Dispose() => _eye?.Dispose();
@@ -182,10 +186,10 @@ internal sealed class OssuarySkillArt : IDisposable
             }
             if (!e.TendrilExposed && !e.TendrilBroken) return;
             _eye ??= new RoyalEye(batch.GraphicsDevice);
-            _eye.Draw(batch, f, e, foot, alpha, depth, _prim.Light);
+            _eye.Draw(batch, f, e, foot, Socket, alpha, depth, _prim.Light);
             if (e.TendrilBroken)
             {
-                var origin = e.SeverPos + RoyalEye.Socket(e.SeverFacing) * scale;
+                var origin = e.SeverPos + Sever;
                 float age = (tick - e.SeverTick) * World.Dt;
                 Burst(origin, age, new Color(202, 43, 33), 60);
                 for (int j = 0; j < 14; j++)
