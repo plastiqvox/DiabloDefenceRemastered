@@ -46,10 +46,10 @@ public sealed class LightShafts : IDisposable
     ];
     private static readonly Opening[] VaultOpenings =
     [
-        new(-.113f,.16f,180,1.04f,.62f),
-        new(-.30f,-.206f,142,.90f,.32f), new(.36f,-.26f,119,.76f,.33f),
-        new(-.38f,.31f,128,.72f), new(.25f,.41f,128,.74f),
-        new(-.06f,-.61f,112,.64f), new(.64f,.015f,97,.63f), new(-.65f,.008f,102,.61f),
+        new(-.113f,.16f,180,1.12f,1.00f),
+        new(-.30f,-.206f,142,1.0f,.72f), new(.36f,-.26f,119,.88f,.70f),
+        new(-.38f,.31f,128,.84f,.62f), new(.25f,.41f,128,.84f,.62f),
+        new(-.06f,-.61f,112,.74f,.55f), new(.64f,.015f,97,.72f,.55f), new(-.65f,.008f,102,.70f,.55f),
     ];
     private int _floor;
     private float _vaultTime;

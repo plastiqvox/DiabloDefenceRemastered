@@ -85,6 +85,9 @@ float NormalMax;        // 법선 배율 상한
 #define UNIT_BACK 0.3     // 유닛 — 바로 뒤에서 오는 빛 배율
 #define UNIT_FRONT 1.8    // 유닛 — 바로 앞에서 오는 빛 배율
 #define WALL_BACK 0.68    // 앞 두 변 벽(법선 길이 3/4 표시) — 등진 면 빛 배율
+#define ROOM_BACK 0.30    // 방 안 벽·기둥 — 등진 면 배율
+#define ROOM_FRONT 1.45   // 방 안 벽·기둥 — 빛을 마주한 면
+#define ROOM_SHADE 0.46   // 방 안 벽·기둥 — 제 몸에 가려도 남는 빛
 #define WALL_FRONT 1.5    // 앞 두 변 벽 — 빛을 마주한 면(윗면 등) 배율
 float SpecStrength;     // 반사광 세기(0 = 끔)
 float SpecLight;        // 이 빛의 반사광 배율(주인공 등불은 작게 — 화면 가운데가 늘 번들거리지 않게)
@@ -244,6 +247,13 @@ LightOut MainPS(VSOut input)
             if (unit) k = lerp(UNIT_BACK, UNIT_FRONT, saturate(dot(n, l) * 0.5 + 0.5));
             // 앞 두 변 벽(2026-12-03): 카메라 쪽 면이 방 안 빛을 늘 등지므로 감싸는 빛 — 등진 면은 조금 어둡게, 윗면·빛 쪽 옆면은 밝게(돌 모양이 읽힌다)
             else if (frontWall) k = lerp(WALL_BACK, WALL_FRONT, saturate(dot(n, l) * 0.5 + 0.5));
+            // 방 안 벽·기둥·석관: 카메라 쪽 면이 빛을 등지면 새까만 덩어리가 된다. 바닥에서 되비친 몫만큼 감싸고 제 그림자도 다 막지 않는다.
+            else if (g.a > 0.5)
+            {
+                float wrap = saturate(dot(n, l) * 0.5 + 0.5);
+                k = max(k, lerp(ROOM_BACK, ROOM_FRONT, wrap * wrap));
+                shade = max(shade, ROOM_SHADE * (1.0 - 0.5 * wrap));
+            }
             shade *= lerp(1.0, min(k, NormalMax), NormalStrength);
             float shine = saturate((1.0 - nt.a) / 0.4);
             if (shine > 0.01 && SpecStrength > 0.0 && dot(n, l) > 0.0)
@@ -327,7 +337,9 @@ float4 BouncePS(VSOut input) : COLOR0
     // 약한 간접광은 벽감에 남기고, 여러 광원이 겹쳐도 원래 색 비율을 유지하며 밝기를 제한한다.
     float3 indirect = sum / 32.0;
     float peak = max(indirect.r, max(indirect.g, indirect.b));
-    return float4(indirect * (1.55 / (1.0 + 15.0 * peak)), 0);
+    // 서 있는 돌은 앞바닥에서 되비친 빛을 더 받는다.
+    float stand = 1.0 + 1.5 * saturate(h / 6.0);
+    return float4(indirect * (1.9 * stand / (1.0 + 11.0 * peak)), 0);
 }
 
 float4 AoPS(VSOut input) : COLOR0
@@ -365,6 +377,12 @@ float4 AoPS(VSOut input) : COLOR0
                 }
                 ao *= 1.0 - AoCorner * saturate(side * 1.4 - 0.4) * occ / 4.0;
             }
+            // 닳은 돌 모서리: 윗면과 옆면이 만나는 줄에 빛이 얇게 걸린다.
+            float2 px = 1.0 / ViewSize;
+            float3 above = tex2Dlod(NormalSampler, float4(screenUv - float2(0, 1.3 * px.y), 0, 0)).rgb * 2.0 - 1.0;
+            float3 below = tex2Dlod(NormalSampler, float4(screenUv + float2(0, 1.3 * px.y), 0, 0)).rgb * 2.0 - 1.0;
+            float edge = saturate((above.z - below.z - 0.42) * 2.2) * saturate(h / 5.0);
+            ao *= 1.0 + 0.85 * edge;
         }
     }
     else

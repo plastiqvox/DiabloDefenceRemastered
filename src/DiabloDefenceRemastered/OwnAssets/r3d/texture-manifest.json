@@ -213,6 +213,54 @@
                        "generator": "built-in imagegen",
                        "albedo_prompt": "Use case: stylized-concept\nAsset type: 1:2 tall rectangular tileable textile texture, flat orthographic material swatch, aged medieval deep oxblood crimson velvet ceremonial carpet runner with double antique gold woven borders for a dark fantasy king's underground tomb.\nThe entire image IS the textile, fills the canvas edge to edge without background, viewed perpendicular, perfectly rectangular, flat. Parallel straight thin dark gold braid piping and a wide intricately embroidered repeating gothic interlaced knot and thorn pattern in tarnished golden ochre threads running vertically on the LEFT AND RIGHT EDGES ONLY, each border roughly 12% of the width. The central 76 percent wide field is muted rich worn burgundy red with very subtle tone-on-tone gothic damask fleurons, a little gray ash and ground-in grime, slight fading and deep red pile wear. Readable color separation, grand and ominous, rich tactile fibers and exquisite historical detail, centuries old, desaturated. Plain continuous unbroken textile field from top to bottom. No end bands, no horizontal borders, no fringes or tassels, no medallion, no central crest, no dominant symbols or skull. Must tile seamlessly in vertical direction, the gold vertical trims and red field continue through both top and bottom edges. No blank space. Uniform diffuse lighting for a real time game, no perspective, folds, cast shadows, reflections, gloss, vignetting, directional light or highlights. No lettering or watermarks.",
                        "albedo_sha256": "3B893B79915CEB9F2FD4FC9DA153023809872AD5A7EA68EBFEA8C16E9C216F25"
+                   },
+                   {
+                       "id": "floor_2",
+                       "use": "2층 자갈돌",
+                       "width": 1254,
+                       "height": 1254,
+                       "generator": "tools/Room3D/floor_tex.py",
+                       "source": "https://polyhaven.com/a/cobblestone_floor_09",
+                       "license": "CC0",
+                       "source_sha256": {
+                           "diff_2k": "368366454A716139BC30FB0E31B0610FF7C278B50AD5F71059EFC5359C2EEDE2",
+                           "disp_2k": "6F43635EF0F157F943FB539617EA1A1F0F401AC8CAA0323B76F76A371CD95A03",
+                           "nor_gl_2k": "A92372FA369340FDF2B60C1E06F3616D034476E9C018853A10C3DFBD894A4E23"
+                       },
+                       "albedo_sha256": "209C8757920969D013AEECF0140DB10749CB528C41B609C83CAAD7BA8E9BE1B0",
+                       "normal_sha256": "23E1878B85281A02637CCA4FEB0E2138FB983D8F2C3835952FF1BFF84B458B6C"
+                   },
+                   {
+                       "id": "floor_3",
+                       "use": "3층 바둑판 대리석",
+                       "width": 1254,
+                       "height": 1254,
+                       "generator": "tools/Room3D/floor_tex.py",
+                       "source": "https://polyhaven.com/a/floor_tiles_06",
+                       "license": "CC0",
+                       "source_sha256": {
+                           "diff_2k": "FE326C219D096E8F5D31C9BE6DA5A617F34C58B3042D0733F7D4450A38906B37",
+                           "disp_2k": "56A920B67B41556F48A67DDF2EE05EA4B5D6F5749663BCD5F53AC65BE876E332",
+                           "nor_gl_2k": "930EE26E4018F0D44D8F011B364B141C7CCF02BD3E47B85E591CBBAEB9F47046"
+                       },
+                       "albedo_sha256": "A41409F8B1C134AC814B5E1DC50692F419AAC8EFA9F2C4A42032ADE21C7C1F07",
+                       "normal_sha256": "2BDBC2BD0F23E99F274ABA13D9FF9E9886EEB6253EF173C7325B64AC764B3A0C"
+                   },
+                   {
+                       "id": "floor_4",
+                       "use": "4층 조각난 점판암",
+                       "width": 1254,
+                       "height": 1254,
+                       "generator": "tools/Room3D/floor_tex.py",
+                       "source": "https://polyhaven.com/a/stone_tiles_02",
+                       "license": "CC0",
+                       "source_sha256": {
+                           "diff_2k": "02E056F5F5FBCBD90212BD4C7B8C1E979A10685A3291B6B25B19EEEB84F7D410",
+                           "disp_2k": "5501ABC25461E9920AE09AA61E6B6AF015918B8C39588B4AB2355501472733F8",
+                           "nor_gl_2k": "BADD9A55DBF1B53217408F49303286D8A93F5E7074C6869B6F53A9A547A6A6CE"
+                       },
+                       "albedo_sha256": "65C244B901916A76C547ED9D4874003A014E20D89A4D7126EDE3B88D44702D62",
+                       "normal_sha256": "31D9E9FE419BD1065C62BF42D725836AA3BE544CF7CDD382F677179FC1321618"
                    }
                ]
 }

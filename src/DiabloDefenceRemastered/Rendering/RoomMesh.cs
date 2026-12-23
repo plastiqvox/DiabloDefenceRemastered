@@ -151,8 +151,8 @@ public sealed class RoomMesh : IDisposable
         for (var m = 0; m < count; m++)
         {
             var name = Str(r);
-            var diffuse = Tex(Str(r), name == "front" ? "own/r3d/tex/front_wall_stone/diff.png" : null);
-            var normal = Tex(Str(r));
+            var diffuse = Tex(Str(r), name == "front" ? "own/r3d/tex/front_wall_stone/diff.png" : FloorTexture(name, floor, "diff"));
+            var normal = Tex(Str(r), FloorTexture(name, floor, "nor"));
             var color = new XnaVector4(r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
             r.ReadSingle();   // 거칠기(시험판은 쓰지 않음)
             var nv = r.ReadInt32();
@@ -161,6 +161,9 @@ public sealed class RoomMesh : IDisposable
             if (nv < 0 || ni < 0 || nv * 48L + ni * 4L > r.BaseStream.Length - r.BaseStream.Position)
                 throw new InvalidDataException($"방 메시가 잘렸다: {path}");
             var (verts, idx) = carvings.ReadPart(r.BaseStream, name, nv, ni);
+            if (name == "floor" && overrides.Contains(FloorTexture(name, floor, "diff") ?? ""))
+                for (var i = 0; i < verts.Length; i++)
+                    verts[i] = new RoomVertex(verts[i].Pos, verts[i].Normal, verts[i].Tangent, verts[i].Uv * FloorScale[floor]);
             Upload(name, diffuse, normal, color, verts, idx);
         }
         foreach (var (name, texture, color, normal) in RoomCarvings.Finishes)
@@ -182,6 +185,13 @@ public sealed class RoomMesh : IDisposable
             HeightCells = cells,
         };
     }
+
+    /// <summary>층마다 다른 바닥 돌. 1층은 방 메시의 석판 그대로, 2층 자갈돌·3층 바둑판 대리석·4층 조각난 점판암. 파일이 없으면 원래 석판으로 돌아간다.</summary>
+    private static string? FloorTexture(string part, int floor, string map)
+        => part == "floor" && floor is >= 2 and <= 4 ? $"own/r3d/tex/floor_{floor}/{map}.png" : null;
+
+    /// <summary>층 바닥 그림의 배율(작을수록 돌이 크다).</summary>
+    private static readonly float[] FloorScale = [1f, 1f, 0.52f, 0.86f, 0.72f];
 
     /// <summary>높이 지도 한 변 칸 수 상한(엇나간 정점 하나로 텍스처가 커지지 않게).</summary>
     private const int MaxHeightCells = 128;

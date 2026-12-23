@@ -241,9 +241,10 @@ float3 AgedStone(float3 stone, float2 tile)
     float3 fine = tex2D(WearSampler, uv.yx * float2(-2.37, 2.37) + 0.31).rgb;
     float patch = wear.b + (fine.b - 0.5) * 0.55;
     float groove = 1.0 - smoothstep(0.25, 0.37, dot(stone, float3(0.30, 0.59, 0.11)));
-    float moss = smoothstep(0.59, 0.74, patch + 0.11 * groove);
+    // 이끼는 줄눈과 파인 곳에서 번져 나온다. 돌등에는 옅게만 묻는다.
+    float moss = smoothstep(0.62, 0.83, patch + 0.24 * groove + 0.22 * (fine.r - 0.3) - 0.03);
     float dust = 1.0 - smoothstep(0.29, 0.45, patch);
-    stone = lerp(stone, stone * float3(0.58, 0.78, 0.49), moss);
+    stone = lerp(stone, stone * lerp(float3(0.80, 0.84, 0.66), float3(0.50, 0.58, 0.36), groove), moss);
     stone = lerp(stone, float3(0.48, 0.43, 0.36), dust * 0.36);
     stone *= 1.0 - 0.50 * wear.r - 0.20 * fine.r;
     float stain = wear.g * smoothstep(0.21, 0.57, fine.b);
@@ -290,6 +291,7 @@ float WaterFilm(float2 tile, float luma)
     float low = 1-smoothstep(0.315,0.448,luma);
     float level = wet*0.88 + low*0.36 + (detail-0.5)*0.23;
     if (FloorIndex == 2) level += .195;
+    else level -= .055;
     return 0.24*smoothstep(0.38,0.69,level) + 0.76*smoothstep(0.58,0.75,level);
 }
 
@@ -380,9 +382,15 @@ float3 VelvetColor(float3 c, float2 uv, float2 st, float patch, float flake, flo
     float fray = smoothstep(.52,.72,patch+.155*trail*floorCloth+.24*(flake-.43));
     float threads = tex2D(WearSampler,st*float2(.43,1.81)).b;
     float3 backing = float3(.372,.238,.166)*(.48+threads*.98);
-    c *= float3(.86,.83,.78);
-    c = lerp(c,float3(.29,.175,.128)*(.48+flake),(.21+.24*trail*floorCloth));
-    c = lerp(c,backing,fray*.69);
+    // 금실 테두리는 헤져도 남는다. 붉은 바탕만 밟힌 자리부터 물이 빠져 핏자국이 아니라 천으로 읽힌다.
+    float gold = smoothstep(.0,.035,c.g-.3*c.r);
+    float weave = .90 + .20*step(.5,frac(uv.y*61)) * step(.5,frac(uv.x*83));
+    float lum = dot(c.rgb,float3(.30,.59,.11));
+    c = lerp(c, lum*float3(2.05,1.02,.84), (.30+.26*trail*floorCloth)*(1-gold));
+    c = lerp(c, lum*float3(1.16,1.05,.80), .80*gold);
+    c *= lerp(float3(1.04,.98,.92)*weave, float3(.80,.80,.80), gold);
+    c = lerp(c,float3(.29,.175,.128)*(.48+flake),(.16+.22*trail*floorCloth)*(1-.8*gold));
+    c = lerp(c,backing,fray*lerp(.58,.42,gold));
     c *= lerp(float3(1,1,1),float3(.79,.81,.74),mold);
     return c * clamp(.94+1.23*(flake-.42),.57,1.23);
 }

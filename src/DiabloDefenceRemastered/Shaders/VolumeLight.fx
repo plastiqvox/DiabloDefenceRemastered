@@ -233,16 +233,21 @@ float4 SkyAirPS(VSOut input) : COLOR0
     float h = Sky.y - input.World.y;
     float t = saturate(h / SkyHeight);
     float x = (input.World.x - Sky.x + SkySlope * h) / (Sky.z * (1.0 - 0.35 * t));
-    // 가는 틈의 무늬는 바닥에만 남기고 공기 중에는 부드러운 한 줄기만 보인다.
+    // 창 무늬는 바닥에만 남긴다. 공기 중에는 부드러운 기둥 하나를 아래의 결로 갈라 보인다.
     float beam = 0.78 * (1.0 - smoothstep(0.04, 0.56, abs(x + 0.07)));
-    float k = beam * smoothstep(-0.42, 0.45, (h - surface) / Sky.z) * (1.0 - smoothstep(0.70, 1.0, t));
+    float k = beam * smoothstep(-0.42, 0.45, (h - surface) / Sky.z) * (1.0 - smoothstep(0.46, 1.0, t));
     float2 center = input.World + float2(0, h);
     k *= SkyVisible(center, max(0.0, h)) * Sky.w;
-    k *= 0.62 + 0.65 * Noise(input.World / 77.0 + Time * float2(0.05, -0.022));
+    // 창살 사이로 갈라진 결. 줄기를 따라 곧게 이어지고 아주 느리게 옆으로 흐른다.
+    float along = x * (1.0 - 0.10 * t);
+    float comb = Noise(float2(along * 9.0 + Time * 0.045 + Sky.x * 0.13, Sky.y * 0.07))
+               * (0.62 + 0.76 * Noise(float2(along * 23.0 - Time * 0.03, Sky.x * 0.11)));
+    k *= 0.34 + 1.30 * comb;
+    k *= 0.72 + 0.50 * Noise(input.World / 77.0 + Time * float2(0.05, -0.022));
     k *= tex2D(LightSampler, uv).a * tex2D(SpriteSampler, input.Tex).a;
     // 바닥 바로 위는 얇게, 위로 올라갈수록 긴 광로를 보이게 한다.
-    float3 tint = FloorIndex >= 3 ? float3(.060,.035,.024)
-                 : FloorIndex == 2 ? float3(.018,.050,.062) : float3(.028,.046,.073);
+    float3 tint = FloorIndex >= 3 ? float3(.062,.043,.029)
+                 : FloorIndex == 2 ? float3(.027,.050,.056) : float3(.039,.050,.066);
     return float4(tint * k * smoothstep(-0.16, 0.36, t), 0);
 }
 

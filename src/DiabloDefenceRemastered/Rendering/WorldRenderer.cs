@@ -3193,7 +3193,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
 
     /// <summary>깊이를 조금 앞으로(하위 칸) — 횃불이 붙은 벽기둥 앞면에 가리지 않게.</summary>
     private const float TorchDepthBias = 0.15f;
-    private const float TorchLightRadius = 120f;
+    private const float TorchLightRadius = 178f;
     private static readonly Rgb TorchLight = new(255, 150, 70);
 
     // ── 촛불 주술진(2026-12-04 사용자 "버프 촛불을 주술진으로"·"주술진 안에 있으면 불이 켜지고") ─────────────

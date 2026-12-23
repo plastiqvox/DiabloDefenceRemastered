@@ -337,17 +337,24 @@ def roots(c):
 
 
 def aisle(c):
-    # 왕묘로 이어지는 헤진 융단. 돌이 드러나는 가장자리는 실루엣 자체를 도려낸다.
+    # 왕묘로 이어지는 헤진 융단. 금실 테두리가 살아 있어야 천으로 읽힌다 — 옆단은 곧게 두고 몇 군데만 뜯고, 밟혀 밀린 주름과 뒤집힌 귀퉁이로 두께를 보인다.
     def strip(u,v):
-        edge = .10*sin(39*v)+.054*cos(112*v)+.02*sin(234*v)
+        t = 2*u-1
+        edge = .020*sin(39*v)+.012*cos(112*v)+.007*sin(234*v)
         bite = sum(depth*max(0,1-abs(v-pos)/width) for pos,width,depth in
-                   ((.16,.024,.26),(.38,.018,-.32),(.61,.048,.22),(.84,.019,-.36)))
+                   ((.27,.016,.17),(.41,.012,-.15),(.66,.021,.20),(.88,.013,-.21)))
         edge += max(0,bite) if u<.5 else min(0,bite)
-        x = (2*u-1)*1.30+abs(2*u-1)**4*edge
-        y = 8.25*v-.21*abs(2*u-1)**2+.15*cos(31*u)*(1-v)**4
-        y += (1-v)**4*(.68*max(0,1-28*abs(u-.21))+.42*max(0,1-24*abs(u-.73)))
-        return Vector((x,y,.020+.007*sin(54*v+u*5)+.014*cos(u*34+v*21)**4*abs(2*u-1)**3))
-    cloth(c,strip,32,106,RUG,lambda u,v:(u,v*1.7))
+        x = t*1.30+abs(t)**9*edge + .05*sin(5*v+.7)
+        y = 8.25*v
+        # 앞단은 실이 풀려 들쭉날쭉하다.
+        y += (1-v)**9*(.13*abs(sin(47*u))+.07*abs(sin(109*u+1))+.34*max(0,1-19*abs(u-.31)))
+        fold = sum(h*2.718**(-((v-p-s*(u-.5))/w)**2) for p,s,w,h in
+                   ((.115,.035,.0062,.085),(.139,.028,.0050,.055),(.475,-.05,.0070,.075),(.77,.04,.0056,.065)))
+        curl = max(0,1-v/.045)*max(0,(t-.62)/.38)
+        x -= .20*curl*curl
+        y += .22*curl*curl
+        return Vector((x,y,.020+.005*sin(54*v+u*5)+fold*(1-.35*abs(t))+.15*curl+.010*cos(u*34+v*21)**4*abs(t)**3))
+    cloth(c,strip,32,220,RUG,lambda u,v:(u,v*1.7))
 
 
 def creep(c):
@@ -492,7 +499,7 @@ if __name__ == '__main__':
     out.mkdir(parents=True, exist_ok=True)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     for design, strength, budget in [(mourner,.043,43600),(coffin,.032,61000),(standard,.007,19100),
-                                      (roots,.022,29700),(aisle,.002,12400),(creep,.014,23800),
+                                      (roots,.022,29700),(aisle,.002,15400),(creep,.014,23800),
                                       (vault,.072,37800),(stump,.032,29000),(splinter,.043,14300),
                                       (fallen_cap,.045,12800)]:
         if len(args)>1 and design.__name__ not in args[1:]:

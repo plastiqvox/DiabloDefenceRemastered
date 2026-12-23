@@ -6,6 +6,12 @@
 
 `export_room.py`의 `worn_floor`는 방 전체에 이어지는 `monastery_stone_floor`의 기존 UV를 유지한다. 윗면을 한 칸당 가로와 세로 각각 여덟 구간으로 나눠 돌의 굴곡과 줄눈을 따라 최대 0.032칸 낮춘다. `floor_joints`는 게임에서 우선하는 `OwnAssets`의 바닥 PNG를 읽고, 없으면 질감 폴더의 JPG를 사용한다. 바닥 줄눈 위치가 달라지면 방 메시를 다시 굽는다. 외곽 높이와 묘판, 금속 상감, 충돌과 이동 기준은 그대로 둔다.
 
+2~4층 바닥은 같은 메시에 다른 질감을 입힌다. `RoomMesh.FloorTexture`가 `OwnAssets/r3d/tex/floor_<층>/`을 고르고 `FloorScale`이 돌 크기를 맞춘다. 같은 방이 여러 층에 쓰이므로 메시에는 1층 석판의 줄눈만 새긴다. 질감은 `floor_tex.py`로 굽는다. 게임이 색 질감의 밝기를 높이로 읽기 때문에(0.33 아래 = 줄눈, 0.47 위 = 돌등) 원본의 높이 지도로 밝기를 다시 만든다. 원본은 Poly Haven의 `cobblestone_floor_09`, `floor_tiles_06`, `stone_tiles_02` 2K 색·높이·OpenGL 법선이며 `<이름>_diff.jpg`, `<이름>_disp.jpg`, `<이름>_nor.jpg`로 저장한다.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P tools/Room3D/floor_tex.py -- <원본 폴더> src/DiabloDefenceRemastered/OwnAssets/r3d/tex
+```
+
 `RoomMesh.fx`는 주변보다 어두운 틈의 그늘과 닳은 모서리의 법선 반응을 강조한다. 젖은 부분에서는 그늘을 줄인다.
 
 `worn_brick`은 벽돌과 바닥 잔해의 모서리를 2~3단으로 깎고 인접한 점을 함께 변형해 곡면을 만든다. 일부 돌은 귀퉁이를 잘라내거나 하나의 불규칙한 파단선을 공유하는 두 조각으로 만든다. 돌의 세부 형태는 별도 난수로 정해 횃불과 소품 위치를 보존한다. 문과 벽감을 뚫은 뒤 `weather_masonry`에서 큰 면 안쪽에만 얕은 요철을 더한다.
@@ -13,6 +19,17 @@
 무너진 벽에서 떨어진 벽돌 더미, 기둥 주변의 파편, 흩어진 낱돌은 `rubble` 재질로 묶는다. 앞벽의 박리 무늬를 겹쳐 깨진 면의 굴곡을 살리고, 위를 향한 면에는 석회 가루가 남는다. 돌마다 광물색은 달라도 바닥에서 스며든 흙물과 이끼 자국은 방 좌표를 따라 이웃한 돌까지 이어진다. 바닥 석판(`floor`)과 기둥·석관(`trim`)에는 이 처리를 적용하지 않는다.
 
 이전 석판 조립 방식이나 잔해가 `trim`에 포함된 방 파일은 아래 `build_rooms.sh`로 일반 방과 거울판, 왕의 묘실 총 17개를 다시 내보낸 뒤 게임을 빌드한다.
+
+## 안쪽 벽 마감 (2026-12-23)
+
+방 가운데 벽은 `wall_block`이 쌓은 뒤 `finish_wall`이 마감한다. 막힌 칸과 벽 높이는 그대로다.
+
+- `broken_top`: 맨 윗줄 통돌을 양쪽 겉돌과 석회 속(`core_top`), 거기 박힌 잡석으로 바꾼다. 겉돌은 높이가 다르고 가끔 빠진다.
+- `quoins`: 벽 끝에 긴 돌과 짧은 돌을 번갈아 쌓은 모서리 기둥. 한 줄 넘게 무너지지 않은 끝에는 머리돌을 얹는다.
+- `ledge_course`: 카메라에 보이는 두 면의 밑단과 허리 돌림띠.
+- `door_arch`: 나무문 앞면의 뾰족 아치. 상인방 아래에 들어가 문 높이는 그대로다.
+
+마감은 `apart`가 따로 정한 난수로 짓는다. 방 난수의 차례를 바꾸지 않으므로 횃불, 잔해와 소품의 자리가 유지된다. 마감을 고치면 `build_rooms.sh`로 방 17개를 다시 굽는다.
 
 ## 납골당 층별 장식과 채광
 
@@ -31,7 +48,7 @@
 
 천사상과 매달린 석관은 각각 `mourner`와 `effigy` 재질을 쓴다. `weather_mourner`가 깃과 받침돌의 균열을 파고 `weather_coffin`이 뚜껑과 돌 모서리를 깎는다. 두 모형 모두 `stone_shade`에서 오목한 곳에 빛이 얼마나 닿는지 미리 계산한다. `crypt_detail.py`는 접선 w의 부호를 유지하면서 절댓값에 이 값을 저장한다. 석관의 녹물은 조각의 UV와 흔들리기 전 좌표를 써서 사슬과 함께 움직인다.
 
-`floor_sculpt.py`는 `crypt_detail.py`의 조각 도구로 원형 열 개를 굽는다. 아래 명령 끝에 필요한 이름만 붙여도 된다. `mourner`, `coffin`, `standard`, `aisle`, `roots`, `creep`, `vault`는 게임에서 `RoomCarvings.Dress`가 층에 맞춰 배치한다.
+`floor_sculpt.py`는 `crypt_detail.py`의 조각 도구로 원형 열 개를 굽는다. 아래 명령 끝에 필요한 이름만 붙여도 된다. `mourner`, `coffin`, `standard`, `aisle`, `roots`, `creep`, `vault`는 게임에서 `RoomCarvings.Dress`가 층에 맞춰 배치한다. `aisle`은 금실 테두리가 끊기면 핏자국처럼 보이므로 옆단을 크게 도려내지 않는다.
 
 ```sh
 blender -b --factory-startup --python-exit-code 1 -P tools/Room3D/floor_sculpt.py -- src/DiabloDefenceRemastered/OwnAssets/r3d/crypt

@@ -794,6 +794,216 @@ def brick_pile(bm, uvl, cx, cy, n, rx, ry, h):
         a = rnd.uniform(0, 6.283); r = math.sqrt(rnd.random()) * 0.8
         chunk_bm(bm, uvl, cx + math.cos(a) * rx * r, cy + math.sin(a) * ry * r, rnd.uniform(0.3, 0.45), flat=0.7, sink=0.2)
 
+# ── 안쪽 벽 마감: 깨진 윗면·모서리돌·돌림띠·문 아치 ──
+# 카메라는 고정이라 +tx·+ty 쪽 면만 보인다. 돌림띠와 문 아치는 그 면에만 둔다.
+def apart(key, build):
+    """마감은 따로 정한 난수로 짓는다. 방 난수의 차례가 그대로라 횃불·잔해·소품 자리가 움직이지 않는다."""
+    global rnd
+    main, rnd = rnd, random.Random(f"{key}:{mdef['id']}:{MIRROR}")
+    try: build()
+    finally: rnd = main
+
+def rough_stone(bm, uvl, x, y, z, s):
+    """겉돌 사이를 채운 잡석 하나. 아무 쪽으로나 눕는다."""
+    half = [s*rnd.uniform(.38,.62), s*rnd.uniform(.32,.5), s*rnd.uniform(.24,.38)]
+    verts = stone_bm(bm, uvl, [-h for h in half], half, chip=s*.2, bevel=s*.16, dent=.4)
+    rot = Euler((rnd.uniform(-.5,.5), rnd.uniform(-.5,.5), rnd.uniform(0,6.28))).to_matrix()
+    for v in verts:
+        if v.is_valid: v.co = rot @ v.co + Vector((x,y,z))
+
+def broken_top(bm, uvl, fill, fill_uv, blocks):
+    """맨 윗줄 통돌을 양쪽 겉돌과 속을 채운 잡석으로 바꾼다. 겉돌은 높이가 다르고 가끔 빠져 윗선이 고르지 않다."""
+    for lo, hi, along in blocks:
+        across = 1-along
+        gone = rnd.choice((0,1)) if rnd.random() < .26 else None
+        for side in (0,1):
+            if side == gone: continue
+            a, b = list(lo), list(hi)
+            deep = rnd.uniform(.23,.33)
+            if side: a[across] = hi[across]-deep
+            else: b[across] = lo[across]+deep
+            b[2] -= rnd.uniform(0,.12)
+            worn_brick(bm, uvl, a, b, along, chip=.03, bevel=.03, dent=.4)
+        core_top(fill, fill_uv, lo, hi, along, gone)
+        for _ in range(max(2, round((hi[along]-lo[along])*9))):
+            p = [0,0]
+            p[along] = rnd.uniform(lo[along]+.06, hi[along]-.06)
+            p[across] = rnd.uniform(lo[across]+.26, hi[across]-.26)
+            s = rnd.uniform(.17,.34)
+            rough_stone(fill, fill_uv, *p, core_height(p[0],p[1],hi[2])+s*.05, s)
+
+def core_height(x, y, top):
+    """석회로 굳은 속의 윗면. 방 좌표의 잡음이라 이웃한 돌 자리와 이어진다."""
+    return top-.075 + .075*noise((x*2.3,y*2.3,top)) + .03*noise((x*7,y*7,4))
+
+def core_top(bm, uvl, lo, hi, along, gone):
+    """겉돌 사이를 메운 석회 속. 겉돌이 빠진 쪽은 비스듬히 깎여 내려간다."""
+    across = 1-along
+    nu, nv = max(3, round((hi[along]-lo[along])/.085)), 11
+    rows = []
+    for i in range(nu+1):
+        row = []
+        for j in range(nv+1):
+            p = [0,0,0]
+            p[along] = lo[along]+(hi[along]-lo[along])*i/nu
+            t = j/nv
+            p[across] = lo[across]+.05+(hi[across]-lo[across]-.1)*t
+            z = core_height(p[0],p[1],hi[2])
+            if gone is not None:
+                out = max(0, 1-(t if gone == 0 else 1-t)/.36)
+                z -= out*(.16+.1*noise((p[0]*4,p[1]*4,8)))
+            p[2] = max(lo[2]+.02, z)
+            row.append(bm.verts.new(p))
+        rows.append(row)
+    faces = [bm.faces.new((rows[i][j],rows[i+1][j],rows[i+1][j+1],rows[i][j+1])) for i in range(nu) for j in range(nv)]
+    edge = [r[0] for r in rows] + rows[-1][1:] + [r[-1] for r in rows[-2::-1]] + rows[0][-2:0:-1]
+    foot = [bm.verts.new((v.co.x,v.co.y,lo[2])) for v in edge]
+    faces += [bm.faces.new((edge[i-1],edge[i],foot[i],foot[i-1])) for i in range(len(edge))]
+    bmesh.ops.recalc_face_normals(bm, faces=faces)
+    bm.normal_update()
+    if faces[0].normal.z < 0: bmesh.ops.reverse_faces(bm, faces=faces)
+    for f in faces[:nu*nv]: f.smooth = True
+    face_uv(bm, faces, uvl, 1.5)
+
+def quoins(bm, uvl, c, d, top, whole, shut):
+    """벽 끝 모서리돌: 긴 돌과 짧은 돌을 번갈아 쌓고, 성한 기둥에는 머리돌을 얹는다. c = 끝 칸, d = 벽이 끝나는 쪽, shut = 문에 닿은 끝."""
+    along = 0 if d[0] else 1
+    way = d[0] if along == 0 else -d[1]
+    at = c[0] if along == 0 else -c[1]
+    mid = -c[1] if along == 0 else c[0]
+    end = at + way*(.5 if shut else .555)
+    def block(length, wide, z0, z1, chip=.02, dent=.2, past=0):
+        lo, hi = [0,0,z0], [0,0,z1]
+        lo[along], hi[along] = sorted((end+way*past, end-way*length))
+        lo[1-along], hi[1-along] = mid-wide, mid+wide
+        worn_brick(bm, uvl, lo, hi, 1-along, chip=chip, bevel=.024, dent=dent)
+    z = 0
+    i = rnd.randrange(2)
+    while z < top-.05:
+        h = min(rnd.uniform(.27,.36), top-z)
+        if top-z-h < .16: h = top-z
+        block(.46 if i%2 else .29, .565, z+.008, z+h-.008)
+        z += h; i += 1
+    if not whole: return
+    over = 0 if shut else .05
+    block(.52, .625, top, top+.09, chip=.012, dent=.1, past=over)
+    # 물이 흘러내리게 네 쪽을 깎은 머리돌
+    r = bmesh.ops.create_cone(bm, cap_ends=True, segments=4, radius1=.70, radius2=.30, depth=.2)
+    mid_along = end-way*.24
+    for v in r['verts']:
+        q = Euler((0,0,math.pi/4)).to_matrix() @ v.co
+        p = [0,0,top+.18+q.z]
+        p[along] = mid_along+q.x*.52; p[1-along] = mid+q.y*1.16
+        v.co = Vector(p)
+    faces = list({f for v in r['verts'] for f in v.link_faces})
+    bmesh.ops.recalc_face_normals(bm, faces=faces)
+    face_uv(bm, faces, uvl, 2.4, (rnd.random(), rnd.random()))
+    bmesh.ops.bevel(bm, geom=list({e for f in faces for e in f.edges}), offset=.022, segments=2, affect='EDGES', profile=.5)
+
+def ledge_course(bm, uvl, cells, taken, z0, z1, out):
+    """보이는 두 면을 따라 도는 돌림띠. 군데군데 떨어져 나갔다."""
+    for dx, dy in ((1,0),(0,1)):
+        along = 1 if dx else 0
+        side = [c for c in cells if (c[0]+dx,c[1]+dy) not in taken]
+        for c in side:
+            s = -c[1] if along else c[0]
+            cut = rnd.uniform(-.12,.12)
+            for a, b in ((s-.5, s+cut), (s+cut, s+.5)):
+                if rnd.random() < .13: continue
+                lo, hi = [0,0,z0], [0,0,z1-rnd.uniform(0,.012)]
+                lo[along], hi[along] = a+.006, b-.006
+                face = c[0]+.5 if dx else -c[1]-.5
+                push = out+rnd.uniform(-.01,.008)
+                lo[1-along], hi[1-along] = (face-.08, face+push) if dx else (face-push, face+.08)
+                worn_brick(bm, uvl, lo, hi, along, chip=.014, bevel=.02, dent=.22)
+
+def finish_wall(bm, uvl, name, comp, keep, courses, blocks):
+    cs = set(comp)
+    fill = bmesh.new(); fill_uv = fill.loops.layers.uv.verify()
+    broken_top(bm, uvl, fill, fill_uv, blocks)
+    mesh_obj(name+'_fill', fill, RUBBLE)
+    trim = bmesh.new(); trim_uv = trim.loops.layers.uv.verify()
+    ledge_course(trim, trim_uv, comp, cs, 0, .2, .075)
+    ledge_course(trim, trim_uv, [c for c in comp if courses[keep[c]-1][1] > 2.1], cs, 1.74, 1.85, .06)
+    for c in comp:
+        near = [(dx,dy) for dx,dy in ((1,0),(-1,0),(0,1),(0,-1)) if (c[0]+dx,c[1]+dy) in cs]
+        if len(near) != 1: continue
+        d = (-near[0][0], -near[0][1])
+        beyond = (c[0]+d[0], c[1]+d[1])
+        if min(beyond) < 1 or ledge(*beyond): continue
+        whole = keep[c] >= len(courses)-1
+        quoins(trim, trim_uv, c, d, courses[-1][1] if whole else courses[keep[c]-1][1]-.04, whole, beyond in blocked)
+    mesh_obj(name+'_trim', trim, TRIM)
+
+def cut_block(bm, uvl, pts, place, chip=.008):
+    """(가로, 높이) 다각형을 두께만큼 밀어낸 돌 하나."""
+    work = bmesh.new()
+    rings = [[work.verts.new(place(u,z,k)) for u,z in pts] for k in (0,1)]
+    for ring in rings: work.faces.new(ring)
+    a, b = rings
+    for i in range(len(pts)): work.faces.new((a[i-1],a[i],b[i],b[i-1]))
+    bmesh.ops.recalc_face_normals(work, faces=work.faces[:])
+    bmesh.ops.bevel(work, geom=work.edges[:], offset=.014, segments=2, profile=.5, affect='EDGES', clamp_overlap=True)
+    phase = Vector((rnd.uniform(0,40), rnd.uniform(0,40), 3))
+    points = {v: bm.verts.new(v.co + Vector((noise(v.co*5+phase), noise(v.co.yzx*5+phase), noise(v.co.zxy*5+phase)))*chip) for v in work.verts}
+    faces = []
+    for f in work.faces:
+        g = bm.faces.new([points[v] for v in f.verts]); g.smooth = True; g.normal_update(); faces.append(g)
+    work.free()
+    off = (rnd.random(), rnd.random())
+    for f in faces:
+        ax = max(range(3), key=lambda i: abs(f.normal[i]))
+        p, q = [i for i in range(3) if i != ax]
+        for lp in f.loops: lp[uvl].uv = (lp.vert.co[p]/2.4+off[0], lp.vert.co[q]/2.4+off[1])
+
+def door_arch(a0, a1, mid, along_y, th):
+    """나무문 앞면을 감싼 뾰족 아치. 상인방 아래에 들어가 문의 전체 높이는 그대로다."""
+    bm = bmesh.new(); uvl = bm.loops.layers.uv.verify()
+    c, half = (a0+a1)/2, (a1-a0)/2
+    way = 1 if along_y else -1
+    foot, head, band = 1.22, 2.2, .17
+    hw = half-.15
+    rise = head-foot
+    R = (hw*hw+rise*rise)/(2*hw)
+    end = math.asin(rise/R)
+    def place(near, far):
+        def at(u, z, k):
+            n = mid+way*(far if k else near)
+            return Vector((n,c+u,z)) if along_y else Vector((c+u,n,z))
+        return at
+    ring, wall = place(th+.005, th+.2), place(th+.005, th+.145)
+    def arc(r, a): return hw-R+r*math.cos(a), foot+r*math.sin(a)
+    n = 5 if hw > .5 else 4
+    for side in (-1,1):
+        z = 0; i = rnd.randrange(2)
+        while z < foot-.01:
+            h = min(rnd.uniform(.26,.36), foot-z)
+            if foot-z-h < .14: h = foot-z
+            inner = hw-(.05 if i%2 else 0)
+            cut_block(bm, uvl, [(side*inner,z+.005),(side*half,z+.005),(side*half,z+h-.005),(side*inner,z+h-.005)], ring)
+            z += h; i += 1
+        for i in range(n):
+            t0, t1 = end*i/n+.006, end*(i+1)/n-.006
+            inside = [arc(R,t0), arc(R,(t0+t1)/2), arc(R,t1)]
+            outside = [arc(R+band,t1), arc(R+band,(t0+t1)/2), arc(R+band,t0)]
+            pts = [(max(0,min(half,u)), min(2.36,z)) for u,z in inside+outside]
+            cut_block(bm, uvl, [(side*u,z) for u,z in pts], ring)
+        # 아치와 상인방 사이를 메운 돌. 바깥 호를 따라 아랫변을 깎는다.
+        def under(u):
+            reach = R+band
+            x = u-(hw-R)
+            return foot+math.sqrt(max(0,reach*reach-x*x)) if x < reach else foot
+        slices = 3 if hw > .5 else 2
+        for i in range(slices):
+            u0, u1 = half*i/slices+.005, half*(i+1)/slices-.005
+            low = [under(u0), under((u0+u1)/2), under(u1)]
+            if 2.36-min(low) < .06: continue
+            pts = [(u0,min(2.34,low[0]-.01)),((u0+u1)/2,min(2.34,low[1]-.01)),(u1,min(2.34,low[2]-.01)),(u1,2.37),(u0,2.37)]
+            cut_block(bm, uvl, [(side*u,z) for u,z in pts], wall)
+    key = place(th+.005, th+.235)
+    cut_block(bm, uvl, [(-.075,head-.09),(.075,head-.09),(.12,2.4),(-.12,2.4)], key)
+    mesh_obj(f'doorarch{round(a0)}_{round(mid)}', bm, TRIM)
+
 wall_heights = {}
 def build_walls(cells):
     """안쪽 벽(2026-11-24 "구조물 디테일이 아직도 이상함" — 칸마다 따로 쌓은 판이 상자 더미처럼 보임): 이어진 막힌 칸 덩어리를 벽 하나로 짓는다."""
@@ -841,16 +1051,20 @@ def wall_block(comp):
             if dist == 0: keep[c] = 1; breach.append(c)
             elif dist == 1: keep[c] = min(keep[c], max(2, nc // 2 + rnd.randint(-1, 0)))
     g = 0.02
+    crest = []   # 맨 윗줄 돌(마감에서 겉돌과 잡석으로 바꾼다)
     bm = bmesh.new(); uvl = bm.loops.layers.uv.verify()
     for along_x, group in ((True, xcells), (False, ycells)):
         def al(c): return c[0] if along_x else c[1]
         def cr(c): return c[1] if along_x else c[0]
-        def put(a0, a1, k, z0, z1, out0, out1, top_cut):
+        def put(a0, a1, k, z0, z1, out0, out1, top_cut, last):
             # a0..a1 잇는 축(하위 칸 좌표), k = 다른 축 칸, z0..z1 높이 → Blender 상자
             c0, c1 = k - 0.5 + g / 2 - out0, k + 0.5 - g / 2 + out1
             if along_x: lo, hi = (a0, -c1, z0), (a1, -c0, z1 - top_cut)
             else: lo, hi = (c0, -a1, z0), (c1, -a0, z1 - top_cut)
-            worn_brick(bm, uvl, lo, hi, 0 if along_x else 1, chip=.024, bevel=.026, dent=.12)
+            verts = worn_brick(bm, uvl, lo, hi, 0 if along_x else 1, chip=.024, bevel=.026, dent=.12)
+            if last:
+                bmesh.ops.delete(bm, geom=list(verts), context='VERTS')
+                crest.append((lo, hi, 0 if along_x else 1))
         rows = {}
         for c in group: rows.setdefault(cr(c), []).append(c)
         for k, row in rows.items():
@@ -864,7 +1078,7 @@ def wall_block(comp):
                 for (r0, r1) in runs:
                     s0, s1 = r0 - 0.5, r1 + 0.5
                     sa = s0 + (rnd.uniform(0.2, 0.4) if ci % 2 else 0.0)
-                    if sa > s0: put(s0 + g / 2, sa - g / 2, k, z0 + g / 2, z1 - g / 2, rnd.uniform(-0.01, 0.015), rnd.uniform(-0.01, 0.015), 0.0)
+                    if sa > s0: put(s0 + g / 2, sa - g / 2, k, z0 + g / 2, z1 - g / 2, rnd.uniform(-0.01, 0.015), rnd.uniform(-0.01, 0.015), 0.0, keep[byal[r0]] == ci + 1)
                     while sa < s1 - 0.01:
                         sb = min(s1, sa + rnd.uniform(0.45, 0.85))
                         if s1 - sb < 0.22: sb = s1
@@ -873,16 +1087,18 @@ def wall_block(comp):
                         if q < 0.03: out0 = out1 = -0.05            # 빠진 돌(앞면이 움푹)
                         elif q < 0.07: out0 = out1 = 0.04           # 튀어나온 돌
                         last = any(keep[byal[a]] == ci + 1 for a in range(math.floor(sa + 0.5 + 1e-6), math.ceil(sb - 0.5 - 1e-6) + 1) if a in byal)
-                        put(sa + g / 2, sb - g / 2, k, z0 + g / 2, z1 - g / 2, out0, out1, rnd.uniform(0.0, 0.06) if last else 0.0)
+                        put(sa + g / 2, sb - g / 2, k, z0 + g / 2, z1 - g / 2, out0, out1, rnd.uniform(0.0, 0.06) if last else 0.0, last)
                         sa = sb
+    apart(name, lambda: finish_wall(bm, uvl, name, comp, keep, courses, crest))
     mesh_obj(name, bm, WALL)
     # 속(줄눈으로 보이는 어두운 덩어리): 칸마다 돌 윗면 조금 아래까지
     bm = bmesh.new()
     for c in comp:
         top = courses[keep[c] - 1][1] - 0.1   # 무너진 윗줄 돌은 0.06 까지 낮춘다 — 그보다 아래
         wall_heights[c] = top
+        deep = max(0.04, top - 0.27)   # 석회 속(core_top)의 가장 낮은 곳보다 아래
         r = bmesh.ops.create_cube(bm, size=1.0)
-        for v in r['verts']: v.co = Vector((c[0] + v.co.x * 0.78, -c[1] + v.co.y * 0.78, top / 2 + v.co.z * top))   # 빠진 돌(앞면 0.05 들어감)보다 안쪽
+        for v in r['verts']: v.co = Vector((c[0] + v.co.x * 0.78, -c[1] + v.co.y * 0.78, deep / 2 + v.co.z * deep))   # 빠진 돌(앞면 0.05 들어감)보다 안쪽
     mesh_obj(name + '_core', bm, MORTAR)
     # 벽 밑 떨어진 돌: 막히지 않은 옆 칸 쪽으로, 무너진 칸일수록 많이
     bm = bmesh.new(); uvl = bm.loops.layers.uv.verify()
@@ -975,6 +1191,7 @@ def door(cells, along_y):
     lo, hi = span(a0, a1, mid - th - 0.14, mid + th + 0.14, 2.36, 2.68)
     stone_bm(bm, uvl, lo, hi, chip=0.04, bevel=0.03)
     mesh_obj(f'doorlintel{min(xs)}_{min(ys)}', bm, TRIM)
+    apart(f'arch{min(xs)}_{min(ys)}', lambda: door_arch(a0, a1, mid, along_y, th))
 
 def open_spot(x, y, offs):
     """(x, y) 둘레 후보 중 막히지 않은 바닥 칸 자리."""

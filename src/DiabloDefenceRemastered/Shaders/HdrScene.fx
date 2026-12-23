@@ -167,7 +167,9 @@ float4 WetDisplayPS(VSOut i):COLOR0
     if (visibility<0.02) return DisplayColor(scene);
     float2 tilt = raw.xy;
     float crest = smoothstep(0.016,0.096,tilt.y+0.47*tilt.x);
-    float3 sheen = float3(0.59,0.78,0.95)*(0.006+0.026*crest+0.077*crest*crest*crest);
+    // 물비늘은 그 자리에 닿은 빛의 색을 띤다. 횃불 옆 웅덩이가 파랗게 뜨지 않는다.
+    float3 hue = scene.rgb/max(max(scene.r,max(scene.g,scene.b)),0.0001);
+    float3 sheen = lerp(float3(0.59,0.78,0.95),hue,0.6)*(0.006+0.026*crest+0.077*crest*crest*crest);
     float3 water = scene.rgb + sheen;
     // 등각 화면에서 발을 기준으로 위아래가 대칭이다. 넓게 찾은 뒤 발 위치로 표본을 보정한다.
     float y = i.UV.y*ViewSize.y;
