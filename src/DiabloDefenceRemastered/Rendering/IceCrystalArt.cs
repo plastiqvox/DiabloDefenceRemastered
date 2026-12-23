@@ -318,6 +318,17 @@ public sealed class IceCrystalArt : IDisposable
         return true;
     }
 
+    // 해빙은 몸통에서 작은 조각만 떨어진다. 사망 파편과 달리 웅덩이를 남기지 않는다.
+    internal void Thaw(Vector2 at, float age, float scale, float alpha, uint key)
+    {
+        const float life = .35f;
+        if (_iso is not { } iso || age is < 0 or >= life) return;
+        var ground = IceShardMesh.ToIso(iso, at, 0f);
+        Scatter(ground, 32f * scale / IceShardMesh.PxPerZ, Vector3.Zero, key, age, life,
+            6, .75f * scale, .72f, alpha * Math.Clamp((life - age) * 8, 0, 1), false);
+        _any = true;
+    }
+
     internal bool Shatter(Vector2 at, float age, float scale, float fade, uint key)
     {
         if (_iso is null) return false;

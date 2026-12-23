@@ -164,7 +164,18 @@ public sealed class Barrage(BarrageParams p) : IEnemyAction, IDamageInfo
                 fired = WallWave(ctx, ref action, k, wall, MathX.FromAngle(angle), def, damage);
                 break;
         }
-        if (fired > 0) EnemyShots.Cue(ctx, def);
+        if (fired == 0) return;
+        // 실제로 발사한 파도만 기록한다. 엄폐하거나 거리를 다시 벌리는 동안 시위를 놓지 않는다.
+        if (self.Def.Id == "blackash")
+        {
+            if (p.KeepDistance && p.Waves > 1)
+                self.Beat = new(BodyCue.Volley, ctx.Tick, MathX.FromAngle(angle));
+            else if (p.LockAim)
+                self.Beat = new(BodyCue.Snipe, ctx.Tick, action.Dir);
+        }
+        else if (self.Def.Id == "rotfeast" && !p.Rupture && def.Id is "pj_rot_shot" or "pj_rot_glob")
+            self.Beat = new(BodyCue.Spray, ctx.Tick, self.Facing);
+        EnemyShots.Cue(ctx, def);
     }
 
     /// <summary>벽 한 파도: 가운데 C = 주인공(첫 파도 틱) − 기준 × distance, 수직 줄에 spacing 간격, 빈틈 가운데에 가까운 gap 발을 뺌.</summary>

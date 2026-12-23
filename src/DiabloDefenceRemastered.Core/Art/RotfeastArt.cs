@@ -133,11 +133,27 @@ public static class RotfeastArt
         (new(0,-29), new(-7,-29), new(-16,-27))
     ];
 
+    public const int Spray = GetUp + 9;
+
     public static Vector2 BellyOffset(Enemy e, int pose)
     {
-        int dir = FacingMath.ToColumn(e.Facing, 8);
-        var points = pose switch
+        if (pose >= Spray + CryptSheet.Spray.Poses)
         {
+            var step = CryptSheet.Spray.Step(pose - Spray);
+            return Vector2.Lerp(BellyOffset(e, Spray + step.From), BellyOffset(e, Spray + step.To), step.T);
+        }
+        int dir = FacingMath.ToColumn(e.Facing, 8);
+        (Vector2 Front, Vector2 Diagonal, Vector2 Side) points = pose switch
+        {
+            Spray => (new Vector2(0, -27), new Vector2(-8, -28), new Vector2(-13, -28)),
+            Spray + 1 => (new Vector2(0, -34), new Vector2(-8, -34), new Vector2(-15, -36)),
+            Spray + 2 => (new Vector2(0, -37), new Vector2(-9, -36), new Vector2(-17, -37)),
+            Spray + 3 => (new Vector2(0, -29), new Vector2(-6, -29), new Vector2(-12, -30)),
+            Spray + 4 => (new Vector2(0, -24), new Vector2(-4, -24), new Vector2(-9, -24)),
+            Spray + 5 => (new Vector2(0, -28), new Vector2(-8, -28), new Vector2(-15, -29)),
+            Spray + 6 => (new Vector2(0, -27), new Vector2(-10, -27), new Vector2(-15, -28)),
+            Spray + 7 => (new Vector2(0, -29), new Vector2(-10, -29), new Vector2(-16, -30)),
+            Spray + 8 => (new Vector2(0, -29), new Vector2(-10, -28), new Vector2(-16, -29)),
             >= Walk and < Fall => Navel[4 + (pose - Walk) / 2],
             Slam => Navel[Maul], Slam + 1 or Slam + 2 => Navel[Maul + 1],
             Slam + 3 => Navel[Maul + 2], Slam + 4 => Navel[Maul + 3],

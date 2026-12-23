@@ -97,6 +97,10 @@
                       "scale":  4
                   },
                   {
+                      "path":  "own/monsters/archer_p3.png",
+                      "scale":  4
+                  },
+                  {
                       "path":  "own/monsters/archer.json",
                       "scale":  4
                   },
@@ -109,6 +113,10 @@
                       "scale":  4
                   },
                   {
+                      "path":  "own/monsters/bone_p3.png",
+                      "scale":  4
+                  },
+                  {
                       "path":  "own/monsters/bone.json",
                       "scale":  4
                   },
@@ -118,6 +126,10 @@
                   },
                   {
                       "path":  "own/monsters/guard_p2.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/guard_p3.png",
                       "scale":  4
                   },
                   {
@@ -193,6 +205,10 @@
                       "scale":  4
                   },
                   {
+                      "path":  "own/monsters/captain_p3.png",
+                      "scale":  4
+                  },
+                  {
                       "path":  "own/monsters/captain.json",
                       "scale":  4
                   },
@@ -242,6 +258,10 @@
                   },
                   {
                       "path":  "own/bosses/skeleton_king_p4.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/bosses/skeleton_king_p5.png",
                       "scale":  4
                   },
                   {

@@ -4,6 +4,12 @@ using System.Text.Json.Nodes;
 using DiabloAssetImporter.Imaging;
 using static PixelOps;
 
+if (args is ["--crypt-walk", var walkSource, var walkOutput])
+    return CryptWalkPack.Build(walkSource, walkOutput);
+
+if (args is ["--crypt-combat", var combatWork, var combatDir])
+    return CryptCombatPack.Build(combatWork, combatDir);
+
 if (args is ["--crypt-cadence", var workDir, var targetDir])
     return CryptCadencePack.Build(workDir, targetDir);
 

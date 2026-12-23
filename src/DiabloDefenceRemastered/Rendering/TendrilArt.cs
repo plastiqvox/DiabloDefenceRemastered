@@ -47,7 +47,7 @@ internal sealed partial class TendrilArt : IDisposable
     }
 
     /// <summary>유닛을 그리기 전에 이번 프레임의 자세를 만든다. 바닥 그림자와 높이·법선 패스가 이 모습을 쓴다.</summary>
-    public void AddKing(WorldFrame f, RoyalHall? hall, float interpolation)
+    public void AddKing(WorldFrame f, RoyalHall? hall, float interpolation, CueEvent? phase)
     {
         float now = (f.StageTick + interpolation) * World.Dt, dt = now - _clock;
         _clock = now;
@@ -78,10 +78,12 @@ internal sealed partial class TendrilArt : IDisposable
         if (king.TendrilBroken) Severed(king, (f.World.Tick - king.SeverTick + interpolation) * World.Dt);
         if (_presence <= .02f || _alpha <= 0f || !f.View.Inflate(360).Contains(foot)) return;
         f.ShortLights.Add(new PointLight(foot, 114f, new Rgb(255, 75, 60), _alpha * _presence * .62f, 100f));
-        Pose(f, king, cut ? 10f : dt, _presence, 0f, interpolation);
+        int phaseTick = phase is { } cue && cue.Source == king.Id ? cue.Tick : -1;
+        var motion = CryptCombatArt.Sample(king, BossWarningArt.Current(king, true), f.World.Tick - 1, phaseTick);
+        Pose(f, king, cut ? 10f : dt, _presence, 0f, interpolation, OssuaryPose.MarkOffset(motion) * king.Def.Scale);
     }
 
-    private void Pose(WorldFrame f, Enemy? king, float dt, float presence, float dead, float interpolation = 0f)
+    private void Pose(WorldFrame f, Enemy? king, float dt, float presence, float dead, float interpolation = 0f, Vector2 shoulder = default)
     {
         var origin = TentacleMesh.FromGround(_foot, 0);
         var front = Flat(_facing);
@@ -109,6 +111,8 @@ internal sealed partial class TendrilArt : IDisposable
                 ? Writhe(rest, spread, away, new(8, 84), new(108, 118), new(74, 30), 14f * side, seed, _clock, .82f * vigor, clench, 1f)
                 : Writhe(rest, spread, away, new(66, -14), new(92, 24), new(98, 70), -12f * side, seed, _clock, .82f * vigor, clench, 1f);
             var root = new Vector3(0, 0, high ? 107 : 99) - front * (high ? 12 : 10) + left * (side * (high ? 11 : 13));
+            // 자세가 낮아져도 발과 이동 속도는 고정하고 등에서 갈라지는 뿌리만 따라간다.
+            root += TentacleMesh.FromGround(new Vector2(shoulder.X, 0), -shoulder.Y);
             float stiff = 0f, ember = 0f, venom = 0f;
 
             if (king is null)

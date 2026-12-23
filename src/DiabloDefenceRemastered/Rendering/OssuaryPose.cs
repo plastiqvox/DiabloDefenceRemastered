@@ -17,6 +17,41 @@ internal static class OssuaryPose
     public const string Stride = "own/monsters/ossuary_stride.png";
     public const string Wounds = "own/monsters/ossuary_wounds.png";
 
+    public static void ApplyCombat(Texture2D sheet, CryptSheet layout, Core.Assets.SpriteRect rect,
+        Vector2 foot, float scale, ref Texture2D tex, ref RectI src, ref RectF dest)
+    {
+        float pixel = scale / layout.Density;
+        float left = foot.X + (rect.Ox - layout.Width / 2) * pixel;
+        float top = foot.Y + (rect.Oy - layout.Ground) * pixel;
+        tex = sheet;
+        src = new RectI(rect.X, rect.Y, rect.X + rect.W, rect.Y + rect.H);
+        dest = new RectF(left, top, left + rect.W * pixel, top + rect.H * pixel);
+    }
+
+    // 자세가 낮아진 만큼 흉터와 절단면도 함께 내린다. 복부 빛은 별도 배꼽 좌표를 쓴다.
+    public static Vector2 MarkOffset(CryptPose pose)
+    {
+        if (pose.Sheet is not { } sheet) return Vector2.Zero;
+        var step = sheet.Step(pose.Index);
+        var a = MarkOffset(sheet, step.From, pose.Direction);
+        return step.T == 0 ? a : Vector2.Lerp(a, MarkOffset(sheet, step.To, pose.Direction), step.T);
+    }
+
+    private static Vector2 MarkOffset(CryptSheet sheet, int index, Vector2 direction)
+    {
+        if (sheet == CryptSheet.King)
+        {
+            ReadOnlySpan<int> lower = [1, 0, 3, 8, 16, 19, 22, 24, 11, 6, -8, 0, 8, 20];
+            float lean = index is >= 5 and <= 7 ? 17f : index == 4 ? 8f : 0;
+            return new Vector2(lean * direction.X, lower[index]);
+        }
+        if (sheet == CryptSheet.Bow && index > 0) return new Vector2(0, 13);
+        if (sheet == CryptSheet.Guard && index is 1 or 3) return new Vector2(0, 10);
+        if (sheet == CryptSheet.Bone || sheet == CryptSheet.Flesh)
+            return new Vector2(0, index switch { 0 => 28, 1 => 15, 3 => -3, _ => 5 });
+        return Vector2.Zero;
+    }
+
     public static int Living(Enemy e, PatternAbility? pattern, int airStep)
     {
         ref readonly var a = ref e.Action;

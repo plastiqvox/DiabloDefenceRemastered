@@ -77,6 +77,7 @@ public sealed class DamageResolveSystem : ISimSystem
                         if (e.GuardDamage >= e.MaxHp * 1.25f)
                         {
                             guardBreak = e.GuardBroken = true;
+                            e.React(BodyCue.Break, world.Tick);
                             world.Presentation.Cue(new CueEvent(world.Tick, CueKind.GuardBreak, e.Pos, e.Def, e.Id));
                             e.StunTime = .65f;
                             e.StunFromShock = false;
@@ -84,7 +85,10 @@ public sealed class DamageResolveSystem : ISimSystem
                         }
                     }
                     if (!guardBreak && damage > 0f)
+                    {
+                        e.React(BodyCue.Block, world.Tick);
                         world.Presentation.Cue(new CueEvent(world.Tick, CueKind.GuardBlock, e.Pos, e.Def, e.Id));
+                    }
                     damage *= 1f - e.Def.FrontGuard;
                 }
             }
@@ -96,6 +100,8 @@ public sealed class DamageResolveSystem : ISimSystem
             e.Hp -= applied;
             if (applied > 0 && e.Hp > 0)
             {
+                if (direct && !stream && applied >= .22f * e.MaxHp && (e.GuardBroken || e.Def.FrontGuard <= 0))
+                    e.React(BodyCue.Stagger, world.Tick);
                 int stage = e.Hp <= e.MaxHp * .28f ? 2 : e.Hp <= e.MaxHp * .6f ? 1 : 0;
                 if (stage > e.DamageStage)
                 {

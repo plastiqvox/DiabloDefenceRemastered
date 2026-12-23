@@ -78,6 +78,7 @@ public sealed partial class Enemy
     {
         Array.Clear(NextHitBySlot);
         LastHurtTick = -1;
+        Beat = default;
         GuardDamage = 0f;
         GuardBroken = false;
         RuptureTick = SeverTick = -1;

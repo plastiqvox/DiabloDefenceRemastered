@@ -387,7 +387,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         if (_room is not null) _roomRenderer!.SetRoyalHall(_room, hall);
         if (_room is not null && _arena is not null)
             _roomRenderer!.Draw(device, _room, RoomMeshRenderer.Pass.Color, toTarget * Matrix.CreateOrthographicOffCenter(0, _worldRT!.Width, _worldRT.Height, 0, 0, -1), _arena.Iso, cam.Y, hall?.SealRed ?? 0f);
-        _tendril.AddKing(f, hall, _alphaInterp);
+        _tendril.AddKing(f, hall, _alphaInterp, Fx.RoyalPhase);
         if (_arena is not null)
             _tendril.DrawGrowth(device, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), f, _arena.Iso, _room, hall);
         // 셰이더 그림자면 원작 구운 그림자 픽셀을 버리고 그린다(그림자는 빛 지도에서 빛 반대쪽으로 다시 — ShaderLight.DrawShadows)
@@ -1120,6 +1120,19 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             frame = 4;
             facing = e.Order.Dir;
         }
+        int phaseTick = Fx.RoyalPhase is { } phase && phase.Source == e.Id ? phase.Tick : -1;
+        // EndTickSystem이 시계를 옮겼으므로 방금 처리한 발사·피격의 틱을 읽는다.
+        var combat = CryptCombatArt.Sample(e, bossPattern, w.Tick - 1, phaseTick);
+        if (combat.Sheet == null && e.Beat.Kind is BodyCue.Stagger or BodyCue.Thaw)
+            lifted += CryptCombatArt.Recoil(e, w.Tick - 1);
+        if (e.IsAlive && e.Beat.Kind == BodyCue.Thaw && e.FrozenTime <= 0)
+            _iceCrystals?.Thaw(draw, (w.Tick - 1 - e.Beat.Tick + _alphaInterp) * World.Dt, def.Scale, a, e.Id.Key);
+        if (combat.AttackFrame > 0)
+        {
+            clip = ClipKind.Attack;
+            frame = combat.AttackFrame;
+            facing = combat.Direction;
+        }
         if (!UnitFrame(e.CurrentSprites, clip, e.Anim, facing, def.Variant, def.Scale, lifted, out var h, out var page, out var src, out var dest, frame)) return;
         var tex = h.Pages[page];
         bool backstep = def.Id == "blackash" && (airborne || retreat && e.Action.Stage == 0);
@@ -1129,7 +1142,16 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         var anchor = ArtScale.RoundToTarget(lifted, _scale);
         int cadence = pose >= OssuaryMotion.GetUp ? OssuaryCadence.RecoveryStart + pose - OssuaryMotion.GetUp
                     : pose < 0 && frame == 0 ? OssuaryCadence.Sample(e, clip) : -1;
-        if (bossPattern is { Def.Id: "judgment" or "last_judgment", Def.Telegraph: { Time: > 0 } slam } &&
+        var marks = lifted;
+        if (combat.Sheet is { } layout && Art.Store.Meta(layout.MetaFile) is { } meta &&
+            meta.Actions["combat"].Rect(FacingMath.ToColumn(combat.Direction, 8), combat.Index + 1) is var rect &&
+            Art.FloorSheet(layout.Page(rect.Page)) is { } combatSheet)
+        {
+            OssuaryPose.ApplyCombat(combatSheet, layout, rect, anchor, def.Scale, ref tex, ref src, ref dest);
+            if (layout == CryptSheet.Spray) pose = RotfeastArt.Spray + combat.Index;
+            marks += OssuaryPose.MarkOffset(combat) * def.Scale;
+        }
+        else if (bossPattern is { Def.Id: "judgment" or "last_judgment", Def.Telegraph: { Time: > 0 } slam } &&
             Art.FloorSheet(OssuaryPose.ArkenSlam) is { } atlas)
             OssuaryPose.ApplySlam(atlas, e, slam.Time, ArtScale.RoundToTarget(lifted, _scale), ref tex, ref src, ref dest);
         else if (cadence >= 0)
@@ -1168,7 +1190,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         if (bride) DrawBride(batch, f, e, tex, src, dest, bodyTint, a, draw);
         else DrawUnit(batch, tex, src, dest, bodyTint, a, draw.Y);
         if (e.IsAlive)
-            _skillArt.Draw(batch, f, e, lifted, a, fogA, pose, bossPattern,
+            _skillArt.Draw(batch, f, e, marks, a, fogA, pose, bossPattern,
                 _room is null ? 0f : Math.Clamp(draw.Y / 4096f, 1e-5f, 1f));
         // 흩어진 수의에 온전한 몸의 윤곽과 그림자가 남지 않게 한다.
         if (bride && OssuarySkillArt.Veil(e, w.Tick) > 0f) return;

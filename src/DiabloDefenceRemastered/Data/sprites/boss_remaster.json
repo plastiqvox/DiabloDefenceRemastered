@@ -234,7 +234,7 @@
         256
       ],
       "directions": 8,
-      "frames": 8,
+      "frames": 16,
       "origin": [
         128,
         232
@@ -317,7 +317,7 @@
         },
         "walk": {
           "sprite": "skeleton_king_remaster_walk",
-          "frame_time": 0.1
+          "frame_time": 0.05
         },
         "attack": {
           "sprite": "skeleton_king_remaster_attack",

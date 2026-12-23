@@ -284,9 +284,10 @@ internal static class CryptCadencePack
 
     // 4배 원화에서 관절 주변의 공통 움직임을 구한다. 두 발이 교차하거나 천이 겹치면 가까운 자세의
     // 표면만 사용한다. 반투명한 두 번째 팔다리가 생기지 않도록 색과 윤곽을 섞지 않는다.
-    static RgbaImage Between(RgbaImage first, RgbaImage last, double t = .5, bool fall = false)
+    internal static RgbaImage Between(RgbaImage first, RgbaImage last, double t = .5, bool fall = false,
+        Func<int, int, double, double, (double X, double Y)>? adjust = null)
     {
-        if (t > .5) return Between(last, first, 1 - t, fall);
+        if (t > .5) return Between(last, first, 1 - t, fall, adjust);
         var a = first.AlphaBounds()!.Value;
         var b = last.AlphaBounds()!.Value;
         int x = Math.Max(0, Math.Min(a.X, b.X) - 24) & ~7, y = Math.Max(0, Math.Min(a.Y, b.Y) - 24) & ~7;
@@ -335,6 +336,7 @@ internal static class CryptCadencePack
             int floor = a.Y + a.H;
             if (Math.Abs(floor - b.Y - b.H) <= 5)
                 dy *= Math.Clamp((floor - j - y) / 24.0, 0, 1);
+            if (adjust != null) (dx, dy) = adjust(x + i, y + j, dx, dy);
             IdlePack.Sample(origin, i - dx, j - dy, result.Pixels, ((y + j) * first.Width + x + i) * 4);
         }
         return result;

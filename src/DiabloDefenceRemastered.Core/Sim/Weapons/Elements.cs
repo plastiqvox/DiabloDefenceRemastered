@@ -302,7 +302,7 @@ public static class Elements
         {
             if (!e.IsAlive) continue;
             if (e.CurseTime > 0f && (e.CurseTime -= dt) <= 0f) Uncurse(e);
-            if (e.FrozenTime > 0f) e.FrozenTime -= dt;
+            if (e.FrozenTime > 0f && (e.FrozenTime -= dt) <= 0f) e.React(BodyCue.Thaw, w.Tick);
             if (e.CaughtTime > 0f) e.CaughtTime -= dt;
             if (e.LiftTime > 0f) e.LiftTime -= dt;
             if (e.ColdTime > 0f && (e.ColdTime -= dt) <= 0f) e.ColdStacks = 0;

@@ -161,6 +161,17 @@ public sealed class ArtServices : IArtServices, IDisposable
         if (mode != Mode.Menu)
         {
             bool Has(string id) => floor == 0 || stage!.Rooms.Any(r => r.Floor == floor && (r.Boss?.Id == id || r.Miniboss?.Id == id));
+            void AddCombat(CryptSheet sheet)
+            {
+                if (Store.Meta(sheet.MetaFile) is not { } meta) return;
+                for (int i = 0; i < meta.Pages.Count; i++) AddFile(sheet.Page(i));
+            }
+            AddCombat(CryptSheet.Guard);
+            AddCombat(CryptSheet.Bone);
+            AddCombat(CryptSheet.Flesh);
+            if (Has("skeleton_king")) AddCombat(CryptSheet.King);
+            if (Has("blackash")) AddCombat(CryptSheet.Bow);
+            if (Has("rotfeast")) AddCombat(CryptSheet.Spray);
             foreach (var rel in RendererFiles)
             {
                 if (rel == Rendering.OssuaryPose.Boss && !Has("rotfeast")) continue;
