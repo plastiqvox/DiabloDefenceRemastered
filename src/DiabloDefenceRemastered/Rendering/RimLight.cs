@@ -27,20 +27,23 @@ public sealed class RimLight : IDisposable
     public const float LanternFactor = 0.5f;
     /// <summary>몸 바로 위 빛을 줄이는 바닥 거리(월드 px).</summary>
     public const float NearFade = 20f;
+    /// <summary>화상 불꽃이 몸 윤곽 위로 솟는 높이(잔불만 이는 보스, 활활 타는 적)와 옆으로 흔들리는 폭. 크기 1에서 월드 px.</summary>
+    internal const float EmberReach = 12f, FlameReach = 26f, FlameSway = 8f;
 
-    /// <summary>보스 화상은 도약을 반영한 그림 기준점에 붙이고, 가림 판정은 원래 발 위치를 따른다.</summary>
+    /// <summary>화상은 도약을 반영한 그림 기준점에 붙이고, 가림 판정은 원래 발 위치를 따른다. <c>BurnScale</c> = 불꽃 크기(보스 1), <c>Soot</c> = 검댕의 짙기, <c>Flare</c> = 불길의 기세(보스 0, 일반 적 1), <c>Bare</c> = 그을지 않는 자리.</summary>
     public readonly record struct Affliction(float Shock, float Burn, float Frost, float Seed, float Discharge = 0f,
-        float GhoulGlow = 0f, Vector2? BurnAnchor = null);
+        float GhoulGlow = 0f, Vector2? BurnAnchor = null, float BurnScale = 1f, float Soot = 0f, float Flare = 0f, Vector2? Bare = null);
     /// <summary>림라이트를 받을 그림 하나(그린 그림 그대로, 알파 = 안개 등 투명도).</summary>
     public readonly record struct Target(Texture2D Texture, Rectangle Source, RectF Dest, Vector2 Foot, float Alpha, Affliction Status);
 
     private readonly Effect _effect;
     private readonly List<Target> _targets = new(128);
 
-    private static readonly BlendState Additive = new()
+    // 알파는 화상의 검댕만 쓴다. 나머지 빛은 알파 0이라 그대로 더해진다.
+    private static readonly BlendState Light = new()
     {
-        Name = "RimLightAdd",
-        ColorBlendFunction = BlendFunction.Add, ColorSourceBlend = Blend.One, ColorDestinationBlend = Blend.One,
+        Name = "RimLight",
+        ColorBlendFunction = BlendFunction.Add, ColorSourceBlend = Blend.One, ColorDestinationBlend = Blend.InverseSourceAlpha,
         AlphaBlendFunction = BlendFunction.Add, AlphaSourceBlend = Blend.Zero, AlphaDestinationBlend = Blend.One,
     };
 
@@ -90,7 +93,7 @@ public sealed class RimLight : IDisposable
         p["RimPixels"]?.SetValue(Width * targetSize.X / viewSize.X);
         Span<(float W, Vector2 Dir, Vector3 Rgb)> best = stackalloc (float, Vector2, Vector3)[MaxLightsPerUnit];
         // 원본 사각형·빛 방향·발 y 가 그림마다 달라 바로 그리기(Immediate 는 그릴 때마다 효과를 다시 적용)
-        batch.Begin(SpriteSortMode.Immediate, Additive, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone, _effect);
+        batch.Begin(SpriteSortMode.Immediate, Light, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone, _effect);
         foreach (var t in _targets)
         {
             var chest = (t.Foot.Y - t.Dest.Y0) * 0.5f;
@@ -127,15 +130,28 @@ public sealed class RimLight : IDisposable
             if (t.Status != default)
             {
                 _effect.CurrentTechnique = status;
+                var (dest, source) = (t.Dest, t.Source);
                 if (t.Status.BurnAnchor is { } anchor)
                 {
                     _effect.CurrentTechnique = smoulder;
                     p["BurnAnchor"].SetValue(new XnaVector2(anchor.X, anchor.Y));
+                    p["BurnScale"].SetValue(t.Status.BurnScale);
+                    p["Soot"].SetValue(t.Status.Soot);
+                    p["Flare"].SetValue(t.Status.Flare);
+                    var reach = float.Lerp(EmberReach, FlameReach, t.Status.Flare);
+                    p["FlameReach"].SetValue(reach);
+                    p["Bare"].SetValue(t.Status.Bare is { } bare ? new Microsoft.Xna.Framework.Vector3(bare.X, bare.Y, 15f) : new Microsoft.Xna.Framework.Vector3(0f, 0f, 1e-3f));
+                    // 몸에 맞춰 잘라 묶은 칸은 여백이 없다. 불꽃이 솟을 자리만큼 원본과 화면 사각형을 같은 비율로 넓힌다.
+                    var (sx, sy) = (dest.Width / source.Width, dest.Height / source.Height);
+                    var side = (int)MathF.Ceiling(FlameSway * t.Status.BurnScale / sx);
+                    var rise = (int)MathF.Ceiling(reach * t.Status.BurnScale / sy);
+                    source = new Rectangle(source.X - side, source.Y - rise, source.Width + side * 2, source.Height + rise);
+                    dest = new RectF(dest.X0 - side * sx, dest.Y0 - rise * sy, dest.X1 + side * sx, dest.Y1);
                 }
                 p["PhaseSeed"]?.SetValue(t.Status.Seed);
                 p["Discharge"]?.SetValue(t.Status.Discharge);
                 p["GhoulGlow"]?.SetValue(t.Status.GhoulGlow);
-                BatchX.Blit(batch, tex, t.Dest, t.Source, new Color(t.Status.Shock, t.Status.Burn, t.Status.Frost, t.Alpha));
+                BatchX.Blit(batch, tex, dest, source, new Color(t.Status.Shock, t.Status.Burn, t.Status.Frost, t.Alpha));
             }
             _effect.CurrentTechnique = rim;
             for (var s = 0; s < n; s++)

@@ -25,6 +25,11 @@ float PhaseSeed;
 float Discharge;
 float GhoulGlow;
 float2 BurnAnchor;
+float BurnScale;            // 불씨와 불꽃의 크기(보스 = 1)
+float FlameReach;           // 윤곽 위로 솟는 높이(크기 1에서 월드 px)
+float Soot;                 // 검댕의 짙기
+float Flare;                // 불길의 기세. 1 = 활활 탄다(일반 적), 0 = 군데군데 잔불만 인다(보스)
+float3 Bare;                // 그을지 않는 자리(월드 px)와 반지름. 아르켄의 드러난 눈
 
 texture SpriteTexture;
 sampler2D SpriteSampler : register(s0) = sampler_state
@@ -42,7 +47,7 @@ sampler2D GroundSampler : register(s1) = sampler_state
     AddressU = Clamp; AddressV = Clamp;
 };
 
-// 보스 화상에만 쓰는 화염 주문의 입체 잡음.
+// 화상에 쓰는 화염 주문의 입체 잡음.
 texture3D NoiseVolume;
 sampler3D NoiseSampler : register(s2) = sampler_state
 {
@@ -105,10 +110,18 @@ float HashCell(float2 p)
     return frac((h.x + h.y) * h.z);
 }
 
-// 몸에 남는 숯불과 그 위로 짧게 피어나는 불길. 그림 칸 크기가 동작마다 달라져도 불씨의 크기는 일정하다.
-float3 Smoulder(VSOut input, float body)
+// 그림의 밝기. 몸 밖은 가운데 밝기로 채워 윤곽을 주름으로 잘못 보지 않게 한다.
+float Tone(float2 uv, float middle)
 {
-    float2 local = input.World - BurnAnchor;
+    return lerp(middle, dot(tex2Dlod(SpriteSampler, float4(uv, 0, 0)).rgb, float3(0.33,0.54,0.13)), Body(uv));
+}
+
+// 검게 그을린 몸(a = 검댕)과 그 틈에서 달아오르는 불씨, 윤곽 위로 피어나는 불길.
+// 금은 따로 긋지 않고 그림에 있는 주름과 뼈 틈을 쓴다. 그래야 자세가 바뀌어도 몸에 붙어 있다.
+// 불끝은 원본 사각형 밖으로 나간다. 그만큼 넓힌 사각형을 RimLight.cs가 넘긴다.
+float4 Smoulder(VSOut input, float body)
+{
+    float2 local = (input.World - BurnAnchor) / BurnScale;
     float3 bed = float3(local / 83.0, Time * 0.062) + PhaseSeed * 3.7;
     float3 coal = tex3Dlod(NoiseSampler, float4(bed, 0)).rgb;
     float3 flow = float3(local * float2(0.030, 0.012), Time * 0.31) + PhaseSeed * 7.9;
@@ -116,24 +129,52 @@ float3 Smoulder(VSOut input, float body)
     float3 curl = tex3Dlod(NoiseSampler, float4(flow, 0)).rgb - 0.5;
     float3 fire = tex3Dlod(NoiseSampler, float4(flow + curl * 0.23, 0)).rgb;
 
-    // 위쪽 윤곽에서만 불끝이 조금 넘어간다. 아틀라스 경계와 벽 뒤는 그리지 않는다.
-    float2 stepUV = float2(ddx(input.Tex.x) / ddx(input.World.x), ddy(input.Tex.y) / ddy(input.World.y));
-    float2 rise = float2(curl.r * 6.0, 3.0 + fire.r * 11.0) * stepUV;
-    float below = Body(input.Tex + rise * 0.24) * 0.44 + Body(input.Tex + rise * 0.56) * 0.35
-                + Body(input.Tex + rise) * 0.21;
-    float2 margin = min(input.Tex - SrcMin, SrcMax - input.Tex) / stepUV;
-    float outside = (1.0 - body) * below * saturate(min(margin.x, margin.y) / 4.0);
+    // 바로 아래 몸까지의 거리(0 = 윤곽, 1 = 닿지 않음). 멀수록 센 불만 남아 끝이 갈라진 혀가 된다.
+    float2 texel = float2(ddx(input.Tex.x) / ddx(input.World.x), ddy(input.Tex.y) / ddy(input.World.y));
+    float2 stepUV = texel * BurnScale;
+    float2 climb = float2(curl.r * 15.0, FlameReach) * stepUV;
+    float height = 1.0;
+    for (int i = 6; i >= 1; i--)
+        height = lerp(height, i / 6.0, step(0.5, Body(input.Tex + climb * float2(i / 6.0, 1.0) * (i / 6.0))));
+    // 여섯 칸으로 찾은 거리를 다시 반씩 좁힌다. 그대로 쓰면 불꽃에 가로 단이 진다.
+    float span = 1.0 / 12.0;
+    height -= span;
+    for (int j = 0; j < 3; j++)
+    {
+        span *= 0.5;
+        height += span - 2.0 * span * step(0.5, Body(input.Tex + climb * float2(height, 1.0) * height));
+    }
+    // 숯불이 몰린 자리에 뿌리내린 불길만 솟는다. 온몸을 감싸면 여럿이 탈 때 몸을 알아볼 수 없다.
+    float3 root = tex3Dlod(NoiseSampler, float4(bed + float3(float2(curl.r * 15.0 * height, FlameReach) * height / 83.0, 0), 0)).rgb;
+    float lick = dot(fire, float3(0.46,0.36,0.18)) - lerp(0.40, 0.69, saturate(height)) + (dot(root, float3(0.69,0.31,0)) - 0.53) * 0.55;
+    float tongue = (1.0 - body) * saturate((0.96 - height) * 7.0);
+
     float skin = dot(tex2Dlod(SpriteSampler, float4(input.Tex, 0, 0)).rgb, float3(0.33,0.54,0.13));
-    float fuel = coal.r * 0.69 + coal.g * 0.31;
-    float heat = fuel * 0.46 + dot(fire, float3(0.21,0.21,0.12)) + outside * 0.06;
+    float heat = (coal.r * 0.69 + coal.g * 0.31) * 0.46 + dot(fire, float3(0.21,0.21,0.12));
     float glow = smoothstep(0.50, 0.74, heat);
     float hot = smoothstep(0.59, 0.75, heat + (coal.b - 0.5) * 0.17);
-    float3 embers = float3(0.53,0.060,0.004) * glow * (0.35 + 1.40 * skin);
+    // 둘레보다 어두운 자리가 틈이다. 불씨가 몰린 곳일수록 깊은 속까지 노랗게 단다.
+    float2 near = texel * 1.5;
+    float around = (Tone(input.Tex + float2(near.x, 0), skin) + Tone(input.Tex - float2(near.x, 0), skin)
+                  + Tone(input.Tex + float2(0, near.y), skin) + Tone(input.Tex - float2(0, near.y), skin)) * 0.25;
+    float crease = smoothstep(0.06, 0.46, (around - skin) / (around + 0.05));
+    float seam = crease * (0.22 + 1.15 * smoothstep(0.42, 0.62, heat));
+    float3 fissure = float3(0.88,0.17,0.010) * seam + float3(0.42,0.40,0.07) * seam * seam * seam;
+    float3 embers = float3(0.53,0.060,0.004) * glow * lerp(0.35 + 1.40 * skin, 0.20 + 0.90 * skin, Flare) + fissure * lerp(0.28, 1.0, Flare);
     float3 flame = float3(0.90,0.34,0.018) * hot + float3(0.25,0.46,0.13) * hot * hot * hot;
-    return embers * body + flame * (body * (0.53 + 0.63 * skin) + outside * glow * 0.78);
+    // 속은 노랗고 얇은 끝은 붉게 식는다.
+    float3 tip = float3(0.58,0.070,0.004) * smoothstep(0.0, 0.10, lick) + float3(0.44,0.34,0.025) * smoothstep(0.05, 0.19, lick)
+               + float3(0.08,0.36,0.17) * smoothstep(0.15, 0.31, lick);
+    tip *= tongue * lerp(0.8 * hot, 1.0, Flare);
+    // 얼룩덜룩하게 그을고, 밝은 뼈와 쇠붙이는 재를 뒤집어쓴 듯 조금 남는다. 얼굴과 무기를 알아볼 수 있어야 한다.
+    // 잔불만 이는 몸에는 그을린 얼룩만 군데군데 남는다.
+    float scorch = smoothstep(0.42, 0.58, coal.b * 0.6 + coal.g * 0.4);
+    float soot = Soot * lerp(lerp(0.10, 0.70, Flare), 1.0, scorch) * (1.0 - 0.42 * smoothstep(0.34, 0.80, skin)) * (1.0 - 0.45 * hot);
+    float bare = smoothstep(0.80, 1.15, length(input.World - Bare.xy) / Bare.z);
+    return float4((embers + flame * lerp(0.53 + 0.63 * skin, 0.42 + 0.50 * skin, Flare)) * body * bare + tip, soot * body * bare);
 }
 
-float4 StatusLight(VSOut input, bool bossBurn)
+float4 StatusLight(VSOut input, bool burning)
 {
     float2 uv = (input.Tex - SrcMin) / max(SrcMax - SrcMin, 0.00001);
     float2 pixel = float2(ddx(input.Tex.x), ddy(input.Tex.y)) * RimPixels;
@@ -142,7 +183,6 @@ float4 StatusLight(VSOut input, bool bossBurn)
     float visible = input.Color.a;
     if (g.a > 0.5 && GroundY(g) > FootY + 2.0) visible = 0;
     float2 p = uv * 9.0 + PhaseSeed * 23.0;
-    float grain = HashCell(floor(p * 4.0));
     float3 light = 0;
 
     // 구울은 피부 명암을 남기고 어깨와 팔의 윗선을 밝힌다. 눈빛이 가려져도 돌진 예고가 보인다.
@@ -184,21 +224,13 @@ float4 StatusLight(VSOut input, bool bossBurn)
         }
     }
 
-    // 비스듬히 교차한 결정면. 일반 적의 불은 틈새만 빛나고 서리는 아래에서부터 면을 채운다.
+    // 비스듬히 교차한 결정면. 서리는 아래에서부터 면을 채운다.
     float2 plane = float2(p.x + p.y * 0.61, p.y - p.x * 0.45);
     // 평행선이 반복되지 않게 면의 꼭짓점을 흔든다. 몸에 붙은 무늬라 시간은 섞지 않는다.
     plane += 0.20 * sin(p.yx * 3.1 + p * 1.7) + 0.075 * sin(p * 7.7 - p.yx * 4.1);
     float2 f = frac(plane);
     float face = HashCell(floor(plane));
-    float seam = min(min(f.x,1.0-f.x), min(f.y,1.0-f.y));
     float diagonal = abs(f.x + (face < 0.5 ? f.y : 1.0 - f.y) - 1.0);
-    float crack = min(seam + 0.025, diagonal) + grain * 0.045;
-    if (!bossBurn && input.Color.g > 0)
-    {
-        float ember = saturate(0.44 + 0.44 * sin(Time * 5.0 + face * 6.28) + (face - 0.5) * 0.8);
-        light += input.Color.g * ember * (float3(0.82,0.16,0.015) * saturate(1.0 - crack * 7.5)
-                                      + float3(0.55,0.38,0.08) * saturate(1.0 - crack * 18.0));
-    }
     if (input.Color.b > 0)
     {
         float frost = saturate((uv.y + input.Color.b * 0.86 - 0.78 + (face - 0.5) * 0.12) * 13.0);
@@ -208,8 +240,15 @@ float4 StatusLight(VSOut input, bool bossBurn)
                         + float3(0.44,0.76,0.98) * (edge * 0.58 + glint * face * 0.52));
     }
     light = min(light,1.1) * mask;
-    if (bossBurn) light = min(light + input.Color.g * Smoulder(input, mask), 1.1);
-    return float4(light * visible, 0);
+    float soot = 0;
+    if (burning)
+    {
+        // 얼어붙은 몸에서는 불이 사그라든다.
+        float4 fire = Smoulder(input, mask) * input.Color.g * (1.0 - 0.7 * input.Color.b);
+        light = min(light + fire.rgb, 1.1);
+        soot = fire.a;
+    }
+    return float4(light, soot) * visible;
 }
 
 float4 StatusPS(VSOut input) : COLOR0 { return StatusLight(input, false); }

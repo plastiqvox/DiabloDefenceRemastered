@@ -1198,13 +1198,13 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         if (e.IsAlive && _rim is not null && _shaderLight?.GroundRT is not null)
         {
             var shock = e.StunFromShock ? Math.Clamp(e.StunTime * 16f, 0f, 1f) : 0f;
-            var boss = def.Rank is DefRank.Miniboss or DefRank.Boss;
-            // 입체 화염을 못 읽으면 보스는 기본 주황 덧칠과 잔불만 남긴다.
-            var burn = boss && _volumeFire is null ? 0f : Math.Clamp(e.BurnTime * 4f, 0f, 1f);
+            // 입체 화염을 못 읽으면 기본 주황 덧칠과 잔불만 남긴다.
+            var burn = _volumeFire is null ? 0f : BurnFade(e.BurnTime);
             var frost = e.FrozenTime > 0f ? 1f : Math.Min(0.85f, e.ColdStacks * 0.24f) * Math.Clamp(e.ColdTime * 4f, 0f, 1f);
             if (shock + burn + frost + charge.BodyGlow > 0f)
                 status = new RimLight.Affliction(shock, burn, frost, StableHash.ToUnit(e.Id.Key), GhoulGlow: charge.BodyGlow,
-                    BurnAnchor: burn > 0f && boss ? anchor : null);
+                    BurnAnchor: burn > 0f ? anchor : null, BurnScale: BurnScale(def), Soot: BurnSoot(def), Flare: BurnFlare(def),
+                    Bare: def.Id == "skeleton_king" && e.TendrilExposed ? marks + RoyalEye.Socket(e.Facing) * def.Scale : null);
         }
         else if (charge.BodyGlow > 0f)
             _glows.Add(new GlowDraw(tex, src, dest, new Rgb(255, 174, 83), charge.BodyGlow * a));
@@ -1254,7 +1254,10 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         else if (e.SlowTime > 0f) _glows.Add(new GlowDraw(tex, src, dest, SlowTint, MathF.Min(0.9f, 0.5f + 0.4f * e.SlowPct) * fogA));
         // 잔불·연기(2026-11-30): 발 위 몸 상자(가로 ±반지름, 위로 그림 높이의 절반 — 몸 그림 칸은 위에 빈 곳이 많다). 안개에 반 넘게 가리면 내지 않음
         if (e.BurnTime > 0f && e.IsAlive && a >= 0.5f)
+        {
             _burnFx?.Source(new Vector2(draw.X, draw.Y - 4f), new Vector2(e.Radius * 0.8f, MathF.Min(dest.Height * 0.5f, e.Radius * 4f)));
+            AddBurnLight(f, draw, e.Radius, BurnFade(e.BurnTime) * a * (0.4f + 0.6f * BurnFlare(def)), e.Id.Slot);
+        }
         if (e.BurnTime > 0f && e.HitFlashTime <= 0f && status.BurnAnchor is null)
             _glows.Add(new GlowDraw(tex, src, dest, BurnTint, (0.16f + 0.08f * MathF.Sin(f.StageTick * 0.9f + e.Id.Slot)) * fogA));   // 2026-11-29 0.3±0.15 → 절반(눈부심)
         // 독(2026-11-18 네크로맨서): 초록 덧칠, 느리게 맥동
@@ -1288,6 +1291,24 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         if (charge.Alpha > 0f && _lightTex is { } light)
             DrawGhoulEyes(light, dest, FacingMath.ToColumn(facing, 8), charge.Frame, def.Scale, charge.Tint, charge.Alpha * a);
         else if (e.Visual.FlashAlpha > 0f && e.Def.Id != "ghoul") _glows.Add(new GlowDraw(tex, src, dest, e.Visual.FlashColor, e.Visual.FlashAlpha * fogA));
+    }
+
+    /// <summary>화상이 끝날 때 불길과 검댕이 0.5초에 걸쳐 가신다.</summary>
+    private static float BurnFade(float time) => Math.Clamp(time * 2f, 0f, 1f);
+    /// <summary>불꽃 크기, 검댕의 짙기, 불길의 기세. 보스는 오래 타므로 살짝 그을리고 군데군데 잔불만 인다.</summary>
+    private static float BurnScale(EnemyDef def) => def.Rank is DefRank.Miniboss or DefRank.Boss ? 1f : 0.62f;
+    private static float BurnSoot(EnemyDef def) => def.Rank is DefRank.Miniboss or DefRank.Boss ? 0.5f : 0.74f;
+    private static float BurnFlare(EnemyDef def) => def.Rank is DefRank.Miniboss or DefRank.Boss ? 0f : 1f;
+
+    /// <summary>타는 몸이 발밑에 비추는 불빛. 여럿이 함께 타므로 점광원 자리(<c>LightMath.MaxLights</c>)를 쓰지 않는다.</summary>
+    private void AddBurnLight(WorldFrame f, Vector2 foot, float radius, float strength, int seed)
+    {
+        if (_lightTex is not { } pool || strength <= 0f) return;
+        var t = (f.StageTick + _alphaInterp) * World.Dt + seed * 1.7f;
+        var glow = strength * (0.24f + 0.04f * MathF.Sin(t * 11f) + 0.03f * MathF.Sin(t * 17.3f + 1f));
+        var half = 34f + radius * 2.2f;
+        f.LightStamps.Add(new LightStamp(pool, new Rectangle(0, 0, pool.Width, pool.Height),
+            new RectF(foot.X - half, foot.Y - half * 0.6f, foot.X + half, foot.Y + half * 0.5f), new Color(glow, glow * 0.40f, glow * 0.11f, 1f)));
     }
 
     /// <summary>언 적 하늘색 후광 알파(등급 후광 <c>HaloAlpha</c> 보다 조금 약하게).</summary>
@@ -1583,6 +1604,15 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 // 재로 부서짐(2026-12-03 사용자 "적이 죽을 때 효과 — 불이면 재가 흩날리게"): 쓰러진 뒤 잠깐 두었다가 위에서부터 타 들어가며 사라지고 재가 흩날린다.
                 // 중간 보스·보스는 그을린 채 쓰러져 남는다(사용자 "큰 적은 그냥 쓰러지게" — "중간 보스 보스". 우두머리 등급은 1.3배로 커져도 부서짐)
                 var crumble0 = fallTime + AshHold;
+                // 숨이 끊겨도 불은 바로 꺼지지 않는다. 쓰러지는 동안 잦아들고, 검댕은 시체의 그을음에 자리를 넘긴다.
+                if (_volumeFire is not null && age < crumble0)
+                {
+                    var (ebb, dark) = (1f - age / crumble0, MathF.Min(1f, age / CharTime));
+                    var status = new RimLight.Affliction(0f, 1f, 0f, StableHash.ToUnit(c.Id.Key), BurnAnchor: foot,
+                        BurnScale: BurnScale(c.Enemy), Soot: BurnSoot(c.Enemy) * (1f - dark * dark), Flare: BurnFlare(c.Enemy));
+                    _rim?.Add(corpseTex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, c.Pos, a * ebb, status);
+                    AddBurnLight(f, c.Pos, c.Enemy.Radius ?? 8f, a * ebb * (0.4f + 0.6f * BurnFlare(c.Enemy)), c.Id.Slot);
+                }
                 if (age > crumble0 && c.Enemy.Rank == DefRank.Normal)
                 {
                     var scale = c.Scale > 0f ? c.Scale : 1f;
@@ -1665,6 +1695,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             {
                 var px = new Color[src.Width * src.Height];
                 tex.GetData(0, new Rectangle(src.X0, src.Y0, src.Width, src.Height), px, 0, px.Length);
+                // 읽는 동안 GL 의 텍스처 연결이 바뀌지만 MonoGame 은 모른다. 비워서 다시 걸게 하지 않으면 그 프레임에 시체가 검은 네모로 나온다.
+                for (var i = 0; i < 4; i++) tex.GraphicsDevice.Textures[i] = null;
                 int l = src.Width, tp = src.Height, r = -1, b = -1;
                 for (var y = 0; y < src.Height; y++)
                     for (var x = 0; x < src.Width; x++)
