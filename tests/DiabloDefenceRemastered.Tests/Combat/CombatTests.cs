@@ -299,6 +299,27 @@ public class CombatTests
         Assert.Equal(100f - 3 * 4f, t.Hero.Hp);
     }
 
+    // 길게 깔린 장판은 어디에 서 있어도 한 번씩만 맞고, 다 차오르기 전에는 다치지 않는다.
+    [Theory]
+    [InlineData(0f, 0f, true)]
+    [InlineData(100f, 30f, true)]
+    [InlineData(200f, 0f, true)]
+    [InlineData(100f, 60f, false)]
+    [InlineData(260f, 0f, false)]
+    public void Hazard_LongPool_RisesThenTicksAlongItsLength(float along, float aside, bool hit)
+    {
+        var t = Quiet(presentation: false);
+        var w = t.World;
+        w.Spawner.SpawnHazard(new HazardSpawn(null, t.Hero.Pos - new Vector2(along, aside), 30f, 2f, 0.5f, 4, Faction.Enemy, EntityId.None,
+            Span: new Vector2(200f, 0f), Rise: 0.5f));
+        t.Step(29);
+        Assert.Equal(100f, t.Hero.Hp);
+        t.Step(20);
+        Assert.Equal(hit ? 96f : 100f, t.Hero.Hp);
+        t.Step(110);
+        Assert.Equal(0, w.Hazards.LiveCount);
+    }
+
     [Fact]
     public void Telegraph_BlastAtEnd_HitsHeroInside()
     {

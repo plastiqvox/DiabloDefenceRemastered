@@ -414,7 +414,7 @@ public sealed class ProjectilesSystem : ISimSystem
     {
         if (p.Faction == Faction.Hero && p.ExplodeRadius > 0f) Explode(world, p, p.Pos);
         if (p.Def.OnEnd is { } onEnd) CombatSpawner.OnEndHazard(world, p, onEnd);
-        // 기생체가 뱉은 독은 장판 없이 터진 자국만 남긴다.
+        // 튄 독물과 뿌린 탄막은 장판 없이 터진 자국만 남긴다.
         if (Art.RotAcidMotion.Small(p.Def.Id)) world.Presentation.Cue(new CueEvent(world.Tick, CueKind.ProjectileLanded, p.Pos, p.Def, p.Owner));
         if (p.Faction == Faction.Hero && p.Def.Emit is { EndCount: > 0 } emit)
         {

@@ -11,7 +11,7 @@ namespace DiabloDefenceRemastered.Rendering;
 /// <summary>
 /// 바닥 예고 불빛(2026-11-15 "붉은 궤적이 여전히 그림판으로 그린 느낌", "바닥에서 붉은 불빛이 나는 느낌으로" — <c>GroundGlow.fx</c>).
 /// 예고(<see cref="GroundLight"/>) 하나에 둘레까지 넉넉한 사각형 하나 — 원은 반경 × <see cref="CircleSpill"/>, 막대는 폭 × <see cref="BarSpill"/>·끝으로 폭만큼 더.
-/// 셰이더가 돌 틈의 열기와 경계의 잉걸·낮은 불꽃을 계산한다(2026-12-23 — 이어진 테두리 선은 없음). 쓰는 곳: 빛 지도(필터 → 가산 — 둘레가 붉게 물듦), 7층 발광(바닥에서 올라오는 불빛).
+/// 셰이더가 돌 틈의 열기와 경계의 잉걸·낮은 불꽃을 계산한다(2026-12-23 — 이어진 테두리 선은 없음). 보스의 예고는 마법의 결(<see cref="WarningMagic"/>)마다 무늬와 색이 다르다(<see cref="WarningPalette"/>). 쓰는 곳: 빛 지도(필터 → 가산 — 둘레가 붉게 물듦), 7층 발광(바닥에서 올라오는 불빛).
 /// 셰이더를 못 읽으면 null(빛 지도는 예전 모양 텍스처로).
 /// </summary>
 public sealed class GroundGlowRenderer : IDisposable
@@ -70,15 +70,21 @@ public sealed class GroundGlowRenderer : IDisposable
         p["MatrixTransform"]?.SetValue(toTarget * Matrix.CreateOrthographicOffCenter(0, targetSize.X, targetSize.Y, 0, 0, -1));
         p["Time"]?.SetValue(time);
         p["Mode"]?.SetValue(filter ? 1f : 0f);
-        // 색이 다른 예고는 배치를 나눈다(색은 효과 값) — 보통 모두 붉은색이라 한 번
-        Rgb? current = null;
+        // 색이나 마법의 결이 다른 예고는 배치를 나눈다(둘 다 효과 값) — 보통 한 보스의 예고뿐이라 한두 번
+        (Rgb, WarningMagic)? current = null;
         var open = false;
         foreach (var g in lights)
         {
-            if (current != g.Color)
+            if (current != (g.Color, g.Magic))
             {
                 if (open) batch.End();
-                current = g.Color;
+                current = (g.Color, g.Magic);
+                var palette = WarningPalette.Of(g.Magic);
+                p["Magic"].SetValue((float)g.Magic);
+                p["CoreLow"].SetValue(palette.CoreLow);
+                p["CoreHigh"].SetValue(palette.CoreHigh);
+                p["FlameTip"].SetValue(palette.FlameTip);
+                p["FlameRoot"].SetValue(palette.FlameRoot);
                 p["Tint"]?.SetValue(new XnaVector3(g.Color.R / 255f, g.Color.G / 255f, g.Color.B / 255f));
                 batch.Begin(SpriteSortMode.Deferred, blend, SamplerState.LinearClamp, null, null, _effect);
                 open = true;
@@ -161,7 +167,8 @@ public sealed class GroundGlowRenderer : IDisposable
                 BossMarkKind.Wall => 9,
                 _ => g.Line ? 26 : Math.Clamp((int)(g.Size * .56f), 12, 88),
             };
-            var hue = g.Color.G > g.Color.R ? new Color(211, 255, 88) : new Color(255, 191, 83);
+            if (g.Magic == WarningMagic.Bile) count /= 2;   // 담즙은 기포가 끓으므로 떠오르는 방울은 드물다
+            var hue = WarningPalette.Of(g.Magic).Mote;
             for (uint i = 0; i < count; ++i)
             {
                 float a = StableHash.ToUnit(StableHash.Of(i, 51));

@@ -113,7 +113,7 @@ public sealed class PatternAbility : IAbilityPart
     {
         if (!CanBegin(ctx, slot)) return false;
         var self = ctx.Self;
-        self.Tactics?.Remember(Def.Id);
+        self.Tactics?.Remember(Def.Id, ctx.Tick);
         if (Def.HpOnce is not null) slot.Fired = true;
         if (Def.Cooldown is { } cd) slot.Cooldown = ctx.Cooldown(cd);
         action.Stage = 0;
@@ -140,6 +140,9 @@ public sealed class PatternAbility : IAbilityPart
             action.DashLength = rush.LengthFor(ctx.DistToHero);
         }
         if (Def.Telegraph is { Time: > 0f } tel) Telegraph(ctx, tel, action);
+        if (_actions is [.., Dash { Params.Swamp: not null } wade])
+            wade.Flood(ctx, action.Dir, action.DashLength, MathF.Max(Def.Telegraph?.Time ?? 0f,
+                ctx.EventTime(Clip, Def.EventFrame ?? 0) / MathF.Max(1e-3f, self.Anim.Rate)));
         if (self.Def.Id == "skeleton_king" && self.PhaseIdx > 0 && !self.TendrilBroken && Def.Id is "lash" or "venom")
             ctx.World.Presentation.Cue(new CueEvent(ctx.Tick, CueKind.ArkenEye, self.Pos, self.Def, self.Id));
         if (_committedShots && Def.Id == "piercing_shot")
@@ -298,6 +301,7 @@ public sealed class PatternAbility : IAbilityPart
     {
         // 체력 문턱 두 개를 연달아 넘을 때 첫 소환이 발동 전에 끊겼으면 다음 단계에서 다시 시도한다.
         if (why == InterruptReason.Phase && action.Stage == 0 && Def.HpOnce is not null) slot.Fired = false;
+        if (_actions is [.., Dash rush]) rush.Drain(ctx);
         if (action.Stage != 1) return;
         foreach (var i in _multi) _actions[i].Interrupt(ctx, ref action);
     }

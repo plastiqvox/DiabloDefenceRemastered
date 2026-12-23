@@ -3271,12 +3271,13 @@ public sealed class ShopState
 | `aim` | `hero` | `hero` 주인공 쪽 · `facing` 바라보는 쪽 · `fixed` 화면 남(0°)에서 `angle` |
 | `angle`·`offset` | 0 | 더하는 각(도). `offset` 은 "빈틈 조준"(고리16 = 11.25) 용 이름 |
 | `waves`·`interval` | 1 · 0 | 파도 수·간격(초). `waves > 1` 이면 여러 틱 동작 |
+| `delay` | 0 | 첫 파도를 늦추는 시간(초). 한 패턴의 여러 탄막을 엇갈려 낸다(여러 틱 동작). 예고 그림은 `delay` 가 0 인 탄막만 보인다 |
 | `turn` | 0 | 파도 k 에 더하는 각 = k × `turn`(나선) |
 | `reaim` | false | 참이면 파도마다 그 틱의 주인공 쪽을 기준으로(노린 연사) |
 | `range_to_hero` | null | `[a, b]` — `fan` 의 i번째 탄(왼쪽부터) 사거리 = 주인공까지 거리 × (a + (b − a) × i/(n − 1)), [40, 정의 사거리]로 자름(바닥액) |
 | `wall` | null | `shape: wall` 일 때 필수: `distance`(주인공에서 보스 쪽으로 줄까지), `width`, `spacing`, `gap`(빈 탄 수), `gap_range`(첫 빈틈 가운데 ± 범위), `gap_shift`(다음 파도 빈틈 이동 한도) |
 
-- **상태를 들고 다니지 않는다**: 파도 k(0부터)는 `ActionState.BeginTick + round(k × interval / Dt)` 틱에 나간다. `Begin` 이 파도 0 을 내고, `Tick` 은 "BeginTick 부터 지금 틱까지 나갈 차례가 된 파도" 를 낸다(한 틱에 둘 이상이면 차례로). 마지막 파도를 낸 틱에 Done.
+- **상태를 들고 다니지 않는다**: 파도 k(0부터)는 `ActionState.BeginTick + round((delay + k × interval) / Dt)` 틱에 나간다. `Begin` 이 (`delay` 가 없으면) 파도 0 을 내고, `Tick` 은 "BeginTick 부터 지금 틱까지 나갈 차례가 된 파도" 를 낸다(한 틱에 둘 이상이면 차례로). 마지막 파도를 낸 틱에 Done.
   그래서 한 패턴의 여러 `barrage` 가 같은 `ActionState` 로 **함께** 돈다(고리+나선 겹침 — ② 의 "여러 틱 동작" 규칙).
 - 기준 방향: `reaim` 이 아니면 `ActionState.Dir`(② — 이벤트 프레임에 그 틱 주인공 쪽으로 다시 씀), `reaim` 이면 그 파도 틱의 주인공 쪽. `aim: facing` 은 `Self.Facing`, `fixed` 는 각 그대로. 파도 k 의 각 = 기준 + `angle` + `offset` + k × `turn`.
 - 나오는 자리: `ring`·`fan` = 보스 발 + 방향 × 몸 반경. `wall` = 줄 가운데 C = 주인공(Begin 틱) − 기준 방향 × `distance`, 줄 방향 = 기준에 수직, 탄 j 자리 = C + 수직 × (j × spacing − width/2), 날아가는 방향 = 기준 방향(주인공 쪽).
@@ -3289,7 +3290,7 @@ public sealed class ShopState
 - 이벤트 프레임에서 동작을 `Begin` 하기 **전에** `action.BeginTick = Tick`, `action.Dir = DirToHero`(그 틱 주인공 쪽 — 예고 동안 주인공이 움직였으면 지금 자리를 노린다).
 - **여러 틱 동작 규칙**(6.5 "마지막에만" 을 바꿈): `barrage` 는 몇 개든 함께 돈다(Stage 1 에서 `MultiTick` 인 동작을 모두 `Tick`, 모두 Done 이면 끝). 상태를 쓰는 여러 틱 동작(`dash`·`teleport`)은 목록의 **마지막 하나**이고 그 패턴에 다른 여러 틱 동작이 없어야 한다(로딩 검사).
 - **시뮬레이션 예고 모양**(계약 — `TelegraphDef`): `{ "effect": "fx_warning_line", "time": 0.5, "shape": "line", "length": 160 }`. `shape` = `circle`(기본 — 지금처럼 보스 자리, 반경 = 첫 범위 동작 반경 또는 몸 반경 × 2) / `line`(보스 → 그 틱 주인공 쪽, 폭 = 몸 지름, 길이 = `length`(기본 160) — 마지막 동작이 `dash` 면 속도 × 시간).
-- **보스 화면 예고** — `BossWarningArt`가 현재 패턴의 첫 파도 방향과 생성 제한을 발사 코드에서 읽는다. 빈틈 벽은 난수를 뽑기 전에 생성선만 밝힌다. 돌진은 고정 방향과 접촉 반폭으로 표시한다. `Telegraph.BossWarning`이 있는 예약 폭발은 주인공 발 중심의 피격 경계까지 룬과 균열이 차오른다. 보스 순간이동에는 위험 원을 그리지 않는다.
+- **보스 화면 예고** — `BossWarningArt`가 현재 패턴의 첫 파도 방향과 생성 제한을 발사 코드에서 읽는다. 빈틈 벽은 난수를 뽑기 전에 생성선만 밝힌다. 돌진은 고정 방향과 접촉 반폭으로 표시한다. 담즙(`Bile`)의 돌진·탄·원 표시는 계산만 하고 그리지 않는다(`ShownOnBody`). 모르덴은 `RotfeastArt.TryHeave`가 준비하는 공격(`HeaveKind`)과 시각, 방향을 주고 `RotAcidArt.AddHeave`가 몸에서 그린다. 넓은 내려찍기의 담즙은 `TryFist`가 자세마다 잰 주먹 위치를 따라가고, 맨주먹 내려치기는 `TryHeave`가 거짓이라 아무 이펙트도 없다. 붙었을 때 둘 중 무엇을 쓸지는 `BossTactics.Crushes`가 직전 공격의 시작 틱으로 정한다. 내려찍은 효과 `fx_venom_crush`는 `FxSystem.Crushes`에 남아 `RotAcidArt.AddCrush`가 실제 피해 반경으로 그린다. 부식액 셰이더를 못 읽으면 바닥 표시로 돌아간다. `Telegraph.BossWarning`이 있는 예약 폭발은 주인공 발 중심의 피격 경계까지 룬과 균열이 차오른다. 보스 순간이동에는 위험 원을 그리지 않는다.
 - **탄막 예고 필수**(13.5-13 보탬): `barrage` 가 든 패턴은 `telegraph.time ≥ rules.enemies.barrage.telegraph_min`(0.4) — 없으면 로딩 오류(투사체라도 — 기획 12.6 v0.9.5).
 
 ③ **정해진 순서 `sequence`**(계약 — `EnemyDef.Sequence`·`PhaseDef.Sequence`, 새 형 `SequenceDef`):
@@ -3337,6 +3338,8 @@ public sealed class ShopState
 - 돌진하는 동안 `CollisionSystem.ResolveHero`에서 주인공과 돌진하는 적 사이의 밀어내기만 생략한다. 벽과 다른 적의 충돌은 유지한다. `DashBody.Step`이 직전 이동 선분(`ActionState.From`에서 현재 위치까지)과 목표 사이의 거리가 `Contact + 4` 이내이고 사선이 트였을 때 돌진당 한 번만 `DamageCause.Charge` 피해를 요청한다.
 - `dash` 새 매개변수: `chain`(1), `chain_pause`(0.45 — 둘째부터 이만큼 서서 줄 예고), `reaim`(true — 둘째부터 그때 주인공 쪽), `tail`(선택 `{ "projectile", "every": 48, "speed", "damage", "range" }` — 지난 꼬리 자리(`ActionState.Point`)에서 `every` 이상 움직였으면 양옆 ±90° 한 발씩, 생성 금지 규칙), `end_slam`(선택 `{ "radius", "damage", "effect" }` — **마지막** 돌진의 줄 예고가 시작되는 틱에 끝 자리 = `PlacementResolver.Throw(nav, 자리, 방향, speed × time, 몸 반경)` 에 원 예고 + `BlastSpec`, 예고 시간 = 남은 줄 예고 + `time` + 0.15).
 - `ActionState.Count`는 현재 돌진 순서, `Sub`는 줄 예고(0), 달리기(1), 회복(2), 후속타 준비(3)를 가리킨다. 둘째 돌진부터 `chain_pause` 동안 새 방향을 예고한다. 돌진이 벽에 막히면 해당 구간을 끝낸다. `stop_chain_on_block`이 켜져 있으면 남은 돌진과 후속타를 건너뛰고 바로 회복한다.
+- 모르덴의 2페이즈 `dash.splash`(`{ "projectile", "count", "speed", "damage", "range": [최소, 최대] }`)는 `swamp`와 함께만 쓴다. `Dash.Stride`(84px)마다 디딘 발이 독 장판 안이면 `SwampStep` 신호를 내고 같은 자리에서 `EnemyShots.FireClear`로 양옆에 나눠 쏜다. 방향과 거리는 보스 ID·틱의 `StableHash`로 정해 월드 난수를 쓰지 않는다. 탄이 끝나면 `ProjectileLanded`(Subject = 투사체 정의)를 내며 `FxSystem.Splats`가 자국만 그린다. 비행 높이는 `RotAcidMotion.SpatterHeight`로 계산하고 판정은 지면 좌표를 쓴다. 뿌리는 탄막 `pj_rot_shot`도 같은 자국 신호를 내며 높이만 `ShotHeight`로 따로 계산한다. 두 작은 탄은 한꺼번에 많이 떠서 점광원 대신 `RotAcid.fx`의 `Glow`로 바닥 빛만 더한다.
+- `commit_on_warning`은 여러 파도에도 쓸 수 있다. 예고에서 고정한 방향으로 남은 파도까지 쏟고 시야를 다시 묻지 않는다.
 - 모르덴의 2페이즈 `dash.trail`은 실제 이동 거리가 장판 지름에 닿을 때마다 `GroundHazard`를 남긴다. 돌아올 때 같은 소유자·그룹의 장판이 한 틱 간격보다 오래 남았고 중심 간 거리가 반경의 1.5배보다 가까우면 생성을 건너뛴다. `tail`과 동시에 지정할 수 없다.
 - 알(`EggClock`)은 `summon.egg`(`EggParams`)가 있을 때만 생긴다. `Summon`이 뿜는 틱·떨어지는 틱·깨기 시작하는 틱과 `WakeTick`을 정하고, `EnemyThinkSystem`이 틱을 지나며 `Emerging → Active`와 `EggLanded`·`EggHatched` 신호를 낸다. 기절·동결이면 남은 일정을 한 틱씩 민다. `WakeTick`에 `Egg`를 비우고 밀림 저항을 되돌린다. 피해로 죽은 알은 `DeathHooksSystem`이 `EggBurst`와 `CorpseSpawned.Egg`로 알린다.
 - 부패 기생체의 `spit`은 `PackTactics`가 24틱 간격으로 한 마리씩 허락하고, 소환한 보스의 현재 패턴에 `barrage`가 있으면 막는다(`HostSpraying`).
@@ -4933,7 +4936,8 @@ public sealed class ModuleContext
 // 적 쪽 생성 인자 (Sim/Contracts/Queries.cs)
 public readonly record struct EnemyProjectileSpawn(ProjectileDef Def, Vector2 Pos, Vector2 Dir, int Damage, EntityId Owner, EntityId Target = default, float Speed = 0f);
 public readonly record struct HazardSpawn(EffectRef? Effect, Vector2 Pos, float Radius, float Duration, float TickInterval, int TickDamage,
-                                          Faction From, EntityId Owner, BuffDef? Buff = null, float BuffDuration = 0f, string? CapGroup = null, int Cap = 0);
+                                          Faction From, EntityId Owner, BuffDef? Buff = null, float BuffDuration = 0f, string? CapGroup = null, int Cap = 0,
+                                          Vector2 Span = default, float Rise = 0f);   // Span = 긴 장판의 다른 끝까지(0 = 원), Rise = 피해 없이 차오르는 시간(Duration은 그 뒤부터)
 public readonly record struct BlastSpec(float Radius, int Damage, EffectRef? Effect = null, float Knockback = 0f, ShakeDef? Shake = null);   // Radius 0 = 폭발 없음
 public readonly record struct TelegraphSpawn(EffectRef? Effect, TelegraphShape Shape, Vector2 Pos, Vector2 End, float Size, float Time,
                                              Faction From, EntityId Owner, BlastSpec Blast = default);

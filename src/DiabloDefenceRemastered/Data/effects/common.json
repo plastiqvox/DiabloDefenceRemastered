@@ -82,9 +82,9 @@
       "light": { "fx": "poison", "color": [120, 230, 90], "radius_mul": 1.5 } },
     { "id": "fx_poison_hit", "sprite": "d2_poisonsparks", "frames": [1, 31], "loop": false, "frame_time": 0.02, "scale": 0.5, "blend": "additive",
       "light": { "fx": "poison", "color": [120, 230, 90], "radius_mul": 2.5, "duration": 0.25 } },
-    // 모르덴의 돌진 후 충격음이 포식·소환·독 주문에서 재생되지 않도록 분리한다.
+    // 모르덴의 돌진 후 충격음이 포식·소환·독 주문에서 재생되지 않도록 분리한다. 그림은 바닥에 고인 담즙이 튀는 것(RotAcidArt.AddCrush)이고, 스프라이트는 셰이더를 못 읽을 때만 쓴다.
     { "id": "fx_venom_crush", "sprite": "d2_poisonsparks", "frames": [1, 31], "loop": false, "frame_time": 0.02, "scale": 0.5, "blend": "additive",
-      "light": { "fx": "poison", "color": [120, 230, 90], "radius_mul": 2.5, "duration": 0.25 } },
+      "light": { "color": [120, 230, 90], "radius_mul": 2.5, "duration": 0.25 } },
     // 냉기 주문과 하이드라
     { "id": "fx_blizzard", "sprite": "d2_icestormfall", "frames": [1, 6], "loop": true, "frame_time": 0.06, "scale": 0.8, "tint": [100, 170, 255], "blend": "additive",
       "scatter": { "per_radius": 22, "min": 4 }, "light": { "fx": "frost", "color": [100, 150, 255], "radius_mul": 1.4, "intensity": 0.4 } },
@@ -103,10 +103,10 @@
       "light": { "color": [255, 135, 40], "radius_mul": 1.6, "duration": 0.22, "intensity": 0.48 } },
     { "id": "fx_soul_impact", "procedural": "soul_impact", "tint": [255, 58, 48],
       "light": { "color": [248, 45, 42], "radius_mul": 2.1, "duration": 0.26, "intensity": 0.62 } },
-    { "id": "fx_royal_sentence", "procedural": "royal_sentence", "tint": [255, 61, 35],
-      "light": { "fx": "embers", "color": [255, 56, 32], "radius_mul": 1.85, "duration": 0.58, "intensity": 1.15 } },
-    { "id": "fx_royal_judgment", "procedural": "royal_judgment", "tint": [255, 94, 37],
-      "light": { "fx": "embers", "color": [255, 65, 28], "radius_mul": 1.45, "duration": 0.72, "intensity": 1.4 } },
+    { "id": "fx_royal_sentence", "procedural": "royal_sentence", "tint": [255, 34, 52],
+      "light": { "fx": "embers", "color": [240, 28, 46], "radius_mul": 1.85, "duration": 0.58, "intensity": 1.15 } },
+    { "id": "fx_royal_judgment", "procedural": "royal_judgment", "tint": [255, 44, 60],
+      "light": { "fx": "embers", "color": [240, 30, 48], "radius_mul": 1.45, "duration": 0.72, "intensity": 1.4 } },
     // 우두머리는 오라를 몸에 두르고 버프를 받은 적은 같은 색을 낮게 두른다.
     { "id": "fx_aura_might", "procedural": "enemy_aura", "loop": true, "tint": [255, 90, 70] },
     { "id": "fx_aura_defiance", "procedural": "enemy_aura", "loop": true, "tint": [120, 200, 255] },

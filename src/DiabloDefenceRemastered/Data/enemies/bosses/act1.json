@@ -28,30 +28,52 @@
         { "type": "ground_hazard", "trigger": "cooldown", "cooldown": 8.0, "effect": "fx_poison_pool", "radius": 64, "duration": 4.0,
           "tick": 0.5, "damage": 6, "cap_group": "poison", "cap": 20 } ],
       "patterns": [
-        // 내려치기: 사거리(몸 반경 합 + 16) 안, 1.6s — 단일 대상이라 예고 없음(공격 그림이 예고)
+        // 붙었을 때의 이지선다(2026-12-23 사용자 "이지선다 느낌으로 몸에서의 전조로"): 같은 주먹 치켜들기로 시작하고, 주먹에 담즙이 엉기는지로 갈린다. 바닥 표시는 둘 다 없다.
+        // 내려치기(맨주먹): 사거리(몸 반경 합 + 16) 안, 1.6s — 빠르고 좁다. 한 발만 물러나면 된다.
         { "id": "slam", "range_band": [0, 52], "cooldown": 1.6, "clip": "attack",
           "actions": [ { "type": "melee_slam", "damage": 20, "knockback": 30 } ] },
-        // 바닥액 뿌리기(기획 9.4 V20 — v0.9.5 첫 값): 또렷이 보임·거리 52~360·6s, 5갈래 예고 0.5s → 공격 그림 타격 프레임에 독 덩어리 5발 70°, 150px/s, 맞으면 10.
+        // 담즙 내려찍기: 0.72s 동안 머리 위에서 멈췄다가 반경 94 로 터진다. 돌진 끝의 내려찍기(follow_up)와 같은 공격이라 수치도 같다. 예고 원은 자동 회피만 읽는다.
+        // 공격을 하나 마칠 때마다 다음 주먹을 절반 확률로 새로 정한다(BossTactics.Crushes).
+        { "id": "crush", "range_band": [0, 70], "cooldown": 3.5, "clip": "attack",
+          "telegraph": { "effect": "fx_warning_circle", "time": 0.72 },
+          "actions": [ { "type": "melee_slam", "radius": 94, "damage": 16, "knockback": 32,
+                         "impact": "fx_venom_crush", "shake": { "px": 3, "duration": 0.18 } } ] },
+        // 바닥액 뿌리기(기획 9.4 V20 — v0.9.5 첫 값): 또렷이 보임·거리 52~360·6s, 0.5s 동안 담즙을 배로 빨아올림(바닥 표시 없음) → 공격 그림 타격 프레임에 독 덩어리 5발 70°, 150px/s, 맞으면 10.
         // 덩어리마다 날아갈 거리 = 주인공까지 × 0.7·0.85·1.0·1.15·1.3(40~360), 떨어진 자리마다 장판(pj_rot_glob 의 on_end — 묶음 rot_glob 동시 8, 발밑 웅덩이와 따로)
+        // 2026-12-23 "뿌릴 때 탄막 액션": 덩어리 뒤로 작은 탄 부채(5발 72°)가 한쪽에서 다른 쪽으로 훑는다(4번, 9°씩 — 18° 빈틈의 가운데를 다음 부채가 지난다).
         { "id": "spit", "range_band": [52, 360], "cooldown": 6.0, "clip": "attack", "clear_sight": true,
           "telegraph": { "effect": "fx_warning_line", "time": 0.5, "shape": "line" },
           "actions": [ { "type": "barrage", "commit_on_warning": true, "shape": "fan", "projectile": "pj_rot_glob", "count": 5, "arc": 70, "speed": 150, "damage": 10,
-                         "range_to_hero": [0.7, 1.3] } ] },
+                         "range_to_hero": [0.7, 1.3] },
+                       { "type": "barrage", "commit_on_warning": true, "shape": "fan", "projectile": "pj_rot_shot", "count": 5, "arc": 72, "angle": -13.5, "speed": 130, "damage": 6,
+                         "delay": 0.26, "waves": 4, "interval": 0.26, "turn": 9 } ] },
         { "id": "belly_rush", "range_band": [95, 315], "preferred_range": [165, 290], "cooldown": 8.5, "clear_sight": true, "clip": "attack",
           "telegraph": { "effect": "fx_warning_line", "time": 0.85, "shape": "line" },
           "actions": [ { "id": "rush", "type": "dash", "speed": 345, "time": 0.65, "overrun": 88, "turn_degrees": 32, "damage": 22, "recovery": 1.45,
                          "follow_up_time": 0.72, "follow_up": { "radius": 94, "damage": 16, "knockback": 32,
                            "impact": "fx_venom_crush", "shake": { "px": 3, "duration": 0.18 } } } ] },
+        // 사방 분사: 고리 10발이 파도마다 12° 돌아가는 나선 7번. 장판은 남기지 않는다. 속도와 간격은 기획 38.1(둘레 탄 100~125, 80px 에서 25px 이상)을 따른다.
         { "id": "belly_spray", "range_band": [52, 285], "preferred_range": [53, 135], "cooldown": 10, "clear_sight": true, "clip": "attack",
           "telegraph": { "effect": "fx_warning_circle", "time": 1.05 },
-          "actions": [ { "type": "barrage", "commit_on_warning": true, "shape": "ring", "projectile": "pj_rot_glob", "count": 8, "speed": 138,
-                         "damage": 8, "range_to_hero": [0.9, 1.15] } ] } ],
+          "actions": [ { "id": "spray", "type": "barrage", "commit_on_warning": true, "shape": "ring", "projectile": "pj_rot_shot", "count": 10, "speed": 110,
+                         "damage": 6, "waves": 7, "interval": 0.24, "turn": 12 } ] } ],
       "phases": [
         { "id": "ruptured", "hp_below": 0.5, "voice": true, "speed": 51, "glow": { "color": [182, 205, 60], "alpha": 0.3 },
           "shake": { "px": 3, "duration": 0.25 },
-          "patch": { "belly_rush": { "cooldown": 9.5, "actions_patch": {
+          // 배가 터진 뒤에는 돌진을 예고하는 동안 길바닥에서 독늪이 솟아오르고(swamp), 다 차면 그 위를 첨벙이며 달린다.
+          // 늪 반경 26 = 돌진에 닿는 폭(닿음 거리 40 − 주인공 반경 14). 주인공을 따라 늪 밖으로 꺾인 자리에만 trail 웅덩이가 이어진다.
+          // 터진 배에서는 서로 반대로 도는 나선 둘이 엇갈려 쏟아져 꽃무늬로 퍼진다.
+          "patch": { "belly_spray": {
+            "actions_patch": { "spray": { "count": 8, "interval": 0.3, "turn": 11 } },
+            "actions_add": [ { "id": "counter", "type": "barrage", "commit_on_warning": true, "shape": "ring", "projectile": "pj_rot_shot", "count": 8, "speed": 110,
+                               "damage": 6, "angle": 22.5, "delay": 0.15, "waves": 7, "interval": 0.3, "turn": -11 } ] },
+            "belly_rush": { "cooldown": 9.5, "actions_patch": {
             "rush": { "chain": 2, "chain_pause": 0.72, "stop_chain_on_block": true, "damage": 19,
                       "telegraph": { "effect": "fx_warning_line", "time": 0.72, "shape": "line" },
+                      "swamp": { "effect": "fx_poison_pool", "radius": 26, "duration": 2.4, "tick": 0.5,
+                                 "damage": 3, "cap_group": "rot_trail", "cap": 8 },
+                      // 늪을 디딜 때마다(84px) 양옆으로 튀는 독물. 맞으면 5, 바닥에 떨어지면 자국만 남고 장판은 없다.
+                      "splash": { "projectile": "pj_rot_spatter", "count": 8, "speed": 225, "damage": 5, "range": [60, 185] },
                       "trail": { "effect": "fx_poison_pool", "radius": 30, "duration": 2.4, "tick": 0.5,
                                  "damage": 3, "cap_group": "rot_trail", "cap": 8 } } } } },
           "add": [ { "id": "rupture", "hp_once": 0.5, "clip": "special", "event_frame": 7,
@@ -209,10 +231,18 @@
       "radius": 6, "hero_hit_radius": 6, "speed": 150, "range": 360, "blocked_by_obstacles": true, "pierce": 1,
       "on_end": { "effect": "fx_poison_pool", "radius": 32, "duration": 5.0, "tick": 0.5, "damage": 5, "cap_group": "rot_glob", "cap": 8 },
       "light": { "fx": "poison", "color": [171, 158, 79], "radius": 77, "intensity": 0.17, "height": 36 } },
+    // 모르덴이 독늪을 첨벙일 때 튀는 독물: 바닥에서 솟아 짧은 포물선으로 떨어진다. 소리는 첨벙이는 걸음이 낸다.
+    { "id": "pj_rot_spatter", "sprite": "fireba", "scale": 0.45, "tint": [118, 114, 49], "blend": "alpha",
+      "radius": 5, "hero_hit_radius": 6, "speed": 225, "range": 185, "blocked_by_obstacles": true, "pierce": 1,
+      "light": { "fx": "poison", "color": [171, 158, 79], "radius": 44, "intensity": 0.10, "height": 18 } },
     // 기생체가 뱉는 독 방울: 치켜든 입에서 완만하게 떨어진다. 장판은 없다.
     { "id": "pj_larva_spit", "sprite": "fireba", "scale": 0.4, "tint": [118, 114, 49], "blend": "alpha",
       "radius": 4, "hero_hit_radius": 6, "speed": 165, "range": 190, "blocked_by_obstacles": true, "pierce": 1,
-      "light": { "fx": "poison", "color": [171, 158, 79], "radius": 38, "intensity": 0.08, "height": 14 } }
+      "light": { "fx": "poison", "color": [171, 158, 79], "radius": 38, "intensity": 0.08, "height": 14 } },
+    // 모르덴이 뿌리는 탄막: 배 높이에서 쏟아져 바닥을 스치듯 튀며 나아간다. 사거리 295 = (떨어짐 0.28s + 0.4s × 6번) × 110px/s.
+    { "id": "pj_rot_shot", "sprite": "fireba", "scale": 0.45, "tint": [118, 114, 49], "blend": "alpha",
+      "radius": 5, "hero_hit_radius": 6, "speed": 110, "range": 295, "blocked_by_obstacles": true, "pierce": 1,
+      "light": { "fx": "poison", "color": [171, 158, 79], "radius": 44, "intensity": 0.10, "height": 18 } }
   ],
   "drop_tables": [
     // 액트 보스 드롭(기획 11.7 v0.9 금화 경제·9.5): 정예 상자(3회 강화) + 금화 100. 마지막 액트(지금 액트 1)면 승리로 끝나 줍지 않는다 — 계단이 생기는 단계 3 에서 쓰인다

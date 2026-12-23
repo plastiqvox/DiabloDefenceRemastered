@@ -117,7 +117,7 @@ public sealed class BossRoomScenarioTests(ITestOutputHelper output)
         var kit = EnemyKit.Build(king, 0, []);                                    // 순서 ID 가 목록에 없으면 여기서 예외
         Assert.True(kit.Count <= 12);
         Assert.Equal(1, kit.Count);
-        foreach (var id in new[] { "pj_sk_orb", "pj_sk_orb_big", "pj_ash_arrow", "pj_rot_glob" })
+        foreach (var id in new[] { "pj_sk_orb", "pj_sk_orb_big", "pj_ash_arrow", "pj_rot_glob", "pj_rot_spatter", "pj_rot_shot" })
             Assert.Equal(6f, defs.Projectiles.Get(id).HeroHitRadius);
         Assert.Equal(("rot_glob", 8, 32f, 5f), (defs.Projectiles.Get("pj_rot_glob").OnEnd!.CapGroup, defs.Projectiles.Get("pj_rot_glob").OnEnd!.Cap,
                                                defs.Projectiles.Get("pj_rot_glob").OnEnd!.Radius, defs.Projectiles.Get("pj_rot_glob").OnEnd!.Duration));

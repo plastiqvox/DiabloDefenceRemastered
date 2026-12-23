@@ -130,8 +130,9 @@ public sealed class HazardsSystem : ISimSystem
     {
         var hero = world.Hero;
         if (hero.Dead || h.TickDamage <= 0f) return;
-        if (Vector2.Distance(hero.Pos, h.Pos) > h.Radius + hero.Radius) return;
-        if (!world.Nav.ProjectileLineClear(h.Pos, hero.Pos)) return;
+        var origin = h.Nearest(hero.Pos);
+        if (Vector2.Distance(hero.Pos, origin) > h.Radius + hero.Radius) return;
+        if (!world.Nav.ProjectileLineClear(origin, hero.Pos)) return;
         world.Damage.ToHero(h.Owner, h.TickDamage, default, 0f, DamageFlags.FromHazard, DamageCause.Hazard);
     }
 

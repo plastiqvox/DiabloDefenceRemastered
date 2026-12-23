@@ -579,8 +579,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _meteors?.DrawFloor(batch, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), floorMask, cam, world.ViewSize, _worldRT);
         _enemyMagic.Draw(batch, prim, toTarget, new Int2(_worldRT!.Width, _worldRT.Height),
             _shaderLight?.GroundRT, cam, world.ViewSize, (f.StageTick + _alphaInterp) * World.Dt, vista?.Edge ?? default);
-        _rotAcid?.Draw(batch, prim.Pixel, toTarget, new Int2(_worldRT!.Width, _worldRT.Height),
-            _shaderLight?.GroundRT, _light.LightRT, cam, world.ViewSize, (f.StageTick + _alphaInterp) * World.Dt, _room, _arena?.Iso);
+        _rotAcid?.Draw(batch, prim.Pixel, toTarget, _worldRT!,
+            _shaderLight?.GroundRT, _shaderLight?.NormalRT, _light.LightRT, cam, world.ViewSize, (f.StageTick + _alphaInterp) * World.Dt, _room, _arena?.Iso);
         // 입체 불(2026-12-02 — 파이어 월): 빛 곱한 뒤 스스로 빛남, 방 깊이·바닥 y 버퍼로 가림
         _volumeFire?.Draw(batch, prim.Pixel, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), _room is not null ? DepthRead : null, _room is not null ? _arena?.Iso : null,
             _shaderLight?.GroundRT, cam, world.ViewSize, (f.StageTick + _alphaInterp) * World.Dt, _fireWall, _worldRT);
@@ -1200,6 +1200,11 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         if (e.IsAlive)
             _skillArt.Draw(batch, f, e, marks, a, fogA, pose, bossPattern,
                 _room is null ? 0f : Math.Clamp(draw.Y / 4096f, 1e-5f, 1f));
+        if (_rotAcid is not null && RotfeastArt.TryHeave(new(w, e), out var heave))
+        {
+            var u = _rotAcid.AddHeave(f, e, heave, draw, pose, a, _alphaInterp);
+            _glows.Add(new GlowDraw(tex, src, dest, new Rgb(170, 200, 48), a * u * u * (0.26f + 0.08f * MathF.Sin(heave.Time * 38f))));
+        }
         // 흩어진 수의에 온전한 몸의 윤곽과 그림자가 남지 않게 한다.
         if (bride && OssuarySkillArt.Veil(e, w.Tick) > 0f) return;
         var status = default(RimLight.Affliction);
@@ -1393,6 +1398,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var tint = Mul(def.Tint, hz.Tint);
             var hydra = def.Id == HydraPose.EffectId;
             var meteor = def.Id == MeteorArt.FissureId;
+            var links = (int)MathF.Ceiling(hz.Span.Length() / MathF.Max(1f, hz.Radius));   // 길게 깔린 장판은 원을 이어 놓는다
             if (meteor) _meteors?.AddIgnitions(f, hz, _alphaInterp, _volumeFire);
             var pulse = meteor && _meteors is not null
                 ? _meteors.AddGround(hz, pos, _alphaInterp, _shaderLight is not null && _arena is not null) : 0f;
@@ -1428,7 +1434,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                         _volumeFire.Hydra.Add(f, hz, pos, age + _alphaInterp * World.Dt, atkAge + _alphaInterp * World.Dt,
                             d.Texture, d.Src, d.Dest);
                 }
-                else DrawEffectSprite(batch, f, show, showAge, pos, scale, tint, hz.Turret ? hz.Facing : Vector2.Zero, 0);
+                else
+                    for (var i = 0; i <= links; i++)
+                        DrawEffectSprite(batch, f, show, showAge, pos + hz.Span * (i / MathF.Max(1f, links)), scale, tint, hz.Turret ? hz.Facing : Vector2.Zero, 0);
             }
             if ((!hydra || _volumeFire is null) && def.Id != FireWallSpan.EffectId && def.Light is { } light)
             {
@@ -1448,11 +1456,17 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                     FloorStamp(f, _scratch, pos, light.Color, EffectStampGain * light.Intensity);
                 }
             }
-            f.Shapes.Add(new ShapeDraw(prim.Circle, new Rectangle(0, 0, prim.Circle.Width, prim.Circle.Height),
-                                       new RectF(pos.X - hz.Radius, pos.Y - hz.Radius, pos.X + hz.Radius, pos.Y + hz.Radius), pos, 1f, false, false, FogShape: true));
+            for (var i = 0; i <= links; i++)
+            {
+                var at = pos + hz.Span * (i / MathF.Max(1f, links));
+                f.Shapes.Add(new ShapeDraw(prim.Circle, new Rectangle(0, 0, prim.Circle.Width, prim.Circle.Height),
+                                           new RectF(at.X - hz.Radius, at.Y - hz.Radius, at.X + hz.Radius, at.Y + hz.Radius), at, 1f, false, false, FogShape: true));
+            }
         }
-
+        _rotAcid?.AddSplashes(Fx.Splashes, tick + _alphaInterp);
         _rotAcid?.AddSplats(Fx.Splats, tick + _alphaInterp);
+        foreach (var c in Fx.Crushes)
+            _rotAcid?.AddCrush(f, c.Pos, c.Radius + w.Hero.Radius, (tick + _alphaInterp - c.Tick) * World.Dt, (uint)c.Tick);
 
         _bossMarks.Clear();
         foreach (var t in w.Telegraphs.Items)
@@ -1477,9 +1491,17 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             // 바닥 위 평면 칠 대신 빛 지도에 붉은 빛으로(2026-11-15 "붉은 궤적도 붉은 조명처럼", "바닥 메쉬에 맞게 3d로") — 바닥 무늬가 붉게 비침. 판정 모양은 그대로
             var blast = t.BossWarning && t.Shape == TelegraphShape.Circle;
             var radius = blast ? t.Blast.Radius + w.Hero.Radius : t.Size;
+            // 폭발은 소유자가 먼저 죽어도 남으므로 터질 효과로 마법의 결을 고른다
+            var burst = t.Blast.Effect?.Effect.Def.Procedural;
+            var magic = burst switch
+            {
+                EnemyMagic.SentenceEffect => WarningMagic.Curse,
+                AshRainArt.Burst => WarningMagic.AshFire,
+                _ => WarningMagic.Ember,
+            };
             f.GroundLights.Add(blast
-                ? new GroundLight(false, t.Pos, t.End, radius, t.Progress, new Rgb(255, 77, 32), 0.8f, BossMarkKind.Blast,
-                    RoyalSeal: t.Blast.Effect?.Effect.Def.Procedural == EnemyMagic.SentenceEffect)
+                ? new GroundLight(false, t.Pos, t.End, radius, t.Progress, WarningPalette.Of(magic).Floor, 0.8f, BossMarkKind.Blast,
+                    RoyalSeal: burst == EnemyMagic.SentenceEffect, Magic: magic)
                 : new GroundLight(t.Shape != TelegraphShape.Circle, t.Pos, t.End, radius, t.Progress, color, baseAlpha * TelegraphLight));
             if (t.Shape == TelegraphShape.Circle)
             {
@@ -1500,19 +1522,19 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         }
         foreach (var m in _bossMarks)
         {
+            if (_rotAcid is not null && BossWarningArt.ShownOnBody(m)) continue;
+            var floor = WarningPalette.Of(m.Magic).Floor;
             if (m.Kind == BossMarkKind.Lance)
             {
                 // 처음부터 최종 판정 폭을 알리고 활 앞의 광원도 함께 달군다.
                 f.GroundLights.Add(new GroundLight(true, m.From, m.To, m.Size, m.Progress,
-                    new Rgb(255, 70, 21), 1f, m.Kind));
-                f.ShortLights.Add(new PointLight(m.From, 60f + 50f * m.Progress, new Rgb(255, 113, 37),
+                    floor, 1f, m.Kind, Magic: m.Magic));
+                f.ShortLights.Add(new PointLight(m.From, 60f + 50f * m.Progress, floor,
                     .14f + .8f * m.Progress * m.Progress, 23f));
                 continue;
             }
-            var dash = m.Kind == BossMarkKind.Dash;
             f.GroundLights.Add(new GroundLight(m.Kind != BossMarkKind.Blast, m.From, m.To, m.Size, m.Progress,
-                m.Poison ? new Rgb(176, 193, 62) : dash ? new Rgb(255, 58, 28) : new Rgb(255, 88, 39),
-                dash ? 0.78f : 1.05f, m.Kind));
+                floor, m.Kind == BossMarkKind.Dash ? 0.78f : 1.05f, m.Kind, Magic: m.Magic));
         }
     }
 
@@ -2731,6 +2753,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         {
             if (fx.Event.Def.Light is not { } light) continue;
             if (_enemyMagic.AddImpact(f, fx, light, _alphaInterp)) continue;
+            if (_rotAcid is not null && fx.Event.Def.Id == RotAcidMotion.CrushId) continue;   // 튀는 담즙과 함께 AddCrush 가 비춘다
             if (_fireball?.AddImpactLights(f, fx, _alphaInterp) == true) continue;
             if (TeleportArt.IsTarget(fx.Event.Def))
             {
@@ -4214,6 +4237,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 continue;
             }
             if (def.Sprite is null || _iceCrystals?.Replaces(fx.Event) == true) continue;
+            if (_rotAcid is not null && def.Id == RotAcidMotion.CrushId) continue;
             var age = (f.StageTick - fx.Event.Tick) * World.Dt;
             var tint = Mul(def.Tint, fx.Event.Tint == default ? Rgb.White : fx.Event.Tint);
             CollectEffect(def, age, fx.Event.Pos, fx.Scale, tint, fx.Event.Dir, 0, def.Blend == BlendKind.Additive ? _additive : _alpha7);
@@ -4579,9 +4603,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 if (weak) text += n.Crit ? "!!" : "!";
                 var size = crit ? CritNumberSize * (1f + CritPop * MathF.Max(0f, 1f - age / CritPopTicks)) : 14f;
                 var color = n.ToHero ? new Rgb(255, 70, 60) : n.Crit ? new Rgb(255, 210, 60) : Rgb.White;
-                if (weak) color = n.WeakPoint == WeakPoint.Belly ? new Rgb(235, 247, 109) : new Rgb(255, 131, 92);
+                if (weak) color = new Rgb(255, 131, 92);
                 var p = DamageNumberPool.DrawPos(n, age) - f.Camera;
-                if (weak) p += new Vector2(18, n.WeakPoint == WeakPoint.Tendril ? -73 : -38);
+                if (weak) p += new Vector2(18, -73);
                 var m = _ui.MeasureText(text, size);
                 var at = new Vector2(p.X - m.X * 0.5f, p.Y - 40f - (crit ? 6f : 0f));
                 if (crit)

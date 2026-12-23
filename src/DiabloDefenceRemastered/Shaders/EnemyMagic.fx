@@ -149,7 +149,7 @@ float4 SoulPS(VSOut i) : COLOR0
     return float4(lerp(tail,orb,shell),lerp(0.55*mist*trail,1,shell));
 }
 
-// 심판의 낙인. p의 원점은 예고 중심, 1은 붉은 원의 반경. 충격파와 솟는 혼령을 한 번에 그린다.
+// 심판의 낙인. p의 원점은 예고 중심, 1은 예고 원의 반경. 충격파와 솟는 혼령을 한 번에 그린다.
 float4 SentencePS(VSOut i) : COLOR0
 {
     // 외벽 아래 합성한 석축에는 바닥 깊이가 없다. 원경과 동일한 경계에서 자른다.
@@ -167,15 +167,15 @@ float4 SentencePS(VSOut i) : COLOR0
 
     // 판정 직후부터 밝은 금이 퍼지고 바깥쪽부터 재로 흩어진다.
     float wave = saturate(.28 + t*3.1);
-    float edge = abs(r - wave + (n.g-.5)*.11 + (fine.g-.5)*.041);
-    float shock = (exp(-edge*60) + .29*exp(-edge*14)) * (1-smoothstep(.12,.44,t));
+    float edge = abs(r - wave + (n.g-.5)*.30 + (fine.g-.5)*.12);
+    float shock = (.62*exp(-edge*26)*smoothstep(.34,.66,fine.b*.6+n.r*.4) + .30*exp(-edge*10)) * (1-smoothstep(.12,.44,t));
     float seal = (1-smoothstep(.86,1.02,r)) * (1-smoothstep(.04,.54,t));
     float angle = atan2(p.y,p.x+.00001);
     float cracks = abs(sin(angle*6 + 2.4*n.g + .95*fine.g)) * r;
-    float flare = seal * (exp(-cracks*19) + exp(-r*4));
-    float3 color = float3(.82,.29,.105)*shock + float3(.98,.42,.16)*flare + float3(.14,.012,.028)*seal;
+    float flare = seal * (exp(-cracks*15)*smoothstep(.40,.72,fine.b+.18*n.r) + .8*exp(-r*4));
+    float3 color = float3(.92,.20,.23)*shock + float3(1,.24,.27)*flare + float3(.14,.008,.020)*seal;
 
-    // 붉은 막이 찢어지며 위로 휘감긴다. 뿌리부터 옅어지고 끝이 한 박자 늦게 사라진다.
+    // 핏빛 막이 찢어지며 위로 휘감긴다. 뿌리부터 옅어지고 끝이 한 박자 늦게 사라진다.
     float h = -p.y;
     float head = .39 + rise*1.49 + (n.b-.5)*1.17 + (fine.g-.5)*.41;
     float body = smoothstep(-.23,.05,h) * (1-smoothstep(head-.46,head,h))
@@ -185,9 +185,9 @@ float4 SentencePS(VSOut i) : COLOR0
     float w = .43 - .18*saturate(h*.6) + (n.g-.5)*.48;
     float smoke = (1-smoothstep(w-.12,w+.19,x)) * body;
     float stream = abs(n.b+.29*fine.r-.68);
-    float flame = smoke * (.34*exp(-x*6) + .85*exp(-stream*21) + .74*exp(-abs(x-w)*22));
+    float flame = smoke * (.30*exp(-x*6) + .55*exp(-stream*13)*smoothstep(.30,.70,fine.g) + .20*exp(-abs(x-w)*12) + .24*smoothstep(.42,.74,fine.b));
     float core = exp(-x*23)*body*(1-smoothstep(.05,.46,t));
-    color += float3(.062,.009,.022)*smoke + float3(.92,.127,.074)*flame + float3(.95,.74,.44)*core;
+    color += float3(.13,.008,.022)*smoke + float3(.90,.048,.085)*flame + float3(1,.62,.62)*core;
     float alpha = saturate(.47*seal + .33*shock + .76*smoke);
     // 같은 자리에 선 캐릭터의 윤곽을 남긴다.
     float cover = abs(ground-i.World.z)<2 && h>.08 ? .28 : 1;
@@ -223,11 +223,12 @@ float4 JudgmentPS(VSOut i) : COLOR0
     float branch = abs(sin(ray*2.0 + r*8 + stone.b*4))*r;
     float fissure = exp(-split*33) + .53*exp(-branch*45)*smoothstep(.32,.7,grit.b);
     float heat = saturate(1.3 - t*1.32 + (ash.r-.5)*1.3);
-    float cracks = inside * (fissure + .28*exp(-split*9)) * heat * smoothstep(.02,.14,r);
+    float torn = smoothstep(.36,.68,grit.b*.6+stone.b*.4);
+    float cracks = inside * (fissure*(.16+.84*torn) + .22*exp(-split*7)) * heat * smoothstep(.02,.14,r);
     float front = 1 - .88*pow(saturate(1-t*4.1),2);
     float d = abs(r - front + rough);
     float wave = (exp(-d*64) + .37*exp(-d*14)) * (1-smoothstep(.15,.43,t));
-    float rim = (exp(-edge*86)+.42*exp(-edge*20)) * (1-smoothstep(.16,.56,t));
+    float rim = (exp(-edge*70)+.36*exp(-edge*15)) * (.22+.78*smoothstep(.34,.66,ash.g*.55+grit.r*.45)) * (1-smoothstep(.16,.56,t));
     float plume = exp(-abs(r-front+rough*2)*8) * smoothstep(.29,.77,ash.g+.24*grit.g);
     float fire = plume * smoothstep(.44,.82,ash.b+.26*grit.r) * heat;
     // 충격으로 튀는 파편은 각도마다 다른 속도로 날아가다가 꺼진다.
@@ -236,11 +237,12 @@ float4 JudgmentPS(VSOut i) : COLOR0
     float travel = saturate(t*(1.5+rand));
     float2 spark = float2((frac(sector)-.5)*r, r-(.44+.76*rand)*travel*(2-travel));
     float sparks = DotMask(spark/float2(.064,.012+.043*(1-travel))) * (1-travel) * smoothstep(.02,.12,t);
-    float3 col = float3(1,.65,.28)*(wave+flash*exp(-r*5)*1.7)
-               + float3(1.7,1.1,.46)*sparks
-               + float3(1,.28,.065)*(rim+cracks)
-               + float3(.68,.048,.012)*(fire+.38*inside*flash+.16*plume)
-               + float3(.10,.032,.042)*plume;
+    float3 col = float3(1,.42,.44)*(wave+flash*exp(-r*5)*1.7)
+               + float3(1.7,.78,.78)*sparks
+               + float3(1,.075,.12)*(rim+cracks)
+               + float3(.66,.018,.045)*(1.25*fire+.38*inside*flash+.34*plume)
+               + float3(.24,.010,.026)*inside*heat*smoothstep(.36,.72,ash.b*.6+ash.r*.4)
+               + float3(.10,.026,.036)*plume;
     float opacity = saturate(.37*inside*heat + .36*plume + .36*wave);
     float cover = abs(ground-i.World.z)<2 && p.y<-.04 ? .23 : 1;
     return float4(col,opacity) * (cover * fade * outside);

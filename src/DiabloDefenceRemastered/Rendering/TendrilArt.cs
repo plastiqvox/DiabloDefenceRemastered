@@ -373,10 +373,12 @@ internal sealed partial class TendrilArt : IDisposable
 
     public void DrawVenom(SpriteBatch batch, Primitives prim)
     {
+        // 쏘는 방향을 바닥에 긋지 않으므로 이 독주머니가 예고다. 어두운 방에서도 먼저 눈에 들어와야 한다.
         foreach (var (tip, size, alpha) in _drops)
         {
-            BatchX.Centered(batch, prim.Light, tip, new Vector2(size * 3f), new Color(175, 205, 44) * (.45f * alpha));
-            BatchX.Centered(batch, prim.Light, tip - new Vector2(size * .12f), new Vector2(size * .52f), new Color(235, 244, 120) * alpha);
+            BatchX.Centered(batch, prim.Light, tip, new Vector2(size * 6f), new Color(175, 205, 44) * (.55f * alpha));
+            BatchX.Centered(batch, prim.Light, tip, new Vector2(size * 2.4f), new Color(190, 220, 52) * (.70f * alpha));
+            BatchX.Centered(batch, prim.Light, tip - new Vector2(size * .12f), new Vector2(size * .80f), new Color(235, 244, 120) * alpha);
         }
     }
 

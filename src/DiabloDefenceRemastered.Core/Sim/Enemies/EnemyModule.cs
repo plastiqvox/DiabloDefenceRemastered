@@ -118,14 +118,21 @@ public sealed class EnemyModule : IGameModule
             if (p.Chain < 1) c.Error("chain", "1 이상이어야 한다");
             if (p.Chain > 1 && !(p.ChainPause > 0f)) c.Error("chain_pause", "0 보다 커야 한다");
             if (p.Tail is { } t) Positive(c, "tail.every", t.Every);
-            if (p.Trail is { } trail)
+            if (p.Trail is not null && p.Tail is not null) c.Error("trail", "tail과 함께 사용할 수 없다");
+            foreach (var (key, pool) in new[] { ("trail", p.Trail), ("swamp", p.Swamp) })
             {
-                if (p.Tail is not null) c.Error("trail", "tail과 함께 사용할 수 없다");
-                Positive(c, "trail.radius", trail.Radius);
-                Positive(c, "trail.duration", trail.Duration);
-                Positive(c, "trail.tick", trail.Tick);
-                Positive(c, "trail.cap", trail.Cap);
-                if (string.IsNullOrWhiteSpace(trail.CapGroup)) c.Error("trail.cap_group", "장판 상한 묶음이 필요하다");
+                if (pool is null) continue;
+                Positive(c, key + ".radius", pool.Radius);
+                Positive(c, key + ".duration", pool.Duration);
+                Positive(c, key + ".tick", pool.Tick);
+                Positive(c, key + ".cap", pool.Cap);
+                if (string.IsNullOrWhiteSpace(pool.CapGroup)) c.Error(key + ".cap_group", "장판 상한 묶음이 필요하다");
+            }
+            if (p.Splash is { } spray)
+            {
+                Positive(c, "splash.count", spray.Count);
+                if (spray.Range is not [> 0f, _] || spray.Range[1] < spray.Range[0]) c.Error("splash.range", "[최소, 최대] 거리여야 한다");
+                if (p.Swamp is null) c.Error("splash", "swamp가 있어야 튄다");
             }
             if (p.EndSlam is { } s) Positive(c, "end_slam.radius", s.Radius);
             if (p.FollowUp is { } next)
@@ -152,8 +159,9 @@ public sealed class EnemyModule : IGameModule
                 }
             }
             else if (p.Wall is not null) c.Error("wall", "shape: wall 일 때만 쓴다");
-            if (p.CommitOnWarning && (p.Waves != 1 || p.Reaim || p.KeepDistance || p.Shape == BarrageShape.Wall))
-                c.Error("commit_on_warning", "재조준·후퇴 없는 단발 부채나 고리에만 쓴다");
+            if (p.Delay < 0f) c.Error("delay", "0 이상이어야 한다");
+            if (p.CommitOnWarning && (p.Reaim || p.KeepDistance || p.Shape == BarrageShape.Wall))
+                c.Error("commit_on_warning", "재조준·후퇴 없는 부채나 고리에만 쓴다");
             if (p.RangeToHero is { } rh && (p.Shape == BarrageShape.Wall || rh.Length != 2 || rh[0] <= 0f || rh[0] > rh[1]))
                 c.Error("range_to_hero", "fan·ring 의 [a, b](0 < a ≤ b)여야 한다");
         });

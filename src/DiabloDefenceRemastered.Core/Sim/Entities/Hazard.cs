@@ -15,13 +15,19 @@ public sealed partial class Hazard : IEntity
     public Faction Faction;
     public Vector2 Pos;
     public Vector2 PrevPos;
+    /// <summary>길게 깔린 장판의 다른 끝까지 벡터(모르덴의 돌진길 독늪). 0이면 원. 판정은 <see cref="Nearest"/>에서 반경 안.</summary>
+    public Vector2 Span;
     public float Radius;
+    /// <summary>바닥에서 차오르는 시간(초). 그동안 피해가 없고 수명에 포함된다.</summary>
+    public float Rise;
     public float Age;
     public float TimeLeft;
     public float Duration;
     /// <summary>만든 적. 주인공 무기면 None.</summary>
     public EntityId Owner;
     public int SpawnTick;
+
+    public Vector2 Nearest(Vector2 p) => Geometry.Geo.ClosestOnSegment(p, Pos, Pos + Span);
 
     public float Progress => Duration > 0f ? Math.Clamp(1f - TimeLeft / Duration, 0f, 1f) : 0f;
 
@@ -33,8 +39,8 @@ public sealed partial class Hazard : IEntity
         Tint = Rgb.White;
         EffectScale = 1f;
         Faction = Faction.Hero;
-        Pos = PrevPos = Vector2.Zero;
-        Radius = 0f;
+        Pos = PrevPos = Span = Vector2.Zero;
+        Radius = Rise = 0f;
         Age = TimeLeft = Duration = 0f;
         Owner = EntityId.None;
         SpawnTick = 0;

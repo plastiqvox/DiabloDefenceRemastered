@@ -21,6 +21,8 @@ internal static class MinibossTactics
                     !brood.NeedsReplenishment(ctx)) continue;
                 return i;
             }
+            // 맨주먹과 담즙 주먹은 같은 자세로 시작한다. 둘을 섞어야 몸을 보고 피하게 된다.
+            if (p.Def.Id == "crush" && self.Tactics is { Crushes: false }) continue;
             if (self.Tactics is not null && p.Actions is [Dash dash] && BossTactics.Blocked(ctx, dash)) continue;
             var score = self.Tactics?.Priority(p.Def.Id) ?? 0;
             if (p.Def.PreferredRange is [var near, var far] && distance >= near && distance <= far) score += 4;

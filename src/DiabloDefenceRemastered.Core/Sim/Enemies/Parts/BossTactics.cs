@@ -10,6 +10,7 @@ internal sealed class BossTactics(int drinks)
     private Vector2 _lastDash;
     private int _dodgeStreak;
     private string? _last, _previous;
+    private int _lastTick;
     private bool _lastDelayed;
 
     public Vector2 Dodge { get; private set; }
@@ -75,14 +76,18 @@ internal sealed class BossTactics(int drinks)
         foreach (var pool in w.Hazards.Items)
         {
             if (pool.Removed || pool.Faction != Faction.Enemy || pool.CapGroup is not ("poison" or "rot_glob" or "rot_trail") || pool.TimeLeft < 1f) continue;
-            if (Vector2.Distance(hero.Pos, pool.Pos) > pool.Radius + 65f) continue;
-            if (!w.Nav.ProjectileLineClear(pool.Pos, hero.Pos)) continue;
+            var near = pool.Nearest(hero.Pos);
+            if (Vector2.Distance(hero.Pos, near) > pool.Radius + 65f) continue;
+            if (!w.Nav.ProjectileLineClear(near, hero.Pos)) continue;
             Trapped = true;
             break;
         }
     }
 
-    public void Remember(string? pattern) => (_previous, _last) = (_last, pattern);
+    public void Remember(string? pattern, int tick) => (_previous, _last, _lastTick) = (_last, pattern, tick);
+
+    /// <summary>붙었을 때 다음 주먹에 담즙을 모으는가. 직전 공격을 시작한 틱으로 정해 순서를 외울 수 없고, 살펴보기만 해서는 바뀌지 않는다.</summary>
+    public bool Crushes => (StableHash.Of((uint)_lastTick, 0xC7u) & 1) == 0;
 
     public int Priority(string? id)
     {

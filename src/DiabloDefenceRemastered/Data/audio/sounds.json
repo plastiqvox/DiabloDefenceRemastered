@@ -351,7 +351,6 @@
     { "id": "snd_rally_cry", "files": ["own/sound/rally_cry.wav"], "category": "monster", "volume": 0.82, "min_interval": 0.16, "max_instances": 2 },
     { "id": "snd_belly_rupture", "files": ["own/sound/belly_rupture.wav"], "category": "boss", "volume": 0.9, "min_interval": 0.16, "max_instances": 2 },
     { "id": "snd_tendril_sever", "files": ["own/sound/tendril_sever.wav"], "category": "boss", "volume": 0.95, "min_interval": 0.16, "max_instances": 2 },
-    { "id": "snd_belly_hit", "files": ["own/sound/belly_hit.wav"], "category": "boss", "volume": 0.66, "min_interval": 0.09, "max_instances": 2 },
     { "id": "snd_tendril_hit", "files": ["own/sound/tendril_hit.wav"], "category": "boss", "volume": 0.66, "min_interval": 0.09, "max_instances": 2 },
     { "id": "snd_arken_orb", "files": ["own/sound/arken_orb.wav"], "category": "boss", "volume": 0.88, "min_interval": 0.15, "max_instances": 2 },
     { "id": "snd_arken_eclipse", "files": ["own/sound/arken_eclipse.wav", "own/sound/arken_eclipse2.wav"], "category": "boss", "volume": 0.71, "min_interval": 0.15, "max_instances": 2 },
@@ -376,6 +375,13 @@
     { "id": "snd_tendril_pulse", "files": ["own/sound/effects/tendril_pulse.wav"], "category": "ambient", "volume": 0.43, "min_interval": 3, "max_instances": 1, "pitch_jitter": 0.045 },
     { "id": "snd_arken_eye", "files": ["own/sound/effects/arken_eye.wav"], "category": "boss", "volume": 0.80, "min_interval": 1, "max_instances": 1 },
     { "id": "snd_venom_slosh", "files": ["own/sound/effects/venom_slosh.wav"], "category": "boss", "volume": 0.48, "min_interval": 1.5, "max_instances": 1, "pitch_jitter": 0.045 },
+    // 모르덴 2페이즈 돌진: 길바닥에서 독늪이 꿀렁 솟고, 달리는 걸음마다 첨벙(tools/make-swamp-sounds.sh). 피할 단서라 다른 소리에 밀리지 않는다.
+    { "id": "snd_swamp_rise", "alert": true, "files": ["own/sound/effects/swamp_rise.wav"], "category": "boss", "volume": 1.35, "min_interval": 0.5, "max_instances": 1 },
+    { "id": "snd_swamp_step", "alert": true, "files": ["own/sound/effects/swamp_step1.wav", "own/sound/effects/swamp_step2.wav", "own/sound/effects/swamp_step3.wav", "own/sound/effects/swamp_step4.wav"],
+      "category": "boss", "volume": 0.92, "min_interval": 0.09, "max_instances": 3, "pitch_jitter": 0.05 },
+    // 모르덴이 뿌리는 탄막: 파도마다 짧게 쏟아지는 물소리
+    { "id": "snd_venom_spray", "files": ["own/sound/effects/swamp_step1.wav", "own/sound/effects/swamp_step2.wav", "own/sound/effects/swamp_step3.wav", "own/sound/effects/swamp_step4.wav"],
+      "category": "boss", "volume": 0.62, "min_interval": 0.12, "max_instances": 2, "pitch_jitter": 0.05 },
     { "id": "snd_larva_spawn", "files": ["own/sound/effects/larva_spawn.wav"], "category": "monster", "volume": 1.04, "min_interval": 0.65, "max_instances": 1 },
     // 부패 기생체와 알(2026-12-23). 알이 떨어지고 부화하고 터지는 소리와 벌레가 물고 뱉고 맞고 죽는 소리를 세 가지씩 돌려 쓴다.
     // 부화에는 larva_spawn 을, 알 터짐에는 acid_land 를 작게 겹쳤다. 물기 파일은 이빨이 닿는 0.35초에 딱 소리가 난다. 한꺼번에 여럿이라 겹치는 수를 묶는다.

@@ -53,15 +53,17 @@ public sealed class HazardLoops(SoundRouter router)
                 if (h.Removed || h.Effect is null || !loops.TryGetValue(h.Effect.Id, out var r)) continue;
                 if (router.Resolve(r) is not { } sound) continue;
                 var g = 1f;
+                var near = h.Nearest(hero);
                 if (sound.HearRadius is not null || sound.HazardFadeOut > 0f)
                 {
                     g = sound.HearRadius is { } hear
-                        ? GainAt(MathF.Max(0f, Vector2.Distance(hero, h.Pos) - h.Radius), hear) : 1f;
+                        ? GainAt(MathF.Max(0f, Vector2.Distance(hero, near) - h.Radius), hear) : 1f;
                     if (sound.HazardFadeOut > 0f)
                         g *= Math.Clamp(h.TimeLeft / sound.HazardFadeOut, 0f, 1f);
+                    if (h.Rise > 0f) g *= Math.Clamp(h.Age / h.Rise, 0f, 1f);   // 차오르는 만큼 끓는 소리도 커진다
                     _gain[sound.Id] = _gain.TryGetValue(sound.Id, out var old) ? MathF.Max(old, g) : g;
                 }
-                Side(sound.Id, h.Pos, g);
+                Side(sound.Id, near, g);
                 if (_want.Add(sound.Id) && !_active.ContainsKey(sound.Id))
                 {
                     _active[sound.Id] = sound;

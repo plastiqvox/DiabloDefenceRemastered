@@ -72,7 +72,6 @@ public sealed class SoundRouter(GameDefs defs)
             case CueKind.RallyCry: sound = Ui(UiKeys.RallyCry); break;
             case CueKind.BellyRupture: sound = Ui(UiKeys.BellyRupture); break;
             case CueKind.TendrilSever: sound = Ui(UiKeys.TendrilSever); break;
-            case CueKind.BellyHit: sound = Ui(UiKeys.BellyHit); break;
             case CueKind.TendrilHit: sound = Ui(UiKeys.TendrilHit); break;
             case CueKind.BurningFuse: sound = Ui(UiKeys.BurningFuse); break;
             case CueKind.GuardBlock: sound = Ui(UiKeys.GuardBlock); break;
@@ -90,6 +89,8 @@ public sealed class SoundRouter(GameDefs defs)
             case CueKind.LavaIgnition: sound = Ui(UiKeys.LavaIgnition); break;
             case CueKind.WallArc: sound = Ui(UiKeys.WallArc); break;
             case CueKind.MorgDoor: sound = Ui(UiKeys.MorgDoor); break;
+            case CueKind.SwampRise: sound = Ui(UiKeys.SwampRise); break;
+            case CueKind.SwampStep: sound = Ui(UiKeys.SwampStep); break;
             case CueKind.RallyArmor: sound = Ui(UiKeys.RallyArmor); break;
             case CueKind.IsellaDraw: sound = Ui(UiKeys.IsellaDraw); break;
             case CueKind.IsellaLock: sound = Ui(UiKeys.IsellaLock); break;
@@ -414,7 +415,6 @@ public static class UiKeys
     public const string RallyCry = "rally_cry";
     public const string BellyRupture = "belly_rupture";
     public const string TendrilSever = "tendril_sever";
-    public const string BellyHit = "belly_hit";
     public const string TendrilHit = "tendril_hit";
     public const string BurningStep = "burning_step";
     public const string BurningFuse = "burning_fuse";
@@ -439,6 +439,9 @@ public static class UiKeys
     public const string LavaIgnition = "lava_ignition";
     public const string WallArc = "wall_arc";
     public const string MorgDoor = "morg_door";
+    /// <summary>모르덴의 돌진길에서 독늪이 솟음 · 독늪을 첨벙 디딤.</summary>
+    public const string SwampRise = "swamp_rise";
+    public const string SwampStep = "swamp_step";
     public const string RallyArmor = "rally_armor";
     public const string IsellaDraw = "isella_draw";
     public const string IsellaLock = "isella_lock";
@@ -505,9 +508,9 @@ public static class UiKeys
         MenuMove, MenuSelect, LevelUp, ChestOpen, ElitePack, DoorOpen, RoomClear, PotionDrink,
         CryptDrip, TorchLow, CoffinKnock, BoneStep, ShardGain, PassiveSeal,
         StepLight, StepMedium, StepHeavy, StepWater, BreathLight, BreathHard,
-        KnifeDraw, WallCrash, RallyCry, BellyRupture, TendrilSever, BellyHit, TendrilHit,
+        KnifeDraw, WallCrash, RallyCry, BellyRupture, TendrilSever, TendrilHit,
         BurningStep, BurningFuse, GuardBlock, ZombieGrab, GraveFlight, LancePass, DevourHeal, DeathDefiance,
-        LavaIgnition, WallArc, MorgDoor,
+        LavaIgnition, WallArc, MorgDoor, SwampRise, SwampStep,
         ArkenShift, TendrilPulse, ArkenEye, VenomSlosh, LarvaSpawn, LarvaCrawl, EggLand, EggHatch, EggHit, EggBurst, GraveChain, BrideWeep, RallyArmor,
         IsellaDraw, IsellaLock, GhoulPounce, GhoulStep, GhoulLeap, GuardBreak, TendrilSweep, TendrilSnap, VeilVanish, VeilReturn, JudgmentDraw,
         PotionDenied, HealOnEnter, ShopBuy, ShopDenied, ChestDrop, Blink, EnemyShatter, BlizzardImpact, StormStrike, LampCandle, LampLit, LampCursed, PortalClose, PortalRedClose, PortalRedOpen, EquipOther, EquipHead, EquipBody, EquipBodyHeavy, EquipShield, EquipStaff, EquipRing,

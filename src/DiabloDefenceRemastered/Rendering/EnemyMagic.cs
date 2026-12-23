@@ -159,18 +159,18 @@ internal sealed class EnemyMagic : IDisposable
             foreach (var s in _judgments)
             {
                 float fade = 1 - s.Age;
-                BatchX.Centered(batch, prim.Light, s.Foot, new Vector2(2 * s.Radius), new Color(230, 44, 16) * fade);
-                BatchX.Centered(batch, prim.Ring, s.Foot, new Vector2(2 * s.Radius), new Color(255, 113, 45) * fade);
+                BatchX.Centered(batch, prim.Light, s.Foot, new Vector2(2 * s.Radius), new Color(196, 10, 28) * fade);
+                BatchX.Centered(batch, prim.Ring, s.Foot, new Vector2(2 * s.Radius), new Color(255, 48, 62) * fade);
                 BatchX.Centered(batch, prim.Ring, s.Foot, new Vector2(2 * s.Radius * MathF.Min(1, .15f + s.Age * 4)),
-                    new Color(255, 201, 115) * fade);
+                    new Color(255, 168, 172) * fade);
             }
             foreach (var s in _sentences)
             {
                 float fade = 1 - s.Age;
                 BatchX.Centered(batch, prim.Ring, s.Foot, new Vector2(2 * s.Radius * MathF.Min(1, .28f + s.Age * 3)),
-                    new Color(255, 102, 48) * fade);
+                    new Color(255, 72, 84) * fade);
                 BatchX.Centered(batch, prim.Light, s.Foot - Vector2.UnitY * s.Radius * s.Age,
-                    new Vector2(s.Radius * fade, 2 * s.Radius), new Color(255, 49, 22) * fade);
+                    new Vector2(s.Radius * fade, 2 * s.Radius), new Color(222, 18, 36) * fade);
             }
             foreach (var shot in _lances)
                 BatchX.Line(batch, prim.Pixel, shot.Foot - shot.Direction * 60, shot.Foot, 18, shot.Tint.ToXna());

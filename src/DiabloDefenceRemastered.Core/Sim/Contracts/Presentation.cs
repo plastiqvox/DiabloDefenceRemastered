@@ -13,7 +13,7 @@ public readonly record struct FxEvent(int Tick, EffectDef Def, Vector2 Pos, floa
 /// <summary>투사체가 막힌 마지막 지면 좌표. 벽 표면 효과에만 쓴다.</summary>
 public readonly record struct WallImpact(int Tick, Vector2 Pos, Element Element, float Radius, uint Seed);
 
-public enum WeakPoint : byte { None, Belly, Tendril }
+public enum WeakPoint : byte { None, Tendril }
 
 /// <summary>피해 숫자. 같은 대상 0.1s 합치기는 게임 쪽.</summary>
 public readonly record struct DamageNumber(int Tick, EntityId Target, Vector2 Pos, int Value, bool Crit, bool ToHero)
@@ -105,9 +105,9 @@ public enum CueKind : byte
     Blink,
     /// <summary>회피 중이거나 스태미나·이동 공간이 부족해 대시할 수 없다. HUD만 표시한다.</summary>
     BlinkDenied,
-    /// <summary>장판 투사체 착지 또는 보스 탄의 벽 충돌. Subject = 착탄음에 대응하는 EffectDef. 기생체가 뱉은 독은 소리 없이 자국만 남기며 Subject = 그 ProjectileDef.</summary>
+    /// <summary>장판 투사체 착지 또는 보스 탄의 벽 충돌. Subject = 착탄음에 대응하는 EffectDef. 모르덴이 튀긴 독물은 소리 없이 자국만 남기며 Subject = 그 ProjectileDef.</summary>
     ProjectileLanded,
-    KnifeDraw, WallCrash, RallyCry, BellyRupture, TendrilSever, BellyHit, TendrilHit,
+    KnifeDraw, WallCrash, RallyCry, BellyRupture, TendrilSever, TendrilHit,
     /// <summary>소환한 탄이 대기를 마치거나 모체에서 분리됨. Subject = 발사된 ProjectileDef.</summary>
     ProjectileReleased,
     /// <summary>곡사 투사체가 첫 착지에서 튀어 오름. Subject = ProjectileDef.</summary>
@@ -116,6 +116,8 @@ public enum CueKind : byte
     ArkenEye, LarvaSpawn, RallyArmor,
     IsellaLock, GhoulPounce, GuardBreak, TendrilSweep, TendrilSnap, VeilVanish, VeilReturn, JudgmentDraw, IsellaDraw,
     LavaIgnition, WallArc, MorgDoor,
+    /// <summary>모르덴의 돌진길에서 독늪이 솟기 시작함 / 독늪을 디딘 한 걸음. Subject = EnemyDef, Pos = 발 자리.</summary>
+    SwampRise, SwampStep,
     /// <summary>뿜어낸 알이 바닥에 떨어짐 / 알에서 벌레가 나오기 시작함 / 알이 맞았지만 버팀 / 깨기 전에 알이 터짐. Subject = 알 속 적의 EnemyDef.</summary>
     EggLanded, EggHatched, EggHit, EggBurst,
 }

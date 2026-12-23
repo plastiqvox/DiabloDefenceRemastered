@@ -39,7 +39,7 @@ public sealed record BarrageParams
     public float? Damage { get; init; }
     public BarrageAim Aim { get; init; } = BarrageAim.Hero;
     public bool LockAim { get; init; }
-    /// <summary>시야 안에서 예고한 단발 탄막은 마지막으로 보인 지점에 발사한다.</summary>
+    /// <summary>시야 안에서 예고한 탄막은 마지막으로 보인 지점에 발사하고, 남은 파도도 그 방향으로 마저 쏟는다.</summary>
     public bool CommitOnWarning { get; init; }
     /// <summary>단독 탄막 준비·연사 중 주인공이 최소 사거리 안에 들어오면 물러난다.</summary>
     public bool KeepDistance { get; init; }
@@ -50,6 +50,8 @@ public sealed record BarrageParams
     public int Waves { get; init; } = 1;
     /// <summary>파도 간격(초).</summary>
     public float Interval { get; init; }
+    /// <summary>첫 파도를 늦추는 시간(초). 한 패턴의 여러 탄막을 엇갈려 낸다. 예고에는 늦지 않은 탄막만 보인다.</summary>
+    public float Delay { get; init; }
     /// <summary>파도 k 에 더하는 각 = k × turn(도, 나선).</summary>
     public float Turn { get; init; }
     /// <summary>참이면 파도마다 그 틱의 주인공 쪽(노린 연사).</summary>
@@ -60,8 +62,8 @@ public sealed record BarrageParams
 }
 
 /// <summary>
-/// 탄막(6.20 ①). 파도 k(0부터)는 <c>ActionState.BeginTick + round(k × interval / Dt)</c> 틱에 나간다 — 상태를 들고 다니지 않으므로 한 패턴의 여러 <c>barrage</c> 가
-/// 같은 <see cref="ActionState"/> 로 함께 돈다. <see cref="Begin"/> 이 그 틱까지 차례가 된 파도(파도 0 포함), <see cref="Tick"/> 이 그 틱이 차례인 파도를 낸다(한 틱에 둘 이상이면 차례로).
+/// 탄막(6.20 ①). 파도 k(0부터)는 <c>ActionState.BeginTick + round((delay + k × interval) / Dt)</c> 틱에 나간다 — 상태를 들고 다니지 않으므로 한 패턴의 여러 <c>barrage</c> 가
+/// 같은 <see cref="ActionState"/> 로 함께 돈다. <see cref="Begin"/> 이 그 틱까지 차례가 된 파도(<c>delay</c> 가 없으면 파도 0), <see cref="Tick"/> 이 그 틱이 차례인 파도를 낸다(한 틱에 둘 이상이면 차례로).
 /// 각 = 기준(<c>reaim</c> 이면 그 파도 틱의 주인공 쪽, 아니면 <c>ActionState.Dir</c>) + <c>angle</c> + <c>offset</c> + k × <c>turn</c>.
 /// 고리·부채는 보스 발 + 방향 × 몸 반경에서, 벽은 주인공(첫 파도 틱, <c>ActionState.From</c>) − 기준 × distance 를 가운데로 한 수직 줄에서 나온다.
 /// 벽 빈틈: 파도 0 = <c>World.Rng.Ai</c> 로 [−gap_range, gap_range], 다음은 앞 빈틈(<c>ActionState.Point.X</c>) ± gap_shift 를 그 범위로 자름. 맵 밖·길 막힌 벽 탄은 빠진다.
@@ -79,10 +81,10 @@ public sealed class Barrage(BarrageParams p) : IEnemyAction, IDamageInfo
         (!p.Rupture || ctx.SeenClearly);
     public float? BaseDamage => p.Damage;
     public float? AreaRadius => null;
-    public bool MultiTick => p.Waves > 1;
+    public bool MultiTick => p.Waves > 1 || p.Delay > 0f;
 
     /// <summary>파도 k 의 틱 오프셋(BeginTick 부터).</summary>
-    public int WaveOffset(int k) => (int)MathF.Round(k * p.Interval / World.Dt, MidpointRounding.AwayFromZero);
+    public int WaveOffset(int k) => (int)MathF.Round((p.Delay + k * p.Interval) / World.Dt, MidpointRounding.AwayFromZero);
 
     public void Begin(in EnemyCtx ctx, ref ActionState action)
     {
@@ -93,14 +95,14 @@ public sealed class Barrage(BarrageParams p) : IEnemyAction, IDamageInfo
         }
         if (p.Shape == BarrageShape.Wall) action.From = ctx.HeroPos;
         for (var k = 0; k < Math.Max(1, p.Waves); k++)
-            if (WaveOffset(k) <= 0 || k == 0) Wave(ctx, ref action, k);
+            if (WaveOffset(k) <= 0) Wave(ctx, ref action, k);
     }
 
     public ActionStatus Tick(in EnemyCtx ctx, ref ActionState action)
     {
         var since = ctx.Tick - action.BeginTick;
         var waves = Math.Max(1, p.Waves);
-        for (var k = 1; k < waves; k++)
+        for (var k = 0; k < waves; k++)
         {
             var at = WaveOffset(k);
             if (at > 0 && at == since) Wave(ctx, ref action, k);
@@ -139,7 +141,7 @@ public sealed class Barrage(BarrageParams p) : IEnemyAction, IDamageInfo
     private void Wave(in EnemyCtx ctx, ref ActionState action, int k)
     {
         // 재조준 연사는 매번 시야를 확인한다. 첫 발은 이벤트 프레임에서 확인했다.
-        if (!Enabled(ctx) || (k > 0 && action.SightGated && !ctx.SeenClearly)) return;
+        if (!Enabled(ctx) || (WaveOffset(k) > 0 && action.SightGated && !ctx.SeenClearly)) return;
         var self = ctx.Self;
         var def = p.Projectile.Def;
         var damage = ctx.FinalDamage(p.Damage);

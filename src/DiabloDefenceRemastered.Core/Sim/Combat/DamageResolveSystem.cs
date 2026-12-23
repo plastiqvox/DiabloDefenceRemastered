@@ -55,15 +55,6 @@ public sealed class DamageResolveSystem : ISimSystem
             var direct = r.From == Faction.Hero &&
                 (r.Flags & (DamageFlags.FromHazard | DamageFlags.Burn | DamageFlags.Poison | DamageFlags.Splash)) == 0;
             var weak = WeakPoint.None;
-            if (direct && e.RuptureTick >= 0)
-            {
-                var source = dir == Vector2.Zero ? MathX.NormalizeOr(world.Hero.Pos - e.Pos, Vector2.Zero) : -dir;
-                if (Vector2.Dot(source, e.Facing) >= .5f)
-                {
-                    damage *= 1.35f;
-                    weak = WeakPoint.Belly;
-                }
-            }
             if (direct && e.Def.FrontGuard > 0 && !e.GuardBroken && !e.Action.Active && !e.Stunned)
             {
                 var source = dir == Vector2.Zero ? MathX.NormalizeOr(world.Hero.Pos - e.Pos, Vector2.Zero) : -dir;
@@ -133,19 +124,13 @@ public sealed class DamageResolveSystem : ISimSystem
                 Impact = HitImpact.Direct(r, incoming, e.BodyTop, e.Radius, element, e.Def.Bleeds),
                 GuardBreak = guardBreak,
                 WeakPoint = weak,
-                WeakOffset = weak switch
-                {
-                    WeakPoint.Belly => RotfeastArt.BellyOffset(e, RotfeastArt.Pose(e, BossWarningArt.Current(e, includeRecovery: true))),
-                    WeakPoint.Tendril => new Vector2(13, -96),
-                    _ => default
-                },
+                WeakOffset = weak == WeakPoint.Tendril ? new Vector2(13, -96) : default,
                 FissureHitRadius = applied > 0 && (r.Flags & DamageFlags.FromHazard) != 0 &&
                     (uint)r.WeaponSlot < WeaponSlots.SlotCount && world.Hero.Weapons[r.WeaponSlot].Def?.Pattern == "meteor"
                     ? e.Radius : 0f
             });
             var cue = weak switch
             {
-                WeakPoint.Belly => CueKind.BellyHit,
                 WeakPoint.Tendril => e.TendrilBroken ? CueKind.TendrilSever : CueKind.TendrilHit,
                 _ => e.InEgg ? CueKind.EggHit : CueKind.EnemyHit
             };

@@ -31,9 +31,17 @@ public sealed class FxSystem : IWorldBound
     private Vector2 _previousPan;
     internal readonly record struct Echo(EntityId Id, Vector2 Pos, int Tick);
     internal Queue<Echo> BrideEchoes { get; } = new(48);
-    /// <summary>기생체가 뱉은 독이 바닥이나 몸에 맞아 터진 자리. 알이 떨어지거나 터진 자리도 같은 점액이 튄다.</summary>
+    /// <summary>모르덴이 독늪을 디딘 자리(<see cref="CueKind.SwampStep"/>). 멈춰 고꾸라지는 마지막 한 번은 더 크게 튄다.</summary>
+    public readonly record struct Splash(Vector2 Pos, Vector2 Dir, int Tick, float Strength);
+    internal Queue<Splash> Splashes { get; } = new(8);
+
+    /// <summary>튄 독물이 바닥이나 몸에 맞아 터진 자리. 알이 떨어지거나 터진 자리도 같은 점액이 튄다.</summary>
     public readonly record struct Splat(Vector2 Pos, int Tick, float Size = 1f);
     internal Queue<Splat> Splats { get; } = new(48);
+
+    /// <summary>모르덴이 돌진 끝에 내려찍은 자리. 차올라 있던 담즙이 튀었다가 빠질 때까지 남긴다.</summary>
+    public readonly record struct Crush(Vector2 Pos, float Radius, int Tick);
+    internal Queue<Crush> Crushes { get; } = new(2);
 
     public DamageNumberPool Numbers { get; } = new();
     internal HitImpactArt Impacts { get; } = new();
@@ -53,6 +61,14 @@ public sealed class FxSystem : IWorldBound
         return ref _corpses[(start + i) % CorpseCapacity];
     }
 
+    /// <summary>담즙이 덮은 바닥인가. 젖은 돌을 밟은 맑은 물결이 독 위에 뜨지 않게 한다.</summary>
+    private static bool InBile(World world, Vector2 pos)
+    {
+        foreach (var h in world.Hazards.Items)
+            if (!h.Removed && h.Effect?.Id == RotAcidMotion.PoolId && Vector2.DistanceSquared(h.Nearest(pos), pos) < h.Radius * h.Radius) return true;
+        return false;
+    }
+
     public void Consume(PresentationBuffer buffer, int stageTick)
     {
         var now = stageTick * World.Dt;
@@ -61,7 +77,7 @@ public sealed class FxSystem : IWorldBound
         {
             var hero = world.Hero;
             Surface.MoveHero(hero, now);
-            if (!hero.Dead) Reactions.Walk(BloodFootprints.HeroKey, hero.PrevPos, hero.Pos, stageTick);
+            if (!hero.Dead && !InBile(world, hero.Pos)) Reactions.Walk(BloodFootprints.HeroKey, hero.PrevPos, hero.Pos, stageTick);
             while (BrideEchoes.TryPeek(out var old) && stageTick - old.Tick >= 21) BrideEchoes.Dequeue();
             foreach (var enemy in world.Enemies.Items)
             {
@@ -74,7 +90,7 @@ public sealed class FxSystem : IWorldBound
                     }
                     continue; // 떠다니는 망령은 바닥을 밟지 않는다.
                 }
-                if (enemy.IsAlive && enemy.LiftTime <= 0f && Vector2.DistanceSquared(hero.Pos, enemy.Pos) < 480f * 480f)
+                if (enemy.IsAlive && enemy.LiftTime <= 0f && Vector2.DistanceSquared(hero.Pos, enemy.Pos) < 480f * 480f && !InBile(world, enemy.Pos))
                     Reactions.Walk(enemy.Id, enemy.PrevPos, enemy.Pos, stageTick);
             }
             // 불길과 뜨거운 균열은 서리와 닿으면 순서에 상관없이 반응한다.
@@ -104,6 +120,7 @@ public sealed class FxSystem : IWorldBound
         foreach (ref readonly var e in buffer.Effects.AsSpan())
         {
             AddEffect(e);
+            if (e.Def.Id == RotAcidMotion.CrushId) Crushes.Enqueue(new(e.Pos, e.Radius, e.Tick));
             if (e.Def.Procedural == VolumeFireArt.DetonationEffect && _world?.Arena is { } arena)
                 Bones.Burst(e, arena);
             Surface.Impact(e);
@@ -162,11 +179,15 @@ public sealed class FxSystem : IWorldBound
                 _flashStrength = profile.Strength;
                 FlashRadiusMultiplier = profile.Radius;
             }
+            else if (cue.Kind == CueKind.SwampStep && _world?.Enemies.Get(cue.Source) is { } wader)
+                Splashes.Enqueue(new(cue.Pos, wader.Action.Dir, cue.Tick, wader.Action.Sub == 1 ? 1f : 1.6f));
             else if (cue.Kind == CueKind.ProjectileLanded && RotAcidMotion.Small(cue.Subject?.Id))
                 Splats.Enqueue(new(cue.Pos, cue.Tick));
             else if (cue.Kind is CueKind.EggLanded or CueKind.EggHatched or CueKind.EggBurst)
                 Splats.Enqueue(new(cue.Pos, cue.Tick, cue.Kind == CueKind.EggBurst ? 1.6f : 0.75f));
         while (Splats.TryPeek(out var splat) && (stageTick - splat.Tick >= 60 || Splats.Count > 48)) Splats.Dequeue();
+        while (Crushes.TryPeek(out var crush) && stageTick - crush.Tick >= 90) Crushes.Dequeue();
+        while (Splashes.TryPeek(out var splash) && (stageTick - splash.Tick >= 90 || Splashes.Count > 8)) Splashes.Dequeue();
         Expire(stageTick);
     }
 
@@ -234,7 +255,9 @@ public sealed class FxSystem : IWorldBound
         _bossFocus = null;
         _previousPan = Vector2.Zero;
         BrideEchoes.Clear();
+        Splashes.Clear();
         Splats.Clear();
+        Crushes.Clear();
         _flashTick = int.MinValue / 2;
         _flashStrength = 0f;
         FlashRadiusMultiplier = 1f;

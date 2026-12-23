@@ -956,6 +956,36 @@
       "channels": 1
     },
     {
+      "path": "own/sound/effects/swamp_rise.wav",
+      "samples": 50715,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/swamp_step1.wav",
+      "samples": 27342,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/swamp_step2.wav",
+      "samples": 27342,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/swamp_step3.wav",
+      "samples": 27342,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/swamp_step4.wav",
+      "samples": 27342,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
       "path": "own/sound/effects/swing_large13.wav",
       "samples": 12172,
       "rate": 44100,

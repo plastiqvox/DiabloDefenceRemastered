@@ -127,7 +127,7 @@ internal sealed class HitImpactArt
             Element.Lightning => new Color(190, 209, 255),
             _ => surface.Bleeds ? new Color(175, 30, 16) : new Color(220, 197, 150)
         };
-        if (weak) tint = hit.WeakPoint == WeakPoint.Belly ? new Color(221, 213, 70) : new Color(255, 80, 55);
+        if (weak) tint = new Color(255, 80, 55);
         if (age < 0.09f)
             batch.Draw(prim.Light, new XnaVector2(center.X, center.Y), null, tint * (alpha * (1f - age / 0.09f)), 0f,
                        new XnaVector2(prim.Light.Width * 0.5f), 34f / prim.Light.Width, SpriteEffects.None, depth);
@@ -148,10 +148,9 @@ internal sealed class HitImpactArt
             var fade = alpha * Math.Clamp((life - age) * 10f, 0f, 1f);
             if (weak)
             {
-                var juice = hit.WeakPoint == WeakPoint.Belly;
-                var drop = juice ? prim.Circle : prim.Diamond;
-                var w = (1 - age / life) * (juice ? 5f : 10f);
-                var shade = Color.Lerp(tint, juice ? new Color(113, 91, 13) : new Color(97, 8, 5), i % 4 / 3f);
+                var drop = prim.Diamond;
+                var w = (1 - age / life) * 10f;
+                var shade = Color.Lerp(tint, new Color(97, 8, 5), i % 4 / 3f);
                 batch.Draw(drop, pos, null, shade * fade, angle, new XnaVector2(drop.Width / 2f, drop.Height / 2f),
                     new XnaVector2(w / drop.Width, (2 + i % 3) / (float)drop.Height), SpriteEffects.None, depth);
                 continue;

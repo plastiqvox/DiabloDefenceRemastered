@@ -77,9 +77,11 @@ public readonly record struct EnemyProjectileSpawn(ProjectileDef Def, Vector2 Po
                                                    EntityId Target = default, float Speed = 0f, bool SightGated = false, float Range = 0f, bool Reactive = false);
 
 /// <summary>장판 하나(독 웅덩이·지옥불 …). CapGroup 별 동시 상한을 넘으면 오래된 것부터 지운다.</summary>
+/// <param name="Span">Pos에서 다른 끝까지 — 길게 깔린 장판. 0이면 원.</param>
+/// <param name="Rise">피해 없이 차오르는 시간(초). Duration은 다 차오른 뒤부터 센다.</param>
 public readonly record struct HazardSpawn(EffectRef? Effect, Vector2 Pos, float Radius, float Duration, float TickInterval, int TickDamage,
                                           Faction From, EntityId Owner, BuffDef? Buff = null, float BuffDuration = 0f,
-                                          string? CapGroup = null, int Cap = 0);
+                                          string? CapGroup = null, int Cap = 0, Vector2 Span = default, float Rise = 0f);
 
 /// <summary>예고가 끝나면 터지는 폭발. Radius 0 이면 폭발 없음(돌진 예고처럼 그림만).</summary>
 public readonly record struct BlastSpec(float Radius, int Damage, EffectRef? Effect = null, float Knockback = 0f, ShakeDef? Shake = null);

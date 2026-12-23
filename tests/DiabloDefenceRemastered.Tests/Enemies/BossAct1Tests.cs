@@ -4,6 +4,7 @@ using DiabloDefenceRemastered.Core.Sim.Combat;
 using DiabloDefenceRemastered.Core.Sim.Enemies;
 using DiabloDefenceRemastered.Core.Sim.Enemies.Parts;
 using DiabloDefenceRemastered.Core.Sim.Hazards;
+using DiabloDefenceRemastered.Core.Sim.Projectiles;
 using DiabloDefenceRemastered.Tests.Sim;
 
 namespace DiabloDefenceRemastered.Tests.Enemies;
@@ -283,7 +284,7 @@ public sealed class BossAct1Tests
         var marks = new List<BossMark>();
         BossWarningArt.Collect(t.World, king, marks);
         Assert.Equal(6, marks.Count);
-        Assert.All(marks, m => Assert.True(m.Poison));
+        Assert.All(marks, m => Assert.Equal(WarningMagic.Bile, m.Magic));
         t.Step(60);
         var shots = Rec(t).Projectiles;
         Assert.Empty(shots);
@@ -454,7 +455,7 @@ public sealed class BossAct1Tests
     }
 
     [Fact]
-    public void Rupture_has_six_warned_shots_then_only_frontal_direct_hits_gain_damage()
+    public void Rupture_has_six_warned_shots_and_leaves_no_weak_point()
     {
         var t = World();
         var e = Spawn(t, "rotfeast", t.Hero.Pos + Vector2.UnitX * 150, SpawnSource.Miniboss);
@@ -480,11 +481,10 @@ public sealed class BossAct1Tests
         }
         float normal = Hit(e.Facing);
         Assert.Equal(WeakPoint.None, t.World.Presentation.DamageNumbers.AsSpan()[^1].WeakPoint);
-        Assert.Equal(normal, Hit(-e.Facing, DamageFlags.FromHazard));
+        // 2026-12-23 사용자 "약점 빼자": 배를 정면에서 맞혀도 다른 곳과 같다
+        Assert.Equal(normal, Hit(-e.Facing));
         Assert.Equal(WeakPoint.None, t.World.Presentation.DamageNumbers.AsSpan()[^1].WeakPoint);
-        Assert.Equal(normal + 35, Hit(-e.Facing));
-        Assert.Equal(WeakPoint.Belly, t.World.Presentation.DamageNumbers.AsSpan()[^1].WeakPoint);
-        Assert.Equal(CueKind.BellyHit, t.World.Presentation.Cues.AsSpan()[^1].Kind);
+        Assert.Equal(CueKind.EnemyHit, t.World.Presentation.Cues.AsSpan()[^1].Kind);
     }
 
     [Fact]
@@ -514,11 +514,11 @@ public sealed class BossAct1Tests
         var pool = new DamageNumberPool();
         var hit = new DamageNumber(5, EntityId.Hero, Vector2.Zero, 10, false, false);
         pool.Add(hit);
-        pool.Add(hit with { WeakPoint = WeakPoint.Belly });
-        pool.Add(hit with { WeakPoint = WeakPoint.Belly });
+        pool.Add(hit with { WeakPoint = WeakPoint.Tendril });
+        pool.Add(hit with { WeakPoint = WeakPoint.Tendril });
         var active = pool.Items.ToArray().Where(n => n.Active).ToArray();
         Assert.Equal(2, active.Length);
-        Assert.Equal(20, active.Single(n => n.WeakPoint == WeakPoint.Belly).Value);
+        Assert.Equal(20, active.Single(n => n.WeakPoint == WeakPoint.Tendril).Value);
     }
 
     [Fact]
@@ -530,8 +530,10 @@ public sealed class BossAct1Tests
         var pool = Assert.Single(Rec(t).Hazards);
         Assert.Equal(("fx_poison_pool", 64f, 4f, 0.5f), (pool.Effect!.Effect.Id, pool.Radius, pool.Duration, pool.TickInterval));
         Assert.Equal(Boss(t, 6), pool.TickDamage);                              // 중간 보스 본체는 시간 배율 없음 — 액트 boss_damage 만
-        t.Step(8 * 60);
-        Assert.Equal(2, Rec(t).Hazards.Count);                                  // 8s 마다
+        t.Step(8 * 60 - 5);
+        Assert.Single(Rec(t).Hazards);
+        for (var i = 0; i < 180 && Rec(t).Hazards.Count == 1; i++) t.Step();
+        Assert.Equal(2, Rec(t).Hazards.Count);                                  // 8s 마다. 뿌리는 중이면 마친 뒤에 깐다
 
         Assert.Equal(0, Summoned(t, rot));
         t.World.Presentation.Enabled = true;
@@ -851,7 +853,8 @@ public sealed class BossAct1Tests
         var rot = Spawn(t, "rotfeast", t.Hero.Pos + new Vector2(40, 0), SpawnSource.Miniboss);
         t.Step(2);
         Assert.Equal("slam", BossWarningArt.Current(rot)?.Def.Id);
-        Assert.Equal(-1, MinibossTactics.PickPattern(new EnemyCtx(t.World, rot), rot.Kit.Abilities[0]));
+        int next = MinibossTactics.PickPattern(new EnemyCtx(t.World, rot), rot.Kit.Abilities[0]);
+        Assert.True(next < 0 || rot.Kit.Part(0, next) is PatternAbility { Def.Id: "crush" });
     }
 
     [Theory]
@@ -914,7 +917,7 @@ public sealed class BossAct1Tests
         Assert.Equal(BossMarkKind.Blast, circle.Kind);
         Assert.Equal(at, circle.From);
         Assert.Equal(94f + t.Hero.Radius, circle.Size);
-        Assert.True(circle.Poison);
+        Assert.Equal(WarningMagic.Bile, circle.Magic);
         var first = RotfeastArt.Pose(rot, BossWarningArt.Current(rot));
         t.PlaceHero(at + Vector2.UnitX * (circle.Size + (dodge ? 2 : -2)));
         t.Step(40);
@@ -1086,18 +1089,20 @@ public sealed class BossAct1Tests
         for (int i = 0; i < 180 && rot.RuptureTick < 0; i++) t.Step();
         foreach (var e in t.World.Enemies.Items)
             if (e.Summoner == rot.Id) e.Dead = true;
+        // 실제 장판이 남아 있어야 같은 경로를 되짚을 때의 중복 방지도 검증된다.
+        t.World.Spawner = new CombatSpawner(t.World);
         for (int i = 0; i < 240 && rot.Action.Sub != 1; i++) t.Step();
         Assert.Equal("belly_rush", BossWarningArt.Current(rot)?.Def.Id);
         Assert.Equal(1, rot.Action.Sub);
-        // 실제 장판이 남아 있어야 같은 경로를 되짚을 때의 중복 방지도 검증된다.
-        t.World.Spawner = new CombatSpawner(t.World);
         Hazard[] Trail() => t.World.Hazards.Items.ToArray().Where(h => !h.Removed && h.CapGroup == "rot_trail").ToArray();
         var dir = rot.Action.Dir;
         t.Step(20);
-        var pool = Assert.Single(Trail());
-        Assert.Equal(("fx_poison_pool", 30f, 2.4f), (pool.Effect!.Id, pool.Radius, pool.Duration));
-        Assert.True(pool.NextTickIn > 0f);
-        Assert.Equal(Boss(t, 3), pool.TickDamage);
+        // 미리 차오른 독늪 위를 달리는 동안에는 웅덩이를 겹쳐 만들지 않는다.
+        var bog = Assert.Single(Trail());
+        Assert.Equal(("fx_poison_pool", 26f), (bog.Effect!.Id, bog.Radius));
+        Assert.Equal(2.4f, bog.Duration - bog.Rise, 3);
+        Assert.True(Vector2.Dot(Vector2.Normalize(bog.Span), dir) > .999f);
+        Assert.Equal(Boss(t, 3), bog.TickDamage);
         if (wall)
         {
             rot.MoveBlockedTime = .1f;
@@ -1119,9 +1124,15 @@ public sealed class BossAct1Tests
         var marks = new List<BossMark>();
         BossWarningArt.Collect(t.World, rot, marks);
         Assert.Equal(BossMarkKind.Dash, Assert.Single(marks).Kind);
+        // 두 번째 돌진도 새로 바닥을 긁으며 알린다.
+        Assert.True(RotfeastArt.TryHeave(new EnemyCtx(t.World, rot), out var paw));
+        Assert.Equal((RotfeastArt.HeaveKind.Rush, .72f, second), (paw.Kind, paw.Duration, paw.Dir));
         var at = rot.Pos;
-        var before = Trail();
-        Assert.InRange(before.Length, 4, 6);
+        // 두 번째 길에 새 늪이 솟는 동안 앞 늪은 빠진다.
+        var fresh = Assert.Single(Trail(), h => h.Span != Vector2.Zero && h != bog);
+        Assert.Equal((at, .72f), (fresh.Pos, fresh.Rise));
+        Assert.True(Vector2.Dot(Vector2.Normalize(fresh.Span), second) > .999f);
+        Assert.True(bog.TimeLeft <= fresh.Rise);
         t.PlaceHero(at + new Vector2(-second.Y, second.X) * 335);
         t.Step(41);
         Assert.Equal(0, rot.Action.Sub);
@@ -1131,8 +1142,272 @@ public sealed class BossAct1Tests
         Assert.True(Vector2.Dot(rot.Pos - at, second) > 80);
         t.Step(40);
         Assert.Equal(2, rot.Action.Sub);
-        if (sidestep) Assert.Equal(8, Trail().Length);
-        else Assert.Equal(before, Trail());
+        // 둥근 웅덩이는 늪 밖으로 꺾인 자리에만 생긴다.
+        Assert.InRange(Trail().Length, 2, 8);
+        Assert.All(Trail().Where(h => h.Span == Vector2.Zero), h =>
+            Assert.True(Vector2.Distance(h.Pos, fresh.Nearest(h.Pos)) >= 45f || Vector2.Distance(h.Pos, bog.Nearest(h.Pos)) >= 45f));
+    }
+
+    private static (TestWorld World, Enemy Rot) RushingRotfeast(bool ruptured, bool shots = false)
+    {
+        var builder = new TestWorldBuilder().WithDefs(Defs).WithModules(FakeArena.Modules(weapons: false))
+            .WithSystem(SimPhase.Hazards, new HazardsSystem());
+        if (shots) builder.WithSystem(SimPhase.Projectiles, new ProjectilesSystem());
+        var t = builder.Build();
+        t.World.Presentation.Enabled = true;
+        t.World.Spawner = new CombatSpawner(t.World);
+        t.Hero.Hp = t.Hero.MaxHp = 10000;
+        var rot = Spawn(t, "rotfeast", t.Hero.Pos + Vector2.UnitX * 230, SpawnSource.Miniboss);
+        if (ruptured)
+        {
+            rot.Hp = rot.MaxHp * .45f;
+            for (int i = 0; i < 180 && rot.RuptureTick < 0; i++) t.Step();
+            foreach (var e in t.World.Enemies.Items)
+                if (e.Summoner == rot.Id) e.Dead = true;
+        }
+        for (int i = 0; i < 600 && BossWarningArt.Current(rot)?.Def.Id != "belly_rush"; i++) t.Step();
+        Assert.Equal("belly_rush", BossWarningArt.Current(rot)?.Def.Id);
+        return (t, rot);
+    }
+
+    private static Hazard[] Bogs(TestWorld t) => t.World.Hazards.Items.ToArray().Where(h => !h.Removed && h.Span != Vector2.Zero).ToArray();
+
+    [Fact]
+    public void Rotfeast_wades_through_a_bog_that_rises_with_the_warning_only_after_rupture()
+    {
+        var (calm, first) = RushingRotfeast(ruptured: false);
+        for (int i = 0; i < 180 && first.Action.Sub != 2; i++)
+        {
+            calm.Step();
+            Assert.Empty(Bogs(calm));
+            Assert.DoesNotContain(calm.World.Presentation.Cues.AsSpan().ToArray(), c => c.Kind is CueKind.SwampRise or CueKind.SwampStep);
+            Assert.Empty(Spatters(calm));
+        }
+        Assert.Equal(2, first.Action.Sub);
+
+        var (t, rot) = RushingRotfeast(ruptured: true);
+        var bog = Assert.Single(Bogs(t));
+        Assert.Equal(rot.Pos, bog.Pos);
+        t.PlaceHero(bog.Pos + bog.Span * .5f);
+        // 예고하는 동안에는 늪 안에 서 있어도 다치지 않고, 달리기 시작할 때 다 차 있다.
+        var hp = t.Hero.Hp;
+        while (rot.Action.Sub != 1 && bog.Age < 2f) t.Step();
+        Assert.Equal(hp, t.Hero.Hp);
+        Assert.InRange(bog.Age - bog.Rise, -2f / 60f, 3f / 60f);
+
+        for (int i = 0; i < 120 && rot.Action.Sub == 1; i++) t.Step();
+        var cues = t.World.Presentation.Cues.AsSpan().ToArray();
+        Assert.Single(cues, c => c.Kind == CueKind.SwampRise && c.Source == rot.Id && c.Tick <= bog.SpawnTick);
+        // 걸음마다 한 번, 멈춰 고꾸라질 때 한 번 더
+        var ran = Vector2.Distance(rot.Pos, bog.Pos);
+        Assert.InRange(cues.Count(c => c.Kind == CueKind.SwampStep && c.Source == rot.Id), (int)(ran / Dash.Stride), (int)(ran / Dash.Stride) + 2);
+    }
+
+    private static Projectile[] Spatters(TestWorld t) => t.World.Projectiles.Items.ToArray().Where(p => !p.Removed && p.Def.Id == RotAcidMotion.SpatterId).ToArray();
+
+    [Fact]
+    public void Rotfeast_kicks_harmful_spatter_to_both_sides_from_every_step_in_the_bog()
+    {
+        var (t, rot) = RushingRotfeast(ruptured: true, shots: true);
+        Assert.Empty(Spatters(t));   // 늪이 솟는 동안에는 튀지 않는다
+        t.PlaceHero(rot.Pos - rot.Action.Dir * 300f);
+        while (rot.Action.Sub != 1) t.Step();
+        var dir = rot.Action.Dir;
+        var seen = new Dictionary<EntityId, (Vector2 From, Vector2 Vel, float Range)>();
+        for (int i = 0; i < 120 && rot.Action.Sub == 1; i++)
+        {
+            t.Step();
+            foreach (var p in Spatters(t)) seen.TryAdd(p.Id, (p.PrevPos, p.Vel, p.RangeLeft + p.Age * p.Speed));
+        }
+        var steps = t.World.Presentation.Cues.AsSpan().ToArray().Count(c => c.Kind == CueKind.SwampStep && c.Source == rot.Id);
+        Assert.True(steps >= 3);
+        Assert.Equal(steps * 8, seen.Count);
+        var side = new Vector2(-dir.Y, dir.X);
+        Assert.Equal(steps * 4, seen.Values.Count(s => Vector2.Dot(s.Vel, side) > 0f));
+        Assert.All(seen.Values, s => Assert.InRange(s.Range, 55f, 190f));
+
+        // 떨어진 자리마다 자국 신호 하나, 장판은 더 생기지 않는다
+        var pools = t.World.Hazards.Items.ToArray().Count(h => !h.Removed && h.Span == Vector2.Zero);
+        for (int i = 0; i < 60 && Spatters(t).Length > 0; i++) t.Step();
+        Assert.Empty(Spatters(t));
+        Assert.Equal(seen.Count, t.World.Presentation.Cues.AsSpan().ToArray().Count(c => c.Kind == CueKind.ProjectileLanded && c.Subject?.Id == RotAcidMotion.SpatterId));
+        Assert.InRange(t.World.Hazards.Items.ToArray().Count(h => !h.Removed && h.Span == Vector2.Zero), 0, pools);
+    }
+
+    [Fact]
+    public void Rotfeast_spatter_hurts_the_hero_it_reaches_and_falls_short_of_a_farther_one()
+    {
+        foreach (var reached in new[] { true, false })
+        {
+            var (t, rot) = RushingRotfeast(ruptured: true, shots: true);
+            t.PlaceHero(rot.Pos - rot.Action.Dir * 300f);
+            for (int i = 0; i < 200 && Spatters(t).Length == 0; i++) t.Step();
+            var drop = Spatters(t).MaxBy(p => p.RangeLeft)!;
+            var away = drop.Vel / drop.Speed;
+            // 다른 덩어리와 늪은 치우고 하나만 본다
+            foreach (var p in Spatters(t))
+                if (p != drop) p.Removed = true;
+            t.PlaceHero(drop.Pos + away * (reached ? drop.RangeLeft - 5f : drop.RangeLeft + 25f));
+            var hp = t.Hero.Hp;
+            var id = drop.Id;
+            for (int i = 0; i < 90 && t.World.Projectiles.Get(id) is not null; i++) t.Step();
+            Assert.Null(t.World.Projectiles.Get(id));
+            if (reached) Assert.InRange(hp - t.Hero.Hp, 1f, 12f);
+            else Assert.Equal(hp, t.Hero.Hp);
+        }
+    }
+
+    [Fact]
+    public void Spatter_leaves_the_ground_and_returns_to_it_within_body_height()
+    {
+        for (var range = 60f; range <= 185f; range += 25f)
+        {
+            Assert.Equal(0f, RotAcidMotion.SpatterHeight(0f, range, 225f));
+            Assert.Equal(0f, RotAcidMotion.SpatterHeight(range, 0f, 225f));
+            Assert.InRange(RotAcidMotion.SpatterHeight(range / 2f, range / 2f, 225f), 4f, 50f);
+        }
+    }
+
+    [Fact]
+    public void Sprayed_shots_pour_from_the_belly_then_skip_low_and_land_as_their_range_ends()
+    {
+        var def = Defs.Projectiles.Get(RotAcidMotion.ShotId);
+        var flight = def.Range!.Value / def.Speed!.Value;
+        for (var age = 0f; age <= flight; age += 1f / 60f) Assert.InRange(RotAcidMotion.ShotHeight(age), 0f, 22f);
+        Assert.InRange(RotAcidMotion.ShotHeight(0f), 20f, 22f);
+        Assert.InRange(RotAcidMotion.ShotHeight(RotAcidMotion.ShotDrop), 0f, .01f);
+        Assert.InRange(RotAcidMotion.ShotHeight(flight), 0f, 1f);
+    }
+
+    private readonly record struct Shot(int Tick, Vector2 From, Vector2 Vel, float Range, bool Pool);
+
+    /// <summary>모르덴이 고른 뿌리기 한 번에서 나간 탄(틱 순서).</summary>
+    private static Shot[] Spray(string pattern, bool ruptured, out Vector2 center, out Vector2 aim, out int start)
+    {
+        var t = World();
+        t.Hero.Hp = t.Hero.MaxHp = 10000;
+        var rot = Spawn(t, "rotfeast", t.Hero.Pos + new Vector2(pattern == "spit" ? 150 : 80, 0), SpawnSource.Miniboss);
+        if (ruptured)
+        {
+            rot.Hp = rot.MaxHp * .45f;
+            for (int i = 0; i < 240 && (rot.RuptureTick < 0 || rot.Action.Active); i++) t.Step();
+        }
+        for (int i = 0; i < 1800 && BossWarningArt.Current(rot)?.Def.Id != pattern; i++) t.Step();
+        Assert.Equal(pattern, BossWarningArt.Current(rot)?.Def.Id);
+        var all = Rec(t).Projectiles;
+        int seen = all.Count;
+        var shots = new List<Shot>();
+        for (int i = 0; i < 400 && rot.Action.Active; i++)
+        {
+            t.Step();
+            // 뿌리는 동안 주인공을 멀리 두어 생성 금지(48px)로 빠지는 탄이 없게 한다
+            if (shots.Count > 0) t.PlaceHero(rot.Pos + rot.Action.Dir * 330f);
+            for (; seen < all.Count; seen++)
+            {
+                var s = all[seen];
+                // 새끼가 예고 직전에 뱉은 독은 모르덴의 탄이 아니다. 쏟아지는 동안에는 새끼가 뱉지 않는다.
+                if (s.Owner != rot.Id)
+                {
+                    Assert.Empty(shots);
+                    continue;
+                }
+                shots.Add(new Shot(t.World.Tick, s.Pos, Vector2.Normalize(s.Dir) * s.Speed, s.Range > 0f ? s.Range : s.Def.Range!.Value, s.Def.OnEnd is not null));
+            }
+        }
+        center = rot.Pos;
+        aim = Vector2.Normalize(shots[pattern == "spit" ? 2 : 0].Vel);
+        start = shots[0].Tick;
+        return [.. shots];
+    }
+
+    [Theory]
+    [InlineData("spit", false, 25, 5)]
+    [InlineData("belly_spray", false, 70, 7)]
+    [InlineData("belly_spray", true, 112, 14)]
+    public void Rotfeast_sprays_even_waves_that_leave_readable_gaps(string pattern, bool ruptured, int count, int waves)
+    {
+        var shots = Spray(pattern, ruptured, out _, out _, out _);
+        Assert.Equal(count, shots.Length);
+        var byTick = shots.GroupBy(s => s.Tick).ToArray();
+        Assert.Equal(waves, byTick.Length);
+        // 장판은 바닥액 덩어리 다섯에서만 생긴다
+        Assert.Equal(pattern == "spit" ? 5 : 0, shots.Count(s => s.Pool));
+        foreach (var wave in byTick.Select(w => w.Where(s => !s.Pool).ToArray()).Where(w => w.Length > 0))
+        {
+            Assert.All(wave, s => Assert.InRange(s.Vel.Length(), 100f, 150f));
+            // 보스에서 80px 떨어진 곳의 탄 간격은 25px 이상(기획 38.1)
+            foreach (var s in wave)
+                Assert.All(wave.Where(o => o != s), o =>
+                    Assert.True(MathF.Acos(Math.Clamp(Vector2.Dot(Vector2.Normalize(s.Vel), Vector2.Normalize(o.Vel)), -1f, 1f)) * 80f >= 25f));
+        }
+    }
+
+    [Theory]
+    [InlineData("spit", false)]
+    [InlineData("belly_spray", false)]
+    [InlineData("belly_spray", true)]
+    public void Rotfeast_spray_can_be_walked_through_without_a_dash(string pattern, bool ruptured)
+    {
+        // 기획 38.1 "걷기로 피할 길": 쏟아지기 시작한 순간 어디에 있든 걷기 95px/s만으로 끝까지 맞지 않는 길이 있어야 한다
+        var shots = Spray(pattern, ruptured, out var center, out var aim, out var start);
+        const int beat = 6, half = 34;   // 0.1초마다 한 칸
+        const float cell = 9.5f, body = 40f;
+        var side = new Vector2(-aim.Y, aim.X);
+        Vector2 At(int x, int y) => center + aim * (x * cell) + side * (y * cell);
+        var ticks = shots.Max(s => s.Tick + (int)(s.Range / s.Vel.Length() * 60f)) - start;
+        bool Clear(int tick, Vector2 at)
+        {
+            if (Vector2.DistanceSquared(at, center) < body * body) return false;
+            foreach (var s in shots)
+            {
+                var age = (tick - s.Tick) / 60f;
+                if (age < 0f) continue;
+                var flight = s.Range / s.Vel.Length();
+                // 판정 = 탄 반경 5~6 + 주인공 6. 웅덩이(반경 32 + 몸 14)는 퍼진 뒤 0.42초부터 다친다
+                if (age <= flight ? Vector2.DistanceSquared(s.From + s.Vel * age, at) <= 12f * 12f
+                    : s.Pool && age > flight + .42f && Vector2.DistanceSquared(s.From + s.Vel * flight, at) <= 46f * 46f) return false;
+            }
+            return true;
+        }
+        // 끝에서부터 거꾸로: 다음 박자에 살아남는 칸으로 갈 수 있는 칸만 남긴다
+        HashSet<(int, int)> safe = [];
+        for (int n = ticks / beat + 1; n >= 0; n--)
+        {
+            var next = safe;
+            safe = [];
+            for (int x = -half; x <= half; x++)
+                for (int y = -half; y <= half; y++)
+                    foreach (var (dx, dy) in new[] { (0, 0), (1, 0), (-1, 0), (0, 1), (0, -1) })
+                    {
+                        if (n <= ticks / beat && !next.Contains((x + dx, y + dy))) continue;
+                        var ok = true;
+                        for (int k = 0; ok && k < beat; k += 2)
+                            ok = Clear(start + n * beat + k, Vector2.Lerp(At(x, y), At(x + dx, y + dy), k / (float)beat));
+                        if (ok) { safe.Add((x, y)); break; }
+                    }
+        }
+        int tried = 0, alive = 0;
+        for (int x = -26; x <= 26; x++)
+            for (int y = -26; y <= 26; y++)
+                if (new Vector2(x, y).Length() * cell is >= 70f and <= 240f) { tried++; if (safe.Contains((x, y))) alive++; }
+        Assert.True(alive >= tried * .97f, $"{alive}/{tried}");
+    }
+
+    [Fact]
+    public void Rotfeast_bog_drains_without_harm_when_the_rush_is_cancelled()
+    {
+        var (t, rot) = RushingRotfeast(ruptured: true);
+        t.Step(10);
+        var bog = Assert.Single(Bogs(t));
+        t.PlaceHero(bog.Pos + bog.Span * .5f);
+        var hp = t.Hero.Hp;
+        rot.KillCause = KillCause.Damage;
+        rot.Dead = true;
+        t.Step();
+        Assert.Equal(0f, bog.TickDamage);
+        t.Step(30);
+        Assert.DoesNotContain(bog, Bogs(t));
+        Assert.Equal(hp, t.Hero.Hp);
     }
 
     [Fact]
@@ -1147,6 +1422,137 @@ public sealed class BossAct1Tests
         t.Step();
         Assert.Equal(2, rot.Action.Sub);
         Assert.Equal(0f, rot.Action.T);
+    }
+
+    [Theory]
+    [InlineData("belly_rush", true)]
+    [InlineData("belly_spray", false)]
+    [InlineData("spit", false)]
+    public void Rotfeast_warns_with_its_body_instead_of_lines_on_the_floor(string pattern, bool rush)
+    {
+        var t = World();
+        t.Hero.Hp = t.Hero.MaxHp = 100000;
+        var rot = Spawn(t, "rotfeast", t.Hero.Pos + new Vector2(rush ? 230 : 120, 0), SpawnSource.Miniboss);
+        bool Heaving(out RotfeastArt.Heave heave) => RotfeastArt.TryHeave(new EnemyCtx(t.World, rot), out heave);
+        for (int i = 0; i < 1800 && BossWarningArt.Current(rot)?.Def.Id != pattern; i++) t.Step();
+        Assert.Equal(pattern, BossWarningArt.Current(rot)?.Def.Id);
+        var marks = new List<BossMark>();
+        BossWarningArt.Collect(t.World, rot, marks);
+        Assert.NotEmpty(marks);
+        Assert.All(marks, m => Assert.True(BossWarningArt.ShownOnBody(m)));
+
+        Assert.True(Heaving(out var first));
+        Assert.Equal(rush ? RotfeastArt.HeaveKind.Rush : RotfeastArt.HeaveKind.Spray, first.Kind);
+        Assert.True(first.Duration >= .4f);
+        int ticks = 0;
+        for (; Heaving(out var now) && ticks < 120; ticks++)
+        {
+            Assert.Equal((first.Seed, first.Duration), (now.Seed, now.Duration));
+            Assert.InRange(now.Time, first.Time, now.Duration);
+            if (rush) Assert.Equal(rot.Action.Dir, now.Dir);
+            t.Step();
+        }
+        // 준비 동작은 판정이 시작될 때까지 이어진다.
+        Assert.InRange(ticks * Core.Sim.World.Dt, .4f, first.Duration + .05f);
+        Assert.Equal(1, rot.Action.Stage);
+        if (!rush) return;
+        for (int i = 0; i < 150 && rot.Action.Sub != Dash.WindingUp; i++) t.Step();
+        marks.Clear();
+        BossWarningArt.Collect(t.World, rot, marks);
+        // 돌진 끝의 내려찍기도 바닥 원 대신 주먹에 모이는 담즙으로 알린다.
+        Assert.Equal(Dash.WindingUp, rot.Action.Sub);
+        Assert.True(BossWarningArt.ShownOnBody(Assert.Single(marks)));
+        Assert.True(Heaving(out var fist));
+        Assert.Equal((RotfeastArt.HeaveKind.Crush, .72f), (fist.Kind, fist.Duration));
+        for (int i = 0; i < 60 && rot.Action.Sub == Dash.WindingUp; i++) t.Step();
+        Assert.False(Heaving(out _));
+    }
+
+    // 같은 자세로 시작하는 두 주먹. 담즙이 엉기면 멀리, 맨주먹이면 한 발만 물러나면 된다.
+    [Theory]
+    [InlineData("slam", false)]
+    [InlineData("slam", true)]
+    [InlineData("crush", false)]
+    [InlineData("crush", true)]
+    public void Rotfeast_raises_a_bare_or_a_bile_fist_and_each_has_its_own_way_out(string pattern, bool dodge)
+    {
+        var t = World();
+        t.Hero.Hp = t.Hero.MaxHp = 100000;
+        var rot = Spawn(t, "rotfeast", t.Hero.Pos + new Vector2(40, 0), SpawnSource.Miniboss);
+        for (int i = 0; i < 1800 && BossWarningArt.Current(rot)?.Def.Id != pattern; i++)
+        {
+            t.PlaceHero(rot.Pos - Vector2.UnitX * 40);
+            t.Step();
+        }
+        var chosen = BossWarningArt.Current(rot);
+        Assert.Equal(pattern, chosen?.Def.Id);
+        bool bile = pattern == "crush";
+        Assert.Equal(RotfeastArt.Maul, RotfeastArt.Pose(rot, chosen));
+        var marks = new List<BossMark>();
+        BossWarningArt.Collect(t.World, rot, marks);
+        Assert.All(marks, m => Assert.True(BossWarningArt.ShownOnBody(m)));
+        Assert.Equal(bile ? 1 : 0, marks.Count);
+        Assert.Equal(bile, RotfeastArt.TryHeave(new EnemyCtx(t.World, rot), out var heave));
+        if (bile) Assert.Equal((RotfeastArt.HeaveKind.Crush, .72f), (heave.Kind, heave.Duration));
+
+        // 맨주먹은 붙은 거리만, 담즙은 반경 94까지 닿는다. 맨주먹을 피한 자리는 담즙에는 맞는다.
+        float reach = bile ? 94f + t.Hero.Radius : rot.Radius + t.Hero.Radius + 16f;
+        var from = rot.Pos;
+        t.PlaceHero(from - Vector2.UnitX * (reach + (dodge ? 3 : -3)));
+        var hp = t.Hero.Hp;
+        int ticks = 0;
+        for (; rot.Action.Stage == 0 && ticks < 90; ticks++)
+        {
+            Assert.Equal(hp, t.Hero.Hp);
+            t.Step();
+        }
+        Assert.InRange(ticks * Core.Sim.World.Dt, bile ? .68f : .28f, bile ? .78f : .42f);
+        Assert.InRange(Vector2.Distance(from, rot.Pos), 0f, 1f);
+        Assert.Equal(hp - (dodge ? 0 : Boss(t, bile ? 16 : 20)), t.Hero.Hp);
+        Assert.False(RotfeastArt.TryHeave(new EnemyCtx(t.World, rot), out _));
+    }
+
+    [Fact]
+    public void Rotfeast_mixes_both_fists_at_contact_without_a_fixed_order()
+    {
+        var t = World();
+        t.Hero.Hp = t.Hero.MaxHp = 1000000;
+        var rot = Spawn(t, "rotfeast", t.Hero.Pos + new Vector2(40, 0), SpawnSource.Miniboss);
+        var order = new List<bool>();
+        int last = -1;
+        for (int i = 0; i < 90 * 60 && order.Count < 40; i++)
+        {
+            t.PlaceHero(rot.Pos - Vector2.UnitX * 40);
+            t.Step();
+            if (BossWarningArt.Current(rot) is not { Def.Id: "slam" or "crush" } pattern || rot.Action.Stage != 0 || rot.Action.BeginTick == last) continue;
+            last = rot.Action.BeginTick;
+            order.Add(pattern.Def.Id == "crush");
+        }
+        Assert.Equal(40, order.Count);
+        Assert.InRange(order.Count(b => b), 8, 28);
+        // 담즙 사이에 낀 맨주먹 수가 늘 같으면 외워서 피할 수 있다.
+        var gaps = string.Concat(order.Select(b => b ? '|' : '.')).Split('|').Skip(1).SkipLast(1).Select(s => s.Length).Distinct();
+        Assert.True(gaps.Count() > 1);
+    }
+
+    [Fact]
+    public void Rotfeast_keeps_the_bile_on_the_drawn_fist()
+    {
+        var t = World();
+        var rot = Spawn(t, "rotfeast", t.Hero.Pos + new Vector2(40, 0), SpawnSource.Miniboss);
+        for (int d = 0; d < 8; d++)
+        {
+            rot.Facing = MathX.FromAngle(d * MathF.PI / 4f);
+            // 가려지는 것은 드는 초반뿐이다. 머리 위에서 멈춘 동안과 내려치는 순간에는 어느 방향에서도 보인다.
+            for (float u = .32f; u <= 1f; u += .04f)
+            {
+                Assert.True(RotfeastArt.TryFist(rot, u, out var at));
+                Assert.InRange(at.Y / rot.Def.Scale, -80f, -40f);
+            }
+            RotfeastArt.TryFist(rot, .5f, out var top);
+            RotfeastArt.TryFist(rot, .95f, out var down);
+            Assert.True(top.Y < down.Y);
+        }
     }
 
     [Fact]
@@ -1173,7 +1579,7 @@ public sealed class BossAct1Tests
     }
 
     [Fact]
-    public void Rotfeast_charge_stops_for_recovery_then_sprays_acid_in_eight_directions()
+    public void Rotfeast_charge_stops_for_recovery_then_sprays_a_spiral()
     {
         var t = World();
         var rot = Spawn(t, "rotfeast", t.Hero.Pos + new Vector2(230, 0), SpawnSource.Miniboss);
@@ -1188,11 +1594,13 @@ public sealed class BossAct1Tests
         for (int i = 0; i < 120 && BossWarningArt.Current(rot)?.Def.Id != "belly_spray"; i++) t.Step();
         var marks = new List<BossMark>();
         BossWarningArt.Collect(t.World, rot, marks);
-        Assert.Equal(8, marks.Count);
-        Assert.All(marks, m => Assert.True(m.Poison));
+        Assert.Equal(10, marks.Count);
+        Assert.All(marks, m => Assert.Equal(WarningMagic.Bile, m.Magic));
         var count = Rec(t).Projectiles.Count;
         t.Step(65);
-        Assert.Equal(8, Rec(t).Projectiles.Skip(count).Count(p => p.Def.Id == "pj_rot_glob"));
+        Assert.Equal(10, Rec(t).Projectiles.Skip(count).Count(p => p.Def.Id == "pj_rot_shot"));
+        t.Step(100);
+        Assert.Equal(70, Rec(t).Projectiles.Skip(count).Count(p => p.Def.Id == "pj_rot_shot"));
     }
 
     [Theory]
@@ -1402,8 +1810,8 @@ public sealed class BossAct1Tests
     }
 
     [Theory]
-    [InlineData("rotfeast", "spit", 5)]
-    [InlineData("rotfeast", "belly_spray", 8)]
+    [InlineData("rotfeast", "spit", 25)]
+    [InlineData("rotfeast", "belly_spray", 70)]
     [InlineData("blackash", "piercing_shot", 1)]
     [InlineData("blackash", "volley", 15)]
     [InlineData("blackash", "fire_fan", 5)]
@@ -1439,14 +1847,13 @@ public sealed class BossAct1Tests
             var center = shots[before + (pattern == "spit" ? 2 : 0)];
             var expected = hidden ? original : new Vector2(0, -160);
             Assert.True(Vector2.Dot(center.Dir, Vector2.Normalize(expected)) > .999f);
-            if (id == "rotfeast")
-                Assert.Equal(expected.Length() * (pattern == "spit" ? 1 : .9f), center.Range, 2);
+            if (pattern == "spit") Assert.Equal(expected.Length(), center.Range, 2);
         }
     }
 
     [Theory]
     [InlineData("spit", 5)]
-    [InlineData("belly_spray", 8)]
+    [InlineData("belly_spray", 10)]
     public void Rotfeast_releases_at_the_last_warned_position_even_if_the_hero_dashes_behind_him(string pattern, int count)
     {
         var t = World();
@@ -1464,10 +1871,10 @@ public sealed class BossAct1Tests
         t.PlaceHero(rot.Pos - target);
         t.Step(18);
         var shots = Rec(t).Projectiles.Skip(before).ToArray();
-        Assert.Equal(count, shots.Length);
+        Assert.True(shots.Length >= count);
         for (int i = 0; i < count; i++)
             Assert.True(Vector2.Dot(Vector2.Normalize(marks[i].To - marks[i].From), shots[i].Dir) > .999f);
-        Assert.Equal(target.Length() * (count == 5 ? 1f : .9f), shots[count == 5 ? 2 : 0].Range, 2);
+        if (pattern == "spit") Assert.Equal(target.Length(), shots[2].Range, 2);
     }
 
     [Fact]

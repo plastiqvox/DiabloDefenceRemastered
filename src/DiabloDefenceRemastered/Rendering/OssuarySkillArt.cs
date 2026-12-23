@@ -120,7 +120,9 @@ internal sealed class OssuarySkillArt : IDisposable
         {
             var open = e.RuptureTick >= 0;
             var haste = tick < e.DevourHasteUntil;
-            var swell = action.Stage == 0 && boss?.Def.Id is "rupture" or "belly_spray" or "brood"
+            // 뿌리는 동안에는 배가 계속 부푼 채로 빛난다.
+            var swell = action.Stage == 1 && boss?.Def.Id == "belly_spray" ? 1f
+                : action.Stage == 0 && boss?.Def.Id is "rupture" or "belly_spray" or "spit" or "brood"
                 ? Math.Clamp(action.T / (boss.Def.Telegraph?.Time ?? 1f), 0f, 1f) : 0;
             var age = (tick - e.RuptureTick) * World.Dt;
             var pulse = .5f + .5f * MathF.Sin(clock * (swell > 0 ? 14 : haste ? 11 : 5));
@@ -130,10 +132,10 @@ internal sealed class OssuarySkillArt : IDisposable
                 && pose is not (>= OssuaryMotion.GetUp + 2 and <= OssuaryMotion.GetUp + 4)
                 && FacingMath.ToColumn(dir, 8) is not (3 or 4 or 5))
             {
-                var glow = boss?.Def.Id == "brood" ? new Color(208, 227, 53)
-                    : haste ? new Color(255, 43, 12) : open ? new Color(255, 92, 23) : new Color(198, 186, 43);
-                float size = scale * (haste ? 27 : open ? 23 : 18);
-                float power = (open ? .46f : .22f) + pulse * (haste ? .45f : .22f) + swell * .36f;
+                // 담즙이 도는 빛이다. 포식한 뒤 빨라지는 동안에는 더 세고 빠르게 맥동한다.
+                var glow = haste || boss?.Def.Id == "brood" ? new Color(208, 227, 53) : new Color(198, 186, 43);
+                float size = scale * (haste ? 23 : 18);
+                float power = .22f + pulse * (haste ? .40f : .22f) + swell * .36f;
                 Stamp(_prim.Light, pos, size, size * .9f, 0, glow * (alpha * power));
             }
             if (open) Burst(pos, age, new Color(186, 165, 39), 56);
@@ -153,12 +155,12 @@ internal sealed class OssuarySkillArt : IDisposable
                     var ctx = new EnemyCtx(f.World, e);
                     float angle = spiral.WaveAngle(ctx, action.Dir, wave);
                     float turn = spiral.Params.Turn * MathX.DegToRad;
-                    var flame = new Color(255, 68, 22) * alpha;
-                    var gold = new Color(255, 231, 155) * alpha;
+                    var flame = new Color(255, 26, 44) * alpha;
+                    var pale = new Color(255, 190, 192) * alpha;
                     float spinAngle = angle - turn * (1 - charge);
                     Stamp(_prim.Light, center, 54, 54, 0, flame * (.24f + .28f * charge));
-                    Stamp(_prim.Ring, center, 45, 23, spinAngle, gold);
-                    Stamp(_prim.Ring, center, 38, 17, -spinAngle, gold * .75f);
+                    Stamp(_prim.Ring, center, 45, 23, spinAngle, pale);
+                    Stamp(_prim.Ring, center, 38, 17, -spinAngle, pale * .75f);
                     for (int k = 0; k < spiral.Params.Count; k++)
                     {
                         var axis = spiral.ShotDirection(angle, k);
@@ -168,7 +170,7 @@ internal sealed class OssuarySkillArt : IDisposable
                             float spin = angle + turn * (u - 1);
                             var pos = center + spiral.ShotDirection(spin, k) * (21 + 7 * MathF.Max(u, 0));
                             Stamp(_prim.Light, pos, 16 - j, 16 - j, 0, flame * (1 - j / 7f));
-                            if (j == 0) Stamp(_prim.Diamond, pos, 10, 5, spin + MathF.Tau * k / spiral.Params.Count, gold);
+                            if (j == 0) Stamp(_prim.Diamond, pos, 10, 5, spin + MathF.Tau * k / spiral.Params.Count, pale);
                         }
                         // 왕홀에서 탄이 생성될 자리까지 짧은 잔광을 흘린다.
                         var end = foot + axis * e.Radius - new Vector2(0, 24);
@@ -178,10 +180,10 @@ internal sealed class OssuarySkillArt : IDisposable
                             if (u <= 0) break;
                             var pos = Vector2.Lerp(center, end, u) + axis * (MathF.Sin(u * MathF.PI) * 20);
                             Stamp(_prim.Light, pos, 13 - j, 13 - j, 0, flame * (.8f - .12f * j));
-                            if (j == 0) Stamp(_prim.Circle, pos, 3, 3, 0, gold);
+                            if (j == 0) Stamp(_prim.Circle, pos, 3, 3, 0, pale);
                         }
                     }
-                    f.ShortLights.Add(new PointLight(foot, 118, new Rgb(255, 64, 26), alpha * (.35f + charge * .35f), 125));
+                    f.ShortLights.Add(new PointLight(foot, 118, new Rgb(240, 28, 46), alpha * (.35f + charge * .35f), 125));
                 }
             }
             if (!e.TendrilExposed && !e.TendrilBroken) return;

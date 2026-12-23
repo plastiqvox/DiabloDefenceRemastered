@@ -68,6 +68,7 @@
       "pj_sk_orb": { "fire": "snd_arken_orb" },
       "pj_sk_orb_big": { "fire": "snd_arken_eclipse" },
       "pj_rot_glob": { "fire": "snd_venom_cast" },
+      "pj_rot_shot": { "fire": "snd_venom_spray" },
       "pj_larva_spit": { "fire": "snd_larva_spit" }
     },
     "effects": {
@@ -199,7 +200,6 @@
       "rally_cry": "snd_rally_cry",
       "belly_rupture": "snd_belly_rupture",
       "tendril_sever": "snd_tendril_sever",
-      "belly_hit": "snd_belly_hit",
       "tendril_hit": "snd_tendril_hit",
       "isella_draw": "snd_isella_draw",
       "isella_lock": "snd_isella_lock",
@@ -215,6 +215,7 @@
       "tendril_pulse": "snd_tendril_pulse",
       "arken_eye": "snd_arken_eye",
       "venom_slosh": "snd_venom_slosh",
+      "swamp_rise": "snd_swamp_rise", "swamp_step": "snd_swamp_step",
       "larva_spawn": "snd_larva_spawn", "egg_land": "snd_egg_land", "egg_hatch": "snd_egg_hatch", "egg_hit": "snd_egg_land", "egg_burst": "snd_egg_burst",
       "larva_crawl": "snd_larva_crawl",
       "grave_chain": "snd_grave_chain",
