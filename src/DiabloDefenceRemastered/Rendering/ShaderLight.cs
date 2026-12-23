@@ -194,6 +194,7 @@ public sealed class ShaderLight : IDisposable
         batch.Begin(SpriteSortMode.Deferred, BlendState.Opaque, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone, _ground);
         foreach (var d in _draws) BatchX.Blit(batch, d.Texture, d.Dest, d.Source, Encode(d.GroundY - camera.Y), effects: d.Effects);
         batch.End();
+        Growth?.DrawBodyGround(batch, GroundRT);
     }
 
     /// <summary>
@@ -236,6 +237,7 @@ public sealed class ShaderLight : IDisposable
             BatchX.Blit(batch, d.Normal ?? d.Texture, d.Dest, d.Source, Color.White, effects: d.Effects);
         }
         batch.End();
+        Growth?.DrawBodyNormal(_device);
     }
 
     /// <summary>빛들을 지금 걸린 <c>LightRT</c>(<paramref name="lightSize"/>)에 더한다. <paramref name="toLight"/> = 월드 → LightRT px.</summary>

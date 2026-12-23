@@ -101,7 +101,7 @@ public static class BossWarningArt
         for (int i = 0; i <= steps; i++)
         {
             float u = (float)i / steps;
-            int count = lash.Path(ctx.World.Nav, origin, forward, u * Tendril.Sweep, path);
+            int count = lash.Ray(ctx.World.Nav, origin, forward, u, path);
             var end = path[count - 1];
             if (count == path.Length)
                 end += (end - origin) / lash.Reach * (lash.Radius + ctx.World.Hero.Radius);

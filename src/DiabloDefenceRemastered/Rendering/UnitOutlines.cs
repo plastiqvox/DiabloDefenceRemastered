@@ -106,7 +106,9 @@ public sealed class UnitOutlines : IDisposable
     /// 윤곽을 자기 타깃(깊이·스텐실 있음)에 그린 뒤 <paramref name="world"/> 에 빛처럼 얹는다(2026-11-15 사용자 요청 "붉은 궤적도 붉은 조명처럼 — 지금은 픽셀로 그린 느낌"):
     /// 선 자체는 <see cref="LineAlpha"/> 로 약하게, ½·¼ 로 줄여 번진 테를 <see cref="GlowAlpha"/> 로 두 번 가산. 끝나면 <paramref name="world"/> 가 걸린 채로 돌아옴.
     /// </summary>
-    public void Draw(GraphicsDevice device, SpriteBatch batch, Primitives prim, ArenaRenderer arena, RectF view, Matrix toTarget, RenderTarget2D world, RoomDepth? room = null)
+    /// <param name="cover">유닛 앞을 지나는 3D 물체(왕의 촉수)를 몸으로 찍는 그리기. 그 위에는 윤곽이 비치지 않는다.</param>
+    public void Draw(GraphicsDevice device, SpriteBatch batch, Primitives prim, ArenaRenderer arena, RectF view, Matrix toTarget, RenderTarget2D world, RoomDepth? room = null,
+                     Action<BlendState, DepthStencilState>? cover = null)
     {
         if (_targets.Count == 0 && _focus is null) return;
         var targetW = world.Width;
@@ -156,6 +158,7 @@ public sealed class UnitOutlines : IDisposable
             BatchX.Blit(batch, body.Texture, body.Dest, body.Source, Color.White, 0f);
             batch.End();
         }
+        cover?.Invoke(NoColor, WriteBody);
 
         // 3·4. 종류마다 테 → 칠
         for (var k = Kind.Enemy; k <= Kind.Hero; k++)

@@ -7,11 +7,15 @@ public sealed record TendrilParams
     public required float Radius { get; init; }
 }
 
-/// <summary>예고를 시작한 방향의 앞쪽 반원을 휩쓴다. 뿌리부터 돌아가고 끝이 한 박자 늦게 따라온다.</summary>
+/// <summary>예고를 시작한 방향의 앞쪽 반원을 채찍처럼 휩쓴다. 뿌리가 먼저 돌고 굽힘이 끝으로 전해져, 끝은 가장 늦게 출발해 가장 빠르게 지나간다.</summary>
 public sealed class Tendril(TendrilParams p) : IEnemyAction, IDamageInfo
 {
     public const float Sweep = .4f, Retract = .48f;
     public const int Segments = 80;
+    /// <summary>끝 마디가 뿌리보다 늦게 출발하는 만큼(<see cref="Sweep"/>에 대한 비율). 곧은 막대가 도는 것과 채찍을 가르는 값이다.</summary>
+    public const float Lag = .32f;
+    /// <summary>끝이 정면을 지나는 시각. 채찍 소리와 끝의 번쩍임을 여기에 맞춘다.</summary>
+    public const float Snap = Sweep * (Lag + (1f - Lag) * .5f);
     public bool MultiTick => true;
     public bool OwnsState => true;
     public float? BaseDamage => p.Damage;
@@ -19,19 +23,30 @@ public sealed class Tendril(TendrilParams p) : IEnemyAction, IDamageInfo
     public float Radius => p.Radius;
     public float Reach => p.Reach;
 
-    // 렌더러도 같은 마디를 사용한다. 벽에 막힌 뒤의 마디는 그리지도, 판정하지도 않는다.
-    public int Path(INavWorld nav, Vector2 origin, Vector2 forward, float time, Span<Vector2> path)
+    /// <summary>마디 <paramref name="u"/>(0 뿌리 ~ 1 끝)가 반원을 지나온 비율. 0 = 예고의 첫 변, 1 = 마지막 변.</summary>
+    public static float Turn(float time, float u)
     {
-        float t = Math.Clamp(time / Sweep, 0f, 1f);
-        float phase = t * (.6f + .4f * t * (3f - 2f * t));
-        float lead = .19f * MathF.Sin(phase * MathF.PI);
+        float t = Math.Clamp((time / Sweep - Lag * u) / (1f - Lag), 0f, 1f);
+        return t * t * (3f - 2f * t);
+    }
+
+    // 렌더러도 같은 마디를 사용한다. 벽에 막힌 뒤의 마디는 판정하지 않는다.
+    // 마디마다 뿌리까지의 거리는 그대로라, 휘는 동안에도 닿는 범위는 예고한 반원과 같다.
+    public int Path(INavWorld nav, Vector2 origin, Vector2 forward, float time, Span<Vector2> path) =>
+        Trace(nav, origin, forward, time, null, path);
+
+    /// <summary>반원의 <paramref name="turn"/> 자리에 곧게 편 모습. 예고 외곽선이 쓴다.</summary>
+    public int Ray(INavWorld nav, Vector2 origin, Vector2 forward, float turn, Span<Vector2> path) =>
+        Trace(nav, origin, forward, 0f, turn, path);
+
+    private int Trace(INavWorld nav, Vector2 origin, Vector2 forward, float time, float? turn, Span<Vector2> path)
+    {
         var side = new Vector2(-forward.Y, forward.X);
         path[0] = origin;
         for (int i = 1; i <= Segments; i++)
         {
             float u = (float)i / Segments;
-            float angle = (phase + lead * (1 - u) - .5f) * MathF.PI;
-            var (sin, cos) = MathF.SinCos(angle);
+            var (sin, cos) = MathF.SinCos(((turn ?? Turn(time, u)) - .5f) * MathF.PI);
             var point = origin + (forward * cos + side * sin) * (u * Reach);
             if (nav.Clearance(point) < Radius) return i;
             path[i] = point;
@@ -60,8 +75,7 @@ public sealed class Tendril(TendrilParams p) : IEnemyAction, IDamageInfo
     {
         float previous = action.T;
         action.T += ctx.Dt;
-        const float snap = Sweep * .625f;
-        if (previous < snap && action.T >= snap)
+        if (previous < Snap && action.T >= Snap)
             TipCue(ctx, action.Dir, action.T, CueKind.TendrilSnap);
         if (previous < Sweep && !action.Hit)
         {
@@ -87,7 +101,7 @@ public sealed class Tendril(TendrilParams p) : IEnemyAction, IDamageInfo
 
     private bool Crosses(in EnemyCtx ctx, Vector2 dir, float from, float to, Vector2 target, float width)
     {
-        // 끝이 한 틱에 50px 이상 지나가므로 중간 자세도 검사한다.
+        // 끝이 한 틱에 100px 가까이 지나가므로 중간 자세도 검사한다.
         Span<Vector2> path = stackalloc Vector2[Segments + 1];
         for (int k = 0; k <= 4; k++)
         {

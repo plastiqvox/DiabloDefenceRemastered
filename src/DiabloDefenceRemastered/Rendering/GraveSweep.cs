@@ -30,10 +30,10 @@ internal sealed class GraveSweep : IDisposable
         {
             float t = float.Lerp(start, end, (float)i / segments);
             int count = lash.Path(frame.World.Nav, origin, e.Action.Dir, t, line);
-            heights[i] = TendrilArt.TipHeight(t);
+            heights[i] = TendrilArt.Lift(1f, t);
             if (count == line.Length) outer[outerCount++] = line[^1] - Vector2.UnitY * heights[i];
             else outerCount = 0;
-            if (count > middle) inner[innerCount++] = line[middle] - Vector2.UnitY * (heights[i] + 5f);
+            if (count > middle) inner[innerCount++] = line[middle] - Vector2.UnitY * TendrilArt.Lift(.6f, t);
             else innerCount = 0;
         }
         _edge ??= Edge(device);

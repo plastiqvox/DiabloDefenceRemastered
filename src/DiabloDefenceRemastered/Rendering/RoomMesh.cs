@@ -347,12 +347,15 @@ public sealed class RoomMeshRenderer : IDisposable
     public float SurfaceTime { get; set; }
     private readonly XnaVector3[] _braziers = new XnaVector3[6];
     private Texture2D? _royalVeins;
+    private float _writhe;
 
     internal void SetRoyalHall(RoomMesh mesh, RoyalHall? hall)
     {
         if (hall is not null) _royalVeins ??= RoyalVeins.Create(_fx.GraphicsDevice);
         _fx.Parameters["Rupture"].SetValue(new Microsoft.Xna.Framework.Vector2(hall?.PhaseAge ?? -1f, hall?.Growth ?? 0f));
         _fx.Parameters["Veins"].SetValue(_royalVeins ?? mesh.FlakedStone);
+        // 뿌리는 평소 느리게 뒤척이다가 왕의 촉수가 돋으면 함께 날뛰고, 왕이 죽으면 멎는다.
+        _writhe = .029f * MathF.Exp(-MathF.Max(0f, hall?.PhaseAge ?? 0f)) + .066f * (hall?.Growth ?? 0f);
         var n = 0;
         foreach (var tip in mesh.Torches)
         {
@@ -406,6 +409,7 @@ public sealed class RoomMeshRenderer : IDisposable
             // 융단과 상감의 무늬는 평평하고 바닥 두개골의 눈은 이미 파여 있다. 색으로 높이를 다시 추정하지 않는다.
             p["ParallaxScale"]?.SetValue(part.Name is "royal_velvet" or "royal_seal" or "front_velvet" or "front_seal" or "loose_bones" or "pall" or "emblem" or "runner" or "mourner" ? 0f : ParallaxScale);
             p["Swing"]?.SetValue(mesh.Floor == 2 && part.Name is ("effigy" or "ormolu" or "links") ? 1f : 0f);
+            p["Writhe"]?.SetValue(part.Name == "briar" ? _writhe : 0f);
             // 앞벽 선반과 왕실 깃발도 방 안 횃불을 등진다.
             p["NormalLength"]?.SetValue(part.Name is FrontPart or "front_bones" or "front_velvet" or "front_seal" ? FrontNormalLength : 1f);
             p["Roughness"]?.SetValue(Roughness(part.Name));

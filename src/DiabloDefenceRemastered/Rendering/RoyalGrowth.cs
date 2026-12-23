@@ -1,21 +1,26 @@
 using Microsoft.Xna.Framework.Graphics;
-using Color = Microsoft.Xna.Framework.Color;
 using Matrix = Microsoft.Xna.Framework.Matrix;
 
 namespace DiabloDefenceRemastered.Rendering;
 
+/// <summary>왕묘의 벽과 왕좌, 화로 기둥을 뒤덮은 촉수와 종양.</summary>
 internal sealed partial class TendrilArt
 {
-    private Effect? _growthFx;
-    private Texture2D? _growthSkin;
-    private VertexPositionColorTexture[] _growthMesh = [];
-    private int _growthCount;
+    private const int WallLinks = 46;
+    private readonly TentacleMesh _growth = new();
+    private Effect? _fx;
+    private BasicEffect? _plain;
+    private Texture2D? _skin;
+    private Task<Microsoft.Xna.Framework.Color[]>? _skinBake;
+    private RenderTarget2D? _standing;
 
     internal void LoadGrowth(GraphicsDevice device, IAppLog log)
     {
         try
         {
-            _growthFx = new Effect(device, File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Shaders", "RoyalGrowth.mgfxo")));
+            _fx = new Effect(device, File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Shaders", "RoyalGrowth.mgfxo")));
+            // 왕이 변이하는 순간에 멈칫하지 않도록 살결은 미리 구워 둔다.
+            _skinBake = Task.Run(TentacleMesh.BakeSkin);
             log.Info("ROYALGROWTH shader=on");
         }
         catch (Exception e)
@@ -24,66 +29,124 @@ internal sealed partial class TendrilArt
         }
     }
 
-    // 색·높이·법선 모두 같은 프레임의 표면을 쓴다. 벽돌 틈의 그림자가 촉수를 가르지 않도록 한다.
-    internal void DrawGrowthSurface(GraphicsDevice device, string technique)
+    /// <summary>이번 프레임의 카메라. 색·바닥 y·법선 패스가 같은 값을 쓴다.</summary>
+    private void Begin(GraphicsDevice device, Matrix world, Int2 target, WorldFrame f, IsoMath iso)
     {
-        if (_growthCount == 0 || _growthFx is null) return;
-        device.DepthStencilState = DepthStencilState.DepthRead;
-        device.BlendState = technique == "Skin" ? BlendState.AlphaBlend : BlendState.Opaque;
-        device.RasterizerState = RasterizerState.CullNone;
-        _growthFx.CurrentTechnique = _growthFx.Techniques[technique];
-        _growthFx.CurrentTechnique.Passes[0].Apply();
-        device.DrawUserPrimitives(PrimitiveType.TriangleList, _growthMesh, 0, _growthCount / 3);
+        var clip = TentacleMesh.RoomDepth(iso) * world * Matrix.CreateOrthographicOffCenter(0, target.X, target.Y, 0, 0, -1);
+        if (_fx is null)
+        {
+            // 셰이더를 읽지 못하면 단색 살로라도 그린다. 공격이 보이지 않으면 피할 수 없다.
+            _plain ??= new BasicEffect(device)
+            {
+                LightingEnabled = true, PreferPerPixelLighting = true,
+                AmbientLightColor = new(.35f), DiffuseColor = new(.42f, .12f, .15f), SpecularColor = new(.5f), SpecularPower = 40,
+            };
+            _plain.DirectionalLight0.Enabled = true;
+            _plain.DirectionalLight0.Direction = new(.32f, .62f, -.716f);
+            _plain.World = clip;
+            return;
+        }
+        _skin ??= RoomMesh.WithMips(device, (_skinBake ?? Task.Run(TentacleMesh.BakeSkin)).GetAwaiter().GetResult(), TentacleMesh.SkinSize, TentacleMesh.SkinSize);
+        _skinBake = null;
+        _fx.Parameters["MatrixTransform"].SetValue(clip);
+        _fx.Parameters["Camera"].SetValue(f.Camera.ToXna());
+        _fx.Parameters["ViewSize"].SetValue(f.World.ViewSize.ToXna());
+        _fx.Parameters["Time"].SetValue(_clock);
+        _fx.Parameters["SkinTexture"].SetValue(_skin);
     }
 
-    // 3D 방을 그린 직후, 유닛과 공격 예고보다 먼저 그린다. 공격용 _arms에는 넣지 않는다.
-    internal void DrawGrowth(GraphicsDevice device, Matrix world, Int2 target, DepthStencilState read,
-        WorldFrame f, IsoMath iso, RoomMesh room, RoyalHall hall, float interpolation)
+    private void Pass(GraphicsDevice device, string technique, TentacleMesh mesh, bool write = true)
     {
-        var projection = Matrix.CreateOrthographicOffCenter(0, target.X, target.Y, 0, 0, -1);
-        float t = hall.PhaseAge, growth = hall.Growth;
-        var (min, inv) = RoomMeshRenderer.DepthRange(iso);
-        if (_growthFx is { } fx)
+        if (mesh.Empty) return;
+        device.DepthStencilState = write ? DepthStencilState.Default : DepthStencilState.DepthRead;
+        device.BlendState = technique is "Skin" or "Body" ? BlendState.AlphaBlend : BlendState.Opaque;
+        device.RasterizerState = RasterizerState.CullClockwise;
+        if (_fx is null)
         {
-            fx.Parameters["MatrixTransform"].SetValue(world * projection);
-            fx.Parameters["PhaseAge"].SetValue(t);
-            fx.Parameters["SkinTexture"].SetValue(_growthSkin ??= MakeGrowthSkin(device));
-            fx.Parameters["RoomDepth"].SetValue(new Microsoft.Xna.Framework.Vector4(min, inv, iso.H + 16, f.Camera.Y));
+            if (technique is not ("Skin" or "Body")) return;
+            _plain!.CurrentTechnique.Passes[0].Apply();
         }
         else
         {
-            var effect = Prepare(device);
-            effect.World = world;
-            effect.Projection = projection;
-            device.DepthStencilState = read;
-            device.BlendState = BlendState.AlphaBlend;
-            device.RasterizerState = RasterizerState.CullNone;
-            device.SamplerStates[0] = SamplerState.AnisotropicClamp;
-            effect.CurrentTechnique.Passes[0].Apply();
+            _fx.CurrentTechnique = _fx.Techniques[technique];
+            _fx.CurrentTechnique.Passes[0].Apply();
         }
-        float Depth(Vector2 ground, float height) =>
-            Math.Clamp((-.6123724f * (ground.Y - iso.H - 16f) / 16f - .5f * height / 39.19f - min) * inv, 0, 1);
+        mesh.Draw(device);
+    }
 
-        // 왕좌의 양옆으로 뻗은 가지는 끝이 말렸다가 휘장 쪽으로 다시 풀린다.
+    // 색·높이·법선 모두 같은 프레임의 표면을 쓴다. 벽돌 틈의 그림자가 촉수를 가르지 않도록 한다.
+    internal void DrawGrowthSurface(GraphicsDevice device, string technique) => Pass(device, technique, _growth);
+
+    /// <summary>유닛까지 찍은 바닥 y 버퍼에 왕의 촉수를 더한다. 읽으면서 쓸 수 없으므로 앞뒤는 사본과 견준다.</summary>
+    internal void DrawBodyGround(SpriteBatch batch, RenderTarget2D ground)
+    {
+        if (_body.Empty || _fx is null) return;
+        var device = batch.GraphicsDevice;
+        if (_standing is null || _standing.Width != ground.Width || _standing.Height != ground.Height)
+        {
+            _standing?.Dispose();
+            _standing = new RenderTarget2D(device, ground.Width, ground.Height, false, SurfaceFormat.Color, DepthFormat.None);
+        }
+        device.SetRenderTarget(_standing);
+        batch.Begin(SpriteSortMode.Deferred, BlendState.Opaque, SamplerState.PointClamp, DepthStencilState.None);
+        batch.Draw(ground, XnaVector2.Zero, Microsoft.Xna.Framework.Color.White);
+        batch.End();
+        device.SetRenderTarget(ground);
+        _fx.Parameters["GroundTexture"].SetValue(_standing);
+        Pass(device, "BodyGround", _body);
+        _fx.Parameters["GroundTexture"].SetValue(ground);
+    }
+
+    /// <summary>유닛 법선 위에 왕의 촉수 법선을 더한다.</summary>
+    internal void DrawBodyNormal(GraphicsDevice device) => Pass(device, "BodyNormal", _body);
+
+    /// <summary>유닛에 가려지지 않은 왕의 촉수 자리를 지금 걸린 타깃에 찍는다. 적 최소 밝기와 윤곽선 가림에 쓴다.</summary>
+    internal void DrawBodyMask(GraphicsDevice device, BlendState blend, DepthStencilState stencil)
+    {
+        if (_body.Empty || _fx is null) return;
+        device.DepthStencilState = stencil;
+        device.BlendState = blend;
+        device.RasterizerState = RasterizerState.CullClockwise;
+        _fx.CurrentTechnique = _fx.Techniques["Mask"];
+        _fx.CurrentTechnique.Passes[0].Apply();
+        _body.Draw(device);
+    }
+
+    /// <summary>유닛을 다 그린 뒤의 색. 앞에 선 유닛과 기둥은 촉수를 가리고, 촉수는 뒤에 선 유닛을 가린다.</summary>
+    internal void DrawBody(GraphicsDevice device) => Pass(device, _standing is null ? "Skin" : "Body", _body);
+
+    /// <summary>3D 방을 그린 직후, 유닛보다 먼저 그린다. 배경 촉수는 깊이를 남겨 그 뒤를 지나는 유닛을 가리고, 왕의 촉수는 바닥 그림자만 먼저 깐다.</summary>
+    internal void DrawGrowth(GraphicsDevice device, Matrix world, Int2 target, WorldFrame f, IsoMath iso, RoomMesh? room, RoyalHall? hall)
+    {
+        if (hall is { Growth: > 0f } corruption && room is not null) Spread(f, iso, room, corruption);
+        if (_growth.Empty && _body.Empty) return;
+        Begin(device, world, target, f, iso);
+        Pass(device, "Skin", _growth);
+        if (_fx is not null) Pass(device, "Skin", _shade, write: false);
+    }
+
+    // 벽을 따라 뻗은 가지가 벽면 안팎으로 꿈틀거리고, 기둥은 휘감아 오른다.
+    private void Spread(WorldFrame f, IsoMath iso, RoomMesh room, in RoyalHall hall)
+    {
+        float t = hall.PhaseAge, growth = hall.Growth;
         if (f.View.Inflate(252).Contains(hall.Throne))
         {
-            var root = hall.Throne - new Vector2(7, 44);
-            var plane = new GrowthPlane(root, 95, .5f);
+            // 왕좌 등받이의 양옆으로 뻗는다. 끝이 말렸다가 휘장 쪽으로 다시 풀린다.
+            var wall = new Surface(hall.Throne + new Vector2(-7, 7), 47, .5f);
             for (int side = -1; side <= 1; side += 2)
             {
-                var arch = Coil(root, new(side * 34, -102), new(side * 142, -62 + side * 48),
-                    new(side * 116, -10 + side * 49), 1.32f, plane, 2 + side);
-                var low = Coil(root, new(side * 49, 65), new(side * 124, -42 + side * 40), new(side * 146, 30 + side * 53), .93f, plane, 5 + side);
-                var high = Coil(root, new(-side * 35, -64), new(side * 65, -36), new(side * 33, -79 + side * 20), .74f, plane, 9 + side);
-                Thread(arch.Far, low.Far, plane, side);
-                Thread(high.Far, arch.Near, plane, 4 + side);
-                var lightFoot = root + new Vector2(side * 85, plane.Height + side * 42);
+                var arch = Limb(wall, new(side * 34, -102), new(side * 142, -62 + side * 48), new(side * 116, -10 + side * 49), 34, 1.32f, 2 + side);
+                var low = Limb(wall, new(side * 49, 65), new(side * 124, -42 + side * 40), new(side * 146, 30 + side * 53), 40, .96f, 5 + side);
+                var high = Limb(wall, new(-side * 35, -64), new(side * 65, -36), new(side * 33, -79 + side * 20), 26, .78f, 9 + side);
+                Thread(arch.Far, low.Far, side);
+                Thread(high.Far, arch.Near, 4 + side);
+                var lightFoot = hall.Throne + new Vector2(side * 85 - 7, 51 + side * 42);
                 f.ShortLights.Add(new PointLight(lightFoot, 106f, new Rgb(194, 149, 159), growth * .56f, 148f));
             }
-            Cluster(root, 11, plane, 3);
+            Cluster(wall.Root, wall.Along, Vector3.UnitZ, wall.Out, 11, 3);
         }
 
-        // 양쪽 뒷벽은 횃불 사이, 중앙과 입구에서는 화로 바로 아래에 붙인다.
+        // 양쪽 뒷벽은 횃불 사이, 중앙과 입구에서는 화로 기둥에 붙인다.
         foreach (var tip in room.Torches)
         {
             bool pillar = RoyalHall.IsBrazier(tip);
@@ -93,240 +156,167 @@ internal sealed partial class TendrilArt
             if (!pillar && MathF.Abs(along - 19.5f) < 4) continue;
             float seed = tip.X * 7 + tip.Y * 11;
             var foot = iso.ToWorld(new(tip.X, tip.Y));
-            if (!pillar)
-                foot += new Vector2(left ? -62 : 62, 31);
-            float height = pillar ? 37 : 49 + 18 * MathF.Sin(seed);
-            var root = foot - Vector2.UnitY * height;
-            if (!f.View.Inflate(136).Contains(root)) continue;
-            var plane = new GrowthPlane(root, height + (pillar ? 28 : 20), pillar ? 0 : left ? -.5f : .5f);
-            float side = left ? -1 : 1;
-            float radius = pillar ? 9 : 10 + 3 * MathF.Cos(seed);
-            float bend = 13 * MathF.Sin(seed);
-            Coil(root, new(side * 32, -30), new(-side * 12, -49), new(side * (25 + bend), -height), .68f, plane, seed);
-            var inner = Coil(root, new(-side * 53, 20), new(side * 19, height + bend), new(-side * 46, height + 6), .74f, plane, seed + 2);
-            var outer = Coil(root, new(side * 30, 12), new(side * 13, height), new(side * (64 - bend), height - 18), .55f, plane, seed + 4);
-            Thread(inner.Far, outer.Near, plane, seed);
-            Cluster(root, radius, plane, seed);
-            f.ShortLights.Add(new PointLight(foot, 84f, new Rgb(216, 52, 47), growth * .48f, height));
-        }
-
-        // 변이한 등 뒤의 촉수는 위로 휘게 해 실제 공격의 수평 궤적과 분리한다.
-        foreach (var e in f.World.Enemies.Items)
-        {
-            if (e.Def.Id != "skeleton_king" || !e.IsAlive) continue;
-            var foot = Vector2.Lerp(e.PrevPos, e.Pos, interpolation);
-            if (!f.View.Inflate(196).Contains(foot)) break;
-            float alpha = e.Visual.AlphaMul * (f.Fog ? FogMath.EnemyAlpha(f.World, e, f.StageTick, f.HeroDraw, foot) : 1f);
-            if (alpha <= 0) break;
-            var plane = new GrowthPlane(foot, 0, 0);
-            f.ShortLights.Add(new PointLight(foot, 114f, new Rgb(255, 75, 60), alpha * growth * .62f, 100f));
-            for (int side = -1; side <= 1; side += 2)
+            if (!f.View.Inflate(150).Contains(foot)) continue;
+            float bend = 13 * MathF.Sin(seed), side = left ? -1 : 1;
+            if (pillar)
             {
-                var root = foot + new Vector2(side * 13, -91);
-                Coil(root, new(side * 6, -70), new(side * 87, -95), new(side * 52, -29), 1.1f, plane, side, alpha);
-                Coil(root, new(side * 57, 13), new(side * 76, -18), new(side * 82, -51), .77f, plane, side + 3, alpha);
-                Cluster(root + new Vector2(side * 11, -6), side > 0 ? 9 : 6, plane, side, alpha);
+                var ground = TentacleMesh.FromGround(foot, 0);
+                // 앞문 기둥은 0.87칸, 중앙 기둥은 0.72칸 굵기다. 화로 잔은 기둥 위 0.65칸 안에 들어간다.
+                bool gate = tip.Z > 2.3f;
+                float half = gate ? 20f : 17f, top = (tip.Z - .65f) * CellSize;
+                var a = Wrap(ground, half, top, seed, side, .92f, seed);
+                var b = Wrap(ground, half, top * .8f, seed + 2.9f, -side, .74f, seed + 2);
+                var front = ground + new Vector3(0, half * 1.32f, 40);
+                var skirt = new Surface(foot + new Vector2(0, half * .66f), 34, 0);
+                var free = Limb(skirt, new(side * 32, -26), new(side * 60, -44), new(side * (40 + bend), 16), 30, .70f, seed + 4);
+                Thread(a.Near, free.Near, seed);
+                Thread(b.Near, a.Far, seed + 3);
+                Cluster(front, Vector3.UnitX, Vector3.UnitZ, Vector3.UnitY, 9, seed);
+                // 기둥 속이 아니라 앞면에서 비춘다.
+                f.ShortLights.Add(new PointLight(foot + new Vector2(0, 30), 92f, new Rgb(222, 96, 80), growth * .8f, 58f));
             }
-            break;
-        }
-
-        DrawGrowthSurface(device, "Skin");
-
-        (Vector2 Near, Vector2 Far) Coil(Vector2 root, Vector2 a, Vector2 b, Vector2 tip, float size, GrowthPlane plane, float seed, float alpha = 1)
-        {
-            const int body = 40, tail = 14;
-            Span<Vector2> path = stackalloc Vector2[body + tail + 1];
-            path[0] = root;
-            var prev = Vector2.Zero;
-            float length = 0;
-            float clock = t * (1.7f + .33f * MathF.Cos(seed * 2.4f)) + seed;
-            // 원래 곡선의 각 마디를 회전시켜 길이를 유지한다. 굽힘이 끝으로 갈수록 늦게, 크게 전달된다.
-            for (int i = 1; i <= body; i++)
+            else
             {
-                float u = (float)i / body, v = 1 - u;
-                var rest = (3 * v * v * a + 3 * v * u * b + u * u * tip) * u;
-                var segment = (rest - prev) * growth;
-                length += segment.Length();
-                float bend = u * (.46f * MathF.Sin(clock - u * 6.3f) + .19f * MathF.Sin(clock * 1.53f - u * 10));
-                path[i] = path[i - 1] + Turn(segment, bend);
-                prev = rest;
-            }
-            var step = MathX.NormalizeOr(path[body] - path[body - 1], Vector2.UnitY) * (.24f * length / tail);
-            float curl = MathF.CopySign(2.68f + 1.57f * MathF.Sin(.82f * clock - 5), tip.X * (a.Y < 0 ? 1 : -1));
-            for (int j = 1; j <= tail; j++)
-            {
-                float u = (float)j / tail;
-                path[body + j] = path[body + j - 1] + Turn(step, curl * u * (.55f + .45f * u));
-            }
-            Surface(path, size * growth, plane, seed, alpha * growth, Layer.Flesh);
-            return (path[15], path[29]);
-
-            static Vector2 Turn(Vector2 d, float angle)
-            {
-                var (sin, cos) = MathF.SinCos(angle);
-                return new(d.X * cos - d.Y * sin, d.Y * cos + d.X * sin);
+                float height = 49 + 18 * MathF.Sin(seed);
+                foot += new Vector2(side * 62, 31);
+                var wall = new Surface(foot, height, side * .5f);
+                Limb(wall, new(side * 32, -30), new(-side * 12, -49), new(side * (25 + bend), -height), 24, .74f, seed);
+                var inner = Limb(wall, new(-side * 53, 20), new(side * 19, height + bend), new(-side * 46, height + 6), 30, .80f, seed + 2);
+                var outer = Limb(wall, new(side * 30, 12), new(side * 13, height), new(side * (64 - bend), height - 18), 34, .62f, seed + 4);
+                Thread(inner.Far, outer.Near, seed);
+                Cluster(wall.Root, wall.Along, Vector3.UnitZ, wall.Out, 10 + 3 * MathF.Cos(seed), seed);
+                f.ShortLights.Add(new PointLight(foot + new Vector2(-side * 34, 17), 104f, new Rgb(222, 96, 80), growth * .85f, height + 24f));
             }
         }
 
-        void Thread(Vector2 from, Vector2 to, GrowthPlane plane, float seed)
+        // 예전 원화의 화면 좌표로 잡은 곡선을 벽면에 옮기고 벽 바깥으로 부풀린다.
+        (Vector3 Near, Vector3 Far) Limb(in Surface wall, Vector2 a, Vector2 b, Vector2 tip, float bulge, float size, float seed)
         {
-            if (_growthFx is null || growth <= .5f) return;
-            float length = Vector2.Distance(from, to);
-            float opacity = Math.Clamp((length - 8) / 18, 0, 1) * (growth * 2 - 1);
+            Span<Vector3> path = stackalloc Vector3[WallLinks + 1];
+            float clench = Clench(t + seed * 1.37f);
+            float rest = Writhe(path, wall.Along, wall.Out, wall.Flat(a), wall.Flat(b), wall.Flat(tip), bulge, seed, t, 1.12f, clench, growth);
+            path[0] = wall.Root;
+            for (int i = 1; i <= WallLinks; i++) path[i] += path[i - 1];
+            for (int i = 1; i <= WallLinks; i++)
+            {
+                float radius = TentacleMesh.Radius(TentacleMesh.Shape.Tentacle, (float)i / WallLinks) * size * growth;
+                // 벽과 바닥에 닿으면 파고들지 않고 그 위를 스친다. 사람 키 아래에서는 벽 가까이에 머물러 그 앞에 선 주인공을 가리지 않는다.
+                float gap = Vector3.Dot(path[i] - wall.Root, wall.Out), reach = 26f + .7f * MathF.Max(0f, path[i].Z - 75f);
+                path[i] += wall.Out * (Over(reach - Over(reach - gap, 0f), radius * .55f) - gap);
+                path[i].Z = Over(path[i].Z, radius * .8f);
+            }
+            var belly = Vector3.Normalize(wall.Out * .55f - Vector3.UnitZ * .7f + wall.Along * (.3f * MathF.Sign(tip.X)));
+            Flesh(_growth, path, belly, 1.5f * MathF.Sin(t * .8f + seed), new(size * growth, rest, seed, 1f), t, clench);
+            return (path[13], path[27]);
+        }
+
+        // 네모난 기둥을 감고 오르다가 끝은 떨어져 나와 허공을 더듬는다.
+        (Vector3 Near, Vector3 Far) Wrap(Vector3 foot, float half, float top, float start, float turn, float size, float seed)
+        {
+            const float held = .7f;
+            Span<Vector3> path = stackalloc Vector3[WallLinks + 1];
+            float clock = t * (1.9f + .4f * MathF.Cos(seed)) + seed;
+            float clench = Clench(t + seed * 1.37f), rest = 0;
+            var step = Vector3.UnitZ;
+            int last = (int)(WallLinks * held);
+            for (int i = 0; i <= WallLinks; i++)
+            {
+                float u = (float)i / WallLinks;
+                if (i <= last)
+                {
+                    float v = u / held;
+                    // 조였다 풀며 조금씩 미끄러진다. 굽힘은 뿌리에서 끝으로 지나간다.
+                    float angle = start + turn * (4.6f * v * growth + .34f * MathF.Sin(clock * .8f - 4.5f * v) + .22f * v * clench);
+                    var (sin, cos) = MathF.SinCos(angle);
+                    float corner = MathF.Pow(MathF.Pow(cos, 6) + MathF.Pow(sin, 6), -1f / 6f);
+                    float radius = TentacleMesh.Radius(TentacleMesh.Shape.Tentacle, u) * size;
+                    float loose = (4f + 4f * MathF.Sin(clock * 1.5f - 11f * v)) * (1f - clench) * MathF.Min(1f, v * 4f);
+                    float r = half * corner + radius * .75f + loose;
+                    float z = 5f + (top - 8f) * (v * growth) + 5.5f * MathF.Sin(clock * 1.2f - 8f * v) * MathF.Min(1f, 2f * v);
+                    path[i] = foot + new Vector3((cos - sin) * r * .7071f, (cos + sin) * r * .7071f, z);
+                }
+                else
+                {
+                    float c = (u - held) / (1 - held);
+                    var away = Vector3.Normalize(new Vector3(path[last].X - foot.X, path[last].Y - foot.Y, 0));
+                    var across = Vector3.Cross(Vector3.UnitZ, away) * turn;
+                    float yaw = .9f * MathF.Sin(clock * .9f - 2.4f * c) + (2.2f + 1.7f * MathF.Sin(clock * .53f)) * c * c;
+                    float pitch = .35f + .75f * MathF.Sin(clock * 1.17f - 3.3f * c + 1f) - .5f * clench;
+                    var (sin, cos) = MathF.SinCos(yaw);
+                    var aim = (across * cos + away * sin) * MathF.Cos(pitch) + Vector3.UnitZ * MathF.Sin(pitch);
+                    step = Vector3.Normalize(Vector3.Lerp(step, aim, .42f));
+                    path[i] = path[i - 1] + step * (3.1f * size * growth);
+                }
+                if (i > 0)
+                {
+                    float d = Vector3.Distance(path[i], path[i - 1]);
+                    rest += d;
+                    if (i <= last) step = (path[i] - path[i - 1]) / MathF.Max(d, 1e-3f);
+                }
+            }
+            var inward = Vector3.Normalize(new Vector3(foot.X - path[0].X, foot.Y - path[0].Y, -20));
+            Flesh(_growth, path, inward, turn * 1.1f, new(size * growth, rest, seed, 1f), t, clench);
+            return (path[14], path[30]);
+        }
+
+        void Thread(Vector3 from, Vector3 to, float seed)
+        {
+            if (growth <= .5f || _fx is null) return;
+            float length = Vector3.Distance(from, to);
+            float opacity = Math.Clamp((length - 8) / 18, 0, 1) * Math.Clamp((135 - length) / 40, 0, 1) * (growth * 2 - 1);
             if (opacity <= 0) return;
             const int steps = 24;
-            Span<Vector2> path = stackalloc Vector2[steps + 1];
-            float sag = length * (.36f + .045f * MathF.Sin(t * 1.6f + seed));
+            Span<Vector3> path = stackalloc Vector3[steps + 1];
+            Span<float> widths = stackalloc float[steps + 1], alpha = stackalloc float[steps + 1];
+            float sag = length * (.34f + .045f * MathF.Sin(t * 1.6f + seed));
             // 액적은 실이 가장 낮게 처지는 곳으로 모인다. 한쪽이 높아지면 반대쪽으로 밀린다.
-            float drop = Math.Clamp(.5f + (to.Y - from.Y) / (8 * sag) + .045f * MathF.Sin(t * 1.1f + seed), .17f, .83f);
+            float drop = Math.Clamp(.5f - (to.Z - from.Z) / (8 * sag) + .045f * MathF.Sin(t * 1.1f + seed), .17f, .83f);
             for (int i = 0; i <= steps; i++)
             {
-                float u = (float)i / steps;
-                float weight = 2.3f * Lump((u - drop) * 8, 0);
-                path[i] = Vector2.Lerp(from, to, u) + Vector2.UnitY * (4 * sag * u * (1 - u) + weight);
+                float u = (float)i / steps, end = 4 * u * (1 - u);
+                path[i] = Vector3.Lerp(from, to, u);
+                path[i].Z = Over(path[i].Z - sag * end - 2.3f * Lump((u - drop) * 8), 2f);
+                widths[i] = 1.12f + 3.1f * MathF.Pow(1 - end, 3) + 1.62f * Lump((u - drop) * 15);
+                alpha[i] = opacity;
             }
-            Surface(path, 1, plane, seed, opacity, Layer.Mucus, drop);
+            _growth.Mucus(path, widths, alpha, drop);
         }
 
-        void Cluster(Vector2 root, float size, GrowthPlane plane, float seed, float alpha = 1)
+        void Cluster(Vector3 root, Vector3 along, Vector3 up, Vector3 away, float size, float seed)
         {
             const int steps = 12;
-            Span<Vector2> path = stackalloc Vector2[steps + 1];
+            Span<Vector3> path = stackalloc Vector3[steps + 1];
+            Span<float> swell = stackalloc float[steps + 1];
             for (int n = 6; n >= 0; n--)
             {
                 float angle = seed + n * 2.4f;
-                float r = size * growth * (1f - n * .103f) * (1 + .056f * MathF.Sin(2.1f * t + angle));
-                var axis = new Vector2(MathF.Cos(angle), MathF.Sin(angle));
-                var center = root + axis * (size * growth * .59f * MathF.Sqrt(n));
+                float r = size * growth * (1f - n * .103f) * (1 + .075f * MathF.Sin(2.1f * t + angle));
+                var axis = along * MathF.Cos(angle) + up * MathF.Sin(angle);
+                var center = root + axis * (size * growth * .62f * MathF.Sqrt(n)) + away * (r * .25f);
+                float half = r * (1.35f + .3f * MathF.Sin(angle));
                 for (int i = 0; i <= steps; i++)
-                    path[i] = center + axis * (r * (1.45f + .4f * MathF.Sin(angle)) * (2f * i / steps - 1));
-                Surface(path, r, plane, angle, alpha * growth, Layer.Bulb);
-            }
-        }
-
-        void Surface(ReadOnlySpan<Vector2> path, float size, GrowthPlane plane, float seed, float opacity, Layer layer, float drop = 0)
-        {
-            int last = path.Length - 1;
-            if (_growthFx is null)
-            {
-                Skin(path, t * .22f, opacity, 0, 0, 0, size, Depth(plane.Root + Vector2.UnitY * plane.Height, plane.Height), layer == Layer.Bulb);
-                device.DrawUserIndexedPrimitives(PrimitiveType.TriangleList, _vertices, 0,
-                    path.Length * (Sides + 1), _indices, 0, last * Sides * 2);
-                return;
-            }
-
-            int needed = _growthCount + last * 6;
-            if (needed > _growthMesh.Length) Array.Resize(ref _growthMesh, Math.Max(needed, _growthMesh.Length * 2));
-            float phase = layer == Layer.Mucus ? drop : seed / MathF.Tau - MathF.Floor(seed / MathF.Tau);
-            // 촉수가 휠 때 빨판과 혈관이 늘어나지 않도록 중심선을 따라 잰 거리를 쓴다.
-            float length = 0, distance = 0;
-            if (layer == Layer.Flesh)
-                for (int i = 1; i <= last; i++) length += Vector2.Distance(path[i - 1], path[i]);
-            VertexPositionColorTexture left = default, right = default;
-            for (int i = 0; i <= last; i++)
-            {
-                if (i > 0 && layer == Layer.Flesh) distance += Vector2.Distance(path[i - 1], path[i]);
-                float u = length > 0 ? distance / length : (float)i / last;
-                float end = 4 * u * (1 - u);
-                var d = path[Math.Min(last, i + 1)] - path[Math.Max(0, i - 1)];
-                var n = MathX.NormalizeOr(new Vector2(-d.Y, d.X), Vector2.UnitY);
-                float wave = MathF.Sin(11 * u - t * 2 + seed);
-                float radius = size * (layer switch
                 {
-                    Layer.Mucus => 1.12f + 3.1f * MathF.Pow(1 - end, 3) + 1.62f * Lump((u - drop) * 15, 0),
-                    Layer.Bulb => MathF.Sqrt(end) * (.83f + .10f * wave + .16f * MathF.Cos(9 * u + seed)),
-                    _ => (.6f + 9.2f * (1 - u)) * (1 + .11f * wave + .055f * MathF.Sin(32 * u + seed))
-                });
-                // RG 단면 방향, B 고유 위상 또는 액적 위치. UV.x의 구간으로 살·종양·점액을 구별한다.
-                var data = new Color(.5f + .5f * n.X, .5f + .5f * n.Y, phase, opacity);
-                var a = path[i] - radius * n;
-                var b = path[i] + radius * n;
-                float x = u + (int)layer;
-                float ground = plane.Root.Y + plane.Height + plane.Slope * (path[i].X - plane.Root.X);
-                var nextLeft = new VertexPositionColorTexture(new(a.X, a.Y, ground), data, new(x, -1));
-                var nextRight = new VertexPositionColorTexture(new(b.X, b.Y, ground), data, new(x, 1));
-                if (i > 0)
-                {
-                    _growthMesh[_growthCount++] = left;
-                    _growthMesh[_growthCount++] = right;
-                    _growthMesh[_growthCount++] = nextLeft;
-                    _growthMesh[_growthCount++] = nextLeft;
-                    _growthMesh[_growthCount++] = right;
-                    _growthMesh[_growthCount++] = nextRight;
+                    float u = (float)i / steps;
+                    // 끝을 촘촘히 나눠 둥글게 닫는다.
+                    path[i] = center + axis * (-half * MathF.Cos(MathF.PI * u));
+                    swell[i] = 1 + .07f * MathF.Sin(5 * u + angle + t * 1.7f);
                 }
-                left = nextLeft;
-                right = nextRight;
+                _growth.Tube(path, swell, away, 0, new(r, half * 2, angle, 1f, TentacleMesh.Shape.Bulb));
             }
         }
     }
 
-    // RG는 표면 기울기, B는 살결의 밝기, A는 빨판 안쪽의 차폐율을 담는다.
-    private static Texture2D MakeGrowthSkin(GraphicsDevice device)
+    /// <summary>한 칸의 길이(3D 공간 px).</summary>
+    private const float CellSize = 45.254834f;
+
+    /// <summary>촉수가 붙은 면. 화면에서 가로 1px 마다 바닥선이 <paramref name="slope"/> px 내려간다(북동 벽 .5, 북서 벽 -.5, 기둥 앞면 0).</summary>
+    private readonly struct Surface(Vector2 ground, float height, float slope)
     {
-        const int w = 512, h = 128;
-        var relief = new float[w * h];
-        var tissue = new float[w * h];
-        var cavity = new float[w * h];
-        for (int x = 0; x < w; x++)
-        {
-            float u = (float)x / w;
-            float vein = .5f + .18f * MathF.Sin(14 * u) + .05f * MathF.Cos(44 * u);
-            for (int y = 0; y < h; y++)
-            {
-                float v = (float)y / h;
-                float grain = Noise(108 * u, 30 * v);
-                float warp = v + .14f * Noise(9 * u, 4 * v) + .028f * grain;
-                float fiber = Noise(18 * u, 26 * warp) + .5f * Noise(54 * u, 63 * warp);
-                float vessel = MathF.Max(Ridge((warp - vein) * 48),
-                    .76f * Ridge((warp - vein - .15f * MathF.Sin(19 * u)) * 74));
-                int k = y * w + x;
-                relief[k] = .53f * fiber + .18f * grain + .38f * vessel;
-                tissue[k] = .41f + .44f * fiber + .23f * grain - .3f * vessel;
-            }
-        }
+        public readonly Vector3 Root = TentacleMesh.FromGround(ground, height);
+        public readonly Vector3 Along = Vector3.Normalize(new Vector3(1, 2 * slope, 0));
+        public readonly Vector3 Out = Vector3.Normalize(new Vector3(-2 * slope, 1, 0));
 
-        // 두 줄을 엇갈리게 심고 끝으로 갈수록 간격을 좁힌다. 안쪽은 움푹 파고 가장자리를 돋운다.
-        for (int row = 0; row < 2; row++)
-        {
-            float u = .072f + .056f * row;
-            for (int n = 0; u < .89f; n++)
-            {
-                float scale = 1 + .51f * Noise(n * 2.7f, row);
-                float cx = u * w, cy = h * (.38f + .18f * row + .085f * Noise(n, row + 4));
-                float rx = w * (.023f * (1 - u) + .003f) * scale;
-                float ry = h * .089f * scale * (1 - .25f * row);
-                int x0 = Math.Max(0, (int)(cx - 1.4f * rx)), x1 = Math.Min(w - 1, (int)(cx + 1.4f * rx));
-                int y0 = Math.Max(0, (int)(cy - 1.4f * ry)), y1 = Math.Min(h - 1, (int)(cy + 1.4f * ry));
-                for (int y = y0; y <= y1; y++)
-                for (int x = x0; x <= x1; x++)
-                {
-                    float dx = (x - cx) / rx, dy = (y - cy) / ry;
-                    float r = MathF.Sqrt(dx * dx + dy * dy) + .13f * Noise(x * .18f, y * .18f);
-                    float lip = Ridge((r - .72f) * 2.45f);
-                    float pit = Math.Clamp((.66f - r) * 4, 0, 1);
-                    int k = y * w + x;
-                    relief[k] += .82f * lip - .53f * pit;
-                    tissue[k] += .32f * lip - .2f * Ridge((r - 1.13f) * 6);
-                    cavity[k] = MathF.Max(cavity[k], pit);
-                }
-                u += (.083f * (1 - u) + .011f) * scale;
-            }
-        }
-
-        var data = new Color[w * h];
-        for (int y = 0; y < h; y++)
-        for (int x = 0; x < w; x++)
-        {
-            int k = y * w + x;
-            float du = relief[x > 0 ? k - 1 : k] - relief[x < w - 1 ? k + 1 : k];
-            float dv = relief[y > 0 ? k - w : k] - relief[y < h - 1 ? k + w : k];
-            data[k] = new Color(.5f + .56f * du, .5f + .56f * dv, tissue[k], cavity[k]);
-        }
-        return RoomMesh.WithMips(device, data, w, h);
-
-        static float Ridge(float x) => MathF.Max(0, 1 - x * x);
+        /// <summary>화면 px 간격 → 면을 따라 잰 (가로, 높이).</summary>
+        public Vector2 Flat(Vector2 screen) => new(screen.X * MathF.Sqrt(1 + 4 * slope * slope), (slope * screen.X - screen.Y) / Up);
     }
-
-    private readonly record struct GrowthPlane(Vector2 Root, float Height, float Slope);
-    private enum Layer { Flesh = 0, Bulb = 2, Mucus = 4 }
 }

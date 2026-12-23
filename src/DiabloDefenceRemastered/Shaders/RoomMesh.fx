@@ -41,6 +41,7 @@ float3 Braziers[6];   // 화로 중심 xy, 점화 세기
 float SurfaceTime;
 float FloorIndex;
 float Swing;
+float Writhe;         // 벽과 바닥을 파고든 뿌리(briar)가 꿈틀거리는 폭(하위 칸), 0 = 끔
 float ParallaxScale;  // 바닥 입체감(패럴랙스) 깊이 — 질감 UV 단위(0 = 끔). 2026-11-29
 float2 ParallaxRange; // 색 질감 밝기 → 높이: x 이하 = 가장 깊음(틈), y 이상 = 돌 윗면
 float3 CutPos;        // 주인공 발(월드 px x, y), z = 켜짐(1)
@@ -112,6 +113,15 @@ VSOut MainVS(VSIn i)
         float sway = .041*sin(SurfaceTime*1.08)*max(0,3.01-z);
         if (tx < ty) ty += sway;
         else tx -= sway;
+    }
+    // 뿌리는 줄기를 따라 물결이 흐르고, 부푼 마디가 끝 쪽으로 밀려 내려간다.
+    if (Writhe > 0)
+    {
+        float2 wave = float2(sin(ty*1.9 + z*2.3 - SurfaceTime*1.27), sin(tx*1.7 - z*2.6 + SurfaceTime*1.06 + 1.9))
+                    + .43*float2(sin(ty*4.3 - z*3.7 + SurfaceTime*1.93), sin(tx*3.9 + z*4.4 - SurfaceTime*1.71));
+        float gulp = pow(saturate(sin(z*2.7 + (tx+ty)*1.3 + SurfaceTime*2.1)), 3);
+        tx += Writhe*(wave.x + .46*gulp*i.Nrm.x);
+        ty += Writhe*(wave.y - .46*gulp*i.Nrm.y);
     }
     float sx = 32.0 * IsoN + 32.0 * (tx - ty);
     float sy = IsoH16 + 16.0 * (tx + ty) - 39.1918 * z;

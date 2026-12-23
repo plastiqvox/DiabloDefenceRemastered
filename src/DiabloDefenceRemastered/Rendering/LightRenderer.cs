@@ -366,6 +366,7 @@ public sealed class LightRenderer : IDisposable
             if (s.MinLight && s.Enemy == enemy && s.Alpha > 0f)
                 BatchX.Blit(batch, s.Texture, s.Dest, s.Source, new Color(255, 255, 255, (int)(Math.Clamp(s.Alpha, 0f, 1f) * 255f)));
         batch.End();
+        if (enemy) _shader?.Growth?.DrawBodyMask(_device, FogBlend.MaxA, DepthStencilState.None);
         _device.SetRenderTarget(LightRT);
         batch.Begin(SpriteSortMode.Deferred, FogBlend.LerpRgbBySrcA, SamplerState.PointClamp);
         batch.Draw(_minRT, Vector2Zero, Color.White);

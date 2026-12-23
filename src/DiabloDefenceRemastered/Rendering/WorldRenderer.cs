@@ -385,9 +385,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         if (_room is not null) _roomRenderer!.SetRoyalHall(_room, hall);
         if (_room is not null && _arena is not null)
             _roomRenderer!.Draw(device, _room, RoomMeshRenderer.Pass.Color, toTarget * Matrix.CreateOrthographicOffCenter(0, _worldRT!.Width, _worldRT.Height, 0, 0, -1), _arena.Iso, cam.Y, hall?.SealRed ?? 0f);
-        if (hall is { Growth: > 0f } corruption)
-            _tendril.DrawGrowth(device, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), DepthRead,
-                f, _arena!.Iso, _room!, corruption, _alphaInterp);
+        _tendril.AddKing(f, hall, _alphaInterp);
+        if (_arena is not null)
+            _tendril.DrawGrowth(device, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), f, _arena.Iso, _room, hall);
         // 셰이더 그림자면 원작 구운 그림자 픽셀을 버리고 그린다(그림자는 빛 지도에서 빛 반대쪽으로 다시 — ShaderLight.DrawShadows)
         var noShadow = _shaderLight?.NoShadowEffect(toTarget, new Int2(_worldRT!.Width, _worldRT.Height));
         if (_ambient is not null && world.Arena is { } grid && world.Map is { } map)
@@ -504,6 +504,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                     toTarget, ground, normals);
             }
         }
+        device.SetRenderTarget(_worldRT);
+        _tendril.DrawBody(device);
 
         _hdr?.DecodeAlbedo(batch, _worldRT!);
 
@@ -630,7 +632,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             UnitOutlines.RoomDepth? roomDepth = _room is not null && _roomRenderer is not null && _shaderLight?.OutlineMaskEffect(toTarget, size) is { } mask
                 ? new(_roomRenderer, _room, toTarget * Matrix.CreateOrthographicOffCenter(0, size.X, size.Y, 0, 0, -1), _arena.Iso, cam.Y, mask)
                 : null;
-            _outlines.Draw(device, batch, prim, _arena, f.View, toTarget, _worldRT, roomDepth);
+            _outlines.Draw(device, batch, prim, _arena, f.View, toTarget, _worldRT, roomDepth,
+                (blend, stencil) => _tendril.DrawBodyMask(device, blend, stencil));
         }
 
         // ── 7층 발광(알파 → 가산) ────────────────────────────────
@@ -1144,16 +1147,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         if (e.FrozenTime > 0f) bodyTint = Mul(bodyTint, FrozenBody);
         else if (e.SlowTime > 0f) bodyTint = Mul(bodyTint, Lerp(Rgb.White, SlowBody, Math.Clamp(0.4f + e.SlowPct, 0.6f, 1f)));
         var bride = def.Id == "mourning_bride" && e.IsAlive;
-        if (def.Id == "skeleton_king") _tendril.Prepare(batch.GraphicsDevice);
-        if (e.TendrilBroken) _tendril.Sever(e, w.Tick, _alphaInterp, a);
-        if (bossPattern is { Def.Id: "venom", Def.Telegraph: { } tel, Actions: [Barrage left, Barrage right] })
-            _tendril.AddSpray(f, e, draw, a, _alphaInterp, tel.Time, left, right);
-        else if (e.Action.Stage <= 1 && bossPattern is { Actions: [Tendril lash], Def.Telegraph: { } windup })
-        {
-            float time = e.Action.T + _alphaInterp * World.Dt - (e.Action.Stage == 0 ? windup.Time : 0f);
-            _tendril.AddSwing(f, e, draw, a, time, lash);
-            _graveSweep.AddLash(batch.GraphicsDevice, f, e, draw, a, time, lash);
-        }
+        if (e.Action.Stage == 1 && bossPattern is { Actions: [Tendril lash] })
+            _graveSweep.AddLash(batch.GraphicsDevice, f, e, draw, a, e.Action.T + _alphaInterp * World.Dt, lash);
         if (e.IsAlive && def.ShowBossBar && a > 0.25f && (BossScreenBounds is null || def.Rank == DefRank.Boss))
             BossScreenBounds = new RectF(dest.X0 - f.Camera.X, dest.Y0 - f.Camera.Y,
                 dest.X1 - f.Camera.X, dest.Y1 - f.Camera.Y);
@@ -4107,13 +4102,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, null, null, null, toTarget);
         foreach (var d in _alpha7) BatchX.Blit(batch, d.Texture, d.Dest, new Rectangle(d.Src.X0, d.Src.Y0, d.Src.Width, d.Src.Height), d.Color.ToXna(d.Alpha));
         foreach (var l in _boneShards) BatchX.Line(batch, prim.Pixel, l.A, l.B, l.Width, l.Color.ToXna(l.Alpha));
-        if (_tendril.Visible)
-        {
-            batch.End();
-            _tendril.Draw(batch.GraphicsDevice, toTarget, new Int2(_worldRT!.Width, _worldRT.Height));
-            batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, null, null, null, toTarget);
-            _tendril.DrawVenom(batch, prim);
-        }
+        _tendril.DrawVenom(batch, prim);
         foreach (var (enemy, at, alpha) in _graveDigs)
             GraveArt.DigGlow(batch, prim, enemy, at, alpha);
         var earth = _room is not null && _arena is not null ? _meteors : null;

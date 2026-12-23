@@ -3316,11 +3316,14 @@ public sealed class ShopState
 - 적의 독늪, 예고 폭발, 자폭은 피해 발생 시점에 `ProjectileLineClear`로 벽과 기둥을 검사한다. 선형 폭발은 선분 위에서 주인공과 가장 가까운 지점을 기준으로 삼는다.
 - `charge`와 `dash`는 예고 시작 때 `ActionState.DashLength`를 정하고 연속 돌진은 매번 다시 계산한다. `overrun`이 양수면 목표 거리(최대 450px)에 이 값을 더하되 기본 거리 `speed × time` 이상을 확보한다. 끝 내려찍기(`end_slam`)는 기본 거리와 예고 지점을 유지한다.
 - `DashBody.Steer`는 총 선회각 `turn_degrees`를 기본 시간의 절반에 걸쳐 쓸 수 있는 속도로 제한한다. 선회할 때마다 `DashTurnLeft`에서 사용한 각도를 뺀다. 목표가 앞쪽 시야에 없거나 길이 막히면 추적하지 않는다. 접촉 거리 안에 들거나 전체 이동 시간의 75%가 지나면 직진한다.
-- `RoyalCombo`는 방향을 고정한 뒤 클립의 타격 시점에 맞춰 후속타를 시작한다. `Tendril`은 벽까지의 직선 구간 안에서 뻗을 때 한 번만 판정한다. 독 분사는 두 `barrage`가 같은 조준점을 쓰고 예고 종료 `aim_lock_lead`초 전에 방향과 거리를 고정한다. 회전 탄막은 왕홀 예고와 실제 발사에 `Barrage.WaveAngle`을 함께 쓴다.
+- `RoyalCombo`는 방향을 고정한 뒤 클립의 타격 시점에 맞춰 후속타를 시작한다. `Tendril.Path`는 마디마다 다른 시각에 도는 채찍 모양의 중심선이다(`Turn(time, u)`, 끝은 `Lag`만큼 늦음). 마디와 뿌리 사이의 거리는 그대로여서 닿는 범위는 예고한 반원과 같다. 벽에 막힌 뒤의 마디는 빼고 휘두르는 동안 한 번만 판정하며, 렌더러도 같은 중심선을 쓴다. 예고 외곽선은 곧게 편 `Ray`로 그린다. 독 분사는 두 `barrage`가 같은 조준점을 쓰고 예고 종료 `aim_lock_lead`초 전에 방향과 거리를 고정한다. 회전 탄막은 왕홀 예고와 실제 발사에 `Barrage.WaveAngle`을 함께 쓴다.
 
 ④ **페이즈 보탬**(계약 — `PhaseDef`): `clear_projectiles`(bool) — 전환 틱에 `Owner == 자신` 인 적 투사체를 모두 지우고(`on_end` 장판 없이), 지운 자리 중 앞 `rules.enemies.barrage.clear_fx_max`(24)곳에 해당 탄의 `hit_effect`. `sequence`(③).
   `PhaseController` 는 전환 때 시퀀서 슬롯을 지우고 `Cooldown = 새 sequence.start`. 무적은 지금 `invulnerable`(아르켄 1.3).
-  왕의 묘실은 아르켄의 `BossPhase` 신호를 기준으로 `RoyalHall`이 전환 경과 시간과 처치 후 감쇠를 계산한다. `RoomMesh.fx`는 왕좌의 균열을 세 패스에 함께 적용하고 바닥에 `RoyalVeins`를 입힌다. `RoyalGrowth.cs`는 유닛과 공격 예고를 그리기 전에 장식용 촉수와 종양, 가지 사이에 늘어진 점액을 그린다. 촉수는 마디 길이를 유지하며 뿌리부터 휘고 끝이 감긴다. `MakeGrowthSkin`이 혈관과 빨판의 굴곡을 전용 텍스처로 한 번 생성하고, 중심선을 따라 잰 거리를 기준으로 표면에 입힌다. `RoyalGrowth.fx`는 이 굴곡과 점막의 흐름을 반사광에 반영하고 색·높이·법선 패스에서 같은 정점을 사용한다. 반투명 점액 실은 색 패스에만 그린다. 사슬과 낙석도 표시 전용이다.
+  왕의 묘실은 아르켄의 `BossPhase` 신호를 기준으로 `RoyalHall`이 전환 경과 시간과 처치 후 감쇠를 계산한다. `RoomMesh.fx`는 왕좌의 균열을 세 패스에 함께 적용하고 바닥에 `RoyalVeins`를 입힌다. 뿌리 재질(`briar`)의 정점은 세 패스에서 함께 흔든다(`Writhe`). 사슬과 낙석도 표시 전용이다.
+  왕묘의 촉수는 `TentacleMesh`가 중심선을 따라 매 프레임 짓는 3D 관이다. 좌표는 x = 화면 오른쪽, y = 바닥을 따라 카메라 쪽, z = 위이고 단위는 월드 px이다. `RoomDepth`로 방 메시와 같은 깊이를 써서 기둥과 벽 뒤로 가려진다. 살결(`BakeSkin`)은 이어지는 512px 타일 한 장에 기울기, 살빛, 빨판 구멍을 구워 시작할 때 한 번 만든다.
+  자세는 마디의 방향으로 다룬다(`TendrilArt.Writhe`·`Bend`). 섞거나 휘어도 길이가 늘어나지 않고, 끝으로 갈수록 늦게 따라온다. 휘두르기(`Strike`)는 예고 끝 0.3초에 뿌리부터 풀려 `Tendril.Path`에 맞춰지고, 뻗은 몸에 더하는 물결은 판정 굵기를 넘지 않는다.
+  배경 촉수(`RoyalGrowth.cs`, `DrawGrowth`)는 유닛보다 먼저 색과 깊이를 그린다. 왕의 촉수(`AddKing`)는 유닛의 색·바닥 y·법선 도장 위에 앞뒤를 견줘 다시 찍고(`DrawBody`, `DrawBodyGround`, `DrawBodyNormal`) 적의 최소 밝기도 함께 받는다. `UnitOutlines`는 촉수를 몸으로 찍어(`cover`) 가려진 왕의 윤곽선이 비치지 않게 한다. 셰이더를 읽지 못하면 `BasicEffect` 단색으로 그린다.
 
 ⑤ **탄 판정**(계약 — `ProjectileDef.HeroHitRadius`, JSON `hero_hit_radius`, 선택): `ProjectilesSystem.HitHero` 의 맞음 = 선분-점 거리 ≤ `p.Radius + (Def.HeroHitRadius ?? hero.Radius)`. 그림·장애물·`on_end`·적 쪽 판정은 그대로. 점은 `hero.Pos`(발 — 시뮬레이션의 주인공 자리, 4.1).
   **판정 점 그리기**(WP5): `hero_hit_radius` 가 있는 적 탄이 주인공에서 120px 안에 하나라도 있으면 주인공 발 자리에 흰 점(반지름 3, α0.9)과 엷은 테(반지름 6) — "판정만 작게" 를 읽게. 시뮬레이션과 무관.

@@ -67,7 +67,7 @@ internal sealed class CreatureSounds
         if (burning != null && FootDown(burning)) Request(burning, UiKeys.BurningStep);
         if (pulse != null)
         {
-            // RoyalGrowth의 등 뒤 가지. 공격 예고와 겹치면 한 박자 미루고, 놓친 박동은 몰아 틀지 않는다.
+            // TendrilArt.Clench가 등 뒤 촉수를 움츠리는 박자. 공격 예고와 겹치면 한 박자 미루고, 놓친 박동은 몰아 틀지 않는다.
             bool busy = pulse.Action.Active && pulse.Action.Stage <= 1;
             if (!busy && router.TryUi(UiKeys.TendrilPulse, out var sound))
                 mixer.Request(sound with { Tick = tick, Pos = pulse.Pos, Source = pulse.Id });
