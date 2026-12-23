@@ -38,11 +38,12 @@ public readonly record struct HitImpact(Vector2 Direction, float Height, float R
 
 /// <summary>
 /// 적 시체(죽음 애니메이션). 그 순간의 색조·알파·발광을 복사해 간다. Culled 는 내지 않는다.
+/// <paramref name="Id"/> 는 살아 있을 때의 자세를 이어받을 때, <paramref name="Egg"/> 는 깨기 전에 터진 알인지.
 /// <paramref name="Enemy"/> 는 죽음 소리 연결(<c>enemies.&lt;id&gt;</c> → 그림 묶음, 7.9), <paramref name="Variant"/> 는 시체 그림의 TRN 변종 페이지.
 /// </summary>
 public readonly record struct CorpseSpawned(int Tick, EnemyDef Enemy, SpriteSetDef Sprites, string Variant, Vector2 Pos, Vector2 Facing, Rgb Tint,
                                             float Scale, float Alpha, Rgb GlowColor, float GlowAlpha, DeathStyle Death, bool Vanish = false, DeathMark Mark = DeathMark.None,
-                                            Element KillingElement = Element.Magic);
+                                            Element KillingElement = Element.Magic, EntityId Id = default, bool Egg = false);
 
 /// <summary>
 /// 죽을 때 몸 상태(2026-11-30 원소 죽음 연출 — <see cref="Enemy.DeathMark"/>): 얼어 있었으면 깨져 흩어짐(시체 없음), 타고 있었으면 그을린 시체에 잔불·연기.
@@ -104,7 +105,7 @@ public enum CueKind : byte
     Blink,
     /// <summary>회피 중이거나 스태미나·이동 공간이 부족해 대시할 수 없다. HUD만 표시한다.</summary>
     BlinkDenied,
-    /// <summary>장판 투사체 착지 또는 보스 탄의 벽 충돌. Subject = 착탄음에 대응하는 EffectDef.</summary>
+    /// <summary>장판 투사체 착지 또는 보스 탄의 벽 충돌. Subject = 착탄음에 대응하는 EffectDef. 기생체가 뱉은 독은 소리 없이 자국만 남기며 Subject = 그 ProjectileDef.</summary>
     ProjectileLanded,
     KnifeDraw, WallCrash, RallyCry, BellyRupture, TendrilSever, BellyHit, TendrilHit,
     /// <summary>소환한 탄이 대기를 마치거나 모체에서 분리됨. Subject = 발사된 ProjectileDef.</summary>
@@ -115,6 +116,8 @@ public enum CueKind : byte
     ArkenEye, LarvaSpawn, RallyArmor,
     IsellaLock, GhoulPounce, GuardBreak, TendrilSweep, TendrilSnap, VeilVanish, VeilReturn, JudgmentDraw, IsellaDraw,
     LavaIgnition, WallArc, MorgDoor,
+    /// <summary>뿜어낸 알이 바닥에 떨어짐 / 알에서 벌레가 나오기 시작함 / 알이 맞았지만 버팀 / 깨기 전에 알이 터짐. Subject = 알 속 적의 EnemyDef.</summary>
+    EggLanded, EggHatched, EggHit, EggBurst,
 }
 
 /// <summary>

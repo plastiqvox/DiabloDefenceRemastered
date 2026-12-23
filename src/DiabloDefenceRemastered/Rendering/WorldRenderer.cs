@@ -56,6 +56,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private readonly TeleportArt _teleport = new();
     private PoisonCloudArt? _poisonCloud;
     private RotAcidArt? _rotAcid;
+    private LarvaArt? _larva;
     private readonly EnemyMagic _enemyMagic = new();
     private readonly LanternAura _lanternAura = new();
     private MeteorArt? _meteors;
@@ -362,6 +363,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 _volumeFire?.AddMeteor(projectile, _alphaInterp);   // 꼬리 불씨·아지랑이 — 2026-12-02
             }
         _ringTex = prim.Ring;
+        _larva?.Prepare(device, batch, f, Fx, _alphaInterp, s);
 
         // ── 0~5층 ───────────────────────────────────────────────
         device.SetRenderTarget(_worldRT);
@@ -751,6 +753,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             Fx.Particles.FireballMeshes = _fireball is { Ready: true };
             _poisonCloud = PoisonCloudArt.TryLoad(device, _app.Log);
             _rotAcid = RotAcidArt.TryLoad(device, _app.Log);
+            _larva = LarvaArt.TryLoad(device, Art.Store.AssetRoot, _app.Log);
             _volumeFire = VolumeFireArt.TryLoad(device, _app.Log);
             _rim = RimLight.TryLoad(device, _app.Log, _volumeFire?.NoiseVolume);
             _groundGlow = GroundGlowRenderer.TryLoad(device, _app.Log, _volumeFire?.NoiseVolume);
@@ -1062,10 +1065,18 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         }
     }
 
+    private static readonly Rgb EggGlow = new(255, 150, 42);
+
+    /// <summary>알이 지금 떠 있는 바닥 자리와 높이. 아직 소환한 몸속에 있으면 false. 3D 알을 못 쓰면 떨어진 뒤부터 보인다.</summary>
+    private bool EggAt(World w, Enemy e, ref Vector2 ground, ref float lift) =>
+        _larva is { } larva && e.Def.Id == LarvaArt.EnemyId ? larva.Place(e, ref ground, ref lift) : w.Tick >= e.Egg.LandTick;
+
     private void DrawEnemy(SpriteBatch batch, WorldFrame f, Enemy e)
     {
         var w = f.World;
         var draw = Vector2.Lerp(e.PrevPos, e.Pos, _alphaInterp);
+        var eggLift = 0f;
+        if (e.InEgg && !EggAt(w, e, ref draw, ref eggLift)) return;
         var fogA = f.Fog ? FogMath.EnemyAlpha(w, e, f.StageTick, f.HeroDraw, draw) : 1f;
         if (fogA <= 0f) { _enemiesHidden++; return; }
         var def = e.Def;
@@ -1089,7 +1100,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         bool airborne = (e.Action.Stage == 1 && retreat) ||
                         (e.Action.Stage == RetreatShot.EscapeStage && bossPattern is { Actions: [Barrage { Params.KeepDistance: true }] });
         var jump = airborne ? 30f * MathF.Sin(MathF.PI * e.Action.T / RetreatShot.Duration) : 0f;
-        var lifted = draw - new Vector2(0f, LiftOffset(e) + charge.Height * def.Scale + jump);
+        var lifted = draw - new Vector2(0f, LiftOffset(e) + charge.Height * def.Scale + jump + eggLift);
         if (def.Id == "skeleton_archer" && e.Action.Active && e.Kit.Part(e.PhaseIdx, e.Action.PartIndex) is Knife)
             lifted += e.Action.Dir * (7f * OssuarySkillArt.Thrust(e.Action.T));
         var clip = charge.Frame > 0 ? ClipKind.Dash : e.Anim.Clip;
@@ -1141,6 +1152,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             OssuaryPose.Apply(Art.FloorSheet(def.Id == "rotfeast" ? OssuaryPose.Boss : OssuaryPose.Troops),
                 pose, direction, anchor, def.Scale, ref tex, ref src, ref dest);
         }
+        if (def.Id == LarvaArt.EnemyId && _larva?.Apply(e, anchor, ref tex, ref src, ref dest, out var eggGlow) == true && eggGlow > 0f)
+            _glows.Add(new GlowDraw(tex, src, dest, EggGlow, 0.42f * eggGlow * a));
         _enemiesDrawn++;
         // 냉기 몸 물들이기(2026-11-19 — 가산 덧칠만으로는 하얀 해골이 하얗게 날아가 얼어 보이지 않았다): 언 적은 몸 색 × 짙은 푸름, 둔화는 비율만큼 옅은 푸름
         var bodyTint = MonsterTint(e);
@@ -1379,6 +1392,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                                        new RectF(pos.X - hz.Radius, pos.Y - hz.Radius, pos.X + hz.Radius, pos.Y + hz.Radius), pos, 1f, false, false, FogShape: true));
         }
 
+        _rotAcid?.AddSplats(Fx.Splats, tick + _alphaInterp);
+
         _bossMarks.Clear();
         foreach (var t in w.Telegraphs.Items)
         {
@@ -1456,6 +1471,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                         SamplerState.PointClamp, _room is not null ? DepthRead : null, null, noShadow, toTarget);
             burning = active;
         }
+        DrawEggHusks(batch, f);
         for (var i = 0; i < Fx.CorpseCount; i++)
         {
             ref readonly var c = ref Fx.CorpseAt(i);
@@ -1491,6 +1507,15 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 else if (pose < OssuaryMotion.First)
                     OssuaryPose.Apply(Art.FloorSheet(OssuaryPose.Boss), pose, c.Facing, c.Pos, c.Scale, ref corpseTex, ref src, ref dest);
             }
+            var fallTime = clip.Sprite.Def.Frames * (clip.FrameTime ?? set.FrameTime);
+            var larva = false;
+            if (c.Enemy.Id == LarvaArt.EnemyId && _larva is not null)
+            {
+                larva = _larva.Apply(c, ref corpseTex, ref src, ref dest, out var fade);
+                a *= fade;
+                if (larva) fallTime = LarvaArt.DeathTime;
+            }
+            if (a <= 0f) continue;
             if (c.Enemy.Rank is DefRank.Boss or DefRank.Miniboss && elapsed < 1.4f)
             {
                 SetAshPass(false);
@@ -1535,13 +1560,13 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                     _burnFx?.Source(c.Pos, new Vector2(16f * c.Scale, (age < 0.6f ? 34f : 10f) * c.Scale));
                 // 재로 부서짐(2026-12-03 사용자 "적이 죽을 때 효과 — 불이면 재가 흩날리게"): 쓰러진 뒤 잠깐 두었다가 위에서부터 타 들어가며 사라지고 재가 흩날린다.
                 // 중간 보스·보스는 그을린 채 쓰러져 남는다(사용자 "큰 적은 그냥 쓰러지게" — "중간 보스 보스". 우두머리 등급은 1.3배로 커져도 부서짐)
-                var crumble0 = clip.Sprite.Def.Frames * (clip.FrameTime ?? set.FrameTime) + AshHold;
+                var crumble0 = fallTime + AshHold;
                 if (age > crumble0 && c.Enemy.Rank == DefRank.Normal)
                 {
                     var scale = c.Scale > 0f ? c.Scale : 1f;
                     var k = MathF.Min(1f, (age - crumble0) / AshCrumble);
                     // 누운 몸이 그림 칸 어디에 있는지는 그림마다 달라(발 기준점 위로 한참 올라간 것도 있음) 그 프레임의 불투명한 상자로 — 칸 빈 곳에서 시간을 버리거나 한순간에 사라지지 않게
-                    var body = OpaqueBox(corpseTex, src, dest);
+                    var body = larva ? LarvaArt.Body(dest) : OpaqueBox(corpseTex, src, dest);
                     DrawAsh(c, age, crumble0, body, scale, fogA, prim);
                     if (k >= 1f) continue;
                     if (noShadow is null) a *= 1f - k;
@@ -1553,7 +1578,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             // 누운 뒤에만 몸 윤곽을 따라 짧은 접촉 그림자. 재로 잘린 부분과 시야 알파도 그대로 따른다.
             if (_room is not null && _shaderLight is { Ao: true })
             {
-                var settled = Math.Clamp((anim.Time - (clip.Sprite.Def.Frames - 1) * (clip.FrameTime ?? set.FrameTime)) * 6f, 0f, 1f);
+                var settled = Math.Clamp((anim.Time - fallTime + (clip.FrameTime ?? set.FrameTime)) * 6f, 0f, 1f);
                 if (settled > 0f)
                 {
                     var d = Math.Clamp(c.Scale, 0.75f, 2f);
@@ -1574,6 +1599,25 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 f.Shapes.Add(new ShapeDraw(corpseTex, corpseSrc, dest, c.Pos, a * (1f - front.Z) * dim, false, true, FogShape: false, Enemy: true));
         }
         SetAshPass(false);
+    }
+
+    /// <summary>새끼가 나가고 남은 알껍질. 시체처럼 바닥에 붙어 바닥과 같은 빛을 받는다.</summary>
+    private void DrawEggHusks(SpriteBatch batch, WorldFrame f)
+    {
+        for (var i = 0; i < (_larva?.Husks ?? 0); i++)
+        {
+            Texture2D tex = null!;
+            RectI src = default;
+            RectF dest = default;
+            if (!_larva!.Husk(i, out var pos, out var age, ref tex, ref src, ref dest, out var a)) continue;
+            a *= f.Fog ? FogMath.PosAlpha(f.World.Visibility, pos, f.StageTick, f.HeroDraw) : 1f;
+            if (a <= 0f) continue;
+            DrawUnit(batch, tex, src, dest, Rgb.White, a);
+            var source = new Rectangle(src.X0, src.Y0, src.Width, src.Height);
+            f.Shapes.Add(new ShapeDraw(tex, source, dest, pos, a, false, false, FogShape: true));
+            var dim = 1f - MathF.Min(1f, age / CorpseDimTime);
+            if (dim > 0f) f.Shapes.Add(new ShapeDraw(tex, source, dest, pos, a * dim, false, true, FogShape: false, Enemy: true));
+        }
     }
 
     /// <summary>시체에서 적의 최소 밝기를 빼는 시간(초).</summary>
@@ -1684,8 +1728,10 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             if (UnitFrame(c.Sprites, ClipKind.Idle, anim, c.Facing, c.Variant, c.Scale, c.Pos, out var h, out var page, out var src, out var dest))
             {
                 var k = 1f - age / ShatterFlash;
-                DrawUnit(batch, h.Pages[page], src, dest, Mul(c.Tint == default ? Rgb.White : c.Tint, FrozenBody), fogA * k);
-                _glows.Add(new GlowDraw(h.Pages[page], src, dest, FrozenTint, 0.95f * fogA * k));
+                var body = h.Pages[page];
+                if (c.Enemy.Id == LarvaArt.EnemyId) _larva?.Apply(c, ref body, ref src, ref dest, out _);
+                DrawUnit(batch, body, src, dest, Mul(c.Tint == default ? Rgb.White : c.Tint, FrozenBody), fogA * k);
+                _glows.Add(new GlowDraw(body, src, dest, FrozenTint, 0.95f * fogA * k));
             }
         }
         var key = StableHash.Of((uint)c.Tick, (uint)(int)c.Pos.X, (uint)(int)c.Pos.Y);
@@ -1768,7 +1814,13 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var tint = new Rgb((byte)MathX.Lerp(baseTint.R, VanishGrey.R, MathF.Min(1f, t * 2f)), (byte)MathX.Lerp(baseTint.G, VanishGrey.G, MathF.Min(1f, t * 2f)),
                                (byte)MathX.Lerp(baseTint.B, VanishGrey.B, MathF.Min(1f, t * 2f)));
             var a = fogA * Math.Clamp(c.Alpha <= 0f ? 1f : c.Alpha, 0f, 1f) * (1f - t) * (1f - t);
-            DrawUnit(batch, h.Pages[page], src, dest, tint, a);
+            var body = h.Pages[page];
+            if (c.Enemy.Id == LarvaArt.EnemyId && _larva is { } larva)
+            {
+                larva.Apply(c, ref body, ref src, ref dest, out var shown);
+                if (shown <= 0f) return;   // 보스가 먼저 무너져 몸 밖으로 나오지 못한 알
+            }
+            DrawUnit(batch, body, src, dest, tint, a);
         }
         if (_lightTex is not { } puff) return;
         var key = StableHash.Of((uint)c.Tick, (uint)(int)c.Pos.X, (uint)(int)c.Pos.Y);
@@ -1997,6 +2049,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             if (e.Removed || e.Dead) continue;
             if (_arena is not null && !_arena.Iso.IsInsideMap(e.Pos)) continue;   // 맵 밖 입장 중은 0b·5층
             var draw = Vector2.Lerp(e.PrevPos, e.Pos, _alphaInterp);
+            var eggLift = 0f;
+            if (e.InEgg && !EggAt(w, e, ref draw, ref eggLift)) continue;
             if (draw.X < f.View.X0 - 200 || draw.X > f.View.X1 + 200 || draw.Y < f.View.Y0 - 100 || draw.Y > f.View.Y1 + 300) continue;
             var sort = _arena is null ? draw.Y : DrawOrder.UnitSortY(_arena.Table, _arena.Iso, draw);
             _items.Add(new DrawItem(sort, (int)e.Id.Key, DrawKind.Enemy, i));
@@ -2698,7 +2752,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             if (p.Removed || p.Def.Light is not { } pl) continue;
             if (_meteors is not null && MeteorArt.IsTarget(p)) continue;
             if (_enemyMagic.AddProjectile(f, p, pl, _alphaInterp)) continue;
-            if (_rotAcid is not null && p.Def.Id == RotAcidMotion.GlobId)
+            if (_rotAcid is not null && RotAcidMotion.Draws(p.Def))
             {
                 _rotAcid.AddGlob(f, p, _alphaInterp, pl);
                 continue;
@@ -3907,7 +3961,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             if (_meteors is not null && MeteorArt.IsTarget(p)) continue;
             if (NovaArt.IsTarget(p)) continue;
             if (_volumeFire is not null && p.Def.Id == HydraPose.BoltId && p.Def.Light is not null) continue;
-            if (_rotAcid is not null && p.Def.Id == RotAcidMotion.GlobId && p.Def.Light is not null) continue;
+            if (_rotAcid is not null && RotAcidMotion.Draws(p.Def) && p.Def.Light is not null) continue;
             if (FrostNovaArt.IsRing(p)) { _iceCrystals?.AddNova(w, p, _alphaInterp); continue; }
             if (lightningMaterial is not null && ProjectileTrace.Tracks(p)) continue;
             if (!p.Removed && p.Def.Id == EnemyMagic.ShardId)
@@ -4594,6 +4648,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _teleport.Dispose();
         _poisonCloud?.Dispose();
         _rotAcid?.Dispose();
+        _larva?.Dispose();
         _enemyMagic.Dispose();
         _lanternAura.Dispose();
         _meteors?.Dispose();

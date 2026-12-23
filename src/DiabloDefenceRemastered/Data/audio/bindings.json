@@ -67,7 +67,8 @@
       "pj_ash_lance": { "fire": "snd_isella_lance" },
       "pj_sk_orb": { "fire": "snd_arken_orb" },
       "pj_sk_orb_big": { "fire": "snd_arken_eclipse" },
-      "pj_rot_glob": { "fire": "snd_venom_cast" }
+      "pj_rot_glob": { "fire": "snd_venom_cast" },
+      "pj_larva_spit": { "fire": "snd_larva_spit" }
     },
     "effects": {
       "fx_fire_explosion": "snd_firimp",
@@ -102,7 +103,7 @@
       "set_mourning_bride": {"attack":"snd_bride_wail","hit":"snd_bride_hit","death":"snd_bride_fade"},
       "set_archer_remaster": {"attack":"snd_d2_skelbow_attack","hit":"snd_d2_skelbow_hit","death":"snd_d2_skelbow_death","special":"snd_d2_skelbow_special"},
       "set_zombie_remaster": {"attack":"snd_zombie_attack","hit":"snd_zombie_hit","death":"snd_zombie_death","special":"snd_zombie_special"},
-      "set_rot_larva": {"attack":"snd_zombie_attack","hit":"snd_zombie_hit","death":"snd_zombie_death"},
+      "set_rot_larva": {"attack":"snd_larva_bite","hit":"snd_larva_hit","death":"snd_larva_death","special":"snd_larva_rear"},
       "set_captain_remaster": {"attack":"snd_skelsd_attack","hit":"snd_skelsd_hit","death":"snd_skelsd_death","special":"snd_skelsd_special"},
       // 공통 소리 묶음. 보스별 피격음은 아래 enemies 항목이 우선한다.
       "set_rotfeast_remaster": { "attack": "snd_zombie_attack", "hit": "snd_zombie_hit", "death": "snd_zombie_death", "special": "snd_zombie_special" },
@@ -214,7 +215,7 @@
       "tendril_pulse": "snd_tendril_pulse",
       "arken_eye": "snd_arken_eye",
       "venom_slosh": "snd_venom_slosh",
-      "larva_spawn": "snd_larva_spawn",
+      "larva_spawn": "snd_larva_spawn", "egg_land": "snd_egg_land", "egg_hatch": "snd_egg_hatch", "egg_hit": "snd_egg_land", "egg_burst": "snd_egg_burst",
       "larva_crawl": "snd_larva_crawl",
       "grave_chain": "snd_grave_chain",
       "bride_weep": "snd_bride_weep",

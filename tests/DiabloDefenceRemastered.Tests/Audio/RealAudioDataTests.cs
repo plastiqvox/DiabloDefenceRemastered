@@ -132,7 +132,7 @@ public class RealAudioDataTests
             "$.sound_bindings.pickups.gold", "$.sound_bindings.pickups.healing_potion",
             "$.sound_bindings.projectiles.pj_ash_arrow", "$.sound_bindings.projectiles.pj_ash_lance", "$.sound_bindings.projectiles.pj_boss_fireball", "$.sound_bindings.projectiles.pj_enemy_arrow",
             "$.sound_bindings.projectiles.pj_fire_arrow",
-            "$.sound_bindings.projectiles.pj_glacial_spike", "$.sound_bindings.projectiles.pj_ice_blast", "$.sound_bindings.projectiles.pj_ice_bolt", "$.sound_bindings.projectiles.pj_rot_glob", "$.sound_bindings.projectiles.pj_sk_orb", "$.sound_bindings.projectiles.pj_sk_orb_big",
+            "$.sound_bindings.projectiles.pj_glacial_spike", "$.sound_bindings.projectiles.pj_ice_blast", "$.sound_bindings.projectiles.pj_ice_bolt", "$.sound_bindings.projectiles.pj_larva_spit", "$.sound_bindings.projectiles.pj_rot_glob", "$.sound_bindings.projectiles.pj_sk_orb", "$.sound_bindings.projectiles.pj_sk_orb_big",
             "$.sound_bindings.rewards.reward_chest", "$.sound_bindings.rewards.reward_elixir",
             "$.sound_bindings.rewards.reward_peddler", "$.sound_bindings.rewards.reward_tome",
             "$.sound_bindings.weapons.amplify_damage", "$.sound_bindings.weapons.arcane_orbit", "$.sound_bindings.weapons.blessed_hammer", "$.sound_bindings.weapons.blizzard", "$.sound_bindings.weapons.blood_star", "$.sound_bindings.weapons.bone_spear", "$.sound_bindings.weapons.bone_spirit", "$.sound_bindings.weapons.chain_lightning", "$.sound_bindings.weapons.charged_bolt", "$.sound_bindings.weapons.corpse_explosion", "$.sound_bindings.weapons.cyclone_armor", "$.sound_bindings.weapons.decrepify",
@@ -201,6 +201,9 @@ public class RealAudioDataTests
             {
                 "snd_grave_dig" => .048f,
                 "snd_grave_swing" => .035f,
+                "snd_egg_land" or "snd_egg_hatch" => .12f,
+                "snd_egg_burst" or "snd_larva_spit" => .1f,
+                "snd_larva_bite" or "snd_larva_rear" or "snd_larva_death" => .06f,
                 "snd_grave_skull" or "snd_burning_step" => .04f,
                 "snd_grave_chain" or "snd_tendril_pulse" or "snd_venom_slosh" or "snd_larva_crawl" or "snd_rally_armor" => .045f,
                 "snd_guard_block" or "snd_zombie_grab" or "snd_ash_impact" or "snd_soul_impact" => .045f,
@@ -702,6 +705,10 @@ public class RealAudioDataTests
     [InlineData(CueKind.DeathDefiance, "snd_death_defiance")]
     [InlineData(CueKind.ArkenEye, "snd_arken_eye")]
     [InlineData(CueKind.LarvaSpawn, "snd_larva_spawn")]
+    [InlineData(CueKind.EggLanded, "snd_egg_land")]
+    [InlineData(CueKind.EggHatched, "snd_egg_hatch")]
+    [InlineData(CueKind.EggHit, "snd_egg_land")]
+    [InlineData(CueKind.EggBurst, "snd_egg_burst")]
     [InlineData(CueKind.LavaIgnition, "snd_lava_ignition")]
     [InlineData(CueKind.WallArc, "snd_wall_arc")]
     [InlineData(CueKind.MorgDoor, "snd_morg_door")]
@@ -741,6 +748,15 @@ public class RealAudioDataTests
         Assert.Equal(Vector2.UnitX, sound.Pos);
     }
 
+    [Fact]
+    public void LarvaSpit_PlaysAsMonster_SoTheBossStaysAudible()
+    {
+        var shot = Sim.Wp4Data.Defs.Projectiles.Get("pj_larva_spit");
+        Assert.True(new SoundRouter(RealAudioDefs()).TryCue(new CueEvent(30, CueKind.EnemyShot, Vector2.UnitX, shot, default), null, out var sound));
+        Assert.Equal("snd_larva_spit", sound.Def.Id);
+        Assert.Equal("monster", sound.Def.Category);
+    }
+
     [Theory]
     [InlineData("fx_ash_impact", "snd_ash_impact", 2)]
     [InlineData("fx_soul_impact", "snd_soul_impact", 2)]
@@ -771,7 +787,7 @@ public class RealAudioDataTests
             .SelectMany(s => s.Files).Distinct()
             .Where(path => path.StartsWith("own/sound/", StringComparison.Ordinal)
                 && !path.StartsWith("own/sound/ossuary/", StringComparison.Ordinal));
-        Assert.Equal(194, index.Files.Count);
+        Assert.Equal(218, index.Files.Count);
         Assert.All(paths, path => Assert.True(index.TryGet(path, out _), path));
         foreach (var f in index.Files)
         {

@@ -377,6 +377,16 @@
     { "id": "snd_arken_eye", "files": ["own/sound/effects/arken_eye.wav"], "category": "boss", "volume": 0.80, "min_interval": 1, "max_instances": 1 },
     { "id": "snd_venom_slosh", "files": ["own/sound/effects/venom_slosh.wav"], "category": "boss", "volume": 0.48, "min_interval": 1.5, "max_instances": 1, "pitch_jitter": 0.045 },
     { "id": "snd_larva_spawn", "files": ["own/sound/effects/larva_spawn.wav"], "category": "monster", "volume": 1.04, "min_interval": 0.65, "max_instances": 1 },
+    // 부패 기생체와 알(2026-12-23). 알이 떨어지고 부화하고 터지는 소리와 벌레가 물고 뱉고 맞고 죽는 소리를 세 가지씩 돌려 쓴다.
+    // 부화에는 larva_spawn 을, 알 터짐에는 acid_land 를 작게 겹쳤다. 물기 파일은 이빨이 닿는 0.35초에 딱 소리가 난다. 한꺼번에 여럿이라 겹치는 수를 묶는다.
+    { "id": "snd_egg_land", "files": ["own/sound/effects/egg_land1.wav", "own/sound/effects/egg_land2.wav", "own/sound/effects/egg_land3.wav"], "category": "monster", "volume": 0.72, "min_interval": 0.07, "max_instances": 3, "pitch_jitter": 0.12 },
+    { "id": "snd_egg_hatch", "files": ["own/sound/effects/egg_hatch1.wav", "own/sound/effects/egg_hatch2.wav", "own/sound/effects/egg_hatch3.wav"], "category": "monster", "volume": 1.24, "min_interval": 0.3, "max_instances": 2, "pitch_jitter": 0.12 },
+    { "id": "snd_egg_burst", "files": ["own/sound/effects/egg_burst1.wav", "own/sound/effects/egg_burst2.wav", "own/sound/effects/egg_burst3.wav"], "category": "monster", "volume": 1.01, "min_interval": 0.06, "max_instances": 3, "pitch_jitter": 0.1 },
+    { "id": "snd_larva_rear", "files": ["own/sound/effects/larva_rear1.wav", "own/sound/effects/larva_rear2.wav", "own/sound/effects/larva_rear3.wav"], "category": "monster", "volume": 0.56, "min_interval": 0.2, "max_instances": 2, "pitch_jitter": 0.06 },
+    { "id": "snd_larva_spit", "files": ["own/sound/effects/larva_spit1.wav", "own/sound/effects/larva_spit2.wav", "own/sound/effects/larva_spit3.wav"], "category": "monster", "volume": 0.94, "min_interval": 0.12, "max_instances": 2, "pitch_jitter": 0.1 },
+    { "id": "snd_larva_bite", "files": ["own/sound/effects/larva_bite1.wav", "own/sound/effects/larva_bite2.wav", "own/sound/effects/larva_bite3.wav"], "category": "monster", "volume": 1.64, "min_interval": 0.12, "max_instances": 3, "pitch_jitter": 0.06 },
+    { "id": "snd_larva_hit", "files": ["own/sound/effects/larva_hit1.wav", "own/sound/effects/larva_hit2.wav", "own/sound/effects/larva_hit3.wav"], "category": "monster_hit", "volume": 0.81, "pitch_jitter": 0.05 },
+    { "id": "snd_larva_death", "files": ["own/sound/effects/larva_death1.wav", "own/sound/effects/larva_death2.wav", "own/sound/effects/larva_death3.wav"], "category": "monster", "volume": 0.78, "max_instances": 3, "pitch_jitter": 0.06 },
     { "id": "snd_larva_crawl", "files": ["own/sound/effects/larva_crawl.wav"], "category": "monster", "volume": 0.42, "min_interval": 1.6, "max_instances": 1, "pitch_jitter": 0.045 },
     { "id": "snd_grave_chain", "files": ["own/sound/effects/grave_chain.wav"], "category": "monster", "volume": 0.57, "min_interval": 0.49, "max_instances": 1, "pitch_jitter": 0.045 },
     { "id": "snd_bride_weep", "files": ["own/sound/effects/bride_weep.wav"], "category": "ambient", "volume": 0.41, "min_interval": 9, "max_instances": 1 },

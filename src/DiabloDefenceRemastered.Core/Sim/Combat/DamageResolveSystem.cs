@@ -141,17 +141,18 @@ public sealed class DamageResolveSystem : ISimSystem
             {
                 WeakPoint.Belly => CueKind.BellyHit,
                 WeakPoint.Tendril => e.TendrilBroken ? CueKind.TendrilSever : CueKind.TendrilHit,
-                _ => CueKind.EnemyHit
+                _ => e.InEgg ? CueKind.EggHit : CueKind.EnemyHit
             };
             // 불장판 첫 접촉은 들려주고, 불이 붙은 동안 장판과 연소 틱이 피격음을 번갈아 내지 않게 한다.
             // BurnTime은 아래 Elements.OnHit에서 갱신된다.
             bool fireTick = (r.Flags & DamageFlags.Burn) != 0 ||
                 (element == Element.Fire && (r.Flags & DamageFlags.FromHazard) != 0 && e.BurnTime > 0f);
-            if (applied > 0 && !fireTick)
+            // 이 타격으로 알이 터지면 DeathHooks의 EggBurst가 소리를 낸다.
+            if (applied > 0 && !fireTick && !(e.InEgg && e.Hp <= 0f))
             {
                 // 인페르노는 0.02초마다 직격한다. 마지막 접촉부터 0.45초가 지나야 다시 울린다.
                 // 약점 타격·절단과 다른 주문의 직격은 따로 들려준다.
-                if (!stream || cue != CueKind.EnemyHit || world.Tick >= e.StreamHitSoundReadyTick)
+                if (!stream || cue is not (CueKind.EnemyHit or CueKind.EggHit) || world.Tick >= e.StreamHitSoundReadyTick)
                     world.Presentation.Cue(new CueEvent(world.Tick, cue, e.Pos, e.Def, e.Id));
                 if (stream) e.StreamHitSoundReadyTick = world.Tick + MathX.SecondsToTicks(.45f, World.Dt);
             }

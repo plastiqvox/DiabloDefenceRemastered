@@ -541,7 +541,8 @@ public sealed class BossAct1Tests
         Assert.Equal(6, brood.Count(e => e.Def.Id == "zombie"));
         var larvae = brood.Where(e => e.Def.Id == "rot_larva").ToArray();
         Assert.Single(t.World.Presentation.Cues.AsSpan().ToArray(), x => x.Kind == CueKind.LarvaSpawn);
-        Assert.Equal(4, larvae.Length);
+        Assert.Equal(8, larvae.Length);
+        Assert.All(larvae, e => Assert.True(e.InEgg));
         var set = larvae[0].Def.Sprites.Def;
         Assert.Equal("set_rot_larva", set.Id);
         Assert.Equal(8, set.Clips.Attack!.EventFrame);
@@ -939,15 +940,137 @@ public sealed class BossAct1Tests
         rot.Hp = rot.MaxHp * .45f;
         for (int i = 0; i < 180 && rot.RuptureTick < 0; i++) t.Step();
         Enemy[] Larvae() => t.World.Enemies.Items.ToArray().Where(e => e.IsAlive && e.Summoner == rot.Id && e.Def.Id == "rot_larva").ToArray();
-        Assert.Equal(4, Larvae().Length);
-        foreach (var larva in Larvae().Skip(1)) larva.Dead = true;
-        t.Step(12 * 60 - 2);
-        Assert.Single(Larvae());
-        for (int i = 0; i < 420 && Larvae().Length < 2; i++) t.Step();
-        Assert.Equal(2, Larvae().Length);
-        t.Step(13 * 60);
-        Assert.Equal(2, Larvae().Length);
+        Assert.Equal(8, Larvae().Length);
+        foreach (var larva in Larvae().Skip(3)) larva.Dead = true;
+        t.Step(450 - 2);
+        Assert.Equal(3, Larvae().Length);
+        for (int i = 0; i < 420 && Larvae().Length < 8; i++) t.Step();
+        Assert.Equal(8, Larvae().Length);
+        t.Step(510);
+        Assert.Equal(8, Larvae().Length);
         Assert.NotEqual("brood", BossWarningArt.Current(rot)?.Def.Id);
+    }
+
+    /// <summary>모르덴의 배가 막 터져 알이 날아가는 순간.</summary>
+    private static (TestWorld T, Enemy Rot, Enemy[] Eggs) Rupture()
+    {
+        var t = World();
+        t.Hero.Hp = t.Hero.MaxHp = 10000;
+        t.World.Presentation.Enabled = true;
+        var rot = Spawn(t, "rotfeast", t.Hero.Pos + Vector2.UnitX * 230, SpawnSource.Miniboss);
+        rot.Hp = rot.MaxHp * .45f;
+        for (int i = 0; i < 180 && rot.RuptureTick < 0; i++) t.Step();
+        return (t, rot, t.World.Enemies.Items.ToArray().Where(e => e.InEgg && e.Summoner == rot.Id).ToArray());
+    }
+
+    [Fact]
+    public void Rotfeast_eggs_burst_from_the_body_land_and_hatch_in_order()
+    {
+        var (t, rot, eggs) = Rupture();
+        Assert.Equal(8, eggs.Length);
+        Assert.Equal(8, eggs.Select(e => e.Egg.LaunchTick).Distinct().Count());   // 한꺼번에가 아니라 쏟아진다
+        var clocks = eggs.Select(e => (Larva: e, Clock: e.Egg, Wake: e.WakeTick, e.Pos)).ToArray();
+        Assert.All(clocks, c =>
+        {
+            Assert.Equal(rot.Pos, c.Clock.From);
+            Assert.True(c.Clock.LaunchTick < c.Clock.LandTick && c.Clock.LandTick < c.Clock.HatchTick && c.Clock.HatchTick < c.Wake);
+        });
+        var cues = new HashSet<(int, CueKind, EntityId)>();
+        while (t.World.Tick <= clocks.Max(c => c.Wake) + 1)
+        {
+            t.Step();
+            foreach (var cue in t.World.Presentation.Cues.AsSpan())
+                if (cue.Kind is CueKind.EggLanded or CueKind.EggHatched) cues.Add((cue.Tick, cue.Kind, cue.Source));
+            var ran = t.World.Tick - 1;   // 방금 돈 틱
+            Assert.All(clocks, c =>
+            {
+                Assert.Equal(ran >= c.Clock.LandTick, c.Larva.IsTargetable);   // 날아가는 동안에는 맞지 않는다
+                Assert.Equal(ran < c.Wake, c.Larva.InEgg);
+                if (ran < c.Wake) Assert.Equal(c.Pos, c.Larva.Pos);
+            });
+        }
+        Assert.All(clocks, c =>
+        {
+            Assert.Contains((c.Clock.LandTick, CueKind.EggLanded, c.Larva.Id), cues);
+            Assert.Contains((c.Clock.HatchTick, CueKind.EggHatched, c.Larva.Id), cues);
+            Assert.Equal(c.Larva.Def.KnockbackResist, c.Larva.KnockbackResist);
+        });
+        Assert.Equal(16, cues.Count);
+    }
+
+    [Fact]
+    public void Egg_smashed_before_it_opens_never_becomes_a_larva()
+    {
+        var (t, rot, eggs) = Rupture();
+        while (t.World.Tick <= eggs.Max(e => e.Egg.LandTick)) t.Step();
+        var (egg, id) = (eggs[0], eggs[0].Id);
+        Assert.True(egg.InEgg && egg.IsTargetable);
+        egg.Dead = true;
+        egg.KillCause = KillCause.Damage;
+        t.World.Presentation.Clear();
+        t.Step();
+        var corpse = Assert.Single(t.World.Presentation.Corpses.AsSpan().ToArray());
+        Assert.True(corpse.Egg);
+        Assert.Equal(id, corpse.Id);
+        Assert.Single(t.World.Presentation.Cues.AsSpan().ToArray(), c => c.Kind == CueKind.EggBurst);
+        t.Step(150);
+        Assert.Equal(7, t.World.Enemies.Items.ToArray().Count(e => e.IsAlive && e.Summoner == rot.Id && e.Def.Id == "rot_larva"));
+    }
+
+    [Fact]
+    public void Egg_hit_sounds_like_an_egg_and_the_killing_blow_only_bursts()
+    {
+        var (t, _, eggs) = Rupture();
+        while (t.World.Tick <= eggs.Max(e => e.Egg.LandTick)) t.Step();
+        var egg = eggs[0];
+        egg.Hp = egg.MaxHp = 1000f;
+        var resolve = new DamageResolveSystem();
+        t.World.Presentation.Enabled = true;
+        CueKind[] Strike(float damage)
+        {
+            var id = egg.Id;
+            t.World.Presentation.Clear();
+            t.World.Damage.ToEnemy(id, damage, 0, 0, -1, Vector2.UnitX);
+            resolve.Tick(t.World);
+            t.Step();
+            return [.. t.World.Presentation.Cues.AsSpan().ToArray().Where(c => c.Source == id).Select(c => c.Kind)];
+        }
+        Assert.Equal([CueKind.EggHit], Strike(10f));
+        Assert.Equal([CueKind.EggBurst], Strike(100000f));
+    }
+
+    [Fact]
+    public void Stunned_egg_waits_before_hatching()
+    {
+        var (t, _, eggs) = Rupture();
+        while (t.World.Tick <= eggs.Max(e => e.Egg.LandTick)) t.Step();
+        var (held, wake, other) = (eggs[0], eggs[0].WakeTick, eggs[1].WakeTick);
+        var hatch = held.Egg.HatchTick;
+        held.StunTime = 30.5f * TickSeconds;
+        t.Step(40);
+        Assert.Equal((hatch + 30, wake + 30), (held.Egg.HatchTick, held.WakeTick));
+        Assert.Equal(other, eggs[1].WakeTick);
+    }
+
+    private const float TickSeconds = Core.Sim.World.Dt;
+
+    [Fact]
+    public void Larvae_spit_three_drops_one_larva_at_a_time()
+    {
+        var t = World();
+        t.Hero.Hp = t.Hero.MaxHp = 10000;
+        for (int i = 0; i < 4; i++) Spawn(t, "rot_larva", t.Hero.Pos + MathX.FromAngle(i * MathF.Tau / 4f) * 120f);
+        var shots = new List<(int Tick, int Count)>();
+        for (int i = 0, seen = 0; i < 600; i++)
+        {
+            t.Step();
+            var spits = Rec(t).Projectiles.Count(p => p.Def.Id == "pj_larva_spit");
+            if (spits > seen) shots.Add((t.World.Tick, spits - seen));
+            seen = spits;
+        }
+        Assert.NotEmpty(shots);
+        Assert.All(shots, s => Assert.Equal(3, s.Count));
+        for (int i = 1; i < shots.Count; i++) Assert.True(shots[i].Tick - shots[i - 1].Tick >= 24);
     }
 
     [Theory]

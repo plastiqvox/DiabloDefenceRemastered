@@ -65,7 +65,10 @@ public sealed class DeathHooksSystem : ISimSystem
                                                         Mark: e.KillCause != KillCause.Damage ? DeathMark.None : e.DeathMark,
                                                         KillingElement: e.KillCause != KillCause.Damage ? Element.Magic :
                                                             e.KillingElement == Element.Magic && e.StunFromShock && e.StunTime > 0f
-                                                                ? Element.Lightning : e.KillingElement));
+                                                                ? Element.Lightning : e.KillingElement,
+                                                        Id: e.Id, Egg: e.InEgg));
+            if (e.InEgg && e.KillCause == KillCause.Damage)
+                world.Presentation.Cue(new CueEvent(world.Tick, CueKind.EggBurst, e.Pos, e.Def, e.Id));
         }
 
         if (e.KillCause == KillCause.Damage)

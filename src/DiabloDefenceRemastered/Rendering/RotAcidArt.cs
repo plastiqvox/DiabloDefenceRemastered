@@ -51,21 +51,35 @@ internal sealed class RotAcidArt(Effect effect, Texture3D noise) : IDisposable
         frame.ShortLights.Add(new PointLight(pos, h.Radius * 1.3f + 14f, PoolColor,
             (0.064f + 0.115f * impact) * fade, 9f + impact * 12f));
 
-        // 한쪽으로 더 많이 튀도록 방향과 거리를 착탄마다 바꾼다.
-        if (age < 0.44f)
-        {
-            for (var i = 0; i < 7 + (int)(seed * 6f); i++)
-            {
-                var u = StableHash.ToUnit(StableHash.Of(h.Id.Key, (uint)i));
-                var t = Math.Clamp(age / (0.23f + 0.21f * u), 0f, 1f);
-                if (t >= 1f) continue;
-                var a = seed * MathF.Tau + (i + u * 0.7f) * 2.4f;
-                var offset = new Vector2(MathF.Cos(a), MathF.Sin(a) * 0.72f) * (h.Radius * (0.34f + 0.69f * u) * t);
-                var z = (8f + 16f * u) * (4f * t * (1f - t));
-                _drops.Add(new Drop(pos + offset, z, 1.3f + 1.55f * u, a, 1.12f, u, 1f - t * t));
-            }
-        }
+        if (age < 0.44f) AddBurst(h.Id.Key, pos, h.Radius, age, seed, 7 + (int)(seed * 6f));
         return true;
+    }
+
+    /// <summary>기생체가 뱉은 독이 터진 자리와 알이 떨어지거나 터진 자리. 장판 없이 잔방울만 튄다.</summary>
+    public void AddSplats(IEnumerable<FxSystem.Splat> splats, float tick)
+    {
+        foreach (var s in splats)
+        {
+            var age = (tick - s.Tick) * World.Dt;
+            if (age is < 0f or >= 0.44f) continue;
+            var key = StableHash.Of((uint)s.Tick, (uint)(int)s.Pos.X, (uint)(int)s.Pos.Y);
+            AddBurst(key, s.Pos, 21f * s.Size, age, StableHash.ToUnit(key), (int)(10f * s.Size));
+        }
+    }
+
+    // 한쪽으로 더 많이 튀도록 방향과 거리를 착탄마다 바꾼다.
+    private void AddBurst(uint key, Vector2 pos, float radius, float age, float seed, int count)
+    {
+        for (var i = 0; i < count; i++)
+        {
+            var u = StableHash.ToUnit(StableHash.Of(key, (uint)i));
+            var t = Math.Clamp(age / (0.23f + 0.21f * u), 0f, 1f);
+            if (t >= 1f) continue;
+            var a = seed * MathF.Tau + (i + u * 0.7f) * 2.4f;
+            var offset = new Vector2(MathF.Cos(a), MathF.Sin(a) * 0.72f) * (radius * (0.34f + 0.69f * u) * t);
+            var z = (8f + 16f * u) * (4f * t * (1f - t));
+            _drops.Add(new Drop(pos + offset, z, 1.3f + 1.55f * u, a, 1.12f, u, 1f - t * t));
+        }
     }
 
     public void AddGlob(WorldFrame frame, Projectile p, float interpolation, CarriedLightDef light)
@@ -75,7 +89,10 @@ internal sealed class RotAcidArt(Effect effect, Texture3D noise) : IDisposable
         var lag = Vector2.Distance(p.Pos, foot);
         var distance = Math.Max(0f, p.Age * speed - lag);
         var remaining = p.RangeLeft + lag;
-        var height = RotAcidMotion.Height(distance, remaining);
+        var spit = p.Def.Id == RotAcidMotion.SpitId;
+        if (spit && distance < RotAcidMotion.SpitReach) return;   // 아직 입속을 지나는 중
+        float HeightAt(float back) => spit ? RotAcidMotion.SpitHeight(distance - back, remaining + back, speed) : RotAcidMotion.Height(distance - back, remaining + back);
+        var height = HeightAt(0f);
         var seed = StableHash.ToUnit(StableHash.Of(p.Id.Key, (uint)p.SpawnTick));
         var angle = MathF.Atan2(p.Vel.Y, p.Vel.X);
         var radius = p.Radius * 1.26f;
@@ -88,7 +105,7 @@ internal sealed class RotAcidArt(Effect effect, Texture3D noise) : IDisposable
             var back = delay * speed;
             if (back > distance) continue;
             var wave = MathF.Sin((p.Age - delay) * 29f + seed * MathF.Tau);
-            var z = RotAcidMotion.Height(distance - back, remaining + back) - 190f * delay * delay;
+            var z = HeightAt(back) - 190f * delay * delay;
             var trail = foot - p.Vel * delay + new Vector2(wave, -wave * 0.6f) * (i * 0.8f);
             _drops.Add(new Drop(trail, Math.Max(0f, z), radius * (0.72f - i * 0.086f) * (1f + wave * 0.21f), angle, 1.55f, seed, 1f - i * 0.09f));
         }

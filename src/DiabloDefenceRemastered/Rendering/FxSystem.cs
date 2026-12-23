@@ -31,6 +31,9 @@ public sealed class FxSystem : IWorldBound
     private Vector2 _previousPan;
     internal readonly record struct Echo(EntityId Id, Vector2 Pos, int Tick);
     internal Queue<Echo> BrideEchoes { get; } = new(48);
+    /// <summary>기생체가 뱉은 독이 바닥이나 몸에 맞아 터진 자리. 알이 떨어지거나 터진 자리도 같은 점액이 튄다.</summary>
+    public readonly record struct Splat(Vector2 Pos, int Tick, float Size = 1f);
+    internal Queue<Splat> Splats { get; } = new(48);
 
     public DamageNumberPool Numbers { get; } = new();
     internal HitImpactArt Impacts { get; } = new();
@@ -159,6 +162,11 @@ public sealed class FxSystem : IWorldBound
                 _flashStrength = profile.Strength;
                 FlashRadiusMultiplier = profile.Radius;
             }
+            else if (cue.Kind == CueKind.ProjectileLanded && RotAcidMotion.Small(cue.Subject?.Id))
+                Splats.Enqueue(new(cue.Pos, cue.Tick));
+            else if (cue.Kind is CueKind.EggLanded or CueKind.EggHatched or CueKind.EggBurst)
+                Splats.Enqueue(new(cue.Pos, cue.Tick, cue.Kind == CueKind.EggBurst ? 1.6f : 0.75f));
+        while (Splats.TryPeek(out var splat) && (stageTick - splat.Tick >= 60 || Splats.Count > 48)) Splats.Dequeue();
         Expire(stageTick);
     }
 
@@ -226,6 +234,7 @@ public sealed class FxSystem : IWorldBound
         _bossFocus = null;
         _previousPan = Vector2.Zero;
         BrideEchoes.Clear();
+        Splats.Clear();
         _flashTick = int.MinValue / 2;
         _flashStrength = 0f;
         FlashRadiusMultiplier = 1f;

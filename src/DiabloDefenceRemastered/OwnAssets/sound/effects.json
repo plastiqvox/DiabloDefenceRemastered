@@ -302,6 +302,60 @@
       "channels": 1
     },
     {
+      "path": "own/sound/effects/egg_burst1.wav",
+      "samples": 26460,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/egg_burst2.wav",
+      "samples": 26460,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/egg_burst3.wav",
+      "samples": 26460,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/egg_hatch1.wav",
+      "samples": 44066,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/egg_hatch2.wav",
+      "samples": 38263,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/egg_hatch3.wav",
+      "samples": 39592,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/egg_land1.wav",
+      "samples": 16333,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/egg_land2.wav",
+      "samples": 15709,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/egg_land3.wav",
+      "samples": 13043,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
       "path": "own/sound/effects/firebolt1.wav",
       "samples": 122686,
       "rate": 44100,
@@ -530,14 +584,104 @@
       "channels": 1
     },
     {
+      "path": "own/sound/effects/larva_bite1.wav",
+      "samples": 27094,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/larva_bite2.wav",
+      "samples": 28005,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/larva_bite3.wav",
+      "samples": 26769,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
       "path": "own/sound/effects/larva_crawl.wav",
       "samples": 47628,
       "rate": 44100,
       "channels": 1
     },
     {
+      "path": "own/sound/effects/larva_death1.wav",
+      "samples": 46305,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/larva_death2.wav",
+      "samples": 46305,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/larva_death3.wav",
+      "samples": 46305,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/larva_hit1.wav",
+      "samples": 14994,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/larva_hit2.wav",
+      "samples": 14994,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/larva_hit3.wav",
+      "samples": 14994,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/larva_rear1.wav",
+      "samples": 22932,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/larva_rear2.wav",
+      "samples": 22932,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/larva_rear3.wav",
+      "samples": 22932,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
       "path": "own/sound/effects/larva_spawn.wav",
       "samples": 35457,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/larva_spit1.wav",
+      "samples": 17640,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/larva_spit2.wav",
+      "samples": 17640,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/larva_spit3.wav",
+      "samples": 17640,
       "rate": 44100,
       "channels": 1
     },

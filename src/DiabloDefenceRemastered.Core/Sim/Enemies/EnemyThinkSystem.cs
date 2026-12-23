@@ -40,6 +40,11 @@ public sealed class EnemyThinkSystem : ISimSystem
             if (e.Stunned || freeze)
             {
                 e.Intent = MoveIntent.Hold;
+                if (e.InEgg)
+                {
+                    e.Egg = e.Egg.Delayed();
+                    e.WakeTick++;
+                }
                 continue;
             }
             Think(world, e, _pack);
@@ -78,6 +83,12 @@ public sealed class EnemyThinkSystem : ISimSystem
                 Finish(ctx, moving: true);
                 return;
             }
+            case LifeState.Emerging when e.InEgg && world.Tick >= e.Egg.LandTick:
+                // 떨어진 알은 맞는다. 바닥에 들러붙어 밀리지 않는다.
+                e.Life = LifeState.Active;
+                e.KnockbackResist = 1f;
+                world.Presentation.Cue(new CueEvent(world.Tick, CueKind.EggLanded, e.Pos, e.Def, e.Id));
+                break;
             case LifeState.Emerging:
                 if (world.Tick < e.WakeTick)
                 {
@@ -91,9 +102,17 @@ public sealed class EnemyThinkSystem : ISimSystem
         }
         if (world.Tick < e.WakeTick)
         {
+            if (e.InEgg && world.Tick == e.Egg.HatchTick)
+                world.Presentation.Cue(new CueEvent(world.Tick, CueKind.EggHatched, e.Pos, e.Def, e.Id));
             e.Intent = MoveIntent.Hold;
             Finish(ctx, moving: false);
             return;
+        }
+        if (e.InEgg)
+        {
+            e.Egg = default;
+            e.KnockbackResist = e.Def.KnockbackResist;
+            if (e.SpawnHooksPending) EnemyFactory.RunSpawnHooks(world, e, e.PendingSpawn);
         }
 
         // 2 지난 틱 자기가 때린 것

@@ -63,7 +63,7 @@ public sealed class Particles
                 if (FireballMeshes && FireballArt.IsTarget(p)) continue;
                 // 하이드라 화염탄은 자체 불꼬리를 쓴다. 바닥에 큰 빛점을 중복해서 남기지 않는다.
                 if (p.Def.Id == HydraPose.BoltId) continue;
-                if (p.Def.Id == RotAcidMotion.GlobId) continue;   // 독액 꼬리의 물방울은 공중 궤적에서 떨어진다.
+                if (RotAcidMotion.Draws(p.Def)) continue;   // 독액 꼬리의 물방울은 공중 궤적에서 떨어진다.
                 if (ProjectileTrace.Tracks(p)) continue;   // 연속 번개 경로는 LightningBoltArt가 그린다.
                 if (NovaArt.IsTarget(p)) continue;
                 var r = p.Def.Radius * (p.Scale > 0f ? p.Scale : 1f);

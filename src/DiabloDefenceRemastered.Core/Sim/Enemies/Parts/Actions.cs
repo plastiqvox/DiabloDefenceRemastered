@@ -201,9 +201,22 @@ public sealed record SummonParams
     public bool Replenish { get; init; }
     public float DamageMul { get; init; } = 1f;
     public EffectRef? Effect { get; init; }
+    /// <summary>있으면 다 자란 몸 대신 알을 뿜는다.</summary>
+    public EggParams? Egg { get; init; }
 }
 
-/// <summary>소환: <c>Summoner == 자신</c> 인 살아 있는 적 수를 세서 <c>alive_cap</c> 까지만, 등장 연출(Emerging 0.4s). 분열·소환 상한 360.</summary>
+/// <summary>알의 시간(초). 하나씩 <see cref="Stagger"/> 간격으로 뿜고, 날아가는 동안에는 맞지 않으며, 떨어진 뒤 <see cref="Rest"/> + <see cref="Hatch"/> 동안 터뜨릴 수 있다.</summary>
+public sealed record EggParams
+{
+    public float Stagger { get; init; } = 0.05f;
+    public float Flight { get; init; } = 0.55f;
+    public float Rest { get; init; } = 1.4f;
+    /// <summary>알마다 앉아 있는 시간이 이만큼까지 더 길다. 한꺼번에 깨지 않는다.</summary>
+    public float RestJitter { get; init; } = 0.5f;
+    public float Hatch { get; init; } = 0.7f;
+}
+
+/// <summary>소환: <c>Summoner == 자신</c> 인 살아 있는 적 수를 세서 <c>alive_cap</c> 까지만, 등장 연출(Emerging 0.4s, 알이면 <see cref="EggParams"/>). 분열·소환 상한 360.</summary>
 public sealed class Summon(SummonParams p) : IEnemyAction
 {
     public const float EmergeSeconds = 0.4f;
@@ -257,20 +270,31 @@ public sealed class Summon(SummonParams p) : IEnemyAction
             var r = EnemyFactory.BodyRadius(w, def, EnemyRank.Normal);
             for (var i = 0; i < counts[entry] && k < want; i++, k++)
             {
-                var wish = self.Pos + MathX.FromAngle(start + MathF.Tau * k / Math.Max(1, total)) * p.Radius;
+                // 알은 몸에서 튀어 나간 만큼 거리가 들쭉날쭉하다.
+                var reach = p.Radius * (p.Egg is null ? 1f : ctx.Rng.Range(0.65f, 1.25f));
+                var wish = self.Pos + MathX.FromAngle(start + MathF.Tau * k / Math.Max(1, total)) * reach;
                 if (!EnemyPlacement.TryPlace(w.Nav, self.Pos, wish, r, new Nav.PlaceReach(self.Pos, detour), out var pos)) continue;
                 var e = EnemyFactory.Create(w, def, EnemyRank.Normal, [], pos, new SpawnContext(SpawnSource.Summon, self.Id), LifeState.Emerging);
                 e.Summoner = self.Id;
                 e.DamageMul *= p.DamageMul;
                 e.WakeTick = w.Tick + MathX.SecondsToTicks(EmergeSeconds, World.Dt);
+                if (p.Egg is { } egg)
+                {
+                    var launch = w.Tick + MathX.SecondsToTicks(egg.Stagger * i, World.Dt);
+                    var land = launch + MathX.SecondsToTicks(egg.Flight, World.Dt);
+                    var hatch = land + MathX.SecondsToTicks(egg.Rest + ctx.Rng.Range(0f, egg.RestJitter), World.Dt);
+                    e.Egg = new EggClock(self.Pos, launch, land, hatch);
+                    e.WakeTick = hatch + MathX.SecondsToTicks(egg.Hatch, World.Dt);
+                }
                 if (!larvaeHeard && def.Id == "rot_larva")
                 {
                     larvaeHeard = true;
                     w.Presentation.Cue(new CueEvent(w.Tick, CueKind.LarvaSpawn, self.Pos, def, e.Id));
                 }
-                EnemyFx.Effect(w, p.Effect, pos, r);
+                if (p.Egg is null) EnemyFx.Effect(w, p.Effect, pos, r);
             }
         }
+        if (p.Egg is not null && k > 0) EnemyFx.Effect(w, p.Effect, self.Pos, self.Radius);
     }
 }
 

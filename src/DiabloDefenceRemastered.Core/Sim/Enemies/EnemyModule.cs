@@ -168,6 +168,11 @@ public sealed class EnemyModule : IGameModule
         {
             if (p.Spawns.Count == 0) c.Error("spawns", "비었다");
             Positive(c, "damage_mul", p.DamageMul);
+            if (p.Egg is not { } egg) return;
+            Positive(c, "egg.flight", egg.Flight);
+            Positive(c, "egg.rest", egg.Rest);
+            Positive(c, "egg.hatch", egg.Hatch);
+            if (egg.Stagger < 0f || egg.RestJitter < 0f) c.Error("egg", "stagger·rest_jitter 는 0 이상이어야 한다");
         });
         parts.Register<GroundHazardParams>(A, "ground_hazard", p => new GroundHazard(p), (p, c) => { Positive(c, "radius", p.Radius); Positive(c, "duration", p.Duration); });
         parts.Register<BuffAreaParams>(A, "buff_area", p => new BuffArea(p), (p, c) => Positive(c, "radius", p.Radius));

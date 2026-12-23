@@ -3336,6 +3336,11 @@ public sealed class ShopState
 - `dash` 새 매개변수: `chain`(1), `chain_pause`(0.45 — 둘째부터 이만큼 서서 줄 예고), `reaim`(true — 둘째부터 그때 주인공 쪽), `tail`(선택 `{ "projectile", "every": 48, "speed", "damage", "range" }` — 지난 꼬리 자리(`ActionState.Point`)에서 `every` 이상 움직였으면 양옆 ±90° 한 발씩, 생성 금지 규칙), `end_slam`(선택 `{ "radius", "damage", "effect" }` — **마지막** 돌진의 줄 예고가 시작되는 틱에 끝 자리 = `PlacementResolver.Throw(nav, 자리, 방향, speed × time, 몸 반경)` 에 원 예고 + `BlastSpec`, 예고 시간 = 남은 줄 예고 + `time` + 0.15).
 - `ActionState.Count`는 현재 돌진 순서, `Sub`는 줄 예고(0), 달리기(1), 회복(2), 후속타 준비(3)를 가리킨다. 둘째 돌진부터 `chain_pause` 동안 새 방향을 예고한다. 돌진이 벽에 막히면 해당 구간을 끝낸다. `stop_chain_on_block`이 켜져 있으면 남은 돌진과 후속타를 건너뛰고 바로 회복한다.
 - 모르덴의 2페이즈 `dash.trail`은 실제 이동 거리가 장판 지름에 닿을 때마다 `GroundHazard`를 남긴다. 돌아올 때 같은 소유자·그룹의 장판이 한 틱 간격보다 오래 남았고 중심 간 거리가 반경의 1.5배보다 가까우면 생성을 건너뛴다. `tail`과 동시에 지정할 수 없다.
+- 알(`EggClock`)은 `summon.egg`(`EggParams`)가 있을 때만 생긴다. `Summon`이 뿜는 틱·떨어지는 틱·깨기 시작하는 틱과 `WakeTick`을 정하고, `EnemyThinkSystem`이 틱을 지나며 `Emerging → Active`와 `EggLanded`·`EggHatched` 신호를 낸다. 기절·동결이면 남은 일정을 한 틱씩 민다. `WakeTick`에 `Egg`를 비우고 밀림 저항을 되돌린다. 피해로 죽은 알은 `DeathHooksSystem`이 `EggBurst`와 `CorpseSpawned.Egg`로 알린다.
+- 부패 기생체의 `spit`은 `PackTactics`가 24틱 간격으로 한 마리씩 허락하고, 소환한 보스의 현재 패턴에 `barrage`가 있으면 막는다(`HostSpraying`).
+- `LarvaArt`는 `rot_larva.mesh`가 있으면 새끼와 알을 실시간 3D로 그린다. 월드 타깃을 걸기 전에 한 마리당 72×64 월드 px 칸(6×6, MSAA 4)에 그려 두고, `WorldRenderer`는 유닛 그림의 텍스처·원본·대상 사각형만 그 칸으로 바꾼다. 그래서 깊이 순서·가림 윤곽·피격 번쩍임·그림자는 스프라이트와 같은 길을 쓴다. 칸이 모자라거나 메시가 없으면 스프라이트로 그린다.
+  - 자세는 정점 자리·법선을 담은 정점 버퍼이고 `Larva.fx`가 이웃한 두 자세와 넘어오는 앞 자세를 섞는다. 뼈대는 없다. 알의 막은 뒤쪽 면을 먼저, 앞쪽 면을 나중에 반투명으로 그려 속의 새끼가 비친다.
+  - 다 쓰러진 몸과 빈 껍질은 따로 둔 시트(8×8)에 한 번 옮기고 다시 그리지 않는다. 새 판은 `World`가 바뀌거나 시각이 0.25초 넘게 되돌아갈 때만으로 본다. 보간한 시각은 한 틱 안에서 조금 뒤로 갈 수 있다.
 - 모르덴은 복부 파열 시점부터 `brood`의 첫 재사용 시간을 센다. `MinibossTactics`에서 부족한 수를 확인하고 소환 시점에 다시 계산한다. 포식 성공 시 `DevourHasteUntil`까지 공격 클립을 쓰는 패턴의 재사용 속도와 근접 내려치기 재생 속도만 높인다.
 - `charge` 는 매개변수를 바꾸지 않는다(데이터 그대로 — 그림·판정만 바뀜).
 
@@ -3659,6 +3664,7 @@ public readonly record struct CueEvent(int Tick, CueKind Kind, Vector2 Pos, IDef
 | `WeaponFired` | WP3 `Weapons`(발동 한 번에 하나 — 여러 발이어도) | `WeaponDef` | `weapons.<id>.fire` | weapon_fire |
 | `EnemyAttack` / `EnemySpecial` | WP4 `EnemyThink`(능력·패턴이 `attack`·`special` 클립을 시작할 때) | `EnemyDef` | `enemies.<id>` → 없으면 `sprite_sets.<묶음>` 의 `attack`/`special` | monster(보스면 boss) |
 | `EnemyHit` | WP3 `DamageResolve`(적에게 실제로 들어간 피해) | `EnemyDef` | 같음, `hit` | monster_hit |
+| `EggHit` | 같음(깨지 않은 알이 맞고 버팀. 터뜨린 타격은 `EggBurst`만) | `EnemyDef` | `ui.egg_hit` | monster |
 | `ProjectileReleased` | 아이스 볼트 개별 발사·프로즌 오브 비행 중 파편 방출 | `ProjectileDef` | `projectiles.<id>.fire` | weapon_fire |
 | `ProjectileBounced` | 아이스 블라스트 첫 착지 | `ProjectileDef` | `projectiles.<id>.bounce` | weapon_hit |
 | `EnemyShot` | WP4 `shoot_projectile`·`projectile_spread` | `ProjectileDef` | `projectiles.<id>.fire` | monster(보스면 boss) |
@@ -3693,7 +3699,7 @@ public readonly record struct CueEvent(int Tick, CueKind Kind, Vector2 Pos, IDef
 - `SoundBank`: `WavTrim`이 WAV 를 다듬어 `SoundEffect`로 만든다(파이프라인 없이, 16비트 PCM — 가져오기가 바꿔 둠). 스테이지 시작 때 연결 표에서 그 스테이지에 쓸 소리만 읽는다(`TextureStore` 와 같은 "나올 수 있는 것" 계산 = `StageReach.Enemies` — v0.6: 고른 직업의 `hero.<id>` 포함). 효과음 전부 수 MB.
   v0.6: 꺼진 스테이지·직업은 시작되지 않으므로 건너뛴 묶음의 소리를 읽을 일이 없다. 음악은 `MusicPlayer` 가 그 곡의 `requires` 를 `ContentAvailability` 로 보고 없으면 `fallback` 을 튼다(6.15, 로그 `AUDIO music=… fallback=…`).
 - 단발음은 일반 24자리와 경보 여분 3자리를 쓰며 보스 대사는 따로 보장한다. 장치의 재생 종료 지연에 대비해 `SoundBank`에 여유 칸을 둔다.
-- `CreatureSounds`는 방이 바뀌면 재생 시계를 비운다. 돌진하는 구울은 마리마다 `GhoulChargeArt`의 프레임이 바뀌는 순간에 맨발 소리(`Touches`)와 포효(`LeapFrame`)를 낸다. 이동 중인 무덤지기·기생체·모르덴과 멀리 있는 신부는 종류별로 가까운 한 마리를 고른다. 왕묘의 저음은 전환 대사와 함께 중앙에서 재생하고, 촉수는 네 박자에 한 번 보스 위치에서 울리며 공격 예고와 겹치면 한 박자씩 미룬다. 약점 개방·기생체 출현·집결 응답은 행동이 실제로 시작되는 순간의 신호를 쓴다.
+- `CreatureSounds`는 방이 바뀌면 재생 시계를 비운다. 돌진하는 구울은 마리마다 `GhoulChargeArt`의 프레임이 바뀌는 순간에 맨발 소리(`Touches`)와 포효(`LeapFrame`)를 낸다. 이동 중인 무덤지기·기생체·모르덴과 멀리 있는 신부는 종류별로 가까운 한 마리를 고른다. 왕묘의 저음은 전환 대사와 함께 중앙에서 재생하고, 촉수는 네 박자에 한 번 보스 위치에서 울리며 공격 예고와 겹치면 한 박자씩 미룬다. 약점 개방·기생체 출현·집결 응답과 알이 떨어지고 맞고 깨지고 터지는 소리는 행동이 실제로 시작되는 순간의 신호를 쓴다.
 - `RoomAcoustics.At`은 단발 전투음이 시작될 때 주인공으로부터의 거리와 투사체가 통과할 수 있는지를 확인한다. 65px부터 415px까지 음량이 줄고 벽 너머에서는 음량을 추가로 낮춘다. `alert` 소리는 거리 배율을 최소 87%로 유지한다.
 - **자리 따라가기 `SoundFollow`**(Core, 2026-12-22 사용자 승인): 재생 중인 단발음은 `SoundPlay.Id` 로 구별하고, 프레임마다 소리를 낸 적·주인공·화면의 지금 자리로 좌우와 거리 음량을 다시 구해 `ISoundSink.Place` 로 옮긴다. 식은 시작할 때와 같은 `SoundMixer.Place` 다.
   적의 몸에서 28px 안에서 난 소리만 그 적을 따라간다. 적이 죽거나 한 틱에 40px 넘게 움직이면(순간이동) 마지막 자리에 남는다. 값은 약 0.15초에 걸쳐 옮겨 벽에 가리는 순간에도 튀지 않는다. 반복음은 `HazardLoops.Pan` 이 크게 들리는 장판·횃불 쪽으로 기울인다.

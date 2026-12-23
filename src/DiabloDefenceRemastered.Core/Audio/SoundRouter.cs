@@ -83,6 +83,10 @@ public sealed class SoundRouter(GameDefs defs)
             case CueKind.DeathDefiance: sound = Ui(UiKeys.DeathDefiance); break;
             case CueKind.ArkenEye: sound = Ui(UiKeys.ArkenEye); break;
             case CueKind.LarvaSpawn: sound = Ui(UiKeys.LarvaSpawn); break;
+            case CueKind.EggLanded: sound = Ui(UiKeys.EggLand); break;
+            case CueKind.EggHatched: sound = Ui(UiKeys.EggHatch); break;
+            case CueKind.EggHit: sound = Ui(UiKeys.EggHit); break;
+            case CueKind.EggBurst: sound = Ui(UiKeys.EggBurst); break;
             case CueKind.LavaIgnition: sound = Ui(UiKeys.LavaIgnition); break;
             case CueKind.WallArc: sound = Ui(UiKeys.WallArc); break;
             case CueKind.MorgDoor: sound = Ui(UiKeys.MorgDoor); break;
@@ -272,6 +276,7 @@ public sealed class SoundRouter(GameDefs defs)
             request = new SoundRequest(shatter.Def, corpse.Tick, corpse.Pos, null, SoundLimit.MonsterDeath, frozen.Id);
             return true;
         }
+        if (corpse.Egg) return false;   // 터진 알은 EggBurst 가 소리를 낸다
         if (corpse.Enemy is not { } e || EnemySound(e, UnitRole.Death) is not { } sound) return false;
         request = e.Rank != DefRank.Normal
             ? new SoundRequest(sound, corpse.Tick, corpse.Pos, BossCategory)
@@ -425,6 +430,10 @@ public static class UiKeys
     public const string VenomSlosh = "venom_slosh";
     public const string LarvaSpawn = "larva_spawn";
     public const string LarvaCrawl = "larva_crawl";
+    public const string EggLand = "egg_land";
+    public const string EggHatch = "egg_hatch";
+    public const string EggHit = "egg_hit";
+    public const string EggBurst = "egg_burst";
     public const string GraveChain = "grave_chain";
     public const string BrideWeep = "bride_weep";
     public const string LavaIgnition = "lava_ignition";
@@ -499,7 +508,7 @@ public static class UiKeys
         KnifeDraw, WallCrash, RallyCry, BellyRupture, TendrilSever, BellyHit, TendrilHit,
         BurningStep, BurningFuse, GuardBlock, ZombieGrab, GraveFlight, LancePass, DevourHeal, DeathDefiance,
         LavaIgnition, WallArc, MorgDoor,
-        ArkenShift, TendrilPulse, ArkenEye, VenomSlosh, LarvaSpawn, LarvaCrawl, GraveChain, BrideWeep, RallyArmor,
+        ArkenShift, TendrilPulse, ArkenEye, VenomSlosh, LarvaSpawn, LarvaCrawl, EggLand, EggHatch, EggHit, EggBurst, GraveChain, BrideWeep, RallyArmor,
         IsellaDraw, IsellaLock, GhoulPounce, GhoulStep, GhoulLeap, GuardBreak, TendrilSweep, TendrilSnap, VeilVanish, VeilReturn, JudgmentDraw,
         PotionDenied, HealOnEnter, ShopBuy, ShopDenied, ChestDrop, Blink, EnemyShatter, BlizzardImpact, StormStrike, LampCandle, LampLit, LampCursed, PortalClose, PortalRedClose, PortalRedOpen, EquipOther, EquipHead, EquipBody, EquipBodyHeavy, EquipShield, EquipStaff, EquipRing,
     ];

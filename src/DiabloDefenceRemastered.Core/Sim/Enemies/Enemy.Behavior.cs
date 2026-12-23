@@ -8,6 +8,9 @@ namespace DiabloDefenceRemastered.Core.Sim;
 /// </summary>
 public sealed partial class Enemy
 {
+    /// <summary>아직 알이거나 막을 찢고 나오는 중.</summary>
+    public bool InEgg => Egg.HatchTick > 0;
+
     /// <summary>정의 + 접두사 조합으로 만든 부품 표(월드가 한 번 만들어 같은 조합끼리 같이 씀).</summary>
     public EnemyKit Kit = null!;
     public PartSlots Parts;
@@ -34,6 +37,8 @@ public sealed partial class Enemy
     public int PanicRearmTick;
     /// <summary>이 틱까지 멈춰 있다(분열체 delay·등장 연출).</summary>
     public int WakeTick;
+    /// <summary>알로 태어난 적의 일정. 기본값이면 알이 아니다.</summary>
+    public EggClock Egg;
     /// <summary>입장(<see cref="LifeState.Entering"/>)의 목표 진입점(월드 px).</summary>
     public Vector2 EntryTarget;
     /// <summary>호위 대형을 푸는 주인공 거리(escort <c>break_range</c>).</summary>
@@ -92,6 +97,7 @@ public sealed partial class Enemy
         EnrageAt = -1;
         PanicRearmTick = 0;
         WakeTick = 0;
+        Egg = default;
         EntryTarget = Vector2.Zero;
         FollowBreak = 0f;
         BaseMoveSpeed = 0f;

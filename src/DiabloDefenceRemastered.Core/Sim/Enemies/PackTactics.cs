@@ -1,3 +1,4 @@
+using DiabloDefenceRemastered.Core.Art;
 using DiabloDefenceRemastered.Core.Sim.Enemies.Parts;
 
 namespace DiabloDefenceRemastered.Core.Sim.Enemies;
@@ -5,7 +6,7 @@ namespace DiabloDefenceRemastered.Core.Sim.Enemies;
 // 주인공에게 향하는 공격의 준비와 예상 접촉을 분산한다. 방의 EnemyThinkSystem이 시간을 가진다.
 internal sealed class PackTactics
 {
-    private int _shot, _charge, _ignite, _dig;
+    private int _shot, _charge, _ignite, _dig, _spit;
     private int _contact = -1000;
     private EntityId _charger = EntityId.None;
     private Vector2 _chargeSide;
@@ -31,6 +32,7 @@ internal sealed class PackTactics
     public bool Wait(in EnemyCtx ctx, IAbilityPart ability)
     {
         if (ctx.Decoy != null) return false;
+        if (ability is ShootProjectile && ctx.Self.Def.Id == "rot_larva" && HostSpraying(ctx)) return true;
         if (ability is Charge charge && ctx.Self.Def.Id == "ghoul")
             return ctx.Tick < _charge || (ctx.Tick < _contact && ContactTick(ctx, charge) < _contact + 18 &&
                 ctx.World.Enemies.Get(_charger) is { IsAlive: true, Action: { Active: true, Stage: < 2 } });
@@ -39,9 +41,20 @@ internal sealed class PackTactics
             ("skeleton_archer" or "mourning_bride", ShootProjectile) => _shot,
             ("burning_dead", SelfDestruct) => _ignite,
             ("gravedigger", Gravedigger) when ctx.DistToHero >= Gravedigger.ThrowMin => _dig,
+            ("rot_larva", ShootProjectile) => _spit,
             _ => 0,
         };
         return ctx.Tick < until;
+    }
+
+    // 숙주가 탄을 뿌리는 동안(예고부터) 새끼까지 뱉으면 고리 사이의 걸어 나갈 틈이 막힌다.
+    private static bool HostSpraying(in EnemyCtx ctx)
+    {
+        if (ctx.Self.Summoner == EntityId.None || !ctx.World.Enemies.TryGet(ctx.Self.Summoner, out var host) ||
+            BossWarningArt.Current(host) is not { } pattern) return false;
+        foreach (var action in pattern.Actions)
+            if (action is Barrage) return true;
+        return false;
     }
 
     public void Started(in EnemyCtx ctx, IAbilityPart ability, ref ActionState action)
@@ -63,6 +76,10 @@ internal sealed class PackTactics
                     ctx.World.Nav.ProjectileLineClear(ghoul.Pos, hero.Pos))
                     point = ClearLead(ctx, hero.BlinkDir * lead);
                 action.Dir = MathX.NormalizeOr(point - ctx.Self.Pos, action.Dir);
+                break;
+            case ("rot_larva", ShootProjectile):
+                // 여럿이 한꺼번에 뱉으면 피할 틈이 없다. 한 마리씩 돌아가며 뱉는다.
+                _spit = ctx.Tick + 24;
                 break;
             case ("ghoul", Charge charge):
                 _charge = ctx.Tick + 42;

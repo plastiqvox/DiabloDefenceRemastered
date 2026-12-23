@@ -323,6 +323,69 @@
       "sha256": "e9f89e282e4067d0a4fe866b34aabd2b2ff11f782a70675c08240de90f2bba66"
     },
     {
+      "path": "own/sound/effects/egg_burst1.wav",
+      "generation_id": "zf38f8kPHBSZVXyhRVuk",
+      "sha256": "5c77827257cf59eb17913d2c0312d38b8a2c80c27d89ce3b7626f0400c78c193",
+      "additional_generation_ids": [
+        "ygwebiFp9UJgcyxMvfN8"
+      ]
+    },
+    {
+      "path": "own/sound/effects/egg_burst2.wav",
+      "generation_id": "e1ZUZlcK8aKXZMjeII76",
+      "sha256": "009a76d614dff79e3520554ca1b3d99555206ec73667785b257760c49d5a5e9b",
+      "additional_generation_ids": [
+        "hy9kmhJEBvpQzGaS5Qp8"
+      ]
+    },
+    {
+      "path": "own/sound/effects/egg_burst3.wav",
+      "generation_id": "QcajvNctnp3l5KOXrsQy",
+      "sha256": "8ab917bdad0cabaefc3875eb43ada2266ce834dc636740d5a2ea363bd4e47d60",
+      "additional_generation_ids": [
+        "1gBovN72fKcfcooYetuX"
+      ]
+    },
+    {
+      "path": "own/sound/effects/egg_hatch1.wav",
+      "generation_id": "OWjjAwqtgkbnZmvMr4bB",
+      "sha256": "64e2605d60b56383db85255a61230d8624443cf2833573e97de533b02b0ad738",
+      "additional_generation_ids": [
+        "2lWE9eVW2h8sbRKSH5hn"
+      ]
+    },
+    {
+      "path": "own/sound/effects/egg_hatch2.wav",
+      "generation_id": "GBWUP82ynRBkczHXs2fG",
+      "sha256": "2a5f2aeeb712d9d80f6d2da5ee31524b38df865dc7d34022f7dd800c0f1104fc",
+      "additional_generation_ids": [
+        "2lWE9eVW2h8sbRKSH5hn"
+      ]
+    },
+    {
+      "path": "own/sound/effects/egg_hatch3.wav",
+      "generation_id": "WQ6PZSbzYKDImr9sd0fr",
+      "sha256": "9b04978f2d4c72fc6cf86786421dfb9af87e7e722cf084ac6668d470a24be577",
+      "additional_generation_ids": [
+        "2lWE9eVW2h8sbRKSH5hn"
+      ]
+    },
+    {
+      "path": "own/sound/effects/egg_land1.wav",
+      "generation_id": "Om4hzqeiFeNHf2zeZuOQ",
+      "sha256": "af7deb1af142df15337a0ec328c8b8b9d9d1628e308091daa3da420dd7d3fa06"
+    },
+    {
+      "path": "own/sound/effects/egg_land2.wav",
+      "generation_id": "FSRZxz32Vl7V3GesNIuE",
+      "sha256": "14b63fc6baf762ce16035527fcff4891f9c07cf7312f2503700f70c4c3d86737"
+    },
+    {
+      "path": "own/sound/effects/egg_land3.wav",
+      "generation_id": "mSTpkX7a8j9uut1OpnBZ",
+      "sha256": "a6a38b7aadea3250113fcc048111954bf78bac73e49aa662300f8eefdcb45e01"
+    },
+    {
       "path": "own/sound/effects/firebolt1.wav",
       "generation_id": "F3RTVAHKl5pmIXErScGC",
       "sha256": "ba3db25921cc94d98df8e829471899f4e90288bb0ffe20cf787d1b5bd504fb13",
@@ -605,14 +668,110 @@
       ]
     },
     {
+      "path": "own/sound/effects/larva_bite1.wav",
+      "generation_id": "EOzh3pA3aOBkgUrIZJPT",
+      "sha256": "2374a5fe3f686311ea36229681c47c8f52ba3bc6eb6938a6a3719586beaafcdf",
+      "additional_generation_ids": [
+        "Om4hzqeiFeNHf2zeZuOQ",
+        "BHQp5OCF0hW9psCfSgbN"
+      ]
+    },
+    {
+      "path": "own/sound/effects/larva_bite2.wav",
+      "generation_id": "KXUwaXTCWw9W7YVyXbkA",
+      "sha256": "7cd34509495136bac187432671a07b303363956db4b9cffa3726488cdb82170c",
+      "additional_generation_ids": [
+        "FSRZxz32Vl7V3GesNIuE",
+        "f9bMZTS0H5IB7PVZjq6j"
+      ]
+    },
+    {
+      "path": "own/sound/effects/larva_bite3.wav",
+      "generation_id": "mgYQWKIyqlTSfrlcnNl3",
+      "sha256": "1d44ec6d8cb0b38c27aa020f7ada7b44504fd5aa96a888374a19d392616e984f",
+      "additional_generation_ids": [
+        "mSTpkX7a8j9uut1OpnBZ",
+        "U8367oeZBI81F9PIHJcP"
+      ]
+    },
+    {
       "path": "own/sound/effects/larva_crawl.wav",
       "generation_id": "mtcieZ7njM2r94ogH8Px",
       "sha256": "1f59610f5cae28ca880659ee39b7beb7b42a3064e5c5c3196cc31b1ee624871f"
     },
     {
+      "path": "own/sound/effects/larva_death1.wav",
+      "generation_id": "RcnvllBiyBJAqN8ikhon",
+      "sha256": "18df2d114b79001458c54197b6e59a351fcb62fe5ba183786ec8a8f0874c6a6c"
+    },
+    {
+      "path": "own/sound/effects/larva_death2.wav",
+      "generation_id": "p80AJgzPCNf1h3UQRMf9",
+      "sha256": "80cd4fda347dc1ab39df80b48cf654378d94b9212d490ef55de2bbcf0653daec"
+    },
+    {
+      "path": "own/sound/effects/larva_death3.wav",
+      "generation_id": "kswHqzYM9YMFUKcdf8OS",
+      "sha256": "fb9328d4e8f41f08d43227936835dd4661c5abff66943dad2e1c12978a24c62e"
+    },
+    {
+      "path": "own/sound/effects/larva_hit1.wav",
+      "generation_id": "zEtXxDebM5FpDFdYhNZF",
+      "sha256": "3733d5a0a4d571489dbafb6d2deb2eaf6d6fcbd1dfcc0a3c660f17d10c117ce8",
+      "additional_generation_ids": [
+        "FSRZxz32Vl7V3GesNIuE"
+      ]
+    },
+    {
+      "path": "own/sound/effects/larva_hit2.wav",
+      "generation_id": "yE5mKUuD643QqzNvS5Ro",
+      "sha256": "66bdb9281afab3f21669577af2c4c8bee73d9723c678bf6bad8e7caf8b133e8c",
+      "additional_generation_ids": [
+        "mSTpkX7a8j9uut1OpnBZ"
+      ]
+    },
+    {
+      "path": "own/sound/effects/larva_hit3.wav",
+      "generation_id": "K9eQKcLlTZJfBHPnsaKh",
+      "sha256": "bbed6870e8e70836ee76ad5d4eebea585e8e9d1ce78290989ef48f859a9a9d33",
+      "additional_generation_ids": [
+        "Om4hzqeiFeNHf2zeZuOQ"
+      ]
+    },
+    {
+      "path": "own/sound/effects/larva_rear1.wav",
+      "generation_id": "BHQp5OCF0hW9psCfSgbN",
+      "sha256": "e9084cca69804fe70bcbcb23700bf102c830920a35ad41deb3aebf1540596a89"
+    },
+    {
+      "path": "own/sound/effects/larva_rear2.wav",
+      "generation_id": "f9bMZTS0H5IB7PVZjq6j",
+      "sha256": "93501e4a4c1744ceeeff93940a50c2a3112abecd3833e5654aa103ca7c3bbfc7"
+    },
+    {
+      "path": "own/sound/effects/larva_rear3.wav",
+      "generation_id": "U8367oeZBI81F9PIHJcP",
+      "sha256": "a5829d615583bfb12b598a62d91f3e86856a5d4b324cc90c2c521a441e3411e0"
+    },
+    {
       "path": "own/sound/effects/larva_spawn.wav",
       "generation_id": "2lWE9eVW2h8sbRKSH5hn",
       "sha256": "e2422d39099420d3c515514ec728e55a56774306b370cae5af78ffee0c4ea978"
+    },
+    {
+      "path": "own/sound/effects/larva_spit1.wav",
+      "generation_id": "lHvncDFsDOtsVRv2r5Ze",
+      "sha256": "5e96ac6670abe70f8e9c5a6d304124c62879c8f729c2602442241c96390b9713"
+    },
+    {
+      "path": "own/sound/effects/larva_spit2.wav",
+      "generation_id": "POnTmybRERPIc0XBhdn5",
+      "sha256": "b541f621f9984a6c8a5606c452d3eb48ef8f37c2768562db7739efce323f75fd"
+    },
+    {
+      "path": "own/sound/effects/larva_spit3.wav",
+      "generation_id": "A5lwvij8Yg41PaYDOjnG",
+      "sha256": "ef33c321bdcfd891289e7a796d4d64914fc6974207ed68a5d7a6c420607dfcdb"
     },
     {
       "path": "own/sound/effects/lava_ignition.wav",

@@ -394,6 +394,7 @@
         "idle": { "sprite": "rot_larva_idle", "frame_time": 0.1 },
         "walk": { "sprite": "rot_larva_walk" },
         "attack": { "sprite": "rot_larva_attack", "event_frame": 8 },
+        "special": { "sprite": "rot_larva_attack", "event_frame": 8, "frame_time": 0.06 },
         "die": { "sprite": "rot_larva_die", "frame_time": 0.2 }
       }
     },

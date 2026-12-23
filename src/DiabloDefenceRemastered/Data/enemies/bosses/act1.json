@@ -8,11 +8,14 @@
 // 모르덴 부식액·이셀라 불화살 연사(barrage) 등 보스 탄은 아래 projectiles에 정의한다. 주인공 판정은 hero_hit_radius 6.
 {
   "enemies": [
-    // 복부에서 튀어나오는 작은 기생체. 방의 일반 출현 목록에는 넣지 않는다.
+    // 모르덴의 배 속에 사는 기생체의 새끼. 알로 뿜어 나와 바닥에서 깬다. 방의 일반 출현 목록에는 넣지 않는다.
+    // 거리가 있으면 앞몸을 치켜들고 독 방울 3발을 뱉고, 붙으면 문다. 여럿이면 0.4s 간격으로 한 마리씩 뱉고, 모르덴이 탄을 뿌리는 동안에는 뱉지 않는다(PackTactics).
     { "id": "rot_larva", "name": "부패 기생체", "sprites": "set_rot_larva", "variant": "", "tags": ["undead"],
       "scale": 0.65, "radius": 8, "drop_table": "dt_common",
       "hp": 9, "speed": 105, "damage": 4, "xp": 0, "movement": "flow", "elite_eligible": false,
-      "behaviors": [ { "id": "melee", "type": "chase_melee", "cooldown": 1.3 } ] },
+      "behaviors": [ { "id": "spit", "type": "shoot_projectile", "projectile": "pj_larva_spit", "clip": "special", "min_range": 48, "range": 165,
+                       "cooldown": 6.5, "cooldown_jitter": 1.5, "shot_count": 3, "damage": 3 },
+                     { "id": "melee", "type": "chase_melee", "cooldown": 1.3 } ] },
     // 모르덴은 체력 절반에 복부가 터지며 좀비와 기생체를 부른다.
     // 2026-11-26: 승인한 썩은 살·독 물집 시안으로 동작별 원본 프레임 수만큼 새로 그림(tools/BossSpritePack). 기존 공격 판정·클립 시간은 유지.
     { "id": "rotfeast", "name": "탐식의 옥지기 모르덴", "resist": { "lightning": -0.25, "cold": 0.25, "poison": 0.75, "wind": 0.25 }, "tags": ["undead"], "rank": "miniboss",
@@ -56,11 +59,12 @@
                      "actions": [ { "type": "barrage", "shape": "ring", "rupture": true, "projectile": "pj_rot_glob",
                                     "count": 6, "speed": 135, "damage": 7, "range_to_hero": [0.85, 1.2] },
                                   { "type": "summon", "spawns": [ { "enemy": "zombie", "count": 6 } ], "radius": 120 },
-                                  { "type": "summon", "spawns": [ { "enemy": "rot_larva", "count": 4 } ], "radius": 42, "effect": "fx_poison_hit" } ] },
-                   { "id": "brood", "cooldown": 12, "clip": "special", "event_frame": 7,
+                                  // 터진 배에서 알이 쏟아진다. 떨어진 뒤 1.4~1.9s 앉아 있다가 0.7s 동안 깬다. 그 전에 터뜨리면 벌레가 나오지 않는다.
+                                  { "type": "summon", "spawns": [ { "enemy": "rot_larva", "count": 8 } ], "radius": 82, "effect": "fx_poison_hit", "egg": {} } ] },
+                   { "id": "brood", "cooldown": 7.5, "clip": "special", "event_frame": 7,
                      "telegraph": { "effect": "fx_warning_circle", "time": 0.8 },
-                     "actions": [ { "type": "summon", "spawns": [ { "enemy": "rot_larva", "count": 2 } ], "radius": 42,
-                                    "effect": "fx_poison_hit", "replenish": true, "alive_cap": 8 } ] } ] } ] },
+                     "actions": [ { "type": "summon", "spawns": [ { "enemy": "rot_larva", "count": 8 } ], "radius": 82,
+                                    "effect": "fx_poison_hit", "replenish": true, "alive_cap": 16, "egg": {} } ] } ] } ] },
 
     // 왕의 마지막 화살 이셀라(기획 9.4): 전용 재작화 묶음 + 발광 ×1.5, 반경 18, HP 3400. 원거리 — kite 220~320(다가갈 때 A*),
     // 불화살 부채·불비는 또렷이 보일 때만(clear_sight), HP 60%·30% 에 불타는 해골 4 씩. 근접 없음(damage 0 — 몸이 닿아도 피해 없음)
@@ -204,7 +208,11 @@
     { "id": "pj_rot_glob", "sprite": "fireba", "scale": 0.6, "tint": [118, 114, 49], "blend": "alpha",
       "radius": 6, "hero_hit_radius": 6, "speed": 150, "range": 360, "blocked_by_obstacles": true, "pierce": 1,
       "on_end": { "effect": "fx_poison_pool", "radius": 32, "duration": 5.0, "tick": 0.5, "damage": 5, "cap_group": "rot_glob", "cap": 8 },
-      "light": { "fx": "poison", "color": [171, 158, 79], "radius": 77, "intensity": 0.17, "height": 36 } }
+      "light": { "fx": "poison", "color": [171, 158, 79], "radius": 77, "intensity": 0.17, "height": 36 } },
+    // 기생체가 뱉는 독 방울: 치켜든 입에서 완만하게 떨어진다. 장판은 없다.
+    { "id": "pj_larva_spit", "sprite": "fireba", "scale": 0.4, "tint": [118, 114, 49], "blend": "alpha",
+      "radius": 4, "hero_hit_radius": 6, "speed": 165, "range": 190, "blocked_by_obstacles": true, "pierce": 1,
+      "light": { "fx": "poison", "color": [171, 158, 79], "radius": 38, "intensity": 0.08, "height": 14 } }
   ],
   "drop_tables": [
     // 액트 보스 드롭(기획 11.7 v0.9 금화 경제·9.5): 정예 상자(3회 강화) + 금화 100. 마지막 액트(지금 액트 1)면 승리로 끝나 줍지 않는다 — 계단이 생기는 단계 3 에서 쓰인다
