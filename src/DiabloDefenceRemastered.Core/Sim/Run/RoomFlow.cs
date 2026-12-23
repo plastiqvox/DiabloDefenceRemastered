@@ -200,7 +200,7 @@ public static class RoomFlow
         }
         var count = room.Reward is null || (room.Reward.Object is null && room.Shop is not { Place: null }) ? 0 : 1;
         for (var i = 0; i < pickups.Count; i++)
-            if (!pickups[i].Removed && pickups[i].Def.Kind == PickupKind.Chest) count++;
+            if (pickups[i] is { Removed: false, Emptied: false, Def.Kind: PickupKind.Chest }) count++;
         var row = RewardSpot.Row(world.Nav, spot, world.Hero.Facing, count, rules.RewardSpot, threshold);   // 자리를 찾은 문턱으로 당김(v0.8.2)
 
         var k = 0;
@@ -213,7 +213,7 @@ public static class RoomFlow
         for (var i = 0; i < pickups.Count && k < row.Length; i++)
         {
             var p = pickups[i];
-            if (p.Removed || p.Def.Kind != PickupKind.Chest) continue;
+            if (p.Removed || p.Emptied || p.Def.Kind != PickupKind.Chest) continue;
             p.GatesExit = true;
             p.Pos = p.PrevPos = row[k++];
         }

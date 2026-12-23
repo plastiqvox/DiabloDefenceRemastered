@@ -55,6 +55,8 @@ public class RewardOsdTests
 
         // 물약 칸이 가득이면 흐리게 + 가득
         w.Hero.Potions = HeroPotions.Capacity(w);
+        Assert.False(RewardOsd.Icons(book, w)[1].Dim);                                   // 마나 쪽이 비면 그쪽을 받는다
+        w.Hero.ManaPotions = HeroPotions.Capacity(w);
         var full = RewardOsd.Icons(book, w);
         Assert.True(full[1].Dim);
         Assert.Equal("가득 참", full[1].Label);
@@ -94,7 +96,7 @@ public class RewardOsdTests
     [InlineData("reward_elixir", OsdIconKind.Elixir)]
     [InlineData("reward_tome", OsdIconKind.Tome)]
     [InlineData("reward_upgrade", OsdIconKind.Tome)]
-    public void CardReward_OnlyPedestalName(string id, OsdIconKind kind)
+    public void CardReward_OnlyName(string id, OsdIconKind kind)
     {
         var w = CombatKit.World(RealArtDefs.Defs).World;
         var reward = w.Defs.Rewards.Get(id);
@@ -124,24 +126,32 @@ public class RewardOsdTests
     [Theory]
     [InlineData(1, "강화")]
     [InlineData(3, "강화 ×3")]
-    public void EliteChest_UsesUpgradeRewardNameAndCount(int uses, string label)
+    public void EliteChest_TextOnly_UpgradeRewardNameAndCount(int uses, string label)
     {
         var w = CombatKit.World(RealArtDefs.Defs).World;
         var chest = w.Defs.Pickups.All.First(p => p.Kind == PickupKind.Chest);
         var pickup = CombatKit.Drop(w, chest.Id, w.Hero.Pos, uses);
         var icon = Assert.Single(RewardOsd.Icons(pickup, w));
-        Assert.Equal(OsdIconKind.Upgrade, icon.Kind);
-        Assert.Equal(label, icon.Label);
-        Assert.Same(w.Defs.Rules.Rooms!.UpgradeReward!.Def.Icon, icon.Icon);
+        Assert.Equal((OsdIconKind.Contents, "정예 상자", label), (icon.Kind, icon.Label, icon.Detail));   // 마법서가 상자에 보이므로 아이콘 없음
+        Assert.Null(icon.Icon);
+        pickup.RewardStage = RewardPickupStage.Dropped;                                   // 비운 상자
+        Assert.Empty(RewardOsd.Icons(pickup, w));
     }
 
+    /// <summary>보급 상자: 물약·금화가 그림에 담겨 보이므로 아이콘 없이 이름과 값 한 줄. 쏟아진 뒤에는 정한 값만.</summary>
     [Fact]
-    public void SupplyChest_HasNoUpgradeMedal()
+    public void SupplyChest_TextOnly_NoIcons()
     {
         var w = CombatKit.World(RealArtDefs.Defs).World;
         var supply = w.Defs.Rewards.Get("reward_chest");
-        var icons = RewardOsd.Icons(supply, w, decided: false, chosen: -1, gold: 0);
-        Assert.DoesNotContain(icons, icon => icon.Kind == OsdIconKind.Upgrade);
+        var closed = Assert.Single(RewardOsd.Icons(supply, w, decided: false, chosen: -1, gold: 0));
+        Assert.Equal((OsdIconKind.Contents, supply.Name, "물약 · 금화 45~90"), (closed.Kind, closed.Label, closed.Detail));
+        Assert.Null(closed.Icon);
+        var spilled = Assert.Single(RewardOsd.Icons(supply, w, decided: true, chosen: -1, gold: 67));
+        Assert.Equal((OsdIconKind.Contents, "", "물약 · 금화 67"), (spilled.Kind, spilled.Label, spilled.Detail));
+        w.Hero.Potions = HeroPotions.Capacity(w);
+        w.Hero.ManaPotions = HeroPotions.Capacity(w);
+        Assert.Equal("물약 가득 참 · 금화 67", RewardOsd.Icons(supply, w, decided: true, chosen: -1, gold: 67)[0].Detail);
     }
 
     [Fact]

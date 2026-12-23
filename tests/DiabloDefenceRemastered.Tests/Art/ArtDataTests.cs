@@ -75,7 +75,7 @@ public class ArtDataTests
                     if (look.Def.Clips.Get(kind) is { } clip) Assert.Contains(clip.Sprite.Id, uses);
             foreach (var m in defs.Merchants.All)
                 if (m.Sprite is { } set) Assert.Contains(set.Def.Clips.Idle!.Sprite.Id, uses);   // 그림이 없는 상인(2026-11-28 구울 넝마주이 — 코드 그림)은 건너뜀
-            foreach (var id in new[] { "item_rock", "item_fbook", "item_goldflip", "item_fbttlebr", "item_fbttlebb", "obj_chest1", "obj_book1" }) Assert.Contains(id, uses);
+            foreach (var id in new[] { "item_rock", "item_fbook", "loot_chest", "loot_chest_more", "loot_chest_two", "loot_chest_bottle", "loot_chest_bottle_light", "loot_chest_empty", "loot_vault", "loot_vault_three", "loot_vault_empty", "loot_vault_light", "loot_vault_three_light", "loot_heal_light", "loot_gold_few", "loot_gold_pile", "loot_gold_hoard", "loot_heal", "loot_mana", "loot_rejuv", "loot_tome", "loot_elixir" }) Assert.Contains(id, uses);
         }
     }
 

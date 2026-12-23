@@ -11,8 +11,8 @@ namespace DiabloDefenceRemastered.UI;
 /// </summary>
 public static class ItemArt
 {
-    /// <summary>체력 물약 인벤토리 그림(페핀 카드·HUD 물약 칸).</summary>
-    public const string PotionSprite = "inv_potion_healing";
+    /// <summary>체력 물약 그림(상점 카드·HUD 물약 칸). 바닥에 떨어지는 병과 같은 모델에서 구웠다(tools/LootModels).</summary>
+    public const string PotionSprite = "loot_heal_icon";
 
     private static readonly Rgb Shade = new(40, 34, 28);
 
@@ -32,8 +32,8 @@ public static class ItemArt
     /// <summary>체력 물약 그림(없으면 코드 물약 — 둥근 병 + 목).</summary>
     public static void Potion(UiCanvas c, AppServices app, RectF box, float alpha) => Potion(c, app, PotionSprite, Theme.Red, box, alpha);
 
-    /// <summary>마나·회복 물약 인벤토리 그림(2026-11-15 — 원작 objcurs 51 파란 병·28 붉은·파란 줄무늬 병).</summary>
-    public const string ManaPotionSprite = "inv_potion_mana", RejuvPotionSprite = "inv_potion_rejuv";
+    /// <summary>마나·회복 물약 그림.</summary>
+    public const string ManaPotionSprite = "loot_mana_icon", RejuvPotionSprite = "loot_rejuv_icon";
 
     /// <summary>물약 그림 <paramref name="sprite"/>(없으면 코드 물약 — 둥근 병 + 목, 액체 <paramref name="liquid"/>).</summary>
     public static void Potion(UiCanvas c, AppServices app, string sprite, Rgb liquid, RectF box, float alpha)
@@ -45,10 +45,10 @@ public static class ItemArt
         c.Disc(center + new Vector2(0f, r * 0.3f), r, liquid, alpha);
     }
 
-    /// <summary>금화 아이콘(원작 exe <c>GoldIcon</c>, 없으면 금색 동그라미).</summary>
+    /// <summary>금화 아이콘(바닥 금화와 같은 모델, 없으면 금색 동그라미).</summary>
     public static void Gold(UiCanvas c, AppServices app, RectF box, float alpha = 1f)
     {
-        if (FitSprite(c, app, "GoldIcon", 1, box, Rgb.White, alpha)) return;
+        if (FitSprite(c, app, "loot_gold_icon", 1, box, Rgb.White, alpha)) return;
         var r = MathF.Min(box.Width, box.Height) * 0.4f;
         c.Disc(box.Center, r, Theme.Gold, alpha);
         c.Disc(box.Center, r * 0.6f, new Rgb(180, 140, 50), alpha);

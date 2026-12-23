@@ -57,9 +57,21 @@ public static class RewardIcons
     public static void Osd(UiCanvas ui, AppServices app, IReadOnlyList<OsdIcon> icons, Vector2 anchor, int stageTick, bool labels, float alpha)
     {
         if (icons.Count == 0 || alpha <= 0f || app.Art is not ArtServices art) return;
-        if (icons[0].Kind is OsdIconKind.Tome or OsdIconKind.Elixir)
+        if (icons[0].Kind is OsdIconKind.Tome or OsdIconKind.Elixir or OsdIconKind.Contents)
         {
-            if (labels) PedestalName(ui, icons[0].Label, anchor - Vector2.UnitY * 55f, alpha);
+            if (!labels) return;
+            var under = anchor + Vector2.UnitY * (RewardOsd.ArcLift + 18f);   // 빛기둥·열린 뚜껑과 겹치지 않게 물건 아래
+            if (icons[0].Label.Length > 0)
+            {
+                RewardName(ui, icons[0].Label, under, alpha);
+                under += Vector2.UnitY * 14f;
+            }
+            if (icons[0].Detail is { Length: > 0 } detail)
+            {
+                var at = under - ui.MeasureText(detail, 9f) * 0.5f;
+                ui.Text(detail, at + Vector2.One, 9f, Rgb.Black, alpha);
+                ui.Text(detail, at, 9f, new Rgb(206, 192, 162), alpha);
+            }
             return;
         }
         var bob = RewardOsd.Bob(stageTick);
@@ -73,7 +85,7 @@ public static class RewardIcons
             if (icon.Kind == OsdIconKind.Upgrade)
             {
                 UpgradeMedal(ui, app, art, icon, box, a);
-                if (labels) PedestalName(ui, icon.Label, c - Vector2.UnitY * 22f, a);
+                if (labels) RewardName(ui, icon.Label, c - Vector2.UnitY * 22f, a);
                 continue;
             }
             ui.Fill(Grow(box, 1f), Frame, 0.55f * a);
@@ -116,7 +128,7 @@ public static class RewardIcons
         ui.Fill(new RectF(p.X - 0.8f, p.Y - 3f, p.X + 0.8f, p.Y + 3f), Theme.Focus, alpha);
     }
 
-    private static void PedestalName(UiCanvas ui, string name, Vector2 center, float alpha)
+    private static void RewardName(UiCanvas ui, string name, Vector2 center, float alpha)
     {
         const float size = 11f;
         var extent = ui.MeasureText(name, size);

@@ -68,7 +68,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     /// <summary>블리자드 원화(2026-12-01 — 바닥 눈보라 + 떨어지는 얼음 조각, <see cref="BlizzardArt"/>). 못 읽으면 null(예전 흩뿌림 그림).</summary>
     private BlizzardArt? _blizzard;
     private IceCrystalArt? _iceCrystals;
-    private RewardPedestalArt? _spellTome, _elixir;
+    private readonly LootLightArt _lootLights = new();
     /// <summary>프로스트 노바의 바닥 서리. 셰이더가 없으면 김과 결정만 그린다.</summary>
     private FrostNovaArt? _frostNova;
     /// <summary>녹은 얼음 물웅덩이(2026-12-01 — 블리자드 결정 착지·얼어 죽은 적의 깨진 조각, <see cref="MeltPuddles"/> — 빛 곱한 뒤 투명한 물·밟기 물결). 못 읽으면 null(웅덩이 없음).</summary>
@@ -348,6 +348,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _skillArt.Begin(prim, Art.Store.Load(OssuaryPose.Wounds));
         _rotAcid?.Begin();
         _enemyMagic.Begin();
+        _lootLights.Begin();
         _volumeFire?.Begin();
         _windVolume?.Begin();
         _portal?.Begin();
@@ -361,22 +362,6 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 _volumeFire?.AddMeteor(projectile, _alphaInterp);   // 꼬리 불씨·아지랑이 — 2026-12-02
             }
         _ringTex = prim.Ring;
-
-        Texture2D? tome = null, elixir = null;
-        var rewardTime = (tick + _alphaInterp) * World.Dt;
-        foreach (var pickup in world.Pickups.Items)
-        {
-            if (pickup.Removed) continue;
-            switch (RewardOsd.Pedestal(pickup.Reward))
-            {
-                case OsdIconKind.Tome:
-                    tome ??= (_spellTome ??= new RewardPedestalArt(elixir: false)).Render(device, rewardTime, Art.Store.Load(RewardPedestalArt.TomeFile));
-                    break;
-                case OsdIconKind.Elixir:
-                    elixir ??= (_elixir ??= new RewardPedestalArt(elixir: true)).Render(device, rewardTime);
-                    break;
-            }
-        }
 
         // ── 0~5층 ───────────────────────────────────────────────
         device.SetRenderTarget(_worldRT);
@@ -451,7 +436,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, _room is not null ? DepthRead : null, null, noShadow, toTarget);
         }
         DrawCorpses(batch, f, prim, noShadow, toTarget);
-        DrawPickups(batch, f, prim, tome, elixir);
+        DrawPickups(batch, f, prim);
         DrawLampStands(batch, f, prim);   // 방 등불 받침(2026-11-21 — 원작 큰 촛대, 바닥 조명을 받음) → 촛불 주술진(2026-12-04)
         DrawTorches(f, hall);
         if (_ambient is not null && world.Arena is { } ambientGrid && world.Map is not null)
@@ -525,7 +510,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         // ── 6층 빛·안개 ─────────────────────────────────────────
         CollectEffectLights(f);
         var vista = _room is not null && _arena is not null
-            ? OssuaryVista.Prepare(f, _arena.Iso, Art, rewardTime) : null;
+            ? OssuaryVista.Prepare(f, _arena.Iso, Art, (tick + _alphaInterp) * World.Dt) : null;
         _light!.Glow = _groundGlow;
         // 예고 불빛을 바닥 면에 맞춤(2026-11-29 사용자 "스킬 붉은 궤적을 바닥 매쉬 면에 맞게"): 셰이더 빛의 바닥 y·법선 버퍼
         if (_groundGlow is not null)
@@ -615,6 +600,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         // 촛불 주술진 무늬 빛(2026-12-04) — 새는 빛과 같은 방식으로 방 깊이에 가림(앞벽·철창 위로 비치지 않게)
         DrawRitualGlows(batch, toTarget, _room is not null ? _shaderLight?.NoShadowEffect(toTarget, new Int2(_worldRT!.Width, _worldRT.Height)) : null);
         _lanternAura.Draw(batch, prim, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), _shaderLight?.GroundRT, f);
+        _lootLights.Draw(batch, prim, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), _shaderLight?.GroundRT, cam, world.ViewSize, (f.StageTick + _alphaInterp) * World.Dt);
         // 타는 적 몸 잔불·연기(2026-11-30 사용자 "화염 마법 도트딜 들어갈 때 몸에 잔불과 연기") — 횃불과 같은 차례·방식(DrawEnemy 가 내는 곳을 알려 줌)
         if (_burnFx is not null)
         {
@@ -770,6 +756,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _fireSpells.Load(device, _app.Log, _volumeFire?.NoiseVolume);
             _enemyMagic.Load(device, _app.Log, _volumeFire?.NoiseVolume);
             _lanternAura.Load(device, _app.Log, _volumeFire?.NoiseVolume);
+            _lootLights.Load(device, _app.Log, _volumeFire?.NoiseVolume);
             _windVolume = WindVolumeArt.TryLoad(device, _app.Log);
             _portal = PortalArt.TryLoad(device, _app.Log);
             Fx.LavaImpactId = _volumeFire is not null ? FireballArt.ImpactId : null;
@@ -1809,7 +1796,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     /// </summary>
     private const float PickupBlinkSeconds = 3f;
 
-    private void DrawPickups(SpriteBatch batch, WorldFrame f, Primitives prim, Texture2D? tome, Texture2D? elixir)
+    private void DrawPickups(SpriteBatch batch, WorldFrame f, Primitives prim)
     {
         var w = f.World;
         foreach (var p in w.Pickups.Items)
@@ -1821,130 +1808,139 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             // 사라지기 직전 깜빡임(2026-11-24 "일정 시간 지나면 사라지게") — 끝 몇 초, 남은 시간이 짧을수록 빠르게
             if (Core.Sim.Pickups.PickupsSystem.LifeLeft(w, p) is var left && left < PickupBlinkSeconds)
                 fogA *= MathF.Sin(f.StageTick * World.Dt * (8f + 10f * (1f - left / PickupBlinkSeconds))) > 0f ? 1f : 0.25f;
-            var kind = RewardOsd.Pedestal(p.Reward);
-            var pedestal = kind switch { OsdIconKind.Tome => tome, OsdIconKind.Elixir => elixir, _ => null };
-            if (pedestal is not null)
-            {
-                DrawPedestal(batch, f, prim, pedestal, pos, fogA, kind == OsdIconKind.Elixir);
-                continue;
-            }
-            var opened = PickupArt.IsOpenedObject(p);
-            var floorDrawn = false;
+            var opened = p.Emptied;
             var shapesBefore = f.Shapes.Count;
-            if (p.Def.Floor is { } floor && floor.Sprite.Def is var fs && Art.TryGetSprite(fs, "", out var fh))
-            {
-                var frame1 = PickupArt.FloorFrame(floor, fs.Frames, p.Age, opened);
-                if (Art.Source(fs, fh, floor.Dir ?? 0, frame1, out var page, out var src, out var dest, ArtScale.RoundToTarget(pos, _scale), floor.Scale ?? 1f))
-                {
-                    DrawUnit(batch, fh.Pages[page], src, dest, floor.Tint ?? Rgb.White, fogA);
-                    f.Shapes.Add(new ShapeDraw(fh.Pages[page], new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, pos, fogA, false, true, FogShape: true));
-                    // 보석 돌: 어두운 회색 돌에 색을 곱하면 탁해서(미리보기) 같은 그림을 등급 색으로 가산 한 겹 더 — 회색조 변종 대신(13장 WP5 단계 2 기록)
-                    if (p.Def.Kind == PickupKind.Xp && floor.Tint is { } gemTint) _glows.Add(new GlowDraw(fh.Pages[page], src, dest, gemTint, GemLift * fogA));
-                    floorDrawn = true;
-                }
-            }
+            // 쏟아진 물약은 금화 더미 옆에 제 그림으로 떨어진다. 더미보다 앞에 서므로 더미를 그린 뒤에 그린다.
+            var potions = p.Potions ?? [];
+            var floor = PickupArt.Floor(p.Def, p.Value, opened, potions.Length);
+            var floorDrawn = DrawPickupFloor(batch, f, p.Def, floor, p.Age, p.Id.Key, pos, fogA, out var frame1, out var bodyY);
             if (!floorDrawn) DrawPickupFallback(batch, f, prim, p, pos, opened ? fogA * 0.45f : fogA);
             GemGlow(p.Def, pos, PickupArt.GlowScale(p.Def, floorDrawn) * fogA);
-            if (p.Def.Kind == PickupKind.Gold) GoldGlints(prim, p, pos, fogA);
+            if (p.Def.Kind == PickupKind.Gold && f.Shapes.Count > shapesBefore) GoldGlints(prim, p, f.Shapes[^1].Dest, fogA);
             // 그림자(2026-11-29 사용자 "그림자도 마찬가지로 — 포션이나 파편도", "금은 그림자만"): 야광 물체·shadow 물체는 이번에 넣은 모양이 빛 반대쪽으로 그림자를 드리운다
             if ((p.Def.Glow is not null || p.Def.Shadow) && f.Shapes.Count > shapesBefore && _arena is not null && _arena.Iso.IsInsideMap(pos))
                 f.Shapes[^1] = f.Shapes[^1] with { Caster = true };
-            if (p.Def.Glow is { } glow && !opened) PickupGlow(f, p, pos, fogA, glow, shapesBefore);
+            if (p.Def.Glow is { } glow && !opened && p.Age >= glow.From) PickupGlow(f, p.Def, p.Age, p.Id.Key, pos, fogA, glow, PickupArt.Light(p.Def, p.Value, potions.Length), shapesBefore, floorDrawn ? floor : null, frame1);
+            if (!opened && floorDrawn)
+                for (var i = 0; i < potions.Length; i++)
+                    if (p.Def.Bottles is { } bottles) DrawChestBottle(batch, f, p, bottles, PickupArt.BottleCell(PickupArt.Heap(p.Def, p.Value, potions.Length), i, potions[i]), floor!, frame1, pos, bodyY, fogA);
+                    else DrawSpilledPotion(batch, f, p, potions[i], i, pos, fogA);
+            if (p.Def.Beam is { } beam && p.Age >= PickupArt.LandTime) _lootLights.AddBeam(ArtScale.RoundToTarget(pos, _scale), beam, fogA, p.Age - PickupArt.LandTime, p.Id.Key);
         }
     }
+
+    /// <summary>획득물 바닥 그림 한 장(<see cref="PickupArt.Floor"/>)과 그 모양(안개·그림자·입체 빛). 그림이 없으면 false.</summary>
+    private bool DrawPickupFloor(SpriteBatch batch, WorldFrame f, PickupDef def, IconDef? floor, float age, uint key, Vector2 pos, float fogA, out int frame1, out float bodyY)
+    {
+        (frame1, bodyY) = (1, pos.Y);
+        if (floor?.Sprite.Def is not { } fs || !Art.TryGetSprite(fs, "", out var fh)) return false;
+        frame1 = PickupArt.FloorFrame(floor, fs.Frames, age, def.FloorFps);
+        if (!Art.Source(fs, fh, PickupArt.Variant(floor, key), frame1, out var page, out var src, out var dest, ArtScale.RoundToTarget(pos, _scale), floor.Scale ?? 1f)) return false;
+        // 떠 있는 동안에도 깊이는 떨어질 자리로 잰다. 그림 아래 끝으로 재면 뒤쪽 벽에 파묻힌다.
+        bodyY = MathF.Max(dest.Y1, pos.Y);
+        DrawUnit(batch, fh.Pages[page], src, dest, floor.Tint ?? Rgb.White, fogA, bodyY);
+        f.Shapes.Add(new ShapeDraw(fh.Pages[page], new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, pos, fogA, false, true, FogShape: true));
+        // 직접 구운 전리품은 유닛처럼 입체로 빛을 받고, 뒤에서 솟는 빛기둥을 제 모양대로 가린다.
+        if (def.FloorFps is not null) _shaderLight?.AddGround(fh.Pages[page], new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, pos.Y, unit: true);
+        // 보석 돌: 어두운 회색 돌에 색을 곱하면 탁해서(미리보기) 같은 그림을 등급 색으로 가산 한 겹 더 — 회색조 변종 대신(13장 WP5 단계 2 기록)
+        if (def.Kind == PickupKind.Xp && floor.Tint is { } gemTint) _glows.Add(new GlowDraw(fh.Pages[page], src, dest, gemTint, GemLift * fogA));
+        return true;
+    }
+
+    /// <summary>상자에 꽂힌 물약 한 병. 상자 그림과 칸·프레임이 같아 그대로 겹치고, 앞을 가리는 금화와 테두리는 그림에서 이미 빠져 있다.</summary>
+    private void DrawChestBottle(SpriteBatch batch, WorldFrame f, Pickup p, PickupBottlesDef bottles, int cell, IconDef floor, int frame1, Vector2 pos, float bodyY, float fogA)
+    {
+        var at = ArtScale.RoundToTarget(pos, _scale);
+        if (bottles.Sprite.Def is { } bs && Art.TryGetSprite(bs, "", out var bh) && Art.Source(bs, bh, cell, frame1, out var page, out var src, out var dest, at, floor.Scale ?? 1f))
+            DrawUnit(batch, bh.Pages[page], src, dest, Rgb.White, fogA, bodyY);
+        if (bottles.Light?.Def is { } ls && Art.TryGetSprite(ls, "", out var lh) && Art.Source(ls, lh, cell, frame1, out var lp, out var lightSrc, out var lightDest, at, floor.Scale ?? 1f))
+            _lootLights.AddLiquid(lh.Pages[lp], lightSrc, lightDest, pos, bottles.Body * GlowPulseAt(f, StableHash.Of(p.Id.Key, (uint)cell)), fogA, StableHash.Of(p.Id.Key, (uint)cell));
+    }
+
+    /// <summary>보급 상자에서 쏟아진 물약 한 병 — 바닥에 떨어진 물약과 같은 그림·빛·그림자.</summary>
+    private void DrawSpilledPotion(SpriteBatch batch, WorldFrame f, Pickup p, PickupKind kind, int index, Vector2 pos, float fogA)
+    {
+        PickupDef? def = null;
+        foreach (var d in f.World.Defs.Pickups.All)
+            if (d.Kind == kind) { def = d; break; }
+        if (def is null) return;
+        var (at, key, shapesBefore) = (pos + PickupArt.SpillSpot(index), StableHash.Of(p.Id.Key, 71u + (uint)index), f.Shapes.Count);
+        var floor = PickupArt.Floor(def, 0);
+        if (!DrawPickupFloor(batch, f, def, floor, p.Age, key, at, fogA, out var frame1, out _)) return;
+        if (_arena is not null && _arena.Iso.IsInsideMap(at)) f.Shapes[^1] = f.Shapes[^1] with { Caster = true };
+        if (def.Glow is { } glow) PickupGlow(f, def, p.Age, key, at, fogA, glow, glow.Light, shapesBefore, floor, frame1);
+    }
+
+    private static float GlowPulseAt(WorldFrame f, uint key) =>
+        1f + GlowPulse * MathF.Sin(f.StageTick * World.Dt * GlowPulseSpeed + StableHash.ToUnit(StableHash.Of(key, 41u)) * MathF.Tau);
 
     /// <summary>야광 일렁임: 1 ± 이 값, 초당 각속도(물체마다 위상 엇갈림).</summary>
     private const float GlowPulse = 0.18f, GlowPulseSpeed = 2.4f;
-    /// <summary>야광 바닥 빛 높이(월드 px — 병 높이쯤)·그림 덧칠 세기·둘레 번짐 반경(바닥 빛 반경 배)·번짐 세기.</summary>
-    private const float GlowLightHeight = 12f, GlowBodyAlpha = 0.45f, GlowHaloScale = 0.35f, GlowHaloAlpha = 0.5f;
-
-    private void DrawPedestal(SpriteBatch batch, WorldFrame f, Primitives prim, Texture2D texture, Vector2 pos, float alpha, bool elixir)
-    {
-        var time = (f.StageTick + _alphaInterp) * World.Dt;
-        var lift = RewardPedestalArt.Lift(time);
-        var pulse = 0.92f + 0.08f * MathF.Sin(time * 2.7f);
-        var foot = ArtScale.RoundToTarget(pos, _scale);
-        var dest = new RectF(foot.X - RewardPedestalArt.Width * 0.5f, foot.Y - RewardPedestalArt.Foot,
-            foot.X + RewardPedestalArt.Width * 0.5f, foot.Y + RewardPedestalArt.Height - RewardPedestalArt.Foot);
-        var src = new RectI(0, 0, texture.Width, texture.Height);
-        var light = new RectI(0, 0, prim.Light.Width, prim.Light.Height);
-        DrawUnit(batch, prim.Light, light, new RectF(foot.X - 26, foot.Y - 13, foot.X + 26, foot.Y + 13), Rgb.Black, 0.9f * alpha, foot.Y);
-        DrawUnit(batch, texture, src, dest, Rgb.White, alpha, foot.Y);
-        f.Shapes.Add(new ShapeDraw(texture, texture.Bounds, dest, pos, alpha, false, true, FogShape: true));
-        var gold = new Rgb(255, 191, 96);
-        var aura = elixir ? new Rgb(87, 210, 151) : gold;
-        f.ShortLights.Add(new PointLight(pos, 96f, aura, (elixir ? 0.4f : 0.48f) * alpha * pulse, lift - 7f));
-        if (FrontWallCovers(dest)) return;
-        var center = foot - Vector2.UnitY * lift;
-        // 받침은 방의 빛을 받고, 떠 있는 보상만 스스로 빛난다.
-        var item = new RectI(0, 0, texture.Width, texture.Height / 2);
-        var top = new RectF(dest.X0, dest.Y0, dest.X1, dest.Center.Y);
-        _glows.Add(new GlowDraw(texture, item, top, elixir ? Rgb.White : new Rgb(255, 243, 216), 0.49f * alpha * pulse));
-        Glow(prim, center, elixir ? 28f : 40f, aura, 0.24f * alpha * pulse);
-        if (!elixir) Glow(prim, center - Vector2.UnitY * 3f, 12f, new Rgb(255, 236, 167), 0.31f * alpha * pulse);
-        Glow(prim, foot - Vector2.UnitY * 25f, 13f, aura, 0.22f * alpha * pulse);
-        // 보상 주변의 금빛 먼지는 전투 난수를 쓰지 않는다.
-        for (var i = 0; i < (elixir ? 7 : 12); i++)
-        {
-            var phase = (time * (0.43f + i % 4 * 0.075f) + i * 0.618f) % 1f;
-            var a = i * 2.4f + time * 1.5f;
-            var at = center + new Vector2(MathF.Cos(a) * (11f + 9f * phase), 18f - phase * 43f + 4f * MathF.Sin(a));
-            var intensity = MathF.Sin(phase * MathF.PI) * alpha;
-            Glow(prim, at, 3.6f, gold, intensity * 0.73f);
-            _additive.Add(new GlowDraw(prim.Light, light, new RectF(at.X - 0.9f, at.Y - 1.6f, at.X + 0.9f, at.Y + 1.6f),
-                new Rgb(255, 226, 137), intensity));
-        }
-    }
+    /// <summary>야광 바닥 빛 높이(월드 px — 병 높이쯤)·둘레 번짐 반경(바닥 빛 반경 배)·번짐 세기.</summary>
+    private const float GlowLightHeight = 12f, GlowHaloScale = 0.35f, GlowHaloAlpha = 0.5f;
 
     /// <summary>
     /// 획득물 야광(2026-11-29 사용자 "포션, 파편 주변에 광원효과 — 야광 느낌"): 바닥을 비추는 점 빛(셰이더 빛 — 벽 그림자·법선을 탐) + 그림에 같은 색 덧칠 + 둘레 번짐,
+    /// 병과 상자에 든 것은 덧칠 대신 약액과 마법서만 빛난다(2026-12-23 사용자 "포션은 액체에서 빛이 나면 좋겠음" — <see cref="PickupArt.Light"/>).
     /// 모두 천천히 숨 쉼. 그림자는 DrawPickups 가 켠다 — 자기 빛은 발과 같은 자리라 자기 그림자는 없다.
     /// </summary>
-    private void PickupGlow(WorldFrame f, Pickup p, Vector2 pos, float fogA, PickupGlowDef glow, int shapesBefore)
+    private void PickupGlow(WorldFrame f, PickupDef def, float age, uint key, Vector2 pos, float fogA, PickupGlowDef glow, DefRef<SpriteDef>? shine, int shapesBefore, IconDef? floor, int frame1)
     {
         if (fogA <= 0f) return;
-        var phase = StableHash.ToUnit(StableHash.Of(p.Id.Key, 41u)) * MathF.Tau;
-        var pulse = 1f + GlowPulse * MathF.Sin(f.StageTick * World.Dt * GlowPulseSpeed + phase);
+        var pulse = GlowPulseAt(f, key);
+        if (def.Beam is not null)
+        {
+            // 빛기둥이 서는 물건: 떨어지는 동안은 어둡다가 닿는 순간 바닥이 한 번 환해진다.
+            var landed = age - PickupArt.LandTime;
+            pulse *= landed < 0f ? 0.25f : 1f + 1.1f * MathF.Exp(-landed * 5f);
+        }
+        else if (glow.From > 0f) pulse *= Math.Clamp((age - glow.From) * 5f, 0f, 1f);
         f.ShortLights.Add(new PointLight(pos, glow.Radius, glow.Color, glow.Intensity * pulse * fogA, GlowLightHeight));
+        var liquid = false;
+        if (floor is not null && shine?.Def is { } ls && Art.TryGetSprite(ls, "", out var lh)
+            && Art.Source(ls, lh, PickupArt.Variant(floor, key), frame1, out var page, out var src, out var dest, ArtScale.RoundToTarget(pos, _scale), floor.Scale ?? 1f))
+        {
+            _lootLights.AddLiquid(lh.Pages[page], src, dest, pos, glow.Body * pulse, fogA, key);
+            liquid = true;
+        }
         var center = pos - new Vector2(0f, GlowLightHeight);
         if (f.Shapes.Count > shapesBefore)
         {
             var s = f.Shapes[^1];
             // 덧칠·번짐은 깊이를 안 보는 7층이라 앞 벽 뒤 물체면 벽 위로 비친다 — 앞 벽이 덮으면 뺀다(바닥 빛은 벽 그림자를 타니 그대로)
             if (FrontWallCovers(s.Dest)) return;
-            _glows.Add(new GlowDraw(s.Texture, new RectI(s.Source.X, s.Source.Y, s.Source.Right, s.Source.Bottom), s.Dest, glow.Color, GlowBodyAlpha * pulse * fogA));
+            center = s.Dest.Center;
+            if (!liquid) _glows.Add(new GlowDraw(s.Texture, new RectI(s.Source.X, s.Source.Y, s.Source.Right, s.Source.Bottom), s.Dest, glow.Color, glow.Body * pulse * fogA));
         }
         if (_lightTex is { } light)
         {
             var half = glow.Radius * GlowHaloScale * pulse;
             _additive.Add(new GlowDraw(light, new RectI(0, 0, light.Width, light.Height), new RectF(center.X - half, center.Y - half, center.X + half, center.Y + half),
-                                       glow.Color, GlowHaloAlpha * fogA));
+                                       glow.Color, GlowHaloAlpha * MathF.Min(1f, glow.Intensity / 0.8f) * fogA));
         }
     }
 
     /// <summary>놓인 금화의 작은 금빛 반사. 개체별 시차를 두고, 시야 알파를 따라 어둠 합성 뒤에 그린다.</summary>
-    private void GoldGlints(Primitives prim, Pickup p, Vector2 pos, float alpha)
+    private void GoldGlints(Primitives prim, Pickup p, RectF heap, float alpha)
     {
-        if (p.Age < 10 * PickupArt.FrameTime) return;
-        var scale = p.Def.Floor?.Scale ?? 1f;
-        var color = new Rgb(255, 222, 128);
-        var center = pos - new Vector2(0f, 11f * scale);
-        Glow(prim, center, 22f * scale, color, 0.12f * alpha);
+        if (p.Age < PickupArt.LandTime + 0.3f) return;
+        var color = new Rgb(255, 214, 122);
+        Glow(prim, heap.Center, 4f + heap.Width * 0.55f, color, 0.11f * alpha);
         var phase = StableHash.ToUnit(StableHash.Of(p.Id.Key, 17u)) * 1.8f;
         var src = new RectI(0, 0, prim.Light.Width, prim.Light.Height);
-        for (var i = 0; i < 3; i++)
+        for (var i = 0; i < Math.Clamp((int)(heap.Width / 5f), 2, 5); i++)
         {
-            var cycle = (p.Age + phase + i * 0.6f) % 1.8f;
+            var cycle = (p.Age + phase + i * 0.6f) % 2.4f;
             if (cycle >= 0.38f) continue;
             var pulse = MathF.Sin(MathF.PI * cycle / 0.38f);
             var a = pulse * pulse * alpha;
             var key = StableHash.Of(p.Id.Key, (uint)i, 29u);
-            var c = center + new Vector2(StableHash.ToSigned(key) * 15f,
-                StableHash.ToSigned(StableHash.Of(key, 3u)) * 6f) * scale;
-            var size = (3f + 3f * pulse) * scale;
-            _additive.Add(new GlowDraw(prim.Light, src, new RectF(c.X - size, c.Y - scale, c.X + size, c.Y + scale), color, a));
-            _additive.Add(new GlowDraw(prim.Light, src, new RectF(c.X - scale, c.Y - size, c.X + scale, c.Y + size), Rgb.White, a));
-            Glow(prim, c, 3f * scale, color, 0.7f * a);
+            var c = heap.Center + new Vector2(StableHash.ToSigned(key) * heap.Width * 0.36f,
+                StableHash.ToSigned(StableHash.Of(key, 3u)) * heap.Height * 0.3f);
+            var size = 1.3f + 1.4f * pulse;
+            _additive.Add(new GlowDraw(prim.Light, src, new RectF(c.X - size, c.Y - 0.45f, c.X + size, c.Y + 0.45f), color, a));
+            _additive.Add(new GlowDraw(prim.Light, src, new RectF(c.X - 0.45f, c.Y - size, c.X + 0.45f, c.Y + size), Rgb.White, a));
+            Glow(prim, c, 1.4f, color, 0.7f * a);
         }
     }
 
@@ -4619,8 +4615,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _portal?.Dispose();
         _blizzard?.Dispose();
         _iceCrystals?.Dispose();
-        _spellTome?.Dispose();
-        _elixir?.Dispose();
+        _lootLights.Dispose();
         _frostNova?.Dispose();
         Fx.Surface.Dispose();
         _puddles?.Dispose();

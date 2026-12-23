@@ -103,23 +103,51 @@ public static class HeroPotions
     public static bool FullRejuv(World world) => world.Hero.RejuvPotions >= RejuvCapacity(world);
 
     /// <summary>
-    /// 보상 물약 <paramref name="count"/> 병(2026-11-15 — 보물 상자): 병마다 <paramref name="rejuvChance"/> 확률로 회복 물약(회복 칸이 가득이면 아님),
-    /// 아니면 체력·마나 물약 중 적게 가진 쪽(같으면 체력, 그쪽이 가득이면 다른 쪽, 둘 다 가득이면 빠짐).
+    /// 보상 물약 <paramref name="count"/> 병의 종류(2026-11-15 — 보물 상자): 병마다 <paramref name="rejuvChance"/> 확률로 회복 물약(회복 칸이 가득이면 아님),
+    /// 아니면 체력·마나 물약 중 적게 가진 쪽(같으면 체력, 그쪽이 가득이면 다른 쪽, 둘 다 가득이면 체력). 앞의 병을 받은 셈으로 다음 병을 고른다. 난수는 방 <c>Drop</c>.
     /// </summary>
-    public static void AddLacking(World world, int count, float rejuvChance)
+    public static PickupKind[] PickLacking(World world, int count, float rejuvChance)
     {
         var hero = world.Hero;
-        for (var i = 0; i < count; i++)
+        var (heal, mana, rejuv, cap) = (hero.Potions, hero.ManaPotions, hero.RejuvPotions, Capacity(world));
+        var kinds = new PickupKind[Math.Max(0, count)];
+        for (var i = 0; i < kinds.Length; i++)
         {
-            if (rejuvChance > 0f && world.Rng.Drop.Chance(rejuvChance) && !FullRejuv(world))
+            if (rejuvChance > 0f && world.Rng.Drop.Chance(rejuvChance) && rejuv < RejuvCapacity(world))
             {
-                AddRejuv(world, 1);
-                continue;
+                kinds[i] = PickupKind.RejuvPotionStack;
+                rejuv++;
             }
-            var manaFirst = hero.ManaPotions < hero.Potions;
-            if (manaFirst) { if (!FullMana(world)) AddMana(world, 1); else Add(world, 1); }     // 가득이면 Add 가 칸에서 잘라 빠짐
-            else { if (!Full(world)) Add(world, 1); else AddMana(world, 1); }
+            else if (mana < heal || heal >= cap && mana < cap)
+            {
+                kinds[i] = PickupKind.ManaPotionStack;
+                mana++;
+            }
+            else
+            {
+                kinds[i] = PickupKind.PotionStack;
+                heal = Math.Min(cap, heal + 1);
+            }
         }
+        return kinds;
+    }
+
+    /// <summary>보상 물약 한 병을 받는다. 그 칸이 가득이면 체력·마나 중 빈 쪽, 둘 다 가득이면 빠진다.</summary>
+    public static void Take(World world, PickupKind kind)
+    {
+        if (kind == PickupKind.RejuvPotionStack && !FullRejuv(world)) AddRejuv(world, 1);
+        else if (kind == PickupKind.ManaPotionStack ? !FullMana(world) : Full(world)) AddMana(world, 1);
+        else Add(world, 1);
+    }
+
+    /// <summary><paramref name="kind"/> 한 병을 받을 자리가 있나(<see cref="Take"/>).</summary>
+    public static bool CanTake(World world, PickupKind kind) =>
+        kind == PickupKind.RejuvPotionStack && !FullRejuv(world) || !Full(world) || !FullMana(world);
+
+    /// <summary>보상 물약 <paramref name="count"/> 병을 골라(<see cref="PickLacking"/>) 바로 받는다.</summary>
+    public static void AddLacking(World world, int count, float rejuvChance)
+    {
+        foreach (var kind in PickLacking(world, count, rejuvChance)) Take(world, kind);
     }
 
     /// <summary>마셔도 되는 때(선택 대기 없음 ∧ 상인 창 닫힘 ∧ 규칙 있음).</summary>

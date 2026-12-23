@@ -40,16 +40,73 @@ public class PickupFloorDataTests
     public void GoldAndPotions_FloorItems_FullDropAnim()
     {
         var defs = RealArtDefs.Defs;
-        foreach (var (id, sprite, frames) in new[] { ("gold", "item_goldflip", 10), ("healing_potion", "item_fbttlebr", 16), ("mana_potion", "item_fbttlebb", 16), ("rejuv_potion", "item_potion_rejuv", 16) })
+        foreach (var (id, sprite, frames) in new[]
+                 { ("gold", "loot_gold_few", 60), ("healing_potion", "loot_heal", 66), ("mana_potion", "loot_mana", 66), ("rejuv_potion", "loot_rejuv", 66), ("obj_tome", "loot_tome", 66), ("obj_elixir", "loot_elixir", 72),
+                   ("obj_chest", "loot_chest", 84), ("pk_supply", "loot_gold_pile", 66), ("elite_chest", "loot_vault", 84) })
         {
-            var floor = defs.Pickups.Get(id).Floor!;
+            var p = defs.Pickups.Get(id);
+            var floor = p.Floor!;
             Assert.Equal(sprite, floor.Sprite.Id);
             Assert.Null(floor.Frame);                                                     // 떨어짐 애니 전부 → 마지막 프레임
             Assert.Equal(frames, floor.Sprite.Def.Frames);
-            Assert.NotNull(defs.Pickups.Get(id).Draw.Sprite);
+            Assert.Equal(60f, p.FloorFps);
+            Assert.True(frames / 60f > PickupArt.LandTime, $"{id}: 바닥에 닿기 전에 멈춘다");
+            Assert.NotNull(p.Draw.Sprite);
         }
         Assert.Null(defs.Pickups.Get("magnet_rune").Floor);                               // 원작 아이템 없음
-        Assert.Null(defs.Pickups.Get("elite_chest").Floor);
+    }
+
+    [Fact]
+    public void GoldHeapGrowsWithValue_AndVariesPerPickup()
+    {
+        var gold = RealArtDefs.Defs.Pickups.Get("gold");
+        foreach (var (value, sprite) in new[] { (0, "loot_gold_few"), (9, "loot_gold_few"), (10, "loot_gold_pile"), (39, "loot_gold_pile"), (40, "loot_gold_hoard"), (100, "loot_gold_hoard") })
+            Assert.Equal(sprite, PickupArt.Floor(gold, value)!.Sprite.Id);
+        Assert.Equal(gold.Floor!.Scale, PickupArt.Floor(gold, 100)!.Scale);
+        var few = PickupArt.Floor(gold, 5)!;
+        var seen = Enumerable.Range(0, 60).Select(k => PickupArt.Variant(few, (uint)k)).ToHashSet();
+        Assert.Equal(Enumerable.Range(0, few.Sprite.Def.Directions), seen.Order());
+        Assert.Equal(PickupArt.Variant(few, 7u), PickupArt.Variant(few, 7u));
+        Assert.Equal(2, PickupArt.Variant(few with { Dir = 2 }, 7u));
+        Assert.Null(PickupArt.Floor(RealArtDefs.Defs.Pickups.Get("gem_blue"), 3));
+    }
+
+    /// <summary>병 속 약액과 상자 속 마법서는 스스로 빛난다: 빛 그림은 물건 그림과 칸·원점·프레임이 같아야 겹친다.</summary>
+    [Fact]
+    public void Contents_GlowWithMatchingLightSprite()
+    {
+        var lit = RealArtDefs.Defs.Pickups.All.Where(p => p.Glow?.Light is not null).ToArray();
+        Assert.Equal(["elite_chest", "healing_potion", "mana_potion", "obj_elixir", "rejuv_potion"], lit.Select(p => p.Id).Order(StringComparer.Ordinal));
+        foreach (var p in lit)
+            foreach (var value in p.Heaps.Select(h => h.From).Prepend(0))
+            {
+                var (body, light) = (PickupArt.Floor(p, value)!.Sprite.Def, PickupArt.Light(p, value)!.Def);
+                Assert.Equal((body.File, body.Frame, body.Origin, body.Frames, body.Directions), (light.File, light.Frame, light.Origin, light.Frames, light.Directions));
+                Assert.Equal($"{body.Action}_light", light.Action);
+            }
+    }
+
+    /// <summary>정예 상자는 강화 횟수만큼 마법서가 담겨 보인다. 드롭 표가 주는 횟수(1·3)마다 그림이 있어야 한다.</summary>
+    [Fact]
+    public void EliteChest_ShowsOneBookPerUpgrade()
+    {
+        var defs = RealArtDefs.Defs;
+        var chest = defs.Pickups.Get("elite_chest");
+        var books = new Dictionary<int, string> { [1] = "loot_vault", [3] = "loot_vault_three" };
+        var uses = defs.DropTables.All.SelectMany(t => t.Entries).Where(e => e.Pickup.Id == chest.Id).SelectMany(e => e.Value!).ToHashSet();
+        Assert.Equal([1, 3], uses.Order());
+        Assert.All(uses, n => Assert.Equal(books[n], PickupArt.Floor(chest, n)!.Sprite.Id));
+        Assert.Equal("loot_vault_empty", PickupArt.Floor(chest, 3, opened: true)!.Sprite.Id);
+        Assert.InRange(chest.Glow!.From, PickupArt.LandTime, chest.Floor!.Sprite.Def.Frames / 60f);   // 빛은 뚜껑이 열린 뒤
+    }
+
+    /// <summary>빛기둥은 마법서와 엘릭서에만 선다.</summary>
+    [Fact]
+    public void Beam_OnlyTomeAndElixir()
+    {
+        var beams = RealArtDefs.Defs.Pickups.All.Where(p => p.Beam is not null).ToArray();
+        Assert.Equal(["obj_elixir", "obj_tome"], beams.Select(p => p.Id).Order(StringComparer.Ordinal));
+        Assert.All(beams, p => Assert.NotNull(p.Glow));
     }
 
     [Fact]
@@ -59,7 +116,7 @@ public class PickupFloorDataTests
         Assert.False(defs.Pickups.TryGet("mana_surge", out _));
         var potion = defs.Pickups.Get("rejuv_potion");
         Assert.Equal(PickupArt.RejuvColor, potion.Glow!.Color);
-        Assert.Equal("inv_potion_rejuv", potion.Draw.Sprite!.Id);
+        Assert.Equal("loot_rejuv_icon", potion.Draw.Sprite!.Id);
         Assert.NotEqual(defs.Pickups.Get("obj_elixir").Floor!.Sprite.Id, potion.Floor!.Sprite.Id);
         byte[] pixels = [255, 150, 0, 255, 90, 90, 90, 128, 0, 0, 0, 0];
         PickupArt.RecolorRejuv(pixels);
@@ -70,8 +127,10 @@ public class PickupFloorDataTests
     public void RewardObjects_BookAndChest_ChestDropsSupplyWithPotion()
     {
         var defs = RealArtDefs.Defs;
-        Assert.Equal(("obj_book1", 2), (defs.Pickups.Get("obj_tome").Floor!.Sprite.Id, defs.Pickups.Get("obj_tome").Floor!.Frame!.Value));
-        Assert.Equal(("obj_chest1", 1), (defs.Pickups.Get("obj_chest").Floor!.Sprite.Id, defs.Pickups.Get("obj_chest").Floor!.Frame!.Value));
+        var box = defs.Pickups.Get("obj_chest");                                          // 2026-12-23 금화와 물약이 담긴 상자 → 닿으면 빈 상자
+        Assert.Equal("loot_chest", PickupArt.Floor(box, 0)!.Sprite.Id);
+        Assert.Equal("loot_chest_empty", PickupArt.Floor(box, 0, opened: true)!.Sprite.Id);
+        Assert.InRange(box.Glow!.From, PickupArt.LandTime, box.Floor!.Sprite.Def.Frames / 60f);   // 빛은 뚜껑이 열린 뒤
 
         var book = defs.Pickups.Get("pk_book");
         Assert.Equal(PickupKind.Reward, book.Kind);
@@ -84,17 +143,16 @@ public class PickupFloorDataTests
         var chest = defs.Rewards.Get("reward_chest");
         var supply = defs.Pickups.Get("pk_supply");
         Assert.Same(supply, chest.Drop!.Def);
-        Assert.Equal((PickupKind.Reward, "item_goldflip"), (supply.Kind, supply.Floor!.Sprite.Id));
+        Assert.Equal((PickupKind.Reward, "loot_gold_pile"), (supply.Kind, supply.Floor!.Sprite.Id));
         Assert.Equal(1, chest.Bundle!.Potions);
         Assert.Equal(0, chest.Bundle.WeaponLevels);
         Assert.Null(defs.Rewards.Get("reward_tome").Drop);
 
-        // 문 위 아이콘(7.11): 마법서·보물 상자 = 원작 물체, 회복 = 붉은 물약 마지막 프레임, 상인 = 상인 그림(icon 없음)
-        Assert.Equal("obj_book1", defs.Rewards.Get("reward_tome").Icon!.Sprite.Id);
-        Assert.Equal("obj_chest1", chest.Icon!.Sprite.Id);
-        var heal = defs.Rewards.Get("reward_potion").Icon!;
-        Assert.Equal("item_fbttlebr", heal.Sprite.Id);
-        Assert.Equal(heal.Sprite.Def.Frames, heal.Frame);
+        // 문 위 아이콘(7.11): 마법서·엘릭서·회복·보급 상자 = 바닥에 떨어지는 것과 같은 모델, 상인 = 상인 그림(icon 없음)
+        Assert.Equal("loot_tome_icon", defs.Rewards.Get("reward_tome").Icon!.Sprite.Id);
+        Assert.Equal("loot_elixir_icon", defs.Rewards.Get("reward_elixir").Icon!.Sprite.Id);
+        Assert.Equal("loot_chest_icon", chest.Icon!.Sprite.Id);
+        Assert.Equal("loot_heal_icon", defs.Rewards.Get("reward_potion").Icon!.Sprite.Id);
         // 2026-11-28 던전 상인 = 구울 넝마주이 하나(직접 제작 그림 — 대기·걷기·인사 8방향, 문). 마을 사람 그림 묶음은 남겨 둠(마을용)
         var peddler = defs.Merchants.Get("peddler").Sprite!.Def;
         Assert.Equal("set_ghoul_peddler", peddler.Id);
@@ -109,18 +167,17 @@ public class PickupFloorDataTests
     }
 
     [Fact]
-    public void FloorFrame_DropAnimThenLast_FixedFrame_OpenedChest()
+    public void FloorFrame_DropAnimThenLast_FixedFrame()
     {
         var anim = new IconDef { Sprite = new DefRef<SpriteDef>("item_goldflip") };
-        Assert.Equal(1, PickupArt.FloorFrame(anim, 10, 0f, false));
-        Assert.Equal(3, PickupArt.FloorFrame(anim, 10, 0.1f + 1e-4f, false));            // 0.05s 마다 한 프레임
-        Assert.Equal(10, PickupArt.FloorFrame(anim, 10, 0.45f + 1e-4f, false));
-        Assert.Equal(10, PickupArt.FloorFrame(anim, 10, 30f, false));                     // 마지막에서 멈춤
+        Assert.Equal(1, PickupArt.FloorFrame(anim, 10, 0f));
+        Assert.Equal(3, PickupArt.FloorFrame(anim, 10, 0.1f + 1e-4f));                   // 0.05s 마다 한 프레임
+        Assert.Equal(10, PickupArt.FloorFrame(anim, 10, 0.45f + 1e-4f));
+        Assert.Equal(10, PickupArt.FloorFrame(anim, 10, 30f));                            // 마지막에서 멈춤
+        Assert.Equal(37, PickupArt.FloorFrame(anim, 66, PickupArt.LandTime + 1e-4f, 60f));   // 직접 구운 전리품은 60fps
+        Assert.Equal(66, PickupArt.FloorFrame(anim, 66, 30f, 60f));
         var rock = anim with { Frame = 20 };
-        Assert.Equal(20, PickupArt.FloorFrame(rock, 20, 0f, false));                      // 보석: 처음부터 그 프레임
-        var chest = anim with { Frame = 1 };
-        Assert.Equal(1, PickupArt.FloorFrame(chest, 6, 5f, false));
-        Assert.Equal(3, PickupArt.FloorFrame(chest, 6, 5f, true));                        // 열린 상자(빔)
+        Assert.Equal(20, PickupArt.FloorFrame(rock, 20, 0f));                             // 보석: 처음부터 그 프레임
 
         var defs = RealArtDefs.Defs;
         Assert.Equal(1f, PickupArt.GlowScale(defs.Pickups.Get("gem_blue"), false));

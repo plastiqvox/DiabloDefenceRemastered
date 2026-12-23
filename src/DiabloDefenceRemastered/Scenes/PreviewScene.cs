@@ -24,7 +24,7 @@ namespace DiabloDefenceRemastered.Scenes;
 /// <item><c>tiles</c>: <c>--map</c>(없으면 <c>--stage</c>·뿌리 액트의 보스 맵, <c>&lt;id&gt;@m</c> = 거울판)의 외곽 상자 전체를 줄여 그림 + 하위 칸 성질 세 색 + 입구·기준점·문 틈. 안개 없음.</item>
 /// <item><c>fog</c>(v0.5.1): 같은 맵에 장면 여섯을 1초(60틱)씩 차례로 — 주인공·적 자리 고정, 적 생각·이동 없음(시야만 매 틱 계산). 장면마다 30틱째에 <c>FOG</c> 로그 줄.
 /// <c>_light.png</c> 는 캡처(WP7)가 <see cref="SaveLightPng"/> 를 불러 쓴다.</item>
-/// <item><c>loot</c>: 실제 월드 렌더로 물약 네 종류·금화의 낙하와 놓인 모습·반짝임을 함께 확인한다. 줍기·전투는 진행하지 않는다.</item>
+/// <item><c>loot</c>: 실제 월드 렌더로 마법서·물약 셋·보급 상자와 내용물·금화 세 단계·엘릭서·정예 상자 둘의 낙하와 놓인 모습·빛기둥을 함께 확인한다. 줍기·전투는 진행하지 않는다.</item>
 /// <item><c>monsters</c>: 일반 적의 걷기·공격·죽기·대기·특수를 4초씩 재생한다.</item>
 /// <item><c>bosses</c>: 리마스터 보스 세 종의 8방향·모든 동작을 같은 고정 배율로 확인한다.</item>
 /// <item><c>hero</c>: 주인공의 장비 외형 아홉 벌·8방향·대기·걷기·시전·사망을 차례로 재생한다.</item>
@@ -339,7 +339,7 @@ public sealed class PreviewScene : IScene, IDisposable
             case "tiles": DrawTiles(rc); break;
             case "loot":
                 if (_world is not null && _renderer is not null) _renderer.Draw(_world, rc, 1f);
-                DrawTitle(rc, "물약·금화 — 위: 낙하 반복 / 아래: 놓인 모습·금 반짝임 (체력·마나·회복·금)");
+                DrawTitle(rc, "전리품 — 위: 낙하 반복 / 아래: 놓인 모습 (마법서·물약 셋·보급 상자·쏟아진 내용물·금화 세 단계·엘릭서) / 주인공 양옆: 정예 상자(강화 1회·3회 — 안쪽이 낙하)");
                 break;
             case "fog":
                 if (_world is not null && _renderer is not null) _renderer.Draw(_world, rc, 1f);
@@ -507,7 +507,7 @@ public sealed class PreviewScene : IScene, IDisposable
 
     /// <summary>
     /// 단계 2 견본 한 화면(설계서 9 <c>--preview sprites</c>, 13장 WP5 단계 2 기록 — 캡처 판정용): ① 겉모습 아홉 벌(서기, 남쪽) ② 바닥 아이템 — 작은 영혼석(마름모)·영혼석·큰 영혼석(돌 + 색)·
-    /// 금화·체력 물약·회복 물약·책(놓인 모습)과 보석 빛 ③ 상인 셋(서기 반복)·상자(닫힘·열림)·책 받침 ④ 둘레 아이콘 견본(합성 <c>Pickup</c> — 닫힌 상자·연 뒤 책·물약 칸 가득·마법서·정예 상자).
+    /// 금화·체력 물약·회복 물약·책(놓인 모습)과 보석 빛 ③ 상인 셋(서기 반복)·보급 상자(담김·비움)·마법서 ④ 둘레 아이콘 견본(합성 <c>Pickup</c> — 보급 상자·쏟아진 물약과 금화·물약 칸 가득·마법서·정예 상자).
     /// 칸마다 발 기준점 십자. 원작 그림이 없으면 그 칸은 대체 그림(획득물 <c>draw</c>)이나 빈 칸.
     /// </summary>
     private void DrawShowcase(RenderContext rc, int pages)
@@ -552,8 +552,8 @@ public sealed class PreviewScene : IScene, IDisposable
             var floorDrawn = false;
             if (p.Floor is { } floor && floor.Sprite.Def is var fs && Art.TryGetSprite(fs, "", out _))
             {
-                Art.DrawFrame(batch, fs, "", 0, PickupArt.FloorFrame(floor, fs.Frames, 999f, false), foot.ToXna(), floor.Scale ?? 1f, (floor.Tint ?? Rgb.White).ToXna());
-                if (p.Kind == PickupKind.Xp && floor.Tint is { } lift) lifts.Add((fs, PickupArt.FloorFrame(floor, fs.Frames, 999f, false), foot.ToXna(), lift));
+                Art.DrawFrame(batch, fs, "", 0, PickupArt.FloorFrame(floor, fs.Frames, 999f), foot.ToXna(), floor.Scale ?? 1f, (floor.Tint ?? Rgb.White).ToXna());
+                if (p.Kind == PickupKind.Xp && floor.Tint is { } lift) lifts.Add((fs, PickupArt.FloorFrame(floor, fs.Frames, 999f), foot.ToXna(), lift));
                 floorDrawn = true;
             }
             else if (p.Draw.Sprite?.Def is { } ds)
@@ -574,7 +574,7 @@ public sealed class PreviewScene : IScene, IDisposable
             labels.Add((new Vector2(foot.X - 40f, y2 + 4f), $"{p.Id}{(floorDrawn ? "" : " (대체)")}"));
         }
 
-        // ③ 상인 셋·상자 닫힘/열림·책 받침
+        // ③ 상인 셋·보급 상자 담김/비움·마법서
         const float y3 = 385f;
         var x = 70f;
         foreach (var m in defs.Merchants.All)
@@ -586,11 +586,11 @@ public sealed class PreviewScene : IScene, IDisposable
             labels.Add((new Vector2(x - 30f, y3 + 4f), $"{m.Name} {m.Sprite?.Id}"));
             x += 110f;
         }
-        foreach (var (id, opened, text) in new[] { ("obj_chest", false, "상자 닫힘"), ("obj_chest", true, "상자 열림(빔)"), ("obj_tome", false, "책 받침") })
+        foreach (var (id, opened, text) in new[] { ("obj_chest", false, "보급 상자"), ("obj_chest", true, "보급 상자(비움)"), ("obj_tome", false, "마법서") })
         {
             var foot = new XnaVector2(x, y3);
-            if (defs.Pickups.TryGet(id, out var p) && p.Floor is { } floor && floor.Sprite.Def is var fs && Art.TryGetSprite(fs, "", out _))
-                Art.DrawFrame(batch, fs, "", 0, PickupArt.FloorFrame(floor, fs.Frames, 999f, opened), foot, 1f, Color.White);
+            if (defs.Pickups.TryGet(id, out var p) && PickupArt.Floor(p, 0, opened) is { } floor && floor.Sprite.Def is var fs && Art.TryGetSprite(fs, "", out _))
+                Art.DrawFrame(batch, fs, "", 0, PickupArt.FloorFrame(floor, fs.Frames, 999f), foot, 1f, Color.White);
             Cross(batch, foot);
             labels.Add((new Vector2(x - 30f, y3 + 4f), text));
             x += 110f;
@@ -625,11 +625,17 @@ public sealed class PreviewScene : IScene, IDisposable
         }
         if (defs.Rewards.TryGet("reward_chest", out var chest))
         {
-            samples.Add((Make(chest.Object!.Id, chest, RewardPickupStage.Closed, -1, 0), "닫힌 상자", false));
+            Pickup Filled(string id, RewardPickupStage stage, int gold, params PickupKind[] potions)
+            {
+                var p = Make(id, chest, stage, -1, gold);
+                p.Potions = potions;
+                return p;
+            }
+            samples.Add((Filled(chest.Object!.Id, RewardPickupStage.Closed, 67, PickupKind.PotionStack), "보급 상자", false));
             if (chest.Drop is { } drop)
             {
-                samples.Add((Make(drop.Id, chest, RewardPickupStage.Dropped, 0, 45), "연 뒤 책", false));
-                samples.Add((Make(drop.Id, chest, RewardPickupStage.Dropped, 0, 45), "책 — 물약 칸 가득", true));
+                samples.Add((Filled(drop.Id, RewardPickupStage.Dropped, 130, PickupKind.PotionStack, PickupKind.ManaPotionStack), "쏟아진 물약·금화(두 배)", false));
+                samples.Add((Filled(drop.Id, RewardPickupStage.Dropped, 67, PickupKind.PotionStack), "쏟아진 것 — 물약 칸 가득", true));
             }
         }
         if (defs.Rewards.TryGet("reward_tome", out var tome)) samples.Add((Make(tome.Object!.Id, tome, RewardPickupStage.Closed, -1, 0), "마법서", false));
@@ -641,13 +647,13 @@ public sealed class PreviewScene : IScene, IDisposable
         for (var i = 0; i < samples.Count; i++)
         {
             var (p, text, full) = samples[i];
-            w.Hero.Potions = full ? HeroPotions.Capacity(w) : 0;
+            w.Hero.Potions = w.Hero.ManaPotions = full ? HeroPotions.Capacity(w) : 0;
             var anchor = new Vector2((i + 0.5f) * Theme.Width / samples.Count, 500f - RewardOsd.ArcLift);
             RewardIcons.Osd(_ui, _app, RewardOsd.Icons(p, w), anchor, (int)_now, labels: true, 1f);
             var m = _ui.MeasureText(text, 11f);
             _ui.Text(text, new Vector2(anchor.X - m.X * 0.5f, 512f), 11f, new Rgb(255, 210, 120));
         }
-        w.Hero.Potions = 0;
+        w.Hero.Potions = w.Hero.ManaPotions = 0;
         _ui.End();
     }
 
@@ -850,19 +856,32 @@ public sealed class PreviewScene : IScene, IDisposable
     /// <summary>시뮬레이션·줍기 없이 실제 월드 렌더로 낙하와 놓인 아이템을 함께 확인한다.</summary>
     private static void SetupLoot(World w)
     {
-        string[] items = ["healing_potion", "mana_potion", "rejuv_potion", "gold"];
+        const PickupKind heal = PickupKind.PotionStack, mana = PickupKind.ManaPotionStack, rejuv = PickupKind.RejuvPotionStack;
+        (string Id, int Value, PickupKind[]? Potions)[] items =
+            [("obj_tome", 0, null), ("healing_potion", 0, null), ("mana_potion", 0, null), ("rejuv_potion", 0, null), ("obj_chest", 50, [heal]), ("obj_chest", 80, [rejuv]), ("obj_chest", 130, [heal, mana]),
+             ("pk_supply", 50, [mana]), ("pk_supply", 130, [heal, mana]), ("gold", 5, null), ("gold", 20, null), ("gold", 60, null), ("obj_elixir", 0, null)];
         var center = w.Hero.Pos;
         w.Enemies.Clear();
         w.Pickups.Clear();
         for (var row = 0; row < 2; row++)
+        {
             for (var col = 0; col < items.Length; col++)
             {
                 var p = w.Pickups.Add();
-                p.Def = w.Defs.Pickups.Get(items[col]);
-                p.Pos = p.PrevPos = center + new Vector2((col - (items.Length - 1) * 0.5f) * 80f, 55f + row * 80f);
-                p.Age = row;
-                p.Value = 10;
+                p.Def = w.Defs.Pickups.Get(items[col].Id);
+                p.Pos = p.PrevPos = center + new Vector2((col - (items.Length - 1) * 0.5f) * 42f + (row - 0.5f) * 24f, 40f + row * 45f);
+                p.Age = row * 2;
+                p.Value = items[col].Value;
+                p.Potions = items[col].Potions;
             }
+            foreach (var (uses, side) in new[] { (1, -1f), (3, 1f) })   // 정예 상자(강화 1회·3회)는 주인공 양옆
+            {
+                var p = w.Pickups.Add();
+                p.Def = w.Defs.Pickups.Get("elite_chest");
+                p.Pos = p.PrevPos = center + new Vector2(side * (75f + row * 60f), -18f);
+                p.Value = uses;
+            }
+        }
     }
 
     private readonly HeroControlSystem _mobility = new();

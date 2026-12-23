@@ -1,6 +1,6 @@
 // 문 보상 (설계서 6.18·6.19, 기획 v0.9.2 11.4, 소유 WP3 — icon·drop·상자 물약은 단계 2 wp5 가 이음). 단계 1 가중표 = 마법서·보물 상자.
 // v0.9(WP1g): 회복 문(heal_next_room — 방 안 물체 없음)·상인 셋(merchant)의 정의만 더함 — 액트 가중표에 넣는 것은 단계 2 데이터(WP4 stages).
-// 2026-11-18 육성 개편 1단계: 성소 셋(원작 값 — 기획 11.4)·강화 창(reward_upgrade)을 더함. 아이콘(문 위 48px — 7.11)은 원작 그림(sprites/objects.json): 마법서 = 책 받침 위 펼친 책, 보물 상자 = 닫힌 상자, 회복 = 붉은 물약 마지막 프레임.
+// 2026-11-18 육성 개편 1단계: 성소 셋(원작 값 — 기획 11.4)·강화 창(reward_upgrade)을 더함. 아이콘(문 위 48px — 7.11): 마법서·엘릭서·회복·보급 상자 = 바닥에 떨어지는 것과 같은 모델(sprites/items_own.json loot_*_icon).
 // 원작 그림을 못 가져온 실행은 그리기가 방 안 물체의 draw(exe PNG)로 되돌아간다(6.3). 상인 문은 icon 없이 상인 그림 첫 프레임(7.11).
 {
   "rewards": [
@@ -9,23 +9,23 @@
     // 문 앞에서 "주문을 늘릴까, 패시브를 늘릴까"를 고르게 — 디아블로 1 엘릭서(마시면 영구히 오르는 병)를 본뜸
     // 2026-12-04 보상 문 재편(gdd 74.4): 원소 표시(element_tag) — 문을 열 때 원소 하나(70% 가진 주문의 원소, 나머지 균등 — rules.rooms.rewards.element_owned_chance)를 붙여
     // 문 위 이름이 "화염 마법서"·"냉기 엘릭서", 창은 그 원소 카드 → 원소 없는 패시브 → 나머지 차례로 채운다
-    { "id": "reward_tome", "name": "마법서", "desc": "주문 카드 3장 중 1장 고르기", "kind": "weapon_cards", "object": "obj_tome", "icon": { "sprite": "obj_book1", "frame": 2 },
+    { "id": "reward_tome", "name": "마법서", "desc": "주문 카드 3장 중 1장 고르기", "kind": "weapon_cards", "object": "obj_tome", "icon": { "sprite": "loot_tome_icon" },
       "cards": { "owned_weapon": 100, "new_weapon": 100, "element_tag": true }, "skip": { "heal": 10 } },
-    { "id": "reward_elixir", "name": "엘릭서", "desc": "패시브 카드 3장 중 1장 고르기", "kind": "weapon_cards", "object": "obj_elixir", "icon": { "sprite": "item_fbttleby", "frame": 16, "tint": [120, 255, 140] },
+    { "id": "reward_elixir", "name": "엘릭서", "desc": "패시브 카드 3장 중 1장 고르기", "kind": "weapon_cards", "object": "obj_elixir", "icon": { "sprite": "loot_elixir_icon" },
       "cards": { "owned_passive": 100, "new_passive": 100, "element_tag": true }, "skip": { "heal": 10 } },
     // 시작 마법서는 육성 가능한 서클 1 공격 주문만 고른다(파이어볼트·아이스 볼트·차지드 볼트).
     // 문 보상 가중표에는 없다(방 안 물체로 나오지 않음 — object 는 형식상 마법서 것). 육성 개편 1단계: 이름 "첫 주문" → "시작 마법서", 시체가 필요한 주문(포이즌 익스플로전)은 코드가 뺌
-    { "id": "reward_start_spell", "name": "시작 마법서", "desc": "주문 하나를 고르고 시작", "kind": "weapon_cards", "object": "obj_tome", "icon": { "sprite": "obj_book1", "frame": 2 },
+    { "id": "reward_start_spell", "name": "시작 마법서", "desc": "주문 하나를 고르고 시작", "kind": "weapon_cards", "object": "obj_tome", "icon": { "sprite": "loot_tome_icon" },
       "cards": { "new_weapon": 100, "active_only": true, "max_circle": 1 }, "skip": { "allowed": false } },   // 서클 1 공격 주문 중 선택. 시작 공격 수단이 없으므로 건너뛰기는 막는다.
     // v0.9.1 V8: 상자에 닿으면 열리고 책(pk_book)이 떨어짐 → 책에 닿으면 꾸러미(무기 +1·물약 1·금화). 물약 1 = 기획 11.4 v0.9.1
     // 2026-11-17 사용자 결정: +1레벨 대상에 패시브도(가진 무기·패시브 중 균등). weapon_levels 이름은 그대로
     // 2026-11-18 육성 개편 1단계(사용자 결정 S2 A): 책은 그대로 떨어지고, 닿으면 무작위 +1 대신 강화 창(rules.rooms.upgrade_reward) weapon_levels 번 — 가진 주문·패시브 중 고름
     // 2026-12-04 보상 문 재편(gdd 74.4): 문 상자 = 보급(물약·금화)만 — 강화를 빼 빌드 문(마법서·엘릭서·성소)과 겹치지 않게(상자가 마법서보다 늘 나았다). 강화 창은 정예·우두머리 상자에만.
     //   떨어지는 것은 책 대신 금화 더미(pk_supply), 금화 30~60 → 45~90(강화 몫을 상인에서 쓰게)
-    { "id": "reward_chest", "name": "보급 상자", "desc": "물약 · 금화", "kind": "weapon_bundle", "object": "obj_chest", "icon": { "sprite": "obj_chest1", "frame": 1 }, "drop": "pk_supply",
+    { "id": "reward_chest", "name": "보급 상자", "desc": "물약 · 금화", "kind": "weapon_bundle", "object": "obj_chest", "icon": { "sprite": "loot_chest_icon" }, "drop": "pk_supply",
       "bundle": { "weapon_levels": 0, "potions": 1, "rejuv_chance": 0.1, "gold": [45, 90] } },   // 2026-11-15: 물약 = 체력·마나 중 적게 가진 쪽, 10% 회복 물약
     // v0.9 V1: 그 문을 지나 다음 방에 들어오는 첫 틱에 회복(방 안 물체 없음 — 양은 rules.rooms.rewards.heal_amount, v0.9.4). 문 위 아이콘 = 붉은 물약(7.11)
-    { "id": "reward_potion", "name": "회복", "desc": "다음 방에서 체력 50% 회복", "kind": "heal_next_room", "icon": { "sprite": "item_fbttlebr", "frame": 16 } },
+    { "id": "reward_potion", "name": "회복", "desc": "다음 방에서 체력 50% 회복", "kind": "heal_next_room", "icon": { "sprite": "loot_heal_icon" } },
     // v0.9 V3·V5·V11: 정리 뒤 보상 자리에 상인이 선다(상인 창 — 6.19). 문 위 그림은 상인 그림 한 프레임(가져오기 전 코드 그림)
     // 2026-11-28 그리스월드·아드리아·페핀 상인 문 셋을 구울 넝마주이 하나로(사용자 "그 셋은 마을에서, 던전 상인은 따로")
     { "id": "reward_peddler", "name": "무덤뒤짐이 모르그", "desc": "상점 — 장비 사기·물약 채우기", "kind": "merchant", "merchant": "peddler" },
@@ -36,7 +36,7 @@
       "shards": { "base": 15, "per_room": 4.5, "elite_mul": 1.5, "boss_mul": 2 } },
     // 강화 창(2026-11-18 육성 개편 1단계 — rules.rooms.upgrade_reward): 보물 상자 책·정예 상자·우두머리 상자의 강화 1회마다 뜨는 창. 카드 = 가진 주문·패시브 강화만(새 것 없음).
     // 문 보상 가중표에는 없다(object 는 형식상 마법서 것). 건너뛰기 = 마법서와 같은 체력 10
-    { "id": "reward_upgrade", "name": "강화", "desc": "가진 주문·패시브 하나 레벨 +1", "kind": "weapon_cards", "object": "obj_tome", "icon": { "sprite": "obj_book1", "frame": 2 },
+    { "id": "reward_upgrade", "name": "강화", "desc": "가진 주문·패시브 하나 레벨 +1", "kind": "weapon_cards", "object": "obj_tome", "icon": { "sprite": "loot_tome_icon" },
       "cards": { "owned_weapon": 100, "owned_passive": 100 }, "skip": { "heal": 10 } },
     // 성소 셋(2026-11-18 육성 개편 1단계 — 원작 성소 값, 기획 11.4·L3): 종류마다 한 판에 한 번(짐 Shrines), 3번 방으로 가는 문부터(rules.rooms.rewards.shrine_first_room).
     // 마법에 걸린 = 진화 아닌 주문 모두 +1·그중 무작위 하나 −1(원작: 모든 마법 +1, 하나 −1) / 매혹의 = 고른 주문 +2·최대 체력 −10%(원작: 화염구 +2, 최대 마나 −10%) /

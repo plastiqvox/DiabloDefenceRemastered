@@ -726,7 +726,7 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
         var bestD = radius * radius;
         foreach (var p in world.Pickups.Items)
         {
-            if (p.Removed) continue;
+            if (p.Removed || p.Emptied) continue;
             var d = Vector2.DistanceSquared(p.Pos, world.Hero.Pos);
             if (d <= bestD) { bestD = d; best = p.Pos; }
         }

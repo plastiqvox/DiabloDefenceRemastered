@@ -208,6 +208,16 @@ public sealed record PickupDef : IDef
     /// 그리기 WP5.
     /// </summary>
     public IconDef? Floor { get; init; }
+    /// <summary>떨어짐 그림의 초당 프레임. 없으면 원작 간격(<c>PickupArt.FrameTime</c>). 직접 구운 전리품은 60.</summary>
+    public float? FloorFps { get; init; }
+    /// <summary>값이 클수록 많이 담긴 그림으로 바꿈(금화·보급 상자·정예 상자). 뒤 단계가 이기고, 가장 작은 단계는 <see cref="Floor"/>.</summary>
+    public IReadOnlyList<PickupHeapDef> Heaps { get; init; } = [];
+    /// <summary>담긴 물약(<c>Pickup.Potions</c>)을 물체에 겹쳐 그리는 그림(보급 상자). 없으면 물약마다 제 바닥 그림을 물체 옆에 떨어뜨린다(쏟아진 것).</summary>
+    public PickupBottlesDef? Bottles { get; init; }
+    /// <summary>비운 상자의 그림. 두 단계 보상의 상자는 없으면 <see cref="Floor"/> 그대로, 정예 상자는 이 그림이 있을 때만 연 뒤에 남는다.</summary>
+    public IconDef? Opened { get; init; }
+    /// <summary>바닥에 떨어진 자리에서 솟는 빛기둥의 색(2026-12-23 — 마법서·엘릭서). 없으면 빛기둥도 없음.</summary>
+    public Rgb? Beam { get; init; }
     /// <summary>
     /// 야광(2026-11-29 사용자 "포션, 파편 주변에 광원효과 — 야광 느낌", "그림자도 마찬가지로"): 바닥을 비추는 작은 빛 + 그림 덧칠·둘레 번짐(천천히 숨 쉼),
     /// 빛이 있는 물체는 다른 빛(등불)에 그림자도 드리운다. 그리기 WP5. null 이면 없음.
@@ -217,12 +227,42 @@ public sealed record PickupDef : IDef
     public bool Shadow { get; init; }
 }
 
-/// <summary>획득물 야광(<see cref="PickupDef.Glow"/>): 빛 색·바닥 빛 반경(월드 px)·세기.</summary>
+/// <summary>
+/// 든 것의 단계(<see cref="PickupDef.Heaps"/>): 값(금화·정예 상자의 강화 횟수)이 <see cref="From"/> 이상이고 담긴 물약이 <see cref="Potions"/> 병 이상이면 이 그림.
+/// <see cref="Light"/> = 이 단계의 빛 그림(없으면 <see cref="PickupGlowDef.Light"/>).
+/// </summary>
+public sealed record PickupHeapDef
+{
+    public int From { get; init; }
+    public int Potions { get; init; }
+    public required DefRef<SpriteDef> Sprite { get; init; }
+    public DefRef<SpriteDef>? Light { get; init; }
+}
+
+/// <summary>
+/// 물체에 꽂힌 물약(<see cref="PickupDef.Bottles"/>). 물체 그림과 칸·원점·프레임이 같고, 방향 칸에 자리와 종류를 넣는다(<c>PickupArt.BottleCell</c>).
+/// <see cref="Light"/> = 약액의 빛만 찍은 그림, <see cref="Body"/> = 그 세기.
+/// </summary>
+public sealed record PickupBottlesDef
+{
+    public required DefRef<SpriteDef> Sprite { get; init; }
+    public DefRef<SpriteDef>? Light { get; init; }
+    public float Body { get; init; } = 0.8f;
+}
+
+/// <summary>
+/// 획득물 야광(<see cref="PickupDef.Glow"/>): 빛 색·바닥 빛 반경(월드 px)·세기, 그림에 덧칠하는 세기.
+/// <see cref="Light"/> 가 있으면 그림 전체 덧칠 대신 스스로 빛나는 부분(병 속 약액, 상자 속 마법서)만 구운 그림을 같은 프레임으로 더한다.
+/// </summary>
 public sealed record PickupGlowDef
 {
     public required Rgb Color { get; init; }
     public float Radius { get; init; } = 56f;
     public float Intensity { get; init; } = 0.8f;
+    public float Body { get; init; } = 0.45f;
+    public DefRef<SpriteDef>? Light { get; init; }
+    /// <summary>빛이 켜지는 나이(초). 상자는 뚜껑이 열린 뒤에 빛이 샌다.</summary>
+    public float From { get; init; }
 }
 
 public sealed record PickupDrawDef

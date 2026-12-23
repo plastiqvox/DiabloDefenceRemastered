@@ -166,7 +166,8 @@
       "gold":           { "collect": "snd_gold" },
       "healing_potion": { "collect": "snd_invpot", "drop": "snd_flippot" },
       "gem_green":      { "collect": "snd_gem" },
-      "gem_red":        { "collect": "snd_gem" }
+      "gem_red":        { "collect": "snd_gem" },
+      "elite_chest":    { "collect": "snd_chest" }
     },
     "hero": {
       "sorcerer": { "hurt": "snd_sorcerer_hurt", "death": "snd_sorcerer_death" }

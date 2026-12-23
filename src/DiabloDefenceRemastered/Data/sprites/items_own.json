@@ -1,8 +1,43 @@
 // 직접 만든 아이템 그림(원작 아님). 1배 = OwnAssets/items, 4배 = OwnAssets/remaster/own/items(overlay-own.json — 리마스터 그림 켬이면 렌더 배율에 맞춰 줄여 읽음).
 // dark_shard(2026-11-29): 영구 재화 "영혼의 파편" 그림 — 보랏빛 영혼 결정 원화 OwnAssets/ui/dark-shard.png(1254², 프롬프트 dark-shard.prompt.txt)를 64²·256² 로 줄임.
 // 쓰는 곳: 방 보상 물체 obj_shards(바닥 — pickups.json floor), 문 위 보상 아이콘 reward_shards, 마을 재화 아이콘(rules/meta.json currency). origin = 파편 밑동(바닥에 닿는 점)
+// loot_*(2026-12-23): 바닥에 떨어지는 물약·엘릭서·마법서·금화·보급 상자와 그 아이콘. tools/LootModels 가 3D 모델을 게임 카메라 각도로 구워 한 장(loot.png)에 묶는다. 떨어지는 동작은 60fps, 마지막 프레임 = 놓인 모습.
+//   금화의 directions 는 방향이 아니라 변형 수(같은 더미가 나란히 놓이지 않게 획득물마다 고름 — PickupArt.Variant). origin = 바닥에 닿는 점
+//   loot_chest·_more·_two = 담긴 금화의 단계(빈자리 있음), loot_chest_bottle = 그 자리에 꽂힌 물약 한 병(directions = 자리 넷 × 종류 셋 — PickupArt.BottleCell)
+//   *_light = 같은 프레임에서 병 속 약액과 상자 속 마법서가 내는 빛만 찍은 그림. 방의 어둠을 곱한 뒤 더한다(pickups.json glow.light·heaps.light·bottles.light).
+//   loot_vault·_three·_empty(vault.png) = 정예 상자: 마법서 한 권·세 권이 담긴 것과 비운 것
 {
   "sprites": [
-    { "id": "dark_shard", "source": "grid", "file": "own/items/dark_shard.png", "sheet": [64, 64], "frame": [64, 64], "color_key": null, "origin": [32, 61] }
+    { "id": "dark_shard", "source": "grid", "file": "own/items/dark_shard.png", "sheet": [64, 64], "frame": [64, 64], "color_key": null, "origin": [32, 61] },
+    { "id": "loot_heal", "source": "atlas", "file": "own/items/loot.png", "action": "heal", "frame": [24, 60], "directions": 1, "frames": 66, "origin": [12, 54] },
+    { "id": "loot_mana", "source": "atlas", "file": "own/items/loot.png", "action": "mana", "frame": [24, 60], "directions": 1, "frames": 66, "origin": [12, 54] },
+    { "id": "loot_rejuv", "source": "atlas", "file": "own/items/loot.png", "action": "rejuv", "frame": [24, 60], "directions": 1, "frames": 66, "origin": [12, 54] },
+    { "id": "loot_elixir", "source": "atlas", "file": "own/items/loot.png", "action": "elixir", "frame": [32, 72], "directions": 1, "frames": 72, "origin": [16, 64] },
+    { "id": "loot_tome", "source": "atlas", "file": "own/items/loot.png", "action": "tome", "frame": [40, 72], "directions": 1, "frames": 66, "origin": [20, 60] },
+    { "id": "loot_gold_few", "source": "atlas", "file": "own/items/loot.png", "action": "few", "frame": [36, 48], "directions": 3, "frames": 60, "origin": [18, 38] },
+    { "id": "loot_gold_pile", "source": "atlas", "file": "own/items/loot.png", "action": "pile", "frame": [44, 52], "directions": 2, "frames": 66, "origin": [22, 40] },
+    { "id": "loot_gold_hoard", "source": "atlas", "file": "own/items/loot.png", "action": "hoard", "frame": [56, 60], "directions": 1, "frames": 72, "origin": [28, 44] },
+    { "id": "loot_chest", "source": "atlas", "file": "own/items/loot.png", "action": "chest", "frame": [64, 84], "directions": 1, "frames": 84, "origin": [32, 66] },
+    { "id": "loot_chest_more", "source": "atlas", "file": "own/items/loot.png", "action": "chest_more", "frame": [64, 84], "directions": 1, "frames": 84, "origin": [32, 66] },
+    { "id": "loot_chest_two", "source": "atlas", "file": "own/items/loot.png", "action": "chest_two", "frame": [64, 84], "directions": 1, "frames": 84, "origin": [32, 66] },
+    { "id": "loot_chest_bottle", "source": "atlas", "file": "own/items/loot.png", "action": "bottle", "frame": [64, 84], "directions": 12, "frames": 84, "origin": [32, 66] },
+    { "id": "loot_chest_empty", "source": "atlas", "file": "own/items/loot.png", "action": "empty", "frame": [64, 84], "directions": 1, "frames": 1, "origin": [32, 66] },
+    { "id": "loot_heal_light", "source": "atlas", "file": "own/items/loot.png", "action": "heal_light", "frame": [24, 60], "directions": 1, "frames": 66, "origin": [12, 54] },
+    { "id": "loot_mana_light", "source": "atlas", "file": "own/items/loot.png", "action": "mana_light", "frame": [24, 60], "directions": 1, "frames": 66, "origin": [12, 54] },
+    { "id": "loot_rejuv_light", "source": "atlas", "file": "own/items/loot.png", "action": "rejuv_light", "frame": [24, 60], "directions": 1, "frames": 66, "origin": [12, 54] },
+    { "id": "loot_elixir_light", "source": "atlas", "file": "own/items/loot.png", "action": "elixir_light", "frame": [32, 72], "directions": 1, "frames": 72, "origin": [16, 64] },
+    { "id": "loot_chest_bottle_light", "source": "atlas", "file": "own/items/loot.png", "action": "bottle_light", "frame": [64, 84], "directions": 12, "frames": 84, "origin": [32, 66] },
+    { "id": "loot_vault", "source": "atlas", "file": "own/items/vault.png", "action": "one", "frame": [64, 84], "directions": 1, "frames": 84, "origin": [32, 66] },
+    { "id": "loot_vault_three", "source": "atlas", "file": "own/items/vault.png", "action": "three", "frame": [64, 84], "directions": 1, "frames": 84, "origin": [32, 66] },
+    { "id": "loot_vault_empty", "source": "atlas", "file": "own/items/vault.png", "action": "empty", "frame": [64, 84], "directions": 1, "frames": 1, "origin": [32, 66] },
+    { "id": "loot_vault_light", "source": "atlas", "file": "own/items/vault.png", "action": "one_light", "frame": [64, 84], "directions": 1, "frames": 84, "origin": [32, 66] },
+    { "id": "loot_vault_three_light", "source": "atlas", "file": "own/items/vault.png", "action": "three_light", "frame": [64, 84], "directions": 1, "frames": 84, "origin": [32, 66] },
+    { "id": "loot_heal_icon", "source": "atlas", "file": "own/items/loot.png", "action": "heal_icon", "frame": [28, 28], "directions": 1, "frames": 1, "origin": [14, 14] },
+    { "id": "loot_mana_icon", "source": "atlas", "file": "own/items/loot.png", "action": "mana_icon", "frame": [28, 28], "directions": 1, "frames": 1, "origin": [14, 14] },
+    { "id": "loot_rejuv_icon", "source": "atlas", "file": "own/items/loot.png", "action": "rejuv_icon", "frame": [28, 28], "directions": 1, "frames": 1, "origin": [14, 14] },
+    { "id": "loot_elixir_icon", "source": "atlas", "file": "own/items/loot.png", "action": "elixir_icon", "frame": [28, 28], "directions": 1, "frames": 1, "origin": [14, 14] },
+    { "id": "loot_tome_icon", "source": "atlas", "file": "own/items/loot.png", "action": "tome_icon", "frame": [28, 28], "directions": 1, "frames": 1, "origin": [14, 14] },
+    { "id": "loot_gold_icon", "source": "atlas", "file": "own/items/loot.png", "action": "gold_icon", "frame": [28, 28], "directions": 1, "frames": 1, "origin": [14, 14] },
+    { "id": "loot_chest_icon", "source": "atlas", "file": "own/items/loot.png", "action": "chest_icon", "frame": [28, 28], "directions": 1, "frames": 1, "origin": [14, 14] }
   ]
 }

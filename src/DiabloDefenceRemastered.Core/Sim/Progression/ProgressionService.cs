@@ -481,8 +481,17 @@ public sealed class ProgressionService(World world) : IProgression
     public void CollectReward(RewardDef reward, Pickup? source = null)
     {
         // 위험 문으로 들어온 방(2026-12-03 — rules.rooms.rewards.risk)의 보상은 times 번 받는다(마법서 = 창 둘, 상자 = 강화·물약·금화 둘, 파편 = 두 배). 문 위 카드 미리 보기는 첫 창에만
-        var times = RiskTimes(reward);
-        for (var k = 0; k < times; k++) CollectOnce(reward, source, k == 0);
+        if (source?.Potions is { } potions)
+        {
+            // 보급 상자: 놓일 때 정해 그림으로 보인 것을 그대로(위험 문의 두 배도 이미 담겨 있다)
+            foreach (var potion in potions) HeroPotions.Take(world, potion);
+            Wallet.Earn(world, source.Value);
+        }
+        else
+        {
+            var times = RiskTimes(reward);
+            for (var k = 0; k < times; k++) CollectOnce(reward, source, k == 0);
+        }
         S.StatsDirty = true;
         HeroStats.Recompute(world);
         UpdateAwaiting();
@@ -538,20 +547,34 @@ public sealed class ProgressionService(World world) : IProgression
     /// <summary>강화 창을 쓰는가(2026-11-18 — <c>rules.rooms.upgrade_reward</c> 가 있음). 아니면 보물 상자·정예 상자는 예전 무작위 +1(강화 창 규칙이 없는 시험 정의).</summary>
     internal bool UpgradeMode => world.Defs.Rules.Rooms?.UpgradeReward is not null;
 
+    /// <summary>
+    /// 보급 상자(강화 없는 두 단계 꾸러미)가 놓이는 틱에 든 것을 정한다(2026-12-23 사용자 "보상상자도 내용물에 따라 보이면 좋겠는데" — 열린 뚜껑 안에 실제로 받을 것이 보이게):
+    /// 물약 종류 <see cref="Pickup.Potions"/>, 금화 <see cref="Pickup.Value"/>. 위험 문의 방이면 두 배를 담는다. 고르는 규칙과 확률은 집을 때 정하던 것과 같다.
+    /// 강화가 든 꾸러미는 올릴 칸이 빌드에 달려 있어 예전처럼 여는 틱에 정한다(<see cref="DropReward"/>).
+    /// </summary>
+    public void FillChest(Pickup chest)
+    {
+        ArgumentNullException.ThrowIfNull(chest);
+        if (chest.Reward is not { Kind: RewardKind.WeaponBundle, Drop: { } drop, Bundle: { WeaponLevels: <= 0 } bundle } reward || chest.Def.Id == drop.Id) return;
+        var times = RiskTimes(reward);
+        chest.Value = RollBundle(reward).Gold * times;
+        chest.Potions = HeroPotions.PickLacking(world, bundle.Potions * times, bundle.RejuvChance);
+    }
+
     /// <summary>책이 떨어지는 자리: 상자에서 이 거리(px — 기획 11.4 "상자 바로 앞 30px").</summary>
     public const float DropDistance = 30f;
 
     /// <summary>
     /// 두 단계 보상 물체(v0.9.1 V8 — <c>RewardDef.Drop</c>, 보물 상자 → 책)에 처음 닿은 틱: 상자 <see cref="Pickup.RewardStage"/> = Dropped(열린 상자로 남고 문을 막지 않음),
     /// 올릴 무기 칸·금화를 <b>이 틱에</b> 방 난수 <c>Drop</c> 으로 정해(한 번에 받던 때와 같은 차례·같은 수 — <see cref="RollBundle"/>) 상자와 책의 <see cref="Pickup.RewardChosen"/>·
-    /// <see cref="Pickup.Value"/>(금화)에 두고, 책을 상자 너머 <see cref="DropDistance"/> 에 <c>SpawnPickup</c>(보상 줄 → <c>GatesExit</c>) + <c>CueKind.ChestDrop</c>(대상 = 그 <c>RewardDef</c>, 자리 = 책).
+    /// <see cref="Pickup.Value"/>(금화)에 두고(보급 상자는 놓일 때 정한 것을 옮긴다 — <see cref="FillChest"/>), 책을 상자 너머 <see cref="DropDistance"/> 에 <c>SpawnPickup</c>(보상 줄 → <c>GatesExit</c>) + <c>CueKind.ChestDrop</c>(대상 = 그 <c>RewardDef</c>, 자리 = 책).
     /// 책 자리는 주인공 → 상자 방향(없으면 바라보는 방향)으로 30px, 맵 밖·<c>clearance</c> 미달이면 <c>RewardSpot.Row</c> 의 당김 규칙으로 상자 쪽으로 당긴다.
     /// </summary>
     public void DropReward(Pickup chest)
     {
         ArgumentNullException.ThrowIfNull(chest);
         if (chest.Reward is not { Drop: { } drop } reward) throw new ArgumentException("두 단계 보상 물체가 아니다(RewardDef.Drop 없음)", nameof(chest));
-        var (slot, gold) = reward.Kind == RewardKind.WeaponBundle ? RollBundle(reward) : (-1, 0);
+        var (slot, gold) = chest.Potions is not null ? (-1, chest.Value) : reward.Kind == RewardKind.WeaponBundle ? RollBundle(reward) : (-1, 0);
         chest.RewardStage = RewardPickupStage.Dropped;
         chest.RewardChosen = slot;
         chest.Value = gold;
@@ -569,6 +592,7 @@ public sealed class ProgressionService(World world) : IProgression
             book.RewardStage = RewardPickupStage.Dropped;
             book.RewardChosen = slot;
             book.Value = gold;
+            book.Potions = chest.Potions;
         }
         world.Presentation.Cue(new CueEvent(world.Tick, CueKind.ChestDrop, pos, reward));
     }

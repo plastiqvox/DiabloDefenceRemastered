@@ -297,6 +297,22 @@
                       "scale":  4
                   },
                   {
+                      "path":  "own/items/loot.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/items/loot.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/items/vault.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/items/vault.json",
+                      "scale":  4
+                  },
+                  {
                       "path":  "own/effects/hydra_bolt.json",
                       "scale":  4
                   },

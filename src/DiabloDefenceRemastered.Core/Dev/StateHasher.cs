@@ -121,6 +121,7 @@ public static class StateHasher
         {
             if (p.Removed) continue;
             h.Int(p.Id.Slot); h.Str(p.Def.Id); h.V2(p.Pos); h.Int(p.Value); h.Str(p.SupplyRoom); h.Str(p.Reward?.Id); h.Bool(p.GatesExit);
+            foreach (var potion in p.Potions ?? []) h.Int((int)potion);
         }
 
         h.U64(world.Visibility.ExploredHash);

@@ -190,7 +190,7 @@ public sealed class Minimap(AppServices app) : IWorldBound
 
         foreach (var p in world.Pickups.Items)
         {
-            if (p.Removed) continue;
+            if (p.Removed || p.Emptied) continue;
             if (p.SupplyRoom is not null) into.Add(new MinimapDot(p.Pos, Theme.White, 12f, PickupSymbol(world, p)));
             else if (p.Reward is not null || p.GatesExit || p.Def.Kind == PickupKind.Chest)
                 into.Add(new MinimapDot(p.Pos, p.Reward is { } reward ? RewardColor(reward) : Theme.Gold, 12f, PickupSymbol(world, p)));

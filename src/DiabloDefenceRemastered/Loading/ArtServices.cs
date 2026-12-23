@@ -118,7 +118,7 @@ public sealed class ArtServices : IArtServices, IDisposable
         Rendering.OssuaryPose.Troops, Rendering.OssuaryPose.Wounds, Rendering.OssuaryPose.Motion,
         Rendering.OssuaryPose.Heavy, Rendering.OssuaryPose.Stride,
         Rendering.BlizzardArt.ShardFile, Rendering.BlizzardArt.GroundFile,
-        Rendering.LightningCastRibbon.MaterialFile, Rendering.RewardPedestalArt.TomeFile,
+        Rendering.LightningCastRibbon.MaterialFile, UI.HudInsignia.BookFile,
         UI.ReliquaryOrbArt.FrameFile, "own/ui/hud-focus.png", "own/ui/hud-minimap.png", "own/ui/hud-insignia.png",
     ];
 

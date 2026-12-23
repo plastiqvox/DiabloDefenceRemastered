@@ -173,18 +173,19 @@ public sealed class PickupsSystem : ISimSystem
         }
     }
 
-    /// <summary>획득. 집지 않고 남으면 false(물약 칸이 가득일 때의 체력 물약·두 단계 보상의 상자 — v0.9.1).</summary>
+    /// <summary>획득. 집지 않고 남으면 false(물약 칸이 가득일 때의 체력 물약·두 단계 보상의 상자 — v0.9.1, 연 정예 상자).</summary>
     private static bool Collect(World world, Pickup p)
     {
         var hero = world.Hero;
         var def = p.Def;
         var progression = world.Progression as ProgressionService;
+        if (p.Emptied) return false;
         if (p.Reward is { } reward)
         {
             if (reward.Drop is { } drop && p.Def.Id != drop.Id && progression is not null)
             {
                 // v0.9.1 V8 두 단계 보상: 닫힌 상자에 닿으면 열려 책이 떨어진다(열린 상자는 그대로 남고 다시 집히지 않음)
-                if (p.RewardStage == RewardPickupStage.Closed) progression.DropReward(p);
+                progression.DropReward(p);
                 return false;
             }
             progression?.CollectReward(reward, p);
@@ -231,6 +232,10 @@ public sealed class PickupsSystem : ISimSystem
         }
         world.Presentation.Cue(new CueEvent(world.Tick, CueKind.PickupCollected, p.Pos, def));
         if (p.SupplyRoom is { } supply) world.Events.Current.SupplyCollected.Add(new SupplyCollected(supply, def, p.Pos));
-        return true;
+        if (def is not { Kind: PickupKind.Chest, Opened: not null }) return true;
+        // 2026-12-23 정예 상자도 보급 상자처럼 연 뒤 빈 상자가 남는다. 문은 더 막지 않는다
+        p.RewardStage = RewardPickupStage.Dropped;
+        p.GatesExit = false;
+        return false;
     }
 }

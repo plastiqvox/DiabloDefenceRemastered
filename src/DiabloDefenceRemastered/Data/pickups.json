@@ -1,6 +1,8 @@
 // 획득물 (기획 11.1·11.4, 설계서 6.9·6.18·6.19, 소유 WP3 — floor 칸·pk_book 은 단계 2 wp5 가 이음).
 // 그림 두 칸: floor = 원작 바닥 그림(v0.9.1 V8 — sprites/objects.json 의 item_*·obj_*1, 떨어짐 애니 전부 → 마지막 프레임, frame 이 있으면 그 프레임 하나만),
-// draw = 대체(원작 exe PNG·코드 그림 gem). 원작 그림을 못 가져온 실행은 draw 로 그린다(6.3 대체 규칙). 끌어당김 룬·정예 상자는 원작 아이템이 없어 draw 만.
+// 2026-12-23 금화·물약·엘릭서·마법서의 floor = 직접 만든 3D 모델을 구운 그림(sprites/items_own.json loot_* — tools/LootModels). 주인공 키 1.78m 에 맞춘 크기, floor_fps = 초당 프레임,
+//   heaps = 값(from)과 담긴 물약 수(potions)에 맞는 단계, bottles = 담긴 물약을 겹쳐 그리는 그림, beam = 떨어진 자리에 솟는 빛기둥 색, glow.light·heaps.light = 약액과 마법서의 빛만 구운 그림(그 그림과 같은 프레임), glow.from = 빛이 켜지는 나이(초).
+// draw = 대체(원작 exe PNG·코드 그림 gem). 원작 그림을 못 가져온 실행은 draw 로 그린다(6.3 대체 규칙). 끌어당김 룬은 원작 아이템이 없어 draw 만.
 // life(2026-11-24 사용자 "템은 직접 먹어야 함, 일정 시간 지나면 사라지게, 이것도 영구 재화로 투자하는 요소로"): 물약·룬은 떨어지고 life 초 뒤 사라진다(끝 3초 깜빡임).
 //   아드리아 해금 meta_tk_hold(rules/meta.json)가 늘린다. 방 보급·문 보상 물체·상자·보석·금화는 사라지지 않는다. 보석·금화 획득 반경은 meta_tk_reach(염력).
 {
@@ -11,34 +13,45 @@
       "floor": { "sprite": "item_rock", "frame": 20, "tint": [110, 230, 120] } },
     { "id": "gem_red",   "kind": "xp", "draw": { "procedural": "gem", "size": [14, 20], "color": [255, 80, 80] }, "value_range": [20, 1000000], "magnet": true,
       "floor": { "sprite": "item_rock", "frame": 20, "tint": [255, 80, 80] } },
-    { "id": "gold", "kind": "gold", "draw": { "sprite": "Gold", "scale": 0.5 }, "magnet": true, "shadow": true, "floor": { "sprite": "item_goldflip", "scale": 0.45 } },
+    { "id": "gold", "kind": "gold", "draw": { "sprite": "Gold", "scale": 0.5 }, "magnet": true, "shadow": true,
+      "floor": { "sprite": "loot_gold_few", "scale": 1.2 }, "floor_fps": 60, "heaps": [ { "from": 10, "sprite": "loot_gold_pile" }, { "from": 40, "sprite": "loot_gold_hoard" } ] },
     // v0.9.1(V9 — 설계서 6.19): 체력 물약은 닿으면 물약 칸에 쌓임(potion_stack — 회복량은 rules.hero.potions), 칸이 가득이면 안 집힘
     { "id": "healing_potion", "kind": "potion_stack", "draw": { "sprite": "HealingPotion", "scale": 0.5 }, "magnet": false, "skip_when_full": true, "life": 12,
-      "glow": { "color": [255, 70, 60] },   // 2026-11-29 사용자 "포션 주변에 광원효과 — 야광 느낌"(바닥 빛 + 덧칠 + 번짐, 그림자도)
-      "floor": { "sprite": "item_fbttlebr", "scale": 0.675 } },
+      "glow": { "color": [255, 70, 60], "radius": 44, "intensity": 0.5, "body": 0.8, "light": "loot_heal_light" },   // 2026-11-29 사용자 "포션 주변에 광원효과 — 야광 느낌"(바닥 빛 + 덧칠 + 번짐, 그림자도). 2026-12-23 덧칠 대신 약액이 빛난다
+      "floor": { "sprite": "loot_heal", "scale": 1.2 }, "floor_fps": 60 },
     // 마나 물약(파랑)·체력과 마나를 함께 채우는 회복 물약(보라). 가득 차면 줍지 않는다.
     { "id": "mana_potion", "kind": "mana_potion_stack", "draw": { "sprite": "ManaPotion", "scale": 0.5 }, "magnet": false, "skip_when_full": true, "life": 12,
-      "glow": { "color": [70, 130, 255] },
-      "floor": { "sprite": "item_fbttlebb", "scale": 0.675 } },
-    { "id": "rejuv_potion", "kind": "rejuv_potion_stack", "draw": { "sprite": "inv_potion_rejuv", "scale": 0.675 }, "magnet": false, "skip_when_full": true, "life": 12,
-      "glow": { "color": [186, 82, 255] },
-      "floor": { "sprite": "item_potion_rejuv", "scale": 0.675 } },
+      "glow": { "color": [70, 130, 255], "radius": 44, "intensity": 0.5, "body": 0.8, "light": "loot_mana_light" },
+      "floor": { "sprite": "loot_mana", "scale": 1.2 }, "floor_fps": 60 },
+    { "id": "rejuv_potion", "kind": "rejuv_potion_stack", "draw": { "sprite": "loot_rejuv_icon", "scale": 0.4 }, "magnet": false, "skip_when_full": true, "life": 12,
+      "glow": { "color": [186, 82, 255], "radius": 44, "intensity": 0.5, "body": 0.8, "light": "loot_rejuv_light" },
+      "floor": { "sprite": "loot_rejuv", "scale": 1.2 }, "floor_fps": 60 },
     { "id": "magnet_rune", "kind": "magnet", "draw": { "sprite": "MagicMissileExplosion", "scale": 0.3, "tint": [255, 210, 90], "frame": 1 }, "magnet": false, "life": 12 },
-    { "id": "elite_chest", "kind": "chest", "draw": { "sprite": "Gold", "scale": 1.2 }, "magnet": false },
-    // 문 보상 물체(v0.8 — draw 대체 그림: 마법서 = 매직 미사일 아이콘, 보물 상자 = 금화 아이콘). floor = 원작 물체(v0.9.1 V8): 책 받침 위 펼친 책(2), 닫힌 상자(1 — 열리면 그리기가 3)
-    { "id": "obj_tome",  "kind": "reward", "draw": { "sprite": "MagicMissileICon" }, "magnet": false, "floor": { "sprite": "obj_book1", "frame": 2 } },
-    // 엘릭서 전용 노란 병을 초록으로 물들인다.
-    { "id": "obj_elixir", "kind": "reward", "draw": { "sprite": "ManaPotion", "scale": 0.5, "tint": [120, 255, 140] }, "magnet": false, "floor": { "sprite": "item_fbttleby", "tint": [120, 255, 140], "scale": 0.675 }, "glow": { "color": [120, 255, 140], "radius": 64 } },
+    // 2026-12-23 정예 상자: 값(강화 횟수)만큼 마법서가 담겨 보인다(1권·3권). 닿으면 강화 창이 열리고 빈 상자가 남는다. 빛기둥은 없다(사용자 "빛기둥은 엘릭서랑 책에만")
+    { "id": "elite_chest", "kind": "chest", "draw": { "sprite": "Gold", "scale": 1.2 }, "magnet": false, "shadow": true,
+      "floor": { "sprite": "loot_vault" }, "floor_fps": 60, "heaps": [ { "from": 2, "sprite": "loot_vault_three", "light": "loot_vault_three_light" } ], "opened": { "sprite": "loot_vault_empty" },
+      "glow": { "color": [255, 160, 78], "radius": 72, "intensity": 0.4, "body": 0.9, "light": "loot_vault_light", "from": 0.75 } },
+    // 문 보상 물체(v0.8 — draw 대체 그림: 마법서 = 매직 미사일 아이콘, 보물 상자 = 금화 아이콘). opened = 닿아서 비운 뒤의 그림
+    // 2026-12-23 마법서·엘릭서: 바닥에 떨어지는 실물 + 빛기둥(사용자 "바닥에 드랍하는 형태로, 신화급 아이템처럼 빛줄기로")
+    { "id": "obj_tome",  "kind": "reward", "draw": { "sprite": "MagicMissileICon" }, "magnet": false, "shadow": true,
+      "floor": { "sprite": "loot_tome" }, "floor_fps": 60, "beam": [255, 158, 62], "glow": { "color": [255, 170, 84], "radius": 88, "intensity": 0.42, "body": 0.05 } },
+    { "id": "obj_elixir", "kind": "reward", "draw": { "sprite": "ManaPotion", "scale": 0.5, "tint": [120, 255, 140] }, "magnet": false, "shadow": true,
+      "floor": { "sprite": "loot_elixir" }, "floor_fps": 60, "beam": [66, 200, 112], "glow": { "color": [110, 214, 146], "radius": 88, "intensity": 0.34, "body": 1.4, "light": "loot_elixir_light" } },
     { "id": "obj_shards", "kind": "reward", "draw": { "procedural": "gem", "size": [16, 22], "color": [200, 160, 255] }, "magnet": false, "glow": { "color": [190, 150, 255], "radius": 72, "intensity": 0.9 },
       "floor": { "sprite": "dark_shard", "scale": 0.28 } },   // 2026-11-15 영구 재화 보상 물체(연보라 보석 — draw 는 그림이 없을 때의 코드 그림). 2026-11-29 floor = 직접 만든 보랏빛 영혼 결정(sprites/items_own.json)
-    { "id": "obj_chest", "kind": "reward", "draw": { "sprite": "GoldIcon" }, "magnet": false, "floor": { "sprite": "obj_chest1", "frame": 1 } },
+    // 2026-12-23 사용자 "보물상자에 포션과 금화가 같이 담긴 걸로": 떨어져 뚜껑이 열리고 속이 보인다. 사용자 "내용물에 따라 보이면 좋겠는데": 놓일 때 정한 금화 양(heaps)과 물약(bottles — 병마다 겹쳐 그림)이 그대로 보인다
+    { "id": "obj_chest", "kind": "reward", "draw": { "sprite": "GoldIcon" }, "magnet": false, "shadow": true,
+      "floor": { "sprite": "loot_chest" }, "floor_fps": 60, "heaps": [ { "from": 68, "sprite": "loot_chest_more" }, { "from": 0, "potions": 2, "sprite": "loot_chest_two" } ],
+      "bottles": { "sprite": "loot_chest_bottle", "light": "loot_chest_bottle_light", "body": 0.8 }, "opened": { "sprite": "loot_chest_empty" },
+      "glow": { "color": [255, 176, 96], "radius": 60, "intensity": 0.3, "body": 0, "from": 0.75 } },
     // v0.9.1 V8: 보물 상자를 열면 떨어지는 책(rewards.json reward_chest 의 drop) — 닿으면 그 상자의 꾸러미를 받음. 원작 바닥 책(떨어짐 애니 → 마지막 프레임)
     // 성소 셋(2026-11-18 육성 개편 1단계 — rewards.json shrine_*): 원작 성소 그림은 아직 없어 exe PNG 대체(obj_shrine*). 원소의 성소(2026-12-04 — 음산한 성소 대체)는 어두운 성소 그림에 보랏빛
     { "id": "obj_shrine_enchanted",   "kind": "reward", "draw": { "sprite": "obj_shrine" }, "magnet": false },
     { "id": "obj_shrine_fascinating", "kind": "reward", "draw": { "sprite": "obj_shrine_red" }, "magnet": false },
     { "id": "obj_shrine_elemental",   "kind": "reward", "draw": { "sprite": "obj_shrine_dark", "tint": [210, 180, 255] }, "magnet": false },
     { "id": "pk_book",   "kind": "reward", "draw": { "sprite": "MagicMissileICon" }, "magnet": false, "floor": { "sprite": "item_fbook" } },
-    // 보급 상자(2026-12-04 — gdd 74.4)를 열면 떨어지는 금화 더미: 닿으면 물약·금화(꾸러미). 그림 = 금화 획득물과 같음
-    { "id": "pk_supply", "kind": "reward", "draw": { "sprite": "Gold", "scale": 0.5 }, "magnet": false, "floor": { "sprite": "item_goldflip", "scale": 0.45 } }
+    // 보급 상자(2026-12-04 — gdd 74.4)에서 쏟아지는 물약과 금화: 닿으면 받는다(꾸러미). 금화 더미 옆에 담겨 있던 물약이 제 그림으로 떨어진다
+    { "id": "pk_supply", "kind": "reward", "draw": { "sprite": "Gold", "scale": 0.5 }, "magnet": false, "shadow": true,
+      "floor": { "sprite": "loot_gold_pile", "scale": 1.2 }, "floor_fps": 60, "heaps": [ { "from": 68, "sprite": "loot_gold_hoard" } ] }
   ]
 }
