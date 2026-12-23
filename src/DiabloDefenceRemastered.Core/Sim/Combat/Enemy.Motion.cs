@@ -1,9 +1,9 @@
 namespace DiabloDefenceRemastered.Core.Sim;
 
 // 연출에서만 읽는 기록. 발사 직후 행동 슬롯이 사라져도 마지막 반동은 그릴 수 있어야 한다.
-public enum BodyCue : byte { None, Block, Break, Stagger, Thaw, Volley, Snipe, Spray }
+public enum BodyCue : byte { None, Block, Break, Stagger, Thaw, Volley, Snipe, Spray, Brake }
 
-public readonly record struct BodyBeat(BodyCue Kind, int Tick, Vector2 Direction);
+public readonly record struct BodyBeat(BodyCue Kind, int Tick, Vector2 Direction, float StrideTime = 0);
 
 public sealed partial class Enemy
 {

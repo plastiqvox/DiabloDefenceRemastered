@@ -145,6 +145,81 @@ public sealed class CryptCombatTests
     }
 
     [Fact]
+    public void Arken_plants_his_feet_and_turns_one_column_at_a_time_after_both_passes()
+    {
+        var t = Wp4Defs.World(Wp4Data.Defs);
+        t.Hero.Hp = t.Hero.MaxHp = 10000;
+        var king = Wp4Defs.Spawn(t, "skeleton_king", t.Hero.Pos + Vector2.UnitX * 262, source: SpawnSource.Boss);
+        king.Hp *= .49f;
+        t.Step(2);
+        king.Parts[king.Kit.SequencerSlot] = new PartSlot { Counter = 5 };
+        CryptPose last = default;
+        int stops = 0;
+        for (int i = 0; i < 320; i++)
+        {
+            int tick = t.World.Tick;
+            t.Step();
+            var pose = CryptCombatArt.Sample(king, BossWarningArt.Current(king, true), tick);
+            if (king.Beat.Kind == BodyCue.Brake)
+            {
+                int age = tick - king.Beat.Tick;
+                if (age == 0)
+                {
+                    stops++;
+                    Assert.Equal(last.Index, pose.Index);
+                    Assert.Equal(last.Direction, king.Beat.Direction);
+                }
+                if (age <= 12 || stops == 2 && age <= 18)
+                {
+                    Assert.Same(CryptSheet.King, pose.Sheet);
+                    int turn = Math.Abs(FacingMath.ToColumn(last.Direction, 8) - FacingMath.ToColumn(pose.Direction, 8));
+                    Assert.True(turn <= 1 || turn == 7);
+                }
+                if (stops == 2 && age == 18)
+                {
+                    Assert.Equal(14, pose.Index);
+                    Assert.Equal(FacingMath.ToColumn(king.Facing, 8), FacingMath.ToColumn(pose.Direction, 8));
+                }
+                if (stops == 2 && age == 19)
+                {
+                    Assert.Null(pose.Sheet);
+                    return;
+                }
+            }
+            last = pose;
+        }
+        Assert.Fail("두 번의 연속 돌진과 복귀를 완료하지 못함");
+    }
+
+    [Fact]
+    public void Isella_carries_last_volley_pose_into_the_snipe()
+    {
+        var t = Wp4Defs.World(Wp4Data.Defs);
+        t.Hero.Hp = t.Hero.MaxHp = 10000;
+        var archer = Wp4Defs.Spawn(t, "blackash", t.Hero.Pos + Vector2.UnitX * 250, source: SpawnSource.Miniboss);
+        archer.Hp *= .29f;
+        CryptPose last = default;
+        var poses = new List<int>();
+        for (int i = 0; i < 900; i++)
+        {
+            int tick = t.World.Tick;
+            t.Step();
+            var pattern = BossWarningArt.Current(archer, true);
+            var pose = CryptCombatArt.Sample(archer, pattern, tick);
+            if (pattern?.Def.Id == "piercing_shot" && pose.Sheet == CryptSheet.Bow &&
+                (last.AttackFrame == 14 || poses.Count != 0))
+            {
+                if (poses.Count == 0) Assert.Equal(4, pose.Index);
+                if (poses.Count == 0 || pose.Index != poses[^1]) poses.Add(pose.Index);
+                if (pose.Index == 2) break;
+            }
+            last = pose;
+        }
+        Assert.Equal([4, 0, 1, 2], poses.Where(i => i < CryptSheet.Bow.Poses));
+        Assert.True(poses.Count >= 18);
+    }
+
+    [Fact]
     public void Every_intermediate_pose_has_the_same_registration_on_the_return_path()
     {
         foreach (var sheet in new[] { CryptSheet.King, CryptSheet.Bow, CryptSheet.Spray, CryptSheet.Bone, CryptSheet.Flesh, CryptSheet.Guard })

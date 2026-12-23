@@ -41,14 +41,14 @@ internal static class OssuaryPose
     {
         if (sheet == CryptSheet.King)
         {
-            ReadOnlySpan<int> lower = [1, 0, 3, 8, 16, 19, 22, 24, 11, 6, -8, 0, 8, 20];
-            float lean = index is >= 5 and <= 7 ? 17f : index == 4 ? 8f : 0;
+            ReadOnlySpan<int> lower = [1, 0, 3, 8, 16, 19, 22, 24, 11, 6, -8, 0, 8, 20, 0, 13];
+            float lean = index is >= 5 and <= 7 ? 17f : index is 4 or 15 ? 8f : 0;
             return new Vector2(lean * direction.X, lower[index]);
         }
-        if (sheet == CryptSheet.Bow && index > 0) return new Vector2(0, 13);
-        if (sheet == CryptSheet.Guard && index is 1 or 3) return new Vector2(0, 10);
+        if (sheet == CryptSheet.Bow && index is >= 1 and <= 3) return new Vector2(0, 13);
+        if (sheet == CryptSheet.Guard) return new Vector2(0, index switch { 1 => 4, 2 => -2, 3 => 7, _ => 0 });
         if (sheet == CryptSheet.Bone || sheet == CryptSheet.Flesh)
-            return new Vector2(0, index switch { 0 => 28, 1 => 15, 3 => -3, _ => 5 });
+            return new Vector2(0, index switch { 0 => 28, 1 => 15, 3 => -2, 4 => 4, _ => 0 });
         return Vector2.Zero;
     }
 

@@ -196,6 +196,9 @@ public sealed class Dash(DashParams p) : IEnemyAction, IDamageInfo
         var running = DashBody.Step(ctx, ref action, ctx.FinalDamage(p.Damage), p.Speed, p.TurnDegrees / (.5f * p.Time), out _);
         Tail(ctx, ref action);
         if (running) return ActionStatus.Running;
+        // 재조준이나 행동 종료로 방향이 덮이기 전에 직전 걸음을 연출용으로 남긴다.
+        if (self.Def.Id == "skeleton_king")
+            self.Beat = new(BodyCue.Brake, ctx.Tick, action.Dir, Math.Max(0, action.T - ctx.Dt));
         if (p.StopChainOnBlock && self.MoveBlockedTime > 0f) return Recover(self, ref action);
 
         if (action.Count + 1 >= Math.Max(1, p.Chain))

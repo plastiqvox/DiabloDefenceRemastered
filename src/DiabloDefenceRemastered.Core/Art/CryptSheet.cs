@@ -48,18 +48,19 @@ public sealed class CryptSheet(string file, int width, int height, int ground, i
         throw new ArgumentException($"{File} 연결되지 않은 자세 {from} → {to}");
     }
 
-    public static readonly CryptSheet King = new("own/bosses/arken_combat.png", 424, 312, 300, 2, 14,
+    public static readonly CryptSheet King = new("own/bosses/arken_combat.png", 424, 312, 300, 2, 16,
         (0, 1, 3), (1, 2, 2), (2, 3, 1), (3, 4, 1), (1, 11, 4), (11, 12, 1), (12, 13, 2),
-        (13, 4, 1), (4, 0, 2), (8, 5, 5), (6, 7, 1), (7, 5, 1), (8, 9, 2), (9, 10, 3));
+        (13, 4, 1), (4, 0, 2), (8, 5, 5), (6, 7, 1), (7, 5, 1), (8, 9, 2), (9, 10, 3),
+        (5, 6, 1), (15, 14, 5));
     public static readonly CryptSheet Spray = new("own/bosses/morden_spray.png", 336, 288, 252, 3, 9,
         (0, 1, 6), (1, 2, 5), (2, 3, 1), (4, 0, 1));
-    public static readonly CryptSheet Bow = new("own/bosses/isella_bow.png", 288, 264, 232, 3, 4,
-        (0, 1, 5), (1, 2, 6), (3, 1, 1));
-    public static readonly CryptSheet Guard = new("own/monsters/guard_react.png", 264, 264, 240, 3, 4,
-        (1, 0, 2), (2, 3, 3));
+    public static readonly CryptSheet Bow = new("own/bosses/isella_bow.png", 288, 264, 232, 3, 5,
+        (0, 1, 7), (1, 2, 6), (3, 1, 1), (4, 0, 4));
+    public static readonly CryptSheet Guard = new("own/monsters/guard_react.png", 264, 264, 240, 3, 5,
+        (1, 0, 4), (2, 3, 3), (3, 4, 5));
 
     private static CryptSheet Rise(string path) => new(path, 240, 208, 184, 2, 5,
-        (0, 1, 2), (1, 2, 2), (3, 2, 1), (4, 3, 1));
+        (0, 1, 2), (1, 2, 4), (3, 2, 4), (4, 3, 2));
 
     public static readonly CryptSheet Bone = Rise("own/monsters/bone_react.png");
     public static readonly CryptSheet Flesh = Rise("own/monsters/flesh_react.png");
