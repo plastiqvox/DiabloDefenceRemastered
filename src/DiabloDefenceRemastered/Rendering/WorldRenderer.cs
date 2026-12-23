@@ -344,7 +344,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _fireSpells.Begin();
         _fireball?.Begin();
         _fireCast.Update(world, heroDraw, _alphaInterp);
-        _iceCrystals?.Begin(_room is not null ? _arena?.Iso : null);
+        Fx.Particles.IceMeshes = _iceCrystals is not null && _room is not null;
+        _iceCrystals?.Begin(_room is not null ? _arena?.Iso : null, (f.StageTick + _alphaInterp) * World.Dt);
         _poisonCloud?.Begin(Art.Store.Load(PoisonCloudArt.TextureFile));
         _skillArt.Begin(prim, Art.Store.Load(OssuaryPose.Wounds));
         _rotAcid?.Begin();
@@ -2732,6 +2733,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private void CollectEffectLights(WorldFrame f)
     {
         var detonationGain = DetonationLightGain(f);
+        _iceCrystals?.AddLights(f.ShortLights);
         _blizzard?.AddLights(f);   // 블리자드 원화 조각마다 작은 푸른 빛(2026-12-01)
         _meteors?.AddLights(f);
         _volumeFire?.AddLights(f, (f.StageTick + _alphaInterp) * World.Dt);   // 파이어 볼 폭발과 바닥 잔열
@@ -2783,8 +2785,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             if (_iceCrystals?.Replaces(fx.Event) == true)
             {
                 var chip = fx.Event.ProjectileId == "pj_frozen_bolt";
+                var hit = fx.Event.Def.Id == "fx_ice_hit";
                 f.ShortLights.Add(new PointLight(fx.Event.Pos, chip ? 36f : 52f + fx.Event.Radius,
-                    new Rgb(118, 196, 255), k * k * (chip ? 0.22f : 0.78f), chip ? 24f : 15f));
+                    IceCrystalArt.RootColor, k * k * (chip ? 0.16f : hit ? 0.30f : 0.50f), hit ? 24f : 15f));
                 continue;
             }
             if (fx.Event.ProjectileId is "pj_chain_lightning" or "pj_lightning")
@@ -4060,7 +4063,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             if (NovaArt.IsTarget(p)) continue;
             if (_volumeFire is not null && p.Def.Id == HydraPose.BoltId && p.Def.Light is not null) continue;
             if (_rotAcid is not null && RotAcidMotion.Draws(p.Def) && p.Def.Light is not null) continue;
-            if (FrostNovaArt.IsRing(p)) { _iceCrystals?.AddNova(w, p, _alphaInterp); continue; }
+            if (FrostNovaArt.IsRing(p)) continue;   // 서리와 가시는 _frostNova 가 고리를 따라가며 그린다
             if (lightningMaterial is not null && ProjectileTrace.Tracks(p)) continue;
             if (!p.Removed && p.Def.Id == EnemyMagic.ShardId)
             {
@@ -4127,16 +4130,19 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         }
         if (_windVolume is not null && hurricaneRadius > 1f && !w.Hero.Dead)
             _windVolume.AddFunnel(WhirlwindArt.HurricaneShell(f.HeroDraw, hurricaneRadius, hurricaneAlpha, 0x4855u));   // 허리케인 둘레 투명 원통 + 도는 잔해(2026-12-06)
+        _frostNova?.Track(w, _alphaInterp, (f.StageTick + _alphaInterp) * World.Dt);
         // 얼음 맞음 파편(2026-12-03 사용자 "얼음 맞음 효과") — 효과 나이는 보간된 스테이지 시간 기준
         if (_iceCrystals is not null)
         {
             var fxNow = (f.StageTick + _alphaInterp) * World.Dt;
-            foreach (var fx in Fx.Effects) _iceCrystals.AddBurst(fx.Event, fxNow - fx.Event.Tick * World.Dt, w.Nav);
+            foreach (var fx in Fx.Effects) _iceCrystals.AddBurst(fx.Event, fxNow - fx.Event.Tick * World.Dt);
+            _iceCrystals.AddStanding(w.Nav);
+            foreach (var wave in _frostNova?.Waves ?? []) _iceCrystals.AddNova(wave);
             foreach (var (at, r, strength) in _iceCrystals.Roots)
                 _additive.Add(new GlowDraw(prim.Light, lightSrc, new RectF(at.X - r, at.Y - r * 0.5f, at.X + r, at.Y + r * 0.5f),
-                    IceCrystalArt.BlueRim, strength));
+                    IceCrystalArt.RootColor, strength));
         }
-        // 얼음 탄 둘레 푸른 빛 번짐(2026-12-03 — 예전 원화의 가산 푸른 빛)
+        // 얼음 탄 둘레의 옅은 냉기 번짐
         if (_iceCrystals is not null)
             foreach (var (c, r) in _iceCrystals.Halos)
                 _additive.Add(new GlowDraw(prim.Light, lightSrc, new RectF(c.X - r, c.Y - r, c.X + r, c.Y + r), IceCrystalArt.HaloColor, IceCrystalArt.HaloAlpha));
@@ -4306,8 +4312,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             (f.StageTick + _alphaInterp) * World.Dt, _shaderLight?.GroundRT, _light?.LightRT, f.Camera, w.ViewSize, f.HeroDraw, Art.RockSurface);
         _blizzard?.DrawShards(batch, toTarget, new Int2(_worldRT.Width, _worldRT.Height), _room is not null ? _arena?.Iso : null, _room is not null ? DepthRead : null,
             _worldRT, prim.Pixel, _shaderLight?.GroundRT, f.Camera, w.ViewSize, (f.StageTick + _alphaInterp) * World.Dt);   // 3D 결정 굴절·바닥 서리(2026-12-02)
-        _frostNova?.Draw(batch, prim.Pixel, w, _alphaInterp, toTarget, new Int2(_worldRT.Width, _worldRT.Height), _shaderLight?.GroundRT, f.Camera, w.ViewSize);
-        _iceCrystals?.Draw(batch.GraphicsDevice, toTarget, new Int2(_worldRT.Width, _worldRT.Height), _room is not null ? DepthRead : null);   // 얼음 탄 3D 결정(2026-12-03)
+        _frostNova?.Draw(batch, prim.Pixel, toTarget, new Int2(_worldRT.Width, _worldRT.Height), _shaderLight?.GroundRT, _light?.LightRT, f.Camera, w.ViewSize);
+        _iceCrystals?.Draw(batch, prim.Pixel, _worldRT, toTarget, _room is not null ? DepthRead : null, _shaderLight?.GroundRT, f.Camera, w.ViewSize);   // 얼음 탄·솟은 결정·바닥 서리
 
         // 바닥에서 올라오는 예고 불빛(2026-11-15 "바닥에서 붉은 불빛이 나는 느낌으로") — 빛 곱하기 뒤 가산이라 밝은 바닥 위에서도 보이고, 블룸이 번지게 한다
         _groundGlow?.Draw(batch, prim.Pixel, f.GroundLights, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), BlendState.Additive, filter: false,

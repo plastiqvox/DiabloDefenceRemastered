@@ -44,6 +44,8 @@ public sealed class Particles
 
     /// <summary>3D 파이어볼이 준비되면 기존 둥근 빛점 꼬리·폭발을 중복 생성하지 않는다.</summary>
     public bool FireballMeshes { get; set; }
+    /// <summary>얼음 탄·맞음을 3D 결정으로 그리는 방인지. 결정의 바늘과 조각이 있으니 둥근 빛점은 뿌리지 않는다.</summary>
+    public bool IceMeshes { get; set; }
 
     /// <summary>
     /// 이번 프레임까지 지난 틱마다 투사체 꼬리·장판 불씨를 낸다(투사체 자리는 지금 자리에서 속도로 거꾸로 짚음). 처음 부르면 지금 틱부터.
@@ -61,6 +63,7 @@ public sealed class Particles
                 // 메테오의 불티는 공중 꼬리에 포함된다. 표식 자리에 큰 빛점을 내면 착탄 전 바닥에 흰 불덩이가 생긴다.
                 if (MeteorArt.IsTarget(p)) continue;
                 if (FireballMeshes && FireballArt.IsTarget(p)) continue;
+                if (IceMeshes && IceCrystalArt.IsTarget(p)) continue;
                 // 하이드라 화염탄은 자체 불꼬리를 쓴다. 바닥에 큰 빛점을 중복해서 남기지 않는다.
                 if (p.Def.Id == HydraPose.BoltId) continue;
                 if (RotAcidMotion.Draws(p.Def)) continue;   // 독액 꼬리의 물방울은 공중 궤적에서 떨어진다.
@@ -233,6 +236,7 @@ public sealed class Particles
     public void Burst(in FxEvent e, float radius)
     {
         if (FireballMeshes && e.Def.Id == FireballArt.ImpactId) return;
+        if (IceMeshes && IceCrystalArt.IsImpact(e.Def.Id)) return;
         if (e.Def.Procedural == FrostNovaArt.Impact) return;   // 발밑에 빛점이 겹치지 않도록 결정 파편과 김만 남긴다.
         if (e.Def.Light is not { } light) return;
         var born = e.Tick * World.Dt;

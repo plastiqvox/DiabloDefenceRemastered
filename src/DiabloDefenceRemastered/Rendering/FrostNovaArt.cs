@@ -5,7 +5,10 @@ using Matrix = Microsoft.Xna.Framework.Matrix;
 
 namespace DiabloDefenceRemastered.Rendering;
 
-/// <summary>프로스트 노바의 냉기가 지나간 바닥에 서리 결을 그린다. 방사형 마스크는 번개 노바의 굴절과 공유한다.</summary>
+/// <summary>
+/// 프로스트 노바가 지나간 바닥의 서리. 판정 고리가 사라진 뒤에도 서리와 가시(<see cref="IceCrystalArt.AddNova"/>)가 녹을 때까지 시전마다 하나씩 기억한다(2026-12-24).
+/// 방사형 마스크(<see cref="FillMask"/>)는 번개 노바의 굴절도 쓴다.
+/// </summary>
 public sealed class FrostNovaArt : IDisposable
 {
     public const string ProjectileId = "pj_frost_nova", Impact = "frost_nova_impact";
@@ -14,8 +17,38 @@ public sealed class FrostNovaArt : IDisposable
 
     private readonly GraphicsDevice _device;
     private readonly Effect _effect;
-    private readonly Texture2D[] _masks = new Texture2D[MaxWaves];
+    private readonly Texture2D?[] _masks = new Texture2D?[MaxWaves];   // 다시 쓸 마스크
     private readonly Color[] _maskData = new Color[MaskSize];
+    private readonly List<Wave> _waves = new(MaxWaves);
+    private float _now;
+
+    /// <summary>닿은 자리의 서리가 남는 시간(초). 조각마다 이 앞뒤로 다른 때에 녹는다.</summary>
+    public const float FrostLife = 1.5f;
+
+    /// <summary>시전 하나. 막힌 방향은 막힌 거리(<see cref="Reach"/>)까지만 언다.</summary>
+    internal sealed class Wave
+    {
+        public required EntityId Id { get; init; }
+        public required uint Key { get; init; }
+        public required Vector2 Center { get; init; }
+        public required float Speed { get; init; }
+        /// <summary>끝까지 퍼졌을 때 반경(월드 px).</summary>
+        public required float Range { get; init; }
+        /// <summary>방향(−π..π 를 <see cref="MaskSize"/> 칸)마다 냉기가 닿는 거리.</summary>
+        public float[] Reach { get; } = new float[MaskSize];
+        public Texture2D? Mask { get; set; }
+        /// <summary>앞선 반경, 고리가 사라진 뒤 지난 시간(초).</summary>
+        public float Radius, Since;
+        internal float Seen;
+
+        public float ReachAt(float angle)
+        {
+            var turn = angle / MathF.Tau + 0.5f;
+            return Reach[Math.Min(MaskSize - 1, (int)((turn - MathF.Floor(turn)) * MaskSize))];
+        }
+    }
+
+    internal IReadOnlyList<Wave> Waves => _waves;
 
     private FrostNovaArt(GraphicsDevice device, Effect effect) => (_device, _effect) = (device, effect);
 
@@ -53,37 +86,103 @@ public sealed class FrostNovaArt : IDisposable
         }
     }
 
-    /// <summary>판정 반경과 같은 앞선이 지나간 자리만 드러낸다. 방과 유닛에 가린 바닥은 셰이더에서 제외한다.</summary>
-    public void Draw(SpriteBatch batch, Texture2D pixel, World world, float interpolation, Matrix toTarget, Int2 size,
-                     Texture2D? ground, Vector2 camera, Vector2 viewSize)
+    /// <summary>퍼지는 고리를 따라가고, 사라진 고리는 서리가 녹을 때까지 남긴다. <paramref name="now"/> = 스테이지 초(보간 포함).</summary>
+    public void Track(World world, float interpolation, float now)
     {
-        var p = _effect.Parameters;
-        var count = 0;
-        foreach (var wave in world.Projectiles.Items)
+        if (now < _now - 0.5f)   // 방 이동·새 판
+            while (_waves.Count > 0) Drop(0);
+        _now = now;
+        foreach (var p in world.Projectiles.Items)
         {
-            if (wave.Removed || !IsRing(wave)) continue;
-            var radius = NovaWave.Radius(wave, interpolation);
+            if (p.Removed || !IsRing(p)) continue;
+            var radius = NovaWave.Radius(p, interpolation);
             if (radius < 1f) continue;
-            if (count == 0)
+            var wave = _waves.Find(w => w.Id == p.Id);
+            if (wave is null)
             {
-                p["MatrixTransform"].SetValue(toTarget * Matrix.CreateOrthographicOffCenter(0, size.X, size.Y, 0, 0, -1));
-                p["Camera"].SetValue(camera.ToXna());
-                p["ViewSize"].SetValue(viewSize.ToXna());
-                p["Occlude"].SetValue(ground is null ? 0f : 1f);
-                if (ground is not null) p["GroundTexture"].SetValue(ground);
-                batch.Begin(SpriteSortMode.Immediate, BlendState.AlphaBlend, SamplerState.LinearClamp, DepthStencilState.None, null, _effect);
+                if (_waves.Count == MaxWaves) Drop(0);
+                wave = new Wave
+                {
+                    Id = p.Id, Key = StableHash.Of((uint)p.Id.Slot, (uint)p.Id.Gen, 7u), Center = p.Pos,
+                    Speed = MathF.Max(1f, p.Speed), Range = MathF.Max(1f, p.NovaRadius + p.RangeLeft),
+                };
+                Measure(wave, p.Def.BlockedByObstacles ? world.Nav : null);
+                _waves.Add(wave);
             }
-            var mask = _masks[count] ??= new Texture2D(_device, MaskSize, 1, false, SurfaceFormat.Color);
-            FillMask(mask, _maskData, world, wave.Pos, radius, wave.Def.BlockedByObstacles);
-            p["MaskTexture"].SetValue(mask);
-            p["Center"].SetValue(wave.Pos.ToXna());
-            p["Radius"].SetValue(radius);
-            p["Strength"].SetValue(Fade(wave, radius));
-            var r = radius + 12f;
-            batch.Draw(pixel, wave.Pos.ToXna(), null, Color.White, 0f, new XnaVector2(0.5f), new XnaVector2(2f * r, r), SpriteEffects.None, 0f);
-            if (++count == MaxWaves) break;
+            wave.Radius = MathF.Min(radius, wave.Range);
+            wave.Seen = now;
         }
-        if (count > 0) batch.End();
+        for (var i = _waves.Count - 1; i >= 0; i--)
+        {
+            var wave = _waves[i];
+            wave.Since = now - wave.Seen;
+            if (wave.Since > 1.4f * FrostLife) Drop(i);
+        }
+    }
+
+    private void Drop(int index)
+    {
+        var mask = _waves[index].Mask;
+        _waves.RemoveAt(index);
+        if (mask is null) return;
+        for (var i = 0; i < _masks.Length; i++)
+            if (_masks[i] is null) { _masks[i] = mask; return; }
+        mask.Dispose();
+    }
+
+    private void Measure(Wave wave, INavWorld? nav)
+    {
+        for (var i = 0; i < MaskSize; i++)
+        {
+            var dir = NovaWave.Offset(1f, ((i + 0.5f) / MaskSize - 0.5f) * MathF.Tau);
+            var reach = wave.Range;
+            if (nav is not null && !nav.ProjectileLineClear(wave.Center, wave.Center + dir * reach))
+            {
+                var low = 0f;
+                for (var step = 0; step < 6; step++)
+                {
+                    var mid = (low + reach) * 0.5f;
+                    if (nav.ProjectileLineClear(wave.Center, wave.Center + dir * mid)) low = mid;
+                    else reach = mid;
+                }
+                reach = low;
+            }
+            wave.Reach[i] = reach;
+            var v = reach / wave.Range;
+            _maskData[i] = new Color(v, v, v, 1f);
+        }
+        for (var i = 0; i < _masks.Length && wave.Mask is null; i++)
+            (wave.Mask, _masks[i]) = (_masks[i], null);
+        wave.Mask ??= new Texture2D(_device, MaskSize, 1, false, SurfaceFormat.Color);
+        wave.Mask.SetData(_maskData);
+    }
+
+    /// <summary>판정 반경과 같은 앞선이 지나간 자리의 서리(빛 곱한 뒤). 벽 뒤와 유닛에 가린 바닥은 셰이더에서 뺀다. <paramref name="light"/> = 빛 지도.</summary>
+    public void Draw(SpriteBatch batch, Texture2D pixel, Matrix toTarget, Int2 size, Texture2D? ground, Texture2D? light, Vector2 camera, Vector2 viewSize)
+    {
+        if (_waves.Count == 0) return;
+        var p = _effect.Parameters;
+        p["MatrixTransform"].SetValue(toTarget * Matrix.CreateOrthographicOffCenter(0, size.X, size.Y, 0, 0, -1));
+        p["Camera"].SetValue(camera.ToXna());
+        p["ViewSize"].SetValue(viewSize.ToXna());
+        p["Life"].SetValue(FrostLife);
+        p["Occlude"].SetValue(ground is null ? 0f : 1f);
+        p["HasLight"].SetValue(light is null ? 0f : 1f);
+        if (ground is not null) p["GroundTexture"].SetValue(ground);
+        if (light is not null) p["LightTexture"].SetValue(light);
+        batch.Begin(SpriteSortMode.Immediate, BlendState.AlphaBlend, SamplerState.LinearClamp, DepthStencilState.None, null, _effect);
+        foreach (var wave in _waves)
+        {
+            p["MaskTexture"].SetValue(wave.Mask);
+            p["MaskRange"].SetValue(wave.Range);
+            p["Center"].SetValue(wave.Center.ToXna());
+            p["Radius"].SetValue(wave.Radius);
+            p["Speed"].SetValue(wave.Speed);
+            p["Since"].SetValue(wave.Since);
+            var r = wave.Radius + 14f;
+            batch.Draw(pixel, wave.Center.ToXna(), null, Color.White, 0f, new XnaVector2(0.5f), new XnaVector2(2f * r, r), SpriteEffects.None, 0f);
+        }
+        batch.End();
     }
 
     internal static float Fade(Projectile wave, float radius) =>
@@ -106,5 +205,6 @@ public sealed class FrostNovaArt : IDisposable
     {
         _effect.Dispose();
         foreach (var m in _masks) m?.Dispose();
+        foreach (var w in _waves) w.Mask?.Dispose();
     }
 }

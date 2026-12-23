@@ -19,6 +19,6 @@
     { "id": "pj_ice_blast", "sprite": "d2_icebolt", "scale": 1.05, "tint": [90, 150, 255], "blend": "additive",
       "radius": 10, "turn_rate": 0, "range": 480, "blocked_by_obstacles": true, "pierce": 1,
       "explosion": { "damage_mul": 1.0, "effect": "fx_glacial_explode" },
-      "light": { "fx": "frost", "color": [120, 175, 255], "radius": 85, "intensity": 0.6, "height": 30 } }
+      "light": { "fx": "frost", "color": [120, 195, 235], "radius": 85, "intensity": 0.42, "height": 30 } }
   ]
 }

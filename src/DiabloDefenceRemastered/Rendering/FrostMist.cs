@@ -14,7 +14,7 @@ namespace DiabloDefenceRemastered.Rendering;
 /// 냉기 장판(블리자드 등)은 범위 안에서 계속 피어오름.</item>
 /// <item>덩이: 생긴 자리에서 천천히 밀려나며 부풀고(× <see cref="Grow"/>), 찬 공기라 바닥으로 가라앉으며 흐려진다. 자리는 생긴 때(스테이지 시간)의 함수라 멈추면 멈춘다.
 /// 새 덩이는 스테이지 틱이 넘어갈 때만 낸다(일시정지 중엔 안 생김).</item>
-/// <item>그림은 미리 만든 구름 무늬 <see cref="Variants"/> 장(여러 겹 잡음 × 둥근 감쇠)을 돌려 가며 겹친다 — 겹친 덩이가 서로 다른 무늬라 뭉게뭉게한 부피감이 난다.</item>
+/// <item>그림은 미리 만든 김 무늬 <see cref="Variants"/> 장(한쪽으로 흐르는 결 × 타원 감쇠)을 겹친다. 탄 꼬리는 나는 쪽으로 늘이고 돌리지 않아 동그란 점이 줄지어 보이지 않는다(2026-12-24).</item>
 /// </list>
 /// 빛 곱하기 뒤에 회청색 반투명(<see cref="MistColor"/>)으로 그려 어둠 속에서도 보이되 블룸 문턱(0.62) 아래라 스스로 빛나 보이지 않는다
 /// (곱하기 앞에 그리면 빙결 탄 빛 반경 밖인 꼬리 대부분이 어두워 보이지 않았다).
@@ -25,10 +25,12 @@ public sealed class FrostMist : IDisposable
     /// <summary>덩이 수 상한(2026-12-03 600 → 1400 — 프로스트 노바가 김 고리 하나로 수백 덩이를 냄).</summary>
     public const int Capacity = 1400;
     /// <summary>탄 꼬리 간격(월드 px)·덩이 수명(초)·처음 크기(월드 px)·부푸는 배율·최대 알파.</summary>
-    public const float TrailSpacing = 7f, TrailLife = 1.1f, TrailSize = 22f, Grow = 2.2f, TrailAlpha = 0.45f;
+    public const float TrailSpacing = 7f, TrailLife = 0.85f, TrailSize = 20f, Grow = 2.2f, TrailAlpha = 0.27f;
+    /// <summary>탄 꼬리 덩이의 길이 배율.</summary>
+    public const float TrailStretch = 2.6f;
     /// <summary>폭발·노바 고리(반경 비례 수, 수명·알파), 장판(틱마다 낼 확률 — 반경 100 기준).</summary>
     public const float BurstLife = 1.4f, BurstAlpha = 0.5f, HazardChance = 0.55f, HazardLife = 1.8f, HazardAlpha = 0.35f;
-    public const int Variants = 4, TextureSize = 64;
+    public const int Variants = 4, TextureSize = 64, WispSize = 128;
     /// <summary>
     /// 프로스트 노바 김 고리(2026-12-03 사용자 "얼음 김이 전기 노바처럼 퍼지게" → "밝은 링이 아니라 얼음 안개·김이 노바 모양으로 퍼지게 — 지금은 전기 같다"):
     /// 바닥 서리와 결정 뒤로 김이 번진다. 틱마다 앞선 반경 × <see cref="NovaPerRadius"/> 덩이
@@ -40,11 +42,11 @@ public sealed class FrostMist : IDisposable
     /// 같은 덩이를 서늘한 푸른빛으로 한 겹 더 더해(<see cref="NovaGlow"/> 세기, 가산 — 블룸 문턱 아래) 속이 은은히 빛나는 냉기로.
     /// 서리 위에서는 결정이 드러나도록 김의 수명과 이동 거리를 줄인다.</para>
     /// </summary>
-    public const float NovaPerRadius = 0.12f, NovaDrift = 0.19f, NovaLife = 0.68f, NovaAlpha = 0.46f, NovaDepth = 0.18f, NovaSquash = 0.5f, NovaGlow = 0.42f;
+    public const float NovaPerRadius = 0.12f, NovaDrift = 0.19f, NovaLife = 0.68f, NovaAlpha = 0.34f, NovaDepth = 0.18f, NovaSquash = 0.5f, NovaGlow = 0.26f;
     public const int NovaMinPuffs = 3, NovaMaxPuffs = 26;
-    public static readonly Rgb NovaFogColor = new(150, 196, 238), NovaGlowColor = new(70, 140, 220);
+    public static readonly Rgb NovaFogColor = new(146, 196, 220), NovaGlowColor = new(55, 130, 165);
     /// <summary>김 색(회청색 — 흰색이면 겹친 자리가 블룸을 받아 빛났다).</summary>
-    public static readonly Rgb MistColor = new(150, 172, 200);
+    public static readonly Rgb MistColor = new(146, 178, 198);
 
     private struct Puff
     {
@@ -52,8 +54,8 @@ public sealed class FrostMist : IDisposable
         public float Height, Sink, Born, Life, Size, Spin, Rot, Alpha;
         public int Tex;
         public Rgb Color;
-        /// <summary>세로 납작함(가로 대비)·가산 푸른빛 세기(0 = 없음).</summary>
-        public float Squash, Glow;
+        /// <summary>세로 납작함(가로 대비)·가산 푸른빛 세기(0 = 없음)·길이 배율.</summary>
+        public float Squash, Glow, Stretch;
     }
 
     private readonly Puff[] _puffs = new Puff[Capacity];
@@ -67,7 +69,7 @@ public sealed class FrostMist : IDisposable
     public FrostMist(GraphicsDevice device)
     {
         _tex = new Texture2D[Variants];
-        for (var v = 0; v < Variants; v++) _tex[v] = CloudTexture(device, 101 + v * 37);
+        for (var v = 0; v < Variants; v++) _tex[v] = WispTexture(device, 101 + v * 37);
     }
 
     public int Count => _count;
@@ -113,7 +115,9 @@ public sealed class FrostMist : IDisposable
             if (_last.TryGetValue(p.Id, out var prev))
             {
                 var d = p.Pos - prev;
-                var n = Math.Clamp((int)(d.Length() / TrailSpacing), 1, 8);
+                // 오브가 흩뿌리는 조각은 수가 많아 짧고 옅게 — 그대로 두면 방사형 줄무늬가 화면을 덮는다
+                var splinter = p.Def.Id == "pj_frozen_bolt";
+                var n = Math.Clamp((int)(d.Length() / (splinter ? 2f * TrailSpacing : TrailSpacing)), 1, 8);
                 for (var i = 0; i < n; i++)
                 {
                     var at = prev + d * ((i + U()) / n);
@@ -123,7 +127,8 @@ public sealed class FrostMist : IDisposable
                         : p.Motion == MotionKind.IceLob ? IceCrystalArt.LobHeight(p, p.Age) : light.Height;
                     Spawn(at + side * ((U() * 2f - 1f) * size * 0.35f), height * (0.78f + 0.32f * U()),
                           side * ((U() * 2f - 1f) * 10f) - Vector2.Normalize(d.LengthSquared() > 1e-4f ? d : Vector2.UnitX) * 6f,
-                          now, TrailLife * (0.75f + 0.5f * U()), size * (0.7f + 0.5f * U()), TrailAlpha);
+                          now, TrailLife * (splinter ? 0.5f : 1f) * (0.75f + 0.5f * U()), size * (splinter ? 0.55f : 1f) * (0.6f + 0.6f * U()),
+                          TrailAlpha * (splinter ? 0.5f : 1f), squash: 0.62f, along: d);
                 }
             }
             _last[p.Id] = p.Pos;
@@ -184,17 +189,19 @@ public sealed class FrostMist : IDisposable
     }
 
     /// <summary>바깥 원천이 덩이 하나를 넣는다(2026-12-01 블리자드 원화 조각 — <see cref="BlizzardArt.EmitMist"/>). 인자는 <see cref="Spawn"/> 와 같다.</summary>
-    public void Emit(Vector2 ground, float height, Vector2 drift, float born, float life, float size, float alpha) => Spawn(ground, height, drift, born, life, size, alpha);
+    public void Emit(Vector2 ground, float height, Vector2 drift, float born, float life, float size, float alpha, Vector2 along = default) =>
+        Spawn(ground, height, drift, born, life, size, alpha, squash: along == default ? 0.75f : 0.62f, along: along);
 
     private void Spawn(Vector2 ground, float height, Vector2 drift, float born, float life, float size, float alpha, Rgb? color = null,
-                       float squash = 0.75f, float glow = 0f)
+                       float squash = 0.75f, float glow = 0f, Vector2 along = default)
     {
+        var streak = along.LengthSquared() > 1e-4f;   // 화면에서 흐르는 쪽 — 있으면 그쪽으로 늘이고 돌리지 않는다
         ref var p = ref _puffs[_next];
         p = new Puff
         {
             Ground = ground, Drift = drift, Height = height, Sink = height * (0.5f + 0.4f * U()), Born = born, Life = life, Size = size,
-            Spin = (U() * 2f - 1f) * 0.6f, Rot = U() * MathF.Tau, Alpha = alpha, Tex = _rng.Next(Variants), Color = color ?? MistColor,
-            Squash = squash, Glow = glow,
+            Spin = streak ? 0f : (U() * 2f - 1f) * 0.6f, Rot = streak ? MathF.Atan2(along.Y, along.X) + (U() * 2f - 1f) * 0.16f : U() * MathF.Tau, Alpha = alpha, Tex = _rng.Next(Variants), Color = color ?? MistColor,
+            Squash = squash, Glow = glow, Stretch = streak ? TrailStretch : 1f,
         };
         _next = (_next + 1) % Capacity;
         if (_count < Capacity) _count++;
@@ -211,8 +218,8 @@ public sealed class FrostMist : IDisposable
     private void DrawPass(SpriteBatch batch, Matrix toTarget, float time, bool glowPass)
     {
         var any = false;
-        var origin = new XnaVector2(TextureSize / 2f, TextureSize / 2f);
-        var src = new Rectangle(0, 0, TextureSize, TextureSize);
+        var origin = new XnaVector2(WispSize / 2f, WispSize / 2f);
+        var src = new Rectangle(0, 0, WispSize, WispSize);
         for (var i = 0; i < _count; i++)
         {
             ref readonly var p = ref _puffs[i];
@@ -234,12 +241,47 @@ public sealed class FrostMist : IDisposable
             var size = p.Size * (1f + (Grow - 1f) * ease);
             var c = glowPass ? NovaGlowColor.ToXna(a * p.Glow) : p.Color.ToXna(a);
             batch.Draw(_tex[p.Tex], new XnaVector2(ground.X, ground.Y - h), src, c, p.Rot + p.Spin * age, origin,
-                       new XnaVector2(size / TextureSize, size * p.Squash / TextureSize), SpriteEffects.None, 0f);
+                       new XnaVector2(size * p.Stretch / WispSize, size * p.Squash / WispSize), SpriteEffects.None, 0f);
         }
         if (any) batch.End();
     }
 
-    /// <summary>구름 무늬 한 장(여러 겹 값 잡음 × 둥근 감쇠, 미리 곱한 알파). 횃불 연기(<see cref="TorchFx"/>)도 같이 쓴다.</summary>
+    /// <summary>김 무늬 한 장(미리 곱한 알파). 가로로 긴 잡음을 휘어 결이 흐르고, 가장자리는 결을 따라 풀어진다.</summary>
+    private static Texture2D WispTexture(GraphicsDevice device, int seed)
+    {
+        const int n = WispSize;
+        float Lattice(int x, int y, uint octave) => StableHash.ToUnit(StableHash.Of((uint)seed, (uint)(x + 512), (uint)(y + 512), octave));
+        float Noise(float x, float y, uint octave)
+        {
+            int x0 = (int)MathF.Floor(x), y0 = (int)MathF.Floor(y);
+            float fx = x - x0, fy = y - y0;
+            fx = fx * fx * (3f - 2f * fx);
+            fy = fy * fy * (3f - 2f * fy);
+            return float.Lerp(float.Lerp(Lattice(x0, y0, octave), Lattice(x0 + 1, y0, octave), fx),
+                              float.Lerp(Lattice(x0, y0 + 1, octave), Lattice(x0 + 1, y0 + 1, octave), fx), fy);
+        }
+        var px = new Color[n * n];
+        for (var y = 0; y < n; y++)
+            for (var x = 0; x < n; x++)
+            {
+                float u = (x + 0.5f) / n, v = (y + 0.5f) / n;
+                var bend = Noise(u * 3f, v * 3f, 1u) - 0.5f;
+                var lift = Noise(u * 2.5f + 7f, v * 2.5f, 2u) - 0.5f;
+                float a = u * 3f + bend * 1.5f, b = v * 6f + lift * 3.4f;
+                var body = 0.50f * Noise(a, b, 3u) + 0.29f * Noise(a * 2.1f, b * 2.2f, 4u) + 0.21f * Noise(a * 4.3f, b * 4.6f, 5u);
+                var r = new Vector2(u - 0.5f + bend * 0.12f, v - 0.5f + lift * 0.14f).Length() * 2.15f;
+                var fall = Math.Clamp(1f - r, 0f, 1f);
+                fall = fall * fall * (3f - 2f * fall);
+                var edge = new Vector2(u - 0.5f, v - 0.5f).Length() * 2f;   // 칸 밖으로 잘리지 않게
+                var density = Math.Clamp((body - 0.30f) * 2.4f, 0f, 1f) * fall * Math.Clamp((1f - edge) * 6f, 0f, 1f);
+                px[y * n + x] = new Color(density, density, density, density);
+            }
+        var tex = new Texture2D(device, n, n, false, SurfaceFormat.Color);
+        tex.SetData(px);
+        return tex;
+    }
+
+    /// <summary>구름 무늬 한 장(여러 겹 값 잡음 × 둥근 감쇠, 미리 곱한 알파). 횃불 연기(<see cref="TorchFx"/>)가 쓴다.</summary>
     internal static Texture2D CloudTexture(GraphicsDevice device, int seed)
     {
         const int n = TextureSize;

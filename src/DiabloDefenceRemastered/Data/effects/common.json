@@ -58,9 +58,9 @@
     // 디아2 주문(2026-11-17): 프로즌 오브 터짐·얼음 조각 맞음(같은 그림 작게), 메테오 터짐·바닥 불(장판 — 반복)
     // 냉기 그림 색조 [100,170,255](2026-11-18 사용자 "빙결은 더 푸르게 — 흰색이라 전기 마법과 구분이 안 됨"): 원본 얼음 그림이 거의 흰색이라 가산이면 번개처럼 보였다. 냉기 투사체(얼음 화살·프로스트 노바·프로즌 오브)도 같은 색
     { "id": "fx_iceorb_explode", "sprite": "d2_iceorbexplode", "frames": [1, 18], "loop": false, "frame_time": 0.04, "scale": 0.7, "tint": [100, 170, 255], "blend": "additive",
-      "light": { "fx": "frost", "color": [120, 160, 255], "radius_mul": 3.0, "duration": 0.4 } },
+      "light": { "fx": "frost", "color": [112, 190, 230], "radius_mul": 3.0, "duration": 0.4 } },
     { "id": "fx_ice_hit", "sprite": "d2_iceorbexplode", "frames": [1, 18], "loop": false, "frame_time": 0.025, "scale": 0.22, "tint": [100, 170, 255], "blend": "additive",
-      "light": { "fx": "frost", "color": [120, 170, 255], "radius_mul": 3.0, "duration": 0.2 } },
+      "light": { "fx": "frost", "color": [120, 195, 235], "radius_mul": 3.0, "duration": 0.2 } },
     { "id": "fx_meteor_explode", "sprite": "d2_exparrowexplode", "frames": [1, 16], "loop": false, "frame_time": 0.045, "fit_radius": 90, "blend": "additive",
       "light": { "fx": "embers", "color": [255, 178, 64], "radius_mul": 2.0, "duration": 0.5 },
       "shake": { "px": 3, "duration": 0.2 } },
@@ -87,9 +87,9 @@
       "light": { "color": [120, 230, 90], "radius_mul": 2.5, "duration": 0.25 } },
     // 냉기 주문과 하이드라
     { "id": "fx_blizzard", "sprite": "d2_icestormfall", "frames": [1, 6], "loop": true, "frame_time": 0.06, "scale": 0.8, "tint": [100, 170, 255], "blend": "additive",
-      "scatter": { "per_radius": 22, "min": 4 }, "light": { "fx": "frost", "color": [100, 150, 255], "radius_mul": 1.4, "intensity": 0.4 } },
+      "scatter": { "per_radius": 22, "min": 4 }, "light": { "fx": "frost", "color": [95, 170, 210], "radius_mul": 1.4, "intensity": 0.12 } },
     { "id": "fx_glacial_explode", "sprite": "d2_freezeexplode", "frames": [1, 15], "loop": false, "frame_time": 0.035, "fit_radius": 80, "tint": [100, 170, 255], "blend": "additive",
-      "light": { "fx": "frost", "color": [120, 170, 255], "radius_mul": 2.5, "duration": 0.4 } },
+      "light": { "fx": "frost", "color": [120, 195, 235], "radius_mul": 2.5, "duration": 0.4 } },
     // 노바 직격과 공용 빙결 발동(fx_frostnova_hit)을 분리한다.
     { "id": "fx_frost_nova_impact", "procedural": "frost_nova_impact", "scale": 0.55,
       "light": { "fx": "frost", "color": [125, 205, 255], "radius_mul": 2.0, "intensity": 0.48, "duration": 0.22 } },

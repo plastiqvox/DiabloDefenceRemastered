@@ -20,10 +20,10 @@
       "radius": 12, "turn_rate": 0, "range": 380, "blocked_by_obstacles": true, "pierce": 1,
       "hit_effect": "fx_iceorb_explode",
       "emit": { "projectile": "pj_frozen_bolt", "interval": 0.052, "count": 1, "spin": 137.5, "damage_mul": 1.0, "end_count": 16 },
-      "light": { "fx": "frost", "color": [110, 150, 255], "radius": 130, "intensity": 0.55, "height": 35 } },
+      "light": { "fx": "frost", "color": [108, 188, 230], "radius": 130, "intensity": 0.42, "height": 35 } },
     { "id": "pj_frozen_bolt", "sprite": "d2_icebolt", "scale": 0.6, "tint": [100, 170, 255], "blend": "additive",
       "radius": 6, "speed": 300, "turn_rate": 0, "range": 220, "blocked_by_obstacles": true, "pierce": 2,
       "hit_effect": "fx_ice_hit",
-      "light": { "fx": "frost", "color": [120, 170, 255], "radius": 45, "intensity": 0.35, "height": 30 } }
+      "light": { "fx": "frost", "color": [120, 195, 235], "radius": 45, "intensity": 0.35, "height": 30 } }
   ]
 }

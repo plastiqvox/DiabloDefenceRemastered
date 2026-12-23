@@ -17,6 +17,6 @@
     { "id": "pj_frost_nova",
       "radius": 12, "turn_rate": 0, "range": 240, "blocked_by_obstacles": true, "pierce": 2,
       "hit_effect": "fx_frost_nova_impact",
-      "light": { "fx": "frost", "color": [140, 190, 255], "radius": 60, "intensity": 0.4, "height": 25 } }
+      "light": { "fx": "frost", "color": [130, 200, 235], "radius": 60, "intensity": 0.4, "height": 25 } }
   ]
 }

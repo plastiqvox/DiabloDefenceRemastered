@@ -20,6 +20,7 @@ namespace DiabloDefenceRemastered.Rendering;
 /// 방 깊이로 벽·기둥 뒤는 가린다. 3D 방이 없거나 셰이더를 못 읽으면 원화 조각.</para>
 /// <para>바닥 서리(2026-12-02 사용자 "떨어졌을 때 지면이 파랗게 되는 게 이질적"): 3D 결정일 때는 바닥 눈보라 원화(푸른 줄무늬 — 벽 위에도 번졌다)를 그리지 않고,
 /// 착지 자리마다 하얀 서리가 가시처럼 퍼졌다 녹아 줄어든다(<see cref="FrostLife"/> — 그 사이 물웅덩이가 이어받음). 착지 빛도 짧은 청백 번쩍임만.</para>
+/// <para>2026-12-24: 결정·파편은 다른 얼음 주문과 같은 재질이고, 폭풍은 비스듬히 스치는 가는 눈줄기로 보인다.</para>
 /// </summary>
 public sealed class BlizzardArt : IDisposable
 {
@@ -46,8 +47,8 @@ public sealed class BlizzardArt : IDisposable
     /// 결정 바로 아래 바닥 자리에 놓여 떨어지는 동안 푸른 빛 웅덩이가 착지점으로 다가오며 짙어지고(<see cref="FallGlowFrom"/> → <see cref="FallGlowTo"/>), 착지 순간 조금 밝았다 사그라든다.
     /// 여럿이 겹치므로 아이스볼트(0.5)보다 약하게.
     /// </summary>
-    public static readonly Rgb CrystalLight = new(60, 115, 255);   // 처음 아이스볼트 색(130,180,255) — 밝은 바닥에 하얗게 떠 짙은 파랑으로
-    public const float CrystalLightRadius = 70f, FallGlowFrom = 0.12f, FallGlowTo = 0.3f, CrystalLightImpact = 0.32f, CrystalLightHeight = 30f;
+    public static readonly Rgb CrystalLight = new(70, 145, 190);   // 짙은 파랑(60,115,255)은 젖은 돌에 파란 기둥으로 비쳐 얼음 재질과 같은 청록으로(2026-12-24)
+    public const float CrystalLightRadius = 70f, FallGlowFrom = 0.08f, FallGlowTo = 0.22f, CrystalLightImpact = 0.28f, CrystalLightHeight = 30f;
     /// <summary>김(2026-12-01 "오브·아이스볼트처럼 김이 나는 연출"): 떨어지는 동안 틱마다 한 덩이 꼬리, 부서질 때 둘레로 덩이 여럿(<see cref="FrostMist"/>).</summary>
     public const int ImpactPuffs = 5;
     /// <summary>조각 원화의 착지 프레임(1부터 — json impact_frame)과 떨어지기 시작하는 자리(칸 비율, 착지점 기준 — 원화 경로 (.42,.05)→(.50,.82)).</summary>
@@ -190,7 +191,7 @@ public sealed class BlizzardArt : IDisposable
                 IceShardMesh.EndFrost(batch);
             }
             if (drawShards)
-                DrawShards3D(batch.GraphicsDevice, _mesh, world * Matrix.CreateOrthographicOffCenter(0, size.X, size.Y, 0, 0, -1), projection, depth, copied ? viewSize : default);
+                DrawShards3D(batch.GraphicsDevice, _mesh, world * Matrix.CreateOrthographicOffCenter(0, size.X, size.Y, 0, 0, -1), projection, depth, ground, camera, viewSize, copied);
             return;
         }
         if (_shardTex is not { } tex || _storms.Count == 0) return;
@@ -247,8 +248,8 @@ public sealed class BlizzardArt : IDisposable
                         var jitter = StableHash.ToSigned(StableHash.Of(key, 1u)) * FrostMist.TrailSize * 0.35f * sh.Scale;
                         var drift = new Vector2(StableHash.ToSigned(StableHash.Of(key, 2u)) * 10f, -6f);
                         mist.Emit(sh.Foot + new Vector2(FallFrom.X * side * high * (1f - k) + jitter, 0f), height, drift, now,
-                                  FrostMist.TrailLife * (0.75f + 0.5f * StableHash.ToUnit(StableHash.Of(key, 3u))),
-                                  FrostMist.TrailSize * (0.7f + 0.5f * StableHash.ToUnit(StableHash.Of(key, 4u))) * sh.Scale, FrostMist.TrailAlpha);
+                                  FrostMist.TrailLife * 0.75f * (0.75f + 0.5f * StableHash.ToUnit(StableHash.Of(key, 3u))),
+                                  FrostMist.TrailSize * (0.7f + 0.5f * StableHash.ToUnit(StableHash.Of(key, 4u))) * sh.Scale, FrostMist.TrailAlpha * 0.6f, -FallFrom);
                     }
                 }
                 else if (sh.T - dt < impact)
@@ -302,13 +303,12 @@ public sealed class BlizzardArt : IDisposable
             }
     }
 
-    /// <summary>3D 결정 색: 몸(냉기 색 — 조각 원화 칠과 같은 쪽)·가장자리 야광(옅은 청백)·야광 세기. 속 빛은 <see cref="GlowTint"/>.</summary>
-    public static readonly Rgb CrystalRim = new(150, 205, 255);
-    public const float CrystalGlow = 0.6f;
+    /// <summary>결정이 스스로 내는 빛(손에서 쏜 주문은 1). 여럿이 겹치므로 약하게.</summary>
+    public const float CrystalGlow = 0.45f;
     /// <summary>큰 조각 길이·굵기(하위 칸, 크기 배율 1 기준 — 길이 1.1 ≈ 서 있을 때 43px), 파편 중력(하위 칸/초²).</summary>
     public const float CrystalLength = 1.1f, CrystalRadius = 0.17f, ShardGravity = 28f;
 
-    private void DrawShards3D(GraphicsDevice device, IceShardMesh mesh, Matrix toClip, IsoMath iso, DepthStencilState? depth, Vector2 viewSize)
+    private void DrawShards3D(GraphicsDevice device, IceShardMesh mesh, Matrix toClip, IsoMath iso, DepthStencilState? depth, Texture2D? groundY, Vector2 camera, Vector2 viewSize, bool scene)
     {
         mesh.Clear();
         var impact = (ImpactFrame - 1) * _shard.FrameTime + FallLead3D;
@@ -385,26 +385,29 @@ public sealed class BlizzardArt : IDisposable
                     var spinB = Vector3.Normalize(Vector3.Cross(spinA, MathF.Abs(spinA.Z) < 0.9f ? Vector3.UnitZ : Vector3.UnitX));
                     var theta = P(7) * MathF.Tau + (8f + 12f * P(8)) * tau * MathF.Exp(-2f * tau);
                     var axis = spinA * MathF.Cos(theta) + spinB * MathF.Sin(theta);
-                    var len = length * (0.18f + 0.14f * P(9));
-                    mesh.AddCrystal(center + axis * (len * 0.5f), axis, len, radius * (0.65f + 0.25f * P(10)), 5, pk, 0f, pieceAlpha, prism: false);
+                    var len = length * (i % 4 == 0 ? 0.24f + 0.14f * P(9) : 0.08f + 0.16f * P(9) * P(9));
+                    mesh.AddChip(center, axis, len, len * (0.24f + 0.14f * P(10)), pk, theta, pieceAlpha);
                 }
             }
-        // 큰 결정을 먼저 채워서 폭풍이 겹칠 때는 잔눈부터 생략한다.
+        // 바람을 타고 비스듬히 스치는 눈줄기. 큰 결정을 먼저 채워서 폭풍이 겹칠 때는 여기부터 생략한다.
         foreach (var storm in _storms)
         {
-            for (uint i = 0; i < 42; i++)
+            for (uint i = 0; i < 170; i++)
             {
                 var seed = StableHash.Of(storm.Seed, i, 175u);
                 float R(uint salt) => StableHash.ToUnit(StableHash.Of(seed, salt));
-                var t = (Math.Max(0f, storm.Age) * (0.72f + 0.68f * R(1)) + R(2)) % 1f;
-                var angle = R(3) * MathF.Tau + t * 0.76f;
+                var t = (Math.Max(0f, storm.Age) * (1.1f + 1.0f * R(1)) + R(2)) % 1f;
+                var angle = R(3) * MathF.Tau + t * 0.5f;
                 var foot = storm.Pos + new Vector2(MathF.Cos(angle), MathF.Sin(angle) * 0.5f) * (storm.Radius * MathF.Sqrt(R(4)));
-                var tip = IceShardMesh.ToIso(iso, foot, 5f + 96f * (1f - t));
-                var axis = Vector3.Normalize(new Vector3(-0.45f, 0.52f, -1f));
-                mesh.AddCrystal(tip, axis, 0.06f + 0.12f * R(5), 0.023f, 4, seed, angle, storm.Alpha * MathF.Sin(t * MathF.PI), prism: false);
+                // 떨어지는 결정과 같은 쪽으로 분다. 셋에 하나는 구르는 눈송이
+                var axis = Vector3.Normalize(new Vector3(0.24f + 0.10f * R(7), -0.30f, -1f));
+                var tip = IceShardMesh.ToIso(iso, foot, 4f) - axis * (3.4f * (1f - t));
+                var alpha = storm.Alpha * MathF.Sin(t * MathF.PI);
+                if (i % 3 == 0) mesh.AddChip(tip, axis, 0.05f + 0.06f * R(5), 0.024f, seed, angle + 9f * t, alpha);
+                else mesh.AddCrystal(tip, axis, 0.25f + 0.60f * R(5) * R(5), 0.009f + 0.008f * R(6), 3, seed, angle, 0.7f * alpha, prism: false);
             }
         }
-        mesh.Draw(device, toClip, iso, depth, IceTint, CrystalRim, GlowTint, CrystalGlow, viewSize, scene: viewSize.X > 0f);
+        mesh.Draw(device, toClip, iso, depth, CrystalGlow, groundY, camera, viewSize, scene);
     }
 
     /// <summary>낙하 진행(0..1 시간 → 길 비율) — 3D 는 조금씩 빨라짐(원화는 원화 자체 움직임이라 김도 고르게).</summary>

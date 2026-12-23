@@ -18,6 +18,6 @@
     { "id": "pj_glacial_spike", "sprite": "d2_glacialspike", "scale": 0.6, "tint": [100, 170, 255], "blend": "additive",
       "radius": 9, "turn_rate": 0, "range": 480, "blocked_by_obstacles": true, "pierce": 1,
       "explosion": { "damage_mul": 1.0, "effect": "fx_glacial_explode" },
-      "light": { "fx": "frost", "color": [120, 170, 255], "radius": 80, "intensity": 0.55, "height": 30 } }
+      "light": { "fx": "frost", "color": [120, 195, 235], "radius": 80, "intensity": 0.55, "height": 30 } }
   ]
 }

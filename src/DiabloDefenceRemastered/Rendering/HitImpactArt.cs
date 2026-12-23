@@ -122,7 +122,7 @@ internal sealed class HitImpactArt
         var depth = Math.Clamp(hit.Pos.Y / 4096f, 1e-5f, 1f);
         var tint = surface.Element switch
         {
-            Element.Cold => new Color(156, 220, 249),
+            Element.Cold => new Color(118, 190, 222),
             Element.Fire => new Color(255, 156, 54),
             Element.Lightning => new Color(190, 209, 255),
             _ => surface.Bleeds ? new Color(175, 30, 16) : new Color(220, 197, 150)
@@ -156,11 +156,19 @@ internal sealed class HitImpactArt
                 continue;
             }
             var color = blood ? new Color(146, 17, 9) : Color.Lerp(tint, Color.White, 0.36f * (1f - age / life));
-            var size = new XnaVector2((ice ? 7f : 4.5f) * (1f - 0.65f * age / life), ice ? 2.1f : 1.4f);
-            batch.Draw(prim.Pixel, pos, null, color * fade, angle, new XnaVector2(0.5f), size, SpriteEffects.None, depth);
             if (ice)
-                batch.Draw(prim.Pixel, pos, null, Color.White * (fade * 0.8f), angle + 0.28f, new XnaVector2(0.5f),
-                           size * 0.55f, SpriteEffects.None, depth);
+            {
+                // 각진 막대 대신 구르며 빛을 받았다 잃는 가는 얼음 조각
+                var splinter = prim.Diamond;
+                var long1 = (4f + 5f * StableHash.ToUnit(StableHash.Of(hash, 3))) * (1f - 0.5f * age / life);
+                var turn = angle + StableHash.ToSigned(StableHash.Of(hash, 4)) * age * 26f;
+                var glint = 0.35f + 0.65f * MathF.Abs(MathF.Sin(turn * 1.7f + i));
+                batch.Draw(splinter, pos, null, color * (fade * glint), turn, new XnaVector2(splinter.Width / 2f, splinter.Height / 2f),
+                    new XnaVector2(long1 / splinter.Width, (1.1f + 0.3f * (i % 3)) / splinter.Height), SpriteEffects.None, depth);
+                continue;
+            }
+            var size = new XnaVector2(4.5f * (1f - 0.65f * age / life), 1.4f);
+            batch.Draw(prim.Pixel, pos, null, color * fade, angle, new XnaVector2(0.5f), size, SpriteEffects.None, depth);
         }
     }
 }
