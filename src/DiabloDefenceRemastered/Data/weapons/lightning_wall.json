@@ -1,9 +1,10 @@
 // 2026-12-06 스킬 아이콘을 자체 제작 고딕 원화로 교체. 아래 원작 아이콘 출처 설명은 교체 전 기록이다.
+// 2026-12-24 플레이어 후보에서 뺌(offered false — 사용자 "라이트닝 월은 제거"). 정의·그림·소리는 남김.
 // 라이트닝 월 — 키 주문(2026-11-17 디아1 주문 1묶음). 파이어 월과 같은 모양(패턴 ground_pool + base.line): 잡은 대상 자리에 번개 기둥 한 줄.
 // 파이어 월보다 짧고 틱이 빠르며 둔화 대신 피해. 아이콘은 원작 46 이 이 diabdat 에 없어 파이어 월 아이콘을 푸르게.
 {
   "weapons": [
-    { "id": "lightning_wall", "circle": 4, "element": "lightning", "name": "라이트닝 월", "icon": {"sprite": "skill_icon_lightning_wall"}, "cast_clip": "cast_lightning", "mana_cost": 40, "cast_time": 0.7,
+    { "id": "lightning_wall", "offered": false, "circle": 4, "element": "lightning", "name": "라이트닝 월", "icon": {"sprite": "skill_icon_lightning_wall"}, "cast_clip": "cast_lightning", "mana_cost": 40, "cast_time": 0.7,
       "pattern": "ground_pool", "targeting": { "type": "locked", "radius": 480 }, "effect": "fx_lightning_wall",
       "max_level": 8,
       "base": { "line": 1, "hit_interval": 0.3, "slow_time": 0.3 },

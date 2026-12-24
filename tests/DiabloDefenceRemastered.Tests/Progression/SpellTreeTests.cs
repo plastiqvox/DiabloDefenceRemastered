@@ -59,7 +59,7 @@ public class SpellTreeTests
         Assert.Equal(Element.Lightning, teleport.Spell.Element);
         Assert.Equal(4, teleport.Spell.Circle);
         Assert.False(teleport.Available);
-        Assert.Equal(nodes.Single(n => n.Spell.Id == "lightning_wall").Requirements, teleport.Requirements);
+        Assert.Equal(nodes.Single(n => n.Spell.Id == "hydra").Requirements, teleport.Requirements);
         var meteor = nodes.Single(n => n.Spell.Id == "meteor");
         Assert.False(meteor.Available);
         Assert.Equal(["제7방 도달", "아르켄 첫 처치"], meteor.Requirements);

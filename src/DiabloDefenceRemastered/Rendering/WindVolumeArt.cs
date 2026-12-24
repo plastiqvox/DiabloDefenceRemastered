@@ -21,12 +21,12 @@ namespace DiabloDefenceRemastered.Rendering;
 public sealed class WindVolumeArt : IDisposable
 {
     /// <summary>
-    /// 깔때기 하나(월드 px): 발·높이·아래·위 반지름, 꼭대기 쏠림, 도는 빠르기(rad/s), 씨앗 0..1, 세기 0..1, 솟음 0..1, 뒤쪽 옅게 0..1, 발밑 고리 반폭(0 = 없음), 휘말린 잔해 조각 수, 세기 배율, 꼭대기 기울기(높이 배 — 부호 = 쪽, 허리는 반대로 휨 — <see cref="AxisX"/>), 먹구름 회오리(토네이도 — 짙은 몸·꼭대기 덮개 없음·번개 <see cref="BuildStorm"/>), 옅은 바람결 0..1(밝고 투명 — 트위스터), 둘레를 원통으로 도는 돌·쓰레기의 반지름·높이·수(0 = 없음 — <see cref="TryOrbit"/>), 빈 원통 0..1(속이 비치는 유리 통 — 몸통 연기 대신 가장자리 벽만, 허리케인 둘레 막), 뜬 먹구름(깔때기 없이 높이에 떠 도는 구름만 — 볼텍스, 벼락은 구름 → 바닥), 빗줄기 수(<see cref="TryRain"/>), 저절로 치는 벼락(거짓 = 구름만 — 썬더 스톰은 실제 번개 자리를 그림 쪽 Strike 가 구름에서 내리꽂음, 2026-12-07).
+    /// 깔때기 하나(월드 px): 발·높이·아래·위 반지름, 꼭대기 쏠림, 도는 빠르기(rad/s), 씨앗 0..1, 세기 0..1, 솟음 0..1, 뒤쪽 옅게 0..1, 발밑 고리 반폭(0 = 없음), 휘말린 잔해 조각 수, 세기 배율, 꼭대기 기울기(높이 배 — 부호 = 쪽, 허리는 반대로 휨 — <see cref="AxisX"/>), 먹구름 회오리(토네이도 — 짙은 몸·꼭대기 덮개 없음·번개 <see cref="BuildStorm"/>), 옅은 바람결 0..1(밝고 투명 — 트위스터), 둘레를 원통으로 도는 돌·쓰레기의 반지름·높이·수(0 = 없음 — <see cref="TryOrbit"/>), 빈 원통 0..1(속이 비치는 유리 통 — 몸통 연기 대신 가장자리 벽만, 허리케인 둘레 막), 빗줄기 수(<see cref="TryRain"/> — 썬더 스톰).
     /// </summary>
     public readonly record struct Funnel(Vector2 Foot, float Height, float Bottom, float Top, float Sway, float Spin, float Seed, float Alpha,
                                          float Rise = 1f, float BackFade = 0f, float Skirt = 0f, int Debris = 0, float Density = 1f, float Lean = 0f, bool Storm = false, float Pale = 0f,
                                          float Orbit = 0f, float OrbitHeight = 0f, int OrbitDebris = 0, float Hollow = 0f,
-                                         bool Cloud = false, int Rain = 0, bool Bolts = true);
+                                         int Rain = 0);
 
     private readonly record struct Floor(Vector2 Center, float Radius, float Spin, float Seed, float Alpha);
 
@@ -40,7 +40,7 @@ public sealed class WindVolumeArt : IDisposable
     private HashSet<uint> _prevBolts = new(), _liveBolts = new();
     private readonly List<Vector2> _strikes = new(8);
 
-    /// <summary>이번 프레임에 새로 친 먹구름 벼락(토네이도·볼텍스)의 바닥 자리 — 천둥 소리(<see cref="BuildStorm"/> 가 채우고 <see cref="Begin"/> 이 비움).</summary>
+    /// <summary>이번 프레임에 새로 친 먹구름 벼락(토네이도)의 바닥 자리 — 천둥 소리(<see cref="BuildStorm"/> 가 채우고 <see cref="Begin"/> 이 비움).</summary>
     public IReadOnlyList<Vector2> NewStrikes => _strikes;
     private readonly List<Floor> _floors = new(8);
     private RenderTarget2D? _sceneCopy;   // 볼텍스 장판의 빈 공간 판정용 화면 사본
@@ -130,9 +130,9 @@ public sealed class WindVolumeArt : IDisposable
         batch.Begin(SpriteSortMode.Immediate, BlendState.AlphaBlend, SamplerState.LinearClamp, depth, RasterizerState.CullNone, _effect);
         foreach (var f in _funnels)
         {
-            var half = MathF.Max(MathF.Max(f.Top, f.Bottom) * SideMargin + MathF.Abs(f.Sway) + MathF.Abs(f.Lean) * f.Height * 2f, MathF.Max(f.Skirt * 1.15f, f.Cloud ? (f.Top * 1.15f + 6f) * 1.4f : 0f)) + 2f;   // 축 어긋남 최대 ≈ Lean × 높이 × (기울기 1 + 흔들림 0.6 + 물결 0.35)
-            var top = f.Cloud ? f.Foot.Y - f.Height - (f.Top * 0.35f + 6f) * 1.4f - 4f   // 뜬 먹구름 덩이 위 끝(셰이더 Cloud — 세로 반지름 × 해짐 1.4)
-                : f.Foot.Y - f.Height * TopMargin - f.Top * (0.4f + 0.2f * f.Hollow) - 4f;   // 꼭대기 고리의 위 반(세로 0.3, 빈 원통 테는 0.5)·구름 덩이까지
+            if (f.Density <= 0f) continue;   // 잔해·빗줄기만 있는 것
+            var half = MathF.Max(MathF.Max(f.Top, f.Bottom) * SideMargin + MathF.Abs(f.Sway) + MathF.Abs(f.Lean) * f.Height * 2f, f.Skirt * 1.15f) + 2f;   // 축 어긋남 최대 ≈ Lean × 높이 × (기울기 1 + 흔들림 0.6 + 물결 0.35)
+            var top = f.Foot.Y - f.Height * TopMargin - f.Top * (0.4f + 0.2f * f.Hollow) - 4f;   // 꼭대기 고리의 위 반(세로 0.3, 빈 원통 테는 0.5)·구름 덩이까지
             var bottom = f.Foot.Y + MathF.Max(f.Skirt * 0.6f, f.Bottom * 0.55f * f.Hollow) + 3f;   // 발밑 먼지 · 빈 원통 바닥 테의 앞 반
             var w = half * 2f;
             var h = bottom - top;
@@ -152,8 +152,7 @@ public sealed class WindVolumeArt : IDisposable
             p["Storm"]?.SetValue(f.Storm ? 1f : 0f);
             p["Pale"]?.SetValue(f.Pale);
             p["Hollow"]?.SetValue(f.Hollow);
-            p["Cloud"]?.SetValue(f.Cloud ? 1f : 0f);
-            p["Flash"]?.SetValue(f.Storm && f.Bolts ? StormFlash(f, time, out _) : 0f);
+            p["Flash"]?.SetValue(f.Storm ? StormFlash(f, time, out _) : 0f);
             batch.Draw(pixel, new XnaVector2(f.Foot.X - half, top), null, Tint(f.Seed, f.Alpha), 0f, XnaVector2.Zero,
                 new XnaVector2(w / pixel.Width, h / pixel.Height), SpriteEffects.None, Layer(depth, f.Foot.Y));
         }
@@ -217,7 +216,7 @@ public sealed class WindVolumeArt : IDisposable
 
     /// <summary>
     /// 먹구름 회오리(<see cref="Funnel.Storm"/>)의 번개를 번개 계통 마법과 같은 리본·재질·색(넓은 푸른 후광 + 흰 심 + 흰 줄기 + 옅은 푸른 잔가지 — <see cref="LightningBoltArt"/>)으로 쌓는다.
-    /// 꼭대기에서 몸통 아래로 내려오는 지그재그 줄기 하나(<see cref="Zigzag"/>) + 꺾이며 뻗는 잔가지 둘. 뜬 먹구름(<see cref="Funnel.Cloud"/> — 볼텍스)은 구름에서 원통 안 바닥으로 내리친다(<see cref="CloudBolt"/>). 깔때기 축(<see cref="AxisX"/>)을 따라 휘어 몸 안에 머문다. 초당 26번 잘게 떤다(번개 마법과 같은 빠르기).
+    /// 꼭대기에서 몸통 아래로 내려오는 지그재그 줄기 하나(<see cref="Zigzag"/>) + 꺾이며 뻗는 잔가지 둘. 깔때기 축(<see cref="AxisX"/>)을 따라 휘어 몸 안에 머문다. 초당 26번 잘게 떤다(번개 마법과 같은 빠르기).
     /// 2026-12-06 사용자 "벼락이 너무 일직선인데": 처음엔 점 10개를 고르게 내리며 좌우로만 조금 흔들어 곧은 세로 줄로 보였다.
     /// 같은 날 한때 번개를 빼고(사용자 "토네이도는 안에 번개는 없애도 됨") 트위스터에 같은 꺾임의 옅은 바람줄을 얹었다가, 사용자 "토네이도 벼락 제거한 건 다시 롤백 / 트위스터는 번개 제거" 로 되돌렸다.
     /// 연기에 묻히지 않게 회오리를 그린 뒤 그린다(WorldRenderer 가 따로 그리기).
@@ -235,15 +234,14 @@ public sealed class WindVolumeArt : IDisposable
         _liveBolts.Clear();
         foreach (var f in _funnels)
         {
-            if (!f.Storm || !f.Bolts) continue;
+            if (!f.Storm) continue;
             var flash = StormFlash(f, time, out var seed);
             if (flash <= 0.01f) continue;
             float U(uint k) => StableHash.ToUnit(StableHash.Of(seed, k));
             var t0 = 0.93f - 0.06f * U(2);
             var t1 = 0.18f + 0.15f * U(3);
             var groundY = f.Foot.Y;
-            if (f.Cloud) CloudBolt(f, seed, StableHash.Of(seed, jitterPhase), points, ts, out groundY);   // 뜬 먹구름 → 원통 안 바닥
-            else Zigzag(f, seed, StableHash.Of(seed, jitterPhase), time, t0, t1, 0.08f, points, ts);
+            Zigzag(f, seed, StableHash.Of(seed, jitterPhase), time, t0, t1, 0.08f, points, ts);
             for (var i = 0; i < n; i++) widths[i] = 1.1f * (0.75f + 0.35f * U(50u + (uint)i));
             var footY = MathF.Max(groundY, 1f);
             if (_liveBolts.Add(seed) && !_prevBolts.Contains(seed)) _strikes.Add(new Vector2(points[n].X, groundY));   // 이번 프레임에 새로 친 벼락 — 천둥 소리 자리
@@ -258,7 +256,7 @@ public sealed class WindVolumeArt : IDisposable
                 float BS(uint k) => StableHash.ToSigned(StableHash.Of(bs, k));
                 var at = 2 + b * 5 + (int)(BU(1) * 4f);
                 var dir = BS(2) < 0f ? -1f : 1f;
-                var reach = Profile(f, ts[at]) * (f.Cloud ? 0.3f : 1f) * (0.7f + 0.5f * BU(3));   // 뜬 구름 벼락은 원통 반지름이 커서 잔가지를 짧게
+                var reach = Profile(f, ts[at]) * (0.7f + 0.5f * BU(3));
                 branch[0] = points[at];
                 for (var j = 1; j <= bn; j++)
                 {
@@ -303,43 +301,6 @@ public sealed class WindVolumeArt : IDisposable
             }
             var j = i == 0 || i == n ? 0f : StableHash.ToSigned(StableHash.Of(jitter, (uint)i)) * fine;
             points[i] = f.Foot + new Vector2(AxisX(f, ts[i], time) + (s + j) * Profile(f, ts[i]), -ts[i] * height);
-        }
-    }
-
-    /// <summary>
-    /// 뜬 먹구름(<see cref="Funnel.Cloud"/> — 볼텍스) 벼락 길: 구름 바닥의 아무 자리에서 원통 안(아래 반지름 × 0.85, 등각 바닥)의 아무 바닥 자리로 내리친다.
-    /// 높이 간격이 불규칙하고(작은 간격 = 거의 수평으로 꺾이는 마디) 옆으로는 길이 × 0.07 폭의 마구걷기 — <see cref="Zigzag"/> 와 같은 꺾임. <paramref name="ts"/> = 위에서 잰 진행 비율(잔가지 자리).
-    /// </summary>
-    private static void CloudBolt(in Funnel f, uint seed, uint jitter, Span<Vector2> points, Span<float> ts, out float groundY)
-    {
-        var n = points.Length - 1;
-        float U(uint k) => StableHash.ToUnit(StableHash.Of(seed, k));
-        float Sgn(uint k) => StableHash.ToSigned(StableHash.Of(seed, k));
-        var top = f.Foot + new Vector2(Sgn(5) * f.Top * 0.6f, -f.Height + (f.Top * 0.35f + 6f) * 0.3f);
-        var ga = U(6) * MathF.Tau;
-        var gr = MathF.Sqrt(U(7)) * f.Bottom * 0.85f;
-        var ground = f.Foot + new Vector2(MathF.Cos(ga) * gr, MathF.Sin(ga) * gr * 0.5f);
-        groundY = ground.Y;
-        var d = ground - top;
-        var len = MathF.Max(d.Length(), 1f);
-        var perp = new Vector2(-d.Y, d.X) / len;
-        var total = 0f;
-        for (var i = 1; i <= n; i++) total += 0.12f + 1.5f * U(100u + (uint)i) * U(120u + (uint)i);
-        var acc = 0f;
-        var s = 0f;
-        for (var i = 0; i <= n; i++)
-        {
-            if (i > 0)
-            {
-                acc += 0.12f + 1.5f * U(100u + (uint)i) * U(120u + (uint)i);
-                var step = Sgn(10u + (uint)i) * (0.3f + 0.7f * U(30u + (uint)i));
-                if (MathF.Abs(s + step) > 1f) step = -step;
-                s += step;
-            }
-            var t = acc / total;
-            ts[i] = t;
-            var fine = i == 0 || i == n ? 0f : StableHash.ToSigned(StableHash.Of(jitter, (uint)i)) * 0.15f;
-            points[i] = top + d * t + perp * ((i == n ? 0f : s) + fine) * len * 0.07f;   // 끝점은 바닥 자리에 꽂힌다
         }
     }
 
@@ -425,8 +386,8 @@ public sealed class WindVolumeArt : IDisposable
     private const float OrbitTurn = 2.2f;
 
     /// <summary>
-    /// 빗줄기 <paramref name="j"/>(2026-12-06 사용자 "원통 안에서 벼락과 비가 내리게"): 뜬 먹구름(<see cref="Funnel.Cloud"/>) 아래에서 바닥으로 비스듬히 떨어진다.
-    /// 떨어질 때마다 닿을 자리를 원통 안(반지름 = 아래 반지름 × 0.85, 등각 바닥)에서 새로 고르고, 바닥에 닿으면 사라지며 그 자리에 물이 튄다(<paramref name="j"/> ≥ 빗줄기 수 = 튐 — 사용자 "떨어지고 나면 물이 흥건해지도록", 고이는 물웅덩이는 WhirlwindArt.VortexPuddles).
+    /// 빗줄기 <paramref name="j"/>(2026-12-06 사용자 "원통 안에서 벼락과 비가 내리게"): 썬더 스톰 구름(<see cref="StormArt"/>) 높이에서 바닥으로 비스듬히 떨어진다.
+    /// 떨어질 때마다 닿을 자리를 원통 안(반지름 = 아래 반지름 × 0.85, 등각 바닥)에서 새로 고르고, 바닥에 닿으면 사라지며 그 자리에 물이 튄다(<paramref name="j"/> ≥ 빗줄기 수 = 튐 — 사용자 "떨어지고 나면 물이 흥건해지도록", 고이는 물웅덩이는 WhirlwindArt.StormPuddles).
     /// 길쭉한 옅은 푸른 회색 줄(Debris 기법의 빗줄기 종류).
     /// </summary>
     private static bool TryRain(in Funnel f, int j, float time, out Piece piece)

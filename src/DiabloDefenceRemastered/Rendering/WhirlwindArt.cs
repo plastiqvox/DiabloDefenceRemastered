@@ -10,7 +10,7 @@ namespace DiabloDefenceRemastered.Rendering;
 /// 위쪽은 나이에 따라 흔들려 기울고, 발밑엔 흙먼지가 낮게 퍼진다. 자리·크기는 투사체 나이·ID 해시라 같은 프레임이면 같다(그리기 전용 — 판정은 판 그대로).
 /// 크기는 범위 배율(<c>p.Scale / def.Scale</c>)을 따른다. 나타날 때·사라지기 직전엔 흐려진다.
 /// 같은 띠로 사이클론 아머(몸 둘레 낮은 바람 통 — <see cref="AddArmor"/>)와 볼텍스(바닥 나선 + 가운데 작은 회오리 — <see cref="AddVortex"/>)도 그린다(2026-12-04 서클 2·4).
-/// 2026-12-04 "바람 마법 그래픽 제대로": 셰이더가 있으면 입체 회오리(<see cref="WindVolumeArt"/> — 이 클래스는 깔때기 값 <see cref="TryFunnel"/>·<see cref="ArmorFunnel"/>·<see cref="VortexRing"/>·<see cref="ThunderCloud"/>·<see cref="HurricaneShell"/>·<see cref="TryBurstFunnel"/> 만 넘김)로 그리고,
+/// 2026-12-04 "바람 마법 그래픽 제대로": 셰이더가 있으면 입체 회오리(<see cref="WindVolumeArt"/> — 이 클래스는 깔때기 값 <see cref="TryFunnel"/>·<see cref="ArmorFunnel"/>·<see cref="VortexRing"/>·<see cref="StormRain"/>·<see cref="HurricaneShell"/>·<see cref="TryBurstFunnel"/> 만 넘김)로 그리고,
 /// 점 띠 덩이(<see cref="Add"/> 등)는 셰이더를 못 읽을 때 대신 쓴다.
 /// </summary>
 public static class WhirlwindArt
@@ -152,7 +152,7 @@ public static class WhirlwindArt
 
     /// <summary>
     /// 볼텍스 소용돌이(바람 — 2026-12-07): 장판 둘레를 원통으로 도는 잔해 48 만(몸통 연기 없음 — Density 0), 시간이 갈수록 가운데로 오므라듦. 2026-12-06 의 뜬 먹구름·벼락·비·물웅덩이는
-    /// 사용자 "볼텍스가 전기의 썬더 스톰으로 가는 게 맞는 것 같다 — 벼락 칠 때마다 딜로"에 따라 썬더 스톰(<see cref="ThunderCloud"/>)으로 옮겼다(바람이 번개 연출을 빌려 원소 구분이 흐려졌다).
+    /// 사용자 "볼텍스가 전기의 썬더 스톰으로 가는 게 맞는 것 같다 — 벼락 칠 때마다 딜로"에 따라 썬더 스톰(<see cref="StormArt"/>·<see cref="StormRain"/>)으로 옮겼다(바람이 번개 연출을 빌려 원소 구분이 흐려졌다).
     /// </summary>
     public static WindVolumeArt.Funnel VortexRing(Vector2 center, float radius, float age, float timeLeft, uint seed)
     {
@@ -167,17 +167,15 @@ public static class WhirlwindArt
     private const float VortexRingHeight = 150f;
 
     /// <summary>
-    /// 썬더 스톰 먹구름(번개 — 2026-12-07, 볼텍스에서 옮김): 켜진 동안 주인공 위 높이 <see cref="ThunderCloudHeight"/> 에 떠 천천히 도는 먹구름(<see cref="WindVolumeArt.Funnel.Cloud"/>)과
-    /// 빗줄기 <see cref="ThunderRain"/>. 저절로 치는 벼락은 끈다(<see cref="WindVolumeArt.Funnel.Bolts"/> 거짓) — 벼락은 실제로 피해를 준 번개(<c>fx_thunder_strike</c>)를 그림 쪽 <c>Strike</c> 가
-    /// 이 구름 밑에서 내리꽂는다(보이는 벼락 = 피해 벼락). <paramref name="radius"/> = 구름 반지름(번개가 떨어지는 둘레보다 작게), <paramref name="fade"/> = 켜짐·꺼짐 세기.
+    /// 썬더 스톰 빗줄기(번개 — 2026-12-07 볼텍스에서 옮김): 켜진 동안 주인공 위 먹구름(<see cref="StormArt"/>, 높이 <see cref="StormArt.Height"/>) 밑에서 떨어지는 비 <see cref="StormRainCount"/> 줄기.
+    /// 구름·벼락은 2026-12-24 에 <see cref="StormArt"/> 로 옮겨 여기는 비만 남았다(몸통 연기 없음 — Density 0).
+    /// <paramref name="radius"/> = 구름 반지름(번개가 떨어지는 둘레보다 작게), <paramref name="fade"/> = 켜짐·꺼짐 세기.
     /// </summary>
-    public static WindVolumeArt.Funnel ThunderCloud(Vector2 heroFoot, float radius, float fade, float rise, uint seed) =>
-        new(heroFoot, ThunderCloudHeight, radius, radius, 0f, ShellSpin, StableHash.ToUnit(seed ^ 0x5Eu), fade, Rise: rise,
-            Storm: true, Cloud: true, Rain: ThunderRain, Bolts: false);
+    public static WindVolumeArt.Funnel StormRain(Vector2 heroFoot, float radius, float fade, float rise, uint seed) =>
+        new(heroFoot, StormArt.Height, radius, radius, 0f, 0f, StableHash.ToUnit(seed ^ 0x5Eu), fade, Rise: rise, Density: 0f, Rain: StormRainCount);
 
-    /// <summary>썬더 스톰 먹구름 높이(px — 번개가 구름 밑에서 시작)·빗줄기 수.</summary>
-    public const float ThunderCloudHeight = 150f;
-    private const int ThunderRain = 70;
+    /// <summary>썬더 스톰 빗줄기 수.</summary>
+    private const int StormRainCount = 70;
 
     /// <summary>
     /// 썬더 스톰 비가 고인 물웅덩이(2026-12-06 볼텍스 "떨어지고 나면 물이 흥건해지도록" → 2026-12-07 썬더 스톰으로): 켜진 뒤 <see cref="PuddleStart"/> 초부터 <see cref="PuddleEvery"/> 초마다

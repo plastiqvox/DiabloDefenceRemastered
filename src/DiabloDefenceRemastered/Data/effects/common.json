@@ -42,15 +42,15 @@
     { "id": "fx_ghoul_eyes", "procedural": "ghoul_eyes", "tint": [255, 16, 5] },
     // 단계 2(wp4 — 이번에 한해 이 파일은 wp4). 기획 13.7: 붉은 원 예고(코드 그림 — 그리기가 telegraph 원으로 그림), 붉은색 α0.35. 블랙애시 불비
     { "id": "fx_warning_circle", "procedural": "warning_circle", "tint": [255, 40, 40], "alpha": 0.35 },
-    // 감전 발동(2026-11-19 사용자 "감전 터졌을 때 효과나 효과음"): 원작 그림 없이 코드로 — 하늘에서 내리꽂는 보랏빛 번개 줄기 + 맞은 자리 섬광·튀는 전기(WorldRenderer.Strike)
+    // 감전 발동(2026-11-19 사용자 "감전 터졌을 때 효과나 효과음"): 원작 그림 없이 코드로 — 하늘에서 내리꽂는 보랏빛 번개 줄기 + 맞은 자리 섬광·튀는 전기(WorldRenderer.Strike → StormArt.Strike)
     { "id": "fx_electrocute", "procedural": "strike", "tint": [190, 140, 255],
       "light": { "fx": "none", "color": [190, 150, 255], "radius_mul": 4.0, "duration": 0.35 }, "shake": { "px": 2, "duration": 0.12 } },
     // 돌개바람(2026-12-04 바람 연계): 휘말린 채 죽은 자리 짧은 회오리 — 코드 그림(WhirlwindArt.AddBurst), 빛은 잿빛 초록 잠깐
     { "id": "fx_whirl_burst", "procedural": "whirl", "tint": [200, 220, 205],
       "light": { "fx": "none", "color": [200, 225, 205], "radius_mul": 2.0, "duration": 0.4 } },
-    // 썬더 스톰 번개(2026-12-04): 감전과 같은 코드 번개(WorldRenderer.Strike)를 푸른 흰색으로, 빛·흔들림은 조금 크게
+    // 썬더 스톰 번개(2026-12-04): 감전과 같은 코드 번개(StormArt.Strike)를 더 굵고 푸르게, 빛·흔들림은 조금 크게. 빛 세기 0.65 — 젖은 바닥에 비친 자국이 하얗게 날아가지 않게
     { "id": "fx_thunder_strike", "procedural": "strike", "tint": [170, 205, 255],
-      "light": { "fx": "none", "color": [160, 200, 255], "radius_mul": 5.0, "duration": 0.35 }, "shake": { "px": 3, "duration": 0.14 } },
+      "light": { "fx": "none", "color": [160, 200, 255], "radius_mul": 5.0, "intensity": 0.65, "duration": 0.35 }, "shake": { "px": 3, "duration": 0.14 } },
     // 시전마다 이어진 한 줄의 입체 불길. 광원은 지면 길이에 맞춰 분포한다.
     { "id": "fx_fire_wall", "procedural": "fire_wall", "loop": true,
       "light": { "fx": "embers", "color": [255, 135, 52], "radius_mul": 3.0, "intensity": 0.68 } },

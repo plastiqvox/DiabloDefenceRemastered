@@ -2,9 +2,10 @@
 // 썬더 스톰 — 전기 서클 5(2026-12-04 사용자 "썬더 스톰 추가" — 디아2 소서리스 썬더 스톰). 쓰면 duration 초 동안 폭풍이 주인공을 따라다니며
 // burst_interval 마다 둘레 base.range 안 아무 적 하나에 하늘에서 번개가 떨어진다(패턴 storm — 떨어진 자리 반경 radius 안 모두 피해).
 // 한 번 시전하면 이동하거나 다른 주문을 쓰는 동안에도 적을 골라 공격한다.
-// 그림은 코드 번개(WorldRenderer.Strike — 감전과 같은 그림, 푸른 흰색 fx_thunder_strike), 투사체 sprite 없음. 아이콘 직접 그림(tools/make-own-storm-icon.ps1).
+// 그림은 코드 번개(StormArt.Strike — fx_thunder_strike), 투사체 sprite 없음. 아이콘 직접 그림(tools/make-own-storm-icon.ps1).
 // 낮은 레벨에서도 가까이 붙은 적들을 함께 맞히도록 첫 반경을 45px로 둔다.
-// 2026-12-07 볼텍스의 먹구름·빗줄기·물웅덩이를 받음: 켜진 동안 주인공 위 먹구름에서 실제 피해 번개(explosion.effect fx_thunder_strike)를 내리꽂는다 — 보이는 벼락 = 피해 벼락(WorldRenderer.Strike·WhirlwindArt.ThunderCloud).
+// 2026-12-07 볼텍스의 먹구름·빗줄기·물웅덩이를 받음: 켜진 동안 주인공 위 먹구름에서 실제 피해 번개(explosion.effect fx_thunder_strike)를 내리꽂는다 — 보이는 벼락 = 피해 벼락.
+// 2026-12-24 구름을 부피 먹구름(StormArt)으로 바꾸고 시전하는 동안 뭉치게 했다. 비와 웅덩이는 WhirlwindArt.StormRain·StormPuddles.
 {
   "weapons": [
     { "id": "thunder_storm", "circle": 5, "element": "lightning", "name": "썬더 스톰", "icon": {"sprite": "skill_icon_thunder_storm"}, "cast_clip": "cast_lightning", "mana_cost": 50, "cast_time": 0.8,

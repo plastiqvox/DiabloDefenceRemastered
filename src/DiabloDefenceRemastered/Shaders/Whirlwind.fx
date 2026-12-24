@@ -28,8 +28,8 @@ float FootY;          // 이 회오리의 바닥 y(월드 px) — 이보다 앞(
 float2 QuadSize;
 float FootT;
 float Height, RBottom, RTop, Sway, Spin, BackFade, Rise, Skirt, Density, Lean;
-// 먹구름(Storm 0/1 — 토네이도: 짙은 몸통·옅은 고리·꼭대기 덮개 없음·어두운 색), 번개 번쩍임(Flash 0..1 — 연기가 푸르게 밝아짐), 옅은 바람결(Pale 0..1 — 트위스터: 밝고 투명, 꼭대기 덮개 없음), 빈 원통(Hollow 0..1 — 허리케인·볼텍스 둘레 막: 몸통 연기 대신 가장자리 벽만 비쳐 보이는 투명 통),뜬 먹구름(Cloud 0/1 — 볼텍스: 깔때기 없이 높이 Height 에 떠서 천천히 도는 구름만)
-float Storm, Flash, Pale, Hollow, Cloud;
+// 먹구름(Storm 0/1 — 토네이도: 짙은 몸통·옅은 고리·꼭대기 덮개 없음·어두운 색), 번개 번쩍임(Flash 0..1 — 연기가 푸르게 밝아짐), 옅은 바람결(Pale 0..1 — 트위스터: 밝고 투명, 꼭대기 덮개 없음), 빈 원통(Hollow 0..1 — 허리케인·볼텍스 둘레 막: 몸통 연기 대신 가장자리 벽만 비쳐 보이는 투명 통)
+float Storm, Flash, Pale, Hollow;
 
 texture3D NoiseVolume;
 sampler3D NoiseSampler : register(s1) = sampler_state
@@ -198,27 +198,9 @@ float4 FunnelPS(VSOut i) : COLOR0
     float backDim = 0.55 * (1.0 - BackFade);
     float dens = 0.0, lum = 0.0;
 
-    // 뜬 먹구름(볼텍스 — 2026-12-06 사용자 "볼텍스는 원통 회오리는 제거하되 잔해만 돌고, 위에 구름이 있고 천둥을 치게"):
-    // 높이 Height 에 등각으로 눌린 구름 덩이 — 잡음 무늬가 천천히 돌아 소용돌이치고, 위는 빛 받아 밝고 아래(땅 쪽)는 짙다. 벼락은 WindVolumeArt.BuildStorm 이 따로.
-    if (Cloud > 0.5)
-    {
-        float2 c = float2(x, up - Height) / float2(RTop * 1.15 + 6.0, RTop * 0.35 + 6.0);
-        float cd = length(c);
-        if (cd < 1.4)
-        {
-            float ca = Time * Spin * 0.08 + seed;                                   // 천천히 도는 무늬
-            float2 cr = float2(c.x * cos(ca) - c.y * sin(ca), c.x * sin(ca) + c.y * cos(ca));
-            float n = Noise3(float3(cr * 0.9 + seed, Time * 0.15));
-            float n2 = Noise3(float3(cr * 2.4 + seed * 3.0, Time * 0.25));
-            float b = smoothstep(1.25, 0.45, cd + (n - 0.5) * 0.7 + (n2 - 0.5) * 0.25) * 1.4 * Rise;
-            dens += b;
-            lum += b * saturate(0.2 + 0.45 * n2 - 0.35 * c.y);
-        }
-    }
-
     // 몸통: 반투명 회색 연기 원뿔(위로 흐르는 결, 왼쪽 앞 밝음)
     float t0 = saturate(up / h);
-    if (Cloud < 0.5 && up > -1.0 && up < h * 1.05)
+    if (up > -1.0 && up < h * 1.05)
     {
         float r0 = max(RBottom + (RTop - RBottom) * pow(max(t0, 0.0001), 1.15), 1.0);
         float dx = x - AxisX(t0, seed);
@@ -243,7 +225,7 @@ float4 FunnelPS(VSOut i) : COLOR0
     float pale = step(0.5, Pale);
     float rings = lerp(RINGS, RINGS_PALE, pale);
     float jit = 0.3 * (1.0 - 0.85 * pale);
-    if (Cloud < 0.5) [loop] for (int k = 0; k < RINGS_PALE; k++)
+    [loop] for (int k = 0; k < RINGS_PALE; k++)
     {
         if (k >= rings) break;
         float hk = Hash1(k * 1.37 + seed);

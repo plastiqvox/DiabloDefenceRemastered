@@ -52,7 +52,7 @@ public class MilestoneTests
         Assert.False(MetaProgress.CircleOpen(w, 5));
         var start = Fresh();
         Assert.Contains("fireball", start);
-        Assert.Contains("lightning", start);
+        Assert.DoesNotContain("lightning", start);   // 2026-12-24 후보에서 뺌
         Assert.Contains("chain_lightning", start);
         Assert.Contains("fire_wall", start);
         Assert.Contains("nova", start);
@@ -96,11 +96,11 @@ public class MilestoneTests
         }
 
         Assert.DoesNotContain(Pool(2), c => c.Id == "chain_lightning");
-        Pick(2, "lightning", CardKind.NewWeapon);
-        Pick(2, "lightning", CardKind.WeaponUpgrade, 4);
+        Pick(2, "charged_bolt", CardKind.NewWeapon);
+        Pick(2, "charged_bolt", CardKind.WeaponUpgrade, 4);
         Pick(3, "chain_lightning", CardKind.NewWeapon);
         Pick(3, "chain_lightning", CardKind.WeaponUpgrade);
-        Assert.Equal(5, w.Hero.Weapons[Build.WeaponSlotOf(w.Hero, "lightning")].Level);
+        Assert.Equal(5, w.Hero.Weapons[Build.WeaponSlotOf(w.Hero, "charged_bolt")].Level);
         Assert.Equal(2, w.Hero.Weapons[Build.WeaponSlotOf(w.Hero, "chain_lightning")].Level);
     }
 

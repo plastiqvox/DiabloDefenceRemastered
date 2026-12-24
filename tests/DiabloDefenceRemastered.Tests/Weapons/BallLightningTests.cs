@@ -59,10 +59,12 @@ public class BallLightningTests
     }
 
     [Fact]
-    public void RealData_IsOfferedInCircle4Lightning()
+    public void RealData_Circle4Lightning_ReplacesTheRemovedSpells()
     {
         var spell = Defs.Value.Weapons.Get("ball_lightning");
         Assert.Equal((4, Element.Lightning, true), (spell.Circle, spell.Element, spell.Offered));
+        Assert.False(Defs.Value.Weapons.Get("lightning").Offered);
+        Assert.False(Defs.Value.Weapons.Get("lightning_wall").Offered);
         var tip = SkillInfo.WeaponAtLevel(Setup().World, spell, 1);
         Assert.Contains(tip.Lines, line => line.Contains("방전"));
         Assert.Contains(tip.Lines, line => line.Contains("폭발"));
