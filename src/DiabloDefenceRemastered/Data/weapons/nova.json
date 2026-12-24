@@ -5,14 +5,14 @@
     { "id": "nova", "circle": 3, "element": "lightning", "name": "노바", "icon": {"sprite": "skill_icon_nova"}, "cast_clip": "cast_lightning", "mana_cost": 32, "cast_time": 0.5,
       "pattern": "nova", "targeting": { "type": "none" }, "projectile": "pj_nova",
       "max_level": 8,
-      "base": { "speed": 560, "radius": 280, "knockback": 30 },   // 기본 반경까지 0.5초에 확산. 둔화는 냉기 원소만.
+      "base": { "speed": 560, "radius": 200, "knockback": 30 },   // 기본 반경까지 0.36초에 확산(2026-12-24 사용자 "사거리를 줄이자" 280 → 200). 둔화는 냉기 원소만.
       "levels": {
         "damage":   [98, 112, 127, 146, 166, 189, 214, 242],
         "cooldown": [4.6, 4.5, 4.3, 4.2, 4, 3.9, 3.7, 3.5] } }
   ],
   "projectiles": [
     { "id": "pj_nova", "sprite": "lghning", "scale": 0.55, "blend": "additive",
-      "radius": 8, "turn_rate": 0, "range": 280, "blocked_by_obstacles": true, "pierce": 2,
+      "radius": 8, "turn_rate": 0, "range": 200, "blocked_by_obstacles": true, "pierce": 2,
       "hit_effect": "fx_lightning_arc_hit",
       "light": { "fx": "none", "color": [70, 145, 255], "radius": 60, "intensity": 0.4, "height": 10 } }
   ]

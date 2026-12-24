@@ -7,7 +7,7 @@ using XnaVector4 = Microsoft.Xna.Framework.Vector4;
 namespace DiabloDefenceRemastered.Rendering;
 
 /// <summary>
-/// 라이트닝 센트리와 볼 라이트닝의 폭풍 구체·방전·돌조각·바닥 전류를 <c>StormOrb.fx</c> 로 그린다. 무엇을 어디에 그릴지는 <see cref="LightningSentryArt"/> 와 <see cref="BallLightningArt"/> 가 정하고, 여기서는 모아서 찍기만 한다.
+/// 라이트닝 센트리·볼 라이트닝·노바의 폭풍 구체·연기 둑·방전·돌조각·바닥 전류를 <c>StormOrb.fx</c> 로 그린다. 무엇을 어디에 그릴지는 <see cref="LightningSentryArt"/>·<see cref="BallLightningArt"/>·<see cref="NovaArt"/> 가 정하고, 여기서는 모아서 찍기만 한다.
 /// 자리는 모두 화면에 놓인 월드 px 이고 <c>ground</c> = 그 점이 서 있는 바닥 y(방 깊이·유닛 가림에 쓴다).
 /// </summary>
 public sealed class StormOrbs : IDisposable
@@ -37,6 +37,14 @@ public sealed class StormOrbs : IDisposable
     private readonly Texture3D _noise;
     private readonly List<Vertex> _floors = new(64), _behind = new(1024), _orbs = new(64), _front = new(1024), _beams = new(256);
 
+    /// <summary>노바 고리. 방향마다 닿는 거리가 달라 하나씩 제 그림(<c>_reaches</c>)을 물려 찍는다.</summary>
+    private readonly List<Vertex> _waves = new(6 * MaxWaves);
+    private readonly Texture2D?[] _reaches = new Texture2D?[MaxWaves];
+    private readonly Microsoft.Xna.Framework.Color[] _reachData = new Microsoft.Xna.Framework.Color[FrostNovaArt.MaskSize];
+    private const int MaxWaves = 4;
+    /// <summary>연기 둑의 높이(월드 px, 셰이더의 CREST).</summary>
+    private const float Crest = 46f;
+
     private StormOrbs(Effect fx, Texture3D noise) => (_fx, _noise) = (fx, noise);
 
     public static StormOrbs? TryLoad(GraphicsDevice device, Texture3D? noise, IAppLog log)
@@ -62,6 +70,7 @@ public sealed class StormOrbs : IDisposable
         _orbs.Clear();
         _front.Clear();
         _beams.Clear();
+        _waves.Clear();
     }
 
     private static float Z(float ground) => Math.Clamp(ground / 4096f, 1e-5f, 1f);
@@ -83,6 +92,25 @@ public sealed class StormOrbs : IDisposable
         Vertex At(float x, float y) => new(new XnaVector3(foot.X + x * radius, foot.Y + y * radius * 0.5f, Z(foot.Y + y * radius * 0.5f)),
             new XnaVector4(x, y, seed, power), new XnaVector4(heat, ring, 0f, time), default);
         Quad(_floors, At(-1f, -1f), At(1f, -1f), At(-1f, 1f), At(1f, 1f));
+    }
+
+    /// <summary>
+    /// 고리로 밀려 나가는 연기 둑과 지나간 바닥의 전류. <paramref name="front"/> = 앞선 반경, <paramref name="since"/> = 멎은 뒤 초, <paramref name="energy"/> = 전기 세기,
+    /// <paramref name="smoke"/> = 연기 세기, <paramref name="reach"/> = 방향(−π..π)마다 닿는 거리.
+    /// </summary>
+    public void Wave(Vector2 center, float front, float since, float range, float speed, float seed, float energy, float smoke, ReadOnlySpan<float> reach, float time)
+    {
+        var index = _waves.Count / 6;
+        if (index >= MaxWaves) return;
+        for (var i = 0; i < _reachData.Length; i++)
+        {
+            var v = reach[i] / range;
+            _reachData[i] = new Microsoft.Xna.Framework.Color(v, v, v, 1f);
+        }
+        (_reaches[index] ??= new Texture2D(_fx.GraphicsDevice, _reachData.Length, 1, false, SurfaceFormat.Color)).SetData(_reachData);
+        var wide = front + 26f;
+        Vertex At(float x, float y) => new(new XnaVector3(center.X + x, center.Y + y, Z(center.Y + y)), new XnaVector4(x, y, front, seed), new XnaVector4(energy, since, range, time), new XnaVector4(speed, smoke, 0f, 0f));
+        Quad(_waves, At(-wide, -wide * 0.5f - Crest), At(wide, -wide * 0.5f - Crest), At(-wide, wide * 0.5f), At(wide, wide * 0.5f));
     }
 
     /// <summary>
@@ -146,10 +174,10 @@ public sealed class StormOrbs : IDisposable
         foreach (var p in (ReadOnlySpan<Vector2>)[a, b, c]) into.Add(new Vertex(new XnaVector3(p.X, p.Y, Z(ground)), tint, default, default));
     }
 
-    /// <summary>모은 것을 그린다(빛 곱한 뒤). 바닥 → 뒤쪽 돌 → 구체 → 앞쪽 돌 → 방전.</summary>
+    /// <summary>모은 것을 그린다(빛 곱한 뒤). 노바 → 바닥 → 뒤쪽 돌 → 구체 → 앞쪽 돌 → 방전.</summary>
     public void Draw(GraphicsDevice device, Matrix world, Int2 size, IsoMath? iso, DepthStencilState? depth, Texture2D? ground, Vector2 camera, Vector2 view)
     {
-        if (_orbs.Count + _beams.Count + _front.Count + _behind.Count == 0) return;
+        if (_orbs.Count + _beams.Count + _front.Count + _behind.Count + _waves.Count == 0) return;
         var p = _fx.Parameters;
         p["MatrixTransform"]?.SetValue(world * Matrix.CreateOrthographicOffCenter(0, size.X, size.Y, 0, 0, -1));
         p["Depth3D"]?.SetValue(iso is null ? 0f : 1f);
@@ -161,8 +189,14 @@ public sealed class StormOrbs : IDisposable
         p["ViewSize"]?.SetValue(view.ToXna());
         p["NoiseVolume"]?.SetValue(_noise);
         device.BlendState = BlendState.AlphaBlend;
-        device.DepthStencilState = depth ?? DepthStencilState.None;
         device.RasterizerState = RasterizerState.CullNone;
+        device.DepthStencilState = DepthStencilState.None;   // 노바는 한 판이 넓은 바닥을 덮는다 — 벽과 유닛은 셰이더가 화소마다 발 자리로 가린다
+        for (var i = 0; i < _waves.Count / 6; i++)
+        {
+            p["ReachTexture"]?.SetValue(_reaches[i]);
+            Pass(device, "Wave", _waves, i * 6, 6);
+        }
+        device.DepthStencilState = depth ?? DepthStencilState.None;
         Pass(device, "Floor", _floors);
         Pass(device, "Shard", _behind);
         Pass(device, "Orb", _orbs);
@@ -172,18 +206,24 @@ public sealed class StormOrbs : IDisposable
 
     private Vertex[] _scratch = new Vertex[1024];
 
-    private void Pass(GraphicsDevice device, string technique, List<Vertex> verts)
+    private void Pass(GraphicsDevice device, string technique, List<Vertex> verts) => Pass(device, technique, verts, 0, verts.Count);
+
+    private void Pass(GraphicsDevice device, string technique, List<Vertex> verts, int start, int count)
     {
-        if (verts.Count == 0) return;
-        if (_scratch.Length < verts.Count) _scratch = new Vertex[verts.Count * 2];
-        verts.CopyTo(_scratch);
+        if (count == 0) return;
+        if (_scratch.Length < count) _scratch = new Vertex[count * 2];
+        verts.CopyTo(start, _scratch, 0, count);
         _fx.CurrentTechnique = _fx.Techniques[technique];
         foreach (var pass in _fx.CurrentTechnique.Passes)
         {
             pass.Apply();
-            device.DrawUserPrimitives(PrimitiveType.TriangleList, _scratch, 0, verts.Count / 3);
+            device.DrawUserPrimitives(PrimitiveType.TriangleList, _scratch, 0, count / 3);
         }
     }
 
-    public void Dispose() => _fx.Dispose();
+    public void Dispose()
+    {
+        _fx.Dispose();
+        foreach (var reach in _reaches) reach?.Dispose();
+    }
 }

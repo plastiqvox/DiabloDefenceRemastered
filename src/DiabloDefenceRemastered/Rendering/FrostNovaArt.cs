@@ -130,25 +130,34 @@ public sealed class FrostNovaArt : IDisposable
         mask.Dispose();
     }
 
-    private void Measure(Wave wave, INavWorld? nav)
+    /// <summary>방향(−π..π 를 <see cref="MaskSize"/> 칸)마다 벽에 막히기 전까지 닿는 거리(번개 노바도 쓴다).</summary>
+    internal static void MeasureReach(INavWorld? nav, Vector2 center, float range, Span<float> reaches)
     {
         for (var i = 0; i < MaskSize; i++)
         {
             var dir = NovaWave.Offset(1f, ((i + 0.5f) / MaskSize - 0.5f) * MathF.Tau);
-            var reach = wave.Range;
-            if (nav is not null && !nav.ProjectileLineClear(wave.Center, wave.Center + dir * reach))
+            var reach = range;
+            if (nav is not null && !nav.ProjectileLineClear(center, center + dir * reach))
             {
                 var low = 0f;
                 for (var step = 0; step < 6; step++)
                 {
                     var mid = (low + reach) * 0.5f;
-                    if (nav.ProjectileLineClear(wave.Center, wave.Center + dir * mid)) low = mid;
+                    if (nav.ProjectileLineClear(center, center + dir * mid)) low = mid;
                     else reach = mid;
                 }
                 reach = low;
             }
-            wave.Reach[i] = reach;
-            var v = reach / wave.Range;
+            reaches[i] = reach;
+        }
+    }
+
+    private void Measure(Wave wave, INavWorld? nav)
+    {
+        MeasureReach(nav, wave.Center, wave.Range, wave.Reach);
+        for (var i = 0; i < MaskSize; i++)
+        {
+            var v = wave.Reach[i] / wave.Range;
             _maskData[i] = new Color(v, v, v, 1f);
         }
         for (var i = 0; i < _masks.Length && wave.Mask is null; i++)

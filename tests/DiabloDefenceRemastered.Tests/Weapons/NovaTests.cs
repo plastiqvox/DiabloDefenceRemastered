@@ -55,7 +55,7 @@ public class NovaTests
         for (var i = 0; i < 40; i++)
             t.AddEnemy(origin + NovaWave.Offset(120f, i * MathF.Tau / 40f), "zombie");
         t.AddEnemy(origin, "zombie");
-        t.AddEnemy(origin + new Vector2(340f, 0f), "zombie");
+        t.AddEnemy(origin + new Vector2(240f, 0f), "zombie");   // 기본 반경 200 바깥
         t.AddEnemy(origin + new Vector2(0f, 190f), "zombie");
         var p = Fire(w, level);
         w.Hero.Pos += new Vector2(400f, 400f);

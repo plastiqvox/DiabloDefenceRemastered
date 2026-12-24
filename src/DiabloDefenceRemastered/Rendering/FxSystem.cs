@@ -214,6 +214,7 @@ public sealed class FxSystem : IWorldBound
     public ChargedBoltArt ChargedBolts { get; } = new();
     public BallLightningArt BallLightning { get; } = new();
     public LightningSentryArt LightningSentry { get; } = new();
+    public NovaArt Nova { get; } = new();
 
     /// <summary>같은 세기 이하의 번개 섬광 사이 최소 간격(틱 — 0.45초). 더 센 주문은 즉시 덮는다.</summary>
     public const int FlashGapTicks = 27;
@@ -278,6 +279,7 @@ public sealed class FxSystem : IWorldBound
         ChargedBolts.Clear();
         BallLightning.Clear();
         LightningSentry.Clear();
+        Nova.Clear();
         Particles.Clear();
     }
 

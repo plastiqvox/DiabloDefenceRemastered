@@ -66,7 +66,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private readonly List<FxEvent> _ballBursts = [];
     private LightningArcs? _arcsMesh;     // 번개의 심과 번짐(2026-12-24 — 벼락 줄기, 라이트닝·체인·차지드 볼트의 빛)
     private StormArt? _storm;             // 썬더 스톰 먹구름(2026-12-24)
-    private StormOrbs? _stormOrbs;        // 라이트닝 센트리·볼 라이트닝의 폭풍 구체와 방전(2026-12-24)
+    private StormOrbs? _stormOrbs;        // 라이트닝 센트리·볼 라이트닝·노바의 폭풍 구체와 방전(2026-12-24)
     private WindVolumeArt? _windVolume;   // 입체 회오리(2026-12-04 — 바람 주문, 없으면 WhirlwindArt 점 띠)
     /// <summary>셰이더 포탈(2026-12-02 사용자 "디아2 레저렉션·디아4 같은 포탈 — 안에 다른 차원", <see cref="PortalArt"/>). 못 읽으면 null(원화 그림).</summary>
     private PortalArt? _portal;
@@ -4167,7 +4167,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _arcsMesh?.Clear();
         _stormOrbs?.Clear();
         var now = (f.StageTick - 1 + _alphaInterp) * World.Dt;
-        NovaArt.Build(_castLightning, lightningMaterial, f, _alphaInterp,
+        if (_stormOrbs is not null) Fx.Nova.Build(_stormOrbs, _arcsMesh, w, now, _alphaInterp);
+        else NovaArt.BuildRing(_castLightning, lightningMaterial, f, _alphaInterp,
             lightningMaterial is null ? (a, b, alpha) => BoltLine(a, b, alpha, 1.3f) : null);
         if (lightningMaterial is not null)
         {

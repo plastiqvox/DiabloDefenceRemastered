@@ -151,7 +151,7 @@ public sealed class SpellSurface : IDisposable
                     mask = _masks[masks++] ??= new Texture2D(device, FrostNovaArt.MaskSize, 1, false, SurfaceFormat.Color);
                     FrostNovaArt.FillMask(mask, _maskData, frame.World, p.Pos, radius, true);
                 }
-                _waves.Add(new Wave(p.Pos, radius, 18f, energy * 0.62f, 0.65f, mask));
+                _waves.Add(new Wave(p.Pos, radius, 18f, energy * 0.22f, 0.65f, mask));
                 continue;
             }
             // 3틱마다 한 번만 찍는다. 멈춘 투사체와 진행하지 않은 프레임은 제외한다.

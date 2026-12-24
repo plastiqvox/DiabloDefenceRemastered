@@ -1,8 +1,9 @@
-// 라이트닝 센트리·볼 라이트닝(LightningSentryArt·BallLightningArt·StormOrbs). 선으로 그린 공이 아니라 작은 폭풍을 부피로 쌓는다.
+// 라이트닝 센트리·볼 라이트닝·노바(LightningSentryArt·BallLightningArt·NovaArt·StormOrbs). 선으로 그린 공이 아니라 작은 폭풍을 부피로 쌓는다.
 //  Orb   = 세로축으로 도는 먹빛 연기를 시선 따라 훑는다(STEPS). 속의 흰 심이 연기 틈으로 새어 나오고, 세 겹 구면을 따라 가는 전류가 튄다.
 //          연기는 뒤를 가려 어둡게 한다 — 어두운 살이 있어야 심이 뜨겁게 보인다. 나아가는 구체는 연기가 뒤로 끌린다.
 //  Beam  = 구체에서 뻗는 방전. 점마다 줄기까지의 거리로 밝기를 셈해 굵은 심·감긴 가닥·번짐이 이어진다. 식으면 구슬처럼 끊기고 옅은 연기가 남는다.
 //  Shard = 떠올라 도는 돌조각(정점 색).   Floor = 구체 밑 바닥을 기는 전류.
+//  Wave  = 노바. 바닥에서 솟은 연기 둑이 고리로 밀려 나간다. 화소마다 높이를 위에서 아래로 훑고(LAYERS), 지나간 바닥에는 전류가 긴다.
 // 정점: Pos = 화면에 놓인 월드 px + 서 있는 바닥 y / 4096. 출력은 모두 미리 곱한 알파(빛만 더할 때 a = 0).
 #if OPENGL
     #define SV_POSITION POSITION
@@ -14,6 +15,8 @@
 #endif
 
 #define STEPS 26
+#define LAYERS 14
+#define CREST 46.0
 
 float4x4 MatrixTransform;
 float Depth3D, IsoN, IsoH16;
@@ -34,6 +37,15 @@ sampler2D GroundSampler : register(s2) = sampler_state
     Texture = <GroundTexture>;
     MinFilter = Point; MagFilter = Point; MipFilter = Point;
     AddressU = Clamp; AddressV = Clamp;
+};
+
+// 방향(−π..π)마다 고리가 닿는 거리 / 끝 반경
+texture ReachTexture;
+sampler2D ReachSampler : register(s3) = sampler_state
+{
+    Texture = <ReachTexture>;
+    MinFilter = Linear; MagFilter = Linear; MipFilter = Point;
+    AddressU = Wrap; AddressV = Clamp;
 };
 
 struct VSIn
@@ -294,6 +306,65 @@ float4 FloorPS(VSOut i) : COLOR0
     return float4(col * i.A.w, 0);
 }
 
+// ── 노바 ─────────────────────────────────────────────
+// A = 가운데에서 화면 px xy, 앞선 반경, 씨앗 · B = 전기 세기, 멎은 뒤 초, 끝 반경, 시간 · C = 빠르기, 연기 세기
+float4 WavePS(VSOut i) : COLOR0
+{
+    float front = i.A.z, seed = i.A.w, energy = i.B.x, since = i.B.y, range = i.B.z, time = i.B.w, speed = i.C.x, smoke = i.C.y;
+    float4 g = GroundAt(i.World.xy);
+    float foot = Occlude > 0.5 && g.a > 0.5 ? (g.r * 65280.0 + g.g * 255.0) / 16.0 - 512.0 + Camera.y : -1e5;   // 이 화소에 선 것의 발 y
+    float2 f = float2(i.A.x, i.A.y * 2.0);
+    float reach = tex2Dlod(ReachSampler, float4(atan2(f.y + 24.0, f.x) / 6.2831853 + 0.5, 0.5, 0, 0)).r * range;
+    float jump = frac(52.9829189 * frac(dot(floor(i.World.xy * 2.0), float2(0.06711056, 0.00583715))));
+    float through = 1.0, girth = 0.9 + 0.0050 * front, grain = girth / max(front, 40.0);
+    float3 sum = 0;
+    // 연기 속 번쩍임: 방향마다 때를 달리해 켜졌다 식는다. 고르게 밝으면 연기가 아니라 네온 띠로 보인다
+    float2 way = f / max(length(f), 1.0);
+    float beat = time * 7.0 + seed * 5.0;
+    float2 flash = float2(Noise(float3(way * 0.55 * girth, 0.31 + Hash(floor(beat)))).g, Noise(float3(way * 0.55 * girth, 0.31 + Hash(floor(beat + 0.5) + 0.5))).g);
+    flash = smoothstep(0.42, 0.66, flash) * (1.0 - frac(float2(beat, beat + 0.5)));
+    float hot = energy * (0.16 + 1.25 * max(flash.x, flash.y));
+    [loop] for (int k = 0; k < LAYERS; k++)
+    {
+        float h = CREST * (1.0 - (k + 0.5 + 0.9 * (jump - 0.5)) / LAYERS);
+        float2 q = float2(i.A.x, (i.A.y + h) * 2.0);
+        float r = length(q), d = r - front;
+        // 잡음은 화면 자리에 붙어 고리와 함께 커진다. 바닥 자리에 붙이면 높이를 훑는 동안 뭉개져 세로줄 커튼이 된다
+        float gate = step(foot, i.World.y + h + 2.0) * smoothstep(reach + 3.0, reach - 5.0, r) * smoke;
+        [branch] if (d < 26.0 && d > -120.0 && gate > 0.0)
+        {
+            float3 at = float3(i.A.xy * grain, h * 0.007 - time * 0.45) + seed * float3(1.0, 1.7, 2.3);
+            float3 n = Noise(at), m = Noise(at * float3(2.6, 2.6, 1.8) + 0.37), u = Noise(at * float3(6.1, 6.1, 3.9) + 0.71);
+            float v = dot(n, float3(0.44, 0.35, 0.21)) * 0.52 + dot(m, float3(0.4, 0.4, 0.2)) * 0.31 + dot(u, 0.3333) * 0.17;
+            float edge = d + 40.0 * (n.g - 0.5) + 22.0 * (m.r - 0.5) - 0.12 * h;
+            float top = CREST * saturate(0.34 + 1.9 * (n.r - 0.30) + 0.6 * (m.g - 0.5)) * lerp(0.5, 1.0, smoothstep(-70.0, -10.0, d));
+            float body = smoothstep(6.0, -6.0, edge) * smoothstep(-82.0, -12.0, edge) * (1.0 - smoothstep(0.5, 1.0, h / max(top, 1.0)));
+            float dens = saturate((v - 0.45 - 0.16 * since) * 11.0) * body * gate;
+            // 전류(앞선 바로 뒤, 바닥 위 11px)에서 나온 빛. 그 사이의 연기가 가로막아 덩어리마다 밝은 볼과 어두운 등이 생긴다
+            float2 l = float2(d + 5.0, h - 11.0);
+            float2 toward = float2(0, l.y) - q / max(r, 1.0) * float2(1.0, 0.5) * l.x;
+            float3 w = Noise((at + float3(toward * 0.45 * grain, 0)) * float3(2.6, 2.6, 1.8) + 0.37);
+            float shade = exp(-2.6 * saturate((dot(w, float3(0.4, 0.4, 0.2)) - 0.42) * 7.0) - 0.7 * dens);
+            float lit = (hot * 380.0 / (dot(l, l) + 95.0) + energy * 0.62 * exp(-length(l) / 34.0)) * shade;   // 가까운 번쩍임 + 덩어리의 볼을 드러내는 넓고 약한 빛
+            float cover = 1.0 - exp(-dens * 1.5);
+            sum += (Soot * (0.5 + 3.4 * h / CREST * (0.35 + 1.3 * u.g)) + lerp(Deep, Blue, saturate(lit * 0.6)) * lit * 0.8) * cover * through;
+            through *= 1.0 - cover;
+        }
+    }
+    // 지나간 바닥: 금세 식는 전류
+    float r0 = length(f), passed = max(0.0, front - r0) / speed + since;
+    float slot = floor(time * 11.0 + seed * 7.0), life = frac(time * 11.0 + seed * 7.0);
+    float3 off = float3(Hash(slot + seed), Hash(slot * 1.3 + 5.0), seed);
+    float3 t = Noise(float3(f * 0.0125, 0.0) + off) - 0.5, t2 = Noise(float3(f * 0.034, 0.4) + off.zxy) - 0.5;
+    float vein = t.r + 0.16 * t2.g + 0.08 * t2.b;   // 큰 흐름 하나에 잔떨림만 얹는다. 잔결이 세면 줄이 닫혀 낙서 같은 고리가 된다
+    float px = abs(vein) / max(fwidth(vein), 1e-4);
+    float thread = (exp(-px * px * 0.6) + 0.22 * exp(-px * 0.35)) * smoothstep(0.50, 0.66, Noise(float3(f * 0.0105, 0.5) + off.yzx).g) * (1.0 - 0.65 * life);
+    float bare = (1.0 - (Occlude > 0.5 ? g.a : 0.0)) * smoothstep(4.0, -6.0, r0 - front) * smoothstep(reach + 2.0, reach - 6.0, r0);
+    float3 col = sum + (lerp(Blue, 1.0, 0.25) * thread * 0.9 * exp(-passed * 7.0) + Deep * 0.55 * exp(-passed * 13.0) * energy) * bare * through * saturate(front / 40.0);
+    return float4(col, 1.0 - through);
+}
+
+technique Wave { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL WavePS(); } }
 technique Orb { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL OrbPS(); } }
 technique Beam { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL BeamPS(); } }
 technique Shard { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL ShardPS(); } }
