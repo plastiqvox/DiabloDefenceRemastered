@@ -217,7 +217,7 @@ public sealed class ProjectilesSystem : ISimSystem
     }
 
     /// <summary>장애물 앞 마지막 트인 자리(이분 6번).</summary>
-    private static Vector2 LastClear(INavWorld nav, Vector2 from, Vector2 to)
+    internal static Vector2 LastClear(INavWorld nav, Vector2 from, Vector2 to)
     {
         float lo = 0f, hi = 1f;
         for (var k = 0; k < 6; k++)
@@ -428,14 +428,34 @@ public sealed class ProjectilesSystem : ISimSystem
     private static void EmitTick(World world, Projectile p, EmitDef emit)
     {
         p.EmitTimer -= World.Dt;
-        while (p.EmitTimer <= 1e-6f)
+        while (p.EmitTimer <= 1e-6f && (emit.Shots <= 0 || p.EmitIndex < emit.Shots))
         {
-            Emit(world, p, emit, emit.Count, p.EmitIndex * emit.Spin);
+            Emit(world, p, emit, emit.Count, emit.Aimed ? AimDeg(world, p, emit) : p.EmitIndex * emit.Spin);
             // 비행 중 방출에만 신호를 보낸다. 마지막 일제 방출은 폭발음 하나로 처리한다.
             world.Presentation.Cue(new CueEvent(world.Tick, CueKind.ProjectileReleased, p.Pos, emit.Projectile.Def));
             p.EmitIndex++;
             p.EmitTimer += MathF.Max(World.Dt, emit.Interval);
         }
+    }
+
+    /// <summary>제자리에 선 부모가 지금 쏠 쪽(<c>EmitDef.Aimed</c>). 세울 때 정해 두면 그새 다가온 적을 비켜 간다. 새로 고르는 적은 앞쪽에서만 — 뒤로 돌면 전류가 주인공을 지난다.</summary>
+    private static float AimDeg(World world, Projectile p, EmitDef emit)
+    {
+        if (!world.Enemies.TryGet(p.Target, out var e) || !e.IsTargetable)
+        {
+            e = null;
+            var best = float.PositiveInfinity;
+            var n = Targetings.Candidates(world, p.Pos, emit.Projectile.Def.Range ?? 400f, out var near);
+            for (var i = 0; i < n; i++)
+            {
+                var other = world.Enemies[near[i]];
+                var (to, d) = (other.Pos - p.Pos, Vector2.DistanceSquared(other.Pos, p.Pos));
+                if (!other.IsTargetable || d >= best || to.X * p.Vel.X + to.Y * p.Vel.Y * 4f <= 0f || world.Nav is { } nav && !nav.ProjectileLineClear(p.Pos, other.Pos)) continue;
+                (e, best) = (other, d);
+            }
+        }
+        var line = e is not null && Vector2.DistanceSquared(e.Pos, p.Pos) > 1f ? e.Pos - p.Pos : p.Vel;
+        return MathF.Atan2(line.Y, line.X) / MathX.DegToRad;
     }
 
     /// <summary><paramref name="count"/> 개를 같은 간격으로(시작 각 <paramref name="startDeg"/>). 자식은 다음 틱부터 움직이고 다시 뿌리지 않는다.</summary>

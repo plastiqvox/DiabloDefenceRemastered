@@ -409,6 +409,10 @@
                       "scale": 4
                   },
                   {
+                      "path": "own/icons/skills/lightning_sentry.png",
+                      "scale": 4
+                  },
+                  {
                       "path": "own/icons/skills/blessed_hammer.png",
                       "scale": 4
                   },

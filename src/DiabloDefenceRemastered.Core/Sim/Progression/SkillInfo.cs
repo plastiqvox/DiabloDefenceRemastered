@@ -59,6 +59,11 @@ public static class SkillInfo
             if (def.Projectile?.Def.Emit is { } emit)
                 lines.Add($"파편 하나당 최대 {emit.Projectile.Def.Pierce}마리 관통");
         }
+        if (def.Pattern == "sentry")
+        {
+            lines.Add($"구체 {SentryPattern.Orbs}개를 그 자리에 세우고 {def.Base["launch_interval"].ToString("0.##", Inv)}초마다 하나씩 방전");
+            lines.Add("가까운 적에게 일직선 관통 · 구체마다 1발");
+        }
         if (def.Projectile?.Def is { Zap: { } zap } ball)
         {
             lines.Add($"지나가며 {zap.Interval.ToString("0.##", Inv)}초마다 가까운 적 {zap.Targets}마리에게 방전");

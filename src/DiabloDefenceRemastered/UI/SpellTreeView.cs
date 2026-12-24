@@ -427,6 +427,7 @@ internal sealed class SpellTreeView
         "meteor" => "운석을 떨어뜨려 땅을 불태웁니다.",
         "charged_bolt" => "여러 갈래의 전기가 땅을 타고 퍼집니다.",
         "lightning" => "굽이치는 번개가 적을 관통합니다.",
+        "lightning_sentry" => "앞에 세운 구체 셋이 제자리에서 차례로 한 발씩 전류를 쏩니다.",
         "chain_lightning" => "번개가 주변의 다른 적에게 옮겨갑니다.",
         "nova" => "주위로 전기 고리가 퍼져 나갑니다.",
         "ball_lightning" => "천천히 나아가는 전류 뭉치가 둘레 적을 지지다 터집니다.",

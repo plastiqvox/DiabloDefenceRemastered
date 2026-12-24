@@ -27,13 +27,13 @@ public interface IFirePattern
     bool HoldsCooldownWhileActive => false;
 }
 
-/// <summary>발사 패턴(homing·straight_explode·orbit·ricochet·fan·charged_bolt·nova·ground_pool·turret·meteor·spiral·curse·corpse_explosion·summon·stream·storm·ward·teleport). 등록 이름 = <see cref="IFirePattern.Id"/>.</summary>
+/// <summary>발사 패턴(homing·straight_explode·orbit·ricochet·fan·charged_bolt·nova·ground_pool·turret·meteor·spiral·curse·corpse_explosion·summon·stream·storm·ward·teleport·sentry). 등록 이름 = <see cref="IFirePattern.Id"/>.</summary>
 public static class FirePatterns
 {
     public static readonly IReadOnlyList<IFirePattern> All =
     [
         new HomingPattern(), new StraightExplodePattern(), new OrbitPattern(), new RicochetPattern(), new FanPattern(), new FanPattern("charged_bolt", wander: true), new IceBoltPattern(), new GroundPoolPattern(), new TurretPattern(),
-        new MeteorPattern(), new SpiralPattern(), new CursePattern(), new CorpseExplosionPattern(), new SummonPattern(), new StreamPattern(), new NovaPattern(), new StormPattern(), new WardPattern(), new TeleportPattern(),
+        new MeteorPattern(), new SpiralPattern(), new CursePattern(), new CorpseExplosionPattern(), new SummonPattern(), new StreamPattern(), new NovaPattern(), new StormPattern(), new WardPattern(), new TeleportPattern(), new SentryPattern(),
     ];
 
     public static IFirePattern Get(string id)
@@ -841,6 +841,54 @@ internal sealed class TurretPattern : IFirePattern
             hz.Facing = d;
             hz.AttackTick = world.Tick;
         }
+    }
+}
+
+/// <summary>
+/// 센트리(2026-12-24 사용자 "시전자 앞에 삼각형으로 동그란 구체를 소환하고 구체에서 일렬로 전기가 세 번 나가는 방식, 시전자가 이동해도 그 자리에", "세 번이 각 구에서 하나씩 나가는 거"):
+/// 주인공 앞 바닥에 투사체 셋을 정삼각형으로 세운다. 하나씩 차례로 <c>emit</c> 을 곧게 쏘고 사라진다. 주인공을 따라가지 않고, 쏘는 순간에 적을 다시 본다(<c>EmitDef.Aimed</c>).
+/// 자리·간격은 <c>base</c> 의 <c>place</c>(가운데까지 바닥 거리)·<c>size</c>(가운데에서 꼭짓점까지)·<c>launch_delay</c>(첫 발까지)·<c>launch_interval</c>(다음 구체까지)·<c>linger</c>(쏜 뒤 남는 초).
+/// </summary>
+internal sealed class SentryPattern : IFirePattern
+{
+    public const int Orbs = 3;
+    public string Id => "sentry";
+    public IReadOnlyList<string> LevelKeys { get; } = ["damage", "cooldown"];
+    public IReadOnlyList<string> NullableKeys { get; } = [];
+    public string? CountKey => null;
+    public IReadOnlyList<string> DurationKeys { get; } = [];
+
+    public bool Fire(World world, int slotIndex, ref WeaponSlot slot, in WeaponStats stats)
+    {
+        var def = slot.Def!;
+        var emit = FirePatterns.ProjectileOf(def).Emit ?? throw new InvalidOperationException($"무기 '{def.Id}' 의 투사체에 emit 이 없다");
+        var origin = world.Hero.Pos;
+        var point = Targetings.FacingPoint(world, origin, 1f);
+        var target = EntityId.None;
+        var aimed = FirePatterns.TargetingOf(def)?.Aim(world, origin, 0, out point, out target) == AimResult.Target;
+        var dir = FirePatterns.Dir(origin, point, world.Hero.Facing);
+        // 바닥은 화면 세로가 절반으로 눌려 보인다 — 바닥에서 정삼각형이 되게 펴서 놓고 다시 누른다
+        var ahead = Vector2.Normalize(new Vector2(dir.X, dir.Y * 2f));
+        var side = new Vector2(-ahead.Y, ahead.X);
+        var size = def.Base["size"];
+        var place = def.Base["place"];
+        // 코앞의 적은 구체가 넘어가지 않게 당겨 세운다(넘어가면 전류가 적 뒤에서 시작한다)
+        if (aimed) place = Math.Clamp(new Vector2(point.X - origin.X, (point.Y - origin.Y) * 2f).Length() - size, 0f, place);
+        for (var i = 0; i < Orbs; i++)
+        {
+            var (sin, cos) = MathF.SinCos(MathF.Tau * i / Orbs);
+            var at = ahead * (place + size * cos) + side * (size * sin);
+            var pos = origin + new Vector2(at.X, at.Y * 0.5f);
+            if (world.Nav is { } nav && !nav.ProjectileLineClear(origin, pos)) pos = Projectiles.ProjectilesSystem.LastClear(nav, origin, pos);
+            var first = def.Base["launch_delay"] + i * def.Base["launch_interval"];
+            var p = HeroShots.Spawn(world, slotIndex, def, stats with { Lifetime = first + (emit.Shots - 1) * emit.Interval + def.Base["linger"] }, pos, dir, 1e-2f);   // 속도는 보는 쪽만 남긴다
+            p.Motion = MotionKind.Straight;
+            p.NoHit = true;
+            p.RangeLeft = float.PositiveInfinity;
+            p.EmitTimer = first;
+            if (aimed) p.Target = target;
+        }
+        return true;
     }
 }
 

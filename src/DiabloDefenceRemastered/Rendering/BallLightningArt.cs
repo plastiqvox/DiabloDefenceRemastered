@@ -121,7 +121,7 @@ public sealed class BallLightningArt
     }
 
     /// <summary>가닥 하나의 박자: <paramref name="k"/> 번째 가닥이 지금 몇 번째 삶의 어디(0..1)인가.</summary>
-    private static uint Beat(uint seed, uint k, float time, float shortest, float longest, out float life)
+    internal static uint Beat(uint seed, uint k, float time, float shortest, float longest, out float life)
     {
         var own = StableHash.Of(seed, k, 3u);
         var period = float.Lerp(shortest, longest, StableHash.ToUnit(own));
@@ -216,7 +216,7 @@ public sealed class BallLightningArt
     }
 
     /// <summary>겉에서 튀어나와 떨어지는 불티 하나.</summary>
-    private static void Ember(LightningArcs arcs, uint seed, Vector2 center, float ground, float start, float speed, float age, float power)
+    internal static void Ember(LightningArcs arcs, uint seed, Vector2 center, float ground, float start, float speed, float age, float power)
     {
         var direction = Direction(MathF.Tau * StableHash.ToUnit(StableHash.Of(seed, 1u)));
         Vector2 At(float t) => center + direction * (start + speed * t) + new Vector2(0f, 120f * t * t);
@@ -306,5 +306,5 @@ public sealed class BallLightningArt
     private static Vector2 Direction(float angle) => new(MathF.Cos(angle), MathF.Sin(angle));
 
     /// <summary>바닥에 누운 방향(화면 세로는 절반).</summary>
-    private static Vector2 Flatten(float angle) => new(MathF.Cos(angle), MathF.Sin(angle) * 0.5f);
+    internal static Vector2 Flatten(float angle) => new(MathF.Cos(angle), MathF.Sin(angle) * 0.5f);
 }

@@ -43,6 +43,17 @@
       ]
     },
     {
+      "id": "lightning_sentry",
+      "kind": "spell",
+      "name": "라이트닝 센트리",
+      "source_size": 896,
+      "logical_size": 56,
+      "high_size": 224,
+      "low_sha256": "3308B550F84B171FD2ACFBCCDE4B59AD5FBBD8E939C4104ACAC26977D34D211B",
+      "high_sha256": "A578E6781E0222C89B11EA4CE2976363A31D49483BFB393EACE999D6F61700A5",
+      "source_script": "icon_sentry.mjs"
+    },
+    {
       "id": "ball_lightning",
       "kind": "spell",
       "name": "볼 라이트닝",

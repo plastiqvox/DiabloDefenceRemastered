@@ -66,6 +66,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private readonly List<FxEvent> _ballBursts = [];
     private LightningArcs? _arcsMesh;     // 번개의 심과 번짐(2026-12-24 — 벼락 줄기, 라이트닝·체인·차지드 볼트의 빛)
     private StormArt? _storm;             // 썬더 스톰 먹구름(2026-12-24)
+    private StormOrbs? _stormOrbs;        // 라이트닝 센트리의 폭풍 구체·방전(2026-12-24)
     private WindVolumeArt? _windVolume;   // 입체 회오리(2026-12-04 — 바람 주문, 없으면 WhirlwindArt 점 띠)
     /// <summary>셰이더 포탈(2026-12-02 사용자 "디아2 레저렉션·디아4 같은 포탈 — 안에 다른 차원", <see cref="PortalArt"/>). 못 읽으면 null(원화 그림).</summary>
     private PortalArt? _portal;
@@ -774,6 +775,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _windVolume = WindVolumeArt.TryLoad(device, _app.Log);
             _arcsMesh = LightningArcs.TryLoad(device, _app.Log);
             _storm = StormArt.TryLoad(device, _volumeFire?.NoiseVolume, _app.Log);
+            _stormOrbs = StormOrbs.TryLoad(device, _volumeFire?.NoiseVolume, _app.Log);
             _portal = PortalArt.TryLoad(device, _app.Log);
             Fx.LavaImpactId = _volumeFire is not null ? FireballArt.ImpactId : null;
             _blizzard = BlizzardArt.TryLoad(device, _app.Log);
@@ -2798,7 +2800,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                     IceCrystalArt.RootColor, k * k * (chip ? 0.16f : hit ? 0.30f : 0.50f), hit ? 24f : 15f));
                 continue;
             }
-            if (fx.Event.ProjectileId is "pj_chain_lightning" or "pj_lightning" or "pj_charged_bolt")
+            if (fx.Event.ProjectileId is "pj_chain_lightning" or "pj_lightning" or "pj_charged_bolt" or LightningSentryArt.BoltId)
             {
                 var chain = fx.Event.ProjectileId == "pj_chain_lightning";
                 var small = fx.Event.ProjectileId == "pj_charged_bolt";
@@ -2841,6 +2843,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         LightningCastArt.AddLight(f, _heroSet, (f.StageTick - 1 + _alphaInterp) * World.Dt);
         if (Art.Store.Load(LightningCastRibbon.MaterialFile) is not null)
             Fx.LightningBolts.AddLights(f, (f.StageTick - 1 + _alphaInterp) * World.Dt);
+        Fx.LightningSentry.AddLights(f, (f.StageTick - 1 + _alphaInterp) * World.Dt);
         // 불·전기·냉기는 전용 시전 효과가 비춘다. 나머지 원소는 기존 시전 점 빛을 사용한다.
         if (f.World.Hero is { Dead: false, SpellCast: > 0f, SpellCastTotal: > 0f } caster)
         {
@@ -2880,6 +2883,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             }
             if (NovaArt.IsTarget(p)) { NovaArt.AddLights(f, p, _alphaInterp); continue; }
             if (BallLightningArt.IsTarget(p)) { f.ShortLights.Add(BallLightningArt.Light(p, pl, _alphaInterp)); continue; }
+            if (LightningSentryArt.IsTarget(p)) { f.ShortLights.Add(LightningSentryArt.Light(p, pl, _alphaInterp)); continue; }
             if (FrostNovaArt.IsRing(p)) { FrostNovaArt.AddLights(f, p, _alphaInterp); continue; }   // 고리 둘레 서리 빛(2026-12-03 — 고리 판정이 된 뒤)
             var modernFire = FireSpellArt.IsTarget(p.Def.Id);
             var modernInferno = _inferno is { Ready: true } && InfernoArt.IsTarget(p);
@@ -4176,7 +4180,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         foreach (var fx in Fx.Effects)
             if (fx.Event.Def.Procedural == BallLightningArt.BurstEffect) _ballBursts.Add(fx.Event);
         Fx.BallLightning.Build(_arcsMesh, w, _ballBursts, now, _alphaInterp);
-        foreach (var glow in Fx.BallLightning.Glows)
+        Fx.LightningSentry.Build(_stormOrbs, _arcsMesh, w, now, _alphaInterp);
+        foreach (var glow in Fx.BallLightning.Glows.Concat(Fx.LightningSentry.Glows))
             _additive.Add(new GlowDraw(prim.Light, lightSrc, new RectF(glow.Center.X - glow.HalfWidth, glow.Center.Y - glow.HalfHeight,
                 glow.Center.X + glow.HalfWidth, glow.Center.Y + glow.HalfHeight), glow.Color, glow.Alpha));
         Fx.Particles.ForEach(now, (pos, size, color, a, core) => Mote(prim, pos, size, color, a, core), (p, a) => { if (p.Size >= Particles.BoltSize) Bolt(p.P0, p.P0 + p.V, p.Seed, a); else Zigzag(p.P0, p.P0 + p.V, p.Seed, p.Color, a); });
@@ -4187,7 +4192,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         {
             if (p.Removed || p.Def.Light is not { Fx: LightFx.Arcs } pl) continue;
             if (NovaArt.IsTarget(p)) continue;
-            if (_arcsMesh is not null && BallLightningArt.IsTarget(p)) continue;
+            if (LightningSentryArt.IsTarget(p) || _arcsMesh is not null && BallLightningArt.IsTarget(p)) continue;
             if (lightningMaterial is not null && ProjectileTrace.Tracks(p)) continue;
             var c = StaffLaunch.Pos(p, _alphaInterp) - new Vector2(0f, pl.Height * 0.5f);
             var reach = MathF.Max(10f, p.Def.Radius * 2.2f) * (p.Scale > 0f ? p.Scale : 1f);
@@ -4323,6 +4328,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         var targetSize = new Int2(_worldRT!.Width, _worldRT.Height);
         var ribbonDepth = _room is not null ? _shaderLight?.NoShadowEffect(toTarget, targetSize) : null;
         _castLightning.Draw(batch.GraphicsDevice, toTarget, targetSize, ribbonDepth);
+        _stormOrbs?.Draw(batch.GraphicsDevice, toTarget, targetSize, _room is not null ? _arena?.Iso : null, _room is not null ? DepthRead : null, _shaderLight?.GroundRT, f.Camera, w.ViewSize);
         _arcsMesh?.Draw(batch.GraphicsDevice, toTarget, targetSize, _room is not null ? _arena?.Iso : null, _room is not null ? DepthRead : null);
         _graveSweep.Draw(batch.GraphicsDevice, toTarget, targetSize, ribbonDepth);
         _teleport.Draw(batch.GraphicsDevice, Fx.Effects, f, _alphaInterp, toTarget, targetSize, ribbonDepth);
@@ -4783,6 +4789,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _windVolume?.Dispose();
         _arcsMesh?.Dispose();
         _storm?.Dispose();
+        _stormOrbs?.Dispose();
         _ritualSigil?.Dispose();
         _portal?.Dispose();
         _blizzard?.Dispose();

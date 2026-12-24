@@ -145,6 +145,10 @@ public sealed record EmitDef
     public float Spin { get; init; } = 137.5f;
     public float DamageMul { get; init; } = 1f;
     public int EndCount { get; init; }
+    /// <summary>돌려 뿌리지 않고 쏘는 순간의 적에게 곧게 쏜다 — 부모가 노린 적, 쓰러졌으면 부모 앞쪽의 가장 가까운 적, 그것도 없으면 부모가 보는 쪽(2026-12-24 라이트닝 센트리).</summary>
+    public bool Aimed { get; init; }
+    /// <summary>뿌리는 횟수(0 = 부모가 끝날 때까지).</summary>
+    public int Shots { get; init; }
 }
 
 /// <summary>

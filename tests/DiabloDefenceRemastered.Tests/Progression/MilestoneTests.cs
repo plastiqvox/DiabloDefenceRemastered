@@ -53,6 +53,7 @@ public class MilestoneTests
         var start = Fresh();
         Assert.Contains("fireball", start);
         Assert.DoesNotContain("lightning", start);   // 2026-12-24 후보에서 뺌
+        Assert.Contains("lightning_sentry", start);
         Assert.Contains("chain_lightning", start);
         Assert.Contains("fire_wall", start);
         Assert.Contains("nova", start);

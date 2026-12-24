@@ -1,0 +1,25 @@
+// 라이트닝 센트리 — 키 주문, 서클 2(2026-12-24 사용자 "시전자 앞에 삼각형으로 동그란 구체를 소환하고 구체에서 일렬로 전기가 세 번 나가는 방식, 시전자가 이동해도 그 자리에", "세 번이 각 구에서 하나씩 나가는 거").
+// 구체 셋이 주인공 앞 바닥에 정삼각형으로 서서, 차례로 한 발씩 곧은 전류를 쏘고 사라진다. 전류는 적을 모두 관통하고 벽에서 멈춘다.
+// 구체는 쏘는 순간에 노린 적(쓰러졌으면 앞쪽의 가장 가까운 적)을 다시 본다(emit.aimed). 세울 때 노린 자리로만 쏘면 그새 다가온 적을 세 발이 다 비켜 갔다.
+// 그림은 LightningSentryArt·StormOrbs 와 StormOrb.fx(그림 파일 없음 — 코드로만). 아이콘 skill_icon_lightning_sentry 도 직접 그린 것.
+{
+  "weapons": [
+    { "id": "lightning_sentry", "circle": 2, "element": "lightning", "name": "라이트닝 센트리", "icon": {"sprite": "skill_icon_lightning_sentry"}, "cast_clip": "cast_lightning", "mana_cost": 18, "cast_time": 0.3,
+      "pattern": "sentry", "targeting": { "type": "locked", "radius": 480 }, "projectile": "pj_sentry_orb",
+      "max_level": 8,
+      "base": { "place": 68, "size": 45, "launch_delay": 0.34, "launch_interval": 0.26, "linger": 0.24, "knockback": 12 },
+      "levels": {
+        "damage":   [22, 25, 29, 34, 40, 46, 54, 64],
+        "cooldown": [3.2, 3.2, 3.0, 3.0, 2.8, 2.8, 2.6, 2.4] } }
+  ],
+  "projectiles": [
+    { "id": "pj_sentry_orb",
+      "radius": 8, "turn_rate": 0, "lifetime": 2, "blocked_by_obstacles": true, "pierce": 1,
+      "emit": { "projectile": "pj_sentry_bolt", "interval": 1, "count": 1, "aimed": true, "shots": 1 },
+      "light": { "fx": "arcs", "color": [120, 175, 255], "radius": 130, "intensity": 0.24, "height": 30 } },
+    { "id": "pj_sentry_bolt",
+      "radius": 10, "speed": 3600, "turn_rate": 0, "range": 430, "blocked_by_obstacles": true, "pierce": 999,
+      "hit_effect": "fx_lightning_arc_hit",
+      "light": { "fx": "arcs", "color": [150, 190, 255], "radius": 130, "intensity": 0.7, "height": 30 } }
+  ]
+}

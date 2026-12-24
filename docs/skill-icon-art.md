@@ -13,6 +13,10 @@
 
 `ball_lightning`은 이미지 생성 없이 코드로 그렸다. 노바 아이콘의 먹빛 모서리만 남기고 가운데에 엉킨 전류 뭉치와 사방으로 뻗는 전류를 896px로 그린 뒤 224px·56px로 줄였다. 그리는 스크립트는 `G:/Workspace/art-previews/DiabloDefenceRemastered/ball-lightning-icon-1224/icon_ball.mjs`에 보관한다. `manifest.json`에는 원화 시트와 `crop` 대신 `source_script`를 적는다.
 
+### 라이트닝 센트리 (2026-12-24)
+
+`lightning_sentry`도 같은 방법으로 그렸다. 삼각형으로 선 구체 셋과 거기서 나란히 뻗는 전류 세 줄이다. 스크립트는 `G:/Workspace/art-previews/DiabloDefenceRemastered/lightning-sentry-icon-1224/icon_sentry.mjs`에 보관한다.
+
 ## 이전 제작 기록 (2026-12-06)
 
 주문39종, 패시브14종, HUD 순간이동1종을 자체 제작 아이콘으로 교체했다. `offered:false`인 주문도 포함한다. 아이콘을 그리지 않는 직업 특성·아이템·보상 아이콘은 범위에 포함하지 않는다.

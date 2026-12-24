@@ -24,6 +24,11 @@
     "generator": "built-in imagegen"
   },
   {
+    "id": "lightning_sentry",
+    "source": "icon_sentry.mjs",
+    "generator": "code (2026-12-24, 구체 셋과 전류 세 줄 그리기 — 이미지 생성 없음)"
+  },
+  {
     "id": "ball_lightning",
     "source": "icon_ball.mjs",
     "generator": "code (2026-12-24, 전류 뭉치 그리기 — 이미지 생성 없음)"

@@ -56,6 +56,24 @@
       ]
     },
     {
+      "id": "skill_icon_lightning_sentry",
+      "source": "grid",
+      "file": "own/icons/skills/lightning_sentry.png",
+      "sheet": [
+        56,
+        56
+      ],
+      "frame": [
+        56,
+        56
+      ],
+      "color_key": null,
+      "origin": [
+        28,
+        28
+      ]
+    },
+    {
       "id": "skill_icon_blessed_hammer",
       "source": "grid",
       "file": "own/icons/skills/blessed_hammer.png",

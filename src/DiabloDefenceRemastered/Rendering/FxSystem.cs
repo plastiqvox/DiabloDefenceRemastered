@@ -109,6 +109,7 @@ public sealed class FxSystem : IWorldBound
         {
             Reactions.Arc(trace.To, now);
             if (trace.Def.Id == "pj_charged_bolt") ChargedBolts.Add(trace);
+            else if (trace.Def.Id == LightningSentryArt.BoltId) LightningSentry.Add(trace);   // 바닥 그을음은 남기지 않는다 — 한 시전의 세 줄이 같은 적 앞에서 겹쳐 검은 띠가 된다
             else
             {
                 LightningBolts.Add(trace);
@@ -119,6 +120,7 @@ public sealed class FxSystem : IWorldBound
         LightningBolts.Expire(now);
         ChargedBolts.Expire(now);
         BallLightning.Expire(now);
+        LightningSentry.Expire(now);
         foreach (ref readonly var e in buffer.Effects.AsSpan())
         {
             AddEffect(e);
@@ -211,6 +213,7 @@ public sealed class FxSystem : IWorldBound
     public LightningBoltArt LightningBolts { get; } = new();
     public ChargedBoltArt ChargedBolts { get; } = new();
     public BallLightningArt BallLightning { get; } = new();
+    public LightningSentryArt LightningSentry { get; } = new();
 
     /// <summary>같은 세기 이하의 번개 섬광 사이 최소 간격(틱 — 0.45초). 더 센 주문은 즉시 덮는다.</summary>
     public const int FlashGapTicks = 27;
@@ -229,7 +232,7 @@ public sealed class FxSystem : IWorldBound
         "charged_bolt" => (0.18f, 0.35f),
         "teleport" => (0.32f, 0.5f),   // 이동 직후에도 착지한 곳의 바닥과 적을 구분할 수 있게 한다.
         "lightning" => (0.55f, 0.75f),
-        "ball_lightning" => (0.35f, 0.5f),   // 센 빛은 뭉치가 날아가며 낸다
+        "ball_lightning" or "lightning_sentry" => (0.35f, 0.5f),   // 센 빛은 뭉치와 구체가 따로 낸다
         "chain_lightning" => (0.90f, 1f),
         _ => (Math.Clamp(0.55f + 0.1f * weapon.Circle, 0.6f, 1f), 1f),
     };
@@ -274,6 +277,7 @@ public sealed class FxSystem : IWorldBound
         LightningBolts.Clear();
         ChargedBolts.Clear();
         BallLightning.Clear();
+        LightningSentry.Clear();
         Particles.Clear();
     }
 

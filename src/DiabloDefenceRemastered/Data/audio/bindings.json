@@ -12,6 +12,7 @@
       "lightning":       { "fire": "snd_lightning" },
       "teleport":        { "fire": "snd_lightning" },
       "chain_lightning": { "fire": "snd_lightning" },
+      "lightning_sentry": { "fire": "snd_cbolt" },   // 2026-12-24 — 세울 때. 쏠 때는 pj_sentry_bolt
       "ball_lightning":  { "fire": "snd_cbolt" },   // 2026-12-24 — 지질 때는 fx_lightning_arc_hit, 끝 터짐은 fx_ball_burst
       "nova":            { "fire": "snd_d2_nova" },   // 전기 고리 생성 순간 전기 노바 소리
       "fire_wall":       { "fire": "snd_fire_wall" },
@@ -60,6 +61,7 @@
       // 바닥 반동과 착탄을 별도로 들려주는 두 냉기 주문.
       "pj_ice_blast":     { "bounce": "snd_cold_blast_bounce", "impact": "snd_cold_blast_break" },
       "pj_glacial_spike": { "impact": "snd_cold_spike_rise" },
+      "pj_sentry_bolt":   { "fire": "snd_sentry_bolt" },
       "pj_enemy_arrow": { "fire": "snd_d2_bfire" },
       "pj_fire_arrow":  { "fire": "snd_bfire" },
       "pj_boss_fireball": { "fire": "snd_boss_fireball" },
