@@ -182,7 +182,7 @@ public sealed class BlizzardArt : IDisposable
             if (copied) _mesh.CopyScene(batch, scene!);
             if (copied && pixel is not null && _frosts.Count > 0)
             {
-                _mesh.BeginFrost(batch, world, size, ground, camera, viewSize);
+                _mesh.BeginFrost(batch, world, size, ground, camera, viewSize, now);
                 foreach (var f in _frosts)
                 {
                     var age = now - f.Born;
@@ -407,7 +407,7 @@ public sealed class BlizzardArt : IDisposable
                 else mesh.AddCrystal(tip, axis, 0.25f + 0.60f * R(5) * R(5), 0.009f + 0.008f * R(6), 3, seed, angle, 0.7f * alpha, prism: false);
             }
         }
-        mesh.Draw(device, toClip, iso, depth, CrystalGlow, groundY, camera, viewSize, scene);
+        mesh.Draw(device, toClip, iso, depth, CrystalGlow, groundY, camera, viewSize, scene, _frostNow);
     }
 
     /// <summary>낙하 진행(0..1 시간 → 길 비율) — 3D 는 조금씩 빨라짐(원화는 원화 자체 움직임이라 김도 고르게).</summary>

@@ -5,7 +5,7 @@ using Matrix = Microsoft.Xna.Framework.Matrix;
 namespace DiabloDefenceRemastered.Rendering;
 
 /// <summary>
-/// 3D 방의 냉기 결정. 미늘 돋은 얼음 화살, 튀며 구르는 얼음덩이, 가시 박힌 오브, 바닥에서 솟는 얼음 기둥(2026-12-24 스킬 아이콘의 모양과 색에 맞춤).
+/// 3D 방의 냉기 결정. 고드름 가시 볼트, 튀며 구르는 얼음덩이, 가시 박힌 오브, 바닥에서 솟는 얼음 기둥(2026-12-24 스킬 아이콘의 모양과 색에 맞춤).
 /// 파편과 가시가 바깥까지 닿는 시간은 <see cref="IceBurst"/>의 판정과 맞추고, 솟은 결정은 판정이 끝난 뒤에도 잠깐 서 있다가 바닥으로 꺼진다.
 /// 3D를 쓸 수 없으면 원화로 그린다.
 /// </summary>
@@ -177,9 +177,9 @@ public sealed class IceCrystalArt : IDisposable
             var (s, c) = MathF.SinCos(angle - MathF.PI / 4f);
             // 큰 가시는 드물고 곧게, 잔가시는 많고 바깥으로 눕는다.
             var size = R(3) * R(3) * R(4);
-            var axis = Vector3.Normalize(new Vector3(c, s, 0.75f + 1.1f * R(2) + 1.3f * size));
-            var length = 0.26f + 0.24f * R(5) + 0.95f * size;
-            Erupt(IceShardMesh.ToIso(iso, wave.Center + NovaWave.Offset(r, angle), 0f), axis, length, 0.030f + length * 0.105f, age, hold, seed, size > 0.18f ? 2 : 0);
+            var axis = Vector3.Normalize(new Vector3(c, s, 1.15f + 1.2f * R(2) + 1.5f * size));
+            var length = 0.42f + 0.40f * R(5) + 1.45f * size;
+            Erupt(IceShardMesh.ToIso(iso, wave.Center + NovaWave.Offset(r, angle), 0f), axis, length, 0.034f + length * 0.080f, age, hold, seed, size > 0.18f ? 2 : 0);
             _any = true;
         }
     }
@@ -205,22 +205,24 @@ public sealed class IceCrystalArt : IDisposable
         switch (p.Def.Id)
         {
             case "pj_ice_bolt":
-                Arrow(center, dir, side, 1.25f * scale, 0.085f * scale, seed, age * 5f, fade);
+                Thorn(center, dir, side, scale, seed, age * 2.2f, fade);
                 break;
             case "pj_ice_blast":
             {
-                // 각진 얼음덩이에 부러진 결정이 박혀 있다. 바닥에 튀면 각속도가 커지고 접점에서 조각이 떨어진다.
+                // 거칠게 떼어 낸 얼음덩이(2026-12-24 사용자 "덩어리 모양이 이질적"). 큰 덩이에 작은 덩이 몇이 엉겨 붙어 윤곽이 고르지 않다.
+                // 뾰족한 결정을 박으면 철퇴로 보인다. 바닥에 튀면 각속도가 커지고 접점에서 조각이 떨어진다.
                 var since = age - p.Duration * IceBurst.Bounce;
                 var spin = age * 8f + Math.Max(0f, since) * 9f;
                 var roll = dir * MathF.Cos(spin) - Vector3.UnitZ * MathF.Sin(spin);
                 var up = Vector3.Cross(roll, side);
-                _mesh.AddRock(center, roll, 0.29f * scale, 0.20f, seed, 0f, fade, core: false);
-                for (uint i = 0; i < 9; i++)
+                _mesh.AddChunk(center, roll, side, 0.44f * scale, seed, fade);
+                for (uint i = 0; i < 4; i++)
                 {
-                    var a = i * 2.39996f;
-                    var axis = Vector3.Normalize(roll * (R(i + 10) * 2f - 1f) + side * MathF.Sin(a) + up * MathF.Cos(a));
-                    var length = (0.34f + R(i + 30) * 0.30f) * scale;
-                    _mesh.AddCrystal(center + axis * (0.16f * scale + length * 0.72f), axis, length, (0.055f + 0.05f * R(i + 50)) * scale, 5, StableHash.Of(seed, i), a, fade, prism: true);
+                    var a = i * 2.39996f + R(i + 10) * 1.2f;
+                    var lean = R(i + 20) * 1.5f - 0.75f;
+                    var out3 = Vector3.Normalize(roll * lean + side * MathF.Sin(a) + up * MathF.Cos(a));
+                    var size = (0.15f + 0.13f * R(i + 30)) * scale;
+                    _mesh.AddChunk(center + out3 * ((0.24f + 0.10f * MathF.Abs(lean)) * scale), Vector3.Normalize(out3 + roll * 0.8f), Vector3.Cross(out3, roll), size, StableHash.Of(seed, i, 15u), fade, center, 0.31f * scale);
                 }
                 if (since is >= 0f and < 0.24f)
                 {
@@ -258,7 +260,7 @@ public sealed class IceCrystalArt : IDisposable
                 var u = Vector3.Normalize(Vector3.Cross(pole, Vector3.UnitX));
                 var w = Vector3.Cross(pole, u);
                 Vector3 Around(float angle) => u * MathF.Cos(angle) + w * MathF.Sin(angle);
-                _mesh.AddRock(center, pole, radius, 0.09f, seed, spin, fade, core: true);
+                _mesh.AddCore(center, pole, radius, 0.09f, seed, spin, fade);
                 for (uint i = 0; i < 18; i++)
                 {
                     var z = 1f - (i + 0.5f) / 9f;
@@ -285,20 +287,43 @@ public sealed class IceCrystalArt : IDisposable
             default:
                 return false;
         }
-        if (p.Motion is MotionKind.IceLob or MotionKind.Straight && p.Def.Id is "pj_ice_blast" or "pj_glacial_spike" or "pj_ice_bolt")
+        if (p.Def.Id == "pj_ice_bolt")
         {
-            // 지나간 길에 남는 얼음 바늘
-            var needles = p.Def.Id == "pj_ice_bolt" ? 5u : 14u;
-            var flown = p.Def.Id == "pj_ice_bolt" ? age - p.BoltDelay : age;
-            for (uint i = 0; i < needles; i++)
+            Drip(center - dir * (0.10f * scale) - Vector3.UnitZ * (0.09f * scale), age, p.BoltDelay, StableHash.Of(seed, 1u, 13u), fade);
+            Drip(center + dir * (0.26f * scale) - Vector3.UnitZ * (0.05f * scale), age, p.BoltDelay, StableHash.Of(seed, 2u, 13u), fade);
+            // 부러진 꼬리에서 떨어지는 부스러기. 꼬리 바로 뒤에 몰려 있다가 뒤로 갈수록 성기고 작아진다.
+            var flown = age - p.BoltDelay;
+            for (uint i = 0; i < 16; i++)
+            {
+                var t = (age * (3.4f + 1.6f * R(i + 50)) + R(i + 61)) % 1f;
+                var back = 0.44f + 0.85f * t * t;
+                if (flown * v.Length() / 40f < back) continue;   // 아직 떠 있거나 막 쏜 탄은 뒤에 길이 없다
+                var (s, c) = MathF.SinCos(i * 2.39996f + R(i + 40));
+                var at = center - dir * (back * scale) + (side * s + Vector3.UnitZ * c) * ((0.05f + 0.10f * t) * R(i + 30) * scale) - Vector3.UnitZ * (0.10f * t * t);
+                var axis = Vector3.Normalize(dir + (side * c - Vector3.UnitZ * s) * (0.4f + 1.4f * R(i + 20)));
+                var size = (0.07f + 0.15f * R(i + 74) * R(i + 74)) * (1f - 0.55f * t) * scale;
+                _mesh.AddChip(at, axis, size, size * (0.30f + 0.25f * R(i + 90)), StableHash.Of(seed, i, 9u), i * 1.7f + age * 6f, 0.95f * fade * (1f - t * t), white: 1.1f);
+            }
+        }
+        if (p.Motion is MotionKind.IceLob or MotionKind.Straight && p.Def.Id is "pj_ice_blast" or "pj_glacial_spike")
+        {
+            // 지나간 길에 남는 얼음 바늘과 부스러기
+            for (uint i = 0; i < 14; i++)
             {
                 var t = (age * 6f + R(i + 61)) % 1f;
                 var lag = t * 0.16f;
-                if (flown < lag) continue;
+                if (age < lag) continue;
                 var z = p.Motion == MotionKind.IceLob ? LobHeight(p, age - lag) : height;
                 var at = IceShardMesh.ToIso(iso, StaffLaunch.Pos(p, interpolation) - v * lag, z);
                 var angle = i * 2.4f + age * 4f;
-                at += (side * MathF.Sin(angle) + Vector3.UnitZ * MathF.Cos(angle)) * ((needles == 5u ? 0.02f : 0.08f) + t * (needles == 5u ? 0.09f : 0.21f));
+                at += (side * MathF.Sin(angle) + Vector3.UnitZ * MathF.Cos(angle)) * (0.08f + t * 0.21f);
+                if (p.Motion == MotionKind.IceLob)
+                {
+                    // 덩이에서 떨어진 부스러기는 구르며 처진다
+                    var crumb = (0.05f + 0.12f * R(i + 74) * R(i + 74)) * scale;
+                    _mesh.AddChip(at - Vector3.UnitZ * (0.5f * Gravity * lag * lag), Vector3.Normalize(dir * MathF.Cos(angle * 2f) + Vector3.UnitZ * MathF.Sin(angle * 2f)), crumb, crumb * (0.30f + 0.25f * R(i + 90)), seed + i, angle, fade * (1f - t), white: 1f);
+                    continue;
+                }
                 _mesh.AddCrystal(at, dir, 0.10f + R(i + 74) * 0.30f, 0.018f + 0.012f * R(i + 90), 4, seed + i, angle, 0.8f * fade * (1f - t), prism: false);
             }
         }
@@ -332,10 +357,10 @@ public sealed class IceCrystalArt : IDisposable
             var at = fx.Pos + new Vector2(c, 0.5f * s) * (fx.Radius * fraction);
             if (t < 0f || nav is not null && !nav.ProjectileLineClear(fx.Pos, at)) continue;
             var radial = Vector3.Normalize(new Vector3(c + s, s - c, 0f));
-            var length = pillar ? 1.45f + 0.75f * R(3) - 0.2f * i : (1.05f - 0.60f * fraction) * (0.65f + 0.70f * R(3));
+            var length = pillar ? 2.20f + 1.00f * R(3) - 0.25f * i : (1.60f - 0.90f * fraction) * (0.65f + 0.70f * R(3));
             var axis = Vector3.Normalize(Vector3.UnitZ + radial * (pillar ? 0.10f + 0.16f * R(5) : 0.16f + fraction * 0.55f));
             var hold = 0.62f - 0.20f * fraction + 0.12f * R(6);
-            if (!Erupt(IceShardMesh.ToIso(iso, at, 0f), axis, length, 0.022f + length * (pillar ? 0.115f : 0.120f), t, hold, seed, pillar ? 5 : R(7) < 0.55f ? 2 : 1)) continue;
+            if (!Erupt(IceShardMesh.ToIso(iso, at, 0f), axis, length, 0.026f + length * (pillar ? 0.090f : 0.096f), t, hold, seed, pillar ? 5 : R(7) < 0.55f ? 2 : 1)) continue;
             Roots.Add((at, 16f + 13f * length, 0.20f * (1f - Smooth((t - hold) / 0.2f))));
         }
     }
@@ -502,13 +527,63 @@ public sealed class IceCrystalArt : IDisposable
             var big = i % 5 == 0;
             var len = (big ? 0.24f + 0.16f * P(9) : 0.05f + 0.15f * P(9) * P(9)) * size;
             var shrink = age < land ? 1f : MathF.Max(0.35f, 1f - (age - land) / life);
-            _mesh.AddChip(center, axis, len * shrink, len * (big ? 0.34f : 0.22f + 0.16f * P(10)) * shrink, pk, theta, fade);
+            if (big) _mesh.AddChunk(center, axis, Vector3.Cross(spinA, spinB), len * 0.46f * shrink, pk, fade);
+            else _mesh.AddChip(center, axis, len * shrink, len * (0.22f + 0.16f * P(10)) * shrink, pk, theta, fade);
         }
     }
 
     /// <summary>
-    /// 얼음 화살(<paramref name="center"/> 중심, 끝이 날아가는 쪽): 가는 대, 넓은 촉, 뒤로 젖혀진 미늘. 스킬 아이콘의 화살과 같은 짜임이다.
+    /// 아이스 볼트: 원화처럼 앞이 길게 빠지고 꼬리 쪽이 굵은 고드름 가시(2026-12-24 사용자 "화살은 이질감, 원본 가시 모양에 자연스러운 불규칙").
+    /// 탄마다 길이·굵기·휨이 다르고, 셋에 하나쯤은 작은 가시가 몸에 파묻혀 턱이 진다. 곁가시가 벌어지면 다시 화살 미늘이나 집게로 보인다.
     /// </summary>
+    private void Thorn(Vector3 center, Vector3 dir, Vector3 side, float scale, uint seed, float spin, float alpha)
+    {
+        float R(uint salt) => StableHash.ToUnit(StableHash.Of(seed, salt, 11u));
+        var length = (0.94f + 0.30f * R(1)) * scale;
+        var radius = (0.112f + 0.040f * R(2)) * scale;
+        var tip = center + dir * (length * 0.5f);
+        spin += R(3) * MathF.Tau;
+        _mesh.AddThorn(tip, dir, length, radius, seed, spin, alpha);
+        if (R(4) > 0.38f) return;
+        var (s, c) = MathF.SinCos(spin);
+        var off = side * s + Vector3.UnitZ * c;
+        var size = length * (0.34f + 0.16f * R(5));
+        var axis = Vector3.Normalize(dir + off * (0.03f * R(6)));
+        var root = tip - dir * (length * (0.84f + 0.08f * R(7))) + off * (radius * 0.42f);
+        _mesh.AddThorn(root + axis * size, axis, size, radius * (0.46f + 0.18f * R(8)), StableHash.Of(seed, 12u), spin, alpha);
+    }
+
+    /// <summary>
+    /// 떠 있는 결정의 배에 맺혔다가 떨어지는 물방울. 바닥에 닿으면 잘게 튄다. <paramref name="until"/>(쏘는 때) 전에 바닥까지 갈 수 있을 때만 맺힌다.
+    /// </summary>
+    private void Drip(Vector3 from, float age, float until, uint seed, float alpha)
+    {
+        const float hang = 0.26f, splash = 0.16f;
+        float R(uint salt) => StableHash.ToUnit(StableHash.Of(seed, salt));
+        var fall = MathF.Sqrt(2f * MathF.Max(0f, from.Z) / Gravity);
+        var span = hang + fall + splash;
+        var t = age - 0.12f - 0.55f * R(1);
+        if (t < 0f || t >= span || age - t + span > until) return;
+        var size = 0.75f + 0.5f * R(2);
+        if (t < hang + fall)
+        {
+            var swell = Smooth(t / hang);
+            var drop = MathF.Max(0f, t - hang);
+            var length = (0.030f + 0.030f * swell + 0.055f * MathF.Min(1f, drop * 4f)) * size;   // 빨라질수록 길어진다
+            var top = from - Vector3.UnitZ * (0.5f * Gravity * drop * drop);
+            _mesh.AddCrystal(top, Vector3.UnitZ, length, 0.016f * size * (0.4f + 0.6f * swell), 6, seed, 0f, alpha, prism: false);
+            return;
+        }
+        var s = (t - hang - fall) / splash;
+        for (uint i = 0; i < 5; i++)
+        {
+            var (sin, cos) = MathF.SinCos(i * MathF.Tau / 5f + R(3) * MathF.Tau);
+            var at = new Vector3(from.X, from.Y, 0.02f) + new Vector3(cos, sin, 0f) * (0.20f * s * (0.6f + 0.4f * R(4 + i))) + Vector3.UnitZ * (0.5f * s * (1f - s) * (0.4f + 0.6f * R(10 + i)));
+            _mesh.AddCrystal(at, Vector3.UnitZ, 0.030f * size, 0.010f * size, 4, seed + i, 0f, alpha * (1f - s), prism: false);
+        }
+    }
+
+    /// <summary>글레이셜 스파이크 다발의 심(<paramref name="center"/> 중심, 끝이 날아가는 쪽): 가는 대, 넓은 촉, 뒤로 젖혀진 미늘.</summary>
     private void Arrow(Vector3 center, Vector3 dir, Vector3 side, float length, float radius, uint seed, float spin, float alpha)
     {
         var tip = center + dir * (length * 0.5f);
@@ -543,12 +618,12 @@ public sealed class IceCrystalArt : IDisposable
         var size = new Int2(target.Width, target.Height);
         if (_frosts.Count > 0)
         {
-            _mesh.BeginFrost(batch, world, size, ground, camera, viewSize);
+            _mesh.BeginFrost(batch, world, size, ground, camera, viewSize, _now);
             foreach (var f in _frosts)
                 if (_now > f.Born) _mesh.Frost(batch, pixel, f.At, f.Radius, (_now - f.Born) / f.Life, 1f, StableHash.ToUnit(f.Key));
             IceShardMesh.EndFrost(batch);
         }
-        _mesh.Draw(batch.GraphicsDevice, world * Matrix.CreateOrthographicOffCenter(0, size.X, size.Y, 0, 0, -1), iso, depth, 0.8f, ground, camera, viewSize, scene: true);
+        _mesh.Draw(batch.GraphicsDevice, world * Matrix.CreateOrthographicOffCenter(0, size.X, size.Y, 0, 0, -1), iso, depth, 0.8f, ground, camera, viewSize, scene: true, _now);
     }
 
     public void Dispose() => _mesh.Dispose();
