@@ -176,14 +176,11 @@ internal static class DataRules
 
         private void HeroClass(HeroClassDef h)
         {
-            if (h.StartGuard is { IsBound: true } guard && !guard.Def.Guard)
-                Err("hero_classes", h.Id, ".start_guard", $"{guard.Id} 는 방패가 아니다");
             // 시작 무기는 비어도 된다(2026-11-28 — 마법사는 주문 없이 시작 마법서 rules.rooms.start_reward 로 첫 주문을 고름)
             for (var i = 0; i < h.StartWeapons.Count; i++)
             {
                 var w = h.StartWeapons[i];
                 if (!w.IsBound) continue;
-                if (w.Def.Guard) Err("hero_classes", h.Id, $".start_weapons[{i}]", $"방패 {w.Id} 는 start_guard 에 둔다");
                 if (!AllowsClass(w.Def.Classes, h.Id))
                     Err("hero_classes", h.Id, $".start_weapons[{i}]", $"시작 무기 {w.Id} 를 이 직업이 고를 수 없다(classes)");
                 if (!Covers(h.Requires, w.Def.Requires))

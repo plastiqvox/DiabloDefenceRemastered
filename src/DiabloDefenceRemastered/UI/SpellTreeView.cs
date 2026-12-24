@@ -367,12 +367,11 @@ internal sealed class SpellTreeView
         var box = new RectF(670, 79, 726, 135);
         Ui.Icon(c, _world.Defs, spell.Icon, box);
         Ui.Outline(c, box, school.Color);
-        c.Text(spell.Guard ? $"{school.Name}   /   방어" : $"{school.Name}   /   서클 {n.Circle}", new Vector2(740, 81), 13, school.Color);
+        c.Text($"{school.Name}   /   서클 {n.Circle}", new Vector2(740, 81), 13, school.Color);
         c.Text(spell.Name, new Vector2(740, 103), 19, Theme.Focus);
         c.Text(Description(spell.Id), new Vector2(670, 143), 13, Theme.Text);
         var state = data.Learned ? $"습득   Lv {data.Level}" : data.Available ? "보상 후보" : "잠김";
-        if (spell.Guard && data.Learned) state += $"   [{Hud.GuardKey}]";
-        else if (data.KeyIndex is >= 0 and < 4) state += $"   [{"QWER"[data.KeyIndex]}]";
+        if (data.KeyIndex is >= 0 and < 4) state += $"   [{"QWER"[data.KeyIndex]}]";
         c.Text(state, new Vector2(670, 166), 14, data.Learned ? Theme.Gold : Muted);
         Ui.Right(c, spell.Guard ? "마나 없음" : $"마나  {Core.Sim.Weapons.WeaponStats.ManaCost(spell, _world.Hero.Stats):0.#}", 914, 166, 14, new Rgb(135, 192, 255));
         for (var level = 1; level <= spell.MaxLevel; level++)

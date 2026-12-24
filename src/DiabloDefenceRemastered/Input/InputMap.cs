@@ -32,7 +32,7 @@ public sealed class InputMap
     /// <summary>
     /// 키 상태 둘(이번·앞)과 마우스로 프레임 하나를 만든다. 이동은 방향키(8방향, 대각선 정규화), 반대 키를 같이 누르면 그 축은 0.
     /// <para>2026-11-15 사용자 결정 "방향키로 이동하고 QWER ASDF 로 스킬": WASD 이동을 없애고 Q W E R = 액티브 칸 1~4(누르고 있는 동안 — <see cref="InputFrame.SpellsHeld"/>),
-    /// A 체력·S 마나·D 회복 물약(사용자 결정 "ASD 로 포션 단축키"), F 대상 바꾸기("다른 콘솔 게임처럼" — 처음엔 E, 그다음 S), Shift 달리기, Space 회피 대시. C 방패(2026-12-24).</para>
+    /// A 체력·S 마나·D 회복 물약(사용자 결정 "ASD 로 포션 단축키"), F 대상 바꾸기("다른 콘솔 게임처럼" — 처음엔 E, 그다음 S), Shift 달리기, Space 회피 대시.</para>
     /// </summary>
     public static void Map(InputFrame frame, KeyboardState keys, KeyboardState prev, bool leftDown, bool prevLeftDown, Point mouse, Point windowSize)
     {
@@ -75,7 +75,6 @@ public sealed class InputMap
         if (Hit(Keys.A)) pressed |= UiButtons.Drink;
         if (Hit(Keys.S)) pressed |= UiButtons.DrinkMana;
         if (Hit(Keys.D)) pressed |= UiButtons.DrinkRejuv;
-        if (Hit(Keys.C)) pressed |= UiButtons.Guard;
         var held = 0;
         if (keys.IsKeyDown(Keys.Q)) held |= 1;
         if (keys.IsKeyDown(Keys.W)) held |= 2;

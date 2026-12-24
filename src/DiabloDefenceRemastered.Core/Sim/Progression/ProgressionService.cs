@@ -315,7 +315,7 @@ public sealed class ProgressionService(World world) : IProgression
             Build.WeaponCandidates(world, pool, 0f, MathF.Max(1f, cards.NewWeapon), cap);
             // 판 시작 주문은 공격 주문만 — 저주(패턴 curse, 피해 없음)를 첫 주문으로 고르면 싸울 수단이 없다(2026-11-28 부터 시작 무기 없음).
             // 2026-11-18 육성 개편 1단계: 시체가 있어야 터지는 주문(패턴 corpse_explosion — 포이즌 익스플로전)도 뺀다(방 시작에 시체가 없어 못 쏨)
-            // 방패도 뺀다(공격 수단이 아니고, 하나는 처음부터 끼고 있다)
+            // 방패도 뺀다(공격 수단이 아니다)
             pool.RemoveAll(c => c.Kind != CardKind.NewWeapon || world.Defs.Weapons.Get(c.Id) is { Guard: true } or { Pattern: "curse" or "corpse_explosion" });
             return pool;
         }
@@ -364,7 +364,7 @@ public sealed class ProgressionService(World world) : IProgression
         var owned = new List<Element>(WeaponSlots.SlotCount);
         if (reward.Kind == RewardKind.Shrine && reward.Shrine is { ElementWeapons: not 0 })
         {
-            for (var i = 0; i < WeaponSlots.GuardSlot; i++)
+            for (var i = 0; i < WeaponSlots.SlotCount; i++)
                 if (Build.CanAdjustLevel(hero.Weapons[i])) owned.Add(hero.Weapons[i].Def!.Element);
             return owned.Count > 0 ? owned[Math.Min(owned.Count - 1, (int)(pick * owned.Count))] : null;
         }
@@ -374,7 +374,7 @@ public sealed class ProgressionService(World world) : IProgression
             if (CardElement(c) is { } e && !choices.Contains(e)) choices.Add(e);
         if (choices.Count == 0) return null;
         choices.Sort();
-        for (var i = 0; i < WeaponSlots.GuardSlot; i++)   // 누구나 들고 시작하는 방패의 원소로 문이 쏠리지 않게 주문만 본다
+        for (var i = 0; i < WeaponSlots.SlotCount; i++)
             if (hero.Weapons[i].Def is { } w && choices.Contains(w.Element)) owned.Add(w.Element);
         var chance = world.Defs.Rules.Rooms?.Rewards?.ElementOwnedChance ?? 0f;
         var from = roll < chance && owned.Count > 0 ? owned : choices;
@@ -466,7 +466,7 @@ public sealed class ProgressionService(World world) : IProgression
     {
         var hero = world.Hero;
         var seen = 0;
-        for (var i = 0; i < WeaponSlots.GuardSlot; i++)
+        for (var i = 0; i < WeaponSlots.SlotCount; i++)
             if (Build.CanAdjustLevel(hero.Weapons[i])) seen |= 1 << (int)hero.Weapons[i].Def!.Element;
         return System.Numerics.BitOperations.PopCount((uint)seen);
     }

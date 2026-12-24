@@ -98,12 +98,12 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
         var command = Decide(world);
         if (ShouldDrink(world)) command = command with { Buttons = command.Buttons | CommandButtons.Drink };
         if (ShouldDrinkMana(world)) command = command with { Buttons = command.Buttons | CommandButtons.DrinkMana };
-        var guard = ShouldGuard(world);
-        if (guard) command = command with { Buttons = command.Buttons | CommandButtons.Guard };
+        var guard = GuardButtons(world);
+        command = command with { Buttons = command.Buttons | guard };
         // 2026-11-29 소프트 타깃: 달아나며 싸워 바라보는 쪽이 적 반대라, 조준은 가장 가까운 적 쪽(사람의 오른쪽 스틱 자리)
         var aim = NearestEnemyDir(world, out var distanceSq);
         var escape = WarningEscape(world);
-        if (!guard && ShouldBlink(world, escape, out var blink))
+        if (guard == CommandButtons.None && ShouldBlink(world, escape, out var blink))
             return command with { Aim = aim, Move = blink, Buttons = command.Buttons | CommandButtons.Blink };
         if (escape.Dir != Vector2.Zero) command = command with { Move = escape.Dir };
         if (ShouldSprint(world, command.Move, escape, aim, distanceSq))
@@ -259,12 +259,22 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
     /// <summary>임박한 선·원 예고, 접근하는 탄, 저체력 포위 순으로 대시한다.</summary>
     public static bool ShouldBlink(World world, out Vector2 dir) => ShouldBlink(world, WarningEscape(world), out dir);
 
-    /// <summary>방패(2026-12-24): 라이트닝 실드는 탄이 닿기 직전, 프로스트 실드는 적이 붙었거나 탄이 곧 닿을 때.</summary>
-    private static bool ShouldGuard(World world)
+    /// <summary>지금 켤 방패의 주문 키(2026-12-24). 공격 주문(<see cref="SpellButtons"/>)과 따로 고른다.</summary>
+    private static CommandButtons GuardButtons(World world)
     {
         var hero = world.Hero;
-        if (world.Outcome != RunOutcome.Running || hero.BlinkInvulnTime > 0f || !Weapons.HeroGuard.Ready(hero)) return false;
-        var spark = hero.Weapons[WeaponSlots.GuardSlot].Def!.Pattern == Weapons.SparkShieldPattern.Name;
+        var buttons = CommandButtons.None;
+        if (world.Outcome != RunOutcome.Running || hero.BlinkInvulnTime > 0f) return buttons;
+        for (var i = 0; i < WeaponSlots.SlotCount; i++)
+            if (Weapons.HeroGuard.Ready(hero, i) && Weapons.WeaponsSystem.SpellIndex(hero, i) is >= 0 and var key
+                && ShouldGuard(world, hero.Weapons[i].Def!.Pattern == Weapons.SparkShieldPattern.Name)) buttons |= Weapons.WeaponsSystem.SpellButtons[key];
+        return buttons;
+    }
+
+    /// <summary>라이트닝 실드는 탄이 닿기 직전, 프로스트 실드는 적이 붙었거나 탄이 곧 닿을 때.</summary>
+    private static bool ShouldGuard(World world, bool spark)
+    {
+        var hero = world.Hero;
         foreach (var p in world.Projectiles.Items)
         {
             if (p.Removed || p.Faction != Faction.Enemy || p.Motion == MotionKind.Orbit) continue;
@@ -486,7 +496,7 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
         var lowHealth = hero.Hp < hero.MaxHp * .6f;
         var lowMana = LowMana(world);
         var elements = 0;
-        for (var i = 0; i < WeaponSlots.GuardSlot; i++)
+        for (var i = 0; i < WeaponSlots.SlotCount; i++)
             if (hero.Weapons[i].Def is { } spell) elements |= 1 << (int)spell.Element;
         bool Has(Element element) => (elements & (1 << (int)element)) != 0;
         var score = card.Id switch
@@ -831,7 +841,7 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
         for (var i = 0; i < WeaponSlots.SlotCount; i++)
         {
             ref readonly var slot = ref hero.Weapons[i];
-            if (slot.Def is not { } def) continue;
+            if (slot.Def is not { Guard: false } def) continue;
             // 채널 유지에는 최초 마나가 필요 없다. 키를 일찍 떼면 소진 대기 없이 짧은 재시전이 반복된다.
             if (hero.ChannelSlot != i && slot.Cooldown > 1e-5f) continue;
             if (slot.Pattern.Active && Weapons.FirePatterns.Of(def).HoldsCooldownWhileActive) continue;
@@ -863,7 +873,7 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
     private static bool TomeUseful(Hero hero)
     {
         var owned = 0;
-        for (var i = 0; i < WeaponSlots.GuardSlot; i++)
+        for (var i = 0; i < WeaponSlots.SlotCount; i++)
         {
             var w = hero.Weapons[i];
             if (w.IsEmpty) continue;

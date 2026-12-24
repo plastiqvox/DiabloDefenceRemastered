@@ -27,8 +27,6 @@ public class HeroTests
         var set = basic.SpriteSets[0] with { Id = sorc.Sprites.Id };
         sorc.Sprites.Bind(set);
         foreach (var r in sorc.StartWeapons) r.Bind(mm);
-        var guard = Assert.Single(RealData.Kind<WeaponDef>("weapons/frost_shield.json", "weapons"));
-        sorc.StartGuard!.Bind(guard);
         foreach (var r in sorc.Traits) r.Bind(realPassives.Single(p => p.Id == r.Id));
         foreach (var r in trait.Classes) r.Bind(sorc);
         var hero = Rule<HeroRulesDef>("hero");
@@ -37,7 +35,7 @@ public class HeroTests
         {
             Rules = basic.Rules with { Hero = hero, XpCurve = Rule<List<XpCurveSegment>>("xp_curve") },
             Sprites = basic.Sprites, SpriteSets = new DefTable<SpriteSetDef>([.. basic.SpriteSets.All, set]), Projectiles = basic.Projectiles,
-            Weapons = new DefTable<WeaponDef>([.. basic.Weapons.All, mm, guard]),
+            Weapons = new DefTable<WeaponDef>([.. basic.Weapons.All, mm]),
             Passives = new DefTable<PassiveDef>([.. basic.Passives.All.Where(p => !p.Trait), trait]),
             HeroClasses = new DefTable<HeroClassDef>([sorc]),
             Tilesets = basic.Tilesets, Maps = basic.Maps, Stages = basic.Stages, Enemies = basic.Enemies, Rewards = basic.Rewards, Pickups = basic.Pickups,
@@ -55,8 +53,7 @@ public class HeroTests
         Assert.Equal(100f, h.Hp);
         Assert.Equal(80f, h.Stats[StatKey.MoveSpeed]);
         Assert.Equal(80f, h.Stats[StatKey.PickupRadius]);   // v0.9 기획 4.1(60 → 80)
-        Assert.Equal(("frost_shield", 1), (h.Weapons[WeaponSlots.GuardSlot].Def?.Id, h.Weapons[WeaponSlots.GuardSlot].Level));   // 방패는 처음부터(2026-12-24)
-        for (var i = 0; i < WeaponSlots.GuardSlot; i++) Assert.True(h.Weapons[i].IsEmpty);   // 2026-11-28 자동 스킬 없이 시작 — 첫 키 주문은 시작 마법서
+        for (var i = 0; i < WeaponSlots.SlotCount; i++) Assert.True(h.Weapons[i].IsEmpty);   // 2026-11-28 자동 스킬 없이 시작 — 첫 키 주문은 시작 마법서
         for (var i = 0; i < PassiveSlots.SlotCount; i++) Assert.True(h.Passives[i].IsEmpty);   // 특성은 칸 밖
         Assert.Equal(4, h.WeaponSlotsOpen);
 

@@ -18,10 +18,8 @@ public sealed partial class Hero
     public int HarvestReadyTick;
     /// <summary>대기 중인 발동 피해(불씨 터짐·산산조각·연쇄 감전 — 무기 단계 맨 앞에서 내보냄).</summary>
     public readonly List<PendingProc> PendingProcs = [];
-    /// <summary>방패를 켠 틱·마지막으로 막거나 받아친 틱과 그쪽 방향·꺼진 틱(없으면 −1)·깨져서 꺼졌나. 그리기만 읽는다 — 판정 상태는 방어 칸의 패턴 상태에 있다.</summary>
-    public int GuardTick = -1, GuardHitTick = -1, GuardEndTick = -1;
-    public Vector2 GuardHitDir;
-    public bool GuardShattered;
+    /// <summary>프로스트 실드·라이트닝 실드의 그리기용 기록(<see cref="GuardMark"/>). 함께 켜질 수 있어 따로 둔다.</summary>
+    public GuardMark FrostGuard = GuardMark.None, SparkGuard = GuardMark.None;
 
     /// <summary>등불 버프(2026-11-21 — <c>Lantern</c>): <c>rules.lantern.lamps.buffs</c> 번호(−1 = 없음)·영역을 나간 뒤 남은 시간. 방마다 새로.</summary>
     public int LampBuff = -1;
@@ -40,10 +38,20 @@ public sealed partial class Hero
         HarvestReadyTick = 0;
         Shield = ShieldTime = GuardCooldown = 0f;
         PendingProcs.Clear();
-        GuardTick = GuardHitTick = GuardEndTick = -1;
-        GuardHitDir = Vector2.Zero;
-        GuardShattered = false;
+        FrostGuard = SparkGuard = GuardMark.None;
     }
+}
+
+/// <summary>
+/// 방패 하나의 켠 틱·마지막으로 막거나 받아친 틱과 그쪽 방향·꺼진 틱(없으면 −1)·깨져서 꺼졌나. 그리기만 읽는다 — 판정 상태는 칸의 패턴 상태에 있다(<c>HeroGuard</c>).
+/// </summary>
+public record struct GuardMark
+{
+    public int Tick, HitTick, EndTick;
+    public Vector2 HitDir;
+    public bool Shattered;
+
+    public static GuardMark None => new() { Tick = -1, HitTick = -1, EndTick = -1 };
 }
 
 /// <summary>

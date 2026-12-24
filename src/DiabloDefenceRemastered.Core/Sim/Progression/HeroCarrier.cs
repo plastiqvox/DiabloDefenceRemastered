@@ -89,7 +89,6 @@ public sealed class HeroCarrier : IHeroCarry
         for (var i = 0; i < WeaponSlots.SlotCount; i++)
         {
             var c = i < carry.Weapons.Count ? carry.Weapons[i] : default;
-            if (string.IsNullOrEmpty(c.Id) && i == WeaponSlots.GuardSlot) continue;   // 방패가 생기기 전(2026-12-24)의 이어 하기 저장 — 주인공을 만들 때 끼운 시작 방패를 그대로 쓴다
             if (string.IsNullOrEmpty(c.Id)) { hero.Weapons[i] = new WeaponSlot { MaxedAtTick = -1 }; continue; }
             var def = defs.Weapons.Get(c.Id);
             var max = c.Evolved || def.BaseWeapon is not null || c.Level >= def.MaxLevel;
@@ -97,6 +96,14 @@ public sealed class HeroCarrier : IHeroCarry
             var rank = i < carry.MaxedAtTick.Count ? carry.MaxedAtTick[i] : -1;
             hero.Weapons[i] = new WeaponSlot { Def = def, Level = c.Level, Evolved = c.Evolved, AcquiredTick = 0, MaxedAtTick = max ? Math.Max(0, rank) : -1 };
             if (max) s.MaxedBase = Math.Max(s.MaxedBase, Math.Max(0, rank) + 1);   // 이 방에서 만렙이 되는 무기는 순번 뒤(Build.MaxedStamp)
+        }
+        // 방패를 마지막 그릇(방어 칸 — C 키)에 두던 때(2026-12-24)의 이어 하기 저장: 스킬 줄의 빈자리로 옮기고, 줄이 꽉 찼으면 뺀다
+        ref var last = ref hero.Weapons[WeaponSlots.SlotCount - 1];
+        if (last.Def is { Guard: true } shield)
+        {
+            var moved = last;
+            last = new WeaponSlot { MaxedAtTick = -1 };
+            if (Build.FirstEmptyWeapon(hero, shield) is >= 0 and var to) hero.Weapons[to] = moved;
         }
         for (var i = 0; i < PassiveSlots.SlotCount; i++)
         {

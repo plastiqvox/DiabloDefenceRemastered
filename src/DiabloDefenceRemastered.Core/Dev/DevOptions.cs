@@ -631,8 +631,7 @@ public sealed record DevOptions
         {
             // 줄 단위: 키 주문 ≤ 스킬 줄, 패시브 ≤ 패시브 줄
             var activeCap = Math.Min(slots.Weapons, WeaponSlots.ActiveSlots);
-            var skills = Weapons.Count(w => !defs.Weapons.TryGet(w.Id, out var wd) || !wd.Guard);   // 방패는 방어 칸
-            if (skills > activeCap) Bad($"--weapons 스킬 {skills}개가 시작 액트(액트 {actNumber})의 스킬 칸 {activeCap} 보다 많다");
+            if (Weapons.Count > activeCap) Bad($"--weapons 스킬 {Weapons.Count}개가 시작 액트(액트 {actNumber})의 스킬 칸 {activeCap} 보다 많다");
             if (Passives.Count > slots.Passives)
                 Bad($"--passives {Passives.Count}개가 시작 액트(액트 {actNumber})의 패시브 칸 {slots.Passives} 보다 많다");
         }

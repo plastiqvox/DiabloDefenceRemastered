@@ -37,7 +37,7 @@ public sealed class WeaponsSystem : ISimSystem
             var pattern = FirePatterns.Of(def);
             var stats = WeaponStats.Resolve(def, slot.Level, hero.Stats, pattern, surge);
             pattern.Tick(world, i, ref slot, stats);
-            if (i == WeaponSlots.GuardSlot) HeroGuard.Press(world, hero, ref slot, def, pattern, stats);
+            if (def.Guard) HeroGuard.Press(world, hero, i, ref slot, def, pattern, stats);
             else CastActive(world, hero, i, ref slot, def, pattern, stats);
         }
     }
@@ -90,11 +90,10 @@ public sealed class WeaponsSystem : ISimSystem
     }
 
     /// <summary>
-    /// 칸 <paramref name="slot"/> 의 키 자리(0~3 = Q W E R — 무기 칸 순서에서 몇 번째 스킬인가). 4 번째 넘으면·방어 칸이면 −1(주문 키 없음).
+    /// 칸 <paramref name="slot"/> 의 키 자리(0~3 = Q W E R — 무기 칸 순서에서 몇 번째 스킬인가). 4 번째 넘으면 −1(키 없음).
     /// </summary>
     public static int SpellIndex(Hero hero, int slot)
     {
-        if (slot == WeaponSlots.GuardSlot) return -1;
         var n = 0;
         for (var i = 0; i < slot; i++) if (!hero.Weapons[i].IsEmpty) n++;
         return n < SpellButtons.Length ? n : -1;

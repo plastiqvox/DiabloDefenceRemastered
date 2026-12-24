@@ -97,8 +97,6 @@ public enum CommandButtons : uint
     /// <summary>대상 잠금 해제(2026-11-29 — 사람 F 길게, 나중 게임패드 R3 길게). 한 번짜리 버튼.</summary>
     TargetUnlock = 1u << 20,
     Sprint = 1u << 21,   // Shift를 누르는 동안 계속 보낸다.
-    /// <summary>방어(2026-12-24 — 사람 C): 방어 칸(<c>WeaponSlots.GuardSlot</c>)의 방패를 켠다. 한 번짜리 버튼.</summary>
-    Guard = 1u << 22,
 }
 
 /// <summary>

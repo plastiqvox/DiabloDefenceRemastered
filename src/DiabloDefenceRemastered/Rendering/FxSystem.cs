@@ -109,7 +109,7 @@ public sealed class FxSystem : IWorldBound
         {
             Reactions.Arc(trace.To, now);
             if (trace.Def.Id == "pj_charged_bolt")
-                ChargedBolts.Add(trace, _world is { } from && from.Projectiles.TryGet(trace.Id, out var bolt) && bolt.WeaponSlot == WeaponSlots.GuardSlot ? GuardArt.BoltLift : null);
+                ChargedBolts.Add(trace, _world is { } from && from.Projectiles.TryGet(trace.Id, out var bolt) && Core.Sim.Weapons.HeroGuard.FromParry(from.Hero, bolt) ? GuardArt.BoltLift : null);
             else if (trace.Def.Id is LightningSentryArt.BoltId or GuardArt.BoltId) LightningSentry.Add(trace);   // 바닥 그을음은 남기지 않는다 — 한 시전의 세 줄이 같은 적 앞에서 겹쳐 검은 띠가 된다
             else
             {
@@ -184,7 +184,7 @@ public sealed class FxSystem : IWorldBound
                 _flashStrength = profile.Strength;
                 FlashRadiusMultiplier = profile.Radius;
             }
-            else if (cue.Kind == CueKind.Parry && _world is not null) Guard.Parried(cue.Pos - _world.Hero.Pos, cue.Tick);
+            else if (cue.Kind == CueKind.Parry && _world is not null) SparkShield.Parried(cue.Pos - _world.Hero.Pos, cue.Tick);
             else if (cue.Kind == CueKind.SwampStep && _world?.Enemies.Get(cue.Source) is { } wader)
                 Splashes.Enqueue(new(cue.Pos, wader.Action.Dir, cue.Tick, wader.Action.Sub == 1 ? 1f : 1.6f));
             else if (cue.Kind == CueKind.ProjectileLanded && RotAcidMotion.Small(cue.Subject?.Id))
@@ -217,7 +217,8 @@ public sealed class FxSystem : IWorldBound
     public BallLightningArt BallLightning { get; } = new();
     public LightningSentryArt LightningSentry { get; } = new();
     public NovaArt Nova { get; } = new();
-    public GuardArt Guard { get; } = new();
+    public GuardArt FrostShield { get; } = new(spark: false);
+    public GuardArt SparkShield { get; } = new(spark: true);
 
     /// <summary>같은 세기 이하의 번개 섬광 사이 최소 간격(틱 — 0.45초). 더 센 주문은 즉시 덮는다.</summary>
     public const int FlashGapTicks = 27;
@@ -284,7 +285,8 @@ public sealed class FxSystem : IWorldBound
         BallLightning.Clear();
         LightningSentry.Clear();
         Nova.Clear();
-        Guard.Clear();
+        FrostShield.Clear();
+        SparkShield.Clear();
         Particles.Clear();
     }
 

@@ -56,7 +56,7 @@ public static class StateHasher
         {
             var w = hero.Weapons[i];
             h.Str(w.Def?.Id); h.Int(w.Level); h.Bool(w.Evolved);
-            if (i == WeaponSlots.GuardSlot) { h.F(w.Cooldown); h.Bool(w.Pattern.Active); h.F(w.Pattern.Timer); h.Int(w.Pattern.BurstLeft); h.Int(w.Pattern.Counter); }
+            if (w.Def is { Guard: true }) { h.F(w.Cooldown); h.Bool(w.Pattern.Active); h.F(w.Pattern.Timer); h.Int(w.Pattern.BurstLeft); h.Int(w.Pattern.Counter); }
         }
         for (var i = 0; i < PassiveSlots.SlotCount; i++)
         {

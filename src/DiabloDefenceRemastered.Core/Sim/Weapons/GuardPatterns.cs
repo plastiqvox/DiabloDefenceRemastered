@@ -5,37 +5,57 @@ namespace DiabloDefenceRemastered.Core.Sim.Weapons;
 
 /// <summary>
 /// 방패(2026-12-24 사용자 "방어 버튼을 만들어서 프로스트 실드는 몇 번 막거나 감쇄, 유지 시간 있음 / 전기 실드는 원거리 투사체 패링"):
-/// 주문 네 칸과 따로 방어 칸(<see cref="WeaponSlots.GuardSlot"/>) 하나에 끼우고 방어 키(<see cref="CommandButtons.Guard"/>)로 쓴다.
+/// 다른 주문처럼 스킬 줄(Q W E R)에 들어가고 그 칸의 키로 켠다. 처음에는 방어 칸과 C 키를 따로 두었다가 같은 날 사용자 "해당 스펠 위치의 키로"로 합쳤다. 두 방패를 함께 넣을 수도 있다.
 /// 마나·스태미나·시전 시간이 없고 다른 주문을 시전하는 중에도 바로 켜진다 — 급할 때 누르는 버튼이라 기다리게 하지 않는다. 대신 쿨이 있다.
 /// 켜진 동안 쿨은 멈춘다. 상태는 칸의 패턴 상태에 둔다: <c>Active</c> 켜짐, <c>Timer</c> 남은 시간, <c>BurstLeft</c> 남은 막기 수(얼음), <c>Counter</c> 받아친 수(번개).
 /// </summary>
 public static class HeroGuard
 {
-    public const int Slot = WeaponSlots.GuardSlot;
-
-    public static bool Holding(Hero hero) => hero.Weapons[Slot].Pattern.Active && hero.Weapons[Slot].Def?.Pattern == FrostShieldPattern.Name;
-    public static bool Parrying(Hero hero) => hero.Weapons[Slot].Pattern.Active && hero.Weapons[Slot].Def?.Pattern == SparkShieldPattern.Name;
-
-    /// <summary>방어 키를 누르면 바로 켜지나(칸이 있고, 꺼져 있고, 쿨이 끝남).</summary>
-    public static bool Ready(Hero hero)
+    /// <summary>그 패턴의 방패가 든 칸(없으면 −1). 같은 주문을 두 칸에 넣을 수 없어 많아야 하나다.</summary>
+    public static int SlotOf(Hero hero, string pattern)
     {
-        ref readonly var slot = ref hero.Weapons[Slot];
-        return !hero.Dead && slot.Def is not null && !slot.Pattern.Active && slot.Cooldown <= 1e-5f;
+        for (var i = 0; i < WeaponSlots.SlotCount; i++)
+            if (hero.Weapons[i].Def?.Pattern == pattern) return i;
+        return -1;
+    }
+
+    /// <summary>그 패턴의 방패가 켜진 칸(꺼져 있거나 없으면 −1).</summary>
+    private static int ActiveSlot(Hero hero, string pattern) => SlotOf(hero, pattern) is >= 0 and var i && hero.Weapons[i].Pattern.Active ? i : -1;
+
+    public static bool Holding(Hero hero) => ActiveSlot(hero, FrostShieldPattern.Name) >= 0;
+    public static bool Parrying(Hero hero) => ActiveSlot(hero, SparkShieldPattern.Name) >= 0;
+
+    /// <summary>그 방패의 그리기용 기록(<see cref="GuardMark"/>).</summary>
+    public static ref GuardMark MarkOf(Hero hero, string? pattern)
+    {
+        if (pattern == SparkShieldPattern.Name) return ref hero.SparkGuard;
+        return ref hero.FrostGuard;
+    }
+
+    /// <summary>받아치며 튄 투사체인가(그리기 — 지팡이가 아니라 막에서 떠난다).</summary>
+    public static bool FromParry(Hero hero, Projectile p) =>
+        p.WeaponSlot is >= 0 and < WeaponSlots.SlotCount && hero.Weapons[p.WeaponSlot].Def?.Pattern == SparkShieldPattern.Name;
+
+    /// <summary>칸 <paramref name="i"/> 의 방패가 키를 누르면 바로 켜지나(꺼져 있고 쿨이 끝남).</summary>
+    public static bool Ready(Hero hero, int i)
+    {
+        ref readonly var slot = ref hero.Weapons[i];
+        return !hero.Dead && slot.Def is { Guard: true } && !slot.Pattern.Active && slot.Cooldown <= 1e-5f;
     }
 
     /// <summary>레벨 표에서 읽는 방패 값(막는 횟수·막은 피해 감소·받아치는 시간). 공통 수치 묶음에 없는 키라 따로 읽는다.</summary>
     public static float Value(WeaponDef def, string key, int level) =>
         def.Levels.TryGetValue(key, out var col) && col.Length > 0 ? col[Math.Clamp(level - 1, 0, col.Length - 1)] ?? 0f : def.Base.GetValueOrDefault(key, 0f);
 
-    /// <summary>방어 키 처리. 켜지면 신호 <c>WeaponFired</c>(소리) 하나 — 시전 동작은 틀지 않는다(걷기·시전 그림을 끊지 않게).</summary>
-    internal static void Press(World world, Hero hero, ref WeaponSlot slot, WeaponDef def, IFirePattern pattern, in WeaponStats stats)
+    /// <summary>칸 <paramref name="i"/> 의 주문 키 처리. 켜지면 신호 <c>WeaponFired</c>(소리) 하나 — 시전 동작은 틀지 않는다(걷기·시전 그림을 끊지 않게).</summary>
+    internal static void Press(World world, Hero hero, int i, ref WeaponSlot slot, WeaponDef def, IFirePattern pattern, in WeaponStats stats)
     {
         if (slot.Cooldown > 0f && !float.IsPositiveInfinity(slot.Cooldown) && !slot.Pattern.Active) slot.Cooldown = MathF.Max(0f, slot.Cooldown - World.Dt);
-        if ((world.Command.Buttons & CommandButtons.Guard) == 0 || !Ready(hero)) return;
+        var key = WeaponsSystem.SpellIndex(hero, i);
+        if (key < 0 || (world.Command.Buttons & WeaponsSystem.SpellButtons[key]) == 0 || !Ready(hero, i)) return;
         slot.Cooldown = stats.HasCooldown ? stats.Cooldown : 0f;
-        if (!pattern.Fire(world, Slot, ref slot, stats)) { slot.Cooldown = 0f; return; }
-        hero.GuardTick = world.Tick;
-        hero.GuardHitTick = hero.GuardEndTick = -1;
+        if (!pattern.Fire(world, i, ref slot, stats)) { slot.Cooldown = 0f; return; }
+        MarkOf(hero, def.Pattern) = GuardMark.None with { Tick = world.Tick };
         world.RunStats.Cast(def, slot.Level);
         world.Presentation.Cue(new CueEvent(world.Tick, CueKind.WeaponFired, hero.Pos, def));
     }
@@ -48,14 +68,15 @@ public static class HeroGuard
     {
         mul = 1f;
         var hero = world.Hero;
-        if (!Holding(hero) || r.Amount <= 0f || r.Cause == DamageCause.Hazard
+        var i = ActiveSlot(hero, FrostShieldPattern.Name);
+        if (i < 0 || r.Amount <= 0f || r.Cause == DamageCause.Hazard
             || (r.Flags & (DamageFlags.NoDamage | DamageFlags.FromHazard | DamageFlags.Burn | DamageFlags.Poison)) != 0) return false;
-        ref var slot = ref hero.Weapons[Slot];
+        ref var slot = ref hero.Weapons[i];
         var def = slot.Def!;
         mul = 1f - Math.Clamp(Value(def, "guard_reduction", slot.Level), 0f, 1f);
         slot.Pattern.BurstLeft--;
-        hero.GuardHitTick = world.Tick;
-        hero.GuardHitDir = from.LengthSquared() > 1e-6f ? Vector2.Normalize(from) : hero.Facing;
+        hero.FrostGuard.HitTick = world.Tick;
+        hero.FrostGuard.HitDir = from.LengthSquared() > 1e-6f ? Vector2.Normalize(from) : hero.Facing;
         // 몸으로 친 적은 얼음에 손이 언다
         if (r.Cause is DamageCause.Body or DamageCause.Charge && world.Enemies.TryGet(r.Attacker, out var e) && e.IsAlive)
             Elements.Chill(world, e, Elements.FreezeStacksOf(world, def));
@@ -69,7 +90,7 @@ public static class HeroGuard
     private static void Shatter(World world, WeaponDef def, ref WeaponSlot slot)
     {
         Close(world, ref slot);
-        world.Hero.GuardShattered = true;
+        world.Hero.FrostGuard.Shattered = true;
         var radius = Value(def, "radius", slot.Level);
         var time = Value(def, "freeze", slot.Level);
         foreach (var e in world.Enemies.Items)
@@ -87,8 +108,9 @@ public static class HeroGuard
         slot.Pattern.Active = false;
         slot.Pattern.Timer = 0f;
         slot.Pattern.BurstLeft = 0;
-        world.Hero.GuardEndTick = world.Tick;
-        world.Hero.GuardShattered = false;
+        ref var mark = ref MarkOf(world.Hero, slot.Def?.Pattern);
+        mark.EndTick = world.Tick;
+        mark.Shattered = false;
     }
 
     /// <summary>한 번 켜서 번개와 차지드 볼트를 내보내는 받아치기 수. 보스 탄막을 통째로 돌려보내면 한 번에 너무 아프다 — 그 뒤의 탄은 지우기만 한다.</summary>
@@ -101,8 +123,9 @@ public static class HeroGuard
     internal static bool TryParry(World world, Projectile p, Vector2 from, Vector2 to)
     {
         var hero = world.Hero;
-        if (!Parrying(hero) || hero.Dead || p.Faction != Faction.Enemy || p.Damage <= 0f || (p.HitFlags & DamageFlags.NoDamage) != 0 || p.HasHit(hero.Id)) return false;
-        ref var slot = ref hero.Weapons[Slot];
+        var i = ActiveSlot(hero, SparkShieldPattern.Name);
+        if (i < 0 || hero.Dead || p.Faction != Faction.Enemy || p.Damage <= 0f || (p.HitFlags & DamageFlags.NoDamage) != 0 || p.HasHit(hero.Id)) return false;
+        ref var slot = ref hero.Weapons[i];
         var def = slot.Def!;
         var reach = Value(def, "radius", slot.Level) + p.Radius;
         if (MathX.DistanceSqToSegment(hero.Pos, from, to) > reach * reach) return false;
@@ -115,7 +138,7 @@ public static class HeroGuard
             var stats = WeaponStats.Resolve(def, slot.Level, hero.Stats, FirePatterns.Of(def));
             var shooter = world.Enemies.TryGet(p.Owner, out var e) && e.IsTargetable ? e : null;
             var dir = shooter is null ? -Vector2.Normalize(p.Vel) : FirePatterns.Dir(at, shooter.Pos, -p.Vel);
-            var back = HeroShots.Spawn(world, Slot, def, stats, at, dir, stats.Speed);
+            var back = HeroShots.Spawn(world, i, def, stats, at, dir, stats.Speed);
             back.Motion = shooter is null ? MotionKind.Straight : MotionKind.Homing;
             back.Target = shooter?.Id ?? EntityId.None;
             back.TurnRate = stats.TurnRate * (MathF.PI / 180f);
@@ -124,8 +147,8 @@ public static class HeroGuard
         }
         slot.Pattern.Timer = MathF.Max(slot.Pattern.Timer, Value(def, "parry_extend", slot.Level));
         slot.Cooldown = MathF.Min(slot.Cooldown, Value(def, "parry_cooldown", slot.Level));
-        hero.GuardHitTick = world.Tick;
-        hero.GuardHitDir = side;
+        hero.SparkGuard.HitTick = world.Tick;
+        hero.SparkGuard.HitDir = side;
         world.Presentation.Cue(new CueEvent(world.Tick, CueKind.Parry, at, def, p.Owner));
         return true;
     }

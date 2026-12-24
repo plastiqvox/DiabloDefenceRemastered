@@ -33,11 +33,11 @@ public class ActiveRatioTests
     [InlineData("blizzard")]
     [InlineData("hydra")]
     [InlineData("thunder_storm")]
-    [InlineData("frost_shield", true)]
-    [InlineData("lightning_shield", true)]
-    public void LastingSpell_StartsFull_ShrinksToZero(string id, bool guard = false)
+    [InlineData("frost_shield")]
+    [InlineData("lightning_shield")]
+    public void LastingSpell_StartsFull_ShrinksToZero(string id)
     {
-        var slot = guard ? WeaponSlots.GuardSlot : 0;
+        const int slot = 0;
         var t = Setup(slot, id);
         Assert.Equal(0f, WeaponsSystem.ActiveRatio(t.World, slot));
         ref var weapon = ref t.Hero.Weapons[slot];
@@ -46,7 +46,7 @@ public class ActiveRatioTests
         weapon.Cooldown = 60f;   // 끝난 뒤 다시 나가지 않게
         var last = WeaponsSystem.ActiveRatio(t.World, slot);
         Assert.InRange(last, 0.99f, 1f);
-        var seconds = guard && id == "lightning_shield" ? HeroGuard.Value(weapon.Def!, "window", 1) : stats.Duration;
+        var seconds = id == "lightning_shield" ? HeroGuard.Value(weapon.Def!, "window", 1) : stats.Duration;
         var half = 0f;
         for (var i = 0; i < seconds * World.TicksPerSecond + 5; i++)
         {

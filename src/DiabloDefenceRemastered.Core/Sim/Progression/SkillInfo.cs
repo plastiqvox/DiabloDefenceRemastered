@@ -101,11 +101,11 @@ public static class SkillInfo
         return new SkillTip(def.Name, LevelText(level, def.MaxLevel, evolved || def.BaseWeapon is not null), lines, next);
     }
 
-    /// <summary>방패 설명(2026-12-24 — 방어 칸). 첫 줄은 주문과 같은 자리(주문 나무는 첫 줄을 건너뛴다).</summary>
+    /// <summary>방패 설명(2026-12-24). 첫 줄은 주문과 같은 자리(주문 나무는 첫 줄을 건너뛴다).</summary>
     private static SkillTip Guard(World world, WeaponDef def, int level, in WeaponStats stats, IReadOnlyDictionary<string, StatLabelDef>? labels)
     {
         float V(string key) => HeroGuard.Value(def, key, level);
-        var lines = new List<string>(8) { $"방어 · {Build.ElementName(def.Element)} · 마나 없음" };
+        var lines = new List<string>(8) { $"방패 · 서클 {def.Circle} · {Build.ElementName(def.Element)} · 마나 없음" };
         if (def.Pattern == FrostShieldPattern.Name)
         {
             lines.Add($"{V("guard_hits"):0}번까지 맞는 피해 {(V("guard_reduction") * 100f).ToString("0.#", Inv)}% 감소");

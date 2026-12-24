@@ -8,7 +8,7 @@ using DiabloDefenceRemastered.Tests.Data;
 namespace DiabloDefenceRemastered.Tests.Weapons;
 
 /// <summary>
-/// 방패(2026-12-24 — 방어 키와 방어 칸, <see cref="HeroGuard"/>): 프로스트 실드는 정해진 횟수까지 피해를 줄이고, 라이트닝 실드는 날아든 적 투사체를 받아쳐 쏜 적에게 되돌린다.
+/// 방패(2026-12-24, <see cref="HeroGuard"/> — 스킬 줄에 들어가 그 칸의 키로 켠다): 프로스트 실드는 정해진 횟수까지 피해를 줄이고, 라이트닝 실드는 날아든 적 투사체를 받아쳐 쏜 적에게 되돌린다.
 /// </summary>
 public class GuardTests
 {
@@ -24,20 +24,24 @@ public class GuardTests
 
     private static float Value(string id, string key, int level) => HeroGuard.Value(Defs.Value.Weapons.Get(id), key, level);
 
+    /// <summary>방패를 넣는 칸 — 스킬 줄의 둘째(W). 앞 칸에는 공격 주문을 둔다.</summary>
+    private const int Slot = 1;
+
     private static TestWorld Setup(string id, int level = 1)
     {
         var t = CombatKit.World(Defs.Value);
         CombatKit.ClearWeapons(t.World);
-        CombatKit.SetWeapon(t.World, WeaponSlots.GuardSlot, id, level);
+        CombatKit.SetWeapon(t.World, 0, "firebolt", 1);
+        CombatKit.SetWeapon(t.World, Slot, id, level);
         t.World.Presentation.Enabled = true;
         t.Step();
         return t;
     }
 
-    /// <summary>방어 키를 한 틱 누른다.</summary>
-    private static void Press(TestWorld t)
+    /// <summary>방패가 든 칸의 주문 키를 한 틱 누른다.</summary>
+    private static void Press(TestWorld t, CommandButtons key = CommandButtons.Spell2)
     {
-        t.World.Command = new PlayerCommand(Vector2.Zero, CommandButtons.Guard);
+        t.World.Command = new PlayerCommand(Vector2.Zero, key);
         t.Step();
         t.World.Command = default;
     }
@@ -72,13 +76,37 @@ public class GuardTests
     }
 
     [Fact]
-    public void Hero_StartsWithFrostShield_InTheGuardSlot_AndNoSpellKey()
+    public void Shield_TakesASpellSlot_AndOpensWithThatSlotsKey()
     {
-        var t = CombatKit.World(Defs.Value);
-        ref readonly var slot = ref t.Hero.Weapons[WeaponSlots.GuardSlot];
-        Assert.Equal((Frost, 1), (slot.Def?.Id, slot.Level));
-        Assert.Equal(-1, WeaponsSystem.SpellIndex(t.Hero, WeaponSlots.GuardSlot));
-        Assert.Equal(0, Build.SkillCount(t.Hero));
+        var t = Setup(Frost);
+        Assert.Equal((2, Slot), (Build.SkillCount(t.Hero), WeaponsSystem.SpellIndex(t.Hero, Slot)));
+        foreach (var other in new[] { CommandButtons.Spell1, CommandButtons.Spell3, CommandButtons.Spell4 })
+        {
+            Press(t, other);
+            Assert.False(HeroGuard.Holding(t.Hero));
+        }
+        Press(t);
+        Assert.True(HeroGuard.Holding(t.Hero));
+        Assert.Equal(0, Build.SkillCount(CombatKit.World(Defs.Value).Hero));   // 처음부터 끼고 시작하지 않는다
+    }
+
+    [Fact]
+    public void BothShields_WorkTogether_EachOnItsOwnKey()
+    {
+        var t = Setup(Frost);
+        CombatKit.SetWeapon(t.World, 2, Spark, 1);
+        var archer = Foe(t, 200f);
+        Press(t);
+        Press(t, CommandButtons.Spell3);
+        Assert.True(HeroGuard.Holding(t.Hero) && HeroGuard.Parrying(t.Hero));
+        var left = t.Hero.Weapons[Slot].Pattern.BurstLeft;
+        var arrow = Shoot(t, archer, t.Hero.Pos + new Vector2(60f, 0f), -Vector2.UnitX);
+        for (var i = 0; i < 12 && Alive(t, arrow); i++) t.Step();
+        Assert.Single(Returned(t));
+        Assert.Equal(left, t.Hero.Weapons[Slot].Pattern.BurstLeft);   // 받아친 탄은 얼음판을 쓰지 않는다
+        Hit(t, 20f);
+        Assert.Equal(left - 1, t.Hero.Weapons[Slot].Pattern.BurstLeft);
+        Assert.True(t.Hero.FrostGuard.HitTick > t.Hero.SparkGuard.HitTick);
     }
 
     [Theory]
@@ -101,7 +129,7 @@ public class GuardTests
             Assert.InRange(Hit(t, 40f), 0f, bare * (1f - Value(Frost, "guard_reduction", level)) + 1f);
         }
         Assert.False(HeroGuard.Holding(t.Hero));
-        Assert.True(t.Hero.GuardShattered);
+        Assert.True(t.Hero.FrostGuard.Shattered);
         Assert.True(near.FrozenTime > 0f);
         Assert.Equal(0f, far.FrozenTime);
         Assert.Equal(bare, Hit(t, 40f));   // 다 쓰면 그대로 맞는다
@@ -116,11 +144,11 @@ public class GuardTests
         var duration = Value(Frost, "duration", 1);
         t.Step((int)(duration * World.TicksPerSecond) - 2);
         Assert.True(HeroGuard.Holding(t.Hero));
-        var cooldown = t.Hero.Weapons[WeaponSlots.GuardSlot].Cooldown;
+        var cooldown = t.Hero.Weapons[Slot].Cooldown;
         Assert.True(cooldown > Value(Frost, "cooldown", 1) * 0.8f);   // 켜진 동안 쿨은 멈춘다
         t.Step(4);
         Assert.False(HeroGuard.Holding(t.Hero));
-        Assert.False(t.Hero.GuardShattered);
+        Assert.False(t.Hero.FrostGuard.Shattered);
         Assert.Equal(0f, near.FrozenTime);
         Press(t);
         Assert.False(HeroGuard.Holding(t.Hero));   // 쿨 중에는 다시 켜지지 않는다
@@ -134,14 +162,14 @@ public class GuardTests
     {
         var t = Setup(Frost);
         Press(t);
-        var left = t.Hero.Weapons[WeaponSlots.GuardSlot].Pattern.BurstLeft;
+        var left = t.Hero.Weapons[Slot].Pattern.BurstLeft;
         var hazard = Hit(t, 20f, DamageFlags.FromHazard, DamageCause.Hazard);
         var burn = Hit(t, 20f, DamageFlags.Burn, DamageCause.None);
-        Assert.Equal(left, t.Hero.Weapons[WeaponSlots.GuardSlot].Pattern.BurstLeft);
+        Assert.Equal(left, t.Hero.Weapons[Slot].Pattern.BurstLeft);
         Assert.True(hazard > 10f && burn > 10f, $"{hazard} {burn}");
         Hit(t, 20f, DamageFlags.Grab | DamageFlags.Chill | DamageFlags.Amplify);
         Assert.Equal((0f, 0f, 0f), (t.Hero.GrabTime, t.Hero.ChillTime, t.Hero.AmplifyTime));
-        Assert.Equal(left - 1, t.Hero.Weapons[WeaponSlots.GuardSlot].Pattern.BurstLeft);
+        Assert.Equal(left - 1, t.Hero.Weapons[Slot].Pattern.BurstLeft);
     }
 
     [Fact]
@@ -169,7 +197,7 @@ public class GuardTests
         Assert.Equal(hp, t.Hero.Hp);
         var back = Assert.Single(Returned(t));
         Assert.Equal(archer.Id, back.Target);
-        Assert.InRange(t.Hero.Weapons[WeaponSlots.GuardSlot].Cooldown, 0.01f, Value(Spark, "parry_cooldown", 1));   // 받아치면 쿨이 줄어든다
+        Assert.InRange(t.Hero.Weapons[Slot].Cooldown, 0.01f, Value(Spark, "parry_cooldown", 1));   // 받아치면 쿨이 줄어든다
         t.Step(World.TicksPerSecond / 2);
         Assert.InRange(1e6f - archer.Hp, Value(Spark, "damage", 1) * 0.8f, Value(Spark, "damage", 1) * 2.5f);
         Assert.Equal(hp, t.Hero.Hp);
@@ -189,7 +217,7 @@ public class GuardTests
         Assert.Equal((int)Value(Spark, "bolt_count", level), bolts.Length);
         Assert.All(bolts, b =>
         {
-            Assert.Equal((MotionKind.Wander, (sbyte)WeaponSlots.GuardSlot, Faction.Hero), (b.Motion, b.WeaponSlot, b.Faction));
+            Assert.Equal((MotionKind.Wander, (sbyte)Slot, Faction.Hero), (b.Motion, b.WeaponSlot, b.Faction));
             Assert.Equal(Value(Spark, "bolt_damage", level), b.Damage, 1);
             Assert.Equal(t.Hero.Pos, b.Pos);
         });
@@ -207,7 +235,7 @@ public class GuardTests
         Press(t);
         t.Step((int)(Value(Spark, "window", 1) * World.TicksPerSecond) + 2);
         Assert.False(HeroGuard.Parrying(t.Hero));
-        Assert.True(t.Hero.Weapons[WeaponSlots.GuardSlot].Cooldown > Value(Spark, "cooldown", 1) * 0.8f);
+        Assert.True(t.Hero.Weapons[Slot].Cooldown > Value(Spark, "cooldown", 1) * 0.8f);
         var hp = t.Hero.Hp;
         Shoot(t, archer, t.Hero.Pos + new Vector2(60f, 0f), -Vector2.UnitX);
         t.Step(20);
@@ -244,7 +272,7 @@ public class GuardTests
         Assert.Equal(hp, t.Hero.Hp);
         Assert.InRange(most, 1, HeroGuard.MaxReturns);
         Assert.InRange(bolts, 1, HeroGuard.MaxReturns * (int)Value(Spark, "bolt_count", 8));
-        Assert.Equal(shots.Length, t.Hero.Weapons[WeaponSlots.GuardSlot].Pattern.Counter);
+        Assert.Equal(shots.Length, t.Hero.Weapons[Slot].Pattern.Counter);
     }
 
     [Fact]
@@ -253,7 +281,7 @@ public class GuardTests
         var t = Setup(Frost);
         CombatKit.SetWeapon(t.World, 0, "meteor", 1);
         Foe(t, 160f);
-        t.HoldSpells();
+        t.World.Command = new PlayerCommand(Vector2.Zero, CommandButtons.Spell1);
         for (var i = 0; i < 30 && t.Hero.SpellCastSlot != 0; i++) t.Step();
         Assert.Equal(0, t.Hero.SpellCastSlot);
         t.Hero.Mana = 0f;
@@ -263,32 +291,44 @@ public class GuardTests
     }
 
     [Fact]
-    public void Swap_KeepsTheLevel_AsksNothing_AndLeavesSpellsAlone()
+    public void NewShield_FillsTheNextSlot_AndAsksToReplaceWhenFull()
     {
         var t = Setup(Frost, 5);
-        for (var i = 0; i < 4; i++) CombatKit.SetWeapon(t.World, i, new[] { "firebolt", "ice_bolt", "charged_bolt", "nova" }[i], 1);
         var spark = Defs.Value.Weapons.Get(Spark);
-        var card = new LevelUpCard(CardKind.NewWeapon, Spark, spark.Name, spark.Icon, 0, 5, []);
+        var card = new LevelUpCard(CardKind.NewWeapon, Spark, spark.Name, spark.Icon, 0, 1, []);
         Assert.False(Build.NeedsReplace(t.World, card));
         Build.Apply(t.World, card);
-        ref readonly var slot = ref t.Hero.Weapons[WeaponSlots.GuardSlot];
-        Assert.Equal((Spark, 5), (slot.Def?.Id, slot.Level));
-        Assert.Equal(4, Build.SkillCount(t.Hero));
+        Assert.Equal((Spark, 1), (t.Hero.Weapons[2].Def?.Id, t.Hero.Weapons[2].Level));
+        Assert.Equal((Frost, 5), (t.Hero.Weapons[Slot].Def?.Id, t.Hero.Weapons[Slot].Level));
+        CombatKit.SetWeapon(t.World, 3, "nova", 1);
+        var ice = Defs.Value.Weapons.Get("ice_bolt");
+        Assert.True(Build.NeedsReplace(t.World, new LevelUpCard(CardKind.NewWeapon, ice.Id, ice.Name, ice.Icon, 0, 1, [])));
     }
 
     [Fact]
-    public void Carry_BringsTheShield_AndOldSavesKeepTheStartingOne()
+    public void Carry_BringsTheShield_AndMovesOneSavedInTheOldGuardSlot()
     {
         var carrier = new HeroCarrier();
         var carry = carrier.Capture(Setup(Spark, 3).World);
         Assert.Null(carrier.Validate(carry, Defs.Value));
         var next = CombatKit.World(Defs.Value);
         carrier.Restore(next.World, carry);
-        Assert.Equal((Spark, 3), (next.Hero.Weapons[WeaponSlots.GuardSlot].Def?.Id, next.Hero.Weapons[WeaponSlots.GuardSlot].Level));
+        Assert.Equal((Spark, 3), (next.Hero.Weapons[Slot].Def?.Id, next.Hero.Weapons[Slot].Level));
 
-        var old = CombatKit.World(Defs.Value);
-        carrier.Restore(old.World, carry with { Weapons = [.. carry.Weapons.Take(WeaponSlots.GuardSlot)] });
-        Assert.Equal(Frost, old.Hero.Weapons[WeaponSlots.GuardSlot].Def?.Id);
+        // 방패가 마지막 그릇(방어 칸)에 있던 저장: 빈 주문 칸으로 옮기고, 네 칸이 찼으면 뺀다
+        foreach (var spells in new[] { 1, 4 })
+        {
+            var made = Setup(Spark, 3);
+            for (var i = 0; i < 4; i++)
+                if (i < spells) CombatKit.SetWeapon(made.World, i, new[] { "firebolt", "ice_bolt", "charged_bolt", "nova" }[i], 1);
+                else made.Hero.Weapons[i] = default;
+            CombatKit.SetWeapon(made.World, WeaponSlots.SlotCount - 1, Spark, 3);
+            var old = CombatKit.World(Defs.Value);
+            carrier.Restore(old.World, carrier.Capture(made.World));
+            Assert.True(old.Hero.Weapons[WeaponSlots.SlotCount - 1].IsEmpty);
+            Assert.Equal(spells == 1 ? 1 : -1, HeroGuard.SlotOf(old.Hero, SparkShieldPattern.Name));
+            Assert.Equal(spells == 1 ? 2 : 4, Build.SkillCount(old.Hero));
+        }
     }
 
     [Fact]

@@ -4,7 +4,7 @@ using Glow = DiabloDefenceRemastered.Rendering.BallLightningArt.Glow;
 namespace DiabloDefenceRemastered.Rendering;
 
 /// <summary>
-/// 방패 그림(2026-12-24 — 방어 키). 규칙은 <see cref="HeroGuard"/> 가 맡고 여기서는 주인공의 방어 칸과 신호를 읽어 그리기만 한다.
+/// 방패 하나의 그림(2026-12-24). 규칙은 <see cref="HeroGuard"/> 가 맡고 여기서는 그 방패가 든 칸과 기록(<see cref="GuardMark"/>)을 읽어 그리기만 한다. 두 방패가 함께 켜질 수 있어 하나씩 따로 만든다.
 /// <list type="bullet">
 /// <item>프로스트 실드: 바닥에서 솟은 두꺼운 얼음판이 몸 둘레를 천천히 돈다. 판 하나가 막기 한 번이라 남은 수가 그대로 보인다.
 /// 막으면 맞은 쪽 판이 하얗게 질리며 깨져 나가고, 마지막 판이 깨지면 바닥을 따라 가시가 번진다. 시간이 다 되면 판이 가라앉으며 녹는다.</item>
@@ -13,7 +13,8 @@ namespace DiabloDefenceRemastered.Rendering;
 /// </list>
 /// 전투 난수를 읽지 않는다(<see cref="StableHash"/> 만). 3D 얼음이나 셰이더를 쓸 수 없으면 번짐과 <see cref="LightningArcs"/> 줄기로 대신한다.
 /// </summary>
-public sealed class GuardArt
+/// <param name="spark">라이트닝 실드인가(아니면 프로스트 실드).</param>
+public sealed class GuardArt(bool spark)
 {
     public const string BoltId = "pj_parry_bolt";
     /// <summary>받아칠 때 몸에서 튀는 차지드 볼트가 떠나는 높이 — 막 가운데에서 떨어져 바닥을 긴다.</summary>
@@ -47,7 +48,7 @@ public sealed class GuardArt
     private float _now, _burst = float.NegativeInfinity, _burstRadius, _spun, _end = float.PositiveInfinity;
     private int _start = -1;
     private uint _seed;
-    private bool _spark, _sparkLive;
+    private bool _sparkLive;
 
     public IReadOnlyList<Glow> Glows => _glows;
 
@@ -58,7 +59,7 @@ public sealed class GuardArt
         _glows.Clear();
         _start = -1;
         _burst = float.NegativeInfinity;
-        _spark = _sparkLive = false;
+        _sparkLive = false;
     }
 
     /// <summary>탄을 받아쳤다(<c>CueKind.Parry</c>). <paramref name="offset"/> = 주인공에서 받아친 자리까지.</summary>
@@ -76,7 +77,7 @@ public sealed class GuardArt
 
     private static float U(uint seed, uint salt) => StableHash.ToUnit(StableHash.Of(seed, salt));
 
-    /// <summary>방어 칸을 읽어 판과 막의 모습을 맞춘다. <paramref name="time"/> = 스테이지 초(보간 포함).</summary>
+    /// <summary>방패가 든 칸을 읽어 판과 막의 모습을 맞춘다. <paramref name="time"/> = 스테이지 초(보간 포함).</summary>
     public void Track(World world, Vector2 foot, float time)
     {
         if (time < _now - 0.5f) Clear();
@@ -86,32 +87,33 @@ public sealed class GuardArt
         _glows.Clear();
         _parries.RemoveAll(p => time - p.Tick * World.Dt > ParryLife);
         var hero = world.Hero;
-        ref readonly var slot = ref hero.Weapons[HeroGuard.Slot];
-        if (hero.GuardTick >= 0 && hero.GuardTick != _start && slot.Def is { } def)
+        var pattern = spark ? SparkShieldPattern.Name : FrostShieldPattern.Name;
+        var slot = HeroGuard.SlotOf(hero, pattern) is >= 0 and var at ? hero.Weapons[at] : default;
+        var mark = HeroGuard.MarkOf(hero, pattern);
+        if (mark.Tick >= 0 && mark.Tick != _start && slot.Def is not null)
         {
-            _start = hero.GuardTick;
+            _start = mark.Tick;
             _seed = StableHash.Of((uint)_start, 0x6A4Du);
-            _spark = def.Pattern == SparkShieldPattern.Name;
             _plates.RemoveAll(p => p.Fate == Fate.Live);
-            for (var i = 0; !_spark && i < slot.Pattern.BurstLeft; i++)
+            for (var i = 0; !spark && i < slot.Pattern.BurstLeft; i++)
                 _plates.Add(new Plate { Seed = StableHash.Of(_seed, (uint)i), Angle = i * MathF.Tau / slot.Pattern.BurstLeft + 0.9f, Born = _start * World.Dt + 0.035f * i });
         }
         var active = slot.Pattern.Active && !hero.Dead;
-        _sparkLive = _spark && active;
-        // 켜진 채 다른 방패로 바꾸면 끝난 틱이 없다 — 처음 꺼진 것을 본 때를 끝으로 삼는다
-        _end = active ? float.PositiveInfinity : hero.GuardEndTick >= 0 ? hero.GuardEndTick * World.Dt : MathF.Min(_end, time);
-        Trim(hero, active && !_spark ? slot.Pattern.BurstLeft : 0, active, slot.Def, slot.Level, time);
+        _sparkLive = spark && active;
+        // 켜진 채 다른 주문으로 바꾸면 끝난 틱이 없다 — 처음 꺼진 것을 본 때를 끝으로 삼는다
+        _end = active ? float.PositiveInfinity : mark.EndTick >= 0 ? mark.EndTick * World.Dt : MathF.Min(_end, time);
+        Trim(mark, active && !spark ? slot.Pattern.BurstLeft : 0, active, slot.Def, slot.Level, time);
         _plates.RemoveAll(p => p.Fate != Fate.Live && time - p.Gone > (p.Fate == Fate.Melted ? Melt : Break));
         Spread(step);
     }
 
     /// <summary>남은 막기 수보다 많은 판을 없앤다: 막았으면 맞은 쪽에 가장 가까운 판이 깨지고, 시간이 다 됐으면 모두 녹는다.</summary>
-    private void Trim(Hero hero, int left, bool active, WeaponDef? def, int level, float time)
+    private void Trim(in GuardMark mark, int left, bool active, WeaponDef? def, int level, float time)
     {
         var live = _plates.Count(p => p.Fate == Fate.Live);
         if (live <= left) return;
-        var melted = !active && !hero.GuardShattered;
-        var hit = hero.GuardHitDir.LengthSquared() > 1e-4f ? hero.GuardHitDir : Vector2.UnitY;
+        var melted = !active && !mark.Shattered;
+        var hit = mark.HitDir.LengthSquared() > 1e-4f ? mark.HitDir : Vector2.UnitY;
         for (; live > left; live--)
         {
             var best = -1;
@@ -124,12 +126,12 @@ public sealed class GuardArt
             }
             var plate = _plates[best];
             (plate.Fate, plate.Dir) = (melted ? Fate.Melted : Fate.Struck, hit);
-            plate.Gone = (melted ? hero.GuardEndTick : hero.GuardHitTick) * World.Dt;
+            plate.Gone = (melted ? mark.EndTick : mark.HitTick) * World.Dt;
             if (plate.Gone < 0f) plate.Gone = time;
             _plates[best] = plate;
         }
-        if (active || !hero.GuardShattered || def is null) return;
-        (_burst, _burstAt, _burstRadius) = (hero.GuardEndTick * World.Dt, _foot, HeroGuard.Value(def, "radius", level));
+        if (active || !mark.Shattered || def is null) return;
+        (_burst, _burstAt, _burstRadius) = (mark.EndTick * World.Dt, _foot, HeroGuard.Value(def, "radius", level));
     }
 
     private float At(in Plate p) => p.Angle + _spun * 0.95f;
@@ -155,7 +157,7 @@ public sealed class GuardArt
     /// <summary>얼음판·깨진 조각·번지는 가시. <paramref name="ice"/> 가 없거나 3D 방이 아니면 번짐만 그린다.</summary>
     public void BuildFrost(IceCrystalArt? ice, World world)
     {
-        if (_start >= 0 && !_spark && _now - _start * World.Dt < 1.5f) ice?.AddFrost(_foot, _start * World.Dt, 1.7f, 36f, StableHash.Of(_seed, 0xF1u));
+        if (_start >= 0 && !spark && _now - _start * World.Dt < 1.5f) ice?.AddFrost(_foot, _start * World.Dt, 1.7f, 36f, StableHash.Of(_seed, 0xF1u));
         var most = 0f;
         foreach (var p in _plates)
         {
@@ -206,7 +208,7 @@ public sealed class GuardArt
     {
         var center = _foot - new Vector2(0f, ShellHeight);
         var (hit, since) = Latest();
-        if (_start >= 0 && _spark)
+        if (_start >= 0 && spark)
         {
             var age = _now - _start * World.Dt;
             var open = Math.Clamp(age / ShellOpen, 0f, 1f);
@@ -312,7 +314,7 @@ public sealed class GuardArt
         if (ice > 0f) frame.ShortLights.Add(new PointLight(foot, 84f, IceCrystalArt.HaloColor, 0.20f + 0.07f * ice, 24f));
         var burst = time - _burst;
         if (burst is >= 0f and < 0.5f) frame.ShortLights.Add(new PointLight(_burstAt, _burstRadius * 1.6f, IceCrystalArt.RootColor, 1.1f * MathF.Pow(1f - burst / 0.5f, 2f), 22f));
-        if (_spark && _start >= 0)
+        if (spark && _start >= 0)
         {
             var age = time - _start * World.Dt;
             var fade = _sparkLive ? 1f : 1f - Math.Clamp((time - _end) / ShellFade, 0f, 1f);

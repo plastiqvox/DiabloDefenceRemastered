@@ -60,7 +60,7 @@ public sealed record WeaponDef : IDef
     [PartType(PartKind.FirePattern)]
     public string? Pattern { get; init; }
 
-    /// <summary>방패(2026-12-24): 스킬 줄이 아니라 방어 칸에 끼우고 방어 키로 쓴다(<c>HeroGuard</c>).</summary>
+    /// <summary>방패(2026-12-24): 스킬 줄의 키로 쓰지만 마나·시전 시간 없이 바로 켜지고, 다른 주문을 시전하는 중에도 켜진다(<c>HeroGuard</c>).</summary>
     [JsonIgnore]
     public bool Guard => Pattern is "frost_shield" or "spark_shield";
 

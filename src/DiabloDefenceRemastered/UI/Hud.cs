@@ -353,11 +353,12 @@ public sealed class Hud(AppServices app) : IWorldBound
             Ui.Stud(c, last.X1 + 8, middle, Theme.Brass);
         }
         var k = 0;
-        for (var i = 0; i < WeaponSlots.GuardSlot && k < activeCap; i++)
+        for (var i = 0; i < WeaponSlots.SlotCount && k < activeCap; i++)
         {
             if (hero.Weapons[i].Def is not { } wd) continue;
             var box = ActiveBox(k++, activeCap);
             DrawWeaponCell(c, box, hero, i, SpellKeys[k - 1]);
+            if (wd.Guard) DrawGuardMarks(c, box, hero, i);
             if (mouse is { } mp && box.Contains(mp)) (tip, tipAnchor) = (SkillInfo.Weapon(_world, i), box);
         }
         for (; k < activeCap; k++)
@@ -365,12 +366,6 @@ public sealed class Hud(AppServices app) : IWorldBound
             var box = ActiveBox(k, activeCap);
             DrawSlot(c, box, null, 0, 0, false, levelTop: true);
             c.Text(SpellKeys[k], new Vector2(box.X0 + 4, box.Y0 + 2), Theme.SmallText, Theme.TextDim);
-        }
-        if (hero.Weapons[WeaponSlots.GuardSlot].Def is not null)
-        {
-            var box = GuardBox(activeCap);
-            DrawGuardCell(c, box, hero);
-            if (mouse is { } mp && box.Contains(mp)) (tip, tipAnchor) = (SkillInfo.Weapon(_world, WeaponSlots.GuardSlot), box);
         }
         var open = m.PassiveSlotsOpen;
         var p = 0;
@@ -707,40 +702,30 @@ public sealed class Hud(AppServices app) : IWorldBound
         return new RectF(x, ActiveTop, x + ActiveCell, ActiveTop + ActiveCell);
     }
 
-    /// <summary>방어 키 글자(<c>InputMap</c> 의 C).</summary>
-    public const string GuardKey = "C";
-
-    /// <summary>방어 칸(2026-12-24): 액티브 줄 오른쪽에 떨어뜨려 놓는다 — 주문 네 칸과 다른 버튼으로 보이게.</summary>
-    public static RectF GuardBox(int count)
-    {
-        var last = ActiveBox(Math.Max(1, count) - 1, Math.Max(1, count));
-        return new RectF(last.X1 + 26f, last.Y0, last.X1 + 26f + ActiveCell, last.Y1);
-    }
-
     private static readonly Rgb FrostGuard = new(120, 214, 248), SparkGuard = new(160, 176, 255);
 
     /// <summary>
-    /// 방어 칸: 주문 칸과 같은 모양(남은 시간도 같은 노란 테). 프로스트 실드는 남은 막기 수를 칸 아래쪽 얼음 눈금으로 보인다
+    /// 방패가 든 주문 칸에 덧그리는 것(2026-12-24): 프로스트 실드는 남은 막기 수를 칸 아래쪽 얼음 눈금으로 보인다
     /// (싸우는 중에 숫자보다 빨리 읽힌다). 막거나 받아친 순간 칸이 한 번 번쩍인다.
     /// </summary>
-    private void DrawGuardCell(UiCanvas c, RectF box, Hero hero)
+    private void DrawGuardMarks(UiCanvas c, RectF box, Hero hero, int i)
     {
-        var slot = hero.Weapons[WeaponSlots.GuardSlot];
+        var slot = hero.Weapons[i];
         var def = slot.Def!;
-        DrawWeaponCell(c, box, hero, WeaponSlots.GuardSlot, GuardKey);
         var frost = def.Pattern == Core.Sim.Weapons.FrostShieldPattern.Name;
         var color = frost ? FrostGuard : SparkGuard;
-        var since = _world!.Tick - hero.GuardHitTick;
-        if (hero.GuardHitTick >= 0 && since is >= 0 and < 9) c.Fill(Shrink(box, 2), color, 0.55f * (1f - since / 9f));
+        var hit = Core.Sim.Weapons.HeroGuard.MarkOf(hero, def.Pattern).HitTick;
+        var since = _world!.Tick - hit;
+        if (hit >= 0 && since is >= 0 and < 9) c.Fill(Shrink(box, 2), color, 0.55f * (1f - since / 9f));
         if (!frost || !slot.Pattern.Active) return;
         var hits = Math.Max(slot.Pattern.BurstLeft, (int)MathF.Round(Core.Sim.Weapons.HeroGuard.Value(def, "guard_hits", slot.Level)));
         var width = (box.Width - 6f - (hits - 1) * 2f) / hits;
-        for (var i = 0; i < hits; i++)
+        for (var n = 0; n < hits; n++)
         {
-            var x = box.X0 + 3f + i * (width + 2f);
+            var x = box.X0 + 3f + n * (width + 2f);
             var pip = new RectF(x, box.Y1 - 8f, x + width, box.Y1 - 3f);
             c.Fill(pip.Inflate(1f), Theme.Black, 0.75f);
-            if (i < slot.Pattern.BurstLeft) c.Fill(pip, color);
+            if (n < slot.Pattern.BurstLeft) c.Fill(pip, color);
         }
     }
 

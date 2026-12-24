@@ -44,7 +44,6 @@ public sealed class KeyboardMouseSource(AppServices app) : IInputSource
             move = Toward(world.Hero.Pos, target);
         var buttons = drink | TargetKey(f.TargetHeld);
         if (f.IsPressed(UiButtons.Blink)) buttons |= CommandButtons.Blink;
-        if (f.IsPressed(UiButtons.Guard)) buttons |= CommandButtons.Guard;
         if (f.SprintHeld) buttons |= CommandButtons.Sprint;
         for (var i = 0; i < Core.Sim.Weapons.WeaponsSystem.SpellButtons.Length; i++)
             if ((f.SpellsHeld & (1 << i)) != 0) buttons |= Core.Sim.Weapons.WeaponsSystem.SpellButtons[i];

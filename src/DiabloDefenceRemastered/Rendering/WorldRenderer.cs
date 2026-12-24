@@ -2844,7 +2844,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         if (Art.Store.Load(LightningCastRibbon.MaterialFile) is not null)
             Fx.LightningBolts.AddLights(f, (f.StageTick - 1 + _alphaInterp) * World.Dt);
         Fx.LightningSentry.AddLights(f, (f.StageTick - 1 + _alphaInterp) * World.Dt);
-        Fx.Guard.AddLights(f, (f.StageTick - 1 + _alphaInterp) * World.Dt);
+        Fx.FrostShield.AddLights(f, (f.StageTick - 1 + _alphaInterp) * World.Dt);
+        Fx.SparkShield.AddLights(f, (f.StageTick - 1 + _alphaInterp) * World.Dt);
         // 불·전기·냉기는 전용 시전 효과가 비춘다. 나머지 원소는 기존 시전 점 빛을 사용한다.
         if (f.World.Hero is { Dead: false, SpellCast: > 0f, SpellCastTotal: > 0f } caster)
         {
@@ -4157,8 +4158,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 _additive.Add(new GlowDraw(prim.Light, lightSrc, new RectF(at.X - r, at.Y - r * 0.5f, at.X + r, at.Y + r * 0.5f),
                     IceCrystalArt.RootColor, strength));
         }
-        Fx.Guard.Track(w, f.HeroDraw, (f.StageTick - 1 + _alphaInterp) * World.Dt);
-        Fx.Guard.BuildFrost(_iceCrystals, w);
+        Fx.FrostShield.Track(w, f.HeroDraw, (f.StageTick - 1 + _alphaInterp) * World.Dt);
+        Fx.SparkShield.Track(w, f.HeroDraw, (f.StageTick - 1 + _alphaInterp) * World.Dt);
+        Fx.FrostShield.BuildFrost(_iceCrystals, w);
         // 얼음 탄 둘레의 옅은 냉기 번짐
         if (_iceCrystals is not null)
             foreach (var (c, r) in _iceCrystals.Halos)
@@ -4186,8 +4188,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             if (fx.Event.Def.Procedural == BallLightningArt.BurstEffect) _ballBursts.Add(fx.Event);
         Fx.BallLightning.Build(_stormOrbs, _arcsMesh, w, _ballBursts, now, _alphaInterp);
         Fx.LightningSentry.Build(_stormOrbs, _arcsMesh, w, now, _alphaInterp);
-        Fx.Guard.BuildSpark(_stormOrbs, _arcsMesh);
-        foreach (var glow in Fx.BallLightning.Glows.Concat(Fx.LightningSentry.Glows).Concat(Fx.Guard.Glows))
+        Fx.SparkShield.BuildSpark(_stormOrbs, _arcsMesh);
+        foreach (var glow in Fx.BallLightning.Glows.Concat(Fx.LightningSentry.Glows).Concat(Fx.FrostShield.Glows).Concat(Fx.SparkShield.Glows))
             _additive.Add(new GlowDraw(prim.Light, lightSrc, new RectF(glow.Center.X - glow.HalfWidth, glow.Center.Y - glow.HalfHeight,
                 glow.Center.X + glow.HalfWidth, glow.Center.Y + glow.HalfHeight), glow.Color, glow.Alpha));
         Fx.Particles.ForEach(now, (pos, size, color, a, core) => Mote(prim, pos, size, color, a, core), (p, a) => { if (p.Size >= Particles.BoltSize) Bolt(p.P0, p.P0 + p.V, p.Seed, a); else Zigzag(p.P0, p.P0 + p.V, p.Seed, p.Color, a); });

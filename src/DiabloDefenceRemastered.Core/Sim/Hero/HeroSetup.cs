@@ -3,7 +3,7 @@ using DiabloDefenceRemastered.Core.Sim.Progression;
 namespace DiabloDefenceRemastered.Core.Sim.Heroes;
 
 /// <summary>
-/// 주인공 만들기(WP3 <c>HeroSetup</c>, 설계서 6.16): <c>World.HeroClass</c> 만 읽는다 — 능력치(<see cref="HeroStats"/>), 시작 무기(Lv1, 칸 0 부터), 시작 방패(Lv1, 방어 칸), 특성(슬롯 밖, 1레벨),
+/// 주인공 만들기(WP3 <c>HeroSetup</c>, 설계서 6.16): <c>World.HeroClass</c> 만 읽는다 — 능력치(<see cref="HeroStats"/>), 시작 무기(Lv1, 칸 0 부터), 특성(슬롯 밖, 1레벨),
 /// 열린 칸 = <c>RunSlots.OpenAt(World.Room?.Plan.Act ?? 1, …)</c>(v0.8.1 — <c>rules.rooms</c> 가 없는 시험 월드는 <c>rules.level_up</c> 의 시작 칸 수), 체력 가득, 재추첨 = <c>rules.level_up.rerolls</c>.
 /// <c>RunStats</c> 는 건드리지 않는다(v0.7.1). 특성의 <c>on_acquire</c> 는 판 시작에 한 번 — 방 월드는 액트 1 의 첫 방에서만(짐이 없는 첫 월드).
 /// </summary>
@@ -34,8 +34,6 @@ public static class HeroSetup
                 var def = w.Def;
                 hero.Weapons[slot++] = new WeaponSlot { Def = def, Level = 1, AcquiredTick = world.Tick, MaxedAtTick = def.MaxLevel <= 1 ? Build.MaxedStamp(world) : -1 };
             }
-            if (cls.StartGuard is { } guard)
-                hero.Weapons[WeaponSlots.GuardSlot] = new WeaponSlot { Def = guard.Def, Level = 1, AcquiredTick = world.Tick, MaxedAtTick = -1 };
         }
         hero.MaxHp = 0f;
         HeroStats.Recompute(world);
@@ -77,19 +75,17 @@ public sealed class HeroRunSetup : IRunSetup
         }
         if (options.Weapons.Count > 0)
         {
-            // 키 주문 ≤ 스킬 줄(상한 4). 방패는 방어 칸으로 — 주지 않으면 시작 방패를 그대로 둔다
-            var skills = options.Weapons.Count(w => !world.Defs.Weapons.Get(w.Id).Guard);
-            if (skills > Math.Min(hero.WeaponSlotsOpen, WeaponSlots.ActiveSlots))
-                throw new ArgumentException($"--weapons 스킬 {skills}개 — 열린 스킬 칸 {Math.Min(hero.WeaponSlotsOpen, WeaponSlots.ActiveSlots)}개를 넘는다");
-            for (var i = 0; i < WeaponSlots.GuardSlot; i++) hero.Weapons[i] = new WeaponSlot { MaxedAtTick = -1 };
-            var next = 0;
+            // 키 주문 ≤ 스킬 줄(상한 4)
+            if (options.Weapons.Count > Math.Min(hero.WeaponSlotsOpen, WeaponSlots.ActiveSlots))
+                throw new ArgumentException($"--weapons 스킬 {options.Weapons.Count}개 — 열린 스킬 칸 {Math.Min(hero.WeaponSlotsOpen, WeaponSlots.ActiveSlots)}개를 넘는다");
+            for (var i = 0; i < WeaponSlots.SlotCount; i++) hero.Weapons[i] = new WeaponSlot { MaxedAtTick = -1 };
             for (var i = 0; i < options.Weapons.Count; i++)
             {
                 var (id, lv) = options.Weapons[i];
                 var def = world.Defs.Weapons.Get(id);
                 if (!Build.ClassOk(world, def.Classes)) throw new ArgumentException($"--weapons '{id}' — 직업 '{world.HeroClass?.Id}' 가 고를 수 없는 무기");
                 var level2 = def.BaseWeapon is null ? Math.Clamp(lv, 1, def.MaxLevel) : def.BaseWeapon.Def.MaxLevel;
-                hero.Weapons[def.Guard ? WeaponSlots.GuardSlot : next++] = new WeaponSlot
+                hero.Weapons[i] = new WeaponSlot
                 {
                     Def = def, Level = level2, Evolved = def.BaseWeapon is not null, AcquiredTick = world.Tick,
                     MaxedAtTick = def.BaseWeapon is not null || level2 >= def.MaxLevel ? Build.MaxedStamp(world) : -1,
