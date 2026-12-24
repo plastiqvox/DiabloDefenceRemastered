@@ -430,15 +430,15 @@
     { "id": "snd_arken_judgment", "files": ["own/sound/arken_judgment.wav"], "category": "boss", "volume": 1.19, "min_interval": 0.55, "max_instances": 1 },
     { "id": "snd_acid_land", "category": "monster", "volume": 0.88, "max_instances": 3, "min_interval": 0.08,
       "files": ["own/sound/acid_land1.wav", "own/sound/acid_land2.wav", "own/sound/acid_land3.wav"] },
-    // 갑옷별 원작 돌바닥 발소리와 직접 합성한 물소리를 겹친다.
+    // 물을 밟으면 갑옷별 돌바닥 발소리에 ElevenLabs의 얕은 물 튀는 소리를 겹친다.
     { "id": "snd_step_light", "category": "ambient", "volume": 0.90,
       "files": ["d2/sound/step_light1.wav", "d2/sound/step_light2.wav", "d2/sound/step_light3.wav", "d2/sound/step_light4.wav"] },
     { "id": "snd_step_medium", "category": "ambient", "volume": 0.90,
       "files": ["d2/sound/step_med1.wav", "d2/sound/step_med2.wav", "d2/sound/step_med3.wav", "d2/sound/step_med4.wav"] },
     { "id": "snd_step_heavy", "category": "ambient", "volume": 0.90,
       "files": ["d2/sound/step_heavy1.wav", "d2/sound/step_heavy2.wav", "d2/sound/step_heavy3.wav", "d2/sound/step_heavy4.wav"] },
-    { "id": "snd_step_water", "category": "ambient", "volume": 0.24,
-      "files": ["own/sound/step_water1.wav", "own/sound/step_water2.wav", "own/sound/step_water3.wav", "own/sound/step_water4.wav"] },
+    { "id": "snd_step_water", "category": "ambient", "volume": 0.33,
+      "files": ["own/sound/effects/step_water1.wav", "own/sound/effects/step_water2.wav", "own/sound/effects/step_water3.wav", "own/sound/effects/step_water4.wav"] },
     // 무덤뒤짐이 모르그의 영어 인사 세 개 중 하나. ElevenLabs Nib 음성. 자막 길이는 own/sound/effects.json을 따른다.
     { "id": "snd_peddler_greet", "category": "ui",
       "files": ["own/sound/peddler_greet1.wav", "own/sound/peddler_greet2.wav", "own/sound/peddler_greet3.wav"],

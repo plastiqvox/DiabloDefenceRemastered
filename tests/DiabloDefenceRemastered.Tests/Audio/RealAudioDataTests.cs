@@ -227,7 +227,7 @@ public class RealAudioDataTests
         var stone = defs.Sounds.Get(ui[UiKeys.Step(weight)].Id);
         var water = defs.Sounds.Get(ui[UiKeys.StepWater].Id);
         Assert.Equal(Enumerable.Range(1, 4).Select(i => $"d2/sound/step_{name}{i}.wav"), stone.Files.Order());
-        Assert.Equal(Enumerable.Range(1, 4).Select(i => $"own/sound/step_water{i}.wav"), water.Files.Order());
+        Assert.Equal(Enumerable.Range(1, 4).Select(i => $"own/sound/effects/step_water{i}.wav"), water.Files.Order());
     }
 
     [Theory]
@@ -817,7 +817,7 @@ public class RealAudioDataTests
             .SelectMany(s => s.Files).Distinct()
             .Where(path => path.StartsWith("own/sound/", StringComparison.Ordinal)
                 && !path.StartsWith("own/sound/ossuary/", StringComparison.Ordinal));
-        Assert.Equal(226, index.Files.Count);
+        Assert.Equal(230, index.Files.Count);
         Assert.All(paths, path => Assert.True(index.TryGet(path, out _), path));
         foreach (var f in index.Files)
         {

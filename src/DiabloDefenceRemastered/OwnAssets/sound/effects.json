@@ -974,6 +974,30 @@
       "channels": 1
     },
     {
+      "path": "own/sound/effects/step_water1.wav",
+      "samples": 14163,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/step_water2.wav",
+      "samples": 13409,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/step_water3.wav",
+      "samples": 13230,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/step_water4.wav",
+      "samples": 13136,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
       "path": "own/sound/effects/swamp_rise.wav",
       "samples": 50715,
       "rate": 44100,
