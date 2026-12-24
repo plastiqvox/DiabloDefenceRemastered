@@ -118,8 +118,10 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private RimLight? _rim;
     /// <summary>열 왜곡·충격파(<c>Distortion.fx</c>, 2026-11-29). 못 읽으면 null.</summary>
     private Distortion? _distortion;
-    /// <summary>냉기 김(2026-11-29 — 빙결 탄 꼬리·노바·냉기 장판).</summary>
+    /// <summary>냉기 김(2026-11-29 — 빙결 탄 꼬리·냉기 장판).</summary>
     private FrostMist? _mist;
+    /// <summary>바닥에 깔리는 냉기 안개와 솟은 가시의 김(2026-12-24).</summary>
+    private ColdFog? _coldFog;
     /// <summary>방의 작은 생명감 — 물방울·잔물결·쥐·사슬·거미줄(<see cref="AmbientLife"/>).</summary>
     private AmbientLife? _ambient;
     /// <summary>횃불 불씨·연기(2026-11-29).</summary>
@@ -666,7 +668,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         if (_room is not null && Fx.Reactions.HasWaterEffects && _blood is not null &&
             _shaderLight?.GroundRT is { } wetGround && _shaderLight.NormalRT is { } wetNormals)
             _blood.DrawWater(batch, prim.Pixel, Fx.Reactions, f, (tick + _alphaInterp) * World.Dt,
-                toTarget, wetGround, wetNormals, _light.LightRT, _puddles?.WaterField);
+                toTarget, wetGround, wetNormals, _light.LightRT, _puddles?.WaterField, steps: false);
         _storm?.Draw(batch, prim.Pixel, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), _room is not null ? DepthRead : null, _room is not null ? _arena?.Iso : null,
             (f.StageTick + _alphaInterp) * World.Dt);   // 벼락(7층) 다음 — 줄기 윗동이 구름 속에서 나온다
         // 셰이더 회오리(2026-12-04 — 바람 주문, 7층에서 모음): 2026-12-06 부터 회색 연기 고리 회오리(방 빛을 받음)
@@ -781,6 +783,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _blizzard = BlizzardArt.TryLoad(device, _app.Log);
             _iceCrystals = IceCrystalArt.TryLoad(device, _app.Log);   // 얼음 투사체 3D 결정(2026-12-03)
             _frostNova = FrostNovaArt.TryLoad(device, _app.Log);
+            _coldFog = ColdFog.TryLoad(device, _volumeFire?.NoiseVolume, _app.Log);
             _puddles = MeltPuddles.TryLoad(device, _app.Log);
             if (_blizzard is not null) _blizzard.Puddles = _puddles;
             _inferno = InfernoArt.TryLoad(device, _app.Log);
@@ -4290,6 +4293,15 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             else CollectEffect(def, age, pos, fx.Scale ?? 1f, fx.Tint ?? def.Tint, Vector2.Zero, 0, def.Blend == BlendKind.Additive ? _additive : _alpha7);
         }
 
+        // 젖은 발자국과 언 바닥, 그 위에 깔린 냉기 안개(2026-12-24)가 7층의 맨 밑이다 — 투사체·예고·숫자를 안개가 가리지 않게 한다
+        if (_room is not null && Fx.Reactions.Steps.Count > 0 && _blood is not null && _light?.LightRT is { } stepLight &&
+            _shaderLight?.GroundRT is { } stepGround && _shaderLight.NormalRT is { } stepNormals)
+            _blood.DrawWater(batch, prim.Pixel, Fx.Reactions, f, (w.Tick + _alphaInterp) * World.Dt, toTarget, stepGround, stepNormals, stepLight, _puddles?.WaterField, steps: true);
+        _frostNova?.Draw(batch, prim.Pixel, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), _shaderLight?.GroundRT, _light?.LightRT, f.Camera, w.ViewSize);
+        _iceCrystals?.DrawFrost(batch, prim.Pixel, _worldRT!, toTarget, _shaderLight?.GroundRT, f.Camera, w.ViewSize);
+        if (_iceCrystals is not null && _light?.LightRT is { } fogLight)
+            _coldFog?.Draw(_iceCrystals.Fog, _worldRT!, toTarget, _shaderLight?.GroundRT, fogLight, f.Camera, w.ViewSize, (f.StageTick + _alphaInterp) * World.Dt);
+
         batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, null, null, null, toTarget);
         foreach (var d in _alpha7) BatchX.Blit(batch, d.Texture, d.Dest, new Rectangle(d.Src.X0, d.Src.Y0, d.Src.Width, d.Src.Height), d.Color.ToXna(d.Alpha));
         foreach (var l in _boneShards) BatchX.Line(batch, prim.Pixel, l.A, l.B, l.Width, l.Color.ToXna(l.Alpha));
@@ -4346,8 +4358,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             (f.StageTick + _alphaInterp) * World.Dt, _shaderLight?.GroundRT, _light?.LightRT, f.Camera, w.ViewSize, f.HeroDraw, Art.RockSurface);
         _blizzard?.DrawShards(batch, toTarget, new Int2(_worldRT.Width, _worldRT.Height), _room is not null ? _arena?.Iso : null, _room is not null ? DepthRead : null,
             _worldRT, prim.Pixel, _shaderLight?.GroundRT, f.Camera, w.ViewSize, (f.StageTick + _alphaInterp) * World.Dt);   // 3D 결정 굴절·바닥 서리(2026-12-02)
-        _frostNova?.Draw(batch, prim.Pixel, toTarget, new Int2(_worldRT.Width, _worldRT.Height), _shaderLight?.GroundRT, _light?.LightRT, f.Camera, w.ViewSize);
-        _iceCrystals?.Draw(batch, prim.Pixel, _worldRT, toTarget, _room is not null ? DepthRead : null, _shaderLight?.GroundRT, f.Camera, w.ViewSize);   // 얼음 탄·솟은 결정·바닥 서리
+        _iceCrystals?.Draw(batch, _worldRT, toTarget, _room is not null ? DepthRead : null, _shaderLight?.GroundRT, _coldFog?.Field, f.Camera, w.ViewSize);   // 얼음 탄·솟은 결정
+        if (_iceCrystals is not null) _coldFog?.DrawVapors(_iceCrystals.Vapors, _worldRT!, toTarget, _shaderLight?.GroundRT, f.Camera, w.ViewSize, (f.StageTick + _alphaInterp) * World.Dt);   // 가시 몸의 김
 
         // 바닥에서 올라오는 예고 불빛(2026-11-15 "바닥에서 붉은 불빛이 나는 느낌으로") — 빛 곱하기 뒤 가산이라 밝은 바닥 위에서도 보이고, 블룸이 번지게 한다
         _groundGlow?.Draw(batch, prim.Pixel, f.GroundLights, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), BlendState.Additive, filter: false,
@@ -4818,6 +4830,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _rim?.Dispose();
         _distortion?.Dispose();
         _mist?.Dispose();
+        _coldFog?.Dispose();
         _ambient?.Dispose();
         _torchFx?.Dispose();
         _burnFx?.Dispose();

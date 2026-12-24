@@ -228,8 +228,9 @@ public sealed class BloodPoolRenderer : IDisposable
         batch.End();
     }
 
+    /// <summary><paramref name="steps"/> = 바닥에 붙은 젖은 발자국만(냉기 안개가 덮는다), 아니면 물 위의 전류와 수증기.</summary>
     public void DrawWater(SpriteBatch batch, Texture2D pixel, RoomReactions reactions, WorldFrame frame, float time,
-                          Matrix toTarget, Texture2D ground, Texture2D normals, Texture2D light, Texture2D? puddles)
+                          Matrix toTarget, Texture2D ground, Texture2D normals, Texture2D light, Texture2D? puddles, bool steps)
     {
         SetBuffers(frame, time, toTarget, ground, normals);
         _effect.Parameters["RoomLight"].SetValue(light);
@@ -237,9 +238,12 @@ public sealed class BloodPoolRenderer : IDisposable
         _effect.Parameters["HasPuddles"].SetValue(puddles is null ? 0f : 1f);
         _effect.CurrentTechnique = _effect.Techniques["Surface"];
         batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, DepthStencilState.None, null, _effect);
-        DrawPatches(batch, pixel, frame.View, time, reactions.Steps, RoomReactions.StepLife);
-        DrawPatches(batch, pixel, frame.View, time, reactions.Sparks, RoomReactions.CurrentLife);
-        DrawPatches(batch, pixel, frame.View, time, reactions.Steam, RoomReactions.SteamLife);
+        if (steps) DrawPatches(batch, pixel, frame.View, time, reactions.Steps, RoomReactions.StepLife);
+        else
+        {
+            DrawPatches(batch, pixel, frame.View, time, reactions.Sparks, RoomReactions.CurrentLife);
+            DrawPatches(batch, pixel, frame.View, time, reactions.Steam, RoomReactions.SteamLife);
+        }
         batch.End();
     }
 

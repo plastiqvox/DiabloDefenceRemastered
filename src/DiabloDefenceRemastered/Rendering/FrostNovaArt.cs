@@ -116,7 +116,7 @@ public sealed class FrostNovaArt : IDisposable
         {
             var wave = _waves[i];
             wave.Since = now - wave.Seen;
-            if (wave.Since > 1.4f * FrostLife) Drop(i);
+            if (wave.Since > 1.6f * FrostLife) Drop(i);   // 맨 바깥 가시의 안개가 걷힐 때까지
         }
     }
 

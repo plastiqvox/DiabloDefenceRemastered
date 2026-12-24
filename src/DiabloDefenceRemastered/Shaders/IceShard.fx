@@ -26,6 +26,7 @@ float2 RefractUv;     // 굴절 1px 의 화면 UV
 float2 Camera, ViewSize;
 float Occlude;        // 1 = 바닥 y 버퍼로 가림
 float Time;           // 스테이지 초 — 겉의 물막이 흐른다
+float HasFog;         // 1 = 밑동이 잠길 냉기 안개(ColdFog.fx 의 Field) 있음
 
 texture SceneTexture;
 sampler2D SceneSampler : register(s1) = sampler_state
@@ -39,6 +40,13 @@ sampler2D GroundSampler : register(s2) = sampler_state
 {
     Texture = <GroundTexture>;
     MinFilter = Point; MagFilter = Point; MipFilter = Point;
+    AddressU = Clamp; AddressV = Clamp;
+};
+texture FogTexture;
+sampler2D FogSampler : register(s3) = sampler_state
+{
+    Texture = <FogTexture>;
+    MinFilter = Linear; MagFilter = Linear; MipFilter = Point;
     AddressU = Clamp; AddressV = Clamp;
 };
 
@@ -129,6 +137,13 @@ float4 MainPS(VSOut input) : COLOR0
     clip(BackFaces > 0.5 ? -facing : facing);
     if (Occlude > 0.5) clip(input.World.z + 4.0 - FrontY(input.World.xy));
     float alpha = input.Data.x, jitter = input.Data.y, along = input.Data.z;
+    if (HasFog > 0.5)
+    {
+        // 안개는 결정보다 먼저 그려져 있으니, 안개 두께 안의 밑동을 비워 잠기게 한다
+        float4 fog = tex2Dlod(FogSampler, float4((float2(input.World.x, input.World.z) - Camera) / ViewSize, 0, 0));
+        float depth = 1.0 - smoothstep(0.0, max(1.0, 1.1 * fog.z / max(fog.w, 0.001)), input.World.z - input.World.y);
+        alpha *= 1.0 - 0.85 * depth * (1.0 - exp(-1.7 * fog.w));
+    }
 
     // 깎인 날: 화면 한 칸보다 가늘어지지 않게 하고, 결정이 작아지면 옅어진다
     float3 step1 = max(fwidth(input.Edge), 1e-4);
@@ -190,6 +205,9 @@ float4 MainPS(VSOut input) : COLOR0
         float3 behind = (tex2D(SceneSampler, input.Screen + bend * 0.6).rgb + tex2D(SceneSampler, input.Screen + bend).rgb + tex2D(SceneSampler, input.Screen + bend * 1.4).rgb) / 3.0;
         float lum = dot(behind, float3(0.299, 0.587, 0.114));
         clear = lerp(behind, lum * float3(0.86, 1.00, 1.08), 0.55) * 1.38 * exp(-float3(0.78, 0.24, 0.12) * (0.1 + thick)) + float3(0.012, 0.034, 0.046) * (0.5 + tone);
+        // 뒤가 냉기 안개처럼 밝으면 겹친 결정이 하늘색 한 덩어리로 뭉개진다. 그런 곳에서만 깎인 면의 명암을 살린다
+        float face = saturate(0.30 + 0.80 * dot(n, KeyDir) + 0.22 * jitter);
+        clear *= lerp(1.0, 0.38 + 0.74 * face, smoothstep(0.26, 0.58, lum));
     }
     // 속의 뿌연 심: 얼면서 가운데로 몰린 기포. 축을 따라 실처럼 늘어지고 밑동일수록 짙다
     float threads = smoothstep(0.52, 0.82, VNoise(float3(L.xy * 4.2, L.z * 0.75) + 5.0));

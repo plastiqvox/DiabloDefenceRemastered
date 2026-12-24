@@ -9,9 +9,9 @@ namespace DiabloDefenceRemastered.Rendering;
 /// <summary>
 /// 냉기 김(2026-11-29 사용자 "빙결 마법 궤적 주변에 김이 나도록 — 잔상이 광원보다 김이 나게"). 빛이 아니라 반투명 구름 덩이(알파 혼합)로 그린다.
 /// <list type="bullet">
-/// <item>원천(정의의 <c>light.fx: "frost"</c>): 날아가는 탄은 지나간 길을 따라 <see cref="TrailSpacing"/> 마다 한 덩이, 생긴 이펙트(노바·폭발)는 둘레로 퍼지는 고리,
-/// 프로스트 노바 고리(<see cref="NovaWave"/>)는 바닥(2:1)으로 퍼지는 앞선에서(<see cref="NovaRing"/>),
-/// 냉기 장판(블리자드 등)은 범위 안에서 계속 피어오름.</item>
+/// <item>원천(정의의 <c>light.fx: "frost"</c>): 날아가는 탄은 지나간 길을 따라 <see cref="TrailSpacing"/> 마다 한 덩이, 생긴 이펙트는 둘레로 퍼지는 고리,
+/// 냉기 장판(블리자드 등)은 범위 안에서 계속 피어오름.
+/// 아이스 블라스트·글레이셜 스파이크의 폭발과 프로스트 노바는 바닥에 깔리는 안개(<see cref="ColdFog"/>)가 맡는다(2026-12-24).</item>
 /// <item>덩이: 생긴 자리에서 천천히 밀려나며 부풀고(× <see cref="Grow"/>), 찬 공기라 바닥으로 가라앉으며 흐려진다. 자리는 생긴 때(스테이지 시간)의 함수라 멈추면 멈춘다.
 /// 새 덩이는 스테이지 틱이 넘어갈 때만 낸다(일시정지 중엔 안 생김).</item>
 /// <item>그림은 미리 만든 김 무늬 <see cref="Variants"/> 장(한쪽으로 흐르는 결 × 타원 감쇠)을 겹친다. 탄 꼬리는 나는 쪽으로 늘이고 돌리지 않아 동그란 점이 줄지어 보이지 않는다(2026-12-24).</item>
@@ -22,29 +22,17 @@ namespace DiabloDefenceRemastered.Rendering;
 /// </summary>
 public sealed class FrostMist : IDisposable
 {
-    /// <summary>덩이 수 상한(2026-12-03 600 → 1400 — 프로스트 노바가 김 고리 하나로 수백 덩이를 냄).</summary>
+    /// <summary>덩이 수 상한.</summary>
     public const int Capacity = 1400;
     /// <summary>탄 꼬리 간격(월드 px)·덩이 수명(초)·처음 크기(월드 px)·부푸는 배율·최대 알파.</summary>
     public const float TrailSpacing = 7f, TrailLife = 0.85f, TrailSize = 20f, Grow = 2.2f, TrailAlpha = 0.27f;
     /// <summary>탄 꼬리 덩이의 길이 배율.</summary>
     public const float TrailStretch = 2.6f;
-    /// <summary>폭발·노바 고리(반경 비례 수, 수명·알파), 장판(틱마다 낼 확률 — 반경 100 기준).</summary>
+    /// <summary>폭발 고리(반경 비례 수, 수명·알파), 장판(틱마다 낼 확률 — 반경 100 기준).</summary>
     public const float BurstLife = 1.4f, BurstAlpha = 0.5f, HazardChance = 0.55f, HazardLife = 1.8f, HazardAlpha = 0.35f;
     public const int Variants = 4, TextureSize = 64, WispSize = 128;
-    /// <summary>
-    /// 프로스트 노바 김 고리(2026-12-03 사용자 "얼음 김이 전기 노바처럼 퍼지게" → "밝은 링이 아니라 얼음 안개·김이 노바 모양으로 퍼지게 — 지금은 전기 같다"):
-    /// 바닥 서리와 결정 뒤로 김이 번진다. 틱마다 앞선 반경 × <see cref="NovaPerRadius"/> 덩이
-    /// (<see cref="NovaMinPuffs"/>~<see cref="NovaMaxPuffs"/>)를 고리 둘레 아무 각·앞선에서 조금 안쪽(<see cref="NovaDepth"/>)에 — 벽 너머(판정과 같은 선 검사)는 안 나옴.
-    /// 덩이는 크고(꼬리 김의 1.4~2.4배) 짙으며(<see cref="NovaAlpha"/>) 바깥으로 앞선 속도 × <see cref="NovaDrift"/> 로 밀려 두꺼운 안개 띠가 퍼지며 흐려진다.
-    /// 예전엔 발(16~24)마다 꼬리를 남겨 바퀴살 같은 줄이 됐다.
-    /// <para>얼음 안개(2026-12-03 사용자 "얼음 안개 느낌이 들게"): 처음 흰 회색(178,200,226)·알파 0.55·높이 4~16 은 연기처럼 보였다 →
-    /// 차가운 하늘색(<see cref="NovaFogColor"/>)으로 옅게(<see cref="NovaAlpha"/>), 바닥에 낮고 납작하게(<see cref="NovaSquash"/> — 꼬리 김 0.75),
-    /// 같은 덩이를 서늘한 푸른빛으로 한 겹 더 더해(<see cref="NovaGlow"/> 세기, 가산 — 블룸 문턱 아래) 속이 은은히 빛나는 냉기로.
-    /// 서리 위에서는 결정이 드러나도록 김의 수명과 이동 거리를 줄인다.</para>
-    /// </summary>
-    public const float NovaPerRadius = 0.12f, NovaDrift = 0.19f, NovaLife = 0.68f, NovaAlpha = 0.34f, NovaDepth = 0.18f, NovaSquash = 0.5f, NovaGlow = 0.26f;
-    public const int NovaMinPuffs = 3, NovaMaxPuffs = 26;
-    public static readonly Rgb NovaFogColor = new(146, 196, 220), NovaGlowColor = new(55, 130, 165);
+    /// <summary>시전 중 양옆으로 흘러내리는 김: 차가운 하늘색 몸에 서늘한 푸른빛을 한 겹 더한다(가산 — 블룸 문턱 아래).</summary>
+    public static readonly Rgb CastFogColor = new(146, 196, 220), CastGlowColor = new(55, 130, 165);
     /// <summary>김 색(회청색 — 흰색이면 겹친 자리가 블룸을 받아 빛났다).</summary>
     public static readonly Rgb MistColor = new(146, 178, 198);
 
@@ -100,7 +88,7 @@ public sealed class FrostMist : IDisposable
                 var side = t % 4 == 0 ? 1f : -1f;
                 var at = hero.Pos + new Vector2(side * (10f + 9f * U()), 6f * U());
                 Spawn(at, 7f + charge * (12f + 19f * U()), new Vector2(side * 18f, 4f), t * World.Dt,
-                      0.42f, 29f + 10f * U(), 0.5f, NovaFogColor, glow: 0.36f);
+                      0.42f, 29f + 10f * U(), 0.5f, CastFogColor, glow: 0.36f);
             }
         }
 
@@ -109,7 +97,7 @@ public sealed class FrostMist : IDisposable
         foreach (var p in world.Projectiles.Items)
         {
             if (p.Removed || p.Motion == MotionKind.HoverBolt || p.Def.Light is not { Fx: LightFx.Frost } light) continue;
-            if (NovaWave.IsTarget(p)) { NovaRing(world, p, now, steps); continue; }
+            if (NovaWave.IsTarget(p)) continue;
             _seen.Add(p.Id);
             var size = MathF.Max(TrailSize, p.Def.Radius * 1.6f);
             if (_last.TryGetValue(p.Id, out var prev))
@@ -136,14 +124,14 @@ public sealed class FrostMist : IDisposable
         if (_last.Count > _seen.Count)
             foreach (var id in _last.Keys.Where(k => !_seen.Contains(k)).ToList()) _last.Remove(id);
 
-        // 생긴 이펙트(노바·얼음 폭발): 둘레로 퍼지는 고리 한 번
+        // 생긴 이펙트: 둘레로 퍼지는 고리 한 번
         var maxTick = _fxTick;
         foreach (var fx in effects)
         {
             var ev = fx.Event;
             if (ev.Tick <= _fxTick) continue;
             maxTick = Math.Max(maxTick, ev.Tick);
-            if (ev.Def.Light is not { Fx: LightFx.Frost }) continue;
+            if (ev.Def.Light is not { Fx: LightFx.Frost } || ev.Def.Id == "fx_glacial_explode" || ev.Def.Procedural == FrostNovaArt.Impact) continue;
             var radius = ev.Radius > 0f ? ev.Radius : 48f * fx.Scale;
             var n = ev.ProjectileId == "pj_frozen_bolt" ? 3 : Math.Clamp(10 + (int)(radius / 6f), 10, 40);
             for (var i = 0; i < n; i++)
@@ -173,21 +161,6 @@ public sealed class FrostMist : IDisposable
         }
     }
 
-    private void NovaRing(World world, Projectile p, float now, int steps)
-    {
-        if (p.NovaRadius < 6f) return;
-        var n = Math.Clamp((int)MathF.Round(p.NovaRadius * NovaPerRadius), NovaMinPuffs, NovaMaxPuffs) * steps;
-        var nav = p.Def.BlockedByObstacles ? world.Nav : null;
-        for (var k = 0; k < n; k++)
-        {
-            var dir = NovaWave.Offset(1f, U() * MathF.Tau);   // 번개 노바 고리와 같은 바닥 2:1
-            var at = p.Pos + dir * (p.NovaRadius * (1f - NovaDepth * U()));
-            if (nav is not null && !nav.ProjectileLineClear(p.Pos, at)) continue;
-            Spawn(at, 2f + 6f * U(), dir * (p.Speed * NovaDrift * (0.6f + 0.4f * U())), now,
-                  NovaLife * (0.75f + 0.5f * U()), TrailSize * (1.4f + 1.0f * U()), NovaAlpha, NovaFogColor, NovaSquash, NovaGlow);
-        }
-    }
-
     /// <summary>바깥 원천이 덩이 하나를 넣는다(2026-12-01 블리자드 원화 조각 — <see cref="BlizzardArt.EmitMist"/>). 인자는 <see cref="Spawn"/> 와 같다.</summary>
     public void Emit(Vector2 ground, float height, Vector2 drift, float born, float life, float size, float alpha, Vector2 along = default) =>
         Spawn(ground, height, drift, born, life, size, alpha, squash: along == default ? 0.75f : 0.62f, along: along);
@@ -212,7 +185,7 @@ public sealed class FrostMist : IDisposable
     {
         if (_count == 0) return;
         DrawPass(batch, toTarget, time, glowPass: false);
-        DrawPass(batch, toTarget, time, glowPass: true);   // 얼음 안개 덩이만 푸른빛 한 겹(가산)
+        DrawPass(batch, toTarget, time, glowPass: true);   // 시전 김만 푸른빛 한 겹(가산)
     }
 
     private void DrawPass(SpriteBatch batch, Matrix toTarget, float time, bool glowPass)
@@ -239,7 +212,7 @@ public sealed class FrostMist : IDisposable
             var ground = p.Ground + p.Drift * (p.Life * ease);
             var h = MathF.Max(0f, p.Height - p.Sink * ease);
             var size = p.Size * (1f + (Grow - 1f) * ease);
-            var c = glowPass ? NovaGlowColor.ToXna(a * p.Glow) : p.Color.ToXna(a);
+            var c = glowPass ? CastGlowColor.ToXna(a * p.Glow) : p.Color.ToXna(a);
             batch.Draw(_tex[p.Tex], new XnaVector2(ground.X, ground.Y - h), src, c, p.Rot + p.Spin * age, origin,
                        new XnaVector2(size * p.Stretch / WispSize, size * p.Squash / WispSize), SpriteEffects.None, 0f);
         }

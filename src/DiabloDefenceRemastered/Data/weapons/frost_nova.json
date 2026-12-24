@@ -1,21 +1,22 @@
 // 2026-12-06 스킬 아이콘을 자체 제작 고딕 원화로 교체. 아래 원작 아이콘 출처 설명은 교체 전 기록이다.
 // 프로스트 노바 — 키 주문, 서클 3, 냉기(2026-11-18 디아2 냉기 주문). 주인공 둘레로 퍼지는 서리 고리.
 // 2026-12-03 사용자 "전기 노바처럼 퍼지게, 모양·각도도 같게": 패턴 fan(발 16~24개가 화면 원으로 — 띠보다 위아래로 멀리 맞히고 김이 바퀴살로 남음) → 번개 노바와 같은 nova
-// (바닥 2:1 로 퍼지는 고리 하나, 적마다 한 번, 벽 뒤엔 안 닿음). 끝 반경 240·속도 300(0.8초 — 번개 노바 280·560 보다 느리게 번짐)은 예전 사거리·속도 그대로.
+// (바닥 2:1 로 퍼지는 고리 하나, 적마다 한 번, 벽 뒤엔 안 닿음). 끝 반경은 번개 노바와 같은 200(2026-12-24 사용자 "노바와 사거리 비슷하게" 240 → 200),
+// 속도는 300 그대로라 0.67초에 다 퍼진다(번개 노바 560 보다 느리게 번짐).
 // 냉기 고리가 지나는 바닥에 서리와 결정이 솟고 맞은 자리에서 얼음 파편이 튄다.
 {
   "weapons": [
     { "id": "frost_nova", "circle": 3, "element": "cold", "name": "프로스트 노바", "icon": {"sprite": "skill_icon_frost_nova"}, "cast_clip": "cast_lightning", "mana_cost": 21, "cast_time": 0.5,
       "pattern": "nova", "targeting": { "type": "none" }, "projectile": "pj_frost_nova",
       "max_level": 8,
-      "base": { "speed": 300, "radius": 240, "knockback": 0, "freeze": 0.8 },
+      "base": { "speed": 300, "radius": 200, "knockback": 0, "freeze": 0.8 },
       "levels": {
         "damage":   [35, 41, 48, 56, 64, 74, 86, 100],
         "cooldown": [3.6, 3.6, 3.4, 3.4, 3.2, 3.2, 2.9, 2.7] } }
   ],
   "projectiles": [
     { "id": "pj_frost_nova",
-      "radius": 12, "turn_rate": 0, "range": 240, "blocked_by_obstacles": true, "pierce": 2,
+      "radius": 12, "turn_rate": 0, "range": 200, "blocked_by_obstacles": true, "pierce": 2,
       "hit_effect": "fx_frost_nova_impact",
       "light": { "fx": "frost", "color": [130, 200, 235], "radius": 60, "intensity": 0.4, "height": 25 } }
   ]

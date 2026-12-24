@@ -127,6 +127,38 @@ public sealed class IceShardMesh : IDisposable
         }
     }
 
+    /// <summary>
+    /// 땅에서 솟은 날카로운 가시(2026-12-24 사용자 "좀 더 삐쭉삐쭉하게"). <see cref="AddCrystal"/> 의 큰 조각은 어깨까지 통통하지만 이쪽은 밑동부터 곧장 가늘어진다. 땅속 꼬리는 그리지 않는다.
+    /// </summary>
+    public void AddSpike(Vector3 tip, Vector3 axis, float length, float radius, int sides, uint seed, float spin, float alpha)
+    {
+        if (alpha <= 0.004f || length <= 0f) return;
+        sides = Math.Clamp(sides, 3, 8);
+        if (_count + sides * 9 > MaxVertices) return;
+        var tail = tip - axis * length;
+        var center = tail + axis * (length * 0.45f);
+        Frame(tail, axis, length, radius, seed, spin);
+        tip += (_u * StableHash.ToSigned(StableHash.Of(seed, 60u)) + _w * StableHash.ToSigned(StableHash.Of(seed, 61u))) * (radius * 0.55f);
+        for (var i = 0; i < sides; i++)
+        {
+            float R(uint salt) => StableHash.ToUnit(StableHash.Of(seed, (uint)i, salt));
+            var a = (i + 0.4f * (R(1) * 2f - 1f)) / sides * MathF.Tau;
+            var dir = (_u * MathF.Cos(a) + _w * (0.80f * MathF.Sin(a))) * (radius * (0.78f + 0.44f * R(2)));
+            // 어깨의 높이와 폭이 면마다 달라 어떤 면은 불룩하고 어떤 면은 패어 끝이 가늘게 빠진다
+            var shoulder = 0.36f + 0.32f * R(5);
+            _ringA[i] = tail + axis * (length * (0.06f + 0.14f * R(4))) + dir;
+            _ringB[i] = tail + axis * (length * shoulder) + dir * ((1f - shoulder) * (0.92f + 0.40f * R(6)));
+        }
+        for (var i = 0; i < sides; i++)
+        {
+            var j = (i + 1) % sides;
+            var shade = StableHash.ToSigned(StableHash.Of(seed, (uint)i, 3u));
+            Tri(_ringA[i], _ringA[j], _ringB[j], center, alpha, shade, hideCA: true);
+            Tri(_ringA[i], _ringB[j], _ringB[i], center, alpha, shade * 0.6f, hideAB: true);
+            Tri(_ringB[i], _ringB[j], tip, center, alpha, -shade, hideAB: true);
+        }
+    }
+
     // 고드름 가시의 고리: 꼬리 0 → 끝 1 에서의 자리와 굵기. 꼬리 바로 앞이 가장 굵고 길게 빠진다.
     private static readonly (float At, float Width)[] ThornRings = [(0.03f, 0.56f), (0.19f, 1f), (0.45f, 0.74f), (0.73f, 0.37f)];
 
@@ -472,8 +504,9 @@ public sealed class IceShardMesh : IDisposable
     /// 모은 결정을 그린다(빛 곱한 뒤). <paramref name="toClip"/> = 월드 px → 클립, <paramref name="depth"/> = 방 깊이 읽기(없으면 안 가림),
     /// <paramref name="ground"/> = 바닥 y 버퍼(앞에 선 유닛 뒤로 가림), <paramref name="selfLight"/> = 스스로 내는 냉기 빛.
     /// <paramref name="scene"/> 이면 <see cref="CopyScene"/> 로 뜬 화면이 결정 속에 휘어 비친다. <paramref name="time"/> = 스테이지 초(물막이 흐름).
+    /// <paramref name="fog"/> = 바닥에 깔린 냉기 안개(<see cref="ColdFog.Field"/> — 밑동이 잠긴다).
     /// </summary>
-    public void Draw(GraphicsDevice device, Matrix toClip, IsoMath iso, DepthStencilState? depth, float selfLight, Texture2D? ground, Vector2 camera, Vector2 viewSize, bool scene, float time)
+    public void Draw(GraphicsDevice device, Matrix toClip, IsoMath iso, DepthStencilState? depth, float selfLight, Texture2D? ground, Vector2 camera, Vector2 viewSize, bool scene, float time, Texture2D? fog = null)
     {
         if (_count == 0) return;
         var p = _fx.Parameters;
@@ -488,9 +521,11 @@ public sealed class IceShardMesh : IDisposable
         }
         var occlude = ground is not null && viewSize.X > 0f;
         p["Occlude"]?.SetValue(occlude ? 1f : 0f);
-        if (occlude)
+        if (occlude) p["GroundTexture"]?.SetValue(ground);
+        p["HasFog"]?.SetValue(fog is null ? 0f : 1f);
+        if (fog is not null) p["FogTexture"]?.SetValue(fog);
+        if (occlude || fog is not null)
         {
-            p["GroundTexture"]?.SetValue(ground);
             p["Camera"]?.SetValue(camera.ToXna());
             p["ViewSize"]?.SetValue(viewSize.ToXna());
         }
