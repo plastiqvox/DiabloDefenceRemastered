@@ -47,6 +47,7 @@ public sealed class CombatSpawner(World world) : ICombatSpawner
         }
         world.Enemies.TryGet(s.Owner, out var owner);
         p.HitFlags = owner?.HitFlags ?? DamageFlags.None;
+        if (def.Wave is not null) BladeWave.Launch(world, p, owner?.Pos ?? s.Pos);
         if (def.OnEnd is { } onEnd)
             p.OnEndDamage = owner is null
                 ? DamageMath.Round(onEnd.Damage)

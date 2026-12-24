@@ -9,6 +9,7 @@
 {
   "enemies": [
     // 모르덴의 배 속에 사는 기생체의 새끼. 알로 뿜어 나와 바닥에서 깬다. 방의 일반 출현 목록에는 넣지 않는다.
+    // 아르켄 2페이즈에는 3타가 가른 틈에서 알 없이 기어 나온다(royal_combo.brood).
     // 거리가 있으면 앞몸을 치켜들고 독 방울 3발을 뱉고, 붙으면 문다. 여럿이면 0.4s 간격으로 한 마리씩 뱉고, 모르덴이 탄을 뿌리는 동안에는 뱉지 않는다(PackTactics).
     { "id": "rot_larva", "name": "부패 기생체", "sprites": "set_rot_larva", "variant": "", "tags": ["undead"],
       "scale": 0.65, "radius": 8, "drop_table": "dt_common",
@@ -142,10 +143,11 @@
           "actions": [ { "type": "telegraphed_blast", "points": { "hero": true },
                          "telegraph": { "effect": "fx_warning_circle", "time": 0.9 }, "radius": 56, "damage": 17, "effect": "fx_royal_sentence" } ] },
         // 지팡이 3연타. 예고 시간은 틱(1/60초)의 배수여야 그림이 끊기지 않는다(35틱, 2페이즈 32틱).
-        // 3타 뒤 1.2초의 후딜이 동작 안에 들어 있어 순서표의 wait 는 짧다.
+        // 3타 뒤 1.2초의 후딜이 동작 안에 들어 있어 순서표의 wait 는 짧다. 1·2타의 궤적은 지팡이보다 길게(arc_reach) 뻗고 2페이즈에는 검기도 날아간다. 찍은 바닥은 균열(rift)과 파장(ring)이 번갈아 나온다.
         { "id": "royal_cuts", "clip": "attack", "event_frame": 5,
           "telegraph": { "effect": "fx_warning_line", "time": 0.583, "shape": "line" },
-          "actions": [ { "type": "royal_combo", "damage": 16, "impact": "fx_staff_slam", "shake": { "px": 3.5, "duration": 0.2 } } ] },
+          "actions": [ { "type": "royal_combo", "damage": 16, "impact": "fx_staff_slam", "shake": { "px": 3.5, "duration": 0.2 },
+                         "arc_reach": 300, "rift": "pj_royal_rift", "ring": "pj_royal_ring", "wave_damage": 0.6 } ] },
         { "id": "judgment", "clip": "attack", "event_frame": 5,
           "telegraph": { "effect": "fx_warning_circle", "time": 1.05 },
           "actions": [ { "type": "melee_slam", "radius": 148, "damage": 29, "knockback": 48, "impact": "fx_royal_judgment", "shake": { "px": 4, "duration": 0.22 } } ] },
@@ -160,9 +162,9 @@
                        { "type": "barrage", "shape": "ring", "projectile": "pj_sk_orb", "count": 12, "speed": 145, "damage": 13,
                          "waves": 2, "interval": 0.56, "turn": 15 } ] } ],
       "sequence": { "start": 1.4, "ranged": { "pattern": "sentence", "wait": 0.8 }, "steps": [
-        { "pattern": "charge", "wait": 0.28 }, { "pattern": "royal_cuts", "approach": 138, "wait": 0.5, "rest": true },
+        { "pattern": "charge", "wait": 0.28 }, { "pattern": "royal_cuts", "approach": 260, "wait": 0.5, "rest": true },
         { "pattern": "crown", "pair_next": true, "wait": 0.68 }, { "pattern": "judgment", "approach": 115, "wait": 1.65, "rest": true },
-        { "pattern": "royal_cuts", "approach": 95, "wait": 0.45, "rest": true } ] },
+        { "pattern": "royal_cuts", "approach": 260, "wait": 0.45, "rest": true } ] },
       "phases": [
         { "id": "p2", "hp_below": 0.5, "voice": true, "invulnerable": 1.3, "shake": { "px": 5, "duration": 0.3 },
           "glow": { "color": [255, 52, 38], "alpha": 0.32 }, "speed": 98, "clear_projectiles": true, "clear_summons": true,
@@ -173,13 +175,15 @@
                              "telegraph": { "effect": "fx_warning_circle", "time": 0.82 }, "radius": 54, "damage": 19, "effect": "fx_royal_sentence" } ] },
             { "id": "cursed_cuts", "clip": "attack", "event_frame": 5,
               "telegraph": { "effect": "fx_warning_line", "time": 0.533, "shape": "line" },
-              "actions": [ { "type": "royal_combo", "damage": 18, "impact": "fx_staff_slam", "shake": { "px": 3.5, "duration": 0.2 } } ] },
+              "actions": [ { "type": "royal_combo", "damage": 18, "impact": "fx_staff_slam", "shake": { "px": 3.5, "duration": 0.2 },
+                             "arc_reach": 170, "slash": "pj_royal_slash", "rift": "pj_royal_rift", "ring": "pj_royal_ring", "wave_damage": 0.6,
+                             "brood": { "enemy": "rot_larva", "count": 4, "alive_cap": 6, "damage_mul": 0.64 } } ] },
             { "id": "last_judgment", "clip": "attack", "event_frame": 5,
               "telegraph": { "effect": "fx_warning_circle", "time": 1.1 },
               "actions": [ { "type": "melee_slam", "radius": 240, "damage": 34, "knockback": 58, "impact": "fx_royal_judgment", "shake": { "px": 5, "duration": 0.26 } } ] },
             { "id": "cross_charge", "clip": "attack", "event_frame": 5,
               "telegraph": { "effect": "fx_warning_line", "time": 0.56, "shape": "line" },
-              "actions": [ { "type": "summon", "spawns": [ { "enemy": "gravedigger", "count": 3 }, { "enemy": "mourning_bride", "count": 2 } ], "replenish": true, "alive_cap": 5, "radius": 130, "damage_mul": 0.64 },
+              "actions": [ { "type": "summon", "spawns": [ { "enemy": "gravedigger", "count": 3 }, { "enemy": "mourning_bride", "count": 2 } ], "replenish": true, "alive_cap": 11, "radius": 130, "damage_mul": 0.64 },
                            { "type": "dash", "speed": 490, "time": 0.47, "overrun": 96, "turn_degrees": 34, "damage": 23, "chain": 2, "chain_pause": 0.58, "reaim": true,
                              "telegraph": { "effect": "fx_warning_line", "time": 0.58 } } ] },
             { "id": "broken_crown", "clip": "special", "event_frame": 4,
@@ -187,7 +191,7 @@
               "actions": [ { "type": "barrage", "shape": "ring", "projectile": "pj_sk_orb", "count": 16, "speed": 165, "damage": 14,
                              "waves": 3, "interval": 0.5, "turn": 11.25 } ] },
             { "id": "veil", "clip": "special", "event_frame": 1,
-              "actions": [ { "type": "summon", "spawns": [ { "enemy": "gravedigger", "count": 3 }, { "enemy": "mourning_bride", "count": 2 } ], "replenish": true, "alive_cap": 5, "radius": 130, "damage_mul": 0.64 },
+              "actions": [ { "type": "summon", "spawns": [ { "enemy": "gravedigger", "count": 3 }, { "enemy": "mourning_bride", "count": 2 } ], "replenish": true, "alive_cap": 11, "radius": 130, "damage_mul": 0.64 },
                            { "type": "teleport", "min": 134, "max": 175, "flank": true, "vanish": 0.28, "appear": 0.65, "tries": 12,
                              "telegraph": "fx_warning_circle", "effect": { "effect": "fx_soul_impact", "scale": 1.35 } } ] },
             { "id": "lash", "clip": "special", "event_frame": 4,
@@ -208,7 +212,7 @@
           "sequence": { "start": 1.65, "ranged": { "pattern": "sentence_2", "wait": 0.72 }, "steps": [
             { "pattern": "veil", "wait": 0.12 }, { "pattern": "lash", "wait": 1, "rest": true },
             { "pattern": "venom", "wait": 1.25, "rest": true },
-            { "pattern": "cursed_cuts", "pair_next": true, "approach": 106, "wait": 0.6, "rest": true },
+            { "pattern": "cursed_cuts", "pair_next": true, "approach": 260, "wait": 0.6, "rest": true },
             { "pattern": "broken_crown", "wait": 0.68 }, { "pattern": "cross_charge", "wait": 0.34, "rest": true },
             { "pattern": "last_judgment", "pair_next": true, "approach": 212, "wait": 1.75, "rest": true },
             { "pattern": "eclipse", "wait": 1.45, "rest": true } ] } } ] }
@@ -221,6 +225,17 @@
     { "id": "pj_sk_orb_big", "radius": 10, "hero_hit_radius": 6, "speed": 75, "range": 560, "blocked_by_obstacles": true, "pierce": 1,
       "hit_effect": "fx_soul_impact",
       "light": { "fx": "soul_orb", "color": [255, 48, 39], "radius": 89, "intensity": 0.38, "height": 24 } },
+    // 아르켄 연타의 검기와 균열(BladeWave, BladeWaveArt). 반폭과 두께는 등각 바닥에서 잰 px. 벽과 기둥에는 닿은 폭만 끊긴다.
+    { "id": "pj_royal_slash", "speed": 520, "range": 700, "blocked_by_obstacles": false, "pierce": 99,
+      "wave": { "width": [92, 156], "bow": [0.92, 0.48], "depth": 14 }, "hit_effect": { "effect": "fx_soul_impact", "scale": 0.9 },
+      "light": { "color": [255, 60, 46], "radius": 104, "intensity": 0.62, "height": 34 } },
+    { "id": "pj_royal_rift", "speed": 760, "range": 660, "blocked_by_obstacles": false, "pierce": 99,
+      "wave": { "width": [26, 34], "depth": 46, "ground": true }, "hit_effect": { "effect": "fx_soul_impact", "scale": 0.9 },
+      "light": { "color": [255, 66, 46], "radius": 96, "intensity": 0.5, "height": 12 } },
+    // 균열과 번갈아 나오는 파장(ShockRing, ShockRingArt). 속도와 사거리는 바닥 반지름으로 잰 px이다. 구슬이 달아오를 때 달리거나 한 번 구르면 벗어나는 거리로 둔다.
+    { "id": "pj_royal_ring", "speed": 380, "range": 190, "blocked_by_obstacles": false, "pierce": 99,
+      "wave": { "ring": true, "ground": true, "depth": 14 }, "hit_effect": { "effect": "fx_soul_impact", "scale": 0.9 },
+      "light": { "color": [255, 66, 46], "radius": 110, "intensity": 0.62, "height": 14 } },
     { "id": "pj_ash_lance", "radius": 16, "hero_hit_radius": 6, "speed": 760, "range": 520, "blocked_by_obstacles": true, "pierce": 3,
       "hit_effect": "fx_ash_impact",
       "light": { "fx": "ash_arrow", "color": [255, 163, 67], "radius": 134, "intensity": 1.15, "height": 14 } },

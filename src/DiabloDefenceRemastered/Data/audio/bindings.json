@@ -72,6 +72,10 @@
       "pj_ash_lance": { "fire": "snd_isella_lance" },
       "pj_sk_orb": { "fire": "snd_arken_orb" },
       "pj_sk_orb_big": { "fire": "snd_arken_eclipse" },
+      // 지팡이 휘두르기(attack)와 바닥 찍기(fx_staff_slam) 위에 겹치는 소리다.
+      "pj_royal_slash": { "fire": "snd_arken_slash" },
+      "pj_royal_rift": { "fire": "snd_arken_rift" },
+      "pj_royal_ring": { "fire": "snd_arken_ring" },
       "pj_rot_glob": { "fire": "snd_venom_cast" },
       "pj_rot_shot": { "fire": "snd_venom_spray" },
       "pj_larva_spit": { "fire": "snd_larva_spit" }
@@ -238,6 +242,7 @@
       "guard_break": "snd_guard_break",
       "arken_tendril_sweep": "snd_arken_tendril_sweep",
       "arken_snap": "snd_arken_snap",
+      "arken_arc": "snd_arken_slash",
       "bride_veil": "snd_bride_veil",
       "bride_step": "snd_bride_step",
       "judgment_draw": "snd_judgment_draw",

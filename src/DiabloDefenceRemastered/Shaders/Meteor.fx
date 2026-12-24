@@ -453,6 +453,113 @@ float4 PlumePS(VSOut i) : COLOR0
     return fire * edge * (1.0-smoothstep(0.59,1.0,h)) * i.Color;
 }
 
+// 왕의 붉은 기운. 깊은 틈은 검붉고 막 갈라진 자리만 밝다.
+float3 Royal(float t)
+{
+    float3 c = lerp(float3(0.075, 0.005, 0.008), float3(0.46, 0.026, 0.026), smoothstep(0.02, 0.34, t));
+    c = lerp(c, float3(1.02, 0.145, 0.080), smoothstep(0.30, 0.64, t));
+    return lerp(c, float3(1.42, 0.66, 0.42), smoothstep(0.68, 1.0, t));
+}
+
+// 지팡이 구슬에 찍힌 판의 윗면 높이. 구슬 밑은 움푹 꺼지고 둘레 판은 그쪽으로 기울며 바깥 끝이 들린다.
+float Dent(float2 f, float2 center, float3 rnd, float lift, out float2 tilt)
+{
+    float rc = length(center);
+    float2 dir = center / max(rc, 0.05);
+    float bowl = 1.0 - smoothstep(0.25, 1.15, rc);
+    float rim = exp(-(rc - 1.05) * (rc - 1.05) * 9.0);
+    float far = 1.0 - smoothstep(1.05, 1.75, rc);
+    float height = -0.060 * bowl - 0.070 * (1.0 - smoothstep(0.22, 0.70, rc + rnd.x * 0.25)) + 0.052 * rim * (0.25 + 1.5 * rnd.x) + (rnd.z - 0.5) * (0.034 + 0.062 * bowl) * far;
+    tilt = (dir * (0.15 * bowl - 0.10 * rim * (0.3 + 1.4 * rnd.y)) + (rnd.xy - 0.5) * (0.09 + 0.09 * bowl) * far) * lift;
+    return height * lift + dot(tilt, f - center);
+}
+
+// 내려찍힌 돌바닥. 메테오 구덩이와 같은 판을 쓰지만 용암과 피해 구역이 없다. TickAge 는 찍힌 뒤 지난 초다.
+// 금은 찍힌 자리에서 바깥으로 번지고 휘두른 쪽으로 더 길게 뻗는다. 틈에 비친 붉은 기운은 곧 식는다.
+float2 Aim;
+float4 BreakPS(VSOut i) : COLOR0
+{
+    if (Occlude > 0.5)
+        clip(0.5 - tex2Dlod(GroundSampler, float4((i.World - Camera) / ViewSize, 0, 0)).a);
+    float2 p = (i.Tex - 0.5) * 4.6;
+    float2 ground = p * float2(1.0, 2.0);
+    float span = length(ground);
+    clip(2.3 - span);
+    float secs = TickAge;
+    float3 n = Noise(float3(p * float2(0.42, 0.84), Seed * 13.0));
+    float3 grit = Noise(float3(p * float2(1.55, 3.1), Seed * 6.0));
+
+    float close = 1.0 - smoothstep(0.72, 0.97, Progress);
+    float open = smoothstep(0.0, 0.020, secs) * close;
+    float lift = open * (1.0 + 0.90 * exp(-secs * 9.0) * cos(secs * 25.0));
+    float front = 2.6 * (1.0 - exp(-secs * 24.0));
+
+    float2 center = 0.0, tilt = 0.0;
+    float3 rnd = 0.0;
+    float before = 0.18, surface = -0.34, edge = 0.0, width = 0.0, top = 0.0, hit = 0.0;
+    [loop] for (int k = 0; k < 26; ++k)
+    {
+        float z = hit > 0.5 ? (before + surface) * 0.5 : 0.162 - k * 0.018;
+        float2 f = float2(p.x, (p.y + z) * 2.0);
+        float2 c, t;
+        float3 h;
+        float e = Plate(f, c, h);
+        float y = Dent(f, c, h, lift, t);
+        float r = length(f);
+        float ahead = dot(f / max(r, 0.05), Aim);
+        float reach = smoothstep(0.0, 0.70, 1.45 + 0.42 * ahead - r + n.r * 2.3) * smoothstep(0.0, 0.35, front - r);
+        float w = open * reach * lerp(0.008, 0.062, 1.0 - smoothstep(0.30, 1.35, length(c))) * (0.30 + 1.1 * h.y);
+        float inside = step(w, e) * step(z, y + 0.0005);
+        before = lerp(z, before, inside);
+        surface = lerp(surface, z, inside);
+        center = lerp(center, c, inside);
+        tilt = lerp(tilt, t, inside);
+        rnd = lerp(rnd, h, inside);
+        edge = lerp(edge, e, inside);
+        width = lerp(width, w, inside);
+        top = lerp(top, y, inside);
+        hit = max(hit, inside);
+    }
+    float side = smoothstep(0.006, 0.014, top - surface);
+
+    // 판은 원래 바닥 그림을 싣고 밀려난다.
+    float far = 1.0 - smoothstep(1.05, 1.75, length(center));
+    float2 push = center / max(length(center), 0.05) * (0.025 + 0.055 * rnd.z) * far * lift;
+    float2 from = i.World + (float2(0.0, surface * (1.0 - side)) - push * float2(1.0, 0.5)) * Unit;
+    float busy = tex2Dlod(GroundSampler, float4((from - Camera) / ViewSize, 0, 0)).a;
+    from = lerp(from, i.World, step(0.5, busy));
+    float grain = tex2D(StoneSampler, p * 0.17 + rnd.xy + Seed).g;
+    float rock = lerp(1.0, clamp((grain - 0.45) * 3.6 + 1.0, 0.42, 1.79), HasStone);
+    float3 here = tex2Dlod(SceneSampler, float4((i.World - Camera) / ViewSize, 0, 0)).rgb;
+    float3 slab = lerp(float3(0.146, 0.137, 0.126) * rock, tex2Dlod(SceneSampler, float4((from - Camera) / ViewSize, 0, 0)).rgb, HasScene);
+    float broken = open * (1.0 - smoothstep(1.35, 1.95, span + n.g * 0.5));
+    float relief = 1.0 + broken * clamp(dot(tilt, float2(4.6, 3.8)), -0.50, 0.52);
+    float bevel = 1.0 - smoothstep(0.0, 0.060, edge - width);
+    relief *= 1.0 + broken * bevel * (0.95 * saturate(0.35 + 2.2 * grit.r) - 0.22);
+    // 구슬 밑은 돌가루가 덮여 바랜다.
+    float crush = open * (1.0 - smoothstep(0.10, 0.95, span + n.b * 0.9 + grit.g * 0.6));
+    float value = dot(slab, float3(0.30, 0.55, 0.15));
+    slab = lerp(slab, (value * 1.08 + 0.022) * float3(1.03, 1.0, 0.95) * lerp(1.0, rock, 0.55), 0.55 * crush);
+    float shade = lerp(1.0, 0.56 + 0.44 * smoothstep(-0.18, 0.02, surface), broken);
+    float3 stone = slab * relief * shade;
+
+    // 붉은 기운은 찍힌 자리에서 금을 타고 번졌다가 바깥부터 식는다.
+    float late = secs - span * 0.035;
+    float heat = smoothstep(0.0, 0.03, late) * exp(-max(late, 0.0) * (1.25 + 0.95 * span)) * (1.0 - smoothstep(1.0, 2.0, span + n.r)) * close;
+    float mottle = saturate(0.55 + 1.5 * grit.b + 0.8 * n.b);
+    // 틈 속은 텅 빈 검정이 아니라 부서진 돌이 찬 그늘이다.
+    float3 deep = lerp(here * 0.30 * rock + 0.004, Royal(saturate(heat * (0.55 + 0.75 * mottle))), saturate(heat * 2.4) * (0.35 + 0.65 * mottle));
+    float below = smoothstep(0.004, 0.075, top - surface);
+    float3 cut = lerp(here * 0.44, float3(0.056, 0.050, 0.046), 0.35) * rock * (0.7 + 0.8 * saturate(0.5 + grit.b));
+    cut = lerp(cut, Royal(saturate(heat * (0.42 + 0.50 * below + 0.35 * grit.r))), saturate(heat * 2.2) * (0.30 + 0.70 * below) * mottle);
+    stone += float3(0.72, 0.085, 0.056) * heat * open * mottle * (0.80 * exp(-max(edge - width, 0.0) * 20.0) + 0.22 * smoothstep(0.02, -0.10, surface));
+    float3 col = lerp(deep, lerp(stone, cut, side), hit);
+
+    float a = 1.0 - smoothstep(0.96, 1.0, Progress);
+    a *= lerp(broken, 1.0 - smoothstep(2.1, 2.3, span), HasScene);
+    return float4(col * a, a) * i.Color;
+}
+
 // 폭발과 같이 퍼지고 상승하는 와류. 깊이마다 같은 결을 따라가야 얇은 불꽃이 합성 중에 뭉개지지 않는다.
 float3 Eddies(float2 p, float t, float radius)
 {
@@ -588,6 +695,44 @@ float4 DustPS(VSOut i) : COLOR0
     return float4(dust * a, a) * i.Color.a;
 }
 
+// 내려찍힌 자리에서 바닥을 따라 구르며 밀려나는 돌먼지. 낮은 층 여섯을 위에서 아래로 쌓아 두께를 준다.
+// 앞섶은 또렷하고 지나간 자리는 성기게 풀린다. 방향마다 나아간 거리가 달라 고리로 보이지 않는다.
+float4 SkirtPS(VSOut i) : COLOR0
+{
+    float cover = Cover(i.World);
+    if (cover <= 0.0) return 0;
+    float t = Progress;
+    float2 p = (i.Tex - 0.5) * float2(5.2, 3.2) - float2(0.0, 0.45);
+    float spread = 1.0 - exp(-6.4 * t);
+    float top = 0.20 + 0.34 * spread;
+    float4 dust = 0;
+    [unroll] for (int k = 0; k < 6; ++k)
+    {
+        float h = top * (1.0 - (k + 0.5) / 6.0);
+        float2 g = float2(p.x, (p.y + h) * 2.0);
+        float r = max(length(g), 0.04);
+        float2 dir = g / r;
+        float3 lobe = Noise(float3(dir * 0.55, Seed * 11.0));
+        float front = (0.30 + 1.50 * spread) * (0.94 + 0.20 * dot(dir, Aim) + 1.05 * lobe.r);
+        float x = front - r;
+        // 결은 바닥이 아니라 화면 비율로 읽는다. 바닥처럼 눌러 읽으면 먼지가 가로 실처럼 갈라진다.
+        float2 roll = dir * float2(1.0, 0.5) * spread;
+        float3 n = Noise(float3(p * float2(0.60, 0.72) - roll * 0.55, h * 1.1 - t * 0.40 + Seed * 7.0));
+        float3 fine = Noise(float3(p * float2(1.42, 1.70) - roll * 1.15 + n.xy * 0.42, h * 1.9 - t * 0.65 + Seed * 3.0));
+        x += fine.g * 0.22 + n.g * 0.26;
+        float band = smoothstep(-0.02, 0.16, x) * (1.0 - smoothstep(0.22, 0.80 + 0.35 * t, x));
+        float body = band * (1.0 - smoothstep(0.35, 1.0, h / top + n.b * 0.9));
+        float a = saturate(body * (0.80 + 2.7 * n.r + 2.2 * fine.r)) * 0.74;
+        float3 c = lerp(float3(0.185, 0.163, 0.146), float3(0.760, 0.688, 0.610), saturate(0.34 + 1.4 * n.b + 1.5 * fine.b + 0.52 * h / top));
+        c += float3(0.80, 0.16, 0.10) * exp(-t * 8.0) * exp(-r * 1.3) * (0.35 + 0.65 * (1.0 - h / top));
+        dust += (1.0 - dust.a) * float4(c, 1.0) * a;
+    }
+    float fade = pow(saturate(1.0 - t), 1.10) * smoothstep(0.0, 0.03, t);
+    float2 rim = abs(i.Tex - 0.5) * 2.0;
+    fade *= 1.0 - smoothstep(0.86, 1.0, max(rim.x, rim.y));
+    return dust * (fade * cover) * i.Color.a;
+}
+
 // 깊이 메시를 쓸 수 없는 2D 화면용 운석.
 float4 CorePS(VSOut i) : COLOR0
 {
@@ -602,10 +747,12 @@ technique Seal { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); Pixel
 technique Sheath { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL SheathPS(); } };
 technique Vapor { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL VaporPS(); } };
 technique Crater { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL CraterPS(); } };
+technique Break { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL BreakPS(); } };
 technique Plume { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL PlumePS(); } };
 technique Ignition { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL IgnitionPS(); } };
 technique Impact { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL ImpactPS(); } };
 technique Smoke { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL SmokePS(); } };
 technique Contact { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL ContactPS(); } };
 technique Dust { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL DustPS(); } };
+technique Skirt { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL SkirtPS(); } };
 technique Core { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL CorePS(); } };

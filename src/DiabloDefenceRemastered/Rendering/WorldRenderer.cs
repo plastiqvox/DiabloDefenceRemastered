@@ -61,6 +61,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private readonly EnemyMagic _enemyMagic = new();
     private readonly LanternAura _lanternAura = new();
     private MeteorArt? _meteors;
+    private BladeWaveArt? _bladeWaves;
     private readonly FireWallArt _fireWall = new();
     /// <summary>입체 불을 그리지 못하면 파이어 월의 범위는 바닥에 표시한다.</summary>
     private VolumeFireArt? _volumeFire;
@@ -232,6 +233,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _world = world;
         _puddles?.Clear();
         _meteors?.ClearImpacts();
+        _bladeWaves?.Clear();
         StaffLaunch.Clear();
         _lanternAura.Clear();
         _lampWasLit.Clear();
@@ -372,6 +374,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 meteors.AddProjectile(projectile, _alphaInterp, _shaderLight is not null && _arena is not null);
                 _volumeFire?.AddMeteor(projectile, _alphaInterp);   // 꼬리 불씨·아지랑이 — 2026-12-02
             }
+        _meteors?.AddSlams(Fx.Effects, (f.StageTick + _alphaInterp) * World.Dt, world.Arena, _shaderLight is not null && _arena is not null);
+        _bladeWaves?.Update(f, _alphaInterp, _meteors);
         _ringTex = prim.Ring;
         _larva?.Prepare(device, batch, f, Fx, _alphaInterp, s);
 
@@ -591,7 +595,10 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _blood.DrawFractures(batch, prim.Pixel, Fx.Reactions, f, (tick + _alphaInterp) * World.Dt,
                 toTarget, stoneGround, stoneNormals, _light.LightRT);
         if (_shaderLight?.GroundRT is { } floorMask)
+        {
+            _bladeWaves?.DrawFloor(batch, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), floorMask, cam, world.ViewSize, _worldRT, (f.StageTick + _alphaInterp) * World.Dt);
             _meteors?.DrawFloor(batch, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), floorMask, cam, world.ViewSize, _worldRT);
+        }
         _enemyMagic.Draw(batch, prim, toTarget, new Int2(_worldRT!.Width, _worldRT.Height),
             _shaderLight?.GroundRT, cam, world.ViewSize, (f.StageTick + _alphaInterp) * World.Dt, vista?.Edge ?? default);
         _rotAcid?.Draw(batch, prim.Pixel, toTarget, _worldRT!,
@@ -705,7 +712,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
 
         // ── 블룸 뒤 열 왜곡·충격파(2026-11-29 — 빛 번짐까지 함께 일렁이게, 틸트 시프트 앞) ───
         _distortion?.Apply(batch, _worldRT!, toTarget, world.ViewSize, System.Runtime.InteropServices.CollectionsMarshal.AsSpan(f.HeatLights), Fx.Surface.Waves, ShaderLight.FlatLightHeight,
-                           (f.StageTick + _alphaInterp) * World.Dt, prim.Pixel);
+                           (f.StageTick + _alphaInterp) * World.Dt, prim.Pixel, toMap => _bladeWaves?.DrawBend(batch.GraphicsDevice, toMap, _shaderLight?.GroundRT, f.Camera, world.ViewSize, (f.StageTick + _alphaInterp) * World.Dt) == true);
 
         _hdr?.ToneMap(batch, _worldRT!, _fireball is { HasVisibleCore: true });
 
@@ -782,6 +789,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _tendril.Kindle(_volumeFire?.NoiseVolume);
             _groundGlow = GroundGlowRenderer.TryLoad(device, _app.Log, _volumeFire?.NoiseVolume);
             _meteors = MeteorArt.TryLoad(device, _volumeFire?.NoiseVolume, _app.Log);
+            _bladeWaves = BladeWaveArt.TryLoad(device, _volumeFire?.NoiseVolume, _app.Log);
             Fx.Bones.Load(device, Art.Store.AssetRoot, _app.Log);
             _fireSpells.Load(device, _app.Log, _volumeFire?.NoiseVolume);
             _enemyMagic.Load(device, _app.Log, _volumeFire?.NoiseVolume);
@@ -1095,9 +1103,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
 
     private static readonly Rgb EggGlow = new(255, 150, 42);
 
-    /// <summary>알이 지금 떠 있는 바닥 자리와 높이. 아직 소환한 몸속에 있으면 false. 3D 알을 못 쓰면 떨어진 뒤부터 보인다.</summary>
+    /// <summary>알이나 틈에서 나오는 벌레가 지금 있는 바닥 자리와 높이. 아직 몸속이나 땅속이면 false. 3D 그림을 못 쓰면 떨어지거나 머리가 나온 뒤부터 보인다.</summary>
     private bool EggAt(World w, Enemy e, ref Vector2 ground, ref float lift) =>
-        _larva is { } larva && e.Def.Id == LarvaArt.EnemyId ? larva.Place(e, ref ground, ref lift) : w.Tick >= e.Egg.LandTick;
+        _larva is { } larva && e.Def.Id == LarvaArt.EnemyId ? larva.Place(e, ref ground, ref lift) : w.Tick >= (e.InEgg ? e.Egg.LandTick : e.Crawl.StartTick);
 
     private void DrawEnemy(SpriteBatch batch, WorldFrame f, Enemy e)
     {
@@ -1105,7 +1113,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         var firstGlow = _glows.Count;
         var draw = Vector2.Lerp(e.PrevPos, e.Pos, _alphaInterp);
         var eggLift = 0f;
-        if (e.InEgg && !EggAt(w, e, ref draw, ref eggLift)) return;
+        if ((e.InEgg || e.Crawling) && !EggAt(w, e, ref draw, ref eggLift)) return;
         var fogA = f.Fog ? FogMath.EnemyAlpha(w, e, f.StageTick, f.HeroDraw, draw) : 1f;
         if (fogA <= 0f) { _enemiesHidden++; return; }
         var def = e.Def;
@@ -1181,7 +1189,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             marks += OssuaryPose.MarkOffset(combat) * def.Scale;
             if (layout == CryptSheet.Combo)
                 _staff.Add(RoyalStaff.Clock(e.Action, bossPattern?.Def.Telegraph?.Time ?? 0f, (1f - _alphaInterp) * World.Dt),
-                    combat.Index, combat.Direction, anchor, def.Scale, a);
+                    combat.Index, combat.Direction, anchor, def.Scale, a, ShockRingArt.Gather(e, _alphaInterp, out _), bossPattern?.Actions is [RoyalCombo { ArcReach: > 0f }]);
         }
         else if (bossPattern is { Def.Id: "judgment" or "last_judgment", Def.Telegraph: { Time: > 0 } slam } &&
             Art.FloorSheet(OssuaryPose.ArkenSlam) is { } atlas)
@@ -1714,6 +1722,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             }
             DrawUnit(batch, corpseTex, src, dest, tint, a);
             var corpseSrc = new Rectangle(src.X0, src.Y0, src.Width, src.Height);
+            if (_bladeWaves?.Covers(c.Pos, c.Tick * World.Dt) == true) _shaderLight?.AddGround(corpseTex, corpseSrc, dest, c.Pos.Y, unit: true);
             f.Shapes.Add(new ShapeDraw(corpseTex, corpseSrc, dest, c.Pos, a * (1f - front.Z), false, false, FogShape: true));
             // 시체는 바닥과 같은 빛을 받는다. 숨진 순간 갑자기 어두워지지 않도록 적의 최소 밝기를 쓰러지는 동안 서서히 뺀다.
             var dim = 1f - MathF.Min(1f, elapsed / CorpseDimTime);
@@ -2175,7 +2184,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             if (_arena is not null && !_arena.Iso.IsInsideMap(e.Pos)) continue;   // 맵 밖 입장 중은 0b·5층
             var draw = Vector2.Lerp(e.PrevPos, e.Pos, _alphaInterp);
             var eggLift = 0f;
-            if (e.InEgg && !EggAt(w, e, ref draw, ref eggLift)) continue;
+            if ((e.InEgg || e.Crawling) && !EggAt(w, e, ref draw, ref eggLift)) continue;
             if (draw.X < f.View.X0 - 200 || draw.X > f.View.X1 + 200 || draw.Y < f.View.Y0 - 100 || draw.Y > f.View.Y1 + 300) continue;
             var sort = _arena is null ? draw.Y : DrawOrder.UnitSortY(_arena.Table, _arena.Iso, draw);
             _items.Add(new DrawItem(sort, (int)e.Id.Key, DrawKind.Enemy, i));
@@ -2763,6 +2772,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _iceCrystals?.AddLights(f.ShortLights);
         _blizzard?.AddLights(f);   // 블리자드 원화 조각마다 작은 푸른 빛(2026-12-01)
         _meteors?.AddLights(f);
+        _bladeWaves?.AddLights(f, _alphaInterp);
         _volumeFire?.AddLights(f, (f.StageTick + _alphaInterp) * World.Dt);   // 파이어 볼 폭발과 바닥 잔열
         // 번개 섬광: 쏜 자리 위 흰푸른 빛. 차지드 볼트는 주변만, 상위 주문은 방 벽·기둥 그림자까지 넓게 비춘다.
         if (Fx.FlashLevel((f.StageTick + _alphaInterp) * World.Dt) is var flash and > 0.01f)
@@ -2783,6 +2793,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         foreach (var fx in Fx.Effects)
         {
             if (fx.Event.Def.Light is not { } light) continue;
+            if (_meteors is not null && MeteorArt.AddSlamLight(f, fx, light, (f.StageTick - fx.Event.Tick + _alphaInterp) * World.Dt)) continue;
             if (_enemyMagic.AddImpact(f, fx, light, _alphaInterp)) continue;
             if (_rotAcid is not null && fx.Event.Def.Id == RotAcidMotion.CrushId) continue;   // 튀는 담즙과 함께 AddCrush 가 비춘다
             if (_fireball?.AddImpactLights(f, fx, _alphaInterp) == true) continue;
@@ -2883,6 +2894,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         {
             if (p.Removed || p.Def.Light is not { } pl) continue;
             if (_meteors is not null && MeteorArt.IsTarget(p)) continue;
+            if (_bladeWaves is not null && p.Def.Wave is not null) continue;
             if (_enemyMagic.AddProjectile(f, p, pl, _alphaInterp)) continue;
             if (_rotAcid is not null && RotAcidMotion.Draws(p.Def))
             {
@@ -4361,6 +4373,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _tendril.DrawBodyGlow(batch.GraphicsDevice);
         _staff.DrawTrail(batch.GraphicsDevice);
         var targetSize = new Int2(_worldRT!.Width, _worldRT.Height);
+        _bladeWaves?.DrawAir(batch.GraphicsDevice, toTarget, targetSize, _shaderLight?.GroundRT, f.Camera, w.ViewSize, (f.StageTick + _alphaInterp) * World.Dt);
         var ribbonDepth = _room is not null ? _shaderLight?.NoShadowEffect(toTarget, targetSize) : null;
         _castLightning.Draw(batch.GraphicsDevice, toTarget, targetSize, ribbonDepth);
         _stormOrbs?.Draw(batch.GraphicsDevice, toTarget, targetSize, _room is not null ? _arena?.Iso : null, _room is not null ? DepthRead : null, _shaderLight?.GroundRT, f.Camera, w.ViewSize);
@@ -4820,6 +4833,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _enemyMagic.Dispose();
         _lanternAura.Dispose();
         _meteors?.Dispose();
+        _bladeWaves?.Dispose();
         Fx.Bones.Dispose();
         _volumeFire?.Dispose();
         _windVolume?.Dispose();

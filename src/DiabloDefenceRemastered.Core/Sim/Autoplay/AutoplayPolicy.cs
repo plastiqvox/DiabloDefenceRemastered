@@ -2,6 +2,7 @@ using DiabloDefenceRemastered.Core.Art;
 using DiabloDefenceRemastered.Core.Geometry;
 using DiabloDefenceRemastered.Core.Sim.Enemies;
 using DiabloDefenceRemastered.Core.Sim.Enemies.Parts;
+using DiabloDefenceRemastered.Core.Sim.Projectiles;
 using DiabloDefenceRemastered.Core.Sim.Heroes;
 
 namespace DiabloDefenceRemastered.Core.Sim.Autoplay;
@@ -134,7 +135,7 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
     }
 
     /// <summary>회피 대시 판단(6.20 ㉒): 탄이 닿을 시간(초)·판정 여유(px)·자동 조작이 요구하는 최소 거리(px)·체력 비율·닿은 적 수.</summary>
-    public const float BlinkBulletTime = 0.3f, BlinkBulletMargin = 2f, BlinkMinDistance = 80f, BlinkLowHp = 0.5f;
+    public const float BlinkBulletTime = 0.3f, BlinkWaveTime = 0.09f, BlinkBulletMargin = 2f, BlinkMinDistance = 80f, BlinkLowHp = 0.5f;
     public const int BlinkTouching = 3;
 
     private readonly record struct Escape(Vector2 Dir, bool Inside, bool Urgent);
@@ -180,9 +181,9 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
                 if (Vector2.Dot(hero.Pos - from, e.Action.Dir) < 0f) return false;
                 reach = lash.Reach + lash.Radius + hero.Radius;
                 break;
-            case [.., RoyalCombo]:
+            case [.., RoyalCombo combo]:
                 if (Vector2.Dot(hero.Pos - from, e.Action.Dir) < 0f) return false;
-                reach = RoyalStaff.Reach(MathX.NormalizeOr(hero.Pos - from, e.Action.Dir));
+                reach = combo.Reach(MathX.NormalizeOr(hero.Pos - from, e.Action.Dir));
                 break;
             case [Barrage { Params: { LockAim: true, Count: 1 } shot }]:
                 var projectile = shot.Projectile.Def;
@@ -279,6 +280,11 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
         {
             if (p.Removed || p.Faction != Faction.Enemy || p.Motion == MotionKind.Orbit) continue;
             var r = hero.Pos - p.Pos;
+            if (p.Def.Wave is { } wave)
+            {
+                if (!(spark && wave.Ground) && BladeWave.Approaches(p, hero.Pos, hero.Radius, out var reach, out _) && reach < (spark ? 0.12f : 0.35f)) return true;
+                continue;
+            }
             var speed = p.Vel.Length();
             if (speed < 1f || Vector2.Dot(p.Vel, r) <= 0f) continue;
             var dir = p.Vel / speed;
@@ -308,6 +314,14 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
         foreach (var p in world.Projectiles.Items)
         {
             if (p.Removed || p.Faction != Faction.Enemy || p.Motion == MotionKind.Orbit) continue;
+            if (p.Def.Wave is { } wave)
+            {
+                // 넓은 날은 닿기 직전에 구른다. 무적 시간이 짧아 미리 구르면 끝에서 맞는다.
+                if (!wave.Ground && Weapons.HeroGuard.Parrying(hero)) continue;
+                if (!BladeWave.Approaches(p, hero.Pos, hero.Radius + BlinkBulletMargin, out var reach, out _) || reach > BlinkWaveTime) continue;
+                threat = p.Vel;
+                break;
+            }
             if (Weapons.HeroGuard.Parrying(hero)) break;   // 받아치는 중 — 피하면 놓친다
             var r = hero.Pos - p.Pos;
             var v = p.Vel;
@@ -667,7 +681,7 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
     /// <summary>
     /// 탄 피하기(v0.9.4, 6.20 ⑪ — 기획 15절, 결정적): 주인공 200px 안 적 투사체마다 v = 속도, r = 주인공 − 탄. 다가오면(v·r &gt; 0) t* = clamp(v·r / |v|², 0, 0.8),
     /// 가까움 d = |r − v t*|. d &lt; 탄 반경 + (<c>hero_hit_radius</c> ?? 몸 반경) + 10 이면 normalize(r − v t*)(d ≈ 0 이면 v 의 왼쪽 수직) × (1 − t*/0.8) × 2.0 을 더한다.
-    /// 탄이 없으면 0. 묶음 B 의 자동 회피 대시도 이 합을 방향으로 쓴다.
+    /// 넓은 날(<c>wave</c>)은 거리와 무관하게 가까운 끝 쪽으로 비켜나고, 둥근 파장은 안쪽으로 넘어간다. 탄이 없으면 0. 묶음 B 의 자동 회피 대시도 이 합을 방향으로 쓴다.
     /// </summary>
     public static Vector2 Dodge(World world)
     {
@@ -677,6 +691,12 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
         foreach (var p in world.Projectiles.Items)
         {
             if (p.Removed || p.Faction != Faction.Enemy || p.Motion == MotionKind.Orbit) continue;
+            if (p.Def.Wave is not null)
+            {
+                if (BladeWave.Approaches(p, hero.Pos, hero.Radius + DodgeMargin, out var reach, out var aside) && reach < DodgeLookahead)
+                    sum += aside * (1f - reach / DodgeLookahead) * DodgeWeight;
+                continue;
+            }
             var r = hero.Pos - p.Pos;
             if (r.LengthSquared() > DodgeRadius * DodgeRadius) continue;
             var v = p.Vel;

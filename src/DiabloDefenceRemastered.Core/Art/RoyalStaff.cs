@@ -64,6 +64,9 @@ public static partial class RoyalStaff
     /// <summary>젖힌 지팡이가 튀어 나가기 시작하는 순간.</summary>
     public static bool Swings(float before, float now) => Crosses(before, now, -.08f) || Crosses(before, now, .50f) || Crosses(before, now, 1.38f);
 
+    /// <summary>1·2타의 구슬이 정면을 막 지나 검기를 뿌리는 순간.</summary>
+    public static bool Cuts(float before, float now) => Crosses(before, now, .02f) || Crosses(before, now, .59f);
+
     /// <summary>3타의 구슬이 바닥을 찍는 순간.</summary>
     public static bool Lands(float before, float now) => Crosses(before, now, Third);
     private static bool Crosses(float before, float now, float at) => before < at && at <= now;
@@ -93,6 +96,10 @@ public static partial class RoyalStaff
     /// <summary>가장 멀리 나가는 3타가 닿는 끝.</summary>
     public static float Reach(Vector2 dir) => Range(dir, 158f, 90f);
 
+    /// <summary>1·2타의 구슬이 정면을 지나는 바닥 자리. 검기가 여기서 떠난다.</summary>
+    public static Vector2 Release(Vector2 king, float scale, Vector2 dir) =>
+        king + dir * (106f * scale / new Vector2(dir.X, dir.Y * 2f).Length());
+
     /// <summary>3타의 구슬이 찍는 바닥 자리.</summary>
     public static Vector2 Impact(Vector2 king, float scale, Vector2 dir)
     {
@@ -119,6 +126,69 @@ public static partial class RoyalStaff
                 // 바닥을 찍은 구슬은 돌을 튀겨 조금 더 넓게 닿는다.
                 float reach = heroRadius + (k > 0 ? ShaftRadius : t >= Third - .01f ? SlamRadius : OrbRadius) * scale;
                 if (gap.LengthSquared() <= reach * reach) return true;
+            }
+        }
+        return false;
+    }
+
+    // ── 궤적의 날 ─────────────────────────────────────────────
+    // 1·2타는 지팡이 끝에서 붉은 날이 더 길게 뻗어 함께 휘둘린다. 밖으로 날아가지 않고, 지나간 자리에만 닿는다.
+
+    /// <summary>날이 켜지고 꺼지는 때. 정면 양옆으로 95° 남짓을 쓴다.</summary>
+    public static readonly (float On, float Off)[] Slices = [(-.045f, .070f), (.525f, .650f)];
+    /// <summary>날 끝은 구슬보다 이만큼 늦게 지나간다. 그래서 곧은 막대가 아니라 휜 날로 보인다.</summary>
+    public const float Trailing = .035f;
+    private const float Torso = 26f;
+    // 날은 구슬에서 자라나 다시 거두어진다. 양 끝이 뾰족한 초승달이 된다.
+    private static float Grown(float t)
+    {
+        foreach (var (on, off) in Slices)
+            if (t >= on && t <= off) return MathF.Sqrt(Math.Clamp(MathF.Min((t - on) / .018f, (off - t) / .026f), 0f, 1f));
+        return 0f;
+    }
+
+    /// <summary>궤적의 중심. 왕의 자리에서 잰 화면 px.</summary>
+    public static Vector2 Pivot(float scale) => new(0f, Origin * .5f * scale);
+
+    /// <summary>시각 <paramref name="t"/> 에 구슬(0)에서 날 끝(1)까지의 한 자리. <paramref name="floor"/> 는 <see cref="Pivot"/> 에서 잰 바닥 px(세로를 편 값)이다.</summary>
+    public static void Blade(float t, float u, Vector2 dir, float scale, float reach, out Vector2 floor, out float height)
+    {
+        _ = Row(dir, out bool flip);
+        float x = Math.Clamp((t - Start) * Ticks, 0f, Last - .001f);
+        int i = (int)x;
+        Place(Curve(i, x - i, 0), Curve(i, x - i, 3), Curve(i, x - i, 6), dir, flip, true, out var orb, out _);
+        var from = new Vector2(orb.X, (orb.Y - Origin) * 2f) * (scale * .5f);
+        float near = from.Length();
+        floor = from / near * float.Lerp(near, float.Lerp(near, MathF.Max(near, reach), Grown(t)), u);
+        // 치켜든 구슬에서 떠난 날도 끝으로 갈수록 몸통 높이로 내려온다.
+        height = float.Lerp(orb.Z * scale * .5f / Lift, Torso * scale, Math.Clamp(u, 0f, 1f));
+    }
+
+    /// <summary>지난 틱에서 이번 틱까지 궤적의 날이 몸을 지나갔는지.</summary>
+    public static bool Slashes(Vector2 king, float scale, Vector2 dir, float before, float now, Vector2 hero, float heroRadius, float reach)
+    {
+        const int steps = 4;
+        var to = hero - king - Pivot(scale) - new Vector2(0f, HeroFloor);
+        to.Y *= 2f;
+        float far = to.Length(), at = MathF.Atan2(to.Y, to.X), half = MathF.Asin(MathF.Min(1f, (heroRadius + ShaftRadius) / MathF.Max(1f, far)));
+        if (far > reach + heroRadius) return false;
+        foreach (var (on, off) in Slices)
+        {
+            float last = float.NaN;
+            for (int s = 0; s <= steps; s++)
+            {
+                float t = before + (now - before) * s / steps;
+                Blade(Math.Clamp(t, on, off), 0f, dir, scale, reach, out var orb, out _);
+                float near = orb.Length(), u = Math.Clamp((far - near) / MathF.Max(1f, reach - near), 0f, 1f);
+                float then = t - Trailing * u;
+                if (then < on || then > off) { last = float.NaN; continue; }
+                Blade(then, u, dir, scale, reach, out var edge, out float height);
+                float angle = MathF.Atan2(edge.Y, edge.X), swept = float.IsNaN(last) ? 0f : MathF.IEEERemainder(angle - last, MathF.Tau);
+                float off0 = MathF.IEEERemainder(at - (angle - swept), MathF.Tau);
+                last = angle;
+                // 구슬보다 안쪽은 자루가 따로 재고, 머리 위로 지나간 날은 맞지 않는다.
+                if (far < near - heroRadius - OrbRadius || far > edge.Length() + heroRadius || height > HeroHeight) continue;
+                if (off0 >= MathF.Min(0f, swept) - half && off0 <= MathF.Max(0f, swept) + half) return true;
             }
         }
         return false;

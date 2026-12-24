@@ -261,3 +261,16 @@ public sealed class WallNav(INavWorld inner, float wallX) : INavWorld
     public float PathLengthToHero(Vector2 from, float radius, float maxLength) => inner.PathLengthToHero(from, radius, maxLength);
     public bool TryPathStep(Vector2 from, Vector2 to, float radius, out Vector2 next) => inner.TryPathStep(from, to, radius, out next);
 }
+
+/// <summary>x = <paramref name="at"/>.X 에 선 반폭 <paramref name="half"/> 기둥 하나.</summary>
+public sealed class PillarNav(INavWorld inner, Vector2 at, float half) : INavWorld
+{
+    public float Clearance(Vector2 p) => inner.Clearance(p);
+    public bool HasClearLine(Vector2 a, Vector2 b, float radius) => inner.HasClearLine(a, b, radius);
+    public bool ProjectileLineClear(Vector2 a, Vector2 b) => (a.X < at.X) == (b.X < at.X)
+        || MathF.Abs(float.Lerp(a.Y, b.Y, (at.X - a.X) / (b.X - a.X)) - at.Y) > half;
+    public bool IsInsideMap(Vector2 p) => inner.IsInsideMap(p);
+    public float PathLength(Vector2 from, Vector2 to, float radius, float maxLength) => inner.PathLength(from, to, radius, maxLength);
+    public float PathLengthToHero(Vector2 from, float radius, float maxLength) => inner.PathLengthToHero(from, radius, maxLength);
+    public bool TryPathStep(Vector2 from, Vector2 to, float radius, out Vector2 next) => inner.TryPathStep(from, to, radius, out next);
+}

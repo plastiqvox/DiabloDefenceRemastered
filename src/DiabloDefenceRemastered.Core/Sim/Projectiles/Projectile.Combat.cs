@@ -73,6 +73,9 @@ public sealed partial class Projectile
     /// <summary>나선(<see cref="MotionKind.Spiral"/>): 중심(쏜 자리)·반경 늘어나는 속도(px/s). 각·반경·각속도는 궤도 칸을 같이 쓴다.</summary>
     public Vector2 SpiralCenter;
     public float RadialSpeed;
+    /// <summary>넓은 날(<c>ProjectileDef.Wave</c>): 떠난 자리와 갈래마다 벽까지의 거리.</summary>
+    public Vector2 WaveFrom;
+    public float[]? WaveLanes;
     /// <summary>소환수 체력(2026-11-18 골렘 도발 — 적 근접이 깎고 0 이면 사라짐). 소환수가 아니면 0.</summary>
     public float SummonHp;
     /// <summary>소환수 처음 체력(2026-11-18 — 골렘 발밑 체력 막대).</summary>
@@ -133,6 +136,7 @@ public sealed partial class Projectile
         EmitIndex = 0;
         SpiralCenter = Vector2.Zero;
         RadialSpeed = 0f;
+        WaveFrom = Vector2.Zero;
         SummonHp = 0f;
         SummonHpMax = 0f;
     }

@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using DiabloDefenceRemastered.Core.Sim.Projectiles;
 using Microsoft.Xna.Framework.Graphics;
 using Matrix = Microsoft.Xna.Framework.Matrix;
 using XnaVector3 = Microsoft.Xna.Framework.Vector3;
@@ -9,6 +10,7 @@ namespace DiabloDefenceRemastered.Rendering;
 /// <summary>
 /// 메테오가 부서지며 튀는 돌. 큰 덩어리는 낮게 밀려나 떨어지고 구르다가 균열 둘레에 멈춘다. 부스러기는 몇 갈래로 몰려 빠르게 흩어진다.
 /// 모두 같은 중력을 받으므로 크기 차이는 튀는 높이와 구르는 거리에서 드러난다. 피해 판정은 없다.
+/// 지팡이에 찍혀 깨진 석판(<see cref="AddSlab"/>)도 같은 궤도를 쓴다. 열이 없고 작으며 휘두른 쪽과 양옆으로 튄다.
 /// </summary>
 internal sealed class MeteorDebris : IDisposable
 {
@@ -16,6 +18,9 @@ internal sealed class MeteorDebris : IDisposable
     private const int Chunks = 4, Rubble = 9, Chips = 36, Count = Chunks + Rubble + Chips;
     private const float Gravity = 24f;   // 폭발 반경/초²
     private const int MaxImpacts = 4;
+    private const int SlabChunks = 4, SlabRubble = 11, SlabChips = 30;
+    private const float SlabHeat = -1f;       // 셰이더가 석판 색을 고르는 표시
+    private const float SlabGravity = 1750f;   // px/초². 찍힌 반경과 무관하게 떨어진다
 
     private enum Size : byte { Chunk, Rubble, Chip }
 
@@ -23,10 +28,11 @@ internal sealed class MeteorDebris : IDisposable
     private readonly record struct Piece(Size Size, Vector2 Origin, Vector2 Dir, float Radius, float Speed, float Lift, float Flight, float Hop,
         float Delay, float Drag, float Friction, float Spin, float End, float Heat, uint Key, int Shape);
 
-    private readonly record struct Impact(Vector2 Foot, float Radius, int Tick, Piece[] Pieces);
+    /// <summary>Glow = 충돌 지점의 불빛이 돌에 묻는 세기, Pool = 그 뒤에도 남는 용암빛.</summary>
+    private readonly record struct Impact(Vector2 Foot, float Radius, int Tick, Piece[] Pieces, float Glow = 1f, float Pool = 1f);
 
     /// <summary>한 순간의 자세. Landed = 첫 착지 뒤 지난 시간(전이면 음수), Settle = 바닥에 눕는 정도.</summary>
-    internal readonly record struct Pose(Vector2 Foot, float Height, float Spin, float FinalSpin, float Settle, float Alpha, float Landed);
+    internal readonly record struct Pose(Vector2 Foot, float Height, float Spin, float FinalSpin, float Settle, float Alpha, float Landed, bool Slab);
 
     private sealed record Shape(CutRock.Corner[] Corners, Vector3[] Faces);
 
@@ -95,6 +101,118 @@ internal sealed class MeteorDebris : IDisposable
         _impacts.Add(new Impact(foot, radius, tick, Shatter(foot, radius, seed, arena)));
     }
 
+    /// <summary>지팡이에 찍힌 석판 조각. <paramref name="aim"/> = 휘두른 쪽(바닥 방향).</summary>
+    public void AddSlab(Vector2 foot, Vector2 aim, float radius, int tick, uint seed, ArenaGrid? arena)
+    {
+        if (_impacts.Count == MaxImpacts) _impacts.RemoveAt(0);
+        _impacts.Add(new Impact(foot, radius, tick, Chip(foot, aim, radius, seed, arena), Glow: 0.55f, Pool: 0f));
+    }
+
+    /// <summary>달리는 균열이 지나는 순간마다 양옆으로 들썩이는 돌. <paramref name="speed"/> = 머리의 속도(px/초).</summary>
+    public void AddRift(Vector2 foot, Vector2 dir, float length, float speed, int tick, uint seed, ArenaGrid? arena)
+    {
+        if (length < 20f) return;
+        if (_impacts.Count == MaxImpacts) _impacts.RemoveAt(0);
+        var main = MathF.Atan2(dir.Y * 2f, dir.X);
+        var step = 13f / new Vector2(dir.X, dir.Y * 2f).Length();
+        var pieces = new Piece[(int)(length / step)];
+        for (uint i = 0; i < pieces.Length; i++)
+        {
+            var key = StableHash.Of(seed, i, 73u);
+            float R(uint salt) => StableHash.ToUnit(StableHash.Of(key, salt));
+            var size = i % 14 == 5 ? Size.Chunk : i % 3 == 0 ? Size.Rubble : Size.Chip;
+            var at = (i + R(14)) * step;
+            var angle = main + (R(1) < 0.5f ? -1f : 1f) * (0.55f + 1.15f * R(6));
+            var (rad, flight, range, hop, drag, friction, end) = size switch
+            {
+                Size.Chunk => (4.2f + 2.6f * R(2), 0.17f + 0.07f * R(3), 14f + 14f * R(4), 0.14f, 0f, 9f, 1.5f + 0.5f * R(5)),
+                Size.Rubble => (1.6f + 2.2f * R(2) * R(7), 0.20f + 0.17f * R(3), 14f + 32f * R(4), 0.24f, 0f, 8f, 1.2f + 0.7f * R(5)),
+                _ => (0.5f + 0.9f * R(2) * R(2), 0.16f + 0.30f * R(3), 14f + 56f * R(4) * R(11), 0.30f, 2.6f, 10f, 0.5f + 0.8f * R(5)),
+            };
+            var origin = foot + dir * at;
+            var piece = Launch(size, origin, angle, rad, flight, range, hop, drag, friction, end, SlabHeat, SlabGravity, key, R(12), R(13), arena);
+            pieces[i] = piece with { Delay = piece.Delay + at / speed };
+        }
+        _impacts.Add(new Impact(foot, 60f, tick, pieces, Glow: 0.4f, Pool: 0f));
+    }
+
+    /// <summary>둥글게 퍼지는 파장이 지나는 순간 들썩이는 돌. 바깥쪽일수록 드물어 앞날이 흐려지지 않는다.</summary>
+    public void AddRing(Vector2 foot, float[] lanes, float range, float speed, int tick, uint seed, ArenaGrid? arena)
+    {
+        if (_impacts.Count == MaxImpacts) _impacts.RemoveAt(0);
+        int count = (int)(range * .42f);
+        var pieces = new List<Piece>(count);
+        for (uint i = 0; i < count; i++)
+        {
+            var key = StableHash.Of(seed, i, 83u);
+            float R(uint salt) => StableHash.ToUnit(StableHash.Of(key, salt));
+            var size = i % 25 == 7 ? Size.Chunk : i % 3 == 0 ? Size.Rubble : Size.Chip;
+            var angle = R(1) * MathF.Tau;
+            var way = new Vector2(MathF.Cos(angle), MathF.Sin(angle));
+            var at = 44f + (range - 90f) * MathF.Pow(R(14), 0.72f);
+            if (at > ShockRing.Reach(lanes, way) - 12f) continue;
+            var (rad, flight, reach, hop, drag, friction, end) = size switch
+            {
+                Size.Chunk => (3.4f + 2.2f * R(2), 0.17f + 0.07f * R(3), 10f + 12f * R(4), 0.13f, 0f, 9f, 1.0f + 0.5f * R(5)),
+                Size.Rubble => (1.5f + 2.0f * R(2) * R(7), 0.20f + 0.16f * R(3), 10f + 26f * R(4), 0.22f, 0f, 8f, 0.8f + 0.6f * R(5)),
+                _ => (0.5f + 0.9f * R(2) * R(2), 0.18f + 0.28f * R(3), 12f + 44f * R(4) * R(11), 0.28f, 2.6f, 10f, 0.5f + 0.6f * R(5)),
+            };
+            var piece = Launch(size, foot + new Vector2(way.X, way.Y * .5f) * at, angle + (R(6) - .5f) * 1.6f, rad, flight, reach, hop, drag, friction, end,
+                SlabHeat, SlabGravity, key, R(12), R(13), arena);
+            pieces.Add(piece with { Delay = piece.Delay + at / speed });
+        }
+        _impacts.Add(new Impact(foot, 60f, tick, [.. pieces], Glow: 0.4f, Pool: 0f));
+    }
+
+    /// <summary>틈의 가장자리에서 밀려나 구르는 잔돌. 자리마다 <c>Delay</c> 초 뒤에 떨어져 나온다.</summary>
+    public void AddSpill(IReadOnlyList<(Vector2 Foot, Vector2 Dir, float Delay)> holes, int tick, uint seed, ArenaGrid? arena)
+    {
+        if (_impacts.Count == MaxImpacts) _impacts.RemoveAt(0);
+        const int each = 11;
+        var pieces = new Piece[holes.Count * each];
+        for (uint i = 0; i < pieces.Length; i++)
+        {
+            var (foot, dir, delay) = holes[(int)i / each];
+            var key = StableHash.Of(seed, i, 79u);
+            float R(uint salt) => StableHash.ToUnit(StableHash.Of(key, salt));
+            var rubble = i % each < 4;
+            // 몸이 미는 쪽으로 더 많이 밀린다
+            var angle = MathF.Atan2(dir.Y, dir.X) + (R(6) + R(10) - 1f) * 2.3f;
+            var origin = foot + new Vector2(MathF.Cos(angle), .5f * MathF.Sin(angle)) * (5f + 6f * R(7));
+            var piece = rubble
+                ? Launch(Size.Rubble, origin, angle, 1.3f + 1.5f * R(2), .13f + .10f * R(3), 5f + 13f * R(4), .10f, 0f, 9f, .9f + .5f * R(5), SlabHeat, SlabGravity, key, R(12), R(13), arena)
+                : Launch(Size.Chip, origin, angle, .5f + .7f * R(2), .14f + .20f * R(3), 6f + 26f * R(4) * R(11), .16f, 2.6f, 10f, .5f + .5f * R(5), SlabHeat, SlabGravity, key, R(12), R(13), arena);
+            pieces[i] = piece with { Delay = piece.Delay + delay + .30f * R(8) };
+        }
+        _impacts.Add(new Impact(holes[0].Foot, 60f, tick, pieces, Glow: 0f, Pool: 0f));
+    }
+
+    private static Piece[] Chip(Vector2 foot, Vector2 aim, float radius, uint seed, ArenaGrid? arena)
+    {
+        const int count = SlabChunks + SlabRubble + SlabChips;
+        var pieces = new Piece[count];
+        var main = MathF.Atan2(aim.Y, aim.X);
+        // 앞과 양옆으로 갈라진 줄기. 자루가 있는 뒤쪽은 비운다.
+        float Lane(uint k) => main + (k - 1.5f + 0.7f * (StableHash.ToUnit(StableHash.Of(seed, k, 7u)) - 0.5f)) * 1.15f;
+        for (uint i = 0; i < count; i++)
+        {
+            var key = StableHash.Of(seed, i, 67u);
+            float R(uint salt) => StableHash.ToUnit(StableHash.Of(key, salt));
+            var size = i < SlabChunks ? Size.Chunk : i < SlabChunks + SlabRubble ? Size.Rubble : Size.Chip;
+            var lane = Lane((uint)(R(1) * SlabChunks) % SlabChunks);
+            // 무거운 조각은 낮게 들렸다 떨어지고, 잔돌은 높이 튄다. 크기 순서가 뒤집히면 스티로폼처럼 보인다.
+            var (angle, rad, flight, range, hop, drag, friction, end) = size switch
+            {
+                Size.Chunk => (Lane(i), 5.2f + 3.4f * R(2), 0.20f + 0.08f * R(3), 0.42f + 0.34f * R(4), 0.16f, 0f, 8f, 2.5f + 0.7f * R(5)),
+                Size.Rubble => (lane + (R(6) - 0.5f) * 1.1f, 1.8f + 2.5f * R(2) * R(7), 0.24f + 0.20f * R(3), 0.48f + 0.85f * R(4), 0.25f, 0f, 7f, 1.9f + 1.0f * R(5)),
+                _ => (R(9) < 0.7f ? lane + (R(6) + R(10) - 1f) * 0.6f : R(6) * MathF.Tau, 0.55f + 0.95f * R(2) * R(2), 0.18f + 0.36f * R(3),
+                    0.45f + 1.7f * R(4) * R(11), 0.30f, 2.6f, 10f, 0.65f + 1.1f * R(5)),
+            };
+            pieces[i] = Launch(size, foot, angle, rad, flight, range * radius, hop, drag, friction, end, SlabHeat, SlabGravity, key, R(12), R(13), arena);
+        }
+        return pieces;
+    }
+
     private static Piece[] Shatter(Vector2 foot, float radius, uint seed, ArenaGrid? arena)
     {
         var pieces = new Piece[Count];
@@ -144,26 +262,31 @@ internal sealed class MeteorDebris : IDisposable
                     heat = R(8) < 0.42f ? 1f : 0.25f;
                     break;
             }
-            var dir = new Vector2(MathF.Cos(angle), 0.5f * MathF.Sin(angle));
-            var reach = range * radius;
-            var carry = 1.42f;   // 착지 뒤 튀고 구르는 몫을 넉넉히 더한 거리
-            if (arena is not null)
-                for (var d = 6f; d <= reach * carry + rad; d += 6f)
-                {
-                    var cell = arena.Iso.CellOf(foot + dir * d);
-                    if (arena.IsWalkable(cell.X, cell.Y)) continue;
-                    reach = Math.Max(0f, d - rad - 6f) / carry;
-                    break;
-                }
-            var speed = drag > 0f ? reach * drag / (1f - MathF.Exp(-drag * flight)) : reach / flight;
-            var landing = drag > 0f ? speed * MathF.Exp(-drag * flight) : speed;
-            // 구를 때 미끄러지지 않도록 회전은 땅에서의 속도와 반지름을 따른다.
-            var spin = Math.Clamp(landing / Math.Max(rad, 1f), 2.5f, size == Size.Chip ? 26f : 13f);
-            pieces[i] = new Piece(size, foot, dir, rad, speed, 0.5f * Gravity * radius * flight, flight, flight * hop,
-                (size == Size.Chip ? 0.045f : 0.018f) * R(12), drag, friction, spin, end, heat, key,
-                (int)(R(13) * (size == Size.Chip ? Splinters.Length : Boulders.Length)));
+            pieces[i] = Launch(size, foot, angle, rad, flight, range * radius, hop, drag, friction, end, heat, Gravity * radius, key, R(12), R(13), arena);
         }
         return pieces;
+    }
+
+    private static Piece Launch(Size size, Vector2 foot, float angle, float rad, float flight, float reach, float hop, float drag, float friction,
+        float end, float heat, float gravity, uint key, float wait, float shape, ArenaGrid? arena)
+    {
+        var dir = new Vector2(MathF.Cos(angle), 0.5f * MathF.Sin(angle));
+        const float carry = 1.42f;   // 착지 뒤 튀고 구르는 몫을 넉넉히 더한 거리
+        if (arena is not null)
+            for (var d = 6f; d <= reach * carry + rad; d += 6f)
+            {
+                var cell = arena.Iso.CellOf(foot + dir * d);
+                if (arena.IsWalkable(cell.X, cell.Y)) continue;
+                reach = Math.Max(0f, d - rad - 6f) / carry;
+                break;
+            }
+        var speed = drag > 0f ? reach * drag / (1f - MathF.Exp(-drag * flight)) : reach / flight;
+        var landing = drag > 0f ? speed * MathF.Exp(-drag * flight) : speed;
+        // 구를 때 미끄러지지 않도록 회전은 땅에서의 속도와 반지름을 따른다.
+        var spin = Math.Clamp(landing / Math.Max(rad, 1f), 2.5f, size == Size.Chip ? 26f : 13f);
+        return new Piece(size, foot, dir, rad, speed, 0.5f * gravity * flight, flight, flight * hop,
+            (size == Size.Chip ? 0.045f : 0.018f) * wait, drag, friction, spin, end, heat, key,
+            (int)(shape * (size == Size.Chip ? Splinters.Length : Boulders.Length)));
     }
 
     private static bool TryPose(in Piece p, float age, out Pose pose)
@@ -187,7 +310,7 @@ internal sealed class MeteorDebris : IDisposable
         // 사라질 때는 부서진 바닥 속으로 가라앉는다.
         height -= p.Radius * 0.55f * (1f - fade);
         pose = new Pose(p.Origin + p.Dir * dist, height, Turn(air, hop, stop), Turn(p.Flight, p.Hop, 1f / p.Friction),
-            settle * settle * (3f - 2f * settle), Math.Min(1f, t / 0.03f) * fade, t - p.Flight);
+            settle * settle * (3f - 2f * settle), Math.Min(1f, t / 0.03f) * fade, t - p.Flight, p.Heat < 0f);
         return true;
     }
 
@@ -284,12 +407,12 @@ internal sealed class MeteorDebris : IDisposable
         var near = iso is { } map ? -0.6123724f * (2f * map.N + 2f) - 3f : 0f;
         var inv = 1f / (0.6123724f * 2f + 1f - near);
 
-        var heat = piece.Heat * MathF.Exp(-age * (piece.Size == Size.Chunk ? 1.05f : piece.Size == Size.Rubble ? 1.5f : 2.3f));
+        var heat = piece.Heat < 0f ? piece.Heat : piece.Heat * MathF.Exp(-age * (piece.Size == Size.Chunk ? 1.05f : piece.Size == Size.Rubble ? 1.5f : 2.3f));
         // 충돌 섬광과 식어 가는 용암이 안쪽 면을 비춘다.
         var away = impact.Foot - pose.Foot;
         var far = new Vector2(away.X, away.Y * 2f).Length() / impact.Radius;
         var pool = (0.45f + 0.75f * MathF.Exp(-age * 0.95f)) * Math.Clamp((3f - age) / 0.6f, 0f, 1f);
-        var fire = (1.5f * MathF.Exp(-age * 5f) + 0.62f * pool) / (0.55f + far * far);
+        var fire = impact.Glow * (1.5f * MathF.Exp(-age * 5f) + 0.62f * pool * impact.Pool) / (0.55f + far * far);
         var toFire = Vector3.Normalize(Ground(away) * 32f / impact.Radius * 2f + new Vector3(0f, 0f, 0.22f + 0.3f * MathF.Exp(-age * 5f)));
 
         var span = stretch.Length();

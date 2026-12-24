@@ -43,7 +43,7 @@ internal sealed class StaffArt : IDisposable
     private readonly List<int> _solidIndex = [], _shadeIndex = [], _trailIndex = [];
     private Effect? _fx;
     private RenderTarget2D? _standing;
-    private float _alpha = 1f;
+    private float _alpha = 1f, _heat, _blood;
 
     internal void Load(GraphicsDevice device) =>
         _fx ??= new Effect(device, File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Shaders", "RoyalStaff.mgfxo")));
@@ -58,10 +58,12 @@ internal sealed class StaffArt : IDisposable
     /// <summary>방금 고른 몸 그림의 주먹에 지팡이를 쥐인다.</summary>
     /// <param name="t">화면에 보이는 순간의 연타 시각.</param>
     /// <param name="frame">그린 몸의 장. 지팡이의 시각이 장 경계를 막 넘었어도 손은 그림을 따른다.</param>
-    internal void Add(float t, int frame, Vector2 dir, Vector2 anchor, float scale, float alpha)
+    /// <param name="heat">구슬이 달아오른 정도(파장으로 끝나는 3타).</param>
+    /// <param name="arc">1·2타의 궤적이 붉은 날로 뻗는지(<see cref="RoyalArcArt"/>).</param>
+    internal void Add(float t, int frame, Vector2 dir, Vector2 anchor, float scale, float alpha, float heat, bool arc)
     {
         float px = scale * .5f;
-        _alpha = alpha;
+        (_alpha, _heat, _blood) = (alpha, heat, arc && t < RoyalStaff.Second + RoyalStaff.Turnover ? 1f : 0f);
         var pose = RoyalStaff.At(t, dir, frame);
         Build(pose, RoyalStaff.Row(dir, out _), frame, anchor, px);
         Shade(pose, anchor, px);
@@ -275,12 +277,14 @@ internal sealed class StaffArt : IDisposable
     {
         if (_fx is null || _standing is null) return;
         _fx.Parameters["Alpha"].SetValue(_alpha);
+        _fx.Parameters["Heat"].SetValue(_heat);
         Pass(device, "Shade", _shade, _shadeIndex, BlendState.AlphaBlend, DepthStencilState.None);
         Pass(device, "Brass", _solid, _solidIndex, BlendState.AlphaBlend, DepthStencilState.Default);
     }
 
     internal void DrawTrail(GraphicsDevice device)
     {
+        _fx?.Parameters["Blood"].SetValue(_blood);
         if (_standing is not null) Pass(device, "Trail", _trail, _trailIndex, BlendState.Additive, DepthStencilState.None);
     }
 

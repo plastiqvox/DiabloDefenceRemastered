@@ -45,6 +45,11 @@ public sealed class EnemyThinkSystem : ISimSystem
                     e.Egg = e.Egg.Delayed();
                     e.WakeTick++;
                 }
+                else if (e.Crawling)
+                {
+                    e.Crawl = e.Crawl.Delayed();
+                    e.WakeTick++;
+                }
                 continue;
             }
             Think(world, e, _pack);
@@ -89,6 +94,12 @@ public sealed class EnemyThinkSystem : ISimSystem
                 e.KnockbackResist = 1f;
                 world.Presentation.Cue(new CueEvent(world.Tick, CueKind.EggLanded, e.Pos, e.Def, e.Id));
                 break;
+            case LifeState.Emerging when e.Crawling && world.Tick >= e.Crawl.StartTick:
+                // 머리가 나오면 맞는다. 틈에 걸쳐 있어 밀리지 않는다.
+                e.Life = LifeState.Active;
+                e.KnockbackResist = 1f;
+                world.Presentation.Cue(new CueEvent(world.Tick, CueKind.LarvaSpawn, e.Pos, e.Def, e.Id));
+                break;
             case LifeState.Emerging:
                 if (world.Tick < e.WakeTick)
                 {
@@ -108,9 +119,10 @@ public sealed class EnemyThinkSystem : ISimSystem
             Finish(ctx, moving: false);
             return;
         }
-        if (e.InEgg)
+        if (e.InEgg || e.Crawling)
         {
             e.Egg = default;
+            e.Crawl = default;
             e.KnockbackResist = e.Def.KnockbackResist;
             if (e.SpawnHooksPending) EnemyFactory.RunSpawnHooks(world, e, e.PendingSpawn);
         }

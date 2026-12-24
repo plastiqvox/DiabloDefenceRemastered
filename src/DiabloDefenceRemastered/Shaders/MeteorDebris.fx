@@ -1,6 +1,6 @@
 // 메테오가 부서지며 튀는 돌(MeteorDebris). 정점 = 월드 px 자리와 방 메시에 맞춘 깊이.
 // 껍질은 그을린 현무암, 안쪽이 드러난 면만 달아올라 있다가 식는다. 불빛은 충돌 지점 쪽 면에만 묻는다.
-// Data: x = 세기, y = 열, z = 면 가장자리(0 가운데..1 모서리), w = 충돌 지점에서 받는 빛. Local: xyz = 돌 자체 좌표, w = 안쪽 면. Axis: xy = 돌 자체 법선, z = 발 y.
+// Data: x = 세기, y = 열(음수 = 바닥에서 깨져 나온 석판이라 밝다), z = 면 가장자리(0 가운데..1 모서리), w = 충돌 지점에서 받는 빛. Local: xyz = 돌 자체 좌표, w = 안쪽 면. Axis: xy = 돌 자체 법선, z = 발 y.
 #if OPENGL
     #define SV_POSITION POSITION
     #define VS_SHADERMODEL vs_3_0
@@ -109,7 +109,8 @@ float4 MainPS(VSOut input) : COLOR0
     clip(dot(n, ViewDir));
     float alpha = input.Data.x * Cover(input.World, input.Axis.z);
     clip(alpha - 0.004);
-    float heat = input.Data.y;
+    float heat = max(input.Data.y, 0.0);
+    float slab = step(input.Data.y, -0.5);
     float edge = input.Data.z;
     float3 L = input.Local.xyz;
 
@@ -129,7 +130,7 @@ float4 MainPS(VSOut input) : COLOR0
     float light = 0.20 + 1.05 * saturate(dot(nn, KeyDir));
     // 모서리는 조금씩 이가 빠져 밝은 속살이 드러난다.
     float wear = smoothstep(0.80, 1.0, edge + (rough - 0.5) * 0.34);
-    float3 stone = float3(0.150, 0.132, 0.121) * (0.42 + 1.05 * pores) * (0.72 + 0.5 * grit) * light * (1.0 + 0.55 * wear);
+    float3 stone = lerp(float3(0.150, 0.132, 0.121), float3(0.335, 0.330, 0.325), slab) * (0.42 + 1.05 * pores) * (0.72 + 0.5 * grit) * light * (1.0 + 0.55 * wear);
     // 돌이 놓인 바닥의 방 조명을 받는다. 어두운 구석에 떨어진 돌이 떠 보이지 않게 한다.
     float3 room = tex2Dlod(LightSampler, float4((float2(input.World.x, input.Axis.z) - Camera) / ViewSize, 0, 0)).rgb;
     stone *= lerp(1.0, min(0.34 + 1.4 * room, 1.45), HasLight);

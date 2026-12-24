@@ -20,7 +20,9 @@ public sealed class Distortion : IDisposable
 {
     public const int Div = 4;
     /// <summary>왜곡 지도 채널 1 = 이만큼 밀림(월드 px).</summary>
-    public const float MaxPx = 6f;
+    public const float MaxPx = 10f;
+    // 아래 세기들은 1 = 6px 로 맞춰 둔 값이다(안개도 같은 값을 읽는다). 지도에 쓸 때만 바꾼다.
+    private const float Unit = 6f / MaxPx;
     /// <summary>열 왜곡 세기(채널 값)·크기(빛 반경 배율, 월드 px 범위)·위로 뻗는 높이 배율.</summary>
     public const float HeatStrength = 0.9f, HeatSizeMul = 0.22f, HeatMinSize = 18f, HeatMaxSize = 64f, HeatTall = 2.2f;
     /// <summary>충격파 시간(초)·기본 반지름·띠 두께(월드 px)·세기(흔들림 px 당 채널 값, 최대).</summary>
@@ -32,7 +34,7 @@ public sealed class Distortion : IDisposable
     private readonly Effect _effect;
     private RenderTarget2D? _map, _copy;
 
-    private static readonly BlendState Add = new()
+    internal static readonly BlendState Add = new()
     {
         Name = "DistortionAdd",
         ColorBlendFunction = BlendFunction.Add, ColorSourceBlend = Blend.One, ColorDestinationBlend = Blend.One,
@@ -68,10 +70,11 @@ public sealed class Distortion : IDisposable
 
     /// <summary>
     /// <paramref name="world"/> 를 비튼다(끝나면 <paramref name="world"/> 가 걸린 채). <paramref name="toWorldPx"/> = 월드 → <paramref name="world"/> px,
-    /// <paramref name="waves"/> = 이번 프레임의 충격파, <paramref name="time"/> = 아지랑이 흐름(초).
+    /// <paramref name="waves"/> = 이번 프레임의 충격파, <paramref name="time"/> = 아지랑이 흐름(초),
+    /// <paramref name="more"/> = 제 모양으로 비트는 것(아르켄의 궤적). 월드 → 왜곡 지도 행렬을 받아 <see cref="Add"/> 로 더하고, 그린 것이 있으면 참을 돌려준다.
     /// </summary>
     public void Apply(SpriteBatch batch, RenderTarget2D world, Matrix toWorldPx, Vector2 viewSize, ReadOnlySpan<PointLight> lights,
-                      IReadOnlyList<SpellSurface.Wave> waves, float flatHeight, float time, Texture2D pixel)
+                      IReadOnlyList<SpellSurface.Wave> waves, float flatHeight, float time, Texture2D pixel, Func<Matrix, bool>? more = null)
     {
         int w = Math.Max(1, world.Width / Div), h = Math.Max(1, world.Height / Div);
         if (_map is null || _map.Width != w || _map.Height != h)
@@ -91,7 +94,7 @@ public sealed class Distortion : IDisposable
 
         // 1. 열 왜곡(빛마다 색 알파 = 세기 — 한 번에 모아 그림)
         _effect.CurrentTechnique = _effect.Techniques["Heat"];
-        p["Strength"]?.SetValue(1f);
+        p["Strength"]?.SetValue(Unit);
         batch.Begin(SpriteSortMode.Deferred, Add, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone, _effect);
         foreach (var (pos, radius, color, k, height, lantern) in lights)
         {
@@ -124,12 +127,13 @@ public sealed class Distortion : IDisposable
             p["WaveRadius"]?.SetValue(wave.Radius);
             p["WaveSize"]?.SetValue(new XnaVector2(rx, ry));
             p["WaveWidth"]?.SetValue(wave.Width);
-            p["Strength"]?.SetValue(wave.Strength);
+            p["Strength"]?.SetValue(wave.Strength * Unit);
             var mask = wave.Mask ?? pixel;
             BatchX.Blit(batch, mask, new RectF(wave.Pos.X - rx, wave.Pos.Y - ry, wave.Pos.X + rx, wave.Pos.Y + ry), mask.Bounds, Color.White);
             any = true;
         }
         if (began) batch.End();
+        any |= more?.Invoke(toMap) == true;
 
         _device.SetRenderTarget(world);
         if (!any) return;

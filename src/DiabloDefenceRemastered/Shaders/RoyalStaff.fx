@@ -10,7 +10,7 @@
 
 float4x4 MatrixTransform;
 float2 Camera, ViewSize;
-float Alpha;
+float Alpha, Heat, Blood;
 texture GroundTexture;
 sampler2D GroundSampler : register(s1) = sampler_state
 {
@@ -65,6 +65,12 @@ float4 BrassPS(VSOut i) : COLOR0
     c = lerp(c, float3(.62, .455, .245), saturate((tone - .50) / .28));
     float shine = pow(light, 26) * (.45 + .55 * wear);
     c += float3(1, .86, .62) * shine * .62;
+    // 달아오른 구슬: 속의 공이 가장 뜨겁고 고리는 안쪽부터 붉어진다. 자루로는 조금만 번진다.
+    float ball = step(199, s) * step(s, 201), ring = step(209, s);
+    float glow = Heat * (ball + ring * (.62 + .30 * wear) + (1 - ball - ring) * saturate(1 - s / 34) * .55);
+    float3 red = lerp(float3(.50, .030, .024), float3(1.12, .20, .10), saturate(glow * (.35 + .75 * light + .45 * wear)));
+    red = lerp(red, float3(1.45, .74, .46), ball * Heat * (.45 + .4 * round));
+    c = lerp(c, c * .35 + red, saturate(glow));
     return float4(c, 1) * Alpha;
 }
 
@@ -104,6 +110,8 @@ float4 TrailPS(VSOut i) : COLOR0
     float body = smoothstep(0, .13, v) * pow(saturate(1 - v), 1.35);
     float streak = .55 + .45 * Noise(float2(v * 23, back * 2.2));
     float3 c = lerp(float3(.95, .66, .36), float3(.62, .16, .08), saturate(back * 1.5));
+    // 붉은 날이 뻗은 휘두름은 지팡이의 자취까지 한 빛깔로 이어진다.
+    c = lerp(c, lerp(float3(1.05, .25, .15), float3(.55, .035, .03), saturate(back * 1.6)), Blood);
     return float4(c * body * streak * i.Data.y * .95 * Alpha, 1);
 }
 

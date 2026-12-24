@@ -130,6 +130,7 @@ public struct ActionState
     public float T;
     public Vector2 Dir;
     public Vector2 Point;
+    /// <summary>포식할 부하, 또는 <c>royal_combo</c> 의 이번 타격이 날린 검기.</summary>
     public EntityId Target;
     /// <summary>이번 동작이 피해를 한 번 냈음(돌진 닿음).</summary>
     public bool Hit;

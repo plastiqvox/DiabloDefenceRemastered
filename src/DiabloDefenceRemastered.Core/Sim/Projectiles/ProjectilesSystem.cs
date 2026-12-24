@@ -362,6 +362,10 @@ public sealed class ProjectilesSystem : ISimSystem
         if (p.Def.HitEffect is { } fx) CombatFx.Effect(world, fx, e.Pos, 0f, dir, p);
     }
 
+    // 넓은 날은 호로, 나머지는 지나간 선분에서 잰 거리로 닿는다. 보스 묶음 A 이음새(6.20 ⑤): 탄 정의에 hero_hit_radius 가 있으면 주인공 몸 반경 대신 그 값(보스·중간 보스 탄 6)
+    private static bool Reaches(Projectile p, Vector2 from, Vector2 to, Vector2 at, float body) =>
+        p.Def.Wave is null ? MathX.DistanceSqToSegment(at, from, to) <= Sq(p.Radius + body) : BladeWave.Touches(p, from, to, at, body);
+
     /// <summary>적 투사체의 맞음(적대 대상 = 주인공, MVP).</summary>
     private static bool HitHero(World world, Projectile p, Vector2 from, Vector2 to)
     {
@@ -369,14 +373,13 @@ public sealed class ProjectilesSystem : ISimSystem
         if (hero.Dead || p.Faction == Faction.Hero) return false;
         if (HitGolem(world, p, from, to)) return true;
         if (p.HasHit(hero.Id)) return false;
-        // 보스 묶음 A 이음새(6.20 ⑤): 탄 정의에 hero_hit_radius 가 있으면 주인공 몸 반경 대신 그 값(보스·중간 보스 탄 6)
-        if (MathX.DistanceSqToSegment(hero.Pos, from, to) > Sq(p.Radius + (p.Def.HeroHitRadius ?? hero.Radius))) return false;
+        if (!Reaches(p, from, to, hero.Pos, p.Def.HeroHitRadius ?? hero.Radius)) return false;
         if (hero.BlinkInvulnTime > 0f)
         {
             if (p.Damage > 0 && (p.HitFlags & DamageFlags.NoDamage) == 0) world.RunStats.Dodge(hero);
             return false;   // 실제 교차만 세고 탄은 그대로 통과시킨다.
         }
-        var dir = FirePatternsDir(p.Vel, hero.Pos - from);
+        var dir = FirePatternsDir(BladeWave.Push(p, hero.Pos), hero.Pos - from);
         world.Damage.ToHero(p.Owner, p.Damage, dir, p.Knockback, p.HitFlags, DamageCause.Projectile);
         if (p.Def.HitEffect is { } fx) CombatFx.Effect(world, fx, hero.Pos, 0f, dir);
         if (p.PierceLeft > 1)
@@ -397,14 +400,14 @@ public sealed class ProjectilesSystem : ISimSystem
     {
         if (world.Combat.Decoy is not { Removed: false, Motion: MotionKind.Chase, SummonHp: > 0f } golem) return false;
         if (p.HasHit(golem.Id)) return false;
-        if (MathX.DistanceSqToSegment(golem.Pos, from, to) > Sq(p.Radius + golem.Radius * 0.5f)) return false;
+        if (!Reaches(p, from, to, golem.Pos, golem.Radius * 0.5f)) return false;
         var seg = to - from;
         var len2 = MathF.Max(seg.LengthSquared(), 1e-6f);
         var tGolem = Math.Clamp(Vector2.Dot(golem.Pos - from, seg) / len2, 0f, 1f);
         var hero = world.Hero;
-        if (p.PierceLeft <= 1 && !p.HasHit(hero.Id) && MathX.DistanceSqToSegment(hero.Pos, from, to) <= Sq(p.Radius + (p.Def.HeroHitRadius ?? hero.Radius))
+        if (p.PierceLeft <= 1 && !p.HasHit(hero.Id) && Reaches(p, from, to, hero.Pos, p.Def.HeroHitRadius ?? hero.Radius)
             && Math.Clamp(Vector2.Dot(hero.Pos - from, seg) / len2, 0f, 1f) < tGolem) return false;
-        var dir = FirePatternsDir(p.Vel, golem.Pos - from);
+        var dir = FirePatternsDir(BladeWave.Push(p, golem.Pos), golem.Pos - from);
         if (p.Def.HitEffect is { } fx) CombatFx.Effect(world, fx, golem.Pos, 0f, dir);
         Weapons.SummonPattern.Hurt(world, golem, p.Damage);
         if (p.PierceLeft > 1)

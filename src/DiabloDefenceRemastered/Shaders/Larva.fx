@@ -14,6 +14,7 @@ float4 Blend;     // 세 자세의 몫(xyz), 저장한 자리 1 의 길이
 float4 Tilt;      // 앞뒤로 구른 각의 사인·코사인, 구르는 축의 높이, 아래로 민 거리(월드 px)
 float4 Frame;     // 칸 안의 발 자리(xy)와 칸 크기(zw), 월드 px
 float4 Life;      // 맥동 시각, 맥동의 어긋남, 맥동의 세기
+float4 Crawl;     // 틈의 입술을 넘어온 거리, 칸 가운데의 자리, 틈에 낀 몸이 눌리는 정도, 아직 걸친 정도(0 이면 다 나옴)
 float4 Membrane;  // 그리는 면(앞 1, 뒤 -1), 막의 불투명도, 속에서 비치는 빛
 
 struct VSIn
@@ -28,11 +29,23 @@ struct VSIn
     float4 PositionC : POSITION2;
     float4 NormalC : NORMAL2;
 };
+// 틈에서 기어 나오는 몸. 등뼈가 땅속에서 곧게 올라와 입술에서 둥글게 휘고 바닥에 눕는다.
+static const float Lip = .9, Spine = .8;   // 배가 도는 반지름, 등뼈의 높이
+void Climb(inout float3 p, inout float3 n)
+{
+    float s = p.x + Crawl.x, bend = clamp(-s / (Lip + Spine), 0, 1.5708), sn, cs;
+    float below = max(-s - (Lip + Spine) * 1.5708, 0), pinch = smoothstep(0, 1, bend / 1.5708);
+    sincos(bend, sn, cs);
+    float reach = Lip + p.z * lerp(1, Crawl.z, pinch);
+    p = float3(max(s, 0) - reach * sn - Crawl.y, p.y * lerp(1, .82, pinch), reach * cs - Lip - below);
+    n.xz = float2(n.x * cs - n.z * sn, n.x * sn + n.z * cs);
+}
+
 struct VSOut
 {
     float4 Position : SV_POSITION;
     float4 Color : TEXCOORD0;
-    float3 Normal : TEXCOORD1;
+    float4 Normal : TEXCOORD1;   // 법선, 바닥에서의 높이
     float4 Surface : TEXCOORD2;  // 재질, 젖음, 부푼 정도, 물집 번호
     float3 Rest : TEXCOORD3;     // 얼룩을 뽑는 몸 위의 자리
 };
@@ -65,12 +78,13 @@ VSOut MainVS(VSIn i)
     p.xz = float2(p.x * Tilt.y - p.z * Tilt.x, p.x * Tilt.x + p.z * Tilt.y);
     n.xz = float2(n.x * Tilt.y - n.z * Tilt.x, n.x * Tilt.x + n.z * Tilt.y);
     p.z += Tilt.z;
+    if (Crawl.w > 0) Climb(p, n);
 
     float2 f = Heading.xy, l = float2(f.y, -f.x);
     float3 g = float3(p.x * f + p.y * l, p.z);
     float3 m = float3(n.x * f + n.y * l, n.z);
     float3 at = float3(g.x, .5 * g.y - .8660254 * g.z, .8660254 * g.y + .5 * g.z) * Heading.w;
-    o.Normal = float3(m.x, .5 * m.y - .8660254 * m.z, .8660254 * m.y + .5 * m.z);
+    o.Normal = float4(m.x, .5 * m.y - .8660254 * m.z, .8660254 * m.y + .5 * m.z, g.z);
     float2 c = (at.xy + float2(0, Tilt.w) + Frame.xy) / Frame.zw;
     o.Position = float4(c.x * 2 - 1, 1 - c.y * 2, .5 - at.z / 160, 1);
     o.Color = i.Color;
@@ -88,7 +102,8 @@ float3 Tone(float3 c) { return pow(saturate(1 - exp(-1.22 * c)), 1 / 2.2); }
 
 float4 BodyPS(VSOut i) : COLOR0
 {
-    float3 n = normalize(i.Normal);
+    clip(Crawl.w > 0 ? i.Normal.w : 1);   // 바닥 아래는 돌에 가려 보이지 않는다
+    float3 n = normalize(i.Normal.xyz);
     if (n.z < 0) n.z = -n.z * .3;
     float3 base = i.Color.rgb * i.Color.rgb;
     float spot = .62 * Mottle(i.Rest) + .38 * Mottle(i.Rest * 2.7);
@@ -121,13 +136,16 @@ float4 BodyPS(VSOut i) : COLOR0
         col = float3(.115, .008, .010) * light + pow(nh, 40) * .2;
     else
         col = pow(nh, 26) * .9;
+    // 틈에 가까운 데는 그늘지고, 밑에서 식어 가는 붉은 빛이 배에 비친다
+    float mouth = Crawl.w * exp(-1.5 * max(i.Normal.w, 0));
+    col = col * (1 - .72 * mouth) + base * float3(.95, .10, .06) * mouth * saturate(.45 + .8 * n.y);
     return float4(Tone(col), 1);
 }
 
 // 알의 막. 뒤쪽 안벽을 먼저, 앞쪽 바깥벽을 나중에 겹쳐 속에 웅크린 새끼가 비친다.
 float4 ShellPS(VSOut i) : COLOR0
 {
-    float3 n = normalize(i.Normal);
+    float3 n = normalize(i.Normal.xyz);
     bool root = i.Surface.x > 5.5;
     clip(root ? Membrane.x : n.z * Membrane.x);
     bool inner = n.z < 0;

@@ -148,7 +148,7 @@ internal sealed class EnemyMagic : IDisposable
     public bool AddImpact(WorldFrame f, ActiveFx fx, EffectLightDef light, float interpolation)
     {
         var ev = fx.Event;
-        if (ev.Def.Procedural is not ("ash_impact" or "soul_impact" or SentenceEffect or JudgmentEffect)) return false;
+        if (ev.Def.Procedural is not ("ash_impact" or "soul_impact" or SentenceEffect or JudgmentEffect or MeteorArt.SlamEffect)) return false;
         var t = (f.StageTick - ev.Tick + interpolation) * World.Dt / (light.Duration ?? fx.Life);
         if (t < 0f || t >= 1f) return true;
         var seed = StableHash.ToUnit(StableHash.Of((uint)ev.Tick, (uint)ev.Pos.X, (uint)ev.Pos.Y));

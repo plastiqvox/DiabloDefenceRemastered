@@ -101,6 +101,7 @@ public static class StateHasher
                 h.F(p.RangeLeft);
                 if (emit.Aimed) { h.F(p.EmitTimer); h.Int(p.EmitIndex); }
             }
+            if (p.Def.Wave is not null) { h.F(p.RangeLeft); h.Int(p.HitCount); }
             if (p.Def.Zap is not null) { h.F(p.RangeLeft); h.F(p.EmitTimer); h.Int(p.HitCount); }
             if (p.Motion == MotionKind.NovaRing)
             {

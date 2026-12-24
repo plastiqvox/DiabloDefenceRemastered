@@ -184,6 +184,23 @@ public class GuardTests
         Assert.True(foe.FrozenTime > 0f);
     }
 
+    [Theory]
+    [InlineData("pj_royal_slash", true)]
+    [InlineData("pj_royal_rift", false)]
+    [InlineData("pj_royal_ring", false)]
+    public void Spark_ReturnsAFlyingBlade_ButNotACrackInTheFloor(string id, bool parried)
+    {
+        var t = Setup(Spark);
+        var king = Foe(t, 220f);
+        var hp = t.Hero.Hp;
+        var wave = t.World.Spawner.SpawnProjectile(new EnemyProjectileSpawn { Def = Defs.Value.Projectiles.Get(id), Pos = t.Hero.Pos + new Vector2(110f, 0f), Dir = -Vector2.UnitX, Damage = 10, Owner = king.Id });
+        Press(t);
+        t.Step(18);
+        Assert.Equal(!parried, Alive(t, wave));
+        Assert.Equal(parried, t.Hero.Hp == hp);
+        Assert.Equal(parried ? 1 : 0, Returned(t).Length);
+    }
+
     [Fact]
     public void Spark_ReturnsTheShot_ToItsShooter()
     {

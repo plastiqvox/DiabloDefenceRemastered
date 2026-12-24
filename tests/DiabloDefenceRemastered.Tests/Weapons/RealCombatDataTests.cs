@@ -107,7 +107,8 @@ public class RealCombatDataTests
             foreach (var p in RealData.Read(f)["projectiles"] as JsonArray ?? [])
             {
                 n++;
-                Assert.True(p!["light"]?["fx"] is not null, $"{f}: 투사체 {p["id"]} 에 light.fx 가 없다");
+                // 검기와 균열(wave)은 입자를 호의 모양대로 따로 뿌린다
+                Assert.True(p!["light"]?["fx"] is not null || p["light"] is not null && p["wave"] is not null, $"{f}: 투사체 {p["id"]} 에 light.fx 가 없다");
             }
         Assert.True(n >= 22);
     }

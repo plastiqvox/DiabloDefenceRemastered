@@ -94,7 +94,18 @@ public sealed class EnemyModule : IGameModule
             Positive(c, "radius", p.Radius);
             Positive(c, "reach", p.Reach);
         });
-        parts.Register<RoyalComboParams>(A, "royal_combo", p => new RoyalCombo(p), (p, c) => Positive(c, "damage", p.Damage));
+        parts.Register<RoyalComboParams>(A, "royal_combo", p => new RoyalCombo(p), (p, c) =>
+        {
+            Positive(c, "damage", p.Damage);
+            Positive(c, "wave_damage", p.WaveDamage);
+            if (p.ArcReach < 0f) c.Error("arc_reach", "0 이상이어야 한다");
+            if (p.Brood is not { } brood) return;
+            if (p.Rift is null) c.Error("brood", "rift 가 있어야 틈이 생긴다");
+            if (brood.Count < 1 || brood.AliveCap < 1) c.Error("brood", "count·alive_cap 은 1 이상이어야 한다");
+            Positive(c, "brood.damage_mul", brood.DamageMul);
+            Positive(c, "brood.climb", brood.Climb);
+            if (brood.Wait < 0f || brood.Jitter < 0f) c.Error("brood", "wait·jitter 는 0 이상이어야 한다");
+        });
         parts.Register<ProjectileSpreadParams>(A, "projectile_spread", p => new ProjectileSpread(p), (p, c) => { if (p.Count < 1) c.Error("count", "1 이상이어야 한다"); });
         parts.Register<TelegraphedBlastParams>(A, "telegraphed_blast", p => new TelegraphedBlast(p), (p, c) => Positive(c, "radius", p.Radius));
         parts.Register<DevourParams>(B, "devour", p => new Devour(p), (p, c) =>

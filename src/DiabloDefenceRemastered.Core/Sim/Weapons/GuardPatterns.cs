@@ -128,11 +128,15 @@ public static class HeroGuard
         ref var slot = ref hero.Weapons[i];
         var def = slot.Def!;
         var reach = Value(def, "radius", slot.Level) + p.Radius;
-        if (MathX.DistanceSqToSegment(hero.Pos, from, to) > reach * reach) return false;
-        if (Vector2.Dot(p.Vel, hero.Pos - from) <= 0f) return false;   // 이미 지나간 탄
-        var side = from - hero.Pos;
+        if (p.Def.Wave is { } wave)
+        {
+            // 날아오는 검기는 받아치지만 바닥을 가르는 균열은 막을 수 없다.
+            if (wave.Ground || !BladeWave.Touches(p, from, to, hero.Pos, reach)) return false;
+        }
+        else if (MathX.DistanceSqToSegment(hero.Pos, from, to) > reach * reach || Vector2.Dot(p.Vel, hero.Pos - from) <= 0f) return false;   // 멀거나 이미 지나간 탄
+        var side = p.Def.Wave is null ? from - hero.Pos : -p.Vel;
         side = side.LengthSquared() > 1e-6f ? Vector2.Normalize(side) : -Vector2.Normalize(p.Vel);
-        var at = hero.Pos + side * MathF.Min(reach, Vector2.Distance(from, hero.Pos));
+        var at = hero.Pos + side * MathF.Min(reach, p.Def.Wave is null ? Vector2.Distance(from, hero.Pos) : reach);
         if (slot.Pattern.Counter++ < MaxReturns)
         {
             var stats = WeaponStats.Resolve(def, slot.Level, hero.Stats, FirePatterns.Of(def));

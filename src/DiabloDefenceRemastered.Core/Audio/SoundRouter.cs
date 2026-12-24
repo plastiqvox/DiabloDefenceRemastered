@@ -101,6 +101,7 @@ public sealed class SoundRouter(GameDefs defs)
             case CueKind.GuardBreak: sound = Ui(UiKeys.GuardBreak); break;
             case CueKind.TendrilSweep: sound = Ui(UiKeys.TendrilSweep); break;
             case CueKind.TendrilSnap: sound = Ui(UiKeys.TendrilSnap); break;
+            case CueKind.StaffArc: sound = Ui(UiKeys.StaffArc); break;
             case CueKind.VeilVanish: sound = Ui(UiKeys.VeilVanish); break;
             case CueKind.VeilReturn: sound = Ui(UiKeys.VeilReturn); break;
             case CueKind.JudgmentDraw: sound = Ui(UiKeys.JudgmentDraw); break;
@@ -465,6 +466,8 @@ public static class UiKeys
     public const string GuardBreak = "guard_break";
     public const string TendrilSweep = "arken_tendril_sweep";
     public const string TendrilSnap = "arken_snap";
+    /// <summary>아르켄의 지팡이 궤적이 붉은 날로 뻗어 휘둘림(1페이즈).</summary>
+    public const string StaffArc = "arken_arc";
     public const string VeilVanish = "bride_veil";
     public const string VeilReturn = "bride_step";
     public const string JudgmentDraw = "judgment_draw";
@@ -525,7 +528,7 @@ public static class UiKeys
         BurningStep, BurningFuse, GuardBlock, ZombieGrab, GraveFlight, LancePass, DevourHeal, DeathDefiance,
         LavaIgnition, WallArc, MorgDoor, SwampRise, SwampStep,
         ArkenShift, TendrilPulse, ArkenEye, VenomSlosh, LarvaSpawn, LarvaCrawl, EggLand, EggHatch, EggHit, EggBurst, GraveChain, BrideWeep, RallyArmor,
-        IsellaDraw, IsellaLock, GhoulPounce, GhoulStep, GhoulLeap, GuardBreak, TendrilSweep, TendrilSnap, VeilVanish, VeilReturn, JudgmentDraw,
+        IsellaDraw, IsellaLock, GhoulPounce, GhoulStep, GhoulLeap, GuardBreak, TendrilSweep, TendrilSnap, StaffArc, VeilVanish, VeilReturn, JudgmentDraw,
         ShieldHold, ShieldShatter, Parry, PotionDenied, HealOnEnter, ShopBuy, ShopDenied, ChestDrop, Blink, EnemyShatter, BlizzardImpact, StormStrike, LampCandle, LampLit, LampCursed, PortalClose, PortalRedClose, PortalRedOpen, EquipOther, EquipHead, EquipBody, EquipBodyHeavy, EquipShield, EquipStaff, EquipRing,
     ];
 }

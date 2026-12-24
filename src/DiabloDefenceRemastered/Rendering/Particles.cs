@@ -1,4 +1,5 @@
 using DiabloDefenceRemastered.Core.Art;
+using DiabloDefenceRemastered.Core.Sim.Projectiles;
 
 namespace DiabloDefenceRemastered.Rendering;
 
@@ -59,7 +60,13 @@ public sealed class Particles
             var born = t * World.Dt;
             foreach (var p in world.Projectiles.Items)
             {
-                if (p.Removed || p.Def.Light is not { Fx: not LightFx.None } light) continue;
+                if (p.Removed) continue;
+                if (p.Def.Wave is { } wave)
+                {
+                    WaveSparks(p, wave, back, born);
+                    continue;
+                }
+                if (p.Def.Light is not { Fx: not LightFx.None } light) continue;
                 // 메테오의 불티는 공중 꼬리에 포함된다. 표식 자리에 큰 빛점을 내면 착탄 전 바닥에 흰 불덩이가 생긴다.
                 if (MeteorArt.IsTarget(p)) continue;
                 if (FireballMeshes && FireballArt.IsTarget(p)) continue;
@@ -102,6 +109,39 @@ public sealed class Particles
             for (var t = _lastTrailTick + 1; t <= stageTick; t++) CastTick(aura.Element, t, t * World.Dt, aura.Foot, aura.Strength);
         }
         _lastTrailTick = stageTick;
+    }
+
+    // 검기의 앞날에서 떨어져 나와 뒤처지는 불씨, 균열의 머리와 파장의 물마루에서 튀는 불티
+    private void WaveSparks(Projectile p, WaveDef wave, float back, float born)
+    {
+        if (p.WaveLanes is not { } lanes || p.Age <= back) return;
+        var center = p.Pos - p.Vel * back;
+        float traveled = Vector2.Distance(center, p.WaveFrom), ratio = traveled / (p.Def.Range ?? 1f);
+        var color = p.Def.Light?.Color ?? new Rgb(255, 70, 48);
+        for (var i = 0; wave.Ring && i < 5; i++)
+        {
+            var way = Dir(Unit() * MathF.Tau);
+            if (traveled < 40f || traveled > ShockRing.Reach(lanes, way)) continue;
+            var up = Dir(Unit() * MathF.Tau) * (15f + 45f * Unit());
+            up.Y -= 60f + 110f * Unit();
+            Add(new Particle(p.WaveFrom + new Vector2(way.X, way.Y * .5f) * traveled + Jitter(5f), up, new Vector2(-up.X, 560f), born,
+                0.16f + 0.24f * Unit(), 0.6f + 0.8f * Unit(), color, 0.9f));
+        }
+        if (wave.Ring) return;
+        for (var i = 0; i < (wave.Ground ? 3 : 2); i++)
+        {
+            float v = 1.9f * Unit() - 0.95f;
+            if (traveled > BladeWave.Reach(lanes, v)) continue;
+            if (wave.Ground)
+            {
+                var up = Dir(Unit() * MathF.Tau) * (20f + 80f * Unit());
+                up.Y -= 70f + 130f * Unit();
+                Add(new Particle(center + Jitter(7f), up, new Vector2(-up.X, 560f), born, 0.18f + 0.26f * Unit(), 0.7f + 0.8f * Unit(), color, 0.9f));
+                continue;
+            }
+            var at = center + BladeWave.Offset(wave, BladeWave.Front(p.Vel), ratio, v) - new Vector2(0f, 34f);
+            Add(new Particle(at, p.Vel * (0.10f + 0.35f * Unit()) + Jitter(26f), new Vector2(0f, 90f), born, 0.22f + 0.36f * Unit(), 0.6f + 0.8f * Unit(), color, 0.85f));
+        }
     }
 
     // ── 주인공 시전 오라(2026-11-23 사용자 요청 "스프라이트에 들어 있던 시전 효과를 빼고 광원으로", 이어서 "원작 느낌으로 — 원작 픽셀 없이 엔진 효과") ──
@@ -254,6 +294,17 @@ public sealed class Particles
                         v.Y = 0.5f * v.Y - 40f - 65f * Unit();
                         Add(new Particle(e.Pos, v, new Vector2(-v.X * 2f, 410f), born,
                             0.2f + 0.23f * Unit(), 0.9f + Unit(), c, 0.84f));
+                    }
+                    break;
+                }
+                if (e.Def.Procedural == MeteorArt.SlamEffect)
+                {
+                    // 놋쇠가 돌을 긁은 불티. 낮고 빠르게 튀었다가 바로 떨어진다.
+                    for (var i = 0; i < 16; i++)
+                    {
+                        var v = Dir(Unit() * MathF.Tau) * (70f + 210f * Unit() * Unit());
+                        v.Y = 0.5f * v.Y - 45f - 130f * Unit() * Unit();
+                        Add(new Particle(e.Pos, v, new Vector2(-v.X * 1.6f, 620f), born, 0.16f + 0.24f * Unit(), 0.7f + 0.8f * Unit(), c, 0.9f));
                     }
                     break;
                 }

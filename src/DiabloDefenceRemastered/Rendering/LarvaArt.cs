@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using System.Runtime.InteropServices;
+using DiabloDefenceRemastered.Core.Sim.Enemies;
 using Microsoft.Xna.Framework.Graphics;
 using Color = Microsoft.Xna.Framework.Color;
 using Rectangle = Microsoft.Xna.Framework.Rectangle;
@@ -27,6 +28,8 @@ internal sealed class LarvaArt : IDisposable
     private const float Idle = .32f;                   // 서 있을 때도 꿈틀거리는 속도(바퀴/초)
     private const float Turn = 11f, Cross = .09f;      // 도는 빠르기, 동작이 바뀔 때 앞 자세에서 넘어오는 시간(초)
     private const float BurstTime = .28f;              // 터진 알이 찢어지는 시간(초)
+    // 틈에서 기어 나오기: 머리끝이 바닥에 닿기 직전과 꼬리까지 나온 뒤의 거리, 틈의 가운데(모두 입술에서 잰 모델 단위)
+    private const float Under = -4.05f, Out = 1.72f, Mouth = Out - CrawlClock.Reach / Unit;
     private const float CorpseLife = 20f, HuskLife = 12f, FadeTime = 3f;
 
     // rot_larva.mesh 안의 동작 차례
@@ -147,6 +150,7 @@ internal sealed class LarvaArt : IDisposable
         public float Mix, Angle, Bend, Clock, Pulse;
         public Pose Shell;
         public float ShellAngle, Beat, Throb, Cover, Glow;
+        public XnaVector4 Crawl;
     }
 
     private sealed class Motion
@@ -175,7 +179,7 @@ internal sealed class LarvaArt : IDisposable
     }
 
     private readonly Effect _fx;
-    private readonly EffectParameter _heading, _blend, _tilt, _frame, _life, _membrane;
+    private readonly EffectParameter _heading, _blend, _tilt, _frame, _life, _membrane, _crawl;
     private readonly float _span;
     private readonly Mesh _larva, _egg;
     private readonly Dictionary<uint, Motion> _motions = [];
@@ -198,6 +202,7 @@ internal sealed class LarvaArt : IDisposable
         _frame = fx.Parameters["Frame"];
         _life = fx.Parameters["Life"];
         _membrane = fx.Parameters["Membrane"];
+        _crawl = fx.Parameters["Crawl"];
         if (r.ReadUInt32() != 0x3256524Cu) throw new InvalidDataException("rot_larva.mesh 머리글이 다르다");
         _span = r.ReadSingle();
         _larva = new Mesh(device, r);
@@ -293,6 +298,8 @@ internal sealed class LarvaArt : IDisposable
         ref var k = ref m.Look;
         k.Clock += dt;
         if (e.InEgg) { Brood(e, m, tick + alpha, dt); return; }
+        if (e.Crawling) { Climb(e, m, tick + alpha); return; }
+        k.Crawl = default;
         if (m.Egg)
         {
             m.Egg = m.Hidden = false;
@@ -389,6 +396,25 @@ internal sealed class LarvaArt : IDisposable
         }
     }
 
+    /// <summary>틈: 머리부터 비집고 나와 앞다리로 바닥을 짚고, 세 번 용을 쓰며 몸을 끌어 올린다.</summary>
+    private void Climb(Enemy e, Motion m, float tick)
+    {
+        var (dir, start) = e.Crawl;
+        ref var k = ref m.Look;
+        float u = Math.Clamp((tick - start) / Math.Max(1, e.WakeTick - start), 0f, 1f);
+        float at = Under + (Out - Under) * (u - .75f * MathF.Sin(6f * MathF.PI * u) / (6f * MathF.PI)), center = MathF.Max(at, Mouth);
+        m.Hidden = tick < start;
+        m.Ground = m.At = e.Pos + new Vector2(dir.X, .5f * dir.Y) * ((center - Out) * Unit * Size(e.Def));
+        m.Lift = 0f;
+        m.Phase = (k.Seed + (at - Under) * 4f / Road / 3f) % 1f;
+        k.Size = Size(e.Def);
+        k.Pose = _larva.Loop(Walk, m.Phase);
+        k.Angle = MathF.Atan2(dir.Y, dir.X);
+        k.Bend = .10f * MathF.Sin(11f * u + 6f * k.Seed) * (1f - u);
+        k.Pulse = Smooth(.3f, 1f, u);
+        k.Crawl = new XnaVector4(at, center, .70f, MathF.Max(.001f, 1f - Smooth(.8f, 1f, u)));
+    }
+
     private Remains Fell(in CorpseSpawned c)
     {
         var r = new Remains
@@ -463,6 +489,7 @@ internal sealed class LarvaArt : IDisposable
         device.Viewport = new Viewport(cell % Columns * Width * _scale, cell / Columns * Height * _scale, Width * _scale, Height * _scale);
         var (sin, cos) = MathF.SinCos(k.Tilt);
         _tilt.SetValue(new XnaVector4(sin, cos, k.Pivot, 0f));
+        _crawl.SetValue(k.Crawl);
         if (k.Body)
         {
             device.BlendState = BlendState.Opaque;
@@ -552,7 +579,7 @@ internal sealed class LarvaArt : IDisposable
 
     // ── 끼워 넣기 ─────────────────────────────────────────────
 
-    /// <summary>날아가는 알의 바닥 자리와 높이. 아직 몸속에 있으면 false.</summary>
+    /// <summary>날아가는 알이나 기어 나오는 새끼의 바닥 자리와 높이. 아직 몸속이나 땅속에 있으면 false.</summary>
     public bool Place(Enemy e, ref Vector2 ground, ref float lift)
     {
         if (!_motions.TryGetValue(e.Id.Key, out var m)) return true;

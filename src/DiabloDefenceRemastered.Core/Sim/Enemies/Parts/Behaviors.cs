@@ -333,11 +333,11 @@ public sealed class SelfDestruct(SelfDestructParams p) : IAbilityPart, IDamageIn
 /// <summary>이펙트 표시 이벤트 도우미(정의가 연결된 것만).</summary>
 public static class EnemyFx
 {
-    public static void Effect(World w, EffectRef? fx, Vector2 pos, float radius)
+    public static void Effect(World w, EffectRef? fx, Vector2 pos, float radius, Vector2 dir = default)
     {
         if (fx is null || !fx.Effect.IsBound || !w.Presentation.Enabled) return;
         var def = fx.Effect.Def;
-        w.Presentation.Effect(new FxEvent(w.Tick, def, pos, fx.Scale ?? def.Scale ?? 1f, fx.Tint ?? def.Tint, radius));
+        w.Presentation.Effect(new FxEvent(w.Tick, def, pos, fx.Scale ?? def.Scale ?? 1f, fx.Tint ?? def.Tint, radius, dir));
     }
 }
 

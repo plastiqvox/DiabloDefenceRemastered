@@ -333,8 +333,7 @@ public sealed class PatternSequence(SequenceDef def, PatternAbility[] steps, Pat
         if (slot.Cooldown > 0f || steps.Length == 0) return false;
         var k = Index(slot);
         var approach = def.Steps[k].Approach;
-        // 지팡이는 보는 방향마다 화면에서 닿는 거리가 다르다.
-        if (approach > 0f && steps[k].Actions is [RoyalCombo]) approach = MathF.Min(approach, RoyalStaff.Approach(ctx.DirToHero));
+        if (approach > 0f && steps[k].Actions is [RoyalCombo staff]) approach = staff.StartRange(approach, ctx.DirToHero);
         var inner = new PartSlot();
         var tactics = ctx.Self.Tactics;
         var blocked = tactics is not null && steps[k].Actions is [.., Dash dash] && BossTactics.Blocked(ctx, dash);

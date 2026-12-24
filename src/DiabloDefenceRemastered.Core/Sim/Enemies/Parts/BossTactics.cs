@@ -12,6 +12,8 @@ internal sealed class BossTactics(int drinks)
     private string? _last, _previous;
     private int _lastTick;
     private bool _lastDelayed;
+    private int _finisherPhase = -1;
+    private bool _ringNext;
 
     public Vector2 Dodge { get; private set; }
     public Vector2 Escape { get; private set; }
@@ -110,6 +112,14 @@ internal sealed class BossTactics(int drinks)
     {
         _lastDelayed = !_lastDelayed && (Dodge != default || Wounded);
         return _lastDelayed;
+    }
+
+    // 연타의 마무리를 번갈아 바꾼다. 페이즈마다 첫 연타는 균열이다.
+    public bool RingFinisher(int phase)
+    {
+        bool ring = phase == _finisherPhase && _ringNext;
+        (_finisherPhase, _ringNext) = (phase, !ring);
+        return ring;
     }
 
     public static bool Blocked(in EnemyCtx ctx, Dash dash)

@@ -127,6 +127,11 @@ public sealed record ProjectileDef : IDef
     /// 지나가며 둘레 적을 지짐(2026-12-24 볼 라이트닝 — 주인공 쪽만). 있으면 이 투사체는 몸으로 적을 맞히지 않고, 끝에서 <see cref="Explosion"/> 으로 터진다.
     /// </summary>
     public ZapDef? Zap { get; init; }
+    /// <summary>
+    /// 점이 아니라 바닥을 쓸고 나아가는 넓은 날(2026-12-24 아르켄 검기 — 적 쪽만). 있으면 반경 대신 이 호로 맞히고, 벽과 기둥은 닿은 폭만 끊는다
+    /// (<c>blocked_by_obstacles</c> 는 끈다). 자리와 모양은 <c>BladeWave</c>.
+    /// </summary>
+    public WaveDef? Wave { get; init; }
     /// <summary>떨어지는 그림(2026-11-17 디아2 메테오 — 그리기 전용): 수명 동안 이 그림이 위에서 투사체 자리로 내려온다.</summary>
     public FallDef? Fall { get; init; }
     /// <summary>서서 때릴 때 그림(2026-11-18 골렘 — 쫓기 움직임이 멈춰 있을 때, 그리기 전용). 없으면 늘 <see cref="Sprite"/>.</summary>
@@ -161,6 +166,21 @@ public sealed record ZapDef
     public float Radius { get; init; } = 120f;
     public int Targets { get; init; } = 1;
     public float DamageMul { get; init; } = 1f;
+}
+
+/// <summary>넓은 날의 모양. 길이는 2:1 등각 바닥에서 잰다(옆으로 날 때 화면 세로로는 절반).</summary>
+public sealed record WaveDef
+{
+    /// <summary>반폭 [떠날 때, 사거리 끝]. <see cref="Ring"/> 이면 쓰지 않는다.</summary>
+    public float[] Width { get; init; } = [0f, 0f];
+    /// <summary>양 끝이 가운데보다 뒤처진 정도(반폭 대비) [떠날 때, 사거리 끝].</summary>
+    public float[] Bow { get; init; } = [0f, 0f];
+    /// <summary>앞날 뒤로 맞는 두께.</summary>
+    public float Depth { get; init; } = 12f;
+    /// <summary>바닥 속으로 달리는 균열과 파장. 라이트닝 실드로 받아칠 수 없다.</summary>
+    public bool Ground { get; init; }
+    /// <summary>한쪽으로 나아가지 않고 떠난 자리에서 둥글게 퍼진다(<c>ShockRing</c>). 속도와 사거리는 바닥 반지름으로 잰다.</summary>
+    public bool Ring { get; init; }
 }
 
 /// <summary>떨어지는 그림: <see cref="Height"/> px 위에서 수명 끝에 투사체 자리로(배율 <see cref="Scale"/>, 혼합 <see cref="Blend"/>).</summary>
