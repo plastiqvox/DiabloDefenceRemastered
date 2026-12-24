@@ -11,6 +11,11 @@ public static class RotAcidMotion
     /// <summary>튀어 오른 독물이 떨어지는 가속도(px/s²).</summary>
     public const float Gravity = 560f;
 
+    /// <summary>바닥에 터진 독물이 끝까지 밀려 나가는 시간(초).</summary>
+    public const float SpillTime = 0.38f;
+    /// <summary>터진 뒤 <paramref name="age"/> 초까지 밀려 나간 몫(0..1). 배로 덮친 둘레의 판정(<see cref="Sim.Enemies.Parts.DashSpillParams"/>)과 그림이 같이 쓴다.</summary>
+    public static float Spilled(float age) => (1f - MathF.Exp(-6.5f * Math.Clamp(age, 0f, SpillTime))) / (1f - MathF.Exp(-6.5f * SpillTime));
+
     /// <summary><c>RotAcidArt</c>가 액체로 그리는 탄(토해 낸 덩어리·첨벙여 튄 독물·뿌리는 탄막·기생체가 뱉은 독).</summary>
     public static bool Draws(ProjectileDef def) => def.Id == GlobId || Small(def.Id);
 

@@ -169,7 +169,7 @@ public sealed class RoyalCombo(RoyalComboParams p) : IEnemyAction, IDamageInfo
     }
 
     // 화면이 아니라 바닥에서 잰 각도로 돈다.
-    private static Vector2 Turn(Vector2 from, Vector2 to, float most)
+    internal static Vector2 Turn(Vector2 from, Vector2 to, float most)
     {
         var (a, b) = (MathF.Atan2(from.Y * 2f, from.X), MathF.Atan2(to.Y * 2f, to.X));
         float left = MathF.IEEERemainder(b - a, MathF.Tau);

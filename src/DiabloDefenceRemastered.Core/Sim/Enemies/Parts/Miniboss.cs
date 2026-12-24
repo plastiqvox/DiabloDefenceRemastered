@@ -14,17 +14,15 @@ internal static class MinibossTactics
         {
             if (self.Kit.Part(self.PhaseIdx, i) is not PatternAbility p || !p.CanBegin(ctx, self.Parts[i])) continue;
             if (p.Def.HpOnce is not null) return i;
-            if (p.Def.Id == "brood" && p.Actions is [Summon brood])
-            {
-                // 첫 무리가 나온 뒤 한 주기를 기다린다. 보충할 자리가 없으면 다른 공격을 고른다.
-                if (self.RuptureTick < 0 || (ctx.Tick - self.RuptureTick) * World.Dt < p.Def.Cooldown ||
-                    !brood.NeedsReplenishment(ctx)) continue;
-                return i;
-            }
-            // 맨주먹과 담즙 주먹은 같은 자세로 시작한다. 둘을 섞어야 몸을 보고 피하게 된다.
-            if (p.Def.Id == "crush" && self.Tactics is { Crushes: false }) continue;
+            // 바닥의 독물과 탄막을 한꺼번에 피하게 하지 않는다. 앞의 것이 사라질 때쯤 뒤의 것이 나온다.
+            if (p.Actions is [Barrage, ..] && Vomit.Drying(ctx, p.Def.Telegraph?.Time ?? 0f) ||
+                p.Actions is [Vomit, ..] && Barrage.Flying(ctx, (p.Def.Telegraph?.Time ?? 0f) + Art.MordenBody.Drop)) continue;
+            // 벌레가 줄었으면 알부터 토한다. 배가 터지며 쏟아진 첫 무리 뒤에는 한 주기를 기다린다.
+            if (p.Actions is [Vomit vomit, ..] && self.RuptureTick >= 0 && (ctx.Tick - self.RuptureTick) * World.Dt >= p.Def.Cooldown && vomit.Hungry(ctx)) return i;
             if (self.Tactics is not null && p.Actions is [Dash dash] && BossTactics.Blocked(ctx, dash)) continue;
-            var score = self.Tactics?.Priority(p.Def.Id) ?? 0;
+            if (p.Actions is [Pounce] && !Pounce.Clear(ctx) || p.Actions is [Submerge] && !Submerge.Clear(ctx)) continue;
+            // 번갈아 내려치기와 담즙 내려찍기는 같은 자세로 시작한다. 순서를 섞어야 몸을 보고 피하게 된다.
+            var score = p.Actions is [FistBlow] ? self.Tactics?.Fist(p.Def.Id, i) ?? 0 : self.Tactics?.Priority(p.Def.Id) ?? 0;
             if (p.Def.PreferredRange is [var near, var far] && distance >= near && distance <= far) score += 4;
             if (score <= high) continue;
             best = i;
@@ -45,7 +43,7 @@ public sealed record DevourParams
 // 준비 중 좀비를 먼저 처치하거나 둘 사이를 벌리면 회복을 막을 수 있다.
 public sealed class Devour(DevourParams p) : IAbilityPart
 {
-    public const float GrabTime = .8f, SwallowTime = .38f;
+    public const float GrabTime = .8f, SwallowTime = 1.07f;
     public const float Haste = 1.25f;
 
     private bool Edible(in EnemyCtx ctx, Enemy e) =>

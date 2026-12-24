@@ -83,7 +83,7 @@ public sealed class PatternAbility : IAbilityPart
         }
         _multi = [.. multi];
         _committedShots = Def.Telegraph is { Time: > 0f } && _actions.Length > 0 &&
-            _actions.All(a => a is Barrage { Params.CommitOnWarning: true });
+            _actions[0] is Barrage or Vomit && _actions.All(a => a is Barrage { Params.CommitOnWarning: true } or Vomit or Linger);
         _owns = _actions.Length > 0 && _actions[^1].OwnsState;
     }
 
@@ -106,6 +106,8 @@ public sealed class PatternAbility : IAbilityPart
             var d = ctx.DistToHero;
             if (d < band[0] || (band.Length > 1 && d > band[1])) return false;
             if (_actions is [MeleeSlam { Params.Radius: null }] && !ctx.World.Nav.ProjectileLineClear(self.Pos, ctx.HeroPos))
+                return false;
+            if (_actions is [FistBlow fist] && (d > fist.StartRange(ctx) || !ctx.World.Nav.ProjectileLineClear(self.Pos, ctx.HeroPos)))
                 return false;
         }
         return !Def.ClearSight || ctx.SeenClearly;
@@ -133,9 +135,7 @@ public sealed class PatternAbility : IAbilityPart
         action.SightGated = Def.ClearSight && !committed;
         action.BeginTick = ctx.Tick;
         // 지팡이 연타는 휘두를 때마다 소리를 따로 낸다.
-        ctx.PlayClip(Clip, Def.Cooldown is { } c ? ctx.Cooldown(c) : 0f, Def.Id, deferAttackCue: _actions is [RoyalCombo]);
-        // 별도 표식이 없는 근접 공격만 준비 자세와 타격 판정을 함께 가속한다.
-        if (ctx.Tick < self.DevourHasteUntil && Def.Id == "slam") self.Anim.Rate *= Devour.Haste;
+        ctx.PlayClip(Clip, Def.Cooldown is { } c ? ctx.Cooldown(c) : 0f, Def.Id, deferAttackCue: _actions is [RoyalCombo or FistBlow or Pounce or Submerge]);
         if (_actions is [.., Dash rush])
         {
             // 달려오던 관성으로 줄 예고의 출발점에서 미끄러지지 않게 한다.
@@ -146,6 +146,7 @@ public sealed class PatternAbility : IAbilityPart
         if (_actions is [.., Dash { Params.Swamp: not null } wade])
             wade.Flood(ctx, action.Dir, action.DashLength, MathF.Max(Def.Telegraph?.Time ?? 0f,
                 ctx.EventTime(Clip, Def.EventFrame ?? 0) / MathF.Max(1e-3f, self.Anim.Rate)));
+        if (_actions is [Submerge sink]) sink.Pool(ctx, Def.Telegraph?.Time ?? .5f);
         if (self.Def.Id == "skeleton_king" && self.PhaseIdx > 0 && !self.TendrilBroken && Def.Id is "lash" or "venom")
             ctx.World.Presentation.Cue(new CueEvent(ctx.Tick, CueKind.ArkenEye, self.Pos, self.Def, self.Id));
         if (_committedShots && Def.Id == "piercing_shot")
@@ -186,7 +187,6 @@ public sealed class PatternAbility : IAbilityPart
     {
         action.Point = Def.Id switch
         {
-            "spit" => BossTactics.SpitTarget(ctx),
             "piercing_shot" when _actions[0] is Barrage shot =>
                 BossTactics.LanceTarget(ctx, shot.Params, Def.AimLockLead, ref action.From),
             _ => ctx.HeroPos,
@@ -229,6 +229,8 @@ public sealed class PatternAbility : IAbilityPart
                 action.T += ctx.Dt;   // 예고 시간(이벤트 뒤의 T 는 상태를 쓰는 여러 틱 동작 — dash·teleport — 의 것)
                 if (_actions is [RoyalCombo] && Def.Telegraph is { } raise)
                     RoyalCombo.Lead(ctx, action.Dir, RoyalStaff.Clock(action, raise.Time, ctx.Dt), RoyalStaff.Clock(action, raise.Time));
+                if (_actions is [FistBlow fist] && Def.Telegraph is { } lift) fist.Aim(ctx, ref action, previous - lift.Time, action.T - lift.Time);
+                if (_actions is [Pounce]) Pounce.Aim(ctx, ref action);
                 // 확정된 탄막은 고정 시점까지만 추적한다. 시야를 잃어도 마지막으로 보인 사선에 발사한다.
                 if (_committedShots && Def.Telegraph is { } aim && action.T < aim.Time - Def.AimLockLead &&
                     (!Def.ClearSight || ctx.SeenClearly) &&
@@ -266,7 +268,7 @@ public sealed class PatternAbility : IAbilityPart
                     {
                         // 내려찍기·돌진·연격·촉수와 조준 고정 사격은 준비 동작에서 보인 방향을 유지한다.
                         action.BeginTick = ctx.Tick;
-                        if (_actions.Length == 0 || _actions[^1] is not (Dash or RoyalCombo or Tendril or MeleeSlam { Params.Radius: not null }
+                        if (_actions.Length == 0 || _actions[^1] is not (Dash or RoyalCombo or FistBlow or Submerge or Linger or Tendril or MeleeSlam { Params.Radius: not null }
                             or Barrage { Params.LockAim: true } or Barrage { Params.CommitOnWarning: true } or Barrage { LockBeforeRelease: true }))
                             action.Dir = ctx.DirToHero;
                         for (var i = 0; i < _actions.Length; i++)

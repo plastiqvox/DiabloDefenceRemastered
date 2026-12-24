@@ -57,30 +57,38 @@ internal static class CryptCombatPack
             Write(output, spec, (dir, frame) => paint.Cell(dir, frame, key: frame < spec.Poses));
     }
 
-    // 다섯 방향의 칸을 투명 여백 없이 묶고 나머지 세 방향은 반전해 넣는다.
-    public static void Write(string output, CryptSheet spec, Func<int, int, RgbaImage> cell)
+    // 칸을 투명 여백 없이 묶는다. 다섯 방향만 그린 시트는 나머지 세 방향을 반전해 넣는다.
+    public static void Write(string output, CryptSheet spec, Func<int, int, RgbaImage> cell, int views = 5)
     {
         var path = Path.Combine(output, spec.File["own/".Length..]);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        var cells = Enumerable.Range(0, spec.Frames * 5).Select(i => cell(i % 5, i / 5)).ToArray();
+        bool blocks = BlockImage.Matches(spec.File);
+        var cells = Enumerable.Range(0, spec.Frames * views).Select(i => cell(i % views, i / views)).ToArray();
         var atlas = new Atlas();
         var rects = new SpriteRect[spec.Frames * 8];
         foreach (int i in Enumerable.Range(0, cells.Length).OrderByDescending(i => cells[i].AlphaBounds()!.Value.H))
         {
-            int dir = i % 5;
+            int dir = i % views, frame = i / views;
             var body = cells[i];
             var (x, y, w, h) = body.AlphaBounds()!.Value;
             if (x < 2 || y < 2 || x + w > body.Width - 2 || y + h > body.Height - 2)
-                throw new InvalidDataException($"{spec.File}/{dir}/{i / 5} 잘림");
-            var tile = body.Crop(x - 2, y - 2, w + 4, h + 4);
-            Add(dir, tile, x - 2);
-            if (dir is > 0 and < 4)
-                Add(8 - dir, Resize(tile, tile.Width, tile.Height, true), body.Width - x - w - 2);
-
-            void Add(int d, RgbaImage image, int left)
+                throw new InvalidDataException($"{spec.File}/{dir}/{frame} 잘림");
+            int left = x - 2, top = y - 2, width = w + 4, height = h + 4;
+            if (blocks)
             {
-                var r = atlas.Add(image, left, y - 2);
-                rects[d * spec.Frames + i / 5] = new(r[0], r[1], r[2], r[3], r[4], r[5], r[6]);
+                // 한 블록에 두 칸이 섞이지 않게 4픽셀 단위로 자른다.
+                (width, height) = ((width + 3) / 4 * 4, (height + 3) / 4 * 4);
+                (left, top) = (Math.Min(left, body.Width - width), Math.Min(top, body.Height - height));
+            }
+            var tile = body.Crop(left, top, width, height);
+            Add(dir, tile, left);
+            if (views == 5 && dir is > 0 and < 4)
+                Add(8 - dir, Resize(tile, tile.Width, tile.Height, true), body.Width - left - width);
+
+            void Add(int d, RgbaImage image, int ox)
+            {
+                var r = atlas.Add(image, ox, top);
+                rects[d * spec.Frames + frame] = new(r[0], r[1], r[2], r[3], r[4], r[5], r[6]);
             }
         }
         var action = new SpriteMetaAction
@@ -95,7 +103,17 @@ internal static class CryptCombatPack
         if (meta.Validate().Count > 0) throw new InvalidDataException(path);
         File.WriteAllBytes(SpriteMeta.MetaFile(path), AssetJson.Serialize(meta));
         for (int i = 0; i < meta.Pages.Count; i++)
-            File.WriteAllBytes(SpriteMeta.PageFile(path, i), Png.Encode(atlas.Final(i)));
+        {
+            var page = atlas.Final(i);
+            if (!blocks)
+            {
+                File.WriteAllBytes(SpriteMeta.PageFile(path, i), Png.Encode(page));
+                continue;
+            }
+            var (packed, error) = BlockEncoder.Encode(page);
+            File.WriteAllBytes(SpriteMeta.PageFile(path, i), BlockImage.Pack(packed, page.Width, page.Height));
+            Console.WriteLine($"{i + 1}쪽 {10 * Math.Log10(255 * 255 / error):F1}dB");
+        }
         Console.WriteLine($"{spec.File} {spec.Poses} → {spec.Frames} × 8, {meta.Pages.Count}페이지");
     }
 }

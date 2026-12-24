@@ -125,6 +125,7 @@ public sealed class ShaderLight : IDisposable
     public void BeginFrame()
     {
         _draws.Clear();
+        _drops.Clear();
         _floorNormals.Clear();
         _anyNormal = false;
     }
@@ -480,6 +481,34 @@ public sealed class ShaderLight : IDisposable
         RoomRenderer.Draw(_device, Room, pass, toTarget * Ortho(size), RoomIso, cameraY);
     }
 
+    private const float DropCore = 0.47f, DropHeight = 16f;
+    private readonly List<(Texture2D Blot, Vector2 At, Vector2 Half, float Alpha)> _drops = [];
+
+    /// <summary>
+    /// 높이 뛴 몸이 바로 아래 바닥을 가리는 그늘. 등불 그림자는 옆으로 누워 몸이 어디로 떨어질지 알려 주지 못한다.
+    /// <paramref name="blot"/> 는 가운데가 진한 둥근 얼룩, <paramref name="half"/> 는 화면에서 잰 반지름.
+    /// </summary>
+    public void AddDrop(Texture2D blot, Vector2 at, Vector2 half, float alpha)
+    {
+        if (alpha > 0f) _drops.Add((blot, at, half, alpha));
+    }
+
+    private void AddDropQuads()
+    {
+        foreach (var (blot, at, half, alpha) in _drops)
+        {
+            // 얼룩은 진한 가운데(알파 0.54 이상)만 그늘로 남으므로 그만큼 넓게 편다.
+            var spread = half / DropCore;
+            var dest = new RectF(at.X - spread.X, at.Y - spread.Y, at.X + spread.X, at.Y + spread.Y);
+            var s = new ShapeDraw(blot, new Rectangle(0, 0, blot.Width, blot.Height), dest, new Vector2(at.X, dest.Y1), 1f, false, false, FogShape: false);
+            if (!_shadowQuads.TryGetValue(blot, out var list)) _shadowQuads[blot] = list = new List<ShadowVertex>(16);
+            // 한 겹의 진하기에는 상한이 있다(UnitShadow.fx). 등불 그림자와 겹쳐도 더 짙게 읽히도록 두 겹으로 나눠 깎는다.
+            var layer = 1f - MathF.Sqrt(1f - Math.Clamp(alpha, 0f, 0.94f));
+            for (var i = 0; i < 2; i++)
+                AddQuad(list, s, new(dest.X0, dest.Y0), new(dest.Width, 0f), new(0f, dest.Height), layer, DropHeight);
+        }
+    }
+
     /// <summary>
     /// 지금 걸린 <c>LightRT</c> 에 유닛 그림자를 깎는다(<c>UnitShadow.fx</c>): 그림자를 드리우는 모양(<see cref="ShapeDraw.Caster"/>)마다
     /// 발밑에 가장 세게 닿는 빛 <see cref="ShadowLightsPerUnit"/> 개의 반대쪽으로 눕힌 실루엣. 발밑 동그란 접지 그림자는 2026-11-29 뺐다
@@ -530,6 +559,7 @@ public sealed class ShaderLight : IDisposable
                 AddSilhouette(s, g, HeroLantern.SelfShadowLength, HeroLantern.SelfShadowAlpha * s.Alpha);
             }
         }
+        AddDropQuads();
 
         var p = _shadow.Parameters;
         p["MatrixTransform"]?.SetValue(toLight * Ortho(lightSize));
@@ -575,7 +605,8 @@ public sealed class ShaderLight : IDisposable
         return v * v * (3f - 2f * v) * l.Intensity * (l.Color.R + l.Color.G + l.Color.B) / (3f * 255f);
     }
 
-    private static void AddQuad(List<ShadowVertex> list, in ShapeDraw s, XnaVector2 o, XnaVector2 ax, XnaVector2 ay, float alpha)
+    /// <param name="height">0 이상이면 그림의 높이 대신 이 높이로 흐림과 진하기를 정한다.</param>
+    private static void AddQuad(List<ShadowVertex> list, in ShapeDraw s, XnaVector2 o, XnaVector2 ax, XnaVector2 ay, float alpha, float height = -1f)
     {
         var tex = s.Texture;
         var src = s.Source;
@@ -585,8 +616,8 @@ public sealed class ShaderLight : IDisposable
         var v1 = src.Bottom / (float)tex.Height;
         var step = new XnaVector2((u1 - u0) / Math.Max(1f, s.Dest.Width), (v1 - v0) / Math.Max(1f, s.Dest.Height));
         var bounds = new XnaVector4(u0 + 0.5f / tex.Width, v0 + 0.5f / tex.Height, u1 - 0.5f / tex.Width, v1 - 0.5f / tex.Height);
-        var top = s.Foot.Y - s.Dest.Y0;
-        var bottom = s.Foot.Y - s.Dest.Y1;
+        var top = height >= 0f ? height : s.Foot.Y - s.Dest.Y0;
+        var bottom = height >= 0f ? height : s.Foot.Y - s.Dest.Y1;
         list.Add(new(o, top, alpha, new(u0, v0), step, bounds));
         list.Add(new(o + ax, top, alpha, new(u1, v0), step, bounds));
         list.Add(new(o + ay, bottom, alpha, new(u0, v1), step, bounds));

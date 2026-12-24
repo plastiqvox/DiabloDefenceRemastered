@@ -126,20 +126,20 @@ public sealed record SpriteMeta
     /// 페이지 파일: <c>d1/monsters/zombie.png</c> 를 기준으로 페이지 0 = <c>zombie.png</c>, 페이지 1 = <c>zombie_p2.png</c>,
     /// 변종이면 <c>zombie@bluered.png</c>, <c>zombie_p2@bluered.png</c>.
     /// </summary>
-    /// <param name="baseFile">정의의 <c>file</c>(원색 첫 페이지, <c>.png</c>).</param>
+    /// <param name="baseFile">정의의 <c>file</c>(원색 첫 페이지, <c>.png</c>). <see cref="BlockImage"/> 면 페이지도 같은 확장자.</param>
     public static string PageFile(string baseFile, int page, string variant = "")
     {
         var stem = Stem(baseFile);
         var pagePart = page == 0 ? "" : $"_p{page + 1}";
         var variantPart = variant.Length == 0 ? "" : "@" + variant;
-        return $"{stem}{pagePart}{variantPart}.png";
+        return $"{stem}{pagePart}{variantPart}{(BlockImage.Matches(baseFile) ? BlockImage.Extension : ".png")}";
     }
 
     /// <summary>메타 파일: <c>d1/monsters/zombie.png</c> → <c>d1/monsters/zombie.json</c>.</summary>
     public static string MetaFile(string baseFile) => Stem(baseFile) + ".json";
 
     private static string Stem(string baseFile) =>
-        baseFile.EndsWith(".png", StringComparison.Ordinal) ? baseFile[..^4] : baseFile;
+        baseFile.EndsWith(".png", StringComparison.Ordinal) || BlockImage.Matches(baseFile) ? baseFile[..^4] : baseFile;
 }
 
 public sealed record SpriteMetaAction

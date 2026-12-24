@@ -37,16 +37,7 @@ public static class CryptCombatArt
                 return default;
 
             case "rotfeast":
-                if (pattern?.Def.Id is "spit" or "belly_spray")
-                {
-                    if (a.Stage == 0)
-                        return new(CryptSheet.Spray, Inhale(progress), e.Facing);
-                    int elapsed = beat.Kind == BodyCue.Spray && beat.Tick >= a.BeginTick ? age : int.MaxValue;
-                    return new(CryptSheet.Spray, Spit(elapsed, NextWave(pattern, tick - a.BeginTick)), e.Facing);
-                }
-                if (!a.Active && beat.Kind == BodyCue.Spray && age is >= 0 and < 12)
-                    return new(CryptSheet.Spray, Spit(age, int.MaxValue), beat.Direction);
-                return default;
+                return new(CryptSheet.Morden, MordenBody.Frame(e, pattern, tick), e.Facing);
 
             case "blackash":
                 if (a.Active && a.Stage == RetreatShot.EscapeStage) return default;
@@ -130,7 +121,7 @@ public static class CryptCombatArt
         return -e.Beat.Direction * move;
     }
 
-    // 모르덴 2페이즈의 반대 회전 탄막도 독립된 발사다. 후퇴로 옮겨진 BeginTick을 기준으로 다시 센다.
+    // 후퇴로 옮겨진 BeginTick을 기준으로 다시 센다.
     private static int NextWave(PatternAbility pattern, int since)
     {
         int next = int.MaxValue;
@@ -155,25 +146,10 @@ public static class CryptCombatArt
         ? CryptSheet.Bow.Between(3, 1, (age - 2) / 5f)
         : CryptSheet.Bow.Between(1, 0, (age - 7) / 8f);
 
-    private static int Inhale(float u) => u switch
-    {
-        < .4f => CryptSheet.Spray.Between(0, 1, u / .4f),
-        < .8f => CryptSheet.Spray.Between(1, 2, (u - .4f) / .4f),
-        _ => CryptSheet.Spray.Between(2, 3, (u - .88f) / .11f)
-    };
-
     // 16장 중 11은 만작, 12가 놓는 순간. 마지막 발만 활을 끝까지 내린다.
     public static int BowFrame(int age, int next) =>
         age < 2 ? 12 : age < 4 ? 13 : next <= 2 ? 11 : next <= 4 ? 10 : next <= 6 ? 8 :
         next != int.MaxValue ? 6 : age < 7 ? 14 : 15;
-
-    // 첫 발만 크게 들이마시고, 9틱 간격의 교차 분사도 양발을 고정한 채 작은 호흡으로 잇는다.
-    public static int Spit(int age, int next)
-    {
-        if (age < 3) return 5;
-        if (next == int.MaxValue) return age < 6 ? 6 : CryptSheet.Spray.Between(4, 0, (age - 7) / 4f);
-        return age < 5 ? 6 : next <= 2 ? 8 : 7;
-    }
 
     public static int Transformation(float u) => u switch
     {

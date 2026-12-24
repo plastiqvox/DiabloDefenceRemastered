@@ -52,6 +52,18 @@ dotnet run --project tools/SpriteSockets -c Release -- tools/SpriteSockets/skele
 
 논리 칸 256×256의 발 기준은 (128,232)다. 8방향마다 걷기 8장, 공격 8장, 시전·사망·대기 각 4장이다. 공격 5번째, 시전 4번째에 판정이 난다. `review` 검수 후 `bosses`와 `remaster/own/bosses`의 `skeleton_king` 4페이지와 JSON을 함께 설치한다. 목록은 `remaster/overlay-own.json`의 해당 항목만 맞춘다.
 
+## 모르덴 (2026-12-25)
+
+```sh
+dotnet run --project tools/UnitScalePack -c Release -- --morden-body G:/Workspace/art-previews/DiabloDefenceRemastered/morden-moves-1225/frames G:/Workspace/art-previews/DiabloDefenceRemastered/morden-moves-1225/frames/seg.json src/DiabloDefenceRemastered/OwnAssets
+```
+
+작업 폴더의 `frames/<구간>/d<방향>_<장>.png`가 등록을 마친 칸(504×432, 발 (252, 348), 논리 크기의 3배)이다. 방향은 0(정면)부터 왼쪽으로 돌아 7(오른쪽 앞)까지 여덟이고 반전하지 않는다. `seg.json`은 구간의 순서와 장 수다. 순서나 장 수를 바꾸면 `MordenBody`의 구간 표도 함께 고친다.
+
+출력은 `bosses/morden_body.json`과 압축 그림 `morden_body.bc3`부터 `_p11.bc3`까지다. 압축은 `BlockEncoder.cs`가 하고, 쪽마다 원본과의 차이(PSNR)를 적는다. 35dB 안팎이 정상이다. 같은 입력이면 같은 파일이 나온다.
+
+동작은 `model`의 Blender 스크립트로 세운 뼈대에서 먼저 정하고, `scripts/track.mjs`가 주먹·입·배·발의 자리를 뽑아 `MordenBodyTable.cs`를 쓴다. 그림은 방향별 안내 그림을 뽑아 그린 다음 `paint`의 스크립트로 배경을 빼고 발 기준점과 색을 맞췄다. 동작의 시각을 바꾸면 표와 그림을 함께 다시 만든다.
+
 ## 무덤지기
 
 `dotnet run --project tools/UnitScalePack -c Release -- --gravedigger <work> <output>`

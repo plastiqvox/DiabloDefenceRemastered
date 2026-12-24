@@ -1,6 +1,8 @@
 using System.IO.Compression;
 using System.Runtime.InteropServices;
+using DiabloDefenceRemastered.Core.Art;
 using DiabloDefenceRemastered.Core.Sim.Enemies;
+using DiabloDefenceRemastered.Core.Sim.Enemies.Parts;
 using Microsoft.Xna.Framework.Graphics;
 using Color = Microsoft.Xna.Framework.Color;
 using Rectangle = Microsoft.Xna.Framework.Rectangle;
@@ -345,6 +347,9 @@ internal sealed class LarvaArt : IDisposable
         k.Bend += (Math.Clamp(-turn * .28f, -.24f, .24f) - k.Bend) * (1f - MathF.Exp(-9f * dt));
     }
 
+    /// <summary>토해 낸 알의 처음 크기. 장판에 앉아 있는 동안 다 자란 알이 된다.</summary>
+    private const float Fresh = .52f;
+
     /// <summary>알: 몸에서 뿜어 나와 구르며 떨어지고, 앉아서 점점 빠르게 맥동하다가, 막이 찢어지며 새끼가 나온다.</summary>
     private void Brood(Enemy e, Motion m, float tick, float dt)
     {
@@ -362,8 +367,9 @@ internal sealed class LarvaArt : IDisposable
         {
             float u = Math.Clamp((tick - egg.LaunchTick) / Math.Max(1, egg.LandTick - egg.LaunchTick), 0f, 1f);
             m.Ground = Vector2.Lerp(egg.From, e.Pos, u);
-            m.Lift = 26f * (1f - u) + 132f * u * (1f - u);
-            k.Size *= .42f + .58f * Smooth(0f, .4f, u);
+            float flight = (egg.LandTick - egg.LaunchTick) * World.Dt;
+            m.Lift = egg.Height > 0f ? RotAcidMotion.Projection * VomitPath.Height(egg.Height, u * flight, flight) : 26f * (1f - u) + 132f * u * (1f - u);
+            k.Size *= egg.Height > 0f ? Fresh * (.6f + .4f * Smooth(0f, .3f, u)) : .42f + .58f * Smooth(0f, .4f, u);
             k.Tilt = (1f - u) * (k.Seed < .5f ? -1f : 1f) * (6f + 4f * k.Seed);
             k.Pivot = .85f;
             k.Angle = k.ShellAngle;
@@ -376,6 +382,8 @@ internal sealed class LarvaArt : IDisposable
             float bounce = MathF.Cos(t * 24f) * MathF.Exp(-t * 9f);
             k.Shell = bounce >= 0f ? _egg.Between(Rest, Squash, bounce) : _egg.Between(Rest, Fly, -.7f * bounce);
             k.Beat = MathF.Tau * (1.1f * t + 1.4f * t * near) + MathF.Tau * k.Seed;
+            // 토해 낸 알은 아직 덜 자랐다. 독물을 빨아들이며 맥동할 때마다 부푼다.
+            if (egg.Height > 0f) k.Size *= Fresh + (1f - Fresh) * Smooth(.05f, .95f, near + .035f * MathF.Sin(k.Beat));
             float beat = MathF.Max(0f, MathF.Sin(k.Beat));
             k.Throb = .8f + 1.6f * near;
             k.Glow = .30f + (.25f + .45f * near) * beat;

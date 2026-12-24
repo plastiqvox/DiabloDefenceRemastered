@@ -90,7 +90,6 @@ public sealed class DashBodyTests
 
     [Theory]
     [InlineData("ghoul")]
-    [InlineData("rotfeast")]
     [InlineData("skeleton_king")]
     public void Same_sidestep_is_caught_early_but_escapes_just_before_contact(string id)
     {
@@ -111,7 +110,6 @@ public sealed class DashBodyTests
 
     [Theory]
     [InlineData("ghoul", 250, 80)]
-    [InlineData("rotfeast", 230, 88)]
     [InlineData("skeleton_king", 280, 96)]
     public void Charge_crosses_the_hero_without_pushing_or_stopping_in_real_collision(string id, int range, int overrun)
     {

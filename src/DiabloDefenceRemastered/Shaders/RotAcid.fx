@@ -262,7 +262,7 @@ float Groove(float2 suv, float px)
 float4 CrushPS(VSOut i) : COLOR0
 {
     KeepToFloor(i.World.xy);
-    float2 rel = i.World.xy - Burst.xy;
+    float2 rel = (i.World.xy - Burst.xy) * float2(1.0, 1.4);   // 판정과 같이 바닥 세로를 편다(MordenBody.Depth)
     float dist = length(rel);
     float r = dist / Burst.z;
     clip(1.0 - r);
@@ -356,6 +356,28 @@ float4 FilmPS(VSOut i) : COLOR0
     return float4(color * a, a);
 }
 
+// 매끈한 독방울. r = 방울마다의 씨, g·b = 나아가는 방향(0.5 가 0), a = 짙기.
+float4 DropPS(VSOut i) : COLOR0
+{
+    clip(i.World.z + 2.0 - GroundAt(i.World.xy));
+    float2 q = i.Tex * 1.5;
+    float3 n = Noise(float3(q * 0.24, Time * 0.9 + i.Color.r * 5.0));
+    q *= 1.0 + (n.rg - 0.5) * 0.35;
+    float d = dot(q, q);
+    float z = sqrt(saturate(1.0 - d));
+    float3 normal = normalize(float3(q + (n.gb - 0.5) * 0.25, z + 0.01));
+    float2 dir = i.Color.gb * 2.0 - 1.0;
+    normal.xy = dir * normal.x + float2(-dir.y, dir.x) * normal.y;
+    float shine = pow(saturate(dot(normal, float3(-0.38, -0.49, 0.784))), 40.0);
+    float rim = pow(1.0 - z, 2.0);
+    float core = smoothstep(0.36, 0.85, n.b * 0.44 + n.r * 0.26 + z * 0.41);
+    float3 color = lerp(float3(0.065, 0.060, 0.034), float3(0.40, 0.44, 0.115), core * (0.72 + 0.52 * normal.y));
+    color += float3(0.32, 0.27, 0.15) * rim + float3(1.12, 1.08, 0.92) * shine;
+    color *= 0.36 + 0.73 * LightAt(i.World.xy);
+    float a = (1.0 - smoothstep(0.91, 1.08, d)) * i.Color.a;
+    return float4(color * a, a);
+}
+
 technique Pool { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL PoolPS(); } };
 technique Swamp { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL SwampPS(); } };
 technique Crush { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL CrushPS(); } };
@@ -363,3 +385,4 @@ technique Stain { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); Pixe
 technique Glow { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL GlowPS(); } };
 technique Thickness { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL ThicknessPS(); } };
 technique Film { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL FilmPS(); } };
+technique Drop { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL DropPS(); } };

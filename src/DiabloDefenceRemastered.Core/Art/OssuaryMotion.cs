@@ -3,12 +3,11 @@ using DiabloDefenceRemastered.Core.Sim.Enemies.Parts;
 namespace DiabloDefenceRemastered.Core.Art;
 
 // 기존 자세 번호는 유지한다. First 이상은 PackOssuaryMotion의 추가 시트에서 읽는다.
+// 추가 시트의 앞 25자세는 예전 모르덴의 것이라 건너뛴다. 지금 모르덴은 MordenBody 를 쓴다.
 public static class OssuaryMotion
 {
-    public const int First = RotfeastArt.Feast + 4;
-    public const int Walk = First, Fall = Walk + 8, Slam = Fall + 8, Eat = Slam + 5;
-    private const int Leap = Eat + 4, Blade = Leap + 6, Roll = Blade + 6, Jump = Roll + 7;
-    public const int GetUp = Jump + 3;
+    public const int First = 31;
+    private const int Leap = First + 25, Blade = Leap + 6, Roll = Blade + 6, Jump = Roll + 7;
 
     public static int Stab(float t) => t switch
     {

@@ -1135,7 +1135,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         bool airborne = (e.Action.Stage == 1 && retreat) ||
                         (e.Action.Stage == RetreatShot.EscapeStage && bossPattern is { Actions: [Barrage { Params.KeepDistance: true }] });
         var jump = airborne ? IsellaBow.Jump(e.Action.T) : 0f;
-        var lifted = draw - new Vector2(0f, LiftOffset(e) + charge.Height * def.Scale + jump + eggLift);
+        var aloft = def.Id == "rotfeast" ? MordenBody.Height(e) : 0f;
+        var lifted = draw - new Vector2(0f, LiftOffset(e) + charge.Height * def.Scale + jump + eggLift + aloft);
         if (e.IsAlive && e.Action is { Active: true, Stage: 0 } && bossPattern is { Actions: [Barrage { Params.Projectile.Id: BossWarningArt.LanceId }] } snipe)
             _enemyMagic.AddDrawn(e, draw, e.Action.Dir, e.Action.T / BossWarningArt.Duration(new(w, e), snipe));
         if (def.Id == "skeleton_archer" && e.Action.Active && e.Kit.Part(e.PhaseIdx, e.Action.PartIndex) is Knife)
@@ -1175,17 +1176,22 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         bool backstep = def.Id == "blackash" && (airborne || retreat && e.Action.Stage == 0);
         var pose = backstep ? OssuaryMotion.Backstep(!airborne, e.Action.T, e.Action.Hit)
                             : OssuaryPose.Living(e, bossPattern, charge.AirStep);
-        var direction = def.Id == "rotfeast" || backstep ? facing : e.Action.Dir;
+        var direction = backstep ? facing : e.Action.Dir;
         var anchor = ArtScale.RoundToTarget(lifted, _scale);
-        int cadence = pose >= OssuaryMotion.GetUp ? OssuaryCadence.RecoveryStart + pose - OssuaryMotion.GetUp
-                    : pose < 0 && frame == 0 ? OssuaryCadence.Sample(e, clip) : -1;
+        int cadence = pose < 0 && frame == 0 ? OssuaryCadence.Sample(e, clip) : -1;
         var marks = lifted;
+        var floorY = draw.Y;
         if (combat.Sheet is { } layout && Art.Store.Meta(layout.MetaFile) is { } meta &&
             meta.Actions["combat"].Rect(FacingMath.ToColumn(combat.Direction, 8), combat.Index + 1) is var rect &&
             Art.FloorSheet(layout.Page(rect.Page)) is { } combatSheet)
         {
             OssuaryPose.ApplyCombat(combatSheet, layout, rect, anchor, def.Scale, ref tex, ref src, ref dest);
-            if (layout == CryptSheet.Spray) pose = RotfeastArt.Spray + combat.Index;
+            if (layout == CryptSheet.Morden)
+            {
+                pose = combat.Index;
+                // 엎드리거나 짚은 손은 발보다 앞에 놓인다. 바닥의 독물이 그 위를 덮지 않게 한다.
+                floorY = MathF.Max(floorY, dest.Y1 - 2f);
+            }
             marks += OssuaryPose.MarkOffset(combat) * def.Scale;
             if (layout == CryptSheet.Combo)
                 _staff.Add(RoyalStaff.Clock(e.Action, bossPattern?.Def.Telegraph?.Time ?? 0f, (1f - _alphaInterp) * World.Dt),
@@ -1204,15 +1210,14 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             if (Art.Store.Peek(OssuaryPose.Motion) is { } motion)
                 OssuaryPose.ApplyMotion(motion, pose, direction, anchor, def.Scale, ref tex, ref src, ref dest);
         }
-        else if (pose >= RotfeastArt.Maul || backstep)
+        else if (backstep)
         {
             if (Art.FloorSheet(OssuaryPose.BossMoves) is { } moves)
                 OssuaryPose.ApplyBossMove(moves, e, pose, anchor, ref tex, ref src, ref dest);
         }
         else if (pose >= 0)
         {
-            OssuaryPose.Apply(Art.FloorSheet(def.Id == "rotfeast" ? OssuaryPose.Boss : OssuaryPose.Troops),
-                pose, direction, anchor, def.Scale, ref tex, ref src, ref dest);
+            OssuaryPose.Apply(Art.FloorSheet(OssuaryPose.Troops), pose, direction, anchor, def.Scale, ref tex, ref src, ref dest);
         }
         if (def.Id == LarvaArt.EnemyId && _larva?.Apply(e, anchor, ref tex, ref src, ref dest, out var eggGlow) == true && eggGlow > 0f)
             _glows.Add(new GlowDraw(tex, src, dest, EggGlow, 0.42f * eggGlow * a));
@@ -1238,13 +1243,45 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         if (e.IsAlive)
             _skillArt.Draw(batch, f, e, marks, a, fogA, pose, bossPattern,
                 _room is null ? 0f : Math.Clamp(draw.Y / 4096f, 1e-5f, 1f));
+        int film = _rotAcid?.Gathered ?? 0;
         if (_rotAcid is not null && RotfeastArt.TryHeave(new(w, e), out var heave))
         {
             var u = _rotAcid.AddHeave(f, e, heave, draw, pose, a, _alphaInterp);
             _glows.Add(new GlowDraw(tex, src, dest, new Rgb(170, 200, 48), a * u * u * (0.26f + 0.08f * MathF.Sin(heave.Time * 38f))));
+            // 배와 주먹에 맺힌 담즙. 등을 보이면 몸 뒤로 넘어간다.
+            if (heave.Kind != RotfeastArt.HeaveKind.Rush && MordenBody.TryMouth(e, pose, out _)) _rotAcid.KeepInFront(film, floorY);
+        }
+        if (_rotAcid is not null && e.IsAlive && bossPattern is { Actions: [Submerge], Def.Telegraph: { } boil })
+            _rotAcid.AddWade(e.Id.Key, draw, (f.StageTick + _alphaInterp) * World.Dt, e.Action switch
+            {
+                { Stage: 0 } => Math.Clamp(e.Action.T / boil.Time * 1.4f - 0.4f, 0f, 1f) * 0.6f,
+                { Sub: Submerge.Sinking } => Math.Clamp((MordenBody.Sunk - e.Action.T) / 0.12f, 0f, 1f),
+                _ => 0f
+            });
+        if (_rotAcid is not null && e.IsAlive && bossPattern is { Actions: [Submerge] } && e.Action is { Stage: 1, Sub: Submerge.Breaching })
+            _rotAcid.AddTow(e.Id.Key, draw, e.Action.Dir * Submerge.Speed(e.Action), e.Action.T + (_alphaInterp - 1f) * World.Dt - MordenBody.Surface,
+                MordenBody.Breach - MordenBody.Surface, t => MordenBody.EmergeHeight(t) * def.Scale);
+        if (_rotAcid is not null && e.IsAlive && bossPattern is { Actions: [Vomit vomit, ..], Def.Telegraph: { } gag })
+        {
+            float since = (w.Tick - e.Action.BeginTick + _alphaInterp - 1f) * World.Dt, clock = (f.StageTick + _alphaInterp) * World.Dt;
+            var shown = MordenBody.TryMouth(e, pose, out var mouth);
+            if (since < Vomit.Whole + 0.34f && vomit.Path(e, e.Action, w.Tick) is { } path)
+                _rotAcid.AddVomit(f, w.Nav, path with { Pos = draw }, StableHash.Of(e.Id.Key, (uint)e.Action.BeginTick), since, draw, mouth, clock);
+            else if (shown) _rotAcid.AddDrool(e.Id.Key, draw, mouth, 5f, e.Action.Stage == 0 ? e.Action.T : gag.Time, gag.Time);
+            if (shown) _rotAcid.KeepInFront(film, floorY);
         }
         // 흩어진 수의에 온전한 몸의 윤곽과 그림자가 남지 않게 한다.
         if (bride && OssuarySkillArt.Veil(e, w.Tick) > 0f) return;
+        // 독늪에 잠긴 몸이 바닥 가림에 남으면 차오르는 늪을 제 모양으로 파낸다.
+        if (e.HiddenUntilTick > 0 && a <= 0f) return;
+        if (aloft > 0f && _lightTex is { } blot)
+        {
+            // 높이 뜰수록 넓고 옅고, 떨어질수록 몸통만 하게 짙어진다.
+            var near = 1f - Math.Clamp(aloft / (52f * def.Scale), 0f, 1f);
+            var half = (38f + 10f * (1f - near)) * def.Scale;
+            _shaderLight?.AddDrop(blot, draw + facing * (6f * def.Scale), new Vector2(half, half * 0.52f),
+                a * (0.76f + 0.17f * near) * Math.Clamp(aloft / (7f * def.Scale), 0f, 1f));
+        }
         var status = default(RimLight.Affliction);
         if (e.IsAlive && _rim is not null && _shaderLight?.GroundRT is not null)
         {
@@ -1262,7 +1299,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         else if (charge.BodyGlow > 0f)
             _glows.Add(new GlowDraw(tex, src, dest, new Rgb(255, 174, 83), charge.BodyGlow * a));
         _rim?.Add(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, draw, a, status);
-        _shaderLight?.AddGround(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, draw.Y, unit: true, enemy: e);
+        _shaderLight?.AddGround(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, floorY, unit: true, enemy: e);
         // 벽 뒤 윤곽(안개에 반 넘게 가린 적·맵 밖 입장 중인 적은 뺌)
         if (_arena is not null && a >= 0.5f && _arena.Iso.IsInsideMap(e.Pos))
             _outlines.Add(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, DrawOrder.UnitSortY(_arena.Table, _arena.Iso, draw), draw.Y, f.View,
@@ -1621,11 +1658,11 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var corpseTex = h.Pages[page];
             if (c.Enemy.Id == "rotfeast")
             {
-                int pose = RotfeastArt.Death(elapsed);
-                if (pose >= OssuaryMotion.First && Art.Store.Peek(OssuaryPose.Motion) is { } motion)
-                    OssuaryPose.ApplyMotion(motion, pose, c.Facing, c.Pos, c.Scale, ref corpseTex, ref src, ref dest);
-                else if (pose < OssuaryMotion.First)
-                    OssuaryPose.Apply(Art.FloorSheet(OssuaryPose.Boss), pose, c.Facing, c.Pos, c.Scale, ref corpseTex, ref src, ref dest);
+                var body = CryptSheet.Morden;
+                if (Art.Store.Meta(body.MetaFile) is { } meta &&
+                    meta.Actions["combat"].Rect(FacingMath.ToColumn(c.Facing, 8), MordenBody.Die.At(elapsed) + 1) is var rect &&
+                    Art.FloorSheet(body.Page(rect.Page)) is { } sheet)
+                    OssuaryPose.ApplyCombat(sheet, body, rect, c.Pos, c.Scale, ref corpseTex, ref src, ref dest);
             }
             var fallTime = clip.Sprite.Def.Frames * (clip.FrameTime ?? set.FrameTime);
             var larva = false;
@@ -1722,7 +1759,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             }
             DrawUnit(batch, corpseTex, src, dest, tint, a);
             var corpseSrc = new Rectangle(src.X0, src.Y0, src.Width, src.Height);
-            if (_bladeWaves?.Covers(c.Pos, c.Tick * World.Dt) == true) _shaderLight?.AddGround(corpseTex, corpseSrc, dest, c.Pos.Y, unit: true);
+            // 시체는 바닥으로 쳐서 돌바닥의 결과 젖은 반사를 받는다. 모르덴은 서서 무너지고 누워도 높이가 있어, 그대로 두면 바닥이 몸에 비쳐 유령처럼 보인다.
+            if (c.Enemy.Id == "rotfeast" || _bladeWaves?.Covers(c.Pos, c.Tick * World.Dt) == true)
+                _shaderLight?.AddGround(corpseTex, corpseSrc, dest, c.Pos.Y, unit: true);
             f.Shapes.Add(new ShapeDraw(corpseTex, corpseSrc, dest, c.Pos, a * (1f - front.Z), false, false, FogShape: true));
             // 시체는 바닥과 같은 빛을 받는다. 숨진 순간 갑자기 어두워지지 않도록 적의 최소 밝기를 쓰러지는 동안 서서히 뺀다.
             var dim = 1f - MathF.Min(1f, elapsed / CorpseDimTime);

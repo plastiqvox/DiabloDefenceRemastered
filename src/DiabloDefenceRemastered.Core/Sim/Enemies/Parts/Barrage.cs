@@ -83,6 +83,14 @@ public sealed class Barrage(BarrageParams p) : IEnemyAction, IDamageInfo
     public float? AreaRadius => null;
     public bool MultiTick => p.Waves > 1 || p.Delay > 0f;
 
+    /// <summary>뿌린 탄이 <paramref name="after"/>초 뒤에도 날고 있는가.</summary>
+    internal static bool Flying(in EnemyCtx ctx, float after)
+    {
+        foreach (var shot in ctx.World.Projectiles.Items)
+            if (!shot.Removed && shot.Owner == ctx.Self.Id && shot.RangeLeft > shot.Vel.Length() * after) return true;
+        return false;
+    }
+
     /// <summary>파도 k 의 틱 오프셋(BeginTick 부터).</summary>
     public int WaveOffset(int k) => (int)MathF.Round((p.Delay + k * p.Interval) / World.Dt, MidpointRounding.AwayFromZero);
 

@@ -7,7 +7,8 @@ namespace DiabloDefenceRemastered.Core.Art;
 // 보행과 부유는 체격과 발 교대가 다른 두 시트를 섞지 않는다.
 public static class OssuaryCadence
 {
-    public const int RecoveryStart = 22, WailStart = 31, GrabStart = 40;
+    // 22~30은 예전 모르덴이 일어나는 자세라 쓰지 않는다.
+    public const int WailStart = 31, GrabStart = 40;
 
     private static int At(int first, int count, float fraction) =>
         first + Math.Clamp((int)(fraction * count), 0, count - 1);

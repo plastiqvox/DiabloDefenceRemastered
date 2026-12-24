@@ -1920,15 +1920,15 @@ public interface IDataValidator { string Name { get; } void Validate(GameDefs de
     { "id": "fire_fan", "range_band": [0, 340], "cooldown": 2.8, "clip": "attack", "clear_sight": true,
       "actions": [ { "type": "projectile_spread", "projectile": "pj_fire_arrow", "count": 5, "arc": 60, "aim": "hero", "damage": 10 } ] } ] }
 
-// 데스스핏 산성 자국 — 클립 없는 쿨 동작은 behaviors 의 trigger: cooldown(모르덴 독 웅덩이와 같은 꼴, 기획 8.3)
+// 데스스핏 산성 자국 — 클립 없는 쿨 동작은 behaviors 의 trigger: cooldown(기획 8.3)
 { "type": "ground_hazard", "trigger": "cooldown", "cooldown": 2.0, "effect": "fx_acid_pool", "radius": 45, "duration": 4.0,
   "tick": 0.5, "damage": 5, "cap_group": "acid", "cap": 20 }
 // 슬러지 남작 죽으면 분열 — 썩은 시체와 같은 부품, 나올 적만 다름
 { "type": "split_on_death", "spawn": "mud_man", "count": 3, "throw": 80, "delay": 0.3 }
 ```
 
-- **`clear_sight`**(패턴 조건, v0.5.3 — 기획 13.3 "또렷이 보임"): `true` 면 `PatternAbility.TryBegin` 이 다른 조건에 더해 `EnemyCtx.SeenClearly` 를 보고, 이벤트 프레임에 한 번 더 본다(6.6). 직선 예고가 있는 몸통 돌진은 꼬리 탄과 끝 내려찍기가 없으면 시작할 때만 검사한다. 단독 탄막 중 `commit_on_warning`을 켠 모르덴의 두 분사와 이셀라 관통 사격은 예고를 시작하면 시야가 끊겨도 취소하지 않는다. 조준은 시야 안에서 `aim_lock_lead`초 전까지 갱신한다. 관통 사격은 이동 속도로 화살 도착 위치를 예측하며 벽 뒤로 숨으면 마지막 사선을 유지한다. `ActionState.Dir`과 `Point`가 예고와 실제 발사의 방향 및 사거리를 함께 결정한다.
-  원거리 사격과 모르덴의 독액 분사·몸통 돌진에 사용한다. 계약 `PatternDef.ClearSight`(WP1d).
+- **`clear_sight`**(패턴 조건, v0.5.3 — 기획 13.3 "또렷이 보임"): `true` 면 `PatternAbility.TryBegin` 이 다른 조건에 더해 `EnemyCtx.SeenClearly` 를 보고, 이벤트 프레임에 한 번 더 본다(6.6). 직선 예고가 있는 몸통 돌진은 꼬리 탄과 끝 내려찍기가 없으면 시작할 때만 검사한다. 단독 탄막 중 `commit_on_warning`을 켠 모르덴의 사방 분사와 이셀라 관통 사격, 모르덴의 토하기(`Vomit`)는 예고를 시작하면 시야가 끊겨도 취소하지 않는다. 조준은 시야 안에서 `aim_lock_lead`초 전까지 갱신한다. 관통 사격은 이동 속도로 화살 도착 위치를 예측하며 벽 뒤로 숨으면 마지막 사선을 유지한다. `ActionState.Dir`과 `Point`가 예고와 실제 발사의 방향 및 사거리를 함께 결정한다.
+  원거리 사격과 모르덴의 토하기·사방 분사·도약·돌진·독늪 솟구치기에 사용한다. 계약 `PatternDef.ClearSight`(WP1d).
 - 중간 보스도 `behaviors` 와 `patterns` 를 함께 가진다(정의 형이 이미 둘을 따로 가진다). 슬롯 = 정의 부품 + 패턴 합집합: 이셀라 5(`kite` + 4), 데스스핏 3, 슬러지 남작 3(패턴 2 + 죽음 훅) — 12 안.
   `kite` 의 "다가감"(`SeekHero`)은 정의 `movement` 대로 A* 를 탄다(4.4 `MoveIntent`), 물러남(`Away`)·멈춤(`Hold`)은 일반 궁수와 같다.
 - `rank: miniboss` 의 `damage` 는 쓰는 근접 부품이 없으면 0 이다(이셀라·데스스핏 — 몸이 닿아도 피해 없음, 기획 9.4). 정예 상자·금화·룬은 드롭 표 `dt_miniboss`(WP3)가 낸다.
@@ -2010,7 +2010,7 @@ public readonly struct EnemyCtx(World world, Enemy self) { /* 거리·길 트임
 - **훅 어댑터**: `behaviors` 원소에 `trigger` 가 있으면 그 `type` 을 `EnemyAction` 에서 찾아 `TriggeredAction` 으로 감싼다.
   `on_death` → `IDeathHookPart`, `on_spawn` → `ISpawnHookPart`, `cooldown` → 클립 없는 `IAbilityPart`. 접두사 `fire_enchanted` 의 `telegraphed_blast`, `black_death` 의 `ground_hazard` 가 보스와 같은 동작 코드를 탄다.
   (v0.5.3) `cooldown` 훅은 **그 틱에 끝나는 즉시 동작**이다: `TryBegin` 이 `Begin` 까지 하고 독점 행동을 남기지 않는다 → 같은 틱 7번(이동 의도)이 그대로 돈다.
-  모르덴 독 웅덩이·데스스핏 산성 자국(기획 9.4 — 표에는 패턴으로 적혔지만 클립이 없다)이 이것이다. 데스스핏은 걸으면서 2s 마다 웅덩이를 남긴다. 다른 독점 행동(시전 클립)이 진행 중인 틱에는 미뤄진다(5번).
+  데스스핏 산성 자국(기획 9.4 — 표에는 패턴으로 적혔지만 클립이 없다)이 이것이다. 데스스핏은 걸으면서 2s 마다 웅덩이를 남긴다. 다른 독점 행동(시전 클립)이 진행 중인 틱에는 미뤄진다(5번).
 - **`PatternAbility`**(데코레이터): 조건(`range_band`·`cooldown`·`hp_once`, v0.5.3 `clear_sight`) → 클립 재생 → 예고가 있으면 `Telegraph` 를 만들고 예고 시간 동안 클립을 이벤트 프레임 앞에서 멈춤 →
   이벤트 프레임에서 `actions` 를 순서대로 `Begin` → 마지막 동작이 `Running` 이면 `Done` 까지 `Tick`.
 - **슬롯 수**: 부품 슬롯은 적마다 `PartSlots`(인라인 12칸) — 정의 부품 + 모든 페이즈 패턴의 합집합 + 접두사 부품. 12 를 넘는 정의·조합은 로딩 오류(접두사 조합은 최대 2개 기준으로 검사). 풀에서 꺼낸 적에 배열을 새로 만들지 않는다.
@@ -2725,7 +2725,7 @@ v0.7(사용자 결정 R, 기획 2.5·13.1): 스테이지 정의 하나가 **액�
 | `mud_man` | `set_fat` · `blue`, ×1.15 | 패턴 `melee_slam` + 예고(6.5) | — |
 | `fire_clan` | `set_goatmace` · `red` + 발광 | `charge`, `spawn_group [5,7]` | — |
 | `corpse_spawn` | `set_zombie` · `grey`, ×0.65 | `chase_melee`(분열로만) | — |
-| `rotfeast` / `steelmace` | `set_zombie` · `eth` ×1.6 / `set_goatmace` · `bhsm` ×1.4 + 붉은 발광 | 중간 보스 패턴(기획 v0.3 의 썩은 거인·타락한 기사 대장 그대로). 모르덴 독 웅덩이는 `ground_hazard(trigger: cooldown)` | — |
+| `rotfeast` / `steelmace` | `set_rotfeast_remaster` ×1.6 + `MordenBody` 온몸 시트 / `set_goatmace` · `bhsm` ×1.4 + 붉은 발광 | 중간 보스 패턴(기획 v0.3 의 썩은 거인·타락한 기사 대장 그대로). 모르덴은 2026-12-25에 온몸 그림과 패턴을 새로 만들었다(아래 "모르덴의 몸") | — |
 | `blackash` (v0.5.3) | `set_skelbow` · `bashtb` ×1.5 + 발광 | `kite` + 패턴 4(`summon` ×2·`telegraphed_blast`·`projectile_spread(pj_fire_arrow)`, 뒤 둘 `clear_sight`) — 6.5 | (`clear_sight` 조건, WP4) |
 | `deathspit` (v0.5.3) | `set_acid` · `bfds` ×1.5 | `ground_hazard(trigger: cooldown)` + 패턴 `projectile_spread(pj_acid)` 둘(사방 / 부채 `clear_sight`) | — |
 | `baron_sludge` (v0.5.3) | `set_fat` · `bsm` ×1.5 | 패턴 `summon(mud_man)`·`melee_slam` + 예고, `split_on_death(mud_man)` | — |
@@ -3293,7 +3293,7 @@ public sealed class ShopState
 - 이벤트 프레임에서 동작을 `Begin` 하기 **전에** `action.BeginTick = Tick`, `action.Dir = DirToHero`(그 틱 주인공 쪽 — 예고 동안 주인공이 움직였으면 지금 자리를 노린다).
 - **여러 틱 동작 규칙**(6.5 "마지막에만" 을 바꿈): `barrage` 는 몇 개든 함께 돈다(Stage 1 에서 `MultiTick` 인 동작을 모두 `Tick`, 모두 Done 이면 끝). 상태를 쓰는 여러 틱 동작(`dash`·`teleport`)은 목록의 **마지막 하나**이고 그 패턴에 다른 여러 틱 동작이 없어야 한다(로딩 검사).
 - **시뮬레이션 예고 모양**(계약 — `TelegraphDef`): `{ "effect": "fx_warning_line", "time": 0.5, "shape": "line", "length": 160 }`. `shape` = `circle`(기본 — 지금처럼 보스 자리, 반경 = 첫 범위 동작 반경 또는 몸 반경 × 2) / `line`(보스 → 그 틱 주인공 쪽, 폭 = 몸 지름, 길이 = `length`(기본 160) — 마지막 동작이 `dash` 면 속도 × 시간).
-- **보스 화면 예고** — `BossWarningArt`가 현재 패턴의 첫 파도 방향과 생성 제한을 발사 코드에서 읽는다. 빈틈 벽은 난수를 뽑기 전에 생성선만 밝힌다. 돌진은 고정 방향과 접촉 반폭으로 표시한다. 담즙(`Bile`)의 돌진·탄·원 표시는 계산만 하고 그리지 않는다(`ShownOnBody`). 모르덴은 `RotfeastArt.TryHeave`가 준비하는 공격(`HeaveKind`)과 시각, 방향을 주고 `RotAcidArt.AddHeave`가 몸에서 그린다. 넓은 내려찍기의 담즙은 `TryFist`가 자세마다 잰 주먹 위치를 따라가고, 맨주먹 내려치기는 `TryHeave`가 거짓이라 아무 이펙트도 없다. 붙었을 때 둘 중 무엇을 쓸지는 `BossTactics.Crushes`가 직전 공격의 시작 틱으로 정한다. 내려찍은 효과 `fx_venom_crush`는 `FxSystem.Crushes`에 남아 `RotAcidArt.AddCrush`가 실제 피해 반경으로 그린다. 부식액 셰이더를 못 읽으면 바닥 표시로 돌아간다. `Telegraph.BossWarning`이 있는 예약 폭발은 주인공 발 중심의 피격 경계까지 룬과 균열이 차오른다. 보스 순간이동에는 위험 원을 그리지 않는다.
+- **보스 화면 예고** — `BossWarningArt`가 현재 패턴의 첫 파도 방향과 생성 제한을 발사 코드에서 읽는다. 빈틈 벽은 난수를 뽑기 전에 생성선만 밝힌다. 돌진은 고정 방향과 접촉 반폭으로 표시한다. 담즙(`Bile`)의 돌진·탄·원 표시는 계산만 하고 그리지 않는다(`ShownOnBody`). 모르덴은 `RotfeastArt.TryHeave`가 준비하는 공격(`HeaveKind`)과 시각, 방향을 주고 `RotAcidArt.AddHeave`가 몸에서 그린다. 담즙 내려찍기의 담즙은 `MordenBody.Fist`가 주는 주먹 자리를 따라가고, 맨주먹 공격은 `TryHeave`가 거짓이라 아무 이펙트도 없다. 붙었을 때 세 맨손 공격 가운데 무엇을 쓸지는 `BossTactics.Fist`가 직전 공격의 시작 틱으로 정한다. 내려찍은 효과 `fx_venom_crush`는 `FxSystem.Crushes`에 남아 `RotAcidArt.AddCrush`가 실제 피해 반경으로 그린다. 부식액 셰이더를 못 읽으면 바닥 표시로 돌아간다. `Telegraph.BossWarning`이 있는 예약 폭발은 주인공 발 중심의 피격 경계까지 룬과 균열이 차오른다. 보스 순간이동에는 위험 원을 그리지 않는다.
 - **탄막 예고 필수**(13.5-13 보탬): `barrage` 가 든 패턴은 `telegraph.time ≥ rules.enemies.barrage.telegraph_min`(0.4) — 없으면 로딩 오류(투사체라도 — 기획 12.6 v0.9.5).
 
 ③ **정해진 순서 `sequence`**(계약 — `EnemyDef.Sequence`·`PhaseDef.Sequence`, 새 형 `SequenceDef`):
@@ -3308,12 +3308,15 @@ public sealed class ShopState
 - `Counter`는 다음 칸, `Cooldown`은 남은 대기 시간이다. `approach`가 있으면 거리와 시야를 확인하고 `Timer`로 추격 시간을 잰다. `sequence.ranged`가 있으면 0.85초 뒤 그 칸을 원거리 패턴으로 대체하고 해당 패턴의 `wait`와 `rest`를 쓴다. 없으면 2.4초 뒤 다음 칸으로 넘어간다. 완료 시 `rest`를 `Fired`에 기록해 대기 중 이동을 막는다.
 - 아르켄의 `summon`은 `replenish`를 켜서 같은 소환자의 생존 수를 병종별로 뺀 뒤 `alive_cap` 안에서 보충한다. 소환은 즉시 끝나므로 여러 틱에 걸친 돌진·순간이동·탄막 앞에 둔다. 2페이즈 전환 시 `clear_summons`로 자신이 부른 해골만 `Collapse` 처리해 새 호위대 자리를 비운다.
 - `DeathHooksSystem`은 피해로 사망한 보스의 직속 소환수를 개별 죽음 훅보다 먼저 정리한다. 피해 판정에서 결정한 `WeakPoint`를 숫자와 타격 연출에 함께 전달한다. 절단 위치는 보스가 이동해도 고정한다.
-- `OssuaryPose`는 행동 시간과 방향으로 모르덴 본체와 궁수·구울의 전용 동작을 고른다. `tools/PackOssuaryActions.ps1`로 5방향 원화와 좌우 반전 3방향을 발 위치에 맞춰 묶는다. 원화·프롬프트·검수 자료는 `G:/Workspace/art-previews/DiabloDefenceRemastered/ossuary-actions-1797540102417/`에 보관한다. 전용 효과음은 `tools/make_ossuary_sounds.py`로 생성한다.
+- `OssuaryPose`는 행동 시간과 방향으로 궁수·구울의 전용 동작을 고른다. `tools/PackOssuaryActions.ps1`로 5방향 원화와 좌우 반전 3방향을 발 위치에 맞춰 묶는다. 원화·프롬프트·검수 자료는 `G:/Workspace/art-previews/DiabloDefenceRemastered/ossuary-actions-1797540102417/`에 보관한다. 전용 효과음은 `tools/make_ossuary_sounds.py`로 생성한다.
 - `-TroopsOnly`는 이 폴더의 `knife.png`와 `roll.png`로 단검 4장과 벽 충돌 5장을 방향별로 묶는다. 2배 그림의 칸은 256×256, 기준점은 (128, 200)이다. 각 방향은 대기 자세의 발 위치를 따른다. 대장 집결은 검과 방패가 바뀌지 않도록 기존 공격 그림을 집결 시간에 맞춰 재생한다. 불타는 해골과 대장의 사망 첫 장은 `origin_by_dir`로 대기 자세에 맞춘다.
-- 모르덴은 `RotfeastArt`가 발을 기준으로 자세와 복부 위치를 선택한다. 기본 18개 자세는 `PackOssuaryActions.ps1`에 위 원화 폴더를 `-Source`, `G:/Workspace/art-previews/DiabloDefenceRemastered/rot-motion-1797549704641/`를 `-RushSource`로 전달해 만든다. `-BossOnly`는 모르덴만 갱신한다. 336px 칸 12×12 중 아래 네 줄은 6개 동작을 각각 8방향씩 저장한다.
-- 모르덴 내려치기·포식과 이셀라 도약 사격의 기본 원화는 각각 4자세 × 8방향이다. `tools/PackBossMoves.ps1`에 `G:/Workspace/art-previews/DiabloDefenceRemastered/boss-six-1797663855038/`를 `-Source`, `src/DiabloDefenceRemastered/OwnAssets/bosses/boss_moves.png`를 `-Output`으로 전달한다. 384px 칸의 발 기준점은 (192, 330)이다.
+- **모르덴의 몸**(2026-12-25): `CryptSheet.Morden`(`own/bosses/morden_body.bc3`) 한 시트에 대기·걷기·모든 공격·죽음이 1/15초 간격으로 489장 × 8방향 들어 있다. 뿔이 왼쪽 어깨에만 있어 좌우 반전 없이 여덟 방향을 모두 그렸다. `MordenBody.Frame`이 행동 시계로 장을 고르고, 주먹·입·배·발의 자리는 동작 모형에서 뽑은 `MordenBodyTable`에서 읽는다. 판정(`FistBlow`·`Pounce`·`Submerge`·`Vomit`·`Dash`)과 이펙트(`RotAcidArt`)가 같은 표를 쓰므로 그림과 맞는 자리가 어긋나지 않는다. 판정은 실제로 겨눈 쪽(`drawn: false`), 이펙트는 그림의 여덟 방향(`drawn: true`)을 쓴다. 뛰어오른 높이는 그림에만 더하고 그림자·깊이·판정은 바닥에 남는다.
+  - 원화·동작 모형·프롬프트·최종 장은 `G:/Workspace/art-previews/DiabloDefenceRemastered/morden-moves-1225/`에 있다. 포장은 `tools/UnitScalePack/README.md`의 "모르덴"을 본다.
+  - 예전 모르덴의 `rotfeast_actions`, `morden_spray` 원화와 `boss_moves`의 내려치기·포식 줄, `ossuary_motion`의 앞 25자세는 게임이 더는 쓰지 않는다.
+- **압축 그림 `.bc3`**(`BlockImage`): 그래픽 카드가 압축된 채로 읽는 DXT5 블록(알파를 미리 곱함)을 바이트 자리별로 모아 Brotli로 묶은 파일이다. 시트 정의의 파일 이름이 `.bc3`이면 `TextureStore`가 풀어서 `SurfaceFormat.Dxt5`로 올린다. 모르덴 시트는 그래픽 메모리가 617MB에서 157MB로, 저장소 파일이 275MB에서 53MB로 줄었다. 폭과 높이가 4의 배수여야 하고, 어두운 영역의 색 단계가 조금 거칠어지므로 새 시트에 쓸 때는 게임 화면에서 PNG 판과 견준다.
+- 이셀라 도약 사격의 기본 원화는 4자세 × 8방향이다. `tools/PackBossMoves.ps1`에 `G:/Workspace/art-previews/DiabloDefenceRemastered/boss-six-1797663855038/`를 `-Source`, `src/DiabloDefenceRemastered/OwnAssets/bosses/boss_moves.png`를 `-Output`으로 전달한다. 384px 칸의 발 기준점은 (192, 330)이다.
 - `tools/PackOssuaryMotion.ps1 -Source G:/Workspace/art-previews/DiabloDefenceRemastered/motion-six-1797676100109`로 중간 자세 47개를 8방향으로 묶어 `OwnAssets/monsters/ossuary_motion.png`에 저장한다. 2배 그림을 19열로 배치하며 칸 크기는 208×204, 발 기준점은 (104, 170)이다. `OssuaryMotion.First`부터 이 시트를 사용한다.
-- 기존 공격·기절 시간에 맞춰 구울 벽 충돌과 기상은 12장, 공중 도약은 5장, 해골 궁수 단검과 이셀라 도약 사격은 각각 10장으로 재생한다. 모르덴은 걷기와 사망에 각각 12장, 내려치기에 9장, 포식에 8장을 쓴다. 걷기는 좌우 발이 번갈아 앞으로 지나가도록 `pass.png`를 섞는다. 불타는 해골은 사망 마지막 장과 이후 시체에 같은 방향별 위치 보정을 적용한다.
+- 기존 공격·기절 시간에 맞춰 구울 벽 충돌과 기상은 12장, 공중 도약은 5장, 해골 궁수 단검과 이셀라 도약 사격은 각각 10장으로 재생한다. 불타는 해골은 사망 마지막 장과 이후 시체에 같은 방향별 위치 보정을 적용한다.
 - `tools/PackOssuaryCadence.ps1 -Source G:/Workspace/art-previews/DiabloDefenceRemastered/motion-rate-1797677528209`는 원화와 `registration.json`의 칸·발 기준점·배율·색상으로 `OwnAssets/monsters/ossuary_heavy.png`와 `ossuary_stride.png`를 만든다. 무덤지기 내려찍기와 투척 각 11장, 모르덴 기상 9장을 첫 시트에 넣는다. 비탄의 신부 발사 9장과 좀비 붙잡기 7장은 두 번째 시트에 넣는다. 두 시트는 16열이며 정면부터 후면까지 다섯 방향을 그리고 대각선과 측면은 발 축을 기준으로 반전한다.
 - 신부·좀비·이셀라·아르켄의 이동은 기존 보행·부유 시트만 사용하고, 무덤지기는 기존 보행 5장과 그 사이를 계산한 5장(아래 `ossuary_idle`)을 쓴다. 서로 다른 원화를 매 프레임 교차하면 몸통과 발 접지가 흔들린다. 공격과 기상은 한 묶음의 자세를 순서대로 재생한다. `OssuaryCadence`는 내려찍기 7번째, 투척 8번째, 신부 발사 6번째, 좀비 붙잡기 4번째 자세를 실제 판정 시점에 맞춘다. 모르덴은 기상 9장 뒤에 대기로 돌아간다.
 - `OwnAssets/monsters/ossuary_idle`(2026-12-22, 2페이지, `tools/UnitScalePack --idle`)은 해골·방패 해골·좀비·무덤지기의 대기 각 10장과 무덤지기 걷기 10장이다. 새 원화가 아니라 기존 시트에서 계산한다. 대기는 첫 장을 발은 고정한 채 휘어 만들고, 걷기는 이웃한 두 장의 움직임을 따라 중간 자세를 만든다(`Tween`). 두 장을 맞춘 결과가 1% 넘게 어긋나면 팔다리가 겹쳐 보이므로 앞 장의 다리를 그대로 두고 몸통만 반 걸음 옮긴다(25짝 중 11짝). 공격·사망·다른 걷기는 기존 시트를 그대로 읽는다. 납골당의 그림 메모리는 약 29MB(3%) 늘었다.
@@ -3351,6 +3354,8 @@ public sealed class ShopState
 - `ActionState.Count`는 현재 돌진 순서, `Sub`는 줄 예고(0), 달리기(1), 회복(2), 후속타 준비(3)를 가리킨다. 둘째 돌진부터 `chain_pause` 동안 새 방향을 예고한다. 돌진이 벽에 막히면 해당 구간을 끝낸다. `stop_chain_on_block`이 켜져 있으면 남은 돌진과 후속타를 건너뛰고 바로 회복한다.
 - 모르덴의 2페이즈 `dash.splash`(`{ "projectile", "count", "speed", "damage", "range": [최소, 최대] }`)는 `swamp`와 함께만 쓴다. `Dash.Stride`(84px)마다 디딘 발이 독 장판 안이면 `SwampStep` 신호를 내고 같은 자리에서 `EnemyShots.FireClear`로 양옆에 나눠 쏜다. 방향과 거리는 보스 ID·틱의 `StableHash`로 정해 월드 난수를 쓰지 않는다. 탄이 끝나면 `ProjectileLanded`(Subject = 투사체 정의)를 내며 `FxSystem.Splats`가 자국만 그린다. 비행 높이는 `RotAcidMotion.SpatterHeight`로 계산하고 판정은 지면 좌표를 쓴다. 뿌리는 탄막 `pj_rot_shot`도 같은 자국 신호를 내며 높이만 `ShotHeight`로 따로 계산한다. 두 작은 탄은 한꺼번에 많이 떠서 점광원 대신 `RotAcid.fx`의 `Glow`로 바닥 빛만 더한다.
 - `commit_on_warning`은 여러 파도에도 쓸 수 있다. 예고에서 고정한 방향으로 남은 파도까지 쏟고 시야를 다시 묻지 않는다.
+- 모르덴의 새 부품은 `FistBlow`·`Pounce`·`Submerge`·`Vomit`·`Linger`다. `FistBlow`는 틱마다 주먹과 팔뚝이 지나간 자리를 재서 닿은 몸만 때린다. `Vomit`은 토한 틱마다 겨눈 자리를 `Enemy.VomitAims`에 남기고 `VomitPath`로 줄기의 자리와 높이를 되짚으며, 판정과 그림이 같은 길을 읽는다. `Submerge`는 잠긴 동안 `LifeState.Emerging`이라 겨눌 수 없다. `Linger`는 동작이 나간 뒤 자세를 되찾는 시간이다.
+- `dash.leap`이 있으면 마지막 돌진은 표적보다 그만큼 앞에서 발을 박고(`follow_up_brace`) 뛰어올라 배로 떨어진다(`follow_up_time`). `spill`은 떨어진 자리에서 밀려 나가는 독물의 고리이고 `RotAcidMotion.Spilled`를 그림과 함께 쓴다.
 - 모르덴의 2페이즈 `dash.trail`은 실제 이동 거리가 장판 지름에 닿을 때마다 `GroundHazard`를 남긴다. 돌아올 때 같은 소유자·그룹의 장판이 한 틱 간격보다 오래 남았고 중심 간 거리가 반경의 1.5배보다 가까우면 생성을 건너뛴다. `tail`과 동시에 지정할 수 없다.
 - 알(`EggClock`)은 `summon.egg`(`EggParams`)가 있을 때만 생긴다. `Summon`이 뿜는 틱·떨어지는 틱·깨기 시작하는 틱과 `WakeTick`을 정하고, `EnemyThinkSystem`이 틱을 지나며 `Emerging → Active`와 `EggLanded`·`EggHatched` 신호를 낸다. 기절·동결이면 남은 일정을 한 틱씩 민다. `WakeTick`에 `Egg`를 비우고 밀림 저항을 되돌린다. 피해로 죽은 알은 `DeathHooksSystem`이 `EggBurst`와 `CorpseSpawned.Egg`로 알린다.
 - 틈에서 나오는 새끼(`CrawlClock`)는 `royal_combo.brood`(`RiftBroodParams`)가 있을 때만 생긴다. 균열 투사체가 떠나는 틱에 `RiftBrood.Hatch`가 자리·방향·나오는 틱을 한꺼번에 정한다. 자리는 `BladeWave.Fissure`가 돌려주는 금 위이고, 벽에 끊긴 길이(`WaveLanes`) 안에서 가장 넓게 벌어진 곳(`Widest`)으로 옮긴다. 금의 모양은 `BladeWave.fx`의 `Path`와 같은 식을 C#에서 다시 계산하므로 한쪽을 바꾸면 다른 쪽도 바꾼다. `EnemyThinkSystem`이 `Emerging → Active → 움직임`을 알과 같은 방식으로 넘기고, 머리가 나오는 틱에 `LarvaSpawn` 신호를 낸다.
@@ -3360,7 +3365,7 @@ public sealed class ShopState
 - `LarvaArt`는 `rot_larva.mesh`가 있으면 새끼와 알을 실시간 3D로 그린다. 월드 타깃을 걸기 전에 한 마리당 72×64 월드 px 칸(6×6, MSAA 4)에 그려 두고, `WorldRenderer`는 유닛 그림의 텍스처·원본·대상 사각형만 그 칸으로 바꾼다. 그래서 깊이 순서·가림 윤곽·피격 번쩍임·그림자는 스프라이트와 같은 길을 쓴다. 칸이 모자라거나 메시가 없으면 스프라이트로 그린다.
   - 자세는 정점 자리·법선을 담은 정점 버퍼이고 `Larva.fx`가 이웃한 두 자세와 넘어오는 앞 자세를 섞는다. 뼈대는 없다. 알의 막은 뒤쪽 면을 먼저, 앞쪽 면을 나중에 반투명으로 그려 속의 새끼가 비친다.
   - 다 쓰러진 몸과 빈 껍질은 따로 둔 시트(8×8)에 한 번 옮기고 다시 그리지 않는다. 새 판은 `World`가 바뀌거나 시각이 0.25초 넘게 되돌아갈 때만으로 본다. 보간한 시각은 한 틱 안에서 조금 뒤로 갈 수 있다.
-- 모르덴은 복부 파열 시점부터 `brood`의 첫 재사용 시간을 센다. `MinibossTactics`에서 부족한 수를 확인하고 소환 시점에 다시 계산한다. 포식 성공 시 `DevourHasteUntil`까지 공격 클립을 쓰는 패턴의 재사용 속도와 근접 내려치기 재생 속도만 높인다.
+- 모르덴은 살아 있는 벌레가 한 번에 토하는 수보다 적으면(`Vomit.Hungry`) 복부 파열에서 한 주기가 지난 뒤부터 토하기를 먼저 고른다. 장판이 남아 있으면(`Vomit.Drying`) 분사를, 탄이 날고 있으면(`Barrage.Flying`) 토하기를 미룬다. 포식 성공 시 `DevourHasteUntil`까지 공격 클립을 쓰는 패턴의 재사용 속도만 높인다.
 - `charge` 는 매개변수를 바꾸지 않는다(데이터 그대로 — 그림·판정만 바뀜).
 
 ⑧ **`teleport` 동작**(WP4, 여러 틱, 목록의 마지막):

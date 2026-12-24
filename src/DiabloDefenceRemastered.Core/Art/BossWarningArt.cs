@@ -89,6 +89,10 @@ public static class BossWarningArt
                 case MeleeSlam { Params.Radius: { } radius } when a.Stage == 0:
                     marks.Add(new(BossMarkKind.Blast, e.Pos, e.Pos, radius + world.Hero.Radius, progress, magic));
                     break;
+                case FistBlow { Params: { Radius: { } burst } blow } when a.Stage == 0:
+                    var under = MordenBody.Impact(blow.Motion, 1, e.Pos, e.Def.Scale, a.Dir, drawn: false);
+                    marks.Add(new(BossMarkKind.Blast, under, under, burst + world.Hero.Radius, progress, magic));
+                    break;
                 case Barrage b when a.Stage == 0 && b.Params.Delay <= 0f && b.Enabled(ctx):
                     Shots(ctx, b, progress, marks);
                     break;
@@ -96,8 +100,17 @@ public static class BossWarningArt
                     var wave = NextWave(spiral, world.Tick, a, out var charge);
                     if (wave > 0) Shots(ctx, spiral, charge, marks, wave);
                     break;
+                case Pounce leap when a is { Stage: 1, Sub: Pounce.Airborne }:
+                    var crash = Pounce.LandingPoint(ctx, a);
+                    marks.Add(new(BossMarkKind.Blast, crash, crash, leap.Params.Radius + world.Hero.Radius, Math.Clamp(a.T / MordenBody.Air, 0f, 1f), magic));
+                    break;
+                case Submerge breach when a is { Stage: 1, Sub: Submerge.Breaching }:
+                    if (a.DashLength > 0f) marks.Add(new(BossMarkKind.Dash, e.Pos, Submerge.EndPoint(ctx, a), breach.Params.Body + world.Hero.Radius, 1f, magic));
+                    else marks.Add(new(BossMarkKind.Blast, e.Pos, e.Pos, breach.Params.Radius + world.Hero.Radius, 1f, magic));
+                    break;
                 case Dash { Params.FollowUp.Radius: { } r } slam when a is { Stage: 1, Sub: Dash.WindingUp }:
-                    marks.Add(new(BossMarkKind.Blast, e.Pos, e.Pos, r + world.Hero.Radius,
+                    var fall = slam.LandingPoint(ctx, a);
+                    marks.Add(new(BossMarkKind.Blast, fall, fall, r + world.Hero.Radius,
                         Math.Clamp(a.T / slam.Params.FollowUpTime, 0f, 1f), magic));
                     break;
                 case Dash { Params: { TurnDegrees: > 0, EndSlam: null } } moving when a is { Stage: 1, Sub: 1, Hit: false }:

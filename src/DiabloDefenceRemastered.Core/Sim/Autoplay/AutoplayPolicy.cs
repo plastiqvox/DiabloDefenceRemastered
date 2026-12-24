@@ -168,7 +168,8 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
         switch (pattern.Actions)
         {
             case [.., Dash dash] when e.Action.Sub == Dash.WindingUp && dash.Params.FollowUp?.Radius is { } radius:
-                reach = radius + hero.Radius;
+                from = end = dash.LandingPoint(ctx, e.Action);
+                reach = (dash.Params.Spill?.Radius ?? radius) + hero.Radius;
                 break;
             case [.., Dash dash]:
                 reach = e.Radius + hero.Radius + DashBody.Slack;
@@ -176,6 +177,34 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
                 return true;
             case [.., MeleeSlam { Params.Radius: { } slam }]:
                 reach = slam + hero.Radius;
+                break;
+            case [Pounce leap]:
+                if (e.Action is not { Stage: 1, Sub: Pounce.Airborne }) return false;
+                from = end = Pounce.LandingPoint(ctx, e.Action);
+                reach = leap.Params.Radius + hero.Radius;
+                break;
+            case [Vomit vomit, ..]:
+                // 지금 겨눈 자리로 쏟아진다.
+                from = end = vomit.Path(e, e.Action, world.Tick)?.Aim(MordenBody.Pour) ?? e.Action.Point;
+                reach = vomit.Params.Spread + vomit.Params.Pool.Radius + hero.Radius;
+                break;
+            case [Submerge breach]:
+                if (e.Action is not { Stage: 1, Sub: Submerge.Breaching }) return false;
+                if (e.Action.DashLength > 0f)
+                {
+                    end = Submerge.EndPoint(ctx, e.Action);
+                    reach = breach.Params.Radius + hero.Radius;
+                    return true;
+                }
+                reach = breach.Params.Swamp.Radius + hero.Radius;
+                break;
+            case [FistBlow { Params: { Radius: { } burst } blow }]:
+                from = end = MordenBody.Impact(blow.Motion, 1, e.Pos, e.Def.Scale, e.Action.Dir, drawn: false);
+                reach = burst + hero.Radius;
+                break;
+            case [FistBlow fist]:
+                if (Vector2.Dot(hero.Pos - from, e.Action.Dir) < 0f) return false;
+                reach = fist.Reach(e, MathX.NormalizeOr(hero.Pos - from, e.Action.Dir), hero.Radius);
                 break;
             case [.., Tendril lash]:
                 if (Vector2.Dot(hero.Pos - from, e.Action.Dir) < 0f) return false;

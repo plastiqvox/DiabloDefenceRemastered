@@ -14,7 +14,6 @@ public sealed class CryptCombatTests
     [InlineData("blackash", "volley", 250, 1)]
     [InlineData("blackash", "blazing_volley", 250, .29f)]
     [InlineData("blackash", "piercing_shot", 300, 1)]
-    [InlineData("rotfeast", "spit", 150, 1)]
     [InlineData("rotfeast", "belly_spray", 80, 1)]
     [InlineData("rotfeast", "belly_spray", 80, .45f)]
     public void Release_matches_each_spawned_wave_including_the_last(string id, string pattern, int distance, float hp)
@@ -46,8 +45,9 @@ public sealed class CryptCombatTests
             Assert.Equal(shotTick, e.Beat.Tick);
             if (id == "rotfeast")
             {
-                Assert.Same(CryptSheet.Spray, pose.Sheet);
-                Assert.Equal(5, pose.Index);
+                // 2페이즈에는 반대로 도는 나선이 사이사이에 끼고 파도 간격도 다르다. 배가 꿀렁이는 그림은 어느 쪽이든 파도에 맞는다.
+                Assert.Same(CryptSheet.Morden, pose.Sheet);
+                Assert.Equal(MordenBody.Spray.At((waves - 1) * (hp < 1 ? .12f : .24f)), pose.Index);
                 t.PlaceHero(e.Pos + Vector2.UnitX * 330);
             }
             else if (pattern == "piercing_shot")

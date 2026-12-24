@@ -98,7 +98,7 @@ internal sealed class OssuarySkillArt : IDisposable
             float height = e.Def.Sprites.Def.BodyHeight * scale;
             float size = height * (e.Def.Id == "rotfeast" ? .24f : .19f);
             var anchor = e.Def.Id == "rotfeast"
-                ? foot + RotfeastArt.BellyOffset(e, pose) + new Vector2(-4, -7) * scale
+                ? foot + (MordenBody.BellyShown(e, pose) ? MordenBody.BellyOffset(e, pose) + new Vector2(-4, -7) * scale : MordenBody.BackOffset(e, pose) + new Vector2(0, 6) * scale)
                 : foot + height * new Vector2(dir.X * .06f - dir.Y * .06f, plate ? -.69f : -.60f);
             void Patch(int index, Vector2 at, float extent, float rotation, float opacity)
             {
@@ -122,18 +122,16 @@ internal sealed class OssuarySkillArt : IDisposable
             var haste = tick < e.DevourHasteUntil;
             // 뿌리는 동안에는 배가 계속 부푼 채로 빛난다.
             var swell = action.Stage == 1 && boss?.Def.Id == "belly_spray" ? 1f
-                : action.Stage == 0 && boss?.Def.Id is "rupture" or "belly_spray" or "spit" or "brood"
+                : action.Stage == 0 && boss?.Def.Id is "rupture" or "belly_spray" or "spit"
                 ? Math.Clamp(action.T / (boss.Def.Telegraph?.Time ?? 1f), 0f, 1f) : 0;
             var age = (tick - e.RuptureTick) * World.Dt;
             var pulse = .5f + .5f * MathF.Sin(clock * (swell > 0 ? 14 : haste ? 11 : 5));
-            var pos = foot + RotfeastArt.BellyOffset(e, pose);
+            var pos = foot + MordenBody.BellyOffset(e, pose);
             // 독주머니는 몸 원화의 일부다. 뒤돌거나 땅에 엎드리면 빛을 가린다.
-            if (pose is not (RotfeastArt.Down or RotfeastArt.Feast + 1 or OssuaryMotion.Eat + 1 or OssuaryMotion.Eat + 2)
-                && pose is not (>= OssuaryMotion.GetUp + 2 and <= OssuaryMotion.GetUp + 4)
-                && FacingMath.ToColumn(dir, 8) is not (3 or 4 or 5))
+            if (MordenBody.BellyShown(e, pose))
             {
                 // 담즙이 도는 빛이다. 포식한 뒤 빨라지는 동안에는 더 세고 빠르게 맥동한다.
-                var glow = haste || boss?.Def.Id == "brood" ? new Color(208, 227, 53) : new Color(198, 186, 43);
+                var glow = haste ? new Color(208, 227, 53) : new Color(198, 186, 43);
                 float size = scale * (haste ? 23 : 18);
                 float power = .22f + pulse * (haste ? .40f : .22f) + swell * .36f;
                 Stamp(_prim.Light, pos, size, size * .9f, 0, glow * (alpha * power));

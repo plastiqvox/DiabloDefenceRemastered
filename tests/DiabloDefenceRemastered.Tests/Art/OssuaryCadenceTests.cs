@@ -128,30 +128,4 @@ public sealed class OssuaryCadenceTests
         Assert.Equal([5, 6, 7, 0], recoil.Distinct());
         Assert.Equal(5, recoil.First());
     }
-
-    [Fact]
-    public void Rush_uses_eight_poses_before_the_recovery_sheet()
-    {
-        var t = Wp4Defs.World(RealArtDefs.Defs);
-        var rot = Wp4Defs.Spawn(t, "rotfeast", t.Hero.Pos - Vector2.UnitX * 100);
-        var poses = Enumerable.Range(0, 25).Select(i => RotfeastArt.RushPose(i / 24f)).Distinct();
-        Assert.Equal(Enumerable.Range(RotfeastArt.Rush, 8), poses);
-        Assert.All(poses, pose => Assert.True(RotfeastArt.BellyOffset(rot, pose).Y < 0));
-        Assert.Equal(RotfeastArt.Down - 1, RotfeastArt.RushPose(1f));
-    }
-
-    [Fact]
-    public void Rush_recovery_returns_to_idle_with_a_valid_sac_position()
-    {
-        var t = Wp4Defs.World(RealArtDefs.Defs);
-        var rot = Wp4Defs.Spawn(t, "rotfeast", t.Hero.Pos - Vector2.UnitX * 100);
-        var poses = new List<int>();
-        for (int tick = 0; tick < 87; tick++)
-        {
-            int pose = RotfeastArt.Recovery(tick / 87f);
-            if (poses.Count == 0 || poses[^1] != pose) poses.Add(pose);
-            Assert.True(RotfeastArt.BellyOffset(rot, pose).Y < 0);
-        }
-        Assert.Equal(Enumerable.Range(OssuaryMotion.GetUp, 9).Append(0), poses);
-    }
 }

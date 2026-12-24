@@ -41,6 +41,8 @@ public sealed partial class Enemy
     public int WakeTick;
     /// <summary>알로 태어난 적의 일정. 기본값이면 알이 아니다.</summary>
     public EggClock Egg;
+    /// <summary>모르덴이 이번에 토하는 동안 틱마다 겨눈 자리(<see cref="Parts.VomitPath"/>).</summary>
+    public Vector2[]? VomitAims;
     /// <summary>바닥 틈에서 태어난 적의 일정. 기본값이면 해당 없음.</summary>
     public CrawlClock Crawl;
     /// <summary>입장(<see cref="LifeState.Entering"/>)의 목표 진입점(월드 px).</summary>
@@ -102,6 +104,7 @@ public sealed partial class Enemy
         PanicRearmTick = 0;
         WakeTick = 0;
         Egg = default;
+        VomitAims = null;
         Crawl = default;
         EntryTarget = Vector2.Zero;
         FollowBreak = 0f;

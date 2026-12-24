@@ -222,12 +222,6 @@ public sealed class Summon(SummonParams p) : IEnemyAction
     public const float EmergeSeconds = 0.4f;
     public SummonParams Params => p;
 
-    internal bool NeedsReplenishment(in EnemyCtx ctx)
-    {
-        Span<int> counts = p.Spawns.Count <= 16 ? stackalloc int[p.Spawns.Count] : new int[p.Spawns.Count];
-        return Missing(ctx, counts, out int room) > 0 && room > 0;
-    }
-
     private int Missing(in EnemyCtx ctx, Span<int> counts, out int room)
     {
         var alive = 0;

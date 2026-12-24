@@ -108,6 +108,15 @@ public sealed record DashSplashParams
     public float[] Range { get; init; } = [60f, 185f];
 }
 
+/// <summary>배로 덮친 자리에서 밀려 나오는 독물 <c>{ "radius", "damage", "knockback" }</c> — 몸에 깔리지 않았어도 번지는 독물에 따라잡히면 한 번 다친다(2026-12-25 사용자 "배치기할 때 독 퍼짐을 좀 더 넓혀줘").</summary>
+public sealed record DashSpillParams
+{
+    /// <summary><see cref="Art.RotAcidMotion.SpillTime"/> 뒤에 닿는 가장 먼 반경(px).</summary>
+    public required float Radius { get; init; }
+    public required float Damage { get; init; }
+    public float Knockback { get; init; }
+}
+
 /// <summary>끝 내려찍기 <c>{ "radius", "damage", "effect", "telegraph" }</c> — 마지막 돌진의 줄 예고가 시작될 때 끝 자리에 원 예고 + 폭발.</summary>
 public sealed record DashEndSlamParams
 {
@@ -143,9 +152,14 @@ public sealed record DashParams
     public DashSplashParams? Splash { get; init; }
     public DashTailParams? Tail { get; init; }
     public DashEndSlamParams? EndSlam { get; init; }
-    /// <summary>마지막 돌진을 마친 자리에 표적이 남아 있을 때만 준비하는 근접 후속타.</summary>
+    /// <summary>마지막 돌진의 끝에서 뛰어올라 배로 덮친다. 막히면 뛰지 못하고 그 자리에 엎어진다.</summary>
     public MeleeSlamParams? FollowUp { get; init; }
+    /// <summary>발을 박고 웅크렸다가(<see cref="FollowUpBrace"/>) 뛰어올라 떨어지기까지(초)와 그동안 배의 한가운데가 나아가는 거리(px). 달리기는 표적의 이만큼 앞에서 끝난다.</summary>
     public float FollowUpTime { get; init; } = .7f;
+    public float FollowUpBrace { get; init; }
+    public float Leap { get; init; }
+    /// <summary>배로 덮친 둘레로 번지는 독물.</summary>
+    public DashSpillParams? Spill { get; init; }
 }
 
 /// <summary>
@@ -160,7 +174,7 @@ public sealed class Dash(DashParams p) : IEnemyAction, IDamageInfo
 {
     public const byte WindingUp = 3;
     private readonly GroundHazard? _trail = p.Trail is { } trail ? new GroundHazard(trail) : null;
-    private readonly MeleeSlam? _followUp = p.FollowUp is { } slam ? new MeleeSlam(slam) : null;
+    private const float ShortestRun = 48f;
     /// <summary>돌진 한 걸음(px). 그림의 착지와 첨벙이는 신호가 같은 박자를 쓴다.</summary>
     public const float Stride = 84f;
     /// <summary>끝 내려찍기 예고가 돌진 끝보다 더 남는 시간(초, 6.20 ⑦).</summary>
@@ -172,7 +186,21 @@ public sealed class Dash(DashParams p) : IEnemyAction, IDamageInfo
     public bool MultiTick => true;
     public bool OwnsState => true;
     /// <summary>목표 뒤까지 달릴 길이(px). 고정 지점에 내려찍는 동작은 원래 거리를 쓴다.</summary>
-    public float LengthFor(float distance) => DashBody.Length(p.Speed * p.Time, distance, p.EndSlam is null ? p.Overrun : 0f);
+    public float LengthFor(float distance) => LengthFor(distance, p.Chain <= 1);
+    private float LengthFor(float distance, bool last) => last && p.FollowUp is not null ? MathF.Max(ShortestRun, distance - p.Leap)
+        : DashBody.Length(p.Speed * p.Time, distance, p.EndSlam is null ? p.Overrun : 0f);
+
+    /// <summary>배로 덮칠 자리.</summary>
+    public Vector2 LandingPoint(in EnemyCtx ctx, in ActionState action)
+    {
+        var self = ctx.Self;
+        float left = LeapSpeed(self, action) * MathF.Max(0f, p.FollowUpTime - MathF.Max(action.T, p.FollowUpBrace));
+        return Art.MordenBody.Landing(Reach(ctx, self.Pos, action.Dir, left), self.Def.Scale, action.Dir, drawn: false);
+    }
+
+    // 배의 한가운데는 발보다 앞에 떨어진다. 뛰는 동안 DashLength 는 뛰는 거리다.
+    private float LeapSpeed(Enemy self, in ActionState action) =>
+        MathF.Max(0f, action.DashLength - Vector2.Dot(Art.MordenBody.Landing(Vector2.Zero, self.Def.Scale, action.Dir, drawn: false), action.Dir)) / (p.FollowUpTime - p.FollowUpBrace);
 
     public void Begin(in EnemyCtx ctx, ref ActionState action)
     {
@@ -190,14 +218,22 @@ public sealed class Dash(DashParams p) : IEnemyAction, IDamageInfo
         action.T += ctx.Dt;
         if (action.Sub == WindingUp)
         {
+            if (action.T + 1e-4f < p.FollowUpTime)
+            {
+                self.Intent = action.T + 1e-4f < p.FollowUpBrace ? MoveIntent.Hold : MoveIntent.Straight(action.Dir, LeapSpeed(self, action) / MathF.Max(1f, self.MoveSpeed));
+                return ActionStatus.Running;
+            }
             self.Intent = MoveIntent.Hold;
-            if (action.T + 1e-4f < p.FollowUpTime) return ActionStatus.Running;
-            _followUp!.Begin(ctx, ref action);
-            return Recover(self, ref action);
+            self.Vel = Vector2.Zero;
+            bool struck = Flop(ctx, ref action);
+            var status = Recover(self, ref action);
+            action.Hit = struck;
+            return status;
         }
         if (action.Sub == 2)
         {
             self.Intent = MoveIntent.Hold;
+            if (!action.Hit) Spill(ctx, ref action);
             return action.T >= p.Recovery ? ActionStatus.Done : ActionStatus.Running;
         }
         if (action.Sub == 0)
@@ -213,7 +249,8 @@ public sealed class Dash(DashParams p) : IEnemyAction, IDamageInfo
 
         var running = DashBody.Step(ctx, ref action, ctx.FinalDamage(p.Damage), p.Speed, p.TurnDegrees / (.5f * p.Time), out _);
         Tail(ctx, ref action);
-        if (p.Swamp is not null) Splash(ctx, action, running);
+        bool leaping = !running && p.FollowUp is not null && action.Count + 1 >= Math.Max(1, p.Chain) && self.MoveBlockedTime <= 0f;
+        if (p.Swamp is not null && !leaping) Splash(ctx, action, running);
         if (running) return ActionStatus.Running;
         // 재조준이나 행동 종료로 방향이 덮이기 전에 직전 걸음을 연출용으로 남긴다.
         if (self.Def.Id == "skeleton_king")
@@ -222,27 +259,24 @@ public sealed class Dash(DashParams p) : IEnemyAction, IDamageInfo
 
         if (action.Count + 1 >= Math.Max(1, p.Chain))
         {
-            // 실제 정지 위치에서 판단한다. 일단 예고한 뒤에는 표적을 따라가지 않는다.
-            if (self.MoveBlockedTime <= 0f && _followUp?.AreaRadius is { } radius && ctx.DistToHero <= radius + ctx.World.Hero.Radius
-                && ctx.SeenClearly && ctx.World.Nav.ProjectileLineClear(self.Pos, ctx.HeroPos))
-            {
-                self.Intent = MoveIntent.Hold;
-                action.Dir = ctx.DirToHero;
-                action.Sub = WindingUp;
-                action.T = 0f;
-                ctx.PlayClip(ClipKind.Attack);
-                ctx.World.Spawner.SpawnTelegraph(new TelegraphSpawn(null, TelegraphShape.Circle, self.Pos, self.Pos,
-                    radius, p.FollowUpTime, Faction.Enemy, self.Id));
-                return ActionStatus.Running;
-            }
-            return Recover(self, ref action);
+            if (!leaping) return Recover(self, ref action);
+            // 달리던 쪽으로 그대로 뛴다. 뛴 뒤에는 표적을 따라가지 않는다. 코앞에서 시작한 짧은 돌진은 표적을 뛰어넘지 않게 덜 뛴다.
+            action.DashLength = action.DashLength > ShortestRun ? p.Leap : Math.Clamp(Vector2.Dot(ctx.HeroPos - self.Pos, action.Dir), 1f, MathF.Max(1f, p.Leap));
+            action.Sub = WindingUp;
+            action.T = 0f;
+            self.Intent = p.FollowUpBrace > 0f ? MoveIntent.Hold : MoveIntent.Straight(action.Dir, LeapSpeed(self, action) / MathF.Max(1f, self.MoveSpeed));
+            ctx.PlayClip(ClipKind.Attack);
+            var fall = LandingPoint(ctx, action);
+            ctx.World.Spawner.SpawnTelegraph(new TelegraphSpawn(null, TelegraphShape.Circle, fall, fall,
+                p.FollowUp!.Radius ?? 0f, p.FollowUpTime, Faction.Enemy, self.Id));
+            return ActionStatus.Running;
         }
         // 다음 돌진: 서서 줄 예고(그때 주인공 쪽), 마지막이면 끝 자리 원 예고도
         action.Count++;
         action.Sub = 0;
         action.T = 0f;
         if (p.Reaim) action.Dir = ctx.DirToHero;
-        action.DashLength = LengthFor(ctx.DistToHero);
+        action.DashLength = LengthFor(ctx.DistToHero, action.Count + 1 >= p.Chain);
         self.Intent = MoveIntent.Hold;
         self.Anim.Play(ClipKind.Idle, loop: true);
         LineTelegraph(ctx, self.Pos, action.Dir, action.DashLength, p.ChainPause);
@@ -251,6 +285,32 @@ public sealed class Dash(DashParams p) : IEnemyAction, IDamageInfo
         return ActionStatus.Running;
     }
 
+    /// <summary>배로 바닥을 덮친다. 몸에 깔렸으면 참.</summary>
+    private bool Flop(in EnemyCtx ctx, ref ActionState action)
+    {
+        var self = ctx.Self;
+        var w = ctx.World;
+        var s = p.FollowUp!;
+        EnemyFx.Effect(w, s.Impact, Art.MordenBody.Landing(self.Pos, self.Def.Scale, action.Dir, drawn: true), p.Spill?.Radius ?? s.Radius ?? 0f, action.Dir);
+        if (s.Shake is { } shake) w.Presentation.Shake(new ShakeEvent(w.Tick, shake.Px, shake.Duration));
+        if (p.Swamp is not null) Splash(ctx, action, running: false);
+        action.Point = Art.MordenBody.Landing(self.Pos, self.Def.Scale, action.Dir, drawn: false);
+        if (!Covers(ctx, action.Point, s.Radius ?? 0f)) return false;
+        FistBlow.Hurt(ctx, ctx.FinalDamage(s.Damage), ctx.DirToHero, s.Knockback);
+        return true;
+    }
+
+    /// <summary>덮친 자리에서 독물이 번진다. 보이는 만큼만 닿고 한 번만 다친다.</summary>
+    private void Spill(in EnemyCtx ctx, ref ActionState action)
+    {
+        if (p.Spill is not { } s || action.T > Art.RotAcidMotion.SpillTime || !Covers(ctx, action.Point, s.Radius * Art.RotAcidMotion.Spilled(action.T))) return;
+        action.Hit = true;
+        FistBlow.Hurt(ctx, ctx.FinalDamage(s.Damage), MathX.NormalizeOr(ctx.HeroPos - action.Point, ctx.DirToHero), s.Knockback);
+    }
+
+    private static bool Covers(in EnemyCtx ctx, Vector2 center, float radius) =>
+        Art.MordenBody.Within(center, radius, ctx.HeroPos, ctx.Decoy is { } decoy ? decoy.Radius * .5f : ctx.World.Hero.Radius) && ctx.World.Nav.ProjectileLineClear(ctx.Self.Pos, ctx.HeroPos);
+
     private ActionStatus Recover(Enemy self, ref ActionState action)
     {
         if (p.Recovery <= 0f) return ActionStatus.Done;
@@ -258,6 +318,7 @@ public sealed class Dash(DashParams p) : IEnemyAction, IDamageInfo
         self.Anim.Play(ClipKind.Idle, loop: true);
         action.Sub = 2;
         action.T = 0f;
+        action.Hit = true;   // 엎어지기만 했으면 번질 독물이 없다
         return ActionStatus.Running;
     }
 
@@ -291,7 +352,7 @@ public sealed class Dash(DashParams p) : IEnemyAction, IDamageInfo
         return Reach(ctx, from, dir, Math.Max(0, total - elapsed * p.Speed));
     }
 
-    private static Vector2 Reach(in EnemyCtx ctx, Vector2 from, Vector2 dir, float length) =>
+    internal static Vector2 Reach(in EnemyCtx ctx, Vector2 from, Vector2 dir, float length) =>
         ctx.World.Nav is { } nav ? PlacementResolver.Throw(nav, from, dir, length, ctx.Self.Radius) : from + dir * length;
 
     /// <summary>
@@ -302,6 +363,8 @@ public sealed class Dash(DashParams p) : IEnemyAction, IDamageInfo
     {
         if (p.Swamp is not { } s) return;
         var self = ctx.Self;
+        // 배로 덮칠 자리까지 잠긴다.
+        if (p.FollowUp is not null && self.Action.Active && self.Action.Count + 1 >= p.Chain) length += p.Leap;
         var span = Reach(ctx, self.Pos, dir, length) - self.Pos;
         if (span.LengthSquared() < s.Radius * s.Radius) return;
         foreach (var pool in ctx.World.Hazards.Items)

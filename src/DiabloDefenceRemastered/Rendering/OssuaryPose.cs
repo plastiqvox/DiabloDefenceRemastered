@@ -5,10 +5,9 @@ using Microsoft.Xna.Framework.Graphics;
 
 namespace DiabloDefenceRemastered.Rendering;
 
-// PackOssuaryActions의 일반 2배, 보스 3배 원화. 발 축과 방향 순서는 모든 동작에서 같다.
+// PackOssuaryActions의 2배 원화. 발 축과 방향 순서는 모든 동작에서 같다.
 internal static class OssuaryPose
 {
-    public const string Boss = "own/bosses/rotfeast_actions.png";
     public const string BossMoves = "own/bosses/boss_moves.png";
     public const string ArkenSlam = "own/bosses/arken_slam.png";
     public const string Troops = "own/monsters/ossuary_actions.png";
@@ -57,7 +56,6 @@ internal static class OssuaryPose
     public static int Living(Enemy e, PatternAbility? pattern, int airStep)
     {
         ref readonly var a = ref e.Action;
-        if (e.Def.Id == "rotfeast") return RotfeastArt.Pose(e, pattern);
         if (!a.Active) return -1;
         return e.Kit.Part(e.PhaseIdx, a.PartIndex) switch
         {
@@ -114,8 +112,7 @@ internal static class OssuaryPose
     public static void ApplyBossMove(Texture2D atlas, Enemy e, int pose, Vector2 foot,
         ref Texture2D tex, ref RectI src, ref RectF dest)
     {
-        int row = e.Def.Id == "rotfeast" ? pose - RotfeastArt.Maul : pose;
-        int x = FacingMath.ToColumn(e.Facing, 8) * 384, y = row * 384;
+        int x = FacingMath.ToColumn(e.Facing, 8) * 384, y = pose * 384;
         tex = atlas;
         src = new RectI(x, y, x + 384, y + 384);
         float scale = e.Def.Scale;
@@ -140,16 +137,11 @@ internal static class OssuaryPose
         ref Texture2D tex, ref RectI src, ref RectF dest)
     {
         if (atlas is null || pose < 0) return;
-        bool boss = atlas.Width == 336 * 12;
-        // 모르덴의 기존 페이지에서 머리 위 빈 공간만 줄여 8방향 돌진을 함께 담는다.
-        var (width, height, pivot, density) = boss ? (336, 288, 252, 3) : (256, 256, 200, 2);
-        int dir = FacingMath.ToColumn(facing, 8);
-        int columns = atlas.Width / width;
-        int slot = boss ? pose * 8 + dir : dir * columns + pose;
-        int x = slot % columns * width, y = slot / columns * height;
+        const int size = 256, pivot = 200;
+        int x = pose * size, y = FacingMath.ToColumn(facing, 8) * size;
         tex = atlas;
-        src = new RectI(x, y, x + width, y + height);
-        float pixel = scale / density, half = width * pixel * .5f;
-        dest = new RectF(foot.X - half, foot.Y - pivot * pixel, foot.X + half, foot.Y + (height - pivot) * pixel);
+        src = new RectI(x, y, x + size, y + size);
+        float pixel = scale * .5f, half = size * pixel * .5f;
+        dest = new RectF(foot.X - half, foot.Y - pivot * pixel, foot.X + half, foot.Y + (size - pivot) * pixel);
     }
 }

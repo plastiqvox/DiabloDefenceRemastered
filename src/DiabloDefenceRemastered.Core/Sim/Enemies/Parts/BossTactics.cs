@@ -9,7 +9,7 @@ internal sealed class BossTactics(int drinks)
     private int _casting, _far, _nextScan, _shotTick = -1000, _pressureUntil;
     private Vector2 _lastDash;
     private int _dodgeStreak;
-    private string? _last, _previous;
+    private string? _last, _previous, _venom;
     private int _lastTick;
     private bool _lastDelayed;
     private int _finisherPhase = -1;
@@ -86,10 +86,14 @@ internal sealed class BossTactics(int drinks)
         }
     }
 
-    public void Remember(string? pattern, int tick) => (_previous, _last, _lastTick) = (_last, pattern, tick);
+    public void Remember(string? pattern, int tick)
+    {
+        (_previous, _last, _lastTick) = (_last, pattern, tick);
+        if (pattern is "spit" or "belly_spray") _venom = pattern;
+    }
 
-    /// <summary>붙었을 때 다음 주먹에 담즙을 모으는가. 직전 공격을 시작한 틱으로 정해 순서를 외울 수 없고, 살펴보기만 해서는 바뀌지 않는다.</summary>
-    public bool Crushes => (StableHash.Of((uint)_lastTick, 0xC7u) & 1) == 0;
+    /// <summary>붙었을 때 다음에 쓸 맨손 공격의 점수. 직전 공격을 시작한 틱으로 정해 순서를 외울 수 없고, 살펴보기만 해서는 바뀌지 않는다.</summary>
+    public int Fist(string? id, int slot) => (int)(StableHash.Of((uint)_lastTick, (uint)slot, 0xC7u) % 5u) - (id == _last ? 3 : 0);
 
     public int Priority(string? id)
     {
@@ -99,7 +103,13 @@ internal sealed class BossTactics(int drinks)
         {
             "backstep" => 25,
             "belly_rush" => (Trapped || Opening ? 8 : 0) + (Wounded ? 4 : 0),
-            "spit" => !Trapped && (Dodge != default || Kiting || Supported) ? 6 : 0,
+            // 발 디딜 곳을 줄이는 공격이다. 이미 장판에 갇혀 있으면 아낀다.
+            // 장판과 탄막은 섞지 않고 번갈아 쓴다. 앞의 것이 걷힌 짧은 틈에만 나올 수 있으니 제 차례에는 먼저 고른다.
+            "spit" => Trapped ? 0 : (Dodge != default || Kiting || Supported ? 6 : 3) + (_venom == "belly_spray" ? 4 : 0),
+            "belly_spray" => _venom == "belly_spray" ? 1 : 6,
+            // 걸음이 느려 멀리서 쏘기만 하면 따라붙지 못한다. 떨어져 있으면 뛰거나 늪으로 건너간다.
+            "pounce" => Kiting || Opening ? 8 : 2,
+            "submerge" => Kiting || Dodge != default ? 9 : 3,
             "fire_rain" when Opening || Kiting => 9,
             "fire_trap" when Supported || Dodge != default => 8,
             "blazing_volley" when Wounded => 6,
@@ -149,16 +159,5 @@ internal sealed class BossTactics(int drinks)
         var nav = ctx.World.Nav;
         return nav.HasClearLine(hero.Pos, target, hero.Radius) && nav.ProjectileLineClear(ctx.Self.Pos, target)
             ? target : hero.Pos;
-    }
-
-    // 부식액 중심을 한 번의 회피 거리보다 적게 옮긴다. 벽 너머나 골렘을 향한 유도는 하지 않는다.
-    public static Vector2 SpitTarget(in EnemyCtx ctx)
-    {
-        var hero = ctx.HeroPos;
-        if (ctx.Decoy is not null || ctx.Self.Tactics is not { } t) return hero;
-        var dir = t.Dodge != default ? t.Dodge : t.Escape;
-        if (dir == default) return hero;
-        var at = PlacementResolver.Throw(ctx.World.Nav, hero, dir, MathF.Min(48f, ctx.DistToHero * .22f), ctx.World.Hero.Radius);
-        return ctx.World.Nav.ProjectileLineClear(ctx.Self.Pos, at) ? at : hero;
     }
 }
