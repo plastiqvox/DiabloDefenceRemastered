@@ -171,6 +171,13 @@ public sealed class ProjectilesSystem : ISimSystem
                 p.Age - World.Dt < p.Duration * IceBurst.Bounce)
                 world.Presentation.Cue(new CueEvent(world.Tick, CueKind.ProjectileBounced, p.Pos, p.Def));
 
+            // 라이트닝 실드에 받아쳐진 탄은 맞음·끝 장판 없이 사라지고, 번개가 대신 돌아간다
+            if (p.Faction == Faction.Enemy && Weapons.HeroGuard.TryParry(world, p, from, to))
+            {
+                store.RemoveAt(i);
+                continue;
+            }
+
             var bounces = p.BouncesLeft;
             var ended = p.Faction == Faction.Hero ? HitEnemies(world, p, from, to) : HitHero(world, p, from, to);
             // 저격 화살이 주인공 옆을 실제로 지나간 순간에만 스침. 직격·벽 너머·발사음과 구분한다.

@@ -36,6 +36,7 @@ public static class SkillInfo
         var state = world.Combat;
         var stats = WeaponStats.Resolve(def, level, hero.Stats, FirePatterns.Of(def), state.SurgeTicks > 0 ? state.SurgePct : 0f);
 
+        if (def.Guard) return Guard(world, def, level, stats, labels);
         var lines = new List<string>(8)
         {
             $"주문 · 서클 {def.Circle} · {Build.ElementName(def.Element)} · 마나 {WeaponStats.ManaCost(def, hero.Stats).ToString("0.#", Inv)}",
@@ -98,6 +99,31 @@ public static class SkillInfo
             ? Build.WeaponLines(world, def, level, level + 1)
             : [];
         return new SkillTip(def.Name, LevelText(level, def.MaxLevel, evolved || def.BaseWeapon is not null), lines, next);
+    }
+
+    /// <summary>방패 설명(2026-12-24 — 방어 칸). 첫 줄은 주문과 같은 자리(주문 나무는 첫 줄을 건너뛴다).</summary>
+    private static SkillTip Guard(World world, WeaponDef def, int level, in WeaponStats stats, IReadOnlyDictionary<string, StatLabelDef>? labels)
+    {
+        float V(string key) => HeroGuard.Value(def, key, level);
+        var lines = new List<string>(8) { $"방어 · {Build.ElementName(def.Element)} · 마나 없음" };
+        if (def.Pattern == FrostShieldPattern.Name)
+        {
+            lines.Add($"{V("guard_hits"):0}번까지 맞는 피해 {(V("guard_reduction") * 100f).ToString("0.#", Inv)}% 감소");
+            lines.Add(Stat(labels, "duration", "지속", stats.Duration, "초"));
+            lines.Add("몸으로 친 적은 얼어붙음 · 붙잡기와 저주를 막음");
+            lines.Add($"다 깨지면 둘레 빙결 {V("freeze").ToString("0.#", Inv)}초 · 장판은 못 막음");
+        }
+        else
+        {
+            lines.Add($"{V("window").ToString("0.##", Inv)}초 안에 날아든 투사체를 받아침");
+            lines.Add(Stat(labels, "damage", "되돌린 번개 피해", stats.Damage));
+            lines.Add($"받아칠 때마다 사방으로 차지드 볼트 {V("bolt_count"):0}발 · 피해 {HeroGuard.BoltDamage(def, level, stats).ToString("0.#", Inv)}");
+            lines.Add($"받아치면 쿨다운이 {V("parry_cooldown").ToString("0.#", Inv)}초로 줄어듦");
+            lines.Add("근접 공격과 장판은 못 막음");
+        }
+        if (stats.HasCooldown) lines.Add(Stat(labels, "cooldown", "쿨다운", stats.Cooldown, "초"));
+        lines.Add("시전 중에도 바로 켜짐");
+        return new SkillTip(def.Name, LevelText(level, def.MaxLevel, false), lines, level < def.MaxLevel ? Build.WeaponLines(world, def, level, level + 1) : []);
     }
 
     /// <summary>패시브 칸 <paramref name="slot"/>. 지금 효과 = 레벨까지 쌓인 합(<c>per_level</c> × 레벨, <c>levels</c> 는 앞 L 개의 합). 빈 칸이면 null.</summary>

@@ -7,7 +7,7 @@ using XnaVector4 = Microsoft.Xna.Framework.Vector4;
 namespace DiabloDefenceRemastered.Rendering;
 
 /// <summary>
-/// 라이트닝 센트리·볼 라이트닝·노바의 폭풍 구체·연기 둑·방전·돌조각·바닥 전류를 <c>StormOrb.fx</c> 로 그린다. 무엇을 어디에 그릴지는 <see cref="LightningSentryArt"/>·<see cref="BallLightningArt"/>·<see cref="NovaArt"/> 가 정하고, 여기서는 모아서 찍기만 한다.
+/// 라이트닝 센트리·볼 라이트닝·노바·라이트닝 실드의 폭풍 구체·연기 둑·방전·돌조각·바닥 전류·전기 막을 <c>StormOrb.fx</c> 로 그린다. 무엇을 어디에 그릴지는 <see cref="LightningSentryArt"/>·<see cref="BallLightningArt"/>·<see cref="NovaArt"/>·<see cref="GuardArt"/> 가 정하고, 여기서는 모아서 찍기만 한다.
 /// 자리는 모두 화면에 놓인 월드 px 이고 <c>ground</c> = 그 점이 서 있는 바닥 y(방 깊이·유닛 가림에 쓴다).
 /// </summary>
 public sealed class StormOrbs : IDisposable
@@ -35,7 +35,7 @@ public sealed class StormOrbs : IDisposable
 
     private readonly Effect _fx;
     private readonly Texture3D _noise;
-    private readonly List<Vertex> _floors = new(64), _behind = new(1024), _orbs = new(64), _front = new(1024), _beams = new(256);
+    private readonly List<Vertex> _floors = new(64), _behind = new(1024), _orbs = new(64), _front = new(1024), _beams = new(256), _shells = new(24);
 
     /// <summary>노바 고리. 방향마다 닿는 거리가 달라 하나씩 제 그림(<c>_reaches</c>)을 물려 찍는다.</summary>
     private readonly List<Vertex> _waves = new(6 * MaxWaves);
@@ -71,6 +71,7 @@ public sealed class StormOrbs : IDisposable
         _front.Clear();
         _beams.Clear();
         _waves.Clear();
+        _shells.Clear();
     }
 
     private static float Z(float ground) => Math.Clamp(ground / 4096f, 1e-5f, 1f);
@@ -84,6 +85,19 @@ public sealed class StormOrbs : IDisposable
         Vertex At(float x, float y) => new(new XnaVector3(center.X + (x + shift.X) * radius, center.Y - (y + shift.Y) * radius, Z(ground)),
             new XnaVector4(x + shift.X, y + shift.Y, seed, gather), new XnaVector4(heat, power, loose, time), new XnaVector4(drag.X, -drag.Y, 0f, 0f));
         Quad(_orbs, At(-Reach, Reach), At(Reach, Reach), At(-Reach, -Reach), At(Reach, -Reach));
+    }
+
+    /// <summary>
+    /// 몸을 감싼 전기 막의 반쪽(라이트닝 실드 — <see cref="GuardArt"/>). 뒤쪽 반(<paramref name="front"/> = 거짓)은 <paramref name="ground"/> 를 몸보다 뒤로 주어 몸에 가려지게 한다.
+    /// <paramref name="hit"/> = 받아친 쪽(보는 쪽 좌표 — x 오른쪽, y 위, z 앞, 길이 1), <paramref name="since"/> = 받아친 뒤 초(음수면 없음).
+    /// </summary>
+    public void Shell(Vector2 center, float ground, Vector2 radius, float seed, bool front, float heat, float power, Vector3 hit, float since, float time)
+    {
+        if (power <= 0.004f) return;
+        const float reach = 1.5f;
+        Vertex At(float x, float y) => new(new XnaVector3(center.X + x * radius.X, center.Y - y * radius.Y, Z(ground)),
+            new XnaVector4(x, y, seed, front ? 1f : -1f), new XnaVector4(heat, power, since, time), new XnaVector4(hit.X, hit.Y, hit.Z, 0f));
+        Quad(_shells, At(-reach, reach), At(reach, reach), At(-reach, -reach), At(reach, -reach));
     }
 
     /// <summary>구체 밑 바닥을 기는 전류. <paramref name="radius"/> = 바닥 반지름(세로는 절반으로 눌린다), <paramref name="ring"/> = 0 보다 크면 그 자리(반지름 배)까지 퍼진 고리.</summary>
@@ -174,10 +188,10 @@ public sealed class StormOrbs : IDisposable
         foreach (var p in (ReadOnlySpan<Vector2>)[a, b, c]) into.Add(new Vertex(new XnaVector3(p.X, p.Y, Z(ground)), tint, default, default));
     }
 
-    /// <summary>모은 것을 그린다(빛 곱한 뒤). 노바 → 바닥 → 뒤쪽 돌 → 구체 → 앞쪽 돌 → 방전.</summary>
+    /// <summary>모은 것을 그린다(빛 곱한 뒤). 노바 → 바닥 → 뒤쪽 돌 → 구체 → 앞쪽 돌 → 전기 막 → 방전.</summary>
     public void Draw(GraphicsDevice device, Matrix world, Int2 size, IsoMath? iso, DepthStencilState? depth, Texture2D? ground, Vector2 camera, Vector2 view)
     {
-        if (_orbs.Count + _beams.Count + _front.Count + _behind.Count + _waves.Count == 0) return;
+        if (_orbs.Count + _beams.Count + _front.Count + _behind.Count + _waves.Count + _shells.Count + _floors.Count == 0) return;
         var p = _fx.Parameters;
         p["MatrixTransform"]?.SetValue(world * Matrix.CreateOrthographicOffCenter(0, size.X, size.Y, 0, 0, -1));
         p["Depth3D"]?.SetValue(iso is null ? 0f : 1f);
@@ -201,6 +215,7 @@ public sealed class StormOrbs : IDisposable
         Pass(device, "Shard", _behind);
         Pass(device, "Orb", _orbs);
         Pass(device, "Shard", _front);
+        Pass(device, "Shell", _shells);
         Pass(device, "Beam", _beams);
     }
 

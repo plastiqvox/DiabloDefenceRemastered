@@ -52,7 +52,8 @@ public sealed class ChargedBoltArt
         return light with { Pos = light.Pos + new Vector2(offset.X, 0f), Height = -offset.Y };
     }
 
-    public void Add(in ProjectileTrace trace)
+    /// <summary><paramref name="hand"/> = 떠난 높이가 지팡이가 아닐 때(라이트닝 실드가 받아친 볼트 — <see cref="GuardArt.BoltLift"/>).</summary>
+    public void Add(in ProjectileTrace trace, Vector2? hand = null)
     {
         if (!_tails.TryGetValue(trace.Id, out var tail))
         {
@@ -61,7 +62,7 @@ public sealed class ChargedBoltArt
             {
                 Seed = StableHash.Of((uint)trace.Id.Slot, (uint)trace.Id.Gen, (uint)trace.Tick),
                 Born = (trace.Tick - 1) * World.Dt,
-                Hand = _hand,
+                Hand = hand ?? _hand,
             };
             tail.Samples.Add(new Sample(tail.Born, trace.From));
             _tails.Add(trace.Id, tail);

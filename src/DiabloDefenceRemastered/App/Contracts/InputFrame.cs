@@ -30,6 +30,7 @@ public enum UiButtons : uint
     DrinkMana = 1 << 20,  // S — 마나 물약(2026-11-15, 없으면 회복 물약). 판 명령 CommandButtons.DrinkMana
     DrinkRejuv = 1 << 21, // D — 회복 물약(2026-11-15). 판 명령 CommandButtons.DrinkRejuv
     SpellTree = 1 << 22, // K — 스킬 트리
+    Guard = 1 << 23,      // C — 방패(2026-12-24). 판 명령 CommandButtons.Guard
 }
 
 /// <summary>

@@ -193,16 +193,20 @@ public static class Elements
                 e.CaughtTime = CaughtWindow;   // 휘말림(2026-12-04 돌개바람) — 이 동안 죽으면 Procs.OnKill 이 돌개바람
                 break;
             case Element.Cold:
-                Procs.Slow(e, ChillPct, ChillTime);
-                e.ColdStacks++;
-                e.ColdTime = ColdWindow;
-                if (e.ColdStacks >= FreezeStacksOf(w, r))
-                {
-                    e.ColdStacks = 0;
-                    Freeze(w, e, FreezeTime, burst: true);
-                }
+                Chill(w, e, FreezeStacksOf(w, r));
                 break;
         }
+    }
+
+    /// <summary>냉기 한 번: 둔화를 걸고 쌓임을 하나 올린다. <paramref name="stacks"/> 번 쌓이면 얼린다.</summary>
+    internal static void Chill(World w, Enemy e, int stacks)
+    {
+        Procs.Slow(e, ChillPct, ChillTime);
+        e.ColdStacks++;
+        e.ColdTime = ColdWindow;
+        if (e.ColdStacks < stacks) return;
+        e.ColdStacks = 0;
+        Freeze(w, e, FreezeTime, burst: true);
     }
 
     /// <summary>연쇄 감전이 튀는 거리(px)·튀는 수·튄 번개가 닿기까지(초).</summary>

@@ -17,6 +17,10 @@
 
 `lightning_sentry`도 같은 방법으로 그렸다. 삼각형으로 선 구체 셋과 거기서 나란히 뻗는 전류 세 줄이다. 스크립트는 `G:/Workspace/art-previews/DiabloDefenceRemastered/lightning-sentry-icon-1224/icon_sentry.mjs`에 보관한다.
 
+### 방패 두 개 (2026-12-24)
+
+`frost_shield`와 `lightning_shield`도 이미지 생성 없이 코드로 그렸다. 하나는 금이 간 얼음판 방패, 하나는 전류로 테를 두른 방패와 거기서 되돌아 나가는 번개다. 스크립트는 `G:/Workspace/art-previews/DiabloDefenceRemastered/shield-icon-1224/icon_shields.mjs`에 보관한다. 같은 폴더의 `nova.rgb`(노바 아이콘을 896px로 키운 것)를 바탕으로 읽는다.
+
 ## 이전 제작 기록 (2026-12-06)
 
 주문39종, 패시브14종, HUD 순간이동1종을 자체 제작 아이콘으로 교체했다. `offered:false`인 주문도 포함한다. 아이콘을 그리지 않는 직업 특성·아이템·보상 아이콘은 범위에 포함하지 않는다.

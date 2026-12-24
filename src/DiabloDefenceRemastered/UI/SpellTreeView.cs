@@ -367,13 +367,14 @@ internal sealed class SpellTreeView
         var box = new RectF(670, 79, 726, 135);
         Ui.Icon(c, _world.Defs, spell.Icon, box);
         Ui.Outline(c, box, school.Color);
-        c.Text($"{school.Name}   /   서클 {n.Circle}", new Vector2(740, 81), 13, school.Color);
+        c.Text(spell.Guard ? $"{school.Name}   /   방어" : $"{school.Name}   /   서클 {n.Circle}", new Vector2(740, 81), 13, school.Color);
         c.Text(spell.Name, new Vector2(740, 103), 19, Theme.Focus);
         c.Text(Description(spell.Id), new Vector2(670, 143), 13, Theme.Text);
         var state = data.Learned ? $"습득   Lv {data.Level}" : data.Available ? "보상 후보" : "잠김";
-        if (data.KeyIndex is >= 0 and < 4) state += $"   [{"QWER"[data.KeyIndex]}]";
+        if (spell.Guard && data.Learned) state += $"   [{Hud.GuardKey}]";
+        else if (data.KeyIndex is >= 0 and < 4) state += $"   [{"QWER"[data.KeyIndex]}]";
         c.Text(state, new Vector2(670, 166), 14, data.Learned ? Theme.Gold : Muted);
-        Ui.Right(c, $"마나  {Core.Sim.Weapons.WeaponStats.ManaCost(spell, _world.Hero.Stats):0.#}", 914, 166, 14, new Rgb(135, 192, 255));
+        Ui.Right(c, spell.Guard ? "마나 없음" : $"마나  {Core.Sim.Weapons.WeaponStats.ManaCost(spell, _world.Hero.Stats):0.#}", 914, 166, 14, new Rgb(135, 192, 255));
         for (var level = 1; level <= spell.MaxLevel; level++)
         {
             var cell = LevelBox(level, spell.MaxLevel);
@@ -429,6 +430,8 @@ internal sealed class SpellTreeView
         "lightning" => "굽이치는 번개가 적을 관통합니다.",
         "lightning_sentry" => "앞에 세운 구체 셋이 제자리에서 차례로 한 발씩 전류를 쏩니다.",
         "chain_lightning" => "번개가 주변의 다른 적에게 옮겨갑니다.",
+        "frost_shield" => "얼음판을 둘러 몇 번의 공격을 받아 냅니다.",
+        "lightning_shield" => "날아드는 투사체를 번개로 되돌리고 전기를 흩뿌립니다.",
         "nova" => "주위로 전기 고리가 퍼져 나갑니다.",
         "ball_lightning" => "천천히 나아가는 전류 뭉치가 둘레 적을 지지다 터집니다.",
         "teleport" => "이동 경로와 도착 지점에 번개 피해를 줍니다.",

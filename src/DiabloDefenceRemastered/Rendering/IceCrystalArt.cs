@@ -466,6 +466,65 @@ public sealed class IceCrystalArt : IDisposable
         ? Vector3.Normalize(new Vector3((dir.X / 32f + dir.Y / 16f) * 0.5f, (dir.Y / 16f - dir.X / 32f) * 0.5f, 0f))
         : Vector3.Zero;
 
+    /// <summary>
+    /// 몸 둘레에 뜬 얼음판 한 장(프로스트 실드 — <see cref="GuardArt"/>). <paramref name="foot"/> = 판 바로 밑 바닥, <paramref name="height"/> = 판 가운데의 높이(px),
+    /// <paramref name="outward"/> = 바깥(월드 px 방향), <paramref name="lean"/> = 옆으로 기운 정도, <paramref name="white"/> = 맞아 하얗게 금 간 정도. 3D 를 쓸 수 없으면 거짓.
+    /// </summary>
+    internal bool AddPlate(Vector2 foot, float height, Vector2 outward, float scale, float lean, uint seed, float alpha, float white)
+    {
+        if (_iso is not { } iso) return false;
+        float R(uint salt) => StableHash.ToUnit(StableHash.Of(seed, salt));
+        var out3 = Push(outward);
+        var side = Vector3.Cross(Vector3.UnitZ, out3);
+        var up = Vector3.Normalize(Vector3.UnitZ + out3 * (0.10f + 0.10f * R(1)) + side * lean);
+        _mesh.AddPlate(IceShardMesh.ToIso(iso, foot, height), up, Vector3.Normalize(out3 - up * Vector3.Dot(out3, up)), (0.86f + 0.22f * R(2)) * scale, (0.50f + 0.10f * R(3)) * scale, 0.105f * scale, seed, alpha, white);
+        _any = true;
+        return true;
+    }
+
+    /// <summary>판 사이를 떠도는 얼음 부스러기 하나.</summary>
+    internal void AddMote(Vector2 foot, float height, float size, float turn, uint seed, float alpha)
+    {
+        if (_iso is not { } iso) return;
+        var (s, c) = MathF.SinCos(turn);
+        _mesh.AddChip(IceShardMesh.ToIso(iso, foot, height), Vector3.Normalize(new Vector3(c, 0.4f * s, s)), size, size * 0.34f, seed, turn, alpha, white: 0.7f);
+        _any = true;
+    }
+
+    /// <summary>판이 깨져 바깥으로 튀는 조각들. <paramref name="push"/> = 튀는 쪽(월드 px 방향, 0 이면 사방).</summary>
+    internal void AddShards(Vector2 foot, float height, Vector2 push, uint key, float age, float life, int pieces, float size, float speed)
+    {
+        if (_iso is not { } iso || age < 0f || age >= life) return;
+        var fade = 1f - MathF.Pow(Math.Clamp((age / life - 0.5f) / 0.5f, 0f, 1f), 2f);
+        Scatter(IceShardMesh.ToIso(iso, foot, 0f), height / IceShardMesh.PxPerZ, Push(push) * 1.6f, key, age, life, pieces, size, speed, fade, true);
+        _any = true;
+    }
+
+    internal void AddFrost(Vector2 at, float born, float life, float radius, uint key) => Frost(at, born, life, radius, key);
+
+    /// <summary>방패가 터지며 바닥을 따라 번지는 가시. <paramref name="radius"/>(바닥 거리)까지 얼어붙는 범위를 그대로 보인다.</summary>
+    internal void AddShieldBurst(Vector2 center, float radius, float age, uint key, INavWorld? nav)
+    {
+        if (_iso is not { } iso) return;
+        const int count = 34;
+        var turn = StableHash.ToUnit(key) * MathF.Tau;
+        for (uint i = 0; i < count; i++)
+        {
+            var seed = StableHash.Of(key, i, 37u);
+            float R(uint salt) => StableHash.ToUnit(StableHash.Of(seed, salt));
+            var fraction = MathF.Sqrt((i + 2.2f) / (count + 1.2f)) * (0.92f + 0.08f * R(1));
+            var angle = i * 2.39996f + 0.5f * R(2) + turn;
+            var (s, c) = MathF.SinCos(angle);
+            var at = center + new Vector2(c, 0.5f * s) * (radius * fraction);
+            if (nav is not null && !nav.ProjectileLineClear(center, at)) continue;
+            var radial = Vector3.Normalize(new Vector3(c + s, s - c, 0f));
+            var axis = Vector3.Normalize(Vector3.UnitZ + radial * (0.55f + 0.55f * R(3)));
+            var length = (0.34f + 0.46f * R(4) * R(4)) * (1.15f - 0.35f * fraction);
+            Erupt(IceShardMesh.ToIso(iso, at, 0f), axis, length, 0.026f + 0.082f * length, age - 0.13f * fraction, 0.34f + 0.26f * R(5), seed, R(6) < 0.4f ? 1 : 0);
+        }
+        _any = true;
+    }
+
     // 해빙은 몸통에서 작은 조각만 떨어진다. 사망 파편과 달리 웅덩이를 남기지 않는다.
     internal void Thaw(Vector2 at, float age, float scale, float alpha, uint key)
     {

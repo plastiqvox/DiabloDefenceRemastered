@@ -60,9 +60,15 @@ public sealed record WeaponDef : IDef
     [PartType(PartKind.FirePattern)]
     public string? Pattern { get; init; }
 
+    /// <summary>방패(2026-12-24): 스킬 줄이 아니라 방어 칸에 끼우고 방어 키로 쓴다(<c>HeroGuard</c>).</summary>
+    [JsonIgnore]
+    public bool Guard => Pattern is "frost_shield" or "spark_shield";
+
     [PartKind(PartKind.Targeting)]
     public PartDef? Targeting { get; init; }
     public DefRef<ProjectileDef>? Projectile { get; init; }
+    /// <summary>받아치면 몸에서 사방으로 튀는 투사체(2026-12-24 라이트닝 실드 — <c>HeroGuard.TryParry</c>). 수와 피해는 레벨 표 <c>bolt_count</c>·<c>bolt_damage</c>.</summary>
+    public DefRef<ProjectileDef>? ParryProjectile { get; init; }
     /// <summary>장판 패턴처럼 투사체 대신 이펙트를 쓰는 무기.</summary>
     public EffectRef? Effect { get; init; }
     public int MaxLevel { get; init; }

@@ -86,6 +86,9 @@ public sealed class SoundRouter(GameDefs defs)
             case CueKind.EggHatched: sound = Ui(UiKeys.EggHatch); break;
             case CueKind.EggHit: sound = Ui(UiKeys.EggHit); break;
             case CueKind.EggBurst: sound = Ui(UiKeys.EggBurst); break;
+            case CueKind.ShieldHold: sound = Ui(UiKeys.ShieldHold); break;
+            case CueKind.ShieldShatter: sound = Ui(UiKeys.ShieldShatter); break;
+            case CueKind.Parry: sound = Ui(UiKeys.Parry); break;
             case CueKind.LavaIgnition: sound = Ui(UiKeys.LavaIgnition); break;
             case CueKind.WallArc: sound = Ui(UiKeys.WallArc); break;
             case CueKind.MorgDoor: sound = Ui(UiKeys.MorgDoor); break;
@@ -214,7 +217,7 @@ public sealed class SoundRouter(GameDefs defs)
         if (sound is null) return false;
         var source = cue.Kind switch
         {
-            CueKind.WeaponFired or CueKind.HeroHurt or CueKind.HeroDied or CueKind.DeathDefiance => EntityId.Hero,
+            CueKind.WeaponFired or CueKind.ShieldHold or CueKind.ShieldShatter or CueKind.Parry or CueKind.HeroHurt or CueKind.HeroDied or CueKind.DeathDefiance => EntityId.Hero,
             CueKind.ProjectileLanded => default,   // 쏜 쪽이 아니라 떨어진 자리에서 난다
             _ => cue.Source.IsHero ? default : cue.Source,
         };
@@ -434,6 +437,8 @@ public static class UiKeys
     public const string EggHatch = "egg_hatch";
     public const string EggHit = "egg_hit";
     public const string EggBurst = "egg_burst";
+    /// <summary>방패(2026-12-24): 얼음이 한 번 막음·다 막고 터짐·번개로 받아침.</summary>
+    public const string ShieldHold = "shield_hold", ShieldShatter = "shield_shatter", Parry = "parry";
     public const string GraveChain = "grave_chain";
     public const string BrideWeep = "bride_weep";
     public const string LavaIgnition = "lava_ignition";
@@ -513,6 +518,6 @@ public static class UiKeys
         LavaIgnition, WallArc, MorgDoor, SwampRise, SwampStep,
         ArkenShift, TendrilPulse, ArkenEye, VenomSlosh, LarvaSpawn, LarvaCrawl, EggLand, EggHatch, EggHit, EggBurst, GraveChain, BrideWeep, RallyArmor,
         IsellaDraw, IsellaLock, GhoulPounce, GhoulStep, GhoulLeap, GuardBreak, TendrilSweep, TendrilSnap, VeilVanish, VeilReturn, JudgmentDraw,
-        PotionDenied, HealOnEnter, ShopBuy, ShopDenied, ChestDrop, Blink, EnemyShatter, BlizzardImpact, StormStrike, LampCandle, LampLit, LampCursed, PortalClose, PortalRedClose, PortalRedOpen, EquipOther, EquipHead, EquipBody, EquipBodyHeavy, EquipShield, EquipStaff, EquipRing,
+        ShieldHold, ShieldShatter, Parry, PotionDenied, HealOnEnter, ShopBuy, ShopDenied, ChestDrop, Blink, EnemyShatter, BlizzardImpact, StormStrike, LampCandle, LampLit, LampCursed, PortalClose, PortalRedClose, PortalRedOpen, EquipOther, EquipHead, EquipBody, EquipBodyHeavy, EquipShield, EquipStaff, EquipRing,
     ];
 }

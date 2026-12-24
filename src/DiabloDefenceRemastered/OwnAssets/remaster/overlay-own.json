@@ -409,6 +409,14 @@
                       "scale": 4
                   },
                   {
+                      "path": "own/icons/skills/frost_shield.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/lightning_shield.png",
+                      "scale": 4
+                  },
+                  {
                       "path": "own/icons/skills/lightning_sentry.png",
                       "scale": 4
                   },

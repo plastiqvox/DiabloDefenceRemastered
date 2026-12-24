@@ -216,6 +216,53 @@ public sealed class IceShardMesh : IDisposable
         }
     }
 
+    // 얼음판의 둘레(옆 −1..1, 위 −1..1). 세로로 길고 위아래가 뾰족하다. 판마다 꼭짓점을 흔든다.
+    private static readonly Vector2[] PlateRim = [new(0.12f, 1f), new(0.74f, 0.60f), new(1f, 0.04f), new(0.70f, -0.58f), new(-0.08f, -1f), new(-0.72f, -0.64f), new(-1f, -0.02f), new(-0.66f, 0.68f)];
+
+    /// <summary>
+    /// 깨져 나온 두꺼운 얼음판 한 장(프로스트 실드). 바깥면(<paramref name="outward"/>)은 세로 능선을 사이에 둔 큰 면 몇 개로 완만하게 부풀고, 둘레는 비스듬히 깎였다.
+    /// 옆 끝은 안쪽으로 휘어 몸을 감싼다. 면을 나눈 선은 셋에 하나만 날로 남긴다. 다 그으면 깎은 보석이 된다.
+    /// </summary>
+    public void AddPlate(Vector3 center, Vector3 up, Vector3 outward, float height, float width, float thick, uint seed, float alpha, float white = 0f)
+    {
+        const int n = 8;
+        if (alpha <= 0.004f || height <= 0f || _count + n * 5 * 3 > MaxVertices) return;
+        var side = Vector3.Normalize(Vector3.Cross(up, outward));
+        Frame(center - up * (height * 0.5f), up, height, width * 0.5f, seed, 0f);
+        (_u, _w, _straight) = (side, outward, 0.35f);
+        float R(int i, uint salt) => StableHash.ToUnit(StableHash.Of(seed, (uint)i, salt));
+        Vector3 At(Vector2 p, float depth) => center + side * (p.X * width * 0.5f) + up * (p.Y * height * 0.5f) + outward * (depth - 0.34f * width * p.X * p.X);
+        Span<Vector3> rim = stackalloc Vector3[n];
+        Span<Vector3> face = stackalloc Vector3[n];
+        Span<Vector3> back = stackalloc Vector3[n];
+        for (var i = 0; i < n; i++)
+        {
+            var p = PlateRim[i] * (0.86f + 0.26f * R(i, 1u)) + new Vector2(R(i, 2u) - 0.5f, R(i, 3u) - 0.5f) * 0.20f;
+            rim[i] = At(p, 0f);
+            face[i] = At(p * (0.62f + 0.16f * R(i, 4u)), thick * (0.42f + 0.22f * R(i, 5u)));
+            back[i] = At(p * 0.74f, -thick * 0.5f);
+        }
+        var high = At(new Vector2(0.34f * (R(8, 1u) - 0.5f), 0.30f + 0.18f * R(8, 2u)), thick * 0.86f);
+        var low = At(new Vector2(0.40f * (R(9, 1u) - 0.5f), -0.30f - 0.18f * R(9, 2u)), thick * 0.78f);
+        var hub = At(Vector2.Zero, -thick * 0.5f);
+        var inner = center - outward * (0.12f * width);
+        for (var i = 0; i < n; i++)
+        {
+            var j = (i + 1) % n;
+            var shade = MathF.Min(1.4f, 0.9f * StableHash.ToSigned(StableHash.Of(seed, (uint)i, 6u)) + white);
+            Tri(rim[i], rim[j], face[j], inner, alpha, shade, hideCA: true);
+            Tri(rim[i], face[j], face[i], inner, alpha, shade, hideAB: true);
+            Tri(rim[j], rim[i], back[i], inner, alpha, -0.3f, hideCA: true);
+            // 위쪽 면은 위 봉우리로, 아래쪽 면은 아래 봉우리로 모인다. 두 봉우리 사이가 세로 능선이다
+            var top = i is 7 or 0 or 1;
+            var next = j is 7 or 0 or 1;
+            var tone = MathF.Min(1.4f, 0.8f * StableHash.ToSigned(StableHash.Of(seed, (uint)(i / 2), 7u)) + white);
+            Tri(top ? high : low, face[i], face[j], inner, alpha, tone, hideAB: R(i, 8u) < 0.66f, hideCA: R(j, 8u) < 0.66f);
+            if (top != next) Tri(face[j], high, low, inner, alpha, tone, hideAB: true, hideCA: true);
+            if (i is > 0 and < n - 1) Tri(hub, back[i], back[j], inner, alpha, -0.3f, hideAB: true, hideCA: true);
+        }
+    }
+
     // 떼어 낸 얼음덩이의 본: 길쭉한 덩이를 제멋대로 놓인 평면 열다섯으로 쪼갠다. 면마다 크기가 크게 달라 주사위처럼 고르지 않다. 반지름 1, 긴 쪽 = Z.
     private static readonly Vector3[][][] Chunks = [.. Enumerable.Range(0, 10).Select(i => Cleave((uint)i + 1u))];
 

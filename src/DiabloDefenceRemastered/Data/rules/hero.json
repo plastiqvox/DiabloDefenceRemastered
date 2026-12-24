@@ -56,6 +56,7 @@
         "damage": { "label": "피해" }, "tick_damage": { "label": "지속 피해" }, "cooldown": { "label": "쿨다운", "unit": "초" },
         "count": { "label": "발 수" }, "pierce": { "label": "관통" }, "speed": { "label": "속도" },
         "radius": { "label": "반경" }, "orbit_radius": { "label": "회전 반경" }, "duration": { "label": "지속", "unit": "초" },
+        "guard_hits": { "label": "막는 횟수" }, "guard_reduction": { "label": "막은 피해 감소", "format": "pct" }, "window": { "label": "받아치는 시간", "unit": "초" }, "bolt_count": { "label": "차지드 볼트", "unit": "발" }, "bolt_damage": { "label": "볼트 피해" },   // 2026-12-24 방패
         "max_hp": { "label": "최대 체력" }, "damage_pct": { "label": "피해", "format": "pct" }, "cooldown_pct": { "label": "쿨다운 감소", "negative": "쿨다운 증가", "format": "pct" },
         "move_pct": { "label": "이동 속도", "format": "pct" }, "pickup_pct": { "label": "획득 반경", "format": "pct" },
         "regen": { "label": "초당 체력 회복" },

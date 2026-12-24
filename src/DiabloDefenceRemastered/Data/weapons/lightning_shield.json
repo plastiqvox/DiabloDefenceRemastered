@@ -1,0 +1,27 @@
+// 라이트닝 실드 — 방패, 번개(2026-12-24 사용자 "전기 관련 실드는 원거리 투사체 패링 같은 것").
+// 방어 칸(C 키)에 끼운다. 켠 뒤 window 초 안에 둘레 radius 로 날아든 적 투사체를 지우고 쏜 적에게 번개를 되돌린다.
+// 되돌릴 때마다 몸에서 사방으로 차지드 볼트 bolt_count 발이 튀어 bolt_range 까지 바닥을 긴다(사용자 "패링할 때 차지드 볼트가 나가게", "엘리트가 맞으면 전기를 방사하는 것처럼" — 번개 강화 접두사와 같은 모양).
+// 받아치면 시간이 parry_extend 초로 다시 차고(이어 오는 탄) 쿨이 parry_cooldown 초로 줄어, 맞춰 누를수록 자주 쓴다. 헛치면 cooldown 을 다 기다린다.
+// 쿨은 처음 5~3.4초·받아치면 0.8초였다가 사용자 "쿨타임 늘려야 할 듯"으로 9~6초·2.5초.
+// 몸으로 치는 공격과 장판은 막지 않는다. 그림은 GuardArt(그림 파일 없음), 아이콘은 직접 그린 것.
+{
+  "weapons": [
+    { "id": "lightning_shield", "circle": 1, "element": "lightning", "name": "라이트닝 실드", "icon": {"sprite": "skill_icon_lightning_shield"}, "cast_clip": "cast_lightning", "mana_cost": 0, "cast_time": 0,
+      "pattern": "spark_shield", "targeting": { "type": "none" }, "projectile": "pj_parry_bolt", "parry_projectile": "pj_charged_bolt",
+      "max_level": 8,
+      "base": { "radius": 44, "parry_extend": 0.22, "parry_cooldown": 2.5, "turn_rate": 540, "knockback": 26, "pierce": 1,
+                "bolt_speed": 240, "bolt_range": 240, "wander_angle": 60 },
+      "levels": {
+        "damage":      [36, 44, 53, 64, 77, 92, 110, 132],
+        "bolt_count":  [6, 6, 7, 7, 8, 8, 9, 10],
+        "cooldown":    [9, 8.6, 8.2, 7.8, 7.4, 7, 6.5, 6],
+        "bolt_damage": [10, 11, 12, 13, 15, 17, 19, 22],
+        "window":      [0.4, 0.4, 0.42, 0.44, 0.46, 0.48, 0.5, 0.55] } }
+  ],
+  "projectiles": [
+    { "id": "pj_parry_bolt",
+      "radius": 10, "speed": 900, "turn_rate": 0, "range": 700, "blocked_by_obstacles": true, "pierce": 1,
+      "hit_effect": "fx_lightning_arc_hit",
+      "light": { "fx": "arcs", "color": [150, 190, 255], "radius": 120, "intensity": 0.6, "height": 30 } }
+  ]
+}

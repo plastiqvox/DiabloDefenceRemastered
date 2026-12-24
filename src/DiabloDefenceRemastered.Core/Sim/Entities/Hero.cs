@@ -68,6 +68,11 @@ public struct WeaponSlots
     public const int SlotCount = 8;
     /// <summary>스킬 줄 최대 칸 수(키 Q W E R).</summary>
     public const int ActiveSlots = 4;
+    /// <summary>
+    /// 방어 칸(2026-12-24 — 방어 키 C, <c>HeroGuard</c>). 그릇의 마지막 자리라 스킬 줄(최대 4)과 겹치지 않고, 짐·해시·레벨업·피해 집계는 무기 칸 그대로 이어진다.
+    /// 스킬을 세거나 고르는 곳은 이 자리를 뺀다(<c>i &lt; GuardSlot</c>).
+    /// </summary>
+    public const int GuardSlot = SlotCount - 1;
     private WeaponSlot _e0;
 }
 

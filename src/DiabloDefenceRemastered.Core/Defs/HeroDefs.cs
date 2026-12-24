@@ -20,6 +20,8 @@ public sealed record HeroClassDef : IDef
     /// <summary><c>rules.hero.stats</c> 덮어쓰기(키별).</summary>
     public IReadOnlyDictionary<StatKey, float> Stats { get; init; } = new Dictionary<StatKey, float>();
     public required IReadOnlyList<DefRef<WeaponDef>> StartWeapons { get; init; }
+    /// <summary>처음부터 방어 칸에 끼우는 방패(2026-12-24). 없으면 카드로 얻을 때까지 방어 키가 비어 있다.</summary>
+    public DefRef<WeaponDef>? StartGuard { get; init; }
     /// <summary>특성 = 레벨 없고 슬롯을 안 쓰는 패시브(<c>trait: true</c>, v0.6.1 — 직업 형을 고치지 않고 특성 둘·<c>on_acquire</c>·직업 전용 패시브를 쓴다).</summary>
     public IReadOnlyList<DefRef<PassiveDef>> Traits { get; init; } = [];
     /// <summary>

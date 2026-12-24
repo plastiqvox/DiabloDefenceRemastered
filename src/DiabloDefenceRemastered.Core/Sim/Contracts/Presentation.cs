@@ -120,6 +120,8 @@ public enum CueKind : byte
     SwampRise, SwampStep,
     /// <summary>뿜어낸 알이 바닥에 떨어짐 / 알에서 벌레가 나오기 시작함 / 알이 맞았지만 버팀 / 깨기 전에 알이 터짐. Subject = 알 속 적의 EnemyDef.</summary>
     EggLanded, EggHatched, EggHit, EggBurst,
+    /// <summary>프로스트 실드가 한 번 막음 / 마지막 한 번을 막고 터짐 / 라이트닝 실드가 탄을 받아침. Subject = 방패 WeaponDef, Pos = 주인공(Parry 는 받아친 자리), Source = 때리거나 쏜 적.</summary>
+    ShieldHold, ShieldShatter, Parry,
 }
 
 /// <summary>
@@ -132,7 +134,7 @@ public readonly record struct CueEvent(int Tick, CueKind Kind, Vector2 Pos, IDef
 /// <summary>실제 이동·충돌로 확정된 번개 경로. 프레임 사이의 튕김도 표시 쪽에 전달한다.</summary>
 public readonly record struct ProjectileTrace(int Tick, EntityId Id, ProjectileDef Def, Vector2 From, Vector2 To, bool Turn, bool End, int Level = 1)
 {
-    public static bool Tracks(Projectile p) => p.Faction == Faction.Hero && p.Def.Id is "pj_lightning" or "pj_chain_lightning" or "pj_charged_bolt" or "pj_sentry_bolt";
+    public static bool Tracks(Projectile p) => p.Faction == Faction.Hero && p.Def.Id is "pj_lightning" or "pj_chain_lightning" or "pj_charged_bolt" or "pj_sentry_bolt" or "pj_parry_bolt";
 }
 
 /// <summary>날아가는 투사체가 적 하나를 지진 순간(<c>ProjectileDef.Zap</c>). 자리는 모두 바닥 좌표.</summary>

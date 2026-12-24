@@ -24,6 +24,16 @@
     "generator": "built-in imagegen"
   },
   {
+    "id": "frost_shield",
+    "source": "icon_shields.mjs",
+    "generator": "code (2026-12-24, 금 간 얼음 방패 그리기 — 이미지 생성 없음)"
+  },
+  {
+    "id": "lightning_shield",
+    "source": "icon_shields.mjs",
+    "generator": "code (2026-12-24, 전류로 된 방패와 되돌아가는 번개 그리기 — 이미지 생성 없음)"
+  },
+  {
     "id": "lightning_sentry",
     "source": "icon_sentry.mjs",
     "generator": "code (2026-12-24, 구체 셋과 전류 세 줄 그리기 — 이미지 생성 없음)"

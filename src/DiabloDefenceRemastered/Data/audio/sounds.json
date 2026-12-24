@@ -41,6 +41,13 @@
     {"id": "snd_cold_blast_break", "files": ["own/sound/ossuary/cold_blast_break.wav"], "category": "weapon_hit", "volume": 0.98, "min_interval": 0.09, "max_instances": 3, "pitch_jitter": 0.05},
     {"id": "snd_cold_spike_lance", "files": ["own/sound/ossuary/cold_spike_lance.wav"], "category": "weapon_fire", "volume": 0.82},
     {"id": "snd_cold_spike_rise", "files": ["own/sound/ossuary/cold_spike_rise.wav"], "category": "weapon_hit", "volume": 1.33, "min_interval": 0.09, "max_instances": 3, "pitch_jitter": 0.05},
+    // 방패. 얼음판이 돋는 소리·막는 소리·깨지는 소리는 냉기 주문의 음원을 높낮이만 달리해 쓴다. 막는 소리는 높게(얇은 판), 깨지는 소리는 낮게(판이 한꺼번에).
+    // 받아침은 라이트닝 음원을 높여 짧고 날카롭게. 탄막을 이어 받아쳐도 뭉개지지 않게 간격과 겹침을 제한한다.
+    {"id": "snd_frost_shield", "files": ["own/sound/ossuary/cold_spike_rise.wav"], "category": "weapon_fire", "volume": 1.05, "pitch": 1.12},
+    {"id": "snd_shield_hold", "files": ["own/sound/ossuary/cold_blast_bounce.wav"], "category": "weapon_hit", "volume": 0.95, "pitch": 1.18, "min_interval": 0.06, "max_instances": 3, "pitch_jitter": 0.05},
+    {"id": "snd_shield_shatter", "files": ["own/sound/ossuary/cold_blast_break.wav"], "category": "weapon_hit", "volume": 1.1, "pitch": 0.9, "min_interval": 0.09, "max_instances": 2, "pitch_jitter": 0.05},
+    {"id": "snd_spark_shield", "files": ["d2/sound/chargedbolt1.wav"], "category": "weapon_fire", "volume": 0.8, "pitch": 1.1},
+    {"id": "snd_parry", "files": ["d2/sound/lightning1.wav", "d2/sound/lightning2.wav", "d2/sound/lightning3.wav"], "category": "weapon_hit", "volume": 0.95, "pitch": 1.25, "min_interval": 0.07, "max_instances": 3, "pitch_jitter": 0.05},
     // 메테오는 첫 샘플부터 낙하음을 재생한다. 착지에 맞춰 잦아들고 충돌음은 높낮이를 낮춘다.
     { "id": "snd_d2_meteor",        "files": ["own/sound/effects/meteorlaunch.wav"],  "category": "weapon_fire", "volume": 2.7 },
     { "id": "snd_d2_meteor_impact", "files": ["own/sound/effects/meteorimpact.wav"],  "category": "weapon_hit", "pitch": 0.85, "pitch_jitter": 0.05, "volume": 3.2 },

@@ -184,6 +184,9 @@ public sealed class DamageResolveSystem : ISimSystem
         }
     }
 
+    /// <summary>프로스트 실드로 막은 공격의 넉백 비율.</summary>
+    private const float HeldKnockback = 0.35f;
+
     private static void ToHero(World world, in DamageRequest r, bool bodyHit)
     {
         var hero = world.Hero;
@@ -195,11 +198,17 @@ public sealed class DamageResolveSystem : ISimSystem
             return;
         }
         var dir = r.KnockbackDir.LengthSquared() > 1e-6f ? Vector2.Normalize(r.KnockbackDir) : Vector2.Zero;
+        var held = false;
         if ((r.Flags & DamageFlags.NoDamage) == 0)
         {
             if (hero.InvulnTime > 0f && (r.Flags & DamageFlags.IgnoreInvuln) == 0) return;
+            var incoming = dir;
+            if (incoming == Vector2.Zero && world.Enemies.TryGet(r.Attacker, out var source) && Vector2.DistanceSquared(hero.Pos, source.Pos) > 1e-6f)
+                incoming = Vector2.Normalize(hero.Pos - source.Pos);
+            // 프로스트 실드(2026-12-24): 막은 공격은 피해만 조금 새고 붙잡기·냉기·저주·움찔·피격음은 없다
+            held = Weapons.HeroGuard.TryHold(world, r, -incoming, out var leak);
             // 위큰·디크레피파이(저주 — 2026-11-18): 저주 걸린 적이 주는 피해 감소
-            var incomingDamage = r.Amount * Weapons.Elements.EnemyDamageMul(world, r);
+            var incomingDamage = r.Amount * Weapons.Elements.EnemyDamageMul(world, r) * leak;
             var reduction = Math.Clamp(hero.Stats[StatKey.DamageReduction], 0f, 0.9f);
             if (!world.Options.God && reduction > 0f && incomingDamage > 0f)
             {
@@ -227,17 +236,17 @@ public sealed class DamageResolveSystem : ISimSystem
             // 방어·마나 실드·보호막을 모두 거친 피해만 점화 중인 한 곳에 귀속한다.
             if (hero.Hp > 0f && world.KindlingLamp is { } lamp && Lantern.LampRules(world) is { KindleHealPct: > 0f })
                 lamp.KindleDamage += applied;
-            if (applied > 0 && (r.Flags & DamageFlags.Grab) != 0)
+            if (applied > 0 && !held && (r.Flags & DamageFlags.Grab) != 0)
             {
                 hero.GrabTime = 1.1f;
                 world.Presentation.Cue(new CueEvent(world.Tick, CueKind.ZombieGrab, hero.Pos, null, r.Attacker));
             }
             hero.InvulnTime = world.Defs.Rules.Hero?.InvulnAfterHit ?? 0.25f;
-            hero.HitFlashTime = HitFlash;
+            if (!held) hero.HitFlashTime = HitFlash;
             // 냉기 강화(2026-11-14, 기획 9.3): 들어간 피해에만 — 피격 무적으로 버린 요청은 둔화도 없다
-            if ((r.Flags & DamageFlags.Chill) != 0 && world.Defs.Rules.Hero?.Chill is { } chill) hero.ChillTime = MathF.Max(hero.ChillTime, chill.Duration);
+            if (!held && (r.Flags & DamageFlags.Chill) != 0 && world.Defs.Rules.Hero?.Chill is { } chill) hero.ChillTime = MathF.Max(hero.ChillTime, chill.Duration);
             // 저주받은(2026-11-18): 맞으면 앰플리파이 데미지 — 다시 맞으면 시간만 새로(그림은 처음부터)
-            if ((r.Flags & DamageFlags.Amplify) != 0 && applied > 0)
+            if (!held && (r.Flags & DamageFlags.Amplify) != 0 && applied > 0)
             {
                 if (hero.AmplifyTime <= 0f) hero.AmplifyTick = world.Tick;
                 hero.AmplifyTime = Weapons.Elements.HeroAmplifyTime;
@@ -246,10 +255,7 @@ public sealed class DamageResolveSystem : ISimSystem
             if (applied > 0) world.RunStats.SafeTicks = 0;
             world.Events.Current.HeroDamaged.Add(new HeroDamaged(r.Attacker, applied, (int)MathF.Ceiling(MathF.Max(0f, hero.Hp))));
             world.Events.Current.HitLanded.Add(new HitLanded(r.Attacker, EntityId.Hero, applied));
-            var incoming = dir;
-            if (incoming == Vector2.Zero && world.Enemies.TryGet(r.Attacker, out var source) && Vector2.DistanceSquared(hero.Pos, source.Pos) > 1e-6f)
-                incoming = Vector2.Normalize(hero.Pos - source.Pos);
-            if (applied > 0 && hero.Hp > 0 && (r.Flags & (DamageFlags.Burn | DamageFlags.Poison)) == 0)
+            if (applied > 0 && !held && hero.Hp > 0 && (r.Flags & (DamageFlags.Burn | DamageFlags.Poison)) == 0)
             {
                 hero.RecoilTick = world.Tick;
                 hero.RecoilDir = incoming == Vector2.Zero ? -hero.Facing : incoming;
@@ -260,7 +266,7 @@ public sealed class DamageResolveSystem : ISimSystem
             {
                 Impact = HitImpact.Direct(r, incoming, world.HeroClass?.Sprites.Def?.BodyHeight ?? 0f, hero.Radius, element, true)
             });
-            world.Presentation.Cue(new CueEvent(world.Tick, CueKind.HeroHurt, hero.Pos, null));
+            if (!held) world.Presentation.Cue(new CueEvent(world.Tick, CueKind.HeroHurt, hero.Pos, null));
             if (bodyHit) CountHiddenHit(world, r.Attacker);
             Weapons.Procs.OnHeroHurt(world);   // 수호자: 30% 아래로 내려오면 보호막
             // 사망 연출이나 죽음 거부 이후까지 점화 안내와 이전 생의 회복량이 남지 않는다.
@@ -293,7 +299,7 @@ public sealed class DamageResolveSystem : ISimSystem
         }
         if (r.KnockbackDist > 0f && dir != Vector2.Zero)
         {
-            var dist = r.KnockbackDist * (1f + MathF.Max(KnockbackTakenFloor, hero.Stats[StatKey.KnockbackTakenPct]));
+            var dist = r.KnockbackDist * (1f + MathF.Max(KnockbackTakenFloor, hero.Stats[StatKey.KnockbackTakenPct])) * (held ? HeldKnockback : 1f);
             if (dist > 0f)
             {
                 hero.KnockbackVel = dir * (dist / KnockbackDuration);

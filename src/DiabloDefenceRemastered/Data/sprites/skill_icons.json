@@ -56,6 +56,42 @@
       ]
     },
     {
+      "id": "skill_icon_frost_shield",
+      "source": "grid",
+      "file": "own/icons/skills/frost_shield.png",
+      "sheet": [
+        56,
+        56
+      ],
+      "frame": [
+        56,
+        56
+      ],
+      "color_key": null,
+      "origin": [
+        28,
+        28
+      ]
+    },
+    {
+      "id": "skill_icon_lightning_shield",
+      "source": "grid",
+      "file": "own/icons/skills/lightning_shield.png",
+      "sheet": [
+        56,
+        56
+      ],
+      "frame": [
+        56,
+        56
+      ],
+      "color_key": null,
+      "origin": [
+        28,
+        28
+      ]
+    },
+    {
       "id": "skill_icon_lightning_sentry",
       "source": "grid",
       "file": "own/icons/skills/lightning_sentry.png",

@@ -11,6 +11,7 @@
       "look": "lt",
       "stats": {},                                            // rules.hero.stats 덮어쓰기 — 기본값이 마법사 값이라 비어 있음
       "start_weapons": [],                                    // 2026-11-28 사용자 "처음부터 자동 스킬을 주지 않도록" — 주문 없이 시작 마법서에서 서클 1 주문 하나를 고름(2026-11-29 자동 스킬은 없앰)
+      "start_guard": "frost_shield",                          // 2026-12-24 방어 키(C) — 처음부터 하나 끼고 시작해 버튼이 빈 적이 없게. 다른 방패는 카드로 바꿈
       "traits": ["trait_arcane_affinity"] }                   // 특성 = trait 패시브(passives.json)
   ]
 }

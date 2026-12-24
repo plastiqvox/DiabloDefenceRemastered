@@ -43,6 +43,28 @@
       ]
     },
     {
+      "id": "frost_shield",
+      "kind": "spell",
+      "name": "프로스트 실드",
+      "source_size": 896,
+      "logical_size": 56,
+      "high_size": 224,
+      "low_sha256": "73DF627D819D9494033E78E22F7E041D797B8C22325EC19E4D6635C628FE6BA6",
+      "high_sha256": "8DBD213F89F0A316E05BFF601FE8A56DECFE3105E641F35D137B5E1144FB788D",
+      "source_script": "icon_shields.mjs"
+    },
+    {
+      "id": "lightning_shield",
+      "kind": "spell",
+      "name": "라이트닝 실드",
+      "source_size": 896,
+      "logical_size": 56,
+      "high_size": 224,
+      "low_sha256": "21787398F11A3B2C16000B1E2B6ECEC73F4D74AF733C299DF8071A8890EBC6FC",
+      "high_sha256": "139340F26E4A251FC8AF48799EF407199D56C5E668D5FEDD51204F3D9D1D4680",
+      "source_script": "icon_shields.mjs"
+    },
+    {
       "id": "lightning_sentry",
       "kind": "spell",
       "name": "라이트닝 센트리",

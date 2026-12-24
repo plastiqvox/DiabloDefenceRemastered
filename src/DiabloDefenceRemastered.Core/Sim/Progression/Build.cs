@@ -22,11 +22,11 @@ internal static class Build
     /// <summary>스킬 줄 칸 수(키 Q W E R 상한).</summary>
     public static int ActiveCap(Hero hero) => Math.Clamp(hero.WeaponSlotsOpen, 0, WeaponSlots.ActiveSlots);
 
-    /// <summary>스킬 줄에 든 키 주문 수.</summary>
+    /// <summary>스킬 줄에 든 키 주문 수(방어 칸의 방패는 세지 않음).</summary>
     public static int SkillCount(Hero hero)
     {
         var n = 0;
-        for (var i = 0; i < WeaponSlots.SlotCount; i++) if (!hero.Weapons[i].IsEmpty) n++;
+        for (var i = 0; i < WeaponSlots.GuardSlot; i++) if (!hero.Weapons[i].IsEmpty) n++;
         return n;
     }
 
@@ -50,10 +50,11 @@ internal static class Build
     /// </summary>
     public static int FirstEmptyWeapon(Hero hero, WeaponDef w)
     {
+        if (w.Guard) return WeaponSlots.GuardSlot;
         if (RowFull(hero)) return -1;
         var from = 0;
-        for (var i = 0; i < WeaponSlots.SlotCount; i++) if (!hero.Weapons[i].IsEmpty) from = i + 1;
-        for (var i = from; i < WeaponSlots.SlotCount; i++) if (hero.Weapons[i].IsEmpty) return i;
+        for (var i = 0; i < WeaponSlots.GuardSlot; i++) if (!hero.Weapons[i].IsEmpty) from = i + 1;
+        for (var i = from; i < WeaponSlots.GuardSlot; i++) if (hero.Weapons[i].IsEmpty) return i;
         for (var i = 0; i < from; i++) if (hero.Weapons[i].IsEmpty) return i;
         return -1;
     }
@@ -65,6 +66,9 @@ internal static class Build
             if (hero.Passives[i].IsEmpty) return i;
         return -1;
     }
+
+    /// <summary>방패를 새로 끼울 때의 레벨 — 지금 방패의 레벨을 잇는다. 1레벨로 돌아가면 다른 방패를 써 볼 수가 없다.</summary>
+    private static int GuardLevel(Hero hero, WeaponDef w) => Math.Clamp(hero.Weapons[WeaponSlots.GuardSlot].Level, 1, Math.Max(1, w.MaxLevel));
 
     public static int WeaponSlotOf(Hero hero, string id)
     {
@@ -175,18 +179,24 @@ internal static class Build
         return cap;
     }
 
-    /// <summary>무기 카드 후보(마법서·레벨업 공통). <paramref name="circleCap"/> = 새 주문 서클 상한(null 이면 지금 방 — <see cref="CircleCap(World)"/>).</summary>
+    /// <summary>방패 카드의 가중 배율 — 방어 칸은 하나뿐이라 주문 카드보다 드물게 나온다(2026-12-24).</summary>
+    public const float GuardWeight = 0.6f;
+
+    /// <summary>
+    /// 무기 카드 후보(마법서·레벨업 공통). <paramref name="circleCap"/> = 새 주문 서클 상한(null 이면 지금 방 — <see cref="CircleCap(World)"/>).
+    /// 가진 방패의 강화와 다른 방패(고르면 방어 칸을 바꿈 — 레벨 유지)도 <see cref="GuardWeight"/> 로 섞는다.
+    /// </summary>
     public static void WeaponCandidates(World world, List<Candidate> list, float owned, float fresh, int? circleCap = null)
     {
         var hero = world.Hero;
         for (var i = 0; i < WeaponSlots.SlotCount; i++)
-            if (Upgradable(hero.Weapons[i])) list.Add(new Candidate(CardKind.WeaponUpgrade, hero.Weapons[i].Def!.Id, owned));
+            if (Upgradable(hero.Weapons[i])) list.Add(new Candidate(CardKind.WeaponUpgrade, hero.Weapons[i].Def!.Id, i == WeaponSlots.GuardSlot ? owned * GuardWeight : owned));
         // 줄이 꽉 차도 낸다 — 고르면 교체(2026-11-15). 그 줄 칸이 0 이면 안 냄
         var cap = circleCap ?? CircleCap(world);
         foreach (var w in world.Defs.Weapons.All)
             if (Selectable(world, w) && w.Circle <= cap && MetaProgress.SpellOpen(world, w) && WeaponSlotOf(hero, w.Id) < 0 && (!w.MetaLocked || MetaProgress.Unlocked(world, w.Id))
-                && ActiveCap(hero) > 0)
-                list.Add(new Candidate(CardKind.NewWeapon, w.Id, fresh));
+                && (w.Guard || ActiveCap(hero) > 0))
+                list.Add(new Candidate(CardKind.NewWeapon, w.Id, w.Guard ? fresh * GuardWeight : fresh));
     }
 
     // ── 교체(2026-11-15 "꽉 차면 교체") ─────────────────────────────
@@ -194,7 +204,7 @@ internal static class Build
     /// <summary>카드 <paramref name="card"/> 를 받으려면 버릴 칸을 골라야 하나(새 무기·패시브이고 그 줄이 꽉 참).</summary>
     public static bool NeedsReplace(World world, LevelUpCard card) => card.Kind switch
     {
-        CardKind.NewWeapon => world.Defs.Weapons.TryGet(card.Id, out _) && RowFull(world.Hero),
+        CardKind.NewWeapon => world.Defs.Weapons.TryGet(card.Id, out var w) && !w.Guard && RowFull(world.Hero),   // 방패는 묻지 않고 바꾼다(레벨이 그대로라 잃는 것이 없음)
         CardKind.NewPassive => PassiveRowFull(world.Hero),
         _ => false,
     };
@@ -209,7 +219,7 @@ internal static class Build
         var list = new List<ReplaceTarget>();
         if (card.Kind == CardKind.NewWeapon && world.Defs.Weapons.TryGet(card.Id, out _))
         {
-            for (var i = 0; i < WeaponSlots.SlotCount; i++)
+            for (var i = 0; i < WeaponSlots.GuardSlot; i++)
                 if (!hero.Weapons[i].IsEmpty) list.Add(new ReplaceTarget(false, i));
             return list;
         }
@@ -287,7 +297,7 @@ internal static class Build
                 var w = defs.Weapons.Get(c.Id);
                 var slot = WeaponSlotOf(hero, c.Id);
                 var from = slot >= 0 ? hero.Weapons[slot].Level : 0;
-                var to = Math.Min(w.MaxLevel, from + levels);
+                var to = w.Guard && slot < 0 ? GuardLevel(hero, w) : Math.Min(w.MaxLevel, from + levels);
                 return new LevelUpCard(c.Kind, w.Id, w.Name, w.Icon, from, to, WeaponLines(world, w, from, to));
             }
             case CardKind.NewPassive:
@@ -339,6 +349,14 @@ internal static class Build
         var labels = world.Defs.Rules.LevelUp?.StatLabels;
         // 새 무기 카드: 서클·대가 한 줄(2026-11-17 서클 — 고를 때 높은 서클의 마나를 보고 견주게) + 1레벨 피해·쿨(2026-11-28 UI 리뷰 — 새 주문 카드에 무엇을 하는지 수치가 없었다).
         // 수치는 HUD 스킬 설명과 같은 실제 값(WeaponStats.Resolve — 지금 능력치 반영)
+        if (from <= 0 && w.Guard)
+        {
+            var held = world.Hero.Weapons[WeaponSlots.GuardSlot].Def;
+            var guard = new List<string>(4) { held is null ? $"방어 [C] · {ElementName(w.Element)}" : $"방어 [C] · {held.Name} 대신 · Lv {to} 유지" };
+            foreach (var (key, column) in w.Levels)
+                if (guard.Count < 4 && labels is not null && labels.TryGetValue(key, out var gl) && to - 1 < column.Length) guard.Add($"{gl.Label} {Num(column[to - 1], gl)}");
+            return guard;
+        }
         if (from <= 0)
         {
             var meta = $"서클 {w.Circle} · {ElementName(w.Element)} · 마나 {WeaponStats.ManaCost(w, world.Hero.Stats).ToString("0.#", CultureInfo.InvariantCulture)}";
@@ -457,7 +475,9 @@ internal static class Build
                 var def = world.Defs.Weapons.Get(card.Id);
                 var i = FirstEmptyWeapon(hero, def);
                 if (i < 0) return;
-                hero.Weapons[i] = new WeaponSlot { Def = def, Level = 1, AcquiredTick = world.Tick, MaxedAtTick = def.MaxLevel <= 1 ? MaxedStamp(world) : -1 };
+                var level = def.Guard ? GuardLevel(hero, def) : 1;
+                if (def.Guard && !hero.Weapons[i].IsEmpty) Discard(world, new ReplaceTarget(false, i));
+                hero.Weapons[i] = new WeaponSlot { Def = def, Level = level, AcquiredTick = world.Tick, MaxedAtTick = def.MaxLevel <= level ? MaxedStamp(world) : -1 };
                 break;
             }
             case CardKind.WeaponUpgrade:

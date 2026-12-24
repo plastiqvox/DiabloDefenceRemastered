@@ -98,10 +98,12 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
         var command = Decide(world);
         if (ShouldDrink(world)) command = command with { Buttons = command.Buttons | CommandButtons.Drink };
         if (ShouldDrinkMana(world)) command = command with { Buttons = command.Buttons | CommandButtons.DrinkMana };
+        var guard = ShouldGuard(world);
+        if (guard) command = command with { Buttons = command.Buttons | CommandButtons.Guard };
         // 2026-11-29 소프트 타깃: 달아나며 싸워 바라보는 쪽이 적 반대라, 조준은 가장 가까운 적 쪽(사람의 오른쪽 스틱 자리)
         var aim = NearestEnemyDir(world, out var distanceSq);
         var escape = WarningEscape(world);
-        if (ShouldBlink(world, escape, out var blink))
+        if (!guard && ShouldBlink(world, escape, out var blink))
             return command with { Aim = aim, Move = blink, Buttons = command.Buttons | CommandButtons.Blink };
         if (escape.Dir != Vector2.Zero) command = command with { Move = escape.Dir };
         if (ShouldSprint(world, command.Move, escape, aim, distanceSq))
@@ -257,6 +259,29 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
     /// <summary>임박한 선·원 예고, 접근하는 탄, 저체력 포위 순으로 대시한다.</summary>
     public static bool ShouldBlink(World world, out Vector2 dir) => ShouldBlink(world, WarningEscape(world), out dir);
 
+    /// <summary>방패(2026-12-24): 라이트닝 실드는 탄이 닿기 직전, 프로스트 실드는 적이 붙었거나 탄이 곧 닿을 때.</summary>
+    private static bool ShouldGuard(World world)
+    {
+        var hero = world.Hero;
+        if (world.Outcome != RunOutcome.Running || hero.BlinkInvulnTime > 0f || !Weapons.HeroGuard.Ready(hero)) return false;
+        var spark = hero.Weapons[WeaponSlots.GuardSlot].Def!.Pattern == Weapons.SparkShieldPattern.Name;
+        foreach (var p in world.Projectiles.Items)
+        {
+            if (p.Removed || p.Faction != Faction.Enemy || p.Motion == MotionKind.Orbit) continue;
+            var r = hero.Pos - p.Pos;
+            var speed = p.Vel.Length();
+            if (speed < 1f || Vector2.Dot(p.Vel, r) <= 0f) continue;
+            var dir = p.Vel / speed;
+            var along = Vector2.Dot(r, dir);
+            if (along / speed > (spark ? 0.2f : 0.35f)) continue;
+            if ((r - dir * along).Length() < p.Radius + (p.Def.HeroHitRadius ?? hero.Radius) + BlinkBulletMargin) return true;
+        }
+        if (spark) return false;
+        foreach (var e in world.Enemies.Items)
+            if (!e.Removed && e.IsAlive && Vector2.DistanceSquared(e.Pos, hero.Pos) < 70f * 70f) return true;
+        return false;
+    }
+
     private static bool ShouldBlink(World world, Escape escape, out Vector2 dir)
     {
         dir = Vector2.Zero;
@@ -273,6 +298,7 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
         foreach (var p in world.Projectiles.Items)
         {
             if (p.Removed || p.Faction != Faction.Enemy || p.Motion == MotionKind.Orbit) continue;
+            if (Weapons.HeroGuard.Parrying(hero)) break;   // 받아치는 중 — 피하면 놓친다
             var r = hero.Pos - p.Pos;
             var v = p.Vel;
             var vv = v.LengthSquared();
@@ -328,8 +354,7 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
         if (world.Defs.Rules.Hero?.Potions is not { } potions || hero.Dead || world.Outcome != RunOutcome.Running) return false;
         var max = hero.Stats[StatKey.MaxMana];
         if (max <= 0f || hero.ManaHeal.Active || hero.ManaPotions + hero.RejuvPotions <= 0 || hero.Mana >= max * potions.BotManaThreshold) return false;
-        for (var i = 0; i < WeaponSlots.SlotCount; i++) if (!hero.Weapons[i].IsEmpty) return true;
-        return false;
+        return Progression.Build.SkillCount(hero) > 0;
     }
 
     private PlayerCommand Decide(World world)
@@ -431,6 +456,7 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
         if (kind is CardKind.NewPassive or CardKind.PassiveUpgrade) return (5, 0);
         if (kind is not (CardKind.NewWeapon or CardKind.WeaponUpgrade)) return (6, 0);
         var circle = _world is { } world && world.Defs.Weapons.TryGet(id, out var def) ? def.Circle : 1;
+        if (_world is { } at && at.Defs.Weapons.TryGet(id, out var guard) && guard.Guard) return kind == CardKind.WeaponUpgrade ? (4, 0) : (6, 0);
         if (kind == CardKind.WeaponUpgrade)
         {
             if (IsEvolutionMaterial(id)) return (0, -circle);
@@ -460,7 +486,7 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
         var lowHealth = hero.Hp < hero.MaxHp * .6f;
         var lowMana = LowMana(world);
         var elements = 0;
-        for (var i = 0; i < WeaponSlots.SlotCount; i++)
+        for (var i = 0; i < WeaponSlots.GuardSlot; i++)
             if (hero.Weapons[i].Def is { } spell) elements |= 1 << (int)spell.Element;
         bool Has(Element element) => (elements & (1 << (int)element)) != 0;
         var score = card.Id switch
@@ -837,7 +863,7 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
     private static bool TomeUseful(Hero hero)
     {
         var owned = 0;
-        for (var i = 0; i < WeaponSlots.SlotCount; i++)
+        for (var i = 0; i < WeaponSlots.GuardSlot; i++)
         {
             var w = hero.Weapons[i];
             if (w.IsEmpty) continue;

@@ -3,6 +3,7 @@
 //          연기는 뒤를 가려 어둡게 한다 — 어두운 살이 있어야 심이 뜨겁게 보인다. 나아가는 구체는 연기가 뒤로 끌린다.
 //  Beam  = 구체에서 뻗는 방전. 점마다 줄기까지의 거리로 밝기를 셈해 굵은 심·감긴 가닥·번짐이 이어진다. 식으면 구슬처럼 끊기고 옅은 연기가 남는다.
 //  Shard = 떠올라 도는 돌조각(정점 색).   Floor = 구체 밑 바닥을 기는 전류.
+//  Shell = 라이트닝 실드. 몸을 감싼 막의 앞뒤 반쪽을 따로 그린다. 속은 비워 주인공이 보이고, 겉을 따라 전류가 끊기며 긴다.
 //  Wave  = 노바. 바닥에서 솟은 연기 둑이 고리로 밀려 나간다. 화소마다 높이를 위에서 아래로 훑고(LAYERS), 지나간 바닥에는 전류가 긴다.
 // 정점: Pos = 화면에 놓인 월드 px + 서 있는 바닥 y / 4096. 출력은 모두 미리 곱한 알파(빛만 더할 때 a = 0).
 #if OPENGL
@@ -364,6 +365,45 @@ float4 WavePS(VSOut i) : COLOR0
     return float4(col, 1.0 - through);
 }
 
+// ── 전기 막 ──────────────────────────────────────────
+// A = 자리(반지름 배) xy, 씨앗, 앞(+1)·뒤(−1) 반쪽 · B = 달아오름, 세기, 받아친 뒤 초(음수 = 없음), 시간 · C = 받아친 쪽(보는 좌표)
+float4 ShellPS(VSOut i) : COLOR0
+{
+    ClipFront(i.World);
+    float seed = i.A.z, side = i.A.w, heat = i.B.x, power = i.B.y, since = i.B.z, time = i.B.w;
+    // 둘레는 아주 조금만 일렁인다. 크게 일그러뜨리면 구겨진 비닐로 보인다
+    float3 warp = Noise(float3(i.A.xy * 0.16, seed + time * 0.8)) - 0.5;
+    float2 s = i.A.xy * (1.0 + 0.16 * warp.r);
+    float rr = dot(s, s), r = sqrt(rr);
+    float inside = 1.0 - smoothstep(0.96, 1.02, r);
+    float3 p = float3(s, sqrt(max(0.0, 1.0 - rr)) * side);
+    float turn = time * 3.4 + seed * 9.0;
+    // 굵은 전류 두 겹. 가장자리에서는 구면이 눌려 줄이 한데 몰리므로 미리 지우고, 몸 앞은 옅게 해 주인공이 보이게 한다
+    float arcs = Spark(p * 1.05, turn, seed + 0.13, time * 13.0) + 0.7 * Spark(p * 1.75, -turn * 0.8, seed + 0.51, time * 17.0 + 0.4);
+    arcs *= (1.0 - smoothstep(0.80, 0.97, r)) * lerp(side > 0.0 ? 0.55 : 0.8, 1.15, smoothstep(0.15, 0.75, r));
+    // 받아친 자리에서 막을 타고 퍼지는 물결
+    float far = acos(clamp(dot(p, i.C.xyz), -1.0, 1.0));
+    float on = step(0.0, since);
+    float ripple = on * exp(-pow((far - 7.0 * since) / 0.34, 2.0)) * exp(-7.0 * since);
+    float struck = on * exp(-far * far * 3.5) * exp(-10.0 * since);
+    // 막: 가장자리로 갈수록 짙어지는 폭풍 연기 자락. 찢긴 틈이 돌아가며 이어진 테두리로 읽히지 않는다
+    float3 q = Swirl(p, turn * 0.7);
+    float3 n = Noise(q * 0.34 + float3(seed, time * 0.5, seed * 2.3)), m = Noise(q * float3(0.95, 0.7, 0.95) + seed + 0.37);
+    float v = dot(n, float3(0.46, 0.34, 0.20)) * 0.68 + dot(m, float3(0.4, 0.4, 0.2)) * 0.32;
+    float rim = smoothstep(0.52, 0.93, r) * (1.0 - smoothstep(0.93, 1.13, r + 0.20 * (m.g - 0.5)));
+    float rag = smoothstep(0.445, 0.60, v + 0.07 * (ripple + struck));
+    float veil = rag * rim, lit = saturate((m.r - 0.36) * 2.6);          // 자락의 볼과 등
+    float back = side > 0.0 ? 1.0 : 0.6;
+    float live = arcs * (0.62 + 0.85 * heat + 1.9 * ripple + 1.8 * struck);
+    float3 col = lerp(Blue, 1.0, saturate(live * 0.8)) * live * 1.35;
+    col += veil * (Soot * 1.2 + lerp(Deep, Blue, lit * 0.75) * lit * (0.60 + 1.0 * heat));
+    col += (Blue * (ripple * 0.42 + struck * 0.75) + Deep * 0.10) * inside * lerp(0.35, 1.0, rr);
+    float dim = saturate(0.62 * veil * (1.0 - 0.6 * lit) + 0.10 * inside * rr);
+    float2 edge = saturate((1.5 - abs(i.A.xy)) * 4.0);
+    return float4(col * back, dim) * power * edge.x * edge.y;
+}
+
+technique Shell { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL ShellPS(); } }
 technique Wave { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL WavePS(); } }
 technique Orb { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL OrbPS(); } }
 technique Beam { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL BeamPS(); } }

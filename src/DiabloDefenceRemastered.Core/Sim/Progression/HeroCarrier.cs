@@ -89,6 +89,7 @@ public sealed class HeroCarrier : IHeroCarry
         for (var i = 0; i < WeaponSlots.SlotCount; i++)
         {
             var c = i < carry.Weapons.Count ? carry.Weapons[i] : default;
+            if (string.IsNullOrEmpty(c.Id) && i == WeaponSlots.GuardSlot) continue;   // 방패가 생기기 전(2026-12-24)의 이어 하기 저장 — 주인공을 만들 때 끼운 시작 방패를 그대로 쓴다
             if (string.IsNullOrEmpty(c.Id)) { hero.Weapons[i] = new WeaponSlot { MaxedAtTick = -1 }; continue; }
             var def = defs.Weapons.Get(c.Id);
             var max = c.Evolved || def.BaseWeapon is not null || c.Level >= def.MaxLevel;
