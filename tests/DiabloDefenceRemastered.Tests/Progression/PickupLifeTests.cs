@@ -31,6 +31,42 @@ public class PickupLifeTests
         for (var i = 0; i < (int)(seconds * World.TicksPerSecond); i++) sys.Tick(w);
     }
 
+    [Theory]
+    [InlineData(PickupKind.PotionStack)]
+    [InlineData(PickupKind.ManaPotionStack)]
+    [InlineData(PickupKind.RejuvPotionStack)]
+    public void Potion_FallsAndLandsOnceOnTheAnimationFrames(PickupKind kind)
+    {
+        var w = CombatKit.World(configure: b => b.WithPresentation()).World;
+        var pos = w.Hero.Pos + new Vector2(200f, 0f);
+        var bottle = w.Defs.Pickups.Get("t_potion") with { Kind = kind };
+        w.Spawner.SpawnPickup(new PickupSpawn(bottle, pos));
+        var sys = new PickupsSystem();
+        var stages = new List<(int, CueKind)>();
+        for (var frame = 0; frame <= 60; frame++)
+        {
+            if (frame > 0) sys.Tick(w);
+            foreach (var cue in w.Presentation.Cues.AsSpan())
+                if (ReferenceEquals(cue.Subject, bottle)) stages.Add((frame, cue.Kind));
+            w.Presentation.Clear();
+        }
+        Assert.Equal([(0, CueKind.PickupDropped), (16, CueKind.PotionFalling), (36, CueKind.PotionLanded)], stages);
+    }
+
+    [Fact]
+    public void Potion_CollectedInFlightDoesNotClinkOnTheGround()
+    {
+        var w = CombatKit.World(configure: b => b.WithPresentation()).World;
+        w.Hero.Potions = 0;
+        var p = CombatKit.Drop(w, "t_potion", w.Hero.Pos + new Vector2(200f, 0f));
+        Run(w, 0.4f);
+        p.Pos = w.Hero.Pos;
+        Run(w, 0.5f);
+        Assert.Equal(1, w.Hero.Potions);
+        Assert.Equal([CueKind.PickupDropped, CueKind.PotionFalling, CueKind.PickupCollected],
+            w.Presentation.Cues.AsSpan().ToArray().Select(c => c.Kind));
+    }
+
     [Fact]
     public void Potion_VanishesAfterLife_SurgeWithoutLifeStays()
     {

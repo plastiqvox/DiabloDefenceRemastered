@@ -219,13 +219,13 @@
     },
     {
       "path": "own/sound/ossuary/drink1.wav",
-      "samples": 25584,
+      "samples": 26988,
       "rate": 44100,
       "channels": 1
     },
     {
       "path": "own/sound/ossuary/drink2.wav",
-      "samples": 28224,
+      "samples": 26533,
       "rate": 44100,
       "channels": 1
     },

@@ -161,7 +161,13 @@ public sealed class AudioDataValidator : IDataValidator
             Sound(v.PhaseVoice, $"{p}.phase_voice");
             foreach (var (key, line) in v.Dialogue) Sound(line, $"{p}.dialogue.{key}");
         }
-        foreach (var (k, v) in Sorted(b.Pickups)) { var p = $"{root}.pickups.{k}"; Target(k, defs.Pickups, "획득물", p); Sound(v.Collect, $"{p}.collect"); Sound(v.Drop, $"{p}.drop"); }
+        foreach (var (k, v) in Sorted(b.Pickups))
+        {
+            var p = $"{root}.pickups.{k}";
+            Target(k, defs.Pickups, "획득물", p);
+            Sound(v.Collect, $"{p}.collect"); Sound(v.Drop, $"{p}.drop");
+            Sound(v.Fall, $"{p}.fall"); Sound(v.Land, $"{p}.land");
+        }
         foreach (var (k, v) in Sorted(b.Hero)) { var p = $"{root}.hero.{k}"; Target(k, defs.HeroClasses, "직업", p); Sound(v.Hurt, $"{p}.hurt"); Sound(v.Death, $"{p}.death"); }
         foreach (var (k, v) in Sorted(b.Rewards)) { var p = $"{root}.rewards.{k}"; Target(k, defs.Rewards, "보상", p); Sound(v.Collect, $"{p}.collect"); Sound(v.Open, $"{p}.open"); }
         foreach (var (k, v) in Sorted(b.Ui))

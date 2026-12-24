@@ -776,6 +776,24 @@
       "channels": 1
     },
     {
+      "path": "own/sound/effects/potion_cork.wav",
+      "samples": 12753,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/potion_glass.wav",
+      "samples": 21080,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/potion_slosh.wav",
+      "samples": 14393,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
       "path": "own/sound/effects/rally_armor.wav",
       "samples": 49216,
       "rate": 44100,

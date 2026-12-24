@@ -7,7 +7,7 @@
     {"id": "snd_torch_low", "files": ["own/sound/ossuary/torch_low1.wav", "own/sound/ossuary/torch_low2.wav"], "category": "ambient", "volume": 0.145, "loop": true, "hear_radius": 200},
     {"id": "snd_coffin_knock", "files": ["own/sound/ossuary/coffin_knock1.wav", "own/sound/ossuary/coffin_knock2.wav", "own/sound/ossuary/coffin_knock3.wav"], "category": "ambient", "volume": 0.36, "min_interval": 24, "max_instances": 1},
     {"id": "snd_bone_step", "files": ["own/sound/ossuary/bone_step1.wav", "own/sound/ossuary/bone_step2.wav", "own/sound/ossuary/bone_step3.wav"], "category": "ambient", "volume": 0.22, "min_interval": 0.6, "max_instances": 1},
-    {"id": "snd_drink", "files": ["own/sound/ossuary/drink1.wav", "own/sound/ossuary/drink2.wav"], "category": "ui", "volume": 0.76},
+    {"id": "snd_drink", "files": ["own/sound/ossuary/drink1.wav", "own/sound/ossuary/drink2.wav"], "category": "ui", "volume": 0.71, "max_instances": 2},
     {"id": "snd_shard_gain", "files": ["own/sound/ossuary/shard_gain1.wav", "own/sound/ossuary/shard_gain2.wav"], "category": "ui", "volume": 0.76},
     {"id": "snd_passive_seal", "files": ["own/sound/ossuary/passive_seal1.wav", "own/sound/ossuary/passive_seal2.wav"], "category": "ui", "volume": 0.71},
     // 무기 발사(발동 한 번에 하나, 기획 12.7)
@@ -325,7 +325,10 @@
     { "id": "snd_gem",     "files": ["own/sound/effects/item_gem.wav"], "category": "pickup", "volume": 0.4, "min_interval": 0.06 },
     { "id": "snd_gold",    "files": ["own/sound/effects/item_gold.wav"],    "category": "pickup" },
     { "id": "snd_invpot",  "files": ["own/sound/effects/item_potionui.wav"],  "category": "pickup" },
-    { "id": "snd_flippot", "files": ["own/sound/effects/item_flippy.wav"], "category": "pickup" },
+    // 여러 병이 한꺼번에 떨어져도 같은 단계의 소리는 한 번만 낸다. 책은 기존 snd_flipbook 을 쓴다.
+    { "id": "snd_flippot", "files": ["own/sound/effects/potion_cork.wav"], "category": "pickup", "volume": 1.05, "min_interval": 0.12, "max_instances": 2, "pitch_jitter": 0.04 },
+    { "id": "snd_potion_fall", "files": ["own/sound/effects/potion_slosh.wav"], "category": "pickup", "volume": 0.97, "min_interval": 0.12, "max_instances": 2, "pitch_jitter": 0.025 },
+    { "id": "snd_potion_land", "files": ["own/sound/effects/potion_glass.wav"], "category": "pickup", "volume": 0.99, "min_interval": 0.12, "max_instances": 2, "pitch_jitter": 0.035 },
     { "id": "snd_invbook", "files": ["own/sound/effects/item_book.wav"], "category": "pickup" },
 
     // 메뉴와 전투 알림.

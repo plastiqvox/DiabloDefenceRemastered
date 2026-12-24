@@ -886,6 +886,21 @@
       ]
     },
     {
+      "path": "own/sound/effects/potion_cork.wav",
+      "generation_id": "A1ESJ8tUytz1mjXh7y18",
+      "sha256": "4164de3a234a188d712e661fa701690389953af0aaf5461b95b57536dcbac13f"
+    },
+    {
+      "path": "own/sound/effects/potion_glass.wav",
+      "generation_id": "7O5VMMyEdh7ommXt0nlI",
+      "sha256": "2c69e1b2e47ac3b1a3dd16bff4c77518d0649c4843df0f7f650d432b23da0309"
+    },
+    {
+      "path": "own/sound/effects/potion_slosh.wav",
+      "generation_id": "vyNn69O3igK1bVN1sLT7",
+      "sha256": "28e11bea67bca6ce5e2688a58aa8a9296a6dbfb31003314d2c92e464a3baee0a"
+    },
+    {
       "path": "own/sound/effects/rally_armor.wav",
       "generation_id": "meSEal6jfJbQgYR8uYZr",
       "sha256": "66eebe1a873eb91f54b5935faf5b7ee759267d25d823a4afe3100a3e1659568c"
@@ -1706,13 +1721,21 @@
     },
     {
       "path": "own/sound/ossuary/drink1.wav",
-      "generation_id": "xMgXXEyBZ9h4zdN56bNI",
-      "sha256": "84025f89314f20a9cec335008efdb49aa5768165683163bd9b8ee85bff4e0061"
+      "generation_id": "SDQGI6Dg23mlinrHOJRy",
+      "sha256": "79fe6b94d8db687aba64c7d9ab2c7bdaa76377214f4692f6fe73b95936778a9b",
+      "additional_generation_ids": [
+        "JwoYLJb3TmOPBEBdeITV",
+        "vyNn69O3igK1bVN1sLT7"
+      ]
     },
     {
       "path": "own/sound/ossuary/drink2.wav",
-      "generation_id": "oxo3RKKpbmIZLhaIDvlU",
-      "sha256": "495c2c324e376989b56816decfd6f099ad999ab359c40b5a70f8e579f1b1c737"
+      "generation_id": "JwoYLJb3TmOPBEBdeITV",
+      "sha256": "629ca5e6fe02793b96f87b4adcd5208cd7f3cdabf78aa24b69cc100c0c6c283d",
+      "additional_generation_ids": [
+        "SDQGI6Dg23mlinrHOJRy",
+        "vyNn69O3igK1bVN1sLT7"
+      ]
     },
     {
       "path": "own/sound/ossuary/evade1.wav",

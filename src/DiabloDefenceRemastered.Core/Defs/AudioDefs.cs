@@ -129,6 +129,8 @@ public sealed record PickupSoundsDef
 {
     public DefRef<SoundDef>? Collect { get; init; }
     public DefRef<SoundDef>? Drop { get; init; }
+    public DefRef<SoundDef>? Fall { get; init; }
+    public DefRef<SoundDef>? Land { get; init; }
 }
 
 /// <summary>문 보상 소리(v0.7, 6.15): 물체를 주울 때·보상 창이 열릴 때.</summary>

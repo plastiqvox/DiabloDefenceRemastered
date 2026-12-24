@@ -30,6 +30,8 @@ public static class PickupArt
 
     /// <summary>바닥 아이템 떨어짐 애니 프레임 시간(초, 기획 11.1 V8 "0.05s"). <see cref="PickupDef.FloorFps"/> 가 있으면 그 간격.</summary>
     public const float FrameTime = 0.05f;
+    /// <summary>물약이 정점에서 기울 때의 프레임(60fps). tools/LootModels/loot.py 의 tumble 에서 약 0.276초에 방향이 바뀐다.</summary>
+    public const float PotionFallTime = 16f / 60f;
     /// <summary>직접 구운 전리품이 바닥에 처음 닿는 나이(초). tools/LootModels/loot.py 의 LAND 와 같다.</summary>
     public const float LandTime = 0.6f;
     /// <summary>원작 돌 보석의 빛 배율(마름모 빛 대비, 기획 v0.9.3 "0.6배").</summary>

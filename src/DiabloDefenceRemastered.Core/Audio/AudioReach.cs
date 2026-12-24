@@ -31,7 +31,7 @@ public static class AudioReach
         foreach (var p in b.Projectiles.Values) { Add(p.Fire); Add(p.Bounce); Add(p.Impact); }
         foreach (var e in b.Effects.Values) Add(e);
         foreach (var h in b.HazardLoops.Values) Add(h);
-        foreach (var p in b.Pickups.Values) { Add(p.Collect); Add(p.Drop); }
+        foreach (var p in b.Pickups.Values) { Add(p.Collect); Add(p.Drop); Add(p.Fall); Add(p.Land); }
         foreach (var u in b.Ui.Values) Add(u);
         foreach (var r in b.Rewards.Values) { Add(r.Collect); Add(r.Open); }
         foreach (var h in b.Hero.Values) { Add(h.Hurt); Add(h.Death); }

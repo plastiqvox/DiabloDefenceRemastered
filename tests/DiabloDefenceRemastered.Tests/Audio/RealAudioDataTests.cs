@@ -131,6 +131,7 @@ public class RealAudioDataTests
             "$.sound_bindings.music.stage_cathedral",
             "$.sound_bindings.pickups.elite_chest", "$.sound_bindings.pickups.gem_blue", "$.sound_bindings.pickups.gem_green", "$.sound_bindings.pickups.gem_red",
             "$.sound_bindings.pickups.gold", "$.sound_bindings.pickups.healing_potion",
+            "$.sound_bindings.pickups.mana_potion", "$.sound_bindings.pickups.rejuv_potion",
             "$.sound_bindings.projectiles.pj_ash_arrow", "$.sound_bindings.projectiles.pj_ash_lance", "$.sound_bindings.projectiles.pj_boss_fireball", "$.sound_bindings.projectiles.pj_enemy_arrow",
             "$.sound_bindings.projectiles.pj_fire_arrow",
             "$.sound_bindings.projectiles.pj_glacial_spike", "$.sound_bindings.projectiles.pj_ice_blast", "$.sound_bindings.projectiles.pj_ice_bolt", "$.sound_bindings.projectiles.pj_larva_spit", "$.sound_bindings.projectiles.pj_rot_glob", "$.sound_bindings.projectiles.pj_rot_shot", "$.sound_bindings.projectiles.pj_sentry_bolt", "$.sound_bindings.projectiles.pj_sk_orb", "$.sound_bindings.projectiles.pj_sk_orb_big",
@@ -158,7 +159,7 @@ public class RealAudioDataTests
         foreach (var v in b.Effects.Values.Concat(b.HazardLoops.Values).Concat(b.Ui.Values)) Use(v);
         foreach (var v in b.SpriteSets.Values) { Use(v.Attack); Use(v.Hit); Use(v.Death); Use(v.Special); }
         foreach (var v in b.Enemies.Values) { Use(v.Attack); Use(v.Hit); Use(v.Death); Use(v.Special); Use(v.Voice); Use(v.PhaseVoice); foreach (var line in v.Dialogue.Values) Use(line); }
-        foreach (var v in b.Pickups.Values) { Use(v.Collect); Use(v.Drop); }
+        foreach (var v in b.Pickups.Values) { Use(v.Collect); Use(v.Drop); Use(v.Fall); Use(v.Land); }
         foreach (var v in b.Hero.Values) { Use(v.Hurt); Use(v.Death); }
         foreach (var v in b.Rewards.Values) { Use(v.Collect); Use(v.Open); }
         Assert.DoesNotContain(defs.Sounds.All, s => !used.Contains(s.Id));
@@ -196,17 +197,18 @@ public class RealAudioDataTests
                 Assert.All(defs.Sounds.Get(r!.Id).Files, f => Assert.StartsWith(prefix, f));
         }
 
-        // 반복 충돌과 몬스터 동작음에 변주를 준다. 회피 신호의 음높이는 고정한다.
+        // 반복 충돌과 몬스터 동작음, 물약 낙하음에 변주를 준다. 회피 신호의 음높이는 고정한다.
         foreach (var s in defs.Sounds.All)
             Assert.Equal(s.Id switch
             {
                 "snd_grave_dig" => .048f,
                 "snd_swamp_step" or "snd_venom_spray" or "snd_sentry_bolt" => .05f,
-                "snd_grave_swing" => .035f,
+                "snd_grave_swing" or "snd_potion_land" => .035f,
+                "snd_potion_fall" => .025f,
                 "snd_egg_land" or "snd_egg_hatch" => .12f,
                 "snd_egg_burst" or "snd_larva_spit" => .1f,
                 "snd_larva_bite" or "snd_larva_rear" or "snd_larva_death" => .06f,
-                "snd_grave_skull" or "snd_burning_step" => .04f,
+                "snd_grave_skull" or "snd_burning_step" or "snd_flippot" => .04f,
                 "snd_grave_chain" or "snd_tendril_pulse" or "snd_venom_slosh" or "snd_larva_crawl" or "snd_rally_armor" => .045f,
                 "snd_guard_block" or "snd_zombie_grab" or "snd_ash_impact" or "snd_soul_impact" => .045f,
                 _ => s.Category is "monster_hit" or "weapon_hit" ? .05f : 0f,
@@ -780,6 +782,29 @@ public class RealAudioDataTests
         Assert.Equal(30, sound.Tick);
     }
 
+    [Theory]
+    [InlineData("healing_potion")]
+    [InlineData("mana_potion")]
+    [InlineData("rejuv_potion")]
+    public void Potion_DropStagesHaveDistinctSpatialSounds(string id)
+    {
+        var defs = RealAudioDefs();
+        var router = new SoundRouter(defs);
+        var bottle = RealData.Kind<PickupDef>("pickups.json", "pickups").Single(p => p.Id == id);
+        var reachable = AudioReach.Sounds(defs, null);
+        void Check(CueKind kind, string file)
+        {
+            Assert.True(router.TryCue(new CueEvent(0, kind, Vector2.One, bottle), null, out var request));
+            Assert.Equal(Vector2.One, request.Pos);
+            Assert.Equal("pickup", request.Def.Category);
+            Assert.Equal($"own/sound/effects/potion_{file}.wav", Assert.Single(request.Def.Files));
+            Assert.Contains(request.Def, reachable);
+        }
+        Check(CueKind.PickupDropped, "cork");
+        Check(CueKind.PotionFalling, "slosh");
+        Check(CueKind.PotionLanded, "glass");
+    }
+
     [Fact]
     public void Effects_IndexCoversActiveOwnEffectsOutsideOssuary()
     {
@@ -792,7 +817,7 @@ public class RealAudioDataTests
             .SelectMany(s => s.Files).Distinct()
             .Where(path => path.StartsWith("own/sound/", StringComparison.Ordinal)
                 && !path.StartsWith("own/sound/ossuary/", StringComparison.Ordinal));
-        Assert.Equal(223, index.Files.Count);
+        Assert.Equal(226, index.Files.Count);
         Assert.All(paths, path => Assert.True(index.TryGet(path, out _), path));
         foreach (var f in index.Files)
         {

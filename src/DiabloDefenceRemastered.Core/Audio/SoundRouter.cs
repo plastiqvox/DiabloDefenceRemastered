@@ -146,10 +146,18 @@ public sealed class SoundRouter(GameDefs defs)
                 break;
             case CueKind.PickupCollected:
             case CueKind.PickupDropped:
+            case CueKind.PotionFalling:
+            case CueKind.PotionLanded:
                 // 보물 상자를 열면 책(보상 Drop 획득물)의 PickupDropped 와 ChestDrop 이 같은 틱에 둘 다 난다(WP3 단계 2) — 책 떨어짐은 ChestDrop(ui.chest_drop) 하나로 낸다
                 if (cue.Kind == CueKind.PickupDropped && cue.Subject is PickupDef dropped && IsRewardDrop(dropped)) break;
                 if (cue.Subject is PickupDef pk && b.Pickups.TryGetValue(pk.Id, out var ps))
-                    sound = Resolve(cue.Kind == CueKind.PickupCollected ? ps.Collect : ps.Drop);
+                    sound = Resolve(cue.Kind switch
+                    {
+                        CueKind.PickupDropped => ps.Drop,
+                        CueKind.PotionFalling => ps.Fall,
+                        CueKind.PotionLanded => ps.Land,
+                        _ => ps.Collect,
+                    });
                 break;
             case CueKind.BossArrived:
             case CueKind.BossPhase:

@@ -173,7 +173,9 @@
     "pickups": {
       "gem_blue":       { "collect": "snd_gem" },
       "gold":           { "collect": "snd_gold" },
-      "healing_potion": { "collect": "snd_invpot", "drop": "snd_flippot" },
+      "healing_potion": { "collect": "snd_invpot", "drop": "snd_flippot", "fall": "snd_potion_fall", "land": "snd_potion_land" },
+      "mana_potion":    { "drop": "snd_flippot", "fall": "snd_potion_fall", "land": "snd_potion_land" },
+      "rejuv_potion":   { "drop": "snd_flippot", "fall": "snd_potion_fall", "land": "snd_potion_land" },
       "gem_green":      { "collect": "snd_gem" },
       "gem_red":        { "collect": "snd_gem" },
       "elite_chest":    { "collect": "snd_chest" }

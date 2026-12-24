@@ -124,6 +124,8 @@ public enum CueKind : byte
     EggLanded, EggHatched, EggHit, EggBurst,
     /// <summary>프로스트 실드가 한 번 막음 / 마지막 한 번을 막고 터짐 / 라이트닝 실드가 탄을 받아침. Subject = 방패 WeaponDef, Pos = 주인공(Parry 는 받아친 자리), Source = 때리거나 쏜 적.</summary>
     ShieldHold, ShieldShatter, Parry,
+    /// <summary>물약이 정점을 지나 내려오기 시작함 / 바닥에 처음 닿음. Subject = PickupDef.</summary>
+    PotionFalling, PotionLanded,
 }
 
 /// <summary>
