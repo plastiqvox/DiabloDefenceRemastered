@@ -429,6 +429,7 @@ internal sealed class SpellTreeView
         "lightning" => "굽이치는 번개가 적을 관통합니다.",
         "chain_lightning" => "번개가 주변의 다른 적에게 옮겨갑니다.",
         "nova" => "주위로 전기 고리가 퍼져 나갑니다.",
+        "ball_lightning" => "천천히 나아가는 전류 뭉치가 둘레 적을 지지다 터집니다.",
         "teleport" => "이동 경로와 도착 지점에 번개 피해를 줍니다.",
         "lightning_wall" => "목표 지점에 번개 장벽을 세웁니다.",
         "thunder_storm" => "주변 적에게 주기적으로 벼락을 내립니다.",

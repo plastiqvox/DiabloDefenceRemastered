@@ -96,6 +96,7 @@ public static class StateHasher
                 foreach (var id in explosions.OrderBy(id => id.Slot).ThenBy(id => id.Gen)) { h.Int(id.Slot); h.Int(id.Gen); }
             }
             if (p.Def.Emit is not null) h.F(p.RangeLeft);
+            if (p.Def.Zap is not null) { h.F(p.RangeLeft); h.F(p.EmitTimer); h.Int(p.HitCount); }
             if (p.Motion == MotionKind.NovaRing)
             {
                 h.F(p.NovaRadius); h.F(p.RangeLeft); h.F(p.Speed);

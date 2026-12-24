@@ -43,6 +43,17 @@
       ]
     },
     {
+      "id": "ball_lightning",
+      "kind": "spell",
+      "name": "볼 라이트닝",
+      "source_size": 896,
+      "logical_size": 56,
+      "high_size": 224,
+      "low_sha256": "019133BC726EA401C40A104001C7E4A8D15C8206A657DB283402652AA92285C5",
+      "high_sha256": "0D5C2F9957779C17DD8A25F472AA568BA793FA3EDDB7652B1BB7DC7C109001CE",
+      "source_script": "icon_ball.mjs"
+    },
+    {
       "id": "blessed_hammer",
       "kind": "spell",
       "name": "블레스드 해머",

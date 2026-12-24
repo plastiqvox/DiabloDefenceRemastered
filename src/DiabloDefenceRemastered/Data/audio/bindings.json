@@ -12,6 +12,7 @@
       "lightning":       { "fire": "snd_lightning" },
       "teleport":        { "fire": "snd_lightning" },
       "chain_lightning": { "fire": "snd_lightning" },
+      "ball_lightning":  { "fire": "snd_cbolt" },   // 2026-12-24 — 지질 때는 fx_lightning_arc_hit, 끝 터짐은 fx_ball_burst
       "nova":            { "fire": "snd_d2_nova" },   // 전기 고리 생성 순간 전기 노바 소리
       "fire_wall":       { "fire": "snd_fire_wall" },
       "charged_bolt":    { "fire": "snd_cbolt" },
@@ -85,6 +86,7 @@
       "fx_fireball_explosion": "snd_firimp",
       "fx_bolt_hit":       "snd_elecimp",
       "fx_lightning_arc_hit": "snd_elecimp",
+      "fx_ball_burst":     "snd_d2_thunderbolt",
       "fx_electrocute":    "snd_electrocute",
       "fx_thunder_strike": "snd_d2_thunderbolt",   // 썬더 스톰 번개(2026-12-04)
       "fx_whirl_burst": "snd_d2_whirlwind",   // 돌개바람(2026-12-04)

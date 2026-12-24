@@ -2,6 +2,9 @@
 {
   "effects": [
     { "id": "fx_lightning_arc_hit", "procedural": "lightning_arc_hit", "scale": 1.0, "blend": "additive",
-      "light": { "color": [140, 190, 255], "radius_mul": 0.65, "intensity": 0.28, "duration": 0.14 } }
+      "light": { "color": [140, 190, 255], "radius_mul": 0.65, "intensity": 0.28, "duration": 0.14 } },
+    // 볼 라이트닝의 끝 터짐(BallLightningArt.Burst)
+    { "id": "fx_ball_burst", "procedural": "ball_burst", "blend": "additive",
+      "light": { "color": [130, 180, 255], "radius_mul": 3.4, "intensity": 0.8, "duration": 0.32 }, "shake": { "px": 3, "duration": 0.14 } }
   ]
 }

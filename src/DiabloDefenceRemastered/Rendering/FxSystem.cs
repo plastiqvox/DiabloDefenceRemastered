@@ -115,8 +115,10 @@ public sealed class FxSystem : IWorldBound
                 Surface.Track(trace);
             }
         }
+        foreach (ref readonly var zap in buffer.ProjectileZaps.AsSpan()) BallLightning.Add(zap);
         LightningBolts.Expire(now);
         ChargedBolts.Expire(now);
+        BallLightning.Expire(now);
         foreach (ref readonly var e in buffer.Effects.AsSpan())
         {
             AddEffect(e);
@@ -208,6 +210,7 @@ public sealed class FxSystem : IWorldBound
     public FloorMarks Marks { get; } = new();
     public LightningBoltArt LightningBolts { get; } = new();
     public ChargedBoltArt ChargedBolts { get; } = new();
+    public BallLightningArt BallLightning { get; } = new();
 
     /// <summary>같은 세기 이하의 번개 섬광 사이 최소 간격(틱 — 0.45초). 더 센 주문은 즉시 덮는다.</summary>
     public const int FlashGapTicks = 27;
@@ -226,6 +229,7 @@ public sealed class FxSystem : IWorldBound
         "charged_bolt" => (0.18f, 0.35f),
         "teleport" => (0.32f, 0.5f),   // 이동 직후에도 착지한 곳의 바닥과 적을 구분할 수 있게 한다.
         "lightning" => (0.55f, 0.75f),
+        "ball_lightning" => (0.35f, 0.5f),   // 센 빛은 뭉치가 날아가며 낸다
         "chain_lightning" => (0.90f, 1f),
         _ => (Math.Clamp(0.55f + 0.1f * weapon.Circle, 0.6f, 1f), 1f),
     };
@@ -269,6 +273,7 @@ public sealed class FxSystem : IWorldBound
         Reactions.Clear();
         LightningBolts.Clear();
         ChargedBolts.Clear();
+        BallLightning.Clear();
         Particles.Clear();
     }
 

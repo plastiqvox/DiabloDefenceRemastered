@@ -67,7 +67,7 @@ public sealed partial class Projectile
     public float OnEndDamage;
     /// <summary>적을 맞히지 않음(메테오 표시처럼 수명이 끝나야 터지는 것 — 2026-11-17).</summary>
     public bool NoHit;
-    /// <summary>자식 뿌리기(<c>ProjectileDef.Emit</c>): 다음까지 남은 초·지금까지 뿌린 횟수.</summary>
+    /// <summary>자식 뿌리기(<c>ProjectileDef.Emit</c>): 다음까지 남은 초·지금까지 뿌린 횟수. 지지기(<c>Zap</c>)는 앞 칸을 지난번부터 모인 초로 쓴다.</summary>
     public float EmitTimer;
     public int EmitIndex;
     /// <summary>나선(<see cref="MotionKind.Spiral"/>): 중심(쏜 자리)·반경 늘어나는 속도(px/s). 각·반경·각속도는 궤도 칸을 같이 쓴다.</summary>
@@ -85,6 +85,14 @@ public sealed partial class Projectile
         for (var i = 0; i < n; i++)
             if (Hits[i] == id) return true;
         return false;
+    }
+
+    /// <summary>이 적을 몇 번째로 맞혔나(1부터, 클수록 최근). 목록에 없으면 0.</summary>
+    public int LastHit(EntityId id)
+    {
+        for (var i = HitCount; i > Math.Max(0, HitCount - HitList.Capacity); i--)
+            if (Hits[(i - 1) % HitList.Capacity] == id) return i;
+        return 0;
     }
 
     public void AddHit(EntityId id)

@@ -156,6 +156,7 @@ public sealed class ProjectilesSystem : ISimSystem
             var from = p.Pos;
             ProjectileMotion.Move(world, p);
             if (p.Faction == Faction.Hero && p.Def.Emit is { } emit) EmitTick(world, p, emit);
+            if (p.Faction == Faction.Hero && p.Def.Zap is { } zap) ZapTick(world, p, zap);
             var to = p.Pos;
 
             var blocked = false;
@@ -231,7 +232,7 @@ public sealed class ProjectilesSystem : ISimSystem
     /// <summary>주인공 투사체의 맞음. 끝났으면 참(그때 <c>p.Pos</c> = 맞은 자리).</summary>
     private static bool HitEnemies(World world, Projectile p, Vector2 from, Vector2 to)
     {
-        if (p.NoHit || p.Def.Emit is not null) return false;   // 운반체(오브)·지연 폭발(메테오 표시)은 맞히지 않는다
+        if (p.NoHit || p.Def.Emit is not null || p.Def.Zap is not null) return false;   // 운반체(오브·볼 라이트닝)·지연 폭발(메테오 표시)은 맞히지 않는다
         if (p.Motion == MotionKind.NovaRing) return HitNova(world, p);
         var buf = world.Combat.Query;
         var enemies = world.Enemies;
@@ -446,6 +447,45 @@ public sealed class ProjectilesSystem : ISimSystem
             var a = (startDeg + 360f * k / Math.Max(1, count)) * MathX.DegToRad;
             HeroShots.SpawnChild(world, p, child, p.Pos, new Vector2(MathF.Cos(a), MathF.Sin(a)), p.Damage * emit.DamageMul);
         }
+    }
+
+    /// <summary>지지기 시간(<c>ProjectileDef.Zap</c>). 닿는 적이 없으면 모아 두었다가 들어오는 순간 지진다.</summary>
+    private static void ZapTick(World world, Projectile p, ZapDef zap)
+    {
+        p.EmitTimer += World.Dt;
+        var interval = MathF.Max(World.Dt, zap.Interval);
+        if (p.EmitTimer < interval - 1e-5f) return;
+        p.EmitTimer = Zap(world, p, zap) ? p.EmitTimer - interval : interval;
+    }
+
+    private static bool Zap(World world, Projectile p, ZapDef zap)
+    {
+        var buf = world.Combat.Query;
+        var n = Math.Min(world.Spatial.Query(p.Pos, zap.Radius + MaxEnemyRadius, buf), buf.Length);
+        var before = p.HitCount;
+        for (var shot = 0; shot < zap.Targets; shot++)
+        {
+            Enemy? best = null;
+            var bestOrder = int.MaxValue;
+            var bestD = float.MaxValue;
+            for (var k = 0; k < n; k++)
+            {
+                var e = world.Enemies[buf[k]];
+                if (!e.IsTargetable) continue;
+                var d = Vector2.Distance(e.Pos, p.Pos) - e.Radius;
+                if (d > zap.Radius) continue;
+                var order = p.LastHit(e.Id);
+                if (order > before) continue;   // 이번에 이미 지진 적
+                if (order > bestOrder || order == bestOrder && d >= bestD) continue;
+                if (p.Def.BlockedByObstacles && world.Nav is { } nav && !nav.ProjectileLineClear(p.Pos, e.Pos)) continue;
+                (best, bestOrder, bestD) = (e, order, d);
+            }
+            if (best is null) break;
+            p.AddHit(best.Id);
+            world.Presentation.Zap(new ProjectileZap(world.Tick, p.Id, p.Pos, best.Pos));
+            HitOne(world, p, best, FirePatternsDir(best.Pos - p.Pos, p.Vel), p.Damage * zap.DamageMul);
+        }
+        return p.HitCount > before;
     }
 
     private static void Explode(World world, Projectile p, Vector2 at)

@@ -59,6 +59,11 @@ public static class SkillInfo
             if (def.Projectile?.Def.Emit is { } emit)
                 lines.Add($"파편 하나당 최대 {emit.Projectile.Def.Pierce}마리 관통");
         }
+        if (def.Projectile?.Def is { Zap: { } zap } ball)
+        {
+            lines.Add($"지나가며 {zap.Interval.ToString("0.##", Inv)}초마다 가까운 적 {zap.Targets}마리에게 방전");
+            if (ball.Explosion is { } burst) lines.Add($"끝에서 폭발 · 피해 {burst.DamageMul * 100f:0}%");
+        }
         if (def.Base.TryGetValue("freeze", out var freeze))
         {
             if (def.Base.TryGetValue("splash_damage_mul", out var splash))

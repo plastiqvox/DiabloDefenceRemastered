@@ -9,6 +9,10 @@
 - 55종 모두 기존 56px·224px 경로와 논리 원점을 사용한다. 슬롯 장식과 단축키는 게임에서 그린다. `manifest.json`의 `sheet_prompts`가 시트별 생성 프롬프트다. 새 항목의 `source_sha256`은 시트 파일 기준이며 `crop`은 픽셀 단위의 왼쪽·위·너비·높이다.
 - 원화 시트와 프롬프트, 분할 스크립트, 축소판과 실제 HUD 캡처는 `G:/Workspace/art-previews/DiabloDefenceRemastered/spell-icons-20261220-005117/`에 보관한다.
 
+### 볼 라이트닝 (2026-12-24)
+
+`ball_lightning`은 이미지 생성 없이 코드로 그렸다. 노바 아이콘의 먹빛 모서리만 남기고 가운데에 엉킨 전류 뭉치와 사방으로 뻗는 전류를 896px로 그린 뒤 224px·56px로 줄였다. 그리는 스크립트는 `G:/Workspace/art-previews/DiabloDefenceRemastered/ball-lightning-icon-1224/icon_ball.mjs`에 보관한다. `manifest.json`에는 원화 시트와 `crop` 대신 `source_script`를 적는다.
+
 ## 이전 제작 기록 (2026-12-06)
 
 주문39종, 패시브14종, HUD 순간이동1종을 자체 제작 아이콘으로 교체했다. `offered:false`인 주문도 포함한다. 아이콘을 그리지 않는 직업 특성·아이템·보상 아이콘은 범위에 포함하지 않는다.

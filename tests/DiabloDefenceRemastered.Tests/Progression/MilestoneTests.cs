@@ -63,6 +63,7 @@ public class MilestoneTests
         w.Options = w.Options with { Milestones = ["ms_rotfeast"] };
         var mid = Fresh();
         Assert.Contains(mid, id => w.Defs.Weapons.Get(id).Circle == 4);
+        Assert.Contains("ball_lightning", mid);
         Assert.DoesNotContain(mid, id => w.Defs.Weapons.Get(id).Circle == 5);
 
         w.Options = w.Options with { Milestones = ["ms_rotfeast", "ms_blackash", "ms_skeleton_king"] };

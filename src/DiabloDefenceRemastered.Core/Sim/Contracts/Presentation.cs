@@ -135,6 +135,9 @@ public readonly record struct ProjectileTrace(int Tick, EntityId Id, ProjectileD
     public static bool Tracks(Projectile p) => p.Faction == Faction.Hero && p.Def.Id is "pj_lightning" or "pj_chain_lightning" or "pj_charged_bolt";
 }
 
+/// <summary>날아가는 투사체가 적 하나를 지진 순간(<c>ProjectileDef.Zap</c>). 자리는 모두 바닥 좌표.</summary>
+public readonly record struct ProjectileZap(int Tick, EntityId Id, Vector2 From, Vector2 To);
+
 // 알림 문구는 표시 이벤트가 아니다: HUD 문구의 출처는 World.Banner(BannerState) 하나다(WP4 가 쓰고 WP6 이 읽는다).
 
 /// <summary>
@@ -153,6 +156,7 @@ public sealed class PresentationBuffer
     /// <summary>소리 신호(7.9). 프레임 끝 PlayScene: FxSystem.Consume → Audio.Consume → Clear.</summary>
     public EventList<CueEvent> Cues { get; } = new(64);
     public EventList<ProjectileTrace> ProjectileTraces { get; } = new(32);
+    public EventList<ProjectileZap> ProjectileZaps { get; } = new(16);
     public EventList<WallImpact> WallImpacts { get; } = new(16);
 
     public void Effect(in FxEvent e) { if (Enabled) Effects.Add(e); }
@@ -161,6 +165,7 @@ public sealed class PresentationBuffer
     public void Shake(in ShakeEvent e) { if (Enabled) Shakes.Add(e); }
     public void Cue(in CueEvent e) { if (Enabled) Cues.Add(e); }
     public void Trace(in ProjectileTrace e) { if (Enabled) ProjectileTraces.Add(e); }
+    public void Zap(in ProjectileZap e) { if (Enabled) ProjectileZaps.Add(e); }
 
     public void Clear()
     {
@@ -170,6 +175,7 @@ public sealed class PresentationBuffer
         Shakes.Clear();
         Cues.Clear();
         ProjectileTraces.Clear();
+        ProjectileZaps.Clear();
         WallImpacts.Clear();
     }
 }

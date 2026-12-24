@@ -1,0 +1,24 @@
+// 볼 라이트닝 — 키 주문, 서클 4(2026-12-24 사용자 "1로 가자"). 엉킨 전류 뭉치가 손에서 떠올라 앞으로 천천히 나아가며 둘레 적을 번갈아 지지고(zap), 끝에서 한 번 터진다(explosion).
+// 몸으로는 적을 맞히지 않고 지나간다. 벽에 닿으면 그 자리에서 터진다.
+// 그림은 BallLightningArt(그림 파일 없음 — 코드로만). 아이콘 skill_icon_ball_lightning 도 직접 그린 것.
+{
+  "weapons": [
+    { "id": "ball_lightning", "circle": 4, "element": "lightning", "name": "볼 라이트닝", "icon": {"sprite": "skill_icon_ball_lightning"}, "cast_clip": "cast_lightning", "mana_cost": 38, "cast_time": 0.55,
+      "pattern": "straight_explode", "targeting": { "type": "locked", "radius": 480 }, "projectile": "pj_ball_lightning",
+      "max_level": 8,
+      "base": { "speed": 115, "range": 430 },
+      "levels": {
+        "damage":   [16, 19, 22, 25, 29, 33, 38, 44],
+        "radius":   [64, 66, 68, 71, 74, 77, 80, 84],
+        "cooldown": [5.6, 5.6, 5.2, 5.2, 4.8, 4.8, 4.5, 4.2],
+        "count":    [1, 1, 1, 1, 1, 1, 1, 1] } }
+  ],
+  "projectiles": [
+    { "id": "pj_ball_lightning",
+      "radius": 14, "turn_rate": 0, "range": 430, "blocked_by_obstacles": true, "pierce": 1,
+      "hit_effect": "fx_lightning_arc_hit",
+      "zap": { "interval": 0.25, "radius": 125, "targets": 4, "damage_mul": 1.0 },
+      "explosion": { "damage_mul": 3.0, "effect": "fx_ball_burst" },
+      "light": { "fx": "arcs", "color": [120, 175, 255], "radius": 240, "intensity": 0.55, "height": 40 } }
+  ]
+}

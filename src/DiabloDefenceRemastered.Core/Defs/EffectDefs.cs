@@ -123,6 +123,10 @@ public sealed record ProjectileDef : IDef
     /// 날아가며 자식 투사체를 뿌림(2026-11-17 디아2 프로즌 오브 — 주인공 쪽만). 있으면 이 투사체는 적을 맞히지 않는 운반체다(피해는 자식이).
     /// </summary>
     public EmitDef? Emit { get; init; }
+    /// <summary>
+    /// 지나가며 둘레 적을 지짐(2026-12-24 볼 라이트닝 — 주인공 쪽만). 있으면 이 투사체는 몸으로 적을 맞히지 않고, 끝에서 <see cref="Explosion"/> 으로 터진다.
+    /// </summary>
+    public ZapDef? Zap { get; init; }
     /// <summary>떨어지는 그림(2026-11-17 디아2 메테오 — 그리기 전용): 수명 동안 이 그림이 위에서 투사체 자리로 내려온다.</summary>
     public FallDef? Fall { get; init; }
     /// <summary>서서 때릴 때 그림(2026-11-18 골렘 — 쫓기 움직임이 멈춰 있을 때, 그리기 전용). 없으면 늘 <see cref="Sprite"/>.</summary>
@@ -141,6 +145,18 @@ public sealed record EmitDef
     public float Spin { get; init; } = 137.5f;
     public float DamageMul { get; init; } = 1f;
     public int EndCount { get; init; }
+}
+
+/// <summary>
+/// 지지기: <see cref="Interval"/> 초마다 투사체에서 <see cref="Radius"/> px 안(적 몸 가장자리까지), 벽에 가리지 않은 적 <see cref="Targets"/> 마리에게 전류를 보낸다.
+/// 아직 안 맞은 적, 맞은 지 오래된 적, 가까운 적 순으로 골라 한 마리만 계속 지지지 않는다. 한 번 피해 = 무기 피해 × <see cref="DamageMul"/>.
+/// </summary>
+public sealed record ZapDef
+{
+    public float Interval { get; init; } = 0.25f;
+    public float Radius { get; init; } = 120f;
+    public int Targets { get; init; } = 1;
+    public float DamageMul { get; init; } = 1f;
 }
 
 /// <summary>떨어지는 그림: <see cref="Height"/> px 위에서 수명 끝에 투사체 자리로(배율 <see cref="Scale"/>, 혼합 <see cref="Blend"/>).</summary>
