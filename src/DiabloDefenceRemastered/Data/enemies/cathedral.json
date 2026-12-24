@@ -8,7 +8,9 @@
     { "id": "skeleton", "bleeds": false, "name": "해골", "resist": { "fire": -0.25, "cold": 0.25, "poison": 0.5, "wind": -0.25 }, "tags": ["skeleton", "undead"],
       "sprites": "set_bone", "variant": "",
       "hp": 10, "speed": 80, "damage": 8, "armor": 0, "knockback_resist": 0, "xp": 2, "movement": "flow", "drop_table": "dt_common",
-      "behaviors": [ { "id": "melee", "type": "chase_melee", "coordinate": true, "cooldown": 1.0, "reach": 18, "hold_range": true, "sweep_degrees": 158, "cue_on_sweep": true } ] },
+      // 약·약·강 3연타(bone_combo). 도끼날이 실제로 지나간 자리만 맞는다. cooldown 은 연타가 끝난 뒤 쉬는 시간이다.
+      "behaviors": [ { "id": "melee", "type": "chase_melee", "coordinate": true, "cooldown": 1.0, "reach": 18, "hold_range": true,
+                       "combo": { "light": 0.6, "heavy": 1.4, "impact": "fx_axe_chop" } } ] },
 
     { "id": "skeleton_guard", "bleeds": false, "name": "방패 해골", "resist": { "fire": -0.25, "cold": 0.25, "poison": 0.5, "wind": -0.25 }, "tags": ["skeleton", "undead"],
       "sprites": "set_guard", "variant": "", "front_guard": 0.65, "broken_guard_sprites": "set_guard_broken",

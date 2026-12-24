@@ -74,6 +74,36 @@ public sealed class LightningCastRibbon : IDisposable
         }
     }
 
+    /// <summary>안쪽과 바깥쪽 선 사이를 그대로 채운다. 날의 길이만큼 넓은 궤적에 쓴다. 재질의 가운데 심은 폭의 <paramref name="core"/> 자리에 놓인다.</summary>
+    public void AddBand(ReadOnlySpan<Vector2> inner, ReadOnlySpan<Vector2> outer, ReadOnlySpan<float> along, ReadOnlySpan<float> lifts, Texture2D texture, float alpha, Color tint, float core)
+    {
+        if (inner.Length < 2 || alpha <= 0f) return;
+        _texture = texture;
+        var needed = _count + (inner.Length - 1) * 12;
+        if (needed > _vertices.Length) Array.Resize(ref _vertices, Math.Max(needed, _vertices.Length * 2));
+        var color = Tint(alpha, 2.2f, tint);
+        for (var i = 0; i < inner.Length - 1; i++)
+        {
+            var a = Row(inner[i], outer[i], along[i], lifts[i]);
+            var b = Row(inner[i + 1], outer[i + 1], along[i + 1], lifts[i + 1]);
+            Quad(a.In, a.Core, b.In, b.Core);
+            Quad(a.Core, a.Out, b.Core, b.Out);
+        }
+
+        (VertexPositionColorTexture In, VertexPositionColorTexture Core, VertexPositionColorTexture Out) Row(Vector2 near, Vector2 far, float u, float lift) =>
+            (Vertex(near, u, 0f, color, 1f, true, lift), Vertex(Vector2.Lerp(near, far, core), u, .5f, color, 1f, true, lift), Vertex(far, u, 1f, color, 1f, true, lift));
+
+        void Quad(in VertexPositionColorTexture a, in VertexPositionColorTexture b, in VertexPositionColorTexture c, in VertexPositionColorTexture d)
+        {
+            _vertices[_count++] = a;
+            _vertices[_count++] = b;
+            _vertices[_count++] = c;
+            _vertices[_count++] = c;
+            _vertices[_count++] = b;
+            _vertices[_count++] = d;
+        }
+    }
+
     public void Draw(GraphicsDevice device, Matrix world, Int2 targetSize, Effect? depthEffect = null)
     {
         if (_count == 0 || _texture is null) return;

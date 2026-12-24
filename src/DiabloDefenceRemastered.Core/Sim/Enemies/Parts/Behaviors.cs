@@ -28,6 +28,8 @@ public sealed record ChaseMeleeParams
     public int GrabEvery { get; init; }
     /// <summary>타격 프레임(1부터, 없으면 그림 묶음 attack 클립 값).</summary>
     public int? EventFrame { get; init; }
+    /// <summary>있으면 한 번 휘두르는 대신 도끼 3연타(<see cref="AxeCombo"/>)를 한다. 이때 cooldown 은 연타가 끝난 뒤 쉬는 시간이다.</summary>
+    public AxeComboParams? Combo { get; init; }
 }
 
 /// <summary>추적·근접(기획 8.1·8.3): 사거리 안이면 멈춰 공격 클립, 타격 프레임에 아직 사거리 + 10 안이면 피해. 쿨은 공격 시작부터.</summary>
@@ -41,6 +43,9 @@ public sealed class ChaseMelee(ChaseMeleeParams p) : IAbilityPart, IPositioningP
     public float ReachOverContact => p.Reach;
     public float? BaseDamage => p.Damage;
     public float? AreaRadius => null;
+    private readonly AxeCombo? _combo = p.Combo is { } combo ? new(combo, p.Damage) : null;
+    /// <summary>도끼 3연타를 하는 부품인지. 그림도 같은 시각표(<see cref="Art.BoneAxe"/>)를 읽는다.</summary>
+    public bool Combo => _combo is not null;
 
     private bool InReach(in EnemyCtx ctx) => ctx.DistToHero <= ctx.Contact + p.Reach &&
         ctx.World.Nav.ProjectileLineClear(ctx.Self.Pos, ctx.HeroPos);
@@ -58,11 +63,17 @@ public sealed class ChaseMelee(ChaseMeleeParams p) : IAbilityPart, IPositioningP
 
     public bool TryBegin(in EnemyCtx ctx, ref PartSlot slot, ref ActionState action)
     {
-        if (slot.Cooldown > 0f || (p.Coordinate && ctx.Self.WaitForTurn) || !InReach(ctx)) return false;
+        if (slot.Cooldown > 0f || (p.Coordinate && ctx.Self.WaitForTurn) || !(_combo?.InReach(ctx) ?? InReach(ctx))) return false;
         var cd = ctx.Cooldown(p.Cooldown);
         slot.Cooldown = cd;
         action.Dir = ctx.DirToHero;
         if (p.Coordinate) ctx.Self.LastGroupAttack = action.BeginTick = ctx.Tick;
+        if (_combo is not null)
+        {
+            slot.Cooldown += Art.BoneAxe.End;
+            _combo.Begin(ctx, ref action);
+            return true;
+        }
         var grab = p.GrabEvery > 0 && ++slot.Counter >= p.GrabEvery;
         if (grab) slot.Counter = 0;
         ctx.PlayClip(grab ? ClipKind.Special : ClipKind.Attack, cd, deferAttackCue: p.CueOnSweep);
@@ -71,6 +82,14 @@ public sealed class ChaseMelee(ChaseMeleeParams p) : IAbilityPart, IPositioningP
 
     public ActionStatus Tick(in EnemyCtx ctx, ref PartSlot slot, ref ActionState action)
     {
+        if (_combo is not null)
+        {
+            bool swinging = action.Sub != AxeCombo.Lowering;
+            var status = _combo.Tick(ctx, ref action);
+            // 그만둔 연타의 남은 시간은 기다리지 않는다.
+            if (swinging && action.Sub == AxeCombo.Lowering) slot.Cooldown = MathF.Min(slot.Cooldown, ctx.Cooldown(p.Cooldown));
+            return status;
+        }
         var grab = ctx.Self.Anim.Clip == ClipKind.Special;
         var previous = ctx.Self.Anim.Time;
         var step = ctx.AdvanceClip(grab ? 0 : p.EventFrame ?? 0);

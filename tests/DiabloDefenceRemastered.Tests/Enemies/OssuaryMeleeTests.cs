@@ -69,7 +69,8 @@ public sealed class OssuaryMeleeTests
             t.Step();
         }
         Assert.True(turns.Count >= 4, $"교대한 적 {turns.Count}마리");
-        Assert.True(starts.Count >= 10, string.Join(",", starts));
+        // 해골의 연타는 2.6초라 짧게 한 번 휘두를 때보다 교대가 드물다.
+        Assert.True(starts.Count >= 7, string.Join(",", starts));
         for (int i = 1; i < starts.Count; i++) Assert.True(starts[i] - starts[i - 1] >= 12);
     }
 
@@ -117,8 +118,7 @@ public sealed class OssuaryMeleeTests
     }
 
     [Theory]
-    [InlineData("skeleton", false, false)]
-    [InlineData("skeleton", false, true)]
+    [InlineData("skeleton_guard", false, false)]
     [InlineData("skeleton_guard", false, true)]
     [InlineData("skeleton_guard", true, false)]
     public void Axe_sounds_once_at_sweep_start_even_on_miss(string id, bool broken, bool retreat)
@@ -147,7 +147,6 @@ public sealed class OssuaryMeleeTests
     }
 
     [Theory]
-    [InlineData("skeleton", 18)]
     [InlineData("skeleton_guard", 18)]
     [InlineData("zombie", 6)]
     public void Sweep_reach_and_retreat_limit(string id, int extra)
@@ -179,7 +178,7 @@ public sealed class OssuaryMeleeTests
         e.Life = LifeState.Active;
         t.Step(3);
         Assert.True(e.Action.Active);
-        for (int i = 0; i < 90 && e.Action.Active; i++) t.Step();
+        for (int i = 0; i < 180 && e.Action.Active; i++) t.Step();
         Assert.False(e.Action.Active);
         Assert.Equal(MoveKind.Hold, e.Intent.Kind);
         t.Hero.Pos += Vector2.UnitX * 12;
@@ -188,7 +187,6 @@ public sealed class OssuaryMeleeTests
     }
 
     [Theory]
-    [InlineData("skeleton")]
     [InlineData("skeleton_guard")]
     [InlineData("zombie")]
     public void Sweep_locks_direction_and_hits_only_once_in_front(string id)

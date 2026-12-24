@@ -168,6 +168,7 @@ public sealed class ArtServices : IArtServices, IDisposable
             }
             AddCombat(CryptSheet.Guard);
             AddCombat(CryptSheet.Bone);
+            AddCombat(CryptSheet.BoneCombo);
             AddCombat(CryptSheet.Flesh);
             if (Has("skeleton_king"))
             {

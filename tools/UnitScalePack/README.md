@@ -64,6 +64,25 @@ dotnet run --project tools/UnitScalePack -c Release -- --morden-body G:/Workspac
 
 동작은 `model`의 Blender 스크립트로 세운 뼈대에서 먼저 정하고, `scripts/track.mjs`가 주먹·입·배·발의 자리를 뽑아 `MordenBodyTable.cs`를 쓴다. 그림은 방향별 안내 그림을 뽑아 그린 다음 `paint`의 스크립트로 배경을 빼고 발 기준점과 색을 맞췄다. 동작의 시각을 바꾸면 표와 그림을 함께 다시 만든다.
 
+## 도끼 해골의 3연타 (2026-12-25)
+
+```sh
+W=G:/Workspace/art-previews/DiabloDefenceRemastered/skeleton-combo-1225
+dotnet run --project tools/UnitScalePack -c Release -- --bone-combo $W/frames $W/tab src/DiabloDefenceRemastered/OwnAssets src/DiabloDefenceRemastered.Core/Art/BoneAxeTable.cs
+```
+
+새로 그린 그림이 아니다. 설치된 `bone` 시트의 공격 그림을 관절마다 오려(`paint/g`) 동작 모형(`model/combo.py`)에 맞춰 움직이고 Blender로 구웠다. `frames/d<방향>/<장>.png`는 704×704 칸(논리 크기의 4배, 발 (352, 496)) 78장이고, 도구가 3배인 528×528로 줄여 담는다. 방향은 0(정면)부터 왼쪽으로 돌아 4(뒷면)까지 다섯이고 나머지 셋은 반전한다.
+
+동작을 바꾸면 `paint`에서 그림과 표를 함께 다시 만든다. 왼쪽 옆(2)만 조각이 달라 동작 모듈이 `side3`이고(`DIR`을 주지 않는다) 나머지는 `dirs`다.
+
+```sh
+DIR=<0·1·3·4> blender -b --factory-startup --python-exit-code 1 -P draw2.py -- <frames 폴더>/d<방향> all 4 dirs
+blender -b --factory-startup --python-exit-code 1 -P draw2.py -- <frames 폴더>/d2 all 4 side3
+DIR=<0~4> blender -b --factory-startup --python-exit-code 1 -P blade.py -- <tab 폴더>/b<방향>.json
+```
+
+`blade.py`는 쥔 손과 날의 두 귀, 바닥에서 들린 높이, 가슴이 옮겨 간 만큼, 나아간 거리를 뽑는다. 도구는 이 값으로 `BoneAxeTable.cs`를 쓰고 시트를 `monsters/bone_combo`로 압축한다. 쪽마다 적는 PSNR은 34dB 안팎이 정상이다. 타격 시각을 바꾸면 `BoneAxe`의 `Blows`·`Winds`도 고친다. `near.py`는 연타를 멈출 때 이어 붙일 장을 찾는다.
+
 ## 무덤지기
 
 `dotnet run --project tools/UnitScalePack -c Release -- --gravedigger <work> <output>`

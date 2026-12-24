@@ -39,6 +39,10 @@
     { "id": "fx_grave_earth", "procedural": "grave_earth", "blend": "alpha",
       "light": { "fx": "dust", "color": [202, 152, 96], "radius_mul": 1.35, "duration": 0.22 },
       "shake": { "px": 1, "duration": 0.09 } },
+    // 도끼 해골의 막타가 찍은 자리. 무덤지기와 같은 흙과 돌 조각을 작게 튀긴다.
+    { "id": "fx_axe_chop", "procedural": "grave_earth", "blend": "alpha", "alpha": 0.4,
+      "light": { "fx": "dust", "color": [196, 176, 150], "radius_mul": 1.0, "duration": 0.14, "intensity": 0.26 },
+      "shake": { "px": 0.8, "duration": 0.08 } },
     { "id": "fx_ghoul_eyes", "procedural": "ghoul_eyes", "tint": [255, 16, 5] },
     // 단계 2(wp4 — 이번에 한해 이 파일은 wp4). 기획 13.7: 붉은 원 예고(코드 그림 — 그리기가 telegraph 원으로 그림), 붉은색 α0.35. 블랙애시 불비
     { "id": "fx_warning_circle", "procedural": "warning_circle", "tint": [255, 40, 40], "alpha": 0.35 },

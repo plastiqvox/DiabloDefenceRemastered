@@ -85,6 +85,7 @@
       "fx_ash_impact": "snd_ash_impact",
       "fx_soul_impact": "snd_soul_impact",
       "fx_grave_earth": "snd_grave_slam",
+      "fx_axe_chop": "snd_grave_slam",
       "fx_staff_slam": "snd_grave_slam",
       "fx_grave_skull": "snd_grave_skull",
       "fx_ash_rain_burst": "snd_isella_rain",

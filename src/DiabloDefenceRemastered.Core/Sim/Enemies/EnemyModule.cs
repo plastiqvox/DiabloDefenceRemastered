@@ -42,6 +42,11 @@ public sealed class EnemyModule : IGameModule
             Positive(c, "cooldown", p.Cooldown);
             if (p.SweepDegrees is < 0 or > 360) c.Error("sweep_degrees", "0~360도 범위여야 한다");
             if (p.GrabEvery < 0) c.Error("grab_every", "0 이상이어야 한다");
+            if (p.Combo is { } combo)
+            {
+                Positive(c, "combo.light", combo.Light);
+                Positive(c, "combo.heavy", combo.Heavy);
+            }
         });
         parts.Register<ShootProjectileParams>(B, "shoot_projectile", p => new ShootProjectile(p), (p, c) =>
         {

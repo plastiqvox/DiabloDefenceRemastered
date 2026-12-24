@@ -712,7 +712,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
 
         // ── 블룸 뒤 열 왜곡·충격파(2026-11-29 — 빛 번짐까지 함께 일렁이게, 틸트 시프트 앞) ───
         _distortion?.Apply(batch, _worldRT!, toTarget, world.ViewSize, System.Runtime.InteropServices.CollectionsMarshal.AsSpan(f.HeatLights), Fx.Surface.Waves, ShaderLight.FlatLightHeight,
-                           (f.StageTick + _alphaInterp) * World.Dt, prim.Pixel, toMap => _bladeWaves?.DrawBend(batch.GraphicsDevice, toMap, _shaderLight?.GroundRT, f.Camera, world.ViewSize, (f.StageTick + _alphaInterp) * World.Dt) == true);
+                           (f.StageTick + _alphaInterp) * World.Dt, prim.Pixel, toMap => _bladeWaves?.DrawBend(batch.GraphicsDevice, toMap, _shaderLight?.GroundRT, f.Camera, world.ViewSize, (f.StageTick + _alphaInterp) * World.Dt) == true | _graveSweep.DrawBend(batch.GraphicsDevice, toMap));
 
         _hdr?.ToneMap(batch, _worldRT!, _fireball is { HasVisibleCore: true });
 
@@ -1121,7 +1121,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         // 띄우기(2026-12-07 바람 CC): 몸 그림만 위로(빠르게 떴다 떨어짐 — 반 사인), 깊이 순서·발 그림자·잔불은 땅 자리 그대로
         var charge = GhoulChargeArt.Sample(e);
         var bossPattern = e.Action.Active && def.Rank != DefRank.Normal ? BossWarningArt.Current(e, includeRecovery: true) : null;
-        if (e.IsAlive && e.Action.Active && e.Anim.Clip == ClipKind.Attack &&
+        if (e.IsAlive && e.Action.Active && e.Kit.Part(e.PhaseIdx, e.Action.PartIndex) is ChaseMelee { Combo: true })
+            _graveSweep.AddAxe(batch.GraphicsDevice, f, e, draw, a, _alphaInterp);
+        else if (e.IsAlive && e.Action.Active && e.Anim.Clip == ClipKind.Attack &&
             e.Kit.Part(e.PhaseIdx, e.Action.PartIndex) is ChaseMelee { HalfArc: > 0 } melee)
             _graveSweep.Add(batch.GraphicsDevice, f, e, draw, a, _alphaInterp, melee: melee);
         else if (e.IsAlive && e.Action.Active && def.Id == "gravedigger")

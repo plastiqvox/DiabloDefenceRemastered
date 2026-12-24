@@ -69,6 +69,8 @@ public static class CryptCombatArt
                 return default;
         }
 
+        if (a.Active && e.Kit.Part(e.PhaseIdx, a.PartIndex) is ChaseMelee { Combo: true })
+            return new(CryptSheet.BoneCombo, BoneAxe.Frame(a.T), a.Dir);
         if (a.Active || e.FrozenTime > 0 || e.InEgg) return default;
         var body = e.Def.Id switch
         {

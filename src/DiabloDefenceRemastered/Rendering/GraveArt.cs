@@ -69,7 +69,7 @@ internal static class GraveArt
                 }
                 continue;
             }
-            BatchX.Centered(batch, prim.Light, center, new Vector2(22f + t * 32f), new Color(163, 123, 78) * (.24f * alpha));
+            BatchX.Centered(batch, prim.Light, center, new Vector2(22f + t * 32f), new Color(163, 123, 78) * (.24f * fx.Def.Alpha * alpha));
             if (i % 4 == 0) Bone(batch, prim, center, MathX.FromAngle(age * 17f + i), 4f, alpha);
             else if (i % 2 == 0) Stone(batch, prim, rocks, foot, lift, 2f + 3f * k, age * 9f, alpha, key);
             else BatchX.Centered(batch, prim.Diamond, center, new Vector2(3f), new Color(119, 81, 50) * alpha);

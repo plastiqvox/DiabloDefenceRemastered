@@ -1,3 +1,4 @@
+using DiabloDefenceRemastered.Core.Art;
 using DiabloDefenceRemastered.Core.Sim.Enemies;
 using DiabloDefenceRemastered.Core.Sim.Enemies.Parts;
 using Microsoft.Xna.Framework.Graphics;
@@ -9,10 +10,18 @@ namespace DiabloDefenceRemastered.Rendering;
 // 근접 공격 궤적. 바닥 좌표와 높이를 함께 보간해 광원과 잔광에 같은 경로를 쓴다.
 internal sealed class GraveSweep : IDisposable
 {
-    private readonly LightningCastRibbon _ribbon = new();
-    private Texture2D? _edge;
+    private readonly LightningCastRibbon _ribbon = new(), _axe = new();
+    private Texture2D? _edge, _smear, _warp;
+    private VertexPositionColorTexture[] _bent = new VertexPositionColorTexture[1024];
+    private int _bends;
+    private BasicEffect? _bend;
 
-    public void Clear() => _ribbon.Clear();
+    public void Clear()
+    {
+        _ribbon.Clear();
+        _axe.Clear();
+        _bends = 0;
+    }
 
     // 끝이 실제로 지난 길만 짧게 남긴다. 벽에 막혔다가 다시 나온 구간을 잔상으로 잇지 않는다.
     public void AddLash(GraphicsDevice device, WorldFrame frame, Enemy e, Vector2 origin, float alpha, float time, Tendril lash)
@@ -128,6 +137,195 @@ internal sealed class GraveSweep : IDisposable
             pointLifts: heights[..count], stretchTexture: true);
     }
 
+    // 도끼 해골의 원투쓰리. 날이 실제로 지나온 자리(BoneAxe)에 쇳빛 자국을 긋고, 그 뒤로 비치는 것을 비튼다(DrawBend).
+    // 자국은 자루 가운데에서 시작해 날 끝보다 조금 더 뻗고 뒤로 갈수록 좁아진다. 막타는 넓고 오래 남는다.
+    // 감아 드는 동안에는 날에 빛이 훑고 지나가 다음 타를 알린다.
+    public void AddAxe(GraphicsDevice device, WorldFrame frame, Enemy e, Vector2 origin, float alpha, float interpolation)
+    {
+        if (alpha <= 0f || e.Stunned || e.FrozenTime > 0f) return;
+        var action = e.Action;
+        float scale = e.Def.Scale;
+        // 그려진 장의 도끼에서 궤적이 시작하도록 앞머리는 장의 시각에 맞춘다. 뒤쪽은 매 화면 부드럽게 사그라든다.
+        // 연타를 그만두고 도끼를 내리는 동안에는 이미 그은 궤적만 마저 사그라든다.
+        bool lowering = action.Sub == AxeCombo.Lowering;
+        float clock = lowering ? action.DashLength : action.T;
+        float time = MathF.Max(0f, clock - (1f - interpolation) * World.Dt), shown = BoneAxe.Frame(clock) * BoneAxe.FrameTime;
+        _smear ??= Smear(device);
+
+        if (!lowering && BoneAxe.Gleam(time, out int wind) is > .02f and var gleam)
+        {
+            bool strong = wind == BoneAxe.Strikes - 1;
+            BoneAxe.Pose(shown, action.Dir, scale, out _, out var tip, out var heel);
+            var edge = tip.At - heel.At;
+            Span<Vector2> near = stackalloc Vector2[5], far = stackalloc Vector2[5];
+            Span<float> u = stackalloc float[5], lift = stackalloc float[5];
+            var across = Vector2.Normalize(new Vector2(-edge.Y, edge.X) + new Vector2(1e-3f, 0f)) * ((strong ? 5f : 3f) * scale);
+            for (int i = 0; i < 5; i++)
+            {
+                // 빛은 날의 안쪽 귀에서 바깥 귀로 흘러 끝에서 가장 밝다.
+                float k = i / 4f;
+                var at = origin + heel.At + edge * (-.15f + 1.35f * k);
+                (near[i], far[i], u[i], lift[i]) = (at - across, at + across, .25f + .72f * k, heel.Lift + (tip.Lift - heel.Lift) * k);
+            }
+            _axe.AddBand(near, far, u, lift, _smear, alpha * gleam * (strong ? 1f : .6f), Steel, .5f);
+            frame.ShortLights.Add(new PointLight(origin + tip.Floor, strong ? 54f : 38f, SteelLight, alpha * gleam * (strong ? .42f : .18f), tip.Lift));
+        }
+
+        const int segments = 30;
+        Span<Vector2> inner = stackalloc Vector2[segments + 1], outer = stackalloc Vector2[segments + 1];
+        Span<float> along = stackalloc float[segments + 1], lifts = stackalloc float[segments + 1];
+        for (int strike = 0; strike < (lowering ? action.Count : BoneAxe.Strikes); strike++)
+        {
+            bool heavy = strike == BoneAxe.Strikes - 1;
+            float life = heavy ? .26f : .17f;
+            var blow = BoneAxe.Of(strike);
+            if (shown < blow.On || time > blow.Off + life * Haze) continue;
+
+            // 흔들린 공기는 쇳빛보다 조금 더 남는다.
+            float left = Math.Clamp((blow.Off + life * Haze - time) / life, 0f, 1f);
+            int count = Trace(strike, life * Haze, inner, outer, along, lifts);
+            Bend(inner[..count], outer[..count], along[..count], alpha * left * (heavy ? 1.5f : 1.05f));
+
+            count = Trace(strike, life, inner, outer, along, lifts);
+            if (count < 2) continue;
+            float fade = Math.Clamp((blow.Off + life - time) / (life * .7f), 0f, 1f);
+            _axe.AddBand(inner[..count], outer[..count], along[..count], lifts[..count], _smear, alpha * fade * (heavy ? 1f : .9f), Steel, Core);
+            if (shown <= blow.Off + BoneAxe.FrameTime)
+                frame.ShortLights.Add(new PointLight(outer[count - 1] + new Vector2(0f, lifts[count - 1]), heavy ? 72f : 50f, SteelLight,
+                    alpha * fade * (heavy ? .7f : .4f), lifts[count - 1]));
+        }
+
+        // 지나온 길을 오래된 쪽부터 적는다.
+        int Trace(int strike, float life, Span<Vector2> inner, Span<Vector2> outer, Span<float> along, Span<float> lifts)
+        {
+            bool heavy = strike == BoneAxe.Strikes - 1;
+            var blow = BoneAxe.Of(strike);
+            float end = MathF.Min(shown, blow.Off), start = MathF.Max(blow.On, time - life);
+            if (end - start < 1e-3f) return 0;
+            int count = 0;
+            for (int i = 0; i < along.Length; i++)
+            {
+                float t = float.Lerp(start, end, (float)i / (along.Length - 1));
+                BoneAxe.Pose(t, action.Dir, scale, out var grip, out var tip, out _);
+                // 내딛는 동안 지나온 자리에 남긴다.
+                var foot = Vector2.Lerp(action.Point, origin, BoneAxe.Stepped(strike, t, MathF.Min(time, blow.Off)));
+                if (!frame.World.Nav.ProjectileLineClear(e.Pos, foot + tip.Floor))
+                {
+                    count = 0;
+                    continue;
+                }
+                float age = Math.Clamp((time - t) / life, 0f, 1f), width = MathF.Pow(1f - age, .7f);
+                var reach = tip.At - grip.At;
+                inner[count] = foot + tip.At - reach * ((heavy ? .78f : .6f) * width);
+                outer[count] = foot + tip.At + reach * ((heavy ? .42f : .32f) * width);
+                along[count] = 1f - age;
+                lifts[count++] = tip.Lift;
+            }
+            return count;
+        }
+    }
+
+    // Haze = 굴절이 쇳빛보다 오래 남는 배율, Core = 궤적 폭에서 밝은 심의 자리(날 끝 바로 바깥).
+    private const float Haze = 1.5f, Core = .72f;
+    private static readonly Color Steel = new(236, 243, 255);
+    private static readonly Rgb SteelLight = new(208, 220, 236);
+
+    // 왜곡 지도에 넣을 띠. 꼭짓점 색이 미는 방향이고(네 채널 = +x, −x, +y, −y) 재질이 세기다. 날이 간 쪽으로 끌고, 바깥 테에서 밖으로 벌린다.
+    private void Bend(ReadOnlySpan<Vector2> inner, ReadOnlySpan<Vector2> outer, ReadOnlySpan<float> along, float power)
+    {
+        if (inner.Length < 2 || power <= .01f) return;
+        int needed = _bends + (inner.Length - 1) * 12;
+        if (needed > _bent.Length) Array.Resize(ref _bent, Math.Max(needed, _bent.Length * 2));
+        var last = Row(0, inner, outer, along);
+        for (int i = 1; i < inner.Length; i++)
+        {
+            var next = Row(i, inner, outer, along);
+            Quad(last.In, last.Core, next.In, next.Core);
+            Quad(last.Core, last.Out, next.Core, next.Out);
+            last = next;
+        }
+
+        (VertexPositionColorTexture In, VertexPositionColorTexture Core, VertexPositionColorTexture Out) Row(int i, ReadOnlySpan<Vector2> inner, ReadOnlySpan<Vector2> outer, ReadOnlySpan<float> along)
+        {
+            int before = Math.Max(0, i - 1), after = Math.Min(inner.Length - 1, i + 1);
+            Vector2 core = Vector2.Lerp(inner[i], outer[i], Core), way = Unit(Vector2.Lerp(inner[after], outer[after], Core) - Vector2.Lerp(inner[before], outer[before], Core)), ray = Unit(outer[i] - inner[i]);
+            return (Point(inner[i], along[i], 0f, -way * .5f - ray * .4f), Point(core, along[i], .5f, -way * .8f + ray * .5f), Point(outer[i], along[i], 1f, ray));
+        }
+
+        VertexPositionColorTexture Point(Vector2 at, float u, float v, Vector2 push) => new(new(at.X, at.Y, 0f),
+            new Color(MathF.Max(push.X, 0f) * power, MathF.Max(-push.X, 0f) * power, MathF.Max(push.Y, 0f) * power, MathF.Max(-push.Y, 0f) * power), new(u, v));
+
+        void Quad(in VertexPositionColorTexture a, in VertexPositionColorTexture b, in VertexPositionColorTexture c, in VertexPositionColorTexture d)
+        {
+            _bent[_bends++] = a;
+            _bent[_bends++] = b;
+            _bent[_bends++] = c;
+            _bent[_bends++] = c;
+            _bent[_bends++] = b;
+            _bent[_bends++] = d;
+        }
+
+        static Vector2 Unit(Vector2 v) => v / MathF.Max(v.Length(), 1e-3f);
+    }
+
+    /// <summary>도끼날이 지나간 자리 뒤로 비치는 것을 비튼다(<see cref="Distortion"/> 의 왜곡 지도).</summary>
+    public bool DrawBend(GraphicsDevice device, Matrix toMap)
+    {
+        if (_bends == 0) return false;
+        _warp ??= Warp(device);
+        _bend ??= new BasicEffect(device) { TextureEnabled = true, VertexColorEnabled = true, LightingEnabled = false };
+        _bend.Texture = _warp;
+        _bend.Projection = toMap;
+        device.BlendState = Distortion.Add;
+        device.DepthStencilState = DepthStencilState.None;
+        device.RasterizerState = RasterizerState.CullNone;
+        device.SamplerStates[0] = SamplerState.LinearClamp;
+        _bend.CurrentTechnique.Passes[0].Apply();
+        device.DrawUserPrimitives(PrimitiveType.TriangleList, _bent, 0, _bends / 3);
+        return true;
+    }
+
+    // 도끼날이 훑은 자국. 가로는 오래된 쪽에서 날까지, 세로 가운데가 날 끝이다. 안쪽은 이 빠진 날의 결이 줄무늬로 남아 뒤로 갈수록 성글어진다.
+    private static Texture2D Smear(GraphicsDevice device) => Material(device, (u, v) =>
+    {
+        float head = Math.Clamp((1f - u) * 12f, 0f, 1f), off = v - .5f;
+        // 바깥은 또렷이 끊기고 안쪽으로 풀린다.
+        float line = MathF.Exp(-MathF.Pow(off / (off < 0f ? .03f + .07f * u : .02f + .02f * u), 2f)) * MathF.Pow(u, 1.2f);
+        // 결마다 남는 길이와 밝기가 다르다.
+        float grain = Grain(v, 26f) * .6f + Grain(v + 3f, 71f) * .4f;
+        float kept = Math.Clamp((u - .9f * (1f - grain)) * 2.6f, 0f, 1f);
+        float body = off < 0f ? MathF.Pow(2f * v, 1.3f) * kept * (.35f + .65f * grain) : MathF.Exp(-off / .10f) * u * .4f;
+        body *= u * 1.15f;
+        return new Color(Math.Min(1f, body * .70f + line) * head, Math.Min(1f, body * .78f + line * .97f) * head, Math.Min(1f, body * .88f + line * .92f) * head, 1f);
+    });
+
+    // 굴절의 세기. 날 끝에서 가장 세고 안쪽은 결을 따라 갈라진다.
+    private static Texture2D Warp(GraphicsDevice device) => Material(device, (u, v) =>
+    {
+        float off = v - .5f, grain = Grain(v, 9f);
+        float k = off < 0f ? MathF.Pow(2f * v, .9f) * (.4f + .6f * grain) : MathF.Max(0f, 1f - 3f * off);
+        k *= MathF.Pow(u, .8f) * Math.Clamp((1f - u) * 10f, 0f, 1f);
+        return new Color(k, k, k, k);
+    });
+
+    private static Texture2D Material(GraphicsDevice device, Func<float, float, Color> at)
+    {
+        var tex = new Texture2D(device, 256, 128);
+        var pixels = new Color[tex.Width * tex.Height];
+        for (int y = 0; y < tex.Height; y++)
+            for (int x = 0; x < tex.Width; x++)
+                pixels[y * tex.Width + x] = at((float)x / (tex.Width - 1), (y + .5f) / tex.Height);
+        tex.SetData(pixels);
+        return tex;
+    }
+
+    private static float Grain(float v, float rows)
+    {
+        float at = v * rows, k = at - MathF.Floor(at);
+        uint row = (uint)at;
+        return float.Lerp(StableHash.ToUnit(StableHash.Of(row, (uint)rows)), StableHash.ToUnit(StableHash.Of(row + 1, (uint)rows)), k * k * (3f - 2f * k));
+    }
+
     // 선두는 상아색 칼날, 뒤는 갈라진 붓자국처럼 점점 가늘어지는 주홍빛 잔상.
     private static Texture2D Edge(GraphicsDevice device)
     {
@@ -164,12 +362,19 @@ internal sealed class GraveSweep : IDisposable
         static float Band(float d, float width) => width > 0f ? MathF.Max(0f, 1f - MathF.Abs(d) / width) : 0f;
     }
 
-    public void Draw(GraphicsDevice device, Matrix transform, Int2 size, Effect? depth) =>
+    public void Draw(GraphicsDevice device, Matrix transform, Int2 size, Effect? depth)
+    {
         _ribbon.Draw(device, transform, size, depth);
+        _axe.Draw(device, transform, size, depth);
+    }
 
     public void Dispose()
     {
         _edge?.Dispose();
+        _smear?.Dispose();
+        _warp?.Dispose();
+        _bend?.Dispose();
         _ribbon.Dispose();
+        _axe.Dispose();
     }
 }
