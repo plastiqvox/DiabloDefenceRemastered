@@ -189,15 +189,6 @@ public sealed class LightningArcs : IDisposable
         Halo(glow, girth, new Style(tint, core, halo, 0f), power, 1);
     }
 
-    /// <summary>
-    /// 모양이 다 정해진 전류 한 가닥. 점마다 밝기(<paramref name="shade"/> 0..1)가 달라 구 뒤쪽으로 넘어간 데가 어둡게 가라앉는다(볼 라이트닝).
-    /// </summary>
-    public void Thread(ReadOnlySpan<Vector3> points, ReadOnlySpan<float> widths, ReadOnlySpan<float> shade, Color tint, float core, float power)
-    {
-        if (points.Length < 2 || power <= 0.01f || _count > MaxVertices) return;
-        Ribbon(points, widths, tint, core, 0f, power, shade);
-    }
-
     /// <summary>튀는 불티 하나 — 꺾임 없는 짧은 획.</summary>
     public void Spark(Vector2 tail, Vector2 head, float ground, Color tint, float core, float power)
     {
@@ -242,7 +233,7 @@ public sealed class LightningArcs : IDisposable
         Ribbon(soft, wide, style.Tint, style.Core, style.Halo, power);
     }
 
-    private void Ribbon(ReadOnlySpan<Vector3> points, ReadOnlySpan<float> widths, Color tint, float core, float halo, float power, ReadOnlySpan<float> shade = default)
+    private void Ribbon(ReadOnlySpan<Vector3> points, ReadOnlySpan<float> widths, Color tint, float core, float halo, float power)
     {
         var needed = _count + (points.Length - 1) * 6;
         if (needed > _verts.Length) Array.Resize(ref _verts, Math.Max(needed, _verts.Length * 2));
@@ -265,7 +256,6 @@ public sealed class LightningArcs : IDisposable
             var reach = halo > 0f ? halo * widths[i] : c * CoreReach;
             var spread = reach / MathF.Max(0.55f, Vector2.Dot(miter, new Vector2(-d1.Y, d1.X)));
             var z = Math.Clamp(points[i].Z / 4096f, 1e-5f, 1f);
-            if (!shade.IsEmpty) color.A = (byte)(Math.Clamp(power * shade[i], 0f, 1f) * 255f);
             var a = new ArcVertex(new XnaVector3(p.X - miter.X * spread, p.Y - miter.Y * spread, z), color, new XnaVector4(along, -reach, c, halo > 0f ? reach : 0f));
             var b = new ArcVertex(new XnaVector3(p.X + miter.X * spread, p.Y + miter.Y * spread, z), color, new XnaVector4(along, reach, c, halo > 0f ? reach : 0f));
             if (i > 0)

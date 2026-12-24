@@ -7,7 +7,7 @@ using XnaVector4 = Microsoft.Xna.Framework.Vector4;
 namespace DiabloDefenceRemastered.Rendering;
 
 /// <summary>
-/// 라이트닝 센트리의 폭풍 구체·방전·돌조각·바닥 전류를 <c>StormOrb.fx</c> 로 그린다. 무엇을 어디에 그릴지는 <see cref="LightningSentryArt"/> 가 정하고, 여기서는 모아서 찍기만 한다.
+/// 라이트닝 센트리와 볼 라이트닝의 폭풍 구체·방전·돌조각·바닥 전류를 <c>StormOrb.fx</c> 로 그린다. 무엇을 어디에 그릴지는 <see cref="LightningSentryArt"/> 와 <see cref="BallLightningArt"/> 가 정하고, 여기서는 모아서 찍기만 한다.
 /// 자리는 모두 화면에 놓인 월드 px 이고 <c>ground</c> = 그 점이 서 있는 바닥 y(방 깊이·유닛 가림에 쓴다).
 /// </summary>
 public sealed class StormOrbs : IDisposable
@@ -68,19 +68,20 @@ public sealed class StormOrbs : IDisposable
 
     private static void Quad(List<Vertex> into, in Vertex a, in Vertex b, in Vertex c, in Vertex d) => into.AddRange([a, b, c, c, b, d]);
 
-    /// <summary>폭풍 구체. <paramref name="gather"/> 0..1 = 모인 정도, <paramref name="heat"/> = 쏘기 직전·직후의 달아오름, <paramref name="loose"/> 0..1 = 풀려 흩어진 정도.</summary>
-    public void Orb(Vector2 center, float ground, float radius, float seed, float gather, float heat, float power, float loose, float time)
+    /// <summary>폭풍 구체. <paramref name="gather"/> 0..1 = 모인 정도, <paramref name="heat"/> = 쏘기 직전·직후의 달아오름, <paramref name="loose"/> 0..1 = 풀려 흩어진 정도, <paramref name="drag"/> = 연기가 끌리는 쪽(화면) × 끌림 0..1.</summary>
+    public void Orb(Vector2 center, float ground, float radius, float seed, float gather, float heat, float power, float loose, float time, Vector2 drag = default)
     {
-        Vertex At(float x, float y) => new(new XnaVector3(center.X + x * radius, center.Y - y * radius, Z(ground)),
-            new XnaVector4(x, y, seed, gather), new XnaVector4(heat, power, loose, time), default);
+        var shift = new Vector2(drag.X, -drag.Y) * 0.8f;   // 끌린 연기가 잘리지 않게 판도 뒤로 민다(셰이더의 가장자리 흐림과 같은 값)
+        Vertex At(float x, float y) => new(new XnaVector3(center.X + (x + shift.X) * radius, center.Y - (y + shift.Y) * radius, Z(ground)),
+            new XnaVector4(x + shift.X, y + shift.Y, seed, gather), new XnaVector4(heat, power, loose, time), new XnaVector4(drag.X, -drag.Y, 0f, 0f));
         Quad(_orbs, At(-Reach, Reach), At(Reach, Reach), At(-Reach, -Reach), At(Reach, -Reach));
     }
 
-    /// <summary>구체 밑 바닥을 기는 전류. <paramref name="radius"/> = 바닥 반지름(세로는 절반으로 눌린다).</summary>
-    public void Floor(Vector2 foot, float radius, float seed, float heat, float power, float time)
+    /// <summary>구체 밑 바닥을 기는 전류. <paramref name="radius"/> = 바닥 반지름(세로는 절반으로 눌린다), <paramref name="ring"/> = 0 보다 크면 그 자리(반지름 배)까지 퍼진 고리.</summary>
+    public void Floor(Vector2 foot, float radius, float seed, float heat, float power, float time, float ring = 0f)
     {
         Vertex At(float x, float y) => new(new XnaVector3(foot.X + x * radius, foot.Y + y * radius * 0.5f, Z(foot.Y + y * radius * 0.5f)),
-            new XnaVector4(x, y, seed, power), new XnaVector4(heat, 0f, 0f, time), default);
+            new XnaVector4(x, y, seed, power), new XnaVector4(heat, ring, 0f, time), default);
         Quad(_floors, At(-1f, -1f), At(1f, -1f), At(-1f, 1f), At(1f, 1f));
     }
 
@@ -104,8 +105,41 @@ public sealed class StormOrbs : IDisposable
         Quad(_beams, At(-8f, -half), At(length + 4f, -half), At(-8f, half), At(length + 4f, half));
     }
 
+    /// <summary>
+    /// 떠오른 돌조각 하나(여덟 면). 구체 쪽 면만 푸르게 빛난다. <paramref name="away"/> = 구체 가운데에서 돌까지(보는 쪽 좌표 — x 오른쪽, y 아래, z 앞),
+    /// <paramref name="glow"/> = 구체의 밝기, <paramref name="reach"/> = 그 빛이 닿는 거리, <paramref name="turn"/> = 구른 시간.
+    /// </summary>
+    public void Stone(Vector2 at, float ground, float size, uint seed, float turn, Vector3 away, float glow, float reach, float alpha)
+    {
+        if (alpha <= 0.01f) return;
+        float U(uint salt) => StableHash.ToUnit(StableHash.Of(seed, salt));
+        float Signed(uint salt) => StableHash.ToSigned(StableHash.Of(seed, salt));
+        var distance = MathF.Max(away.Length(), 1f);
+        var toLight = -away / distance;
+        var light = glow * 3.2f / (0.5f + distance * distance / (reach * reach));
+        var spin = Quaternion.CreateFromAxisAngle(Vector3.Normalize(new Vector3(Signed(10u), Signed(11u), 0.3f)), 6f * U(12u) + turn * (1.5f + 3f * U(13u)));
+        Span<Vector3> tips = stackalloc Vector3[6];
+        for (var i = 0; i < 6; i++)
+        {
+            var tip = new Vector3(i == 0 ? 1f : i == 1 ? -1f : 0f, i == 2 ? 1f : i == 3 ? -1f : 0f, i == 4 ? 1f : i == 5 ? -1f : 0f) * (0.62f + 0.75f * U(20u + (uint)i));
+            tip += new Vector3(Signed(30u + (uint)i), Signed(40u + (uint)i), Signed(50u + (uint)i)) * 0.22f;
+            tips[i] = Vector3.Transform(tip * size, spin);
+        }
+        for (var face = 0; face < 8; face++)
+        {
+            var (a, b, c) = (tips[face & 1], tips[2 + (face >> 1 & 1)], tips[4 + (face >> 2 & 1)]);
+            var normal = Vector3.Cross(b - a, c - a);
+            if (Vector3.Dot(normal, a + b + c) < 0f) normal = -normal;
+            normal = Vector3.Normalize(normal);
+            if (normal.Z <= 0f) continue;
+            var key = 0.5f + 0.5f * Vector3.Dot(normal, new Vector3(-0.42f, -0.80f, 0.43f));
+            var color = new Vector3(0.215f, 0.205f, 0.190f) * (0.25f + 0.9f * key * key) + new Vector3(0.40f, 0.58f, 0.98f) * (MathF.Max(0f, Vector3.Dot(normal, toLight)) * light);
+            Facet(away.Z > 0f, at + new Vector2(a.X, a.Y), at + new Vector2(b.X, b.Y), at + new Vector2(c.X, c.Y), ground, color, alpha);
+        }
+    }
+
     /// <summary>돌조각의 세모 하나. 색은 이미 빛을 셈한 값.</summary>
-    public void Facet(bool front, Vector2 a, Vector2 b, Vector2 c, float ground, Vector3 color, float alpha)
+    private void Facet(bool front, Vector2 a, Vector2 b, Vector2 c, float ground, Vector3 color, float alpha)
     {
         var tint = new XnaVector4(color.X, color.Y, color.Z, alpha);
         var into = front ? _front : _behind;

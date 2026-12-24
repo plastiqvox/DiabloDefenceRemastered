@@ -232,7 +232,7 @@ public sealed class FxSystem : IWorldBound
         "charged_bolt" => (0.18f, 0.35f),
         "teleport" => (0.32f, 0.5f),   // 이동 직후에도 착지한 곳의 바닥과 적을 구분할 수 있게 한다.
         "lightning" => (0.55f, 0.75f),
-        "ball_lightning" or "lightning_sentry" => (0.35f, 0.5f),   // 센 빛은 뭉치와 구체가 따로 낸다
+        "ball_lightning" or "lightning_sentry" => (0.35f, 0.5f),   // 센 빛은 구체가 따로 낸다
         "chain_lightning" => (0.90f, 1f),
         _ => (Math.Clamp(0.55f + 0.1f * weapon.Circle, 0.6f, 1f), 1f),
     };

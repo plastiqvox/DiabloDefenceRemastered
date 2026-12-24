@@ -90,7 +90,7 @@ float NormalMax;        // 법선 배율 상한
 #define ROOM_SHADE 0.46   // 방 안 벽·기둥 — 제 몸에 가려도 남는 빛
 #define WALL_FRONT 1.5    // 앞 두 변 벽 — 빛을 마주한 면(윗면 등) 배율
 float SpecStrength;     // 반사광 세기(0 = 끔)
-float SpecLight;        // 이 빛의 반사광 배율(주인공 등불은 작게 — 화면 가운데가 늘 번들거리지 않게)
+float SpecLight;        // 이 빛의 반사광 배율(주인공 등불은 작게 — 화면 가운데가 늘 번들거리지 않게. 주문 빛은 PointLight.Gloss)
 
 texture OccTexture;
 sampler2D OccSampler : register(s2) = sampler_state
@@ -272,7 +272,7 @@ LightOut MainPS(VSOut input)
                 spec=distribution*geometry*fresnel/max(4*nv*nl,0.001)*nl*shine*SpecStrength*SpecLight;
                 if (unit) spec=min(spec+0.13*shine*nl*pow(nh,12)*SpecStrength*SpecLight,0.22);
                 // 젖은 석판의 세로 반사. 카메라 쪽으로 늘리고 요철마다 반사선이 끊기게 한다.
-                if (len2 > 0.81 && len2 < 0.985 && n.z > 0.55 && SpecLight > 0.5)
+                if (len2 > 0.81 && len2 < 0.985 && n.z > 0.55 && SpecLight > 0.35)
                 {
                     float wet = saturate((0.985-len2)*7.5);
                     float along = (world.y-LightPos.y)/LightRadius;
@@ -281,7 +281,7 @@ LightOut MainPS(VSOut input)
                     float x = across / width;
                     float streak = (0.76*exp(-x*x)+0.24*exp(-0.18*x*x))*smoothstep(-0.04,0.10,along);
                     float ripple = smoothstep(-0.12,0.13,n.y+0.58*n.x);
-                    spec += streak * wet * (0.12 + 0.88*ripple) * (0.10 + shine) * SpecStrength * 0.72;
+                    spec += streak * wet * (0.12 + 0.88*ripple) * (0.10 + shine) * SpecStrength * SpecLight * 0.72;
                 }
             }
         }

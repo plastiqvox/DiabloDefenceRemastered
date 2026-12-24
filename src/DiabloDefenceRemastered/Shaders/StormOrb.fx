@@ -1,6 +1,6 @@
-// 라이트닝 센트리(LightningSentryArt·StormOrbs). 선으로 그린 공이 아니라 작은 폭풍을 부피로 쌓는다.
+// 라이트닝 센트리·볼 라이트닝(LightningSentryArt·BallLightningArt·StormOrbs). 선으로 그린 공이 아니라 작은 폭풍을 부피로 쌓는다.
 //  Orb   = 세로축으로 도는 먹빛 연기를 시선 따라 훑는다(STEPS). 속의 흰 심이 연기 틈으로 새어 나오고, 세 겹 구면을 따라 가는 전류가 튄다.
-//          연기는 뒤를 가려 어둡게 한다 — 어두운 살이 있어야 심이 뜨겁게 보인다.
+//          연기는 뒤를 가려 어둡게 한다 — 어두운 살이 있어야 심이 뜨겁게 보인다. 나아가는 구체는 연기가 뒤로 끌린다.
 //  Beam  = 구체에서 뻗는 방전. 점마다 줄기까지의 거리로 밝기를 셈해 굵은 심·감긴 가닥·번짐이 이어진다. 식으면 구슬처럼 끊기고 옅은 연기가 남는다.
 //  Shard = 떠올라 도는 돌조각(정점 색).   Floor = 구체 밑 바닥을 기는 전류.
 // 정점: Pos = 화면에 놓인 월드 px + 서 있는 바닥 y / 4096. 출력은 모두 미리 곱한 알파(빛만 더할 때 a = 0).
@@ -129,7 +129,28 @@ float Spark(float3 p, float turn, float seed, float beat)
     return thread * smoothstep(0.47, 0.60, m.g) * (1.0 - 0.72 * life);
 }
 
-// A = 자리(반지름 배) xy, 씨앗, 모인 정도 · B = 달아오름, 세기, 흩어짐, 시간
+// 뒤로 끌린 연기: 뒤쪽을 눌러 담아 껍질을 길게 늘인다. drag = 뒤쪽(화면, y 위) × 끌림 0..1. 돌려주는 w = 뒤로 간 거리
+float4 Trail(float3 p, float2 drag)
+{
+    float amount = length(drag);
+    float2 back = drag / max(amount, 1e-3);
+    float b = max(0.0, dot(p.xy, back));
+    float3 side = p - float3(back * b, 0);
+    float3 q = side * (1.0 + 0.15 * b * amount) + float3(back * b / (1.0 + 0.62 * b * amount), 0);
+    return float4(q, b * amount);
+}
+
+// 끌린 연기를 뒤로 흐르는 자락으로 찢는다 — 그대로 두면 매끈한 원뿔로 보인다
+float Tatter(float3 p, float2 drag, float w, float seed, float time)
+{
+    float2 back = normalize(drag);
+    float b = dot(p.xy, back);
+    float3 n = Noise((p - float3(back * b, 0)) * 0.60 + float3(back * (b * 0.20 - time * 0.62), seed * 1.3));
+    float v = dot(n, float3(0.46, 0.34, 0.20));
+    return lerp(1.0, 1.35 * smoothstep(0.43 + 0.05 * w, 0.55 + 0.06 * w, v), saturate(w * 1.1)) * exp(-0.22 * w);
+}
+
+// A = 자리(반지름 배) xy, 씨앗, 모인 정도 · B = 달아오름, 세기, 흩어짐, 시간 · C = 끌림 xy
 float4 OrbPS(VSOut i) : COLOR0
 {
     ClipFront(i.World);
@@ -146,9 +167,11 @@ float4 OrbPS(VSOut i) : COLOR0
     {
         float z = 1.4 - (k + 0.5 + 0.45 * (jump - 0.5) * (1.0 - loose)) * stride;
         float3 p = float3(s, z);
-        float dens = Smoke(p, turn, seed, loose);
+        float4 q = Trail(p, i.C.xy);
+        float dens = Smoke(q.xyz, turn, seed, loose);
+        [branch] if (q.w > 0.02) dens *= Tatter(p, i.C.xy, q.w, seed, time);
         float rr = dot(p, p);
-        float shade = Smoke(p * 0.84, turn, seed, loose);                        // 심과 이 자리 사이의 연기 — 얇은 데는 비치고 두꺼운 데는 역광으로 검다
+        float shade = Smoke(q.xyz * 0.84, turn, seed, loose);                       // 심과 이 자리 사이의 연기 — 얇은 데는 비치고 두꺼운 데는 역광으로 검다
         float lit = glow * 0.95 / (rr + 0.25) * exp(-2.6 * shade - 0.9 * dens);
         float cover = 1.0 - exp(-dens * stride * thick);
         float top = saturate(0.35 + 0.5 * dot(p, AxisUp));
@@ -164,17 +187,22 @@ float4 OrbPS(VSOut i) : COLOR0
     col += (float3(1.0, 1.0, 1.0) * 1.9 * exp(-r * r / (c * c)) + Blue * 1.05 * exp(-r / (0.24 + 0.12 * heat))) * ember * (0.35 + 0.65 * mid) * flick * (0.75 + 0.6 * heat);
     // 전류 세 겹: 안쪽·겉·바깥. 뒤로 돈 것은 연기에 묻힌다
     float live = smoothstep(0.05, 0.70, gather) * (1.0 - smoothstep(0.05, 0.45, loose));
-    float3 zs = sqrt(max(0.0, float3(0.36, 0.77, 1.21) - r * r));
-    float3 inShell = step(r * r, float3(0.35, 0.75, 1.18));
-    float3 front = float3(Spark(float3(s, zs.x), turn, seed + 0.13, time * 11.0), Spark(float3(s, zs.y), turn, seed + 0.41, time * 8.0 + 0.4), Spark(float3(s, zs.z), turn, seed + 0.77, time * 9.0 + 0.7));
-    float3 back = float3(0.0, Spark(float3(s, -zs.y), turn, seed + 0.41, time * 8.0 + 0.4), Spark(float3(s, -zs.z), turn, seed + 0.77, time * 9.0 + 0.7));
+    // 나아가는 구체는 전류의 껍질도 뒤로 밀리고 일그러진다. 둥근 채 두면 유리공의 테두리로 보인다
+    float dragged = length(i.C.xy);
+    float2 e = s;
+    [branch] if (dragged > 0.01) e = lerp(s, Trail(float3(s, 0), i.C.xy).xy, 0.5) * (1.0 + dragged * 0.50 * (Noise(float3(s * 0.34, seed + time * 0.45)).g - 0.5));
+    float rs = dot(e, e);
+    float3 zs = sqrt(max(0.0, float3(0.36, 0.77, 1.21) - rs));
+    float3 inShell = step(rs, float3(0.35, 0.75, 1.18));
+    float3 front = float3(Spark(float3(e, zs.x), turn, seed + 0.13, time * 11.0), Spark(float3(e, zs.y), turn, seed + 0.41, time * 8.0 + 0.4), Spark(float3(e, zs.z), turn, seed + 0.77, time * 9.0 + 0.7));
+    float3 back = float3(0.0, Spark(float3(e, -zs.y), turn, seed + 0.41, time * 8.0 + 0.4), Spark(float3(e, -zs.z), turn, seed + 0.77, time * 9.0 + 0.7));
     float arcs = dot(front * inShell, float3(0.55, 1.0, 0.85)) * lerp(mid, 1.0, 0.6) + dot(back * inShell, float3(0, 0.5, 0.5)) * through;
     arcs *= live * (0.75 + 0.7 * heat);
     col += lerp(Blue, 1.0, saturate(arcs * 0.7)) * arcs * 1.05;
     // 둘레 공기의 옅은 빛
     float air = exp(-r * 1.9) * saturate(2.3 - r);
     col += Deep * air * (0.42 + 0.85 * heat) * ember;
-    float2 edge = saturate((2.3 - abs(i.A.xy)) * 3.0);
+    float2 edge = saturate((2.3 - abs(i.A.xy - i.C.xy * 0.8)) * 3.0);
     float fade = power * edge.x * edge.y;
     return float4(col, 1.0 - through) * fade;
 }
@@ -247,7 +275,7 @@ float4 ShardPS(VSOut i) : COLOR0
 }
 
 // ── 바닥 ─────────────────────────────────────────────
-// A = 자리(바닥 반지름 배) xy, 씨앗, 세기 · B = 달아오름, -, -, 시간
+// A = 자리(바닥 반지름 배) xy, 씨앗, 세기 · B = 달아오름, 퍼지는 고리의 반지름(0 = 고리 아님), -, 시간
 float4 FloorPS(VSOut i) : COLOR0
 {
     clip(Occlude > 0.5 ? 0.5 - GroundAt(i.World.xy).a : 1);                     // 유닛·벽 위에는 칠하지 않는다
@@ -258,9 +286,11 @@ float4 FloorPS(VSOut i) : COLOR0
     float v = n.r + 0.6 * n.g + 0.42 * n.b;
     float px = abs(v) / max(fwidth(v), 1e-4);
     float thread = (exp(-px * px * 0.6) + 0.20 * exp(-px * 0.35)) * smoothstep(0.50, 0.62, Noise(float3(i.A.xy * 0.17, 0.5) + off.yzx).g);
-    float reach = 1.0 - smoothstep(0.25, 1.0, r);
+    // 퍼지는 고리: 앞 가장자리가 들쭉날쭉해야 도형으로 보이지 않는다
+    float ring = i.B.y, rough = r + (Noise(float3(i.A.xy * 0.42, i.A.z)).r - 0.5) * 0.55;
+    float reach = ring > 0.0 ? smoothstep(ring - 0.60, ring - 0.06, rough) * (1.0 - smoothstep(ring - 0.06, ring + 0.10, rough)) * (1.0 - smoothstep(0.86, 1.0, r)) : 1.0 - smoothstep(0.25, 1.0, r);
     float3 col = lerp(Blue, 1.0, 0.25) * thread * reach * (1.0 - 0.7 * life) * (0.40 + 0.7 * heat);
-    col += Deep * pow(reach, 2.0) * (0.16 + 0.34 * heat);
+    col += Deep * pow(reach, 2.0) * (0.16 + 0.34 * heat) * (ring > 0.0 ? 0.55 : 1.0);
     return float4(col * i.A.w, 0);
 }
 

@@ -269,10 +269,11 @@ public sealed class ShaderLight : IDisposable
         p["SpecStrength"]?.SetValue(normals ? SpecStrength : 0f);
         _light.CurrentTechnique = _light.Techniques["Light"];
         batch.Begin(SpriteSortMode.Immediate, Add, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone, _light);
-        foreach (var (pos, radius, color, k, height, lantern) in lights)
+        foreach (var light in lights)
         {
+            var (pos, radius, color, k, height, lantern) = light;
             p["ShadowStrength"]?.SetValue(lantern ? LanternShadowStrength : ShadowStrength);
-            p["SpecLight"]?.SetValue(lantern ? LanternSpecular : 1f);
+            p["SpecLight"]?.SetValue(lantern ? LanternSpecular : light.Gloss);
             var rect = new RectF(pos.X - radius, pos.Y - radius - LiftMargin, pos.X + radius, pos.Y + radius + 8f);
             p["RectMin"]?.SetValue(new XnaVector2(rect.X0, rect.Y0));
             p["RectSize"]?.SetValue(new XnaVector2(rect.Width, rect.Height));

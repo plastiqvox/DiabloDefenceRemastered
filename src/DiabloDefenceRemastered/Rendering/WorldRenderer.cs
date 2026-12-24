@@ -66,7 +66,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private readonly List<FxEvent> _ballBursts = [];
     private LightningArcs? _arcsMesh;     // 번개의 심과 번짐(2026-12-24 — 벼락 줄기, 라이트닝·체인·차지드 볼트의 빛)
     private StormArt? _storm;             // 썬더 스톰 먹구름(2026-12-24)
-    private StormOrbs? _stormOrbs;        // 라이트닝 센트리의 폭풍 구체·방전(2026-12-24)
+    private StormOrbs? _stormOrbs;        // 라이트닝 센트리·볼 라이트닝의 폭풍 구체와 방전(2026-12-24)
     private WindVolumeArt? _windVolume;   // 입체 회오리(2026-12-04 — 바람 주문, 없으면 WhirlwindArt 점 띠)
     /// <summary>셰이더 포탈(2026-12-02 사용자 "디아2 레저렉션·디아4 같은 포탈 — 안에 다른 차원", <see cref="PortalArt"/>). 못 읽으면 null(원화 그림).</summary>
     private PortalArt? _portal;
@@ -2808,7 +2808,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                     chain ? LightningBoltArt.ChainLight : LightningBoltArt.BoltLight, k * k * (chain ? 0.85f : small ? 0.55f : 0.70f), small ? 24f : 38f));
                 continue;
             }
-            f.ShortLights.Add(new PointLight(fx.Event.Pos, radius, light.Color, k * light.Intensity));
+            f.ShortLights.Add(new PointLight(fx.Event.Pos, radius, light.Color, k * light.Intensity) { Gloss = fx.Event.Def.Procedural == BallLightningArt.BurstEffect ? BallLightningArt.Gloss : 1f });
             AddHeat(f);
             // 적 붉은 포탈은 그림 모양 대신 바닥 번짐(서 있는 문 그림을 찍으면 경계 뚜렷한 빛 기둥)
             if (light.Fx == LightFx.Portal) { PortalLight(f, light.Color, fx.Event.Pos, fx.Scale, k); continue; }
@@ -4165,6 +4165,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _arcs.Clear();
         _castLightning.Clear();
         _arcsMesh?.Clear();
+        _stormOrbs?.Clear();
         var now = (f.StageTick - 1 + _alphaInterp) * World.Dt;
         NovaArt.Build(_castLightning, lightningMaterial, f, _alphaInterp,
             lightningMaterial is null ? (a, b, alpha) => BoltLine(a, b, alpha, 1.3f) : null);
@@ -4179,7 +4180,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _ballBursts.Clear();
         foreach (var fx in Fx.Effects)
             if (fx.Event.Def.Procedural == BallLightningArt.BurstEffect) _ballBursts.Add(fx.Event);
-        Fx.BallLightning.Build(_arcsMesh, w, _ballBursts, now, _alphaInterp);
+        Fx.BallLightning.Build(_stormOrbs, _arcsMesh, w, _ballBursts, now, _alphaInterp);
         Fx.LightningSentry.Build(_stormOrbs, _arcsMesh, w, now, _alphaInterp);
         foreach (var glow in Fx.BallLightning.Glows.Concat(Fx.LightningSentry.Glows))
             _additive.Add(new GlowDraw(prim.Light, lightSrc, new RectF(glow.Center.X - glow.HalfWidth, glow.Center.Y - glow.HalfHeight,
@@ -4192,7 +4193,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         {
             if (p.Removed || p.Def.Light is not { Fx: LightFx.Arcs } pl) continue;
             if (NovaArt.IsTarget(p)) continue;
-            if (LightningSentryArt.IsTarget(p) || _arcsMesh is not null && BallLightningArt.IsTarget(p)) continue;
+            if (LightningSentryArt.IsTarget(p) || _stormOrbs is not null && BallLightningArt.IsTarget(p)) continue;
             if (lightningMaterial is not null && ProjectileTrace.Tracks(p)) continue;
             var c = StaffLaunch.Pos(p, _alphaInterp) - new Vector2(0f, pl.Height * 0.5f);
             var reach = MathF.Max(10f, p.Def.Radius * 2.2f) * (p.Scale > 0f ? p.Scale : 1f);

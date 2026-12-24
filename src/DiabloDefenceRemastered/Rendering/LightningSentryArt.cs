@@ -130,7 +130,6 @@ public sealed class LightningSentryArt
     /// <summary>이번 프레임의 구체·방전을 <paramref name="mesh"/> 에 모은다. 셰이더가 없으면(null) 번짐과 <paramref name="arcs"/> 줄기로 대신한다.</summary>
     public void Build(StormOrbs? mesh, LightningArcs? arcs, World world, float time, float interpolation)
     {
-        mesh?.Clear();
         _glows.Clear();
         var storms = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_storms);
         foreach (ref var s in storms) s.Live = false;
@@ -182,7 +181,7 @@ public sealed class LightningSentryArt
         }
     }
 
-    /// <summary>떠올라 도는 돌조각 하나. 구체 쪽 면만 푸르게 빛난다. 쏘고 나면 힘이 풀려 떨어진다.</summary>
+    /// <summary>떠올라 도는 돌조각 하나. 쏘고 나면 힘이 풀려 떨어진다.</summary>
     private static void Stone(StormOrbs mesh, in Storm s, uint k, Vector2 center, float time, float after)
     {
         var one = StableHash.Of(s.Seed, k, 0x57u);
@@ -205,32 +204,8 @@ public sealed class LightningSentryArt
         var (sin, cos) = MathF.SinCos(angle);
         var foot = s.Foot + new Vector2(cos * orbit, sin * orbit * 0.5f);
         var at = foot - new Vector2(0f, height);
-        // 보는 쪽 좌표: x 오른쪽, y 아래, z 앞. 빛은 구체 가운데에서 온다
-        var away = new Vector3(at.X - center.X, at.Y - center.Y, sin * orbit * 0.87f);
-        var distance = MathF.Max(away.Length(), 1f);
-        var toLight = -away / distance;
-        var light = (0.55f + 1.5f * s.Heat) * (1f - Math.Clamp(after / 0.12f, 0f, 1f)) * 3.2f / (0.5f + distance * distance / (Radius * Radius));
-        var axis = Vector3.Normalize(new Vector3(StableHash.ToSigned(StableHash.Of(one, 10u)), StableHash.ToSigned(StableHash.Of(one, 11u)), 0.3f));
-        var spin = Quaternion.CreateFromAxisAngle(axis, 6f * U(one, 12u) + MathF.Min(s.Age + MathF.Max(0f, fall) * 2f, 9f) * (1.5f + 3f * U(one, 13u)));
-        Span<Vector3> tips = stackalloc Vector3[6];
-        for (var i = 0; i < 6; i++)
-        {
-            var tip = new Vector3(i == 0 ? 1f : i == 1 ? -1f : 0f, i == 2 ? 1f : i == 3 ? -1f : 0f, i == 4 ? 1f : i == 5 ? -1f : 0f) * (0.62f + 0.75f * U(one, 20u + (uint)i));
-            tip += new Vector3(StableHash.ToSigned(StableHash.Of(one, 30u + (uint)i)), StableHash.ToSigned(StableHash.Of(one, 40u + (uint)i)), StableHash.ToSigned(StableHash.Of(one, 50u + (uint)i))) * 0.22f;
-            tips[i] = Vector3.Transform(tip * size, spin);
-        }
-        for (var face = 0; face < 8; face++)
-        {
-            var (a, b, c) = (tips[face & 1], tips[2 + (face >> 1 & 1)], tips[4 + (face >> 2 & 1)]);
-            var normal = Vector3.Cross(b - a, c - a);
-            if (Vector3.Dot(normal, a + b + c) < 0f) normal = -normal;
-            normal = Vector3.Normalize(normal);
-            if (normal.Z <= 0f) continue;
-            var key = 0.5f + 0.5f * Vector3.Dot(normal, new Vector3(-0.42f, -0.80f, 0.43f));
-            var glow = MathF.Max(0f, Vector3.Dot(normal, toLight)) * light;
-            var color = new Vector3(0.215f, 0.205f, 0.190f) * (0.25f + 0.9f * key * key) + new Vector3(0.40f, 0.58f, 0.98f) * glow;
-            mesh.Facet(sin > 0f, at + new Vector2(a.X, a.Y), at + new Vector2(b.X, b.Y), at + new Vector2(c.X, c.Y), foot.Y, color, alpha);
-        }
+        mesh.Stone(at, foot.Y, size, one, MathF.Min(s.Age + MathF.Max(0f, fall) * 2f, 9f), new Vector3(at.X - center.X, at.Y - center.Y, sin * orbit * 0.87f),
+            (0.55f + 1.5f * s.Heat) * (1f - Math.Clamp(after / 0.12f, 0f, 1f)), Radius, alpha);
     }
 
     /// <summary>구체 사이를 이따금 건너뛰는 전류.</summary>

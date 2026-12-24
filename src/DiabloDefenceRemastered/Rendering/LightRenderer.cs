@@ -19,7 +19,11 @@ public readonly record struct ShapeDraw(Texture2D Texture, Rectangle Source, Rec
 /// 셰이더 빛은 높이를 3D 거리로 쓴다(바로 아래 바닥이 덜 세고, 벽은 그 높이 부근이 가장 밝다). 예전 빛 텍스처 경로는 높이를 쓰지 않는다.
 /// <see cref="Lantern"/> = 주인공 허리 등불(2026-11-29 — <c>HeroLantern</c>): 벽 그림자가 더 진하고(<see cref="ShaderLight.LanternShadowStrength"/>) 주인공 자신은 그 그림자를 드리우지 않는다.
 /// </summary>
-public readonly record struct PointLight(Vector2 Pos, float Radius, Rgb Color, float Intensity, float Height = 0f, bool Lantern = false);
+public readonly record struct PointLight(Vector2 Pos, float Radius, Rgb Color, float Intensity, float Height = 0f, bool Lantern = false)
+{
+    /// <summary>반사광 배율. 바닥을 훑고 지나가는 센 빛은 젖은 돌에 비친 자국이 하얗게 날아가 줄인다.</summary>
+    public float Gloss { get; init; } = 1f;
+}
 
 /// <summary>
 /// 바닥 예고 빛(2026-11-15 사용자 요청 "붉은 궤적도 붉은 조명처럼", "바닥 메쉬에 맞게 3d로"): 예고를 바닥 위 평면 칠 대신 빛 지도에 붉은 빛으로 더한다 —
@@ -193,7 +197,7 @@ public sealed class LightRenderer : IDisposable
             }
             Put(ref n, LightKind.Point, pos, p.Radius, p.Color, LightMath.Intensity(w.Seed, p.Id, f.StageTick, p.Flicker, p.PulsePeriod, p.PulseAmount));
         }
-        foreach (var s in f.ShortLights) Put(ref n, LightKind.Short, s.Pos, s.Radius, s.Color, s.Intensity, s.Height);
+        foreach (var s in f.ShortLights) Put(ref n, LightKind.Short, s.Pos, s.Radius, s.Color, s.Intensity, s.Height, gloss: s.Gloss);
         LightCount = LightMath.Pick(_candidates.AsSpan(0, n), f.HeroDraw, _picked, _scratch);
         if (_shader is not null && arena is not null)
         {
@@ -337,11 +341,11 @@ public sealed class LightRenderer : IDisposable
     /// <summary>등불 옆 방향(<c>HeroLantern.SideDir</c> 을 프레임마다 따라간 값 — 돌 때 빛이 튀지 않게).</summary>
     private Vector2 _lanternSide = new(1f, 0f);
 
-    private void Put(ref int n, LightKind kind, Vector2 pos, float radius, Rgb color, float intensity, float height = 0f, bool lantern = false)
+    private void Put(ref int n, LightKind kind, Vector2 pos, float radius, Rgb color, float intensity, float height = 0f, bool lantern = false, float gloss = 1f)
     {
         if (n >= _candidates.Length || radius <= 0f || intensity <= 0f) return;
         _candidates[n] = new LightCandidate(kind, pos);
-        _lights[n] = new PointLight(pos, radius, color, intensity, height, lantern);
+        _lights[n] = new PointLight(pos, radius, color, intensity, height, lantern) { Gloss = gloss };
         n++;
     }
 
