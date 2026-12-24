@@ -141,9 +141,11 @@
         { "id": "sentence", "clip": "special", "event_frame": 3,
           "actions": [ { "type": "telegraphed_blast", "points": { "hero": true },
                          "telegraph": { "effect": "fx_warning_circle", "time": 0.9 }, "radius": 56, "damage": 17, "effect": "fx_royal_sentence" } ] },
+        // 지팡이 3연타. 예고 시간은 틱(1/60초)의 배수여야 그림이 끊기지 않는다(35틱, 2페이즈 32틱).
+        // 3타 뒤 1.2초의 후딜이 동작 안에 들어 있어 순서표의 wait 는 짧다.
         { "id": "royal_cuts", "clip": "attack", "event_frame": 5,
-          "telegraph": { "effect": "fx_warning_line", "time": 0.58, "shape": "line" },
-          "actions": [ { "type": "royal_combo", "count": 2, "reach": 144, "damage": 16 } ] },
+          "telegraph": { "effect": "fx_warning_line", "time": 0.583, "shape": "line" },
+          "actions": [ { "type": "royal_combo", "damage": 16, "impact": "fx_staff_slam", "shake": { "px": 3.5, "duration": 0.2 } } ] },
         { "id": "judgment", "clip": "attack", "event_frame": 5,
           "telegraph": { "effect": "fx_warning_circle", "time": 1.05 },
           "actions": [ { "type": "melee_slam", "radius": 148, "damage": 29, "knockback": 48, "impact": "fx_royal_judgment", "shake": { "px": 4, "duration": 0.22 } } ] },
@@ -158,9 +160,9 @@
                        { "type": "barrage", "shape": "ring", "projectile": "pj_sk_orb", "count": 12, "speed": 145, "damage": 13,
                          "waves": 2, "interval": 0.56, "turn": 15 } ] } ],
       "sequence": { "start": 1.4, "ranged": { "pattern": "sentence", "wait": 0.8 }, "steps": [
-        { "pattern": "charge", "wait": 0.28 }, { "pattern": "royal_cuts", "approach": 138, "wait": 1.1, "rest": true },
+        { "pattern": "charge", "wait": 0.28 }, { "pattern": "royal_cuts", "approach": 138, "wait": 0.5, "rest": true },
         { "pattern": "crown", "pair_next": true, "wait": 0.68 }, { "pattern": "judgment", "approach": 115, "wait": 1.65, "rest": true },
-        { "pattern": "royal_cuts", "approach": 95, "wait": 1.05, "rest": true } ] },
+        { "pattern": "royal_cuts", "approach": 95, "wait": 0.45, "rest": true } ] },
       "phases": [
         { "id": "p2", "hp_below": 0.5, "voice": true, "invulnerable": 1.3, "shake": { "px": 5, "duration": 0.3 },
           "glow": { "color": [255, 52, 38], "alpha": 0.32 }, "speed": 98, "clear_projectiles": true, "clear_summons": true,
@@ -170,8 +172,8 @@
               "actions": [ { "type": "telegraphed_blast", "points": { "hero": true, "around": 2, "radius": 125 },
                              "telegraph": { "effect": "fx_warning_circle", "time": 0.82 }, "radius": 54, "damage": 19, "effect": "fx_royal_sentence" } ] },
             { "id": "cursed_cuts", "clip": "attack", "event_frame": 5,
-              "telegraph": { "effect": "fx_warning_line", "time": 0.52, "shape": "line" },
-              "actions": [ { "type": "royal_combo", "count": 3, "reach": 164, "damage": 18 } ] },
+              "telegraph": { "effect": "fx_warning_line", "time": 0.533, "shape": "line" },
+              "actions": [ { "type": "royal_combo", "damage": 18, "impact": "fx_staff_slam", "shake": { "px": 3.5, "duration": 0.2 } } ] },
             { "id": "last_judgment", "clip": "attack", "event_frame": 5,
               "telegraph": { "effect": "fx_warning_circle", "time": 1.1 },
               "actions": [ { "type": "melee_slam", "radius": 240, "damage": 34, "knockback": 58, "impact": "fx_royal_judgment", "shake": { "px": 5, "duration": 0.26 } } ] },
@@ -206,7 +208,7 @@
           "sequence": { "start": 1.65, "ranged": { "pattern": "sentence_2", "wait": 0.72 }, "steps": [
             { "pattern": "veil", "wait": 0.12 }, { "pattern": "lash", "wait": 1, "rest": true },
             { "pattern": "venom", "wait": 1.25, "rest": true },
-            { "pattern": "cursed_cuts", "pair_next": true, "approach": 106, "wait": 1.2, "rest": true },
+            { "pattern": "cursed_cuts", "pair_next": true, "approach": 106, "wait": 0.6, "rest": true },
             { "pattern": "broken_crown", "wait": 0.68 }, { "pattern": "cross_charge", "wait": 0.34, "rest": true },
             { "pattern": "last_judgment", "pair_next": true, "approach": 212, "wait": 1.75, "rest": true },
             { "pattern": "eclipse", "wait": 1.45, "rest": true } ] } } ] }

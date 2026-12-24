@@ -5,6 +5,9 @@
   "origin": [128, 232],
   "sheets": [
     { "file": "bosses/arken_combat", "foot": [212, 300], "density": 2 },
+    // 3연타 원화는 대각선의 혹이 머리 쪽에 더 붙어 있다.
+    { "file": "bosses/arken_combo", "key": "combo", "foot": [320, 444], "density": 2,
+      "guide": [[18, -20], [14, -24], [13, -19], [-10, -16], [-14, -18]] },
     { "file": "bosses/arken_slam.png", "cell": [288, 416], "foot": [144, 384], "density": 2, "columns": 8, "poses": 8, "byDirection": true }
   ],
   // 어깨 중심에서 잰 혹의 자리(px): 남, 남서, 서, 북서, 북. 나머지 세 방향은 그림이 정확한 반전이라 뒤집어 쓴다.
@@ -14,6 +17,6 @@
   // 정후면에서 좌우가 뒤집혀 그려진 원화. 그 사이의 중간 장은 CryptSheet 의 연결을 따라 저절로 정해진다.
   "flip": ["combat/0-4", "combat/11-13", "arken_slam/0"],
   // 도구가 틀린 칸만 손으로: "시트/자세/방향": [x, y] (발 기준 px)
-  "fix": {},
+  "fix": { "combo/25/3": [-5, -111], "combo/30/3": [-29, -106], "combo/31/3": [-31, -103], "combo/40/3": [-27, -97] },
   "doubt": 0.05
 }

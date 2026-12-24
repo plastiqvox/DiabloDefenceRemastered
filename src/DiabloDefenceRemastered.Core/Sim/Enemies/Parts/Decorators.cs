@@ -1,3 +1,5 @@
+using DiabloDefenceRemastered.Core.Art;
+
 namespace DiabloDefenceRemastered.Core.Sim.Enemies.Parts;
 
 /// <summary>
@@ -130,7 +132,8 @@ public sealed class PatternAbility : IAbilityPart
         }
         action.SightGated = Def.ClearSight && !committed;
         action.BeginTick = ctx.Tick;
-        ctx.PlayClip(Clip, Def.Cooldown is { } c ? ctx.Cooldown(c) : 0f, Def.Id);
+        // 지팡이 연타는 휘두를 때마다 소리를 따로 낸다.
+        ctx.PlayClip(Clip, Def.Cooldown is { } c ? ctx.Cooldown(c) : 0f, Def.Id, deferAttackCue: _actions is [RoyalCombo]);
         // 별도 표식이 없는 근접 공격만 준비 자세와 타격 판정을 함께 가속한다.
         if (ctx.Tick < self.DevourHasteUntil && Def.Id == "slam") self.Anim.Rate *= Devour.Haste;
         if (_actions is [.., Dash rush])
@@ -166,7 +169,7 @@ public sealed class PatternAbility : IAbilityPart
         {
             var length = tel.Length ?? (_actions.LastOrDefault() switch
             {
-                Dash => action.DashLength, Tendril t => t.Reach, RoyalCombo c => c.Reach, _ => DefaultLineLength,
+                Dash => action.DashLength, Tendril t => t.Reach, RoyalCombo => RoyalStaff.Reach(action.Dir), _ => DefaultLineLength,
             });
             ctx.World.Spawner.SpawnTelegraph(new TelegraphSpawn(effect, TelegraphShape.Line, self.Pos, self.Pos + action.Dir * length, self.Radius, tel.Time,
                                                                 Faction.Enemy, self.Id));
@@ -224,6 +227,8 @@ public sealed class PatternAbility : IAbilityPart
             {
                 var previous = action.T;
                 action.T += ctx.Dt;   // 예고 시간(이벤트 뒤의 T 는 상태를 쓰는 여러 틱 동작 — dash·teleport — 의 것)
+                if (_actions is [RoyalCombo] && Def.Telegraph is { } raise)
+                    RoyalCombo.Lead(ctx, action.Dir, RoyalStaff.Clock(action, raise.Time, ctx.Dt), RoyalStaff.Clock(action, raise.Time));
                 // 확정된 탄막은 고정 시점까지만 추적한다. 시야를 잃어도 마지막으로 보인 사선에 발사한다.
                 if (_committedShots && Def.Telegraph is { } aim && action.T < aim.Time - Def.AimLockLead &&
                     (!Def.ClearSight || ctx.SeenClearly) &&
@@ -328,6 +333,8 @@ public sealed class PatternSequence(SequenceDef def, PatternAbility[] steps, Pat
         if (slot.Cooldown > 0f || steps.Length == 0) return false;
         var k = Index(slot);
         var approach = def.Steps[k].Approach;
+        // 지팡이는 보는 방향마다 화면에서 닿는 거리가 다르다.
+        if (approach > 0f && steps[k].Actions is [RoyalCombo]) approach = MathF.Min(approach, RoyalStaff.Approach(ctx.DirToHero));
         var inner = new PartSlot();
         var tactics = ctx.Self.Tactics;
         var blocked = tactics is not null && steps[k].Actions is [.., Dash dash] && BossTactics.Blocked(ctx, dash);

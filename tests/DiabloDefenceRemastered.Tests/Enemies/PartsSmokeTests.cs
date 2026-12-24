@@ -50,7 +50,7 @@ public sealed class PartsSmokeTests
         ["retreat_shot"] = () => A("retreat_shot", new RetreatShotParams { Projectile = DefRef<ProjectileDef>.To(Arrow), Damage = 10f }),
         ["melee_slam"] = () => A("melee_slam", new MeleeSlamParams { Radius = 60f, Damage = 12f, Knockback = 30f }),
         ["tendril"] = () => A("tendril", new TendrilParams { Reach = 245f, Radius = 12f, Damage = 26f }),
-        ["royal_combo"] = () => A("royal_combo", new RoyalComboParams { Count = 2, Reach = 106f, Damage = 16f }),
+        ["royal_combo"] = () => A("royal_combo", new RoyalComboParams { Damage = 16f }),
         ["projectile_spread"] = () => A("projectile_spread", new ProjectileSpreadParams { Projectile = DefRef<ProjectileDef>.To(Arrow), Count = 5, Arc = 60f }),
         ["telegraphed_blast"] = () => A("telegraphed_blast", new TelegraphedBlastParams { Points = new BlastPoints { Hero = true, Around = 3, Radius = 100f }, Telegraph = Tel, Radius = 50f, Damage = 15f }),
         ["dash"] = () => A("dash", new DashParams { Speed = 300f, Time = 0.5f, Damage = 10f, Telegraph = Tel }),

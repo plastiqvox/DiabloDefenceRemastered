@@ -39,6 +39,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private readonly List<DrawItem> _items = new(1024);
     private readonly GraveSweep _graveSweep = new();
     private readonly TendrilArt _tendril = new();
+    private readonly StaffArt _staff = new();
     private readonly OssuarySkillArt _skillArt = new();
     private readonly List<(Enemy Enemy, Vector2 At, float Alpha)> _graveDigs = new(4);
     private readonly List<GraveArt.Skull> _graveSkulls = new(4);
@@ -333,6 +334,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _graveSkulls.Clear();
         _graveSweep.Clear();
         _tendril.Clear();
+        _staff.Clear();
         _ritualGlows.Clear();
         _lanternAura.Update(f, _alphaInterp);
         _enemiesDrawn = _enemiesHidden = 0;
@@ -397,7 +399,11 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _roomRenderer!.Draw(device, _room, RoomMeshRenderer.Pass.Color, toTarget * Matrix.CreateOrthographicOffCenter(0, _worldRT!.Width, _worldRT.Height, 0, 0, -1), _arena.Iso, cam.Y, hall?.SealRed ?? 0f);
         _tendril.AddKing(f, hall, _alphaInterp);
         if (_arena is not null)
-            _tendril.DrawGrowth(device, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), f, _arena.Iso, _room, hall);
+        {
+            var target = new Int2(_worldRT!.Width, _worldRT.Height);
+            _staff.Begin(toTarget, target, f, _arena.Iso);
+            _tendril.DrawGrowth(device, toTarget, target, f, _arena.Iso, _room, hall);
+        }
         // 셰이더 그림자면 원작 구운 그림자 픽셀을 버리고 그린다(그림자는 빛 지도에서 빛 반대쪽으로 다시 — ShaderLight.DrawShadows)
         var noShadow = _shaderLight?.NoShadowEffect(toTarget, new Int2(_worldRT!.Width, _worldRT.Height));
         if (_ambient is not null && world.Arena is { } grid && world.Map is { } map)
@@ -516,6 +522,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         }
         device.SetRenderTarget(_worldRT);
         _tendril.DrawBody(device);
+        _staff.DrawColor(device);
 
         _hdr?.DecodeAlbedo(batch, _worldRT!);
 
@@ -643,7 +650,11 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 ? new(_roomRenderer, _room, toTarget * Matrix.CreateOrthographicOffCenter(0, size.X, size.Y, 0, 0, -1), _arena.Iso, cam.Y, mask)
                 : null;
             _outlines.Draw(device, batch, prim, _arena, f.View, toTarget, _worldRT, roomDepth,
-                (blend, stencil) => _tendril.DrawBodyMask(device, blend, stencil));
+                (blend, stencil) =>
+                {
+                    _tendril.DrawBodyMask(device, blend, stencil);
+                    _staff.DrawMask(device, blend, stencil);
+                });
         }
 
         // ── 7층 발광(알파 → 가산) ────────────────────────────────
@@ -746,6 +757,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _shaderLight = ShaderLight.TryLoad(device, _app.Log) ?? throw new InvalidOperationException("GGX 환경 조명 셰이더를 읽지 못했습니다. 로그를 확인하세요.");
             _tendril.LoadGrowth(device, Art.Store.AssetRoot, _app.Log);
             _shaderLight.Growth = _tendril;
+            _staff.Load(device);
+            _shaderLight.Staff = _staff;
             _roomRenderer = RoomMeshRenderer.TryLoad(device, _app.Log);   // 실시간 3D 배경 시험판(2026-11-22)
             _shaderLight?.Attach(world.Arena);
             _hdr = HdrScene.TryLoad(device, _app.Log, _app.Options.Preview == "fireball") ?? throw new InvalidOperationException("HDR 필수 셰이더를 읽지 못했습니다. 로그를 확인하세요.");
@@ -1110,8 +1123,6 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             else
                 _graveSweep.Add(batch.GraphicsDevice, f, e, draw, a, _alphaInterp);
         }
-        else if (e.Action.Stage <= 1 && bossPattern is { Actions: [RoyalCombo combo], Def.Telegraph: { } warning })
-            _graveSweep.Add(batch.GraphicsDevice, f, e, draw, a, _alphaInterp, combo, warning.Time);
         bool retreat = bossPattern is { Actions: [RetreatShot] };
         bool airborne = (e.Action.Stage == 1 && retreat) ||
                         (e.Action.Stage == RetreatShot.EscapeStage && bossPattern is { Actions: [Barrage { Params.KeepDistance: true }] });
@@ -1168,6 +1179,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             OssuaryPose.ApplyCombat(combatSheet, layout, rect, anchor, def.Scale, ref tex, ref src, ref dest);
             if (layout == CryptSheet.Spray) pose = RotfeastArt.Spray + combat.Index;
             marks += OssuaryPose.MarkOffset(combat) * def.Scale;
+            if (layout == CryptSheet.Combo)
+                _staff.Add(RoyalStaff.Clock(e.Action, bossPattern?.Def.Telegraph?.Time ?? 0f, (1f - _alphaInterp) * World.Dt),
+                    combat.Index, combat.Direction, anchor, def.Scale, a);
         }
         else if (bossPattern is { Def.Id: "judgment" or "last_judgment", Def.Telegraph: { Time: > 0 } slam } &&
             Art.FloorSheet(OssuaryPose.ArkenSlam) is { } atlas)
@@ -4345,6 +4359,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         foreach (var l in _arcs) BatchX.Line(batch, prim.Pixel, l.A, l.B, l.Width, l.Color.ToXna(l.Alpha));
         batch.End();
         _tendril.DrawBodyGlow(batch.GraphicsDevice);
+        _staff.DrawTrail(batch.GraphicsDevice);
         var targetSize = new Int2(_worldRT!.Width, _worldRT.Height);
         var ribbonDepth = _room is not null ? _shaderLight?.NoShadowEffect(toTarget, targetSize) : null;
         _castLightning.Draw(batch.GraphicsDevice, toTarget, targetSize, ribbonDepth);
@@ -4793,6 +4808,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _castLightning.Dispose();
         _graveSweep.Dispose();
         _tendril.Dispose();
+        _staff.Dispose();
         _skillArt.Dispose();
         _stormLightning.Dispose();
         _fireSpells.Dispose();

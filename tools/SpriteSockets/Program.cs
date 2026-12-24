@@ -18,7 +18,7 @@ int bridged = 0;
 Atlas(job.Sprite, Path.Combine(own, "remaster/own", job.Sprite), job.Origin, 0);
 foreach (var s in job.Sheets)
 {
-    if (s.Cell is null) { Atlas(s.File, Path.Combine(own, s.File), s.Foot, s.Density); continue; }
+    if (s.Cell is null) { Atlas(s.File, Path.Combine(own, s.File), s.Foot, s.Density, s.Key, s.Guide); continue; }
     var path = Path.Combine(own, s.File);
     var image = Png.Decode(File.ReadAllBytes(path));
     var layout = new SocketSheet { File = "own/" + s.File, Cell = s.Cell, Columns = s.Columns, ByDirection = s.ByDirection, Poses = s.Poses, Sha256 = Hash([path]) };
@@ -41,27 +41,27 @@ if (args.Length > 2) Review(args[2]);
 return 0;
 
 // 잘라 묶은 그림(메타 json). density 가 0 이면 메타의 배율을 쓰고, 아니면 칸과 발이 이미 원화 픽셀이다.
-void Atlas(string name, string source, int[] foot, int density)
+void Atlas(string name, string source, int[] foot, int density, string? label = null, double[][]? guides = null)
 {
     var meta = SpriteMeta.Read(source + ".json");
     var pages = Enumerable.Range(0, meta.Pages.Count).Select(i => Png.Decode(File.ReadAllBytes(SpriteMeta.PageFile(source + ".png", i)))).ToArray();
     var stamp = Hash(Enumerable.Range(0, pages.Length).Select(i => SpriteMeta.PageFile(source + ".png", i)));
     int unit = density == 0 ? meta.Scale : 1, scale = density == 0 ? meta.Scale : density;
-    var steps = Array.Find([CryptSheet.King, CryptSheet.Spray, CryptSheet.Bow, CryptSheet.Guard, CryptSheet.Bone, CryptSheet.Flesh], c => c.File == "own/" + name + ".png");
+    var steps = Array.Find([CryptSheet.King, CryptSheet.Combo, CryptSheet.Spray, CryptSheet.Bow, CryptSheet.Guard, CryptSheet.Bone, CryptSheet.Flesh], c => c.File == "own/" + name + ".png");
     foreach (var (action, clip) in meta.Actions)
     {
         if (steps is not null && steps.Frames != clip.Frames)
             throw new InvalidDataException($"{name}: 그림은 {clip.Frames}장인데 CryptSheet 는 {steps.Frames}장이다. 그림을 먼저 다시 묶어야 한다.");
-        Track(action, clip.Frames, (pose, dir) =>
+        Track(label ?? action, clip.Frames, (pose, dir) =>
         {
             var r = clip.Rect(dir, pose + 1);
             return Pose.From(pages[r.Page], r.X, r.Y, r.W, r.H, scale, r.Ox - foot[0] * unit, r.Oy - foot[1] * unit);
-        }, points => new SocketSheet { File = "own/" + name, Action = action, Poses = clip.Frames, Sha256 = stamp, Points = points }, steps);
+        }, points => new SocketSheet { File = "own/" + name, Action = action, Poses = clip.Frames, Sha256 = stamp, Points = points }, steps, guides);
     }
 }
 
 // 중간 자세(steps)는 원화 뒤에 이어지므로 양 끝 자세의 자리가 먼저 정해져 있다.
-void Track(string name, int poses, Func<int, int, Pose> load, Func<int[], SocketSheet> make, CryptSheet? steps = null)
+void Track(string name, int poses, Func<int, int, Pose> load, Func<int[], SocketSheet> make, CryptSheet? steps = null, double[][]? guides = null)
 {
     var points = new int[poses * 16];
     for (int pose = 0; pose < poses; pose++)
@@ -77,7 +77,7 @@ void Track(string name, int poses, Func<int, int, Pose> load, Func<int[], Socket
         var step = steps?.Step(pose) ?? new PoseStep(pose, pose, 0);
         int d = Math.Min(dir, 8 - dir), side = dir > 4 ? -1 : 1;
         string key = $"{name}/{pose}/{d}";
-        var guide = job.Guide[d];
+        var guide = (guides ?? job.Guide)[d];
         double gx = guide[0] * (d == 4 && flip.Contains($"{name}/{(step.T < .5f ? step.From : step.To)}") ? -1 : side);
         var mark = job.Fix.TryGetValue(key, out var set) ? new Mark(set[0] * side, set[1], 1) : body.Find(gx, guide[1], job.Reach);
         // 두 원화 사이의 장이 그 사이를 벗어나면 늘어진 다른 가닥을 짚은 것이다.
@@ -147,7 +147,7 @@ void Review(string folder)
 }
 
 internal sealed record Job(string Unit, string Sprite, int[] Origin, Sheet[] Sheets, double[][] Guide, double[] Reach, bool Mirror, string[] Flip, Dictionary<string, double[]> Fix, double Doubt);
-internal sealed record Sheet(string File, int[]? Cell, int[] Foot, int Density, int Columns, int Poses, bool ByDirection);
+internal sealed record Sheet(string File, int[]? Cell, int[] Foot, int Density, int Columns, int Poses, bool ByDirection, string? Key, double[][]? Guide);
 internal readonly record struct Mark(double X, double Y, double Score);
 
 /// <summary>발을 원점에 놓은 한 칸. 모든 원화를 2배 크기로 맞춰 잰다.</summary>

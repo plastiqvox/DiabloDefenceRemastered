@@ -117,10 +117,9 @@ public sealed class CryptCombatTests
     }
 
     [Fact]
-    public void Arken_changes_hands_on_second_cut_and_finishes_low()
+    public void Arken_gathers_himself_when_the_second_phase_starts()
     {
         var t = Wp4Defs.World(Wp4Data.Defs);
-        t.Hero.Hp = t.Hero.MaxHp = 1000;
         var e = Wp4Defs.Spawn(t, "skeleton_king", t.Hero.Pos + Vector2.UnitX * 70, source: SpawnSource.Boss);
         e.Hp *= .49f;
         t.Step(2);
@@ -129,19 +128,43 @@ public sealed class CryptCombatTests
         Assert.Same(CryptSheet.King, Phase(start).Sheet);
         Assert.Equal(10, Phase(start + 43).Index);
         Assert.Null(Phase(e.InvulnUntilTick).Sheet);
-        e.Parts[e.Kit.SequencerSlot] = new PartSlot { Counter = 3 };
-        var seen = new List<int>();
+    }
+
+    /// <summary>연타는 예고 첫 장부터 후딜 끝까지 모든 그림이 4틱씩이다. 2타를 늦출 때는 젖힌 그림을 되짚을 뿐 간격은 같다.</summary>
+    [Theory]
+    [InlineData("royal_cuts", false)]
+    [InlineData("royal_cuts", true)]
+    [InlineData("cursed_cuts", false)]
+    [InlineData("cursed_cuts", true)]
+    public void Arken_combo_shows_every_drawing_for_four_ticks(string id, bool held)
+    {
+        var t = Wp4Defs.World(Wp4Data.Defs);
+        t.Hero.Hp = t.Hero.MaxHp = 10000;
+        var king = Wp4Defs.Spawn(t, "skeleton_king", t.Hero.Pos + Vector2.UnitX * 70, source: SpawnSource.Boss);
+        bool second = id == "cursed_cuts";
+        if (second) king.Hp *= .49f;
+        t.Step(2);
+        king.Parts[king.Kit.SequencerSlot] = new PartSlot { Counter = second ? 3 : 1 };
+        var seen = new List<(int Frame, int Ticks)>();
         for (int i = 0; i < 320; i++)
         {
             t.Step();
-            if (BossWarningArt.Current(e)?.Def.Id != "cursed_cuts") continue;
-            var pose = CryptCombatArt.Sample(e, BossWarningArt.Current(e), t.World.Tick);
-            Assert.Same(CryptSheet.King, pose.Sheet);
-            if (seen.Count == 0 || seen[^1] != pose.Index) seen.Add(pose.Index);
+            var pattern = BossWarningArt.Current(king, true);
+            if (pattern?.Def.Id != id) { if (seen.Count > 0) break; continue; }
+            if (king.Action.Count == 2) king.Action.Sub = held ? (byte)1 : (byte)0;
+            var pose = CryptCombatArt.Sample(king, pattern, t.World.Tick);
+            Assert.Same(CryptSheet.Combo, pose.Sheet);
+            if (seen.Count > 0 && seen[^1].Frame == pose.Index) seen[^1] = (pose.Index, seen[^1].Ticks + 1);
+            else seen.Add((pose.Index, 1));
         }
-        Assert.True(seen.Count >= 32);
-        Assert.Equal([0, 1, 2, 3, 4, 3, 2, 1, 0, 1, 11, 12, 13, 4, 0],
-            seen.Where(i => i < CryptSheet.King.Poses));
+        // 처음과 끝은 예고 길이와 다음 상태에 걸려 짧을 수 있다.
+        Assert.All(seen.Skip(1).SkipLast(1), s => Assert.Equal(4, s.Ticks));
+        Assert.Equal(CryptSheet.Combo.Frames - 1, seen[^1].Frame);
+        Assert.InRange(seen[0].Frame, 0, 1);
+        int back = Enumerable.Range(1, seen.Count - 1).Count(i => seen[i].Frame < seen[i - 1].Frame);
+        if (!held) Assert.Equal(Enumerable.Range(seen[0].Frame, CryptSheet.Combo.Frames - seen[0].Frame), seen.Select(s => s.Frame));
+        else Assert.Equal(2, back);
+        Assert.All(Enumerable.Range(1, seen.Count - 1), i => Assert.InRange(Math.Abs(seen[i].Frame - seen[i - 1].Frame), 1, 1));
     }
 
     [Fact]

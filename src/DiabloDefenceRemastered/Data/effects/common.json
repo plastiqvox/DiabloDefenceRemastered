@@ -101,6 +101,9 @@
       "light": { "fx": "embers", "color": [255, 150, 60], "radius_mul": 12.0 } },
     { "id": "fx_ash_impact", "procedural": "ash_impact", "tint": [255, 148, 43],
       "light": { "color": [255, 135, 40], "radius_mul": 1.6, "duration": 0.22, "intensity": 0.48 } },
+    // 아르켄 3타의 구슬이 바닥을 찍은 자리. 그림은 잿불 착탄과 같고 소리는 돌이 깨지는 소리다.
+    { "id": "fx_staff_slam", "procedural": "ash_impact", "tint": [255, 148, 43],
+      "light": { "color": [255, 135, 40], "radius_mul": 1.6, "duration": 0.22, "intensity": 0.48 } },
     { "id": "fx_soul_impact", "procedural": "soul_impact", "tint": [255, 58, 48],
       "light": { "color": [248, 45, 42], "radius_mul": 2.1, "duration": 0.26, "intensity": 0.62 } },
     { "id": "fx_royal_sentence", "procedural": "royal_sentence", "tint": [255, 34, 52],

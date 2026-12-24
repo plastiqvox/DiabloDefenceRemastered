@@ -52,6 +52,8 @@ public sealed class CryptSheet(string file, int width, int height, int ground, i
         (0, 1, 3), (1, 2, 2), (2, 3, 1), (3, 4, 1), (1, 11, 4), (11, 12, 1), (12, 13, 2),
         (13, 4, 1), (4, 0, 2), (8, 5, 5), (6, 7, 1), (7, 5, 1), (8, 9, 2), (9, 10, 3),
         (5, 6, 1), (15, 14, 5));
+    // 지팡이 3연타. 지팡이 없는 몸만 1/15초마다 한 장씩 모두 그렸으므로 중간 자세가 없다. 지팡이는 RoyalStaff 가 맡는다.
+    public static readonly CryptSheet Combo = new("own/bosses/arken_combo.png", 640, 544, 444, 2, 48);
     public static readonly CryptSheet Spray = new("own/bosses/morden_spray.png", 336, 288, 252, 3, 9,
         (0, 1, 6), (1, 2, 5), (2, 3, 1), (4, 0, 1));
     public static readonly CryptSheet Bow = new("own/bosses/isella_bow.png", 288, 264, 232, 3, 5,

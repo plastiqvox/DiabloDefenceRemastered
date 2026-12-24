@@ -76,6 +76,7 @@ public readonly struct EnemyCtx(World world, Enemy self)
         if (cooldown > 0f && len > cooldown) rate *= len / cooldown;
         self.Anim.Play(clip, loop: false, rate);
         if (clip == ClipKind.Attack && !deferAttackCue) world.Presentation.Cue(new CueEvent(world.Tick, CueKind.EnemyAttack, self.Pos, self.Def, self.Id, pattern));
+        else if (clip == ClipKind.Attack && pattern is not null) world.Presentation.Cue(new CueEvent(world.Tick, CueKind.EnemyWindup, self.Pos, self.Def, self.Id, pattern));
         else if (clip == ClipKind.Special) world.Presentation.Cue(new CueEvent(world.Tick, CueKind.EnemySpecial, self.Pos, self.Def, self.Id, pattern));
     }
 

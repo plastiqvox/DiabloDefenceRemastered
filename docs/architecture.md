@@ -2046,7 +2046,7 @@ public struct MoveOrder { public OrderKind Kind; public Vector2 Dir; public Enti
 3. 버프 만료 정리, 지속 효과 부품 `Tick`(오라는 대상에게 2틱짜리 버프를 다시 붙인다 — 범위를 벗어나면 저절로 사라짐).
 4. 이동 지시가 `Flee` 면 `Away(주인공)` 의도만 내고 8번으로(능력 안 씀).
 5. 독점 행동이 진행 중이면 그 부품의 `Tick` 만(끝나면 `Active` 로).
-6. 아니면 능력 부품을 슬롯 순서대로 `TryBegin`한다. 중간 보스는 `MinibossTactics.PickPattern`이 고른 패턴만 시도한다. 체력 문턱을 먼저 처리하고 나머지는 선호 거리와 전황을 합산한다. 후보를 검토하는 동안 쿨다운을 소비하지 않는다. 납골당의 세 보스는 개체별 `BossTactics`에 관찰한 회피·시전·물약 사용과 공격 이력을 기록한다. 소환수와 독늪은 12틱 간격으로 확인한다. 아르켄의 순서 변경은 짝지은 공격 안에서만 허용하고 지연 2타는 준비 시점에 `ActionState.Sub`에 고정한다. 피해와 궤적이 같은 `RoyalCombo.SinceImpact`를 읽는다.
+6. 아니면 능력 부품을 슬롯 순서대로 `TryBegin`한다. 중간 보스는 `MinibossTactics.PickPattern`이 고른 패턴만 시도한다. 체력 문턱을 먼저 처리하고 나머지는 선호 거리와 전황을 합산한다. 후보를 검토하는 동안 쿨다운을 소비하지 않는다. 납골당의 세 보스는 개체별 `BossTactics`에 관찰한 회피·시전·물약 사용과 공격 이력을 기록한다. 소환수와 독늪은 12틱 간격으로 확인한다. 아르켄의 순서 변경은 짝지은 공격 안에서만 허용하고 지연 2타는 준비 시점에 `ActionState.Sub`에 고정한다. 피해와 그림이 같은 `RoyalStaff.Clock`을 읽는다.
 7. 독점 행동이 없으면 이동 의도: 이동 지시(`March` → `Heading`, `Follow` → `SeekPoint(대장 + 자리)`)가 있으면 그것, 없으면 위치 잡기 부품, 없으면 `SeekHero`.
 8. 이동 속도(`MoveSpeed` = 정의 × 등급 × (1 + 접두사·버프 `speed_pct` 합) × 광폭화)와 표시 상태(`Visual`, 아래)를 쓴다. 애니메이션 시계(`AnimClock`) 진행.
 
@@ -3317,7 +3317,9 @@ public sealed class ShopState
 - 적의 독늪, 예고 폭발, 자폭은 피해 발생 시점에 `ProjectileLineClear`로 벽과 기둥을 검사한다. 선형 폭발은 선분 위에서 주인공과 가장 가까운 지점을 기준으로 삼는다.
 - `charge`와 `dash`는 예고 시작 때 `ActionState.DashLength`를 정하고 연속 돌진은 매번 다시 계산한다. `overrun`이 양수면 목표 거리(최대 450px)에 이 값을 더하되 기본 거리 `speed × time` 이상을 확보한다. 끝 내려찍기(`end_slam`)는 기본 거리와 예고 지점을 유지한다.
 - `DashBody.Steer`는 총 선회각 `turn_degrees`를 기본 시간의 절반에 걸쳐 쓸 수 있는 속도로 제한한다. 선회할 때마다 `DashTurnLeft`에서 사용한 각도를 뺀다. 목표가 앞쪽 시야에 없거나 길이 막히면 추적하지 않는다. 접촉 거리 안에 들거나 전체 이동 시간의 75%가 지나면 직진한다.
-- `RoyalCombo`는 방향을 고정한 뒤 클립의 타격 시점에 맞춰 후속타를 시작한다. `Tendril.Path`는 마디마다 다른 시각에 도는 채찍 모양의 중심선이다(`Turn(time, u)`, 끝은 `Lag`만큼 늦음). 마디와 뿌리 사이의 거리는 그대로여서 닿는 범위는 예고한 반원과 같다. 벽에 막힌 뒤의 마디는 빼고 휘두르는 동안 한 번만 판정하며, 렌더러도 같은 중심선을 쓴다. 예고 외곽선은 곧게 편 `Ray`로 그린다. 독 분사는 두 `barrage`가 같은 조준점을 쓰고 예고 종료 `aim_lock_lead`초 전에 방향과 거리를 고정한다. 회전 탄막은 왕홀 예고와 실제 발사에 `Barrage.WaveAngle`을 함께 쓴다.
+- `RoyalCombo`(아르켄 3연타)는 부채꼴 대신 지팡이의 궤적으로 맞음을 잰다. `RoyalStaff`의 표에는 1/60초마다 쥔 손·구슬·끝의 3D 자리가 있고, `Touches`가 지난 틱과 이번 틱 사이를 8등분해 지나간 자루가 주인공의 원에 닿았는지 본다. 시각은 `RoyalStaff.Clock` 하나이며 판정, 몸 그림(`CryptSheet.Combo`), 3D 지팡이, 내딛는 걸음, 휘두르는 소리가 모두 여기서 나온다. 몸 그림은 처음부터 끝까지 한 장이 4틱이다. 늦춘 2타(`ActionState.Sub`)는 두 장을 되짚었다가 돌아오므로 간격이 그대로다. 예고 시간은 틱의 배수여야 한다. 시작 거리는 `PatternSequence`가 `approach`와 `RoyalStaff.Approach` 중 짧은 쪽으로 정한다.
+- 아르켄 연타의 몸은 지팡이 없이 그린 5방향 × 48장(`OwnAssets/bosses/arken_combo`, 2페이지)이고 나머지 세 방향은 반전이다. 지팡이는 `StaffArt`가 `RoyalStaff.fx`로 그리는 3D 메시다. 그린 주먹의 자리(`Hand`)에 자루를 끼우고, 자루의 토막마다 몸 앞에 올지 뒤에 갈지(`Front`)를 표에서 읽는다. 휘두른 자리에는 지팡이가 지나간 면(`Trace`)이 잠깐 남는다. 다른 동작의 지팡이는 아직 원화에 그려져 있다. 원화·프롬프트·동작 모형은 `G:/Workspace/art-previews/DiabloDefenceRemastered/arken-combo-1224/`에 보관하고 `tools/UnitScalePack --arken-combo`로 시트와 표를 함께 만든다.
+- `Tendril.Path`는 마디마다 다른 시각에 도는 채찍 모양의 중심선이다(`Turn(time, u)`, 끝은 `Lag`만큼 늦음). 마디와 뿌리 사이의 거리는 그대로여서 닿는 범위는 예고한 반원과 같다. 벽에 막힌 뒤의 마디는 빼고 휘두르는 동안 한 번만 판정하며, 렌더러도 같은 중심선을 쓴다. 예고 외곽선은 곧게 편 `Ray`로 그린다. 독 분사는 두 `barrage`가 같은 조준점을 쓰고 예고 종료 `aim_lock_lead`초 전에 방향과 거리를 고정한다. 회전 탄막은 왕홀 예고와 실제 발사에 `Barrage.WaveAngle`을 함께 쓴다.
 
 ④ **페이즈 보탬**(계약 — `PhaseDef`): `clear_projectiles`(bool) — 전환 틱에 `Owner == 자신` 인 적 투사체를 모두 지우고(`on_end` 장판 없이), 지운 자리 중 앞 `rules.enemies.barrage.clear_fx_max`(24)곳에 해당 탄의 `hit_effect`. `sequence`(③).
   `PhaseController` 는 전환 때 시퀀서 슬롯을 지우고 `Cooldown = 새 sequence.start`. 무적은 지금 `invulnerable`(아르켄 1.3).
@@ -3658,7 +3660,7 @@ v0.2 의 `ObstacleBaker`(맵 질감으로 장애물 몸체·옆면·그림자를
 **신호 `CueEvent`**(Core `Sim/Contracts/Presentation.cs`, 계약 WP1b) — "무엇이 일어났나" 만 싣는다.
 
 ```csharp
-public enum CueKind : byte { WeaponFired, EnemyAttack, EnemySpecial, EnemyHit, EnemyShot, HeroHurt, HeroDied,
+public enum CueKind : byte { WeaponFired, EnemyAttack, EnemySpecial, EnemyWindup, EnemyHit, EnemyShot, HeroHurt, HeroDied,
                              PickupCollected, PickupDropped, BossArrived, BossPhase, ElitePack }
 public readonly record struct CueEvent(int Tick, CueKind Kind, Vector2 Pos, IDef? Subject, EntityId Source = default);
 // PresentationBuffer.Cues + Cue(in CueEvent) — Enabled 가 false(그래픽 없는 시험)면 쌓지 않는다
@@ -3669,6 +3671,7 @@ public readonly record struct CueEvent(int Tick, CueKind Kind, Vector2 Pos, IDef
 | `WeaponFired` | WP3 `Weapons`(발동 한 번에 하나 — 여러 발이어도) | `WeaponDef` | `weapons.<id>.fire` | weapon_fire |
 | `EnemyAttack` / `EnemySpecial` | WP4 `EnemyThink`(능력·패턴이 `attack`·`special` 클립을 시작할 때) | `EnemyDef` | `enemies.<id>` → 없으면 `sprite_sets.<묶음>` 의 `attack`/`special` | monster(보스면 boss) |
 | `EnemyHit` | WP3 `DamageResolve`(적에게 실제로 들어간 피해) | `EnemyDef` | 같음, `hit` | monster_hit |
+| `EnemyWindup` | 휘두르는 소리를 스스로 늦춰 내는 패턴(아르켄 3연타)이 시작할 때. 대사만 듣는다. `EnemyAttack`은 실제로 휘두르는 순간에 따로 낸다 | `EnemyDef` | 없음 | — |
 | `EggHit` | 같음(깨지 않은 알이 맞고 버팀. 터뜨린 타격은 `EggBurst`만) | `EnemyDef` | `ui.egg_hit` | monster |
 | `ProjectileReleased` | 아이스 볼트 개별 발사·프로즌 오브 비행 중 파편 방출 | `ProjectileDef` | `projectiles.<id>.fire` | weapon_fire |
 | `ProjectileBounced` | 아이스 블라스트 첫 착지 | `ProjectileDef` | `projectiles.<id>.bounce` | weapon_hit |

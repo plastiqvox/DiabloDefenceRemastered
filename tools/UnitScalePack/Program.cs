@@ -10,6 +10,9 @@ if (args is ["--crypt-walk", var walkSource, var walkOutput])
 if (args is ["--crypt-combat", var combatWork, var combatDir])
     return CryptCombatPack.Build(combatWork, combatDir);
 
+if (args is ["--arken-combo", var comboWork, var comboDir, var comboTable])
+    return ArkenComboPack.Build(comboWork, comboDir, comboTable);
+
 if (args is ["--crypt-cadence", var workDir, var targetDir])
     return CryptCadencePack.Build(workDir, targetDir);
 

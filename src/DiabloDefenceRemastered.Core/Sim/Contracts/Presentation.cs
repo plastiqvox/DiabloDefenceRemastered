@@ -63,6 +63,8 @@ public enum CueKind : byte
     EnemyAttack,
     /// <summary>WP4 EnemyThink — special 클립을 시작할 때. Subject = EnemyDef.</summary>
     EnemySpecial,
+    /// <summary>휘두를 때마다 <see cref="EnemyAttack"/> 을 따로 내는 패턴의 준비 시작. 대사만 고르고 효과음은 없다. Subject = EnemyDef.</summary>
+    EnemyWindup,
     /// <summary>WP3 DamageResolve — 적에게 실제로 들어간 피해. Subject = EnemyDef.</summary>
     EnemyHit,
     /// <summary>WP4 shoot_projectile·projectile_spread. Subject = ProjectileDef.</summary>

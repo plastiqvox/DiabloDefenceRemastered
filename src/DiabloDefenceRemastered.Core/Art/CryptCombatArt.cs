@@ -25,7 +25,7 @@ public static class CryptCombatArt
                     return new(CryptSheet.King, Transformation(u), e.Facing);
                 }
                 if (pattern?.Actions is [RoyalCombo])
-                    return new(CryptSheet.King, Cut(a, duration), a.Dir);
+                    return new(CryptSheet.Combo, RoyalStaff.Frame(RoyalStaff.Clock(a, duration)), a.Dir);
                 if (pattern?.Actions is [.., Dash dash])
                 {
                     if (a.Stage > 0 && a.Sub == 0 && a.Count > 0 && beat.Kind == BodyCue.Brake && age is >= 0 and < 13)
@@ -227,37 +227,6 @@ public static class CryptCombatArt
         {
             0 => 6, 1 or 7 => CryptSheet.King.Between(6, 7, .5f), 2 or 6 => 7,
             3 or 5 => CryptSheet.King.Between(7, 5, .5f), _ => 5
-        };
-    }
-
-    public static int Cut(in ActionState a, float firstWarning)
-    {
-        var t = RoyalCombo.SinceImpact(a, firstWarning);
-        var king = CryptSheet.King;
-        if (a.Stage > 0 && a.Count == 2)
-            return t switch
-            {
-                < -.11f => king.Between(4, 3, (t + .25f) / .14f),
-                < 0 => king.Between(3, 2, (t + .11f) / .11f),
-                < .14f => king.Between(2, 1, t / .14f),
-                _ => king.Between(1, 0, (t - .14f) / .08f)
-            };
-        if (a.Stage > 0 && a.Count == 3)
-            return t switch
-            {
-                < -.48f => king.Between(0, 1, (t + .66f) / .18f),
-                < -.12f => king.Between(1, 11, (t + .48f) / .30f),
-                < 0 => king.Between(11, 12, (t + .09f) / .09f),
-                < .20f => king.Between(12, 13, (t - .02f) / .18f),
-                < .34f => king.Between(13, 4, (t - .20f) / .14f),
-                _ => king.Between(4, 0, (t - .34f) / .18f)
-            };
-        return t switch
-        {
-            < -.24f => king.Between(0, 1, (t + .49f) / .25f),
-            < -.07f => king.Between(1, 2, (t + .24f) / .17f),
-            < .05f => king.Between(2, 3, (t + .07f) / .08f),
-            _ => king.Between(3, 4, (t - .05f) / .12f)
         };
     }
 }

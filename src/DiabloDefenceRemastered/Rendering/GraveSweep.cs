@@ -51,22 +51,18 @@ internal sealed class GraveSweep : IDisposable
         }
     }
 
-    public void Add(GraphicsDevice device, WorldFrame frame, Enemy e, Vector2 origin, float alpha, float interpolation,
-                    RoyalCombo? combo = null, float firstWindup = 0f, ChaseMelee? melee = null)
+    public void Add(GraphicsDevice device, WorldFrame frame, Enemy e, Vector2 origin, float alpha, float interpolation, ChaseMelee? melee = null)
     {
         ref readonly var a = ref e.Action;
-        bool grave = combo is null && melee is null;
+        bool grave = melee is null;
         if ((grave && a.Stage == Gravedigger.Dig) || e.Stunned || alpha <= 0f) return;
         float time = a.T + interpolation * World.Dt;
         bool heavy = melee is { Params.GrabEvery: > 0 };
         float since = melee is not null
             ? e.Anim.Time + interpolation * World.Dt * e.Anim.Rate - new EnemyCtx(frame.World, e).EventTime(ClipKind.Attack, melee.Params.EventFrame ?? 0)
-            : grave ? time - Gravedigger.Windup(a) : RoyalCombo.SinceImpact(a, firstWindup) + interpolation * World.Dt;
+            : time - Gravedigger.Windup(a);
         bool slam = grave && a.Stage == Gravedigger.Slam;
-        bool returning = grave && a.Stage == Gravedigger.Return || combo is not null && a.Stage == 1 && a.Count == 2;
-        if (combo is not null && since < 0)
-            frame.ShortLights.Add(new PointLight(origin + a.Dir * 32f, 86f, new Rgb(255, 54, 23),
-                alpha * Math.Clamp(1f + since / .42f, 0, 1), 55f));
+        bool returning = grave && a.Stage == Gravedigger.Return;
         float duration = melee?.SweepDuration ?? .32f;
         float phase = !grave ? Math.Clamp(.5f + since / duration, 0, 1)
             : slam ? Math.Clamp((since + .17f) / .17f, 0, 1) : Gravedigger.SwingPhase(a.Stage, time - Gravedigger.Delay(a));
@@ -82,7 +78,7 @@ internal sealed class GraveSweep : IDisposable
         // 두 해골의 남서 원화는 남동을 반전해 썼으므로 도끼도 반대쪽 손에서 출발한다.
         bool mirror = melee is not null && !heavy ? dir is 1 or 5 or 6 : dir > 4;
         if (mirror != (returning || heavy)) side = -side;
-        float halfArc = melee?.HalfArc ?? (grave ? 1.49f : RoyalCombo.HalfArc);
+        float halfArc = melee?.HalfArc ?? 1.49f;
         float contact = e.Radius + frame.World.Hero.Radius;
         const int segments = 26;
         Span<Vector2> path = stackalloc Vector2[segments + 1];
@@ -95,7 +91,6 @@ internal sealed class GraveSweep : IDisposable
             float t = phase - MathF.Min(phase, slam ? .75f : .65f) * (1 - u);
             float swing = (1 - 2 * t) * halfArc;
             float reach = melee is not null ? contact + melee.Params.Reach + melee.Params.HitSlack * MathF.Sin(t * MathF.PI)
-                : combo is not null ? combo.Reach
                 : slam ? 29f + 23f * t : 64f + 10f * MathF.Sin(t * MathF.PI);
             var ray = slam ? forward : forward * MathF.Cos(swing) + side * MathF.Sin(swing);
             var foot = origin + (grave ? new Vector2(ray.X, ray.Y * .5f) : ray) * reach;
@@ -106,8 +101,6 @@ internal sealed class GraveSweep : IDisposable
             }
             float height = slam ? 89f * (1 - t * t) + 2 : 51f - 28f * t + 5f * MathF.Sin(MathF.PI * t);
             if (returning) height = 23f + 28f * t + 5f * MathF.Sin(MathF.PI * t);
-            if (combo is not null)
-                height = a.Stage == 1 && a.Count == 3 ? 99f - 87f * t : height + 16f;
             if (melee is not null) height = (heavy ? 48f - 35f * t : 52f - 28f * t) * e.Def.Scale;
             heights[count] = height;
             path[count] = foot - Vector2.UnitY * height;
@@ -124,7 +117,7 @@ internal sealed class GraveSweep : IDisposable
         _edge ??= Edge(device);
         // 벽에 가려져 짧아진 궤적이나 막 움직이기 시작한 날은 폭도 줄인다.
         float scale = MathF.Min(1f, Vector2.Distance(path[0], path[count - 1]) / 45f);
-        var tint = combo is null ? Color.White : new Color(255, 130, 120);
+        var tint = Color.White;
         if (melee is not null)
         {
             scale *= heavy ? .78f : .56f;

@@ -180,9 +180,9 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
                 if (Vector2.Dot(hero.Pos - from, e.Action.Dir) < 0f) return false;
                 reach = lash.Reach + lash.Radius + hero.Radius;
                 break;
-            case [.., RoyalCombo combo]:
+            case [.., RoyalCombo]:
                 if (Vector2.Dot(hero.Pos - from, e.Action.Dir) < 0f) return false;
-                reach = combo.Reach;
+                reach = RoyalStaff.Reach(MathX.NormalizeOr(hero.Pos - from, e.Action.Dir));
                 break;
             case [Barrage { Params: { LockAim: true, Count: 1 } shot }]:
                 var projectile = shot.Projectile.Def;

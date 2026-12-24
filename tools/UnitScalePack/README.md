@@ -39,6 +39,17 @@ dotnet run --project tools/UnitScalePack -c Release -- --idle src/DiabloDefenceR
 
 `dotnet run --project tools/UnitScalePack -c Release -- --arken <work> <output>`으로 제작한다. `king0.png`부터 `king4.png`까지 4열 6행에 보행·지팡이·시전·사망 동작이 들어 있다. `stride.png`로 정면과 남서쪽의 반대발 걸음을 보완하고 `idle.png`로 대기 동작을 만든다. 옆과 사선은 발 축을 기준으로 반전한다.
 
+### 지팡이 3연타 (2026-12-24)
+
+```sh
+dotnet run --project tools/UnitScalePack -c Release -- --arken-combo G:/Workspace/art-previews/DiabloDefenceRemastered/arken-combo-1224 src/DiabloDefenceRemastered/OwnAssets src/DiabloDefenceRemastered.Core/Art/RoyalStaffTable.cs
+dotnet run --project tools/SpriteSockets -c Release -- tools/SpriteSockets/skeleton_king.json src/DiabloDefenceRemastered/OwnAssets <검수 폴더>
+```
+
+`d0`(아래)부터 `d4`(위)까지 `fix`에 지팡이 없는 몸 48장이 등록을 마친 칸(640×544, 발 (320, 444), 논리 크기의 2배)으로 들어 있다. `grip.json`은 장마다 그린 주먹의 자리, `staff.json`은 동작 모형에서 뽑은 지팡이 궤적이다. 명령은 시트 두 장과 게임이 읽는 표(`RoyalStaffTable.cs`)를 함께 만든다. 한쪽만 바꾸면 손과 지팡이가 어긋나므로 표를 손으로 고치지 않는다. 몸을 바꾸면 촉수 자리표도 다시 만든다.
+
+동작은 `model`의 Blender 스크립트로 세운 뼈대에서 먼저 정하고 `scripts`로 방향별 안내 그림을 뽑은 다음 그렸다. 장마다 1/15초로 고정하며, 타격은 0부터 세어 7·16·29번 장에서 일어난다.
+
 논리 칸 256×256의 발 기준은 (128,232)다. 8방향마다 걷기 8장, 공격 8장, 시전·사망·대기 각 4장이다. 공격 5번째, 시전 4번째에 판정이 난다. `review` 검수 후 `bosses`와 `remaster/own/bosses`의 `skeleton_king` 4페이지와 JSON을 함께 설치한다. 목록은 `remaster/overlay-own.json`의 해당 항목만 맞춘다.
 
 ## 무덤지기

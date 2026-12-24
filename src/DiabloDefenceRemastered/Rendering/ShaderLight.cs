@@ -23,6 +23,7 @@ namespace DiabloDefenceRemastered.Rendering;
 public sealed class ShaderLight : IDisposable
 {
     internal TendrilArt? Growth { get; set; }
+    internal StaffArt? Staff { get; set; }
     /// <summary>벽 그림자 진하기(2026-11-13 사용자 결정 "은은하게" 0.45 → 2026-11-15 "구조물들도 그림자" 0.8 — 벽·기둥 뒤가 뚜렷이 어둡게).</summary>
     public const float ShadowStrength = 0.8f;
     /// <summary>주인공 허리 등불의 벽 그림자 진하기(2026-11-29 — 시야를 밝히는 빛이라 벽·기둥 뒤는 거의 어둠).</summary>
@@ -195,6 +196,7 @@ public sealed class ShaderLight : IDisposable
         foreach (var d in _draws) BatchX.Blit(batch, d.Texture, d.Dest, d.Source, Encode(d.GroundY - camera.Y), effects: d.Effects);
         batch.End();
         Growth?.DrawBodyGround(batch, GroundRT);
+        Staff?.DrawGround(batch, GroundRT);
     }
 
     /// <summary>
@@ -238,6 +240,7 @@ public sealed class ShaderLight : IDisposable
         }
         batch.End();
         Growth?.DrawBodyNormal(_device);
+        Staff?.DrawNormal(_device);
     }
 
     /// <summary>빛들을 지금 걸린 <c>LightRT</c>(<paramref name="lightSize"/>)에 더한다. <paramref name="toLight"/> = 월드 → LightRT px.</summary>

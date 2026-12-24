@@ -100,7 +100,8 @@ public sealed class BossAct1Tests
     }
 
     [Theory]
-    [InlineData(false, false, 2)]
+    [InlineData(false, false, 3)]
+    [InlineData(false, true, 0)]
     [InlineData(true, false, 3)]
     [InlineData(true, true, 0)]
     public void Arken_cuts_lock_direction_and_leave_an_opening(bool second, bool behind, int expected)
@@ -116,36 +117,101 @@ public sealed class BossAct1Tests
             if (t.Hero.Hp < hp) hits.Add(i);
         }
         Assert.Equal(expected, hits.Count);
-        if (expected == 3) Assert.True(hits[2] - hits[1] > hits[1] - hits[0] + 15);
+        if (expected == 3) Assert.True(hits[2] - hits[1] > hits[1] - hits[0] + 10);
         Assert.False(king.Action.Active);
+        // 3타 뒤 1.2초는 동작 안의 후딜이고, 순서표의 대기까지 이어서 제자리에 선다.
         var pos = king.Pos;
         t.PlaceHero(pos + new Vector2(180, 0));
-        Assert.Equal(second ? 1.2f : 1.1f, king.Parts[king.Kit.SequencerSlot].Cooldown);
-        t.Step(60);
+        Assert.Equal(second ? .6f : .5f, king.Parts[king.Kit.SequencerSlot].Cooldown);
+        t.Step(second ? 34 : 28);
         Assert.Equal(pos, king.Pos);
         Assert.False(king.Action.Active);
         Assert.True(t.World.Tick >= king.InvulnUntilTick);
     }
 
-    [Theory]
-    [InlineData(false, 144f)]
-    [InlineData(true, 164f)]
-    public void Arken_first_sweep_covers_the_front_half_out_to_the_trail(bool second, float reach)
+    /// <summary>주인공이 왕의 <paramref name="dir"/> 쪽 <paramref name="distance"/>px 에 선 채로 연타가 막 시작된 상태.</summary>
+    private static Enemy StartCombo(TestWorld t, Vector2 dir, float distance, bool second = false)
     {
-        foreach (var (offset, hit) in new[]
+        t.Hero.Hp = t.Hero.MaxHp = 1000f;
+        var king = Spawn(t, "skeleton_king", t.Hero.Pos - dir * distance);
+        if (second) king.Hp = king.MaxHp * .49f;
+        t.Step(2);
+        king.Parts[king.Kit.SequencerSlot] = new PartSlot { Counter = second ? 3 : 1 };
+        Assert.True(BossKit.StepUntil(t, () => BossWarningArt.Current(king)?.Def.Id == (second ? "cursed_cuts" : "royal_cuts")));
+        return king;
+    }
+
+    private static int Hits(TestWorld t, Enemy king, Action<int>? each = null)
+    {
+        int hits = 0;
+        for (int i = 0; i < 300 && king.Action.Active; i++)
         {
-            (new Vector2(-reach, 0), true),
-            (new Vector2(-reach - 1, 0), false),
-            (new Vector2(-1, reach - 1), true),
-            (new Vector2(1, reach - 1), false),
-        })
-        {
-            var t = World();
-            var king = StartStep(t, second ? 3 : 1, second);
-            t.PlaceHero(king.Pos + offset);
-            t.Step(46);
-            Assert.Equal(hit, t.Hero.Hp < 1000f);
+            each?.Invoke(i);
+            var hp = t.Hero.Hp;
+            t.Step();
+            if (t.Hero.Hp < hp) hits++;
         }
+        return hits;
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Arken_staff_reaches_a_standing_hero_three_times_from_every_side(bool second)
+    {
+        for (int i = 0; i < 16; i++)
+        {
+            var (sin, cos) = MathF.SinCos(i * MathF.PI / 8f);
+            var dir = new Vector2(cos, sin);
+            foreach (float distance in new[] { RoyalStaff.Stand(dir), RoyalStaff.Approach(dir) - 1f })
+            {
+                var t = World();
+                var king = StartCombo(t, dir, distance, second);
+                Assert.True(Hits(t, king) == 3, $"{i * 22.5f}° {distance:0}px");
+            }
+        }
+    }
+
+    [Fact]
+    public void Arken_staff_misses_a_hero_who_backs_out_of_its_length()
+    {
+        for (int i = 0; i < 8; i++)
+        {
+            var dir = FacingMath.FromColumn(i, 8);
+            var t = World();
+            var king = StartCombo(t, dir, RoyalStaff.Stand(dir));
+            // 세 번 내딛는 걸음까지 더해도 닿지 않는 자리
+            t.PlaceHero(king.Pos + dir * (RoyalStaff.Reach(dir) + 80f));
+            Assert.Equal(0, Hits(t, king));
+        }
+    }
+
+    [Fact]
+    public void Arken_staff_sounds_just_before_each_blow_lands()
+    {
+        var t = World();
+        t.World.Presentation.Enabled = true;
+        var king = StartStep(t, 1);
+        var swings = new List<int>();
+        var hits = new List<int>();
+        int winds = 0;
+        for (int i = 0; i < 300 && king.Action.Active; i++)
+        {
+            foreach (var cue in t.World.Presentation.Cues.AsSpan())
+            {
+                if (cue.Source != king.Id) continue;
+                if (cue.Kind == CueKind.EnemyAttack) swings.Add(i);
+                if (cue.Kind == CueKind.EnemyWindup) winds++;
+            }
+            t.World.Presentation.Clear();
+            var hp = t.Hero.Hp;
+            t.Step();
+            if (t.Hero.Hp < hp) hits.Add(i);
+        }
+        Assert.Equal(1, winds);
+        Assert.Equal(3, swings.Count);
+        Assert.Equal(3, hits.Count);
+        Assert.All(swings.Zip(hits), s => Assert.InRange(s.Second - s.First, 1, 9));
     }
 
     [Theory]
@@ -821,13 +887,14 @@ public sealed class BossAct1Tests
         t.Step(20);
         t.Hero.LandingTick = t.World.Tick;
         Assert.True(BossKit.StepUntil(t, () => king.Action.Count == 2));
+        // 늦추지 않은 2타라면 이미 때렸을 때다.
         t.Step(25);
         Assert.False(king.Action.Hit);
-        Assert.True(RoyalCombo.SinceImpact(king.Action, 0f) < 0f);
-        t.Step(10);
+        Assert.True(RoyalStaff.Clock(king.Action, 0f) < RoyalStaff.Second);
+        t.Step(14);
         Assert.True(king.Action.Hit);
         Assert.True(BossKit.StepUntil(t, () => !king.Action.Active));
-        Assert.InRange(king.Parts[king.Kit.SequencerSlot].Cooldown, 1.09f, 1.11f);
+        Assert.InRange(king.Parts[king.Kit.SequencerSlot].Cooldown, .49f, .51f);
     }
 
     [Fact]
@@ -877,7 +944,7 @@ public sealed class BossAct1Tests
     }
 
     [Theory]
-    [InlineData(false, 118, "royal_cuts")]
+    [InlineData(false, 78, "royal_cuts")]
     [InlineData(false, 310, "sentence")]
     [InlineData(true, 180, "last_judgment")]
     [InlineData(true, 310, "eclipse")]

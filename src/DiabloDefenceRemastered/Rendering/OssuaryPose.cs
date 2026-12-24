@@ -32,6 +32,8 @@ internal static class OssuaryPose
     public static Vector2 MarkOffset(CryptPose pose)
     {
         if (pose.Sheet is not { } sheet) return Vector2.Zero;
+        // 허리를 접으므로 가슴은 머리가 움직인 만큼의 절반 남짓만 따라간다.
+        if (sheet == CryptSheet.Combo) return RoyalStaff.HeadOffset(pose.Index, pose.Direction) * .6f;
         var step = sheet.Step(pose.Index);
         var a = MarkOffset(sheet, step.From, pose.Direction);
         return step.T == 0 ? a : Vector2.Lerp(a, MarkOffset(sheet, step.To, pose.Direction), step.T);

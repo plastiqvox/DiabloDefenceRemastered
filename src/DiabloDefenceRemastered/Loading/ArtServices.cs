@@ -169,7 +169,11 @@ public sealed class ArtServices : IArtServices, IDisposable
             AddCombat(CryptSheet.Guard);
             AddCombat(CryptSheet.Bone);
             AddCombat(CryptSheet.Flesh);
-            if (Has("skeleton_king")) AddCombat(CryptSheet.King);
+            if (Has("skeleton_king"))
+            {
+                AddCombat(CryptSheet.King);
+                AddCombat(CryptSheet.Combo);
+            }
             if (Has("blackash")) AddCombat(CryptSheet.Bow);
             if (Has("rotfeast")) AddCombat(CryptSheet.Spray);
             foreach (var rel in RendererFiles)

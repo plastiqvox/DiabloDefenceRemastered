@@ -19,7 +19,7 @@ dotnet run --project tools/SpriteSockets -c Release -- tools/SpriteSockets/skele
 | 항목 | 뜻 |
 | --- | --- |
 | `sprite`, `origin` | 기본 그림(`remaster/own`의 묶음)과 발 기준점 |
-| `sheets` | 그 밖의 동작 시트. `cell`이 없으면 메타 json이 딸린 묶음으로 읽는다 |
+| `sheets` | 그 밖의 동작 시트. `cell`이 없으면 메타 json이 딸린 묶음으로 읽는다. `key`를 주면 `flip`·`fix`에서 그 이름으로 부르고, `guide`를 주면 그 시트만 다른 자리에서 찾는다 |
 | `guide`, `reach` | 어깨 중심에서 잰 부착점의 대략적인 자리와 찾는 범위(px) |
 | `mirror` | 동쪽 세 방향이 서쪽의 정확한 반전이면 참. 한쪽만 재고 뒤집어 쓴다 |
 | `flip` | 정후면에서 좌우가 뒤집혀 그려진 원화. `combat/0-4`처럼 구간으로 적는다 |
