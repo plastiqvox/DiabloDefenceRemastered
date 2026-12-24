@@ -7,8 +7,10 @@ namespace DiabloDefenceRemastered.Rendering;
 public sealed class LightningBoltArt
 {
     private const float Lift = 24f;
-    public static readonly Rgb ChainLight = new(165, 112, 255);
+    public static readonly Rgb ChainLight = new(165, 112, 255), BoltLight = new(112, 168, 255);
     private static readonly Color ChainHalo = new(185, 82, 255), BoltHalo = new(77, 157, 255);
+    /// <summary>모양 위에 얹는 번짐·심의 색(<see cref="LightningArcs.Trace"/>).</summary>
+    private static readonly Color ChainGlow = new(140, 70, 255), ChainCore = new(180, 135, 255), BoltGlow = new(48, 122, 255);
     private static float Growth(int level) => Math.Clamp((level - 1) / 7f, 0f, 1f);
     private readonly Dictionary<EntityId, Path> _paths = new();
     private readonly List<EntityId> _expired = new();
@@ -76,17 +78,41 @@ public sealed class LightningBoltArt
     private static float Alpha(Path path, Leg leg, float time) =>
         Math.Clamp(1f - Math.Max(0f, time - Math.Min(leg.Closed, path.Updated + World.Dt * 2f)) / path.FadeTime, 0f, 1f);
 
+    /// <summary>길을 따라 이 간격(px)마다 빛 하나. 가운데 하나만 두면 긴 번개의 양 끝 바닥이 어두웠다.</summary>
+    private const float LightSpacing = 92f;
+
     public void AddLights(WorldFrame frame, float time)
     {
         foreach (var path in _paths.Values)
-            foreach (var leg in path.Legs)
+            for (var legIndex = 0; legIndex < path.Legs.Count; legIndex++)
             {
+                var leg = path.Legs[legIndex];
                 var alpha = Alpha(path, leg, time);
                 if (alpha <= 0f) continue;
-                frame.ShortLights.Add(new PointLight(leg.Points[leg.Points.Count / 2], 100f + 22f * path.Power,
-                    path.Chain ? ChainLight : new Rgb(130, 180, 255), alpha * (path.Chain ? 0.35f : 0.28f), Lift * 2f));
+                var length = 0f;
+                for (var k = 1; k < leg.Points.Count; k++) length += Vector2.Distance(leg.Points[k - 1], leg.Points[k]);
+                if (length < 2f) continue;
+                // 줄기와 같은 박자로 떨리고, 줄기보다 먼저 꺼진다
+                var power = MathF.Pow(alpha, 1.5f) * Pulse(LegSeed(path, legIndex, leg, time)) * (path.Chain ? 0.46f : 0.40f);
+                var count = Math.Clamp((int)MathF.Round(length / LightSpacing), 1, 7);
+                var next = 0;
+                var passed = 0f;
+                for (var k = 1; k < leg.Points.Count && next < count; k++)
+                {
+                    var step = Vector2.Distance(leg.Points[k - 1], leg.Points[k]);
+                    for (var at = length * (next + 0.5f) / count; next < count && passed + step >= at; at = length * (++next + 0.5f) / count)
+                        frame.ShortLights.Add(new PointLight(Vector2.Lerp(leg.Points[k - 1], leg.Points[k], (at - passed) / MathF.Max(step, 1e-3f)),
+                            98f + 24f * path.Power, path.Chain ? ChainLight : BoltLight, power, Lift * 1.6f));
+                    passed += step;
+                }
             }
     }
+
+    /// <summary>한 구간의 이번 모양 씨앗. 닫힌 구간은 마지막 모양을 유지해 연쇄 순서를 읽을 수 있게 한다.</summary>
+    private static uint LegSeed(Path path, int legIndex, Leg leg, float time) =>
+        StableHash.Of(path.Seed, (uint)legIndex, time >= leg.Closed ? (uint)(leg.Closed * 26f) : (uint)Math.Max(0f, MathF.Floor(time * 26f)));
+
+    private static float Pulse(uint seed) => 0.82f + 0.18f * StableHash.ToUnit(StableHash.Of(seed, 99u));
 
     public static void BuildImpact(LightningCastRibbon ribbon, Texture2D texture, in FxEvent effect, float age)
     {
@@ -127,9 +153,12 @@ public sealed class LightningBoltArt
         }
     }
 
-    public void Build(LightningCastRibbon ribbon, Texture2D texture, float time)
+    /// <summary>
+    /// 줄기의 모양은 재질 띠가 정한다. <paramref name="arcs"/> 가 있으면 같은 길에 흰 심과 부드러운 번짐을 얹고(2026-12-24 사용자 "기존 모양은 괜찮음, 광원이나 그래픽만 조금"),
+    /// 없으면 재질을 넓게 겹쳐 후광을 흉내 낸다.
+    /// </summary>
+    public void Build(LightningCastRibbon ribbon, Texture2D texture, float time, LightningArcs? arcs = null)
     {
-        var phase = (uint)Math.Max(0f, MathF.Floor(time * 26f));
         Span<Vector2> points = stackalloc Vector2[65];
         Span<float> widths = stackalloc float[64];
         Span<Vector2> branch = stackalloc Vector2[4];
@@ -149,8 +178,7 @@ public sealed class LightningBoltArt
                 if (length < 2f) continue;
                 var direction = delta / MathF.Max(delta.Length(), 1e-4f);
                 var normal = new Vector2(-direction.Y, direction.X);
-                // 닫힌 구간은 마지막 모양을 유지해 연쇄 순서를 읽을 수 있게 한다.
-                var seed = StableHash.Of(path.Seed, (uint)legIndex, time >= leg.Closed ? (uint)(leg.Closed * 26f) : phase);
+                var seed = LegSeed(path, legIndex, leg, time);
                 var count = Math.Clamp((int)MathF.Ceiling(length / 12f), 3, 64);
                 // 두 번개 모두 주 줄기가 크게 꺾인다. 시작·명중·연쇄 지점은 고정한다.
                 var amplitude = Math.Min(18f, length * (path.Chain ? 0.14f : 0.1f));
@@ -185,11 +213,21 @@ public sealed class LightningBoltArt
                     if (i < count) widths[i] = (path.Chain ? 1.15f : 1.25f)
                         * (0.85f + 0.2f * StableHash.ToUnit(StableHash.Of(seed, 100u + (uint)i)));
                 }
-                var pulse = 0.82f + 0.18f * StableHash.ToUnit(StableHash.Of(seed, 99u));
+                var pulse = Pulse(seed);
                 var width = (path.Chain ? 1.0f : 1.22f) + path.Power * (path.Chain ? 0.4f : 0.65f);
                 var glow = path.Chain ? ChainHalo : BoltHalo;
-                ribbon.Add(points[..(count + 1)], widths[..count], texture, alpha * pulse * (path.Chain ? 0.62f : 0.39f), seed, 1f,
-                           groundPlane: true, depthLift: Lift, tint: glow, widthScale: width * 2.55f);
+                if (arcs is not null)
+                {
+                    // 식을 때는 심이 먼저 색으로 가라앉고 번짐이 뒤에 남는다
+                    arcs.Trace(points[..(count + 1)], widths[..count], Lift, default, path.Chain ? ChainGlow : BoltGlow, 0f,
+                        (path.Chain ? 24f : 27f) + 8f * path.Power, MathF.Sqrt(alpha) * pulse * (path.Chain ? 0.62f : 0.55f));
+                    // 라이트닝은 재질의 잔가시 결이 심 노릇을 한다. 체인은 결이 흐려 또렷한 심을 따로 얹는다
+                    if (path.Chain)
+                        arcs.Trace(points[..(count + 1)], widths[..count], Lift, default, ChainCore, 0.42f + 0.22f * path.Power, 0f, alpha * alpha);
+                }
+                else
+                    ribbon.Add(points[..(count + 1)], widths[..count], texture, alpha * pulse * (path.Chain ? 0.62f : 0.39f), seed, 1f,
+                               groundPlane: true, depthLift: Lift, tint: glow, widthScale: width * 2.55f);
                 if (!path.Chain)
                 {
                     ribbon.Add(points[..(count + 1)], widths[..count], texture, alpha * alpha * pulse * 0.73f, seed, 1f,
