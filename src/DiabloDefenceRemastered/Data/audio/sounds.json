@@ -35,10 +35,10 @@
     {"id": "snd_d2_icebolt", "files": ["d2/sound/coldcast.wav"], "category": "weapon_fire", "volume": 0.6},
     {"id": "snd_d2_frostnova", "files": ["d2/sound/novaice.wav"], "category": "weapon_fire"},
     {"id": "snd_d2_frozen_orb", "files": ["d2/sound/icebolt1.wav"], "category": "weapon_fire"},
-    // 아이스 블라스트의 투척·반동·파열과 글레이셜 스파이크의 발사·가시.
-    {"id": "snd_cold_blast_throw", "files": ["own/sound/ossuary/cold_blast_throw.wav"], "category": "weapon_fire", "volume": 0.8},
-    {"id": "snd_cold_blast_bounce", "files": ["own/sound/ossuary/cold_blast_bounce.wav"], "category": "weapon_hit", "volume": 0.7, "min_interval": 0.06, "max_instances": 3, "pitch_jitter": 0.05},
-    {"id": "snd_cold_blast_break", "files": ["own/sound/ossuary/cold_blast_break.wav"], "category": "weapon_hit", "volume": 0.98, "min_interval": 0.09, "max_instances": 3, "pitch_jitter": 0.05},
+    // 아이스 블라스트는 첫 착지 직후 파열음이 묻히지 않게 반동을 짧게 잡는다. 기존 반동·파열 파일은 방패 전용이다.
+    {"id": "snd_cold_blast_throw", "files": ["own/sound/ossuary/cold_blast_throw.wav"], "category": "weapon_fire", "volume": 0.78},
+    {"id": "snd_cold_blast_bounce", "files": ["own/sound/ossuary/cold_blast_land.wav"], "category": "weapon_hit", "volume": 0.81, "min_interval": 0.06, "max_instances": 3, "pitch_jitter": 0.05},
+    {"id": "snd_cold_blast_break", "files": ["own/sound/ossuary/cold_blast_shatter.wav"], "category": "weapon_hit", "volume": 1.24, "min_interval": 0.09, "max_instances": 3, "pitch_jitter": 0.05},
     {"id": "snd_cold_spike_lance", "files": ["own/sound/ossuary/cold_spike_lance.wav"], "category": "weapon_fire", "volume": 0.82},
     {"id": "snd_cold_spike_rise", "files": ["own/sound/ossuary/cold_spike_rise.wav"], "category": "weapon_hit", "volume": 1.33, "min_interval": 0.09, "max_instances": 3, "pitch_jitter": 0.05},
     // 방패. 얼음판이 돋는 소리·막는 소리·깨지는 소리는 냉기 주문의 음원을 높낮이만 달리해 쓴다. 막는 소리는 높게(얇은 판), 깨지는 소리는 낮게(판이 한꺼번에).
@@ -325,10 +325,13 @@
     { "id": "snd_gem",     "files": ["own/sound/effects/item_gem.wav"], "category": "pickup", "volume": 0.4, "min_interval": 0.06 },
     { "id": "snd_gold",    "files": ["own/sound/effects/item_gold.wav"],    "category": "pickup" },
     { "id": "snd_invpot",  "files": ["own/sound/effects/item_potionui.wav"],  "category": "pickup" },
-    // 여러 병이 한꺼번에 떨어져도 같은 단계의 소리는 한 번만 낸다. 책은 기존 snd_flipbook 을 쓴다.
+    // 여러 병이 한꺼번에 떨어져도 같은 단계의 소리는 한 번만 낸다.
     { "id": "snd_flippot", "files": ["own/sound/effects/potion_cork.wav"], "category": "pickup", "volume": 1.05, "min_interval": 0.12, "max_instances": 2, "pitch_jitter": 0.04 },
     { "id": "snd_potion_fall", "files": ["own/sound/effects/potion_slosh.wav"], "category": "pickup", "volume": 0.97, "min_interval": 0.12, "max_instances": 2, "pitch_jitter": 0.025 },
     { "id": "snd_potion_land", "files": ["own/sound/effects/potion_glass.wav"], "category": "pickup", "volume": 0.99, "min_interval": 0.12, "max_instances": 2, "pitch_jitter": 0.035 },
+    // 방 보상 마법서는 튀어 오를 때 책장이 펄럭이고 처음 바닥에 닿을 때 표지가 부딪힌다.
+    { "id": "snd_tome_rise", "files": ["own/sound/effects/tome_rise.wav"], "category": "pickup", "volume": 1.05, "min_interval": 0.12, "max_instances": 2 },
+    { "id": "snd_tome_land", "files": ["own/sound/effects/tome_land.wav"], "category": "pickup", "volume": 1.1, "min_interval": 0.12, "max_instances": 2 },
     { "id": "snd_invbook", "files": ["own/sound/effects/item_book.wav"], "category": "pickup" },
 
     // 메뉴와 전투 알림.

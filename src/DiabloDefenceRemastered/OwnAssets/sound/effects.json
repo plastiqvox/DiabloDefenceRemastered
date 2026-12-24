@@ -1088,6 +1088,18 @@
       "channels": 1
     },
     {
+      "path": "own/sound/effects/tome_land.wav",
+      "samples": 53802,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/tome_rise.wav",
+      "samples": 26460,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
       "path": "own/sound/effects/tornado.wav",
       "samples": 190027,
       "rate": 44100,

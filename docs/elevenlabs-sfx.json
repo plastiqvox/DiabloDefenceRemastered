@@ -1228,6 +1228,22 @@
       ]
     },
     {
+      "path": "own/sound/effects/tome_land.wav",
+      "generation_id": "7A7YtDrLOtbyd33niiUU",
+      "sha256": "720868129ea5e661b7e9d90a40a787f9865b86267649a8ea57c84373c04bb779",
+      "additional_generation_ids": [
+        "WSGdQGJ7T4xnhtvpEbHQ"
+      ]
+    },
+    {
+      "path": "own/sound/effects/tome_rise.wav",
+      "generation_id": "nM93915d3ttKJa5BtLMn",
+      "sha256": "c72650c239c8215236a4c890d6894ea8f55f3d14374904c3a304570e885236b1",
+      "additional_generation_ids": [
+        "WSGdQGJ7T4xnhtvpEbHQ"
+      ]
+    },
+    {
       "path": "own/sound/effects/tornado.wav",
       "generation_id": "MgKxmiY6VQOgZN33CXWa",
       "sha256": "6d60aa2bbf80a3d5c7e4f2db0648f006fce31baa3779ed5acaaa60912cbf8fcc",
@@ -1605,9 +1621,42 @@
       "sha256": "aea9f89772bdf0df815bb362de1bcec3b118c0285e3bd67f1ee54de541064483"
     },
     {
+      "path": "own/sound/ossuary/cold_blast_land.wav",
+      "generation_id": "aG23tAhRdLt4hzcxS7mU",
+      "sha256": "a353824d31082649858c07621c86f7a33de60e9d01f9311c5802d96a46f12a86",
+      "additional_generation_ids": [
+        "BPhRZ05DLVfux139lm9n",
+        "Aqg8UXuKvdJUrXNRvinm",
+        "4Lvz8Ymim00UDsUjlN7U",
+        "l8Bge4CGA9TKKPwYhO77"
+      ]
+    },
+    {
+      "path": "own/sound/ossuary/cold_blast_shatter.wav",
+      "generation_id": "ICebaSnJV8MKrfcvQgQ8",
+      "sha256": "b4e659cd2a33b9b08f112fe03a8371add03113059b60ed1c182be8ecf766c386",
+      "additional_generation_ids": [
+        "9g21OWQOOfCkYibnCUqd",
+        "m6FYrRBNjB8OFm6eHMY8",
+        "moIFJaKtexo0s8aA3iD2",
+        "rrcB7CScDqW13mc5B9v9",
+        "4Lvz8Ymim00UDsUjlN7U",
+        "2wbqTYwqFiP32trIu4Sh",
+        "Op0KGdzVjqmhBrgk6gBy"
+      ]
+    },
+    {
       "path": "own/sound/ossuary/cold_blast_throw.wav",
       "generation_id": "ovGE4jntwKwW0AJIOovv",
-      "sha256": "347ae2944c2ba63dda8535bc9c0c927391aab95f0eda7f74d75afc8a2489b84a"
+      "sha256": "5a1cf61724377bf4309dbfd00f7440baef09826231848536f7d32f3a485c8faf",
+      "additional_generation_ids": [
+        "6U7N06E8zXkm30KMD2Q5",
+        "moIFJaKtexo0s8aA3iD2",
+        "QQpF0iHHJVvTbNq1rvov",
+        "rrcB7CScDqW13mc5B9v9",
+        "sSLyaBeelBHM0lc9gdnQ",
+        "Op0KGdzVjqmhBrgk6gBy"
+      ]
     },
     {
       "path": "own/sound/ossuary/cold_bolt_form.wav",

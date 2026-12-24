@@ -92,8 +92,20 @@
       "channels": 1
     },
     {
+      "path": "own/sound/ossuary/cold_blast_land.wav",
+      "samples": 6395,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/cold_blast_shatter.wav",
+      "samples": 39249,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
       "path": "own/sound/ossuary/cold_blast_throw.wav",
-      "samples": 26901,
+      "samples": 23153,
       "rate": 44100,
       "channels": 1
     },

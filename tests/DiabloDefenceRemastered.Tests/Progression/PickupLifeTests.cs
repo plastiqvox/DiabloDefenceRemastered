@@ -1,4 +1,5 @@
 using DiabloDefenceRemastered.Core.Sim.Pickups;
+using DiabloDefenceRemastered.Tests.Art;
 using DiabloDefenceRemastered.Tests.Combat;
 using DiabloDefenceRemastered.Tests.Data;
 
@@ -32,25 +33,31 @@ public class PickupLifeTests
     }
 
     [Theory]
-    [InlineData(PickupKind.PotionStack)]
-    [InlineData(PickupKind.ManaPotionStack)]
-    [InlineData(PickupKind.RejuvPotionStack)]
-    public void Potion_FallsAndLandsOnceOnTheAnimationFrames(PickupKind kind)
+    [InlineData("healing_potion")]
+    [InlineData("mana_potion")]
+    [InlineData("rejuv_potion")]
+    [InlineData("obj_elixir", "reward_elixir")]
+    [InlineData("obj_tome", "reward_tome")]
+    public void Loot_PlaysEachDropStageOnceOnTheAnimationFrames(string id, string? rewardId = null)
     {
-        var w = CombatKit.World(configure: b => b.WithPresentation()).World;
+        var w = CombatKit.World(RealArtDefs.Defs, configure: b => b.WithPresentation()).World;
         var pos = w.Hero.Pos + new Vector2(200f, 0f);
-        var bottle = w.Defs.Pickups.Get("t_potion") with { Kind = kind };
-        w.Spawner.SpawnPickup(new PickupSpawn(bottle, pos));
+        var item = w.Defs.Pickups.Get(id);
+        var reward = rewardId is null ? null : w.Defs.Rewards.Get(rewardId);
+        w.Spawner.SpawnPickup(new PickupSpawn(item, pos, Reward: reward));
         var sys = new PickupsSystem();
         var stages = new List<(int, CueKind)>();
         for (var frame = 0; frame <= 60; frame++)
         {
             if (frame > 0) sys.Tick(w);
             foreach (var cue in w.Presentation.Cues.AsSpan())
-                if (ReferenceEquals(cue.Subject, bottle)) stages.Add((frame, cue.Kind));
+                if (ReferenceEquals(cue.Subject, item)) stages.Add((frame, cue.Kind));
             w.Presentation.Clear();
         }
-        Assert.Equal([(0, CueKind.PickupDropped), (16, CueKind.PotionFalling), (36, CueKind.PotionLanded)], stages);
+        if (id == "obj_tome")
+            Assert.Equal([(0, CueKind.PickupDropped), (36, CueKind.PickupLanded)], stages);
+        else
+            Assert.Equal([(0, CueKind.PickupDropped), (16, CueKind.PotionFalling), (36, CueKind.PickupLanded)], stages);
     }
 
     [Fact]
@@ -65,6 +72,21 @@ public class PickupLifeTests
         Assert.Equal(1, w.Hero.Potions);
         Assert.Equal([CueKind.PickupDropped, CueKind.PotionFalling, CueKind.PickupCollected],
             w.Presentation.Cues.AsSpan().ToArray().Select(c => c.Kind));
+    }
+
+    [Theory]
+    [InlineData("reward_elixir", CueKind.PickupDropped, CueKind.PotionFalling, CueKind.RewardCollected)]
+    [InlineData("reward_tome", CueKind.PickupDropped, CueKind.RewardCollected)]
+    public void CardReward_CollectedInFlightGivesRewardWithoutLandingSound(string rewardId, params CueKind[] expected)
+    {
+        var w = CombatKit.World(RealArtDefs.Defs, configure: b => b.WithPresentation()).World;
+        var reward = w.Defs.Rewards.Get(rewardId);
+        var p = CombatKit.Drop(w, reward.Object!.Id, w.Hero.Pos + new Vector2(200f, 0f), reward: reward);
+        Run(w, 0.4f);
+        p.Pos = w.Hero.Pos;
+        Run(w, 0.5f);
+        Assert.Same(reward, Assert.Single(w.Combat.Rewards).Reward);
+        Assert.Equal(expected, w.Presentation.Cues.AsSpan().ToArray().Select(c => c.Kind));
     }
 
     [Fact]

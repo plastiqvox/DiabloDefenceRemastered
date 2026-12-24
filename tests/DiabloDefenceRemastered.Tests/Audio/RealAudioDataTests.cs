@@ -131,7 +131,7 @@ public class RealAudioDataTests
             "$.sound_bindings.music.stage_cathedral",
             "$.sound_bindings.pickups.elite_chest", "$.sound_bindings.pickups.gem_blue", "$.sound_bindings.pickups.gem_green", "$.sound_bindings.pickups.gem_red",
             "$.sound_bindings.pickups.gold", "$.sound_bindings.pickups.healing_potion",
-            "$.sound_bindings.pickups.mana_potion", "$.sound_bindings.pickups.rejuv_potion",
+            "$.sound_bindings.pickups.mana_potion", "$.sound_bindings.pickups.obj_elixir", "$.sound_bindings.pickups.obj_tome", "$.sound_bindings.pickups.rejuv_potion",
             "$.sound_bindings.projectiles.pj_ash_arrow", "$.sound_bindings.projectiles.pj_ash_lance", "$.sound_bindings.projectiles.pj_boss_fireball", "$.sound_bindings.projectiles.pj_enemy_arrow",
             "$.sound_bindings.projectiles.pj_fire_arrow",
             "$.sound_bindings.projectiles.pj_glacial_spike", "$.sound_bindings.projectiles.pj_ice_blast", "$.sound_bindings.projectiles.pj_ice_bolt", "$.sound_bindings.projectiles.pj_larva_spit", "$.sound_bindings.projectiles.pj_rot_glob", "$.sound_bindings.projectiles.pj_rot_shot", "$.sound_bindings.projectiles.pj_royal_rift", "$.sound_bindings.projectiles.pj_royal_ring", "$.sound_bindings.projectiles.pj_royal_slash", "$.sound_bindings.projectiles.pj_sentry_bolt", "$.sound_bindings.projectiles.pj_sk_orb", "$.sound_bindings.projectiles.pj_sk_orb_big",
@@ -347,6 +347,23 @@ public class RealAudioDataTests
     }
 
     [Fact]
+    public void IceBlast_LandingsUseSeparateClipsFromFrostShield()
+    {
+        var defs = RealAudioDefs();
+        var b = defs.SoundBindings;
+        var shot = b.Projectiles["pj_ice_blast"];
+        var bounce = Assert.Single(defs.Sounds.Get(shot.Bounce!.Id).Files);
+        var impact = Assert.Single(defs.Sounds.Get(shot.Impact!.Id).Files);
+        Assert.NotEqual(bounce, impact);
+        foreach (var key in new[] { UiKeys.ShieldHold, UiKeys.ShieldShatter })
+        {
+            var shield = defs.Sounds.Get(b.Ui[key].Id).Files;
+            Assert.DoesNotContain(bounce, shield);
+            Assert.DoesNotContain(impact, shield);
+        }
+    }
+
+    [Fact]
     public void Blizzard_HasSeparateCastWindAndShardImpacts()
     {
         var defs = RealAudioDefs();
@@ -393,7 +410,7 @@ public class RealAudioDataTests
         var sounds = AudioReach.Sounds(defs, null)
             .Where(s => s.Files.Any(f => f.StartsWith("own/sound/ossuary/", StringComparison.Ordinal))).ToArray();
         Assert.Equal(23, sounds.Length);
-        Assert.Equal(59, index.Files.Count);
+        Assert.Equal(61, index.Files.Count);
         Assert.All(sounds.SelectMany(s => s.Files), path => Assert.True(index.TryGet(path, out _), path));
         foreach (var f in index.Files)
         {
@@ -790,6 +807,7 @@ public class RealAudioDataTests
     [InlineData("healing_potion")]
     [InlineData("mana_potion")]
     [InlineData("rejuv_potion")]
+    [InlineData("obj_elixir")]
     public void Potion_DropStagesHaveDistinctSpatialSounds(string id)
     {
         var defs = RealAudioDefs();
@@ -806,7 +824,26 @@ public class RealAudioDataTests
         }
         Check(CueKind.PickupDropped, "cork");
         Check(CueKind.PotionFalling, "slosh");
-        Check(CueKind.PotionLanded, "glass");
+        Check(CueKind.PickupLanded, "glass");
+    }
+
+    [Fact]
+    public void Tome_DropAndLandingUseOwnSoundsAndKeepCollectAndOpen()
+    {
+        var defs = RealArtDefs.Defs;
+        var router = new SoundRouter(defs);
+        var reward = defs.Rewards.Get("reward_tome");
+        var book = reward.Object!.Def;
+        var pos = new Vector2(120f, 40f);
+        Assert.True(router.TryCue(new CueEvent(0, CueKind.PickupDropped, pos, book), null, out var rise));
+        Assert.True(router.TryCue(new CueEvent(36, CueKind.PickupLanded, pos, book), null, out var land));
+        Assert.Equal("own/sound/effects/tome_rise.wav", Assert.Single(rise.Def.Files));
+        Assert.Equal("own/sound/effects/tome_land.wav", Assert.Single(land.Def.Files));
+        Assert.Equal((pos, pos), (rise.Pos, land.Pos));
+        Assert.Equal(("pickup", "pickup"), (rise.Def.Category, land.Def.Category));
+        Assert.False(router.TryCue(new CueEvent(16, CueKind.PotionFalling, pos, book), null, out _));
+        var sounds = defs.SoundBindings.Rewards[reward.Id];
+        Assert.Equal(("snd_invbook", "snd_readbook"), (sounds.Collect!.Id, sounds.Open!.Id));
     }
 
     [Fact]
@@ -821,7 +858,7 @@ public class RealAudioDataTests
             .SelectMany(s => s.Files).Distinct()
             .Where(path => path.StartsWith("own/sound/", StringComparison.Ordinal)
                 && !path.StartsWith("own/sound/ossuary/", StringComparison.Ordinal));
-        Assert.Equal(230, index.Files.Count);
+        Assert.Equal(232, index.Files.Count);
         Assert.All(paths, path => Assert.True(index.TryGet(path, out _), path));
         foreach (var f in index.Files)
         {

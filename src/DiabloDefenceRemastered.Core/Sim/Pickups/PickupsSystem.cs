@@ -129,13 +129,15 @@ public sealed class PickupsSystem : ISimSystem
             var prevAge = p.Age;
             p.Age += World.Dt;
             if (LifeLeft(p, lifeBonus) <= 0f) { store.RemoveAt(i); continue; }   // 2026-11-24 "일정 시간 지나면 사라지게"
-            // 공중에서 집은 병은 이후의 출렁임이나 착지 소리를 내지 않는다.
-            if (p.Def.Kind is PickupKind.PotionStack or PickupKind.ManaPotionStack or PickupKind.RejuvPotionStack)
+            // 병만 정점에서 출렁인다. 마법서도 첫 착지 시점은 같고 공중에서 주우면 남은 소리를 생략한다.
+            var potion = p.Def.Kind is PickupKind.PotionStack or PickupKind.ManaPotionStack or PickupKind.RejuvPotionStack;
+            if (potion || p.Reward is { Kind: RewardKind.WeaponCards })
             {
-                if (prevAge < PickupArt.PotionFallTime && p.Age >= PickupArt.PotionFallTime)
+                var bottle = potion || p.Reward?.Cards is { PassivesOnly: true };
+                if (bottle && prevAge < PickupArt.PotionFallTime && p.Age >= PickupArt.PotionFallTime)
                     world.Presentation.Cue(new CueEvent(world.Tick, CueKind.PotionFalling, p.Pos, p.Def));
                 if (prevAge < PickupArt.LandTime && p.Age >= PickupArt.LandTime)
-                    world.Presentation.Cue(new CueEvent(world.Tick, CueKind.PotionLanded, p.Pos, p.Def));
+                    world.Presentation.Cue(new CueEvent(world.Tick, CueKind.PickupLanded, p.Pos, p.Def));
             }
             var d = hero.Pos - p.Pos;
             var dist = d.Length();

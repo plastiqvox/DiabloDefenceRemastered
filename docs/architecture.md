@@ -2845,9 +2845,10 @@ public static class StageReach
     "hazard_loops": { "fx_hellfire_pool": "snd_wallloop" },
     "sprite_sets":  { "set_zombie": { "attack": "snd_zombie_attack", "hit": "snd_zombie_hit", "death": "snd_zombie_death", "special": "snd_zombie_special" } },
     "enemies":      { "skeleton_king": { "voice": "snd_arken_arrival", "phase_voice": "snd_arken_phase" } },
-    // 체력·마나·회복 물약은 생성 시 코르크 소리, 낙하 시 물소리, 착지 시 유리병 소리를 낸다. 먼저 주우면 남은 단계는 생략한다.
+    // 체력·마나·회복 물약과 방 보상 엘릭서는 생성 시 코르크 소리, 낙하 시 물소리, 착지 시 유리병 소리를 공유한다. 먼저 주우면 남은 단계는 생략한다.
     "pickups":      { "gold": { "collect": "snd_gold" },
-                      "healing_potion": { "collect": "snd_invpot", "drop": "snd_flippot", "fall": "snd_potion_fall", "land": "snd_potion_land" } },
+                      "healing_potion": { "collect": "snd_invpot", "drop": "snd_flippot", "fall": "snd_potion_fall", "land": "snd_potion_land" },
+                      "obj_tome": { "drop": "snd_tome_rise", "land": "snd_tome_land" } },
     "hero":         { "sorcerer": { "hurt": "snd_hero_hurt", "death": "snd_hero_death" } },     // v0.6: 키 = 직업 ID(6.16)
     "ui":           { "menu_move": "snd_titlemov", "menu_select": "snd_titlslct", "level_up": "snd_magic", "chest_open": "snd_chest", "elite_pack": "snd_magic1",
                       "door_open": "snd_dooropen", "potion_drink": "snd_drink" },   // v0.7: 출구 문 열림(sfx\items\dooropen.wav — 원작 문 소리, 기획 12.7). v0.9(WP1g): room_clear 는 걸지 않는다(기획 12.7 v0.8 — 방 정리는 소리 없이), belt_potion → potion_drink
