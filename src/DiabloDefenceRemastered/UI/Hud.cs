@@ -720,7 +720,7 @@ public sealed class Hud(AppServices app) : IWorldBound
     private static readonly Rgb FrostGuard = new(120, 214, 248), SparkGuard = new(160, 176, 255);
 
     /// <summary>
-    /// 방어 칸: 주문 칸과 같은 모양에, 켜진 동안 원소 색 테와 남은 시간 막대. 프로스트 실드는 남은 막기 수를 칸 아래쪽 얼음 눈금으로 보인다
+    /// 방어 칸: 주문 칸과 같은 모양(남은 시간도 같은 노란 테). 프로스트 실드는 남은 막기 수를 칸 아래쪽 얼음 눈금으로 보인다
     /// (싸우는 중에 숫자보다 빨리 읽힌다). 막거나 받아친 순간 칸이 한 번 번쩍인다.
     /// </summary>
     private void DrawGuardCell(UiCanvas c, RectF box, Hero hero)
@@ -732,14 +732,7 @@ public sealed class Hud(AppServices app) : IWorldBound
         var color = frost ? FrostGuard : SparkGuard;
         var since = _world!.Tick - hero.GuardHitTick;
         if (hero.GuardHitTick >= 0 && since is >= 0 and < 9) c.Fill(Shrink(box, 2), color, 0.55f * (1f - since / 9f));
-        if (!slot.Pattern.Active) return;
-        Ui.Outline(c, Shrink(box, -1), color, 0.75f + 0.25f * MathF.Sin(_world.Tick * MathF.Tau / World.TicksPerSecond * 3f), 2f);
-        var stats = Core.Sim.Weapons.WeaponStats.Resolve(def, slot.Level, hero.Stats, Core.Sim.Weapons.FirePatterns.Of(def));
-        var total = frost ? stats.Duration : Core.Sim.Weapons.HeroGuard.Value(def, "window", slot.Level);
-        var ratio = total > 0f ? Math.Clamp(slot.Pattern.Timer / total, 0f, 1f) : 0f;
-        c.Fill(new RectF(box.X0, box.Y1 + 2, box.X1, box.Y1 + 5), Theme.Black, 0.7f);
-        c.Fill(new RectF(box.X0, box.Y1 + 2, box.X0 + box.Width * ratio, box.Y1 + 5), color);
-        if (!frost) return;
+        if (!frost || !slot.Pattern.Active) return;
         var hits = Math.Max(slot.Pattern.BurstLeft, (int)MathF.Round(Core.Sim.Weapons.HeroGuard.Value(def, "guard_hits", slot.Level)));
         var width = (box.Width - 6f - (hits - 1) * 2f) / hits;
         for (var i = 0; i < hits; i++)
@@ -929,6 +922,7 @@ public sealed class Hud(AppServices app) : IWorldBound
     /// 무기 칸 하나(무기 그릇 <paramref name="i"/>): 아이콘 + 쿨 덮개(키 주문·자동 모두 — 회피 대시 칸처럼 12시부터 시계 방향으로 걷힘, 1초 넘게 남으면 가운데 남은 초).
     /// 위 줄 = 왼쪽 키 글자·오른쪽 레벨, 아래 줄 = 마나 소모(푸른 글씨 — 2026-12-07 사용자 "마나 소모량과 스킬 레벨이 둘 다 보이게").
     /// 채널 주문(인페르노 등 — 누르는 동안 쏨)은 초당 소모 <c>21/s</c>, 쓰는 중이면 금빛 테 + 칸 아래로 흘러 나가는 푸른 막대("채널링도 직관적으로").
+    /// 쓰면 한동안 이어지는 주문(파이어 월·하이드라·방패 등)은 칸 둘레에 노란 테가 생겨 남은 시간만큼 12시부터 시계 방향으로 지워진다(2026-12-24 사용자 "롤처럼").
     /// 시전 중이면 금빛 테, 쿨이 끝났는데 마나가 모자라면 어둡게 + 마나 글씨 붉게(예전 아래 푸른 줄 자리를 글씨가 맡음).
     /// </summary>
     private void DrawWeaponCell(UiCanvas c, RectF box, Hero hero, int i, string? key)
@@ -973,12 +967,23 @@ public sealed class Hud(AppServices app) : IWorldBound
                 }
             }
         }
+        var left = Core.Sim.Weapons.WeaponsSystem.ActiveRatio(_world!, i);
+        if (left > 0f)
+        {
+            var rim = Shrink(box, -2);
+            Ui.Outline(c, rim, Theme.Black, 0.55f, ActiveRimWidth);
+            Ui.OutlineLeft(c, rim, left, ActiveRim, ActiveRimEdge, Theme.White, ActiveRimWidth);
+        }
         if (key is not null)
         {
             c.Fill(new RectF(box.X0 + 2, box.Y0 + 2, box.X0 + 15, box.Y0 + 15), Theme.Black, 0.76f);
             Ui.Centered(c, key, box.X0 + 8.5f, box.Y0 + 1, Theme.SmallText, Theme.Focus);
         }
     }
+
+    /// <summary>지속 테(이어지는 주문의 남은 시간) 색·두께 — 시전 중 금빛 테(<see cref="Theme.Gold"/>, 1px)와 갈리게 더 밝고 두껍게.</summary>
+    private static readonly Rgb ActiveRim = new(255, 222, 92), ActiveRimEdge = new(176, 112, 22);
+    private const float ActiveRimWidth = 2.5f;
 
     /// <summary>무기 칸 마나 소모 글씨(2026-12-07): 크기·푸른색(마나 구슬과 같은 계열, 어두운 칸 위에서 읽히게 밝게)·모자랄 때 붉은색.</summary>
     private const float ManaCostText = 11f;

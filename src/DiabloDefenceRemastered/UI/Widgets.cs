@@ -321,4 +321,44 @@ public static class Ui
         c.Fill(new RectF(r.X0, r.Y0, r.X0 + w, r.Y1), color, alpha);
         c.Fill(new RectF(r.X1 - w, r.Y0, r.X1, r.Y1), color, alpha);
     }
+
+    /// <summary>
+    /// 남은 만큼만 둘린 테: 12시부터 시계 방향으로 지워진다(칸의 쿨 덮개가 걷히는 방향과 같음). 어두운 가장자리(<paramref name="edge"/>) 안에 밝은 심, 지워지는 끝은 <paramref name="tip"/> 색으로 달아오른다.
+    /// </summary>
+    public static void OutlineLeft(UiCanvas c, RectF r, float left, Rgb color, Rgb edge, Rgb tip, float w)
+    {
+        if (left <= 0f) return;
+        var h = w * 0.5f;
+        var total = 2f * (r.Width + r.Height - 2f * w);
+        var start = (1f - MathF.Min(left, 1f)) * total;
+        Trace(c, r, h, start, total, w * 2f, color, 0.14f);   // 은은한 번짐
+        Trace(c, r, h, start, total, w, edge, 1f);
+        Trace(c, r, h, start, total, w * 0.5f, color, 1f);
+        if (left >= 1f) return;
+        const int steps = 6;
+        for (var i = steps - 1; i >= 0; i--)
+        {
+            var k = i / (float)steps;
+            Trace(c, r, h, start + i * 1.5f, MathF.Min(total, start + (i + 1) * 1.5f), w * (0.9f - 0.4f * k), tip, 1f - k);
+        }
+    }
+
+    /// <summary>테 가운데를 따라 12시에서 시계 방향으로 잰 거리 <paramref name="from"/>~<paramref name="to"/> 구간을 두께 <paramref name="w"/> 로 칠한다.</summary>
+    private static void Trace(UiCanvas c, RectF r, float inset, float from, float to, float w, Rgb color, float alpha)
+    {
+        var (x0, y0, x1, y1, mid) = (r.X0 + inset, r.Y0 + inset, r.X1 - inset, r.Y1 - inset, r.Center.X);
+        ReadOnlySpan<Vector2> path = [new(mid, y0), new(x1, y0), new(x1, y1), new(x0, y1), new(x0, y0), new(mid, y0)];
+        var h = w * 0.5f;
+        var walked = 0f;
+        for (var i = 0; i < path.Length - 1; i++)
+        {
+            var length = Vector2.Distance(path[i], path[i + 1]);
+            var (s, e) = (MathF.Max(from - walked, 0f), MathF.Min(to - walked, length));
+            walked += length;
+            if (length <= 0f || s >= e) continue;
+            var (a, b) = (Vector2.Lerp(path[i], path[i + 1], s / length), Vector2.Lerp(path[i], path[i + 1], e / length));
+            var (min, max) = (Vector2.Min(a, b), Vector2.Max(a, b));
+            c.Fill(new RectF(min.X - h, min.Y - h, max.X + h, max.Y + h), color, alpha);
+        }
+    }
 }

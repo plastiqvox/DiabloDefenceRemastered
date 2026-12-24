@@ -172,6 +172,7 @@ public sealed class FrostShieldPattern : IFirePattern
     public string? CountKey => null;
     public IReadOnlyList<string> DurationKeys { get; } = ["duration"];
     public bool HoldsCooldownWhileActive => true;
+    public float ActiveRatio(World world, int slotIndex, in WeaponSlot slot, in WeaponStats stats) => FirePatterns.TimerRatio(slot, stats.Duration);
 
     public bool Fire(World world, int slotIndex, ref WeaponSlot slot, in WeaponStats stats)
     {
@@ -199,6 +200,7 @@ public sealed class SparkShieldPattern : IFirePattern
     public string? CountKey => null;
     public IReadOnlyList<string> DurationKeys { get; } = [];
     public bool HoldsCooldownWhileActive => true;
+    public float ActiveRatio(World world, int slotIndex, in WeaponSlot slot, in WeaponStats stats) => FirePatterns.TimerRatio(slot, HeroGuard.Value(slot.Def!, "window", slot.Level));
 
     public bool Fire(World world, int slotIndex, ref WeaponSlot slot, in WeaponStats stats)
     {

@@ -59,6 +59,18 @@ public sealed class WeaponsSystem : ISimSystem
         return duration > 0f ? Math.Clamp(slot.Cooldown / duration, 0f, 1f) : 0f;
     }
 
+    /// <summary>
+    /// HUD 지속 테(2026-12-24 사용자 "시전하면 지속되는 스킬은 테두리에 노란색이 생기면서 사라지게"): 칸 <paramref name="i"/> 의 주문이 지금 이어지고 있으면 남은 시간 / 전체 시간(1 → 0), 아니면 0.
+    /// </summary>
+    public static float ActiveRatio(World world, int i)
+    {
+        var hero = world.Hero;
+        ref readonly var slot = ref hero.Weapons[i];
+        if (slot.Def is not { } def || hero.Dead) return 0f;
+        var pattern = FirePatterns.Of(def);
+        return Math.Clamp(pattern.ActiveRatio(world, i, slot, WeaponStats.Resolve(def, slot.Level, hero.Stats, pattern)), 0f, 1f);
+    }
+
     private static void Fired(World world, Hero hero, WeaponDef def, int level)
     {
         world.RunStats.Cast(def, level);

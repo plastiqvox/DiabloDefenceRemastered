@@ -25,6 +25,9 @@ public interface IFirePattern
 
     /// <summary>켜져 있는 동안 쿨다운이 흐르지 않는 패턴(궤도 — "꺼진 뒤 쿨만큼 쉼").</summary>
     bool HoldsCooldownWhileActive => false;
+
+    /// <summary>쓰면 한동안 이어지는 주문의 남은 시간 / 전체 시간(1 → 0). 이어지는 것이 없거나 꺼져 있거나 끝이 없으면(상시) 0. HUD 칸의 노란 테가 읽는다(<see cref="WeaponsSystem.ActiveRatio"/>).</summary>
+    float ActiveRatio(World world, int slotIndex, in WeaponSlot slot, in WeaponStats stats) => 0f;
 }
 
 /// <summary>발사 패턴(homing·straight_explode·orbit·ricochet·fan·charged_bolt·nova·ground_pool·turret·meteor·spiral·curse·corpse_explosion·summon·stream·storm·ward·teleport·sentry·frost_shield·spark_shield). 등록 이름 = <see cref="IFirePattern.Id"/>.</summary>
@@ -62,6 +65,10 @@ public static class FirePatterns
 
     internal static ITargeting? TargetingOf(WeaponDef def) =>
         (def.Targeting ?? def.BaseWeapon?.Def.Targeting)?.Instance as ITargeting;
+
+    /// <summary>칸의 남은 시간(<c>Pattern.Timer</c>)으로 재는 지속 비율. 꺼져 있거나 끝이 없으면(상시) 0.</summary>
+    internal static float TimerRatio(in WeaponSlot slot, float total) =>
+        slot.Pattern.Active && total > 0f && !float.IsPositiveInfinity(total) ? slot.Pattern.Timer / total : 0f;
 
     internal static Vector2 Dir(Vector2 from, Vector2 to, Vector2 fallback)
     {
@@ -392,6 +399,7 @@ internal sealed class OrbitPattern : IFirePattern
     public string? CountKey => "count";
     public IReadOnlyList<string> DurationKeys { get; } = ["duration"];
     public bool HoldsCooldownWhileActive => true;
+    public float ActiveRatio(World world, int slotIndex, in WeaponSlot slot, in WeaponStats stats) => FirePatterns.TimerRatio(slot, stats.Duration);
 
     public bool Fire(World world, int slotIndex, ref WeaponSlot slot, in WeaponStats stats)
     {
@@ -727,6 +735,16 @@ internal sealed class GroundPoolPattern : IFirePattern
     public string? CountKey => "count";
     public IReadOnlyList<string> DurationKeys { get; } = ["duration"];
 
+    /// <summary>장판은 칸에 켜짐을 두지 않으므로 이 칸이 깐 장판에서 읽는다. 앞서 깐 것이 남아 있으면 가장 새것 기준.</summary>
+    public float ActiveRatio(World world, int slotIndex, in WeaponSlot slot, in WeaponStats stats)
+    {
+        var ratio = 0f;
+        foreach (var h in world.Hazards.Items)
+            if (!h.Removed && h.Faction == Faction.Hero && h.WeaponSlot == slotIndex && h.Duration > 0f)
+                ratio = MathF.Max(ratio, h.TimeLeft / h.Duration);
+        return ratio;
+    }
+
     public bool Fire(World world, int slotIndex, ref WeaponSlot slot, in WeaponStats stats)
     {
         var def = slot.Def!;
@@ -776,6 +794,7 @@ internal sealed class TurretPattern : IFirePattern
     public string? CountKey => null;
     public IReadOnlyList<string> DurationKeys { get; } = ["duration"];
     public bool HoldsCooldownWhileActive => true;
+    public float ActiveRatio(World world, int slotIndex, in WeaponSlot slot, in WeaponStats stats) => FirePatterns.TimerRatio(slot, stats.Duration);
 
     public bool Fire(World world, int slotIndex, ref WeaponSlot slot, in WeaponStats stats)
     {
@@ -907,6 +926,7 @@ internal sealed class StormPattern : IFirePattern
     public string? CountKey => null;
     public IReadOnlyList<string> DurationKeys { get; } = ["duration"];
     public bool HoldsCooldownWhileActive => true;
+    public float ActiveRatio(World world, int slotIndex, in WeaponSlot slot, in WeaponStats stats) => FirePatterns.TimerRatio(slot, stats.Duration);
 
     /// <summary>쓴 뒤 첫 번개까지(초) — 시전 동작이 끝나자마자 한 번 떨어지게 짧게.</summary>
     public const float FirstStrike = 0.15f;
@@ -957,6 +977,8 @@ public sealed class WardPattern : IFirePattern
     public string? CountKey => null;
     public IReadOnlyList<string> DurationKeys { get; } = ["duration"];
     public bool HoldsCooldownWhileActive => true;
+    public float ActiveRatio(World world, int slotIndex, in WeaponSlot slot, in WeaponStats stats) =>
+        slot.Pattern.Active && stats.Duration > 0f ? world.Hero.ShieldTime / stats.Duration : 0f;
 
     /// <summary>그 레벨 막 크기 = 최대 체력 × <c>shield_pct</c>.</summary>
     public static float Amount(Hero hero, WeaponDef def, int level) =>
