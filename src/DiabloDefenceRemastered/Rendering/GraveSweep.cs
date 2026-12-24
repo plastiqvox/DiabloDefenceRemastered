@@ -63,7 +63,7 @@ internal sealed class GraveSweep : IDisposable
             ? e.Anim.Time + interpolation * World.Dt * e.Anim.Rate - new EnemyCtx(frame.World, e).EventTime(ClipKind.Attack, melee.Params.EventFrame ?? 0)
             : grave ? time - Gravedigger.Windup(a) : RoyalCombo.SinceImpact(a, firstWindup) + interpolation * World.Dt;
         bool slam = grave && a.Stage == Gravedigger.Slam;
-        bool returning = grave && a.Stage == Gravedigger.Return;
+        bool returning = grave && a.Stage == Gravedigger.Return || combo is not null && a.Stage == 1 && a.Count == 2;
         if (combo is not null && since < 0)
             frame.ShortLights.Add(new PointLight(origin + a.Dir * 32f, 86f, new Rgb(255, 54, 23),
                 alpha * Math.Clamp(1f + since / .42f, 0, 1), 55f));
@@ -106,7 +106,8 @@ internal sealed class GraveSweep : IDisposable
             }
             float height = slam ? 89f * (1 - t * t) + 2 : 51f - 28f * t + 5f * MathF.Sin(MathF.PI * t);
             if (returning) height = 23f + 28f * t + 5f * MathF.Sin(MathF.PI * t);
-            if (combo is not null) height += 16f;
+            if (combo is not null)
+                height = a.Stage == 1 && a.Count == 3 ? 99f - 87f * t : height + 16f;
             if (melee is not null) height = (heavy ? 48f - 35f * t : 52f - 28f * t) * e.Def.Scale;
             heights[count] = height;
             path[count] = foot - Vector2.UnitY * height;
