@@ -265,6 +265,8 @@ public sealed record AppOptions
     /// WP6 이 판마다 <c>new AutoplayPolicy(AutoplayVisit)</c> 를 만든다.
     /// </summary>
     public AutoplayVisit AutoplayVisit { get; init; }
+    /// <summary>--autoplay-player: 사람처럼 움직이는 자동 조작의 솜씨(<see cref="HumanSkill"/>). null 이면 보통 자동 조작.</summary>
+    public string? AutoplayPlayer { get; init; }
     /// <summary>--preview 대상(sprites / enemies / effects / tiles / blend / fog / ui / loot / monsters / hero).</summary>
     public string? Preview { get; init; }
     /// <summary>--meta none|t1half|t1|t2|half|max(2026-11-15 밸런스 측정, 2026-11-20 계층 묶음) — 영구 해금 단계를 저장 대신 이 묶음으로(MetaProgress.Preset).</summary>

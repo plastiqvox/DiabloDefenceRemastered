@@ -110,6 +110,8 @@ public sealed class DevOptionsTests
     [InlineData("--vsync", "maybe")]
     [InlineData("--sound-device", "speakers")]
     [InlineData("--autoplay-visit", "rooms")]                       // --autoplay 없음
+    [InlineData("--autoplay-player", "average")]                    // --autoplay 없음
+    [InlineData("--autoplay", "--autoplay-player", "robot")]
     [InlineData("--room", "1:2", "--stage", "stage_cathedral")]       // 같이 주면 오류
     [InlineData("--map", "cathedral_arena")]                         // 미리보기 밖
     [InlineData("--mute", "--sound")]
@@ -214,6 +216,7 @@ public sealed class DevOptionsTests
         Assert.Equal("test_room_a@m", o.Map!.Value.ToString());
         var v = Ok("--autoplay", "--autoplay-visit", "rooms", "--debug-nav", "sight,grid", "--debug-nav");
         Assert.Equal(AutoplayVisit.Rooms, v.AutoplayVisit);
+        Assert.Equal("expert", Ok("--autoplay", "--autoplay-player", "expert").AutoplayPlayer);
         Assert.Equal(["sight", "grid", .. DevOptions.DebugNavLayers], v.DebugNav);
     }
 

@@ -69,6 +69,8 @@ public sealed record DevOptions
     public ulong? Seed { get; init; }
     public bool Autoplay { get; init; }
     public AutoplayVisit AutoplayVisit { get; init; }
+    /// <summary>--autoplay-player novice|average|expert: 자동 조작이 사람처럼 움직인다(<see cref="HumanSkill"/>). 없으면 보통 자동 조작.</summary>
+    public string? AutoplayPlayer { get; init; }
     /// <summary>--background(또는 --autoplay 가 함께 켬).</summary>
     public bool Background { get; init; }
     public string? Stage { get; init; }
@@ -241,6 +243,13 @@ public sealed record DevOptions
                 {
                     case "--seed": o = Value(name, s => ulong.TryParse(s, NumberStyles.None, CultureInfo.InvariantCulture, out var v) ? v : (ulong?)null, "0 이상의 정수") is { } seed ? o with { Seed = seed } : o; break;
                     case "--autoplay": o = o with { Autoplay = true }; break;
+                    case "--autoplay-player":
+                        if (Text(name) is { } player)
+                        {
+                            if (HumanSkill.Find(player) is not null) o = o with { AutoplayPlayer = player };
+                            else Errors.Add($"--autoplay-player 값은 {string.Join('·', HumanSkill.All.Select(s => s.Id))} 만 된다('{player}')");
+                        }
+                        break;
                     case "--autoplay-visit":
                         if (Text(name) is { } visit)
                         {
@@ -363,6 +372,7 @@ public sealed record DevOptions
             if ((o.CaptureFrom is not null || o.CaptureTo is not null) && o.CaptureEvery is null) Errors.Add("--capture-from·--capture-to 는 --capture-every 와 함께만 쓴다");
             if (o.CaptureRect is not null && o.Capture is null) Errors.Add("--capture-rect 에는 --capture <png> 가 있어야 한다");
             if (o.Room is not null && o.Stage is not null) Errors.Add("--room 은 --stage 를 겸한다 — 같이 주지 않는다");
+            if (o.AutoplayPlayer is not null && !o.Autoplay) Errors.Add("--autoplay-player 는 --autoplay 와 함께만 쓴다");
             if (o.AutoplayVisit != AutoplayVisit.None && !o.Autoplay) Errors.Add("--autoplay-visit 은 --autoplay 와 함께만 쓴다");
             if (o.Map is not null && o.Preview is not ("tiles" or "fog" or "meteor" or "fire-wall" or "inferno" or "hydra" or "fire-cast" or "poison-explosion" or "fireball") && o.Room is null) Errors.Add("--map 은 --preview tiles·fog·meteor·fire-wall·inferno·hydra·fire-cast·poison-explosion·fireball 또는 --room 과 함께만 쓴다(--room 이면 그 방의 맵을 바꿈)");
             if (o.Mute && o.Sound) Errors.Add("--mute 와 --sound 를 같이 주지 않는다");
@@ -428,7 +438,7 @@ public sealed record DevOptions
 
         private static readonly string[] Known =
         [
-            "--seed", "--autoplay", "--autoplay-visit", "--background", "--stage", "--room", "--map", "--hero", "--start-at", "--time-scale", "--god",
+            "--seed", "--autoplay", "--autoplay-visit", "--autoplay-player", "--background", "--stage", "--room", "--map", "--hero", "--start-at", "--time-scale", "--god",
             "--level", "--weapons", "--passives", "--affix", "--stress", "--freeze-ai", "--boss-hp", "--capture", "--capture-at", "--capture-on", "--capture-every", "--capture-from", "--capture-to", "--capture-rect", "--record", "--record-fps", "--record-from", "--record-to", "--quit-after",
             "--exit-on-result", "--timeout", "--window", "--vsync", "--mute", "--sound", "--sound-device", "--debug-nav", "--reveal", "--preview",
             "--check", "--validate-data", "--log", "--log-ticks", "--log-hash", "--save-dir", "--meta", "--reward", "--cheat",

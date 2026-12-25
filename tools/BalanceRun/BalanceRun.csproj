@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- 판마다 월드를 새로 만들어 여러 판을 한꺼번에 돌린다 — 서버 GC 가 아니면 쓰레기 치우기에 막혀 코어를 다 못 쓴다 -->
+    <ServerGarbageCollector>true</ServerGarbageCollector>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <TieredPGO>true</TieredPGO>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/DiabloDefenceRemastered.Core/DiabloDefenceRemastered.Core.csproj" />
+    <Using Include="System.Numerics" />
+    <Using Include="DiabloDefenceRemastered.Core.Common" />
+    <Using Include="DiabloDefenceRemastered.Core.Data.Registry" />
+    <Using Include="DiabloDefenceRemastered.Core.Defs" />
+    <Using Include="DiabloDefenceRemastered.Core.Sim" />
+    <Using Include="DiabloDefenceRemastered.Core.Sim.Contracts" />
+    <Using Include="DiabloDefenceRemastered.Core.Sim.Run" />
+  </ItemGroup>
+</Project>

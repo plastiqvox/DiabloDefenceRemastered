@@ -19,7 +19,7 @@ public sealed class GameFlow : IAppSignals
     private GameFlow(AppServices app)
     {
         App = app;
-        Autoplay = app.Options.Autoplay ? new AutoplayDriver(app.Options.AutoplayVisit) : null;
+        Autoplay = app.Options.Autoplay ? new AutoplayDriver(app.Options.AutoplayVisit, app.Options.AutoplayPlayer) : null;
         app.Signals ??= this;   // v0.9 WP1g: 계약 자리(IAppSignals) — 앱 쪽이 GameFlow 를 몰라도 받게(WP6 요청 2)
     }
 

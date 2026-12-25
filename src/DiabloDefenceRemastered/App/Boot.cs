@@ -136,6 +136,7 @@ public static class Boot
         Map = o.Map?.ToString(),
         HeroClass = o.Hero,
         AutoplayVisit = o.AutoplayVisit,
+        AutoplayPlayer = o.AutoplayPlayer,
         Preview = o.Preview,
         MetaPreset = o.Meta,
         ExitOnResult = o.ExitOnResult,

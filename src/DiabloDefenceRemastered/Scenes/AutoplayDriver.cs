@@ -10,7 +10,7 @@ namespace DiabloDefenceRemastered.Scenes;
 /// 메뉴 대기 시간(<see cref="MenuDelayTicks"/> = 0.5s)은 그 씬이 처음 물어 온 앱 틱부터 센다.
 /// </para>
 /// </summary>
-public sealed class AutoplayDriver(AutoplayVisit visit) : IAutoplayDriver
+public sealed class AutoplayDriver(AutoplayVisit visit, string? player = null) : IAutoplayDriver
 {
     /// <summary>각 화면 0.5s 뒤(9절 <c>--autoplay</c>).</summary>
     public const int MenuDelayTicks = World.TicksPerSecond / 2;
@@ -25,7 +25,7 @@ public sealed class AutoplayDriver(AutoplayVisit visit) : IAutoplayDriver
     public AutoplayPolicy? Policy { get; private set; }
 
     /// <summary>판 시작(<c>PlayScene</c> 이 판을 처음 열 때 — 이어 하기 포함). 판마다 정책 하나.</summary>
-    public AutoplayPolicy BeginRun() => Policy = new AutoplayPolicy(Visit);
+    public AutoplayPolicy BeginRun() => Policy = new AutoplayPolicy(Visit, player is null ? null : HumanSkill.Find(player));
 
     /// <summary>앱 틱 하나: 시각을 맞추고 맨 위 씬에 메뉴 넘김을 묻는다.</summary>
     public void Step(SceneStack stack, AppTick now)

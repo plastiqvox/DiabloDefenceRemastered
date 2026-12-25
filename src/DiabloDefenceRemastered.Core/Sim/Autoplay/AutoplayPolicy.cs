@@ -41,7 +41,7 @@ public readonly record struct RewardStall(int Act, int Room, RoomPhase Phase, in
 /// <item>회피 대시(보스 묶음 B, 6.20 ㉒ — 기획 15절): <see cref="ShouldBlink"/> 이면 그 틱에 <c>Blink</c> + 이동 = 그 방향(물약 <c>Drink</c> 와 같은 길).</item>
 /// </list>
 /// </summary>
-public sealed class AutoplayPolicy(AutoplayVisit visit)
+public sealed class AutoplayPolicy
 {
     /// <summary>정리 단계에서 남은 적을 쫓기 시작하는 수(v0.8: 정책 상수 — <c>remaining_marker</c> 키는 없앰).</summary>
     public const int ChaseRemaining = 10;
@@ -72,7 +72,16 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
     private int _pathTick = int.MinValue;
     private int _blockedSince = -1;
 
-    public AutoplayVisit Visit { get; } = visit;
+    /// <param name="human">있으면 싸움을 사람처럼 한다(<see cref="HumanPilot"/>). 없으면 검증용 정책 그대로.</param>
+    public AutoplayPolicy(AutoplayVisit visit, HumanSkill? human = null)
+    {
+        Visit = visit;
+        _pilot = human is null ? null : new HumanPilot(human, this);
+    }
+
+    private readonly HumanPilot? _pilot;
+
+    public AutoplayVisit Visit { get; }
 
     /// <summary>방 들르기 기록(닿음·넘김, 일어난 순서). <see cref="AutoplayVisit.None"/> 이면 늘 빈 목록.</summary>
     public IReadOnlyList<RoomVisit> Events => _events;
@@ -96,6 +105,7 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
     {
         if (!ReferenceEquals(world, _world)) BeginWorld(world);
         if (world.Room?.Shop is { Open: true } open) return ShopCommand(world, open);   // 상인 창 앱 틱(v0.9 — 판 틱이 돌지 않음)
+        if (_pilot is not null) return _pilot.Next(world);
         var command = Decide(world);
         if (ShouldDrink(world)) command = command with { Buttons = command.Buttons | CommandButtons.Drink };
         if (ShouldDrinkMana(world)) command = command with { Buttons = command.Buttons | CommandButtons.DrinkMana };
@@ -142,7 +152,7 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
 
     // Size는 그림용이라 무덤지기 투척에는 이미 주인공 반경이 포함된다.
     // 예약 폭발은 시전자가 사라져도 유효하다. 나머지는 현재 동작의 실제 사거리를 쓴다.
-    private static bool TryDanger(World world, Telegraph t, out Vector2 from, out Vector2 end, out float reach)
+    internal static bool TryDanger(World world, Telegraph t, out Vector2 from, out Vector2 end, out float reach)
     {
         var hero = world.Hero;
         from = t.Pos;
@@ -298,7 +308,7 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
     public static bool ShouldBlink(World world, out Vector2 dir) => ShouldBlink(world, WarningEscape(world), out dir);
 
     /// <summary>지금 켤 방패의 주문 키(2026-12-24). 공격 주문(<see cref="SpellButtons"/>)과 따로 고른다.</summary>
-    private static CommandButtons GuardButtons(World world)
+    internal static CommandButtons GuardButtons(World world)
     {
         var hero = world.Hero;
         var buttons = CommandButtons.None;
@@ -418,7 +428,7 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
         return Progression.Build.SkillCount(hero) > 0;
     }
 
-    private PlayerCommand Decide(World world)
+    internal PlayerCommand Decide(World world)
     {
         var hero = world.Hero;
         var room = world.Room;
@@ -611,6 +621,7 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
         _shopBought = false;
         _pathTick = int.MinValue;
         _blockedSince = -1;
+        _pilot?.Begin(world);
     }
 
     /// <summary>
@@ -787,7 +798,7 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
     }
 
     /// <summary>목표 쪽 길 방향(<c>TryPathStep</c> 의 다음 꺾임점, 0.5초마다 다시 구함 — 길이 없으면 곧장).</summary>
-    private Vector2 PathDir(World world, Vector2 target)
+    internal Vector2 PathDir(World world, Vector2 target)
     {
         var hero = world.Hero.Pos;
         if (_pathTick == int.MinValue || world.Tick - _pathTick >= PathRefreshTicks || Vector2.DistanceSquared(target, _pathTarget) > 32f * 32f
@@ -813,7 +824,7 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
         return best;
     }
 
-    private static Vector2? NearestPickup(World world, float radius)
+    internal static Vector2? NearestPickup(World world, float radius)
     {
         Vector2? best = null;
         var bestD = radius * radius;
@@ -826,7 +837,7 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
         return best;
     }
 
-    private static (int Count, Vector2? Nearest) Remaining(World world)
+    internal static (int Count, Vector2? Nearest) Remaining(World world)
     {
         var n = 0;
         Vector2? best = null;
@@ -888,7 +899,7 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
     }
 
     /// <summary>동시에 누르면 앞 칸이 먼저 마나를 쓴다. 쓸 수 있는 주문 중 가장 높은 서클 하나만 누른다.</summary>
-    private static CommandButtons SpellButtons(World world, float distanceSq, Vector2 move)
+    internal static CommandButtons SpellButtons(World world, float distanceSq, Vector2 move)
     {
         var hero = world.Hero;
         if (hero.TargetId == EntityId.None) return CommandButtons.None;
