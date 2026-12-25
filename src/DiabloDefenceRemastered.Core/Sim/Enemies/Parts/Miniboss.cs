@@ -20,7 +20,7 @@ internal static class MinibossTactics
             // 벌레가 줄었으면 알부터 토한다. 배가 터지며 쏟아진 첫 무리 뒤에는 한 주기를 기다린다.
             if (p.Actions is [Vomit vomit, ..] && self.RuptureTick >= 0 && (ctx.Tick - self.RuptureTick) * World.Dt >= p.Def.Cooldown && vomit.Hungry(ctx)) return i;
             if (self.Tactics is not null && p.Actions is [Dash dash] && BossTactics.Blocked(ctx, dash)) continue;
-            if (p.Actions is [Pounce] && !Pounce.Clear(ctx) || p.Actions is [Submerge] && !Submerge.Clear(ctx)) continue;
+            if (p.Actions is [Pounce] && !Pounce.Clear(ctx) || p.Actions is [Submerge] && !Submerge.Clear(ctx) || p.Actions is [CinderDrop drop] && !drop.Clear(ctx)) continue;
             // 번갈아 내려치기와 담즙 내려찍기는 같은 자세로 시작한다. 순서를 섞어야 몸을 보고 피하게 된다.
             var score = p.Actions is [FistBlow] ? self.Tactics?.Fist(p.Def.Id, i) ?? 0 : self.Tactics?.Priority(p.Def.Id) ?? 0;
             if (p.Def.PreferredRange is [var near, var far] && distance >= near && distance <= far) score += 4;
@@ -96,7 +96,8 @@ public sealed record RetreatShotParams
 
 public sealed class RetreatShot(RetreatShotParams p) : IEnemyAction, IDamageInfo
 {
-    public const float Duration = .42f;
+    // 뜬 시간, 화살을 놓는 때, 손을 짚고 미끄러져 일어서기까지. 그림(IsellaBody.Leap)의 박자다.
+    public const float Duration = Art.IsellaBody.LeapLand, Shot = Art.IsellaBody.LeapShot, Landed = 14f * Art.IsellaBody.F;
     public const byte EscapeStage = 3;
     private const float Speed = 320f;
     public float? BaseDamage => p.Damage;
@@ -170,13 +171,15 @@ public sealed class RetreatShot(RetreatShotParams p) : IEnemyAction, IDamageInfo
     internal static ActionStatus FireWhileMoving(in EnemyCtx ctx, ref ActionState action, ProjectileDef projectile, float? damage)
     {
         action.T += ctx.Dt;
-        if (action.T >= Duration) return ActionStatus.Done;
+        if (action.T >= Landed) return ActionStatus.Done;
         var self = ctx.Self;
-        self.Intent = MoveIntent.Straight(action.Point, Speed / MathF.Max(1f, self.MoveSpeed));
+        // 발이 닿은 뒤에는 남은 기세로 짧게 미끄러진다.
+        float slide = action.T < Duration ? 1f : MathF.Pow(Math.Clamp(1f - (action.T - Duration) / .2f, 0f, 1f), 2f) * .7f;
+        self.Intent = slide > 0f ? MoveIntent.Straight(action.Point, slide * Speed / MathF.Max(1f, self.MoveSpeed)) : MoveIntent.Hold;
         if (!action.Hit && ctx.SeenClearly)
         {
             action.Dir = ctx.DirToHero;
-            if (action.T >= .22f && ctx.World.Nav.ProjectileLineClear(self.Pos, ctx.HeroPos))
+            if (action.T >= Shot && action.T < Duration && ctx.World.Nav.ProjectileLineClear(self.Pos, ctx.HeroPos))
                 action.Hit = EnemyShots.FireClear(ctx, projectile, self.Pos, action.Dir, ctx.FinalDamage(damage), true, cue: true);
         }
         return ActionStatus.Running;

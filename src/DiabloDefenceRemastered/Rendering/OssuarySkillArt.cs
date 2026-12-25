@@ -90,11 +90,10 @@ internal sealed class OssuarySkillArt : IDisposable
         }
 
         if (_wounds is { } patches && e.DamageStage > 0 &&
-            e.Def.Id is "zombie" or "ghoul" or "gravedigger" or "skeleton_captain" or "skeleton_guard" or "rotfeast" or "blackash" or "skeleton_king" &&
-            !(e.Def.Id == "ghoul" && action.Active) &&
-            !(e.Def.Id == "blackash" && (boss is { Actions: [RetreatShot] } || action.Stage == RetreatShot.EscapeStage)))
+            e.Def.Id is "zombie" or "ghoul" or "gravedigger" or "skeleton_captain" or "skeleton_guard" or "rotfeast" or "skeleton_king" &&
+            !(e.Def.Id == "ghoul" && action.Active))
         {
-            bool plate = e.Def.Id is "skeleton_captain" or "skeleton_guard" or "blackash" or "skeleton_king";
+            bool plate = e.Def.Id is "skeleton_captain" or "skeleton_guard" or "skeleton_king";
             float height = e.Def.Sprites.Def.BodyHeight * scale;
             float size = height * (e.Def.Id == "rotfeast" ? .24f : .19f);
             var anchor = e.Def.Id == "rotfeast"

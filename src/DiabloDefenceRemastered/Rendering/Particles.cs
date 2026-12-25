@@ -45,6 +45,8 @@ public sealed class Particles
 
     /// <summary>3D 파이어볼이 준비되면 기존 둥근 빛점 꼬리·폭발을 중복 생성하지 않는다.</summary>
     public bool FireballMeshes { get; set; }
+    /// <summary>이셀라의 폭발을 <see cref="CinderArt"/> 가 그리면 여기서는 불티를 뿌리지 않는다.</summary>
+    public bool CinderMeshes { get; set; }
     /// <summary>얼음 탄·맞음을 3D 결정으로 그리는 방인지. 결정의 바늘과 조각이 있으니 둥근 빛점은 뿌리지 않는다.</summary>
     public bool IceMeshes { get; set; }
 
@@ -275,7 +277,7 @@ public sealed class Particles
     /// <summary>표시 이펙트가 생긴 자리에 종류대로 한 번 뿌림(수는 반경에 비례).</summary>
     public void Burst(in FxEvent e, float radius)
     {
-        if (FireballMeshes && e.Def.Id == FireballArt.ImpactId) return;
+        if (FireballMeshes && e.Def.Id == FireballArt.ImpactId || CinderMeshes && CinderArt.Owns(e.Def)) return;
         if (IceMeshes && IceCrystalArt.IsImpact(e.Def.Id)) return;
         if (e.Def.Procedural == FrostNovaArt.Impact) return;   // 발밑에 빛점이 겹치지 않도록 결정 파편과 김만 남긴다.
         if (e.Def.Light is not { } light) return;

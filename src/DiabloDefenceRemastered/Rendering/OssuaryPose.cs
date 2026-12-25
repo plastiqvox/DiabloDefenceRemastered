@@ -8,7 +8,6 @@ namespace DiabloDefenceRemastered.Rendering;
 // PackOssuaryActions의 2배 원화. 발 축과 방향 순서는 모든 동작에서 같다.
 internal static class OssuaryPose
 {
-    public const string BossMoves = "own/bosses/boss_moves.png";
     public const string ArkenSlam = "own/bosses/arken_slam.png";
     public const string Troops = "own/monsters/ossuary_actions.png";
     public const string Motion = "own/monsters/ossuary_motion.png";
@@ -48,7 +47,6 @@ internal static class OssuaryPose
             float lean = index is >= 5 and <= 7 ? 17f : index is 4 or 15 ? 8f : 0;
             return new Vector2(lean * direction.X, lower[index]);
         }
-        if (sheet == CryptSheet.Bow && index is >= 1 and <= 3) return new Vector2(0, 13);
         if (sheet == CryptSheet.Guard) return new Vector2(0, index switch { 1 => 4, 2 => -2, 3 => 7, _ => 0 });
         if (sheet == CryptSheet.Bone || sheet == CryptSheet.Flesh)
             return new Vector2(0, index switch { 0 => 28, 1 => 15, 3 => -2, 4 => 4, _ => 0 });
@@ -108,17 +106,6 @@ internal static class OssuaryPose
     {
         ReadOnlySpan<float> heights = [47, 48, 50, 51, 49, 47, 46, 43];
         return heights[Math.Clamp((int)(progress * heights.Length), 0, heights.Length - 1)];
-    }
-
-    // PackBossMoves의 3배 원화. 도약 고도는 월드에서 한 번만 더한다.
-    public static void ApplyBossMove(Texture2D atlas, Enemy e, int pose, Vector2 foot,
-        ref Texture2D tex, ref RectI src, ref RectF dest)
-    {
-        int x = FacingMath.ToColumn(e.Facing, 8) * 384, y = pose * 384;
-        tex = atlas;
-        src = new RectI(x, y, x + 384, y + 384);
-        float scale = e.Def.Scale;
-        dest = new RectF(foot.X - 64 * scale, foot.Y - 110 * scale, foot.X + 64 * scale, foot.Y + 18 * scale);
     }
 
     // PackArkenSlam의 2배 원화. 준비 중 정지하는 공격 클립 대신 예고 시계로 왕홀을 든다.

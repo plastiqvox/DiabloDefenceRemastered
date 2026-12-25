@@ -59,6 +59,8 @@ public sealed class CryptSheet(string file, int width, int height, int ground, i
     // 모르덴의 온몸 동작. 1/15초마다 한 장씩 모두 있어 중간 자세가 없다. 장 번호는 MordenBody 가 정한다.
     // 여덟 방향 3,912장이라 풀어 올리면 617MB여서 압축된 채로 올린다.
     public static readonly CryptSheet Morden = new("own/bosses/morden_body.bc3", 504, 432, 348, 3, MordenBody.Frames);
+    // 이셀라의 온몸 동작. 1/15초마다 한 장씩 모두 있어 중간 자세가 없다. 장 번호는 IsellaBody 가 정한다.
+    public static readonly CryptSheet Isella = new("own/bosses/isella_body.bc3", 504, 480, 384, 3, IsellaBody.Frames);
     public static readonly CryptSheet Bow = new("own/bosses/isella_bow.png", 288, 264, 232, 3, 5,
         (0, 1, 7), (1, 2, 6), (3, 1, 1), (4, 0, 4));
     public static readonly CryptSheet Guard = new("own/monsters/guard_react.png", 264, 264, 240, 3, 5,

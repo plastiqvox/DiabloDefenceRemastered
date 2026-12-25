@@ -257,6 +257,22 @@ float2 AshFire(float2 world, float e, float reach, float progress, float seam)
     return float2(aura, hot);
 }
 
+// 불화살이 떨어질 자리(이셀라). 여럿이 겹쳐 떨어지므로 바닥을 붉게 채우지 않는다. 한가운데부터 돌 틈과 재 알갱이가 달궈져 번지고, 가장자리는 끊긴 잔불로만 알린다.
+float2 AshPit(float2 world, float e, float reach, float progress, float seam)
+{
+    float3 n = FloorNoise(world);
+    float lit = smoothstep(-.10, .26, progress * 1.36 - reach - .80 * (n.x - .5));
+    float body = smoothstep(-1, 8, e - 10 * saturate(n.z * 1.7 - .55));
+    float bed = smoothstep(.36, .66, n.x);
+    float3 grit = tex3Dlod(NoiseSampler, float4(world.x * .043, world.y * .078, Time * .16, 0)).rgb;
+    float cinder = smoothstep(.52, .72, grit.b * .62 + grit.g * .38);
+    float brim = exp(-abs(e - 3 - 7 * n.z) * .34) * smoothstep(.40, .60, n.y) * smoothstep(-3, 2, e);
+    float finish = smoothstep(.72, 1, progress);
+    float aura = body * lit * (.05 + .13 * bed) * (1 + .5 * finish) + brim * .20;
+    float hot = body * lit * (seam * (.34 + .55 * bed) + cinder * bed * .42) * (.55 + .75 * progress) + brim * (.12 + .40 * cinder);
+    return float2(aura, hot);
+}
+
 // 끓는 담즙(모르덴, 독액). 돌 틈부터 차올라 석판을 덮는다. 번진 앞자락이 두껍고, 덮인 자리는 번들거리며 끓는다.
 float2 Bile(float2 world, float e, float reach, float progress, float seam)
 {
@@ -489,7 +505,11 @@ float4 MainPS(VSOut input) : COLOR0
                 // 화면을 채우는 큰 원은 같은 세기라도 눈부시다
                 heat = Curse(input.World, v, at.x, at.y, progress) * (1 - .36 * saturate((unitPx - 140) / 110));
             }
-            else if (Magic < 2.5) heat = AshFire(input.World, at.x, at.y, progress, seam);
+            else if (Magic < 2.5)
+            {
+                if (circle) heat = AshPit(input.World, at.x, at.y, progress, seam);
+                else heat = AshFire(input.World, at.x, at.y, progress, seam);
+            }
             else heat = Bile(input.World, at.x, at.y, progress, seam);
         }
         light = Glow(heat, progress);

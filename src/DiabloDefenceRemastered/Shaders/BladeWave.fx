@@ -57,6 +57,10 @@ float Cover(float2 world, float floorY)
     return g.a < 0.5 || y <= floorY + 2.0 ? 1.0 : 0.0;
 }
 
+// 이셀라의 검기는 같은 결을 불빛으로 물들인다.
+float Tinder;
+float3 Hue(float3 c) { return lerp(c, float3(c.r * 1.22, c.r * 0.40 + c.g * 0.62, c.r * 0.035 + c.b * 0.42), Tinder); }
+
 // 왕의 붉은 기운(Meteor.fx 와 같은 색)
 float3 Royal(float t)
 {
@@ -95,7 +99,7 @@ float4 SlashPS(VSOut i) : COLOR0
     float heat = saturate((0.46 * exp(-back * 0.075) + 0.15 + 0.55 * fine.g + 0.75 * grain.b) * saturate(0.25 + body) + 0.30 * second);
     float a = saturate(0.86 * lip + 0.88 * body + 0.4 * second);
     float3 c = Royal(heat) * saturate(0.88 * body + 0.4 * second) + lip * float3(0.80, 0.105, 0.070) + core * float3(1.05, 0.86, 0.66);
-    return float4(c, a) * cover;
+    return float4(Hue(c), a) * cover;
 }
 
 // 날이 지나는 바닥에 비친 붉은 빛. 몸과 벽에는 묻지 않는다.
@@ -106,7 +110,7 @@ float4 CastPS(VSOut i) : COLOR0
     float taper = sqrt(saturate(1.0 - v * v));
     float3 n = Noise(float3(i.Data.z * 0.012, i.More.y * 0.010, Seed * 4.0));
     float near = exp(-pow((back - 26.0) / 24.0, 2.0)) * taper * saturate(0.75 + 1.4 * n.r);
-    return float4(float3(0.60, 0.050, 0.034) * near * 0.34 * i.Data.w, 0.0);
+    return float4(Hue(float3(0.60, 0.050, 0.034)) * near * 0.34 * i.Data.w, 0.0);
 }
 
 // 날 뒤로 비치는 것을 민다(Distortion.fx 의 왜곡 지도: 네 채널 = +x, −x, +y, −y).

@@ -108,7 +108,7 @@ public sealed class OssuaryCadenceTests
     [InlineData("mourning_bride", ClipKind.Idle, 12, 1.2f)]
     [InlineData("mourning_bride", ClipKind.Walk, 12, .96f)]
     [InlineData("mourning_bride", ClipKind.Die, 8, .56f)]
-    [InlineData("blackash", ClipKind.Walk, 12, .8f)]
+    [InlineData("blackash", ClipKind.Walk, 12, 1.0666667f)]   // 그림은 IsellaBody 의 걸음 16장(1/15초)이다
     [InlineData("skeleton_king", ClipKind.Die, 10, .8f)]
     public void Extra_poses_preserve_clip_length(string id, ClipKind kind, int frames, float length)
     {

@@ -3,7 +3,7 @@ using DiabloDefenceRemastered.Core.Sim.Enemies.Parts;
 
 namespace DiabloDefenceRemastered.Core.Art;
 
-public readonly record struct CryptPose(CryptSheet? Sheet, int Index, Vector2 Direction, int AttackFrame = 0);
+public readonly record struct CryptPose(CryptSheet? Sheet, int Index, Vector2 Direction);
 
 // 시뮬레이션의 준비·타격·발사 시각을 읽는다. 렌더 프레임이나 효과 재생 횟수로 시간을 누적하지 않는다.
 public static class CryptCombatArt
@@ -15,7 +15,6 @@ public static class CryptCombatArt
         var beat = e.Beat;
         int age = tick - beat.Tick;
         float duration = pattern?.Def.Telegraph?.Time ?? 0f;
-        float progress = duration > 0 ? Math.Clamp(a.T / duration, 0, 1) : 0;
         switch (e.Def.Id)
         {
             case "skeleton_king":
@@ -40,33 +39,7 @@ public static class CryptCombatArt
                 return new(CryptSheet.Morden, MordenBody.Frame(e, pattern, tick), e.Facing);
 
             case "blackash":
-                if (a.Active && a.Stage == RetreatShot.EscapeStage) return default;
-                // 연사 마지막 발 다음 틱에 저격 준비가 시작되기도 한다. 활을 내리는 짧은 반동만 마친다.
-                if (beat.Kind == BodyCue.Volley && age is >= 0 and < 7 && a.Stage == 0 && duration > .3f)
-                    return new(null, 0, beat.Direction, BowFrame(age, int.MaxValue));
-                if (pattern?.Def.Id == "piercing_shot")
-                {
-                    bool fired = beat.Kind == BodyCue.Snipe && beat.Tick >= a.BeginTick;
-                    // 연사에서 바로 조준하는 경우 반동 마지막 장에서 활을 다시 세운 뒤 무릎을 굽힌다.
-                    bool chained = beat.Kind == BodyCue.Volley && a.Stage == 0 && age >= 7 &&
-                                   age - a.T / World.Dt <= 7 && duration > .6f;
-                    int pose = chained && age < 17 ? CryptSheet.Bow.Between(4, 0, (age - 7) / 9f)
-                        : a.Stage == 0 ? Aim(chained ? (age - 16) / (duration / World.Dt - 15) : progress)
-                        : !fired ? 0 : LowerBow(age);
-                    return new(CryptSheet.Bow, pose, a.Dir);
-                }
-                if (pattern?.Def.Id is "volley" or "blazing_volley")
-                {
-                    // 가까이 붙으면 물러나는 동안 탄막 시계도 멈춘다.
-                    if (a.Stage == 0) return default;
-                    if (a.Point != Vector2.Zero) return new(null, 0, a.Dir, 6);
-                    int elapsed = beat.Kind == BodyCue.Volley && beat.Tick >= a.BeginTick ? age : int.MaxValue;
-                    int next = NextWave(pattern, tick - a.BeginTick);
-                    return new(null, 0, elapsed < 4 ? beat.Direction : a.Dir, BowFrame(elapsed, next));
-                }
-                if (!a.Active && beat.Kind == BodyCue.Volley && age is >= 0 and < 11)
-                    return new(null, 0, beat.Direction, BowFrame(age, int.MaxValue));
-                return default;
+                return new(CryptSheet.Isella, IsellaBody.Frame(e, pattern, tick), e.Facing);
         }
 
         if (a.Active && e.Kit.Part(e.PhaseIdx, a.PartIndex) is ChaseMelee { Combo: true })
@@ -124,36 +97,6 @@ public static class CryptCombatArt
         };
         return -e.Beat.Direction * move;
     }
-
-    // 후퇴로 옮겨진 BeginTick을 기준으로 다시 센다.
-    private static int NextWave(PatternAbility pattern, int since)
-    {
-        int next = int.MaxValue;
-        for (int j = 0; j < pattern.Actions.Count; j++)
-            if (pattern.Actions[j] is Barrage barrage)
-                for (int i = 0; i < barrage.Params.Waves; i++)
-                {
-                    int left = barrage.WaveOffset(i) - since;
-                    if (left <= 0) continue;
-                    next = Math.Min(next, left);
-                    break;
-                }
-        return next;
-    }
-
-    // 무릎을 굽힌 뒤부터 시위를 당긴다. 마지막 조준 자세는 발사할 때까지 고정한다.
-    private static int Aim(float u) => u < .32f
-        ? CryptSheet.Bow.Between(0, 1, u / .32f)
-        : CryptSheet.Bow.Between(1, 2, (u - .32f) / .38f);
-
-    private static int LowerBow(int age) => age < 7
-        ? CryptSheet.Bow.Between(3, 1, (age - 2) / 5f)
-        : CryptSheet.Bow.Between(1, 0, (age - 7) / 8f);
-
-    // 16장 중 11은 만작, 12가 놓는 순간. 마지막 발만 활을 끝까지 내린다.
-    public static int BowFrame(int age, int next) =>
-        age < 2 ? 12 : age < 4 ? 13 : next <= 2 ? 11 : next <= 4 ? 10 : next <= 6 ? 8 :
-        next != int.MaxValue ? 6 : age < 7 ? 14 : 15;
 
     public static int Transformation(float u) => u switch
     {

@@ -82,13 +82,14 @@ public sealed class ProjectileSpread(ProjectileSpreadParams p) : IEnemyAction, I
 
 // ── telegraphed_blast ──────────────────────────────────────────────
 
-/// <summary>예고 지점 고르기: JSON <c>"self"</c> 또는 <c>{ "hero": true, "around": n, "radius": r }</c>.</summary>
+/// <summary>예고 지점 고르기: JSON <c>"self"</c> 또는 <c>{ "hero": true, "around": n, "radius": r }</c>, 겨눈 쪽으로 늘어놓으면 <c>{ "line": n, "radius": 간격 }</c>.</summary>
 [JsonConverter(typeof(BlastPointsConverter))]
 public sealed record BlastPoints
 {
     public bool Self { get; init; }
     public bool Hero { get; init; }
     public int Around { get; init; }
+    public int Line { get; init; }
     public float Radius { get; init; }
 
     public static BlastPoints AtSelf { get; } = new() { Self = true };
@@ -104,7 +105,7 @@ public sealed class BlastPointsConverter : JsonConverter<BlastPoints>
             return s == "self" ? BlastPoints.AtSelf : throw new JsonException($"points 는 \"self\" 또는 객체여야 한다: '{s}'");
         }
         if (reader.TokenType != JsonTokenType.StartObject) throw new JsonException("points 는 \"self\" 또는 객체여야 한다");
-        bool hero = false; int around = 0; float radius = 0f;
+        bool hero = false; int around = 0, line = 0; float radius = 0f;
         while (reader.Read() && reader.TokenType != JsonTokenType.EndObject)
         {
             var key = reader.GetString();
@@ -113,11 +114,12 @@ public sealed class BlastPointsConverter : JsonConverter<BlastPoints>
             {
                 case "hero": hero = reader.GetBoolean(); break;
                 case "around": around = reader.GetInt32(); break;
+                case "line": line = reader.GetInt32(); break;
                 case "radius": radius = reader.GetSingle(); break;
                 default: throw new JsonException($"points 의 모르는 속성 '{key}'");
             }
         }
-        return new BlastPoints { Hero = hero, Around = around, Radius = radius };
+        return new BlastPoints { Hero = hero, Around = around, Line = line, Radius = radius };
     }
 
     public override void Write(Utf8JsonWriter writer, BlastPoints value, JsonSerializerOptions options)
@@ -126,6 +128,7 @@ public sealed class BlastPointsConverter : JsonConverter<BlastPoints>
         writer.WriteStartObject();
         writer.WriteBoolean("hero", value.Hero);
         writer.WriteNumber("around", value.Around);
+        writer.WriteNumber("line", value.Line);
         writer.WriteNumber("radius", value.Radius);
         writer.WriteEndObject();
     }
@@ -139,6 +142,8 @@ public sealed record TelegraphedBlastParams
     public float? Damage { get; init; }
     public EffectRef? Effect { get; init; }
     public float Knockback { get; init; }
+    /// <summary>줄지어 터질 때 하나씩 늦어지는 시간(초).</summary>
+    public float Stagger { get; init; }
 }
 
 /// <summary>예고 뒤 폭발(피의 땅·불비·불타는 접두사 죽음 폭발): 지점마다 원 예고(<c>BlastSpec</c> 를 실음) — 터지기는 WP3 Hazards.</summary>
@@ -152,6 +157,17 @@ public sealed class TelegraphedBlast(TelegraphedBlastParams p) : IEnemyAction, I
     {
         var w = ctx.World;
         var damage = ctx.FinalDamage(p.Damage);
+        if (p.Points.Line > 0)
+        {
+            // 화살이 지나간 길이 가까운 곳부터 터진다. 벽에서 끊긴다.
+            for (var i = 0; i < p.Points.Line; i++)
+            {
+                var spot = ctx.Self.Pos + action.Dir * (ctx.Self.Radius + 34f + i * p.Points.Radius);
+                if (!w.Nav.ProjectileLineClear(ctx.Self.Pos, spot)) break;
+                Spawn(ctx, spot, damage, i * p.Stagger);
+            }
+            return;
+        }
         if (p.Points.Self || !p.Points.Hero && p.Points.Around == 0)
         {
             Spawn(ctx, ctx.Self.Pos, damage);
@@ -170,15 +186,15 @@ public sealed class TelegraphedBlast(TelegraphedBlastParams p) : IEnemyAction, I
         for (var i = 0; i < p.Points.Around; i++)
         {
             var wish = hero + MathX.FromAngle(start + MathF.Tau * i / p.Points.Around) * p.Points.Radius;
-            if (EnemyPlacement.TryPlace(w.Nav, hero, wish, 0f, new Nav.PlaceReach(hero, detour, FromHero: true), out var at)) Spawn(ctx, at, damage);
+            if (EnemyPlacement.TryPlace(w.Nav, hero, wish, 0f, new Nav.PlaceReach(hero, detour, FromHero: true), out var at)) Spawn(ctx, at, damage, (i + 1) * p.Stagger);
         }
     }
 
-    private void Spawn(in EnemyCtx ctx, Vector2 at, int damage)
+    private void Spawn(in EnemyCtx ctx, Vector2 at, int damage, float later = 0f)
     {
         var w = ctx.World;
         var effect = p.Telegraph is { } t ? new EffectRef { Effect = t.Effect } : null;
-        w.Spawner.SpawnTelegraph(new TelegraphSpawn(effect, TelegraphShape.Circle, at, at, p.Radius, p.Telegraph?.Time ?? 0f, Faction.Enemy, ctx.Self.Id,
+        w.Spawner.SpawnTelegraph(new TelegraphSpawn(effect, TelegraphShape.Circle, at, at, p.Radius, (p.Telegraph?.Time ?? 0f) + later, Faction.Enemy, ctx.Self.Id,
                                                     new BlastSpec(p.Radius, damage, p.Effect, p.Knockback)));
     }
 }

@@ -32,33 +32,40 @@ public sealed class CryptCombatTests
             .Distinct().Count();
         Assert.True(count > 0);
         var shots = Wp4Defs.Spawner(t).Projectiles;
-        int waves = 0, drawn = 0;
+        int waves = 0;
+        var released = new List<int>();
         for (int i = 0; i < 400 && e.Action.Active; i++)
         {
             int before = shots.Count;
             int shotTick = t.World.Tick;
             t.Step();
             var pose = CryptCombatArt.Sample(e, BossWarningArt.Current(e, true), shotTick);
-            if (pose.Sheet == CryptSheet.Bow && pose.Index == 2) drawn++;
             if (!shots.Skip(before).Any(s => s.Owner == e.Id)) continue;
             waves++;
-            Assert.Equal(shotTick, e.Beat.Tick);
             if (id == "rotfeast")
             {
+                Assert.Equal(shotTick, e.Beat.Tick);
                 // 2페이즈에는 반대로 도는 나선이 사이사이에 끼고 파도 간격도 다르다. 배가 꿀렁이는 그림은 어느 쪽이든 파도에 맞는다.
                 Assert.Same(CryptSheet.Morden, pose.Sheet);
                 Assert.Equal(MordenBody.Spray.At((waves - 1) * (hp < 1 ? .12f : .24f)), pose.Index);
                 t.PlaceHero(e.Pos + Vector2.UnitX * 330);
             }
-            else if (pattern == "piercing_shot")
+            else
             {
-                Assert.Same(CryptSheet.Bow, pose.Sheet);
-                Assert.Equal(3, pose.Index);
-                Assert.True(drawn > 10);
+                Assert.Same(CryptSheet.Isella, pose.Sheet);
+                released.Add(pose.Index);
             }
-            else Assert.Equal(12, pose.AttackFrame);
         }
         Assert.Equal(count, waves);
+        if (id != "blackash") return;
+        // 연사 그림은 다섯 발이다. 더 쏘면 가운데 발을 되풀이하고 마지막 발부터 활을 내린다. 그림이 바뀌는 장은 늘 화살을 놓는 장이다.
+        Assert.Equal(pattern switch
+        {
+            "piercing_shot" => [0],
+            "volley" => [0, 1, 2, 3, 4],
+            _ => new[] { 0, 1, 2, 2, 2, 3, 4 }
+        }, released.Select(i => pattern == "piercing_shot" ? i - IsellaBody.Snipe.At(0f)
+            : Array.FindIndex([0, 1, 2, 3, 4], k => IsellaBody.Volley.At(k * IsellaBody.VolleyBeat) == i)));
     }
 
     [Fact]
@@ -213,34 +220,6 @@ public sealed class CryptCombatTests
             last = pose;
         }
         Assert.Fail("두 번의 연속 돌진과 복귀를 완료하지 못함");
-    }
-
-    [Fact]
-    public void Isella_carries_last_volley_pose_into_the_snipe()
-    {
-        var t = Wp4Defs.World(Wp4Data.Defs);
-        t.Hero.Hp = t.Hero.MaxHp = 10000;
-        var archer = Wp4Defs.Spawn(t, "blackash", t.Hero.Pos + Vector2.UnitX * 250, source: SpawnSource.Miniboss);
-        archer.Hp *= .29f;
-        CryptPose last = default;
-        var poses = new List<int>();
-        for (int i = 0; i < 900; i++)
-        {
-            int tick = t.World.Tick;
-            t.Step();
-            var pattern = BossWarningArt.Current(archer, true);
-            var pose = CryptCombatArt.Sample(archer, pattern, tick);
-            if (pattern?.Def.Id == "piercing_shot" && pose.Sheet == CryptSheet.Bow &&
-                (last.AttackFrame == 14 || poses.Count != 0))
-            {
-                if (poses.Count == 0) Assert.Equal(4, pose.Index);
-                if (poses.Count == 0 || pose.Index != poses[^1]) poses.Add(pose.Index);
-                if (pose.Index == 2) break;
-            }
-            last = pose;
-        }
-        Assert.Equal([4, 0, 1, 2], poses.Where(i => i < CryptSheet.Bow.Poses));
-        Assert.True(poses.Count >= 18);
     }
 
     [Fact]

@@ -236,6 +236,8 @@ public sealed record KiteParams
 {
     /// <summary>[최소, 최대] 거리.</summary>
     public required float[] RangeBand { get; init; }
+    /// <summary>첫 페이즈를 넘긴 뒤의 [최소, 최대] 거리. 없으면 그대로 둔다.</summary>
+    public float[]? LaterBand { get; init; }
 }
 
 /// <summary>
@@ -254,8 +256,7 @@ public sealed class Kite(KiteParams p) : IPositioningPart
     /// <summary>띠 경계 되돌이 여유(px).</summary>
     public const float Hysteresis = 20f;
     public KiteParams Params => p;
-    public float Max => p.RangeBand.Length > 1 ? p.RangeBand[1] : p.RangeBand[0];
-    public float Min => p.RangeBand.Length > 0 ? p.RangeBand[0] : 0f;
+    private float[] BandOf(Enemy self) => self.PhaseIdx > 0 && p.LaterBand is { } later ? later : p.RangeBand;
 
     public bool TryPosition(in EnemyCtx ctx, ref PartSlot slot, out MoveIntent intent)
     {
@@ -263,8 +264,9 @@ public sealed class Kite(KiteParams p) : IPositioningPart
         var w = ctx.World;
         var d = ctx.DistToHero;
         var reach = w.Visibility.ClearReach(self.Pos - ctx.HeroPos, self.BodyTop);
-        var maxP = MathF.Min(Max, reach - 10f);
-        var minP = MathF.Min(Min, maxP - 40f);
+        var band = BandOf(self);
+        var maxP = MathF.Min(band[^1], reach - 10f);
+        var minP = MathF.Min(band[0], maxP - 40f);
         // 물러나다 0.5s 못 움직였으면 "물러날 수 없음" — 띠 최소 안쪽에 있는 동안 제자리(슬롯 Timer 가 그 표시, 띠 최소 밖으로 나가면 풂)
         if (slot.Counter == Away && self.MoveBlockedTime >= BlockedSeconds) slot.Timer = 1f;
         if (d >= minP) slot.Timer = 0f;

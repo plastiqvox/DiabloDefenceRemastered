@@ -58,6 +58,8 @@ public sealed record BarrageParams
     public bool Reaim { get; init; }
     /// <summary>부채·고리의 i번째 탄 사거리 = 주인공까지 × (a + (b − a) × i/(n − 1)), [40, 정의 사거리]로 자름.</summary>
     public float[]? RangeToHero { get; init; }
+    /// <summary>마지막 파도 뒤 자세를 되찾는 시간(초). 이동도 다음 공격도 하지 않는 빈틈이다.</summary>
+    public float Recovery { get; init; }
     public BarrageWallParams? Wall { get; init; }
 }
 
@@ -81,7 +83,9 @@ public sealed class Barrage(BarrageParams p) : IEnemyAction, IDamageInfo
         (!p.Rupture || ctx.SeenClearly);
     public float? BaseDamage => p.Damage;
     public float? AreaRadius => null;
-    public bool MultiTick => p.Waves > 1 || p.Delay > 0f;
+    public bool MultiTick => p.Waves > 1 || p.Delay > 0f || p.Recovery > 0f;
+    /// <summary>다 쏘고 자세를 되찾는 중인지.</summary>
+    public bool Recovering(in ActionState action, int tick) => p.Recovery > 0f && action.Stage == 1 && tick - action.BeginTick > WaveOffset(Math.Max(1, p.Waves) - 1);
 
     /// <summary>뿌린 탄이 <paramref name="after"/>초 뒤에도 날고 있는가.</summary>
     internal static bool Flying(in EnemyCtx ctx, float after)
@@ -115,7 +119,7 @@ public sealed class Barrage(BarrageParams p) : IEnemyAction, IDamageInfo
             var at = WaveOffset(k);
             if (at > 0 && at == since) Wave(ctx, ref action, k);
         }
-        return since >= WaveOffset(waves - 1) ? ActionStatus.Done : ActionStatus.Running;
+        return since >= WaveOffset(waves - 1) + MathX.SecondsToTicks(p.Recovery, World.Dt) ? ActionStatus.Done : ActionStatus.Running;
     }
 
     // 첫 파도의 예고도 발사와 같은 조준·오프셋·사거리를 사용한다.
@@ -175,15 +179,8 @@ public sealed class Barrage(BarrageParams p) : IEnemyAction, IDamageInfo
                 break;
         }
         if (fired == 0) return;
-        // 실제로 발사한 파도만 기록한다. 엄폐하거나 거리를 다시 벌리는 동안 시위를 놓지 않는다.
-        if (self.Def.Id == "blackash")
-        {
-            if (p.KeepDistance && p.Waves > 1)
-                self.Beat = new(BodyCue.Volley, ctx.Tick, MathX.FromAngle(angle));
-            else if (p.LockAim)
-                self.Beat = new(BodyCue.Snipe, ctx.Tick, action.Dir);
-        }
-        else if (self.Def.Id == "rotfeast" && !p.Rupture && def.Id is "pj_rot_shot" or "pj_rot_glob")
+        // 실제로 발사한 파도만 기록한다.
+        if (self.Def.Id == "rotfeast" && !p.Rupture && def.Id is "pj_rot_shot" or "pj_rot_glob")
             self.Beat = new(BodyCue.Spray, ctx.Tick, self.Facing);
         EnemyShots.Cue(ctx, def);
     }

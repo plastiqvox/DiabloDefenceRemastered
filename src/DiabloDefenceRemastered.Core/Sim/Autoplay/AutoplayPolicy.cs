@@ -183,6 +183,12 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
                 from = end = Pounce.LandingPoint(ctx, e.Action);
                 reach = leap.Params.Radius + hero.Radius;
                 break;
+            case [CinderDrop cinder]:
+                // 베인 자리는 한꺼번에 터진다. 난타 동안 미리 벗어난다.
+                if (e.Action is not { Stage: 1, Sub: CinderDrop.Dropping, Hit: false }) return false;
+                from = end = e.Action.Point;
+                reach = cinder.Params.Radius + hero.Radius;
+                break;
             case [Vomit vomit, ..]:
                 // 지금 겨눈 자리로 쏟아진다.
                 from = end = vomit.Path(e, e.Action, world.Tick)?.Aim(MordenBody.Pour) ?? e.Action.Point;
@@ -214,7 +220,9 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
                 if (Vector2.Dot(hero.Pos - from, e.Action.Dir) < 0f) return false;
                 reach = combo.Reach(MathX.NormalizeOr(hero.Pos - from, e.Action.Dir));
                 break;
-            case [Barrage { Params: { LockAim: true, Count: 1 } shot }]:
+            case [Barrage { Params: { LockAim: true, Count: 1 } shot }, ..]:
+                // 자리를 옮긴 뒤에는 다시 당기는 동안만 새 사선이 있다.
+                if (e.Action.Stage == 1 && !(pattern.Actions[^1] is CinderSnipe && e.Action.Sub == CinderSnipe.Drawing)) return false;
                 var projectile = shot.Projectile.Def;
                 from += e.Action.Dir * e.Radius;
                 end = from + e.Action.Dir * (projectile.Range ?? Vector2.Distance(t.Pos, t.End));

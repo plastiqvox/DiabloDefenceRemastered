@@ -64,6 +64,16 @@ dotnet run --project tools/UnitScalePack -c Release -- --morden-body G:/Workspac
 
 동작은 `model`의 Blender 스크립트로 세운 뼈대에서 먼저 정하고, `scripts/track.mjs`가 주먹·입·배·발의 자리를 뽑아 `MordenBodyTable.cs`를 쓴다. 그림은 방향별 안내 그림을 뽑아 그린 다음 `paint`의 스크립트로 배경을 빼고 발 기준점과 색을 맞췄다. 동작의 시각을 바꾸면 표와 그림을 함께 다시 만든다.
 
+## 이셀라 (2026-12-25)
+
+```sh
+dotnet run --project tools/UnitScalePack -c Release -- --isella-body G:/Workspace/art-previews/DiabloDefenceRemastered/isella-moves-1225/frames G:/Workspace/art-previews/DiabloDefenceRemastered/isella-moves-1225/frames/seg.json src/DiabloDefenceRemastered/OwnAssets
+```
+
+모르덴과 같은 방식이다. `frames/<구간>/d<방향>_<장>.png`가 등록을 마친 칸(504×480, 발 (252, 384), 논리 크기의 3배)이고 여덟 방향을 반전 없이 쓴다. `seg.json`은 구간의 순서와 장 수다. 순서나 장 수를 바꾸면 `IsellaBody`의 구간 표도 함께 고친다. 출력은 `bosses/isella_body.json`과 압축 그림 `isella_body.bc3`부터 `_p9.bc3`까지이고 PSNR은 35.1~35.3dB다.
+
+동작은 `model`의 Blender 스크립트로 먼저 정하고, `scripts`의 자리 뽑기가 활·시위·촉·칼끝·눈의 자리를 `IsellaBodyTable.cs`로 쓴다. 그림은 방향별 안내 그림을 따라 그린 다음 `paint`의 스크립트로 배경을 빼고 발 기준점과 색을 맞췄다. 동작의 시각을 바꾸면 표와 그림을 함께 다시 만든다.
+
 ## 도끼 해골의 3연타 (2026-12-25)
 
 ```sh

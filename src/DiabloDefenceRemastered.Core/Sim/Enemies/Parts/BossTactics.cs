@@ -110,6 +110,8 @@ internal sealed class BossTactics(int drinks)
             // 걸음이 느려 멀리서 쏘기만 하면 따라붙지 못한다. 떨어져 있으면 뛰거나 늪으로 건너간다.
             "pounce" => Kiting || Opening ? 8 : 2,
             "submerge" => Kiting || Dodge != default ? 9 : 3,
+            // 멀리서 쏘기만 하거나 같은 쪽으로 피하면 머리 위로 건너간다.
+            "ambush" => Kiting || Dodge != default ? 9 : 4,
             "fire_rain" when Opening || Kiting => 9,
             "fire_trap" when Supported || Dodge != default => 8,
             "blazing_volley" when Wounded => 6,
@@ -150,7 +152,7 @@ internal sealed class BossTactics(int drinks)
         }
         var speed = shot.Speed > 0f ? shot.Speed : shot.Projectile.Def.Speed ?? 0f;
         var travel = MathF.Max(0f, ctx.DistToHero - ctx.Self.Radius) / MathF.Max(1f, speed);
-        var lead = hero.Vel * (.85f * (lockLead + travel));
+        var lead = hero.Vel * (.93f * (lockLead + travel));
         const float limit = 72f;
         if (lead.LengthSquared() > limit * limit) lead = Vector2.Normalize(lead) * limit;
         // 급선회할 때 예상 위치가 좌우로 순간 이동하지 않도록 보정량만 따라간다.

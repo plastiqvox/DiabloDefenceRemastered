@@ -181,6 +181,8 @@ public sealed record WaveDef
     public bool Ground { get; init; }
     /// <summary>한쪽으로 나아가지 않고 떠난 자리에서 둥글게 퍼진다(<c>ShockRing</c>). 속도와 사거리는 바닥 반지름으로 잰다.</summary>
     public bool Ring { get; init; }
+    /// <summary>이셀라의 불빛으로 그린다. 끄면 아르켄의 핏빛이다.</summary>
+    public bool Ember { get; init; }
 }
 
 /// <summary>떨어지는 그림: <see cref="Height"/> px 위에서 수명 끝에 투사체 자리로(배율 <see cref="Scale"/>, 혼합 <see cref="Blend"/>).</summary>

@@ -62,6 +62,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private readonly LanternAura _lanternAura = new();
     private MeteorArt? _meteors;
     private BladeWaveArt? _bladeWaves;
+    private CinderArt? _cinders;
     private readonly FireWallArt _fireWall = new();
     /// <summary>입체 불을 그리지 못하면 파이어 월의 범위는 바닥에 표시한다.</summary>
     private VolumeFireArt? _volumeFire;
@@ -234,6 +235,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _puddles?.Clear();
         _meteors?.ClearImpacts();
         _bladeWaves?.Clear();
+        _cinders?.Clear();
         StaffLaunch.Clear();
         _lanternAura.Clear();
         _lampWasLit.Clear();
@@ -376,6 +378,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             }
         _meteors?.AddSlams(Fx.Effects, (f.StageTick + _alphaInterp) * World.Dt, world.Arena, _shaderLight is not null && _arena is not null);
         _bladeWaves?.Update(f, _alphaInterp, _meteors);
+        _cinders?.Update(f, _alphaInterp);
         _ringTex = prim.Ring;
         _larva?.Prepare(device, batch, f, Fx, _alphaInterp, s);
 
@@ -706,6 +709,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _hdr?.FromDisplay(batch, _worldRT!);
         _fireball?.Draw(batch, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), _room is not null ? _arena?.Iso : null, _room is not null ? DepthRead : null,
             _worldRT, _shaderLight?.GroundRT, f.Camera, world.ViewSize);
+        _cinders?.Draw(batch.GraphicsDevice, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), _shaderLight?.GroundRT, f.Camera, world.ViewSize);
 
         // ── 7층 뒤 블룸(2026-11-14 사용자 요청 — 밝은 것만 번짐, 디버그 겹침·화면 효과는 번지지 않게 그 앞) ───
         var gfx = _app.Save.Settings;   // 그래픽 설정(2026-11-29) — 빛 번짐 끔·약하게·보통, 가장자리 흐림 켬/끔
@@ -713,7 +717,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
 
         // ── 블룸 뒤 열 왜곡·충격파(2026-11-29 — 빛 번짐까지 함께 일렁이게, 틸트 시프트 앞) ───
         _distortion?.Apply(batch, _worldRT!, toTarget, world.ViewSize, System.Runtime.InteropServices.CollectionsMarshal.AsSpan(f.HeatLights), Fx.Surface.Waves, ShaderLight.FlatLightHeight,
-                           (f.StageTick + _alphaInterp) * World.Dt, prim.Pixel, toMap => _bladeWaves?.DrawBend(batch.GraphicsDevice, toMap, _shaderLight?.GroundRT, f.Camera, world.ViewSize, (f.StageTick + _alphaInterp) * World.Dt) == true | _graveSweep.DrawBend(batch.GraphicsDevice, toMap));
+                           (f.StageTick + _alphaInterp) * World.Dt, prim.Pixel, toMap => _bladeWaves?.DrawBend(batch.GraphicsDevice, toMap, _shaderLight?.GroundRT, f.Camera, world.ViewSize, (f.StageTick + _alphaInterp) * World.Dt) == true | _graveSweep.DrawBend(batch.GraphicsDevice, toMap)
+                               | _cinders?.DrawBend(batch.GraphicsDevice, toMap, _shaderLight?.GroundRT, f.Camera, world.ViewSize) == true);
 
         _hdr?.ToneMap(batch, _worldRT!, _fireball is { HasVisibleCore: true });
 
@@ -791,6 +796,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _groundGlow = GroundGlowRenderer.TryLoad(device, _app.Log, _volumeFire?.NoiseVolume);
             _meteors = MeteorArt.TryLoad(device, _volumeFire?.NoiseVolume, _app.Log);
             _bladeWaves = BladeWaveArt.TryLoad(device, _volumeFire?.NoiseVolume, _app.Log);
+            _cinders = CinderArt.TryLoad(device, _volumeFire?.NoiseVolume, _app.Log);
+            Fx.Particles.CinderMeshes = _cinders is not null;
             Fx.Bones.Load(device, Art.Store.AssetRoot, _app.Log);
             _fireSpells.Load(device, _app.Log, _volumeFire?.NoiseVolume);
             _enemyMagic.Load(device, _app.Log, _volumeFire?.NoiseVolume);
@@ -1134,14 +1141,13 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             else
                 _graveSweep.Add(batch.GraphicsDevice, f, e, draw, a, _alphaInterp);
         }
-        bool retreat = bossPattern is { Actions: [RetreatShot] };
-        bool airborne = (e.Action.Stage == 1 && retreat) ||
-                        (e.Action.Stage == RetreatShot.EscapeStage && bossPattern is { Actions: [Barrage { Params.KeepDistance: true }] });
-        var jump = airborne ? IsellaBow.Jump(e.Action.T) : 0f;
-        var aloft = def.Id == "rotfeast" ? MordenBody.Height(e) : 0f;
-        var lifted = draw - new Vector2(0f, LiftOffset(e) + charge.Height * def.Scale + jump + eggLift + aloft);
-        if (e.IsAlive && e.Action is { Active: true, Stage: 0 } && bossPattern is { Actions: [Barrage { Params.Projectile.Id: BossWarningArt.LanceId }] } snipe)
-            _enemyMagic.AddDrawn(e, draw, e.Action.Dir, e.Action.T / BossWarningArt.Duration(new(w, e), snipe));
+        var isella = def.Id == "blackash";
+        var warned = bossPattern?.Def.Telegraph?.Time ?? 0f;
+        var aloft = def.Id == "rotfeast" ? MordenBody.Height(e) : isella ? IsellaBody.Height(e, warned) : 0f;
+        if (isella) a *= IsellaBody.Solid(e, warned);
+        var lifted = draw - new Vector2(0f, LiftOffset(e) + charge.Height * def.Scale + eggLift + aloft);
+        if (e.IsAlive && e.Action.Active && bossPattern is { } snipe && BossWarningArt.Drawing(new(w, e), snipe, out var pull))
+            _enemyMagic.AddDrawn(e, draw, e.Action.Dir, pull, w.Tick - 1);
         if (def.Id == "skeleton_archer" && e.Action.Active && e.Kit.Part(e.PhaseIdx, e.Action.PartIndex) is Knife)
             lifted += e.Action.Dir * (7f * OssuarySkillArt.Thrust(e.Action.T));
         var clip = charge.Frame > 0 ? ClipKind.Dash : e.Anim.Clip;
@@ -1168,18 +1174,10 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             lifted += CryptCombatArt.Recoil(e, w.Tick - 1);
         if (e.IsAlive && e.Beat.Kind == BodyCue.Thaw && e.FrozenTime <= 0)
             _iceCrystals?.Thaw(draw, (w.Tick - 1 - e.Beat.Tick + _alphaInterp) * World.Dt, def.Scale, a, e.Id.Key);
-        if (combat.AttackFrame > 0)
-        {
-            clip = ClipKind.Attack;
-            frame = combat.AttackFrame;
-            facing = combat.Direction;
-        }
         if (!UnitFrame(e.CurrentSprites, clip, e.Anim, facing, def.Variant, def.Scale, lifted, out var h, out var page, out var src, out var dest, frame)) return;
         var tex = h.Pages[page];
-        bool backstep = def.Id == "blackash" && (airborne || retreat && e.Action.Stage == 0);
-        var pose = backstep ? OssuaryMotion.Backstep(!airborne, e.Action.T, e.Action.Hit)
-                            : OssuaryPose.Living(e, bossPattern, charge.AirStep);
-        var direction = backstep ? facing : e.Action.Dir;
+        var pose = OssuaryPose.Living(e, bossPattern, charge.AirStep);
+        var direction = e.Action.Dir;
         var anchor = ArtScale.RoundToTarget(lifted, _scale);
         int cadence = pose < 0 && frame == 0 ? OssuaryCadence.Sample(e, clip) : -1;
         var marks = lifted;
@@ -1213,11 +1211,6 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             if (Art.Store.Peek(OssuaryPose.Motion) is { } motion)
                 OssuaryPose.ApplyMotion(motion, pose, direction, anchor, def.Scale, ref tex, ref src, ref dest);
         }
-        else if (backstep)
-        {
-            if (Art.FloorSheet(OssuaryPose.BossMoves) is { } moves)
-                OssuaryPose.ApplyBossMove(moves, e, pose, anchor, ref tex, ref src, ref dest);
-        }
         else if (pose >= 0)
         {
             OssuaryPose.Apply(Art.FloorSheet(OssuaryPose.Troops), pose, direction, anchor, def.Scale, ref tex, ref src, ref dest);
@@ -1229,6 +1222,17 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         var bodyTint = MonsterTint(e);
         if (e.FrozenTime > 0f) bodyTint = Mul(bodyTint, FrozenBody);
         else if (e.SlowTime > 0f) bodyTint = Mul(bodyTint, Lerp(Rgb.White, SlowBody, Math.Clamp(0.4f + e.SlowPct, 0.6f, 1f)));
+        // 광란에 든 이셀라의 불은 무기와 눈으로 옮겨 간다(CinderArt.Arm). 몸은 재처럼 식어 화상과 헷갈리지 않고, 움직이면 불빛 잔상이 뒤따른다.
+        if (isella && e.IsAlive && CinderArt.Rage(e, bossPattern) is > 0f and var rage)
+        {
+            bodyTint = Mul(bodyTint, Lerp(Rgb.White, AshBody, rage));
+            if (e.Vel.LengthSquared() > 30f * 30f)
+                for (var i = 1; i <= 3; i++)
+                {
+                    var back = e.Vel * (-.055f * i);
+                    _glows.Add(new GlowDraw(tex, src, new RectF(dest.X0 + back.X, dest.Y0 + back.Y, dest.X1 + back.X, dest.Y1 + back.Y), new Rgb(255, 92, 30), (.34f - .09f * i) * rage * a));
+                }
+        }
         var bride = def.Id == "mourning_bride" && e.IsAlive;
         var king = def.Id == "skeleton_king" && e.IsAlive;
         if (king)
@@ -1275,6 +1279,22 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         }
         // 흩어진 수의에 온전한 몸의 윤곽과 그림자가 남지 않게 한다.
         if (bride && OssuarySkillArt.Veil(e, w.Tick) > 0f) return;
+        if (bossPattern is { Actions: [CinderDrop drop] } && e.Action.Stage == 1)
+        {
+            if (e.Action.Sub == CinderDrop.Hidden && _lightTex is { } gloom)
+            {
+                // 사라진 동안 표적의 발밑이 점점 어두워진다. 머리 위에서 내려오는 몸의 그림자다.
+                var near = Math.Clamp((drop.HiddenFor(e, w.Tick) - (1f - _alphaInterp) * World.Dt) / drop.HideTime(e.Action), 0f, 1f);
+                _shaderLight?.AddDrop(gloom, f.HeroDraw, new Vector2(46f, 24f) * def.Scale, .72f * near * near);
+            }
+            else if (e.Action.Sub == CinderDrop.Dropping && aloft > 0f)
+                // 떨어지는 길에 불빛으로 남는 잔상
+                for (var i = 1; i <= 3; i++)
+                {
+                    var up = MathF.Min(IsellaBody.DropHeight(-IsellaBody.Lead) * def.Scale - aloft, 26f * i * def.Scale);
+                    if (up > 4f) _glows.Add(new GlowDraw(tex, src, new RectF(dest.X0, dest.Y0 - up, dest.X1, dest.Y1 - up), new Rgb(255, 118, 40), (.52f - .13f * i) * fogA));
+                }
+        }
         // 독늪에 잠긴 몸이 바닥 가림에 남으면 차오르는 늪을 제 모양으로 파낸다.
         if (e.HiddenUntilTick > 0 && a <= 0f) return;
         if (aloft > 0f && _lightTex is { } blot)
@@ -1392,6 +1412,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 if (ReferenceEquals(_glows[i].Texture, tex)) _tendril.Glow(_glows[i].Color, _glows[i].Alpha);
         }
     }
+
+    private static readonly Rgb AshBody = new(196, 182, 184);
 
     /// <summary>화상이 끝날 때 불길과 검댕이 0.5초에 걸쳐 가신다.</summary>
     private static float BurnFade(float time) => Math.Clamp(time * 2f, 0f, 1f);
@@ -1571,14 +1593,16 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var radius = blast ? t.Blast.Radius + w.Hero.Radius : t.Size;
             // 폭발은 소유자가 먼저 죽어도 남으므로 터질 효과로 마법의 결을 고른다
             var burst = t.Blast.Effect?.Effect.Def.Procedural;
-            var magic = burst switch
+            // 저격이 지나간 길은 바닥이 갈라지는 그림이 알린다. 빛은 그 밑에 옅게만 깐다.
+            var wake = _cinders is not null && burst != AshRainArt.Burst && CinderArt.Owns(t.Blast.Effect?.Effect.Def);
+            var magic = wake ? WarningMagic.AshFire : burst switch
             {
                 EnemyMagic.SentenceEffect => WarningMagic.Curse,
                 AshRainArt.Burst => WarningMagic.AshFire,
                 _ => WarningMagic.Ember,
             };
             f.GroundLights.Add(blast
-                ? new GroundLight(false, t.Pos, t.End, radius, t.Progress, WarningPalette.Of(magic).Floor, 0.8f, BossMarkKind.Blast,
+                ? new GroundLight(false, t.Pos, t.End, radius, t.Progress, WarningPalette.Of(magic).Floor, wake ? 0.4f : 0.8f, BossMarkKind.Blast,
                     RoyalSeal: burst == EnemyMagic.SentenceEffect, Magic: magic)
                 : new GroundLight(t.Shape != TelegraphShape.Circle, t.Pos, t.End, radius, t.Progress, color, baseAlpha * TelegraphLight));
             if (t.Shape == TelegraphShape.Circle)
@@ -1600,13 +1624,14 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         }
         foreach (var m in _bossMarks)
         {
-            if (_rotAcid is not null && BossWarningArt.ShownOnBody(m)) continue;
+            if ((m.Magic == WarningMagic.AshFire ? _cinders is not null : _rotAcid is not null) && BossWarningArt.ShownOnBody(m)) continue;
             var floor = WarningPalette.Of(m.Magic).Floor;
             if (m.Kind == BossMarkKind.Lance)
             {
                 // 처음부터 최종 판정 폭을 알리고 활 앞의 광원도 함께 달군다.
+                // 길 자체는 달아오르는 금(CinderArt.Lane)이 보여 주고, 빛은 그 밑에 옅게만 깐다.
                 f.GroundLights.Add(new GroundLight(true, m.From, m.To, m.Size, m.Progress,
-                    floor, 1f, m.Kind, Magic: m.Magic));
+                    floor, _cinders is null ? 1f : .30f, m.Kind, Magic: m.Magic));
                 f.ShortLights.Add(new PointLight(m.From, 60f + 50f * m.Progress, floor,
                     .14f + .8f * m.Progress * m.Progress, 23f));
                 continue;
@@ -1659,11 +1684,11 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var tint = c.Tint == default ? Rgb.White : c.Tint;
             var elapsed = anim.Time + _alphaInterp * World.Dt;
             var corpseTex = h.Pages[page];
-            if (c.Enemy.Id == "rotfeast")
+            if (c.Enemy.Id is "rotfeast" or "blackash")
             {
-                var body = CryptSheet.Morden;
+                var (body, die) = c.Enemy.Id == "rotfeast" ? (CryptSheet.Morden, MordenBody.Die) : (CryptSheet.Isella, IsellaBody.Die);
                 if (Art.Store.Meta(body.MetaFile) is { } meta &&
-                    meta.Actions["combat"].Rect(FacingMath.ToColumn(c.Facing, 8), MordenBody.Die.At(elapsed) + 1) is var rect &&
+                    meta.Actions["combat"].Rect(FacingMath.ToColumn(c.Facing, 8), die.At(elapsed) + 1) is var rect &&
                     Art.FloorSheet(body.Page(rect.Page)) is { } sheet)
                     OssuaryPose.ApplyCombat(sheet, body, rect, c.Pos, c.Scale, ref corpseTex, ref src, ref dest);
             }
@@ -1764,7 +1789,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             DrawUnit(batch, corpseTex, src, dest, tint, a);
             var corpseSrc = new Rectangle(src.X0, src.Y0, src.Width, src.Height);
             // 시체는 바닥으로 쳐서 돌바닥의 결과 젖은 반사를 받는다. 모르덴은 서서 무너지고 누워도 높이가 있어, 그대로 두면 바닥이 몸에 비쳐 유령처럼 보인다.
-            if (c.Enemy.Id == "rotfeast" || _bladeWaves?.Covers(c.Pos, c.Tick * World.Dt) == true)
+            if (c.Enemy.Id is "rotfeast" or "blackash" || _bladeWaves?.Covers(c.Pos, c.Tick * World.Dt) == true)
                 _shaderLight?.AddGround(corpseTex, corpseSrc, dest, c.Pos.Y, unit: true);
             f.Shapes.Add(new ShapeDraw(corpseTex, corpseSrc, dest, c.Pos, a * (1f - front.Z), false, false, FogShape: true));
             // 시체는 바닥과 같은 빛을 받는다. 숨진 순간 갑자기 어두워지지 않도록 적의 최소 밝기를 쓰러지는 동안 서서히 뺀다.
@@ -4347,6 +4372,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 _fireSpells.AddImpact(fx.Event, (f.StageTick - fx.Event.Tick + _alphaInterp) * World.Dt);
                 continue;
             }
+            if (_cinders is not null && CinderArt.Owns(def)) continue;
             if (_volumeFire?.AddExplosion(fx, (f.StageTick - fx.Event.Tick + _alphaInterp) * World.Dt) == true) continue;
             if (_fireball?.AddImpact(fx, (f.StageTick - fx.Event.Tick + _alphaInterp) * World.Dt) == true) continue;
             if (_meteors?.AddImpact(fx, (f.StageTick - fx.Event.Tick + _alphaInterp) * World.Dt, _volumeFire, f.World.Arena) == true) continue;
@@ -4891,6 +4917,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _lanternAura.Dispose();
         _meteors?.Dispose();
         _bladeWaves?.Dispose();
+        _cinders?.Dispose();
         Fx.Bones.Dispose();
         _volumeFire?.Dispose();
         _windVolume?.Dispose();

@@ -172,6 +172,7 @@ internal sealed class BladeWaveArt : IDisposable
     // 1타는 위에서 아래로, 2타는 아래에서 위로 쓸고 지나간다. 검기의 두 끝도 그때의 구슬 높이에서 떠난다.
     private static (float Low, float High) Heights(Enemy? king, Wave w)
     {
+        if (w.Shape.Ember) return (44f, 44f);
         if (king is null || w.Shape.Ground) return (Cruise, Cruise);
         float at = king.Action.Count == 2 ? .575f : 0f;
         float low = Cruise, high = Cruise;
@@ -254,6 +255,7 @@ internal sealed class BladeWaveArt : IDisposable
         device.DepthStencilState = DepthStencilState.None;
         device.RasterizerState = RasterizerState.CullNone;
         _fx.Parameters["Seed"].SetValue(w.Seed);
+        _fx.Parameters["Tinder"].SetValue(w.Shape.Ember ? 1f : 0f);
         _fx.CurrentTechnique = _fx.Techniques[technique];
         _fx.CurrentTechnique.Passes[0].Apply();
         device.DrawUserIndexedPrimitives(PrimitiveType.TriangleList, _verts.ToArray(), 0, _verts.Count, _index.ToArray(), 0, _index.Count / 3);

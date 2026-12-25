@@ -52,7 +52,7 @@ public sealed class BossRoomScenarioTests(ITestOutputHelper output)
     public void Blackash_trap_stays_planted_before_exploding()
     {
         var pattern = Real.Enemies.Get("blackash").Patterns.Single(p => p.Id == "fire_trap");
-        var trap = Assert.IsType<TelegraphedBlast>(Assert.Single(pattern.Actions).Instance).Params;
+        var trap = Assert.Single(pattern.Actions.Select(a => a.Instance).OfType<TelegraphedBlast>()).Params;
         var t = new Telegraph { Pos = new Vector2(140, 200), Duration = trap.Telegraph!.Time,
             TimeLeft = trap.Telegraph.Time - .35f, Blast = new BlastSpec(trap.Radius, 16, trap.Effect) };
         Assert.True(AshRainArt.TryGet(t, 0f, out var falling));
@@ -67,7 +67,7 @@ public sealed class BossRoomScenarioTests(ITestOutputHelper output)
     public void BlackashRain_LandsAtBlastCenterAndOnlyUsesProceduralFire()
     {
         var rain = Assert.Single(Real.Enemies.Get("blackash").Patterns, p => p.Id == "fire_rain");
-        var blast = Assert.IsType<TelegraphedBlast>(Assert.Single(rain.Actions).Instance).Params;
+        var blast = Assert.Single(rain.Actions.Select(a => a.Instance).OfType<TelegraphedBlast>()).Params;
         Assert.True(blast.Points.Hero);
         Assert.Equal(3, blast.Points.Around);
         Assert.Equal(0.8f, blast.Telegraph!.Time);
@@ -80,14 +80,18 @@ public sealed class BossRoomScenarioTests(ITestOutputHelper output)
 
         var t = new Telegraph { Pos = new Vector2(157f, 231f), TimeLeft = blast.Telegraph.Time, Blast = new BlastSpec(blast.Radius, 18, blast.Effect) };
         Assert.False(AshRainArt.TryGet(t, 0f, out _));
-        t.TimeLeft = 0.2f;
+        t.TimeLeft = AshRainArt.Rest + 0.2f;
         Assert.True(AshRainArt.TryGet(t, 0f, out var high));
         Assert.True(AshRainArt.TryGet(t, 0.5f, out var low));
         Assert.True(high.Lift > low.Lift && low.Lift > 0f && low.Direction.Y > 0f);
-        t.TimeLeft = World.Dt;
-        Assert.True(AshRainArt.TryGet(t, 1f, out var landing));
-        Assert.Equal(t.Pos, landing.Foot);
-        Assert.Equal(0f, landing.Lift);
+        // 터지기 전에 먼저 꽂혀 그 자리에 머문다.
+        foreach (float left in new[] { AshRainArt.Rest, World.Dt })
+        {
+            t.TimeLeft = left;
+            Assert.True(AshRainArt.TryGet(t, 1f, out var landing));
+            Assert.Equal(t.Pos, landing.Foot);
+            Assert.Equal(0f, landing.Lift);
+        }
         t.Blast = new BlastSpec(70f, 20, new EffectRef { Effect = DefRef<EffectDef>.To(Real.Effects.Get("fx_fire_explosion")) });
         Assert.False(AshRainArt.TryGet(t, 0f, out _));
     }

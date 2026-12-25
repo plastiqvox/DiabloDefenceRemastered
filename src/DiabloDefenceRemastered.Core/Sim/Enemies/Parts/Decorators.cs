@@ -83,7 +83,7 @@ public sealed class PatternAbility : IAbilityPart
         }
         _multi = [.. multi];
         _committedShots = Def.Telegraph is { Time: > 0f } && _actions.Length > 0 &&
-            _actions[0] is Barrage or Vomit && _actions.All(a => a is Barrage { Params.CommitOnWarning: true } or Vomit or Linger);
+            _actions[0] is Barrage or Vomit && _actions.All(a => a is Barrage { Params.CommitOnWarning: true } or Vomit or Linger or CinderSnipe or TelegraphedBlast { Params.Points.Line: > 0 });
         _owns = _actions.Length > 0 && _actions[^1].OwnsState;
     }
 
@@ -135,7 +135,7 @@ public sealed class PatternAbility : IAbilityPart
         action.SightGated = Def.ClearSight && !committed;
         action.BeginTick = ctx.Tick;
         // 지팡이 연타는 휘두를 때마다 소리를 따로 낸다.
-        ctx.PlayClip(Clip, Def.Cooldown is { } c ? ctx.Cooldown(c) : 0f, Def.Id, deferAttackCue: _actions is [RoyalCombo or FistBlow or Pounce or Submerge]);
+        ctx.PlayClip(Clip, Def.Cooldown is { } c ? ctx.Cooldown(c) : 0f, Def.Id, deferAttackCue: _actions is [RoyalCombo or FistBlow or Pounce or Submerge or CinderDrop]);
         if (_actions is [.., Dash rush])
         {
             // 달려오던 관성으로 줄 예고의 출발점에서 미끄러지지 않게 한다.
@@ -199,7 +199,7 @@ public sealed class PatternAbility : IAbilityPart
         var self = ctx.Self;
         // 연사 도중에도 첫 발과 같은 거리를 확보한다. 후퇴한 틱만큼 파도 시계를 늦춰 빠진 탄을 몰아 쏘지 않는다.
         if (_actions is [Barrage { Params: { KeepDistance: true } shot } fan] && Def.RangeBand is [var min, ..] &&
-            action.Stage != 2)
+            action.Stage != 2 && !fan.Recovering(action, ctx.Tick))
         {
             if (action.Stage == RetreatShot.EscapeStage)
             {
@@ -268,8 +268,8 @@ public sealed class PatternAbility : IAbilityPart
                     {
                         // 내려찍기·돌진·연격·촉수와 조준 고정 사격은 준비 동작에서 보인 방향을 유지한다.
                         action.BeginTick = ctx.Tick;
-                        if (_actions.Length == 0 || _actions[^1] is not (Dash or RoyalCombo or FistBlow or Submerge or Linger or Tendril or MeleeSlam { Params.Radius: not null }
-                            or Barrage { Params.LockAim: true } or Barrage { Params.CommitOnWarning: true } or Barrage { LockBeforeRelease: true }))
+                        if (_actions.Length == 0 || _actions[^1] is not (Dash or RoyalCombo or FistBlow or Submerge or CinderDrop or CinderSnipe or Linger or Tendril or MeleeSlam { Params.Radius: not null }
+                            or TelegraphedBlast { Params.Points.Line: > 0 } or Barrage { Params.LockAim: true } or Barrage { Params.CommitOnWarning: true } or Barrage { LockBeforeRelease: true }))
                             action.Dir = ctx.DirToHero;
                         for (var i = 0; i < _actions.Length; i++)
                         {

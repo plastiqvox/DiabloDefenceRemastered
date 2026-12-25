@@ -114,7 +114,7 @@ public sealed class ArtServices : IArtServices, IDisposable
         Rendering.InfernoArt.TextureFile,
         Rendering.GraveArt.SkullFile,
         Rendering.PoisonCloudArt.TextureFile,
-        Rendering.OssuaryPose.BossMoves, Rendering.OssuaryPose.ArkenSlam,
+        Rendering.OssuaryPose.ArkenSlam,
         Rendering.OssuaryPose.Troops, Rendering.OssuaryPose.Wounds, Rendering.OssuaryPose.Motion,
         Rendering.OssuaryPose.Heavy, Rendering.OssuaryPose.Stride,
         Rendering.BlizzardArt.ShardFile, Rendering.BlizzardArt.GroundFile,
@@ -176,11 +176,10 @@ public sealed class ArtServices : IArtServices, IDisposable
                 AddCombat(CryptSheet.King);
                 AddCombat(CryptSheet.Combo);
             }
-            if (Has("blackash")) AddCombat(CryptSheet.Bow);
+            if (Has("blackash")) AddCombat(CryptSheet.Isella);
             if (Has("rotfeast")) AddCombat(CryptSheet.Morden);
             foreach (var rel in RendererFiles)
             {
-                if (rel == Rendering.OssuaryPose.BossMoves && !Has("blackash")) continue;
                 if (rel == Rendering.OssuaryPose.ArkenSlam && !Has("skeleton_king")) continue;
                 AddFile(rel);
             }

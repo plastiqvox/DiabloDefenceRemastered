@@ -55,6 +55,8 @@ public sealed class PartsSmokeTests
         ["linger"] = () => A("linger", new LingerParams { Time = 0.5f }),
         ["pounce"] = () => A("pounce", new PounceParams { Damage = 20f }),
         ["submerge"] = () => A("submerge", new SubmergeParams { Damage = 20f, Swamp = new GroundHazardParams { Radius = 60f, Duration = 2f, Damage = 3f, CapGroup = "smoke" } }),
+        ["cinder_drop"] = () => A("cinder_drop", new CinderDropParams { Damage = 20f, Chain = 2, Finish = DefRef<ProjectileDef>.To(Arrow), FinishDamage = 10f }),
+        ["cinder_snipe"] = () => A("cinder_snipe", new CinderSnipeParams()),
         ["vomit"] = () => A("vomit", new VomitParams { Damage = 12f, Pool = new GroundHazardParams { Radius = 36f, Duration = 2f, Damage = 3f, CapGroup = "smoke" }, Eggs = new VomitEggsParams { Enemy = DefRef<EnemyDef>.To(Minion) } }),
         ["projectile_spread"] = () => A("projectile_spread", new ProjectileSpreadParams { Projectile = DefRef<ProjectileDef>.To(Arrow), Count = 5, Arc = 60f }),
         ["telegraphed_blast"] = () => A("telegraphed_blast", new TelegraphedBlastParams { Points = new BlastPoints { Hero = true, Around = 3, Radius = 100f }, Telegraph = Tel, Radius = 50f, Damage = 15f }),

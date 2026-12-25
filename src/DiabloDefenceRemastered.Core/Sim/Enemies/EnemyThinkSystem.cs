@@ -364,6 +364,8 @@ public sealed class EnemyThinkSystem : ISimSystem
         var face = e.Action.Active ? e.Action.Dir : e.Intent.Kind switch
         {
             MoveKind.Heading or MoveKind.Straight => e.Intent.Dir,
+            // 이셀라는 활을 겨눈 채 뒷걸음질한다.
+            MoveKind.Away when e.Def.Id == "blackash" => w.Hero.Pos - e.Pos,
             MoveKind.Away => e.Pos - w.Hero.Pos,
             MoveKind.SeekPoint => e.Intent.Point - e.Pos,
             _ => w.Hero.Pos - e.Pos,

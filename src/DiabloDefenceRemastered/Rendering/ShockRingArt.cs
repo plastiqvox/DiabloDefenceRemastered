@@ -31,7 +31,7 @@ internal sealed class ShockRingArt : IDisposable
         public Vector2 From;
         public float Speed, Range, Seed, Radius, Seen, Last;
         public float[] Lanes = [];
-        public bool Moving;
+        public bool Moving, Ember;
     }
 
     private const float Afoot = BladeWave.Sole, Settle = .5f;
@@ -81,7 +81,7 @@ internal sealed class ShockRingArt : IDisposable
             {
                 float range = p.Def.Range ?? 1f;
                 ring = new Ring { Id = p.Id, Light = p.Def.Light, Reach = LaneTexture(device, lanes, range), From = p.WaveFrom, Speed = p.Speed, Range = range,
-                    Lanes = [.. lanes], Seed = BladeWave.Seed(p) };
+                    Lanes = [.. lanes], Seed = BladeWave.Seed(p), Ember = p.Def.Wave.Ember };
                 _rings.Add(ring);
                 stones?.AddRing(ring.From, ring.Lanes, range, ring.Speed, p.SpawnTick, StableHash.Of(p.Id.Key, (uint)p.SpawnTick), f.World.Arena);
             }
@@ -181,6 +181,7 @@ internal sealed class ShockRingArt : IDisposable
         }
         if (_stir <= .01f) return;
         _fx.Parameters["Head"].SetValue(0f);
+        _fx.Parameters["Tinder"].SetValue(0f);
         _fx.Parameters["Center"].SetValue(_stirAt.ToXna());
         _fx.Parameters["StirReach"].SetValue(_stirRange);
         _fx.Parameters["Stir"].SetValue(new XnaVector3(_stirAt.X, _stirAt.Y, _stir));
@@ -221,6 +222,7 @@ internal sealed class ShockRingArt : IDisposable
         p["Pace"].SetValue(r.Speed);
         p["Seed"].SetValue(r.Seed);
         p["LaneTexture"].SetValue(r.Reach);
+        p["Tinder"].SetValue(r.Ember ? 1f : 0f);
     }
 
     // 물마루를 덮는 고리. 들린 만큼 위로 그려지므로 rise(바닥 px)만큼 안팎으로 넓힌다.

@@ -60,7 +60,11 @@ public sealed class EnemyModule : IGameModule
             Positive(c, "cooldown", p.Cooldown);
             if (p.CooldownJitter < 0f || p.CooldownJitter >= p.Cooldown) c.Error("cooldown_jitter", "0 이상 cooldown 미만이어야 한다");
         });
-        parts.Register<KiteParams>(B, "kite", p => new Kite(p), (p, c) => Band(c, p.RangeBand));
+        parts.Register<KiteParams>(B, "kite", p => new Kite(p), (p, c) =>
+        {
+            Band(c, p.RangeBand);
+            if (p.LaterBand is { } later) Band(c, later);
+        });
         parts.Register<SelfDestructParams>(B, "self_destruct", p => new SelfDestruct(p), (p, c) => Positive(c, "radius", p.Radius));
         parts.Register<ChargeParams>(B, "charge", p => new Charge(p), (p, c) =>
         {
@@ -141,6 +145,27 @@ public sealed class EnemyModule : IGameModule
             Positive(c, "swamp.radius", p.Swamp.Radius);
             Positive(c, "swamp.duration", p.Swamp.Duration);
             if (p.Splash is { Range: not { Length: 2 } }) c.Error("splash.range", "[최소, 최대] 거리여야 한다");
+        });
+        parts.Register<CinderDropParams>(A, "cinder_drop", p => new CinderDrop(p), (p, c) =>
+        {
+            Positive(c, "damage", p.Damage);
+            Positive(c, "radius", p.Radius);
+            Positive(c, "stand", p.Stand);
+            Positive(c, "hide", p.Hide);
+            Positive(c, "chain_hide", p.ChainHide);
+            Positive(c, "pace", p.Pace);
+            if (p.Chain < 1) c.Error("chain", "1 이상이어야 한다");
+            if (p.Finish is null) return;
+            Positive(c, "finish_damage", p.FinishDamage);
+            if (p.FinishCount < 1) c.Error("finish_count", "1 이상이어야 한다");
+        });
+        parts.Register<CinderSnipeParams>(A, "cinder_snipe", p => new CinderSnipe(p), (p, c) =>
+        {
+            if (p.Shots < 1) c.Error("shots", "1 이상이어야 한다");
+            Positive(c, "hide", p.Hide);
+            Positive(c, "draw", p.Draw);
+            Positive(c, "recovery", p.Recovery);
+            if (p.Distance is not [> 0f, _] || p.Distance[1] < p.Distance[0]) c.Error("distance", "[최소, 최대] 거리여야 한다");
         });
         parts.Register<VomitParams>(A, "vomit", p => new Vomit(p), (p, c) =>
         {

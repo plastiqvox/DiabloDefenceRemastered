@@ -22,6 +22,10 @@
     { "id": "fx_ash_rain_burst", "procedural": "ash_rain_burst", "blend": "alpha",
       "light": { "fx": "embers", "color": [255, 128, 42], "radius_mul": 1.65, "duration": 0.34, "intensity": 0.66 },
       "shake": { "px": 1, "duration": 0.08 } },
+    // 광란한 이셀라의 저격이 지나간 길.
+    { "id": "fx_ember_wake", "procedural": "burning_dead_burst", "blend": "alpha",
+      "light": { "fx": "embers", "color": [255, 128, 42], "radius_mul": 1.6, "duration": 0.4, "intensity": 0.7 },
+      "shake": { "px": 1, "duration": 0.08 } },
     // 불타는 해골 전용. 가슴에서 터지는 입체 화염과 바닥 충격파는 실제 폭발 반경을 따른다.
     { "id": "fx_burning_dead_burst", "procedural": "burning_dead_burst", "blend": "alpha",
       "light": { "fx": "embers", "color": [255, 144, 52], "radius_mul": 1.8, "duration": 0.5, "intensity": 0.85 },

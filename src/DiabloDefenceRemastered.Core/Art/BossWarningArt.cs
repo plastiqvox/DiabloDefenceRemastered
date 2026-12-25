@@ -39,12 +39,26 @@ public static class BossWarningArt
     /// <summary>
     /// 담즙을 쓰는 공격은 바닥에 길이나 방향, 범위를 긋지 않는다(2026-12-23 사용자 "없어도 되지 않나 알약 마크", "시전하기 전에 캐릭터에서 이펙트를 주는 것",
     /// 내려찍기 원은 "이것도 표식보단 몸에서 표현하는 게 맞을 것 같은데"). 모르덴은 <see cref="RotfeastArt.TryHeave"/>, 아르켄의 촉수는 끝에 부푸는 독주머니가 대신 알린다.
+    /// 이셀라의 화살은 시위에 걸린 불붙은 촉이, 광란의 폭발은 몸으로 빨려 드는 불티가 알린다. 꿰뚫는 저격만 길을 달군다.
     /// </summary>
-    public static bool ShownOnBody(in BossMark mark) => mark is { Magic: WarningMagic.Bile, Kind: BossMarkKind.Dash or BossMarkKind.Shot or BossMarkKind.Blast };
+    public static bool ShownOnBody(in BossMark mark) => mark is { Magic: WarningMagic.Bile, Kind: BossMarkKind.Dash or BossMarkKind.Shot or BossMarkKind.Blast }
+        or { Magic: WarningMagic.AshFire, Kind: BossMarkKind.Shot or BossMarkKind.Blast };
 
     /// <summary>예고가 시작되어 판정이 나올 때까지의 시간. 공격 그림의 이벤트 프레임이 더 늦으면 거기까지 센다.</summary>
     public static float Duration(in EnemyCtx ctx, PatternAbility pattern) =>
         MathF.Max(pattern.Def.Telegraph?.Time ?? 0f, ctx.EventTime(pattern.Clip, pattern.Def.EventFrame ?? 0) / MathF.Max(0.001f, ctx.Self.Anim.Rate));
+
+    /// <summary>저격을 당기는 중이면 예고 진행률. 자리를 옮겨 다시 당길 때도 센다.</summary>
+    public static bool Drawing(in EnemyCtx ctx, PatternAbility pattern, out float progress)
+    {
+        ref readonly var a = ref ctx.Self.Action;
+        progress = 0f;
+        if (pattern.Actions is not [Barrage { Params.Projectile.Id: LanceId }, ..]) return false;
+        if (a.Stage == 0) progress = Math.Clamp(a.T / Duration(ctx, pattern), 0f, 1f);
+        else if (a is { Stage: 1, Sub: CinderSnipe.Drawing } && pattern.Actions[^1] is CinderSnipe again) progress = again.Progress(a.T, pattern.Def.AimLockLead);
+        else return false;
+        return true;
+    }
 
     public static Vector2 FanCenter(in EnemyCtx ctx, Barrage fan) =>
         MathX.FromAngle(fan.WaveAngle(ctx, ctx.Self.Action.Dir, 0));
@@ -95,6 +109,9 @@ public static class BossWarningArt
                     break;
                 case Barrage b when a.Stage == 0 && b.Params.Delay <= 0f && b.Enabled(ctx):
                     Shots(ctx, b, progress, marks);
+                    break;
+                case Barrage again when a.Stage == 1 && Drawing(ctx, pattern, out var drawn):
+                    Shots(ctx, again, drawn, marks);
                     break;
                 case Barrage spiral when a.Stage == 1 && pattern.Def.Id == "eclipse":
                     var wave = NextWave(spiral, world.Tick, a, out var charge);

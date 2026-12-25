@@ -58,6 +58,10 @@ float4 Ground(float2 world) { return tex2Dlod(GroundSampler, float4((world - Cam
 float3 Scene(float2 world) { return tex2Dlod(SceneSampler, float4((world - Camera) / ViewSize, 0, 0)).rgb; }
 float2 Flat(float2 world) { return world * float2(1.0, 2.0); }
 
+// 이셀라의 검기는 같은 결을 불빛으로 물들인다.
+float Tinder;
+float3 Hue(float3 c) { return lerp(c, float3(c.r * 1.22, c.r * 0.40 + c.g * 0.62, c.r * 0.035 + c.b * 0.42), Tinder); }
+
 // 왕의 붉은 기운(Meteor.fx, BladeWave.fx 와 같은 색)
 float3 Royal(float t)
 {
@@ -178,14 +182,14 @@ float4 HeavePS(VSOut i) : COLOR0
     // 들린 이음새로만 붉은 빛이 샌다. 덩어리져 나오므로 그물처럼 고르게 이어지지 않는다.
     float hot = saturate(max(raised * (Head > 0.0 ? exp(-max(behind - 12.0, 0.0) / 30.0) : 0.0), 0.62 * Stir.z * raised));
     float mottle = saturate(0.20 + 2.1 * n.b + 1.6 * grit.b + 0.5 * rnd.z);
-    slab += float3(0.74, 0.070, 0.044) * hot * mottle * (0.62 * exp(-seam / 2.4) + 0.10 * exp(-seam / 9.0));
+    slab += Hue(float3(0.74, 0.070, 0.044)) * hot * mottle * (0.62 * exp(-seam / 2.4) + 0.10 * exp(-seam / 9.0));
 
     // 옆면: 위쪽 모서리는 깨져 밝고, 아래는 틈에서 올라온 빛에 물든다.
     float depth = (height - at) / max(height, 4.0);
     float3 chip = Noise(float3(i.World.x * 0.071, i.World.y * 0.052, Seed * 5.0)), broad = Noise(float3(i.World * 0.016, Seed * 2.0));
     float3 rock = lerp(Scene(i.World) * 0.40, float3(0.085, 0.072, 0.065), 0.55) * saturate(0.62 + 1.9 * chip.r + 0.8 * chip.g) * (1.0 + 1.3 * exp(-depth * 9.0));
     float lit = saturate(hot * smoothstep(0.15, 1.0, depth) * saturate(0.55 + 2.2 * broad.b + 1.2 * chip.b));
-    rock = lerp(rock, Royal(saturate(0.16 + 0.50 * lit)), saturate(1.15 * lit));
+    rock = lerp(rock, Hue(Royal(saturate(0.16 + 0.50 * lit))), saturate(1.15 * lit));
 
     float3 c = lerp(slab, rock, side);
     float alpha = saturate(max(max(side, loose * 1.8), saturate(height * 0.8)));
@@ -215,7 +219,7 @@ float4 DustPS(VSOut i) : COLOR0
         float body = (1.0 - smoothstep(0.45, 1.0, h / top + 0.9 * puff.b)) * live;
         float dust = saturate(body * (0.22 + 4.0 * puff.r + 2.2 * n.g + 1.6 * fine.r)) * 0.68 * smoothstep(0.0, 0.10, age) * pow(1.0 - t, 1.3);
         float3 c = lerp(float3(0.150, 0.130, 0.117), float3(0.64, 0.570, 0.505), saturate(0.28 + 1.5 * puff.g + 1.2 * fine.b + 0.45 * h / top));
-        c += float3(0.42, 0.055, 0.034) * exp(-age * 12.0) * (1.0 - 0.75 * h);
+        c += Hue(float3(0.42, 0.055, 0.034)) * exp(-age * 12.0) * (1.0 - 0.75 * h);
         sum += (1.0 - sum.a) * float4(c * dust, dust);
     }
     clip(sum.a - 0.003);

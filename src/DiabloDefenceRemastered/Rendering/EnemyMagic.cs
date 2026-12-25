@@ -1,4 +1,5 @@
 using DiabloDefenceRemastered.Core.Art;
+using DiabloDefenceRemastered.Core.Sim.Enemies.Parts;
 using Microsoft.Xna.Framework.Graphics;
 using Color = Microsoft.Xna.Framework.Color;
 using Matrix = Microsoft.Xna.Framework.Matrix;
@@ -98,15 +99,19 @@ internal sealed class EnemyMagic : IDisposable
     }
 
     /// <summary>시위를 당긴 관통 화살. 촉에 불이 모이며, 겨누는 쪽을 활에서 바로 알린다. 얼굴을 덮지 않게 쏜 화살보다 작고 짧다. <paramref name="progress"/> = 예고 진행(0~1).</summary>
-    public void AddDrawn(Enemy archer, Vector2 foot, Vector2 dir, float progress)
+    public void AddDrawn(Enemy archer, Vector2 foot, Vector2 dir, float progress, int tick)
     {
         var grow = Math.Clamp((progress - .42f) / .5f, 0f, 1f);
         if (grow <= 0f) return;
         grow *= grow * (3f - 2f * grow);
-        // 촉이 활 쥔 손에 오도록 살짝 뒤에서 그린다
-        var hand = IsellaBow.Hand(archer, dir, lance: true) - dir * 4f * grow;
+        // 그림 속 화살촉에 불이 모인다.
+        var hand = Bow(archer, BossWarningArt.Current(archer), tick, IsellaBody.Spot.Tip) - dir * 4f * grow;
         _lances.Add(new Shot(foot, dir, 0f, .34f + .16f * grow, StableHash.ToUnit(StableHash.Of(archer.Id.Key)), 0f, new Rgb(255, 110, 40), 12f + 20f * grow, hand));
     }
+
+    // 지금 그려지는 장의 활 자리. 뛰어올랐으면 그만큼 높다.
+    private static Vector2 Bow(Enemy archer, PatternAbility? pattern, int tick, IsellaBody.Spot spot) =>
+        IsellaBody.Offset(archer, IsellaBody.Frame(archer, pattern, tick), spot) - new Vector2(0f, IsellaBody.Height(archer, pattern?.Def.Telegraph?.Time ?? 0f));
 
     // 처음 본 순간의 자세로 정한다. 쏜 뒤에 돌아서거나 착지해도 날아가는 화살은 흔들리지 않는다.
     private Release ReleaseOf(WorldFrame f, Projectile p, Vector2 dir, Vector2 start, float lift, bool lance)
@@ -119,12 +124,10 @@ internal sealed class EnemyMagic : IDisposable
             foreach (var id in _stale) _releases.Remove(id);
         }
         var release = new Release(default, 0f, f.StageTick);
-        if (p.Age < 0.06f && f.World.Enemies.Get(p.Owner) is { Def.Id: "blackash" } archer)
+        // 광란의 불은 활이 아니라 온몸에서 터져 나온다.
+        if (p.Age < 0.06f && f.World.Enemies.Get(p.Owner) is { Def.Id: "blackash" } archer && BossWarningArt.Current(archer, includeRecovery: true) is { Def.Id: not "frenzy" } pattern)
         {
-            // 연사와 저격은 쏜 방향으로 고정한 자세를, 나머지는 바라보는 쪽을 그린다
-            var beat = archer.Beat;
-            var facing = beat.Kind is BodyCue.Volley or BodyCue.Snipe && f.World.Tick - beat.Tick <= 3 ? beat.Direction : archer.Facing;
-            var hand = archer.Pos + IsellaBow.Hand(archer, facing, lance);
+            var hand = archer.Pos + Bow(archer, pattern, f.World.Tick - 1, IsellaBody.Spot.Grip);
             release = release with
             {
                 Offset = hand - (start - Vector2.UnitY * lift),

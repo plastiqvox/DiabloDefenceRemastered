@@ -14,7 +14,7 @@ namespace DiabloDefenceRemastered.Tests.Enemies;
 /// 액트 1 중간 보스·보스·해골 대장 (기획 8.2·8.3·9.4·9.5, 설계 6.5·6.6 — 단계 2 wp4): 실제 <c>Data/enemies</c>(<see cref="Wp4Data"/> — 페이즈는 로더와 같은 풀기)를
 /// 가짜 이웃 월드(<see cref="FakeArena"/> — 투사체·장판·예고는 기록만)에서 돌린다.
 /// 아르켄의 연격·반격 시간·탄막·페이즈 전환, 모르덴의 맨손 공격·돌진과 배로 덮치기·분사·토하기·복부 파열과 공격 고르기를 검증한다(동작별 판정은 MordenFistTests·MordenLeapTests·MordenVomitTests).
-/// 블랙애시 kite 띠(220~320)·불화살 부채 5발 ±30°·연사 3발 × 5번은 또렷이 보일 때만(<c>clear_sight</c>, 탄 <c>pj_ash_arrow</c>); 해골 대장 지휘 오라가 반경 안 해골(호위 포함)에 걸리고 보스·자신에는 안 걸림.
+/// 이셀라(<c>blackash</c>)의 kite 띠(220~320, 2페이즈는 바짝)·불화살 부채 5발 ±30°·연사 3발 × 5번은 또렷이 보일 때만(<c>clear_sight</c>, 탄 <c>pj_ash_arrow</c>, 내려찍기와 옮겨 다니는 저격은 IsellaCinderTests); 해골 대장 지휘 오라가 반경 안 해골(호위 포함)에 걸리고 보스·자신에는 안 걸림.
 /// </summary>
 public sealed class BossAct1Tests
 {
@@ -35,6 +35,18 @@ public sealed class BossAct1Tests
     private static int Boss(TestWorld t, int damage) => (int)MathF.Round(damage * (t.World.Stage?.Scaling?.BossDamage ?? 1f));
 
     private static int Summoned(TestWorld t, Enemy by) => t.World.Enemies.Items.ToArray().Count(e => e.IsAlive && e.Summoner == by.Id);
+
+    /// <summary>이셀라를 절반 아래로 떨어뜨리고 광란의 폭발이 끝날 때까지 돌린다.</summary>
+    private static void Enrage(TestWorld t, params Enemy[] archers)
+    {
+        foreach (var e in archers) e.Hp = MathF.Min(e.Hp, e.MaxHp * .49f);
+        foreach (var e in archers)
+        {
+            Assert.True(BossKit.StepUntil(t, () => BossWarningArt.Current(e)?.Def.Id == "frenzy" || e.PhaseIdx > 0 && !e.Action.Active && t.World.Tick > e.InvulnUntilTick, 120));
+            Assert.True(BossKit.StepUntil(t, () => !e.Action.Active, 200));
+            Assert.Equal(1, e.PhaseIdx);
+        }
+    }
 
     /// <summary>발사 방향 둘 사이 가장 큰 각(도) — ±180° 경계와 무관.</summary>
     private static float Spread(List<EnemyProjectileSpawn> shots)
@@ -1002,10 +1014,9 @@ public sealed class BossAct1Tests
     {
         var t = World();
         var ash = Spawn(t, "blackash", t.Hero.Pos + new Vector2(160, 0), SpawnSource.Miniboss);
-        t.Step(2);
-        Assert.Equal("fire_fan", BossWarningArt.Current(ash)?.Def.Id);
+        float warning = BossKit.Ready(t, ash, "fire_fan").Def.Telegraph!.Time;
         t.PlaceHero(ash.Pos + new Vector2(-160, 38));
-        t.Step(26);
+        Assert.True(BossKit.StepUntil(t, () => ash.Action.T > warning - .03f, 60));
         var aim = ash.Action.Dir;
         Assert.True(aim.Y > .2f);
         t.PlaceHero(ash.Pos + new Vector2(-160, -105));
@@ -1070,10 +1081,10 @@ public sealed class BossAct1Tests
     }
 
     [Theory]
-    [InlineData("potion")]
-    [InlineData("cast")]
-    [InlineData("ranged")]
-    public void Blackash_waits_for_an_observable_opening_before_choosing_rain(string cause)
+    [InlineData("potion", "fire_rain")]
+    [InlineData("cast", "fire_rain")]
+    [InlineData("ranged", "ambush")]
+    public void Blackash_waits_for_an_observable_opening_before_answering_it(string cause, string expected)
     {
         var t = World();
         var ash = Spawn(t, "blackash", t.Hero.Pos + new Vector2(245, 0), SpawnSource.Miniboss);
@@ -1088,7 +1099,7 @@ public sealed class BossAct1Tests
         t.Step(6);
         foreach (var i in ash.Kit.Abilities[0]) ash.Parts[i].Cooldown = 0f;
         t.Step();
-        Assert.Equal("fire_rain", BossWarningArt.Current(ash)?.Def.Id);
+        Assert.Equal(expected, BossWarningArt.Current(ash)?.Def.Id);
     }
 
     [Fact]
@@ -1096,8 +1107,8 @@ public sealed class BossAct1Tests
     {
         var t = World();
         var ash = Spawn(t, "blackash", t.Hero.Pos + new Vector2(80, 0), SpawnSource.Miniboss);
-        t.World.Nav = new Heroes.WallXNav(t.World.Nav, ash.Pos.X + 175);
-        t.Step(2);
+        t.World.Nav = new Heroes.WallXNav(t.World.Nav, ash.Pos.X + 205);   // 162px 를 뛰고도 한 번 더 물러날 자리(64px)는 비스듬히만 남는다
+        BossKit.Ready(t, ash, "backstep");
         Assert.True(BossKit.StepUntil(t, () => ash.Action.Stage == 1));
         Assert.InRange(MathF.Abs(ash.Action.Point.Y), .69f, .72f);
     }
@@ -1111,8 +1122,8 @@ public sealed class BossAct1Tests
         guard.Summoner = ash.Id;
         t.Step(2);
         Assert.Equal("fire_trap", BossWarningArt.Current(ash)?.Def.Id);
-        Assert.True(BossKit.StepUntil(t, () => Rec(t).Telegraphs.Count > 0));
-        Assert.Contains(Rec(t).Telegraphs, m => Vector2.Distance(m.Pos, t.Hero.Pos + new Vector2(0, 98)) < 1f);
+        Assert.True(BossKit.StepUntil(t, () => Rec(t).Telegraphs.Any(m => m.Blast.Damage > 0)));
+        Assert.Contains(Rec(t).Telegraphs, m => m.Blast.Damage > 0 && Vector2.Distance(m.Pos, t.Hero.Pos + new Vector2(0, 98)) < 1f);
     }
 
     [Fact]
@@ -1216,13 +1227,17 @@ public sealed class BossAct1Tests
     [InlineData("rotfeast", 80, "belly_spray")]
     [InlineData("rotfeast", 230, "belly_spray")]
     [InlineData("blackash", 90, "backstep")]
-    [InlineData("blackash", 180, "fire_fan")]
-    [InlineData("blackash", 220, "fire_rain")]
-    [InlineData("blackash", 255, "piercing_shot")]
-    public void Miniboss_prioritizes_ready_attacks_by_distance(string id, int range, string expected)
+    [InlineData("blackash", 180, "ambush")]
+    [InlineData("blackash", 255, "ambush")]
+    [InlineData("blackash", 180, "fire_fan", "ambush")]
+    [InlineData("blackash", 220, "fire_rain", "ambush")]
+    [InlineData("blackash", 255, "piercing_shot", "ambush")]
+    public void Miniboss_prioritizes_ready_attacks_by_distance(string id, int range, string expected, string? resting = null)
     {
         var t = World();
         var enemy = Spawn(t, id, t.Hero.Pos + new Vector2(range, 0), SpawnSource.Miniboss);
+        foreach (int i in enemy.Kit.Abilities[0])
+            if (resting is not null && enemy.Kit.Part(0, i) is PatternAbility p && p.Def.Id == resting) enemy.Parts[i].Cooldown = 10f;
         for (int i = 0; i < 10 && BossWarningArt.Current(enemy) is null; i++) t.Step();
         Assert.Equal(expected, BossWarningArt.Current(enemy)?.Def.Id);
         var next = MinibossTactics.PickPattern(new EnemyCtx(t.World, enemy), enemy.Kit.Abilities[0]);
@@ -2083,13 +2098,13 @@ public sealed class BossAct1Tests
     [InlineData("volley", 3)]
     [InlineData("fire_fan", 5)]
     [InlineData("blazing_volley", 4)]
+    [InlineData("fire_fan", 9)]
     public void Blackash_makes_room_for_the_entire_first_wave_when_rushed(string pattern, int count)
     {
         var t = World();
         var ash = Spawn(t, "blackash", t.Hero.Pos + new Vector2(250, 0), SpawnSource.Miniboss);
-        if (pattern == "blazing_volley") ash.Hp = ash.MaxHp * .29f;
-        for (int i = 0; i < 900 && BossWarningArt.Current(ash)?.Def.Id != pattern; i++) t.Step();
-        Assert.Equal(pattern, BossWarningArt.Current(ash)?.Def.Id);
+        if (pattern == "blazing_volley" || count == 9) Enrage(t, ash);
+        BossKit.Ready(t, ash, pattern);
         var warning = BossWarningArt.Current(ash)!.Def.Telegraph!.Time;
         for (int i = 0; i < 60 && ash.Action.T < warning - .05f; i++) t.Step();
         Assert.Equal(0, ash.Action.Stage);
@@ -2119,15 +2134,15 @@ public sealed class BossAct1Tests
     [InlineData("volley")]
     [InlineData("fire_fan")]
     [InlineData("blazing_volley")]
-    public void Blackash_breaks_away_with_one_shot_if_the_hero_keeps_closing_the_gap(string pattern)
+    [InlineData("fire_fan", true)]
+    public void Blackash_breaks_away_with_one_shot_if_the_hero_keeps_closing_the_gap(string pattern, bool enraged = false)
     {
         var t = World();
         var ash = Spawn(t, "blackash", t.Hero.Pos + new Vector2(250, 0), SpawnSource.Miniboss);
-        if (pattern == "blazing_volley") ash.Hp = ash.MaxHp * .29f;
-        for (int i = 0; i < 900 && BossWarningArt.Current(ash)?.Def.Id != pattern; i++) t.Step();
-        Assert.Equal(pattern, BossWarningArt.Current(ash)?.Def.Id);
+        if (pattern == "blazing_volley" || enraged) Enrage(t, ash);
+        BossKit.Ready(t, ash, pattern);
         var before = Rec(t).Projectiles.Count;
-        for (int i = 0; i < 30 && ash.Action.Active; i++)
+        for (int i = 0; i < 60 && ash.Action is { Active: true, Stage: 0 }; i++)
         {
             t.PlaceHero(ash.Pos - Vector2.UnitX * 62f);
             t.Step();
@@ -2135,7 +2150,8 @@ public sealed class BossAct1Tests
         Assert.Equal(RetreatShot.EscapeStage, ash.Action.Stage);
         Assert.Equal(before, Rec(t).Projectiles.Count);
         var start = ash.Pos;
-        for (int i = 0; i < 40 && ash.Action.Active; i++) t.Step();
+        // 뛰어 쏘고, 손을 짚고 미끄러져 일어서기까지.
+        for (int i = 0; i < 70 && ash.Action.Active; i++) t.Step();
         Assert.False(ash.Action.Active);
         Assert.True(MathF.Abs(ash.Pos.Y - start.Y) > 30);
         var shot = Assert.Single(Rec(t).Projectiles.Skip(before));
@@ -2159,7 +2175,7 @@ public sealed class BossAct1Tests
             var start = ash.Pos;
             var waves = new List<int>();
             t.PlaceHero(start - Vector2.UnitX * 38f);
-            for (int i = 1; i <= 100 && Firing(); i++)
+            for (int i = 1; i <= 160 && Firing(); i++)
             {
                 if (pursue) t.PlaceHero(ash.Pos - Vector2.UnitX * 38f);
                 var n = shots.Count;
@@ -2174,7 +2190,7 @@ public sealed class BossAct1Tests
             if (pursue)
             {
                 Assert.Equal(RetreatShot.EscapeStage, ash.Action.Stage);
-                for (int i = 0; i < 40 && ash.Action.Active; i++)
+                for (int i = 0; i < 70 && ash.Action.Active; i++)
                 {
                     t.PlaceHero(ash.Pos - Vector2.UnitX * 38f);
                     t.Step();
@@ -2182,8 +2198,8 @@ public sealed class BossAct1Tests
                 Assert.Equal(before, shots.Count);
                 continue;
             }
-            Assert.True(waves[0] > 11);
-            for (int i = 1; i < waves.Count; i++) Assert.InRange(waves[i] - waves[i - 1], 10, 11);
+            Assert.True(waves[0] > 12);
+            for (int i = 1; i < waves.Count; i++) Assert.Equal(12, waves[i] - waves[i - 1]);
             Assert.All(shots.Skip(before), p => Assert.True(Vector2.Distance(p.Pos, t.Hero.Pos) >= 48f));
         }
     }
@@ -2193,7 +2209,7 @@ public sealed class BossAct1Tests
     [InlineData("blackash", "piercing_shot", 1)]
     [InlineData("blackash", "volley", 15)]
     [InlineData("blackash", "fire_fan", 5)]
-    [InlineData("blackash", "blazing_volley", 24)]
+    [InlineData("blackash", "blazing_volley", 28)]
     public void Only_committed_shots_keep_the_warned_aim_on_lost_sight(string id, string pattern, int count)
     {
         foreach (bool hidden in new[] { false, true })
@@ -2201,9 +2217,8 @@ public sealed class BossAct1Tests
             var t = World();
             float distance = pattern == "belly_spray" ? 80 : 230;
             var enemy = Spawn(t, id, t.Hero.Pos + new Vector2(distance, 0), SpawnSource.Miniboss);
-            if (pattern == "blazing_volley") enemy.Hp = enemy.MaxHp * .29f;
-            for (int i = 0; i < 900 && BossWarningArt.Current(enemy)?.Def.Id != pattern; i++) t.Step();
-            Assert.Equal(pattern, BossWarningArt.Current(enemy)?.Def.Id);
+            if (pattern == "blazing_volley") Enrage(t, enemy);
+            BossKit.Ready(t, enemy, pattern);
             var marks = new List<BossMark>();
             BossWarningArt.Collect(t.World, enemy, marks);
             Assert.NotEmpty(marks);
@@ -2270,8 +2285,8 @@ public sealed class BossAct1Tests
         var locked = Assert.Single(t.World.Presentation.Cues.AsSpan().ToArray(), c => c.Kind == CueKind.IsellaLock);
         var draw = Assert.Single(t.World.Presentation.Cues.AsSpan().ToArray(), c => c.Kind == CueKind.IsellaDraw);
         Assert.Equal(ash.Id, draw.Source);
-        Assert.InRange(locked.Tick - draw.Tick, 56, 58);
-        Assert.InRange(t.World.Tick - locked.Tick, 2, 5);
+        Assert.InRange(locked.Tick - draw.Tick, 54, 56);
+        Assert.InRange(t.World.Tick - locked.Tick, 2, 7);
         Assert.InRange(charged.Progress, .85f, 1f);
         var aim = Vector2.Normalize(charged.To - charged.From);
         Assert.True(Vector2.Dot(aim, Vector2.Normalize(target - ash.Pos)) > .999f);
@@ -2325,33 +2340,72 @@ public sealed class BossAct1Tests
     }
 
     [Fact]
-    public void Blackash_does_not_lose_the_first_summon_when_frenzy_interrupts_it()
+    public void Blackash_raises_the_dead_before_and_again_when_frenzy_begins()
     {
         var t = World();
+        t.Hero.Hp = t.Hero.MaxHp = 10000;
         var ash = Spawn(t, "blackash", t.Hero.Pos + new Vector2(240, 0), SpawnSource.Miniboss);
-        ash.Hp = ash.MaxHp * .56f;
+        ash.Hp = ash.MaxHp * .7f;
         t.Step(2);
-        Assert.Equal("raise_60", BossWarningArt.Current(ash)?.Def.Id);
-        ash.Hp = ash.MaxHp * .28f;
-        for (int i = 0; i < 190 && Summoned(t, ash) < 8; i++) t.Step();
-        Assert.Equal(8, Summoned(t, ash));
+        Assert.Equal("raise_75", BossWarningArt.Current(ash)?.Def.Id);
+        Assert.True(BossKit.StepUntil(t, () => Summoned(t, ash) > 0, 60));
+        Assert.Equal(4, Summoned(t, ash));
+        Enrage(t, ash);
+        Assert.InRange(Summoned(t, ash), 5, 8);   // 먼저 나온 시체는 그사이 터졌을 수 있다
+    }
+
+    /// <summary>한 방에 절반 아래로 떨어져 첫 소환이 끊겨도 광란의 폭발이 시체를 깨운다.</summary>
+    [Fact]
+    public void Blackash_still_raises_the_dead_when_frenzy_interrupts_the_first_summon()
+    {
+        var t = World();
+        t.Hero.Hp = t.Hero.MaxHp = 10000;
+        var ash = Spawn(t, "blackash", t.Hero.Pos + new Vector2(240, 0), SpawnSource.Miniboss);
+        ash.Hp = ash.MaxHp * .7f;
+        t.Step(2);
+        Assert.Equal("raise_75", BossWarningArt.Current(ash)?.Def.Id);
+        Assert.Equal(0, Summoned(t, ash));
+        Enrage(t, ash);
+        Assert.Equal(4, Summoned(t, ash));
+    }
+
+    /// <summary>광란은 다치지 않는 동안 힘을 모아 터진다. 가까우면 폭발과 바닥의 불에, 멀면 사방으로 퍼지는 화살에 닿는다.</summary>
+    [Fact]
+    public void Blackash_frenzy_bursts_once_while_she_cannot_be_hurt()
+    {
+        var t = World();
+        t.Hero.Hp = t.Hero.MaxHp = 10000;
+        var ash = Spawn(t, "blackash", t.Hero.Pos + new Vector2(80, 0), SpawnSource.Miniboss);
+        ash.Hp = ash.MaxHp * .49f;
+        Assert.True(BossKit.StepUntil(t, () => BossWarningArt.Current(ash)?.Def.Id == "frenzy", 30));
+        Assert.True(BossKit.StepUntil(t, () => ash.Action.Stage > 0, 90));
+        Assert.True(ash.InvulnUntilTick > t.World.Tick);
+        Assert.True(t.Hero.Hp < t.Hero.MaxHp);
+        Assert.Single(Rec(t).Projectiles, p => p.Def.Id == "pj_ember_ring");
+        var arrows = Rec(t).Projectiles.Where(p => p.Def.Id == "pj_ash_arrow").ToList();
+        Assert.InRange(arrows.Count, 16, 20);   // 주인공 코앞에는 화살을 만들지 않는다
+        Assert.True(BossKit.StepUntil(t, () => !ash.Action.Active, 120));
+        t.Step(900);
+        Assert.Single(Rec(t).Projectiles, p => p.Def.Id == "pj_ember_ring");
     }
 
     [Fact]
-    public void Blackash_frenzy_fires_six_waves_of_four()
+    public void Blackash_frenzy_fires_seven_waves_of_four()
     {
         var t = World();
-        var ash = Spawn(t, "blackash", t.Hero.Pos + new Vector2(250, 0), SpawnSource.Miniboss);
-        ash.Hp = ash.MaxHp * .29f;
         t.Hero.Hp = t.Hero.MaxHp = 10000;
-        var waves = 0;
-        for (int i = 0; i < 900 && waves < 6; i++)
+        var ash = Spawn(t, "blackash", t.Hero.Pos + new Vector2(250, 0), SpawnSource.Miniboss);
+        Enrage(t, ash);
+        t.PlaceHero(ash.Pos - Vector2.UnitX * 130f);
+        BossKit.Ready(t, ash, "blazing_volley");
+        var waves = new List<int>();
+        for (int i = 0; i < 240 && ash.Action.Active; i++)
         {
             var before = Rec(t).Projectiles.Count;
             t.Step();
-            if (Rec(t).Projectiles.Count - before == 4) waves++;
+            if (Rec(t).Projectiles.Count > before) waves.Add(Rec(t).Projectiles.Count - before);
         }
-        Assert.Equal(6, waves);
+        Assert.Equal(Enumerable.Repeat(4, 7), waves);
     }
 
     [Fact]
@@ -2393,19 +2447,28 @@ public sealed class BossAct1Tests
         var def = Defs.Enemies.Get("blackash");
         Assert.True(def.Patterns.Single(p => p.Id == "fire_fan").ClearSight);
         Assert.True(def.Patterns.Single(p => p.Id == "fire_rain").ClearSight);
-        Assert.False(def.Patterns.Single(p => p.Id == "raise_60").ClearSight);
+        Assert.False(def.Patterns.Single(p => p.Id == "raise_75").ClearSight);
     }
 
     [Fact]
-    public void Blackash_kites_inside_band_220_320()
+    public void Blackash_kites_inside_band_220_320_and_presses_close_in_frenzy()
     {
-        var t = World();
-        var ash = Spawn(t, "blackash", t.Hero.Pos + new Vector2(120f, 0f), SpawnSource.Miniboss);
-        var far = Spawn(t, "blackash", t.Hero.Pos + new Vector2(-500f, 0f), SpawnSource.Miniboss);
-        // 부채·불비(독점 행동) 사이사이 kite: 가까운 쪽은 띠 쪽으로 물러나고 먼 쪽은 다가온다(6초)
-        t.Step(6 * 60);
-        Assert.InRange(Vector2.Distance(ash.Pos, t.Hero.Pos), 200f, 340f);
-        Assert.InRange(Vector2.Distance(far.Pos, t.Hero.Pos), 200f, 499f);
+        foreach (bool enraged in new[] { false, true })
+        {
+            var t = World();
+            t.Hero.Hp = t.Hero.MaxHp = 100000;
+            var ash = Spawn(t, "blackash", t.Hero.Pos + new Vector2(120f, 0f), SpawnSource.Miniboss);
+            var far = Spawn(t, "blackash", t.Hero.Pos + new Vector2(-400f, 0f), SpawnSource.Miniboss);
+            if (enraged) Enrage(t, ash, far);
+            // 공격을 쉬게 하고 걸음만 본다. 가까운 쪽은 띠 쪽으로 물러나고 먼 쪽은 다가온다.
+            foreach (var e in new[] { ash, far })
+                foreach (int i in e.Kit.Abilities[e.PhaseIdx]) e.Parts[i].Cooldown = 1000f;
+            t.Step(8 * 60);
+            // 화살은 주인공 코앞 48px 안에서 생기지 않는다. 바짝 붙어도 쏠 자리(68px)는 남긴다.
+            var (near, wide) = enraged ? (68f, 160f) : (200f, 340f);
+            Assert.InRange(Vector2.Distance(ash.Pos, t.Hero.Pos), near, wide);
+            Assert.InRange(Vector2.Distance(far.Pos, t.Hero.Pos), near, wide);
+        }
     }
 
     [Fact]

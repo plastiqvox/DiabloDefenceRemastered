@@ -16,6 +16,9 @@ if (args is ["--arken-combo", var comboWork, var comboDir, var comboTable])
 if (args is ["--morden-body", var bodyWork, var bodyOrder, var bodyDir])
     return MordenBodyPack.Build(bodyWork, bodyOrder, bodyDir);
 
+if (args is ["--isella-body", var isellaWork, var isellaOrder, var isellaDir])
+    return MordenBodyPack.Build(isellaWork, isellaOrder, isellaDir, DiabloDefenceRemastered.Core.Art.CryptSheet.Isella);
+
 if (args is ["--bone-combo", var boneFrames, var boneTables, var boneDir, var boneTable])
     return BoneComboPack.Build(boneFrames, boneTables, boneDir, boneTable);
 

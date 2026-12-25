@@ -3,11 +3,11 @@ using DiabloDefenceRemastered.Core.Sim.Enemies.Parts;
 namespace DiabloDefenceRemastered.Core.Art;
 
 // 기존 자세 번호는 유지한다. First 이상은 PackOssuaryMotion의 추가 시트에서 읽는다.
-// 추가 시트의 앞 25자세는 예전 모르덴의 것이라 건너뛴다. 지금 모르덴은 MordenBody 를 쓴다.
+// 추가 시트의 앞 25자세는 예전 모르덴, 다음 6자세는 예전 이셀라의 것이라 건너뛴다. 지금은 MordenBody 와 IsellaBody 를 쓴다.
 public static class OssuaryMotion
 {
     public const int First = 31;
-    private const int Leap = First + 25, Blade = Leap + 6, Roll = Blade + 6, Jump = Roll + 7;
+    private const int Blade = First + 31, Roll = Blade + 6, Jump = Roll + 7;
 
     public static int Stab(float t) => t switch
     {
@@ -28,16 +28,4 @@ public static class OssuaryMotion
     };
 
     public static int Air(int step) => step switch { 1 => Jump, 2 => Jump + 1, 5 => Jump + 2, _ => -1 };
-
-    // 준비와 비행은 서로 다른 시계를 쓴다. 시야가 막혀 발사하지 못한 경우 시위를 놓지 않는다.
-    public static int Backstep(bool preparing, float t, bool fired)
-    {
-        if (preparing) return t < .23f ? Leap : 8;
-        return (t / RetreatShot.Duration) switch
-        {
-            < .13f => Leap + 1, < .26f => 9, < .39f => Leap + 2,
-            < .65f => fired ? 11 : 10, < .78f => Leap + 3,
-            < .91f => Leap + 4, _ => Leap + 5
-        };
-    }
 }
