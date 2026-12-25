@@ -41,6 +41,7 @@
 | 문서 | 내용 |
 |---|---|
 | [docs/gdd.md](docs/gdd.md) | 기획서 — 게임 규칙과 그렇게 정한 이유. 지금 들어 있는 것은 14절 |
+| [docs/story.md](docs/story.md) | 이야기 초안 — 아직 게임에 들어가지 않음 |
 | [docs/architecture.md](docs/architecture.md) | 설계서 — 코드 구조와 형식 |
 | [docs/brief.md](docs/brief.md) | 처음 요구사항, 원작 분석, 그림 자원 표 |
 | [docs/skill-icon-art.md](docs/skill-icon-art.md) | 주문·패시브 아이콘 만드는 방법 |
