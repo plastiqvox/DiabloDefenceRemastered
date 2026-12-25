@@ -69,6 +69,8 @@ public sealed class CryptSheet(string file, int width, int height, int ground, i
 
     // 도끼 해골의 원투쓰리. 1/30초마다 한 장씩 모두 있어 중간 자세가 없다. 늘 여러 마리가 나오므로 압축된 채로 올린다. 장 번호는 BoneAxe 가 정한다.
     public static readonly CryptSheet BoneCombo = new("own/monsters/bone_combo.bc3", 528, 528, 372, 3, 78);
+    // 좀비의 공격과 쓰러진 뒤의 몸. 1/30초마다 한 장씩 모두 있어 중간 자세가 없다. 장 번호는 ZombieBody 가 정한다.
+    public static readonly CryptSheet Zombie = new("own/monsters/zombie_body.bc3", 528, 528, 372, 3, ZombieBody.Frames);
     public static readonly CryptSheet Bone = Rise("own/monsters/bone_react.png");
     public static readonly CryptSheet Flesh = Rise("own/monsters/flesh_react.png");
 }

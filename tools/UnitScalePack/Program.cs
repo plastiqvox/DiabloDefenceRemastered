@@ -19,6 +19,9 @@ if (args is ["--morden-body", var bodyWork, var bodyOrder, var bodyDir])
 if (args is ["--bone-combo", var boneFrames, var boneTables, var boneDir, var boneTable])
     return BoneComboPack.Build(boneFrames, boneTables, boneDir, boneTable);
 
+if (args is ["--zombie-body", var zombieFrames, var zombieTable, var zombieDir, var zombieCode])
+    return ZombieBodyPack.Build(zombieFrames, zombieTable, zombieDir, zombieCode);
+
 if (args is ["--crypt-cadence", var workDir, var targetDir])
     return CryptCadencePack.Build(workDir, targetDir);
 

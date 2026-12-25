@@ -45,6 +45,10 @@ public sealed partial class Enemy
     public Vector2[]? VomitAims;
     /// <summary>바닥 틈에서 태어난 적의 일정. 기본값이면 해당 없음.</summary>
     public CrawlClock Crawl;
+    /// <summary>한 번 쓰러져 엎드린 채 기는 몸(<see cref="Enemies.Parts.ZombieMaul"/>). 다음에 체력이 다하면 숨진다.</summary>
+    public bool Downed;
+    /// <summary>기는 팔을 젓는 박자(0~1 = 한 바퀴).</summary>
+    public float Haul;
     /// <summary>입장(<see cref="LifeState.Entering"/>)의 목표 진입점(월드 px).</summary>
     public Vector2 EntryTarget;
     /// <summary>호위 대형을 푸는 주인공 거리(escort <c>break_range</c>).</summary>
@@ -106,6 +110,8 @@ public sealed partial class Enemy
         Egg = default;
         VomitAims = null;
         Crawl = default;
+        Downed = false;
+        Haul = 0f;
         EntryTarget = Vector2.Zero;
         FollowBreak = 0f;
         BaseMoveSpeed = 0f;

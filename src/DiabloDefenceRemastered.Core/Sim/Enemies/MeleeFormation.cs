@@ -24,7 +24,8 @@ internal sealed class MeleeFormation
             if (e.Kit is not { GroupMeleeSlot: >= 0 } kit) continue;
             e.WaitForTurn = false;
             e.GroupMove = null;
-            if (!e.IsTargetable || e.SpawnTick >= w.Tick || e.WakeTick > w.Tick || e.Stunned ||
+            // 엎드려 기는 좀비는 차례도 자리도 다투지 않는다.
+            if (e.Downed || !e.IsTargetable || e.SpawnTick >= w.Tick || e.WakeTick > w.Tick || e.Stunned ||
                 e.Order.Kind is not (OrderKind.None or OrderKind.Rush) || Vector2.DistanceSquared(e.Pos, hero) > Radius * Radius) continue;
             var ctx = new EnemyCtx(w, e);
             if (ctx.Decoy is not null || !w.Nav.ProjectileLineClear(e.Pos, hero)) continue;
@@ -74,10 +75,10 @@ internal sealed class MeleeFormation
                     Vector2.Dot(offset, front) > 18f && MathF.Abs(Vector2.Dot(offset, side)) < 33f)
                 {
                     var flank = Vector2.Dot(offset, side) < 0f ? -side : side;
-                    // 잡기 차례에는 방패 옆으로 돌아 실제 잡기 사거리까지 들어간다.
-                    bool grab = e.Parts[e.Kit.GroupMeleeSlot].Counter > 0;
-                    var via = hero + front * (grab ? 5f : 16f);
-                    float width = grab ? 30f : 43f;
+                    // 덮칠 수 없을 때는 방패 옆으로 돌아 후려칠 팔이 닿는 데까지 들어간다.
+                    bool close = !Parts.ZombieMaul.CanLunge(w, e.Parts[e.Kit.GroupMeleeSlot]);
+                    var via = hero + front * (close ? 5f : 16f);
+                    float width = close ? 30f : 43f;
                     if (TryFlank(w, e, via + flank * width) || TryFlank(w, e, via - flank * width))
                     {
                         flanking = true;

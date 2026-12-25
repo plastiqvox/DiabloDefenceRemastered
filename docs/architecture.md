@@ -3319,11 +3319,17 @@ public sealed class ShopState
   - 감아 드는 동안(`Aiming`) 상대가 `Lost`보다 멀면 `ActionState.Sub`를 `Lowering`으로 바꾼다. 그때부터 `T`는 도끼를 내리는 그림의 시각이고, 이미 그은 궤적이 마저 사그라들도록 연타의 시각은 `DashLength`가 잇는다. 이어 붙일 장은 몸이 가장 비슷한 장이다(1타 뒤에는 64장부터 일어서고, 2타 뒤에는 든 길을 되짚어 내린다). 쿨은 도끼를 내리기 시작할 때부터 다시 센다.
   - 궤적은 `GraveSweep.AddAxe`가 같은 표로 띠를 만든다. 쇳빛 자국은 더해 그리고, 굴절은 `GraveSweep.DrawBend`가 꼭짓점 색에 미는 방향을 담아 `Distortion`의 왜곡 지도에 더한다(`Apply`의 `more`). 굴절이 자국보다 1.5배 오래 남는다.
   - 조각·동작 모형·최종 장은 `G:/Workspace/art-previews/DiabloDefenceRemastered/skeleton-combo-1225/`에 있다. 포장은 `tools/UnitScalePack/README.md`의 "도끼 해골의 3연타"를 본다.
+- **좀비의 공격**(2026-12-25): `chase_melee`의 `maul`이 있으면 `ZombieMaul`이 후려치기·덮치기·낚아채기를 고르고 돌린다. 이때 `cooldown`은 한 동작이 끝난 뒤 쉬는 시간이다. `flail`·`catch`·`bite`·`snatch`는 피해 배율, `crawl_hp`는 쓰러진 뒤 남는 체력의 비율, `crawl_speed`는 기는 속도, `overkill`은 다시 일어나지 못할 만큼 넘게 맞은 피해의 비율이다. 어느 동작인지는 `ActionState.Sub`(`ZombieMove`)에 있다.
+  - 몸은 `CryptSheet.Zombie`(`own/monsters/zombie_body.bc3`, 8페이지, 그래픽 메모리 약 114MB) 408장 × 5방향을 1/30초마다 넘기고 나머지 세 방향은 반전한다. 걷기와 대기는 기존 시트를 쓴다. `ZombieBody`가 장을 고르고, `ZombieBodyTable`에는 1/60초마다 나아간 거리와 두 손·오른 팔꿈치·입·가슴의 3D 자리가 있다. 걸음, 충돌, 그림이 모두 이 표를 읽는다. `ArmTouches`는 두 틱 사이를 넷으로 나눠 팔꿈치에서 손끝까지를 바닥으로 내려 주인공의 원과 견준다.
+  - `DamageResolveSystem`은 체력이 다한 적에게 `ZombieMaul.TryTopple`을 먼저 묻는다. 참이면 `Enemy.Downed`가 서고 적은 그대로 살아 있어 `EnemyKilled`·보상·시체가 생기지 않는다. 소리는 `EnemyToppled`가 죽는 소리를 그대로 낸다. 얼었거나 `shatter_kill` 무기로 다했으면 묻지 않거나 거절한다.
+  - 기는 몸의 그림은 시간이 아니라 실제로 나아간 거리(`Enemy.Haul`, 팔 한 바퀴에 40px)로 넘긴다. 팔을 당길 때만 나아가므로 짚은 손이 미끄러지지 않는다. 기던 몸이 숨지면 `CorpseSpawned`의 `PoseFrom`·`PoseTo`가 엎드린 시체의 장을 넘기고, 얼어 깨지거나 숯이 되는 연출도 그 장을 쓴다. 끌린 핏자국은 다른 바닥 자국을 밀어내지 않게 `FloorMarks.Drags`에 따로 둔다.
+  - 죽은 척하는 몸(`ZombieMaul.Feigning`)은 공포에 달아나지 않고, 포위 순서와 궁수의 퇴로 견제에서 전열로 치지 않는다.
+  - 조각·동작 모형·최종 장은 `G:/Workspace/art-previews/DiabloDefenceRemastered/zombie-maul-1225/`에 있다. 포장은 `tools/UnitScalePack/README.md`의 "좀비의 공격"을 본다.
 - **압축 그림 `.bc3`**(`BlockImage`): 그래픽 카드가 압축된 채로 읽는 DXT5 블록(알파를 미리 곱함)을 바이트 자리별로 모아 Brotli로 묶은 파일이다. 시트 정의의 파일 이름이 `.bc3`이면 `TextureStore`가 풀어서 `SurfaceFormat.Dxt5`로 올린다. 모르덴 시트는 그래픽 메모리가 617MB에서 157MB로, 저장소 파일이 275MB에서 53MB로 줄었다. 폭과 높이가 4의 배수여야 하고, 어두운 영역의 색 단계가 조금 거칠어지므로 새 시트에 쓸 때는 게임 화면에서 PNG 판과 견준다.
 - 이셀라 도약 사격의 기본 원화는 4자세 × 8방향이다. `tools/PackBossMoves.ps1`에 `G:/Workspace/art-previews/DiabloDefenceRemastered/boss-six-1797663855038/`를 `-Source`, `src/DiabloDefenceRemastered/OwnAssets/bosses/boss_moves.png`를 `-Output`으로 전달한다. 384px 칸의 발 기준점은 (192, 330)이다.
 - `tools/PackOssuaryMotion.ps1 -Source G:/Workspace/art-previews/DiabloDefenceRemastered/motion-six-1797676100109`로 중간 자세 47개를 8방향으로 묶어 `OwnAssets/monsters/ossuary_motion.png`에 저장한다. 2배 그림을 19열로 배치하며 칸 크기는 208×204, 발 기준점은 (104, 170)이다. `OssuaryMotion.First`부터 이 시트를 사용한다.
 - 기존 공격·기절 시간에 맞춰 구울 벽 충돌과 기상은 12장, 공중 도약은 5장, 해골 궁수 단검과 이셀라 도약 사격은 각각 10장으로 재생한다. 불타는 해골은 사망 마지막 장과 이후 시체에 같은 방향별 위치 보정을 적용한다.
-- `tools/PackOssuaryCadence.ps1 -Source G:/Workspace/art-previews/DiabloDefenceRemastered/motion-rate-1797677528209`는 원화와 `registration.json`의 칸·발 기준점·배율·색상으로 `OwnAssets/monsters/ossuary_heavy.png`와 `ossuary_stride.png`를 만든다. 무덤지기 내려찍기와 투척 각 11장, 모르덴 기상 9장을 첫 시트에 넣는다. 비탄의 신부 발사 9장과 좀비 붙잡기 7장은 두 번째 시트에 넣는다. 두 시트는 16열이며 정면부터 후면까지 다섯 방향을 그리고 대각선과 측면은 발 축을 기준으로 반전한다.
+- `tools/PackOssuaryCadence.ps1 -Source G:/Workspace/art-previews/DiabloDefenceRemastered/motion-rate-1797677528209`는 원화와 `registration.json`의 칸·발 기준점·배율·색상으로 `OwnAssets/monsters/ossuary_heavy.png`와 `ossuary_stride.png`를 만든다. 무덤지기 내려찍기와 투척 각 11장, 모르덴 기상 9장을 첫 시트에 넣는다. 비탄의 신부 발사 9장과 좀비 붙잡기 7장은 두 번째 시트에 넣는다. 좀비 붙잡기는 `grab_every`를 쓰는 적이 없어져 게임에는 나오지 않는다(2026-12-25). 두 시트는 16열이며 정면부터 후면까지 다섯 방향을 그리고 대각선과 측면은 발 축을 기준으로 반전한다.
 - 신부·좀비·이셀라·아르켄의 이동은 기존 보행·부유 시트만 사용하고, 무덤지기는 기존 보행 5장과 그 사이를 계산한 5장(아래 `ossuary_idle`)을 쓴다. 서로 다른 원화를 매 프레임 교차하면 몸통과 발 접지가 흔들린다. 공격과 기상은 한 묶음의 자세를 순서대로 재생한다. `OssuaryCadence`는 내려찍기 7번째, 투척 8번째, 신부 발사 6번째, 좀비 붙잡기 4번째 자세를 실제 판정 시점에 맞춘다. 모르덴은 기상 9장 뒤에 대기로 돌아간다.
 - `OwnAssets/monsters/ossuary_idle`(2026-12-22, 2페이지, `tools/UnitScalePack --idle`)은 해골·방패 해골·좀비·무덤지기의 대기 각 10장과 무덤지기 걷기 10장이다. 새 원화가 아니라 기존 시트에서 계산한다. 대기는 첫 장을 발은 고정한 채 휘어 만들고, 걷기는 이웃한 두 장의 움직임을 따라 중간 자세를 만든다(`Tween`). 두 장을 맞춘 결과가 1% 넘게 어긋나면 팔다리가 겹쳐 보이므로 앞 장의 다리를 그대로 두고 몸통만 반 걸음 옮긴다(25짝 중 11짝). 공격·사망·다른 걷기는 기존 시트를 그대로 읽는다. 납골당의 그림 메모리는 약 29MB(3%) 늘었다.
 - 적의 독늪, 예고 폭발, 자폭은 피해 발생 시점에 `ProjectileLineClear`로 벽과 기둥을 검사한다. 선형 폭발은 선분 위에서 주인공과 가장 가까운 지점을 기준으로 삼는다.
@@ -3695,6 +3701,7 @@ public readonly record struct CueEvent(int Tick, CueKind Kind, Vector2 Pos, IDef
 | `EnemyAttack` / `EnemySpecial` | WP4 `EnemyThink`(능력·패턴이 `attack`·`special` 클립을 시작할 때) | `EnemyDef` | `enemies.<id>` → 없으면 `sprite_sets.<묶음>` 의 `attack`/`special` | monster(보스면 boss) |
 | `EnemyHit` | WP3 `DamageResolve`(적에게 실제로 들어간 피해) | `EnemyDef` | 같음, `hit` | monster_hit |
 | `EnemyWindup` | 휘두르는 소리를 스스로 늦춰 내는 패턴(아르켄 3연타)이 시작할 때. 대사만 듣는다. `EnemyAttack`은 실제로 휘두르는 순간에 따로 낸다 | `EnemyDef` | 없음 | — |
+| `EnemyToppled` | 좀비가 죽지 않고 쓰러질 때. 정말 죽은 줄 알게 죽는 소리를 낸다 | `EnemyDef` | `enemies.<id>` → 없으면 `sprite_sets.<묶음>` 의 `death` | monster |
 | `EggHit` | 같음(깨지 않은 알이 맞고 버팀. 터뜨린 타격은 `EggBurst`만) | `EnemyDef` | `ui.egg_hit` | monster |
 | `ProjectileReleased` | 아이스 볼트 개별 발사·프로즌 오브 비행 중 파편 방출 | `ProjectileDef` | `projectiles.<id>.fire` | weapon_fire |
 | `ProjectileBounced` | 아이스 블라스트 첫 착지 | `ProjectileDef` | `projectiles.<id>.bounce` | weapon_hit |

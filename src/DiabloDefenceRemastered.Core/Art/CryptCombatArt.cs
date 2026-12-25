@@ -71,6 +71,8 @@ public static class CryptCombatArt
 
         if (a.Active && e.Kit.Part(e.PhaseIdx, a.PartIndex) is ChaseMelee { Combo: true })
             return new(CryptSheet.BoneCombo, BoneAxe.Frame(a.T), a.Dir);
+        if (e.Downed || (a.Active && e.Kit.Part(e.PhaseIdx, a.PartIndex) is ChaseMelee { Maul: not null }))
+            return new(CryptSheet.Zombie, ZombieBody.Frame(e), a.Active ? a.Dir : e.Facing);
         if (a.Active || e.FrozenTime > 0 || e.InEgg) return default;
         var body = e.Def.Id switch
         {

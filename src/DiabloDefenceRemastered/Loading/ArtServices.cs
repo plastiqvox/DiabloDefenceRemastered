@@ -170,6 +170,7 @@ public sealed class ArtServices : IArtServices, IDisposable
             AddCombat(CryptSheet.Bone);
             AddCombat(CryptSheet.BoneCombo);
             AddCombat(CryptSheet.Flesh);
+            AddCombat(CryptSheet.Zombie);
             if (Has("skeleton_king"))
             {
                 AddCombat(CryptSheet.King);

@@ -166,8 +166,8 @@ public sealed class EnemyThinkSystem : ISimSystem
 
         var hunting = world.Room is { Phase: RoomPhase.Cleanup } && e.Def.Rank == DefRank.Normal;
 
-        // 4 공포
-        if (e.Order.Kind == OrderKind.Flee)
+        // 4 공포. 죽은 척하는 몸은 달아나지 않는다.
+        if (e.Order.Kind == OrderKind.Flee && !ZombieMaul.Feigning(e))
         {
             if (hunting || world.Tick >= e.Order.UntilTick) e.Order = default;
             else
@@ -358,6 +358,7 @@ public sealed class EnemyThinkSystem : ISimSystem
         var speedPct = e.AffixSpeedPct + ctx.BuffPct(EnemyStatKey.SpeedPct);
         var baseSpeed = e.PhaseSpeed > 0f ? e.PhaseSpeed * (EnemyFactory.RankOf(w, e.Rank)?.Speed ?? 1f) : e.BaseMoveSpeed;
         e.MoveSpeed = MathF.Max(0f, baseSpeed * (1f + speedPct) * e.EnrageSpeedMul);
+        if (e.Downed && !e.Action.Active) e.MoveSpeed *= ZombieMaul.Haul(e, moving);
 
         // 바라보는 방향
         var face = e.Action.Active ? e.Action.Dir : e.Intent.Kind switch

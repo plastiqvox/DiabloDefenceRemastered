@@ -146,7 +146,8 @@ internal sealed class PackTactics
             bool pressing = ally.Def.Id switch
             {
                 "skeleton_guard" => !ally.GuardBroken || ally.Action.Active,
-                "skeleton" or "zombie" => ally.Action.Active,
+                "skeleton" => ally.Action.Active,
+                "zombie" => ally.Action.Active && !ZombieMaul.Feigning(ally),
                 "burning_dead" => ally.Igniting,
                 "ghoul" => ally.Action.Active && ally.Action.Stage < 2,
                 "gravedigger" => ally.Action.Active && ally.Action.Stage != Gravedigger.Dig,

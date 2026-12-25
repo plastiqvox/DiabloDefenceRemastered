@@ -30,6 +30,8 @@ public sealed record ChaseMeleeParams
     public int? EventFrame { get; init; }
     /// <summary>있으면 한 번 휘두르는 대신 도끼 3연타(<see cref="AxeCombo"/>)를 한다. 이때 cooldown 은 연타가 끝난 뒤 쉬는 시간이다.</summary>
     public AxeComboParams? Combo { get; init; }
+    /// <summary>있으면 좀비의 공격(<see cref="ZombieMaul"/>)을 한다. 이때 cooldown 은 한 동작이 끝난 뒤 쉬는 시간이다.</summary>
+    public ZombieMaulParams? Maul { get; init; }
 }
 
 /// <summary>추적·근접(기획 8.1·8.3): 사거리 안이면 멈춰 공격 클립, 타격 프레임에 아직 사거리 + 10 안이면 피해. 쿨은 공격 시작부터.</summary>
@@ -46,12 +48,19 @@ public sealed class ChaseMelee(ChaseMeleeParams p) : IAbilityPart, IPositioningP
     private readonly AxeCombo? _combo = p.Combo is { } combo ? new(combo, p.Damage) : null;
     /// <summary>도끼 3연타를 하는 부품인지. 그림도 같은 시각표(<see cref="Art.BoneAxe"/>)를 읽는다.</summary>
     public bool Combo => _combo is not null;
+    /// <summary>좀비의 공격을 하는 부품이면 그것. 그림도 같은 표(<see cref="Art.ZombieBody"/>)를 읽는다.</summary>
+    public ZombieMaul? Maul { get; } = p.Maul is { } maul ? new(maul, p.Damage) : null;
 
     private bool InReach(in EnemyCtx ctx) => ctx.DistToHero <= ctx.Contact + p.Reach &&
         ctx.World.Nav.ProjectileLineClear(ctx.Self.Pos, ctx.HeroPos);
 
     public bool TryPosition(in EnemyCtx ctx, ref PartSlot slot, out MoveIntent intent)
     {
+        if (ctx.Self.Downed)
+        {
+            intent = MoveIntent.Hold;
+            return ctx.DistToHero <= ctx.Contact + 4f;
+        }
         if (p.Coordinate && ctx.Self.GroupMove is { } move)
         {
             intent = move;
@@ -63,7 +72,14 @@ public sealed class ChaseMelee(ChaseMeleeParams p) : IAbilityPart, IPositioningP
 
     public bool TryBegin(in EnemyCtx ctx, ref PartSlot slot, ref ActionState action)
     {
-        if (slot.Cooldown > 0f || (p.Coordinate && ctx.Self.WaitForTurn) || !(_combo?.InReach(ctx) ?? InReach(ctx))) return false;
+        if (slot.Cooldown > 0f || (p.Coordinate && ctx.Self.WaitForTurn)) return false;
+        if (Maul is not null)
+        {
+            if (!Maul.TryBegin(ctx, ref slot, ref action)) return false;
+            if (p.Coordinate) ctx.Self.LastGroupAttack = action.BeginTick = ctx.Tick;
+            return true;
+        }
+        if (!(_combo?.InReach(ctx) ?? InReach(ctx))) return false;
         var cd = ctx.Cooldown(p.Cooldown);
         slot.Cooldown = cd;
         action.Dir = ctx.DirToHero;
@@ -82,6 +98,12 @@ public sealed class ChaseMelee(ChaseMeleeParams p) : IAbilityPart, IPositioningP
 
     public ActionStatus Tick(in EnemyCtx ctx, ref PartSlot slot, ref ActionState action)
     {
+        if (Maul is not null)
+        {
+            var state = Maul.Tick(ctx, ref action);
+            if (state == ActionStatus.Done && !ZombieMaul.Feigning(ctx.Self)) slot.Cooldown = ctx.Cooldown(p.Cooldown);
+            return state;
+        }
         if (_combo is not null)
         {
             bool swinging = action.Sub != AxeCombo.Lowering;

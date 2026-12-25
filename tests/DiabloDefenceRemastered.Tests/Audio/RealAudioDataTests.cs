@@ -755,6 +755,15 @@ public class RealAudioDataTests
         Assert.Equal(15, sound.Tick);
     }
 
+    [Fact]
+    public void Toppled_zombie_sounds_exactly_like_a_dead_one()
+    {
+        var router = new SoundRouter(RealAudioDefs());
+        Assert.True(router.TryCue(new CueEvent(15, CueKind.EnemyToppled, Vector2.UnitX, Sim.Wp4Data.Defs.Enemies.Get("zombie")), null, out var sound));
+        Assert.Equal("snd_d2_zombie_death", sound.Def.Id);
+        Assert.Equal(Vector2.UnitX, sound.Pos);
+    }
+
     [Theory]
     [InlineData("pj_ash_lance", "snd_isella_lance")]
     [InlineData("pj_ash_arrow", "snd_isella_volley")]

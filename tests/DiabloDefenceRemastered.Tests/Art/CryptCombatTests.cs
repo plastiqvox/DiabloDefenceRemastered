@@ -113,8 +113,8 @@ public sealed class CryptCombatTests
         Assert.Equal(3, At(0).Index);
         Assert.Null(At(10).Sheet);
         e.Action.PartIndex = 0;
-        // 도끼 해골의 연타만 전용 그림이 있다.
-        Assert.Same(id == "skeleton" ? CryptSheet.BoneCombo : null, At(0).Sheet);
+        // 도끼 해골의 연타와 좀비의 공격은 전용 그림이 있다.
+        Assert.Same(id == "skeleton" ? CryptSheet.BoneCombo : CryptSheet.Zombie, At(0).Sheet);
     }
 
     [Fact]

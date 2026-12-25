@@ -90,6 +90,11 @@ public sealed class FxSystem : IWorldBound
                     }
                     continue; // 떠다니는 망령은 바닥을 밟지 않는다.
                 }
+                if (enemy.Downed)
+                {
+                    if (enemy.IsAlive && enemy.Def.Bleeds) Marks.AddDrag(enemy.Id, enemy.Pos, now);
+                    continue; // 기는 몸은 발자국을 남기지 않는다.
+                }
                 if (enemy.IsAlive && enemy.LiftTime <= 0f && Vector2.DistanceSquared(hero.Pos, enemy.Pos) < 480f * 480f && !InBile(world, enemy.Pos))
                     Reactions.Walk(enemy.Id, enemy.PrevPos, enemy.Pos, stageTick);
             }

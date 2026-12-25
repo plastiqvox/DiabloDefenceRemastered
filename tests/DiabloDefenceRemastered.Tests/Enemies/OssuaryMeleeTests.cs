@@ -148,7 +148,6 @@ public sealed class OssuaryMeleeTests
 
     [Theory]
     [InlineData("skeleton_guard", 18)]
-    [InlineData("zombie", 6)]
     public void Sweep_reach_and_retreat_limit(string id, int extra)
     {
         foreach (int retreat in new[] { 10, 11 })
@@ -188,7 +187,6 @@ public sealed class OssuaryMeleeTests
 
     [Theory]
     [InlineData("skeleton_guard")]
-    [InlineData("zombie")]
     public void Sweep_locks_direction_and_hits_only_once_in_front(string id)
     {
         foreach (int side in new[] { -1, 1 })
@@ -204,32 +202,6 @@ public sealed class OssuaryMeleeTests
             Finish(ctx, attack, ref slot);
             Assert.Equal(side == 1 ? 1 : 0, t.World.Damage.Count);
         }
-    }
-
-    [Theory]
-    [InlineData(false, false)]
-    [InlineData(true, false)]
-    [InlineData(false, true)]
-    public void Second_zombie_strike_grabs_only_on_actual_hit(bool dodge, bool leave)
-    {
-        var t = Wp4Defs.World(Wp4Data.Defs, presentation: true);
-        var e = Wp4Defs.Spawn(t, "zombie", t.Hero.Pos - Vector2.UnitX * 20);
-        var ctx = new EnemyCtx(t.World, e);
-        var attack = Assert.IsType<ChaseMelee>(e.Def.Behaviors[0].Instance);
-        var slot = new PartSlot();
-        Assert.True(attack.TryBegin(ctx, ref slot, ref e.Action));
-        Finish(ctx, attack, ref slot);
-        Assert.Equal(DamageFlags.None, t.World.Damage.Requests[0].Flags & DamageFlags.Grab);
-        t.World.Damage.Clear();
-        slot.Cooldown = 0;
-        Assert.True(attack.TryBegin(ctx, ref slot, ref e.Action));
-        Assert.Equal(ClipKind.Special, e.Anim.Clip);
-        if (leave) t.Hero.Pos += Vector2.UnitX * 70;
-        if (dodge) t.Hero.BlinkInvulnTime = 1;
-        Finish(ctx, attack, ref slot);
-        new DamageResolveSystem().Tick(t.World);
-        Assert.Equal(!dodge && !leave, t.World.Presentation.Cues.AsSpan().ToArray().Any(c => c.Kind == CueKind.ZombieGrab));
-        Assert.Equal(dodge || leave ? 0f : 1.1f, t.Hero.GrabTime);
     }
 
     private static void Finish(EnemyCtx ctx, ChaseMelee attack, ref PartSlot slot)

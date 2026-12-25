@@ -83,6 +83,22 @@ DIR=<0~4> blender -b --factory-startup --python-exit-code 1 -P blade.py -- <tab 
 
 `blade.py`는 쥔 손과 날의 두 귀, 바닥에서 들린 높이, 가슴이 옮겨 간 만큼, 나아간 거리를 뽑는다. 도구는 이 값으로 `BoneAxeTable.cs`를 쓰고 시트를 `monsters/bone_combo`로 압축한다. 쪽마다 적는 PSNR은 34dB 안팎이 정상이다. 타격 시각을 바꾸면 `BoneAxe`의 `Blows`·`Winds`도 고친다. `near.py`는 연타를 멈출 때 이어 붙일 장을 찾는다.
 
+## 좀비의 공격 (2026-12-25)
+
+```sh
+W=G:/Workspace/art-previews/DiabloDefenceRemastered/zombie-maul-1225
+dotnet run --project tools/UnitScalePack -c Release -- --zombie-body $W/frames $W/tab.json src/DiabloDefenceRemastered/OwnAssets src/DiabloDefenceRemastered.Core/Art/ZombieBodyTable.cs
+```
+
+새로 그린 그림이 아니다. 좀비 원화(`withered-zombie-2026-12-17-bdd01651/source`)를 관절마다 오려 동작 모형(`model/moves.py`)에 맞춰 움직이고 Blender로 구웠다. `frames/<동작>/d<방향>_<장>.png`는 528×528 칸(논리 크기의 3배, 발 (264, 372))이고 동작은 `flail` 62, `lunge` 84, `miss` 62, `feign` 70, `crawl` 36, `snatch` 54, `snatch2` 10, `perish` 30장이다. 방향은 0(정면)부터 왼쪽으로 돌아 4(뒷면)까지 다섯이고 나머지 셋은 반전한다. 장 수나 순서를 바꾸면 `ZombieBody`의 구간과 `ZombieBodyPack`의 `Moves`를 함께 고친다. 쪽마다 적는 PSNR은 34~35dB가 정상이다.
+
+동작을 바꾸면 그림과 표를 함께 다시 만든다. 2,040장에 약 5분이 걸린다. Blender는 한 번에 넷까지만 띄운다. 더 띄우면 비디오 메모리 12GB가 차서 멈춘다.
+
+```sh
+sh $W/paint/all.sh <frames 폴더>
+TABLE=<tab.json> blender -b --factory-startup -P $W/model/zom.py -- . flail 2 1
+```
+
 ## 무덤지기
 
 `dotnet run --project tools/UnitScalePack -c Release -- --gravedigger <work> <output>`

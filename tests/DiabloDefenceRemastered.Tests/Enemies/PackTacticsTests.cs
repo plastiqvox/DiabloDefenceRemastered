@@ -110,19 +110,18 @@ public sealed class PackTacticsTests
     }
 
     [Fact]
-    public void Guard_keeps_the_front_while_grabbing_zombie_closes_to_the_side()
+    public void Guard_keeps_the_front_while_zombie_closes_to_the_side()
     {
         var t = Wp4Defs.World(Wp4Data.Defs);
         var guard = Spawn(t, "skeleton_guard", -40);
         guard.Parts[guard.Kit.GroupMeleeSlot].Cooldown = 2f;
         var zombie = Spawn(t, "zombie", -80);
-        zombie.Parts[zombie.Kit.GroupMeleeSlot].Counter = 1;
+        zombie.Parts[zombie.Kit.GroupMeleeSlot].Timer = 10f;   // 덮칠 수 없는 동안
         t.Step(2);
         Assert.Equal(MoveKind.Hold, guard.Intent.Kind);
         Assert.Equal(MoveKind.SeekPoint, zombie.Intent.Kind);
         Assert.InRange(Vector2.Distance(zombie.Intent.Point, t.Hero.Pos), 29, 34);
         Assert.True(BossKit.StepUntil(t, () => zombie.Action.Active, 120));
-        Assert.Equal(ClipKind.Special, zombie.Anim.Clip);
     }
 
     [Fact]
@@ -162,6 +161,20 @@ public sealed class PackTacticsTests
         Assert.True(BossKit.StepUntil(t, () => Wp4Defs.Spawner(t).Projectiles.Count > 0, 90));
         var arrow = Assert.Single(Wp4Defs.Spawner(t).Projectiles);
         Assert.True(Vector2.Dot(arrow.Dir, aim) > .999f);
+    }
+
+    [Fact]
+    public void Archers_do_not_lead_for_a_zombie_playing_dead()
+    {
+        var t = Wp4Defs.World(Wp4Data.Defs);
+        var zombie = Spawn(t, "zombie", -60);
+        zombie.Hp = 0f;
+        Assert.True(ZombieMaul.TryTopple(t.World, zombie));
+        var archer = Spawn(t, "skeleton_archer", -180);
+        t.World.Command = new PlayerCommand(Vector2.UnitY);
+        t.Step(2);
+        Assert.True(archer.Action.Active && ZombieMaul.Feigning(zombie));
+        Assert.InRange(archer.Action.Dir.Y, -.1f, .1f);
     }
 
     [Fact]

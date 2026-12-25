@@ -47,6 +47,11 @@ public sealed class EnemyModule : IGameModule
                 Positive(c, "combo.light", combo.Light);
                 Positive(c, "combo.heavy", combo.Heavy);
             }
+            if (p.Maul is { } maul)
+            {
+                Positive(c, "maul.crawl_speed", maul.CrawlSpeed);
+                if (maul.CrawlHp is <= 0f or > 1f) c.Error("maul.crawl_hp", "0 초과 1 이하여야 한다");
+            }
         });
         parts.Register<ShootProjectileParams>(B, "shoot_projectile", p => new ShootProjectile(p), (p, c) =>
         {

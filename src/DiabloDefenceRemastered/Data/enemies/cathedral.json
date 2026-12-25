@@ -21,7 +21,8 @@
     { "id": "zombie", "name": "좀비", "resist": { "fire": -0.25, "lightning": 0.25, "wind": 0.25 }, "tags": ["zombie", "undead"],
       "sprites": "set_flesh", "variant": "",
       "hp": 22, "speed": 45, "damage": 8, "armor": 1, "knockback_resist": 0.3, "xp": 4, "spawn_group": [1, 2], "movement": "flow", "drop_table": "dt_common",
-      "behaviors": [ { "id": "melee", "type": "chase_melee", "coordinate": true, "cooldown": 1.2, "sweep_degrees": 146, "grab_every": 2 } ] },
+      "behaviors": [ { "id": "melee", "type": "chase_melee", "coordinate": true, "cooldown": 1.2,
+                       "maul": { "flail": 1.0, "catch": 0.4, "bite": 0.7, "snatch": 0.7, "lunge_cooldown": 4.5, "crawl_hp": 0.4, "crawl_speed": 40, "overkill": 1.6 } } ] },
 
     { "id": "skeleton_archer", "bleeds": false, "name": "해골 궁수", "resist": { "fire": -0.25, "cold": 0.25, "poison": 0.5, "wind": -0.25 }, "tags": ["skeleton", "undead", "ranged"],
       "sprites": "set_archer_remaster", "variant": "",

@@ -39,11 +39,13 @@ public readonly record struct HitImpact(Vector2 Direction, float Height, float R
 /// <summary>
 /// 적 시체(죽음 애니메이션). 그 순간의 색조·알파·발광을 복사해 간다. Culled 는 내지 않는다.
 /// <paramref name="Id"/> 는 살아 있을 때의 자세를 이어받을 때, <paramref name="Egg"/> 는 깨기 전에 터진 알인지.
+/// 0 이상인 <paramref name="PoseFrom"/>·<paramref name="PoseTo"/> 는 기던 좀비가 엎드린 채 숨지는 장(<see cref="Art.ZombieBody"/>).
 /// <paramref name="Enemy"/> 는 죽음 소리 연결(<c>enemies.&lt;id&gt;</c> → 그림 묶음, 7.9), <paramref name="Variant"/> 는 시체 그림의 TRN 변종 페이지.
 /// </summary>
 public readonly record struct CorpseSpawned(int Tick, EnemyDef Enemy, SpriteSetDef Sprites, string Variant, Vector2 Pos, Vector2 Facing, Rgb Tint,
                                             float Scale, float Alpha, Rgb GlowColor, float GlowAlpha, DeathStyle Death, bool Vanish = false, DeathMark Mark = DeathMark.None,
-                                            Element KillingElement = Element.Magic, EntityId Id = default, bool Egg = false);
+                                            Element KillingElement = Element.Magic, EntityId Id = default, bool Egg = false,
+                                            int PoseFrom = -1, int PoseTo = -1);
 
 /// <summary>
 /// 죽을 때 몸 상태(2026-11-30 원소 죽음 연출 — <see cref="Enemy.DeathMark"/>): 얼어 있었으면 깨져 흩어짐(시체 없음), 타고 있었으면 그을린 시체에 잔불·연기.
@@ -114,6 +116,8 @@ public enum CueKind : byte
     ProjectileReleased,
     /// <summary>곡사 투사체가 첫 착지에서 튀어 오름. Subject = ProjectileDef.</summary>
     ProjectileBounced,
+    /// <summary>좀비가 죽지 않고 쓰러짐. 정말 죽은 줄 알게 죽는 소리를 낸다. Subject = EnemyDef.</summary>
+    EnemyToppled,
     BurningFuse, GuardBlock, ZombieGrab, GraveFlight, LancePass, DevourHeal, DeathDefiance,
     ArkenEye, LarvaSpawn, RallyArmor,
     IsellaLock, GhoulPounce, GuardBreak, TendrilSweep, TendrilSnap, StaffArc, VeilVanish, VeilReturn, JudgmentDraw, IsellaDraw,

@@ -111,12 +111,14 @@ public sealed class SoundRouter(GameDefs defs)
             case CueKind.EnemyAttack:
             case CueKind.EnemySpecial:
             case CueKind.EnemyHit:
+            case CueKind.EnemyToppled:
                 if (cue.Subject is EnemyDef e)
                 {
                     var role = cue.Kind switch
                     {
                         CueKind.EnemyAttack => UnitRole.Attack,
                         CueKind.EnemySpecial => UnitRole.Special,
+                        CueKind.EnemyToppled => UnitRole.Death,
                         _ => UnitRole.Hit,
                     };
                     sound = EnemySound(e, role);

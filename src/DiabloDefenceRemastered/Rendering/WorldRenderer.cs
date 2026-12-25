@@ -420,7 +420,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _arena?.DrawFloor(batch, f.View, prim);
             if (_shaderLight is not null) _arena?.AddFloorNormals(_shaderLight, f.View);   // 법선 빛(2026-11-22 3D 배경 A)
         }
-        if (_blood is not null && (_bloodPools.Count > 0 || Fx.Marks.Count > 0 || Fx.Surface.HasMarks))
+        if (_blood is not null && (_bloodPools.Count > 0 || Fx.Marks.Count > 0 || Fx.Marks.Drags.Length > 0 || Fx.Surface.HasMarks))
         {
             // 핏웅덩이: 바닥 바로 뒤(벽·유닛 앞) — 셰이더가 달라 배치를 잠깐 닫는다. 걷는 주인공·적이 밟으면 물결, 나와서 걸으면 핏자국 발자국
             var bloodTime = tick / (float)World.TicksPerSecond;
@@ -433,12 +433,13 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 if (e.IsAlive)
                 {
                     _bloodRipples.Observe(_bloodPools, bloodTime, e.Pos, e.PrevPos);
-                    _footprints.Observe(e.Id, _bloodPools, tick, e.Pos, e.PrevPos);
+                    if (!e.Downed) _footprints.Observe(e.Id, _bloodPools, tick, e.Pos, e.PrevPos);
                 }
             _footprints.Expire(bloodTime);
             batch.End();
             // 그을음·피 자국(2026-11-29 — FloorMarks): 웅덩이 아래
             _blood.DrawMarks(batch, prim.Pixel, Fx.Marks.Items, (f.StageTick + _alphaInterp) * World.Dt, f.View, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), _room is not null ? _arena?.Iso : null);
+            _blood.DrawMarks(batch, prim.Pixel, Fx.Marks.Drags, (f.StageTick + _alphaInterp) * World.Dt, f.View, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), _room is not null ? _arena?.Iso : null);
             _blood.DrawSpells(batch, prim.Pixel, Fx.Surface, (tick + _alphaInterp) * World.Dt, f.View, toTarget,
                               new Int2(_worldRT.Width, _worldRT.Height), _room is not null ? _arena?.Iso : null);
             _blood.Draw(batch, prim.Pixel, _bloodPools, _bloodRipples, bloodTime, f.View, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), _room is not null ? _arena?.Iso : null);
@@ -1124,7 +1125,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         if (e.IsAlive && e.Action.Active && e.Kit.Part(e.PhaseIdx, e.Action.PartIndex) is ChaseMelee { Combo: true })
             _graveSweep.AddAxe(batch.GraphicsDevice, f, e, draw, a, _alphaInterp);
         else if (e.IsAlive && e.Action.Active && e.Anim.Clip == ClipKind.Attack &&
-            e.Kit.Part(e.PhaseIdx, e.Action.PartIndex) is ChaseMelee { HalfArc: > 0 } melee)
+            e.Kit.Part(e.PhaseIdx, e.Action.PartIndex) is ChaseMelee { Maul: null, HalfArc: > 0 } melee)
             _graveSweep.Add(batch.GraphicsDevice, f, e, draw, a, _alphaInterp, melee: melee);
         else if (e.IsAlive && e.Action.Active && def.Id == "gravedigger")
         {
@@ -1667,6 +1668,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                     OssuaryPose.ApplyCombat(sheet, body, rect, c.Pos, c.Scale, ref corpseTex, ref src, ref dest);
             }
             var fallTime = clip.Sprite.Def.Frames * (clip.FrameTime ?? set.FrameTime);
+            if (LieDown(c, elapsed, ref corpseTex, ref src, ref dest)) fallTime = (c.PoseTo - c.PoseFrom + 1) * ZombieBody.FrameTime;
             var larva = false;
             if (c.Enemy.Id == LarvaArt.EnemyId && _larva is not null)
             {
@@ -1772,6 +1774,18 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 f.Shapes.Add(new ShapeDraw(corpseTex, corpseSrc, dest, c.Pos, a * (1f - front.Z) * dim, false, true, FogShape: false, Enemy: true));
         }
         SetAshPass(false);
+    }
+
+    /// <summary>기던 좀비의 시체. 선 자세에서 쓰러지는 그림 대신 엎드린 채 숨지는 장을 쓴다.</summary>
+    private bool LieDown(in CorpseSpawned c, float elapsed, ref Texture2D tex, ref RectI src, ref RectF dest)
+    {
+        var layout = CryptSheet.Zombie;
+        if (c.PoseFrom < 0 || Art.Store.Meta(layout.MetaFile) is not { } meta) return false;
+        var frame = Math.Min(c.PoseTo, c.PoseFrom + (int)(elapsed / ZombieBody.FrameTime));
+        var rect = meta.Actions["combat"].Rect(FacingMath.ToColumn(c.Facing, 8), frame + 1);
+        if (Art.FloorSheet(layout.Page(rect.Page)) is not { } sheet) return false;
+        OssuaryPose.ApplyCombat(sheet, layout, rect, c.Pos, c.Scale, ref tex, ref src, ref dest);
+        return true;
     }
 
     /// <summary>새끼가 나가고 남은 알껍질. 시체처럼 바닥에 붙어 바닥과 같은 빛을 받는다.</summary>
@@ -1905,6 +1919,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 var k = 1f - age / ShatterFlash;
                 var body = h.Pages[page];
                 if (c.Enemy.Id == LarvaArt.EnemyId) _larva?.Apply(c, ref body, ref src, ref dest, out _);
+                LieDown(c, 0f, ref body, ref src, ref dest);
                 DrawUnit(batch, body, src, dest, Mul(c.Tint == default ? Rgb.White : c.Tint, FrozenBody), fogA * k);
                 _glows.Add(new GlowDraw(body, src, dest, FrozenTint, 0.95f * fogA * k));
             }
@@ -1995,6 +2010,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 larva.Apply(c, ref body, ref src, ref dest, out var shown);
                 if (shown <= 0f) return;   // 보스가 먼저 무너져 몸 밖으로 나오지 못한 알
             }
+            LieDown(c, 0f, ref body, ref src, ref dest);
             DrawUnit(batch, body, src, dest, tint, a);
         }
         if (_lightTex is not { } puff) return;

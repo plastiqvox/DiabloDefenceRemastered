@@ -26,15 +26,21 @@ public sealed class FloorMarks
     private readonly FloorMark[] _marks = new FloorMark[Capacity];
     private int _count, _next;
     private readonly Dictionary<EntityId, float> _lastBlood = [];
+    // 기는 좀비가 끈 자국. 촘촘히 찍히므로 다른 자국을 밀어내지 않게 따로 둔다.
+    private readonly FloorMark[] _drags = new FloorMark[128];
+    private readonly Dictionary<EntityId, Vector2> _dragged = [];
+    private int _dragCount, _dragNext;
     private readonly Random _rng = new(0x5C0C);
 
     public int Count => _count;
     public ReadOnlySpan<FloorMark> Items => _marks.AsSpan(0, _count);
+    public ReadOnlySpan<FloorMark> Drags => _drags.AsSpan(0, _dragCount);
 
     public void Clear()
     {
-        _count = _next = 0;
+        _count = _next = _dragCount = _dragNext = 0;
         _lastBlood.Clear();
+        _dragged.Clear();
     }
 
     public void AddScorch(Vector2 pos, float effectRadius, float now, float life = ScorchLife) =>
@@ -58,6 +64,23 @@ public sealed class FloorMarks
     {
         var jitter = new Vector2(((float)_rng.NextDouble() * 2f - 1f) * 5f, ((float)_rng.NextDouble() * 2f - 1f) * 2.5f);
         Add(new FloorMark(FloorMarkKind.Blood, pos + jitter, BloodMaxRadius * (1.35f + 0.4f * (float)_rng.NextDouble()), (float)_rng.NextDouble(), now));
+    }
+
+    /// <summary>엎드려 기는 몸이 지나간 자리에 피를 길게 문지른다. 얇게 묻은 피라 군데군데 끊기고 빨리 마른다.</summary>
+    public void AddDrag(EntityId crawler, Vector2 pos, float now)
+    {
+        if (_dragged.TryGetValue(crawler, out var last))
+        {
+            var step = pos - last;
+            step.Y *= 2f;
+            if (step.LengthSquared() < 49f) return;
+        }
+        _dragged[crawler] = pos;
+        if (_rng.NextDouble() < .22) return;
+        var jitter = new Vector2((float)_rng.NextDouble() * 9f - 4.5f, (float)_rng.NextDouble() * 4.5f - 2.25f);
+        _drags[_dragNext] = new FloorMark(FloorMarkKind.Blood, pos + jitter, 7f + 9f * (float)_rng.NextDouble(), (float)_rng.NextDouble(), now - 7f - 4f * (float)_rng.NextDouble());
+        _dragNext = (_dragNext + 1) % _drags.Length;
+        _dragCount = Math.Min(_dragCount + 1, _drags.Length);
     }
 
     private void Add(in FloorMark m)

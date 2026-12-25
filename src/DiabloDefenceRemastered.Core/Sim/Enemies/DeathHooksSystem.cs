@@ -59,6 +59,7 @@ public sealed class DeathHooksSystem : ISimSystem
         if (e.KillCause != KillCause.Culled && e.Def.Sprites.IsBound)
         {
             var v = e.Visual;
+            var pose = e.Downed ? Art.ZombieBody.Death(e) : (From: -1, To: -1);
             world.Presentation.Corpse(new CorpseSpawned(world.Tick, e.Def, e.CurrentSprites, e.Def.Variant, e.Pos, e.Facing, e.Def.Tint,
                                                         e.FinalScale, v.AlphaMul, v.GlowColor, v.GlowAlpha, e.Def.Death,
                                                         Vanish: e.KillCause == KillCause.Collapse,   // 무너짐은 연기처럼 사라짐(2026-11-15 — 시체 없음)
@@ -66,7 +67,7 @@ public sealed class DeathHooksSystem : ISimSystem
                                                         KillingElement: e.KillCause != KillCause.Damage ? Element.Magic :
                                                             e.KillingElement == Element.Magic && e.StunFromShock && e.StunTime > 0f
                                                                 ? Element.Lightning : e.KillingElement,
-                                                        Id: e.Id, Egg: e.InEgg));
+                                                        Id: e.Id, Egg: e.InEgg, PoseFrom: pose.From, PoseTo: pose.To));
             if (e.InEgg && e.KillCause == KillCause.Damage)
                 world.Presentation.Cue(new CueEvent(world.Tick, CueKind.EggBurst, e.Pos, e.Def, e.Id));
         }

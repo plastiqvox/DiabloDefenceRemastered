@@ -1,5 +1,6 @@
 using System.Globalization;
 using DiabloDefenceRemastered.Core.Sim.Enemies;
+using DiabloDefenceRemastered.Core.Sim.Enemies.Parts;
 using DiabloDefenceRemastered.Core.Sim.Heroes;
 using DiabloDefenceRemastered.Core.Sim.Progression;
 using DiabloDefenceRemastered.Core.Sim.Run;
@@ -167,6 +168,7 @@ public static class CheatCommands
             e.FrozenTime = how == "ice" ? MathF.Max(e.FrozenTime, 1f) : 0f;
             e.ShatterKill = false;
             e.Hp = 0f;
+            if (ZombieMaul.TryTopple(world, e)) continue;   // 좀비는 두 번 쓰러져야 죽는다
             e.Dead = true;
             e.KillCause = KillCause.Damage;
             e.KilledBy = EntityId.None;
