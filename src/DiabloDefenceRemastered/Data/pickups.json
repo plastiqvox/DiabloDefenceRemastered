@@ -3,8 +3,8 @@
 // 2026-12-23 금화·물약·엘릭서·마법서의 floor = 직접 만든 3D 모델을 구운 그림(sprites/items_own.json loot_* — tools/LootModels). 주인공 키 1.78m 에 맞춘 크기, floor_fps = 초당 프레임,
 //   heaps = 값(from)과 담긴 물약 수(potions)에 맞는 단계, bottles = 담긴 물약을 겹쳐 그리는 그림, beam = 떨어진 자리에 솟는 빛기둥 색, glow.light·heaps.light = 약액과 마법서의 빛만 구운 그림(그 그림과 같은 프레임), glow.from = 빛이 켜지는 나이(초).
 // draw = 대체(원작 exe PNG·코드 그림 gem). 원작 그림을 못 가져온 실행은 draw 로 그린다(6.3 대체 규칙). 끌어당김 룬은 원작 아이템이 없어 draw 만.
-// life(2026-11-24 사용자 "템은 직접 먹어야 함, 일정 시간 지나면 사라지게, 이것도 영구 재화로 투자하는 요소로"): 물약·룬은 떨어지고 life 초 뒤 사라진다(끝 3초 깜빡임).
-//   아드리아 해금 meta_tk_hold(rules/meta.json)가 늘린다. 방 보급·문 보상 물체·상자·보석·금화는 사라지지 않는다. 보석·금화 획득 반경은 meta_tk_reach(염력).
+// life = 떨어지고 사라지기까지의 초(끝 3초 깜빡임). 2026-12-25 사용자 "일단 안 사라지게"로 물약·룬의 12초를 빼서 지금은 쓰는 획득물이 없다(없으면 방을 나갈 때까지 남는다).
+//   life 가 없는 동안 아드리아 해금 growth_tk_hold(rules/meta.json — 보존의 주문)는 효과가 없다. 금화 획득 반경은 growth_tk_reach(염력).
 {
   "pickups": [
     { "id": "gem_blue",  "kind": "xp", "draw": { "procedural": "gem", "size": [10, 14], "color": [90, 150, 255] }, "value_range": [1, 4], "magnet": true },
@@ -16,17 +16,17 @@
     { "id": "gold", "kind": "gold", "draw": { "sprite": "Gold", "scale": 0.5 }, "magnet": true, "shadow": true,
       "floor": { "sprite": "loot_gold_few", "scale": 1.2 }, "floor_fps": 60, "heaps": [ { "from": 10, "sprite": "loot_gold_pile" }, { "from": 40, "sprite": "loot_gold_hoard" } ] },
     // v0.9.1(V9 — 설계서 6.19): 체력 물약은 닿으면 물약 칸에 쌓임(potion_stack — 회복량은 rules.hero.potions), 칸이 가득이면 안 집힘
-    { "id": "healing_potion", "kind": "potion_stack", "draw": { "sprite": "HealingPotion", "scale": 0.5 }, "magnet": false, "skip_when_full": true, "life": 12,
+    { "id": "healing_potion", "kind": "potion_stack", "draw": { "sprite": "HealingPotion", "scale": 0.5 }, "magnet": false, "skip_when_full": true,
       "glow": { "color": [255, 70, 60], "radius": 44, "intensity": 0.5, "body": 0.8, "light": "loot_heal_light" },   // 2026-11-29 사용자 "포션 주변에 광원효과 — 야광 느낌"(바닥 빛 + 덧칠 + 번짐, 그림자도). 2026-12-23 덧칠 대신 약액이 빛난다
       "floor": { "sprite": "loot_heal", "scale": 1.2 }, "floor_fps": 60 },
     // 마나 물약(파랑)·체력과 마나를 함께 채우는 회복 물약(보라). 가득 차면 줍지 않는다.
-    { "id": "mana_potion", "kind": "mana_potion_stack", "draw": { "sprite": "ManaPotion", "scale": 0.5 }, "magnet": false, "skip_when_full": true, "life": 12,
+    { "id": "mana_potion", "kind": "mana_potion_stack", "draw": { "sprite": "ManaPotion", "scale": 0.5 }, "magnet": false, "skip_when_full": true,
       "glow": { "color": [70, 130, 255], "radius": 44, "intensity": 0.5, "body": 0.8, "light": "loot_mana_light" },
       "floor": { "sprite": "loot_mana", "scale": 1.2 }, "floor_fps": 60 },
-    { "id": "rejuv_potion", "kind": "rejuv_potion_stack", "draw": { "sprite": "loot_rejuv_icon", "scale": 0.4 }, "magnet": false, "skip_when_full": true, "life": 12,
+    { "id": "rejuv_potion", "kind": "rejuv_potion_stack", "draw": { "sprite": "loot_rejuv_icon", "scale": 0.4 }, "magnet": false, "skip_when_full": true,
       "glow": { "color": [186, 82, 255], "radius": 44, "intensity": 0.5, "body": 0.8, "light": "loot_rejuv_light" },
       "floor": { "sprite": "loot_rejuv", "scale": 1.2 }, "floor_fps": 60 },
-    { "id": "magnet_rune", "kind": "magnet", "draw": { "sprite": "MagicMissileExplosion", "scale": 0.3, "tint": [255, 210, 90], "frame": 1 }, "magnet": false, "life": 12 },
+    { "id": "magnet_rune", "kind": "magnet", "draw": { "sprite": "MagicMissileExplosion", "scale": 0.3, "tint": [255, 210, 90], "frame": 1 }, "magnet": false },
     // 2026-12-23 정예 상자: 값(강화 횟수)만큼 마법서가 담겨 보인다(1권·3권). 닿으면 강화 창이 열리고 빈 상자가 남는다. 빛기둥은 없다(사용자 "빛기둥은 엘릭서랑 책에만")
     { "id": "elite_chest", "kind": "chest", "draw": { "sprite": "Gold", "scale": 1.2 }, "magnet": false, "shadow": true,
       "floor": { "sprite": "loot_vault" }, "floor_fps": 60, "heaps": [ { "from": 2, "sprite": "loot_vault_three", "light": "loot_vault_three_light" } ], "opened": { "sprite": "loot_vault_empty" },

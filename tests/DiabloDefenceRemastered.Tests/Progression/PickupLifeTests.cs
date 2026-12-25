@@ -6,8 +6,9 @@ using DiabloDefenceRemastered.Tests.Data;
 namespace DiabloDefenceRemastered.Tests.Progression;
 
 /// <summary>
-/// 떨어진 물약·룬 수명과 염력 해금(2026-11-24 사용자 "템은 직접 먹어야 함, 일정 시간 지나면 사라지게 — 이것도 투자하는 요소로", "염력 — 근처만 가도 루팅되게 하는 것 정도"):
-/// <c>life</c> 초 뒤 사라지고, 해금 <c>pickup_life</c> 가 늘리고, 수명 없는 것·문 보상 물체는 남는다. 실제 데이터는 아드리아 해금 둘.
+/// 획득물 수명과 염력 해금(2026-11-24 사용자 "염력 — 근처만 가도 루팅되게 하는 것 정도"):
+/// <c>life</c> 가 있으면 그 초 뒤 사라지고, 해금 <c>pickup_life</c> 가 늘리고, 수명 없는 것·문 보상 물체는 남는다.
+/// 실제 데이터에는 수명이 있는 획득물이 없다(2026-12-25 사용자 "아이템들 일단 안 사라지게").
 /// </summary>
 public class PickupLifeTests
 {
@@ -117,17 +118,27 @@ public class PickupLifeTests
         Assert.True(potion.Removed);
     }
 
-    /// <summary>실제 데이터: 물약·룬은 수명이 있고 보석·금화·상자·보상 물체는 없다. 아드리아 염력(획득 반경)·보존의 주문(수명) 해금.</summary>
+    /// <summary>실제 데이터: 떨어진 물약·룬은 오래 두어도 남아 있고 깜빡이지 않는다.</summary>
+    [Theory]
+    [InlineData("healing_potion")]
+    [InlineData("mana_potion")]
+    [InlineData("rejuv_potion")]
+    [InlineData("magnet_rune")]
+    public void RealData_DroppedItemStays(string id)
+    {
+        var w = CombatKit.World(RealArtDefs.Defs).World;
+        var item = CombatKit.Drop(w, id, w.Hero.Pos + new Vector2(600f, 0f));
+        Run(w, 120f);
+        Assert.False(item.Removed);
+        Assert.True(float.IsPositiveInfinity(PickupsSystem.LifeLeft(w, item)));
+    }
+
+    /// <summary>실제 데이터: 수명이 있는 획득물이 없다. 아드리아 염력(획득 반경)·보존의 주문(수명) 해금은 그대로 있다.</summary>
     [Fact]
-    public void RealData_ItemLives_AndAdriaUpgrades()
+    public void RealData_NoItemLives_AndAdriaUpgrades()
     {
         var pickups = RealData.Read("pickups.json")["pickups"]!.AsArray();
-        foreach (var p in pickups)
-        {
-            var kind = (string)p!["kind"]!;
-            var hasLife = p["life"] is not null;
-            Assert.Equal(kind is "potion_stack" or "mana_potion_stack" or "rejuv_potion_stack" or "surge" or "magnet", hasLife);
-        }
+        Assert.All(pickups, p => Assert.Null(p!["life"]));
         var ups = RealData.Read("rules/meta.json")["rules"]!["meta"]!["upgrades"]!.AsArray();
         var reach = ups.Single(u => (string?)u!["id"] == "growth_tk_reach")!;
         Assert.Equal("adria", (string?)reach["npc"]);
