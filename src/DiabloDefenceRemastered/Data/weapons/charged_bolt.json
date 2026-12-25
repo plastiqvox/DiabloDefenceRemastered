@@ -6,7 +6,7 @@
     // 2026-11-17 키 주문 전환 당시: 마나 8·쿨 0.8·발 6~10·피해 7~16. 자동 시절 값은 위 줄.
     // 2026-11-30 사용자 "차지드 볼트를 1렙 전기 마법으로": 서클 1로 두어 시작 마법서 후보에 포함한다.
     // 4~7발이 각자 최대 68°까지 휜다. 초반 사각을 줄이고 4레벨부터 두 번째 적까지 관통한다.
-    { "id": "charged_bolt", "circle": 1, "element": "lightning", "name": "차지드 볼트", "icon": {"sprite": "skill_icon_charged_bolt"}, "cast_clip": "cast_lightning", "mana_cost": 8, "cast_time": 0.15,
+    { "id": "charged_bolt", "circle": 1, "element": "lightning", "name": "차지드 볼트", "icon": {"sprite": "skill_icon_charged_bolt"}, "cast_clip": "cast_lightning", "mana_cost": 8, "cast_time": 0.2,
       "pattern": "charged_bolt", "targeting": { "type": "locked", "radius": 480 }, "projectile": "pj_charged_bolt",
       "max_level": 8,
       "base": { "speed": 240, "range": 300, "knockback": 10, "wander_angle": 68 },

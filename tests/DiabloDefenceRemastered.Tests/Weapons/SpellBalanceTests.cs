@@ -696,7 +696,7 @@ public class SpellBalanceTests
         var t = Setup("frozen_orb");
         if (distance > 0) Target(t, distance);
         t.HoldSpells();
-        t.Step(55);
+        t.Step((int)MathF.Round(t.Hero.Weapons[0].Def!.CastTime * World.TicksPerSecond) + 1);   // 시전이 끝나 쏜 틱
         var p = Assert.Single(t.World.Projectiles.Items.ToArray());
         Assert.Equal("pj_frozen_orb", p.Def.Id);
         Assert.Equal((float)expected, p.RangeLeft, 2);

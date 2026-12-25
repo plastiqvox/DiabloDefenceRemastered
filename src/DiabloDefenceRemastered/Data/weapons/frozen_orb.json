@@ -4,7 +4,7 @@
 // 그림 디아2 IceOrb·IceBolt·IceOrbExplode(d2 명령). 아이콘 = 디아2 원작(DC6 — 원본 skills.txt 의 IconCel, 2026-11-18).
 {
   "weapons": [
-    { "id": "frozen_orb", "circle": 5, "element": "cold", "name": "프로즌 오브", "icon": {"sprite": "skill_icon_frozen_orb"}, "cast_clip": "cast_lightning", "mana_cost": 43, "cast_time": 0.9,
+    { "id": "frozen_orb", "circle": 5, "element": "cold", "name": "프로즌 오브", "icon": {"sprite": "skill_icon_frozen_orb"}, "cast_clip": "cast_lightning", "mana_cost": 43, "cast_time": 0.5,
       "pattern": "fan", "targeting": { "type": "locked", "radius": 480 }, "projectile": "pj_frozen_orb",
       "max_level": 8,
       "base": { "speed": 200, "range": 380, "knockback": 5, "burst_min_range": 100 },

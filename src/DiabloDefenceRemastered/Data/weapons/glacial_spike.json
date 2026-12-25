@@ -4,7 +4,7 @@
 // 가시는 벽 뒤로 번지지 않는다. 빙결 면역과 보스 규칙은 Elements.Freeze를 따른다.
 {
   "weapons": [
-    { "id": "glacial_spike", "circle": 4, "element": "cold", "name": "글레이셜 스파이크", "icon": {"sprite": "skill_icon_glacial_spike"}, "cast_clip": "cast_lightning", "mana_cost": 26, "cast_time": 0.45,
+    { "id": "glacial_spike", "circle": 4, "element": "cold", "name": "글레이셜 스파이크", "icon": {"sprite": "skill_icon_glacial_spike"}, "cast_clip": "cast_lightning", "mana_cost": 26, "cast_time": 0.3,
       "pattern": "straight_explode", "targeting": { "type": "locked", "radius": 480 }, "projectile": "pj_glacial_spike",
       "max_level": 8,
       "base": { "speed": 520, "range": 480, "knockback": 10, "freeze": 1.5 },

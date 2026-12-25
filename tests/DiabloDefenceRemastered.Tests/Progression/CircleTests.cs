@@ -27,6 +27,20 @@ public class CircleTests
         Assert.Equal(int.MaxValue, Build.CircleCap([], 1, 1));
     }
 
+    /// <summary>시전 시간(2026-12-25 사용자 "같은 서클끼리 맞추자"): 지금 나오는 주문은 1서클 0.2초, 2~4서클 0.3초, 5서클 0.5초. 즉시 쓰는 주문(실드·텔레포트)과 채널은 뺀다.</summary>
+    [Fact]
+    public void RealData_SameCircleSharesCastTime()
+    {
+        var n = 0;
+        foreach (var w in Art.RealArtDefs.Defs.Weapons.All)
+        {
+            if (!w.Offered || w.BaseWeapon is not null || !Build.InProgression(w.Element) || w.CastTime <= 0f || w.Base.ContainsKey("channel")) continue;
+            Assert.True(w.CastTime == w.Circle switch { 1 => 0.2f, 5 => 0.5f, _ => 0.3f }, $"{w.Id}(서클 {w.Circle}) 시전 {w.CastTime}초");
+            n++;
+        }
+        Assert.Equal(17, n);
+    }
+
     [Fact]
     public void RealData_EveryWeaponHasCircle_HigherKeySpellsCostMore()
     {

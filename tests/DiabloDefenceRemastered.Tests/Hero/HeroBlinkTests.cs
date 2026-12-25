@@ -363,7 +363,11 @@ public sealed class HeroBlinkTests
         t.Hero.KnockbackVel = -Right * 300f;
         t.Hero.SpellCast = 1f;
         t.Hero.SpellCastSlot = 0;
+        t.Hero.Weapons[0].Cooldown = 3f;
+        t.Hero.Weapons[1].Cooldown = 2f;
         t.AppTick(Blink(Right));
+        Assert.Equal(0f, t.Hero.Weapons[0].Cooldown);     // 쏘지 못한 주문의 쿨은 돌지 않는다
+        Assert.True(t.Hero.Weapons[1].Cooldown > 1.9f);   // 다른 칸의 쿨은 그대로
         Assert.Equal(0f, t.Hero.KnockbackTime);
         Assert.Equal(Vector2.Zero, t.Hero.KnockbackVel);
         Assert.Equal(0f, t.Hero.SpellCast);

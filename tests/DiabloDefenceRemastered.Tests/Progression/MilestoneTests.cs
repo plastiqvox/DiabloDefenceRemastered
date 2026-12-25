@@ -358,7 +358,7 @@ public class MilestoneTests
         HeroStats.Recompute(w);
         var meteor = w.Defs.Weapons.Get("meteor");
         Assert.Equal(64.4f, WeaponStats.ManaCost(meteor, h.Stats), 3);
-        Assert.Equal(0.93f, WeaponStats.CastTime(meteor, h.Stats), 3);
+        Assert.Equal(0.465f, WeaponStats.CastTime(meteor, h.Stats), 3);
         var inferno = w.Defs.Weapons.Get("inferno");
         var stats = WeaponStats.Resolve(inferno, 1, h.Stats, FirePatterns.Of(inferno));
         Assert.Equal(14.72f, stats.ManaPerSec, 3);

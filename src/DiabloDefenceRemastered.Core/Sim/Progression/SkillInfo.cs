@@ -88,7 +88,7 @@ public static class SkillInfo
             lines.Add(stats.DamagePct != 0f ? $"{dmg} ({(stats.DamagePct >= 0f ? "+" : "")}{(stats.DamagePct * 100f).ToString("0.#", Inv)}%)" : dmg);
         }
         if (stats.HasCooldown && stats.Cooldown > 0f) lines.Add(Stat(labels, "cooldown", "쿨다운", stats.Cooldown, "초"));
-        if (def.CastTime > 0f) lines.Add($"시전 {WeaponStats.CastTime(def, hero.Stats).ToString("0.##", Inv)}초");
+        if (def.CastTime > 0f && !stats.Channel) lines.Add($"시전 {WeaponStats.CastTime(def, hero.Stats).ToString("0.##", Inv)}초");
         if (stats.Count > 1 && !stats.Channel && def.Pattern != "ice_volley") lines.Add(Stat(labels, "count", "발 수", stats.Count));
         if (stats.Pierce > 1) lines.Add(Stat(labels, "pierce", "관통", stats.Pierce));
         if (stats.Bounces > 0) lines.Add($"튕김 {stats.Bounces}");

@@ -8,7 +8,7 @@
 // 2026-12-24 구름을 부피 먹구름(StormArt)으로 바꾸고 시전하는 동안 뭉치게 했다. 비와 웅덩이는 WhirlwindArt.StormRain·StormPuddles.
 {
   "weapons": [
-    { "id": "thunder_storm", "circle": 5, "element": "lightning", "name": "썬더 스톰", "icon": {"sprite": "skill_icon_thunder_storm"}, "cast_clip": "cast_lightning", "mana_cost": 50, "cast_time": 0.8,
+    { "id": "thunder_storm", "circle": 5, "element": "lightning", "name": "썬더 스톰", "icon": {"sprite": "skill_icon_thunder_storm"}, "cast_clip": "cast_lightning", "mana_cost": 50, "cast_time": 0.5,
       "pattern": "storm", "targeting": { "type": "none" }, "projectile": "pj_thunder_storm",
       "max_level": 8,
       "base": { "range": 320 },

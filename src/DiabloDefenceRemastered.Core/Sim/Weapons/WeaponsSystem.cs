@@ -230,9 +230,10 @@ public sealed class WeaponsSystem : ISimSystem
         slot.Cooldown = stats.HasCooldown ? stats.Cooldown : 0f;
     }
 
-    /// <summary>시전을 끊는다(회피 대시). 낸 마나·스태미나와 쿨은 돌려주지 않는다.</summary>
+    /// <summary>시전을 끊는다(회피 대시). 쏘지 않았으니 쿨은 되돌리고(2026-12-25 사용자), 낸 마나·스태미나는 돌려주지 않는다.</summary>
     public static void CancelCast(Hero hero)
     {
+        if (hero.SpellCastSlot >= 0) hero.Weapons[hero.SpellCastSlot].Cooldown = 0f;
         hero.SpellCast = hero.SpellStaminaPaid = hero.SpellManaPaid = 0f;
         hero.SpellCastSlot = -1;
     }

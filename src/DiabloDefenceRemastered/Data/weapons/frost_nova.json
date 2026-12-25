@@ -6,7 +6,7 @@
 // 냉기 고리가 지나는 바닥에 서리와 결정이 솟고 맞은 자리에서 얼음 파편이 튄다.
 {
   "weapons": [
-    { "id": "frost_nova", "circle": 3, "element": "cold", "name": "프로스트 노바", "icon": {"sprite": "skill_icon_frost_nova"}, "cast_clip": "cast_lightning", "mana_cost": 21, "cast_time": 0.5,
+    { "id": "frost_nova", "circle": 3, "element": "cold", "name": "프로스트 노바", "icon": {"sprite": "skill_icon_frost_nova"}, "cast_clip": "cast_lightning", "mana_cost": 21, "cast_time": 0.3,
       "pattern": "nova", "targeting": { "type": "none" }, "projectile": "pj_frost_nova",
       "max_level": 8,
       "base": { "speed": 300, "radius": 200, "knockback": 0, "freeze": 0.8 },

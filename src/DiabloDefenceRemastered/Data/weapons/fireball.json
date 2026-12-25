@@ -4,7 +4,7 @@
 {
   "weapons": [
     // 첫 발은 잡은 적, 추가 발은 다른 가까운 적을 우선한다. 같은 시전에서 이미 맞은 적은 겹친 폭발마다 8%만 받는다.
-    { "id": "fireball", "circle": 3, "element": "fire", "name": "파이어 볼", "icon": {"sprite": "skill_icon_fireball"}, "cast_clip": "cast_fire", "mana_cost": 35, "cast_time": 0.4,
+    { "id": "fireball", "circle": 3, "element": "fire", "name": "파이어 볼", "icon": {"sprite": "skill_icon_fireball"}, "cast_clip": "cast_fire", "mana_cost": 35, "cast_time": 0.3,
       "pattern": "straight_explode", "targeting": { "type": "nearest", "radius": 480 }, "projectile": "pj_fireball",
       "max_level": 8,
       "base": { "speed": 380, "range": 450, "knockback": 40, "repeat_damage_mul": 0.08 },

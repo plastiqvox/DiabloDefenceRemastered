@@ -369,13 +369,15 @@ public class ActiveSpellTests
         Assert.InRange(ticks, 17, 19);                                 // 0.3초(18틱) 시전
         Assert.Equal(1, Shots(w));                                     // 끝나는 틱에 쏨
 
-        // 시전 중 회피 대시 → 끊김(HeroBlink 가 CancelCast — 낸 마나는 돌려주지 않고 쏘지도 않음)
+        // 시전 중 회피 대시 → 끊김(HeroBlink 가 CancelCast — 쏘지 않고 쿨은 되돌리며 낸 마나는 돌려주지 않음)
         w.Hero.Weapons[0].Cooldown = 0f;
         Step(t, CommandButtons.Spell1);
         Assert.Equal(0, w.Hero.SpellCastSlot);
         var mana = w.Hero.Mana;
         var before = Shots(w);
+        Assert.True(w.Hero.Weapons[0].Cooldown > 0f);
         WeaponsSystem.CancelCast(w.Hero);
+        Assert.Equal(0f, w.Hero.Weapons[0].Cooldown);
         for (var i = 0; i < 30; i++) Step(t);
         Assert.Equal(-1, w.Hero.SpellCastSlot);
         Assert.True(Shots(w) <= before);
