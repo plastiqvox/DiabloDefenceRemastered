@@ -6,7 +6,7 @@ namespace DiabloDefenceRemastered.Rendering;
 
 /// <summary>
 /// 3D 방의 냉기 결정. 고드름 가시 볼트, 튀며 구르는 얼음덩이, 가시 박힌 오브, 바닥에서 솟는 얼음 기둥(2026-12-24 스킬 아이콘의 모양과 색에 맞춤).
-/// 파편과 가시가 바깥까지 닿는 시간은 <see cref="IceBurst"/>의 판정과 맞추고, 솟은 결정은 판정이 끝난 뒤에도 잠깐 서 있다가 부러지거나(노바·글레이셜 스파이크) 바닥으로 꺼진다.
+/// 파편과 가시가 바깥까지 닿는 시간은 <see cref="IceBurst"/>의 판정과 맞춘다. 솟은 가시는 잠깐 서 있다가 부러지고, 프로스트 실드의 가시만 바닥으로 꺼진다.
 /// 3D를 쓸 수 없으면 원화로 그린다.
 /// </summary>
 public sealed class IceCrystalArt : IDisposable
@@ -115,12 +115,17 @@ public sealed class IceCrystalArt : IDisposable
     private const float Buried = 1.45f;
 
     /// <summary>
-    /// 노바와 글레이셜 스파이크의 가시가 부러져 마지막 조각까지 사라지는 시간(초, 2026-12-24 사용자가 초안 셋 중 "깨짐"을 고름).
+    /// 가시가 부러져 마지막 조각까지 사라지는 시간(초).
     /// 끝부터 둥글게 녹이면 날카로운 가시가 젤리처럼 뭉툭해져 어색했다.
     /// </summary>
     private const float SnapTime = 0.80f;
     /// <summary>벽 곁에서 부러질 때 조각이 옆으로 튀는 정도. 그대로 튀면 앞벽을 뚫고 방 바깥에 떨어진다.</summary>
     private const float NearWall = 0.12f;
+
+    // 앞벽 두 쪽을 살펴 벽 가까이에서는 파편을 제자리로 떨어뜨린다.
+    private static float SpikeScatter(INavWorld? nav, Vector2 at) =>
+        nav is null || nav.ProjectileLineClear(at, at + new Vector2(26f, 13f)) && nav.ProjectileLineClear(at, at + new Vector2(-26f, 13f))
+            ? 1f : NearWall;
 
     private bool Erupt(Vector3 foot, Vector3 axis, float length, float width, float age, float hold, uint seed, int spurs, float scatter = 0f)
     {
@@ -150,7 +155,7 @@ public sealed class IceCrystalArt : IDisposable
         return true;
     }
 
-    // 노바·글레이셜 스파이크의 가시 한 포기(2026-12-24 사용자 "좀 더 삐쭉삐쭉하게"): 가운데 가시에 높이가 제각각인 바늘이 붙어 윤곽이 들쭉날쭉하다.
+    // 가운데 가시에 높이가 제각각인 바늘이 붙어 윤곽이 들쭉날쭉하다.
     // t = 부러진 뒤 초(그 전은 음수).
     private void Bristle(Vector3 foot, Vector3 axis, float length, float width, float shown, float t, uint seed, int needles, float scatter)
     {
@@ -458,17 +463,19 @@ public sealed class IceCrystalArt : IDisposable
             Pour(fx.Pos, at, new Vector2(c, 0.5f * s) * (10f + 46f * fraction + 18f * R(8)), 34f + 5f * length + 14f * R(9), 15f + 3f * length, pillar ? 1.2f : 0.60f + 0.40f * R(10), t - 0.12f, pillar ? 3.1f : 2.0f + 0.9f * R(11), nav);
             if (length > 0.9f) Pour(fx.Pos, at, Vector2.Zero, 16f + 9f * length, 12f + 5f * length, 0.45f, t - hold, 0.7f, nav);
             Breathe(at, axis, length, 0.026f + 0.092f * length, t, hold, pillar ? 0.75f : 0.50f);   // 촘촘히 서서 겹치므로 노바보다 옅게
-            var open = nav is null || nav.ProjectileLineClear(at, at + new Vector2(26f, 13f)) && nav.ProjectileLineClear(at, at + new Vector2(-26f, 13f));   // 앞벽 두 쪽
-            if (!Erupt(IceShardMesh.ToIso(iso, at, 0f), axis, length, 0.026f + length * (pillar ? 0.090f : 0.096f), t, hold, seed, pillar ? 5 : R(7) < 0.55f ? 3 : 2, open ? 1f : NearWall)) continue;
+            if (!Erupt(IceShardMesh.ToIso(iso, at, 0f), axis, length, 0.026f + length * (pillar ? 0.090f : 0.096f), t, hold, seed, pillar ? 5 : R(7) < 0.55f ? 3 : 2, SpikeScatter(nav, at))) continue;
             _any = true;
             var dim = Smooth((t - hold) / 0.2f);
             if (dim < 1f) Roots.Add((at, 16f + 13f * length, 0.20f * (1f - dim)));
         }
     }
 
-    /// <summary>아이스 블라스트: 부서진 자리에 바깥으로 누운 결정이 왕관처럼 박히고, 긴 조각이 판정 반경까지 낮게 날아간다.</summary>
+    /// <summary>아이스 블라스트: 착지점에 왕관처럼 박힌 가시는 차례로 부러진다. 판정 반경까지 낮게 날아가는 긴 조각과 별개다.</summary>
     private void Splinters(IsoMath iso, in FxEvent fx, float age, uint key, INavWorld? nav)
     {
+        const float delay = 0.02f, hold = 0.30f, stagger = 0.22f;
+        if (age >= delay + hold + stagger + SnapTime) return;
+        var scatter = SpikeScatter(nav, fx.Pos);
         var foot = IceShardMesh.ToIso(iso, fx.Pos, 0f);
         var turn = StableHash.ToUnit(key) * MathF.Tau;
         for (uint i = 0; i < 20; i++)
@@ -482,7 +489,8 @@ public sealed class IceCrystalArt : IDisposable
             {
                 var axis = Vector3.Normalize(radial + Vector3.UnitZ * (0.45f + 0.9f * R(2)));
                 var length = 0.42f + 0.50f * R(3);
-                Erupt(foot + radial * (0.10f + 0.16f * R(4)), axis, length, 0.028f + 0.085f * length, age - 0.02f * R(5), 0.30f + 0.22f * R(6), seed, 1);
+                _any |= Erupt(foot + radial * (0.10f + 0.16f * R(4)), axis, length, 0.028f + 0.085f * length,
+                              age - delay * R(5), hold + stagger * R(6), seed, 1, scatter);
                 continue;
             }
             const float flight = 0.26f;
@@ -575,9 +583,12 @@ public sealed class IceCrystalArt : IDisposable
             var spike = fx.ProjectileId == "pj_glacial_spike";
             var spread = orb ? 1.1f : Math.Clamp(fx.Radius / 80f, 0.5f, 1.4f);
             if (spike) Spikes(iso, fx, age, key, nav);
-            else if (!orb) Gush(fx, age, key, nav);
+            else if (!orb)
+            {
+                Gush(fx, age, key, nav);
+                Splinters(iso, fx, age, key, nav);
+            }
             if (age >= BurstLife) continue;
-            if (!spike && !orb) Splinters(iso, fx, age, key, nav);
             Frost(fx.Pos, born, orb ? 2.0f : 2.6f, orb ? 54f : MathF.Max(34f, fx.Radius * 1.12f), key);
             var height = orb ? StaffLaunch.HandHeight : 9f;
             if (age < 0.16f) Halos.Add((fx.Pos - Vector2.UnitY * height, (orb ? 58f : 41f) * (1f - age / 0.16f)));
