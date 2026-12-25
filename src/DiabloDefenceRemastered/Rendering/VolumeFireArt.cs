@@ -158,9 +158,12 @@ public sealed class VolumeFireArt : IDisposable
     public void AddWallTorch(Vector2 foot, float height, float lean, float seed, float groundY, float depthY) =>
         _flames.Add(new Flame(foot, new Vector2(24f, height), 1f, 1f, seed, groundY, depthY, FlameKind.Torch, lean));
 
+    /// <summary>시전 불길 판(월드 px). 폭은 셰이더의 CAST_W 와 같아야 한다.</summary>
+    private static readonly Vector2 CastSize = new(96f, 82f);
+
     /// <summary>발 둘레의 불길은 앞쪽 바닥까지 덮는다. 방 깊이는 앞 가장자리로, 유닛 가림은 셰이더에서 가닥별로 비교한다.</summary>
     public void AddCast(Vector2 foot, float rise, float alpha, float seed) =>
-        _flames.Add(new Flame(foot, new Vector2(64f, 60f), rise, alpha, seed, foot.Y, foot.Y + 14f, FlameKind.Cast));
+        _flames.Add(new Flame(foot, CastSize, rise, alpha, seed, foot.Y, foot.Y + 16f, FlameKind.Cast));
 
     /// <summary>
     /// 파이어 월과 개별 화염(빛 곱한 뒤, 장판 층 다음). <paramref name="iso"/>·<paramref name="depth"/> = 3D 방 깊이(없으면 안 가림), <paramref name="ground"/> = 바닥 y 버퍼.

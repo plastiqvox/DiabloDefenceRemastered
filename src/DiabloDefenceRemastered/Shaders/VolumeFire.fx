@@ -317,36 +317,57 @@ float4 BrazierPS(VSOut i) : COLOR0
 
 technique Brazier { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL BrazierPS(); } };
 
-// 불 주문 시전. 발 주변의 빈 고리를 앞에서 뒤로 훑는다. 시선 쪽은 낮게 열어 발과 옷자락이 보이게 한다.
+// 불 주문 시전. 파이어 월의 불길 한 줄을 발 둘레로 둥글게 말아 세운다. 지면 좌표를 펴는 식과 불길 결·검붉은 불길·색은 FireWallPS 와 같다.
+// 등 뒤가 가장 높고 앞은 낮게 열어 발과 옷자락이 보인다. 꺼질 때는 흐려지기 전에 불감(fuel)이 줄어 가닥으로 갈라진다.
+#define CAST_R 13.0    // 불길 결의 단위(월드 px)
+#define CAST_W 96.0    // 판 폭(VolumeFireArt.CastSize 와 같게)
+
 float4 CastPS(VSOut i) : COLOR0
 {
-    float ground = GroundAt(i.World);
-    float x = (i.Tex.x - 0.5) * 64.0;
-    float y = FootY - i.World.y;
-    float rise = i.Color.g;
-    float seed = i.Color.r * 7.1;
-    float radius = 16.0 + 5.0 * rise;
+    float2 p = float2((i.Tex.x - 0.5) * CAST_W, (i.World.y - FootY) * 2.0) / CAST_R;
+    float rise = max(0.05, i.Color.g);
+    float life = i.Color.a;
+    float seed = i.Color.r * 9.7;
+    float ring = 1.20 + 0.42 * rise;
+    float reach = ring + 1.35;
+    if (abs(p.x) > reach) return 0;
+
+    // 높이 h 를 따라가면 지면 깊이는 2h 만큼 앞으로 온다. 고리 밖과 앞에 선 유닛 뒤는 미리 잘라낸다.
+    float lo = max(max(0.0, (GroundAt(i.World) - i.World.y - 1.5) / CAST_R), (-reach - p.y) * 0.5);
+    float hi = min(3.1 * rise, (reach - p.y) * 0.5);
+    if (hi <= lo) return 0;
+
     float4 fire = 0;
-    [loop] for (int s = 0; s < 20; s++)
+    float stepH = (hi - lo) / 28.0;
+    float flow = Time * 1.32 + seed;
+    [loop] for (int k = 0; k < 28; k++)
     {
-        float d = 27.0 - (s + 0.5) * 2.7;
-        float h = y + d * 0.5;
-        if (h < -0.8 || ground > FootY + d * 0.5 + 0.2) continue;
-        float radial = length(float2(x, d)) - radius;
-        if (abs(radial) > 8.0) continue;
-        float side = smoothstep(0.0, 17.0, abs(x));
-        float u = h / (1.5 + rise * (4.0 + 14.0 * side));
-        float3 q = float3(x * 0.026 + seed, d * 0.021, h * 0.019 - Time * 1.05);
-        float3 swirl = tex3Dlod(NoiseSampler, float4(q, 0)).rgb - 0.5;
-        float detail = tex3Dlod(NoiseSampler, float4(q * 1.8 + swirl * 0.23, 0)).g - 0.5;
-        float edge = abs(radial + swirl.r * (2.5 + 7.0 * u) + detail * 1.6);
-        float density = 0.97 - edge * 0.29 - u + (swirl.g + swirl.b * 0.35 + detail * 0.55) * (0.72 + 0.65 * u);
-        float a = smoothstep(0.02, 0.85, density) * smoothstep(-0.8, 1.4, h) * (1.0 - smoothstep(0.55, 1.15, u));
-        a *= 0.12 + 0.42 * side;
-        float heat = saturate(0.65 * density + 0.36 - 0.44 * u);
-        fire += (1.0 - fire.a) * float4(Ramp(heat), 1.0) * a;
+        float h = hi - (k + 0.5) * stepH;
+        float2 g = float2(p.x, p.y + 2.0 * h);
+        float away = length(g);
+        float back = 0.5 - 0.5 * g.y / max(away, 0.2);           // 앞 0 · 옆 0.5 · 뒤 1
+        // 불이 붙은 자리는 고르지 않다. 바닥에 붙박인 큰 잡음이 불길을 몇 무더기로 끊고 무더기마다 높이와 거리를 달리한다.
+        float3 patch = tex3Dlod(NoiseSampler, float4(g * 0.135 + seed * 1.7, seed * 0.61 + Time * 0.10, 0)).rgb - 0.5;
+        float heap = patch.r * 1.05 + patch.g * 0.65;
+        float tall = rise * (0.16 + 0.84 * smoothstep(0.12, 0.72, back)) * clamp(1.02 + heap * 1.3, 0.62, 1.4);
+        float u = h / tall;
+        float around = ring + patch.b * 0.9;
+        if (u > 2.7 || abs(away - around) > 1.05) continue;
+        // 깊이 방향 주파수를 낮춰 물결무늬가 생기지 않게 한다(FireWallPS 와 같음).
+        float3 q = float3(p.x * 0.42 + seed, g.y * 0.15 + Time * 0.067, h * 0.24 - flow);
+        float3 eddy = tex3Dlod(NoiseSampler, float4(q, 0)).rgb - 0.5;
+        float3 detail = tex3Dlod(NoiseSampler, float4(q * 1.92 + eddy * 0.23, 0)).rgb - 0.5;
+        float dist = abs(away - around - (eddy.r * 0.52 + detail.g * 0.22) * u);
+        float rough = eddy.g * 0.57 + eddy.b * 0.24 + detail.r * 0.50 + detail.b * 0.21;
+        float fuel = 0.94 - dist * 1.55 - u * 0.44 + rough * (0.70 + 0.78 * u) - (1.0 - life) * 0.55 + min(heap, 0.30) * 0.85 - 0.85 * smoothstep(0.44, 0.04, back);
+        float density = smoothstep(0.08, 0.48, fuel) * (1.0 - smoothstep(1.5, 2.7, u));
+        float3 soot = tex3Dlod(NoiseSampler, float4(q.x * 2.1 + detail.g * 0.30, q.y * 1.9 + eddy.b * 0.22, q.z * 1.75 + detail.r * 0.16, 0)).rgb - 0.5;
+        float dark = smoothstep(0.10, 0.44, soot.r * 1.05 + soot.g * 0.46 - detail.r * 0.34) * smoothstep(0.15, 0.85, u) * 0.62;
+        float opacity = 1.0 - exp2(-density * stepH * (4.6 + 6.0 * density));
+        float heat = saturate(0.44 + fuel * 0.60 - u * 0.13 + detail.g * 0.52 + soot.b * 0.26 - dark * 0.50);
+        fire += (1.0 - fire.a) * float4(Blaze(heat), 1.0) * opacity;
     }
-    return float4(fire.rgb * 0.92, fire.a * 0.64) * i.Color.a;
+    return fire * smoothstep(0.0, 0.45, life);
 }
 
 technique Cast { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL CastPS(); } };
