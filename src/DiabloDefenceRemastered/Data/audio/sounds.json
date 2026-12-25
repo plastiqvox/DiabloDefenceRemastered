@@ -98,8 +98,9 @@
     // 적 불화살 발사.
     { "id": "snd_bfire",    "files": ["own/sound/effects/bow1.wav", "own/sound/effects/bow2.wav", "own/sound/effects/bow3.wav"], "category": "monster" },
 
-    // 도끼 해골은 무기를 휘두르는 시점에 바람을 가르는 소리를 낸다.
+    // 매 타 휘두를 때 바람 소리가 나고, 막타의 날이 바닥에 닿을 때만 돌을 찍는 소리가 난다.
     {"id": "snd_skelaxe_attack", "files": ["d2/sound/swing_small01.wav", "d2/sound/swing_small02.wav"], "category": "monster"},
+    {"id": "snd_axe_chop", "files": ["own/sound/effects/axe_chop1.wav", "own/sound/effects/axe_chop2.wav", "own/sound/effects/axe_chop3.wav"], "category": "monster", "volume": 1.45, "min_interval": 0.15, "max_instances": 2},
     {"id": "snd_skelaxe_hit", "files": ["d2/sound/skeleton_gethit1.wav", "d2/sound/skeleton_gethit2.wav", "d2/sound/skeleton_gethit3.wav"], "category": "monster_hit", "pitch_jitter": 0.05},
     {"id": "snd_skelaxe_death", "files": ["d2/sound/skeleton_death1.wav", "d2/sound/skeleton_death2.wav", "d2/sound/skeleton_death3.wav"], "category": "monster"},
     { "id": "snd_skelbow_attack", "files": ["own/sound/effects/bowpull1.wav", "own/sound/effects/bowpull2.wav"], "category": "monster" },

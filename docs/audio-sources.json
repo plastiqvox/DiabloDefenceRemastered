@@ -405,6 +405,9 @@
     "own/sound/effects/wall_arc.wav": ["번개", "번개벽 · 첫 접촉"],
     "own/sound/effects/morg_door.wav": ["포탈·환경", "모르그 · 상인 문"],
     "own/sound/effects/rally_armor.wav": ["몬스터", "해골 대장 · 집결 갑옷 마찰"],
+    "own/sound/effects/axe_chop1.wav": ["몬스터", "해골 · 도끼로 돌바닥 내려찍기 1"],
+    "own/sound/effects/axe_chop2.wav": ["몬스터", "해골 · 도끼로 돌바닥 내려찍기 2"],
+    "own/sound/effects/axe_chop3.wav": ["몬스터", "해골 · 도끼로 돌바닥 내려찍기 3"],
     "own/sound/effects/grave_dig.wav": ["몬스터", "무덤지기 해골 파내기"],
     "own/sound/effects/grave_swing.wav": ["몬스터", "무덤지기 삽 휘두르기 1"],
     "own/sound/effects/grave_swing2.wav": ["몬스터", "무덤지기 삽 휘두르기 2"],
@@ -433,6 +436,9 @@
     "own/sound/wall_crash.wav": ["몬스터", "벽 충돌"]
   },
   "sources": {
+    "own/sound/effects/axe_chop1.wav": {"provider": "기타 제작", "model": "OpenAI Sound · 도끼날과 돌바닥 충격음 편집", "sha256": "0cc33b91af6dfc222a258ae8b39cd8b441b38541b85f015564a97c48d51b9799"},
+    "own/sound/effects/axe_chop2.wav": {"provider": "기타 제작", "model": "OpenAI Sound · 도끼날과 돌바닥 충격음 편집", "sha256": "65ea5d1b80e785929a9cafecf7186b3475b837918a5e765306d75205ace7274d"},
+    "own/sound/effects/axe_chop3.wav": {"provider": "기타 제작", "model": "OpenAI Sound · 도끼날과 돌바닥 충격음 편집", "sha256": "6a77a133c27f6a909e66cda83d452000d5c07fc32300eef89767a6e3c3effa1a"},
     "own/sound/effects/swamp_rise.wav": {"provider": "ElevenLabs", "model": "독주머니 출렁임·파열 + 자체 합성 물소리 편집", "sha256": "4323a43ff9e478231679b34b956eda42c45d69c1bf5c7316366058304928c230"},
     "own/sound/effects/swamp_step1.wav": {"provider": "ElevenLabs", "model": "독액 착탄 1 + 자체 합성 물소리·저음 편집", "sha256": "2cfa69a01f7ef7132d31d61009614743251ddeddeaecbc57030a3cc3d9deefb1"},
     "own/sound/effects/swamp_step2.wav": {"provider": "ElevenLabs", "model": "독액 착탄 2 + 자체 합성 물소리·저음 편집", "sha256": "794d1b122b6f4ed25c2f0b78bb0b9d527c6d00724442f2cb6e822d5f31be0c4b"},

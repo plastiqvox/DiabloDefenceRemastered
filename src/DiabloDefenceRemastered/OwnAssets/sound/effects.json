@@ -170,6 +170,24 @@
       "channels": 1
     },
     {
+      "path": "own/sound/effects/axe_chop1.wav",
+      "samples": 23814,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/axe_chop2.wav",
+      "samples": 23814,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/axe_chop3.wav",
+      "samples": 23814,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
       "path": "own/sound/effects/bonespear1.wav",
       "samples": 55213,
       "rate": 44100,

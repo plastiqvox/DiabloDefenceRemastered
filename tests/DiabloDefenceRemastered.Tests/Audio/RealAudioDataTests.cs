@@ -293,6 +293,29 @@ public class RealAudioDataTests
     }
 
     [Fact]
+    public void SkeletonCombo_StoneImpactPlaysOnceAfterThirdSwing()
+    {
+        var defs = RealArtDefs.Defs;
+        var t = Wp4Defs.World(defs, presentation: true);
+        var skeleton = Wp4Defs.Spawn(t, "skeleton", t.Hero.Pos - new Vector2(30, 0));
+        skeleton.Life = LifeState.Active;
+        t.Step(145);
+
+        var buffer = t.World.Presentation;
+        var swings = buffer.Cues.AsSpan().ToArray().Where(c => c.Kind == CueKind.EnemyAttack && c.Source == skeleton.Id).ToArray();
+        Assert.Equal(3, swings.Length);
+        var impact = Assert.Single(buffer.Effects.AsSpan().ToArray(), fx => fx.Def.Id == "fx_axe_chop");
+        Assert.True(impact.Tick > swings[^1].Tick);
+        Assert.True(new SoundRouter(defs).TryEffect(impact, out var sound));
+        Assert.Equal(impact.Tick, sound.Tick);
+        Assert.Equal(impact.Pos, sound.Pos);
+        Assert.Equal("snd_axe_chop", sound.Def.Id);
+        Assert.Equal(Enumerable.Range(1, 3).Select(i => $"own/sound/effects/axe_chop{i}.wav"), sound.Def.Files);
+        Assert.Equal("snd_grave_slam", defs.SoundBindings.Effects["fx_grave_earth"].Id);
+        Assert.Equal("snd_grave_slam", defs.SoundBindings.Effects["fx_staff_slam"].Id);
+    }
+
+    [Fact]
     public void SkeletonArcher_UsesClassicDrawAndReleaseOnlyForNormalArrows()
     {
         var defs = RealArtDefs.Defs;
@@ -867,7 +890,7 @@ public class RealAudioDataTests
             .SelectMany(s => s.Files).Distinct()
             .Where(path => path.StartsWith("own/sound/", StringComparison.Ordinal)
                 && !path.StartsWith("own/sound/ossuary/", StringComparison.Ordinal));
-        Assert.Equal(232, index.Files.Count);
+        Assert.Equal(235, index.Files.Count);
         Assert.All(paths, path => Assert.True(index.TryGet(path, out _), path));
         foreach (var f in index.Files)
         {
