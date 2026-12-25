@@ -35,7 +35,6 @@
     { "id": "obj_chest",       "source": "grid", "file": "Gold.png",             "sheet": [96, 1600],  "frame": [96, 160], "frames": 10, "origin": [48, 150] },
     { "id": "obj_potion",      "source": "grid", "file": "HealingPotion.png",    "sheet": [96, 2560],  "frame": [96, 160], "frames": 16, "origin": [48, 150] },
     { "id": "obj_shrine",      "source": "grid", "file": "IncHealth.png",        "sheet": [48, 48],    "frame": [48, 48],  "origin": [24, 44] },
-    { "id": "obj_shrine_red",  "source": "grid", "file": "IncMana.png",          "sheet": [48, 48],    "frame": [48, 48],  "origin": [24, 44] },
     { "id": "obj_shrine_dark", "source": "grid", "file": "RegenMana.png",        "sheet": [48, 48],    "frame": [48, 48],  "origin": [24, 44] },
 
     // 문 위 아이콘(48px — 7.11)·HUD 방 줄. 28px 아이콘은 그리는 쪽이 48 칸에 늘린다
@@ -43,7 +42,6 @@
     { "id": "obj_chest_icon",       "source": "grid", "file": "GoldIcon.png",         "sheet": [28, 28], "frame": [28, 28], "origin": [14, 14] },
     { "id": "obj_potion_icon",      "source": "grid", "file": "HealingPotionIcon.png", "sheet": [28, 28], "frame": [28, 28], "origin": [14, 14] },
     { "id": "obj_shrine_icon",      "source": "grid", "file": "IncHealth.png",        "sheet": [48, 48], "frame": [48, 48], "origin": [24, 24] },
-    { "id": "obj_shrine_red_icon",  "source": "grid", "file": "IncMana.png",          "sheet": [48, 48], "frame": [48, 48], "origin": [24, 24] },
     { "id": "obj_shrine_dark_icon", "source": "grid", "file": "RegenMana.png",        "sheet": [48, 48], "frame": [48, 48], "origin": [24, 24] }
   ],
   "sprite_sets": [

@@ -25,8 +25,10 @@ public enum OsdIconKind : byte
     Evolution,
     /// <summary>빛기둥이 솟는 엘릭서. 이름만 그린다.</summary>
     Elixir,
-    /// <summary>든 것이 그림에 그대로 보이는 상자(보급 상자의 물약과 금화·쏟아진 것, 정예 상자의 마법서). 이름과 든 것만 글자로 그린다.</summary>
+    /// <summary>상자 아래에 이름과 내용물을 두 줄로 그린다.</summary>
     Contents,
+    /// <summary>집기 전에 금서의 대가를 강조한다.</summary>
+    Oath,
 }
 
 /// <summary>
@@ -46,7 +48,7 @@ public readonly record struct OsdIcon(OsdIconKind Kind, IconDef? Icon, string La
 /// <item>보급 상자(강화 없는 꾸러미): 아이콘 없이 이름과 <c>물약 · 금화 45~90</c> 한 줄. 쏟아진 뒤에는 내용물에 정한 값 한 줄만.</item>
 /// <item>마법서·엘릭서: 바닥에 떨어진 보상의 이름 하나. 내용은 집는 순간 정한다.</item>
 /// <item>정예 상자(<see cref="PickupKind.Chest"/>): 아이콘 없이 이름과 <c>강화 ×3</c> 한 줄(횟수만큼 마법서가 담겨 보임). 진화가 있으면 진화 아이콘을 따로 놓고 남은 횟수만 강화 메달에 표시한다. 비운 상자는 없음.</item>
-/// <item>그 밖(적이 떨군 물약·금화·보석, 성소 — 단계 3, 상인·회복 문 — 물체 없음): 없음.</item>
+/// <item>피의 서약은 닿는 순간 체력을 바치므로 집기 전부터 대가를 표시한다. 그 밖의 성소는 표시하지 않는다.</item>
 /// </list>
 /// 최대 <see cref="MaxIcons"/> 개. 놓는 자리는 <see cref="Offset"/>(물체 위쪽 호 반지름 28, 위 180° 에 고르게), 흔들림 <see cref="Bob"/>(1초 주기 2px).
 /// </summary>
@@ -118,6 +120,8 @@ public static class RewardOsd
         ArgumentNullException.ThrowIfNull(reward);
         ArgumentNullException.ThrowIfNull(world);
         if (NameOnly(reward) is { } kind) return [new OsdIcon(kind, null, reward.Name)];
+        if (reward.Shrine is { PickWeapon: > 0 })
+            return [new OsdIcon(OsdIconKind.Oath, null, reward.Name, Detail: reward.Desc ?? "")];
         var list = new List<OsdIcon>(MaxIcons);
         switch (reward.Kind)
         {

@@ -131,7 +131,7 @@ public class RealAudioDataTests
             "$.sound_bindings.music.stage_cathedral",
             "$.sound_bindings.pickups.elite_chest", "$.sound_bindings.pickups.gem_blue", "$.sound_bindings.pickups.gem_green", "$.sound_bindings.pickups.gem_red",
             "$.sound_bindings.pickups.gold", "$.sound_bindings.pickups.healing_potion",
-            "$.sound_bindings.pickups.mana_potion", "$.sound_bindings.pickups.obj_elixir", "$.sound_bindings.pickups.obj_tome", "$.sound_bindings.pickups.rejuv_potion",
+            "$.sound_bindings.pickups.mana_potion", "$.sound_bindings.pickups.obj_elixir", "$.sound_bindings.pickups.obj_shrine_fascinating", "$.sound_bindings.pickups.obj_tome", "$.sound_bindings.pickups.rejuv_potion",
             "$.sound_bindings.projectiles.pj_ash_arrow", "$.sound_bindings.projectiles.pj_ash_lance", "$.sound_bindings.projectiles.pj_boss_fireball", "$.sound_bindings.projectiles.pj_enemy_arrow",
             "$.sound_bindings.projectiles.pj_fire_arrow",
             "$.sound_bindings.projectiles.pj_glacial_spike", "$.sound_bindings.projectiles.pj_ice_blast", "$.sound_bindings.projectiles.pj_ice_bolt", "$.sound_bindings.projectiles.pj_larva_spit", "$.sound_bindings.projectiles.pj_rot_glob", "$.sound_bindings.projectiles.pj_rot_shot", "$.sound_bindings.projectiles.pj_royal_rift", "$.sound_bindings.projectiles.pj_royal_ring", "$.sound_bindings.projectiles.pj_royal_slash", "$.sound_bindings.projectiles.pj_sentry_bolt", "$.sound_bindings.projectiles.pj_sk_orb", "$.sound_bindings.projectiles.pj_sk_orb_big",
@@ -859,12 +859,14 @@ public class RealAudioDataTests
         Check(CueKind.PickupLanded, "glass");
     }
 
-    [Fact]
-    public void Tome_DropAndLandingUseOwnSoundsAndKeepCollectAndOpen()
+    [Theory]
+    [InlineData("reward_tome")]
+    [InlineData("shrine_fascinating")]
+    public void TomeAndBloodOath_ShareDropAndLandingSounds(string rewardId)
     {
         var defs = RealArtDefs.Defs;
         var router = new SoundRouter(defs);
-        var reward = defs.Rewards.Get("reward_tome");
+        var reward = defs.Rewards.Get(rewardId);
         var book = reward.Object!.Def;
         var pos = new Vector2(120f, 40f);
         Assert.True(router.TryCue(new CueEvent(0, CueKind.PickupDropped, pos, book), null, out var rise));
@@ -874,7 +876,12 @@ public class RealAudioDataTests
         Assert.Equal((pos, pos), (rise.Pos, land.Pos));
         Assert.Equal(("pickup", "pickup"), (rise.Def.Category, land.Def.Category));
         Assert.False(router.TryCue(new CueEvent(16, CueKind.PotionFalling, pos, book), null, out _));
-        var sounds = defs.SoundBindings.Rewards[reward.Id];
+    }
+
+    [Fact]
+    public void Tome_KeepsCollectAndOpen()
+    {
+        var sounds = RealArtDefs.Defs.SoundBindings.Rewards["reward_tome"];
         Assert.Equal(("snd_invbook", "snd_readbook"), (sounds.Collect!.Id, sounds.Open!.Id));
     }
 

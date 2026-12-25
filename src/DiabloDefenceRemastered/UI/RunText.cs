@@ -112,15 +112,16 @@ public static class RunText
         // 마법서 꼴 보상은 그 보상 이름(2026-11-18 판 시작 "시작 마법서" — 마법서 자체는 이름이 "마법서"), 원소 표시 문이면 "화염 마법서"(2026-12-04)
         OfferSource.Tome => reward is { Name.Length: > 0 } ? Core.Art.GateSeals.TaggedName(reward, tag) : "마법서",
         OfferSource.Upgrade => reward?.Name is { Length: > 0 } u ? u : "강화",   // 2026-11-18 강화 창
-        OfferSource.Shrine => "매혹의 성소",
+        OfferSource.Shrine => reward?.Name is { Length: > 0 } s ? s : "피의 서약",
         _ => "레벨 업!",
     };
 
-    /// <summary>카드 아래 둘째 줄: <c>새로 얻음</c> / <c>Lv 3 → 4</c>.</summary>
-    public static string CardLevel(LevelUpCard card) => card.Kind switch
+    /// <summary>피의 서약은 주문의 최대 레벨을 반영한 실제 상승량도 표시한다.</summary>
+    public static string CardLevel(LevelUpCard card, bool showGain = false) => card.Kind switch
     {
         CardKind.NewWeapon or CardKind.NewPassive => "새로 얻음",
         CardKind.Filler => card.Rare ? string.Create(Inv, $"희귀 · 효과 ×{card.Mul:0.#}") : "",   // 희귀 능력치 카드(2026-12-03 gdd 74.2)
+        _ when showGain => string.Create(Inv, $"Lv {card.FromLevel} → {card.ToLevel} (+{card.ToLevel - card.FromLevel})"),
         _ => string.Create(Inv, $"Lv {card.FromLevel} → {card.ToLevel}"),
     };
 
@@ -128,13 +129,10 @@ public static class RunText
     public static string SkipLine(float heal) =>
         heal > 0f ? string.Create(Inv, $"[X] 건너뛰기 (체력 +{heal:0.#})") : "[X] 건너뛰기";
 
-    /// <summary>
-    /// 매혹의 성소 카드에 붙는 줄(기획 12.2 — <c>레벨 +2 · 최대 체력 -10%</c>): 고른 무기 레벨 더하기 + 성소 대가 능력치. 대가 키 이름은 아는 것만 한국어, 나머지는 키 그대로.
-    /// </summary>
+    /// <summary>금서를 집을 때 한 번 치른 대가. 주문을 건너뛰어도 유지되므로 카드와 분리한다.</summary>
     public static string ShrineLine(ShrineDef shrine)
     {
         var parts = new List<string>();
-        if (shrine.PickWeapon > 0) parts.Add(string.Create(Inv, $"레벨 +{shrine.PickWeapon}"));   // 2026-12-04 문구 정리: "+2Lv" → 보상 OSD 와 같은 "레벨 +2"
         foreach (var (key, value) in shrine.Stats.OrderBy(kv => kv.Key))
         {
             var pct = key is StatKey.MaxHpPct or StatKey.DamagePct or StatKey.CooldownPct or StatKey.MovePct;
@@ -151,7 +149,7 @@ public static class RunText
             };
             parts.Add(string.Create(Inv, $"{name} {sign}{MathF.Abs(amount):0.#}{(pct ? "%" : "")}"));
         }
-        return string.Join(" · ", parts);
+        return parts.Count == 0 ? "" : string.Join(" · ", parts) + "   ·   바친 피는 돌려받을 수 없다";
     }
 
     /// <summary>음량 10% 단위(0~100).</summary>

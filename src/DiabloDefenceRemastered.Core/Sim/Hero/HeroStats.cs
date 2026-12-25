@@ -6,7 +6,7 @@ namespace DiabloDefenceRemastered.Core.Sim.Heroes;
 /// 주인공 능력치 합 한 곳(기획 4.1 적용 규칙, 설계서 6.10·6.16·6.19): <c>rules.hero.stats</c> → 직업 <c>stats</c> 가 키별로 덮어씀 → 특성(1레벨)·패시브·축복 <c>per_level</c> × 레벨(또는 <c>levels</c> 앞 L 개의 합 — 6.20 ⑯) → 짐 <c>Mods</c>(<c>단련</c>·성소 대가)를 더함
 /// → 장비(v0.9 — 출처 <see cref="StatSources.Equipment"/>, <c>EquipStats.Add</c>) → <b>모든 출처를 합친 뒤</b> <c>EquipStats.Clamp</c>(방어 ≤ <c>armor_cap</c>, <c>move_pct</c> ≥ <c>weight_move_floor</c> — <c>rules.equipment</c> 가 있을 때).
 /// 쿨다운 상한은 여기서 자르지 않는다(<c>DamageMath</c> 가 마력 폭주와 함께 자름).
-/// 최대 체력 = round(<c>max_hp</c> × (1 + <c>max_hp_pct</c>)). 비율이 바뀌면 지금 체력도 같은 비율로(v0.8 매혹의 성소), 더하기만 바뀌면 지금 체력은 그대로(회복은 <c>on_acquire</c>·채움 카드가 따로,
+/// 최대 체력 = round(<c>max_hp</c> × (1 + <c>max_hp_pct</c>)). 비율이 바뀌면 지금 체력도 같은 비율로(v0.8 피의 서약), 더하기만 바뀌면 지금 체력은 그대로(회복은 <c>on_acquire</c>·채움 카드가 따로,
 /// 장비를 끼운 순간의 오른 만큼은 <see cref="HeroEquipment.Equip"/> 가 <c>EquipStats.RebaseHp</c> 로).
 /// </summary>
 public static class HeroStats

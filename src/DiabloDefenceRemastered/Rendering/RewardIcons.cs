@@ -5,7 +5,7 @@ using DiabloDefenceRemastered.UI;
 namespace DiabloDefenceRemastered.Rendering;
 
 /// <summary>
-/// 포탈 메달을 불러오지 못할 때 쓰는 보상 그림과 방 안 보상 물체 둘레 아이콘(<see cref="RewardOsd"/>)을 그린다.
+/// 포탈·방 진행 메달의 보상 그림과 방 안 보상 물체 둘레 아이콘(<see cref="RewardOsd"/>)을 그린다.
 /// 9층 월드 UI(<see cref="UiCanvas"/>, 가상 좌표)에서 그린다. <c>WorldRenderer</c> 와 <c>--preview sprites</c> 가 같이 쓴다.
 /// </summary>
 public static class RewardIcons
@@ -32,6 +32,14 @@ public static class RewardIcons
     public static bool Fit(UiCanvas ui, ArtServices art, IconDef icon, RectF box, float alpha) =>
         icon.Sprite.IsBound && Fit(ui, art, icon.Sprite.Def, icon.Dir ?? 0, icon.Frame ?? 1, box, icon.Tint ?? Rgb.White, alpha);
 
+    /// <summary>피의 서약은 포탈과 방 진행 메달에 완전히 펼쳐진 금서 아이콘을 쓴다.</summary>
+    internal static bool TryDrawOathTome(UiCanvas ui, AppServices app, RewardDef? reward, Vector2 center, float size)
+    {
+        if (reward is not { Shrine.PickWeapon: > 0, Icon: { } icon } || app.Art is not ArtServices art) return false;
+        var h = size * 0.5f;
+        return Fit(ui, art, icon, new RectF(center.X - h, center.Y - h, center.X + h, center.Y + h), 1f);
+    }
+
     /// <summary>
     /// 문 위 보상 아이콘(7.11): 상인 문 = 상인 그림 첫 프레임, 그 밖 = <c>RewardDef.Icon</c>. 원작 그림을 못 쓰면 방 안 물체의 대체 그림(<c>draw</c>),
     /// 회복 문은 물약 칸 획득물의 대체 그림. 그릴 것이 없으면 거짓.
@@ -57,7 +65,7 @@ public static class RewardIcons
     public static void Osd(UiCanvas ui, AppServices app, IReadOnlyList<OsdIcon> icons, Vector2 anchor, int stageTick, bool labels, float alpha)
     {
         if (icons.Count == 0 || alpha <= 0f || app.Art is not ArtServices art) return;
-        if (icons[0].Kind is OsdIconKind.Tome or OsdIconKind.Elixir or OsdIconKind.Contents)
+        if (icons[0].Kind is OsdIconKind.Tome or OsdIconKind.Elixir or OsdIconKind.Contents or OsdIconKind.Oath)
         {
             if (!labels) return;
             var under = anchor + Vector2.UnitY * (RewardOsd.ArcLift + 18f);   // 빛기둥·열린 뚜껑과 겹치지 않게 물건 아래
@@ -68,9 +76,17 @@ public static class RewardIcons
             }
             if (icons[0].Detail is { Length: > 0 } detail)
             {
-                var at = under - ui.MeasureText(detail, 9f) * 0.5f;
-                ui.Text(detail, at + Vector2.One, 9f, Rgb.Black, alpha);
-                ui.Text(detail, at, 9f, new Rgb(206, 192, 162), alpha);
+                var oath = icons[0].Kind == OsdIconKind.Oath;
+                var size = oath ? 11f : 9f;
+                var at = under - ui.MeasureText(detail, size) * 0.5f;
+                if (oath)
+                {
+                    // 밝은 포탈 곁에서도 체력 대가를 읽을 수 있게 얇은 먹선을 댄다.
+                    ui.Text(detail, at - Vector2.UnitX, size, Rgb.Black, alpha);
+                    ui.Text(detail, at - Vector2.UnitY, size, Rgb.Black, alpha);
+                }
+                ui.Text(detail, at + Vector2.One, size, Rgb.Black, alpha);
+                ui.Text(detail, at, size, oath ? new Rgb(255, 191, 164) : new Rgb(206, 192, 162), alpha);
             }
             return;
         }

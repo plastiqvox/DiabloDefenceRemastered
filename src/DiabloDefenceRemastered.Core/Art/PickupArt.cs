@@ -34,6 +34,14 @@ public static class PickupArt
     public const float PotionFallTime = 16f / 60f;
     /// <summary>직접 구운 전리품이 바닥에 처음 닿는 나이(초). tools/LootModels/loot.py 의 LAND 와 같다.</summary>
     public const float LandTime = 0.6f;
+
+    /// <summary>금서가 열리면서 첫 박동, 뒤이어 약한 박동. 다음 박동까지는 잉크 빛만 낮게 남는다.</summary>
+    public static float Heartbeat(float elapsed)
+    {
+        static float Beat(float d) => MathF.Exp(-d * d);
+        var t = elapsed % 1.45f;
+        return 0.50f + 0.95f * Beat((t - 0.32f) / 0.105f) + 0.52f * Beat((t - 0.59f) / 0.13f);
+    }
     /// <summary>원작 돌 보석의 빛 배율(마름모 빛 대비, 기획 v0.9.3 "0.6배").</summary>
     public const float FloorGlow = 0.6f;
 

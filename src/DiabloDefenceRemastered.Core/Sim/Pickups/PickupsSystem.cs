@@ -129,9 +129,9 @@ public sealed class PickupsSystem : ISimSystem
             var prevAge = p.Age;
             p.Age += World.Dt;
             if (LifeLeft(p, lifeBonus) <= 0f) { store.RemoveAt(i); continue; }   // 2026-11-24 "일정 시간 지나면 사라지게"
-            // 병만 정점에서 출렁인다. 마법서도 첫 착지 시점은 같고 공중에서 주우면 남은 소리를 생략한다.
+            // 병만 정점에서 출렁인다. 마법서와 피의 서약도 같은 시점에 처음 착지하고 공중에서 주우면 남은 소리를 생략한다.
             var potion = p.Def.Kind is PickupKind.PotionStack or PickupKind.ManaPotionStack or PickupKind.RejuvPotionStack;
-            if (potion || p.Reward is { Kind: RewardKind.WeaponCards })
+            if (potion || p.Reward is { Kind: RewardKind.WeaponCards } or { Shrine.PickWeapon: > 0 })
             {
                 var bottle = potion || p.Reward?.Cards is { PassivesOnly: true };
                 if (bottle && prevAge < PickupArt.PotionFallTime && p.Age >= PickupArt.PotionFallTime)

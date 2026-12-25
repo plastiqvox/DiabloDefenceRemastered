@@ -269,6 +269,8 @@ public sealed record PickupGlowDef
     public DefRef<SpriteDef>? Light { get; init; }
     /// <summary>빛이 켜지는 나이(초). 상자는 뚜껑이 열린 뒤에 빛이 샌다.</summary>
     public float From { get; init; }
+    /// <summary>피의 서약처럼 강약 두 번씩 뛰는 빛.</summary>
+    public bool Heartbeat { get; init; }
 }
 
 public sealed record PickupDrawDef

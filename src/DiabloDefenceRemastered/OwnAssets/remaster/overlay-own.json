@@ -313,6 +313,14 @@
                       "scale":  4
                   },
                   {
+                      "path":  "own/items/blood_oath.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/items/blood_oath.json",
+                      "scale":  4
+                  },
+                  {
                       "path":  "own/items/dark_shard.png",
                       "scale":  4
                   },

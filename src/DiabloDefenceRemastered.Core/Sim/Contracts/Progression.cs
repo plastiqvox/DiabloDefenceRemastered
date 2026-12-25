@@ -26,7 +26,7 @@ public sealed record ReplaceOption(ReplaceTarget Target, string Name, IconDef? I
 
 /// <summary>
 /// 선택 창의 출처(v0.7 → v0.8, 6.18). 보상 창은 레벨업 오버레이를 재사용한다 — 마법서 = 무기 카드만,
-/// <see cref="Shrine"/>(v0.8) = 매혹의 성소의 무기 고르기 창(<c>pick_weapon</c> — 축복 창이 아님, 카드 = <c>pick_max_level</c> 이하 진화 아닌 무기).
+/// <see cref="Shrine"/>(v0.8) = 피의 서약에서 강화할 주문을 고르는 창(<c>pick_weapon</c> — 축복 창이 아님, 카드 = <c>pick_max_level</c> 이하 진화 아닌 무기).
 /// <see cref="Upgrade"/>(2026-11-18 육성 개편 1단계) = 강화 창(<c>rules.rooms.upgrade_reward</c> — 보물 상자 책·정예 상자의 강화 1회마다, 카드 = 가진 주문·패시브 강화).
 /// </summary>
 public enum OfferSource : byte { LevelUp, Tome, Shrine, Upgrade }
@@ -39,7 +39,7 @@ public readonly record struct CardPreview(CardKind Kind, string Id, string Name,
 
 /// <summary>
 /// 지금 보여 줄 선택지. 3장 미만일 수 있다. <paramref name="Source"/>(v0.7, 끝 인자 — 기존 호출은 그대로 레벨업)로 자동 조작 <c>PickCard</c> 가 규칙을 고른다.
-/// <paramref name="Reward"/>(v0.9 WP1g — WP6 요청 3): 보상 창(<c>Tome</c>·<c>Shrine</c>)이면 그 보상 정의(건너뛰기 회복 문구·성소 카드 둘째 줄), 레벨업 창은 null.
+/// <paramref name="Reward"/>(v0.9 WP1g — WP6 요청 3): 보상 창(<c>Tome</c>·<c>Shrine</c>)이면 그 보상 정의(건너뛰기 회복 문구·피의 서약 대가 안내), 레벨업 창은 null.
 /// <paramref name="Rerollable"/>(2026-11-18): 재추첨해도 같은 카드뿐이면(강화 창 후보 수 ≤ 카드 수 — 판 초반) 거짓 — 창이 재추첨을 막고 횟수를 쓰지 않는다.
 /// <paramref name="Tag"/>(2026-12-04): 원소 표시 문의 보상 창이면 그 원소(창 제목 <c>화염 마법서</c>).
 /// </summary>
@@ -83,11 +83,11 @@ public interface IProgression
 
     // ── 문 보상(v0.7, 6.18 — 계약 WP1e, 구현 WP3) ──────────────────────────────
 
-    /// <summary>대기 중인 보상 창 수(마법서·매혹의 성소를 주우면 +1).</summary>
+    /// <summary>대기 중인 보상 창 수(마법서나 피의 서약 금서를 주우면 +1).</summary>
     int PendingRewards { get; }
 
     /// <summary>
-    /// 대기 중인 마법서·매혹의 성소 창(<see cref="LevelUpOffer.Source"/> = Tome·Shrine). 카드 = 무기만, 늘 1장 이상
+    /// 대기 중인 마법서·피의 서약 창(<see cref="LevelUpOffer.Source"/> = Tome·Shrine). 카드 = 무기만, 늘 1장 이상
     /// (v0.8: 줍는 순간 0장이면 대기를 만들지 않고 <c>단련</c> 으로 바로 처리 — 6.18 "0장 보상").
     /// </summary>
     LevelUpOffer RewardOffer();

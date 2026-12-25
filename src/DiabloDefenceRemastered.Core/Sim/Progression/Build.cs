@@ -438,7 +438,7 @@ internal static class Build
     // ── 적용 ─────────────────────────────────────────────────────
 
     /// <summary>
-    /// 카드 하나 적용(레벨업·마법서·성소 창 공통). <paramref name="levels"/> = 올릴 레벨(매혹의 성소 +2).
+    /// 카드 하나 적용(레벨업·마법서·성소 창 공통). <paramref name="levels"/> = 올릴 레벨(피의 서약은 최대 +2).
     /// 새 무기·패시브의 줄이 꽉 찼으면 <paramref name="replace"/> 칸을 버리고 받는다(그 줄 칸이 아니거나 없으면 <see cref="DefaultReplace"/>).
     /// 키 주문끼리 바꾸면 버린 자리에 넣어 키(Q·W·E·R)가 그대로다.
     /// </summary>

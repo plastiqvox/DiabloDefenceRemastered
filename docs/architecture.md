@@ -880,7 +880,7 @@ public sealed class RoomState                          // World.Room — 쓰기�
   막는 곳 둘을 더 둔다: `StageStepper` 는 `Outcome == Running` 일 때만 `RoomExit` 를 돌려주고(끝나 가는 판은 돌아서 `Defeat` 로 끝남), `RunSession.Advance()` 는 `Outcome != Running` 이면 예외(죽은 주인공의 짐을 넘기지 않음).
 - **무너짐** `World.CollapseEnemies()`: 살아 있는 적 전부 `Dead`(`KillCause.Collapse` — 훅·보상·처치 수 없음, 3.5). 적 투사체·장판·예고는 `EndTick` 이 `Phase ≥ Reward` 인 동안 지운다(승리 대기와 같은 함수).
   정리 단계의 분열·소환은 그대로 일어나고(기획 2.4) 그 적도 정리 대상이다.
-- **문 열기**(기획 11.4): 다음 방이 액트 안에 있으면(종류와 상관없이 — v0.8) `Plan.RewardOrder` 를 앞에서부터 보며 `IProgression.RewardAvailable(r)`(WP3 — v0.8 거르기: 마법서 = 줄 무기 카드가 있음, 물약 = 허리띠가 차지 않음, 마법에 걸린 성소 = 진화 아닌 무기 ≥ 2, 매혹의 성소 = `pick_max_level` 이하 무기 있음, 성소 = 이 판에 안 받음, 보물 상자 = 늘 참)인 것을 출구 문 수만큼 고른다.
+- **문 열기**(기획 11.4): 다음 방이 액트 안에 있으면(종류와 상관없이 — v0.8) `Plan.RewardOrder` 를 앞에서부터 보며 `IProgression.RewardAvailable(r)`(WP3 — v0.8 거르기: 마법서 = 줄 무기 카드가 있음, 물약 = 허리띠가 차지 않음, 마법에 걸린 성소 = 진화 아닌 무기 ≥ 2, 피의 서약 = `pick_max_level` 이하 육성 가능한 주문 있음, 성소 = 이 판에 안 받음, 보물 상자 = 늘 참)인 것을 출구 문 수만큼 고른다.
   모자라면 `rules.rooms.fallback_reward`(보물 상자)로 채운다(같은 종류가 두 문에 올 수 있음). 출구 문 순서 = `ExitGates` 순서. 상태가 같으면 결과가 같다(결정적).
   거르기는 문을 여는 이 순간 한 번뿐이다 — 실제로 집는 것은 다음 방 정리 뒤라 그 사이 레벨업으로 줄 카드가 0장이 될 수 있다. 그때는 집는 순간 창 없이 **`단련`**(`rules.level_up.temper`)으로 바로 처리한다(6.18 "받는 길" — v0.8, 기획 v0.8.1 11.4. v0.7.1 은 그 보상의 `skip` 금화).
   다음 방이 정예·보스 방이면 보상(= 덤) + `NextKind`·`NextBoss`(문 위 `정예`·보스 이름과 덤 아이콘), 액트 보스 방이면 보상 없음 + `Stairs`·`NextActName`(`지하묘지로`). 다음 방 `RoomDef.Floor` 가 이 방과 다르면 `NextFloor`(문 위 `▼ 2층` — 계단 문도).
@@ -2268,7 +2268,7 @@ public struct EnemyVisual { public Rgb GlowColor; public float GlowAlpha; public
 
 - **`rules.hero`**(v0.6, 계약 변경 WP1d): `class` = 고른 직업이 없을 때 쓰는 직업(MVP·`--hero` 없음·저장 없음 → `sorcerer`, 기본 직업이어야 함 — 13.5-20), `stats` = 모든 직업의 기본 능력치(기획 4.1 표),
   `invuln_after_hit`·`crowd_slow` = 모든 직업 공통. v0.5 의 `sprites`·`radius`·`start_weapons` 는 직업 정의로 옮겼다(6.16). 능력치 = `rules.hero.stats` 를 직업 `stats` 가 키별로 **덮어쓰고**, 그 위에 직업 특성·패시브를 **더한다**(기획 4.1 규칙).
-  v0.8: 그 위에 짐의 `Mods`(판 끝까지 — `단련`·성소 대가)를 더한다. 새 능력치 키 `max_hp_pct`(`StatKey.MaxHpPct` — 매혹의 성소 −10%, 최대 체력 = (기본 + 더하기) × (1 + 합), 지금 체력도 같은 비율로).
+  v0.8: 그 위에 짐의 `Mods`(판 끝까지 — `단련`·성소 대가)를 더한다. 새 능력치 키 `max_hp_pct`(`StatKey.MaxHpPct` — 피의 서약 −10%, 최대 체력 = (기본 + 더하기) × (1 + 합), 지금 체력도 같은 비율로).
 - **v0.8 계약**(WP1f, 기획 v0.8.1 4.4·11.4): `HeroRulesDef.Belt`(`BeltRulesDef` — `slots`·`threshold`·`cooldown`, 셋 다 `required`, 없으면 허리띠 없음), `LevelUpRulesDef.Temper`(채움 카드 ID — `fillers` 안에 있어야 함, 13.5-1),
   `FillerCardDef.Stats`(`StatKey` → 더함, 짐 `Mods` 에 쌓임). `filler_gold`(금화 주머니)는 데이터에서 빠진다 — MVP 에 금화를 쓸 곳이 없다(기획 v0.8.1 26). 무기·패시브 칸의 그릇은 `WeaponSlots`·`PassiveSlots.SlotCount` 4 → **6**(열린 칸은 `Hero.WeaponSlotsOpen`·`PassiveSlotsOpen`, 짐이 넘김).
   `ChestItemKind.Gold` → **`Temper`**(정예 상자의 빈 강화 = `단련`, 기획 v0.8.1 11.1).
@@ -3010,11 +3010,14 @@ public sealed record DisabledContent(IReadOnlyList<StageDef> Stages, IReadOnlyLi
     { "id": "reward_potion", "name": "완전 회복 물약", "kind": "belt_potions",  "object": "obj_potion", "icon": { "sprite": "obj_potion_icon" }, "belt_potions": 2 },
     { "id": "shrine_enchanted",   "name": "마법에 걸린 성소", "kind": "shrine", "object": "obj_shrine",       "icon": { "sprite": "obj_shrine_icon" },
       "shrine": { "all_weapons": 1, "random_weapon": -1 } },                                                // 모두 +1, 그중 무작위 하나는 대신 −1(Lv1 은 안 맞음, 진화 빼고)
-    { "id": "shrine_fascinating", "name": "매혹의 성소",     "kind": "shrine", "object": "obj_shrine_red",   "icon": { "sprite": "obj_shrine_red_icon" },
-      "shrine": { "pick_weapon": 2, "pick_max_level": 7, "stats": { "max_hp_pct": -0.10 } } },              // 고른 무기 +2(창 — OfferSource.Shrine), 대가 최대 체력 −10%
+    { "id": "shrine_fascinating", "name": "피의 서약", "kind": "shrine", "object": "obj_shrine_fascinating", "icon": { "sprite": "blood_oath_icon" },
+      "shrine": { "pick_weapon": 2, "pick_max_level": 7, "stats": { "max_hp_pct": -0.10 } } },              // 획득 즉시 최대 체력 −10%, 선택 창에서 주문 하나 최대 +2레벨
     { "id": "shrine_gloomy",      "name": "음산한 성소",     "kind": "shrine", "object": "obj_shrine_dark",  "icon": { "sprite": "obj_shrine_dark_icon" },
       "shrine": { "stats": { "armor": 2, "damage_pct": -0.05 } } } ] }                                      // 방어 +2, 대가 피해 −5%. 어두운 그림(색조 0.6)은 그림 정의 쪽(WP5)
-// pickups.json 에 더함: obj_tome·obj_chest·obj_potion·obj_shrine·obj_shrine_red·obj_shrine_dark = { "kind": "reward", "draw": { "sprite": … }, "magnet": false }
+// 피의 서약은 기존 보상·물체 ID를 유지한다. obj_shrine_fascinating의 floor는 전용 아틀라스 blood_oath를 쓴다.
+// 금서는 마법서처럼 튀어 올랐다가 바닥에 펼쳐진 채 남는다. 생성음과 착지음은 마법서와 같다.
+// glow.light는 전용 발광 맵 blood_oath_light를 쓴다. 빛기둥 없이 한쪽 책장에 피로 그린 성배 문양이 맥동한다.
+// 나머지 보상 물체도 kind는 reward, magnet은 false다.
 //   (원작 물체 그림 검증 전까지 exe PNG·코드 그림이 정식 대체 — 기획 v0.8.1 11.4·열린 질문 32)
 ```
 
@@ -3056,17 +3059,17 @@ public sealed record ShrineDef
   `BeltPotions` → 허리띠에 넣고 넘치는 만큼은 그 자리에서 마심(체력 전부), `Shrine` → `AllWeapons`·`RandomWeapon` 바로 적용 + `Stats` 를 짐 `Mods` 에 + ID 를 `Shrines` 에, `PickWeapon` 이 있으면 보상 대기 +1(`Source = Shrine`, 고른 무기 +`PickWeapon`). 신호 `RewardCollected`.
   v0.7 의 `LevelUp`("큰 영혼석" — 레벨업 1회)·`FullHeal`(줍는 순간 전부 회복)·`BlessingCards` 는 없앴다(기획 v0.8.1 11.4 — 레벨업 창과 같거나, 위험이 지난 뒤에 오던 것).
 - **보상 물체는 상태와 상관없이 늘 집힌다**(v0.7.1, 물약 포함 — 획득물 체력 물약의 "체력이 가득이면 안 집힘"(기획 11.1)은 `kind: reward` 에 쓰지 않는다. 쓰면 체력이 가득일 때 문이 영영 안 열린다).
-  **0장 보상**(v0.8): 줍는 순간 그 보상이 줄 카드가 0장이면(문을 연 뒤 레벨업으로 무기 칸이 차고 모두 만렙, 매혹의 성소에 Lv7 이하 무기가 없음) 대기를 만들지 않고 **`단련`**(`rules.level_up.temper`)으로 바로 처리한다 — 거르기(`RewardAvailable`)는 문을 열 때 한 번뿐이라(3.6) 그 사이 바뀐 상태를 여기서 받는다.
+  **0장 보상**(v0.8): 줍는 순간 그 보상이 줄 카드가 0장이면(문을 연 뒤 레벨업으로 무기 칸이 차고 모두 만렙, 피의 서약에 Lv7 이하 무기가 없음) 대기를 만들지 않고 **`단련`**(`rules.level_up.temper`)으로 바로 처리한다 — 거르기(`RewardAvailable`)는 문을 열 때 한 번뿐이라(3.6) 그 사이 바뀐 상태를 여기서 받는다.
   (v0.7.1 은 그 보상의 `skip` 금화 25 — 금화는 MVP 에 쓸 곳이 없다, 기획 v0.8.1 26.) 그래서 보상 창은 늘 카드 ≥ 1장으로 열리고 자동 조작이 0장 창에서 멈추지 않는다(9절).
 - **거르기** `RewardAvailable`(WP3, 문을 열 때 한 번 — 3.6): 마법서 = 줄 무기 카드 ≥ 1, 물약 = 허리띠가 차지 않음, 성소 = 짐 `Shrines` 에 없음 + (`RandomWeapon` 이면 진화 아닌 무기 ≥ 2, `PickWeapon` 이면 `PickMaxLevel` 이하 진화 아닌 무기 ≥ 1), 보물 상자 = 늘 참. v0.7 의 `skip_when_hp_at_least` 는 없앴다.
 - **보상 창 계약**(WP1e 형, WP3 구현 — `Sim/Contracts/Progression.cs`):
 
 ```csharp
-public enum OfferSource : byte { LevelUp, Tome, Shrine }      // v0.8: Shrine = 매혹의 성소의 무기 고르기 창(축복 창 아님)
+public enum OfferSource : byte { LevelUp, Tome, Shrine }      // v0.8: Shrine = 피의 서약에서 강화할 주문을 고르는 창(축복 창 아님)
 public sealed record LevelUpOffer(int Level, IReadOnlyList<LevelUpCard> Cards, int RerollsLeft, OfferSource Source = OfferSource.LevelUp);
 // IProgression 에 더함
 int PendingRewards { get; }
-LevelUpOffer RewardOffer();            // 대기 중인 마법서·매혹의 성소 창(Source = Tome·Shrine). 카드 = 무기만
+LevelUpOffer RewardOffer();            // 대기 중인 마법서·피의 서약 창(Source = Tome·Shrine). 카드 = 무기만
 void ChooseReward(int index); void RerollReward(); void SkipReward();   // 재추첨은 레벨업과 같은 수를 나눠 씀(기획 4.4). 건너뛰기 = RewardDef.Skip(체력)
 bool RewardAvailable(RewardDef reward); // 문 열기 거르기(3.6, 위 "거르기")
 int PicksLeft { get; }                 // v0.8: 빌드에 남은 칸 레벨(열린 칸마다 (최대 − 지금), 빈 칸은 최대) — 0 이면 만렙. ROOM 로그 picks_left
@@ -3931,7 +3934,7 @@ public interface IAutoplayDriver { AppTick Now { get; } bool Ready(IScene scene)
 | `HeroSelectScene` (직업 단계, WP9) | 씬 | 카드 4장(서기 그림·이름·설명·특성, 꺼진 직업은 어둡게 + MPQ 이름) → Play. 고른 직업은 저장의 `last_hero` |
 | ~~`StageSelectScene`~~ | — | **v0.7 에서 없앰**(기획 12.5 — 액트는 판 안에서 이어지고 해금이 없다). 헬파이어 액트의 갈래(기획 열린 질문 38)가 생기면 다시 본다 |
 | `PlayScene` | 씬 | 월드 + HUD. v0.7: **`RunSession` 소유**(3.6) — 지금 방 `World` 를 돌리고 `StageStep.RoomExit` 면 0.5s 어두워짐 가운데 `Advance()`(앞뒤로 표시 이벤트 소비·`IWorldBound.Attach` — 7.11, v0.7.1), 액트가 바뀌면 미리 읽기·음악(7.9). 판 끝(`StageStep.Finished`) → `RunSession.Conclude()` 한 번(v0.7.1) → Result |
-| `LevelUpOverlay` | 오버레이(멈춤) | `World.AwaitingChoice == LevelUp` 이면 Play 가 **같은 앱 틱 안에서** 올림(3.3). v0.7: `== Reward` 면 같은 오버레이를 `IProgression.RewardOffer()` 로 연다 — 제목 `마법서`·`매혹의 성소`(`OfferSource` — v0.8: 성소 창은 무기 고르기, 축복 띠 색은 E), 띠 색(무기 주황), 건너뛰기 문구는 그 보상의 `skip`(체력 — v0.8), 빛 기둥 없음(기획 12.2). 고르기는 `ChooseReward`/`RerollReward`/`SkipReward` |
+| `LevelUpOverlay` | 오버레이(멈춤) | `World.AwaitingChoice == LevelUp` 이면 Play 가 **같은 앱 틱 안에서** 올림(3.3). v0.7: `== Reward` 면 같은 오버레이를 `IProgression.RewardOffer()` 로 연다 — 제목 `마법서`·`피의 서약`(`OfferSource` — v0.8: 성소 창은 무기 고르기, 축복 띠 색은 E), 띠 색(무기 주황, 피의 서약 빨강), 건너뛰기 문구는 그 보상의 `skip`(체력 — v0.8), 빛 기둥 없음(기획 12.2). 고르기는 `ChooseReward`/`RerollReward`/`SkipReward` |
 | `ChestOverlay` | 오버레이(멈춤) | 상자 열기 1.2s 연출 |
 | `PauseOverlay` → `SettingsOverlay` | 오버레이(멈춤) | Esc/P, 포기 → 패배 처리 |
 | `ResultScene` | 씬 | 승리 3s / 패배 2s 뒤 → 다시 하기(같은 시작 액트·직업, 새 씨앗) / 타이틀. v0.7: 도달한 곳(`RunState.Depth` — `지하묘지 6 / 11`, 승리면 `도살자 처치`)·걸린 시간(`ElapsedTicks`)·방 줄(방마다 받은 보상 아이콘)·무기별 피해(기획 12.4) |
@@ -4031,7 +4034,7 @@ public interface ISaveService
 | `--map <id>` (v0.7) | `--preview tiles`·`--preview fog` 의 맵을 고른다(방 맵이 여럿이 되어 `--stage` 하나로 못 고름). 없으면 `--stage`(없으면 뿌리 액트)의 보스 맵. 그 밖의 실행에서는 옵션 오류. v0.8: `<id>@m` 은 그 맵의 거울판(6.11 "거울판" — `mirror: true` 가 아니면 옵션 오류) |
 | `--hero <id>` (v0.6) | 그 직업으로 시작(`AppOptions.HeroClass`, 직업 고르기 화면을 건너뜀 — 기획 15절). 없으면 저장의 `last_hero`(개발 옵션 실행은 저장을 안 읽으므로 `rules.hero.class` = `sorcerer`). 없는 ID 는 옵션 오류(64, 데이터를 읽은 뒤 판정), 꺼진 직업은 종료 코드 5 와 이유. 개발 옵션 판정(저장 보호)에 든다 |
 | `--autoplay-visit rooms` (v0.6) | `--autoplay` 와 함께만(아니면 옵션 오류). 자동 조작이 이동 규칙에 더해 맵의 방 기준점(`room_*`)을 이름 순으로 차례로 들른다(기준점 쪽 가중 0.8, 반경 60 안에 닿으면 다음 방, 끝나면 처음부터 — 기획 15절). **v0.6.1**: 기준점 쪽 방향은 직선이 아니라 **길 방향**(`INavWorld.TryPathStep(주인공, 기준점, 14)` 의 다음 꺾임점, 0.5초마다 다시 구함 — 문이 반대쪽 벽에 있는 방에서 벽에 붙어 미끄러지지 않게), 40초 안에 못 닿으면 다음 방으로 넘어간다. 정책 인스턴스가 기록(`Events` — 닿음·넘김 각각 방 ID·스테이지 틱, `RoomStats` — 방마다 들른 수·넘긴 수·방 안에 있던 틱·그동안 받은 피해)을 가지고, WP6 이 새 기록마다 로그 `VISIT room=<id> stage_tick=…` 또는 `VISIT_SKIP room=<id> stage_tick=…` 를, 판 끝에 방마다 `VISITS room=<id> visits=… skips=… inside_s=… damage=…` 를 쓴다(기획 15절). "방 안" 은 방 바닥 칸(v0.6.3: `World.Rooms.IndexAt(주인공 자리)` 가 그 방 — 방 체류 압박과 같은 계산, 6.11). `AppOptions.AutoplayVisit`(Core `AutoplayVisit` 열거형) → WP6 이 `new AutoplayPolicy(visit)` 로 판마다 하나 만듦. 기준점이 없는 맵이면 경고 한 줄 뒤 보통 자동 조작. 결정적이다(봇 입력이 시뮬레이션에 들어가므로 같은 씨앗·같은 옵션이면 같은 해시 — 방 번호 상태는 정책 인스턴스에, 시뮬레이션 상태가 아님). v0.6.3: 이 옵션과 상관없이 판 끝에 방마다 `ROOMS room=<id> doors=… inside_s=… damage=… supplies=…`(WP7, `World.RoomPresence` — 기획 10.1 첫 플레이 로그). **v0.7**: 방 하나가 1~2분이라 들르기는 **판 전체에서 그 판이 쓴 맵마다** 센다 — 정책은 `World` 가 바뀌어도 판마다 하나(`RoomStats` 키 = `(맵 ID, 기준점 ID)` — `RoomVisit`·`RoomVisitStats` 에 `MapId` 를 더함, `VISIT`·`VISIT_SKIP`·`VISITS` 줄에 `map=`), 기준점이 없는 방 맵에서는 이동 규칙만, 방 단계가 `Cleanup` 뒤(보상·문)면 들르기를 쉰다(기획 15절). `ROOMS` 줄은 방이 끝날 때마다 `act=`·`room=`(순번)·`map=` 을 붙이고 기준점은 `anchor=` 로 쓴다(6.12). **v0.7.1**: 줄 이름 `ROOMS` → `INNER_ROOMS`(판 단위 `ROOM` 줄과 한 글자 차이였다), 읽는 속성 `World.InnerRooms`·`World.InnerRoomPresence` |
-| 자동 조작의 방 규칙 (v0.7, 기획 15절) | `--autoplay` 의 정책(WP4 `AutoplayPolicy`)이 `World.Room.Phase` 를 본다: `Cleanup` 에서 남은 적 ≤ 10(v0.8: 정책 상수 — `remaining_marker` 키는 없앰, 6.10)이면 가장 가까운 남은 적 쪽 길 방향(`TryPathStep`)을 가중 0.8 로 더함, `Reward` 에서 보상 물체·`GatesExit` 상자로 길 방향, 보상 창은 `PickCard` 규칙(마법서·매혹의 성소 = 무기 순위 — v0.8: 축복 창 규칙 없앰), `Doors` 에서 **문 우선순위**(v0.8, 기획 v0.8.1 15절: 체력 < 50% 이고 허리띠가 비었으면 완전 회복 물약 > 마법서(무기 칸이 남았거나 진화 재료 무기가 Lv8 아님) > 보물 상자 > 성소(마법에 걸린 > 매혹의 > 음산한) > 나머지 — 정예·보스 방 앞 문은 덤 보상으로 같은 순위, 같으면 화면 왼쪽 문 — `Exits` 순서가 아니라 문 틈 가운데의 화면 x, **그것도 같으면 화면 y 가 작은(위) 문, 그다음 `Exits` 순서**(v0.7.1 — 출구 셋일 때 `gate_nw`·`gate_sw` 는 마름모 대칭이라 화면 x 가 같다))로 고른 문의 나가는 자리로 길 방향. `Doors` 가 `rules.rooms.autoplay_door_skip`(20s) 안에 안 끝나면 `PlayerCommand` 에 `CommandButtons.Exit` 깃발 + `ExitIndex = 그 문 번호`(3.6 — 시뮬레이션이 받는 명령이라 결정적, 정책이 상태를 직접 바꾸지 않는다. v0.7.1: 기본값 `PlayerCommand.None`(= `default`)은 깃발이 없어 "안 나감" 이다)와 정책 기록 `DoorSkips`. WP6 이 새 기록마다 로그 `DOOR_SKIP act=<n> room=<n> stage_tick=<틱>`. **v0.7.1 멈추는 단계 덮기**: ① **정예 방**에서 `SpawningOpen` 이 거짓이 되면(2:30 뒤 — 남은 것은 중간 보스와 남은 적) 중간 보스 쪽 길 방향을 가중 0.8 로 더한다(`Cleanup` 규칙과 같게 — `kite` 중간 보스와 서로 멀어지기만 하지 않게). ② **보상 창**의 카드가 0장일 수는 없다(6.18 — 줍는 순간 `단련` 으로 처리, v0.8. v0.7.1 은 `skip`). ③ `Reward` 단계가 `autoplay_door_skip`(20s) 안에 안 끝나면 정책 기록 `RewardStalls` → 로그 `REWARD_STALL act=<n> room=<n> phase=<단계> stage_tick=<틱>`(한 번, 상태는 바꾸지 않음 — 원인을 드러내기만). 시험 기준은 `DOOR_SKIP`·`REWARD_STALL` 둘 다 0 |
+| 자동 조작의 방 규칙 (v0.7, 기획 15절) | `--autoplay` 의 정책(WP4 `AutoplayPolicy`)이 `World.Room.Phase` 를 본다: `Cleanup` 에서 남은 적 ≤ 10(v0.8: 정책 상수 — `remaining_marker` 키는 없앰, 6.10)이면 가장 가까운 남은 적 쪽 길 방향(`TryPathStep`)을 가중 0.8 로 더함, `Reward` 에서 보상 물체·`GatesExit` 상자로 길 방향, 보상 창은 `PickCard` 규칙(마법서·피의 서약 = 무기 순위 — v0.8: 축복 창 규칙 없앰), `Doors` 에서 **문 우선순위**(v0.8, 기획 v0.8.1 15절: 체력 < 50% 이고 허리띠가 비었으면 완전 회복 물약 > 마법서(무기 칸이 남았거나 진화 재료 무기가 Lv8 아님) > 보물 상자 > 성소(마법에 걸린 > 피의 서약 > 음산한) > 나머지 — 정예·보스 방 앞 문은 덤 보상으로 같은 순위, 같으면 화면 왼쪽 문 — `Exits` 순서가 아니라 문 틈 가운데의 화면 x, **그것도 같으면 화면 y 가 작은(위) 문, 그다음 `Exits` 순서**(v0.7.1 — 출구 셋일 때 `gate_nw`·`gate_sw` 는 마름모 대칭이라 화면 x 가 같다))로 고른 문의 나가는 자리로 길 방향. `Doors` 가 `rules.rooms.autoplay_door_skip`(20s) 안에 안 끝나면 `PlayerCommand` 에 `CommandButtons.Exit` 깃발 + `ExitIndex = 그 문 번호`(3.6 — 시뮬레이션이 받는 명령이라 결정적, 정책이 상태를 직접 바꾸지 않는다. v0.7.1: 기본값 `PlayerCommand.None`(= `default`)은 깃발이 없어 "안 나감" 이다)와 정책 기록 `DoorSkips`. WP6 이 새 기록마다 로그 `DOOR_SKIP act=<n> room=<n> stage_tick=<틱>`. **v0.7.1 멈추는 단계 덮기**: ① **정예 방**에서 `SpawningOpen` 이 거짓이 되면(2:30 뒤 — 남은 것은 중간 보스와 남은 적) 중간 보스 쪽 길 방향을 가중 0.8 로 더한다(`Cleanup` 규칙과 같게 — `kite` 중간 보스와 서로 멀어지기만 하지 않게). ② **보상 창**의 카드가 0장일 수는 없다(6.18 — 줍는 순간 `단련` 으로 처리, v0.8. v0.7.1 은 `skip`). ③ `Reward` 단계가 `autoplay_door_skip`(20s) 안에 안 끝나면 정책 기록 `RewardStalls` → 로그 `REWARD_STALL act=<n> room=<n> phase=<단계> stage_tick=<틱>`(한 번, 상태는 바꾸지 않음 — 원인을 드러내기만). 시험 기준은 `DOOR_SKIP`·`REWARD_STALL` 둘 다 0 |
 | `--start-at <mm:ss>` | (v0.7) 시작 방의 **방 시계** 그 시각부터(`RunOptions.StartAt` → 첫 방 `RoomStart.StartClockTicks` — 3.6, 둘째 방부터는 쓰지 않음). 그 전 방 이벤트는 건너뜀 — 단 **상태형 이벤트(`light_change`)는 앞 방들 것과 그 시각 이전 것을 시간 순서로 차례로 적용한 뒤 시작**(v0.5.1 규칙 그대로, `RoomEvents.Schedule` 의 `Replay`). t·구간·배율은 그 시각 값. 보스 방이면 보스 등장(방 시계 0:03)보다 늦은 시각이면 보스를 바로 내보내고 광폭화 시계를 그만큼 흐른 것으로 친다. 시각 상한(v0.7.1 — 방 종류마다, `SurviveTicks` 는 정예·보스 방에서 0 이라 하나로 쓰면 그 방들이 모두 막힘): 일반 방 = 생존 길이, 정예 방 = `elite_spawn_cap`(2:30), 보스 방 = 상한 없음. 넘으면(같음 포함) 옵션 오류(64). v0.6 의 "판 시각 — 보스 시각 이후면 바로 보스" 는 `--room 1:9` 로 바뀜 |
 | `--time-scale <n>` | 실제 시간 n 배속. 결과는 n 과 상관없이 같다(3.4) `[해석]` |
 | `--god`, `--level <n>`, `--weapons <id:lv,…>`, `--passives <id:lv,…>` | 기획 15절. v0.6: 고른 직업이 고를 수 없는 무기(`classes`)는 옵션 오류(64, 데이터를 읽은 뒤). v0.8.1: 무기·패시브 수가 시작 액트의 열린 칸(`RunSlots.OpenAt` — 액트 1 은 4, 액트 2 는 5, 3.6 "계단 보상")보다 많으면 옵션 오류(64 — 조용히 자르지 않음) |
@@ -4460,7 +4463,7 @@ WP2~WP8 이 아직 시작 전이라 지금이 가장 싸다(WP1e 와 같은 까�
 | 11 | `Sim/Run/RunSession.cs`, 새 `Sim/Run/RunSnapshot.cs`·`RoomStartLimits.cs` | 계단 보상(칸 +1, 상한 6 — v0.8.1: 새 `Sim/Run/RunSlots.cs` `OpenAt(액트 번호)` 하나로), `--room` 시작 방의 보상 = 앞 방 `RewardOrder[0]`(종류 무관), `RoomStartLimits.MaxStartClockTicks` + 생성자 검사, `CanSuspend`·`Suspend()`(v0.8.1: Doors 면 계단 문 `Exit` 한 틱, Exit 면 그 자리 — 3.6 ⓐⓑ)·이어 하기 생성자(v0.8.1: 짐 ID·`Format`·`Carry` null·`Validate` 대조를 `Restore` 전에), `RunSnapshot`(v0.8.1: `Carry` nullable, `CurrentFormat`)·`RunSnapshotMismatchException`, `AreaScaleOf` 가 거울판을 원판 값으로, `CloseRoom` 이 `Mirrored`·`BossClockTicks`·`PicksLeft` 를 채움(3.6 결정 4) | **구현과 시험까지** | 8·14·15 · ⑥ | WP4·WP6·WP7 |
 | 12 | `Sim/Run/RoomEvents.cs` | `startClockTicks` 전의 `miniboss`·`boss` 는 그 시각으로 옮김, `CheckPlacement(act, rules)`·`StrongKinds`·`ClimaxKinds`·`StrongEarliest`(0:20)·`ClimaxWindow`(0:45) 상수(3.6 결정 5) | **구현과 시험까지**(검사기 등록은 WP4) | 11·15 · ⑥⑧ | WP4·WP7 |
 | 13 | `Sim/Entities/Hero.cs` | `WeaponSlots`·`PassiveSlots.SlotCount` 4 → 6, `Hero.WeaponSlotsOpen`·`PassiveSlotsOpen`(int — v0.8.1: `Reset()` 은 규칙을 받지 않으므로 0 으로 두고, 주인공 만들기(WP3)가 `RunSlots.OpenAt(World.Room?.Plan.Act ?? 1, …)` 로 정함, 짐 `Restore` 가 덮음)·`Hero.Belt`(int) — 공통 조각(11.2) | 형 | 4·8 · ④ | WP3·WP5·WP6·WP7 |
-| 14 | `Sim/Contracts/Progression.cs`·`RunStats`·`FairnessCounters` | `IProgression.PicksLeft`, `ChestItemKind.Gold` → `Temper`, `OfferSource.Shrine` 주석(매혹의 성소 창), `RewardAvailable` 주석(v0.8 거르기). `RunStats`·`FairnessCounters` 는 **모든 공개 멤버가 읽기·쓰기 가능·값 형식(배열)**(규칙 — 3.6 "계단 저장"). **v0.8.1**: `RunStats.WeaponSlotCount = 4` 없앰, `DamageByWeapon` = `{ get; set; } = new float[WeaponSlots.SlotCount]`(6 — v0.8 표에 빠져 5번째 칸 무기 피해가 범위 밖 예외, get 만 있어 저장 왕복에서 0) | 형 + 반사 왕복 시험·모양 지문 시험 | 4·14·16 · ③⑥ | WP3·WP4·WP6 |
+| 14 | `Sim/Contracts/Progression.cs`·`RunStats`·`FairnessCounters` | `IProgression.PicksLeft`, `ChestItemKind.Gold` → `Temper`, `OfferSource.Shrine` 주석(피의 서약 창), `RewardAvailable` 주석(v0.8 거르기). `RunStats`·`FairnessCounters` 는 **모든 공개 멤버가 읽기·쓰기 가능·값 형식(배열)**(규칙 — 3.6 "계단 저장"). **v0.8.1**: `RunStats.WeaponSlotCount = 4` 없앰, `DamageByWeapon` = `{ get; set; } = new float[WeaponSlots.SlotCount]`(6 — v0.8 표에 빠져 5번째 칸 무기 피해가 범위 밖 예외, get 만 있어 저장 왕복에서 0) | 형 + 반사 왕복 시험·모양 지문 시험 | 4·14·16 · ③⑥ | WP3·WP4·WP6 |
 | 15 | 게임 `App/Contracts/AppServices.cs` | `ISaveService` 에 `PeekRun()`·`TakeRun()`·`SaveRun(RunSnapshot)`·`DiscardRun()`, `RunSnapshotInfo`(8.3) | 형(본문 WP7) | 8 · ⑥ | WP6·WP7 |
 | 16 | `Assets/ImportTable.cs` | `upscale.json` → `UpscaleTable`(`Models` — 이름 → `scale`·`files`, `OutputScale`, `Apply`(`Maps`·`MonstersMinWidth`), `Include`·`Exclude`), `FileNames` 9개, 표 해시가 9개를 이음(1.4). v0.8.1: `output_scale` 은 2 만 받음(다른 값 표 오류) | 형 + 읽기 시험(적용 범위 판정 함수 `UpscaleTable.Applies(ImportUnitEntry)`(칸 폭 = 동작 최대 폭)·`Applies(string tilesetId)` 까지 — 순수, v0.8.1 에 둘로 나눔) | U · ⑩ | WP0·WP7 |
 | 17 | `Assets/AssetManifest.cs` | `AssetManifest.Upscale`(`ManifestUpscale` — `Status`(off·done·fallback)·`Model`·`Tool`·`Files`·`OutputScale`·`Gpu`·`Reason`), `ManifestFile.Scale`(기본 1, 1 이면 안 씀) | 형 + 읽기 시험 | U · ⑩ | WP0·WP7 |
@@ -4632,7 +4635,7 @@ WP1f 와 같은 까닭으로 형과 구현을 한 작업에서 낸다 — 바뀌
   `on_end` 시험(맞음·사거리 끝·장애물 세 경우 모두 장판 하나), 신호 시험(무기 발동 한 번에 `WeaponFired` 하나, 피격 무적 중 `HeroHurt` 없음). v0.6: 10.1 `Progression` 의 직업 시험, 실제 `heroes/sorcerer.json` 으로 만든 주인공의 쿨다운 감소 0.05.
   v0.7: 10.1 `Progression` 의 "문 보상·축복·짐" 시험, 합성 `RoomState`(TestKit #23)로 `RoomCleared` 끌어당김, `RunSession`(WP1e-구현 뒤)으로 방 둘을 지나 빌드가 같은지.
 - **v0.7.1**(13.18): `IHeroCarry` 는 칸 번호 그대로(`Restore` 가 같은 칸), 대기가 남은 월드의 `Capture` 는 예외, `SpawnPickup` 이 `PickupSpawn.Reward != null` 이면 `GatesExit = true`, 끌어당김 표시는 공통 조각 `Pickup.Magnetized` 에, 보상 물체는 상태와 상관없이 늘 집힘(물약 포함)·줍는 순간 줄 카드가 0장이면 그 보상의 `skip`, `ResetCombat`·주인공 만들기는 `RunStats` 를 건드리지 않음(10.1 `Progression`).
-- **v0.8**(13.20, WP1f 뒤 — 기획 v0.8.1 4.3·4.4·11.1·11.4·2.5): 문 보상 효과 넷(6.18 "받는 길" — 무기 강화 꾸러미·허리띠 물약·성소 셋, 0장·올릴 무기 없음·정예 상자 빈 강화(`ChestItemKind.Temper`) = `단련`), `RewardAvailable` 의 v0.8 거르기, 매혹의 성소 창(`OfferSource.Shrine`),
+- **v0.8**(13.20, WP1f 뒤 — 기획 v0.8.1 4.3·4.4·11.1·11.4·2.5): 문 보상 효과 넷(6.18 "받는 길" — 무기 강화 꾸러미·허리띠 물약·성소 셋, 0장·올릴 무기 없음·정예 상자 빈 강화(`ChestItemKind.Temper`) = `단련`), `RewardAvailable` 의 v0.8 거르기, 피의 서약 창(`OfferSource.Shrine`),
   **허리띠**(`Hero.Belt`, 30% 아래 저절로·1초 간격), **열린 칸 수**(`Hero.WeaponSlotsOpen`·`PassiveSlotsOpen` — 레벨업·상자·`--weapons` 가 이 수만큼만 채움), `Mods`(`단련`·성소 대가 — 능력치 더하기, `max_hp_pct`), **시간 효과**를 남은 틱으로 세고 `World.TimedEffectsRun` 일 때만 줄임,
   `IHeroCarry` 가 새 짐 필드 전부(`Effects` 포함 — 무기 쿨다운·피격 무적은 넣지 않음), `IProgression.PicksLeft`. Data: `rewards.json` 새 모양(6.18), `rules/hero.json` 의 `belt`·`temper`·`filler_temper`·경험치 곡선(6.10), 축복 패시브 여섯은 MVP 데이터에서 뺌(E).
   완료 기준 더함(10.1 `Progression`): 보상 넷의 받는 길, 0장 → `단련`, 허리띠 저절로(문턱·간격·찼을 때 물약 = 바로 마심), 성소 한 판에 한 번, 시간 효과가 보상·문·들어옴 단계에서 안 줄고 짐으로 다음 방에 이어짐, 칸 5 에서 무기 다섯.
@@ -6122,7 +6125,7 @@ WP3 단계 2(WP1g 기록 "단계 2 묶음에 넘길 것" WP3 줄 — 물약 칸 
 | 책 자리 | 주인공 → 상자 방향(겹치면 바라보는 방향)으로 상자에서 30px. 맵 밖·`clearance` 미달이면 `RewardSpot.Row` 의 당김(두 자리 줄의 둘째 자리 — 같은 함수)으로 상자 쪽으로 | "상자 앞" 을 상자 너머로 — 주인공 발밑에 떨어지면 다음 틱에 저절로 집혀 두 단계가 한 단계가 된다 |
 | 책을 집을 때 | `RewardChosen` 칸이 그 사이 만렙·진화가 되었으면 `단련`(다시 뽑지 않음). 물약 칸이 가득이면 물약만 빠짐 | 6.19 "책을 집는 틱에 다시 뽑지 않는다" |
 | 만렙 순번 | `HeroCarrier.Restore` 가 짐 순번 최댓값 + 1 을 `CombatState.MaxedBase` 에, 이 방에서 만렙이 된 무기의 `MaxedAtTick` = `Build.MaxedStamp` = `Tick + MaxedBase`(첫 방은 0 — 틱 그대로) | WP1g 기록 "더 정한 것" 3 의 어긋남(새 방 첫 틱 만렙 = 앞 방 순번 0 과 같아 칸 순서로 섞임)을 없앤다. 짐 모양 그대로 |
-| `LevelUpOffer.Reward` | 마법서·매혹의 성소 창에 그 `RewardDef`, 레벨업 창은 null | wp6 건너뛰기 문구 |
+| `LevelUpOffer.Reward` | 마법서·피의 서약 창에 그 `RewardDef`, 레벨업 창은 null | wp6 건너뛰기 문구 |
 | 드롭 표 | `dt_common` 금화 0.10·[3,7](물약 0.003 그대로), `dt_elite` 물약 0.10, `dt_unique` 물약 0.30 더함, `dt_miniboss` 물약 1.0 더함. 액트 보스 금화 100 은 wp4(보스 드롭 표) | 기획 v0.9.2(11.1·11.5·11.7) |
 
 **이음새(남의 파일 — 최소)**
@@ -6425,7 +6428,7 @@ WP6(화면·UI·입력 — 11.1 WP6) 코드가 문서와 다르게 또는 더 �
 | 8.1 다시 하기 씨앗 | "새 씨앗" | `GameFlow.Reseed(seed)`(64비트 LCG 한 걸음, 결정적). 타이틀 새 게임도 `NextSeed` 를 쓰고 한 걸음 — 첫 판 = `--seed` | 같은 씨앗의 자동 실행이 둘째 판도 같게 |
 | 8.1 결과 `RecordResult` | 결과 화면이 열릴 때 | `PlayScene` 이 `Conclude` 직후 `ResultSummary.From`(그때 `BestRecord` 를 먼저 읽음) → `ResultScene.Enter` 가 `RESULT` → `RecordResult`(직업 ID 가 빈 시험 데이터면 건너뜀) → 음악 `title` → 신호 `result`. `새 기록` 은 `RunText.IsNewRecord`(8.3 비교 키 — WP7 저장과 같은 순서를 화면에도 둠) | 저장 뒤에 읽으면 늘 "같음" |
 | 12.4 도달한 곳 | 승리면 `도살자 처치` | 승리면 **그 판 마지막 액트의 마지막 방 보스 이름 + 처치**, 보스 방이 없는 판(단계 1 `slice`)은 `대성당 8 / 8 정리`. 결과 `ReachedActId` = 판이 끝난 액트(`Depth` 는 늘 지금 액트 안) | 단계 1 판에는 보스가 없다 |
-| 8.1 보상 창 건너뛰기·성소 카드 | 그 보상의 `skip`, 카드에 `+2Lv · 최대 체력 −10%` | 회복량 = `World.Room.Reward.Skip.Heal`(이 방의 보상 = 주운 마법서·성소), 성소 창 카드 둘째 줄 = `RunText.ShrineLine(Room.Reward.Shrine)`(`pick_weapon` + 대가 능력치) | `RewardOffer()` 가 보상 정의를 주지 않는다(WP1g 요청 3) |
+| 8.1 보상 창 건너뛰기·피의 서약 | 보상 정의의 `skip`과 이미 적용된 대가 | `RunText.ShrineLine`은 서약 창 제목 밑에 대가를 표시한다. `RunText.CardLevel`은 카드의 `FromLevel`과 `ToLevel`로 실제 상승량을 계산한다. | `LevelUpOffer.Reward`를 우선하고, 없을 때만 방 보상을 참조한다. |
 | 8.2 미니맵 지형 | `MinimapTerrain`과 탐험 기록 | 방마다 `MinimapStyle.Engrave`로 바닥과 벽의 음영을 굽는다. `MinimapMask`는 탐험 기록이 바뀔 때만 갱신한다. | `UiCanvas.Texture`로 `hud-minimap.png` 위에 지형을 그린다. 지형과 표식은 같은 원점과 축척을 쓴다. |
 | 8.2 체력 구슬·허리띠 | 원 마스크 + 돌 테, 허리띠 번쩍임 | 사각 채움(비율만큼 아래부터) + 테, 허리띠 칸 = `rules.hero.belt.slots`(없으면 2). `BeltPotion` 신호는 `PlayScene` 이 소비 전에 읽어 `Hud.OnBeltPotion` — 0.3s(스테이지 틱 18) 번쩍임 | `UiCanvas` 에 원·텍스처가 생기면 바꿈(WP5) |
 | 8.2 HUD 경고 | 4줄 넘으면 경고 한 번 | 앱 틱에서 봄(`Hud.Tick`) — 그리기와 무관 | 그래픽 없는 실행에서도 로그가 같게 |
@@ -6445,7 +6448,7 @@ WP6(화면·UI·입력 — 11.1 WP6) 코드가 문서와 다르게 또는 더 �
 **WP1g 요청**
 1. `AppServices` 에 시작 검사 결과(`ContentAvailability`·자원 문제 목록)를 둘 자리 — 지금은 `SceneFactory.CreateStart(app, content)`·`CreateAssetError(app, problems)` 인자로 우회.
 2. 화면 신호(`--capture-on`)·종료 요청·창 비활성 일시정지를 앱과 씬이 주고받는 계약 자리 — 지금은 WP6 `GameFlow` 의 이벤트로 우회(WP7 이 `GameFlow.Of(app)` 를 부름).
-3. `LevelUpOffer` 에 보상 창의 `RewardDef?`(건너뛰기 문구·성소 카드 문구 `+2Lv · 최대 체력 −10%`) — 지금은 `World.Room.Reward` 로 우회.
+3. `LevelUpOffer` 에 보상 창의 `RewardDef?`(건너뛰기 문구·피의 서약의 대가 안내) — 지금은 `World.Room.Reward` 로 우회.
 4. 게임 쪽 시험 프로젝트(게임 프로젝트를 참조하는 xunit — 씬 흐름·`InputMap`·`HudModel`·로그 문장) — 1.1 "시험은 Core 만 참조" 를 바꾸는 일이라 메인 세션이 정함. 위 임시 시험을 그대로 옮길 수 있다.
 
 **다른 묶음에 넘길 것**
@@ -6468,7 +6471,7 @@ WP6(화면·UI·입력 — 11.1 WP6) 코드가 문서와 다르게 또는 더 �
 | `SCENE Shop` | 창이 열린 앱 틱에 `SCENE Shop app_tick=…` 한 줄(`ShopWindow.Sync`) | 실제 판에서 창이 그려지는 시각을 찾는 자리(`--capture-on` 은 이름 목록이 WP7 몫이라 늘리지 않음 — 아래 캡처는 `--capture-at`) |
 | 상인 카드 모양(기획 12.8) | 머리(상인 그림·이름·지갑)는 y 54 부터(HUD 방 줄·방 상태 줄과 띄움), 카드는 y 188. 200×170, 위 띠(보통 회색·마법 파랑·페핀 붉음), 왼쪽 위 인벤토리 그림(42×58 칸에 비율대로), 오른쪽에 이름(14px 단어 줄바꿈, 세 줄 넘으면 12px)·무게 줄, 효과 줄(기본 능력치 한 줄 + 굴린 접사마다 한 줄 — 접사 둘이면 11px. 같은 키는 한 줄로 합친 값: `Fine Buckler` 기본 `방어 +1` + 접사 `방어 +1` → `방어 +2`, 일시정지 효과 한 줄도 같음), 차이 줄(11px, 두 키까지 + `…`, 산 카드는 그리지 않음), 값(금화 아이콘 + 숫자). 모자라면 값 붉게 + 카드 어둡게, 산 것·다 올림·칸 가득은 어두운 덮개 + 가운데 띠 글자 | 이름이 원작 영어라(`Fine Composite Staff of the Jaguar`) 한 줄에 안 들어간다 |
 | 차이 줄 | `ItemText.DiffLine`: 그 칸 지금 장비와 새 장비의 `EquipStats.Sum`(무게 이동 포함)을 `max_hp → armor → regen → damage_pct → cooldown_pct → move_pct → pickup_pct → knockback_taken_pct → gold_pct` 차례로 견줘 다른 키만, 빈 칸 `빈 칸`, 같으면 `차이 없음`. 반지 둘이 다 찼으면 `반지 둘 — 고르면 바꿀 것을 묻는다`, 바꿀 반지 카드는 "그 반지 → 살 반지" 차이를 키마다 한 줄(`ItemText.DiffLines` — 세 키까지, 넘치면 셋째 줄 끝 `…`. 한 줄로 이으면 `피해 +3% → 0 · 체력 재생 0 → +0.5/s` 꼴이 폭 200 에서 `…` 로 잘렸다) | 기획의 `최대 체력 +10 → +25` 꼴을 모든 키로 일반화 |
-| 부호 | 음수는 ASCII `-`(`이동 -5%`). `RunText.ShrineLine` 의 `−`(U+2212)도 같이 바꿈 | U+2212 가 화면 글꼴 굽기에서 빈칸으로 찍혔다(`--preview ui` 캡처 — 매혹의 성소 카드 `최대 체력 −10%` 도 같은 문제였을 것) |
+| 부호 | 음수는 ASCII `-`(`이동 -5%`). `RunText.ShrineLine` 의 `−`(U+2212)도 같이 바꿈 | U+2212 가 화면 글꼴 굽기에서 빈칸으로 찍혔다(`--preview ui` 캡처 — 피의 서약 대가 `최대 체력 −10%` 도 같은 문제였을 것) |
 | 체력 구슬(12.1 V12) | `ui_panel8` 칸 좌표 (96,0,184,88)을 72×72(`Hud.OrbBox` 8,446~80,518)로, 그 위를 `ui_p8bulbs` 1번 프레임 칸 행 0..(85 − 80 × 비율)로 덮음(DevilutionX 참고 — 원작 구슬 높이 80, 빈 구슬·조작판이 같은 행 번호로 맞물림). 판 윗줄(행 16) 위의 구슬 머리는 빈 구슬 그림이 바둑판 반투명이라 덮인 동안 가득 찬 구슬을 깔지 않는다. 마시는 중이면 지금 수위 ~ 회복 끝 수위 행에 가득 찬 구슬을 알파 0.35±0.15 로 다시(차오름 띠). 그림이 없으면 코드 구슬(지름 72). (2026-11-28 부터 `ReliquaryOrbArt` 가 먼저 그리고 이 방식은 원화가 없을 때만. 2026-12-22: 속은 `OrbLiquid.fx` 가 수면·소용돌이·차오름 띠를 그리고, `Hud.Tick` 이 돌리는 Core `OrbSlosh` 가 수위가 줄 때의 기울기와 잔물결을 준다. 셰이더를 못 읽으면 구운 액체 그림으로 그린다 — 로그 `ORBLIQUID shader=on|off`) | 깔고 덮으면 붉은 머리가 바둑판 사이로 비쳤다(첫 캡처) |
 | 물약 칸(12.1 V9) | `Hud.PotionBox`(88,490~116,518): `panel8` 허리띠 칸 0 (205,21,28,28) 바탕 + `inv_potion_healing`(0 이면 알파 0.3) + 왼쪽 위 `Q` + 오른쪽 아래 `2/3`(가득이면 금색). 마시는 중 테 맥동, `PotionDrink` 에 0.3s 번쩍 | 지시의 "0 이면 흐리게·가득이면 표시" |
 | 순간이동 충전 칸 자리(보충) | **`Hud.TeleportReserve` = (122,494)~(214,518)** — 물약 칸 오른쪽, 22px 간격 원 2~4개 자리. 지금은 그리지 않음 | 다음 묶음 "보스 탄막·순간이동"(기획 12.1 V21) |

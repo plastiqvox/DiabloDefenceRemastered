@@ -125,7 +125,7 @@ public static class CombatKit
 
     /// <summary>
     /// 합성 정의 한 벌. <paramref name="startWeapons"/> 가 없으면 매직 미사일 하나. 무기 표 = 매직 미사일·파이어볼·비전 구체(+ <paramref name="extraWeapons"/>).
-    /// 보상 = <see cref="TestDefs.Rewards"/>(마법서·보물 상자·물약·음산한 성소) + 마법에 걸린·매혹의 성소(정의 표에만).
+    /// 보상 = <see cref="TestDefs.Rewards"/>(마법서·보물 상자·물약·음산한 성소) + 마법에 걸린 성소·피의 서약(정의 표에만).
     /// </summary>
     public static GameDefs Defs(IReadOnlyList<WeaponDef>? startWeapons = null, IEnumerable<WeaponDef>? extraWeapons = null, HeroClassDef? heroClass = null,
                                 IEnumerable<EnemyDef>? extraEnemies = null)
@@ -154,7 +154,7 @@ public static class CombatKit
         {
             new() { Id = Enchanted, Name = "마법에 걸린 성소", Kind = RewardKind.Shrine, Object = DefRef<PickupDef>.To(shrineObj),
                     Shrine = new ShrineDef { AllWeapons = 1, RandomWeapon = -1 } },
-            new() { Id = Fascinating, Name = "매혹의 성소", Kind = RewardKind.Shrine, Object = DefRef<PickupDef>.To(shrineObj),
+            new() { Id = Fascinating, Name = "피의 서약", Kind = RewardKind.Shrine, Object = DefRef<PickupDef>.To(shrineObj),
                     Shrine = new ShrineDef { PickWeapon = 2, PickMaxLevel = 7, Stats = new Dictionary<StatKey, float> { [StatKey.MaxHpPct] = -0.10f } } },
         };
         var enemies = new List<EnemyDef>(basic.Enemies.All) { TestDefs.Enemy(set, Skeleton, hp: 20f, speed: 0f) with { Xp = 1 } };

@@ -76,7 +76,7 @@ public class RoomDefsTests
           { "id": "reward_potion", "name": "회복", "kind": "heal_next_room", "icon": { "sprite": "obj_potion_icon" } },
           { "id": "shrine_enchanted",   "name": "마법에 걸린 성소", "kind": "shrine", "object": "obj_shrine",
             "shrine": { "all_weapons": 1, "random_weapon": -1 } },
-          { "id": "shrine_fascinating", "name": "매혹의 성소",     "kind": "shrine", "object": "obj_shrine_red",
+          { "id": "shrine_fascinating", "name": "피의 서약",     "kind": "shrine", "object": "obj_shrine_red",
             "shrine": { "pick_weapon": 2, "pick_max_level": 7, "stats": { "max_hp_pct": -0.10 } } },
           { "id": "shrine_gloomy",      "name": "음산한 성소",     "kind": "shrine", "object": "obj_shrine_dark",
             "shrine": { "stats": { "armor": 2, "damage_pct": -0.05 } } },

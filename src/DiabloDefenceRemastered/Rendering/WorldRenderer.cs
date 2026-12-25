@@ -2125,7 +2125,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private void PickupGlow(WorldFrame f, PickupDef def, float age, uint key, Vector2 pos, float fogA, PickupGlowDef glow, DefRef<SpriteDef>? shine, int shapesBefore, IconDef? floor, int frame1)
     {
         if (fogA <= 0f) return;
-        var pulse = GlowPulseAt(f, key);
+        var pulse = glow.Heartbeat ? PickupArt.Heartbeat(age - glow.From) : GlowPulseAt(f, key);
         if (def.Beam is not null)
         {
             // 빛기둥이 서는 물건: 떨어지는 동안은 어둡다가 닿는 순간 바닥이 한 번 환해진다.

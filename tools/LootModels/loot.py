@@ -4,7 +4,7 @@ blender -b --factory-startup --python-exit-code 1 -P loot.py -- <작업 폴더> 
 
 이름은 CELLS 의 열쇠. chest:0~2 는 담긴 금화의 단계, bottle:0~11 은 그 상자에 꽂힌 물약 한 병, empty 는 빈 상자다.
 vault:0~1 은 마법서 한 권·세 권이 든 정예 상자, vault:2 는 비운 정예 상자다.
-light 를 붙이면 조명을 모두 끄고 약액과 마법서가 내는 빛만 찍는다(파일 이름에 g). 게임이 어둠을 곱한 뒤 이 그림을 더해 스스로 빛난다.
+oath 는 바닥에서 펼쳐지는 금서다. light 를 붙이면 조명을 모두 끄고 약액·마법서·금서의 잉크가 내는 빛만 찍는다(파일 이름에 g).
 
 길이 1 = 10cm. 게임의 주인공 키(화면 63px)를 1.78m 로 보고 배율을 정하므로 모델의 치수가 곧 게임 안 크기다.
 """
@@ -27,6 +27,7 @@ GRAVITY = 200.0
 CELLS = {
     'heal': ((24, 60), (12, 54), 66), 'mana': ((24, 60), (12, 54), 66), 'rejuv': ((24, 60), (12, 54), 66),
     'elixir': ((32, 72), (16, 64), 72), 'tome': ((40, 72), (20, 60), 66),
+    'oath': ((48, 80), (24, 64), 66),
     'few': ((36, 48), (18, 38), 60), 'pile': ((44, 52), (22, 40), 66), 'hoard': ((56, 60), (28, 44), 72),
     'chest': ((64, 84), (32, 66), 84), 'bottle': ((64, 84), (32, 66), 84), 'empty': ((64, 84), (32, 66), 1),
     'vault': ((64, 84), (32, 66), 84),
@@ -455,6 +456,112 @@ def tome():
         obj('hasp', box((.10, .36, t + .12), (w / 2 + .10, y, t / 2 + .01)), brass, root, False, .03)
         obj('plate', box((.20, .38, .07), (w / 2 - .52, y, top + .045)), brass, root, False, .03)
     return root, None, (0, 0, t / 2)
+
+
+def oath_ink(light):
+    """양피지 원화를 책장 윗면에만 입힌다. 발광 패스는 붉은 잉크와 양피지를 녹색 채널로 구분한다."""
+    mat, n, l, b = material('oath ink')
+    tex = n.new('ShaderNodeTexImage')
+    tex.image = bpy.data.images.load(os.path.join(os.path.dirname(__file__), 'blood_oath_pages.png'))
+    if not light:
+        l.new(tex.outputs['Color'], b.inputs['Base Color'])
+        b.inputs['Roughness'].default_value = .82
+        bump(n, l, b, noise_node(n, l, 14).outputs['Fac'], .22, .015)
+        return mat
+    rgb = n.new('ShaderNodeSeparateColor')
+    l.new(tex.outputs['Color'], rgb.inputs['Color'])
+    red = n.new('ShaderNodeMath'); red.operation = 'MULTIPLY_ADD'; red.use_clamp = True
+    l.new(rgb.outputs['Green'], red.inputs[0]); red.inputs[1].default_value = -8
+    l.new(rgb.outputs['Red'], red.inputs[2])
+    ink = n.new('ShaderNodeEmission')
+    ink.inputs['Color'].default_value = (.85, .003, .008, 1)
+    l.new(red.outputs[0], ink.inputs['Strength'])
+    l.new(ink.outputs[0], n['Material Output'].inputs['Surface'])
+    return mat
+
+
+def oath(light):
+    """피의 서약. 마법서와 같은 궤도로 날다가 착지 충격으로 앞표지와 왼쪽 책장이 펼쳐진다."""
+    root = bpy.data.objects.new('oath', None)
+    bpy.context.scene.collection.objects.link(root)
+    w, h, half = 3.85, 5.0, .64
+    leather = solid('hide', (.008, .002, .003), (.15, .012, .012), .48, 4, .8, .22)
+    brass = metal('brass', (.085, .032, .01), (.73, .43, .14))
+    paper = solid('edges', (.18, .077, .03), (.64, .39, .17), .86)
+    ink = oath_ink(light)
+    halves = {-1: [], 1: []}
+    curls = []
+    wax, _, _, b = material('wax')
+    b.inputs['Base Color'].default_value = (.49, .005, .003, 1)
+    b.inputs['Emission Color'].default_value = (.8, .005, .003, 1)
+    b.inputs['Emission Strength'].default_value = 0 if light else .85
+    for side in halves:
+        def part(name, bm, mat, bevel=0):
+            o = obj(name, bm, mat, root, False, bevel)
+            halves[side].append(o)
+            return o
+        part('board', box((w, h, .16), (side * w / 2, 0, .08)), leather, .065)
+        for sy in (-1, 1):
+            for dx, dy in ((.72, .24), (.24, .72)):
+                part('corner', box((dx, dy, .24), (side * (w - dx / 2), sy * (h - dy) / 2, .08)), brass, .035)
+            part('band', box((.32, .22, .19), (side * .21, sy * h * .36, .10)), brass, .025)
+        # 공중에서 뒤집힐 때도 붉은 봉인이 보이도록 앞뒤 표지에 새긴다.
+        for radius, mat in ((1.14, brass), (.97, leather), (.44, brass)):
+            seal = ring(radius, -.02, .065, .75)
+            bmesh.ops.translate(seal, verts=seal.verts, vec=(side * w / 2, 0, 0))
+            part('seal', seal, mat)
+        part('ruby', box((.50, .86, .14), (side * w / 2, 0, -.045)), wax, .06)
+        # 겹겹이 쌓은 책장 가장자리와 굽은 속지. 접힌 상태에서는 두 면이 서로 겹치지 않는다.
+        for i in range(5):
+            part('leaves', box((w - .20 - .022 * (i % 3), h - .30 + .025 * (i % 2), .076),
+                               (side * (w - .10) / 2, 0, .198 + i * .076)), paper, .016)
+        bm = bmesh.new()
+        uv = bm.loops.layers.uv.new()
+        prev = []
+        for j in range(13):
+            row = []
+            for i in range(25):
+                u, v = i / 24, j / 12
+                row.append(bm.verts.new((side * (.015 + (w - .18) * u), (v - .5) * (h - .25), half - .008)))
+                if i and j:
+                    corners = [prev[i-1], prev[i], row[i], row[i-1]]
+                    face = bm.faces.new(corners if side > 0 else corners[::-1])
+                    for loop in face.loops:
+                        x, y, _ = loop.vert.co
+                        loop[uv].uv = (.5 + .369 * x / (w - .165), .58 + .76 * y / (h - .25))
+            prev = row
+        page = part('vellum', bm, ink)
+        page.shape_key_add(name='closed')
+        curl = page.shape_key_add(name='opened')
+        for pt in curl.data:
+            u = abs(pt.co.x) / (w - .165)
+            pt.co.z += (.16 + .44 * math.exp(-((u - .25) / .27)**2)) * math.sin(math.pi * u)
+        curls.append(curl)
+
+    def hinge(angle, x):
+        pivot = Matrix.Translation((x, 0, half))
+        for side, parts in halves.items():
+            rotation = Matrix.Rotation(angle if side < 0 else 0, 4, 'Y')
+            for o in parts:
+                o.matrix_local = pivot @ rotation @ Matrix.Translation((0, 0, -half))
+
+    hinge(math.pi, -w / 2)
+    bpy.context.view_layer.update()
+    fall = tumble(root, None, (0, 0, half), 'tome')
+
+    def pose(f):
+        fall(f)
+        t = f / FPS - LAND
+        # 떨어지기 직전 책등을 착지점에 맞춘다. 착지 후에는 뒷표지가 밀리지 않는다.
+        u = min(1, max(0, (t + .23) / .23))
+        u = u * u * (3 - 2 * u)
+        root.rotation_quaternion = Quaternion((0, 0, 1), math.radians(23 * u)) @ root.rotation_quaternion
+        a = min(1, max(0, t / .30))
+        bounce = min(1, max(0, (t - .30) / .11))
+        hinge(math.pi * (1 - a * a * (2 - a)) + .085 * math.sin(math.pi * bounce), -w / 2 * (1 - u))
+        for curl in curls:
+            curl.value = min(1, a * 4)
+    return pose
 
 
 # ── 금화 ─────────────────────────────────────────────────
@@ -1150,7 +1257,9 @@ def main():
     kind, _, variant = target.partition(':')
     bpy.ops.wm.read_factory_settings(use_empty=True)
     gold = kind in ('few', 'pile', 'hoard', 'chest', 'bottle')
-    if kind == 'vault':
+    if kind == 'oath':
+        pose = oath(light)
+    elif kind == 'vault':
         root, lid, hold = chest(None, books=(1, 3, 0)[int(variant or 0)], light=light)
         pose = unlock(root, lid, hold, None, variant == '2')
     elif kind in ('chest', 'bottle', 'empty'):
@@ -1170,7 +1279,13 @@ def main():
     size, origin, frames = CELLS[kind]
     os.makedirs(work, exist_ok=True)
     name = f'{kind}{variant or 0}'
-    if mode == 'icon':       # 허리띠 칸 그림: 28px 칸에 꽉 차게
+    if mode == 'icon' and kind == 'oath':
+        studio((32, 32), (16, 16), 3.65, samples)
+        camera = bpy.context.scene.camera
+        camera.rotation_euler.x = math.radians(29)
+        camera.location = camera.rotation_euler.to_matrix() @ Vector((0, 0, 60))
+        shots = [(frames - 1, 'icon')]
+    elif mode == 'icon':       # 허리띠 칸 그림: 28px 칸에 꽉 차게
         pose(frames - 1)
         tall = {'heal': 2.42, 'mana': 2.80, 'rejuv': 2.70, 'elixir': 3.95}.get(kind, 2.6)
         scale = {'tome': 5.3, 'few': 7.6, 'chest': 2.95}.get(kind) or 25 / (tall * math.cos(math.radians(30)) + .9)

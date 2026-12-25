@@ -1,6 +1,6 @@
-"""loot.py 가 구운 프레임을 게임의 아틀라스(own/items/loot, 정예 상자는 own/items/vault)로 묶는다.
+"""loot.py 가 구운 프레임을 게임의 아틀라스(loot, vault, blood_oath)로 묶는다.
 
-blender -b --factory-startup --python-exit-code 1 -P pack.py -- <작업 폴더> <OwnAssets 폴더> [loot|vault]
+blender -b --factory-startup --python-exit-code 1 -P pack.py -- <작업 폴더> <OwnAssets 폴더> [loot|vault|blood_oath]
 
 4배 그림을 잘라 한 장에 채우고, 1배 그림은 같은 배치를 4×4 평균으로 줄인다. 파이썬에 그림 라이브러리가 없어도 되게 Blender 의 numpy 를 쓴다.
 """
@@ -34,13 +34,19 @@ VAULT = {
     'one': ((64, 84), ['vault0'], 84), 'three': ((64, 84), ['vault1'], 84), 'empty': ((64, 84), ['vault2'], 1),
     'one_light': ((64, 84), ['vault0'], 84), 'three_light': ((64, 84), ['vault1'], 84),
 }
-ATLASES = {'loot': ACTIONS, 'vault': VAULT}
+OATH = {
+    'oath': ((48, 80), ['oath0'], 66), 'oath_light': ((48, 80), ['oath0'], 66),
+    'oath_icon': ((32, 32), ['oath0'], 0),
+}
+ATLASES = {'loot': ACTIONS, 'vault': VAULT, 'blood_oath': OATH}
 # 뚜껑이 열리기 전에는 담긴 것이 달라도 같은 그림이고 병과 빛은 보이지 않는다. 병과 책은 솟아오른 뒤 움직이지 않는다.
 LID, STILL, CLOSED = 41, 64, 83
 
 
 def source(stem, light, frame):
     """프레임을 담은 파일 이름. 보일 것이 없으면 None."""
+    if stem == 'oath0' and light and frame <= 36:   # 책이 열리기 전에는 잉크가 보이지 않는다.
+        return None
     if stem.startswith('bottle'):
         if frame < LID:
             return None
@@ -122,7 +128,7 @@ def shrink(px):
 
 def main():
     work, own, *pick = sys.argv[sys.argv.index('--') + 1:]
-    for atlas in pick or ATLASES:
+    for atlas in pick or ('loot', 'vault'):
         build(work, own, atlas)
 
 

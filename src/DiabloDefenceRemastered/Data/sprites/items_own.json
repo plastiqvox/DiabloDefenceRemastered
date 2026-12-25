@@ -9,6 +9,10 @@
 {
   "sprites": [
     { "id": "dark_shard", "source": "grid", "file": "own/items/dark_shard.png", "sheet": [64, 64], "frame": [64, 64], "color_key": null, "origin": [32, 61] },
+    // 피의 서약은 착지하면서 열리는 금서다. 붉은 잉크만 따로 밝히며 메달에는 펼쳐진 책을 쓴다.
+    { "id": "blood_oath", "source": "atlas", "file": "own/items/blood_oath.png", "action": "oath", "frame": [48, 80], "directions": 1, "frames": 66, "origin": [24, 64] },
+    { "id": "blood_oath_light", "source": "atlas", "file": "own/items/blood_oath.png", "action": "oath_light", "frame": [48, 80], "directions": 1, "frames": 66, "origin": [24, 64] },
+    { "id": "blood_oath_icon", "source": "atlas", "file": "own/items/blood_oath.png", "action": "oath_icon", "frame": [32, 32], "directions": 1, "frames": 1, "origin": [16, 16] },
     { "id": "loot_heal", "source": "atlas", "file": "own/items/loot.png", "action": "heal", "frame": [24, 60], "directions": 1, "frames": 66, "origin": [12, 54] },
     { "id": "loot_mana", "source": "atlas", "file": "own/items/loot.png", "action": "mana", "frame": [24, 60], "directions": 1, "frames": 66, "origin": [12, 54] },
     { "id": "loot_rejuv", "source": "atlas", "file": "own/items/loot.png", "action": "rejuv", "frame": [24, 60], "directions": 1, "frames": 66, "origin": [12, 54] },

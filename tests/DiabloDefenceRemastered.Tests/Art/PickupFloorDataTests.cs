@@ -42,7 +42,7 @@ public class PickupFloorDataTests
         var defs = RealArtDefs.Defs;
         foreach (var (id, sprite, frames) in new[]
                  { ("gold", "loot_gold_few", 60), ("healing_potion", "loot_heal", 66), ("mana_potion", "loot_mana", 66), ("rejuv_potion", "loot_rejuv", 66), ("obj_tome", "loot_tome", 66), ("obj_elixir", "loot_elixir", 72),
-                   ("obj_chest", "loot_chest", 84), ("pk_supply", "loot_gold_pile", 66), ("elite_chest", "loot_vault", 84) })
+                   ("obj_shrine_fascinating", "blood_oath", 66), ("obj_chest", "loot_chest", 84), ("pk_supply", "loot_gold_pile", 66), ("elite_chest", "loot_vault", 84) })
         {
             var p = defs.Pickups.Get(id);
             var floor = p.Floor!;
@@ -71,17 +71,18 @@ public class PickupFloorDataTests
         Assert.Null(PickupArt.Floor(RealArtDefs.Defs.Pickups.Get("gem_blue"), 3));
     }
 
-    /// <summary>병 속 약액과 상자 속 마법서는 스스로 빛난다: 빛 그림은 물건 그림과 칸·원점·프레임이 같아야 겹친다.</summary>
+    /// <summary>약액·마법서·금서의 잉크 빛 그림은 물건과 칸·원점·프레임이 같아야 겹친다.</summary>
     [Fact]
     public void Contents_GlowWithMatchingLightSprite()
     {
         var lit = RealArtDefs.Defs.Pickups.All.Where(p => p.Glow?.Light is not null).ToArray();
-        Assert.Equal(["elite_chest", "healing_potion", "mana_potion", "obj_elixir", "rejuv_potion"], lit.Select(p => p.Id).Order(StringComparer.Ordinal));
+        Assert.Equal(["elite_chest", "healing_potion", "mana_potion", "obj_elixir", "obj_shrine_fascinating", "rejuv_potion"], lit.Select(p => p.Id).Order(StringComparer.Ordinal));
         foreach (var p in lit)
             foreach (var value in p.Heaps.Select(h => h.From).Prepend(0))
             {
                 var (body, light) = (PickupArt.Floor(p, value)!.Sprite.Def, PickupArt.Light(p, value)!.Def);
-                Assert.Equal((body.File, body.Frame, body.Origin, body.Frames, body.Directions), (light.File, light.Frame, light.Origin, light.Frames, light.Directions));
+                Assert.Equal((body.Source, body.Frame, body.Origin, body.Frames, body.Directions), (light.Source, light.Frame, light.Origin, light.Frames, light.Directions));
+                Assert.Equal(body.File, light.File);
                 Assert.Equal($"{body.Action}_light", light.Action);
             }
     }

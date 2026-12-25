@@ -154,6 +154,34 @@ public class ElementDoorTests
     }
 
     [Fact]
+    public void BloodOath_PreviewShowsCost_CardsRespectCap_SkippingKeepsCost()
+    {
+        var (w, p) = NewWorld(("firebolt", 7), ("ice_bolt", 5));
+        var oath = w.Defs.Rewards.Get("shrine_fascinating");
+        var exit = new RoomExit("gate_ne", oath, RoomKind.Normal, null, false, null);
+        Assert.Equal("피의 서약", GateSeals.Label(exit));
+        Assert.Equal("획득 시 최대 체력 -10% · 주문 하나 최대 +2레벨", GateSeals.Desc(exit));
+        var icon = Assert.Single(RewardOsd.Icons(oath, w, false, -1, 0));
+        Assert.Equal(OsdIconKind.Oath, icon.Kind);
+        Assert.Equal(oath.Name, icon.Label);
+        Assert.Equal(GateSeals.Desc(exit), icon.Detail);
+        Assert.Equal($"{oath.Name} · {icon.Detail}", GateSeals.Desc(exit with { NextKind = RoomKind.Boss }));
+        Assert.Empty(RewardOsd.Icons(w.Defs.Rewards.Get("shrine_enchanted"), w, false, -1, 0));
+
+        var reducedHp = MathF.Round(w.Hero.MaxHp * 0.9f, MidpointRounding.AwayFromZero);
+        p.CollectReward(oath);
+        var offer = p.RewardOffer();
+        Assert.Same(oath, offer.Reward);
+        Assert.Equal(reducedHp, w.Hero.MaxHp);
+        Assert.Contains(offer.Cards, c => c.Id == "firebolt" && c.FromLevel == 7 && c.ToLevel == 8);
+        Assert.Contains(offer.Cards, c => c.Id == "ice_bolt" && c.FromLevel == 5 && c.ToLevel == 7);
+        p.SkipReward();
+        Assert.Equal(reducedHp, w.Hero.MaxHp);
+        Assert.Equal((7, 5), (w.Hero.Weapons[0].Level, w.Hero.Weapons[1].Level));
+        Assert.False(p.RewardAvailable(oath));
+    }
+
+    [Fact]
     public void ElementShrine_NeedsTwoElements_RaisesTagElement_LowersOthers()
     {
         var shrine = Defs.Value.Rewards.Get("shrine_elemental");

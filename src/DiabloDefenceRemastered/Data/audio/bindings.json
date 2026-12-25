@@ -183,6 +183,7 @@
       "rejuv_potion":   { "drop": "snd_flippot", "fall": "snd_potion_fall", "land": "snd_potion_land" },
       "obj_elixir":     { "drop": "snd_flippot", "fall": "snd_potion_fall", "land": "snd_potion_land" },
       "obj_tome":       { "drop": "snd_tome_rise", "land": "snd_tome_land" },
+      "obj_shrine_fascinating": { "drop": "snd_tome_rise", "land": "snd_tome_land" },
       "gem_green":      { "collect": "snd_gem" },
       "gem_red":        { "collect": "snd_gem" },
       "elite_chest":    { "collect": "snd_chest" }

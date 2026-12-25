@@ -27,7 +27,8 @@ public static class RoomPathArt
             var center = box.Center;
             if (mouse is { } m && box.Contains(m)) hovered = i;
             var mark = cell.Kind switch { RoomKind.Boss => Mark.Crown, RoomKind.Elite => Mark.Skull, _ => Mark.Swords };
-            if (cell.Past && cell.RewardId is { } id && app.Defs.Rewards.TryGet(id, out var reward)) mark = RewardMark(reward);
+            var earned = cell.Past && cell.RewardId is { } id && app.Defs.Rewards.TryGet(id, out var reward) ? reward : null;
+            if (earned is not null) mark = RewardMark(earned);
             var bright = cell.Current || hovered == i;
             if (sheet is not null)
             {
@@ -36,7 +37,8 @@ public static class RoomPathArt
                 var rim = cell.Current ? Mark.Current : cell.Past ? Mark.Past : Mark.Future;
                 var tint = bright || cell.Past ? Rgb.White : new Rgb(168, 164, 160);
                 HudInsignia.Draw(c, sheet, rim, center, cell.Current ? 30 : 25, tint);
-                HudInsignia.Draw(c, sheet, mark, center, bright ? 19 : 17, tint, app);
+                if (!RewardIcons.TryDrawOathTome(c, app, earned, center, bright ? 19 : 17))
+                    HudInsignia.Draw(c, sheet, mark, center, bright ? 19 : 17, tint, app);
                 if (cell.Past) HudInsignia.Draw(c, sheet, Mark.Check, center + new Vector2(8, 8), 10, Rgb.White);
                 continue;
             }
@@ -74,6 +76,7 @@ public static class RoomPathArt
         RewardKind.WeaponBundle => Mark.Chest,
         RewardKind.HealNextRoom => Mark.Potion,
         RewardKind.Merchant => Mark.Merchant,
+        RewardKind.Shrine when reward.Shrine is { PickWeapon: > 0 } => Mark.Book,
         RewardKind.Shrine => Mark.Shrine,
         RewardKind.MetaShards => Mark.Shards,
         _ => reward.Id == "reward_elixir" ? Mark.Elixir : Mark.Book,

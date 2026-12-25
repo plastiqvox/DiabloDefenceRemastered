@@ -53,9 +53,34 @@ public class ArtDataTests
             Assert.True(s.Origin.X >= 0 && s.Origin.X <= s.Frame.X && s.Origin.Y >= 0 && s.Origin.Y <= s.Frame.Y, $"{s.Id} origin 이 칸 밖");
         }
         // 설계서 6.18 예의 아이콘·물체 ID(rewards.json·pickups.json 은 WP3 가 이 이름으로 가리킨다)
-        string[] expected = ["obj_book_icon", "obj_chest_icon", "obj_potion_icon", "obj_shrine_icon", "obj_shrine_red_icon", "obj_shrine_dark_icon",
-                             "obj_tome", "obj_chest", "obj_potion", "obj_shrine", "obj_shrine_red", "obj_shrine_dark"];
+        string[] expected = ["obj_book_icon", "obj_chest_icon", "obj_potion_icon", "obj_shrine_icon", "obj_shrine_dark_icon",
+                             "obj_tome", "obj_chest", "obj_potion", "obj_shrine", "obj_shrine_dark"];
         Assert.Empty(expected.Except(sprites.Select(s => s.Id)));
+    }
+
+    [Fact]
+    public void BloodOath_BookOpensAtLanding_OnlyInkPulses()
+    {
+        var defs = RealArtDefs.Defs;
+        var reward = defs.Rewards.Get("shrine_fascinating");
+        var pickup = reward.Object!.Def;
+        var book = pickup.Floor!.Sprite.Def;
+        var icon = reward.Icon!.Sprite.Def;
+        var light = pickup.Glow!.Light!.Def;
+        Assert.Equal("blood_oath", book.Id);
+        Assert.Equal("blood_oath_icon", icon.Id);
+        Assert.Equal(book.File, icon.File);
+        Assert.Same(icon, pickup.Draw.Sprite!.Def);
+        Assert.Equal("blood_oath_light", light.Id);
+        Assert.Equal(PickupArt.LandTime, pickup.Glow.From);
+        Assert.True(pickup.Glow.Heartbeat);
+        Assert.True(PickupArt.Heartbeat(0.32f) > PickupArt.Heartbeat(0.59f));
+        Assert.True(PickupArt.Heartbeat(0.59f) > PickupArt.Heartbeat(1.1f));
+        Assert.Null(pickup.Beam);
+        var uses = ActPreload.Sprites(defs, defs.Stages.Get("stage_cathedral"), defs.HeroClasses.Get("sorcerer"));
+        Assert.Contains(uses, u => u.Sprite == book);
+        Assert.Contains(uses, u => u.Sprite == icon);
+        Assert.Contains(uses, u => u.Sprite == light);
     }
 
     /// <summary>

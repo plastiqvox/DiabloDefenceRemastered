@@ -130,7 +130,7 @@ public enum CueKind : byte
     ShieldHold, ShieldShatter, Parry,
     /// <summary>물약·엘릭서가 정점을 지나 내려오기 시작함. Subject = PickupDef.</summary>
     PotionFalling,
-    /// <summary>물약·엘릭서·마법서가 바닥에 처음 닿음. Subject = PickupDef.</summary>
+    /// <summary>물약·엘릭서·마법서·피의 서약이 바닥에 처음 닿음. Subject = PickupDef.</summary>
     PickupLanded,
 }
 

@@ -39,12 +39,12 @@
     { "id": "reward_upgrade", "name": "강화", "desc": "가진 주문·패시브 하나 레벨 +1", "kind": "weapon_cards", "object": "obj_tome", "icon": { "sprite": "loot_tome_icon" },
       "cards": { "owned_weapon": 100, "owned_passive": 100 }, "skip": { "heal": 10 } },
     // 성소 셋(2026-11-18 육성 개편 1단계 — 원작 성소 값, 기획 11.4·L3): 종류마다 한 판에 한 번(짐 Shrines), 3번 방으로 가는 문부터(rules.rooms.rewards.shrine_first_room).
-    // 마법에 걸린 = 진화 아닌 주문 모두 +1·그중 무작위 하나 −1(원작: 모든 마법 +1, 하나 −1) / 매혹의 = 고른 주문 +2·최대 체력 −10%(원작: 화염구 +2, 최대 마나 −10%) /
+    // 마법에 걸린 = 진화 아닌 주문 모두 +1·그중 무작위 하나 −1. 피의 서약 = 금서를 집는 순간 최대 체력 −10%, 고른 주문 최대 +2레벨.
     // 2026-12-04 음산한(방어 +2·피해 −5%) → 원소의 성소(gdd 74.4): 문의 원소(가진 주문의 원소 중 하나 — 문 위에 보임) 주문 모두 +1·다른 원소 주문 −1(Lv1 은 그대로). 진화 아닌 주문의 원소가 둘 이상일 때만.
-    // 성소 문은 한 문 단계에 하나(RewardDraw). 그림 = exe PNG 대체(sprites/objects.json obj_shrine*) — 원작 성소 그림은 가져오기 뒤
+    // 성소 문은 한 문 단계에 하나(RewardDraw). 피의 서약은 기존 저장과 호환되도록 shrine_fascinating ID를 유지한다.
     { "id": "shrine_enchanted", "name": "마법에 걸린 성소", "desc": "모든 주문 레벨 +1 · 무작위 주문 하나 레벨 -1", "kind": "shrine", "object": "obj_shrine_enchanted", "icon": { "sprite": "obj_shrine_icon" },
       "shrine": { "all_weapons": 1, "random_weapon": -1 } },
-    { "id": "shrine_fascinating", "name": "매혹의 성소", "desc": "고른 주문 레벨 +2 · 최대 체력 -10%", "kind": "shrine", "object": "obj_shrine_fascinating", "icon": { "sprite": "obj_shrine_red_icon" },
+    { "id": "shrine_fascinating", "name": "피의 서약", "desc": "획득 시 최대 체력 -10% · 주문 하나 최대 +2레벨", "kind": "shrine", "object": "obj_shrine_fascinating", "icon": { "sprite": "blood_oath_icon" },
       "shrine": { "pick_weapon": 2, "pick_max_level": 7, "stats": { "max_hp_pct": -0.10 } } },
     { "id": "shrine_elemental", "name": "원소의 성소", "desc": "이 원소 주문 레벨 +1 · 다른 원소 주문 레벨 -1", "kind": "shrine", "object": "obj_shrine_elemental", "icon": { "sprite": "obj_shrine_dark_icon", "tint": [210, 180, 255] },
       "shrine": { "element_weapons": 1, "other_weapons": -1 } }

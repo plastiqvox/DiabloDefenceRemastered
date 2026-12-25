@@ -45,9 +45,11 @@
       "bottles": { "sprite": "loot_chest_bottle", "light": "loot_chest_bottle_light", "body": 0.8 }, "opened": { "sprite": "loot_chest_empty" },
       "glow": { "color": [255, 176, 96], "radius": 60, "intensity": 0.3, "body": 0, "from": 0.75 } },
     // v0.9.1 V8: 보물 상자를 열면 떨어지는 책(rewards.json reward_chest 의 drop) — 닿으면 그 상자의 꾸러미를 받음. 원작 바닥 책(떨어짐 애니 → 마지막 프레임)
-    // 성소 셋(2026-11-18 육성 개편 1단계 — rewards.json shrine_*): 원작 성소 그림은 아직 없어 exe PNG 대체(obj_shrine*). 원소의 성소(2026-12-04 — 음산한 성소 대체)는 어두운 성소 그림에 보랏빛
+    // 피의 서약은 마법서처럼 떨어지고, 착지 직후 펼쳐지는 책장에 그린 붉은 문양만 빛난다.
     { "id": "obj_shrine_enchanted",   "kind": "reward", "draw": { "sprite": "obj_shrine" }, "magnet": false },
-    { "id": "obj_shrine_fascinating", "kind": "reward", "draw": { "sprite": "obj_shrine_red" }, "magnet": false },
+    { "id": "obj_shrine_fascinating", "kind": "reward", "draw": { "sprite": "blood_oath_icon" }, "magnet": false, "shadow": true,
+      "floor": { "sprite": "blood_oath" }, "floor_fps": 60,
+      "glow": { "color": [230, 34, 43], "radius": 64, "intensity": 0.25, "body": 0.95, "light": "blood_oath_light", "from": 0.6, "heartbeat": true } },
     { "id": "obj_shrine_elemental",   "kind": "reward", "draw": { "sprite": "obj_shrine_dark", "tint": [210, 180, 255] }, "magnet": false },
     { "id": "pk_book",   "kind": "reward", "draw": { "sprite": "MagicMissileICon" }, "magnet": false, "floor": { "sprite": "item_fbook" } },
     // 보급 상자(2026-12-04 — gdd 74.4)에서 쏟아지는 물약과 금화: 닿으면 받는다(꾸러미). 금화 더미 옆에 담겨 있던 물약이 제 그림으로 떨어진다

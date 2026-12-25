@@ -167,6 +167,7 @@ public static class GateSeals
     /// </summary>
     public static string? Desc(in RoomExit exit) =>
         exit.Stairs ? null
+        : exit.NextKind == RoomKind.Boss && exit.Reward is { Shrine.PickWeapon: > 0, Desc: { Length: > 0 } cost } oath ? $"{oath.Name} · {cost}"
         : exit.NextKind == RoomKind.Boss ? exit.Reward?.Name is { Length: > 0 } n ? exit.Preview is { } bp ? $"{n} · {bp.Name}" : $"보상 · {n}" : null
         : exit.Preview is { } pv ? exit.Tag is null ? $"{pv.Tag} · {pv.Name}" : $"{pv.Name} 포함"
         : exit.Reward?.Shrine is { ElementWeapons: not 0 } es && exit.Tag is { } el ? ElementShrineLine(es, el)

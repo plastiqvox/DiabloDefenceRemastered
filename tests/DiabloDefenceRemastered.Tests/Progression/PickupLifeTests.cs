@@ -39,6 +39,7 @@ public class PickupLifeTests
     [InlineData("rejuv_potion")]
     [InlineData("obj_elixir", "reward_elixir")]
     [InlineData("obj_tome", "reward_tome")]
+    [InlineData("obj_shrine_fascinating", "shrine_fascinating")]
     public void Loot_PlaysEachDropStageOnceOnTheAnimationFrames(string id, string? rewardId = null)
     {
         var w = CombatKit.World(RealArtDefs.Defs, configure: b => b.WithPresentation()).World;
@@ -55,10 +56,22 @@ public class PickupLifeTests
                 if (ReferenceEquals(cue.Subject, item)) stages.Add((frame, cue.Kind));
             w.Presentation.Clear();
         }
-        if (id == "obj_tome")
+        if (id is "obj_tome" or "obj_shrine_fascinating")
             Assert.Equal([(0, CueKind.PickupDropped), (36, CueKind.PickupLanded)], stages);
         else
             Assert.Equal([(0, CueKind.PickupDropped), (16, CueKind.PotionFalling), (36, CueKind.PickupLanded)], stages);
+    }
+
+    [Theory]
+    [InlineData("shrine_enchanted")]
+    [InlineData("shrine_elemental")]
+    public void StationaryShrines_DoNotEmitBookLanding(string rewardId)
+    {
+        var w = CombatKit.World(RealArtDefs.Defs, configure: b => b.WithPresentation()).World;
+        var reward = w.Defs.Rewards.Get(rewardId);
+        CombatKit.Drop(w, reward.Object!.Id, w.Hero.Pos + new Vector2(200f, 0f), reward: reward);
+        Run(w, 1f);
+        Assert.Equal([CueKind.PickupDropped], w.Presentation.Cues.AsSpan().ToArray().Select(c => c.Kind));
     }
 
     [Fact]
@@ -78,9 +91,11 @@ public class PickupLifeTests
     [Theory]
     [InlineData("reward_elixir", CueKind.PickupDropped, CueKind.PotionFalling, CueKind.RewardCollected)]
     [InlineData("reward_tome", CueKind.PickupDropped, CueKind.RewardCollected)]
+    [InlineData("shrine_fascinating", CueKind.PickupDropped, CueKind.RewardCollected)]
     public void CardReward_CollectedInFlightGivesRewardWithoutLandingSound(string rewardId, params CueKind[] expected)
     {
         var w = CombatKit.World(RealArtDefs.Defs, configure: b => b.WithPresentation()).World;
+        CombatKit.SetWeapon(w, 0, "firebolt", 1);   // 피의 서약은 강화할 주문을 가지고 있어야 선택 창을 연다.
         var reward = w.Defs.Rewards.Get(rewardId);
         var p = CombatKit.Drop(w, reward.Object!.Id, w.Hero.Pos + new Vector2(200f, 0f), reward: reward);
         Run(w, 0.4f);

@@ -225,7 +225,7 @@ public sealed class ProgressionService(World world) : IProgression
     /// <summary>올릴 것이 없는 강화 창이 <c>단련</c> 으로 바뀌었을 때 알림 문구(2026-11-18).</summary>
     public const string TemperBanner = "올릴 것이 없어 단련으로 대신함";
 
-    // ── 보상 창(마법서·매혹의 성소) ─────────────────────────────────
+    // ── 보상 창(마법서·피의 서약) ─────────────────────────────────
 
     public LevelUpOffer RewardOffer()
     {
@@ -260,7 +260,7 @@ public sealed class ProgressionService(World world) : IProgression
         var levels = pending.Reward.Shrine?.PickWeapon is > 0 and var n ? n : 1;
         var cards = new List<LevelUpCard>(picked.Count);
         foreach (var c in picked) cards.Add(Build.Card(world, c, levels));
-        // v0.9: 창이 건너뛰기 문구·성소 카드 둘째 줄에 씀. 2026-11-18: 강화 창은 후보가 카드 수 이하면 재추첨해도 같은 카드 — 막음(Rerollable, 판 초반에 늘 걸림)
+        // v0.9: 창이 건너뛰기 문구·피의 서약 대가 안내에 씀. 2026-11-18: 강화 창은 후보가 카드 수 이하면 재추첨해도 같은 카드 — 막음(Rerollable, 판 초반에 늘 걸림)
         return new LevelUpOffer(S.Level, cards, S.RerollsLeft, pending.Source, pending.Reward, pending.Source != OfferSource.Upgrade || pool.Count > count, pending.Tag);
     }
 
@@ -294,7 +294,7 @@ public sealed class ProgressionService(World world) : IProgression
     };
 
     /// <summary>
-    /// 보상 창 후보: 마법서 = 무기·패시브 카드(<c>cards</c> 가중 — 2026-11-15 패시브 더함), 매혹의 성소 = <c>pick_max_level</c> 이하 육성 가능한 보유 무기.
+    /// 보상 창 후보: 마법서 = 무기·패시브 카드(<c>cards</c> 가중 — 2026-11-15 패시브 더함), 피의 서약 = <c>pick_max_level</c> 이하 육성 가능한 보유 무기.
     /// 강화 창(2026-11-18)은 새 가중 0 인 마법서 꼴이라 가중 0 후보는 뺀다(뽑기에서도 빠지므로 개수만 맞춤). <paramref name="cap"/> = 새 주문 서클 상한(null 이면 지금 방 — 문 위 미리 보기는 다음 방).
     /// </summary>
     internal List<Candidate> RewardPool(RewardDef reward, int? cap = null)
@@ -475,7 +475,7 @@ public sealed class ProgressionService(World world) : IProgression
 
     /// <summary>
     /// 문 보상 물체를 주운 순간. 마법서 = 보상 대기(줄 카드가 0장이면 <c>단련</c>), 보물 상자 = 무작위 무기·패시브 +n(없으면 <c>단련</c>)·물약 칸(v0.9.1)·금화 × <c>gold_scale</c>,
-    /// 성소 = 무기 레벨·<c>Mods</c>·<c>Shrines</c>(매혹은 창 — 후보 0 이면 <c>단련</c>).
+    /// 성소 = 무기 레벨·<c>Mods</c>·<c>Shrines</c>(피의 서약은 선택 창 — 후보 0 이면 <c>단련</c>).
     /// <paramref name="source"/>(v0.9.1 V8): 두 단계 보상(<c>RewardDef.Drop</c>)의 떨어진 물체(책)면 올릴 무기·금화는 상자를 연 틱에 정한 값(<see cref="Pickup.RewardChosen"/>·<see cref="Pickup.Value"/>) —
     /// 다시 뽑지 않는다. 그 사이 그 칸이 만렙·진화가 되었으면 <c>단련</c>.
     /// </summary>

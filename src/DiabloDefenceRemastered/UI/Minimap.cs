@@ -248,6 +248,7 @@ public sealed class Minimap(AppServices app) : IWorldBound
         RewardKind.WeaponCards => reward.Cards is { PassivesOnly: true } ? MinimapSymbol.Potion : MinimapSymbol.Book,
         RewardKind.HealNextRoom => MinimapSymbol.Potion,
         RewardKind.Merchant => MinimapSymbol.Merchant,
+        RewardKind.Shrine when reward.Shrine is { PickWeapon: > 0 } => MinimapSymbol.Book,
         RewardKind.Shrine => MinimapSymbol.Shrine,
         RewardKind.MetaShards => MinimapSymbol.Shards,
         _ => MinimapSymbol.Book,
@@ -278,6 +279,7 @@ public sealed class Minimap(AppServices app) : IWorldBound
         RewardKind.WeaponBundle => Theme.Gold,
         RewardKind.HealNextRoom => Theme.Red,
         RewardKind.Merchant => Theme.Gold,   // v0.9: 상인 색은 WP6 이 고름
+        RewardKind.Shrine when reward.Shrine is { PickWeapon: > 0 } => new Rgb(255, 105, 101),
         RewardKind.Shrine => Theme.PassiveBand,
         RewardKind.MetaShards => new Rgb(190, 150, 255),   // 2026-11-15 영구 재화 — 연보라
         _ => Theme.Grey,

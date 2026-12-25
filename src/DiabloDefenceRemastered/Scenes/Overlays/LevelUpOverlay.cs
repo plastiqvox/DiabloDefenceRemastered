@@ -3,7 +3,7 @@ using DiabloDefenceRemastered.UI;
 namespace DiabloDefenceRemastered.Scenes.Overlays;
 
 /// <summary>
-/// 레벨업 선택 창 (설계서 8.1, 기획 12.2) — v0.7: 마법서·매혹의 성소 보상 창도 이 창이다(<paramref name="reward"/>, <c>IProgression.RewardOffer</c>).
+/// 레벨업 선택 창 (설계서 8.1, 기획 12.2) — 마법서·피의 서약 보상 창도 이 창이다(<paramref name="reward"/>, <c>IProgression.RewardOffer</c>).
 /// 시뮬레이션이 멈춘 사이(<see cref="PausesBelow"/>)에 <c>IProgression</c> 을 직접 부른다(결정성 영향 없음, 8.1).
 /// 입력: 1/2/3, ←→/↑↓ + Enter/Space, 카드 클릭, R 재추첨, X 건너뛰기. 열린 뒤 <c>rules.level_up.input_lock</c>(0.4s) 동안 고르기 입력을 버린다(기획 3절).
 /// 카드는 0.2s 동안 아래에서 올라오고, 다 올라온 앱 틱에 화면 신호 <c>levelup</c>·<c>reward</c>(<c>--capture-on</c>).
@@ -223,7 +223,10 @@ public sealed class LevelUpOverlay(GameFlow flow, World world, bool reward) : IS
             c.End();
             return;
         }
-        Ui.Centered(c, RunText.OfferTitle(_offer.Source, _offer.Reward, _offer.Tag), Theme.Width / 2, 110, Theme.TitleText, Theme.Gold);
+        var shrine = _offer.Source == OfferSource.Shrine ? (_offer.Reward ?? world.Room?.Reward)?.Shrine : null;
+        Ui.Centered(c, RunText.OfferTitle(_offer.Source, _offer.Reward, _offer.Tag), Theme.Width / 2, shrine is null ? 110 : 94, Theme.TitleText, Theme.Gold);
+        if (shrine is not null)
+            Ui.Centered(c, RunText.ShrineLine(shrine), Theme.Width / 2, 148, Theme.BodyText, new Rgb(244, 169, 148));
         var rise = Math.Clamp(Age / (float)RiseTicks, 0f, 1f);
         var n = _offer.Cards.Count;
         for (var i = 0; i < n; i++)
@@ -233,14 +236,15 @@ public sealed class LevelUpOverlay(GameFlow flow, World world, bool reward) : IS
             var lift = (1f - rise) * 60f + (i == _focus ? -4f : 0f);
             r = new RectF(r.X0, r.Y0 + lift, r.X1, r.Y1 + lift);
             var weapon = card.Kind is CardKind.NewWeapon or CardKind.WeaponUpgrade || _offer.Source != OfferSource.LevelUp;
-            Ui.CardFrame(c, r, weapon ? Theme.WeaponBand : Theme.PassiveBand, i == _focus, rise);
+            Ui.CardFrame(c, r, shrine is not null ? Theme.Red : weapon ? Theme.WeaponBand : Theme.PassiveBand, i == _focus, rise);
             if (card.Rare) Ui.Outline(c, r.Inflate(3), Theme.Gold, rise);   // 희귀 능력치 카드(2026-12-03 gdd 74.2) — 금색 바깥 테두리
             Ui.Icon(c, world.Defs, card.Icon, new RectF(r.X0 + 10, r.Y0 + 14, r.X0 + 58, r.Y0 + 62), rise);
             CardKey(c, r, i, rise);
-            c.Text(card.Name, new Vector2(r.X0 + 66, r.Y0 + 16), Theme.BodyText, Theme.Text, rise);
-            var level = RunText.CardLevel(card);
-            if (_offer.Source == OfferSource.Shrine && (_offer.Reward ?? world.Room?.Reward)?.Shrine is { } shrine) level = RunText.ShrineLine(shrine);
-            c.Text(level, new Vector2(r.X0 + 66, r.Y0 + 38), Theme.SmallText, Theme.TextDim, rise);
+            var nameAt = new Vector2(r.X0 + 66, r.Y0 + 16);
+            if (shrine is not null) ShopWindow.FitText(c, card.Name, nameAt, r.X1 - 30 - nameAt.X, Theme.BodyText, Theme.Text, rise);
+            else c.Text(card.Name, nameAt, Theme.BodyText, Theme.Text, rise);
+            var level = RunText.CardLevel(card, showGain: shrine is not null);
+            c.Text(level, new Vector2(r.X0 + 66, r.Y0 + 38), Theme.SmallText, shrine is null ? Theme.TextDim : Theme.Focus, rise);
             CardLines(c, card, r, rise);
         }
         var bottom = Theme.Height / 2 + CardHeight / 2 + 30;

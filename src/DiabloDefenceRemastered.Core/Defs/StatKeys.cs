@@ -25,7 +25,7 @@ public enum StatKey : byte
     [JsonStringEnumMemberName("pickup_pct")] PickupPct,
     [JsonStringEnumMemberName("knockback_taken_pct")] KnockbackTakenPct,
     [JsonStringEnumMemberName("gold_pct")] GoldPct,
-    /// <summary>최대 체력 비율(v0.8, 6.10 — 매혹의 성소 대가 −10%). 최대 체력 = (기본 + 더하기) × (1 + 합), 지금 체력도 같은 비율로(WP3).</summary>
+    /// <summary>최대 체력 비율(v0.8, 6.10 — 피의 서약 대가 −10%). 최대 체력 = (기본 + 더하기) × (1 + 합), 지금 체력도 같은 비율로(WP3).</summary>
     [JsonStringEnumMemberName("max_hp_pct")] MaxHpPct,
     /// <summary>최대 스태미나 가산치. 저장 호환을 위해 blink 계열 키를 유지한다.</summary>
     [JsonStringEnumMemberName("blink_charges")] BlinkCharges,
