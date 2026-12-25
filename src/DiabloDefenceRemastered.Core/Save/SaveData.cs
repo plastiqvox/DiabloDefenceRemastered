@@ -13,8 +13,9 @@ public sealed record SaveData
 {
     /// <summary>
     /// 지금 저장 모양의 판. 파일의 판이 이보다 높으면 읽기 전용. 2(2026-11-18): <see cref="ActClears"/> 더함 — 판 1 파일은 그대로 읽고(빈 표) 쓸 때 2 로 올린다.
+    /// 3(2026-12-04): <see cref="Milestones"/> 더함 — 옛 판이 이 파일을 덮어써 이정표를 지우지 않게 올린다.
     /// </summary>
-    public const int CurrentVersion = 2;
+    public const int CurrentVersion = 5;   // 4: 주문 선택 이정표와 새 영구 강화 ID, 5: 마력 강화 가격 차액 정산
 
     public int Version { get; init; } = CurrentVersion;
     public int TotalGold { get; init; }
@@ -24,6 +25,8 @@ public sealed record SaveData
     public IReadOnlyDictionary<string, int> MetaRanks { get; init; } = new Dictionary<string, int>(StringComparer.Ordinal);
     /// <summary>액트 ID → 그 액트 보스를 이긴 판 수(2026-11-18 첫 클리어 플래그·반복 클리어 파편 덩이 — <c>SaveBook.RecordRunEnd</c>). 쓸 때 서수 정렬.</summary>
     public IReadOnlyDictionary<string, int> ActClears { get; init; } = new Dictionary<string, int>(StringComparer.Ordinal);
+    /// <summary>해금 이정표 ID → 넘은 판 수(2026-12-04 — <c>rules.meta.milestones</c>, <c>SaveBook.RecordRunEnd</c>). 쓸 때 서수 정렬.</summary>
+    public IReadOnlyDictionary<string, int> Milestones { get; init; } = new Dictionary<string, int>(StringComparer.Ordinal);
     public string? LastHero { get; init; }
     public SettingsData Settings { get; init; } = new();
     /// <summary><c>records.&lt;시작 액트&gt;.&lt;직업&gt;</c>. 키 순서는 쓸 때 서수 정렬(같은 내용 같은 바이트).</summary>
@@ -57,11 +60,29 @@ public sealed record SettingsData
     public bool ShowDamageNumbers { get; init; } = true;
     /// <summary>리마스터 그림(2026-11-23). 옛 저장에는 없음 = 켬.</summary>
     public bool RemasterSprites { get; init; } = true;
+    /// <summary>주인공을 가린 벽 반투명(2026-11-27). 옛 저장에는 없음 = 끔(벽 불투명, 윤곽만).</summary>
+    public bool SeeThroughWalls { get; init; }
+    /// <summary>주변광 가림(2026-11-29). 옛 저장에는 없음 = 켬.</summary>
+    public bool AmbientOcclusion { get; init; } = true;
+    /// <summary>부드러운 그림자(2026-11-29). 옛 저장에는 없음 = 켬.</summary>
+    public bool SoftShadows { get; init; } = true;
+    /// <summary>그래픽 설정(2026-11-29 — 게임 <c>GameSettings</c> 와 같은 뜻). 옛 저장에는 없음 = 수직 동기화 켬·제한 없음·밝기 0·빛 번짐 보통·가장자리 흐림 켬.</summary>
+    public bool Vsync { get; init; } = true;
+    public int FrameLimit { get; init; }
+    public int Brightness { get; init; }
+    public int Bloom { get; init; } = 2;
+    public bool TiltShift { get; init; } = true;
+    /// <summary>계단 줄이기(FXAA, 2026-11-29). 옛 저장에는 없음 = 켬.</summary>
+    public bool Fxaa { get; init; } = true;
+    /// <summary>필름 그레인(2026-11-30). 옛 저장에는 없음 = 켬.</summary>
+    public bool FilmGrain { get; init; } = true;
     /// <summary>해상도 <c>"1920x1080"</c>(2026-11-23). 없음 = 자동.</summary>
     public string? Resolution { get; init; }
     public float? MasterVolume { get; init; }
     public float? SfxVolume { get; init; }
     public float? MusicVolume { get; init; }
+    /// <summary>대사 음량(2026-12-22). 옛 저장에는 없음 = 효과음 음량과 같게.</summary>
+    public float? VoiceVolume { get; init; }
 }
 
 /// <summary>
@@ -88,7 +109,8 @@ public sealed record RecordData
 }
 
 /// <summary>판 끝 영구 재화 저장 결과(2026-11-18 — <c>SaveBook.RecordRunEnd</c>): 몇 번째 클리어(못 이겼으면 0)·클리어 파편 덩이·파일에 남았는가.</summary>
-public readonly record struct RunEndSaved(int ClearNth, int ClearShards, bool Saved);
+/// <remarks>2026-12-04: <paramref name="NewMilestones"/> = 이 판에서 처음 넘은 해금 이정표(결과 화면 "새로 열림"). 없으면 빈 목록.</remarks>
+public readonly record struct RunEndSaved(int ClearNth, int ClearShards, bool Saved, IReadOnlyList<string>? NewMilestones = null, int BossShards = 0);
 
 /// <summary>한 판 결과(게임 <c>RunResult</c> 와 같은 모양 — 8.3).</summary>
 public sealed record RunResultData(string StartActId, string HeroClassId, bool Victory, RunDepth Reached, string ReachedActId, float RunTime, int Level, int Kills, int Gold);

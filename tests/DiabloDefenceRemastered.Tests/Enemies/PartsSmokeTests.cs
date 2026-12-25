@@ -19,6 +19,12 @@ public sealed class PartsSmokeTests
     /// <summary>행동 부품 type → 시험 정의.</summary>
     private static readonly Dictionary<string, Func<PartDef>> Behaviors = new()
     {
+        ["veil_step"] = () => B("veil_step", new CounterParams { Cooldown = 7 }),
+        ["knife"] = () => B("knife", new CounterParams { Cooldown = 3 }),
+        ["rally"] = () => B("rally", new CounterParams { Cooldown = 7 }),
+        ["devour"] = () => B("devour", new DevourParams { Radius = 135f, Cooldown = 10f, Heal = 90f }),
+        ["gravedigger"] = () => B("gravedigger", new GravediggerParams
+            { Impact = new EffectRef { Effect = Tel.Effect }, ThrowImpact = new EffectRef { Effect = Tel.Effect } }),
         ["chase_melee"] = () => B("chase_melee", new ChaseMeleeParams { Cooldown = 0.5f }),
         ["shoot_projectile"] = () => B("shoot_projectile", new ShootProjectileParams { Projectile = DefRef<ProjectileDef>.To(Arrow), Cooldown = 1f, Range = 400f }),
         ["kite"] = () => B("kite", new KiteParams { RangeBand = [100f, 200f] }),
@@ -41,7 +47,17 @@ public sealed class PartsSmokeTests
     /// <summary>동작 type → 시험 동작(패턴 안).</summary>
     private static readonly Dictionary<string, Func<PartDef>> Actions = new()
     {
+        ["retreat_shot"] = () => A("retreat_shot", new RetreatShotParams { Projectile = DefRef<ProjectileDef>.To(Arrow), Damage = 10f }),
         ["melee_slam"] = () => A("melee_slam", new MeleeSlamParams { Radius = 60f, Damage = 12f, Knockback = 30f }),
+        ["tendril"] = () => A("tendril", new TendrilParams { Reach = 245f, Radius = 12f, Damage = 26f }),
+        ["royal_combo"] = () => A("royal_combo", new RoyalComboParams { Damage = 16f }),
+        ["fist_blow"] = () => A("fist_blow", new FistBlowParams { Damage = 16f }),
+        ["linger"] = () => A("linger", new LingerParams { Time = 0.5f }),
+        ["pounce"] = () => A("pounce", new PounceParams { Damage = 20f }),
+        ["submerge"] = () => A("submerge", new SubmergeParams { Damage = 20f, Swamp = new GroundHazardParams { Radius = 60f, Duration = 2f, Damage = 3f, CapGroup = "smoke" } }),
+        ["cinder_drop"] = () => A("cinder_drop", new CinderDropParams { Damage = 20f, Chain = 2, Finish = DefRef<ProjectileDef>.To(Arrow), FinishDamage = 10f }),
+        ["cinder_snipe"] = () => A("cinder_snipe", new CinderSnipeParams()),
+        ["vomit"] = () => A("vomit", new VomitParams { Damage = 12f, Pool = new GroundHazardParams { Radius = 36f, Duration = 2f, Damage = 3f, CapGroup = "smoke" }, Eggs = new VomitEggsParams { Enemy = DefRef<EnemyDef>.To(Minion) } }),
         ["projectile_spread"] = () => A("projectile_spread", new ProjectileSpreadParams { Projectile = DefRef<ProjectileDef>.To(Arrow), Count = 5, Arc = 60f }),
         ["telegraphed_blast"] = () => A("telegraphed_blast", new TelegraphedBlastParams { Points = new BlastPoints { Hero = true, Around = 3, Radius = 100f }, Telegraph = Tel, Radius = 50f, Damage = 15f }),
         ["dash"] = () => A("dash", new DashParams { Speed = 300f, Time = 0.5f, Damage = 10f, Telegraph = Tel }),

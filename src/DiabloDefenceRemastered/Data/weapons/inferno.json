@@ -1,19 +1,27 @@
-// 인페르노 — 자동 발사(2026-11-17 디아1 주문 1묶음). 가까운 적에게 짧게 뿜는 불덩이 부채(패턴 fan, 짧은 사거리·관통). 그림 inferno(커졌다 사그라짐), 아이콘 spelicon 15.
-// 원작 전용 소리는 diabdat 에 없어 파이어볼트 소리(bindings).
+// 2026-12-06 스킬 아이콘을 자체 제작 고딕 원화로 교체. 아래 원작 아이콘 출처 설명은 교체 전 기록이다.
+// 인페르노 — 키 주문, 서클 2(2026-11-17 디아1 주문 1묶음). 아이콘 spelicon 15. 원작 전용 소리는 diabdat 에 없어 파이어볼트 소리(bindings).
+// 누르는 동안 제자리에서 방향만 돌려 0.02초마다 한 발씩 분사한다. 채널 중에는 count를 쓰지 않는다.
+// 시작 마나 5, 초당 16. 키를 떼면 기본 쿨, 마나가 바닥나면 2.4초 대기한다. 직격의 소수점 오차는 적마다 이월한다.
 {
   "weapons": [
-    { "id": "inferno", "circle": 2, "element": "fire", "name": "인페르노", "icon": { "sprite": "icon_inferno" }, "cast_clip": "cast_fire",
-      "pattern": "fan", "targeting": { "type": "nearest", "radius": 180 }, "projectile": "pj_inferno",
+    { "id": "inferno", "circle": 2, "element": "fire", "burn": "all", "name": "인페르노", "icon": {"sprite": "skill_icon_inferno"}, "cast_clip": "cast_fire", "mana_cost": 5, "cast_time": 0.15,
+      "pattern": "stream", "targeting": { "type": "nearest", "radius": 180 }, "projectile": "pj_inferno_flame",
       "max_level": 8,
-      "base": { "speed": 230, "range": 150, "knockback": 5 },
+      "base": { "speed": 215, "range": 160, "knockback": 1, "burst_interval": 0.02,
+                "channel": 1, "mana_per_sec": 16, "depleted_cooldown": 2.4, "channel_move_mul": 0, "turn_rate": 200 },
       "levels": {
-        "damage":   [6, 7, 8, 9, 10, 12, 13, 15],
-        "cooldown": [1.2, 1.1, 1.1, 1.0, 1.0, 0.9, 0.9, 0.8],
-        "count":    [3, 3, 3, 4, 4, 4, 5, 5],
-        "pierce":   [2, 2, 2, 2, 3, 3, 3, 3],
-        "spread":   [30, 30, 35, 35, 40, 40, 45, 45] } }
+        "damage":   [2.4, 3, 3.7, 4.5, 5.4, 6.5, 7.7, 9],
+        "cooldown": [0.4, 0.4, 0.35, 0.35, 0.3, 0.3, 0.25, 0.25],
+        "count":    [1, 1, 1, 1, 1, 1, 1, 1],
+        "pierce":   [99, 99, 99, 99, 99, 99, 99, 99],
+        "spread":   [14, 14, 16, 16, 18, 18, 20, 20] } }
   ],
   "projectiles": [
+    // 디아2 화염 줄기 한 발(2026-11-29). 빛은 발이 많아 작게, 꼬리 불씨 없음. 맞힘 불꽃(fx_spark) 없음 — 줄기가 적마다 1초에 수십 번 번쩍여 눈이 아팠다(디아2 도 불길 자체가 그림). 원화 그대로(알파 혼합·색조 없음)
+    { "id": "pj_inferno_flame", "sprite": "d2_flamethrower", "scale": 0.7, "blend": "alpha",
+      "radius": 12, "turn_rate": 0, "range": 160, "blocked_by_obstacles": true, "pierce": 99,
+      "light": { "fx": "none", "color": [255, 160, 60], "radius": 70, "intensity": 0.35, "height": 35 } },
+    // 예전 부채꼴 한 발 — 무기는 더 쓰지 않음(다른 작업의 화염 재질 미리보기가 이 정의를 읽어 남겨 둠)
     { "id": "pj_inferno", "sprite": "inferno", "scale": 0.5, "blend": "additive",
       "radius": 10, "turn_rate": 0, "range": 150, "blocked_by_obstacles": true, "pierce": 2,
       "hit_effect": "fx_spark",

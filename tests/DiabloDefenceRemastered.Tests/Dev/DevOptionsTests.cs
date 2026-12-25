@@ -21,6 +21,43 @@ public sealed class DevOptionsTests
         return string.Join("\n", errors);
     }
 
+    /// <summary>2026-12-03 연속·확대 촬영: --capture-every 를 from~to 시각으로 펼쳐 --capture-at 과 합치고(정렬·중복 없음), --capture-rect 는 x,y,w,h.</summary>
+    [Fact]
+    public void Capture_Every_And_Rect()
+    {
+        var o = Ok("--capture", "f.png", "--capture-every", "0.25", "--capture-from", "2", "--capture-to", "3", "--capture-at", "2.5,1", "--capture-rect", "10,20,300,200");
+        Assert.Equal([1d, 2d, 2.25d, 2.5d, 2.75d, 3d], o.CaptureAt);
+        Assert.Equal([10, 20, 300, 200], o.CaptureRect);
+        Assert.Equal([0d, 0.1d, 0.2d, 0.3d], Ok("--capture", "f.png", "--capture-every", "0.1", "--capture-to", "0.3").CaptureAt);   // from 기본 0, 0.001초 반올림
+
+        Assert.Contains("--capture-to", Err("--capture", "f.png", "--capture-every", "0.1"));
+        Assert.Contains("--capture-every", Err("--capture", "f.png", "--capture-from", "1"));
+        Assert.Contains("2000", Err("--capture", "f.png", "--capture-every", "0.001", "--capture-to", "10"));
+        Assert.Contains("--capture <png>", Err("--capture-rect", "0,0,10,10"));
+        Assert.NotEmpty(DevOptions.Parse(["--capture", "f.png", "--capture-rect", "0,0,0,10"]).Errors);
+        Assert.NotEmpty(DevOptions.Parse(["--capture", "f.png", "--capture-rect", "1,2,3"]).Errors);
+    }
+
+    /// <summary>2026-12-04 동영상 녹화: --record 는 --record-to 가 있어야 하고, fps 는 60 의 약수(기본 30), 녹화만으로도 개발 실행(저장 보호).</summary>
+    [Fact]
+    public void Record_Options()
+    {
+        var o = Ok("--record", "v.mp4", "--record-from", "1", "--record-to", "3", "--record-fps", "20");
+        Assert.Equal("v.mp4", o.Record);
+        Assert.Equal((1d, 3d, 20), (o.RecordFrom, o.RecordTo, o.RecordFps));
+        Assert.True(o.ProtectUserSave);
+        Assert.False(o.Muted);            // 동영상에 소리를 섞으려고 재생은 켜고
+        Assert.True(o.NullAudioDevice);   // 장치는 출력 없는 것(스피커로 안 남)
+        Assert.True(Ok("--record", "v.mp4", "--record-to", "2", "--mute").Muted);
+        Assert.Equal(DevOptions.DefaultRecordFps, Ok("--record", "v.mp4", "--record-to", "2").RecordFps);
+
+        Assert.Contains("--record-to", Err("--record", "v.mp4"));
+        Assert.Contains("--record", Err("--record-to", "2"));
+        Assert.Contains("--record", Err("--record-fps", "30"));
+        Assert.Contains("60 의 약수", Err("--record", "v.mp4", "--record-to", "2", "--record-fps", "25"));
+        Assert.Contains("늦어야", Err("--record", "v.mp4", "--record-from", "2", "--record-to", "2"));
+    }
+
     [Fact]
     public void Parses_Values()
     {
@@ -73,6 +110,8 @@ public sealed class DevOptionsTests
     [InlineData("--vsync", "maybe")]
     [InlineData("--sound-device", "speakers")]
     [InlineData("--autoplay-visit", "rooms")]                       // --autoplay 없음
+    [InlineData("--autoplay-player", "average")]                    // --autoplay 없음
+    [InlineData("--autoplay", "--autoplay-player", "robot")]
     [InlineData("--room", "1:2", "--stage", "stage_cathedral")]       // 같이 주면 오류
     [InlineData("--map", "cathedral_arena")]                         // 미리보기 밖
     [InlineData("--mute", "--sound")]
@@ -111,6 +150,19 @@ public sealed class DevOptionsTests
     [InlineData("--room", "1:9")]
     [InlineData("--preview", "fog")]
     [InlineData("--preview", "ui")]
+    [InlineData("--preview", "loot")]
+    [InlineData("--preview", "monsters")]
+    [InlineData("--preview", "bosses")]
+    [InlineData("--preview", "hero")]
+    [InlineData("--preview", "cast-lightning")]
+    [InlineData("--preview", "loading")]
+    [InlineData("--preview", "lantern-buff")]
+    [InlineData("--preview", "minimap")]
+    [InlineData("--preview", "hero-staff")]
+    [InlineData("--preview", "fire-spells")]
+    [InlineData("--preview", "meteor")]
+    [InlineData("--preview", "fire-wall")]
+    [InlineData("--preview", "inferno")]
     [InlineData("--autoplay")]
     [InlineData("--stage", "x")]
     [InlineData("--capture", "x.png")]
@@ -151,15 +203,20 @@ public sealed class DevOptionsTests
         Assert.True(Ok("--mute").Muted);
     }
 
-    [Fact]
-    public void Preview_Fog_WithMap_AndMirror()
+    [Theory]
+    [InlineData("fog")]
+    [InlineData("meteor")]
+    [InlineData("fire-wall")]
+    [InlineData("inferno")]
+    public void Preview_WithMap_AndMirror(string preview)
     {
-        var o = Ok("--preview", "fog", "--map", "test_room_a@m");
-        Assert.Equal("fog", o.Preview);
+        var o = Ok("--preview", preview, "--map", "test_room_a@m");
+        Assert.Equal(preview, o.Preview);
         Assert.Equal(new MapChoice("test_room_a", true), o.Map);
         Assert.Equal("test_room_a@m", o.Map!.Value.ToString());
         var v = Ok("--autoplay", "--autoplay-visit", "rooms", "--debug-nav", "sight,grid", "--debug-nav");
         Assert.Equal(AutoplayVisit.Rooms, v.AutoplayVisit);
+        Assert.Equal("expert", Ok("--autoplay", "--autoplay-player", "expert").AutoplayPlayer);
         Assert.Equal(["sight", "grid", .. DevOptions.DebugNavLayers], v.DebugNav);
     }
 
@@ -219,14 +276,12 @@ public sealed class DevOptionsTests
     public void Weapons_MoreThanOpenSlots_IsInvalid()
     {
         var basic = TestDefs.Basic();
-        // 2026-11-25 자동 칸을 스킬 줄로 합침: 키 주문 + 자동 무기 ≤ 스킬 칸 4, 자동 무기 ≤ 1
-        var weapons = Enumerable.Range(0, 6).Select(i => TestDefs.Weapon($"w{i}") with { Active = i < 5 }).ToList();
+        // 키 주문 ≤ 스킬 칸 4(2026-11-29 자동 스킬을 없앰 — 자동 상한 검사도 없음)
+        var weapons = Enumerable.Range(0, 6).Select(i => TestDefs.Weapon($"w{i}")).ToList();
         var defs = new GameDefs { Rules = basic.Rules, Stages = basic.Stages, Weapons = new DefTable<WeaponDef>(weapons), HeroClasses = basic.HeroClasses };
         Assert.Empty(Check(defs, "--weapons", "w0:1,w1:1,w2:1,w5:1"));
         var e = Assert.Single(Check(defs, "--weapons", "w0:1,w1:1,w2:1,w3:1,w4:1"));
         Assert.Contains("스킬 칸 4", e.Message, StringComparison.Ordinal);
-        var auto2 = new GameDefs { Rules = basic.Rules, Stages = basic.Stages, Weapons = new DefTable<WeaponDef>(weapons.Select(w => w with { Active = false }).ToList()), HeroClasses = basic.HeroClasses };
-        Assert.Contains("자동 스킬 2개", Assert.Single(Check(auto2, "--weapons", "w0:1,w1:1")).Message, StringComparison.Ordinal);
     }
 
     [Fact]

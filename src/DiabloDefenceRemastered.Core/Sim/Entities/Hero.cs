@@ -42,6 +42,8 @@ public struct WeaponSlot
     public int Level;
     /// <summary>쿨다운 남은 시간(초).</summary>
     public float Cooldown;
+    // 정신 통일로 줄어든 소수 틱은 같은 주문의 다음 시전으로 넘긴다.
+    public float CastTickCredit;
     public WeaponPatternState Pattern;
     public bool Evolved;
     /// <summary>얻은 스테이지 틱(결과 화면 초당 피해의 분모).</summary>
@@ -57,19 +59,15 @@ public struct WeaponSlot
 /// <para>2026-11-15 사용자 결정 "액티브 4개, 패시브 4개만", "자동 무기 = 패시브 칸", "꽉 차면 교체": 6 → 8(키 주문 4 + 자동 무기 4).
 /// 그릇 자리는 섞여 있고 줄은 세어서 정한다 — 액티브 줄 = 키 주문(<c>Active</c>, 칸 수 <see cref="Hero.WeaponSlotsOpen"/>, 그릇 순서대로 Q·W·E·R),
 /// 패시브 줄 = 자동 무기 + 패시브(칸 수 <see cref="Hero.PassiveSlotsOpen"/>). 새 것은 첫 빈자리, 교체는 버린 자리에 넣어 키 순서가 바뀌지 않는다(<c>Build</c>).</para>
-/// <para>2026-11-18 사용자 결정 "수동 스펠 슬롯·패시브 슬롯·자동 스펠 슬롯 따로, 자동 스펠 슬롯은 1개": 자동 무기는 패시브 줄에서 빠져 자동 칸(<see cref="AutoSlots"/>)에 든다.
-/// 패시브 줄 = 패시브만.</para>
-/// <para>2026-11-25 사용자 "자동 스킬 슬롯 빼고 QWER 에 할당, E 에 들어가면 E 는 자동 스킬 슬롯": 자동 칸을 없애고 자동 무기도 스킬 줄(Q W E R)의 한 칸을 차지한다.
-/// 키 = 그릇 순서로 몇 번째 스킬인가(<c>WeaponsSystem.SpellIndex</c>), 자동 무기가 든 칸은 키 대신 저절로 쏜다. 칸을 보충하지 않아 스킬은 모두 4칸(예전 키 4 + 자동 1).</para>
+/// <para>2026-11-18·11-25: 자동 무기는 자동 칸 1개 → 스킬 줄(Q W E R)의 한 칸. 패시브 줄 = 패시브만.</para>
+/// <para>2026-11-29 사용자 "자동스킬 없애고": 저절로 쏘는 자동 무기를 없앴다. 스킬 줄 = 키 주문 4칸, 키 = 그릇 순서로 몇 번째 스킬인가(<c>WeaponsSystem.SpellIndex</c>).</para>
 /// </summary>
 [InlineArray(SlotCount)]
 public struct WeaponSlots
 {
     public const int SlotCount = 8;
-    /// <summary>스킬 줄 최대 칸 수(키 Q W E R — 자동 무기도 여기).</summary>
+    /// <summary>스킬 줄 최대 칸 수(키 Q W E R).</summary>
     public const int ActiveSlots = 4;
-    /// <summary>스킬 줄에 둘 수 있는 자동 무기 수(2026-11-18 사용자 결정 1개). 꽉 차면 새 자동 스킬은 자동 스킬과 교체.</summary>
-    public const int AutoSlots = 1;
     private WeaponSlot _e0;
 }
 
@@ -136,6 +134,7 @@ public sealed partial class Hero
     /// <summary>바라보는 방향 = 마지막 이동 방향(단위 벡터, 기획 3).</summary>
     public Vector2 Facing = new(0, 1);
     public AnimClock Anim;
+    public Art.HeroFootwork Footwork;
     public float Hp;
     public float MaxHp;
     /// <summary>마나(2026-11-15 — 기력 방식). 방마다 가득 찬 채로 시작(<see cref="ManaReady"/> 거짓이면 첫 계산에서 채움).</summary>
@@ -143,22 +142,47 @@ public sealed partial class Hero
     public bool ManaReady;
     /// <summary>마지막으로 마나를 쓴 뒤 지난 시간(초) — <c>rules.hero.mana_delay</c> 를 넘어야 찬다.</summary>
     public float ManaIdle;
+    public int ReserveTicks;   // 마나 회복 대기와 별개로, 시전·채널 중에는 충전하지 않는다.
+    public float SpellManaPaid;
     /// <summary>잡은 대상(2026-11-15 — 키로 쓰는 주문의 조준 <c>locked</c>). 없으면 <see cref="EntityId.None"/>.</summary>
     public EntityId TargetId;
-    /// <summary>키 주문 시전(2026-11-15 — <c>WeaponDef.CastTime</c>): 남은 시간(초, 0 = 시전 중 아님)·전체 시간·쏠 무기 칸(없으면 −1). 방 사이에 넘기지 않음.</summary>
+    /// <summary>대상을 잠갔나(2026-11-29 소프트 타깃 + 잠금 — <c>TargetLockSystem</c>). 거짓이면 대상은 틱마다 소프트로 고른다.</summary>
+    public bool TargetLocked;
+    /// <summary>
+    /// 키 주문 시전(2026-11-15 — <c>WeaponDef.CastTime</c>): 남은 시간(초, 0 = 시전 중 아님)·전체 시간·쏠 무기 칸(없으면 −1). 방 사이에 넘기지 않음.
+    /// 전체 시간은 쏜 뒤에도 남겨 둔다 — 단계 시전 그림(<c>ClipDef.Phases</c>)이 발사 시각으로 읽는다(곧바로 쏘는 주문·채널은 0).
+    /// </summary>
     public float SpellCast;
     public float SpellCastTotal;
+    public float SpellStaminaPaid;   // 대상이 없어 발사하지 못하면 시전 시작 때 낸 만큼만 환불
     public int SpellCastSlot = -1;
+    /// <summary>
+    /// 채널 주문(2026-12-02 사용자 "인페르노는 키를 누르는 동안 발사 — 아우렐리온 솔처럼"): 누르고 있는 무기 칸(없으면 −1)·그동안의 이동 배율(<c>base.channel_move_mul</c>).
+    /// 방 사이에 넘기지 않음.
+    /// </summary>
+    public int ChannelSlot = -1;
+    public float ChannelMoveMul = 1f;
+    /// <summary>
+    /// 지금 시전 그림을 튼 주문(2026-11-29 사용자 "빙결 계열 마법을 들고 있으면 전기 마법을 써도 캐릭터 주변에 빙결 광원" — 시전이 끝난 뒤에도 그림이 이어지는 동안
+    /// 같은 시전 동작을 쓰는 첫 무기로 원소를 정해, 번개 동작을 같이 쓰는 빙결 주문이 앞 칸이면 번개 주문에 빙결 빛이 났다). 그리기만 읽는다.
+    /// </summary>
+    public WeaponDef? CastAnimSpell;
+    /// <summary>마지막으로 주문을 쏜 틱(없으면 −1) — 그리기가 쏜 직후 걸어도 발사 프레임을 잠깐 보이는 데 쓴다(2026-12-03 지팡이 주인공). 판 진행엔 쓰지 않음.</summary>
+    public int CastReleaseTick = -1;
     public bool Dead;
     public float InvulnTime;
     /// <summary>냉기 둔화 남은 시간(2026-11-14, 기획 9.3 냉기 강화 — <c>DamageFlags.Chill</c> 피해가 들어가면 <c>rules.hero.chill.duration</c> 으로 채움, 이동 × <c>move_mul</c>).</summary>
     public float ChillTime;
+    public float GrabTime;
     /// <summary>컨빅션 오라(2026-11-18 유니크 오라 — <c>hostile_aura</c> 의 armor_down): 받는 피해 계산의 방어에서 뺄 값·남은 시간(오라 안이면 매 틱 다시 채움).</summary>
     public float AuraArmorDown, AuraArmorTime;
     /// <summary>앰플리파이 데미지 저주(2026-11-18 "저주받은" 우두머리에게 맞음): 남은 시간·건 틱(머리 위 그림). 받는 피해 × (1 + <c>Elements.HeroAmplify</c>).</summary>
     public float AmplifyTime;
     public int AmplifyTick;
     public float HitFlashTime;
+    // 그리기 전용. 피격 순간의 몸 방향과 힘의 방향은 이후 입력이 바뀌어도 유지한다.
+    public int RecoilTick = -1, LandingTick = -1;
+    public Vector2 RecoilDir, RecoilFacing;
     public MoveIntent Intent;
     public float MoveSpeed;
     /// <summary>받은 넉백(WP3 DamageResolve 가 쓰고 WP2 Locomotion 이 적분).</summary>
@@ -209,19 +233,17 @@ public sealed partial class Hero
     /// </summary>
     public EquipItem?[] Equipment { get; } = new EquipItem?[EquipSlots.Count];
 
-    // 순간이동(v0.9.4 V21, 6.20 ⑬ — 계약): 쓰기 WP3(<c>HeroBlink</c> — 주인공 만들기·<c>HeroControl</c>·<c>HeroStats.Recompute</c>), BeginTick(무적 줄이기),
-    // 읽기 WP4(자동 조작)·WP5(덧칠)·WP6(HUD 충전 칸)·WP7(해시). 방마다 가득으로 시작하고 짐·계단 저장에 넣지 않는다(기획 3절).
-    /// <summary>지금 칸(0..최대 — <c>HeroBlink.MaxCharges</c>).</summary>
-    public int BlinkCharges;
-    /// <summary>다음 칸까지 찬 시간(초). 칸이 가득이면 0.</summary>
-    public float BlinkRecharge;
-    /// <summary>남은 시전(초). 0 = 시전 중 아님.</summary>
-    public float BlinkCast;
-    /// <summary>시전 중 방향(누른 틱에 굳음, 단위 벡터).</summary>
+    // 방마다 가득 채우는 이동 자원. 계단 저장에는 넣지 않는다.
+    public float Stamina;
+    public float StaminaDelay;
+    public bool Sprinting;
+    public bool Exhausted;
+    public float DashTime;
+    public float DashDistance;
     public Vector2 BlinkDir;
-    /// <summary>도착 무적 남은 시간(초) — BeginTick 이 피격 무적과 같은 자리에서 줄인다. 이 동안 적 탄이 몸을 지나가고 피해·넉백은 버려진다.</summary>
+    /// <summary>회피 무적 남은 시간(초) — BeginTick 이 피격 무적과 같은 자리에서 줄인다. 이 동안 적 탄이 몸을 지나가고 피해·넉백은 버려진다.</summary>
     public float BlinkInvulnTime;
-    /// <summary>마지막 "못 함" 틱(HUD 충전 칸 붉은 테 0.2s).</summary>
+    /// <summary>마지막 "못 함" 틱(HUD 대시 칸 붉은 테 0.2s).</summary>
     public int BlinkDeniedTick = int.MinValue / 2;
 
     // 쓰기 WP2 / 읽기 WP3
@@ -234,9 +256,10 @@ public sealed partial class Hero
         Radius = 14f;
         Facing = new Vector2(0, 1);
         Anim = default;
+        Footwork = default;
         Hp = MaxHp = 0f;
         Dead = false;
-        InvulnTime = HitFlashTime = ChillTime = 0f;
+        InvulnTime = HitFlashTime = ChillTime = GrabTime = 0f;
         Intent = MoveIntent.Hold;
         MoveSpeed = 0f;
         KnockbackVel = Vector2.Zero;
@@ -252,10 +275,17 @@ public sealed partial class Hero
         ManaHeal = default;
         Gold = 0;
         Array.Clear(Equipment);
-        BlinkCharges = 0;
-        BlinkRecharge = BlinkCast = BlinkInvulnTime = 0f;
-        SpellCast = SpellCastTotal = 0f;
+        Stamina = StaminaDelay = DashTime = DashDistance = BlinkInvulnTime = 0f;
+        Sprinting = Exhausted = false;
+        ReserveTicks = 0;
+        SpellCast = SpellCastTotal = SpellStaminaPaid = SpellManaPaid = 0f;
+        CastReleaseTick = -1;
+        RecoilTick = LandingTick = -1;
+        RecoilDir = RecoilFacing = Vector2.Zero;
         SpellCastSlot = -1;
+        ChannelSlot = -1;
+        ChannelMoveMul = 1f;
+        CastAnimSpell = null;
         BlinkDir = Vector2.Zero;
         BlinkDeniedTick = int.MinValue / 2;
         TouchingCount = 0;

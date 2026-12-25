@@ -1,4 +1,5 @@
 using System.Globalization;
+using DiabloDefenceRemastered.Core.Sim.Combat;
 using DiabloDefenceRemastered.Core.Sim.Heroes;
 using DiabloDefenceRemastered.Core.Sim.Weapons;
 
@@ -16,13 +17,12 @@ internal static class Build
     // ── 칸 ───────────────────────────────────────────────────────
 
     // 2026-11-15 사용자 결정 "액티브 4개, 패시브 4개만", "자동 무기 = 패시브 칸", "꽉 차면 교체":
-    // 2026-11-25 사용자 "자동 스킬 슬롯 빼고 QWER 에 할당, E 에 들어가면 E 는 자동 스킬 슬롯": 스킬 줄 하나 = 키 주문 + 자동 무기(칸 수 WeaponSlotsOpen, 상한 4 — Q W E R),
-    // 자동 무기는 그 줄에 최대 WeaponSlots.AutoSlots 개이고 든 칸은 키 대신 저절로 쏜다. 패시브 줄 = 패시브(칸 수 PassiveSlotsOpen). 그릇 자리는 섞여 있고 줄은 센다.
+    // 2026-11-29 사용자 "자동스킬 없애고": 스킬 줄 = 키 주문(칸 수 WeaponSlotsOpen, 상한 4 — Q W E R). 패시브 줄 = 패시브(칸 수 PassiveSlotsOpen). 그릇 자리는 섞여 있고 줄은 센다.
 
-    /// <summary>스킬 줄 칸 수(키 Q W E R 상한 — 자동 무기도 이 줄에 든다).</summary>
+    /// <summary>스킬 줄 칸 수(키 Q W E R 상한).</summary>
     public static int ActiveCap(Hero hero) => Math.Clamp(hero.WeaponSlotsOpen, 0, WeaponSlots.ActiveSlots);
 
-    /// <summary>스킬 줄에 든 수(키 주문 + 자동 무기).</summary>
+    /// <summary>스킬 줄에 든 키 주문 수.</summary>
     public static int SkillCount(Hero hero)
     {
         var n = 0;
@@ -30,22 +30,7 @@ internal static class Build
         return n;
     }
 
-    public static int ActiveCount(Hero hero)
-    {
-        var n = 0;
-        for (var i = 0; i < WeaponSlots.SlotCount; i++) if (hero.Weapons[i].Def is { Active: true }) n++;
-        return n;
-    }
-
-    /// <summary>스킬 줄에 든 자동 무기 수(상한 <see cref="WeaponSlots.AutoSlots"/>).</summary>
-    public static int AutoCount(Hero hero)
-    {
-        var n = 0;
-        for (var i = 0; i < WeaponSlots.SlotCount; i++) if (hero.Weapons[i].Def is { Active: false }) n++;
-        return n;
-    }
-
-    /// <summary>패시브 줄에 든 수 = 패시브(2026-11-18 — 자동 무기는 자동 칸으로 빠짐).</summary>
+    /// <summary>패시브 줄에 든 수.</summary>
     public static int PassiveRowCount(Hero hero)
     {
         var n = 0;
@@ -53,11 +38,8 @@ internal static class Build
         return n;
     }
 
-    /// <summary>새 무기 <paramref name="w"/> 를 넣으려면 교체해야 하나: 스킬 줄이 꽉 찼거나, 자동 무기인데 자동 무기가 이미 상한만큼 있음.</summary>
-    public static bool RowFull(Hero hero, WeaponDef w) => SkillCount(hero) >= ActiveCap(hero) || !w.Active && AutoFull(hero);
-
-    /// <summary>자동 무기가 상한(<see cref="WeaponSlots.AutoSlots"/>)만큼 있나 — 새 자동 무기는 자동 무기와만 바꾼다.</summary>
-    private static bool AutoFull(Hero hero) => AutoCount(hero) >= WeaponSlots.AutoSlots;
+    /// <summary>새 무기를 넣으려면 교체해야 하나(스킬 줄이 꽉 참).</summary>
+    public static bool RowFull(Hero hero) => SkillCount(hero) >= ActiveCap(hero);
 
     /// <summary>새 패시브가 들어갈 패시브 줄이 꽉 찼나.</summary>
     public static bool PassiveRowFull(Hero hero) => PassiveRowCount(hero) >= hero.PassiveSlotsOpen;
@@ -68,7 +50,7 @@ internal static class Build
     /// </summary>
     public static int FirstEmptyWeapon(Hero hero, WeaponDef w)
     {
-        if (RowFull(hero, w)) return -1;
+        if (RowFull(hero)) return -1;
         var from = 0;
         for (var i = 0; i < WeaponSlots.SlotCount; i++) if (!hero.Weapons[i].IsEmpty) from = i + 1;
         for (var i = from; i < WeaponSlots.SlotCount; i++) if (hero.Weapons[i].IsEmpty) return i;
@@ -98,8 +80,12 @@ internal static class Build
         return -1;
     }
 
-    /// <summary>진화 아닌(레벨 표가 있는) 가진 무기 칸.</summary>
-    public static bool Upgradable(in WeaponSlot s) => s.Def is { BaseWeapon: null } d && !s.Evolved && s.Level < d.MaxLevel;
+    // 바람은 육성에서만 잠시 제외한다. 기존 보유 주문·패시브와 개발 명령은 그대로 둔다.
+    public static bool InProgression(Element? element) => element != Element.Wind;
+
+    public static bool CanAdjustLevel(in WeaponSlot s) => NonEvolved(s) && InProgression(s.Def!.Element);
+
+    public static bool Upgradable(in WeaponSlot s) => CanAdjustLevel(s) && s.Level < s.Def!.MaxLevel;
 
     public static bool NonEvolved(in WeaponSlot s) => s.Def is { BaseWeapon: null } && !s.Evolved;
 
@@ -107,10 +93,10 @@ internal static class Build
 
     /// <summary>고를 수 있는 새 무기(진화 결과·패턴 없는 무기 제외, <c>classes</c>·<c>requires ⊆ 스테이지 ∪ 직업</c> — 6.8·6.17).</summary>
     public static bool Selectable(World world, WeaponDef w) =>
-        w.BaseWeapon is null && w.MaxLevel >= 1 && FirePatterns.TryGet(w.Pattern, out _) && ClassOk(world, w.Classes) && RequiresOk(world, w.Requires);
+        w.Offered && InProgression(w.Element) && w.BaseWeapon is null && w.MaxLevel >= 1 && FirePatterns.TryGet(w.Pattern, out _) && ClassOk(world, w.Classes) && RequiresOk(world, w.Requires);
 
     /// <summary>레벨업·상자·<c>--passives</c> 후보 패시브(특성·축복 제외, <c>classes</c>).</summary>
-    public static bool Selectable(World world, PassiveDef p) => !p.Trait && !p.Blessing && p.MaxLevel >= 1 && ClassOk(world, p.Classes);
+    public static bool Selectable(World world, PassiveDef p) => InProgression(p.Element) && !p.Trait && !p.Blessing && p.MaxLevel >= 1 && ClassOk(world, p.Classes);
 
     public static bool ClassOk<T>(World world, IReadOnlyList<DefRef<T>> classes) where T : class, IDef
     {
@@ -149,7 +135,7 @@ internal static class Build
     {
         var hero = world.Hero;
         for (var i = 0; i < PassiveSlots.SlotCount; i++)
-            if (owned > 0f && hero.Passives[i].Def is { } p && hero.Passives[i].Level < p.MaxLevel) list.Add(new Candidate(CardKind.PassiveUpgrade, p.Id, owned));
+            if (owned > 0f && Upgradable(hero.Passives[i])) list.Add(new Candidate(CardKind.PassiveUpgrade, hero.Passives[i].Def!.Id, owned));
         // 줄이 꽉 차도 낸다 — 고르면 교체(2026-11-15 "꽉 차면 교체"). 줄 칸이 0 이면 넣을 데가 없어 안 냄.
         // 2026-11-18 육성 개편 1단계: offer: false(능력치형 패시브 — 레벨업 능력치 카드와 같은 키)는 새 후보에서 뺌
         if (fresh > 0f && hero.PassiveSlotsOpen > 0)
@@ -162,7 +148,13 @@ internal static class Build
     {
         var list = new List<Candidate>();
         if (world.Defs.Rules.LevelUp is { } rules)
-            foreach (var s in rules.StatCards) list.Add(new Candidate(CardKind.Filler, s.Id, s.Weight));
+            foreach (var s in rules.StatCards)
+            {
+                // 쿨다운만 줄이는 카드는 평상시 상한에 닿으면 제외한다. 일시적인 마력 폭주는 무시한다.
+                if (s.Heal == 0 && s.Stats.Count == 1 && s.Stats.ContainsKey(StatKey.CooldownPct)
+                    && world.Hero.Stats[StatKey.CooldownPct] >= DamageMath.CooldownCap - 1e-6f) continue;
+                list.Add(new Candidate(CardKind.Filler, s.Id, s.Weight));
+            }
         return list;
     }
 
@@ -183,6 +175,9 @@ internal static class Build
         return cap;
     }
 
+    /// <summary>새 방패 카드의 가중 배율(2026-12-24) — 네 칸을 공격 주문과 나눠 쓰므로 조금 드물게 나온다. 가진 방패의 강화는 다른 주문과 같다.</summary>
+    public const float GuardWeight = 0.6f;
+
     /// <summary>무기 카드 후보(마법서·레벨업 공통). <paramref name="circleCap"/> = 새 주문 서클 상한(null 이면 지금 방 — <see cref="CircleCap(World)"/>).</summary>
     public static void WeaponCandidates(World world, List<Candidate> list, float owned, float fresh, int? circleCap = null)
     {
@@ -192,9 +187,9 @@ internal static class Build
         // 줄이 꽉 차도 낸다 — 고르면 교체(2026-11-15). 그 줄 칸이 0 이면 안 냄
         var cap = circleCap ?? CircleCap(world);
         foreach (var w in world.Defs.Weapons.All)
-            if (Selectable(world, w) && w.Circle <= cap && WeaponSlotOf(hero, w.Id) < 0 && (!w.MetaLocked || MetaProgress.Unlocked(world, w.Id))
+            if (Selectable(world, w) && w.Circle <= cap && MetaProgress.SpellOpen(world, w) && WeaponSlotOf(hero, w.Id) < 0 && (!w.MetaLocked || MetaProgress.Unlocked(world, w.Id))
                 && ActiveCap(hero) > 0)
-                list.Add(new Candidate(CardKind.NewWeapon, w.Id, fresh));
+                list.Add(new Candidate(CardKind.NewWeapon, w.Id, w.Guard ? fresh * GuardWeight : fresh));
     }
 
     // ── 교체(2026-11-15 "꽉 차면 교체") ─────────────────────────────
@@ -202,24 +197,23 @@ internal static class Build
     /// <summary>카드 <paramref name="card"/> 를 받으려면 버릴 칸을 골라야 하나(새 무기·패시브이고 그 줄이 꽉 참).</summary>
     public static bool NeedsReplace(World world, LevelUpCard card) => card.Kind switch
     {
-        CardKind.NewWeapon => world.Defs.Weapons.TryGet(card.Id, out var w) && RowFull(world.Hero, w),
+        CardKind.NewWeapon => world.Defs.Weapons.TryGet(card.Id, out _) && RowFull(world.Hero),
         CardKind.NewPassive => PassiveRowFull(world.Hero),
         _ => false,
     };
 
     /// <summary>
-    /// 카드가 들어갈 줄에서 버릴 수 있는 칸. 새 무기 = 스킬 줄 아무 칸(2026-11-25 — 키 주문·자동 무기 한 줄), 단 자동 무기가 상한이면 새 자동 무기는 자동 무기 칸만.
+    /// 카드가 들어갈 줄에서 버릴 수 있는 칸. 새 무기 = 스킬 줄 아무 칸.
     /// 새 패시브 = 패시브 줄. 그릇 순서.
     /// </summary>
     public static List<ReplaceTarget> ReplaceTargets(World world, LevelUpCard card)
     {
         var hero = world.Hero;
         var list = new List<ReplaceTarget>();
-        if (card.Kind == CardKind.NewWeapon && world.Defs.Weapons.TryGet(card.Id, out var w))
+        if (card.Kind == CardKind.NewWeapon && world.Defs.Weapons.TryGet(card.Id, out _))
         {
-            var autoOnly = !w.Active && AutoFull(hero);
             for (var i = 0; i < WeaponSlots.SlotCount; i++)
-                if (hero.Weapons[i].Def is { } d && (!autoOnly || !d.Active)) list.Add(new ReplaceTarget(false, i));
+                if (!hero.Weapons[i].IsEmpty) list.Add(new ReplaceTarget(false, i));
             return list;
         }
         for (var i = 0; i < PassiveSlots.SlotCount; i++)
@@ -315,16 +309,62 @@ internal static class Build
         }
     }
 
+    /// <summary>여러 레벨이 쌓여도 이번 선택 창의 레벨로 계산한다. 일반 카드 수치를 먼저 확정해 희귀 효과가 정확히 그 배수가 되게 한다.</summary>
+    public static LevelUpCard StatCard(World world, in Candidate c, int forLevel, float mul)
+    {
+        var f = Filler(world, c.Id)!;
+        var scale = world.Defs.Rules.LevelUp!.StatCardScale(forLevel);
+        if (scale < 1f)
+        {
+            // 최대치·거리·즉시 회복은 정수, 비율은 0.1%p, 방어와 초당 마나 회복은 소수 둘째 자리까지 누적한다.
+            float Scaled(StatKey key, float value) => MathF.Round(value * scale, key switch
+            {
+                StatKey.MaxHp or StatKey.MaxMana or StatKey.BlinkCharges or StatKey.BlinkDistance => 0,
+                StatKey.Armor or StatKey.ManaRegen => 2,
+                _ => 3,
+            }, MidpointRounding.AwayFromZero);
+
+            f = f with
+            {
+                Heal = Scaled(StatKey.MaxHp, f.Heal),
+                Stats = f.Stats.ToDictionary(kv => kv.Key, kv => Scaled(kv.Key, kv.Value)),
+            };
+        }
+        return new LevelUpCard(CardKind.Filler, f.Id, f.Name, f.Icon, 0, 0, FillerLines(world, f, mul), mul) { StatBonus = f };
+    }
+
     /// <summary>원소 이름(카드 — 2026-11-18).</summary>
-    public static string ElementName(Element e) => e switch { Element.Fire => "불", Element.Lightning => "번개", Element.Cold => "냉기", Element.Poison => "독", _ => "비전" };
+    public static string ElementName(Element e) => e switch { Element.Fire => "화염", Element.Lightning => "번개", Element.Cold => "냉기", Element.Poison => "독", Element.Wind => "바람", _ => "비전" };
 
     /// <summary>카드 문구 "피해 14 → 18"(레벨 표 두 행을 <c>stat_labels</c> 로, 바뀐 키만, 최대 두 줄 — 6.10).</summary>
     internal static IReadOnlyList<string> WeaponLines(World world, WeaponDef w, int from, int to)
     {
-        // 새 무기 카드: 서클·대가 한 줄(2026-11-17 서클 — 고를 때 높은 서클의 마나를 보고 견주게)
-        if (from <= 0)
-            return [w.Active ? $"서클 {w.Circle} · {ElementName(w.Element)} · 마나 {w.ManaCost.ToString("0.#", CultureInfo.InvariantCulture)}" : $"서클 {w.Circle} · {ElementName(w.Element)} · 자동"];
         var labels = world.Defs.Rules.LevelUp?.StatLabels;
+        // 새 무기 카드: 서클·대가 한 줄(2026-11-17 서클 — 고를 때 높은 서클의 마나를 보고 견주게) + 1레벨 피해·쿨(2026-11-28 UI 리뷰 — 새 주문 카드에 무엇을 하는지 수치가 없었다).
+        // 수치는 HUD 스킬 설명과 같은 실제 값(WeaponStats.Resolve — 지금 능력치 반영)
+        if (from <= 0 && w.Guard)
+        {
+            var guard = new List<string>(4) { $"방패 · {ElementName(w.Element)} · 마나 없음" };
+            foreach (var (key, column) in w.Levels)
+                if (guard.Count < 4 && labels is not null && labels.TryGetValue(key, out var gl) && to - 1 < column.Length) guard.Add($"{gl.Label} {Num(column[to - 1], gl)}");
+            return guard;
+        }
+        if (from <= 0)
+        {
+            var meta = $"서클 {w.Circle} · {ElementName(w.Element)} · 마나 {WeaponStats.ManaCost(w, world.Hero.Stats).ToString("0.#", CultureInfo.InvariantCulture)}";
+            var stats = WeaponStats.Resolve(w, 1, world.Hero.Stats, FirePatterns.Of(w));
+            var first = new List<string>(3) { meta };
+            if (stats.Damage > 0f)
+            {
+                var key = w.Levels.ContainsKey("tick_damage") ? "tick_damage" : "damage";
+                var dmg = labels is not null && labels.TryGetValue(key, out var dl) ? $"{dl.Label} {Num(stats.Damage, dl)}" : $"피해 {Num(stats.Damage, null)}";
+                first.Add(stats.Channel ? $"{dmg} · 초당 마나 {stats.ManaPerSec:0.#}"
+                    : stats.Count > 1 ? string.Create(CultureInfo.InvariantCulture, $"{dmg} × {stats.Count}발") : dmg);
+            }
+            if (stats.HasCooldown && stats.Cooldown > 0f)
+                first.Add(labels is not null && labels.TryGetValue("cooldown", out var cl) ? $"{cl.Label} {Num(stats.Cooldown, cl)}" : $"쿨다운 {Num(stats.Cooldown, null)}초");
+            return first;
+        }
         if (labels is null) return [];
         var lines = new List<string>(2);
         foreach (var (key, column) in w.Levels)
@@ -353,18 +393,18 @@ internal static class Build
             if (lines.Count == max) break;
             var name = StatKeys.JsonName(key);
             if (labels is null || !labels.TryGetValue(name, out var label)) continue;
-            lines.Add($"{label.Label} {Signed(v, label)}");
+            lines.Add(Line(label, v));
         }
         return lines;
     }
 
-    private static IReadOnlyList<string> FillerLines(World world, FillerCardDef f)
+    private static IReadOnlyList<string> FillerLines(World world, FillerCardDef f, float mul = 1f)
     {
         var lines = new List<string>(2);
-        if (f.Heal > 0f) lines.Add($"체력 +{Num(f.Heal, null)}");
+        if (f.Heal > 0f) lines.Add($"즉시 회복 {Num(f.Heal * mul, null)}");   // 2026-12-04 문구 정리: "체력 +25" 가 최대 체력 줄과 헷갈려
         var labels = world.Defs.Rules.LevelUp?.StatLabels;
         foreach (var (key, v) in f.Stats)
-            if (labels is not null && labels.TryGetValue(StatKeys.JsonName(key), out var label)) lines.Add($"{label.Label} {Signed(v, label)}");
+            if (labels is not null && labels.TryGetValue(StatKeys.JsonName(key), out var label)) lines.Add(Line(label, v * mul));
         return lines;
     }
 
@@ -377,6 +417,13 @@ internal static class Build
     }
 
     internal static string Signed(float v, StatLabelDef label) => (v >= 0 ? "+" : "") + Num(v, label);
+
+    /// <summary>
+    /// 능력치 한 줄 "라벨 +값". 음수이고 <see cref="StatLabelDef.Negative"/> 가 있으면 그 라벨로 부호를 뒤집는다
+    /// (2026-12-04 문구 정리 — 저주 등불 <c>쿨다운 감소 -20%</c> 대신 <c>쿨다운 증가 +20%</c>).
+    /// </summary>
+    public static string Line(StatLabelDef label, float v) =>
+        v < 0f && label.Negative is { Length: > 0 } neg ? $"{neg} {Signed(-v, label)}" : $"{label.Label} {Signed(v, label)}";
 
     public static FillerCardDef? Filler(World world, string? id)
     {
@@ -391,7 +438,7 @@ internal static class Build
     // ── 적용 ─────────────────────────────────────────────────────
 
     /// <summary>
-    /// 카드 하나 적용(레벨업·마법서·성소 창 공통). <paramref name="levels"/> = 올릴 레벨(매혹의 성소 +2).
+    /// 카드 하나 적용(레벨업·마법서·성소 창 공통). <paramref name="levels"/> = 올릴 레벨(피의 서약은 최대 +2).
     /// 새 무기·패시브의 줄이 꽉 찼으면 <paramref name="replace"/> 칸을 버리고 받는다(그 줄 칸이 아니거나 없으면 <see cref="DefaultReplace"/>).
     /// 키 주문끼리 바꾸면 버린 자리에 넣어 키(Q·W·E·R)가 그대로다.
     /// </summary>
@@ -438,7 +485,7 @@ internal static class Build
                 HeroStats.Recompute(world);
                 if (def.OnAcquire is { } on)
                 {
-                    hero.Hp = MathF.Min(hero.MaxHp, hero.Hp + on.Heal);
+                    world.ApplyHealing(MathF.Min(hero.MaxHp, hero.Hp + on.Heal));
                     Wallet.Earn(world, on.Gold);
                 }
                 break;
@@ -450,7 +497,7 @@ internal static class Build
                 break;
             }
             case CardKind.Filler:
-                ApplyFiller(world, Filler(world, card.Id));
+                ApplyFiller(world, card.StatBonus ?? Filler(world, card.Id), card.Mul);
                 return;
         }
         world.Combat.StatsDirty = true;
@@ -475,7 +522,7 @@ internal static class Build
     }
 
     /// <summary>패시브 칸이 아직 오를 수 있음(있고 만렙 아님).</summary>
-    public static bool Upgradable(in PassiveSlot s) => s.Def is { } p && s.Level < p.MaxLevel;
+    public static bool Upgradable(in PassiveSlot s) => s.Def is { } p && InProgression(p.Element) && s.Level < p.MaxLevel;
 
     /// <summary>패시브 칸 레벨 ± (1..max).</summary>
     public static void AddPassiveLevels(World world, int slot, int delta)
@@ -491,13 +538,13 @@ internal static class Build
     /// </summary>
     public const int BundlePassiveBase = WeaponSlots.SlotCount;
 
-    /// <summary>채움 카드(체력·판 끝까지 능력치 — 짐 <c>Mods</c>).</summary>
-    public static void ApplyFiller(World world, FillerCardDef? f)
+    /// <summary>채움 카드(체력·판 끝까지 능력치 — 짐 <c>Mods</c>). <paramref name="mul"/> = 희귀 카드 배율(2026-12-03).</summary>
+    public static void ApplyFiller(World world, FillerCardDef? f, float mul = 1f)
     {
         if (f is null) return;
-        foreach (var (k, v) in f.Stats) world.Combat.Mods[(int)k] += v;
+        foreach (var (k, v) in f.Stats) world.Combat.Mods[(int)k] += v * mul;
         HeroStats.Recompute(world);
-        world.Hero.Hp = MathF.Min(world.Hero.MaxHp, world.Hero.Hp + f.Heal);
+        world.ApplyHealing(MathF.Min(world.Hero.MaxHp, world.Hero.Hp + f.Heal * mul));
     }
 
     /// <summary><c>단련</c>(<c>rules.level_up.temper</c>) — 강화할 것이 없을 때의 공통 대체(기획 4.4).</summary>
@@ -546,17 +593,17 @@ internal static class Build
         foreach (var w in world.Defs.Weapons.All) if (Selectable(world, w)) maxW = Math.Max(maxW, w.MaxLevel);
         var maxP = 0;
         foreach (var p in world.Defs.Passives.All) if (Selectable(world, p)) maxP = Math.Max(maxP, p.MaxLevel);
-        // 2026-11-15 줄 단위: 가진 것은 (최대 − 지금), 빈 칸은 액티브 줄·자동 칸 = 무기 최대, 패시브 줄 = 패시브 최대(2026-11-18 세 줄 따로)
+        // 2026-11-15 줄 단위: 가진 것은 (최대 − 지금), 빈 칸은 스킬 줄 = 무기 최대, 패시브 줄 = 패시브 최대
         var left = 0;
         for (var i = 0; i < WeaponSlots.SlotCount; i++)
         {
             ref var s = ref hero.Weapons[i];
-            if (s.Def is not null && NonEvolved(s)) left += Math.Max(0, s.Def.MaxLevel - s.Level);
+            if (Upgradable(s)) left += s.Def!.MaxLevel - s.Level;
         }
         for (var i = 0; i < PassiveSlots.SlotCount; i++)
         {
             ref var s = ref hero.Passives[i];
-            if (s.Def is not null) left += Math.Max(0, s.Def.MaxLevel - s.Level);
+            if (Upgradable(s)) left += s.Def!.MaxLevel - s.Level;
         }
         left += Math.Max(0, ActiveCap(hero) - SkillCount(hero)) * maxW;
         left += Math.Max(0, hero.PassiveSlotsOpen - PassiveRowCount(hero)) * maxP;

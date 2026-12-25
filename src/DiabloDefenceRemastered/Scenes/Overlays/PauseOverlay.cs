@@ -1,11 +1,13 @@
 using System.Globalization;
+using DiabloDefenceRemastered.Core.Sim.Combat;
+using DiabloDefenceRemastered.Core.Sim.Heroes;
 using DiabloDefenceRemastered.Rendering;
 using DiabloDefenceRemastered.UI;
 
 namespace DiabloDefenceRemastered.Scenes.Overlays;
 
 /// <summary>
-/// 일시정지 (설계서 8.1, 기획 12.3). Esc/P 로 열고 닫는다. 메뉴: <c>이어하기</c> / <c>설정</c> / (계단 저장을 할 수 있을 때만) <c>저장하고 끝내기</c> / <c>포기</c>.
+/// 일시정지 (설계서 8.1, 기획 12.3). Esc/P 로 열고 닫는다. 메뉴: <c>이어하기</c> / <c>스킬 트리</c> / <c>설정</c> / (계단 저장을 할 수 있을 때만) <c>저장하고 끝내기</c> / <c>포기</c>.
 /// 가운데에 지금 빌드(무기·패시브·축복과 레벨, 능력치 요약), 오른쪽에 장비 여섯 칸(이름 등급 색 + 효과 한 줄 — v0.9, 단계 2 wp6). 들어오면 <c>Audio.SetPaused(true)</c>, 나가면 false(7.9).
 /// <c>저장하고 끝내기</c> 가 <c>Suspend</c> 예외로 실패하면 <c>저장 못 함</c> 한 줄을 보이고 판을 이어 간다(v0.8.2).
 /// </summary>
@@ -16,7 +18,7 @@ public sealed class PauseOverlay(GameFlow flow, PlayScene play) : IScene
     private SceneStack? _stack;
     private string? _notice;
 
-    private enum Item { Resume, Settings, SaveQuit, Forfeit }
+    private enum Item { Resume, SpellTree, Settings, SaveQuit, Forfeit }
 
     public bool PausesBelow => true;
     public bool DrawsBelow => true;
@@ -39,12 +41,14 @@ public sealed class PauseOverlay(GameFlow flow, PlayScene play) : IScene
     {
         _items.Clear();
         _items.Add(Item.Resume);
+        _items.Add(Item.SpellTree);
         _items.Add(Item.Settings);
         if (play.Session.CanSuspend) _items.Add(Item.SaveQuit);
         _items.Add(Item.Forfeit);
         _menu.SetItems(_items.Select(i => new MenuItem(i switch
         {
-            Item.Resume => "이어하기",
+            Item.Resume => "계속하기",
+            Item.SpellTree => "스킬 트리  [K]",
             Item.Settings => "설정",
             Item.SaveQuit => "저장하고 끝내기",
             _ => "포기",
@@ -54,6 +58,11 @@ public sealed class PauseOverlay(GameFlow flow, PlayScene play) : IScene
     public void FixedTick(in AppTick t, InputFrame input)
     {
         flow.Now = t;
+        if (input.IsPressed(UiButtons.SpellTree))
+        {
+            _stack?.Push(new SpellTreeOverlay(flow, play.World, alreadyPaused: true));
+            return;
+        }
         if (input.IsPressed(UiButtons.Pause) || input.IsPressed(UiButtons.Cancel))
         {
             _stack?.Pop();
@@ -73,13 +82,16 @@ public sealed class PauseOverlay(GameFlow flow, PlayScene play) : IScene
             case Item.Resume:
                 _stack?.Pop();
                 break;
+            case Item.SpellTree:
+                _stack?.Push(new SpellTreeOverlay(flow, play.World, alreadyPaused: true));
+                break;
             case Item.Settings:
                 _stack?.Push(new SettingsOverlay(flow));
                 break;
             case Item.SaveQuit:
                 if (!play.SuspendRun())
                 {
-                    _notice = "저장 못 함";
+                    _notice = "저장하지 못했다";
                     BuildMenu();
                 }
                 break;
@@ -95,13 +107,13 @@ public sealed class PauseOverlay(GameFlow flow, PlayScene play) : IScene
         if (flow.Canvas is not { } c) return;
         c.Begin(rc);
         // 바탕 판: 왼쪽 메뉴(알림 줄 포함)·가운데 빌드 목록·오른쪽 장비 여섯 칸을 한 판에 — 아래는 셋 중 긴 쪽
-        var hero = play.World.Hero;
+        var world = play.World;
         var menuBottom = 200f + (_items.Count + 1) * _menu.Spacing + 10f;
-        Ui.Backdrop(c, new RectF(MenuLeft, 110, PanelRight, MathF.Max(BuildHeight(hero), menuBottom) + 16f));
+        Ui.Backdrop(c, new RectF(MenuLeft, 110, PanelRight, MathF.Max(BuildHeight(world), menuBottom) + 16f));
         Ui.Centered(c, "일시정지", MenuCenter, 130, Theme.TitleText, Theme.Gold);
         _menu.Draw(c);
         if (_notice is { } n) Ui.Centered(c, n, MenuCenter, 200 + _items.Count * _menu.Spacing + 10, Theme.BodyText, Theme.Red);
-        DrawBuild(c, flow.App, hero);
+        DrawBuild(c, flow.App, world);
         c.End();
     }
 
@@ -113,13 +125,14 @@ public sealed class PauseOverlay(GameFlow flow, PlayScene play) : IScene
     public const float PanelRight = 900f;
 
     /// <summary>빌드·장비 목록이 차지하는 아래 끝(바탕 판 높이).</summary>
-    public static float BuildHeight(Hero hero)
+    public static float BuildHeight(World world)
     {
+        var hero = world.Hero;
         var named = 0;
         for (var i = 0; i < WeaponSlots.SlotCount; i++) if (hero.Weapons[i].Def is not null) named++;
         for (var i = 0; i < PassiveSlots.SlotCount; i++) if (hero.Passives[i].Def is not null) named++;
         for (var i = 0; i < BlessingSlots.SlotCount; i++) if (hero.Blessings[i].Def is not null) named++;
-        var build = 120f + 32f + named * 20f + 10f + StatLines(hero.MaxHp, hero.Stats).Count() * 16f;
+        var build = 120f + 32f + named * 20f + 10f + StatLines(world).Count() * 16f;
         var equip = 120f + 32f + EquipSlots.Count * EquipRow;
         return MathF.Max(build, equip);
     }
@@ -130,8 +143,9 @@ public sealed class PauseOverlay(GameFlow flow, PlayScene play) : IScene
     /// 지금 빌드(기획 12.3): 가운데 열 = 무기·패시브·축복과 레벨, 능력치 요약 / 오른쪽 열 = 장비 여섯 칸의 이름(등급 색 — 보통 흰·마법 파랑)과 효과 한 줄씩(v0.9 —
     /// 장비를 자세히 보는 곳은 여기와 상인 창뿐). 빈 칸은 칸 이름을 흐리게. <c>--preview ui</c> 도 부른다.
     /// </summary>
-    public static void DrawBuild(UiCanvas c, AppServices app, Hero hero)
+    public static void DrawBuild(UiCanvas c, AppServices app, World world)
     {
+        var hero = world.Hero;
         var x = BuildX;
         var y = 120f;
         c.Text("빌드", new Vector2(x, y), Theme.MenuText, Theme.Gold);
@@ -155,7 +169,7 @@ public sealed class PauseOverlay(GameFlow flow, PlayScene play) : IScene
                 y += 20;
             }
         y += 10;
-        foreach (var line in StatLines(hero.MaxHp, hero.Stats))
+        foreach (var line in StatLines(world))
         {
             c.Text(line, new Vector2(x, y), Theme.SmallText, Theme.TextDim);
             y += 16;
@@ -172,43 +186,39 @@ public sealed class PauseOverlay(GameFlow flow, PlayScene play) : IScene
         for (var i = 0; i < EquipSlots.Count; i++)
         {
             var item = hero.Equipment[i];
-            var icon = new RectF(ex, ey + 2, ex + 20, ey + 22);
-            c.Fill(icon, Theme.Panel, 0.85f);
+            var icon = new RectF(ex - 3, ey + 1, ex + 21, ey + 25);
+            HudInsignia.Equipment(c, app, (EquipSlot)i, item, icon);
             if (item is null)
             {
-                ItemArt.Silhouette(c, ItemArt.KindOf((EquipSlot)i), icon, Theme.PanelEdge, 0.45f);
-                c.Text(SlotName((EquipSlot)i), new Vector2(ex + 26, ey), Theme.BodyText, Theme.Grey);
+                c.Text(ItemText.SlotName((EquipSlot)i), new Vector2(ex + 26, ey), Theme.BodyText, Theme.Grey);
                 ey += EquipRow;
                 continue;
             }
-            Ui.Outline(c, icon, item.Magic ? ShopWindow.MagicText : Theme.PanelEdge);
-            ItemArt.Item(c, app, item, icon, 1f, item.Magic ? ShopWindow.MagicText : Theme.Text);
             ShopWindow.FitText(c, ItemText.Name(item, defs), new Vector2(ex + 26, ey), width, 15f, item.Magic ? ShopWindow.MagicText : Theme.White);
             ShopWindow.FitText(c, ItemText.OneLine(item, defs, rules), new Vector2(ex + 26, ey + 18), width, 11f, Theme.TextDim);
             ey += EquipRow;
         }
     }
 
-    /// <summary>빈 칸 이름(투구·갑옷·방패·지팡이·반지).</summary>
-    public static string SlotName(EquipSlot slot) => slot switch
+    /// <summary>장비·패시브·레벨업을 합산한 전투 수치. 이동 속도는 걷기 기준이다.</summary>
+    private static IEnumerable<string> StatLines(World world)
     {
-        EquipSlot.Head => "투구",
-        EquipSlot.Body => "갑옷",
-        EquipSlot.Shield => "방패",
-        EquipSlot.Staff => "지팡이",
-        _ => "반지",
-    };
-
-    /// <summary>능력치 요약(기획 12.3): 최대 체력, 이동, 피해 %, 쿨 %, 치명 %, 방어, 획득 반경.</summary>
-    public static IEnumerable<string> StatLines(float maxHp, StatBlock s)
-    {
+        var hero = world.Hero;
+        var s = hero.Stats;
         var inv = CultureInfo.InvariantCulture;
-        yield return string.Create(inv, $"최대 체력 {maxHp:0}");
-        yield return string.Create(inv, $"이동 {s[StatKey.MoveSpeed]:0}");
+        yield return string.Create(inv, $"최대 체력 {hero.MaxHp:0}  ·  방어 {s[StatKey.Armor]:0.##}");
+        yield return string.Create(inv, $"최대 마나 {s[StatKey.MaxMana]:0}  ·  회복 {s[StatKey.ManaRegen]:0.##}/초");
+        if (world.Defs.Rules.Hero?.Blink is { } blink)
+        {
+            yield return string.Create(inv, $"최대 스태미나 {HeroBlink.MaxStamina(world):0}  ·  회복 {HeroBlink.Regen(hero, blink):0.##}/초");
+            yield return string.Create(inv, $"이동 속도 {HeroStats.MoveSpeed(hero):0.#}  ·  대시 거리 {HeroBlink.Distance(hero, blink):0}");
+        }
+        else yield return string.Create(inv, $"이동 속도 {HeroStats.MoveSpeed(hero):0.#}");
         yield return string.Create(inv, $"피해 {s[StatKey.DamagePct] * 100:+0;-0;0}%");
-        yield return string.Create(inv, $"쿨 {s[StatKey.CooldownPct] * 100:+0;-0;0}%");
-        yield return string.Create(inv, $"치명 {s[StatKey.CritChance] * 100:0}%");
-        yield return string.Create(inv, $"방어 {s[StatKey.Armor]:0}");
-        yield return string.Create(inv, $"획득 반경 {s[StatKey.PickupRadius]:0}");
+        var surge = world.Combat.SurgeTicks > 0 ? world.Combat.SurgePct : 0f;
+        var cd = (1f - DamageMath.FinalCooldown(1f, s[StatKey.CooldownPct], surge)) * 100f;
+        yield return cd < 0 ? string.Create(inv, $"쿨다운 증가 +{-cd:0.#}%") : string.Create(inv, $"쿨다운 감소 {cd:+0.#;-0.#;0}%");
+        yield return string.Create(inv, $"치명타 확률 {Math.Min(1f, s[StatKey.CritChance]) * 100:0.#}%  ·  피해 ×{DamageMath.CritBase + Math.Max(0f, s[StatKey.CritDamage]):0.###}");
+        yield return string.Create(inv, $"획득 반경 {HeroStats.PickupRadius(hero):0.#}");
     }
 }

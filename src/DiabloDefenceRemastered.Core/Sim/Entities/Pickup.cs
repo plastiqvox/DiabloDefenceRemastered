@@ -1,6 +1,6 @@
 namespace DiabloDefenceRemastered.Core.Sim;
 
-/// <summary>두 단계 보상 물체의 단계(v0.9.1 V8): 닫힘(상자) → 떨어짐(책 — 닿으면 받음).</summary>
+/// <summary>두 단계 보상 물체의 단계(v0.9.1 V8): 닫힘(상자) → 떨어짐(책 — 닿으면 받음). 정예 상자는 연 뒤 빈 상자로 남으면 떨어짐이다(2026-12-23).</summary>
 public enum RewardPickupStage : byte { Closed, Dropped }
 
 /// <summary>
@@ -48,6 +48,14 @@ public sealed partial class Pickup : IEntity
     /// 쓰기 WP3, 읽기 WP3(받기)·<c>RewardOsd</c>(둘레 아이콘)·WP7.
     /// </summary>
     public int RewardChosen = -1;
+    /// <summary>
+    /// 보급 상자에 든 물약(한 병마다 <see cref="PickupKind.PotionStack"/>·<see cref="PickupKind.ManaPotionStack"/>·<see cref="PickupKind.RejuvPotionStack"/>) — 상자가 놓이는 틱에
+    /// 금화(<see cref="Value"/>)와 함께 정한다(<c>ProgressionService.FillChest</c>). 상자와 쏟아진 것의 그림·글자가 이것을 그대로 보이고, 집으면 이것을 받는다. null = 정하지 않은 획득물.
+    /// </summary>
+    public PickupKind[]? Potions;
+    /// <summary>이미 비운 상자(그림만 남음): 내용물을 쏟은 두 단계 보상의 상자(떨어진 것은 아님)와 연 정예 상자. 다시 집히지 않고 표시·길 찾기에서 빠진다.</summary>
+    public bool Emptied => RewardStage == RewardPickupStage.Dropped
+        && (Reward is { Drop: { } drop } ? !string.Equals(Def.Id, drop.Id, StringComparison.Ordinal) : Reward is null && Def.Kind == PickupKind.Chest);
 
     public void Reset()
     {
@@ -65,6 +73,7 @@ public sealed partial class Pickup : IEntity
         Magnetized = false;
         RewardStage = RewardPickupStage.Closed;
         RewardChosen = -1;
+        Potions = null;
         ResetCombat();
     }
 

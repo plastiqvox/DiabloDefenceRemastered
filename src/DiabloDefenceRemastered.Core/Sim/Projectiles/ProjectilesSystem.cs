@@ -11,6 +11,9 @@ public static class ProjectileMotion
         var dt = World.Dt;
         switch (p.Motion)
         {
+            case MotionKind.IceLob:
+                IceBurst.Move(world, p);
+                break;
             case MotionKind.Homing:
                 if (TargetPos(world, p, out var tp))
                 {
@@ -37,6 +40,28 @@ public static class ProjectileMotion
                 p.OrbitAngle += p.AngularSpeed * dt;
                 p.OrbitRadius += p.RadialSpeed * dt;
                 PlaceOrbit(p, p.SpiralCenter);
+                break;
+            case MotionKind.Ricochet when p.WanderAngle > 0f:
+            case MotionKind.Wander:
+            {
+                // 주문별 편향으로 방향을 바꾸는 전기. 체인은 첫 명중 전까지만 흔들린다.
+                var phase = p.Age * (4.8f + 1.8f * StableHash.ToUnit(p.WanderSeed));
+                var key = (uint)MathF.Floor(phase);
+                var blend = phase - key;
+                blend = blend * blend * (3f - 2f * blend);
+                var a0 = key == 0 ? 0f : StableHash.ToSigned(StableHash.Of(p.WanderSeed, key));
+                var a1 = StableHash.ToSigned(StableHash.Of(p.WanderSeed, key + 1));
+                var angle = p.WanderHeading + (a0 + (a1 - a0) * blend) * (p.WanderAngle * MathF.PI / 180f);
+                var ground = new Vector2(MathF.Cos(angle), MathF.Sin(angle) * 0.5f);
+                p.Vel = Vector2.Normalize(ground) * p.Speed;
+                p.Pos += p.Vel * dt;
+                break;
+            }
+            case MotionKind.NovaRing:
+                p.NovaPreviousRadius = p.NovaRadius;
+                var step = Math.Min(p.RangeLeft, p.Speed * dt);
+                p.NovaRadius += step;
+                p.RangeLeft = Math.Max(0f, p.RangeLeft - step);
                 break;
             default:
                 p.Pos += p.Vel * dt;
@@ -118,15 +143,20 @@ public sealed class ProjectilesSystem : ISimSystem
     public void Tick(World world)
     {
         world.Combat.OwnEnemyRequestsFrom = world.Damage.Count;
+        var bursts = world.Combat.IceBursts;
+        for (var j = 0; j < bursts.Count; j++)
+            if (bursts[j].Advance(world)) bursts.RemoveAt(j--);
         var store = world.Projectiles;
         for (var i = 0; i < store.Count; i++)
         {
             var p = store[i];
             if (p.Removed || p.SpawnTick >= world.Tick) continue;
             p.Age += World.Dt;
+            if (p.Motion == MotionKind.HoverBolt && IceBoltPattern.Waiting(world, p)) continue;
             var from = p.Pos;
             ProjectileMotion.Move(world, p);
             if (p.Faction == Faction.Hero && p.Def.Emit is { } emit) EmitTick(world, p, emit);
+            if (p.Faction == Faction.Hero && p.Def.Zap is { } zap) ZapTick(world, p, zap);
             var to = p.Pos;
 
             var blocked = false;
@@ -137,23 +167,64 @@ public sealed class ProjectilesSystem : ISimSystem
                 blocked = true;
             }
 
+            if (!blocked && p.Motion == MotionKind.IceLob && p.Age >= p.Duration * IceBurst.Bounce &&
+                p.Age - World.Dt < p.Duration * IceBurst.Bounce)
+                world.Presentation.Cue(new CueEvent(world.Tick, CueKind.ProjectileBounced, p.Pos, p.Def));
+
+            // 라이트닝 실드에 받아쳐진 탄은 맞음·끝 장판 없이 사라지고, 번개가 대신 돌아간다
+            if (p.Faction == Faction.Enemy && Weapons.HeroGuard.TryParry(world, p, from, to))
+            {
+                store.RemoveAt(i);
+                continue;
+            }
+
+            var bounces = p.BouncesLeft;
             var ended = p.Faction == Faction.Hero ? HitEnemies(world, p, from, to) : HitHero(world, p, from, to);
+            // 저격 화살이 주인공 옆을 실제로 지나간 순간에만 스침. 직격·벽 너머·발사음과 구분한다.
+            if (!ended && p.Def.Id == "pj_ash_lance" && !p.HasHit(world.Hero.Id) && world.Presentation.Enabled)
+            {
+                var listener = world.Hero.Pos;
+                var step = to - from;
+                if (Vector2.Dot(listener - from, step) > 0f && Vector2.Dot(listener - to, step) <= 0f &&
+                    MathX.DistanceSqToSegment(listener, from, to) <= 52f * 52f &&
+                    (world.Nav is null || world.Nav.ProjectileLineClear(listener, to)))
+                    world.Presentation.Cue(new CueEvent(world.Tick, CueKind.LancePass, to, p.Def));
+            }
             if (!ended && p.Motion != MotionKind.Orbit)
             {
+                // 같은 틱에 먼저 적에게 맞아 사라지거나 튕긴 탄은 벽까지 닿지 않았다.
+                if (blocked && p.BouncesLeft == bounces && world.Presentation.Enabled)
+                {
+                    // 벽 접촉 그림은 아래에서 따로 낸다. 적중 이펙트를 한 번 더 그리지 않는다.
+                    if (p.Faction == Faction.Enemy && p.Def.HitEffect is { Effect.IsBound: true } impact &&
+                        impact.Effect.Id is "fx_ash_impact" or "fx_soul_impact")
+                        world.Presentation.Cue(new CueEvent(world.Tick, CueKind.ProjectileLanded, to, impact.Effect.Def));
+                    var element = p.Weapon?.Element ?? (p.Def.Light?.Fx switch
+                    {
+                        LightFx.AshArrow or LightFx.Embers => Element.Fire,
+                        LightFx.Frost => Element.Cold,
+                        LightFx.Arcs => Element.Lightning,
+                        _ => Element.Magic
+                    });
+                    if (element is Element.Fire or Element.Cold or Element.Lightning)
+                        world.Presentation.WallImpacts.Add(new WallImpact(world.Tick, to, element, p.Radius, StableHash.Of(p.Id.Key, (uint)world.Tick)));
+                }
                 p.RangeLeft -= Vector2.Distance(from, p.Pos);
                 p.TimeLeft -= World.Dt;
                 ended = blocked || p.RangeLeft <= 0f || p.TimeLeft <= 1e-5f;
             }
+            if (world.Presentation.Enabled && ProjectileTrace.Tracks(p))
+                world.Presentation.Trace(new ProjectileTrace(world.Tick, p.Id, p.Def, from, p.Pos, p.BouncesLeft != bounces, ended, p.VisualLevel));
             if (ended)
             {
-                End(world, p);
+                if (p.Motion != MotionKind.IceLob || !blocked) End(world, p);
                 store.RemoveAt(i);
             }
         }
     }
 
     /// <summary>장애물 앞 마지막 트인 자리(이분 6번).</summary>
-    private static Vector2 LastClear(INavWorld nav, Vector2 from, Vector2 to)
+    internal static Vector2 LastClear(INavWorld nav, Vector2 from, Vector2 to)
     {
         float lo = 0f, hi = 1f;
         for (var k = 0; k < 6; k++)
@@ -168,7 +239,8 @@ public sealed class ProjectilesSystem : ISimSystem
     /// <summary>주인공 투사체의 맞음. 끝났으면 참(그때 <c>p.Pos</c> = 맞은 자리).</summary>
     private static bool HitEnemies(World world, Projectile p, Vector2 from, Vector2 to)
     {
-        if (p.NoHit || p.Def.Emit is not null) return false;   // 운반체(오브)·지연 폭발(메테오 표시)은 맞히지 않는다
+        if (p.NoHit || p.Def.Emit is not null || p.Def.Zap is not null) return false;   // 운반체(오브·볼 라이트닝)·지연 폭발(메테오 표시)은 맞히지 않는다
+        if (p.Motion == MotionKind.NovaRing) return HitNova(world, p);
         var buf = world.Combat.Query;
         var enemies = world.Enemies;
         if (p.Motion is MotionKind.Orbit or MotionKind.Chase)   // 궤도 구체·소환수: 끝나지 않고 반경 안 적을 적별 간격마다
@@ -233,6 +305,27 @@ public sealed class ProjectilesSystem : ISimSystem
         return false;
     }
 
+    /// <summary>지면의 팽창 고리가 지나가는 적을 한 번씩 맞힌다. 벽 뒤·이미 지나간 안쪽에는 새 피해를 만들지 않는다.</summary>
+    private static bool HitNova(World world, Projectile p)
+    {
+        var buf = world.Combat.Query;
+        var count = Math.Min(world.Spatial.Query(p.Pos, p.NovaRadius + p.Radius + MaxEnemyRadius, buf), buf.Length);
+        var hits = p.NovaHits ??= [];
+        for (var i = 0; i < count; i++)
+        {
+            var e = world.Enemies[buf[i]];
+            if (!e.IsTargetable || hits.Contains(e.Id)) continue;
+            var delta = e.Pos - p.Pos;
+            var distance = NovaWave.Distance(delta);
+            var reach = NovaWave.BodyReach(delta, e.Radius + p.Radius);
+            if (distance - reach > p.NovaRadius || distance + reach < p.NovaPreviousRadius) continue;
+            if (p.Def.BlockedByObstacles && world.Nav is { } nav && !nav.ProjectileLineClear(p.Pos, e.Pos)) continue;
+            hits.Add(e.Id);
+            HitOne(world, p, e, FirePatternsDir(delta, Vector2.UnitX), p.Damage);
+        }
+        return false;
+    }
+
     /// <summary>튕김: 맞은 적 둘레 <c>BounceRange</c> 안 아직 안 맞은 가장 가까운 적으로. 없으면 끝.</summary>
     private static bool Bounce(World world, Projectile p, Enemy from)
     {
@@ -252,14 +345,26 @@ public sealed class ProjectilesSystem : ISimSystem
         p.PierceLeft = 1;
         p.Target = best.Id;
         p.Vel = FirePatternsDir(best.Pos - p.Pos, p.Vel) * p.Speed;
+        p.WanderAngle = p.WanderHeading = 0f;
+        p.WanderSeed = 0;
         return true;
     }
 
     private static void HitOne(World world, Projectile p, Enemy e, Vector2 dir, float damage)
     {
-        world.Damage.ToEnemy(e.Id, damage, p.DamagePct, p.CritChance, p.WeaponSlot, dir, p.Knockback);
-        if (p.Def.HitEffect is { } fx) CombatFx.Effect(world, fx, e.Pos, 0f, dir);
+        // 바람(2026-12-04 — Elements.Pull): 밀치는 대신 그 바람(투사체 가운데) 쪽으로 끌어당긴다 — 회오리가 지나가며 적을 휘말아 모음
+        if (p.Faction == Faction.Hero && Weapons.Elements.Pull(world, p.Weapon) is > 0f and var pull)
+        {
+            var to = p.Pos - e.Pos;
+            world.Damage.ToEnemy(e.Id, damage, p.DamagePct, p.CritChance, p.WeaponSlot, to, MathF.Min(pull, MathF.Max(0f, to.Length() - e.Radius)));
+        }
+        else world.Damage.ToEnemy(e.Id, damage, p.DamagePct, p.CritChance, p.WeaponSlot, dir, p.Knockback);
+        if (p.Def.HitEffect is { } fx) CombatFx.Effect(world, fx, e.Pos, 0f, dir, p);
     }
+
+    // 넓은 날은 호로, 나머지는 지나간 선분에서 잰 거리로 닿는다. 보스 묶음 A 이음새(6.20 ⑤): 탄 정의에 hero_hit_radius 가 있으면 주인공 몸 반경 대신 그 값(보스·중간 보스 탄 6)
+    private static bool Reaches(Projectile p, Vector2 from, Vector2 to, Vector2 at, float body) =>
+        p.Def.Wave is null ? MathX.DistanceSqToSegment(at, from, to) <= Sq(p.Radius + body) : BladeWave.Touches(p, from, to, at, body);
 
     /// <summary>적 투사체의 맞음(적대 대상 = 주인공, MVP).</summary>
     private static bool HitHero(World world, Projectile p, Vector2 from, Vector2 to)
@@ -267,13 +372,23 @@ public sealed class ProjectilesSystem : ISimSystem
         var hero = world.Hero;
         if (hero.Dead || p.Faction == Faction.Hero) return false;
         if (HitGolem(world, p, from, to)) return true;
-        if (hero.BlinkInvulnTime > 0f) return false;   // 보스 묶음 B(6.20 ⑱): 순간이동 도착 무적 — 탄이 몸을 지나간다(지우지 않음)
-        // 보스 묶음 A 이음새(6.20 ⑤): 탄 정의에 hero_hit_radius 가 있으면 주인공 몸 반경 대신 그 값(보스·중간 보스 탄 6)
-        if (MathX.DistanceSqToSegment(hero.Pos, from, to) > Sq(p.Radius + (p.Def.HeroHitRadius ?? hero.Radius))) return false;
-        var dir = FirePatternsDir(p.Vel, hero.Pos - from);
-        world.Damage.ToHero(p.Owner, p.Damage, dir, p.Knockback, p.HitFlags);
-        p.Pos = Vector2.Lerp(from, to, Math.Clamp(Vector2.Dot(hero.Pos - from, to - from) / MathF.Max((to - from).LengthSquared(), 1e-6f), 0f, 1f));
+        if (p.HasHit(hero.Id)) return false;
+        if (!Reaches(p, from, to, hero.Pos, p.Def.HeroHitRadius ?? hero.Radius)) return false;
+        if (hero.BlinkInvulnTime > 0f)
+        {
+            if (p.Damage > 0 && (p.HitFlags & DamageFlags.NoDamage) == 0) world.RunStats.Dodge(hero);
+            return false;   // 실제 교차만 세고 탄은 그대로 통과시킨다.
+        }
+        var dir = FirePatternsDir(BladeWave.Push(p, hero.Pos), hero.Pos - from);
+        world.Damage.ToHero(p.Owner, p.Damage, dir, p.Knockback, p.HitFlags, DamageCause.Projectile);
         if (p.Def.HitEffect is { } fx) CombatFx.Effect(world, fx, hero.Pos, 0f, dir);
+        if (p.PierceLeft > 1)
+        {
+            p.AddHit(hero.Id);
+            p.PierceLeft--;
+            return false;
+        }
+        p.Pos = Vector2.Lerp(from, to, Math.Clamp(Vector2.Dot(hero.Pos - from, to - from) / MathF.Max((to - from).LengthSquared(), 1e-6f), 0f, 1f));
         return true;
     }
 
@@ -284,17 +399,24 @@ public sealed class ProjectilesSystem : ISimSystem
     private static bool HitGolem(World world, Projectile p, Vector2 from, Vector2 to)
     {
         if (world.Combat.Decoy is not { Removed: false, Motion: MotionKind.Chase, SummonHp: > 0f } golem) return false;
-        if (MathX.DistanceSqToSegment(golem.Pos, from, to) > Sq(p.Radius + golem.Radius * 0.5f)) return false;
+        if (p.HasHit(golem.Id)) return false;
+        if (!Reaches(p, from, to, golem.Pos, golem.Radius * 0.5f)) return false;
         var seg = to - from;
         var len2 = MathF.Max(seg.LengthSquared(), 1e-6f);
         var tGolem = Math.Clamp(Vector2.Dot(golem.Pos - from, seg) / len2, 0f, 1f);
         var hero = world.Hero;
-        if (MathX.DistanceSqToSegment(hero.Pos, from, to) <= Sq(p.Radius + (p.Def.HeroHitRadius ?? hero.Radius))
+        if (p.PierceLeft <= 1 && !p.HasHit(hero.Id) && Reaches(p, from, to, hero.Pos, p.Def.HeroHitRadius ?? hero.Radius)
             && Math.Clamp(Vector2.Dot(hero.Pos - from, seg) / len2, 0f, 1f) < tGolem) return false;
-        p.Pos = Vector2.Lerp(from, to, tGolem);
-        var dir = FirePatternsDir(p.Vel, golem.Pos - from);
+        var dir = FirePatternsDir(BladeWave.Push(p, golem.Pos), golem.Pos - from);
         if (p.Def.HitEffect is { } fx) CombatFx.Effect(world, fx, golem.Pos, 0f, dir);
         Weapons.SummonPattern.Hurt(world, golem, p.Damage);
+        if (p.PierceLeft > 1)
+        {
+            p.AddHit(golem.Id);
+            p.PierceLeft--;
+            return false;
+        }
+        p.Pos = Vector2.Lerp(from, to, tGolem);
         return true;
     }
 
@@ -303,19 +425,47 @@ public sealed class ProjectilesSystem : ISimSystem
     {
         if (p.Faction == Faction.Hero && p.ExplodeRadius > 0f) Explode(world, p, p.Pos);
         if (p.Def.OnEnd is { } onEnd) CombatSpawner.OnEndHazard(world, p, onEnd);
-        if (p.Faction == Faction.Hero && p.Def.Emit is { EndCount: > 0 } emit) Emit(world, p, emit, emit.EndCount, 0f);
+        // 튄 독물과 뿌린 탄막은 장판 없이 터진 자국만 남긴다.
+        if (Art.RotAcidMotion.Small(p.Def.Id)) world.Presentation.Cue(new CueEvent(world.Tick, CueKind.ProjectileLanded, p.Pos, p.Def, p.Owner));
+        if (p.Faction == Faction.Hero && p.Def.Emit is { EndCount: > 0 } emit)
+        {
+            Emit(world, p, emit, emit.EndCount, 0f);
+            if (p.Def.HitEffect is { } fx) CombatFx.Effect(world, fx, p.Pos, p.Radius * 3f, default, p);
+        }
     }
 
     /// <summary>자식 뿌리기 시간(<c>ProjectileDef.Emit</c> — 2026-11-17 프로즌 오브): 쏜 다음 틱부터 <c>interval</c> 마다.</summary>
     private static void EmitTick(World world, Projectile p, EmitDef emit)
     {
         p.EmitTimer -= World.Dt;
-        while (p.EmitTimer <= 1e-6f)
+        while (p.EmitTimer <= 1e-6f && (emit.Shots <= 0 || p.EmitIndex < emit.Shots))
         {
-            Emit(world, p, emit, emit.Count, p.EmitIndex * emit.Spin);
+            Emit(world, p, emit, emit.Count, emit.Aimed ? AimDeg(world, p, emit) : p.EmitIndex * emit.Spin);
+            // 비행 중 방출에만 신호를 보낸다. 마지막 일제 방출은 폭발음 하나로 처리한다.
+            world.Presentation.Cue(new CueEvent(world.Tick, CueKind.ProjectileReleased, p.Pos, emit.Projectile.Def));
             p.EmitIndex++;
             p.EmitTimer += MathF.Max(World.Dt, emit.Interval);
         }
+    }
+
+    /// <summary>제자리에 선 부모가 지금 쏠 쪽(<c>EmitDef.Aimed</c>). 세울 때 정해 두면 그새 다가온 적을 비켜 간다. 새로 고르는 적은 앞쪽에서만 — 뒤로 돌면 전류가 주인공을 지난다.</summary>
+    private static float AimDeg(World world, Projectile p, EmitDef emit)
+    {
+        if (!world.Enemies.TryGet(p.Target, out var e) || !e.IsTargetable)
+        {
+            e = null;
+            var best = float.PositiveInfinity;
+            var n = Targetings.Candidates(world, p.Pos, emit.Projectile.Def.Range ?? 400f, out var near);
+            for (var i = 0; i < n; i++)
+            {
+                var other = world.Enemies[near[i]];
+                var (to, d) = (other.Pos - p.Pos, Vector2.DistanceSquared(other.Pos, p.Pos));
+                if (!other.IsTargetable || d >= best || to.X * p.Vel.X + to.Y * p.Vel.Y * 4f <= 0f || world.Nav is { } nav && !nav.ProjectileLineClear(p.Pos, other.Pos)) continue;
+                (e, best) = (other, d);
+            }
+        }
+        var line = e is not null && Vector2.DistanceSquared(e.Pos, p.Pos) > 1f ? e.Pos - p.Pos : p.Vel;
+        return MathF.Atan2(line.Y, line.X) / MathX.DegToRad;
     }
 
     /// <summary><paramref name="count"/> 개를 같은 간격으로(시작 각 <paramref name="startDeg"/>). 자식은 다음 틱부터 움직이고 다시 뿌리지 않는다.</summary>
@@ -329,19 +479,66 @@ public sealed class ProjectilesSystem : ISimSystem
         }
     }
 
+    /// <summary>지지기 시간(<c>ProjectileDef.Zap</c>). 닿는 적이 없으면 모아 두었다가 들어오는 순간 지진다.</summary>
+    private static void ZapTick(World world, Projectile p, ZapDef zap)
+    {
+        p.EmitTimer += World.Dt;
+        var interval = MathF.Max(World.Dt, zap.Interval);
+        if (p.EmitTimer < interval - 1e-5f) return;
+        p.EmitTimer = Zap(world, p, zap) ? p.EmitTimer - interval : interval;
+    }
+
+    private static bool Zap(World world, Projectile p, ZapDef zap)
+    {
+        var buf = world.Combat.Query;
+        var n = Math.Min(world.Spatial.Query(p.Pos, zap.Radius + MaxEnemyRadius, buf), buf.Length);
+        var before = p.HitCount;
+        for (var shot = 0; shot < zap.Targets; shot++)
+        {
+            Enemy? best = null;
+            var bestOrder = int.MaxValue;
+            var bestD = float.MaxValue;
+            for (var k = 0; k < n; k++)
+            {
+                var e = world.Enemies[buf[k]];
+                if (!e.IsTargetable) continue;
+                var d = Vector2.Distance(e.Pos, p.Pos) - e.Radius;
+                if (d > zap.Radius) continue;
+                var order = p.LastHit(e.Id);
+                if (order > before) continue;   // 이번에 이미 지진 적
+                if (order > bestOrder || order == bestOrder && d >= bestD) continue;
+                if (p.Def.BlockedByObstacles && world.Nav is { } nav && !nav.ProjectileLineClear(p.Pos, e.Pos)) continue;
+                (best, bestOrder, bestD) = (e, order, d);
+            }
+            if (best is null) break;
+            p.AddHit(best.Id);
+            world.Presentation.Zap(new ProjectileZap(world.Tick, p.Id, p.Pos, best.Pos));
+            HitOne(world, p, best, FirePatternsDir(best.Pos - p.Pos, p.Vel), p.Damage * zap.DamageMul);
+        }
+        return p.HitCount > before;
+    }
+
     private static void Explode(World world, Projectile p, Vector2 at)
     {
+        if (p.Motion == MotionKind.IceLob || p.Def.Id == "pj_glacial_spike")
+        {
+            IceBurst.Start(world, p);
+            return;
+        }
         var mul = p.Def.Explosion?.DamageMul ?? 1f;
         var buf = world.Combat.Query;
         var n = Math.Min(world.Spatial.Query(at, p.ExplodeRadius + MaxEnemyRadius, buf), buf.Length);
+        var effectAt = at;
         for (var k = 0; k < n; k++)
         {
             var e = world.Enemies[buf[k]];
             if (Vector2.Distance(e.Pos, at) > p.ExplodeRadius + e.Radius) continue;
-            world.Damage.ToEnemy(e.Id, p.ExplodeDamage * mul, p.DamagePct, p.CritChance, p.WeaponSlot, FirePatternsDir(e.Pos - at, p.Vel), p.Knockback);
+            if (p.Def.Id == "pj_fireball" && p.HasHit(e.Id)) effectAt = e.Pos;
+            var scale = p.ExplosionHits is { } hits && !hits.Add(e.Id) ? p.RepeatDamageMul : 1f;
+            world.Damage.ToEnemy(e.Id, p.ExplodeDamage * mul * scale, p.DamagePct, p.CritChance, p.WeaponSlot, FirePatternsDir(e.Pos - at, p.Vel), p.Knockback);
         }
         var fx = p.Weapon?.Override?.ExplosionEffect ?? p.Def.Explosion?.Effect;
-        if (fx is not null) CombatFx.Effect(world, fx, at, p.ExplodeRadius, default);
+        if (fx is not null) CombatFx.Effect(world, fx, effectAt, p.ExplodeRadius, default);
         if (p.Weapon is { } w) WeaponEffects.Run(world, w.OnExplode, p, at);
     }
 

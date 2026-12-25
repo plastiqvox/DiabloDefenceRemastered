@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using DiabloDefenceRemastered.Core.Sim.Progression;
 using DiabloDefenceRemastered.Core.Sim.Run;
 
 namespace DiabloDefenceRemastered.Core.Save;
@@ -35,7 +36,34 @@ public sealed class SaveBook
         _defs = defs;
         _log = log ?? (_ => { });
         _data = new SaveData();
-        if (dir is not null) _data = Read();
+        if (dir is not null)
+        {
+            _data = Read();
+            Retire();
+        }
+    }
+
+    /// <summary>
+    /// 없앤 해금(2026-12-04 — <c>rules.meta.retired</c>, 케인 주문 해금을 이정표로 옮김)의 단계가 저장에 있으면 쓴 파편(<c>costs</c> 앞쪽 합)을 돌려주고 단계를 지운다.
+    /// 돌려준 것이 있으면 바로 쓴다(로그 <c>SAVE retired</c>).
+    /// </summary>
+    private void Retire()
+    {
+        if (_defs.Rules.Meta is not { Retired.Count: > 0 } meta) return;
+        var ranks = new SortedDictionary<string, int>(StringComparer.Ordinal);
+        foreach (var (k, v) in _data.MetaRanks) ranks[k] = v;
+        var back = 0;
+        foreach (var r in meta.Retired)
+        {
+            if (!ranks.TryGetValue(r.Id, out var rank) || rank <= 0) continue;
+            var refund = r.Costs.Take(rank).Sum();
+            back += refund;
+            ranks.Remove(r.Id);
+            _log($"SAVE retired {r.Id} rank={rank} refund={refund}");
+        }
+        if (back == 0 && ranks.Count == _data.MetaRanks.Count) return;
+        _data = _data with { MetaRanks = new Dictionary<string, int>(ranks, StringComparer.Ordinal), MetaShards = _data.MetaShards + back };
+        Write();
     }
 
     /// <summary>파일을 읽지도 쓰지도 않는 저장(개발 옵션 실행).</summary>
@@ -73,13 +101,78 @@ public sealed class SaveBook
 
     public int ActClears(string actId) => _data.ActClears.TryGetValue(actId, out var n) ? n : 0;
 
+    /// <summary>넘은 해금 이정표 ID(2026-12-04 — 저장 <c>milestones</c>).</summary>
+    public IReadOnlyCollection<string> Milestones => _data.Milestones.Keys.ToArray();
+
+    public WeaponDef[] PendingSpells => ReadOnly ? [] : MetaProgress.PendingSpells(_defs, _data.Milestones);
+
+    /// <summary>주문 선택권과 선택한 주문도 이정표에 포함된다. 기록, 금화와 설정은 보존한다.</summary>
+    public bool ResetProgression()
+    {
+        if (ReadOnly || PeekRun() is not null) return false;
+        var previous = _data;
+        var fresh = new SaveData();
+        _data = previous with
+        {
+            MetaShards = 0, MetaRanks = fresh.MetaRanks,
+            ActClears = fresh.ActClears, Milestones = fresh.Milestones,
+        };
+        try { Write(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _data = previous;
+            _log($"SAVE reset: {ex.Message}");
+            return false;
+        }
+        return true;
+    }
+
+    public bool ChooseSpell(string id)
+    {
+        if (!PendingSpells.Any(w => w.Id == id)) return false;
+        var previous = _data;
+        var passed = new SortedDictionary<string, int>(StringComparer.Ordinal);
+        foreach (var (key, count) in previous.Milestones) passed[key] = count;
+        passed.Add(MetaProgress.SpellKey(id), 1);
+        _data = previous with { Milestones = passed };
+        try { Write(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _data = previous;
+            _log($"SAVE spell: {ex.Message}");
+            return false;
+        }
+        return true;
+    }
+
     /// <summary>
     /// 판 끝 영구 재화(2026-11-18 — 결과 화면에서 한 번): 이긴 판이면(<paramref name="clearedActId"/>) 그 액트 클리어 수 +1 과 클리어 파편 덩이(액트 <c>rewards.clear_shards</c>
     /// — <c>StageRewardsDef.ClearShardsFor</c>)를, 판에 모은 <paramref name="shards"/> 와 함께 <b>한 번에</b> 쓴다(사이에 꺼져도 클리어 수만 오르고 덩이가 빠지는 일이 없게).
     /// 돌려주는 값: 몇 번째 클리어(못 이겼으면 0)·덩이·파일에 남았는가(읽기 전용 저장이면 거짓 — 메모리 저장은 참).
     /// </summary>
-    public RunEndSaved RecordRunEnd(int shards, string? clearedActId)
+    /// <remarks>2026-12-04: <paramref name="milestones"/> = 이 판이 넘은 해금 이정표(<c>MetaProgress.Reached</c>) — 넘은 판 수를 세고, 처음 넘은 것을 돌려준다(같이 한 번에 씀).</remarks>
+    public RunEndSaved RecordRunEnd(int shards, string? clearedActId, IReadOnlyList<string>? milestones = null)
     {
+        var fresh = new List<string>();
+        var bossShards = 0;
+        var passed = _data.Milestones;
+        if (milestones is { Count: > 0 })
+        {
+            var sortedMs = new SortedDictionary<string, int>(StringComparer.Ordinal);
+            foreach (var (k, v) in _data.Milestones) sortedMs[k] = v;
+            foreach (var id in milestones.Distinct(StringComparer.Ordinal))
+            {
+                var before = sortedMs.TryGetValue(id, out var c) ? c : 0;
+                if (_defs.Rules.Meta?.Milestones.FirstOrDefault(m => m.Id == id) is { } milestone)
+                {
+                    bossShards += before == 0 ? milestone.FirstShards : milestone.RepeatShards;
+                    if (before == 0 && milestone.ChoiceCircle > 0) sortedMs[MetaProgress.ChoiceKey(milestone)] = 1;
+                }
+                if (before == 0) fresh.Add(id);
+                sortedMs[id] = before + 1;
+            }
+            passed = new Dictionary<string, int>(sortedMs, StringComparer.Ordinal);
+        }
         var nth = 0;
         var bonus = 0;
         var clears = _data.ActClears;
@@ -92,9 +185,9 @@ public sealed class SaveBook
             clears = new Dictionary<string, int>(sorted, StringComparer.Ordinal);
             bonus = _defs.Stages.TryGet(clearedActId, out var act) ? act.Rewards.ClearShardsFor(nth) : 0;
         }
-        _data = _data with { ActClears = clears, MetaShards = _data.MetaShards + Math.Max(0, shards) + bonus };
+        _data = _data with { ActClears = clears, Milestones = passed, MetaShards = _data.MetaShards + Math.Max(0, shards) + bonus + bossShards };
         Write();
-        return new RunEndSaved(nth, bonus, !ReadOnly);
+        return new RunEndSaved(nth, bonus, !ReadOnly, fresh.Count > 0 ? fresh : null, bossShards);
     }
 
     /// <summary>영구 해금 단계·남은 재화 바꾸기(사기 — 계산은 <c>MetaProgress.Buy</c>).</summary>
@@ -317,13 +410,23 @@ public sealed class SaveBook
                 records[actId] = map;
             }
 
+        var ranks = ReadRanks(root["meta_ranks"]);
+        var shards = Math.Max(0, Int(root, "meta_shards") ?? 0);
+        if (version < 5)
+        {
+            // 4 → 5 가격 인하분만 돌려준다. 죽음 거부는 기존 구매자에게 추가 비용을 청구하지 않는다.
+            var mana = MetaProgress.Rank(ranks, "growth_mana") switch { >= 5 => 8, 4 => 3, _ => 0 };
+            var flow = MetaProgress.Rank(ranks, "growth_flow") switch { >= 3 => 7, 2 => 2, _ => 0 };
+            shards = (int)Math.Min(int.MaxValue, (long)shards + mana + flow);
+        }
         return new SaveData
         {
             Version = Math.Max(version, SaveData.CurrentVersion),
             TotalGold = Math.Max(0, Int(root, "total_gold") ?? 0),
-            MetaShards = Math.Max(0, Int(root, "meta_shards") ?? 0),
-            MetaRanks = ReadRanks(root["meta_ranks"]),
+            MetaShards = shards,
+            MetaRanks = ranks,
             ActClears = ReadRanks(root["act_clears"]),   // 판 2(2026-11-18) — 판 1 저장에는 없음 = 빈 표
+            Milestones = ReadRanks(root["milestones"]),   // 판 3(2026-12-04) — 앞 판 저장에는 없음 = 빈 표
             LastHero = root["last_hero"] is JsonValue lh && lh.TryGetValue<string>(out var s) ? s : null,
             Settings = settings,
             Records = Freeze(records),

@@ -19,8 +19,8 @@ public sealed class EnemyDataValidator : IDataValidator
 {
     public string Name => "enemies";
 
-    /// <summary>13.5-15 의 빛 반경 범위(기획 10.5-3 하한, 화면 가로 반폭).</summary>
-    public const float MinLight = 380f, MaxLight = 480f;
+    /// <summary>13.5-15 의 빛 반경 범위(기획 10.5-3 하한, 화면 가로 반폭). 하한 380 → 300(2026-11-29 사용자 "시야도 300 으로 바꾸자 기본은").</summary>
+    public const float MinLight = 300f, MaxLight = 480f;
 
     public void Validate(GameDefs defs, ValidationContext ctx)
     {
@@ -78,6 +78,7 @@ public sealed class EnemyDataValidator : IDataValidator
         void Err(string msg) => ctx.Add("", path, $"적 '{def.Id}': {msg}");
         void Warn(string msg) => ctx.Add("", path, $"적 '{def.Id}': {msg}", DataSeverity.Warning);
 
+        if (def.FrontGuard is < 0 or > 1) Err("front_guard는 0~1이어야 한다");
         // 13.5-14 크기
         var maxScale = defs.Rules.Ranks?.MaxScale ?? 1.6f;
         if (def.Scale is < 0.65f or > 1.6f) Warn($"scale {def.Scale} 이 0.65~1.6 밖이다(13.5-14)");
@@ -99,6 +100,15 @@ public sealed class EnemyDataValidator : IDataValidator
             Err($"부품 슬롯 {kit.Count} + 접두사 {affixParts} > {PartSlots.SlotCount}(6.6)");
 
         var set = def.Sprites.IsBound ? def.Sprites.Def : null;
+        if (def.BrokenGuardSprites is { IsBound: true } broken && set is not null)
+        {
+            if (def.FrontGuard <= 0f) Err("broken_guard_sprites에는 front_guard가 필요하다");
+            var alt = broken.Def;
+            if (alt.BodyHeight != set.BodyHeight || alt.BaseRadius != set.BaseRadius ||
+                alt.Clips.Attack?.EventFrame != set.Clips.Attack?.EventFrame ||
+                (alt.Clips.Attack?.FrameTime ?? alt.FrameTime) != (set.Clips.Attack?.FrameTime ?? set.FrameTime))
+                Err("방패 파괴 전후에 체격과 공격 시점이 일치해야 한다");
+        }
         var contact = (def.Radius ?? MathF.Round((set?.BaseRadius ?? 12f) * def.Scale)) + heroRadius;
         var animSpeed = def.AnimSpeed > 0f ? def.AnimSpeed : 1f;
 
@@ -115,6 +125,8 @@ public sealed class EnemyDataValidator : IDataValidator
                     break;
                 case ChaseMelee cm:
                 {
+                    if (cm.Params.GrabEvery > 0 && set?.Clips.Special?.EventFrame is not > 0)
+                        Err("붙잡기에는 special 클립과 타격 프레임이 필요하다");
                     var reach = cm.Params.Reach + cm.Params.HitSlack;
                     if (reach > rules.MeleeReachOverContact) Warn($"chase_melee 닿는 거리 여분 {reach} > {rules.MeleeReachOverContact}(6.5)");
                     var dmg = Base(cm.Params.Damage, def);
@@ -142,6 +154,8 @@ public sealed class EnemyDataValidator : IDataValidator
             {
                 if (set is not null && set.Clips.Get(pattern.Clip ?? ClipKind.Attack) is null)
                     Err($"패턴 '{pattern.Id}' 의 클립 {pattern.Clip ?? ClipKind.Attack} 이 그림 묶음 '{def.Sprites.Id}' 에 없다");
+                if (pattern.PreferredRange is { } band && (band.Length != 2 || band[0] < 0 || band[1] < band[0]))
+                    Err($"패턴 '{pattern.Id}' preferred_range는 [최소, 최대] 거리여야 한다");
                 CheckBarragePattern(pattern, barrage, Err);
                 for (var a = 0; a < pattern.Actions.Count; a++)
                 {
@@ -231,19 +245,27 @@ public sealed class EnemyDataValidator : IDataValidator
             if (seq is not null)
             {
                 if (seq.Steps.Count == 0) err($"{where}: steps 가 비었다");
-                for (var i = 0; i < seq.Steps.Count; i++)
+                if (seq.Ranged is { Approach: not 0f }) err($"{where}.ranged: 원거리 대체 공격에는 approach를 두지 않는다");
+                var i = 0;
+                foreach (var step in seq.AllSteps())
                 {
-                    var id = seq.Steps[i].Pattern;
+                    var path = i < seq.Steps.Count ? $"{where}.steps[{i}]" : $"{where}.ranged";
+                    i++;
+                    var id = step.Pattern;
                     inSeq.Add(id);
-                    if (seq.Steps[i].Wait < 0f) err($"{where}.steps[{i}]: wait 은 0 이상이어야 한다");
+                    if (step.Wait < 0f) err($"{path}: wait 은 0 이상이어야 한다");
+                    if (step.Approach < 0f) err($"{path}: approach는 0 이상이어야 한다");
+                    if (step.PairNext && (i >= seq.Steps.Count || seq.Steps[i].PairNext ||
+                        (step.Approach > 0f) == (seq.Steps[i].Approach > 0f)))
+                        err($"{path}: pair_next는 근접기와 원거리기 한 쌍의 첫 칸에만 둔다");
                     var found = list.FirstOrDefault(x => string.Equals(x.Id, id, StringComparison.Ordinal));
                     if (found is null)
                     {
-                        err($"{where}.steps[{i}]: 패턴 '{id}' 가 그 페이즈 패턴 목록에 없다(6.20 ③)");
+                        err($"{path}: 패턴 '{id}' 가 그 페이즈 패턴 목록에 없다(6.20 ③)");
                         ok = false;
                     }
                     else if (!PatternAbility.Unconditioned(found))
-                        err($"{where}.steps[{i}]: 순서 패턴 '{id}' 에 조건 키(cooldown·hp_once·range_band·clear_sight)를 두지 않는다(6.20 ③)");
+                        err($"{path}: 순서 패턴 '{id}' 에 조건 키(cooldown·hp_once·range_band·clear_sight)를 두지 않는다(6.20 ③)");
                 }
             }
             // 조건 없는 패턴은 그 페이즈 순서에(아니면 쉼 없이 되풀이되거나 쓰이지 않는다). 순서가 하나도 없는 적은 지금 규칙 그대로(조건 없는 패턴 = 늘 시작)
@@ -264,7 +286,10 @@ public sealed class EnemyDataValidator : IDataValidator
         return f >= 1 ? (f - 1) * (c.FrameTime ?? set!.FrameTime) : 0f;
     }
 
-    /// <summary>13.5-15: 빛 반경 범위와 나오는 <c>kite</c> 적의 띠.</summary>
+    /// <summary>
+    /// 13.5-15: 빛 반경 범위. 예전엔 나오는 <c>kite</c> 적의 띠 최대 + edge + ranged_margin ≤ 빛 반경도 봤는데 2026-11-29 시야를 300 으로 줄이며 뺐다
+    /// (사용자 결정 "띠는 그대로" — 원거리 적 띠 220~320 이 시야 끝을 넘는다. 원거리 적은 또렷이 보일 때만 쏘고(<c>SeenClearly</c>) 안 보이면 다가가 시야를 되찾으니 어둠 속에서 쏘지 않는다).
+    /// </summary>
     private static void CheckSight(GameDefs defs, StageDef stage, ValidationContext ctx)
     {
         var radii = new List<float> { stage.Lighting.HeroLight.Radius };
@@ -275,20 +300,6 @@ public sealed class EnemyDataValidator : IDataValidator
         foreach (var r in radii)
             if (r < MinLight || r > MaxLight)
                 ctx.Add("", "$.lighting", $"스테이지 '{stage.Id}': 주인공 빛 반경 {r} 이 {MinLight}~{MaxLight} 밖이다(13.5-15)");
-        var sight = defs.Rules.Sight;
-        if (sight is null) return;
-        var need = 0f;
-        string? who = null;
-        foreach (var enemy in StageReach.Enemies(stage, defs))
-            foreach (var pd in enemy.Behaviors)
-                if (pd.Instance is Kite k && k.Max + sight.Edge + sight.RangedMargin > need)
-                {
-                    need = k.Max + sight.Edge + sight.RangedMargin;
-                    who = enemy.Id;
-                }
-        foreach (var r in radii)
-            if (who is not null && r < need)
-                ctx.Add("", "$.lighting", $"스테이지 '{stage.Id}': 빛 반경 {r} < '{who}' kite 띠 최대 + edge + ranged_margin = {need}(13.5-15)");
     }
 
     /// <summary>13.5-18(경고, 방 판): 정예 방끼리·마지막 정예 방과 보스 방 사이 일반 방 1개 미만, 정예 방 t 시작끼리 2:00 미만, 정예 방 구간이 바로 앞 구간보다 큼.</summary>

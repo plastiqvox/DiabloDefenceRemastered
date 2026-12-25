@@ -1,0 +1,20 @@
+{
+  "created": "2026-11-29",
+  "assets": [
+    {
+      "id": "inferno_flame_life",
+      "file": "flame_life.png",
+      "animation_file": "flame_life.json",
+      "prompt_file": "flame_life.prompt.txt",
+      "generator": "built-in imagegen",
+      "source": "C:\\Users\\plast\\.codex\\generated_images\\01a2035e-2d3f-7b13-998a-1c09d0599ec6\\exec-338514b4-3dc2-4314-8ef0-e21da49154ee.png",
+      "width": 1254,
+      "height": 1254,
+      "frames": 16,
+      "frame_time": 0.05,
+      "loop": false,
+      "sha256": "5ea20b45bd4a0fb1ef1db5402ee9b0fa87da667e22ecd5c57015cb1ab1c6f3f1",
+      "alpha_zero_fraction": 0.19845457852257148
+    }
+  ]
+}

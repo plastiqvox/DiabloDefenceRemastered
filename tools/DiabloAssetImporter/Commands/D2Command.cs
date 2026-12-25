@@ -10,7 +10,7 @@ using DiabloAssetImporter.Pipeline;
 namespace DiabloAssetImporter.Commands;
 
 /// <summary>
-/// <c>d2 --d2data &lt;d2data.mpq&gt; [--d2exp &lt;d2exp.mpq&gt;]</c> (2026-11-17 사용자 요청 "디아2 주문도 가져오기"): 표 <c>D2Table/missiles.json</c> 의 DCC 를 풀어
+/// <c>d2 --d2data &lt;d2data.mpq&gt; [--d2exp &lt;d2exp.mpq&gt;] [--d2sfx &lt;d2sfx.mpq&gt;] [--sounds-only]</c> (2026-11-17 사용자 요청 "디아2 주문도 가져오기"): 표 <c>D2Table/missiles.json</c> 의 DCC 를 풀어
 /// <c>Assets/&lt;out&gt;.png</c>·<c>.json</c>(d1 과 같은 그림판 형식)으로 쓴다. 원본은 읽기만.
 /// <list type="bullet">
 /// <item><c>d2/</c> 는 <c>d1/</c> 밖이라 가져오기 manifest·표 해시와 무관 — 게임 시작 검사는 파일이 있는지만 본다(원작 exe PNG 와 같은 취급).</item>
@@ -30,7 +30,9 @@ internal static class D2Command
 
     public static int Run(Options o, string cwd, TextWriter output)
     {
-        o.Allow("--d2data", "--d2exp", "--d2sfx");
+        o.Allow("--d2data", "--d2exp", "--d2sfx", "--sounds-only");
+        // --sounds-only(2026-12-06 — 드루이드 바람 소리 더할 때): 그림은 다시 풀지 않고 소리·소리 색인만 쓴다(이미 풀어 둔 그림을 d2exp 우선 읽기로 바꾸지 않게)
+        var soundsOnly = o.Has("--sounds-only");
         var root = ImportCommand.FindRoot(cwd) ?? throw new UsageException("저장소 뿌리를 찾을 수 없다");
         var dataPath = o.Get("--d2data") ?? throw new UsageException("--d2data <d2data.mpq> 를 준다");
         using var data = MpqSource.Open(dataPath);
@@ -43,7 +45,7 @@ internal static class D2Command
             new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true })!;
         var pal = ProbeCommand.D2Palette(Read((string)table["palette"]!));
         var assets = RepoPaths.AssetsDir(root);
-        foreach (var entry in (JsonArray)table["missiles"]!)
+        foreach (var entry in soundsOnly ? [] : (JsonArray)table["missiles"]!)
         {
             var outName = (string)entry!["out"]!;
             var dirs = Dcc.Decode(Read((string)entry["dcc"]!));
@@ -89,7 +91,7 @@ internal static class D2Command
             output.WriteLine($"{outName}: 방향 {dirs.Count} 프레임 {frames} 칸 [{gw}, {gh}] origin [{-gx}, {-gy}]");
         }
         // 아이콘(2026-11-18): DC6 의 한 프레임(원본 skills.txt 의 IconCel — 주문마다 보통·눌림 두 칸, 앞 칸)을 그 크기 그대로 PNG 한 장
-        foreach (var entry in table["icons"] as JsonArray ?? [])
+        foreach (var entry in soundsOnly ? [] : table["icons"] as JsonArray ?? [])
         {
             var outName = (string)entry!["out"]!;
             var frames = Dc6.Decode(Read((string)entry["dc6"]!));
@@ -104,6 +106,9 @@ internal static class D2Command
         {
             var outName = (string)entry!["out"]!;
             var c = Wav.ToPcm16(Read((string)entry["path"]!));
+            if ((double?)entry["length"] is { } length) c = Cut(c, length);
+            if (entry["fade_in"] is not null || entry["fade_out"] is not null || entry["gain"] is not null)
+                Fade(c.Bytes, c.Rate, c.Channels, (double?)entry["fade_in"] ?? 0, (double?)entry["fade_out"] ?? 0, (double?)entry["gain"] ?? 1);
             Write(assets, outName, c.Bytes);
             sounds.Add(new SoundInfo { Path = outName, Samples = c.Samples, Rate = c.Rate, Channels = c.Channels });
             output.WriteLine($"{outName}: {c.Rate}Hz {c.Channels}ch {c.Samples} 표본");
@@ -118,6 +123,43 @@ internal static class D2Command
         return 0;
     }
 
+
+    /// <summary>표 줄의 <c>length</c>(초) 뒤를 버린다. 여러 번 겹쳐 나는 소리에 긴 원본의 앞부분만 쓸 때 — 끝은 <c>fade_out</c> 으로 줄인다.</summary>
+    internal static Wav.Converted Cut(Wav.Converted c, double seconds)
+    {
+        var frames = Math.Min(c.Samples, (long)Math.Round(seconds * c.Rate));
+        var data = (int)(frames * c.Channels * 2);
+        var bytes = c.Bytes.AsSpan(0, 44 + data).ToArray();
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(4), 36 + data);
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(40), data);
+        return c with { Bytes = bytes, Samples = frames };
+    }
+
+    /// <summary>
+    /// 반복용 원본을 한 번 트는 소리로 쓸 때 앞·뒤를 서서히(2026-12-06 사용자 "바람 소리가 다 끝나면 툭 하고 끊기는데" — 디아2 토네이도·허리케인·안개 반복음은
+    /// 이어 붙여 돌게 만들어져 끝이 잘려 있다). 표 줄의 <c>fade_in</c>·<c>fade_out</c>(초)만큼 부드러운 곡선(smoothstep)으로 0 에서 오르고 0 으로 내린다. 16비트 PCM, 44바이트 머리.
+    /// </summary>
+    private static void Fade(byte[] wav, int rate, int channels, double inSec, double outSec, double gain)
+    {
+        var frames = (wav.Length - 44) / 2 / channels;
+        var fin = (int)(inSec * rate);
+        var fout = (int)(outSec * rate);
+        for (var f = 0; f < frames; f++)
+        {
+            var g = 1.0;
+            if (f < fin) g = (double)f / fin;
+            if (f >= frames - fout) g = Math.Min(g, (double)(frames - 1 - f) / fout);
+            if (g >= 1.0 && gain == 1.0) continue;
+            g = g * g * (3.0 - 2.0 * g) * gain;
+            for (var ch = 0; ch < channels; ch++)
+            {
+                var at = 44 + (f * channels + ch) * 2;
+                var s = System.Buffers.Binary.BinaryPrimitives.ReadInt16LittleEndian(wav.AsSpan(at));
+                var sample = Math.Clamp(Math.Round(s * g), short.MinValue, short.MaxValue);
+                System.Buffers.Binary.BinaryPrimitives.WriteInt16LittleEndian(wav.AsSpan(at), (short)sample);
+            }
+        }
+    }
     private static void Write(string assets, string rel, byte[] bytes)
     {
         var full = Path.Combine(assets, rel.Replace('/', Path.DirectorySeparatorChar));

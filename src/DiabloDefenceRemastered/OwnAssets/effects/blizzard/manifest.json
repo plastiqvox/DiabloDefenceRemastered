@@ -1,0 +1,46 @@
+{
+  "generator": "built-in image_gen",
+  "date": "2026-12-01",
+  "original_commercial_pixels": false,
+  "alpha_mode": "preserve generated RGBA; recommend alpha cutoff .02; skip shard frame 16",
+  "runtime_integration": false,
+  "assets": [
+    {
+      "file": "shard_fall.png",
+      "sha256": "0a8364505c2fb49f80c1ef67eb885c5add51ae161cf558a7058170e3693ada86",
+      "selected_generation": "exec-4e63afbc-79bb-49de-b58e-c56975518ed1.png",
+      "preview_source": "shard-v3.png",
+      "prompts": [
+        {
+          "file": "shard_fall.prompt.txt",
+          "sha256": "f88dca49bb03b0303ee2f7473c38ad7622802be76026eddf0ecaba171093647e"
+        },
+        {
+          "file": "shard_fall.registration.prompt.txt",
+          "sha256": "1ec0cfc830a5fd395a53a396564f6d5d302a79b4ffa3a73f5efe959b5218cbb4"
+        },
+        {
+          "file": "shard_fall.debris_size.prompt.txt",
+          "sha256": "a45e9136f8778992168c36b03774237ffa25ef8358de7cbbae405a1bd5c19a9d"
+        }
+      ]
+    },
+    {
+      "file": "ground_loop.png",
+      "sha256": "f428f2f93c7a9ddc7e4cc9d2bfd969432139fccf465c8587f107e3f542d10bfc",
+      "selected_generation": "exec-84ebec52-af7f-45ef-9392-fb1026eab398.png",
+      "preview_source": "ground-v2.png",
+      "prompts": [
+        {
+          "file": "ground_loop.prompt.txt",
+          "sha256": "764d5a14986f8c03fe7e3ab26b93def20057bafce75417a83143bc4eb13e5a7c"
+        },
+        {
+          "file": "ground_loop.cleanup.prompt.txt",
+          "sha256": "7ced34ac945fcb1d7b7efe75d6b4d51c1ab1adfb1231943aac5ebe003152161d"
+        }
+      ]
+    }
+  ],
+  "raw_shard_last_cell_alpha_max": 2
+}

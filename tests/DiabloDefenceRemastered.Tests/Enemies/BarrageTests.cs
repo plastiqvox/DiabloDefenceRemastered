@@ -1,3 +1,4 @@
+using DiabloDefenceRemastered.Core.Art;
 using DiabloDefenceRemastered.Core.Sim.Enemies.Parts;
 using DiabloDefenceRemastered.Tests.Combat;
 using DiabloDefenceRemastered.Tests.Sim;
@@ -25,6 +26,60 @@ public sealed class BarrageTests
     {
         Assert.True(StepUntil(t, () => rec.Projectiles.Count > 0, 300), "첫 발이 없다");
         return t.World.Tick - 1;
+    }
+
+    [Fact]
+    public void FanPreview_FollowsAimUntilFirstWaveThenStops()
+    {
+        var burst = Fan(5, 70f) with { Waves = 2, Interval = 0.35f };
+        var (t, boss, rec) = Run(Pattern("burst", Line(), Barrage(burst)), new Vector2(240f, 0f));
+        Assert.True(StepUntil(t, () => boss.Action.Active));
+        t.Hero.Pos += new Vector2(0f, 110f);
+        var marks = new List<BossMark>();
+        BossWarningArt.Collect(t.World, boss, marks);
+        Assert.Equal(5, marks.Count);
+        FirstShotTick(t, rec);
+        Assert.Equal(rec.Projectiles.Count, marks.Count);
+        for (var i = 0; i < marks.Count; i++)
+        {
+            Assert.Equal(BossMarkKind.Shot, marks[i].Kind);
+            Assert.Equal(rec.Projectiles[i].Pos, marks[i].From);
+            Assert.True(Between(rec.Projectiles[i].Dir, marks[i].To - marks[i].From) < 0.1f);
+        }
+        marks.Clear();
+        BossWarningArt.Collect(t.World, boss, marks);
+        Assert.Empty(marks);
+    }
+
+    [Fact]
+    public void RingPreview_MatchesOffsetAndMissingShotsNearHero()
+    {
+        var ring = Ring(16) with { Offset = 11.25f };
+        var (t, boss, rec) = Run(Pattern("ring", Circle, Barrage(ring)), new Vector2(50f, 0f));
+        Assert.True(StepUntil(t, () => boss.Action.Active));
+        var marks = new List<BossMark>();
+        BossWarningArt.Collect(t.World, boss, marks);
+        FirstShotTick(t, rec);
+        Assert.InRange(marks.Count, 1, 15);
+        Assert.Equal(rec.Projectiles.Select(p => p.Pos), marks.Select(m => m.From));
+    }
+
+    [Fact]
+    public void WallPreview_OnlyShowsSourceAndDoesNotRollGap()
+    {
+        var pattern = Pattern("wall", Circle, Barrage(WallParams()));
+        var (t, boss, rec) = Run(pattern, new Vector2(300f, 0f));
+        var (control, _, other) = Run(pattern, new Vector2(300f, 0f));
+        Assert.True(StepUntil(t, () => boss.Action.Active));
+        var marks = new List<BossMark>();
+        BossWarningArt.Collect(t.World, boss, marks);
+        var mark = Assert.Single(marks);
+        Assert.Equal(BossMarkKind.Wall, mark.Kind);
+        Assert.Equal(t.Hero.Pos.X + 260f, mark.From.X, 3);
+        Assert.Equal(mark.From.X, mark.To.X, 3);
+        FirstShotTick(t, rec);
+        FirstShotTick(control, other);
+        Assert.Equal(other.Projectiles.Select(p => p.Pos), rec.Projectiles.Select(p => p.Pos));
     }
 
     [Fact]

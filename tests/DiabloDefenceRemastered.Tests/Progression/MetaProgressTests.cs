@@ -48,6 +48,27 @@ public class MetaProgressTests
         Assert.True(MetaProgress.Buy(Def, R(("m_vit", 1)), 99, out _, out _));
     }
 
+    /// <summary>투자 되돌리기(2026-12-03 "어둠 파편 투자 제거도"): 마지막 단계 비용을 전부 돌려줌, 선행으로 쓰이는 1단계는 막힘, 모두 되돌리기 = 쓴 합.</summary>
+    [Fact]
+    public void Refund_LastRankFullCost_BlockedByDependent_RefundAllSum()
+    {
+        var meta = new MetaRulesDef { Upgrades = [Vit, Pot, Rer, Def, Orb] };
+        Assert.True(MetaProgress.Refund(meta, Vit, R(("m_vit", 2)), 0, out var ranks, out var left));
+        Assert.Equal((1, 20), (ranks["m_vit"], left));                                   // 2단계 비용 20
+        Assert.True(MetaProgress.Refund(meta, Vit, ranks, left, out ranks, out left));
+        Assert.False(ranks.ContainsKey("m_vit"));
+        Assert.Equal(30, left);
+        Assert.False(MetaProgress.Refund(meta, Vit, ranks, left, out _, out _));            // 0 단계
+
+        var withDef = R(("m_vit", 1), ("m_def", 1));
+        Assert.False(MetaProgress.Refund(meta, Vit, withDef, 0, out _, out var same));     // m_def 가 m_vit 을 요구
+        Assert.Equal(0, same);
+        Assert.True(MetaProgress.Refund(meta, Def, withDef, 0, out var noDef, out _));
+        Assert.True(MetaProgress.Refund(meta, Vit, noDef, 0, out _, out _));
+
+        Assert.Equal(10 + 20 + 5 + 5, MetaProgress.RefundAll(meta, R(("m_vit", 2), ("m_pot", 1), ("m_def", 1), ("m_gone", 3))));   // 모르는 해금은 0
+    }
+
     [Fact]
     public void ApplyStart_StatsPotionsRerollsDefiance_HpFull()
     {
@@ -121,16 +142,19 @@ public class MetaProgressTests
     }
 
     [Fact]
-    public void RealData_EveryUpgradeHasTownNpc_Tier2OpensOnCathedralClear()
+    public void RealData_EveryUpgradeHasTownNpc_Tier2OpensOnRotfeastMilestone()
     {
         var meta = RealData.Read("rules/meta.json")["rules"]!["meta"]!;
         var npcs = meta["npcs"]!.AsArray().Select(n => (string)n!["id"]!).ToList();
         Assert.Equal(["pepin", "adria", "cain", "griswold", "ogden"], npcs);
         foreach (var u in meta["upgrades"]!.AsArray())
             Assert.Contains((string)u!["npc"]!, npcs);
-        var tier = Assert.Single(meta["tiers"]!.AsArray());
+        var tiers = meta["tiers"]!.AsArray();
+        Assert.Equal(["ms_rotfeast", "ms_blackash", "ms_skeleton_king"], tiers.Select(x => (string)x!["milestone"]!));
+        var tier = tiers[0];
         Assert.Equal(2, (int)tier!["tier"]!);
-        Assert.Equal("stage_cathedral", (string)tier["clear"]!);
+        Assert.Equal("ms_rotfeast", (string)tier["milestone"]!);   // 2026-12-04 해골왕 클리어 → 로트피스트 첫 처치 이정표(gdd 74.5)
+        Assert.Null(tier["clear"]);
     }
 
     [Fact]
@@ -149,7 +173,7 @@ public class MetaProgressTests
     }
 
     [Fact]
-    public void DeathDefiance_RevivesOnceAtHalfHp_ThenDies()
+    public void DeathDefiance_RevivesOnceAtFortyPercentHp_ThenDies()
     {
         var t = CombatKit.World(configure: b => b.WithPresentation(true));
         CombatKit.ClearWeapons(t.World);
@@ -158,7 +182,8 @@ public class MetaProgressTests
         w.Damage.ToHero(EntityId.None, 9999f);
         t.Step();
         Assert.False(w.Hero.Dead);
-        Assert.Equal(w.Hero.MaxHp * 0.5f, w.Hero.Hp, 3);
+        Assert.Equal(w.Hero.MaxHp * 0.4f, w.Hero.Hp, 3);
+        Assert.Single(w.Presentation.Cues.AsSpan().ToArray(), c => c.Kind == CueKind.DeathDefiance);
         Assert.Equal(0, w.RunStats.DeathDefiance);
         t.Step(200);                                                                      // 무적이 풀린 뒤
         w.Damage.ToHero(EntityId.None, 9999f);
@@ -226,9 +251,14 @@ public class MetaProgressTests
         var meta = RealData.Read("rules/meta.json")["rules"]!["meta"]!;
         var upgrades = meta["upgrades"]!.AsArray();
         Assert.True(upgrades.Count >= 6);
-        var unlocks = upgrades.SelectMany(u => u!["unlocks"]?.AsArray().Select(x => (string)x!) ?? []).ToHashSet();
-        Assert.Contains("arcane_orbit", unlocks);
-        Assert.Contains("field_runner", unlocks);
+        // 2026-12-04 주문·패시브 해금은 파편 해금에서 처치 이정표로(gdd 74.5) — 해금에는 unlocks 가 없고, 옛 케인 해금은 retired(환불)
+        Assert.DoesNotContain(upgrades, u => u!["unlocks"] is not null);
+        var unlocks = meta["milestones"]!.AsArray().SelectMany(m => m!["unlocks"]?.AsArray().Select(x => (string)x!) ?? []).ToHashSet();
+        Assert.Contains("guard", unlocks);
+        Assert.Contains("element_cross", unlocks);
+        var retired = meta["retired"]!.AsArray().Select(r => (string)r!["id"]!).ToList();
+        Assert.Contains("meta_unlock_orbit", retired);
+        Assert.Contains("meta_unlock_nova", retired);
         var shards = RealData.Read("rewards.json")["rewards"]!.AsArray().First(r => (string?)r!["id"] == "reward_shards")!;
         Assert.Equal("meta_shards", (string?)shards["kind"]);
     }

@@ -6,25 +6,20 @@ public sealed partial class Hero
     /// <summary>마지막으로 계산한 (1 + max_hp_pct). 비율이 바뀌면 지금 체력도 같은 비율로(기획 4.1·11.4).</summary>
     public float MaxHpFactor = 1f;
 
-    // ── 발동 패시브 상태(2026-11-15 "롤 같은 패시브" — Sim/Weapons/Procs). 방 사이에 넘기지 않는다(방마다 새로) ──
-    /// <summary>정복자 중첩(0..10)·남은 시간·이번 키 주문 시전이 아직 한 칸을 안 줬나(2026-11-21 — 시전당 한 칸).</summary>
-    public int ConquerorStacks;
-    public float ConquerorTime;
-    public bool ConquerorArmed;
-    /// <summary>주문 칼날: 키 주문을 쓴 뒤 남은 창(초) — 다음 자동 무기 한 발이 씀.</summary>
-    public float SpellbladeTime;
-    /// <summary>주문 칼날 쿨(2026-11-24 사용자 "너무 좋다, 쿨타임이 있어야") — 강화 한 발을 쓰면 켜지고, 도는 동안 키 주문이 창을 열지 않는다.</summary>
-    public float SpellbladeCooldown;
-    /// <summary>신속: 이동 증가 남은 시간, 맞힌 키 주문 칸 비트·그 창.</summary>
-    public float HasteTime;
-    public int PhaseRushSlots;
-    public float PhaseRushTime;
+    // ── 패시브 상태(Sim/Weapons/Procs — 2026-12-03 패시브 재편으로 정복자·주문 칼날·신속·감전·혜성 상태는 없앰). 방 사이에 넘기지 않는다(방마다 새로) ──
     /// <summary>수호자 보호막 양·남은 시간·쿨.</summary>
     public float Shield, ShieldTime, GuardCooldown;
-    /// <summary>감전·비전 혜성 쿨.</summary>
-    public float ElectrocuteCooldown, CometCooldown;
-    /// <summary>대기 중인 발동 피해(감전 = 다음 무기 단계, 혜성 = 0.8초 뒤).</summary>
+    /// <summary>원소 교차(2026-12-03): 직전 주문 맞힘의 원소(<see cref="Element"/> 값, −1 = 아직 없음).</summary>
+    public int LastHitElement = -1;
+    public int CrossUntilTick;
+    public int CrossSlot = -1;
+    public readonly HashSet<EntityId> CrossTargets = [];
+    public float ReductionCarry;
+    public int HarvestReadyTick;
+    /// <summary>대기 중인 발동 피해(불씨 터짐·산산조각·연쇄 감전 — 무기 단계 맨 앞에서 내보냄).</summary>
     public readonly List<PendingProc> PendingProcs = [];
+    /// <summary>프로스트 실드·라이트닝 실드의 그리기용 기록(<see cref="GuardMark"/>). 함께 켜질 수 있어 따로 둔다.</summary>
+    public GuardMark FrostGuard = GuardMark.None, SparkGuard = GuardMark.None;
 
     /// <summary>등불 버프(2026-11-21 — <c>Lantern</c>): <c>rules.lantern.lamps.buffs</c> 번호(−1 = 없음)·영역을 나간 뒤 남은 시간. 방마다 새로.</summary>
     public int LampBuff = -1;
@@ -35,14 +30,34 @@ public sealed partial class Hero
         MaxHpFactor = 1f;
         LampBuff = -1;
         LampBuffTime = 0f;
-        ConquerorStacks = PhaseRushSlots = 0;
-        ConquerorArmed = false;
-        ConquerorTime = SpellbladeTime = SpellbladeCooldown = HasteTime = PhaseRushTime = Shield = ShieldTime = GuardCooldown = ElectrocuteCooldown = CometCooldown = 0f;
+        LastHitElement = -1;
+        CrossUntilTick = 0;
+        CrossSlot = -1;
+        CrossTargets.Clear();
+        ReductionCarry = 0f;
+        HarvestReadyTick = 0;
+        Shield = ShieldTime = GuardCooldown = 0f;
         PendingProcs.Clear();
+        FrostGuard = SparkGuard = GuardMark.None;
     }
 }
 
-/// <summary>발동 피해 하나: <paramref name="Target"/> 이 있으면 그 적 하나, 없으면 <paramref name="Pos"/> 둘레 <paramref name="Radius"/> 안 적 모두. <paramref name="Delay"/> 초 뒤.</summary>
-public record struct PendingProc(EntityId Target, Vector2 Pos, float Radius, float Damage, float Delay, string Effect)
+/// <summary>
+/// 방패 하나의 켠 틱·마지막으로 막거나 받아친 틱과 그쪽 방향·꺼진 틱(없으면 −1)·깨져서 꺼졌나. 그리기만 읽는다 — 판정 상태는 칸의 패턴 상태에 있다(<c>HeroGuard</c>).
+/// </summary>
+public record struct GuardMark
+{
+    public int Tick, HitTick, EndTick;
+    public Vector2 HitDir;
+    public bool Shattered;
+
+    public static GuardMark None => new() { Tick = -1, HitTick = -1, EndTick = -1 };
+}
+
+/// <summary>
+/// 발동 피해 하나: <paramref name="Target"/> 이 있으면 그 적 하나, 없으면 <paramref name="Pos"/> 둘레 <paramref name="Radius"/> 안 적 모두. <paramref name="Delay"/> 초 뒤.
+/// <paramref name="Flags"/>(2026-12-03): <c>Burn</c> = 불 원소(불씨 터짐 — 맞은 적에 탐을 옮겨 붙임), <c>Cold</c> = 냉기 원소(산산조각 조각 — 냉기가 쌓임). 없으면 비전.
+/// </summary>
+public record struct PendingProc(EntityId Target, Vector2 Pos, float Radius, float Damage, float Delay, string Effect, DamageFlags Flags = DamageFlags.None)
 {
 }

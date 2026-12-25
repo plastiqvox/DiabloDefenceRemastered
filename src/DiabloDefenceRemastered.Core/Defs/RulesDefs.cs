@@ -132,6 +132,29 @@ public sealed record RewardRulesDef
     public int ShrineFirstRoom { get; init; }
     /// <summary>첫 판(<c>RunOptions.FirstRun</c>)이면 액트 1 상인 문이 처음 나오는 다음 방 번호(2026-11-22 — 개념 순서, 상인은 4번 방부터). 0 이면 <see cref="MerchantFirstRoom"/> 그대로.</summary>
     public int FirstRunMerchantFirstRoom { get; init; }
+    /// <summary>위험 문(2026-12-03 사용자 "로그라이크 특유의 쫄깃한 느낌" → "위험 문 추가"). 없으면 위험 문 없음.</summary>
+    public RiskDoorDef? Risk { get; init; }
+    /// <summary>
+    /// 원소 표시 문(2026-12-04 보상 문 재편 — gdd 74.4, <c>cards.element_tag</c> 보상)의 원소가 가진 주문의 원소일 확률(0.7 — 빌드를 이어감). 나머지는 후보가 있는 원소 중 균등(갈아탐).
+    /// 난수는 <c>RunSeeds.Element</c>(다른 흐름을 밀지 않음).
+    /// </summary>
+    public float ElementOwnedChance { get; init; } = 0.7f;
+}
+
+/// <summary>
+/// 위험 문(2026-12-03, gdd 74.4): 문 단계마다 <see cref="Chance"/> 확률로 출구 하나가 위험 문(붉은 포탈)이 된다 — 그 문으로 들어간 방은 적 체력 × <see cref="HpMul"/>·피해 × <see cref="DamageMul"/>,
+/// 그 방 보상은 <see cref="Times"/> 번 받는다. 다음 방이 일반 방이고 출구가 둘 이상일 때만(늘 안전한 문이 하나 남음), 다음 방 번호 ≥ <see cref="FirstRoom"/>.
+/// 보상 종류가 <see cref="Kinds"/> 에 든 문만 위험 문이 될 수 있다(회복·상인·성소는 두 번 받는 뜻이 없어 뺌).
+/// 난수는 <c>RunSeeds.Risk</c>(판 흐름·방 난수와 따로 — 위험 문이 있어도 다른 뽑기가 밀리지 않음).
+/// </summary>
+public sealed record RiskDoorDef
+{
+    public float Chance { get; init; }
+    public int FirstRoom { get; init; }
+    public float HpMul { get; init; } = 1f;
+    public float DamageMul { get; init; } = 1f;
+    public int Times { get; init; } = 2;
+    public IReadOnlyList<RewardKind> Kinds { get; init; } = [];
 }
 
 /// <summary>
@@ -189,10 +212,13 @@ public sealed record RoomPortalsDef
     public required EffectRef Exit { get; init; }
     public required EffectRef Enemy { get; init; }
     public float EnemyCooldown { get; init; } = 1.5f;
-    /// <summary>도착 포탈(2026-11-15 — 방에 들어오면 주인공 자리에 출구 포탈 그림): 열려 있는 시간(초). 0 이면 없음. 표시 전용.</summary>
+    /// <summary>
+    /// 도착 포탈(2026-11-15 — 방에 들어오면 주인공 자리에 출구 포탈 그림): 열려 있는 시간(초). 0 이면 없음.
+    /// 2026-12-02: 표시만이 아니다 — 열려 있다 닫힐 때까지(+ <see cref="ArrivalClose"/>) 주인공 명령을 받지 않는다(<c>RoomFlow.ArrivalHold</c>).
+    /// </summary>
     public float Arrival { get; init; } = 1.6f;
-    /// <summary>도착 포탈이 줄어들며 닫히는 시간(초).</summary>
-    public float ArrivalClose { get; init; } = 0.5f;
+    /// <summary>도착 포탈이 조여 빨아들이고 터지며 닫히는 시간(초).</summary>
+    public float ArrivalClose { get; init; } = 0.8f;
 }
 
 public sealed record RoomGatesDef
@@ -242,8 +268,6 @@ public sealed record SightRulesDef
     public required float ViewInset { get; init; }
     /// <summary>주인공에 닿은 적을 시야와 상관없이 그리는 거리의 최솟값(몸 반경 합 + 이 값, 적마다 <c>Enemy.TouchReach</c>).</summary>
     public required float TouchMargin { get; init; }
-    /// <summary>13.5-15 의 여유(빛 반경 ≥ 원거리 최대 + edge + 이 값).</summary>
-    public required float RangedMargin { get; init; }
     /// <summary>
     /// 안 보이는 곳을 화면에 검게 칠하는가(빛 지도 ③ 안개 합치기, 그림만). 2026-11-14 사용자 결정: 거짓 — 어둠은 셰이더 빛에 맡기고 검은 칠(문·벽에 끼던 안개)은 없앤다.
     /// 시야 규칙(벽 뒤 적 숨김·또렷이 보임·쏘기 조건)은 그대로다.
@@ -285,18 +309,6 @@ public sealed record TelegraphRequiredDef
 }
 
 /// <summary>
-/// 자동 스킬 피해(2026-11-21 사용자 결정 A "키 주문 액션이 주, 자동은 보조" — gdd 48절): 자동 칸 주문의 피해 × <see cref="DamageMul"/> ÷ (1 + <see cref="LevelDamp"/> × (레벨 − 1)).
-/// 측정(48.1)에서 7번 방부터 엘릭서로 오른 자동 한 칸이 피해의 60~80% 를 넣었다 — 처음 값을 깎고 레벨 성장도 눌러 늦은 방에서도 키 주문이 주가 되게.
-/// </summary>
-public sealed record AutoSkillRulesDef
-{
-    public float DamageMul { get; init; } = 1f;
-    public float LevelDamp { get; init; }
-
-    public float Mul(int level) => DamageMul / (1f + LevelDamp * Math.Max(0, level - 1));
-}
-
-/// <summary>
 /// <c>rules.hero</c>(v0.6, 6.10) = 모든 직업 공통 규칙 + 고른 직업이 없을 때의 직업. v0.5 의 sprites·radius·start_weapons 는 직업 정의(<see cref="HeroClassDef"/>)로 옮겼다.
 /// </summary>
 public sealed record HeroRulesDef
@@ -319,33 +331,24 @@ public sealed record HeroRulesDef
     /// </summary>
     public PotionRulesDef? Potions { get; init; }
     /// <summary>
-    /// 순간이동(v0.9.4 V21, 6.20 ⑭ — 계약 <c>rules.hero.blink</c>). null 이면 순간이동 없음(<c>Blink</c> 는 늘 "못 함"). 구현 WP3 <c>HeroBlink</c>.
+    /// 달리기와 회피 대시 규칙. 명령·저장 데이터 호환을 위해 Blink 키를 유지한다.
     /// </summary>
     public BlinkRulesDef? Blink { get; init; }
-    /// <summary>자동 스킬 피해(2026-11-21 조작 정체성 A — 자동은 기본 공격). null 이면 그대로(배율 1).</summary>
-    public AutoSkillRulesDef? AutoSkill { get; init; }
 }
 
-/// <summary>
-/// 순간이동 규칙(v0.9.4 V21, 6.20 ⑭ — 기획 v0.9.5 3절 첫 값): 칸 2·한 칸 6초·시전 0.15초·160px·도착 무적 0.2초·24px 미만이면 못 함.
-/// 칸·시전·충전은 능력치 키 <c>blink_charges</c>·<c>blink_cast</c>·<c>blink_recharge_pct</c> 가 더한다(<c>HeroBlink</c>). 모두 필수(<see cref="Effect"/> 만 선택).
-/// </summary>
+/// <summary>달리기와 회피가 같은 스태미나를 쓴다. 시간은 초, 거리는 화면 px다.</summary>
 public sealed record BlinkRulesDef
 {
-    /// <summary>기본 칸 수(2). 최대 칸 = 이 값 + round(<c>blink_charges</c>), 1 이상.</summary>
-    public required int Charges { get; init; }
-    /// <summary>한 칸 충전 시간(초, 6.0).</summary>
-    public required float Recharge { get; init; }
-    /// <summary>시전 시간(초, 0.15) — 이 동안 제자리(맞음).</summary>
-    public required float Cast { get; init; }
-    /// <summary>거리(px, 160) — 벽·닫힌 문 틈·맵 끝 앞에서 멈춤(<c>PlacementResolver.Throw</c>).</summary>
+    public required float Stamina { get; init; }
+    public required float SprintMultiplier { get; init; }
+    public required float SprintDrain { get; init; }
+    public required float Regen { get; init; }
+    public required float RegenDelay { get; init; }
+    public required float Cost { get; init; }
+    public required float Duration { get; init; }
     public required float Distance { get; init; }
-    /// <summary>도착 무적(초, 0.2) — 피격 무적과 따로 센다(<c>Hero.BlinkInvulnTime</c>).</summary>
     public required float Invuln { get; init; }
-    /// <summary>이만큼(px, 24)도 못 가면 칸을 쓰지 않고 "못 함".</summary>
     public required float MinDistance { get; init; }
-    /// <summary>떠난 자리·도착 자리 이펙트(<c>fx_blink</c> — 묶음 B 가 더함: 코드에 이펙트 ID 를 박지 않게). 없으면 그리지 않는다.</summary>
-    public EffectRef? Effect { get; init; }
 }
 
 /// <summary>
@@ -420,6 +423,19 @@ public sealed record LevelUpRulesDef
     /// 무기·패시브는 방 보상(마법서)에서만 얻는다. 고른 능력치는 채움 카드처럼 판 끝까지 쌓인다(짐 <c>Mods</c>). 비어 있으면 예전 무기·패시브 레벨업.
     /// </summary>
     public IReadOnlyList<FillerCardDef> StatCards { get; init; } = [];
+    /// <summary>Lv2 이후 새 능력치 카드의 레벨당 배율 감소량과 하한. 희귀 배율은 별도로 적용한다.</summary>
+    public float CardDecayPerLevel { get; init; }
+    public float CardMinScale { get; init; } = 0.5f;
+
+    public float StatCardScale(int level) => MathF.Max(CardMinScale, 1f - Math.Max(0, level - 2) * CardDecayPerLevel);
+
+    /// <summary>
+    /// 레벨 자동 성장(2026-12-03 육성 재설계 74.2 — 사용자 "레벨업하면 무조건 데미지 상승만 고르게 될 것"): 레벨 1 을 넘은 레벨마다 더하는 능력치.
+    /// 피해는 카드가 아니라 레벨이 올린다. <c>HeroStats.Recompute</c> 가 (레벨 − 1) × 값으로 더한다.
+    /// </summary>
+    public IReadOnlyDictionary<StatKey, float> PerLevel { get; init; } = new Dictionary<StatKey, float>();
+    /// <summary>희귀 능력치 카드(74.2): 없으면 희귀 없음.</summary>
+    public RareCardDef? Rare { get; init; }
     /// <summary>처치 순간 경험치를 바로 준다(2026-11-15 사용자 결정 "경험치 보석을 없애기") — 거짓이면 예전처럼 경험치 보석을 떨어뜨림.</summary>
     public bool XpOnKill { get; init; }
     /// <summary>
@@ -453,11 +469,21 @@ public sealed record FillerCardDef
     public float Weight { get; init; } = 1f;
 }
 
+/// <summary>희귀 능력치 카드(2026-12-03 육성 재설계 74.2): 창의 레벨이 <see cref="FromLevel"/> 이상이면 카드마다 <see cref="Chance"/> 로 값 × <see cref="Mul"/>.</summary>
+public sealed record RareCardDef
+{
+    public int FromLevel { get; init; } = 5;
+    public float Chance { get; init; }
+    public float Mul { get; init; } = 2f;
+}
+
 public enum StatFormat : byte { Abs, Pct }
 
 public sealed record StatLabelDef
 {
     public string Label { get; init; } = "";
+    /// <summary>값이 음수일 때 라벨(2026-12-04 문구 정리 — <c>쿨다운 감소 -20%</c> 대신 <c>쿨다운 증가 +20%</c>). 있으면 값은 부호를 뒤집어 + 로 보인다.</summary>
+    public string? Negative { get; init; }
     public string? Unit { get; init; }
     public StatFormat Format { get; init; } = StatFormat.Abs;
 }

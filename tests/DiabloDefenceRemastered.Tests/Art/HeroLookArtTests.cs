@@ -10,6 +10,23 @@ public class HeroLookArtTests
 {
     private static readonly string[] Keys = ["ln", "lu", "lt", "mn", "mu", "mt", "hn", "hu", "ht"];
 
+    [Theory]
+    [InlineData(ClipKind.Idle, 16, 1.6f)]
+    [InlineData(ClipKind.Walk, 16, .8f)]
+    [InlineData(ClipKind.Run, 16, .8f)]
+    [InlineData(ClipKind.Channel, 12, .6f)]
+    [InlineData(ClipKind.Die, 40, 2f)]
+    [InlineData(ClipKind.CastFire, 16, .8f)]
+    [InlineData(ClipKind.CastLightning, 16, .8f)]
+    [InlineData(ClipKind.CastMagic, 16, .8f)]
+    public void HeroCadence_KeepsBaseClipDuration(ClipKind kind, int frames, float duration)
+    {
+        var main = RealArtDefs.Defs.HeroClasses.Get("sorcerer").Sprites.Def;
+        var clip = main.Clips.Get(kind)!;
+        Assert.Equal(frames, clip.Sprite.Def.Frames);
+        Assert.Equal(duration, frames * (clip.FrameTime ?? main.FrameTime), 5);
+    }
+
     [Fact]
     public void RealSorcerer_NineKeys_EachSetSameTimingAsClassSet()
     {
@@ -37,10 +54,16 @@ public class HeroLookArtTests
                 Assert.Equal(a.FrameTime, b.FrameTime);
                 Assert.Equal(a.EventFrame, b.EventFrame);
             }
-            // 그림 파일 = 그 벌의 페이지(lt 는 slt), 죽기는 그 갑옷의 맨손 벌(ln 은 slt 페이지의 sln_die — 같은 원본)
-            var file = $"d1/hero/s{key}.png";
+            // 지팡이 주인공(2026-12-03): 아홉 벌 모두 같은 보라 지팡이 한 벌(대기·걷기·시전·채널·사망)
+            const string file = "own/heroes/staff_unified.png";
             Assert.Equal(file, set.Clips.Walk!.Sprite.Def.File);
             Assert.Equal(file, set.Clips.CastFire!.Sprite.Def.File);
+            Assert.Equal(file, set.Clips.Die!.Sprite.Def.File);
+            Assert.Equal(file, set.Clips.Channel!.Sprite.Def.File);
+            Assert.Equal("run", set.Clips.Run!.Sprite.Def.Action);
+            Assert.Equal("dash", set.Clips.Dash!.Sprite.Def.Action);
+            Assert.Equal(8, set.Clips.Dash.Sprite.Def.Frames);
+            Assert.Equal(main.Clips.CastFire!.Phases, set.Clips.CastFire.Phases);
         }
     }
 

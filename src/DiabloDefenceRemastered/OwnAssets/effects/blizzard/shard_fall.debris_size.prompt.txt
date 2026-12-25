@@ -1,0 +1,4 @@
+Use case: precise-object-edit.
+Image1 is the EDIT TARGET: the 4x4 transparent ice-shard strike sheet.
+Change ONLY the debris/powder footprint in frames 6 through 15: make the fragments, snow puff and frost-remnant cluster 20% smaller, anchored around their existing ground-contact center. The entire ground cluster must fit within .40 cell width and .20 cell depth, with empty margin around it. Preserve the same realistic ice material and physical lifecycle.
+Keep intact-shard frames 1,2,3,4,5 exactly as they are, including their current consistent shard sizes and fall positions. Keep frame16 entirely empty. Keep exactly 4 columns, 4 rows, 16 square equal cells and the current transparent background. No new objects, symbols, characters, text, grid borders, shadows, opaque underlay or perspective zoom. This is only a size correction for the shattering debris and ground remnants, not a redesign.

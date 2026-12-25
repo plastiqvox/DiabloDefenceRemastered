@@ -38,7 +38,7 @@ public class RealSpriteAndSightTests
         foreach (var s in sprites)
         {
             Assert.Equal(SpriteSource.Atlas, s.Source);
-            Assert.StartsWith("d1/", s.File);
+            Assert.True(s.File.StartsWith("d1/", StringComparison.Ordinal) || s.File.StartsWith("own/heroes/", StringComparison.Ordinal), s.Id);
             Assert.Equal(8, s.Directions);
             Assert.True(s.Frames > 0 && s.Frame.X > 0 && s.Frame.Y > 0, s.Id);
             Assert.True(s.Origin.X > 0 && s.Origin.X < s.Frame.X && s.Origin.Y > 0 && s.Origin.Y < s.Frame.Y, $"{s.Id} origin 이 칸 밖");
@@ -46,7 +46,7 @@ public class RealSpriteAndSightTests
         }
         foreach (var set in sets)
         {
-            // 대략 60~90(6.3). 단계 2 의 해골왕(칸 160)만 큰 몸 — 몸 높이 < 그 묶음 서기 칸 높이
+            // 대략 60~90(6.3). 해골왕·리마스터의 큰 투명 칸도 몸 높이가 그 칸 안에 들어간다.
             var cell = set.Clips.Idle is { } idle && byId.TryGetValue(idle.Sprite.Id, out var idleSprite) ? idleSprite.Frame.Y : 96;
             Assert.True(set.BodyHeight > 50 && set.BodyHeight < Math.Max(100, cell - 16), set.Id);
             Assert.Contains("", set.Variants);
@@ -85,15 +85,19 @@ public class RealSpriteAndSightTests
         Assert.Equal(16, frames["skelbow_attack"]);   // 기획 8.2 "원작 활 해골 a(16프레임)"
         Assert.Equal(24, frames["zombie_walk"]);
 
-        // 주인공(6.16·13.5-21): idle·walk·cast_fire·cast_lightning·cast_magic·die, 시전 12프레임·발동 8(기획 4.0)
+        // 주인공(6.16·13.5-21): idle·walk·cast_fire·cast_lightning·cast_magic·die·channel. 지팡이 주인공(2026-12-03): 시전 16프레임 단계 재생(발사 10), 채널 12
         var hero = set["set_sorcerer"];
         foreach (var c in new[] { hero.Clips.CastFire, hero.Clips.CastLightning, hero.Clips.CastMagic })
         {
             Assert.NotNull(c);
             Assert.Equal(8, c.EventFrame);
-            Assert.Equal(12, frames[c.Sprite.Id]);
+            Assert.Equal(16, frames[c.Sprite.Id]);
+            Assert.True(c.Phases is { IsCast: true, Release: 10 });
         }
-        Assert.Equal(20, frames[hero.Clips.Die!.Sprite.Id]);
+        Assert.Equal(40, frames[hero.Clips.Die!.Sprite.Id]);
+        Assert.Equal(12, frames[hero.Clips.Channel!.Sprite.Id]);
+        Assert.Equal(16, frames[hero.Clips.Run!.Sprite.Id]);
+        Assert.Equal(8, frames[hero.Clips.Dash!.Sprite.Id]);
         Assert.Equal(14f, hero.BaseRadius);
     }
 }

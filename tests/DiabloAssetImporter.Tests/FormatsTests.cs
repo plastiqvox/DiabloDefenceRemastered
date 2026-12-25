@@ -144,6 +144,19 @@ public class FormatsTests
     }
 
     [Fact]
+    public void Wav_Cut_KeepsFrontAndRewritesSizes()
+    {
+        var whole = Wav.ToPcm16(Encoders.Wav8([128, 255, 0, 64, 200], 10));
+        var cut = DiabloAssetImporter.Commands.D2Command.Cut(whole, 0.3);
+        Assert.Equal(3, cut.Samples);
+        Assert.Equal(44 + 6, cut.Bytes.Length);
+        Assert.Equal(cut.Bytes.Length - 8, BitConverter.ToInt32(cut.Bytes, 4));
+        Assert.Equal(6, BitConverter.ToInt32(cut.Bytes, 40));
+        Assert.Equal(whole.Bytes[44..50], cut.Bytes[44..]);
+        Assert.Equal(5, DiabloAssetImporter.Commands.D2Command.Cut(whole, 9).Samples);
+    }
+
+    [Fact]
     public void Wav_8BitTo16Bit_StandardHeader_DropsOtherChunks()
     {
         var c = Wav.ToPcm16(Encoders.Wav8([128, 255, 0, 64, 200], 11025));

@@ -4,13 +4,20 @@ public enum CardKind : byte { NewWeapon, WeaponUpgrade, NewPassive, PassiveUpgra
 
 /// <summary>
 /// 레벨업 카드 한 장 (기획 4.4·12.2). Lines = 이번 레벨에서 바뀌는 수치 문구(<c>"피해 14 → 18"</c>),
-/// <c>stat_labels</c> 로 만든다(설계서 6.10).
+/// <c>stat_labels</c> 로 만든다(설계서 6.10). <paramref name="Mul"/> = 능력치 카드 값 배율(1 = 보통, 희귀면 <c>rules.level_up.rare.mul</c> — 2026-12-03 74.2).
 /// </summary>
-public sealed record LevelUpCard(CardKind Kind, string Id, string Name, IconDef? Icon, int FromLevel, int ToLevel, IReadOnlyList<string> Lines);
+public sealed record LevelUpCard(CardKind Kind, string Id, string Name, IconDef? Icon, int FromLevel, int ToLevel, IReadOnlyList<string> Lines, float Mul = 1f)
+{
+    /// <summary>선택 시 화면에 표시했던 레벨의 일반 카드 수치를 그대로 쓴다. 희귀 배율은 Mul에 둔다.</summary>
+    internal FillerCardDef? StatBonus { get; init; }
+
+    /// <summary>희귀 능력치 카드(값 배율이 1 보다 큼).</summary>
+    public bool Rare => Mul > 1f;
+}
 
 /// <summary>
 /// 교체로 버릴 칸(2026-11-15 사용자 결정 "꽉 차면 교체"): <paramref name="Passive"/> 면 패시브 그릇 <paramref name="Slot"/>, 아니면 무기 그릇 <paramref name="Slot"/>
-/// (액티브 줄 = 키 주문, 패시브 줄 = 자동 무기 + 패시브).
+/// (스킬 줄 = 키 주문, 패시브 줄 = 패시브).
 /// </summary>
 public readonly record struct ReplaceTarget(bool Passive, int Slot);
 
@@ -19,24 +26,25 @@ public sealed record ReplaceOption(ReplaceTarget Target, string Name, IconDef? I
 
 /// <summary>
 /// 선택 창의 출처(v0.7 → v0.8, 6.18). 보상 창은 레벨업 오버레이를 재사용한다 — 마법서 = 무기 카드만,
-/// <see cref="Shrine"/>(v0.8) = 매혹의 성소의 무기 고르기 창(<c>pick_weapon</c> — 축복 창이 아님, 카드 = <c>pick_max_level</c> 이하 진화 아닌 무기).
+/// <see cref="Shrine"/>(v0.8) = 피의 서약에서 강화할 주문을 고르는 창(<c>pick_weapon</c> — 축복 창이 아님, 카드 = <c>pick_max_level</c> 이하 진화 아닌 무기).
 /// <see cref="Upgrade"/>(2026-11-18 육성 개편 1단계) = 강화 창(<c>rules.rooms.upgrade_reward</c> — 보물 상자 책·정예 상자의 강화 1회마다, 카드 = 가진 주문·패시브 강화).
 /// </summary>
 public enum OfferSource : byte { LevelUp, Tome, Shrine, Upgrade }
 
 /// <summary>
 /// 문 위 카드 미리 보기(2026-11-18 육성 개편 1단계 — 마법서 문 위에 그 마법서가 낼 카드 하나): 문을 여는 틱에 뽑고, 그 문의 마법서 창 첫 카드 묶음에 반드시 넣는다
-/// (집는 순간 그 카드가 후보에 없으면 — 만렙 등 — 빠짐). <paramref name="Tag"/> = 원소 이름(주문)·<c>패시브</c>, 문 위 글자에 쓴다.
+/// (집는 순간 그 카드가 후보에 없으면 — 만렙 등 — 빠짐). <paramref name="Tag"/> = <c>화염 주문</c>(원소 이름 + 주문)·<c>패시브</c>, 포탈 이름에 원소가 없을 때 후보 이름 앞에 쓴다.
 /// </summary>
 public readonly record struct CardPreview(CardKind Kind, string Id, string Name, IconDef? Icon, string Tag);
 
 /// <summary>
 /// 지금 보여 줄 선택지. 3장 미만일 수 있다. <paramref name="Source"/>(v0.7, 끝 인자 — 기존 호출은 그대로 레벨업)로 자동 조작 <c>PickCard</c> 가 규칙을 고른다.
-/// <paramref name="Reward"/>(v0.9 WP1g — WP6 요청 3): 보상 창(<c>Tome</c>·<c>Shrine</c>)이면 그 보상 정의(건너뛰기 회복 문구·성소 카드 둘째 줄), 레벨업 창은 null.
+/// <paramref name="Reward"/>(v0.9 WP1g — WP6 요청 3): 보상 창(<c>Tome</c>·<c>Shrine</c>)이면 그 보상 정의(건너뛰기 회복 문구·피의 서약 대가 안내), 레벨업 창은 null.
 /// <paramref name="Rerollable"/>(2026-11-18): 재추첨해도 같은 카드뿐이면(강화 창 후보 수 ≤ 카드 수 — 판 초반) 거짓 — 창이 재추첨을 막고 횟수를 쓰지 않는다.
+/// <paramref name="Tag"/>(2026-12-04): 원소 표시 문의 보상 창이면 그 원소(창 제목 <c>화염 마법서</c>).
 /// </summary>
 public sealed record LevelUpOffer(int Level, IReadOnlyList<LevelUpCard> Cards, int RerollsLeft, OfferSource Source = OfferSource.LevelUp, RewardDef? Reward = null,
-                                  bool Rerollable = true);
+                                  bool Rerollable = true, Element? Tag = null);
 
 /// <summary>
 /// 상자 한 칸의 종류. v0.8: <see cref="Temper"/> = 정예 상자의 빈 강화(올릴 것이 없을 때 <c>단련</c> — <c>rules.level_up.temper</c>, 기획 v0.8.1 11.1). v0.7 의 <c>Gold</c> 를 바꿨다.
@@ -75,11 +83,11 @@ public interface IProgression
 
     // ── 문 보상(v0.7, 6.18 — 계약 WP1e, 구현 WP3) ──────────────────────────────
 
-    /// <summary>대기 중인 보상 창 수(마법서·매혹의 성소를 주우면 +1).</summary>
+    /// <summary>대기 중인 보상 창 수(마법서나 피의 서약 금서를 주우면 +1).</summary>
     int PendingRewards { get; }
 
     /// <summary>
-    /// 대기 중인 마법서·매혹의 성소 창(<see cref="LevelUpOffer.Source"/> = Tome·Shrine). 카드 = 무기만, 늘 1장 이상
+    /// 대기 중인 마법서·피의 서약 창(<see cref="LevelUpOffer.Source"/> = Tome·Shrine). 카드 = 무기만, 늘 1장 이상
     /// (v0.8: 줍는 순간 0장이면 대기를 만들지 않고 <c>단련</c> 으로 바로 처리 — 6.18 "0장 보상").
     /// </summary>
     LevelUpOffer RewardOffer();
@@ -107,7 +115,14 @@ public interface IProgression
     /// 문 위 카드 미리 보기(2026-11-18): 마법서 꼴 보상(<c>weapon_cards</c>, 시작 주문 창 제외)이 다음 방 <paramref name="next"/> 에서 낼 수 있는 카드 하나를 뽑는다(카드 난수).
     /// 후보가 없으면 null. 문을 여는 틱에 문마다 한 번 부른다. 기본 구현 = 없음(시험용 가짜 진행).
     /// </summary>
-    CardPreview? PreviewCard(RewardDef reward, RoomPlan next) => null;
+    /// <remarks>2026-12-04 원소 표시 문: <paramref name="tag"/> 가 있으면 그 원소 카드에서 뽑는다(없으면 보통 후보).</remarks>
+    CardPreview? PreviewCard(RewardDef reward, RoomPlan next, Element? tag = null) => null;
+
+    /// <summary>
+    /// 문 위 원소 표시(2026-12-04 보상 문 재편 — gdd 74.4): <c>cards.element_tag</c> 보상(마법서·엘릭서)과 원소의 성소에 붙일 원소. <paramref name="roll"/>·<paramref name="pick"/> = <c>RunSeeds.Element</c>.
+    /// 붙이지 않는 보상·고를 원소가 없으면 null. 문을 여는 틱에 문마다 한 번(미리 보기 전에) 부른다. 기본 구현 = 없음.
+    /// </summary>
+    Element? DoorTag(RewardDef reward, RoomPlan next, float roll, float pick) => null;
 
     /// <summary>
     /// 빌드에 남은 칸 레벨(v0.8 — 로그 <c>ROOM picks_left</c>, 9절): 열린 칸마다 (최대 − 지금), 빈 칸은 최대. 0 이면 만렙.
@@ -154,11 +169,11 @@ public sealed partial class RunStats
     public int GoldSpent { get; set; }
     /// <summary>마신 물약 수(v0.9.1 — 로그 <c>ROOM drunk</c> 의 방 차이, WP3 <c>Drink</c> 가 센다).</summary>
     public int PotionsDrunk { get; set; }
-    /// <summary>순간이동을 쓴 수(보스 묶음 B — 칸을 쓴 누름, 못 함은 세지 않음. 로그 <c>ROOM blinks</c> 의 방 차이·보스 방 시나리오 기록, WP3 <c>HeroBlink</c> 가 센다).</summary>
+    /// <summary>회피 대시에 성공한 횟수. 저장과 방 로그의 blinks 키를 유지한다.</summary>
     public int Blinks { get; set; }
     public int XpCollected { get; set; }
     public float DamageTaken { get; set; }
-    /// <summary>무기 칸별 준 피해 합계(결과 화면). 길이 = <see cref="WeaponSlots.SlotCount"/>(6, v0.8.1 — v0.8 은 4 로 남아 5번째 칸이 범위 밖이었다).</summary>
+    /// <summary>무기 칸별 준 피해 합계. 길이 = <see cref="WeaponSlots.SlotCount"/>. 결과 화면은 교체 전후를 구분하는 <see cref="Spells"/>를 쓴다.</summary>
     public float[] DamageByWeapon { get; set; } = new float[WeaponSlots.SlotCount];
     /// <summary>이 판에 모은 영구 재화(2026-11-15 — 보상 <c>meta_shards</c>). 판이 끝나면(죽어도) 저장 파일에 더한다.</summary>
     public int Shards { get; set; }

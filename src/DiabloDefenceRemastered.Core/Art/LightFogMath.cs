@@ -147,29 +147,49 @@ public static class GateSeals
     }
 
     /// <summary>
-    /// 문 위 이름(7.11): 정예 방 = <c>정예</c>(덤 보상이 있으면 <c>정예 상자 + 이름</c> 꼴), 보스 방 = 보스 이름, 계단 = <c>&lt;다음 액트&gt;로</c>, 그 밖 = 보상 이름.
+    /// 문 위 이름(7.11): 정예 방 = <c>정예</c>(덤 보상이 있으면 <c>정예 · 이름</c> 꼴 — 2026-12-04 문구 정리), 보스 방 = 보스 이름, 계단 = <c>&lt;다음 액트&gt;(으)로</c>(<see cref="KoreanText.To"/>), 그 밖 = 보상 이름.
+    /// 2026-12-04 원소 표시 문이면 보상 이름이 <see cref="TaggedName"/>(<c>화염 마법서</c>·<c>원소의 성소(화염)</c>).
     /// </summary>
     public static string Label(in RoomExit exit)
     {
-        if (exit.Stairs) return exit.NextActName is { Length: > 0 } act ? $"{act}로" : "계단";
-        var reward = exit.Reward?.Name;
+        if (exit.Stairs) return exit.NextActName is { Length: > 0 } act ? KoreanText.To(act) : "계단";
+        var reward = exit.Reward is { } r ? TaggedName(r, exit.Tag) : null;
         return exit.NextKind switch
         {
-            RoomKind.Elite => reward is { Length: > 0 } ? $"정예 상자 + {reward}" : "정예",
+            RoomKind.Elite => reward is { Length: > 0 } ? $"정예 · {reward}" : "정예",
             RoomKind.Boss => exit.NextBoss?.Name is { Length: > 0 } boss ? boss : "보스",
             _ => reward ?? "",
         };
     }
 
     /// <summary>
-    /// 포탈 위 한 줄 설명(2026-11-15 — 보상 <c>desc</c>, 보스방은 <c>보상: 이름</c>(이름 줄이 보스 이름이라), 계단은 없음).
-    /// 2026-11-18 문 위 카드 미리 보기가 있으면 설명 대신 <c>포함: 파이어볼(불)</c>(보스방은 <c>보상: 마법서 · 파이어볼</c>).
+    /// 포탈 보상 설명. 이름에 원소가 들어가면 후보 이름만 남기고, 보스 방은 보상 종류도 함께 알린다.
     /// </summary>
     public static string? Desc(in RoomExit exit) =>
         exit.Stairs ? null
-        : exit.NextKind == RoomKind.Boss ? exit.Reward?.Name is { Length: > 0 } n ? exit.Preview is { } bp ? $"보상: {n} · {bp.Name}" : $"보상: {n}" : null
-        : exit.Preview is { } pv ? $"포함: {pv.Name}({pv.Tag})"
+        : exit.NextKind == RoomKind.Boss && exit.Reward is { Shrine.PickWeapon: > 0, Desc: { Length: > 0 } cost } oath ? $"{oath.Name} · {cost}"
+        : exit.NextKind == RoomKind.Boss ? exit.Reward?.Name is { Length: > 0 } n ? exit.Preview is { } bp ? $"{n} · {bp.Name}" : $"보상 · {n}" : null
+        : exit.Preview is { } pv ? exit.Tag is null ? $"{pv.Tag} · {pv.Name}" : $"{pv.Name} 포함"
+        : exit.Reward?.Shrine is { ElementWeapons: not 0 } es && exit.Tag is { } el ? ElementShrineLine(es, el)
         : exit.Reward?.Desc is { Length: > 0 } d ? d : null;
+
+    /// <summary>원소 이름(<c>화염</c>·<c>냉기</c>·<c>번개</c>·<c>독</c>·<c>비전</c> — 카드 메타 줄과 같은 말).</summary>
+    public static string ElementName(Element element) => Sim.Progression.Build.ElementName(element);
+
+    /// <summary>
+    /// 원소 표시(2026-12-04 — gdd 74.4)를 붙인 보상 이름: 마법서·엘릭서 = <c>화염 마법서</c>, 성소 = <c>원소의 성소(화염)</c>. <paramref name="tag"/> 가 없으면 보상 이름 그대로.
+    /// 문 위 이름과 보상 창 제목이 같이 쓴다.
+    /// </summary>
+    public static string TaggedName(RewardDef reward, Element? tag) =>
+        tag is not { } el ? reward.Name
+        : reward.Kind == RewardKind.Shrine ? $"{reward.Name}({ElementName(el)})"
+        : $"{ElementName(el)} {reward.Name}";
+
+    /// <summary>원소의 성소 한 줄: <c>화염 주문 레벨 +1 · 다른 원소 주문 레벨 -1</c>.</summary>
+    public static string ElementShrineLine(ShrineDef shrine, Element tag) =>
+        $"{ElementName(tag)} 주문 레벨 {Signed(shrine.ElementWeapons)} · 다른 원소 주문 레벨 {Signed(shrine.OtherWeapons)}";
+
+    private static string Signed(int n) => n >= 0 ? $"+{n}" : n.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     /// <summary>층 문구(v0.8 — <c>NextFloor</c> 가 0 이 아니면 <c>▼ n층</c>).</summary>
     public static string? FloorLabel(in RoomExit exit) => exit.NextFloor != 0 ? $"▼ {exit.NextFloor}층" : null;
@@ -210,3 +230,47 @@ public static class GateSeals
 
 /// <summary>봉인 그림 자리(<see cref="GateSeals.Shape"/>): 룬 가운데와 창살 발 자리(월드 px, 문턱을 따라 차례로).</summary>
 public readonly record struct GateSealShape(Vector2 Center, IReadOnlyList<Vector2> Bars);
+
+/// <summary>
+/// 주인공 허리 등불(2026-11-29 사용자 "주인공 허리에 등불이 있다고 생각하고, 광원을 내서 시야를 밝히는 식으로 — 이 광원에 의해 그림자가 생기게").
+/// 주인공 빛(시야 반경 = <c>hero_light.radius</c>)을 발 가운데·높이 0 대신 허리 옆 등불 자리에 둔다 — 셰이더 빛이 높이를 3D 거리로 쓰고(벽은 허리 높이 부근이 가장 밝음),
+/// 유닛 그림자 길이가 바닥 거리 ÷ 높이라 낮은 등불에 길게 눕는다. 그리기 값뿐(시뮬레이션 시야는 그대로 주인공 칸에서).
+/// </summary>
+public static class HeroLantern
+{
+    /// <summary>등불 높이(월드 px — 허리, 몸 키 약 90 의 절반 아래).</summary>
+    public const float Height = 40f;
+    /// <summary>발에서 옆으로 떨어진 거리(바닥 공간 px — 허리에 매단 등불이 몸 옆에).</summary>
+    public const float Side = 10f;
+    /// <summary>방향이 바뀔 때 옆 자리를 따라가는 몫(프레임마다 — 돌 때 빛·그림자가 튀지 않게).</summary>
+    public const float Follow = 0.18f;
+    /// <summary>주인공 발에서 이 안이면 그 몸은 자기 등불 — 다른 유닛처럼 거리로 계산하지 않고 아래 고정 그림자.</summary>
+    public const float SelfRadius = 24f;
+    /// <summary>
+    /// 자기 등불 그림자 길이(몸 그림 높이 배)·진하기(0..1) — 2026-11-29 사용자 "주인공도 내 허리 등불에 의해 그림자". 등불이 몸 바로 옆이라
+    /// 거리 ÷ 높이로는 길이가 0 에 가까워 고정 값으로 등불 반대쪽에 눕힌다(<c>ShaderLight.DrawShadows</c>).
+    /// </summary>
+    public const float SelfShadowLength = 0.8f, SelfShadowAlpha = 0.45f;
+
+    /// <summary>
+    /// 바라보는 방향 <paramref name="facing"/>(화면 방향)의 오른쪽 옆(바닥 공간 직각 → 화면, 세로 ½) 단위 방향. 방향이 없으면 화면 오른쪽.
+    /// </summary>
+    public static Vector2 SideDir(Vector2 facing)
+    {
+        var g = new Vector2(facing.X, facing.Y * 2f);
+        if (g.LengthSquared() < 1e-8f) return new Vector2(1f, 0f);
+        g = Vector2.Normalize(g);
+        var perp = new Vector2(-g.Y, g.X);
+        return new Vector2(perp.X, perp.Y * 0.5f);
+    }
+
+    /// <summary>등불 바닥 자리 = 발 + 옆 방향(<see cref="SideDir"/>, 이미 따라간 값) × <see cref="Side"/>.</summary>
+    public static Vector2 Pos(Vector2 foot, Vector2 sideDir) => foot + sideDir * Side;
+
+    /// <summary>은은한 일렁임(±4% 안 — 두 사인, 프레임 난수 아님).</summary>
+    public static float Flicker(int stageTick)
+    {
+        var t = stageTick * World.Dt;
+        return 1f + 0.025f * MathF.Sin(t * 7.3f) + 0.015f * MathF.Sin(t * 17.9f + 1.3f);
+    }
+}

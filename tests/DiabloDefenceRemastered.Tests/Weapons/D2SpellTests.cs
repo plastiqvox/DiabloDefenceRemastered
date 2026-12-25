@@ -28,6 +28,7 @@ public class D2SpellTests
         var t = CombatKit.World();
         CombatKit.ClearWeapons(t.World);
         t.World.Hero.Weapons[0] = new WeaponSlot { Def = w, Level = 1, MaxedAtTick = -1 };
+        t.HoldSpells();   // 2026-11-29 자동 무기 없음 — 주문 키를 누른 채로(쿨이 끝날 때마다 쏨)
         return t;
     }
 

@@ -123,6 +123,22 @@ public class TestKitTests
     }
 
     [Fact]
+    public void Lighting_EnemyMinLight_FollowsUnitUnlessSet()
+    {
+        LightingState Load(float? enemy) => new TestWorldBuilder()
+            .WithDefs(TestDefs.Basic(10, lighting: new LightingDef { UnitMinLight = 0.6f, EnemyMinLight = enemy, HeroLight = new HeroLightDef { Radius = 420 } }))
+            .Build().World.Lighting;
+        var follows = Load(null);
+        Assert.Equal(0.6f, follows.EnemyMinLight);
+        follows.UnitMinLight = 0.4f;                       // 조명 바꾸기 이벤트가 쓰는 길
+        Assert.Equal(0.4f, follows.EnemyMinLight);
+        var own = Load(0.35f);
+        own.UnitMinLight = 0.4f;
+        Assert.Equal(0.35f, own.EnemyMinLight);
+        Assert.Equal(0f, Load(0f).EnemyMinLight);          // 0 = 끔(없는 것과 다름)
+    }
+
+    [Fact]
     public void Lighting_LoadsPointLights_ResolvedToWorld()
     {
         var lighting = new LightingDef

@@ -34,6 +34,12 @@ public sealed record TilesetDef : IDef
     /// 키 ⊆ 이 타일셋이 이름 붙인 번호(floor·borders·gates·pieces) — SOL 덤프가 되지 않게(13.5-12, R24).
     /// </summary>
     public IReadOnlyDictionary<int, string> Props { get; init; } = new Dictionary<int, string>();
+    /// <summary>
+    /// 그림자 드리우는 물체(2026-11-29 사용자 "던전의 기둥이나 석관 등도 그림자"): 메가타일 번호 — 2D 맵에서 그 안 걷기 막힘 하위 칸의 기둥 그림을 유닛처럼 빛 반대쪽 바닥에 눕힌다
+    /// (<c>ShaderLight.DrawShadows</c>). 시야를 막지 않는 물체(L1 기둥 x·석관 w)만 적는다 — 벽은 빛 막힘 지도가 이미 가린다.
+    /// 3D 방은 이 목록을 쓰지 않는다 — 방 메시 높이 지도(<c>RoomHeightMap</c>)가 벽·기둥·석관을 모두 제 모양대로 가린다. 그림자만 바꾸므로 맵 배치 해시에 넣지 않는다.
+    /// </summary>
+    public IReadOnlyList<int> ShadowCasters { get; init; } = [];
     /// <summary>원본 SOL 과 다르게 둔 칸 중 원작 수정판이 고치는 SOL 오류만(가져오기 도구의 성질 대조가 쓴다).</summary>
     public IReadOnlyList<SolDiffDef> SolKnownDiffs { get; init; } = [];
     /// <summary>기획 이유로 원본과 다르게 둔 칸(이유 필수). <see cref="SolKnownDiffs"/> 와 섞지 않는다. MVP 에는 없다.</summary>

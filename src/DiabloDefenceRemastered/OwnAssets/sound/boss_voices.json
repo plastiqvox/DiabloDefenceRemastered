@@ -1,0 +1,155 @@
+{
+  "format": 1,
+  "files": [
+    {
+      "path": "own/sound/arken_arrival.wav",
+      "samples": 1232630,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/arken_barrage.wav",
+      "samples": 400546,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/arken_challenge.wav",
+      "samples": 552171,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/arken_death.wav",
+      "samples": 996120,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/arken_phase.wav",
+      "samples": 1302895,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/arken_poison.wav",
+      "samples": 393150,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/arken_ritual.wav",
+      "samples": 382056,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/arken_slam.wav",
+      "samples": 215639,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/arken_summon.wav",
+      "samples": 419037,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/arken_sweep.wav",
+      "samples": 356169,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/arken_victory.wav",
+      "samples": 507793,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/arken_wounded.wav",
+      "samples": 433830,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/blackash_arrival.wav",
+      "samples": 714713,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/blackash_challenge.wav",
+      "samples": 370864,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/blackash_death.wav",
+      "samples": 582188,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/blackash_leap.wav",
+      "samples": 249084,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/blackash_phase.wav",
+      "samples": 779185,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/blackash_victory.wav",
+      "samples": 399518,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/blackash_volley.wav",
+      "samples": 202521,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/rotfeast_arrival.wav",
+      "samples": 669458,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/rotfeast_challenge.wav",
+      "samples": 453288,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/rotfeast_death.wav",
+      "samples": 628671,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/rotfeast_devour.wav",
+      "samples": 347243,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/rotfeast_phase.wav",
+      "samples": 653143,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/rotfeast_victory.wav",
+      "samples": 363558,
+      "rate": 44100,
+      "channels": 1
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+<!-- node -e "require('sharp')('tools/UI/hud-minimap.svg').png().toFile('src/DiabloDefenceRemastered/OwnAssets/ui/hud-minimap.png')" -->
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="576" height="320" viewBox="0 0 144 80">
+  <defs>
+    <radialGradient id="smoke" gradientTransform="translate(0 .5) scale(1 .82) translate(0 -.5)">
+      <stop stop-color="#0d0b09" stop-opacity=".57"/><stop offset=".76" stop-color="#100c08" stop-opacity=".68"/>
+      <stop offset="1" stop-color="#050403" stop-opacity=".88"/>
+    </radialGradient>
+    <linearGradient id="edge" x2="0" y2="1">
+      <stop stop-color="#ab8654"/><stop offset=".18" stop-color="#64482b"/><stop offset=".54" stop-color="#403223"/>
+      <stop offset=".84" stop-color="#6d5232"/><stop offset="1" stop-color="#997243"/>
+    </linearGradient>
+    <linearGradient id="brass" x2=".16" y2="1">
+      <stop stop-color="#ffe7ab"/><stop offset=".22" stop-color="#bf9559"/><stop offset=".43" stop-color="#684421"/>
+      <stop offset=".59" stop-color="#d7ad6a"/><stop offset=".81" stop-color="#997044"/><stop offset="1" stop-color="#4f331b"/>
+    </linearGradient>
+    <path id="rim" d="M12 4H132L140 12V68L132 76H12L4 68V12Z"/>
+    <g id="corner">
+      <path d="M3 23V11L11 3H29L15 5L11 8L8 11L5 15Z" fill="url(#brass)" stroke="#0b0704" stroke-width=".6"/>
+      <path d="M3.6 13V11L11 3.5H15Z" fill="#e7c78e" opacity=".65"/>
+      <path d="M6.5 17L7 11L11 7L20 6.5L13 8.4L8.4 13Z" fill="#946839"/>
+      <path d="M7 9L9 7L11 9L9 11Z" fill="#160e06" stroke="#c59f65" stroke-width=".5"/>
+      <path d="M8 9L9 8L10 9L9 10Z" fill="#f5d997"/>
+    </g>
+    <g id="clasp">
+      <path d="M43 4L62 3.2L67 2L71 4L67 6L62 4.8Z M101 4L82 3.2L77 2L73 4L77 6L82 4.8Z" fill="url(#brass)"/>
+      <path d="M66 4L72 .45L78 4L72 7.55Z" fill="url(#brass)" stroke="#130d06" stroke-width=".7"/>
+      <path d="M68 4L72 1.5L76 4L72 6.5Z" fill="#27190d"/>
+      <path d="M69.6 4L72 2.3L74.4 4L72 5.7Z" fill="#ae6527"/>
+      <path d="M69.6 4L72 2.3L74.4 4Z" fill="#ffdf8f"/>
+    </g>
+    <g id="side">
+      <path d="M4 26L5 35L8 40L5 45L4 54L3 45L.7 40L3 35Z" fill="url(#brass)" stroke="#130d06" stroke-width=".6"/>
+      <path d="M2.3 40L4 36L5.7 40L4 44Z" fill="#231507"/>
+      <path d="M3.1 40L4 38L4.9 40L4 42Z" fill="#f3cd89"/>
+    </g>
+  </defs>
+  <use xlink:href="#rim" fill="url(#smoke)" stroke="#080503" stroke-width="2.1"/>
+  <use xlink:href="#rim" fill="none" stroke="url(#edge)" stroke-width=".72"/>
+  <path d="M13 6H131L138 13V67L131 74H13L6 67V13Z" fill="none" stroke="#9d794b" stroke-opacity=".45" stroke-width=".4"/>
+  <use xlink:href="#corner"/><use xlink:href="#corner" transform="translate(144) scale(-1 1)"/>
+  <use xlink:href="#corner" transform="translate(0 80) scale(1 -1)"/><use xlink:href="#corner" transform="translate(144 80) scale(-1 -1)"/>
+  <use xlink:href="#clasp"/><use xlink:href="#clasp" transform="translate(0 80) scale(1 -1)"/>
+  <use xlink:href="#side"/><use xlink:href="#side" transform="translate(144) scale(-1 1)"/>
+</svg>

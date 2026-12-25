@@ -1,23 +1,26 @@
-// 차지드 볼트 — 키 주문(2026-11-17, 그전엔 자동 발사). 잡은 적 쪽으로 여러 갈래로 퍼지는 작은 전기(패턴 fan, 무료). 그림 miniltng(매직 미사일과 같은 원작 그림).
+// 2026-12-06 스킬 아이콘을 자체 제작 고딕 원화로 교체. 아래 원작 아이콘 출처 설명은 교체 전 기록이다.
+// 차지드 볼트 — 여러 발의 푸른 전기가 제각각 지면을 기어가며 퍼진다(패턴 charged_bolt). miniltng은 재질 누락 시 폴백.
 // 2026-11-15 사용자 관찰 "차지드 볼트가 너무 셈, 액티브 스킬급": 피해 7~16 → 5~11, 발 3~7 → 3~6, 쿨 1.4~0.9 → 1.6~1.2, 관통 2 → 1. 초당(다 맞으면) Lv1 15 → 9·Lv8 124 → 55(매직 미사일 8·103)
 {
   "weapons": [
-    // 2026-11-17 사용자 결정 "키 주문으로": 마나 8(키 주문 중 가장 쌈)·쿨 0.8·발 6~10·피해 7~16, 잡은 대상(locked) 쪽 부채. 자동 시절 값은 위 줄
-    { "id": "charged_bolt", "circle": 1, "element": "lightning", "name": "차지드 볼트", "icon": { "sprite": "icon_charged_bolt" }, "cast_clip": "cast_lightning", "active": true, "mana_cost": 8, "cast_time": 0.15,
-      "pattern": "fan", "targeting": { "type": "locked", "radius": 480 }, "projectile": "pj_charged_bolt",
+    // 2026-11-17 키 주문 전환 당시: 마나 8·쿨 0.8·발 6~10·피해 7~16. 자동 시절 값은 위 줄.
+    // 2026-11-30 사용자 "차지드 볼트를 1렙 전기 마법으로": 서클 1로 두어 시작 마법서 후보에 포함한다.
+    // 4~7발이 각자 최대 68°까지 휜다. 초반 사각을 줄이고 4레벨부터 두 번째 적까지 관통한다.
+    { "id": "charged_bolt", "circle": 1, "element": "lightning", "name": "차지드 볼트", "icon": {"sprite": "skill_icon_charged_bolt"}, "cast_clip": "cast_lightning", "mana_cost": 8, "cast_time": 0.2,
+      "pattern": "charged_bolt", "targeting": { "type": "locked", "radius": 480 }, "projectile": "pj_charged_bolt",
       "max_level": 8,
-      "base": { "speed": 240, "range": 300, "knockback": 10 },
+      "base": { "speed": 240, "range": 300, "knockback": 10, "wander_angle": 68 },
       "levels": {
-        "damage":   [7, 8, 9, 10, 12, 13, 14, 16],
+        "damage":   [12, 13, 14, 16, 18, 20, 22, 24],
         "cooldown": [0.8, 0.8, 0.8, 0.8, 0.8, 0.8, 0.8, 0.8],
-        "count":    [6, 6, 7, 7, 8, 8, 9, 10],
-        "pierce":   [1, 1, 1, 1, 1, 1, 1, 1],
-        "spread":   [50, 50, 60, 60, 70, 70, 80, 80] } }
+        "count":    [4, 4, 5, 5, 6, 6, 6, 7],
+        "pierce":   [1, 1, 1, 2, 2, 2, 2, 3],
+        "spread":   [40, 40, 46, 46, 54, 54, 60, 60] } }
   ],
   "projectiles": [
-    { "id": "pj_charged_bolt", "sprite": "miniltng", "scale": 0.6, "blend": "additive",
+    { "id": "pj_charged_bolt", "sprite": "miniltng", "scale": 0.6, "tint": [135, 200, 255], "blend": "additive",
       "radius": 6, "turn_rate": 0, "range": 300, "blocked_by_obstacles": true, "pierce": 1,
-      "hit_effect": "fx_bolt_hit",
-      "light": { "fx": "none", "color": [140, 170, 255], "radius": 70, "intensity": 0.5, "height": 30 } }
+      "hit_effect": "fx_lightning_arc_hit",
+      "light": { "fx": "none", "color": [65, 145, 255], "radius": 62, "intensity": 0.95, "height": 9 } }
   ]
 }

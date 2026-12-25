@@ -23,6 +23,52 @@ public sealed class EnemyBehaviorTests(ITestOutputHelper output)
 
     // ── self_destruct ──────────────────────────────────────────────
 
+    [Fact]
+    public void Burning_dead_still_explodes_but_cannot_hit_through_cover()
+    {
+        var t = World(Sim.Wp4Data.Defs, presentation: true);
+        var e = Spawn(t, "burning_dead", t.Hero.Pos + new Vector2(t.Hero.Radius + 12f, 0f), source: SpawnSource.Escort);
+        for (int i = 0; i < 10 && !e.Igniting; i++) t.Step();
+        Assert.True(e.Igniting);
+        float hp = t.Hero.Hp;
+        var id = e.Id;
+        t.World.Nav = new Combat.WallNav(t.World.Nav, (e.Pos.X + t.Hero.Pos.X) / 2);
+        t.Step(60);
+        Assert.False(t.World.Enemies.TryGet(id, out _));
+        Assert.Equal(hp, t.Hero.Hp);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void BurningDead_WindupFollowsFuse_AndOnlyCompletedFuseBursts(bool killed)
+    {
+        var t = World(Sim.Wp4Data.Defs, presentation: true);
+        var e = Spawn(t, "burning_dead", t.Hero.Pos + new Vector2(t.Hero.Radius + 12f, 0f), source: SpawnSource.Escort);
+        for (var i = 0; i < 10 && !e.Igniting; i++) t.Step();
+        Assert.True(e.Igniting && e.Visual.ForceShown);
+        Assert.True(e.FinalScale < t.World.Defs.Enemies.Get("skeleton").Scale);
+        Assert.Equal(12f, e.Radius); // 작은 체구로도 기존 거리에서 점화한다.
+        Assert.Equal("burning_dead_walk", e.CurrentSprites.Clips.Walk!.Sprite.Id);
+        Assert.Equal("burning_dead_ignite", e.CurrentSprites.Clips.Attack!.Sprite.Id);
+        Assert.Equal(ClipKind.Attack, e.Anim.Clip);
+        Assert.False(e.Anim.Loop);
+        var start = e.Pos;
+        var startTick = t.World.Tick;
+        t.Step(18);
+        Assert.Equal(start, e.Pos);
+        Assert.InRange(e.Visual.Ignition, 0.49f, 0.51f);
+        Assert.Equal(0.3f, e.Anim.Time, 4);   // 0.6초 점화 동작의 절반
+        if (killed) Kill(e);
+        t.Step(22);
+        var effect = Assert.Single(t.World.Presentation.Effects.AsSpan().ToArray(),
+            fx => fx.Def.Id is "fx_burning_dead_burst" or "fx_spark");
+        if (!killed) Assert.InRange(effect.Tick - startTick, 35, 36);
+        Assert.Equal(killed ? "fx_spark" : "fx_burning_dead_burst", effect.Def.Id);
+        Assert.Equal(killed ? 0f : 60f, effect.Radius);
+        Assert.Equal(start, effect.Pos);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

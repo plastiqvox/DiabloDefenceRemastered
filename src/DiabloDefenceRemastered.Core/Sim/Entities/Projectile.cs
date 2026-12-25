@@ -27,6 +27,8 @@ public sealed partial class Projectile : IEntity
     public EntityId Owner;
     /// <summary>주인공 무기 칸. 적 투사체면 -1.</summary>
     public sbyte WeaponSlot;
+    /// <summary>표시 전용. 비행 도중 주문을 강화하거나 교체해도 발사 당시 모양을 유지한다.</summary>
+    public int VisualLevel;
     public int SpawnTick;
 
     /// <summary>진행 비율 [0, 1].</summary>
@@ -45,6 +47,7 @@ public sealed partial class Projectile : IEntity
         Age = TimeLeft = Duration = 0f;
         Owner = EntityId.None;
         WeaponSlot = -1;
+        VisualLevel = 1;
         SpawnTick = 0;
         ResetCombat();
     }

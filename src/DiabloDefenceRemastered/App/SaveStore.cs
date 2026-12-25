@@ -44,10 +44,21 @@ public sealed class SaveStore : ISaveService
                 ShowMinimap = s.ShowMinimap,
                 ShowDamageNumbers = s.ShowDamageNumbers,
                 RemasterSprites = s.RemasterSprites,
+                SeeThroughWalls = s.SeeThroughWalls,
+                AmbientOcclusion = s.AmbientOcclusion,
+                SoftShadows = s.SoftShadows,
+                Vsync = s.Vsync,
+                FrameLimit = s.FrameLimit,
+                Brightness = s.Brightness,
+                Bloom = s.Bloom,
+                TiltShift = s.TiltShift,
+                Fxaa = s.Fxaa,
+                FilmGrain = s.FilmGrain,
                 Resolution = s.Resolution,
                 MasterVolume = s.MasterVolume,
                 SfxVolume = s.SfxVolume,
                 MusicVolume = s.MusicVolume,
+                VoiceVolume = s.VoiceVolume,
             };
         }
     }
@@ -62,10 +73,21 @@ public sealed class SaveStore : ISaveService
         ShowMinimap = settings.ShowMinimap,
         ShowDamageNumbers = settings.ShowDamageNumbers,
         RemasterSprites = settings.RemasterSprites,
+        SeeThroughWalls = settings.SeeThroughWalls,
+        AmbientOcclusion = settings.AmbientOcclusion,
+        SoftShadows = settings.SoftShadows,
+        Vsync = settings.Vsync,
+        FrameLimit = settings.FrameLimit,
+        Brightness = settings.Brightness,
+        Bloom = settings.Bloom,
+        TiltShift = settings.TiltShift,
+        Fxaa = settings.Fxaa,
+        FilmGrain = settings.FilmGrain,
         Resolution = settings.Resolution,
         MasterVolume = settings.MasterVolume,
         SfxVolume = settings.SfxVolume,
         MusicVolume = settings.MusicVolume,
+        VoiceVolume = settings.VoiceVolume,
     });
 
     public void RecordResult(RunResult result) => _book.RecordResult(new RunResultData(
@@ -79,7 +101,11 @@ public sealed class SaveStore : ISaveService
     public IReadOnlyDictionary<string, int> MetaRanks => _book.MetaRanks;
     public void AddMetaShards(int amount) => _book.AddMetaShards(amount);
     public void SetMeta(IReadOnlyDictionary<string, int> ranks, int shards) => _book.SetMeta(ranks, shards);
-    public RunEndSaved RecordRunEnd(int shards, string? clearedActId) => _book.RecordRunEnd(shards, clearedActId);
+    public IReadOnlyCollection<string> Milestones => _book.Milestones;
+    public WeaponDef[] PendingSpells => _book.PendingSpells;
+    public bool ChooseSpell(string id) => _book.ChooseSpell(id);
+    public bool ResetProgression() => _book.ResetProgression();
+    public RunEndSaved RecordRunEnd(int shards, string? clearedActId, IReadOnlyList<string>? milestones = null) => _book.RecordRunEnd(shards, clearedActId, milestones);
 
     public RunRecord? BestRecord(string startActId, string heroClassId) =>
         _book.BestRecord(startActId, heroClassId) is { } r ? new RunRecord(r.BestDepth, r.Victory, r.BestTime, r.Level, r.Kills) : null;

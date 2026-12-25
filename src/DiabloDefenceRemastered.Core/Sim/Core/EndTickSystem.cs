@@ -14,6 +14,8 @@ public sealed class EndTickSystem : ISimSystem
 
     public void Tick(World world)
     {
+        if (world.Outcome == RunOutcome.Running && world.Room?.Phase is RoomPhase.Survive or RoomPhase.Cleanup)
+            world.RunStats.TrackCombatTick(world.Events.Current.HeroDamaged);
         UpdateOutcome(world);
         UpdateChoice(world);
 

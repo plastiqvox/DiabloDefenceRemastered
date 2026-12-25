@@ -113,10 +113,16 @@ public interface IHeroCarry
 /// <param name="Shop">v0.9: 상인 방이면 상인 ID(로그 <c>shop</c>), 아니면 null.</param>
 /// <param name="Potions">v0.9.1: 들어올 때 물약 칸의 물약 수(로그 <c>potions</c>).</param>
 /// <param name="Drunk">v0.9.1: 이 방에서 마신 물약 수(로그 <c>drunk</c> — <c>RunStats.PotionsDrunk</c> 의 방 차이).</param>
+/// <param name="Kills">이 방에서 처치한 적 수.</param>
+/// <param name="DamageTaken">이 방에서 받은 피해.</param>
+/// <param name="HpOut">종료 시 체력. 이전 저장에서 기록하지 않은 방은 −1.</param>
+/// <param name="CombatTicks">생존과 정리 단계에서 보낸 틱 수.</param>
+/// <param name="RewardCollected">방 보상을 수령했거나 회복 문 효과가 적용됨.</param>
 public readonly record struct RoomRecord(int Act, int Number, string MapId, string GateIn, string? RewardId, string? Door,
                                          int ClearTick, int CleanupTicks, int Ticks, int Level,
                                          bool Mirrored = false, int BossClockTicks = -1, int PicksLeft = -1,
-                                         float HpIn = -1f, int GoldSpent = 0, string? Shop = null, int Potions = 0, int Drunk = 0);
+                                         float HpIn = -1f, int GoldSpent = 0, string? Shop = null, int Potions = 0, int Drunk = 0,
+                                         int Kills = 0, float DamageTaken = 0, float HpOut = -1f, int CombatTicks = 0, bool RewardCollected = false);
 
 /// <summary>
 /// 판 상태 (v0.7, 설계서 3.6 — 판 수명). 방 월드마다 <c>World.Run</c> 이 이것을 가리킨다. 쓰기는 <see cref="RunSession"/> 뿐(방 사이에서만).
@@ -159,6 +165,10 @@ public sealed class RunState
     public RewardDef? NextReward { get; internal set; }
     /// <summary>앞 방에서 고른 문 위의 카드 미리 보기(2026-11-18 — 다음 방의 <c>RoomState.Preview</c>). 계단 저장에는 넣지 않는다(계단 문은 보상이 없음).</summary>
     public CardPreview? NextPreview { get; internal set; }
+    /// <summary>앞 방에서 고른 문이 위험 문이었다(2026-12-03 — 다음 방 <c>RoomState.Risk</c>). 계단 문은 위험 문이 아니라 계단 저장에는 넣지 않는다.</summary>
+    public bool NextRisk { get; internal set; }
+    /// <summary>앞 방에서 고른 문의 원소 표시(2026-12-04 — 다음 방 <c>RoomState.Tag</c>). 계단 문은 보상이 없어 계단 저장에는 넣지 않는다.</summary>
+    public Element? NextTag { get; internal set; }
 
     // ── v0.9 문 보상 뽑기·상인(6.19 — 쓰기 RunSession, 읽기 RoomFlow 문 열기 RewardDraw) ──
 

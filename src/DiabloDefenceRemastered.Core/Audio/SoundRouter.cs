@@ -24,6 +24,11 @@ public sealed class SoundRouter(GameDefs defs)
     /// <summary>보스 대사 분류 — 고르면 음악을 줄인다(<c>voice_duck</c>).</summary>
     public const string BossVoiceCategory = "boss_voice";
 
+    public const string MordenMusic = "morden_battle";
+    public const string IsellaMusic = "isella_battle";
+    public const string ArkenArrivalMusic = "arken_arrival";
+    public const string ArkenPhaseMusic = "arken_phase";
+
     /// <summary><see cref="TryUi"/> 의 보상 소리 키 머리(<c>rewards.&lt;보상 ID&gt;.open</c> / <c>.collect</c>).</summary>
     public const string RewardKeyPrefix = "rewards.";
 
@@ -35,10 +40,12 @@ public sealed class SoundRouter(GameDefs defs)
     /// 버퍼 하나의 소리를 요청으로 바꿔 <paramref name="mixer"/> 에 넣는다. 순서: 신호 → 이펙트 → 시체(같은 분류·같은 틱 안의 들어온 순서).
     /// <paramref name="world"/> = 이 버퍼를 만든 월드(직업·투사체 쏜 적의 등급을 본다). 버퍼는 비우지 않는다(부르는 쪽이 Clear).
     /// </summary>
-    public void Route(PresentationBuffer buffer, World world, SoundMixer mixer)
+    public void Route(PresentationBuffer buffer, World world, SoundMixer mixer, bool skipBossVoices = false)
     {
         foreach (ref readonly var cue in buffer.Cues.AsSpan())
         {
+            if (skipBossVoices && cue.Kind is CueKind.BossArrived or CueKind.BossPhase) continue;
+            if (cue.Kind == CueKind.BurningFuse && world.Enemies.Get(cue.Source) is not { Igniting: true, Dead: false }) continue;
             if (TryCue(cue, world, out var r)) mixer.Request(r);
             if (TryEquip(cue, out var equip)) mixer.Request(equip);   // 상인에게 산 장비: 금화 소리에 더해 끼우는 소리(기획 12.8)
         }
@@ -60,24 +67,73 @@ public sealed class SoundRouter(GameDefs defs)
 
         switch (cue.Kind)
         {
+            case CueKind.KnifeDraw: sound = Ui(UiKeys.KnifeDraw); break;
+            case CueKind.WallCrash: sound = Ui(UiKeys.WallCrash); break;
+            case CueKind.RallyCry: sound = Ui(UiKeys.RallyCry); break;
+            case CueKind.BellyRupture: sound = Ui(UiKeys.BellyRupture); break;
+            case CueKind.TendrilSever: sound = Ui(UiKeys.TendrilSever); break;
+            case CueKind.TendrilHit: sound = Ui(UiKeys.TendrilHit); break;
+            case CueKind.BurningFuse: sound = Ui(UiKeys.BurningFuse); break;
+            case CueKind.GuardBlock: sound = Ui(UiKeys.GuardBlock); break;
+            case CueKind.ZombieGrab: sound = Ui(UiKeys.ZombieGrab); break;
+            case CueKind.GraveFlight: sound = Ui(UiKeys.GraveFlight); break;
+            case CueKind.LancePass: sound = Ui(UiKeys.LancePass); break;
+            case CueKind.DevourHeal: sound = Ui(UiKeys.DevourHeal); break;
+            case CueKind.DeathDefiance: sound = Ui(UiKeys.DeathDefiance); break;
+            case CueKind.ArkenEye: sound = Ui(UiKeys.ArkenEye); break;
+            case CueKind.LarvaSpawn: sound = Ui(UiKeys.LarvaSpawn); break;
+            case CueKind.EggLanded: sound = Ui(UiKeys.EggLand); break;
+            case CueKind.EggHatched: sound = Ui(UiKeys.EggHatch); break;
+            case CueKind.EggHit: sound = Ui(UiKeys.EggHit); break;
+            case CueKind.EggBurst: sound = Ui(UiKeys.EggBurst); break;
+            case CueKind.ShieldHold: sound = Ui(UiKeys.ShieldHold); break;
+            case CueKind.ShieldShatter: sound = Ui(UiKeys.ShieldShatter); break;
+            case CueKind.Parry: sound = Ui(UiKeys.Parry); break;
+            case CueKind.LavaIgnition: sound = Ui(UiKeys.LavaIgnition); break;
+            case CueKind.WallArc: sound = Ui(UiKeys.WallArc); break;
+            case CueKind.MorgDoor: sound = Ui(UiKeys.MorgDoor); break;
+            case CueKind.SwampRise: sound = Ui(UiKeys.SwampRise); break;
+            case CueKind.SwampStep: sound = Ui(UiKeys.SwampStep); break;
+            case CueKind.RallyArmor: sound = Ui(UiKeys.RallyArmor); break;
+            case CueKind.IsellaDraw: sound = Ui(UiKeys.IsellaDraw); break;
+            case CueKind.IsellaLock: sound = Ui(UiKeys.IsellaLock); break;
+            case CueKind.GhoulPounce: sound = Ui(UiKeys.GhoulPounce); break;
+            case CueKind.GuardBreak: sound = Ui(UiKeys.GuardBreak); break;
+            case CueKind.TendrilSweep: sound = Ui(UiKeys.TendrilSweep); break;
+            case CueKind.TendrilSnap: sound = Ui(UiKeys.TendrilSnap); break;
+            case CueKind.StaffArc: sound = Ui(UiKeys.StaffArc); break;
+            case CueKind.VeilVanish: sound = Ui(UiKeys.VeilVanish); break;
+            case CueKind.VeilReturn: sound = Ui(UiKeys.VeilReturn); break;
+            case CueKind.JudgmentDraw: sound = Ui(UiKeys.JudgmentDraw); break;
             case CueKind.WeaponFired:
                 if (cue.Subject is WeaponDef w && b.Weapons.TryGetValue(w.Id, out var wf)) sound = Resolve(wf.Fire);
                 break;
             case CueKind.EnemyAttack:
             case CueKind.EnemySpecial:
             case CueKind.EnemyHit:
+            case CueKind.EnemyToppled:
                 if (cue.Subject is EnemyDef e)
                 {
                     var role = cue.Kind switch
                     {
                         CueKind.EnemyAttack => UnitRole.Attack,
                         CueKind.EnemySpecial => UnitRole.Special,
+                        CueKind.EnemyToppled => UnitRole.Death,
                         _ => UnitRole.Hit,
                     };
                     sound = EnemySound(e, role);
                     if (e.Rank != DefRank.Normal) category = BossCategory;
                     else if (role == UnitRole.Hit) limit = SoundLimit.MonsterHit;
                 }
+                break;
+            case CueKind.ProjectileLanded:
+                if (cue.Subject is EffectDef impact && b.Effects.TryGetValue(impact.Id, out var landing))
+                    sound = Resolve(landing);
+                break;
+            case CueKind.ProjectileReleased:
+            case CueKind.ProjectileBounced:
+                if (cue.Subject is ProjectileDef shot && b.Projectiles.TryGetValue(shot.Id, out var sounds))
+                    sound = Resolve(cue.Kind == CueKind.ProjectileReleased ? sounds.Fire : sounds.Bounce);
                 break;
             case CueKind.EnemyShot:
                 if (cue.Subject is ProjectileDef p && b.Projectiles.TryGetValue(p.Id, out var pf))
@@ -93,14 +149,30 @@ public sealed class SoundRouter(GameDefs defs)
                 break;
             case CueKind.PickupCollected:
             case CueKind.PickupDropped:
+            case CueKind.PotionFalling:
+            case CueKind.PickupLanded:
                 // 보물 상자를 열면 책(보상 Drop 획득물)의 PickupDropped 와 ChestDrop 이 같은 틱에 둘 다 난다(WP3 단계 2) — 책 떨어짐은 ChestDrop(ui.chest_drop) 하나로 낸다
                 if (cue.Kind == CueKind.PickupDropped && cue.Subject is PickupDef dropped && IsRewardDrop(dropped)) break;
                 if (cue.Subject is PickupDef pk && b.Pickups.TryGetValue(pk.Id, out var ps))
-                    sound = Resolve(cue.Kind == CueKind.PickupCollected ? ps.Collect : ps.Drop);
+                    sound = Resolve(cue.Kind switch
+                    {
+                        CueKind.PickupDropped => ps.Drop,
+                        CueKind.PotionFalling => ps.Fall,
+                        CueKind.PickupLanded => ps.Land,
+                        _ => ps.Collect,
+                    });
                 break;
             case CueKind.BossArrived:
             case CueKind.BossPhase:
-                if (cue.Subject is EnemyDef boss && b.Enemies.TryGetValue(boss.Id, out var bs)) sound = Resolve(bs.Voice);
+                if (cue.Subject is EnemyDef boss && b.Enemies.TryGetValue(boss.Id, out var bs))
+                {
+                    // 낮은 체력으로 바로 시작하면 입장 직후 첫 음절에서 전환 대사로 잘린다.
+                    if (cue.Kind == CueKind.BossArrived && bs.PhaseVoice is not null &&
+                        StartsInPhaseTwo(boss, world?.Options.BossHp))
+                        break;
+                    sound = Resolve(cue.Kind == CueKind.BossPhase ? bs.PhaseVoice ?? bs.Voice : bs.Voice);
+                    if (sound?.Subtitles is not null || sound?.Captions.Count > 0) pos = null; // 화면 밖 입구에서도 대사를 중앙에서 들려준다.
+                }
                 break;
             case CueKind.RewardCollected:
                 if (cue.Subject is RewardDef rw && b.Rewards.TryGetValue(rw.Id, out var rs)) sound = Resolve(rs.Collect);
@@ -146,7 +218,7 @@ public sealed class SoundRouter(GameDefs defs)
             case CueKind.ChestDrop:
                 if (cue.Subject is RewardDef) sound = Ui(UiKeys.ChestDrop);
                 break;
-            // 보스 묶음 B(6.20 ⑲): 순간이동 도착 = ui.blink(원작 holybolt 빌림), 자리 없음(UI 소리 — 주인공 소리라 화면 어디서나 같은 크기). BlinkDenied 는 연결하지 않는다(무음 — HUD 만)
+            // 대시 시작은 한 번만 재생한다. 스태미나가 모자라면 HUD에서만 알린다.
             case CueKind.Blink:
                 sound = Ui(UiKeys.Blink);
                 pos = null;
@@ -154,7 +226,14 @@ public sealed class SoundRouter(GameDefs defs)
         }
 
         if (sound is null) return false;
-        request = new SoundRequest(sound, cue.Tick, pos, category, limit);
+        var source = cue.Kind switch
+        {
+            CueKind.WeaponFired or CueKind.ShieldHold or CueKind.ShieldShatter or CueKind.Parry or CueKind.HeroHurt or CueKind.HeroDied or CueKind.DeathDefiance => EntityId.Hero,
+            CueKind.ProjectileLanded => default,   // 쏜 쪽이 아니라 떨어진 자리에서 난다
+            _ => cue.Source.IsHero ? default : cue.Source,
+        };
+        request = new SoundRequest(sound, cue.Tick, pos, category, limit,
+            Fuse: cue.Kind == CueKind.BurningFuse ? cue.Source : default, Source: source);
         return true;
     }
 
@@ -189,11 +268,15 @@ public sealed class SoundRouter(GameDefs defs)
         return null;
     }
 
-    /// <summary>이펙트 → <c>effects.&lt;id&gt;</c>(무기 맞음·폭발·웅덩이 — 분류는 소리 정의).</summary>
+    /// <summary>투사체별 적중음을 우선하고 없으면 공통 이펙트 소리를 쓴다.</summary>
     public bool TryEffect(in FxEvent fx, out SoundRequest request)
     {
         request = default;
-        if (fx.Def is null || !Bindings.Effects.TryGetValue(fx.Def.Id, out var r) || Resolve(r) is not { } sound) return false;
+        if (fx.Def is null) return false;
+        var sound = fx.ProjectileId is { } id && Bindings.Projectiles.TryGetValue(id, out var projectile)
+            ? Resolve(projectile.Impact) : null;
+        if (sound is null && Bindings.Effects.TryGetValue(fx.Def.Id, out var r)) sound = Resolve(r);
+        if (sound is null) return false;
         request = new SoundRequest(sound, fx.Tick, fx.Pos);
         return true;
     }
@@ -202,6 +285,13 @@ public sealed class SoundRouter(GameDefs defs)
     public bool TryCorpse(in CorpseSpawned corpse, out SoundRequest request)
     {
         request = default;
+        // 깨져 죽음(2026-12-01 — 얼어 죽거나 블리자드로 죽음): 몬스터 죽음 소리 대신 디아2 얼음 깨지는 소리(ui.enemy_shatter)
+        if (corpse.Mark == DeathMark.Shatter && corpse.Enemy is { } frozen && Bindings.Ui.TryGetValue(UiKeys.EnemyShatter, out var shatter))
+        {
+            request = new SoundRequest(shatter.Def, corpse.Tick, corpse.Pos, null, SoundLimit.MonsterDeath, frozen.Id);
+            return true;
+        }
+        if (corpse.Egg) return false;   // 터진 알은 EggBurst 가 소리를 낸다
         if (corpse.Enemy is not { } e || EnemySound(e, UnitRole.Death) is not { } sound) return false;
         request = e.Rank != DefRank.Normal
             ? new SoundRequest(sound, corpse.Tick, corpse.Pos, BossCategory)
@@ -234,7 +324,24 @@ public sealed class SoundRouter(GameDefs defs)
         return true;
     }
 
-    /// <summary>음악 키(<c>title</c> 또는 스테이지 ID) → 곡. 없으면 null.</summary>
+    private static bool StartsInPhaseTwo(EnemyDef boss, float? hp) =>
+        boss.Phases is [{ Voice: true } first, ..] && hp < first.HpBelow;
+
+    /// <summary>대사 재생 여부와 무관하게 등장·전환 신호로 전용곡을 바꾼다. 중간 보스는 페이즈 전환에도 같은 곡을 이어 튼다.</summary>
+    public static string? BossMusicKey(in CueEvent cue, float? startingHp)
+    {
+        if (cue.Subject is not EnemyDef boss) return null;
+        return (boss.Id, cue.Kind) switch
+        {
+            ("rotfeast", CueKind.BossArrived) => MordenMusic,
+            ("blackash", CueKind.BossArrived) => IsellaMusic,
+            ("skeleton_king", CueKind.BossArrived) when !StartsInPhaseTwo(boss, startingHp) => ArkenArrivalMusic,
+            ("skeleton_king", CueKind.BossArrived or CueKind.BossPhase) => ArkenPhaseMusic,
+            _ => null,
+        };
+    }
+
+    /// <summary>음악 키(타이틀·스테이지·보스 전투) → 곡. 없으면 null.</summary>
     public MusicDef? Music(string key) =>
         Bindings.Music.TryGetValue(key, out var r) ? r.IsBound ? r.Def : defs.Music.TryGet(r.Id, out var m) ? m : null : null;
 
@@ -307,8 +414,84 @@ public static class UiKeys
     public const string ShopDenied = "shop_denied";
     /// <summary>보물 상자가 열려 책이 떨어짐(v0.9.1 <c>ChestDrop</c>).</summary>
     public const string ChestDrop = "chest_drop";
-    /// <summary>순간이동 도착(보스 묶음 B <c>CueKind.Blink</c> — 원작 순간이동 소리는 다음 가져오기 때, 지금은 <c>holybolt</c> 빌림).</summary>
+    /// <summary>회피 대시 시작.</summary>
     public const string Blink = "blink";
+    /// <summary>적이 깨져 죽음(시체 <c>DeathMark.Shatter</c> — 2026-12-01 디아2 shatter). 몬스터 죽음 소리 대신.</summary>
+    public const string EnemyShatter = "enemy_shatter";
+    /// <summary>블리자드 얼음 조각이 바닥에 닿음(그림 쪽 시간표, 자리 있음).</summary>
+    public const string BlizzardImpact = "blizzard_impact";
+    /// <summary>먹구름 벼락이 침(토네이도·볼텍스 — 그림 쪽 시간표, 2026-12-06 디아2 천둥, 자리 있음).</summary>
+    public const string StormStrike = "storm_strike";
+    public const string BreathLight = "breath_light";
+    public const string BreathHard = "breath_hard";
+    public const string KnifeDraw = "knife_draw";
+    public const string WallCrash = "wall_crash";
+    public const string RallyCry = "rally_cry";
+    public const string BellyRupture = "belly_rupture";
+    public const string TendrilSever = "tendril_sever";
+    public const string TendrilHit = "tendril_hit";
+    public const string BurningStep = "burning_step";
+    public const string BurningFuse = "burning_fuse";
+    public const string GuardBlock = "guard_block";
+    public const string ZombieGrab = "zombie_grab";
+    public const string GraveFlight = "grave_flight";
+    public const string LancePass = "lance_pass";
+    public const string DevourHeal = "devour_heal";
+    public const string DeathDefiance = "death_defiance";
+    public const string ArkenShift = "arken_shift";
+    public const string TendrilPulse = "tendril_pulse";
+    public const string ArkenEye = "arken_eye";
+    public const string VenomSlosh = "venom_slosh";
+    public const string LarvaSpawn = "larva_spawn";
+    public const string LarvaCrawl = "larva_crawl";
+    public const string EggLand = "egg_land";
+    public const string EggHatch = "egg_hatch";
+    public const string EggHit = "egg_hit";
+    public const string EggBurst = "egg_burst";
+    /// <summary>방패(2026-12-24): 얼음이 한 번 막음·다 막고 터짐·번개로 받아침.</summary>
+    public const string ShieldHold = "shield_hold", ShieldShatter = "shield_shatter", Parry = "parry";
+    public const string GraveChain = "grave_chain";
+    public const string BrideWeep = "bride_weep";
+    public const string LavaIgnition = "lava_ignition";
+    public const string WallArc = "wall_arc";
+    public const string MorgDoor = "morg_door";
+    /// <summary>모르덴의 돌진길에서 독늪이 솟음 · 독늪을 첨벙 디딤.</summary>
+    public const string SwampRise = "swamp_rise";
+    public const string SwampStep = "swamp_step";
+    public const string RallyArmor = "rally_armor";
+    public const string IsellaDraw = "isella_draw";
+    public const string IsellaLock = "isella_lock";
+    /// <summary>구울 돌진: 웅크리며 으르렁(<see cref="CueKind.GhoulPounce"/>) · 네 발로 달리는 맨발 · 뛰어오르며 포효(뒤의 둘은 <see cref="CreatureSounds"/>).</summary>
+    public const string GhoulPounce = "ghoul_pounce";
+    public const string GhoulStep = "ghoul_step";
+    public const string GhoulLeap = "ghoul_leap";
+    public const string GuardBreak = "guard_break";
+    public const string TendrilSweep = "arken_tendril_sweep";
+    public const string TendrilSnap = "arken_snap";
+    /// <summary>아르켄의 지팡이 궤적이 붉은 날로 뻗어 휘둘림(1페이즈).</summary>
+    public const string StaffArc = "arken_arc";
+    public const string VeilVanish = "bride_veil";
+    public const string VeilReturn = "bride_step";
+    public const string JudgmentDraw = "judgment_draw";
+    public const string CryptDrip = "crypt_drip";
+    public const string TorchLow = "torch_low";
+    public const string CoffinKnock = "coffin_knock";
+    public const string BoneStep = "bone_step";
+    public const string ShardGain = "shard_gain";
+    public const string PassiveSeal = "passive_seal";
+    public const string StepLight = "step_light";
+    public const string StepMedium = "step_medium";
+    public const string StepHeavy = "step_heavy";
+    public const string StepWater = "step_water";
+    /// <summary>촛불 주술진 촛불 하나가 붙음 · 다 켜져 버프가 걸림 · 저주 불이 걸림(2026-12-06 — 그림 쪽이 촛불 수 바뀜을 잡음, 자리 있음).</summary>
+    public const string LampCandle = "lamp_candle";
+    public const string LampLit = "lamp_lit";
+    public const string LampCursed = "lamp_cursed";
+    /// <summary>포탈이 조여 터지며 닫힘(2026-12-02 — 그림 쪽 시간표): 도착 푸른 포탈·적 붉은 포탈(자리 있음).</summary>
+    public const string PortalClose = "portal_close";
+    public const string PortalRedClose = "portal_red_close";
+    /// <summary>붉은 포탈 열림을 이펙트 없이 틀 때(콘솔 시험 포탈 — 적 포탈은 이펙트 fx_portal_red 소리).</summary>
+    public const string PortalRedOpen = "portal_red_open";
     /// <summary>장비 끼우기(칸 종류를 모르거나 그 칸 키가 없을 때).</summary>
     public const string EquipOther = "equip";
     public const string EquipHead = "equip_head";
@@ -318,6 +501,13 @@ public static class UiKeys
     public const string EquipShield = "equip_shield";
     public const string EquipStaff = "equip_staff";
     public const string EquipRing = "equip_ring";
+
+    public static string Step(ArmorWeight weight) => weight switch
+    {
+        ArmorWeight.Medium => StepMedium,
+        ArmorWeight.Heavy => StepHeavy,
+        _ => StepLight,
+    };
 
     /// <summary>장비 칸 종류(·무게)의 끼우기 키.</summary>
     public static string Equip(EquipKind kind, ArmorWeight weight) => kind switch
@@ -334,6 +524,13 @@ public static class UiKeys
     public static IReadOnlyList<string> All { get; } =
     [
         MenuMove, MenuSelect, LevelUp, ChestOpen, ElitePack, DoorOpen, RoomClear, PotionDrink,
-        PotionDenied, HealOnEnter, ShopBuy, ShopDenied, ChestDrop, Blink, EquipOther, EquipHead, EquipBody, EquipBodyHeavy, EquipShield, EquipStaff, EquipRing,
+        CryptDrip, TorchLow, CoffinKnock, BoneStep, ShardGain, PassiveSeal,
+        StepLight, StepMedium, StepHeavy, StepWater, BreathLight, BreathHard,
+        KnifeDraw, WallCrash, RallyCry, BellyRupture, TendrilSever, TendrilHit,
+        BurningStep, BurningFuse, GuardBlock, ZombieGrab, GraveFlight, LancePass, DevourHeal, DeathDefiance,
+        LavaIgnition, WallArc, MorgDoor, SwampRise, SwampStep,
+        ArkenShift, TendrilPulse, ArkenEye, VenomSlosh, LarvaSpawn, LarvaCrawl, EggLand, EggHatch, EggHit, EggBurst, GraveChain, BrideWeep, RallyArmor,
+        IsellaDraw, IsellaLock, GhoulPounce, GhoulStep, GhoulLeap, GuardBreak, TendrilSweep, TendrilSnap, StaffArc, VeilVanish, VeilReturn, JudgmentDraw,
+        ShieldHold, ShieldShatter, Parry, PotionDenied, HealOnEnter, ShopBuy, ShopDenied, ChestDrop, Blink, EnemyShatter, BlizzardImpact, StormStrike, LampCandle, LampLit, LampCursed, PortalClose, PortalRedClose, PortalRedOpen, EquipOther, EquipHead, EquipBody, EquipBodyHeavy, EquipShield, EquipStaff, EquipRing,
     ];
 }

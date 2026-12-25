@@ -24,6 +24,8 @@ public sealed class ArenaRenderer
 {
     private readonly List<ArenaItem> _items = [];
     private readonly List<int> _visibleWalls = [];
+    /// <summary>그림자 드리우는 항목 번호(타일셋 <c>shadow_casters</c> 메가타일의 걷기 막힘 칸 그림 — 2026-11-29).</summary>
+    private readonly List<int> _casters = [];
 
     public ArenaRenderer(ArenaGrid grid, MapArt? art)
     {
@@ -38,6 +40,10 @@ public sealed class ArenaRenderer
             for (var ty = 0; ty < grid.Size; ty++)
                 for (var tx = 0; tx < grid.Size; tx++)
                     if (!grid.IsWalkable(tx, ty)) _items.Add(new ArenaItem(tx, ty, ArenaCellKind.Wall, 0, Table.Group(tx, ty)));
+        var casters = grid.Tileset.ShadowCasters;
+        if (casters.Count > 0)
+            for (var i = 0; i < _items.Count; i++)
+                if (_items[i] is { Kind: ArenaCellKind.Wall } it && casters.Contains(grid.MegaTile(it.Tx / 2, it.Ty / 2))) _casters.Add(i);
     }
 
     public ArenaGrid Grid { get; }
@@ -169,6 +175,30 @@ public sealed class ArenaRenderer
         if (a) return Iso.CellCenter(ax, ay).Y;
         if (b) return Iso.CellCenter(bx, by).Y;
         return self;
+    }
+
+    /// <summary>그림자가 화면에 닿을 수 있는 가장자리(월드 px) — 화면 밖 기둥의 긴 그림자(기둥 높이 × 최대 1.5배)도 들게.</summary>
+    private const float CasterMargin = 256f;
+
+    /// <summary>
+    /// 기둥·석관 그림자(2026-11-29): 화면 근처 그림자 드리우는 칸 그림을 <see cref="ShapeDraw.Caster"/> 로 넣는다 — 발 = 칸 바닥 가운데.
+    /// 최소 밝기·안개 덧그림에는 안 쓴다(그림자만). 칸 그림이 없으면(코드 그림) 넣지 않는다.
+    /// </summary>
+    public void AddShadowCasters(RectF view, List<ShapeDraw> shapes)
+    {
+        if (_casters.Count == 0 || Art is not { ColumnMeta: not null, Columns: { } action } art) return;
+        var near = view.Inflate(CasterMargin);
+        foreach (var i in _casters)
+        {
+            var it = _items[i];
+            if (it.Frame < 1 || it.Frame > action.Frames) continue;
+            var r = action.Rect(0, it.Frame);
+            if (r.IsEmpty) continue;
+            var dest = ItemRect(it);
+            if (!WallFade.Overlaps(dest, near)) continue;
+            shapes.Add(new ShapeDraw(art.ColumnPages[r.Page], new Rectangle(r.X, r.Y, r.W, r.H), dest, Iso.CellCenter(it.Tx, it.Ty), 1f,
+                                     Forced: false, MinLight: false, FogShape: false, Caster: true));
+        }
     }
 
     /// <summary>4층 항목(안쪽 벽·바닥 위 조각·아치 덧그림)을 정렬 배열에 넣는다.</summary>

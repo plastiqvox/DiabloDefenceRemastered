@@ -196,6 +196,33 @@ public sealed class Navigator(World world, NavWorld nav)
         return MathX.NormalizeOr(slid, new Vector2(-n.Y, n.X));
     }
 
+    /// <summary>분리 조향 뒤 진행 방향을 미리 보고 벽을 스칠 때만 바깥으로 튼다. 길의 통과 문턱은 바꾸지 않는다.</summary>
+    public Vector2 SteerFromWalls(Enemy e, Vector2 velocity)
+    {
+        const float margin = NavConst.CellSize * .5f;
+        float speed = velocity.Length();
+        if (speed < 1e-4f) return velocity;
+        float lead = Math.Clamp(speed * .18f, 10f, 20f);
+        if (e.Intent.Kind == MoveKind.SeekPoint && Vector2.DistanceSquared(e.Pos, e.Intent.Point) < lead * lead)
+            return velocity;
+        var dir = velocity / speed;
+        var probe = e.Pos + dir * lead;
+        float clearance = nav.Clearance(probe);
+        float missing = e.Radius + margin - clearance;
+        if (missing <= 0f) return velocity;
+
+        // 칸 경계에서도 방향이 튀지 않도록 보간된 거리장에서 법선을 구한다.
+        var dx = Vector2.UnitX * 5f;
+        var dy = Vector2.UnitY * 5f;
+        var normal = MathX.NormalizeOr(new Vector2(nav.Clearance(probe + dx) - nav.Clearance(probe - dx),
+                                                    nav.Clearance(probe + dy) - nav.Clearance(probe - dy)), Vector2.Zero);
+        // 이미 벽에서 멀어지는 중이면 보정을 줄인다. 정면으로 막혀도 원래 진행 방향을 뒤집지 않는다.
+        float weight = Math.Clamp(2f - 5f * Vector2.Dot(dir, normal), 0f, 1f);
+        var steered = MathX.NormalizeOr(dir + normal * (weight * MathF.Min(.85f, missing / lead)), dir);
+        // 좁은 통로에서 반대쪽 벽에 더 붙게 되면 원래 경로를 따른다.
+        return nav.Clearance(e.Pos + steered * lead) > clearance ? steered * speed : velocity;
+    }
+
     private Vector2 ApplyStuck(Enemy e, Vector2 dir, Vector2 toHero)
     {
         ref var s = ref e.Nav;

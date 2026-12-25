@@ -6,7 +6,7 @@ namespace DiabloDefenceRemastered.Core.Sim.Heroes;
 /// 주인공 능력치 합 한 곳(기획 4.1 적용 규칙, 설계서 6.10·6.16·6.19): <c>rules.hero.stats</c> → 직업 <c>stats</c> 가 키별로 덮어씀 → 특성(1레벨)·패시브·축복 <c>per_level</c> × 레벨(또는 <c>levels</c> 앞 L 개의 합 — 6.20 ⑯) → 짐 <c>Mods</c>(<c>단련</c>·성소 대가)를 더함
 /// → 장비(v0.9 — 출처 <see cref="StatSources.Equipment"/>, <c>EquipStats.Add</c>) → <b>모든 출처를 합친 뒤</b> <c>EquipStats.Clamp</c>(방어 ≤ <c>armor_cap</c>, <c>move_pct</c> ≥ <c>weight_move_floor</c> — <c>rules.equipment</c> 가 있을 때).
 /// 쿨다운 상한은 여기서 자르지 않는다(<c>DamageMath</c> 가 마력 폭주와 함께 자름).
-/// 최대 체력 = round(<c>max_hp</c> × (1 + <c>max_hp_pct</c>)). 비율이 바뀌면 지금 체력도 같은 비율로(v0.8 매혹의 성소), 더하기만 바뀌면 지금 체력은 그대로(회복은 <c>on_acquire</c>·채움 카드가 따로,
+/// 최대 체력 = round(<c>max_hp</c> × (1 + <c>max_hp_pct</c>)). 비율이 바뀌면 지금 체력도 같은 비율로(v0.8 피의 서약), 더하기만 바뀌면 지금 체력은 그대로(회복은 <c>on_acquire</c>·채움 카드가 따로,
 /// 장비를 끼운 순간의 오른 만큼은 <see cref="HeroEquipment.Equip"/> 가 <c>EquipStats.RebaseHp</c> 로).
 /// </summary>
 public static class HeroStats
@@ -15,7 +15,7 @@ public static class HeroStats
     {
         var hero = world.Hero;
         var s = hero.Stats;
-        var blinkMax = HeroBlink.MaxCharges(world);   // 보스 묶음 B: 최대 칸이 늘면 늘어난 만큼 바로 찬다(6.20 ⑯)
+        var oldStamina = HeroBlink.MaxStamina(world);
         s.Clear();
         if (world.Defs.Rules.Hero is { } rules)
             foreach (var (k, v) in rules.Stats) s[k] = v;
@@ -30,6 +30,9 @@ public static class HeroStats
             if (hero.Blessings[i].Def is { } b) Add(s, b, hero.Blessings[i].Level);
         var mods = world.Combat.Mods;
         for (var i = 0; i < mods.Length; i++) s[(StatKey)i] += mods[i];
+        // 레벨 자동 성장(2026-12-03 육성 재설계 74.2): (레벨 − 1) × rules.level_up.per_level
+        if (world.Defs.Rules.LevelUp is { PerLevel.Count: > 0 } levelUp && world.Combat.Level > 1)
+            foreach (var (k, v) in levelUp.PerLevel) s[k] += v * (world.Combat.Level - 1);
         // 등불 버프(2026-11-21 — 켠 방 등불 영역 안·나간 뒤 잠깐, Lantern): 장비 상한 자르기 전에 더한다
         if (Lantern.ActiveBuff(world) is { } lampBuff)
             foreach (var (k, v) in lampBuff.Stats) s[k] += v;
@@ -45,7 +48,7 @@ public static class HeroStats
         hero.MaxHpFactor = factor;
         hero.MaxHp = max;
         hero.Hp = MathF.Min(hero.Hp, max);
-        HeroBlink.OnMaxChanged(hero, blinkMax, HeroBlink.MaxCharges(world));
+        HeroBlink.OnMaxChanged(hero, oldStamina, HeroBlink.MaxStamina(world));
         // 마나(2026-11-15 기력 방식): 처음 계산(방 시작)에는 가득, 그 뒤엔 최대를 넘지 않게
         var maxMana = MathF.Max(0f, s[StatKey.MaxMana]);
         if (!hero.ManaReady) { hero.Mana = maxMana; hero.ManaReady = maxMana > 0f; }
@@ -100,23 +103,51 @@ public static class HeroPotions
     public static bool FullRejuv(World world) => world.Hero.RejuvPotions >= RejuvCapacity(world);
 
     /// <summary>
-    /// 보상 물약 <paramref name="count"/> 병(2026-11-15 — 보물 상자): 병마다 <paramref name="rejuvChance"/> 확률로 회복 물약(회복 칸이 가득이면 아님),
-    /// 아니면 체력·마나 물약 중 적게 가진 쪽(같으면 체력, 그쪽이 가득이면 다른 쪽, 둘 다 가득이면 빠짐).
+    /// 보상 물약 <paramref name="count"/> 병의 종류(2026-11-15 — 보물 상자): 병마다 <paramref name="rejuvChance"/> 확률로 회복 물약(회복 칸이 가득이면 아님),
+    /// 아니면 체력·마나 물약 중 적게 가진 쪽(같으면 체력, 그쪽이 가득이면 다른 쪽, 둘 다 가득이면 체력). 앞의 병을 받은 셈으로 다음 병을 고른다. 난수는 방 <c>Drop</c>.
     /// </summary>
-    public static void AddLacking(World world, int count, float rejuvChance)
+    public static PickupKind[] PickLacking(World world, int count, float rejuvChance)
     {
         var hero = world.Hero;
-        for (var i = 0; i < count; i++)
+        var (heal, mana, rejuv, cap) = (hero.Potions, hero.ManaPotions, hero.RejuvPotions, Capacity(world));
+        var kinds = new PickupKind[Math.Max(0, count)];
+        for (var i = 0; i < kinds.Length; i++)
         {
-            if (rejuvChance > 0f && world.Rng.Drop.Chance(rejuvChance) && !FullRejuv(world))
+            if (rejuvChance > 0f && world.Rng.Drop.Chance(rejuvChance) && rejuv < RejuvCapacity(world))
             {
-                AddRejuv(world, 1);
-                continue;
+                kinds[i] = PickupKind.RejuvPotionStack;
+                rejuv++;
             }
-            var manaFirst = hero.ManaPotions < hero.Potions;
-            if (manaFirst) { if (!FullMana(world)) AddMana(world, 1); else Add(world, 1); }     // 가득이면 Add 가 칸에서 잘라 빠짐
-            else { if (!Full(world)) Add(world, 1); else AddMana(world, 1); }
+            else if (mana < heal || heal >= cap && mana < cap)
+            {
+                kinds[i] = PickupKind.ManaPotionStack;
+                mana++;
+            }
+            else
+            {
+                kinds[i] = PickupKind.PotionStack;
+                heal = Math.Min(cap, heal + 1);
+            }
         }
+        return kinds;
+    }
+
+    /// <summary>보상 물약 한 병을 받는다. 그 칸이 가득이면 체력·마나 중 빈 쪽, 둘 다 가득이면 빠진다.</summary>
+    public static void Take(World world, PickupKind kind)
+    {
+        if (kind == PickupKind.RejuvPotionStack && !FullRejuv(world)) AddRejuv(world, 1);
+        else if (kind == PickupKind.ManaPotionStack ? !FullMana(world) : Full(world)) AddMana(world, 1);
+        else Add(world, 1);
+    }
+
+    /// <summary><paramref name="kind"/> 한 병을 받을 자리가 있나(<see cref="Take"/>).</summary>
+    public static bool CanTake(World world, PickupKind kind) =>
+        kind == PickupKind.RejuvPotionStack && !FullRejuv(world) || !Full(world) || !FullMana(world);
+
+    /// <summary>보상 물약 <paramref name="count"/> 병을 골라(<see cref="PickLacking"/>) 바로 받는다.</summary>
+    public static void AddLacking(World world, int count, float rejuvChance)
+    {
+        foreach (var kind in PickLacking(world, count, rejuvChance)) Take(world, kind);
     }
 
     /// <summary>마셔도 되는 때(선택 대기 없음 ∧ 상인 창 닫힘 ∧ 규칙 있음).</summary>
@@ -225,6 +256,6 @@ public static class HeroPotions
         if (!hero.Heal.Active) return;
         var (amount, next) = hero.Heal.Step();
         hero.Heal = next;
-        hero.Hp = MathF.Min(hero.MaxHp, hero.Hp + amount);
+        world.ApplyHealing(MathF.Min(hero.MaxHp, hero.Hp + amount));
     }
 }

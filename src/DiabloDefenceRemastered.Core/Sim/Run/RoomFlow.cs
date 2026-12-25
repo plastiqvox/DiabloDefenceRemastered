@@ -33,6 +33,15 @@ public static class RoomFlow
         return Math.Min(hero.MaxHp, hero.Hp + hero.MaxHp * Math.Clamp(rules.Rewards.HealAmount, 0f, 1f));
     }
 
+    /// <summary>
+    /// 도착 대기(2026-12-02 사용자 "레벨에 도착해 주인공이 포탈에서 나올 때 닫힐 때까지 기다리게"): 방에 들어온 단계(Enter)에서
+    /// 도착 포탈이 다 닫힐 때까지(<c>portals.arrival + arrival_close</c> 초) 주인공 명령(이동·주문·물약·대시)을 받지 않는다 — <see cref="StageStepper.AppTick"/> 이 명령을 비운다.
+    /// 들어온 단계가 그보다 짧으면(grace) 단계가 바뀔 때 함께 끝난다.
+    /// </summary>
+    public static bool ArrivalHold(World world) =>
+        world.Room is { Phase: RoomPhase.Enter } room && world.Defs.Rules.Rooms?.Portals is { Arrival: > 0f } portals
+        && world.Tick - room.PhaseTick < MathX.SecondsToTicks(portals.Arrival + portals.ArrivalClose, World.Dt);
+
     public static void Step(World world)
     {
         var room = world.Room;
@@ -45,7 +54,8 @@ public static class RoomFlow
         {
             room.HealOnEnter = false;
             var hero = world.Hero;
-            hero.Hp = HpAfterHealOnEnter(hero, rules);
+            world.ApplyHealing(HpAfterHealOnEnter(hero, rules));
+            room.RewardCollected = true;
             world.Presentation.Cue(new CueEvent(world.Tick, CueKind.HealOnEnter, hero.Pos, room.Reward));
         }
 
@@ -112,7 +122,7 @@ public static class RoomFlow
                 world.CollapseEnemies();
                 if (!room.IsLastInRun) GrantBossSlots(world, rules);
                 if (rules.BossHeal > 0f && !world.Hero.Dead)
-                    world.Hero.Hp = MathF.Min(world.Hero.MaxHp, world.Hero.Hp + world.Hero.MaxHp * rules.BossHeal);
+                    world.ApplyHealing(MathF.Min(world.Hero.MaxHp, world.Hero.Hp + world.Hero.MaxHp * rules.BossHeal));
                 BeginReward(world, room, rules);
                 break;
         }
@@ -124,18 +134,19 @@ public static class RoomFlow
         if (rules.BossPassiveSlots <= 0) return;
         var open = Math.Min(PassiveSlots.SlotCount, world.Hero.PassiveSlotsOpen + rules.BossPassiveSlots);
         if (open <= world.Hero.PassiveSlotsOpen) return;
+        var added = open - world.Hero.PassiveSlotsOpen;
         world.Hero.PassiveSlotsOpen = open;
-        world.Banner.Show(BossSlotsBanner, world.Tick, 2f);
+        world.Banner.Show(BossSlotsBanner(added), world.Tick, 2f);
     }
 
-    /// <summary>패시브 칸이 늘었을 때 알림 문구(HUD 는 새 칸을 잠깐 빛냄).</summary>
-    public const string BossSlotsBanner = "패시브 칸 +1";
+    /// <summary>패시브 칸이 <paramref name="n"/> 늘었을 때 알림 문구(HUD 는 새 칸을 잠깐 빛냄 — 2026-12-04 문구 정리: 고정 "+1" 대신 실제 수).</summary>
+    public static string BossSlotsBanner(int n) => $"패시브 칸 +{n}";
 
     /// <summary>
     /// 치트 <c>clear</c>(2026-11-15 임시 — 패턴 보기용 콘솔): 살아 있는 적을 모두 무너뜨리고 보상 단계로. 들어옴·생존·정리 단계에서만(그 뒤면 거짓).
     /// 마지막 방이면 승리. 보스·정예 방도 같은 길(우두머리를 이긴 것과 같게 보상).
     /// </summary>
-    public static bool CheatClear(World world)
+    public static bool CheatClear(World world, bool grantShards = true)
     {
         var room = world.Room;
         if (room is null || world.Outcome != RunOutcome.Running || room.Phase > RoomPhase.Cleanup) return false;
@@ -145,7 +156,7 @@ public static class RoomFlow
         // 우두머리를 아직 안 잡은 정예·보스 방이면 처치 보상도 같게(정리 단계 = 이미 받음)
         if (room.Plan.Kind is RoomKind.Elite or RoomKind.Boss && room.Phase < RoomPhase.Cleanup && !room.IsLastInRun) GrantBossSlots(world, rules);
         if (room.IsLastInRun) world.BeginVictory();
-        else BeginReward(world, room, rules);
+        else BeginReward(world, room, rules, grantShards);
         return true;
     }
 
@@ -174,21 +185,27 @@ public static class RoomFlow
     /// v0.9: 방 안 물체가 없는 보상(회복 문 — 들어올 때 이미 받음, 상인 — <c>RoomState.Shop</c> 이 보상 자리에 섬)은 놓지 않는다(줄의 첫 자리 = 상인 자리).
     /// v0.7 의 <c>reward_anchor</c>(<c>center</c>)·<c>chest_ring</c> 은 없앴다.
     /// </summary>
-    private static void BeginReward(World world, RoomState room, RoomRulesDef rules)
+    private static void BeginReward(World world, RoomState room, RoomRulesDef rules, bool grantShards = true)
     {
         room.EnterPhase(RoomPhase.Reward, world.Tick);
         var spot = RewardSpot.Find(world, rules.RewardSpot, out var threshold);
         room.RewardSpot = spot;
 
         var pickups = world.Pickups;
-        var count = room.Reward is null || (room.Reward.Object is null && room.Shop is null) ? 0 : 1;
+        // 2026-11-28 행상 문 자리가 있으면 상인은 줄에 서지 않고 그 문에서 걸어 나온다(문은 지금 열리기 시작)
+        if (room.Shop is { Place: { } place } walkIn)
+        {
+            walkIn.DoorTick = world.Tick;
+            world.Presentation.Cue(new CueEvent(world.Tick, CueKind.MorgDoor, place.Door, null));
+        }
+        var count = room.Reward is null || (room.Reward.Object is null && room.Shop is not { Place: null }) ? 0 : 1;
         for (var i = 0; i < pickups.Count; i++)
-            if (!pickups[i].Removed && pickups[i].Def.Kind == PickupKind.Chest) count++;
+            if (pickups[i] is { Removed: false, Emptied: false, Def.Kind: PickupKind.Chest }) count++;
         var row = RewardSpot.Row(world.Nav, spot, world.Hero.Facing, count, rules.RewardSpot, threshold);   // 자리를 찾은 문턱으로 당김(v0.8.2)
 
         var k = 0;
         if (room.Reward is { Object: { } obj } reward) world.Spawner.SpawnPickup(new PickupSpawn(obj.Def, row[k++], Reward: reward));
-        else if (room.Shop is not null && count > 0)
+        else if (room.Shop is { Place: null } && count > 0)
         {
             // 상인 자리 = 줄의 첫 자리(wp4 — 정예 상자가 함께 놓이면 줄 가운데가 spot 이 아니다). 그리기(WP5)·열기(WP3)·신호 자리가 RewardSpot 을 읽으므로 그것을 줄 첫 자리로
             room.RewardSpot = row[k++];
@@ -196,13 +213,13 @@ public static class RoomFlow
         for (var i = 0; i < pickups.Count && k < row.Length; i++)
         {
             var p = pickups[i];
-            if (p.Removed || p.Def.Kind != PickupKind.Chest) continue;
+            if (p.Removed || p.Emptied || p.Def.Kind != PickupKind.Chest) continue;
             p.GatesExit = true;
             p.Pos = p.PrevPos = row[k++];
         }
 
         // 영구 재화 기본 수입(2026-11-18 사용자 결정 B2 — 방을 정리할 때마다, 액트 rewards.room_shards)
-        if ((world.Run?.Act.Act ?? world.Stage)?.Rewards.RoomShards is { } shards)
+        if (grantShards && (world.Run?.Act.Act ?? world.Stage)?.Rewards.RoomShards is { } shards)
             world.RunStats.Shards += shards.Amount(room.Plan.Index, room.Plan.Kind);
 
         world.Events.Current.RoomCleared.Add(new RoomCleared(room.Plan.Kind));
@@ -240,14 +257,45 @@ public static class RoomFlow
             }
             var floor = NextFloor(plan.Def, next.Def);
             // 2026-11-18 문 위 카드 1장 미리 보기: 마법서 문마다 그 마법서가 낼 카드 하나(카드 난수 — 문 순서대로)
+            var risk = RiskDoor(world, rules, plan, next, picks);
             for (var i = 0; i < gates.Count; i++)
-                exits[i] = new RoomExit(gates[i], picks[i], next.Kind, boss, false, null, floor, progression?.PreviewCard(picks[i], next));
+            {
+                // 2026-12-04 원소 표시 문(gdd 74.4): 미리 보기보다 먼저 정해 미리 보기 카드도 그 원소에서 — 난수는 따로 흐름(RunSeeds.Element)
+                var tag = DoorTag(world, progression, plan, next, picks[i], i);
+                exits[i] = new RoomExit(gates[i], picks[i], next.Kind, boss, false, null, floor, progression?.PreviewCard(picks[i], next, tag), i == risk, tag);
+            }
         }
 
         room.Exits = exits;
         room.EnterPhase(RoomPhase.Doors, world.Tick);
         room.ExitArmed = HeroExitGate(world, room) is null;
         world.Presentation.Cue(new CueEvent(world.Tick, CueKind.DoorsOpened, room.RewardSpot, null));
+    }
+
+    /// <summary>문 <paramref name="gate"/> 의 원소 표시(2026-12-04 — <c>IProgression.DoorTag</c>, 난수 <c>RunSeeds.Element</c>). 판·진행이 없거나 보스 방 앞 문이면 null.</summary>
+    private static Element? DoorTag(World world, IProgression? progression, RoomPlan plan, RoomPlan next, RewardDef reward, int gate)
+    {
+        if (progression is null || world.Run is not { } run || next.Kind == RoomKind.Boss) return null;
+        var (roll, pick) = RunSeeds.Element(run.Seed, plan.Act, plan.Number, gate);
+        return progression.DoorTag(reward, next, roll, pick);
+    }
+
+    /// <summary>
+    /// 위험 문 자리(2026-12-03 — <c>rules.rooms.rewards.risk</c>, 없으면 −1): 다음 방이 일반 방·번호 ≥ <c>first_room</c>·출구 둘 이상이고, <c>RunSeeds.Risk</c> 의 첫 값 &lt; <c>chance</c> 면
+    /// 보상 종류가 <c>kinds</c> 에 든 문 중 둘째 값으로 하나(위험 문은 하나뿐이라 출구가 둘 이상이면 안전한 문이 늘 남는다).
+    /// </summary>
+    private static int RiskDoor(World world, RoomRulesDef rules, RoomPlan plan, RoomPlan next, IReadOnlyList<RewardDef> picks)
+    {
+        if (rules.Rewards?.Risk is not { Chance: > 0f } risk || world.Run is not { } run) return -1;
+        if (next.Kind != RoomKind.Normal || picks.Count < 2 || next.Number < risk.FirstRoom) return -1;
+        var (roll, pick) = RunSeeds.Risk(run.Seed, plan.Act, plan.Number);
+        if (roll >= risk.Chance) return -1;
+        Span<int> eligible = stackalloc int[picks.Count];
+        var n = 0;
+        for (var i = 0; i < picks.Count; i++)
+            if (risk.Kinds.Contains(picks[i].Kind)) eligible[n++] = i;
+        if (n == 0) return -1;
+        return eligible[Math.Min(n - 1, (int)(pick * n))];
     }
 
     /// <summary>다음 방 층이 이 방과 다르면 그 층, 같거나 다음 방이 층을 안 적었으면(0) 0.</summary>

@@ -8,7 +8,7 @@ namespace DiabloDefenceRemastered.Core.Sim.Shops;
 /// <c>World.Combat</c>(입력 잠금·다시 열기 조건)에만 있고 이 객체는 월드마다 만든다(<see cref="ProgressionService"/> 와 같은 모양).
 /// <list type="bullet">
 /// <item>열기(<see cref="TryOpen"/> — <c>Pickups</c> 단계 끝): 방 단계 보상·문, <c>Room.Shop</c> 있음·닫힘, 선택 대기 없음, 주인공이 <c>Room.RewardSpot</c>(상인이 서는 자리)에서
-/// 주인공 반경 + <see cref="OpenReach"/> 안 → <c>Open</c> + <c>CueKind.ShopOpen</c>(대상 = <c>MerchantDef</c>) + 입력 잠금. 닫은 뒤에는 그 거리 밖으로 나갔다 다시 들어와야 연다.</item>
+/// 주인공 반경 + <see cref="OpenReach"/> 안(2026-11-28 행상 문 자리가 있으면 상인이 다 걸어 나온 뒤, 상인 앞 <see cref="Spot"/> 에서 <see cref="FrontReach"/>) → <c>Open</c> + <c>CueKind.ShopOpen</c>(대상 = <c>MerchantDef</c>) + 입력 잠금. 닫은 뒤에는 그 거리 밖으로 나갔다 다시 들어와야 연다.</item>
 /// <item>열린 동안: 판 틱이 돌지 않고(<c>StageStepper</c>) 명령 비트가 <see cref="ShopInput"/> 을 거쳐 여기로 온다 — 앱 쪽 창은 이것을 직접 부르지 않는다(사람·자동 조작·재생이 같은 명령 길).</item>
 /// <item><see cref="Buy"/>: 지갑 ≥ 값이면 지갑 −값·<c>GoldSpent</c> +값. 장비는 그 칸에 끼움(반지는 빈 칸 먼저, 둘 다 차면 <c>RingPending</c> — 값은 바꿀 반지를 고를 때),
 /// 페핀 카드는 주머니·빠른 물약 단계 +1·물약 채우기 뒤 세 카드를 <c>ShopStock.PotionCard</c> 로 다시. <c>CueKind.ShopBuy</c>(대상 = 산 장비의 <c>ItemBaseDef</c>, 페핀 카드면 <c>MerchantDef</c>).
@@ -38,8 +38,10 @@ public sealed class ShopService(World world) : IShop
         if (world.Room is not { Phase: RoomPhase.Reward or RoomPhase.Doors, Shop: { Open: false } shop } room) return;
         var hero = world.Hero;
         if (hero.Dead || world.Outcome != RunOutcome.Running) return;
-        var reach = hero.Radius + OpenReach;
-        if (Vector2.DistanceSquared(hero.Pos, room.RewardSpot) > reach * reach)
+        if (world.Tick < shop.ArriveTick) return;   // 2026-11-28 행상이 문에서 걸어 나오는 중
+        var at = Spot(world);
+        var reach = hero.Radius + (shop.Place is null ? OpenReach : FrontReach);
+        if (Vector2.DistanceSquared(hero.Pos, at) > reach * reach)
         {
             S.ShopAway = true;
             return;
@@ -50,8 +52,18 @@ public sealed class ShopService(World world) : IShop
         shop.RingPending = -1;
         S.ShopAway = false;
         S.ShopLockTicks = (int)MathF.Round((world.Defs.Rules.LevelUp?.InputLock ?? 0f) * World.TicksPerSecond, MidpointRounding.AwayFromZero);
-        world.Presentation.Cue(new CueEvent(world.Tick, CueKind.ShopOpen, room.RewardSpot, Merchant));
+        world.Presentation.Cue(new CueEvent(world.Tick, CueKind.ShopOpen, at, Merchant));
     }
+
+    /// <summary>행상 상인 앞 손님 자리에서 여는 거리 = 주인공 반경 + 이 값(px — 손님 자리 양옆에서도 열림).</summary>
+    public const float FrontReach = 34f;
+
+    /// <summary>
+    /// 창이 열리는 자리(2026-11-28): 행상 문 자리가 있으면 상인 앞 손님 자리(<see cref="ShopPlace.Front"/>), 없으면 상인이 선 보상 자리(<c>Room.RewardSpot</c>).
+    /// 자동 조작이 걸어갈 곳도 이것.
+    /// </summary>
+    public static Vector2 Spot(World world) =>
+        world.Room is { } room ? room.Shop?.Place?.Front ?? room.RewardSpot : world.Hero.Pos;
 
     public void Buy(int card)
     {
@@ -109,7 +121,7 @@ public sealed class ShopService(World world) : IShop
     public void Reroll()
     {
         if (Shop is not { Open: true, RingPending: < 0 } shop || Merchant is not { } m) return;
-        if (!m.Rerollable || m.Stock != MerchantStock.Equipment || world.Run is not { } run || world.Room is not { } room) return;
+        if (!m.Rerollable || !m.SellsEquipment || world.Run is not { } run || world.Room is not { } room) return;
         var rules = world.Defs.Rules.Equipment ?? throw new InvalidOperationException($"장비 상인 '{m.Id}' — rules.equipment 가 없다(6.19)");
         if (!Wallet.TrySpend(world, ShopStock.RerollPrice(rules, shop.Rerolls)))
         {
@@ -150,8 +162,7 @@ public sealed class ShopService(World world) : IShop
             default: hero.Potions = hero.ManaPotions = HeroPotions.Capacity(world); break;   // 채우기 = 체력·마나 물약 칸 가득(2026-11-15)
         }
         if (Merchant is not { } m || world.Defs.Rules.Hero?.Potions is not { } rules) return;
-        var state = new ShopPotions(hero.Potions, hero.PotionSlotsLevel, hero.PotionSpeedLevel, hero.ManaPotions);
-        for (var i = 0; i < shop.Cards.Count && i < m.Upgrades.Count; i++) shop.Cards[i] = ShopStock.PotionCard(m.Upgrades[i], rules, state);
+        ShopStock.RefreshPotionCards(shop, m, rules, new ShopPotions(hero.Potions, hero.PotionSlotsLevel, hero.PotionSpeedLevel, hero.ManaPotions));
     }
 
     private void Denied() => world.Presentation.Cue(new CueEvent(world.Tick, CueKind.ShopDenied, world.Hero.Pos, Merchant));
@@ -181,7 +192,8 @@ public static class ShopInput
         if (world.ShopService is not { } service) return true;
         var choice = (buttons & CommandButtons.Choice1) != 0 ? 0
             : (buttons & CommandButtons.Choice2) != 0 ? 1
-            : (buttons & CommandButtons.Choice3) != 0 ? 2 : -1;
+            : (buttons & CommandButtons.Choice3) != 0 ? 2
+            : (buttons & CommandButtons.Choice4) != 0 ? 3 : -1;   // 넷째 카드(2026-11-28 섞은 상인 — 장비 3 + 물약 채우기)
         if (choice >= 0)
         {
             if (shop.RingPending < 0) service.Buy(choice);

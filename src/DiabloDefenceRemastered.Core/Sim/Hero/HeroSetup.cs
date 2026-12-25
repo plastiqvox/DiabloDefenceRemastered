@@ -50,7 +50,7 @@ public static class HeroSetup
         if (defs.Rules.Rooms?.StartReward is { } start && world.Room is { Plan: { Act: 1, Number: 1 } } && world.Run is { Rooms.Count: 0, Carry: null })
             state.Rewards.Add(new PendingReward(start.Def, OfferSource.Tome));
         hero.MoveSpeed = HeroStats.MoveSpeed(hero);
-        HeroBlink.Fill(world);   // 보스 묶음 B: 순간이동 칸은 방마다 가득(짐 Restore·개발 옵션도 끝에 다시 채움)
+        HeroBlink.Fill(world);   // 새 방에서는 스태미나를 가득 채운다.
     }
 }
 
@@ -75,12 +75,9 @@ public sealed class HeroRunSetup : IRunSetup
         }
         if (options.Weapons.Count > 0)
         {
-            // 줄 단위(2026-11-25 자동 칸을 스킬 줄로 합침): 키 주문 + 자동 무기 ≤ 스킬 줄(상한 4), 자동 무기 ≤ WeaponSlots.AutoSlots
-            var actives = options.Weapons.Count(w => world.Defs.Weapons.Get(w.Id).Active);
+            // 키 주문 ≤ 스킬 줄(상한 4)
             if (options.Weapons.Count > Math.Min(hero.WeaponSlotsOpen, WeaponSlots.ActiveSlots))
                 throw new ArgumentException($"--weapons 스킬 {options.Weapons.Count}개 — 열린 스킬 칸 {Math.Min(hero.WeaponSlotsOpen, WeaponSlots.ActiveSlots)}개를 넘는다");
-            if (options.Weapons.Count - actives > WeaponSlots.AutoSlots)
-                throw new ArgumentException($"--weapons 자동 스킬 {options.Weapons.Count - actives}개 — 자동 스킬 상한 {WeaponSlots.AutoSlots}개를 넘는다");
             for (var i = 0; i < WeaponSlots.SlotCount; i++) hero.Weapons[i] = new WeaponSlot { MaxedAtTick = -1 };
             for (var i = 0; i < options.Weapons.Count; i++)
             {

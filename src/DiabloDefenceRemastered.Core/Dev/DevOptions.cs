@@ -59,9 +59,9 @@ public sealed record DevOptions
     /// <summary>개발 옵션 실행의 <c>--window</c> 기본값.</summary>
     public static readonly WindowSize DefaultDevWindow = new(1280, 720);
 
-    public static IReadOnlyList<string> PreviewKinds { get; } = ["sprites", "enemies", "effects", "tiles", "blend", "fog", "ui"];   // ui: 단계 2 wp6 — HUD·상인 창 견본(게임 UiPreviewScene)
+    public static IReadOnlyList<string> PreviewKinds { get; } = ["sprites", "enemies", "effects", "tiles", "blend", "fog", "ui", "loot", "monsters", "bosses", "hero", "cast-lightning", "lightning-bolts", "charged-bolts", "nova", "teleport", "teleport-spell", "loading", "lantern-buff", "minimap", "hero-staff", "fire-spells", "fireball", "meteor", "fire-wall", "inferno", "hydra", "fire-cast", "poison-explosion"];   // ui: HUD·상인 창, loot: 바닥 아이템, monsters·bosses·hero: 캐릭터의 모든 동작, cast-lightning: 번개 시전 재질, loading: 로딩 막대, lantern-buff: 등불의 축복·저주, minimap: 지도 기호, hero-staff: 지팡이 외형, fire-spells: 화염 주문 시전·투사체, meteor: 낙하·폭발·잔불, fire-wall: 장판 줄 생성·유지·소멸, inferno: 연속 분사·푸른 가스불, hydra: 화염 용 세 머리·독립 발사
     public static IReadOnlyList<string> DebugNavLayers { get; } = ["grid", "flow", "astar", "shapes", "entries", "tiles", "sight"];
-    public static IReadOnlyList<string> CaptureEvents { get; } = ["levelup", "chest", "boss", "result", "doors", "reward"];
+    public static IReadOnlyList<string> CaptureEvents { get; } = ["levelup", "chest", "boss", "result", "doors", "reward", "kill"];
 
     /// <summary>받은 명령줄 그대로(로그 첫 줄 <c>args=</c>).</summary>
     public IReadOnlyList<string> Args { get; init; } = [];
@@ -69,6 +69,8 @@ public sealed record DevOptions
     public ulong? Seed { get; init; }
     public bool Autoplay { get; init; }
     public AutoplayVisit AutoplayVisit { get; init; }
+    /// <summary>--autoplay-player novice|average|expert: 자동 조작이 사람처럼 움직인다(<see cref="HumanSkill"/>). 없으면 보통 자동 조작.</summary>
+    public string? AutoplayPlayer { get; init; }
     /// <summary>--background(또는 --autoplay 가 함께 켬).</summary>
     public bool Background { get; init; }
     public string? Stage { get; init; }
@@ -76,6 +78,13 @@ public sealed record DevOptions
     public MapChoice? Map { get; init; }
     public string? Hero { get; init; }
     public ClockTime? StartAt { get; init; }
+    /// <summary>--reward &lt;보상 ID&gt;(2026-11-28): 시작 방의 보상을 이것으로(상인 방 연출 확인 — <c>--reward reward_peddler</c>).</summary>
+    public string? Reward { get; init; }
+    /// <summary>
+    /// --cheat "명령; 명령"(2026-11-29 사용자 "콘솔 이용해서 확인"): 판의 첫 틱에 치트 콘솔 명령을 ; 로 나눠 차례로 실행(캡처로 확인할 때.
+    /// next·room·boss는 건너뛴다. shop을 넣으면 시작 주문을 고른 뒤 실행한다). 예: <c>--cheat "shop"</c>.
+    /// </summary>
+    public IReadOnlyList<string> Cheats { get; init; } = [];
     public double TimeScale { get; init; } = 1;
     public bool God { get; init; }
     public int? Level { get; init; }
@@ -93,6 +102,25 @@ public sealed record DevOptions
     /// <summary>앱 시간(초) 목록. 여러 개면 파일 이름 뒤에 <c>_&lt;초&gt;</c>(<see cref="CapturePath"/>).</summary>
     public IReadOnlyList<double> CaptureAt { get; init; } = [];
     public string? CaptureOn { get; init; }
+    /// <summary>
+    /// 연속 캡처(2026-12-03 사용자 "디버깅이 쉽게"): <c>--capture-every 초</c> 간격으로 <c>--capture-from 초</c>(없으면 0)부터 <c>--capture-to 초</c> 까지 —
+    /// 해석이 끝나면 <see cref="CaptureAt"/> 에 펼쳐 넣는다(시각 목록을 손으로 만들던 것 대신).
+    /// </summary>
+    public double? CaptureEvery { get; init; }
+    public double? CaptureFrom { get; init; }
+    public double? CaptureTo { get; init; }
+    /// <summary>확대 캡처(2026-12-03): <c>--capture-rect x,y,w,h</c>(백 버퍼 px) — 그 사각형만 PNG 로(잘라 쓰던 것 대신). 없으면 화면 전체.</summary>
+    public IReadOnlyList<int>? CaptureRect { get; init; }
+    /// <summary>
+    /// 동영상 녹화(2026-12-04 사용자 "게임을 동영상으로"): <c>--record out.mp4 --record-to 초 [--record-from 초] [--record-fps 30]</c>.
+    /// 앱 틱마다 멈춰 백 버퍼를 ffmpeg 에 넘긴다 — 무거운 장면에서도 프레임이 빠지지 않는다(실시간보다 오래 걸릴 뿐). 소리는 재생한 틱을 적었다가 끝에 다시 섞어 붙인다(게임 <c>Audio/AudioTape</c>).
+    /// </summary>
+    public string? Record { get; init; }
+    /// <summary>녹화 초당 프레임. 60 의 약수만(앱 틱 간격이 정수).</summary>
+    public int RecordFps { get; init; } = DefaultRecordFps;
+    public const int DefaultRecordFps = 30;
+    public double? RecordFrom { get; init; }
+    public double? RecordTo { get; init; }
     public double? QuitAfter { get; init; }
     public bool ExitOnResult { get; init; }
     /// <summary>적은 값. 없으면 개발 옵션 실행은 <see cref="DefaultDevTimeout"/>(<see cref="EffectiveTimeout"/>).</summary>
@@ -120,15 +148,18 @@ public sealed record DevOptions
     /// <c>--reveal</c>·<c>--god</c>·<c>--level</c>·<c>--weapons</c>·<c>--passives</c>·<c>--hero</c>·<c>--boss-hp</c>(v0.9.4) 중 하나라도.
     /// </summary>
     public bool DevRun =>
-        Autoplay || Stage is not null || Room is not null || Map is not null || Capture is not null || CaptureAt.Count > 0 || CaptureOn is not null
+        Autoplay || Stage is not null || Room is not null || Map is not null || Capture is not null || CaptureAt.Count > 0 || CaptureOn is not null || Record is not null
         || Preview is not null || ValidateData || Stress is not null || Reveal || God || Level is not null || Weapons.Count > 0 || Passives.Count > 0 || Hero is not null
-        || BossHp is not null || Meta is not null;
+        || BossHp is not null || Meta is not null || Reward is not null || Cheats.Count > 0;
 
     /// <summary>개발 옵션 실행이고 <c>--save-dir</c> 가 없으면 사용자 저장을 읽지도 쓰지도 않는다(8.3).</summary>
     public bool ProtectUserSave => DevRun && SaveDir is null;
 
-    /// <summary>소리를 재생하지 않음: <c>--mute</c>, 또는 개발 옵션 실행인데 <c>--sound</c>·<c>--sound-device</c> 가 없음(7.9).</summary>
-    public bool Muted => Mute || DevRun && !Sound && SoundDevice is null;
+    /// <summary>
+    /// 소리를 재생하지 않음: <c>--mute</c>, 또는 개발 옵션 실행인데 <c>--sound</c>·<c>--sound-device</c>·<c>--record</c> 가 없음(7.9).
+    /// <c>--record</c> 는 동영상에 소리를 섞으려고 재생을 켠다 — 장치는 그대로 출력 없는 것(<see cref="NullAudioDevice"/>)이라 스피커로는 안 난다.
+    /// </summary>
+    public bool Muted => Mute || DevRun && !Sound && SoundDevice is null && Record is null;
 
     /// <summary>
     /// 장치를 출력 없는 것으로 연다(<c>ALSOFT_DRIVERS=null</c>): 개발 옵션 실행이고 <c>--sound-device default</c> 가 없을 때(7.9).
@@ -150,7 +181,7 @@ public sealed record DevOptions
     /// </summary>
     public bool CaptureOnlyRun =>
         (Capture is not null || CaptureAt.Count > 0 || CaptureOn is not null) && !Autoplay && Stage is null && Room is null && Map is null && Preview is null
-        && !ValidateData && Stress is null && !Reveal && !God && Level is null && Weapons.Count == 0 && Passives.Count == 0 && Hero is null && BossHp is null && Meta is null;
+        && !ValidateData && Stress is null && !Reveal && !God && Level is null && Weapons.Count == 0 && Passives.Count == 0 && Hero is null && BossHp is null && Meta is null && Reward is null && Cheats.Count == 0;
 
     /// <summary>캡처 파일 경로 목록(앱 초 → 경로). 시각이 둘 이상이면 이름 뒤에 <c>_&lt;초&gt;</c>.</summary>
     public string CapturePath(double seconds)
@@ -177,6 +208,7 @@ public sealed record DevOptions
         Check = Check,
         BossHp = BossHp,
         ForceMap = Room is not null ? Map?.ToString() : null,
+        ForceReward = Reward,
     };
 
     // ── 파싱 ─────────────────────────────────────────────
@@ -211,6 +243,13 @@ public sealed record DevOptions
                 {
                     case "--seed": o = Value(name, s => ulong.TryParse(s, NumberStyles.None, CultureInfo.InvariantCulture, out var v) ? v : (ulong?)null, "0 이상의 정수") is { } seed ? o with { Seed = seed } : o; break;
                     case "--autoplay": o = o with { Autoplay = true }; break;
+                    case "--autoplay-player":
+                        if (Text(name) is { } player)
+                        {
+                            if (HumanSkill.Find(player) is not null) o = o with { AutoplayPlayer = player };
+                            else Errors.Add($"--autoplay-player 값은 {string.Join('·', HumanSkill.All.Select(s => s.Id))} 만 된다('{player}')");
+                        }
+                        break;
                     case "--autoplay-visit":
                         if (Text(name) is { } visit)
                         {
@@ -223,6 +262,8 @@ public sealed record DevOptions
                     case "--room": o = Value(name, ParseRoom, "<액트>:<순번>(1부터)") is { } room ? o with { Room = room } : o; break;
                     case "--map": o = Value(name, ParseMap, "<맵 ID>[@m]") is { } map ? o with { Map = map } : o; break;
                     case "--hero": o = o with { Hero = Text(name) }; break;
+                    case "--reward": o = o with { Reward = Text(name) }; break;
+                    case "--cheat": o = Text(name) is { } cheat ? o with { Cheats = [.. cheat.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)] } : o; break;
                     case "--start-at": o = Value(name, s => ClockTime.TryParse(s, out var t) ? t : (ClockTime?)null, "\"mm:ss\"") is { } at ? o with { StartAt = at } : o; break;
                     case "--time-scale": o = Value(name, s => PositiveDouble(s), "0 보다 큰 수") is { } ts ? o with { TimeScale = ts } : o; break;
                     case "--god": o = o with { God = true }; break;
@@ -242,6 +283,10 @@ public sealed record DevOptions
                         break;
                     case "--capture": o = o with { Capture = Text(name) }; break;
                     case "--capture-at": o = Value(name, ParseSeconds, "<초[,초…]>") is { } ca ? o with { CaptureAt = ca } : o; break;
+                    case "--capture-every": o = Value(name, s => PositiveDouble(s), "0 보다 큰 초") is { } ce ? o with { CaptureEvery = ce } : o; break;
+                    case "--capture-from": o = Value(name, s => NonNegativeDouble(s), "0 이상의 초") is { } cf ? o with { CaptureFrom = cf } : o; break;
+                    case "--capture-to": o = Value(name, s => NonNegativeDouble(s), "0 이상의 초") is { } ct ? o with { CaptureTo = ct } : o; break;
+                    case "--capture-rect": o = Value(name, ParseRect, "x,y,w,h(px)") is { } cr ? o with { CaptureRect = cr } : o; break;
                     case "--capture-on":
                         if (Text(name) is { } on)
                         {
@@ -249,6 +294,10 @@ public sealed record DevOptions
                             else Errors.Add($"--capture-on 값은 {string.Join("|", CaptureEvents)} 중 하나다('{on}')");
                         }
                         break;
+                    case "--record": o = o with { Record = Text(name) }; break;
+                    case "--record-fps": o = Value(name, s => int.TryParse(s, NumberStyles.None, CultureInfo.InvariantCulture, out var v) && v is > 0 and <= 60 && 60 % v == 0 ? v : (int?)null, "60 의 약수(10·12·15·20·30·60)") is { } rf ? o with { RecordFps = rf } : o; break;
+                    case "--record-from": o = Value(name, s => NonNegativeDouble(s), "0 이상의 초") is { } rfr ? o with { RecordFrom = rfr } : o; break;
+                    case "--record-to": o = Value(name, s => NonNegativeDouble(s), "0 이상의 초") is { } rto ? o with { RecordTo = rto } : o; break;
                     case "--quit-after": o = Value(name, s => NonNegativeDouble(s), "0 이상의 초") is { } qa ? o with { QuitAfter = qa } : o; break;
                     case "--exit-on-result": o = o with { ExitOnResult = true }; break;
                     case "--timeout": o = Value(name, s => PositiveDouble(s), "0 보다 큰 초") is { } to ? o with { Timeout = to } : o; break;
@@ -289,18 +338,49 @@ public sealed record DevOptions
                         break;
                 }
             }
+            o = ExpandEvery(o);
             CrossCheck(o);
             return o;
         }
 
+        /// <summary>--capture-every 를 시각 목록으로 펼친다(--capture-at 과 합침, 0.001초로 반올림, 최대 <see cref="MaxEveryCaptures"/> 장).</summary>
+        private DevOptions ExpandEvery(DevOptions o)
+        {
+            if (o.CaptureEvery is not { } every) return o;
+            if (o.CaptureTo is not { } to)
+            {
+                Errors.Add("--capture-every 에는 --capture-to <초> 가 있어야 한다");
+                return o;
+            }
+            var from = o.CaptureFrom ?? 0.0;
+            var list = new List<double>(o.CaptureAt);
+            for (var k = 0; ; k++)
+            {
+                var s = Math.Round(from + every * k, 3);
+                if (s > to + 1e-9) break;
+                if (list.Count >= MaxEveryCaptures) { Errors.Add($"--capture-every 로 {MaxEveryCaptures} 장 넘게 찍지 않는다"); break; }
+                if (!list.Contains(s)) list.Add(s);
+            }
+            list.Sort();   // --capture-at 처럼 시각 순
+            return o with { CaptureAt = list };
+        }
+
+        private const int MaxEveryCaptures = 2000;
+
         private void CrossCheck(DevOptions o)
         {
+            if ((o.CaptureFrom is not null || o.CaptureTo is not null) && o.CaptureEvery is null) Errors.Add("--capture-from·--capture-to 는 --capture-every 와 함께만 쓴다");
+            if (o.CaptureRect is not null && o.Capture is null) Errors.Add("--capture-rect 에는 --capture <png> 가 있어야 한다");
             if (o.Room is not null && o.Stage is not null) Errors.Add("--room 은 --stage 를 겸한다 — 같이 주지 않는다");
+            if (o.AutoplayPlayer is not null && !o.Autoplay) Errors.Add("--autoplay-player 는 --autoplay 와 함께만 쓴다");
             if (o.AutoplayVisit != AutoplayVisit.None && !o.Autoplay) Errors.Add("--autoplay-visit 은 --autoplay 와 함께만 쓴다");
-            if (o.Map is not null && o.Preview is not ("tiles" or "fog") && o.Room is null) Errors.Add("--map 은 --preview tiles·fog 또는 --room 과 함께만 쓴다(--room 이면 그 방의 맵을 바꿈)");
+            if (o.Map is not null && o.Preview is not ("tiles" or "fog" or "meteor" or "fire-wall" or "inferno" or "hydra" or "fire-cast" or "poison-explosion" or "fireball") && o.Room is null) Errors.Add("--map 은 --preview tiles·fog·meteor·fire-wall·inferno·hydra·fire-cast·poison-explosion·fireball 또는 --room 과 함께만 쓴다(--room 이면 그 방의 맵을 바꿈)");
             if (o.Mute && o.Sound) Errors.Add("--mute 와 --sound 를 같이 주지 않는다");
             if (o.CaptureAt.Count > 0 && o.Capture is null) Errors.Add("--capture-at 에는 --capture <png> 가 있어야 한다");
             if (o.CaptureOn is not null && o.Capture is null) Errors.Add("--capture-on 에는 --capture <png> 가 있어야 한다");
+            if (o.Record is null && (o.RecordFrom is not null || o.RecordTo is not null || _seen.Contains("--record-fps"))) Errors.Add("--record-from·--record-to·--record-fps 는 --record 와 함께만 쓴다");
+            if (o.Record is not null && o.RecordTo is null) Errors.Add("--record 에는 --record-to <초> 가 있어야 한다");
+            if (o.RecordTo is { } rt && rt <= (o.RecordFrom ?? 0)) Errors.Add("--record-to 는 --record-from(기본 0) 보다 늦어야 한다");
         }
 
         private string? Text(string name)
@@ -358,10 +438,10 @@ public sealed record DevOptions
 
         private static readonly string[] Known =
         [
-            "--seed", "--autoplay", "--autoplay-visit", "--background", "--stage", "--room", "--map", "--hero", "--start-at", "--time-scale", "--god",
-            "--level", "--weapons", "--passives", "--affix", "--stress", "--freeze-ai", "--boss-hp", "--capture", "--capture-at", "--capture-on", "--quit-after",
+            "--seed", "--autoplay", "--autoplay-visit", "--autoplay-player", "--background", "--stage", "--room", "--map", "--hero", "--start-at", "--time-scale", "--god",
+            "--level", "--weapons", "--passives", "--affix", "--stress", "--freeze-ai", "--boss-hp", "--capture", "--capture-at", "--capture-on", "--capture-every", "--capture-from", "--capture-to", "--capture-rect", "--record", "--record-fps", "--record-from", "--record-to", "--quit-after",
             "--exit-on-result", "--timeout", "--window", "--vsync", "--mute", "--sound", "--sound-device", "--debug-nav", "--reveal", "--preview",
-            "--check", "--validate-data", "--log", "--log-ticks", "--log-hash", "--save-dir", "--meta",
+            "--check", "--validate-data", "--log", "--log-ticks", "--log-hash", "--save-dir", "--meta", "--reward", "--cheat",
         ];
 
         private static int Distance(string a, string b)
@@ -433,6 +513,17 @@ public sealed record DevOptions
             pj = p;
         }
         return new StressSpec(e, pj);
+    }
+
+    /// <summary>--capture-rect 값: x,y,w,h(정수, x·y ≥ 0, w·h &gt; 0).</summary>
+    private static IReadOnlyList<int>? ParseRect(string s)
+    {
+        var parts = s.Split(',', StringSplitOptions.TrimEntries);
+        if (parts.Length != 4) return null;
+        var v = new int[4];
+        for (var i = 0; i < 4; i++)
+            if (!int.TryParse(parts[i], NumberStyles.None, CultureInfo.InvariantCulture, out v[i])) return null;
+        return v[2] > 0 && v[3] > 0 ? v : null;
     }
 
     private static List<double>? ParseSeconds(string s)
@@ -509,6 +600,8 @@ public sealed record DevOptions
             Off($"액트 {act.Id} 는 꺼져 있다(없는 묶음: {string.Join(", ", off.Select(ContentBundles.Name))})");
         startRoom ??= act is { Rooms.Count: > 0 } ? act.Rooms[0] : null;
 
+        if (Reward is { } rewardId && !defs.Rewards.TryGet(rewardId, out _)) Bad($"--reward '{rewardId}' 보상이 없다");
+
         // --start-at 상한(방 종류마다 — RoomStartLimits)
         if (StartAt is { } at && startRoom is not null && defs.Rules.Rooms is { } roomRules)
         {
@@ -546,12 +639,9 @@ public sealed record DevOptions
         }
         if (open is { } slots)
         {
-            // 줄 단위(2026-11-25 자동 칸을 스킬 줄로 합침): 키 주문 + 자동 무기 ≤ 스킬 줄, 자동 무기 ≤ 상한, 패시브 ≤ 패시브 줄
-            var actives = Weapons.Count(w => defs.Weapons.TryGet(w.Id, out var d) && d.Active);
-            var autos = Weapons.Count - actives;
+            // 줄 단위: 키 주문 ≤ 스킬 줄, 패시브 ≤ 패시브 줄
             var activeCap = Math.Min(slots.Weapons, WeaponSlots.ActiveSlots);
             if (Weapons.Count > activeCap) Bad($"--weapons 스킬 {Weapons.Count}개가 시작 액트(액트 {actNumber})의 스킬 칸 {activeCap} 보다 많다");
-            if (autos > WeaponSlots.AutoSlots) Bad($"--weapons 자동 스킬 {autos}개가 상한 {WeaponSlots.AutoSlots} 보다 많다");
             if (Passives.Count > slots.Passives)
                 Bad($"--passives {Passives.Count}개가 시작 액트(액트 {actNumber})의 패시브 칸 {slots.Passives} 보다 많다");
         }

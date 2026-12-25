@@ -11,8 +11,11 @@ namespace DiabloDefenceRemastered.Core.Data.Loading;
 /// </summary>
 internal static class DataRules
 {
-    /// <summary>13.5-15 하한(기획 10.5-3)과 상한(화면 가로 반폭 = 960 / 2).</summary>
-    public const float MinHeroLight = 380f;
+    /// <summary>
+    /// 13.5-15 하한(기획 10.5-3)과 상한(화면 가로 반폭 = 960 / 2). 하한 380 → 300(2026-11-29 사용자 "시야도 300 으로 바꾸자 기본은" — 원거리 적 거리 유지 띠
+    /// 220~320 은 그대로 두기로 해 궁수가 시야 끝 300~320 어둠에서 쏠 수 있다, 사용자 결정 "띠는 그대로").
+    /// </summary>
+    public const float MinHeroLight = 300f;
     public const float MaxHeroLight = 480f;
     /// <summary>적 하나의 부품 슬롯 상한(행동 + 패턴, 6.6).</summary>
     public const int MaxPartSlots = 12;
@@ -102,6 +105,8 @@ internal static class DataRules
 
         private void ClipFrame(SpriteSetDef set, ClipKind kind, ClipDef clip)
         {
+            if (clip.Phases is { } phases && clip.Sprite.IsBound)
+                foreach (var e in phases.Validate(clip.Sprite.Def.Frames)) Err("sprite_sets", set.Id, $".clips.{Snake(kind)}.phases", e);
             if (clip.EventFrame is not { } ef || !clip.Sprite.IsBound) return;
             var frames = clip.Sprite.Def.Frames;
             if (ef < 1 || ef > frames)
@@ -112,6 +117,7 @@ internal static class DataRules
 
         private void Enemy(EnemyDef e)
         {
+            if (e.IntervalLimit is <= 0) Err("enemies", e.Id, ".interval_limit", "동시 생존 상한은 1 이상이어야 한다");
             if (!e.Sprites.IsBound) return;
             var set = e.Sprites.Def;
             if (!set.Variants.Contains(e.Variant))
@@ -132,7 +138,7 @@ internal static class DataRules
             // 보스 묶음 A 이음새(6.20 ③): 순서(sequence) 패턴은 슬롯을 쓰지 않고 시퀀서 하나가 슬롯 하나
             var sequenced = new HashSet<string>(StringComparer.Ordinal);
             foreach (var s in e.Phases.Select(ph => ph.Sequence).Prepend(e.Sequence))
-                if (s is not null) foreach (var step in s.Steps) sequenced.Add(step.Pattern);
+                if (s is not null) foreach (var step in s.AllSteps()) sequenced.Add(step.Pattern);
             var sequencer = sequenced.Count > 0 ? 1 : 0;
             int Slotted(IReadOnlyList<PatternDef> list) => list.Count(p => p.Id is null || !sequenced.Contains(p.Id));
             var slots = e.Behaviors.Count + Slotted(e.Patterns) + sequencer;
@@ -170,7 +176,7 @@ internal static class DataRules
 
         private void HeroClass(HeroClassDef h)
         {
-            if (h.StartWeapons.Count == 0) Err("hero_classes", h.Id, ".start_weapons", "시작 무기가 없다(13.5-21)");
+            // 시작 무기는 비어도 된다(2026-11-28 — 마법사는 주문 없이 시작 마법서 rules.rooms.start_reward 로 첫 주문을 고름)
             for (var i = 0; i < h.StartWeapons.Count; i++)
             {
                 var w = h.StartWeapons[i];
@@ -469,6 +475,10 @@ internal static class DataRules
                 if (rooms.BossHeal is < 0f or > 1f)
                     RuleErr("rooms", ".boss_heal", $"보스 처치 회복 {rooms.BossHeal} 은 0~1 이다");
             }
+            if (defs.Rules.LevelUp is { CardDecayPerLevel: < 0 or > 1 })
+                RuleErr("level_up", ".card_decay_per_level", "카드 효과 감소량은 0~1 사이여야 한다");
+            if (defs.Rules.LevelUp is { CardMinScale: <= 0 or > 1 })
+                RuleErr("level_up", ".card_min_scale", "카드 효과 하한은 0보다 크고 1 이하여야 한다");
             if (defs.Rules.LevelUp is { Temper: { } temper } lu && !lu.Fillers.Any(f => f.Id == temper))
                 RuleErr("level_up", ".temper", $"temper '{temper}' 가 fillers 에 없다{IdSuggest.Hint(temper, lu.Fillers.Select(f => f.Id))}(13.5-23 ④)");
             if (defs.Rules.Meta is { } meta) Meta(meta);
@@ -489,6 +499,8 @@ internal static class DataRules
                 if (u.Npc is { } npc && !npcs.Contains(npc)) RuleErr("meta", at + ".npc", $"해금 '{u.Id}' 의 NPC '{npc}' 가 npcs 에 없다{IdSuggest.Hint(npc, npcs)}");
                 if (u.Tier > 1 && !meta.Tiers.Any(t => t.Tier == u.Tier)) RuleErr("meta", at + ".tier", $"해금 '{u.Id}' 의 계층 {u.Tier} 에 열림 조건(tiers)이 없다");
                 if (u.Requires is { } req && !meta.Upgrades.Any(x => x.Id == req)) RuleErr("meta", at + ".requires", $"해금 '{u.Id}' 의 선행 '{req}' 가 없다");
+                if (u.LampCount < 0) RuleErr("meta", at + ".lamp_count", $"해금 '{u.Id}' 의 횃불 수는 음수일 수 없다");
+                if (u.LampHealPct < 0f || u.LampHealPct * u.MaxRank > 1f) RuleErr("meta", at + ".lamp_heal_pct", $"해금 '{u.Id}' 의 최대 회복 비율은 0~1이다");
                 if (MathF.Abs(u.LampCurse) > 1f || MathF.Abs(u.LampReveal) > 1f) RuleErr("meta", at, $"해금 '{u.Id}' 의 lamp_curse·lamp_reveal 은 확률(−1..1)이다");
                 foreach (var (card, n) in u.StartCards)
                 {
@@ -496,8 +508,35 @@ internal static class DataRules
                     if (n <= 0) RuleErr("meta", at + ".start_cards", $"해금 '{u.Id}' 의 시작 카드 '{card}' 장 수 {n} 은 양수다");
                 }
             }
+            var milestones = new HashSet<string>(StringComparer.Ordinal);
+            for (var i = 0; i < meta.Milestones.Count; i++)
+            {
+                // 해금 이정표(2026-12-04 — gdd 74.5): 액트·방이 있나, 여는 것이 잠긴 무기·패시브인가
+                var m = meta.Milestones[i];
+                var at = $".milestones[{i}]";
+                if (m.FirstShards < 0 || m.RepeatShards < 0) RuleErr("meta", at, "보스 파편 보상은 음수일 수 없다");
+                if (m.ChoiceCircle != 0 && !m.Circles.Contains(m.ChoiceCircle))
+                    RuleErr("meta", at + ".choice_circle", "선택할 서클은 이정표가 여는 서클이어야 한다");
+                if (!milestones.Add(m.Id)) RuleErr("meta", at + ".id", $"이정표 ID '{m.Id}' 가 겹친다");
+                if (!defs.Stages.TryGet(m.Stage, out var stage)) RuleErr("meta", at + ".stage", $"이정표 '{m.Id}' 의 액트 '{m.Stage}' 가 stages 에 없다");
+                else if (stage.Rooms.All(r => r.Number != m.Room)) RuleErr("meta", at + ".room", $"이정표 '{m.Id}' 의 방 {m.Room} 이 액트 '{m.Stage}' 에 없다");
+                foreach (var c in m.Circles)
+                    if (c < 1) RuleErr("meta", at + ".circles", $"이정표 '{m.Id}' 의 서클 {c} 은 1 이상이다");
+                foreach (var id in m.Unlocks)
+                {
+                    var locked = defs.Weapons.TryGet(id, out var w) ? w.MetaLocked : defs.Passives.TryGet(id, out var p) ? p.MetaLocked : (bool?)null;
+                    if (locked is null) RuleErr("meta", at + ".unlocks", $"이정표 '{m.Id}' 의 '{id}' 가 무기·패시브에 없다");
+                    else if (locked == false) RuleErr("meta", at + ".unlocks", $"이정표 '{m.Id}' 의 '{id}' 가 meta_locked 가 아니라 늘 나온다");
+                }
+            }
             foreach (var t in meta.Tiers)
-                if (defs.Stages.All.All(s => s.Id != t.Clear)) RuleErr("meta", ".tiers", $"계층 {t.Tier} 의 조건 액트 '{t.Clear}' 가 stages 에 없다");
+            {
+                if ((t.Clear is null) == (t.Milestone is null)) RuleErr("meta", ".tiers", $"계층 {t.Tier} 의 조건은 clear·milestone 중 하나만 적는다");
+                if (t.Clear is { } clear && defs.Stages.All.All(s => s.Id != clear)) RuleErr("meta", ".tiers", $"계층 {t.Tier} 의 조건 액트 '{clear}' 가 stages 에 없다");
+                if (t.Milestone is { } ms && !milestones.Contains(ms)) RuleErr("meta", ".tiers", $"계층 {t.Tier} 의 조건 이정표 '{ms}' 가 milestones 에 없다");
+            }
+            foreach (var r in meta.Retired)
+                if (ids.Contains(r.Id)) RuleErr("meta", ".retired", $"없앤 해금 '{r.Id}' 가 upgrades 에 아직 있다");
         }
 
         /// <summary>
@@ -519,7 +558,7 @@ internal static class DataRules
             if (r.Drop is { IsBound: true } drop && drop.Def.Kind != PickupKind.Reward)
                 Err("rewards", r.Id, ".drop", $"떨어지는 물체 {drop.Id} 의 kind 가 reward 가 아니다(6.19)");
             if (r.Drop is not null && r.Object is null) Err("rewards", r.Id, ".drop", "drop 은 방 안 물체(object)가 있는 보상에만 쓴다(6.19)");
-            if (r.Merchant is { IsBound: true } m && m.Def.Stock == MerchantStock.Equipment && defs.Rules.Equipment is null)
+            if (r.Merchant is { IsBound: true } m && m.Def.SellsEquipment && defs.Rules.Equipment is null)
                 Err("rewards", r.Id, ".merchant", "장비 상인 보상이 있는데 rules.equipment 가 없다(6.19 — rules/equipment.json)");
         }
 
@@ -550,25 +589,38 @@ internal static class DataRules
                 {
                     case MerchantStock.Equipment:
                         if (m.Kinds.Count == 0) Err("merchants", m.Id, ".kinds", "장비 상인에 카드 칸 종류(kinds)가 없다(6.19)");
-                        if (m.Upgrades.Count > 0) Err("merchants", m.Id, ".upgrades", "upgrades 는 물약 상인(stock: potions)에만 쓴다(6.19)");
+                        if (m.Upgrades.Count > 0) Err("merchants", m.Id, ".upgrades", "upgrades 는 물약 상인(stock: potions·mixed)에만 쓴다(6.19)");
                         break;
                     case MerchantStock.Potions:
                         if (m.Kinds.Count > 0) Err("merchants", m.Id, ".kinds", "kinds 는 장비 상인(stock: equipment)에만 쓴다(6.19)");
                         if (m.Upgrades.Count == 0) Err("merchants", m.Id, ".upgrades", "물약 상인에 물건(upgrades)이 없다(6.19)");
                         if (m.Rerollable) Err("merchants", m.Id, ".rerollable", "물약 상인은 고정 물건이라 rerollable: false 다(6.19 — v0.9.1 V11)");
-                        if (defs.Rules.Hero is { } h && h.Potions is null) Err("merchants", m.Id, "", "물약 상인이 있는데 rules.hero.potions 가 없다(6.19)");
-                        for (var i = 0; i < m.Upgrades.Count; i++)
-                        {
-                            var u = m.Upgrades[i];
-                            if (u.Kind == PotionUpgrade.Refill && u.PerSlot <= 0) Err("merchants", m.Id, $".upgrades[{i}].per_slot", "물약 채우기의 per_slot 은 0 보다 크다");
-                            if (u.Kind != PotionUpgrade.Refill && u.Prices.Count == 0) Err("merchants", m.Id, $".upgrades[{i}].prices", "단계 값(prices)이 없다");
-                            if (u.Prices.Any(p => p < 0)) Err("merchants", m.Id, $".upgrades[{i}].prices", "값이 음수다");
-                        }
                         break;
+                    case MerchantStock.Mixed:
+                        if (m.Kinds.Count > 0) Err("merchants", m.Id, ".kinds", "섞은 상인(stock: mixed)은 kinds 대신 pools 를 쓴다(2026-11-28)");
+                        if (m.Pools.Count == 0) Err("merchants", m.Id, ".pools", "섞은 상인에 장비 카드 묶음(pools)이 없다(2026-11-28)");
+                        for (var i = 0; i < m.Pools.Count; i++)
+                            if (m.Pools[i].Count == 0) Err("merchants", m.Id, $".pools[{i}]", "빈 칸 종류 묶음이다");
+                        if (m.Upgrades.Count == 0) Err("merchants", m.Id, ".upgrades", "섞은 상인에 물약 물건(upgrades)이 없다 — 장비만이면 stock: equipment");
+                        break;
+                }
+                if (m.Stock != MerchantStock.Mixed && m.Pools.Count > 0) Err("merchants", m.Id, ".pools", "pools 는 섞은 상인(stock: mixed)에만 쓴다(2026-11-28)");
+                // 장비 카드 + 물약 카드 = 상인 창 카드(숫자 1~4 — CommandButtons.Choice1~4)
+                if (m.EquipCards + (m.SellsPotions ? m.Upgrades.Count : 0) > 4) Err("merchants", m.Id, "", "카드가 넷보다 많다(상인 창은 넷까지)");
+                if (m.SellsPotions)
+                {
+                    if (defs.Rules.Hero is { } h && h.Potions is null) Err("merchants", m.Id, "", "물약 상인이 있는데 rules.hero.potions 가 없다(6.19)");
+                    for (var i = 0; i < m.Upgrades.Count; i++)
+                    {
+                        var u = m.Upgrades[i];
+                        if (u.Kind == PotionUpgrade.Refill && u.PerSlot <= 0) Err("merchants", m.Id, $".upgrades[{i}].per_slot", "물약 채우기의 per_slot 은 0 보다 크다");
+                        if (u.Kind != PotionUpgrade.Refill && u.Prices.Count == 0) Err("merchants", m.Id, $".upgrades[{i}].prices", "단계 값(prices)이 없다");
+                        if (u.Prices.Any(p => p < 0)) Err("merchants", m.Id, $".upgrades[{i}].prices", "값이 음수다");
+                    }
                 }
                 if (m.Requires.Contains(ContentBundle.Hfvoice)) Err("merchants", m.Id, ".requires", "requires 에 hfvoice 는 쓰지 않는다(13.5-20)");
             }
-            if ((defs.ItemBases.Count > 0 || defs.Merchants.All.Any(m => m.Stock == MerchantStock.Equipment)) && defs.Rules.Equipment is null)
+            if ((defs.ItemBases.Count > 0 || defs.Merchants.All.Any(m => m.SellsEquipment)) && defs.Rules.Equipment is null)
                 ctx.Add("", "$.rules.equipment", "장비 정의(items)·장비 상인이 있는데 rules.equipment 가 없다(6.19 — rules/equipment.json)");
             if (defs.Rules.Equipment is { } eq)
             {
@@ -585,11 +637,12 @@ internal static class DataRules
             }
             if (defs.Rules.Hero?.Blink is { } blink)
             {
-                // 보스 묶음 B(6.20 ⑭): 순간이동 규칙 값 범위
-                if (blink.Charges < 1) RuleErr("hero", ".blink.charges", $"순간이동 칸은 1 이상이다({blink.Charges})");
-                if (blink.Recharge <= 0f) RuleErr("hero", ".blink.recharge", $"충전 시간은 0 보다 크다({blink.Recharge})");
-                if (blink.Cast < 0f) RuleErr("hero", ".blink.cast", $"시전 시간은 0 이상이다({blink.Cast})");
-                if (blink.Invuln < 0f) RuleErr("hero", ".blink.invuln", $"도착 무적은 0 이상이다({blink.Invuln})");
+                if (blink.Stamina <= 0f || blink.Cost <= 0f || blink.Cost > blink.Stamina)
+                    RuleErr("hero", ".blink.cost", "대시 비용은 0보다 크고 최대 스태미나 이하여야 한다.");
+                if (blink.SprintMultiplier <= 1f || blink.SprintDrain <= 0f || blink.Regen <= 0f || blink.RegenDelay < 0f)
+                    RuleErr("hero", ".blink", "달리기 배율은 1 초과, 소모량과 회복량은 양수, 회복 대기는 0 이상이어야 한다.");
+                if (blink.Duration <= 0f || blink.Invuln < 0f || blink.Invuln >= blink.Duration)
+                    RuleErr("hero", ".blink.invuln", "무적 시간은 0 이상이며 대시보다 짧아야 한다.");
                 if (blink.Distance <= 0f || blink.MinDistance < 0f || blink.MinDistance > blink.Distance)
                     RuleErr("hero", ".blink.min_distance", $"거리 {blink.Distance}·최소 거리 {blink.MinDistance} 는 0 ≤ min_distance ≤ distance, distance > 0 이다");
             }

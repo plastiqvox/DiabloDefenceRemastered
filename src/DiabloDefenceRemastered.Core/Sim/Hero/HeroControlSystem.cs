@@ -3,7 +3,7 @@ namespace DiabloDefenceRemastered.Core.Sim.Heroes;
 /// <summary>
 /// 단계 3 HeroControl (WP3, 설계서 3.5): 능력치 다시 계산(바뀌었으면) → 레벨업 밀어내기(창이 닫힌 다음 틱) → 재생·시간 효과·물약 마시기(<c>Drink</c>)·서서히 회복 →
 /// 명령의 이동 벡터 → <c>Hero.Intent</c>·<c>MoveSpeed</c>(무리 끈적임)·바라보는 방향 → 그림 클립(걷기·서기, 시전은 무기가 시작). 위치 적분은 WP2 <c>Locomotion</c>.
-/// 보스 묶음 B(6.20 ⑰): 물약 다음·이동 의도 앞에서 순간이동(<see cref="HeroBlink.Step"/>) — 시전 중·도착 틱은 제자리(이동 입력 무시), 시전 클립.
+/// 물약 뒤에 회피를 우선 처리한다. 달리기는 이동이 가능한 동안만 적용한다.
 /// </summary>
 public sealed class HeroControlSystem : ISimSystem
 {
@@ -24,13 +24,14 @@ public sealed class HeroControlSystem : ISimSystem
         if (hero.Dead)
         {
             hero.Intent = MoveIntent.Hold;
-            hero.BlinkCast = 0f;
+            hero.DashTime = 0f;
+            hero.Sprinting = false;
             Animate(world, hero, ClipKind.Die, loop: false);
             return;
         }
 
         var regen = hero.Stats[StatKey.Regen];
-        if (regen > 0f && hero.Hp < hero.MaxHp && !world.CombatOver) hero.Hp = MathF.Min(hero.MaxHp, hero.Hp + regen * World.Dt);
+        if (regen > 0f && hero.Hp < hero.MaxHp && !world.CombatOver) world.ApplyHealing(MathF.Min(hero.MaxHp, hero.Hp + regen * World.Dt));
         // v0.9.1 물약 칸(6.19): 마시기는 이 틱부터 회복 — 서서히 회복은 단계와 상관없이 판 틱마다(시간 효과 시계가 아님)
         if ((world.Command.Buttons & CommandButtons.Drink) != 0 && world.Outcome == RunOutcome.Running) HeroPotions.Drink(world);
         if ((world.Command.Buttons & CommandButtons.DrinkMana) != 0 && world.Outcome == RunOutcome.Running) HeroPotions.DrinkMana(world);
@@ -40,13 +41,13 @@ public sealed class HeroControlSystem : ISimSystem
         var crowd = world.Defs.Rules.Hero?.CrowdSlow;
         var slow = crowd is not null && hero.TouchingCount >= crowd.Touching ? crowd.Mul : 1f;
         if (hero.ChillTime > 0f && world.Defs.Rules.Hero?.Chill is { } chill) slow *= chill.MoveMul;   // 냉기 둔화(기획 9.3) — 붐빔 둔화와 곱
-        hero.MoveSpeed = HeroStats.MoveSpeed(hero) * slow * Weapons.Procs.MoveMul(hero);   // 신속(2026-11-15)
+        // 붙잡기는 다른 둔화와 곱하지 않는다. 대시로 빠져나갈 수 있다.
+        if (hero.GrabTime > 0f) slow = MathF.Min(slow, .6f);
+        hero.MoveSpeed = HeroStats.MoveSpeed(hero) * slow;
+        if (hero.ChannelSlot >= 0) hero.MoveSpeed *= hero.ChannelMoveMul;   // 채널 주문 중(2026-12-02 인페르노) — 천천히 걸으며 쏜다
         if (HeroBlink.Step(world))
         {
-            // 시전 중: 시전 클립(무기가 다른 시전 클립을 틀고 있으면 그것), 도착 틱: 서기와 같은 규칙
-            var weaponCast = IsCastClip(hero.Anim.Clip) && !hero.Anim.Done;
-            if (hero.BlinkCast > 0f) Animate(world, hero, weaponCast ? hero.Anim.Clip : ClipKind.CastMagic, loop: false);
-            else Animate(world, hero, weaponCast ? hero.Anim.Clip : ClipKind.Idle, loop: !weaponCast);
+            Animate(world, hero, ClipKind.Dash, loop: false);
             return;
         }
 
@@ -63,17 +64,36 @@ public sealed class HeroControlSystem : ISimSystem
 
         var move = world.Outcome == RunOutcome.Running ? world.Command.Move : Vector2.Zero;
         var len = move.Length();
+        // 채널 주문 중 서 있으면: 줄기 쪽을 보고 그 주문의 시전 그림을 되풀이(걸으면 아래 걷기 — 이동 방향이 곧 줄기 방향).
+        // 이동 배율 0 이면(2026-12-03 사용자 "인페르노는 시전하는 동안 못 움직이게 — 천천히 걷는 것도 안 됨") 방향을 눌러도 걷지 않고 서서 줄기만 그쪽으로 돈다(FirePatterns 채널 조준)
+        if (hero.ChannelSlot >= 0 && (len <= 1e-3f || hero.ChannelMoveMul <= 0f) && hero.Weapons[hero.ChannelSlot].Def is { } channel)
+        {
+            var angle = hero.Weapons[hero.ChannelSlot].Pattern.Angle;
+            hero.Intent = MoveIntent.Hold;
+            hero.Facing = new Vector2(MathF.Cos(angle), MathF.Sin(angle));
+            Animate(world, hero, channel.CastClip, loop: true);
+            return;
+        }
         if (len > 1e-3f)
         {
             var dir = move / len;
+            if ((world.Command.Buttons & CommandButtons.Sprint) != 0 && !hero.Exhausted && hero.Stamina > 0f
+                && hero.ChannelSlot < 0 && hero.KnockbackTime <= 0f && world.Defs.Rules.Hero?.Blink is { } rules)
+            {
+                hero.Sprinting = true;
+                hero.MoveSpeed *= rules.SprintMultiplier;
+            }
+            var gait = hero.Sprinting ? ClipKind.Run : ClipKind.Walk;
+            hero.Footwork = Art.HeroFootwork.Next(hero, gait, dir, world.Tick);
             hero.Facing = dir;
             hero.Intent = MoveIntent.Heading(dir, MathF.Min(1f, len));
-            Animate(world, hero, ClipKind.Walk, loop: true);
+            Animate(world, hero, gait, loop: true);
         }
         else
         {
             hero.Intent = MoveIntent.Hold;
             var casting = IsCastClip(hero.Anim.Clip) && !hero.Anim.Done;
+            hero.Footwork = casting ? default : Art.HeroFootwork.Next(hero, ClipKind.Idle, hero.Facing, world.Tick);
             Animate(world, hero, casting ? hero.Anim.Clip : ClipKind.Idle, loop: !casting);
         }
     }
@@ -83,11 +103,36 @@ public sealed class HeroControlSystem : ISimSystem
     /// <summary>클립 고르기·진행. 고른 직업의 그림 묶음이 없으면(시험 월드) 클립 이름만 바꾼다.</summary>
     private static void Animate(World world, Hero hero, ClipKind clip, bool loop, float fitSeconds = 0f)
     {
-        if (hero.Anim.Clip != clip || (hero.Anim.Done && loop)) hero.Anim.Play(clip, loop);
+        if (hero.Anim.Clip != clip || (hero.Anim.Done && loop))
+        {
+            // 두 보행 클립의 발 교대 시점이 같다. Shift 전환에서 디딘 발을 유지한다.
+            var keepPhase = clip is ClipKind.Walk or ClipKind.Run && hero.Anim.Clip is ClipKind.Walk or ClipKind.Run;
+            var time = keepPhase ? hero.Anim.Time : 0f;
+            hero.Anim.Play(clip, loop);
+            hero.Anim.Time = time;
+        }
         if (world.HeroClass?.Sprites is not { IsBound: true } setRef) return;
         var set = setRef.Def;
         if (set.Clips.Get(clip) is not { } def || !def.Sprite.IsBound) return;
-        var rate = clip == ClipKind.Walk ? AnimClock.WalkRate(hero.Facing * hero.MoveSpeed, set.BaseSpeed) : 1f;
+        if (clip == ClipKind.Dash && world.Defs.Rules.Hero?.Blink is { } rules)
+        {
+            // 첫 틱은 0번 포즈. 감속·벽까지의 거리와 무관하게 대시 전체에 맞춘다.
+            hero.Anim.Time = (1f - hero.DashTime / rules.Duration) * def.Sprite.Def.Frames * (def.FrameTime ?? set.FrameTime);
+            return;
+        }
+        // 단계 시전 그림(2026-12-03 지팡이 주인공 — ClipDef.Phases): 시간 = 시전 시작부터 흐른 초(배율 1), 발사 = 시전 시간(SpellCastTotal),
+        // 동작 끝 = 발사 + 마무리(Tail). 어느 프레임을 그릴지는 그리기가 같은 시간으로 ClipPhases.Frame 에 묻는다(캐스팅 속도는 시전 시간만 줄이면 그림이 따라감)
+        if (def.Phases is { IsCast: true } phases && IsCastClip(clip))
+        {
+            var ft = def.FrameTime ?? set.FrameTime;
+            hero.Anim.Rate = 1f;
+            hero.Anim.Time += World.Dt;
+            if (!loop && hero.Anim.Time >= MathF.Max(0f, hero.SpellCastTotal) + phases.Tail(ft)) hero.Anim.Done = true;
+            return;
+        }
+        // 주인공 이동은 화면 단위 속도다. 같은 입력 세기에 방향별 등각 배율을 더하면 발 교대만 빨라진다.
+        var rate = clip is ClipKind.Walk or ClipKind.Run && set.BaseSpeed > 0f
+            ? hero.MoveSpeed * hero.Intent.SpeedMul / set.BaseSpeed : 1f;
         // 시전 그림을 fitSeconds 안에 끝냄(빨라지기만 — 원래보다 느리게 늘이지 않음)
         if (fitSeconds > 0f) rate = MathF.Max(1f, def.Sprite.Def.Frames * (def.FrameTime ?? set.FrameTime) / fitSeconds);
         hero.Anim.Rate = rate;

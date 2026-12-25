@@ -10,11 +10,8 @@ namespace DiabloDefenceRemastered.Core.Defs;
 /// </summary>
 public sealed record WeaponDef : IDef
 {
-    /// <summary>
-    /// 키로 쓰는 주문(2026-11-15 사용자 결정 "파이어볼은 키입력으로 사용하게", "강한 주문만 키·마나"): 쿨이 차도 저절로 쏘지 않고
-    /// 주문 칸 키(무기 칸 순서의 N 번째 active, 1~4)를 누르면 <see cref="ManaCost"/> 를 내고 잡은 대상(조준 <c>locked</c>)에게 쏜다.
-    /// </summary>
-    public bool Active { get; init; }
+    // 무기 = 키 주문(2026-11-29 사용자 "자동스킬 없애고" — 예전 active 구분과 저절로 쏘는 자동 무기를 없앰): 쿨이 차도 저절로 쏘지 않고
+    // 주문 칸 키(무기 칸 순서의 N 번째, Q W E R)를 누르면 ManaCost 를 내고 쏜다.
     /// <summary>키로 쓸 때 드는 마나.</summary>
     public float ManaCost { get; init; }
     /// <summary>
@@ -25,12 +22,22 @@ public sealed record WeaponDef : IDef
     /// <summary>영구 해금 전엔 보상 후보에 나오지 않음(2026-11-15 — <c>rules.meta.upgrades[].unlocks</c>).</summary>
     public bool MetaLocked { get; init; }
     /// <summary>
+    /// 플레이어 후보(2026-12-04 사용자 "코프스·플레임 웨이브 제외, 독·비전 등은 일단 제외 — 나중에 적들이 쓰는 마법으로 둘지도"): false 면 레벨업·상자·시작 마법서·해금 후보에서 빠진다.
+    /// 정의·그림·소리는 남겨 둔다(치트 <c>learn</c> 은 그대로 배움 — 미리보기·시험용).
+    /// </summary>
+    public bool Offered { get; init; } = true;
+    /// <summary>
     /// 주문 서클 1~5(2026-11-17 사용자 결정). 높을수록 늦게 열리고(<c>rules.rooms.circle_from</c> — 방 깊이) 마나·쿨·시전이 크다.
     /// 같은 서클끼리는 힘 예산을 맞추고 모양(한 대상·범위·제어·지속)만 다르게 — 고를 때 고민이 생기게.
     /// </summary>
     public int Circle { get; init; } = 1;
     /// <summary>원소(2026-11-18 사용자 결정 "불·전기·얼음 차별성" — <c>Elements</c>): 불 = 탐, 번개 = 피해 폭·감전, 냉기 = 둔화·얼음, 비전 = 없음. 적 저항이 원소별로 깎는다.</summary>
     public Element Element { get; init; }
+    /// <summary>
+    /// 불 원소의 탐(2026-11-30 사용자 "모든 불 마법이 타면 안 될 듯" → 지속형만): <see cref="BurnMode.None"/> = 맞힘 피해만(파이어볼트·파이어볼·플레임 웨이브·하이드라·시체 폭발),
+    /// <see cref="BurnMode.Ground"/> = 장판 틱만(메테오 떨어진 자리 불 — 돌 폭발은 안 태움), <see cref="BurnMode.All"/> = 모든 맞힘(파이어월·인페르노). 기본 None.
+    /// </summary>
+    public BurnMode Burn { get; init; }
     public required string Id { get; init; }
     public string Name { get; init; } = "";
     public IconDef? Icon { get; init; }
@@ -53,9 +60,15 @@ public sealed record WeaponDef : IDef
     [PartType(PartKind.FirePattern)]
     public string? Pattern { get; init; }
 
+    /// <summary>방패(2026-12-24): 스킬 줄의 키로 쓰지만 마나·시전 시간 없이 바로 켜지고, 다른 주문을 시전하는 중에도 켜진다(<c>HeroGuard</c>).</summary>
+    [JsonIgnore]
+    public bool Guard => Pattern is "frost_shield" or "spark_shield";
+
     [PartKind(PartKind.Targeting)]
     public PartDef? Targeting { get; init; }
     public DefRef<ProjectileDef>? Projectile { get; init; }
+    /// <summary>받아치면 몸에서 사방으로 튀는 투사체(2026-12-24 라이트닝 실드 — <c>HeroGuard.TryParry</c>). 수와 피해는 레벨 표 <c>bolt_count</c>·<c>bolt_damage</c>.</summary>
+    public DefRef<ProjectileDef>? ParryProjectile { get; init; }
     /// <summary>장판 패턴처럼 투사체 대신 이펙트를 쓰는 무기.</summary>
     public EffectRef? Effect { get; init; }
     public int MaxLevel { get; init; }
@@ -124,6 +137,11 @@ public sealed record PassiveDef : IDef
     /// 정의는 남는다(<c>--passives</c>·가진 것의 강화는 그대로).
     /// </summary>
     public bool Offer { get; init; } = true;
+    /// <summary>
+    /// 이 패시브가 붙는 원소(2026-12-04 보상 문 재편 — gdd 74.4, JSON <c>element</c>). 원소 표시 엘릭서(<c>cards.element_tag</c>)가 그 원소 패시브를 먼저 낸다.
+    /// null = 원소 없는 패시브(회피 숙련 등 — 어느 엘릭서에서나 나옴).
+    /// </summary>
+    public Element? Element { get; init; }
 }
 
 public sealed record OnAcquireDef
@@ -150,8 +168,11 @@ public sealed record EvolutionDef : IDef
 /// v0.9.1(V9, 6.19 "물약 칸"): <see cref="PotionStack"/>(JSON <c>potion_stack</c>) = 체력 물약 — 닿으면 물약 칸에 하나 쌓인다(바로 마시지 않음). 칸이 가득이면 안 집힌다(그대로 남음).
 /// v0.8 까지의 <c>heal</c>(닿는 순간 <c>amount</c> 회복)을 바꿨다 — 6.19 의 <c>PickupEffect.PotionStack</c> 은 이 열거형 값이다(13장 WP1g 구현 기록).
 /// </summary>
-/// <summary>주문 원소(2026-11-18, JSON <c>magic</c>·<c>fire</c>·<c>lightning</c>·<c>cold</c>·<c>poison</c> — 독 2026-11-18). 기본 비전.</summary>
-public enum Element : byte { Magic, Fire, Lightning, Cold, Poison }
+/// <summary>주문 원소(2026-11-18, JSON <c>magic</c>·<c>fire</c>·<c>lightning</c>·<c>cold</c>·<c>poison</c>·<c>wind</c> — 독 2026-11-18, 바람 2026-12-04). 기본 비전.</summary>
+public enum Element : byte { Magic, Fire, Lightning, Cold, Poison, Wind }
+
+/// <summary>불 무기가 탐을 거는 맞힘(2026-11-30, JSON <c>burn</c>: <c>none</c>·<c>ground</c>·<c>all</c> — <see cref="WeaponDef.Burn"/>).</summary>
+public enum BurnMode : byte { None, Ground, All }
 
 /// <summary>적 원소 저항(2026-11-18): 받는 피해 × (1 − 값). 음수면 약점(−0.25 = 25% 더). 범위 −1..0.9.</summary>
 public sealed record ResistDef
@@ -161,8 +182,9 @@ public sealed record ResistDef
     public float Lightning { get; init; }
     public float Cold { get; init; }
     public float Poison { get; init; }
+    public float Wind { get; init; }
 
-    public float Of(Element e) => e switch { Element.Fire => Fire, Element.Lightning => Lightning, Element.Cold => Cold, Element.Poison => Poison, _ => Magic };
+    public float Of(Element e) => e switch { Element.Fire => Fire, Element.Lightning => Lightning, Element.Cold => Cold, Element.Poison => Poison, Element.Wind => Wind, _ => Magic };
 }
 
 public enum PickupKind : byte { Xp, Gold, PotionStack, Surge, Magnet, Chest, Reward, ManaPotionStack, RejuvPotionStack }   // 끝 둘 2026-11-15 마나·회복 물약
@@ -192,6 +214,63 @@ public sealed record PickupDef : IDef
     /// 그리기 WP5.
     /// </summary>
     public IconDef? Floor { get; init; }
+    /// <summary>떨어짐 그림의 초당 프레임. 없으면 원작 간격(<c>PickupArt.FrameTime</c>). 직접 구운 전리품은 60.</summary>
+    public float? FloorFps { get; init; }
+    /// <summary>값이 클수록 많이 담긴 그림으로 바꿈(금화·보급 상자·정예 상자). 뒤 단계가 이기고, 가장 작은 단계는 <see cref="Floor"/>.</summary>
+    public IReadOnlyList<PickupHeapDef> Heaps { get; init; } = [];
+    /// <summary>담긴 물약(<c>Pickup.Potions</c>)을 물체에 겹쳐 그리는 그림(보급 상자). 없으면 물약마다 제 바닥 그림을 물체 옆에 떨어뜨린다(쏟아진 것).</summary>
+    public PickupBottlesDef? Bottles { get; init; }
+    /// <summary>비운 상자의 그림. 두 단계 보상의 상자는 없으면 <see cref="Floor"/> 그대로, 정예 상자는 이 그림이 있을 때만 연 뒤에 남는다.</summary>
+    public IconDef? Opened { get; init; }
+    /// <summary>바닥에 떨어진 자리에서 솟는 빛기둥의 색(2026-12-23 — 마법서·엘릭서). 없으면 빛기둥도 없음.</summary>
+    public Rgb? Beam { get; init; }
+    /// <summary>
+    /// 야광(2026-11-29 사용자 "포션, 파편 주변에 광원효과 — 야광 느낌", "그림자도 마찬가지로"): 바닥을 비추는 작은 빛 + 그림 덧칠·둘레 번짐(천천히 숨 쉼),
+    /// 빛이 있는 물체는 다른 빛(등불)에 그림자도 드리운다. 그리기 WP5. null 이면 없음.
+    /// </summary>
+    public PickupGlowDef? Glow { get; init; }
+    /// <summary>빛 없이 그림자만 드리움(2026-11-29 사용자 "금은 그림자만"). <see cref="Glow"/> 가 있으면 그림자는 늘 드리운다.</summary>
+    public bool Shadow { get; init; }
+}
+
+/// <summary>
+/// 든 것의 단계(<see cref="PickupDef.Heaps"/>): 값(금화·정예 상자의 강화 횟수)이 <see cref="From"/> 이상이고 담긴 물약이 <see cref="Potions"/> 병 이상이면 이 그림.
+/// <see cref="Light"/> = 이 단계의 빛 그림(없으면 <see cref="PickupGlowDef.Light"/>).
+/// </summary>
+public sealed record PickupHeapDef
+{
+    public int From { get; init; }
+    public int Potions { get; init; }
+    public required DefRef<SpriteDef> Sprite { get; init; }
+    public DefRef<SpriteDef>? Light { get; init; }
+}
+
+/// <summary>
+/// 물체에 꽂힌 물약(<see cref="PickupDef.Bottles"/>). 물체 그림과 칸·원점·프레임이 같고, 방향 칸에 자리와 종류를 넣는다(<c>PickupArt.BottleCell</c>).
+/// <see cref="Light"/> = 약액의 빛만 찍은 그림, <see cref="Body"/> = 그 세기.
+/// </summary>
+public sealed record PickupBottlesDef
+{
+    public required DefRef<SpriteDef> Sprite { get; init; }
+    public DefRef<SpriteDef>? Light { get; init; }
+    public float Body { get; init; } = 0.8f;
+}
+
+/// <summary>
+/// 획득물 야광(<see cref="PickupDef.Glow"/>): 빛 색·바닥 빛 반경(월드 px)·세기, 그림에 덧칠하는 세기.
+/// <see cref="Light"/> 가 있으면 그림 전체 덧칠 대신 스스로 빛나는 부분(병 속 약액, 상자 속 마법서)만 구운 그림을 같은 프레임으로 더한다.
+/// </summary>
+public sealed record PickupGlowDef
+{
+    public required Rgb Color { get; init; }
+    public float Radius { get; init; } = 56f;
+    public float Intensity { get; init; } = 0.8f;
+    public float Body { get; init; } = 0.45f;
+    public DefRef<SpriteDef>? Light { get; init; }
+    /// <summary>빛이 켜지는 나이(초). 상자는 뚜껑이 열린 뒤에 빛이 샌다.</summary>
+    public float From { get; init; }
+    /// <summary>피의 서약처럼 강약 두 번씩 뛰는 빛.</summary>
+    public bool Heartbeat { get; init; }
 }
 
 public sealed record PickupDrawDef

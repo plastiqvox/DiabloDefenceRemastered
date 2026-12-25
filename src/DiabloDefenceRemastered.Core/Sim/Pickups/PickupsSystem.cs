@@ -1,3 +1,4 @@
+using DiabloDefenceRemastered.Core.Art;
 using DiabloDefenceRemastered.Core.Sim.Heroes;
 using DiabloDefenceRemastered.Core.Sim.Progression;
 using DiabloDefenceRemastered.Core.Sim.Shops;
@@ -30,7 +31,8 @@ public sealed class DeathRewardsSystem : ISimSystem
                 EnemyRank.Unique => world.Defs.Rules.Ranks?.Unique,
                 _ => null,
             };
-            var xp = (int)MathF.Round(def.Xp * (rank?.Xp ?? 1f), MidpointRounding.AwayFromZero);
+            // 소환된 부하는 처치 수와 드롭만 인정한다. 즉시 지급과 보석 모두 경험치가 없다.
+            var xp = k.IsSummoned ? 0 : (int)MathF.Round(def.Xp * (rank?.Xp ?? 1f), MidpointRounding.AwayFromZero);
             // 2026-11-15 사용자 결정 "경험치 보석을 없애기": xp_on_kill 이면 처치 순간 바로 경험치(보석을 줍는 동선 없음), 아니면 예전 보석
             if (xp > 0)
             {
@@ -113,7 +115,7 @@ public sealed class PickupsSystem : ISimSystem
         for (var i = 0; i < cleared.Count; i++)
         {
             MagnetizeAll(world, includeGold: true);
-            if (cleared[i].Kind == RoomKind.Boss && !hero.Dead) hero.Hp = hero.MaxHp;
+            if (cleared[i].Kind == RoomKind.Boss && !hero.Dead) world.ApplyHealing(hero.MaxHp);
         }
         if (hero.Dead) return;
 
@@ -124,8 +126,19 @@ public sealed class PickupsSystem : ISimSystem
         {
             var p = store[i];
             if (p.Removed) continue;
+            var prevAge = p.Age;
             p.Age += World.Dt;
             if (LifeLeft(p, lifeBonus) <= 0f) { store.RemoveAt(i); continue; }   // 2026-11-24 "일정 시간 지나면 사라지게"
+            // 병만 정점에서 출렁인다. 마법서와 피의 서약도 같은 시점에 처음 착지하고 공중에서 주우면 남은 소리를 생략한다.
+            var potion = p.Def.Kind is PickupKind.PotionStack or PickupKind.ManaPotionStack or PickupKind.RejuvPotionStack;
+            if (potion || p.Reward is { Kind: RewardKind.WeaponCards } or { Shrine.PickWeapon: > 0 })
+            {
+                var bottle = potion || p.Reward?.Cards is { PassivesOnly: true };
+                if (bottle && prevAge < PickupArt.PotionFallTime && p.Age >= PickupArt.PotionFallTime)
+                    world.Presentation.Cue(new CueEvent(world.Tick, CueKind.PotionFalling, p.Pos, p.Def));
+                if (prevAge < PickupArt.LandTime && p.Age >= PickupArt.LandTime)
+                    world.Presentation.Cue(new CueEvent(world.Tick, CueKind.PickupLanded, p.Pos, p.Def));
+            }
             var d = hero.Pos - p.Pos;
             var dist = d.Length();
             if (!p.Magnetized && p.Def.Magnet && p.Reward is null && dist <= radius) Magnetize(p);
@@ -172,21 +185,23 @@ public sealed class PickupsSystem : ISimSystem
         }
     }
 
-    /// <summary>획득. 집지 않고 남으면 false(물약 칸이 가득일 때의 체력 물약·두 단계 보상의 상자 — v0.9.1).</summary>
+    /// <summary>획득. 집지 않고 남으면 false(물약 칸이 가득일 때의 체력 물약·두 단계 보상의 상자 — v0.9.1, 연 정예 상자).</summary>
     private static bool Collect(World world, Pickup p)
     {
         var hero = world.Hero;
         var def = p.Def;
         var progression = world.Progression as ProgressionService;
+        if (p.Emptied) return false;
         if (p.Reward is { } reward)
         {
             if (reward.Drop is { } drop && p.Def.Id != drop.Id && progression is not null)
             {
                 // v0.9.1 V8 두 단계 보상: 닫힌 상자에 닿으면 열려 책이 떨어진다(열린 상자는 그대로 남고 다시 집히지 않음)
-                if (p.RewardStage == RewardPickupStage.Closed) progression.DropReward(p);
+                progression.DropReward(p);
                 return false;
             }
             progression?.CollectReward(reward, p);
+            if (world.Room is { } current && current.Reward == reward) current.RewardCollected = true;
             world.Presentation.Cue(new CueEvent(world.Tick, CueKind.RewardCollected, p.Pos, reward));
             if (p.SupplyRoom is { } room) world.Events.Current.SupplyCollected.Add(new SupplyCollected(room, def, p.Pos));
             return true;
@@ -229,6 +244,10 @@ public sealed class PickupsSystem : ISimSystem
         }
         world.Presentation.Cue(new CueEvent(world.Tick, CueKind.PickupCollected, p.Pos, def));
         if (p.SupplyRoom is { } supply) world.Events.Current.SupplyCollected.Add(new SupplyCollected(supply, def, p.Pos));
-        return true;
+        if (def is not { Kind: PickupKind.Chest, Opened: not null }) return true;
+        // 2026-12-23 정예 상자도 보급 상자처럼 연 뒤 빈 상자가 남는다. 문은 더 막지 않는다
+        p.RewardStage = RewardPickupStage.Dropped;
+        p.GatesExit = false;
+        return false;
     }
 }

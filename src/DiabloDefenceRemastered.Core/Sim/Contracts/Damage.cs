@@ -11,7 +11,7 @@ public enum Faction : byte { Hero, Enemy, Ally, Neutral }
 public enum KillCause : byte { Damage, Collapse, Culled }
 
 [Flags]
-public enum DamageFlags : byte
+public enum DamageFlags : ushort
 {
     None = 0,
     /// <summary>피격 무적을 무시한다.</summary>
@@ -28,6 +28,14 @@ public enum DamageFlags : byte
     Poison = 32,
     /// <summary>맞으면 주인공에게 앰플리파이 데미지 저주(2026-11-18 우두머리 "저주받은" 접두사 — <c>hit_flags</c>). 피해가 실제로 들어갔을 때만.</summary>
     Amplify = 64,
+    /// <summary>냉기 원소의 발동 피해(2026-12-03 산산조각 조각 — 무기 칸이 없는 주인공 피해를 냉기로). 맞은 뒤 냉기 쌓임은 그대로 한다.</summary>
+    Cold = 128,
+    /// <summary>바람 원소의 발동 피해(2026-12-04 돌개바람 — 무기 칸이 없는 주인공 피해를 바람으로). 맞은 뒤 휘말림은 그대로 건다. 8 비트가 차서 열거형을 ushort 로 넓혔다.</summary>
+    Wind = 256,
+    /// <summary>직격에 딸린 파편 피해. 원소와 피해 집계는 유지하고 상태 이상과 빙결 보너스는 적용하지 않는다.</summary>
+    Splash = 512,
+    /// <summary>좀비 양팔 붙잡기. 실제 체력 피해가 들어간 경우에만 둔화한다.</summary>
+    Grab = 1024,
 }
 
 /// <summary>
@@ -45,6 +53,8 @@ public enum DamageCause : byte
     Hazard,
     /// <summary>예고된 지연 폭발(<c>telegraphed_blast</c>).</summary>
     Telegraph,
+    Charge,
+    Explosion,
 }
 
 /// <summary>

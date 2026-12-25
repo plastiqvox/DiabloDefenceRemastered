@@ -31,7 +31,7 @@ public readonly record struct RewardDrawState(float HpRatio, int Potions, IReadO
 /// 둘째 문이 상인(누구인지는 거른 상인 중 균등 — 계획의 마지막 난수). 겹치면 회복이 첫 문·상인이 둘째 문.</item>
 /// <item><b>거르기</b>로 나머지 문을 줄 순서대로 채운다: <c>IProgression.RewardAvailable</c>, 회복 문 = 체력 ≥ <c>heal_skip_at_least</c> 면 빠짐,
 /// 상인 = 다음 방이 일반 방 ∧ (액트 1 이면 다음 방 번호 ≥ <c>merchant_first_room</c>) ∧ 바로 앞 방(이 방)이 상인 방 아님 ∧ 이 액트 상인 방 &lt; <c>merchant_per_act</c> ∧ 이 문 단계에 상인 문이 아직 없음,
-/// 성소(2026-11-18) = 액트 1 이면 다음 방 번호 ≥ <c>shrine_first_room</c>.
+/// 성소(2026-11-18) = 액트 1 이면 다음 방 번호 ≥ <c>shrine_first_room</c> ∧ 이 문 단계에 성소 문이 아직 없음(2026-12-04).
 /// 같은 ID 는 두 문에 두지 않고, 모자라면 <c>fallback_reward</c>(같은 종류가 두 문에 올 수 있음).</item>
 /// </list>
 /// 체력 조건은 최대 체력이 0 인 월드(성장 모듈이 없는 시험)에서는 보지 않는다.
@@ -71,7 +71,9 @@ public static class RewardDraw
             if (r.Kind == RewardKind.Merchant && r.Merchant is { } m)
             {
                 if (st.MerchantsMet.Count > 0 && !st.MerchantsMet.Contains(m.Id)) wt *= rr.MerchantMetOther;
-                if (m.IsBound && m.Def.Stock == MerchantStock.Potions && st.Potions <= 0 && st.HpKnown && st.HpRatio < rr.HealerBoostBelow) wt *= rr.HealerBoost;
+                // 물약 상인 = 물약 채우기를 파는 상인(2026-11-28 — 섞은 상인 구울 넝마주이도)
+                if (m.IsBound && m.Def.SellsPotions && m.Def.Upgrades.Any(u => u.Kind == PotionUpgrade.Refill)
+                    && st.Potions <= 0 && st.HpKnown && st.HpRatio < rr.HealerBoostBelow) wt *= rr.HealerBoost;
             }
             weights[i] = wt;
             if (wt != entries[i].Weight) changed = true;
@@ -103,6 +105,7 @@ public static class RewardDraw
 
         var picks = new RewardDef?[gates];
         var merchantPicked = false;
+        var shrinePicked = false;
 
         // ③ 보장 — 회복 첫 문, 상인 둘째 문
         if (gates > 0 && st.HpKnown && st.HpRatio < rr.HealGuaranteeBelow)
@@ -134,6 +137,11 @@ public static class RewardDraw
             {
                 if (merchantPicked) continue;
                 merchantPicked = true;
+            }
+            if (r.Kind == RewardKind.Shrine)   // 2026-12-04 성소 문은 한 문 단계에 하나(gdd 74.4 — 셋이 문을 채우지 않게)
+            {
+                if (shrinePicked) continue;
+                shrinePicked = true;
             }
             picks[slot++] = r;
         }

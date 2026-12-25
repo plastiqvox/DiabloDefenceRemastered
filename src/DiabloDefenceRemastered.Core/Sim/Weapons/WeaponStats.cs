@@ -5,7 +5,7 @@ namespace DiabloDefenceRemastered.Core.Sim.Weapons;
 
 /// <summary>
 /// 무기 한 칸의 지금 수치(설계서 5.3) — 레벨 표 + <c>base</c> + 진화 <c>override</c> + 주인공 능력치를 <see cref="Resolve"/> 한 곳에서 합친 읽기 전용 값.
-/// 기획 13.2 표(패턴마다 <c>projectile_count</c> 가 더해지는 키, <c>area_pct</c>·<c>duration_pct</c> 가 곱해지는 키)는 패턴의 키 목록 선언대로 적용한다.
+/// 기획 13.2 표(패턴마다 <c>projectile_count</c> 가 더해지는 키, <c>duration_pct</c> 가 곱해지는 키)는 패턴의 키 목록 선언대로 적용한다.
 /// <b><c>damage_pct</c> 는 적용하지 않는다</b>(5.2 — <see cref="DamageMath.HeroToEnemy"/> 에서만 곱한다). <see cref="DamagePct"/>·<see cref="CritChance"/> 는 발사 순간 복사할 값일 뿐이다.
 /// 레벨 표 <c>null</c>: <see cref="Cooldown"/> = NaN(발동 없음), <see cref="Duration"/> = +∞(상시, <c>duration_pct</c> 를 곱하지 않음).
 /// </summary>
@@ -17,7 +17,7 @@ public readonly record struct WeaponStats
     public int Count { get; init; }
     public int Pierce { get; init; }
     public float Speed { get; init; }
-    /// <summary>폭발·장판 반경(area_pct 적용).</summary>
+    /// <summary>폭발·장판 반경.</summary>
     public float Radius { get; init; }
     public float OrbitRadius { get; init; }
     /// <summary>지속(duration_pct 적용, 상시 = +∞).</summary>
@@ -40,9 +40,33 @@ public readonly record struct WeaponStats
     public float BounceRange { get; init; }
     /// <summary>장판을 한 줄로(2026-11-15 파이어 월 — <c>base.line</c> 1): 주인공 → 대상과 수직인 줄에 반경 × 1.6 간격으로.</summary>
     public bool Line { get; init; }
+    /// <summary>
+    /// 채널(2026-12-02 인페르노 — <c>base.channel</c> 1): 키를 누르는 동안 쏜다(처음 <c>mana_cost</c>, 그 뒤 초당 <see cref="ManaPerSec"/>),
+    /// 떼거나 마나가 모자라면 멈추고 쿨이 돈다. 그동안 이동 배율 <see cref="ChannelMoveMul"/>, 조준은 <see cref="TurnRate"/>(도/초)로 돈다.
+    /// </summary>
+    public bool Channel { get; init; }
+    public float ManaPerSec { get; init; }
 
-    /// <summary>그림 크기 배율 1 + area_pct(기획 13.2 "그림 크기만").</summary>
-    public float AreaMul { get; init; }
+    private static float ManaFactor(StatBlock stats) => Math.Clamp(1f - stats[StatKey.ManaCostPct], 0.1f, 1f);
+    public static float ManaCost(WeaponDef spell, StatBlock stats) => spell.ManaCost * ManaFactor(stats);
+    public const int ReserveDelay = 2 * World.TicksPerSecond;
+
+    // 마력 비축은 시전 시작 비용에만 적용한다. 유지 비용과 스킬 트리의 기본 비용은 그대로다.
+    public static float NextManaCost(WeaponDef spell, Hero hero)
+    {
+        var cost = ManaCost(spell, hero.Stats);
+        if (hero.ReserveTicks < ReserveDelay || spell.Pattern is "ward" or "curse" or "summon") return cost;
+        return MathF.Max(0f, cost - hero.Stats[StatKey.ManaReserve]);
+    }
+
+    public static float CastTime(WeaponDef spell, StatBlock stats) =>
+        spell.CastTime * Math.Clamp(1f - stats[StatKey.CastTimePct], 0.1f, 1f);
+    /// <summary>장판 끝 터짐(2026-12-07 볼텍스 — 레벨 표 <c>burst_damage</c>, 0 = 없음)·터짐 반경(장판 반경 × <c>base.burst_share</c>, 기본 0.6)·띄우기 초(<c>base.burst_lift</c>).</summary>
+    public float BurstDamage { get; init; }
+    public float BurstRadius { get; init; }
+    public float BurstLift { get; init; }
+    public float ChannelMoveMul { get; init; }
+
     /// <summary>발사 순간 복사할 값(적용은 DamageMath 에서만).</summary>
     public float DamagePct { get; init; }
     public float CritChance { get; init; }
@@ -52,9 +76,9 @@ public readonly record struct WeaponStats
 
     /// <summary>
     /// 칸 하나의 수치. 진화 무기는 <see cref="WeaponDef.BaseWeapon"/> 의 최고 레벨 값 위에 <see cref="WeaponDef.Override"/> 를 얹는다(6.8).
-    /// <paramref name="surgePct"/> = 마력 폭주 쿨 감소(0 = 없음). <paramref name="damageMul"/> = 피해 배율(자동 스킬 — <see cref="AutoMul"/>).
+    /// <paramref name="surgePct"/> = 마력 폭주 쿨 감소(0 = 없음).
     /// </summary>
-    public static WeaponStats Resolve(WeaponDef def, int level, StatBlock stats, IFirePattern pattern, float surgePct = 0f, float damageMul = 1f)
+    public static WeaponStats Resolve(WeaponDef def, int level, StatBlock stats, IFirePattern pattern, float surgePct = 0f)
     {
         var table = def;
         var lv = level;
@@ -66,7 +90,6 @@ public readonly record struct WeaponStats
         lv = Math.Clamp(lv, 1, Math.Max(1, table.MaxLevel));
         var src = new Source(table, lv, def.BaseWeapon is null ? null : def.Override);
 
-        var areaMul = 1f + stats[StatKey.AreaPct];
         var durMul = 1f + stats[StatKey.DurationPct];
         var cd = src.Get("cooldown", float.NaN);
         var duration = src.Has("duration") ? src.Get("duration", float.PositiveInfinity) : float.PositiveInfinity;
@@ -77,13 +100,11 @@ public readonly record struct WeaponStats
         if (pattern.CountKey == "count") count += (int)MathF.Round(stats[StatKey.ProjectileCount]);
 
         var radius = src.Get("radius", 0f);
-        if (Contains(pattern.AreaKeys, "radius")) radius *= areaMul;
         var orbit = src.Get("orbit_radius", 0f);
-        if (Contains(pattern.AreaKeys, "orbit_radius")) orbit *= areaMul;
 
         return new WeaponStats
         {
-            Damage = (src.Has("tick_damage") ? src.Get("tick_damage", 0f) : src.Get("damage", 0f)) * damageMul,
+            Damage = (src.Has("tick_damage") ? src.Get("tick_damage", 0f) : src.Get("damage", 0f)),
             Cooldown = float.IsNaN(cd) ? float.NaN : DamageMath.FinalCooldown(cd, stats[StatKey.CooldownPct], surgePct),
             Count = Math.Max(0, count),
             Pierce = Math.Max(1, (int)MathF.Round(src.Get("pierce", 1f))),
@@ -103,15 +124,16 @@ public readonly record struct WeaponStats
             Range = src.Get("range", 0f),
             BounceRange = src.Get("bounce_range", 200f),
             Line = src.Get("line", 0f) > 0f,
-            AreaMul = areaMul,
+            Channel = src.Get("channel", 0f) > 0f,
+            ManaPerSec = src.Get("mana_per_sec", 0f) * ManaFactor(stats),
+            BurstDamage = src.Get("burst_damage", 0f),
+            BurstRadius = radius * src.Get("burst_share", 0.6f),
+            BurstLift = src.Get("burst_lift", 0f),
+            ChannelMoveMul = src.Get("channel_move_mul", 1f),
             DamagePct = stats[StatKey.DamagePct],
             CritChance = stats[StatKey.CritChance],
         };
     }
-
-    /// <summary>자동 스킬 피해 배율(2026-11-21 A — <c>rules.hero.auto_skill</c>). 키 주문·규칙 없음 = 1.</summary>
-    public static float AutoMul(World w, WeaponDef def, int level) =>
-        def.Active || w.Defs.Rules.Hero?.AutoSkill is not { } auto ? 1f : auto.Mul(level);
 
     private static bool Contains(IReadOnlyList<string> keys, string key)
     {

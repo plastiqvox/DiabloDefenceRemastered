@@ -1,7 +1,8 @@
 ﻿# 직접 만든 효과음(원작 자원 아님 — 저장소에 올린다). 수식으로 합성해 src/DiabloDefenceRemastered/OwnAssets/sound/ 에 WAV 로 쓴다.
 # 같은 씨앗이라 다시 돌려도 같은 파일이 나온다. 소리를 바꾸려면 여기 값을 고치고 다시 돌린다.
 #   powershell -ExecutionPolicy Bypass -File tools\make-own-sounds.ps1
-param([string]$Out = (Join-Path $PSScriptRoot '..\src\DiabloDefenceRemastered\OwnAssets\sound'))
+# -WindOnly, -AcidOnly는 각각 바람 주문, 부식액 착탄음만 다시 만든다. 상인 인사는 별도 도구 make-peddler-voice.py로 만든다.
+param([string]$Out = (Join-Path $PSScriptRoot '..\src\DiabloDefenceRemastered\OwnAssets\sound'), [switch]$WindOnly, [switch]$AcidOnly)
 
 $ErrorActionPreference = 'Stop'
 New-Item -ItemType Directory -Force $Out | Out-Null
@@ -30,6 +31,76 @@ function Write-Wav([string]$path, [double[]]$s) {
     [IO.File]::WriteAllBytes($path, $ms.ToArray())
     $bw.Dispose()
 }
+
+# 바람 주문(2026-12-04 — 트위스터·토네이도·허리케인): 잡음을 공명 띠 거르개(상태 변수 필터)에 통과시키며 가운데 주파수를 쓸어
+# "휘잉" 하는 바람을 만들고, 큰 것일수록 낮게·길게·저역 울림을 더한다. $sweep = 가운데 주파수 꼭짓점들(시간에 고르게), $q = 띠 폭(작을수록 좁고 휘파람 같음).
+function Whoosh([double]$len, [double[]]$sweep, [double]$q, [double]$attack, [double]$rumble, [double]$wobble) {
+    $n = [int]($Rate * $len)
+    $s = New-Object double[] $n
+    $low = 0.0; $band = 0.0; $deep = 0.0
+    for ($i = 0; $i -lt $n; $i++) {
+        $t = $i / $Rate
+        $u = $t / $len
+        $seg = [math]::Min($sweep.Length - 2, [int]($u * ($sweep.Length - 1)))
+        $f = $seg + 1
+        $k = $u * ($sweep.Length - 1) - $seg
+        $fc = $sweep[$seg] + ($sweep[$f] - $sweep[$seg]) * (0.5 - 0.5 * [math]::Cos([math]::PI * $k))
+        $fc *= 1 + $wobble * [math]::Sin(2 * [math]::PI * 5.3 * $t)              # 휘도는 떨림
+        $g = 2 * [math]::Sin([math]::PI * $fc / $Rate)
+        $x = Rnd
+        $low += $g * $band
+        $high = $x - $low - $q * $band
+        $band += $g * $high
+        $deep += 0.02 * ($x - $deep)                                               # 저역 울림
+        $env = [math]::Min(1.0, $t / $attack) * [math]::Pow([math]::Max(0.0, 1 - $u), 1.6)
+        $s[$i] = ($band + $rumble * 6 * $deep) * $env
+    }
+    $fade = [int]($Rate * 0.01)
+    for ($i = 0; $i -lt $fade; $i++) { $s[$n - 1 - $i] *= $i / $fade }
+    return , $s
+}
+
+function Write-WindSounds {
+    $script:seed = [uint32]20261204
+    foreach ($w in @(
+            @('wind_twister.wav', 0.55, @(500, 1500, 900, 600), 0.35, 0.06, 0.0, 0.08),
+            @('wind_tornado.wav', 1.0, @(260, 700, 520, 300), 0.28, 0.12, 0.6, 0.1),
+            @('wind_hurricane.wav', 1.6, @(220, 650, 380, 800, 300), 0.25, 0.25, 1.0, 0.14),
+            # 사이클론 아머(서클 2): 몸을 감아 오르는 짧은 휘감김 — 낮게 시작해 높게 맴돌다 잦아듦
+            @('wind_armor.wav', 0.8, @(300, 900, 1400, 1100), 0.3, 0.1, 0.0, 0.18),
+            # 볼텍스(서클 4): 바닥에서 빨아들이는 낮은 소용돌이 — 높은 데서 낮게 가라앉으며 웅웅
+            @('wind_vortex.wav', 1.3, @(900, 500, 260, 200), 0.22, 0.15, 1.0, 0.2))) {
+        Write-Wav (Join-Path $Out $w[0]) (Whoosh $w[1] $w[2] $w[3] $w[4] $w[5] $w[6])
+        Write-Output "썼다: $(Join-Path $Out $w[0])"
+    }
+}
+
+function Write-AcidSounds {
+    $script:seed = [uint32]20261214
+    foreach ($variant in 1..3) {
+        $s = [double[]]::new([int](0.42 * $Rate))
+        # 둔탁하게 터지는 액체와 뒤따라 튀는 작은 방울. 기포가 작아질 때 공명 주파수가 올라간다.
+        for ($j = 0; $j -lt 63; $j++) {
+            $size = if ($j -eq 0) { 1.0 } else { 0.056 + 0.37 * [math]::Pow(0.5 + 0.5 * (Rnd), 2) }
+            $start = if ($j -eq 0) { 0 } else { [int]($Rate * (0.004 + 0.255 * [math]::Pow(0.5 + 0.5 * (Rnd), 2.8))) }
+            $freq = (151 + 28 * (Rnd)) / $size
+            $life = 0.008 + 0.032 * $size
+            $low = $body = 0.0
+            for ($i = 0; $i -lt 7 * $life * $Rate; $i++) {
+                $t = $i / $Rate
+                $env = [math]::Min(1.0, $t * 550.0) * [math]::Exp(-$t / $life)
+                $low += (0.43 - 0.29 * $size) * ((Rnd) - $low)
+                $body += 0.055 * ($low - $body)
+                $phase = 2 * [math]::PI * $freq * $t * (1 + 0.077 * $t / $life)
+                $s[$start + $i] += $env * [math]::Pow($size, 0.76) * (0.56 * $low + 2.9 * $body + 0.56 * [math]::Sin($phase))
+            }
+        }
+        Write-Wav (Join-Path $Out "acid_land$variant.wav") $s
+    }
+}
+
+if ($AcidOnly) { Write-AcidSounds; return }
+if ($WindOnly) { Write-WindSounds; return }
 
 # 감전 발동(2026-11-19): 지직 하는 전기 + 짧게 갈라지는 번개 소리 + 낮은 울림. 0.6초
 function Electrocute {
@@ -61,3 +132,6 @@ function Electrocute {
 
 Write-Wav (Join-Path $Out 'electrocute.wav') (Electrocute)
 Write-Output "썼다: $(Join-Path $Out 'electrocute.wav')"
+
+Write-WindSounds
+Write-AcidSounds

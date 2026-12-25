@@ -7,17 +7,51 @@ namespace DiabloDefenceRemastered.Core.Sim.Contracts;
 /// 규칙에 영향 없는 이펙트 한 번(폭발·맞음 불꽃·빛 기둥 …).
 /// 크기: <paramref name="Radius"/> &gt; 0 이고 정의가 fit_radius 를 가지면 배율 = Radius / fit_radius, 아니면 정의 scale. 거기에 <paramref name="Scale"/> 을 곱한다.
 /// </summary>
-public readonly record struct FxEvent(int Tick, EffectDef Def, Vector2 Pos, float Scale, Rgb Tint, float Radius = 0f, Vector2 Dir = default);
+public readonly record struct FxEvent(int Tick, EffectDef Def, Vector2 Pos, float Scale, Rgb Tint, float Radius = 0f, Vector2 Dir = default,
+                                      string? ProjectileId = null, int Level = 1);
+
+/// <summary>투사체가 막힌 마지막 지면 좌표. 벽 표면 효과에만 쓴다.</summary>
+public readonly record struct WallImpact(int Tick, Vector2 Pos, Element Element, float Radius, uint Seed);
+
+public enum WeakPoint : byte { None, Tendril }
 
 /// <summary>피해 숫자. 같은 대상 0.1s 합치기는 게임 쪽.</summary>
-public readonly record struct DamageNumber(int Tick, EntityId Target, Vector2 Pos, int Value, bool Crit, bool ToHero);
+public readonly record struct DamageNumber(int Tick, EntityId Target, Vector2 Pos, int Value, bool Crit, bool ToHero)
+{
+    // 한 방에 죽으면 그리는 시점에는 대상이 없으므로 맞은 순간의 몸 크기와 방향을 남긴다.
+    public HitImpact Impact { get; init; }
+    public bool GuardBreak { get; init; }
+    public WeakPoint WeakPoint { get; init; }
+    public Vector2 WeakOffset { get; init; }
+    // 메테오 균열로 실제 피해를 받은 적의 발밑에만 불티를 낸다. 직격이나 탐에는 0.
+    public float FissureHitRadius { get; init; }
+}
+
+public readonly record struct HitImpact(Vector2 Direction, float Height, float Radius, Element Element, bool Bleeds)
+{
+    public static HitImpact Direct(in DamageRequest hit, Vector2 direction, float height, float radius, Element element, bool bleeds)
+    {
+        if ((hit.Flags & (DamageFlags.FromHazard | DamageFlags.Burn | DamageFlags.Poison)) != 0) return default;
+        return new(direction, height > 0f ? height : radius * 4f, radius, element, bleeds);
+    }
+}
 
 /// <summary>
 /// 적 시체(죽음 애니메이션). 그 순간의 색조·알파·발광을 복사해 간다. Culled 는 내지 않는다.
+/// <paramref name="Id"/> 는 살아 있을 때의 자세를 이어받을 때, <paramref name="Egg"/> 는 깨기 전에 터진 알인지.
+/// 0 이상인 <paramref name="PoseFrom"/>·<paramref name="PoseTo"/> 는 기던 좀비가 엎드린 채 숨지는 장(<see cref="Art.ZombieBody"/>).
 /// <paramref name="Enemy"/> 는 죽음 소리 연결(<c>enemies.&lt;id&gt;</c> → 그림 묶음, 7.9), <paramref name="Variant"/> 는 시체 그림의 TRN 변종 페이지.
 /// </summary>
 public readonly record struct CorpseSpawned(int Tick, EnemyDef Enemy, SpriteSetDef Sprites, string Variant, Vector2 Pos, Vector2 Facing, Rgb Tint,
-                                            float Scale, float Alpha, Rgb GlowColor, float GlowAlpha, DeathStyle Death, bool Vanish = false);
+                                            float Scale, float Alpha, Rgb GlowColor, float GlowAlpha, DeathStyle Death, bool Vanish = false, DeathMark Mark = DeathMark.None,
+                                            Element KillingElement = Element.Magic, EntityId Id = default, bool Egg = false,
+                                            int PoseFrom = -1, int PoseTo = -1);
+
+/// <summary>
+/// 죽을 때 몸 상태(2026-11-30 원소 죽음 연출 — <see cref="Enemy.DeathMark"/>): 얼어 있었으면 깨져 흩어짐(시체 없음), 타고 있었으면 그을린 시체에 잔불·연기.
+/// 둘 다면 얼음이 먼저(언 몸은 불이 붙어 있어도 깨진다). 둘 다 시체 폭발·포이즌 익스플로전에 쓸 시체를 남기지 않는다.
+/// </summary>
+public enum DeathMark : byte { None, Burnt, Shatter }
 
 /// <summary>화면 흔들림. 지금 남은 것 중 가장 센 것을 쓴다(7.2).</summary>
 public readonly record struct ShakeEvent(int Tick, float Px, float Duration);
@@ -31,6 +65,8 @@ public enum CueKind : byte
     EnemyAttack,
     /// <summary>WP4 EnemyThink — special 클립을 시작할 때. Subject = EnemyDef.</summary>
     EnemySpecial,
+    /// <summary>휘두를 때마다 <see cref="EnemyAttack"/> 을 따로 내는 패턴의 준비 시작. 대사만 고르고 효과음은 없다. Subject = EnemyDef.</summary>
+    EnemyWindup,
     /// <summary>WP3 DamageResolve — 적에게 실제로 들어간 피해. Subject = EnemyDef.</summary>
     EnemyHit,
     /// <summary>WP4 shoot_projectile·projectile_spread. Subject = ProjectileDef.</summary>
@@ -69,10 +105,33 @@ public enum CueKind : byte
     ShopDenied,
     /// <summary>v0.9.1 V8 WP3 — 보물 상자가 열려 책이 떨어짐(<c>RewardDef.Drop</c>). Subject = 그 <c>RewardDef</c>, Pos = 책 자리.</summary>
     ChestDrop,
-    /// <summary>v0.9.4 WP3 — 순간이동 도착(6.20 ⑰). Subject 없음, Pos = 도착 자리. 소리 <c>ui.blink</c>(원작 <c>holybolt</c> 빌림 — WP8).</summary>
+    /// <summary>회피 시작. Pos는 출발 지점이고 ui.blink 소리를 한 번 낸다.</summary>
     Blink,
-    /// <summary>v0.9.4 WP3 — <c>Blink</c> 를 받았지만 못 함(칸 0·시전 중·그 방향 24px 미만). Subject 없음. 소리 연결 없음(원작 "못 함" 소리 없음 — HUD 충전 칸만 붉게).</summary>
+    /// <summary>회피 중이거나 스태미나·이동 공간이 부족해 대시할 수 없다. HUD만 표시한다.</summary>
     BlinkDenied,
+    /// <summary>장판 투사체 착지 또는 보스 탄의 벽 충돌. Subject = 착탄음에 대응하는 EffectDef. 모르덴이 튀긴 독물은 소리 없이 자국만 남기며 Subject = 그 ProjectileDef.</summary>
+    ProjectileLanded,
+    KnifeDraw, WallCrash, RallyCry, BellyRupture, TendrilSever, TendrilHit,
+    /// <summary>소환한 탄이 대기를 마치거나 모체에서 분리됨. Subject = 발사된 ProjectileDef.</summary>
+    ProjectileReleased,
+    /// <summary>곡사 투사체가 첫 착지에서 튀어 오름. Subject = ProjectileDef.</summary>
+    ProjectileBounced,
+    /// <summary>좀비가 죽지 않고 쓰러짐. 정말 죽은 줄 알게 죽는 소리를 낸다. Subject = EnemyDef.</summary>
+    EnemyToppled,
+    BurningFuse, GuardBlock, ZombieGrab, GraveFlight, LancePass, DevourHeal, DeathDefiance,
+    ArkenEye, LarvaSpawn, RallyArmor,
+    IsellaLock, GhoulPounce, GuardBreak, TendrilSweep, TendrilSnap, StaffArc, VeilVanish, VeilReturn, JudgmentDraw, IsellaDraw,
+    LavaIgnition, WallArc, MorgDoor,
+    /// <summary>모르덴의 돌진길에서 독늪이 솟기 시작함 / 독늪을 디딘 한 걸음. Subject = EnemyDef, Pos = 발 자리.</summary>
+    SwampRise, SwampStep,
+    /// <summary>뿜어낸 알이 바닥에 떨어짐 / 알에서 벌레가 나오기 시작함 / 알이 맞았지만 버팀 / 깨기 전에 알이 터짐. Subject = 알 속 적의 EnemyDef.</summary>
+    EggLanded, EggHatched, EggHit, EggBurst,
+    /// <summary>프로스트 실드가 한 번 막음 / 마지막 한 번을 막고 터짐 / 라이트닝 실드가 탄을 받아침. Subject = 방패 WeaponDef, Pos = 주인공(Parry 는 받아친 자리), Source = 때리거나 쏜 적.</summary>
+    ShieldHold, ShieldShatter, Parry,
+    /// <summary>물약·엘릭서가 정점을 지나 내려오기 시작함. Subject = PickupDef.</summary>
+    PotionFalling,
+    /// <summary>물약·엘릭서·마법서·피의 서약이 바닥에 처음 닿음. Subject = PickupDef.</summary>
+    PickupLanded,
 }
 
 /// <summary>
@@ -80,7 +139,16 @@ public enum CueKind : byte
 /// </summary>
 /// <param name="Subject">신호의 대상 정의(무기·적·투사체·획득물). 없는 신호는 null.</param>
 /// <param name="Source">낸 개체(보스·적 ID 등, 없으면 default).</param>
-public readonly record struct CueEvent(int Tick, CueKind Kind, Vector2 Pos, IDef? Subject, EntityId Source = default);
+public readonly record struct CueEvent(int Tick, CueKind Kind, Vector2 Pos, IDef? Subject, EntityId Source = default, string? Pattern = null);
+
+/// <summary>실제 이동·충돌로 확정된 번개 경로. 프레임 사이의 튕김도 표시 쪽에 전달한다.</summary>
+public readonly record struct ProjectileTrace(int Tick, EntityId Id, ProjectileDef Def, Vector2 From, Vector2 To, bool Turn, bool End, int Level = 1)
+{
+    public static bool Tracks(Projectile p) => p.Faction == Faction.Hero && p.Def.Id is "pj_lightning" or "pj_chain_lightning" or "pj_charged_bolt" or "pj_sentry_bolt" or "pj_parry_bolt";
+}
+
+/// <summary>날아가는 투사체가 적 하나를 지진 순간(<c>ProjectileDef.Zap</c>). 자리는 모두 바닥 좌표.</summary>
+public readonly record struct ProjectileZap(int Tick, EntityId Id, Vector2 From, Vector2 To);
 
 // 알림 문구는 표시 이벤트가 아니다: HUD 문구의 출처는 World.Banner(BannerState) 하나다(WP4 가 쓰고 WP6 이 읽는다).
 
@@ -99,12 +167,17 @@ public sealed class PresentationBuffer
     public EventList<ShakeEvent> Shakes { get; } = new(8);
     /// <summary>소리 신호(7.9). 프레임 끝 PlayScene: FxSystem.Consume → Audio.Consume → Clear.</summary>
     public EventList<CueEvent> Cues { get; } = new(64);
+    public EventList<ProjectileTrace> ProjectileTraces { get; } = new(32);
+    public EventList<ProjectileZap> ProjectileZaps { get; } = new(16);
+    public EventList<WallImpact> WallImpacts { get; } = new(16);
 
     public void Effect(in FxEvent e) { if (Enabled) Effects.Add(e); }
     public void Damage(in DamageNumber e) { if (Enabled) DamageNumbers.Add(e); }
     public void Corpse(in CorpseSpawned e) { if (Enabled) Corpses.Add(e); }
     public void Shake(in ShakeEvent e) { if (Enabled) Shakes.Add(e); }
     public void Cue(in CueEvent e) { if (Enabled) Cues.Add(e); }
+    public void Trace(in ProjectileTrace e) { if (Enabled) ProjectileTraces.Add(e); }
+    public void Zap(in ProjectileZap e) { if (Enabled) ProjectileZaps.Add(e); }
 
     public void Clear()
     {
@@ -113,5 +186,8 @@ public sealed class PresentationBuffer
         Corpses.Clear();
         Shakes.Clear();
         Cues.Clear();
+        ProjectileTraces.Clear();
+        ProjectileZaps.Clear();
+        WallImpacts.Clear();
     }
 }

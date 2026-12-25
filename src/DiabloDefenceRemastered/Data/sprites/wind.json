@@ -1,0 +1,10 @@
+// 바람 주문 아이콘(2026-12-04 — 직접 그림, 원작 아님). tools/make-own-wind-icons.ps1 이 OwnAssets/icons/ 에 48² PNG 를 쓴다.
+{
+  "sprites": [
+    { "id": "icon_twister",   "source": "grid", "file": "own/icons/twister.png",   "sheet": [48, 48], "frame": [48, 48], "color_key": null, "origin": [24, 24] },
+    { "id": "icon_tornado",   "source": "grid", "file": "own/icons/tornado.png",   "sheet": [48, 48], "frame": [48, 48], "color_key": null, "origin": [24, 24] },
+    { "id": "icon_hurricane", "source": "grid", "file": "own/icons/hurricane.png", "sheet": [48, 48], "frame": [48, 48], "color_key": null, "origin": [24, 24] },
+    { "id": "icon_cyclone_armor", "source": "grid", "file": "own/icons/cyclone_armor.png", "sheet": [48, 48], "frame": [48, 48], "color_key": null, "origin": [24, 24] },
+    { "id": "icon_vortex", "source": "grid", "file": "own/icons/vortex.png", "sheet": [48, 48], "frame": [48, 48], "color_key": null, "origin": [24, 24] }
+  ]
+}

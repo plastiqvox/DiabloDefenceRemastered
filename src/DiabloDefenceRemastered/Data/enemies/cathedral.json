@@ -1,49 +1,79 @@
-// 대성당 일반 적 (설계서 6.5, 기획 8.2·8.3 표 값). 소유 WP4. 단계 1 = 5종, 단계 2 = 해골 대장(중간 보스·보스는 enemies/bosses/). 그림 묶음·변종은 WP0a 의 sprites/monsters.json.
-// 수치는 기획 첫 값(원본 유래 아님). 타격·발사 프레임은 그림 묶음 클립 값을 쓴다(event_frame 생략).
+// 납골당 일반 적과 해골 대장. 중간 보스와 보스는 enemies/bosses/act1.json에 둔다.
+// spawn_group은 일반 생성 한 번의 최소·최대 수다. 지정하지 않으면 1~3마리이며 이벤트 무리는 별도다.
+// interval_limit은 일반 생성 시 같은 종의 동시 생존 상한이다. 이벤트와 소환으로 나온 적도 센다.
 // 투사체 pj_enemy_arrow·이펙트 fx_*는 WP5 effects/ 의 정의를 가리킨다(기획 13.7). 드롭은 모두 일반 드롭 표 dt_common(기획 11.1 — 금화 3%(1~5)·물약 등).
 {
   "enemies": [
     // 피해 5 → 8(2026-11-13 사용자 요청 "해골 병사 피해가 너무 낮다")
-    { "id": "skeleton", "name": "해골", "resist": { "fire": -0.25, "cold": 0.25, "poison": 0.5 }, "tags": ["skeleton", "undead"],
-      "sprites": "set_skelaxe", "variant": "white",
-      "hp": 10, "speed": 70, "damage": 8, "armor": 0, "knockback_resist": 0, "xp": 2, "movement": "flow", "drop_table": "dt_common",
-      "behaviors": [ { "id": "melee", "type": "chase_melee", "cooldown": 1.0 } ] },
+    { "id": "skeleton", "bleeds": false, "name": "해골", "resist": { "fire": -0.25, "cold": 0.25, "poison": 0.5, "wind": -0.25 }, "tags": ["skeleton", "undead"],
+      "sprites": "set_bone", "variant": "",
+      "hp": 10, "speed": 80, "damage": 8, "armor": 0, "knockback_resist": 0, "xp": 2, "movement": "flow", "drop_table": "dt_common",
+      // 약·약·강 3연타(bone_combo). 도끼날이 실제로 지나간 자리만 맞는다. cooldown 은 연타가 끝난 뒤 쉬는 시간이다.
+      "behaviors": [ { "id": "melee", "type": "chase_melee", "coordinate": true, "cooldown": 1.0, "reach": 18, "hold_range": true,
+                       "combo": { "light": 0.6, "heavy": 1.4, "impact": "fx_axe_chop" } } ] },
 
-    { "id": "zombie", "name": "좀비", "resist": { "fire": -0.25, "lightning": 0.25 }, "tags": ["zombie", "undead"],
-      "sprites": "set_zombie", "variant": "",
-      "hp": 28, "speed": 40, "damage": 8, "armor": 1, "knockback_resist": 0.3, "xp": 4, "movement": "flow", "drop_table": "dt_common",
-      "behaviors": [ { "id": "melee", "type": "chase_melee", "cooldown": 1.2 } ] },
+    { "id": "skeleton_guard", "bleeds": false, "name": "방패 해골", "resist": { "fire": -0.25, "cold": 0.25, "poison": 0.5, "wind": -0.25 }, "tags": ["skeleton", "undead"],
+      "sprites": "set_guard", "variant": "", "front_guard": 0.65, "broken_guard_sprites": "set_guard_broken",
+      "elite_eligible": false, "spawn_group": [1, 1], "interval_limit": 3,
+      "hp": 14, "speed": 63, "damage": 8, "armor": 0, "knockback_resist": 0, "xp": 2, "movement": "flow", "drop_table": "dt_common",
+      "behaviors": [ { "id": "melee", "type": "chase_melee", "coordinate": true, "cooldown": 1.2, "reach": 18, "hold_range": true, "sweep_degrees": 158, "cue_on_sweep": true } ] },
 
-    { "id": "skeleton_archer", "name": "해골 궁수", "resist": { "fire": -0.25, "cold": 0.25, "poison": 0.5 }, "tags": ["skeleton", "undead", "ranged"],
-      "sprites": "set_skelbow", "variant": "white",
-      "hp": 14, "speed": 62, "damage": 6, "armor": 0, "knockback_resist": 0, "xp": 4, "movement": "flow", "drop_table": "dt_common",
+    { "id": "zombie", "name": "좀비", "resist": { "fire": -0.25, "lightning": 0.25, "wind": 0.25 }, "tags": ["zombie", "undead"],
+      "sprites": "set_flesh", "variant": "",
+      "hp": 22, "speed": 45, "damage": 8, "armor": 1, "knockback_resist": 0.3, "xp": 4, "spawn_group": [1, 2], "movement": "flow", "drop_table": "dt_common",
+      "behaviors": [ { "id": "melee", "type": "chase_melee", "coordinate": true, "cooldown": 1.2,
+                       "maul": { "flail": 1.0, "catch": 0.4, "bite": 0.7, "snatch": 0.7, "lunge_cooldown": 4.5, "crawl_hp": 0.4, "crawl_speed": 40, "overkill": 1.6 } } ] },
+
+    { "id": "skeleton_archer", "bleeds": false, "name": "해골 궁수", "resist": { "fire": -0.25, "cold": 0.25, "poison": 0.5, "wind": -0.25 }, "tags": ["skeleton", "undead", "ranged"],
+      "sprites": "set_archer_remaster", "variant": "",
+      "hp": 12, "speed": 66, "damage": 5, "armor": 0, "knockback_resist": 0, "xp": 4, "interval_limit": 4, "spawn_group": [1, 2], "movement": "flow", "drop_table": "dt_common",
       "behaviors": [
+        { "type": "knife", "cooldown": 3.2 },
         { "type": "kite", "range_band": [220, 320] },
         { "id": "shoot", "type": "shoot_projectile", "projectile": "pj_enemy_arrow", "clip": "attack",
-          "cooldown": 2.5, "cooldown_jitter": 0.5, "range": 320 } ] },
+          "cooldown": 2.5, "cooldown_jitter": 0.5, "min_range": 54, "range": 320 } ] },
 
-    { "id": "burning_dead", "name": "불타는 해골", "resist": { "fire": 0.75, "cold": -0.25, "poison": 0.5 }, "tags": ["skeleton", "undead", "fire"],
-      "sprites": "set_skelaxe", "variant": "", "glow": { "color": [255, 120, 40], "alpha": 0.2 },
-      "light": { "color": [255, 110, 40], "radius": 110, "intensity": 0.7, "height": 50 },   // 몸 불빛(2026-11-13 사용자 요청 — 해골과 갈리게, 셰이더 빛이 바닥·벽에 비춤)
-      "hp": 8, "speed": 100, "damage": 15, "armor": 0, "knockback_resist": 0, "xp": 2, "movement": "flow", "drop_table": "dt_common",
+    { "id": "burning_dead", "bleeds": false, "name": "불타는 해골", "resist": { "fire": 0.75, "cold": -0.25, "poison": 0.5, "wind": -0.25 }, "tags": ["skeleton", "undead", "fire"],
+      "sprites": "set_burning_dead", "variant": "", "scale": 0.82, "radius": 12,
+      "tint": [255, 212, 178], "glow": { "color": [255, 120, 40], "alpha": 0.2 },
+      "light": { "color": [255, 110, 40], "radius": 110, "intensity": 0.7, "height": 41 },   // 몸 불빛(2026-11-13 사용자 요청 — 해골과 갈리게, 셰이더 빛이 바닥·벽에 비춤)
+      "hp": 8, "speed": 132, "damage": 13, "armor": 0, "knockback_resist": 0, "xp": 3, "spawn_group": [1, 2], "movement": "flow", "drop_table": "dt_common",
       "behaviors": [
         { "type": "self_destruct", "trigger_range": 10, "fuse": 0.6, "radius": 60,
-          "effect": { "effect": "fx_fire_explosion", "scale": 0.8 }, "fizzle_effect": "fx_spark" } ] },
+          "effect": "fx_burning_dead_burst", "fizzle_effect": "fx_spark" } ] },
 
-    { "id": "ghoul", "name": "구울", "resist": { "fire": -0.25, "lightning": 0.25 }, "tags": ["zombie", "undead"],
-      "sprites": "set_zombie", "variant": "bluered",
-      "hp": 22, "speed": 45, "damage": 10, "armor": 0, "knockback_resist": 0.2, "xp": 4, "movement": "flow", "drop_table": "dt_common",
+    { "id": "ghoul", "name": "구울", "resist": { "fire": -0.25, "lightning": 0.25, "wind": 0.25 }, "tags": ["zombie", "undead"],
+      "sprites": "set_zombie_remaster", "variant": "", "tint": [195, 213, 187],
+      "hp": 20, "speed": 52, "damage": 10, "armor": 0, "knockback_resist": 0.2, "xp": 5, "spawn_group": [1, 2], "movement": "flow", "drop_table": "dt_common",
       "behaviors": [
-        { "type": "charge", "range_band": [0, 260], "telegraph": { "effect": "fx_warning_line", "time": 0.5 },
-          "speed": 280, "time": 1.0, "stun": 0.8, "cooldown": 4.0, "damage": 10 } ] },
+        { "type": "charge", "range_band": [0, 260], "telegraph": { "effect": "fx_ghoul_eyes", "time": 0.5 },
+          "speed": 280, "time": 1.0, "overrun": 80, "turn_degrees": 26, "stun": 0.8, "cooldown": 4.0, "damage": 10 } ] },
+
+    { "id": "gravedigger", "name": "무덤지기", "tags": ["undead", "zombie"],
+      "sprites": "set_gravedigger", "variant": "", "elite_eligible": false,
+      "light": { "color": [255, 68, 24], "radius": 72, "intensity": 0.5, "height": 48 },
+      "hp": 100, "speed": 46, "damage": 10, "armor": 0, "knockback_resist": 0.65, "xp": 12, "interval_limit": 1, "spawn_group": [1, 1], "movement": "flow", "drop_table": "dt_common",
+      "behaviors": [
+        { "type": "gravedigger", "impact": "fx_grave_earth", "slam_damage": 18,
+          "throw_impact": "fx_grave_skull", "throw_damage": 12, "throw_range": 285, "throw_cooldown": 6 } ] },
+
+    { "id": "mourning_bride", "bleeds": false, "name": "비탄의 신부", "resist": { "fire": -0.25, "cold": 0.25 }, "tags": ["undead", "ranged"],
+      "sprites": "set_mourning_bride", "variant": "", "elite_eligible": false,
+      "hp": 20, "speed": 54, "damage": 4, "armor": 0, "knockback_resist": 0, "xp": 6, "interval_limit": 2, "spawn_group": [1, 1], "movement": "flow", "drop_table": "dt_common",
+      "behaviors": [
+        { "type": "veil_step", "cooldown": 7 },
+        { "type": "kite", "range_band": [185, 270] },
+        { "id": "wail", "type": "shoot_projectile", "projectile": "pj_mourning_shard", "shot_count": 3,
+          "clip": "attack", "cooldown": 3.4, "cooldown_jitter": 0.35, "range": 295 } ] },
 
     // 단계 2: 해골 대장(기획 8.2·8.3) — 지휘 오라(반경 200 skeleton 태그, 자신 제외·보스 제외)와 호위(이벤트로 나올 때만, 기본 해골 8).
     // 확률 정예 무리의 종류 뽑기에서 뺀다(기획 9.1). 근접 쿨은 해골과 같은 1.0s(기획 8.3 표에 대장 값이 따로 없음 — 첫 값)
-    { "id": "skeleton_captain", "name": "해골 대장", "resist": { "fire": -0.25, "cold": 0.25, "poison": 0.5 }, "tags": ["skeleton", "undead", "leader"],
-      "sprites": "set_skelsd", "variant": "white", "glow": { "color": [255, 200, 90], "alpha": 0.2 }, "scale": 1.1,
-      "hp": 90, "speed": 70, "damage": 10, "armor": 1, "knockback_resist": 0.5, "xp": 10, "movement": "flow", "drop_table": "dt_common",
+    { "id": "skeleton_captain", "bleeds": false, "name": "해골 대장", "resist": { "fire": -0.25, "cold": 0.25, "poison": 0.5 }, "tags": ["skeleton", "undead", "leader"],
+      "sprites": "set_captain_remaster", "variant": "", "glow": { "color": [255, 200, 90], "alpha": 0.2 }, "scale": 1.1,
+      "hp": 100, "speed": 82, "damage": 10, "armor": 1, "knockback_resist": 0.5, "xp": 12, "movement": "flow", "drop_table": "dt_common",
       "elite_eligible": false,
       "behaviors": [
+        { "type": "rally", "cooldown": 7.5 },
         { "id": "melee", "type": "chase_melee", "cooldown": 1.0, "event_frame": 8 },   // 타격 프레임 첫 값(기획 8.1 "대부분 공격 그림의 8번째" — 원작 표와 대조 못 함)
         { "type": "command_aura", "radius": 200, "target_tag": "skeleton", "buff": "command" },
         { "type": "escort", "default_count": 8, "escort_enemy": "skeleton", "formation_radius": 120, "break_range": 250, "fear_on_leader_death": 1.5 } ] }

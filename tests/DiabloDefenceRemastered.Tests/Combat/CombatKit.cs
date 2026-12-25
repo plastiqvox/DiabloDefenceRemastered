@@ -125,7 +125,7 @@ public static class CombatKit
 
     /// <summary>
     /// 합성 정의 한 벌. <paramref name="startWeapons"/> 가 없으면 매직 미사일 하나. 무기 표 = 매직 미사일·파이어볼·비전 구체(+ <paramref name="extraWeapons"/>).
-    /// 보상 = <see cref="TestDefs.Rewards"/>(마법서·보물 상자·물약·음산한 성소) + 마법에 걸린·매혹의 성소(정의 표에만).
+    /// 보상 = <see cref="TestDefs.Rewards"/>(마법서·보물 상자·물약·음산한 성소) + 마법에 걸린 성소·피의 서약(정의 표에만).
     /// </summary>
     public static GameDefs Defs(IReadOnlyList<WeaponDef>? startWeapons = null, IEnumerable<WeaponDef>? extraWeapons = null, HeroClassDef? heroClass = null,
                                 IEnumerable<EnemyDef>? extraEnemies = null)
@@ -154,7 +154,7 @@ public static class CombatKit
         {
             new() { Id = Enchanted, Name = "마법에 걸린 성소", Kind = RewardKind.Shrine, Object = DefRef<PickupDef>.To(shrineObj),
                     Shrine = new ShrineDef { AllWeapons = 1, RandomWeapon = -1 } },
-            new() { Id = Fascinating, Name = "매혹의 성소", Kind = RewardKind.Shrine, Object = DefRef<PickupDef>.To(shrineObj),
+            new() { Id = Fascinating, Name = "피의 서약", Kind = RewardKind.Shrine, Object = DefRef<PickupDef>.To(shrineObj),
                     Shrine = new ShrineDef { PickWeapon = 2, PickMaxLevel = 7, Stats = new Dictionary<StatKey, float> { [StatKey.MaxHpPct] = -0.10f } } },
         };
         var enemies = new List<EnemyDef>(basic.Enemies.All) { TestDefs.Enemy(set, Skeleton, hp: 20f, speed: 0f) with { Xp = 1 } };
@@ -244,7 +244,7 @@ public sealed class FakeDeathHooks : ISimSystem
         {
             var e = store[i];
             if (e.Removed || !e.Dead) continue;
-            world.Events.Current.EnemyKilled.Add(new EnemyKilled(e.Id, e.DefIndex, e.Pos, e.Rank, e.KillCause, e.KilledBy));
+            world.Events.Current.EnemyKilled.Add(EnemyKilled.From(e));
             store.RemoveAt(i);
         }
     }
@@ -256,6 +256,19 @@ public sealed class WallNav(INavWorld inner, float wallX) : INavWorld
     public float Clearance(Vector2 p) => inner.Clearance(p);
     public bool HasClearLine(Vector2 a, Vector2 b, float radius) => inner.HasClearLine(a, b, radius);
     public bool ProjectileLineClear(Vector2 a, Vector2 b) => (a.X < wallX) == (b.X < wallX);
+    public bool IsInsideMap(Vector2 p) => inner.IsInsideMap(p);
+    public float PathLength(Vector2 from, Vector2 to, float radius, float maxLength) => inner.PathLength(from, to, radius, maxLength);
+    public float PathLengthToHero(Vector2 from, float radius, float maxLength) => inner.PathLengthToHero(from, radius, maxLength);
+    public bool TryPathStep(Vector2 from, Vector2 to, float radius, out Vector2 next) => inner.TryPathStep(from, to, radius, out next);
+}
+
+/// <summary>x = <paramref name="at"/>.X 에 선 반폭 <paramref name="half"/> 기둥 하나.</summary>
+public sealed class PillarNav(INavWorld inner, Vector2 at, float half) : INavWorld
+{
+    public float Clearance(Vector2 p) => inner.Clearance(p);
+    public bool HasClearLine(Vector2 a, Vector2 b, float radius) => inner.HasClearLine(a, b, radius);
+    public bool ProjectileLineClear(Vector2 a, Vector2 b) => (a.X < at.X) == (b.X < at.X)
+        || MathF.Abs(float.Lerp(a.Y, b.Y, (at.X - a.X) / (b.X - a.X)) - at.Y) > half;
     public bool IsInsideMap(Vector2 p) => inner.IsInsideMap(p);
     public float PathLength(Vector2 from, Vector2 to, float radius, float maxLength) => inner.PathLength(from, to, radius, maxLength);
     public float PathLengthToHero(Vector2 from, float radius, float maxLength) => inner.PathLengthToHero(from, radius, maxLength);

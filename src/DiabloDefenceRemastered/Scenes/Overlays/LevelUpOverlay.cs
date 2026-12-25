@@ -3,7 +3,7 @@ using DiabloDefenceRemastered.UI;
 namespace DiabloDefenceRemastered.Scenes.Overlays;
 
 /// <summary>
-/// 레벨업 선택 창 (설계서 8.1, 기획 12.2) — v0.7: 마법서·매혹의 성소 보상 창도 이 창이다(<paramref name="reward"/>, <c>IProgression.RewardOffer</c>).
+/// 레벨업 선택 창 (설계서 8.1, 기획 12.2) — 마법서·피의 서약 보상 창도 이 창이다(<paramref name="reward"/>, <c>IProgression.RewardOffer</c>).
 /// 시뮬레이션이 멈춘 사이(<see cref="PausesBelow"/>)에 <c>IProgression</c> 을 직접 부른다(결정성 영향 없음, 8.1).
 /// 입력: 1/2/3, ←→/↑↓ + Enter/Space, 카드 클릭, R 재추첨, X 건너뛰기. 열린 뒤 <c>rules.level_up.input_lock</c>(0.4s) 동안 고르기 입력을 버린다(기획 3절).
 /// 카드는 0.2s 동안 아래에서 올라오고, 다 올라온 앱 틱에 화면 신호 <c>levelup</c>·<c>reward</c>(<c>--capture-on</c>).
@@ -58,6 +58,14 @@ public sealed class LevelUpOverlay(GameFlow flow, World world, bool reward) : IS
     {
         flow.Now = t;
         if (_done) return;
+        if (input.IsPressed(UiButtons.SpellTree))
+        {
+            var skill = _focus < _offer.Cards.Count && _offer.Cards[_focus].Kind is CardKind.NewWeapon or CardKind.WeaponUpgrade
+                or CardKind.NewPassive or CardKind.PassiveUpgrade
+                ? _offer.Cards[_focus].Id : null;
+            _stack?.Push(new SpellTreeOverlay(flow, world, skill));
+            return;
+        }
         // 키보드 우선(2026-11-16): 마우스 올림은 마우스가 움직인 틱에만 포커스를 바꾼다 — 잠금 틱에도 자리를 기억
         var mouse = flow.MouseVirtual(input);
         var mouseMoved = _mouse.Moved(mouse);
@@ -118,7 +126,7 @@ public sealed class LevelUpOverlay(GameFlow flow, World world, bool reward) : IS
         }
         if (reward) _progression.ChooseReward(index);
         else _progression.Choose(index);
-        Close();
+        Close(index);
     }
 
     /// <summary>교체 단계 입력: 1~4·방향키+Enter·클릭 = 그 칸을 버리고 받기, Esc·X = 카드 고르기로 돌아감.</summary>
@@ -148,7 +156,7 @@ public sealed class LevelUpOverlay(GameFlow flow, World world, bool reward) : IS
         else if (input.IsPressed(UiButtons.Click) && hovered >= 0) pick = hovered;
         if (pick < 0 || pick >= n || _done) return;
         _progression.ChooseReward(_pending, _replace[pick].Target);
-        Close();
+        Close(_pending);
     }
 
     public void Reroll()
@@ -160,18 +168,23 @@ public sealed class LevelUpOverlay(GameFlow flow, World world, bool reward) : IS
         flow.App.Audio?.PlayUi("menu_select");
     }
 
+    /// <summary>건너뛰기를 받나 — 보상 창은 <see cref="Core.Sim.Progression.ProgressionService.CanSkip"/>(시작 마법서는 막힘), 레벨업 창은 늘.</summary>
+    private bool CanSkip => !reward || Core.Sim.Progression.ProgressionService.CanSkip(_offer);
+
     public void Skip()
     {
-        if (_done) return;
+        if (_done || !CanSkip) return;
         if (reward) _progression.SkipReward();
         else _progression.Skip();
         Close();
     }
 
-    private void Close()
+    private void Close(int chosen = -1)
     {
         _done = true;
-        flow.App.Audio?.PlayUi("menu_select");
+        var passive = (uint)chosen < (uint)_offer.Cards.Count &&
+            _offer.Cards[chosen].Kind is CardKind.NewPassive or CardKind.PassiveUpgrade;
+        flow.App.Audio?.PlayUi(passive ? Core.Audio.UiKeys.PassiveSeal : "menu_select");
         _stack?.Pop();
     }
 
@@ -210,7 +223,10 @@ public sealed class LevelUpOverlay(GameFlow flow, World world, bool reward) : IS
             c.End();
             return;
         }
-        Ui.Centered(c, RunText.OfferTitle(_offer.Source, _offer.Reward), Theme.Width / 2, 110, Theme.TitleText, Theme.Gold);
+        var shrine = _offer.Source == OfferSource.Shrine ? (_offer.Reward ?? world.Room?.Reward)?.Shrine : null;
+        Ui.Centered(c, RunText.OfferTitle(_offer.Source, _offer.Reward, _offer.Tag), Theme.Width / 2, shrine is null ? 110 : 94, Theme.TitleText, Theme.Gold);
+        if (shrine is not null)
+            Ui.Centered(c, RunText.ShrineLine(shrine), Theme.Width / 2, 148, Theme.BodyText, new Rgb(244, 169, 148));
         var rise = Math.Clamp(Age / (float)RiseTicks, 0f, 1f);
         var n = _offer.Cards.Count;
         for (var i = 0; i < n; i++)
@@ -219,40 +235,77 @@ public sealed class LevelUpOverlay(GameFlow flow, World world, bool reward) : IS
             var r = CardRect(i, n);
             var lift = (1f - rise) * 60f + (i == _focus ? -4f : 0f);
             r = new RectF(r.X0, r.Y0 + lift, r.X1, r.Y1 + lift);
-            Ui.Panel(c, r);
             var weapon = card.Kind is CardKind.NewWeapon or CardKind.WeaponUpgrade || _offer.Source != OfferSource.LevelUp;
-            c.Fill(new RectF(r.X0, r.Y0, r.X1, r.Y0 + 6), weapon ? Theme.WeaponBand : Theme.PassiveBand, rise);
-            if (i == _focus) Ui.Outline(c, r, Theme.Focus, rise);
+            Ui.CardFrame(c, r, shrine is not null ? Theme.Red : weapon ? Theme.WeaponBand : Theme.PassiveBand, i == _focus, rise);
+            if (card.Rare) Ui.Outline(c, r.Inflate(3), Theme.Gold, rise);   // 희귀 능력치 카드(2026-12-03 gdd 74.2) — 금색 바깥 테두리
             Ui.Icon(c, world.Defs, card.Icon, new RectF(r.X0 + 10, r.Y0 + 14, r.X0 + 58, r.Y0 + 62), rise);
-            c.Text($"[{i + 1}] {card.Name}", new Vector2(r.X0 + 66, r.Y0 + 16), Theme.BodyText, Theme.Text, rise);
-            var level = RunText.CardLevel(card);
-            if (_offer.Source == OfferSource.Shrine && (_offer.Reward ?? world.Room?.Reward)?.Shrine is { } shrine) level = RunText.ShrineLine(shrine);
-            c.Text(level, new Vector2(r.X0 + 66, r.Y0 + 38), Theme.SmallText, Theme.TextDim, rise);
-            var y = r.Y0 + 70;
-            foreach (var line in card.Lines)
-            {
-                c.Text(line, new Vector2(r.X0 + 12, y), Theme.SmallText, Theme.Text, rise);
-                y += 16;
-            }
+            CardKey(c, r, i, rise);
+            var nameAt = new Vector2(r.X0 + 66, r.Y0 + 16);
+            if (shrine is not null) ShopWindow.FitText(c, card.Name, nameAt, r.X1 - 30 - nameAt.X, Theme.BodyText, Theme.Text, rise);
+            else c.Text(card.Name, nameAt, Theme.BodyText, Theme.Text, rise);
+            var level = RunText.CardLevel(card, showGain: shrine is not null);
+            c.Text(level, new Vector2(r.X0 + 66, r.Y0 + 38), Theme.SmallText, shrine is null ? Theme.TextDim : Theme.Focus, rise);
+            CardLines(c, card, r, rise);
         }
         var bottom = Theme.Height / 2 + CardHeight / 2 + 30;
-        Ui.Centered(c, $"[R] 재추첨 ({_offer.RerollsLeft})", Theme.Width / 2 - 140, bottom, Theme.BodyText, _offer.RerollsLeft > 0 && _offer.Rerollable ? Theme.Text : Theme.Grey);
-        Ui.Centered(c, RunText.SkipLine(SkipHeal), Theme.Width / 2 + 140, bottom, Theme.BodyText, Theme.Text);
+        var spacing = CanSkip ? CardWidth + CardGap : 140f;
+        Ui.HintCentered(c, $"[R] 다시 뽑기 ({_offer.RerollsLeft})", Theme.Width / 2 - spacing, bottom, Theme.BodyText, _offer.RerollsLeft > 0 && _offer.Rerollable ? Theme.Text : Theme.Grey);
+        Ui.HintCentered(c, "[K] 스킬 트리", Theme.Width / 2 + (CanSkip ? 0f : spacing), bottom, Theme.BodyText, Theme.TextDim);
+        if (CanSkip) Ui.HintCentered(c, RunText.SkipLine(SkipHeal), Theme.Width / 2 + spacing, bottom, Theme.BodyText, Theme.Text);
         c.End();
     }
 
-    /// <summary>교체 단계: 위에 새로 받을 카드(작게), 가운데 그 줄의 지금 칸들(버릴 것을 고름), 아래 돌아가기 안내.</summary>
+    /// <summary>카드 효과 글자 크기(2026-11-28 UI 리뷰 — 고를 때 보는 효과 수치가 카드에서 가장 작은 글자였다).</summary>
+    private const float EffectText = 17f;
+
+    /// <summary>카드 번호 키캡(오른쪽 위 — 상인 카드와 같은 자리).</summary>
+    private static void CardKey(Rendering.UiCanvas c, RectF r, int i, float alpha) =>
+        Ui.Keycap(c, new RectF(r.X1 - 26, r.Y0 + 14, r.X1 - 10, r.Y0 + 30), (i + 1).ToString(System.Globalization.CultureInfo.InvariantCulture), alpha);
+
+    /// <summary>
+    /// 카드 아래 글: 새 주문 카드의 첫 줄(서클·원소·마나)은 작은 흐린 글, 짧은 효과 줄("쿨 감소 +4%")은 <see cref="EffectText"/> 로 크게,
+    /// 한 줄에 안 드는 설명(패시브 발동 조건)은 작은 글로 줄을 나눠 — 효과가 카드의 주인공이 되게.
+    /// </summary>
+    private static void CardLines(Rendering.UiCanvas c, LevelUpCard card, RectF r, float alpha)
+    {
+        var width = r.Width - 24f;
+        var y = r.Y0 + 68;
+        for (var li = 0; li < card.Lines.Count; li++)
+        {
+            var line = card.Lines[li];
+            if (li == 0 && card.Kind == CardKind.NewWeapon)
+            {
+                c.Text(line, new Vector2(r.X0 + 12, y), Theme.SmallText, Theme.TextDim, alpha);
+                y += 18;
+                continue;
+            }
+            if (c.MeasureText(line, EffectText).X <= width)
+            {
+                c.Text(line, new Vector2(r.X0 + 12, y), EffectText, Theme.Focus, alpha);
+                y += 22;
+                continue;
+            }
+            foreach (var part in Ui.Wrap(c, line, Theme.SmallText, width))
+            {
+                c.Text(part, new Vector2(r.X0 + 12, y), Theme.SmallText, Theme.Text, alpha);
+                y += 16;
+            }
+            y += 4;
+        }
+    }
+
+    /// <summary>교체 단계: 위에 새로 얻을 카드(작게), 가운데 그 줄의 지금 칸들(버릴 것을 고름), 아래 돌아가기 안내.</summary>
     private void DrawReplace(Rendering.UiCanvas c)
     {
         var card = _offer.Cards[_pending];
-        var row = card.Kind == CardKind.NewWeapon && world.Defs.Weapons.TryGet(card.Id, out var wd) ? wd.Active ? "키 주문" : "자동 스킬" : "패시브";   // 2026-11-18 세 줄 따로
-        Ui.Centered(c, $"{row} 칸이 꽉 찼다 — 버릴 것을 고르라", Theme.Width / 2, 80, Theme.TitleText, Theme.Gold);
-        // 새로 받을 것
+        var row = card.Kind == CardKind.NewWeapon ? "주문" : "패시브";
+        Ui.Centered(c, $"{row} 칸이 가득 찼다 — 버릴 것을 고르라", Theme.Width / 2, 80, Theme.TitleText, Theme.Gold);
+        // 새로 얻을 것
         var newBox = new RectF(Theme.Width / 2 - 130, 124, Theme.Width / 2 + 130, 176);
         Ui.Panel(c, newBox);
         Ui.Outline(c, newBox, Theme.Gold);
         Ui.Icon(c, world.Defs, card.Icon, new RectF(newBox.X0 + 8, newBox.Y0 + 6, newBox.X0 + 48, newBox.Y0 + 46));
-        c.Text("새로 받음", new Vector2(newBox.X0 + 58, newBox.Y0 + 6), Theme.SmallText, Theme.TextDim);
+        c.Text("새로 얻음", new Vector2(newBox.X0 + 58, newBox.Y0 + 6), Theme.SmallText, Theme.TextDim);
         c.Text(card.Name, new Vector2(newBox.X0 + 58, newBox.Y0 + 22), Theme.BodyText, Theme.Text);
         // 버릴 후보
         var n = _replace.Count;
@@ -261,14 +314,14 @@ public sealed class LevelUpOverlay(GameFlow flow, World world, bool reward) : IS
             var o = _replace[i];
             var r = CardRect(i, n);
             r = new RectF(r.X0, r.Y0 + 40, r.X1, r.Y0 + 40 + 96);
-            Ui.Panel(c, r);
-            c.Fill(new RectF(r.X0, r.Y0, r.X1, r.Y0 + 6), o.Target.Passive ? Theme.PassiveBand : Theme.WeaponBand);
+            Ui.CardFrame(c, r, o.Target.Passive ? Theme.PassiveBand : Theme.WeaponBand, i == _focus);
             if (i == _focus) Ui.Outline(c, r, Theme.Red);
             Ui.Icon(c, world.Defs, o.Icon, new RectF(r.X0 + 10, r.Y0 + 14, r.X0 + 58, r.Y0 + 62));
-            c.Text($"[{i + 1}] {o.Name}", new Vector2(r.X0 + 66, r.Y0 + 16), Theme.BodyText, Theme.Text);
+            CardKey(c, r, i, 1f);
+            c.Text(o.Name, new Vector2(r.X0 + 66, r.Y0 + 16), Theme.BodyText, Theme.Text);
             c.Text($"Lv {o.Level}", new Vector2(r.X0 + 66, r.Y0 + 38), Theme.SmallText, Theme.TextDim);
             if (i == _focus) c.Text("버림", new Vector2(r.X0 + 12, r.Y0 + 70), Theme.SmallText, Theme.Red);
         }
-        Ui.Centered(c, "[Esc] 카드 고르기로 돌아가기", Theme.Width / 2, Theme.Height / 2 + 150, Theme.BodyText, Theme.Text);
+        Ui.HintCentered(c, "[Esc] 카드 고르기로 돌아가기", Theme.Width / 2, Theme.Height / 2 + 150, Theme.BodyText, Theme.Text);
     }
 }

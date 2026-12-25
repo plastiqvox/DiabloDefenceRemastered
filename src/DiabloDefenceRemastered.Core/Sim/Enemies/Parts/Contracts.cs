@@ -94,6 +94,8 @@ public interface IDamageInfo
     float? AreaRadius { get; }
 }
 
+public enum PairOrder : byte { Normal, SecondFirst, DeferredFirst }
+
 /// <summary>부품 슬롯 하나(적마다 12칸).</summary>
 public struct PartSlot
 {
@@ -101,6 +103,8 @@ public struct PartSlot
     public float Timer;
     public int Counter;
     public bool Fired;
+    public bool LastRanged;
+    public PairOrder Pair;
     public EntityId Ref;
 }
 
@@ -126,20 +130,24 @@ public struct ActionState
     public float T;
     public Vector2 Dir;
     public Vector2 Point;
+    /// <summary>포식할 부하, 또는 <c>royal_combo</c> 의 이번 타격이 날린 검기.</summary>
     public EntityId Target;
     /// <summary>이번 동작이 피해를 한 번 냈음(돌진 닿음).</summary>
     public bool Hit;
+    /// <summary>예고 때 정한 이번 돌진의 전체 길이(px)와 남은 선회각(도). 연속 돌진은 매번 새로 정한다.</summary>
+    public float DashLength;
+    public float DashTurnLeft;
     /// <summary>이 행동이 만드는 투사체가 시야 조건을 지켜야 함(<c>shoot_projectile</c>·<c>clear_sight</c> 패턴 — <c>EnemyProjectileSpawn.SightGated</c>).</summary>
     public bool SightGated;
     /// <summary>패턴 이벤트 프레임의 틱(v0.9.4, 6.20 ① — <c>barrage</c> 파도 k 의 틱 = 이것 + round(k × interval / Dt), 상태 없음).</summary>
     public int BeginTick;
-    /// <summary>몇 번째 돌진(<c>dash</c> 연속, 0부터).</summary>
+    /// <summary>몇 번째 돌진(<c>dash</c> 연속, 0부터) 또는 탄막 준비·연사 중 후퇴한 틱 수.</summary>
     public int Count;
-    /// <summary>여러 틱 동작의 안쪽 단계(<c>dash</c>: 0 줄 예고 / 1 달림).</summary>
+    /// <summary>여러 틱 동작의 안쪽 단계(dash는 0 줄 예고 / 1 달림, royal_combo는 1이면 늦춘 2타).</summary>
     public byte Sub;
     /// <summary>
     /// 지난 틱 자리(돌진 몸통의 지나간 길 판정 — <c>Enemy.PrevPos</c> 는 BeginTick 이 EnemyThink 앞에서 지금 자리로 덮어 쓰므로 따로 둔다) /
-    /// 빈틈 벽의 줄 기준 주인공 자리(첫 파도 틱). 보스 묶음 A 가 더함(WP4 소유 형).
+    /// 빈틈 벽의 줄 기준 주인공 자리(첫 파도 틱) / 무덤지기 투척·블랙애시 저격의 조준 보정량.
     /// </summary>
     public Vector2 From;
 
@@ -149,7 +157,7 @@ public struct ActionState
 }
 
 /// <summary>이동 지시 종류(6.6). 공포만 능력을 막는다.</summary>
-public enum OrderKind : byte { None, March, Follow, Flee }
+public enum OrderKind : byte { None, March, Follow, Flee, Rush }
 
 /// <summary>이동 지시. 위치 잡기만 대신한다.</summary>
 public struct MoveOrder
@@ -159,6 +167,6 @@ public struct MoveOrder
     public EntityId Leader;
     public Vector2 Offset;
     public int UntilTick;
-    /// <summary>목표 문 행진의 진입점(월드 px) — 48px 안이거나 지나치면 풀림.</summary>
+    /// <summary>문 행진의 진입점 또는 호령 때 고정한 돌격 지점(월드 px).</summary>
     public Vector2? Target;
 }

@@ -4,8 +4,8 @@ namespace DiabloDefenceRemastered.Core.Sim.Enemies;
 
 /// <summary>
 /// 5단계 <c>EnemyThink</c> (설계서 3.5·6.6 "매 틱 EnemyThink 순서"). 적 하나마다:
-/// 1 생애 상태(입장·등장·분열 대기) → 2 지난 틱 HitLanded → 3 페이즈·광폭화·지속 효과 → 4 공포 → 5 진행 중 행동 → 6 능력 TryBegin(슬롯 순서)
-/// → 7 이동 의도(지시 → 위치 잡기 → SeekHero) → 8 이동 속도·바라보는 방향·애니메이션·표시 상태.
+/// 1 생애 상태(입장·등장·분열 대기) → 2 지난 틱 HitLanded → 3 페이즈·광폭화·지속 효과 → 4 공포 → 5 진행 중 행동·호위·장판 이탈 → 6 능력 TryBegin(슬롯 순서)
+/// → 7 이동 의도(지시 → 위치 잡기 → SeekHero, 줄 장판 우회) → 8 이동 속도·바라보는 방향·애니메이션·표시 상태.
 /// 생긴 틱에는 행동하지 않는다(<c>SpawnTick &lt; Tick</c> 부터, 3.5). <c>--freeze-ai</c> 면 모두 멈춤.
 /// v0.8 사냥 모드: 방이 정리 단계면 일반 적은 공포·위치 잡기(<c>kite</c>)를 끄고 주인공에게 간다(중간 보스·보스 본체는 해당 없음).
 /// </summary>
@@ -18,28 +18,41 @@ public sealed class EnemyThinkSystem : ISimSystem
     /// <summary>호위가 대형 자리에 닿았다고 보는 거리(px) — 그 안이면 선다(wp4 단계 2).</summary>
     public const float FollowArrive = 12f;
 
+    private readonly PackTactics _pack = new();
+
     public void Tick(World world)
     {
         var enemies = world.Enemies;
         var count = enemies.Count;
         var freeze = world.Options.FreezeAi;
+        // 이번 틱에 기절이 풀리는 적도 공격 순서에 포함한다.
+        for (var i = 0; i < count; i++)
+        {
+            var e = enemies[i];
+            if (e.IsAlive && e.SpawnTick < world.Tick) TickStatus(e);
+        }
+        if (!freeze) _pack.Prepare(world);
         for (var i = 0; i < count; i++)
         {
             var e = enemies[i];
             if (!e.IsAlive || e.SpawnTick >= world.Tick) continue;
             // CC·중첩 시간(2026-11-15 — Weapons.Procs): 기절 중이면 생각·행동을 멈추고 제자리(진행 중 행동은 그대로 멈춰 있다가 이어짐)
-            TickStatus(e);
-            if (e.Stunned)
+            if (e.Stunned || freeze)
             {
                 e.Intent = MoveIntent.Hold;
+                if (e.InEgg)
+                {
+                    e.Egg = e.Egg.Delayed();
+                    e.WakeTick++;
+                }
+                else if (e.Crawling)
+                {
+                    e.Crawl = e.Crawl.Delayed();
+                    e.WakeTick++;
+                }
                 continue;
             }
-            if (freeze)
-            {
-                e.Intent = MoveIntent.Hold;
-                continue;
-            }
-            Think(world, e);
+            Think(world, e, _pack);
         }
     }
 
@@ -50,11 +63,11 @@ public sealed class EnemyThinkSystem : ISimSystem
         if (e.SlowTime > 0f && (e.SlowTime -= dt) <= 0f) e.SlowPct = 0f;
         if (e.StunTime > 0f) e.StunTime -= dt;
         if (e.StunImmuneTime > 0f) e.StunImmuneTime -= dt;
-        if (e.MarkTime > 0f && (e.MarkTime -= dt) <= 0f) e.MarkStacks = 0;
-        if (e.ElectrocuteTime > 0f && (e.ElectrocuteTime -= dt) <= 0f) e.ElectrocuteSlots = 0;
     }
 
-    public static void Think(World world, Enemy e)
+    public static void Think(World world, Enemy e) => Think(world, e, null);
+
+    private static void Think(World world, Enemy e, PackTactics? pack)
     {
         var ctx = new EnemyCtx(world, e);
         var kit = e.Kit;
@@ -75,6 +88,18 @@ public sealed class EnemyThinkSystem : ISimSystem
                 Finish(ctx, moving: true);
                 return;
             }
+            case LifeState.Emerging when e.InEgg && world.Tick >= e.Egg.LandTick:
+                // 떨어진 알은 맞는다. 바닥에 들러붙어 밀리지 않는다.
+                e.Life = LifeState.Active;
+                e.KnockbackResist = 1f;
+                world.Presentation.Cue(new CueEvent(world.Tick, CueKind.EggLanded, e.Pos, e.Def, e.Id));
+                break;
+            case LifeState.Emerging when e.Crawling && world.Tick >= e.Crawl.StartTick:
+                // 머리가 나오면 맞는다. 틈에 걸쳐 있어 밀리지 않는다.
+                e.Life = LifeState.Active;
+                e.KnockbackResist = 1f;
+                world.Presentation.Cue(new CueEvent(world.Tick, CueKind.LarvaSpawn, e.Pos, e.Def, e.Id));
+                break;
             case LifeState.Emerging:
                 if (world.Tick < e.WakeTick)
                 {
@@ -88,9 +113,18 @@ public sealed class EnemyThinkSystem : ISimSystem
         }
         if (world.Tick < e.WakeTick)
         {
+            if (e.InEgg && world.Tick == e.Egg.HatchTick)
+                world.Presentation.Cue(new CueEvent(world.Tick, CueKind.EggHatched, e.Pos, e.Def, e.Id));
             e.Intent = MoveIntent.Hold;
             Finish(ctx, moving: false);
             return;
+        }
+        if (e.InEgg || e.Crawling)
+        {
+            e.Egg = default;
+            e.Crawl = default;
+            e.KnockbackResist = e.Def.KnockbackResist;
+            if (e.SpawnHooksPending) EnemyFactory.RunSpawnHooks(world, e, e.PendingSpawn);
         }
 
         // 2 지난 틱 자기가 때린 것
@@ -112,6 +146,8 @@ public sealed class EnemyThinkSystem : ISimSystem
 
         // 3 페이즈·광폭화·지속 효과·쿨다운
         PhaseController.Step(ctx);
+        if (e.Def.Id is "rotfeast" or "blackash" or "skeleton_king")
+            (e.Tactics ??= new BossTactics(world.RunStats.PotionsDrunk)).Observe(ctx);
         if (e.EnrageAt >= 0 && world.Tick >= e.EnrageAt && e.Def.Enrage is { } enrage)
         {
             e.EnrageDamageMul = enrage.DamageMul;
@@ -120,15 +156,18 @@ public sealed class EnemyThinkSystem : ISimSystem
         for (var s = 0; s < kit.Count; s++)
         {
             ref var slot = ref e.Parts[s];
-            if (slot.Cooldown > 0f) slot.Cooldown = MathF.Max(0f, slot.Cooldown - World.Dt);
+            if (slot.Cooldown <= 0f) continue;
+            // 포식은 공격의 재사용만 앞당긴다. 기생체·포식·발밑 독늪의 주기는 유지한다.
+            bool faster = world.Tick < e.DevourHasteUntil && kit.Part(e.PhaseIdx, s) is PatternAbility { Clip: ClipKind.Attack };
+            slot.Cooldown = MathF.Max(0f, slot.Cooldown - World.Dt * (faster ? Devour.Haste : 1f));
         }
         foreach (var s in kit.Auras)
             if (kit.Part(e.PhaseIdx, s) is IAuraPart aura) aura.Tick(ctx, ref e.Parts[s]);
 
         var hunting = world.Room is { Phase: RoomPhase.Cleanup } && e.Def.Rank == DefRank.Normal;
 
-        // 4 공포
-        if (e.Order.Kind == OrderKind.Flee)
+        // 4 공포. 죽은 척하는 몸은 달아나지 않는다.
+        if (e.Order.Kind == OrderKind.Flee && !ZombieMaul.Feigning(e))
         {
             if (hunting || world.Tick >= e.Order.UntilTick) e.Order = default;
             else
@@ -139,6 +178,19 @@ public sealed class EnemyThinkSystem : ISimSystem
                 return;
             }
         }
+
+        // 집결 지점은 호령할 때 고정한다. 근접한 뒤에는 기존 포위·공격 순서를 따른다.
+        // 이번 틱에 죽은 대장의 호령은 사망 처리에서 공포로 바꿀 때까지 보존한다.
+        if (e.Order.Kind == OrderKind.Rush && world.Enemies.Get(e.Order.Leader) is { Dead: true, KillCause: KillCause.Damage })
+        {
+            e.Intent = MoveIntent.Hold;
+            return;
+        }
+        if (e.Order.Kind == OrderKind.Rush &&
+            (world.Tick >= e.Order.UntilTick || ctx.DistToHero <= ctx.Contact + e.Kit.MeleeReachOver + 5f ||
+             e.Order.Target is not { } goal || Vector2.Dot(goal - e.Pos, e.Order.Dir) <= 0f || e.MoveBlockedTime > .12f ||
+             world.Enemies.Get(e.Order.Leader) is not { IsAlive: true }))
+            e.Order = default;
 
         // 5 진행 중 행동
         if (e.Action.Active)
@@ -154,15 +206,31 @@ public sealed class EnemyThinkSystem : ISimSystem
             }
             else e.Action = ActionState.None;
         }
+        else if (TryGuardMove(ctx, out var guardMove))
+        {
+            e.Intent = guardMove;
+            Finish(ctx, moving: guardMove.Kind != MoveKind.Hold);
+            return;
+        }
+        else if (pack != null && pack.Walls.TryEscape(ctx, out var escape))
+        {
+            e.Intent = escape;
+            Finish(ctx, moving: true);
+            return;
+        }
         else
         {
             // 6 능력(슬롯 순서 — 처음 시작한 것이 독점)
             var abilities = kit.Abilities[Math.Min(e.PhaseIdx, kit.Abilities.Length - 1)];
+            var pattern = e.Def.Rank == DefRank.Miniboss ? MinibossTactics.PickPattern(ctx, abilities) : -1;
             foreach (var s in abilities)
             {
                 if (kit.Part(e.PhaseIdx, s) is not IAbilityPart ability) continue;
+                if (e.Def.Rank == DefRank.Miniboss && ability is PatternAbility && s != pattern) continue;
+                if (pack != null && pack.Wait(ctx, ability)) continue;
                 var state = ActionState.None;
                 if (!ability.TryBegin(ctx, ref e.Parts[s], ref state)) continue;
+                pack?.Started(ctx, ability, ref state);
                 state.PartIndex = (sbyte)s;
                 e.Action = state;
                 e.Intent = MoveIntent.Hold;
@@ -181,19 +249,58 @@ public sealed class EnemyThinkSystem : ISimSystem
         // 7 이동 의도
         if (!e.Action.Active)
         {
-            e.Intent = Movement(ctx, hunting);
+            var move = Movement(ctx, hunting);
+            e.Intent = pack?.Reposition(ctx, move) ?? move;
+            if (pack != null) e.Intent = pack.Walls.Detour(ctx, e.Intent);
             Finish(ctx, moving: e.Intent.Kind != MoveKind.Hold);
         }
         else Finish(ctx, moving: e.Intent.Kind is MoveKind.Straight);
+    }
+
+    // 아르켄의 큰 공격을 준비하는 동안 양옆으로 갈라지고 반격 시간에는 한 발 물러난다.
+    // 이미 시작한 공격은 끝까지 실행한다.
+    private static bool TryGuardMove(in EnemyCtx ctx, out MoveIntent move)
+    {
+        var w = ctx.World;
+        var e = ctx.Self;
+        move = MoveIntent.Hold;
+        if (e.Summoner == EntityId.None || !w.Enemies.TryGet(e.Summoner, out var owner) || !owner.IsAlive) return false;
+        var seq = owner.Kit.SequencerSlot;
+        if (seq < 0) return false;
+        if (owner.Parts[seq] is { Fired: true, Cooldown: > 0f })
+        {
+            if (ctx.DistToHero < 100f && w.Nav.HasClearLine(e.Pos, e.Pos - ctx.DirToHero * 18f, e.Radius))
+                move = MoveIntent.Away(ctx.HeroPos, .6f);
+            return true;
+        }
+        if (!owner.Action.Active || owner.Action.PartIndex != seq || ctx.Decoy != null || ctx.DistToHero > 185f ||
+            owner.Action.Stage != 0 || owner.Kit.Part(owner.PhaseIdx, seq) is not PatternSequence sequence ||
+            sequence.Current(owner.Parts[seq]).Actions is not [.., MeleeSlam or RoyalCombo or Tendril or Dash] ||
+            !w.Nav.ProjectileLineClear(e.Pos, ctx.HeroPos)) return false;
+        var axis = owner.Action.Dir;
+        var side = new Vector2(-axis.Y, axis.X);
+        float flank = Vector2.Dot(e.Pos - ctx.HeroPos, side);
+        if (flank < 0f || (flank == 0f && (e.Id.Slot & 1) == 0)) side = -side;
+        var at = ctx.HeroPos + side * 100f;
+        if (Vector2.DistanceSquared(e.Pos, at) > 12f * 12f && w.Nav.HasClearLine(e.Pos, at, e.Radius) &&
+            w.Nav.HasClearLine(at, ctx.HeroPos, e.Radius))
+            move = MoveIntent.SeekPoint(at);
+        return true;
     }
 
     /// <summary>독점 행동 없을 때의 이동 의도: 지시(행진·따르기) → 위치 잡기 부품 → SeekHero.</summary>
     private static MoveIntent Movement(in EnemyCtx ctx, bool hunting)
     {
         var e = ctx.Self;
+        // 큰 동작 직후에는 대기 시간이 끝날 때까지 제자리에 남아 반격을 허용한다.
+        var seq = e.Kit.SequencerSlot;
+        if (seq >= 0 && e.Parts[seq] is { Fired: true, Cooldown: > 0f })
+            return MoveIntent.Hold;
         var w = ctx.World;
         switch (e.Order.Kind)
         {
+            case OrderKind.Rush:
+                return MoveIntent.Heading(e.Order.Dir, 2.35f);
             case OrderKind.March:
             {
                 var done = w.Tick >= e.Order.UntilTick;
@@ -222,20 +329,11 @@ public sealed class EnemyThinkSystem : ISimSystem
                 break;
             }
         }
-        if (!hunting || e.Def.Rank != DefRank.Normal)
-        {
-            var kit = e.Kit;
-            foreach (var s in kit.Positioning)
-                if (kit.Part(e.PhaseIdx, s) is IPositioningPart pos && (!hunting || pos is not Kite) && pos.TryPosition(ctx, ref e.Parts[s], out var intent))
-                    return intent;
-        }
-        else
-        {
-            // 사냥 모드에도 날기(phase_through)는 그대로
-            var kit = e.Kit;
-            foreach (var s in kit.Positioning)
-                if (kit.Part(e.PhaseIdx, s) is PhaseThrough pt && pt.TryPosition(ctx, ref e.Parts[s], out var intent)) return intent;
-        }
+        // 사냥 모드에서 원거리 후퇴만 끈다. 장애물 통과와 근접 공격 사이의 거리 유지는 그대로 둔다.
+        var kit = e.Kit;
+        foreach (var s in kit.Positioning)
+            if (kit.Part(e.PhaseIdx, s) is IPositioningPart pos && (!hunting || pos is not Kite) &&
+                pos.TryPosition(ctx, ref e.Parts[s], out var intent)) return intent;
         return MoveIntent.SeekHero();
     }
 
@@ -260,11 +358,14 @@ public sealed class EnemyThinkSystem : ISimSystem
         var speedPct = e.AffixSpeedPct + ctx.BuffPct(EnemyStatKey.SpeedPct);
         var baseSpeed = e.PhaseSpeed > 0f ? e.PhaseSpeed * (EnemyFactory.RankOf(w, e.Rank)?.Speed ?? 1f) : e.BaseMoveSpeed;
         e.MoveSpeed = MathF.Max(0f, baseSpeed * (1f + speedPct) * e.EnrageSpeedMul);
+        if (e.Downed && !e.Action.Active) e.MoveSpeed *= ZombieMaul.Haul(e, moving);
 
         // 바라보는 방향
         var face = e.Action.Active ? e.Action.Dir : e.Intent.Kind switch
         {
             MoveKind.Heading or MoveKind.Straight => e.Intent.Dir,
+            // 이셀라는 활을 겨눈 채 뒷걸음질한다.
+            MoveKind.Away when e.Def.Id == "blackash" => w.Hero.Pos - e.Pos,
             MoveKind.Away => e.Pos - w.Hero.Pos,
             MoveKind.SeekPoint => e.Intent.Point - e.Pos,
             _ => w.Hero.Pos - e.Pos,
@@ -327,8 +428,12 @@ public sealed class EnemyThinkSystem : ISimSystem
 
         if (e.Igniting)
         {
-            var k = 0.5f + 0.5f * MathF.Sin(w.Tick * 0.9f);
-            v.GlowAlpha = MathX.Lerp(0.35f, 0.9f, k);
+            if (e.Action.Active && e.Kit.Part(e.PhaseIdx, e.Action.PartIndex) is SelfDestruct { Params.Fuse: > 0f } fuse)
+                v.Ignition = Math.Clamp(e.Action.T / fuse.Params.Fuse, 0f, 1f);
+            var t = v.Ignition;
+            var pulse = 0.5f - 0.5f * MathF.Cos(MathF.Tau * (t + 1.5f * t * t));
+            v.GlowColor = new Rgb(255, (byte)(85 + 130 * t), (byte)(30 + 85 * t * t));
+            v.GlowAlpha = 0.32f + 0.36f * t + 0.22f * pulse;
             v.ForceShown = true;
         }
         if (e.ChargeWarn)
@@ -350,7 +455,7 @@ public sealed class EnemyThinkSystem : ISimSystem
             {
                 var b = e.Buffs[i];
                 if (!b.Active || b.EndTick <= w.Tick) continue;
-                // 그림이 있는 버프(우두머리 오라, 2026-11-18)는 고리 대신 작은 오라 그림 — 오라 주인은 자기 큰 그림이 있어 뺀다
+                // 우두머리 오라는 수혜자에게만 약하게 표시한다. 오라 주인에게는 자기 오라만 남긴다.
                 if (w.Defs.Buffs[b.BuffIndex].Overlay is not null)
                 {
                     if (!HasAffixOverlay(w, e)) v.BuffOverlay = b.BuffIndex + 1;
@@ -366,7 +471,7 @@ public sealed class EnemyThinkSystem : ISimSystem
         e.Visual = v;
     }
 
-    /// <summary>오라 주인인가(접두사 overlay — 발밑 큰 오라 그림이 이미 있음).</summary>
+    /// <summary>접두사의 오라를 직접 두르는 적인가.</summary>
     private static bool HasAffixOverlay(World w, Enemy e)
     {
         for (var i = 0; i < AffixSlots.MaxAffixes; i++)

@@ -11,5 +11,8 @@
     <SatelliteResourceLanguages>ko;en</SatelliteResourceLanguages>
     <!-- 정보 버전에 커밋 해시를 붙이지 않는다(v0.9 WP1g — WP0 요청: 커밋마다 가져오기 도구 버전이 바뀌어 가져오기 캐시가 깨졌다) -->
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <!-- VS Code C# Dev Kit 11.12 가 터미널에 EnableProjectDataOnBuild=true 를 넣어 빌드마다 .NET 10 용 작업 DLL 을 부른다 — SDK 9(global.json)에선
+         MSB4062 로 실패(2026-12-12). 프로젝트 속성이 환경 변수보다 우선하므로 여기서 끈다(편집기 기능은 그대로, 빌드 때 프로젝트 정보 캐시만 꺼짐) -->
+    <EnableProjectDataOnBuild>false</EnableProjectDataOnBuild>
   </PropertyGroup>
 </Project>

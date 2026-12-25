@@ -1,0 +1,20 @@
+Use case: stylized-concept.
+Asset type: ORIGINAL realistic dark gothic isometric action-RPG FROST NOVA shockwave flipbook. Effect only, no character. A low thin icy pressure front expands rapidly outward along the floor, made from translucent shattered glacial ice dust, tiny frost splinters, and wispy chilled air.
+
+ONE square RGBA transparent sheet, exactly 4 columns x 4 rows = 16 equal square cells in reading order. Same fixed elevated orthographic camera throughout. The ground projects as an exact 2:1 ellipse. Every ring center is at normalized (.50,.58) within its cell, without translation or camera changes. Common maximum ellipse width .84, depth .42. No effect outside x .06-.94, y .31-.85.
+
+The front is a VERY THIN low frosty pressure wave, NOT a rigid metal torus, solid neon hoop, crown, wall of spikes, snowflake symbol, magical rune, or opaque disc. The inner area of every expanding ring is transparent. An extremely slender cyan-white broken leading rim, tiny irregular translucent blue ice flecks travelling outward, frayed powder mist immediately trailing the rim inward. It reads as one coherent expanding circular wave with irregular feathery edges and occasional small gaps; do not make a perfect mechanically drawn outline. Thickness of the moving front about .012-.025 cell. Frost height stays below .035 cell. Ice flecks are tiny, none taller than .018 cell. No huge crystal spikes. Rear arc is visible but visually lighter than foreground. Subtle realistic physically textured ice, soft transparent powder, restrained emission. Cold palette only: pale ice BLUE, desaturated CYAN, silver WHITE fine edges, deep glacier blue transparent shadows. Match realistic dark gothic frost materials; no cartoon rendering, saturated neon, purple, green, warm colors. Crisp enough to read when small.
+
+16-frame ONE-SHOT animation at 20fps, not a loop. Genuine frame-by-frame outward evolution: different tiny fragments and vapor shapes, not the same ring simply scaled. Center stays EXACTLY (.50,.58) every frame. Ellipse depth is always exactly half its width.
+Frame outer ellipse widths relative to cell:
+1 .050, 2 .100, 3 .151, 4 .202,
+5 .260, 6 .319, 7 .378, 8 .445,
+9 .512, 10 .580, 11 .647, 12 .714,
+13 .773, 14 .823, 15 .840, 16 EMPTY.
+ROW1 frames1-4: small cold flash at the foot center opens into a thin expanding frost rim; no vertical column and no filled central glow.
+ROW2 frames5-8: widest readable bright pressure front while growing, with fine shards and cold powder catching the rim. Center and swept interior stay clear; no dense carpet.
+ROW3 frames9-12: ring continues expanding, leading edge thins, fragments break free and decay; no retraction, no inward movement.
+ROW4 frames13-15: expands to maximum .84 width while breaking into increasingly faint translucent wisps and sparse ice flecks. 13 about 50 percent peak brightness, 14 about 25 percent, 15 about 8 percent. Frame16 completely empty transparent, all alpha zero. No re-ignition.
+
+Long-lived smoke trails are handled separately in the game: this image contains only the immediate thin moving frost front and its very short mist fringe. Do NOT fill the swept circle with fog.
+Genuine alpha0 transparent background AND center holes and gaps. No floor, terrain, shadow, character, text, labels, grid borders, matte, black/white backdrop or checkerboard. Entirely original generic frost magic, no copied commercial artwork.

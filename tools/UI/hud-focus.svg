@@ -1,0 +1,62 @@
+<!-- node -e "require('sharp')('tools/UI/hud-focus.svg').png().toFile('src/DiabloDefenceRemastered/OwnAssets/ui/hud-focus.png')" -->
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="504" height="420">
+  <defs>
+    <linearGradient id="brass" x2=".14" y2="1">
+      <stop stop-color="#ffefb7"/><stop offset=".21" stop-color="#ba8d53"/><stop offset=".48" stop-color="#74512e"/>
+      <stop offset=".58" stop-color="#e5be7d"/><stop offset=".8" stop-color="#916431"/><stop offset="1" stop-color="#49301c"/>
+    </linearGradient>
+    <linearGradient id="rail">
+      <stop stop-color="#51331f"/><stop offset=".12" stop-color="#c79656"/><stop offset=".34" stop-color="#765732"/>
+      <stop offset=".5" stop-color="#ffe1a0"/><stop offset=".66" stop-color="#765732"/><stop offset=".88" stop-color="#c79656"/><stop offset="1" stop-color="#51331f"/>
+    </linearGradient>
+    <linearGradient id="amber" x2="0" y2="1">
+      <stop stop-color="#7d3b0d"/><stop offset=".18" stop-color="#ffdf78"/><stop offset=".43" stop-color="#e4a039"/>
+      <stop offset=".7" stop-color="#b56717"/><stop offset="1" stop-color="#713407"/>
+    </linearGradient>
+    <radialGradient id="veil">
+      <stop stop-color="#0a0705" stop-opacity=".88"/><stop offset=".68" stop-color="#080503" stop-opacity=".61"/>
+      <stop offset="1" stop-color="#060403" stop-opacity="0"/>
+    </radialGradient>
+    <g id="pin">
+      <path d="M-2.3 0 0-2.3 2.3 0 0 2.3Z" fill="url(#brass)" stroke="#140d08" stroke-width=".55"/>
+      <path d="M-1 0 0-1 1 0Z" fill="#ffe7a1"/>
+    </g>
+    <!-- 레벨 글자 양쪽의 가느다란 창끝 장식 -->
+    <g id="wing">
+      <path d="M6 52 57 51.25 64 52 57 52.75Z" fill="url(#rail)"/>
+      <path d="M46 52 55 50 59 47.8 57 51Z M46 52 55 54 59 56.2 57 53Z" fill="url(#brass)"/>
+      <path d="M56.6 52 61 48.4 66 52 61 55.6Z" fill="#170e07" stroke="url(#brass)" stroke-width=".8"/>
+      <use xlink:href="#pin" x="61" y="52"/>
+    </g>
+    <g id="finial">
+      <path d="M1 67.5 5 64 9 60.8 13 64 19 62.4 15 67.5 19 72.6 13 71 9 74.2 5 71Z"
+            fill="#19100b" stroke="#060402" stroke-width="1.2"/>
+      <path d="M9 61 14 64 20 62.4 16 65.4 11 66Z M9 74 14 71 20 72.6 16 69.6 11 69Z" fill="url(#brass)"/>
+      <path d="M1 67.5 5 65 9 61 14 67.5 9 74 5 70Z" fill="url(#brass)" stroke="#231204" stroke-width=".5"/>
+      <path d="M4 67.5 9 62.7 12.8 67.5 9 72.3Z" fill="#201308"/>
+      <path d="M5.5 67.5 9 64 11.7 67.5 9 71Z" fill="url(#amber)"/>
+      <path d="M5.5 67.5 9 64V67.5Z" fill="#ffefb1"/>
+      <path d="M11.7 67.5 9 71V67.5Z" fill="#782f0b"/>
+    </g>
+    <g id="face">
+      <!-- 조작 안내와 레벨. 키와 문구는 게임 글꼴과 장비 슬롯을 그대로 쓴다. -->
+      <ellipse cx="83" cy="25" rx="85" ry="29" fill="url(#veil)"/>
+      <ellipse cx="84" cy="53" rx="81" ry="11" fill="url(#veil)"/>
+      <g transform="translate(12)">
+      <path d="M37 22H43L47 18V13H51 M43 22 47 26V31H51" fill="none" stroke="#1a1006" stroke-width="1.9"/>
+      <path d="M37 22H43L47 18V13H51 M43 22 47 26V31H51" fill="none" stroke="url(#brass)" stroke-width=".85"/>
+      <use xlink:href="#pin" x="51" y="13"/><use xlink:href="#pin" x="51" y="31"/>
+      <path d="M55 22 86 21.65 132 22 86 22.35Z" fill="#a67841" opacity=".6"/>
+      </g>
+      <use xlink:href="#wing"/><use xlink:href="#wing" transform="translate(168) scale(-1 1)"/>
+      <!-- 경험치 홈은 비우고 테와 양 끝 장식만 그린다. -->
+      <path d="M8 63.7H160M8 71.3H160" stroke="#0a0705" stroke-width="3.6"/>
+      <path d="M8 63.4H160V64.4H8Z M8 70.9H160V71.9H8Z" fill="url(#rail)"/>
+      <path d="M10 64.8H158M10 72.5H158" stroke="#755536" stroke-width=".5"/>
+      <use xlink:href="#finial"/><use xlink:href="#finial" transform="translate(168) scale(-1 1)"/>
+      <rect x="10" y="76" width="148" height="7" fill="url(#amber)"/>
+    </g>
+  </defs>
+  <use xlink:href="#face" transform="scale(3)"/>
+  <use xlink:href="#face" transform="translate(0 252) scale(2)"/>
+</svg>

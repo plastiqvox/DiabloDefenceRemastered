@@ -66,6 +66,8 @@ public sealed record ClipSetDef
 {
     public ClipDef? Idle { get; init; }
     public ClipDef? Walk { get; init; }
+    public ClipDef? Run { get; init; }
+    public ClipDef? Dash { get; init; }
     public ClipDef? Attack { get; init; }
     /// <summary>몬스터의 시전·함성·소환(원작 특수 그림). v0.2 의 cast.</summary>
     public ClipDef? Special { get; init; }
@@ -73,17 +75,25 @@ public sealed record ClipSetDef
     public ClipDef? CastFire { get; init; }
     public ClipDef? CastLightning { get; init; }
     public ClipDef? CastMagic { get; init; }
+    /// <summary>인사(2026-11-28 행상 — 손을 들어 부름, 한 번 재생한 뒤 idle). 상인 묶음만 쓴다.</summary>
+    public ClipDef? Greet { get; init; }
+    /// <summary>채널 주문을 서서 쏘는 동안 되풀이할 그림(2026-12-03 지팡이 주인공). 없으면 그 주문의 시전 그림 모으기 구간을 되풀이.</summary>
+    public ClipDef? Channel { get; init; }
 
     public ClipDef? Get(ClipKind kind) => kind switch
     {
         ClipKind.Idle => Idle,
         ClipKind.Walk => Walk,
+        ClipKind.Run => Run,
+        ClipKind.Dash => Dash,
         ClipKind.Attack => Attack,
         ClipKind.Special => Special,
         ClipKind.Die => Die,
         ClipKind.CastFire => CastFire,
         ClipKind.CastLightning => CastLightning,
         ClipKind.CastMagic => CastMagic,
+        ClipKind.Greet => Greet,
+        ClipKind.Channel => Channel,
         _ => null,
     };
 }
@@ -95,4 +105,9 @@ public sealed record ClipDef
     public int? EventFrame { get; init; }
     /// <summary>원작 동작별 재생 간격 × 50ms. 없으면 묶음의 frame_time.</summary>
     public float? FrameTime { get; init; }
+    /// <summary>
+    /// 시전 단계(2026-12-03 지팡이 주인공 — <see cref="ClipPhases"/>). 있으면 주인공 시전 그림을 차례 재생 대신 단계로: 들어 올림 → 모으기 되풀이 → 발사 프레임이 실제 발사 틱 → 마무리.
+    /// 시뮬레이션은 발사 뒤 <see cref="ClipPhases.Tail"/> 초에 동작을 끝낸다. 원화 메타의 같은 값과 맞아야 한다.
+    /// </summary>
+    public ClipPhases? Phases { get; init; }
 }

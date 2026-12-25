@@ -1,0 +1,16 @@
+Use case: stylized-concept.
+Asset type: original realistic dark gothic METEOR IMPACT one-shot VFX flipbook, PAGE A, frames1-16 of a32-frame explosion.
+Image1 is the project's existing explosion MATERIAL/PALETTE reference ONLY: warm amber fire sheets, dark charcoal gaps and angular fractured basalt debris. Not a layout reference, not sixteen repeated peak variants.
+Image2 is ONLY the exact layout guide. Its red crosses are the FIXED impact location and the rectangles mark transparent clearance. Replace all guide marks with transparent space or the VFX. No visible lines.
+
+ONE landscape1536x1024 genuine transparent RGBA sheet, EXACTLY4columns x4rows of384x256 cells, reading order frames1-16. Single fixed elevated isometric orthographic camera, same scale and same floor impact point EVERY frame at local(192,225), normalized(.50,.88). Bottom strip under y235 must remain alpha0. All debris and smoke fit x32..352,y22..235. Top/side margin at least8%, no cell bleed. No background haze rectangle, outside the VFX silhouette is alpha0.
+
+This page shows ONLY THE FIRST HALF of the explosion,0.36seconds at44.444fps. Do NOT fade it out on this page! Frames15-16 must still have a large hot eruption and airborne debris, since the second page continues it.
+Frame1: small tight ignition at the fixed impact point, a few tiny dark rock chips starting to lift.
+Frames2-6: fire crown forcefully rises UP and OUT, thin fiery lobes roll around dense dark voids; several angular black basalt fragments launch on coherent ballistic paths.
+Frames7-12: widest/tallest PEAK, explosion around80%cell width and70%cell height, not reaching padding. Big differentiated orange/amber fire sheets, only small white-gold highlights, heavy fractured stone fragments with subtle molten fissures. No giant white disk.
+Frames13-16: begin tearing apart the upper flame sheets; nearby lobes fork and cool slightly, flying fragments continue outward and begin arcing downward. Still substantial tall hot fire and dark smoke, low initial dust skirt, NOT a dissipated aftermath yet. Frame16 is just .3375seconds after1.
+
+Each cell is a genuine NEW physical time step: flame topology rolls and tears, fragments follow gravity; adjacent frames keep continuity. No repeated fire veins/rock arrangement, no drawing scaled up or shifted, no camera zoom, no still warped or faded. Explosion growth is drawn inside a constant cell; fixed impact point never slides.
+Photorealistic combustion and dimensional granular dust, desaturated dark fantasy stone, dark burnt basalt with a few orange veins, orange/amber ribbons and deep charcoal voids, bounded soft translucent soot. No round cartoon fireball, broad white bloom, external glow haze, shockwave ring, floor, ground tile, permanent crater or ground-burning bed (separate game effects), character, rune, lens flare, text, labels, grid borders, checkerboard, black/white matte, commercial imagery.
+Maintain real alpha0 background and gaps. Exactly16 frames on this page, not32 squeezed in.

@@ -8,7 +8,7 @@ namespace DiabloDefenceRemastered.Tests.Art;
 
 /// <summary>
 /// 보상 물체 둘레 아이콘 <see cref="RewardOsd"/>(v0.9.1 V8, 설계서 6.19, 기획 11.4 표 — 단계 2 wp5): 보물 상자(닫힘 = 아직 안 정함, 연 뒤 책 = 정한 무기·금화, 물약 칸이 가득이면 흐림),
-/// 마법서 실루엣 셋, 정예 상자 진화/<c>?</c>, 아이콘 상한·자리·흔들림. 합성 정의(<see cref="ShopKit"/> — 두 단계 보물 상자).
+/// 마법서 이름, 정예 상자 진화/<c>?</c>, 아이콘 상한·자리·흔들림. 합성 정의(<see cref="ShopKit"/> — 두 단계 보물 상자).
 /// </summary>
 public class RewardOsdTests
 {
@@ -35,7 +35,7 @@ public class RewardOsdTests
 
         var closed = RewardOsd.Icons(chest, w);
         Assert.Equal([OsdIconKind.Unknown, OsdIconKind.Potion, OsdIconKind.Gold], closed.Select(i => i.Kind));
-        Assert.Equal("+1레벨", closed[0].Label);                                         // 2026-11-17 무기·패시브 중 하나
+        Assert.Equal("레벨 +1", closed[0].Label);                                         // 2026-11-17 무기·패시브 중 하나
         Assert.Equal("금화 30~60", closed[2].Label);                                     // 아직 안 굴림 — 범위 × gold_scale(1)
         Assert.False(closed[1].Dim);
 
@@ -55,9 +55,11 @@ public class RewardOsdTests
 
         // 물약 칸이 가득이면 흐리게 + 가득
         w.Hero.Potions = HeroPotions.Capacity(w);
+        Assert.False(RewardOsd.Icons(book, w)[1].Dim);                                   // 마나 쪽이 비면 그쪽을 받는다
+        w.Hero.ManaPotions = HeroPotions.Capacity(w);
         var full = RewardOsd.Icons(book, w);
         Assert.True(full[1].Dim);
-        Assert.Equal("가득", full[1].Label);
+        Assert.Equal("가득 참", full[1].Label);
 
         // 정한 무기가 없음(−1) → 단련
         book.RewardChosen = -1;
@@ -90,19 +92,66 @@ public class RewardOsdTests
         Assert.Equal(2, w.Hero.Passives[1].Level);
     }
 
+    [Theory]
+    [InlineData("reward_elixir", OsdIconKind.Elixir)]
+    [InlineData("reward_tome", OsdIconKind.Tome)]
+    [InlineData("reward_upgrade", OsdIconKind.Tome)]
+    public void CardReward_OnlyName(string id, OsdIconKind kind)
+    {
+        var w = CombatKit.World(RealArtDefs.Defs).World;
+        var reward = w.Defs.Rewards.Get(id);
+        var pickup = CombatKit.Drop(w, reward.Object!.Id, w.Hero.Pos + new Vector2(200f, 0f), reward: reward);
+        var label = Assert.Single(RewardOsd.Icons(pickup, w));
+        Assert.Equal(kind, label.Kind);
+        Assert.Equal(reward.Name, label.Label);
+        Assert.Null(label.Icon);
+    }
+
     [Fact]
-    public void Tome_ThreeCardSilhouettes_NonRewardPickupsNone()
+    public void Tome_OnlyBookName_NonRewardPickupsNone()
     {
         var (t, _) = World();
         var w = t.World;
         var tome = w.Defs.Rewards.Get(TestDefs.RewardTomeId);
         var p = CombatKit.Drop(w, tome.Object!.Id, w.Hero.Pos + new Vector2(200f, 0f), reward: tome);
-        var icons = RewardOsd.Icons(p, w);
-        Assert.Equal(3, icons.Count);
-        Assert.All(icons, i => Assert.Equal(OsdIconKind.Card, i.Kind));
+        var label = Assert.Single(RewardOsd.Icons(p, w));
+        Assert.Equal(OsdIconKind.Tome, label.Kind);
+        Assert.Equal(tome.Name, label.Label);
+        Assert.Null(label.Icon);
 
         Assert.Empty(RewardOsd.Icons(CombatKit.Drop(w, "t_gold", w.Hero.Pos + new Vector2(300f, 0f), 5), w));    // 적이 떨군 금화·물약: 그림으로 충분
         Assert.Empty(RewardOsd.Icons(CombatKit.Drop(w, "t_potion", w.Hero.Pos + new Vector2(300f, 40f)), w));
+    }
+
+    [Theory]
+    [InlineData(1, "강화")]
+    [InlineData(3, "강화 ×3")]
+    public void EliteChest_TextOnly_UpgradeRewardNameAndCount(int uses, string label)
+    {
+        var w = CombatKit.World(RealArtDefs.Defs).World;
+        var chest = w.Defs.Pickups.All.First(p => p.Kind == PickupKind.Chest);
+        var pickup = CombatKit.Drop(w, chest.Id, w.Hero.Pos, uses);
+        var icon = Assert.Single(RewardOsd.Icons(pickup, w));
+        Assert.Equal((OsdIconKind.Contents, "정예 상자", label), (icon.Kind, icon.Label, icon.Detail));   // 마법서가 상자에 보이므로 아이콘 없음
+        Assert.Null(icon.Icon);
+        pickup.RewardStage = RewardPickupStage.Dropped;                                   // 비운 상자
+        Assert.Empty(RewardOsd.Icons(pickup, w));
+    }
+
+    /// <summary>보급 상자: 물약·금화가 그림에 담겨 보이므로 아이콘 없이 이름과 값 한 줄. 쏟아진 뒤에는 정한 값만.</summary>
+    [Fact]
+    public void SupplyChest_TextOnly_NoIcons()
+    {
+        var w = CombatKit.World(RealArtDefs.Defs).World;
+        var supply = w.Defs.Rewards.Get("reward_chest");
+        var closed = Assert.Single(RewardOsd.Icons(supply, w, decided: false, chosen: -1, gold: 0));
+        Assert.Equal((OsdIconKind.Contents, supply.Name, "물약 · 금화 45~90"), (closed.Kind, closed.Label, closed.Detail));
+        Assert.Null(closed.Icon);
+        var spilled = Assert.Single(RewardOsd.Icons(supply, w, decided: true, chosen: -1, gold: 67));
+        Assert.Equal((OsdIconKind.Contents, "", "물약 · 금화 67"), (spilled.Kind, spilled.Label, spilled.Detail));
+        w.Hero.Potions = HeroPotions.Capacity(w);
+        w.Hero.ManaPotions = HeroPotions.Capacity(w);
+        Assert.Equal("물약 가득 참 · 금화 67", RewardOsd.Icons(supply, w, decided: true, chosen: -1, gold: 67)[0].Detail);
     }
 
     [Fact]

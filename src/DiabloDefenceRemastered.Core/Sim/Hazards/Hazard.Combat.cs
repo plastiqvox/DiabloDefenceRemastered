@@ -8,6 +8,9 @@ public sealed partial class Hazard
     public float NextTickIn;
     /// <summary>주인공 쪽: 원값(damage_pct 는 만든 순간 복사 — 2026-11-25 장판 틱은 치명 없음). 적 쪽: 최종 피해.</summary>
     public float TickDamage;
+    internal bool ContactSoundPlayed;
+    // 시전 당시의 줄 장판 여부. 이후 무기를 교체해도 이미 깔린 벽은 유지된다.
+    internal bool SpellWall;
     public float DamagePct;
     /// <summary>주인공 무기 칸(−1 = 무기 아님). 칸이 있으면 적별 타격 간격(<c>Enemy.NextHitBySlot</c>)을 쓴다.</summary>
     public sbyte WeaponSlot = -1;
@@ -23,6 +26,12 @@ public sealed partial class Hazard
     public float BurstIn;
     public Vector2 Facing;
     public int AttackTick = -1;
+    /// <summary>
+    /// 끝날 때 터짐(2026-12-07 볼텍스 — 사용자 "끌어모아 터뜨림"): 장판이 다 되는 틱에 가운데 <see cref="BurstRadius"/> 안 적에게 <see cref="BurstDamage"/>(원값 — 무기 칸 피해·치명 없음,
+    /// 장판 틱과 같음)와 띄우기 <see cref="BurstLift"/> 초, 그 자리에 <see cref="BurstEffect"/>. 0 이면 없음.
+    /// </summary>
+    public float BurstDamage, BurstRadius, BurstLift;
+    public EffectDef? BurstEffect;
 
     partial void ResetCombat()
     {
@@ -32,9 +41,13 @@ public sealed partial class Hazard
         AttackTick = -1;
         TickInterval = NextTickIn = 0f;
         TickDamage = DamagePct = 0f;
+        ContactSoundPlayed = false;
+        SpellWall = false;
         WeaponSlot = -1;
         Buff = null;
         BuffDuration = 0f;
         CapGroup = null;
+        BurstDamage = BurstRadius = BurstLift = 0f;
+        BurstEffect = null;
     }
 }

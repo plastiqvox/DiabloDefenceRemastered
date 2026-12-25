@@ -12,7 +12,7 @@ namespace DiabloDefenceRemastered.Tests.Weapons;
 /// </summary>
 public class RealCombatDataTests
 {
-    private static readonly string[] WeaponFiles = ["weapons/magic_missile.json", "weapons/fireball.json", "weapons/arcane_orbit.json"];
+    private static readonly string[] WeaponFiles = ["weapons/firebolt.json", "weapons/fireball.json", "weapons/arcane_orbit.json"];
 
     private static readonly string[] PartKeys = ["targeting", "on_hit", "on_explode", "on_crit"];
 
@@ -40,7 +40,7 @@ public class RealCombatDataTests
     public void RealWeapons_PassTableValidator_ProjectilesExist()
     {
         var weapons = Weapons();
-        Assert.Equal(["magic_missile", "fireball", "arcane_orbit"], weapons.Select(w => w.Id));
+        Assert.Equal(["firebolt", "fireball", "arcane_orbit"], weapons.Select(w => w.Id));
         // 투사체는 hit_effect 가 이펙트 참조 형(로더가 읽음)이라 ID 만
         var projectiles = WeaponFiles.SelectMany(f => (JsonArray)RealData.Read(f)["projectiles"]!).Select(p => (string)p!["id"]!).ToHashSet();
         foreach (var w in weapons)
@@ -69,7 +69,10 @@ public class RealCombatDataTests
     public void RealWeapons_AllSpellVisuals_HaveLight()
     {
         var files = Directory.GetFiles(Path.Combine(RealData.Dir, "weapons"), "*.json").Select(p => "weapons/" + Path.GetFileName(p)).ToList();
-        var effects = ((JsonArray)RealData.Read("effects/common.json")["effects"]!).ToDictionary(e => (string)e!["id"]!, e => e!["light"] is not null);
+        // 효과 정의는 common.json 외의 개별 파일에도 있다.
+        var effects = Directory.GetFiles(Path.Combine(RealData.Dir, "effects"), "*.json")
+            .SelectMany(p => RealData.Read("effects/" + Path.GetFileName(p))["effects"] as JsonArray ?? [])
+            .ToDictionary(e => (string)e!["id"]!, e => e!["light"] is not null);
         var used = new HashSet<string>();
         foreach (var f in files)
         {
@@ -104,7 +107,8 @@ public class RealCombatDataTests
             foreach (var p in RealData.Read(f)["projectiles"] as JsonArray ?? [])
             {
                 n++;
-                Assert.True(p!["light"]?["fx"] is not null, $"{f}: 투사체 {p["id"]} 에 light.fx 가 없다");
+                // 검기와 균열(wave)은 입자를 호의 모양대로 따로 뿌린다
+                Assert.True(p!["light"]?["fx"] is not null || p["light"] is not null && p["wave"] is not null, $"{f}: 투사체 {p["id"]} 에 light.fx 가 없다");
             }
         Assert.True(n >= 22);
     }
@@ -113,7 +117,10 @@ public class RealCombatDataTests
     public void RealPassives_Pickups_DropTables_Rewards_Hero_ReferencesResolve()
     {
         var passives = RealData.Kind<PassiveDef>("passives.json", "passives");
-        Assert.Equal(["vitality", "arcane_power", "concentration", "mana_shield", "field_runner", "blink_mastery", "spellblade", "conqueror", "brand", "electrocute", "arcane_comet", "thorns", "mana_siphon", "guardian_rune", "phase_rush", "coup_de_grace", "frost_touch", "shock", "trait_arcane_affinity"], passives.Select(p => p.Id));   // 2026-11-21 가시(우두머리 손즈를 옮김), 2026-11-15 발동 패시브·CC   // 보스 묶음 B: 순간이동 숙련, 2026-11-15 마나
+        var active = passives.Where(p => !p.Trait && p.Element != Element.Wind).ToList();
+        Assert.Equal(["fire_mastery", "cold_mastery", "lightning_mastery", "element_cross", "mana_saving", "mana_reserve", "concentration",
+            "precision", "blink_mastery", "breathing", "mana_siphon", "vitality", "guard"], active.Select(p => p.Id));
+        Assert.All(active, p => Assert.Equal(3, p.MaxLevel));
         Assert.DoesNotContain(passives, p => p.Blessing);                                           // v0.8 E — 축복은 MVP 데이터 밖
         var trait = Assert.Single(passives, p => p.Trait);
         Assert.Equal(0.05f, trait.PerLevel[StatKey.CooldownPct], 5);
@@ -123,17 +130,16 @@ public class RealCombatDataTests
             foreach (var e in table.Entries) Assert.Contains(e.Pickup.Id, pickups);
 
         var rewards = RealData.Kind<RewardDef>("rewards.json", "rewards");
-        // 단계 1 가중표 = 마법서·보물 상자. v0.9(WP1g): 회복 문·상인 셋 정의(방 안 물체 없음 — 가중표에 넣는 것은 단계 2)
-        Assert.Equal([RewardKind.WeaponCards, RewardKind.WeaponCards, RewardKind.WeaponCards, RewardKind.WeaponBundle, RewardKind.HealNextRoom, RewardKind.Merchant, RewardKind.Merchant, RewardKind.Merchant, RewardKind.MetaShards,
+        // 단계 1 가중표 = 마법서·보물 상자. v0.9(WP1g): 회복 문·상인 정의(방 안 물체 없음 — 가중표에 넣는 것은 단계 2). 2026-11-28 상인 셋 → 구울 넝마주이 하나
+        Assert.Equal([RewardKind.WeaponCards, RewardKind.WeaponCards, RewardKind.WeaponCards, RewardKind.WeaponBundle, RewardKind.HealNextRoom, RewardKind.Merchant, RewardKind.MetaShards,
                       RewardKind.WeaponCards, RewardKind.Shrine, RewardKind.Shrine, RewardKind.Shrine], rewards.Select(r => r.Kind));   // 영구 재화 2026-11-15, 판 시작 주문(reward_start_spell) 2026-11-18, 강화 창·성소 셋 2026-11-18 육성 개편 1단계, 엘릭서 2026-11-18
-        Assert.Equal(["vitality", "arcane_power", "concentration"], passives.Where(p => !p.Offer).Select(p => p.Id));   // 2026-11-18 능력치형 패시브는 마법서 후보 밖
+        Assert.DoesNotContain(passives, p => !p.Offer);   // 2026-12-03 후보 밖 능력치형 패시브(활력·마력 증폭·정신 집중) 정의도 지움
         foreach (var r in rewards)
             if (r.Object is { } obj) Assert.Contains(obj.Id, pickups);
             else Assert.True(r.Kind is RewardKind.HealNextRoom or RewardKind.Merchant);
 
         var sorc = Assert.Single(RealData.Kind<HeroClassDef>("heroes/sorcerer.json", "hero_classes"));
-        Assert.Equal(["magic_missile"], sorc.StartWeapons.Select(w => w.Id));
-        Assert.Contains(sorc.StartWeapons[0].Id, Weapons().Select(w => w.Id));
+        Assert.Empty(sorc.StartWeapons);   // 2026-11-28 자동 스킬(매직 미사일) 없이 시작 — 첫 키 주문은 시작 마법서
         Assert.Equal([trait.Id], sorc.Traits.Select(t => t.Id));
         Assert.Equal(["sorcerer"], trait.Classes.Select(c => c.Id));
     }

@@ -19,7 +19,7 @@ public sealed class GameFlow : IAppSignals
     private GameFlow(AppServices app)
     {
         App = app;
-        Autoplay = app.Options.Autoplay ? new AutoplayDriver(app.Options.AutoplayVisit) : null;
+        Autoplay = app.Options.Autoplay ? new AutoplayDriver(app.Options.AutoplayVisit, app.Options.AutoplayPlayer) : null;
         app.Signals ??= this;   // v0.9 WP1g: 계약 자리(IAppSignals) — 앱 쪽이 GameFlow 를 몰라도 받게(WP6 요청 2)
     }
 
@@ -67,18 +67,18 @@ public sealed class GameFlow : IAppSignals
 
     // ── 설정 ─────────────────────────────────────────
 
-    /// <summary>음량 셋(저장에 없으면 <c>rules.audio.defaults</c> — 8.3).</summary>
-    public (float Master, float Sfx, float Music) Volumes(GameSettings s)
+    /// <summary>음량 넷(저장에 없으면 <c>rules.audio.defaults</c> — 8.3). 대사 음량이 없는 옛 저장은 그때까지 듣던 크기가 되게 효과음 음량을 따른다.</summary>
+    public (float Master, float Sfx, float Music, float Voice) Volumes(GameSettings s)
     {
         var d = Defs.Rules.Audio?.Defaults ?? new VolumeDefaultsDef();
-        return (s.MasterVolume ?? d.Master, s.SfxVolume ?? d.Sfx, s.MusicVolume ?? d.Music);
+        return (s.MasterVolume ?? d.Master, s.SfxVolume ?? d.Sfx, s.MusicVolume ?? d.Music, s.VoiceVolume ?? s.SfxVolume ?? d.Voice);
     }
 
     public void ApplySettings(GameSettings s)
     {
         App.Save.SaveSettings(s);
-        var (m, fx, mu) = Volumes(s);
-        App.Audio?.SetVolumes(m, fx, mu);
+        var (m, fx, mu, voice) = Volumes(s);
+        App.Audio?.SetVolumes(m, fx, mu, voice);
         SettingsChanged?.Invoke(s);
     }
 
@@ -160,9 +160,11 @@ public sealed class GameFlow : IAppSignals
             act = RunPlanner.Root(Defs) ?? throw new InvalidOperationException("뿌리 액트가 없다(스테이지 데이터 없음)");
         // 영구 해금 단계(2026-11-15 — 저장 파일)를 판 옵션에 실어 첫 방 효과·잠긴 스킬 거르기에 씀
         var ranks = o.MetaPreset is { } preset ? Core.Sim.Progression.MetaProgress.Preset(Defs.Rules.Meta, preset) : App.Save.MetaRanks;   // --meta 는 측정용
+        // 해금 이정표(2026-12-04 — gdd 74.5): 저장의 넘은 이정표. --meta 는 묶음대로(t2·max 면 모두)
+        var milestones = o.MetaPreset is { } mp ? Core.Sim.Progression.MetaProgress.PresetMilestones(Defs.Rules.Meta, mp) : App.Save.Milestones;
         // 첫 판(2026-11-22 — gdd 49.2): 끝난 판 기록이 없는 저장의 일반 실행만(개발 옵션 판은 측정이 흔들리지 않게 늘 아님)
         var firstRun = !o.DevRun && !App.Save.AnyRunEnded;
-        return new RunStart(seed, act, hero, o.Run with { MetaRanks = ranks, FirstRun = firstRun }, index);
+        return new RunStart(seed, act, hero, o.Run with { MetaRanks = ranks, Milestones = milestones, FirstRun = firstRun }, index);
     }
 
     /// <summary>다시 하기의 새 씨앗(결정적 — 같은 씨앗의 자동 실행이 같은 두 번째 판을 돈다).</summary>

@@ -1,93 +1,81 @@
-// 영구 성장 (2026-11-15 사용자 결정 "로그라이트 요소 — 영구 재화로 하데스처럼 계속 죽어가면서 성장해서 끝까지 깨는 걸로",
-// 재화는 "방 보상 선택지로"(rewards.json reward_shards), 강화는 "하데스처럼 여러 가지 선택지를 해금"). 쓰는 곳은 마을(트리스트럼).
-// 2026-11-20 육성 2단계(사용자 결정 "마을이랑 영구 재화가 끝나야 밸런스 가능", "메뉴형 마을 먼저", "계획대로" — docs/reviews/progression-review.md 3.1):
-//   해금을 마을 NPC 다섯에게 묶고(npc), 계층 둘(tier — 2 는 해골왕 첫 클리어 뒤). 능력치 해금은 "시작 카드"(레벨업 능력치 카드를 판 시작에 받음, start_cards).
-//   비용은 임시 — 밸런스 때 맞춘다. 기존 해금 ID 는 그대로(저장된 단계가 이어짐, 새 최대를 넘는 단계는 최대로 — 환불 없음).
-// 단계 수 = costs 길이. 효과는 단계 × 값으로 새 판의 첫 방에 한 번(능력치는 판 끝까지). unlocks 는 1단계부터 그 무기·패시브(meta_locked)를 보상 후보에 넣는다.
+// 판 종료 시 보스 이정표와 파편을 함께 정산한다. 이전 강화는 구매 당시 비용으로 한 번만 환불한다.
 {
   "rules": {
     "meta": {
-      "currency": { "name": "영혼의 파편", "icon": { "sprite": "IncMana", "tint": [200, 160, 255] } },
+      "currency": { "name": "어둠 파편", "icon": { "sprite": "dark_shard" } },   // 2026-11-29 그림 = 직접 만든 보랏빛 영혼 결정(sprites/items_own.json)
       "npcs": [
         { "id": "pepin", "name": "페핀", "role": "치유사 — 생존", "greeting": "살아 돌아왔군. 몸부터 챙기게.", "icon": { "sprite": "IncHealth" } },
         { "id": "adria", "name": "아드리아", "role": "마녀 — 마력", "greeting": "파편에서 힘이 느껴지는군.", "icon": { "sprite": "IncMana" } },
         { "id": "cain", "name": "케인", "role": "현자 — 지식", "greeting": "잠시 내 이야기를 들어 보게.", "icon": { "sprite": "MagicMissileICon", "tint": [190, 210, 255] } },
         { "id": "griswold", "name": "그리스월드", "role": "대장장이 — 장비", "greeting": "무엇이 필요한가?",
-          "empty": "물건이 들어오면 상인 물건을 늘려 주겠네(아이템 단계).", "icon": { "sprite": "IncHealth", "tint": [190, 190, 190] } },
-        { "id": "ogden", "name": "오그던", "role": "여관 주인 — 여정·등불", "greeting": "성당은 어둡다네. 등불 채비부터 하게.",
-          "empty": "지하묘지 길이 열리면 지름길 채비를 도와주지(액트 2).", "icon": { "sprite": "FieldRunner", "tint": [230, 200, 150] } }
+          "empty": "물건이 더 들어오면 상인 진열대를 늘려 주겠네.", "icon": { "sprite": "IncHealth", "tint": [190, 190, 190] } },
+        { "id": "ogden", "name": "오그던", "role": "여관 주인 — 여정·횃불", "greeting": "납골당은 어둡다네. 횃불부터 챙겨 가게.",
+          "empty": "지하묘지 길이 열리면 지름길 채비를 도와주지.", "icon": { "sprite": "FieldRunner", "tint": [230, 200, 150] } }
       ],
       "tiers": [
-        { "tier": 2, "clear": "stage_cathedral", "label": "해골왕을 한 번 쓰러뜨리면 열린다" }
+        {"tier": 2, "milestone": "ms_rotfeast", "label": "모르덴 첫 처치 시 열림"},
+        {"tier": 3, "milestone": "ms_blackash", "label": "이셀라 첫 처치 시 열림"},
+        {"tier": 4, "milestone": "ms_skeleton_king", "label": "아르켄 첫 처치 시 열림"}
+      ],
+      "milestones": [
+        {"id": "ms_rotfeast", "name": "모르덴 첫 처치", "stage": "stage_cathedral", "room": 5, "circles": [4], "first_shards": 30, "repeat_shards": 5},
+        {"id": "ms_blackash", "name": "이셀라 첫 처치", "stage": "stage_cathedral", "room": 7, "unlocks": ["element_cross", "mana_siphon", "guard"], "first_shards": 50, "repeat_shards": 10},
+        {"id": "ms_skeleton_king", "name": "아르켄 첫 처치", "stage": "stage_cathedral", "room": 9, "circles": [5], "choice_circle": 5}
+      ],
+      "retired": [
+        {"id": "meta_fortitude", "costs": [60, 100]},
+        {"id": "meta_unlock_orbit", "costs": [40]},
+        {"id": "meta_unlock_runner", "costs": [30]},
+        {"id": "meta_unlock_chain", "costs": [50]},
+        {"id": "meta_unlock_nova", "costs": [60]},
+        {"id": "meta_unlock_fire_wall", "costs": [60]},
+        {"id": "meta_unlock_mana_shield", "costs": [40]},
+        {"id": "meta_vitality", "costs": [20, 40, 70]},
+        {"id": "meta_potions", "costs": [20, 50]},
+        {"id": "meta_potion_slots", "costs": [30, 60, 100]},
+        {"id": "meta_potion_speed", "costs": [40, 90]},
+        {"id": "meta_defiance", "costs": [80]},
+        {"id": "meta_vitality_2", "costs": [100, 150]},
+        {"id": "meta_defiance_2", "costs": [200]},
+        {"id": "meta_power", "costs": [25, 50, 80]},
+        {"id": "meta_mana", "costs": [20, 45]},
+        {"id": "meta_swift", "costs": [25, 55]},
+        {"id": "meta_power_2", "costs": [110, 160]},
+        {"id": "meta_dexterity", "costs": [80, 120]},
+        {"id": "meta_tk_reach", "costs": [20, 40, 70]},
+        {"id": "meta_tk_hold", "costs": [20, 40, 70]},
+        {"id": "meta_rerolls", "costs": [25, 50]},
+        {"id": "meta_rerolls_2", "costs": [90]},
+        {"id": "meta_upgrade_cards", "costs": [150]},
+        {"id": "meta_lamp_flint", "costs": [25, 50]},
+        {"id": "meta_lamp_oil", "costs": [25, 50]},
+        {"id": "meta_lamp_wick", "costs": [40, 80]},
+        {"id": "meta_lamp_omen", "costs": [30, 60, 90]}
       ],
       "upgrades": [
-        // 페핀(생존)
-        { "id": "meta_vitality", "name": "시작 활력", "desc": "판 시작에 활력 카드 1장(최대 체력 +15·회복 +0.4)", "npc": "pepin", "category": "stats",
-          "costs": [20, 40, 70], "start_cards": { "stat_vitality": 1 }, "icon": { "sprite": "IncHealth" } },
-        { "id": "meta_potions", "name": "물약 주머니", "desc": "시작 체력 물약 +1", "npc": "pepin", "category": "start",
-          "costs": [20, 50], "potions": 1, "icon": { "sprite": "IncHealth", "tint": [255, 120, 120] } },
-        { "id": "meta_defiance", "name": "죽음 거부", "desc": "죽어도 체력 50% 로 한 번 되살아남", "npc": "pepin", "category": "defiance",
-          "costs": [80], "death_defiance": 1, "icon": { "sprite": "IncHealth", "tint": [255, 230, 150] } },
-        { "id": "meta_fortitude", "name": "시작 강인", "desc": "판 시작에 강인 카드 1장(방어 +2)", "npc": "pepin", "tier": 2, "category": "stats",
-          "costs": [60, 100], "start_cards": { "stat_fortitude": 1 }, "icon": { "sprite": "IncHealth", "tint": [190, 190, 190] } },
-        { "id": "meta_vitality_2", "name": "시작 활력 Ⅱ", "desc": "판 시작에 활력 카드 1장 더", "npc": "pepin", "tier": 2, "category": "stats",
-          "costs": [100, 150], "start_cards": { "stat_vitality": 1 }, "icon": { "sprite": "IncHealth" } },
-        { "id": "meta_defiance_2", "name": "죽음 거부 Ⅱ", "desc": "되살아남 한 번 더", "npc": "pepin", "tier": 2, "category": "defiance",
-          "costs": [200], "death_defiance": 1, "icon": { "sprite": "IncHealth", "tint": [255, 230, 150] } },
-
-        // 아드리아(마력) — 바람걸음(이동 +3%)은 시작 기민 카드로(이동 출처를 지우지 않음)
-        { "id": "meta_power", "name": "시작 힘", "desc": "판 시작에 힘 카드 1장(피해 +8%)", "npc": "adria", "category": "stats",
-          "costs": [25, 50, 80], "start_cards": { "stat_strength": 1 }, "icon": { "sprite": "MagicMissileICon", "tint": [255, 140, 110] } },
-        { "id": "meta_mana", "name": "시작 마력", "desc": "판 시작에 마력 카드 1장(최대 마나 +15·마나 회복 +2)", "npc": "adria", "category": "stats",
-          "costs": [20, 45], "start_cards": { "stat_mana": 1 }, "icon": { "sprite": "IncMana" } },
-        { "id": "meta_swift", "name": "시작 기민", "desc": "판 시작에 기민 카드 1장(이동 +5%)", "npc": "adria", "category": "stats",
-          "costs": [25, 55], "start_cards": { "stat_swiftness": 1 }, "icon": { "sprite": "FieldRunner" } },
-        { "id": "meta_power_2", "name": "시작 힘 Ⅱ", "desc": "판 시작에 힘 카드 1장 더", "npc": "adria", "tier": 2, "category": "stats",
-          "costs": [110, 160], "start_cards": { "stat_strength": 1 }, "icon": { "sprite": "MagicMissileICon", "tint": [255, 140, 110] } },
-        { "id": "meta_dexterity", "name": "시작 민첩", "desc": "판 시작에 민첩 카드 1장(쿨 -4%)", "npc": "adria", "tier": 2, "category": "stats",
-          "costs": [80, 120], "start_cards": { "stat_dexterity": 1 }, "icon": { "sprite": "IncMana", "tint": [190, 210, 255] } },
-
-        // 아드리아 — 염력(2026-11-24 사용자 "염력 관련된 것도 업그레이드 요소에 — 근처만 가도 루팅되게 하는 것 정도", "템은 직접 먹어야 함, 일정 시간 지나면 사라지게 — 이것도 투자하는 요소로").
-        //   염력 = 보석·금화 획득 반경(기본 80, 능력치 pickup_pct — 짐 Mods). 물약·룬은 여전히 몸에 닿아야 먹고, 떨어지고 12초(pickups.json life) 뒤 사라짐 — 보존의 주문이 늘린다.
-        { "id": "meta_tk_reach", "name": "염력", "desc": "획득 반경 +25%(보석·금화가 멀리서 끌려옴)", "npc": "adria", "category": "stats",
-          "costs": [20, 40, 70], "stats": { "pickup_pct": 0.25 }, "icon": { "sprite": "MagicMissileICon", "tint": [255, 230, 140] } },
-        { "id": "meta_tk_hold", "name": "보존의 주문", "desc": "떨어진 물약·룬이 사라지기까지 +4초", "npc": "adria", "category": "start",
-          "costs": [20, 40, 70], "pickup_life": 4, "icon": { "sprite": "IncMana", "tint": [255, 230, 140] } },
-
-        // 케인(지식) — 주문 해금(처음엔 매직 미사일·파이어볼·라이트닝·차지드 볼트 등만)·재추첨
-        { "id": "meta_unlock_orbit", "name": "비전 구체 해금", "desc": "보상 후보에 '비전 구체'가 나옴", "npc": "cain", "category": "unlock",
-          "costs": [40], "unlocks": ["arcane_orbit"], "icon": { "sprite": "MagicMissileICon", "tint": [200, 160, 255] } },
-        { "id": "meta_unlock_runner", "name": "질주 해금", "desc": "보상 후보에 '질주'가 나옴", "npc": "cain", "category": "unlock",
-          "costs": [30], "unlocks": ["field_runner"], "icon": { "sprite": "FieldRunner", "tint": [200, 160, 255] } },
-        { "id": "meta_unlock_chain", "name": "체인 라이트닝 해금", "desc": "보상 후보에 '체인 라이트닝'(키 주문)이 나옴", "npc": "cain", "category": "unlock",
-          "costs": [50], "unlocks": ["chain_lightning"], "icon": { "sprite": "icon_chain_lightning" } },
-        { "id": "meta_unlock_nova", "name": "노바 해금", "desc": "보상 후보에 '노바'(키 주문)가 나옴", "npc": "cain", "category": "unlock",
-          "costs": [60], "unlocks": ["nova"], "icon": { "sprite": "icon_nova" } },
-        { "id": "meta_unlock_fire_wall", "name": "파이어 월 해금", "desc": "보상 후보에 '파이어 월'(키 주문)이 나옴", "npc": "cain", "category": "unlock",
-          "costs": [60], "unlocks": ["fire_wall"], "icon": { "sprite": "icon_fire_wall" } },
-        { "id": "meta_unlock_guardian", "name": "가디언 해금", "desc": "보상 후보에 '가디언'(자동)이 나옴", "npc": "cain", "category": "unlock",
-          "costs": [50], "unlocks": ["guardian"], "icon": { "sprite": "icon_guardian" } },
-        { "id": "meta_unlock_mana_shield", "name": "마나 실드 해금", "desc": "보상 후보에 '마나 실드'(패시브)가 나옴", "npc": "cain", "category": "unlock",
-          "costs": [40], "unlocks": ["mana_shield"], "icon": { "sprite": "icon_mana_shield" } },
-        { "id": "meta_rerolls", "name": "운명 다시 쓰기", "desc": "재추첨 +1", "npc": "cain", "category": "start",
-          "costs": [25, 50], "rerolls": 1, "icon": { "sprite": "IncMana", "tint": [190, 210, 255] } },
-        { "id": "meta_rerolls_2", "name": "운명 다시 쓰기 Ⅱ", "desc": "재추첨 +1 더", "npc": "cain", "tier": 2, "category": "start",
-          "costs": [90], "rerolls": 1, "icon": { "sprite": "IncMana", "tint": [190, 210, 255] } },
-
-        // 그리스월드(장비) — 1계층(상인 품목 +1)은 아이템 단계(3단계)에서
-        { "id": "meta_upgrade_cards", "name": "더 나은 연장", "desc": "강화 창(보물 상자·정예 상자)에 카드 1장 더", "npc": "griswold", "tier": 2, "category": "start",
-          "costs": [150], "upgrade_cards": 1, "icon": { "sprite": "IncHealth", "tint": [190, 190, 190] } },
-
-        // 오그던(여정) — 대성당 방 등불(2026-11-24 사용자 "버프 시간 증가, 활성화 시간 감소, 좋은 등불 나올 확률, 버프가 뭔지 미리 알 수 있는 확률").
-        // 기본(rules/lantern.json): 켜는 5초·타는 30초·저주 25%(3번 방부터)·미리 보기 0% → 모두 최대면 3초·50초·5%·75%. 비용은 임시.
-        { "id": "meta_lamp_flint", "name": "부싯돌", "desc": "등불 켜는 시간 -1초", "npc": "ogden", "category": "lamp",
-          "costs": [25, 50], "lamp_kindle": -1, "icon": { "sprite": "FieldRunner", "tint": [255, 170, 90] } },
-        { "id": "meta_lamp_oil", "name": "등불 기름", "desc": "등불 타는 시간(버프 시간) +10초", "npc": "ogden", "category": "lamp",
-          "costs": [25, 50], "lamp_burn": 10, "icon": { "sprite": "IncMana", "tint": [255, 200, 110] } },
-        { "id": "meta_lamp_wick", "name": "축성한 심지", "desc": "저주 불이 나올 확률 -10%", "npc": "ogden", "category": "lamp",
-          "costs": [40, 80], "lamp_curse": -0.1, "icon": { "sprite": "IncHealth", "tint": [255, 240, 190] } },
-        { "id": "meta_lamp_omen", "name": "불점", "desc": "켜기 전에 등불 버프가 보일 확률 +25%", "npc": "ogden", "category": "lamp",
-          "costs": [30, 60, 90], "lamp_reveal": 0.25, "icon": { "sprite": "MagicMissileICon", "tint": [255, 200, 120] } }
+        {"id": "growth_life", "name": "생명의 축복", "desc": "최대 체력 +10", "npc": "pepin", "tier": 1, "category": "stats", "costs": [5, 8, 12, 18, 25], "icon": {"sprite": "stat_icon_vitality"}, "stats": {"max_hp": 10}},
+        {"id": "growth_mana", "name": "마력의 축복", "desc": "최대 마나 +12", "npc": "adria", "tier": 1, "category": "stats", "costs": [5, 8, 12, 15, 20], "icon": {"sprite": "stat_icon_mana"}, "stats": {"max_mana": 12}},
+        {"id": "growth_flow", "name": "마력 순환", "desc": "초당 마나 회복 +1.5", "npc": "adria", "tier": 1, "category": "stats", "costs": [8, 13, 20], "icon": {"sprite": "skill_icon_mana_siphon"}, "stats": {"mana_regen": 1.5}},
+        {"id": "growth_potions", "name": "여행자의 준비", "desc": "시작 체력 물약 +1", "npc": "pepin", "tier": 1, "category": "start", "costs": [10, 20], "icon": {"sprite": "IncHealth"}, "potions": 1},
+        {"id": "growth_power", "name": "파괴의 지식", "desc": "주문 피해 +5%", "npc": "cain", "tier": 2, "category": "stats", "costs": [10, 15, 20, 30, 40], "icon": {"sprite": "stat_icon_precision"}, "stats": {"damage_pct": 0.05}},
+        {"id": "growth_stamina", "name": "강인한 육체", "desc": "최대 스태미나 +10", "npc": "griswold", "tier": 2, "category": "stats", "costs": [10, 20, 30], "icon": {"sprite": "stat_icon_endurance"}, "stats": {"blink_charges": 10}},
+        {"id": "growth_recovery", "name": "신속한 회복", "desc": "스태미나 회복 속도 +8%", "npc": "griswold", "tier": 2, "category": "stats", "costs": [10, 20, 30], "icon": {"sprite": "skill_icon_field_runner"}, "stats": {"blink_recharge_pct": 0.08}},
+        {"id": "growth_rerolls", "name": "운명 변경", "desc": "재추첨 +1", "npc": "cain", "tier": 2, "category": "start", "costs": [15, 30], "icon": {"sprite": "MagicMissileICon"}, "rerolls": 1},
+        {"id": "growth_forbidden", "name": "금단의 마력", "desc": "주문 피해 +5%", "npc": "adria", "tier": 3, "category": "stats", "costs": [25, 40, 60], "icon": {"sprite": "skill_icon_element_cross"}, "stats": {"damage_pct": 0.05}},
+        {"id": "growth_will", "name": "불굴의 의지", "desc": "받는 피해 3% 감소", "npc": "griswold", "tier": 3, "category": "stats", "costs": [20, 35, 50], "icon": {"sprite": "skill_icon_guardian_rune"}, "stats": {"damage_reduction": 0.03}},
+        {"id": "growth_haste", "name": "신속한 시전", "desc": "주문 재사용 대기시간 3% 감소", "npc": "cain", "tier": 3, "category": "stats", "costs": [20, 35, 50], "icon": {"sprite": "stat_icon_focus"}, "stats": {"cooldown_pct": 0.03}},
+        {"id": "growth_defiance", "name": "죽음 거부", "desc": "사망 시 한 번만 체력 40%로 부활", "npc": "pepin", "tier": 3, "category": "start", "costs": [95], "icon": {"sprite": "IncHealth"}, "death_defiance": 1},
+        {"id": "growth_potion_slots", "name": "물약 주머니", "desc": "체력·마나 물약 칸 +1(최대 5칸)", "npc": "pepin", "category": "start", "costs": [30, 60, 100], "potion_slots": 1, "icon": {"sprite": "IncHealth", "tint": [255, 160, 160]}},
+        {"id": "growth_potion_speed", "name": "빠른 물약", "desc": "물약 회복이 빨리 끝남(5초 → 3.5초 → 2초)", "npc": "pepin", "category": "start", "costs": [40, 90], "potion_speed": 1, "icon": {"sprite": "IncHealth", "tint": [255, 210, 160]}},
+        {"id": "growth_tk_reach", "name": "염력", "desc": "금화 획득 반경 +25%", "npc": "adria", "category": "stats", "costs": [20, 40, 70], "stats": {"pickup_pct": 0.25}, "icon": {"sprite": "MagicMissileICon", "tint": [255, 230, 140]}},
+        {"id": "growth_tk_hold", "name": "보존의 주문", "desc": "떨어진 물약·룬이 사라지기까지 +4초", "npc": "adria", "category": "start", "costs": [20, 40, 70], "pickup_life": 4, "icon": {"sprite": "IncMana", "tint": [255, 230, 140]}},
+        {"id": "growth_upgrade_cards", "name": "강화 선택지 확장", "desc": "강화 보상 선택지 +1", "npc": "griswold", "tier": 4, "category": "start", "costs": [150], "upgrade_cards": 1, "icon": {"sprite": "IncHealth", "tint": [190, 190, 190]}},
+        {"id": "growth_lamp_count", "name": "횃불 배치", "desc": "납골당 각 방에 횃불 1개 추가", "npc": "ogden", "category": "lamp", "costs": [5, 12, 25, 40], "lamp_count": 1, "icon": {"sprite": "skill_icon_fire_mastery"}},
+        {"id": "growth_lamp_heal", "name": "회복의 불씨", "desc": "점화 중 받은 피해에 비례해 체력 회복 · 회피 1회분 스태미나 회복", "npc": "ogden", "category": "lamp", "requires": "growth_lamp_count", "costs": [10, 20, 35, 55], "lamp_heal_pct": 0.25, "icon": {"sprite": "stat_icon_vitality"}},
+        {"id": "growth_lamp_flint", "name": "부싯돌", "desc": "횃불 점화 시간 -1초", "npc": "ogden", "category": "lamp", "requires": "growth_lamp_count", "costs": [25, 50], "lamp_kindle": -1, "icon": {"sprite": "FieldRunner", "tint": [255, 170, 90]}},
+        {"id": "growth_lamp_oil", "name": "등불 기름", "desc": "횃불 지속 시간 +10초", "npc": "ogden", "category": "lamp", "requires": "growth_lamp_count", "costs": [25, 50], "lamp_burn": 10, "icon": {"sprite": "IncMana", "tint": [255, 200, 110]}},
+        {"id": "growth_lamp_wick", "name": "축성한 심지", "desc": "저주받은 횃불이 나올 확률 -10%p", "npc": "ogden", "category": "lamp", "requires": "growth_lamp_count", "costs": [40, 80], "lamp_curse": -0.1, "icon": {"sprite": "IncHealth", "tint": [255, 240, 190]}},
+        {"id": "growth_lamp_omen", "name": "불점", "desc": "방에 들어설 때 횃불 효과를 미리 볼 확률 +25%p", "npc": "ogden", "category": "lamp", "requires": "growth_lamp_count", "costs": [30, 60, 90], "lamp_reveal": 0.25, "icon": {"sprite": "MagicMissileICon", "tint": [255, 200, 120]}}
       ]
     }
   }

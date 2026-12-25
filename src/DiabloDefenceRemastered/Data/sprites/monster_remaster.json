@@ -1,0 +1,577 @@
+{
+  "sprites": [
+    { "id": "burning_dead_idle", "source": "atlas", "file": "own/monsters/burning_dead.png", "action": "idle",
+      "frame": [160, 192], "directions": 8, "frames": 2, "origin": [80, 136] },
+    { "id": "burning_dead_walk", "source": "atlas", "file": "own/monsters/burning_dead.png", "action": "walk",
+      "frame": [160, 192], "directions": 8, "frames": 10, "origin": [80, 136] },
+    { "id": "burning_dead_ignite", "source": "atlas", "file": "own/monsters/burning_dead.png", "action": "ignite",
+      "frame": [160, 192], "directions": 8, "frames": 8, "origin": [80, 136] },
+    { "id": "burning_dead_die", "source": "atlas", "file": "own/monsters/burning_dead.png", "action": "die",
+      "frame": [160, 192], "directions": 8, "frames": 5, "origin": [80, 136] },
+    { "id": "rot_larva_idle", "source": "atlas", "file": "own/monsters/rot_larva.png", "action": "idle",
+      "frame": [160, 192], "directions": 8, "frames": 4, "origin": [80, 136] },
+    { "id": "rot_larva_walk", "source": "atlas", "file": "own/monsters/rot_larva.png", "action": "walk",
+      "frame": [160, 192], "directions": 8, "frames": 8, "origin": [80, 136] },
+    { "id": "rot_larva_attack", "source": "atlas", "file": "own/monsters/rot_larva.png", "action": "attack",
+      "frame": [160, 192], "directions": 8, "frames": 12, "origin": [80, 136] },
+    { "id": "rot_larva_die", "source": "atlas", "file": "own/monsters/rot_larva.png", "action": "die",
+      "frame": [160, 192], "directions": 8, "frames": 4, "origin": [80, 136] },
+    { "id": "bone_idle", "source": "atlas", "file": "own/monsters/ossuary_idle.png", "action": "bone",
+      "frame": [160, 192], "directions": 8, "frames": 10, "origin": [80, 136] },
+    { "id": "bone_walk", "source": "atlas", "file": "own/monsters/bone.png", "action": "walk",
+      "frame": [160, 192], "directions": 8, "frames": 20, "origin": [80, 136] },
+    { "id": "bone_attack", "source": "atlas", "file": "own/monsters/bone.png", "action": "attack",
+      "frame": [160, 192], "directions": 8, "frames": 12, "origin": [80, 136] },
+    { "id": "bone_die", "source": "atlas", "file": "own/monsters/bone.png", "action": "die",
+      "frame": [160, 192], "directions": 8, "frames": 10, "origin": [80, 136] },
+    { "id": "guard_idle", "source": "atlas", "file": "own/monsters/ossuary_idle.png", "action": "guard",
+      "frame": [160, 192], "directions": 8, "frames": 10, "origin": [80, 136] },
+    { "id": "guard_walk", "source": "atlas", "file": "own/monsters/guard.png", "action": "walk",
+      "frame": [160, 192], "directions": 8, "frames": 20, "origin": [80, 136] },
+    { "id": "guard_attack", "source": "atlas", "file": "own/monsters/guard.png", "action": "attack",
+      "frame": [160, 192], "directions": 8, "frames": 12, "origin": [80, 136] },
+    { "id": "guard_die", "source": "atlas", "file": "own/monsters/guard.png", "action": "die",
+      "frame": [160, 192], "directions": 8, "frames": 10, "origin": [80, 136] },
+    { "id": "flesh_idle", "source": "atlas", "file": "own/monsters/ossuary_idle.png", "action": "flesh",
+      "frame": [160, 192], "directions": 8, "frames": 10, "origin": [80, 136] },
+    { "id": "flesh_walk", "source": "atlas", "file": "own/monsters/flesh.png", "action": "walk",
+      "frame": [160, 192], "directions": 8, "frames": 16, "origin": [80, 136] },
+    { "id": "flesh_attack", "source": "atlas", "file": "own/monsters/flesh.png", "action": "attack",
+      "frame": [160, 192], "directions": 8, "frames": 14, "origin": [80, 136] },
+    { "id": "flesh_die", "source": "atlas", "file": "own/monsters/flesh.png", "action": "die",
+      "frame": [160, 192], "directions": 8, "frames": 10, "origin": [80, 136] },
+    { "id": "flesh_grab", "source": "atlas", "file": "own/monsters/flesh.png", "action": "grab",
+      "frame": [160, 192], "directions": 8, "frames": 5, "origin": [80, 136] },
+    { "id": "gravedigger_idle", "source": "atlas", "file": "own/monsters/ossuary_idle.png", "action": "gravedigger",
+      "frame": [160, 160], "directions": 8, "frames": 10, "origin": [80, 136] },
+    { "id": "gravedigger_walk", "source": "atlas", "file": "own/monsters/ossuary_idle.png", "action": "gravedigger_walk",
+      "frame": [160, 160], "directions": 8, "frames": 10, "origin": [80, 136] },
+    { "id": "gravedigger_sweep", "source": "atlas", "file": "own/monsters/gravedigger.png", "action": "sweep",
+      "frame": [224, 160], "directions": 8, "frames": 8, "origin": [112, 136] },
+    { "id": "gravedigger_slam", "source": "atlas", "file": "own/monsters/gravedigger.png", "action": "slam",
+      "frame": [160, 160], "directions": 8, "frames": 5, "origin": [80, 136] },
+    { "id": "gravedigger_dig", "source": "atlas", "file": "own/monsters/gravedigger.png", "action": "dig",
+      "frame": [160, 160], "directions": 8, "frames": 5, "origin": [80, 136] },
+    { "id": "gravedigger_die", "source": "atlas", "file": "own/monsters/gravedigger.png", "action": "die",
+      "frame": [160, 160], "directions": 8, "frames": 8, "origin": [80, 136] },
+    { "id": "mourning_bride_hover", "source": "atlas", "file": "own/monsters/mourning_bride.png", "action": "hover",
+      "frame": [160, 192], "directions": 8, "frames": 12, "origin": [80, 136] },
+    { "id": "mourning_bride_attack", "source": "atlas", "file": "own/monsters/mourning_bride.png", "action": "attack",
+      "frame": [160, 192], "directions": 8, "frames": 6, "origin": [80, 136] },
+    { "id": "mourning_bride_die", "source": "atlas", "file": "own/monsters/mourning_bride.png", "action": "die",
+      "frame": [160, 192], "directions": 8, "frames": 8, "origin": [80, 136] },
+    {
+      "id": "axe_remaster_attack",
+      "source": "atlas",
+      "file": "own/monsters/axe.png",
+      "action": "attack",
+      "frame": [
+        160,
+        192
+      ],
+      "directions": 8,
+      "frames": 13,
+      "origin": [
+        80,
+        136
+      ]
+    },
+    {
+      "id": "axe_remaster_die",
+      "source": "atlas",
+      "file": "own/monsters/axe.png",
+      "action": "die",
+      "frame": [
+        160,
+        192
+      ],
+      "directions": 8,
+      "frames": 17,
+      // 대기와 사망 첫 장의 접지 차이만 옮기고 쓰러지면서 밀리는 거리는 유지한다.
+      "origin_by_dir": [[80,121.5],[80,121.75],[80,120.75],[80,120],[80,119.5],[80,120],[80,120.75],[80,121.75]],
+      "origin": [
+        80,
+        136
+      ]
+    },
+    {
+      "id": "axe_remaster_idle",
+      "source": "atlas",
+      "file": "own/monsters/axe.png",
+      "action": "idle",
+      "frame": [
+        160,
+        192
+      ],
+      "directions": 8,
+      "frames": 12,
+      "origin": [
+        80,
+        136
+      ]
+    },
+    {
+      "id": "axe_remaster_walk",
+      "source": "atlas",
+      "file": "own/monsters/axe.png",
+      "action": "walk",
+      "frame": [
+        160,
+        192
+      ],
+      "directions": 8,
+      "frames": 8,
+      "origin": [
+        80,
+        136
+      ]
+    },
+    {
+      "id": "archer_remaster_attack",
+      "source": "atlas",
+      "file": "own/monsters/archer.png",
+      "action": "attack",
+      "frame": [
+        160,
+        192
+      ],
+      "directions": 8,
+      "frames": 16,
+      "origin": [
+        80,
+        136
+      ]
+    },
+    {
+      "id": "archer_remaster_die",
+      "source": "atlas",
+      "file": "own/monsters/archer.png",
+      "action": "die",
+      "frame": [
+        160,
+        192
+      ],
+      "directions": 8,
+      "frames": 16,
+      "origin": [
+        80,
+        136
+      ]
+    },
+    {
+      "id": "archer_remaster_idle",
+      "source": "atlas",
+      "file": "own/monsters/archer.png",
+      "action": "idle",
+      "frame": [
+        160,
+        192
+      ],
+      "directions": 8,
+      "frames": 9,
+      "origin": [
+        80,
+        136
+      ]
+    },
+    {
+      "id": "archer_remaster_special",
+      "source": "atlas",
+      "file": "own/monsters/archer.png",
+      "action": "special",
+      "frame": [
+        160,
+        192
+      ],
+      "directions": 8,
+      "frames": 16,
+      "origin": [
+        80,
+        136
+      ]
+    },
+    {
+      "id": "archer_remaster_walk",
+      "source": "atlas",
+      "file": "own/monsters/archer.png",
+      "action": "walk",
+      "frame": [
+        160,
+        192
+      ],
+      "directions": 8,
+      "frames": 16,
+      "origin": [
+        80,
+        136
+      ]
+    },
+    {
+      "id": "ghoul_charge",
+      "source": "atlas",
+      "file": "own/monsters/ghoul_charge.png",
+      "action": "charge",
+      "frame": [160, 192],
+      "directions": 8,
+      "frames": 11,
+      "origin": [80, 136]
+    },
+    {
+      "id": "zombie_remaster_attack",
+      "source": "atlas",
+      "file": "own/monsters/zombie.png",
+      "action": "attack",
+      "frame": [
+        160,
+        192
+      ],
+      "directions": 8,
+      "frames": 12,
+      "origin": [
+        80,
+        136
+      ]
+    },
+    {
+      "id": "zombie_remaster_die",
+      "source": "atlas",
+      "file": "own/monsters/zombie.png",
+      "action": "die",
+      "frame": [
+        160,
+        192
+      ],
+      "directions": 8,
+      "frames": 16,
+      "origin": [
+        80,
+        136
+      ]
+    },
+    {
+      "id": "zombie_remaster_idle",
+      "source": "atlas",
+      "file": "own/monsters/zombie.png",
+      "action": "idle",
+      "frame": [
+        160,
+        192
+      ],
+      "directions": 8,
+      "frames": 11,
+      "origin": [
+        80,
+        136
+      ]
+    },
+    {
+      "id": "zombie_remaster_special",
+      "source": "atlas",
+      "file": "own/monsters/zombie.png",
+      "action": "special",
+      "frame": [
+        160,
+        192
+      ],
+      "directions": 8,
+      "frames": 16,
+      "origin": [
+        80,
+        136
+      ]
+    },
+    {
+      "id": "zombie_remaster_walk",
+      "source": "atlas",
+      "file": "own/monsters/zombie.png",
+      "action": "walk",
+      "frame": [
+        160,
+        192
+      ],
+      "directions": 8,
+      "frames": 24,
+      "origin": [
+        80,
+        136
+      ]
+    },
+    {
+      "id": "captain_remaster_attack",
+      "source": "atlas",
+      "file": "own/monsters/captain.png",
+      "action": "attack",
+      "frame": [
+        160,
+        192
+      ],
+      "directions": 8,
+      "frames": 12,
+      "origin": [
+        80,
+        136
+      ]
+    },
+    {
+      "id": "captain_remaster_die",
+      "source": "atlas",
+      "file": "own/monsters/captain.png",
+      "action": "die",
+      "frame": [
+        160,
+        192
+      ],
+      "directions": 8,
+      "frames": 15,
+      "origin_by_dir": [[80,120],[80,122],[80,122.25],[80,120],[80,120],[80,120],[80,122.25],[80,122]],
+      "origin": [
+        80,
+        136
+      ]
+    },
+    {
+      "id": "captain_remaster_idle",
+      "source": "atlas",
+      "file": "own/monsters/captain.png",
+      "action": "idle",
+      "frame": [
+        160,
+        192
+      ],
+      "directions": 8,
+      "frames": 13,
+      "origin": [
+        80,
+        136
+      ]
+    },
+    {
+      "id": "captain_remaster_special",
+      "source": "atlas",
+      "file": "own/monsters/captain.png",
+      "action": "special",
+      "frame": [
+        160,
+        192
+      ],
+      "directions": 8,
+      "frames": 16,
+      "origin": [
+        80,
+        136
+      ]
+    },
+    {
+      "id": "captain_remaster_walk",
+      "source": "atlas",
+      "file": "own/monsters/captain.png",
+      "action": "walk",
+      "frame": [
+        160,
+        192
+      ],
+      "directions": 8,
+      "frames": 16,
+      "origin": [
+        80,
+        136
+      ]
+    }
+  ],
+  "sprite_sets": [
+    { "id": "set_burning_dead", "base_speed": 110, "base_radius": 12, "body_height": 70, "frame_time": 0.05,
+      "variants": [""],
+      "clips": {
+        "idle": { "sprite": "burning_dead_idle", "frame_time": 0.45 },
+        "walk": { "sprite": "burning_dead_walk", "frame_time": 0.05333333 },
+        "attack": { "sprite": "burning_dead_ignite", "frame_time": 0.075, "event_frame": 8 },
+        "die": { "sprite": "burning_dead_die", "frame_time": 0.17 }
+      }
+    },
+    { "id": "set_rot_larva", "base_speed": 105, "base_radius": 12, "body_height": 37, "frame_time": 0.05,
+      "variants": [""],
+      "clips": {
+        "idle": { "sprite": "rot_larva_idle", "frame_time": 0.1 },
+        "walk": { "sprite": "rot_larva_walk" },
+        "attack": { "sprite": "rot_larva_attack", "event_frame": 8 },
+        "special": { "sprite": "rot_larva_attack", "event_frame": 8, "frame_time": 0.06 },
+        "die": { "sprite": "rot_larva_die", "frame_time": 0.2 }
+      }
+    },
+    { "id": "set_bone", "base_speed": 70, "base_radius": 12, "body_height": 70, "frame_time": 0.12,
+      "variants": [""],
+      "clips": {
+        "idle": { "sprite": "bone_idle", "frame_time": 0.18 },
+        "walk": { "sprite": "bone_walk", "frame_time": 0.04 },
+        "attack": { "sprite": "bone_attack", "event_frame": 7, "frame_time": 0.058333333 },
+        "die": { "sprite": "bone_die", "frame_time": 0.075 }
+      }
+    },
+    { "id": "set_guard", "base_speed": 70, "base_radius": 12, "body_height": 70, "frame_time": 0.12,
+      "variants": [""],
+      "clips": {
+        "idle": { "sprite": "guard_idle", "frame_time": 0.18 },
+        "walk": { "sprite": "guard_walk", "frame_time": 0.04 },
+        "attack": { "sprite": "guard_attack", "event_frame": 7, "frame_time": 0.07 },
+        "die": { "sprite": "guard_die", "frame_time": 0.075 }
+      }
+    },
+    // 파괴 후에는 방패 없는 해골 그림을 쓰되, 준비 동작과 타격 시점은 방패병과 같다.
+    { "id": "set_guard_broken", "base_speed": 70, "base_radius": 12, "body_height": 70, "frame_time": 0.12,
+      "variants": [""],
+      "clips": {
+        "idle": { "sprite": "bone_idle", "frame_time": 0.18 },
+        "walk": { "sprite": "bone_walk", "frame_time": 0.04 },
+        "attack": { "sprite": "bone_attack", "event_frame": 7, "frame_time": 0.07 },
+        "die": { "sprite": "bone_die", "frame_time": 0.075 }
+      }
+    },
+    { "id": "set_flesh", "base_speed": 40, "base_radius": 14, "body_height": 66, "frame_time": 0.12,
+      "variants": [""],
+      "clips": {
+        "idle": { "sprite": "flesh_idle", "frame_time": 0.2 },
+        "walk": { "sprite": "flesh_walk", "frame_time": 0.075 },
+        "attack": { "sprite": "flesh_attack", "event_frame": 8, "frame_time": 0.065714286 },
+        "special": { "sprite": "flesh_grab", "event_frame": 4, "frame_time": 0.17 },
+        "die": { "sprite": "flesh_die", "frame_time": 0.075 }
+      }
+    },
+    { "id": "set_gravedigger", "base_speed": 46, "base_radius": 18, "body_height": 82, "frame_time": 0.14,
+      "variants": [""],
+      "clips": {
+        "idle": { "sprite": "gravedigger_idle", "frame_time": 0.22 },
+        "walk": { "sprite": "gravedigger_walk", "frame_time": 0.07 },
+        "attack": { "sprite": "gravedigger_sweep" },
+        "channel": { "sprite": "gravedigger_slam" },
+        "special": { "sprite": "gravedigger_dig" },
+        "die": { "sprite": "gravedigger_die", "frame_time": 0.16 }
+      }
+    },
+    { "id": "set_mourning_bride", "base_speed": 54, "base_radius": 12, "body_height": 78, "frame_time": 0.14,
+      "variants": [""],
+      "clips": {
+        "idle": { "sprite": "mourning_bride_hover", "frame_time": 0.1 },
+        "walk": { "sprite": "mourning_bride_hover", "frame_time": 0.08 },
+        "attack": { "sprite": "mourning_bride_attack", "event_frame": 4, "frame_time": 0.18 },
+        "die": { "sprite": "mourning_bride_die", "frame_time": 0.07 }
+      }
+    },
+    {
+      "id": "set_axe_remaster",
+      "base_speed": 70,
+      "base_radius": 12,
+      "body_height": 70,
+      "frame_time": 0.05,
+      "variants": [
+        ""
+      ],
+      "clips": {
+        "idle": {
+          "sprite": "axe_remaster_idle",
+          "frame_time": 0.25
+        },
+        "walk": {
+          "sprite": "axe_remaster_walk",
+          "frame_time": 0.1
+        },
+        "attack": {
+          "sprite": "axe_remaster_attack",
+          "event_frame": 8
+        },
+        "die": {
+          "sprite": "axe_remaster_die"
+        }
+      }
+    },
+    {
+      "id": "set_archer_remaster",
+      "base_speed": 62,
+      "base_radius": 12,
+      "body_height": 70,
+      "frame_time": 0.05,
+      "variants": [
+        ""
+      ],
+      "clips": {
+        "idle": {
+          "sprite": "archer_remaster_idle",
+          "frame_time": 0.2
+        },
+        "walk": {
+          "sprite": "archer_remaster_walk",
+          "frame_time": 0.05
+        },
+        "attack": {
+          "sprite": "archer_remaster_attack",
+          "event_frame": 12
+        },
+        "special": {
+          "sprite": "archer_remaster_special"
+        },
+        "die": {
+          "sprite": "archer_remaster_die"
+        }
+      }
+    },
+    {
+      "id": "set_zombie_remaster",
+      "base_speed": 40,
+      "base_radius": 14,
+      "body_height": 72,
+      "frame_time": 0.05,
+      "variants": [
+        ""
+      ],
+      "clips": {
+        "idle": {
+          "sprite": "zombie_remaster_idle",
+          "frame_time": 0.2
+        },
+        "walk": {
+          "sprite": "zombie_remaster_walk"
+        },
+        "dash": {
+          "sprite": "ghoul_charge"
+        },
+        "attack": {
+          "sprite": "zombie_remaster_attack",
+          "event_frame": 8
+        },
+        "special": {
+          "sprite": "zombie_remaster_special"
+        },
+        "die": {
+          "sprite": "zombie_remaster_die"
+        }
+      }
+    },
+    {
+      "id": "set_captain_remaster",
+      "base_speed": 70,
+      "base_radius": 12,
+      "body_height": 72,
+      "frame_time": 0.05,
+      "variants": [
+        ""
+      ],
+      "clips": {
+        "idle": {
+          "sprite": "captain_remaster_idle"
+        },
+        "walk": {
+          "sprite": "captain_remaster_walk",
+          "frame_time": 0.05
+        },
+        "attack": {
+          "sprite": "captain_remaster_attack"
+        },
+        "special": {
+          "sprite": "captain_remaster_special"
+        },
+        "die": {
+          "sprite": "captain_remaster_die"
+        }
+      }
+    }
+  ]
+}

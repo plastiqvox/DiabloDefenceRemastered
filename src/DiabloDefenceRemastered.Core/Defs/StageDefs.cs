@@ -114,8 +114,10 @@ public sealed record LightingDef
     public Rgb Ambient { get; init; } = Rgb.White;
     public float Darkness { get; init; }
     public HeroLightDef HeroLight { get; init; } = new();
-    /// <summary>주인공·적·시체·획득물이 받는 빛의 하한(0~1, 0 = 끔). 바닥·벽은 원작처럼 어둡게 둔다.</summary>
+    /// <summary>주인공·획득물이 받는 빛의 하한(0~1, 0 = 끔). 바닥·벽·시체는 원작처럼 어둡게 둔다.</summary>
     public float UnitMinLight { get; init; }
+    /// <summary>적이 받는 빛의 하한(0~1, 0 = 끔). 없으면 <see cref="UnitMinLight"/> 를 쓴다.</summary>
+    public float? EnemyMinLight { get; init; }
     /// <summary>점 빛(MVP 두 스테이지는 비어 있음). 정의 순서 그대로 <c>World.Lighting</c> 에 실린다.</summary>
     public IReadOnlyList<PointLightDef> Lights { get; init; } = [];
 }

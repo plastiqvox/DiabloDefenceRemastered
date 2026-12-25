@@ -50,12 +50,20 @@ public sealed record EnemyDef : IDef
     public SequenceDef? Sequence { get; init; }
 
     public DeathStyle Death { get; init; } = DeathStyle.Anim;
+    /// <summary>큰 타격에 바닥 피 자국을 남기나(2026-11-29 그을음·피 자국 — 표시 전용). 해골·불타는 시체는 거짓.</summary>
+    public bool Bleeds { get; init; } = true;
+    /// <summary>방패를 들고 있을 때 정면 직격 피해의 감소 비율.</summary>
+    public float FrontGuard { get; init; }
+    /// <summary>방패 파괴 후 사용할 그림. 없으면 기존의 영구 방어를 유지한다.</summary>
+    public DefRef<SpriteSetDef>? BrokenGuardSprites { get; init; }
     public DefRef<DropTableDef>? DropTable { get; init; }
     public DefRank Rank { get; init; } = DefRank.Normal;
     /// <summary>확률 정예 무리의 종류 뽑기에 넣을지. miniboss·boss 는 늘 빠진다.</summary>
     public bool EliteEligible { get; init; } = true;
     /// <summary>[최소, 최대] 일반 생성 무리 크기(없으면 rules.spawn.group).</summary>
     public int[]? SpawnGroup { get; init; }
+    /// <summary>일반 생성에서 이 종류를 더 뽑을 수 있는 동시 생존 상한. 이벤트와 소환은 직접 제한하지 않는다.</summary>
+    public int? IntervalLimit { get; init; }
     public float AnimSpeed { get; init; } = 1f;
     public EnrageDef? Enrage { get; init; }
     public ArrivalDef? Arrival { get; init; }
@@ -78,6 +86,8 @@ public sealed record EnemyDef : IDef
 public sealed record PatternDef
 {
     public string? Id { get; init; }
+    /// <summary>중간 보스가 여러 공격을 쓸 수 있을 때 우선하는 거리. 실제 사거리는 RangeBand로 제한한다.</summary>
+    public float[]? PreferredRange { get; init; }
     /// <summary>[최소, 최대] 거리.</summary>
     public float[]? RangeBand { get; init; }
     public float? Cooldown { get; init; }
@@ -87,8 +97,11 @@ public sealed record PatternDef
     /// <summary>1부터.</summary>
     public int? EventFrame { get; init; }
     public TelegraphDef? Telegraph { get; init; }
+    /// <summary>예고 후 반드시 발사하는 탄막이 조준을 멈추는 시점(발사 전 초).</summary>
+    public float AimLockLead { get; init; } = .18f;
     /// <summary>
-    /// 패턴 조건(v0.5.3, <c>clear_sight</c>): 참이면 시작·이벤트 프레임에 <c>SeenClearly</c>(6.6)를 본다 — 겨누어 멀리 쏘는 중간 보스 패턴.
+    /// 패턴 조건(<c>clear_sight</c>): 시작·이벤트 프레임에 <c>SeenClearly</c>를 본다.
+    /// 직선 예고가 있는 단발 몸통 돌진은 시작할 때만 본다. 꼬리 탄·끝 내려찍기가 붙으면 두 번 모두 검사한다.
     /// 이 패턴이 만드는 투사체는 <see cref="EnemyProjectileSpawn.SightGated"/> 가 참(공정성 <c>unseen_shots</c> 가 센다, 10.1).
     /// </summary>
     public bool ClearSight { get; init; }
@@ -120,6 +133,8 @@ public sealed record PhaseDef
     public SequenceDef? Sequence { get; init; }
     /// <summary>전환 틱에 이 적이 쏜 적 투사체를 모두 지운다(v0.9.4, 6.20 ④ — 계약, 해골왕).</summary>
     public bool ClearProjectiles { get; init; }
+    /// <summary>페이즈가 바뀔 때 이 적이 소환한 부하만 보상 없이 거둔다.</summary>
+    public bool ClearSummons { get; init; }
 
     /// <summary>
     /// 이 페이즈에서 쓰는 완성된 패턴 목록(로더가 채움, JSON 에 적지 않는다). 정의 <c>patterns</c> 에서 시작해
@@ -130,20 +145,30 @@ public sealed record PhaseDef
 }
 
 /// <summary>
-/// 정해진 순서(v0.9.4, 6.20 ③ — 계약, 기획 9.5 "해골왕 탄막 — 3페이즈"): <see cref="Start"/> = 그 페이즈가 시작될 때(등장·전환) 첫 칸까지 쉼(초),
+/// 정해진 순서(설계 6.20 ③, 기획 9.5). <see cref="Start"/>는 등장·페이즈 전환부터 첫 칸까지 쉬는 시간(초)이다.
 /// <see cref="Steps"/> = 칸(패턴 ID + 끝나고 쉬는 초). 끝 칸 다음은 첫 칸. 순서 패턴은 조건 키를 두지 않고 슬롯을 쓰지 않는다(시퀀서 하나가 슬롯 하나).
 /// </summary>
 public sealed record SequenceDef
 {
     public float Start { get; init; }
     public IReadOnlyList<SequenceStepDef> Steps { get; init; } = [];
+    /// <summary>근접 사거리까지 접근하지 못할 때 해당 칸을 대신하는 공격.</summary>
+    public SequenceStepDef? Ranged { get; init; }
+
+    public IEnumerable<SequenceStepDef> AllSteps() => Ranged is null ? Steps : Steps.Append(Ranged);
 }
 
 /// <summary>순서 한 칸: 패턴 ID(그 페이즈 완성 목록 안) + 끝나고 쉬는 초.</summary>
 public sealed record SequenceStepDef
 {
+    /// <summary>다음 칸과 짝지어 가까울 때 근접기, 멀 때 원거리기를 먼저 쓴다.</summary>
+    public bool PairNext { get; init; }
     public required string Pattern { get; init; }
     public float Wait { get; init; }
+    /// <summary>근접 동작을 시작할 거리. 추격 한도에 닿으면 원거리 패턴을 쓰거나 다음 칸으로 넘긴다.</summary>
+    public float Approach { get; init; }
+    /// <summary>동작을 끝낸 뒤 wait 동안 추격도 멈춘다.</summary>
+    public bool Rest { get; init; }
 }
 
 /// <summary>광폭화. after 는 등장 시각부터 센다.</summary>
@@ -188,7 +213,7 @@ public sealed record AffixDef : IDef
     public float? Alpha { get; init; }
     /// <summary>몸에 지닌 빛(불꽃·냉기·번개 강화 — 셰이더 빛, 정의 <c>light</c> 가 없을 때).</summary>
     public CarriedLightDef? Light { get; init; }
-    /// <summary>발밑에 늘 도는 그림(2026-11-18 우두머리 오라 — 디아2 오라 그림, 반복 이펙트). 없으면 없음. 그리기만.</summary>
+    /// <summary>우두머리 오라의 표시 효과. 판정과 무관하다.</summary>
     public EffectRef? Overlay { get; init; }
     /// <summary>주인공을 맞히면 냉기 둔화(<c>DamageFlags.Chill</c>, 근접·이 적의 탄 모두).</summary>
     public bool Chill { get; init; }
@@ -217,8 +242,7 @@ public sealed record BuffDef : IDef
     public IReadOnlyDictionary<EnemyStatKey, float> Stats { get; init; } = new Dictionary<EnemyStatKey, float>();
     public Rgb? FootRing { get; init; }
     /// <summary>
-    /// 받는 동안 발밑에 돌리는 그림(2026-11-18 사용자 "오라 영향 받는 애들도 오라 표시"). 우두머리 오라 버프 = 그 오라의 디아2 그림을 작게.
-    /// 있으면 <see cref="FootRing"/> 고리 대신 이것. 오라 주인(접두사 overlay 가 있는 적)은 자기 큰 그림만.
+    /// 오라를 받는 동안 약하게 표시한다. 주인은 자기 오라만 표시하며 <see cref="FootRing"/>보다 우선한다.
     /// </summary>
     public EffectRef? Overlay { get; init; }
     public string? Debuff { get; init; }

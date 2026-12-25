@@ -182,15 +182,15 @@ public class ContractV09Tests
     // ── 실제 데이터 ─────────────────────────────────────────────
 
     [Fact]
-    public void RealData_Items18_Affixes11_Merchants3_Rules()
+    public void RealData_Items18_Affixes11_Merchant_Rules()
     {
         var ctx = GameModules.CreateContext();
         var r = DataLoader.Load(RealData.Dir, ctx.Parts, ctx.Validators);
         Assert.False(r.HasErrors, string.Join("\n", r.Errors));
         var d = r.Defs;
         Assert.Equal(18, d.ItemBases.Count);
-        Assert.Equal(11, d.ItemAffixes.Count);
-        Assert.Equal(new HashSet<string> { "smith", "witch", "healer" }, d.Merchants.All.Select(m => m.Id).ToHashSet());
+        Assert.Equal(10, d.ItemAffixes.Count);   // 2026-12-03 of Harmony(체력 자동 회복) 뺌
+        Assert.Equal(new HashSet<string> { "peddler" }, d.Merchants.All.Select(m => m.Id).ToHashSet());   // 2026-11-28 상인 셋 → 구울 넝마주이 하나
         Assert.Equal(15f, d.Rules.Equipment!.ArmorCap);                                     // v0.9.2 열린 질문 52 답
         Assert.Equal(13f, new[] { "eq_full_helm", "eq_breast_plate", "eq_kite_shield" }.Sum(id => d.ItemBases.Get(id).Stats[StatKey.Armor]));   // 판금 셋 13 ≤ 15
         Assert.Equal((2, 5, 0.40f), (d.Rules.Hero!.Potions!.Slots, d.Rules.Hero.Potions.SlotsMax, d.Rules.Hero.Potions.HealPct));
@@ -199,14 +199,14 @@ public class ContractV09Tests
         Assert.Equal(PickupKind.PotionStack, d.Pickups.Get("healing_potion").Kind);
         Assert.Equal(RewardKind.HealNextRoom, d.Rewards.Get("reward_potion").Kind);
         Assert.Null(d.Rewards.Get("reward_potion").Object);
-        Assert.Equal("healer", d.Rewards.Get("reward_healer").Merchant!.Id);
+        Assert.Equal("peddler", d.Rewards.Get("reward_peddler").Merchant!.Id);
         Assert.All(d.ItemBases.All.Where(b => b.Kind is EquipKind.Head or EquipKind.Body or EquipKind.Shield), b => Assert.NotEqual(ArmorWeight.None, b.Weight));
         Assert.All(d.ItemBases.All.Where(b => b.Weight == ArmorWeight.Heavy), b => Assert.Equal([2], b.Acts));   // 판금은 액트 2 만
         Assert.True(d.ItemBases.Get("eq_ring").AlwaysMagic);
         // 실제 상인 물건이 정의·규칙으로 만들어진다(굴림이 실제 표에서 돈다)
-        var witch = ShopStock.Create(d.Merchants.Get("witch"), 1, 4, 1234, d, new ShopPotions(0, 0, 0));
-        Assert.Equal(3, witch.Cards.Count);
-        Assert.All(witch.Cards, c => Assert.Equal(0, c.Price % 5));
+        var peddler = ShopStock.Create(d.Merchants.Get("peddler"), 1, 4, 1234, d, new ShopPotions(0, 0, 0));
+        Assert.Equal([ShopCardKind.Equip, ShopCardKind.Equip, ShopCardKind.Equip, ShopCardKind.Potion], peddler.Cards.Select(c => c.Kind));   // 장비 셋 + 물약 채우기
+        Assert.All(peddler.Cards, c => Assert.Equal(0, c.Price % 5));
     }
 
     // ── 짐·스냅숏 왕복 ───────────────────────────────────────────
@@ -255,7 +255,7 @@ public class ContractV09Tests
                                   HpIn: 62.5f, GoldSpent: 180, Shop: "smith", Potions: 2, Drunk: 1);
         var snap = new RunSnapshot(RunSnapshot.CurrentFormat, 9ul, "a1", null, "a2", 2, "abcd1234", FullCarry(), stats, new FairnessCounters(), 777,
                                    new RunDepth(1, 6), [room], ["smith", "witch"]);
-        Assert.Equal(12, RunSnapshot.CurrentFormat);   // StatKey.ThornsDamage 에서 12, RoomRecord.Collapsed 없앰에서 11, StatKey.BlinkInvuln 에서 10, v0.9 WP1g 에서 2, 보스 묶음 B(StatKey 셋)에서 3, 순간이동 거리 키(StatKey.BlinkDistance)에서 4, 영구 성장(RunStats.Shards·DeathDefiance)에서 5, 마나 StatKey 둘에서 6
+        Assert.Equal(20, RunSnapshot.CurrentFormat);   // 20: 마력 비축, 19: 보조 패시브·영구 성장, 결과 화면 통계에서 18, StatKey 바람 연계(2026-12-04)에서 17, StatKey 바람 숙련(2026-12-04)에서 16, StatKey 패시브 재편에서 15, StatKey.CritDamage 에서 14, StatKey.FrostSlow 없앰에서 13, StatKey.ThornsDamage 에서 12, RoomRecord.Collapsed 없앰에서 11, StatKey.BlinkInvuln 에서 10, v0.9 WP1g 에서 2, 보스 묶음 B(StatKey 셋)에서 3, 순간이동 거리 키(StatKey.BlinkDistance)에서 4, 영구 성장(RunStats.Shards·DeathDefiance)에서 5, 마나 StatKey 둘에서 6
         var json = snap.ToJson();
         var back = RunSnapshot.FromJson(json);
         Assert.Equal(json, back.ToJson());
@@ -267,7 +267,7 @@ public class ContractV09Tests
     }
 
     [Fact]
-    public void Resume_UnknownEquipmentOrMerchant_Mismatch()
+    public void Resume_UnknownEquipment_Mismatch_UnknownMerchantSkipped()
     {
         var defs = RoomActs.Defs();
         RunSnapshot Snap(HeroCarry? carry, IReadOnlyList<string> met) =>
@@ -287,7 +287,7 @@ public class ContractV09Tests
         Assert.Equal([TestDefs.SmithId], resumed.Run.MerchantsMet);
         Assert.Throws<RunSnapshotMismatchException>(() => new RunSession(defs, Mods(true), Snap(ok with { Equipment = [new CarriedEquip(EquipSlot.Body, new EquipItem("eq_nope", null, null, 1))] }, []), RunOptions.Default));
         Assert.Throws<RunSnapshotMismatchException>(() => new RunSession(defs, Mods(true), Snap(ok with { Equipment = [new CarriedEquip(EquipSlot.Body, new EquipItem("t_quilted", new RolledAffix("af_nope", 1), null, 1))] }, []), RunOptions.Default));
-        Assert.Throws<RunSnapshotMismatchException>(() => new RunSession(defs, Mods(true), Snap(ok, ["nobody"]), RunOptions.Default));
+        Assert.Empty(new RunSession(defs, Mods(true), Snap(ok, ["nobody"]), RunOptions.Default).Run.MerchantsMet);   // 2026-11-28 없어진 상인은 건너뜀(옛 계단 저장의 smith·witch·healer)
         Assert.Throws<RunSnapshotMismatchException>(() => new RunSession(defs, Mods(false), Snap(null, []) with { Format = 1 }, RunOptions.Default));   // 옛 판 1
     }
 

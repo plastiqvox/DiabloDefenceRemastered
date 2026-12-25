@@ -181,11 +181,25 @@ public class ProgressionStage1Tests
     }
 
     [Fact]
+    public void StartSpell_RealData_ChargedBoltEligible_LaterLightningExcluded()
+    {
+        var ctx = GameModules.CreateContext();
+        var loaded = DataLoader.Load(RealData.Dir, ctx.Parts, ctx.Validators);
+        Assert.False(loaded.HasErrors, string.Join("\n", loaded.Errors));
+        var t = CombatKit.World(loaded.Defs);
+        CombatKit.ClearWeapons(t.World);
+        var progression = (ProgressionService)t.World.Progression!;
+        var pool = progression.RewardPool(loaded.Defs.Rewards.Get("reward_start_spell"));
+        Assert.Contains(pool, c => c.Kind == CardKind.NewWeapon && c.Id == "charged_bolt");
+        Assert.DoesNotContain(pool, c => c.Id is "lightning" or "chain_lightning");
+    }
+
+    [Fact]
     public void StartSpell_ExcludesCorpseAndCurse()
     {
-        var bolt = CombatKit.Extra("t_bolt") with { Active = true };
-        var corpse = CombatKit.Extra("t_poison_explosion") with { Active = true, Pattern = "corpse_explosion" };
-        var curse = CombatKit.Extra("t_weaken") with { Active = true, Pattern = "curse" };
+        var bolt = CombatKit.Extra("t_bolt");
+        var corpse = CombatKit.Extra("t_poison_explosion") with { Pattern = "corpse_explosion" };
+        var curse = CombatKit.Extra("t_weaken") with { Pattern = "curse" };
         var defs = CombatKit.Defs(extraWeapons: [bolt, corpse, curse]);
         var start = new RewardDef
         {
@@ -196,9 +210,59 @@ public class ProgressionStage1Tests
         {
             var (t, p) = World(defs, seed);
             p.CollectReward(start);
-            Assert.Equal(["t_bolt"], p.RewardOffer().Cards.Select(c => c.Id));
+            // 2026-11-29 자동 무기를 없애 키트의 다른 주문(비전 구체 등)도 후보 — 이 시험이 보는 건 저주·시체 주문이 빠짐
+            var ids = p.RewardPool(start).Select(c => c.Id).ToList();
+            Assert.Contains("t_bolt", ids);
+            Assert.DoesNotContain("t_poison_explosion", ids);
+            Assert.DoesNotContain("t_weaken", ids);
+            Assert.All(p.RewardOffer().Cards, c => Assert.Contains(c.Id, ids));
             Assert.Null(p.PreviewCard(start, new RoomPlan(1, 1, TestDefs.Room(RoomKind.Normal, 60f, 120f, 2), t.World.Defs.Maps.All.First(), "gate_sw", [], [], 1)));
         }
+    }
+
+    /// <summary>2026-11-28 시작 마법서 서클 1 만: <c>max_circle</c> 이 방 깊이 상한(1번 방 = 서클 2)보다 작으면 그 값으로 거른다.</summary>
+    [Fact]
+    public void StartSpell_MaxCircle_CapsBelowRoomCap()
+    {
+        var c1 = CombatKit.Extra("t_c1") with { Circle = 1 };
+        var c2 = CombatKit.Extra("t_c2") with { Circle = 2 };
+        var defs = CombatKit.Defs(extraWeapons: [c1, c2]);
+        RewardDef Start(int? max) => new()
+        {
+            Id = "t_start", Name = "시작 마법서", Kind = RewardKind.WeaponCards, Object = defs.Rewards.Get(TestDefs.RewardTomeId).Object,
+            Cards = new RewardCardsDef { NewWeapon = 100, ActiveOnly = true, MaxCircle = max },
+        };
+        var (_, p) = World(defs);
+        var all = p.RewardPool(Start(null)).Select(c => c.Id).ToList();
+        Assert.Contains("t_c1", all);
+        Assert.Contains("t_c2", all);
+        var capped = p.RewardPool(Start(1)).Select(c => c.Id).ToList();
+        Assert.Contains("t_c1", capped);
+        Assert.DoesNotContain("t_c2", capped);
+    }
+
+    /// <summary>시작 마법서는 서클 안 공격 주문 모두가 후보(2026-11-29 자동 스킬을 없애 줄 거르기도 없음) — 저주·시체 주문은 뺀다.</summary>
+    [Fact]
+    public void StartSpell_AllCircleSpells_StillExcludesCurse()
+    {
+        var c1 = CombatKit.Extra("t_c1") with { Circle = 1 };
+        var c1b = CombatKit.Extra("t_c1b") with { Circle = 1 };
+        var c2 = CombatKit.Extra("t_c2") with { Circle = 2 };
+        var curse = CombatKit.Extra("t_weaken") with { Pattern = "curse", Circle = 1 };
+        var defs = CombatKit.Defs(extraWeapons: [c1, c1b, c2, curse]);
+        var start = new RewardDef
+        {
+            Id = "t_start", Name = "시작 마법서", Kind = RewardKind.WeaponCards, Object = defs.Rewards.Get(TestDefs.RewardTomeId).Object,
+            Cards = new RewardCardsDef { NewWeapon = 100, ActiveOnly = true, MaxCircle = 1 },
+        };
+        var (t, p) = World(defs);
+        CombatKit.ClearWeapons(t.World);
+        var ids = p.RewardPool(start).Select(c => c.Id).ToList();
+        Assert.Contains("t_c1", ids);
+        Assert.Contains("t_c1b", ids);
+        Assert.DoesNotContain("t_c2", ids);                                             // 서클 2
+        Assert.DoesNotContain("t_weaken", ids);
+        Assert.All(p.RewardPool(start), c => Assert.Equal(CardKind.NewWeapon, c.Kind));
     }
 
     [Fact]
@@ -272,12 +336,17 @@ public class ProgressionStage1Tests
     {
         var rules = RealData.Read("rules/hero.json")["rules"]!;
         var cards = rules["level_up"]!["stat_cards"]!.AsArray();
-        Assert.Equal(["stat_strength", "stat_vitality", "stat_dexterity", "stat_swiftness", "stat_precision", "stat_fortitude", "stat_reach", "stat_mana"],
-                     cards.Select(c => (string)c!["id"]!));                                 // 10 → 8(집중 → 마력, 회복력 → 활력)
+        Assert.Equal(["stat_focus", "stat_mana", "stat_precision", "stat_dexterity", "stat_endurance", "stat_vitality"],
+                     cards.Select(c => (string)c!["id"]!));                                 // 6종(gdd 74.2 — 순수 피해 카드 없음)
+        Assert.DoesNotContain(cards, c => c!["stats"]!["damage_pct"] is not null);
         var vit = cards.First(c => (string)c!["id"]! == "stat_vitality")!["stats"]!;
-        Assert.Equal(0.4f, (float)vit["regen"]!, 3);
+        Assert.Null(vit["regen"]);                                                          // 2026-12-03 체력 자동 회복 뺌
+        Assert.Equal(1f, (float)vit["armor"]!, 3);                                          // 강인을 합침
         var mana = cards.First(c => (string)c!["id"]! == "stat_mana")!["stats"]!;
-        Assert.Equal(2f, (float)mana["mana_regen"]!, 3);
+        Assert.Equal(3f, (float)mana["mana_regen"]!, 3);
+        Assert.DoesNotContain(cards, c => c!["stats"]!["area_pct"] is not null);
+        Assert.Equal(0.05f, (float)rules["level_up"]!["per_level"]!["damage_pct"]!, 3);     // 피해는 레벨이 올림
+        Assert.Equal(2f, (float)rules["level_up"]!["rare"]!["mul"]!, 3);
         Assert.Equal(0.4f, (float)rules["hero"]!["mana_delay"]!, 3);                         // 사용자 결정 B4
         Assert.Equal(18f, (float)rules["hero"]!["stats"]!["mana_regen"]!, 3);                   // 2026-11-21 조작 정체성 A: 12 → 18(gdd 48.4)
 
@@ -286,13 +355,16 @@ public class ProgressionStage1Tests
         Assert.Equal(3, (int)rooms["rewards"]!["shrine_first_room"]!);
 
         var stage = RealData.Read("stages/stage_cathedral.json")["stages"]![0]!["rewards"]!;
-        Assert.Equal(9f, (float)stage["weights"]!["shrine_enchanted"]!);
-        Assert.Equal(8f, (float)stage["weights"]!["shrine_fascinating"]!);
-        Assert.Equal(8f, (float)stage["weights"]!["shrine_gloomy"]!);
+        // 2026-12-04 보상 문 재편(gdd 74.4): 성소 셋 합쳐 9(한 문 단계에 하나), 음산한 → 원소의 성소
+        Assert.Equal(3f, (float)stage["weights"]!["shrine_enchanted"]!);
+        Assert.Equal(3f, (float)stage["weights"]!["shrine_fascinating"]!);
+        Assert.Equal(3f, (float)stage["weights"]!["shrine_elemental"]!);
+        Assert.Null(stage["weights"]!["shrine_gloomy"]);
         Assert.Equal([200, 40, 15], stage["clear_shards"]!.AsArray().Select(x => (int)x!));
 
         var start = RealData.Read("rewards.json")["rewards"]!.AsArray().First(r => (string?)r!["id"] == "reward_start_spell")!;
         Assert.Equal("시작 마법서", (string)start["name"]!);
+        Assert.False((bool)start["skip"]!["allowed"]!);   // 2026-11-28 자동 스킬 없이 시작 — 건너뛰면 공격 수단이 없음
     }
 
     /// <summary>실제 데이터를 로더로(검사기 포함) 읽어 성소 셋·강화 창이 묶이고, 실제 문 뽑기에서 성소가 3번 방으로 가는 문부터만 나온다.</summary>
@@ -305,9 +377,8 @@ public class ProgressionStage1Tests
         var defs = r.Defs;
         Assert.Equal("reward_upgrade", defs.Rules.Rooms!.UpgradeReward!.Def.Id);
         Assert.Equal(0f, defs.Rules.Rooms.BossHeal);   // 2026-11-24 "전투가 끝나면 회복 없음"
-        var gloomy = defs.Rewards.Get("shrine_gloomy").Shrine!;
-        Assert.Equal(2f, gloomy.Stats[StatKey.Armor]);
-        Assert.Equal(-0.05f, gloomy.Stats[StatKey.DamagePct], 5);
+        var elemental = defs.Rewards.Get("shrine_elemental").Shrine!;   // 2026-12-04 음산한 성소 대체
+        Assert.Equal((1, -1), (elemental.ElementWeapons, elemental.OtherWeapons));
         Assert.Equal(-0.10f, defs.Rewards.Get("shrine_fascinating").Shrine!.Stats[StatKey.MaxHpPct], 5);
         Assert.Equal(-1, defs.Rewards.Get("shrine_enchanted").Shrine!.RandomWeapon);
         var act = defs.Stages.Get("stage_cathedral");
@@ -321,6 +392,7 @@ public class ProgressionStage1Tests
             {
                 var picks = RewardDraw.Pick(act, plan.Rooms[i], plan.Rooms[i + 1], plan.Rooms[i].ExitGates.Count, new RewardDrawState(1f, 1, [], 0, true, false), rules, _ => true);
                 var n = picks.Count(x => x.Kind == RewardKind.Shrine);
+                Assert.True(n <= 1, $"씨앗 {seed} 방 {plan.Rooms[i].Number}: 성소 문 {n}");   // 2026-12-04 한 문 단계에 성소 하나
                 if (plan.Rooms[i + 1].Number < 3) early += n;
                 else later += n;
             }

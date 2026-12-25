@@ -16,11 +16,14 @@ public static class HeroLook
     {
         ArgumentNullException.ThrowIfNull(equipment);
         ArgumentNullException.ThrowIfNull(defs);
-        var body = Base(equipment, EquipSlot.Body, defs);
         var staff = Base(equipment, EquipSlot.Staff, defs) is not null;
         var shield = Base(equipment, EquipSlot.Shield, defs) is not null;
-        return Key(body?.Weight ?? ArmorWeight.None, staff, shield);
+        return Key(BodyWeight(equipment, defs), staff, shield);
     }
+
+    /// <summary>겉모습과 발소리는 몸통에 입은 갑옷의 무게를 따른다.</summary>
+    public static ArmorWeight BodyWeight(IReadOnlyList<EquipItem?> equipment, GameDefs defs) =>
+        Base(equipment, EquipSlot.Body, defs)?.Weight ?? ArmorWeight.None;
 
     /// <summary>글자 조합(무게, 지팡이 있음, 방패 있음) → 키.</summary>
     public static string Key(ArmorWeight bodyWeight, bool staff, bool shield)

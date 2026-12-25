@@ -11,11 +11,11 @@ namespace DiabloDefenceRemastered.Tests.Weapons;
 /// </summary>
 public class ElementTests
 {
-    private static (TestWorld T, Enemy E) World(Element element)
+    private static (TestWorld T, Enemy E) World(Element element, BurnMode burn = BurnMode.All)
     {
         var t = CombatKit.World();
         CombatKit.ClearWeapons(t.World);
-        t.World.Hero.Weapons[0] = new WeaponSlot { Def = CombatKit.Fireball() with { Element = element }, Level = 1, Cooldown = 999f, MaxedAtTick = -1 };
+        t.World.Hero.Weapons[0] = new WeaponSlot { Def = CombatKit.Fireball() with { Element = element, Burn = burn }, Level = 1, Cooldown = 999f, MaxedAtTick = -1 };
         var e = t.AddEnemy(t.World.Hero.Pos + new Vector2(150f, 0f));
         e.Hp = e.MaxHp = 10000f;
         return (t, e);
@@ -39,6 +39,39 @@ public class ElementTests
         Assert.True(e.BurnTime <= 0f);
     }
 
+    /// <summary>실제 데이터: 지속형 불만 탐(2026-11-30 사용자 결정 — 파이어월·인페르노 모두, 메테오는 떨어진 자리 불만, 나머지는 안 태움).</summary>
+    [Fact]
+    public void RealData_OnlyLingeringFireBurns()
+    {
+        // 무기 정의는 부품 등록이 있어야 풀려 JSON 값만 본다(없으면 none). 값 이름이 BurnMode 로 풀리는지는 --validate-data(모르는 속성·값은 오류)
+        var burn = new Dictionary<string, string>();
+        foreach (var file in Directory.GetFiles(Path.Combine(RealData.RepoRoot(), "src", "DiabloDefenceRemastered", "Data", "weapons"), "*.json"))
+            foreach (var w in RealData.Read("weapons/" + Path.GetFileName(file))["weapons"]!.AsArray())
+                if ((string?)w!["element"] == "fire") burn[(string)w["id"]!] = (string?)w["burn"] ?? "none";
+        Assert.Equal("all", burn["fire_wall"]);
+        Assert.Equal("all", burn["inferno"]);
+        Assert.Equal("ground", burn["meteor"]);
+        Assert.All(burn.Where(kv => kv.Key is not ("fire_wall" or "inferno" or "meteor")), kv => Assert.Equal("none", kv.Value));
+        Assert.True(burn.Count >= 6);
+        Assert.All(burn.Values, v => Assert.True(Enum.TryParse<BurnMode>(v, ignoreCase: true, out _)));
+    }
+
+    /// <summary>탐은 지속형 불만(2026-11-30): None 은 안 태움, Ground 는 장판 틱만.</summary>
+    [Fact]
+    public void Fire_BurnMode_LimitsWhichHitsBurn()
+    {
+        var (t, e) = World(Element.Fire, BurnMode.None);
+        Hit(t, e, 100f);
+        Assert.True(e.BurnTime <= 0f);
+
+        (t, e) = World(Element.Fire, BurnMode.Ground);
+        Hit(t, e, 100f);
+        Assert.True(e.BurnTime <= 0f);                                       // 직접 맞힘 — 안 탐
+        t.World.Damage.ToEnemy(e.Id, 100f, 0f, 0f, 0, default, 0f, DamageFlags.FromHazard);
+        t.Step();
+        Assert.True(e.BurnTime > 0f);                                        // 장판 틱 — 탐
+    }
+
     [Fact]
     public void Cold_SlowsEveryHit_FreezesOnFifth()
     {
@@ -47,6 +80,22 @@ public class ElementTests
         Assert.True(e.SlowTime > 0f);
         Assert.False(e.Stunned);
         for (var i = 0; i < Elements.FreezeStacks - 1; i++) Hit(t, e, 10f);
+        Assert.True(e.Stunned);
+        Assert.True(e.FrozenTime > 0f);
+    }
+
+    /// <summary>무기 <c>base.freeze_stacks</c>(블리자드 3 — 2026-12-01): 그 수만큼 맞으면 얼음(그전엔 둔화만).</summary>
+    [Fact]
+    public void BaseFreezeStacks_FreezesSooner()
+    {
+        var (t, e) = World(Element.Cold);
+        var def = t.World.Hero.Weapons[0].Def!;
+        t.World.Hero.Weapons[0].Def = def with { Base = new Dictionary<string, float>(def.Base) { ["freeze_stacks"] = 3f } };
+        Hit(t, e, 10f);
+        Hit(t, e, 10f);
+        Assert.True(e.SlowTime > 0f);
+        Assert.False(e.Stunned);
+        Hit(t, e, 10f);
         Assert.True(e.Stunned);
         Assert.True(e.FrozenTime > 0f);
     }
@@ -82,7 +131,7 @@ public class ElementTests
         var w = t.World;
         var def = CombatKit.Fireball() with
         {
-            Id = "t_poison_cloud", Element = Element.Poison, Pattern = "corpse_explosion", Active = false, MaxLevel = 1,
+            Id = "t_poison_cloud", Element = Element.Poison, Pattern = "corpse_explosion", MaxLevel = 1,
             Base = new Dictionary<string, float> { ["corpse_pct"] = 0f, ["corpse_range"] = 200f, ["cloud"] = 3f },
             Levels = new Dictionary<string, float?[]> { ["damage"] = [100f], ["radius"] = [80f], ["cooldown"] = [9f] },
         };
@@ -143,6 +192,7 @@ public class ElementTests
             Levels = new Dictionary<string, float?[]> { ["radius"] = [60, 60, 60, 60, 60, 60, 60, 60], ["duration"] = [5, 5, 5, 5, 5, 5, 5, 5], ["cooldown"] = [99, 99, 99, 99, 99, 99, 99, 99] },
         };
         var t = CombatKit.World();
+        t.HoldSpells();   // 2026-11-29 자동 무기 없음 — 주문 키를 누른 채로
         CombatKit.ClearWeapons(t.World);
         t.World.Hero.Weapons[0] = new WeaponSlot { Def = curse, Level = 1, MaxedAtTick = -1 };
         var near = t.AddEnemy(t.World.Hero.Pos + new Vector2(150f, 0f));
@@ -171,7 +221,7 @@ public class ElementTests
     {
         var ce = CombatKit.Fireball() with
         {
-            Id = "t_ce", Pattern = "corpse_explosion", Active = true, ManaCost = 10f, Targeting = Targetings.Part("nearest", 450f), Element = Element.Fire,
+            Id = "t_ce", Pattern = "corpse_explosion", ManaCost = 10f, Targeting = Targetings.Part("nearest", 450f), Element = Element.Fire,
             Base = new Dictionary<string, float> { ["corpse_pct"] = 1f, ["corpse_range"] = 200f },
             Levels = new Dictionary<string, float?[]> { ["damage"] = [5, 5, 5, 5, 5, 5, 5, 5], ["radius"] = [80, 80, 80, 80, 80, 80, 80, 80], ["cooldown"] = [1, 1, 1, 1, 1, 1, 1, 1] },
         };

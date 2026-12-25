@@ -125,6 +125,7 @@ public struct DamageNumberEntry
     public Vector2 Pos;
     public int Value;
     public bool Crit;
+    public WeakPoint WeakPoint;
     public bool ToHero;
     /// <summary>처음 생긴 스테이지 틱(합쳐도 그대로 — 올라가는 길이 끊기지 않게).</summary>
     public int StartTick;
@@ -165,7 +166,8 @@ public sealed class DamageNumberPool(int capacity = DamageNumberPool.DefaultCapa
         {
             ref var e = ref _items[i];
             if (!e.Active) { if (free < 0) free = i; continue; }
-            if (d.Target != default && e.Target == d.Target && e.ToHero == d.ToHero && d.Tick - e.LastTick <= MergeTicks && d.Tick >= e.LastTick)
+            if (d.Target != default && e.Target == d.Target && e.ToHero == d.ToHero && e.WeakPoint == d.WeakPoint &&
+                d.Tick - e.LastTick <= MergeTicks && d.Tick >= e.LastTick)
             {
                 e.Value += d.Value;
                 e.Crit |= d.Crit;
@@ -178,6 +180,7 @@ public sealed class DamageNumberPool(int capacity = DamageNumberPool.DefaultCapa
         _items[slot] = new DamageNumberEntry
         {
             Active = true, Target = d.Target, Pos = d.Pos, Value = d.Value, Crit = d.Crit, ToHero = d.ToHero, StartTick = d.Tick, LastTick = d.Tick,
+            WeakPoint = d.WeakPoint,
         };
     }
 

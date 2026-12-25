@@ -34,6 +34,7 @@ public sealed class EnemyKit
     public int[] HurtHooks { get; private set; } = [];
     /// <summary>단일 대상 근접 능력의 가장 긴 사거리 여분(두 반경 위, px). 없으면 0 — <c>TouchReach</c>.</summary>
     public float MeleeReachOver { get; private set; }
+    public int GroupMeleeSlot { get; private set; } = -1;
     /// <summary>정의 페이즈 수 + 1.</summary>
     public int PhaseCount => Phases.Length;
     /// <summary>시퀀서가 나눠 쓰는 슬롯(−1 = 순서 없음, 6.20 ③).</summary>
@@ -59,7 +60,7 @@ public sealed class EnemyKit
         var sequenced = new HashSet<string>(StringComparer.Ordinal);
         foreach (var s in sequences)
             if (s is not null)
-                foreach (var step in s.Steps) sequenced.Add(step.Pattern);
+                foreach (var step in s.AllSteps()) sequenced.Add(step.Pattern);
         var hasSequence = sequences.Exists(s => s is { Steps.Count: > 0 });
         foreach (var list in phaseLists)
             for (var i = 0; i < list.Count; i++)
@@ -102,10 +103,12 @@ public sealed class EnemyKit
             var list = new List<int>();
             for (var s = 0; s < count; s++)
                 if (phases[p][s] is IAbilityPart) list.Add(s);
-            abilities[p] = [.. list];
+            // 전환 직후 추가된 일회성 패턴은 기존 반복기보다 먼저 실행한다.
+            abilities[p] = p == 0 ? [.. list] : [.. list.OrderByDescending(i => phases[p][i] is PatternAbility { Def.HpOnce: not null })];
         }
         kit.Abilities = abilities;
         kit.Positioning = Indices<IPositioningPart>(phases[0], count);
+        kit.GroupMeleeSlot = Array.FindIndex(phases[0], part => part is ChaseMelee { Params.Coordinate: true });
         kit.Auras = Indices<IAuraPart>(phases[0], count);
         kit.SpawnHooks = Indices<ISpawnHookPart>(phases[0], count);
         kit.DeathHooks = Indices<IDeathHookPart>(phases[0], count);
@@ -124,18 +127,17 @@ public sealed class EnemyKit
     /// <summary>페이즈 하나의 시퀀서: 칸마다 그 페이즈 완성 목록에서 같은 ID 패턴(없으면 예외 — 로딩 검사가 먼저 막는다, 6.20 ③).</summary>
     private static PatternSequence Sequencer(EnemyDef def, int phase, SequenceDef seq, IReadOnlyList<PatternDef> list)
     {
-        var steps = new PatternAbility[seq.Steps.Count];
-        for (var i = 0; i < steps.Length; i++)
+        PatternAbility Bind(SequenceStepDef step)
         {
-            var id = seq.Steps[i].Pattern;
+            var id = step.Pattern;
             PatternDef? found = null;
             foreach (var p in list)
                 if (string.Equals(p.Id, id, StringComparison.Ordinal)) { found = p; break; }
             if (found is null)
-                throw new InvalidOperationException($"적 '{def.Id}' 페이즈 {phase} 순서 칸 {i} 의 패턴 '{id}' 가 그 페이즈 패턴 목록에 없다(6.20 ③)");
-            steps[i] = new PatternAbility(found);
+                throw new InvalidOperationException($"적 '{def.Id}' 페이즈 {phase} 순서 패턴 '{id}' 가 그 페이즈 패턴 목록에 없다(6.20 ③)");
+            return new PatternAbility(found);
         }
-        return new PatternSequence(seq, steps);
+        return new PatternSequence(seq, seq.Steps.Select(Bind).ToArray(), seq.Ranged is null ? null : Bind(seq.Ranged));
     }
 
     private static int[] Indices<T>(IEnemyBehavior?[] row, int count)

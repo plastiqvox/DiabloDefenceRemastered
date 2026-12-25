@@ -11,7 +11,9 @@ public static class Theme
 
     // ── 색 ─────────────────────────────────────────────
     public static readonly Rgb Text = new(230, 220, 200);
-    public static readonly Rgb TextDim = new(150, 140, 125);
+    public static readonly Rgb TextDim = new(179, 165, 143);
+    public static readonly Rgb Brass = new(186, 149, 91);
+    public static readonly Rgb Bronze = new(99, 72, 42);
     public static readonly Rgb Gold = new(232, 190, 80);
     public static readonly Rgb Red = new(200, 40, 30);
     public static readonly Rgb DarkRed = new(110, 15, 10);

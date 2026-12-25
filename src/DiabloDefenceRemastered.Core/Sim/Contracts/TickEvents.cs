@@ -35,7 +35,11 @@ public sealed class EventList<T>(int capacity = 32) where T : struct
 // ── 틱 이벤트 형(시뮬레이션 안, 설계서 2.1·3.5). 한 사건에 이름 하나 ─────────────────────────
 
 /// <summary>적이 죽었다(DeathHooks 13 이 낸다). DeathRewards 14 는 Cause == Damage 만 본다.</summary>
-public readonly record struct EnemyKilled(EntityId Id, int DefIndex, Vector2 Pos, EnemyRank Rank, KillCause Cause, EntityId Attacker);
+public readonly record struct EnemyKilled(EntityId Id, int DefIndex, Vector2 Pos, EnemyRank Rank, KillCause Cause, EntityId Attacker, bool IsSummoned = false)
+{
+    public static EnemyKilled From(Enemy e) =>
+        new(e.Id, e.DefIndex, e.Pos, e.Rank, e.KillCause, e.KilledBy, IsSummoned: e.Source == SpawnSource.Summon);
+}
 
 /// <summary>피해가 실제로 들어갔다(DamageResolve 12). 흡혈처럼 실제 피해가 필요한 것은 다음 틱 EnemyThink 가 읽는다.</summary>
 public readonly record struct HitLanded(EntityId Attacker, EntityId Target, int Applied);

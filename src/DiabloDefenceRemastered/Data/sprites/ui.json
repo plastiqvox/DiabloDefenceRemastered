@@ -2,6 +2,13 @@
 // 합칠 때(검증 담당) 패시브·획득물·보상·레벨업 채움 카드(WP3)가 가리키는 ID 가 없어 넣은 첫 판. 크기는 그 PNG 의 실제 크기(가로 = 방향 1 × 칸, 세로 = 프레임 × 칸), 색 키는 검정(grid 기본).
 {
   "sprites": [
+    // 레벨업 능력치 전용 아이콘. 기본 56px, 리마스터 224px.
+    { "id": "stat_icon_focus", "source": "grid", "file": "own/icons/stats/focus.png", "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
+    { "id": "stat_icon_mana", "source": "grid", "file": "own/icons/stats/mana.png", "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
+    { "id": "stat_icon_precision", "source": "grid", "file": "own/icons/stats/precision.png", "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
+    { "id": "stat_icon_dexterity", "source": "grid", "file": "own/icons/stats/dexterity.png", "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
+    { "id": "stat_icon_endurance", "source": "grid", "file": "own/icons/stats/endurance.png", "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
+    { "id": "stat_icon_vitality", "source": "grid", "file": "own/icons/stats/vitality.png", "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
     { "id": "TITLE",                 "source": "grid", "file": "TITLE.png",                 "sheet": [640, 480],  "frame": [640, 480], "origin": [320, 240] },
     { "id": "LOGO",                  "source": "grid", "file": "LOGO.png",                  "sheet": [550, 3240], "frame": [550, 216], "frames": 15, "color_key": [0, 255, 0], "origin": [275, 108] },
     { "id": "IncHealth",            "source": "grid", "file": "IncHealth.png",             "sheet": [48, 48],    "frame": [48, 48],   "origin": [24, 24] },

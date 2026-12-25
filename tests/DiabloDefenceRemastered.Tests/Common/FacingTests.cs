@@ -85,13 +85,30 @@ public class FacingTests
     }
 
     [Fact]
-    public void WalkRate_UsesGroundSpeed()
+    public void GroundSpeed_ConvertsIsoDistance()
     {
-        // 화면 가로 v → 배율 v/base, 화면 세로 v → 땅에서 2v → 배율 2v/base(4.1)
+        // 등각 거리 환산과 보행 재생 배율을 구분한다.
         Assert.Equal(40f, FacingMath.GroundSpeed(new Vector2(40, 0)));
         Assert.Equal(80f, FacingMath.GroundSpeed(new Vector2(0, -40)));
-        Assert.Equal(0.5f, AnimClock.WalkRate(new Vector2(20, 0), 40f));
-        Assert.Equal(1f, AnimClock.WalkRate(new Vector2(0, 20), 40f));
+    }
+
+    [Theory]
+    [InlineData(20f, 0f, 0.5f)]
+    [InlineData(0f, 20f, 0.5f)]
+    [InlineData(-20f, 0f, 0.5f)]
+    [InlineData(0f, -20f, 0.5f)]
+    [InlineData(12f, 16f, 0.5f)]
+    [InlineData(-12f, -16f, 0.5f)]
+    [InlineData(0f, 0f, 0f)]
+    [InlineData(60f, 0f, 1.5f)]
+    public void WalkRate_UsesActualVelocityMagnitude(float x, float y, float expected)
+    {
+        Assert.Equal(expected, AnimClock.WalkRate(new Vector2(x, y), 40f), 5);
+    }
+
+    [Fact]
+    public void WalkRate_WithoutBaseSpeed_UsesDefaultRate()
+    {
         Assert.Equal(1f, AnimClock.WalkRate(new Vector2(0, 20), 0f));   // base_speed 없음
     }
 }

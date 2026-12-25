@@ -29,18 +29,14 @@ public class WeaponTests
     }
 
     [Fact]
-    public void Resolve_AreaPctOnlyOnDeclaredKeys()
+    public void Resolve_BaseRadiiAndDuration()
     {
         var fb = CombatKit.Fireball();
-        var r = WeaponStats.Resolve(fb, 1, Stats((StatKey.AreaPct, 0.2f)), FirePatterns.Of(fb));
-        Assert.Equal(60f, r.Radius, 3);                             // radius 50 × 1.2
-        var mm = CombatKit.MagicMissile();
-        var m = WeaponStats.Resolve(mm, 1, Stats((StatKey.AreaPct, 0.2f)), FirePatterns.Of(mm));
-        Assert.Equal(0f, m.Radius);                                 // homing 에 area 키 없음(그림 크기만)
-        Assert.Equal(1.2f, m.AreaMul, 3);
+        var r = WeaponStats.Resolve(fb, 1, Stats(), FirePatterns.Of(fb));
+        Assert.Equal(50f, r.Radius, 3);
         var orb = CombatKit.ArcaneOrbit();
-        var o = WeaponStats.Resolve(orb, 1, Stats((StatKey.AreaPct, 0.2f), (StatKey.DurationPct, 0.5f)), FirePatterns.Of(orb));
-        Assert.Equal(84f, o.OrbitRadius, 3);
+        var o = WeaponStats.Resolve(orb, 1, Stats((StatKey.DurationPct, 0.5f)), FirePatterns.Of(orb));
+        Assert.Equal(70f, o.OrbitRadius, 3);
         Assert.Equal(4.5f, o.Duration, 3);
     }
 
@@ -153,6 +149,7 @@ public class WeaponTests
     public void Homing_NoTarget_Waits_ThenFiresWhenEnemyAppears()
     {
         var t = CombatKit.World();
+        t.HoldSpells();   // 2026-11-29 자동 무기 없음 — 주문 키를 누른 채로
         t.Step(90);
         Assert.Empty(HeroShots(t.World));
         Assert.True(t.Hero.Weapons[0].Cooldown <= 0f);
@@ -165,12 +162,14 @@ public class WeaponTests
     public void StraightExplode_CountShots_ExplosionHitsAllInRadiusOnce()
     {
         var t = CombatKit.World();
+        t.HoldSpells();   // 2026-11-29 자동 무기 없음 — 주문 키를 누른 채로
         var w = t.World;
         CombatKit.ClearWeapons(w);
         CombatKit.SetWeapon(w, 0, CombatKit.Fb, 1);                // 반경 50, 피해 20
         var target = t.AddEnemy(t.Hero.Pos + new Vector2(200, 0), CombatKit.Skeleton);
         var side = t.AddEnemy(t.Hero.Pos + new Vector2(200, 40), CombatKit.Skeleton);
         var outside = t.AddEnemy(t.Hero.Pos + new Vector2(200, 120), CombatKit.Skeleton);
+        t.Hero.Facing = new Vector2(1f, 0f);                        // 2026-11-29 소프트 타깃은 바라보는 쪽 — 정면의 target 을 고르게
         t.Step(1);
         Assert.Single(HeroShots(w));
         t.Step(40);
@@ -183,6 +182,7 @@ public class WeaponTests
     public void Orbit_EvenSpacing_TangentVel_OffAfterDuration_ThenCooldown()
     {
         var t = CombatKit.World();
+        t.HoldSpells();   // 2026-11-29 자동 무기 없음 — 주문 키를 누른 채로
         var w = t.World;
         CombatKit.ClearWeapons(w);
         CombatKit.SetWeapon(w, 0, CombatKit.Orbit, 1);             // 2개, 반경 70, 지속 3s, 쿨 4s
@@ -208,6 +208,7 @@ public class WeaponTests
     public void Orbit_Permanent_NeverTurnsOff_LevelChangeRespawns()
     {
         var t = CombatKit.World();
+        t.HoldSpells();   // 2026-11-29 자동 무기 없음 — 주문 키를 누른 채로
         var w = t.World;
         CombatKit.ClearWeapons(w);
         CombatKit.SetWeapon(w, 0, CombatKit.Orbit, 7);
@@ -228,6 +229,7 @@ public class WeaponTests
     public void Orbit_PerEnemyHitInterval()
     {
         var t = CombatKit.World();
+        t.HoldSpells();   // 2026-11-29 자동 무기 없음 — 주문 키를 누른 채로
         var w = t.World;
         CombatKit.ClearWeapons(w);
         CombatKit.SetWeapon(w, 0, CombatKit.Orbit, 8);              // 피해 20, 적별 0.5s
@@ -266,6 +268,7 @@ public class WeaponTests
         }, MaxLevel = 1, Base = new Dictionary<string, float> { ["speed"] = 500, ["lifetime"] = 3 } };
         var defs = CombatKit.Defs(extraWeapons: [arrow]);
         t = CombatKit.World(defs);
+        t.HoldSpells();   // 2026-11-29 자동 무기 없음 — 주문 키를 누른 채로
         w = t.World;
         CombatKit.ClearWeapons(w);
         CombatKit.SetWeapon(w, 0, "t_arrow", 1);
@@ -284,6 +287,7 @@ public class WeaponTests
             Levels = new Dictionary<string, float?[]> { ["damage"] = [8], ["count"] = [3], ["pierce"] = [2], ["cooldown"] = [5], ["spread"] = [30] },
             Base = new Dictionary<string, float> { ["speed"] = 520, ["lifetime"] = 0.9f } };
         var t = CombatKit.World(CombatKit.Defs(extraWeapons: [bow]));
+        t.HoldSpells();   // 2026-11-29 자동 무기 없음 — 주문 키를 누른 채로
         var w = t.World;
         CombatKit.ClearWeapons(w);
         CombatKit.SetWeapon(w, 0, "t_bow", 1);
@@ -296,6 +300,110 @@ public class WeaponTests
         Assert.Equal(15f, angles[2], 2);
     }
 
+    /// <summary>2026-11-29 stream(디아2 인페르노): 쏠 때 한 발 + burst_interval 마다 한 발씩 count 발, 발마다 spread 안에서 흔들림, 직선·관통·사거리.</summary>
+    [Fact]
+    public void Stream_EmitsOneFlamePerInterval_WobblesWithinSpread()
+    {
+        var flame = CombatKit.MagicMissile() with { Id = "t_flame", Pattern = "stream", Targeting = Targetings.Part("facing", 300f), MaxLevel = 1,
+            Levels = new Dictionary<string, float?[]> { ["damage"] = [2], ["count"] = [6], ["pierce"] = [99], ["cooldown"] = [5], ["spread"] = [20] },
+            Base = new Dictionary<string, float> { ["speed"] = 200, ["range"] = 150, ["burst_interval"] = 0.05f } };
+        var t = CombatKit.World(CombatKit.Defs(extraWeapons: [flame]));
+        t.HoldSpells();
+        var w = t.World;
+        CombatKit.ClearWeapons(w);
+        CombatKit.SetWeapon(w, 0, "t_flame", 1);
+        t.Hero.Facing = new Vector2(1, 0);
+        t.Step(1);
+        var first = HeroShots(w).Count();
+        Assert.True(first >= 1);
+        t.Step((int)MathF.Ceiling(6 * 0.05f / World.Dt) + 2);
+        var shots = HeroShots(w).ToArray();
+        Assert.Equal(6, shots.Length);
+        Assert.All(shots, p => Assert.InRange(MathF.Abs(MathF.Atan2(p.Vel.Y, p.Vel.X) * 180f / MathF.PI), 0f, 10.01f));
+        Assert.True(shots.Select(p => MathF.Round(MathF.Atan2(p.Vel.Y, p.Vel.X), 3)).Distinct().Count() > 1);   // 흔들림
+        Assert.All(shots, p => Assert.Equal(99, p.PierceLeft));
+    }
+
+    /// <summary>
+    /// 2026-12-02 채널 stream(사용자 "인페르노는 키를 누르는 동안 — 아우렐리온 솔처럼"): 누르는 동안 burst_interval 마다 한 발, 처음 mana_cost + 초당 mana_per_sec,
+    /// 줄기는 이동 방향으로 turn_rate(도/초)씩 돌고, 떼면 멈추고 쿨이 돈다. 그동안 이동 배율은 channel_move_mul.
+    /// </summary>
+    [Fact]
+    public void Stream_Channel_FiresWhileHeld_DrainsMana_TurnsTowardMove_StopsOnRelease()
+    {
+        var flame = CombatKit.MagicMissile() with { Id = "t_chan", Pattern = "stream", Targeting = Targetings.Part("facing", 300f), MaxLevel = 1, ManaCost = 10f,
+            Levels = new Dictionary<string, float?[]> { ["damage"] = [1], ["count"] = [1], ["pierce"] = [99], ["cooldown"] = [0.5f], ["spread"] = [0] },
+            Base = new Dictionary<string, float> { ["speed"] = 200, ["range"] = 150, ["burst_interval"] = 0.05f,
+                                                   ["channel"] = 1, ["mana_per_sec"] = 20, ["channel_move_mul"] = 0.5f, ["turn_rate"] = 90 } };
+        var t = CombatKit.World(CombatKit.Defs(extraWeapons: [flame]));
+        var w = t.World;
+        CombatKit.ClearWeapons(w);
+        CombatKit.SetWeapon(w, 0, "t_chan", 1);
+        w.Combat.Mods[(int)StatKey.MaxMana] = 100f;
+        w.Combat.Mods[(int)StatKey.ManaRegen] = 0f;
+        DiabloDefenceRemastered.Core.Sim.Heroes.HeroStats.Recompute(w);
+        w.Hero.Mana = 100f;
+        t.Hero.Facing = new Vector2(1, 0);
+        void Step(Vector2 move, bool held)
+        {
+            w.Command = new PlayerCommand(move, held ? CommandButtons.Spell1 : CommandButtons.None);
+            t.Step();
+        }
+
+        for (var i = 0; i < 60; i++) Step(Vector2.Zero, true);   // 1초
+        ref var slot = ref w.Hero.Weapons[0];
+        Assert.Equal(0, w.Hero.ChannelSlot);
+        Assert.InRange(slot.Pattern.Counter, 19, 21);            // 0.05초마다 한 발
+        Assert.Equal(100f - 10f - 20f, w.Hero.Mana, 0);          // 처음 10 + 초당 20
+        Assert.Equal(0.5f, w.Hero.ChannelMoveMul);
+
+        for (var i = 0; i < 30; i++) Step(new Vector2(0, 1), true);   // 아래로 걸으며 0.5초 — 초당 90도 → 45도
+        Assert.Equal(45f, w.Hero.Weapons[0].Pattern.Angle * 180f / MathF.PI, 0);
+
+        Step(Vector2.Zero, false);                                // 떼면 멈춤·쿨
+        Assert.Equal(-1, w.Hero.ChannelSlot);
+        Assert.False(w.Hero.Weapons[0].Pattern.Active);
+        Assert.True(w.Hero.Weapons[0].Cooldown > 0f);
+        var shots = w.Hero.Weapons[0].Pattern.Counter;
+        for (var i = 0; i < 10; i++) Step(Vector2.Zero, false);
+        Assert.Equal(shots, w.Hero.Weapons[0].Pattern.Counter);
+    }
+
+    /// <summary>2026-12-03 인페르노 "시전하는 동안 못 움직이게 — 천천히 걷는 것도 안 됨": channel_move_mul 0 이면 방향을 눌러도 제자리, 줄기만 그쪽으로 돈다. 떼면 다시 걷는다.</summary>
+    [Fact]
+    public void Stream_Channel_MoveMulZero_StandsButTurns()
+    {
+        var flame = CombatKit.MagicMissile() with { Id = "t_chan0", Pattern = "stream", Targeting = Targetings.Part("facing", 300f), MaxLevel = 1, ManaCost = 10f,
+            Levels = new Dictionary<string, float?[]> { ["damage"] = [1], ["count"] = [1], ["pierce"] = [99], ["cooldown"] = [0.3f], ["spread"] = [0] },
+            Base = new Dictionary<string, float> { ["speed"] = 200, ["range"] = 150, ["burst_interval"] = 0.05f,
+                                                   ["channel"] = 1, ["mana_per_sec"] = 20, ["channel_move_mul"] = 0f, ["turn_rate"] = 90 } };
+        var t = CombatKit.World(CombatKit.Defs(extraWeapons: [flame]));
+        var w = t.World;
+        CombatKit.ClearWeapons(w);
+        CombatKit.SetWeapon(w, 0, "t_chan0", 1);
+        w.Combat.Mods[(int)StatKey.MaxMana] = 100f;
+        DiabloDefenceRemastered.Core.Sim.Heroes.HeroStats.Recompute(w);
+        w.Hero.Mana = 100f;
+        t.Hero.Facing = new Vector2(1, 0);
+        void Step(Vector2 move, bool held)
+        {
+            w.Command = new PlayerCommand(move, held ? CommandButtons.Spell1 : CommandButtons.None);
+            t.Step();
+        }
+
+        for (var i = 0; i < 10; i++) Step(Vector2.Zero, true);
+        Assert.Equal(0, w.Hero.ChannelSlot);
+        for (var i = 0; i < 30; i++) Step(new Vector2(0, 1), true);   // 아래를 눌러도 0.5초 제자리(이동 의도 Hold), 줄기는 45도
+        Assert.Equal(MoveKind.Hold, w.Hero.Intent.Kind);
+        Assert.Equal(45f, w.Hero.Weapons[0].Pattern.Angle * 180f / MathF.PI, 0);
+
+        Step(Vector2.Zero, false);                                    // 떼면 짧은 쿨, 다시 걷는다
+        Assert.Equal(-1, w.Hero.ChannelSlot);
+        Assert.InRange(w.Hero.Weapons[0].Cooldown, 0.2f, 0.3f);
+        Step(new Vector2(0, 1), false);
+        Assert.Equal(MoveKind.Heading, w.Hero.Intent.Kind);
+    }
+
     [Fact]
     public void GroundPool_HitsInRadius_PerEnemyInterval()
     {
@@ -303,6 +411,7 @@ public class WeaponTests
             Levels = new Dictionary<string, float?[]> { ["tick_damage"] = [5], ["radius"] = [60], ["duration"] = [3], ["count"] = [1], ["cooldown"] = [10], ["slow_pct"] = [0] },
             Base = new Dictionary<string, float> { ["hit_interval"] = 0.5f } };
         var t = CombatKit.World(CombatKit.Defs(extraWeapons: [pool]));
+        t.HoldSpells();   // 2026-11-29 자동 무기 없음 — 주문 키를 누른 채로
         var w = t.World;
         CombatKit.ClearWeapons(w);
         CombatKit.SetWeapon(w, 0, "t_pool", 1);

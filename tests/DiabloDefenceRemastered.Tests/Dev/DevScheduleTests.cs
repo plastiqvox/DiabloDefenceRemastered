@@ -95,6 +95,26 @@ public sealed class DevScheduleTests
         Assert.Equal(16, h1.Length);
     }
 
+    /// <summary>--record(2026-12-04): from~to 를 60/fps 틱 간격으로, 끝 틱은 마지막 녹화 프레임(--quit-after 가 더 이르면 미룸), 안 생긴 동영상은 종료 코드 3.</summary>
+    [Fact]
+    public void Record_frames_become_app_ticks_and_hold_quit()
+    {
+        var s = new DevSchedule(Parse("--record", "v.mp4", "--record-from", "1", "--record-to", "1.1", "--record-fps", "30"));
+        Assert.Equal([60L, 62L, 64L, 66L], s.RecordTicks);
+        Assert.Equal(66, s.QuitTick);
+        Assert.True(s.RecordAt(62));
+        Assert.False(s.RecordAt(63));
+        Assert.False(s.RecordAt(68));
+        Assert.Equal(["v.mp4"], s.Missing());
+        Assert.Equal(ExitCodes.CaptureMissing, s.ExitCode());
+        s.MarkWritten("v.mp4");
+        Assert.Equal(ExitCodes.Ok, s.ExitCode());
+
+        Assert.Equal(66, new DevSchedule(Parse("--record", "v.mp4", "--record-from", "1", "--record-to", "1.1", "--quit-after", "0.5")).QuitTick);
+        Assert.Equal(120, new DevSchedule(Parse("--record", "v.mp4", "--record-to", "1", "--quit-after", "2")).QuitTick);
+        Assert.Equal(61, new DevSchedule(Parse("--record", "v.mp4", "--record-to", "1", "--record-fps", "60")).RecordTicks.Count);
+    }
+
     [Fact]
     public void Commit_comes_from_informational_version()
     {

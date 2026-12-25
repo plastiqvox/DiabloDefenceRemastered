@@ -1,0 +1,14 @@
+{
+  "generator": "built-in image_gen",
+  "date": "2026-12-01",
+  "source": "source-v1.png",
+  "sha256": "8ab2fc413857bce886d713790b96aed7300795e2d4cb1793e1309d6ee785ef42",
+  "frames": 16,
+  "columns": 4,
+  "rows": 4,
+  "alpha_mode": "preserve generated RGBA; runtime suppresses alpha under 0.02; last frame not drawn",
+  "raw_last_cell_alpha_max": 3,
+  "original_commercial_pixels": false,
+  "registration": "fixed world foot; native whole-sheet UV with common source origin [.5,.84]",
+  "reference": "own/effects/cast_lightning_filament.png"
+}

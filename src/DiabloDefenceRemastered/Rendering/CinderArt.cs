@@ -1,0 +1,950 @@
+using System.Runtime.InteropServices;
+using DiabloDefenceRemastered.Core.Art;
+using DiabloDefenceRemastered.Core.Sim.Enemies;
+using DiabloDefenceRemastered.Core.Sim.Enemies.Parts;
+using Microsoft.Xna.Framework.Graphics;
+using Matrix = Microsoft.Xna.Framework.Matrix;
+using XnaVector4 = Microsoft.Xna.Framework.Vector4;
+
+namespace DiabloDefenceRemastered.Rendering;
+
+/// <summary>
+/// 이셀라가 불티로 사라졌다가 머리 위에서 떨어지며 난타하는 공격(<see cref="CinderDrop"/>)의 그림.
+/// 칼끝이 지나간 자리(<see cref="IsellaBody.CutPoint"/>)가 공중에 금으로 남아 달아오르다가 판정과 같은 틱에 한꺼번에 터진다.
+/// 입자는 태어난 때와 씨앗에서 자리를 바로 구하므로 상태를 들고 다니지 않는다.
+/// </summary>
+internal sealed class CinderArt : IDisposable
+{
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Vertex(Vector2 at, XnaVector4 a, XnaVector4 b, XnaVector4 c) : IVertexType
+    {
+        public XnaVector2 Position = new(at.X, at.Y);
+        public XnaVector4 A = a, B = b, C = c;
+
+        private static readonly VertexDeclaration Declaration = new(
+            new VertexElement(0, VertexElementFormat.Vector2, VertexElementUsage.Position, 0),
+            new VertexElement(8, VertexElementFormat.Vector4, VertexElementUsage.TextureCoordinate, 0),
+            new VertexElement(24, VertexElementFormat.Vector4, VertexElementUsage.TextureCoordinate, 1),
+            new VertexElement(40, VertexElementFormat.Vector4, VertexElementUsage.TextureCoordinate, 2));
+        readonly VertexDeclaration IVertexType.VertexDeclaration => Declaration;
+    }
+
+    private sealed class Sheet(string technique)
+    {
+        public readonly string Technique = technique;
+        private Vertex[] _verts = new Vertex[512];
+        private int[] _index = new int[1536];
+        private int _v, _i;
+        public bool Any => _i > 0;
+        public void Clear() => _v = _i = 0;
+
+        public int Add(in Vertex v)
+        {
+            if (_v == _verts.Length) Array.Resize(ref _verts, _v * 2);
+            _verts[_v] = v;
+            return _v++;
+        }
+
+        public void Quad(int a, int b, int c, int d)
+        {
+            if (_i + 6 > _index.Length) Array.Resize(ref _index, _index.Length * 2);
+            foreach (int k in (ReadOnlySpan<int>)[a, b, c, c, b, d]) _index[_i++] = k;
+        }
+
+        public void Draw(GraphicsDevice device, Effect fx)
+        {
+            if (_i == 0) return;
+            fx.CurrentTechnique = fx.Techniques[Technique];
+            fx.CurrentTechnique.Passes[0].Apply();
+            device.DrawUserIndexedPrimitives(PrimitiveType.TriangleList, _verts, 0, _v, _index, 0, _i / 3);
+        }
+    }
+
+    /// <summary>내려오기 한 번. 시각은 모두 터지는 순간에서 잰다.</summary>
+    private sealed class Flurry
+    {
+        public required EntityId Id;
+        public required int Key;
+        public Vector2 At, Facing, Point;
+        public float Scale, Burst, Pace, Radius, Seed, Seen;
+        /// <summary>터지기 전에 끊기면 금이 터지지 않고 사그라진다.</summary>
+        public bool Live, Popped;
+    }
+
+    /// <summary>터질 자리 하나. 불비의 화살이 꽂히는 곳과 저격이 지나간 길이 함께 쓴다. 시각은 모두 터지는 순간에서 잰다.</summary>
+    private sealed class Pit
+    {
+        public required EntityId Id;
+        public required Vector2 At;
+        public required float Radius, Seed, Duration;
+        /// <summary>화살이 꽂힌 채 머무는 시간. 음수면 화살 없이 바닥만 갈라진다.</summary>
+        public required float Planted;
+        public float Burst, Seen;
+        public bool Live, Popped;
+    }
+
+    /// <summary>광란에 든 뒤 활 끝과 눈이 지나온 자리. 0 이 가장 새롭다.</summary>
+    private sealed class Trace
+    {
+        public const int Length = 11;
+        public required EntityId Id;
+        public int Tick;
+        public readonly Vector2[] High = new Vector2[Length], Low = new Vector2[Length], Eye = new Vector2[Length];
+
+        public void Push(int tick, Vector2 high, Vector2 low, Vector2 eye)
+        {
+            // 순간이동한 자리까지 선을 긋지 않는다.
+            bool jump = tick < Tick || tick - Tick > 4 || Vector2.DistanceSquared(eye, Eye[0]) > 60f * 60f;
+            int by = jump ? Length : tick - Tick;
+            if (by > 0) foreach (var line in (ReadOnlySpan<Vector2[]>)[High, Low, Eye])
+                for (int i = Length - 1; i >= 0; i--) line[i] = i >= by ? line[i - by] : line == High ? high : line == Low ? low : eye;
+            (High[0], Low[0], Eye[0], Tick) = (high, low, eye, tick);
+        }
+    }
+
+    /// <summary>한자리에서 흩어지는 불티와 재.</summary>
+    private readonly record struct Puff(EntityId Id, int Tick, Vector2 At, float Time, float Scale, float Rise, float Seed, bool Nova, bool Thin);
+
+    private const float Lift = .8660254f, F = IsellaBody.F;
+    private const float BurstLife = .42f, ScarLife = 2.4f, Keep = 2.6f, Ripple = .021f;   // Ripple = 여섯 자국이 차례로 터지는 간격
+    private const float Outside = 46f, Inside = 66f;                                      // 자국 둘레로 그리는 폭
+    private const int Along = 28, Across = 9;
+    private const float BlastLife = .66f, ScorchLife = 2.8f;
+    private const string WakeEffect = "fx_ember_wake";
+
+    /// <summary>폭발과 자국을 이 그림이 맡는 효과인지.</summary>
+    public static bool Owns(EffectDef? def) => def is not null && (def.Procedural == AshRainArt.Burst || def.Id == WakeEffect);
+
+    private readonly Effect _fx;
+    private readonly Texture3D? _ownedNoise;
+    private readonly List<Flurry> _flurries = [];
+    private readonly List<Puff> _puffs = [];
+    private readonly List<Pit> _pits = [];
+    private readonly List<Trace> _traces = [];
+    private readonly List<BossMark> _marks = [];
+    private readonly Sheet _scorch = new("Scorch"), _lane = new("Lane"), _blast = new("Blast"), _scar = new("Scar"), _smoke = new("Smoke"), _trail = new("Trail"), _limb = new("Limb"), _cut = new("Cut"), _spark = new("Spark"),
+        _cutBend = new("CutBend"), _blastBend = new("BlastBend");
+    private readonly Vector2[] _line = new Vector2[Along + 1];
+    private float _time;
+
+    private CinderArt(GraphicsDevice device, Texture3D? noise)
+    {
+        _fx = new Effect(device, File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Shaders", "CinderCut.mgfxo")));
+        _fx.Parameters["NoiseVolume"].SetValue(noise ?? (_ownedNoise = VolumeFireArt.NoiseTexture(device)));
+        // 첫 난타에서 화면이 멈칫하지 않게 셰이더를 미리 번역시킨다(BladeWaveArt 와 같다).
+        device.BlendState = BlendState.AlphaBlend;
+        device.DepthStencilState = DepthStencilState.None;
+        device.RasterizerState = RasterizerState.CullNone;
+        foreach (var technique in _fx.Techniques)
+        {
+            technique.Passes[0].Apply();
+            device.DrawUserPrimitives(PrimitiveType.TriangleList, new Vertex[3], 0, 1);
+        }
+    }
+
+    public static CinderArt? TryLoad(GraphicsDevice device, Texture3D? noise, IAppLog log)
+    {
+        try
+        {
+            var art = new CinderArt(device, noise);
+            log.Info("CINDER shader=on");
+            return art;
+        }
+        catch (Exception e)
+        {
+            log.Info($"CINDER shader=off reason=\"{e.Message}\"");
+            return null;
+        }
+    }
+
+    public void Clear()
+    {
+        _flurries.Clear();
+        _puffs.Clear();
+        _pits.Clear();
+        _traces.Clear();
+        Wipe();
+    }
+
+    private void Wipe()
+    {
+        foreach (var sheet in (ReadOnlySpan<Sheet>)[_scorch, _lane, _scar, _smoke, _blast, _trail, _limb, _cut, _spark, _cutBend, _blastBend]) sheet.Clear();
+    }
+
+    private static float Unit(float seed, int i, int k) => StableHash.ToUnit(StableHash.Of((uint)(seed * 65536f), (uint)i, (uint)k));
+    private static float Smooth(float x) { x = Math.Clamp(x, 0f, 1f); return x * x * (3f - 2f * x); }
+
+    /// <summary>지금 화면에 그릴 것을 모은다. 빛은 <see cref="WorldFrame.ShortLights"/> 에 보탠다.</summary>
+    public void Update(WorldFrame f, float interpolation)
+    {
+        Wipe();
+        _time = (f.StageTick + interpolation) * World.Dt;
+        float lag = (1f - interpolation) * World.Dt;
+        foreach (var flurry in _flurries) flurry.Live = false;
+        foreach (var e in f.World.Enemies.Items)
+        {
+            if (e.Def.Id != "blackash" || !e.IsAlive) continue;
+            var current = BossWarningArt.Current(e, includeRecovery: true);
+            Arm(e, current, interpolation, f);
+            if (current is not { } pattern) continue;
+            if (BossWarningArt.Drawing(new(f.World, e), pattern, out _)) Lane(e, f);
+            ref readonly var a = ref e.Action;
+            var at = Vector2.Lerp(e.PrevPos, e.Pos, interpolation);
+            float warning = pattern.Def.Telegraph?.Time ?? 0f;
+            if (pattern.Def.Id == "fire_rain" && a is { Stage: > 0, ActionIndex: >= 0 } && pattern.Actions[0] is TelegraphedBlast volley)
+                Launch(e, at, (f.World.Tick - a.BeginTick) * World.Dt - lag, 1 + volley.Params.Points.Around, f);
+            if (pattern.Def.Id == "frenzy")
+            {
+                if (a.Stage == 0) Gather(at, e.Def.Scale, Math.Clamp((a.T - lag) / warning, 0f, 1f), StableHash.ToUnit(e.Id.Key), f);
+                else if (a.ActionIndex >= 0) Scatter(e, a.BeginTick, at, 0f, nova: true);
+                continue;
+            }
+            if (pattern.Actions is [.., CinderSnipe again] && a.Stage == 1)
+            {
+                // 불덩이가 바닥을 스치듯 건너가 다음에 쏠 자리를 먼저 알린다.
+                float low = 44f * e.Def.Scale;
+                if (a.Sub is CinderSnipe.Rising or CinderSnipe.Hidden) Scatter(e, a.BeginTick, a.From, 0f, nova: false);
+                if (a.Sub == CinderSnipe.Hidden)
+                    Comet(a.From, a.Point, e.Def.Scale, Math.Clamp((again.HiddenFor(e, f.World.Tick) - lag) / again.Params.Hide, 0f, 1f), StableHash.ToUnit(StableHash.Of(e.Id.Key, (uint)a.BeginTick)), low, low, f);
+                else if (a.Sub == CinderSnipe.Drawing) Scatter(e, a.BeginTick, at, 0f, nova: false, thin: true);
+                continue;
+            }
+            if (pattern.Actions is not [CinderDrop drop] || a.Stage != 1) continue;
+            switch (a.Sub)
+            {
+                case CinderDrop.Rising:
+                    Scatter(e, a.BeginTick, a.From, IsellaBody.GoneHeight(0f) * e.Def.Scale, nova: false);
+                    break;
+                case CinderDrop.Hidden:
+                    Scatter(e, a.BeginTick, a.From, IsellaBody.GoneHeight(0f) * e.Def.Scale, nova: false);
+                    float u = Math.Clamp((drop.HiddenFor(e, f.World.Tick) - lag) / drop.HideTime(a), 0f, 1f);
+                    Comet(a.From, f.HeroDraw, e.Def.Scale, u, StableHash.ToUnit(StableHash.Of(e.Id.Key, (uint)a.BeginTick)),
+                        IsellaBody.GoneHeight(0f) * e.Def.Scale + 46f * e.Def.Scale, IsellaBody.DropHeight(-IsellaBody.Lead) * e.Def.Scale + 40f * e.Def.Scale, f);
+                    break;
+                case CinderDrop.Dropping:
+                    Follow(e, drop, at, lag);
+                    break;
+            }
+        }
+        Track(f, interpolation);
+        _flurries.RemoveAll(s => _time < s.Seen - 1f || _time - s.Burst > Keep || !s.Live && !s.Popped && _time - s.Seen > .3f);
+        _puffs.RemoveAll(p => _time < p.Time - 1f || _time - p.Time > 1.6f);
+        foreach (var s in _flurries) Emit(s, f);
+        foreach (var p in _puffs) Emit(p, f);
+        foreach (var p in _pits) Emit(p, f);
+    }
+
+    private void Track(WorldFrame f, float interpolation)
+    {
+        foreach (var p in _pits) p.Live = false;
+        foreach (var t in f.World.Telegraphs.Items)
+        {
+            if (t.Removed || !Owns(t.Blast.Effect?.Effect.Def)) continue;
+            float left = t.TimeLeft - interpolation * World.Dt;
+            var pit = _pits.Find(p => p.Id == t.Id && !p.Popped);
+            if (pit is null)
+                _pits.Add(pit = new Pit { Id = t.Id, At = t.Pos, Radius = t.Blast.Radius + f.World.Hero.Radius, Seed = AshRainArt.SeedOf(t), Duration = MathF.Max(.05f, t.Duration),
+                    Planted = t.Blast.Effect!.Effect.Def.Id == WakeEffect ? -1f : AshRainArt.Planted(t.Duration) });
+            (pit.Live, pit.Burst, pit.Seen) = (true, _time + left, _time);
+        }
+        // 예고가 제때 사라졌으면 터진 것이고, 일찍 사라졌으면 취소된 것이다.
+        foreach (var p in _pits) if (!p.Live && !p.Popped && _time >= p.Burst - 2.5f * World.Dt) p.Popped = true;
+        _pits.RemoveAll(p => _time < p.Seen - 1f || p.Popped ? _time - p.Burst > ScorchLife || _time < p.Burst - 1f : !p.Live && _time - p.Seen > .3f);
+    }
+
+    private void Follow(Enemy e, CinderDrop drop, Vector2 at, float lag)
+    {
+        ref readonly var a = ref e.Action;
+        var flurry = _flurries.Find(s => s.Id == e.Id && s.Key == e.Action.BeginTick);
+        float t = a.T - lag - IsellaBody.Lead;
+        if (flurry is null)
+        {
+            if (t > .1f) return;
+            _flurries.Add(flurry = new Flurry { Id = e.Id, Key = a.BeginTick, At = at, Seed = StableHash.ToUnit(StableHash.Of(e.Id.Key, (uint)a.BeginTick)) });
+            flurry.Burst = _time - t / drop.Params.Pace;
+        }
+        (flurry.Facing, flurry.Point, flurry.Scale, flurry.Pace, flurry.Radius) = (e.Facing, a.Point, e.Def.Scale, drop.Params.Pace, drop.Params.Radius);
+        flurry.Live = true;
+        flurry.Popped |= a.Hit;
+        flurry.Seen = _time;
+    }
+
+    private void Scatter(Enemy e, int tick, Vector2 at, float rise, bool nova, bool thin = false)
+    {
+        foreach (var p in _puffs) if (p.Id == e.Id && p.Tick == tick) return;
+        _puffs.Add(new Puff(e.Id, tick, at, _time, e.Def.Scale, rise, StableHash.ToUnit(StableHash.Of(e.Id.Key, (uint)tick, 7u)), nova, thin));
+    }
+
+    // ── 조각 ─────────────────────────────────────────────────
+
+    private void Spark(Vector2 at, Vector2 vel, float width, float heat, float alpha, float floorY, float stretch = .017f)
+    {
+        float speed = vel.Length();
+        var dir = speed > 1f ? vel / speed : new Vector2(0f, -1f);
+        var side = new Vector2(-dir.Y, dir.X) * width;
+        var half = dir * (width * 1.2f + speed * stretch);
+        XnaVector4 b = new(floorY, 0f, 0f, 0f);
+        int Corner(float u, float v) => _spark.Add(new Vertex(at + half * u + side * v, new(u, v, heat, alpha), b, default));
+        _spark.Quad(Corner(-1f, -1f), Corner(-1f, 1f), Corner(1f, -1f), Corner(1f, 1f));
+    }
+
+    private void Smoke(Vector2 at, float size, float age, float seed, float density, float glow, float dust, float floorY, float squash = 1f)
+    {
+        XnaVector4 b = new(floorY, density, glow, dust);
+        int Corner(float u, float v) => _smoke.Add(new Vertex(at + new Vector2(u, v * squash) * size, new(u, v, age, seed), b, default));
+        _smoke.Quad(Corner(-1f, -1f), Corner(-1f, 1f), Corner(1f, -1f), Corner(1f, 1f));
+    }
+
+    // 머리에서 꼬리까지 불이 흐르는 띠
+    private void Ribbon(ReadOnlySpan<Vector2> path, float width, float seed, float strength, float floorY)
+    {
+        float length = 0f;
+        for (int i = 1; i < path.Length; i++) length += Vector2.Distance(path[i - 1], path[i]);
+        // 거의 멈춘 끝은 길이보다 폭이 넓은 네모가 되므로 폭의 두 배를 넘게 움직일 때부터 서서히 켠다.
+        strength *= Smooth((length - 2f * width) / (3f * width));
+        if (strength <= .01f) return;
+        for (int i = 0; i < path.Length; i++)
+        {
+            var dir = MathX.NormalizeOr(path[Math.Min(i + 1, path.Length - 1)] - path[Math.Max(i - 1, 0)], new Vector2(0f, -1f));
+            var side = new Vector2(-dir.Y, dir.X) * width;
+            float u = (float)i / (path.Length - 1);
+            XnaVector4 b = new(floorY, _time, strength, 0f);
+            int l = _trail.Add(new Vertex(path[i] - side, new(u, -1f, length, seed), b, default));
+            int r = _trail.Add(new Vertex(path[i] + side, new(u, 1f, length, seed), b, default));
+            if (i > 0) _trail.Quad(l - 2, r - 2, l, r);
+        }
+    }
+
+    // ── 사라지기와 모여들기 ───────────────────────────────────
+
+    // 몸이 있던 기둥에서 불티가 감아 돌며 솟고, 재는 뒤처져 흩어진다. 광란의 폭발은 사방으로 뿌린다.
+    private void Emit(Puff p, WorldFrame f)
+    {
+        float age = _time - p.Time, s = p.Scale;
+        if (age < 0f) return;
+        var core = p.At - new Vector2(0f, p.Rise * Lift);
+        float glow = MathF.Exp(-age * 7f);
+        if (glow > .03f) f.ShortLights.Add(new PointLight(p.At, p.Nova ? 260f : 170f, new Rgb(255, 128, 46), (p.Nova ? 1.5f : .9f) * glow, 30f + p.Rise));
+        int sparks = p.Nova ? 170 : p.Thin ? 54 : 96;
+        for (int i = 0; i < sparks; i++)
+        {
+            float life = (p.Nova ? .35f : .30f) + .65f * Unit(p.Seed, i, 0);
+            float x = age / life;
+            if (x >= 1f) continue;
+            float turn = MathF.Tau * Unit(p.Seed, i, 1), high = Unit(p.Seed, i, 2), pace = Unit(p.Seed, i, 3);
+            Vector2 At(float t)
+            {
+                if (p.Nova)
+                {
+                    float far = (60f + 330f * pace) * (1f - MathF.Exp(-3.4f * t)) / 3.4f * 1.6f;
+                    return core + new Vector2(MathF.Cos(turn) * far, MathF.Sin(turn) * far * .5f - (20f + 60f * high) * s * Lift - (120f * high * t - 190f * t * t));
+                }
+                float r = (4f + 17f * Unit(p.Seed, i, 4)) * s * (1f + 2.6f * t * pace) + 26f * t, a = turn + (3.4f + 3f * pace) * (1f - MathF.Exp(-2.4f * t));
+                return core + new Vector2(MathF.Cos(a) * r, MathF.Sin(a) * r * .5f - (6f + 92f * high) * s * Lift - (40f + 120f * pace) * t + 60f * t * t);
+            }
+            var at = At(age);
+            Spark(at, (at - At(age - .012f)) / .012f, .7f + 1.1f * Unit(p.Seed, i, 5), 1f - .72f * x, 1f - x * x, p.At.Y + 60f);
+        }
+        int smokes = p.Nova ? 11 : p.Thin ? 0 : 9;   // 나타날 때는 당기는 자세를 가리지 않는다
+        for (int i = 0; i < smokes; i++)
+        {
+            float x = age / (.55f + .65f * Unit(p.Seed, i, 10));
+            if (x >= 1f) continue;
+            float grow = 1f - MathF.Exp(-4f * x), turn = MathF.Tau * Unit(p.Seed, i, 11), high = (i + .5f) / smokes;
+            float r = (p.Nova ? 74f : 20f) * grow * (.4f + .6f * Unit(p.Seed, i, 12)) * s;
+            var at = core + new Vector2(MathF.Cos(turn) * r, MathF.Sin(turn) * r * .5f - (p.Nova ? 18f + 34f * high : 12f + 82f * high) * s * Lift - 26f * x);
+            Smoke(at, (15f + 23f * grow + (p.Nova ? 12f : 0f)) * s, x, Unit(p.Seed, i, 13), .78f * Smooth(x / .10f) * (1f - x) * (1f - x) * 1.25f, MathF.Exp(-age * 6.5f), 0f, p.At.Y + 40f);
+        }
+    }
+
+    // 광란에 들기 전, 사방의 불티가 몸으로 빨려 든다.
+    private void Gather(Vector2 at, float s, float u, float seed, WorldFrame f)
+    {
+        var chest = at - new Vector2(0f, 58f * s * Lift);
+        f.ShortLights.Add(new PointLight(at, 120f + 80f * u, new Rgb(255, 120, 42), .25f + .9f * u * u, 50f));
+        for (int i = 0; i < 90; i++)
+        {
+            float phase = Unit(seed, i, 20) + u * (1.5f + 1.4f * u);
+            float x = phase - MathF.Floor(phase), born = u - x * .32f;
+            if (born < 0f || u > .97f) continue;
+            float turn = MathF.Tau * Unit(seed, i, 21 + (int)phase), far = 70f + 95f * Unit(seed, i, 22);
+            Vector2 At(float v)
+            {
+                float r = far * (1f - v) * (1f - v), a = turn + 1.6f * v * v;
+                return chest + new Vector2(MathF.Cos(a) * r, MathF.Sin(a) * r * .62f + 20f * (1f - v));
+            }
+            var p = At(x);
+            Spark(p, (p - At(x - .02f)) / .05f, .6f + .9f * Unit(seed, i, 23), .30f + .62f * x, Smooth(x * 4f) * (.35f + .65f * u), at.Y + 30f, .03f);
+        }
+    }
+
+    // 불덩이가 된 몸이 다음 자리로 건너간다. 화면 밖에서 갑자기 나타나지 않게 길을 보여 준다. low·high 는 떠날 때와 닿을 때의 높이.
+    private void Comet(Vector2 from, Vector2 to, float s, float u, float seed, float low, float high, WorldFrame f)
+    {
+        float floorY = MathF.Max(from.Y, to.Y) + 60f;
+        Vector2 At(float v)
+        {
+            float e = Smooth(v);
+            return Vector2.Lerp(from, to, e) - new Vector2(0f, (low + (high - low) * e + 34f * MathF.Sin(MathF.PI * v)) * Lift);
+        }
+        const int steps = 14;
+        Span<Vector2> path = stackalloc Vector2[steps];
+        float tail = MathF.Min(.42f, u);
+        for (int i = 0; i < steps; i++) path[i] = At(u - tail * i / (steps - 1));
+        float power = Smooth(u / .14f);
+        Ribbon(path, 15f * s, seed, power, floorY);
+        var ground = Vector2.Lerp(from, to, Smooth(u));
+        f.ShortLights.Add(new PointLight(ground, 150f, new Rgb(255, 128, 46), .55f * power, 90f));
+        // 지나온 길에서 떨어지는 불티
+        for (int i = 0; i < 46; i++)
+        {
+            float born = Unit(seed, i, 30) * .96f, age = (u - born) * .5f;
+            if (age < 0f || age > .42f) continue;
+            var v = new Vector2((Unit(seed, i, 31) - .5f) * 90f, -30f + 60f * Unit(seed, i, 32));
+            var at = At(born) + v * age + new Vector2(0f, 230f * age * age);
+            Spark(at, v + new Vector2(0f, 460f * age), .6f + .9f * Unit(seed, i, 33), .92f - 1.5f * age, 1f - age / .42f, floorY);
+        }
+    }
+
+    // ── 활과 단검의 빛 ────────────────────────────────────────
+
+    /// <summary>광란에 든 정도(0~1). 터지는 순간 옮겨붙어 죽을 때까지 꺼지지 않는다.</summary>
+    public static float Rage(Enemy e, PatternAbility? pattern) =>
+        e.PhaseIdx == 0 ? 0f : pattern?.Def.Id == "frenzy" && e.Action.Stage == 0 ? .6f * Math.Clamp(e.Action.T / (pattern.Def.Telegraph?.Time ?? 1f), 0f, 1f) : 1f;
+
+    // 활을 당긴 정도. 놓으면 금세 가시고, 잇달아 쏘는 동안에는 발마다 다시 차오른다.
+    private static float Pull(World w, Enemy e, PatternAbility? pattern, float lag)
+    {
+        ref readonly var a = ref e.Action;
+        if (pattern is null || !a.Active || pattern.Actions is [CinderDrop] or [Summon, ..] || pattern.Def.Id == "frenzy" || a.Stage == RetreatShot.EscapeStage) return 0f;
+        if (BossWarningArt.Drawing(new(w, e), pattern, out float drawn)) return drawn;
+        if (a.Stage == 0) return Math.Clamp((a.T - lag) / MathF.Max(.05f, pattern.Def.Telegraph?.Time ?? .5f), 0f, 1f);
+        if (a.ActionIndex < 0 || pattern.Actions is [.., CinderSnipe] && a.Sub != CinderSnipe.Loosed) return 0f;
+        if (pattern.Actions[0] is Barrage { Params.Waves: > 1 } rapid && BossWarningArt.NextWave(rapid, w.Tick, a, out float next) > 0) return .45f + .55f * next;
+        return MathF.Exp(-MathF.Max(0f, (w.Tick - a.BeginTick) * World.Dt - lag) * 7f);
+    }
+
+    private void Arm(Enemy e, PatternAbility? pattern, float interpolation, WorldFrame f)
+    {
+        var w = f.World;
+        float lag = (1f - interpolation) * World.Dt, warning = pattern?.Def.Telegraph?.Time ?? 0f;
+        var foot = Vector2.Lerp(e.PrevPos, e.Pos, interpolation);
+        float seen = e.Life == LifeState.Emerging ? 0f : IsellaBody.Solid(e, warning) * (f.Fog ? FogMath.EnemyAlpha(w, e, f.StageTick, f.HeroDraw, foot) : 1f);
+        if (seen < .05f) return;
+        float rage = Rage(e, pattern), pull = Pull(w, e, pattern, lag), seed = StableHash.ToUnit(e.Id.Key), s = e.Def.Scale;
+        float level = MathF.Min(1f, .52f * rage + (.62f + .1f * rage) * pull * pull) * seen;
+        int frame = IsellaBody.Frame(e, pattern, w.Tick - 1);
+        var body = foot - new Vector2(0f, IsellaBody.Height(e, warning));
+        // 몸 뒤로 넘어간 쪽은 옅어진다.
+        Vector2 At(IsellaBody.Spot spot, out float front)
+        {
+            var at = body + IsellaBody.Offset(e, frame, spot, out float ahead);
+            front = Math.Clamp(1f + (ahead + 1f) / 11f, .12f, 1f);
+            return at;
+        }
+        var high = At(IsellaBody.Spot.High, out float highFront);
+        var low = At(IsellaBody.Spot.Low, out float lowFront);
+        var grip = At(IsellaBody.Spot.Grip, out float gripFront);
+        var blade = At(IsellaBody.Spot.Blade, out float bladeFront);
+        var eye = At(IsellaBody.Spot.Face, out float eyeFront) - new Vector2(0f, 2f * s);
+        float floorY = foot.Y + 6f;
+        if (rage > 0f)
+        {
+            var trace = _traces.Find(t => t.Id == e.Id);
+            if (trace is null) _traces.Add(trace = new Trace { Id = e.Id, Tick = int.MinValue / 2 });
+            trace.Push(f.StageTick, high, low, eye);
+            bool stabbing = pattern?.Actions is [CinderDrop] && e.Action is { Stage: 1, Sub: CinderDrop.Dropping };
+            Ribbon(trace.High, 8f * s, seed, .85f * rage * seen * highFront, floorY);
+            Ribbon(trace.Low, 8f * s, seed + .37f, .85f * rage * seen * lowFront, floorY);
+            if (stabbing)
+            {
+                // 휘두른 호를 따라 남고, 다음 장으로 넘어가기 전까지 꼬리부터 칼끝으로 거두어진다.
+                float held = Math.Clamp((e.Action.T - lag) / F - (frame - IsellaBody.Drop.Start), 0f, 1f), back = MathF.Min(1.9f - held, IsellaBody.SwingReach(frame, 2));
+                if (back > .05f)
+                {
+                    Span<Vector2> arc = stackalloc Vector2[18];
+                    for (int i = 0; i < arc.Length; i++) arc[i] = body + IsellaBody.Swing(e, frame, back * i / (arc.Length - 1) * .9999f);
+                    Ribbon(arc, 8f * s, seed + .71f, rage * seen * bladeFront, floorY);
+                }
+            }
+            if (eyeFront > .9f)
+            {
+                Ribbon(trace.Eye, 4.5f * s, seed + .53f, .9f * rage * seen, floorY);
+                // 두 불티를 맞대어 양끝이 가늘어지는 눈매로 만든다.
+                Spark(eye - new Vector2(1.1f * s, 0f), new Vector2(-46f, 9f), .8f * s, .92f, .62f * rage * seen, floorY);
+                Spark(eye + new Vector2(1.1f * s, 0f), new Vector2(46f, -9f), .8f * s, .92f, .62f * rage * seen, floorY);
+            }
+            if (stabbing) Beam(At(IsellaBody.Spot.Hand, out _), blade, blade, seed + .2f, rage * seen, bladeFront, bladeFront, bladeFront, 2f, floorY);
+        }
+        if (level < .03f) return;
+        Beam(high, grip, low, seed, level, highFront, gripFront, lowFront, 0f, floorY);
+        float taut = MathF.Max(.55f * rage, pull) * seen;
+        if (taut > .05f)
+        {
+            var nock = At(IsellaBody.Spot.Nock, out float nockFront);
+            Beam(high, nock, nock, seed + .1f, taut, highFront, nockFront, nockFront, 1f, floorY);
+            Beam(low, nock, nock, seed + .6f, taut, lowFront, nockFront, nockFront, 1f, floorY);
+        }
+        f.ShortLights.Add(new PointLight(foot + new Vector2(grip.X - foot.X, 4f), 120f + 90f * level, new Rgb(255, 128, 46), .95f * level * (.92f + .08f * MathF.Sin(_time * 19f)), 52f));
+        // 활대에서 떨어져 나오는 불티
+        var bend = 2f * grip - (high + low) * .5f;
+        Vector2 Along(float u) => (1f - u) * (1f - u) * high + 2f * u * (1f - u) * bend + u * u * low;
+        int motes = (int)(8f + 14f * level);
+        for (int i = 0; i < motes; i++)
+        {
+            float phase = _time * (1.3f + 1.1f * Unit(seed, i, 200)) + Unit(seed, i, 201), x = phase - MathF.Floor(phase), u = Unit(seed, i, 202 + (int)MathF.Floor(phase) % 512);
+            var at = Along(u) + new Vector2((Unit(seed, i, 203) - .5f) * 30f * x + 4f * MathF.Sin(phase * 5f), 6f * x - 30f * x * x);
+            Spark(at, new Vector2((Unit(seed, i, 203) - .5f) * 60f, 14f - 80f * x), .5f + .8f * Unit(seed, i, 204), 1f - .62f * x, level * (1f - x) * (u < .5f ? highFront : lowFront), floorY);
+        }
+        if (pull < .25f || e.Action.Stage == 1 && pattern?.Actions is not [.., CinderSnipe]) return;
+        // 당기는 동안 둘레의 불티가 화살촉으로 모여든다.
+        var tip = At(IsellaBody.Spot.Tip, out float tipFront);
+        float gather = (pull - .25f) / .75f;
+        for (int i = 0; i < 26; i++)
+        {
+            float phase = _time * (1.7f + .9f * Unit(seed, i, 210)) + Unit(seed, i, 211), x = phase - MathF.Floor(phase);
+            float turn = MathF.Tau * Unit(seed, i, 212 + (int)MathF.Floor(phase) % 512), far = (26f + 40f * Unit(seed, i, 213)) * s;
+            Vector2 In(float v) => tip + new Vector2(MathF.Cos(turn + 1.9f * v), MathF.Sin(turn + 1.9f * v) * .8f) * (far * (1f - v) * (1f - v));
+            var at = In(x);
+            Spark(at, (at - In(x - .03f)) / .06f, .5f + .8f * Unit(seed, i, 214), .45f + .55f * x, Smooth(x * 4f) * gather * seen * tipFront, floorY, .03f);
+        }
+        f.ShortLights.Add(new PointLight(foot + new Vector2(tip.X - foot.X, 6f), 90f + 90f * gather, new Rgb(255, 146, 60), 1.1f * gather * gather * seen, 56f));
+    }
+
+    // 달아오른 무기의 선. kind 0 = 활대(가운데를 지나 휜다), 1 = 시위, 2 = 칼날.
+    private void Beam(Vector2 from, Vector2 mid, Vector2 to, float seed, float level, float a0, float a1, float a2, float kind, float floorY)
+    {
+        bool arc = kind == 0f;
+        int steps = arc ? 16 : 2;
+        var bend = 2f * mid - (from + to) * .5f;
+        float half = arc ? 26f : kind == 1f ? 12f : 18f, length = arc ? Vector2.Distance(from, mid) + Vector2.Distance(mid, to) : Vector2.Distance(from, to);
+        if (length < 3f) return;
+        XnaVector4 b = new(floorY, level, kind, 0f);
+        Vector2 At(float u) => arc ? (1f - u) * (1f - u) * from + 2f * u * (1f - u) * bend + u * u * to : Vector2.Lerp(from, to, u);
+        // 끝이 잘려 보이지 않게 조금 더 뻗는다.
+        float spare = arc ? .05f : 0f;
+        for (int i = 0; i <= steps; i++)
+        {
+            float u = -spare + (1f + 2f * spare) * i / steps;
+            var dir = MathX.NormalizeOr(At(u + .02f) - At(u - .02f), new Vector2(0f, 1f));
+            var side = new Vector2(-dir.Y, dir.X) * half;
+            XnaVector4 c = new(arc ? u < .5f ? a0 + (a1 - a0) * Math.Clamp(u * 2f, 0f, 1f) : a1 + (a2 - a1) * Math.Clamp(u * 2f - 1f, 0f, 1f) : a0 + (a2 - a0) * u, 0f, 0f, 0f);
+            int l = _limb.Add(new Vertex(At(u) - side, new(u, -half, length, seed), b, c)), r = _limb.Add(new Vertex(At(u) + side, new(u, half, length, seed), b, c));
+            if (i > 0) _limb.Quad(l - 2, r - 2, l, r);
+        }
+    }
+
+    // ── 불비와 저격이 지나간 길 ─────────────────────────────────
+
+    // 저격선. 조준을 멈추는 순간(진행률 .8) 길 전체가 한 번 번쩍인다.
+    private void Lane(Enemy e, WorldFrame f)
+    {
+        _marks.Clear();
+        BossWarningArt.Collect(f.World, e, _marks);
+        float fade = f.Fog ? FogMath.EnemyAlpha(f.World, e, f.StageTick, f.HeroDraw, e.Pos) : 1f;
+        foreach (var m in _marks)
+        {
+            if (m.Kind != BossMarkKind.Lance) continue;
+            float length = Vector2.Distance(m.From, m.To), half = m.Size * 1.35f, flash = m.Progress < .8f ? 0f : MathF.Exp(-(m.Progress - .8f) * 16f);
+            var dir = (m.To - m.From) / MathF.Max(1f, length);
+            var side = new Vector2(-dir.Y, dir.X) * half;
+            XnaVector4 b = new(length, m.Size, fade * Smooth(m.Progress / .10f), flash);
+            int Corner(float along, float v) => _lane.Add(new Vertex(m.From + dir * along + side * v, new(along, v * half, m.Progress, StableHash.ToUnit(e.Id.Key)), b, default));
+            _lane.Quad(Corner(-6f, -1f), Corner(-6f, 1f), Corner(length + 6f, -1f), Corner(length + 6f, 1f));
+        }
+    }
+
+    // 하늘로 겨눈 활에서 화살이 갈라져 치솟는다.
+    private void Launch(Enemy e, Vector2 at, float since, int count, WorldFrame f)
+    {
+        if (since is < 0f or > .5f) return;
+        float seed = StableHash.ToUnit(StableHash.Of(e.Id.Key, (uint)e.Action.BeginTick, 11u)), glow = MathF.Exp(-since * 13f);
+        var tip = at + IsellaBody.Offset(e, IsellaBody.Rain.At(0f), IsellaBody.Spot.Tip);
+        if (glow > .03f) f.ShortLights.Add(new PointLight(at, 210f, new Rgb(255, 140, 54), 1.5f * glow, 110f));
+        Span<Vector2> path = stackalloc Vector2[8];
+        for (int i = 0; i < count; i++)
+        {
+            float t = since - .010f * i, lean = (i - (count - 1) * .5f) / MathF.Max(1, count - 1) * .62f + .10f * (Unit(seed, i, 0) - .5f);
+            if (t <= 0f) continue;
+            var dir = new Vector2(MathF.Sin(lean) + e.Action.Dir.X * .16f, -MathF.Cos(lean));
+            for (int k = 0; k < path.Length; k++) path[k] = tip + dir * (1350f * MathF.Max(0f, t - .0145f * k));
+            Ribbon(path, 6.5f, Unit(seed, i, 1), Smooth(t / .02f) * Smooth((.5f - t) / .12f), at.Y + 60f);
+        }
+        for (int i = 0; i < 40; i++)
+        {
+            float life = .14f + .34f * Unit(seed, i, 2);
+            if (since > life) continue;
+            float turn = -MathF.PI * .5f + (Unit(seed, i, 3) - .5f) * 2.3f, pace = 90f + 420f * Unit(seed, i, 4);
+            var vel = MathX.FromAngle(turn) * pace;
+            float ebb = MathF.Exp(-5f * since);
+            Spark(tip + vel * (1f - ebb) / 5f + new Vector2(0f, 190f * since * since), vel * ebb + new Vector2(0f, 380f * since), .6f + .9f * Unit(seed, i, 5), 1.02f - .7f * since / life, 1f, at.Y + 60f);
+        }
+    }
+
+    private void Emit(Pit p, WorldFrame f)
+    {
+        float t = MathF.Min(_time - p.Burst, p.Popped ? 100f : -.0005f), ebb = p.Live || p.Popped ? 1f : Math.Clamp(1f - (_time - p.Seen) / .25f, 0f, 1f);
+        if (p.Popped) t = MathF.Max(0f, t);
+        float floorY = p.At.Y + 14f, open, heat, fade = ebb;
+        bool arrow = p.Planted >= 0f;
+        if (t < 0f)
+        {
+            float u = arrow ? (t + p.Planted) / p.Planted : 1f + t / p.Duration;
+            if (arrow) Descend(p, t + p.Planted, u, ebb, floorY, f);
+            // 꽂힌 자리에서 금이 달려 나가고, 터지기 직전에 끝까지 벌어지며 희게 달아오른다.
+            open = u <= 0f ? 0f : arrow ? .62f * (1f - MathF.Exp(-(t + p.Planted) * 16f)) + .38f * u * u : Smooth(u);
+            heat = u <= 0f ? 0f : .42f + .58f * u * u;
+            float omen = Smooth((p.Duration + t) / .18f) * ebb;
+            // 바닥의 가장자리를 따라 재가 피어오른다.
+            for (int i = 0; i < 16; i++)
+            {
+                float phase = _time * (1.1f + .7f * Unit(p.Seed, i, 0)) + Unit(p.Seed, i, 1), x = phase - MathF.Floor(phase);
+                float turn = MathF.Tau * Unit(p.Seed, i, 2 + 40 * (int)MathF.Floor(phase)), far = p.Radius * (.80f + .18f * Unit(p.Seed, i, 3));
+                var at = p.At + new Vector2(MathF.Cos(turn + .35f * x), MathF.Sin(turn + .35f * x)) * far - new Vector2(0f, 24f * x);
+                Spark(at, new Vector2(-MathF.Sin(turn) * 22f, MathF.Cos(turn) * 22f - 24f), .7f + .7f * Unit(p.Seed, i, 4), .78f - .45f * x, omen * MathF.Sin(MathF.PI * x), at.Y + 30f);
+            }
+            if (heat > 0f) f.ShortLights.Add(new PointLight(p.At, p.Radius * 1.7f, new Rgb(255, 112, 36), (arrow ? .85f : .45f) * heat * heat * ebb, 12f));
+        }
+        else
+        {
+            (open, heat) = (1.15f, MathF.Exp(-t * 2.5f));
+            fade = Smooth((ScorchLife - t) / 1.2f);
+            Erupt(p, t, floorY, f);
+        }
+        if (open <= .01f || fade <= .01f) return;
+        XnaVector4 b = new(heat, fade, t < 0f ? 0f : Smooth(t / .05f), p.Radius);
+        int Corner(float u, float v) => _scorch.Add(new Vertex(p.At + new Vector2(u, v) * p.Radius * 1.25f, new(u * 1.25f, v * 1.25f, open, p.Seed), b, default));
+        _scorch.Quad(Corner(-1f, -1f), Corner(-1f, 1f), Corner(1f, -1f), Corner(1f, 1f));
+    }
+
+    // 불꼬리를 끌고 내리꽂혀, 박힌 채로 타오른다.
+    private void Descend(Pit p, float landed, float u, float ebb, float floorY, WorldFrame f)
+    {
+        if (landed < -AshRainArt.Flight) return;
+        Span<Vector2> path = stackalloc Vector2[9];
+        float left = MathF.Max(0f, -landed), reach = landed < 0f ? .150f : .150f * MathF.Exp(-landed * 15f);
+        for (int i = 0; i < path.Length; i++)
+        {
+            var foot = AshRainArt.Path(p.At, p.Seed, left + .004f + reach * i / (path.Length - 1), out float lift);
+            path[i] = foot - new Vector2(0f, lift);
+        }
+        Ribbon(path, 11f, p.Seed, Smooth((AshRainArt.Flight + landed) / .05f) * (landed < 0f ? 1f : MathF.Exp(-landed * 12f)) * ebb, floorY + 30f);
+        if (landed < 0f) return;
+        float glow = MathF.Exp(-landed * 15f);
+        if (glow > .03f) f.ShortLights.Add(new PointLight(p.At, 130f, new Rgb(255, 150, 62), 1.3f * glow, 10f));
+        for (int i = 0; i < 20; i++)
+        {
+            float life = .12f + .24f * Unit(p.Seed, i, 10);
+            if (landed > life) continue;
+            float turn = MathF.Tau * Unit(p.Seed, i, 11), pace = 60f + 230f * Unit(p.Seed, i, 12), up = 90f + 210f * Unit(p.Seed, i, 13), drag = (1f - MathF.Exp(-5f * landed)) / 5f;
+            var run = new Vector2(MathF.Cos(turn), MathF.Sin(turn) * .5f) * pace;
+            Spark(p.At + run * drag - new Vector2(0f, MathF.Max(0f, up * landed - 420f * landed * landed)), run * MathF.Exp(-5f * landed) - new Vector2(0f, up - 840f * landed), .6f + .7f * Unit(p.Seed, i, 14), 1f - .6f * landed / life, ebb, floorY + 20f);
+        }
+        for (int i = 0; i < 5; i++)
+        {
+            float x = landed / (.34f + .22f * Unit(p.Seed, i, 15));
+            if (x >= 1f) continue;
+            float turn = MathF.Tau * (i + Unit(p.Seed, i, 16)) / 5f, r = 6f + 26f * (1f - MathF.Exp(-4f * x));
+            Smoke(p.At + new Vector2(MathF.Cos(turn) * r, MathF.Sin(turn) * r * .5f - 4f - 8f * x), 8f + 11f * x, x, Unit(p.Seed, i, 17), .5f * Smooth(x / .1f) * (1f - x) * ebb, 0f, .9f, floorY + 20f, .7f);
+        }
+        // 박힌 화살을 타고 오르는 불. 터질 때가 가까울수록 세차다.
+        for (int i = 0; i < 12; i++)
+        {
+            float phase = landed * (2.4f + 1.8f * Unit(p.Seed, i, 18)) + Unit(p.Seed, i, 19), x = phase - MathF.Floor(phase);
+            if (phase - x < 1f && landed < .04f) continue;
+            float sway = (Unit(p.Seed, i, 20) - .5f) * 16f;
+            Spark(p.At + new Vector2(sway * (.4f + x), -4f - (26f + 40f * u) * x), new Vector2(sway * .6f, -110f - 90f * u), .7f + .8f * Unit(p.Seed, i, 21), .98f - .5f * x, ebb * (1f - x) * (.35f + .65f * u), floorY + 20f);
+        }
+    }
+
+    // 바닥이 터져 오른다. 불길이 먼저 솟고, 불붙은 돌조각이 꼬리를 끌며 튀고, 늦게 검은 연기가 남는다.
+    private void Erupt(Pit p, float t, float floorY, WorldFrame f)
+    {
+        float r = p.Radius, flash = MathF.Exp(-t * 8f);
+        if (flash > .02f) f.ShortLights.Add(new PointLight(p.At, r * 3.6f, new Rgb(255, 146, 58), 1.7f * flash, 34f));
+        if (t < BlastLife)
+        {
+            XnaVector4 b = new(floorY + 24f, 0f, 0f, 0f);
+            const float left = 1.75f, top = 2.75f, low = 1.0f;
+            int Corner(float u, float v) => _blast.Add(new Vertex(p.At + new Vector2(u, v) * r, new(u, v, t, p.Seed), b, default));
+            _blast.Quad(Corner(-left, -top), Corner(-left, low), Corner(left, -top), Corner(left, low));
+        }
+        Span<Vector2> path = stackalloc Vector2[7];
+        for (int i = 0; i < 9; i++)
+        {
+            float life = .34f + .34f * Unit(p.Seed, i, 30);
+            if (t > life) continue;
+            float turn = MathF.Tau * (i + .8f * Unit(p.Seed, i, 31)) / 9f, pace = r * (1.3f + 2.1f * Unit(p.Seed, i, 32)), up = 190f + 210f * Unit(p.Seed, i, 33);
+            var run = new Vector2(MathF.Cos(turn), MathF.Sin(turn) * .5f) * pace;
+            for (int k = 0; k < path.Length; k++)
+            {
+                float s = MathF.Max(0f, t - .017f * k);
+                path[k] = p.At + run * s - new Vector2(0f, 6f + MathF.Max(0f, up * s - 480f * s * s));
+            }
+            Ribbon(path, 4.2f + 3.6f * Unit(p.Seed, i, 34), Unit(p.Seed, i, 35), 1.1f * Smooth((life - t) / (life * .6f)), floorY + 60f);
+        }
+        for (int i = 0; i < 52; i++)
+        {
+            float life = .24f + .62f * Unit(p.Seed, i, 40);
+            if (t > life) continue;
+            float turn = MathF.Tau * Unit(p.Seed, i, 41), pace = r * (.8f + 5.6f * Unit(p.Seed, i, 42) * Unit(p.Seed, i, 43)), up = 70f + 330f * Unit(p.Seed, i, 44), ebb = MathF.Exp(-3f * t), drag = (1f - ebb) / 3f;
+            var run = new Vector2(MathF.Cos(turn), MathF.Sin(turn) * .5f) * pace;
+            Spark(p.At + run * drag - new Vector2(0f, 8f + MathF.Max(-8f, up * drag - 210f * t * t)), run * ebb - new Vector2(0f, up * ebb - 420f * t), .7f + 1.1f * Unit(p.Seed, i, 45), 1.04f - .8f * t / life, 1f - MathF.Pow(t / life, 3f), floorY + 60f);
+        }
+        for (int i = 0; i < 8; i++)
+        {
+            bool dust = i >= 5;
+            float x = (t - (dust ? 0f : .09f + .10f * Unit(p.Seed, i, 50))) / ((dust ? .5f : .75f) + .5f * Unit(p.Seed, i, 51));
+            if (x is <= 0f or >= 1f) continue;
+            float grow = 1f - MathF.Exp(-3.6f * x), turn = MathF.Tau * Unit(p.Seed, i, 52);
+            var at = dust ? p.At + new Vector2(MathF.Cos(turn), MathF.Sin(turn) * .5f) * (r * (.25f + .85f * grow)) - new Vector2(0f, 6f + 8f * x)
+                : p.At + new Vector2((Unit(p.Seed, i, 53) - .5f) * r * (.7f + .7f * grow), -r * (.25f + (.5f + .9f * Unit(p.Seed, i, 54)) * grow) - 22f * x);
+            Smoke(at, r * (dust ? .22f + .26f * grow : .26f + .34f * grow), x, Unit(p.Seed, i, 55), (dust ? .36f : .50f) * Smooth(x / .12f) * (1f - x) * (1f - x), dust ? 0f : .95f * MathF.Exp(-t * 5f), dust ? .85f : 0f, floorY + 40f, dust ? .7f : 1f);
+        }
+        // 식어 가는 자리에서 오르는 잔불
+        for (int i = 0; i < 12; i++)
+        {
+            float born = .25f + 1.3f * Unit(p.Seed, i, 60), x = (t - born) / (.5f + .5f * Unit(p.Seed, i, 61));
+            if (x is <= 0f or >= 1f) continue;
+            float turn = MathF.Tau * Unit(p.Seed, i, 62), far = r * .7f * Unit(p.Seed, i, 63), sway = 9f * MathF.Sin(x * 5f + i);
+            Spark(p.At + new Vector2(MathF.Cos(turn) * far + sway, MathF.Sin(turn) * far * .6f - 46f * x), new Vector2(sway, -50f), .6f + .6f * Unit(p.Seed, i, 64), .80f - .5f * x, MathF.Sin(MathF.PI * x), floorY + 30f);
+        }
+        if (t >= .36f) return;
+        float wide = r * 1.9f, power = 1.9f * MathF.Exp(-t * 6f);
+        int Edge(float u, float v) => _blastBend.Add(new Vertex(p.At + new Vector2(u, v * .5f) * wide, new(u, v, t, power), default, default));
+        _blastBend.Quad(Edge(-1f, -1f), Edge(-1f, 1f), Edge(1f, -1f), Edge(1f, 1f));
+    }
+
+    // ── 난타 ─────────────────────────────────────────────────
+
+    private void Emit(Flurry s, WorldFrame f)
+    {
+        float since = _time - s.Burst, t = since < 0f ? since * s.Pace : since;   // 터지기 전은 그림의 시계로 잰다
+        bool gone = !s.Popped && since > 0f;
+        float ebb = s.Live || s.Popped ? 1f : Math.Clamp(1f - (_time - s.Seen) / .25f, 0f, 1f);
+        if (gone) since = -.001f;
+        Fall(s, t, f);
+        float front = MathF.Max(s.At.Y, s.Point.Y) + 6f;
+        float charge = MathF.Pow(Math.Clamp(1f + t / (5.1f * F), 0f, 1f), 1.6f);
+        for (int cut = 0; cut < IsellaBody.Cuts; cut++) Slash(s, cut, t, since, charge, ebb, front, f);
+        if (s.Popped) Burst(s, since, f);
+    }
+
+    private Vector2 Mark(Flurry s, int cut, float along, out Vector2 floor)
+    {
+        var at = IsellaBody.Project(IsellaBody.CutPoint(cut, along), s.Facing, s.Scale, out floor);
+        floor += s.At;
+        return s.At + at;
+    }
+
+    private void Slash(Flurry s, int cut, float t, float since, float charge, float ebb, float floorY, WorldFrame f)
+    {
+        const float swing = .066f;
+        float passed = t - IsellaBody.CutTimes[cut] + swing * .5f;   // 칼이 이 자국을 긋기 시작한 뒤(그림의 시계)
+        float popped = since < 0f ? -1f : since - cut * Ripple;
+        if (passed <= 0f || since > ScarLife) return;
+        float length = 0f, floorLength = 0f;
+        for (int i = 0; i <= Along; i++)
+        {
+            _line[i] = Mark(s, cut, (float)i / Along, out var floor);
+            if (i > 0) (length, floorLength) = (length + Vector2.Distance(_line[i - 1], _line[i]), floorLength + Vector2.Distance(floor, _floorLast));
+            _floorLast = floor;
+        }
+        float seed = Unit(s.Seed, cut, 40);
+        if (popped < BurstLife + .1f)
+        {
+            var heart = s.At + IsellaBody.Project(IsellaBody.CutHeart(cut), s.Facing, s.Scale, out _);
+            var chord = _line[Along] - _line[0];
+            var bulge = _line[Along / 2] - heart;
+            float side = chord.X * bulge.Y - chord.Y * bulge.X > 0f ? 1f : -1f;
+            for (int i = 0; i <= Along; i++)
+            {
+                float u = (float)i / Along, age = (passed - u * swing) / s.Pace;
+                var dir = MathX.NormalizeOr(_line[Math.Min(i + 1, Along)] - _line[Math.Max(i - 1, 0)], chord);
+                var inward = new Vector2(dir.Y, -dir.X) * side;
+                for (int k = 0; k <= Across; k++)
+                {
+                    float d = -Outside + (Outside + Inside) * k / Across;
+                    var v = new Vertex(_line[i] + inward * d, new(u, d, length, seed), new(floorY, age, popped, charge), new(inward.X, inward.Y, ebb, 0f));
+                    int at = _cut.Add(v), bend = _cutBend.Add(v);
+                    if (i == 0 || k == 0) continue;
+                    const int row = Across + 1;
+                    _cut.Quad(at - row - 1, at - 1, at - row, at);
+                    _cutBend.Quad(bend - row - 1, bend - 1, bend - row, bend);
+                }
+            }
+        }
+        // 칼끝에서 튀는 불티. 긋는 쪽으로 날아간다.
+        for (int i = 0; i < 13; i++)
+        {
+            float u = .15f + .8f * Unit(s.Seed, i, 50 + cut), age = (passed - u * swing) / s.Pace, life = .12f + .26f * Unit(s.Seed, i, 60 + cut);
+            if (age < 0f || age > life) continue;
+            var from = Mark(s, cut, u, out _);
+            var dir = MathX.NormalizeOr(Mark(s, cut, MathF.Min(1f, u + .05f), out _) - from, new Vector2(1f, 0f));
+            var vel = dir * (150f + 330f * Unit(s.Seed, i, 70 + cut)) + new Vector2(0f, -70f * Unit(s.Seed, i, 80 + cut));
+            var at = from + vel * age * (1f - .9f * age) + new Vector2(0f, 330f * age * age);
+            Spark(at, vel * (1f - 1.8f * age) + new Vector2(0f, 660f * age), .6f + .8f * Unit(s.Seed, i, 90 + cut), 1f - .6f * age / life, ebb, floorY + 40f);
+        }
+        if (popped < 0f)
+        {
+            float flash = passed < .10f ? MathF.Exp(-passed / .03f) : 0f, held = .16f + .5f * charge;
+            _ = Mark(s, cut, .5f, out var under);
+            float power = (.7f * flash + (cut % 2 == 0 ? held * .5f : 0f)) * ebb;
+            if (power > .03f) f.ShortLights.Add(new PointLight(under, 120f, new Rgb(255, 128, 46), power, 60f));
+            return;
+        }
+        // 바닥에 새겨진 탄 금. 셋만 남겨 어지럽지 않게 한다.
+        if (cut % 2 != 0) return;
+        float hot = MathF.Exp(-popped * 2.3f), fade = Smooth((ScarLife - popped) / 1.1f);
+        for (int i = 0; i <= Along; i++)
+        {
+            float u = (float)i / Along;
+            _ = Mark(s, cut, u, out var here);
+            _ = Mark(s, cut, MathF.Min(1f, u + .02f), out var ahead);
+            _ = Mark(s, cut, MathF.Max(0f, u - .02f), out var behind);
+            var dir = MathX.NormalizeOr(ahead - behind, new Vector2(1f, 0f));
+            var side = new Vector2(-dir.Y, dir.X * .6f) * 20f;
+            XnaVector4 b = new(0f, 0f, popped, hot), c = new(0f, 0f, fade, 0f);
+            int l = _scar.Add(new Vertex(here - side, new(u, -20f, floorLength, seed), b, c)), r = _scar.Add(new Vertex(here + side, new(u, 20f, floorLength, seed), b, c));
+            if (i > 0) _scar.Quad(l - 2, r - 2, l, r);
+        }
+    }
+
+    private Vector2 _floorLast;
+
+    // 불꼬리를 끌고 떨어져 바닥을 찧는다.
+    private void Fall(Flurry s, float t, WorldFrame f)
+    {
+        float falling = t + IsellaBody.Lead, landed = (falling - IsellaBody.Land) / s.Pace;
+        if (falling < 0f || landed > .9f) return;
+        float height = IsellaBody.DropHeight(t) * s.Scale, top = IsellaBody.DropHeight(-IsellaBody.Lead) * s.Scale;
+        const int steps = 10;
+        Span<Vector2> path = stackalloc Vector2[steps];
+        float strength = landed < 0f ? Smooth(falling / (.7f * F)) : MathF.Exp(-landed * 13f);
+        float reach = MathF.Max(24f, MathF.Min(120f * s.Scale, top - height + 26f * s.Scale)) * (landed < 0f ? 1f : MathF.Exp(-landed * 5f));
+        for (int i = 0; i < steps; i++)
+        {
+            float u = (float)i / (steps - 1);
+            // 곧은 기둥이 아니라 뒤로 휘어 흩날린다.
+            float sway = MathF.Sin(u * 2.6f + s.Seed * 6f) * 15f * u * s.Scale;
+            path[i] = s.At + new Vector2(-s.Facing.X * 26f * u * s.Scale + sway, -(height + 40f * s.Scale + reach * u) * Lift);
+        }
+        Ribbon(path, 24f * s.Scale, s.Seed, strength, s.At.Y + 30f);
+        if (landed < 0f)
+        {
+            f.ShortLights.Add(new PointLight(s.At, 170f, new Rgb(255, 128, 46), .9f * strength, 20f + height));
+            return;
+        }
+        float glow = MathF.Exp(-landed * 9f);
+        if (glow > .03f) f.ShortLights.Add(new PointLight(s.At, 160f, new Rgb(255, 128, 46), 1f * glow, 16f));
+        for (int i = 0; i < 34; i++)
+        {
+            float life = .22f + .36f * Unit(s.Seed, i, 100);
+            if (landed > life) continue;
+            float turn = MathF.Tau * Unit(s.Seed, i, 101), pace = 90f + 250f * Unit(s.Seed, i, 102), up = 60f + 150f * Unit(s.Seed, i, 103);
+            float drag = (1f - MathF.Exp(-4f * landed)) / 4f;
+            var at = s.At + new Vector2(MathF.Cos(turn) * pace, MathF.Sin(turn) * pace * .5f) * drag - new Vector2(0f, MathF.Max(0f, up * landed - 330f * landed * landed));
+            Spark(at, new Vector2(MathF.Cos(turn) * pace, MathF.Sin(turn) * pace * .5f) * MathF.Exp(-4f * landed) - new Vector2(0f, up - 660f * landed), .6f + .9f * Unit(s.Seed, i, 104),
+                1f - .75f * landed / life, 1f, s.At.Y + 40f);
+        }
+        for (int i = 0; i < 9; i++)
+        {
+            float x = landed / (.5f + .4f * Unit(s.Seed, i, 110));
+            if (x >= 1f) continue;
+            float turn = MathF.Tau * (i + .6f * Unit(s.Seed, i, 111)) / 9f, r = (10f + 46f * (1f - MathF.Exp(-4.5f * x))) * s.Scale;
+            Smoke(s.At + new Vector2(MathF.Cos(turn) * r, MathF.Sin(turn) * r * .5f - 5f - 12f * x), (10f + 17f * x) * s.Scale, x, Unit(s.Seed, i, 112),
+                .62f * Smooth(x / .08f) * (1f - x) * (1f - x), .5f * MathF.Exp(-landed * 12f), .8f, s.At.Y + 20f, .72f);
+        }
+    }
+
+    // 여섯 자국이 함께 터진다. 불티는 자국을 따라 날아가고, 늦게 검은 재가 오른다.
+    private void Burst(Flurry s, float since, WorldFrame f)
+    {
+        if (since < 0f) return;
+        float flash = MathF.Exp(-since * 8.5f), floorY = MathF.Max(s.At.Y, s.Point.Y) + 60f;
+        if (flash > .02f)
+        {
+            f.ShortLights.Add(new PointLight(s.Point, 270f, new Rgb(255, 150, 62), 2.1f * flash, 46f));
+            f.ShortLights.Add(new PointLight(s.At, 170f, new Rgb(255, 112, 36), 1.0f * flash, 60f));
+        }
+        for (int i = 0; i < 150; i++)
+        {
+            float life = .26f + .62f * Unit(s.Seed, i, 120);
+            int cut = i % IsellaBody.Cuts;
+            float age = since - cut * Ripple;
+            if (age < 0f || age > life) continue;
+            float u = Unit(s.Seed, i, 121);
+            var from = Mark(s, cut, u, out _);
+            var dir = MathX.NormalizeOr(Mark(s, cut, MathF.Min(1f, u + .05f), out _) - from, new Vector2(1f, 0f));
+            var out0 = MathX.NormalizeOr(from - (s.At - new Vector2(0f, 46f * s.Scale)), dir);
+            float pace = Unit(s.Seed, i, 122);
+            var vel = dir * (90f + 420f * pace * pace) * (Unit(s.Seed, i, 123) < .8f ? 1f : -1f) + out0 * (60f + 210f * Unit(s.Seed, i, 124)) - new Vector2(0f, 60f);
+            float ebb = MathF.Exp(-3.1f * age), run = (1f - ebb) / 3.1f;
+            Spark(from + vel * run + new Vector2(0f, 150f * age * age), vel * ebb + new Vector2(0f, 300f * age), .7f + 1.2f * Unit(s.Seed, i, 125),
+                1.02f - .80f * age / life, 1f - MathF.Pow(age / life, 3f), floorY);
+        }
+        for (int i = 0; i < 13; i++)
+        {
+            float x = (since - .05f - .10f * Unit(s.Seed, i, 130)) / (.75f + .7f * Unit(s.Seed, i, 131));
+            if (x is <= 0f or >= 1f) continue;
+            var from = Mark(s, i % IsellaBody.Cuts, .18f + .64f * Unit(s.Seed, i, 132), out _);
+            float grow = 1f - MathF.Exp(-3.2f * x);
+            Smoke(from + new Vector2((Unit(s.Seed, i, 133) - .5f) * 40f * grow, -34f * x), (13f + 27f * grow) * s.Scale, x, Unit(s.Seed, i, 134),
+                .70f * Smooth(x / .12f) * (1f - x) * (1f - x), .9f * MathF.Exp(-since * 5.5f), 0f, floorY);
+        }
+        if (since < .36f)
+        {
+            var center = s.Point - new Vector2(0f, 10f);
+            float reach = s.Radius * 2.1f, power = 3.0f * MathF.Exp(-since * 6f);
+            int Corner(float u, float v) => _blastBend.Add(new Vertex(center + new Vector2(u, v * .5f) * reach, new(u, v, since, power), default, default));
+            _blastBend.Quad(Corner(-1f, -1f), Corner(-1f, 1f), Corner(1f, -1f), Corner(1f, 1f));
+        }
+    }
+
+    // ── 그리기 ────────────────────────────────────────────────
+
+    private void Setup(GraphicsDevice device, Matrix toClip, Texture2D ground, Vector2 camera, Vector2 viewSize, BlendState blend)
+    {
+        var p = _fx.Parameters;
+        p["MatrixTransform"].SetValue(toClip);
+        p["Camera"].SetValue(camera.ToXna());
+        p["ViewSize"].SetValue(viewSize.ToXna());
+        p["GroundTexture"].SetValue(ground);
+        p["Time"].SetValue(_time);
+        device.BlendState = blend;
+        device.DepthStencilState = DepthStencilState.None;
+        device.RasterizerState = RasterizerState.CullNone;
+    }
+
+    /// <summary>선형(HDR) 구간에서 그린다. 밝은 곳은 뒤이은 블룸이 번지게 한다.</summary>
+    public void Draw(GraphicsDevice device, Matrix world, Int2 size, Texture2D? ground, Vector2 camera, Vector2 viewSize)
+    {
+        if (ground is null || !(_scorch.Any || _lane.Any || _scar.Any || _smoke.Any || _blast.Any || _trail.Any || _limb.Any || _cut.Any || _spark.Any)) return;
+        Setup(device, world * Matrix.CreateOrthographicOffCenter(0, size.X, size.Y, 0, 0, -1), ground, camera, viewSize, BlendState.AlphaBlend);
+        _scorch.Draw(device, _fx);
+        _lane.Draw(device, _fx);
+        _scar.Draw(device, _fx);
+        _smoke.Draw(device, _fx);
+        _blast.Draw(device, _fx);
+        _trail.Draw(device, _fx);
+        _limb.Draw(device, _fx);
+        _cut.Draw(device, _fx);
+        _spark.Draw(device, _fx);
+    }
+
+    /// <summary>베인 자리와 폭발 너머로 비치는 것을 비튼다(<see cref="Distortion"/> 의 왜곡 지도).</summary>
+    public bool DrawBend(GraphicsDevice device, Matrix toMap, Texture2D? ground, Vector2 camera, Vector2 viewSize)
+    {
+        if (ground is null || !(_cutBend.Any || _blastBend.Any)) return false;
+        Setup(device, toMap, ground, camera, viewSize, Distortion.Add);
+        _cutBend.Draw(device, _fx);
+        _blastBend.Draw(device, _fx);
+        return true;
+    }
+
+    public void Dispose()
+    {
+        _fx.Dispose();
+        _ownedNoise?.Dispose();
+    }
+}

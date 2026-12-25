@@ -1,0 +1,93 @@
+{
+  "method": "built-in image_gen; C# fixed-anchor registration and direction packing",
+  "work": "G:\\Workspace\\art-previews\\DiabloDefenceRemastered\\hydra-bolt-animation-2026-11-29",
+  "source": {
+    "file": "source/bolt.png",
+    "sha256": "67bbaa07e363f590c7952b91fd0015a03b7cc4e5c82a1cb3048301a4624d6e97"
+  },
+  "palette_reference": {
+    "file": "source/fire-palette.png",
+    "role": "existing own fire palette/material only",
+    "sha256": "665fc7b0201ebd20ee30780799f1e3a2aabee028fbcbe946c8171b657f431b80"
+  },
+  "registration": {
+    "bolt": {
+      "columns": 4,
+      "rows": 4,
+      "frames": 16,
+      "directions": 16,
+      "cell": 192,
+      "span": 128,
+      "source_origin": [
+        0.7,
+        0.5
+      ]
+    }
+  },
+  "directions": 16,
+  "frames": 16,
+  "frame_time": 0.03333333333333333,
+  "loop": true,
+  "outputs": [
+    {
+      "file": "effects/hydra_bolt.json",
+      "sha256": "4214b1ddf3139d1d5abb371d3ea0a14b9e6ea39316bbd7ffb0296d6f376d8b31"
+    },
+    {
+      "file": "effects/hydra_bolt.png",
+      "sha256": "ce3e623ddb78e89701ef47ac2f996811e66ff095c726916a8e52debd52110109"
+    },
+    {
+      "file": "effects/hydra_bolt_p2.png",
+      "sha256": "dbde5356cc25c23296124816f4b3759884aa968597b1d04eaa4362e237611010"
+    },
+    {
+      "file": "remaster/own/effects/hydra_bolt.json",
+      "sha256": "1d6e369988d6c01b935962c3592a9356a793349ea41ffc631d7bfa6680ee1005"
+    },
+    {
+      "file": "remaster/own/effects/hydra_bolt.png",
+      "sha256": "ea32bb5448859d726bb8c71dfdb2545037a0a753bc44b154913d0e626530e200"
+    },
+    {
+      "file": "remaster/own/effects/hydra_bolt_p2.png",
+      "sha256": "4936f19a585160ddf6f7b1c105a044ae16ee346ba4cc597817288258c5a99f69"
+    }
+  ],
+  "checks": {
+    "source": {
+      "file": "source/bolt.png",
+      "sha256": "67bbaa07e363f590c7952b91fd0015a03b7cc4e5c82a1cb3048301a4624d6e97",
+      "size": [
+        1254,
+        1254
+      ],
+      "unique_frames": 16
+    },
+    "directions": 16,
+    "runtime_poses": 256,
+    "opposite_mean_error": 0.00010384453667534722,
+    "last_first_to_adjacent_difference_ratio": 0.7033097732265567,
+    "high_pages": [
+      [
+        4096,
+        3692
+      ],
+      [
+        4096,
+        3580
+      ]
+    ],
+    "low_pages": [
+      [
+        1024,
+        923
+      ],
+      [
+        1024,
+        895
+      ]
+    ]
+  },
+  "combat_and_hydra_body_unchanged": true
+}

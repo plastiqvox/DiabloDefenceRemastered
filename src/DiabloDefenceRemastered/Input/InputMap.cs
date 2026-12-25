@@ -32,7 +32,7 @@ public sealed class InputMap
     /// <summary>
     /// 키 상태 둘(이번·앞)과 마우스로 프레임 하나를 만든다. 이동은 방향키(8방향, 대각선 정규화), 반대 키를 같이 누르면 그 축은 0.
     /// <para>2026-11-15 사용자 결정 "방향키로 이동하고 QWER ASDF 로 스킬": WASD 이동을 없애고 Q W E R = 액티브 칸 1~4(누르고 있는 동안 — <see cref="InputFrame.SpellsHeld"/>),
-    /// A 체력·S 마나·D 회복 물약(사용자 결정 "ASD 로 포션 단축키"), F 대상 바꾸기("다른 콘솔 게임처럼" — 처음엔 E, 그다음 S), 순간이동은 Space 만.</para>
+    /// A 체력·S 마나·D 회복 물약(사용자 결정 "ASD 로 포션 단축키"), F 대상 바꾸기("다른 콘솔 게임처럼" — 처음엔 E, 그다음 S), Shift 달리기, Space 회피 대시.</para>
     /// </summary>
     public static void Map(InputFrame frame, KeyboardState keys, KeyboardState prev, bool leftDown, bool prevLeftDown, Point mouse, Point windowSize)
     {
@@ -58,7 +58,7 @@ public sealed class InputMap
         var alt = keys.IsKeyDown(Keys.LeftAlt) || keys.IsKeyDown(Keys.RightAlt);
         if (Hit(Keys.Enter) && alt) pressed |= UiButtons.Fullscreen;
         else if (Hit(Keys.Enter) || Hit(Keys.Space)) pressed |= UiButtons.Confirm;
-        if (Hit(Keys.Space)) pressed |= UiButtons.Blink;   // 보스 묶음 B(6.20 ⑳): Space 는 Confirm 과 Blink 둘 다(Enter 는 Confirm 만) — 창이면 창이, 판이면 순간이동이 받는다(2026-11-15 잠깐 D 도 — 다시 Space 만)
+        if (Hit(Keys.Space)) pressed |= UiButtons.Blink;   // 보스 묶음 B(6.20 ⑳): Space 는 Confirm 과 Blink 둘 다(Enter 는 Confirm 만) — 창이면 창이, 판이면 대시가 받는다(2026-11-15 잠깐 D 도 — 다시 Space 만)
         if (Hit(Keys.F11)) pressed |= UiButtons.Fullscreen;
         if (Hit(Keys.Escape)) pressed |= UiButtons.Pause | UiButtons.Cancel;
         if (Hit(Keys.P)) pressed |= UiButtons.Pause;
@@ -71,6 +71,7 @@ public sealed class InputMap
         if (Hit(Keys.R)) pressed |= UiButtons.Reroll;                            // 창에서만 — 판에서 R 은 주문 칸 4(SpellsHeld)
         if (Hit(Keys.X)) pressed |= UiButtons.Skip;
         if (Hit(Keys.Tab)) pressed |= UiButtons.Minimap;
+        if (Hit(Keys.K)) pressed |= UiButtons.SpellTree;
         if (Hit(Keys.A)) pressed |= UiButtons.Drink;
         if (Hit(Keys.S)) pressed |= UiButtons.DrinkMana;
         if (Hit(Keys.D)) pressed |= UiButtons.DrinkRejuv;
@@ -80,6 +81,8 @@ public sealed class InputMap
         if (keys.IsKeyDown(Keys.E)) held |= 4;
         if (keys.IsKeyDown(Keys.R)) held |= 8;
         frame.SpellsHeld = held;
+        frame.TargetHeld = keys.IsKeyDown(Keys.F);
+        frame.SprintHeld = keys.IsKeyDown(Keys.LeftShift) || keys.IsKeyDown(Keys.RightShift);
         if (Hit(Keys.OemTilde)) pressed |= UiButtons.Console;   // 치트 콘솔(2026-11-15 임시)
         if (leftDown && !prevLeftDown && frame.MouseInWindow) pressed |= UiButtons.Click;
         frame.Pressed = pressed;
@@ -90,6 +93,7 @@ public sealed class InputMap
     public static string TypedText(KeyboardState keys, KeyboardState prev)
     {
         var s = "";
+        var shift = keys.IsKeyDown(Keys.LeftShift) || keys.IsKeyDown(Keys.RightShift);
         foreach (var k in keys.GetPressedKeys())
         {
             if (prev.IsKeyDown(k)) continue;
@@ -97,6 +101,12 @@ public sealed class InputMap
             else if (k is >= Keys.D0 and <= Keys.D9) s += (char)('0' + (k - Keys.D0));
             else if (k is >= Keys.NumPad0 and <= Keys.NumPad9) s += (char)('0' + (k - Keys.NumPad0));
             else if (k == Keys.Space) s += ' ';
+            // 2026-11-28 콘솔 sight +N / -N: 부호·소수점(= 키는 Shift 없이도 + 로 — 콘솔에 = 를 쓰는 명령이 없다)
+            // Shift+- = _ (spawn skeleton_archer·weapon ice_bolt 같은 id)
+            else if (k == Keys.OemMinus && shift) s += '_';
+            else if (k is Keys.OemMinus or Keys.Subtract) s += '-';
+            else if (k is Keys.OemPlus or Keys.Add) s += '+';
+            else if (k is Keys.OemPeriod or Keys.Decimal) s += '.';
         }
         return s;
     }

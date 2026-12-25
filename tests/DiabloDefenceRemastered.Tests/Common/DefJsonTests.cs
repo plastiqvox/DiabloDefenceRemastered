@@ -67,11 +67,12 @@ public class DefJsonTests
         var l = JsonSerializer.Deserialize<LightingDef>("""
             { "ambient": [200, 200, 215], "darkness": 0.5,
               "hero_light": { "color": [255, 240, 220], "radius": 420 },
-              "unit_min_light": 0.6,
+              "unit_min_light": 0.6, "enemy_min_light": 0.35,
               "lights": [ { "id": "brazier", "at": [10, 12], "color": [255, 170, 80], "radius": 140, "flicker": 0.08,
                             "pulse": { "period": 2, "amount": 0.15 } } ] }
             """, DefJson.Options)!;
         Assert.Equal(0.6f, l.UnitMinLight);
+        Assert.Equal(0.35f, l.EnemyMinLight);
         Assert.Equal(420f, l.HeroLight.Radius);
         Assert.Equal(new TileCoord(10, 12), l.Lights[0].AtTile.Tile);
         Assert.Equal(2f, l.Lights[0].Pulse!.Period);

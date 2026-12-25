@@ -54,7 +54,11 @@ public sealed class LocomotionSystem(SpatialHash hash, Navigator navigator) : IS
             e.Nav.Desired = desired;
             var v = desired;
             if (e.IsTargetable && e.Intent.Kind != MoveKind.Straight && desired != Vector2.Zero)
+            {
                 v = Separate(world, e, i, desired);
+                if (!e.PassThroughObstacles && e.Intent.Kind is MoveKind.SeekHero or MoveKind.SeekPoint)
+                    v = navigator.SteerFromWalls(e, v);
+            }
             // 가속 제한(입장·돌진 직선은 그대로)
             if (e.Life != LifeState.Entering && e.Intent.Kind != MoveKind.Straight)
             {
@@ -77,7 +81,7 @@ public sealed class LocomotionSystem(SpatialHash hash, Navigator navigator) : IS
         MoveHero(world.Hero);
     }
 
-    private static void MoveHero(Hero hero)
+    public static void MoveHero(Hero hero)
     {
         var v = Vector2.Zero;
         if (!hero.Dead)
@@ -184,6 +188,7 @@ public sealed class CollisionSystem(NavWorld nav, SpatialHash hash) : ISimSystem
         }
         PushOut(ref world.Hero.Pos, world.Hero.Radius, false, EntityId.Hero);
         HeroGateBlock(world);
+        Heroes.HeroBlink.FinishMovement(world);
         UpdateBlocked(enemies);
     }
 
@@ -217,11 +222,18 @@ public sealed class CollisionSystem(NavWorld nav, SpatialHash hash) : ISimSystem
     private void ResolveHero(World world, ReadOnlySpan<Enemy> enemies)
     {
         var hero = world.Hero;
+        if (hero.DashTime > 0f && hero.BlinkInvulnTime > 0f)
+        {
+            hero.TouchingCount = 0;
+            return;
+        }
         var touching = 0;
         var count = Math.Min(hash.Query(hero.Pos, hero.Radius + hash.MaxRadius, _buf), _buf.Length);
         for (var k = 0; k < count; k++)
         {
             var e = enemies[_buf[k]];
+            // 돌진 중에는 몸으로 서로 밀지 않는다. 피해는 DashBody가 이동 선분에서 한 번만 판정한다.
+            if (e.Intent.Kind == MoveKind.Straight && e.Action.DashLength > 0f) continue;
             var delta = e.Pos - hero.Pos;
             var d = delta.Length();
             var overlap = hero.Radius + e.Radius - d;

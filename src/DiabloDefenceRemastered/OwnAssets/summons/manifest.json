@@ -1,0 +1,280 @@
+{
+  "method": "built-in image_gen; C# atlas packing/resampling and original sound synthesis",
+  "work": "G:/Workspace/art-previews/DiabloDefenceRemastered/hydra-remaster-2026-11-29",
+  "registration": {
+    "anchor": [
+      0.5,
+      0.88
+    ],
+    "body_fraction": 0.85,
+    "body_height": 56,
+    "jobs": [
+      {
+        "action": "idle",
+        "direction": 0,
+        "file": "source/idle_d0.png"
+      },
+      {
+        "action": "idle",
+        "direction": 1,
+        "file": "source/idle_d1.png"
+      },
+      {
+        "action": "idle",
+        "direction": 2,
+        "file": "source/idle_d2.png"
+      },
+      {
+        "action": "idle",
+        "direction": 3,
+        "file": "source/idle_d3.png"
+      },
+      {
+        "action": "idle",
+        "direction": 4,
+        "file": "source/idle_d4.png"
+      },
+      {
+        "action": "attack",
+        "direction": 0,
+        "file": "source/attack_d0.png"
+      },
+      {
+        "action": "attack",
+        "direction": 1,
+        "file": "source/attack_d1.png"
+      },
+      {
+        "action": "attack",
+        "direction": 2,
+        "file": "source/attack_d2.png"
+      },
+      {
+        "action": "attack",
+        "direction": 3,
+        "file": "source/attack_d3.png"
+      },
+      {
+        "action": "attack",
+        "direction": 4,
+        "file": "source/attack_d4.png"
+      }
+    ]
+  },
+  "clips": {
+    "idle": {
+      "directions": 8,
+      "frames": 12,
+      "frame_time": 0.08,
+      "loop": true
+    },
+    "attack": {
+      "directions": 8,
+      "frames": 12,
+      "frame_time": 0.035,
+      "loop": false
+    },
+    "bolt": {
+      "directions": 16,
+      "frames": 16,
+      "frame_time": 0.03333333333333333,
+      "loop": true
+    }
+  },
+  "sources": [
+    {
+      "file": "source/attack_d0.png",
+      "sha256": "82902dba060a6040190cf26619640d1cbc53b63f24295c582b44adf92f692f68"
+    },
+    {
+      "file": "source/attack_d1.png",
+      "sha256": "1f68e3945868ad553f46a3761997c7318df5d476a022a7069621046589326b40"
+    },
+    {
+      "file": "source/attack_d2.png",
+      "sha256": "6ce6f4ca9da27a879ca83a5f303c8ed4339814b4bd4eb4a8a72fa5265755559b"
+    },
+    {
+      "file": "source/attack_d3.png",
+      "sha256": "9227da4cd8195bfcb29783844c75ea25b34bc8220f41d051ade4939284f4a085"
+    },
+    {
+      "file": "source/attack_d4.png",
+      "sha256": "32d225d272a599de89d1df808fd94beb414229228c69c1ae73e629859a46051d"
+    },
+    {
+      "file": "source/icon.png",
+      "sha256": "18a132683787c8c9f73f697f527d428109f070329fb8a257ee79a76c1c5b1e24"
+    },
+    {
+      "file": "source/idle_d0.png",
+      "sha256": "67d17e3ca370e66cbd8be1898d90c85e97b7f2b7bdc4d7a0407170856ee1b174"
+    },
+    {
+      "file": "source/idle_d1.png",
+      "sha256": "99817143d5bc5dcfcf9c98999f771a1fc56ada847fc56fca96a72d0dde50fc29"
+    },
+    {
+      "file": "source/idle_d2.png",
+      "sha256": "d85a5ac91c2dca62c815463fac6e68ad2467917e28ecbbd28a8dc465bd4c5290"
+    },
+    {
+      "file": "source/idle_d3.png",
+      "sha256": "0daa5d7e1e590b422218243cbbeffe295da324496e90c2cc27e95ea0d1d6d6b2"
+    },
+    {
+      "file": "source/idle_d4.png",
+      "sha256": "e939808fdd51b7b830a2ff31950ba917a85c93b33551d8d80afddedb8859c635"
+    },
+    {
+      "file": "source/references/draft-attack_d0.png",
+      "sha256": "9e5782d93508f9b0c5e37981b0392226a519c992ff0672f1b123a7686496cbce"
+    },
+    {
+      "file": "source/references/draft-attack_d1.png",
+      "sha256": "119466b4e738dbaa4b7eb11cf1ddd111eea05538f69f7c075760dd81d6e0b8fe"
+    },
+    {
+      "file": "source/references/draft-attack_d2.png",
+      "sha256": "dc3074154280a8f59a3f648b606c581e4de6b750ef0af67ebc9014193778ece3"
+    },
+    {
+      "file": "source/references/draft-idle_d0.png",
+      "sha256": "ca926d600bd407f049ccb27bae3fd41a3815299cf688a0836d1b4f824ad78d4b"
+    },
+    {
+      "file": "source/references/draft-idle_d1.png",
+      "sha256": "58affcdfbda392ab96a6cfbc745b3291e0b05582c93042d13bc77786d4380be2"
+    },
+    {
+      "file": "source/references/draft-idle_d2.png",
+      "sha256": "724432af268d66b63dd9ac0f100cae928dbc5bb312535bee676fd2cb991b4d1f"
+    },
+    {
+      "file": "source/references/draft-idle_d3.png",
+      "sha256": "cb88f2aff9f00aee236f8d49755568e1e502121ac117edfa4556f6cff71a424e"
+    },
+    {
+      "file": "source/references/draft-idle_d4.png",
+      "sha256": "693c7b022ae1d2cea8b7e711d953a3b0ba82fc99fa416410ca5d0348d42aa94b"
+    },
+    {
+      "file": "source/references/fire-palette.png",
+      "sha256": "665fc7b0201ebd20ee30780799f1e3a2aabee028fbcbe946c8171b657f431b80"
+    },
+    {
+      "file": "source/references/model.png",
+      "sha256": "8c0937c09742143cf5621805eab5fcc063cc215b5c3bac1cf081e46bd4b5441a"
+    }
+  ],
+  "outputs": [
+    {
+      "file": "icons/hydra.png",
+      "sha256": "e81eef9aef506b527c14d1d7aa736ca8690a6354b57fe54b032f2e2da2f404bd"
+    },
+    {
+      "file": "remaster/own/icons/hydra.png",
+      "sha256": "acc2c2f86baa1bb4cfcb1bcded6f3485904c5033894ef8e09f778628d681cde1"
+    },
+    {
+      "file": "remaster/own/summons/hydra.json",
+      "sha256": "502189c551ea28532afc06a92ed2cc2551e605c48488c2fc14c81671357495ba"
+    },
+    {
+      "file": "remaster/own/summons/hydra.png",
+      "sha256": "513c06b0f1ca83e840ca65dd6b707adb153801d441d6d63eadbce40c7a87b559"
+    },
+    {
+      "file": "sound/hydra_summon.wav",
+      "sha256": "34493f2d76dcd4f73fae46c774972f33eba876bffadc9bf67e22890a7f5a329c"
+    },
+    {
+      "file": "summons/hydra.json",
+      "sha256": "a01a8e1c2426e881ddc821067fdd7a6c856bc7863350e9d29710d70f20048f07"
+    },
+    {
+      "file": "summons/hydra.png",
+      "sha256": "1c3e20ee45baffd75d94526e4795cc998f99a24c0cc6cc952ee35386717ffd88"
+    },
+    {
+      "file": "effects/hydra_bolt.json",
+      "sha256": "4214b1ddf3139d1d5abb371d3ea0a14b9e6ea39316bbd7ffb0296d6f376d8b31"
+    },
+    {
+      "file": "effects/hydra_bolt.png",
+      "sha256": "ce3e623ddb78e89701ef47ac2f996811e66ff095c726916a8e52debd52110109"
+    },
+    {
+      "file": "effects/hydra_bolt_p2.png",
+      "sha256": "dbde5356cc25c23296124816f4b3759884aa968597b1d04eaa4362e237611010"
+    },
+    {
+      "file": "remaster/own/effects/hydra_bolt.json",
+      "sha256": "1d6e369988d6c01b935962c3592a9356a793349ea41ffc631d7bfa6680ee1005"
+    },
+    {
+      "file": "remaster/own/effects/hydra_bolt.png",
+      "sha256": "ea32bb5448859d726bb8c71dfdb2545037a0a753bc44b154913d0e626530e200"
+    },
+    {
+      "file": "remaster/own/effects/hydra_bolt_p2.png",
+      "sha256": "4936f19a585160ddf6f7b1c105a044ae16ee346ba4cc597817288258c5a99f69"
+    }
+  ],
+  "audio": {
+    "rate": 22050,
+    "channels": 1,
+    "bits": 16,
+    "seconds": 1,
+    "seed": 16781
+  },
+  "muzzle_offsets_logical_px": [
+    [
+      0,
+      -34
+    ],
+    [
+      -15,
+      -31
+    ],
+    [
+      -16,
+      -31
+    ],
+    [
+      -15,
+      -43
+    ],
+    [
+      0,
+      -52
+    ],
+    [
+      15,
+      -43
+    ],
+    [
+      16,
+      -31
+    ],
+    [
+      15,
+      -31
+    ]
+  ],
+  "combat_values_unchanged": true,
+  "checks": [
+    "12 original frames per action/view",
+    "zero source border alpha above8",
+    "4x/2x/1x valid atlas metadata",
+    "192 reconstructed poses",
+    "exact opposite-view pixel mirrors",
+    "root centroid span <=1.03x0.25 logical px"
+  ],
+  "original_import_cache_deleted": false,
+  "bolt_revision": {
+    "manifest": "own/effects/hydra_bolt.manifest.json",
+    "work": "G:\\Workspace\\art-previews\\DiabloDefenceRemastered\\hydra-bolt-animation-2026-11-29",
+    "kind": "directional animated combustion"
+  }
+}

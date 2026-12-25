@@ -27,16 +27,52 @@ public sealed class EnemyModule : IGameModule
     {
         const PartKind B = PartKind.EnemyBehavior, A = PartKind.EnemyAction, E = PartKind.StageEvent;
 
-        parts.Register<ChaseMeleeParams>(B, "chase_melee", p => new ChaseMelee(p), (p, c) => Positive(c, "cooldown", p.Cooldown));
+        parts.Register<CounterParams>(B, "veil_step", p => new VeilStep(p), (p, c) => Positive(c, "cooldown", p.Cooldown));
+        parts.Register<CounterParams>(B, "knife", p => new Knife(p), (p, c) => Positive(c, "cooldown", p.Cooldown));
+        parts.Register<CounterParams>(B, "rally", p => new Rally(p), (p, c) => Positive(c, "cooldown", p.Cooldown));
+        parts.Register<GravediggerParams>(B, "gravedigger", p => new Gravedigger(p), (p, c) =>
+        {
+            Positive(c, "throw_cooldown", p.ThrowCooldown);
+            Positive(c, "throw_damage", p.ThrowDamage);
+            Positive(c, "slam_damage", p.SlamDamage);
+            if (p.ThrowRange <= Gravedigger.ThrowMin) c.Error("throw_range", "투척 최소 거리보다 커야 한다");
+        });
+        parts.Register<ChaseMeleeParams>(B, "chase_melee", p => new ChaseMelee(p), (p, c) =>
+        {
+            Positive(c, "cooldown", p.Cooldown);
+            if (p.SweepDegrees is < 0 or > 360) c.Error("sweep_degrees", "0~360도 범위여야 한다");
+            if (p.GrabEvery < 0) c.Error("grab_every", "0 이상이어야 한다");
+            if (p.Combo is { } combo)
+            {
+                Positive(c, "combo.light", combo.Light);
+                Positive(c, "combo.heavy", combo.Heavy);
+            }
+            if (p.Maul is { } maul)
+            {
+                Positive(c, "maul.crawl_speed", maul.CrawlSpeed);
+                if (maul.CrawlHp is <= 0f or > 1f) c.Error("maul.crawl_hp", "0 초과 1 이하여야 한다");
+            }
+        });
         parts.Register<ShootProjectileParams>(B, "shoot_projectile", p => new ShootProjectile(p), (p, c) =>
         {
             Positive(c, "range", p.Range);
+            if (p.MinRange < 0 || p.MinRange >= p.Range) c.Error("min_range", "0 이상 range 미만이어야 한다");
             Positive(c, "cooldown", p.Cooldown);
             if (p.CooldownJitter < 0f || p.CooldownJitter >= p.Cooldown) c.Error("cooldown_jitter", "0 이상 cooldown 미만이어야 한다");
         });
-        parts.Register<KiteParams>(B, "kite", p => new Kite(p), (p, c) => Band(c, p.RangeBand));
+        parts.Register<KiteParams>(B, "kite", p => new Kite(p), (p, c) =>
+        {
+            Band(c, p.RangeBand);
+            if (p.LaterBand is { } later) Band(c, later);
+        });
         parts.Register<SelfDestructParams>(B, "self_destruct", p => new SelfDestruct(p), (p, c) => Positive(c, "radius", p.Radius));
-        parts.Register<ChargeParams>(B, "charge", p => new Charge(p), (p, c) => { Band(c, p.RangeBand); Positive(c, "speed", p.Speed); });
+        parts.Register<ChargeParams>(B, "charge", p => new Charge(p), (p, c) =>
+        {
+            Band(c, p.RangeBand);
+            Positive(c, "speed", p.Speed);
+            Positive(c, "time", p.Time);
+            if (p.Overrun < 0f) c.Error("overrun", "0 이상이어야 한다");
+        });
         parts.Register<CommandAuraParams>(B, "command_aura", p => new CommandAura(p), (p, c) => Positive(c, "radius", p.Radius));
         parts.Register<EscortParams>(B, "escort", p => new Escort(p), (p, c) => { if (p.DefaultCount < 0) c.Error("default_count", "0 이상이어야 한다"); });
         parts.Register<SplitOnDeathParams>(B, "split_on_death", p => new SplitOnDeath(p), (p, c) => { if (p.Count < 1) c.Error("count", "1 이상이어야 한다"); });
@@ -66,16 +102,136 @@ public sealed class EnemyModule : IGameModule
         });
 
         parts.Register<MeleeSlamParams>(A, "melee_slam", p => new MeleeSlam(p));
+        parts.Register<TendrilParams>(A, "tendril", p => new Tendril(p), (p, c) =>
+        {
+            Positive(c, "damage", p.Damage);
+            Positive(c, "radius", p.Radius);
+            Positive(c, "reach", p.Reach);
+        });
+        parts.Register<RoyalComboParams>(A, "royal_combo", p => new RoyalCombo(p), (p, c) =>
+        {
+            Positive(c, "damage", p.Damage);
+            Positive(c, "wave_damage", p.WaveDamage);
+            if (p.ArcReach < 0f) c.Error("arc_reach", "0 이상이어야 한다");
+            if (p.Brood is not { } brood) return;
+            if (p.Rift is null) c.Error("brood", "rift 가 있어야 틈이 생긴다");
+            if (brood.Count < 1 || brood.AliveCap < 1) c.Error("brood", "count·alive_cap 은 1 이상이어야 한다");
+            Positive(c, "brood.damage_mul", brood.DamageMul);
+            Positive(c, "brood.climb", brood.Climb);
+            if (brood.Wait < 0f || brood.Jitter < 0f) c.Error("brood", "wait·jitter 는 0 이상이어야 한다");
+        });
+        parts.Register<FistBlowParams>(A, "fist_blow", p => new FistBlow(p), (p, c) =>
+        {
+            Positive(c, "damage", p.Damage);
+            if (p.Radius is { } r) Positive(c, "radius", r);
+            if (p.Radius is null && p.Motion == Art.FistMotion.Crush) c.Error("radius", "crush 는 터지는 반경이 있어야 한다");
+        });
+        parts.Register<PounceParams>(A, "pounce", p => new Pounce(p), (p, c) =>
+        {
+            Positive(c, "damage", p.Damage);
+            Positive(c, "radius", p.Radius);
+            Positive(c, "reach", p.Reach);
+            Positive(c, "recovery", p.Recovery);
+        });
+        parts.Register<SubmergeParams>(A, "submerge", p => new Submerge(p), (p, c) =>
+        {
+            Positive(c, "damage", p.Damage);
+            Positive(c, "radius", p.Radius);
+            Positive(c, "rise", p.Rise);
+            Positive(c, "puddle", p.Puddle);
+            Positive(c, "body", p.Body);
+            Positive(c, "reach", p.Reach);
+            Positive(c, "recovery", p.Recovery);
+            Positive(c, "swamp.radius", p.Swamp.Radius);
+            Positive(c, "swamp.duration", p.Swamp.Duration);
+            if (p.Splash is { Range: not { Length: 2 } }) c.Error("splash.range", "[최소, 최대] 거리여야 한다");
+        });
+        parts.Register<CinderDropParams>(A, "cinder_drop", p => new CinderDrop(p), (p, c) =>
+        {
+            Positive(c, "damage", p.Damage);
+            Positive(c, "radius", p.Radius);
+            Positive(c, "stand", p.Stand);
+            Positive(c, "hide", p.Hide);
+            Positive(c, "chain_hide", p.ChainHide);
+            Positive(c, "pace", p.Pace);
+            if (p.Chain < 1) c.Error("chain", "1 이상이어야 한다");
+            if (p.Finish is null) return;
+            Positive(c, "finish_damage", p.FinishDamage);
+            if (p.FinishCount < 1) c.Error("finish_count", "1 이상이어야 한다");
+        });
+        parts.Register<CinderSnipeParams>(A, "cinder_snipe", p => new CinderSnipe(p), (p, c) =>
+        {
+            if (p.Shots < 1) c.Error("shots", "1 이상이어야 한다");
+            Positive(c, "hide", p.Hide);
+            Positive(c, "draw", p.Draw);
+            Positive(c, "recovery", p.Recovery);
+            if (p.Distance is not [> 0f, _] || p.Distance[1] < p.Distance[0]) c.Error("distance", "[최소, 최대] 거리여야 한다");
+        });
+        parts.Register<VomitParams>(A, "vomit", p => new Vomit(p), (p, c) =>
+        {
+            Positive(c, "damage", p.Damage);
+            Positive(c, "width", p.Width);
+            Positive(c, "spread", p.Spread);
+            if (p.Follow < 0f) c.Error("follow", "0 이상이어야 한다");
+            if (p.Reach is not [> 0f, _] || p.Reach[1] < p.Reach[0]) c.Error("reach", "[최소, 최대] 거리여야 한다");
+            Positive(c, "pool.radius", p.Pool.Radius);
+            Positive(c, "pool.duration", p.Pool.Duration);
+            Positive(c, "pool.cap", p.Pool.Cap);
+            if (string.IsNullOrWhiteSpace(p.Pool.CapGroup)) c.Error("pool.cap_group", "장판 상한 묶음이 필요하다");
+            if (p.Eggs is not { } eggs) return;
+            if (eggs.Count < 1 || eggs.AliveCap < 1) c.Error("eggs", "count·alive_cap 은 1 이상이어야 한다");
+            Positive(c, "eggs.rest", eggs.Rest);
+            Positive(c, "eggs.hatch", eggs.Hatch);
+            if (eggs.RestJitter < 0f) c.Error("eggs.rest_jitter", "0 이상이어야 한다");
+        });
+        parts.Register<LingerParams>(A, "linger", p => new Linger(p), (p, c) => Positive(c, "time", p.Time));
         parts.Register<ProjectileSpreadParams>(A, "projectile_spread", p => new ProjectileSpread(p), (p, c) => { if (p.Count < 1) c.Error("count", "1 이상이어야 한다"); });
         parts.Register<TelegraphedBlastParams>(A, "telegraphed_blast", p => new TelegraphedBlast(p), (p, c) => Positive(c, "radius", p.Radius));
+        parts.Register<DevourParams>(B, "devour", p => new Devour(p), (p, c) =>
+        {
+            Positive(c, "heal", p.Heal);
+            Positive(c, "radius", p.Radius);
+            Positive(c, "cooldown", p.Cooldown);
+        });
+        parts.Register<RetreatShotParams>(A, "retreat_shot", p => new RetreatShot(p), (p, c) => Positive(c, "damage", p.Damage));
         parts.Register<DashParams>(A, "dash", p => new Dash(p), (p, c) =>
         {
             Positive(c, "speed", p.Speed);
             Positive(c, "time", p.Time);
+            if (p.Overrun < 0f) c.Error("overrun", "0 이상이어야 한다");
+            if (p.Recovery < 0f) c.Error("recovery", "0 이상이어야 한다");
             if (p.Chain < 1) c.Error("chain", "1 이상이어야 한다");
             if (p.Chain > 1 && !(p.ChainPause > 0f)) c.Error("chain_pause", "0 보다 커야 한다");
             if (p.Tail is { } t) Positive(c, "tail.every", t.Every);
+            if (p.Trail is not null && p.Tail is not null) c.Error("trail", "tail과 함께 사용할 수 없다");
+            foreach (var (key, pool) in new[] { ("trail", p.Trail), ("swamp", p.Swamp) })
+            {
+                if (pool is null) continue;
+                Positive(c, key + ".radius", pool.Radius);
+                Positive(c, key + ".duration", pool.Duration);
+                Positive(c, key + ".tick", pool.Tick);
+                Positive(c, key + ".cap", pool.Cap);
+                if (string.IsNullOrWhiteSpace(pool.CapGroup)) c.Error(key + ".cap_group", "장판 상한 묶음이 필요하다");
+            }
+            if (p.Splash is { } spray)
+            {
+                Positive(c, "splash.count", spray.Count);
+                if (spray.Range is not [> 0f, _] || spray.Range[1] < spray.Range[0]) c.Error("splash.range", "[최소, 최대] 거리여야 한다");
+                if (p.Swamp is null) c.Error("splash", "swamp가 있어야 튄다");
+            }
             if (p.EndSlam is { } s) Positive(c, "end_slam.radius", s.Radius);
+            if (p.FollowUp is { } next)
+            {
+                Positive(c, "follow_up.radius", next.Radius ?? 0f);
+                Positive(c, "follow_up_time", p.FollowUpTime);
+                Positive(c, "leap", p.Leap);
+                if (p.EndSlam is not null) c.Error("follow_up", "end_slam과 함께 사용할 수 없다");
+            }
+            if (p.Spill is { } spill)
+            {
+                Positive(c, "spill.damage", spill.Damage);
+                if (p.FollowUp is not { Radius: { } under } || spill.Radius <= under) c.Error("spill.radius", "follow_up.radius 보다 넓어야 한다");
+            }
         });
         parts.Register<BarrageParams>(A, "barrage", p => new Barrage(p), (p, c) =>
         {
@@ -94,8 +250,11 @@ public sealed class EnemyModule : IGameModule
                 }
             }
             else if (p.Wall is not null) c.Error("wall", "shape: wall 일 때만 쓴다");
-            if (p.RangeToHero is { } rh && (p.Shape != BarrageShape.Fan || rh.Length != 2 || rh[0] <= 0f || rh[0] > rh[1]))
-                c.Error("range_to_hero", "shape: fan 의 [a, b](0 < a ≤ b)여야 한다");
+            if (p.Delay < 0f) c.Error("delay", "0 이상이어야 한다");
+            if (p.CommitOnWarning && (p.Reaim || p.KeepDistance || p.Shape == BarrageShape.Wall))
+                c.Error("commit_on_warning", "재조준·후퇴 없는 부채나 고리에만 쓴다");
+            if (p.RangeToHero is { } rh && (p.Shape == BarrageShape.Wall || rh.Length != 2 || rh[0] <= 0f || rh[0] > rh[1]))
+                c.Error("range_to_hero", "fan·ring 의 [a, b](0 < a ≤ b)여야 한다");
         });
         parts.Register<TeleportParams>(A, "teleport", p => new Teleport(p), (p, c) =>
         {
@@ -104,7 +263,16 @@ public sealed class EnemyModule : IGameModule
             if (p.Vanish < 0f) c.Error("vanish", "0 이상이어야 한다");
             if (p.Tries < 1) c.Error("tries", "1 이상이어야 한다");
         });
-        parts.Register<SummonParams>(A, "summon", p => new Summon(p), (p, c) => { if (p.Spawns.Count == 0) c.Error("spawns", "비었다"); });
+        parts.Register<SummonParams>(A, "summon", p => new Summon(p), (p, c) =>
+        {
+            if (p.Spawns.Count == 0) c.Error("spawns", "비었다");
+            Positive(c, "damage_mul", p.DamageMul);
+            if (p.Egg is not { } egg) return;
+            Positive(c, "egg.flight", egg.Flight);
+            Positive(c, "egg.rest", egg.Rest);
+            Positive(c, "egg.hatch", egg.Hatch);
+            if (egg.Stagger < 0f || egg.RestJitter < 0f) c.Error("egg", "stagger·rest_jitter 는 0 이상이어야 한다");
+        });
         parts.Register<GroundHazardParams>(A, "ground_hazard", p => new GroundHazard(p), (p, c) => { Positive(c, "radius", p.Radius); Positive(c, "duration", p.Duration); });
         parts.Register<BuffAreaParams>(A, "buff_area", p => new BuffArea(p), (p, c) => Positive(c, "radius", p.Radius));
 

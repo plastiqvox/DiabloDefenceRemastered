@@ -14,35 +14,118 @@ public sealed record ChaseMeleeParams
     public float? Damage { get; init; }
     /// <summary>공격을 시작하는 거리 = 두 반경 + 이 값(기획 8.1 — 6).</summary>
     public float Reach { get; init; } = 6f;
+    /// <summary>다음 공격을 기다리는 동안에도 무기가 닿으면 더 파고들지 않는다.</summary>
+    public bool HoldRange { get; init; }
+    /// <summary>주인공을 둘러싸고 다른 근접 적과 공격 순서를 나눈다.</summary>
+    public bool Coordinate { get; init; }
     /// <summary>타격 프레임에 맞는 거리 = 시작 거리 + 이 값(기획 8.1 — 10).</summary>
     public float HitSlack { get; init; } = 10f;
+    /// <summary>휘두르는 전체 각도. 0이면 방향만 무시하고 거리와 벽을 검사한다.</summary>
+    public float SweepDegrees { get; init; }
+    /// <summary>공격 준비가 아닌 휘두르기 궤적이 시작될 때 공격음을 낸다.</summary>
+    public bool CueOnSweep { get; init; }
+    /// <summary>매 N번째 공격은 양팔로 붙잡는다. 0이면 사용하지 않는다.</summary>
+    public int GrabEvery { get; init; }
     /// <summary>타격 프레임(1부터, 없으면 그림 묶음 attack 클립 값).</summary>
     public int? EventFrame { get; init; }
+    /// <summary>있으면 한 번 휘두르는 대신 도끼 3연타(<see cref="AxeCombo"/>)를 한다. 이때 cooldown 은 연타가 끝난 뒤 쉬는 시간이다.</summary>
+    public AxeComboParams? Combo { get; init; }
+    /// <summary>있으면 좀비의 공격(<see cref="ZombieMaul"/>)을 한다. 이때 cooldown 은 한 동작이 끝난 뒤 쉬는 시간이다.</summary>
+    public ZombieMaulParams? Maul { get; init; }
 }
 
 /// <summary>추적·근접(기획 8.1·8.3): 사거리 안이면 멈춰 공격 클립, 타격 프레임에 아직 사거리 + 10 안이면 피해. 쿨은 공격 시작부터.</summary>
-public sealed class ChaseMelee(ChaseMeleeParams p) : IAbilityPart, IMeleeReach, IDamageInfo
+public sealed class ChaseMelee(ChaseMeleeParams p) : IAbilityPart, IPositioningPart, IMeleeReach, IDamageInfo
 {
+    public float HalfArc { get; } = p.SweepDegrees * MathF.PI / 360f;
+    public const float GrabHalfArc = MathF.PI / 4f;
+    // 궤적과 소리가 타격 프레임을 중심으로 같은 시각에 시작하도록 클립 시간으로 센다.
+    public float SweepDuration => p.GrabEvery > 0 ? .29f : .21f;
     public ChaseMeleeParams Params => p;
     public float ReachOverContact => p.Reach;
     public float? BaseDamage => p.Damage;
     public float? AreaRadius => null;
+    private readonly AxeCombo? _combo = p.Combo is { } combo ? new(combo, p.Damage) : null;
+    /// <summary>도끼 3연타를 하는 부품인지. 그림도 같은 시각표(<see cref="Art.BoneAxe"/>)를 읽는다.</summary>
+    public bool Combo => _combo is not null;
+    /// <summary>좀비의 공격을 하는 부품이면 그것. 그림도 같은 표(<see cref="Art.ZombieBody"/>)를 읽는다.</summary>
+    public ZombieMaul? Maul { get; } = p.Maul is { } maul ? new(maul, p.Damage) : null;
+
+    private bool InReach(in EnemyCtx ctx) => ctx.DistToHero <= ctx.Contact + p.Reach &&
+        ctx.World.Nav.ProjectileLineClear(ctx.Self.Pos, ctx.HeroPos);
+
+    public bool TryPosition(in EnemyCtx ctx, ref PartSlot slot, out MoveIntent intent)
+    {
+        if (ctx.Self.Downed)
+        {
+            intent = MoveIntent.Hold;
+            return ctx.DistToHero <= ctx.Contact + 4f;
+        }
+        if (p.Coordinate && ctx.Self.GroupMove is { } move)
+        {
+            intent = move;
+            return true;
+        }
+        intent = MoveIntent.Hold;
+        return p.HoldRange && slot.Cooldown > 0f && InReach(ctx);
+    }
 
     public bool TryBegin(in EnemyCtx ctx, ref PartSlot slot, ref ActionState action)
     {
-        if (slot.Cooldown > 0f || ctx.DistToHero > ctx.Contact + p.Reach) return false;
+        if (slot.Cooldown > 0f || (p.Coordinate && ctx.Self.WaitForTurn)) return false;
+        if (Maul is not null)
+        {
+            if (!Maul.TryBegin(ctx, ref slot, ref action)) return false;
+            if (p.Coordinate) ctx.Self.LastGroupAttack = action.BeginTick = ctx.Tick;
+            return true;
+        }
+        if (!(_combo?.InReach(ctx) ?? InReach(ctx))) return false;
         var cd = ctx.Cooldown(p.Cooldown);
         slot.Cooldown = cd;
         action.Dir = ctx.DirToHero;
-        ctx.PlayClip(ClipKind.Attack, cd);
+        if (p.Coordinate) ctx.Self.LastGroupAttack = action.BeginTick = ctx.Tick;
+        if (_combo is not null)
+        {
+            slot.Cooldown += Art.BoneAxe.End;
+            _combo.Begin(ctx, ref action);
+            return true;
+        }
+        var grab = p.GrabEvery > 0 && ++slot.Counter >= p.GrabEvery;
+        if (grab) slot.Counter = 0;
+        ctx.PlayClip(grab ? ClipKind.Special : ClipKind.Attack, cd, deferAttackCue: p.CueOnSweep);
         return true;
     }
 
     public ActionStatus Tick(in EnemyCtx ctx, ref PartSlot slot, ref ActionState action)
     {
-        var step = ctx.AdvanceClip(p.EventFrame ?? 0);
-        if ((step & AnimStep.EventFrame) != 0 && ctx.DistToHero <= ctx.Contact + p.Reach + p.HitSlack)
-            ctx.HitHero(ctx.FinalDamage(p.Damage));
+        if (Maul is not null)
+        {
+            var state = Maul.Tick(ctx, ref action);
+            if (state == ActionStatus.Done && !ZombieMaul.Feigning(ctx.Self)) slot.Cooldown = ctx.Cooldown(p.Cooldown);
+            return state;
+        }
+        if (_combo is not null)
+        {
+            bool swinging = action.Sub != AxeCombo.Lowering;
+            var status = _combo.Tick(ctx, ref action);
+            // 그만둔 연타의 남은 시간은 기다리지 않는다.
+            if (swinging && action.Sub == AxeCombo.Lowering) slot.Cooldown = MathF.Min(slot.Cooldown, ctx.Cooldown(p.Cooldown));
+            return status;
+        }
+        var grab = ctx.Self.Anim.Clip == ClipKind.Special;
+        var previous = ctx.Self.Anim.Time;
+        var step = ctx.AdvanceClip(grab ? 0 : p.EventFrame ?? 0);
+        if (p.CueOnSweep && !grab)
+        {
+            var start = MathF.Max(0f, ctx.EventTime(ClipKind.Attack, p.EventFrame ?? 0) - SweepDuration * .5f);
+            // 타격 전에 휘두른다. 이때 주인공이 사거리 밖으로 빠져도 소리는 난다.
+            if (previous <= start && start < ctx.Self.Anim.Time)
+                ctx.World.Presentation.Cue(new CueEvent(ctx.Tick, CueKind.EnemyAttack, ctx.Self.Pos, ctx.Self.Def, ctx.Self.Id));
+        }
+        if ((step & AnimStep.EventFrame) != 0 && ctx.DistToHero <= ctx.Contact + p.Reach + p.HitSlack &&
+            ((!grab && HalfArc == 0f) || Vector2.Dot(action.Dir, ctx.DirToHero) >= MathF.Cos(grab ? GrabHalfArc : HalfArc)) &&
+            ctx.World.Nav.ProjectileLineClear(ctx.Self.Pos, ctx.HeroPos))
+            ctx.HitHero(ctx.FinalDamage(p.Damage), extraFlags: grab ? DamageFlags.Grab : DamageFlags.None);
         return (step & AnimStep.Finished) != 0 ? ActionStatus.Done : ActionStatus.Running;
     }
 }
@@ -51,10 +134,12 @@ public sealed class ChaseMelee(ChaseMeleeParams p) : IAbilityPart, IMeleeReach, 
 
 public sealed record ShootProjectileParams
 {
+    public float MinRange { get; init; }
     public required DefRef<ProjectileDef> Projectile { get; init; }
     public ClipKind Clip { get; init; } = ClipKind.Attack;
     public float Cooldown { get; init; } = 2.5f;
     public float CooldownJitter { get; init; }
+    public int ShotCount { get; init; } = 1;
     public float Range { get; init; } = 320f;
     public float? Damage { get; init; }
     public int? EventFrame { get; init; }
@@ -75,7 +160,7 @@ public sealed class ShootProjectile(ShootProjectileParams p) : IAbilityPart, IDa
 
     public bool TryBegin(in EnemyCtx ctx, ref PartSlot slot, ref ActionState action)
     {
-        if (slot.Cooldown > 0f || ctx.DistToHero > p.Range) return false;
+        if (slot.Cooldown > 0f || ctx.DistToHero < p.MinRange || ctx.DistToHero > p.Range) return false;
         if (!ctx.World.Nav.ProjectileLineClear(ctx.Self.Pos, ctx.HeroPos) || !ctx.SeenClearly) return false;
         var jitter = p.CooldownJitter > 0f ? ctx.Rng.Range(-p.CooldownJitter, p.CooldownJitter) : 0f;
         var cd = ctx.Cooldown(MathF.Max(0.1f, p.Cooldown + jitter));
@@ -91,9 +176,9 @@ public sealed class ShootProjectile(ShootProjectileParams p) : IAbilityPart, IDa
         var step = ctx.AdvanceClip(p.EventFrame ?? 0);
         if ((step & AnimStep.EventFrame) != 0 && ctx.SeenClearly && ctx.World.Nav.ProjectileLineClear(ctx.Self.Pos, ctx.HeroPos))
         {
-            // 다중 사격 접두사(2026-11-14, 기획 9.3): 1 + extra_shots 발을 주인공 쪽 가운데로 MultiShotStep 간격 부채꼴
-            var n = 1 + ctx.Self.ExtraShots;
-            var dir = ctx.DirToHero;
+            // 시야는 다시 확인하되 단발과 다중 사격 모두 준비 자세에서 잡은 방향으로 쏜다.
+            var n = Math.Max(1, p.ShotCount) + ctx.Self.ExtraShots;
+            var dir = action.Dir;
             var damage = ctx.FinalDamage(p.Damage);
             if (n == 1) EnemyShots.Fire(ctx, p.Projectile.Def, dir, damage, sightGated: true);
             else
@@ -125,8 +210,7 @@ public static class EnemyShots
                                  bool cue = false, bool reactive = false)
     {
         var w = ctx.World;
-        var clear = w.Defs.Rules.Enemies?.Barrage.SpawnClear ?? 48f;
-        if (Vector2.DistanceSquared(pos, w.Hero.Pos) < clear * clear) return false;
+        if (!CanSpawn(w, pos)) return false;
         w.Spawner.SpawnProjectile(new EnemyProjectileSpawn(def, pos, dir, damage, ctx.Self.Id, EntityId.Hero, speed, sightGated, range, reactive));
         if (cue) Cue(ctx, def);
         return true;
@@ -138,6 +222,12 @@ public static class EnemyShots
         var w = ctx.World;
         w.Presentation.Cue(new CueEvent(w.Tick, CueKind.EnemyShot, ctx.Self.Pos, def, ctx.Self.Id));
     }
+
+    internal static bool CanSpawn(World world, Vector2 pos)
+    {
+        var clear = world.Defs.Rules.Enemies?.Barrage.SpawnClear ?? 48f;
+        return Vector2.DistanceSquared(pos, world.Hero.Pos) >= clear * clear;
+    }
 }
 
 // ── kite ───────────────────────────────────────────────────────────
@@ -146,6 +236,8 @@ public sealed record KiteParams
 {
     /// <summary>[최소, 최대] 거리.</summary>
     public required float[] RangeBand { get; init; }
+    /// <summary>첫 페이즈를 넘긴 뒤의 [최소, 최대] 거리. 없으면 그대로 둔다.</summary>
+    public float[]? LaterBand { get; init; }
 }
 
 /// <summary>
@@ -164,8 +256,7 @@ public sealed class Kite(KiteParams p) : IPositioningPart
     /// <summary>띠 경계 되돌이 여유(px).</summary>
     public const float Hysteresis = 20f;
     public KiteParams Params => p;
-    public float Max => p.RangeBand.Length > 1 ? p.RangeBand[1] : p.RangeBand[0];
-    public float Min => p.RangeBand.Length > 0 ? p.RangeBand[0] : 0f;
+    private float[] BandOf(Enemy self) => self.PhaseIdx > 0 && p.LaterBand is { } later ? later : p.RangeBand;
 
     public bool TryPosition(in EnemyCtx ctx, ref PartSlot slot, out MoveIntent intent)
     {
@@ -173,8 +264,9 @@ public sealed class Kite(KiteParams p) : IPositioningPart
         var w = ctx.World;
         var d = ctx.DistToHero;
         var reach = w.Visibility.ClearReach(self.Pos - ctx.HeroPos, self.BodyTop);
-        var maxP = MathF.Min(Max, reach - 10f);
-        var minP = MathF.Min(Min, maxP - 40f);
+        var band = BandOf(self);
+        var maxP = MathF.Min(band[^1], reach - 10f);
+        var minP = MathF.Min(band[0], maxP - 40f);
         // 물러나다 0.5s 못 움직였으면 "물러날 수 없음" — 띠 최소 안쪽에 있는 동안 제자리(슬롯 Timer 가 그 표시, 띠 최소 밖으로 나가면 풂)
         if (slot.Counter == Away && self.MoveBlockedTime >= BlockedSeconds) slot.Timer = 1f;
         if (d >= minP) slot.Timer = 0f;
@@ -219,7 +311,7 @@ public sealed record SelfDestructParams
 {
     /// <summary>두 반경 + 이 값 안이면 점화(기획 8.3 — 10).</summary>
     public float TriggerRange { get; init; } = 10f;
-    /// <summary>점화 번쩍임 시간 = 예고(13.5-13).</summary>
+    /// <summary>점화 동작 시간 = 예고(13.5-13).</summary>
     public float Fuse { get; init; } = 0.6f;
     public float Radius { get; init; } = 60f;
     public float? Damage { get; init; }
@@ -228,7 +320,7 @@ public sealed record SelfDestructParams
 }
 
 /// <summary>
-/// 자폭(기획 8.3): 닿으면 멈추고 fuse 동안 번쩍임(<c>Visual.ForceShown</c>) → 반경 안 주인공 피해·폭발 그림 → 자기는 사라진다.
+/// 자폭(기획 8.3): 닿으면 멈추고 fuse 동안 양팔을 들어 점화 → 반경 안 주인공 피해·폭발 그림 → 자기는 사라진다.
 /// 점화 중에 죽으면 폭발하지 않고 <c>fizzle_effect</c> 만(<see cref="Interrupt"/>).
 /// 터진 적은 <see cref="KillCause.Culled"/> 로 없앤다 — 보상·시체·죽음 훅 없음(자기 폭발로 경험치를 주지 않게, WP4 구현 기록).
 /// </summary>
@@ -240,20 +332,31 @@ public sealed class SelfDestruct(SelfDestructParams p) : IAbilityPart, IDamageIn
 
     public bool TryBegin(in EnemyCtx ctx, ref PartSlot slot, ref ActionState action)
     {
-        if (ctx.DistToHero > ctx.Contact + p.TriggerRange) return false;
+        if (ctx.DistToHero > ctx.Contact + p.TriggerRange ||
+            !ctx.World.Nav.ProjectileLineClear(ctx.Self.Pos, ctx.HeroPos)) return false;
         action.T = 0f;
         action.Dir = ctx.DirToHero;
         ctx.Self.Igniting = true;
+        ctx.World.Presentation.Cue(new CueEvent(ctx.Tick, CueKind.BurningFuse, ctx.Self.Pos, ctx.Self.Def, ctx.Self.Id));
+        // 공격 슬롯에 등록한 점화 동작을 폭발 시점에 맞춘다. 근접 타격음과 판정은 없다.
+        var (frameTime, frames, strike) = ctx.ClipInfo(ClipKind.Attack);
+        if (frames > 0 && p.Fuse > 0f)
+            ctx.Self.Anim.Play(ClipKind.Attack, loop: false, frameTime * (strike > 0 ? strike : frames) / p.Fuse);
         return true;
     }
 
     public ActionStatus Tick(in EnemyCtx ctx, ref PartSlot slot, ref ActionState action)
     {
         action.T += ctx.Dt;
-        if (action.T < p.Fuse) return ActionStatus.Running;
+        if (action.T < p.Fuse)
+        {
+            if (ctx.Self.Anim.Clip == ClipKind.Attack) ctx.AdvanceClip();
+            return ActionStatus.Running;
+        }
         var self = ctx.Self;
         var w = ctx.World;
-        if (ctx.DistToHero <= p.Radius + w.Hero.Radius) ctx.HitHero(ctx.FinalDamage(p.Damage));
+        if (ctx.DistToHero <= p.Radius + w.Hero.Radius && w.Nav.ProjectileLineClear(self.Pos, ctx.HeroPos))
+            ctx.HitHero(ctx.FinalDamage(p.Damage), cause: DamageCause.Explosion);
         EnemyFx.Effect(w, p.Effect, self.Pos, p.Radius);
         self.Igniting = false;
         self.Dead = true;
@@ -273,11 +376,11 @@ public sealed class SelfDestruct(SelfDestructParams p) : IAbilityPart, IDamageIn
 /// <summary>이펙트 표시 이벤트 도우미(정의가 연결된 것만).</summary>
 public static class EnemyFx
 {
-    public static void Effect(World w, EffectRef? fx, Vector2 pos, float radius)
+    public static void Effect(World w, EffectRef? fx, Vector2 pos, float radius, Vector2 dir = default)
     {
         if (fx is null || !fx.Effect.IsBound || !w.Presentation.Enabled) return;
         var def = fx.Effect.Def;
-        w.Presentation.Effect(new FxEvent(w.Tick, def, pos, fx.Scale ?? def.Scale ?? 1f, fx.Tint ?? def.Tint, radius));
+        w.Presentation.Effect(new FxEvent(w.Tick, def, pos, fx.Scale ?? def.Scale ?? 1f, fx.Tint ?? def.Tint, radius, dir));
     }
 }
 
@@ -288,6 +391,8 @@ public sealed record ChargeParams
     public float[] RangeBand { get; init; } = [0f, 260f];
     public TelegraphDef? Telegraph { get; init; }
     public float Speed { get; init; } = 280f;
+    public float Overrun { get; init; }
+    public float TurnDegrees { get; init; }
     public float Time { get; init; } = 1f;
     public float Stun { get; init; } = 0.8f;
     public float Cooldown { get; init; } = 4f;
@@ -295,7 +400,7 @@ public sealed record ChargeParams
 }
 
 /// <summary>
-/// 돌진(기획 8.3·6.6): 길 트임·거리 띠·또렷이 보임이면 예고(제자리 붉은 번쩍임 + 바닥 선) → 직선 돌진(시간 또는 막힐 때까지) → 멍함.
+/// 돌진(기획 8.3·6.6): 길 트임·거리 띠·또렷이 보임이면 예고(구울은 눈빛) → 제한 선회와 돌파 → 멍함.
 /// 돌진 중 안 보이게 되어도 끊지 않는다(시작 조건일 뿐). v0.9.4(V19, 6.20 ⑦): 달리는 동안 공격 클립을 반복하고 지나간 길로 닿음을 본다(<see cref="DashBody"/>, 돌진 하나에 한 번).
 /// </summary>
 public sealed class Charge(ChargeParams p) : IAbilityPart, IDamageInfo
@@ -319,10 +424,16 @@ public sealed class Charge(ChargeParams p) : IAbilityPart, IDamageInfo
         action.T = 0f;
         action.Hit = false;
         action.Dir = ctx.DirToHero;
+        // 도약 시각은 처음 예상한 접촉 거리로 고정한다.
+        action.Point = action.Dir * MathF.Max(0f, d - ctx.Contact - DashBody.Slack);
+        action.DashLength = DashBody.Length(p.Speed * p.Time, d, p.Overrun);
+        self.Vel = Vector2.Zero;
         self.ChargeWarn = true;
+        if (self.Def.Id == "ghoul" && p.Telegraph is { Time: > 0f })
+            w.Presentation.Cue(new CueEvent(ctx.Tick, CueKind.GhoulPounce, self.Pos, self.Def, self.Id));
         if (p.Telegraph is { } tel && tel.Time > 0f && w.Spawner is not null)
             w.Spawner.SpawnTelegraph(new TelegraphSpawn(new EffectRef { Effect = tel.Effect }, TelegraphShape.Line, self.Pos,
-                                                        self.Pos + action.Dir * (p.Speed * p.Time), self.Radius * 2f, tel.Time, Faction.Enemy, self.Id));
+                                                        self.Pos + action.Dir * action.DashLength, self.Radius * 2f, tel.Time, Faction.Enemy, self.Id));
         return true;
     }
 
@@ -339,23 +450,27 @@ public sealed class Charge(ChargeParams p) : IAbilityPart, IDamageInfo
                     action.Stage = 1;
                     action.T = 0f;
                     self.ChargeWarn = false;
-                    DashBody.Start(ctx, ref action);
+                    DashBody.Start(ctx, ref action, p.TurnDegrees);
                 }
                 return ActionStatus.Running;
             case 1:
-                self.Intent = MoveIntent.Straight(action.Dir, p.Speed / MathF.Max(1f, self.MoveSpeed));
-                DashBody.Step(ctx, ref action, ctx.FinalDamage(p.Damage));
-                if (action.T >= p.Time || (action.T > 0.1f && self.MoveBlockedTime > 0.05f))
+                if (!DashBody.Step(ctx, ref action, ctx.FinalDamage(p.Damage), p.Speed, p.TurnDegrees / (.5f * p.Time), out var wall))
                 {
                     action.Stage = 2;
+                    action.Sub = wall ? (byte)1 : (byte)0;
                     action.T = 0f;
+                    if (wall)
+                    {
+                        ctx.World.Presentation.Cue(new CueEvent(ctx.Tick, CueKind.WallCrash, self.Pos, self.Def, self.Id));
+                    }
                     self.Life = LifeState.Stunned;
                     self.Anim.Play(ClipKind.Idle, loop: true);
                 }
                 return ActionStatus.Running;
             default:
                 self.Intent = MoveIntent.Hold;
-                if (action.T < p.Stun) return ActionStatus.Running;
+                var rest = p.Stun + (action.Sub == 1 ? .75f : 0f);
+                if (action.T < rest) return ActionStatus.Running;
                 self.Life = LifeState.Active;
                 return ActionStatus.Done;
         }
@@ -377,7 +492,7 @@ public sealed record CommandAuraParams
     public required DefRef<BuffDef> Buff { get; init; }
     /// <summary>참이면 정의 rank miniboss·boss 에게도 건다(기본 거짓 — 6.5, MVP 데이터에 참 없음).</summary>
     public bool IncludeBosses { get; init; }
-    /// <summary>참이면 자기에게도 건다(우두머리 오라 접두사 — 디아2 오라처럼 우두머리도 받고 발밑 고리가 보임, 2026-11-14).</summary>
+    /// <summary>참이면 오라를 쓰는 우두머리 자신도 버프를 받는다.</summary>
     public bool IncludeSelf { get; init; }
 }
 
@@ -435,7 +550,7 @@ public sealed record EscortParams
 /// <summary>
 /// 호위(기획 8.3·6.6): 출처가 <see cref="SpawnSource.Escort"/>(이벤트)일 때만 호위를 데려온다. 수 = <c>EscortCount ≥ 0</c> 이면 그 값, 아니면 <c>default_count</c>.
 /// 호위는 대장 둘레 대형 자리(<c>formation_radius</c>)를 따르고(<c>Follow</c>), 주인공이 <c>break_range</c> 안에 들거나 대장이 죽으면 푼다.
-/// 대장이 <c>Damage</c> 로 죽으면 그 대장을 따르던 호위만 공포(<c>DeathHooks</c>).
+/// 대장이 <c>Damage</c> 로 죽으면 직속 호위와 호령으로 돌격 중인 적이 공포에 빠진다(<c>DeathHooks</c>).
 /// </summary>
 public sealed class Escort(EscortParams p) : ISpawnHookPart
 {

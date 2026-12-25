@@ -15,15 +15,30 @@ public enum SoundLimit : byte
 /// <summary>
 /// 소리 요청 하나(7.9). <paramref name="Tick"/> = 생긴 틱(정렬 둘째 키 — 스테이지 틱 또는 UI 면 0), <paramref name="Pos"/> = 월드 px(null = 위치 없음: UI·좌우 0·화면 밖 검사 안 함),
 /// <paramref name="Category"/> = 분류 덮어쓰기(보스·중간 보스가 낸 몬스터 소리 → <c>boss</c>, null = 정의 분류).
+/// <paramref name="Source"/> = 소리를 낸 개체. 재생하는 동안 그 개체를 따라간다(<see cref="SoundFollow"/>).
 /// </summary>
 public readonly record struct SoundRequest(SoundDef Def, int Tick, Vector2? Pos = null, string? Category = null,
-                                           SoundLimit Limit = SoundLimit.None, string? Group = null);
+                                           SoundLimit Limit = SoundLimit.None, string? Group = null, EntityId Fuse = default, EntityId Source = default);
 
 /// <summary>
 /// 고른 소리 하나. 재생 쪽(게임 <c>AudioSystem</c>)은 이것만 보고 튼다. <paramref name="Volume"/> = 분류 × 정의(설정 음량은 재생 쪽이 곱함),
 /// <paramref name="Pan"/> −pan..+pan, <paramref name="Pitch"/> 재생 배율(1 = 그대로), <paramref name="EndTick"/> = 자리가 비는 앱 틱(소리 길이 색인).
 /// </summary>
-public readonly record struct SoundPlay(SoundDef Def, string File, string Category, float Volume, float Pan, float Pitch, long StartTick, long EndTick);
+public readonly record struct SoundPlay(SoundDef Def, string File, string Category, float Volume, float Pan, float Pitch, long StartTick, long EndTick,
+                                        RoomTone Tone = RoomTone.Dry, EntityId Fuse = default)
+{
+    /// <summary>재생 번호(1부터). 자리가 바뀔 때 <see cref="ISoundSink.Place"/> 가 이 번호로 찾는다.</summary>
+    public int Id { get; init; }
+    /// <summary>소리가 난 월드 자리. 없으면 따라가지 않는다.</summary>
+    public Vector2? Pos { get; init; }
+    public EntityId Source { get; init; }
+    /// <summary>거리 배율을 곱하기 전 음량.</summary>
+    public float Dry { get; init; }
+    /// <summary>거리·벽 배율.</summary>
+    public float Gain { get; init; } = 1f;
+    /// <summary>분류가 방 잔향으로 보내는 양. 방 안에서 난 소리가 아니거나 경보면 0.</summary>
+    public float Send { get; init; }
+}
 
 /// <summary>
 /// 고르기 누적 수(종료 로그 <c>AUDIO muted=… requested=… played=… dropped_cap=… dropped_interval=… dropped_offscreen=…</c>, 7.9).
@@ -53,7 +68,7 @@ public sealed class SoundIndexDurations(SoundIndex index) : ISoundDurations
 /// 버리는 규칙(값은 <c>rules.audio</c>): ① 화면 밖 — 분류가 <c>offscreen: false</c> 면 시야를 <c>offscreen_margin</c> 만큼 넓힌 사각형 밖(안개와 무관 — 시야 계산을 읽지 않는다)
 /// ② 간격 — 같은 소리 ID <c>min_interval</c>(정의가 덮음), 몬스터 맞음 전체 <c>monster_hit_interval</c>, 몬스터 죽음 같은 종 <c>same_kind_interval</c>
 /// ③ 자리 — 같은 소리 동시 <c>same_sound</c>(정의 <c>max_instances</c>), 몬스터 죽음 동시 <c>monster_death.voices</c>, 전체 동시 <c>voices</c>.
-/// 자리가 없으면 새 소리를 버린다(이미 나는 소리는 끊지 않음). 우선순위가 높은 요청이 먼저 자리를 얻는다.
+/// 일반 자리가 차면 경보만 여분 3자리를 쓴다. 대사 한 자리는 별도다. 우선순위가 높은 요청이 먼저 자리를 얻는다.
 /// </para>
 /// <para>
 /// 시간 기준은 앱 틱(벽시계가 아님). 자리가 비는 시각은 소리 길이 색인의 끝 틱이다 — 재생 장치 상태(<c>SoundEffectInstance.State</c>)를 보지 않아 무음·소리 켬·장치 지연과 무관하게 같은 수를 센다.
@@ -63,6 +78,7 @@ public sealed class SoundIndexDurations(SoundIndex index) : ISoundDurations
 public sealed class SoundMixer
 {
     public const int TicksPerSecond = 60;
+    public const int AlertReserve = 3;
 
     // 간격 비교의 부동소수 여유(0.05s = 3틱이 정확히 3틱 뒤에 통과하게)
     private const double IntervalEpsilon = 1e-6;
@@ -79,7 +95,7 @@ public sealed class SoundMixer
     private readonly Dictionary<string, long> _lastById = new(StringComparer.Ordinal);
     private readonly Dictionary<string, long> _lastDeathByGroup = new(StringComparer.Ordinal);
     private long _lastMonsterHit = long.MinValue;
-    private int _sequence;
+    private int _sequence, _plays;
 
     private long _requested, _playedCount, _droppedCap, _droppedInterval, _droppedOffscreen, _missingLength;
 
@@ -117,7 +133,7 @@ public sealed class SoundMixer
     /// 쌓인 요청을 고른다. <paramref name="now"/> = 지금 앱 틱, <paramref name="view"/> = 카메라 시야(월드 px — 화면 밖 판정·좌우 기준).
     /// 돌려주는 목록은 다음 <see cref="Mix"/> 까지 유효하다.
     /// </summary>
-    public IReadOnlyList<SoundPlay> Mix(long now, RectF view)
+    public IReadOnlyList<SoundPlay> Mix(long now, RectF view, World? world = null)
     {
         _played.Clear();
         FreeVoices(now);
@@ -132,7 +148,7 @@ public sealed class SoundMixer
         });
 
         var wide = view.Inflate(_rules.OffscreenMargin);
-        foreach (var p in _pending) Consider(p.Request, now, view, wide);
+        foreach (var p in _pending) Consider(p.Request, now, view, wide, world);
         _pending.Clear();
         _sequence = 0;
         return _played;
@@ -156,7 +172,21 @@ public sealed class SoundMixer
         _lastMonsterHit = long.MinValue;
     }
 
-    private void Consider(in SoundRequest r, long now, RectF view, RectF wide)
+    // 점화 도중 죽거나 경직된 해골만 끊는다. 같은 칸에 새로 나온 개체와 구분한다.
+    public void StopInactiveFuses(World? world, ISoundSink? sink)
+    {
+        for (int i = _voices.Count - 1; i >= 0; i--)
+        {
+            var id = _voices[i].Fuse;
+            if (id.IsNone || world?.Enemies.Get(id) is { Igniting: true, Dead: false }) continue;
+            sink?.StopFuse(id);
+            _voices.RemoveAt(i);
+        }
+    }
+
+    public void StopDialogue() => _voices.RemoveAll(static v => v.Dialogue);
+
+    private void Consider(in SoundRequest r, long now, RectF view, RectF wide, World? world)
     {
         var def = r.Def;
         var categoryId = r.Category ?? def.Category;
@@ -181,14 +211,19 @@ public sealed class SoundMixer
 
         // ③ 자리
         var maxSame = def.MaxInstances ?? _rules.SameSound;
-        int same = 0, deaths = 0;
+        int same = 0, deaths = 0, effects = 0;
         foreach (var v in _voices)
         {
+            if (v.Dialogue) continue;
+            effects++;
             if (string.Equals(v.SoundId, def.Id, StringComparison.Ordinal)) same++;
             if (v.Death) deaths++;
         }
-        if (_voices.Count >= _rules.Voices || same >= maxSame
-            || (r.Limit == SoundLimit.MonsterDeath && deaths >= _rules.MonsterDeath.Voices))
+        // 대사에는 별도 한 자리를 보장한다. 이전 대사는 실제 재생 쪽에서도 동시에 중단한다.
+        var dialogue = categoryId == SoundRouter.BossVoiceCategory;
+        if (dialogue) StopDialogue();
+        if (!dialogue && (effects >= _rules.Voices + (def.Alert ? AlertReserve : 0) || same >= maxSame
+            || (r.Limit == SoundLimit.MonsterDeath && deaths >= _rules.MonsterDeath.Voices)))
         {
             _droppedCap++;
             return;
@@ -201,29 +236,48 @@ public sealed class SoundMixer
             1 => def.Files[0],
             _ => def.Files[_random.Index(def.Files.Count)],
         };
-        var pitch = def.PitchJitter > 0f ? 1f + _random.Range(-def.PitchJitter, def.PitchJitter) : 1f;
+        var pitch = def.Pitch * (def.PitchJitter > 0f ? 1f + _random.Range(-def.PitchJitter, def.PitchJitter) : 1f);
         var ticks = file.Length > 0 ? _durations.Ticks(file, pitch) : 0;
+        if (ticks > 0 && def.Start > 0f) ticks = Math.Max(1, ticks - (int)MathF.Round(def.Start * TicksPerSecond / pitch));   // 앞을 건너뛴 만큼 짧다
         if (ticks <= 0)
         {
             _missingLength++;
             ticks = 1;
         }
 
-        var volume = (category?.Volume ?? 1f) * def.Volume;
+        var dry = (category?.Volume ?? 1f) * def.Volume;
+        var inRoom = world != null && r.Pos != null;
+        var (gain, pan, tone) = inRoom ? Place(world!, view, r.Pos!.Value, categoryId, def.Alert) : (1f, Pan(r.Pos, view), RoomTone.Dry);
         var end = now + ticks;
-        _voices.Add(new Voice(def.Id, end, r.Limit == SoundLimit.MonsterDeath));
+        _voices.Add(new Voice(def.Id, end, r.Limit == SoundLimit.MonsterDeath, dialogue, r.Fuse));
         _lastById[def.Id] = now;
         if (r.Limit == SoundLimit.MonsterHit) _lastMonsterHit = now;
         if (r.Limit == SoundLimit.MonsterDeath) _lastDeathByGroup[r.Group ?? def.Id] = now;
-        _played.Add(new SoundPlay(def, file, categoryId, volume, Pan(r.Pos, view), pitch, now, end));
+        _played.Add(new SoundPlay(def, file, categoryId, dry * gain, pan, pitch, now, end, tone, r.Fuse)
+        {
+            Id = ++_plays, Pos = r.Pos, Source = r.Source, Dry = dry, Gain = gain, Send = inRoom && !def.Alert ? category?.Send ?? 0f : 0f,
+        });
         _playedCount++;
     }
 
+    /// <summary>자리에 따른 크기와 좌우. 소리가 난 순간과 따라가는 동안(<see cref="SoundFollow"/>) 같은 식을 쓴다.</summary>
+    internal (float Gain, float Pan, RoomTone Tone) Place(World world, RectF view, Vector2 at, string category, bool alert)
+    {
+        var pan = Pan(at, view);
+        if (category is not ("monster" or "monster_hit" or "boss" or "weapon_hit" or "weapon_fire" or "ambient")) return (1f, pan, RoomTone.Dry);
+        var listener = world.Hero.Pos;
+        var distance = Vector2.Distance(listener, at);
+        var blocked = distance > 8f && world.Nav != null && !world.Nav.ProjectileLineClear(listener, at);
+        var (gain, tone) = RoomAcoustics.At(distance, blocked, alert);
+        return (gain, pan, tone);
+    }
+
     /// <summary>좌우: (x − 화면 가운데 x) / (화면 폭 / 2) × pan, ±pan 으로 자름. 위치 없음이면 0.</summary>
-    public float Pan(Vector2? pos, RectF view)
+    public float Pan(Vector2? pos, RectF view) => Pan(pos, view, _rules.Pan);
+
+    internal static float Pan(Vector2? pos, RectF view, float pan)
     {
         if (pos is not { } p || view.Width <= 0f) return 0f;
-        var pan = _rules.Pan;
         var v = (p.X - view.Center.X) / (view.Width * 0.5f) * pan;
         return Math.Clamp(v, -pan, pan);
     }
@@ -245,5 +299,5 @@ public sealed class SoundMixer
 
     private readonly record struct Pending(SoundRequest Request, int Priority, int Sequence);
 
-    private readonly record struct Voice(string SoundId, long EndTick, bool Death);
+    private readonly record struct Voice(string SoundId, long EndTick, bool Death, bool Dialogue, EntityId Fuse);
 }

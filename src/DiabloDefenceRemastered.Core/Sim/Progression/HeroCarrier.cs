@@ -97,6 +97,14 @@ public sealed class HeroCarrier : IHeroCarry
             hero.Weapons[i] = new WeaponSlot { Def = def, Level = c.Level, Evolved = c.Evolved, AcquiredTick = 0, MaxedAtTick = max ? Math.Max(0, rank) : -1 };
             if (max) s.MaxedBase = Math.Max(s.MaxedBase, Math.Max(0, rank) + 1);   // 이 방에서 만렙이 되는 무기는 순번 뒤(Build.MaxedStamp)
         }
+        // 방패를 마지막 그릇(방어 칸 — C 키)에 두던 때(2026-12-24)의 이어 하기 저장: 스킬 줄의 빈자리로 옮기고, 줄이 꽉 찼으면 뺀다
+        ref var last = ref hero.Weapons[WeaponSlots.SlotCount - 1];
+        if (last.Def is { Guard: true } shield)
+        {
+            var moved = last;
+            last = new WeaponSlot { MaxedAtTick = -1 };
+            if (Build.FirstEmptyWeapon(hero, shield) is >= 0 and var to) hero.Weapons[to] = moved;
+        }
         for (var i = 0; i < PassiveSlots.SlotCount; i++)
         {
             var c = i < carry.Passives.Count ? carry.Passives[i] : default;
@@ -108,7 +116,8 @@ public sealed class HeroCarrier : IHeroCarry
             hero.Blessings[i] = string.IsNullOrEmpty(c.Id) ? default : new PassiveSlot { Def = defs.Passives.Get(c.Id), Level = c.Level };
         }
         Array.Clear(s.Mods);
-        foreach (var m in carry.Mods) s.Mods[(int)m.Stat] += m.Add;
+        foreach (var m in carry.Mods)
+            if (m.Stat != StatKey.LegacyAreaPct) s.Mods[(int)m.Stat] += m.Add;
         s.Shrines.Clear();
         s.Shrines.AddRange(carry.Shrines);
         s.SurgeTicks = 0;
@@ -125,7 +134,7 @@ public sealed class HeroCarrier : IHeroCarry
         HeroStats.Recompute(world);
         hero.Hp = MathF.Min(carry.Hp, hero.MaxHp);
         hero.MoveSpeed = HeroStats.MoveSpeed(hero);
-        HeroBlink.Fill(world);   // 보스 묶음 B: 순간이동 칸은 짐에 없다 — 방마다 가득(기획 3절)
+        HeroBlink.Fill(world);   // 방을 바꾸면 스태미나를 가득 채운다.
     }
 
     /// <summary>이어 하기 전 확인(v0.8.1 → v0.9): 모르는 정의 ID·시간 효과 ID(마력 폭주·마시던 회복), 진화 짝 어긋남, 칸 수·레벨 범위, 지갑·물약 칸 음수·장비 칸 겹침.</summary>

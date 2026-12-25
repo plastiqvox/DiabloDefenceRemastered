@@ -1,64 +1,680 @@
 {
-  "files": [
-    {
-      "path": "own/bosses/rotfeast.png",
-      "scale": 4
-    },
-    {
-      "path": "own/bosses/rotfeast_p2.png",
-      "scale": 4
-    },
-    {
-      "path": "own/bosses/rotfeast_p3.png",
-      "scale": 4
-    },
-    {
-      "path": "own/bosses/rotfeast.json",
-      "scale": 4
-    },
-    {
-      "path": "own/bosses/blackash.png",
-      "scale": 4
-    },
-    {
-      "path": "own/bosses/blackash_p2.png",
-      "scale": 4
-    },
-    {
-      "path": "own/bosses/blackash.json",
-      "scale": 4
-    },
-    {
-      "path": "own/bosses/skeleton_king.png",
-      "scale": 4
-    },
-    {
-      "path": "own/bosses/skeleton_king_p2.png",
-      "scale": 4
-    },
-    {
-      "path": "own/bosses/skeleton_king_p3.png",
-      "scale": 4
-    },
-    {
-      "path": "own/bosses/skeleton_king_p4.png",
-      "scale": 4
-    },
-    {
-      "path": "own/bosses/skeleton_king_p5.png",
-      "scale": 4
-    },
-    {
-      "path": "own/bosses/skeleton_king_p6.png",
-      "scale": 4
-    },
-    {
-      "path": "own/bosses/skeleton_king_p7.png",
-      "scale": 4
-    },
-    {
-      "path": "own/bosses/skeleton_king.json",
-      "scale": 4
-    }
-  ]
+    "files":  [
+                  {
+                      "path":  "d1/items/fbttlebr.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "d1/items/fbttlebr.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "d1/inv/potion_healing.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "d1/inv/potion_healing.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "d1/items/fbttlebb.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "d1/items/fbttlebb.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "d1/inv/potion_mana.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "d1/inv/potion_mana.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "d1/items/fbttleby.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "d1/items/fbttleby.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "d1/inv/potion_rejuv.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "d1/inv/potion_rejuv.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "d1/items/fbttleor.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "d1/items/fbttleor.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "d1/items/goldflip.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "d1/items/goldflip.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "GoldIcon.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/axe.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/axe_p2.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/axe.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/burning_dead.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/burning_dead.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/archer.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/archer_p2.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/archer_p3.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/archer.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/bone.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/bone_p2.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/bone_p3.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/bone.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/guard.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/guard_p2.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/guard_p3.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/guard.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/flesh.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/flesh_p2.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/flesh.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/gravedigger.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/gravedigger_p2.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/gravedigger.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/mourning_bride.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/mourning_bride.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/ghoul_charge.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/ghoul_charge.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/rot_larva.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/rot_larva.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/zombie.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/zombie_p2.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/zombie.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/captain.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/captain_p2.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/captain_p3.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/captain.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/bosses/rotfeast.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/bosses/rotfeast_p2.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/bosses/rotfeast_p3.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/bosses/rotfeast.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/bosses/blackash.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/bosses/blackash_p2.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/bosses/blackash_p3.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/bosses/blackash.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/bosses/skeleton_king.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/bosses/skeleton_king_p2.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/bosses/skeleton_king_p3.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/bosses/skeleton_king_p4.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/bosses/skeleton_king_p5.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/bosses/skeleton_king.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/peddler.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/peddler.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/peddler_p2.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/objects/merchant_door.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/objects/merchant_door.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/objects/merchant_stall.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/objects/merchant_stall.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/objects/portal_blue.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/objects/portal_blue.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/objects/portal_red.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/objects/portal_red.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/items/blood_oath.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/items/blood_oath.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/items/dark_shard.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/items/loot.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/items/loot.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/items/vault.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/items/vault.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/effects/hydra_bolt.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/effects/hydra_bolt.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/icons/hydra.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/summons/hydra.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/summons/hydra.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/effects/hydra_bolt_p2.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/heroes/staff_action.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/heroes/staff_action.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/heroes/staff_response.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/heroes/staff_response.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/heroes/staff_mobility.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/heroes/staff_mobility.json",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/heroes/staff_unified.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/heroes/staff_unified_p2.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/heroes/staff_unified_p3.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/heroes/staff_unified.json",
+                      "scale":  4
+                  },
+                  {
+                      "path": "own/icons/skills/amplify_damage.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/arcane_orbit.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/ball_lightning.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/frost_shield.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/lightning_shield.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/lightning_sentry.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/blessed_hammer.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/blizzard.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/blood_star.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/bone_spear.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/bone_spirit.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/chain_lightning.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/charged_bolt.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/corpse_explosion.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/cyclone_armor.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/decrepify.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/fireball.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/firebolt.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/fire_wall.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/flame_wave.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/frost_nova.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/frozen_orb.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/glacial_spike.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/golem.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/hurricane.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/hydra.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/ice_blast.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/ice_bolt.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/inferno.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/lightning.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/lightning_wall.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/lower_resist.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/meteor.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/nova.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/poison_explosion.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/poison_nova.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/stone_curse.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/teeth.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/thunder_storm.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/tornado.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/twister.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/vortex.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/weaken.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/fire_mastery.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/cold_mastery.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/lightning_mastery.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/wind_mastery.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/ember_burst.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/shatter.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/chain_shock.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/whirl_burst.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/element_cross.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/blink_mastery.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/mana_shield.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/field_runner.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/mana_siphon.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/guardian_rune.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/dodge.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/teleport.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/stats/focus.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/stats/mana.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/stats/precision.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/stats/dexterity.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/stats/endurance.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/stats/vitality.png",
+                      "scale": 4
+                  },
+                  {
+                      "path":  "own/monsters/ossuary_idle.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/ossuary_idle_p2.png",
+                      "scale":  4
+                  },
+                  {
+                      "path":  "own/monsters/ossuary_idle.json",
+                      "scale":  4
+                  }
+              ]
 }

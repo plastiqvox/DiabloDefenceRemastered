@@ -1,53 +1,21 @@
-// 패시브 (설계서 6.9, 기획 6절, 소유 WP3). 아이콘은 원작 exe PNG·원작 마법 아이콘(기획 6절).
-// 2026-11-18 육성 개편 1단계: 능력치형 셋(활력·마력 증폭·정신 집중)은 레벨업 능력치 카드와 같은 키라 마법서 후보에서 뺀다(offer: false — 정의는 남김)
+// levels는 단계별 증가량이다. 바람 계열과 직업 특성은 성장 후보에서 제외한다.
 {
   "passives": [
-    { "id": "vitality", "offer": false, "name": "활력", "icon": { "sprite": "IncHealth" }, "max_level": 5,
-      "per_level": { "max_hp": 20 }, "on_acquire": { "heal": 20 } },
-    { "id": "arcane_power", "offer": false, "name": "마력 증폭", "icon": { "sprite": "IncMana" }, "max_level": 5,
-      "per_level": { "damage_pct": 0.10 } },
-    // 마나 패시브(2026-11-15 — 기력 방식 마나와 짝): 정신 집중 = 회복·최대, 마나 실드 = 받는 피해 일부를 마나로
-    { "id": "concentration", "offer": false, "name": "정신 집중", "icon": { "sprite": "icon_concentration" }, "max_level": 5,
-      "per_level": { "mana_regen": 3, "max_mana": 10 } },
-    { "id": "mana_shield", "meta_locked": true, "name": "마나 실드", "icon": { "sprite": "icon_mana_shield" }, "max_level": 5,
-      "per_level": { "mana_shield": 0.12 } },
-    { "id": "field_runner", "name": "질주", "meta_locked": true, "icon": { "sprite": "FieldRunner" }, "max_level": 5,
-      "per_level": { "move_pct": 0.08, "pickup_pct": 0.20 } },
-    // 순간이동 숙련(기획 v0.9.5 6절 V21, 설계서 6.20 ⑯ — 2026-11-13 사용자 결정: 1칸·짧은 거리에서 시작해 숙련으로 자람): 레벨마다 다른 효과 levels[k] = Lv(k+1) 에 더함.
-    // 거리 120 → 2칸 → 도착 무적 0.3초 → 거리 144 → 시전 0초. 아이콘은 원작 순간이동 마법 아이콘(2026-11-25 디아2 것 d2icon_teleport — HUD 순간이동 칸과 같게)
-    // (2026-11-18 구르기처럼 한 칸 2초·시전 0.05초가 되며 Lv3 충전 −15% 는 0.3초뿐이라 도착 무적 +0.1초로, Lv5 시전 −0.10 은 −0.05 로 바꿈)
-    { "id": "blink_mastery", "name": "순간이동 숙련", "icon": { "sprite": "d2icon_teleport" }, "max_level": 5,
-      "levels": [ { "blink_distance": 24 }, { "blink_charges": 1 }, { "blink_invuln": 0.1 }, { "blink_distance": 24 }, { "blink_cast": -0.05 } ] },
-    // 발동 패시브·CC(2026-11-15 사용자 결정 "롤 같은 패시브", "스택이 쌓이면 데미지가 올라간다던지", "슬로우나 스턴, CC기도"). 규칙(창·쿨·상한)은 Sim/Weapons/Procs.
-    // desc = 카드 첫 줄(조건), per_level = 수치. 아이콘 = 원작 마법 아이콘(Table/icons.json)
-    { "id": "spellblade", "name": "주문 칼날", "desc": "키 주문 뒤 2초 안 자동 스킬 한 발 강화(쿨 4초)", "icon": { "sprite": "icon_spellblade" }, "max_level": 5,
-      "per_level": { "spellblade_pct": 0.80 } },   // 2026-11-21 A: 0.40 → 0.80 — 자동 스킬 피해가 약 절반이 되어 같은 강화량으로
-      // 2026-11-24 사용자 "주문 칼날이 너무 좋다, 쿨타임이 있어야": 강화 한 발 뒤 쿨 4초(Procs.SpellbladeCooldown — 감전과 같음). 수치는 그대로
-    { "id": "conqueror", "name": "정복자", "desc": "키 주문이 맞히면 중첩(시전당 1, 최대 10, 6초)", "icon": { "sprite": "icon_conqueror" }, "max_level": 5,
-      "per_level": { "conqueror_pct": 0.006 } },
-    { "id": "brand", "name": "낙인", "desc": "맞은 적에 중첩(최대 5, 4초) — 받는 피해 증가", "icon": { "sprite": "icon_brand" }, "max_level": 5,
-      "per_level": { "mark_pct": 0.01 } },
-    { "id": "electrocute", "name": "감전", "desc": "3초 안 서로 다른 스킬 3개로 맞히면 번개(쿨 4초)", "icon": { "sprite": "icon_electrocute" }, "max_level": 5,
-      "per_level": { "electrocute_damage": 20 } },
-    { "id": "arcane_comet", "name": "비전 혜성", "desc": "키 주문이 맞으면 0.8초 뒤 혜성(쿨 6초)", "icon": { "sprite": "icon_comet" }, "max_level": 5,
-      "per_level": { "comet_damage": 25 } },
-    // 가시(2026-11-21 사용자 "쏜즈는 주인공 패시브로" — 우두머리 오라 손즈를 옮김): 몸으로 때린 적(근접·돌진)에게 가시 피해, 주인공 피해 % 를 거침. 아이콘 = 디아2 성기사 Thorns(IconCel 14)
-    { "id": "thorns", "name": "가시", "desc": "근접·돌진으로 때린 적에게 가시 피해를 되돌림", "icon": { "sprite": "d2icon_thorns" }, "max_level": 5,
-      "per_level": { "thorns_damage": 12 } },
-    { "id": "mana_siphon", "name": "마나 흡수", "desc": "적을 처치하면 마나 회복", "icon": { "sprite": "icon_mana_siphon" }, "max_level": 5,
-      "per_level": { "mana_on_kill": 5 } },   // 2026-11-21 A: 3 → 5 — 처치 수가 약 절반이 되어
-    { "id": "guardian_rune", "name": "수호자", "desc": "체력 30% 아래가 되면 보호막 3초(쿨 60초)", "icon": { "sprite": "icon_guardian_rune" }, "max_level": 5,
-      "per_level": { "guard_shield_pct": 0.06 } },
-    { "id": "phase_rush", "name": "신속", "desc": "서로 다른 키 주문 2개를 3초 안에 맞히면 2초 빨라짐", "icon": { "sprite": "icon_phase_rush" }, "max_level": 5,
-      "per_level": { "phase_rush_pct": 0.08 } },
-    { "id": "coup_de_grace", "name": "마무리 일격", "desc": "체력 40% 아래 적에게", "icon": { "sprite": "icon_coup_de_grace" }, "max_level": 5,
-      "per_level": { "execute_pct": 0.05 } },
-    { "id": "frost_touch", "name": "서리 손길", "desc": "자동 스킬에 맞은 적 1.5초 둔화", "icon": { "sprite": "icon_frost_touch" }, "max_level": 5,
-      "per_level": { "frost_slow": 0.06 } },
-    { "id": "shock", "name": "충격", "desc": "키 주문에 맞은 적 기절(같은 적 2초 면역, 보스 면역)", "icon": { "sprite": "icon_shock" }, "max_level": 5,
-      "per_level": { "shock_stun": 0.1 } },
-    // 직업 특성(6.16) — 레벨업·상자·--passives 후보에 안 나오고 직업 traits 로만 붙는다(슬롯 밖, 1레벨). MVP 는 HUD 에 아이콘을 그리지 않음
-    { "id": "trait_arcane_affinity", "name": "마력 친화", "trait": true, "max_level": 1,
-      "per_level": { "cooldown_pct": 0.05 }, "classes": ["sorcerer"] }
+    {"id": "fire_mastery", "name": "화염 숙련", "desc": "화염 주문과 화상 피해 증가", "icon": {"sprite": "skill_icon_fire_mastery"}, "max_level": 3, "element": "fire", "levels": [{"fire_pct": 0.03}, {"fire_pct": 0.02}, {"fire_pct": 0.02}]},
+    {"id": "cold_mastery", "name": "냉기 숙련", "desc": "냉기 피해와 빙결 지속시간 증가", "icon": {"sprite": "skill_icon_cold_mastery"}, "max_level": 3, "element": "cold", "levels": [{"cold_pct": 0.02, "freeze_duration_pct": 0.05}, {"cold_pct": 0.01, "freeze_duration_pct": 0.03}, {"cold_pct": 0.02, "freeze_duration_pct": 0.04}]},
+    {"id": "lightning_mastery", "name": "번개 숙련", "desc": "번개 피해의 하한 증가", "icon": {"sprite": "skill_icon_lightning_mastery"}, "max_level": 3, "element": "lightning", "levels": [{"lightning_floor": 0.05}, {"lightning_floor": 0.04}, {"lightning_floor": 0.05}]},
+    {"id": "element_cross", "name": "원소 교차", "desc": "다른 원소로 적중하면 해당 주문의 직격 피해 증가 (0.3초간 적마다 1회)", "icon": {"sprite": "skill_icon_element_cross"}, "max_level": 3, "meta_locked": true, "levels": [{"cross_pct": 0.04}, {"cross_pct": 0.03}, {"cross_pct": 0.03}]},
+    {"id": "mana_saving", "name": "마력 절약", "desc": "주문 시전과 유지에 필요한 마나 감소", "icon": {"sprite": "skill_icon_mana_shield"}, "max_level": 3, "levels": [{"mana_cost_pct": 0.03}, {"mana_cost_pct": 0.02}, {"mana_cost_pct": 0.03}]},
+    {"id": "mana_reserve", "name": "마력 비축", "desc": "2초간 시전을 쉬면 다음 공격 주문의 마나 소모 감소", "icon": {"sprite": "stat_icon_mana"}, "max_level": 3, "levels": [{"mana_reserve": 1}, {"mana_reserve": 1}, {"mana_reserve": 1}]},
+    {"id": "concentration", "name": "정신 통일", "desc": "주문 시전시간 감소", "icon": {"sprite": "stat_icon_focus"}, "max_level": 3, "levels": [{"cast_time_pct": 0.03}, {"cast_time_pct": 0.02}, {"cast_time_pct": 0.02}]},
+    {"id": "precision", "name": "약점 간파", "desc": "치명타 확률 증가", "icon": {"sprite": "stat_icon_precision"}, "max_level": 3, "levels": [{"crit_chance": 0.01}, {"crit_chance": 0.01}, {"crit_chance": 0.01}]},
+    {"id": "blink_mastery", "name": "회피 숙련", "desc": "회피 시 스태미나 소모 감소", "icon": {"sprite": "skill_icon_blink_mastery"}, "max_level": 3, "levels": [{"dash_cost_down": 1}, {"dash_cost_down": 1}, {"dash_cost_down": 1}]},
+    {"id": "breathing", "name": "심호흡", "desc": "스태미나 회복 속도 증가", "icon": {"sprite": "stat_icon_endurance"}, "max_level": 3, "levels": [{"blink_recharge_pct": 0.05}, {"blink_recharge_pct": 0.03}, {"blink_recharge_pct": 0.04}]},
+    {"id": "mana_siphon", "name": "영혼 수확", "desc": "처치 시 마나 회복 (0.5초마다, 소환수 제외)", "icon": {"sprite": "skill_icon_mana_siphon"}, "max_level": 3, "meta_locked": true, "levels": [{"mana_on_kill": 1}, {"mana_on_kill": 1}, {"mana_on_kill": 1}]},
+    {"id": "vitality", "name": "생명력", "desc": "최대 체력 증가", "icon": {"sprite": "stat_icon_vitality"}, "max_level": 3, "levels": [{"max_hp": 5}, {"max_hp": 5}, {"max_hp": 5}]},
+    {"id": "guard", "name": "수호", "desc": "받는 피해 감소", "icon": {"sprite": "skill_icon_guardian_rune"}, "max_level": 3, "meta_locked": true, "levels": [{"damage_reduction": 0.02}, {"damage_reduction": 0.01}, {"damage_reduction": 0.02}]},
+    {"id": "wind_mastery", "name": "바람 숙련", "element": "wind", "desc": "바람 피해 증가, 끌어당기는 거리 증가", "icon": {"sprite": "skill_icon_wind_mastery"}, "max_level": 5, "per_level": {"wind_pct": 0.08, "wind_pull": 2}},
+    {"id": "whirl_burst", "name": "돌개바람", "element": "wind", "meta_locked": true, "desc": "바람에 휘말린 적이 받는 피해 증가, 휘말린 채 죽으면 돌개바람이 주변 적을 끌어당김", "icon": {"sprite": "skill_icon_whirl_burst"}, "max_level": 5, "per_level": {"whirl_burst": 12, "caught_pct": 0.05}},
+    {"id": "trait_arcane_affinity", "name": "마력 친화", "trait": true, "max_level": 1, "per_level": {"cooldown_pct": 0.05}, "classes": ["sorcerer"]}
   ]
 }

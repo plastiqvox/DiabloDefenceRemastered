@@ -19,13 +19,10 @@
     { "id": "rportal1", "source": "atlas", "file": "d1/missiles/rportal1.png", "frame": [96, 128], "directions": 1, "frames": 16, "origin": [48, 112] },
     { "id": "rportal2", "source": "atlas", "file": "d1/missiles/rportal2.png", "frame": [96, 128], "directions": 1, "frames": 16, "origin": [48, 112] },
     // 새 주문(2026-11-15): 라이트닝 lghning(8, 96 — 라이트닝·체인·노바), 파이어 월 firewal1(솟음)·firewal2(타오름, 13, 128 — 바닥에 선 그림),
-    // 가디언 guard1(나타남 15)·guard2(서서 쏨 14)·guard3(사라짐 3, 96 — 바닥에 선 그림). 칸·프레임 = 원본 probe cl2
+    // 칸·프레임 = 원본 probe cl2. 가디언 guard1~3 은 2026-11-29 가디언 삭제로 뺌(히드라와 겹쳐)
     { "id": "lghning",  "source": "atlas", "file": "d1/missiles/lghning.png",  "frame": [96, 96], "directions": 1, "frames": 8,  "origin": [48, 48] },
     { "id": "firewal1", "source": "atlas", "file": "d1/missiles/firewal1.png", "frame": [128, 128], "directions": 1, "frames": 13, "origin": [64, 112] },
     { "id": "firewal2", "source": "atlas", "file": "d1/missiles/firewal2.png", "frame": [128, 128], "directions": 1, "frames": 13, "origin": [64, 112] },
-    { "id": "guard1",   "source": "atlas", "file": "d1/missiles/guard1.png",   "frame": [96, 96], "directions": 1, "frames": 15, "origin": [48, 84] },
-    { "id": "guard2",   "source": "atlas", "file": "d1/missiles/guard2.png",   "frame": [96, 96], "directions": 1, "frames": 14, "origin": [48, 84] },
-    { "id": "guard3",   "source": "atlas", "file": "d1/missiles/guard3.png",   "frame": [96, 96], "directions": 1, "frames": 3,  "origin": [48, 84] },
     // 디아1 주문 1묶음(2026-11-17): 인페르노 불덩이 inferno(20, 96 — 커졌다 사그라짐), 블러드 스타 flare(16, 128)·터짐 flareexp(7, 128). 칸·프레임 = 원본 probe cl2
     { "id": "inferno",  "source": "atlas", "file": "d1/missiles/inferno.png",  "frame": [96, 96], "directions": 1, "frames": 20, "origin": [48, 48] },
     { "id": "flare",    "source": "atlas", "file": "d1/missiles/flare.png",    "frame": [128, 128], "directions": 1, "frames": 16, "origin": [64, 64] },
@@ -39,6 +36,8 @@
     { "id": "d2_meteortarget",    "source": "atlas", "file": "d2/missiles/meteortarget.png",    "frame": [112, 74],  "directions": 1,  "frames": 17, "origin": [56, 43] },
     { "id": "d2_exparrowexplode", "source": "atlas", "file": "d2/missiles/exparrowexplode.png", "frame": [208, 174], "directions": 1,  "frames": 16, "origin": [108, 123] },
     { "id": "d2_groundfire",      "source": "atlas", "file": "d2/missiles/groundfire.png",      "frame": [66, 136],  "directions": 1,  "frames": 37, "origin": [33, 125] },
+    // 인페르노(2026-11-29 사용자 "디아2 방식의 인페르노로"): 원본 InfernoFlame1 의 Flamethrower — 날아가며 커졌다 어두워지며 흩어짐(1방향). 원본 원점(36,104)은 칸 밖이라 칸 아래쪽 — 탄 자리보다 조금 떠 손 높이
+    { "id": "d2_flamethrower",    "source": "atlas", "file": "d2/missiles/flamethrower.png",    "frame": [76, 77],   "directions": 1,  "frames": 15, "origin": [38, 72] },
     { "id": "d2_blessedhammer",   "source": "atlas", "file": "d2/missiles/blessedhammer.png",   "frame": [36, 38],   "directions": 16, "frames": 6,  "origin": [18, 19] },
     // 네크로맨서 뼈 주문(2026-11-18)
     { "id": "d2_teeth",             "source": "atlas", "file": "d2/missiles/teeth.png",             "frame": [112, 76],  "directions": 32, "frames": 30, "origin": [56, 38] },
@@ -52,23 +51,12 @@
     { "id": "d2_corpseexplodepoison", "source": "atlas", "file": "d2/missiles/corpseexplodepoison.png", "frame": [240, 134], "directions": 4,  "frames": 13, "origin": [123, 63] },
     { "id": "d2_poisonsparks",        "source": "atlas", "file": "d2/missiles/poisonsparks.png",        "frame": [58, 77],   "directions": 8,  "frames": 31, "origin": [30, 76] },
     // 디아2 냉기 주문·하이드라(2026-11-18): 날아가는 것은 칸 가운데, 떨어지는 얼음·하이드라 몸은 디아2 발 자리
-    { "id": "d2_frostnova",      "source": "atlas", "file": "d2/missiles/frostnova.png",      "frame": [118, 69],  "directions": 16, "frames": 14, "origin": [59, 34] },
     { "id": "d2_icestormfall",   "source": "atlas", "file": "d2/missiles/icestormfall.png",   "frame": [56, 209],  "directions": 1,  "frames": 6,  "origin": [50, 208] },
     { "id": "d2_icestormimpact", "source": "atlas", "file": "d2/missiles/icestormimpact.png", "frame": [113, 72],  "directions": 1,  "frames": 6,  "origin": [54, 31] },
     // 글레이셜 스파이크(2026-11-18): 얼음 창은 칸 가운데, 터짐(프리징 애로 터짐 FreezeExplodeCenter — 방향 상자 (−75, −67))은 디아2 땅 자리
     { "id": "d2_glacialspike",   "source": "atlas", "file": "d2/missiles/glacialspike.png",   "frame": [180, 110], "directions": 16, "frames": 6,  "origin": [90, 55] },
     { "id": "d2_freezeexplode",  "source": "atlas", "file": "d2/missiles/freezeexplode.png",  "frame": [143, 107], "directions": 1,  "frames": 15, "origin": [75, 67] },
-    { "id": "d2_hydra_nu",       "source": "atlas", "file": "d2/missiles/hydra_nu.png",       "frame": [64, 65],   "directions": 8,  "frames": 12, "origin": [45, 62] },
-    { "id": "d2_hydra_a1",       "source": "atlas", "file": "d2/missiles/hydra_a1.png",       "frame": [92, 72],   "directions": 8,  "frames": 12, "origin": [53, 69] },
-    { "id": "d2_firebolt",       "source": "atlas", "file": "d2/missiles/d2firebolt.png",     "frame": [116, 66],  "directions": 16, "frames": 5,  "origin": [58, 33] },
-    // 우두머리 오라(2026-11-18 — 디아2 overlays *Back: 발밑 원판)·오라 맞음, 원점 = 디아2 발 자리
-    { "id": "d2_aura_might",      "source": "atlas", "file": "d2/overlays/aura_might.png",      "frame": [72, 27],  "directions": 1, "frames": 15, "origin": [36, 21] },
-    { "id": "d2_aura_defiance",   "source": "atlas", "file": "d2/overlays/aura_defiance.png",   "frame": [75, 38],  "directions": 1, "frames": 15, "origin": [38, 29] },
-    { "id": "d2_aura_fanatic",    "source": "atlas", "file": "d2/overlays/aura_fanatic.png",    "frame": [122, 43], "directions": 1, "frames": 30, "origin": [60, 32] },
-    { "id": "d2_aura_holyfire",   "source": "atlas", "file": "d2/overlays/aura_holyfire.png",   "frame": [89, 34],  "directions": 1, "frames": 19, "origin": [44, 26] },
-    { "id": "d2_aura_holyfreeze", "source": "atlas", "file": "d2/overlays/aura_holyfreeze.png", "frame": [114, 93], "directions": 1, "frames": 15, "origin": [57, 50] },
-    { "id": "d2_aura_holyshock",  "source": "atlas", "file": "d2/overlays/aura_holyshock.png",  "frame": [67, 20],  "directions": 1, "frames": 14, "origin": [35, 19] },
-    { "id": "d2_aura_conviction", "source": "atlas", "file": "d2/overlays/aura_conviction.png", "frame": [109, 51], "directions": 1, "frames": 21, "origin": [54, 26] },
+    // 오라 적중 효과. 몸을 감싸는 오라는 EnemyMagic가 그린다.
     { "id": "d2_hit_holyfire",    "source": "atlas", "file": "d2/overlays/hit_holyfire.png",    "frame": [84, 59],  "directions": 1, "frames": 18, "origin": [42, 58] },
     { "id": "d2_hit_holyshock",   "source": "atlas", "file": "d2/overlays/hit_holyshock.png",   "frame": [65, 76],  "directions": 1, "frames": 20, "origin": [33, 75] },
     // 네크로맨서 저주(2026-11-18) — 머리 위 그림, 원점 = 디아2 발 자리
@@ -80,10 +68,10 @@
     { "id": "d2icon_frozen_orb",       "source": "grid", "file": "d2/icons/frozen_orb.png",       "sheet": [48, 48], "frame": [48, 48], "color_key": null, "origin": [24, 24] },
     { "id": "d2icon_meteor",           "source": "grid", "file": "d2/icons/meteor.png",           "sheet": [48, 48], "frame": [48, 48], "color_key": null, "origin": [24, 24] },
     { "id": "d2icon_ice_bolt",         "source": "grid", "file": "d2/icons/ice_bolt.png",         "sheet": [48, 48], "frame": [48, 48], "color_key": null, "origin": [24, 24] },
+    { "id": "d2icon_ice_blast",        "source": "grid", "file": "d2/icons/ice_blast.png",        "sheet": [48, 48], "frame": [48, 48], "color_key": null, "origin": [24, 24] },
     { "id": "d2icon_frost_nova",       "source": "grid", "file": "d2/icons/frost_nova.png",       "sheet": [48, 48], "frame": [48, 48], "color_key": null, "origin": [24, 24] },
     { "id": "d2icon_glacial_spike",    "source": "grid", "file": "d2/icons/glacial_spike.png",    "sheet": [48, 48], "frame": [48, 48], "color_key": null, "origin": [24, 24] },
     { "id": "d2icon_blizzard",         "source": "grid", "file": "d2/icons/blizzard.png",         "sheet": [48, 48], "frame": [48, 48], "color_key": null, "origin": [24, 24] },
-    { "id": "d2icon_hydra",            "source": "grid", "file": "d2/icons/hydra.png",            "sheet": [48, 48], "frame": [48, 48], "color_key": null, "origin": [24, 24] },
     { "id": "d2icon_teleport",         "source": "grid", "file": "d2/icons/teleport.png",         "sheet": [48, 48], "frame": [48, 48], "color_key": null, "origin": [24, 24] },   // 순간이동 칸·순간이동 숙련(2026-11-25 사용자 "텔포 아이콘 바꿨으면")
     { "id": "d2icon_blessed_hammer",   "source": "grid", "file": "d2/icons/blessed_hammer.png",   "sheet": [48, 48], "frame": [48, 48], "color_key": null, "origin": [24, 24] },
     { "id": "d2icon_thorns",           "source": "grid", "file": "d2/icons/thorns.png",           "sheet": [48, 48], "frame": [48, 48], "color_key": null, "origin": [24, 24] },
@@ -103,7 +91,6 @@
     { "id": "icon_decrepify",       "source": "grid",  "file": "d1/icons/decrepify.png",      "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
     { "id": "icon_lower_resist",    "source": "grid",  "file": "d1/icons/lower_resist.png",   "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
 
-    { "id": "icon_magic_missile", "source": "grid", "file": "d1/icons/magic_missile.png", "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
     { "id": "icon_fireball",      "source": "grid", "file": "d1/icons/fireball.png",      "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
     { "id": "icon_arcane_orbit",  "source": "grid", "file": "d1/icons/arcane_orbit.png",  "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
     // 새 주문 아이콘(2026-11-15 — Table/icons.json)
@@ -112,7 +99,6 @@
     { "id": "icon_nova",            "source": "grid", "file": "d1/icons/nova.png",            "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
     { "id": "icon_mana_shield",     "source": "grid", "file": "d1/icons/mana_shield.png",     "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
     { "id": "icon_chain_lightning", "source": "grid", "file": "d1/icons/chain_lightning.png", "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
-    { "id": "icon_guardian",        "source": "grid", "file": "d1/icons/guardian.png",        "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
     { "id": "icon_charged_bolt",    "source": "grid", "file": "d1/icons/charged_bolt.png",    "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
     { "id": "icon_firebolt",        "source": "grid", "file": "d1/icons/firebolt.png",        "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
     { "id": "icon_concentration",   "source": "grid", "file": "d1/icons/concentration.png",   "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },

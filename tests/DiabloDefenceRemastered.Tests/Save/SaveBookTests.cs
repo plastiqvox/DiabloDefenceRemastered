@@ -18,7 +18,7 @@ public sealed class SaveBookTests
         a.RecordResult(Outcome("a", 1, 3, false, 200, gold: 15));
         a.RecordResult(Outcome("b", 2, 1, false, 500, gold: 5));
         a.SetLastHero("b");
-        a.SaveSettings(new SettingsData { Fullscreen = true, MasterVolume = 0.5f, SfxVolume = 0.7f, MusicVolume = 0.3f });
+        a.SaveSettings(new SettingsData { Fullscreen = true, MasterVolume = 0.5f, SfxVolume = 0.7f, MusicVolume = 0.3f, VoiceVolume = 0.9f });
 
         var b = SaveBook.Open(dir.Path, Acts);
         Assert.Equal(20, b.TotalGold);
@@ -29,6 +29,7 @@ public sealed class SaveBookTests
         Assert.True(b.Settings.Fullscreen);
         Assert.Equal(0.5f, b.Settings.MasterVolume);
         Assert.Equal(0.3f, b.Settings.MusicVolume);
+        Assert.Equal(0.9f, b.Settings.VoiceVolume);
         var text = File.ReadAllText(Path.Combine(dir.Path, "save.json"));
         Assert.Contains("\"rooms_hash\"", text, StringComparison.Ordinal);
         Assert.Contains("\"kind\": \"normal\"", text, StringComparison.Ordinal);

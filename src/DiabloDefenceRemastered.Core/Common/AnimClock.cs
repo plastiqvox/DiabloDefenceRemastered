@@ -3,8 +3,9 @@ namespace DiabloDefenceRemastered.Core.Common;
 /// <summary>
 /// 그림 묶음의 클립 이름(<c>sprite_sets[].clips</c> 의 키, 원작 클립 이름 — 설계서 6.3).
 /// <c>Special</c> = 몬스터의 시전·함성·소환(v0.2 의 cast), <c>Cast*</c> = 주인공 시전(무기 <c>cast_clip</c>).
+/// <c>Channel</c> = 주인공 채널 주문 그림(2026-12-03 지팡이 주인공 — 그리기만 고른다. 시뮬레이션 시계는 채널 중에도 그 주문의 <c>cast_clip</c>).
 /// </summary>
-public enum ClipKind : byte { Idle, Walk, Attack, Special, Die, CastFire, CastLightning, CastMagic }
+public enum ClipKind : byte { Idle, Walk, Attack, Special, Die, CastFire, CastLightning, CastMagic, Greet, Channel, Run, Dash }
 
 [Flags]
 public enum AnimStep : byte
@@ -30,17 +31,17 @@ public struct AnimClock
     public ClipKind Clip;
     /// <summary>클립 시작부터 흐른 시간(재생 배율 반영, 초).</summary>
     public float Time;
-    /// <summary>재생 배율(걷기 = <see cref="WalkRate"/>, anim_speed …).</summary>
+    /// <summary>재생 배율(적 걷기 = <see cref="WalkRate"/>, 주인공은 이동 의도의 속도 비율, anim_speed …).</summary>
     public float Rate;
     public bool Loop;
     public bool Done;
 
     /// <summary>
-    /// 걷기 재생 배율 = 땅 기준 속도 / base_speed (4.1·6.3). 주인공(WP3)·적(WP4)·미리보기·시체(WP5)가 모두 이것을 쓴다.
+    /// 걷기 재생 배율 = 실제 화면 이동 속도 / base_speed (4.1·6.3). 방향 보정은 그림의 방위 선택에서 처리한다.
     /// <paramref name="baseSpeed"/> ≤ 0 이면 1.
     /// </summary>
     public static float WalkRate(Vector2 vel, float baseSpeed) =>
-        baseSpeed > 0f ? FacingMath.GroundSpeed(vel) / baseSpeed : 1f;
+        baseSpeed > 0f ? vel.Length() / baseSpeed : 1f;
 
     public void Play(ClipKind clip, bool loop, float rate = 1f)
     {

@@ -60,10 +60,10 @@ public sealed class DataErrorScene(GameFlow flow, string title, IReadOnlyList<st
         if (command is { } cmd)
         {
             y += 16;
-            c.Text("가져오기를 돌린다:", new Vector2(40, y), Theme.BodyText, Theme.Gold);
+            c.Text("아래 명령으로 원본 파일을 가져오라:", new Vector2(40, y), Theme.BodyText, Theme.Gold);
             c.Text(cmd, new Vector2(40, y + 24), Theme.BodyText, Theme.Text);
         }
-        Ui.Centered(c, "Enter — 끝내기", Theme.Width / 2, Theme.Height - 40, Theme.SmallText, Theme.TextDim);
+        Ui.HintCentered(c, "[Enter] 종료", Theme.Width / 2, Theme.Height - 40, Theme.SmallText, Theme.TextDim);
         c.End();
     }
 }

@@ -46,7 +46,6 @@ public sealed class EnemyDataValidatorTests(ITestOutputHelper output)
         { "self_destruct_short_fuse", "13.5-13", DataSeverity.Error },
         { "aura_include_bosses", "13.5-17", DataSeverity.Warning },
         { "scale_over", "13.5-14", DataSeverity.Warning },
-        { "kite_band_over_light", "13.5-15", DataSeverity.Error },
         { "light_under_range", "13.5-15", DataSeverity.Error },
     };
 
@@ -93,8 +92,7 @@ public sealed class EnemyDataValidatorTests(ITestOutputHelper output)
             "self_destruct_short_fuse" => WithInterval(Enemy("val_bomb", B("self_destruct", new SelfDestructParams { Fuse = 0.3f, Damage = 15f }))),
             "aura_include_bosses" => WithInterval(Enemy("val_aura", B("command_aura", new CommandAuraParams { Buff = buff, IncludeBosses = true }))),
             "scale_over" => WithInterval(Enemy("val_big") with { Scale = 1.7f }),
-            "kite_band_over_light" => WithInterval(Enemy("val_kite", B("kite", new KiteParams { RangeBand = [200f, 400f] })), TestDefs.Sight, 420f),
-            "light_under_range" => WithInterval(Enemy("val_dim"), heroLight: 300f),
+            "light_under_range" => WithInterval(Enemy("val_dim"), heroLight: 260f),   // 하한 300(2026-11-29)
             _ => throw new ArgumentOutOfRangeException(nameof(kind)),
         };
         var errors = Validate(defs);

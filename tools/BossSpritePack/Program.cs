@@ -95,7 +95,7 @@ foreach (var spec in new[] {
                 int w = Math.Max(4, (int)Math.Round(body.Width * scale)), h = Math.Max(4, (int)Math.Round(body.Height * scale));
                 if (w >= spec.Cell * 4 - 16 || h >= spec.Foot * 4 - 8)
                     throw new InvalidDataException($"Pose outside cell: {spec.Id}/{action}/{dir}/{key}: {w}x{h}");
-                body = Resize(body, w, h, dir > 4);
+                body = Defringe(Resize(body, w, h, dir > 4));
                 // 칸에 그려진 발 기준점을 유지한다. 활·검 때문에 폭이 늘어도 몸을 다시 가운데로 옮기지 않는다.
                 var imageX = dir > 4 ? cell.Width - bounds.X - bounds.W : bounds.X;
                 int ox = Round4((int)Math.Round(offsetX + imageX * scale));
@@ -267,6 +267,42 @@ static RgbaImage Resize(RgbaImage src, int w, int h, bool mirror)
         if (a > 0) for (var c = 0; c < 3; c++) dst.Pixels[o + c] = (byte)Math.Clamp((int)Math.Round(rgb[c] / a), 0, 255);
     }
     return dst;
+}
+// 생성 배경이 남긴 흰 안개 걷기(2026-11-26 — 로트피스트 걷기 시트는 몸 둘레 몇 px 가 반투명 흰색이라 어두운 바닥에서 희게 번졌다):
+// 반투명 픽셀 색을 안쪽 불투명 몸 색으로 한 칸씩 번지게 바꾸고(DefringeSteps 칸), 알파 DefringeFloor 아래 옅은 안개는 지운 뒤 나머지를 0..255 로 다시 늘린다.
+static RgbaImage Defringe(RgbaImage src)
+{
+    const int DefringeSteps = 6, DefringeFloor = 96;
+    int w = src.Width, h = src.Height;
+    var px = src.Pixels;
+    var known = new bool[w * h];
+    for (var i = 0; i < known.Length; i++) known[i] = px[i * 4 + 3] >= 250;
+    var grow = new List<(int I, byte R, byte G, byte B)>();
+    for (var step = 0; step < DefringeSteps; step++)
+    {
+        grow.Clear();
+        for (var y = 0; y < h; y++) for (var x = 0; x < w; x++)
+        {
+            var i = y * w + x;
+            if (known[i] || px[i * 4 + 3] == 0) continue;
+            int n = 0, r = 0, g = 0, b = 0;
+            for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++)
+            {
+                int nx = x + dx, ny = y + dy;
+                if ((dx | dy) == 0 || (uint)nx >= w || (uint)ny >= h || !known[ny * w + nx]) continue;
+                var j = (ny * w + nx) * 4; n++; r += px[j]; g += px[j + 1]; b += px[j + 2];
+            }
+            if (n > 0) grow.Add((i, (byte)((r + n / 2) / n), (byte)((g + n / 2) / n), (byte)((b + n / 2) / n)));
+        }
+        if (grow.Count == 0) break;
+        foreach (var (i, r, g, b) in grow) { px[i * 4] = r; px[i * 4 + 1] = g; px[i * 4 + 2] = b; known[i] = true; }
+    }
+    for (var i = 0; i < px.Length; i += 4)
+    {
+        var a = Math.Clamp((px[i + 3] - DefringeFloor) * 255 / (255 - DefringeFloor), 0, 255);
+        if (a == 0) Array.Clear(px, i, 4); else px[i + 3] = (byte)a;
+    }
+    return src;
 }
 static RgbaImage BoxDown(RgbaImage src, int factor)
 {

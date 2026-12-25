@@ -1,0 +1,39 @@
+{
+  "albedo": {
+    "generator": "built-in imagegen",
+    "source": "C:\\Users\\plast\\.codex\\generated_images\\01a2035e-2d3f-7b13-998a-1c09d0599ec6\\exec-55677cd5-3106-495e-99c9-64564197401d.png",
+    "prompt": "Use case: stylized-concept\nAsset type: production tileable base-color/albedo texture for a real-time 3D dark fantasy ossuary game.\nPrimary request: Top-down orthographic view of a loose heap of old scattered human bones mixed with gray dust and small stone grit: broken ribs, long bones, vertebrae, jaw fragments, a few small skull pieces, randomly overlapping. Dry ivory to gray-brown bone, darker dusty soil between pieces. Even density everywhere, no single dominant skull, consistent scale. No blood, no gore, no flesh, no symbols.\nOutput: a single square 2048x2048 texture swatch filling the ENTIRE canvas, no margins, no labels, no text or watermark. This is a real material texture asset, NOT a room rendering, NOT an illustration in perspective. Flat orthographic material scan. Seamlessly periodic in BOTH axes: left/right and top/bottom edges must join naturally, with features continuing across borders. Avoid any compositional center, large unique stain, border, vignette, frame or bright hotspot. Neutral even cross-polarized diffuse capture: NO directional lighting, cast shadows, contact shadow gradients, specular reflections, baked ambient occlusion or tone-mapping. All lighting is added by the game. Detailed natural grain without oversharpened white edges. Desaturated realistic dark-fantasy palette with readable midtones.",
+    "request": "src/DiabloDefenceRemastered/OwnAssets/r3d/ossuary-texture-requests.md"
+  },
+  "normal": {
+    "generator": "built-in imagegen",
+    "source": "C:\\Users\\plast\\.codex\\generated_images\\01a2035e-2d3f-7b13-998a-1c09d0599ec6\\exec-98056c3f-119b-4052-8102-87f956f1466a.png",
+    "prompt": "Use case: precise-object-edit\nAsset type: a tangent-space OpenGL RGB normal map paired with the provided albedo image for a real-time 3D material.\nImage 1 is the exact UV-aligned source albedo. Convert only its surface relief into a technical RGB tangent-space normal map. Preserve ALL features at the same image coordinates and SAME 1254x1254 square framing.\nMaterial: rounded overlapping bones raised above a flat dusty ground\nThe result must be a REAL normal texture: flat areas RGB(128,128,255); red encodes local +X slope; GREEN UP/OpenGL +Y; blue remains predominantly bright (roughly 230-255), and vectors are normalized. Uniform flat surfaces are neutral lavender-blue. Do NOT produce a blue-tinted photograph. Remove every albedo color and every illumination/shadow/specular component. Normal vectors represent GEOMETRY only, never light direction. Keep restrained microrelief for the game's existing normal strength 1.2. No dramatic inflated shapes or noisy neon rainbow. Tileable seamless wrap on both axes, preserving exact edge layout of Image 1. Entire canvas filled; no text, label, borders, legend, checkerboard, vignette, transparency, or scene. Output ONLY the normal map.",
+    "reference": "raw/bone_pile-diff.png"
+  },
+  "normal_restraint_edit": {
+    "generator": "built-in imagegen",
+    "source": "C:\\Users\\plast\\.codex\\generated_images\\01a2035e-2d3f-7b13-998a-1c09d0599ec6\\exec-5c12b854-766c-440f-b7b5-9faa9923d393.png",
+    "prompt": "Use case: precise-object-edit. Asset type: technical RGB tangent-space OPENGL +Y normal map.\nImage1 EDIT TARGET is a normal map of bone_pile. Image2 exact UV-aligned albedo is FEATURE POSITION reference only.\nChange ONLY excessive slope/color magnitude in image1: keep everybone/fold/drip/edge at exactly samecoordinates1254x1254. Reduce all tangent normalXY slopes to about40% of current strength and RENORMALIZE the encoded vectors: decodeRGB/127.5-1, reduceXY, calculate positiveZ forunitlength, reencode. Keep red/green centered128 without globalgreen/cyan tilt. Blue at least230in98%ofpixels, mostflatinteriorsRGB128128255. Thin symmetricpink/cyan edge detail ONLY along actualsmall surfacechanges, softlydomedboneheads, verysubtlesurfacegrain. FlatregionsNEUTRALlavenderblue, no bluegray/darkpatch or purple photographicshading. Everypixel a normalizedvector, nota colored reliefillustration, no light/shadow/albedocolor. OpenGLGREEN UP, redlocal+X.\nPreserve1254squareframing,allfeaturesandedgewrapandexactregistrations. No reshape, no newdetail, no translation,crop,zoomperspective,labels,borders,legend,transparency. Output ONLY the subdued technical normalmap.",
+    "references": [
+      "raw/bone_pile-nor-rejected-strong.png",
+      "raw/bone_pile-diff.png"
+    ]
+  },
+  "technical_export": {
+    "id": "bone_pile",
+    "width": 1254,
+    "height": 1254,
+    "normal_xy_bias_removed": [
+      0.12018211953478065,
+      0.15634011068248113
+    ],
+    "normal_xy_scale": 0.7,
+    "normal_xy_cap": 0.55,
+    "normal_z": "positive sqrt(1-x*x-y*y)",
+    "normal_convention": "OpenGL +Y; green not flipped",
+    "uv_changed": false,
+    "albedo_changed": false
+  },
+  "source_request": "OwnAssets/r3d/ossuary-texture-requests.md"
+}

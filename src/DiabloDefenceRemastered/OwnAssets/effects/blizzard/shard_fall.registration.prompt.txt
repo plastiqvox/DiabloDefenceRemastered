@@ -1,0 +1,9 @@
+Use case: precise-object-edit.
+Image1 EDIT TARGET: the existing original glacial-ice shard 4x4 transparent flipbook. Preserve its realistic ice material, cold blue/cyan palette, 16-state fall-impact-shatter-fade lifecycle, transparent background, and 4 columns x 4 rows. Keep an orthographic camera.
+Change ONLY physical scale and registration across the cells:
+- The intact shard in cells 1,2,3,4,5 MUST have the SAME physical length and width: use the small shard in cell 1 as the size master, about 0.07 cell wide and 0.26 cell long. It falls by translation only, never grows larger as it approaches the floor.
+- In EVERY cell the fixed impact point is local normalized (.50,.82), well ABOVE the bottom edge. Do not put the impact at y 1.0.
+- Suggested shard TIP positions through cells 1..5: (.44,.30), (.46,.48), (.48,.65), (.495,.79), (.50,.82). Keep the same shape proportions and the slight upper-left to lower-right fall vector.
+- Fit the entire impact/shatter/snow remnant in cells 5..15 inside a SMALL footprint centered on (.50,.82), maximum width .40 cell, depth .20 cell. Nothing may spill below y .94 or across any cell edge. Keep fully transparent gutters between cells.
+- Cell 16 is ENTIRELY EMPTY alpha0, including its top edge: no spill from the row above, no powder, no sparks.
+No labels, numerals, borders, floor plate, opaque background, characters, sigils, shadow, or warm colors. Keep genuine different physical states, sharp small icy debris and low powder. Do not enlarge the shard or introduce perspective zoom.

@@ -26,19 +26,39 @@ public class SkillInfoTests
     public void Passive_ShowsLevelTotals_AndNextLevel()
     {
         var w = NewWorld();
-        w.Hero.Passives[0] = new PassiveSlot { Def = w.Defs.Passives.Get("blink_mastery"), Level = 3 };
+        w.Hero.Passives[0] = new PassiveSlot { Def = w.Defs.Passives.Get("blink_mastery"), Level = 2 };
         var tip = SkillInfo.Passive(w, 0)!;
-        Assert.Equal("Lv 3 / 5", tip.Sub);
-        Assert.Equal(["순간이동 거리 +24", "순간이동 칸 +1", "순간이동 무적 +0.1s"], tip.Lines);   // levels 앞 셋의 합
-        Assert.Equal(["순간이동 거리 +24"], tip.Next);                                            // Lv4 항목
+        Assert.Equal("Lv 2 / 3", tip.Sub);
+        Assert.Equal(["회피 시 스태미나 소모 감소", "회피 소모 감소 +2"], tip.Lines);
+        Assert.Equal(["회피 소모 감소 +1"], tip.Next);
 
-        w.Hero.Passives[1] = new PassiveSlot { Def = w.Defs.Passives.Get("conqueror"), Level = 5 };
+        w.Hero.Passives[1] = new PassiveSlot { Def = w.Defs.Passives.Get("fire_mastery"), Level = 3 };
         var max = SkillInfo.Passive(w, 1)!;
         Assert.Equal("Lv MAX", max.Sub);
-        Assert.Equal("키 주문이 맞히면 중첩(시전당 1, 최대 10, 6초)", max.Lines[0]);   // desc 먼저
-        Assert.Equal("중첩당 피해 +3%", max.Lines[1]);                  // per_level 0.006 × 5
+        Assert.Equal("화염 주문과 화상 피해 증가", max.Lines[0]);
+        Assert.Equal("화염 피해 +7%", max.Lines[1]);
         Assert.Empty(max.Next);
         Assert.Null(SkillInfo.Passive(w, 2));
+    }
+
+    /// <summary>저주와 축복은 실제 쿨다운이 변하는 방향으로 표시한다.</summary>
+    [Fact]
+    public void LampBuffEffect_NegativeCooldown_ReadsAsIncrease()
+    {
+        var w = NewWorld();
+        var lamps = w.Defs.Rules.Lantern!.Lamps!;
+        var buffs = lamps.Buffs;
+        Assert.Equal("주는 피해 +60% · 쿨다운 +20%", SkillInfo.LampBuffEffect(w, buffs.Single(b => b.Id == "dull")));
+        Assert.Equal("쿨다운 -20%", SkillInfo.LampBuffEffect(w, buffs.Single(b => b.Id == "haste")));
+        Assert.Equal("받는 피해 -30% · 주는 피해 -15%", SkillInfo.LampBuffEffect(w, buffs.Single(b => b.Id == "frail")));
+        Assert.Equal("쿨다운 -35% · 이동 속도 -15%", SkillInfo.LampBuffEffect(w, buffs.Single(b => b.Id == "shackle")));
+    }
+
+    [Fact]
+    public void Lantern_QuickerInLaterRooms()
+    {
+        var lamps = NewWorld().Defs.Rules.Lantern!.Lamps!;
+        Assert.Equal(new float[] { 5, 5, 5, 4, 4, 4, 3, 3, 3 }, Enumerable.Range(1, 9).Select(lamps.KindleTimeInRoom));
     }
 
     [Fact]
@@ -49,25 +69,42 @@ public class SkillInfoTests
         HeroStats.Recompute(w);
         var tip = SkillInfo.Weapon(w, 0)!;
         Assert.Equal("블리자드", tip.Title);
-        Assert.StartsWith("키 주문 · 서클 ", tip.Lines[0]);
-        Assert.Contains(tip.Lines, l => l.StartsWith("틱 피해 ", StringComparison.Ordinal));   // 다음 레벨 줄과 같은 라벨
+        Assert.StartsWith("주문 · 서클 ", tip.Lines[0]);
+        Assert.Contains(tip.Lines, l => l.StartsWith("지속 피해 ", StringComparison.Ordinal));   // 다음 레벨 줄과 같은 라벨
         Assert.All(tip.Next, l => Assert.Contains("→", l));
         Assert.Null(SkillInfo.Weapon(w, 1));
 
         var spike = w.Defs.Weapons.Get("glacial_spike");   // 2026-11-18 바로 얼리는 냉기 주문
-        Assert.Equal((Element.Cold, true, 1.5f), (spike.Element, spike.Active, spike.Base["freeze"]));
+        Assert.Equal((Element.Cold, 1.5f), (spike.Element, spike.Base["freeze"]));
 
         var blink = SkillInfo.Blink(w)!;
         Assert.Equal("Space", blink.Sub);
-        Assert.Contains("칸 1 · 충전 1.6s", blink.Lines);
+        Assert.Equal("회피 대시", blink.Title);
+        Assert.Contains("스태미나 30 소모 · 거리 128", blink.Lines);
+        Assert.Contains("Shift 달리기 · 초당 18 소모", blink.Lines);
     }
 
     /// <summary>
-    /// 2026-11-18 사용자 결정 "마법서에는 액티브 스펠, 패시브는 특정 색 물약", "수동·패시브·자동 스펠 슬롯 따로, 자동은 1개":
-    /// 마법서 후보 = 키 주문만, 엘릭서 후보 = 자동 스킬·패시브만. 자동 칸이 차 있어도 새 자동 스킬은 나오고(교체), 교체 대상은 자동 무기뿐.
+    /// 시작 마법서는 화염·냉기·번개 서클 1 주문만 제시한다.
     /// </summary>
     [Fact]
-    public void TomeActiveOnly_ElixirAutoAndPassives_AutoSlotOne()
+    public void RealStartSpell_Circle1_FireboltIceBoltChargedBolt_WithoutMagicMissile()
+    {
+        var w = NewWorld();
+        HeroSetup.Create(w);
+        var p = new ProgressionService(w);
+        w.Progression = p;
+        var ids = p.RewardPool(w.Defs.Rewards.Get("reward_start_spell"), int.MaxValue).Select(c => c.Id).Order().ToList();
+        Assert.Equal(["charged_bolt", "firebolt", "ice_bolt"], ids);
+        Assert.False(w.Defs.Weapons.TryGet("magic_missile", out _));
+        Assert.False(w.Defs.Projectiles.TryGet("pj_magic_missile", out _));
+        Assert.DoesNotContain(p.RewardPool(w.Defs.Rewards.Get("reward_tome"), int.MaxValue), c => c.Id == "magic_missile");
+        Assert.Equal((2, 2), (w.Defs.Weapons.Get("teeth").Circle, w.Defs.Weapons.Get("weaken").Circle));
+    }
+
+    /// <summary>2026-11-18 사용자 결정 "마법서에는 액티브 스펠, 패시브는 특정 색 물약" — 2026-11-29 자동 스킬을 없애 마법서 = 주문, 엘릭서 = 패시브만.</summary>
+    [Fact]
+    public void Tome_Spells_Elixir_PassivesOnly()
     {
         var w = NewWorld();
         HeroSetup.Create(w);                                            // 시작 무기·칸(모듈 없는 월드)
@@ -75,20 +112,14 @@ public class SkillInfoTests
         w.Progression = p;
         var tome = p.RewardPool(w.Defs.Rewards.Get("reward_tome"), int.MaxValue);
         Assert.NotEmpty(tome);
-        Assert.All(tome, c => Assert.True(c.Kind is CardKind.NewWeapon or CardKind.WeaponUpgrade && w.Defs.Weapons.Get(c.Id).Active, c.Id));
+        Assert.All(tome, c => Assert.True(c.Kind is CardKind.NewWeapon or CardKind.WeaponUpgrade, c.Id));
+        Assert.True(w.Defs.Rewards.Get("reward_tome").Cards!.SpellsOnly);
 
         var elixir = p.RewardPool(w.Defs.Rewards.Get("reward_elixir"), int.MaxValue);
-        Assert.Contains(elixir, c => c.Kind == CardKind.NewPassive);
-        Assert.Contains(elixir, c => c.Kind == CardKind.NewWeapon);
-        Assert.All(elixir.Where(c => c.Kind is CardKind.NewWeapon or CardKind.WeaponUpgrade), c => Assert.False(w.Defs.Weapons.Get(c.Id).Active, c.Id));
-
-        Assert.Equal(1, WeaponSlots.AutoSlots);
-        Assert.Equal(1, Build.AutoCount(w.Hero));                       // 시작 매직 미사일(자동)
-        var autoCard = elixir.First(c => c.Kind == CardKind.NewWeapon);
-        var card = new LevelUpCard(CardKind.NewWeapon, autoCard.Id, "", null, 0, 1, []);
-        Assert.True(Build.NeedsReplace(w, card));
-        Assert.All(Build.ReplaceTargets(w, card), t => Assert.False(t.Passive || w.Hero.Weapons[t.Slot].Def!.Active));
-        Assert.Equal(3, w.Hero.PassiveSlotsOpen);                       // 패시브 4 → 3(자동이 따로)
+        Assert.NotEmpty(elixir);
+        Assert.All(elixir, c => Assert.True(c.Kind is CardKind.NewPassive or CardKind.PassiveUpgrade, c.Id));
+        Assert.True(w.Defs.Rewards.Get("reward_elixir").Cards!.PassivesOnly);
+        Assert.DoesNotContain(w.Defs.Passives.All, x => x.Id == "frost_touch");   // 서리 손길(자동 스킬 둔화)은 뺐다
     }
 
     [Fact]
@@ -98,26 +129,15 @@ public class SkillInfoTests
         var hero = w.Hero;
         var p = w.Defs.Passives;
 
-        Assert.Equal(default, Procs.View(hero, p.Get("conqueror")));   // 중첩 없으면 아무것도
-        hero.ConquerorStacks = 4;
-        hero.ConquerorTime = 2f;
-        var conq = Procs.View(hero, p.Get("conqueror"));
-        Assert.Equal((4, Procs.ConquerorMax), (conq.Stacks, conq.StacksMax));
-        Assert.False(conq.Glow);                                       // 가득 차야 빛남
-        hero.ConquerorStacks = Procs.ConquerorMax;
-        Assert.True(Procs.View(hero, p.Get("conqueror")).Glow);
-
-        hero.SpellbladeTime = 1f;
-        Assert.True(Procs.View(hero, p.Get("spellblade")).Glow);
-
+        var shield = new PassiveDef { Id = "test_shield", PerLevel = new Dictionary<StatKey, float> { [StatKey.GuardShieldPct] = 0.06f } };
         hero.GuardCooldown = 40f;
-        var guard = Procs.View(hero, p.Get("guardian_rune"));
+        var guard = Procs.View(hero, shield);
         Assert.Equal((40f, Procs.GuardCooldown, 0f), (guard.Cooldown, guard.CooldownMax, guard.Active));   // 보호막이 없으면 켜짐 0
         hero.Shield = 10f;
         hero.ShieldTime = 1f;
-        Assert.True(Procs.View(hero, p.Get("guardian_rune")).Glow);
+        Assert.True(Procs.View(hero, shield).Glow);
 
-        Assert.Equal(default, Procs.View(hero, p.Get("frost_touch")));   // 상태 없는 발동
+        Assert.Equal(default, Procs.View(hero, p.Get("guard")));   // 상태 없는 발동
         Assert.Equal(default, Procs.View(hero, p.Get("blink_mastery")));
     }
 }

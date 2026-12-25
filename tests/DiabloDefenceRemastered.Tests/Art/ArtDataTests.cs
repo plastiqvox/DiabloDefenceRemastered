@@ -7,6 +7,30 @@ namespace DiabloDefenceRemastered.Tests.Art;
 public class ArtDataTests
 {
     [Fact]
+    public void FloorPreload_OnlyCurrentBossAndReachableEnemies()
+    {
+        var defs = RealArtDefs.Defs;
+        var stage = defs.Stages.Get("stage_cathedral");
+        var all = new HashSet<string>();
+        foreach (var floor in stage.Rooms.Select(r => r.Floor).Distinct())
+        {
+            var scope = ActPreload.ForFloor(stage, floor);
+            Assert.All(scope.Rooms, room => Assert.Equal(floor, room.Floor));
+            var ids = StageReach.Enemies(scope, defs).Select(e => e.Id).ToHashSet();
+            foreach (var boss in stage.Rooms.Where(r => r.Boss is not null || r.Miniboss is not null))
+                Assert.Equal(boss.Floor == floor, ids.Contains(boss.Boss?.Id ?? boss.Miniboss!.Id));
+            if (floor == 1)
+            {
+                Assert.Contains("skeleton_archer", ids);
+                Assert.DoesNotContain("mourning_bride", ids);
+            }
+            all.UnionWith(ids);
+        }
+        Assert.True(all.SetEquals(StageReach.Enemies(stage, defs).Select(e => e.Id)));
+        Assert.Same(stage, ActPreload.ForFloor(stage, 0));
+    }
+
+    [Fact]
     public void ObjectSprites_StrictGridSheets_CoverRewardIcons()
     {
         var sprites = RealData.Kind<SpriteDef>("sprites/objects.json", "sprites");
@@ -29,9 +53,34 @@ public class ArtDataTests
             Assert.True(s.Origin.X >= 0 && s.Origin.X <= s.Frame.X && s.Origin.Y >= 0 && s.Origin.Y <= s.Frame.Y, $"{s.Id} origin 이 칸 밖");
         }
         // 설계서 6.18 예의 아이콘·물체 ID(rewards.json·pickups.json 은 WP3 가 이 이름으로 가리킨다)
-        string[] expected = ["obj_book_icon", "obj_chest_icon", "obj_potion_icon", "obj_shrine_icon", "obj_shrine_red_icon", "obj_shrine_dark_icon",
-                             "obj_tome", "obj_chest", "obj_potion", "obj_shrine", "obj_shrine_red", "obj_shrine_dark"];
+        string[] expected = ["obj_book_icon", "obj_chest_icon", "obj_potion_icon", "obj_shrine_icon", "obj_shrine_dark_icon",
+                             "obj_tome", "obj_chest", "obj_potion", "obj_shrine", "obj_shrine_dark"];
         Assert.Empty(expected.Except(sprites.Select(s => s.Id)));
+    }
+
+    [Fact]
+    public void BloodOath_BookOpensAtLanding_OnlyInkPulses()
+    {
+        var defs = RealArtDefs.Defs;
+        var reward = defs.Rewards.Get("shrine_fascinating");
+        var pickup = reward.Object!.Def;
+        var book = pickup.Floor!.Sprite.Def;
+        var icon = reward.Icon!.Sprite.Def;
+        var light = pickup.Glow!.Light!.Def;
+        Assert.Equal("blood_oath", book.Id);
+        Assert.Equal("blood_oath_icon", icon.Id);
+        Assert.Equal(book.File, icon.File);
+        Assert.Same(icon, pickup.Draw.Sprite!.Def);
+        Assert.Equal("blood_oath_light", light.Id);
+        Assert.Equal(PickupArt.LandTime, pickup.Glow.From);
+        Assert.True(pickup.Glow.Heartbeat);
+        Assert.True(PickupArt.Heartbeat(0.32f) > PickupArt.Heartbeat(0.59f));
+        Assert.True(PickupArt.Heartbeat(0.59f) > PickupArt.Heartbeat(1.1f));
+        Assert.Null(pickup.Beam);
+        var uses = ActPreload.Sprites(defs, defs.Stages.Get("stage_cathedral"), defs.HeroClasses.Get("sorcerer"));
+        Assert.Contains(uses, u => u.Sprite == book);
+        Assert.Contains(uses, u => u.Sprite == icon);
+        Assert.Contains(uses, u => u.Sprite == light);
     }
 
     /// <summary>
@@ -49,8 +98,9 @@ public class ArtDataTests
             foreach (var look in hero.Looks.Values)
                 foreach (var kind in Enum.GetValues<ClipKind>())
                     if (look.Def.Clips.Get(kind) is { } clip) Assert.Contains(clip.Sprite.Id, uses);
-            foreach (var m in defs.Merchants.All) Assert.Contains(m.Sprite!.Def.Clips.Idle!.Sprite.Id, uses);
-            foreach (var id in new[] { "item_rock", "item_fbook", "item_goldflip", "item_fbttlebr", "item_fbttlebb", "obj_chest1", "obj_book1" }) Assert.Contains(id, uses);
+            foreach (var m in defs.Merchants.All)
+                if (m.Sprite is { } set) Assert.Contains(set.Def.Clips.Idle!.Sprite.Id, uses);   // 그림이 없는 상인(2026-11-28 구울 넝마주이 — 코드 그림)은 건너뜀
+            foreach (var id in new[] { "item_rock", "item_fbook", "loot_chest", "loot_chest_more", "loot_chest_two", "loot_chest_bottle", "loot_chest_bottle_light", "loot_chest_empty", "loot_vault", "loot_vault_three", "loot_vault_empty", "loot_vault_light", "loot_vault_three_light", "loot_heal_light", "loot_gold_few", "loot_gold_pile", "loot_gold_hoard", "loot_heal", "loot_mana", "loot_rejuv", "loot_tome", "loot_elixir" }) Assert.Contains(id, uses);
         }
     }
 

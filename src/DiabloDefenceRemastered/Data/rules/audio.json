@@ -7,19 +7,23 @@
       "voices": 24, "same_sound": 3, "min_interval": 0.05, "monster_hit_interval": 0.08,
       "monster_death": { "voices": 4, "same_kind_interval": 0.1 },
       "offscreen_margin": 100, "pan": 0.5,
-      "defaults": { "master": 0.8, "sfx": 0.8, "music": 0.6 },
+      "defaults": { "master": 0.8, "sfx": 0.8, "music": 0.6, "voice": 0.8 },
       "music_fade": 0.5, "voice_duck": { "to": 0.5, "time": 2.0 }, "pause_music": 0.5,
+      // 겹친 합이 ceiling(1 = 출력 한계)을 넘을 때만, 넘은 만큼을 yield(0 = 줄이지 않음 ~ 1 = 가장 먼저)에 비례해 나눠 줄인다.
+      "mix": { "ceiling": 0.7, "max_cut": 9, "release": 0.3, "music_yield": 0.35, "loop_fade": 0.12 },
+      // 방 울림. send = 분류가 울림으로 보내는 양. 대사·경보·메뉴는 또렷하게 들리도록 보내지 않는다.
+      "reverb": { "level": 0.3, "decay": 1.4, "high_decay": 0.6 },
       "categories": [
-        { "id": "boss_voice",  "volume": 1.0, "offscreen": true },
-        { "id": "hero",        "volume": 1.0, "offscreen": true },
-        { "id": "ui",          "volume": 0.7, "offscreen": true },
-        { "id": "boss",        "volume": 0.8, "offscreen": true },
-        { "id": "weapon_fire", "volume": 0.6, "offscreen": true },
-        { "id": "weapon_hit",  "volume": 0.5, "offscreen": false },
-        { "id": "monster",     "volume": 0.5, "offscreen": false },
-        { "id": "monster_hit", "volume": 0.5, "offscreen": false },
-        { "id": "pickup",      "volume": 0.4, "offscreen": true },
-        { "id": "ambient",     "volume": 0.6, "offscreen": true }
+        { "id": "boss_voice",  "volume": 1.0, "yield": 0.0, "send": 0.0, "offscreen": true },
+        { "id": "hero",        "volume": 1.0, "yield": 0.2, "send": 0.35, "offscreen": true },
+        { "id": "ui",          "volume": 0.7, "yield": 0.2, "send": 0.0, "offscreen": true },
+        { "id": "boss",        "volume": 0.8, "yield": 0.4, "send": 0.6, "offscreen": true },
+        { "id": "weapon_fire", "volume": 0.6, "yield": 0.6, "send": 0.45, "offscreen": true },
+        { "id": "weapon_hit",  "volume": 0.5, "yield": 0.8, "send": 0.6, "offscreen": false },
+        { "id": "monster",     "volume": 0.5, "yield": 0.8, "send": 0.6, "offscreen": false },
+        { "id": "monster_hit", "volume": 0.5, "yield": 1.0, "send": 0.5, "offscreen": false },
+        { "id": "pickup",      "volume": 0.4, "yield": 0.8, "send": 0.2, "offscreen": true },
+        { "id": "ambient",     "volume": 0.6, "yield": 0.8, "send": 0.6, "offscreen": true }
       ]
     }
   }

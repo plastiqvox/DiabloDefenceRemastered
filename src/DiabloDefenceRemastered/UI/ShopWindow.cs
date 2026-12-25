@@ -12,11 +12,11 @@ public readonly record struct ShopView(ShopState Shop, MerchantDef? Merchant, He
 /// <c>PlayScene</c> 이 앱 틱마다 명령을 계속 <c>StageStepper</c> 로 넘기고(시간 멈춤·사기는 Core <c>ShopInput</c>), 이 창은 사람 입력을 명령 비트로 바꾸고(<see cref="Buttons"/>) 그리기만 한다.
 /// 자동 조작은 Core 정책이 명령을 내고 이 창은 그림만 그린다.
 /// <list type="bullet">
-/// <item>입력: <c>1/2/3</c>·카드 클릭·←→/↑↓ + Enter/Space → <c>Choice1~3</c>, <c>R</c>·다시 굴리기 단추 → <c>Reroll</c>, <c>X</c>·<c>Esc</c>·<c>Backspace</c>(둘 다 <c>Cancel</c>)·떠나기 단추 → <c>Skip</c>
+/// <item>입력: <c>1~4</c>·카드 클릭·←→/↑↓ + Enter/Space → <c>Choice1~4</c>, <c>R</c>·다시 굴리기 단추 → <c>Reroll</c>, <c>X</c>·<c>Esc</c>·<c>Backspace</c>(둘 다 <c>Cancel</c>)·떠나기 단추 → <c>Skip</c>
 /// (반지 바꾸기 중이면 <c>Skip</c> = 사지 않음). 선택 입력 잠금 0.4s 는 Core(<c>ShopLockTicks</c>)가 버린다.</item>
 /// <item>모양: 위에 상인 그림 한 프레임 + 이름 + 지갑 금화, 가운데 카드 셋(200×170 — 인벤토리 그림·이름 등급 색·무게 줄·효과 줄·차이 줄·값), 아래 다시 굴리기·떠나기.
-/// 모자란 카드는 어둡고 값이 붉다, 산 카드는 <c>산 것</c> 으로 자리를 지킨다. <c>RingPending ≥ 0</c> 이면 "바꿀 반지" 카드 둘(지금 반지 둘).
-/// 페핀은 카드 셋(물약 주머니·빠른 물약·물약 채우기 — 다 올리면 <c>다 올림</c>), 다시 굴리기 자리는 어둡다.</item>
+/// 금화가 모자라면 가격 옆에 표시하고, 산 장비는 <c>구매 완료</c>로 자리를 지킨다. <c>RingPending ≥ 0</c> 이면 "바꿀 반지" 카드 둘(지금 반지 둘).
+/// 페핀은 카드 셋(물약 주머니·빠른 물약·물약 채우기 — 다 올리면 <c>다 올림</c>), 다시 굴리기 자리는 어둡다. 섞은 상인(2026-11-28 구울 넝마주이)은 장비 셋 + 물약 채우기 = 카드 넷.</item>
 /// </list>
 /// </summary>
 public sealed class ShopWindow(AppServices app)
@@ -26,6 +26,8 @@ public sealed class ShopWindow(AppServices app)
     public const float CardWidth = 200f;
     public const float CardHeight = 170f;
     public const float CardGap = 20f;
+    /// <summary>카드 최대 수(2026-11-28 섞은 상인 — 장비 3 + 물약 채우기 = 4, 숫자 1~4).</summary>
+    public const int MaxCards = 4;
     public const float CardTop = 188f;
     /// <summary>머리(상인 그림·이름·지갑) 위 끝 — HUD 방 줄과 띄움(전에는 40 이라 이름이 방 줄 아래에 붙었다).</summary>
     public const float HeaderTop = 54f;
@@ -62,7 +64,7 @@ public sealed class ShopWindow(AppServices app)
     }
 
     /// <summary>지금 보이는 카드 수(반지 바꾸기 = 2).</summary>
-    public static int CardCount(ShopState shop) => shop.RingPending >= 0 ? 2 : Math.Min(3, shop.Cards.Count);
+    public static int CardCount(ShopState shop) => shop.RingPending >= 0 ? 2 : Math.Min(MaxCards, shop.Cards.Count);
 
     public static RectF CardRect(int i, int n)
     {
@@ -108,6 +110,7 @@ public sealed class ShopWindow(AppServices app)
         if (input.IsPressed(UiButtons.Choice1) && n >= 1) return CommandButtons.Choice1;
         if (input.IsPressed(UiButtons.Choice2) && n >= 2) return CommandButtons.Choice2;
         if (input.IsPressed(UiButtons.Choice3) && n >= 3) return CommandButtons.Choice3;
+        if (input.IsPressed(UiButtons.Choice4) && n >= 4) return CommandButtons.Choice4;
         if (input.IsPressed(UiButtons.Confirm) && n > 0) return Choice(Focus);
         if (input.IsPressed(UiButtons.Click) && mouse is { } click)
         {
@@ -124,7 +127,8 @@ public sealed class ShopWindow(AppServices app)
     {
         0 => CommandButtons.Choice1,
         1 => CommandButtons.Choice2,
-        _ => CommandButtons.Choice3,
+        2 => CommandButtons.Choice3,
+        _ => CommandButtons.Choice4,
     };
 
     // ── 그리기 ───────────────────────────────────────
@@ -140,13 +144,13 @@ public sealed class ShopWindow(AppServices app)
         var n = CardCount(shop);
         if (pending is { Item: { } buying })
         {
-            Ui.Centered(c, "바꿀 반지를 고르라", Theme.Width / 2, CardTop - 30, Theme.BodyText, Theme.Focus);
+            Ui.Centered(c, "교체할 반지 선택", Theme.Width / 2, CardTop - 30, Theme.BodyText, Theme.Focus);
             for (var i = 0; i < n; i++)
             {
                 var ring = hero.Equipment[(int)(i == 0 ? EquipSlot.Ring1 : EquipSlot.Ring2)];
                 DrawRingCard(c, v, CardRect(i, n), i, ring, buying);
             }
-            var line = $"살 것: {ItemText.Name(buying, v.Defs)}";
+            var line = $"구매할 반지 · {ItemText.Name(buying, v.Defs)}";
             Ui.Centered(c, line, Theme.Width / 2, ButtonTop - 20, Theme.SmallText, MagicText);
         }
         else
@@ -158,20 +162,20 @@ public sealed class ShopWindow(AppServices app)
                 else DrawEquipCard(c, v, r, i, card);
             }
 
-        // 아래 단추 — 다시 굴리기(페핀·반지 바꾸기 중은 어둡게) · 떠나기
+        // 아래 단추 — 다시 뽑기(페핀·반지 바꾸기 중은 어둡게) · 떠나기
         var merchant = v.Merchant;
-        var rerollable = merchant is { Rerollable: true, Stock: MerchantStock.Equipment } && pending is null;
+        var rerollable = merchant is { Rerollable: true, SellsEquipment: true } && pending is null;
         string reroll;
         var rerollOk = false;
         if (rerollable && v.Defs.Rules.Equipment is { } rules)
         {
             var price = ShopStock.RerollPrice(rules, shop.Rerolls);
             rerollOk = hero.Gold >= price;
-            reroll = string.Create(Inv, $"[R] 다시 굴리기 (금화 {RunText.Number(price)})");
+            reroll = string.Create(Inv, $"[R] 다시 뽑기 (금화 {RunText.Number(price)})");
         }
-        else reroll = merchant is { Rerollable: false } ? "[R] 다시 굴리기 없음" : "[R] 다시 굴리기";
+        else reroll = merchant is { Rerollable: false } ? "[R] 다시 뽑기 불가" : "[R] 다시 뽑기";
         DrawButton(c, RerollRect, reroll, rerollOk ? Theme.Text : Theme.Grey);
-        DrawButton(c, LeaveRect, pending is null ? "[X] 떠나기" : "[X] 사지 않음", Theme.Text);
+        DrawButton(c, LeaveRect, pending is null ? "[X] 떠나기" : "[X] 취소", Theme.Text);
     }
 
     private void DrawHeader(UiCanvas c, ShopView v)
@@ -197,20 +201,21 @@ public sealed class ShopWindow(AppServices app)
 
     private static void DrawButton(UiCanvas c, RectF r, string text, Rgb color)
     {
-        c.Fill(r, Theme.Panel, 0.85f);
-        Ui.Outline(c, r, Theme.PanelEdge);
-        var m = c.MeasureText(text, Theme.BodyText);
-        c.Text(text, new Vector2(r.Center.X - m.X / 2, r.Y0 + (r.Height - m.Y) / 2), Theme.BodyText, color);
+        Ui.Panel(c, r);
+        var h = c.MeasureText("가", Theme.BodyText).Y;
+        Ui.HintCentered(c, text, r.Center.X, r.Y0 + (r.Height - h) / 2, Theme.BodyText, color);   // [R]·[X] 는 키캡(2026-11-28 UI 리뷰)
     }
 
     /// <summary>카드 바탕(판 + 위 띠 + 고른 카드 테 + 번호).</summary>
     private void CardFrame(UiCanvas c, RectF r, int i, Rgb band)
     {
-        Ui.Panel(c, r);
-        c.Fill(new RectF(r.X0, r.Y0, r.X1, r.Y0 + 5), band, 0.95f);
-        if (i == Focus) Ui.Outline(c, r, Theme.Focus, 1f, 2f);
-        Ui.Right(c, string.Create(Inv, $"[{i + 1}]"), r.X1 - 6, r.Y0 + 8, Theme.SmallText, Theme.TextDim);
+        Ui.CardFrame(c, r, band, i == Focus);
+        // 번호 = 키캡(2026-11-28 UI 리뷰 — 레벨업 카드와 같은 자리·같은 모양)
+        Ui.Keycap(c, new RectF(r.X1 - 24, r.Y0 + 10, r.X1 - 8, r.Y0 + 26), string.Create(Inv, $"{i + 1}"));
     }
+
+    /// <summary>빈 칸에 끼는 장비의 차이 줄 색(순수 이득 — 2026-11-28 UI 리뷰 "비교 문구가 약하다").</summary>
+    private static readonly Rgb GainText = new(130, 205, 120);
 
     private void DrawEquipCard(UiCanvas c, ShopView v, RectF r, int i, ShopCard card)
     {
@@ -234,7 +239,7 @@ public sealed class ShopWindow(AppServices app)
         // 효과 줄(접사 둘이면 한 단계 작게)
         var lines = ItemText.EffectLines(item, defs);
         var two = item.Prefix is not null && item.Suffix is not null;
-        var size = two ? 11f : Theme.SmallText;
+        var size = two ? 12f : 13f;   // 2026-11-28 UI 리뷰: 효과가 판단의 중심이라 한 단계 키움(12·11 → 13·12)
         var ly = r.Y0 + 74;
         foreach (var line in lines)
         {
@@ -242,17 +247,18 @@ public sealed class ShopWindow(AppServices app)
             ly += size + 3;
         }
 
-        // 차이 줄 + 값 — 산 카드는 차이 줄을 그리지 않는다(산 뒤에는 지금 장비가 그 물건이라 뜻이 없고, `산 것` 띠 아래로 반쯤 비쳤다)
+        // 구매한 장비는 이미 착용했으므로 비교와 가격 안내를 모두 생략한다.
         if (!card.Bought)
         {
             var slot = DiffSlot(v.Hero, b.Kind);
-            var diff = slot is { } s ? ItemText.DiffLine(v.Hero.Equipment[(int)s], item, defs, rules) : "반지 둘 — 고르면 바꿀 것을 묻는다";
-            FitText(c, diff, new Vector2(r.X0 + 10, r.Y1 - 44), r.Width - 20, 11f, Theme.TextDim);
+            // 지금 장비와 견준 줄(2026-11-28 UI 리뷰 — 작은 회색이라 구매 판단의 핵심이 묻혔다): 빈 칸이면 "빈 칸에 장착"(초록), 차이 없음은 흐리게, 나머지는 본문 색
+            var empty = slot is { } es && v.Hero.Equipment[(int)es] is null;
+            var diff = slot is { } s ? empty ? "빈 칸에 장착" : ItemText.DiffLine(v.Hero.Equipment[(int)s], item, defs, rules) : "반지 칸 2개 — 사면 바꿀 반지를 고른다";
+            var diffColor = empty ? GainText : diff == "차이 없음" ? Theme.TextDim : Theme.Text;
+            FitText(c, diff, new Vector2(r.X0 + 10, r.Y1 - 46), r.Width - 20, Theme.SmallText, diffColor);
+            PriceRow(c, r, card.Price, v.Hero.Gold >= card.Price);
         }
-        PriceRow(c, r, card.Price, v.Hero.Gold >= card.Price);
-
-        if (card.Bought) Done(c, r, "산 것");
-        else if (v.Hero.Gold < card.Price) c.Fill(r, Theme.Black, 0.35f);
+        else Done(c, r, "구매 완료");
     }
 
     private void DrawRingCard(UiCanvas c, ShopView v, RectF r, int i, EquipItem? ring, EquipItem buying)
@@ -303,17 +309,19 @@ public sealed class ShopWindow(AppServices app)
             return;
         }
         PriceRow(c, r, card.Price, hero.Gold >= card.Price);
-        if (hero.Gold < card.Price) c.Fill(r, Theme.Black, 0.35f);
     }
 
     /// <summary>값 줄(금화 아이콘 + 숫자, 모자라면 붉게).</summary>
     private void PriceRow(UiCanvas c, RectF r, int price, bool affordable)
     {
+        Ui.Rule(c, r.X0 + 8, r.X1 - 8, r.Y1 - 29, Theme.Bronze);
+        var color = affordable ? Theme.Gold : new Rgb(243, 141, 112);
+        if (!affordable) Ui.Right(c, "금화 부족", r.X1 - 10, r.Y1 - 24, Theme.SmallText, color);
         ItemArt.Gold(c, app, new RectF(r.X0 + 8, r.Y1 - 26, r.X0 + 28, r.Y1 - 6));
-        c.Text(RunText.Number(price), new Vector2(r.X0 + 32, r.Y1 - 26), Theme.BodyText, affordable ? Theme.Gold : Theme.Red);
+        c.Text(RunText.Number(price), new Vector2(r.X0 + 32, r.Y1 - 26), Theme.BodyText, color);
     }
 
-    /// <summary>살 수 없는 카드 덮개(<c>산 것</c>·<c>다 올림</c>·<c>칸 가득</c> — 자리는 지킨다).</summary>
+    /// <summary>살 수 없는 카드 덮개(<c>구매 완료</c>·<c>다 올림</c>·<c>칸 가득</c> — 자리는 지킨다).</summary>
     private static void Done(UiCanvas c, RectF r, string text)
     {
         c.Fill(r, Theme.Black, 0.6f);

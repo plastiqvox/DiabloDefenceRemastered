@@ -9,14 +9,12 @@
         { "pickup": "gold", "chance": 0.18, "value": [3, 7] },   // 2026-11-21 A: 일반 적이 약 절반으로 줄어 0.10 → 0.18(판 금화 비슷하게)
         { "pickup": "healing_potion", "chance": 0.003 },
         { "pickup": "mana_potion", "chance": 0.003 },
-        { "pickup": "mana_surge", "chance": 0.002 },
         { "pickup": "magnet_rune", "chance": 0.001 } ] },
     { "id": "dt_elite", "entries": [
         { "pickup": "gold", "chance": 1.0, "value": [10, 30] },
         { "pickup": "healing_potion", "chance": 0.10 },
         { "pickup": "mana_potion", "chance": 0.10 },
-        { "pickup": "rejuv_potion", "chance": 0.03 },
-        { "pickup": "mana_surge", "chance": 0.15 } ] },
+        { "pickup": "rejuv_potion", "chance": 0.03 } ] },
     { "id": "dt_unique", "entries": [
         { "pickup": "elite_chest", "chance": 1.0, "value": [1, 1] },
         { "pickup": "gold", "chance": 1.0, "value": [10, 30] },

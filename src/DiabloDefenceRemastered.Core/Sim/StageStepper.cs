@@ -27,6 +27,7 @@ public enum StageStep : byte
 /// - 히트 스톱: <see cref="World.FreezeTicks"/> 동안 돌지 않는다.
 /// - 슬로모션: 틱 길이는 그대로, 앱 틱마다 배율을 쌓아 1 이 될 때만 한 번 돈다 → 고정 Dt·결정성 유지.
 /// 일시정지는 여기 규칙이 아니다(오버레이 PausesBelow 가 PlayScene 을 부르지 않는다).
+/// 도착 대기(2026-12-02 — <c>RoomFlow.ArrivalHold</c>): 방에 들어와 도착 포탈이 닫힐 때까지는 돌되 명령을 비운다.
 /// </summary>
 public static class StageStepper
 {
@@ -56,7 +57,7 @@ public static class StageStepper
         }
         else world.SlowMoStretch = 0f;
 
-        world.Command = command;
+        world.Command = Run.RoomFlow.ArrivalHold(world) ? PlayerCommand.None : command;   // 도착 포탈이 닫힐 때까지 명령을 받지 않음(2026-12-02)
         sim.Step();
         return StageStep.Stepped;
     }

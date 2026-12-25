@@ -4,22 +4,34 @@ namespace DiabloDefenceRemastered.Core.Audio;
 public interface ISoundSink
 {
     void Play(in SoundPlay play);
+    void StopFuse(EntityId source) { }
+    void SetCombatMix(float monsters, float effects, float dialogue) { }
+    void StopDialogue() { }
     void StartLoop(SoundDef sound);
     void StopLoop(SoundDef sound);
+    /// <summary>켜 둔 반복 소리의 크기 배율(0..1 — 2026-12-02 거리로 듣는 장판 반복). 기본은 아무것도 안 함.</summary>
+    void SetLoopGain(SoundDef sound, float gain) { }
+    /// <summary>켜 둔 반복 소리의 좌우(장판·횃불이 있는 쪽).</summary>
+    void SetLoopPan(SoundDef sound, float pan) { }
+    /// <summary>재생 중인 단발음(<see cref="SoundPlay.Id"/>)의 음량·좌우·잔향으로 보내는 양을 옮긴다. 이미 끝났으면 아무것도 안 한다.</summary>
+    void Place(int id, float volume, float pan, float send) { }
 }
 
 /// <summary>
 /// 신호 → 고르기 → 재생 한 줄 (설계서 7.9 — 순수 로직, 소유 WP8). 게임 <c>AudioSystem</c> 은 이것에 실제 재생(<see cref="ISoundSink"/>)만 붙인다.
 /// <b>무음이어도 고르기를 그대로 돌린다</b>(<see cref="Muted"/> 는 재생만 끔) → 같은 신호 열이면 무음과 소리 켬의 <c>AUDIO</c> 수가 같다(10.1 <c>Audio</c>).
 /// <para>
-/// 시간은 앱 틱(<c>now</c>). 월드가 바뀌면(<see cref="Attach"/>, v0.7.1 <c>IWorldBound</c>) 장판 반복을 끄고 간격 기록을 비운다 — 나는 소리는 끊지 않는다.
+/// 시간은 앱 틱(<c>now</c>). 월드가 바뀌면(<see cref="Attach"/>, v0.7.1 <c>IWorldBound</c>) 장판 반복을 끄고 간격 기록을 비운다 — 대사 외의 단발음은 끊지 않는다.
 /// </para>
 /// </summary>
 public sealed class SoundPipeline
 {
+    private readonly BossDialogue _dialogue;
     private readonly SoundRouter _router;
     private readonly SoundMixer _mixer;
+    private readonly CreatureSounds _creatures = new();
     private readonly HazardLoops _loops;
+    private readonly SoundFollow _follow;
     private readonly ISoundSink? _sink;
     private readonly List<SoundDef> _started = [];
     private readonly List<SoundDef> _stopped = [];
@@ -27,8 +39,10 @@ public sealed class SoundPipeline
     public SoundPipeline(GameDefs defs, AudioRulesDef rules, ISoundDurations durations, ulong seed, bool muted, ISoundSink? sink)
     {
         _router = new SoundRouter(defs);
+        _dialogue = new BossDialogue(_router);
         _mixer = new SoundMixer(rules, durations, seed);
         _loops = new HazardLoops(_router);
+        _follow = new SoundFollow(_mixer);
         Muted = muted || sink is null;
         _sink = sink;
     }
@@ -42,30 +56,82 @@ public sealed class SoundPipeline
     /// <summary>마지막 고르기에서 보스 대사(<c>boss_voice</c>)를 골랐나 — 음악 줄이기(<c>voice_duck</c>) 신호.</summary>
     public bool BossVoicePlayed { get; private set; }
 
+    public string? Subtitle { get; private set; }
+    private long _subtitleTicks;
+    private IReadOnlyList<DialogueCaption> _captions = [];
+    private int _elapsed, _next;
+    private long _warningUntil, _lockUntil;
+    private float _monsters = 1f, _effects = 1f, _speech = 1f;
+    public bool Speaking => _captions.Count > 0;
+
+    /// <summary>상점에서도 흐르는 앱 틱으로 센다. 효과음을 일시정지한 동안은 호출하지 않는다.</summary>
+    public void TickSubtitle()
+    {
+        _dialogue.Tick();
+        if (_subtitleTicks <= 0) return;
+        if (--_subtitleTicks == 0)
+        {
+            Subtitle = null;
+            _captions = [];
+            return;
+        }
+        _elapsed++;
+        while (_next < _captions.Count && _elapsed >= _captions[_next].At * SoundMixer.TicksPerSecond)
+            Subtitle = _captions[_next++].Text;
+    }
+
+    public void StopDialogue()
+    {
+        _dialogue.Reset();
+        _mixer.StopDialogue();
+        if (!Muted) _sink!.StopDialogue();
+        _captions = [];
+        Subtitle = null;
+        _subtitleTicks = 0;
+    }
+
     /// <summary>새 월드(방 이동·판 시작): 옛 월드의 장판 반복을 끄고 간격 기록을 비운다.</summary>
     public void Attach()
     {
+        StopDialogue();
         _stopped.Clear();
         _loops.Clear(_stopped);
         if (!Muted)
             foreach (var s in _stopped) _sink!.StopLoop(s);
+        _mixer.StopInactiveFuses(null, Muted ? null : _sink);
+        _warningUntil = _lockUntil = 0;
+        _monsters = _effects = _speech = 1f;
+        if (!Muted) _sink!.SetCombatMix(1f, 1f, 1f);
+        _creatures.Reset();
+        _follow.Clear();   // 새 방의 좌표와 섞이지 않게 남은 소리는 마지막 자리에 둔다
         _mixer.ResetCooldowns();
     }
 
     /// <summary>
     /// 프레임 끝: 버퍼의 신호·이펙트·시체를 고르고(재생), 장판 반복을 맞춘다. 버퍼는 비우지 않는다.
-    /// <paramref name="world"/> = 이 버퍼의 월드(직업·쏜 적·장판·카메라 시야).
+    /// <paramref name="world"/> = 이 버퍼의 월드(직업·쏜 적·장판·카메라 시야). <paramref name="torches"/> = 화면에 켜진 횃불의 바닥 자리.
     /// </summary>
-    public void Consume(PresentationBuffer buffer, World world, long now)
+    public void Consume(PresentationBuffer buffer, World world, long now, IReadOnlyList<Vector2>? torches = null)
     {
-        _router.Route(buffer, world, _mixer);
-        Flush(now, world.ViewRect);
+        if (!Muted) _follow.Update(world, now, _sink!);
+        _router.Route(buffer, world, _mixer, skipBossVoices: true);
+        if (_dialogue.Select(buffer, world) is { } line) _mixer.Request(line);
+        _creatures.Update(buffer, world, _router, _mixer);
+        _mixer.StopInactiveFuses(world, Muted ? null : _sink);
+        Flush(now, world.ViewRect, world);
+        UpdateCombatMix(now);
 
         _started.Clear();
         _stopped.Clear();
-        _loops.Update(world, _started, _stopped);
+        _loops.Update(world, _started, _stopped, torches);
         if (Muted) return;
         foreach (var s in _stopped) _sink!.StopLoop(s);
+        // 첫 프레임부터 거리 감쇠와 좌우를 적용한다.
+        foreach (var s in _loops.Active)
+        {
+            if (s.HearRadius is not null || s.HazardFadeOut > 0f) _sink!.SetLoopGain(s, _loops.Gain(s.Id));
+            _sink!.SetLoopPan(s, _loops.Pan(s.Id));
+        }
         foreach (var s in _started) _sink!.StartLoop(s);
     }
 
@@ -78,13 +144,60 @@ public sealed class SoundPipeline
         return true;
     }
 
-    private void Flush(long now, RectF view)
+    /// <summary>
+    /// <see cref="PlayUi"/> 와 같은 연결 표 소리를 월드 자리 <paramref name="pos"/> 에서(좌우·화면 밖 버림·분류는 정의 그대로). 그림 쪽 사건용 — 블리자드 조각 착지(2026-12-01).
+    /// </summary>
+    public bool PlayUiAt(string key, Vector2 pos, long now, RectF view, World? world = null)
+    {
+        if (!_router.TryUi(key, out var r)) return false;
+        _mixer.Request(r with { Pos = pos });
+        Flush(now, view, world);
+        return true;
+    }
+
+    private void UpdateCombatMix(long now)
+    {
+        if (Muted) return;
+        // 예고 직후 빠르게 비우고 서서히 복귀. 조준 고정 순간에만 대사도 잠깐 낮춘다.
+        static float Follow(float gain, float target) =>
+            MathF.Abs(target - gain) < .001f ? target : gain + (target - gain) * (target < gain ? .6f : .11f);
+        bool warning = now < _warningUntil;
+        _monsters = Follow(_monsters, warning ? .50f : Speaking ? .72f : 1f);
+        _effects = Follow(_effects, warning ? .65f : 1f);
+        _speech = Follow(_speech, now < _lockUntil ? .63f : 1f);
+        _sink!.SetCombatMix(_monsters, _effects, _speech);
+    }
+
+    private void Flush(long now, RectF view, World? world = null)
     {
         BossVoicePlayed = false;
-        foreach (var p in _mixer.Mix(now, view))
+        foreach (var p in _mixer.Mix(now, view, world))
         {
+            if (p.Def.Alert && p.Category == SoundRouter.BossCategory)
+            {
+                _warningUntil = Math.Max(_warningUntil, Math.Min(now + 32, p.EndTick));
+                if (p.Def.Id == "snd_isella_lock") _lockUntil = p.EndTick;
+            }
             if (string.Equals(p.Category, SoundRouter.BossVoiceCategory, StringComparison.Ordinal)) BossVoicePlayed = true;
-            if (!Muted) _sink!.Play(p);
+            if (p.Def.Captions.Count > 0)
+            {
+                _captions = p.Def.Captions;
+                _next = 1;
+                _elapsed = 0;
+                Subtitle = _captions[0].Text;
+                _subtitleTicks = p.EndTick - p.StartTick;
+                _dialogue.Started((int)_subtitleTicks);
+            }
+            else if (p.Def.Subtitles?.TryGetValue(p.File, out var text) == true)
+            {
+                // 직접 만든 WAV는 가져오기 색인에 없다. 짧은 대사도 2초는 읽을 수 있게 한다.
+                _captions = [];
+                Subtitle = text;
+                _subtitleTicks = Math.Max(2 * SoundMixer.TicksPerSecond, p.EndTick - p.StartTick);
+            }
+            if (Muted) continue;
+            _sink!.Play(p);
+            if (world is not null) _follow.Add(p, world);
         }
     }
 

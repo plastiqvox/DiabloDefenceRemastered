@@ -8,23 +8,31 @@ namespace DiabloDefenceRemastered.Rendering;
 
 /// <summary>
 /// 대상 모양 하나(7.7 ④ 최소 밝기·7.10 ④ 안개 덧그림이 같은 목록을 쓴다). <see cref="Dest"/> 는 월드 px, <see cref="Alpha"/> = 안개 알파 × 그림 알파.
-/// <see cref="Forced"/> = 늘 그리는 대상(중간 보스·보스·닿은 적·점화 중 자폭 적 — 안개 4단계 ③), <see cref="MinLight"/> = 최소 밝기 대상(주인공·적·시체·획득물, 앞 벽이 겹친 유닛은 뺌).
-/// <see cref="Caster"/> = 셰이더 그림자를 드리우는 유닛(주인공·맵 안 적 — 2026-11-13, <see cref="ShaderLight.DrawShadows"/>).
+/// <see cref="Forced"/> = 늘 그리는 대상(중간 보스·보스·닿은 적·점화 중 자폭 적 — 안개 4단계 ③), <see cref="MinLight"/> = 최소 밝기 대상(주인공·적·획득물, 앞 벽이 겹친 유닛은 뺌).
+/// <see cref="Enemy"/> = 최소 밝기로 <c>enemy_min_light</c> 를 쓰는 적.
+/// <see cref="Caster"/> = 셰이더 그림자를 드리우는 모양(주인공·맵 안 적 — 2026-11-13, 기둥·석관 — 2026-11-29, <see cref="ShaderLight.DrawShadows"/>).
 /// </summary>
-public readonly record struct ShapeDraw(Texture2D Texture, Rectangle Source, RectF Dest, Vector2 Foot, float Alpha, bool Forced, bool MinLight, bool FogShape, bool Caster = false);
+public readonly record struct ShapeDraw(Texture2D Texture, Rectangle Source, RectF Dest, Vector2 Foot, float Alpha, bool Forced, bool MinLight, bool FogShape, bool Caster = false, float ShadowOpacity = 1f, bool Enemy = false);
 
 /// <summary>
 /// 점 빛 하나: 바닥 자리(월드 px)·반경·색·세기, <see cref="Height"/> = 바닥에서 뜬 높이(월드 px, 2026-11-13 — 날아가는 투사체 빛).
 /// 셰이더 빛은 높이를 3D 거리로 쓴다(바로 아래 바닥이 덜 세고, 벽은 그 높이 부근이 가장 밝다). 예전 빛 텍스처 경로는 높이를 쓰지 않는다.
+/// <see cref="Lantern"/> = 주인공 허리 등불(2026-11-29 — <c>HeroLantern</c>): 벽 그림자가 더 진하고(<see cref="ShaderLight.LanternShadowStrength"/>) 주인공 자신은 그 그림자를 드리우지 않는다.
 /// </summary>
-public readonly record struct PointLight(Vector2 Pos, float Radius, Rgb Color, float Intensity, float Height = 0f);
+public readonly record struct PointLight(Vector2 Pos, float Radius, Rgb Color, float Intensity, float Height = 0f, bool Lantern = false)
+{
+    /// <summary>반사광 배율. 바닥을 훑고 지나가는 센 빛은 젖은 돌에 비친 자국이 하얗게 날아가 줄인다.</summary>
+    public float Gloss { get; init; } = 1f;
+}
 
 /// <summary>
 /// 바닥 예고 빛(2026-11-15 사용자 요청 "붉은 궤적도 붉은 조명처럼", "바닥 메쉬에 맞게 3d로"): 예고를 바닥 위 평면 칠 대신 빛 지도에 붉은 빛으로 더한다 —
 /// 바닥 타일 무늬가 그대로 붉게 비치고 그 위 유닛도 물든다. <see cref="Line"/> 이면 A→B 폭 <see cref="Size"/>×2 막대, 아니면 A 중심 반경 <see cref="Size"/> 원.
 /// 전체는 <see cref="Intensity"/>, 진행(<see cref="Progress"/>)만큼은 한 겹 더 밝게.
 /// </summary>
-public readonly record struct GroundLight(bool Line, Vector2 A, Vector2 B, float Size, float Progress, Rgb Color, float Intensity);
+public readonly record struct GroundLight(bool Line, Vector2 A, Vector2 B, float Size, float Progress, Rgb Color, float Intensity,
+                                          BossMarkKind Mark = BossMarkKind.None, bool RoyalSeal = false,
+                                          WarningMagic Magic = WarningMagic.Ember);
 
 /// <summary>
 /// 그림 모양 빛 하나(2026-11-17 사용자 요청 "마법 스펠을 광원으로 비슷한 모양으로"): 주문 그림 한 장을 <see cref="Dest"/>(월드 px — 그림 자리보다 크게 키운 사각형)에
@@ -40,12 +48,16 @@ public sealed class WorldFrame
     public Vector2 Camera;
     /// <summary>보간된 주인공 발.</summary>
     public Vector2 HeroDraw;
+    /// <summary>지팡이 끝(월드 px — 원화 메타 tips 가 있는 그림만, 2026-12-03). 없으면 null.</summary>
+    public Vector2? HeroTip;
     public int StageTick;
     public bool Fog;
     public RectF View;
     public readonly List<ShapeDraw> Shapes = [];
     /// <summary>짧은 빛(폭발·장판·투사체) — 자리·반경·색·세기·높이.</summary>
     public readonly List<PointLight> ShortLights = [];
+    /// <summary>열 왜곡 원천(2026-11-29 사용자 "열 왜곡은 불 마법 위주로, 포션은 빼고") — 장판·이펙트·투사체·떨어지는 돌 빛 가운데 따뜻한 색만(<c>Distortion</c>). 횃불·등불·획득물·적 몸 빛은 넣지 않는다.</summary>
+    public readonly List<PointLight> HeatLights = [];
     /// <summary>바닥 예고 빛(빛 지도에 모양 그대로 가산).</summary>
     public readonly List<GroundLight> GroundLights = [];
     /// <summary>그림 모양 빛(투사체·빛 있는 이펙트).</summary>
@@ -91,7 +103,16 @@ public sealed class LightRenderer : IDisposable
         MemRT = Target(device, new Int2(Width, Height));
         Fog = new FogRenderer(device, prim, Target(device, new Int2(Width, Height)), MemRT);
         _stampRT = Target(device, new Int2(Math.Max(1, lightSize.X / StampDiv), Math.Max(1, lightSize.Y / StampDiv)));
+        _specRT = shader is not null ? Target(device, lightSize) : null;
     }
+
+    private readonly RenderTarget2D? _specRT;
+
+    /// <summary>
+    /// 반사광(2026-11-29 — 셰이더 빛이 빛 지도와 같이 두 번째 출력으로 씀, LightAdd.fx ⑦). 빛 지도는 곱하기라 하이라이트가 바탕색을 넘지 못해
+    /// <c>WorldRenderer</c> 가 빛을 곱한 뒤 더한다. 셰이더 빛이 아니면 null.
+    /// </summary>
+    public Texture2D? Specular { get; private set; }
 
     /// <summary>그림 모양 빛을 찍는 RT 의 축소 배율(빛 지도의 1/n) — 늘려 더할 때 선형 보간이 가장자리를 번지게 한다.</summary>
     public const int StampDiv = 4;
@@ -106,6 +127,11 @@ public sealed class LightRenderer : IDisposable
     public RenderTarget2D LightRT { get; }
     public Int2 LightSize { get; }
 
+    /// <summary>디버그 화면 <c>view ao</c>(2026-12-03): 켜면 프레임마다 흰 바탕에 주변광 가림만 곱한 <see cref="AoDebug"/> 를 따로 그린다.</summary>
+    public bool DebugAo { get; set; }
+    /// <summary>주변광 가림만(흰 = 가림 없음). <see cref="DebugAo"/> 를 처음 켤 때 만든다.</summary>
+    public RenderTarget2D? AoDebug { get; private set; }
+
     /// <summary>예고 불빛 셰이더(2026-11-15 — WorldRenderer 가 넣음, 없으면 모양 텍스처).</summary>
     public GroundGlowRenderer? Glow { get; set; }
     /// <summary>안개 기억 정도(7.10).</summary>
@@ -113,9 +139,11 @@ public sealed class LightRenderer : IDisposable
     public FogRenderer Fog { get; }
     /// <summary>이번 프레임에 그린 빛 수(로그·측정).</summary>
     public int LightCount { get; private set; }
+    /// <summary>이번 프레임에 고른 빛(셰이더 빛일 때만 채움 — 빛줄기·먼지 <see cref="LightShafts"/>).</summary>
+    public ReadOnlySpan<PointLight> PickedLights => _shader is not null ? _pickedLights.AsSpan(0, LightCount) : [];
 
     private static RenderTarget2D Target(GraphicsDevice device, Int2 size) =>
-        new(device, size.X, size.Y, false, SurfaceFormat.Color, DepthFormat.None, 0, RenderTargetUsage.PreserveContents);
+        new(device, size.X, size.Y, false, SurfaceFormat.HalfVector4, DepthFormat.None, 0, RenderTargetUsage.PreserveContents);
 
     /// <summary>월드 px → <see cref="LightRT"/> px(카메라 빼고 <c>LightRT 폭 / 960</c> 배).</summary>
     private Matrix ToLight(Vector2 camera) => Matrix.CreateTranslation(-camera.X, -camera.Y, 0f) * Matrix.CreateScale(LightSize.X / (float)ArtScale.Virtual.X);
@@ -133,7 +161,11 @@ public sealed class LightRenderer : IDisposable
 
     public const float StampNudge = 0.25f;
 
-    public void Build(SpriteBatch batch, WorldFrame f, ArenaRenderer? arena, bool reveal)
+    /// <summary>이번 프레임의 시야 알파. 전장 안개를 칠하지 않을 때는 흰 픽셀로 빛줄기를 통과시킨다.</summary>
+    public Texture2D VisibilityMask => _paintFog ? Fog.FogRT : _prim.Pixel;
+    private bool _paintFog;
+
+    public void Build(SpriteBatch batch, WorldFrame f, ArenaRenderer? arena, bool reveal, Texture2D albedo, LightShafts? shafts)
     {
         var w = f.World;
         var lighting = w.Lighting;
@@ -146,26 +178,65 @@ public sealed class LightRenderer : IDisposable
         _device.Clear(new Color(b.X, b.Y, b.Z, 1f));
 
         // ② 빛 가산(주인공·점 빛 먼저, 짧은 빛은 주인공에게 가까운 순)
+        // 주인공 빛 = 허리 등불(2026-11-29 사용자 "허리에 등불이 있다고 생각하고 — 이 광원에 의해 그림자"): 발 옆 허리 높이, 바라보는 쪽 오른쪽으로 따라감, 은은한 일렁임
         var n = 0;
-        if (lighting.HeroLightRadius > 0f) Put(ref n, LightKind.Hero, f.HeroDraw, lighting.HeroLightRadius * lighting.HeroLightDrawScale, lighting.HeroLightColor, 1f);
+        if (lighting.HeroLightRadius > 0f)
+        {
+            _lanternSide = Vector2.Lerp(_lanternSide, HeroLantern.SideDir(w.Hero.Facing), HeroLantern.Follow);
+            Put(ref n, LightKind.Hero, HeroLantern.Pos(f.HeroDraw, _lanternSide), lighting.HeroLightRadius * lighting.HeroLightDrawScale, lighting.HeroLightColor,
+                HeroLantern.Flicker(f.StageTick), HeroLantern.Height, lantern: true);
+        }
         foreach (var p in lighting.Lights)
-            Put(ref n, LightKind.Point, p.Pos, p.Radius, p.Color, LightMath.Intensity(w.Seed, p.Id, f.StageTick, p.Flicker, p.PulsePeriod, p.PulseAmount));
-        foreach (var s in f.ShortLights) Put(ref n, LightKind.Short, s.Pos, s.Radius, s.Color, s.Intensity, s.Height);
+        {
+            // 일렁이는 맵 불빛(flicker > 0 — 2D 맵 화로·횃불)은 자리도 조금 흔들어 그림자가 같이 떨린다(2026-11-29 사용자 "2D 맵 불빛에도" — LightShake)
+            var pos = p.Pos;
+            if (p.Flicker > 0f)
+            {
+                var (r0, r1, r2, r3) = LightShake.Seeds(p.Id, p.Pos);
+                pos += LightShake.Offset(f.StageTick * World.Dt, r0, r1, r2, r3).Floor;
+            }
+            Put(ref n, LightKind.Point, pos, p.Radius, p.Color, LightMath.Intensity(w.Seed, p.Id, f.StageTick, p.Flicker, p.PulsePeriod, p.PulseAmount));
+        }
+        foreach (var s in f.ShortLights) Put(ref n, LightKind.Short, s.Pos, s.Radius, s.Color, s.Intensity, s.Height, gloss: s.Gloss);
         LightCount = LightMath.Pick(_candidates.AsSpan(0, n), f.HeroDraw, _picked, _scratch);
         if (_shader is not null && arena is not null)
         {
             // 셰이더 빛: 바닥 자리 감쇠 + 은은한 벽 그림자(ShaderLight)
             for (var i = 0; i < LightCount; i++) _pickedLights[i] = _lights[_picked[i]];
+            if (_specRT is not null)
+            {
+                // 빛 지도 + 반사광을 한 번에(같은 그림자 계산) — 반사광 타깃은 프레임마다 비움
+                _device.SetRenderTarget(_specRT);
+                _device.Clear(Color.Black);
+                _device.SetRenderTargets(LightRT, _specRT);
+            }
             _shader.AddLights(batch, _pickedLights.AsSpan(0, LightCount), LightSize, toLight, f.Camera, w.ViewSize, arena.Iso, _prim.Pixel);
+            if (_specRT is not null) _device.SetRenderTarget(LightRT);
+            Specular = _specRT;
+            if (shafts is not null && _shader.Room?.Heights is { } heights && _shader.GroundRT is { } ground)
+                shafts.DrawSkylight(batch, toLight, LightSize, f.Camera, w.ViewSize, arena.Iso, heights, _shader.Room.HeightCells, ground, _prim.Pixel);
+            // 직접광에 비친 표면색을 한 번만 되비춘다. 그림자·주변광 가림·시야 처리는 합친 빛에 적용한다.
+            _shader.BounceLight(batch, LightRT, albedo, f.Camera, w.ViewSize, arena.Iso);
             // 유닛 그림자: 빛 반대쪽 바닥의 빛을 깎는다(벽·유닛 픽셀은 바닥 y 버퍼로 뺌)
-            _shader.DrawShadows(f.Shapes, _pickedLights.AsSpan(0, LightCount), LightSize, toLight, f.Camera, w.ViewSize, _prim.Light);
+            _shader.DrawShadows(f.Shapes, _pickedLights.AsSpan(0, LightCount), LightSize, toLight, f.Camera, w.ViewSize);
+            // 주변광 가림(설정 — 3D 방만): 바탕·빛·유닛 그림자에 곱함. 주문 빛 그림·바닥 예고 빛은 이 뒤라 가리지 않는다
+            _shader.AmbientOcclusion(batch, LightSize, toLight, f.Camera, w.ViewSize, arena.Iso, _prim.Pixel);
+            if (DebugAo)
+            {
+                AoDebug ??= Target(_device, LightSize);
+                _device.SetRenderTarget(AoDebug);
+                _device.Clear(Color.White);
+                _shader.AmbientOcclusion(batch, LightSize, toLight, f.Camera, w.ViewSize, arena.Iso, _prim.Pixel);
+                _device.SetRenderTarget(LightRT);
+            }
         }
         else
         {
+            Specular = null;
             batch.Begin(SpriteSortMode.Deferred, LightAdd, SamplerState.LinearClamp, null, null, null, toLight);
             for (var i = 0; i < LightCount; i++)
             {
-                var (pos, radius, color, k, _) = _lights[_picked[i]];
+                var (pos, radius, color, k, _, _) = _lights[_picked[i]];
                 BatchX.Centered(batch, _prim.Light, pos, new Vector2(radius * 2f), new Color(color.R / 255f * k, color.G / 255f * k, color.B / 255f * k, 1f));
             }
             batch.End();
@@ -209,7 +280,8 @@ public sealed class LightRenderer : IDisposable
         }
 
         // ③ 안개 합치기
-        if (f.Fog && !reveal && arena is not null && w.Defs.Rules.Sight?.PaintFog != false)   // paint_fog 거짓이면 검은 칠 없음(2026-11-14)
+        _paintFog = f.Fog && !reveal && arena is not null && w.Defs.Rules.Sight?.PaintFog != false;
+        if (_paintFog && arena is not null)
         {
             Fog.Build(batch, f, arena);
             var m = LightMath.Memory(lighting.Ambient, lighting.Darkness, w.Defs.Rules.Sight?.MemoryRatio ?? 0f);
@@ -222,9 +294,9 @@ public sealed class LightRenderer : IDisposable
             batch.End();
         }
 
-        // ④ 유닛 최소 밝기
-        var min = lighting.UnitMinLight;
-        if (min > 0f) MinLight(batch, f, toLight, min);
+        // ④ 유닛 최소 밝기. 적은 어두운 곳에서도 명암이 남도록 더 낮은 값을 쓴다.
+        if (lighting.UnitMinLight > 0f) MinLight(batch, f, toLight, lighting.UnitMinLight, enemy: false);
+        if (lighting.EnemyMinLight > 0f) MinLight(batch, f, toLight, lighting.EnemyMinLight, enemy: true);
     }
 
     /// <summary>예고 진행 부분이 전체보다 더 밝은 배율.</summary>
@@ -266,18 +338,21 @@ public sealed class LightRenderer : IDisposable
 
     private static readonly XnaVector2 Vector2Zero = XnaVector2.Zero;
 
-    private void Put(ref int n, LightKind kind, Vector2 pos, float radius, Rgb color, float intensity, float height = 0f)
+    /// <summary>등불 옆 방향(<c>HeroLantern.SideDir</c> 을 프레임마다 따라간 값 — 돌 때 빛이 튀지 않게).</summary>
+    private Vector2 _lanternSide = new(1f, 0f);
+
+    private void Put(ref int n, LightKind kind, Vector2 pos, float radius, Rgb color, float intensity, float height = 0f, bool lantern = false, float gloss = 1f)
     {
         if (n >= _candidates.Length || radius <= 0f || intensity <= 0f) return;
         _candidates[n] = new LightCandidate(kind, pos);
-        _lights[n] = new PointLight(pos, radius, color, intensity, height);
+        _lights[n] = new PointLight(pos, radius, color, intensity, height, lantern) { Gloss = gloss };
         n++;
     }
 
-    private void MinLight(SpriteBatch batch, WorldFrame f, Matrix toLight, float m)
+    private void MinLight(SpriteBatch batch, WorldFrame f, Matrix toLight, float m, bool enemy)
     {
         var any = false;
-        foreach (var s in f.Shapes) if (s.MinLight && s.Alpha > 0f) { any = true; break; }
+        foreach (var s in f.Shapes) if (s.MinLight && s.Enemy == enemy && s.Alpha > 0f) { any = true; break; }
         if (!any) return;
 
         _device.SetRenderTarget(_minRT);
@@ -285,14 +360,19 @@ public sealed class LightRenderer : IDisposable
         batch.Begin(SpriteSortMode.Deferred, FogBlend.CopyRgb, SamplerState.PointClamp);
         batch.Draw(LightRT, Vector2Zero, Color.White);
         batch.End();
-        batch.Begin(SpriteSortMode.Deferred, FogBlend.MaxRgb, SamplerState.PointClamp);
-        batch.Draw(_prim.Pixel, new Rectangle(0, 0, LightSize.X, LightSize.Y), new Color(m, m, m, 1f));
-        batch.End();
+        if (_shader?.DrawUnitFloor(batch, LightSize, _prim.Pixel, m, FogBlend.MaxRgb) != true)
+        {
+            batch.Begin(SpriteSortMode.Deferred, FogBlend.MaxRgb, SamplerState.PointClamp);
+            batch.Draw(_prim.Pixel, new Rectangle(0, 0, LightSize.X, LightSize.Y), new Color(m, m, m, 1f));
+            batch.End();
+        }
         batch.Begin(SpriteSortMode.Deferred, FogBlend.MaxA, SamplerState.LinearClamp, null, null, null, toLight);
         foreach (var s in f.Shapes)
-            if (s.MinLight && s.Alpha > 0f)
+            if (s.MinLight && s.Enemy == enemy && s.Alpha > 0f)
                 BatchX.Blit(batch, s.Texture, s.Dest, s.Source, new Color(255, 255, 255, (int)(Math.Clamp(s.Alpha, 0f, 1f) * 255f)));
         batch.End();
+        if (enemy) _shader?.Growth?.DrawBodyMask(_device, FogBlend.MaxA, DepthStencilState.None);
+        if (enemy) _shader?.Staff?.DrawMask(_device, FogBlend.MaxA, DepthStencilState.None);
         _device.SetRenderTarget(LightRT);
         batch.Begin(SpriteSortMode.Deferred, FogBlend.LerpRgbBySrcA, SamplerState.PointClamp);
         batch.Draw(_minRT, Vector2Zero, Color.White);
@@ -302,6 +382,7 @@ public sealed class LightRenderer : IDisposable
     public void Dispose()
     {
         LightRT.Dispose();
+        AoDebug?.Dispose();
         _minRT.Dispose();
         _stampRT.Dispose();
         MemRT.Dispose();

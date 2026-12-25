@@ -25,8 +25,29 @@ public sealed class FxSystem : IWorldBound
     private int _corpseCount;
     private int _corpseNext;
     private readonly List<ShakeEvent> _shakes = [];
+    private CueEvent? _bossFocus;
+    internal CueEvent? RoyalPhase => _bossFocus is { Kind: CueKind.BossPhase, Subject.Id: "skeleton_king" } cue ? cue : null;
+    internal Vector2 PhaseCenter { get; private set; }
+    private Vector2 _previousPan;
+    internal readonly record struct Echo(EntityId Id, Vector2 Pos, int Tick);
+    internal Queue<Echo> BrideEchoes { get; } = new(48);
+    /// <summary>모르덴이 독늪을 디딘 자리(<see cref="CueKind.SwampStep"/>). 멈춰 고꾸라지는 마지막 한 번은 더 크게 튄다.</summary>
+    public readonly record struct Splash(Vector2 Pos, Vector2 Dir, int Tick, float Strength);
+    internal Queue<Splash> Splashes { get; } = new(8);
+
+    /// <summary>튄 독물이 바닥이나 몸에 맞아 터진 자리. 알이 떨어지거나 터진 자리도 같은 점액이 튄다.</summary>
+    public readonly record struct Splat(Vector2 Pos, int Tick, float Size = 1f);
+    internal Queue<Splat> Splats { get; } = new(48);
+
+    /// <summary>모르덴이 돌진 끝에 내려찍은 자리. 차올라 있던 담즙이 튀었다가 빠질 때까지 남긴다.</summary>
+    public readonly record struct Crush(Vector2 Pos, float Radius, int Tick);
+    internal Queue<Crush> Crushes { get; } = new(2);
 
     public DamageNumberPool Numbers { get; } = new();
+    internal HitImpactArt Impacts { get; } = new();
+    internal BurningBones Bones { get; } = new();
+    public SpellSurface Surface { get; } = new();
+    public RoomReactions Reactions { get; } = new();
 
     public ReadOnlySpan<ActiveFx> Effects => _effects.AsSpan(0, _effectCount);
 
@@ -40,17 +61,206 @@ public sealed class FxSystem : IWorldBound
         return ref _corpses[(start + i) % CorpseCapacity];
     }
 
+    /// <summary>담즙이 덮은 바닥인가. 젖은 돌을 밟은 맑은 물결이 독 위에 뜨지 않게 한다.</summary>
+    private static bool InBile(World world, Vector2 pos)
+    {
+        foreach (var h in world.Hazards.Items)
+            if (!h.Removed && h.Effect?.Id == RotAcidMotion.PoolId && Vector2.DistanceSquared(h.Nearest(pos), pos) < h.Radius * h.Radius) return true;
+        return false;
+    }
+
     public void Consume(PresentationBuffer buffer, int stageTick)
     {
-        foreach (ref readonly var e in buffer.Effects.AsSpan()) AddEffect(e);
-        foreach (ref readonly var d in buffer.DamageNumbers.AsSpan()) Numbers.Add(d);
-        foreach (ref readonly var c in buffer.Corpses.AsSpan()) AddCorpse(c);
+        var now = stageTick * World.Dt;
+        Reactions.Advance(stageTick);
+        if (_world is { } world)
+        {
+            var hero = world.Hero;
+            Surface.MoveHero(hero, now);
+            if (!hero.Dead && !InBile(world, hero.Pos)) Reactions.Walk(BloodFootprints.HeroKey, hero.PrevPos, hero.Pos, stageTick);
+            while (BrideEchoes.TryPeek(out var old) && stageTick - old.Tick >= 21) BrideEchoes.Dequeue();
+            foreach (var enemy in world.Enemies.Items)
+            {
+                if (enemy.Def.Id == "mourning_bride")
+                {
+                    if (enemy.IsAlive && (stageTick + enemy.Id.Slot) % 4 == 0 && enemy.Pos != enemy.PrevPos)
+                    {
+                        if (BrideEchoes.Count >= 48) BrideEchoes.Dequeue();
+                        BrideEchoes.Enqueue(new(enemy.Id, enemy.Pos, stageTick));
+                    }
+                    continue; // 떠다니는 망령은 바닥을 밟지 않는다.
+                }
+                if (enemy.Downed)
+                {
+                    if (enemy.IsAlive && enemy.Def.Bleeds) Marks.AddDrag(enemy.Id, enemy.Pos, now);
+                    continue; // 기는 몸은 발자국을 남기지 않는다.
+                }
+                if (enemy.IsAlive && enemy.LiftTime <= 0f && Vector2.DistanceSquared(hero.Pos, enemy.Pos) < 480f * 480f && !InBile(world, enemy.Pos))
+                    Reactions.Walk(enemy.Id, enemy.PrevPos, enemy.Pos, stageTick);
+            }
+            // 불길과 뜨거운 균열은 서리와 닿으면 순서에 상관없이 반응한다.
+            foreach (var h in world.Hazards.Items)
+                if (!h.Removed && h.Effect?.Id is FireWallSpan.EffectId or MeteorArt.FissureId &&
+                    (stageTick - h.SpawnTick) % 33 == 0)
+                    Reactions.ContactAt(h.Pos, h.Radius, now, true);
+        }
+        foreach (ref readonly var impact in buffer.WallImpacts.AsSpan())
+        {
+            Surface.HitWall(impact);
+            if (impact.Element == Element.Lightning) Reactions.Arc(impact.Pos, now);
+            else Reactions.ContactAt(impact.Pos, 24f, now, impact.Element == Element.Fire);
+        }
+        foreach (ref readonly var trace in buffer.ProjectileTraces.AsSpan())
+        {
+            Reactions.Arc(trace.To, now);
+            if (trace.Def.Id == "pj_charged_bolt")
+                ChargedBolts.Add(trace, _world is { } from && from.Projectiles.TryGet(trace.Id, out var bolt) && Core.Sim.Weapons.HeroGuard.FromParry(from.Hero, bolt) ? GuardArt.BoltLift : null);
+            else if (trace.Def.Id is LightningSentryArt.BoltId or GuardArt.BoltId) LightningSentry.Add(trace);   // 바닥 그을음은 남기지 않는다 — 한 시전의 세 줄이 같은 적 앞에서 겹쳐 검은 띠가 된다
+            else
+            {
+                LightningBolts.Add(trace);
+                Surface.Track(trace);
+            }
+        }
+        foreach (ref readonly var zap in buffer.ProjectileZaps.AsSpan()) BallLightning.Add(zap);
+        LightningBolts.Expire(now);
+        ChargedBolts.Expire(now);
+        BallLightning.Expire(now);
+        LightningSentry.Expire(now);
+        foreach (ref readonly var e in buffer.Effects.AsSpan())
+        {
+            AddEffect(e);
+            if (e.Def.Id == RotAcidMotion.CrushId) Crushes.Enqueue(new(e.Pos, e.Radius, e.Tick));
+            if (e.Def.Procedural == VolumeFireArt.DetonationEffect && _world?.Arena is { } arena)
+                Bones.Burst(e, arena);
+            Surface.Impact(e);
+            if (e.Def.Light is { Fx: LightFx.Embers } && e.Def.Shake is not null)
+            {
+                var radius = e.Radius > 0f ? e.Radius : 48f;
+                // 메테오의 균열은 피해 구역과 함께 사라져야 하므로 영구 균열은 생략한다. 식은 그을음만 잠시 남긴다.
+                var meteor = e.Def.Id == MeteorArt.ImpactId;
+                Reactions.Blast(e.Pos, radius, now, fracture: !meteor);
+                Reactions.ContactAt(e.Pos, radius, now, true);
+                // 파이어볼은 석판 균열과 파편만 남긴다.
+                if (meteor) Marks.AddScorch(e.Pos, radius, now, life: 11f);
+                else if (e.Def.Id != LavaImpactId)
+                    Marks.AddScorch(e.Pos, e.Radius > 0f ? e.Radius : 40f * (e.Scale > 0f ? e.Scale : 1f), now);
+            }
+            else if (e.Def.Light is { Fx: LightFx.Frost } || e.Def.Procedural == FrostNovaArt.Impact)
+                Reactions.ContactAt(e.Pos, Math.Max(27f, e.Radius), now, false);
+        }
+        foreach (ref readonly var d in buffer.DamageNumbers.AsSpan())
+        {
+            Numbers.Add(d);
+            Impacts.Add(d);
+            if (d.Impact.Element == Element.Lightning) Reactions.Arc(d.Pos, now);
+            if (d.Impact.Element is Element.Fire or Element.Cold)
+                Reactions.ContactAt(d.Pos, 18f, now, d.Impact.Element == Element.Fire);
+            // 피 자국(2026-11-29): 피가 나는 적의 큰 타격
+            if (!d.ToHero && _world?.Enemies.Get(d.Target) is { Def.Bleeds: true } hit)
+                Marks.AddHit(d.Target, d.Pos, d.Value, hit.MaxHp, d.Crit, now);
+        }
+        foreach (ref readonly var c in buffer.Corpses.AsSpan())
+        {
+            AddCorpse(c);
+            // 죽인 한 방도 큰 타격 — 한 방에 죽은 적은 피해 숫자를 처리할 때 이미 목록에서 빠져 있어 시체 자리에 남긴다.
+            // 원소 죽음(2026-11-30): 타 죽으면 피 대신 그을음, 얼어 깨지면 자국 없음
+            if (c.Mark == DeathMark.Burnt) Marks.AddScorch(c.Pos, BurntScorchRadius * (c.Scale > 0f ? c.Scale : 1f), now);
+            else if (c.Enemy.Bleeds && !c.Vanish && c.Mark == DeathMark.None) Marks.AddDeath(c.Pos, now);
+        }
         foreach (ref readonly var s in buffer.Shakes.AsSpan()) _shakes.Add(s);
+        // 번개 섬광: 차지드 볼트 < 라이트닝 < 체인 라이트닝. 더 센 섬광은 직전의 약한 섬광을 덮는다.
+        foreach (ref readonly var cue in buffer.Cues.AsSpan())
+            if (cue.Kind == CueKind.BossArrived || cue is { Kind: CueKind.BossPhase, Subject.Id: "skeleton_king" })
+            {
+                // 등장 도중 페이즈가 바뀌어도 이전 구도에서 이어 간다.
+                _previousPan = _world is { } w ? CameraFocus(w.Hero.Pos, cue.Tick) - w.Hero.Pos : Vector2.Zero;
+                _bossFocus = cue;
+                if (cue.Kind == CueKind.BossPhase)
+                    PhaseCenter = _world is { } stage ? Vector2.Lerp(stage.Hero.Pos, cue.Pos, .24f) : cue.Pos;
+            }
+            else if (cue.Kind == CueKind.WeaponFired && cue.Subject is WeaponDef { Element: Element.Lightning } wd)
+            {
+                if (wd.Id == "charged_bolt" && _world is not null) ChargedBolts.Launch(_world.Hero.Facing);
+                var profile = FlashProfile(wd);
+                if (stageTick - _flashTick < FlashGapTicks && profile.Strength <= _flashStrength) continue;
+                _flashTick = stageTick;
+                FlashPos = cue.Pos;
+                _flashStrength = profile.Strength;
+                FlashRadiusMultiplier = profile.Radius;
+            }
+            else if (cue.Kind == CueKind.Parry && _world is not null) SparkShield.Parried(cue.Pos - _world.Hero.Pos, cue.Tick);
+            else if (cue.Kind == CueKind.SwampStep && _world?.Enemies.Get(cue.Source) is { } wader)
+                Splashes.Enqueue(new(cue.Pos, wader.Action.Dir, cue.Tick, wader.Action.Sub == 1 ? 1f : 1.6f));
+            else if (cue.Kind == CueKind.ProjectileLanded && RotAcidMotion.Small(cue.Subject?.Id))
+                Splats.Enqueue(new(cue.Pos, cue.Tick));
+            else if (cue.Kind is CueKind.EggLanded or CueKind.EggHatched or CueKind.EggBurst)
+                Splats.Enqueue(new(cue.Pos, cue.Tick, cue.Kind == CueKind.EggBurst ? 1.6f : 0.75f));
+        while (Splats.TryPeek(out var splat) && (stageTick - splat.Tick >= 60 || Splats.Count > 48)) Splats.Dequeue();
+        while (Crushes.TryPeek(out var crush) && stageTick - crush.Tick >= 90) Crushes.Dequeue();
+        while (Splashes.TryPeek(out var splash) && (stageTick - splash.Tick >= 90 || Splashes.Count > 8)) Splashes.Dequeue();
         Expire(stageTick);
     }
 
-    /// <summary>새 월드: 남은 이펙트·피해 숫자·시체·흔들림을 버린다(7.11).</summary>
-    public void Attach(World world) => Clear();
+    /// <summary>새 월드: 남은 이펙트·피해 숫자·시체·흔들림·바닥 자국을 버린다(7.11).</summary>
+    public void Attach(World world)
+    {
+        _world = world;
+        Clear();
+    }
+
+    /// <summary>피격 대상의 출혈 여부와 발사 순간의 주인공 방향을 읽을 월드.</summary>
+    private World? _world;
+
+    /// <summary>그을음 대신 바닥 용암(<see cref="VolumeFireArt"/>)이 남는 폭발 이펙트 id — 입체 불 셰이더가 없으면 null(그을음 그대로).</summary>
+    public string? LavaImpactId { get; set; }
+
+    /// <summary>그을음·피 자국(2026-11-29 — 그리기는 <c>BloodPoolRenderer.DrawMarks</c>).</summary>
+    public FloorMarks Marks { get; } = new();
+    public LightningBoltArt LightningBolts { get; } = new();
+    public ChargedBoltArt ChargedBolts { get; } = new();
+    public BallLightningArt BallLightning { get; } = new();
+    public LightningSentryArt LightningSentry { get; } = new();
+    public NovaArt Nova { get; } = new();
+    public GuardArt FrostShield { get; } = new(spark: false);
+    public GuardArt SparkShield { get; } = new(spark: true);
+
+    /// <summary>같은 세기 이하의 번개 섬광 사이 최소 간격(틱 — 0.45초). 더 센 주문은 즉시 덮는다.</summary>
+    public const int FlashGapTicks = 27;
+    /// <summary>섬광이 끝나는 시간(초).</summary>
+    public const float FlashTime = 0.3f;
+    private int _flashTick = int.MinValue / 2;
+    private float _flashStrength;
+    /// <summary>마지막 번개 섬광 자리(쏜 자리).</summary>
+    public Vector2 FlashPos { get; private set; }
+
+    /// <summary>방을 비추는 섬광의 반경 배율. 차지드 볼트는 시전자 주변만 작게 비춘다.</summary>
+    public float FlashRadiusMultiplier { get; private set; } = 1f;
+
+    public static (float Strength, float Radius) FlashProfile(WeaponDef weapon) => weapon.Id switch
+    {
+        "charged_bolt" => (0.18f, 0.35f),
+        "lightning_shield" => (0.16f, 0.3f),   // 자주 켜는 방패라 약하게
+        "teleport" => (0.32f, 0.5f),   // 이동 직후에도 착지한 곳의 바닥과 적을 구분할 수 있게 한다.
+        "lightning" => (0.55f, 0.75f),
+        "ball_lightning" or "lightning_sentry" => (0.35f, 0.5f),   // 센 빛은 구체가 따로 낸다
+        "chain_lightning" => (0.90f, 1f),
+        _ => (Math.Clamp(0.55f + 0.1f * weapon.Circle, 0.6f, 1f), 1f),
+    };
+
+    /// <summary>
+    /// 지금 번개 섬광 세기(0 = 없음). 두 번 번쩍: 처음 0.05초 1 → 0.04초 0.2 로 꺼졌다 → 0.05초 0.7 → <see cref="FlashTime"/> 까지 사그라듦. 주문별 세기는 <see cref="FlashProfile"/>.
+    /// <paramref name="time"/> = 스테이지 초(보간 포함).
+    /// </summary>
+    public float FlashLevel(float time)
+    {
+        var age = time - _flashTick * World.Dt;
+        if (age < 0f || age >= FlashTime) return 0f;
+        var k = age < 0.05f ? 1f : age < 0.09f ? 0.2f : age < 0.14f ? 0.7f : 0.7f * (1f - (age - 0.14f) / (FlashTime - 0.14f));
+        return k * _flashStrength;
+    }
+    /// <summary>타 죽은 시체 밑 그을음 반경(이펙트 반경 — <see cref="FloorMarks.ScorchRadiusMul"/> 를 곱한다).</summary>
+    public const float BurntScorchRadius = 34f;
 
     public void Clear()
     {
@@ -60,7 +270,28 @@ public sealed class FxSystem : IWorldBound
         _corpseCount = 0;
         _corpseNext = 0;
         _shakes.Clear();
+        _bossFocus = null;
+        _previousPan = Vector2.Zero;
+        BrideEchoes.Clear();
+        Splashes.Clear();
+        Splats.Clear();
+        Crushes.Clear();
+        _flashTick = int.MinValue / 2;
+        _flashStrength = 0f;
+        FlashRadiusMultiplier = 1f;
         Numbers.Clear();
+        Impacts.Clear();
+        Bones.Clear();
+        Marks.Clear();
+        Surface.Clear();
+        Reactions.Clear();
+        LightningBolts.Clear();
+        ChargedBolts.Clear();
+        BallLightning.Clear();
+        LightningSentry.Clear();
+        Nova.Clear();
+        FrostShield.Clear();
+        SparkShield.Clear();
         Particles.Clear();
     }
 
@@ -69,6 +300,14 @@ public sealed class FxSystem : IWorldBound
 
     /// <summary>지금 흔들림 세기(px, 남은 것 중 가장 센 것).</summary>
     public float ShakePx(int stageTick) => ShakeMath.Strength(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_shakes), stageTick);
+
+    internal Vector2 CameraFocus(Vector2 hero, float tick)
+    {
+        if (_bossFocus is not { } cue || _world is null) return hero;
+        // 전환 중 순간이동을 따라 화면이 튀지 않도록 신호가 난 위치를 쓴다.
+        return CameraMath.BossFocus(hero, cue.Pos, _world.ViewSize, (tick - cue.Tick) * World.Dt,
+            cue.Kind == CueKind.BossPhase, _previousPan);
+    }
 
     private void AddEffect(in FxEvent e)
     {

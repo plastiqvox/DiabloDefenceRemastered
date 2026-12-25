@@ -40,9 +40,9 @@ public sealed class TestWorldBuilder
     /// </summary>
     public TestWorldBuilder WithRoom(RoomPhase phase = RoomPhase.Enter, int clockTicks = 0, RoomDef? room = null, RoomDef? next = null,
                                      string gateIn = "gate_se", IReadOnlyList<string>? exits = null, RewardDef? reward = null,
-                                     bool isLastInRun = false, bool fakeSpawner = true)
+                                     bool isLastInRun = false, bool fakeSpawner = true, bool risk = false)
     {
-        _room = new RoomSpec(phase, clockTicks, room, next, gateIn, exits, reward, isLastInRun, fakeSpawner);
+        _room = new RoomSpec(phase, clockTicks, room, next, gateIn, exits, reward, isLastInRun, fakeSpawner, risk);
         return this;
     }
 
@@ -109,7 +109,7 @@ public sealed class TestWorldBuilder
     }
 
     private sealed record RoomSpec(RoomPhase Phase, int ClockTicks, RoomDef? Room, RoomDef? Next, string GateIn, IReadOnlyList<string>? Exits,
-                                   RewardDef? Reward, bool IsLastInRun, bool FakeSpawner);
+                                   RewardDef? Reward, bool IsLastInRun, bool FakeSpawner, bool Risk = false);
 
     private World BuildRoomWorld(GameDefs defs, StageDef stage, RoomSpec spec)
     {
@@ -122,7 +122,7 @@ public sealed class TestWorldBuilder
         var plans = new List<RoomPlan> { new(1, 0, def, map, spec.GateIn, exits, order, _seed) };
         if (spec.Next is { } next) plans.Add(new RoomPlan(1, 1, next, map, rules.Gates.Entry[0], [], order, _seed + 1));
         var run = new RunState(_seed, stage, _heroClass ?? defs.Rules.Hero?.Class.Def, new ActPlan(stage, 1, plans));
-        var world = new World(defs, new RoomStart(run, plans[0], spec.Reward, 1f, spec.IsLastInRun, spec.ClockTicks));
+        var world = new World(defs, new RoomStart(run, plans[0], spec.Reward, 1f, spec.IsLastInRun, spec.ClockTicks, spec.Risk));
         world.Room!.EnterPhase(spec.Phase, 0);
         return world;
     }
@@ -136,6 +136,13 @@ public sealed class TestWorld(World world, Simulation simulation)
     public Hero Hero => World.Hero;
 
     public void Step(int ticks = 1) => Simulation.Run(ticks);
+
+    /// <summary>
+    /// 주문 키 넷(Q W E R)을 계속 누른 채로 둔다(<c>Step</c> 동안 명령이 남음). 2026-11-29 자동 무기를 없앤 뒤 발사 패턴 시험이
+    /// 예전처럼 "쿨이 끝날 때마다 쏨" 을 보게 한다.
+    /// </summary>
+    public void HoldSpells() =>
+        World.Command = new PlayerCommand(Vector2.Zero, CommandButtons.Spell1 | CommandButtons.Spell2 | CommandButtons.Spell3 | CommandButtons.Spell4);
 
     public StageStep AppTick(PlayerCommand command = default) => StageStepper.AppTick(World, command);
 

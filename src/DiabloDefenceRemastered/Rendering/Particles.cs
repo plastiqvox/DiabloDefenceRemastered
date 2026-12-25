@@ -1,4 +1,5 @@
 using DiabloDefenceRemastered.Core.Art;
+using DiabloDefenceRemastered.Core.Sim.Projectiles;
 
 namespace DiabloDefenceRemastered.Rendering;
 
@@ -42,6 +43,13 @@ public sealed class Particles
         _lastTrailTick = -1;
     }
 
+    /// <summary>3D 파이어볼이 준비되면 기존 둥근 빛점 꼬리·폭발을 중복 생성하지 않는다.</summary>
+    public bool FireballMeshes { get; set; }
+    /// <summary>이셀라의 폭발을 <see cref="CinderArt"/> 가 그리면 여기서는 불티를 뿌리지 않는다.</summary>
+    public bool CinderMeshes { get; set; }
+    /// <summary>얼음 탄·맞음을 3D 결정으로 그리는 방인지. 결정의 바늘과 조각이 있으니 둥근 빛점은 뿌리지 않는다.</summary>
+    public bool IceMeshes { get; set; }
+
     /// <summary>
     /// 이번 프레임까지 지난 틱마다 투사체 꼬리·장판 불씨를 낸다(투사체 자리는 지금 자리에서 속도로 거꾸로 짚음). 처음 부르면 지금 틱부터.
     /// </summary>
@@ -54,37 +62,99 @@ public sealed class Particles
             var born = t * World.Dt;
             foreach (var p in world.Projectiles.Items)
             {
-                if (p.Removed || p.Def.Light is not { Fx: not LightFx.None } light) continue;
+                if (p.Removed) continue;
+                if (p.Def.Wave is { } wave)
+                {
+                    WaveSparks(p, wave, back, born);
+                    continue;
+                }
+                if (p.Def.Light is not { Fx: not LightFx.None } light) continue;
+                // 메테오의 불티는 공중 꼬리에 포함된다. 표식 자리에 큰 빛점을 내면 착탄 전 바닥에 흰 불덩이가 생긴다.
+                if (MeteorArt.IsTarget(p)) continue;
+                if (FireballMeshes && FireballArt.IsTarget(p)) continue;
+                if (IceMeshes && IceCrystalArt.IsTarget(p)) continue;
+                // 하이드라 화염탄은 자체 불꼬리를 쓴다. 바닥에 큰 빛점을 중복해서 남기지 않는다.
+                if (p.Def.Id == HydraPose.BoltId) continue;
+                if (RotAcidMotion.Draws(p.Def)) continue;   // 독액 꼬리의 물방울은 공중 궤적에서 떨어진다.
+                if (ProjectileTrace.Tracks(p)) continue;   // 연속 번개 경로는 LightningBoltArt가 그린다.
+                if (NovaArt.IsTarget(p)) continue;
                 var r = p.Def.Radius * (p.Scale > 0f ? p.Scale : 1f);
                 var at = p.Pos - p.Vel * back;
+                if (p.BoltDelay > 0f)
+                {
+                    if (p.Age - back < p.BoltDelay) continue;
+                    at.Y -= IceCrystalArt.BoltHeight(p, p.Age - back);
+                }
+                if (p.Def.Id == EnemyMagic.ShardId) at.Y -= EnemyMagic.ShardHeight(p.Age - back);
                 Trail(light.Fx, t, born, at, p.Vel, r, light.Color);
             }
             if (t % 4 != 0) continue;
             foreach (var hz in world.Hazards.Items)
             {
                 if (hz.Removed || hz.Effect?.Light is not { Fx: LightFx.Embers } light) continue;
+                // 불정령의 밑동과 메테오의 발광 균열이 흰 불씨에 가리지 않게 한다.
+                if (hz.Effect.Id is HydraPose.EffectId or MeteorArt.FissureId) continue;
+                if (hz.Effect.Id == "fx_fire_wall")
+                {
+                    if (t % 8 == 0)
+                        Add(new Particle(hz.Pos + Jitter(hz.Radius * 0.65f), Jitter(6f) + new Vector2(0f, -22f), Up, born,
+                            0.35f + 0.20f * Unit(), 0.7f + 0.7f * Unit(), light.Color, Alpha: 0.55f, Core: false));
+                    continue;
+                }
                 var a = Unit() * MathF.Tau;
                 var at = hz.Pos + new Vector2(MathF.Cos(a), MathF.Sin(a) * 0.6f) * hz.Radius * Unit();
                 Add(new Particle(at, Jitter(10f), Up * 1.4f, born, 0.5f + 0.3f * Unit(), 2f + 1.5f * Unit(), light.Color));
             }
         }
         if (CastAura(world) is { } aura)
+        {
             for (var t = _lastTrailTick + 1; t <= stageTick; t++) CastTick(aura.Element, t, t * World.Dt, aura.Foot, aura.Strength);
+        }
         _lastTrailTick = stageTick;
+    }
+
+    // 검기의 앞날에서 떨어져 나와 뒤처지는 불씨, 균열의 머리와 파장의 물마루에서 튀는 불티
+    private void WaveSparks(Projectile p, WaveDef wave, float back, float born)
+    {
+        if (p.WaveLanes is not { } lanes || p.Age <= back) return;
+        var center = p.Pos - p.Vel * back;
+        float traveled = Vector2.Distance(center, p.WaveFrom), ratio = traveled / (p.Def.Range ?? 1f);
+        var color = p.Def.Light?.Color ?? new Rgb(255, 70, 48);
+        for (var i = 0; wave.Ring && i < 5; i++)
+        {
+            var way = Dir(Unit() * MathF.Tau);
+            if (traveled < 40f || traveled > ShockRing.Reach(lanes, way)) continue;
+            var up = Dir(Unit() * MathF.Tau) * (15f + 45f * Unit());
+            up.Y -= 60f + 110f * Unit();
+            Add(new Particle(p.WaveFrom + new Vector2(way.X, way.Y * .5f) * traveled + Jitter(5f), up, new Vector2(-up.X, 560f), born,
+                0.16f + 0.24f * Unit(), 0.6f + 0.8f * Unit(), color, 0.9f));
+        }
+        if (wave.Ring) return;
+        for (var i = 0; i < (wave.Ground ? 3 : 2); i++)
+        {
+            float v = 1.9f * Unit() - 0.95f;
+            if (traveled > BladeWave.Reach(lanes, v)) continue;
+            if (wave.Ground)
+            {
+                var up = Dir(Unit() * MathF.Tau) * (20f + 80f * Unit());
+                up.Y -= 70f + 130f * Unit();
+                Add(new Particle(center + Jitter(7f), up, new Vector2(-up.X, 560f), born, 0.18f + 0.26f * Unit(), 0.7f + 0.8f * Unit(), color, 0.9f));
+                continue;
+            }
+            var at = center + BladeWave.Offset(wave, BladeWave.Front(p.Vel), ratio, v) - new Vector2(0f, 34f);
+            Add(new Particle(at, p.Vel * (0.10f + 0.35f * Unit()) + Jitter(26f), new Vector2(0f, 90f), born, 0.22f + 0.36f * Unit(), 0.6f + 0.8f * Unit(), color, 0.85f));
+        }
     }
 
     // ── 주인공 시전 오라(2026-11-23 사용자 요청 "스프라이트에 들어 있던 시전 효과를 빼고 광원으로", 이어서 "원작 느낌으로 — 원작 픽셀 없이 엔진 효과") ──
     // 시전 그림(cast_fire·cast_lightning·cast_magic)은 리마스터 팩에서 효과를 걷어낸 같은 몸 동작이고, 원소는 엔진이 그린다:
-    // 불 = 불길 그림 기둥(WorldRenderer.CastFlames) + 불티, 번개 = 벼락 우리(WorldRenderer.Bolt), 빙결 = 글레이셜 스파이크 폭발 그림 겹침·몸 서리 덧칠(WorldRenderer.CastFrost) + 결정 반짝임,
-    // 마법·독 = 몸을 감아 도는 띠(WorldRenderer.CastSwirl) + 빛점. 종류는 시전 동작이 아니라 주문 원소(빙결 주문도 번개 시전 동작을 씀 — 2026-11-23 사용자 "빙결은 빙결로"). 빛은 CastAura 점 빛.
+    // 불 = 발밑 입체 불길(FireCastArt), 번개 = 발밑 상승 전류(LightningCastArt), 빙결 = 입체 결정·서리·냉기 안개(WorldRenderer.CastFrost, FrostMist),
+    // 마법·독 = 몸을 감아 도는 띠(WorldRenderer.CastSwirl) + 빛점. 종류는 주문 원소로 정한다(빙결 주문도 번개 시전 동작을 씀).
 
-    /// <summary>번개 우리 줄기 하나의 빛(입자 알파 — 줄기 여럿이 한자리에 겹쳐 몸이 하얗게 번지던 것, 시전 빛은 따로 있음).</summary>
-    private const float CageLight = 0.25f;
-
-    /// <summary>입자 크기가 이 이상인 전기 줄기는 벼락 모양으로 그린다(<c>WorldRenderer.Bolt</c> — 시전 번개 우리).</summary>
+    /// <summary>입자 크기가 이 이상인 전기 줄기는 벼락 모양으로 그린다(<c>WorldRenderer.Bolt</c>).</summary>
     public const float BoltSize = 2f;
 
-    private static readonly Rgb CageColor = new(200, 220, 255), SwirlPale = new(175, 195, 255), FrostShard = new(205, 240, 255);
+    private static readonly Rgb SwirlPale = new(175, 195, 255), FrostShard = new(105, 190, 255);
 
     /// <summary>원소 색(빛·입자 같이).</summary>
     public static Rgb CastColor(Element element) => element switch
@@ -93,73 +163,67 @@ public sealed class Particles
         Element.Lightning => new Rgb(150, 190, 255),
         Element.Cold => new Rgb(150, 225, 255),
         Element.Poison => new Rgb(120, 230, 90),
+        Element.Wind => new Rgb(200, 220, 205),   // 2026-12-04 바람 — 잿빛 초록
         _ => new Rgb(190, 170, 255),
     };
 
     /// <summary>
-    /// 주인공이 시전 그림을 재생 중이면 (원소, 발 자리, 세기 0..1 — 가운데에서 가장 셈). 원소 = 모으고 있는 키 주문, 없으면 그 시전 동작을 쓰는 무기
+    /// 주인공이 시전 그림을 재생 중이면 (원소, 발 자리, 세기 0..1 — 가운데에서 가장 셈). 원소 = 모으고 있는 키 주문, 없으면 그 그림을 튼 주문(<c>Hero.CastAnimSpell</c>), 없으면 그 시전 동작을 쓰는 무기
     /// (같은 동작을 쓰는 무기가 여럿이면 처음 것), 그것도 없으면 동작 이름(불·번개·마법).
     /// </summary>
     public static (Element Element, Vector2 Foot, float Strength)? CastAura(World world)
     {
         var hero = world.Hero;
         if (hero.Dead || hero.Anim.Done || hero.Anim.Clip is not (ClipKind.CastFire or ClipKind.CastLightning or ClipKind.CastMagic)) return null;
+        var element = CastElement(hero);
+        // 얼음 가루는 결정과 같은 시계를 쓰고, 발사 뒤 남은 몸 동작에서는 새로 내지 않는다.
+        if (element == Element.Cold)
+        {
+            if (hero.SpellCast <= 0f || hero.SpellCastTotal <= 0f) return null;
+            return (element, hero.Pos, MathF.Sin(MathF.PI * hero.SpellCast / hero.SpellCastTotal));
+        }
         if (world.HeroClass?.Sprites.Def is not { } set || set.Clips.Get(hero.Anim.Clip) is not { } clip) return null;
         var length = clip.Sprite.Def.Frames * (clip.FrameTime ?? set.FrameTime);
         if (length <= 0f) return null;
         var p = Math.Clamp(hero.Anim.Time / length, 0f, 1f);
-        return (CastElement(hero), hero.Pos, MathF.Sin(p * MathF.PI));
+        return (element, hero.Pos, MathF.Sin(p * MathF.PI));
     }
 
     /// <summary>지금 시전의 원소(<see cref="CastAura"/>).</summary>
     public static Element CastElement(Hero hero)
     {
         if (hero.SpellCastSlot is >= 0 and < WeaponSlots.SlotCount && hero.Weapons[hero.SpellCastSlot].Def is { } key) return key.Element;
+        // 시전 뒤 이어지는 그림·시전 시간 0 주문(2026-11-29): 그 그림을 튼 주문 — 같은 동작의 첫 무기로 정하면 앞 칸의 다른 원소(번개 동작을 같이 쓰는 빙결)가 나왔다
+        if (hero.CastAnimSpell is { } fired && fired.CastClip == hero.Anim.Clip) return fired.Element;
         for (var i = 0; i < WeaponSlots.SlotCount; i++)
             if (hero.Weapons[i].Def is { } w && w.CastClip == hero.Anim.Clip) return w.Element;
         return hero.Anim.Clip switch { ClipKind.CastFire => Element.Fire, ClipKind.CastLightning => Element.Lightning, _ => Element.Magic };
     }
 
-    /// <summary>시전 한 틱의 입자: 불 = 튀어 오르는 불티, 번개 = 벼락 우리(세로 줄기·허리 가로 줄기·발밑 꿈틀이), 빙결 = 결정 반짝임, 마법·독 = 띠를 따라 도는 빛점.</summary>
+    /// <summary>불·전기는 전용 시전 렌더러가 맡고, 나머지 원소의 입자는 기존 동작에 맞춰 생성한다.</summary>
     private void CastTick(Element element, int t, float born, Vector2 foot, float k)
     {
         if (k < 0.05f) return;
         switch (element)
         {
             case Element.Fire:
-                if (Unit() < 0.45f * k)
-                    Add(new Particle(foot + new Vector2((Unit() * 2f - 1f) * 12f, -10f - Unit() * 30f), Jitter(15f) + new Vector2(0f, -50f), Up, born, 0.5f + 0.3f * Unit(), 2f + 1.5f * Unit(), CastColor(element)));
                 break;
             case Element.Cold:
             {
-                // 결정 반짝임: 몸 가까이에서 잠깐 반짝이는 작은 흰 결정(심 있는 빛점). 서리 덩이는 WorldRenderer.CastFrost 의 폭발 그림
+                // 몸 가까이에서 입체 결정 사이로 잠깐 반짝이는 작은 빛점
                 if (Unit() < 0.5f * k)
-                    Add(new Particle(foot + new Vector2((Unit() * 2f - 1f) * 16f, -4f - Unit() * 52f), Jitter(6f), Vector2.Zero, born, 0.25f + 0.2f * Unit(), 1.2f + 1.2f * Unit(), FrostShard));
+                {
+                    var side = Unit() < 0.5f ? -1f : 1f;
+                    var offset = new Vector2(side * (9f + 15f * Unit()), -4f - Unit() * 40f);
+                    Add(new Particle(foot + offset, Jitter(7f) - new Vector2(0f, 20f), Vector2.Zero, born,
+                        0.16f + 0.12f * Unit(), 0.6f + 0.6f * Unit(), FrostShard, Alpha: 0.78f));
+                }
                 break;
             }
 
             case Element.Lightning:
-            {
-                // 틱 둘마다 새 모양(짧게 살아 깜빡임), 세기가 오를수록 줄기가 늘고 높아진다
-                if (t % 2 != 0) break;
-                var life = 2.5f * World.Dt;
-                var height = 40f + 30f * k;
-                for (int i = 0, n = 2 + (int)(k * 4f); i < n; i++)
-                {
-                    var a = (i + Unit() * 0.5f) / n * MathF.Tau;
-                    var at = foot + new Vector2(MathF.Cos(a) * 17f, MathF.Sin(a) * 7f);
-                    Add(new Particle(at, new Vector2((Unit() * 2f - 1f) * 6f, -height * (0.75f + 0.25f * Unit())), Vector2.Zero, born, life, BoltSize, CageColor, CageLight, Arc: true, Seed: Next()));
-                }
-                if (k > 0.5f && Unit() < k)
-                    Add(new Particle(foot + new Vector2(-20f, -26f - Unit() * 12f), new Vector2(40f, (Unit() * 2f - 1f) * 8f), Vector2.Zero, born, life, BoltSize, Rgb.White, CageLight, Arc: true, Seed: Next()));
-                for (var i = 0; i < 2; i++)
-                {
-                    var a = Unit() * MathF.Tau;
-                    var at = foot + new Vector2(MathF.Cos(a) * 22f, MathF.Sin(a) * 9f);
-                    Add(new Particle(at, Dir(a + MathF.PI * 0.5f) * (10f + 8f * Unit()), Vector2.Zero, born, life, BoltSize, CageColor, CageLight, Arc: true, Seed: Next()));
-                }
+                // 발밑에서 솟는 짧은 전류는 LightningCastArt가 그린다.
                 break;
-            }
             default:
             {
                 // 소용돌이 띠는 WorldRenderer.CastSwirl 이 그린다 — 여기는 띠를 따라 휘어 도는 작은 빛점(접선 속도 + 구심 가속, 수명 동안 약 4분의 1 바퀴). 독은 초록
@@ -171,7 +235,7 @@ public sealed class Particles
                 var radial = new Vector2(MathF.Cos(a), MathF.Sin(a) * 0.45f);
                 var tangent = new Vector2(-MathF.Sin(a), MathF.Cos(a) * 0.45f);
                 Add(new Particle(c + radial * r, tangent * w * r, -radial * w * w * r, born, 0.3f + 0.2f * Unit(), 1.5f + 1.5f * Unit(),
-                                 element == Element.Poison ? CastColor(element) : Unit() < 0.5f ? SwirlPale : Rgb.White, Alpha: 0.8f));
+                                 element is Element.Poison or Element.Wind ? CastColor(element) : Unit() < 0.5f ? SwirlPale : Rgb.White, Alpha: 0.8f));
                 break;
             }
         }
@@ -186,7 +250,8 @@ public sealed class Particles
                 Add(new Particle(at + Jitter(r * 0.6f), -vel * 0.08f + Jitter(18f), Up, born, 0.3f + 0.2f * Unit(), Math.Clamp(r * 0.5f, 2.5f, 5f), color));
                 break;
             case LightFx.Frost when t % 2 == 0:
-                Add(new Particle(at + Jitter(r * 0.8f), -vel * 0.05f + Jitter(25f), new Vector2(0f, 40f), born, 0.45f + 0.2f * Unit(), 1.5f + Unit(), Pale(color)));
+                // 2026-11-29 사용자 "빙결은 잔상에 광원보다 김이 나도록": 흰 심·센 빛 없이 옅은 얼음 가루 — 꼬리의 주인공은 김(FrostMist)
+                Add(new Particle(at + Jitter(r * 0.8f), -vel * 0.05f + Jitter(25f), new Vector2(0f, 40f), born, 0.45f + 0.2f * Unit(), 1.2f + 0.8f * Unit(), Pale(color), 0.55f, Core: false));
                 break;
             case LightFx.Arcane when t % 2 == 0:
             {
@@ -212,6 +277,9 @@ public sealed class Particles
     /// <summary>표시 이펙트가 생긴 자리에 종류대로 한 번 뿌림(수는 반경에 비례).</summary>
     public void Burst(in FxEvent e, float radius)
     {
+        if (FireballMeshes && e.Def.Id == FireballArt.ImpactId || CinderMeshes && CinderArt.Owns(e.Def)) return;
+        if (IceMeshes && IceCrystalArt.IsImpact(e.Def.Id)) return;
+        if (e.Def.Procedural == FrostNovaArt.Impact) return;   // 발밑에 빛점이 겹치지 않도록 결정 파편과 김만 남긴다.
         if (e.Def.Light is not { } light) return;
         var born = e.Tick * World.Dt;
         var c = light.Color;
@@ -219,12 +287,35 @@ public sealed class Particles
         {
             case LightFx.Embers:
             {
+                if (e.Def.Procedural == AshRainArt.Burst)
+                {
+                    // 네 지점이 함께 터진다. 작은 불티만 화살촉에서 비스듬히 튀어 오른다.
+                    for (var i = 0; i < 12; i++)
+                    {
+                        var v = Dir(Unit() * MathF.Tau) * (radius * (1.5f + 2.3f * Unit()));
+                        v.Y = 0.5f * v.Y - 40f - 65f * Unit();
+                        Add(new Particle(e.Pos, v, new Vector2(-v.X * 2f, 410f), born,
+                            0.2f + 0.23f * Unit(), 0.9f + Unit(), c, 0.84f));
+                    }
+                    break;
+                }
+                if (e.Def.Procedural == MeteorArt.SlamEffect)
+                {
+                    // 놋쇠가 돌을 긁은 불티. 낮고 빠르게 튀었다가 바로 떨어진다.
+                    for (var i = 0; i < 16; i++)
+                    {
+                        var v = Dir(Unit() * MathF.Tau) * (70f + 210f * Unit() * Unit());
+                        v.Y = 0.5f * v.Y - 45f - 130f * Unit() * Unit();
+                        Add(new Particle(e.Pos, v, new Vector2(-v.X * 1.6f, 620f), born, 0.16f + 0.24f * Unit(), 0.7f + 0.8f * Unit(), c, 0.9f));
+                    }
+                    break;
+                }
                 var n = Math.Clamp(8 + (int)(radius / 5f), 8, 28);
                 var speed = 40f + radius * 1.6f;
                 for (var i = 0; i < n; i++)
                 {
                     var v = Dir(Unit() * MathF.Tau) * speed * (0.4f + 0.6f * Unit());
-                    Add(new Particle(e.Pos + Jitter(radius * 0.3f), v, Up - v * 1.2f, born, 0.4f + 0.35f * Unit(), 2.5f + 2.5f * Unit(), c));
+                    Add(new Particle(e.Pos + Jitter(radius * 0.3f), v, Up - v * 1.2f, born, 0.4f + 0.35f * Unit(), 2.5f + 2.5f * Unit(), c, 0.65f, Core: false));   // 흰 심 없이 옅게(2026-11-29 맞을 때 눈부심)
                 }
                 break;
             }
@@ -244,7 +335,7 @@ public sealed class Particles
                 for (var i = 0; i < n; i++)
                 {
                     var v = Dir(Unit() * MathF.Tau) * (60f + radius * 1.5f) * (0.5f + 0.5f * Unit());
-                    Add(new Particle(e.Pos, v, new Vector2(0f, 60f) - v * 1.4f, born, 0.35f + 0.15f * Unit(), 2f + Unit(), Pale(c)));
+                    Add(new Particle(e.Pos, v, new Vector2(0f, 60f) - v * 1.4f, born, 0.35f + 0.15f * Unit(), 2f + Unit(), Pale(c), 0.7f, Core: false));   // 흰 심 없이(김이 주 — 2026-11-29)
                 }
                 break;
             }

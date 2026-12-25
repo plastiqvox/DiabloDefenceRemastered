@@ -1,0 +1,310 @@
+{
+  "created": "2026-11-30",
+  "method": "built-in image_gen; native source PNG preserved",
+  "work": "G:\\Workspace\\art-previews\\DiabloDefenceRemastered\\fire-cast-floor-2026-11-30",
+  "source": {
+    "file": "source/cast_floor.png",
+    "sha256": "4314b2285e7cf1d62f26ae942c7dc51aaccce97b58ab4d1ac0da639cf86f0efa"
+  },
+  "references": [
+    {
+      "file": "source/fire-palette.png",
+      "role": "own fire color/material only",
+      "sha256": "665fc7b0201ebd20ee30780799f1e3a2aabee028fbcbe946c8171b657f431b80"
+    },
+    {
+      "file": "source/draft.png",
+      "role": "low-flame lifecycle edit target",
+      "sha256": "065257f914d9a6d6c49decd2a97176bb838a499bbe4567b5c8deb0ce5ebd1165"
+    }
+  ],
+  "prompt": {
+    "initial": "Use case: stylized-concept.\nAsset type: ORIGINAL dark gothic game spellcasting GROUND FIRE FLARE lifecycle flipbook. Only the flame effect, no character.\nSupporting image1 is ONLY the existing game's FIRE MATERIAL/COLOR reference, not its shapes/layout.\nONE square RGBA transparent sheet, exactly4columns x4rows=16 equal square cells, sequential left-to-right top-to-bottom. Fixed elevated isometric orthographic camera, horizontal ground footprint projects as a precise2:1 ellipse. Common ground ellipse center at normalized(.50,.66) in EVERY cell, outer ellipse width.66cell and depth.33cell. Keep whole effect x.10.. .90,y.16.. .90. No whole-effect translating, zooming, rotating or perspective changes.\nThis is a short one-shot spell CAST at the wizard's FEET: a low broken crown of natural flames grows from the ground around an EMPTY center, rises briefly, then dies to embers and disappears. Empty central ellipse width.26/depth.13cell for a standing character's boots. Flame tongues irregular, thin, translucent, not a solid circular wall; rear edge visible behind empty center, front edge lower, both share same ground footprint. Tallest individual tongues about.25cell at peak; leave plenty of transparent gaps. No flames climbing a torso. No rune/sigil, magic glyph, luminous solid donut, stone circle, floor decal or continuous spinning ring.\nActual16-frame COMPLETE LIFECYCLE with major visible height/topology changes, not16 equal burning rings and not a loop:\nROW1 frames1-4: very sparse small ember-red ground flecks at1, tiny flames ignite at2, several short tongues begin rising at3-4. No large full flames at row1.\nROW2 frames5-8: flames quickly rise into a low broken crown, peak at6-7, then already begin lowering at8. Fixed footprint; only real flame growth, splitting and upward flow changes.\nROW3 frames9-12: flames shrink and break apart, height progressively drops, branches detach and extinguish;12 has only short wisps.\nROW4 frames13-16:13 faint ankle-high embers,14 just a few small dim embers,15 nearly vanished faint specks,16 COMPLETELY TRANSPARENT EMPTY CELL. Never restart flames in row4. Final empty cell intentional.\nPalette must match own fire magic: ember-CRIMSON outer tongues, orange/amber main fire, narrow GOLDEN-yellow hottest seams. Thin warm fire, NO opaque white explosion, violet/blue, black smoke sheet or orange fog disc.\nGenuine alpha0 background, empty center and spaces between flames. No background scene, shadow, people/legs, ground texture, UI, text, labels, grid borders or logos. No copied commercial artwork. Preserve common registration and camera. All flames fully inside cells.\n",
+    "revision": "Use case: precise-object-edit.\nImage1 EDIT TARGET: sixteen-frame ground fire cast lifecycle. Keep its16-frame sequence,4x4 equal cells, warm red-orange/gold realistic flame material, transparent background, final frame16 fully empty.\nChange ONLY flame proportions and ground geometry. Current effect is too tall, like a wall encircling the torso. It must be a SMALL LOW FOOT-LEVEL FLARE with wide gaps between short wisps.\nPrecisely same ground ellipse center(.50,.68) in EVERY cell. Ground ellipse base cardinal points in each square cell: left(.17,.68), rear(.50,.515), right(.83,.68), front(.50,.845). This is width.66 and depth.33 = exact2:1 isometric ellipse. Make the ground base deeper than image1 and move it upward into this common position. These are placement constraints, DO NOT draw guide lines or a solid ellipse.\nIndividual peak flame tongues only.15 to.19cell tall above their local base, low sparse separate flames: rear tongues max top around.33, front tongues top around.66. Do not connect all tongues into a wall; empty transparent gaps at least half of circumference. The central boot gap is a transparent ground ellipse width.28/depth.14. No fill, smoky disc or floor surface in center. Complete effect stays x.12.. .88,y.25.. .89 in each cell. No detached high sparks.\nPreserve actual LIFE CYCLE: row1 tiny embers->short ignition; row2 low flames peak at6-7, already lower at8; row3 shrinks/breaks/extinguishes; row4 few low dark embers13-14, nearly transparent15, completely empty16. Do not turn this into a repeating steady fire ring. No whole-image scaling or shifting per frame; same fixed camera/ground footprint. Actual flames grow/die individually.\nNo torso fire, high spikes, solid fire wall, flat glowing donut, rune, glyph, character, ground texture, shadow, text, grid, white opaque bloom or new color palette. Original realistic dark gothic warm FIRE. Genuine RGBA alpha0 background and center.\n"
+  },
+  "animation": {
+    "columns": 4,
+    "rows": 4,
+    "frames": 16,
+    "origin": [
+      0.5,
+      0.8
+    ],
+    "origins": [
+      [
+        0.5,
+        0.87
+      ],
+      [
+        0.5,
+        0.87
+      ],
+      [
+        0.5,
+        0.87
+      ],
+      [
+        0.5,
+        0.87
+      ],
+      [
+        0.5,
+        0.78
+      ],
+      [
+        0.5,
+        0.78
+      ],
+      [
+        0.5,
+        0.78
+      ],
+      [
+        0.5,
+        0.78
+      ],
+      [
+        0.5,
+        0.7
+      ],
+      [
+        0.5,
+        0.7
+      ],
+      [
+        0.5,
+        0.7
+      ],
+      [
+        0.5,
+        0.7
+      ],
+      [
+        0.5,
+        0.7
+      ],
+      [
+        0.5,
+        0.7
+      ],
+      [
+        0.5,
+        0.7
+      ],
+      [
+        0.5,
+        0.7
+      ]
+    ],
+    "size": [
+      72,
+      72
+    ],
+    "release": 0.18,
+    "loop": false,
+    "last_frame_empty": true
+  },
+  "checks": {
+    "sha256": "4314b2285e7cf1d62f26ae942c7dc51aaccce97b58ab4d1ac0da639cf86f0efa",
+    "size": [
+      1254,
+      1254
+    ],
+    "unique_frames": 16,
+    "frames": [
+      {
+        "frame": 1,
+        "active_pixels": 1799,
+        "visible_height_logical_px": 10.35974522292994,
+        "front_edge_logical_px": 5.691210191082804
+      },
+      {
+        "frame": 2,
+        "active_pixels": 3226,
+        "visible_height_logical_px": 13.340636942675161,
+        "front_edge_logical_px": 5.691210191082804
+      },
+      {
+        "frame": 3,
+        "active_pixels": 4414,
+        "visible_height_logical_px": 17.009426751592358,
+        "front_edge_logical_px": 5.461910828025479
+      },
+      {
+        "frame": 4,
+        "active_pixels": 5269,
+        "visible_height_logical_px": 17.238726114649683,
+        "front_edge_logical_px": 5.461910828025479
+      },
+      {
+        "frame": 5,
+        "active_pixels": 6867,
+        "visible_height_logical_px": 20.04498402555911,
+        "front_edge_logical_px": 5.948626198083065
+      },
+      {
+        "frame": 6,
+        "active_pixels": 9268,
+        "visible_height_logical_px": 23.955527156549525,
+        "front_edge_logical_px": 5.948626198083065
+      },
+      {
+        "frame": 7,
+        "active_pixels": 11296,
+        "visible_height_logical_px": 27.17597444089457,
+        "front_edge_logical_px": 5.7185942492012725
+      },
+      {
+        "frame": 8,
+        "active_pixels": 7397,
+        "visible_height_logical_px": 18.664792332268373,
+        "front_edge_logical_px": 5.948626198083065
+      },
+      {
+        "frame": 9,
+        "active_pixels": 6676,
+        "visible_height_logical_px": 19.80575079872204,
+        "front_edge_logical_px": 5.727795527156554
+      },
+      {
+        "frame": 10,
+        "active_pixels": 4624,
+        "visible_height_logical_px": 15.665175718849838,
+        "front_edge_logical_px": 5.9578274760383385
+      },
+      {
+        "frame": 11,
+        "active_pixels": 2712,
+        "visible_height_logical_px": 11.064536741214056,
+        "front_edge_logical_px": 5.727795527156554
+      },
+      {
+        "frame": 12,
+        "active_pixels": 2050,
+        "visible_height_logical_px": 10.834504792332263,
+        "front_edge_logical_px": 5.497763578274762
+      },
+      {
+        "frame": 13,
+        "active_pixels": 2118,
+        "visible_height_logical_px": 10.27261146496815,
+        "front_edge_logical_px": 5.319745222929943
+      },
+      {
+        "frame": 14,
+        "active_pixels": 814,
+        "visible_height_logical_px": 9.126114649681526,
+        "front_edge_logical_px": 4.631847133757969
+      },
+      {
+        "frame": 15,
+        "active_pixels": 203,
+        "visible_height_logical_px": 8.667515923566878,
+        "front_edge_logical_px": 3.256050955414012
+      },
+      {
+        "frame": 16,
+        "active_pixels": 0,
+        "visible_height_logical_px": 0,
+        "front_edge_logical_px": 0
+      }
+    ],
+    "registration": {
+      "columns": 4,
+      "rows": 4,
+      "frames": 16,
+      "origin": [
+        0.5,
+        0.8
+      ],
+      "origins": [
+        [
+          0.5,
+          0.87
+        ],
+        [
+          0.5,
+          0.87
+        ],
+        [
+          0.5,
+          0.87
+        ],
+        [
+          0.5,
+          0.87
+        ],
+        [
+          0.5,
+          0.78
+        ],
+        [
+          0.5,
+          0.78
+        ],
+        [
+          0.5,
+          0.78
+        ],
+        [
+          0.5,
+          0.78
+        ],
+        [
+          0.5,
+          0.7
+        ],
+        [
+          0.5,
+          0.7
+        ],
+        [
+          0.5,
+          0.7
+        ],
+        [
+          0.5,
+          0.7
+        ],
+        [
+          0.5,
+          0.7
+        ],
+        [
+          0.5,
+          0.7
+        ],
+        [
+          0.5,
+          0.7
+        ],
+        [
+          0.5,
+          0.7
+        ]
+      ],
+      "size": [
+        72,
+        72
+      ],
+      "release": 0.18,
+      "loop": false,
+      "last_frame_empty": true
+    },
+    "background_max_alpha": 8,
+    "last_frame_effectively_empty": true
+  },
+  "outputs": [
+    {
+      "file": "cast_floor.png",
+      "sha256": "4314b2285e7cf1d62f26ae942c7dc51aaccce97b58ab4d1ac0da639cf86f0efa"
+    },
+    {
+      "file": "cast_floor.json",
+      "sha256": "45ec109f6831aa13071fe9e38220ec14d5437b060757bb5e006982a01940dbcb"
+    }
+  ],
+  "shader": "shared FireWall frame interpolation; no time-driven UV deformation",
+  "fallback": "same native frames; final frame skipped as empty",
+  "combat_values_changed": false
+}

@@ -11,6 +11,9 @@
 #endif
 
 float4x4 MatrixTransform;
+float4 FrameUV;
+float2 Texel;
+float4 UnitSurface;
 
 texture SpriteTexture;
 sampler2D SpriteSampler = sampler_state
@@ -50,6 +53,85 @@ float4 ErasePS(VSOut input) : COLOR0
     return float4(0, 0, 0, 0);
 }
 
+// 그림의 밝기를 잔요철로 읽는다. 몸 밖은 가운데 밝기로 채워 윤곽선이 요철로 잡히지 않게 한다(윤곽의 굴곡은 BodySlope 가 맡는다).
+float SpriteHeight(float2 uv, float body)
+{
+    float4 c=tex2D(SpriteSampler,clamp(uv,FrameUV.xy+Texel*0.5,FrameUV.zw-Texel*0.5));
+    return dot(c.rgb,float3(0.2126,0.7152,0.0722))+(1-c.a)*body;
+}
+
+#define BODY_TAPS 32
+#define BODY_RADIUS 18.0   // 몸을 둥글게 보는 거리(월드 px)
+#define BODY_SLOPE 3.0      // 윤곽에서의 기울기
+
+// 실루엣을 부풀린 몸의 기울기(화면 오른쪽·아래로 두꺼워지는 정도). 둘레를 나선으로 훑어 몸이 있는 쪽을 찾는다.
+// 윤곽에서 가장 가파르고 몸 가운데로 갈수록 0 이 된다. px = 월드 1px 의 UV.
+float2 BodySlope(float2 uv, float2 px)
+{
+    float2 g=0;
+    [unroll] for (int i=0;i<BODY_TAPS;i++)
+    {
+        float angle=i*2.3999632;
+        float2 dir=float2(cos(angle),sin(angle));
+        float2 at=uv+dir*(1+BODY_RADIUS*(i+0.5)/BODY_TAPS)*px;
+        float2 inside=step(FrameUV.xy,at)*step(at,FrameUV.zw);
+        g+=dir*(tex2Dlod(SpriteSampler,float4(at,0,0)).a*inside.x*inside.y);
+    }
+    return g*(3.14159265/BODY_TAPS);
+}
+float4 UnitPS(VSOut input):COLOR0
+{
+    float4 c=tex2D(SpriteSampler,input.Tex); clip(c.a-0.5);
+    float luminance=dot(c.rgb,float3(0.2126,0.7152,0.0722))/max(c.a,0.001);
+    float dx=SpriteHeight(input.Tex+float2(Texel.x,0),luminance)-SpriteHeight(input.Tex-float2(Texel.x,0),luminance);
+    float dy=SpriteHeight(input.Tex+float2(0,Texel.y),luminance)-SpriteHeight(input.Tex-float2(0,Texel.y),luminance);
+    float shine=0.10+0.18*smoothstep(0.35,0.80,luminance);
+    float2 slope=float2(dx,dy)*1.6;
+    if (UnitSurface.z>0)
+    {
+        // 큰 굴곡을 먼저 잡고 작은 픽셀의 요철은 약하게 남긴다. 이웃 프레임은 SpriteHeight에서 차단.
+        float2 r=max(Texel,UnitSurface.xy);
+        float bx=SpriteHeight(input.Tex+float2(r.x,0),luminance)-SpriteHeight(input.Tex-float2(r.x,0),luminance);
+        float by=SpriteHeight(input.Tex+float2(0,r.y),luminance)-SpriteHeight(input.Tex-float2(0,r.y),luminance);
+        // 피부의 젖은 결, 마른 뼈, 노출된 금속, 빛을 먹는 상복. 같은 적의 마모도는 프레임이 바뀌어도 고정한다.
+        float wear=UnitSurface.w;
+        float chroma=(max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b)))/max(c.a,0.01);
+        float pale=1-smoothstep(0.07,0.34,chroma);
+        float relief=saturate(length(float2(dx,dy))*2.8);
+        float edge=smoothstep(0.18,0.66,luminance)*(0.4+0.6*pale);
+        float skin=0.065+0.20*edge+0.08*wear*relief;
+        float bone=0.12+0.31*edge;
+        float metal=smoothstep(0.08,0.55,edge+relief*0.35*pale);
+        float cloth=0.025+0.05*edge;
+        float detail=0.85;
+        if (UnitSurface.z<1.5) { shine=skin; detail=0.56+wear*0.32; }
+        else if (UnitSurface.z<2.5) shine=bone*(1.1-0.33*wear);
+        else if (UnitSurface.z<3.5)
+        {
+            // 마모된 면은 광택을 줄이고 작은 흠집의 요철만 남긴다.
+            shine=lerp(0.09,0.76-0.29*wear,metal);
+            detail=0.62+wear*0.72;
+        }
+        else if (UnitSurface.z<4.5) { shine=lerp(cloth,bone,edge); detail=0.38; }
+        else
+        {
+            // 주인공의 모든 동작에서 같은 색 기준을 쓴다. 보라색 수정과 밝은 금속은 좁은 반사광,
+            // 따뜻한 가죽은 완만한 광택, 어두운 로브는 큰 주름만 남긴다.
+            float3 dye = c.rgb / max(c.a,0.01);
+            float gem = smoothstep(0.045,0.22,dye.b-max(dye.r*0.82,dye.g));
+            float leather = smoothstep(0.04,0.20,dye.r-dye.b)*smoothstep(0.12,0.38,luminance);
+            float clasp = smoothstep(0.34,0.68,luminance)*saturate(0.25+pale*0.52+relief*0.56);
+            shine = lerp(lerp(lerp(cloth,0.29,leather),0.77,clasp),0.96,gem);
+            detail = lerp(0.32,0.68,leather)+0.42*max(clasp,gem);
+        }
+        slope=float2(bx,by)*1.85+float2(dx,dy)*detail+BodySlope(input.Tex,UnitSurface.xy/3)*BODY_SLOPE;
+    }
+    // 오른쪽으로 두꺼워지는 면은 왼쪽을, 아래로 두꺼워지는 면(머리·어깨 윗면)은 위를 본다.
+    float3 n=normalize(float3(0,0.8660254,0.5)+float3(-slope.x,-slope.y*0.5,slope.y*0.8660254));
+    // 길이 절반으로 적는다 = 유닛 표시(2026-12-02) — LightAdd 가 유닛만 감싸는 빛으로(뒤에서 오는 횃불에 새까매지지 않게), Ao 는 유닛을 건너뜀
+    return float4(n*0.25+0.5,1-0.4*shine);
+}
+
 technique Write
 {
     pass P0
@@ -67,3 +149,4 @@ technique Erase
         PixelShader = compile PS_SHADERMODEL ErasePS();
     }
 };
+technique Unit { pass P0 { VertexShader=compile VS_SHADERMODEL MainVS(); PixelShader=compile PS_SHADERMODEL UnitPS(); } };

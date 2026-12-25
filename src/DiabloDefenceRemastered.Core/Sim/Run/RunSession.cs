@@ -26,7 +26,8 @@ public sealed class RunSession
     private float _hpIn = -1f;
     private int _potionsIn;
     private int _goldSpentIn;
-    private int _drunkIn;
+    private int _drunkIn, _killsIn, _combatIn;
+    private float _damageIn;
 
     public RunSession(GameDefs defs, ModuleContext modules, RunStart start)
     {
@@ -53,7 +54,8 @@ public sealed class RunSession
         ComputeAreaScales(start.StartAct);
 
         // --room 으로 그 방부터면 앞 방 RewardOrder 의 첫 칸(상태 거르기 없이 — 앞 방이 없으므로, v0.8: 정예·보스 방도 덤으로 같음) [해석]
-        var reward = index == 0 ? FirstRoomReward(plan) : FirstOrNull(plan.Rooms[index - 1].RewardOrder);
+        var reward = start.Options.ForceReward is { } forcedReward ? defs.Rewards.Get(forcedReward)   // --reward(2026-11-28)
+            : index == 0 ? FirstRoomReward(plan) : FirstOrNull(plan.Rooms[index - 1].RewardOrder);
         World = Enter(index, reward, startClock, start.Options, carry: null);
         // 영구 성장(2026-11-15): 새 판의 첫 방에 한 번 — 능력치·시작 물약·재추첨·죽음 거부. 그 뒤 방은 짐으로 넘어감
         Progression.MetaProgress.ApplyStart(World);
@@ -75,6 +77,7 @@ public sealed class RunSession
         _rules = defs.Rules.Rooms ?? throw new InvalidOperationException("판(RunSession)에는 rules.rooms 가 있어야 한다(6.10)");
         _nextOptions = NextRoomOptions(options);
 
+        snapshot = snapshot.UpgradePassives(defs);
         var (startAct, nextAct, heroClass) = CheckSnapshot(defs, modules, snapshot);
         var plan = RunPlanner.PlanAct(nextAct, snapshot.NextActNumber, snapshot.Seed, _rules);
         Run = new RunState(snapshot.Seed, startAct, heroClass, plan, snapshot.Stats, snapshot.Fairness)
@@ -84,7 +87,19 @@ public sealed class RunSession
             Carry = snapshot.Carry,
         };
         Run.AddRooms(snapshot.Rooms);
-        foreach (var id in snapshot.MerchantsMet) Run.MeetMerchant(id);
+        if (snapshot.Format == 17)
+        {
+            Run.Stats.PartialHistory = true;
+            Run.Stats.DamageDealt = Run.Stats.DamageByWeapon.Sum();
+            if (snapshot.Carry is { } old)
+                Run.Stats.Spells = old.Weapons.Take(WeaponSlots.SlotCount)
+                    .Select((slot, i) => new SpellTally(slot.Id, slot.Level, 0, 0, Run.Stats.DamageByWeapon[i]))
+                    .Where(s => !string.IsNullOrEmpty(s.Id)).GroupBy(s => s.Id)
+                    .Select(g => g.First() with { Damage = g.Sum(s => s.Damage) }).ToArray();
+        }
+        // 없어진 상인은 건너뜀(2026-11-28 smith·witch·healer → peddler — 만난 상인은 가중에만 쓰여 빠져도 판이 이어진다)
+        foreach (var id in snapshot.MerchantsMet)
+            if (_defs.Merchants.TryGet(id, out _)) Run.MeetMerchant(id);
         ComputeAreaScales(startAct);
 
         World = Enter(0, FirstRoomReward(plan), 0, _nextOptions, snapshot.Carry);
@@ -141,11 +156,29 @@ public sealed class RunSession
     /// <summary>치트 무적(2026-11-15 임시 콘솔 <c>god</c>): 켜 두면 새 방 월드에도 <c>Options.God</c> 를 다시 켠다.</summary>
     public bool CheatGod { get; set; }
 
+    /// <summary>치트 시야 반경(2026-11-28 콘솔 <c>sight</c>): 있으면 새 방 월드에도 <c>Lighting.HeroLightRadiusOverride</c> 로 다시 건다.</summary>
+    public float? CheatSight { get; set; }
+
+    /// <summary>치트 제자리(2026-12-03 콘솔 <c>hold</c> — 디버깅): 켜 두면 자동 조작 주인공이 걷지 않고 그 자리에서 싸운다(대시도 안 함). 게임 화면(PlayScene)이 명령에서 이동을 뺀다.</summary>
+    public bool CheatHold { get; set; }
+
+    /// <summary>치트 마나 무한(2026-12-03 콘솔 <c>mana</c>): 켜 두면 게임 화면(PlayScene)이 판 틱마다 마나를 가득 채운다(다음 방에도 이어짐).</summary>
+    public bool CheatMana { get; set; }
+
+    /// <summary>치트 멈춤(2026-12-03 콘솔 <c>pause</c>·<c>step</c> — 디버깅): 켜 두면 게임 화면(PlayScene)이 판 틱을 돌리지 않는다(그리기·촬영은 그대로).</summary>
+    public bool CheatPaused { get; set; }
+
+    /// <summary>멈춤 중 더 돌릴 앱 틱 수(콘솔 <c>step N</c>) — 게임 화면이 한 틱 돌 때마다 하나씩 줄인다.</summary>
+    public int CheatSteps { get; set; }
+
+    /// <summary>치트 느리게(2026-12-03 콘솔 <c>slow X</c>): 있으면 게임 화면이 판 틱마다 슬로모션 배율로 건다(보스 처치 슬로모션과 같은 길 — 그림은 보간).</summary>
+    public float? CheatSlow { get; set; }
+
     /// <summary>
     /// 치트 방 이동(2026-11-15 임시 콘솔 <c>next</c>·<c>room</c>·<c>boss</c> — 패턴 보기용): 지금 방을 문 없이 닫고(기록 한 줄, 다음 보상 없음) 같은 액트의
     /// <paramref name="index"/>(0 부터) 방으로 들어간다. 짐(레벨·무기·체력)은 그대로 가져간다. 판이 진행 중일 때만.
     /// </summary>
-    public void Warp(int index)
+    public void Warp(int index, RewardDef? shopReward = null)
     {
         if (_concluded || _suspended) throw new InvalidOperationException("판이 끝났거나 끊었다");
         if (World.Outcome != RunOutcome.Running) throw new InvalidOperationException($"판이 끝나 간다({World.Outcome})");
@@ -155,7 +188,13 @@ public sealed class RunSession
         CloseRoom(null);
         Run.NextReward = null;
         Run.HealOnEnter = false;
-        World = Enter(index, null, 0, _nextOptions, carry);
+        World = Enter(index, shopReward, 0, _nextOptions, carry);
+        if (shopReward is not null)
+        {
+            // 상인 입장·창 열기·인사는 평소와 같은 경로로 진행한다.
+            RoomFlow.CheatClear(World, grantShards: false);
+            World.Hero.Pos = World.Hero.PrevPos = Shops.ShopService.Spot(World);
+        }
     }
 
     /// <summary>
@@ -239,11 +278,17 @@ public sealed class RunSession
         Run.RoomIndex = index;
         var depth = new RunDepth(act.ActNumber, plan.Number);
         if (depth > Run.Depth) Run.Depth = depth;
-        var start = new RoomStart(Run, plan, reward, AreaScaleOf(plan.Map), RunPlanner.IsLastInRun(act, index), startClockTicks);
+        // 위험 문(2026-12-03)은 고른 문의 보상으로 들어온 방만(첫 방·계단·워프는 아님 — 미리 보기와 같은 조건)
+        var risk = Run.NextRisk && ReferenceEquals(reward, Run.NextReward);
+        Run.NextRisk = false;
+        var tag = ReferenceEquals(reward, Run.NextReward) ? Run.NextTag : null;   // 2026-12-04 원소 표시 문도 같은 조건
+        Run.NextTag = null;
+        var start = new RoomStart(Run, plan, reward, AreaScaleOf(plan.Map), RunPlanner.IsLastInRun(act, index), startClockTicks, risk, tag);
         var world = new World(_defs, start);
         _modules.CreateSimulation(world);
         _modules.ApplyRunSetups(world, options);
         if (CheatGod) world.Options = world.Options with { God = true };
+        world.Lighting.HeroLightRadiusOverride = CheatSight;
         if (carry is not null) _modules.HeroCarry!.Restore(world, carry);
 
         var room = world.Room!;
@@ -257,6 +302,7 @@ public sealed class RunSession
             var hero = world.Hero;
             room.Shop = ShopStock.Create(merchant, act.ActNumber, plan.Number, Run.Seed, _defs,
                                          new ShopPotions(hero.Potions, hero.PotionSlotsLevel, hero.PotionSpeedLevel, hero.ManaPotions));
+            room.Shop.Place = ShopDoor.Find(world);   // 2026-11-28 행상 문 자리(윗벽 빈 칸 — 없으면 예전처럼 보상 자리)
             Run.MerchantRoomsThisAct++;
             Run.LastRoomWasMerchant = true;
             Run.MeetMerchant(merchant.Id);
@@ -268,6 +314,9 @@ public sealed class RunSession
         _potionsIn = h.Potions;
         _goldSpentIn = Run.Stats.GoldSpent;
         _drunkIn = Run.Stats.PotionsDrunk;
+        _killsIn = Run.Stats.Kills;
+        _damageIn = Run.Stats.DamageTaken;
+        _combatIn = Run.Stats.CombatTicks;
         return world;
     }
 
@@ -279,7 +328,7 @@ public sealed class RunSession
     {
         var stairs = Run.RoomIndex + 1 >= Run.Act.Rooms.Count;
         // v0.9.1: 계단 문을 나가는 틱에 마시던 회복을 바로 채운다 — 짐·계단 저장에 회복 중 상태를 넣지 않는다(6.19 "계단 저장", 기획 11.5)
-        if (stairs) FinishHeal(World.Hero);
+        if (stairs) FinishHeal(World);
 
         var carry = _modules.HeroCarry?.Capture(World);
         if (carry is not null) Run.Carry = carry;
@@ -287,6 +336,8 @@ public sealed class RunSession
         CloseRoom(room.ChosenExit);
         Run.NextReward = room.ChosenExitInfo?.Reward;
         Run.NextPreview = room.ChosenExitInfo?.Preview;   // 2026-11-18 문 위 카드 미리 보기 → 다음 방 마법서 창
+        Run.NextRisk = room.ChosenExitInfo?.Risk ?? false;   // 2026-12-03 위험 문 → 다음 방 적 강화·보상 여러 번
+        Run.NextTag = room.ChosenExitInfo?.Tag;   // 2026-12-04 원소 표시 문 → 다음 방 보상 창의 원소
         Run.HealOnEnter = Run.NextReward?.Kind == RewardKind.HealNextRoom;   // v0.9 회복 문으로 나감 → 다음 방 첫 틱에 회복(v0.9.4 V15: 최대 × heal_amount)
         foreach (var e in room.Exits)
             if (e.Reward?.Kind == RewardKind.Merchant) Run.MerchantShownThisAct = true;   // v0.9 상인 보장 조건(이 액트에 상인 문이 보였음)
@@ -310,15 +361,18 @@ public sealed class RunSession
         Run.AddRoom(new RoomRecord(plan.Act, plan.Number, plan.MapId, plan.GateIn, room.Reward?.Id, door,
                                    room.ClearTick, room.CleanupTicks, world.Tick, level,
                                    plan.Mirrored, room.BossClockTicks, world.Progression?.PicksLeft ?? -1,
-                                   _hpIn, Run.Stats.GoldSpent - _goldSpentIn, room.Shop?.MerchantId, _potionsIn, Run.Stats.PotionsDrunk - _drunkIn));
+                                   _hpIn, Run.Stats.GoldSpent - _goldSpentIn, room.Shop?.MerchantId, _potionsIn, Run.Stats.PotionsDrunk - _drunkIn,
+                                   Run.Stats.Kills - _killsIn, Run.Stats.DamageTaken - _damageIn, world.Hero.Hp,
+                                   Run.Stats.CombatTicks - _combatIn, room.RewardCollected));
         Run.ElapsedTicks += world.Tick;
         world.Fairness.AddTo(Run.Fairness);
     }
 
     /// <summary>마시던 서서히 회복의 남은 양을 바로 채운다(최대 체력에서 자름, 죽었으면 비우기만).</summary>
-    private static void FinishHeal(Hero hero)
+    private static void FinishHeal(World world)
     {
-        if (hero.Heal.Active && !hero.Dead) hero.Hp = MathF.Min(hero.MaxHp, hero.Hp + hero.Heal.Remaining);
+        var hero = world.Hero;
+        if (hero.Heal.Active && !hero.Dead) world.ApplyHealing(MathF.Min(hero.MaxHp, hero.Hp + hero.Heal.Remaining));
         hero.Heal = default;
     }
 
@@ -332,7 +386,7 @@ public sealed class RunSession
 
     /// <summary>둘째 방부터의 개발 옵션: 무적·계측만(레벨·무기·패시브·시작 시각은 첫 방만).</summary>
     private static RunOptions NextRoomOptions(RunOptions options) =>
-        options with { Level = null, Weapons = [], Passives = [], StartAt = null, ForceMap = null };
+        options with { Level = null, Weapons = [], Passives = [], StartAt = null, ForceMap = null, ForceReward = null };
 
     /// <summary>--room 과 함께 준 --map(<see cref="RunOptions.ForceMap"/>): 시작 방 계획의 맵만 바꾼다(거울판은 원판의 <c>Mirrored</c>). 없는 맵이면 예외.</summary>
     private static ActPlan ForceRoomMap(GameDefs defs, ActPlan plan, int index, string forced)
@@ -353,7 +407,8 @@ public sealed class RunSession
     {
         static RunSnapshotMismatchException Fail(string why) => new($"계단 저장을 이을 수 없다 — {why}");
 
-        if (s.Format != RunSnapshot.CurrentFormat) throw Fail($"저장 모양 판 {s.Format} ≠ 지금 {RunSnapshot.CurrentFormat}");
+        // 17에서 18로 바뀐 값은 표시 전용 통계뿐이다. 기존 계단 저장은 누락된 항목을 이어 하는 시점부터 센다.
+        if (s.Format is not (17 or 18 or 19 or RunSnapshot.CurrentFormat)) throw Fail($"저장 모양 판 {s.Format} ≠ 지금 {RunSnapshot.CurrentFormat}");
         if (!defs.Stages.TryGet(s.StartActId, out var startAct)) throw Fail($"시작 액트 '{s.StartActId}' 가 없다");
         if (!defs.Stages.TryGet(s.NextActId, out var nextAct)) throw Fail($"다음 액트 '{s.NextActId}' 가 없다");
         HeroClassDef? heroClass = null;
@@ -364,8 +419,9 @@ public sealed class RunSession
             ?? throw Fail($"다음 액트 '{nextAct.Id}' 가 시작 액트 '{startAct.Id}' 뒤의 next_act 사슬에 없다");
         if (actNumber != s.NextActNumber) throw Fail($"액트 '{nextAct.Id}' 의 번호가 바뀌었다({s.NextActNumber} → {actNumber})");
         if (s.Stats is null || s.Fairness is null || s.Rooms is null || s.MerchantsMet is null) throw Fail("판 기록(stats·fairness·rooms·merchants_met)이 없다");
-        foreach (var m in s.MerchantsMet)
-            if (!defs.Merchants.TryGet(m, out _)) throw Fail($"만난 상인 '{m}' 가 없다");
+        if (s.Stats.Spells is null || s.Stats.Spells.Any(x => string.IsNullOrEmpty(x.Id))
+            || s.Stats.Spells.DistinctBy(x => x.Id).Count() != s.Stats.Spells.Length)
+            throw Fail("주문 기록이 올바르지 않다");
         if (s.Stats.DamageByWeapon is not { Length: WeaponSlots.SlotCount })
             throw Fail($"무기별 피해 칸이 {s.Stats.DamageByWeapon?.Length ?? 0}개다({WeaponSlots.SlotCount}개여야 함)");
 

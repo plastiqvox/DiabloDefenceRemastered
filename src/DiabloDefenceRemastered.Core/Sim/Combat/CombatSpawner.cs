@@ -1,3 +1,4 @@
+using DiabloDefenceRemastered.Core.Sim.Progression;
 using DiabloDefenceRemastered.Core.Sim.Projectiles;
 
 namespace DiabloDefenceRemastered.Core.Sim.Combat;
@@ -46,6 +47,7 @@ public sealed class CombatSpawner(World world) : ICombatSpawner
         }
         world.Enemies.TryGet(s.Owner, out var owner);
         p.HitFlags = owner?.HitFlags ?? DamageFlags.None;
+        if (def.Wave is not null) BladeWave.Launch(world, p, owner?.Pos ?? s.Pos);
         if (def.OnEnd is { } onEnd)
             p.OnEndDamage = owner is null
                 ? DamageMath.Round(onEnd.Damage)
@@ -63,12 +65,15 @@ public sealed class CombatSpawner(World world) : ICombatSpawner
         h.EffectScale = s.Effect?.Scale ?? 1f;
         h.Faction = s.From;
         h.Pos = h.PrevPos = s.Pos;
+        h.Span = s.Span;
         h.Radius = s.Radius;
-        h.TimeLeft = h.Duration = s.Duration;
+        h.Rise = s.Rise;
+        h.TimeLeft = h.Duration = s.Rise + s.Duration;
         h.Owner = s.Owner;
         h.SpawnTick = world.Tick;
         h.TickInterval = MathF.Max(World.Dt, s.TickInterval);
-        h.NextTickIn = 0f;
+        // 부식액이 지면에 퍼진 다음부터만 피해를 준다. 직격 피해와 첫 장판 틱도 분리한다.
+        h.NextTickIn = s.Rise + (s.From == Faction.Enemy && h.Effect?.Id == Art.RotAcidMotion.PoolId ? .42f : 0f);
         h.TickDamage = s.TickDamage;
         h.WeaponSlot = -1;
         h.Buff = s.Buff;
@@ -91,6 +96,7 @@ public sealed class CombatSpawner(World world) : ICombatSpawner
         t.Owner = s.Owner;
         t.SpawnTick = world.Tick;
         t.Blast = s.Blast;
+        t.BossWarning = s.From == Faction.Enemy && world.Enemies.Get(s.Owner)?.Def.Rank is DefRank.Boss or DefRank.Miniboss;
         return t.Id;
     }
 
@@ -106,6 +112,7 @@ public sealed class CombatSpawner(World world) : ICombatSpawner
         p.SupplyRoom = s.SupplyRoom;
         p.Reward = s.Reward;
         p.GatesExit = s.Reward is not null;
+        if (s.Reward is not null) (world.Progression as ProgressionService)?.FillChest(p);
         world.Presentation.Cue(new CueEvent(world.Tick, CueKind.PickupDropped, s.Pos, s.Def));
         return p.Id;
     }
@@ -116,6 +123,8 @@ public sealed class CombatSpawner(World world) : ICombatSpawner
         var damage = p.Faction == Faction.Hero ? onEnd.Damage : p.OnEndDamage;
         world.Spawner.SpawnHazard(new HazardSpawn(onEnd.Effect, p.Pos, onEnd.Radius, onEnd.Duration, onEnd.Tick, DamageMath.Round(damage),
                                                   p.Faction, p.Owner, CapGroup: onEnd.CapGroup, Cap: onEnd.Cap));
+        if (onEnd.Effect?.Effect.Def is { } effect)
+            world.Presentation.Cue(new CueEvent(world.Tick, CueKind.ProjectileLanded, p.Pos, effect, p.Owner));
     }
 
     private void CapGroup(string group, int cap)

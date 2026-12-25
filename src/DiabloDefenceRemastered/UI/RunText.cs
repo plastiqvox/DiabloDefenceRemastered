@@ -79,7 +79,9 @@ public static class RunText
         return result.Victory && result.RunTime < old.BestTime;
     }
 
-    /// <summary>방 상태 줄(8.2): 생존 = 남은 시간, 정리 = <c>남은 적 n</c>, 문 = <c>포탈을 고르라</c>, 그 밖은 null.</summary>
+    public const string ChoosePortal = "다음 방 선택";
+
+    /// <summary>방 상태 줄(8.2): 생존 시간, 남은 적 수 또는 다음 방 선택 안내.</summary>
     public static string? RoomStatus(World world, int liveEnemies)
     {
         if (world.Room is not { } room) return null;
@@ -87,16 +89,16 @@ public static class RunText
         {
             RoomPhase.Survive when room.SurviveTicks > 0 => Clock(room.SurviveTicks - room.ClockTicks, ceil: true),
             RoomPhase.Cleanup => $"남은 적 {Number(liveEnemies)}",
-            RoomPhase.Doors => "포탈을 고르라",   // 2026-11-15 출구 = 포탈
+            RoomPhase.Doors => ChoosePortal,
             _ => null,
         };
     }
 
-    /// <summary>문 위 이름(기획 11.4 — 보상 이름, 정예·보스 앞 문은 <c>정예</c>·보스 이름, 계단은 <c>&lt;액트&gt;로</c>, 층이 바뀌면 <c>▼ n층</c>).</summary>
+    /// <summary>문 위 이름(기획 11.4 — 보상 이름, 정예·보스 앞 문은 <c>정예</c>·보스 이름, 계단은 <c>&lt;액트&gt;(으)로</c>, 층이 바뀌면 <c>▼ n층</c>).</summary>
     public static string DoorLabel(RoomExit exit)
     {
         string label;
-        if (exit.Stairs) label = exit.NextActName is { Length: > 0 } act ? $"{act}로" : "계단";
+        if (exit.Stairs) label = exit.NextActName is { Length: > 0 } act ? KoreanText.To(act) : "계단";
         else if (exit.NextKind == RoomKind.Boss && exit.NextBoss is { } boss) label = boss.Name.Length > 0 ? boss.Name : "보스";
         else if (exit.NextKind == RoomKind.Elite) label = "정예";
         else label = exit.Reward?.Name is { Length: > 0 } n ? n : "";
@@ -105,51 +107,49 @@ public static class RunText
     }
 
     /// <summary>레벨업 창 제목(8.1 — 출처별).</summary>
-    public static string OfferTitle(OfferSource source, RewardDef? reward = null) => source switch
+    public static string OfferTitle(OfferSource source, RewardDef? reward = null, Element? tag = null) => source switch
     {
-        // 마법서 꼴 보상은 그 보상 이름(2026-11-18 판 시작 "시작 마법서" — 마법서 자체는 이름이 "마법서")
-        OfferSource.Tome => reward?.Name is { Length: > 0 } n ? n : "마법서",
+        // 마법서 꼴 보상은 그 보상 이름(2026-11-18 판 시작 "시작 마법서" — 마법서 자체는 이름이 "마법서"), 원소 표시 문이면 "화염 마법서"(2026-12-04)
+        OfferSource.Tome => reward is { Name.Length: > 0 } ? Core.Art.GateSeals.TaggedName(reward, tag) : "마법서",
         OfferSource.Upgrade => reward?.Name is { Length: > 0 } u ? u : "강화",   // 2026-11-18 강화 창
-        OfferSource.Shrine => "매혹의 성소",
+        OfferSource.Shrine => reward?.Name is { Length: > 0 } s ? s : "피의 서약",
         _ => "레벨 업!",
     };
 
-    /// <summary>카드 아래 둘째 줄: <c>새로 얻음</c> / <c>Lv 3 → 4</c>.</summary>
-    public static string CardLevel(LevelUpCard card) => card.Kind switch
+    /// <summary>피의 서약은 주문의 최대 레벨을 반영한 실제 상승량도 표시한다.</summary>
+    public static string CardLevel(LevelUpCard card, bool showGain = false) => card.Kind switch
     {
         CardKind.NewWeapon or CardKind.NewPassive => "새로 얻음",
-        CardKind.Filler => "",
+        CardKind.Filler => card.Rare ? string.Create(Inv, $"희귀 · 효과 ×{card.Mul:0.#}") : "",   // 희귀 능력치 카드(2026-12-03 gdd 74.2)
+        _ when showGain => string.Create(Inv, $"Lv {card.FromLevel} → {card.ToLevel} (+{card.ToLevel - card.FromLevel})"),
         _ => string.Create(Inv, $"Lv {card.FromLevel} → {card.ToLevel}"),
     };
 
-    /// <summary>건너뛰기 문구(<c>[X] 건너뛰기 (+10 체력)</c>). 회복이 없으면 괄호를 뺀다.</summary>
+    /// <summary>건너뛰기 문구(<c>[X] 건너뛰기 (체력 +10)</c>). 회복이 없으면 괄호를 뺀다.</summary>
     public static string SkipLine(float heal) =>
-        heal > 0f ? string.Create(Inv, $"[X] 건너뛰기 (+{heal:0.#} 체력)") : "[X] 건너뛰기";
+        heal > 0f ? string.Create(Inv, $"[X] 건너뛰기 (체력 +{heal:0.#})") : "[X] 건너뛰기";
 
-    /// <summary>
-    /// 매혹의 성소 카드에 붙는 줄(기획 12.2 — <c>+2Lv · 최대 체력 −10%</c>): 고른 무기 레벨 더하기 + 성소 대가 능력치. 대가 키 이름은 아는 것만 한국어, 나머지는 키 그대로.
-    /// </summary>
+    /// <summary>금서를 집을 때 한 번 치른 대가. 주문을 건너뛰어도 유지되므로 카드와 분리한다.</summary>
     public static string ShrineLine(ShrineDef shrine)
     {
         var parts = new List<string>();
-        if (shrine.PickWeapon > 0) parts.Add(string.Create(Inv, $"+{shrine.PickWeapon}Lv"));
         foreach (var (key, value) in shrine.Stats.OrderBy(kv => kv.Key))
         {
-            var pct = key is StatKey.MaxHpPct or StatKey.DamagePct or StatKey.CooldownPct or StatKey.MovePct or StatKey.AreaPct;
+            var pct = key is StatKey.MaxHpPct or StatKey.DamagePct or StatKey.CooldownPct or StatKey.MovePct;
             var amount = pct ? value * 100f : value;
-            var sign = amount < 0 ? "-" : "+";   // U+2212 는 화면 글꼴에서 빈칸으로 찍혔다(단계 2 wp6 캡처)
+            var sign = amount < 0 && key != StatKey.CooldownPct ? "-" : "+";   // U+2212 는 화면 글꼴에서 빈칸으로 찍혔다(단계 2 wp6 캡처). 쿨다운은 이름이 부호를 맡음
             var name = key switch
             {
                 StatKey.MaxHpPct or StatKey.MaxHp => "최대 체력",
                 StatKey.DamagePct => "피해",
-                StatKey.CooldownPct => "쿨",
-                StatKey.MovePct or StatKey.MoveSpeed => "이동",
+                StatKey.CooldownPct => amount < 0 ? "쿨다운 증가" : "쿨다운 감소",   // 2026-12-04 문구 정리: 음수는 "증가 +n%"
+                StatKey.MovePct or StatKey.MoveSpeed => "이동 속도",
                 StatKey.Armor => "방어",
                 _ => key.ToString(),
             };
             parts.Add(string.Create(Inv, $"{name} {sign}{MathF.Abs(amount):0.#}{(pct ? "%" : "")}"));
         }
-        return string.Join(" · ", parts);
+        return parts.Count == 0 ? "" : string.Join(" · ", parts) + "   ·   바친 피는 돌려받을 수 없다";
     }
 
     /// <summary>음량 10% 단위(0~100).</summary>

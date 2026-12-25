@@ -1,0 +1,19 @@
+Use case: stylized-concept
+Asset type: production tileable base-color/albedo texture for a real-time 3D dark fantasy ossuary game.
+Primary request: Flat orthographic swatch of an old coarse linen burial shroud cloth. Loose plain weave, frayed threads, faded off-white to grimy gray-beige, uneven grime and dust stains, small moth holes and thin tears, faint fold creases only as color variation. Matte and dry. No blood, no symbols, no embroidery, no strong wrinkles or shading.
+Output: a single square 2048x2048 texture swatch filling the ENTIRE canvas, no margins, no labels, no text or watermark. This is a real material texture asset, NOT a room rendering, NOT an illustration in perspective. Flat orthographic material scan. Seamlessly periodic in BOTH axes: left/right and top/bottom edges must join naturally, with features continuing across borders. Avoid any compositional center, large unique stain, border, vignette, frame or bright hotspot. Neutral even cross-polarized diffuse capture: NO directional lighting, cast shadows, contact shadow gradients, specular reflections, baked ambient occlusion or tone-mapping. All lighting is added by the game. Detailed natural grain without oversharpened white edges. Desaturated realistic dark-fantasy palette with readable midtones.
+
+Generator: built-in imagegen
+Source: C:\Users\plast\.codex\generated_images\01a2035e-2d3f-7b13-998a-1c09d0599ec6\exec-c38ad91a-d0c6-4255-b073-50e5044a6a6a.png
+
+NORMAL PROMPT
+Use case: precise-object-edit
+Asset type: a tangent-space OpenGL RGB normal map paired with the provided albedo image for a real-time 3D material.
+Image 1 is the exact UV-aligned source albedo. Convert only its surface relief into a technical RGB tangent-space normal map. Preserve ALL features at the same image coordinates and SAME 1254x1254 square framing.
+Material: fine woven cloth texture, soft shallow folds, thin frayed threads
+The result must be a REAL normal texture: flat areas RGB(128,128,255); red encodes local +X slope; GREEN UP/OpenGL +Y; blue remains predominantly bright (roughly 230-255), and vectors are normalized. Uniform flat surfaces are neutral lavender-blue. Do NOT produce a blue-tinted photograph. Remove every albedo color and every illumination/shadow/specular component. Normal vectors represent GEOMETRY only, never light direction. Keep restrained microrelief for the game's existing normal strength 1.2. No dramatic inflated shapes or noisy neon rainbow. Tileable seamless wrap on both axes, preserving exact edge layout of Image 1. Entire canvas filled; no text, label, borders, legend, checkerboard, vignette, transparency, or scene. Output ONLY the normal map.
+
+Normal source: C:\Users\plast\.codex\generated_images\01a2035e-2d3f-7b13-998a-1c09d0599ec6\exec-0af6bec9-941e-4e53-aff0-914e54305f7a.png
+
+TECHNICAL EXPORT
+Albedo unchanged, native 1254 square. Normal UV unchanged; remove constant XY bias, XY scale 0.7, cap XY length 0.55, reconstruct positive unit Z, 8-bit RGBA. OpenGL green +Y not inverted.

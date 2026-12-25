@@ -92,11 +92,11 @@ public sealed class Wp4SimTests(ITestOutputHelper output)
     [Fact]
     public void Autoplay_source_does_not_read_visibility()
     {
-        // 9절: 봇은 안개를 무시한다 — Sim/Autoplay/ 소스가 Visibility 를 참조하지 않는다(소스 문자열 검사)
+        // 9절: 봇은 안개를 무시한다 — Sim/Autoplay/ 소스가 Visibility 를 참조하지 않는다(소스 문자열 검사). 사람처럼 하는 조작만 화면에 보이는 것으로 판단한다
         var dir = Path.Combine(RealData.RepoRoot(), "src", "DiabloDefenceRemastered.Core", "Sim", "Autoplay");
         var files = Directory.GetFiles(dir, "*.cs", SearchOption.AllDirectories);
         Assert.NotEmpty(files);
-        foreach (var f in files)
+        foreach (var f in files.Where(f => Path.GetFileName(f) != "HumanPilot.cs"))
             Assert.DoesNotContain("Visibility", File.ReadAllText(f));
     }
 

@@ -56,6 +56,39 @@ public class RoomFlowTests
         Assert.True(room.SpawningOpen);
     }
 
+    /// <summary>
+    /// 도착 대기(2026-12-02 사용자 "도착해 포탈에서 나올 때 닫힐 때까지 기다리게"): 들어온 단계에서 도착 포탈이 다 닫힐 때까지(arrival + arrival_close)
+    /// 이동 명령을 받지 않고, 그 뒤부터 움직인다.
+    /// </summary>
+    [Fact]
+    public void Enter_ArrivalPortal_HoldsCommandsUntilClosed()
+    {
+        var b = TestDefs.Basic();
+        var fx = new EffectRef { Effect = DefRef<EffectDef>.To(new EffectDef { Id = "fx_t_portal" }) };
+        var defs = new GameDefs
+        {
+            Rules = b.Rules with { Rooms = b.Rules.Rooms! with { Portals = new RoomPortalsDef { Exit = fx, Enemy = fx, Arrival = 1f, ArrivalClose = 0.5f } } },
+            Sprites = b.Sprites, SpriteSets = b.SpriteSets, Effects = b.Effects, Projectiles = b.Projectiles, Tilesets = b.Tilesets, Maps = b.Maps,
+            Enemies = b.Enemies, Affixes = b.Affixes, Buffs = b.Buffs, Weapons = b.Weapons, Passives = b.Passives, Evolutions = b.Evolutions,
+            Pickups = b.Pickups, DropTables = b.DropTables, Stages = b.Stages, Sounds = b.Sounds, Music = b.Music, SoundBindings = b.SoundBindings,
+            HeroClasses = b.HeroClasses, Rewards = b.Rewards, ItemBases = b.ItemBases, ItemAffixes = b.ItemAffixes, Merchants = b.Merchants,
+        };
+        var t = new TestWorldBuilder().WithDefs(defs).WithRoom(RoomPhase.Enter).Build();
+        var w = t.World;
+        var move = new PlayerCommand(new Vector2(1f, 0f), CommandButtons.Spell1);
+        var hold = MathX.SecondsToTicks(1.5f, World.Dt);
+        for (var i = 0; i < hold; i++)
+        {
+            Assert.True(RoomFlow.ArrivalHold(w));
+            StageStepper.AppTick(w, move);
+            Assert.Equal(PlayerCommand.None, w.Command);   // 이동·주문 모두 비움
+        }
+        Assert.False(RoomFlow.ArrivalHold(w));
+        Assert.Equal(RoomPhase.Enter, w.Room!.Phase);   // 유예(3초)는 그대로
+        StageStepper.AppTick(w, move);
+        Assert.Equal(move, w.Command);
+    }
+
     [Fact]
     public void NormalSurviveEnds_AtSurviveLength_ThenCleanup()
     {

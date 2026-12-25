@@ -33,11 +33,11 @@ public static class TestDefs
     public const int WalkSightWall = 33, SightMissileWall = 34, SightOnly = 35, InnerWall = 36, ThickWall = 37, Column = 38;
 
     /// <summary>
-    /// <c>rules.sight</c> 시험 값 = 6.10 첫 판(edge 40, memory_ratio 0.5, fade 0.15 → 9틱, refresh_ticks 6, view_inset 16, touch_margin 16, ranged_margin 20).
+    /// <c>rules.sight</c> 시험 값 = 6.10 첫 판(edge 40, memory_ratio 0.5, fade 0.15 → 9틱, refresh_ticks 6, view_inset 16, touch_margin 16).
     /// </summary>
     public static SightRulesDef Sight => new()
     {
-        Edge = 40f, MemoryRatio = 0.5f, Fade = 0.15f, RefreshTicks = 6, ViewInset = 16f, TouchMargin = 16f, RangedMargin = 20f,
+        Edge = 40f, MemoryRatio = 0.5f, Fade = 0.15f, RefreshTicks = 6, ViewInset = 16f, TouchMargin = 16f,
     };
 
     /// <summary>시야 시험 기본 빛 반경(px). 기획 스테이지 1 값(420)과 같다.</summary>

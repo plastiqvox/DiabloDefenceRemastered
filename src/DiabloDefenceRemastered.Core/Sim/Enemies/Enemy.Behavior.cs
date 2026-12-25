@@ -8,13 +8,26 @@ namespace DiabloDefenceRemastered.Core.Sim;
 /// </summary>
 public sealed partial class Enemy
 {
+    /// <summary>아직 알이거나 막을 찢고 나오는 중.</summary>
+    public bool InEgg => Egg.HatchTick > 0;
+    /// <summary>아직 땅속이거나 틈에서 기어 나오는 중.</summary>
+    public bool Crawling => Crawl.StartTick > 0;
+
     /// <summary>정의 + 접두사 조합으로 만든 부품 표(월드가 한 번 만들어 같은 조합끼리 같이 씀).</summary>
     public EnemyKit Kit = null!;
     public PartSlots Parts;
     public ActionState Action;
+    internal Enemies.Parts.BossTactics? Tactics;
     /// <summary>지금 페이즈(0 = 정의 <c>patterns</c>, k = <c>phases[k-1]</c>).</summary>
     public int PhaseIdx;
     public MoveOrder Order;
+    // 매 틱 행동을 실행하기 전에 무리 전체를 보고 정한다.
+    internal bool WaitForTurn;
+    internal MoveIntent? GroupMove;
+    internal int LastGroupAttack;
+    internal Vector2 WallExit;
+    internal int WallExitUntil;
+    internal int WallRetryTick;
     /// <summary>호위가 따르는 대장.</summary>
     public EntityId Leader;
     /// <summary>불러낸 적(소환 상한 세기).</summary>
@@ -26,6 +39,16 @@ public sealed partial class Enemy
     public int PanicRearmTick;
     /// <summary>이 틱까지 멈춰 있다(분열체 delay·등장 연출).</summary>
     public int WakeTick;
+    /// <summary>알로 태어난 적의 일정. 기본값이면 알이 아니다.</summary>
+    public EggClock Egg;
+    /// <summary>모르덴이 이번에 토하는 동안 틱마다 겨눈 자리(<see cref="Parts.VomitPath"/>).</summary>
+    public Vector2[]? VomitAims;
+    /// <summary>바닥 틈에서 태어난 적의 일정. 기본값이면 해당 없음.</summary>
+    public CrawlClock Crawl;
+    /// <summary>한 번 쓰러져 엎드린 채 기는 몸(<see cref="Enemies.Parts.ZombieMaul"/>). 다음에 체력이 다하면 숨진다.</summary>
+    public bool Downed;
+    /// <summary>기는 팔을 젓는 박자(0~1 = 한 바퀴).</summary>
+    public float Haul;
     /// <summary>입장(<see cref="LifeState.Entering"/>)의 목표 진입점(월드 px).</summary>
     public Vector2 EntryTarget;
     /// <summary>호위 대형을 푸는 주인공 거리(escort <c>break_range</c>).</summary>
@@ -69,15 +92,26 @@ public sealed partial class Enemy
     {
         Kit = null!;
         Parts.Clear();
+        Tactics = null;
         Action = ActionState.None;
         PhaseIdx = 0;
         Order = default;
+        WaitForTurn = false;
+        GroupMove = null;
+        LastGroupAttack = -1;
+        WallExit = default;
+        WallExitUntil = WallRetryTick = 0;
         Leader = EntityId.None;
         Summoner = EntityId.None;
         Source = SpawnSource.Interval;
         EnrageAt = -1;
         PanicRearmTick = 0;
         WakeTick = 0;
+        Egg = default;
+        VomitAims = null;
+        Crawl = default;
+        Downed = false;
+        Haul = 0f;
         EntryTarget = Vector2.Zero;
         FollowBreak = 0f;
         BaseMoveSpeed = 0f;

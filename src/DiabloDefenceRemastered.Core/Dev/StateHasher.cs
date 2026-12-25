@@ -32,14 +32,20 @@ public static class StateHasher
         h.Int(hero.WeaponSlotsOpen); h.Int(hero.PassiveSlotsOpen); h.Int(hero.Potions);   // v0.9.1: 허리띠 → 물약 칸
         // v0.9(WP3 이음새): 물약 칸 단계·지갑·마시던 회복·장비(칸마다 기본 ID·접사 ID·굴린 값)
         h.Int(hero.PotionSlotsLevel); h.Int(hero.PotionSpeedLevel); h.Int(hero.Gold); h.Int(hero.Heal.TicksLeft); h.F(hero.Heal.Remaining);
-        // 보스 묶음 B(6.20 ㉒ — WP3 이음새): 순간이동 칸·충전·시전·방향·도착 무적
-        h.Int(hero.BlinkCharges); h.F(hero.BlinkRecharge); h.F(hero.BlinkCast); h.V2(hero.BlinkDir); h.F(hero.BlinkInvulnTime);
+        h.F(hero.Stamina); h.F(hero.StaminaDelay); h.Int(hero.Sprinting ? 1 : 0); h.Int(hero.Exhausted ? 1 : 0);
+        h.F(hero.DashTime); h.F(hero.DashDistance); h.V2(hero.BlinkDir); h.F(hero.BlinkInvulnTime);
         // 2026-11-15: 마나·잡은 대상·키 주문 시전
-        h.F(hero.Mana); h.F(hero.ManaIdle); h.Int((int)hero.TargetId.Key); h.F(hero.SpellCast); h.Int(hero.SpellCastSlot);
+        h.F(hero.Mana); h.F(hero.ManaIdle); h.Int((int)hero.TargetId.Key); h.F(hero.SpellCast); h.F(hero.SpellStaminaPaid); h.Int(hero.SpellCastSlot);
         h.Int(hero.ManaPotions); h.Int(hero.RejuvPotions); h.Int(hero.ManaHeal.TicksLeft); h.F(hero.ManaHeal.Remaining);
-        h.Int(hero.ConquerorStacks); h.Int(hero.ConquerorArmed ? 1 : 0); h.F(hero.Shield); h.F(hero.HasteTime); h.Int(hero.PendingProcs.Count);   // 발동 패시브(2026-11-15)
+        h.F(hero.Shield); h.Int(hero.LastHitElement); h.Int(hero.PendingProcs.Count);   // 패시브 상태(2026-12-03 재편 — 보호막·원소 교차·예약 발동)
         h.Int(hero.LampBuff); h.F(hero.LampBuffTime);   // 등불 버프(2026-11-21)
-        h.Int(world.Lamps.Count); foreach (var lamp in world.Lamps) { h.F(lamp.Pos.X); h.F(lamp.Pos.Y); h.F(lamp.Burn); h.F(lamp.Cooldown); h.Int(lamp.Buff); h.Bool(lamp.Revealed); } h.Int(world.HeldLamp);   // 방 등불(2026-11-21), 켠 등불(2026-11-24)
+        h.Int(world.Lamps.Count);
+        foreach (var lamp in world.Lamps)
+        {
+            h.F(lamp.Pos.X); h.F(lamp.Pos.Y); h.F(lamp.Burn); h.F(lamp.Cooldown); h.Int(lamp.Buff); h.Bool(lamp.Revealed);
+            h.Int(lamp.KindleTicks); h.Int(lamp.KindleDamage);
+        }
+        h.Int(world.HeldLamp);
         foreach (var item in hero.Equipment)
         {
             h.Str(item?.BaseId);
@@ -50,6 +56,7 @@ public static class StateHasher
         {
             var w = hero.Weapons[i];
             h.Str(w.Def?.Id); h.Int(w.Level); h.Bool(w.Evolved);
+            if (w.Def is { Guard: true }) { h.F(w.Cooldown); h.Bool(w.Pattern.Active); h.F(w.Pattern.Timer); h.Int(w.Pattern.BurstLeft); h.Int(w.Pattern.Counter); }
         }
         for (var i = 0; i < PassiveSlots.SlotCount; i++)
         {
@@ -72,13 +79,37 @@ public static class StateHasher
         {
             if (e.Removed) continue;
             h.Int(e.Id.Slot); h.Int(e.Id.Gen); h.Int(e.DefIndex); h.V2(e.Pos); h.F(e.Hp); h.Bool(e.Dead); h.Int((int)e.Life);
-            h.F(e.SlowTime); h.F(e.StunTime); h.Int(e.MarkStacks);   // CC·낙인(2026-11-15)
+            h.F(e.SlowTime); h.F(e.StunTime);   // CC(2026-11-15 — 낙인은 2026-12-03 없앰)
+            if (e.StreamRemainder != 0f) h.F(e.StreamRemainder);
         }
         h.Int(world.Projectiles.LiveCount);
         foreach (var p in world.Projectiles.Items)
         {
             if (p.Removed) continue;
             h.Int(p.Id.Slot); h.Str(p.Def.Id); h.V2(p.Pos);
+            if (p.Motion == MotionKind.Wander || p.WanderAngle > 0f)
+            {
+                h.F(p.WanderHeading); h.F(p.WanderAngle); h.Int(unchecked((int)p.WanderSeed)); h.F(p.Age);
+            }
+            if (p.ExplosionHits is { } explosions)
+            {
+                h.F(p.RepeatDamageMul); h.Int(explosions.Count);
+                foreach (var id in explosions.OrderBy(id => id.Slot).ThenBy(id => id.Gen)) { h.Int(id.Slot); h.Int(id.Gen); }
+            }
+            if (p.Def.Emit is { } emit)
+            {
+                h.F(p.RangeLeft);
+                if (emit.Aimed) { h.F(p.EmitTimer); h.Int(p.EmitIndex); }
+            }
+            if (p.Def.Wave is not null) { h.F(p.RangeLeft); h.Int(p.HitCount); }
+            if (p.Def.Zap is not null) { h.F(p.RangeLeft); h.F(p.EmitTimer); h.Int(p.HitCount); }
+            if (p.Motion == MotionKind.NovaRing)
+            {
+                h.F(p.NovaRadius); h.F(p.RangeLeft); h.F(p.Speed);
+                h.Int(p.NovaHits?.Count ?? 0);
+                if (p.NovaHits is { } hits)
+                    foreach (var id in hits.OrderBy(id => id.Slot).ThenBy(id => id.Gen)) { h.Int(id.Slot); h.Int(id.Gen); }
+            }
         }
         h.Int(world.Hazards.LiveCount);
         foreach (var z in world.Hazards.Items)
@@ -97,6 +128,7 @@ public static class StateHasher
         {
             if (p.Removed) continue;
             h.Int(p.Id.Slot); h.Str(p.Def.Id); h.V2(p.Pos); h.Int(p.Value); h.Str(p.SupplyRoom); h.Str(p.Reward?.Id); h.Bool(p.GatesExit);
+            foreach (var potion in p.Potions ?? []) h.Int((int)potion);
         }
 
         h.U64(world.Visibility.ExploredHash);

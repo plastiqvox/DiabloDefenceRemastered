@@ -153,6 +153,8 @@ public static class AudioTestDefs
     /// <summary>재생 기록용 가짜 재생 쪽.</summary>
     public sealed class RecordingSink : ISoundSink
     {
+        public List<EntityId> StoppedFuses { get; } = [];
+        public void StopFuse(EntityId source) => StoppedFuses.Add(source);
         public List<SoundPlay> Plays { get; } = [];
         public List<string> Loops { get; } = [];
 

@@ -11,46 +11,119 @@ namespace DiabloDefenceRemastered.Core.Sim.Progression;
 public sealed record SkillTip(string Title, string Sub, IReadOnlyList<string> Lines, IReadOnlyList<string> Next);
 
 /// <summary>
-/// HUD 칸의 스킬 설명 문구. 수치는 지금 실제로 쓰는 값(<see cref="WeaponStats.Resolve"/>·<see cref="HeroBlink"/> — 진화·쿨 감소·범위·숙련 반영)이고,
+/// HUD 칸의 스킬 설명 문구. 수치는 지금 실제로 쓰는 값(<see cref="WeaponStats.Resolve"/>·<see cref="HeroBlink"/> — 진화·쿨 감소·숙련 반영)이고,
 /// 라벨·단위는 카드 문구와 같은 <c>rules.level_up.stat_labels</c> 를 쓴다(<c>Build.Num</c>·<c>Signed</c>).
 /// </summary>
 public static class SkillInfo
 {
+    public static string ElementName(Element element) => Build.ElementName(element);
+
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
-    /// <summary>무기 그릇 <paramref name="slot"/>(키 주문·자동 무기). 빈 칸이면 null.</summary>
+    /// <summary>무기 그릇 <paramref name="slot"/>(키 주문). 빈 칸이면 null.</summary>
     public static SkillTip? Weapon(World world, int slot)
     {
         var hero = world.Hero;
         if ((uint)slot >= WeaponSlots.SlotCount || hero.Weapons[slot] is not { Def: { } def } s) return null;
+        return WeaponAtLevel(world, def, s.Level, s.Evolved);
+    }
+
+    /// <summary>스킬 트리에서도 HUD와 같은 능력치로 계산한다. 장착한 주문의 레벨은 건드리지 않는다.</summary>
+    public static SkillTip WeaponAtLevel(World world, WeaponDef def, int level, bool evolved = false)
+    {
+        var hero = world.Hero;
         var labels = world.Defs.Rules.LevelUp?.StatLabels;
         var state = world.Combat;
-        var stats = WeaponStats.Resolve(def, s.Level, hero.Stats, FirePatterns.Of(def), state.SurgeTicks > 0 ? state.SurgePct : 0f, WeaponStats.AutoMul(world, def, s.Level));
+        var stats = WeaponStats.Resolve(def, level, hero.Stats, FirePatterns.Of(def), state.SurgeTicks > 0 ? state.SurgePct : 0f);
 
+        if (def.Guard) return Guard(world, def, level, stats, labels);
         var lines = new List<string>(8)
         {
-            def.Active
-                ? $"키 주문 · 서클 {def.Circle} · {Build.ElementName(def.Element)} · 마나 {def.ManaCost.ToString("0.#", Inv)}"
-                : $"자동 · 서클 {def.Circle} · {Build.ElementName(def.Element)}",
+            $"주문 · 서클 {def.Circle} · {Build.ElementName(def.Element)} · 마나 {WeaponStats.ManaCost(def, hero.Stats).ToString("0.#", Inv)}",
         };
+        if (world.Defs.Rules.Hero?.Blink is { } mobility)
+            lines.Add($"시전 시 스태미나 최대 {HeroBlink.CastCost(def.ManaCost)} 소모 · {HeroBlink.Cost(hero, mobility):0} 보존");
+        // 채널 주문(2026-12-07 사용자 "인페르노 같은 채널링 스킬도 직관적으로"): 처음 마나 + 누르는 동안 초당 마나
+        if (stats.Channel && stats.ManaPerSec > 0f)
+            lines.Add($"채널링 — 누르는 동안 쏨, 초당 마나 {stats.ManaPerSec.ToString("0.#", Inv)}");
+        if (def.Base.TryGetValue("depleted_cooldown", out var delay))
+            lines.Add($"마나 소진 시 재사용 대기 {delay.ToString("0.#", Inv)}초");
+        if (def.Base.TryGetValue("repeat_damage_mul", out var repeat) && stats.Count > 1)
+            lines.Add($"같은 적에게 겹친 폭발은 피해 {(repeat * 100f).ToString("0.#", Inv)}%");
+        if (def.Pattern == "teleport")
+            lines.Add($"전방 {stats.Range:0}px 순간이동 · 적마다 1회 타격");
+        if (def.Pattern == "ice_volley")
+            lines.Add($"얼음 화살 {stats.Count}발 소환 · {def.Base["launch_delay"]:0.#}초 뒤 순차 발사");
+        if (def.Base.ContainsKey("burst_min_range"))
+        {
+            lines.Add("발사할 때 조준한 거리에서 폭발");
+            if (def.Projectile?.Def.Emit is { } emit)
+                lines.Add($"파편 하나당 최대 {emit.Projectile.Def.Pierce}마리 관통");
+        }
+        if (def.Pattern == "sentry")
+        {
+            lines.Add($"구체 {SentryPattern.Orbs}개를 그 자리에 세우고 {def.Base["launch_interval"].ToString("0.##", Inv)}초마다 하나씩 방전");
+            lines.Add("가까운 적에게 일직선 관통 · 구체마다 1발");
+        }
+        if (def.Projectile?.Def is { Zap: { } zap } ball)
+        {
+            lines.Add($"지나가며 {zap.Interval.ToString("0.##", Inv)}초마다 가까운 적 {zap.Targets}마리에게 방전");
+            if (ball.Explosion is { } burst) lines.Add($"끝에서 폭발 · 피해 {burst.DamageMul * 100f:0}%");
+        }
+        if (def.Base.TryGetValue("freeze", out var freeze))
+        {
+            if (def.Base.TryGetValue("splash_damage_mul", out var splash))
+                lines.Add($"직격 빙결 {freeze:0.#}초 · 파편 피해 {splash * 100f:0}%");
+            else
+                lines.Add(def.Pattern == "nova" ? $"서리 고리 빙결 {freeze:0.#}초" : $"가시 범위 빙결 {freeze:0.#}초");
+        }
+        else if (def.Base.ContainsKey("freeze_stacks"))
+            lines.Add($"둔화 · {Elements.FreezeStacksOf(world, def)}회 적중 시 빙결");
+        if (def.Element == Element.Cold)
+            lines.Add($"보스 빙결 조건 달성 시 해당 타격 피해 +{Elements.BossFreezeBonus * 100f:0}%");
         if (stats.Damage > 0f)
         {
             var tick = (def.BaseWeapon?.Def ?? def).Levels.ContainsKey("tick_damage");   // 장판 틱 피해(블리자드 등) — 다음 레벨 줄과 같은 라벨
-            var dmg = tick ? Stat(labels, "tick_damage", "틱 피해", stats.Damage) : Stat(labels, "damage", "피해", stats.Damage);
+            var dmg = tick ? Stat(labels, "tick_damage", "지속 피해", stats.Damage) : Stat(labels, "damage", "피해", stats.Damage);
             lines.Add(stats.DamagePct != 0f ? $"{dmg} ({(stats.DamagePct >= 0f ? "+" : "")}{(stats.DamagePct * 100f).ToString("0.#", Inv)}%)" : dmg);
         }
-        if (stats.HasCooldown && stats.Cooldown > 0f) lines.Add(Stat(labels, "cooldown", "쿨", stats.Cooldown, "s"));
-        if (def.Active && def.CastTime > 0f) lines.Add($"시전 {def.CastTime.ToString("0.##", Inv)}s");
-        if (stats.Count > 1) lines.Add(Stat(labels, "count", "발 수", stats.Count));
+        if (stats.HasCooldown && stats.Cooldown > 0f) lines.Add(Stat(labels, "cooldown", "쿨다운", stats.Cooldown, "초"));
+        if (def.CastTime > 0f && !stats.Channel) lines.Add($"시전 {WeaponStats.CastTime(def, hero.Stats).ToString("0.##", Inv)}초");
+        if (stats.Count > 1 && !stats.Channel && def.Pattern != "ice_volley") lines.Add(Stat(labels, "count", "발 수", stats.Count));
         if (stats.Pierce > 1) lines.Add(Stat(labels, "pierce", "관통", stats.Pierce));
         if (stats.Bounces > 0) lines.Add($"튕김 {stats.Bounces}");
         if (stats.Radius > 0f) lines.Add(Stat(labels, "radius", "반경", stats.Radius));
-        if (!stats.Permanent && stats.Duration > 0f) lines.Add(Stat(labels, "duration", "지속", stats.Duration, "s"));
+        if (!stats.Permanent && stats.Duration > 0f) lines.Add(Stat(labels, "duration", "지속", stats.Duration, "초"));
 
-        IReadOnlyList<string> next = !s.Evolved && def.BaseWeapon is null && s.Level < def.MaxLevel
-            ? Build.WeaponLines(world, def, s.Level, s.Level + 1)
+        IReadOnlyList<string> next = !evolved && def.BaseWeapon is null && level < def.MaxLevel
+            ? Build.WeaponLines(world, def, level, level + 1)
             : [];
-        return new SkillTip(def.Name, LevelText(s.Level, def.MaxLevel, s.Evolved || def.BaseWeapon is not null), lines, next);
+        return new SkillTip(def.Name, LevelText(level, def.MaxLevel, evolved || def.BaseWeapon is not null), lines, next);
+    }
+
+    /// <summary>방패 설명(2026-12-24). 첫 줄은 주문과 같은 자리(주문 나무는 첫 줄을 건너뛴다).</summary>
+    private static SkillTip Guard(World world, WeaponDef def, int level, in WeaponStats stats, IReadOnlyDictionary<string, StatLabelDef>? labels)
+    {
+        float V(string key) => HeroGuard.Value(def, key, level);
+        var lines = new List<string>(8) { $"방패 · 서클 {def.Circle} · {Build.ElementName(def.Element)} · 마나 없음" };
+        if (def.Pattern == FrostShieldPattern.Name)
+        {
+            lines.Add($"{V("guard_hits"):0}번까지 맞는 피해 {(V("guard_reduction") * 100f).ToString("0.#", Inv)}% 감소");
+            lines.Add(Stat(labels, "duration", "지속", stats.Duration, "초"));
+            lines.Add("몸으로 친 적은 얼어붙음 · 붙잡기와 저주를 막음");
+            lines.Add($"다 깨지면 둘레 빙결 {V("freeze").ToString("0.#", Inv)}초 · 장판은 못 막음");
+        }
+        else
+        {
+            lines.Add($"{V("window").ToString("0.##", Inv)}초 안에 날아든 투사체를 받아침");
+            lines.Add(Stat(labels, "damage", "되돌린 번개 피해", stats.Damage));
+            lines.Add($"받아칠 때마다 사방으로 차지드 볼트 {V("bolt_count"):0}발 · 피해 {HeroGuard.BoltDamage(def, level, stats).ToString("0.#", Inv)}");
+            lines.Add($"받아치면 쿨다운이 {V("parry_cooldown").ToString("0.#", Inv)}초로 줄어듦");
+            lines.Add("근접 공격과 장판은 못 막음");
+        }
+        if (stats.HasCooldown) lines.Add(Stat(labels, "cooldown", "쿨다운", stats.Cooldown, "초"));
+        lines.Add("시전 중에도 바로 켜짐");
+        return new SkillTip(def.Name, LevelText(level, def.MaxLevel, false), lines, level < def.MaxLevel ? Build.WeaponLines(world, def, level, level + 1) : []);
     }
 
     /// <summary>패시브 칸 <paramref name="slot"/>. 지금 효과 = 레벨까지 쌓인 합(<c>per_level</c> × 레벨, <c>levels</c> 는 앞 L 개의 합). 빈 칸이면 null.</summary>
@@ -58,6 +131,12 @@ public static class SkillInfo
     {
         var hero = world.Hero;
         if ((uint)slot >= PassiveSlots.SlotCount || hero.Passives[slot] is not { Def: { } def } s) return null;
+        return PassiveAtLevel(world, def, s.Level);
+    }
+
+    public static SkillTip PassiveAtLevel(World world, PassiveDef def, int level)
+    {
+        level = Math.Clamp(level, 1, def.MaxLevel);
         var labels = world.Defs.Rules.LevelUp?.StatLabels;
         var lines = new List<string>(4);
         if (def.Desc is { Length: > 0 } desc) lines.Add(desc);
@@ -65,20 +144,20 @@ public static class SkillInfo
         var total = new Dictionary<StatKey, float>();
         if (def.Levels is { } levels)
         {
-            for (var i = 0; i < s.Level && i < levels.Count; i++)
+            for (var i = 0; i < level && i < levels.Count; i++)
                 foreach (var (key, v) in levels[i]) total[key] = total.GetValueOrDefault(key) + v;
         }
         else
-            foreach (var (key, v) in def.PerLevel) total[key] = v * s.Level;
+            foreach (var (key, v) in def.PerLevel) total[key] = v * level;
         AddSigned(lines, labels, total);
 
         var next = new List<string>(2);
-        if (s.Level < def.MaxLevel)
+        if (level < def.MaxLevel)
         {
-            var entries = def.Levels is { } lv ? s.Level < lv.Count ? lv[s.Level] : null : def.PerLevel;
+            var entries = def.Levels is { } lv ? level < lv.Count ? lv[level] : null : def.PerLevel;
             if (entries is not null) AddSigned(next, labels, entries);
         }
-        return new SkillTip(def.Name, LevelText(s.Level, def.MaxLevel, false), lines, next);
+        return new SkillTip(def.Name, LevelText(level, def.MaxLevel, false), lines, next);
     }
 
     /// <summary>
@@ -87,14 +166,21 @@ public static class SkillInfo
     public static SkillTip? LampBuff(World world)
     {
         if (Heroes.Lantern.LampRules(world) is not { } r || Heroes.Lantern.ActiveBuff(world) is not { } buff) return null;
-        var lines = new List<string>(6);
-        AddSigned(lines, world.Defs.Rules.LevelUp?.StatLabels, buff.Stats);
+        var lines = new List<string>(6) { LampBuffEffect(world, buff) };
         lines.Add(Heroes.Lantern.HeldLamp(world) is { } held
             ? $"켠 등불이 꺼지기까지 {held.Burn.ToString("0", Inv)}초 — 영역 밖에서도 유지"
             : Heroes.Lantern.HeroLamp(world) is { } lamp
             ? $"등불이 꺼지기까지 {lamp.Burn.ToString("0", Inv)}초 — 영역을 나가도 {r.Linger.ToString("0.#", Inv)}초 남음"
             : $"영역 밖 — {world.Hero.LampBuffTime.ToString("0.0", Inv)}초 뒤 사라짐");
-        lines.Add($"방 등불: 둘레에 {r.KindleTime.ToString("0.#", Inv)}초 머물면 켜지고 무작위 버프(불꽃 색, 가끔 저주) — 직접 켠 등불의 버프는 다 탈 때까지 어디서든 유지. 다 타면 꺼지고 잠시 뒤 다시 켜면 같은 버프");
+        lines.Add($"점화에 {r.KindleTime.ToString("0.#", Inv)}초 소요 · 완성한 촛불 단계는 유지");
+        if (world.Lamps.Count > 1 && world.HasLitLamp) lines.Add("이 불이 꺼져야 다른 횃불을 켤 수 있음");
+        lines.Add("첫 촛불이 켜지면 축복과 저주가 드러남");
+        if (r.KindleHealPct > 0f)
+        {
+            lines.Add($"점화 완료 시 진 안에서 받은 피해의 {r.KindleHealPct.ToString("0%", Inv)} 회복");
+            if (world.Defs.Rules.Hero?.Blink is not null) lines.Add("회피 1회분의 스태미나도 회복");
+        }
+        else lines.Add("오그던에게 회복의 불씨를 배우면 점화 시 체력 회복");
         return new SkillTip(buff.Name, buff.Curse ? "등불 저주" : "등불", lines, []);
     }
 
@@ -102,28 +188,31 @@ public static class SkillInfo
     public static string LampBuffEffect(World world, LampBuffDef buff)
     {
         var lines = new List<string>(2);
-        AddSigned(lines, world.Defs.Rules.LevelUp?.StatLabels, buff.Stats);
+        foreach (var (key, value) in buff.Stats)
+        {
+            if (value == 0f) continue;
+            if (key == StatKey.CooldownPct) lines.Add($"쿨다운 {(-value).ToString("+0%;-0%", Inv)}");
+            else if (key == StatKey.DamageReduction) lines.Add($"받는 피해 {(-value).ToString("+0%;-0%", Inv)}");
+            else if (key == StatKey.DamagePct && buff.Curse) lines.Add($"주는 피해 {value.ToString("+0%;-0%", Inv)}");
+            else if (world.Defs.Rules.LevelUp?.StatLabels.TryGetValue(StatKeys.JsonName(key), out var label) == true)
+                lines.Add(Build.Line(label, value));
+        }
         return string.Join(" · ", lines);
     }
 
-    /// <summary>순간이동(Space 칸). 규칙이 없거나 칸이 0 이면 null.</summary>
+    /// <summary>회피와 달리기에 실제 적용하는 비용과 숙련 수치.</summary>
     public static SkillTip? Blink(World world)
     {
         if (world.Defs.Rules.Hero?.Blink is not { } rules) return null;
         var hero = world.Hero;
-        var max = HeroBlink.MaxCharges(hero, rules);
-        if (max <= 0) return null;
-        var lines = new List<string>(6)
-        {
-            "이동 방향으로 순간이동(벽 너머도)",
-            $"칸 {max} · 충전 {HeroBlink.RechargeTime(hero, rules).ToString("0.##", Inv)}s",
-            $"거리 {HeroBlink.Distance(hero, rules).ToString("0", Inv)}",
-        };
-        var invuln = HeroBlink.InvulnTime(hero, rules);
-        if (invuln > 0f) lines.Add($"도착 무적 {invuln.ToString("0.##", Inv)}s");
-        var cast = HeroBlink.CastTime(hero, rules);
-        if (cast > 0f) lines.Add($"시전 {cast.ToString("0.##", Inv)}s");
-        return new SkillTip("순간이동", "Space", lines, []);
+        return new SkillTip("회피 대시", "Space",
+        [
+            "이동 방향으로 회피 · 멈춰 있으면 전방으로",
+            $"스태미나 {HeroBlink.Cost(hero, rules):0} 소모 · 거리 {HeroBlink.Distance(hero, rules):0}",
+            $"회피 시작 후 {HeroBlink.InvulnTime(hero, rules):0.##}초 무적",
+            $"Shift 달리기 · 초당 {rules.SprintDrain:0} 소모",
+            $"{HeroBlink.Delay(hero, rules):0.##}초 뒤 초당 {HeroBlink.Regen(hero, rules):0.##} 회복",
+        ], []);
     }
 
     private static string LevelText(int level, int max, bool evolved) =>
@@ -139,6 +228,6 @@ public static class SkillInfo
     {
         if (labels is null) return;
         foreach (var (key, v) in entries)
-            if (v != 0f && labels.TryGetValue(StatKeys.JsonName(key), out var label)) lines.Add($"{label.Label} {Build.Signed(v, label)}");
+            if (v != 0f && labels.TryGetValue(StatKeys.JsonName(key), out var label)) lines.Add(Build.Line(label, v));
     }
 }

@@ -114,7 +114,7 @@
 | 시야 (v0.5) | Core `VisibilityField`: **하위 타일 칸** 단위, 주인공 칸 중심 → 칸 중심 정수 선분이 시야 막힘 칸(성질 표 대문자, 원작 SOL bit1)을 지나지 않으면 보임, 반경 = 주인공 빛 반경, 두 줄 벽은 같은 메가타일의 벽 칸이 함께 보임. 주인공 칸·반경이 바뀐 틱에 다시 계산(`BeginTick`), 가 본 칸 비트맵. 질의 `IsClearlyVisible`(몸 위 끝까지 화면 안)을 원거리·돌진 규칙이 쓴다. 그리기는 이것을 읽어 안개(보임·기억·검정)를 빛 지도에 합친다(값은 알파 채널, 7.10) |
 | 렌더 | 960×540 월드 렌더 타깃 → 정수배 점 확대 후 선형 축소(레터박스). 바닥은 구운 조각 텍스처, 뒷둘레 벽은 바닥 바로 뒤·앞둘레 턱은 유닛 뒤 단계, 안쪽 벽 기둥만 유닛과 y 정렬, 주인공을 가리는 벽은 반투명. 원작 시트는 (그림 묶음 × 변종)마다 모든 동작 프레임을 잘라 한 페이지에 묶은 아틀라스, TRN 변종은 파일. 빛은 곱하기 빛 지도 |
 | 소리 | 시뮬레이션은 소리를 모르고 신호(`CueEvent`)·표시 이벤트만 낸다. 게임 `AudioSystem` 이 연결 표(`sound_bindings`)로 소리를 고르고 동시 재생 제한·우선순위를 적용한다(7.9). 소리 길이는 자원 색인에서 읽어 무음·소리 켬이 같은 수를 센다. 개발 옵션 실행은 OpenAL 을 출력 없는 장치(`ALSOFT_DRIVERS=null`)로 열고 기본 무음 |
-| 검증 | `--autoplay --seed --capture --capture-at --quit-after --stage --room --map --hero --autoplay-visit --debug-nav --preview --log-ticks --log-hash --check --stress --exit-on-result --mute --sound --sound-device --reveal`. 창을 앞으로 끌어오지 않고, 개발 옵션 실행은 사용자 저장 파일을 **읽지도 쓰지도 않으며** 스피커로 소리를 내지 않는다(`--sound-device default` 를 줄 때만, 사용자 동의) |
+| 검증 | `--autoplay --seed --capture --capture-at --quit-after --stage --room --map --hero --autoplay-visit --autoplay-player --debug-nav --preview --log-ticks --log-hash --check --stress --exit-on-result --mute --sound --sound-device --reveal`. 창을 앞으로 끌어오지 않고, 개발 옵션 실행은 사용자 저장 파일을 **읽지도 쓰지도 않으며** 스피커로 소리를 내지 않는다(`--sound-device default` 를 줄 때만, 사용자 동의) |
 
 ---
 
@@ -129,6 +129,7 @@ DiabloDefenceRemastered/
 ├─ Directory.Build.props            net9.0, Nullable enable(nullable 경고 = 오류), ImplicitUsings, LangVersion latest, Deterministic
 ├─ docs/  README.md  .gitignore  .gitattributes
 ├─ tools/
+│  ├─ BalanceRun/                   화면 없이 액트 1 판을 여럿 돌려 방별 표를 내는 콘솔(Core 만 참조, 2026-12-25)
 │  ├─ import-all.ps1                원작 exe PNG + diabdat 가져오기를 한 명령으로 (1.4)
 │  ├─ import-assets.ps1             원작 exe PNG 49장(Windows PowerShell 5.1, 그대로 둔다)
 │  └─ DiabloAssetImporter/          가져오기 도구(.NET 9 콘솔, War3Net.IO.Mpq + Core)                                  (WP0)
@@ -372,8 +373,8 @@ dotnet run --project tools/DiabloAssetImporter -- audit [--out <Assets 폴더>] 
     // (v0.6 예) 같은 이름이 hfvoice(16비트)·hfmonk(8비트)에 있음 → hfvoice 먼저
     { "path": "sfx\\monk\\monk{i}.wav", "vars": { "i": ["69", "69b", "71"] }, "bundle": "hfmonk", "prefer": ["hfvoice"] } ] }
 
-// Table/music.json
-{ "music": [ { "path": "music\\dintro.wav" }, { "path": "music\\dlvla.wav" }, { "path": "music\\dlvlb.wav" } ] }
+// Table/music.json — 현재 음악은 모두 OwnAssets에 있다.
+{ "music": [] }
 
 // Table/exe.json — 원작 exe PNG 49장·커서의 이름(이름 대조용, 그림 없음)
 { "files": [ "TITLE.png", "LOGO.png", "Gold.png", "DIInop.cur" ] }
@@ -880,7 +881,7 @@ public sealed class RoomState                          // World.Room — 쓰기�
   막는 곳 둘을 더 둔다: `StageStepper` 는 `Outcome == Running` 일 때만 `RoomExit` 를 돌려주고(끝나 가는 판은 돌아서 `Defeat` 로 끝남), `RunSession.Advance()` 는 `Outcome != Running` 이면 예외(죽은 주인공의 짐을 넘기지 않음).
 - **무너짐** `World.CollapseEnemies()`: 살아 있는 적 전부 `Dead`(`KillCause.Collapse` — 훅·보상·처치 수 없음, 3.5). 적 투사체·장판·예고는 `EndTick` 이 `Phase ≥ Reward` 인 동안 지운다(승리 대기와 같은 함수).
   정리 단계의 분열·소환은 그대로 일어나고(기획 2.4) 그 적도 정리 대상이다.
-- **문 열기**(기획 11.4): 다음 방이 액트 안에 있으면(종류와 상관없이 — v0.8) `Plan.RewardOrder` 를 앞에서부터 보며 `IProgression.RewardAvailable(r)`(WP3 — v0.8 거르기: 마법서 = 줄 무기 카드가 있음, 물약 = 허리띠가 차지 않음, 마법에 걸린 성소 = 진화 아닌 무기 ≥ 2, 매혹의 성소 = `pick_max_level` 이하 무기 있음, 성소 = 이 판에 안 받음, 보물 상자 = 늘 참)인 것을 출구 문 수만큼 고른다.
+- **문 열기**(기획 11.4): 다음 방이 액트 안에 있으면(종류와 상관없이 — v0.8) `Plan.RewardOrder` 를 앞에서부터 보며 `IProgression.RewardAvailable(r)`(WP3 — v0.8 거르기: 마법서 = 줄 무기 카드가 있음, 물약 = 허리띠가 차지 않음, 마법에 걸린 성소 = 진화 아닌 무기 ≥ 2, 피의 서약 = `pick_max_level` 이하 육성 가능한 주문 있음, 성소 = 이 판에 안 받음, 보물 상자 = 늘 참)인 것을 출구 문 수만큼 고른다.
   모자라면 `rules.rooms.fallback_reward`(보물 상자)로 채운다(같은 종류가 두 문에 올 수 있음). 출구 문 순서 = `ExitGates` 순서. 상태가 같으면 결과가 같다(결정적).
   거르기는 문을 여는 이 순간 한 번뿐이다 — 실제로 집는 것은 다음 방 정리 뒤라 그 사이 레벨업으로 줄 카드가 0장이 될 수 있다. 그때는 집는 순간 창 없이 **`단련`**(`rules.level_up.temper`)으로 바로 처리한다(6.18 "받는 길" — v0.8, 기획 v0.8.1 11.4. v0.7.1 은 그 보상의 `skip` 금화).
   다음 방이 정예·보스 방이면 보상(= 덤) + `NextKind`·`NextBoss`(문 위 `정예`·보스 이름과 덤 아이콘), 액트 보스 방이면 보상 없음 + `Stairs`·`NextActName`(`지하묘지로`). 다음 방 `RoomDef.Floor` 가 이 방과 다르면 `NextFloor`(문 위 `▼ 2층` — 계단 문도).
@@ -977,8 +978,8 @@ public static class RunSlots { public static (int Weapons, int Passives) OpenAt(
   **저장 멤버 규칙**(v0.8.1 — v0.8 의 "공개 필드만" 을 바꿈): `RunStats`·`FairnessCounters` 의 상태는 **공개 읽기·쓰기 멤버**(공개 필드, 또는 공개 get·set 속성)이고 형은 값 형식·그 배열뿐이다. get 만 있는 속성(특히 배열·컬렉션)은 STJ 가 역직렬화 때 건너뛰어 조용히 0 이 되므로 금지 — `RunStats.DamageByWeapon` 은 `{ get; set; } = new float[WeaponSlots.SlotCount]`(6)이고 `WeaponSlotCount = 4` 상수는 없앤다.
   STJ 는 필드 포함 옵션으로 왕복한다. 시험(WP1f): 반사로 **공개 필드 + 공개 속성 전부**를 0 아닌 값으로 채워 왕복 → 다시 쓴 JSON 바이트 같음, get 만 있는 공개 속성·허용 밖 형이 하나라도 있으면 실패(규칙 강제).
   **모양 지문**(v0.8.1 — R41): `RunSnapshot` 에서 닿는 형 전부(짐·`CarriedSlot`·`RunStats`·`FairnessCounters`·`RoomRecord`·`RunDepth`)의 공개 멤버 (이름, 형) 목록과 거기서 닿는 열거형의 값 JSON 이름 목록(v0.8.2 — `StatKey` 값을 없애거나 바꿔도 깨지게)을 서수로 이은 해시를 시험이 계산해 `RunSnapshot.CurrentFormat` 옆 기대 값과 견준다 — WP3·WP4 가 `RunStats` 조각에 멤버를 더하면 시험이 깨지고, 고치는 사람이 `CurrentFormat` 과 기대 값을 함께 올린다. 다른 `Format` 의 저장은 버린다(아래).
-  **정의가 안 맞으면**(이어 하기 생성자, `Restore` 전에 모두 확인 → `RunSnapshotMismatchException`): `Format` ≠ `CurrentFormat`, 시작·다음 액트·직업이 없음, `rooms_hash` 다름, 다음 액트 번호 다름(v0.8.2 — 시작 액트의 번호 + 시작 액트에서 `next_act` 를 따라간 걸음 수, 사슬에 없으면 불일치. 13.22), 짐의 정의 ID 가 없음(v0.8.1 — `Weapons`·`Passives`·`Blessings` 의 `Id` = 무기·패시브 정의, `Shrines` = 성소 보상 정의),
-  `DamageByWeapon` 길이 ≠ 6, `IHeroCarry` 등록 여부와 `Carry` null 여부가 다름(`Carry` 는 `IHeroCarry` 가 없는 판 — WP3 없는 시험 — 에서만 null), `IHeroCarry.Validate` 가 이유를 돌려줌(시간 효과 ID·진화 짝 등 WP3 만 아는 것).
+  **정의가 안 맞으면**(이어 하기 생성자, `Restore` 전에 모두 확인 → `RunSnapshotMismatchException`): `Format` ≠ `CurrentFormat`(18에서 17은 예외로 읽는다), 시작·다음 액트·직업이 없음, `rooms_hash` 다름, 다음 액트 번호 다름(v0.8.2 — 시작 액트의 번호 + 시작 액트에서 `next_act` 를 따라간 걸음 수, 사슬에 없으면 불일치. 13.22), 짐의 정의 ID 가 없음(v0.8.1 — `Weapons`·`Passives`·`Blessings` 의 `Id` = 무기·패시브 정의, `Shrines` = 성소 보상 정의),
+  `DamageByWeapon` 길이 ≠ 8, `IHeroCarry` 등록 여부와 `Carry` null 여부가 다름(`Carry` 는 `IHeroCarry` 가 없는 판 — WP3 없는 시험 — 에서만 null), `IHeroCarry.Validate` 가 이유를 돌려줌(시간 효과 ID·진화 짝 등 WP3 만 아는 것).
   앱은 저장을 버리고 로그 한 줄(8.3) — `TakeRun` 이 이미 지웠으므로 예외가 `Restore` 안에서 터져 앱이 죽거나 짐 일부가 조용히 빠진 판으로 이어지는 길을 막는다. `Suspend` 는 `CanSuspend` 일 때만(아니면 예외).
   자동 조작 정책(WP4)은 방마다의 판단 상태를 월드가 바뀔 때 비운다 — 판단이 (`World`, 그 방 상태)의 함수여야 끊었다 이은 판이 같다. 로그용 목록(`DoorSkips` 등)은 판단에 쓰지 않는다.
 - **`Conclude()`**(v0.7.1): 판이 끝난 방(마지막 방의 승리, 어느 방이든 패배·포기)은 `Exit` 에 닿지 않아 `Advance` 가 불리지 않는다 — 그 방을 같은 `CloseRoom` 으로 닫는다(`RoomRecord.Door = null`).
@@ -1165,6 +1166,7 @@ v0.4 까지 "시야 검사" 라 부르던 것이다. 주인공 시야(안개, 4.
 1. **희망 속도**: `Navigator` 가 이동 의도 → 방향을 정하고 × `Enemy.MoveSpeed`(WP4 가 버프·둔화·광폭화·접두사를 반영해 매 틱 쓴 값) × `SpeedMul`.
 2. **분리(separation)**: 공간 해시로 이웃을 찾아, 거리 d < (rᵢ + rⱼ + 8) 인 이웃마다 `방향(나 − 이웃) × (1 − d/(rᵢ+rⱼ+8))` 를 더한다. 희망 방향에 가중 1.2 로 더한 뒤 정규화 × 속도.
    멈춰 있는(`Hold`) 이웃은 가중 2 로 피해 돌아가게 한다. 이웃은 가까운 순 최대 8개만 본다.
+   주인공이나 지점을 추적하는 적은 분리 후 약 0.18초 앞(10~20px)의 벽까지 거리를 살핀다. 몸 바깥에 반 칸(8px) 여유를 두도록 방향을 틀되, 좁은 통로에서 여유가 늘지 않으면 원래 방향을 유지한다. 통과 반경은 그대로이며 돌진과 장애물 통과 이동에는 적용하지 않는다.
 3. **가속 제한**: 속도 변화량을 초당 (속도 × 8) 로 제한해 방향 떨림을 줄인다.
 4. **넉백**: `KnockbackVel = 방향 × 거리 / 0.12`, 0.12s 동안 희망 속도 대신 더한다. 넉백 저항·주인공 `knockback_taken_pct` 는 `DamageResolve` 가 거리에 이미 곱해 둔다.
 5. `Pos += Vel × Dt`.
@@ -1275,7 +1277,7 @@ bool TryPathStep(Vector2 from, Vector2 to, float radius, out Vector2 next);     
 ### 4.11 시야(전장의 안개) `VisibilityField` (v0.5, 기획 10.7, 사용자 요구 11)
 
 시야는 원거리 적의 사격·돌진 시작을 정하므로 **시뮬레이션 상태**다(Core `Sim/Visibility/VisibilityField`, `World.Visibility`). 그리기(7.10)·미니맵(8.2)은 읽기만 하고,
-자동 조작은 읽지 않는다(봇은 안개를 무시, 기획 15절). 그래서 같은 씨앗이면 `--reveal`·`--time-scale`·소리와 상관없이 결과가 같다.
+자동 조작은 읽지 않는다(봇은 안개를 무시, 기획 15절. 사람처럼 하는 `HumanPilot` 만 `IsVisible` 을 읽는다 — 시뮬레이션이 계산한 값이라 그리기와 무관하다). 그래서 같은 씨앗이면 `--reveal`·`--time-scale`·소리와 상관없이 결과가 같다.
 
 **격자 — 하위 타일 칸** (16px 내비 격자가 아니다)
 
@@ -1399,7 +1401,8 @@ public readonly record struct DamageRequest(                        // 계약 (W
   번쩍임 타이머 → 넉백(거리 × (1 − 넉백 저항) 또는 × `knockback_taken_pct`, 넉백 면역이면 0) → `HitLanded(Attacker, Target, Applied)` 틱 이벤트 →
   피해 숫자 표시 이벤트(같은 대상 0.1s 합치기는 게임 쪽) → HP ≤ 0 이면 `Dead`, `KillCause.Damage`(죽음 처리는 13·14 단계).
 - 주인공은 피격 무적 0.25s 동안 무시, `--god` 이면 피해만 0(넉백은 받음). `World.Outcome` 이 `Running` 이 아니면 주인공 피해를 모두 무시한다(3.5 승리 처리).
-- 무기별 준 피해 합계(결과 화면)는 `RunStats.DamageByWeapon[칸]` 에 이 단계에서 더한다.
+- `DamageResolveSystem`은 칸별 피해 합계를 유지하고 결과 화면용 `RunStats.Spells`에 피격 시점의 주문 ID별 피해와 처치를 기록한다. 시전 횟수는 `WeaponsSystem.Fired`에서 더한다. 방마다 `RunSession.CloseRoom`에서 입장 시점과의 차이를 `RoomRecord`에 남긴다.
+- 계단 저장 형식 18은 17의 칸별 피해를 당시 보유 주문에 연결한다. 기존 저장에 없는 새 통계는 이어 하는 시점부터 집계하고 이전 방의 상세 수치는 숨긴다.
 - **적중 수정 부품**(`heavy_strike`, E `lifesteal`·접두사 `vampiric`): 넉백처럼 정의 값으로 정해지는 것은 요청을 만들 때 채운다(`IHitModifierPart.ModifyOutgoing`, 6.6).
   실제로 들어간 피해가 필요한 것(흡혈)은 다음 틱 `EnemyThink` 가 `HitLanded` 를 읽어 처리한다(1틱 늦음 허용).
 - **적대 대상**(기획 E 아군 대비): 적 부품·적 투사체는 대상을 "주인공" 으로 박아 두지 않고 `IHostileQuery`(WP1 계약, WP3 구현)에 묻는다:
@@ -1434,7 +1437,7 @@ public static class DamageMath
 - 주인공은 무기 칸 4개(`WeaponSlot`: 정의, 레벨, 쿨다운 남은 시간, 패턴 상태, 진화 여부, `AcquiredTick`, `MaxedAtTick`). 매 틱 `Weapons` 단계가 칸마다 쿨다운을 줄이고 0 이 되면 `IFirePattern.Fire` 를 부른다.
   `AcquiredTick` 은 결과 화면 초당 피해의 분모, `MaxedAtTick` 은 "먼저 만렙이 된 무기를 진화" 규칙에 쓴다.
 - **수치 해석**: `WeaponStats.Resolve(def, level, hero.Stats)` 가 레벨 표 + `base` + 주인공 능력치를 한 번에 합친 **읽기 전용 구조체**를 만든다(레벨·능력치가 바뀔 때만 다시 계산).
-  기획 13.2 표(패턴마다 `projectile_count` 가 더해지는 키, `area_pct`·`duration_pct` 가 곱해지는 키, `cooldown_pct`)는 **패턴이 키 목록으로 선언**하고 `Resolve` 가 그 선언대로 적용한다
+  기획 13.2 표(패턴마다 `projectile_count` 가 더해지는 키, `duration_pct` 가 곱해지는 키, `cooldown_pct`)는 **패턴이 키 목록으로 선언**하고 `Resolve` 가 그 선언대로 적용한다
   → 표가 코드 한 곳에만 있다. **`damage_pct` 는 `Resolve` 가 적용하지 않는다**(5.2). `Weapons` 시험에 "`Resolve` 의 damage 는 `damage_pct` 와 무관" 을 넣는다.
 - 레벨 표 값이 `null` 이면(6.8): `duration` = 상시(무한), `cooldown` = 발동 없음. `orbit` 은 `duration` 이 무한이면 구체를 끄지 않고 다시 쏘지 않는다. `duration_pct` 는 무한에 곱하지 않는다(기획 5.5).
 
@@ -1445,7 +1448,6 @@ public interface IFirePattern
     IReadOnlyList<string> LevelKeys { get; }                 // 검증 13.5-2: 레벨 표 열 이름 = 이것뿐
     IReadOnlyList<string> NullableKeys { get; }              // null(상시/없음)을 허용하는 열 (orbit: duration, cooldown)
     string? CountKey { get; }                                // projectile_count 가 더해지는 키
-    IReadOnlyList<string> AreaKeys { get; }                  // area_pct 가 곱해지는 키
     IReadOnlyList<string> DurationKeys { get; }
     void Fire(World world, ref WeaponSlot slot, in WeaponStats stats);   // 쿨다운이 끝났을 때
     void Tick(World world, ref WeaponSlot slot, in WeaponStats stats) { } // orbit 처럼 계속 관리하는 패턴
@@ -1479,7 +1481,7 @@ public interface ITargeting   // nearest / random_in_radius / facing / densest /
     패시브 줄 = 자동 무기 + 패시브(칸 수 `PassiveSlotsOpen`). `Build.FirstEmptyWeapon(hero, def)` 는 키 주문을 마지막 키 주문 뒤 빈자리에 넣어 키가 밀리지 않게 한다.
     줄이 꽉 차도 후보에 새 카드를 넣고, `IProgression.ReplaceOptions(card)` 가 버릴 후보를, `ChooseReward(index, ReplaceTarget?)` 가 그 칸을 비우고(시전 끊기·그 칸의 투사체·장판 지우기) 받는다 —
     무기끼리는 버린 자리에 넣어 키 자리를 지킨다. 교체 칸이 없으면 `Build.DefaultReplace`(그 줄에서 레벨이 가장 낮은 칸). 레벨업 창(`LevelUpOverlay`)은 보상 창에서 교체 단계로 바뀐다.
-  - 입력(앱): 방향키 이동, Q W E R = `InputFrame.SpellsHeld`(누르고 있는 동안 → `CommandButtons.Spell1..4`), A 체력·S 마나·D 회복 물약, F 대상 바꾸기, Space 순간이동, 숫자 1~4 = 창 고르기(사용자 결정 "ASD 로 포션 단축키, 텔포는 스페이스").
+  - 입력(앱): 방향키 이동, Q W E R = `InputFrame.SpellsHeld`(누르고 있는 동안 → `CommandButtons.Spell1..4`), A 체력·S 마나·D 회복 물약, F 대상 바꾸기, Shift 달리기, Space 회피 대시, 숫자 1~4 = 창 고르기.
 
 ### 5.4 투사체
 
@@ -1513,8 +1515,12 @@ public interface ITargeting   // nearest / random_in_radius / facing / densest /
   반복 이펙트(장판 불꽃·산 웅덩이)는 `Hazard` 가 살아 있는 동안 렌더가 직접 그린다(`intro` → 반복, `scatter`, 6.4).
 - 적의 **죽음 애니메이션과 시체**도 표시 쪽이다: 시뮬레이션은 죽은 적을 바로 지우고 표시 이벤트 `CorpseSpawned` 를 낸다
   (WP1 코드: `Tick, Sprites, Pos, Facing, Tint, Scale, Alpha, GlowColor, GlowAlpha, Death` — v0.3 에서 `Enemy`(`EnemyDef`, 죽음 소리)·`Variant`(변종 시트)를 더한다, 계약 변경 WP1b).
-  `Culled`(상한 정리)는 시체를 내지 않는다. 렌더의 `CorpseLayer` 가 죽기 클립 재생 → 2초 → 0.5초 투명, 상한 150. → 시뮬레이션 개체 수가 줄고, 시체 상한이 규칙과 섞이지 않는다.
-- 이름: 틱 이벤트(시뮬레이션 안) = `EnemyKilled(Id, DefIndex, Pos, Rank, Cause, Attacker)`, 표시 이벤트(화면) = `CorpseSpawned`. 한 사건에 이름 하나씩이다.
+  `Culled`(상한 정리)는 시체를 내지 않는다. `FxSystem`은 방마다 최근 시체 150개를 보관한다. `WorldRenderer`는 일반 사망 시 마지막 프레임을 유지하고 사망 틱과 `Bleeds`에 따라 피부와 뼈의 색을 바꾼다.
+- `ProjectilesSystem`은 벽까지 도달한 화염·냉기·번개 투사체만 `WallImpact`로 알린다. `SpellSurface`는 방마다 최대 48개를 보관한다. 지면 높이와 법선 버퍼로 벽면을 가려낸 뒤 조명 계산 전에 흔적을 합성한다.
+- `FxSystem`은 이동 거리와 투사체·피격·폭발 이벤트를 `RoomReactions`에 전달한다. 불꽃·먼지·사슬·거미줄은 같은 충격파의 방향과 도착 시간을 쓴다. 방을 바꾸면 남은 흔적과 충격파를 비운다.
+  - `BloodPool.fx`의 `Fracture`는 반사광 위에 균열과 돌 조각을 그린다. `Surface`는 불꽃을 그린 뒤 법선 길이와 `MeltPuddles.WaterField`로 물이 있는 자리를 찾아 물결·발자국·잔류 전류·수증기를 합성한다. 두 패스 모두 지면 높이로 벽과 유닛을 제외하고 조명 지도를 따른다.
+  - `RoomMesh.fx`는 고인 물의 깊이를 법선 길이로 기록한다. `HdrScene.fx`의 `WetDisplay`는 표시 색 변환 단계에서 깊은 물에만 바닥 높이 버퍼로 가까운 물체의 발 위치를 찾아 조명 합성본을 반사한다. 화면 밖의 물체는 비치지 않는다.
+- 틱 이벤트는 `EnemyKilled(Id, DefIndex, Pos, Rank, Cause, Attacker, IsSummoned)`, 표시 이벤트는 `CorpseSpawned`다. `DeathHooks`가 `SpawnSource.Summon` 여부를 기록하고 `DeathRewards`는 소환된 적의 경험치만 제외한다.
   표시 이벤트 전체: `FxEvent`·`DamageNumber`·`CorpseSpawned`·`ShakeEvent`·`CueEvent`(v0.3, 7.9). 알림 문구는 표시 이벤트가 아니라 `World.Banner`(`BannerState`) 하나다 — WP4 가 쓰고 WP6 HUD 가 읽는다.
 - 주인공 죽음(그 직업의 죽기 클립 — 마법사 20프레임, 기획 4.0·4.5)은 결과 화면 시점이 걸려 있어 시뮬레이션 상태로 둔다. 결과 화면 시점은 기획 2.2 의 초 단위 값으로 세고 클립 길이에 묶지 않는다 — 직업마다 죽기 프레임 수가 달라도(수도사 칸 160) 결과 시각이 같다.
 
@@ -1778,6 +1784,7 @@ public interface IDataValidator { string Name { get; } void Validate(GameDefs de
   `miniboss`·`boss` 는 상한 정리에서 지우지 않고, 보스 막대·처치 연출·드롭 규칙을 고른다.
 - `elite_eligible`: 기본 `true`. 확률 정예 무리의 종류 뽑기에서 뺄 적은 `false`(`skeleton_captain`, `corpse_spawn`, 기획 9.1). `miniboss`·`boss` 는 늘 빠진다.
 - `spawn_group: [최소, 최대]`(선택): 일반 생성에서 이 종류가 뽑히면 무리 크기를 `rules.spawn.group`(1~3) 대신 이 값에서 뽑는다(폴른 원 4~6, 핀드 3~5, 불꽃 부족 5~7). 감독은 종류를 먼저 뽑고 크기를 뽑는다.
+- `interval_limit`(선택, 양의 정수)은 일반 생성 시 적용하는 종별 생존 수 상한이다. 이벤트와 소환은 직접 제한하지 않지만 생존 수에는 포함한다. 감독은 상한에 닿은 종을 추첨에서 빼고, 실제 생성 직전에 남은 자리만큼 무리를 줄인다. 모든 후보가 막히면 `accumulator_hold`까지만 누적한다.
 - `death`: `anim`(죽기 클립 재생)만 남았다. v0.2 의 `knight_fade`(원작 exe 검사 그림)는 없앴다(계약 변경 WP1b).
 - `anim_speed`(선택, 기본 1): 이 적의 모든 클립 재생 배율. 공격 쿨이 공격 클립 길이보다 짧으면 그 공격만 클립을 쿨에 맞춰 빠르게 재생한다(쿨은 **공격 시작부터** 센다, 기획 8.1).
 - 보스·중간 보스용: `enrage: { "after": "03:00", "damage_mul": 2, "speed_mul": 1.3 }`(등장 시각부터 셈), `arrival: { "banner": "해골왕이 깨어났다", "time": 2.5, "shake": { "px": 4, "duration": 0.5 } }`.
@@ -1827,7 +1834,7 @@ public interface IDataValidator { string Name { get; } void Validate(GameDefs de
   지휘 오라는 기획 8.2 가 대상 종(해골·해골 궁수·불타는 해골·불타는 해골 궁수·다른 해골 대장)을 정해 보스·중간 보스 본체에 걸리지 않는 것이 확정이다.
   전투 함성(`war_cry`, 오버로드 반경 250)·스틸메이스 함성(`buff_area`, 반경 300)도 중간 보스·보스 본체에 걸리지 않는다 — 사용자 결정으로 확정(v0.5, 기획 4.2·8.3·9.4, 열린 질문 21 닫힘).
   스틸메이스는 `rank: miniboss` 라 자기 함성도 자신에게 걸리지 않는다(같은 규칙). MVP 데이터에는 `include_bosses: true` 가 없다. 매개변수는 E 단계용으로 남긴다.
-- 공포는 `escort` 부품의 규칙이다: 대장이 죽으면 **그 대장을 `Leader` 로 가진 적만** `fear_on_leader_death` 초 동안 도망간다(기획 8.3). 오라 반경 안의 다른 해골이나, 호위 없이 나온 대장 주변의 적은 영향이 없다.
+- 대장이 전투 중 죽으면 직속 호위와 해당 대장의 호령을 받고 돌격 중인 적에게 `fear_on_leader_death`초 동안 `Flee` 지시를 내린다(기획 8.3). 오라만 받는 주변 해골에게는 영향을 주지 않는다.
 - `panic_on_ally_death`(기획 v0.4 새 부품, 폴른 원, WP4): 지난 틱 `EnemyKilled`(`Cause == Damage`) 중 같은 정의·반경 안이 있으면 `Order = Flee(fear)`, 다시 겁먹기까지 `rearm`. 정예·우두머리는 겁먹지 않는다.
   공포 동작은 호위 공포와 같은 `Flee` 지시다(6.6).
 - `phase_through.alpha_over`(기획 v0.4): 장애물 위에서의 알파(기본 0.3, 핀드 1.0 — 박쥐는 날므로 흐려지지 않음).
@@ -1895,10 +1902,10 @@ public interface IDataValidator { string Name { get; } void Validate(GameDefs de
   `PhaseDef.Patterns` 에 채운다(WP1 코드). 같은 ID 패턴은 원래 자리를 지킨다. WP4 는 `PhaseDef.Patterns` 만 읽고 JSON 을 다시 풀지 않는다(6.6).
 - 일반 적도 `patterns` 를 가질 수 있다(`mud_man`). 패턴과 `behaviors` 의 능력 부품은 같은 실행 경로를 탄다(6.6).
 
-**중간 보스 — 패턴 틀 + 일반 부품** (v0.5.3, 기획 v0.6.2 9.4. 부품만 발췌)
+**중간 보스 — 패턴 틀 + 일반 부품** (v0.5.3, 기획 v0.6.2 9.4. 부품만 발췌. 이셀라의 지금 패턴과 값은 기획 9.4와 `act1.json`을 본다)
 
 ```json
-{ "id": "blackash", "name": "불타는 블랙애시", "tags": ["undead", "fire"], "rank": "miniboss",
+{ "id": "blackash", "name": "왕의 마지막 화살 이셀라", "tags": ["undead", "fire"], "rank": "miniboss",
   "sprites": "set_skelbow", "variant": "bashtb", "glow": { "color": [255, 120, 40], "alpha": 0.2 }, "scale": 1.5, "radius": 18,
   "hp": 2100, "speed": 62, "damage": 0, "armor": 1, "knockback_resist": 0.9, "xp": 150, "movement": "astar",
   "immunities": ["slow"], "show_boss_bar": true, "time_scaling": false, "drop_table": "dt_miniboss",
@@ -1914,20 +1921,20 @@ public interface IDataValidator { string Name { get; } void Validate(GameDefs de
     { "id": "fire_fan", "range_band": [0, 340], "cooldown": 2.8, "clip": "attack", "clear_sight": true,
       "actions": [ { "type": "projectile_spread", "projectile": "pj_fire_arrow", "count": 5, "arc": 60, "aim": "hero", "damage": 10 } ] } ] }
 
-// 데스스핏 산성 자국 — 클립 없는 쿨 동작은 behaviors 의 trigger: cooldown(로트피스트 독 웅덩이와 같은 꼴, 기획 8.3)
+// 데스스핏 산성 자국 — 클립 없는 쿨 동작은 behaviors 의 trigger: cooldown(기획 8.3)
 { "type": "ground_hazard", "trigger": "cooldown", "cooldown": 2.0, "effect": "fx_acid_pool", "radius": 45, "duration": 4.0,
   "tick": 0.5, "damage": 5, "cap_group": "acid", "cap": 20 }
 // 슬러지 남작 죽으면 분열 — 썩은 시체와 같은 부품, 나올 적만 다름
 { "type": "split_on_death", "spawn": "mud_man", "count": 3, "throw": 80, "delay": 0.3 }
 ```
 
-- **`clear_sight`**(패턴 조건, v0.5.3 — 기획 13.3 "또렷이 보임"): `true` 면 `PatternAbility.TryBegin` 이 다른 조건에 더해 `EnemyCtx.SeenClearly` 를 보고, 이벤트 프레임에 한 번 더 본다(6.6).
-  겨누어 멀리 쏘는 중간 보스 패턴에 단다(블랙애시 `fire_rain`·`fire_fan`, 데스스핏 산성 침 부채). 사방(`arc: 360`)·근접·장판 패턴에는 달지 않는다(기획 9.4). 계약 `PatternDef.ClearSight`(WP1d).
-- 중간 보스도 `behaviors` 와 `patterns` 를 함께 가진다(정의 형이 이미 둘을 따로 가진다). 슬롯 = 정의 부품 + 패턴 합집합: 블랙애시 5(`kite` + 4), 데스스핏 3, 슬러지 남작 3(패턴 2 + 죽음 훅) — 12 안.
+- **`clear_sight`**(패턴 조건, v0.5.3 — 기획 13.3 "또렷이 보임"): `true` 면 `PatternAbility.TryBegin` 이 다른 조건에 더해 `EnemyCtx.SeenClearly` 를 보고, 이벤트 프레임에 한 번 더 본다(6.6). 직선 예고가 있는 몸통 돌진은 꼬리 탄과 끝 내려찍기가 없으면 시작할 때만 검사한다. 단독 탄막 중 `commit_on_warning`을 켠 모르덴의 사방 분사와 이셀라 관통 저격(뒤따르는 길 폭발과 `CinderSnipe` 포함), 모르덴의 토하기(`Vomit`)는 예고를 시작하면 시야가 끊겨도 취소하지 않는다. 조준은 시야 안에서 `aim_lock_lead`초 전까지 갱신한다. 관통 저격은 이동 속도로 화살 도착 위치를 예측하며 벽 뒤로 숨으면 마지막 사선을 유지한다. `ActionState.Dir`과 `Point`가 예고와 실제 발사의 방향 및 사거리를 함께 결정한다.
+  원거리 사격과 모르덴의 토하기·사방 분사·도약·돌진·독늪 솟구치기에 사용한다. 계약 `PatternDef.ClearSight`(WP1d).
+- 중간 보스도 `behaviors` 와 `patterns` 를 함께 가진다(정의 형이 이미 둘을 따로 가진다). 슬롯 = 정의 부품 + 패턴 합집합: 이셀라 11(`kite` + 두 페이즈의 패턴 10), 데스스핏 3, 슬러지 남작 3(패턴 2 + 죽음 훅) — 12 안.
   `kite` 의 "다가감"(`SeekHero`)은 정의 `movement` 대로 A* 를 탄다(4.4 `MoveIntent`), 물러남(`Away`)·멈춤(`Hold`)은 일반 궁수와 같다.
-- `rank: miniboss` 의 `damage` 는 쓰는 근접 부품이 없으면 0 이다(블랙애시·데스스핏 — 몸이 닿아도 피해 없음, 기획 9.4). 정예 상자·금화·룬은 드롭 표 `dt_miniboss`(WP3)가 낸다.
+- `rank: miniboss` 의 `damage` 는 쓰는 근접 부품이 없으면 0 이다(이셀라·데스스핏 — 몸이 닿아도 피해 없음, 기획 9.4). 정예 상자·금화·룬은 드롭 표 `dt_miniboss`(WP3)가 낸다.
 - 해골 일으키기 두 번은 `hp_once` 패턴 둘이다(문턱 하나에 한 번씩). 불러낸 불타는 해골은 `summon` 의 등장 연출(`Emerging` 0.4s, 6.6)을 탄다.
-  블랙애시에도 `skeleton` 태그를 달지 않는다(위 해골왕과 같은 이유 — 대장 오라·호위 규칙의 대상이 아니다).
+  이셀라에도 `skeleton` 태그를 달지 않는다(위 해골왕과 같은 이유 — 대장 오라·호위 규칙의 대상이 아니다).
 
 ### 6.6 행동 부품 실행 모델 (WP4 소유, 이 절이 설계)
 
@@ -1975,12 +1982,17 @@ public struct ActionState { public sbyte PartIndex, ActionIndex; public byte Sta
 public readonly struct EnemyCtx(World world, Enemy self) { /* 거리·길 트임·SeenClearly·난수(Ai)·적대 대상 질의·ICombatSpawner·피해 요청·버프 붙이기·PlacementResolver 도우미 */ }
 ```
 
+- `EnemyThinkSystem`은 매 틱 모든 적의 기절 시간을 갱신한 뒤 `PackTactics.Prepare`에서 `MeleeFormation`으로 근접 공격 차례와 방패 위치를 정한다. 사격·돌진·점화·투척은 같은 방에서 주인공을 노리는 적끼리 준비 시작을 분산한다. 실제로 `TryBegin`이 성공해야 다음 시작 시각을 기록한다. 대기 중에는 쿨다운을 소비하지 않고 기존 이동 명령과 골렘 유인을 우선한다. `barrage.keep_distance`가 켜진 단독 연사는 후퇴 중 `BeginTick`도 미뤄 다음 파도까지 남은 틱을 보존한다.
+- 구울은 시작 시각 외에 준비 시간과 이동 거리로 예상 접촉 틱을 계산한다. 이셀라의 부채 사격은 `Barrage.LockBeforeRelease`에 맞춰 예고와 실제 발사 방향을 함께 고정한다. `Barrage.Recovery`는 마지막 파도 뒤 활을 내리는 시간이고, 그동안에는 이동도 다음 공격도 하지 않는다.
+- `GroundPoolPattern`이 생성 시 `Hazard.SpellWall`에 줄 배치 여부를 기록한다. `PackTactics.Prepare`에서 활성 칸을 모아 `SpellWallTactics`가 적 반경을 포함한 원별 경로 검사를 한다. 이탈은 진행 중인 행동과 호위 지시 다음에, 우회는 이동 목표를 정한 뒤에 적용한다. 시전 틱과 무기 칸이 같은 줄의 양 끝만 우회 후보로 쓴다. 장판의 실제 타격과 수명은 `HazardsSystem`에서 처리한다.
+- `AutoplayPolicy`는 폭발 반경에 주인공 반경을 한 번만 더한다. 돌진 폭과 내려찍기 반경은 해당 공격의 설정을 읽고 피해가 없는 순간이동 예고는 회피 대상에서 제외한다.
+- 방패가 깨지면 `Enemy.CurrentSprites`가 생존 및 사망 그림을 `broken_guard_sprites`로 바꾼다. 공격 판정은 기존 클립 기준이며 파괴를 일으킨 한 번의 피해에만 `DamageNumber.GuardBreak`를 기록한다.
 - **시야 조건**(v0.5, 기획 10.7 공정성): `EnemyCtx.SeenClearly` = `World.Visibility.IsClearlyVisible(self.Pos, self.BodyTop)`(4.11 — v0.5.1: 몸 위 끝까지).
   v0.5.3: v0.5 의 "정의 `rank` 가 `miniboss`·`boss` 면 늘 참" 을 없앴다 — 등급과 상관없이 실제 시야다(기획 v0.6.2 25절 넘긴 것 1). 보스가 시야를 안 보는 것은 **패턴에 조건이 없어서**이고,
   보스 패턴은 `clear_sight` 를 단 것만 본다(6.5). MVP 의 다른 중간 보스·보스는 `shoot_projectile`·`kite`·`charge` 를 쓰지 않아 바뀌는 것이 없다. `[해석]` 이것을 쓰는 곳은 넷이다.
   - `shoot_projectile.TryBegin`: 거리·쿨·`ProjectileLineClear` 에 더해 `SeenClearly`. v0.5.3: **이벤트(발사) 프레임에 `SeenClearly` 를 한 번 더 보고, 거짓이면 그 발사만 버린다**(클립은 끝까지, 쿨은 씀).
     시작과 발사 사이(활 클립 약 0.5s)에 주인공이 움직여 안 보이게 될 수 있는데, 공정성 `unseen_shots`(10.1)는 투사체가 생기는 순간을 센다 — 기획 8.1 "또렷이 보일 때만 쏜다" 를 쏘는 순간에 맞춘다. `[해석]`
-  - `PatternAbility`(v0.5.3): 패턴에 `clear_sight` 가 있으면 `TryBegin` 조건에 `SeenClearly`, 이벤트 프레임에 다시 보고 거짓이면 그 패턴의 `actions` 를 하나도 `Begin` 하지 않는다(위와 같은 규칙).
+  - `PatternAbility`(v0.5.3): 패턴에 `clear_sight` 가 있으면 `TryBegin` 조건에 `SeenClearly`, `ActionState.SightGated`가 참일 때만 이벤트 프레임에 다시 보고 거짓이면 그 패턴의 `actions` 를 하나도 `Begin` 하지 않는다(위와 같은 규칙).
     `clear_sight` 패턴이 만드는 투사체는 `EnemyProjectileSpawn.SightGated = true`(WP1d) — 공정성 계측이 이 발사를 보스 제외에서 빼고 센다(10.1).
   - `kite.TryPosition`(v0.5.1 — 기획 v0.6.1 8.3 "띠 당기기", 떨림 막기 R29): L = `World.Visibility.ClearReach(normalize(self.Pos − HeroPos), self.BodyTop)`(그 방향으로 또렷이 보이는 가장 먼 거리, 벽 제외).
     쓰는 띠 = 최대' = min(최대, L − 10), 최소' = min(최소, 최대' − 40). ① `SeenClearly` 가 거짓이거나 거리 > 최대' → `SeekHero`(다가감). ② 거리 < 최소' → 물러남. ③ 그 밖 → 멈추고 쏨.
@@ -1989,7 +2001,7 @@ public readonly struct EnemyCtx(World world, Enemy self) { /* 거리·길 트임
     L 은 틱마다 그 적 방향으로 한 번(사각형 네 변과 원 하나의 교점 — 할당 없음). 물러날 수 없을 때(0.5s 못 움직임) 제자리 사격은 그대로이고 `shoot_projectile` 쪽 조건을 탄다.
     `kite` 상태가 바뀔 때마다 `World.Fairness.KiteSwitches` 를 1 늘린다(계측, 10.1).
   - `charge.TryBegin`: 길 트임(`HasClearLine`)·거리 ≤ 260 에 더해 `SeenClearly`. 돌진 중에 안 보이게 되어도 끊지 않는다(시작 조건일 뿐).
-  `kite` 는 등급과 상관없이 위 규칙 그대로다 — 중간 보스 블랙애시(기획 9.4)도 안 보이면 다가가고 띠를 당긴다(`BodyTop` = `body_height` × 최종 크기 1.5).
+  `kite` 는 등급과 상관없이 위 규칙 그대로다 — 중간 보스 이셀라(기획 9.4)도 안 보이면 다가가고 띠를 당긴다(`BodyTop` = `body_height` × 최종 크기 1.5). `later_band`가 있으면 `PhaseIdx > 0`부터 그 띠를 쓴다. 화살을 만들지 않는 48px(`spawn_clear`)보다 넉넉히 멀어야 한다.
   `clear_sight` 가 없는 보스 패턴(`PatternAbility`)·근접(`chase_melee`·`melee_slam`)·`self_destruct`·오라·함성에는 시야 조건이 없다(기획 9.5 — 보스는 늘 보이고, 근접·자폭은 닿아야 맞는다).
   대신 그리기가 닿는 적을 늘 보인다: 근접은 `Enemy.TouchReach`(4.11), 자폭은 **점화 중 `Visual.ForceShown = true`**(v0.5.1 — 점화 뒤 주인공이 벽 모서리를 돌아도 반경 60 폭발 전에 번쩍임 예고가 보인다, 기획 12.6).
   E 단계에 멀리서 때리는 새 부품을 만들면 같은 `SeenClearly` 를 쓴다(6.13 "새 부품" 규칙). 시험은 10.1 `Enemies`, 전체 계측은 10.1 `InvariantChecker` 의 공정성 열.
@@ -1999,7 +2011,7 @@ public readonly struct EnemyCtx(World world, Enemy self) { /* 거리·길 트임
 - **훅 어댑터**: `behaviors` 원소에 `trigger` 가 있으면 그 `type` 을 `EnemyAction` 에서 찾아 `TriggeredAction` 으로 감싼다.
   `on_death` → `IDeathHookPart`, `on_spawn` → `ISpawnHookPart`, `cooldown` → 클립 없는 `IAbilityPart`. 접두사 `fire_enchanted` 의 `telegraphed_blast`, `black_death` 의 `ground_hazard` 가 보스와 같은 동작 코드를 탄다.
   (v0.5.3) `cooldown` 훅은 **그 틱에 끝나는 즉시 동작**이다: `TryBegin` 이 `Begin` 까지 하고 독점 행동을 남기지 않는다 → 같은 틱 7번(이동 의도)이 그대로 돈다.
-  로트피스트 독 웅덩이·데스스핏 산성 자국(기획 9.4 — 표에는 패턴으로 적혔지만 클립이 없다)이 이것이다. 데스스핏은 걸으면서 2s 마다 웅덩이를 남긴다. 다른 독점 행동(시전 클립)이 진행 중인 틱에는 미뤄진다(5번).
+  데스스핏 산성 자국(기획 9.4 — 표에는 패턴으로 적혔지만 클립이 없다)이 이것이다. 데스스핏은 걸으면서 2s 마다 웅덩이를 남긴다. 다른 독점 행동(시전 클립)이 진행 중인 틱에는 미뤄진다(5번).
 - **`PatternAbility`**(데코레이터): 조건(`range_band`·`cooldown`·`hp_once`, v0.5.3 `clear_sight`) → 클립 재생 → 예고가 있으면 `Telegraph` 를 만들고 예고 시간 동안 클립을 이벤트 프레임 앞에서 멈춤 →
   이벤트 프레임에서 `actions` 를 순서대로 `Begin` → 마지막 동작이 `Running` 이면 `Done` 까지 `Tick`.
 - **슬롯 수**: 부품 슬롯은 적마다 `PartSlots`(인라인 12칸) — 정의 부품 + 모든 페이즈 패턴의 합집합 + 접두사 부품. 12 를 넘는 정의·조합은 로딩 오류(접두사 조합은 최대 2개 기준으로 검사). 풀에서 꺼낸 적에 배열을 새로 만들지 않는다.
@@ -2013,7 +2025,7 @@ public readonly struct EnemyCtx(World world, Enemy self) { /* 거리·길 트임
 public enum SpawnSource : byte { Interval, ElitePack, Ring, March, Escort, EscortMember, Miniboss, Boss, EventOther, Split, Summon, Stress }
 public readonly record struct SpawnContext(SpawnSource Source, EntityId Owner, int EscortCount = -1);   // 계약 (WP1). -1 = 정의 기본값
 
-public enum OrderKind : byte { None, March, Follow, Flee }
+public enum OrderKind : byte { None, March, Follow, Flee, Rush }
 public struct MoveOrder { public OrderKind Kind; public Vector2 Dir; public EntityId Leader; public Vector2 Offset; public int UntilTick; public Vector2? Target; }
 ```
 
@@ -2022,7 +2034,8 @@ public struct MoveOrder { public OrderKind Kind; public Vector2 Dir; public Enti
   구간 생성·정예 판정·`elite_pack` 으로 나온 대장은 호위가 없다(기획 8.3). 호위 하나하나는 `Source = EscortMember`, `Leader = 대장`, `Order = Follow(대장, 대형 자리)`, 자리는 `PlacementResolver`.
 - **이동 지시**: `march` 이벤트는 `Order = March(방향, 지금 + 직진 시간)`. `toward_entry` 면 `Target` = 그 진입점(월드 px, `World.Resolved`)이고, 발이 `Target` 에서 48px 안에 들거나 지나치면
   (`Dir · (Target − 발) ≤ 0` — 분리에 밀려 그 점을 못 밟는 무리 가장자리도 풀리게) `UntilTick` 전이라도 지시를 푼다(기획 10.3 v0.5). `Follow` 는 주인공이 그 호위의 `break_range` 안에 들거나 대장이 죽으면 풀린다. 공포는 `Order = Flee(UntilTick)`.
-  지시는 위치 잡기만 대신한다 — 행진 중에도 사거리 안이면 공격한다(공포만 능력을 막는다).
+  `Rush`는 호령 당시 정한 지점으로 돌격한다. 대장이 전투 중 죽은 틱에는 사망 처리에서 공포로 전환할 수 있도록 지시를 유지한다.
+  지시는 위치 잡기만 대신한다. 행진 중에도 사거리 안이면 공격한다(공포만 능력을 막는다).
 - **소환 상한**: `summon` 은 `Summoner == 자신` 인 살아 있는 적 수를 세서(저장소를 한 번 훑음, 소환은 드물다) `alive_cap` 까지만 부른다.
 - **상한 정리 순서**: 감독의 `SpawnGate.Reserve(source, n)` 가 출처를 셋으로 나눈다 — 일반(`Interval`) → 이벤트(`ElitePack`·`Ring`·`March`·`Escort`·`EscortMember`·`Miniboss`·`Boss`·`EventOther`) → 분열·소환(`Split`·`Summon`).
   일반은 300 에서 막힘, 이벤트는 화면 밖 먼 일반 적을 `Culled` 로 지워 자리를 냄, 분열·소환은 360 까지 같은 방법으로(기획 2.3). `Stress` 는 상한 검사를 건너뛴다(개발 옵션).
@@ -2034,7 +2047,7 @@ public struct MoveOrder { public OrderKind Kind; public Vector2 Dir; public Enti
 3. 버프 만료 정리, 지속 효과 부품 `Tick`(오라는 대상에게 2틱짜리 버프를 다시 붙인다 — 범위를 벗어나면 저절로 사라짐).
 4. 이동 지시가 `Flee` 면 `Away(주인공)` 의도만 내고 8번으로(능력 안 씀).
 5. 독점 행동이 진행 중이면 그 부품의 `Tick` 만(끝나면 `Active` 로).
-6. 아니면 능력 부품을 **슬롯 순서대로** `TryBegin` — 처음 시작한 것이 독점(기획 13.3 "표의 위쪽이 먼저"). 쿨다운은 `DamageMath.EnemyCooldown` 으로 `attack_cooldown_pct` 를 반영한다.
+6. 아니면 능력 부품을 슬롯 순서대로 `TryBegin`한다. 중간 보스는 `MinibossTactics.PickPattern`이 고른 패턴만 시도한다. 체력 문턱을 먼저 처리하고 나머지는 선호 거리와 전황을 합산한다. 후보를 검토하는 동안 쿨다운을 소비하지 않는다. 납골당의 세 보스는 개체별 `BossTactics`에 관찰한 회피·시전·물약 사용과 공격 이력을 기록한다. 소환수와 독늪은 12틱 간격으로 확인한다. 아르켄의 순서 변경은 짝지은 공격 안에서만 허용하고 지연 2타는 준비 시점에 `ActionState.Sub`에 고정한다. 피해와 그림이 같은 `RoyalStaff.Clock`을 읽는다.
 7. 독점 행동이 없으면 이동 의도: 이동 지시(`March` → `Heading`, `Follow` → `SeekPoint(대장 + 자리)`)가 있으면 그것, 없으면 위치 잡기 부품, 없으면 `SeekHero`.
 8. 이동 속도(`MoveSpeed` = 정의 × 등급 × (1 + 접두사·버프 `speed_pct` 합) × 광폭화)와 표시 상태(`Visual`, 아래)를 쓴다. 애니메이션 시계(`AnimClock`) 진행.
 
@@ -2054,7 +2067,7 @@ public struct EnemyVisual { public Rgb GlowColor; public float GlowAlpha; public
 - `EnemyThink` 8번에서 정의·등급·접두사·버프·부품이 여기에 쓴다. 렌더(WP5)는 이것만 읽고 부품 종류나 `ActionState` 를 해석하지 않는다 → 새 부품이 렌더 코드를 바꾸지 않는다.
   - 기본: 정의 `glow`·`alpha`. 등급: 정예 파랑 맥동(1.2s, 알파 0.25~0.45 — 스테이지 틱으로 계산), 우두머리 금색.
   - 겹칠 때: **접두사 발광 색 > 등급 발광 색, 맥동 주기는 등급 것**.
-  - 부품: `self_destruct` 점화 중 발광 알파 0.35↔0.9·`ForceShown`, `charge` 예고 중 붉은 `Flash`, `phase_through` 가 장애물 위(`Clearance < 0`)면 `AlphaMul` = `alpha_over`(기본 0.3, 핀드 1.0), 오라를 받는 적은 발밑 원(버프 정의의 `foot_ring`).
+  - 부품: `self_destruct` 점화 중 발광 알파 0.35↔0.9·`ForceShown`, `charge` 예고 중 붉은 `Flash`(구울은 `GhoulChargeArt`가 전신 번쩍임과 바닥 선을 눈빛으로 대체한다. 자동 회피용 선은 유지하며 도약 높이는 몸 그림에만 적용한다), `phase_through` 가 장애물 위(`Clearance < 0`)면 `AlphaMul` = `alpha_over`(기본 0.3, 핀드 1.0), 버프의 `overlay`는 수혜자에게 약한 오라로 표시한다. `overlay`가 없으면 `foot_ring`을 쓴다.
 - 맞을 때 흰 번쩍임은 WP3 가 쓰는 공통 필드 `HitFlashTime` 이고, 렌더가 `Visual` 위에 더한다. 시체에는 `CorpseSpawned` 가 그 순간의 색조·알파·발광을 복사해 간다.
 
 ### 6.7 등급·접두사 `affixes`, 버프 `buffs`
@@ -2105,7 +2118,7 @@ public struct EnemyVisual { public Rgb GlowColor; public float GlowAlpha; public
   - 새 접두사 키: `label`, `ranks`, `group`, `require_parts`, `alpha`, `light`, `chill`(→ `Enemy.HitFlags` 의 `DamageFlags.Chill`), `extra_shots`(→ `Enemy.ExtraShots`, `shoot_projectile` 이 1 + n 발을 12° 부채로).
   - 새 부품(EnemyBehavior): `spark_on_hurt`(번개 강화 — 새 계약 `IHurtHookPart`: 지난 틱 자기가 맞은 `HitLanded` 마다 다음 틱 EnemyThink 2b 가 부름, 슬롯 쿨로 간격, `EnemyShots.FireClear` 로 생성 금지 지킴),
     `life_steal`(흡혈 — `IHitModifierPart.OnHitLanded`), `teleport_ability`(순간이동 — 보스 `teleport` 동작을 클립 없는 독점 능력으로 감쌈, 거리 띠·쿨).
-    `command_aura` 에 `include_self`(오라를 우두머리 자신도 받음 — 발밑 고리가 보임).
+    `command_aura` 에 `include_self`(오라를 우두머리 자신도 받음).
   - 냉기 둔화: `DamageFlags.Chill` 이 붙은 주인공 피해가 **실제로 들어가면**(피격 무적으로 버린 요청은 아님) `Hero.ChillTime = rules.hero.chill.duration`, 그동안 이동 × `move_mul`(붐빔 둔화와 곱).
     근접은 `EnemyCtx.HitHero` 가, 적 탄은 생성 때 쏜 적의 `HitFlags` 를 `Projectile.HitFlags` 로 복사해 싣는다 — 쏜 적이 죽은 뒤(죽음 서리 고리)에도 둔화가 걸린다.
   - 버프 `armor`(저항의 오라)는 DamageResolve 가 맞는 순간 `Enemy.Armor` 에 더한다(접두사 `armor` 는 그대로 생성 때 한 번).
@@ -2139,7 +2152,7 @@ public struct EnemyVisual { public Rgb GlowColor; public float GlowAlpha; public
     { "id": "inferno", "name": "연옥불", "base_weapon": "fireball", "icon": { "sprite": "icon_inferno", "frame_border": "gold" },
       "override": { "explosion_effect": { "effect": "fx_fire_explosion", "tint": [255, 90, 40] } },
       "on_explode": [ { "type": "ground_pool", "effect": "fx_inferno_pool", "tick_damage": 10, "radius": 60, "duration": 2.0,
-                        "area_scaled": true, "duration_scaled": true } ] }
+                        "duration_scaled": true } ] }
   ]
 }
 ```
@@ -2157,7 +2170,7 @@ public struct EnemyVisual { public Rgb GlowColor; public float GlowAlpha; public
 - **`classes`**(v0.6, 기획 5.2): 이 무기를 고를 수 있는 직업 ID 목록(`DefRef<HeroClassDef>`), 비면 모든 직업. 레벨업 후보(WP3)·`--weapons`(9절)가 `World.HeroClass` 로 거른다.
   직업 전용 시작 무기만 쓴다(`"classes": ["warrior"]`). 무기 목록 자체는 직업 공통이다(기획 4.5).
 - **`requires`**(v0.6, 6.17): 헬파이어 마법 그림(`ms_*`·`ex_*`)을 쓰는 무기의 묶음. 레벨업 후보는 `requires ⊆ (스테이지 requires ∪ 직업 requires)` 인 무기만 낸다 — 그래서 후보가 PC 의 묶음 유무로 바뀌지 않는다(결정성, 6.17). MVP 무기는 모두 비어 있다.
-- `melee_arc`(E, 직업 단계 — 기획 13.2): 바라보는 방향 부채꼴(`arc`)·둘레 원(`arc` 360) 근접 피해. 레벨 표 키 `damage`·`cooldown`·`arc`·`reach`, `area_pct` 는 `reach` 에, `projectile_count` 는 휘두르는 횟수(0.15s 간격)에.
+- `melee_arc`(E, 직업 단계 — 기획 13.2): 바라보는 방향 부채꼴(`arc`)·둘레 원(`arc` 360) 근접 피해. 레벨 표 키 `damage`·`cooldown`·`arc`·`reach`, `projectile_count` 는 휘두르는 횟수(0.15s 간격)에.
   새 발사 패턴 하나(WP3 등록)와 무기 정의 둘이다. 맞음 판정은 `ISpatialQuery.Query(주인공, 몸 반경 + reach + 적 반경)` 후 각도로 거른다. 레벨 표는 직업 단계에 정한다.
 - 무기 발사 소리는 무기 정의에 두지 않는다 — 소리 연결 표 `weapons.<id>.fire`(6.15).
 
@@ -2256,7 +2269,7 @@ public struct EnemyVisual { public Rgb GlowColor; public float GlowAlpha; public
 
 - **`rules.hero`**(v0.6, 계약 변경 WP1d): `class` = 고른 직업이 없을 때 쓰는 직업(MVP·`--hero` 없음·저장 없음 → `sorcerer`, 기본 직업이어야 함 — 13.5-20), `stats` = 모든 직업의 기본 능력치(기획 4.1 표),
   `invuln_after_hit`·`crowd_slow` = 모든 직업 공통. v0.5 의 `sprites`·`radius`·`start_weapons` 는 직업 정의로 옮겼다(6.16). 능력치 = `rules.hero.stats` 를 직업 `stats` 가 키별로 **덮어쓰고**, 그 위에 직업 특성·패시브를 **더한다**(기획 4.1 규칙).
-  v0.8: 그 위에 짐의 `Mods`(판 끝까지 — `단련`·성소 대가)를 더한다. 새 능력치 키 `max_hp_pct`(`StatKey.MaxHpPct` — 매혹의 성소 −10%, 최대 체력 = (기본 + 더하기) × (1 + 합), 지금 체력도 같은 비율로).
+  v0.8: 그 위에 짐의 `Mods`(판 끝까지 — `단련`·성소 대가)를 더한다. 새 능력치 키 `max_hp_pct`(`StatKey.MaxHpPct` — 피의 서약 −10%, 최대 체력 = (기본 + 더하기) × (1 + 합), 지금 체력도 같은 비율로).
 - **v0.8 계약**(WP1f, 기획 v0.8.1 4.4·11.4): `HeroRulesDef.Belt`(`BeltRulesDef` — `slots`·`threshold`·`cooldown`, 셋 다 `required`, 없으면 허리띠 없음), `LevelUpRulesDef.Temper`(채움 카드 ID — `fillers` 안에 있어야 함, 13.5-1),
   `FillerCardDef.Stats`(`StatKey` → 더함, 짐 `Mods` 에 쌓임). `filler_gold`(금화 주머니)는 데이터에서 빠진다 — MVP 에 금화를 쓸 곳이 없다(기획 v0.8.1 26). 무기·패시브 칸의 그릇은 `WeaponSlots`·`PassiveSlots.SlotCount` 4 → **6**(열린 칸은 `Hero.WeaponSlotsOpen`·`PassiveSlotsOpen`, 짐이 넘김).
   `ChestItemKind.Gold` → **`Temper`**(정예 상자의 빈 강화 = `단련`, 기획 v0.8.1 11.1).
@@ -2631,7 +2644,7 @@ v0.7(사용자 결정 R, 기획 2.5·13.1): 스테이지 정의 하나가 **액�
   마지막 방(8번) 정리가 판의 끝이다(3.5). 단계 2 에서 전체 판으로 바꾸며 지운다. v0.7.1: 여섯 줄에 `number` 를 기획 번호(1·2·3·4·6·8)로 적는다 — 화면·로그·`--room`·씨앗·깊이가 모두 기획 번호라
   단계 1 은 `대성당 6 / 8` 처럼 보이고(빠진 번호는 건너뜀), 단계 1 의 `--room 1:6` 과 단계 2 의 `--room 1:6` 이 같은 t 의 방, 단계 1 끝은 `depth=1:8` 이다(v0.7 의 "배열 순서" `[해석]` 을 없앰).
 - `elite_chance`(v0.7 계약 변경 — `every` 를 없애고 `at` 을 더함, `at` 기본 0:30): 정예 무리 판정은 **t 시작 ≥ `from` 인 일반 방마다 방 시계 `at` 에 한 번**(기획 2.3). 정예·보스 방에서는 하지 않는다.
-- (v0.5.3, 기획 v0.6.2 9.4·10.3·10.4 — v0.7: 방으로) 중간 보스는 액트 1 이 정예 방 5 로트피스트·7 블랙애시, 액트 2 가 3 데스스핏·6 스틸메이스·9 슬러지 남작이다. `miniboss` 이벤트는 그 정예 방 t 시작(5:00 등)에 두고 방 시계 0:03 에 입장한다.
+- (v0.5.3, 기획 v0.6.2 9.4·10.3·10.4 — v0.7: 방으로) 중간 보스는 액트 1 이 정예 방 5 모르덴·7 이셀라, 액트 2 가 3 데스스핏·6 스틸메이스·9 슬러지 남작이다. `miniboss` 이벤트는 그 정예 방 t 시작(5:00 등)에 두고 방 시계 0:03 에 입장한다.
   정예 방이 따로라 v0.6 의 "앞 중간 보스가 살아 있어도 다음이 제 시각에 나옴"(겹침)은 생기지 않는다(기획 9.4). 정예 방이 쓰는 구간(t 시작 ~ `to` 직전 — v0.7.1)은 앞 구간보다 줄인 값이고, 이 리듬은 검증 13.5-18(6.14)이 경고로 지킨다.
   위 예는 이벤트 일부만 보인다 — 전체 값은 기획 10.3·10.4 표가 정본이다.
 - **이벤트는 방으로 옮겨진다**(v0.7, 3.6 `RoomEvents`): 시각 `at` 은 t 이고, 그 t 가 든 방의 방 시계 `t − 방 t 시작`(유예 0:03 전이면 0:03)에 온다. 생존이 끝나면 남은 것은 버린다. `entry:` 는 시작 문이 들어온 문일 때만 바꾼다(`Room.RemapEntry`·`RemapMarch`, v0.8.1 — 시작 문은 맞은편, 행진 목표 문은 들어온 문 ↔ 맞은편만 맞바꿈. v0.7.1 의 서로 바꾸기는 없앰, 3.6 결정 5).
@@ -2649,7 +2662,8 @@ v0.7(사용자 결정 R, 기획 2.5·13.1): 스테이지 정의 하나가 **액�
 - **조명**(계약 변경 WP1b): v0.2 의 `kind_lights`(장애물 종류별 빛)는 장애물 종류와 함께 없앴다. 대신 `lights: [{ "id", "at": 기준점 ID 또는 [tx,ty], "color", "radius", "flicker", "pulse": { "period", "amount" } }]`
   (점 빛, MVP 두 스테이지는 비어 있음 — 기획 10.3·10.4 "화로·기둥 빛 없앰"). `[tx,ty]` 는 `TileCoord` 이고 `World.Lighting` 은 로딩 때 월드 px 로 바꾼 값을 가진다(4.1 `ResolvedMap`).
   v0.7.1: 점 빛은 액트(모든 방)의 것이라, 방 맵이 둘 이상인 액트(`room_maps` 의 서로 다른 맵 수 ≥ 2 — v0.8: 또는 `mirror: true` 인 맵이 하나라도 있음)는 `at` 에 **기준점 ID 만** 쓰고 그 기준점이 액트의 모든 방 맵에 있어야 한다(13.5-23 ⑤ — 크기가 다른 맵에서 같은 `[tx,ty]` 는 엉뚱한 자리). 맵마다 다른 빛이 필요해지면 점 빛을 `MapDef` 로 옮긴다(계약 변경).
-- `unit_min_light`(선택, 기본 0 = 끔): 주인공·적·시체·획득물이 받는 빛의 하한(0~1, 기획 10.5 의 "유닛 밝기 하한"). 바닥·벽은 원작처럼 어둡게 두고 이것들만 어둠에서 읽히게 한다(7.7).
+- `unit_min_light`(선택, 기본 0 = 끔): 주인공·획득물이 받는 빛의 하한(0~1, 기획 10.5 의 "유닛 밝기 하한"). 바닥·벽·시체는 원작처럼 어둡게 두고 이것들만 어둠에서 읽히게 한다(7.7).
+- `enemy_min_light`(선택, 2026-12-22): 적이 받는 빛의 하한. 없으면 `unit_min_light` 를 따른다. `light_change` 로는 바꾸지 않는다.
   값은 기획 10.3~10.5(v0.5): 두 스테이지 모두 0.6, 어둠 스테이지 1 0.5·스테이지 2 0.6·스테이지 2 11:30 부터 0.7(상한 0.7), 주인공 빛 반경 420·400(380~480 안 — v0.5.1: 기획 v0.6.1 이 스테이지 2 를 380 → 400).
   `light_change` 의 경로에도 들어간다. v0.5: 하한은 **그리는 대상**(안개 알파 > 0 — 시야 안, 또는 늘 보이는 보스·닿은 적)에만 쓴다(7.7·7.10, 기획 10.5).
 - **`hero_light.radius` = 시야 반경**(v0.5, 기획 10.7): `VisibilityField.Radius` 는 틱마다 `World.Lighting.HeroLightRadius` 를 읽는다(4.11). 시야 반경을 따로 적는 칸은 없다.
@@ -2712,8 +2726,8 @@ v0.7(사용자 결정 R, 기획 2.5·13.1): 스테이지 정의 하나가 **액�
 | `mud_man` | `set_fat` · `blue`, ×1.15 | 패턴 `melee_slam` + 예고(6.5) | — |
 | `fire_clan` | `set_goatmace` · `red` + 발광 | `charge`, `spawn_group [5,7]` | — |
 | `corpse_spawn` | `set_zombie` · `grey`, ×0.65 | `chase_melee`(분열로만) | — |
-| `rotfeast` / `steelmace` | `set_zombie` · `eth` ×1.6 / `set_goatmace` · `bhsm` ×1.4 + 붉은 발광 | 중간 보스 패턴(기획 v0.3 의 썩은 거인·타락한 기사 대장 그대로). 로트피스트 독 웅덩이는 `ground_hazard(trigger: cooldown)` | — |
-| `blackash` (v0.5.3) | `set_skelbow` · `bashtb` ×1.5 + 발광 | `kite` + 패턴 4(`summon` ×2·`telegraphed_blast`·`projectile_spread(pj_fire_arrow)`, 뒤 둘 `clear_sight`) — 6.5 | (`clear_sight` 조건, WP4) |
+| `rotfeast` / `steelmace` | `set_rotfeast_remaster` ×1.6 + `MordenBody` 온몸 시트 / `set_goatmace` · `bhsm` ×1.4 + 붉은 발광 | 중간 보스 패턴(기획 v0.3 의 썩은 거인·타락한 기사 대장 그대로). 모르덴은 2026-12-25에 온몸 그림과 패턴을 새로 만들었다(아래 "모르덴의 몸") | — |
+| `blackash` | `set_blackash_remaster` ×1.5 + `IsellaBody` 온몸 시트 + 발광 | `kite` + 1페이즈 패턴 8, 2페이즈 7(기획 9.4). 2026-12-25에 온몸 그림과 패턴을 새로 만들었다(아래 "이셀라의 몸") | `CinderDrop`·`CinderSnipe`, `points.line`·`stagger` |
 | `deathspit` (v0.5.3) | `set_acid` · `bfds` ×1.5 | `ground_hazard(trigger: cooldown)` + 패턴 `projectile_spread(pj_acid)` 둘(사방 / 부채 `clear_sight`) | — |
 | `baron_sludge` (v0.5.3) | `set_fat` · `bsm` ×1.5 | 패턴 `summon(mud_man)`·`melee_slam` + 예고, `split_on_death(mud_man)` | — |
 | `skeleton_king` / `butcher` | `set_sking` · `genrl` / `set_fatc` · `genrl` ×1.3 | 보스 패턴·페이즈(6.5) | — |
@@ -2727,14 +2741,14 @@ v0.7(사용자 결정 R, 기획 2.5·13.1): 스테이지 정의 하나가 **액�
   고유 셋(호크 데몬·디파일러·나크룰)은 diabdat 의 `monsters\monsters\genrl.trn` 을 변종으로 단다(표 항목은 `bundle: hellfire` 인데 TRN 경로만 diabdat — 찾는 순서 1.4 가 그대로 찾는다).
   기본 스테이지에 넣으면 13.5-20 오류다. 헬파이어 몬스터와 원작 투사체(`ms_*`·`ex_*`)의 연결은 아직 확인하지 않았다 — 그 스테이지를 만들 때 원본으로 본다.
 - **중간 보스 늘리기의 비용**(v0.5.3, 기획 9.4 "고르는 기준" ②): 그림 묶음이 그 스테이지 목록에 이미 있는 원작 고유 몬스터면 "가져오기 표 `variants` 한 칸(고유 TRN `monsters\monsters\<이름>.trn`) + 그림 묶음 `variants` 한 칸 + 정의 1개 + `miniboss` 이벤트 한 줄 + 그 구간 줄임" 이다.
-  쓰는 클립이 그 묶음 정의에 아직 없으면(블랙애시·데스스핏의 `special`) 클립 한 줄과 소리 연결 `special` 한 줄이 더 든다(WP5·WP8).
+  쓰는 클립이 그 묶음 정의에 아직 없으면(이셀라·데스스핏의 `special`) 클립 한 줄과 소리 연결 `special` 한 줄이 더 든다(WP5·WP8).
 
 **"새 적 = JSON 1개" 를 자동으로 확인하는 시험** (WP4, 10.1 `Enemies`)
 
 - **적 정의 전수 연기 시험**(`Theory`, 실제 `Data/` 의 생성 가능한(`abstract` 아님) 적 전부 + `Fixtures/variants/`): 빈 맵에 무적 주인공과 150px 떨어뜨려 하나 생성 →
   10초(600틱) 동안 예외·NaN 없음 → 근접형은 주인공 쪽으로 움직였거나 피해 요청을 냈고, 원거리형은 거리 띠 안에서 투사체를 냈음 → HP 0 으로 만들면 죽음 훅이 돌고 저장소에서 빠지고 보석 1개.
   보스·중간 보스는 패턴 하나 이상이 실행됐는지를 본다. **새 적을 데이터에 넣으면 이 시험이 저절로 늘어난다.** 그림이 없어도 돈다(그림은 정의 값만 쓴다).
-  v0.5.3: 빈 맵은 시야가 꺼진 시험 월드(`Enabled = false` — 질의 늘 참, 4.11)라 `clear_sight` 패턴도 돈다(블랙애시는 150px 에서 띠 220 까지 물러난 뒤 부채를 쏜다).
+  v0.5.3: 빈 맵은 시야가 꺼진 시험 월드(`Enabled = false` — 질의 늘 참, 4.11)라 `clear_sight` 패턴도 돈다(이셀라는 150px 에서 띠 220 까지 물러난 뒤 부채를 쏜다).
 - **코드 없는 변형 증거**: `tests/…/Fixtures/variants/ash_skeleton.json`(`extends: skeleton` + 색조 + `behaviors_add: [ground_hazard on_death]` + `behaviors_patch`)을 위 시험에 넣는다.
   이 파일을 바꾸면서 C# 을 고쳐야 했다면 구조가 깨진 것이다.
 - `--preview enemies` 는 배치를 고정한다(9절): 적 정의마다 한 행(ID·변종, 방향 0·고정 프레임으로 걷기/공격/특수/죽음 칸 + 8방향을 도는 칸) → 같은 시각 캡처가 늘 같은 그림이라 정의를 고친 전후를 나란히 비교할 수 있다.
@@ -2772,7 +2786,7 @@ v0.7(사용자 결정 R, 기획 2.5·13.1): 스테이지 정의 하나가 **액�
 | 추가(오류) | `extends` 순환·없는 부모, `abstract` 정의를 생성에 씀, 부품 `(종류, type)` 미등록, 부품 매개변수 검사, `*_patch` 의 없는 id, 클립·이벤트 프레임 범위, 큰 피해 패턴의 예고 필수(13.5-13), 참조 쪽 덮어쓰기는 색조·크기만, 부품 슬롯 > 12, 여러 틱 동작이 `actions` 마지막이 아님, `rules` 하위 키 중복, atlas 그림에 `sheet`·`color_key`·`slack` 속성, 쓰는 클립(`special`·`cast_*`)이 그림 묶음에 없음, `tilesets`·`maps` 에 `extends`·`*_add`·`*_patch` | Data + 부품 |
 | 추가(경고) | flow 유닛 반경 > 26, 명시한 `radius` 가 `round(base_radius × scale)` 와 2 넘게 다름, 크기 범위(13.5-14), 사거리가 몸 반경 합 + `melee_reach_over_contact` 를 넘는 단일 대상 근접(6.5), **생성 가능한 적인데 어느 스테이지에서도 나오지 않음**, **같은 스테이지에 나오는 두 적이 같은 그림 묶음 + 같은 변종이고 색조 거리(RGB 유클리드) < 60, 크기 차 < 0.15, 알파·발광도 같음**, 소리 연결이 없는 그림 묶음을 쓰는 생성 가능한 적(소리 없는 적, WP8), **13.5-17 `include_bosses: true` 인 오라·함성·범위 버프**(v0.5.1 — MVP 데이터에는 없어야 함, 결정 C. WP4 매개변수 검사) | Data + 부품 |
 
-- 13.5-15 의 "`kite` 를 가진 적" 은 등급과 상관없다 — v0.5.3 에 스테이지 1 블랙애시(`kite` 최대 320 + 60 = 380 ≤ 420)가 든다. 13.5-13 예고 검사는 새 중간 보스의 불비(18, 예고 0.8s)·진흙 강타(반경 75 피해 26, 0.6s)도 본다.
+- 13.5-15 의 "`kite` 를 가진 적" 은 등급과 상관없다 — v0.5.3 에 스테이지 1 이셀라(`kite` 최대 320 + 60 = 380 ≤ 420)가 든다. 13.5-13 예고 검사는 새 중간 보스의 불비(18, 예고 0.8s)·진흙 강타(반경 75 피해 26, 0.6s)도 본다.
 - 구별 경고는 변종이 다르면 구별되는 것으로 본다(원작 TRN 은 색이 크게 다르다 — 기획 8.2). 기준값(60·0.15)은 설계 제안이고 최종 판정은 `--preview enemies` 캡처를 사람이 본다.
 - v0.2 에서 "그림이 있을 때만" 이던 기하 검사(13.5-4~6)는 v0.3 에서 **늘 돈다**(충돌을 저장소 데이터로 만들므로, 4.2). 기획 13.5-4 의 "다각형이 없으면 건너뜀" 은 필요 없어졌다. `[해석]`
 - (v0.6) **갇힌 바닥 칸**의 기준을 "반경 14 로 설 수 있는 칸" 이 아니라 "**주인공 몸이 걸칠 수 있는 바닥 칸**" 으로 둔 이유: 벽 두 겹 사이 하위 1칸 띠는 폭이 약 28.6px 라 띠 가운데 clearance 가 14 를 겨우 넘거나 못 넘는다 —
@@ -2813,8 +2827,10 @@ public static class StageReach
     { "id": "snd_wallloop",    "files": ["d1/sound/sfx/misc/wallloop.wav"], "category": "ambient", "loop": true }
   ],
   "music": [
-    { "id": "mus_title",     "file": "d1/sound/music/dintro.wav" },
-    { "id": "mus_cathedral", "file": "d1/sound/music/dlvla.wav" },
+    { "id": "mus_title",     "file": "own/sound/ossuary_title.wav" },
+    { "id": "mus_cathedral", "file": "own/sound/ossuary_cathedral.wav" },
+    { "id": "mus_morden",    "file": "own/sound/ossuary_morden.wav" },
+    { "id": "mus_isella",    "file": "own/sound/ossuary_isella.wav" },
     { "id": "mus_catacombs", "file": "d1/sound/music/dlvlb.wav" },
     // (헬파이어 스테이지 단계 예, v0.6) 묶음이 없으면 fallback 곡
     { "id": "mus_crypt", "file": "d1/sound/music/dlvlf.wav", "requires": ["hfmusic"], "fallback": "mus_cathedral" }
@@ -2829,15 +2845,18 @@ public static class StageReach
     "effects":      { "fx_fire_explosion": "snd_firimp", "fx_bolt_hit": "snd_elecimp", "fx_acid_pool": "snd_puddle" },
     "hazard_loops": { "fx_hellfire_pool": "snd_wallloop" },
     "sprite_sets":  { "set_zombie": { "attack": "snd_zombie_attack", "hit": "snd_zombie_hit", "death": "snd_zombie_death", "special": "snd_zombie_special" } },
-    "enemies":      { "skeleton_king": { "voice": "snd_sking_voice" }, "butcher": { "voice": "snd_butcher_voice" } },
-    "pickups":      { "gold": { "collect": "snd_gold" }, "healing_potion": { "collect": "snd_invpot", "drop": "snd_flippot" } },
+    "enemies":      { "skeleton_king": { "voice": "snd_arken_arrival", "phase_voice": "snd_arken_phase" } },
+    // 체력·마나·회복 물약과 방 보상 엘릭서는 생성 시 코르크 소리, 낙하 시 물소리, 착지 시 유리병 소리를 공유한다. 먼저 주우면 남은 단계는 생략한다.
+    "pickups":      { "gold": { "collect": "snd_gold" },
+                      "healing_potion": { "collect": "snd_invpot", "drop": "snd_flippot", "fall": "snd_potion_fall", "land": "snd_potion_land" },
+                      "obj_tome": { "drop": "snd_tome_rise", "land": "snd_tome_land" } },
     "hero":         { "sorcerer": { "hurt": "snd_hero_hurt", "death": "snd_hero_death" } },     // v0.6: 키 = 직업 ID(6.16)
     "ui":           { "menu_move": "snd_titlemov", "menu_select": "snd_titlslct", "level_up": "snd_magic", "chest_open": "snd_chest", "elite_pack": "snd_magic1",
-                      "door_open": "snd_dooropen", "potion_drink": "snd_invpot" },   // v0.7: 출구 문 열림(sfx\items\dooropen.wav — 원작 문 소리, 기획 12.7). v0.9(WP1g): room_clear 는 걸지 않는다(기획 12.7 v0.8 — 방 정리는 소리 없이), belt_potion → potion_drink
+                      "door_open": "snd_dooropen", "potion_drink": "snd_drink" },   // v0.7: 출구 문 열림(sfx\items\dooropen.wav — 원작 문 소리, 기획 12.7). v0.9(WP1g): room_clear 는 걸지 않는다(기획 12.7 v0.8 — 방 정리는 소리 없이), belt_potion → potion_drink
     "rewards":      { "reward_tome": { "collect": "snd_invbook", "open": "snd_readbook" }, "reward_chest": { "collect": "snd_chest" },
                       "reward_potion": { "collect": "snd_invpot" }, "shrine_enchanted": { "collect": "snd_magic" }, "shrine_fascinating": { "collect": "snd_magic", "open": "snd_magic" },
                       "shrine_gloomy": { "collect": "snd_magic" } },   // v0.7: 키 = 보상 ID(6.18). open = 보상 창이 열릴 때. v0.8: 성소 셋(reward_shrine 없앰), ui.belt_potion = 허리띠 저절로 마심(CueKind.BeltPotion)
-    "music":        { "title": "mus_title", "stage_cathedral": "mus_cathedral", "stage_catacombs": "mus_catacombs" }
+    "music":        { "title": "mus_title", "stage_cathedral": "mus_cathedral", "stage_catacombs": "mus_catacombs", "morden_battle": "mus_morden", "isella_battle": "mus_isella", "arken_arrival": "mus_arken_battle", "arken_phase": "mus_arken_ruin" }
   }
 }
 
@@ -2847,19 +2866,21 @@ public static class StageReach
     "voices": 24, "same_sound": 3, "min_interval": 0.05, "monster_hit_interval": 0.08,
     "monster_death": { "voices": 4, "same_kind_interval": 0.1 },
     "offscreen_margin": 100, "pan": 0.5,
-    "defaults": { "master": 0.8, "sfx": 0.8, "music": 0.6 },
+    "defaults": { "master": 0.8, "sfx": 0.8, "music": 0.6, "voice": 0.8 },
     "music_fade": 0.5, "voice_duck": { "to": 0.5, "time": 2.0 }, "pause_music": 0.5,
+    "mix": { "ceiling": 0.7, "max_cut": 9, "release": 0.3, "music_yield": 0.35, "loop_fade": 0.12 },   // 2026-12-22, 7.9 "합 조절"
+    "reverb": { "level": 0.3, "decay": 1.4, "high_decay": 0.6 },   // 2026-12-22, 7.9 "방 잔향"
     "categories": [
-      { "id": "boss_voice",  "volume": 1.0, "offscreen": true },
-      { "id": "hero",        "volume": 1.0, "offscreen": true },
-      { "id": "ui",          "volume": 0.7, "offscreen": true },
-      { "id": "boss",        "volume": 0.8, "offscreen": true },
-      { "id": "weapon_fire", "volume": 0.6, "offscreen": true },
-      { "id": "weapon_hit",  "volume": 0.5, "offscreen": false },
-      { "id": "monster",     "volume": 0.5, "offscreen": false },
-      { "id": "monster_hit", "volume": 0.5, "offscreen": false },
-      { "id": "pickup",      "volume": 0.4, "offscreen": true },
-      { "id": "ambient",     "volume": 0.6, "offscreen": true } ] } }
+      { "id": "boss_voice",  "volume": 1.0, "yield": 0.0, "send": 0.0,  "offscreen": true },
+      { "id": "hero",        "volume": 1.0, "yield": 0.2, "send": 0.35, "offscreen": true },
+      { "id": "ui",          "volume": 0.7, "yield": 0.2, "send": 0.0,  "offscreen": true },
+      { "id": "boss",        "volume": 0.8, "yield": 0.4, "send": 0.6,  "offscreen": true },
+      { "id": "weapon_fire", "volume": 0.6, "yield": 0.6, "send": 0.45, "offscreen": true },
+      { "id": "weapon_hit",  "volume": 0.5, "yield": 0.8, "send": 0.6,  "offscreen": false },
+      { "id": "monster",     "volume": 0.5, "yield": 0.8, "send": 0.6,  "offscreen": false },
+      { "id": "monster_hit", "volume": 0.5, "yield": 1.0, "send": 0.5,  "offscreen": false },
+      { "id": "pickup",      "volume": 0.4, "yield": 0.8, "send": 0.2,  "offscreen": true },
+      { "id": "ambient",     "volume": 0.6, "yield": 0.8, "send": 0.6,  "offscreen": true } ] } }
 }
 ```
 
@@ -2868,13 +2889,13 @@ public static class StageReach
   ② 소리 데이터와 연결을 WP8 하나가 맡아 무기(WP3)·적(WP4)·이펙트(WP5) 데이터 파일을 고치지 않는다(파일 소유, 11.3). 소리 단계(기획 14.1 의 2단계)가 다른 묶음을 기다리지 않는다.
   ③ 새 적은 그림 묶음이 같으면 소리도 저절로 따라온다(연결 키 = 그림 묶음). 새 그림 묶음에 소리 연결이 없으면 경고(6.14)가 잡는다.
 - `sounds[]`: `files`(여럿이면 무작위 — 게임 쪽 난수, 시뮬레이션 난수와 따로), `category`(`rules.audio.categories` 의 ID — 우선순위는 목록 순서, 앞이 높음 = 기획 12.7 순서),
-  `volume`(분류 배율에 곱함), `max_instances`(기본 `same_sound`), `min_interval`(기본 `rules.audio.min_interval`), `pitch_jitter`(± 비율), `offscreen`(분류 값 덮어쓰기), `loop`.
+  `volume`(분류 배율에 곱함), `max_instances`(기본 `same_sound`), `min_interval`(기본 `rules.audio.min_interval`), `pitch_jitter`(± 비율), `offscreen`(분류 값 덮어쓰기), `loop`, `hear_radius`(들리는 거리), `hazard_fade_out`(장판 종료 전 음량을 줄이는 시간, 초), `soften_clicks`(녹음에 박힌 짧은 '딱' 소리를 읽을 때 누름 — 7.9 `ClickSoftener`).
 - `music[]`: `file`, `loop`(기본 true). 기획 12.7 의 곡 목록. v0.6: `requires`(6.17)·`fallback`(음악 ID — `requires` 묶음이 없으면 대신 트는 곡, 기획 19.4: 지하실 → `dlvla`, 둥지 → `dlvlc`).
   음악은 그림과 달리 묶음이 없어도 그 스테이지를 끄지 않는다 — 스테이지의 `requires` 에 `hfmusic` 을 넣지 않고 음악 정의에만 둔다. 고르기는 게임 쪽(WP8 `MusicPlayer`)이라 시뮬레이션과 무관하다.
 - **주인공 소리**(v0.6, 기획 4.5·12.7): `hero` 의 키는 **직업 ID** 다(v0.5 는 객체 하나). `AudioSystem` 이 `World.HeroClass.Id` 로 고른다. 소리 정의는 직업 단계에 `snd_<직업>_hurt`·`_death`
   (전사 파일 철자 `warior69`·`wario69b`·`warior71` 섞임, 수도사 `monk69`·`69b`·`71` — `72` 없음, 기획 4.5. 번호는 들어 보고 확정 — 기획 열린 질문 29).
 - 연결 키의 대상은 그 종류의 정의 ID 다. `sprite_sets` 의 소리를 적 정의가 덮어쓰려면 `enemies.<id>.{attack,hit,death,special}`. 보스·중간 보스(정의 `rank`)가 낸 몬스터 소리는 분류를 `boss` 로 올린다(기획 12.7 "보스·중간 보스 소리").
-  v0.5.3: 새 중간 보스는 그림 묶음이 같아 소리가 저절로 따라온다. 다만 `special` 을 처음 쓰는 묶음(`set_skelbow` — 블랙애시 해골 일으키기, `set_acid` — 데스스핏 산성 분출)은 `sprite_sets.<묶음>.special` 한 줄과 그 WAV(`monsters\skelbow\sklbws*.wav`·`monsters\acid\acids*.wav`)를 가져오기 소리 표에 더한다. 중간 보스에는 등장 대사(`voice`)가 없다(기획 12.7).
+  v0.5.3: 새 중간 보스는 그림 묶음이 같아 소리가 저절로 따라온다. 다만 `special` 을 처음 쓰는 묶음(`set_skelbow` — 이셀라 해골 일으키기, `set_acid` — 데스스핏 산성 분출)은 `sprite_sets.<묶음>.special` 한 줄과 그 WAV(`monsters\skelbow\sklbws*.wav`·`monsters\acid\acids*.wav`)를 가져오기 소리 표에 더한다. 중간 보스에는 등장 대사(`voice`)가 없다(기획 12.7).
 - 파일 이름은 가져오기 출력(1.4: 원작 경로를 소문자로 `d1/sound/` 아래에 그대로)이다. 13.5-10 시험이 표와 맞춘다.
 - (v0.7, 기획 11.4·12.7) 문 보상 소리: 계약 `SoundBindingsDef.Rewards`(보상 ID → `RewardSoundsDef(Collect, Open)`), 신호 `CueKind.RewardCollected`(Subject = `RewardDef`)·`DoorsOpened`·`RoomCleared`(3.6). 13.5-10 귀속: `rewards.<id>` 줄 → 그 보상(묶음이 없으면 기본).
   새 WAV 는 `sfx\items\dooropen.wav`·`invbook.wav`·`readbook.wav` 셋(가져오기 소리 표, WP0). `chest`·`magic`·`invpot` 은 이미 있다.
@@ -2990,11 +3011,14 @@ public sealed record DisabledContent(IReadOnlyList<StageDef> Stages, IReadOnlyLi
     { "id": "reward_potion", "name": "완전 회복 물약", "kind": "belt_potions",  "object": "obj_potion", "icon": { "sprite": "obj_potion_icon" }, "belt_potions": 2 },
     { "id": "shrine_enchanted",   "name": "마법에 걸린 성소", "kind": "shrine", "object": "obj_shrine",       "icon": { "sprite": "obj_shrine_icon" },
       "shrine": { "all_weapons": 1, "random_weapon": -1 } },                                                // 모두 +1, 그중 무작위 하나는 대신 −1(Lv1 은 안 맞음, 진화 빼고)
-    { "id": "shrine_fascinating", "name": "매혹의 성소",     "kind": "shrine", "object": "obj_shrine_red",   "icon": { "sprite": "obj_shrine_red_icon" },
-      "shrine": { "pick_weapon": 2, "pick_max_level": 7, "stats": { "max_hp_pct": -0.10 } } },              // 고른 무기 +2(창 — OfferSource.Shrine), 대가 최대 체력 −10%
+    { "id": "shrine_fascinating", "name": "피의 서약", "kind": "shrine", "object": "obj_shrine_fascinating", "icon": { "sprite": "blood_oath_icon" },
+      "shrine": { "pick_weapon": 2, "pick_max_level": 7, "stats": { "max_hp_pct": -0.10 } } },              // 획득 즉시 최대 체력 −10%, 선택 창에서 주문 하나 최대 +2레벨
     { "id": "shrine_gloomy",      "name": "음산한 성소",     "kind": "shrine", "object": "obj_shrine_dark",  "icon": { "sprite": "obj_shrine_dark_icon" },
       "shrine": { "stats": { "armor": 2, "damage_pct": -0.05 } } } ] }                                      // 방어 +2, 대가 피해 −5%. 어두운 그림(색조 0.6)은 그림 정의 쪽(WP5)
-// pickups.json 에 더함: obj_tome·obj_chest·obj_potion·obj_shrine·obj_shrine_red·obj_shrine_dark = { "kind": "reward", "draw": { "sprite": … }, "magnet": false }
+// 피의 서약은 기존 보상·물체 ID를 유지한다. obj_shrine_fascinating의 floor는 전용 아틀라스 blood_oath를 쓴다.
+// 금서는 마법서처럼 튀어 올랐다가 바닥에 펼쳐진 채 남는다. 생성음과 착지음은 마법서와 같다.
+// glow.light는 전용 발광 맵 blood_oath_light를 쓴다. 빛기둥 없이 한쪽 책장에 피로 그린 성배 문양이 맥동한다.
+// 나머지 보상 물체도 kind는 reward, magnet은 false다.
 //   (원작 물체 그림 검증 전까지 exe PNG·코드 그림이 정식 대체 — 기획 v0.8.1 11.4·열린 질문 32)
 ```
 
@@ -3036,17 +3060,17 @@ public sealed record ShrineDef
   `BeltPotions` → 허리띠에 넣고 넘치는 만큼은 그 자리에서 마심(체력 전부), `Shrine` → `AllWeapons`·`RandomWeapon` 바로 적용 + `Stats` 를 짐 `Mods` 에 + ID 를 `Shrines` 에, `PickWeapon` 이 있으면 보상 대기 +1(`Source = Shrine`, 고른 무기 +`PickWeapon`). 신호 `RewardCollected`.
   v0.7 의 `LevelUp`("큰 영혼석" — 레벨업 1회)·`FullHeal`(줍는 순간 전부 회복)·`BlessingCards` 는 없앴다(기획 v0.8.1 11.4 — 레벨업 창과 같거나, 위험이 지난 뒤에 오던 것).
 - **보상 물체는 상태와 상관없이 늘 집힌다**(v0.7.1, 물약 포함 — 획득물 체력 물약의 "체력이 가득이면 안 집힘"(기획 11.1)은 `kind: reward` 에 쓰지 않는다. 쓰면 체력이 가득일 때 문이 영영 안 열린다).
-  **0장 보상**(v0.8): 줍는 순간 그 보상이 줄 카드가 0장이면(문을 연 뒤 레벨업으로 무기 칸이 차고 모두 만렙, 매혹의 성소에 Lv7 이하 무기가 없음) 대기를 만들지 않고 **`단련`**(`rules.level_up.temper`)으로 바로 처리한다 — 거르기(`RewardAvailable`)는 문을 열 때 한 번뿐이라(3.6) 그 사이 바뀐 상태를 여기서 받는다.
+  **0장 보상**(v0.8): 줍는 순간 그 보상이 줄 카드가 0장이면(문을 연 뒤 레벨업으로 무기 칸이 차고 모두 만렙, 피의 서약에 Lv7 이하 무기가 없음) 대기를 만들지 않고 **`단련`**(`rules.level_up.temper`)으로 바로 처리한다 — 거르기(`RewardAvailable`)는 문을 열 때 한 번뿐이라(3.6) 그 사이 바뀐 상태를 여기서 받는다.
   (v0.7.1 은 그 보상의 `skip` 금화 25 — 금화는 MVP 에 쓸 곳이 없다, 기획 v0.8.1 26.) 그래서 보상 창은 늘 카드 ≥ 1장으로 열리고 자동 조작이 0장 창에서 멈추지 않는다(9절).
 - **거르기** `RewardAvailable`(WP3, 문을 열 때 한 번 — 3.6): 마법서 = 줄 무기 카드 ≥ 1, 물약 = 허리띠가 차지 않음, 성소 = 짐 `Shrines` 에 없음 + (`RandomWeapon` 이면 진화 아닌 무기 ≥ 2, `PickWeapon` 이면 `PickMaxLevel` 이하 진화 아닌 무기 ≥ 1), 보물 상자 = 늘 참. v0.7 의 `skip_when_hp_at_least` 는 없앴다.
 - **보상 창 계약**(WP1e 형, WP3 구현 — `Sim/Contracts/Progression.cs`):
 
 ```csharp
-public enum OfferSource : byte { LevelUp, Tome, Shrine }      // v0.8: Shrine = 매혹의 성소의 무기 고르기 창(축복 창 아님)
+public enum OfferSource : byte { LevelUp, Tome, Shrine }      // v0.8: Shrine = 피의 서약에서 강화할 주문을 고르는 창(축복 창 아님)
 public sealed record LevelUpOffer(int Level, IReadOnlyList<LevelUpCard> Cards, int RerollsLeft, OfferSource Source = OfferSource.LevelUp);
 // IProgression 에 더함
 int PendingRewards { get; }
-LevelUpOffer RewardOffer();            // 대기 중인 마법서·매혹의 성소 창(Source = Tome·Shrine). 카드 = 무기만
+LevelUpOffer RewardOffer();            // 대기 중인 마법서·피의 서약 창(Source = Tome·Shrine). 카드 = 무기만
 void ChooseReward(int index); void RerollReward(); void SkipReward();   // 재추첨은 레벨업과 같은 수를 나눠 씀(기획 4.4). 건너뛰기 = RewardDef.Skip(체력)
 bool RewardAvailable(RewardDef reward); // 문 열기 거르기(3.6, 위 "거르기")
 int PicksLeft { get; }                 // v0.8: 빌드에 남은 칸 레벨(열린 칸마다 (최대 − 지금), 빈 칸은 최대) — 0 이면 만렙. ROOM 로그 picks_left
@@ -3204,7 +3228,7 @@ public sealed class ShopState
 **보상 물체 둘레 아이콘**(v0.9.1 V8)
 
 - `RewardDef.Drop`(`DefRef<PickupDef>?`): 물체에 닿으면 열리고 이 물체가 떨어지는 보상(보물 상자 → `pk_book` = `items\fbook`). 두 단계 상태 `RewardPickup.Stage`(`Closed` → `Dropped`) — 상자에 닿으면 `Dropped`, 책에 닿으면 받음. 책 자리 = 상자 앞 30px(`RewardSpot.Row` 의 당김 규칙).
-- 둘레 아이콘 목록은 **표시 전용 순수 함수** `RewardOsd.Icons(RewardDef, World) → IReadOnlyList<OsdIcon>`(WP3 본문, 그리기 WP5). 보물 상자의 올릴 무기는 **상자를 여는 틱**에 방 난수 `Drop` 으로 정해 `RewardPickup.Chosen` 에 둔다 — 책을 집는 틱에 다시 뽑지 않는다(보이는 것과 받는 것이 같게). 마법서 카드는 집는 순간(지금과 같음).
+- 둘레 아이콘 목록은 **표시 전용 순수 함수** `RewardOsd.Icons(RewardDef, World) → IReadOnlyList<OsdIcon>`(WP3 본문, 그리기 WP5). 보물 상자의 올릴 무기는 **상자를 여는 틱**에 방 난수 `Drop` 으로 정해 `RewardPickup.Chosen` 에 둔다 — 책을 집는 틱에 다시 뽑지 않는다(보이는 것과 받는 것이 같게). 카드 보상은 다른 획득물처럼 `floor` 그림이 바닥에 떨어지고 `PickupDef.Beam` 이 있으면 `LootLightArt`가 착지 뒤 빛기둥을 더한다(기획 75). `PickupGlowDef.Light`(약액의 빛만 구운 그림, `floor` 와 같은 칸·프레임)도 `LootLightArt`가 방의 어둠을 곱한 뒤 더한다. 보급 상자(강화 없는 두 단계 꾸러미)는 여는 틱이 아니라 **놓이는 틱**에 `ProgressionService.FillChest`가 물약 종류(`Pickup.Potions`)와 금화(`Pickup.Value`, 위험 문의 두 배 포함)를 정한다. 그림은 `PickupDef.Heaps`(금화 단계·두 병)와 `PickupDef.Bottles`(병마다 겹치는 그림, 방향 칸 = `PickupArt.BottleCell`)가 그대로 보이고, `DropReward`가 쏟아진 것에 옮기며, `CollectReward`는 다시 뽑지 않는다. 열리면 `PickupDef.Opened`(빈 상자)로 바뀐다. 정예 상자(`elite_chest`)도 같은 길을 쓴다. `Pickup.Value`(강화 횟수)가 `Heaps`에서 한 권·세 권을 고르고 책빛은 `PickupHeapDef.Light`(없으면 `Glow.Light`)가 따라간다. 한 단계 상자라 `Collect`가 받은 즉시 `Pickup.Emptied`가 되고 `GatesExit`를 내린 채 빈 상자로 남는다. `Emptied`는 다시 줍기, 방 정리 때의 보상 줄, 미니맵, 자동 조작에서 모두 빠진다. `RewardOsd`는 이름 하나만 돌려주고, 상자(`OsdIconKind.Contents`)는 이름 아래 담긴 것 한 줄(`Detail` — 물약·금화 또는 강화 횟수)을 붙인다. 카드는 집는 순간 정한다.
 
 **주인공 겉모습**(v0.9.1 V10)
 
@@ -3226,9 +3250,9 @@ public sealed class ShopState
 
 - 확인 전·실패 때는 코드 그림 대체(6.3 대체 규칙 — 단계가 그림 때문에 막히지 않는다). 아이콘이 어둡던 문제(통합 뒤 플레이)의 원인은 `IconBaker` 가 미리 곱한 색을 255 로 두 번 나눈 굽기 버그였다(`9128cc9` 에서 고침 — 불투명 칸도 바탕색 가까이 검게 구워짐). 원작 아이콘으로 바꾸면서 그 버그도 고쳤으므로 대체 아이콘을 가산으로 굽는 일은 두지 않는다(v0.9.1).
 
-### 6.20 보스 탄막·순간이동 (v0.9.4, 기획 v0.9.5 38절·9.5·9.4·8.3·3절·6절·12.1·15절 — 사용자 결정 V17~V21)
+### 6.20 보스 탄막과 주인공 회피 (v0.9.4, 기획 v0.9.5 38절·9.5·9.4·8.3·3절·6절·12.1·15절 — 사용자 결정 V17~V21)
 
-기획서가 수치·패턴 순서를 정했고(9.5 두 표, 38.1), 이 절은 그것을 담는 계약이다. 묶음 A(적 탄막)가 ①~⑪, 묶음 B(주인공 순간이동)가 ⑫~㉒ 를 구현한다. 계약 형을 바꾸는 줄에는 **계약** 을 붙였다(13.24 목록).
+기획서가 수치·패턴 순서를 정했고(9.5 두 표, 38.1), 이 절은 그것을 담는 계약이다. 묶음 A(적 탄막)가 ①~⑪, 묶음 B(주인공 이동)가 ⑫~㉒ 를 구현한다. 계약 형을 바꾸는 줄에는 **계약** 을 붙였다(13.24 목록).
 
 **A. 적 탄막**
 
@@ -3254,12 +3278,13 @@ public sealed class ShopState
 | `aim` | `hero` | `hero` 주인공 쪽 · `facing` 바라보는 쪽 · `fixed` 화면 남(0°)에서 `angle` |
 | `angle`·`offset` | 0 | 더하는 각(도). `offset` 은 "빈틈 조준"(고리16 = 11.25) 용 이름 |
 | `waves`·`interval` | 1 · 0 | 파도 수·간격(초). `waves > 1` 이면 여러 틱 동작 |
+| `delay` | 0 | 첫 파도를 늦추는 시간(초). 한 패턴의 여러 탄막을 엇갈려 낸다(여러 틱 동작). 예고 그림은 `delay` 가 0 인 탄막만 보인다 |
 | `turn` | 0 | 파도 k 에 더하는 각 = k × `turn`(나선) |
 | `reaim` | false | 참이면 파도마다 그 틱의 주인공 쪽을 기준으로(노린 연사) |
 | `range_to_hero` | null | `[a, b]` — `fan` 의 i번째 탄(왼쪽부터) 사거리 = 주인공까지 거리 × (a + (b − a) × i/(n − 1)), [40, 정의 사거리]로 자름(바닥액) |
 | `wall` | null | `shape: wall` 일 때 필수: `distance`(주인공에서 보스 쪽으로 줄까지), `width`, `spacing`, `gap`(빈 탄 수), `gap_range`(첫 빈틈 가운데 ± 범위), `gap_shift`(다음 파도 빈틈 이동 한도) |
 
-- **상태를 들고 다니지 않는다**: 파도 k(0부터)는 `ActionState.BeginTick + round(k × interval / Dt)` 틱에 나간다. `Begin` 이 파도 0 을 내고, `Tick` 은 "BeginTick 부터 지금 틱까지 나갈 차례가 된 파도" 를 낸다(한 틱에 둘 이상이면 차례로). 마지막 파도를 낸 틱에 Done.
+- **상태를 들고 다니지 않는다**: 파도 k(0부터)는 `ActionState.BeginTick + round((delay + k × interval) / Dt)` 틱에 나간다. `Begin` 이 (`delay` 가 없으면) 파도 0 을 내고, `Tick` 은 "BeginTick 부터 지금 틱까지 나갈 차례가 된 파도" 를 낸다(한 틱에 둘 이상이면 차례로). 마지막 파도를 낸 틱에 Done.
   그래서 한 패턴의 여러 `barrage` 가 같은 `ActionState` 로 **함께** 돈다(고리+나선 겹침 — ② 의 "여러 틱 동작" 규칙).
 - 기준 방향: `reaim` 이 아니면 `ActionState.Dir`(② — 이벤트 프레임에 그 틱 주인공 쪽으로 다시 씀), `reaim` 이면 그 파도 틱의 주인공 쪽. `aim: facing` 은 `Self.Facing`, `fixed` 는 각 그대로. 파도 k 의 각 = 기준 + `angle` + `offset` + k × `turn`.
 - 나오는 자리: `ring`·`fan` = 보스 발 + 방향 × 몸 반경. `wall` = 줄 가운데 C = 주인공(Begin 틱) − 기준 방향 × `distance`, 줄 방향 = 기준에 수직, 탄 j 자리 = C + 수직 × (j × spacing − width/2), 날아가는 방향 = 기준 방향(주인공 쪽).
@@ -3271,7 +3296,8 @@ public sealed class ShopState
 ② **`PatternAbility` 바뀜**(WP4 `Decorators.cs`):
 - 이벤트 프레임에서 동작을 `Begin` 하기 **전에** `action.BeginTick = Tick`, `action.Dir = DirToHero`(그 틱 주인공 쪽 — 예고 동안 주인공이 움직였으면 지금 자리를 노린다).
 - **여러 틱 동작 규칙**(6.5 "마지막에만" 을 바꿈): `barrage` 는 몇 개든 함께 돈다(Stage 1 에서 `MultiTick` 인 동작을 모두 `Tick`, 모두 Done 이면 끝). 상태를 쓰는 여러 틱 동작(`dash`·`teleport`)은 목록의 **마지막 하나**이고 그 패턴에 다른 여러 틱 동작이 없어야 한다(로딩 검사).
-- **예고 모양**(계약 — `TelegraphDef`): `{ "effect": "fx_warning_line", "time": 0.5, "shape": "line", "length": 160 }`. `shape` = `circle`(기본 — 지금처럼 보스 자리, 반경 = 첫 범위 동작 반경 또는 몸 반경 × 2) / `line`(보스 → 그 틱 주인공 쪽, 폭 = 몸 지름, 길이 = `length`(기본 160) — 마지막 동작이 `dash` 면 속도 × 시간).
+- **시뮬레이션 예고 모양**(계약 — `TelegraphDef`): `{ "effect": "fx_warning_line", "time": 0.5, "shape": "line", "length": 160 }`. `shape` = `circle`(기본 — 지금처럼 보스 자리, 반경 = 첫 범위 동작 반경 또는 몸 반경 × 2) / `line`(보스 → 그 틱 주인공 쪽, 폭 = 몸 지름, 길이 = `length`(기본 160) — 마지막 동작이 `dash` 면 속도 × 시간).
+- **보스 화면 예고** — `BossWarningArt`가 현재 패턴의 첫 파도 방향과 생성 제한을 발사 코드에서 읽는다. 빈틈 벽은 난수를 뽑기 전에 생성선만 밝힌다. 돌진은 고정 방향과 접촉 반폭으로 표시한다. 담즙(`Bile`)의 돌진·탄·원 표시는 계산만 하고 그리지 않는다(`ShownOnBody`). 이셀라의 화살과 폭발 표시도 그리지 않고, 저격의 길만 `CinderArt.Lane`이 달군다. 자리를 옮겨 다시 당길 때는 `BossWarningArt.Drawing`이 `CinderSnipe.Progress`를 읽어 첫 발과 같은 시점에 번뜩인다. 모르덴은 `RotfeastArt.TryHeave`가 준비하는 공격(`HeaveKind`)과 시각, 방향을 주고 `RotAcidArt.AddHeave`가 몸에서 그린다. 담즙 내려찍기의 담즙은 `MordenBody.Fist`가 주는 주먹 자리를 따라가고, 맨주먹 공격은 `TryHeave`가 거짓이라 아무 이펙트도 없다. 붙었을 때 세 맨손 공격 가운데 무엇을 쓸지는 `BossTactics.Fist`가 직전 공격의 시작 틱으로 정한다. 내려찍은 효과 `fx_venom_crush`는 `FxSystem.Crushes`에 남아 `RotAcidArt.AddCrush`가 실제 피해 반경으로 그린다. 부식액 셰이더를 못 읽으면 바닥 표시로 돌아간다. `Telegraph.BossWarning`이 있는 예약 폭발은 주인공 발 중심의 피격 경계까지 룬과 균열이 차오른다. 보스 순간이동에는 위험 원을 그리지 않는다.
 - **탄막 예고 필수**(13.5-13 보탬): `barrage` 가 든 패턴은 `telegraph.time ≥ rules.enemies.barrage.telegraph_min`(0.4) — 없으면 로딩 오류(투사체라도 — 기획 12.6 v0.9.5).
 
 ③ **정해진 순서 `sequence`**(계약 — `EnemyDef.Sequence`·`PhaseDef.Sequence`, 새 형 `SequenceDef`):
@@ -3282,12 +3308,59 @@ public sealed class ShopState
 
 - 정의의 `sequence` = 첫 페이즈, 페이즈의 `sequence` = 그 페이즈(페이즈 `patch` 로 물려받지 않음 — 페이즈마다 새로 적고, 없으면 그 페이즈는 순서 없음). `start` = 그 페이즈가 시작될 때(등장·전환) 첫 칸까지 쉼.
 - 순서가 가리키는 패턴 ID 는 그 페이즈의 완성 목록(`PhaseDef.Patterns`, 정의 `patterns`)에 있어야 한다. **순서 패턴은 조건 키(`cooldown`·`hp_once`·`range_band`·`clear_sight`)를 두지 않는다**(로딩 오류). 조건 키가 하나도 없는 패턴은 어느 순서엔가 들어 있어야 한다(아니면 오류 — 쉼 없이 되풀이되는 일을 막음).
-- **슬롯**: 순서 패턴은 능력 목록(`EnemyKit.Abilities`)에도 슬롯에도 들어가지 않는다. 대신 순서가 있는 페이즈의 능력 목록 **맨 뒤**에 `PatternSequence`(WP4, `IAbilityPart`) 하나가 붙고, 모든 페이즈의 시퀀서가 **슬롯 하나를 나눠 쓴다** → 해골왕 슬롯 = 내려치기 + 시퀀서 = 2(12 안).
-- `PatternSequence`: 슬롯 `Counter` = 다음 칸, `Cooldown` = 남은 쉼. `TryBegin` — 쉼 0 이면 그 칸 패턴의 `TryBegin`(조건이 없어 늘 시작) 을 부르고 참. `Tick` — 안쪽 패턴의 `Tick`(같은 슬롯·같은 `ActionState` — 안쪽 패턴은 슬롯 값을 쓰지 않음), Done 이면 `Cooldown = wait`, `Counter = (Counter + 1) % 칸 수`. `Interrupt` 는 안쪽으로 넘긴다.
-  쉼 동안은 독점 행동이 없으므로 이동(A*)·순서 밖 패턴(내려치기)이 그대로 돈다 — 기획 "내려치기는 쉬는 동안만 끼어든다". 쉼에는 `attack_cooldown_pct` 를 걸지 않는다(정해진 박자).
+- 순서 패턴은 개별 슬롯을 쓰지 않는다. `PatternSequence` 하나가 모든 페이즈에서 슬롯 하나를 공유한다. 아르켄은 내려찍기도 순서에 포함하므로 보스 슬롯은 총 하나다.
+- `Counter`는 다음 칸, `Cooldown`은 남은 대기 시간이다. `approach`가 있으면 거리와 시야를 확인하고 `Timer`로 추격 시간을 잰다. `sequence.ranged`가 있으면 0.85초 뒤 그 칸을 원거리 패턴으로 대체하고 해당 패턴의 `wait`와 `rest`를 쓴다. 없으면 2.4초 뒤 다음 칸으로 넘어간다. 완료 시 `rest`를 `Fired`에 기록해 대기 중 이동을 막는다.
+- 아르켄의 `summon`은 `replenish`를 켜서 같은 소환자의 생존 수를 병종별로 뺀 뒤 `alive_cap` 안에서 보충한다. 소환은 즉시 끝나므로 여러 틱에 걸친 돌진·순간이동·탄막 앞에 둔다. 2페이즈 전환 시 `clear_summons`로 자신이 부른 해골만 `Collapse` 처리해 새 호위대 자리를 비운다.
+- `DeathHooksSystem`은 피해로 사망한 보스의 직속 소환수를 개별 죽음 훅보다 먼저 정리한다. 피해 판정에서 결정한 `WeakPoint`를 숫자와 타격 연출에 함께 전달한다. 절단 위치는 보스가 이동해도 고정한다.
+- `OssuaryPose`는 행동 시간과 방향으로 궁수·구울의 전용 동작을 고른다. `tools/PackOssuaryActions.ps1`로 5방향 원화와 좌우 반전 3방향을 발 위치에 맞춰 묶는다. 원화·프롬프트·검수 자료는 `G:/Workspace/art-previews/DiabloDefenceRemastered/ossuary-actions-1797540102417/`에 보관한다. 전용 효과음은 `tools/make_ossuary_sounds.py`로 생성한다.
+- `-TroopsOnly`는 이 폴더의 `knife.png`와 `roll.png`로 단검 4장과 벽 충돌 5장을 방향별로 묶는다. 2배 그림의 칸은 256×256, 기준점은 (128, 200)이다. 각 방향은 대기 자세의 발 위치를 따른다. 대장 집결은 검과 방패가 바뀌지 않도록 기존 공격 그림을 집결 시간에 맞춰 재생한다. 불타는 해골과 대장의 사망 첫 장은 `origin_by_dir`로 대기 자세에 맞춘다.
+- **모르덴의 몸**(2026-12-25): `CryptSheet.Morden`(`own/bosses/morden_body.bc3`) 한 시트에 대기·걷기·모든 공격·죽음이 1/15초 간격으로 489장 × 8방향 들어 있다. 뿔이 왼쪽 어깨에만 있어 좌우 반전 없이 여덟 방향을 모두 그렸다. `MordenBody.Frame`이 행동 시계로 장을 고르고, 주먹·입·배·발의 자리는 동작 모형에서 뽑은 `MordenBodyTable`에서 읽는다. 판정(`FistBlow`·`Pounce`·`Submerge`·`Vomit`·`Dash`)과 이펙트(`RotAcidArt`)가 같은 표를 쓰므로 그림과 맞는 자리가 어긋나지 않는다. 판정은 실제로 겨눈 쪽(`drawn: false`), 이펙트는 그림의 여덟 방향(`drawn: true`)을 쓴다. 뛰어오른 높이는 그림에만 더하고 그림자·깊이·판정은 바닥에 남는다.
+  - 원화·동작 모형·프롬프트·최종 장은 `G:/Workspace/art-previews/DiabloDefenceRemastered/morden-moves-1225/`에 있다. 포장은 `tools/UnitScalePack/README.md`의 "모르덴"을 본다.
+  - 예전 모르덴의 `rotfeast_actions`, `morden_spray` 원화와 `boss_moves`의 내려치기·포식 줄, `ossuary_motion`의 앞 25자세는 게임이 더는 쓰지 않는다.
+- **이셀라의 몸**(2026-12-25): `CryptSheet.Isella`(`own/bosses/isella_body.bc3`) 한 시트에 대기부터 죽음까지 1/15초 간격으로 349장 × 8방향 들어 있다. 활은 늘 오른손, 뼈팔은 왼쪽이라 좌우 반전 없이 여덟 방향을 모두 그렸다. `IsellaBody.Frame`이 행동 시계로 장을 고른다. 시각 0은 화살이 나가는 순간이고, 내려찍기는 베인 자리가 터지는 순간이다. 활·시위·촉·칼끝·눈의 자리는 동작 모형에서 뽑은 `IsellaBodyTable`에서 읽어 화살의 출발점과 이펙트(`EnemyMagic`·`CinderArt`)가 같은 표를 쓴다. 데이터의 예고·간격·회복 시간은 모두 1/15초의 배수로 맞췄다. 연사가 다섯 발보다 많으면 `Paced`가 가운데의 당김을 되풀이한다. 뛰어오른 높이는 그림에만 더하고 그림자·깊이·판정은 바닥에 남는다.
+  - `CinderArt`(`CinderCut.fx`)가 베인 자리와 폭발, 저격의 길, 꽂힌 화살, 활에 모이는 불, 광란 뒤의 잔상을 그린다. 셰이더를 못 읽으면 입자와 바닥 표시로 돌아간다. 검기와 고리는 `BladeWaveArt`·`ShockRingArt`에 `wave.ember`를 켜서 불빛으로 그린다.
+  - 원화·동작 모형·프롬프트·최종 장은 `G:/Workspace/art-previews/DiabloDefenceRemastered/isella-moves-1225/`에 있다. 포장은 `tools/UnitScalePack/README.md`의 "이셀라"를 본다.
+  - 예전 이셀라의 `isella_bow` 원화, `boss_moves`의 도약 사격, `ossuary_motion`의 이셀라 6자세(26~31번째)는 게임이 더는 쓰지 않는다. `boss_moves.png`는 올리지도 않는다.
+- **도끼 해골의 3연타**(2026-12-25): `chase_melee`의 `combo`(`light`·`heavy` 피해 배율, `impact` 이펙트)가 있으면 한 번 휘두르는 대신 `AxeCombo`가 돈다. 이때 `cooldown`은 연타가 끝난 뒤 쉬는 시간이다. 몸은 `CryptSheet.BoneCombo`(`own/monsters/bone_combo.bc3`, 2페이지) 78장 × 5방향을 1/30초마다 넘기고 나머지 세 방향은 반전한다. 시각은 `BoneAxe` 하나이며 몸 그림, 내딛는 걸음, 소리, 날의 빛, 궤적, 충돌이 모두 여기서 나온다.
+  - `BoneAxeTable`에는 1/60초마다 쥔 손과 날의 두 귀가 화면 어디에 있고 바닥에서 얼마나 들렸는지가 있다. `BoneAxe.Touches`는 두 틱 사이를 여섯으로 나눠 손에서 날 끝까지의 일곱 점을 바닥으로 내려 주인공의 원과 견준다. 세로는 눌린 바닥이라 1.4배로 편다. 막타는 찍은 뒤 끝점만 16px로 넓다.
+  - 막타는 `Leap`(45장)에 뛰어들 자리를 한 번 정하고(`LeapTo`) 그 뒤로는 겨눈 쪽도 바뀌지 않는다. 몸이 닿으면 앞으로 더 들어가지 않는다.
+  - 감아 드는 동안(`Aiming`) 상대가 `Lost`보다 멀면 `ActionState.Sub`를 `Lowering`으로 바꾼다. 그때부터 `T`는 도끼를 내리는 그림의 시각이고, 이미 그은 궤적이 마저 사그라들도록 연타의 시각은 `DashLength`가 잇는다. 이어 붙일 장은 몸이 가장 비슷한 장이다(1타 뒤에는 64장부터 일어서고, 2타 뒤에는 든 길을 되짚어 내린다). 쿨은 도끼를 내리기 시작할 때부터 다시 센다.
+  - 궤적은 `GraveSweep.AddAxe`가 같은 표로 띠를 만든다. 쇳빛 자국은 더해 그리고, 굴절은 `GraveSweep.DrawBend`가 꼭짓점 색에 미는 방향을 담아 `Distortion`의 왜곡 지도에 더한다(`Apply`의 `more`). 굴절이 자국보다 1.5배 오래 남는다.
+  - 조각·동작 모형·최종 장은 `G:/Workspace/art-previews/DiabloDefenceRemastered/skeleton-combo-1225/`에 있다. 포장은 `tools/UnitScalePack/README.md`의 "도끼 해골의 3연타"를 본다.
+- **좀비의 공격**(2026-12-25): `chase_melee`의 `maul`이 있으면 `ZombieMaul`이 후려치기·덮치기·낚아채기를 고르고 돌린다. 이때 `cooldown`은 한 동작이 끝난 뒤 쉬는 시간이다. `flail`·`catch`·`bite`·`snatch`는 피해 배율, `crawl_hp`는 쓰러진 뒤 남는 체력의 비율, `crawl_speed`는 기는 속도, `overkill`은 다시 일어나지 못할 만큼 넘게 맞은 피해의 비율이다. 어느 동작인지는 `ActionState.Sub`(`ZombieMove`)에 있다.
+  - 몸은 `CryptSheet.Zombie`(`own/monsters/zombie_body.bc3`, 8페이지, 그래픽 메모리 약 114MB) 408장 × 5방향을 1/30초마다 넘기고 나머지 세 방향은 반전한다. 걷기와 대기는 기존 시트를 쓴다. `ZombieBody`가 장을 고르고, `ZombieBodyTable`에는 1/60초마다 나아간 거리와 두 손·오른 팔꿈치·입·가슴의 3D 자리가 있다. 걸음, 충돌, 그림이 모두 이 표를 읽는다. `ArmTouches`는 두 틱 사이를 넷으로 나눠 팔꿈치에서 손끝까지를 바닥으로 내려 주인공의 원과 견준다.
+  - `DamageResolveSystem`은 체력이 다한 적에게 `ZombieMaul.TryTopple`을 먼저 묻는다. 참이면 `Enemy.Downed`가 서고 적은 그대로 살아 있어 `EnemyKilled`·보상·시체가 생기지 않는다. 소리는 `EnemyToppled`가 죽는 소리를 그대로 낸다. 얼었거나 `shatter_kill` 무기로 다했으면 묻지 않거나 거절한다.
+  - 기는 몸의 그림은 시간이 아니라 실제로 나아간 거리(`Enemy.Haul`, 팔 한 바퀴에 40px)로 넘긴다. 팔을 당길 때만 나아가므로 짚은 손이 미끄러지지 않는다. 기던 몸이 숨지면 `CorpseSpawned`의 `PoseFrom`·`PoseTo`가 엎드린 시체의 장을 넘기고, 얼어 깨지거나 숯이 되는 연출도 그 장을 쓴다. 끌린 핏자국은 다른 바닥 자국을 밀어내지 않게 `FloorMarks.Drags`에 따로 둔다.
+  - 죽은 척하는 몸(`ZombieMaul.Feigning`)은 공포에 달아나지 않고, 포위 순서와 궁수의 퇴로 견제에서 전열로 치지 않는다.
+  - 조각·동작 모형·최종 장은 `G:/Workspace/art-previews/DiabloDefenceRemastered/zombie-maul-1225/`에 있다. 포장은 `tools/UnitScalePack/README.md`의 "좀비의 공격"을 본다.
+- **압축 그림 `.bc3`**(`BlockImage`): 그래픽 카드가 압축된 채로 읽는 DXT5 블록(알파를 미리 곱함)을 바이트 자리별로 모아 Brotli로 묶은 파일이다. 시트 정의의 파일 이름이 `.bc3`이면 `TextureStore`가 풀어서 `SurfaceFormat.Dxt5`로 올린다. 모르덴 시트는 그래픽 메모리가 617MB에서 157MB로, 저장소 파일이 275MB에서 53MB로 줄었다. 이셀라 시트는 아홉 쪽에 45MB다. 폭과 높이가 4의 배수여야 하고, 어두운 영역의 색 단계가 조금 거칠어지므로 새 시트에 쓸 때는 게임 화면에서 PNG 판과 견준다.
+- 예전 이셀라 도약 사격의 기본 원화는 4자세 × 8방향이다(지금은 쓰지 않는다). `tools/PackBossMoves.ps1`에 `G:/Workspace/art-previews/DiabloDefenceRemastered/boss-six-1797663855038/`를 `-Source`, `src/DiabloDefenceRemastered/OwnAssets/bosses/boss_moves.png`를 `-Output`으로 전달한다. 384px 칸의 발 기준점은 (192, 330)이다.
+- `tools/PackOssuaryMotion.ps1 -Source G:/Workspace/art-previews/DiabloDefenceRemastered/motion-six-1797676100109`로 중간 자세 47개를 8방향으로 묶어 `OwnAssets/monsters/ossuary_motion.png`에 저장한다. 2배 그림을 19열로 배치하며 칸 크기는 208×204, 발 기준점은 (104, 170)이다. `OssuaryMotion.First`부터 이 시트를 사용한다.
+- 기존 공격·기절 시간에 맞춰 구울 벽 충돌과 기상은 12장, 공중 도약은 5장, 해골 궁수 단검은 10장으로 재생한다. 불타는 해골은 사망 마지막 장과 이후 시체에 같은 방향별 위치 보정을 적용한다.
+- `tools/PackOssuaryCadence.ps1 -Source G:/Workspace/art-previews/DiabloDefenceRemastered/motion-rate-1797677528209`는 원화와 `registration.json`의 칸·발 기준점·배율·색상으로 `OwnAssets/monsters/ossuary_heavy.png`와 `ossuary_stride.png`를 만든다. 무덤지기 내려찍기와 투척 각 11장, 모르덴 기상 9장을 첫 시트에 넣는다. 비탄의 신부 발사 9장과 좀비 붙잡기 7장은 두 번째 시트에 넣는다. 좀비 붙잡기는 `grab_every`를 쓰는 적이 없어져 게임에는 나오지 않는다(2026-12-25). 두 시트는 16열이며 정면부터 후면까지 다섯 방향을 그리고 대각선과 측면은 발 축을 기준으로 반전한다.
+- 신부·좀비·아르켄의 이동은 기존 보행·부유 시트만 사용하고, 무덤지기는 기존 보행 5장과 그 사이를 계산한 5장(아래 `ossuary_idle`)을 쓴다. 서로 다른 원화를 매 프레임 교차하면 몸통과 발 접지가 흔들린다. 공격과 기상은 한 묶음의 자세를 순서대로 재생한다. `OssuaryCadence`는 내려찍기 7번째, 투척 8번째, 신부 발사 6번째, 좀비 붙잡기 4번째 자세를 실제 판정 시점에 맞춘다. 모르덴은 기상 9장 뒤에 대기로 돌아간다.
+- `OwnAssets/monsters/ossuary_idle`(2026-12-22, 2페이지, `tools/UnitScalePack --idle`)은 해골·방패 해골·좀비·무덤지기의 대기 각 10장과 무덤지기 걷기 10장이다. 새 원화가 아니라 기존 시트에서 계산한다. 대기는 첫 장을 발은 고정한 채 휘어 만들고, 걷기는 이웃한 두 장의 움직임을 따라 중간 자세를 만든다(`Tween`). 두 장을 맞춘 결과가 1% 넘게 어긋나면 팔다리가 겹쳐 보이므로 앞 장의 다리를 그대로 두고 몸통만 반 걸음 옮긴다(25짝 중 11짝). 공격·사망·다른 걷기는 기존 시트를 그대로 읽는다. 납골당의 그림 메모리는 약 29MB(3%) 늘었다.
+- 적의 독늪, 예고 폭발, 자폭은 피해 발생 시점에 `ProjectileLineClear`로 벽과 기둥을 검사한다. 선형 폭발은 선분 위에서 주인공과 가장 가까운 지점을 기준으로 삼는다.
+- `charge`와 `dash`는 예고 시작 때 `ActionState.DashLength`를 정하고 연속 돌진은 매번 다시 계산한다. `overrun`이 양수면 목표 거리(최대 450px)에 이 값을 더하되 기본 거리 `speed × time` 이상을 확보한다. 끝 내려찍기(`end_slam`)는 기본 거리와 예고 지점을 유지한다.
+- `DashBody.Steer`는 총 선회각 `turn_degrees`를 기본 시간의 절반에 걸쳐 쓸 수 있는 속도로 제한한다. 선회할 때마다 `DashTurnLeft`에서 사용한 각도를 뺀다. 목표가 앞쪽 시야에 없거나 길이 막히면 추적하지 않는다. 접촉 거리 안에 들거나 전체 이동 시간의 75%가 지나면 직진한다.
+- `RoyalCombo`(아르켄 3연타)는 부채꼴 대신 지팡이의 궤적으로 맞음을 잰다. `RoyalStaff`의 표에는 1/60초마다 쥔 손·구슬·끝의 3D 자리가 있고, `Touches`가 지난 틱과 이번 틱 사이를 8등분해 지나간 자루가 주인공의 원에 닿았는지 본다. 시각은 `RoyalStaff.Clock` 하나이며 판정, 몸 그림(`CryptSheet.Combo`), 3D 지팡이, 내딛는 걸음, 휘두르는 소리가 모두 여기서 나온다. 몸 그림은 처음부터 끝까지 한 장이 4틱이다. 늦춘 2타(`ActionState.Sub`)는 두 장을 되짚었다가 돌아오므로 간격이 그대로다. 예고 시간은 틱의 배수여야 한다. 날아가는 검기가 있으면(`slash`) 시작 거리는 순서표의 `approach` 그대로이고, 없으면 궤적의 날이 넉넉히 닿는 거리까지 다가간다(`RoyalCombo.StartRange`).
+- 1·2타의 궤적은 `arc_reach`(왕에게서 바닥으로 잰 px)까지 뻗은 날이 되어 함께 돈다. `RoyalStaff.Blade`가 시각과 구슬 0 → 끝 1에서 바닥 자리와 높이를 돌려주고, 날 끝은 `Trailing`만큼 늦게 지나가 휜다. 켜지는 구간은 `Slices`이고 양 끝에서 자라나고 거두어진다. 맞음(`Slashes`)은 두 틱 사이에 날이 쓸고 간 각도에 주인공이 들었는지로 재고, 벽 뒤와 머리 위는 뺀다. 1타의 날은 예고가 끝나기 직전부터 도므로 `Begin`이 지나온 구간을 마저 잰다. 지팡이에 맞은 타는 날에 다시 맞지 않는다(`ActionState.Hit`).
+  - 그림은 `BladeWaveArt`가 소유한 `RoyalArcArt`가 같은 `Blade`로 면을 만들어 그린다. 정점은 날이 지나간 뒤 흐른 시간을 갖고, `RoyalArc.fx`의 `Arc`가 결마다 다른 때에 식혀 끊는다. 벽에 막히는 거리는 휘두름마다 각도별로 한 번 재 둔다(`RoyalCombo.Open`). 소리는 `CueKind.StaffArc`다.
+  - 굴절은 `Bend`와 `BladeWave.fx`의 `SlashBend`가 `Distortion`의 왜곡 지도에 직접 더한다(`Apply`의 `more`). 지도의 채널 1은 10px이고, 열 왜곡과 충격파의 세기는 예전대로 6px 기준이라 지도에 쓸 때 바꾼다.
+- 아르켄의 검기와 균열은 `ProjectileDef.Wave`(`WaveDef`: 반폭 `width`, 휨 `bow`, 두께 `depth`, 바닥을 달리는 `ground`)가 있는 보통 투사체다. `Projectile.Pos`는 호의 가운데 앞날이고, 맞음은 `BladeWave.Touches`가 지난 틱과 이번 틱 사이에 지나간 호로 잰다. 폭을 13갈래로 나눠 떠날 때 갈래마다 벽까지의 거리(`WaveLanes`)를 재 두므로 기둥에 걸린 폭만 끊긴다. 벽은 여기서만 검사하고 `blocked_by_obstacles`는 끈다. 1·2타는 `RoyalStaff.Cuts`(구슬이 정면을 지나는 틱), 3타는 `Lands`에 떠난다. `ActionState.Target`이 이번 타의 검기를 가리켜 지팡이와 검기가 같은 타에 두 번 때리지 않는다. 그림은 `BladeWaveArt`와 `BladeWave.fx`가 같은 호를 읽어 그린다. 날은 구슬 높이에서 떠나 낮아지고(`Slash`, 바닥에 비친 빛은 `Cast`), 균열은 투사체가 사라진 뒤에도 2.7초까지 남는다(`Rift`, 먼지는 `Plume`, 돌은 `MeteorDebris.AddRift`). 자동 조작은 `BladeWave.Approaches`로 닿을 때와 비킬 쪽을 안다.
+- 3타의 파장은 `WaveDef.Ring`인 같은 투사체이고 `BladeWave`의 `Launch`·`Touches`·`Approaches`가 `ShockRing`으로 넘긴다. 투사체는 화면 가로로 날아 이동 거리가 곧 바닥 반지름이 된다. 떠날 때 96방향의 벽 거리를 `WaveLanes`에 재 두고, 맞음은 두 틱 사이에 지나간 물마루의 두께(`depth`)로만 재므로 안쪽은 안전하다. 밀리는 방향은 `BladeWave.Push`가 중심에서 바깥으로 준다. 균열과 파장의 차례는 `BossTactics.RingFinisher`가 페이즈별로 세고, 3타를 젖히기 시작할 때 정해 `ActionState.Sub`에 둔다(`RoyalCombo.Rings`). 전조와 판정이 같은 값을 읽는다.
+  - 그림은 `BladeWaveArt`가 소유한 `ShockRingArt`가 그린다. `ShockRing.fx`의 `Heave`는 화면에 이미 그린 바닥을 석판 조각으로 나눠 물마루 높이만큼 들어 올리고 깨진 옆면을 채우며, `Dust`는 뒤따르는 낮은 먼지다. 전조에도 `Heave`를 약하게 쓴다(`Raise`). 구슬의 열은 `Gather`가 `StaffArt`에 넘기고, 잔돌은 `MeteorDebris.AddRing`이 뿌린다.
+- 아르켄 연타의 몸은 지팡이 없이 그린 5방향 × 48장(`OwnAssets/bosses/arken_combo`, 2페이지)이고 나머지 세 방향은 반전이다. 지팡이는 `StaffArt`가 `RoyalStaff.fx`로 그리는 3D 메시다. 그린 주먹의 자리(`Hand`)에 자루를 끼우고, 자루의 토막마다 몸 앞에 올지 뒤에 갈지(`Front`)를 표에서 읽는다. 휘두른 자리에는 지팡이가 지나간 면(`Trace`)이 잠깐 남는다. 3타의 구슬이 찍은 자리(`fx_staff_slam`, 절차 그림 `staff_slam`)는 `MeteorArt`가 메테오의 깨진 판·돌 파편을 불 없이 작게 써서 그린다. 바닥은 `Meteor.fx`의 `Break`, 밀려나는 먼지는 `Skirt`, 튀는 석판 조각은 `MeteorDebris.AddSlab`이고, 금과 돌은 `FxEvent.Dir`(휘두른 쪽)로 더 뻗는다. 다른 동작의 지팡이는 아직 원화에 그려져 있다. 원화·프롬프트·동작 모형은 `G:/Workspace/art-previews/DiabloDefenceRemastered/arken-combo-1224/`에 보관하고 `tools/UnitScalePack --arken-combo`로 시트와 표를 함께 만든다.
+- `Tendril.Path`는 마디마다 다른 시각에 도는 채찍 모양의 중심선이다(`Turn(time, u)`, 끝은 `Lag`만큼 늦음). 마디와 뿌리 사이의 거리는 그대로여서 닿는 범위는 예고한 반원과 같다. 벽에 막힌 뒤의 마디는 빼고 휘두르는 동안 한 번만 판정하며, 렌더러도 같은 중심선을 쓴다. 예고 외곽선은 곧게 편 `Ray`로 그린다. 독 분사는 두 `barrage`가 같은 조준점을 쓰고 예고 종료 `aim_lock_lead`초 전에 방향과 거리를 고정한다. 회전 탄막은 왕홀 예고와 실제 발사에 `Barrage.WaveAngle`을 함께 쓴다.
 
-④ **페이즈 보탬**(계약 — `PhaseDef`): `clear_projectiles`(bool) — 전환 틱에 `Owner == 자신` 인 적 투사체를 모두 지우고(`on_end` 장판 없이), 지운 자리 중 앞 `rules.enemies.barrage.clear_fx_max`(24)곳에 `FxEvent(fx_spark)`. `sequence`(③).
-  `PhaseController` 는 전환 때 시퀀서 슬롯을 지우고 `Cooldown = 새 sequence.start`. 무적은 지금 `invulnerable`(해골왕 1.5).
+④ **페이즈 보탬**(계약 — `PhaseDef`): `clear_projectiles`(bool) — 전환 틱에 `Owner == 자신` 인 적 투사체를 모두 지우고(`on_end` 장판 없이), 지운 자리 중 앞 `rules.enemies.barrage.clear_fx_max`(24)곳에 해당 탄의 `hit_effect`. `sequence`(③).
+  `PhaseController` 는 전환 때 시퀀서 슬롯을 지우고 `Cooldown = 새 sequence.start`. 무적은 지금 `invulnerable`(아르켄 1.3).
+  왕의 묘실은 아르켄의 `BossPhase` 신호를 기준으로 `RoyalHall`이 전환 경과 시간과 처치 후 감쇠를 계산한다. `RoomMesh.fx`는 왕좌의 균열을 세 패스에 함께 적용하고 바닥에 `RoyalVeins`를 입힌다. 뿌리 재질(`briar`)의 정점은 세 패스에서 함께 흔든다(`Writhe`). 사슬과 낙석도 표시 전용이다.
+  왕묘의 촉수는 `TentacleMesh`가 중심선을 따라 매 프레임 짓는 3D 관이다. 좌표는 x = 화면 오른쪽, y = 바닥을 따라 카메라 쪽, z = 위이고 단위는 월드 px이다. `RoomDepth`로 방 메시와 같은 깊이를 써서 기둥과 벽 뒤로 가려진다. 살결(`BakeSkin`)은 이어지는 512px 타일 한 장에 기울기, 살빛, 빨판 구멍을 구워 시작할 때 한 번 만든다.
+  자세는 마디의 방향으로 다룬다(`TendrilArt.Writhe`·`Bend`). 섞거나 휘어도 길이가 늘어나지 않고, 끝으로 갈수록 늦게 따라온다. 휘두르기(`Strike`)는 예고 끝 0.3초에 뿌리부터 풀려 `Tendril.Path`에 맞춰지고, 뻗은 몸에 더하는 물결은 판정 굵기를 넘지 않는다.
+  배경 촉수(`RoyalGrowth.cs`, `DrawGrowth`)는 유닛보다 먼저 색과 깊이를 그린다. 왕의 촉수(`AddKing`)는 유닛의 색·바닥 y·법선 도장 위에 앞뒤를 견줘 다시 찍고(`DrawBody`, `DrawBodyGround`, `DrawBodyNormal`) 적의 최소 밝기도 함께 받는다. `UnitOutlines`는 촉수를 몸으로 찍어(`cover`) 가려진 왕의 윤곽선이 비치지 않게 한다. 셰이더를 읽지 못하면 `BasicEffect` 단색으로 그린다.
+  왕의 촉수가 붙는 자리는 그림의 칸마다 정해 둔다. `tools/SpriteSockets`가 모든 칸에서 어깨 혹의 자리와 살색을 찾아 `OwnAssets/rigs/skeleton_king.json`에 적고, `SpriteRig`는 실제로 그린 텍스처와 원본 사각형으로 그 칸을 찾는다. `WorldRenderer`는 왕(시체 포함)의 그림과 색조를 정한 뒤 `TendrilArt.Attach`에 넘긴다. 눈(`RoyalEye`)과 끊어지는 자리도 같은 점을 쓴다. 자리표에 없는 그림이면 방향별 기본 자리로 붙는다. 그림을 바꾸거나 장을 늘리면 도구를 다시 돌린다(`SpriteSocketsTests`가 원화 해시와 장 수를 견준다).
+  촉수는 자리표의 살색 네 단계로 칠하고 왕과 같은 색조·덧빛·시체 어둡기를 받는다. 냉기가 쌓이면 몸의 서리(`RimLight.fx`)가 어깨 혹을 덮은 다음 촉수의 뿌리에서 끝으로 번진다(`RoyalGrowth.fx`의 `Frost`). 화상도 이어진다. 살은 `Burn`으로 그을고, 관의 윗면을 위로 끌어 올린 장막(`Flame`)에 몸과 같은 자리의 잡음으로 불길을 그린다. 식은 `RimLight.fx`의 `Smoulder`를 보스 값(`Flare` 0)으로 푼 것이므로 한쪽을 고치면 다른 쪽도 맞춘다. 자세는 왕의 그림이 다음 장으로 넘어갈 때와 초당 열두 번만 바꿔 2D 프레임과 박자를 맞춘다. 휘두르기와 독 분사 중에는 피할 수 있도록 매 프레임 움직인다.
 
 ⑤ **탄 판정**(계약 — `ProjectileDef.HeroHitRadius`, JSON `hero_hit_radius`, 선택): `ProjectilesSystem.HitHero` 의 맞음 = 선분-점 거리 ≤ `p.Radius + (Def.HeroHitRadius ?? hero.Radius)`. 그림·장애물·`on_end`·적 쪽 판정은 그대로. 점은 `hero.Pos`(발 — 시뮬레이션의 주인공 자리, 4.1).
   **판정 점 그리기**(WP5): `hero_hit_radius` 가 있는 적 탄이 주인공에서 120px 안에 하나라도 있으면 주인공 발 자리에 흰 점(반지름 3, α0.9)과 엷은 테(반지름 6) — "판정만 작게" 를 읽게. 시뮬레이션과 무관.
@@ -3296,9 +3369,25 @@ public sealed class ShopState
 
 ⑦ **돌진 몸통 `DashBody`**(WP4 static 도우미 — `charge`(일반 적)·`dash`(패턴 동작) 공용, 기획 8.3 V19·9.5):
 - 그림: 달리는 단계에 들어갈 때 `Anim.Play(Attack, loop: true, rate = anim_speed)`, 틱마다 `AdvanceClip`(행동 중에는 8번 `Finish` 가 클립을 돌리지 않으므로 이 도우미가 돌린다). 예고(멈춤) 단계는 지금 그대로.
-- 닿음: 틱마다 `MathX.DistanceSqToSegment(hero.Pos, self.PrevPos, self.Pos) ≤ (Contact + 4)²` 이면 한 번(`ActionState.Hit`, 돌진 하나에 한 번) — 지난 틱 이동 선분이라 빠른 돌진(440px/s = 틱 7.3px)이 주인공을 건너뛰어도 맞는다. 원인은 지금처럼 `DamageCause.Body`.
+- 돌진하는 동안 `CollisionSystem.ResolveHero`에서 주인공과 돌진하는 적 사이의 밀어내기만 생략한다. 벽과 다른 적의 충돌은 유지한다. `DashBody.Step`이 직전 이동 선분(`ActionState.From`에서 현재 위치까지)과 목표 사이의 거리가 `Contact + 4` 이내이고 사선이 트였을 때 돌진당 한 번만 `DamageCause.Charge` 피해를 요청한다.
 - `dash` 새 매개변수: `chain`(1), `chain_pause`(0.45 — 둘째부터 이만큼 서서 줄 예고), `reaim`(true — 둘째부터 그때 주인공 쪽), `tail`(선택 `{ "projectile", "every": 48, "speed", "damage", "range" }` — 지난 꼬리 자리(`ActionState.Point`)에서 `every` 이상 움직였으면 양옆 ±90° 한 발씩, 생성 금지 규칙), `end_slam`(선택 `{ "radius", "damage", "effect" }` — **마지막** 돌진의 줄 예고가 시작되는 틱에 끝 자리 = `PlacementResolver.Throw(nav, 자리, 방향, speed × time, 몸 반경)` 에 원 예고 + `BlastSpec`, 예고 시간 = 남은 줄 예고 + `time` + 0.15).
-- 상태: `ActionState.Count`(몇 번째 돌진), `ActionState.Sub`(0 줄 예고 / 1 달림), `T`, `Point`, `Hit`. 둘째부터의 줄 예고는 `TelegraphSpawn(Line)`(① 과 같은 폭·길이). 막힘(0.1s 뒤 `MoveBlockedTime > 0.05`)은 그 돌진만 끝냄.
+- `ActionState.Count`는 현재 돌진 순서, `Sub`는 줄 예고(0), 달리기(1), 회복(2), 후속타 준비(3)를 가리킨다. 둘째 돌진부터 `chain_pause` 동안 새 방향을 예고한다. 돌진이 벽에 막히면 해당 구간을 끝낸다. `stop_chain_on_block`이 켜져 있으면 남은 돌진과 후속타를 건너뛰고 바로 회복한다.
+- 모르덴의 2페이즈 `dash.splash`(`{ "projectile", "count", "speed", "damage", "range": [최소, 최대] }`)는 `swamp`와 함께만 쓴다. `Dash.Stride`(84px)마다 디딘 발이 독 장판 안이면 `SwampStep` 신호를 내고 같은 자리에서 `EnemyShots.FireClear`로 양옆에 나눠 쏜다. 방향과 거리는 보스 ID·틱의 `StableHash`로 정해 월드 난수를 쓰지 않는다. 탄이 끝나면 `ProjectileLanded`(Subject = 투사체 정의)를 내며 `FxSystem.Splats`가 자국만 그린다. 비행 높이는 `RotAcidMotion.SpatterHeight`로 계산하고 판정은 지면 좌표를 쓴다. 뿌리는 탄막 `pj_rot_shot`도 같은 자국 신호를 내며 높이만 `ShotHeight`로 따로 계산한다. 두 작은 탄은 한꺼번에 많이 떠서 점광원 대신 `RotAcid.fx`의 `Glow`로 바닥 빛만 더한다.
+- `commit_on_warning`은 여러 파도에도 쓸 수 있다. 예고에서 고정한 방향으로 남은 파도까지 쏟고 시야를 다시 묻지 않는다.
+- 모르덴의 새 부품은 `FistBlow`·`Pounce`·`Submerge`·`Vomit`·`Linger`다. `FistBlow`는 틱마다 주먹과 팔뚝이 지나간 자리를 재서 닿은 몸만 때린다. `Vomit`은 토한 틱마다 겨눈 자리를 `Enemy.VomitAims`에 남기고 `VomitPath`로 줄기의 자리와 높이를 되짚으며, 판정과 그림이 같은 길을 읽는다. `Submerge`는 잠긴 동안 `LifeState.Emerging`이라 겨눌 수 없다. `Linger`는 동작이 나간 뒤 자세를 되찾는 시간이다.
+- 이셀라의 새 부품은 `CinderDrop`·`CinderSnipe`다. 둘 다 사라진 동안 `LifeState.Emerging`이고 `WakeTick`에 깨어나 자리를 옮긴다. `CinderDrop`은 떨어지기 시작하는 틱에 표적이 선 자리를 `ActionState.Point`에 고정하고, 칼질이 아니라 그 자리가 터지는 틱에 한 번만 피해를 준다. `chain`은 잇는 횟수, `pace`는 난타의 빠르기, `finish`는 마지막에 나가는 검기다. `CinderSnipe`는 같은 패턴에서 제 앞에 적힌 동작을 자리마다 되풀이하므로 화살과 길 폭발의 수치를 따로 두지 않는다. 옮길 자리는 표적의 옆과 뒤에서 사선이 트인 곳을 찾는다.
+- `telegraphed_blast`의 `points.line`은 겨눈 쪽으로 `radius` 간격마다 지점을 놓고 벽에서 끊는다. `stagger`는 지점마다 더 늦추는 시간이다.
+- `dash.leap`이 있으면 마지막 돌진은 표적보다 그만큼 앞에서 발을 박고(`follow_up_brace`) 뛰어올라 배로 떨어진다(`follow_up_time`). `spill`은 떨어진 자리에서 밀려 나가는 독물의 고리이고 `RotAcidMotion.Spilled`를 그림과 함께 쓴다.
+- 모르덴의 2페이즈 `dash.trail`은 실제 이동 거리가 장판 지름에 닿을 때마다 `GroundHazard`를 남긴다. 돌아올 때 같은 소유자·그룹의 장판이 한 틱 간격보다 오래 남았고 중심 간 거리가 반경의 1.5배보다 가까우면 생성을 건너뛴다. `tail`과 동시에 지정할 수 없다.
+- 알(`EggClock`)은 `summon.egg`(`EggParams`)가 있을 때만 생긴다. `Summon`이 뿜는 틱·떨어지는 틱·깨기 시작하는 틱과 `WakeTick`을 정하고, `EnemyThinkSystem`이 틱을 지나며 `Emerging → Active`와 `EggLanded`·`EggHatched` 신호를 낸다. 기절·동결이면 남은 일정을 한 틱씩 민다. `WakeTick`에 `Egg`를 비우고 밀림 저항을 되돌린다. 피해로 죽은 알은 `DeathHooksSystem`이 `EggBurst`와 `CorpseSpawned.Egg`로 알린다.
+- 틈에서 나오는 새끼(`CrawlClock`)는 `royal_combo.brood`(`RiftBroodParams`)가 있을 때만 생긴다. 균열 투사체가 떠나는 틱에 `RiftBrood.Hatch`가 자리·방향·나오는 틱을 한꺼번에 정한다. 자리는 `BladeWave.Fissure`가 돌려주는 금 위이고, 벽에 끊긴 길이(`WaveLanes`) 안에서 가장 넓게 벌어진 곳(`Widest`)으로 옮긴다. 금의 모양은 `BladeWave.fx`의 `Path`와 같은 식을 C#에서 다시 계산하므로 한쪽을 바꾸면 다른 쪽도 바꾼다. `EnemyThinkSystem`이 `Emerging → Active → 움직임`을 알과 같은 방식으로 넘기고, 머리가 나오는 틱에 `LarvaSpawn` 신호를 낸다.
+  - 그림은 `Larva.fx`의 `Climb`이 걷는 몸을 등뼈를 따라 휜다. 땅속에서 곧게 올라와 입술에서 둥글게 돌고 바닥에 눕는다. 바닥 아래는 잘라 낸다. 새 자세나 메시는 없다. `BladeWaveArt`는 나오는 자리의 틈을 조금 넓히고 `MeteorDebris.AddSpill`로 잔돌을 민다.
+  - 균열은 시체보다 뒤에 그린다. 균열이 열린 뒤 그 위에 쓰러진 몸은 `BladeWaveArt.Covers`로 골라 바닥 y 버퍼에 유닛처럼 적어야 틈에 덮이지 않는다.
+- 부패 기생체의 `spit`은 `PackTactics`가 24틱 간격으로 한 마리씩 허락하고, 소환한 보스의 현재 패턴에 `barrage`가 있으면 막는다(`HostSpraying`).
+- `LarvaArt`는 `rot_larva.mesh`가 있으면 새끼와 알을 실시간 3D로 그린다. 월드 타깃을 걸기 전에 한 마리당 72×64 월드 px 칸(6×6, MSAA 4)에 그려 두고, `WorldRenderer`는 유닛 그림의 텍스처·원본·대상 사각형만 그 칸으로 바꾼다. 그래서 깊이 순서·가림 윤곽·피격 번쩍임·그림자는 스프라이트와 같은 길을 쓴다. 칸이 모자라거나 메시가 없으면 스프라이트로 그린다.
+  - 자세는 정점 자리·법선을 담은 정점 버퍼이고 `Larva.fx`가 이웃한 두 자세와 넘어오는 앞 자세를 섞는다. 뼈대는 없다. 알의 막은 뒤쪽 면을 먼저, 앞쪽 면을 나중에 반투명으로 그려 속의 새끼가 비친다.
+  - 다 쓰러진 몸과 빈 껍질은 따로 둔 시트(8×8)에 한 번 옮기고 다시 그리지 않는다. 새 판은 `World`가 바뀌거나 시각이 0.25초 넘게 되돌아갈 때만으로 본다. 보간한 시각은 한 틱 안에서 조금 뒤로 갈 수 있다.
+- 모르덴은 살아 있는 벌레가 한 번에 토하는 수보다 적으면(`Vomit.Hungry`) 복부 파열에서 한 주기가 지난 뒤부터 토하기를 먼저 고른다. 장판이 남아 있으면(`Vomit.Drying`) 분사를, 탄이 날고 있으면(`Barrage.Flying`) 토하기를 미룬다. 포식 성공 시 `DevourHasteUntil`까지 공격 클립을 쓰는 패턴의 재사용 속도만 높인다.
 - `charge` 는 매개변수를 바꾸지 않는다(데이터 그대로 — 그림·판정만 바뀜).
 
 ⑧ **`teleport` 동작**(WP4, 여러 틱, 목록의 마지막):
@@ -3315,7 +3404,7 @@ public sealed class ShopState
 
 ⑨ **규칙·데이터**(WP4 데이터): `rules/enemies.json` — `rules.enemies.barrage = { "spawn_clear": 48, "telegraph_min": 0.4, "clear_fx_max": 24 }`(계약 — `RulesDefs`), `rules.caps.enemy_projectiles` 200 → 280.
   `enemies/bosses/act1.json` — 해골왕 다시 짬(기획 9.5 두 표: `patterns` = 내려치기 + P1 순서 패턴, 페이즈 `p2`(hp_below 0.7)·`p3`(0.4) 의 `add`·`sequence`·`clear_projectiles`·무적 1.5·발광·속도 70·75, 옛 `fire_fan`·`raise` 는 지움),
-  로트피스트 `spit`·블랙애시 `volley`(패턴 차례 = 일으키기 둘 → 불비 → 연사 → 부채)·`fire_fan` 쿨 3.5·탄 `pj_ash_arrow`, 같은 파일 `projectiles` 에 새 탄 넷(기획 13.7). `stages/stage_cathedral.json` "보스 중" 40/1.2. 구울 데이터는 그대로.
+  모르덴 `spit`·이셀라 `volley`(패턴 차례 = 일으키기 둘 → 불비 → 연사 → 부채)·`fire_fan` 쿨 3.5·탄 `pj_ash_arrow`, 같은 파일 `projectiles` 에 새 탄 넷(기획 13.7). `stages/stage_cathedral.json` "보스 중" 40/1.2. 구울 데이터는 그대로.
 
 ⑩ **확인 옵션 `--boss-hp <0~1>`**(계약 — `RunOptions.BossHp` float?, 파싱 WP7 `DevOptions` 이음새): `EnemyFactory.Create` 가 정의 `rank` 가 `miniboss`·`boss` 인 적을 만들 때 `Hp = MaxHp × 값`. 첫 틱의 `PhaseController` 가 문턱대로 페이즈를 넘긴다(전환 연출 포함). 개발 옵션(저장 보호), (0, 1] 밖이면 옵션 오류.
   확인 길(게임): `--room 1:9 --boss-hp 0.69 --god --level 25 --weapons magic_missile:8,fireball:8 --autoplay --capture <임시>\p2.png --capture-at 8,14,20 --quit-after 24`(Core 시나리오는 같은 옵션을 `RunOptions` 로).
@@ -3325,55 +3414,37 @@ public sealed class ShopState
 - `BossOrbit(world)`: 방이 생존 단계이고 `rank: boss` 가 살아 있으면 거리 dist 를 [180, 280] 로 — dist < 180 이면 멀어지기, > 280 이면 다가가기(길 방향) × 0.6, 그리고 접선 × 0.4(도는 쪽 = 방 가운데 기준점에 가까워지는 쪽).
 - `Decide` 의 이동 합에 둘을 더한 뒤 정규화(지금 `Avoid`·보석·정리 쫓기·`EdgePull` 그대로). 탄·보스가 없으면 0 이라 지금 판과 같은 명령이다(기존 자동 조작 시험이 그대로 통과해야 함).
 
-**B. 주인공 순간이동**
+**B. 달리기와 회피 대시 (2026-12-13)**
 
-⑫ **명령**(계약 — `CommandButtons.Blink = 1 << 11`): 한 번짜리 버튼(프레임의 첫 틱에만, 3.2). 방향 = 같은 명령의 `Move`(길이 > 1e-3 이면 정규화) 아니면 `Hero.Facing`. 사람 입력·자동 조작·재생이 같은 길이다.
+⑫ **명령**. `CommandButtons.Sprint`(비트 21)는 Shift를 누르고 있는 동안 유지한다. `CommandButtons.Blink`(비트 11)는 Space를 누른 첫 틱에만 보낸다. 명령과 저장에 쓰이는 `blink` 이름은 유지한다.
 
-⑬ **주인공 상태**(계약 — `Hero` 공통 조각, 쓰기 WP3, 읽기 WP4 자동 조작·WP5 그리기·WP6 HUD·WP7 해시):
+⑬ **상태**. `Hero.Stamina`와 `StaminaDelay`는 잔량과 회복까지 남은 초다. `Sprinting`은 달리기 여부, `Exhausted`는 소진 후 달리기 제한이다. 대시는 `DashTime`, `DashDistance`, `BlinkDir`, `BlinkInvulnTime`으로 진행한다. 거절 시 `BlinkDeniedTick`을 기록한다.
 
-```csharp
-public int BlinkCharges;        // 지금 칸(0..최대)
-public float BlinkRecharge;     // 다음 칸까지 찬 시간(초) — 칸이 가득이면 0
-public float BlinkCast;         // 남은 시전(초), 0 = 시전 중 아님
-public Vector2 BlinkDir;        // 시전 중 방향(누른 틱에 굳음)
-public float BlinkInvulnTime;   // 도착 무적 남은 시간(초) — BeginTick 이 피격 무적과 같은 자리에서 줄임
-public int BlinkDeniedTick = int.MinValue / 2;   // 마지막 "못 함" 틱(HUD 붉은 테 0.2s)
-```
+- 방을 시작하거나 이전 방의 장비와 숙련을 복원한 뒤 `HeroBlink.Fill`이 스태미나를 채우고 회피 상태를 초기화한다.
 
-- `Reset` 은 모두 0(·`BlinkDeniedTick` 초기값). **주인공 만들기**(WP3 `HeroSetup` — 짐 `Restore`·능력치 다시 계산 뒤)가 `BlinkCharges = HeroBlink.MaxCharges(hero, rules)` — 방마다 가득(기획 3절, 짐·`RunSnapshot` 에 넣지 않음).
+⑭ **규칙**. `rules.hero.blink`에 스태미나 상한·달리기 배율·초당 소모·회복 속도·회복 대기·대시 비용·지속 시간·거리·무적 시간·최소 거리를 둔다. 수치는 기획 3절을 따른다.
 
-⑭ **규칙**(계약 — `rules.hero.blink`, WP3 `rules/hero.json`, `RulesDefs.HeroBlinkRules`): `{ "charges": 2, "recharge": 6.0, "cast": 0.15, "distance": 160, "invuln": 0.2, "min_distance": 24 }`.
-  `HeroBlink`(WP3 `Sim/Hero/HeroBlink.cs` static): `MaxCharges = charges + round(Stats[BlinkCharges])`(≥ 1), `CastTime = max(0, cast + Stats[BlinkCast])`, `RechargeTime = recharge × (1 + max(−0.5, Stats[BlinkRechargePct]))`.
-
-⑮ **능력치 키 셋**(계약 — `StatKey` 끝에 `blink_charges`·`blink_cast`·`blink_recharge_pct`, 기획 4.1): `CarriedStat` 이 `StatKey` 를 담아 **모양 지문이 바뀐다** → `RunSnapshot.CurrentFormat` 2 → **3**, `ShapeFingerprint` 새 값(옛 `run.json` 은 불일치로 버려짐 — 8.3. 액트 2 데이터가 있어 액트 1 보스 방 문 단계에서 계단 저장(`CanSuspend`)이 열리므로, 판 2 로 계단 저장을 해 둔 사용자는 그 판 하나를 잃는다. 받아들임).
-  `rules.level_up.stat_labels` 에 `blink_charges`(`순간이동 칸`)·`blink_cast`(`순간이동 시전`, unit `s`)·`blink_recharge_pct`(`순간이동 충전`, pct).
-  (2026-11-13) `blink_distance`(`순간이동 거리`) 를 끝에 더함 — `HeroBlink.Distance` = max(`min_distance`, `distance` + 값). 모양 지문이 다시 바뀌어 `CurrentFormat` 3 → **4**(판 3 계단 저장은 버려짐).
-  규칙 첫 값도 바뀜: `charges` 1·`distance` 96, 숙련 = 거리 +24 · 칸 +1 · 충전 −15% · 거리 +24 · 시전 −0.10(기획 6절).
+⑮ **능력치**. `blink_charges`는 최대 스태미나, `blink_cast`는 회복 대기 시간, `blink_recharge_pct`는 회복 속도 증가율이다. `blink_distance`와 `blink_invuln`은 대시 거리와 초반 무적 시간을 늘린다.
 
 ⑯ **패시브 레벨별 효과**(계약 — `PassiveDef.Levels`, JSON `levels`, 선택): `IReadOnlyList<IReadOnlyDictionary<StatKey, float>>`, `levels[k]` = Lv(k+1) 에 더하는 값. `HeroStats` 합산 = `per_level × L`(지금) 또는 `levels[0..L−1]` 의 합. 둘 다 적으면 오류, `levels` 길이 ≠ `max_level` 이면 오류(13.5 보탬).
-  `Build.PassiveLines`(카드 효과 줄) = `levels` 가 있으면 **다음 레벨의 항목**(`levels[L]`), 없으면 지금 규칙. 데이터: `passives.json` 에 `blink_mastery`(아이콘 `{ "sprite": "FieldRunner", "tint": [150, 190, 255] }`, `max_level` 5, `levels` 기획 6절 표) — WP3.
-  최대 칸이 늘면(Lv2) `HeroStats.Recompute` 가 늘어난 만큼 `BlinkCharges` 도 더한다(기획 6절 "얻는 순간 바로 찬다").
+  `blink_mastery`(회피 숙련) 레벨별 효과는 기획 6절을 따른다. 최대 스태미나가 늘면 `HeroStats.Recompute`가 증가량만큼 즉시 채운다.
 
-⑰ **진행**(WP3 `HeroControlSystem` — 물약 마시기 다음, 이동 의도 앞):
-1. 충전: `BlinkCharges < 최대` 면 `BlinkRecharge += Dt`, `≥ RechargeTime` 이면 칸 +1, `BlinkRecharge −= RechargeTime`(가득이면 0). 판 시간이 멈추면(창·넘김 — 판 틱이 안 돎) 같이 멈춤.
-2. `Blink` 버튼: `Outcome == Running` ∧ 살아 있음 ∧ `BlinkCast == 0` ∧ 칸 ≥ 1 ∧ `Throw` 거리 ≥ `min_distance` → 칸 −1(가득에서 썼으면 `BlinkRecharge = 0` 부터), `BlinkDir` = 방향, `BlinkCast = CastTime`. 아니면 `BlinkDeniedTick = Tick`, `CueKind.BlinkDenied`(소리 연결 없음 — 무음).
-3. 시전 중(`BlinkCast > 0`): `Intent = Hold`, `Facing = BlinkDir`, 클립 = 시전(`CastMagic`, 무기가 다른 시전 클립을 틀면 그것), `BlinkCast −= Dt` → 0 이하면 4. 시전 0 이면 누른 그 틱에 바로 4.
-4. 도착: `to = PlacementResolver.Throw(nav, Pos, BlinkDir, distance, Radius)`(4px 마다 `Clearance ≥ 몸 반경` — 벽·닫힌 문 틈·맵 끝 앞에서 멈춤, 적 몸은 막지 않음), `FxEvent(fx_blink)` 를 떠난 자리·도착 자리에, `Pos = PrevPos = to`, `Vel = 0`, `KnockbackTime = 0`, `BlinkInvulnTime = invuln`, `BlinkCast = 0`, `CueKind.Blink`. 그 틱 이동 의도는 `Hold`.
-- 닫힌 문 틈이 `Clearance` 로 막히는지는 B 가 시험으로 확인한다(막히지 않으면 문 틈 칸도 막힘으로 보는 판정을 `HeroBlink` 에 더함 — 맵 밖으로 나가지 않는 것이 기준).
+⑰ **진행**. `HeroControlSystem`에서 물약 처리 뒤 `HeroBlink.Step`이 이동 입력 또는 현재 방향을 사용한다.
+1. 대시할 공간을 `PlacementResolver.Throw`로 확인한다. 거리가 부족하거나 스태미나가 모자라거나 이미 대시 중이면 소모 없이 거절한다.
+2. 성공하면 시전과 넉백을 끊고 방향을 고정한다. 남은 거리 비율은 남은 시간 비율의 제곱이다. 매 틱 이동량을 속도로 변환해 보행과 같은 이동·충돌 처리를 거친다.
+3. `CollisionSystem`의 벽·문 처리 후 `HeroBlink.FinishMovement`가 달리기로 실제 전진한 경우에만 비용을 낸다. 대시와 달리기는 같은 스태미나를 쓰며 소모한 틱에는 회복하지 않는다.
+4. `WeaponsSystem`이 시전 시작 때 `HeroBlink.SpendForCast`로 대시 비용을 남기고 스태미나를 차감한다. 채널은 시작할 때만 낸다. 유도 주문의 발사 대상이 없으면 `SpellStaminaPaid`만큼 환불한다. 대시로 시전을 취소하면 환불하지 않는다.
 
-⑱ **도착 무적**(WP3): `DamageResolve.ToHero` — `BlinkInvulnTime > 0` 이면 피해를 버림(`IgnoreInvuln` 제외 — 피격 무적과 같은 자리, 넉백도 없음). `ProjectilesSystem.HitHero` — `BlinkInvulnTime > 0` 이면 맞음 판정을 하지 않는다(탄이 몸을 지나감, 지우지 않음). 장판·몸·폭발은 `ToHero` 에서 버려진다.
+⑱ **무적**. 대시를 시작한 틱부터 `BlinkInvulnTime` 동안 적 탄과 적 몸을 통과하며 일반 피해·넉백을 무시한다. `IgnoreInvuln`은 예외다. 마지막 한 틱 이상은 무적이 없다.
 
-⑲ **신호·소리**(계약 — `CueKind.Blink`·`BlinkDenied`): WP8 소리 연결 `ui.blink` → 새 소리 `snd_blink`(`d1/sound/sfx/misc/holybolt.wav`, 볼륨 0.7, 높낮이 흔들기 0.05 — 이미 가져온 파일, 기획 열린 질문 58). `BlinkDenied` 는 연결하지 않는다(원작 "못 함" 소리 없음 — wp4 기록).
+⑲ **신호·소리**. `CueKind.Blink`는 시작 시 한 번 `ui.blink` → `snd_blink`를 재생한다. `BlinkDenied`는 소리 없이 HUD에서 알린다.
 
-⑳ **입력·HUD**(WP6): `InputMap` — `Space` 눌림이면 `UiButtons.Confirm` 과 함께 새 `UiButtons.Blink`(Enter 는 Confirm 만). `KeyboardMouseSource.Next` — 상인 창이 열렸거나, 그 프레임 입력을 오버레이(레벨업·상자·보상·일시정지)가 먹었으면(**창을 닫은 그 프레임 포함**) `Blink` 를 넣지 않는다.
-  HUD — `Hud.TeleportReserve`(122,494)~(214,518) 안에 칸 수만큼 지름 20 원(22px 간격, 왼쪽부터): 찬 칸 밝은 파랑 + 흰 테, 충전 중인 첫 빈 칸은 위에서 시계 방향 부채꼴(`BlinkRecharge / RechargeTime`), 나머지 빈 칸 어두운 테, 왼쪽 위 `Space`, 시전 중 맥동, `BlinkDeniedTick` 뒤 0.2s 붉은 테. 코드 그림. `--preview ui` 에 2/2·1/2(반쯤)·0/3·시전 중 견본.
-  (2026-11-13 바꿈) `Hud.DrawBlinkSlot` — `TeleportReserve` = (122,490)~(150,518), 물약 칸과 같은 허리띠 칸 그림 + 아이콘 `icon_teleport`(가져오기 표 `icons.json` — `spelicon.cel` 24번).
-  충전 중이면 `UiCanvas.Sweep`(12시부터 시계 방향 각 ≥ 2π·진행인 부분을 창 픽셀 줄마다 한 번씩 채움 — 겹침 없어 반투명 가능, 옛 `Wedge` 를 대신함)으로 검은 덮개(칸 0 이면 0.7, 남으면 0.35). 최대 칸 ≥ 2 이면 오른쪽 아래 `1/2`.
+⑳ **입력·HUD**. 창이 열리면 Space는 선택 키로만 동작한다. 물약 위의 스태미나 막대에 대시 한 번에 필요한 최소량을 표시한다. 막대와 대시 칸에 마우스를 올리면 비용과 회복 규칙을 보여 준다.
 
-㉑ **그리기**(WP5): 이펙트 `fx_blink` = `{ "sprite": "miniltng", "frames": [1, 8], "frame_time": 0.03, "scale": 0.9, "tint": [170, 200, 255], "blend": "additive" }`(`effects/common.json` — 새 그림 없음). 시전 중·`BlinkInvulnTime > 0` 동안 주인공에 푸른(150,190,255) 가산 덧칠 α0.35 — 피격 무적의 반투명 깜빡임과 겹치면 덧칠만.
+㉑ **그리기와 소리**. `staff_mobility`의 8방향 달리기는 16프레임, 회피는 8프레임이다. 걷기와 달리기 사이에서 발의 위상을 유지하고 대시는 남은 시간에 맞춰 한 번 재생한다. `HeroMovementAudio`에서 발소리는 실제 이동 거리로, 숨소리는 달린 시간과 스태미나 비율로 결정한다. 대시 중에는 발소리가 나지 않는다.
 
-㉒ **자동 조작·해시**: WP4 `AutoplayPolicy.ShouldBlink`(기획 15절 — ⓐ 다가오는 탄 0.3s 안 탄 반경 + 판정 + 2, ⓑ 적 `Telegraph` Line 띠 안, ⓒ 체력 < 50% ∧ 닿은 적 ≥ 3. 시전 중 아님 ∧ 칸 ≥ 1. 방향 = ⑪ `Dodge` 합(0 이면 위협에 수직·방 가운데 쪽), `Throw` 거리 < 80 이면 반대쪽, 그래도면 쓰지 않음).
-  WP7 `StateHasher` 주인공 줄에 `BlinkCharges`·`BlinkRecharge`·`BlinkCast`·`BlinkDir`·`BlinkInvulnTime`. 같은 씨앗 두 번 = 같은 해시, `--time-scale` 무관(3.4).
+㉒ **자동 조작·해시**: WP4 `AutoplayPolicy.ShouldBlink`(기획 15절 — ⓐ 다가오는 탄 0.3s 안 탄 반경 + 판정 + 2, ⓑ 적 `Telegraph` Line 띠 안, ⓒ 체력 < 50% ∧ 닿은 적 ≥ 3. 대시·회피 무적 중이 아니고 스태미나가 충분함. 방향 = ⑪ `Dodge` 합(0 이면 위협에 수직·방 가운데 쪽), `Throw` 거리 < 80 이면 반대쪽, 그래도면 쓰지 않음).
+  `StateHasher`는 스태미나·회복 대기·달리기·소진 여부와 대시 시간·거리·방향·무적 시간을 포함한다.
 
 - **결정성**: 탄막의 난수는 `World.Rng.Ai`(벽 빈틈·순간이동 자리)뿐이고, 파도 시각은 틱 정수, 순간이동은 시뮬레이션 안이다. 소리·그리기(판정 점·덧칠)는 시뮬레이션을 읽기만 한다.
 
@@ -3406,7 +3477,8 @@ public int BlinkDeniedTick = int.MinValue / 2;   // 마지막 "못 함" 틱(HUD 
 
 - 카메라 중심 = 보간된 주인공 위치, **외곽 상자**(4.1, 스테이지 1 2560×1408)에 맞춰 자름. **따라가기 지연 없음**: 시뮬레이션의 생성 띠(화면 사각형 바깥 40~200px)와
   보이는 화면이 정확히 같아야 하고, 지연이 있으면 화면 안에서 적이 생기는 일이 생긴다. 시뮬레이션(`World.ViewRect`)과 렌더 카메라가 **같은 함수** Core `CameraMath.ViewRect(heroPos, mapSize, viewSize)` 를 쓴다.
-  맵이 마름모라 화면 모서리 쪽은 맵 밖(어둠)이 보인다 — 원작과 같다(기획 1절).
+  보스 등장과 페이즈 전환 때는 그리기 중심만 `CameraMath.BossFocus`로 각각 2.1초, 1.25초 동안 옮긴다. 배율과 생성 띠는 고정한다. 화면 흔들림 설정을 끄면 이 이동도 생략한다.
+- 납골당 원경은 `OssuaryVista`가 1~3번 방의 회랑, 4~6번 방의 석관, 7번 방 이후의 왕묘를 고른다. `HdrScene.fx`에서 법선과 발 위치가 모두 비어 있는 방 외곽에만 합성한다. 앞벽 아래는 바닥의 등각 좌표에 고정한 석벽으로 화면 끝까지 채운다. 앞벽 석재와 조명을 공유하고 모서리 양쪽의 돌층 높이를 맞춘다. 석벽 밖 원경에만 두 축에 같은 시차를 주고 방 시계에 맞춰 안개와 불빛이 변한다.
 - 그릴 때 카메라 위치를 정수 픽셀로 내린다(픽셀 그림 떨림 방지). 개체 위치도 그리기 직전에 반올림.
 - **흔들림**: 표시 이벤트 `ShakeEvent(Tick, Px, Duration)` 중 지금 남은 것 가운데 가장 센 것(기획 12.6) → ±px 정수 오프셋 = `StableHash(seed, stageTick)`(3.4, 프레임마다 뽑는 난수 아님). 설정에서 끄면 0.
 - 화면 → 월드 변환(창 좌표 → 레터박스 → 가상 960×540 → 월드)은 `RenderContext.ScreenToWorld(Point)` 하나다(WP5 구현). 마우스 이동(WP6)이 `AppServices.Render` 로 이것을 쓴다.
@@ -3417,13 +3489,13 @@ public int BlinkDeniedTick = int.MinValue / 2;   // 마지막 "못 함" 틱(HUD 
 |---|---|---|---|
 | 0 | 바닥 | 아레나 바닥 조각(7.6). 맵 밖은 비운다(검정) | 불투명 |
 | 0b | 뒷둘레 벽 | **뒤에 걸을 수 있는 칸이 하나도 없는 막힌 칸**(뒷둘레 벽 줄, 7.4)의 기둥과 그 칸들의 덧그림. 그보다 먼저, 맵 밖 뒤쪽(4.1 의 nw·ne 변 바깥)에 있는 입장 중 유닛 | 칸 줄(tx+ty) 순, 같은 줄은 tx 순 |
-| 1 | 바닥 장식 | 장판(조각 흩뿌리기 포함), 예고(원·선), 발밑 원(오라·정예·아군), 등장 연출 어두운 원 | 생성 순, 알파/가산 |
+| 1 | 바닥 장식 | 장판(조각 흩뿌리기 포함), 예고(원·선), 발밑 원(`foot_ring`), 등장 연출 어두운 원 | 생성 순, 알파/가산 |
 | 2 | 시체 | `CorpseLayer` | 오래된 순 |
 | 3 | 획득물 | 보석·금화·물약·상자(빛 기둥은 7층) | 알파 |
 | 4 | 유닛·벽 | 주인공·적·**안쪽 벽 기둥·바닥 위 조각·아치 덧그림**(7.6) | **y 정렬**(7.4), 벽 불투명(가려진 유닛은 6층 뒤 윤곽선 — 7.6, 2026-11-13), 알파(+발광은 7층에서 가산 두 번째 그리기) |
 | 5 | 앞둘레 턱 | **앞에 걸을 수 있는 칸이 하나도 없는 막힌 칸**(앞둘레 턱 줄)의 기둥·덧그림. 그다음 맵 밖 앞쪽(se·sw 변 바깥)의 입장 중 유닛 | 칸 줄 순. 주인공 가림 반투명 판정 대상(7.6) |
 | 6 | 빛·안개 | 빛 지도에 안개(보임·기억·검정)를 합친 뒤 곱하기(7.7·7.10, v0.5) | 곱하기 |
-| 7 | 발광 | 투사체, 폭발·맞음 이펙트, 장판 이펙트의 빛 부분, 보석 빛, 정예 발광·번쩍임 덧그림, **예고(원·선)의 테두리를 한 번 더** | 이펙트 정의의 `blend`(기본 보통), 주인공 투사체는 가산 한 겹 더, 적 투사체는 붉은 테(7.5), 예고 테두리는 알파 0.6 의 2px 선 |
+| 7 | 발광 | 투사체, 폭발·맞음 이펙트, 장판 이펙트의 빛 부분, 보석 빛, 정예·우두머리의 입체 오라와 피격 효과, **예고(원·선)의 테두리를 한 번 더** | 이펙트 정의의 `blend`(기본 보통), 주인공 투사체는 가산 한 겹 더, 적 투사체는 붉은 테(7.5), 이셀라 불화살과 뼈의 군주 영혼 구체는 `EnemyMagic` 전용 셰이더와 이동 광원, 예고 테두리는 알파 0.6 의 2px 선 |
 | 8 | 화면 효과 | 낮은 체력 붉은 비네트, 광폭화 맥동 | 알파 |
 | 9 | 월드 UI | 이름(정예·우두머리), 주인공 발밑 체력 막대, 보스 아래 표시, 피해 숫자 | `PresentRT` 해상도로(글자 선명) |
 | 10 | HUD·오버레이 | 8절 | `PresentRT` 해상도 |
@@ -3536,6 +3608,10 @@ v0.2 의 `ObstacleBaker`(맵 질감으로 장애물 몸체·옆면·그림자를
 
 ### 7.7 조명
 
+주인공은 `NormalWrite.fx`가 원본 픽셀의 색과 밝기로 로브·가죽·금속·지팡이 보석을 추정해 광택을 다르게 기록한다. `TiltShiftRenderer`는 가로·세로 1/4 크기의 초점 마스크에 유닛과 투사체를 표시해 화면 상하단에서도 전투 대상을 읽을 수 있게 한다.
+
+처치 원소(`CorpseSpawned.KillingElement`)는 연출에만 쓴다. 시체 사용 여부와 효과음은 기존 `DeathMark` 판정을 따른다. 빙결 파쇄는 냉기 주문과 같은 3D 얼음 조각을 쓰고, 화상으로 그을린 일반 적은 `SpriteNoShadow.fx`에서 몸과 접촉 그림자가 함께 타들어간다. 일반 화염 직격은 재만 흩날리고 번개로 죽으면 몸 안에서 0.32초 동안 방전한다.
+
 - **(2026-11-14 사용자 결정) 검은 안개 칠 끔**: `rules.sight.paint_fog: false` 면 ③ 안개 합치기를 건너뛴다 — 안 보이는 곳도 셰이더 빛의 어둠(주변 밝기)으로만 보이고 문·벽에 검은 안개가 끼지 않는다.
   시야(`VisibilityField`)·적 숨김(`FogMath.EnemyAlpha`)·공정성·미니맵은 그대로라 `f.Fog` 도 참으로 둔다. 기본값은 참(예전 그림 — 시험 월드).
 - **(2026-11-14 사용자 요청) 블룸 ⑦b**: 7층 발광 뒤·디버그 겹침·8층 화면 효과 앞에 `Rendering/BloomRenderer` 가 `WorldRT` 를 받아
@@ -3556,10 +3632,16 @@ v0.2 의 `ObstacleBaker`(맵 질감으로 장애물 몸체·옆면·그림자를
   **유닛 그림자(2026-11-13 사용자 요청 "그림자도 셰이더로 3D 효과")**: 원작 그림에 구운 그림자(색인 0 = 검정 × 알파 0.5)는 한 방향으로 고정이라 빼고 빛에서 다시 만든다.
   ① 0~5층 SpriteBatch 를 `SpriteNoShadow.fx` 로 그려 "그림 알파 < 0.7 이면서 거의 검정" 픽셀만 버린다(빛 텍스처처럼 흰색에 부드러운 알파인 그림은 그대로).
   ② 빛을 더한 직후 `LightRT` 에 `UnitShadow.fx` 로 빛을 깎는다(dest × (1 − 알파), 바닥 y 버퍼에 값이 있는 벽·유닛 픽셀은 뺌 — 그림자는 바닥에만):
-  유닛(모양 `Caster` — 주인공·맵 안 적)마다 발밑 접지 그림자(빛 텍스처, 알파 0.6, 폭 = 그림 폭 × 0.8 · 24~80px) 하나와,
-  발밑에 가장 세게 닿는 빛 2개(자기 자리 빛 제외)의 반대쪽으로 눕힌 실루엣(그림 알파 ≥ 0.7). 실루엣 꼭짓점 = 발 F + 가로 축 × (x − F.x) + 빛 반대 방향 × (F.y − y) × 길이를
+  유닛마다 발밑에 가장 세게 닿는 빛 2개(자기 자리 빛 제외)의 반대쪽으로 실루엣을 눕힌다. 주인공 등불은 별도 길이와 농도를 쓴다.
+  실루엣 꼭짓점 = 발 F + 가로 축 × (x − F.x) + 빛 반대 방향 × (F.y − y) × 길이를
   바닥 공간(세로 ×2)에서 계산해 화면으로 되돌린 기울인 사각형. 가로 축은 빛이 앞뒤면 화면 가로, 옆이면 빛과 직각 쪽(몸 두께가 남게).
-  길이 = 바닥 거리 / 빛 높이(높이 0 빛은 110px 로 봄) 0.3~1.5, 진하기 = 발밑 빛 세기(감쇠 × 밝기 × 세기) × 0.75, 상한 0.6 × 모양 알파.
+  길이 = 바닥 거리 / 빛 높이(높이 0 빛은 110px 로 봄) 0.3~1.5, 기본 진하기 = 발밑 빛 세기(감쇠 × 밝기 × 세기) × 0.75, 상한 0.6 × 모양 알파.
+  발 가까이는 진하게, 높이 있는 부위는 옅게 투영한다. 부드러운 그림자를 켜면 현재 프레임 안에서 높이에 따라 최대 4.2px까지 표본을 넓힌다. 비탄의 신부는 그림자만 기본 농도의 34%로 줄인다.
+  `NormalWrite.fx`는 적의 피부·뼈·갑옷·수의에 서로 다른 요철과 광택을 적용한다. 개체 ID와 생성 틱으로 색조와 마모도를 고정한다.
+  유닛의 큰 굴곡은 `BodySlope`가 만든다(2026-12-22). 픽셀 둘레 18px을 32번 훑어 그림의 알파가 많은 쪽을 찾고, 윤곽에서 가장 가파르고 몸 가운데로 갈수록 평평한 법선을 낸다. 미리 구운 법선 그림을 쓰지 않으므로 몬스터를 더해도 따로 할 일이 없다.
+  `LightAdd.fx`는 이 법선으로 빛마다 `UNIT_BACK` 0.3 ~ `UNIT_FRONT` 1.8배를 준다. 적 300마리(`--stress 300 --freeze-ai`)에서 프레임 시간 차이는 측정 오차 안이었다(p50 4.2~4.4ms).
+  `FxSystem`은 비탄의 신부가 지나간 위치를 21틱 동안 보관한다. `EnemyMagic.fx`에서 수의 아래 연기와 발사 전후의 골편을 그린다.
+  `SpellSurface`는 달리기·대시의 실제 이동 거리와 폭발 위치를 기록한다. `GroundFog`(2026-12-22 부터 기본 끔, 콘솔 `fog on`)는 최대 48개 흔적을 기존 안개 흐름에 합성하고 1.15초에 걸쳐 원래 밀도로 되돌린다.
   셰이더를 못 읽으면 ①·② 모두 없고 원작 구운 그림자가 그대로 보인다. 시체·획득물은 그림자를 드리우지 않는다(구운 그림자도 ① 로 빠짐).
 - `LightRT`(480×270, 월드의 절반 해상도 — 부드러운 빛, 채움 비용 ¼)를 `주변광 × (1 − 어둠)` 으로 지운다.
 - 빛마다 미리 만든 방사형 그라데이션 텍스처(코드로 생성, 256px)를 색 × 세기로 **가산**해 그린다(주인공·점 빛·폭발·지옥불). 깜빡임·맥동은 세기에.
@@ -3572,13 +3654,15 @@ v0.2 의 `ObstacleBaker`(맵 질감으로 장애물 몸체·옆면·그림자를
 - **혼합 상태 규칙**(v0.5.1): 셰이더가 없으므로 SpriteBatch 기본 효과의 결과는 **텍스처 색 × 틴트**이고, 최댓값 혼합(`BlendFunction.Max`)은 혼합 계수를 무시한다.
   그래서 "그림 모양을 값 g 로 찍기" 를 색 채널로 하면 들어가는 값이 g 가 아니라 **그림 색 × g** 다(어두운 벽·적 픽셀일수록 값이 작아짐). 값은 늘 **알파 채널**에 담는다 —
   틴트 (255,255,255,g) 의 결과 알파는 그림 알파 × g 로 그림 색과 무관하다. 쓰는 혼합 상태는 7.10 표(`FogBlend`)에 모았다.
-- **유닛 최소 밝기**(`lighting.unit_min_light` = m > 0, 6.12, v0.5.1 다시 씀): 안개까지 합친 `LightRT`(L) 에서, **그리는**(안개 알파 > 0) 주인공·적·시체(2층)·획득물(3층)(기획 10.5 "유닛 밝기 하한" 의 대상)
+- **유닛 최소 밝기**(`lighting.unit_min_light` = m > 0, 6.12, v0.5.1 다시 씀): 안개까지 합친 `LightRT`(L) 에서, **그리는**(안개 알파 > 0) 주인공·획득물(3층)·적(기획 10.5 "유닛 밝기 하한" 의 대상)
+  (2026-12-22: 적은 m = `enemy_min_light` 로 아래 순서를 한 번 더 돈다. 시체(2층)는 숨진 뒤 `CorpseDimTime` 1.2초 동안만 적의 하한을 줄여 가며 받고 그 뒤에는 받지 않는다)
   모양 안만 max(L, m) 으로 올린다. 보조 렌더 타깃(`MemRT` 를 다시 씀 — 7.10 ③ 뒤라 비어 있음)으로 네 번 그린다.
   1. 보조 RT 를 (0,0,0,0) 으로 지우고 `LightRT` 를 색만 복사(`CopyRgb`).
   2. 1px 흰 텍스처를 화면 전체에 틴트 (m,m,m,1) 로 `MaxRgb` → 보조 RT 의 색 = max(L, m).
+     (2026-12-22: 셰이더 빛이면 `LightAdd.fx` 의 `UnitFloor` 기법으로 칠한다. 유닛 법선이 있는 픽셀은 m 에 0.5~1.15 를 곱하고, 획득물처럼 법선이 없는 픽셀은 m 그대로다 — `ShaderLight.DrawUnitFloor`)
   3. 대상들의 현재 프레임을 절반 크기로, 틴트 (255,255,255, a) 로 `MaxA` → 보조 RT 의 알파 = 그림 알파 × a. a = **안개 알파 × 그림 알파**(`AlphaMul`·등장·사라짐).
   4. 보조 RT 를 `LightRT` 에 `LerpRgbBySrcA`(SourceAlpha / InverseSourceAlpha) → `LightRT` = max(L, m)·a + L·(1 − a).
-  → 불투명한 대상 픽셀은 그림 색과 상관없이 빛 ≥ m 이다(색 채널에 찍던 v0.5 방식은 어두운 픽셀에서 하한이 m × 색으로 떨어졌다). 바닥·벽은 원작처럼 어둡다(기획 10.5 의 판독성).
+  → 불투명한 대상 픽셀은 그림 색과 상관없이 빛 ≥ m(유닛은 굴곡에 따라 0.5m~1.15m) 이다(색 채널에 찍던 v0.5 방식은 어두운 픽셀에서 하한이 m × 색으로 떨어졌다). 바닥·벽은 원작처럼 어둡다(기획 10.5 의 판독성).
   흐림 띠·0.15s 바뀜 중인 적(a 작음)은 둘레 땅보다 a 만큼만 밝아진다 — v0.5 처럼 m 을 그대로 쓰면 반투명한 적의 실루엣 안 **바닥까지** m 을 받아, 거의 투명한 적 자리에
   둘레보다 2~3배 밝은 바닥 모양이 먼저 드러났다(기획 리뷰). 그림 알파도 같은 이유로 곱한다(`phase_through` 0.3, 등장 연출). 그림자 픽셀(알파 0.5)은 반만 오르지만 색이 검정이라 보이지 않는다.
   적 투사체·발광은 이미 7층(빛 뒤)이라 영향 없다. 시체(최대 150)·획득물(보석 최대 300)도 같은 목록에 넣는다 — 절반 해상도에 작은 그림이라 채움 비용이 작고, 같은 텍스처끼리 모으면 호출도 몇 번이다.
@@ -3615,7 +3699,7 @@ v0.2 의 `ObstacleBaker`(맵 질감으로 장애물 몸체·옆면·그림자를
 **신호 `CueEvent`**(Core `Sim/Contracts/Presentation.cs`, 계약 WP1b) — "무엇이 일어났나" 만 싣는다.
 
 ```csharp
-public enum CueKind : byte { WeaponFired, EnemyAttack, EnemySpecial, EnemyHit, EnemyShot, HeroHurt, HeroDied,
+public enum CueKind : byte { WeaponFired, EnemyAttack, EnemySpecial, EnemyWindup, EnemyHit, EnemyShot, HeroHurt, HeroDied,
                              PickupCollected, PickupDropped, BossArrived, BossPhase, ElitePack }
 public readonly record struct CueEvent(int Tick, CueKind Kind, Vector2 Pos, IDef? Subject, EntityId Source = default);
 // PresentationBuffer.Cues + Cue(in CueEvent) — Enabled 가 false(그래픽 없는 시험)면 쌓지 않는다
@@ -3626,15 +3710,22 @@ public readonly record struct CueEvent(int Tick, CueKind Kind, Vector2 Pos, IDef
 | `WeaponFired` | WP3 `Weapons`(발동 한 번에 하나 — 여러 발이어도) | `WeaponDef` | `weapons.<id>.fire` | weapon_fire |
 | `EnemyAttack` / `EnemySpecial` | WP4 `EnemyThink`(능력·패턴이 `attack`·`special` 클립을 시작할 때) | `EnemyDef` | `enemies.<id>` → 없으면 `sprite_sets.<묶음>` 의 `attack`/`special` | monster(보스면 boss) |
 | `EnemyHit` | WP3 `DamageResolve`(적에게 실제로 들어간 피해) | `EnemyDef` | 같음, `hit` | monster_hit |
+| `EnemyWindup` | 휘두르는 소리를 스스로 늦춰 내는 패턴(아르켄 3연타)이 시작할 때. 대사만 듣는다. `EnemyAttack`은 실제로 휘두르는 순간에 따로 낸다 | `EnemyDef` | 없음 | — |
+| `EnemyToppled` | 좀비가 죽지 않고 쓰러질 때. 정말 죽은 줄 알게 죽는 소리를 낸다 | `EnemyDef` | `enemies.<id>` → 없으면 `sprite_sets.<묶음>` 의 `death` | monster |
+| `EggHit` | 같음(깨지 않은 알이 맞고 버팀. 터뜨린 타격은 `EggBurst`만) | `EnemyDef` | `ui.egg_hit` | monster |
+| `ProjectileReleased` | 아이스 볼트 개별 발사·프로즌 오브 비행 중 파편 방출 | `ProjectileDef` | `projectiles.<id>.fire` | weapon_fire |
+| `ProjectileBounced` | 아이스 블라스트 첫 착지 | `ProjectileDef` | `projectiles.<id>.bounce` | weapon_hit |
 | `EnemyShot` | WP4 `shoot_projectile`·`projectile_spread` | `ProjectileDef` | `projectiles.<id>.fire` | monster(보스면 boss) |
 | `HeroHurt` / `HeroDied` | WP3 `DamageResolve`(피격 무적이 아닐 때 한 번) / 죽음 처리 | — | `hero.<World.HeroClass.Id>.hurt` / `.death`(v0.6) | hero |
 | `PickupCollected` / `PickupDropped` | WP3 `Pickups` / 드롭 생성 | `PickupDef` | `pickups.<id>.collect` / `.drop` | pickup |
-| `BossArrived` / `BossPhase` | WP4 `boss`·`miniboss` 이벤트 / `PhaseController`(페이즈 `voice: true`) | `EnemyDef` | `enemies.<id>.voice` | boss_voice |
+| `BossArrived` / `BossPhase` | WP4 `boss`·`miniboss` 이벤트 / `PhaseController`(페이즈 `voice: true`) | `EnemyDef` | 등장 `voice`, 전환 `phase_voice`(없으면 `voice`) | boss_voice |
+| 보스 공격·저체력·승패 | `BossDialogue`가 `CueEvent.Pattern`, 체력, 사망 신호를 확인 | `EnemyDef` | `enemies.<id>.dialogue`에 지정한 공격 또는 상황별 대사 | boss_voice |
 | `ElitePack` | WP4 정예 무리 등장 | — | `ui.elite_pack` | ui |
 
 - 이미 있는 표시 이벤트에서 나오는 소리: `FxEvent` → `effects.<이펙트 ID>`(무기 맞음·폭발·산 웅덩이·피 분수, 분류 weapon_hit), `CorpseSpawned` → 그 적의 `death`(분류 monster, 같은 종 0.1s 에 한 번).
   화살처럼 맞음 이펙트가 없는 것은 소리도 없다(기획 12.7 "화살은 없음").
-- 장판 반복 소리: `AudioSystem` 이 프레임마다 `World.Hazards` 에서 `hazard_loops` 에 연결된 이펙트가 하나라도 살아 있는지 보고, 있으면 반복 소리 하나를 켜 두고 없으면 끈다(기획 12.7 "장판 수와 상관없이 하나").
+- `FxEvent.ProjectileId`가 있는 적중·폭발은 `projectiles.<id>.impact`를 먼저 찾는다. 지정하지 않으면 기존 `effects` 연결을 쓴다. 같은 이펙트를 쓰는 아이스 블라스트와 글레이셜 스파이크도 서로 다른 소리가 난다.
+- `HazardLoops`는 `World.Hazards`에서 `hazard_loops`에 연결된 장판을 찾는다. 같은 소리를 쓰는 장판이 여럿이면 거리와 남은 시간을 반영한 음량 중 최댓값으로 하나만 재생한다. 블리자드의 바람은 장판 가장자리에서 620px 떨어지면 들리지 않고, 종료 0.45초 전부터 잦아든다.
 - 씬 소리: 레벨업 창(`ui.level_up`)·상자 열기(`ui.chest_open`)·메뉴 이동/선택은 오버레이·씬(WP6)이 `IAudioServices.PlayUi` 로 직접 부른다. 음악은 씬이 `PlayMusic("title")`, `PlayScene` 이 `PlayMusic(<스테이지 ID>)`.
   v0.7: `PlayScene` 은 **액트가 바뀔 때만**(판 시작·계단) `PreloadStage(액트)` → `PlayMusic(<액트 ID>)` 를 부른다. 같은 액트의 방 이동에서는 부르지 않아 곡이 이어진다(기획 12.7). `MusicPlayer` 도 지금 곡과 같은 키면 아무것도 안 한다(이중 안전).
   문 열림은 신호 `DoorsOpened` → `ui.door_open`, 보상 줍기·창 열림은 `RewardCollected` → `rewards.<id>.collect`, 보상 창은 오버레이가 `rewards.<id>.open`(6.15).
@@ -3642,21 +3733,47 @@ public readonly record struct CueEvent(int Tick, CueKind Kind, Vector2 Pos, IDef
 **고르기 `SoundMixer`**(Core `Audio/`, 순수 로직 — 시험 대상)
 - 한 프레임에 들어온 요청을 (분류 우선순위, 생긴 틱, 들어온 순서)로 정렬해 차례로 본다 → 결정적.
 - 버리는 규칙(기획 12.7 표, 값은 `rules.audio`): 같은 소리 ID 최소 간격 0.05s, 같은 소리 동시 3(정의 `max_instances`), 몬스터 맞음 전체 0.08s 에 한 번, 몬스터 죽음 동시 4·같은 종 0.1s,
-  보석 0.06s, **전체 동시 24 — 자리가 없으면 새 소리를 버린다**(이미 나는 소리는 끊지 않음, 기획 12.7).
+  보석 0.06s, **일반 24자리와 경보용 여분 3자리, 보스 대사 1자리**(이미 나는 소리는 끊지 않음, 기획 12.7).
 - 화면 밖: 그 분류가 `offscreen: false` 이면 `ViewRect` 를 `offscreen_margin`(100px)만큼 넓힌 사각형 밖에서 난 소리를 버린다(보스·중간 보스·이벤트는 늘 냄).
   **안개와 무관**(v0.5, 기획 10.7·12.7): 기준은 화면 사각형뿐이라 화면 안이면 시야 밖(안개 속) 적의 소리도 낸다 — 어둠 속 적의 단서다. `AudioSystem`·`SoundMixer` 는 `World.Visibility` 를 읽지 않는다.
   그래서 "그리지 않는 적의 소리" 가 정상이다. `--reveal` 은 소리 수를 바꾸지 않는다(`AUDIO` 수 같음).
 - 좌우: `(x − 화면 가운데 x) / (화면 폭 / 2) × pan(0.5)`, 높낮이: ± `pitch_jitter`. 무작위는 게임 쪽 난수(시뮬레이션 `SimRandom` 과 따로 — 기획 12.7, 15절).
-- **자리가 비는 시각은 소리 길이로 센다**: 동시 재생 수(전체 24·같은 소리 3·몬스터 죽음 4)를 세려면 이미 나는 소리가 언제 끝나는지 알아야 한다.
+- **자리가 비는 시각은 소리 길이로 센다**: 동시 재생 수(기본 24·같은 소리 3·몬스터 죽음 4)를 세려면 이미 나는 소리가 언제 끝나는지 알아야 한다.
   길이 = `d1/sound/index.json`(1.4, `SoundIndex`)의 표본 수 / 표본율 ÷ 높낮이 배율을 앱 틱으로 올림한 값. 고른 소리는 (끝 앱 틱)을 기록하고, 그 틱이 지나면 자리를 비운다. 반복 소리는 끌 때까지.
   `SoundEffectInstance.State` 는 고르기에 **쓰지 않는다**(장치 지연·벽시계에 따라 달라 로그 수 재현이 깨진다). 재생 칸이 실제로 아직 소리를 내고 있으면 그 칸만 다음 프레임에 다시 본다(고르기 결과와 무관).
 - 시간 기준은 앱 틱(벽시계가 아님) — 같은 실행이면 같은 고르기 결과(로그 수까지 재현). 무음과 소리 켬도 같은 길이 색인을 쓰므로 `AUDIO` 수가 같다(10.1 `Audio` 시험).
 
 **재생**(게임 `Audio/`)
-- `SoundBank`: `SoundEffect.FromFile(path)`(파이프라인 없이, 16비트 PCM — 가져오기가 바꿔 둠). 스테이지 시작 때 연결 표에서 그 스테이지에 쓸 소리만 읽는다(`TextureStore` 와 같은 "나올 수 있는 것" 계산 = `StageReach.Enemies` — v0.6: 고른 직업의 `hero.<id>` 포함). 효과음 전부 수 MB.
+- `SoundBank`: `WavTrim`이 WAV 를 다듬어 `SoundEffect`로 만든다(파이프라인 없이, 16비트 PCM — 가져오기가 바꿔 둠). 스테이지 시작 때 연결 표에서 그 스테이지에 쓸 소리만 읽는다(`TextureStore` 와 같은 "나올 수 있는 것" 계산 = `StageReach.Enemies` — v0.6: 고른 직업의 `hero.<id>` 포함). 효과음 전부 수 MB.
   v0.6: 꺼진 스테이지·직업은 시작되지 않으므로 건너뛴 묶음의 소리를 읽을 일이 없다. 음악은 `MusicPlayer` 가 그 곡의 `requires` 를 `ContentAvailability` 로 보고 없으면 `fallback` 을 튼다(6.15, 로그 `AUDIO music=… fallback=…`).
-- 목소리 칸: `SoundEffectInstance` 24개 풀 + 반복 소리 칸. 음량 = 설정(전체 × 효과음) × 분류 × 정의.
-- `MusicPlayer`: 곡은 최대 두 곡만 메모리에(바뀌는 동안 옛 곡·새 곡, 가장 긴 `dlvlb` 약 15MB), `SoundEffectInstance.IsLooped`. 보스 대사가 나면 `voice_duck`(50%, 2s).
+- 단발음은 일반 24자리와 경보 여분 3자리를 쓰며 보스 대사는 따로 보장한다. 장치의 재생 종료 지연에 대비해 `SoundBank`에 여유 칸을 둔다.
+- `CreatureSounds`는 방이 바뀌면 재생 시계를 비운다. 돌진하는 구울은 마리마다 `GhoulChargeArt`의 프레임이 바뀌는 순간에 맨발 소리(`Touches`)와 포효(`LeapFrame`)를 낸다. 이동 중인 무덤지기·기생체·모르덴과 멀리 있는 신부는 종류별로 가까운 한 마리를 고른다. 왕묘의 저음은 전환 대사와 함께 중앙에서 재생하고, 촉수는 네 박자에 한 번 보스 위치에서 울리며 공격 예고와 겹치면 한 박자씩 미룬다. 약점 개방·기생체 출현·집결 응답과 알이 떨어지고 맞고 깨지고 터지는 소리는 행동이 실제로 시작되는 순간의 신호를 쓴다.
+- `RoomAcoustics.At`은 단발 전투음이 시작될 때 주인공으로부터의 거리와 투사체가 통과할 수 있는지를 확인한다. 65px부터 415px까지 음량이 줄고 벽 너머에서는 음량을 추가로 낮춘다. `alert` 소리는 거리 배율을 최소 87%로 유지한다.
+- **자리 따라가기 `SoundFollow`**(Core, 2026-12-22 사용자 승인): 재생 중인 단발음은 `SoundPlay.Id` 로 구별하고, 프레임마다 소리를 낸 적·주인공·화면의 지금 자리로 좌우와 거리 음량을 다시 구해 `ISoundSink.Place` 로 옮긴다. 식은 시작할 때와 같은 `SoundMixer.Place` 다.
+  적의 몸에서 28px 안에서 난 소리만 그 적을 따라간다. 적이 죽거나 한 틱에 40px 넘게 움직이면(순간이동) 마지막 자리에 남는다. 값은 약 0.15초에 걸쳐 옮겨 벽에 가리는 순간에도 튀지 않는다. 반복음은 `HazardLoops.Pan` 이 크게 들리는 장판·횃불 쪽으로 기울인다.
+- **방 잔향**(2026-12-22 사용자 승인): 단발음을 OpenAL 의 EAX 잔향 하나에 함께 보낸다(`DeviceReverb`, 로그 `AUDIO reverb=on`, 장치가 못 하면 `reverb=off reason=…` 로 남기고 잔향 없이 낸다). 보내는 양은 분류의 `send` 를 거리 배율의 제곱근으로 나눈 값이라 멀거나 벽에 가린 소리일수록 직접음보다 울림이 더 남는다(`RoomAcoustics.Send`).
+  울림 길이는 `decay`(폭 2048px 방 기준)에 방 폭을 비례해 곱한다. 대사·경보·메뉴·반복음·음악은 보내지 않는다. MonoGame 이 내주지 않는 소스 번호는 `DeviceSource` 가 읽는다.
+- **표본율 바꾸기**: 원작 효과음 상당수가 22kHz 라 장치 기본 보간으로는 11kHz 위에 원본에 없는 고음이 생긴다. `DeviceSource` 가 재생할 때마다 `23rd order Sinc` 를 고른다(로그 `AUDIO resampler=…`, 없으면 장치 기본값).
+- **'딱' 소리 누르기 `ClickSoftener`**(Core, 2026-12-22 사용자 "해골궁수가 활 쏠 때도 딱딱소리"): `soften_clicks` 를 켠 소리는 읽을 때 2kHz 위 고역이 앞뒤 25ms 보다 갑자기 튀는 1ms 칸만 주변 크기로 줄인다. 원본 파일과 소리 길이는 그대로다. 디아블로 II 활 당김(`bowpull1`·`2`)과 인페르노 반복음에만 켰다.
+- 녹화는 `AudioTape`가 장치 대신 다시 섞고 `PeakLimiter`(5ms 앞을 보고 0.97 을 넘는 구간만 줄임)로 마무리한다. 로그 `RECORD audio … peak_db=` 는 리미터 전 피크다. 좌우(`StereoPan`)와 잔향(`ReverbTail`)은 장치 출력을 재어 맞춘 근삿값이다.
+- **틀기 전 다듬기 `SoundShaping`**(Core, 2026-12-22 사용자 "인페르노 한틱 쏠 때도 딱딱소리 … 이런 게 많을 것 같은데"): `WavTrim`(실시간)과 `AudioTape`(녹화)가 같은 순서로 다듬는다. 원본 파일은 바꾸지 않는다.
+  읽기는 `WavFile` 하나다. 덩어리를 차례로 찾아(`LIST`·`bext`·홀수 길이 채움 바이트 포함) 8·16·24비트 PCM 과 32비트 float 를 표본으로 바꾸고, MonoGame 에는 16비트로 넘긴다.
+  파형 중간에서 시작하면 1ms, 크게 울리는 중에 잘려 끝나면 5~60ms 를 0 으로 잇는다. 모든 소리의 시작을 5ms 씩 줄이면 처음부터 세게 치는 139개 중 67개의 첫 타격이 3dB 넘게 약해지므로 필요한 소리만 짧게 다듬는다. 반복음은 끝과 시작의 크기가 12dB 넘게 다를 때만 0.1초를 겹쳐 잇는다(인페르노·독 끓는 소리).
+  MonoGame 3.8.6 의 `SoundEffect(buffer, offset, …)` 는 OpenAL 에서 `offset` 을 무시한다. WAV 전체를 넘기면 머리글 44바이트가 소리로 나므로 표본만 담은 배열을 넘긴다. 이 때문에 효과음 295개 중 179개가 원본에 없던 '딱' 소리로 시작했다.
+- `WavTrim`과 `AudioTape`는 직접음에 EQ를 적용하지 않는다. 거리와 차폐에 따라 23·47·79ms의 짧은 반사를 섞고 파일 길이를 유지한다. 메뉴와 대사, 주인공의 제자리 시전에는 적용하지 않는다.
+- 보스 대사 중에는 일반 몬스터 소리를 낮춘다. 보스 경보 중에는 일반 전투음을, 이셀라의 조준 확정 순간에는 대사도 잠시 줄인다. `SoundPipeline`이 선택한 배율을 재생 중인 단발음과 녹화에 함께 반영한다.
+- 점화음은 적 핸들로 추적해 취소·사망·방 이동 시 중단한다. 투사체의 직접 충돌은 적중 이펙트, 벽 충돌은 `ProjectileLanded`, 저격 화살이 비껴가는 소리는 `LancePass`가 담당한다.
+- **합 조절 `MixBalance`**(Core, 2026-12-22 사용자 "출력초과를 방지하면서 사운드는 풍부하게"): 겹친 소리의 합이 출력 한계를 넘지 않게 한다. 두 단계다.
+  1. 앱 틱마다, 그리고 새 소리를 튼 프레임마다 재생 중인 효과음·반복음·음악의 지금 크기를 모아 합을 어림한다. 크기는 파일마다 미리 구한 틱별 최댓값(`LevelEnvelope`)과 앱 틱으로 센 재생 위치로 안다. 다른 파일끼리는 제곱합, 같은 파일이 겹치면 그대로 더한다.
+     합이 `mix.ceiling`(0.7) 이하면 아무것도 바꾸지 않는다. 넘으면 넘은 만큼만 분류의 `yield`(0~1)에 비례해 dB 로 나눠 줄인다(`max_cut` 9dB 까지). `alert` 소리와 보스 대사는 0 이라 줄지 않는다. 줄이기는 바로, 되돌리기는 0.3초에 걸쳐 한다.
+  2. 어림이 빗나간 피크는 최종 출력에서 막는다. OpenAL Soft 는 Float32 로 내보낼 때 리미터를 기본으로 끄므로 `OutputLimiter` 가 시작할 때 `ALC_SOFT_output_limiter` 로 켠다(로그 `AUDIO limiter=on`, 못 켜면 경고 `limiter=off`). 효과음과 음악이 모두 합쳐진 신호에 걸린다.
+  소리 고르기(`SoundMixer`)에는 관여하지 않으므로 `AUDIO` 수는 무음 실행과 같다. `ceiling` 은 같은 녹음을 다시 섞어 정했다. 최대 음량의 난전 네 장면에서 리미터 전 피크가 −0.36~+1.43 dBFS → −1.74~−0.99 dBFS 가 되고, 줄이는 시간은 4~15% 였다. 0.6 이면 줄이는 시간이 최대 47% 로 늘어 소리가 얇아진다.
+  실제 출력을 재려면 `ALSOFT_DRIVERS=wave` 와 `ALSOFT_CONF`(`[general] sample-type=float32`, `[wave] file=…`)를 두고 `--sound --sound-device default` 로 돌린다. 스피커로 나지 않고 WAV 로 남는다(장치를 다시 맞춰 머리가 두 번 쓰이므로 마지막 `data` 부터 읽는다).
+- 반복 소리는 켤 때 0.05초에 걸쳐 커지고 끌 때 `mix.loop_fade`(0.12초)에 걸쳐 잦아든다. 도중에 끊는 점화음과 보스 대사도 같은 시간에 걸쳐 잦아든다. 일시정지 중이면 바로 끊는다.
+- `MusicPlayer`: 곡은 최대 두 곡만 메모리에(바뀌는 동안 옛 곡·새 곡, 일반 전투곡 약 20MB), `SoundEffectInstance.IsLooped`. 보스 대사가 재생되는 동안과 종료 후 2초 동안 음악을 50%로 낮춘다(`voice_duck`).
+- `SoundPipeline`은 `own/sound/boss_voices.json`에 있는 녹음 길이와 `sounds.json`의 `captions[].at`(초)에 맞춰 한국어 자막을 바꾼다. 일시정지 중에는 대사와 자막이 함께 멈춘다. 마지막 대사는 결과 화면에서 이어지며 방 이동이나 결과 화면 종료 시 정지한다.
+  중간 보스는 등장 신호에 따라 모르덴 또는 이셀라 전용곡을 튼다. 정예 방이 정리 단계에 들어가면 일반 전투곡으로 복귀한다.
+  `PlayScene` 은 아르켄의 `BossArrived`·`BossPhase` 신호를 `SoundRouter.BossMusicKey` 로 전용곡에 연결한다. 낮은 체력으로 2페이즈부터 시작하면 곧바로 두 번째 구간을 튼다.
   장면이 바뀌면 **파일 읽기는 작업 스레드**에서(`File.ReadAllBytes` → `byte[]`) 시작하고 옛 곡을 `music_fade`(0.5s)에 걸쳐 줄인다. 읽기가 끝난 뒤 첫 프레임에 주 스레드가 `SoundEffect` 를 만들어 튼다
   (`SoundEffect.FromStream` — OpenAL 버퍼 올리기는 주 스레드). 플레이 씬의 곡은 `PreloadStage` 가 미리 읽는다. 페이드가 끝나는 프레임에 15MB 읽기·버퍼 올리기가 겹쳐 멈추지 않게 한다.
   `slow_frames`(10.3) 로그로 장면 바뀜 프레임을 확인한다.
@@ -3681,7 +3798,8 @@ public interface IAudioServices            // 게임 App/Contracts (계약 WP1b,
     void PlayUi(string key);                               // "menu_move", "menu_select", "level_up", "chest_open"
     void PlayMusic(string key);                            // "title" 또는 스테이지 ID
     void SetPaused(bool paused);
-    void SetVolumes(float master, float sfx, float music);  // 설정 화면·시작 때
+    void SetVolumes(float master, float sfx, float music, float voice);  // 설정 화면·시작 때
+    void SetTorches(IReadOnlyList<Vector2> spots);          // PlayScene: 화면에 켜진 횃불의 바닥 자리
     void Update(AppTick now);                              // 앱 틱마다: 페이드·덕킹
 }
 ```
@@ -3774,7 +3892,7 @@ v0.5 처럼 "벽·대상 모양을 값 g 의 회색으로 최댓값 혼합" 하�
 ### 7.11 방 구조 그리기 (v0.7, WP5, 기획 10.8·11.4)
 
 - **문 봉인**: `World.Room.Phase < Doors` 이거나 `Exits` 에 없는 문(들어온 문 포함)은 문 틈 칸(`World.Gates[id].Cells`)에 붉은 봉인(코드 그림, 스테이지 틱으로 느리게 일렁임 — 3.4 표시 시간)을 4층 앞 벽 단계와 같은 자리에 그린다: 칸마다 은은한 붉은 바닥 빛(방사형, 알파 0.3), 방 안쪽 줄(문턱)에 낮은 창살(18px, 칸마다 둘 + 위 가로대), 가운데 작은 바닥 룬 — 모두 문 틈 칸 안(`GateSeals.Shape`). v0.9 플레이 관찰: 칸마다 꽉 찬 마름모 + 벽 높이 사각형을 쌓던 처음 그림은 문 자리마다 계단 모양 붉은 덩어리로 보여 바꿨다.
-  열린 출구 문은 막을 걷고(0.3s 앱 틱 사라짐) 문 위(벽 높이 위)에 보상 아이콘 48px(`RoomExit.Reward.Icon`), 주인공이 300px 안이면 그 아래 이름. 정예 방 문은 아이콘 테를 붉게 + `정예`, 보스 방 문은 보스 이름 글자, 계단은 `지하묘지로`(`NextActName`).
+  열린 출구의 막이 걷히면(0.3s 앱 틱) `PortalLabel`이 보상 메달과 이름, 설명을 표시한다. 정예 방에는 `정예`, 보스 방에는 보스 이름, 계단에는 `지하묘지로`처럼 목적지(`NextActName`)를 쓴다.
   v0.8: 정예·보스 방으로 가는 문에도 덤 보상 아이콘이 있다(이름 `정예 상자 + 마법서` 꼴 — 기획 v0.8.1 11.4), `NextFloor` 가 0 이 아니면 아이콘 아래 `▼ 2층`(계단 문 포함). 성소는 성소 이름.
   막은 그림뿐이다 — 충돌·시야를 바꾸지 않는다(기획 2.5 "봉인 표시만"). 원작 그림으로 바꿀지는 기획 열린 질문 32.
   (v0.9.3) wp5 에서 원작 창살로 바꿈(기획 v0.9.4 10.8 "봉인 표시" — L1 창살 `grate_h` 36·`grate_v` 35 를 벽 높이로 문 틈에, 열리는 출구 문은 창살이 0.6초 동안 바닥 아래로 내려감. 열린 질문 32 의 봉인 부분은 닫힘). 위 코드 그림 문장은 wp5 전의 기록이다.
@@ -3823,7 +3941,7 @@ public interface IAutoplayDriver { AppTick Now { get; } bool Ready(IScene scene)
 | `HeroSelectScene` (직업 단계, WP9) | 씬 | 카드 4장(서기 그림·이름·설명·특성, 꺼진 직업은 어둡게 + MPQ 이름) → Play. 고른 직업은 저장의 `last_hero` |
 | ~~`StageSelectScene`~~ | — | **v0.7 에서 없앰**(기획 12.5 — 액트는 판 안에서 이어지고 해금이 없다). 헬파이어 액트의 갈래(기획 열린 질문 38)가 생기면 다시 본다 |
 | `PlayScene` | 씬 | 월드 + HUD. v0.7: **`RunSession` 소유**(3.6) — 지금 방 `World` 를 돌리고 `StageStep.RoomExit` 면 0.5s 어두워짐 가운데 `Advance()`(앞뒤로 표시 이벤트 소비·`IWorldBound.Attach` — 7.11, v0.7.1), 액트가 바뀌면 미리 읽기·음악(7.9). 판 끝(`StageStep.Finished`) → `RunSession.Conclude()` 한 번(v0.7.1) → Result |
-| `LevelUpOverlay` | 오버레이(멈춤) | `World.AwaitingChoice == LevelUp` 이면 Play 가 **같은 앱 틱 안에서** 올림(3.3). v0.7: `== Reward` 면 같은 오버레이를 `IProgression.RewardOffer()` 로 연다 — 제목 `마법서`·`매혹의 성소`(`OfferSource` — v0.8: 성소 창은 무기 고르기, 축복 띠 색은 E), 띠 색(무기 주황), 건너뛰기 문구는 그 보상의 `skip`(체력 — v0.8), 빛 기둥 없음(기획 12.2). 고르기는 `ChooseReward`/`RerollReward`/`SkipReward` |
+| `LevelUpOverlay` | 오버레이(멈춤) | `World.AwaitingChoice == LevelUp` 이면 Play 가 **같은 앱 틱 안에서** 올림(3.3). v0.7: `== Reward` 면 같은 오버레이를 `IProgression.RewardOffer()` 로 연다 — 제목 `마법서`·`피의 서약`(`OfferSource` — v0.8: 성소 창은 무기 고르기, 축복 띠 색은 E), 띠 색(무기 주황, 피의 서약 빨강), 건너뛰기 문구는 그 보상의 `skip`(체력 — v0.8), 빛 기둥 없음(기획 12.2). 고르기는 `ChooseReward`/`RerollReward`/`SkipReward` |
 | `ChestOverlay` | 오버레이(멈춤) | 상자 열기 1.2s 연출 |
 | `PauseOverlay` → `SettingsOverlay` | 오버레이(멈춤) | Esc/P, 포기 → 패배 처리 |
 | `ResultScene` | 씬 | 승리 3s / 패배 2s 뒤 → 다시 하기(같은 시작 액트·직업, 새 씨앗) / 타이틀. v0.7: 도달한 곳(`RunState.Depth` — `지하묘지 6 / 11`, 승리면 `도살자 처치`)·걸린 시간(`ElapsedTicks`)·방 줄(방마다 받은 보상 아이콘)·무기별 피해(기획 12.4) |
@@ -3839,9 +3957,11 @@ public interface IAutoplayDriver { AppTick Now { get; } bool Ready(IScene scene)
 
 ### 8.2 HUD (기획 12.1)
 
+- 보스 체력 막대를 그리는 동안에는 방 표시와 미니맵을 접고 맨 위에 보스 이름과 체력 막대를 배치한다. 이때 Tab으로 미니맵 설정이 바뀌지 않는다. 보스가 막대와 겹칠 때는 화면에 그린 몸의 경계와 막대 사이의 거리에 따라 금속 테와 채움을 옅게 한다.
+
 - `Hud` 하나가 `World` 를 읽어 그린다: 경험치 막대, 시간, 보스 막대(최종 위·중간 아래), 무기·패시브 칸(v0.8: 열린 칸 수 `Hero.WeaponSlotsOpen`·`PassiveSlotsOpen` 만큼 — 계단 뒤 5), 처치·금화, 미니맵, 체력 구슬과 허리띠 칸 둘(v0.8 `Hero.Belt`, `CueKind.BeltPotion` 에 깜빡임), 지속 효과, 알림 문구.
 - **방 줄·방 상태**(v0.7, 기획 12.1 — v0.6 의 판 시간 `07:42` 대신): `Hud` 는 `World` 와 함께 `RunState` 를 받는다. 위 가운데 `대성당 4 / 9`(액트 이름·`RoomPlan.Number` / 그 액트 마지막 방 번호 — v0.7.1, `slice` 판은 `6 / 8`) + `rooms` 원소마다 작은 칸 —
-  지난 방 = `RunState.Rooms[i].RewardId` 의 아이콘, 지금 방 = 밝은 테, 앞 방 = `RunState.Act.Rooms[i].Kind`(일반 회색 점·정예 붉은 마름모·보스 붉은 네모). 그 아래 방 상태: `Survive` = 남은 시간(`SurviveTicks − ClockTicks`, 정예·보스 방은 없음),
+  `RoomPathArt`는 지난 방에 `RunState.Rooms[i].RewardId`의 보상과 체크를, 현재 방에 붉은 바탕과 황동 테를, 앞 방에 `RunState.Act.Rooms[i].Kind`에 따른 검·해골·왕관 해골을 표시한다. 그 아래 방 상태: `Survive` = 남은 시간(`SurviveTicks − ClockTicks`, 정예·보스 방은 없음),
   `Cleanup` = `남은 적 n`(살아 있는 적 수), `Doors` = `문을 고르라`. 방 문구 `대성당 — 3`(1.5s)은 `World.Banner` 에 감독이 방 시작 때 쓴다(WP4).
 - **미니맵**(v0.7): 그 방 맵의 `minimap.png`. `Cleanup` 이면(v0.8 — 수와 상관없이 정리 시작부터. v0.7 은 `remaining_marker` 10 이하부터) **모든 남은 적**을 붉은 작은 점으로(가 본 곳·시야와 상관없이 — 기획 2.5), 보상 물체·옮겨진 정예 상자는 금색, 열린 출구 문은 보상 색 점(`World.Gates[id]` 가운데).
 - **보스 막대 여러 줄**(v0.5.3, 기획 12.1 v0.6.2): `World.BossBars`(`List<BossBar(Id, Name, Final)>`, WP4 씀)는 **등장 순서**로 쌓고 죽거나 무너진 적의 줄을 뺀다. 계약 형은 그대로다.
@@ -3855,7 +3975,7 @@ public interface IAutoplayDriver { AppTick Now { get; } bool Ready(IScene scene)
     월드 점 `(16x + 8, 16y + 8)` 의 칸(`IsoMath` 역변환)이 가 본 칸이면 원래 색, 아니면 투명(0)으로 표시용 배열을 채워 `SetData`(1.4만 픽셀, 1초에 몇 번).
     셰이더·렌더 타깃 가림을 쓰지 않는 이유: 그림이 작고 바뀌는 때가 드물어 CPU 가 가장 단순하고, 같은 가 본 칸이면 같은 픽셀이다. 칸 하나가 4×2px 라 경계 계단은 미니맵 크기에서 문제가 없다.
     `--reveal` 이면 원래 그림 그대로. 원작 자동 지도처럼 벽 선을 따로 그리지 않는다(기획 10.2).
-  - **점 규칙**: 주인공 흰색, 중간 보스·보스 큰 빨강, 정예 상자 금색은 늘. 정예·우두머리 파랑은 `FogMath.EnemyAlpha > 0` 일 때만(그 적이 화면에 그려질 때와 같은 판정). 일반 적은 그리지 않는다.
+  - **점 규칙**은 주인공이 그려진 방향(`WorldRenderer.HeroDrawFacing`)을 따라 회전하는 화살표, 상시 표시하는 보스·중간 보스 붉은 해골과 금색 상자, `FogMath.EnemyAlpha > 0`인 일반 적 붉은 점과 정예·우두머리 파란 마름모다. 정리 단계에는 보이지 않는 적도 붉은 점으로 표시한다.
     v0.6.3: 방 보급(`Pickup.SupplyRoom` 이 있는 획득물)은 흰 점으로 늘 — 가 본 곳이 아니어도, 주울 때까지(기획 10.1, 6.12).
 - 위젯: `Label`, `Button`, `Card`, `Bar`, `IconSlot` — 즉시 모드에 가까운 작은 클래스. 마우스 올림·방향키 선택·Enter 를 같은 "포커스" 개념으로.
 - 글꼴: `C:\Windows\Fonts\malgun.ttf` → `malgunbd.ttf` 순으로 찾고, 모두 없으면 `arial.ttf` + 로그 경고(한글이 네모로 보임).
@@ -3901,7 +4021,7 @@ public interface ISaveService
   - 새 게임: 저장이 있으면 "이어 할 판이 지워진다" 를 한 번 묻고 `DiscardRun()`. 버린 판은 기록하지 않는다(첫 값 — 기획 열린 질문, 13.20).
   - 기록: 이어 한 판도 한 판이다 — `RunState` 를 되살리므로 결과의 깊이·시간·처치가 판 전체 값이고 `RecordResult` 는 지금처럼 판 끝에 한 번.
   - 개발 옵션 실행은 `run.json` 도 **읽지도 쓰지도 않는다**(`--save-dir` 이면 그 폴더만 — 아래). `ISaveService` 에 더함: `RunSnapshotInfo? PeekRun()`(`NextActId`·`HeroClassId`·`NextActNumber`), `RunSnapshot? TakeRun()`, `void SaveRun(RunSnapshot)`, `void DiscardRun()`.
-- 설정(`GameSettings`, 계약 변경 WP1b): 전체 화면, 화면 흔들림, 미니맵, 피해 숫자, **음량 셋**(전체·효과음·음악, 0~100% 10% 단위 — 기획 12.3). 저장 파일에 없으면 음량은 `rules.audio.defaults`(80·80·60%) — `GameSettings` 의 음량은 `float?`(null = 없음)이고 기본값은 rules 한 곳에만 둔다.
+- 설정(`GameSettings`, 계약 변경 WP1b): 전체 화면, 화면 흔들림, 미니맵, 피해 숫자, **음량 넷**(전체·효과음·대사·음악, 0~100% 10% 단위 — 기획 12.3). 저장 파일에 없으면 음량은 `rules.audio.defaults`(80·80·80·60%)이고, 대사 값만 없는 옛 저장은 효과음 값을 쓴다 — `GameSettings` 의 음량은 `float?`(null = 없음)이고 기본값은 rules 한 곳에만 둔다.
 - `--save-dir <폴더>` 로 위치를 바꾼다. 개발 옵션 실행(9절 목록)인데 `--save-dir` 가 없으면 사용자 저장 파일을 **읽지도 쓰지도 않는다** — 기본값(창 모드, 기록 없음)으로 시작하고 메모리에만 저장한다.
   읽기까지 막는 이유: 사용자가 켜 둔 전체 화면이 검증 실행에서 화면을 덮고, 사용자의 마지막 직업에 따라 자동 조작의 판이 달라지기 때문이다(brief 7절 — v0.6 까지는 해금 상태도 이유였다).
 
@@ -3915,13 +4035,14 @@ public interface ISaveService
 | 옵션 | 뜻 |
 |---|---|
 | `--seed <n>` | 시뮬레이션 씨앗. 없으면 시각에서 만들고 로그 첫 줄에 적음 |
-| `--autoplay` | 자동 조작(기획 15절). 메뉴도 넘김(각 화면 0.5s 뒤). `--background` 를 함께 켬. 실제 키보드·마우스는 읽지 않음. **안개를 무시한다**(v0.5): `AutoplayPolicy` 는 `World.Visibility` 를 읽지 않고 월드 전체로 판단한다(기획 10.7·15절) — 봇 판단이 그리기 상태에 묶이지 않고, 적 규칙의 시야 조건은 봇이든 사람이든 같다 |
+| `--autoplay` | 자동 조작(기획 15절). 메뉴도 넘김(각 화면 0.5s 뒤). `--background` 를 함께 켬. 실제 키보드·마우스는 읽지 않음. **안개를 무시한다**(v0.5): `AutoplayPolicy` 는 `World.Visibility` 를 읽지 않고 월드 전체로 판단한다(기획 10.7·15절. `--autoplay-player` 는 예외) — 봇 판단이 그리기 상태에 묶이지 않고, 적 규칙의 시야 조건은 봇이든 사람이든 같다 |
 | `--stage <id>` | 타이틀을 건너뛰고 그 **액트의 1번 방**부터 판을 시작(v0.7 — 판이 그 액트에서 시작하는 개발 판. 액트 2 부터면 Lv1 시작 무기라 `--level`·`--weapons` 를 같이 준다, 기획 15절). `stage_cathedral`, `stage_catacombs`. v0.6: 꺼진 스테이지(헬파이어 묶음 없음, 6.17)면 시작하지 않고 로그에 이유 + 종료 코드 5 |
 | `--room <액트>:<순번>` (v0.7) | 그 방부터 시작(예: `--room 1:9` = 액트 1 보스 방, 둘 다 1부터 — 액트 번호는 뿌리 액트부터 `next_act` 사슬, 3.6. 순번 = 보이는 방 번호 `RoomDef.Number`(v0.7.1) — `slice` 판의 `--room 1:5` 는 없는 번호라 옵션 오류). `--stage` 를 겸한다(같이 주면 옵션 오류). 앞 방은 건너뛰고(보상 없음) 빌드는 `--level`·`--weapons`·`--passives` 로 준다. 방 맵·들어오는 문·방 씨앗은 처음부터 돈 판의 그 방과 같다(`RunPlanner`·`RunSeeds`, 3.6). 그 방의 보상 = 앞 순번 `RewardOrder` 첫 칸. 범위 밖이면 옵션 오류(64, 데이터를 읽은 뒤). `AppOptions.StartRoom`(`RoomRef?`) → `RunPlanner.ActAt` 로 `RunStart.StartAct`·`StartRoomIndex` |
 | `--map <id>` (v0.7) | `--preview tiles`·`--preview fog` 의 맵을 고른다(방 맵이 여럿이 되어 `--stage` 하나로 못 고름). 없으면 `--stage`(없으면 뿌리 액트)의 보스 맵. 그 밖의 실행에서는 옵션 오류. v0.8: `<id>@m` 은 그 맵의 거울판(6.11 "거울판" — `mirror: true` 가 아니면 옵션 오류) |
 | `--hero <id>` (v0.6) | 그 직업으로 시작(`AppOptions.HeroClass`, 직업 고르기 화면을 건너뜀 — 기획 15절). 없으면 저장의 `last_hero`(개발 옵션 실행은 저장을 안 읽으므로 `rules.hero.class` = `sorcerer`). 없는 ID 는 옵션 오류(64, 데이터를 읽은 뒤 판정), 꺼진 직업은 종료 코드 5 와 이유. 개발 옵션 판정(저장 보호)에 든다 |
 | `--autoplay-visit rooms` (v0.6) | `--autoplay` 와 함께만(아니면 옵션 오류). 자동 조작이 이동 규칙에 더해 맵의 방 기준점(`room_*`)을 이름 순으로 차례로 들른다(기준점 쪽 가중 0.8, 반경 60 안에 닿으면 다음 방, 끝나면 처음부터 — 기획 15절). **v0.6.1**: 기준점 쪽 방향은 직선이 아니라 **길 방향**(`INavWorld.TryPathStep(주인공, 기준점, 14)` 의 다음 꺾임점, 0.5초마다 다시 구함 — 문이 반대쪽 벽에 있는 방에서 벽에 붙어 미끄러지지 않게), 40초 안에 못 닿으면 다음 방으로 넘어간다. 정책 인스턴스가 기록(`Events` — 닿음·넘김 각각 방 ID·스테이지 틱, `RoomStats` — 방마다 들른 수·넘긴 수·방 안에 있던 틱·그동안 받은 피해)을 가지고, WP6 이 새 기록마다 로그 `VISIT room=<id> stage_tick=…` 또는 `VISIT_SKIP room=<id> stage_tick=…` 를, 판 끝에 방마다 `VISITS room=<id> visits=… skips=… inside_s=… damage=…` 를 쓴다(기획 15절). "방 안" 은 방 바닥 칸(v0.6.3: `World.Rooms.IndexAt(주인공 자리)` 가 그 방 — 방 체류 압박과 같은 계산, 6.11). `AppOptions.AutoplayVisit`(Core `AutoplayVisit` 열거형) → WP6 이 `new AutoplayPolicy(visit)` 로 판마다 하나 만듦. 기준점이 없는 맵이면 경고 한 줄 뒤 보통 자동 조작. 결정적이다(봇 입력이 시뮬레이션에 들어가므로 같은 씨앗·같은 옵션이면 같은 해시 — 방 번호 상태는 정책 인스턴스에, 시뮬레이션 상태가 아님). v0.6.3: 이 옵션과 상관없이 판 끝에 방마다 `ROOMS room=<id> doors=… inside_s=… damage=… supplies=…`(WP7, `World.RoomPresence` — 기획 10.1 첫 플레이 로그). **v0.7**: 방 하나가 1~2분이라 들르기는 **판 전체에서 그 판이 쓴 맵마다** 센다 — 정책은 `World` 가 바뀌어도 판마다 하나(`RoomStats` 키 = `(맵 ID, 기준점 ID)` — `RoomVisit`·`RoomVisitStats` 에 `MapId` 를 더함, `VISIT`·`VISIT_SKIP`·`VISITS` 줄에 `map=`), 기준점이 없는 방 맵에서는 이동 규칙만, 방 단계가 `Cleanup` 뒤(보상·문)면 들르기를 쉰다(기획 15절). `ROOMS` 줄은 방이 끝날 때마다 `act=`·`room=`(순번)·`map=` 을 붙이고 기준점은 `anchor=` 로 쓴다(6.12). **v0.7.1**: 줄 이름 `ROOMS` → `INNER_ROOMS`(판 단위 `ROOM` 줄과 한 글자 차이였다), 읽는 속성 `World.InnerRooms`·`World.InnerRoomPresence` |
-| 자동 조작의 방 규칙 (v0.7, 기획 15절) | `--autoplay` 의 정책(WP4 `AutoplayPolicy`)이 `World.Room.Phase` 를 본다: `Cleanup` 에서 남은 적 ≤ 10(v0.8: 정책 상수 — `remaining_marker` 키는 없앰, 6.10)이면 가장 가까운 남은 적 쪽 길 방향(`TryPathStep`)을 가중 0.8 로 더함, `Reward` 에서 보상 물체·`GatesExit` 상자로 길 방향, 보상 창은 `PickCard` 규칙(마법서·매혹의 성소 = 무기 순위 — v0.8: 축복 창 규칙 없앰), `Doors` 에서 **문 우선순위**(v0.8, 기획 v0.8.1 15절: 체력 < 50% 이고 허리띠가 비었으면 완전 회복 물약 > 마법서(무기 칸이 남았거나 진화 재료 무기가 Lv8 아님) > 보물 상자 > 성소(마법에 걸린 > 매혹의 > 음산한) > 나머지 — 정예·보스 방 앞 문은 덤 보상으로 같은 순위, 같으면 화면 왼쪽 문 — `Exits` 순서가 아니라 문 틈 가운데의 화면 x, **그것도 같으면 화면 y 가 작은(위) 문, 그다음 `Exits` 순서**(v0.7.1 — 출구 셋일 때 `gate_nw`·`gate_sw` 는 마름모 대칭이라 화면 x 가 같다))로 고른 문의 나가는 자리로 길 방향. `Doors` 가 `rules.rooms.autoplay_door_skip`(20s) 안에 안 끝나면 `PlayerCommand` 에 `CommandButtons.Exit` 깃발 + `ExitIndex = 그 문 번호`(3.6 — 시뮬레이션이 받는 명령이라 결정적, 정책이 상태를 직접 바꾸지 않는다. v0.7.1: 기본값 `PlayerCommand.None`(= `default`)은 깃발이 없어 "안 나감" 이다)와 정책 기록 `DoorSkips`. WP6 이 새 기록마다 로그 `DOOR_SKIP act=<n> room=<n> stage_tick=<틱>`. **v0.7.1 멈추는 단계 덮기**: ① **정예 방**에서 `SpawningOpen` 이 거짓이 되면(2:30 뒤 — 남은 것은 중간 보스와 남은 적) 중간 보스 쪽 길 방향을 가중 0.8 로 더한다(`Cleanup` 규칙과 같게 — `kite` 중간 보스와 서로 멀어지기만 하지 않게). ② **보상 창**의 카드가 0장일 수는 없다(6.18 — 줍는 순간 `단련` 으로 처리, v0.8. v0.7.1 은 `skip`). ③ `Reward` 단계가 `autoplay_door_skip`(20s) 안에 안 끝나면 정책 기록 `RewardStalls` → 로그 `REWARD_STALL act=<n> room=<n> phase=<단계> stage_tick=<틱>`(한 번, 상태는 바꾸지 않음 — 원인을 드러내기만). 시험 기준은 `DOOR_SKIP`·`REWARD_STALL` 둘 다 0 |
+| `--autoplay-player novice\|average\|expert` (2026-12-25) | `--autoplay` 와 함께만(아니면 옵션 오류, 모르는 값도 옵션 오류). `AppOptions.AutoplayPlayer` → `AutoplayDriver` 가 `new AutoplayPolicy(visit, HumanSkill.Find(id))` 를 만든다. 정책은 상인 창·카드·문을 그대로 맡고, 싸움과 걷기는 `Sim/Autoplay/HumanPilot.cs` 가 맡는다. 솜씨 수치는 `HumanSkill.cs`. 월드 난수를 쓰지 않고 판 씨앗·솜씨·방 번호에서 만든 `RandomStream` 하나만 쓴다. 규칙은 기획 15절 |
+| 자동 조작의 방 규칙 (v0.7, 기획 15절) | `--autoplay` 의 정책(WP4 `AutoplayPolicy`)이 `World.Room.Phase` 를 본다: `Cleanup` 에서 남은 적 ≤ 10(v0.8: 정책 상수 — `remaining_marker` 키는 없앰, 6.10)이면 가장 가까운 남은 적 쪽 길 방향(`TryPathStep`)을 가중 0.8 로 더함, `Reward` 에서 보상 물체·`GatesExit` 상자로 길 방향, 보상 창은 `PickCard` 규칙(마법서·피의 서약 = 무기 순위 — v0.8: 축복 창 규칙 없앰), `Doors` 에서 **문 우선순위**(v0.8, 기획 v0.8.1 15절: 체력 < 50% 이고 허리띠가 비었으면 완전 회복 물약 > 마법서(무기 칸이 남았거나 진화 재료 무기가 Lv8 아님) > 보물 상자 > 성소(마법에 걸린 > 피의 서약 > 음산한) > 나머지 — 정예·보스 방 앞 문은 덤 보상으로 같은 순위, 같으면 화면 왼쪽 문 — `Exits` 순서가 아니라 문 틈 가운데의 화면 x, **그것도 같으면 화면 y 가 작은(위) 문, 그다음 `Exits` 순서**(v0.7.1 — 출구 셋일 때 `gate_nw`·`gate_sw` 는 마름모 대칭이라 화면 x 가 같다))로 고른 문의 나가는 자리로 길 방향. `Doors` 가 `rules.rooms.autoplay_door_skip`(20s) 안에 안 끝나면 `PlayerCommand` 에 `CommandButtons.Exit` 깃발 + `ExitIndex = 그 문 번호`(3.6 — 시뮬레이션이 받는 명령이라 결정적, 정책이 상태를 직접 바꾸지 않는다. v0.7.1: 기본값 `PlayerCommand.None`(= `default`)은 깃발이 없어 "안 나감" 이다)와 정책 기록 `DoorSkips`. WP6 이 새 기록마다 로그 `DOOR_SKIP act=<n> room=<n> stage_tick=<틱>`. **v0.7.1 멈추는 단계 덮기**: ① **정예 방**에서 `SpawningOpen` 이 거짓이 되면(2:30 뒤 — 남은 것은 중간 보스와 남은 적) 중간 보스 쪽 길 방향을 가중 0.8 로 더한다(`Cleanup` 규칙과 같게 — `kite` 중간 보스와 서로 멀어지기만 하지 않게). ② **보상 창**의 카드가 0장일 수는 없다(6.18 — 줍는 순간 `단련` 으로 처리, v0.8. v0.7.1 은 `skip`). ③ `Reward` 단계가 `autoplay_door_skip`(20s) 안에 안 끝나면 정책 기록 `RewardStalls` → 로그 `REWARD_STALL act=<n> room=<n> phase=<단계> stage_tick=<틱>`(한 번, 상태는 바꾸지 않음 — 원인을 드러내기만). 시험 기준은 `DOOR_SKIP`·`REWARD_STALL` 둘 다 0 |
 | `--start-at <mm:ss>` | (v0.7) 시작 방의 **방 시계** 그 시각부터(`RunOptions.StartAt` → 첫 방 `RoomStart.StartClockTicks` — 3.6, 둘째 방부터는 쓰지 않음). 그 전 방 이벤트는 건너뜀 — 단 **상태형 이벤트(`light_change`)는 앞 방들 것과 그 시각 이전 것을 시간 순서로 차례로 적용한 뒤 시작**(v0.5.1 규칙 그대로, `RoomEvents.Schedule` 의 `Replay`). t·구간·배율은 그 시각 값. 보스 방이면 보스 등장(방 시계 0:03)보다 늦은 시각이면 보스를 바로 내보내고 광폭화 시계를 그만큼 흐른 것으로 친다. 시각 상한(v0.7.1 — 방 종류마다, `SurviveTicks` 는 정예·보스 방에서 0 이라 하나로 쓰면 그 방들이 모두 막힘): 일반 방 = 생존 길이, 정예 방 = `elite_spawn_cap`(2:30), 보스 방 = 상한 없음. 넘으면(같음 포함) 옵션 오류(64). v0.6 의 "판 시각 — 보스 시각 이후면 바로 보스" 는 `--room 1:9` 로 바뀜 |
 | `--time-scale <n>` | 실제 시간 n 배속. 결과는 n 과 상관없이 같다(3.4) `[해석]` |
 | `--god`, `--level <n>`, `--weapons <id:lv,…>`, `--passives <id:lv,…>` | 기획 15절. v0.6: 고른 직업이 고를 수 없는 무기(`classes`)는 옵션 오류(64, 데이터를 읽은 뒤). v0.8.1: 무기·패시브 수가 시작 액트의 열린 칸(`RunSlots.OpenAt` — 액트 1 은 4, 액트 2 는 5, 3.6 "계단 보상")보다 많으면 옵션 오류(64 — 조용히 자르지 않음) |
@@ -3929,7 +4050,10 @@ public interface ISaveService
 | `--freeze-ai` | 적 생각·이동을 멈춘다(렌더 정적 장면, `--stress` 와 함께) |
 | `--capture <png>` | 캡처 파일 경로. 상대 경로는 현재 폴더 기준. 원작 그림이 찍히므로 **저장소 밖**(스크래치·임시 폴더)에 둔다(R24 — 저장소의 `out/`·`logs/` 는 `.gitignore` 로 막지만 다른 곳은 못 막는다) |
 | `--capture-at <초[,초…]>` | 앱 시간(초) 기준. 여러 개면 파일명 뒤에 `_<초>` 를 붙인다. 그 틱에 정확히 멈춰 보간 없이(alpha = 1) 그린 화면 |
-| `--capture-on <levelup\|chest\|boss\|result\|doors\|reward>` | 그 일이 처음 일어나 화면이 다 열린 프레임을 캡처(시각을 미리 모를 때). v0.7: `doors` = 첫 `Doors` 단계(봉인 걷힘·문 위 아이콘), `reward` = 첫 마법서·성소 창 |
+| `--capture-on <levelup\|chest\|boss\|result\|doors\|reward\|kill>` | 그 일이 처음 일어나 화면이 다 열린 프레임을 캡처(시각을 미리 모를 때). v0.7: `doors` = 첫 `Doors` 단계(봉인 걷힘·문 위 아이콘), `reward` = 첫 마법서·성소 창 · (2026-12-03) `kill` = 첫 적 죽음(그 틱) |
+| `--capture-every <초> --capture-to <초> [--capture-from <초>]` (2026-12-03) | 연속 촬영: from(기본 0)부터 to 까지 every 초마다(0.001초 반올림)를 `--capture-at` 목록에 펼쳐 합친다(정렬, 최대 2000장). from·to 만 주면 옵션 오류 |
+| `--capture-rect <x,y,w,h>` (2026-12-03) | 확대 촬영: 백버퍼에서 그 사각형(px — 창 크기 기준, 밖은 잘라 맞춤)만 저장. `--capture` 가 있어야 한다 |
+| `--record <mp4> --record-to <초> [--record-from <초>] [--record-fps <n>]` (2026-12-04) | 동영상 녹화: from(기본 0)~to 를 60/fps 틱(fps 는 60 의 약수, 기본 30)마다 멈춰 alpha = 1 로 그린 백버퍼를 ffmpeg 표준 입력(RGBA)에 넘겨 H.264 mp4(yuv420p·CRF 18·`+faststart`)로. 무거운 장면에서도 프레임이 빠지지 않고 실시간보다 오래 걸릴 뿐. 소리: 녹화는 재생을 켜되(`--mute` 가 아니면) 장치는 출력 없는 것 그대로, 효과음·반복음·곡 인스턴스가 틀고·음량을 바꾸고·멈춘 앱 틱을 `AudioTape` 에 적었다가 끝에 같은 WAV 를 그 틱에 맞춰 48kHz 스테레오로 다시 섞어 AAC 로 합친다(실시간 녹음은 느린 녹화와 어긋나서 — 1/60초 단위로 맞음, 일시정지는 안 적음). ffmpeg 는 환경 변수 `DDR_FFMPEG`, 없으면 PATH. `--quit-after` 가 없으면 마지막 프레임에서 끝내고, 파일이 안 생기면 종료 코드 3. 로그 `RECORD start`·`RECORD done frames=찍은/요청` |
 | `--quit-after <초>` | 앱 시간 기준. 종료 코드 0. 캡처가 남아 있으면 먼저 한다 |
 | `--exit-on-result` | 결과 화면이 열리면 `RESULT` 로그를 쓰고 종료 코드 0 |
 | `--timeout <초>` | **벽시계** 감시. 넘으면 로그에 마지막 앱 틱·씬·스택 요약을 쓰고 종료 코드 4(틱이 안 도는 교착·무한 루프 대비). 개발 옵션 실행 기본 600 |
@@ -3994,13 +4118,13 @@ $p.ExitCode
 | `Movement` | 두 적 같은 좌표 → 1틱 뒤 둘 다 유한·떨어짐, 20마리 같은 점 행진 → 진입 2초 뒤 모두 유한·겹침 해소, 기둥(평행사변형) 중심 소환 → 밖으로 나옴, 입장 중 적은 해시·분리에서 빠짐, 이동 의도 6종, `PlacementResolver`(마름모 모서리·기둥 옆 소환 → 모두 통과 칸, 생략 수 결정적. **v0.6** `PlaceReach`: 문이 반대쪽인 방 벽 바로 너머 후보는 버리고 다음 후보, 문이 기준 쪽인 방 안은 허용, `Detour` 1.5) | WP2 |
 | `Invariants` | 계측기가 일부러 만든 NaN·맵 밖(바깥 마름모)·장애물 안·멈춘 적을 센다 | WP2 |
 | `Combat` | `DamageMath` — 기획 4.2 예(오라+함성 = ×1.55, 반올림 마지막, 방어 후 최소 1, 치명), `damage_pct` 한 번만, 발사 시점 고정, 시간 배율 제외 대상, 등급 배율, 피격 무적, `--god`, 승리 대기 중 주인공 피해 무시, 입장 중 적만 있는 월드에서 매직 미사일이 쏘지 않음·장판 위를 지나도 HP 그대로, **투사체 `on_end` 장판(맞음·사거리 끝·장애물)**, 신호(`WeaponFired` 발동당 하나, 피격 무적 중 `HeroHurt` 없음) | WP3 |
-| `Weapons` | `WeaponStats.Resolve`(count+projectile_count, area_pct 는 선언된 키에만, 쿨 상한 0.6/마력 폭주 0.8, **damage 는 damage_pct 와 무관**, `null` = 상시), 조준 5종, 패턴별 발사 결과(발 수·퍼짐각·궤도 위치·접선 `Vel`), 관통·튕김이 같은 적을 두 번 안 때림, 적별 타격 간격 | WP3 |
+| `Weapons` | `WeaponStats.Resolve`(count+projectile_count, 쿨 상한 0.6/마력 폭주 0.8, **damage 는 damage_pct 와 무관**, `null` = 상시), 조준 5종, 패턴별 발사 결과(발 수·퍼짐각·궤도 위치·접선 `Vel`), 관통·튕김이 같은 적을 두 번 안 때림, 적별 타격 간격 | WP3 |
 | `Progression` | 경험치 곡선(1→5, 2→15, 19→185, 20→215, 40→825 — v0.8 곡선, 6.10), 레벨업 후보(가중치·칸 참·초반 보장·채움·3장 미만), 재추첨 수, 상자(진화 우선·중간 보스 3회·강화 없으면 금화), 레벨업 밀어내기(반경 150, 80px). **v0.6 직업**: 주인공 만들기(기본 능력치 → 직업 덮어쓰기 → 특성 더하기 — 합성 직업 둘로 `max_hp`·`cooldown_pct` 값), 시작 무기 = 직업 것, `classes` 가 다른 직업의 무기는 후보에 안 나옴, `requires` 가 스테이지·직업 밖인 무기는 후보에 안 나옴, 특성은 슬롯을 쓰지 않음. **v0.6.1**: 특성 = `trait` 패시브(1레벨 `per_level` 이 능력치에 더해짐, 레벨업·상자 후보에 안 나옴), 특성 둘을 단 합성 직업, 패시브·진화 `classes` 거르기. **v0.7 문 보상·축복·짐**: 보상 물체 줍기 → 종류별(마법서 = 무기 카드만·성소 = 축복 카드만으로 `RewardOffer` 의 `Source`, 보물 상자 = 정확히 레벨업 1회 + 금화 × `gold_scale`, 물약 = 체력 전부), `RewardAvailable`(무기 칸이 차고 모두 만렙이면 마법서 거짓, 축복 모두 최대면 성소 거짓, 체력 70% 이상이면 물약 거짓), 재추첨 수를 레벨업과 나눠 씀, 건너뛰기 금화, 대기 순서 레벨업 → 상자 → 보상, 축복은 패시브 칸을 안 쓰고 능력치에 더해짐·레벨업·상자 후보에 안 나옴, `RoomCleared` 다음 틱 보석·금화가 끌어당겨짐·보스 `RoomCleared` 면 체력 전부, `IHeroCarry` 왕복(Capture → 새 월드 Restore → 능력치·칸·레벨·체력·재추첨 수가 같음, 진화 무기 포함). **v0.7.1**: `IHeroCarry` 가 칸 번호를 지킴(무기 둘을 칸 0·2 에 둔 빌드 → 새 월드에서도 0·2, 두 방 뒤 `RunStats.DamageByWeapon[칸]` 이 그 무기 피해의 합), 대기가 남은 월드에서 `Capture` 는 예외, `SpawnPickup(Reward: r)` 의 획득물이 `GatesExit`, **0장 보상**(문 연 뒤 무기 칸이 차고 모두 Lv8 → 마법서 줍기 = 금화 25·`PendingRewards` 0, 축복 모두 최대 → 성소 줍기 = 금화 25), 체력 가득 + 완전 회복 물약 → 집힘, `ResetCombat`·주인공 만들기가 `RunStats` 를 안 건드림 | WP3 |
-| `Enemies` | **전수 연기 시험**(6.13), 점화 중 죽으면 폭발 없음, 분열 3마리 일반 등급·튕김 80px(장애물에서 멈춤)·0.3s 대기, 대장 죽음 → **그 대장의 호위만** 공포 1.5s, 호위 없는 대장 죽음 → 주변 해골 공포 없음, **`panic_on_ally_death`(반경 150 안 같은 종 죽음 → 0.8s 도망, 1.5s 안에 다시 안 겁먹음, 정예는 안 겁먹음, `Collapse`·`Culled` 로는 안 겁먹음)**, `escort` 대형 120·풀림 250·출처별 호위 수(이벤트 값 / 기본 8 / 구간 0), 행진 직진 시간 뒤 보통 행동(`toward`·`toward_entry`), `kite` 거리 띠·물러날 수 없으면 제자리 사격, `shoot_projectile` 가리면 안 쏨, **시야 조건(v0.5): 또렷이 보이지 않는 궁수는 쏘지 않고 다가옴(시야 막힘 벽 뒤·R − 40 밖·화면 위아래 밖 세 경우), 보이게 되면 그 틱부터 쏨, 돌진은 또렷이 보일 때만 시작·돌진 중 안 보여도 안 끊김, 보스 패턴·근접·자폭은 시야 무관**. v0.5.1 — 시야 조건이 판정을 바꾸는지 드러나게 짠다: 벽 뒤 경우는 **시야만 막는 `L` 줄**(걷기·투사체는 트임) 뒤에 궁수·돌진 적을 둔다(`X` 벽이면 `ProjectileLineClear`·`HasClearLine` 이 먼저 막아 `SeenClearly` 를 빼먹어도 통과한다). R − 40 밖 경우는 `TestWorldBuilder` 로 빛 반경을 띠 최대 + 20 쯤으로 낮춘다(13.5-15 를 거치지 않음). 화면 위 경우는 몸 위 끝이 화면 안쪽 16px 밖이고 발은 안인 자리. **각 시험은 같은 배치에서 시야를 끈 월드(`Enabled = false`)로 쏘거나 돌진하는지 대조군을 같이 본다**. **떨림(R29)**: 주인공 바로 위에 궁수를 두고 ① 주인공이 위로 다가갈 때 ② 멈춰 있을 때 10초 동안 `kite` 상태(다가감·물러남·쏨) 전환 수 ≤ 6, ③ 주인공이 아래로 물러날 때 궁수가 따라옴, 위쪽 궁수가 그 자리에서 쏨(위쪽 한계가 띠 최소보다 작아도). **자폭 점화 중 `ForceShown`**, 생성 때 `BodyTop`·`TouchReach`(사거리 여분 + 10 이 16 을 넘는 합성 근접 적). **중간 보스(v0.5.3)**: `clear_sight` 패턴은 `L` 줄 뒤(대조군: 시야 끈 월드에서는 시작)·R − 40 밖에서 시작하지 않고 조건 없는 패턴(사방 산성 분출)은 시작함, 시작 뒤 이벤트 프레임 전에 주인공을 `L` 줄 뒤로 옮기면 투사체 0·쿨은 씀(`shoot_projectile` 도 같은 시험), `clear_sight` 패턴 투사체의 `SightGated` 가 참, `rank: miniboss` 의 `kite` 가 `L` 줄 뒤에서 다가옴(시야 끈 대조군은 멈추고 쏨), 클립 없는 `trigger: cooldown` 동작이 그 틱의 이동 의도를 막지 않음(걷는 중 2s 마다 장판), 중간 보스 `split_on_death` → 머드맨 3 일반 등급·`Source = Split`·같은 틱 `EnemyKilled` 하나·히트 스톱 5틱, `Collapse` 면 분열 없음, `BossBars` 가 등장 순서·죽으면 빠짐(최종 보스는 `Final`). **함성 대상(결정 C)**: `buff_area` 를 쓰는 `rank: miniboss` 적이 자기 자신과 반경 안 다른 중간 보스·보스에게 버프를 걸지 않음, 오버로드 정예 함성 반경 안 도살자의 식칼 피해가 35 그대로(`DamageMath` 까지 통과한 값), 돌진 예고·시간, `ground_hazard` 동시 20 상한, `war_cry` 겹치지 않음(큰 값 하나), 버프 면역(`slow`), `phase_through` 경계만 막힘·`alpha_over`, `heavy_strike` 넉백, `summon` 상한 30·절대 상한 360, 보스 페이즈 50% 1회·패턴 덮어쓰기·쿨다운이 같은 패턴에 남음·`voice` 신호, 패턴 `actions` 두 개가 같은 프레임, 접두사 합치기·제외 조건, `attack_cooldown_pct` 가 모든 능력 쿨에, 승리 때 `Collapse`(분열·폭발·드롭 없음) | WP4 |
+| `Enemies` | **전수 연기 시험**(6.13), 점화 중 죽으면 폭발 없음, 분열 3마리 일반 등급·튕김 80px(장애물에서 멈춤)·0.3s 대기, 대장 죽음 → **직속 호위와 해당 대장의 호령으로 돌격 중인 해골** 공포 1.5s, 나머지 주변 해골 공포 없음, **`panic_on_ally_death`(반경 150 안 같은 종 죽음 → 0.8s 도망, 1.5s 안에 다시 안 겁먹음, 정예는 안 겁먹음, `Collapse`·`Culled` 로는 안 겁먹음)**, `escort` 대형 120·풀림 250·출처별 호위 수(이벤트 값 / 기본 8 / 구간 0), 행진 직진 시간 뒤 보통 행동(`toward`·`toward_entry`), `kite` 거리 띠·물러날 수 없으면 제자리 사격, `shoot_projectile` 가리면 안 쏨, **시야 조건(v0.5): 또렷이 보이지 않는 궁수는 쏘지 않고 다가옴(시야 막힘 벽 뒤·R − 40 밖·화면 위아래 밖 세 경우), 보이게 되면 그 틱부터 쏨, 돌진은 또렷이 보일 때만 시작·돌진 중 안 보여도 안 끊김, 보스 패턴·근접·자폭은 시야 무관**. v0.5.1 — 시야 조건이 판정을 바꾸는지 드러나게 짠다: 벽 뒤 경우는 **시야만 막는 `L` 줄**(걷기·투사체는 트임) 뒤에 궁수·돌진 적을 둔다(`X` 벽이면 `ProjectileLineClear`·`HasClearLine` 이 먼저 막아 `SeenClearly` 를 빼먹어도 통과한다). R − 40 밖 경우는 `TestWorldBuilder` 로 빛 반경을 띠 최대 + 20 쯤으로 낮춘다(13.5-15 를 거치지 않음). 화면 위 경우는 몸 위 끝이 화면 안쪽 16px 밖이고 발은 안인 자리. **각 시험은 같은 배치에서 시야를 끈 월드(`Enabled = false`)로 쏘거나 돌진하는지 대조군을 같이 본다**. **떨림(R29)**: 주인공 바로 위에 궁수를 두고 ① 주인공이 위로 다가갈 때 ② 멈춰 있을 때 10초 동안 `kite` 상태(다가감·물러남·쏨) 전환 수 ≤ 6, ③ 주인공이 아래로 물러날 때 궁수가 따라옴, 위쪽 궁수가 그 자리에서 쏨(위쪽 한계가 띠 최소보다 작아도). **자폭 점화 중 `ForceShown`**, 생성 때 `BodyTop`·`TouchReach`(사거리 여분 + 10 이 16 을 넘는 합성 근접 적). **중간 보스(v0.5.3)**: `clear_sight` 패턴은 `L` 줄 뒤(대조군: 시야 끈 월드에서는 시작)·R − 40 밖에서 시작하지 않고 조건 없는 패턴(사방 산성 분출)은 시작함, 시작 뒤 이벤트 프레임 전에 주인공을 `L` 줄 뒤로 옮기면 투사체 0·쿨은 씀(`shoot_projectile` 도 같은 시험), `clear_sight` 패턴 투사체의 `SightGated` 가 참, `rank: miniboss` 의 `kite` 가 `L` 줄 뒤에서 다가옴(시야 끈 대조군은 멈추고 쏨), 클립 없는 `trigger: cooldown` 동작이 그 틱의 이동 의도를 막지 않음(걷는 중 2s 마다 장판), 중간 보스 `split_on_death` → 머드맨 3 일반 등급·`Source = Split`·같은 틱 `EnemyKilled` 하나·히트 스톱 5틱, `Collapse` 면 분열 없음, `BossBars` 가 등장 순서·죽으면 빠짐(최종 보스는 `Final`). **함성 대상(결정 C)**: `buff_area` 를 쓰는 `rank: miniboss` 적이 자기 자신과 반경 안 다른 중간 보스·보스에게 버프를 걸지 않음, 오버로드 정예 함성 반경 안 도살자의 식칼 피해가 35 그대로(`DamageMath` 까지 통과한 값), 돌진 예고·시간, `ground_hazard` 동시 20 상한, `war_cry` 겹치지 않음(큰 값 하나), 버프 면역(`slow`), `phase_through` 경계만 막힘·`alpha_over`, `heavy_strike` 넉백, `summon` 상한 30·절대 상한 360, 보스 페이즈 50% 1회·패턴 덮어쓰기·쿨다운이 같은 패턴에 남음·`voice` 신호, 패턴 `actions` 두 개가 같은 프레임, 접두사 합치기·제외 조건, `attack_cooldown_pct` 가 모든 능력 쿨에, 승리 때 `Collapse`(분열·폭발·드롭 없음) | WP4 |
 | `Director` | 누적기(무리 1~3, `spawn_group`, 최대 수에서 3 고정), 생성 위치가 생성 띠 안·걸을 수 있음·여유 거리(v0.5 의 "보이지 않음" 조건은 v0.5.1 에서 뺌 — 6.12), 12번 실패 → 먼 입구, **마름모 모서리 주인공에서 입구 대체 비율 기록**(R23), 상한 300/360 과 출처별 막는 순서·지우는 순서(`Culled` 는 보상·시체 없음), 포위 고리 반경 줄이기·생략(마름모 밖 자리, v0.6: 벽 너머 방 안 자리 — 길 거리 > 직선 × 1.5), 정예 종류 뽑기에서 `elite_eligible: false` 제외, `--start-at` 이 지난 이벤트 건너뜀·**지난 `light_change` 는 차례로 적용**(12:00 시작 스테이지 2 의 `World.Lighting` = 처음부터 돈 판의 12:00 값 — v0.7: `--room 2:11` 의 보스 방 = 처음부터 돈 판의 그 방)·보스 시각 이후면 보스 바로(v0.7: 방 시계 판, 9절), **생성 수**: 상한 무한·처치 없음 월드에서 구간마다 `floor(초당 × 구간 길이)` ± 3, **중간 보스 이벤트(v0.5.3)**: 앞 중간 보스가 살아 있어도 다음 `miniboss` 가 제 시각에 나옴, 13.5-18 검사기가 고장 난 작은 스테이지 셋(간격 1:30, 중간 보스 구간이 앞보다 큼, 같은 묶음 중간 보스 둘)에서 경고 하나씩·실제 두 스테이지에서 경고 0. **v0.7 방**: 감독이 `World.DifficultyMinutes` 로 구간·배율을 고름(방 시계 0:30·t 시작 3:30 → 4:00 구간), `SpawningOpen` 이 거짓이면 누적기·이벤트가 멈춤(유예·정리·정예 방 2:30), 생존 끝에 남은 방 이벤트 버림, 정리 중 분열은 나옴, `max_alive × AreaScale`(0.65 → 200 이 130), 정예 판정 = t 시작 ≥ 2:00 인 일반 방에서 방 시계 0:30 한 번(정예·보스 방에서는 없음), 이벤트 `entry:` 가 들어온 문이면 맞은편 문(행진 목표 문도), 위치 후보가 없는 일반 생성은 들어온 문을 빼고 가장 먼 문, 방 시작 때 지난 `light_change` 다시 적용(액트 2 10번 방 1:30 의 어둠 0.7 이 11번 보스 방에 있음), 방 문구 `대성당 — n` 을 `Banner` 에, 방 없는 월드(`Room == null`)는 v0.6 그대로. 13.5-18 방 판(정예 방 사이 일반 방 0 → 경고)·13.5-23 ⑤(방 밖 이벤트·정예 방 2:30 밖 이벤트 → 오류, 바꾼 문 겹침 → 경고). **v0.7.1**: 정예 방 방 시계 2:00(중간 보스가 1:00 넘게 삶)에도 감독이 그 정예 방 구간(5:00–6:00 줄)을 쓰고 다음 구간의 새 종이 안 나옴, 13.5-18 이 정예 방 전체 `[t 시작, to)` 에 걸친 구간을 봄(정예 방 가운데서 구간이 커지는 고장 스테이지 → 경고), 13.5-23 ⑤ 고장 픽스처(정예 방 `miniboss` 이벤트 적 ≠ `rooms[].miniboss` → 오류, `miniboss` 이벤트 둘 → 오류, 서로 바꾼 뒤 행진 시작 문 = 목표 문 → 오류, 풀의 맵 하나에만 있는 기준점을 `toward` 로 → 오류, 방 맵 둘인 액트의 점 빛 `[tx,ty]` → 오류), 감독이 `toward_entry` 를 `RemapEntry` 로 바꿈(들어온 문 `gate_se` 인 방의 6:30 행진이 `gate_nw` → `gate_se` 로 가로지름). **v0.8.1**: 행진은 `RemapMarch`, 13.5-23 ⑤ 고장 픽스처에 "바꾼 뒤 시작 문 = 들어온 문"(맞은편 문이 없는 합성 맵) → 오류, 실제 두 액트(원판·거울판, 들어올 수 있는 문마다) 오류 0 | WP4 |
 | `Audio` | `SoundMixer`: 전체 24·같은 소리 3·최소 간격 0.05·몬스터 맞음 0.08s 한 번·죽음 4·같은 종 0.1s·보석 0.06s, 자리가 없으면 새 소리를 버리고 높은 우선순위가 먼저 자리를 얻음, **자리는 길이 색인의 끝 틱에 빔(높낮이 배율 반영)**, 화면 밖 버림(분류별), 좌우 값, 같은 입력 같은 결과, **같은 신호 열 → 무음과 소리 켬의 `AUDIO` 수가 같음**. 연결 표 검사기(없는 대상·없는 소리·없는 분류 → 오류, 소리 없는 그림 묶음 → 경고). **`Sim/` 소스 파일이 `Core.Audio` 를 참조하지 않음**(저장소 소스 문자열 검사) | WP8 |
 | `Art` | 아틀라스 메타·PNG 대조 검사기(자원 있을 때만), PNG IHDR 읽기 | WP5 |
-| `Dev`·`Save` | `DevOptions` 파싱(값 형식, 여러 캡처 시각, 오류 메시지, 개발 옵션이면 저장 안 읽음·기본 무음 판정 — **`--reveal`·`--god`·`--level`·`--weapons`·`--passives` 하나만 줘도 개발 옵션**(v0.5.1), `--sound`/`--mute`, `--preview fog`), `StateHasher` 가 같은 상태에 같은 값·가 본 칸 집합만 다르면 다른 값, 저장 직렬화·버전(음량 셋 포함). **v0.6**: `--hero`(개발 옵션 판정, 없는 ID·꺼진 직업), `--autoplay-visit rooms`(`--autoplay` 없으면 오류), 저장 기록 스테이지 × 직업·`last_hero`. **v0.6.1 저장 왕복**: 합성 직업 둘(`a`·`b`)로 같은 스테이지 `RecordResult` → 다시 읽어 `BestRecord(stage, a)`·`(stage, b)` 가 따로 남음, `SetLastHero` → `LastHero` 왕복. **v0.7**: `--room 1:9`·`--room` 범위 밖(64)·`--room` 과 `--stage` 같이(64)·`--map` 이 미리보기 밖(64)·`--start-at` 이 방 생존 이상(64), `--room`·`--map` 이 개발 옵션, 기록 비교(더 깊음 → 새 기록, 같은 깊이 승리 둘 → 짧은 시간, 얕은 승리 없음·같은 깊이 패배 → 그대로), `RunDepth` 사전순, `StateHasher` 가 판 흐름·방 상태만 다르면 다른 값. **v0.7.1**(합성 액트): `--room 1:9 --start-at 03:10`(보스 방) 통과·`--room 1:5 --start-at 02:40`(정예 방 2:30 넘음) 오류(64)·일반 방 생존 길이와 같은 시각 오류, `slice` 판의 없는 번호 `--room 1:5` 오류, 기록 비교 키 **(깊이, 승리, −시간)**(같은 깊이 패배 → 승리 = 새 기록, 같은 깊이 승리 → 패배 = 그대로, 둘 다 승리 → 짧은 시간), **저장 읽기**(v0.6 모양 픽스처 — `unlocked`·`best_depth` 없음 → 예외 없음·금화·설정 유지·기록 없음, 기록 한 줄 깨짐 → 그 줄만 버림, 더 높은 `version` → 읽기 전용(저장해도 파일 바이트 그대로), 방 수가 줄어든 데이터(`rooms_hash` 다름)로 옛 기록 읽기 → 예외 없음·깊이만 비움·새 승리가 기록됨), `StateHasher.Room` 은 `RunStats`·판 흐름만 다르면 같은 값·`Run` 은 다른 값 | WP7 |
+| `Dev`·`Save` | `DevOptions` 파싱(값 형식, 여러 캡처 시각, 오류 메시지, 개발 옵션이면 저장 안 읽음·기본 무음 판정 — **`--reveal`·`--god`·`--level`·`--weapons`·`--passives` 하나만 줘도 개발 옵션**(v0.5.1), `--sound`/`--mute`, `--preview fog`), `StateHasher` 가 같은 상태에 같은 값·가 본 칸 집합만 다르면 다른 값, 저장 직렬화·버전(음량 넷 포함). **v0.6**: `--hero`(개발 옵션 판정, 없는 ID·꺼진 직업), `--autoplay-visit rooms`(`--autoplay` 없으면 오류), 저장 기록 스테이지 × 직업·`last_hero`. **v0.6.1 저장 왕복**: 합성 직업 둘(`a`·`b`)로 같은 스테이지 `RecordResult` → 다시 읽어 `BestRecord(stage, a)`·`(stage, b)` 가 따로 남음, `SetLastHero` → `LastHero` 왕복. **v0.7**: `--room 1:9`·`--room` 범위 밖(64)·`--room` 과 `--stage` 같이(64)·`--map` 이 미리보기 밖(64)·`--start-at` 이 방 생존 이상(64), `--room`·`--map` 이 개발 옵션, 기록 비교(더 깊음 → 새 기록, 같은 깊이 승리 둘 → 짧은 시간, 얕은 승리 없음·같은 깊이 패배 → 그대로), `RunDepth` 사전순, `StateHasher` 가 판 흐름·방 상태만 다르면 다른 값. **v0.7.1**(합성 액트): `--room 1:9 --start-at 03:10`(보스 방) 통과·`--room 1:5 --start-at 02:40`(정예 방 2:30 넘음) 오류(64)·일반 방 생존 길이와 같은 시각 오류, `slice` 판의 없는 번호 `--room 1:5` 오류, 기록 비교 키 **(깊이, 승리, −시간)**(같은 깊이 패배 → 승리 = 새 기록, 같은 깊이 승리 → 패배 = 그대로, 둘 다 승리 → 짧은 시간), **저장 읽기**(v0.6 모양 픽스처 — `unlocked`·`best_depth` 없음 → 예외 없음·금화·설정 유지·기록 없음, 기록 한 줄 깨짐 → 그 줄만 버림, 더 높은 `version` → 읽기 전용(저장해도 파일 바이트 그대로), 방 수가 줄어든 데이터(`rooms_hash` 다름)로 옛 기록 읽기 → 예외 없음·깊이만 비움·새 승리가 기록됨), `StateHasher.Room` 은 `RunStats`·판 흐름만 다르면 같은 값·`Run` 은 다른 값 | WP7 |
 | `Sim` | **결정성**: 같은 씨앗·자동 조작으로 30초(기본) / 3분(`Scenario`) 두 번의 상태 해시 열이 같다. **묶음 독립성**: `TickAccumulator` 로 프레임당 1틱 / 4틱으로 묶어 `StageStepper` 를 돌려도 해시 열이 같다(레벨업 오버레이 흉내 포함). **표시 이벤트 켬/끔**(`Presentation.Enabled`)과 상관없이 해시 같음. **시야(v0.5)**: 같은 씨앗 두 번의 가 본 칸 수 열이 같음, `Sim/Autoplay/` 소스가 `Visibility` 를 참조하지 않음(소스 문자열 검사 — 봇은 안개 무시). **묶음(v0.6)**: `Sim/` 소스가 `ContentAvailability`·`AssetManifest` 를 참조하지 않음(소스 문자열 검사 — 시뮬레이션은 묶음을 모름), 같은 씨앗을 `World(…, heroClass)` 의 합성 직업 둘로 돌리면 해시가 다르고 같은 직업이면 같음. **할당**: 정상 상태 틱 1,000번 동안 증가 0(방 이동은 틱 밖이라 세지 않음). `Scenario`: **액트 1 실행**(v0.7 — `RunSession` 으로 1번 방부터 액트 끝까지, 자동 조작 + `--god`. 단계 1 = 일반 방 여섯, 예외 없음, 불변식 기준 통과 — 공정성 열 포함, `DOOR_SKIP` 0, 같은 씨앗 두 번의 해시 열·`RoomRecord` 목록이 같음. v0.6 의 "`stage_cathedral` 10분"). **v0.7.1 방 틱 상한**: 시나리오는 방마다 방 시계 상한(일반 방 = 생존 길이 + `cleanup_limit` + 60s, 정예 방 = `elite_spawn_cap` + `cleanup_limit` + 60s, 보스 방 = 10:00 — 시나리오 상수)과 `Reward`·`Doors` 단계 상한(각 `autoplay_door_skip` + 10s)을 두고, 넘으면 그 액트·방 번호·단계를 적고 실패한다(시간 초과만으로 끝나 원인을 모르는 일이 없게). `REWARD_STALL` 0. **판 전체**(v0.7.1, 단계 3 완료 기준 — `[Trait("Long")]` 로 따로 돈다): `RunSession` + `AutoplayPolicy` + `--god`, 실제 `Data/`, 씨앗 2개, 액트 1 첫 방부터 판 끝까지(계단 → 액트 2). 기준: 예외 없음, `DOOR_SKIP`·`REWARD_STALL` 0, 공정성 세 열 0, 계단 앞뒤 `RoomRecord.Level` 이 이어짐, 액트 2 첫 방 보상이 `first_room`(보물 상자), 같은 씨앗 두 번의 `RoomRecord` 목록·판 해시 열이 같음. **공정성 합성 맵**(v0.5.1, `Scenario`): 안쪽 `L`·`X` 벽과 문 틈이 있는 `TestDefs` 합성 맵 + 궁수·돌진·자폭·근접 섞은 구간표로 자동 조작 + `--god` 3분, 공정성 세 열 0·`kite_switches` 기준(아래). `Perf`: 4.9 표 | WP4 |
 
 | 프로젝트 `DiabloAssetImporter.Tests` | 무엇을 | 담당 |
@@ -4060,7 +4184,7 @@ $p.ExitCode
 | 전투·손맛 | `--room 1:4 --start-at 00:30 --level 15 --weapons …` | 투사체(원작 마법 그림·16방향)·폭발·피해 숫자·번쩍임이 보임 |
 | 레벨업 창 | `--capture-on levelup` | 카드 3장 문구가 `피해 14 → 18` 꼴, 기획 12.2 배치, 무기 아이콘이 원작 마법 프레임 |
 | 보스 | 기획 15절 예 | 패턴 예고·보스 막대·페이즈 |
-| 정예 방 (v0.7 — v0.5.3 의 "중간 보스 겹침" 을 바꿈: 정예 방이 따로라 겹침이 없다, WP6·단계 2·3) | `--room 1:5 --autoplay --god --level 12 --capture-at 20,170`(170 ≈ 방 시계 2:30 뒤 — 생성 멈춤) + 단계 3 `--room 2:9`. `--preview enemies` | 중간 보스 막대 한 줄, 2:30 뒤 일반 생성 없음(`--log-ticks` 의 적 수가 줄기만 함), 처치 뒤 정리 → 보상 = 정예 상자 + 덤 보상(v0.8 — v0.7 은 상자만) → 출구 문 둘(셋)에 다음 방 표시와 덤 아이콘(v0.8 — v0.7 은 하나). 슬러지 남작 `bsm`·데스스핏 `bfds`·블랙애시 `bashtb` 가 같은 묶음 일반 적과 색으로 구별됨(기획 열린 질문 16) |
+| 정예 방 (v0.7 — v0.5.3 의 "중간 보스 겹침" 을 바꿈: 정예 방이 따로라 겹침이 없다, WP6·단계 2·3) | `--room 1:5 --autoplay --god --level 12 --capture-at 20,170`(170 ≈ 방 시계 2:30 뒤 — 생성 멈춤) + 단계 3 `--room 2:9`. `--preview enemies` | 중간 보스 막대 한 줄, 2:30 뒤 일반 생성 없음(`--log-ticks` 의 적 수가 줄기만 함), 처치 뒤 정리 → 보상 = 정예 상자 + 덤 보상(v0.8 — v0.7 은 상자만) → 출구 문 둘(셋)에 다음 방 표시와 덤 아이콘(v0.8 — v0.7 은 하나). 슬러지 남작 `bsm`·데스스핏 `bfds`·이셀라 `bashtb` 가 같은 묶음 일반 적과 색으로 구별됨(기획 열린 질문 16) |
 | 방 흐름 (v0.7, WP6) | `--autoplay --god --seed 3 --capture-on doors --capture-on reward --log <로그>` 와 `--room 1:2 --capture-at 3,70` | 들어올 때 주인공이 앞 문 진입점·방 문구, 생존 중 HUD 남은 시간·방 줄, 정리 중 `남은 적 n`·미니맵 붉은 점(v0.8: 정리 시작부터 모두), 보상 물체가 주인공 앞에(v0.8 — v0.7 은 `center`), 층이 바뀌는 문에 `▼ n층`(v0.8), 마법서 창 제목·카드가 무기만, 문 봉인이 걷히고 문 위 아이콘·이름, 다른 문 틈은 붉은 막. 로그 `ROOM` 줄이 방마다 하나·`DOOR_SKIP` 0, 방 이동 프레임에 `slow_frames` 가 기준 안(R33). v0.7.1: 방 이동 뒤 첫 캡처에 옛 방의 시체·피해 숫자·이펙트가 없음(`IWorldBound`, 7.11), 결과 화면 걸린 시간 = `ROOM` 줄 방 시간 합(마지막 방 포함 — `Conclude`) |
 | 결과 | `--capture-on result --exit-on-result` | 무기별 피해 표, v0.7: 도달한 곳·걸린 시간·방 줄, `RESULT` 로그 줄(`depth=`·`run_time=`) |
 | 소리 고르기 | `--sound --autoplay --god --room 1:6 --start-at 01:00 --quit-after 60 --seed 3` (null 장치 — 스피커로 나지 않음, 동의 필요 없음) | 오류 없이 끝남, `AUDIO device="No Output"`, `AUDIO` 줄의 `played` 가 초당 기준 안(전체 24 동시), 같은 씨앗의 `--mute` 실행과 `requested`·`played`·`dropped_*` 가 같음 |
@@ -4260,7 +4384,7 @@ WP2 의 실제 맵 길 검사와 WP4 의 단계 1 시나리오가 처음부터 �
     그래서 `tilesets/l1.json` 에 방 조각 번호·이름(벽 1·2, Γ 모서리 4, 벽 끝 6·7, 창살 36(또는 35), 피 방 166~174 — v0.6.4: 세로 166·모서리 168·가로 169·바닥 172(13.16), 장식 닫힌 문 98 — v0.6.4: 26(13.16), 작은 모서리 기둥 3)과 그 성질(세 비트, `sol` 값 그대로 받아 바꿈)·`marks`(`pillar` 15, `grate`, `closed_door` 26(v0.6.4) — 이름 붙인 번호만, 13.5-12)를 더 적는다.
     번호는 견본(`out-sheets`)으로 고르고, 꺾임·모서리의 그림 맞물림은 견본 그림으로 본다(조사 함정 8). **원작 DUN 은 칸마다 옮기지 않는다**(v0.6.1, 6.11 "원작 방 본뜨기" — 크기·문 방향·벽 재료만 따르고 칸 배열은 이름으로 새로 짬, 기획 19.1). 시제품의 `rnd6` 찍기도 옮기지 않는다.
   - `Data/sprites/monsters.json`·`hero.json` 의 **단계 1 그림 묶음**(기획 14.1 의 단계 1 적 5종 + 주인공): 프레임 수·방향·칸은 `scan` 값, 이벤트 프레임·프레임 시간은 원작 동작 값(출처 주석, 1.4).
-    (v0.5.3) `set_skelbow` 는 단계 1 판이라 `variants` 에 `bashtb`·클립에 `special` 을 아직 넣지 않는다 — 블랙애시(단계 2)를 넣을 때 WP5 가 더한다(값은 `scan`: `sklbws` 16프레임).
+    (v0.5.3) `set_skelbow` 는 단계 1 판이라 `variants` 에 `bashtb`·클립에 `special` 을 아직 넣지 않는다 — 이셀라(단계 2)를 넣을 때 WP5 가 더한다(값은 `scan`: `sklbws` 16프레임).
 - **소유**: `tilesets/` 는 WP0a 뒤에도 WP0. `maps/`·`sprites/` 는 WP0a 가 첫 판을 쓰고 **WP5 로 넘긴다**(WP5 가 미리보기로 기준점·입구·`origin` 을 맞춘다, 11.3). WP0a 는 한 담당이 혼자 한다(WP0 담당 권장).
 - **완료 기준**: `dotnet test` 통과(`MapDataReader` 로 실제 두 파일을 읽어 오류 0, `Expand` 성공, 13.5-4 배치 검사 통과), 세 파일의 원본 유래 값마다 출처 주석 — **원문 문자열 시험 `Data/SourceCommentTests`(6.14 13.5-16, 기본 분류)를 WP0a 가 써서 통과**,
   `git diff` 에 원작 바이트·덤프 없음(성질 표 키 = 타일셋이 이름 붙인 번호, 13.5-12).
@@ -4347,7 +4471,7 @@ WP2~WP8 이 아직 시작 전이라 지금이 가장 싸다(WP1e 와 같은 까�
 | 11 | `Sim/Run/RunSession.cs`, 새 `Sim/Run/RunSnapshot.cs`·`RoomStartLimits.cs` | 계단 보상(칸 +1, 상한 6 — v0.8.1: 새 `Sim/Run/RunSlots.cs` `OpenAt(액트 번호)` 하나로), `--room` 시작 방의 보상 = 앞 방 `RewardOrder[0]`(종류 무관), `RoomStartLimits.MaxStartClockTicks` + 생성자 검사, `CanSuspend`·`Suspend()`(v0.8.1: Doors 면 계단 문 `Exit` 한 틱, Exit 면 그 자리 — 3.6 ⓐⓑ)·이어 하기 생성자(v0.8.1: 짐 ID·`Format`·`Carry` null·`Validate` 대조를 `Restore` 전에), `RunSnapshot`(v0.8.1: `Carry` nullable, `CurrentFormat`)·`RunSnapshotMismatchException`, `AreaScaleOf` 가 거울판을 원판 값으로, `CloseRoom` 이 `Mirrored`·`BossClockTicks`·`PicksLeft` 를 채움(3.6 결정 4) | **구현과 시험까지** | 8·14·15 · ⑥ | WP4·WP6·WP7 |
 | 12 | `Sim/Run/RoomEvents.cs` | `startClockTicks` 전의 `miniboss`·`boss` 는 그 시각으로 옮김, `CheckPlacement(act, rules)`·`StrongKinds`·`ClimaxKinds`·`StrongEarliest`(0:20)·`ClimaxWindow`(0:45) 상수(3.6 결정 5) | **구현과 시험까지**(검사기 등록은 WP4) | 11·15 · ⑥⑧ | WP4·WP7 |
 | 13 | `Sim/Entities/Hero.cs` | `WeaponSlots`·`PassiveSlots.SlotCount` 4 → 6, `Hero.WeaponSlotsOpen`·`PassiveSlotsOpen`(int — v0.8.1: `Reset()` 은 규칙을 받지 않으므로 0 으로 두고, 주인공 만들기(WP3)가 `RunSlots.OpenAt(World.Room?.Plan.Act ?? 1, …)` 로 정함, 짐 `Restore` 가 덮음)·`Hero.Belt`(int) — 공통 조각(11.2) | 형 | 4·8 · ④ | WP3·WP5·WP6·WP7 |
-| 14 | `Sim/Contracts/Progression.cs`·`RunStats`·`FairnessCounters` | `IProgression.PicksLeft`, `ChestItemKind.Gold` → `Temper`, `OfferSource.Shrine` 주석(매혹의 성소 창), `RewardAvailable` 주석(v0.8 거르기). `RunStats`·`FairnessCounters` 는 **모든 공개 멤버가 읽기·쓰기 가능·값 형식(배열)**(규칙 — 3.6 "계단 저장"). **v0.8.1**: `RunStats.WeaponSlotCount = 4` 없앰, `DamageByWeapon` = `{ get; set; } = new float[WeaponSlots.SlotCount]`(6 — v0.8 표에 빠져 5번째 칸 무기 피해가 범위 밖 예외, get 만 있어 저장 왕복에서 0) | 형 + 반사 왕복 시험·모양 지문 시험 | 4·14·16 · ③⑥ | WP3·WP4·WP6 |
+| 14 | `Sim/Contracts/Progression.cs`·`RunStats`·`FairnessCounters` | `IProgression.PicksLeft`, `ChestItemKind.Gold` → `Temper`, `OfferSource.Shrine` 주석(피의 서약 창), `RewardAvailable` 주석(v0.8 거르기). `RunStats`·`FairnessCounters` 는 **모든 공개 멤버가 읽기·쓰기 가능·값 형식(배열)**(규칙 — 3.6 "계단 저장"). **v0.8.1**: `RunStats.WeaponSlotCount = 4` 없앰, `DamageByWeapon` = `{ get; set; } = new float[WeaponSlots.SlotCount]`(6 — v0.8 표에 빠져 5번째 칸 무기 피해가 범위 밖 예외, get 만 있어 저장 왕복에서 0) | 형 + 반사 왕복 시험·모양 지문 시험 | 4·14·16 · ③⑥ | WP3·WP4·WP6 |
 | 15 | 게임 `App/Contracts/AppServices.cs` | `ISaveService` 에 `PeekRun()`·`TakeRun()`·`SaveRun(RunSnapshot)`·`DiscardRun()`, `RunSnapshotInfo`(8.3) | 형(본문 WP7) | 8 · ⑥ | WP6·WP7 |
 | 16 | `Assets/ImportTable.cs` | `upscale.json` → `UpscaleTable`(`Models` — 이름 → `scale`·`files`, `OutputScale`, `Apply`(`Maps`·`MonstersMinWidth`), `Include`·`Exclude`), `FileNames` 9개, 표 해시가 9개를 이음(1.4). v0.8.1: `output_scale` 은 2 만 받음(다른 값 표 오류) | 형 + 읽기 시험(적용 범위 판정 함수 `UpscaleTable.Applies(ImportUnitEntry)`(칸 폭 = 동작 최대 폭)·`Applies(string tilesetId)` 까지 — 순수, v0.8.1 에 둘로 나눔) | U · ⑩ | WP0·WP7 |
 | 17 | `Assets/AssetManifest.cs` | `AssetManifest.Upscale`(`ManifestUpscale` — `Status`(off·done·fallback)·`Model`·`Tool`·`Files`·`OutputScale`·`Gpu`·`Reason`), `ManifestFile.Scale`(기본 1, 1 이면 안 씀) | 형 + 읽기 시험 | U · ⑩ | WP0·WP7 |
@@ -4505,7 +4629,7 @@ WP1f 와 같은 까닭으로 형과 구현을 한 작업에서 낸다 — 바뀌
 - **계약**: 발사 패턴 6종·조준 5종·무기 효과 부품 등록, `DamageMath`, `HeroControl`·`Weapons`·`Projectiles`·`Hazards`·`DamageResolve`·`DeathRewards`·`Pickups` 시스템,
   `ICombatSpawner`·`IProgression`·`IHostileQuery`(MVP: 주인공만) 구현, `RunStats` 채우기, `IRunSetup`(`--god`·`--level`·`--weapons`·`--passives`).
   v0.3: 무기 `cast_clip` 재생, 투사체 `Vel` 에 그림 방향(도는 구체는 접선), **`ProjectileDef.OnEnd` 장판**, 신호 `WeaponFired`·`EnemyHit`·`HeroHurt`·`HeroDied`·`PickupCollected`·`PickupDropped`(7.9).
-  v0.5: 무기 조준은 시야를 보지 않는다(기획 5.1 — 바꾸기로 하면 조준 후보 거르기에 `World.Visibility.IsVisible` 하나, 기획 열린 질문 23).
+  v0.5: 무기 조준은 시야를 보지 않았다. 2026-12-07 기획 5.1 이 시야 안만으로 바뀌어(열린 질문 23 결정) 조준 후보·소프트/잠금 대상을 `Targetings.Visible`(= `World.Visibility.IsVisible(적 발)`)로 거른다(`Targeting.cs`·`TargetLockSystem`).
   v0.5.1: 공정성 수 세기 — `ICombatSpawner` 의 적 진영 투사체 생성에서 `Fairness.UnseenShots`, `DamageResolve` 의 주인공 피해에서 `Fairness.HiddenHits`(10.1 공정성 열). 피해 요청에 원인 종류(적 본체 / 투사체 / 장판 / 예고 패턴)가 있어야 가른다.
   v0.6(직업): 주인공 만들기는 `World.HeroClass` 만 읽는다(능력치 = `rules.hero.stats` → 직업 덮어쓰기 → 특성 더하기, 시작 무기, 그림 묶음 — 6.16), 시전 클립을 직업 그림 묶음에서(`attack` 포함, 5.3),
   레벨업 후보·상자·`--weapons` 가 무기 `classes` 와 `requires ⊆ 스테이지 ∪ 직업`(6.8)으로 거름, `heroes/sorcerer.json`(특성 마력 친화 `cooldown_pct` +0.05 — 기획 4.1). `melee_arc` 는 WP9.
@@ -4519,7 +4643,7 @@ WP1f 와 같은 까닭으로 형과 구현을 한 작업에서 낸다 — 바뀌
   `on_end` 시험(맞음·사거리 끝·장애물 세 경우 모두 장판 하나), 신호 시험(무기 발동 한 번에 `WeaponFired` 하나, 피격 무적 중 `HeroHurt` 없음). v0.6: 10.1 `Progression` 의 직업 시험, 실제 `heroes/sorcerer.json` 으로 만든 주인공의 쿨다운 감소 0.05.
   v0.7: 10.1 `Progression` 의 "문 보상·축복·짐" 시험, 합성 `RoomState`(TestKit #23)로 `RoomCleared` 끌어당김, `RunSession`(WP1e-구현 뒤)으로 방 둘을 지나 빌드가 같은지.
 - **v0.7.1**(13.18): `IHeroCarry` 는 칸 번호 그대로(`Restore` 가 같은 칸), 대기가 남은 월드의 `Capture` 는 예외, `SpawnPickup` 이 `PickupSpawn.Reward != null` 이면 `GatesExit = true`, 끌어당김 표시는 공통 조각 `Pickup.Magnetized` 에, 보상 물체는 상태와 상관없이 늘 집힘(물약 포함)·줍는 순간 줄 카드가 0장이면 그 보상의 `skip`, `ResetCombat`·주인공 만들기는 `RunStats` 를 건드리지 않음(10.1 `Progression`).
-- **v0.8**(13.20, WP1f 뒤 — 기획 v0.8.1 4.3·4.4·11.1·11.4·2.5): 문 보상 효과 넷(6.18 "받는 길" — 무기 강화 꾸러미·허리띠 물약·성소 셋, 0장·올릴 무기 없음·정예 상자 빈 강화(`ChestItemKind.Temper`) = `단련`), `RewardAvailable` 의 v0.8 거르기, 매혹의 성소 창(`OfferSource.Shrine`),
+- **v0.8**(13.20, WP1f 뒤 — 기획 v0.8.1 4.3·4.4·11.1·11.4·2.5): 문 보상 효과 넷(6.18 "받는 길" — 무기 강화 꾸러미·허리띠 물약·성소 셋, 0장·올릴 무기 없음·정예 상자 빈 강화(`ChestItemKind.Temper`) = `단련`), `RewardAvailable` 의 v0.8 거르기, 피의 서약 창(`OfferSource.Shrine`),
   **허리띠**(`Hero.Belt`, 30% 아래 저절로·1초 간격), **열린 칸 수**(`Hero.WeaponSlotsOpen`·`PassiveSlotsOpen` — 레벨업·상자·`--weapons` 가 이 수만큼만 채움), `Mods`(`단련`·성소 대가 — 능력치 더하기, `max_hp_pct`), **시간 효과**를 남은 틱으로 세고 `World.TimedEffectsRun` 일 때만 줄임,
   `IHeroCarry` 가 새 짐 필드 전부(`Effects` 포함 — 무기 쿨다운·피격 무적은 넣지 않음), `IProgression.PicksLeft`. Data: `rewards.json` 새 모양(6.18), `rules/hero.json` 의 `belt`·`temper`·`filler_temper`·경험치 곡선(6.10), 축복 패시브 여섯은 MVP 데이터에서 뺌(E).
   완료 기준 더함(10.1 `Progression`): 보상 넷의 받는 길, 0장 → `단련`, 허리띠 저절로(문턱·간격·찼을 때 물약 = 바로 마심), 성소 한 판에 한 번, 시간 효과가 보상·문·들어옴 단계에서 안 줄고 짐으로 다음 방에 이어짐, 칸 5 에서 무기 다섯.
@@ -4561,7 +4685,7 @@ WP1f 와 같은 까닭으로 형과 구현을 한 작업에서 낸다 — 바뀌
   v0.5: 또렷이 보이지 않는 궁수는 쏘지 않고 다가옴·돌진 시작 조건(10.1 `Enemies` — v0.5.1: `L` 줄·낮춘 반경·대조군으로), 정위 궁수 떨림 시험, 함성 대상 시험, 실제 스테이지가 13.5-15 를 통과). 단계 1: 적 5종과 `stage_cathedral`(단계 1 판) 시간표가 10분 돈다(v0.7: `slice` 판 일반 방 여섯을 `RunSession` 으로 — 아래 v0.7 줄)
   (`Scenario`: 자동 조작 + `--god`, 예외 없음, 불변식 기준·공정성 열 0, 상한 무한 월드의 생성 수 기준 — 10.1 `Director`), 공정성 합성 맵 3분 `Scenario`. 마름모 모서리에 주인공을 둔 생성 시험에서 입구 대체 비율을 로그로 낸다(R23).
   `rules/sight.json` 의 시뮬레이션 값(`edge`·`view_inset`·`refresh_ticks`·`ranged_margin`)이 바뀌면 `Scenario`·13.5-15 를 다시 돌린다(6.10).
-  v0.5.3: 10.1 `Enemies` 의 "중간 보스" 시험과 `Director` 의 중간 보스 이벤트·13.5-18 시험 통과. 단계 2: `stage_cathedral` 전체 판 10분 `Scenario`(블랙애시 포함)에서 공정성 세 열 0·`kite_switches` 기준, 실제 두 스테이지 13.5-18 경고 0.
+  v0.5.3: 10.1 `Enemies` 의 "중간 보스" 시험과 `Director` 의 중간 보스 이벤트·13.5-18 시험 통과. 단계 2: `stage_cathedral` 전체 판 10분 `Scenario`(이셀라 포함)에서 공정성 세 열 0·`kite_switches` 기준, 실제 두 스테이지 13.5-18 경고 0.
   단계 3: 같은 `Scenario` 를 `stage_catacombs` 12분으로(중간 보스 셋이 겹쳐도 예외 없음·상한 360 안).
   v0.6: 단계 1 의 `stage_cathedral` 10분 `Scenario` 를 방 들르기 모드로도 한 번(공정성 세 열 0·`stuck` 기준 — 방 문·벽 모서리, v0.6.1: 모든 `room_*` 2번 이상·`occluded` > 0 — 빈 통과 막기, 10.1), 창살 너머 궁수 시나리오(10.1 공정성 열), 10.1 `Director` 의 포위 고리 길 거리 시험.
   **v0.7**: 위의 "`stage_cathedral` 10분"·"12분" `Scenario` 는 모두 **`RunSession` 액트 실행**으로 바꾼다(단계 1 = 일반 방 여섯, 단계 2 = 액트 1 아홉 방, 단계 3 = 액트 2 열한 방 — `--room 2:1` 시작 + `--level`·`--weapons` 로 액트 1 끝 빌드 흉내). 기준은 같고 더해서 `DOOR_SKIP` 0·`collapsed` 수를 보고(0 이 아니면 그 방 이름을 적음).
@@ -4570,7 +4694,7 @@ WP1f 와 같은 까닭으로 형과 구현을 한 작업에서 낸다 — 바뀌
 - **v0.8**(13.20, WP1f 뒤 — 기획 v0.8.1 2.5·10.3·15): **사냥 모드**(`Room.Phase == Cleanup` 이면 `kite`·도망 부품 끔, 길 따라 주인공에게 — 중간 보스·보스 본체는 해당 없음), `RoomEvents.CheckPlacement` 를 13.5-23 ⑥ 검사기로 등록,
   포위 고리 반경 하한 300·못 놓은 마리 남은 호에 다시 나눔(기획 10.3 — 감독 시험: 작은 방 진입점의 주인공에게 좀비 24·420 고리, 최소 거리 ≥ 300·생략 ≤ 25% 를 로그로), `--start-at` 보스 방의 광폭화 시계를 그만큼 흐른 것으로,
   방 문구에 층(`대성당 2층 — 3` — `RoomDef.Floor`), 자동 조작 문 우선순위 v0.8(9절 — 허리띠·성소 셋·덤), 정책의 방마다 판단 상태를 월드가 바뀔 때 비움(3.6 "계단 저장" — 끊고 이은 판이 같게).
-  Data: `rules/rooms.json` 새 모양(6.10), 두 액트의 `floor`·이벤트 시각(기획 10.3·10.4 v0.8.1 표)·블랙애시 호위 이벤트·로트피스트 1800·블랙애시 2500·해골왕 10000, 보상 가중(6.12 예 — 단계마다 있는 ID 만).
+  Data: `rules/rooms.json` 새 모양(6.10), 두 액트의 `floor`·이벤트 시각(기획 10.3·10.4 v0.8.1 표)·이셀라 호위 이벤트·모르덴 1800·이셀라 2500·해골왕 10000, 보상 가중(6.12 예 — 단계마다 있는 ID 만).
   완료 기준 더함: 단계 3 "판 전체" 에 **계단 저장으로 끊었다 이은 판의 판 해시 = 끊지 않은 판**(씨앗 2개 — `RunSession.Suspend`/이어 하기 생성자를 Core 로 바로), 실제 액트들이 13.5-23 ⑥ 오류 0.
   v0.8.1 **끊는 틱**: 자동 조작에는 메뉴가 없으므로 봇이 계단 문 틈을 밟아 `Phase == Exit`(계단 문)가 된 틱에 `Advance` 대신 `Suspend`(3.6 ⓑ) → JSON → 이어 하기. 끊지 않은 판은 같은 틱에 그대로 `Advance` 한다 — 두 판이 같은 틱에 보스 방을 닫으므로 `ROOM` 줄 목록(보스 방 줄 포함)·판 해시가 같아야 한다(기획 v0.8.3 15절).
   13.5-23 ⑤ 의 v0.8.1 검사(바꾼 뒤 시작 문 = 들어온 문 → 오류, 원판·거울판·들어올 수 있는 문마다)가 실제 두 액트에서 오류 0, 감독의 행진은 `RemapMarch`.
@@ -4699,7 +4823,7 @@ WP1f 와 같은 까닭으로 형과 구현을 한 작업에서 낸다 — 바뀌
 #### 보스 묶음 A — 적 탄막 (v0.9.4, 기획 v0.9.5 38절, 브랜치 wp/s2-boss-a)
 
 - **하는 것**: 6.20 ①~⑪ — `barrage`·`PatternSequence`·`teleport`·돌진 몸통(`charge`·`dash`)·`PatternAbility`(이벤트 프레임 기준 방향·여러 `barrage`·예고 `line`)·페이즈 탄 지우기, 탄 판정·생성 사거리(WP3 이음새 두 줄), 판정 점 그리기(WP5 이음새),
-  데이터(해골왕 3페이즈·로트피스트 바닥액·블랙애시 연사·새 탄 넷·`rules.enemies.barrage`·상한 280·"보스 중" 40/1.2), 로더·검사(순서·예고·여러 틱 동작), `--boss-hp`, 자동 조작 탄 피하기·보스 둘레 돌기.
+  데이터(해골왕 3페이즈·모르덴 바닥액·이셀라 연사·새 탄 넷·`rules.enemies.barrage`·상한 280·"보스 중" 40/1.2), 로더·검사(순서·예고·여러 틱 동작), `--boss-hp`, 자동 조작 탄 피하기·보스 둘레 돌기.
 - **완료 기준**: 빌드·시험 통과(지금 main 1161 통과·12 건너뜀에 더함). 새 시험(Core) — `BarrageTests`(고리 등간격·빈틈 조준·나선 파도 시각과 돎·연사 다시 노림·벽 빈틈 폭과 이동 한도·벽 막힌 자리 빠짐·생성 금지 48·여러 `barrage` 함께·바닥액 사거리), `PatternSequenceTests`(차례와 쉼·끝에서 처음으로·내려치기는 쉼에만·순서 패턴 슬롯 0·페이즈 전환 처음부터·탄 지우기),
   `DashBodyTests`(공격 클립 반복·한 틱에 건너뛴 주인공도 맞음·한 번만·연속 3과 다시 노림·꼬리 탄 간격·끝 내려찍기 예고 뒤 폭발), `EnemyTeleportTests`(자리 150~210·벽 아님·숨은 동안 조준·피해 없음·예고 원 뒤 나타남·자리 없으면 제자리), `ProjectileHitboxTests`(판정 6 탄은 주인공 10px 옆을 지나도 안 맞고 5px 면 맞음·일반 화살은 그대로),
   검사 시험(탄막 예고 없음·순서 패턴에 조건·조건 없는 패턴이 순서 밖·없는 순서 ID·`wall` 둘·`dash` 뒤 여러 틱 동작 — 각각 오류), 실제 데이터 엄격 로딩(해골왕 슬롯 ≤ 12), `--boss-hp` 옵션 파싱·범위,
@@ -4856,7 +4980,8 @@ public sealed class ModuleContext
 // 적 쪽 생성 인자 (Sim/Contracts/Queries.cs)
 public readonly record struct EnemyProjectileSpawn(ProjectileDef Def, Vector2 Pos, Vector2 Dir, int Damage, EntityId Owner, EntityId Target = default, float Speed = 0f);
 public readonly record struct HazardSpawn(EffectRef? Effect, Vector2 Pos, float Radius, float Duration, float TickInterval, int TickDamage,
-                                          Faction From, EntityId Owner, BuffDef? Buff = null, float BuffDuration = 0f, string? CapGroup = null, int Cap = 0);
+                                          Faction From, EntityId Owner, BuffDef? Buff = null, float BuffDuration = 0f, string? CapGroup = null, int Cap = 0,
+                                          Vector2 Span = default, float Rise = 0f);   // Span = 긴 장판의 다른 끝까지(0 = 원), Rise = 피해 없이 차오르는 시간(Duration은 그 뒤부터)
 public readonly record struct BlastSpec(float Radius, int Damage, EffectRef? Effect = null, float Knockback = 0f, ShakeDef? Shake = null);   // Radius 0 = 폭발 없음
 public readonly record struct TelegraphSpawn(EffectRef? Effect, TelegraphShape Shape, Vector2 Pos, Vector2 End, float Size, float Time,
                                              Faction From, EntityId Owner, BlastSpec Blast = default);
@@ -5283,7 +5408,7 @@ WP1b 코드 리뷰(검증·설계 담당) 중 문서를 고친 것만 적는다.
 1. 안개 값(`edge` 40·`memory_ratio` 0.5·`fade` 0.15)과 빛 반경 R — 미리보기·10.2 "안개" 캡처로 고른다(기획 열린 질문 20). 양옆 압박이 거칠면 R 을 올린다(상한 480, 13.5-15 가 하한을 지킴). 값은 `rules/sight.json`·스테이지 조명 두 곳만 고친다.
 2. L2 조각, 특히 스테이지 2 협로 벽의 시야 비트(기획 열린 질문 15) — WP0 단계 3 이 원본으로 확인한다.
 3. 기둥이 시야를 막게 할지(기획 열린 질문 22) — 바꾸면 `design_diffs` 에 기둥 칸 `x` → `X` 한 원소(6.11). L1 뒷벽 1·2·모서리·문 끝 조각·아치 보정 칸의 시야 비트는 WP0a 가 원본으로 확인한다.
-4. 무기가 시야 밖·벽 너머 적을 조준할지(기획 열린 질문 23) — 바꾸면 WP3 조준 후보에 `IsVisible` 하나(4.11).
+4. ~~무기가 시야 밖·벽 너머 적을 조준할지(기획 열린 질문 23)~~ — 2026-12-07 시야 안만으로 결정, WP3 조준 후보에 `IsVisible`(4.11).
 5. (설계) 7.10 의 화면 공간 합성(벽·대상 모양 최댓값)이 캡처에서 맞는지 — WP5 첫 캡처로 본다. 어긋나면 R28 의 대체 길.
 6. (설계) 꼭짓점 규칙(12.1 `[해석]`)을 기획이 받는지 — 원작의 시야 계산과 경계 칸 몇 개가 다를 수 있다(원작 방식은 확인하지 않았다). 기획 확인을 기다린다.
 
@@ -6008,7 +6133,7 @@ WP3 단계 2(WP1g 기록 "단계 2 묶음에 넘길 것" WP3 줄 — 물약 칸 
 | 책 자리 | 주인공 → 상자 방향(겹치면 바라보는 방향)으로 상자에서 30px. 맵 밖·`clearance` 미달이면 `RewardSpot.Row` 의 당김(두 자리 줄의 둘째 자리 — 같은 함수)으로 상자 쪽으로 | "상자 앞" 을 상자 너머로 — 주인공 발밑에 떨어지면 다음 틱에 저절로 집혀 두 단계가 한 단계가 된다 |
 | 책을 집을 때 | `RewardChosen` 칸이 그 사이 만렙·진화가 되었으면 `단련`(다시 뽑지 않음). 물약 칸이 가득이면 물약만 빠짐 | 6.19 "책을 집는 틱에 다시 뽑지 않는다" |
 | 만렙 순번 | `HeroCarrier.Restore` 가 짐 순번 최댓값 + 1 을 `CombatState.MaxedBase` 에, 이 방에서 만렙이 된 무기의 `MaxedAtTick` = `Build.MaxedStamp` = `Tick + MaxedBase`(첫 방은 0 — 틱 그대로) | WP1g 기록 "더 정한 것" 3 의 어긋남(새 방 첫 틱 만렙 = 앞 방 순번 0 과 같아 칸 순서로 섞임)을 없앤다. 짐 모양 그대로 |
-| `LevelUpOffer.Reward` | 마법서·매혹의 성소 창에 그 `RewardDef`, 레벨업 창은 null | wp6 건너뛰기 문구 |
+| `LevelUpOffer.Reward` | 마법서·피의 서약 창에 그 `RewardDef`, 레벨업 창은 null | wp6 건너뛰기 문구 |
 | 드롭 표 | `dt_common` 금화 0.10·[3,7](물약 0.003 그대로), `dt_elite` 물약 0.10, `dt_unique` 물약 0.30 더함, `dt_miniboss` 물약 1.0 더함. 액트 보스 금화 100 은 wp4(보스 드롭 표) | 기획 v0.9.2(11.1·11.5·11.7) |
 
 **이음새(남의 파일 — 최소)**
@@ -6215,12 +6340,12 @@ A 의 처음 판은 통합 검증에서 13.5-4 를 어겼다(Γ [12,12] 가 앞 
 | `RewardOsd` 위치·모양(6.19 "WP3 본문, 그리기 WP5") | Core `Art/RewardOsd.cs` 를 이 묶음이 만듦. `Icons(Pickup, World)`(정예 상자는 `RewardDef` 가 없어 획득물을 받음) + `Icons(RewardDef, World, decided, chosen, gold)`. `OsdIcon(Kind, Icon, Label, Dim)` — 원작 그림이 없는 종류(카드·`?`·단련)는 그리는 쪽이 일반 모양으로 | 시험하려면 Core(1.3). 상태를 읽기만 하고 난수를 뽑지 않는다 |
 | 보물 상자 둘레 아이콘(기획 11.4 표) | 닫힌 상자 = `?` + `무기 +1` · 물약 · `금화 30~60`(범위 × `gold_scale` — 아직 안 굴림), 연 뒤에는 **떨어진 책**에 정한 무기(`RewardChosen`)·금화 값, 열린 상자는 아이콘 없음. −1 = `단련`(채움 카드 이름) | 올릴 무기는 여는 틱에 정해지므로(6.19) 닫힌 상자에는 아직 보일 것이 없다 |
 | 둘레 아이콘 자리 | 위 반원의 **양 끝을 포함해** 고르게(하나 = 위, 셋 = 180°·90°·0°, 넷 = 60° 간격), 글자는 호 바깥쪽(위 아이콘은 위, 옆 아이콘은 옆)에 반투명 바탕 | 끝을 빼고 나누면(45° 간격) 24px 아이콘이 반지름 28 호에서 겹치고 아래 글자가 서로 덮였다(`--preview sprites` 첫 판) |
-| 바닥 그림 프레임 | `PickupArt.FloorFrame` — `floor.frame` 없으면 떨어짐 애니(0.05s) → 마지막, 있으면 그 하나. 두 단계 보상의 **열린 상자는 그 프레임 + 2**(원작 `objects\chest*`: 1 닫힘, 2 열림·내용, 3 열림·빔). 마법서 받침은 `book1` 2번(펼친 책) | 책이 떨어져 나가 빈 상자. 물체 프레임 번호는 `probe cel --sheet` 로 눈 확인 |
+| 바닥 그림 프레임 | `PickupArt.FloorFrame` — `floor.frame` 없으면 떨어짐 애니(0.05s, `floor_fps` 가 있으면 그 간격) → 마지막, 있으면 그 하나. 금화는 `PickupArt.Floor` 가 값에 맞는 `heaps` 단계를, `PickupArt.Variant` 가 모양 변형을 고른다. 두 단계 보상의 **열린 상자는 그 프레임 + 2**(원작 `objects\chest*`: 1 닫힘, 2 열림·내용, 3 열림·빔) | 책이 떨어져 나가 빈 상자. 물체 프레임 번호는 `probe cel --sheet` 로 눈 확인 |
 | 보석 빛 | 경험치 보석 가산 빛(7층 — 어둠 곱하기 뒤): 지름 = 마름모 크기 × 3.2, 밝기 0.8. 원작 돌이면 그 0.6배(지름은 √0.6). 돌 그림 위에 **같은 그림을 등급 색으로 가산 한 겹**(`WorldRenderer.GemLift` 1.0) | 단계 1 코드에는 기획 11.1 의 "가산 빛"이 없었다(마름모만). 어두운 회색 돌에 색을 곱하면 붉은 돌이 거의 검게 보여(미리보기) 회색조 변종 대신 가산으로 밝힘 — 그림 정의·가져오기를 바꾸지 않는 길 |
 | 상인 그림 묶음 | `MerchantDef.Sprite` 가 그림 **묶음**이라 `set_towner_smith·witch·healer`(서기 클립 하나)를 `sprites/objects.json` 에. `frame_time` 은 적지 않고 그리는 쪽 `WorldRenderer.MerchantFrameTime` 0.15s | 원작 상인 애니 간격을 원본으로 확인하지 못해 13.5-16 출처 주석을 달 수 없다(`SourceCommentTests`) |
 | 주인공 겉모습 | 직업 `sprites` 는 `set_sorcerer`(slt) 그대로 — 시뮬레이션(시전 프레임·걷기 재생)·소리(`hero.<직업>`)가 본다. 그리기만 `HeroLookArt.Pick`(키 → `looks`, 못 그리면 `look`, 그것도 못 그리면 직업 묶음). `ln` 의 죽기는 기존 `sln_die`(slt 페이지, 같은 원본 slndt) | 아홉 벌의 동작 시간이 같음을 시험(`Art/HeroLookArtTests`)이 지켜 그림만 바뀐다. 시작 겉모습은 `ln`(맨손 — 단계 1 의 지팡이 든 slt 대신) |
 | 액트 미리 읽기(7.5) | `ActPreload` 가 겉모습 아홉 벌 전부와 **상인 묶음 셋**을 미리 읽는다. 액트 1 `vram_mb` 318.9(`--room 1:3`, art_scale 1). (2026-11-23 4배 리마스터 — 액트 하나 4.1GB·로딩이 길어짐) 게임은 겉모습을 지금 벌·대신 벌만 읽고 바뀐 벌은 그때(`ArtServices.EnsureSet` — 상점은 시간이 멈춤), 시작은 판 밖 그림만(`ActPreload.MenuSprites`), 렌더 배율보다 큰 그림은 줄여 읽는다(`TextureStore.LoadScale` — FHD 는 2배). 읽기는 로딩 화면(`LoadingScene`)이 나눠 하고 PNG 풀기는 작업 스레드(`TextureStore.Prefetch`). 성당 FHD 875MB·3.1s, QHD 2.9GB | 상인에게 산 장비로 방 안에서 겉모습이 바뀌고(방 이동 때 읽지 않는 규칙), 상인 묶음이 빠져 개발 실행이 문 단계에서 `TryGetSprite` 예외로 멈췄다(캡처 중 발견 — 시험 `ActPreload_RealData_AllLooksMerchantsAndFloorArt`) |
-| 문 위 아이콘(7.11) | `RewardIcons.Door` — 상인 문 = 상인 그림 첫 프레임, 그 밖 = `RewardDef.Icon`, 48px 칸에 **비율대로** 맞춤(단계 1 은 48×48 로 늘림). 원작 그림이 없으면 방 안 물체 `draw`(회복 문은 물약 칸 획득물 `draw`) 마지막 프레임 | 원작 그림 크기가 제각각(물약 13×14, 상인 38×65) |
+| 포탈 안내(7.11) | `PortalLabel`이 `GateSeals`의 이름·설명과 `RoomPathArt`의 보상 문양을 그린다. 메달 시트가 없을 때만 `RewardIcons.Door`를 쓴다. | 미니맵과 하단 HUD를 피하도록 포탈 위아래에 배치한다. |
 | 상인이 서는 자리(기획 11.7) | `Room.Shop != null` ∧ 보상·문 단계면 `Room.RewardSpot` 에 4층 정렬 항목(`DrawKind.Merchant`)으로 서기 반복, 충돌 없음. 그림이 없으면 일반 모양(겉옷 + 머리) | — |
 | 문 봉인 창살(V13) 그림 출처 | 가져오기는 문 틈에 창살을 굽지 않으므로(문 틈 = 열린 바닥 13) **같은 액트 맵 풀에서 그 조각을 쓴 맵**(대성당 D 창살 방·그 거울판·큰 방)의 맵 그림에서 그 메가의 하위 칸 기둥을 빌린다(`GateGrates.FindSource`·`GateGrateArt`). `layout_hash` 가 다르면 그 맵은 건너뜀, 못 찾으면 단계 1 코드 봉인 | 가져오기 도구 코드·자원 형식을 바꾸지 않는 길(이 묶음은 표 한 줄만). 액트 풀에 창살 맵이 없어지면 코드 봉인으로 돌아간다 — 그때는 가져오기에 창살 조각을 따로 굽는 줄을 더한다(WP0) |
 | 창살 자리·열림 | 문 틈 메가 둘에 변의 조각(ne·sw = `grate_h` 36, nw·se = `grate_v` 35 — 거울판은 짝 표대로 바뀜). 조각의 막힌 하위 칸(36 은 위 줄, 35 는 왼 열) 그대로라 뒤 문은 둘레 벽 줄, 앞 문은 문 틈 안쪽 줄에 선다. 4층 정렬(벽과 같은 키). 열림 = 문 단계 첫 틱부터 36틱(0.6초) 동안 그림을 아래로 밀고 **기둥 칸 아래 끝(원래 그림 아래 끝)** 아래를 잘라 냄, 나감 단계부터는 없음 | 충돌·시야·방 흐름은 그대로(기획 2.5). 시간은 스테이지 틱(3.4) |
@@ -6311,8 +6436,8 @@ WP6(화면·UI·입력 — 11.1 WP6) 코드가 문서와 다르게 또는 더 �
 | 8.1 다시 하기 씨앗 | "새 씨앗" | `GameFlow.Reseed(seed)`(64비트 LCG 한 걸음, 결정적). 타이틀 새 게임도 `NextSeed` 를 쓰고 한 걸음 — 첫 판 = `--seed` | 같은 씨앗의 자동 실행이 둘째 판도 같게 |
 | 8.1 결과 `RecordResult` | 결과 화면이 열릴 때 | `PlayScene` 이 `Conclude` 직후 `ResultSummary.From`(그때 `BestRecord` 를 먼저 읽음) → `ResultScene.Enter` 가 `RESULT` → `RecordResult`(직업 ID 가 빈 시험 데이터면 건너뜀) → 음악 `title` → 신호 `result`. `새 기록` 은 `RunText.IsNewRecord`(8.3 비교 키 — WP7 저장과 같은 순서를 화면에도 둠) | 저장 뒤에 읽으면 늘 "같음" |
 | 12.4 도달한 곳 | 승리면 `도살자 처치` | 승리면 **그 판 마지막 액트의 마지막 방 보스 이름 + 처치**, 보스 방이 없는 판(단계 1 `slice`)은 `대성당 8 / 8 정리`. 결과 `ReachedActId` = 판이 끝난 액트(`Depth` 는 늘 지금 액트 안) | 단계 1 판에는 보스가 없다 |
-| 8.1 보상 창 건너뛰기·성소 카드 | 그 보상의 `skip`, 카드에 `+2Lv · 최대 체력 −10%` | 회복량 = `World.Room.Reward.Skip.Heal`(이 방의 보상 = 주운 마법서·성소), 성소 창 카드 둘째 줄 = `RunText.ShrineLine(Room.Reward.Shrine)`(`pick_weapon` + 대가 능력치) | `RewardOffer()` 가 보상 정의를 주지 않는다(WP1g 요청 3) |
-| 8.2 미니맵 지형 | `minimap.png` + 가 본 칸 | 경로 = 출력 폴더 `Assets/<map.art>/minimap.png`(없으면 어두운 판만), AI 확대 그림이면 그림 폭 ÷ 맵 폭으로 배율을 셈, 가림 = `MinimapMask`(픽셀 가운데 월드 점). 그리기는 `UiCanvas.Begin` 이 연 `RenderContext.Batch` 에 `ToScreen` 좌표로 직접 | `UiCanvas` 에 텍스처 그리기가 없다(WP5 에 넘김) |
+| 8.1 보상 창 건너뛰기·피의 서약 | 보상 정의의 `skip`과 이미 적용된 대가 | `RunText.ShrineLine`은 서약 창 제목 밑에 대가를 표시한다. `RunText.CardLevel`은 카드의 `FromLevel`과 `ToLevel`로 실제 상승량을 계산한다. | `LevelUpOffer.Reward`를 우선하고, 없을 때만 방 보상을 참조한다. |
+| 8.2 미니맵 지형 | `MinimapTerrain`과 탐험 기록 | 방마다 `MinimapStyle.Engrave`로 바닥과 벽의 음영을 굽는다. `MinimapMask`는 탐험 기록이 바뀔 때만 갱신한다. | `UiCanvas.Texture`로 `hud-minimap.png` 위에 지형을 그린다. 지형과 표식은 같은 원점과 축척을 쓴다. |
 | 8.2 체력 구슬·허리띠 | 원 마스크 + 돌 테, 허리띠 번쩍임 | 사각 채움(비율만큼 아래부터) + 테, 허리띠 칸 = `rules.hero.belt.slots`(없으면 2). `BeltPotion` 신호는 `PlayScene` 이 소비 전에 읽어 `Hud.OnBeltPotion` — 0.3s(스테이지 틱 18) 번쩍임 | `UiCanvas` 에 원·텍스처가 생기면 바꿈(WP5) |
 | 8.2 HUD 경고 | 4줄 넘으면 경고 한 번 | 앱 틱에서 봄(`Hud.Tick`) — 그리기와 무관 | 그래픽 없는 실행에서도 로그가 같게 |
 | 9절 `INNER_ROOMS` | v0.6.3 문장은 WP7, 11.1 WP6 v0.7 은 WP6 | WP6(`PlayScene` — 방이 끝날 때마다, 판 끝·계단 저장 포함) | 방 끝을 아는 곳이 `PlayScene` |
@@ -6331,7 +6456,7 @@ WP6(화면·UI·입력 — 11.1 WP6) 코드가 문서와 다르게 또는 더 �
 **WP1g 요청**
 1. `AppServices` 에 시작 검사 결과(`ContentAvailability`·자원 문제 목록)를 둘 자리 — 지금은 `SceneFactory.CreateStart(app, content)`·`CreateAssetError(app, problems)` 인자로 우회.
 2. 화면 신호(`--capture-on`)·종료 요청·창 비활성 일시정지를 앱과 씬이 주고받는 계약 자리 — 지금은 WP6 `GameFlow` 의 이벤트로 우회(WP7 이 `GameFlow.Of(app)` 를 부름).
-3. `LevelUpOffer` 에 보상 창의 `RewardDef?`(건너뛰기 문구·성소 카드 문구 `+2Lv · 최대 체력 −10%`) — 지금은 `World.Room.Reward` 로 우회.
+3. `LevelUpOffer` 에 보상 창의 `RewardDef?`(건너뛰기 문구·피의 서약의 대가 안내) — 지금은 `World.Room.Reward` 로 우회.
 4. 게임 쪽 시험 프로젝트(게임 프로젝트를 참조하는 xunit — 씬 흐름·`InputMap`·`HudModel`·로그 문장) — 1.1 "시험은 Core 만 참조" 를 바꾸는 일이라 메인 세션이 정함. 위 임시 시험을 그대로 옮길 수 있다.
 
 **다른 묶음에 넘길 것**
@@ -6354,11 +6479,11 @@ WP6(화면·UI·입력 — 11.1 WP6) 코드가 문서와 다르게 또는 더 �
 | `SCENE Shop` | 창이 열린 앱 틱에 `SCENE Shop app_tick=…` 한 줄(`ShopWindow.Sync`) | 실제 판에서 창이 그려지는 시각을 찾는 자리(`--capture-on` 은 이름 목록이 WP7 몫이라 늘리지 않음 — 아래 캡처는 `--capture-at`) |
 | 상인 카드 모양(기획 12.8) | 머리(상인 그림·이름·지갑)는 y 54 부터(HUD 방 줄·방 상태 줄과 띄움), 카드는 y 188. 200×170, 위 띠(보통 회색·마법 파랑·페핀 붉음), 왼쪽 위 인벤토리 그림(42×58 칸에 비율대로), 오른쪽에 이름(14px 단어 줄바꿈, 세 줄 넘으면 12px)·무게 줄, 효과 줄(기본 능력치 한 줄 + 굴린 접사마다 한 줄 — 접사 둘이면 11px. 같은 키는 한 줄로 합친 값: `Fine Buckler` 기본 `방어 +1` + 접사 `방어 +1` → `방어 +2`, 일시정지 효과 한 줄도 같음), 차이 줄(11px, 두 키까지 + `…`, 산 카드는 그리지 않음), 값(금화 아이콘 + 숫자). 모자라면 값 붉게 + 카드 어둡게, 산 것·다 올림·칸 가득은 어두운 덮개 + 가운데 띠 글자 | 이름이 원작 영어라(`Fine Composite Staff of the Jaguar`) 한 줄에 안 들어간다 |
 | 차이 줄 | `ItemText.DiffLine`: 그 칸 지금 장비와 새 장비의 `EquipStats.Sum`(무게 이동 포함)을 `max_hp → armor → regen → damage_pct → cooldown_pct → move_pct → pickup_pct → knockback_taken_pct → gold_pct` 차례로 견줘 다른 키만, 빈 칸 `빈 칸`, 같으면 `차이 없음`. 반지 둘이 다 찼으면 `반지 둘 — 고르면 바꿀 것을 묻는다`, 바꿀 반지 카드는 "그 반지 → 살 반지" 차이를 키마다 한 줄(`ItemText.DiffLines` — 세 키까지, 넘치면 셋째 줄 끝 `…`. 한 줄로 이으면 `피해 +3% → 0 · 체력 재생 0 → +0.5/s` 꼴이 폭 200 에서 `…` 로 잘렸다) | 기획의 `최대 체력 +10 → +25` 꼴을 모든 키로 일반화 |
-| 부호 | 음수는 ASCII `-`(`이동 -5%`). `RunText.ShrineLine` 의 `−`(U+2212)도 같이 바꿈 | U+2212 가 화면 글꼴 굽기에서 빈칸으로 찍혔다(`--preview ui` 캡처 — 매혹의 성소 카드 `최대 체력 −10%` 도 같은 문제였을 것) |
-| 체력 구슬(12.1 V12) | `ui_panel8` 칸 좌표 (96,0,184,88)을 72×72(`Hud.OrbBox` 8,446~80,518)로, 그 위를 `ui_p8bulbs` 1번 프레임 칸 행 0..(85 − 80 × 비율)로 덮음(DevilutionX 참고 — 원작 구슬 높이 80, 빈 구슬·조작판이 같은 행 번호로 맞물림). 판 윗줄(행 16) 위의 구슬 머리는 빈 구슬 그림이 바둑판 반투명이라 덮인 동안 가득 찬 구슬을 깔지 않는다. 마시는 중이면 지금 수위 ~ 회복 끝 수위 행에 가득 찬 구슬을 알파 0.35±0.15 로 다시(차오름 띠). 그림이 없으면 코드 구슬(지름 72) | 깔고 덮으면 붉은 머리가 바둑판 사이로 비쳤다(첫 캡처) |
+| 부호 | 음수는 ASCII `-`(`이동 -5%`). `RunText.ShrineLine` 의 `−`(U+2212)도 같이 바꿈 | U+2212 가 화면 글꼴 굽기에서 빈칸으로 찍혔다(`--preview ui` 캡처 — 피의 서약 대가 `최대 체력 −10%` 도 같은 문제였을 것) |
+| 체력 구슬(12.1 V12) | `ui_panel8` 칸 좌표 (96,0,184,88)을 72×72(`Hud.OrbBox` 8,446~80,518)로, 그 위를 `ui_p8bulbs` 1번 프레임 칸 행 0..(85 − 80 × 비율)로 덮음(DevilutionX 참고 — 원작 구슬 높이 80, 빈 구슬·조작판이 같은 행 번호로 맞물림). 판 윗줄(행 16) 위의 구슬 머리는 빈 구슬 그림이 바둑판 반투명이라 덮인 동안 가득 찬 구슬을 깔지 않는다. 마시는 중이면 지금 수위 ~ 회복 끝 수위 행에 가득 찬 구슬을 알파 0.35±0.15 로 다시(차오름 띠). 그림이 없으면 코드 구슬(지름 72). (2026-11-28 부터 `ReliquaryOrbArt` 가 먼저 그리고 이 방식은 원화가 없을 때만. 2026-12-22: 속은 `OrbLiquid.fx` 가 수면·소용돌이·차오름 띠를 그리고, `Hud.Tick` 이 돌리는 Core `OrbSlosh` 가 수위가 줄 때의 기울기와 잔물결을 준다. 셰이더를 못 읽으면 구운 액체 그림으로 그린다 — 로그 `ORBLIQUID shader=on|off`) | 깔고 덮으면 붉은 머리가 바둑판 사이로 비쳤다(첫 캡처) |
 | 물약 칸(12.1 V9) | `Hud.PotionBox`(88,490~116,518): `panel8` 허리띠 칸 0 (205,21,28,28) 바탕 + `inv_potion_healing`(0 이면 알파 0.3) + 왼쪽 위 `Q` + 오른쪽 아래 `2/3`(가득이면 금색). 마시는 중 테 맥동, `PotionDrink` 에 0.3s 번쩍 | 지시의 "0 이면 흐리게·가득이면 표시" |
 | 순간이동 충전 칸 자리(보충) | **`Hud.TeleportReserve` = (122,494)~(214,518)** — 물약 칸 오른쪽, 22px 간격 원 2~4개 자리. 지금은 그리지 않음 | 다음 묶음 "보스 탄막·순간이동"(기획 12.1 V21) |
-| 장비 줄 | 패시브 줄 아래 (8,86)부터 20×20 여섯 칸 24 간격(투구·갑옷·방패·지팡이·반지·반지), 마법 = 밝은 파랑 테, 빈 칸 = 칸 모양 실루엣(`ItemArt.Silhouette` — 일반 모양) 알파 0.45. 결과 화면·일시정지가 같은 그리기(`Hud.DrawEquipmentRow`·`ItemArt`) | — |
+| 장비 줄 | 왼쪽 위 (8,10)부터 28×28 여섯 칸, 간격 30. `HudInsignia`가 장비 틀과 부위 문양, 방 메달을 `own/ui/hud-insignia.png`에서 화면 배율에 따라 24·48·96px 중 골라 그린다. `Hud.DrawEquipmentRow`는 장비 설명에 쓸 칸과 위치를 돌려준다. 일시정지와 결과 화면에서도 같은 장비 틀을 쓴다. | — |
 | 지갑 금화 | `HudModel.Gold` = **`Hero.Gold`**(지갑). 단계 1 은 `RunStats.Gold`(얻은 누적)를 보여 상인에게 써도 줄지 않았다. 늘면 0.3s 금색(평소 글자색), 숫자 왼쪽에 `GoldIcon` | 기획 12.1 v0.9 |
 | 일시정지(12.3) | 판을 넓혀(70~900) 왼쪽 메뉴·가운데 빌드·**오른쪽 장비 여섯 칸**(그림 + 이름 등급 색 15px + 효과 한 줄 11px — 폭에 맞게 글자를 줄이고 그래도 넘으면 `…`, 빈 칸은 칸 이름 흐리게) | 오른쪽 빌드 목록 아래에 여섯 칸 × 두 줄을 더하면 540 을 넘는다 |
 | 결과(12.4) | `금화` 줄 = `얻은 금화 1,240 · 쓴 금화 980`(`ResultSummary.GoldSpent` = `RunStats.GoldSpent`), 그 아래 `장비` 여섯 칸. 무기 줄 간격 26 → 25, 메뉴 440 → 456 | 무기 여섯 줄이어도 메뉴와 겹치지 않게 |
@@ -6406,7 +6531,7 @@ WP6(화면·UI·입력 — 11.1 WP6) 코드가 문서와 다르게 또는 더 �
 | 시퀀서 안쪽 슬롯 | 안쪽 패턴에 **빈 `PartSlot`** 을 넘김(설계 "같은 슬롯") | 순서 패턴은 슬롯 값을 쓰지 않는데, 같은 슬롯을 넘기면 실수로 `Counter`(다음 칸)를 덮을 길이 생긴다 |
 | 순서 검사(13.5-13 보탬) | 조건 없는 패턴은 **그 페이즈의** 순서에 있어야 한다(설계 "어느 순서엔가" 보다 좁게). 순서가 하나도 없는 적은 지금 규칙 그대로(조건 없는 패턴 = 늘 시작 — 합성 시험 정의). 해골왕 데이터는 P2 가 P1 순서 패턴을, P3 가 P2 전용 패턴을 `remove` 로 뺀다 | 페이즈 완성 목록은 앞 페이즈 패턴을 물려받는다 — 그 페이즈 순서에 없는 조건 없는 패턴은 쓰이지 않는 죽은 칸이다 |
 | 없는 순서 ID | 검사기가 먼저 보고(오류 하나), 그때는 부품 표(`EnemyKit.Build` — 같은 경우 예외)를 만들지 않음 | 같은 오류가 두 번 나오지 않게 |
-| 탄 지우기 그림(④) | 지운 탄의 **`hit_effect`**(`pj_sk_orb` = `fx_spark` ×0.6), 앞 24 곳 | 이펙트 ID 를 코드에 박지 않고 탄 정의를 따름 |
+| 탄 지우기 그림(④) | 지운 탄의 **`hit_effect`**(`pj_sk_orb` = `fx_soul_impact` ×0.65), 앞 24 곳 | 이펙트 ID 를 코드에 박지 않고 탄 정의를 따름 |
 | 시야 조건 탄막 | `clear_sight` 패턴의 `barrage` 는 **둘째 파도부터 그 틱에 다시 보고** 안 보이면 그 파도만 버림(파도 0 은 이벤트 프레임이 이미 봄) | 블랙애시 연사(0.18s × 5)가 주인공이 벽 뒤로 돈 뒤에도 쏴 공정성 `unseen_shots` 3(실제 액트 1 씨앗 3 — 기존 시나리오가 잡음). 6.6 "쏘는 순간" 규칙과 같음 |
 | 순간이동 무적 | `InvulnUntilTick = max(지금 값, 시작 + vanish + appear 틱 + 1)`. 페이즈 전환 무적도 `max` 로(지금 값을 줄이지 않음) | 숨은 마지막 틱까지 덮고, 겹친 무적이 짧아지지 않게 |
 | 순간이동 끝 틱 | 그 틱 EnemyThink 7번(이동 의도)을 건너뛰고 `Hold` | 행동이 끝난 틱에 걷기 의도가 나가 나타날 자리에서 1px 밀렸다 |
@@ -6454,7 +6579,7 @@ WP6(화면·UI·입력 — 11.1 WP6) 코드가 문서와 다르게 또는 더 �
 - 프레임(`--boss-hp 0.39` 단독, `--log-ticks`): `PERF frame_ms p50 6.9 p95 8.1 p99 8.8`(첫 프레임 제외 max 68 — 시작), draw_calls p95 244. `--log-ticks` 의 월드 열(적·투사체 수·단계 ms)은 0 — WP7 기록 "남은 것 3"(판을 가진 씬이 프로파일러를 앱에 보이는 길 없음) 그대로라 탄 수는 Core 시나리오 값을 씀.
 
 **남은 것·확인 못 한 것**
-- **새 탄 넷의 발사 소리**(합치기 전 검증 중간 지적으로 고침): `audio/bindings.json` 에 `pj_ash_arrow` → `snd_bfire`(전의 `pj_fire_arrow` 소리), `pj_sk_orb`·`pj_sk_orb_big` → `snd_fbolt`(전의 `pj_boss_fireball` 소리)를 걸었다. 신호는 파도마다 한 번이고, 나선·연사·꼬리 탄처럼 촘촘한 신호는 믹서의 같은 소리 `min_interval` 0.05s·`same_sound` 3 이 거른다. `pj_rot_glob` 은 걸지 않았다 — 독 던짐에 맞는 원작 소리를 아직 소리 표에 들이지 않았고 열린 질문 59(바닥액)와 함께 정한다. `--validate-data` 에는 소리 없는 탄을 알리는 검사가 없다.
+- **보스 투사체 소리**. 실제로 탄이 나간 파도마다 `EnemyShot` 한 번을 보낸다. `audio/bindings.json`에서 불화살·관통 사격·왕관·나선 탄막·독액 분사를 구분한다. 독액 착지음은 따로 유지한다. 같은 틱의 폭발은 소리별 `min_interval`로 중복을 막는다.
 - 직접 해 보지 못함(난이도·피할 길의 느낌). 자동 조작 결과는 기록용.
 - 빈틈 벽이 맵 끝 근처에서 탄 대부분이 빠지는지는 캡처로 보지 못함(자동 조작이 가운데 쪽으로 돈다). 시험은 마름모 밖·막힌 자리 탄이 빠지는 것만 본다.
 - 중간 보스 장판·연사의 화면 확인은 무리에 묻혀 부분적이다.
@@ -6477,7 +6602,7 @@ WP6(화면·UI·입력 — 11.1 WP6) 코드가 문서와 다르게 또는 더 �
 | 닫힌 문 틈·맵 끝(⑰ 끝) | `HeroBlink` 에 따로 판정을 더하지 않았다. WP2 `NavWorld.Clearance` 가 문 틈 끝의 바깥 마름모 경계에서 몸 반경 아래가 되어 `Throw` 가 그 앞에서 멈춘다 | 시험 `ClosedDoor_StaysInsideMap`: 합성 방 맵 문 넷마다 문 틈 안쪽에서 바깥으로 — 도착이 맵 안·clearance ≥ 14 |
 | 자동 조작(㉒) | ⓐ = 다가오는 탄의 0~0.3s 안 가장 가까운 거리 < 탄 반경 + 판정 + 2. ⓒ 의 방향은 `Avoid`(무리에서 멀어짐 — `Dodge` 는 탄이 없으면 0). **도착 무적 동안은 쓰지 않는다**(탄이 지나가므로 칸 아끼기). 순간이동하는 틱의 이동 = 그 방향 | 설계 "Dodge 합(0 이면 위협에 수직)" 은 무리에서는 옆으로 비켜 다시 무리 안에 내린다 |
 | 덧칠(㉑) | 그림 색조 덧칠에 더해 **몸 둘레 푸른 빛**(빛 텍스처, 같은 색)을 한 겹, 알파 0.6(설계 α0.35) | 가산 묶음이 미리 곱한 색에 알파를 한 번 더 곱해(`SourceAlpha`) 실제 세기 ≈ 알파² — 0.35 는 캡처에서 보이지 않았고, 색조 덧칠은 그림 색에 곱해져 붉은 옷 위에서 거의 0. 기획 38.2 "주인공에 푸른 빛" |
-| 소리(⑲) | `snd_blink` 의 높낮이 흔들기 0.05 는 넣지 않음(볼륨 0.7, 분류 `hero`) | 기획 12.7 "높낮이 흔들기는 맞음 소리만" — `RealAudioDataTests` 가 지킴 |
+| 소리(⑲) | `snd_blink` 의 높낮이 흔들기 없이 전용 음원 3개 중 하나를 재생(볼륨 0.78, 분류 `hero`) | 기획 12.7 "높낮이 흔들기는 맞음 소리만" — `RealAudioDataTests` 가 지킴 |
 | HUD(⑳) | `Space` 글자는 첫 칸 **위**(칸 왼쪽 위 바깥, 검은 바탕 — `TeleportReserve` 위로 7px). 칸 그림 = 테 원 + 안 원 + 부채꼴(새 `UiCanvas.Wedge`) + 찬 칸 반짝 점 | 지름 20 원 안에 다섯 글자를 넣으면 원을 가린다 |
 | 로그 | `ROOM` 줄 끝에 `blinks=`(그 방 순간이동 수 — 새 `RunStats.Blinks`)·`damage=`(받은 피해) | 열린 질문 56·58 의 보스 방 자료(기획 38.3 "보스 방 ROOM 의 받은 피해") |
 

@@ -154,7 +154,7 @@
         160
       ],
       "directions": 8,
-      "frames": 8,
+      "frames": 12,
       "origin": [
         80,
         136
@@ -170,7 +170,7 @@
         256
       ],
       "directions": 8,
-      "frames": 16,
+      "frames": 8,
       "origin": [
         128,
         232
@@ -186,7 +186,7 @@
         256
       ],
       "directions": 8,
-      "frames": 16,
+      "frames": 10,
       "origin": [
         128,
         232
@@ -202,7 +202,7 @@
         256
       ],
       "directions": 8,
-      "frames": 8,
+      "frames": 4,
       "origin": [
         128,
         232
@@ -218,7 +218,7 @@
         256
       ],
       "directions": 8,
-      "frames": 12,
+      "frames": 4,
       "origin": [
         128,
         232
@@ -234,7 +234,7 @@
         256
       ],
       "directions": 8,
-      "frames": 8,
+      "frames": 16,
       "origin": [
         128,
         232
@@ -283,10 +283,11 @@
       "clips": {
         "idle": {
           "sprite": "blackash_remaster_idle",
-          "frame_time": 0.2
+          "frame_time": 0.17777778
         },
         "walk": {
-          "sprite": "blackash_remaster_walk"
+          "sprite": "blackash_remaster_walk",
+          "frame_time": 0.08888889
         },
         "attack": {
           "sprite": "blackash_remaster_attack",
@@ -302,7 +303,7 @@
     },
     {
       "id": "set_skeleton_king_remaster",
-      "base_speed": 55,
+      "base_speed": 82,
       "base_radius": 30,
       "body_height": 120,
       "frame_time": 0.05,
@@ -311,19 +312,24 @@
       ],
       "clips": {
         "idle": {
-          "sprite": "skeleton_king_remaster_idle"
+          "sprite": "skeleton_king_remaster_idle",
+          "frame_time": 0.2
         },
         "walk": {
-          "sprite": "skeleton_king_remaster_walk"
+          "sprite": "skeleton_king_remaster_walk",
+          "frame_time": 0.05
         },
         "attack": {
-          "sprite": "skeleton_king_remaster_attack"
+          "sprite": "skeleton_king_remaster_attack",
+          "frame_time": 0.1
         },
         "special": {
-          "sprite": "skeleton_king_remaster_special"
+          "sprite": "skeleton_king_remaster_special",
+          "frame_time": 0.15
         },
         "die": {
-          "sprite": "skeleton_king_remaster_die"
+          "sprite": "skeleton_king_remaster_die",
+          "frame_time": 0.08
         }
       }
     }

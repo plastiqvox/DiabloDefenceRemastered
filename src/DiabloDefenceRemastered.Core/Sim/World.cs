@@ -221,6 +221,15 @@ public sealed partial class World
     /// 판 누적 기록. 방 월드는 <c>Run.Stats</c> 를 가리키고(v0.7 — 방 사이에 이어짐), 방 없는 월드는 새로 만든다. 지우는 곳이 없다(v0.7.1, 3.6).
     /// </summary>
     public RunStats RunStats { get; }
+    public string? FatalEnemy { get; internal set; }
+    public DamageCause FatalCause { get; internal set; }
+
+    /// <summary>회복 후 체력을 적용하고 실제 증가분만 센다. 시작 체력과 장비 교체는 제외한다.</summary>
+    internal void ApplyHealing(float hp)
+    {
+        RunStats.Healing += MathF.Max(0f, hp - Hero.Hp);
+        Hero.Hp = hp;
+    }
 
     // ── WP4 가 쓰고 WP5·WP6 이 읽는 것 ─────────────────────────────────
 
@@ -281,16 +290,17 @@ public sealed partial class World
     }
 
     /// <summary>
-    /// 무너짐(v0.7, 3.6): 살아 있는 적 전부 Dead(<see cref="KillCause.Collapse"/> — 훅·보상·처치 수 없음). <see cref="BeginVictory"/>·정리 안전장치·마지막이 아닌 보스 처치가 부른다.
+    /// 무너짐(v0.7, 3.6). 살아 있는 적을 <see cref="KillCause.Collapse"/>로 처리한다(훅·보상·처치 수 없음).
+    /// 페이즈 전환 때는 <paramref name="summoner"/>가 소환한 적만, 방 정리 때는 전부 거둔다.
     /// 적 투사체·장판·예고는 <c>EndTick</c> 이 승리 대기·<c>Room.Phase ≥ Reward</c> 동안 지운다.
     /// </summary>
-    public void CollapseEnemies()
+    public void CollapseEnemies(EntityId? summoner = null)
     {
         var enemies = Enemies.Items;
         for (var i = 0; i < enemies.Length; i++)
         {
             var e = enemies[i];
-            if (!e.IsAlive) continue;
+            if (!e.IsAlive || (summoner is { } owner && e.Summoner != owner)) continue;
             e.Dead = true;
             e.KillCause = KillCause.Collapse;
         }

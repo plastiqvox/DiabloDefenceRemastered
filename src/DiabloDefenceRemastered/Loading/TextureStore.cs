@@ -9,8 +9,8 @@ namespace DiabloDefenceRemastered.Loading;
 /// <list type="bullet">
 /// <item>읽기 = StbImageSharp 로 풀기 + 색 처리(색 키(grid)를 (0,0,0,0) 으로, 그다음 premultiplied(rgb × a)) → <c>Texture2D.SetData</c>.
 /// 풀기는 <see cref="Prefetch"/> 로 작업 스레드에서 미리 할 수 있고(2026-11-23 로딩), GPU 올리기는 <b>주 스레드에서 차례로</b>(DesktopGL 교착 방지 — 7.5).</item>
-/// <item>액트 단위로 읽고 내린다(<see cref="Retain"/> — 이번 액트에 쓰지 않는 것을 내림). 방 이동 때는 읽지 않는다.</item>
-/// <item>메모리 어림 <see cref="VramBytes"/> = 폭 × 높이 × 4 의 합(밉맵 없음) — 로그 <c>vram_mb</c>(R7).</item>
+/// <item>액트가 바뀌면 <see cref="Retain"/>으로 정리하고, 층이 바뀌면 이전 층 전용 파일만 <see cref="Release"/>한다.</item>
+/// <item>메모리 어림 <see cref="VramBytes"/> = 폭 × 높이 × 4 의 합(밉맵 없음, <see cref="BlockImage"/> 는 × 1) — 로그 <c>vram_mb</c>(R7).</item>
 /// </list>
 /// 에셋 최대 배율 s(7.1) = manifest <c>upscale</c> 가 <c>done</c> 이면 <c>output_scale</c>, 아니면 1. 실제 렌더 배율은 창 크기에 맞춰 정한다.
 /// 리마스터 덮어 읽기(2026-11-23): <paramref name="remaster"/> 가 참이고 <c>remaster/overlay.json</c> 이 있으면, 그 목록의 파일(같은 상대 경로)은 <c>remaster/</c> 에서 읽고
@@ -116,7 +116,7 @@ public sealed class TextureStore(GraphicsDevice device, string assetRoot, bool r
         get
         {
             long sum = 0;
-            foreach (var t in _textures.Values) sum += (long)t.Width * t.Height * 4;
+            foreach (var t in _textures.Values) sum += (long)t.Width * t.Height * (t.Format == SurfaceFormat.Dxt5 ? 1 : 4);
             return sum;
         }
     }
@@ -136,14 +136,17 @@ public sealed class TextureStore(GraphicsDevice device, string assetRoot, bool r
         if (_missing.Contains(rel)) return null;
         var decoded = _pending.Remove(rel, out var task) ? task.GetAwaiter().GetResult() : Decode(Full(rel), colorKey, Shrink(rel));
         if (decoded is null) { _missing.Add(rel); return null; }
-        t = new Texture2D(Device, decoded.Width, decoded.Height, false, SurfaceFormat.Color);
+        // 일반·리마스터 모두 GPU에 올리기 전에 한 번만 변환한다.
+        if (rel is "d1/items/fbttleor.png" or "d1/inv/potion_rejuv.png")
+            PickupArt.RecolorRejuv(decoded.Data);
+        t = new Texture2D(Device, decoded.Width, decoded.Height, false, decoded.Format);
         t.SetData(decoded.Data);
         t.Name = rel;
         _textures[rel] = t;
         return t;
     }
 
-    private sealed record Decoded(byte[] Data, int Width, int Height);
+    private sealed record Decoded(byte[] Data, int Width, int Height, SurfaceFormat Format = SurfaceFormat.Color);
     private readonly Dictionary<string, Task<Decoded?>> _pending = new(StringComparer.Ordinal);
 
     /// <summary>풀고 있는(아직 <see cref="Load"/> 하지 않은) 파일 수 — 로딩이 앞서 푸는 양을 이것으로 묶는다(메모리).</summary>
@@ -165,6 +168,12 @@ public sealed class TextureStore(GraphicsDevice device, string assetRoot, bool r
     private static Decoded? Decode(string full, Rgb? colorKey, int shrink)
     {
         if (!File.Exists(full)) return null;
+        // 압축 그림은 색 처리까지 끝나 있어 그대로 올린다. 배율 1로만 만든다(줄이지 않는다).
+        if (BlockImage.Matches(full))
+        {
+            var (blocks, width, height) = BlockImage.Unpack(File.ReadAllBytes(full));
+            return new Decoded(blocks, width, height, SurfaceFormat.Dxt5);
+        }
         var image = StbImageSharp.ImageResult.FromMemory(File.ReadAllBytes(full), StbImageSharp.ColorComponents.RedGreenBlueAlpha);
         Premultiply(image.Data, colorKey);
         return shrink > 1 && image.Width % shrink == 0 && image.Height % shrink == 0
@@ -216,11 +225,13 @@ public sealed class TextureStore(GraphicsDevice device, string assetRoot, bool r
         foreach (var key in _textures.Keys)
             if (!keep.Contains(key)) (drop ??= []).Add(key);
         if (drop is null) return;
-        foreach (var key in drop)
-        {
-            _textures[key].Dispose();
-            _textures.Remove(key);
-        }
+        foreach (var key in drop) Release(key);
+    }
+
+    internal void Release(string rel)
+    {
+        _pending.Remove(rel);
+        if (_textures.Remove(rel, out var texture)) texture.Dispose();
     }
 
     /// <summary>

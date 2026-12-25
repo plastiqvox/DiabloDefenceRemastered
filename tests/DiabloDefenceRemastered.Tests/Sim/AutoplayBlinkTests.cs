@@ -5,7 +5,7 @@ using DiabloDefenceRemastered.Tests.Heroes;
 namespace DiabloDefenceRemastered.Tests.Sim;
 
 /// <summary>
-/// 자동 조작 순간이동(보스 묶음 B — 설계서 6.20 ㉒, 기획 v0.9.5 15절): ⓐ 0.3초 안에 닿는 탄 → 탄 피하기 방향으로 <c>Blink</c>(이동 = 그 방향), 칸 0 이면 안 씀,
+/// 자동 조작 대시(보스 묶음 B — 설계서 6.20 ㉒, 기획 v0.9.5 15절): ⓐ 0.3초 안에 닿는 탄 → 탄 피하기 방향으로 <c>Blink</c>(이동 = 그 방향), 스태미나 부족 이면 안 씀,
 /// 그 방향이 벽(80px 못 감)이면 반대쪽, ⓒ 체력 &lt; 50% 이고 닿은 적 ≥ 3 이면 무리에서 멀어지는 쪽. 탄이 멀면 쓰지 않는다.
 /// </summary>
 public sealed class AutoplayBlinkTests
@@ -14,6 +14,71 @@ public sealed class AutoplayBlinkTests
 
     private static void Shoot(TestWorld t, Vector2 offset, Vector2 dir) =>
         t.World.Spawner.SpawnProjectile(new EnemyProjectileSpawn(Bullet, t.Hero.Pos + offset, dir, 14, EntityId.None));
+
+    [Fact]
+    public void Grave_throw_uses_blast_plus_one_hero_radius()
+    {
+        var t = BlinkKit.World();
+        var at = t.Hero.Pos + Vector2.UnitX * 60f;
+        t.World.Spawner.SpawnTelegraph(new TelegraphSpawn(null, TelegraphShape.Circle, at, at, 52f, .1f,
+            Faction.Enemy, EntityId.None, new BlastSpec(38f, 12)));
+        Assert.False(AutoplayPolicy.ShouldBlink(t.World, out _));
+        t.PlaceHero(at - Vector2.UnitX * 50f);
+        Assert.True(AutoplayPolicy.ShouldBlink(t.World, out _));
+    }
+
+    [Fact]
+    public void Circle_sprints_out_first_and_dashes_only_at_impact()
+    {
+        var t = BlinkKit.World();
+        var bot = new AutoplayPolicy(AutoplayVisit.None);
+        var center = t.Hero.Pos - new Vector2(20f, 0f);
+        t.World.Spawner.SpawnTelegraph(new TelegraphSpawn(null, TelegraphShape.Circle, center, center, 90f, 1f, Faction.Enemy, EntityId.None));
+        var cmd = bot.Next(t.World);
+        Assert.Equal(Vector2.UnitX, cmd.Move);
+        Assert.True(cmd.Buttons.HasFlag(CommandButtons.Sprint));
+        Assert.False(cmd.Buttons.HasFlag(CommandButtons.Blink));
+        t.AppTick(cmd);
+        Assert.True(t.Hero.Sprinting);
+        t.World.Telegraphs.Items[0].TimeLeft = .1f;
+        cmd = bot.Next(t.World);
+        Assert.True(cmd.Buttons.HasFlag(CommandButtons.Blink));
+        Assert.False(cmd.Buttons.HasFlag(CommandButtons.Sprint));
+        t.AppTick(cmd);
+        Assert.True(t.Hero.BlinkInvulnTime > 0f);
+    }
+
+    [Fact]
+    public void Line_uses_open_side_and_reserves_one_dash()
+    {
+        var t = BlinkKit.World(nav: w => new WallXNav(w.Nav, w.MapSize.X * .5f + 20f));
+        var mid = t.Hero.Pos - Vector2.UnitX * 3f;
+        var span = Vector2.UnitY * 100f;
+        t.World.Spawner.SpawnTelegraph(new TelegraphSpawn(null, TelegraphShape.Line, mid - span, mid + span, 30f, .6f, Faction.Enemy, EntityId.None));
+        t.Hero.Stamina = 30f;
+        var bot = new AutoplayPolicy(AutoplayVisit.None);
+        var cmd = bot.Next(t.World);
+        Assert.Equal(-Vector2.UnitX, cmd.Move);
+        Assert.Equal(CommandButtons.None, cmd.Buttons & (CommandButtons.Sprint | CommandButtons.Blink));
+        t.World.Telegraphs.Items[0].TimeLeft = .1f;
+        Assert.True(bot.Next(t.World).Buttons.HasFlag(CommandButtons.Blink));
+    }
+
+    [Fact]
+    public void Friendly_removed_and_distant_warnings_are_ignored()
+    {
+        var t = BlinkKit.World();
+        var bot = new AutoplayPolicy(AutoplayVisit.None);
+        var pos = t.Hero.Pos;
+        var warning = new TelegraphSpawn(null, TelegraphShape.Circle, pos, pos, 100f, .1f, Faction.Enemy, EntityId.None);
+        t.World.Spawner.SpawnTelegraph(warning with { From = Faction.Hero });
+        t.World.Spawner.SpawnTelegraph(warning with { Pos = pos + Vector2.UnitX * 250f });
+        t.World.Spawner.SpawnTelegraph(warning);
+        t.World.Telegraphs.Items[2].Removed = true;
+        var cmd = bot.Next(t.World);
+        Assert.Equal(Vector2.Zero, cmd.Move);
+        Assert.Equal(CommandButtons.None, cmd.Buttons & (CommandButtons.Sprint | CommandButtons.Blink));
+    }
 
     [Fact]
     public void HeadOnBullet_Blinks()
@@ -25,10 +90,10 @@ public sealed class AutoplayBlinkTests
         Assert.Equal(1f, cmd.Move.Length(), 3);
         Assert.True(MathF.Abs(cmd.Move.X) < 1e-3f, $"탄 길에 수직이 아니다: {cmd.Move}");
 
-        // 같은 명령으로 판을 돌리면 순간이동이 난다(사람 입력과 같은 길)
+        // 같은 명령으로 판을 돌리면 대시가 시작된다(사람 입력과 같은 길)
         t.AppTick(cmd);
-        Assert.True(t.Hero.BlinkCast > 0f);
-        Assert.Equal(1, t.Hero.BlinkCharges);
+        Assert.True(t.Hero.DashTime > 0f);
+        Assert.Equal(70f, t.Hero.Stamina);
 
         // 탄이 멀면(1.2s) 쓰지 않는다 — 걸어서 피함
         var far = BlinkKit.World();
@@ -37,21 +102,21 @@ public sealed class AutoplayBlinkTests
     }
 
     [Fact]
-    public void NoCharge_NoBlink()
+    public void NoStamina_NoDash()
     {
         var t = BlinkKit.World();
-        t.Hero.BlinkCharges = 0;
+        t.Hero.Stamina = 0;
         Shoot(t, new Vector2(40f, 0f), new Vector2(-1f, 0f));
         Assert.False(AutoplayPolicy.ShouldBlink(t.World, out _));
         var cmd = new AutoplayPolicy(AutoplayVisit.None).Next(t.World);
         Assert.Equal(CommandButtons.None, cmd.Buttons & CommandButtons.Blink);
 
-        // 시전 중·도착 무적 중에도 쓰지 않는다
+        // 대시 중·회피 무적 중에도 쓰지 않는다
         var c = BlinkKit.World();
         Shoot(c, new Vector2(40f, 0f), new Vector2(-1f, 0f));
-        c.Hero.BlinkCast = 0.1f;
+        c.Hero.DashTime = 0.1f;
         Assert.False(AutoplayPolicy.ShouldBlink(c.World, out _));
-        c.Hero.BlinkCast = 0f;
+        c.Hero.DashTime = 0f;
         c.Hero.BlinkInvulnTime = 0.1f;
         Assert.False(AutoplayPolicy.ShouldBlink(c.World, out _));
     }

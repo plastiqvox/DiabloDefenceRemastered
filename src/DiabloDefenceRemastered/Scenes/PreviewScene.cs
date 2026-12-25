@@ -2,8 +2,10 @@ using System.Globalization;
 using DiabloDefenceRemastered.Core.Art;
 using DiabloDefenceRemastered.Core.Sim.Core;
 using DiabloDefenceRemastered.Core.Sim.Heroes;
+using DiabloDefenceRemastered.Core.Sim.Weapons;
 using DiabloDefenceRemastered.Loading;
 using DiabloDefenceRemastered.Rendering;
+using DiabloDefenceRemastered.UI;
 using Microsoft.Xna.Framework.Graphics;
 using Color = Microsoft.Xna.Framework.Color;
 using Matrix = Microsoft.Xna.Framework.Matrix;
@@ -12,7 +14,7 @@ using Rectangle = Microsoft.Xna.Framework.Rectangle;
 namespace DiabloDefenceRemastered.Scenes;
 
 /// <summary>
-/// 그림 확인 씬(<c>--preview sprites/enemies/effects/tiles/blend/fog</c>, 설계서 7.6·7.10·8.1·9, 소유 WP5). SceneFactory(WP6)가 고른다.
+/// 그림 확인 씬(<c>--preview sprites/enemies/effects/tiles/blend/fog/loot/monsters/bosses/hero/cast-lightning/loading/lantern-buff/minimap/hero-staff/fire-spells</c>, 설계서 7.6·7.10·8.1·9, 소유 WP5). SceneFactory(WP6)가 고른다.
 /// 배치는 고정(6.13)이고 앱 틱만 본다 — 같은 앱 시각에 캡처하면 늘 같은 그림이다.
 /// <list type="bullet">
 /// <item><c>sprites</c>: 첫 쪽 = 단계 2 견본(겉모습 아홉 벌, 바닥 아이템·보석 세 등급·금화·물약, 상인 셋, 상자·책·둘레 아이콘 — 합성 보상·획득물), 그다음 쪽부터
@@ -22,11 +24,28 @@ namespace DiabloDefenceRemastered.Scenes;
 /// <item><c>tiles</c>: <c>--map</c>(없으면 <c>--stage</c>·뿌리 액트의 보스 맵, <c>&lt;id&gt;@m</c> = 거울판)의 외곽 상자 전체를 줄여 그림 + 하위 칸 성질 세 색 + 입구·기준점·문 틈. 안개 없음.</item>
 /// <item><c>fog</c>(v0.5.1): 같은 맵에 장면 여섯을 1초(60틱)씩 차례로 — 주인공·적 자리 고정, 적 생각·이동 없음(시야만 매 틱 계산). 장면마다 30틱째에 <c>FOG</c> 로그 줄.
 /// <c>_light.png</c> 는 캡처(WP7)가 <see cref="SaveLightPng"/> 를 불러 쓴다.</item>
+/// <item><c>loot</c>: 실제 월드 렌더로 마법서·물약 셋·보급 상자와 내용물·금화 세 단계·엘릭서·정예 상자 둘의 낙하와 놓인 모습·빛기둥을 함께 확인한다. 줍기·전투는 진행하지 않는다.</item>
+/// <item><c>monsters</c>: 일반 적의 걷기·공격·죽기·대기·특수를 4초씩 재생한다.</item>
+/// <item><c>bosses</c>: 리마스터 보스 세 종의 8방향·모든 동작을 같은 고정 배율로 확인한다.</item>
+/// <item><c>hero</c>: 주인공의 장비 외형 아홉 벌·8방향·대기·걷기·시전·사망을 차례로 재생한다.</item>
+/// <item><c>cast-lightning</c>: 실제 전기 주문 정의의 시전 시간·발밑 상승 전류·시전 종료를 8방향으로 확인한다.</item>
+/// <item><c>loading</c>: 실제 로딩 화면의 빈 막대·채움·완료 모습을 8초마다 반복한다. 진행률만 검수용 값이다.</item>
+/// <item><c>lantern-buff</c>: 실제 월드에서 이동·회전하는 주인공의 등불 마법과 HUD를 함께 그린다. 일반 버프·저주·잔불을 반복한다.</item>
+/// <item><c>minimap</c>: 미니맵 기호를 실제 크기·확대 크기로 벽 선 위에 그려 확인한다.</item>
+/// <item><c>hero-staff</c>: 실제 장비 선택 경로로 지팡이 외형 3종의 8방향 이동·대기·시전 전환을 확인한다.</item>
+/// <item><c>fire-spells</c>: 파이어볼트와 인페르노 연속 분사를 번갈아 재생해 8방향의 시전·비행을 비교한다.</item>
+/// <item><c>fireball</c>: 실제 투사체·충돌 경로로 Lv1·Lv8 비행·폭발·3D 불빛을 8방향으로 확인한다.</item>
+/// <item><c>meteor</c>: 실제 정의의 시전·낙하·충돌·잔불 시간을 전투·저장 없이 6초마다 반복한다.</item>
+/// <item><c>fire-wall</c>: 실제 정의의 Lv1·Lv8 장판을 가로·대각·세로로 놓고 생성·유지·소멸을 비교한다.</item>
+/// <item><c>inferno</c>: 실제 stream 패턴의 Lv1·Lv8 연속 분사·푸른 점화·불꽃 소멸을 8방향으로 확인한다.</item>
+/// <item><c>hydra</c>: 실제 turret 패턴의 세 머리가 대기하다 독립 조준·발사하는 모습을 Lv1·Lv8·8방향으로 확인한다.</item>
+/// <item><c>fire-cast</c>: 불 주문들의 실제 시전 시간으로 발밑 점화·소멸과 시전 뒤 이동을 확인한다.</item>
+/// <item><c>poison-explosion</c>: 실제 시체 폭발 패턴으로 Lv1·Lv8 독가스의 생성·반복·소멸을 확인한다.</item>
 /// </list>
 /// </summary>
 public sealed class PreviewScene : IScene, IDisposable
 {
-    public static readonly string[] Targets = ["sprites", "enemies", "effects", "tiles", "blend", "fog"];
+    public static readonly string[] Targets = ["sprites", "enemies", "effects", "tiles", "blend", "fog", "loot", "monsters", "bosses", "hero", "cast-lightning", "lightning-bolts", "charged-bolts", "nova", "teleport", "teleport-spell", "loading", "lantern-buff", "minimap", "hero-staff", "fire-spells", "fireball", "meteor", "fire-wall", "inferno", "hydra", "fire-cast", "poison-explosion"];
     public const int PageTicks = 240;
     public const int SceneTicks = 60;
 
@@ -42,6 +61,43 @@ public sealed class PreviewScene : IScene, IDisposable
     private GateDoorArt? _tileDoors;
     private int _scene = -1;
     private readonly BeginTickSystem _begin = new();
+    private Hud? _lanternHud;
+    private Vector2 _lanternCenter;
+    private Vector2 _staffCenter;
+    private Vector2 _fireCenter;
+    private int _fireCycle = -1;
+    private bool _fireSpawned;
+    private Vector2 _meteorTarget;
+    private int _meteorCycle = -1;
+    private bool _meteorSpawned, _meteorImpact;
+    private Vector2 _wallCenter;
+    private int _wallCycle = -1, _wallLevel;
+    private bool _wallSpawned;
+    private Vector2 _infernoCenter;
+    private int _infernoCycle = -1, _infernoLevel;
+    private bool _infernoSpawned;
+    private Vector2 _hydraCenter;
+    private int _hydraCycle = -1, _hydraLevel;
+    private Vector2 _floorCastCenter;
+    private WeaponDef[] _floorSpells = [];
+    private WeaponDef? _floorSpell;
+    private int _floorCycle = -1;
+    private bool _floorCancelled;
+    private Vector2 _poisonCenter;
+    private int _poisonCycle = -1, _poisonLevel;
+    private bool _poisonSpawned;
+    private WeaponDef[] _lightningSpells = [];
+    private WeaponDef? _lightningSpell;
+    private int _lightningCycle = -1;
+    private bool _lightningFired;
+    private readonly Core.Sim.Projectiles.ProjectilesSystem _boltProjectiles = new();
+    private int _boltCycle = -1;
+    private bool _boltFired;
+    private Vector2 _boltOrigin;
+    private WeaponDef? _boltSpell;
+    private int _boltDamageStart;
+    private Vector2 _teleportOrigin;
+    private int _teleportCycle = -1;
 
     /// <param name="target"><see cref="AppOptions.Preview"/> 값.</param>
     public PreviewScene(AppServices app, string target)
@@ -63,12 +119,41 @@ public sealed class PreviewScene : IScene, IDisposable
 
     public void Enter(SceneStack stack)
     {
-        Art.PreloadAll();
-        if (_target is "tiles" or "fog") _world = CreateWorld();
-        if (_target == "fog" && _world is not null)
+        if (_target is not ("cast-lightning" or "lightning-bolts" or "charged-bolts" or "nova" or "loading" or "lantern-buff" or "minimap" or "hero-staff" or "fire-spells" or "fireball" or "meteor" or "fire-wall" or "inferno" or "hydra" or "fire-cast" or "poison-explosion" or "teleport" or "teleport-spell")) Art.PreloadAll();
+        if (_target is "tiles" or "fog" or "loot" or "cast-lightning" or "lightning-bolts" or "charged-bolts" or "nova" or "lantern-buff" or "hero-staff" or "fire-spells" or "fireball" or "meteor" or "fire-wall" or "inferno" or "hydra" or "fire-cast" or "poison-explosion" or "teleport" or "teleport-spell") _world = CreateWorld();
+        if (_target == "hero-staff" && _world is not null) SetupHeroStaff(_world);
+        if (_target == "fire-spells" && _world is not null) SetupFireSpells(_world);
+        if (_target is "fog" or "loot" or "cast-lightning" or "lightning-bolts" or "charged-bolts" or "nova" or "lantern-buff" or "hero-staff" or "fire-spells" or "fireball" or "meteor" or "fire-wall" or "inferno" or "hydra" or "fire-cast" or "poison-explosion" or "teleport" or "teleport-spell" && _world is not null)
         {
             _renderer = new WorldRenderer(_app);
             _renderer.Attach(_world);
+            if (_target is "charged-bolts" or "teleport") _renderer.Fx.Attach(_world);
+            if (_target == "meteor") SetupMeteor(_world);
+            if (_target == "fire-wall") SetupFireWall(_world);
+            if (_target == "inferno") SetupInferno(_world);
+            if (_target == "hydra") SetupHydra(_world);
+            if (_target == "fire-cast") SetupFireCast(_world);
+            if (_target == "poison-explosion") SetupPoisonExplosion(_world);
+            if (_target == "loot") SetupLoot(_world);
+            if (_target == "cast-lightning") SetupCastLightning(_world);
+            if (_target is ("lightning-bolts" or "charged-bolts" or "nova" or "fireball"))
+            {
+                _world.Spatial = new Core.Spatial.SpatialHash(_world);
+                if (_world.Arena is { } grid)
+                    _world.Hero.Pos = _world.Hero.PrevPos = grid.Iso.ToWorld(new TileCoord(grid.Size * 0.5f, grid.Size * 0.5f));
+                _boltOrigin = _world.Hero.Pos;
+                TickLightningBolts(_world);
+            }
+            if (_target == "lantern-buff") SetupLanternBuff(_world);
+            if (_target is "teleport" or "teleport-spell")
+            {
+                _world.Nav = Core.Nav.NavWorld.Build(_world);
+                if (_target == "teleport-spell") _world.Spatial = new Core.Spatial.SpatialHash(_world);
+                HeroStats.Recompute(_world);
+                _teleportOrigin = _world.Arena is { } arena
+                    ? arena.Iso.ToWorld(new TileCoord(arena.Size * 0.5f, arena.Size * 0.5f)) : _world.Hero.Pos;
+                TickTeleport(_world);
+            }
         }
     }
 
@@ -77,6 +162,74 @@ public sealed class PreviewScene : IScene, IDisposable
     public void FixedTick(in AppTick t, InputFrame input)
     {
         _now = t.Value;
+        if (_target is "teleport" or "teleport-spell" && _world is { } teleport)
+        {
+            TickTeleport(teleport);
+            return;
+        }
+        if (_target is ("lightning-bolts" or "charged-bolts" or "nova" or "fireball") && _world is { } bolts)
+        {
+            TickLightningBolts(bolts);
+            return;
+        }
+        if (_target == "poison-explosion" && _world is { } poison)
+        {
+            TickPoisonExplosion(poison);
+            return;
+        }
+        if (_target == "fire-cast" && _world is { } floorCast)
+        {
+            TickFireCast(floorCast);
+            return;
+        }
+        if (_target == "hydra" && _world is { } hydra)
+        {
+            TickHydra(hydra);
+            return;
+        }
+        if (_target == "inferno" && _world is { } inferno)
+        {
+            TickInferno(inferno);
+            return;
+        }
+        if (_target == "fire-wall" && _world is { } wall)
+        {
+            TickFireWall(wall);
+            return;
+        }
+        if (_target == "meteor" && _world is { } meteor)
+        {
+            TickMeteor(meteor);
+            return;
+        }
+        if (_target == "fire-spells" && _world is { } fire)
+        {
+            TickFireSpells(fire);
+            return;
+        }
+        if (_target == "hero-staff" && _world is { } staff)
+        {
+            TickHeroStaff(staff);
+            return;
+        }
+        if (_target == "lantern-buff" && _world is { } lantern)
+        {
+            TickLanternBuff(lantern);
+            return;
+        }
+        if (_target == "cast-lightning" && _world is { } cast)
+        {
+            TickCastLightning(cast);
+            return;
+        }
+        if (_target == "loot" && _world is { } loot)
+        {
+            loot.Tick = (int)_now;
+            foreach (var p in loot.Pickups.Items)
+                p.Age = p.Id.Slot < loot.Pickups.Count / 2 ? (_now % 180) * World.Dt : 1f + _now * World.Dt;
+            _begin.Tick(loot);
+            return;
+        }
         if (_target != "fog" || _world is not { } w) return;
         var scene = (int)(_now / SceneTicks % 6);
         if (scene != _scene)
@@ -92,17 +245,109 @@ public sealed class PreviewScene : IScene, IDisposable
     public void Draw(RenderContext rc, float alpha)
     {
         // 그림 행·견본 쪽은 화면 전체를 덮지 않는다 — 프레임마다 지우지 않으면 앞 프레임이 남아 가산 빛이 쌓이고(희게 포화) 흔들리는 글자가 번졌다(단계 2 wp5)
-        if (_target is "sprites" or "enemies" or "effects" or "blend") rc.Device.Clear(Color.Black);
+        if (_target is "sprites" or "enemies" or "effects" or "blend" or "monsters" or "bosses" or "hero") rc.Device.Clear(Color.Black);
         switch (_target)
         {
+            case "teleport-spell":
+            case "teleport":
+                if (_world is not null && _renderer is not null) _renderer.Draw(_world, rc, 1f);
+                DrawTitle(rc, _target == "teleport-spell" ? "텔레포트 · 경로와 착지 방전" : "달리기와 회피 대시 · 8방향");
+                break;
+            case "nova":
+                if (_world is not null && _renderer is not null) _renderer.Draw(_world, rc, 1f);
+                DrawTitle(rc, $"노바 Lv{_world?.Hero.Weapons[0].Level} — 푸른 전기 고리·원형 확산·소멸 / 8방향");
+                break;
+            case "charged-bolts":
+                if (_world is not null && _renderer is not null) _renderer.Draw(_world, rc, 1f);
+                DrawTitle(rc, $"차지드 볼트 Lv{_world?.Hero.Weapons[0].Level} — 푸른 지면 방전·불규칙 이동 / 8방향");
+                break;
+            case "fireball":
+                if (_world is not null && _renderer is not null) _renderer.Draw(_world, rc, 1f);
+                DrawTitle(rc, $"파이어볼 Lv{_world?.Hero.Weapons[0].Level} — 3D 메시 화염·HDR·OIT / 실제 충돌·8방향");
+                break;
+            case "lightning-bolts":
+                if (_world is not null && _renderer is not null) _renderer.Draw(_world, rc, 1f);
+                DrawTitle(rc, $"{_boltSpell?.Name} Lv{_world?.Hero.Weapons[0].Level} — 관통·적 사이 연쇄 / 8방향");
+                break;
+            case "poison-explosion":
+                if (_world is not null && _renderer is not null) _renderer.Draw(_world, rc, 1f);
+                DrawTitle(rc, $"포이즌 익스플로전 Lv{_poisonLevel} — 시체 분출·독가스 확산·소멸 / 실제 장판 수명");
+                break;
+            case "fire-cast":
+                if (_world is not null && _renderer is not null) _renderer.Draw(_world, rc, 1f);
+                DrawTitle(rc, $"불 시전 — {_floorSpell?.Name} / {(_floorCancelled ? "시전 취소·잔불 소멸" : "발밑 점화·소멸·시전 뒤 이동")} / 8방향");
+                break;
+            case "hydra":
+                if (_world is not null && _renderer is not null) _renderer.Draw(_world, rc, 1f);
+                DrawTitle(rc, $"하이드라 Lv{_hydraLevel} — 불정령 / 대기·발사·소멸·8방향");
+                break;
+            case "inferno":
+                if (_world is not null && _renderer is not null) _renderer.Draw(_world, rc, 1f);
+                DrawTitle(rc, $"인페르노 Lv{_infernoLevel} — 푸른 가스불 → 주황 화염 → 소멸 / 실제 stream 패턴·8방향");
+                break;
+            case "fire-wall":
+                if (_world is not null && _renderer is not null) _renderer.Draw(_world, rc, 1f);
+                DrawTitle(rc, $"파이어월 Lv{_wallLevel} — 생성·흐르는 불길·소멸 / 가로·대각·세로 (실제 장판 수·반경·지속)");
+                break;
+            case "meteor":
+                if (_world is not null && _renderer is not null) _renderer.Draw(_world, rc, 1f);
+                DrawTitle(rc, "메테오 — 시전·예고·낙하·충돌·잔불 / 6초 반복 (실제 시간·반경 정의)");
+                break;
+            case "fire-spells":
+                if (_world is not null && _renderer is not null)
+                {
+                    _renderer.Draw(_world, rc, 1f);
+                    DrawTitle(rc, $"불 주문 재질 — {(_fireCycle % 2 == 0 ? "파이어볼트 리마스터" : "인페르노 연속 분사")} / 시전·비행·8방향");
+                }
+                break;
+            case "hero-staff":
+                if (_world is not null && _renderer is not null)
+                {
+                    _renderer.Draw(_world, rc, 1f);
+                    DrawTitle(rc, $"지팡이 외형 {HeroLook.Key(_world.Hero.Equipment, _world.Defs)} — 대기·걷기·시전 / 8방향·갑옷 3종");
+                }
+                break;
+            case "minimap":
+                rc.Device.Clear(new Color(20, 16, 14));
+                _ui.Begin(rc);
+                MinimapIconArt.Preview(_ui, rc);
+                _ui.End();
+                break;
+            case "lantern-buff":
+                if (_world is not null && _renderer is not null)
+                {
+                    _renderer.Draw(_world, rc, 1f);
+                    _ui.Begin(rc);
+                    _lanternHud?.Draw(_ui, rc, null, tips: false);
+                    Ui.Centered(_ui, "등불의 축복과 저주  ·  발동과 잔불", Theme.Width / 2, 12f, Theme.SmallText, Theme.TextDim);
+                    _ui.End();
+                }
+                break;
+            case "loading":
+                rc.Device.Clear(Color.Black);
+                _ui.Begin(rc);
+                LoadingArt.Draw(_ui, _app, Math.Clamp((_now / 60f % 8f - 1f) / 6f, 0f, 1f), _now / 60d);
+                _ui.End();
+                break;
             case "sprites": DrawSprites(rc); break;
             case "enemies": DrawEnemies(rc); break;
+            case "monsters": DrawEnemies(rc); break;
+            case "bosses": DrawEnemies(rc); break;
+            case "hero": DrawHero(rc); break;
             case "effects": DrawEffects(rc, blend: false); break;
             case "blend": DrawEffects(rc, blend: true); break;
             case "tiles": DrawTiles(rc); break;
+            case "loot":
+                if (_world is not null && _renderer is not null) _renderer.Draw(_world, rc, 1f);
+                DrawTitle(rc, "전리품 — 위: 낙하 반복 / 아래: 놓인 모습 (마법서·물약 셋·보급 상자·쏟아진 내용물·금화 세 단계·엘릭서) / 주인공 양옆: 정예 상자(강화 1회·3회 — 안쪽이 낙하)");
+                break;
             case "fog":
                 if (_world is not null && _renderer is not null) _renderer.Draw(_world, rc, 1f);
                 DrawTitle(rc, $"fog 장면 {_scene + 1}/6 — {FogSceneName(_scene)}{(_app.Options.Reveal ? " (reveal)" : "")}");
+                break;
+            case "cast-lightning":
+                if (_world is not null && _renderer is not null) _renderer.Draw(_world, rc, 1f);
+                DrawTitle(rc, $"전기 시전 — {_lightningSpell?.Name} / 주변→발→상승·발사 섬광·8방향");
                 break;
         }
     }
@@ -141,20 +386,61 @@ public sealed class PreviewScene : IScene, IDisposable
 
     private void DrawEnemies(RenderContext rc)
     {
-        var enemies = _app.Defs.Enemies.All;
-        DrawRows(rc, "enemies", enemies.Count, (batch, row, y) =>
+        var monsters = _target == "monsters";
+        var bosses = _target == "bosses";
+        var animated = monsters || bosses;
+        IReadOnlyList<EnemyDef> enemies = bosses
+            ? _app.Defs.Enemies.All.Where(e => e.Id is "skeleton_king" or "rotfeast" or "blackash").ToArray()
+            : monsters
+                ? _app.Defs.Enemies.All.Where(e => e.Id is "skeleton" or "skeleton_guard" or "burning_dead" or "zombie" or "ghoul" or "skeleton_archer" or "skeleton_captain" or "mourning_bride" or "rot_larva").ToArray()
+                : _app.Defs.Enemies.All;
+        var perPage = (int)((540f - Top) / RowHeight);
+        var pages = Math.Max(1, (enemies.Count + perPage - 1) / perPage);
+        var action = animated ? (int)(_now / (PageTicks * pages) % 5) : 0;
+        string[] actions = ["걷기", "공격", "죽기", "대기", "특수"];
+        DrawRows(rc, bosses ? "보스 — " + actions[action] : monsters ? "일반 몬스터 — " + actions[action] : "enemies", enemies.Count, (batch, row, y) =>
         {
             var e = enemies[row];
             var set = e.Sprites.Def;
-            var clip = set.Clips.Walk ?? set.Clips.Idle;
+            var clip = action switch { 1 => set.Clips.Attack, 2 => set.Clips.Die, 3 => set.Clips.Idle, 4 => set.Clips.Special, _ => set.Clips.Walk };
+            clip ??= set.Clips.Idle;
             if (clip is null) return e.Id;
             var sprite = clip.Sprite.Def;
-            var cells = DrawSpriteRow(batch, sprite, e.Variant, e.Tint, e.Scale * CellScale(sprite), y, sprite.Directions, clip.FrameTime ?? set.FrameTime);
+            var scale = e.Scale * (animated ? MathF.Min(1f, 66f / MathF.Max(1f, set.BodyHeight * e.Scale)) : CellScale(sprite));
+            var cells = DrawSpriteRow(batch, sprite, e.Variant, e.Tint, scale, y, sprite.Directions, clip.FrameTime ?? set.FrameTime);
             // 몸 높이 선: 발에서 body_height × 크기 위
-            var top = y + RowFoot - set.BodyHeight * e.Scale * CellScale(sprite);
+            var top = y + RowFoot - set.BodyHeight * scale;
             batch.Draw(Prim(rc).Pixel, new Rectangle((int)LabelWidth, (int)top, (int)(cells * CellWidth(sprite.Directions)), 1), new Rgb(80, 200, 255).ToXna(0.6f));
             return $"{e.Id}  {set.Id}{(e.Variant.Length > 0 ? "@" + e.Variant : "")} ×{e.Scale:0.##} h{set.BodyHeight:0}";
         });
+    }
+
+    private void DrawHero(RenderContext rc)
+    {
+        var hero = _app.Defs.HeroClasses.All.FirstOrDefault();
+        if (hero is null) { DrawTitle(rc, "주인공 정의가 없다"); return; }
+        string[] order = ["ln", "lu", "lt", "mn", "mu", "mt", "hn", "hu", "ht"];
+        var keys = order.Where(hero.Looks.ContainsKey).ToArray();
+        var perPage = (int)((540f - Top) / RowHeight);
+        var pages = Math.Max(1, (keys.Length + perPage - 1) / perPage);
+        var page = (int)(_now / PageTicks % pages);
+        var action = (int)(_now / (PageTicks * pages) % 4);
+        string[] names = ["대기", "걷기", "시전", "사망"];
+        DrawRows(rc, "주인공 — " + names[action], keys.Length, (batch, row, y) =>
+        {
+            var key = keys[row];
+            var set = hero.Looks[key].Def;
+            var clip = action switch { 1 => set.Clips.Walk, 2 => set.Clips.CastMagic, 3 => set.Clips.Die, _ => set.Clips.Idle };
+            if (clip is null) return key;
+            var sprite = clip.Sprite.Def;
+            var scale = MathF.Min(1f, 66f / MathF.Max(1f, set.BodyHeight));
+            var cells = DrawSpriteRow(batch, sprite, "", Rgb.White, scale, y, sprite.Directions, clip.FrameTime ?? set.FrameTime);
+            var top = y + RowFoot - set.BodyHeight * scale;
+            batch.Draw(Prim(rc).Pixel, new Rectangle((int)LabelWidth, (int)top, (int)(cells * CellWidth(sprite.Directions)), 1), new Rgb(80, 200, 255).ToXna(0.6f));
+            var armor = key[0] switch { 'm' => "가죽 갑옷", 'h' => "판금 갑옷", _ => "천 로브" };
+            var held = key[1] switch { 'u' => "방패", 't' => "지팡이", _ => "맨손" };
+            return $"{key} {armor}·{held}";
+        }, rowPage: page);
     }
 
     private const float LabelWidth = 150f, RowHeight = 84f, RowFoot = 72f, Top = 28f;
@@ -221,7 +507,7 @@ public sealed class PreviewScene : IScene, IDisposable
 
     /// <summary>
     /// 단계 2 견본 한 화면(설계서 9 <c>--preview sprites</c>, 13장 WP5 단계 2 기록 — 캡처 판정용): ① 겉모습 아홉 벌(서기, 남쪽) ② 바닥 아이템 — 작은 영혼석(마름모)·영혼석·큰 영혼석(돌 + 색)·
-    /// 금화·체력 물약·마력 폭주·책(놓인 모습)과 보석 빛 ③ 상인 셋(서기 반복)·상자(닫힘·열림)·책 받침 ④ 둘레 아이콘 견본(합성 <c>Pickup</c> — 닫힌 상자·연 뒤 책·물약 칸 가득·마법서·정예 상자).
+    /// 금화·체력 물약·회복 물약·책(놓인 모습)과 보석 빛 ③ 상인 셋(서기 반복)·보급 상자(담김·비움)·마법서 ④ 둘레 아이콘 견본(합성 <c>Pickup</c> — 보급 상자·쏟아진 물약과 금화·물약 칸 가득·마법서·정예 상자).
     /// 칸마다 발 기준점 십자. 원작 그림이 없으면 그 칸은 대체 그림(획득물 <c>draw</c>)이나 빈 칸.
     /// </summary>
     private void DrawShowcase(RenderContext rc, int pages)
@@ -258,7 +544,7 @@ public sealed class PreviewScene : IScene, IDisposable
 
         // ② 바닥 아이템(놓인 모습)과 보석
         const float y2 = 250f;
-        string[] items = ["gem_blue", "gem_green", "gem_red", "gold", "healing_potion", "mana_surge", "pk_book"];
+        string[] items = ["gem_blue", "gem_green", "gem_red", "gold", "healing_potion", "rejuv_potion", "pk_book"];
         for (var i = 0; i < items.Length; i++)
         {
             if (!defs.Pickups.TryGet(items[i], out var p)) continue;
@@ -266,8 +552,8 @@ public sealed class PreviewScene : IScene, IDisposable
             var floorDrawn = false;
             if (p.Floor is { } floor && floor.Sprite.Def is var fs && Art.TryGetSprite(fs, "", out _))
             {
-                Art.DrawFrame(batch, fs, "", 0, PickupArt.FloorFrame(floor, fs.Frames, 999f, false), foot.ToXna(), floor.Scale ?? 1f, (floor.Tint ?? Rgb.White).ToXna());
-                if (p.Kind == PickupKind.Xp && floor.Tint is { } lift) lifts.Add((fs, PickupArt.FloorFrame(floor, fs.Frames, 999f, false), foot.ToXna(), lift));
+                Art.DrawFrame(batch, fs, "", 0, PickupArt.FloorFrame(floor, fs.Frames, 999f), foot.ToXna(), floor.Scale ?? 1f, (floor.Tint ?? Rgb.White).ToXna());
+                if (p.Kind == PickupKind.Xp && floor.Tint is { } lift) lifts.Add((fs, PickupArt.FloorFrame(floor, fs.Frames, 999f), foot.ToXna(), lift));
                 floorDrawn = true;
             }
             else if (p.Draw.Sprite?.Def is { } ds)
@@ -288,7 +574,7 @@ public sealed class PreviewScene : IScene, IDisposable
             labels.Add((new Vector2(foot.X - 40f, y2 + 4f), $"{p.Id}{(floorDrawn ? "" : " (대체)")}"));
         }
 
-        // ③ 상인 셋·상자 닫힘/열림·책 받침
+        // ③ 상인 셋·보급 상자 담김/비움·마법서
         const float y3 = 385f;
         var x = 70f;
         foreach (var m in defs.Merchants.All)
@@ -300,11 +586,11 @@ public sealed class PreviewScene : IScene, IDisposable
             labels.Add((new Vector2(x - 30f, y3 + 4f), $"{m.Name} {m.Sprite?.Id}"));
             x += 110f;
         }
-        foreach (var (id, opened, text) in new[] { ("obj_chest", false, "상자 닫힘"), ("obj_chest", true, "상자 열림(빔)"), ("obj_tome", false, "책 받침") })
+        foreach (var (id, opened, text) in new[] { ("obj_chest", false, "보급 상자"), ("obj_chest", true, "보급 상자(비움)"), ("obj_tome", false, "마법서") })
         {
             var foot = new XnaVector2(x, y3);
-            if (defs.Pickups.TryGet(id, out var p) && p.Floor is { } floor && floor.Sprite.Def is var fs && Art.TryGetSprite(fs, "", out _))
-                Art.DrawFrame(batch, fs, "", 0, PickupArt.FloorFrame(floor, fs.Frames, 999f, opened), foot, 1f, Color.White);
+            if (defs.Pickups.TryGet(id, out var p) && PickupArt.Floor(p, 0, opened) is { } floor && floor.Sprite.Def is var fs && Art.TryGetSprite(fs, "", out _))
+                Art.DrawFrame(batch, fs, "", 0, PickupArt.FloorFrame(floor, fs.Frames, 999f), foot, 1f, Color.White);
             Cross(batch, foot);
             labels.Add((new Vector2(x - 30f, y3 + 4f), text));
             x += 110f;
@@ -320,11 +606,11 @@ public sealed class PreviewScene : IScene, IDisposable
             batch.End();
         }
 
-        // ④ 둘레 아이콘 견본(합성 획득물 — 무기 칸 0 = 매직 미사일 Lv3)
+        // ④ 둘레 아이콘 견본(합성 획득물 — 무기 칸 0 = 파이어볼트 Lv3)
         _ui.Begin(rc);
         _ui.Text($"--preview sprites  1/{pages}  단계 2 견본 — 겉모습 아홉 벌 · 바닥 아이템·보석 · 상인·물체 · 둘레 아이콘", new Vector2(8, 6), 13f, Rgb.White);
         foreach (var (pos, text) in labels) _ui.Text(text, pos, 10f, new Rgb(220, 220, 220));
-        if (defs.Weapons.TryGet("magic_missile", out var mm) && w.Hero.Weapons[0].IsEmpty) w.Hero.Weapons[0] = new WeaponSlot { Def = mm, Level = 3, MaxedAtTick = -1 };
+        if (defs.Weapons.TryGet("firebolt", out var firebolt) && w.Hero.Weapons[0].IsEmpty) w.Hero.Weapons[0] = new WeaponSlot { Def = firebolt, Level = 3, MaxedAtTick = -1 };
         var samples = new List<(Pickup P, string Text, bool Full)>();
         Pickup Make(string id, RewardDef? reward, RewardPickupStage stage, int chosen, int value)
         {
@@ -339,25 +625,35 @@ public sealed class PreviewScene : IScene, IDisposable
         }
         if (defs.Rewards.TryGet("reward_chest", out var chest))
         {
-            samples.Add((Make(chest.Object!.Id, chest, RewardPickupStage.Closed, -1, 0), "닫힌 상자", false));
+            Pickup Filled(string id, RewardPickupStage stage, int gold, params PickupKind[] potions)
+            {
+                var p = Make(id, chest, stage, -1, gold);
+                p.Potions = potions;
+                return p;
+            }
+            samples.Add((Filled(chest.Object!.Id, RewardPickupStage.Closed, 67, PickupKind.PotionStack), "보급 상자", false));
             if (chest.Drop is { } drop)
             {
-                samples.Add((Make(drop.Id, chest, RewardPickupStage.Dropped, 0, 45), "연 뒤 책", false));
-                samples.Add((Make(drop.Id, chest, RewardPickupStage.Dropped, 0, 45), "책 — 물약 칸 가득", true));
+                samples.Add((Filled(drop.Id, RewardPickupStage.Dropped, 130, PickupKind.PotionStack, PickupKind.ManaPotionStack), "쏟아진 물약·금화(두 배)", false));
+                samples.Add((Filled(drop.Id, RewardPickupStage.Dropped, 67, PickupKind.PotionStack), "쏟아진 것 — 물약 칸 가득", true));
             }
         }
         if (defs.Rewards.TryGet("reward_tome", out var tome)) samples.Add((Make(tome.Object!.Id, tome, RewardPickupStage.Closed, -1, 0), "마법서", false));
-        if (defs.Pickups.All.FirstOrDefault(p => p.Kind == PickupKind.Chest) is { } elite) samples.Add((Make(elite.Id, null, RewardPickupStage.Closed, -1, 3), "정예 상자", false));
+        if (defs.Pickups.All.FirstOrDefault(p => p.Kind == PickupKind.Chest) is { } elite)
+        {
+            samples.Add((Make(elite.Id, null, RewardPickupStage.Closed, -1, 1), "정예 상자", false));
+            samples.Add((Make(elite.Id, null, RewardPickupStage.Closed, -1, 3), "보스 상자", false));
+        }
         for (var i = 0; i < samples.Count; i++)
         {
             var (p, text, full) = samples[i];
-            w.Hero.Potions = full ? HeroPotions.Capacity(w) : 0;
-            var anchor = new Vector2(100f + i * 190f, 500f - RewardOsd.ArcLift);
-            RewardIcons.Osd(_ui, Art, RewardOsd.Icons(p, w), anchor, (int)_now, labels: true, 1f);
+            w.Hero.Potions = w.Hero.ManaPotions = full ? HeroPotions.Capacity(w) : 0;
+            var anchor = new Vector2((i + 0.5f) * Theme.Width / samples.Count, 500f - RewardOsd.ArcLift);
+            RewardIcons.Osd(_ui, _app, RewardOsd.Icons(p, w), anchor, (int)_now, labels: true, 1f);
             var m = _ui.MeasureText(text, 11f);
             _ui.Text(text, new Vector2(anchor.X - m.X * 0.5f, 512f), 11f, new Rgb(255, 210, 120));
         }
-        w.Hero.Potions = 0;
+        w.Hero.Potions = w.Hero.ManaPotions = 0;
         _ui.End();
     }
 
@@ -419,9 +715,8 @@ public sealed class PreviewScene : IScene, IDisposable
             var scale = Math.Min(fx.Scale ?? 1f, 80f / Math.Max(1, sprite.Frame.Y));
             Art.DrawFrame(batch, sprite, "", 0, sample.Frame1, pos.ToXna(), scale, fx.Tint.ToXna(fx.Alpha));
         }
-        else if (pj is not null)
+        else if (pj?.Sprite?.Def is { } sprite)
         {
-            var sprite = pj.Sprite.Def;
             var dir = (int)(_now / 20 % Math.Max(1, sprite.Directions));
             var frame1 = 1 + (int)(t / 0.05f) % Math.Max(1, sprite.Frames);
             Art.DrawFrame(batch, sprite, "", dir, frame1, pos.ToXna(), pj.Scale, pj.Tint.ToXna());
@@ -556,6 +851,828 @@ public sealed class PreviewScene : IScene, IDisposable
         foreach (var s in defs.Stages.All) if (s.NextAct is { } n) targets.Add(n.Id);
         foreach (var s in defs.Stages.All) if (!targets.Contains(s.Id)) return s;
         return defs.Stages.Count > 0 ? defs.Stages[0] : null;
+    }
+
+    /// <summary>시뮬레이션·줍기 없이 실제 월드 렌더로 낙하와 놓인 아이템을 함께 확인한다.</summary>
+    private static void SetupLoot(World w)
+    {
+        const PickupKind heal = PickupKind.PotionStack, mana = PickupKind.ManaPotionStack, rejuv = PickupKind.RejuvPotionStack;
+        (string Id, int Value, PickupKind[]? Potions)[] items =
+            [("obj_tome", 0, null), ("healing_potion", 0, null), ("mana_potion", 0, null), ("rejuv_potion", 0, null), ("obj_chest", 50, [heal]), ("obj_chest", 80, [rejuv]), ("obj_chest", 130, [heal, mana]),
+             ("pk_supply", 50, [mana]), ("pk_supply", 130, [heal, mana]), ("gold", 5, null), ("gold", 20, null), ("gold", 60, null), ("obj_elixir", 0, null)];
+        var center = w.Hero.Pos;
+        w.Enemies.Clear();
+        w.Pickups.Clear();
+        for (var row = 0; row < 2; row++)
+        {
+            for (var col = 0; col < items.Length; col++)
+            {
+                var p = w.Pickups.Add();
+                p.Def = w.Defs.Pickups.Get(items[col].Id);
+                p.Pos = p.PrevPos = center + new Vector2((col - (items.Length - 1) * 0.5f) * 42f + (row - 0.5f) * 24f, 40f + row * 45f);
+                p.Age = row * 2;
+                p.Value = items[col].Value;
+                p.Potions = items[col].Potions;
+            }
+            foreach (var (uses, side) in new[] { (1, -1f), (3, 1f) })   // 정예 상자(강화 1회·3회)는 주인공 양옆
+            {
+                var p = w.Pickups.Add();
+                p.Def = w.Defs.Pickups.Get("elite_chest");
+                p.Pos = p.PrevPos = center + new Vector2(side * (75f + row * 60f), -18f);
+                p.Value = uses;
+            }
+        }
+    }
+
+    private readonly HeroControlSystem _mobility = new();
+    private readonly HeroMovementAudio _movementAudio = new();
+
+    /// <summary>teleport는 기존 달리기·회피 검수용, teleport-spell은 주문 이동과 전류 검수용이다.</summary>
+    private void TickTeleport(World w)
+    {
+        w.Tick = (int)_now;
+        _begin.Tick(w);
+        var spell = _target == "teleport-spell" ? w.Defs.Weapons.Get("teleport") : null;
+        const int walkStart = 3, runStart = 15, dashStart = 58;
+        var cycle = (int)(_now / 96);
+        var tick = (int)_now - cycle * 96;
+        var direction = Vector2.Normalize(FacingMath.FromColumn(cycle % 8, 8));
+        if (cycle != _teleportCycle)
+        {
+            _teleportCycle = cycle;
+            w.Enemies.Clear(); w.Projectiles.Clear(); w.Pickups.Clear(); w.Lamps.Clear(); w.LampsPlaced = true;
+            _renderer!.Fx.Clear();
+            var rules = w.Defs.Rules.Hero!.Blink!;
+            var runUp = HeroStats.MoveSpeed(w.Hero) * World.Dt *
+                (runStart - walkStart + rules.SprintMultiplier * (dashStart - runStart));
+            var distance = spell?.Base["range"] ?? HeroBlink.Distance(w.Hero, rules) + runUp;
+            w.Hero.Pos = w.Hero.PrevPos = _teleportOrigin - direction * (distance * 0.5f);
+            if (spell is not null)
+            {
+                w.Hero.Weapons[0] = new WeaponSlot { Def = spell, Level = cycle % 2 == 0 ? 1 : 8 };
+                w.Hero.Mana = w.Hero.Stats[StatKey.MaxMana];
+            }
+            w.Hero.Facing = direction;
+            HeroBlink.Fill(w);
+            if (cycle % 2 == 1) w.Hero.Stamina *= 0.5f;   // 가벼운 호흡과 거친 호흡을 번갈아 확인한다.
+            _movementAudio.Reset();
+            w.Hero.SpellCast = 0f; w.Hero.SpellCastSlot = -1; w.Hero.CastAnimSpell = null;
+            w.Hero.Anim.Play(ClipKind.Idle, loop: true);
+        }
+        var before = w.Hero.Pos;
+        const int castStart = 36;
+        w.Command = tick switch
+        {
+            castStart when spell is not null => new PlayerCommand(Vector2.Zero, CommandButtons.Spell1),
+            _ when spell is not null => default,
+            dashStart => new PlayerCommand(direction, CommandButtons.Blink),
+            >= runStart and < dashStart => new PlayerCommand(direction, CommandButtons.Sprint),
+            >= walkStart and < runStart => new PlayerCommand(direction),
+            _ => default,
+        };
+        _mobility.Tick(w);
+        Core.Sim.Movement.LocomotionSystem.MoveHero(w.Hero);
+        HeroBlink.FinishMovement(w);
+        if (spell is not null && tick == castStart)
+        {
+            new WeaponsSystem().Tick(w);
+            _app.Log.Info($"TELEPORT direction={cycle % 8} from={before} to={w.Hero.Pos} mana={w.Hero.Mana}");
+        }
+        _app.Audio?.Consume(w.Presentation, w);
+        _movementAudio.Tick(w, _app.Audio, _renderer);
+        foreach (ref readonly var cue in w.Presentation.Cues.AsSpan())
+            if (cue.Kind == CueKind.Blink)
+                _app.Log.Info($"DASH direction={cycle % 8} from={before} to={w.Hero.Pos} stamina={w.Hero.Stamina}");
+        _renderer!.Fx.Consume(w.Presentation, w.Tick);
+        w.Presentation.Clear();
+    }
+
+    /// <summary>사용자 저장·전투 없이 실제 월드 렌더로 번개 시전만 반복한다.</summary>
+    private void TickLightningBolts(World w)
+    {
+        w.Tick = (int)_now;
+        _begin.Tick(w);
+        var time = _now * World.Dt;
+        var cycle = (int)(time / 3f);
+        var phase = time - cycle * 3f;
+        var charged = _target == "charged-bolts";
+        var nova = _target == "nova";
+        var fireball = _target == "fireball";
+        var spell = _boltSpell = w.Defs.Weapons.Get(fireball ? "fireball" : nova ? "nova" : charged ? "charged_bolt" : cycle % 2 == 0 ? "lightning" : "chain_lightning");
+        // 같은 방향에서 두 번개 주문의 최고 레벨과 1레벨을 차례로 비교한다.
+        var bolts = _target == "lightning-bolts";
+        var lowLevel = bolts ? cycle % 4 >= 2 : cycle % 2 == 0;
+        var level = lowLevel ? 1 : spell.MaxLevel;
+        var column = cycle / (bolts ? 4 : 2) % 8;
+        var direction = Vector2.Normalize(FacingMath.FromColumn(column, 8));
+        if (cycle != _boltCycle)
+        {
+            if (charged && _boltCycle >= 0)
+                _app.Log.Info($"CHARGED_RESULT level={w.Hero.Weapons[0].Level} hit_requests={w.Damage.Count - _boltDamageStart}");
+            if (nova && _boltCycle >= 0)
+                _app.Log.Info($"NOVA_RESULT level={w.Hero.Weapons[0].Level} hit_requests={w.Damage.Count - _boltDamageStart}");
+            _boltDamageStart = w.Damage.Count;
+            _boltCycle = cycle; _boltFired = false;
+            w.Projectiles.Clear(); w.Enemies.Clear(); w.Pickups.Clear();
+            w.Lamps.Clear(); w.LampsPlaced = true; _renderer!.Fx.Clear();
+            w.Hero.Pos = w.Hero.PrevPos = nova ? _boltOrigin : _boltOrigin - direction * 150f;
+            w.Hero.Facing = direction;
+            var normal = new Vector2(-direction.Y, direction.X);
+            var enemyDef = w.Defs.Enemies.TryGet("zombie", out var zombie) ? zombie : PickEnemy(false);
+            if (enemyDef is not null)
+                for (var i = 0; i < (nova ? 12 : 4); i++)
+                {
+                    ReadOnlySpan<float> sides = [0f, 65f, -35f, 60f];
+                    var enemy = w.Enemies.Add();
+                    enemy.Def = enemyDef;
+                    enemy.Pos = enemy.PrevPos = w.Hero.Pos + (nova
+                        ? Core.Sim.Projectiles.NovaWave.Offset(80f + i / 4 * 70f, i * MathF.Tau / 4 + i / 4 * 0.35f)
+                        : direction * (115f + i * 85f) + normal * (cycle % 2 == 0 ? 0f : sides[i]));
+                    enemy.Hp = enemy.MaxHp = 100000f;
+                    enemy.Radius = enemyDef.Radius ?? enemyDef.Sprites.Def.BaseRadius * enemyDef.Scale;
+                    enemy.Life = LifeState.Active; enemy.FinalScale = enemyDef.Scale;
+                    enemy.Visual = new EnemyVisual { AlphaMul = 1f };
+                    enemy.Facing = -direction; enemy.BodyTop = enemyDef.Sprites.Def.BodyHeight * enemyDef.Scale;
+                    enemy.Anim.Play(ClipKind.Idle, loop: true);
+                    if (i == 0) w.Hero.TargetId = enemy.Id;
+                }
+            ((Core.Spatial.SpatialHash)w.Spatial).Rebuild();
+            w.Hero.Weapons[0].Def = spell;
+            w.Hero.Weapons[0].Level = level;
+            w.Hero.Weapons[0].Pattern = default;
+        }
+        if (!_boltFired && phase >= spell.CastTime)
+        {
+            var pattern = FirePatterns.Of(spell);
+            var stats = WeaponStats.Resolve(spell, level, w.Hero.Stats, pattern);
+            _boltFired = pattern.Fire(w, 0, ref w.Hero.Weapons[0], stats);
+            w.Presentation.Cue(new CueEvent(w.Tick, CueKind.WeaponFired, w.Hero.Pos, spell));
+            _app.Log.Info($"{(fireball ? "FIREBALL_PREVIEW" : "LIGHTNING_BOLT")} spell={spell.Id} level={level} count={stats.Count} fired={_boltFired} direction={column}");
+        }
+        _boltProjectiles.Tick(w);
+        if (fireball)
+            foreach (ref readonly var fx in w.Presentation.Effects.AsSpan())
+                _app.Log.Info($"FIREBALL_IMPACT tick={fx.Tick} effect={fx.Def.Id} radius={fx.Radius}");
+        if (nova && cycle < 2)
+            foreach (var p in w.Projectiles.Items)
+                if (!p.Removed)
+                    _app.Log.Info($"NOVA_WAVE tick={w.Tick} radius={p.NovaRadius.ToString("R", CultureInfo.InvariantCulture)} hits={w.Damage.Count - _boltDamageStart}");
+        foreach (ref readonly var trace in w.Presentation.ProjectileTraces.AsSpan())
+        {
+            if (charged && cycle < 2)
+                _app.Log.Info($"CHARGED_TRACE tick={trace.Tick} slot={trace.Id.Slot} x={trace.To.X.ToString("R", CultureInfo.InvariantCulture)} y={trace.To.Y.ToString("R", CultureInfo.InvariantCulture)} end={trace.End}");
+            if (trace.Turn || trace.End)
+                _app.Log.Info($"LIGHTNING_PATH spell={spell.Id} tick={trace.Tick} turn={trace.Turn} end={trace.End} from={trace.From} to={trace.To}");
+        }
+        var active = phase < spell.CastTime;
+        var set = w.HeroClass?.Sprites.Def;
+        var clip = set?.Clips.Get(spell.CastClip);
+        var length = clip is null ? .6f : clip.Sprite.Def.Frames * (clip.FrameTime ?? set!.FrameTime);
+        w.Hero.SpellCastTotal = spell.CastTime;
+        w.Hero.SpellCast = active ? spell.CastTime - phase : 0f;
+        w.Hero.SpellCastSlot = active ? 0 : -1;
+        w.Hero.CastAnimSpell = spell;
+        w.Hero.Anim.Play(active ? spell.CastClip : ClipKind.Idle, loop: !active);
+        w.Hero.Anim.Time = active ? phase / spell.CastTime * length : phase - spell.CastTime;
+        w.Hero.Anim.Done = false;
+        _renderer!.Fx.Consume(w.Presentation, w.Tick);
+        w.Presentation.Clear();
+    }
+
+    private void SetupCastLightning(World w)
+    {
+        w.Enemies.Clear();
+        w.Pickups.Clear();
+        w.Lamps.Clear(); w.LampsPlaced = true;
+        if (w.Arena is { } grid)
+            w.Hero.Pos = w.Hero.PrevPos = grid.Iso.ToWorld(new TileCoord(grid.Size * 0.5f, grid.Size * 0.5f));
+        _lightningSpells = w.Defs.Weapons.All.Where(s => s.Element == Element.Lightning).OrderBy(s => s.CastTime).ThenBy(s => s.Id, StringComparer.Ordinal).ToArray();
+        _app.Log.Info("LIGHTNING_CAST_PREVIEW spells=" + string.Join(",", _lightningSpells.Select(s => s.Id + ":" + s.CastTime.ToString(CultureInfo.InvariantCulture))));
+        TickCastLightning(w);
+    }
+
+    private void TickCastLightning(World w)
+    {
+        if (_lightningSpells.Length == 0) return;
+        w.Tick = (int)_now;
+        _begin.Tick(w);
+        var time = _now * World.Dt;
+        var cycle = (int)(time / 2f);
+        var phase = time - cycle * 2f;
+        var spell = _lightningSpell = _lightningSpells[cycle % _lightningSpells.Length];
+        if (cycle != _lightningCycle)
+        {
+            _lightningCycle = cycle;
+            _lightningFired = false;
+            _renderer!.Fx.Clear();
+        }
+        w.Hero.Weapons[0].Def = spell;
+        var set = w.HeroClass?.Sprites.Def;
+        var clip = set?.Clips.Get(spell.CastClip);
+        var length = clip is null ? 0.6f : clip.Sprite.Def.Frames * (clip.FrameTime ?? set!.FrameTime);
+        var duration = spell.CastTime > 0f ? spell.CastTime : length;
+        var active = phase < duration;
+        if (!active && !_lightningFired)
+        {
+            w.Presentation.Cue(new CueEvent(w.Tick, CueKind.WeaponFired, w.Hero.Pos, spell));
+            _lightningFired = true;
+            var profile = FxSystem.FlashProfile(spell);
+            _app.Log.Info($"LIGHTNING_FLASH spell={spell.Id} strength={profile.Strength.ToString(CultureInfo.InvariantCulture)} radius={profile.Radius.ToString(CultureInfo.InvariantCulture)}");
+        }
+        w.Hero.Facing = FacingMath.FromColumn(cycle % 8, 8);
+        w.Hero.SpellCastTotal = spell.CastTime;
+        w.Hero.SpellCast = active ? Math.Max(0f, spell.CastTime - phase) : 0f;
+        w.Hero.SpellCastSlot = active && spell.CastTime > 0f ? 0 : -1;
+        w.Hero.CastAnimSpell = spell;
+        w.Hero.Anim.Play(active ? spell.CastClip : ClipKind.Idle, loop: !active);
+        w.Hero.Anim.Time = active ? phase / duration * length : phase - duration;
+        w.Hero.Anim.Done = false;
+        _renderer!.Fx.Particles.Trails(w, w.Tick);
+        _renderer.Fx.Consume(w.Presentation, w.Tick);
+        w.Presentation.Clear();
+    }
+
+    private void SetupPoisonExplosion(World w)
+    {
+        w.Enemies.Clear(); w.Pickups.Clear(); w.Lamps.Clear(); w.LampsPlaced = true;
+        w.Spatial = new Core.Spatial.SpatialHash(w);
+        _poisonCenter = w.Hero.Pos - new Vector2(0f, 60f);
+        w.Hero.Weapons[0].Def = w.Defs.Weapons.Get("poison_explosion");
+        TickPoisonExplosion(w);
+    }
+
+    private void TickPoisonExplosion(World w)
+    {
+        w.Tick = (int)_now;
+        _begin.Tick(w);
+        var time = _now * World.Dt;
+        var cycle = (int)(time / 4.4f);
+        var phase = time - cycle * 4.4f;
+        ref var slot = ref w.Hero.Weapons[0];
+        var spell = slot.Def!;
+        _poisonLevel = cycle % 2 == 0 ? 1 : spell.MaxLevel;
+        slot.Level = _poisonLevel;
+        w.Hero.Pos = w.Hero.PrevPos = _poisonCenter - new Vector2(0f, 75f);
+        w.Hero.Facing = new Vector2(0f, 1f);
+        if (cycle != _poisonCycle)
+        {
+            _poisonCycle = cycle; _poisonSpawned = false;
+            w.Hazards.Clear(); w.Enemies.Clear(); w.Combat.Corpses.Clear(); _renderer!.Fx.Clear();
+            w.Combat.Corpses.Add((_poisonCenter, 100f));
+            if (PickEnemy(false) is { } corpse)
+            {
+                w.Presentation.Corpse(new CorpseSpawned(w.Tick - 120, corpse, corpse.Sprites.Def, corpse.Variant, _poisonCenter,
+                    new Vector2(0f, 1f), corpse.Tint, corpse.Scale, 1f, default, 0f, corpse.Death));
+                var target = w.Enemies.Add();
+                target.Def = corpse;
+                target.Pos = target.PrevPos = _poisonCenter + new Vector2(30f, -10f);
+                target.Hp = target.MaxHp = 100000f;
+                target.Radius = corpse.Radius ?? corpse.Sprites.Def.BaseRadius * corpse.Scale;
+                target.Life = LifeState.Active;
+                target.FinalScale = corpse.Scale;
+                target.Visual = new EnemyVisual { AlphaMul = 1f };
+                target.Facing = new Vector2(0f, 1f);
+                target.BodyTop = corpse.Sprites.Def.BodyHeight * corpse.Scale;
+                target.Anim.Play(ClipKind.Idle, loop: true);
+                w.Hero.TargetId = target.Id;
+            }
+            ((Core.Spatial.SpatialHash)w.Spatial).Rebuild();
+            slot.Pattern = default;
+        }
+        if (!_poisonSpawned && phase >= spell.CastTime)
+        {
+            var pattern = FirePatterns.Of(spell);
+            var stats = WeaponStats.Resolve(spell, slot.Level, w.Hero.Stats, pattern);
+            _poisonSpawned = pattern.Fire(w, 0, ref slot, stats);
+            _app.Log.Info($"POISON_PREVIEW level={slot.Level} fired={_poisonSpawned} hazards={w.Hazards.Count} corpses={w.Combat.Corpses.Count}");
+        }
+        foreach (var hz in w.Hazards.Items)
+        {
+            hz.TimeLeft = Math.Max(0f, hz.Duration - (phase - spell.CastTime));
+            hz.Removed = hz.TimeLeft <= 0f;
+        }
+        var cast = phase < spell.CastTime;
+        w.Hero.SpellCastTotal = spell.CastTime;
+        w.Hero.SpellCast = cast ? spell.CastTime - phase : 0f;
+        w.Hero.SpellCastSlot = cast ? 0 : -1;
+        w.Hero.CastAnimSpell = spell;
+        w.Hero.Anim.Play(cast ? spell.CastClip : ClipKind.Idle, loop: !cast);
+        w.Hero.Anim.Time = cast ? phase : phase - spell.CastTime;
+        _renderer!.Fx.Particles.Trails(w, w.Tick);
+        _renderer.Fx.Consume(w.Presentation, w.Tick);
+        w.Presentation.Clear();
+    }
+
+    private void SetupFireCast(World w)
+    {
+        w.Enemies.Clear(); w.Pickups.Clear(); w.Lamps.Clear(); w.LampsPlaced = true;
+        _floorCastCenter = w.Hero.Pos - new Vector2(0f, 60f);
+        _floorSpells = w.Defs.Weapons.All.Where(s => s.Element == Element.Fire).OrderBy(s => s.CastTime).ThenBy(s => s.Id, StringComparer.Ordinal).ToArray();
+        _app.Log.Info("FIRECAST_PREVIEW spells=" + string.Join(",", _floorSpells.Select(s => s.Id + ":" + s.CastTime.ToString(CultureInfo.InvariantCulture))));
+        TickFireCast(w);
+    }
+
+    private void TickFireCast(World w)
+    {
+        if (_floorSpells.Length == 0) return;
+        w.Tick = (int)_now;
+        _begin.Tick(w);
+        var time = _now * World.Dt;
+        var cycle = (int)(time / 2.2f);
+        var phase = time - cycle * 2.2f;
+        _floorCancelled = cycle == _floorSpells.Length;
+        var spell = _floorSpell = _floorCancelled ? _floorSpells[^1] : _floorSpells[cycle % _floorSpells.Length];
+        var set = w.HeroClass?.Sprites.Def;
+        var clip = set?.Clips.Get(spell.CastClip);
+        var length = clip is null ? 0.6f : clip.Sprite.Def.Frames * (clip.FrameTime ?? set!.FrameTime);
+        var castTime = spell.CastTime > 0f ? spell.CastTime : length;
+        var stopAt = _floorCancelled ? castTime * 0.4f : castTime;
+        var facing = FacingMath.FromColumn(cycle % 8, 8);
+        var move = new Vector2(facing.Y, -facing.X);
+        if (cycle != _floorCycle)
+        {
+            _floorCycle = cycle;
+            _renderer!.Fx.Clear();
+        }
+        ref var slot = ref w.Hero.Weapons[0];
+        slot.Def = spell; slot.Level = 1;
+        w.Hero.Pos = _floorCastCenter + move * (Math.Clamp(phase - stopAt, 0f, 0.35f) * 100f);
+        w.Hero.PrevPos = _floorCastCenter + move * (Math.Clamp(phase - stopAt - World.Dt, 0f, 0.35f) * 100f);
+        w.Hero.Facing = phase < stopAt ? facing : move;
+        w.Hero.SpellCastTotal = spell.CastTime;
+        w.Hero.SpellCast = phase < stopAt ? Math.Max(0f, spell.CastTime - phase) : 0f;
+        w.Hero.SpellCastSlot = spell.CastTime > 0f && phase < stopAt ? 0 : -1;
+        w.Hero.CastAnimSpell = spell;
+        w.Hero.Anim.Play(phase < stopAt ? spell.CastClip : phase < stopAt + 0.35f ? ClipKind.Walk : ClipKind.Idle, loop: phase >= stopAt);
+        w.Hero.Anim.Time = phase < stopAt ? phase / castTime * length : phase - stopAt;
+        w.Hero.Anim.Done = false;
+        _renderer!.Fx.Particles.Trails(w, w.Tick);
+    }
+
+    private void SetupHydra(World w)
+    {
+        w.Enemies.Clear();
+        w.Pickups.Clear();
+        w.Lamps.Clear();
+        w.LampsPlaced = true;
+        w.Spatial = new Core.Spatial.SpatialHash(w);
+        _hydraCenter = w.Hero.Pos - new Vector2(0f, 60f);
+        w.Hero.Weapons[0].Def = w.Defs.Weapons.Get("hydra");
+        TickHydra(w);
+    }
+
+    /// <summary>실제 세 머리의 독립 조준·발사를 재생한다. 충돌·전투·저장은 진행하지 않는다.</summary>
+    private void TickHydra(World w)
+    {
+        w.Tick = (int)_now;
+        _begin.Tick(w);
+        var time = _now * World.Dt;
+        var cycle = (int)(time / 3.2f);
+        var phase = time - cycle * 3.2f;
+        ref var slot = ref w.Hero.Weapons[0];
+        var spell = slot.Def!;
+        _hydraLevel = cycle % 2 == 0 ? 1 : spell.MaxLevel;
+        slot.Level = _hydraLevel;
+        var facing = Vector2.Normalize(FacingMath.FromColumn(cycle / 2 % 8, 8));
+        var pattern = FirePatterns.Of(spell);
+        var stats = WeaponStats.Resolve(spell, slot.Level, w.Hero.Stats, pattern);
+        w.Hero.Pos = w.Hero.PrevPos = _hydraCenter - facing * 80f;
+        w.Hero.Facing = facing;
+        if (cycle != _hydraCycle)
+        {
+            _hydraCycle = cycle;
+            w.Projectiles.Clear();
+            w.Hazards.Clear();
+            w.Enemies.Clear();
+            _renderer!.Fx.Clear();
+            slot.Pattern = default;
+            if (PickEnemy(false) is { } def)
+            {
+                var e = w.Enemies.Add();
+                e.Def = def;
+                e.Pos = e.PrevPos = _hydraCenter + facing * 220f;
+                e.Hp = e.MaxHp = 100000f;
+                e.Radius = def.Radius ?? def.Sprites.Def.BaseRadius * def.Scale;
+                e.Life = LifeState.Active;
+                e.FinalScale = def.Scale;
+                e.Visual = new EnemyVisual { AlphaMul = 1f };
+                e.Facing = -facing;
+                e.BodyTop = def.Sprites.Def.BodyHeight * def.Scale;
+                e.Anim.Play(ClipKind.Idle, loop: true);
+            }
+            ((Core.Spatial.SpatialHash)w.Spatial).Rebuild();
+            pattern.Fire(w, 0, ref slot, stats);
+        }
+        // 처음 1초는 대기를 검수한다. 이후에는 실제 패턴의 어긋난 첫 발과 반복 발사를 본다.
+        if (phase >= 1f) pattern.Tick(w, 0, ref slot, stats);
+        // 미리보기 한 주기 안에서 소멸까지 확인한다.
+        foreach (var hz in w.Hazards.Items) hz.TimeLeft = Math.Max(0f, 3.2f - phase);
+        for (var i = 0; i < w.Projectiles.Count; i++)
+        {
+            var p = w.Projectiles[i];
+            p.Age += World.Dt;
+            p.Duration = stats.Range / stats.Speed;
+            p.TimeLeft = Math.Max(0f, p.Duration - p.Age);
+            if (p.TimeLeft <= 0f) { w.Projectiles.RemoveAt(i); continue; }
+            p.PrevPos = p.Pos;
+            p.Pos += p.Vel * World.Dt;
+        }
+        w.Projectiles.Compact();
+        w.Hero.Anim.Play(ClipKind.Idle, loop: true);
+        w.Hero.Anim.Time = time;
+        _renderer!.Fx.Consume(w.Presentation, w.Tick);
+        w.Presentation.Clear();
+    }
+
+    private void SetupInferno(World w)
+    {
+        w.Enemies.Clear();
+        // 미리보기에는 내비게이션 모듈이 없다. 빈 공간 질의를 연결해 실제 nearest 조준의 방향 대체 경로를 사용한다.
+        w.Spatial = new Core.Spatial.SpatialHash(w);
+        w.Pickups.Clear();
+        w.Lamps.Clear();
+        w.LampsPlaced = true;
+        _infernoCenter = w.Hero.Pos - new Vector2(0f, 160f);
+        w.Hero.Weapons[0].Def = w.Defs.Weapons.Get("inferno");
+        TickInferno(w);
+    }
+
+    /// <summary>실제 stream 패턴으로 발사하고 표시용 위치·수명만 진행한다. 전투·저장은 진행하지 않는다.</summary>
+    private void TickInferno(World w, float? sharedPhase = null, int sharedCycle = 0)
+    {
+        w.Tick = (int)_now;
+        _begin.Tick(w);
+        var time = _now * World.Dt;
+        var cycle = sharedPhase is not null ? sharedCycle : (int)(time / 2.8f);
+        var phase = sharedPhase ?? time - cycle * 2.8f;
+        var slotIndex = sharedPhase is not null ? 1 : 0;
+        ref var slot = ref w.Hero.Weapons[slotIndex];
+        var spell = slot.Def!;
+        _infernoLevel = sharedPhase is not null || cycle % 2 == 0 ? 1 : spell.MaxLevel;
+        slot.Level = _infernoLevel;
+        var pattern = FirePatterns.Of(spell);
+        var stats = WeaponStats.Resolve(spell, slot.Level, w.Hero.Stats, pattern);
+        if (cycle != _infernoCycle)
+        {
+            _infernoCycle = cycle;
+            _infernoSpawned = false;
+            slot.Pattern = default;
+            w.Projectiles.Clear();
+            _renderer!.Fx.Clear();
+        }
+        w.Hero.Pos = w.Hero.PrevPos = _infernoCenter;
+        w.Hero.Facing = Vector2.Normalize(FacingMath.FromColumn((sharedPhase is not null ? sharedCycle : cycle / 2) % 8, 8));
+        if (!_infernoSpawned && phase >= spell.CastTime)
+        {
+            _infernoSpawned = true;
+            pattern.Fire(w, slotIndex, ref slot, stats);
+        }
+        else if (_infernoSpawned) pattern.Tick(w, slotIndex, ref slot, stats);
+        for (var i = 0; i < w.Projectiles.Count; i++)
+        {
+            var p = w.Projectiles[i];
+            var age = (w.Tick - p.SpawnTick) * World.Dt;
+            p.Duration = stats.Range / stats.Speed;
+            p.Age = age;
+            p.TimeLeft = Math.Max(0f, p.Duration - age);
+            if (p.TimeLeft <= 0f) { w.Projectiles.RemoveAt(i); continue; }
+            p.Pos = _infernoCenter + p.Vel * age;
+            p.PrevPos = _infernoCenter + p.Vel * Math.Max(0f, age - World.Dt);
+        }
+        w.Projectiles.Compact();
+        w.Hero.CastAnimSpell = spell;
+        w.Hero.SpellCastSlot = slotIndex;
+        w.Hero.SpellCastTotal = spell.CastTime;
+        w.Hero.SpellCast = Math.Max(0f, spell.CastTime - phase);
+        w.Hero.Anim.Play(phase < spell.CastTime ? ClipKind.CastFire : ClipKind.Idle, loop: phase >= spell.CastTime);
+        var castLength = w.HeroClass?.Sprites.Def is { } set && set.Clips.Get(ClipKind.CastFire) is { } clip
+            ? clip.Sprite.Def.Frames * (clip.FrameTime ?? set.FrameTime) : 0.6f;
+        w.Hero.Anim.Time = phase < spell.CastTime ? phase / spell.CastTime * castLength : phase - spell.CastTime;
+        w.Hero.Anim.Done = false;
+        _renderer!.Fx.Consume(w.Presentation, w.Tick);
+        w.Presentation.Clear();
+    }
+
+    private void SetupFireWall(World w)
+    {
+        w.Enemies.Clear();
+        w.Pickups.Clear();
+        w.Lamps.Clear();
+        w.LampsPlaced = true;
+        _wallCenter = w.Hero.Pos - new Vector2(0f, 80f);
+        w.Hero.Weapons[0].Def = w.Defs.Weapons.Get("fire_wall");
+        TickFireWall(w);
+    }
+
+    /// <summary>실제 정의의 수·반경·간격·지속을 읽는 표시용 벽이다. 전투·저장은 진행하지 않는다.</summary>
+    private void TickFireWall(World w)
+    {
+        w.Tick = (int)_now;
+        _begin.Tick(w);
+        var time = _now * World.Dt;
+        var cycle = (int)(time / 12f);
+        var phase = time - cycle * 12f;
+        var spell = w.Hero.Weapons[0].Def!;
+        _wallLevel = cycle % 2 == 0 ? 1 : spell.MaxLevel;
+        var level = _wallLevel - 1;
+        var radius = spell.Levels["radius"][level]!.Value;
+        var duration = spell.Levels["duration"][level]!.Value;
+        var count = (int)spell.Levels["count"][level]!.Value;
+        var angle = cycle / 2 % 4 * MathF.PI / 4f;
+        var across = new Vector2(MathF.Cos(angle), MathF.Sin(angle));
+        var facing = new Vector2(-across.Y, across.X);
+        if (cycle != _wallCycle)
+        {
+            _wallCycle = cycle;
+            _wallSpawned = false;
+            w.Hazards.Clear();
+            _renderer!.Fx.Clear();
+        }
+        w.Hero.Pos = w.Hero.PrevPos = _wallCenter - facing * 80f;
+        if (!_wallSpawned && phase >= spell.CastTime)
+        {
+            _wallSpawned = true;
+            for (var i = 0; i < count; i++)
+            {
+                var hz = w.Hazards.Add();
+                hz.Effect = spell.Effect!.Effect.Def;
+                hz.Pos = hz.PrevPos = _wallCenter + across * ((i - (count - 1) * 0.5f) * radius * 1.6f);
+                hz.Radius = radius;
+                hz.Duration = hz.TimeLeft = duration;
+                hz.SpawnTick = (int)MathF.Round((cycle * 12f + spell.CastTime) / World.Dt);
+            }
+        }
+        for (var i = 0; i < w.Hazards.Count; i++)
+        {
+            var hz = w.Hazards[i];
+            hz.Age = (w.Tick - hz.SpawnTick) * World.Dt;
+            hz.TimeLeft = Math.Max(0f, hz.Duration - hz.Age);
+            if (hz.TimeLeft <= 0f) w.Hazards.RemoveAt(i);
+        }
+        w.Hazards.Compact();
+        w.Hero.Facing = facing;
+        w.Hero.CastAnimSpell = spell;
+        w.Hero.SpellCastSlot = 0;
+        w.Hero.SpellCastTotal = spell.CastTime;
+        w.Hero.SpellCast = Math.Max(0f, spell.CastTime - phase);
+        w.Hero.Anim.Play(phase < spell.CastTime ? ClipKind.CastFire : ClipKind.Idle, loop: phase >= spell.CastTime);
+        var castLength = w.HeroClass?.Sprites.Def is { } set && set.Clips.Get(ClipKind.CastFire) is { } clip
+            ? clip.Sprite.Def.Frames * (clip.FrameTime ?? set.FrameTime) : 0.6f;
+        w.Hero.Anim.Time = phase < spell.CastTime ? phase / spell.CastTime * castLength : phase - spell.CastTime;
+        w.Hero.Anim.Done = false;
+        _renderer!.Fx.Consume(w.Presentation, w.Tick);
+        w.Presentation.Clear();
+    }
+
+    private void SetupMeteor(World w)
+    {
+        w.Enemies.Clear();
+        w.Pickups.Clear();
+        w.Lamps.Clear();
+        w.LampsPlaced = true;
+        w.Hero.Pos = w.Hero.PrevPos = w.Hero.Pos - new Vector2(0f, 160f);
+        _meteorTarget = w.Hero.Pos + new Vector2(120f, 35f);
+        w.Hero.Weapons[0].Def = w.Defs.Weapons.Get("meteor");
+        TickMeteor(w);
+    }
+
+    /// <summary>전투·저장 없이 실제 정의의 시전 시간·낙하 시간·폭발 반경·잔불 지속을 재생한다.</summary>
+    private void TickMeteor(World w)
+    {
+        w.Tick = (int)_now;
+        _begin.Tick(w);
+        var time = _now * World.Dt;
+        var cycle = (int)(time / 6f);
+        var phase = time - cycle * 6f;
+        var spell = w.Hero.Weapons[0].Def!;
+        var def = spell.Projectile!.Def;
+        var duration = spell.Base["lifetime"];
+        var hitAt = spell.CastTime + duration;
+        if (cycle != _meteorCycle)
+        {
+            _meteorCycle = cycle;
+            _meteorSpawned = _meteorImpact = false;
+            w.Projectiles.Clear();
+            w.Hazards.Clear();
+            _renderer!.Fx.Clear();
+        }
+        if (!_meteorSpawned && phase >= spell.CastTime)
+        {
+            _meteorSpawned = true;
+            var p = w.Projectiles.Add();
+            p.Def = def;
+            p.Pos = p.PrevPos = _meteorTarget;
+            p.Duration = p.TimeLeft = duration;
+            p.ExplodeRadius = spell.Levels["radius"][0]!.Value;
+            p.Scale = def.Scale;
+            p.Radius = def.Radius;
+        }
+        foreach (var p in w.Projectiles.Items)
+        {
+            p.Age = Math.Max(0f, phase - spell.CastTime);
+            p.TimeLeft = Math.Max(0f, p.Duration - p.Age);
+        }
+        if (!_meteorImpact && phase >= hitAt)
+        {
+            _meteorImpact = true;
+            w.Projectiles.Clear();
+            var atTick = (int)MathF.Round((cycle * 6f + hitAt) / World.Dt);
+            var explosion = w.Defs.Effects.Get("fx_meteor_explode");
+            w.Presentation.Effect(new FxEvent(atTick, explosion, _meteorTarget, 1f, Rgb.White, spell.Levels["radius"][0]!.Value));
+            if (explosion.Shake is { } shake) w.Presentation.Shake(new ShakeEvent(atTick, shake.Px, shake.Duration));
+            var pool = spell.OnExplode.Select(part => part.Params).OfType<GroundPoolEffectParams>().First();
+            var hz = w.Hazards.Add();
+            hz.Effect = pool.Effect!.Effect.Def;
+            hz.Pos = hz.PrevPos = _meteorTarget;
+            hz.Radius = pool.Radius;
+            hz.Duration = hz.TimeLeft = pool.Duration;
+            hz.SpawnTick = atTick;
+        }
+        for (var i = 0; i < w.Hazards.Count; i++)
+        {
+            var hz = w.Hazards[i];
+            hz.Age = (w.Tick - hz.SpawnTick) * World.Dt;
+            hz.TimeLeft = Math.Max(0f, hz.Duration - hz.Age);
+            if (hz.TimeLeft <= 0f) w.Hazards.RemoveAt(i);
+        }
+        w.Hazards.Compact();
+        w.Hero.Facing = Vector2.Normalize(_meteorTarget - w.Hero.Pos);
+        w.Hero.CastAnimSpell = spell;
+        w.Hero.SpellCastSlot = 0;
+        w.Hero.SpellCastTotal = spell.CastTime;
+        w.Hero.SpellCast = Math.Max(0f, spell.CastTime - phase);
+        w.Hero.Anim.Play(phase < spell.CastTime ? ClipKind.CastFire : ClipKind.Idle, loop: phase >= spell.CastTime);
+        var castLength = w.HeroClass?.Sprites.Def is { } set && set.Clips.Get(ClipKind.CastFire) is { } clip
+            ? clip.Sprite.Def.Frames * (clip.FrameTime ?? set.FrameTime) : 0.6f;
+        w.Hero.Anim.Time = phase < spell.CastTime ? phase / spell.CastTime * castLength : phase - spell.CastTime;
+        w.Hero.Anim.Done = false;
+        _renderer!.Fx.Consume(w.Presentation, w.Tick);
+        w.Presentation.Clear();
+    }
+
+    private void SetupFireSpells(World w)
+    {
+        w.Enemies.Clear();
+        w.Pickups.Clear();
+        w.Lamps.Clear();
+        w.LampsPlaced = true;
+        _fireCenter = w.Hero.Pos - new Vector2(0f, 160f);
+        _infernoCenter = _fireCenter;
+        w.Spatial = new Core.Spatial.SpatialHash(w);
+        w.Hero.Pos = w.Hero.PrevPos = _fireCenter;
+        w.Hero.Weapons[0].Def = w.Defs.Weapons.Get("firebolt");
+        w.Hero.Weapons[1].Def = w.Defs.Weapons.Get("inferno");
+        TickFireSpells(w);
+    }
+
+    /// <summary>전투·저장 없이 실제 정의의 속도·사거리·부채 각도로 그린다. 보간과 재질 시간은 실게임과 같은 렌더 경로다.</summary>
+    private void TickFireSpells(World w)
+    {
+        w.Tick = (int)_now;
+        _begin.Tick(w);
+        var time = _now * World.Dt;
+        var cycle = (int)(time / 2f);
+        var phase = time - cycle * 2f;
+        var slot = cycle % 2;
+        if (slot == 1)
+        {
+            _fireCycle = cycle;
+            TickInferno(w, phase, cycle / 2);
+            return;
+        }
+        var spell = w.Hero.Weapons[slot].Def!;
+        var facing = Vector2.Normalize(FacingMath.FromColumn(cycle / 2 % 8, 8));
+        if (cycle != _fireCycle)
+        {
+            _fireCycle = cycle;
+            w.Projectiles.Clear();
+            _fireSpawned = false;
+        }
+        if (!_fireSpawned && phase >= 0.32f)
+        {
+            _fireSpawned = true;
+            var def = spell.Projectile!.Def;
+            var speed = spell.Base["speed"];
+            var range = spell.Base["range"];
+            var count = (int)(spell.Levels["count"][0] ?? 1f);
+            var spread = spell.Levels["spread"][0] ?? 0f;
+            for (var i = 0; i < count; i++)
+            {
+                var angle = MathF.Atan2(facing.Y, facing.X) + (count == 1 ? 0f : (i / (float)(count - 1) - 0.5f) * spread * MathF.PI / 180f);
+                var p = w.Projectiles.Add();
+                p.Def = def;
+                p.Vel = new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * speed;
+                p.Duration = range / speed;
+                p.Scale = 1f;
+                p.Radius = def.Radius;
+            }
+        }
+        var age = phase - 0.32f;
+        for (var i = 0; i < w.Projectiles.Count; i++)
+        {
+            var p = w.Projectiles[i];
+            p.Age = MathF.Max(0f, age);
+            p.TimeLeft = MathF.Max(0f, p.Duration - age);
+            if (age >= p.Duration) { w.Projectiles.RemoveAt(i); continue; }
+            p.Pos = _fireCenter + p.Vel * MathF.Max(0f, age);
+            p.PrevPos = _fireCenter + p.Vel * MathF.Max(0f, age - World.Dt);
+        }
+        w.Projectiles.Compact();
+        w.Hero.Facing = facing;
+        w.Hero.CastAnimSpell = spell;
+        w.Hero.SpellCastSlot = slot;
+        w.Hero.Anim.Play(phase < 0.6f ? ClipKind.CastFire : ClipKind.Idle, loop: phase >= 0.6f);
+        w.Hero.Anim.Time = phase < 0.6f ? phase : phase - 0.6f;
+        w.Hero.Anim.Done = false;
+    }
+
+    /// <summary>실제 장비 선택 경로로 지팡이 3외형의 이동·방향 전환·시전을 확인한다. 사용자 저장은 읽거나 쓰지 않는다.</summary>
+    private void SetupHeroStaff(World w)
+    {
+        w.Enemies.Clear();
+        w.Pickups.Clear();
+        w.Lamps.Clear();
+        w.LampsPlaced = true;
+        // 미리보기 월드는 시뮬레이션 내비게이션을 만들지 않는다. 시작점 앞 낮은 벽에서 떨어진 바닥을 사용한다.
+        _staffCenter = w.Hero.Pos - new Vector2(0, 160f);
+        w.Hero.Pos = w.Hero.PrevPos = _staffCenter;
+        var item = w.Defs.ItemBases.All.FirstOrDefault(b => b.Kind == EquipKind.Staff);
+        if (item is null) throw new InvalidDataException("지팡이 검수에 필요한 기본 아이템이 없습니다");
+        w.Hero.Equipment[(int)EquipSlot.Staff] = new EquipItem(item.Id, null, null, 0);
+        TickHeroStaff(w);
+    }
+
+    private void TickHeroStaff(World w)
+    {
+        var time = _now / 60f;
+        const float step = 4.4f, walkStart = 0.8f, walkDuration = 1.6f, castStart = 2.4f, castDuration = 0.6f;
+        var direction = (int)(time / step) % 8;
+        var phase = time % step;
+        var facing = FacingMath.FromColumn(direction, 8);
+        var travel = Math.Clamp(phase - walkStart, 0, walkDuration);
+        // 맵 시작점 둘레 76px 안에서 왕복한다. 방향을 바꿔도 걸음 위상은 이어 간다.
+        var distance = travel <= walkDuration / 2 ? travel : walkDuration - travel;
+        var pos = _staffCenter + facing * (95f * distance);
+        w.Hero.PrevPos = w.Hero.Pos;
+        w.Hero.Pos = pos;
+        var walking = phase >= walkStart && phase < castStart;
+        var casting = phase >= castStart && phase < castStart + castDuration;
+        if (walking && travel > walkDuration / 2) facing = -facing;
+        w.Hero.Facing = facing;
+        w.Hero.Vel = walking ? facing * 95f : Vector2.Zero;
+        w.Hero.Anim.Play(walking ? ClipKind.Walk : casting ? ClipKind.CastMagic : ClipKind.Idle, loop: !casting);
+        w.Hero.Anim.Time = walking ? phase - walkStart : casting ? phase - castStart : time;
+        var armor = (int)(time / 10f) % 3;
+        var weight = armor switch { 1 => ArmorWeight.Medium, 2 => ArmorWeight.Heavy, _ => ArmorWeight.Light };
+        var item = w.Defs.ItemBases.All.FirstOrDefault(b => b.Kind == EquipKind.Body && b.Weight == weight);
+        if (item is null) throw new InvalidDataException($"지팡이 검수에 필요한 갑옷이 없습니다: {weight}");
+        w.Hero.Equipment[(int)EquipSlot.Body] = new EquipItem(item.Id, null, null, 0);
+        w.Tick = (int)_now;
+        _begin.Tick(w);
+    }
+
+    private void SetupLanternBuff(World w)
+    {
+        w.Enemies.Clear();
+        w.Pickups.Clear();
+        w.Lamps.Clear();
+        w.LampsPlaced = true;
+        if (w.Arena is { } grid)
+            w.Hero.Pos = w.Hero.PrevPos = grid.Iso.ToWorld(new TileCoord(grid.Size * 0.5f, grid.Size * 0.5f));
+        _lanternCenter = w.Hero.Pos;
+        w.Hero.Hp = w.Hero.MaxHp = 100f;
+        w.Hero.Stats[StatKey.MaxMana] = w.Hero.Mana = 100f;
+        w.Lamps.Add(new Lamp { Pos = _lanternCenter + new Vector2(600f, 0f), Kindles = 1 });
+        w.HeldLamp = 0;
+        _lanternHud = new Hud(_app);
+        _lanternHud.Attach(w);
+    }
+
+    private void TickLanternBuff(World w)
+    {
+        w.Tick = (int)_now;
+        _begin.Tick(w);
+        var time = _now / 60f;
+        var angle = time * 0.65f;
+        w.Hero.Pos = _lanternCenter + new Vector2(MathF.Sin(angle) * 36f, MathF.Cos(angle) * 18f);
+        w.Hero.Facing = Vector2.Normalize(new Vector2(MathF.Cos(angle), -MathF.Sin(angle) * 0.5f));
+        w.Hero.Anim.Play(ClipKind.Walk, loop: true);
+        w.Hero.Anim.Time = time;
+        if (Core.Sim.Heroes.Lantern.LampRules(w) is not { Buffs.Count: > 0 } rules) return;
+        var curse = (int)(time / 8f) % 2 != 0;
+        var index = 0;
+        for (var i = 0; i < rules.Buffs.Count; i++)
+            if (rules.Buffs[i].Curse == curse) { index = i; break; }
+        var phase = time % 8f;
+        var lamp = w.Lamps[0];
+        lamp.Buff = w.Hero.LampBuff = index;
+        lamp.Burn = phase < 5f ? rules.Burn * (1f - phase / 5f) : 0f;
+        w.Hero.LampBuffTime = phase < 5f ? rules.Linger : rules.Linger * Math.Clamp((8f - phase) / 3f, 0f, 1f);
+        if (_scene != index)
+        {
+            _scene = index;
+            _app.Log.Info($"PREVIEW lantern-buff id={rules.Buffs[index].Id} curse={curse}");
+        }
     }
 
     // ── 안개 장면(9절 --preview fog) ───────────────────────────────

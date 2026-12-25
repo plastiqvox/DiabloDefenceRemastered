@@ -26,9 +26,11 @@ public sealed class CombatModule : IGameModule
         foreach (var id in Targetings.Ids)
         {
             var type = id;
-            ctx.Parts.Register<TargetingParams>(PartKind.Targeting, type, prm => Targetings.Create(type, prm.Radius), (prm, v) =>
+            ctx.Parts.Register<TargetingParams>(PartKind.Targeting, type, prm => Targetings.Create(type, prm.Radius, prm.FallbackDistance), (prm, v) =>
             {
                 if (type != "none" && prm.Radius <= 0f) v.Error("radius", $"조준 '{type}' 반경은 0 보다 커야 한다");
+                if (prm.FallbackDistance is { } near && (type != "locked" || near < 0f || near > prm.Radius))
+                    v.Error("fallback_distance", $"조준 '{type}' fallback_distance 는 locked 에서 0..반경");
             });
         }
         WeaponEffects.Register(ctx.Parts);
@@ -61,7 +63,7 @@ public sealed record FirePatternParams;
 
 /// <summary>
 /// 무기 레벨 표 검사(13.5-2, WP3): 배열 길이 = <c>max_level</c>, 키 = 패턴 <c>LevelKeys</c> 뿐(모두 있어야 함), null 은 <c>NullableKeys</c> 에서만,
-/// <c>cooldown</c> null 은 같은 레벨 <c>duration</c> 이 null 일 때만, 단조성(쿨다운은 늘지 않고 나머지는 줄지 않음 — <c>duration</c> null = 가장 큼, <c>cooldown</c> null 은 뺌).
+/// <c>cooldown</c> null 은 같은 레벨 <c>duration</c> 이 null 일 때만, 단조성(쿨다운·<c>burst_interval</c> 은 늘지 않고 나머지는 줄지 않음 — <c>duration</c> null = 가장 큼, <c>cooldown</c> null 은 뺌).
 /// 진화 무기: 레벨 표 없음·<c>override</c> 의 수치 키 ∈ 재료 패턴 <c>LevelKeys</c> ∪ 재료 <c>base</c> 키.
 /// </summary>
 public sealed class WeaponTableValidator : IDataValidator
@@ -86,13 +88,20 @@ public sealed class WeaponTableValidator : IDataValidator
                 continue;
             }
             if (!FirePatterns.TryGet(w.Pattern, out var pattern)) continue;   // 패턴 없는 무기(시작 자리만 채우는 시험 무기)·모르는 패턴은 로더가 본다
+            if (pattern is IceBoltPattern)
+            {
+                foreach (var key in new[] { "launch_delay", "launch_interval" })
+                    if (!(w.Base.GetValueOrDefault(key) > 0f))
+                        ctx.Add(ctx.File, $"{path}.base.{key}", "화살의 대기 시간과 발사 간격은 0보다 커야 한다");
+            }
             foreach (var key in w.Levels.Keys)
                 if (!pattern.LevelKeys.Contains(key)) ctx.Add(ctx.File, $"{path}.levels.{key}", $"패턴 '{pattern.Id}' 의 레벨 표 키가 아니다({string.Join(", ", pattern.LevelKeys)})");
             foreach (var key in pattern.LevelKeys)
             {
                 if (!w.Levels.TryGetValue(key, out var column))
                 {
-                    if (key != "slow_pct") ctx.Add(ctx.File, $"{path}.levels", $"레벨 표에 '{key}' 가 없다(패턴 '{pattern.Id}')");
+                    // 없어도 되는 열: slow_pct, burst_damage(장판 끝 터짐 — 볼텍스만), 2026-12-07
+                    if (key is not ("slow_pct" or "burst_damage")) ctx.Add(ctx.File, $"{path}.levels", $"레벨 표에 '{key}' 가 없다(패턴 '{pattern.Id}')");
                     continue;
                 }
                 if (column.Length != w.MaxLevel) ctx.Add(ctx.File, $"{path}.levels.{key}", $"길이 {column.Length} ≠ max_level {w.MaxLevel}");
@@ -111,8 +120,9 @@ public sealed class WeaponTableValidator : IDataValidator
                     }
                     if (prev is { } p)
                     {
-                        var bad = key == "cooldown" ? v.Value > p : v.Value < p;
-                        if (bad) ctx.Add(ctx.File, $"{path}.levels.{key}[{i}]", key == "cooldown" ? "쿨다운이 레벨이 오르며 늘었다" : "값이 레벨이 오르며 줄었다");
+                        var lower = key is "cooldown" or "burst_interval";   // 작을수록 센 열(2026-12-04 썬더 스톰 — 번개 간격)
+                        var bad = lower ? v.Value > p : v.Value < p;
+                        if (bad) ctx.Add(ctx.File, $"{path}.levels.{key}[{i}]", key == "cooldown" ? "쿨다운이 레벨이 오르며 늘었다" : lower ? "간격이 레벨이 오르며 늘었다" : "값이 레벨이 오르며 줄었다");
                     }
                     prev = v.Value;
                 }

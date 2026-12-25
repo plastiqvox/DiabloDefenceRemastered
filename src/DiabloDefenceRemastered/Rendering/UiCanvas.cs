@@ -16,6 +16,7 @@ public sealed class UiCanvas(AppServices app)
     private RenderContext? _rc;
     private Texture2D? _pixel;
     private Texture2D? _circle;
+    internal Texture2D? Relief => (_rc as GameRenderContext)?.Primitives.Relief;
 
     /// <summary>가상 좌표 1 = 창 픽셀 몇 개.</summary>
     public float Scale => PresentMath.UiScale(Present);
@@ -39,6 +40,16 @@ public sealed class UiCanvas(AppServices app)
 
     public void End() => Batch.End();
 
+    /// <summary>별도 효과로 글자를 그린 뒤 null로 일반 UI 배치를 복구한다.</summary>
+    internal void TextEffect(Effect? effect)
+    {
+        var size = Present;
+        effect?.Parameters["MatrixTransform"]?.SetValue(
+            Microsoft.Xna.Framework.Matrix.CreateOrthographicOffCenter(0, size.X, size.Y, 0, 0, -1));
+        Batch.End();
+        Batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.LinearClamp, null, null, effect);
+    }
+
     private SpriteBatch Batch => (_rc ?? throw new InvalidOperationException("UiCanvas.Begin 밖에서 그렸다")).Batch;
 
     /// <summary>가상 좌표 → 창 좌표.</summary>
@@ -60,6 +71,16 @@ public sealed class UiCanvas(AppServices app)
         var m = font.MeasureString(text);
         var s = Scale;
         return new Vector2(m.X / s, m.Y / s);
+    }
+
+    /// <summary>타이틀처럼 별도 서체를 쓰는 글자. 크기와 좌표는 다른 UI 글자와 같은 가상 단위다.</summary>
+    public void Text(FontSystem fonts, string text, Vector2 pos, float size, Rgb color, float alpha = 1f, float spacing = 0)
+    {
+        if (string.IsNullOrEmpty(text) || alpha <= 0f) return;
+        var font = fonts.GetFont(Math.Max(1f, size * Scale));
+        var p = ToScreen(pos);
+        font.DrawText(Batch, text, new XnaVector2(MathF.Round(p.X), MathF.Round(p.Y)), color.ToXna(alpha),
+                      characterSpacing: spacing * Scale);
     }
 
     public void Fill(RectF rect, Rgb color, float alpha = 1f)
@@ -89,7 +110,7 @@ public sealed class UiCanvas(AppServices app)
     }
 
     /// <summary>
-    /// 쿨타임 덮개(HUD 순간이동 칸, 6.20 ⑳): 사각형 <paramref name="box"/> 가운데에서 12시를 0 으로 시계 방향 각이 2π·<paramref name="from"/> 이상인 부분을 칠한다
+    /// 쿨타임 덮개(HUD 주문 칸, 6.20 ⑳): 사각형 <paramref name="box"/> 가운데에서 12시를 0 으로 시계 방향 각이 2π·<paramref name="from"/> 이상인 부분을 칠한다
     /// — <paramref name="from"/> 이 0 → 1 로 자라면 덮개가 시계 방향으로 걷힌다. 창 픽셀 줄마다 덮인 가로 구간을 한 번씩 채워 겹치지 않으므로 반투명으로 써도 고르다.
     /// </summary>
     public void Sweep(RectF box, float from, Rgb color, float alpha = 1f)
@@ -157,6 +178,32 @@ public sealed class UiCanvas(AppServices app)
         Batch.Draw(tex, ScreenRect(dest), new Rectangle(source.X0, source.Y0, source.Width, source.Height), tint.ToXna(alpha));
     }
 
+    /// <summary>배경·추가 레이어를 합성하고 이전 텍스처·샘플러와 일반 UI 배치를 복구한다. 제목·메뉴에는 효과가 번지지 않는다.</summary>
+    public void EffectTexture(Texture2D tex, Effect effect, RectI source, RectF dest, Texture2D? layer1 = null, Texture2D? layer2 = null)
+    {
+        var size = Present;
+        effect.Parameters["MatrixTransform"]?.SetValue(
+            Microsoft.Xna.Framework.Matrix.CreateOrthographicOffCenter(0, size.X, size.Y, 0, 0, -1));
+        Batch.End();
+        var device = tex.GraphicsDevice;
+        var previous1 = device.Textures[1];
+        var previous2 = device.Textures[2];
+        var sampler1 = device.SamplerStates[1];
+        var sampler2 = device.SamplerStates[2];
+        device.Textures[1] = layer1;
+        device.Textures[2] = layer2;
+        device.SamplerStates[1] = SamplerState.LinearClamp;
+        device.SamplerStates[2] = SamplerState.LinearClamp;
+        Batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.LinearClamp, null, null, effect);
+        Batch.Draw(tex, ScreenRect(dest), new Rectangle(source.X0, source.Y0, source.Width, source.Height), Microsoft.Xna.Framework.Color.White);
+        Batch.End();
+        device.Textures[1] = previous1;
+        device.Textures[2] = previous2;
+        device.SamplerStates[1] = sampler1;
+        device.SamplerStates[2] = sampler2;
+        Batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.LinearClamp);
+    }
+
     private Rectangle ScreenRect(RectF rect)
     {
         var a = ToScreen(rect.Min);
@@ -169,9 +216,8 @@ public sealed class UiCanvas(AppServices app)
     private SpriteFontBase? Font(float size)
     {
         if (app.Art is ArtServices { HasFont: false }) return null;
-        var fonts = app.Art?.Fonts;
-        if (fonts is null) return null;
-        return fonts.GetFont(Math.Max(1f, size * Scale));
+        var k = app.Art is ArtServices art ? art.FontScale : 1f;
+        return app.Art?.Fonts.GetFont(Math.Max(1f, size * k * Scale));
     }
 
     private static Texture2D MakePixel(GraphicsDevice device)

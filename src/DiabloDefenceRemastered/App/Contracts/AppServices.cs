@@ -28,11 +28,36 @@ public sealed record GameSettings
     public bool ShowDamageNumbers { get; init; } = true;
     /// <summary>리마스터 그림(2026-11-23 — 자원 폴더 <c>remaster/</c> 의 4배 스프라이트를 먼저 읽음). 다시 시작하면 적용.</summary>
     public bool RemasterSprites { get; init; } = true;
+    /// <summary>
+    /// 주인공을 가린 벽 반투명(2026-11-27 사용자 "벽이 투명해지지 말고 윤곽만 보이게 — 옵션으로 빼도 되고"). 끔(기본) = 벽은 불투명, 가려진 주인공은 윤곽선만(<c>UnitOutlines</c>).
+    /// 켬 = 3D 방 메시에서 주인공 앞 벽을 격자 무늬로 걸러 냄(<c>RoomMeshRenderer.SetCutaway</c>). 바로 적용.
+    /// </summary>
+    public bool SeeThroughWalls { get; init; }
+    /// <summary>주변광 가림(2026-11-29 사용자 "AO 랑 부드러운 그림자 옵션") — 3D 방 벽 밑·모서리·기둥 밑동의 바닥을 어둡게(<c>ShaderLight.AmbientOcclusion</c>). 바로 적용.</summary>
+    public bool AmbientOcclusion { get; init; } = true;
+    /// <summary>부드러운 그림자(2026-11-29) — 빛을 원반으로 보고 그림자 끝을 번지게(<c>LightAdd.fx</c> ShadowSoft). 바로 적용.</summary>
+    public bool SoftShadows { get; init; } = true;
+    /// <summary>수직 동기화(2026-11-29 그래픽 설정). 보통 실행만 — 개발 옵션 실행은 <c>--vsync</c>. 바로 적용.</summary>
+    public bool Vsync { get; init; } = true;
+    /// <summary>프레임 제한(초당, 0 = 없음 — 2026-11-29). 보통 실행만. 바로 적용(<c>IsFixedTimeStep</c>).</summary>
+    public int FrameLimit { get; init; }
+    /// <summary>밝기 −3..+3(0 = 기본 — 2026-11-29). 월드 그림에 감마(<c>Brightness.fx</c>, 0 도 조금 어둡게 — <c>WorldRenderer.BrightnessBase</c>), UI 는 그대로. 바로 적용.</summary>
+    public int Brightness { get; init; }
+    /// <summary>빛 번짐 0 = 끔, 1 = 약하게(절반), 2 = 보통(2026-11-29 — <c>BloomRenderer</c>). 바로 적용.</summary>
+    public int Bloom { get; init; } = 2;
+    /// <summary>가장자리 흐림(틸트 시프트·비네트, 2026-11-29 — <c>TiltShiftRenderer</c>). 바로 적용.</summary>
+    public bool TiltShift { get; init; } = true;
+    /// <summary>계단 줄이기(FXAA, 2026-11-29 — <c>FxaaRenderer</c>). 바로 적용.</summary>
+    public bool Fxaa { get; init; } = true;
+    /// <summary>필름 그레인(2026-11-30 — <c>Brightness.fx</c> ④). 바로 적용.</summary>
+    public bool FilmGrain { get; init; } = true;
     /// <summary>해상도 <c>"1920x1080"</c>(2026-11-23). null = 자동(FHD, 모니터가 더 작으면 줄임 — <c>WindowControl.DefaultWindow</c>). 바로 적용.</summary>
     public string? Resolution { get; init; }
     public float? MasterVolume { get; init; }
     public float? SfxVolume { get; init; }
     public float? MusicVolume { get; init; }
+    /// <summary>대사(2026-12-22). null = 효과음 음량을 따른다(<c>GameFlow.Volumes</c>).</summary>
+    public float? VoiceVolume { get; init; }
 }
 
 /// <summary>
@@ -77,13 +102,19 @@ public interface ISaveService
     void SetMeta(IReadOnlyDictionary<string, int> ranks, int shards);
     /// <summary>액트를 이긴 판 수(save.json <c>act_clears</c> — 2026-11-20 마을 계층 열림). 기본 구현 = 0(시험용 가짜 저장).</summary>
     int ActClears(string actId) => 0;
+    /// <summary>넘은 해금 이정표 ID(2026-12-04 — save.json <c>milestones</c>, gdd 74.5). 기본 구현 = 없음(시험용 가짜 저장).</summary>
+    IReadOnlyCollection<string> Milestones => [];
+    WeaponDef[] PendingSpells => [];
+    bool ChooseSpell(string id) => false;
+    bool ResetProgression() => false;
     /// <summary>끝난 판(죽음·승리) 기록이 하나라도 있나(2026-11-22 — 첫 판 개념 순서·마을 메뉴). 기본 구현 = 참(시험용 가짜 저장은 첫 판이 아님).</summary>
     bool AnyRunEnded => true;
     /// <summary>
     /// 판 끝 영구 재화(2026-11-18 — save.json <c>meta_shards</c>·<c>act_clears</c> 를 한 번에): 판에 모은 파편 + 이긴 판이면(<paramref name="clearedActId"/>) 클리어 수 +1·클리어 덩이.
     /// 기본 구현 = 파편만 더하고 클리어는 세지 않음(시험용 가짜 저장).
     /// </summary>
-    Core.Save.RunEndSaved RecordRunEnd(int shards, string? clearedActId)
+    /// <remarks>2026-12-04: <paramref name="milestones"/> = 이 판이 넘은 해금 이정표(저장 <c>milestones</c>). 기본 구현은 세지 않음.</remarks>
+    Core.Save.RunEndSaved RecordRunEnd(int shards, string? clearedActId, IReadOnlyList<string>? milestones = null)
     {
         AddMetaShards(shards);
         return new Core.Save.RunEndSaved(0, 0, true);
@@ -147,17 +178,25 @@ public interface IArtServices
 public interface IAudioServices : IWorldBound, IDisposable
 {
     bool Muted { get; }
+    /// <summary>무음에서도 실제 고른 파일에 맞춰 표시하는 대사.</summary>
+    string? Subtitle => null;
+    void StopDialogue() { }
     /// <summary>PlayScene 이 액트를 시작할 때만(v0.7 — 방마다가 아님): 그 액트에 쓸 소리·곡을 미리 읽는다.</summary>
     void PreloadStage(StageDef stage);
     /// <summary>PlayScene 프레임 끝: <c>FxSystem.Consume</c> 다음, <c>buffer.Clear</c> 전.</summary>
     void Consume(PresentationBuffer buffer, World world);
     /// <summary>"menu_move", "menu_select", "level_up", "chest_open" — 연결 표 <c>ui.&lt;키&gt;</c>.</summary>
     void PlayUi(string key);
-    /// <summary>"title" 또는 스테이지 ID — 연결 표 <c>music.&lt;키&gt;</c>.</summary>
+    /// <summary>연결 표 <c>ui.&lt;키&gt;</c> 소리를 월드 자리에서(좌우·화면 밖 검사 — 그림 쪽 사건: 블리자드 조각 착지, 2026-12-01). 기본은 자리 없이.</summary>
+    void PlayAt(string key, Vector2 pos) => PlayUi(key);
+    /// <summary>화면에 켜진 횃불의 바닥 자리. 가장 가까운 거리로 크기를, 놓인 쪽으로 좌우를 정한다.</summary>
+    void SetTorches(IReadOnlyList<Vector2> spots) { }
+    void StopWorldAudio() { }
+    /// <summary>타이틀·스테이지·보스 전투 음악 키 — 연결 표 <c>music.&lt;키&gt;</c>.</summary>
     void PlayMusic(string key);
     void SetPaused(bool paused);
     /// <summary>설정 화면·시작 때(0~1).</summary>
-    void SetVolumes(float master, float sfx, float music);
+    void SetVolumes(float master, float sfx, float music, float voice);
     /// <summary>앱 틱마다: 페이드·덕킹(앱 틱으로 센다).</summary>
     void Update(AppTick now);
     /// <summary>
@@ -226,12 +265,16 @@ public sealed record AppOptions
     /// WP6 이 판마다 <c>new AutoplayPolicy(AutoplayVisit)</c> 를 만든다.
     /// </summary>
     public AutoplayVisit AutoplayVisit { get; init; }
-    /// <summary>--preview 대상(sprites / enemies / effects / tiles / blend / fog).</summary>
+    /// <summary>--autoplay-player: 사람처럼 움직이는 자동 조작의 솜씨(<see cref="HumanSkill"/>). null 이면 보통 자동 조작.</summary>
+    public string? AutoplayPlayer { get; init; }
+    /// <summary>--preview 대상(sprites / enemies / effects / tiles / blend / fog / ui / loot / monsters / hero).</summary>
     public string? Preview { get; init; }
     /// <summary>--meta none|t1half|t1|t2|half|max(2026-11-15 밸런스 측정, 2026-11-20 계층 묶음) — 영구 해금 단계를 저장 대신 이 묶음으로(MetaProgress.Preset).</summary>
     public string? MetaPreset { get; init; }
     /// <summary>--exit-on-result: 결과 화면에서 RESULT 를 쓴 뒤 바로 끝낸다(밸런스 측정 — 2026-11-16, 그 전엔 읽기만 하고 쓰지 않아 다음 판을 계속 돌았다).</summary>
     public bool ExitOnResult { get; init; }
+    /// <summary>--cheat(2026-11-29): 판의 첫 틱에 실행할 치트 콘솔 명령(캡처 확인용 — <c>PlayScene</c>).</summary>
+    public IReadOnlyList<string> Cheats { get; init; } = [];
     /// <summary>--debug-nav 층(grid / flow / astar / shapes / entries / tiles / sight, 빈 목록 = 끔, "all" = 전부).</summary>
     public IReadOnlyList<string> DebugNav { get; init; } = [];
     /// <summary>

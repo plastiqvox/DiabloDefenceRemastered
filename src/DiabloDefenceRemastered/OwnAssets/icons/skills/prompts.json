@@ -1,0 +1,612 @@
+[
+  {
+    "id": "amplify_damage",
+    "prompt_file": "C.txt",
+    "source": "C.png",
+    "crop": [
+      4,
+      4,
+      305,
+      305
+    ],
+    "generator": "built-in imagegen"
+  },
+  {
+    "id": "arcane_orbit",
+    "prompt_file": "C.txt",
+    "source": "C.png",
+    "crop": [
+      318,
+      4,
+      305,
+      305
+    ],
+    "generator": "built-in imagegen"
+  },
+  {
+    "id": "frost_shield",
+    "source": "icon_shields.mjs",
+    "generator": "code (2026-12-24, 금 간 얼음 방패 그리기 — 이미지 생성 없음)"
+  },
+  {
+    "id": "lightning_shield",
+    "source": "icon_shields.mjs",
+    "generator": "code (2026-12-24, 전류로 된 방패와 되돌아가는 번개 그리기 — 이미지 생성 없음)"
+  },
+  {
+    "id": "lightning_sentry",
+    "source": "icon_sentry.mjs",
+    "generator": "code (2026-12-24, 구체 셋과 전류 세 줄 그리기 — 이미지 생성 없음)"
+  },
+  {
+    "id": "ball_lightning",
+    "source": "icon_ball.mjs",
+    "generator": "code (2026-12-24, 전류 뭉치 그리기 — 이미지 생성 없음)"
+  },
+  {
+    "id": "blessed_hammer",
+    "prompt_file": "C.txt",
+    "source": "C.png",
+    "crop": [
+      631,
+      4,
+      305,
+      305
+    ],
+    "generator": "built-in imagegen"
+  },
+  {
+    "id": "blizzard",
+    "prompt_file": "A.txt",
+    "source": "A.png",
+    "crop": [
+      728,
+      728,
+      354,
+      354
+    ],
+    "generator": "built-in imagegen"
+  },
+  {
+    "id": "blood_star",
+    "prompt_file": "C.txt",
+    "source": "C.png",
+    "crop": [
+      944,
+      4,
+      305,
+      305
+    ],
+    "generator": "built-in imagegen"
+  },
+  {
+    "id": "bone_spear",
+    "prompt_file": "C.txt",
+    "source": "C.png",
+    "crop": [
+      4,
+      318,
+      305,
+      305
+    ],
+    "generator": "built-in imagegen"
+  },
+  {
+    "id": "bone_spirit",
+    "prompt_file": "C.txt",
+    "source": "C.png",
+    "crop": [
+      318,
+      318,
+      305,
+      305
+    ],
+    "generator": "built-in imagegen"
+  },
+  {
+    "id": "chain_lightning",
+    "prompt_file": "B.txt",
+    "source": "B.png",
+    "crop": [
+      728,
+      4,
+      354,
+      354
+    ],
+    "generator": "built-in imagegen"
+  },
+  {
+    "id": "charged_bolt",
+    "prompt_file": "D.txt",
+    "source": "D.png",
+    "crop": [
+      4,
+      366,
+      354,
+      354
+    ],
+    "generator": "built-in imagegen"
+  },
+  {
+    "id": "corpse_explosion",
+    "prompt_file": "C.txt",
+    "source": "C.png",
+    "crop": [
+      4,
+      631,
+      305,
+      305
+    ],
+    "generator": "built-in imagegen"
+  },
+  {
+    "id": "cyclone_armor",
+    "prompt_file": "B.txt",
+    "source": "B.png",
+    "crop": [
+      4,
+      728,
+      354,
+      354
+    ],
+    "generator": "built-in imagegen"
+  },
+  {
+    "id": "decrepify",
+    "prompt_file": "C.txt",
+    "source": "C.png",
+    "crop": [
+      4,
+      944,
+      305,
+      305
+    ],
+    "generator": "built-in imagegen"
+  },
+  {
+    "id": "fireball",
+    "prompt_file": "A.txt",
+    "source": "A.png",
+    "crop": [
+      1090,
+      4,
+      354,
+      354
+    ],
+    "generator": "built-in imagegen"
+  },
+  {
+    "id": "firebolt",
+    "prompt_file": "D.txt",
+    "source": "D.png",
+    "crop": [
+      728,
+      4,
+      354,
+      354
+    ],
+    "generator": "built-in imagegen"
+  },
+  {
+    "id": "fire_wall",
+    "prompt_file": "A.txt",
+    "source": "A.png",
+    "crop": [
+      366,
+      4,
+      354,
+      354
+    ],
+    "generator": "built-in imagegen"
+  },
+  {
+    "id": "flame_wave",
+    "prompt_file": "C.txt",
+    "source": "C.png",
+    "crop": [
+      318,
+      631,
+      305,
+      305
+    ],
+    "generator": "built-in imagegen"
+  },
+  {
+    "id": "frost_nova",
+    "prompt_file": "D.txt",
+    "source": "D.png",
+    "crop": [
+      366,
+      728,
+      354,
+      354
+    ],
+    "generator": "built-in imagegen"
+  },
+  {
+    "id": "frozen_orb",
+    "prompt_file": "D.txt",
+    "source": "D.png",
+    "crop": [
+      728,
+      728,
+      354,
+      354
+    ],
+    "generator": "built-in imagegen"
+  },
+  {
+    "id": "glacial_spike",
+    "prompt_file": "A.txt",
+    "source": "A.png",
+    "crop": [
+      366,
+      728,
+      354,
+      354
+    ],
+    "generator": "built-in imagegen"
+  },
+  {
+    "id": "golem",
+    "prompt_file": "C.txt",
+    "source": "C.png",
+    "crop": [
+      944,
+      318,
+      305,
+      305
+    ],
+    "generator": "built-in imagegen"
+  },
+  {
+    "id": "hurricane",
+    "prompt_file": "D.txt",
+    "source": "D.png",
+    "crop": [
+      4,
+      728,
+      354,
+      354
+    ],
+    "generator": "built-in imagegen"
+  },
+  {
+    "id": "hydra",
+    "prompt_file": "A.txt",
+    "source": "A.png",
+    "crop": [
+      4,
+      366,
+      354,
+      354
+    ],
+    "generator": "built-in imagegen"
+  },
+  {
+    "id": "ice_blast",
+    "prompt_file": "D.txt",
+    "source": "D.png",
+    "crop": [
+      1090,
+      728,
+      354,
+      354
+    ],
+    "generator": "built-in imagegen"
+  },
+  {
+    "id": "ice_bolt",
+    "prompt_file": "A.txt",
+    "source": "A.png",
+    "crop": [
+      728,
+      366,
+      354,
+      354
+    ],
+    "generator": "built-in imagegen"
+  },
+  {
+    "id": "inferno",
+    "prompt_file": "D.txt",
+    "source": "D.png",
+    "crop": [
+      366,
+      4,
+      354,
+      354
+    ],
+    "generator": "built-in imagegen"
+  },
+  {
+    "id": "lightning",
+    "prompt_file": "B.txt",
+    "source": "B.png",
+    "crop": [
+      366,
+      4,
+      354,
+      354
+    ],
+    "generator": "built-in imagegen"
+  },
+  {
+    "id": "lightning_wall",
+    "prompt_file": "D.txt",
+    "source": "D.png",
+    "crop": [
+      366,
+      366,
+      354,
+      354
+    ],
+    "generator": "built-in imagegen"
+  },
+  {
+    "id": "lower_resist",
+    "prompt_file": "C.txt",
+    "source": "C.png",
+    "crop": [
+      318,
+      944,
+      305,
+      305
+    ],
+    "generator": "built-in imagegen"
+  },
+  {
+    "id": "meteor",
+    "prompt_file": "D.txt",
+    "source": "D.png",
+    "crop": [
+      1090,
+      4,
+      354,
+      354
+    ],
+    "generator": "built-in imagegen"
+  },
+  {
+    "id": "nova",
+    "prompt_file": "B.txt",
+    "source": "B.png",
+    "crop": [
+      1090,
+      4,
+      354,
+      354
+    ],
+    "generator": "built-in imagegen"
+  },
+  {
+    "id": "poison_explosion",
+    "prompt_file": "C.txt",
+    "source": "C.png",
+    "crop": [
+      631,
+      631,
+      305,
+      305
+    ],
+    "generator": "built-in imagegen"
+  },
+  {
+    "id": "poison_nova",
+    "prompt_file": "C.txt",
+    "source": "C.png",
+    "crop": [
+      944,
+      631,
+      305,
+      305
+    ],
+    "generator": "built-in imagegen"
+  },
+  {
+    "id": "stone_curse",
+    "prompt_file": "C.txt",
+    "source": "C.png",
+    "crop": [
+      631,
+      944,
+      305,
+      305
+    ],
+    "generator": "built-in imagegen"
+  },
+  {
+    "id": "teeth",
+    "prompt_file": "C.txt",
+    "source": "C.png",
+    "crop": [
+      631,
+      318,
+      305,
+      305
+    ],
+    "generator": "built-in imagegen"
+  },
+  {
+    "id": "thunder_storm",
+    "prompt_file": "D.txt",
+    "source": "D.png",
+    "crop": [
+      728,
+      366,
+      354,
+      354
+    ],
+    "generator": "built-in imagegen"
+  },
+  {
+    "id": "tornado",
+    "prompt_file": "B.txt",
+    "source": "B.png",
+    "crop": [
+      366,
+      728,
+      354,
+      354
+    ],
+    "generator": "built-in imagegen"
+  },
+  {
+    "id": "twister",
+    "prompt_file": "B.txt",
+    "source": "B.png",
+    "crop": [
+      1090,
+      366,
+      354,
+      354
+    ],
+    "generator": "built-in imagegen"
+  },
+  {
+    "id": "vortex",
+    "prompt_file": "B.txt",
+    "source": "B.png",
+    "crop": [
+      728,
+      728,
+      354,
+      354
+    ],
+    "generator": "built-in imagegen"
+  },
+  {
+    "id": "weaken",
+    "prompt_file": "C.txt",
+    "source": "C.png",
+    "crop": [
+      944,
+      944,
+      305,
+      305
+    ],
+    "generator": "built-in imagegen"
+  },
+  {
+    "id": "fire_mastery",
+    "prompt": "Use case: stylized-concept.\nAsset type: ONE original production dark-gothic action-RPG SKILL ICON, single opaque square1024x1024.\nImage1 is STYLE/FRAME reference ONLY: match its square recessed charcoal stone, THIN worn dark forged-iron rim, pewter bevel, tiny tarnished brass corners, painterly realistic materials and solemn lighting. Replace the reference's fire dart COMPLETELY with the requested new subject; never keep a fire trail unless subject is fire. Retain the same simple square frame thickness and charcoal background.\nPrimary request: FIRE MASTERY passive: one large faceted ember-red crystal locked in a small antiqued iron reliquary clasp, a compact flame rising THROUGH the crystal. Stable centered mastery emblem, amber rim glow, no projectile trail.\nComposition: ONE strong centered emblem/silhouette filling70%canvas, ample DARK negative space, 2-4 broad major shapes, readable at48px. Dramatic but restrained directional highlights, luminous elemental focal details, limited glow. Original hand-painted premium game art with tangible weathered material and sculptural depth. Frame only outer4%, no central text, no extra framing.\nAvoid: copied commercial artwork or franchise icons, logos, recognizable commercial characters, real religious insignia, readable text/letters/numbers, captions, watermark, screenshot, atlas, multiple icons, flat vector/cartoon symbols, shiny chrome/plastic, excessive fine particles, giant ornaments or corner spikes. No added flames on nonfire subjects. Square fullbleed opaque image.",
+    "source": "C:\\Users\\plast\\.codex\\generated_images\\01a2035e-2d3f-7b13-998a-1c09d0599ec6\\exec-822d23ca-4565-4c0c-a7f1-fcbe93f74255.png",
+    "generator": "built-in imagegen",
+    "style_reference": "raw/firebolt.png"
+  },
+  {
+    "id": "cold_mastery",
+    "prompt": "Use case: stylized-concept.\nAsset type: ONE original production dark-gothic action-RPG SKILL ICON, single opaque square1024x1024.\nImage1 is STYLE/FRAME reference ONLY: match its square recessed charcoal stone, THIN worn dark forged-iron rim, pewter bevel, tiny tarnished brass corners, painterly realistic materials and solemn lighting. Replace the reference's fire dart COMPLETELY with the requested new subject; never keep a fire trail unless subject is fire. Retain the same simple square frame thickness and charcoal background.\nPrimary request: COLD MASTERY passive: one large pale cyan faceted frozen crystal locked in a small antiqued iron reliquary clasp, shallow frost on clasp, small clear crown of ice. Stable centered mastery emblem, no flying missile.\nComposition: ONE strong centered emblem/silhouette filling70%canvas, ample DARK negative space, 2-4 broad major shapes, readable at48px. Dramatic but restrained directional highlights, luminous elemental focal details, limited glow. Original hand-painted premium game art with tangible weathered material and sculptural depth. Frame only outer4%, no central text, no extra framing.\nAvoid: copied commercial artwork or franchise icons, logos, recognizable commercial characters, real religious insignia, readable text/letters/numbers, captions, watermark, screenshot, atlas, multiple icons, flat vector/cartoon symbols, shiny chrome/plastic, excessive fine particles, giant ornaments or corner spikes. No added flames on nonfire subjects. Square fullbleed opaque image.",
+    "source": "C:\\Users\\plast\\.codex\\generated_images\\01a2035e-2d3f-7b13-998a-1c09d0599ec6\\exec-0426330f-f97d-47b4-95ff-02766cf9a1ca.png",
+    "generator": "built-in imagegen",
+    "style_reference": "raw/firebolt.png"
+  },
+  {
+    "id": "lightning_mastery",
+    "prompt": "Use case: stylized-concept.\nAsset type: ONE original production dark-gothic action-RPG SKILL ICON, single opaque square1024x1024.\nImage1 is STYLE/FRAME reference ONLY: match its square recessed charcoal stone, THIN worn dark forged-iron rim, pewter bevel, tiny tarnished brass corners, painterly realistic materials and solemn lighting. Replace the reference's fire dart COMPLETELY with the requested new subject; never keep a fire trail unless subject is fire. Retain the same simple square frame thickness and charcoal background.\nPrimary request: LIGHTNING MASTERY passive: one large deep electric-blue crystal locked in an antiqued iron reliquary clasp, two short bright blue-white arcs bridging crystal and metal. Stable centered mastery emblem.\nComposition: ONE strong centered emblem/silhouette filling70%canvas, ample DARK negative space, 2-4 broad major shapes, readable at48px. Dramatic but restrained directional highlights, luminous elemental focal details, limited glow. Original hand-painted premium game art with tangible weathered material and sculptural depth. Frame only outer4%, no central text, no extra framing.\nAvoid: copied commercial artwork or franchise icons, logos, recognizable commercial characters, real religious insignia, readable text/letters/numbers, captions, watermark, screenshot, atlas, multiple icons, flat vector/cartoon symbols, shiny chrome/plastic, excessive fine particles, giant ornaments or corner spikes. No added flames on nonfire subjects. Square fullbleed opaque image.",
+    "source": "C:\\Users\\plast\\.codex\\generated_images\\01a2035e-2d3f-7b13-998a-1c09d0599ec6\\exec-d3c323b2-ce48-404f-909b-f1b52084b21b.png",
+    "generator": "built-in imagegen",
+    "style_reference": "raw/firebolt.png"
+  },
+  {
+    "id": "wind_mastery",
+    "prompt": "Use case: stylized-concept.\nAsset type: ONE original production dark-gothic action-RPG SKILL ICON, single opaque square1024x1024.\nImage1 is STYLE/FRAME reference ONLY: match its square recessed charcoal stone, THIN worn dark forged-iron rim, pewter bevel, tiny tarnished brass corners, painterly realistic materials and solemn lighting. Replace the reference's fire dart COMPLETELY with the requested new subject; never keep a fire trail unless subject is fire. Retain the same simple square frame thickness and charcoal background.\nPrimary request: WIND MASTERY passive: one large smoky jade crystal locked in an antiqued iron reliquary clasp, two pale silver wind wisps coiling round it. Stable centered mastery emblem, no tornado funnel.\nComposition: ONE strong centered emblem/silhouette filling70%canvas, ample DARK negative space, 2-4 broad major shapes, readable at48px. Dramatic but restrained directional highlights, luminous elemental focal details, limited glow. Original hand-painted premium game art with tangible weathered material and sculptural depth. Frame only outer4%, no central text, no extra framing.\nAvoid: copied commercial artwork or franchise icons, logos, recognizable commercial characters, real religious insignia, readable text/letters/numbers, captions, watermark, screenshot, atlas, multiple icons, flat vector/cartoon symbols, shiny chrome/plastic, excessive fine particles, giant ornaments or corner spikes. No added flames on nonfire subjects. Square fullbleed opaque image.",
+    "source": "C:\\Users\\plast\\.codex\\generated_images\\01a2035e-2d3f-7b13-998a-1c09d0599ec6\\exec-96aceee5-9cd2-4264-a729-5fac07f551fa.png",
+    "generator": "built-in imagegen",
+    "style_reference": "raw/firebolt.png"
+  },
+  {
+    "id": "ember_burst",
+    "prompt": "Use case: stylized-concept.\nAsset type: ONE original production dark-gothic action-RPG SKILL ICON, single opaque square1024x1024.\nImage1 is STYLE/FRAME reference ONLY: match its square recessed charcoal stone, THIN worn dark forged-iron rim, pewter bevel, tiny tarnished brass corners, painterly realistic materials and solemn lighting. Replace the reference's fire dart COMPLETELY with the requested new subject; never keep a fire trail unless subject is fire. Retain the same simple square frame thickness and charcoal background.\nPrimary request: EMBER BURST passive: a fractured black coal heart bursting apart from a bright orange-red internal ember, three large fragments expanding and thin outward flame tongues. A small contained dying-ember detonation, not meteor.\nComposition: ONE strong centered emblem/silhouette filling70%canvas, ample DARK negative space, 2-4 broad major shapes, readable at48px. Dramatic but restrained directional highlights, luminous elemental focal details, limited glow. Original hand-painted premium game art with tangible weathered material and sculptural depth. Frame only outer4%, no central text, no extra framing.\nAvoid: copied commercial artwork or franchise icons, logos, recognizable commercial characters, real religious insignia, readable text/letters/numbers, captions, watermark, screenshot, atlas, multiple icons, flat vector/cartoon symbols, shiny chrome/plastic, excessive fine particles, giant ornaments or corner spikes. No added flames on nonfire subjects. Square fullbleed opaque image.",
+    "source": "C:\\Users\\plast\\.codex\\generated_images\\01a2035e-2d3f-7b13-998a-1c09d0599ec6\\exec-64630568-ab4e-4760-8050-c4f3d2c43573.png",
+    "generator": "built-in imagegen",
+    "style_reference": "raw/firebolt.png"
+  },
+  {
+    "id": "shatter",
+    "prompt": "Use case: stylized-concept.\nAsset type: ONE original production dark-gothic action-RPG SKILL ICON, single opaque square1024x1024.\nImage1 is STYLE/FRAME reference ONLY: match its square recessed charcoal stone, THIN worn dark forged-iron rim, pewter bevel, tiny tarnished brass corners, painterly realistic materials and solemn lighting. Replace the reference's fire dart COMPLETELY with the requested new subject; never keep a fire trail unless subject is fire. Retain the same simple square frame thickness and charcoal background.\nPrimary request: SHATTER passive: one cyan ice crystal exploding into FIVE large angular shards radiating away from a tiny bright core, dark gaps between shards. Sharp explosive frozen fracture, no orbiting globe.\nComposition: ONE strong centered emblem/silhouette filling70%canvas, ample DARK negative space, 2-4 broad major shapes, readable at48px. Dramatic but restrained directional highlights, luminous elemental focal details, limited glow. Original hand-painted premium game art with tangible weathered material and sculptural depth. Frame only outer4%, no central text, no extra framing.\nAvoid: copied commercial artwork or franchise icons, logos, recognizable commercial characters, real religious insignia, readable text/letters/numbers, captions, watermark, screenshot, atlas, multiple icons, flat vector/cartoon symbols, shiny chrome/plastic, excessive fine particles, giant ornaments or corner spikes. No added flames on nonfire subjects. Square fullbleed opaque image.",
+    "source": "C:\\Users\\plast\\.codex\\generated_images\\01a2035e-2d3f-7b13-998a-1c09d0599ec6\\exec-4facfd57-a8e2-46b0-8703-e8c29da29c51.png",
+    "generator": "built-in imagegen",
+    "style_reference": "raw/firebolt.png"
+  },
+  {
+    "id": "chain_shock",
+    "prompt": "Use case: stylized-concept.\nAsset type: ONE original production dark-gothic action-RPG SKILL ICON, single opaque square1024x1024.\nImage1 is STYLE/FRAME reference ONLY: match its square recessed charcoal stone, THIN worn dark forged-iron rim, pewter bevel, tiny tarnished brass corners, painterly realistic materials and solemn lighting. Replace the reference's fire dart COMPLETELY with the requested new subject; never keep a fire trail unless subject is fire. Retain the same simple square frame thickness and charcoal background.\nPrimary request: CHAIN SHOCK passive: three weathered iron studs in a tight triangle linked by crisp blue-white electrical arcs, one new arc branching outward from the rightmost stud. Conductive chain-reaction emblem.\nComposition: ONE strong centered emblem/silhouette filling70%canvas, ample DARK negative space, 2-4 broad major shapes, readable at48px. Dramatic but restrained directional highlights, luminous elemental focal details, limited glow. Original hand-painted premium game art with tangible weathered material and sculptural depth. Frame only outer4%, no central text, no extra framing.\nAvoid: copied commercial artwork or franchise icons, logos, recognizable commercial characters, real religious insignia, readable text/letters/numbers, captions, watermark, screenshot, atlas, multiple icons, flat vector/cartoon symbols, shiny chrome/plastic, excessive fine particles, giant ornaments or corner spikes. No added flames on nonfire subjects. Square fullbleed opaque image.",
+    "source": "C:\\Users\\plast\\.codex\\generated_images\\01a2035e-2d3f-7b13-998a-1c09d0599ec6\\exec-f19307cf-ddb5-4c1d-ae17-256e61404a54.png",
+    "generator": "built-in imagegen",
+    "style_reference": "raw/firebolt.png"
+  },
+  {
+    "id": "whirl_burst",
+    "prompt": "Use case: stylized-concept.\nAsset type: ONE original production dark-gothic action-RPG SKILL ICON, single opaque square1024x1024.\nImage1 is STYLE/FRAME reference ONLY: match its square recessed charcoal stone, THIN worn dark forged-iron rim, pewter bevel, tiny tarnished brass corners, painterly realistic materials and solemn lighting. Replace the reference's fire dart COMPLETELY with the requested new subject; never keep a fire trail unless subject is fire. Retain the same simple square frame thickness and charcoal background.\nPrimary request: WHIRL BURST passive: a small silver-green tight whirl at center erupting a circular dust shock front, three bits of dark grit pulled inward while pale wind ribbons expand. Compact wind implosion/explosion emblem.\nComposition: ONE strong centered emblem/silhouette filling70%canvas, ample DARK negative space, 2-4 broad major shapes, readable at48px. Dramatic but restrained directional highlights, luminous elemental focal details, limited glow. Original hand-painted premium game art with tangible weathered material and sculptural depth. Frame only outer4%, no central text, no extra framing.\nAvoid: copied commercial artwork or franchise icons, logos, recognizable commercial characters, real religious insignia, readable text/letters/numbers, captions, watermark, screenshot, atlas, multiple icons, flat vector/cartoon symbols, shiny chrome/plastic, excessive fine particles, giant ornaments or corner spikes. No added flames on nonfire subjects. Square fullbleed opaque image.",
+    "source": "C:\\Users\\plast\\.codex\\generated_images\\01a2035e-2d3f-7b13-998a-1c09d0599ec6\\exec-311aa83f-6a06-4b84-9e27-1c2ca8eeae35.png",
+    "generator": "built-in imagegen",
+    "style_reference": "raw/firebolt.png"
+  },
+  {
+    "id": "element_cross",
+    "prompt": "Use case: stylized-concept.\nAsset type: ONE original production dark-gothic action-RPG SKILL ICON, single opaque square1024x1024.\nImage1 is STYLE/FRAME reference ONLY: match its square recessed charcoal stone, THIN worn dark forged-iron rim, pewter bevel, tiny tarnished brass corners, painterly realistic materials and solemn lighting. Replace the reference's fire dart COMPLETELY with the requested new subject; never keep a fire trail unless subject is fire. Retain the same simple square frame thickness and charcoal background.\nPrimary request: ELEMENT CROSS passive: four substantial interwoven short streams — ember orange, ice cyan, lightning pale blue and wind silver-green — crossing around one dark central knot, balanced original four-element emblem. No plus sign, no letters, no neon rainbow.\nComposition: ONE strong centered emblem/silhouette filling70%canvas, ample DARK negative space, 2-4 broad major shapes, readable at48px. Dramatic but restrained directional highlights, luminous elemental focal details, limited glow. Original hand-painted premium game art with tangible weathered material and sculptural depth. Frame only outer4%, no central text, no extra framing.\nAvoid: copied commercial artwork or franchise icons, logos, recognizable commercial characters, real religious insignia, readable text/letters/numbers, captions, watermark, screenshot, atlas, multiple icons, flat vector/cartoon symbols, shiny chrome/plastic, excessive fine particles, giant ornaments or corner spikes. No added flames on nonfire subjects. Square fullbleed opaque image.",
+    "source": "C:\\Users\\plast\\.codex\\generated_images\\01a2035e-2d3f-7b13-998a-1c09d0599ec6\\exec-e6cd479f-3bb4-4228-93c7-905328f4fe4a.png",
+    "generator": "built-in imagegen",
+    "style_reference": "raw/firebolt.png"
+  },
+  {
+    "id": "blink_mastery",
+    "prompt": "Use case: stylized-concept.\nAsset type: ONE original production dark-gothic action-RPG SKILL ICON, single opaque square1024x1024.\nImage1 is STYLE/FRAME reference ONLY: match its square recessed charcoal stone, THIN worn dark forged-iron rim, pewter bevel, tiny tarnished brass corners, painterly realistic materials and solemn lighting. Replace the reference's fire dart COMPLETELY with the requested new subject; never keep a fire trail unless subject is fire. Retain the same simple square frame thickness and charcoal background.\nPrimary request: BLINK MASTERY passive: a pair of small dark spatial tears linked by a brief blue-white streak, one worn pewter boot stepping from the near tear, echo boot silhouette in far tear. Mobility mastery, no human fullbody.\nComposition: ONE strong centered emblem/silhouette filling70%canvas, ample DARK negative space, 2-4 broad major shapes, readable at48px. Dramatic but restrained directional highlights, luminous elemental focal details, limited glow. Original hand-painted premium game art with tangible weathered material and sculptural depth. Frame only outer4%, no central text, no extra framing.\nAvoid: copied commercial artwork or franchise icons, logos, recognizable commercial characters, real religious insignia, readable text/letters/numbers, captions, watermark, screenshot, atlas, multiple icons, flat vector/cartoon symbols, shiny chrome/plastic, excessive fine particles, giant ornaments or corner spikes. No added flames on nonfire subjects. Square fullbleed opaque image.",
+    "source": "C:\\Users\\plast\\.codex\\generated_images\\01a2035e-2d3f-7b13-998a-1c09d0599ec6\\exec-6a2e97b5-a713-4996-8446-dc8e7358b708.png",
+    "generator": "built-in imagegen",
+    "style_reference": "raw/firebolt.png"
+  },
+  {
+    "id": "mana_shield",
+    "prompt": "Use case: stylized-concept.\nAsset type: ONE original production dark-gothic action-RPG SKILL ICON, single opaque square1024x1024.\nImage1 is STYLE/FRAME reference ONLY: match its square recessed charcoal stone, THIN worn dark forged-iron rim, pewter bevel, tiny tarnished brass corners, painterly realistic materials and solemn lighting. Replace the reference's fire dart COMPLETELY with the requested new subject; never keep a fire trail unless subject is fire. Retain the same simple square frame thickness and charcoal background.\nPrimary request: MANA SHIELD passive: an upright oval translucent blue magical shield with liquid-like ripples, a small dim violet mana core behind it and worn pewter pointed rim. Strong protective shield silhouette, not an orb frame.\nComposition: ONE strong centered emblem/silhouette filling70%canvas, ample DARK negative space, 2-4 broad major shapes, readable at48px. Dramatic but restrained directional highlights, luminous elemental focal details, limited glow. Original hand-painted premium game art with tangible weathered material and sculptural depth. Frame only outer4%, no central text, no extra framing.\nAvoid: copied commercial artwork or franchise icons, logos, recognizable commercial characters, real religious insignia, readable text/letters/numbers, captions, watermark, screenshot, atlas, multiple icons, flat vector/cartoon symbols, shiny chrome/plastic, excessive fine particles, giant ornaments or corner spikes. No added flames on nonfire subjects. Square fullbleed opaque image.",
+    "source": "C:\\Users\\plast\\.codex\\generated_images\\01a2035e-2d3f-7b13-998a-1c09d0599ec6\\exec-2daee6ea-4a81-4499-81d1-a26ccd74dfe1.png",
+    "generator": "built-in imagegen",
+    "style_reference": "raw/firebolt.png"
+  },
+  {
+    "id": "field_runner",
+    "prompt": "Use case: stylized-concept.\nAsset type: ONE original production dark-gothic action-RPG SKILL ICON, single opaque square1024x1024.\nImage1 is STYLE/FRAME reference ONLY: match its square recessed charcoal stone, THIN worn dark forged-iron rim, pewter bevel, tiny tarnished brass corners, painterly realistic materials and solemn lighting. Replace the reference's fire dart COMPLETELY with the requested new subject; never keep a fire trail unless subject is fire. Retain the same simple square frame thickness and charcoal background.\nPrimary request: FIELD RUNNER passive: a pair of worn dark leather boots in a purposeful running stride, pale gray-green short motion streaks sweeping behind, pewter boot buckles. Broad readable boot silhouette, no wings.\nComposition: ONE strong centered emblem/silhouette filling70%canvas, ample DARK negative space, 2-4 broad major shapes, readable at48px. Dramatic but restrained directional highlights, luminous elemental focal details, limited glow. Original hand-painted premium game art with tangible weathered material and sculptural depth. Frame only outer4%, no central text, no extra framing.\nAvoid: copied commercial artwork or franchise icons, logos, recognizable commercial characters, real religious insignia, readable text/letters/numbers, captions, watermark, screenshot, atlas, multiple icons, flat vector/cartoon symbols, shiny chrome/plastic, excessive fine particles, giant ornaments or corner spikes. No added flames on nonfire subjects. Square fullbleed opaque image.",
+    "source": "C:\\Users\\plast\\.codex\\generated_images\\01a2035e-2d3f-7b13-998a-1c09d0599ec6\\exec-48ef18dd-cffe-4b7e-9251-19896100dffd.png",
+    "generator": "built-in imagegen",
+    "style_reference": "raw/firebolt.png"
+  },
+  {
+    "id": "mana_siphon",
+    "prompt": "Use case: stylized-concept.\nAsset type: ONE original production dark-gothic action-RPG SKILL ICON, single opaque square1024x1024.\nImage1 is STYLE/FRAME reference ONLY: match its square recessed charcoal stone, THIN worn dark forged-iron rim, pewter bevel, tiny tarnished brass corners, painterly realistic materials and solemn lighting. Replace the reference's fire dart COMPLETELY with the requested new subject; never keep a fire trail unless subject is fire. Retain the same simple square frame thickness and charcoal background.\nPrimary request: MANA SIPHON passive: an open worn leather-gloved hand cupping THREE luminous deep-blue mana droplets being drawn inward on short curved pale-blue trails. One hand and three clear drops.\nComposition: ONE strong centered emblem/silhouette filling70%canvas, ample DARK negative space, 2-4 broad major shapes, readable at48px. Dramatic but restrained directional highlights, luminous elemental focal details, limited glow. Original hand-painted premium game art with tangible weathered material and sculptural depth. Frame only outer4%, no central text, no extra framing.\nAvoid: copied commercial artwork or franchise icons, logos, recognizable commercial characters, real religious insignia, readable text/letters/numbers, captions, watermark, screenshot, atlas, multiple icons, flat vector/cartoon symbols, shiny chrome/plastic, excessive fine particles, giant ornaments or corner spikes. No added flames on nonfire subjects. Square fullbleed opaque image.",
+    "source": "C:\\Users\\plast\\.codex\\generated_images\\01a2035e-2d3f-7b13-998a-1c09d0599ec6\\exec-2b25ff52-d5e6-4003-af67-19b8be45b0b9.png",
+    "generator": "built-in imagegen",
+    "style_reference": "raw/firebolt.png"
+  },
+  {
+    "id": "guardian_rune",
+    "prompt": "Use case: stylized-concept.\nAsset type: ONE original production dark-gothic action-RPG SKILL ICON, single opaque square1024x1024.\nImage1 is STYLE/FRAME reference ONLY: match its square recessed charcoal stone, THIN worn dark forged-iron rim, pewter bevel, tiny tarnished brass corners, painterly realistic materials and solemn lighting. Replace the reference's fire dart COMPLETELY with the requested new subject; never keep a fire trail unless subject is fire. Retain the same simple square frame thickness and charcoal background.\nPrimary request: GUARDIAN passive: a battered broad pewter shield bearing a small ORIGINAL abstract angular ward mark in pale ivory-gold, a faint protective oval aura behind. Heavy protective emblem, no real religious symbols.\nComposition: ONE strong centered emblem/silhouette filling70%canvas, ample DARK negative space, 2-4 broad major shapes, readable at48px. Dramatic but restrained directional highlights, luminous elemental focal details, limited glow. Original hand-painted premium game art with tangible weathered material and sculptural depth. Frame only outer4%, no central text, no extra framing.\nAvoid: copied commercial artwork or franchise icons, logos, recognizable commercial characters, real religious insignia, readable text/letters/numbers, captions, watermark, screenshot, atlas, multiple icons, flat vector/cartoon symbols, shiny chrome/plastic, excessive fine particles, giant ornaments or corner spikes. No added flames on nonfire subjects. Square fullbleed opaque image.",
+    "source": "C:\\Users\\plast\\.codex\\generated_images\\01a2035e-2d3f-7b13-998a-1c09d0599ec6\\exec-b8355f74-75a6-45c3-be91-0ea4ec4d7244.png",
+    "generator": "built-in imagegen",
+    "style_reference": "raw/firebolt.png"
+  },
+  {
+    "id": "teleport",
+    "prompt_file": "D.txt",
+    "source": "D.png",
+    "crop": [
+      1090,
+      366,
+      354,
+      354
+    ],
+    "generator": "built-in imagegen"
+  },
+  {
+    "id": "dodge",
+    "prompt_file": "D.txt",
+    "source": "D.png",
+    "crop": [
+      4,
+      4,
+      354,
+      354
+    ],
+    "generator": "built-in imagegen"
+  }
+]

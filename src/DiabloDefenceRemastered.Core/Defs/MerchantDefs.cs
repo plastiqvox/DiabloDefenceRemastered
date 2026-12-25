@@ -1,7 +1,10 @@
 namespace DiabloDefenceRemastered.Core.Defs;
 
-/// <summary>상인이 파는 것(v0.9 → v0.9.1 V11, 설계서 6.19). 그리스월드·아드리아 = <see cref="Equipment"/>, 페핀 = <see cref="Potions"/>.</summary>
-public enum MerchantStock : byte { Equipment, Potions }
+/// <summary>
+/// 상인이 파는 것(v0.9 → v0.9.1 V11, 설계서 6.19). 장비만 = <see cref="Equipment"/>, 물약 칸 물건만 = <see cref="Potions"/>,
+/// 둘 다 = <see cref="Mixed"/>(2026-11-28 사용자 "던전 상인은 셋을 합친 한 상인" — 구울 넝마주이: 장비 카드 <see cref="MerchantDef.Pools"/> + 물약 카드 <see cref="MerchantDef.Upgrades"/>).
+/// </summary>
+public enum MerchantStock : byte { Equipment, Potions, Mixed }
 
 /// <summary>
 /// 상인 <c>merchants[]</c>(v0.9, 설계서 6.19, 기획 11.7 — 파일 <c>Data/merchants/&lt;id&gt;.json</c>, 소유 WP3). 문 보상 <c>kind: merchant</c> 가 <c>merchant</c> 로 가리킨다.
@@ -18,7 +21,12 @@ public sealed record MerchantDef : IDef
     /// <see cref="MerchantStock.Potions"/> 에 적으면 로딩 오류.
     /// </summary>
     public IReadOnlyList<EquipKind> Kinds { get; init; } = [];
-    /// <summary><see cref="MerchantStock.Potions"/>: 물약 주머니·빠른 물약·물약 채우기(v0.9.1 V11). 장비 상인에 적으면 로딩 오류.</summary>
+    /// <summary>
+    /// <see cref="MerchantStock.Mixed"/>: 장비 카드마다 고를 칸 종류 묶음(2026-11-28) — 카드를 굴릴 때 묶음 안에서 균등으로 하나(그 카드 흐름의 첫 난수).
+    /// 예: <c>[["head","body","shield"], ["staff","ring"], [모두]]</c> = 방어구 하나·장신구 하나·아무거나 하나. 다른 상인에 적으면 로딩 오류.
+    /// </summary>
+    public IReadOnlyList<IReadOnlyList<EquipKind>> Pools { get; init; } = [];
+    /// <summary><see cref="MerchantStock.Potions"/>·<see cref="MerchantStock.Mixed"/>: 물약 주머니·빠른 물약·물약 채우기(v0.9.1 V11). 장비 상인에 적으면 로딩 오류. 카드 자리는 장비 카드 뒤.</summary>
     public IReadOnlyList<PotionUpgradeDef> Upgrades { get; init; } = [];
     /// <summary>다시 굴리기를 받는가(페핀 거짓 — 고정 물건).</summary>
     public bool Rerollable { get; init; } = true;
@@ -30,6 +38,13 @@ public sealed record MerchantDef : IDef
     /// <summary>인사 대사 소리 연결 키(6.15).</summary>
     public string? GreetSound { get; init; }
     public IReadOnlyList<ContentBundle> Requires { get; init; } = [];
+
+    /// <summary>장비 카드 수(장비 상인 = <see cref="Kinds"/>, 섞은 상인 = <see cref="Pools"/>). 물약 카드는 그 뒤 자리.</summary>
+    public int EquipCards => Stock switch { MerchantStock.Equipment => Kinds.Count, MerchantStock.Mixed => Pools.Count, _ => 0 };
+    /// <summary>장비를 파는가(다시 굴리기·<c>rules.equipment</c> 가 뜻이 있음).</summary>
+    public bool SellsEquipment => Stock is MerchantStock.Equipment or MerchantStock.Mixed;
+    /// <summary>물약 칸 물건을 파는가.</summary>
+    public bool SellsPotions => Stock is MerchantStock.Potions or MerchantStock.Mixed;
 }
 
 /// <summary>페핀의 물건 종류(v0.9.1 V11): 물약 주머니(칸 +1), 빠른 물약(회복 시간 단계 +1), 물약 채우기(빈 칸 × <c>per_slot</c>).</summary>

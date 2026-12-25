@@ -1,9 +1,10 @@
 namespace DiabloDefenceRemastered.Core.Sim.Progression;
 
 /// <summary>
-/// 대기 중인 보상 창 하나(마법서 = Tome, 매혹의 성소 = Shrine — 6.18, 강화 창 = Upgrade — 2026-11-18). <paramref name="Preview"/> = 문 위에 보인 카드(첫 카드 묶음에 반드시 넣음).
+/// 대기 중인 보상 창 하나(마법서 = Tome, 피의 서약 = Shrine — 6.18, 강화 창 = Upgrade — 2026-11-18). <paramref name="Preview"/> = 문 위에 보인 카드(첫 카드 묶음에 반드시 넣음).
+/// <paramref name="Tag"/> = 원소 표시 문의 원소(2026-12-04 — 그 원소 카드를 먼저 뽑음).
 /// </summary>
-public readonly record struct PendingReward(RewardDef Reward, OfferSource Source, CardPreview? Preview = null);
+public readonly record struct PendingReward(RewardDef Reward, OfferSource Source, CardPreview? Preview = null, Element? Tag = null);
 
 /// <summary>
 /// WP3 의 방 수명 상태(<see cref="World.Combat"/>). 판 수명 값(레벨·경험치·재추첨·<c>Mods</c>·<c>Shrines</c>·시간 효과)은 방을 나갈 때
@@ -46,6 +47,7 @@ public sealed class CombatState
     public LevelUpOffer? RewardOffer;
     /// <summary>이번 틱 <c>DamageQueue</c> 에서 WP3(투사체·장판·예고)가 넣은 적 쪽 요청이 시작하는 자리(공정성 <c>hidden_hits</c> 가르기).</summary>
     public int OwnEnemyRequestsFrom = int.MaxValue;
+    internal readonly List<Projectiles.IceBurst> IceBursts = [];
     /// <summary>
     /// 만렙 시각의 밑(v0.9 — <see cref="HeroCarrier.Restore"/> 가 짐의 만렙 순번 수로 둠, 첫 방 0). 이 방에서 만렙이 된 무기의 <c>MaxedAtTick</c> = <c>Tick + MaxedBase</c>
     /// (<see cref="Build.MaxedStamp"/>) — 짐에서 푼 순번(0..MaxedBase−1)보다 늘 뒤라 새 방 첫 틱에 만렙이 되어도 "먼저 만렙이 된 무기" 순서가 섞이지 않는다.

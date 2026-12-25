@@ -1,0 +1,235 @@
+{
+  "review_reference": "cutout-reference-clean.png (imagegen background extraction), cutout-reference.png (unaltered source crops)",
+  "rules": [
+    {
+      "asset": "heroes/smt.png",
+      "action": "walk",
+      "direction": 1,
+      "core_min": 205,
+      "core_spread": 30,
+      "core_pixels": 3,
+      "grow_min": 190,
+      "grow_spread": 30,
+      "max_fraction": 0.12,
+      "regions": [
+        [
+          [
+            0.1,
+            0.12
+          ],
+          [
+            0.35,
+            0.12
+          ],
+          [
+            0.35,
+            0.82
+          ],
+          [
+            0.1,
+            0.82
+          ]
+        ],
+        [
+          [
+            0.23,
+            0.05
+          ],
+          [
+            0.34,
+            0.05
+          ],
+          [
+            0.34,
+            0.16
+          ],
+          [
+            0.23,
+            0.16
+          ]
+        ],
+        [
+          [
+            0.35,
+            0.61
+          ],
+          [
+            0.99,
+            0.61
+          ],
+          [
+            0.99,
+            0.82
+          ],
+          [
+            0.35,
+            0.82
+          ]
+        ]
+      ]
+    },
+    {
+      "asset": "heroes/sht.png",
+      "action": "walk",
+      "direction": 0,
+      "core_min": 205,
+      "core_spread": 30,
+      "core_pixels": 3,
+      "grow_min": 190,
+      "grow_spread": 30,
+      "max_fraction": 0.05,
+      "regions": [
+        [
+          [
+            0.67,
+            0.1
+          ],
+          [
+            0.81,
+            0.1
+          ],
+          [
+            0.81,
+            0.2
+          ],
+          [
+            0.67,
+            0.2
+          ]
+        ],
+        [
+          [
+            0.4,
+            0.76
+          ],
+          [
+            0.6,
+            0.76
+          ],
+          [
+            0.6,
+            0.97
+          ],
+          [
+            0.4,
+            0.97
+          ]
+        ]
+      ]
+    },
+    {
+      "asset": "bosses/rotfeast.png",
+      "action": "walk",
+      "direction": 0,
+      "core_min": 230,
+      "core_spread": 20,
+      "core_pixels": 3,
+      "grow_min": 190,
+      "grow_spread": 30,
+      "max_fraction": 0.22,
+      "regions": [
+        [
+          [
+            0.03,
+            0.25
+          ],
+          [
+            0.34,
+            0.25
+          ],
+          [
+            0.34,
+            0.59
+          ],
+          [
+            0.03,
+            0.59
+          ]
+        ],
+        [
+          [
+            0.67,
+            0.25
+          ],
+          [
+            0.98,
+            0.25
+          ],
+          [
+            0.98,
+            0.66
+          ],
+          [
+            0.67,
+            0.66
+          ]
+        ],
+        [
+          [
+            0.42,
+            0.62
+          ],
+          [
+            0.58,
+            0.62
+          ],
+          [
+            0.58,
+            0.91
+          ],
+          [
+            0.42,
+            0.91
+          ]
+        ]
+      ]
+    },
+    {
+      "asset": "bosses/rotfeast.png",
+      "action": "walk",
+      "direction": 2,
+      "core_min": 205,
+      "core_spread": 30,
+      "core_pixels": 3,
+      "grow_min": 190,
+      "grow_spread": 30,
+      "max_fraction": 0.12,
+      "regions": [
+        [
+          [
+            0.23,
+            0.35
+          ],
+          [
+            0.48,
+            0.35
+          ],
+          [
+            0.48,
+            0.57
+          ],
+          [
+            0.23,
+            0.57
+          ]
+        ]
+      ]
+    }
+  ],
+  "input_sha256": {
+    "OwnAssets/bosses/rotfeast.json": "2ec71e52ff535401ff4136a1b1148e4dce36728d77f9cff5d335dae8fec83239",
+    "OwnAssets/bosses/rotfeast_p2.png": "36078a8d2dbf5bc2287df4eb72debc2de31aae612a1d581527356db6fc5cb132",
+    "OwnAssets/bosses/rotfeast_p3.png": "649fd835f59fff0a9af442a1d331bebd66a95d0683b18a09c0128d86a6fe7df4",
+    "OwnAssets/heroes/sht.json": "e756aaf24590565bbb64aef7b05d5fe6f63e7b3373d12d0e884aaae7ef60e026",
+    "OwnAssets/heroes/sht.png": "de03884a44b990c9c568436dad298211c62f48cf7f0ed7d83939a574575ca919",
+    "OwnAssets/heroes/smt.json": "0a55c909e23d85de358411e7d49088dc2429f76ea3881e9395e66e0ffb8aedeb",
+    "OwnAssets/heroes/smt.png": "a20b889dcd76d770c6fd30070f94741366c95682ad135f73e54b27d19366a305",
+    "OwnAssets/remaster/own/bosses/rotfeast_p2.png": "7099f8534b226cb45258f57c9272dedb0b2dad81c9236df416f7015d563c033d",
+    "OwnAssets/remaster/own/bosses/rotfeast_p3.png": "b7344c27108229ce12d8805a0642c64b49803d9b93ef3640dd2c653d297a3c84",
+    "OwnAssets/remaster/own/heroes/sht.png": "09108ecf44b211aad5e7948ada44841a8169d4ca3732d29de3d6dc3381cddde3",
+    "OwnAssets/remaster/own/heroes/smt.png": "a3290894f7f8ce7216c15e497b843de8007608f45bbf8ec7bff72a6056195296",
+    "OwnAssets\\remaster\\own\\bosses\\rotfeast.json": "56ec62e6bbbd89ec67911a79c999eb846dab4370f2dc0a0a730f1480c33c6f45",
+    "OwnAssets\\remaster\\own\\heroes\\sht.json": "451c3a5d96a3a67468825c2c6ae59a274e4ad2be44605ca46780b95905ad562e",
+    "OwnAssets\\remaster\\own\\heroes\\smt.json": "4338c3d2b2fc463f7f31437a723c71955ede3e02fd3d56f090718d680b20caf9"
+  }
+}

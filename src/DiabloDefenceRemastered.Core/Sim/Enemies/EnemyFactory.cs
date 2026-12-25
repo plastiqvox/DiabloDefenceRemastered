@@ -66,6 +66,12 @@ public static class EnemyFactory
             {
                 timeHp = Combat.DamageMath.RoomMul(scaling.Hp, scaling.RoomHp, room.Plan.Index);
                 timeDmg = Combat.DamageMath.RoomMul(scaling.Damage, scaling.RoomDamage, room.Plan.Index);
+                // 위험 문으로 들어온 방(2026-12-03 — rules.rooms.rewards.risk): 방 성장 위에 더 곱한다
+                if (room.Risk && world.Defs.Rules.Rooms?.Rewards?.Risk is { } risk)
+                {
+                    timeHp *= risk.HpMul;
+                    timeDmg *= risk.DamageMul;
+                }
             }
             else
             {

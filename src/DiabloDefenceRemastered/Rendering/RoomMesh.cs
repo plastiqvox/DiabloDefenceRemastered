@@ -9,7 +9,7 @@ using XnaVector4 = Microsoft.Xna.Framework.Vector4;
 
 namespace DiabloDefenceRemastered.Rendering;
 
-/// <summary>방 메시 정점(위치·법선·접선(w = 바이탱젠트 부호)·UV) — <c>RoomMesh.fx</c>.</summary>
+/// <summary>방 메시 정점(위치·법선·접선·UV). 접선 w는 바이탱젠트 부호이며 천사상은 절댓값에 가시율을 담는다.</summary>
 [StructLayout(LayoutKind.Sequential, Pack = 1)]
 public readonly struct RoomVertex(XnaVector3 pos, XnaVector3 normal, XnaVector4 tangent, XnaVector2 uv) : IVertexType
 {
@@ -30,23 +30,45 @@ public readonly struct RoomVertex(XnaVector3 pos, XnaVector3 normal, XnaVector4 
 /// <summary>
 /// 실시간 3D 배경 시험판(2026-11-22 사용자 결정 "FHD·QHD·UHD 지원 — 3D 배경"): 맵 그림 폴더의 <c>room.r3d</c>(Blender 가 지은 방 — <c>export_room.py</c>)를 읽어
 /// 재질별 정점·인덱스 버퍼와 질감(밉맵을 직접 만듦 — 1k 질감이 화면에서 크게 줄어 밉맵 없이는 반짝임)으로 둔다.
-/// 형식: 'R3D1' · 재질 수 · 재질마다 { 이름 · 색 질감 경로 · 법선 질감 경로 · 색 float4 · 거칠기 · 정점 수 · 인덱스 수 · 정점(float 12) · 인덱스(int) }.
+/// R3D2는 R3D1의 재질 목록 앞에 공유 조각 배치(이름·위치·크기·회전)를 둔다.
 /// </summary>
 public sealed class RoomMesh : IDisposable
 {
     public sealed record Part(string Name, Texture2D? Diffuse, Texture2D? Normal, XnaVector4 Color, VertexBuffer Vertices, IndexBuffer Indices, int Triangles);
 
+    /// <summary>앞벽 새는 빛 자리 하나: 가운데(Tx, Ty, 높이 — 하위 칸), 폭·높이 폭(하위 칸), 벽이 Tx 를 따라 서면 참, 창살 창이면 참(아니면 빠진 돌 틈).</summary>
+    public readonly record struct WallLeak(XnaVector3 At, float Width, float Height, bool AlongX, bool Window);
+
     private readonly List<Part> _parts;
     private readonly List<Texture2D> _owned;
 
-    private RoomMesh(List<Part> parts, List<Texture2D> owned, IReadOnlyList<XnaVector3> torches)
+    private RoomMesh(List<Part> parts, List<Texture2D> owned, (List<XnaVector3> Torches, List<WallLeak> Leaks, List<XnaVector3> Candles) marks, int textureOverrides)
     {
         _parts = parts;
+        IsRoyal = parts.Exists(p => p.Name == "royal_seal");
+        FlakedStone = parts.Find(p => p.Name == RoomMeshRenderer.FrontPart)?.Diffuse;
         _owned = owned;
-        Torches = torches;
+        Torches = marks.Torches;
+        Leaks = marks.Leaks;
+        Candles = marks.Candles;
+        TextureOverrides = textureOverrides;
     }
 
     public IReadOnlyList<Part> Parts => _parts;
+    internal int Floor { get; private init; }
+    internal bool IsRoyal { get; }
+    internal Texture2D? FlakedStone { get; }
+
+    /// <summary>
+    /// 높이 지도(2026-11-29 벽·기둥·석관 실시간 그림자 — <see cref="RoomHeightMap"/>): 칸 수 <see cref="HeightCells"/> × <see cref="RoomHeightMap.Res"/> 텍셀 한 변.
+    /// 빛 셰이더가 칸 막힘 지도 대신 쓴다. 바닥 위 삼각형이 없으면 null.
+    /// </summary>
+    public Texture2D? Heights { get; private init; }
+    /// <summary>높이 지도가 덮는 하위 칸 수(한 변 — 메시가 닿는 가장 먼 칸까지).</summary>
+    public int HeightCells { get; private init; }
+
+    /// <summary>직접 제작한 질감으로 바꿔 읽은 고유 경로 수. 원본 방 메시의 기하·UV는 그대로 쓴다.</summary>
+    public int TextureOverrides { get; }
 
     /// <summary>
     /// 벽 횃불 불꽃 자리(Tx, Ty, 높이 — 하위 칸, 2026-11-24 "불이 매쉬로 고정돼 이글거리지 않음"): 방 메시 옆 <c>torches.json</c>. 없으면 빈 목록.
@@ -55,20 +77,58 @@ public sealed class RoomMesh : IDisposable
     public IReadOnlyList<XnaVector3> Torches { get; }
 
     /// <summary>
+    /// 납골당 촛불 무리의 켜진 심지 끝(Tx, Ty, 높이 — 하위 칸, 2026-12-04 납골당 소품): <c>torches.json</c> 의 <c>candles</c>. 없으면 빈 목록(예전 방 메시).
+    /// <c>WorldRenderer</c> 가 횃불처럼 작은 입체 불·바닥 빛을 그린다.
+    /// </summary>
+    public IReadOnlyList<XnaVector3> Candles { get; }
+
+    /// <summary>
+    /// 앞 두 변 벽의 빠진 돌 틈·창살 창(2026-12-03 사용자 "벽돌이 빠져 빛이 새게"): <c>torches.json</c> 의 <c>leaks</c>. 없으면 빈 목록.
+    /// 높이 지도에는 틈이 없어 빛 셰이더로는 틈 안이 그림자라, <c>WorldRenderer</c> 가 빛 곱한 뒤 따뜻한 빛을 더해 그린다.
+    /// </summary>
+    public IReadOnlyList<WallLeak> Leaks { get; }
+
+    /// <summary>
     /// <paramref name="path"/> 의 방 메시. 질감 경로는 <paramref name="assetRoot"/> 기준. 읽지 못하면 예외.
+    /// <c>r3d/tex/</c> 질감은 같은 하위 경로의 <c>own/r3d/tex/</c> PNG가 있으면 우선 읽는다(없으면 원본). 방 메시를 다시 굽지 않아도 된다.
     /// <paramref name="shared"/> 를 주면 질감을 그 사전에서 같이 쓴다(방마다 같은 질감 — 밉맵을 방마다 다시 만들지 않음, 내리기는 사전 주인이).
     /// </summary>
     public static RoomMesh Load(GraphicsDevice device, string path, string assetRoot, Dictionary<string, Texture2D?>? shared = null)
+        => Load(device, path, assetRoot, shared, new RoomCarvings());
+
+    internal static RoomMesh Load(GraphicsDevice device, string path, string assetRoot, Dictionary<string, Texture2D?>? shared,
+                                  RoomCarvings carvings, int floor = 0, MapDef? map = null)
     {
         using var r = new BinaryReader(File.OpenRead(path), Encoding.UTF8);
-        if (Encoding.ASCII.GetString(r.ReadBytes(4)) != "R3D1") throw new InvalidDataException($"방 메시 형식이 아니다: {path}");
+        var format = Encoding.ASCII.GetString(r.ReadBytes(4));
+        if (format is not ("R3D1" or "R3D2")) throw new InvalidDataException($"방 메시 형식이 아니다: {path}");
+        carvings.Prepare(r, assetRoot, format == "R3D2" ? r.ReadInt32() : 0);
+        if (floor is >= 1 and <= 4 && map is not null) carvings.Dress(assetRoot, floor, map);
         var count = r.ReadInt32();
         var parts = new List<Part>(count);
         var owned = new List<Texture2D>();
         var cache = shared ?? new Dictionary<string, Texture2D?>(StringComparer.Ordinal);
-        Texture2D? Tex(string rel)
+        var overrides = new HashSet<string>(StringComparer.Ordinal);
+        var raised = new List<XnaVector3>();   // 바닥 위 삼각형(높이 지도)
+        Texture2D? Tex(string rel, string? materialOverride = null)
         {
+            // 앞 두 변은 작은 화면에서도 거친 석재가 읽히도록 전용 색상 질감을 쓴다. 파일이 없으면 메시의 원래 재질로 돌아간다.
+            if (materialOverride is not null && File.Exists(Path.Combine(assetRoot, materialOverride.Replace('/', Path.DirectorySeparatorChar))))
+            {
+                rel = materialOverride;
+                overrides.Add(rel);
+            }
             if (rel.Length == 0) return null;
+            // 생성한 PNG 재질은 OwnAssets/r3d/tex/에 둔다. 없으면 방 메시가 가리킨 원본 질감을 쓴다.
+            if (rel.StartsWith("r3d/tex/", StringComparison.Ordinal))
+            {
+                var own = "own/" + Path.ChangeExtension(rel, ".png").Replace('\\', '/');
+                if (File.Exists(Path.Combine(assetRoot, own.Replace('/', Path.DirectorySeparatorChar))))
+                {
+                    rel = own;
+                    overrides.Add(own);
+                }
+            }
             if (cache.TryGetValue(rel, out var t)) return t;
             var full = Path.Combine(assetRoot, rel.Replace('/', Path.DirectorySeparatorChar));
             t = File.Exists(full) ? LoadMipmapped(device, full) : null;
@@ -76,44 +136,105 @@ public sealed class RoomMesh : IDisposable
             cache[rel] = t;
             return t;
         }
+        void Upload(string name, Texture2D? diffuse, Texture2D? normal, XnaVector4 color, RoomVertex[] verts, int[] idx)
+        {
+            if (verts.Length == 0 || idx.Length < 3) return;
+            // 매달린 물체를 바닥부터 찬 벽으로 해석하면 아래 촛불까지 차단된다. 천장 그림자는 VolumeLight에서 투영한다.
+            if (name is not ("runner" or "pall" or "emblem" or "vault") && !(floor == 2 && name is ("effigy" or "ormolu" or "links")))
+                CollectRaised(verts, idx, raised);
+            var vb = new VertexBuffer(device, RoomVertex.Declaration, verts.Length, BufferUsage.WriteOnly);
+            vb.SetData(verts);
+            var ib = new IndexBuffer(device, IndexElementSize.ThirtyTwoBits, idx.Length, BufferUsage.WriteOnly);
+            ib.SetData(idx);
+            parts.Add(new Part(name, diffuse, normal, color, vb, ib, idx.Length / 3));
+        }
         for (var m = 0; m < count; m++)
         {
             var name = Str(r);
-            var diffuse = Tex(Str(r));
-            var normal = Tex(Str(r));
+            var diffuse = Tex(Str(r), name == "front" ? "own/r3d/tex/front_wall_stone/diff.png" : FloorTexture(name, floor, "diff"));
+            var normal = Tex(Str(r), FloorTexture(name, floor, "nor"));
             var color = new XnaVector4(r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
             r.ReadSingle();   // 거칠기(시험판은 쓰지 않음)
             var nv = r.ReadInt32();
             var ni = r.ReadInt32();
             // 정점(float 12 = RoomVertex 48바이트, 작은 끝)·인덱스를 한 번에 읽는다 — float 하나씩 읽으면 큰 방(정점 수십만)에서 수 초 걸렸음
-            var verts = MemoryMarshal.Cast<byte, RoomVertex>(r.ReadBytes(nv * Marshal.SizeOf<RoomVertex>())).ToArray();
-            var idx = MemoryMarshal.Cast<byte, int>(r.ReadBytes(ni * sizeof(int))).ToArray();
-            if (verts.Length != nv || idx.Length != ni) throw new InvalidDataException($"방 메시가 잘렸다: {path}");
-            if (nv == 0 || ni < 3) continue;
-            var vb = new VertexBuffer(device, RoomVertex.Declaration, nv, BufferUsage.WriteOnly);
-            vb.SetData(verts);
-            var ib = new IndexBuffer(device, IndexElementSize.ThirtyTwoBits, ni, BufferUsage.WriteOnly);
-            ib.SetData(idx);
-            parts.Add(new Part(name, diffuse, normal, color, vb, ib, ni / 3));
+            if (nv < 0 || ni < 0 || nv * 48L + ni * 4L > r.BaseStream.Length - r.BaseStream.Position)
+                throw new InvalidDataException($"방 메시가 잘렸다: {path}");
+            var (verts, idx) = carvings.ReadPart(r.BaseStream, name, nv, ni);
+            if (name == "floor" && overrides.Contains(FloorTexture(name, floor, "diff") ?? ""))
+                for (var i = 0; i < verts.Length; i++)
+                    verts[i] = new RoomVertex(verts[i].Pos, verts[i].Normal, verts[i].Tangent, verts[i].Uv * FloorScale[floor]);
+            Upload(name, diffuse, normal, color, verts, idx);
         }
-        return new RoomMesh(parts, owned, ReadTorches(Path.Combine(Path.GetDirectoryName(path) ?? "", "torches.json")));
+        foreach (var (name, texture, color, normal) in RoomCarvings.Finishes)
+        {
+            var (verts, idx) = carvings.ReadPart(Stream.Null, name, 0, 0);
+            if (idx.Length == 0) continue;
+            var pathBase = $"own/r3d/tex/{texture}/";
+            Upload(name, Tex(pathBase + "diff.png"), normal ? Tex(pathBase + "nor.png") : null, color, verts, idx);
+        }
+        var cells = 1;
+        foreach (var v in raised) cells = Math.Max(cells, (int)MathF.Ceiling(MathF.Max(v.X, -v.Y) + 0.5f));
+        cells = Math.Min(cells, MaxHeightCells);
+        var heights = raised.Count > 0 ? RoomHeightMap.Build(device, raised, cells) : null;
+        if (heights is not null) owned.Add(heights);
+        return new RoomMesh(parts, owned, ReadTorches(Path.Combine(Path.GetDirectoryName(path) ?? "", "torches.json")), overrides.Count)
+        {
+            Heights = heights,
+            Floor = floor,
+            HeightCells = cells,
+        };
     }
 
-    private static List<XnaVector3> ReadTorches(string file)
+    /// <summary>층마다 다른 바닥 돌. 1층은 방 메시의 석판 그대로, 2층 자갈돌·3층 바둑판 대리석·4층 조각난 점판암. 파일이 없으면 원래 석판으로 돌아간다.</summary>
+    private static string? FloorTexture(string part, int floor, string map)
+        => part == "floor" && floor is >= 2 and <= 4 ? $"own/r3d/tex/floor_{floor}/{map}.png" : null;
+
+    /// <summary>층 바닥 그림의 배율(작을수록 돌이 크다).</summary>
+    private static readonly float[] FloorScale = [1f, 1f, 0.52f, 0.86f, 0.72f];
+
+    /// <summary>높이 지도 한 변 칸 수 상한(엇나간 정점 하나로 텍스처가 커지지 않게).</summary>
+    private const int MaxHeightCells = 128;
+
+    /// <summary>바닥 위(<see cref="RoomHeightMap.FloorZ"/> 넘게 솟은) 삼각형을 모은다(높이 지도).</summary>
+    private static void CollectRaised(RoomVertex[] verts, int[] idx, List<XnaVector3> into)
+    {
+        for (var t = 0; t + 2 < idx.Length; t += 3)
+        {
+            var a = verts[idx[t]].Pos;
+            var b = verts[idx[t + 1]].Pos;
+            var c = verts[idx[t + 2]].Pos;
+            if (MathF.Max(a.Z, MathF.Max(b.Z, c.Z)) <= RoomHeightMap.FloorZ) continue;
+            into.Add(a);
+            into.Add(b);
+            into.Add(c);
+        }
+    }
+
+    private static (List<XnaVector3> Torches, List<WallLeak> Leaks, List<XnaVector3> Candles) ReadTorches(string file)
     {
         var list = new List<XnaVector3>();
-        if (!File.Exists(file)) return list;
+        var leaks = new List<WallLeak>();
+        var candles = new List<XnaVector3>();
+        if (!File.Exists(file)) return (list, leaks, candles);
         using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(file));
-        if (!doc.RootElement.TryGetProperty("torches", out var arr)) return list;
-        foreach (var t in arr.EnumerateArray())
-            list.Add(new XnaVector3(t[0].GetSingle(), t[1].GetSingle(), t[2].GetSingle()));
-        return list;
+        if (doc.RootElement.TryGetProperty("torches", out var arr))
+            foreach (var t in arr.EnumerateArray())
+                list.Add(new XnaVector3(t[0].GetSingle(), t[1].GetSingle(), t[2].GetSingle()));
+        // [Tx, Ty, 높이, 폭, 높이 폭, 벽 방향(0 = Ty 따라, 1 = Tx 따라), 종류(0 틈·1 창)] — export_room.py
+        if (doc.RootElement.TryGetProperty("leaks", out var la))
+            foreach (var l in la.EnumerateArray())
+                leaks.Add(new WallLeak(new XnaVector3(l[0].GetSingle(), l[1].GetSingle(), l[2].GetSingle()), l[3].GetSingle(), l[4].GetSingle(), l[5].GetInt32() == 1, l[6].GetInt32() == 1));
+        if (doc.RootElement.TryGetProperty("candles", out var ca))
+            foreach (var c in ca.EnumerateArray())
+                candles.Add(new XnaVector3(c[0].GetSingle(), c[1].GetSingle(), c[2].GetSingle()));
+        return (list, leaks, candles);
     }
 
     private static string Str(BinaryReader r) => Encoding.UTF8.GetString(r.ReadBytes(r.ReadInt32()));
 
-    /// <summary>이미지 + 상자 필터 밉맵(불투명 질감).</summary>
-    private static Texture2D LoadMipmapped(GraphicsDevice device, string full)
+    /// <summary>이미지 + 상자 필터 밉맵. 투명 그림도 미리 곱한 알파로 평균한다.</summary>
+    internal static Texture2D LoadMipmapped(GraphicsDevice device, string full)
     {
         using var s = File.OpenRead(full);
         using var src = Texture2D.FromStream(device, s);
@@ -121,6 +242,11 @@ public sealed class RoomMesh : IDisposable
         var h = src.Height;
         var data = new Color[w * h];
         src.GetData(data);
+        return WithMips(device, data, w, h);
+    }
+
+    internal static Texture2D WithMips(GraphicsDevice device, Color[] data, int w, int h)
+    {
         var tex = new Texture2D(device, w, h, true, SurfaceFormat.Color);
         tex.SetData(0, null, data, 0, data.Length);
         for (var level = 1; level < tex.LevelCount; level++)
@@ -161,7 +287,35 @@ public sealed class RoomMeshRenderer : IDisposable
 {
     /// <summary>질감 법선 세기(시험판 첫 값).</summary>
     public const float NormalStrength = 1.2f;
+    /// <summary>
+    /// 바닥 입체감(패럴랙스, 2026-11-29 사용자 "돌바닥 틈과 요철이 실제로 파인 것처럼"): 가장 깊은 틈의 UV 밀림(질감 UV 단위)과
+    /// 색 질감 밝기 → 높이 범위(돌바닥 밝기 5%·50% 백분위 0.35·0.45 둘레 — 이 아래는 틈 바닥, 위는 돌 윗면).
+    /// 0.03 은 틈 가장자리가 들쭉날쭉해 조금 줄임(과장 0.12 로 돌 옆면이 카메라 쪽에 드러나는 것 — 시선 부호 — 을 확인).
+    /// </summary>
+    public const float ParallaxScale = 0.025f, ParallaxLow = 0.33f, ParallaxHigh = 0.47f;
+
+    /// <summary>
+    /// 재질별 거칠기 맵. XY는 홈과 닳은 면의 GGX 거칠기, ZW는 원본 색 질감에서 두 면을 나누는 밝기 범위다.
+    /// 같은 돌 질감을 쓰는 벽·몰딩·금속 장식도 광택이 다르다. 왕실 직물은 어두운 천보다 밝은 금실만 빛난다.
+    /// </summary>
+    private static XnaVector4 Roughness(string part) => part switch
+    {
+        "iron" or "links" => new(0.59f, 0.28f, 0.20f, 0.32f),
+        "gilt" or "ormolu" => new(0.46f, 0.27f, 0.39f, 0.58f),
+        "briar" => new(.42f, .21f, .25f, .61f),
+        "effigy" => new(.82f, .57f, .31f, .60f),
+        "floor" => new(0.83f, 0.65f, 0.36f, 0.51f),
+        "trim" or "grave_slab" => new(0.76f, 0.47f, 0.32f, 0.59f),
+        "rubble" => new(0.88f, 0.66f, 0.32f, 0.59f),
+        "bone" or "bone_stack" or "bone_pile" or "front_bones" or "loose_bones" => new(0.80f, 0.52f, 0.22f, 0.59f),
+        "wall" or "front" or "ledge" or "vault" => new(0.84f, 0.65f, 0.33f, 0.58f),
+        "wood" => new(0.84f, 0.70f, 0.20f, 0.38f),
+        "wax" => new(0.72f, 0.42f, 0.43f, 0.64f),
+        "royal_seal" or "front_seal" or "royal_velvet" or "front_velvet" or "pall" or "emblem" or "runner" => new(0.85f, 0.37f, 0.25f, 0.56f),
+        _ => new(0.85f, 0.85f, 0f, 1f),
+    };
     private readonly Effect _fx;
+    private Texture2D? _floorWear;
 
     private RoomMeshRenderer(Effect fx) => _fx = fx;
 
@@ -193,6 +347,37 @@ public sealed class RoomMeshRenderer : IDisposable
     public enum Pass { Color, Ground, Normal }
 
     /// <summary>
+    /// 앞 두 변 허리 높이 벽 재질(<c>tools/Room3D</c> 의 <c>front</c>): 보이는 면(카메라 쪽 바깥 면)이 방 안 빛을 등져 보통 법선 빛으로는 새까만 덩어리였다.
+    /// 2026-11-29 에는 법선 없음(알파 0)으로 적어 바닥처럼 거리로만 비췄는데, 그러면 돌 윗면·옆면 구별과 주변광 가림이 없어 판처럼 보였다(2026-12-03 사용자 "위쪽 벽처럼 돌 사이사이 음영").
+    /// 이제 법선을 길이 <see cref="FrontNormalLength"/> 로 적어 표시한다 — <c>LightAdd.fx</c> 가 감싸는 빛(등진 면도 어느 정도 밝게)으로 비추고, 주변광 가림은 보통 벽처럼 받는다.
+    /// </summary>
+    public const string FrontPart = "front";
+    /// <summary>앞벽 표시 법선 길이(보통 1, 유닛 0.5 — 8비트 버퍼에서도 셋이 갈린다).</summary>
+    public const float FrontNormalLength = 0.75f;
+    public float SurfaceTime { get; set; }
+    private readonly XnaVector3[] _braziers = new XnaVector3[6];
+    private Texture2D? _royalVeins;
+    private float _writhe;
+
+    internal void SetRoyalHall(RoomMesh mesh, RoyalHall? hall)
+    {
+        if (hall is not null) _royalVeins ??= RoyalVeins.Create(_fx.GraphicsDevice);
+        _fx.Parameters["Rupture"].SetValue(new Microsoft.Xna.Framework.Vector2(hall?.PhaseAge ?? -1f, hall?.Growth ?? 0f));
+        _fx.Parameters["Veins"].SetValue(_royalVeins ?? mesh.FlakedStone);
+        // 뿌리는 평소 느리게 뒤척이다가 왕의 촉수가 돋으면 함께 날뛰고, 왕이 죽으면 멎는다.
+        _writhe = .029f * MathF.Exp(-MathF.Max(0f, hall?.PhaseAge ?? 0f)) + .066f * (hall?.Growth ?? 0f);
+        var n = 0;
+        foreach (var tip in mesh.Torches)
+        {
+            if (!RoyalHall.IsBrazier(tip)) continue;
+            _braziers[n++] = new XnaVector3(tip.X, tip.Y, hall?.Flame(tip) ?? 1f);
+            if (n == _braziers.Length) break;
+        }
+        Array.Clear(_braziers, n, _braziers.Length - n);
+        if (n > 0) _fx.Parameters["Braziers"]?.SetValue(_braziers);
+    }
+
+    /// <summary>
     /// 가림 걷기(2026-11-24 "주인공을 가리는 벽 반투명"): 주인공 발(월드 px). 있으면 그보다 앞에 선 벽·기둥의 몸 둘레를 격자 무늬로 걸러 낸다(세 패스 같은 무늬).
     /// 프레임마다 그리기 전에 <see cref="SetCutaway"/> 로 넣는다.
     /// </summary>
@@ -208,17 +393,22 @@ public sealed class RoomMeshRenderer : IDisposable
         _cutPx = new XnaVector3(camera.X, camera.Y, scale);
     }
 
-    public void Draw(GraphicsDevice device, RoomMesh mesh, Pass pass, Matrix toClip, IsoMath iso, float cameraY)
+    public void Draw(GraphicsDevice device, RoomMesh mesh, Pass pass, Matrix toClip, IsoMath iso, float cameraY, float sealRed = 0f)
     {
         var p = _fx.Parameters;
         p["ToClip"]?.SetValue(toClip);
         p["IsoN"]?.SetValue((float)iso.N);
         p["IsoH16"]?.SetValue(iso.H + 16f);
         p["CameraY"]?.SetValue(cameraY);
+        p["FloorIndex"]?.SetValue((float)mesh.Floor);
+        p["SurfaceTime"]?.SetValue(SurfaceTime);
+        p["WearTexture"]?.SetValue(_floorWear ??= FloorWear.Create(device));
+        p["FlakeTexture"]?.SetValue(mesh.FlakedStone ?? _floorWear);
         p["NormalStrength"]?.SetValue(NormalStrength);
+        p["ParallaxRange"]?.SetValue(new Microsoft.Xna.Framework.Vector2(ParallaxLow, ParallaxHigh));
         p["CutPos"]?.SetValue(_cutFoot is { } cf ? new XnaVector3(cf.X, cf.Y, 1f) : XnaVector3.Zero);
         p["CutPx"]?.SetValue(_cutPx);
-        _fx.CurrentTechnique = _fx.Techniques[pass.ToString()];
+        var technique = _fx.Techniques[pass.ToString()];
         device.BlendState = BlendState.Opaque;
         device.DepthStencilState = DepthStencilState.Default;
         device.RasterizerState = RasterizerState.CullNone;
@@ -226,7 +416,37 @@ public sealed class RoomMeshRenderer : IDisposable
         device.SamplerStates[1] = SamplerState.AnisotropicWrap;
         foreach (var part in mesh.Parts)
         {
+            // 융단과 상감의 무늬는 평평하고 바닥 두개골의 눈은 이미 파여 있다. 색으로 높이를 다시 추정하지 않는다.
+            p["ParallaxScale"]?.SetValue(part.Name is "royal_velvet" or "royal_seal" or "front_velvet" or "front_seal" or "loose_bones" or "pall" or "emblem" or "runner" or "mourner" ? 0f : ParallaxScale);
+            p["Swing"]?.SetValue(mesh.Floor == 2 && part.Name is ("effigy" or "ormolu" or "links") ? 1f : 0f);
+            p["Writhe"]?.SetValue(part.Name == "briar" ? _writhe : 0f);
+            // 앞벽 선반과 왕실 깃발도 방 안 횃불을 등진다.
+            p["NormalLength"]?.SetValue(part.Name is FrontPart or "front_bones" or "front_velvet" or "front_seal" ? FrontNormalLength : 1f);
+            p["Roughness"]?.SetValue(Roughness(part.Name));
+            p["Wet"]?.SetValue(part.Name == "floor" ? 1f : 0f);
+            p["Rubble"]?.SetValue(part.Name == "rubble" && mesh.FlakedStone is not null ? 1f : 0f);
+            var weather = part.Name switch
+            {
+                "wall" or "front" or "trim" or "ledge" or "rubble" => 1f,
+                "iron" or "links" => 2f,
+                "coals" => 3f,
+                "vault" => 4f,
+                "mourner" => 5f,
+                "effigy" => 6f,
+                "gilt" when mesh.IsRoyal => 7f,
+                "ormolu" when mesh.Floor is 2 or 3 => 7f,
+                "pall" or "runner" or "royal_velvet" or "front_velvet" => 8f,
+                "emblem" or "royal_seal" or "front_seal" => 9f,
+                _ => 0f
+            };
+            p["Weather"]?.SetValue(weather);
+            _fx.CurrentTechnique = pass == Pass.Color && weather >= 6f ? _fx.Techniques["Relic"] : technique;
             p["MatColor"]?.SetValue(part.Color);
+            if (pass == Pass.Color)
+            {
+                p["SealRed"]?.SetValue(part.Name is "royal_seal" or "front_seal" ? sealRed : 0f);
+                p["SealRim"]?.SetValue(mesh.IsRoyal && part.Name == "trim" ? 1f : 0f);
+            }
             p["HasDiffuse"]?.SetValue(part.Diffuse is null ? 0f : 1f);
             p["HasNormal"]?.SetValue(part.Normal is null ? 0f : 1f);
             if (part.Diffuse is not null) p["DiffuseTexture"]?.SetValue(part.Diffuse);
@@ -241,5 +461,10 @@ public sealed class RoomMeshRenderer : IDisposable
         }
     }
 
-    public void Dispose() => _fx.Dispose();
+    public void Dispose()
+    {
+        _floorWear?.Dispose();
+        _royalVeins?.Dispose();
+        _fx.Dispose();
+    }
 }

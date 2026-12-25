@@ -1,0 +1,39 @@
+{
+  "albedo": {
+    "generator": "built-in imagegen",
+    "source": "C:\\Users\\plast\\.codex\\generated_images\\01a2035e-2d3f-7b13-998a-1c09d0599ec6\\exec-eee18696-c849-472c-ab17-b37b776a5e9d.png",
+    "prompt": "Use case: stylized-concept\nAsset type: production tileable base-color/albedo texture for a real-time 3D dark fantasy ossuary game.\nPrimary request: A flat wall face of an underground ossuary, densely stacked human bones seen straight-on: tightly packed rows of long-bone ends (round knobby femur and humerus heads) with occasional rows of skulls facing outward, all fitted together like masonry. Old dry bone, ivory to yellowed gray-brown, dusty, some chipped and cracked, dark gaps between bones. Rows roughly horizontal with natural irregularity, consistent physical scale (a skull about 1/10 of the swatch width). No blood, no gore, no flesh, no symbols, no candles, no stone frame.\nOutput: a single square 2048x2048 texture swatch filling the ENTIRE canvas, no margins, no labels, no text or watermark. This is a real material texture asset, NOT a room rendering, NOT an illustration in perspective. Flat orthographic material scan. Seamlessly periodic in BOTH axes: left/right and top/bottom edges must join naturally, with features continuing across borders. Avoid any compositional center, large unique stain, border, vignette, frame or bright hotspot. Neutral even cross-polarized diffuse capture: NO directional lighting, cast shadows, contact shadow gradients, specular reflections, baked ambient occlusion or tone-mapping. All lighting is added by the game. Detailed natural grain without oversharpened white edges. Desaturated realistic dark-fantasy palette with readable midtones.",
+    "request": "src/DiabloDefenceRemastered/OwnAssets/r3d/ossuary-texture-requests.md"
+  },
+  "normal": {
+    "generator": "built-in imagegen",
+    "source": "C:\\Users\\plast\\.codex\\generated_images\\01a2035e-2d3f-7b13-998a-1c09d0599ec6\\exec-2f048b66-e57e-44a8-be89-3e78ebd57328.png",
+    "prompt": "Use case: precise-object-edit\nAsset type: a tangent-space OpenGL RGB normal map paired with the provided albedo image for a real-time 3D material.\nImage 1 is the exact UV-aligned source albedo. Convert only its surface relief into a technical RGB tangent-space normal map. Preserve ALL features at the same image coordinates and SAME 1254x1254 square framing.\nMaterial: rounded bone ends and domed skulls bulging out, deep dark gaps between bones\nThe result must be a REAL normal texture: flat areas RGB(128,128,255); red encodes local +X slope; GREEN UP/OpenGL +Y; blue remains predominantly bright (roughly 230-255), and vectors are normalized. Uniform flat surfaces are neutral lavender-blue. Do NOT produce a blue-tinted photograph. Remove every albedo color and every illumination/shadow/specular component. Normal vectors represent GEOMETRY only, never light direction. Keep restrained microrelief for the game's existing normal strength 1.2. No dramatic inflated shapes or noisy neon rainbow. Tileable seamless wrap on both axes, preserving exact edge layout of Image 1. Entire canvas filled; no text, label, borders, legend, checkerboard, vignette, transparency, or scene. Output ONLY the normal map.",
+    "reference": "raw/bone_stack-diff.png"
+  },
+  "normal_restraint_edit": {
+    "generator": "built-in imagegen",
+    "source": "C:\\Users\\plast\\.codex\\generated_images\\01a2035e-2d3f-7b13-998a-1c09d0599ec6\\exec-1753e88a-7cda-4c6a-af50-333e0d291a0a.png",
+    "prompt": "Use case: precise-object-edit. Asset type: technical RGB tangent-space OPENGL +Y normal map.\nImage1 EDIT TARGET is a normal map of bone_stack. Image2 exact UV-aligned albedo is FEATURE POSITION reference only.\nChange ONLY excessive slope/color magnitude in image1: keep everybone/fold/drip/edge at exactly samecoordinates1254x1254. Reduce all tangent normalXY slopes to about40% of current strength and RENORMALIZE the encoded vectors: decodeRGB/127.5-1, reduceXY, calculate positiveZ forunitlength, reencode. Keep red/green centered128 without globalgreen/cyan tilt. Blue at least230in98%ofpixels, mostflatinteriorsRGB128128255. Thin symmetricpink/cyan edge detail ONLY along actualsmall surfacechanges, softlydomedboneheads, verysubtlesurfacegrain. FlatregionsNEUTRALlavenderblue, no bluegray/darkpatch or purple photographicshading. Everypixel a normalizedvector, nota colored reliefillustration, no light/shadow/albedocolor. OpenGLGREEN UP, redlocal+X.\nPreserve1254squareframing,allfeaturesandedgewrapandexactregistrations. No reshape, no newdetail, no translation,crop,zoomperspective,labels,borders,legend,transparency. Output ONLY the subdued technical normalmap.",
+    "references": [
+      "raw/bone_stack-nor-rejected-strong.png",
+      "raw/bone_stack-diff.png"
+    ]
+  },
+  "technical_export": {
+    "id": "bone_stack",
+    "width": 1254,
+    "height": 1254,
+    "normal_xy_bias_removed": [
+      0.12012798872220701,
+      0.17823647568878126
+    ],
+    "normal_xy_scale": 0.7,
+    "normal_xy_cap": 0.55,
+    "normal_z": "positive sqrt(1-x*x-y*y)",
+    "normal_convention": "OpenGL +Y; green not flipped",
+    "uv_changed": false,
+    "albedo_changed": false
+  },
+  "source_request": "OwnAssets/r3d/ossuary-texture-requests.md"
+}

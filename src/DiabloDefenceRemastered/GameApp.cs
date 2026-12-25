@@ -80,7 +80,10 @@ public sealed class GameApp : Game
             Deactivated += (_, _) => flow.RequestPause();
         }
         if (_options.DevRun || _options.QuitAfter is not null || _options.Timeout is not null)
+        {
             _runner = new DevRunner(_options, _loop, log, _exitCodeAtQuit);
+            flow.Moment += _runner.OnMoment;   // --capture-on(2026-12-03)
+        }
 
         var start = _screen == StartScreen.Normal
             ? Try(() => SceneFactory.CreateStart(_app, _content), "SceneFactory.CreateStart")
@@ -148,19 +151,21 @@ public sealed class GameApp : Game
         if (_runner?.QuitRequested is { } code) Quit(code);
     }
 
-    /// <summary>전체 화면·해상도 적용(설정 창·F11). 창 모드에서 크기가 바뀌면 모니터 가운데로 옮긴다.</summary>
+    /// <summary>전체 화면·해상도·수직 동기화·프레임 제한 적용(설정 창·F11). 창 모드에서 크기가 바뀌면 모니터 가운데로 옮긴다.</summary>
     private void SetWindow(GameSettings s)
     {
+        WindowControl.ApplyFrameLimit(this, s.FrameLimit);
         var size = WindowControl.WindowSize(s);
         var resized = _graphics.PreferredBackBufferWidth != size.X || _graphics.PreferredBackBufferHeight != size.Y;
-        if (_graphics.IsFullScreen == s.Fullscreen && !resized) return;
+        if (_graphics.IsFullScreen == s.Fullscreen && !resized && _graphics.SynchronizeWithVerticalRetrace == s.Vsync) return;
+        _graphics.SynchronizeWithVerticalRetrace = s.Vsync;
         _graphics.IsFullScreen = s.Fullscreen;
         _graphics.PreferredBackBufferWidth = size.X;
         _graphics.PreferredBackBufferHeight = size.Y;
         _graphics.ApplyChanges();
         if (!s.Fullscreen && resized && WindowControl.Display is { } d)
             Window.Position = new Point(Math.Max(0, (d.X - size.X) / 2), Math.Max(0, (d.Y - size.Y) / 2));
-        _app.Log.Info($"WINDOW size={size.X}x{size.Y} fullscreen={(s.Fullscreen ? 1 : 0)}");
+        _app.Log.Info($"WINDOW size={size.X}x{size.Y} fullscreen={(s.Fullscreen ? 1 : 0)} vsync={(s.Vsync ? 1 : 0)} fps_limit={s.FrameLimit}");
     }
 
     private void Quit(int code)

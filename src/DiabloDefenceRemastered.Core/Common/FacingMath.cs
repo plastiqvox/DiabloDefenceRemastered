@@ -31,7 +31,7 @@ public static class FacingMath
 
     /// <summary>
     /// 땅 기준 속도 <c>|(vx, IsoYScale·vy)|</c>(px/s, 4.1). 원작 걷기 그림은 땅 위 걸음이라 화면 세로 v 는 땅에서 2v 다.
-    /// 걷기 재생 배율은 이것 한 곳으로 센다(<see cref="AnimClock.WalkRate"/>) — 화면 속도(<c>vel.Length()</c>)를 쓰면 세로 걷기에서 발이 미끄러진다.
+    /// 등각 거리 환산용이며 보행 재생 배율에는 쓰지 않는다. 보행은 실제 화면 이동 속도를 사용한다.
     /// </summary>
     public static float GroundSpeed(Vector2 vel) => new Vector2(vel.X, vel.Y * IsoYScale).Length();
 

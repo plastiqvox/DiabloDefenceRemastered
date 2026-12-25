@@ -51,7 +51,8 @@ public sealed class SceneStack
         {
             var start = _scenes.Count - 1;
             while (start > 0 && _scenes[start].DrawsBelow) start--;
-            for (var i = start; i < _scenes.Count; i++) _scenes[i].Draw(rc, alpha);
+            for (var i = start; i < _scenes.Count; i++)
+                _scenes[i].Draw(rc, alpha);
         }
         finally { EndIteration(); }
     }

@@ -120,9 +120,19 @@ public sealed class MenuList
             var item = _items[i];
             var r = ItemRect(i);
             var size = c.MeasureText(item.Label, TextSize);
-            var pos = new Vector2(CenterX - size.X / 2, r.Y0);
+            var pos = r.Center - size / 2f;
             var color = !item.Enabled ? Theme.Grey : i == Focus ? Theme.Focus : Theme.Text;
-            if (i == Focus && item.Enabled) c.Fill(new RectF(r.X0, r.Y0, r.X1, r.Y1), Theme.DarkRed, 0.35f * alpha);
+            if (i == Focus && item.Enabled)
+            {
+                c.Fill(r, Theme.DarkRed, 0.32f * alpha);
+                Ui.Rule(c, r.X0, r.X1, r.Y0, Theme.Brass, alpha);
+                Ui.Rule(c, r.X0, r.X1, r.Y1, Theme.Brass, alpha);
+                if (size.X < r.Width - 32f)
+                {
+                    Ui.Stud(c, r.X0 + 9, r.Center.Y, Theme.Focus, alpha);
+                    Ui.Stud(c, r.X1 - 9, r.Center.Y, Theme.Focus, alpha);
+                }
+            }
             c.Text(item.Label, pos, TextSize, color, alpha);
         }
     }
@@ -151,8 +161,39 @@ public static class Ui
     /// <summary>테두리 있는 판.</summary>
     public static void Panel(UiCanvas c, RectF r, float alpha = 0.92f)
     {
-        c.Fill(new RectF(r.X0 - 2, r.Y0 - 2, r.X1 + 2, r.Y1 + 2), Theme.PanelEdge, alpha);
-        c.Fill(r, Theme.Panel, alpha);
+        c.Fill(new RectF(r.X0 - 3, r.Y0 - 1, r.X1 + 3, r.Y1 + 5), Theme.Black, alpha * 0.62f);
+        UiRelief.Panel(c, r.Inflate(2), alpha);
+    }
+
+    // 끝이 어두워지는 금속 선과 마름모 못. 좁은 시간 표시와 큰 선택창이 같은 장식을 쓴다.
+    internal static void Rule(UiCanvas c, float left, float right, float y, Rgb tint, float alpha = 1f)
+    {
+        var w = (right - left) * 0.18f;
+        c.Fill(new RectF(left, y, right, y + 1), tint, alpha * 0.35f);
+        c.Fill(new RectF(left + w, y, right - w, y + 1), tint, alpha * 0.62f);
+    }
+
+    internal static void Stud(UiCanvas c, float x, float y, Rgb tint, float alpha = 1f)
+    {
+        for (var i = -3; i <= 3; i++)
+        {
+            var half = 3.5f - Math.Abs(i);
+            c.Fill(new RectF(x - half, y + i, x + half, y + i + 1), tint, alpha * (i <= 0 ? 1f : 0.56f));
+        }
+    }
+
+    public static void CardFrame(UiCanvas c, RectF r, Rgb band, bool focused, float alpha = 1f)
+    {
+        Panel(c, r);
+        var x = r.Center.X;
+        c.Fill(new RectF(r.X0 + 10, r.Y0 + 2, r.X1 - 10, r.Y0 + 5), band, 0.70f * alpha);
+        Rule(c, r.X0 + 10, r.X1 - 10, r.Y0 + 2, band, alpha);
+        if (!focused) return;
+        Outline(c, r.Inflate(2), Theme.Brass, alpha);
+        c.Fill(new RectF(r.X0 + 4, r.Y0 + 5, r.X1 - 4, r.Y0 + 33), Theme.Brass, 0.065f * alpha);
+        Rule(c, r.X0 + 2, r.X1 - 2, r.Y0 - 2, Theme.Focus, alpha);
+        Stud(c, x, r.Y0 - 2, Theme.Focus, alpha);
+        Stud(c, x, r.Y1 + 1, Theme.Focus, alpha);
     }
 
     /// <summary>가운데 맞춘 글자(<paramref name="y"/> = 글자 위).</summary>
@@ -170,10 +211,73 @@ public static class Ui
         c.Fill(new RectF(r.X0, r.Y0 + 2, r.X1, r.Y1 + 2), Theme.Black, 0.55f * alpha);
         c.Fill(r, new Rgb(36, 30, 24), 0.95f * alpha);
         c.Fill(new RectF(r.X0 + 1, r.Y0 + 1, r.X1 - 1, r.Y0 + 2), new Rgb(130, 108, 72), alpha);
-        Outline(c, r, Theme.Gold, alpha);
+        Outline(c, r, Theme.Brass, alpha);
         var size = r.Height * 0.7f;
         var s = c.MeasureText(key, size);
         c.Text(key, new Vector2(r.Center.X - s.X / 2, r.Center.Y - s.Y / 2), size, Theme.Text, alpha);
+    }
+
+    /// <summary>
+    /// 키 안내 글(2026-11-28 UI 리뷰 "키 표시가 대괄호·키캡·화살표 셋으로 갈림"): 글 안의 <c>[키]</c> 를 키캡(<see cref="Keycap"/>)으로 그리고 나머지는 글자로 —
+    /// 문구는 그대로 <c>"[R] 다시 뽑기 (3)"</c> 꼴로 쓰면 된다. <paramref name="x"/> = 왼쪽 끝, <paramref name="y"/> = 글자 위. 그린 너비를 돌려준다.
+    /// </summary>
+    public static float Hint(UiCanvas c, string text, float x, float y, float size, Rgb color, float alpha = 1f, bool draw = true)
+    {
+        var cap = size + 4f;
+        var start = x;
+        var i = 0;
+        while (i < text.Length)
+        {
+            var open = text.IndexOf('[', i);
+            var close = open >= 0 ? text.IndexOf(']', open + 1) : -1;
+            var plainEnd = close > open + 1 ? open : text.Length;
+            if (plainEnd > i)
+            {
+                var plain = text[i..plainEnd];
+                if (draw) c.Text(plain, new Vector2(x, y), size, color, alpha);
+                x += c.MeasureText(plain, size).X;
+            }
+            if (plainEnd == text.Length) break;
+            var key = text[(open + 1)..close];
+            var w = MathF.Max(cap, c.MeasureText(key, cap * 0.7f).X + 8f);
+            var top = y + (c.MeasureText("가", size).Y - cap) * 0.5f;
+            if (draw) Keycap(c, new RectF(x, top, x + w, top + cap), key, alpha);
+            x += w;
+            i = close + 1;
+        }
+        return x - start;
+    }
+
+    /// <summary>가운데 맞춘 키 안내 글(<see cref="Hint"/>).</summary>
+    public static void HintCentered(UiCanvas c, string text, float centerX, float y, float size, Rgb color, float alpha = 1f)
+    {
+        var w = Hint(c, text, 0f, y, size, color, alpha, draw: false);
+        Hint(c, text, centerX - w / 2, y, size, color, alpha);
+    }
+
+    /// <summary>
+    /// 글을 <paramref name="width"/> 안에 들게 줄을 나눈다(띄어쓰기 단위, 한 낱말이 넘치면 글자 단위). 카드 설명 줄처럼 길이가 정해지지 않은 글에.
+    /// </summary>
+    public static List<string> Wrap(UiCanvas c, string text, float size, float width)
+    {
+        var lines = new List<string>(2);
+        var line = "";
+        foreach (var word in text.Split(' '))
+        {
+            var next = line.Length == 0 ? word : line + " " + word;
+            if (c.MeasureText(next, size).X <= width) { line = next; continue; }
+            if (line.Length > 0) lines.Add(line);
+            line = word;
+            while (line.Length > 1 && c.MeasureText(line, size).X > width)
+            {
+                var cut = line.Length - 1;
+                while (cut > 1 && c.MeasureText(line[..cut], size).X > width) cut--;
+                lines.Add(line[..cut]);
+                line = line[cut..];
+            }
+        }
+        if (line.Length > 0) lines.Add(line);
+        return lines;
     }
 
     /// <summary>오른쪽 맞춘 글자.</summary>
@@ -216,5 +320,45 @@ public static class Ui
         c.Fill(new RectF(r.X0, r.Y1 - w, r.X1, r.Y1), color, alpha);
         c.Fill(new RectF(r.X0, r.Y0, r.X0 + w, r.Y1), color, alpha);
         c.Fill(new RectF(r.X1 - w, r.Y0, r.X1, r.Y1), color, alpha);
+    }
+
+    /// <summary>
+    /// 남은 만큼만 둘린 테: 12시부터 시계 방향으로 지워진다(칸의 쿨 덮개가 걷히는 방향과 같음). 어두운 가장자리(<paramref name="edge"/>) 안에 밝은 심, 지워지는 끝은 <paramref name="tip"/> 색으로 달아오른다.
+    /// </summary>
+    public static void OutlineLeft(UiCanvas c, RectF r, float left, Rgb color, Rgb edge, Rgb tip, float w)
+    {
+        if (left <= 0f) return;
+        var h = w * 0.5f;
+        var total = 2f * (r.Width + r.Height - 2f * w);
+        var start = (1f - MathF.Min(left, 1f)) * total;
+        Trace(c, r, h, start, total, w * 2f, color, 0.14f);   // 은은한 번짐
+        Trace(c, r, h, start, total, w, edge, 1f);
+        Trace(c, r, h, start, total, w * 0.5f, color, 1f);
+        if (left >= 1f) return;
+        const int steps = 6;
+        for (var i = steps - 1; i >= 0; i--)
+        {
+            var k = i / (float)steps;
+            Trace(c, r, h, start + i * 1.5f, MathF.Min(total, start + (i + 1) * 1.5f), w * (0.9f - 0.4f * k), tip, 1f - k);
+        }
+    }
+
+    /// <summary>테 가운데를 따라 12시에서 시계 방향으로 잰 거리 <paramref name="from"/>~<paramref name="to"/> 구간을 두께 <paramref name="w"/> 로 칠한다.</summary>
+    private static void Trace(UiCanvas c, RectF r, float inset, float from, float to, float w, Rgb color, float alpha)
+    {
+        var (x0, y0, x1, y1, mid) = (r.X0 + inset, r.Y0 + inset, r.X1 - inset, r.Y1 - inset, r.Center.X);
+        ReadOnlySpan<Vector2> path = [new(mid, y0), new(x1, y0), new(x1, y1), new(x0, y1), new(x0, y0), new(mid, y0)];
+        var h = w * 0.5f;
+        var walked = 0f;
+        for (var i = 0; i < path.Length - 1; i++)
+        {
+            var length = Vector2.Distance(path[i], path[i + 1]);
+            var (s, e) = (MathF.Max(from - walked, 0f), MathF.Min(to - walked, length));
+            walked += length;
+            if (length <= 0f || s >= e) continue;
+            var (a, b) = (Vector2.Lerp(path[i], path[i + 1], s / length), Vector2.Lerp(path[i], path[i + 1], e / length));
+            var (min, max) = (Vector2.Min(a, b), Vector2.Max(a, b));
+            c.Fill(new RectF(min.X - h, min.Y - h, max.X + h, max.Y + h), color, alpha);
+        }
     }
 }

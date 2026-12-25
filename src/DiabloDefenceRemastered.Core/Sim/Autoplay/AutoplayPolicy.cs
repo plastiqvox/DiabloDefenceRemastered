@@ -1,3 +1,8 @@
+using DiabloDefenceRemastered.Core.Art;
+using DiabloDefenceRemastered.Core.Geometry;
+using DiabloDefenceRemastered.Core.Sim.Enemies;
+using DiabloDefenceRemastered.Core.Sim.Enemies.Parts;
+using DiabloDefenceRemastered.Core.Sim.Projectiles;
 using DiabloDefenceRemastered.Core.Sim.Heroes;
 
 namespace DiabloDefenceRemastered.Core.Sim.Autoplay;
@@ -33,10 +38,10 @@ public readonly record struct RewardStall(int Act, int Room, RoomPhase Phase, in
 /// 문 단계는 문 우선순위로 고른 문의 나가는 자리로. 문 단계가 <c>autoplay_door_skip</c> 을 넘으면 <c>Exit</c> 명령 + <see cref="DoorSkips"/>, 보상 단계가 넘으면 <see cref="RewardStalls"/>.</item>
 /// <item>방마다 판단 상태는 월드가 바뀔 때 비운다(v0.8 — 계단 저장으로 끊고 이은 판이 같게).</item>
 /// <item>보스 탄막(v0.9.4, 6.20 ⑪ — 기획 15절): 다가오는 적 탄을 피해 탄 길에 수직으로 비킴(<see cref="Dodge"/>), 보스와 180~280 을 두고 둘레를 돎(<see cref="BossOrbit"/>). 탄·보스가 없으면 0.</item>
-/// <item>순간이동(보스 묶음 B, 6.20 ㉒ — 기획 15절): <see cref="ShouldBlink"/> 이면 그 틱에 <c>Blink</c> + 이동 = 그 방향(물약 <c>Drink</c> 와 같은 길).</item>
+/// <item>회피 대시(보스 묶음 B, 6.20 ㉒ — 기획 15절): <see cref="ShouldBlink"/> 이면 그 틱에 <c>Blink</c> + 이동 = 그 방향(물약 <c>Drink</c> 와 같은 길).</item>
 /// </list>
 /// </summary>
-public sealed class AutoplayPolicy(AutoplayVisit visit)
+public sealed class AutoplayPolicy
 {
     /// <summary>정리 단계에서 남은 적을 쫓기 시작하는 수(v0.8: 정책 상수 — <c>remaining_marker</c> 키는 없앰).</summary>
     public const int ChaseRemaining = 10;
@@ -65,8 +70,18 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
     private Vector2 _pathTarget;
     private Vector2 _pathNext;
     private int _pathTick = int.MinValue;
+    private int _blockedSince = -1;
 
-    public AutoplayVisit Visit { get; } = visit;
+    /// <param name="human">있으면 싸움을 사람처럼 한다(<see cref="HumanPilot"/>). 없으면 검증용 정책 그대로.</param>
+    public AutoplayPolicy(AutoplayVisit visit, HumanSkill? human = null)
+    {
+        Visit = visit;
+        _pilot = human is null ? null : new HumanPilot(human, this);
+    }
+
+    private readonly HumanPilot? _pilot;
+
+    public AutoplayVisit Visit { get; }
 
     /// <summary>방 들르기 기록(닿음·넘김, 일어난 순서). <see cref="AutoplayVisit.None"/> 이면 늘 빈 목록.</summary>
     public IReadOnlyList<RoomVisit> Events => _events;
@@ -90,35 +105,271 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
     {
         if (!ReferenceEquals(world, _world)) BeginWorld(world);
         if (world.Room?.Shop is { Open: true } open) return ShopCommand(world, open);   // 상인 창 앱 틱(v0.9 — 판 틱이 돌지 않음)
+        if (_pilot is not null) return _pilot.Next(world);
         var command = Decide(world);
         if (ShouldDrink(world)) command = command with { Buttons = command.Buttons | CommandButtons.Drink };
         if (ShouldDrinkMana(world)) command = command with { Buttons = command.Buttons | CommandButtons.DrinkMana };
-        if (ShouldBlink(world, out var blink)) command = command with { Move = blink, Buttons = command.Buttons | CommandButtons.Blink };
-        command = command with { Buttons = command.Buttons | SpellButtons(world) };   // 2026-11-15 키로 쓰는 주문: 대상이 있고 쓸 수 있으면 누름
-        return command;
+        var guard = GuardButtons(world);
+        command = command with { Buttons = command.Buttons | guard };
+        // 2026-11-29 소프트 타깃: 달아나며 싸워 바라보는 쪽이 적 반대라, 조준은 가장 가까운 적 쪽(사람의 오른쪽 스틱 자리)
+        var aim = NearestEnemyDir(world, out var distanceSq);
+        var escape = WarningEscape(world);
+        if (guard == CommandButtons.None && ShouldBlink(world, escape, out var blink))
+            return command with { Aim = aim, Move = blink, Buttons = command.Buttons | CommandButtons.Blink };
+        if (escape.Dir != Vector2.Zero) command = command with { Move = escape.Dir };
+        if (ShouldSprint(world, command.Move, escape, aim, distanceSq))
+            command = command with { Buttons = command.Buttons | CommandButtons.Sprint };
+        // 새 시전은 발을 묶는다. 예고 범위에서 빠져나온 뒤 다시 공격한다.
+        if (escape.Inside) return command with { Aim = aim };
+        return command with { Aim = aim, Buttons = command.Buttons | SpellButtons(world, distanceSq, command.Move) };
     }
 
-    /// <summary>순간이동 판단(6.20 ㉒): 탄이 닿을 시간(초)·판정 여유(px)·자동 조작이 요구하는 최소 거리(px)·체력 비율·닿은 적 수.</summary>
-    public const float BlinkBulletTime = 0.3f, BlinkBulletMargin = 2f, BlinkMinDistance = 80f, BlinkLowHp = 0.5f;
+    /// <summary>대상 범위 안 가장 가까운 조준 가능한 적 쪽 단위 방향(없으면 0).</summary>
+    private static Vector2 NearestEnemyDir(World world, out float distanceSq)
+    {
+        var hero = world.Hero;
+        var range = world.Defs.Rules.Hero?.TargetRange ?? 480f;
+        var best = range * range;
+        var dir = Vector2.Zero;
+        foreach (var e in world.Enemies.Items)
+        {
+            if (!e.IsTargetable) continue;
+            var to = e.Pos - hero.Pos;
+            var d2 = to.LengthSquared();
+            if (d2 > best || d2 < 1e-6f) continue;
+            best = d2;
+            dir = to / MathF.Sqrt(d2);
+        }
+        distanceSq = dir == Vector2.Zero ? float.PositiveInfinity : best;
+        return dir;
+    }
+
+    /// <summary>회피 대시 판단(6.20 ㉒): 탄이 닿을 시간(초)·판정 여유(px)·자동 조작이 요구하는 최소 거리(px)·체력 비율·닿은 적 수.</summary>
+    public const float BlinkBulletTime = 0.3f, BlinkWaveTime = 0.09f, BlinkBulletMargin = 2f, BlinkMinDistance = 80f, BlinkLowHp = 0.5f;
     public const int BlinkTouching = 3;
 
-    /// <summary>
-    /// 순간이동(보스 묶음 B — 6.20 ㉒, 기획 15절 v0.9.5, 결정적): 시전 중 아님 ∧ 도착 무적 아님 ∧ 칸 ≥ 1 이고 다음 중 하나면 참 —
-    /// ⓐ 다가오는 적 탄 하나가 0.3초 안에 탄 반경 + 판정(<c>hero_hit_radius</c> ?? 몸 반경) + 2 안으로 옴, ⓑ 주인공이 적 줄 예고(<c>Telegraph</c> Line — 돌진) 띠 안,
-    /// ⓒ 체력 &lt; 50% ∧ 몸이 닿은 적 ≥ 3. 방향 = <see cref="Dodge"/> 합(ⓒ 는 <c>Avoid</c> — 적 무리에서 멀어짐), 0 이면 위협 진행 방향에 수직이고 방 가운데에 가까운 쪽.
-    /// 그 방향으로 80px 도 못 가면(<c>PlacementResolver.Throw</c>) 반대쪽, 그래도 못 가면 쓰지 않는다. 도착 무적 동안은 탄이 지나가므로 쓰지 않는다(칸 아끼기).
-    /// </summary>
-    public static bool ShouldBlink(World world, out Vector2 dir)
+    private readonly record struct Escape(Vector2 Dir, bool Inside, bool Urgent);
+
+    // Size는 그림용이라 무덤지기 투척에는 이미 주인공 반경이 포함된다.
+    // 예약 폭발은 시전자가 사라져도 유효하다. 나머지는 현재 동작의 실제 사거리를 쓴다.
+    internal static bool TryDanger(World world, Telegraph t, out Vector2 from, out Vector2 end, out float reach)
+    {
+        var hero = world.Hero;
+        from = t.Pos;
+        end = t.Shape == TelegraphShape.Line ? t.End : from;
+        reach = t.Size + hero.Radius;
+        if (t.Blast.Radius > 0f)
+        {
+            reach = t.Blast.Radius + hero.Radius;
+            return world.Nav.ProjectileLineClear(Geo.ClosestOnSegment(hero.Pos, from, end), hero.Pos);
+        }
+        bool ghoul = t.Effect?.Procedural == GhoulChargeArt.EyeEffect;
+        if (!ghoul && !t.BossWarning) return true;
+        if (world.Enemies.Get(t.Owner) is not { IsAlive: true } e) return false;
+        if (ghoul)
+        {
+            reach = e.Radius + hero.Radius + DashBody.Slack;
+            return e.ChargeWarn;
+        }
+        var ctx = new EnemyCtx(world, e);
+        var pattern = BossWarningArt.Current(e);
+        if (pattern == null || (e.Action.SightGated && !ctx.SeenClearly)) return false;
+        from = end = e.Pos;
+        switch (pattern.Actions)
+        {
+            case [.., Dash dash] when e.Action.Sub == Dash.WindingUp && dash.Params.FollowUp?.Radius is { } radius:
+                from = end = dash.LandingPoint(ctx, e.Action);
+                reach = (dash.Params.Spill?.Radius ?? radius) + hero.Radius;
+                break;
+            case [.., Dash dash]:
+                reach = e.Radius + hero.Radius + DashBody.Slack;
+                end = dash.EndPoint(ctx, from, e.Action.Dir);
+                return true;
+            case [.., MeleeSlam { Params.Radius: { } slam }]:
+                reach = slam + hero.Radius;
+                break;
+            case [Pounce leap]:
+                if (e.Action is not { Stage: 1, Sub: Pounce.Airborne }) return false;
+                from = end = Pounce.LandingPoint(ctx, e.Action);
+                reach = leap.Params.Radius + hero.Radius;
+                break;
+            case [CinderDrop cinder]:
+                // 베인 자리는 한꺼번에 터진다. 난타 동안 미리 벗어난다.
+                if (e.Action is not { Stage: 1, Sub: CinderDrop.Dropping, Hit: false }) return false;
+                from = end = e.Action.Point;
+                reach = cinder.Params.Radius + hero.Radius;
+                break;
+            case [Vomit vomit, ..]:
+                // 지금 겨눈 자리로 쏟아진다.
+                from = end = vomit.Path(e, e.Action, world.Tick)?.Aim(MordenBody.Pour) ?? e.Action.Point;
+                reach = vomit.Params.Spread + vomit.Params.Pool.Radius + hero.Radius;
+                break;
+            case [Submerge breach]:
+                if (e.Action is not { Stage: 1, Sub: Submerge.Breaching }) return false;
+                if (e.Action.DashLength > 0f)
+                {
+                    end = Submerge.EndPoint(ctx, e.Action);
+                    reach = breach.Params.Radius + hero.Radius;
+                    return true;
+                }
+                reach = breach.Params.Swamp.Radius + hero.Radius;
+                break;
+            case [FistBlow { Params: { Radius: { } burst } blow }]:
+                from = end = MordenBody.Impact(blow.Motion, 1, e.Pos, e.Def.Scale, e.Action.Dir, drawn: false);
+                reach = burst + hero.Radius;
+                break;
+            case [FistBlow fist]:
+                if (Vector2.Dot(hero.Pos - from, e.Action.Dir) < 0f) return false;
+                reach = fist.Reach(e, MathX.NormalizeOr(hero.Pos - from, e.Action.Dir), hero.Radius);
+                break;
+            case [.., Tendril lash]:
+                if (Vector2.Dot(hero.Pos - from, e.Action.Dir) < 0f) return false;
+                reach = lash.Reach + lash.Radius + hero.Radius;
+                break;
+            case [.., RoyalCombo combo]:
+                if (Vector2.Dot(hero.Pos - from, e.Action.Dir) < 0f) return false;
+                reach = combo.Reach(MathX.NormalizeOr(hero.Pos - from, e.Action.Dir));
+                break;
+            case [Barrage { Params: { LockAim: true, Count: 1 } shot }, ..]:
+                // 자리를 옮긴 뒤에는 다시 당기는 동안만 새 사선이 있다.
+                if (e.Action.Stage == 1 && !(pattern.Actions[^1] is CinderSnipe && e.Action.Sub == CinderSnipe.Drawing)) return false;
+                var projectile = shot.Projectile.Def;
+                from += e.Action.Dir * e.Radius;
+                end = from + e.Action.Dir * (projectile.Range ?? Vector2.Distance(t.Pos, t.End));
+                reach = projectile.Radius + (projectile.HeroHitRadius ?? hero.Radius);
+                return EnemyShots.CanSpawn(world, from) && world.Nav.ProjectileLineClear(from, hero.Pos);
+            default:
+                // 순간이동에는 피해가 없다. 탄막은 발사 뒤 실제 탄의 진행 방향과 도달 시간으로 피한다.
+                return false;
+        }
+        return world.Nav.ProjectileLineClear(from, hero.Pos);
+    }
+
+    private static Escape WarningEscape(World world)
+    {
+        var hero = world.Hero;
+        if (hero.Dead || hero.DashTime > 0f || world.Outcome != RunOutcome.Running || world.Room is { Phase: >= RoomPhase.Reward })
+            return default;
+
+        // 피해 판정과 같은 선분·원 거리. 경계에서는 바로 되돌아가지 않도록 조금 더 벗어난다.
+        var escape = default(Escape);
+        var earliest = float.PositiveInfinity;
+        foreach (var t in world.Telegraphs.Items)
+        {
+            if (t.Removed || t.Faction != Faction.Enemy || t.TimeLeft <= 0f) continue;
+            if (!TryDanger(world, t, out var from, out var end, out var reach)) continue;
+            var line = from != end;
+            var origin = line ? Geo.ClosestOnSegment(hero.Pos, from, end) : from;
+            var away = hero.Pos - origin;
+            var depth = reach - away.Length();
+            var inside = depth >= 0f;
+            if (depth < -DodgeMargin || (!inside && escape.Inside)
+                || (inside == escape.Inside && t.TimeLeft >= earliest)) continue;
+            var center = world.MapSize * .5f - hero.Pos;
+            var fallback = center;
+            if (line)
+            {
+                var axis = end - from;
+                fallback = new Vector2(-axis.Y, axis.X);
+                if (Vector2.Dot(fallback, center) < 0f) fallback = -fallback;
+            }
+            var dir = MathX.NormalizeOr(away, MathX.NormalizeOr(fallback, Vector2.UnitY));
+            var urgent = inside && world.Defs.Rules.Hero?.Blink is { } rules
+                && t.TimeLeft <= MathF.Max(World.Dt, HeroBlink.InvulnTime(hero, rules) - World.Dt);
+            var probe = urgent ? BlinkMinDistance : Math.Clamp(depth + DodgeMargin, 16f, BlinkMinDistance);
+            bool Clear(Vector2 d) => world.Nav.HasClearLine(hero.Pos, hero.Pos + d * probe, hero.Radius);
+            if (!Clear(dir))
+            {
+                var side = new Vector2(-dir.Y, dir.X);
+                if (Vector2.Dot(side, center) < 0f) side = -side;
+                if (line && Clear(-dir)) dir = -dir;
+                else if (Clear(side)) dir = side;
+                else if (Clear(-side)) dir = -side;
+                else dir = -dir;
+            }
+            escape = new Escape(dir, inside, urgent);
+            earliest = t.TimeLeft;
+        }
+        return escape;
+    }
+
+    private static bool ShouldSprint(World world, Vector2 move, Escape escape, Vector2 aim, float distanceSq)
+    {
+        var hero = world.Hero;
+        if (world.Defs.Rules.Hero?.Blink is not { } rules || hero.Dead || world.Outcome != RunOutcome.Running
+            || hero.DashTime > 0f || hero.Exhausted || hero.KnockbackTime > 0f || hero.SpellCast > 0f
+            || hero.ChannelSlot >= 0 || world.Room is { Phase: >= RoomPhase.Reward }) return false;
+        // 예고를 피할 때는 대시 한 번, 가까운 적과 거리를 벌릴 때는 두 번을 남긴다.
+        if (!escape.Inside && (distanceSq > 80f * 80f || Vector2.Dot(move, aim) >= 0f)) return false;
+        return hero.Stamina >= HeroBlink.Cost(hero, rules) * (escape.Inside ? 1 : 2) + rules.SprintDrain * World.Dt;
+    }
+
+    /// <summary>임박한 선·원 예고, 접근하는 탄, 저체력 포위 순으로 대시한다.</summary>
+    public static bool ShouldBlink(World world, out Vector2 dir) => ShouldBlink(world, WarningEscape(world), out dir);
+
+    /// <summary>지금 켤 방패의 주문 키(2026-12-24). 공격 주문(<see cref="SpellButtons"/>)과 따로 고른다.</summary>
+    internal static CommandButtons GuardButtons(World world)
+    {
+        var hero = world.Hero;
+        var buttons = CommandButtons.None;
+        if (world.Outcome != RunOutcome.Running || hero.BlinkInvulnTime > 0f) return buttons;
+        for (var i = 0; i < WeaponSlots.SlotCount; i++)
+            if (Weapons.HeroGuard.Ready(hero, i) && Weapons.WeaponsSystem.SpellIndex(hero, i) is >= 0 and var key
+                && ShouldGuard(world, hero.Weapons[i].Def!.Pattern == Weapons.SparkShieldPattern.Name)) buttons |= Weapons.WeaponsSystem.SpellButtons[key];
+        return buttons;
+    }
+
+    /// <summary>라이트닝 실드는 탄이 닿기 직전, 프로스트 실드는 적이 붙었거나 탄이 곧 닿을 때.</summary>
+    private static bool ShouldGuard(World world, bool spark)
+    {
+        var hero = world.Hero;
+        foreach (var p in world.Projectiles.Items)
+        {
+            if (p.Removed || p.Faction != Faction.Enemy || p.Motion == MotionKind.Orbit) continue;
+            var r = hero.Pos - p.Pos;
+            if (p.Def.Wave is { } wave)
+            {
+                if (!(spark && wave.Ground) && BladeWave.Approaches(p, hero.Pos, hero.Radius, out var reach, out _) && reach < (spark ? 0.12f : 0.35f)) return true;
+                continue;
+            }
+            var speed = p.Vel.Length();
+            if (speed < 1f || Vector2.Dot(p.Vel, r) <= 0f) continue;
+            var dir = p.Vel / speed;
+            var along = Vector2.Dot(r, dir);
+            if (along / speed > (spark ? 0.2f : 0.35f)) continue;
+            if ((r - dir * along).Length() < p.Radius + (p.Def.HeroHitRadius ?? hero.Radius) + BlinkBulletMargin) return true;
+        }
+        if (spark) return false;
+        foreach (var e in world.Enemies.Items)
+            if (!e.Removed && e.IsAlive && Vector2.DistanceSquared(e.Pos, hero.Pos) < 70f * 70f) return true;
+        return false;
+    }
+
+    private static bool ShouldBlink(World world, Escape escape, out Vector2 dir)
     {
         dir = Vector2.Zero;
         var hero = world.Hero;
         if (world.Defs.Rules.Hero?.Blink is not { } rules || hero.Dead || world.Outcome != RunOutcome.Running) return false;
-        if (hero.BlinkCast > 0f || hero.BlinkInvulnTime > 0f || hero.BlinkCharges < 1) return false;
+        if (hero.DashTime > 0f || hero.BlinkInvulnTime > 0f || hero.Stamina < HeroBlink.Cost(hero, rules)) return false;
 
-        Vector2? threat = null;   // 위협의 진행 방향(탄 속도·돌진 줄 방향)
+        if (escape.Urgent && Vector2.Distance(hero.Pos, HeroBlink.Destination(world, hero.Pos, escape.Dir, rules)) >= BlinkMinDistance)
+        {
+            dir = escape.Dir;
+            return true;
+        }
+        Vector2? threat = null;
         foreach (var p in world.Projectiles.Items)
         {
             if (p.Removed || p.Faction != Faction.Enemy || p.Motion == MotionKind.Orbit) continue;
+            if (p.Def.Wave is { } wave)
+            {
+                // 넓은 날은 닿기 직전에 구른다. 무적 시간이 짧아 미리 구르면 끝에서 맞는다.
+                if (!wave.Ground && Weapons.HeroGuard.Parrying(hero)) continue;
+                if (!BladeWave.Approaches(p, hero.Pos, hero.Radius + BlinkBulletMargin, out var reach, out _) || reach > BlinkWaveTime) continue;
+                threat = p.Vel;
+                break;
+            }
+            if (Weapons.HeroGuard.Parrying(hero)) break;   // 받아치는 중 — 피하면 놓친다
             var r = hero.Pos - p.Pos;
             var v = p.Vel;
             var vv = v.LengthSquared();
@@ -130,15 +381,6 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
             threat = v;
             break;
         }
-        if (threat is null)
-            foreach (var tg in world.Telegraphs.Items)
-            {
-                if (tg.Removed || tg.Faction != Faction.Enemy || tg.Shape != TelegraphShape.Line) continue;
-                var band = tg.Size + hero.Radius;
-                if (MathX.DistanceSqToSegment(hero.Pos, tg.Pos, tg.End) > band * band) continue;
-                threat = tg.End - tg.Pos;
-                break;
-            }
         var crowd = false;
         if (threat is null)
         {
@@ -183,11 +425,10 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
         if (world.Defs.Rules.Hero?.Potions is not { } potions || hero.Dead || world.Outcome != RunOutcome.Running) return false;
         var max = hero.Stats[StatKey.MaxMana];
         if (max <= 0f || hero.ManaHeal.Active || hero.ManaPotions + hero.RejuvPotions <= 0 || hero.Mana >= max * potions.BotManaThreshold) return false;
-        for (var i = 0; i < WeaponSlots.SlotCount; i++) if (hero.Weapons[i].Def is { Active: true }) return true;
-        return false;
+        return Progression.Build.SkillCount(hero) > 0;
     }
 
-    private PlayerCommand Decide(World world)
+    internal PlayerCommand Decide(World world)
     {
         var hero = world.Hero;
         var room = world.Room;
@@ -202,7 +443,7 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
             }
             if (NearestGatingPickup(world) is { } target) return new PlayerCommand(PathDir(world, target));
             // v0.9 상인 방: 창을 한 번 닫아야 보상을 받은 것 — 상인 자리(보상 자리)로 걸어가 연다(WP3 — 주인공 반경 + 20 안이면 열림)
-            if (room.Shop is { Visited: false }) return new PlayerCommand(PathDir(world, room.RewardSpot));
+            if (room.Shop is { Visited: false }) return new PlayerCommand(PathDir(world, Shops.ShopService.Spot(world)));   // 2026-11-28 행상 앞
             return new PlayerCommand(Avoid(world));
         }
         if (room is { Phase: RoomPhase.Doors } && room.Exits.Count > 0)
@@ -222,11 +463,24 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
         }
 
         var move = Avoid(world);
+        var committedChase = false;
         if (NearestPickup(world, PickupRadius) is { } gem) move += MathX.NormalizeOr(gem - hero.Pos, Vector2.Zero) * 0.6f;
         if (room is { Phase: RoomPhase.Cleanup })
         {
             var (count, nearest) = Remaining(world);
-            if (count <= ChaseRemaining && nearest is { } n) move += PathDir(world, n) * 0.8f;
+            if (count <= ChaseRemaining && nearest is { } n)
+            {
+                // 마지막 적이 벽 너머에 있으면 거리 유지와 아이템 추적이 우회를 상쇄할 수 있다.
+                if (count > 2 || world.Nav.ProjectileLineClear(hero.Pos, n)) _blockedSince = -1;
+                else if (_blockedSince < 0) _blockedSince = world.Tick;
+                var chase = PathDir(world, n);
+                if (_blockedSince >= 0 && world.Tick - _blockedSince >= 3 * World.TicksPerSecond)
+                {
+                    move = chase;
+                    committedChase = true;
+                }
+                else move += chase * 0.8f;
+            }
         }
         else if (room is { Phase: RoomPhase.Survive } && room.Plan.Kind == RoomKind.Elite && !room.SpawningOpen && Miniboss(world, room) is { } mb)
             move += PathDir(world, mb) * 0.8f;
@@ -234,34 +488,115 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
             move += PathDir(world, anchor) * 0.8f;
         move += Dodge(world);
         move += BossOrbit(world);
-        move += EdgePull(world);
+        // 벽을 끼고 도는 동안 중앙 복귀가 경로를 상쇄하지 않게 한다. 투사체 회피는 유지한다.
+        if (!committedChase) move += EdgePull(world);
         TrackInside(world);
         var len = move.Length();
         return new PlayerCommand(len > 1f ? move / len : move);
     }
 
     /// <summary>
-    /// 고를 카드 번호(0부터): 진화 재료 무기 강화 > 가진 무기 강화 > 새 무기 > 가진 패시브 > 새 패시브 > 채움. 같은 순위면 왼쪽부터(기획 15절).
-    /// 마법서·성소 창도 같은 무기 순위(v0.8).
+    /// 진화 재료와 시작 주문의 초반 강화를 먼저 챙기고, 상위 주문 하나를 확보한 뒤에는 보유 주문 강화에 집중한다.
+    /// 패시브끼리는 보유 원소와 생존·마나 부족, 레벨업 능력치끼리는 생존·마나 부족과 희귀도를 비교한다.
     /// 진화 재료 = 주인공이 그 진화의 재료 패시브를 가진 진화 전 무기(마지막으로 <see cref="Next"/> 를 받은 월드로 판단 — 아직 없으면 보통 무기 강화와 같음).
     /// </summary>
     public int PickCard(LevelUpOffer offer)
     {
         var best = 0;
-        var bestRank = int.MaxValue;
+        var bestRank = (int.MaxValue, 0);
         for (var i = 0; i < offer.Cards.Count; i++)
         {
-            var rank = offer.Cards[i].Kind switch
+            var card = offer.Cards[i];
+            var rank = CardRank(card.Kind, card.Id);
+            if (rank.CompareTo(bestRank) < 0 || (rank == bestRank && (card.Kind switch
+                {
+                    CardKind.PassiveUpgrade or CardKind.NewPassive => PassiveScore(offer.Cards[i]) > PassiveScore(offer.Cards[best]),
+                    CardKind.Filler when offer.Source == OfferSource.LevelUp => StatScore(offer.Cards[i]) > StatScore(offer.Cards[best]),
+                    _ => false,
+                })))
             {
-                CardKind.WeaponUpgrade => IsEvolutionMaterial(offer.Cards[i].Id) ? 0 : 1,
-                CardKind.NewWeapon => 2,
-                CardKind.PassiveUpgrade => 3,
-                CardKind.NewPassive => 4,
-                _ => 5,
-            };
-            if (rank < bestRank) { bestRank = rank; best = i; }
+                bestRank = rank;
+                best = i;
+            }
         }
         return best;
+    }
+
+    private (int Group, int CircleOrder) CardRank(CardKind kind, string id)
+    {
+        if (kind is CardKind.NewPassive or CardKind.PassiveUpgrade) return (5, 0);
+        if (kind is not (CardKind.NewWeapon or CardKind.WeaponUpgrade)) return (6, 0);
+        var circle = _world is { } world && world.Defs.Weapons.TryGet(id, out var def) ? def.Circle : 1;
+        if (_world is { } at && at.Defs.Weapons.TryGet(id, out var guard) && guard.Guard) return kind == CardKind.WeaponUpgrade ? (4, 0) : (6, 0);
+        if (kind == CardKind.WeaponUpgrade)
+        {
+            if (IsEvolutionMaterial(id)) return (0, -circle);
+            // 1서클 세 주문 모두 Lv3에 발사 수가 늘어난다.
+            if (_world is { } w && circle == 1 && w.Hero.Weapons[0].Def?.Id == id && w.Hero.Weapons[0].Level < 3)
+                return (1, -circle);
+            return (3, -circle);
+        }
+        if (circle > 1 && _world is { } current)
+        {
+            for (var i = 0; i < WeaponSlots.SlotCount; i++)
+                if (current.Hero.Weapons[i].Def is { Circle: > 1 }) return (4, -circle);
+            return (2, -circle);
+        }
+        return (4, -circle);
+    }
+
+    private static bool LowMana(World world) =>
+        world.Hero.Mana < world.Hero.Stats[StatKey.MaxMana] * .25f
+        || (world.Combat.KeyReadyTicks >= 60 && world.Combat.KeyManaShortTicks * 4 >= world.Combat.KeyReadyTicks);
+
+    private int PassiveScore(LevelUpCard card)
+    {
+        var upgrade = card.Kind == CardKind.PassiveUpgrade ? 5 : 0;
+        if (_world is not { } world) return upgrade;
+        var hero = world.Hero;
+        var lowHealth = hero.Hp < hero.MaxHp * .6f;
+        var lowMana = LowMana(world);
+        var elements = 0;
+        for (var i = 0; i < WeaponSlots.SlotCount; i++)
+            if (hero.Weapons[i].Def is { } spell) elements |= 1 << (int)spell.Element;
+        bool Has(Element element) => (elements & (1 << (int)element)) != 0;
+        var score = card.Id switch
+        {
+            "fire_mastery" => Has(Element.Fire) ? 80 : 0,
+            "cold_mastery" => Has(Element.Cold) ? 80 : 0,
+            "lightning_mastery" => Has(Element.Lightning) ? 80 : 0,
+            "element_cross" => (elements & (elements - 1)) != 0 ? 65 : 0,
+            "mana_saving" or "mana_siphon" => lowMana ? 90 : 38,
+            "mana_reserve" => lowMana ? 60 : 30,
+            "guard" or "vitality" => lowHealth ? 100 : 70,
+            "precision" => 55,
+            "concentration" => 42,
+            "breathing" => 35,
+            _ => 20,
+        };
+        return score + upgrade;
+    }
+
+    private int StatScore(LevelUpCard card)
+    {
+        if (_world is not { } world) return 0;
+        var hero = world.Hero;
+        var combat = world.Combat;
+        // 방을 넘어도 남는 실제 보너스로 판단한다. 희귀 카드나 성소에서 이미 얻은 양도 반영한다.
+        var lowMana = LowMana(world);
+        var score = card.Id switch
+        {
+            "stat_vitality" when hero.Hp < hero.MaxHp * .6f => 150,
+            "stat_vitality" => combat.Mods[(int)StatKey.MaxHp] < 45f ? 100 : 70,
+            "stat_mana" when lowMana => 110,
+            "stat_mana" => combat.Mods[(int)StatKey.MaxMana] < 1f ? 90 : 40,
+            "stat_precision" => 80,
+            "stat_focus" => 50,
+            "stat_endurance" => 30,
+            "stat_dexterity" => 20,
+            _ => 0,
+        };
+        return score + (score > 0 && card.Mul > 1f ? 35 : 0);
     }
 
     private bool IsEvolutionMaterial(string weaponId)
@@ -285,6 +620,8 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
         _skipLogged = false;
         _shopBought = false;
         _pathTick = int.MinValue;
+        _blockedSince = -1;
+        _pilot?.Begin(world);
     }
 
     /// <summary>
@@ -305,7 +642,7 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
         var pick = PickShopCard(world, shop);
         if (pick < 0) return new PlayerCommand(Vector2.Zero, CommandButtons.Skip);
         _shopBought = true;
-        return new PlayerCommand(Vector2.Zero, pick switch { 0 => CommandButtons.Choice1, 1 => CommandButtons.Choice2, _ => CommandButtons.Choice3 });
+        return new PlayerCommand(Vector2.Zero, pick switch { 0 => CommandButtons.Choice1, 1 => CommandButtons.Choice2, 2 => CommandButtons.Choice3, _ => CommandButtons.Choice4 });
     }
 
     /// <summary>살 카드 번호(0부터, 없으면 −1) — <see cref="ShopCommand"/> 의 규칙. 시험이 합성 <c>ShopState</c> 로 부른다.</summary>
@@ -332,6 +669,8 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
             var gain = EquipGain(world, c.Item);
             if (gain > bestGain) { bestGain = gain; best = i; }
         }
+        // 섞은 상인(2026-11-28): 살 장비가 없고 물약이 0 이면 물약 채우기
+        if (best < 0 && hero.Potions == 0) best = shop.Cards.FindIndex(c => c.Kind == ShopCardKind.Potion && c.Upgrade == PotionUpgrade.Refill && Affordable(c));
         return best;
     }
 
@@ -390,7 +729,7 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
     /// <summary>
     /// 탄 피하기(v0.9.4, 6.20 ⑪ — 기획 15절, 결정적): 주인공 200px 안 적 투사체마다 v = 속도, r = 주인공 − 탄. 다가오면(v·r &gt; 0) t* = clamp(v·r / |v|², 0, 0.8),
     /// 가까움 d = |r − v t*|. d &lt; 탄 반경 + (<c>hero_hit_radius</c> ?? 몸 반경) + 10 이면 normalize(r − v t*)(d ≈ 0 이면 v 의 왼쪽 수직) × (1 − t*/0.8) × 2.0 을 더한다.
-    /// 탄이 없으면 0. 묶음 B 의 자동 순간이동도 이 합을 방향으로 쓴다.
+    /// 넓은 날(<c>wave</c>)은 거리와 무관하게 가까운 끝 쪽으로 비켜나고, 둥근 파장은 안쪽으로 넘어간다. 탄이 없으면 0. 묶음 B 의 자동 회피 대시도 이 합을 방향으로 쓴다.
     /// </summary>
     public static Vector2 Dodge(World world)
     {
@@ -400,6 +739,12 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
         foreach (var p in world.Projectiles.Items)
         {
             if (p.Removed || p.Faction != Faction.Enemy || p.Motion == MotionKind.Orbit) continue;
+            if (p.Def.Wave is not null)
+            {
+                if (BladeWave.Approaches(p, hero.Pos, hero.Radius + DodgeMargin, out var reach, out var aside) && reach < DodgeLookahead)
+                    sum += aside * (1f - reach / DodgeLookahead) * DodgeWeight;
+                continue;
+            }
             var r = hero.Pos - p.Pos;
             if (r.LengthSquared() > DodgeRadius * DodgeRadius) continue;
             var v = p.Vel;
@@ -453,10 +798,10 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
     }
 
     /// <summary>목표 쪽 길 방향(<c>TryPathStep</c> 의 다음 꺾임점, 0.5초마다 다시 구함 — 길이 없으면 곧장).</summary>
-    private Vector2 PathDir(World world, Vector2 target)
+    internal Vector2 PathDir(World world, Vector2 target)
     {
         var hero = world.Hero.Pos;
-        if (world.Tick - _pathTick >= PathRefreshTicks || Vector2.DistanceSquared(target, _pathTarget) > 32f * 32f
+        if (_pathTick == int.MinValue || world.Tick - _pathTick >= PathRefreshTicks || Vector2.DistanceSquared(target, _pathTarget) > 32f * 32f
             || Vector2.DistanceSquared(hero, _pathNext) < 12f * 12f)
         {
             _pathTarget = target;
@@ -479,20 +824,20 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
         return best;
     }
 
-    private static Vector2? NearestPickup(World world, float radius)
+    internal static Vector2? NearestPickup(World world, float radius)
     {
         Vector2? best = null;
         var bestD = radius * radius;
         foreach (var p in world.Pickups.Items)
         {
-            if (p.Removed) continue;
+            if (p.Removed || p.Emptied) continue;
             var d = Vector2.DistanceSquared(p.Pos, world.Hero.Pos);
             if (d <= bestD) { bestD = d; best = p.Pos; }
         }
         return best;
     }
 
-    private static (int Count, Vector2? Nearest) Remaining(World world)
+    internal static (int Count, Vector2? Nearest) Remaining(World world)
     {
         var n = 0;
         Vector2? best = null;
@@ -517,17 +862,19 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
 
     /// <summary>
     /// 문 우선순위(기획 15절 v0.9.1): 체력 &lt; 50% 이고 물약 칸이 비었으면 회복 문 > 마법서(무기 칸이 남았거나 Lv8 아닌 무기) > 보물 상자 = 상인(금화 ≥ 150) > 성소 > 나머지.
-    /// 같으면 문 틈 가운데의 화면 x 가 작은 문, 그다음 화면 y 가 작은 문, 그다음 <c>Exits</c> 순서.
+    /// 같은 순위의 마법서는 미리 보이는 카드를 비교한다. 그래도 같으면 화면 x, y, <c>Exits</c> 순서.
     /// </summary>
-    private static int ChooseDoor(World world, RoomState room)
+    private int ChooseDoor(World world, RoomState room)
     {
         var best = 0;
-        (int Rank, float X, float Y) bestKey = (int.MaxValue, float.MaxValue, float.MaxValue);
+        (int Rank, (int, int) Card, float X, float Y) bestKey = (int.MaxValue, default, float.MaxValue, float.MaxValue);
         for (var i = 0; i < room.Exits.Count; i++)
         {
             var exit = room.Exits[i];
             var p = DoorPoint(world, exit.GateId) ?? new Vector2(float.MaxValue, float.MaxValue);
-            var key = (RewardRank(world, exit.Reward), p.X, p.Y);
+            var preview = exit.Reward?.Kind == RewardKind.WeaponCards && exit.Preview is { } card
+                ? CardRank(card.Kind, card.Id) : (int.MaxValue, 0);
+            var key = (RewardRank(world, exit.Reward), preview, p.X, p.Y);
             if (key.CompareTo(bestKey) < 0) { bestKey = key; best = i; }
         }
         return best;
@@ -551,19 +898,41 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
         };
     }
 
-    /// <summary>자동 조작 주문(2026-11-15): 잡은 대상이 있으면 쓸 수 있는(쿨·마나) active 칸의 주문 키를 모두 누름 — 마나를 남겨 두지 않는 단순 규칙.</summary>
-    private static CommandButtons SpellButtons(World world)
+    /// <summary>동시에 누르면 앞 칸이 먼저 마나를 쓴다. 쓸 수 있는 주문 중 가장 높은 서클 하나만 누른다.</summary>
+    internal static CommandButtons SpellButtons(World world, float distanceSq, Vector2 move)
     {
         var hero = world.Hero;
         if (hero.TargetId == EntityId.None) return CommandButtons.None;
-        var b = CommandButtons.None;
+        var best = CommandButtons.None;
+        var bestCircle = -1;
+        var saveMana = false;
         for (var i = 0; i < WeaponSlots.SlotCount; i++)
         {
-            if (!Weapons.WeaponsSystem.CanCast(hero, hero.Weapons[i])) continue;
+            ref readonly var slot = ref hero.Weapons[i];
+            if (slot.Def is not { Guard: false } def) continue;
+            // 채널 유지에는 최초 마나가 필요 없다. 키를 일찍 떼면 소진 대기 없이 짧은 재시전이 반복된다.
+            if (hero.ChannelSlot != i && slot.Cooldown > 1e-5f) continue;
+            if (slot.Pattern.Active && Weapons.FirePatterns.Of(def).HoldsCooldownWhileActive) continue;
+            if (def.Pattern == "stream" && def.Base.TryGetValue("range", out var range) && distanceSq > range * range) continue;
+            if (def.Pattern == "nova" && def.Base.TryGetValue("radius", out var radius) && distanceSq > radius * radius) continue;
+            if (def.Pattern == "teleport" && (move == Vector2.Zero || !def.Base.TryGetValue("range", out var travel)
+                || distanceSq > travel * travel || !Weapons.TeleportPattern.CanStart(world, move))) continue;
             var key = Weapons.WeaponsSystem.SpellIndex(hero, i);
-            if (key >= 0) b |= Weapons.WeaponsSystem.SpellButtons[key];
+            if (key < 0) continue;
+            var button = Weapons.WeaponsSystem.SpellButtons[key];
+            if (hero.ChannelSlot == i) return button;
+            if (!Weapons.WeaponsSystem.CanCast(hero, slot))
+            {
+                // 1서클 연사로 마나 회복이 계속 밀리지 않게 한다. 적이 붙으면 즉시 반격한다.
+                if (def.Circle >= 3 && distanceSq > 80f * 80f && hero.Stats[StatKey.ManaRegen] > 0f
+                    && Weapons.WeaponStats.NextManaCost(def, hero) <= hero.Stats[StatKey.MaxMana]) saveMana = true;
+                continue;
+            }
+            if (def.Circle <= bestCircle) continue;
+            bestCircle = def.Circle;
+            best = button;
         }
-        return b;
+        return saveMana && bestCircle == 1 ? CommandButtons.None : best;
     }
 
     private static int ShrineOrder(string id) =>
@@ -579,7 +948,7 @@ public sealed class AutoplayPolicy(AutoplayVisit visit)
             owned++;
             if (w.Level < 8) return true;
         }
-        // 2026-11-15 줄 단위: 무기가 없거나, 스킬 줄(2026-11-25 자동 무기 포함)·패시브 줄에 빈칸이 있으면 쓸모 있음(꽉 차면 교체뿐이라 만렙 빌드에는 안 감)
+        // 2026-11-15 줄 단위: 무기가 없거나, 스킬 줄·패시브 줄에 빈칸이 있으면 쓸모 있음(꽉 차면 교체뿐이라 만렙 빌드에는 안 감)
         return owned == 0 || Progression.Build.SkillCount(hero) < Progression.Build.ActiveCap(hero)
             || Progression.Build.PassiveRowCount(hero) < hero.PassiveSlotsOpen;
     }

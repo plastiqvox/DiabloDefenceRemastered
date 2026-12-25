@@ -23,8 +23,8 @@ public static class SceneFactory
         var flow = GameFlow.Of(app);
         if (content is not null) flow.Content = content;
         flow.NextSeed = app.Options.Seed;
-        var (master, sfx, music) = flow.Volumes(app.Save.Settings);
-        app.Audio?.SetVolumes(master, sfx, music);   // 시작 때 음량(8.3 — 저장에 없으면 rules.audio.defaults)
+        var (master, sfx, music, voice) = flow.Volumes(app.Save.Settings);
+        app.Audio?.SetVolumes(master, sfx, music, voice);   // 시작 때 음량(8.3 — 저장에 없으면 rules.audio.defaults)
         if (app.HasDataErrors) return CreateDataError(app);
         if (app.Options.Preview is "ui") return new UiPreviewScene(app);   // 단계 2 wp6 — HUD·상인 창·일시정지 장비·결과 금화 견본
         if (app.Options.Preview is { } target) return new PreviewScene(app, target);
@@ -39,5 +39,5 @@ public static class SceneFactory
     /// 자원 없음·낡음 안내(1.4 끝 ①~⑤ — DataError 화면 재사용): <paramref name="problems"/> = 무엇이 없는지(시작 검사 WP7 의 문장), 끝에 가져오기 명령 한 줄.
     /// </summary>
     public static IScene CreateAssetError(AppServices app, IReadOnlyList<string> problems) =>
-        new DataErrorScene(GameFlow.Of(app), "자원이 없거나 낡았다", problems, ImportCommand);
+        new DataErrorScene(GameFlow.Of(app), "원본 게임 파일이 없거나 오래되었다", problems, ImportCommand);
 }

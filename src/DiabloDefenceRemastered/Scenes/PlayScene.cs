@@ -1,3 +1,4 @@
+using DiabloDefenceRemastered.Core.Audio;
 using DiabloDefenceRemastered.Core.Sim.Autoplay;
 using DiabloDefenceRemastered.Input;
 using DiabloDefenceRemastered.Rendering;
@@ -30,6 +31,7 @@ public sealed class PlayScene : IScene
     private readonly ShopWindow _shop;
     private SceneStack? _stack;
     private WorldRenderer? _renderer;
+    private readonly HeroMovementAudio _movementAudio = new();
     private KeyboardMouseSource? _keys;
     private AutoplayPolicy? _policy;
     private readonly IInputSource? _input;
@@ -45,7 +47,7 @@ public sealed class PlayScene : IScene
     private int _goldBase;
     private int _blinksBase;
     private float _damageBase;
-    /// <summary>방 시작 때 칸별 누적 피해(2026-11-21 — ROOM dmg_key·dmg_auto).</summary>
+    /// <summary>방 시작 때 칸별 누적 피해(2026-11-21 — ROOM dmg_key).</summary>
     private float[] _weaponDamageBase = [];
     private float _maxHpIn;
 
@@ -53,7 +55,11 @@ public sealed class PlayScene : IScene
     private int _transitionAge = -1;
     private bool _advanced;
     private bool _finished;
+    /// <summary>--cheat 명령을 실행했나(판의 첫 틱 한 번 — 2026-11-29).</summary>
+    private bool _startCheatsRun;
     private float _lastAlpha = 1f;
+    /// <summary>콘솔 pause 로 이번 틱을 돌리지 않았나 — 그리기가 보간 값을 고정한다(누적기 값이 흔들려 앞뒤 자리 사이를 떨지 않게).</summary>
+    private bool _cheatFrozen;
 
     /// <param name="continued">이어 하기(계단 저장)로 연 판 — <c>SetLastHero</c> 를 다시 쓰지 않는다.</param>
     /// <param name="input">명령 출처를 바꿔 끼움(그래픽 없는 흐름 시험·다시 보기). null 이면 자동 조작 정책 또는 키보드·마우스.</param>
@@ -78,6 +84,8 @@ public sealed class PlayScene : IScene
     public bool DrawsBelow => false;
 
     public RunSession Session => _session;
+    /// <summary>월드 그리기(콘솔 표시 전용 명령 — <c>portal</c>). 그림 자원이 없으면 null.</summary>
+    public WorldRenderer? Renderer => _renderer;
     public World World => _session.World;
     public Hud Hud => _hud;
     public ShopWindow Shop => _shop;
@@ -106,7 +114,11 @@ public sealed class PlayScene : IScene
             app.Log.Warn("--autoplay-visit rooms: 이 방 맵에 방 기준점(room_*)이 없다 — 보통 자동 조작");
     }
 
-    public void Exit() => _flow.SettingsChanged -= OnSettings;
+    public void Exit()
+    {
+        _flow.SettingsChanged -= OnSettings;
+        _flow.App.Audio?.StopWorldAudio();
+    }
 
     /// <summary>판 중 설정에서 미니맵을 켜고 끔(Tab 과 같은 값).</summary>
     private void OnSettings(GameSettings s) => _hud.Minimap.Visible = s.ShowMinimap;
@@ -122,13 +134,31 @@ public sealed class PlayScene : IScene
             return;
         }
 
+        // --cheat: 첫 틱에 콘솔 명령을 차례로 실행한다. 방 이동은 상인 확인용 shop만 허용한다.
+        // 첫 방에서 시작 주문을 고르기 전에는 방 이동용 짐을 담을 수 없다.
+        if (!_startCheatsRun && !(World.Progression is { PendingRewards: > 0 } &&
+            _flow.App.Options.Cheats.Any(line => line.Equals("shop", StringComparison.OrdinalIgnoreCase))))
+        {
+            _startCheatsRun = true;
+            foreach (var line in _flow.App.Options.Cheats)
+            {
+                if (ConsoleOverlay.RunPortal(this, line) is { } portal)   // 그림 쪽 시험 포탈(2026-12-02)
+                {
+                    _flow.Log.Info($"CHEAT \"{line.Trim()}\" → {portal}");
+                    continue;
+                }
+                var r = Core.Dev.CheatCommands.Run(_session, line);
+                if (r.WarpTo is { } index && r.ShopReward is { } shopReward) CheatWarp(index, shopReward);
+                _flow.Log.Info($"CHEAT \"{line.Trim()}\" → {(r.WarpTo is null || r.ShopReward is not null ? r.Message : "방 옮기기는 --cheat 에서 건너뜀")}");
+            }
+        }
         // 치트 콘솔(2026-11-15 임시 — ` 로 연다, 자동 조작 판에서는 열지 않음)
         if (_policy is null && input.IsPressed(UiButtons.Console))
         {
             _stack?.Push(new ConsoleOverlay(_flow, this));
             return;
         }
-        if (input.IsPressed(UiButtons.Minimap)) _hud.Minimap.Visible = !_hud.Minimap.Visible;
+        if (World.BossBars.Count == 0 && input.IsPressed(UiButtons.Minimap)) _hud.Minimap.Visible = !_hud.Minimap.Visible;
         // 상인 창이 열린 동안 Esc(Pause|Cancel)는 창의 떠나기로 간다 — 일시정지는 P·창 비활성만
         var shopOpen = World.Room?.Shop is { Open: true };
         var pause = input.IsPressed(UiButtons.Pause) && !(shopOpen && input.IsPressed(UiButtons.Cancel));
@@ -138,19 +168,52 @@ public sealed class PlayScene : IScene
             _stack?.Push(new PauseOverlay(_flow, this));
             return;
         }
+        if (_policy is null && !shopOpen && input.IsPressed(UiButtons.SpellTree))
+        {
+            _stack?.Push(new SpellTreeOverlay(_flow, World));
+            return;
+        }
 
         var world = World;
+        // 콘솔 pause·step(2026-12-03 디버깅): 멈춘 동안 명령도 읽지 않는다(재생 입력·자동 조작이 앞서 나가지 않게). step 이 남았으면 한 틱씩 소모
+        if (_session.CheatPaused)
+        {
+            if (_session.CheatSteps <= 0)
+            {
+                _cheatFrozen = true;
+                return;
+            }
+            _session.CheatSteps--;
+        }
+        _cheatFrozen = false;
         PlayerCommand command;
         if (_input is not null) command = _input.Next(world);
-        else if (_policy is not null) command = _policy.Next(world);
+        else if (_policy is not null)
+        {
+            command = _policy.Next(world);
+            // 콘솔 hold(2026-12-03 디버깅): 같은 자리에서 연출을 비교하게 이동·대시만 뺀다(주문은 그대로)
+            if (_session.CheatHold) command = command with { Move = default, Buttons = command.Buttons & ~CommandButtons.Blink };
+        }
         else
         {
             _keys!.Frame = input;
             command = _keys.Next(world);
         }
 
+        // 콘솔 mana(2026-12-03): 판 틱 앞에 마나를 가득 — 시전·채널이 마나로 막히지 않는다
+        if (_session.CheatMana) world.Hero.Mana = MathF.Max(world.Hero.Mana, world.Hero.Stats[Core.Defs.StatKey.MaxMana]);
+        // 콘솔 slow(2026-12-03): 보스 처치 슬로모션과 같은 길 — 남은 앱 틱을 늘 2 이상으로 두어 풀 때(off)는 두 틱 뒤 제 빠르기
+        if (_session.CheatSlow is { } slow)
+        {
+            world.SlowMoScale = slow;
+            world.SlowMoAppTicks = Math.Max(world.SlowMoAppTicks, 2);
+        }
         var step = StageStepper.AppTick(world, command);
-        if (step == StageStep.Stepped) Consume(world);
+        if (step == StageStep.Stepped)
+        {
+            Consume(world);
+            _movementAudio.Tick(world, _flow.App.Audio, _renderer);
+        }
         LogPolicy();
         _hud.Tick();
         if (_shop.Sync(world.Room?.Shop)) _flow.LogScene("Shop");
@@ -169,6 +232,9 @@ public sealed class PlayScene : IScene
         if (phase != _lastPhase)
         {
             _lastPhase = phase;
+            // 중간 보스 처치 직후 남은 적을 정리하는 동안에는 다시 일반 전투곡을 튼다.
+            if (phase == RoomPhase.Cleanup && world.Room?.Plan.Kind == Core.Defs.RoomKind.Elite)
+                StartActAudio();
             if (phase == RoomPhase.Doors) _flow.Signal("doors");
         }
 
@@ -199,8 +265,22 @@ public sealed class PlayScene : IScene
         {
             if (cue.Kind == CueKind.BossArrived) boss = true;
             else if (cue.Kind == CueKind.PotionDrink) _hud.OnPotionDrink(cue.Tick);
+            if (cue.Kind is CueKind.BossArrived or CueKind.BossPhase &&
+                SoundRouter.BossMusicKey(cue, world.Options.BossHp) is { } key)
+            {
+                _flow.App.Audio?.PlayMusic(key);
+                _musicAct = null; // 같은 액트의 다른 방으로 이동해도 기본 곡을 복원한다.
+            }
         }
         if (boss) _flow.Signal("boss");
+        // 적 죽음(2026-12-03 사용자 "디버깅이 쉽게"): 개발 실행이면 시체마다 KILL 한 줄(종류·자리·죽을 때 몸 상태), 그리고 --capture-on kill 신호
+        if (buffer.Corpses.Count > 0 && _flow.App.Options.DevRun)
+        {
+            foreach (ref readonly var c in buffer.Corpses.AsSpan())
+                _flow.Log.Info(string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                    $"KILL tick={c.Tick} enemy={c.Enemy.Id} x={c.Pos.X:0} y={c.Pos.Y:0} mark={c.Mark.ToString().ToLowerInvariant()} vanish={(c.Vanish ? 1 : 0)} scale={c.Scale:0.##}"));
+            _flow.Signal("kill");
+        }
         _renderer?.Fx.Consume(buffer, world.Tick);
         _flow.App.Audio?.Consume(buffer, world);
         buffer.Clear();
@@ -212,6 +292,7 @@ public sealed class PlayScene : IScene
     /// </summary>
     private void AttachAll(World world)
     {
+        _movementAudio.Reset();
         if ((object?)_renderer is IWorldBound r) r.Attach(world);
         if ((object?)_renderer?.Fx is IWorldBound fx) fx.Attach(world);
         _hud.Attach(world);
@@ -220,13 +301,13 @@ public sealed class PlayScene : IScene
     }
 
     /// <summary>
-    /// 새 월드 붙이기 + 액트 음악. 액트가 바뀌어 그림을 읽어야 하면 먼저 로딩 화면(2026-11-23 — <see cref="LoadingScene.Run"/>)을 올리고 끝난 뒤 붙인다
+    /// 새 월드 붙이기 + 액트 음악. 액트나 납골당 층이 바뀌면 먼저 로딩 화면(<see cref="LoadingScene.Run"/>)을 올리고 끝난 뒤 붙인다
     /// (그동안 이 씬은 멈추고 그리지 않음 — 방 이동 어두워짐은 로딩 뒤에 이어짐).
     /// </summary>
     private void AttachWorld()
     {
         var look = Core.Sim.Items.HeroLook.Key(World.Hero.Equipment, World.Defs);   // 겉모습은 지금 벌만 — 바뀌면 WorldRenderer 가 그때 읽음
-        var job = (_flow.App.Art as Loading.ArtServices)?.BeginPreload(World.Stage, World.HeroClass, look, World.Map);
+        var job = (_flow.App.Art as Loading.ArtServices)?.BeginPreload(World.Stage, World.HeroClass, look, World.Map, World.Room?.Plan);
         LoadingScene.Run(_flow, _stack, job, () =>
         {
             AttachAll(World);
@@ -281,13 +362,16 @@ public sealed class PlayScene : IScene
     /// <summary>치트 콘솔 줄(열고 닫아도 남음).</summary>
     public List<string> ConsoleLog { get; } = [];
 
-    /// <summary>치트 방 이동(콘솔 <c>next</c>·<c>room</c>·<c>boss</c>): <see cref="Advance"/> 와 같은 붙이기를 어두워짐 없이 바로.</summary>
-    public void CheatWarp(int index)
+    /// <summary>치트 콘솔에서 실행한 명령(오래된 것부터 — ↑/↓ 로 다시 불러옴, 2026-11-28). 열고 닫아도 남음.</summary>
+    public List<string> ConsoleHistory { get; } = [];
+
+    /// <summary>치트 방 이동(콘솔 <c>next</c>·<c>room</c>·<c>boss</c>·<c>shop</c>): <see cref="Advance"/> 와 같은 붙이기를 어두워짐 없이 바로.</summary>
+    public void CheatWarp(int index, RewardDef? shopReward = null)
     {
         var old = World;
         Consume(old);
         LogInnerRooms(old);
-        _session.Warp(index);
+        _session.Warp(index, shopReward);
         LogRooms(old);
         var world = World;
         _maxHpIn = world.Hero.MaxHp;
@@ -316,6 +400,7 @@ public sealed class PlayScene : IScene
     {
         var world = World;
         if (world.Outcome is RunOutcome.Victory or RunOutcome.Defeat) return;
+        _flow.App.Audio?.StopDialogue();
         world.Outcome = RunOutcome.Defeat;
         world.OutcomeTick = world.Tick;
     }
@@ -356,10 +441,10 @@ public sealed class PlayScene : IScene
         var windows = leaving.Progression?.WindowsClosed ?? 0;
         for (; _loggedRooms < rooms.Count; _loggedRooms++)
         {
-            var (dmgKey, dmgAuto) = RoomLogExtra.SplitDamage(leaving.Hero, stats.DamageByWeapon, _weaponDamageBase);
+            var dmgKey = RoomLogExtra.KeyDamage(leaving.Hero, stats.DamageByWeapon, _weaponDamageBase);
             _flow.Log.Info(RunLog.Room(rooms[_loggedRooms], new RoomLogExtra(_maxHpIn, stats.Kills - _killsBase, stats.Gold - _goldBase,
                                                                               stats.Blinks - _blinksBase, stats.DamageTaken - _damageBase,
-                                                                              windows, skillSum, skillMax, dmgKey, dmgAuto,
+                                                                              windows, skillSum, skillMax, dmgKey,
                                                                               leaving.Combat.KeyReadyTicks > 0 ? leaving.Combat.KeyManaShortTicks / (float)leaving.Combat.KeyReadyTicks : -1f,
                                                                               leaving.Combat.KeyCasts)));
             _weaponDamageBase = (float[])stats.DamageByWeapon.Clone();
@@ -388,19 +473,39 @@ public sealed class PlayScene : IScene
 
     // ── 그리기 ───────────────────────────────────────
 
+    internal static void DrawSubtitle(UiCanvas c, string? line, float y)
+    {
+        if (line is null) return;
+        var size = c.MeasureText(line, 20f);
+        var pos = new Vector2(Theme.Width / 2 - size.X / 2, y - size.Y / 2);
+        c.Fill(new RectF(pos.X - 12, pos.Y - 3, pos.X + size.X + 12, pos.Y + size.Y + 3), Theme.Black, 0.83f);
+        c.Text(line, pos, 20f, Theme.Focus);
+    }
+
     public void Draw(RenderContext rc, float alpha)
     {
         var world = World;
-        // 보간: 캡처는 1, 오버레이에 멈춰 있으면 마지막 값 고정(3.2), 아니면 슬로모션 늘임 값 또는 누적기 값
-        var a = rc.Capturing ? 1f : _stack?.Top == this ? StageStepper.Alpha(world, alpha) : _lastAlpha;
+        // 보간: 캡처는 1, 오버레이·콘솔 pause 로 멈춰 있으면 마지막 값 고정(3.2), 아니면 슬로모션 늘임 값 또는 누적기 값
+        var a = rc.Capturing ? 1f : _stack?.Top == this && !_cheatFrozen ? StageStepper.Alpha(world, alpha) : _lastAlpha;
         _lastAlpha = a;
         _renderer?.Draw(world, rc, a);
+        // 블리자드 조각 착지 소리(2026-12-01 사용자 "알갱이 떨어질 때마다 둥둥") — 조각 시간표는 그림 쪽이라 그린 뒤 그 자리에 튼다.
+        if (_renderer is { } drawn && _flow.App.Audio is { } audio)
+        {
+            foreach (var p in drawn.BlizzardImpacts) audio.PlayAt(Core.Audio.UiKeys.BlizzardImpact, p);
+            foreach (var p in drawn.StormStrikes) audio.PlayAt(Core.Audio.UiKeys.StormStrike, p);   // 먹구름 벼락 천둥(2026-12-06 사용자 "토네이도 번개 칠 때도 천둥소리")
+            foreach (var (key, p) in drawn.LampSounds) audio.PlayAt(key, p);   // 촛불 주술진 촛불 붙음·켜짐(2026-12-06 사용자 "촛불 켜질 때·활성화될 때 효과음")
+        }
         if (_flow.Canvas is not { } c) return;
         c.Begin(rc);
         var shopOpen = world.Room?.Shop is { Open: true };
+        _hud.Minimap.PlayerFacing = _renderer?.HeroDrawFacing ?? world.Hero.Facing;
+        _hud.BossScreenBounds = _renderer?.BossScreenBounds;
         _hud.Draw(c, rc, _session.Run, tips: _stack?.Top == this && _transitionAge < 0 && !_finished && !shopOpen);
         if (world.Room?.Shop is { Open: true } shop)
             _shop.Draw(c, new ShopView(shop, world.Defs.Merchants.TryGet(shop.MerchantId, out var merchant) ? merchant : null, world.Hero, world.Defs));
+        // 상인 인사와 보스 대사는 기술 칸 위에 표시한다. 상점을 닫아도 인사는 계속된다.
+        DrawSubtitle(c, _flow.App.Audio?.Subtitle, 429f);
         if (_transitionAge >= 0 && _transitionTicks > 0)
         {
             // 어두워짐: 가운데(Advance)에서 가장 어둡다

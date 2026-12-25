@@ -1,0 +1,12 @@
+Use case: sketch-to-render.
+Asset type: production 16-frame upward meteor FLAME TAIL animation, true transparent spritesheet.
+IMAGE1 is the EXACT placement diagram. Its RED CROSSES mark where the NARROW BOTTOM TIP of each flame must END. The empty strip BELOW each red cross is intentional and MUST STAY EMPTY. Its rectangles and axes are guides only and MUST NOT appear in the result.
+IMAGE2 is a cropped MATERIAL SWATCH only: realistic amber-orange fire ribbons and dark charcoal folds. It gives NO silhouette or layout.
+
+Render a NEW sprite sheet, one 1024x1536 RGBA transparent image, 4 columns and 4 rows, each cell256x384. Read the images as SIXTEEN TIME STEPS of one stable UPWARD combustion loop, not sixteen random flames.
+Precise per-cell geometry: flame narrow bottom tip at (128,326). The entire 58-pixel strip below y326 is EMPTY TRANSPARENT in all cells. No fire, smoke, glow or shadow there. Main silhouette spans y55..326, x55..201, semi-transparent soot wisps within x30..226,y36..326. All remaining space, especially outer8%, is alpha0. This flame does NOT fill the cell. Small vertical plume occupying middle two thirds of cell width, top three quarters of cell height. Do not move its tip down to the cell edge. No curtain of opacity around the plume.
+
+Motion: constant emitter centered at the red cross. Continuous looping turbulence rises from the source, flame sheets stretch upward, split, peel, become smoky and dissolve above. 16 genuinely different successive drawings, 0.04seconds apart. Track each curl upward a little from frame to frame; new curls form at the root as old curls disappear near top. Root and envelope remain fixed; width/height vary at most5%. Frames13-16 prepare the same flow state as1; frame16 to1 is a normal small step. No static texture scrolling, no global stretching, no fading lifecycle, no duplicate endpoints.
+
+Detailed photographic fire ribbons with orange and golden veins around deep charcoal black voids, small narrow pale gold source; translucent rust-red edges and bounded dark soot strands at the top. No giant white glow, no disc. Material matches image2 but at readable game scale.
+True alpha0 outside flames AND in holes between sheets. No background color, rectangle haze, matte, checkerboard, glow fog, floor, rock, debris, separate ember particles, ring, text, number, label, grid, border, guide mark or commercial artwork.

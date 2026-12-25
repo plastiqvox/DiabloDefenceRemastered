@@ -12,6 +12,10 @@
     { "out": "d2/missiles/meteortarget",    "dcc": "data\\global\\missiles\\MeteorTargetIndicator.dcc" },
     { "out": "d2/missiles/exparrowexplode", "dcc": "data\\global\\missiles\\ExpArrowExplode.dcc" },
     { "out": "d2/missiles/groundfire",      "dcc": "data\\global\\missiles\\groundFireMedium.dcc" },
+    // 파이어 월(2026-11-29 사용자 "파이어월 디아2로 바꾸자" — 원본 missiles.txt 의 Firewall·FirewallMaker CelFile)
+    { "out": "d2/missiles/groundfirebig",   "dcc": "data\\global\\missiles\\groundFireBig.dcc" },
+    // 인페르노(2026-11-29 사용자 "디아2 방식의 인페르노로" — 원본 InfernoFlame1 의 CelFile. 커지다 흩어지는 불덩이 15프레임)
+    { "out": "d2/missiles/flamethrower",    "dcc": "data\\global\\missiles\\Flamethrower.dcc" },
     { "out": "d2/missiles/blessedhammer",   "dcc": "data\\global\\missiles\\blessedhammer.dcc" },
     // 네크로맨서 뼈 주문(2026-11-18): 티스 teethMissile(32방향)·터짐 teethexplode(본 스피어도 같은 터짐), 본 스피어 BoneSpear(16), 본 스피릿 BoneSpirit(8)·터짐
     { "out": "d2/missiles/teeth",             "dcc": "data\\global\\missiles\\teethMissile.dcc" },
@@ -57,6 +61,8 @@
     { "out": "d2/icons/meteor",           "dc6": "data\\global\\ui\\SPELLS\\SoSkillicon.DC6", "frame": 40 },
     { "out": "d2/icons/ice_bolt",         "dc6": "data\\global\\ui\\SPELLS\\SoSkillicon.DC6", "frame": 6 },
     { "out": "d2/icons/frost_nova",       "dc6": "data\\global\\ui\\SPELLS\\SoSkillicon.DC6", "frame": 16 },
+    // 아이스 블라스트(2026-12-03 사용자 "아이스볼트와 글레이셜 스파이크 사이 마법도") — 스킬 아이콘은 소서리스 스킬 순서로 두 칸씩(프로스트 노바 16 다음)
+    { "out": "d2/icons/ice_blast",        "dc6": "data\\global\\ui\\SPELLS\\SoSkillicon.DC6", "frame": 18 },
     { "out": "d2/icons/glacial_spike",    "dc6": "data\\global\\ui\\SPELLS\\SoSkillicon.DC6", "frame": 38 },
     { "out": "d2/icons/blizzard",         "dc6": "data\\global\\ui\\SPELLS\\SoSkillicon.DC6", "frame": 46 },
     { "out": "d2/icons/hydra",            "dc6": "data\\global\\ui\\SPELLS\\SoSkillicon.DC6", "frame": 52 },
@@ -75,8 +81,23 @@
     { "out": "d2/icons/poison_explosion", "dc6": "data\\global\\ui\\SPELLS\\NeSkillicon.DC6", "frame": 34 },
     { "out": "d2/icons/golem",            "dc6": "data\\global\\ui\\SPELLS\\NeSkillicon.DC6", "frame": 18 }
   ],
-  // 소리(d2sfx.mpq — 이름은 원본 data\global\excel\sounds.txt 의 FileName). 프로즌 오브 전용 소리는 표에 없어 얼음 화살(icebolt1)
+  // 소리(d2sfx.mpq — 드루이드는 d2exp.mpq. 이름은 원본 data\global\excel\sounds.txt 의 FileName). 프로즌 오브 전용 소리는 표에 없어 얼음 화살(icebolt1)
   "sounds": [
+    // 실내 돌바닥. 원본 한 걸음의 평균 음량이 경갑·중갑·판금 순으로 약 -48·-39·-36 dB라 무게별로 보정한다.
+    { "out": "d2/sound/step_light1.wav", "path": "data\\global\\sfx\\ambient\\footstep\\LightIStone1.wav", "gain": 16 },
+    { "out": "d2/sound/step_light2.wav", "path": "data\\global\\sfx\\ambient\\footstep\\LightIStone2.wav", "gain": 16 },
+    { "out": "d2/sound/step_light3.wav", "path": "data\\global\\sfx\\ambient\\footstep\\LightIStone3.wav", "gain": 16 },
+    { "out": "d2/sound/step_light4.wav", "path": "data\\global\\sfx\\ambient\\footstep\\LightIStone4.wav", "gain": 16 },
+    { "out": "d2/sound/step_med1.wav", "path": "data\\global\\sfx\\ambient\\footstep\\MedIStone1.wav", "gain": 7 },
+    { "out": "d2/sound/step_med2.wav", "path": "data\\global\\sfx\\ambient\\footstep\\MedIStone2.wav", "gain": 7 },
+    { "out": "d2/sound/step_med3.wav", "path": "data\\global\\sfx\\ambient\\footstep\\MedIStone3.wav", "gain": 7 },
+    { "out": "d2/sound/step_med4.wav", "path": "data\\global\\sfx\\ambient\\footstep\\MedIStone4.wav", "gain": 7 },
+    { "out": "d2/sound/step_heavy1.wav", "path": "data\\global\\sfx\\ambient\\footstep\\HeavyIStone1.wav", "gain": 5 },
+    { "out": "d2/sound/step_heavy2.wav", "path": "data\\global\\sfx\\ambient\\footstep\\HeavyIStone2.wav", "gain": 5 },
+    { "out": "d2/sound/step_heavy3.wav", "path": "data\\global\\sfx\\ambient\\footstep\\HeavyIStone3.wav", "gain": 5 },
+    { "out": "d2/sound/step_heavy4.wav", "path": "data\\global\\sfx\\ambient\\footstep\\HeavyIStone4.wav", "gain": 5 },
+    { "out": "d2/sound/novaelec.wav",      "path": "data\\global\\sfx\\skill\\sorceress\\novaelec.wav" },
+    { "out": "d2/sound/novaice.wav",       "path": "data\\global\\sfx\\skill\\sorceress\\novaice.wav" },
     { "out": "d2/sound/icebolt1.wav",      "path": "data\\global\\sfx\\skill\\sorceress\\icebolt1.wav" },
     { "out": "d2/sound/meteorlaunch.wav",  "path": "data\\global\\sfx\\skill\\sorceress\\meteorlaunch.wav" },
     { "out": "d2/sound/meteorimpact.wav",  "path": "data\\global\\sfx\\skill\\sorceress\\meteorimpact.wav" },
@@ -91,6 +112,139 @@
     { "out": "d2/sound/corpseexplode1.wav", "path": "data\\global\\sfx\\skill\\necromancer\\corpse explode 1.wav" },
     { "out": "d2/sound/poisonimpact1.wav", "path": "data\\global\\sfx\\combat\\impact\\green1.wav" },
     { "out": "d2/sound/icebolt2.wav",      "path": "data\\global\\sfx\\skill\\sorceress\\icebolt2.wav" },
-    { "out": "d2/sound/hydraappear1.wav",  "path": "data\\global\\sfx\\monster\\hydra\\appear1.wav" }
+    // 얼음 시전(ESOUND_SORCERESS_CAST_COLD)은 아이스 볼트를 소환할 때, "쏴" 하는 원본 셋(ESOUND_SORCERESS_ICEBOLT_1~3)은 한 발이 날아갈 때(2026-12-23 사용자 "발사하는 소리가 쏴 하는 소리여야").
+    // 0.1초 간격으로 다섯 발까지 겹치므로 앞 0.8초만 쓴다(length·fade_out 초)
+    { "out": "d2/sound/coldcast.wav",      "path": "data\\global\\sfx\\skill\\sorceress\\coldcast.wav" },
+    { "out": "d2/sound/icebolt_launch1.wav", "path": "data\\global\\sfx\\skill\\sorceress\\icebolt1.wav", "length": 0.8, "fade_out": 0.4 },
+    { "out": "d2/sound/icebolt_launch2.wav", "path": "data\\global\\sfx\\skill\\sorceress\\icebolt2.wav", "length": 0.8, "fade_out": 0.4 },
+    { "out": "d2/sound/icebolt_launch3.wav", "path": "data\\global\\sfx\\skill\\sorceress\\icebolt3.wav", "length": 0.8, "fade_out": 0.4 },
+    { "out": "d2/sound/hydraappear1.wav",  "path": "data\\global\\sfx\\monster\\hydra\\appear1.wav" },
+    { "out": "d2/sound/teleport.wav",      "path": "data\\global\\sfx\\skill\\sorceress\\teleport.wav" },
+    // 얼어 죽은 몸이 깨질 때(sounds.txt ESOUND_IMPACT_SHATTER_1~3) — 블리자드로 죽은 적(2026-12-01)
+    { "out": "d2/sound/shatter1.wav",      "path": "data\\global\\sfx\\combat\\impact\\shatter1.wav" },
+    { "out": "d2/sound/shatter2.wav",      "path": "data\\global\\sfx\\combat\\impact\\shatter2.wav" },
+    { "out": "d2/sound/shatter3.wav",      "path": "data\\global\\sfx\\combat\\impact\\shatter3.wav" },
+    // 블리자드 얼음 조각이 바닥에 닿을 때(sounds.txt ESOUND_SORCERESS_BLIZZARD_IMPACT_1~3, 2026-12-01 사용자 "알갱이 떨어질 때마다 둥둥 소리")
+    { "out": "d2/sound/blizzboom1.wav",    "path": "data\\global\\sfx\\skill\\sorceress\\blizzboom1.wav" },
+    { "out": "d2/sound/blizzboom2.wav",    "path": "data\\global\\sfx\\skill\\sorceress\\blizzboom2.wav" },
+    { "out": "d2/sound/blizzboom3.wav",    "path": "data\\global\\sfx\\skill\\sorceress\\blizzboom3.wav" },
+    // 포탈(2026-12-02 사용자 "포탈 소리 디아2 소리로"): 타운 포탈 열림(sounds.txt ESOUND_OBJECT_TOWNPORTAL)·들어감(ESOUND_PLAYER_TOWNPORTAL_ENTER — 닫힘에).
+    // 적 붉은 포탈은 같은 두 소리를 낮게(sounds.json pitch)
+    { "out": "d2/sound/portalopen.wav",    "path": "data\\global\\sfx\\object\\portalopen.wav" },
+    { "out": "d2/sound/portalenter.wav",   "path": "data\\global\\sfx\\skill\\misc\\portalenter.wav" },
+    // 파이어 월 불 타는 반복음(2026-12-02 사용자 "파이어월 주변에 가면 불 타는 소리" — 후보 중 2번): sounds.txt ESOUND_DIABLO_FIREWALL(디아블로 파이어 월)
+    { "out": "d2/sound/fireloop.wav",      "path": "data\\global\\sfx\\monster\\andariel\\fireloop.wav" },
+    // 인페르노(2026-12-02 사용자 "소리 바꾸자" — 누르는 동안 뿜는 채널): 소서리스 불 시전(ESOUND_SORCERESS_CAST_FIRE)·인페르노 반복(ESOUND_SORCERESS_INFERNO)
+    { "out": "d2/sound/firecast.wav",      "path": "data\\global\\sfx\\skill\\sorceress\\firecast.wav" },
+    { "out": "d2/sound/infernoloop.wav",   "path": "data\\global\\sfx\\skill\\sorceress\\infernoloop.wav" },
+    // 드루이드 바람(2026-12-06 사용자 "바람 마법 소리가 너무 가벼움 — 디아블로 소리로"): 사이클론 아머·토네이도·허리케인은 d2exp.mpq(확장팩 — 실행에 --d2exp),
+    // 트위스터는 원본 표도 백작부인 안개 반복음(ESOUND_DRUID_TWISTER → mistloop). 볼텍스(디아2 에 없는 자리)는 먹구름 벼락이라 천둥(ESOUND_EVENT_THUNDER)
+    { "out": "d2/sound/cyclonearmor.wav",  "path": "data\\global\\sfx\\skill\\druid\\cyclonearmor.wav" },
+    // 토네이도·허리케인·안개는 반복용이라 끝이 잘려 있다 — 한 번 트는 소리로 쓰려고 앞·뒤를 서서히(fade_in·fade_out 초, 사용자 "다 끝나면 툭 하고 끊김")
+    { "out": "d2/sound/tornado.wav",       "path": "data\\global\\sfx\\skill\\druid\\tornado.wav", "fade_in": 0.08, "fade_out": 1.6 },
+    { "out": "d2/sound/hurricane.wav",     "path": "data\\global\\sfx\\skill\\druid\\hurricane.wav", "fade_in": 0.08, "fade_out": 1.6 },
+    { "out": "d2/sound/mistloop.wav",      "path": "data\\global\\sfx\\monster\\countess\\mistloop.wav", "fade_in": 0.08, "fade_out": 1.3 },
+    // 천둥: 볼텍스 시전 + 먹구름 벼락마다(토네이도·볼텍스 — 사용자 "토네이도 번개 칠 때도 천둥소리"), 원본 표 ESOUND_EVENT_THUNDER_1·2
+    { "out": "d2/sound/thunder_norm_1.wav", "path": "data\\global\\sfx\\ambient\\event\\thunder_norm_1.wav" },
+    { "out": "d2/sound/thunder_norm_2.wav", "path": "data\\global\\sfx\\ambient\\event\\thunder_norm_2.wav" },
+    // 디아1·직접 만든 소리를 디아2 로(2026-12-06 사용자 "디아2 사운드로 대체할 수 있는 건 다 바꾸자"). 짝은 원본 표(sounds.txt)의 같은 쓰임 — 이름이 겹치는 일반 이름은 폴더 접두
+    // 주문 발사: 차지드 볼트·파이어볼트·성스러운 화살(팔라딘)·라이트닝, 골렘 시전, 블러드 스타 = 그레이터 머미 부정한 화살(붉은 마법 탄), 썬더 스톰 시전·벼락, 돌개바람 = 바바리안 훨윈드
+    { "out": "d2/sound/chargedbolt1.wav",  "path": "data\\global\\sfx\\skill\\sorceress\\chargedbolt1.wav" },
+    { "out": "d2/sound/firebolt1.wav",     "path": "data\\global\\sfx\\skill\\sorceress\\firebolt1.wav" },
+    { "out": "d2/sound/firebolt2.wav",     "path": "data\\global\\sfx\\skill\\sorceress\\firebolt2.wav" },
+    { "out": "d2/sound/firebolt3.wav",     "path": "data\\global\\sfx\\skill\\sorceress\\firebolt3.wav" },
+    { "out": "d2/sound/holybolt1.wav",     "path": "data\\global\\sfx\\skill\\paladin\\holybolt1.wav" },
+    { "out": "d2/sound/holybolt2.wav",     "path": "data\\global\\sfx\\skill\\paladin\\holybolt2.wav" },
+    { "out": "d2/sound/holybolt3.wav",     "path": "data\\global\\sfx\\skill\\paladin\\holybolt3.wav" },
+    { "out": "d2/sound/lightning1.wav",    "path": "data\\global\\sfx\\skill\\sorceress\\lightning1.wav" },
+    { "out": "d2/sound/lightning2.wav",    "path": "data\\global\\sfx\\skill\\sorceress\\lightning2.wav" },
+    { "out": "d2/sound/lightning3.wav",    "path": "data\\global\\sfx\\skill\\sorceress\\lightning3.wav" },
+    { "out": "d2/sound/golemcast3.wav",    "path": "data\\global\\sfx\\skill\\necromancer\\golemcast3.wav" },
+    { "out": "d2/sound/hydraappear2.wav",  "path": "data\\global\\sfx\\monster\\hydra\\appear2.wav" },
+    { "out": "d2/sound/hydraappear3.wav",  "path": "data\\global\\sfx\\monster\\hydra\\appear3.wav" },
+    { "out": "d2/sound/unholybolt1.wav",   "path": "data\\global\\sfx\\monster\\greatermummy\\unholybolt1.wav" },
+    { "out": "d2/sound/unholybolt2.wav",   "path": "data\\global\\sfx\\monster\\greatermummy\\unholybolt2.wav" },
+    { "out": "d2/sound/unholybolt3.wav",   "path": "data\\global\\sfx\\monster\\greatermummy\\unholybolt3.wav" },
+    { "out": "d2/sound/thundercast.wav",   "path": "data\\global\\sfx\\skill\\sorceress\\thundercast.wav" },
+    { "out": "d2/sound/thunderbolt.wav",   "path": "data\\global\\sfx\\skill\\sorceress\\thunderbolt.wav" },
+    { "out": "d2/sound/whirlwind1.wav",    "path": "data\\global\\sfx\\skill\\barbarian\\whirlwind1.wav", "fade_in": 0.05, "fade_out": 1.2 },   // 반복용이라 끝이 잘려 있다
+    // 맞음: 불(파이어볼트 맞음 largefireimpact), 번개(zap), 감전(정전기 static)
+    { "out": "d2/sound/largefireimpact1.wav", "path": "data\\global\\sfx\\skill\\sorceress\\largefireimpact1.wav" },
+    { "out": "d2/sound/largefireimpact2.wav", "path": "data\\global\\sfx\\skill\\sorceress\\largefireimpact2.wav" },
+    { "out": "d2/sound/largefireimpact3.wav", "path": "data\\global\\sfx\\skill\\sorceress\\largefireimpact3.wav" },
+    { "out": "d2/sound/zap1.wav",          "path": "data\\global\\sfx\\combat\\impact\\zap1.wav" },
+    { "out": "d2/sound/zap2.wav",          "path": "data\\global\\sfx\\combat\\impact\\zap2.wav" },
+    { "out": "d2/sound/zap3.wav",          "path": "data\\global\\sfx\\combat\\impact\\zap3.wav" },
+    { "out": "d2/sound/static1.wav",       "path": "data\\global\\sfx\\combat\\impact\\static1.wav" },
+    { "out": "d2/sound/static2.wav",       "path": "data\\global\\sfx\\combat\\impact\\static2.wav" },
+    { "out": "d2/sound/static3.wav",       "path": "data\\global\\sfx\\combat\\impact\\static3.wav" },
+    // 적: 활, 해골(디아2 해골은 공격 목소리가 없어 무기 휘두름), 해골 일으키기, 좀비
+    { "out": "d2/sound/bow1.wav",          "path": "data\\global\\sfx\\combat\\weapon\\bow1.wav" },
+    { "out": "d2/sound/bow2.wav",          "path": "data\\global\\sfx\\combat\\weapon\\bow2.wav" },
+    { "out": "d2/sound/bow3.wav",          "path": "data\\global\\sfx\\combat\\weapon\\bow3.wav" },
+    { "out": "d2/sound/bowpull1.wav",      "path": "data\\global\\sfx\\combat\\weapon\\pull1.wav" },
+    { "out": "d2/sound/bowpull2.wav",      "path": "data\\global\\sfx\\combat\\weapon\\pull2.wav" },
+    { "out": "d2/sound/swing_small01.wav", "path": "data\\global\\sfx\\combat\\weapon\\one hand swing small01.wav" },
+    { "out": "d2/sound/swing_small02.wav", "path": "data\\global\\sfx\\combat\\weapon\\one hand swing small02.wav" },
+    { "out": "d2/sound/swing_large13.wav", "path": "data\\global\\sfx\\combat\\weapon\\one hand swing large13.wav" },
+    { "out": "d2/sound/swing_large14.wav", "path": "data\\global\\sfx\\combat\\weapon\\one hand swing large14.wav" },
+    { "out": "d2/sound/skeleton_gethit1.wav", "path": "data\\global\\sfx\\monster\\skeleton\\gethit1.wav" },
+    { "out": "d2/sound/skeleton_gethit2.wav", "path": "data\\global\\sfx\\monster\\skeleton\\gethit2.wav" },
+    { "out": "d2/sound/skeleton_gethit3.wav", "path": "data\\global\\sfx\\monster\\skeleton\\gethit3.wav" },
+    { "out": "d2/sound/skeleton_death1.wav", "path": "data\\global\\sfx\\monster\\skeleton\\death1.wav" },
+    { "out": "d2/sound/skeleton_death2.wav", "path": "data\\global\\sfx\\monster\\skeleton\\death2.wav" },
+    { "out": "d2/sound/skeleton_death3.wav", "path": "data\\global\\sfx\\monster\\skeleton\\death3.wav" },
+    { "out": "d2/sound/skeletonraise1.wav", "path": "data\\global\\sfx\\skill\\necromancer\\skeletonraise1.wav" },
+    { "out": "d2/sound/skeletonraise2.wav", "path": "data\\global\\sfx\\skill\\necromancer\\skeletonraise2.wav" },
+    { "out": "d2/sound/zombie_attack1.wav", "path": "data\\global\\sfx\\monster\\zombie\\attack1.wav" },
+    { "out": "d2/sound/zombie_attack2.wav", "path": "data\\global\\sfx\\monster\\zombie\\attack2.wav" },
+    { "out": "d2/sound/zombie_attack3.wav", "path": "data\\global\\sfx\\monster\\zombie\\attack3.wav" },
+    { "out": "d2/sound/zombie_gethit1.wav", "path": "data\\global\\sfx\\monster\\zombie\\gethit1.wav" },
+    { "out": "d2/sound/zombie_gethit2.wav", "path": "data\\global\\sfx\\monster\\zombie\\gethit2.wav" },
+    { "out": "d2/sound/zombie_gethit3.wav", "path": "data\\global\\sfx\\monster\\zombie\\gethit3.wav" },
+    { "out": "d2/sound/zombie_death1.wav", "path": "data\\global\\sfx\\monster\\zombie\\death1.wav" },
+    { "out": "d2/sound/zombie_death2.wav", "path": "data\\global\\sfx\\monster\\zombie\\death2.wav" },
+    { "out": "d2/sound/zombie_death3.wav", "path": "data\\global\\sfx\\monster\\zombie\\death3.wav" },
+    { "out": "d2/sound/zombie_raise1.wav", "path": "data\\global\\sfx\\monster\\zombie\\raise1.wav" },
+    { "out": "d2/sound/zombie_raise4.wav", "path": "data\\global\\sfx\\monster\\zombie\\raise4.wav" },
+    // 구울 돌진(2026-12-23 사용자 "네 발로 달려올 때 맨발 소리가 들리게"): 으르렁과 포효는 플레이어에게 돌진하는 시체(reanimatedhorde), 발은 맨살 발소리(ESOUND_WALK_FLESH)다.
+    // 원본 발소리가 작고 들쭉날쭉해 gain 으로 크기를 맞춘다. 초당 16번 겹치므로 앞 0.2초만 쓴다
+    { "out": "d2/sound/ghoul_growl1.wav", "path": "data\\global\\sfx\\monster\\reanimatedhorde\\neutral8.wav", "length": 0.75, "fade_out": 0.25 },
+    { "out": "d2/sound/ghoul_growl2.wav", "path": "data\\global\\sfx\\monster\\reanimatedhorde\\neutral6.wav", "length": 0.75, "fade_out": 0.25, "gain": 1.3 },
+    { "out": "d2/sound/ghoul_step1.wav", "path": "data\\global\\sfx\\ambient\\footstep\\flesh1.wav", "length": 0.2, "fade_out": 0.08, "gain": 2.6 },
+    { "out": "d2/sound/ghoul_step2.wav", "path": "data\\global\\sfx\\ambient\\footstep\\flesh2.wav", "length": 0.2, "fade_out": 0.08, "gain": 2.6 },
+    { "out": "d2/sound/ghoul_step3.wav", "path": "data\\global\\sfx\\ambient\\footstep\\flesh3.wav", "length": 0.2, "fade_out": 0.08, "gain": 5 },
+    { "out": "d2/sound/ghoul_step4.wav", "path": "data\\global\\sfx\\ambient\\footstep\\flesh4.wav", "length": 0.2, "fade_out": 0.08, "gain": 4.4 },
+    { "out": "d2/sound/ghoul_leap1.wav", "path": "data\\global\\sfx\\monster\\reanimatedhorde\\attack2.wav", "gain": 0.85 },
+    { "out": "d2/sound/ghoul_leap2.wav", "path": "data\\global\\sfx\\monster\\reanimatedhorde\\attack7.wav" },
+    { "out": "d2/sound/ghoul_leap3.wav", "path": "data\\global\\sfx\\monster\\reanimatedhorde\\attack4.wav", "gain": 1.08 },
+    // 주인공 맞음·죽음을 남자 목소리로(2026-12-06 사용자 "소서리스 목소리 말고 남자 캐릭터 중 어울리는 걸로"): 지팡이 든 로브 마법사라 네크로맨서(원본 표 ESOUND_NECROMANCER_HIT·DEATH)
+    { "out": "d2/sound/necro_soft1.wav",   "path": "data\\global\\sfx\\combat\\player\\necromancer\\soft1.wav" },
+    { "out": "d2/sound/necro_soft3.wav",   "path": "data\\global\\sfx\\combat\\player\\necromancer\\soft3.wav" },
+    { "out": "d2/sound/necro_hard1.wav",   "path": "data\\global\\sfx\\combat\\player\\necromancer\\hard1.wav" },
+    { "out": "d2/sound/necro_death1.wav",  "path": "data\\global\\sfx\\combat\\player\\necromancer\\death1.wav" },
+    { "out": "d2/sound/necro_death3.wav",  "path": "data\\global\\sfx\\combat\\player\\necromancer\\death3.wav" },
+    // 촛불 주술진(2026-12-06 사용자 "촛불 켜질 때·활성화될 때 효과음"): 촛불 하나 붙음 = 웨이포인트 점화(ESOUND_OBJECT_WAYPOINT_OPEN), 다 켜져 버프 = 성소 발동(shrine)
+    { "out": "d2/sound/waypointignite2.wav", "path": "data\\global\\sfx\\object\\waypointignite2.wav" },
+    { "out": "d2/sound/shrine_skill.wav",  "path": "data\\global\\sfx\\object\\shrine\\skill.wav" },
+    // 줍기·UI·장비: 아이템(item\), 커서(cursor\), 상자·책장(object\)
+    { "out": "d2/sound/item_gem.wav",      "path": "data\\global\\sfx\\item\\gem.wav" },
+    { "out": "d2/sound/item_gold.wav",     "path": "data\\global\\sfx\\item\\gold.wav" },
+    { "out": "d2/sound/item_potionui.wav", "path": "data\\global\\sfx\\item\\potionui.wav" },
+    { "out": "d2/sound/item_flippy.wav",   "path": "data\\global\\sfx\\item\\flippy.wav" },
+    { "out": "d2/sound/item_book.wav",     "path": "data\\global\\sfx\\item\\book.wav" },
+    { "out": "d2/sound/item_cap.wav",      "path": "data\\global\\sfx\\item\\cap.wav" },
+    { "out": "d2/sound/item_lightarmor.wav", "path": "data\\global\\sfx\\item\\lightarmor.wav" },
+    { "out": "d2/sound/item_platearmor.wav", "path": "data\\global\\sfx\\item\\platearmor.wav" },
+    { "out": "d2/sound/item_metalshield.wav", "path": "data\\global\\sfx\\item\\metalshield.wav" },
+    { "out": "d2/sound/item_staff.wav",    "path": "data\\global\\sfx\\item\\staff.wav" },
+    { "out": "d2/sound/item_ring.wav",     "path": "data\\global\\sfx\\item\\ring.wav" },
+    { "out": "d2/sound/cursor_pass.wav",   "path": "data\\global\\sfx\\cursor\\pass.wav" },
+    { "out": "d2/sound/cursor_button.wav", "path": "data\\global\\sfx\\cursor\\button.wav" },
+    { "out": "d2/sound/cursor_levelup.wav", "path": "data\\global\\sfx\\cursor\\levelup.wav" },
+    { "out": "d2/sound/cursor_hostile.wav", "path": "data\\global\\sfx\\cursor\\hostile.wav" },
+    { "out": "d2/sound/cursor_pickup.wav", "path": "data\\global\\sfx\\cursor\\pickup.wav" },
+    { "out": "d2/sound/chestbig.wav",      "path": "data\\global\\sfx\\object\\chestbig.wav" },
+    { "out": "d2/sound/towertome.wav",     "path": "data\\global\\sfx\\object\\towertome.wav" }
   ]
 }

@@ -1,3 +1,4 @@
+using DiabloDefenceRemastered.Core.Art;
 using DiabloDefenceRemastered.Core.Sim.Enemies;
 using DiabloDefenceRemastered.Core.Sim.Enemies.Parts;
 using static DiabloDefenceRemastered.Tests.Enemies.Wp4Defs;
@@ -64,6 +65,22 @@ public static class BossKit
         }
         return done();
     }
+
+    /// <summary>다른 공격은 쉬게 하고 <paramref name="id"/> 를 준비하기 시작한 순간까지 돌린다.</summary>
+    public static PatternAbility Ready(TestWorld t, Enemy boss, string id)
+    {
+        foreach (var i in boss.Kit.Abilities[boss.PhaseIdx])
+            boss.Parts[i].Cooldown = boss.Kit.Part(boss.PhaseIdx, i) is PatternAbility p && p.Def.Id == id ? 0f : 1000f;
+        StepUntil(t, () => BossWarningArt.Current(boss)?.Def.Id == id && boss.Action.Stage == 0);
+        var pattern = BossWarningArt.Current(boss);
+        Assert.Equal(id, pattern?.Def.Id);
+        return pattern!;
+    }
+
+    /// <summary>모르덴이 지금 페이즈에서 되풀이하는 공격마다 (이름, 그 공격이 닿는 거리).</summary>
+    public static IEnumerable<(string Id, float Distance)> Repeated(Enemy boss) => boss.Kit.Abilities[boss.PhaseIdx]
+        .Select(i => boss.Kit.Part(boss.PhaseIdx, i)).OfType<PatternAbility>().Where(p => p.Def.HpOnce is null)
+        .Select(p => (p.Def.Id!, p.Actions is [FistBlow] ? 40f : Math.Clamp((p.Def.RangeBand![0] + p.Def.RangeBand[1]) * .5f, 100f, 230f)));
 
     /// <summary>방향의 각(도, −180..180).</summary>
     public static float Deg(Vector2 v) => MathF.Atan2(v.Y, v.X) * 180f / MathF.PI;

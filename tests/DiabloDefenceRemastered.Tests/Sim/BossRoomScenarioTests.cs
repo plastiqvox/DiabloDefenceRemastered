@@ -1,16 +1,18 @@
+using DiabloDefenceRemastered.Core.Art;
 using DiabloDefenceRemastered.Core.Data.Loading;
 using DiabloDefenceRemastered.Core.Modules;
 using DiabloDefenceRemastered.Core.Sim.Autoplay;
 using DiabloDefenceRemastered.Core.Sim.Enemies;
+using DiabloDefenceRemastered.Core.Sim.Enemies.Parts;
 using DiabloDefenceRemastered.Core.Sim.Movement.Invariants;
 using DiabloDefenceRemastered.Tests.Data;
 
 namespace DiabloDefenceRemastered.Tests.Sim;
 
 /// <summary>
-/// 해골왕 보스 방(보스 묶음 A — 설계서 6.20, 기획 9.5·38.1): 실제 데이터·실제 모듈(Core 만)로 <c>--room 1:9 --god --level 25 --weapons magic_missile:8,fireball:8</c> 자동 조작.
-/// 엄격 로딩(해골왕 3페이즈·슬롯 ≤ 12·순서 ID 모두 있음)은 늘 돌고, 판(시나리오)은 <c>DDR_RUN=Scenario</c> 일 때만 —
-/// 방 틱 상한 안 해골왕 처치·P2·P3 를 모두 지남·예외 0·공정성 셋 0·보스 방 최대 동시 적 탄 ≤ 240·같은 씨앗 두 번 같은 판 해시, <c>--boss-hp 0.39</c> 면 P3 가 첫 틱에.
+/// 해골왕 보스 방(보스 묶음 A — 설계서 6.20, 기획 9.5·38.1): 실제 데이터·실제 모듈(Core 만)로 <c>--room 1:9 --god --level 25 --weapons firebolt:8,fireball:8</c> 자동 조작.
+/// 엄격 로딩(아르켄 2페이즈·슬롯 ≤ 12·순서 ID 모두 있음)은 늘 돌고, 판(시나리오)은 <c>DDR_RUN=Scenario</c> 일 때만 —
+/// 방 틱 상한 안 해골왕 처치·P2 진입·예외 0·공정성 셋 0·보스 방 최대 동시 적 탄 ≤ 240·같은 씨앗 두 번 같은 판 해시, <c>--boss-hp 0.39</c> 면 P2 가 첫 틱에.
 /// <c>--god</c> 없는 판은 기준 없이 결과(살았나·받은 피해·<c>boss_s</c>·순간이동 수 — 보스 묶음 B)만 적는다(열린 질문 56·58 의 첫 자료).
 /// </summary>
 public sealed class BossRoomScenarioTests(ITestOutputHelper output)
@@ -31,19 +33,97 @@ public sealed class BossRoomScenarioTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void RealData_SkeletonKing_ThreePhases_StrictLoad_SlotsWithin12()
+    public void BossProjectiles_HaveIndependentLightsAndProceduralHits()
+    {
+        foreach (var (id, radius, impact) in new[] { ("pj_sk_orb", 5f, "soul_impact"), ("pj_sk_orb_big", 10f, "soul_impact"), ("pj_ash_arrow", 5f, "ash_impact") })
+        {
+            var shot = Real.Projectiles.Get(id);
+            Assert.Null(shot.Sprite);
+            Assert.Equal(radius, shot.Radius);
+            Assert.True(shot.Light is { Height: > 0, Intensity: > 0 });
+            Assert.Equal(id == "pj_ash_arrow" ? LightFx.AshArrow : LightFx.SoulOrb, shot.Light.Fx);
+            Assert.Equal(impact, shot.HitEffect!.Effect.Def.Procedural);
+            Assert.Null(shot.HitEffect.Effect.Def.Sprite);
+        }
+        Assert.NotNull(Real.Projectiles.Get("pj_fire_arrow").Sprite);
+    }
+
+    [Fact]
+    public void Blackash_trap_stays_planted_before_exploding()
+    {
+        var pattern = Real.Enemies.Get("blackash").Patterns.Single(p => p.Id == "fire_trap");
+        var trap = Assert.Single(pattern.Actions.Select(a => a.Instance).OfType<TelegraphedBlast>()).Params;
+        var t = new Telegraph { Pos = new Vector2(140, 200), Duration = trap.Telegraph!.Time,
+            TimeLeft = trap.Telegraph.Time - .35f, Blast = new BlastSpec(trap.Radius, 16, trap.Effect) };
+        Assert.True(AshRainArt.TryGet(t, 0f, out var falling));
+        Assert.True(falling.Lift > 0);
+        t.TimeLeft = 1f;
+        Assert.True(AshRainArt.TryGet(t, 0f, out var stuck));
+        Assert.Equal(0f, stuck.Lift);
+        Assert.Equal(t.Pos, stuck.Foot);
+    }
+
+    [Fact]
+    public void BlackashRain_LandsAtBlastCenterAndOnlyUsesProceduralFire()
+    {
+        var rain = Assert.Single(Real.Enemies.Get("blackash").Patterns, p => p.Id == "fire_rain");
+        var blast = Assert.Single(rain.Actions.Select(a => a.Instance).OfType<TelegraphedBlast>()).Params;
+        Assert.True(blast.Points.Hero);
+        Assert.Equal(3, blast.Points.Around);
+        Assert.Equal(0.8f, blast.Telegraph!.Time);
+        Assert.Equal(55f, blast.Radius);
+        Assert.Equal(18f, blast.Damage);
+        var effect = blast.Effect!.Effect.Def;
+        Assert.Null(effect.Sprite);
+        Assert.Equal(AshRainArt.Burst, effect.Procedural);
+        Assert.True(effect.Light is { Intensity: > 0 });
+
+        var t = new Telegraph { Pos = new Vector2(157f, 231f), TimeLeft = blast.Telegraph.Time, Blast = new BlastSpec(blast.Radius, 18, blast.Effect) };
+        Assert.False(AshRainArt.TryGet(t, 0f, out _));
+        t.TimeLeft = AshRainArt.Rest + 0.2f;
+        Assert.True(AshRainArt.TryGet(t, 0f, out var high));
+        Assert.True(AshRainArt.TryGet(t, 0.5f, out var low));
+        Assert.True(high.Lift > low.Lift && low.Lift > 0f && low.Direction.Y > 0f);
+        // 터지기 전에 먼저 꽂혀 그 자리에 머문다.
+        foreach (float left in new[] { AshRainArt.Rest, World.Dt })
+        {
+            t.TimeLeft = left;
+            Assert.True(AshRainArt.TryGet(t, 1f, out var landing));
+            Assert.Equal(t.Pos, landing.Foot);
+            Assert.Equal(0f, landing.Lift);
+        }
+        t.Blast = new BlastSpec(70f, 20, new EffectRef { Effect = DefRef<EffectDef>.To(Real.Effects.Get("fx_fire_explosion")) });
+        Assert.False(AshRainArt.TryGet(t, 0f, out _));
+    }
+
+    [Fact]
+    public void AuraAffixes_AndBuffsUseSameProceduralEffect()
+    {
+        foreach (var id in new[] { "aura_might", "aura_fanatic", "aura_defiance", "aura_holy_fire", "aura_holy_freeze", "aura_holy_shock", "aura_conviction" })
+        {
+            var affix = Real.Affixes.Get(id);
+            var overlay = affix.Overlay!.Effect.Def;
+            Assert.Null(overlay.Sprite);
+            Assert.Equal("enemy_aura", overlay.Procedural);
+            Assert.Equal(affix.Glow, overlay.Tint);
+            if (Real.Buffs.TryGet(id, out var buff)) Assert.Same(overlay, buff.Overlay!.Effect.Def);
+        }
+    }
+
+    [Fact]
+    public void RealData_SkeletonKing_TwoPhases_StrictLoad_SlotsWithin12()
     {
         var defs = Real;
         foreach (var w in Loaded.Value.Errors) output.WriteLine(w.ToString());   // 경고(소리 없는 새 탄 등)
         var king = defs.Enemies.Get("skeleton_king");
-        Assert.Equal(2, king.Phases.Count);
+        Assert.Single(king.Phases);
         Assert.NotNull(king.Sequence);
         var kit = EnemyKit.Build(king, 0, []);                                    // 순서 ID 가 목록에 없으면 여기서 예외
         Assert.True(kit.Count <= 12);
-        Assert.Equal(2, kit.Count);
-        foreach (var id in new[] { "pj_sk_orb", "pj_sk_orb_big", "pj_ash_arrow", "pj_rot_glob" })
+        Assert.Equal(1, kit.Count);
+        foreach (var id in new[] { "pj_sk_orb", "pj_sk_orb_big", "pj_ash_arrow", "pj_rot_glob", "pj_rot_spatter", "pj_rot_shot" })
             Assert.Equal(6f, defs.Projectiles.Get(id).HeroHitRadius);
-        Assert.Equal(("rot_glob", 8, 40f, 5f), (defs.Projectiles.Get("pj_rot_glob").OnEnd!.CapGroup, defs.Projectiles.Get("pj_rot_glob").OnEnd!.Cap,
+        Assert.Equal(("rot_glob", 8, 32f, 5f), (defs.Projectiles.Get("pj_rot_glob").OnEnd!.CapGroup, defs.Projectiles.Get("pj_rot_glob").OnEnd!.Cap,
                                                defs.Projectiles.Get("pj_rot_glob").OnEnd!.Radius, defs.Projectiles.Get("pj_rot_glob").OnEnd!.Duration));
         Assert.Null(defs.Projectiles.Get("pj_fire_arrow").HeroHitRadius);          // 일반 불타는 해골 궁수는 그대로(열린 질문 57)
         Assert.Equal(280, defs.Rules.Caps!.EnemyProjectiles);
@@ -59,7 +139,7 @@ public sealed class BossRoomScenarioTests(ITestOutputHelper output)
     private static RunOptions Options(bool god, float? bossHp = null) => new()
     {
         God = god, Check = true, Level = 25, BossHp = bossHp,
-        Weapons = [new LoadoutEntry("magic_missile", 8), new LoadoutEntry("fireball", 8)],
+        Weapons = [new LoadoutEntry("firebolt", 8), new LoadoutEntry("fireball", 8)],
     };
 
     private static Outcome Run(ulong seed, RunOptions options)
@@ -160,7 +240,7 @@ public sealed class BossRoomScenarioTests(ITestOutputHelper output)
         var a = Run(seed, Options(god: true));
         Log($"god seed={seed}", a);
         Assert.Equal(RunOutcome.Victory, a.Result);
-        Assert.Equal(2, a.MaxPhase);                                              // P2·P3 를 모두 지남
+        Assert.Equal(1, a.MaxPhase);                                              // P2 진입
         Assert.True(a.Invariants.Passed, $"불변식: nan={a.Invariants.Nan} out={a.Invariants.OutOfMap} over_cap={a.Invariants.OverCap}");
         Assert.Equal(0, a.Fairness.UnseenShots);
         Assert.Equal(0, a.Fairness.UnseenCharges);
@@ -174,12 +254,12 @@ public sealed class BossRoomScenarioTests(ITestOutputHelper output)
     }
 
     [Fact, Trait("Category", TestCategories.Scenario)]
-    public void BossRoom_BossHp039_StartsInP3()
+    public void BossRoom_BossHp039_StartsInP2()
     {
         TestCategories.RequireEnabled(TestCategories.Scenario);
         var r = Run(1, Options(god: true, bossHp: 0.39f));
         Log("boss_hp=0.39", r);
-        Assert.Equal(2, r.FirstActivePhase);                                      // 들어와 첫 틱에 P3(전환 연출 포함)
+        Assert.Equal(1, r.FirstActivePhase);                                      // 들어와 첫 틱에 P2(전환 연출 포함)
         Assert.Equal(RunOutcome.Victory, r.Result);
     }
 
