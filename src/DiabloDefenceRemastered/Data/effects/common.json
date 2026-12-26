@@ -161,6 +161,11 @@
       "light": { "fx": "wind", "color": [230, 215, 190], "radius": 45, "intensity": 0.3, "height": 30 } },
     { "id": "pj_mourning_shard", "radius": 4, "speed": 180, "range": 335, "blocked_by_obstacles": true, "pierce": 1,
       "light": { "fx": "wind", "color": [108, 220, 191], "radius": 58, "intensity": 0.45, "height": 30 } },
+    // 순례자의 볼트(2026-12-26). 주인공의 파이어 볼트·아이스 볼트와 같은 그림을 쓰되, 걸어서 피할 수 있게 훨씬 느리다.
+    { "id": "pj_pilgrim_fire", "radius": 5, "speed": 170, "range": 340, "blocked_by_obstacles": true, "pierce": 1, "hit_effect": "fx_firebolt_hit",
+      "light": { "fx": "none", "color": [255, 139, 48], "radius": 92, "intensity": 0.68, "height": 31 } },
+    { "id": "pj_pilgrim_ice", "scale": 0.7, "radius": 5, "speed": 170, "range": 340, "blocked_by_obstacles": true, "pierce": 1, "hit_effect": "fx_ice_hit",
+      "light": { "fx": "frost", "color": [125, 198, 235], "radius": 76, "intensity": 0.6, "height": 31 } },
     // 일반 불화살은 블랙애시의 전용 불화살과 별개다.
     { "id": "pj_fire_arrow", "sprite": "farrow", "scale": 0.9, "blend": "alpha",
       "radius": 5, "speed": 240, "range": 380, "blocked_by_obstacles": true, "pierce": 1, "hit_effect": "fx_spark",

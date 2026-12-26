@@ -31,7 +31,7 @@ public class SourceCommentTests
         foreach (var f in tilesets.Where(f => Path.GetFileName(f) != "wild.json")) Check(f, "props", "sol_known_diffs");
         // monster_remaster·boss_remaster는 패커가 만든 JSON이다. 원작에서 이어받은 프레임·이벤트 출처는 monsters.json에 있고 걷기 재생 시간 조정은 기획서에 기록한다.
         // peddler.json(2026-11-28 구울 넝마주이)은 원작 값이 아니라 직접 제작한 그림의 재생 속도라 출처 주석 대상이 아니다
-        foreach (var f in sprites.Where(f => Path.GetFileName(f) is not ("monster_remaster.json" or "boss_remaster.json" or "peddler.json"))) Check(f, "frame_time", "event_frame");
+        foreach (var f in sprites.Where(f => Path.GetFileName(f) is not ("monster_remaster.json" or "boss_remaster.json" or "peddler.json" or "pilgrim.json"))) Check(f, "frame_time", "event_frame");
         var table = Path.Combine(root, "tools", "DiabloAssetImporter", "Table", "tilesets.json");
         if (File.Exists(table)) Check(table, "overlay");   // 가져오기 표는 WP0 이 만든다 — 생기면 같이 본다
 

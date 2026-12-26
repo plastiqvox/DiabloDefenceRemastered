@@ -212,10 +212,13 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     /// <summary>섬 아래 은하수에 켜진 별자리 수.</summary>
     internal int StarsLit { get; set; }
 
-    /// <summary>싸우지 않고 머무는 주민 하나: 그림 묶음(서기 반복), 발 자리(월드 px), 보는 쪽. <paramref name="Pose"/> 가 있으면 그 그림의 <paramref name="Frame"/> 번째 장(1부터)을 그대로 그린다.</summary>
-    internal readonly record struct Resident(SpriteSetDef Set, Vector2 Pos, Vector2 Facing, SpriteDef? Pose = null, int Frame = 1);
+    /// <summary>싸우지 않고 머무는 주민 하나: 그림 묶음(서기 반복), 발 자리(월드 px), 보는 쪽. <paramref name="Pose"/> 가 있으면 그 그림의 <paramref name="Frame"/> 번째 장(1부터)을 그대로 그린다. <paramref name="Glow"/> = 몸에 지닌 촛불의 세기(0 = 없음).</summary>
+    internal readonly record struct Resident(SpriteSetDef Set, Vector2 Pos, Vector2 Facing, SpriteDef? Pose = null, int Frame = 1, float Glow = 0f);
     /// <summary>섬에 머무는 주민들. 충돌과 말 걸기는 장면이 맡고 여기서는 그리기만 한다.</summary>
     internal List<Resident> Residents { get; } = [];
+    /// <summary>쏘기 전 촉수 끝에 모으는 볼트 하나: 끝 아래 바닥(월드 px), 끝의 높이(px), 쏠 쪽, 모은 정도(0~1), 모으기 시작한 뒤 초, 얼음인지(아니면 불). <paramref name="Depth"/> = 몸과 앞뒤를 가리는 발 y.</summary>
+    internal readonly record struct HeldBolt(Vector2 Foot, float Height, float Depth, Vector2 Dir, float Charge, float Age, bool Cold, uint Seed);
+    internal List<HeldBolt> HeldBolts { get; } = [];
     /// <summary>싸우는 동안 길목을 막는 가시 울타리들. 장면이 넣고 치운다.</summary>
     internal List<BrierGate> RoomGates { get; } = [];
 
@@ -2450,7 +2453,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         if (dest.X1 < f.View.X0 || dest.X0 > f.View.X1 || dest.Y1 < f.View.Y0 || dest.Y0 > f.View.Y1) return;
         var part = new Rectangle(src.X0, src.Y0, src.Width, src.Height);
         DrawUnit(batch, h.Pages[page], src, dest, Rgb.White, 1f, who.Pos.Y);
-        // 동작을 정해 세운 이는 싸울 적이라 옷 주름과 어둠 속 최소 밝기를 적과 같게 둔다.
+        // 동작을 정해 세운 이(순례자)는 싸울 적이라 옷 주름과 어둠 속 최소 밝기를 적과 같게 둔다.
         var foe = who.Pose is not null;
         _shaderLight?.AddGround(h.Pages[page], part, dest, who.Pos.Y, unit: true, cloth: foe);
         f.Shapes.Add(new ShapeDraw(h.Pages[page], part, dest, who.Pos, 1f, false, true, FogShape: true, Caster: true, Enemy: foe) { Lift = lift });
@@ -3027,6 +3030,21 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var focusedCast = HasCastLight(f.World.Hero);
             if (!focusedCast) f.ShortLights.Add(new PointLight(Vector2.Lerp(f.World.Hero.PrevPos, f.World.Hero.Pos, _alphaInterp), 60f + 50f * aura.Strength,
                                              Particles.CastColor(aura.Element), (0.3f + 0.9f * aura.Strength) * flicker, 35f));
+        }
+        // 순례자의 손끝과 등짐에서 타는 불. 불꽃은 그림에 있고 여기서는 둘레를 비추기만 한다.
+        for (var i = 0; i < Residents.Count; i++)
+        {
+            var who = Residents[i];
+            if (who.Glow <= 0.01f) continue;
+            var (a, b, c, d) = TorchSeeds(new(i + 1f, 7f, 0f));
+            var (heat, _) = TorchMotion((f.StageTick + _alphaInterp) * World.Dt, a, b, c, d);
+            f.ShortLights.Add(new PointLight(who.Pos, 84f * (0.92f + heat * 0.14f), Lerp(TorchLight, LampLight, heat), 0.55f * (0.75f + 0.25f * heat) * who.Glow, who.Set.BodyHeight + 14f));
+        }
+        // 순례자가 촉수 끝에 모으는 볼트. 불은 갈라진 끝 사이의 작은 불꽃이고, 얼음 결정은 투사체와 함께 그린다.
+        foreach (var held in HeldBolts)
+        {
+            if (held.Cold) f.ShortLights.Add(new PointLight(held.Foot, 40f + 36f * held.Charge, IceCrystalArt.RootColor, 0.60f * held.Charge, held.Height + 5f));
+            else AddCandle(f, new Vector2(held.Foot.X, held.Depth), new Vector2(held.Foot.X, held.Foot.Y - held.Height - 1f), held.Depth, 0.35f + 1.05f * held.Charge, 44f + 48f * held.Charge, 0.75f * held.Charge, Math.Clamp(held.Charge * 4f, 0f, 1f));
         }
         // 길을 막은 뿌리에 꽂힌 초
         if (_arena is not null)
@@ -4360,6 +4378,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var fxNow = (f.StageTick + _alphaInterp) * World.Dt;
             foreach (var fx in Fx.Effects) _iceCrystals.AddBurst(fx.Event, fxNow - fx.Event.Tick * World.Dt);
             _iceCrystals.AddStanding(w.Nav);
+            foreach (var held in HeldBolts)
+                if (held.Cold) _iceCrystals.AddHeld(new Vector2(held.Foot.X, held.Depth), held.Height + held.Depth - held.Foot.Y, held.Dir, held.Charge, held.Age, held.Seed);
             foreach (var wave in _frostNova?.Waves ?? []) _iceCrystals.AddNova(wave);
             foreach (var (at, r, strength) in _iceCrystals.Roots)
                 _additive.Add(new GlowDraw(prim.Light, lightSrc, new RectF(at.X - r, at.Y - r * 0.5f, at.X + r, at.Y + r * 0.5f),

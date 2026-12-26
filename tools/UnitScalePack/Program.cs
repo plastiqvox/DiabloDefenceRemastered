@@ -25,6 +25,9 @@ if (args is ["--bone-combo", var boneFrames, var boneTables, var boneDir, var bo
 if (args is ["--zombie-body", var zombieFrames, var zombieTable, var zombieDir, var zombieCode])
     return ZombieBodyPack.Build(zombieFrames, zombieTable, zombieDir, zombieCode);
 
+if (args is ["--pilgrim", var pilgrimWork, var pilgrimDir, .. var pilgrimLooks] && pilgrimLooks.Length > 0)
+    return PilgrimPack.Build(pilgrimWork, pilgrimDir, pilgrimLooks);
+
 if (args is ["--crypt-cadence", var workDir, var targetDir])
     return CryptCadencePack.Build(workDir, targetDir);
 

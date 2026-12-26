@@ -67,7 +67,8 @@ public sealed class IceCrystalArt : IDisposable
 
     public static IceCrystalArt? TryLoad(GraphicsDevice device, IAppLog log) => IceShardMesh.TryLoad(device, log) is { } mesh ? new IceCrystalArt(mesh) : null;
 
-    public static bool IsTarget(Projectile p) => p.Def.Id is "pj_ice_bolt" or "pj_ice_blast" or "pj_glacial_spike" or "pj_frozen_bolt" or "pj_frozen_orb";
+    private static bool IsBolt(Projectile p) => p.Def.Id is "pj_ice_bolt" or "pj_pilgrim_ice";
+    public static bool IsTarget(Projectile p) => IsBolt(p) || p.Def.Id is "pj_ice_blast" or "pj_glacial_spike" or "pj_frozen_bolt" or "pj_frozen_orb";
 
     /// <summary>프레임 시작. <paramref name="iso"/> = 3D 방 투영(없으면 이번 프레임은 원화로), <paramref name="now"/> = 스테이지 초(보간 포함).</summary>
     public void Begin(IsoMath? iso, float now)
@@ -243,6 +244,30 @@ public sealed class IceCrystalArt : IDisposable
     }
 
     /// <summary>
+    /// 쏘기 전 촉수 끝에 자라는 얼음 볼트. 둘레의 잔얼음이 끌려 들어와 굵어진다. <paramref name="charge"/> = 모은 정도(0~1), <paramref name="dir"/> = 쏠 쪽(월드 px).
+    /// </summary>
+    public void AddHeld(Vector2 foot, float height, Vector2 dir, float charge, float age, uint seed)
+    {
+        if (_iso is not { } iso || charge <= 0f) return;
+        var aim = Vector3.Normalize(new Vector3((dir.X / 32f + dir.Y / 16f) * 0.5f, (dir.Y / 16f - dir.X / 32f) * 0.5f, 0.001f));
+        var side = Vector3.Normalize(Vector3.Cross(aim, Vector3.UnitZ));
+        var center = IceShardMesh.ToIso(iso, foot, height + 5f + 2f * charge);
+        Thorn(center, aim, side, 0.7f * (0.25f + 0.75f * charge), seed, age * 2.2f, Math.Clamp(charge * 3f, 0f, 1f));
+        for (uint i = 0; i < 9; i++)
+        {
+            var bit = StableHash.Of(seed, i, 21u);
+            float R(uint salt) => StableHash.ToUnit(StableHash.Of(bit, salt));
+            var t = (age * (1.5f + 0.8f * R(1)) + R(2)) % 1f;
+            var (s, c) = MathF.SinCos(i * 2.39996f + t * 1.8f);
+            var at = center + (side * c + aim * s * 0.7f + Vector3.UnitZ * (0.5f * s + 0.5f * R(3) - 0.3f)) * (0.50f * (1f - t));
+            var size = (0.05f + 0.08f * R(4)) * (1f - 0.5f * t);
+            _mesh.AddChip(at, Vector3.Normalize(center - at + aim * 0.05f), size, size * 0.35f, bit, i + age * 5f, MathF.Sin(MathF.PI * t) * Math.Clamp(charge * 2f, 0f, 1f), white: 1f);
+        }
+        Halos.Add((foot - new Vector2(0f, height + 5f), 9f + 8f * charge));
+        _any = true;
+    }
+
+    /// <summary>
     /// 앞선이 지나는 자리마다 얼음 가시가 바깥으로 비스듬히 솟아 잠깐 서 있다가 부러진다. 황금각으로 펼쳐 동심원 줄무늬를 피한다.
     /// 고리가 사라진 뒤에도 남은 가시가 차례로 부러지므로 투사체가 아니라 <see cref="FrostNovaArt.Wave"/> 를 따라간다.
     /// </summary>
@@ -289,7 +314,7 @@ public sealed class IceCrystalArt : IDisposable
         float R(uint salt) => StableHash.ToUnit(StableHash.Of(seed, salt));
         var height = p.BoltDelay > 0f ? BoltHeight(p, age)
             : p.Motion == MotionKind.IceLob ? LobHeight(p, age)
-            : StaffLaunch.Rise(p, 0f) > 0f ? StaffLaunch.HandHeight : DefaultHeight;
+            : p.Def.Id == "pj_pilgrim_ice" || StaffLaunch.Rise(p, 0f) > 0f ? StaffLaunch.HandHeight : DefaultHeight;
         var center = IceShardMesh.ToIso(iso, StaffLaunch.Pos(p, interpolation), height);
         // 날아가는 쪽(등각 공간 — 월드 px 속도를 바닥 칸 방향으로)
         var v = p.Vel;
@@ -298,7 +323,7 @@ public sealed class IceCrystalArt : IDisposable
         var side = Vector3.Normalize(Vector3.Cross(dir, Vector3.UnitZ));
         switch (p.Def.Id)
         {
-            case "pj_ice_bolt":
+            case "pj_ice_bolt" or "pj_pilgrim_ice":
                 Thorn(center, dir, side, scale, seed, age * 2.2f, fade);
                 break;
             case "pj_ice_blast":
@@ -381,7 +406,7 @@ public sealed class IceCrystalArt : IDisposable
             default:
                 return false;
         }
-        if (p.Def.Id == "pj_ice_bolt")
+        if (IsBolt(p))
         {
             Drip(center - dir * (0.10f * scale) - Vector3.UnitZ * (0.09f * scale), age, p.BoltDelay, StableHash.Of(seed, 1u, 13u), fade);
             Drip(center + dir * (0.26f * scale) - Vector3.UnitZ * (0.05f * scale), age, p.BoltDelay, StableHash.Of(seed, 2u, 13u), fade);
