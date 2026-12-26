@@ -129,6 +129,77 @@ public sealed class RoomMesh : IDisposable
     public float HeightMax => Sky?.Top ?? RoomHeightMap.MaxZ;
     /// <summary>따로 움직이는 관 뚜껑. 없는 방은 null.</summary>
     internal LooseLid? Lid { get; private init; }
+    /// <summary>바깥 방에서 새가 내려앉을 만한 자리: 길섶의 그루터기와 쓰러진 줄기의 윗면(메시 좌표).</summary>
+    internal IReadOnlyList<Vector3> Perches { get; private init; } = [];
+    /// <summary>수의를 덮은 시체의 볼록한 데(한 칸에 하나). 까마귀가 앉고 파리가 꼬인다.</summary>
+    internal IReadOnlyList<Vector3> Carrion { get; private init; } = [];
+    private EarthMap? _earth;
+    /// <summary>바깥 방에서 그 칸 좌표의 땅 높이. 땅이 없는 자리는 null.</summary>
+    internal float? GroundAt(float tx, float ty) => _earth?.At(tx, ty);
+
+    /// <summary>바깥 방 땅의 높이를 성긴 격자에 담은 것. 풀의 키를 재고 낙엽을 눕힐 때 쓴다.</summary>
+    private sealed class EarthMap
+    {
+        private const float Cell = 0.25f;
+        private const int Side = 384;
+        private readonly float[] _z = new float[Side * Side];
+
+        public EarthMap(RoomVertex[] earth, int[] idx)
+        {
+            Array.Fill(_z, float.NaN);
+            for (var t = 0; t + 2 < idx.Length; t += 3)
+            {
+                XnaVector3 a = earth[idx[t]].Pos, b = earth[idx[t + 1]].Pos, c = earth[idx[t + 2]].Pos;
+                var turn = (b.X - a.X) * (c.Y - a.Y) - (b.Y - a.Y) * (c.X - a.X);
+                if (MathF.Abs(turn) < 1e-9f) continue;
+                var (x0, x1) = (Spot(MathF.Min(a.X, MathF.Min(b.X, c.X))), Spot(MathF.Max(a.X, MathF.Max(b.X, c.X))) + 1);
+                var (y0, y1) = (Spot(-MathF.Max(a.Y, MathF.Max(b.Y, c.Y))), Spot(-MathF.Min(a.Y, MathF.Min(b.Y, c.Y))) + 1);
+                for (var y = Math.Max(0, y0); y <= Math.Min(Side - 1, y1); y++)
+                    for (var x = Math.Max(0, x0); x <= Math.Min(Side - 1, x1); x++)
+                    {
+                        var (px, py) = (x * Cell - Off - a.X, -(y * Cell - Off) - a.Y);
+                        var u = (px * (c.Y - a.Y) - py * (c.X - a.X)) / turn;
+                        var v = ((b.X - a.X) * py - (b.Y - a.Y) * px) / turn;
+                        if (u >= -0.01f && v >= -0.01f && u + v <= 1.02f) _z[y * Side + x] = a.Z + (b.Z - a.Z) * u + (c.Z - a.Z) * v;
+                    }
+            }
+        }
+
+        private const float Off = 12f;
+        private static int Spot(float v) => (int)MathF.Floor((v + Off) / Cell);
+
+        public float? At(float tx, float ty)
+        {
+            var (x, y) = ((tx + Off) / Cell, (ty + Off) / Cell);
+            var (i, j) = ((int)MathF.Floor(x), (int)MathF.Floor(y));
+            if (i < 0 || j < 0 || i >= Side - 1 || j >= Side - 1) return null;
+            var k = j * Side + i;
+            var z = float.Lerp(float.Lerp(_z[k], _z[k + 1], x - i), float.Lerp(_z[k + Side], _z[k + Side + 1], x - i), y - j);
+            return float.IsNaN(z) ? null : z;
+        }
+    }
+
+    /// <summary>풀잎마다 뿌리에서 잰 높이를 접선 x 에 적는다. 이 재질은 법선 그림이 없어 접선을 쓰지 않는다.</summary>
+    private static void Measure(RoomVertex[] grass, EarthMap earth)
+    {
+        for (var i = 0; i < grass.Length; i++)
+        {
+            ref var g = ref grass[i];
+            g = new RoomVertex(g.Pos, g.Normal, new XnaVector4(MathF.Max(0f, g.Pos.Z - (earth.At(g.Pos.X, -g.Pos.Y) ?? g.Pos.Z)), 0f, 0f, g.Tangent.W), g.Uv);
+        }
+    }
+
+    /// <summary>위를 보는 낮은 윗면 가운데 한 칸 안에서 가장 높은 점들.</summary>
+    private static void FindPerches(RoomVertex[] verts, Dictionary<(int, int), Vector3> best, float low = 0.35f)
+    {
+        foreach (var v in verts)
+        {
+            if (v.Normal.Z < 0.72f || v.Pos.Z < low || v.Pos.Z > 1.9f) continue;
+            var key = ((int)MathF.Floor(v.Pos.X), (int)MathF.Floor(v.Pos.Y));
+            if (!best.TryGetValue(key, out var b) || v.Pos.Z > b.Z) best[key] = new Vector3(v.Pos.X, v.Pos.Y, v.Pos.Z);
+        }
+    }
+
     /// <summary>걷는 면의 높이. 평평한 방은 null.</summary>
     public RoomWalk? Walk { get; private init; }
     /// <summary>높이 지도가 덮는 하위 칸 수(한 변 — 메시가 닿는 가장 먼 칸까지).</summary>
@@ -230,6 +301,9 @@ public sealed class RoomMesh : IDisposable
             parts.Add(new Part(name, diffuse, normal, color, vb, ib, idx.Length / 3) { Rough = rough, Diffuse2 = diffuse2, Normal2 = normal2, Chunks = chunks });
         }
         RoomVertex[]? earth = null;
+        EarthMap? land = null;
+        var perches = new Dictionary<(int, int), Vector3>();
+        var carrion = new Dictionary<(int, int), Vector3>();
         Action? layEarth = null;
         for (var m = 0; m < count; m++)
         {
@@ -256,9 +330,13 @@ public sealed class RoomMesh : IDisposable
             if (name == "wild_ground")
             {
                 earth = verts;
+                if (sky is not null) land = new EarthMap(verts, idx);
                 layEarth = () => Upload(name, diffuse, normal, color, verts, idx, rough, diffusePath.Length > 1 ? Tex(diffusePath[1]) : null, normalPath.Length > 1 ? Tex(normalPath[1]) : null);
                 continue;
             }
+            if (name == "wild_fern" && land is not null) Measure(verts, land);
+            if (name is "wild_stump1" or "wild_stump2" or "wild_log" or "wild_oldwood") FindPerches(verts, perches);
+            if (name is "wild_shroud" or "wild_rag") FindPerches(verts, carrion, 0.12f);
             if (lid?.Take(device, name, verts, ref idx) is { } loose)
             {
                 parts.Add(new Part(name, diffuse, normal, color, loose.Vertices, loose.Indices, loose.Triangles) { Rough = rough });
@@ -288,6 +366,9 @@ public sealed class RoomMesh : IDisposable
             Sky = sky,
             Lid = lid,
             Walk = RoomWalk.Read(Path.Combine(folder, "walk.bin")),
+            _earth = land,
+            Perches = [.. perches.Values],
+            Carrion = [.. carrion.Values],
             Floor = floor,
             HeightCells = cells,
         };
@@ -613,14 +694,22 @@ public sealed class RoomMeshRenderer : IDisposable
         }
         foreach (var gate in Gates)
             foreach (var part in gate.At(device, mesh, SurfaceTime))
+                DrawWild(device, part, pass, rooted: false);
+        if (mesh.Sky is not null)
+            foreach (var part in Life?.Parts ?? [])
                 DrawWild(device, part, pass);
     }
+
+    /// <summary>바깥 방에서 함께 그릴 낙엽·까마귀·하루살이.</summary>
+    internal ForestLife? Life { get; set; }
+    /// <summary>풀을 헤치고 지나가는 이들(Tx, Ty, 세기).</summary>
+    internal XnaVector4[] Walkers { get; } = new XnaVector4[6];
 
     /// <summary>방과 함께 세 패스에 그리는 가시 울타리들.</summary>
     public IReadOnlyList<BrierGate> Gates { get; set; } = [];
 
     /// <summary>바깥 방 재질 하나. 매개변수와 상태는 <see cref="Draw"/> 가 이미 넣었다.</summary>
-    private void DrawWild(GraphicsDevice device, RoomMesh.Part part, Pass pass)
+    private void DrawWild(GraphicsDevice device, RoomMesh.Part part, Pass pass, bool rooted = true)
     {
         var p = _fx.Parameters;
         var ground = part.Name == "wild_ground";
@@ -633,6 +722,9 @@ public sealed class RoomMeshRenderer : IDisposable
         p["Swing"]?.SetValue(0f);
         p["Writhe"]?.SetValue(0f);
         p["Sway"]?.SetValue(part.Name is "wild_bough" or "wild_trunk" ? WindSway : 0f);
+        // 고사리와 풀은 크게 눕고, 덤불과 가지는 끝만 조금 휜다
+        p["Bend"]?.SetValue(part.Name switch { "wild_fern" => new XnaVector2(1f, rooted ? 1f : 0f), "wild_bough" => new XnaVector2(0.10f, 0f), _ => XnaVector2.Zero });
+        p["Walkers"]?.SetValue(Walkers);
         p["NormalLength"]?.SetValue(1f);
         p["Roughness"]?.SetValue(new XnaVector4(part.Rough, part.Rough, 0f, 1f));
         p["MatColor"]?.SetValue(part.Color);
@@ -644,6 +736,7 @@ public sealed class RoomMeshRenderer : IDisposable
         if (part.Normal2 is not null) p["Normal2"]?.SetValue(part.Normal2);
         Submit(device, part);
         p["Sway"]?.SetValue(0f);
+        p["Bend"]?.SetValue(XnaVector2.Zero);
     }
 
     /// <summary>나무가 밤바람에 흔들리는 폭(높이 한 칸마다).</summary>

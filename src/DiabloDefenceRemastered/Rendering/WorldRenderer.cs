@@ -297,6 +297,39 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _footprints.Reset();
     }
 
+    private ForestLife? _forestLife;
+    private Func<int, int, bool>? _walkable;
+
+    /// <summary>바깥 방의 바람과 낙엽, 새와 하루살이. 풀은 가까운 이들의 발길에 헤쳐지고 까마귀는 주인공과 날아온 주문에 놀란다.</summary>
+    private void StirForest(GraphicsDevice device, RoomMeshRenderer renderer, RoomMesh room, IsoMath iso, WorldFrame f, Vector2 heroDraw)
+    {
+        var walkers = renderer.Walkers;
+        Array.Clear(walkers);
+        var at = iso.ToTile(heroDraw);
+        walkers[0] = new Microsoft.Xna.Framework.Vector4(at.Tx, at.Ty, 1f, 0f);
+        var n = 1;
+        foreach (var e in f.World.Enemies.Items)
+        {
+            if (n == walkers.Length) break;
+            if (!e.IsAlive || Vector2.DistanceSquared(e.Pos, f.World.Hero.Pos) > 700f * 700f) continue;
+            var t = iso.ToTile(Vector2.Lerp(e.PrevPos, e.Pos, _alphaInterp));
+            walkers[n++] = new Microsoft.Xna.Framework.Vector4(t.Tx, t.Ty, 0.8f, 0f);
+        }
+        Span<Vector2> alarms = stackalloc Vector2[8];
+        alarms[0] = new Vector2(at.Tx, at.Ty);
+        var a = 1;
+        foreach (var p in f.World.Projectiles.Items)
+        {
+            if (a == alarms.Length) break;
+            if (p.Removed) continue;
+            var t = iso.ToTile(p.Pos);
+            alarms[a++] = new Vector2(t.Tx, t.Ty);
+        }
+        renderer.Life = _forestLife ??= new ForestLife(Art.Store.AssetRoot);
+        _walkable ??= (x, y) => _world?.Arena?.IsWalkable(x, y) == true;
+        _forestLife.Update(device, room, iso, f.View, (f.StageTick + _alphaInterp) * World.Dt, alarms[..a], _walkable);
+    }
+
     /// <summary>길목이 막히고 열린 틱을 울타리에 알린다.</summary>
     private void TickRoomGates(World world)
     {
@@ -441,6 +474,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _roomRenderer.SurfaceTime = (tick + _alphaInterp) * World.Dt;
             TickRoomGates(world);
             _roomRenderer.View = f.View;
+            if (Outdoors && _room is not null && _arena is not null) StirForest(device, _roomRenderer, _room, _arena.Iso, f, heroDraw);
         }
         _shafts?.SetVault(_room?.Floor ?? 0, (tick + _alphaInterp) * World.Dt);
         if (_shafts is not null) (_shafts.Outdoors, _shafts.HeightMax) = (Outdoors, _room?.HeightMax ?? RoomHeightMap.MaxZ);
@@ -5166,6 +5200,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _shafts?.Dispose();
         _moonlight?.Dispose();
         _stillWater?.Dispose();
+        _forestLife?.Dispose();
         _cinema?.Dispose();
         _filmRT?.Dispose();
         _groundFog?.Dispose();

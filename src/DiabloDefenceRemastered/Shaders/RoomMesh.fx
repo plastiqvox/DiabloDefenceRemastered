@@ -85,6 +85,17 @@ sampler2D FlakeSampler = sampler_state
 
 // ── 바깥 방(숲·섬, tools/Room3D/wild.py). 재질 색의 w = 채도, Roughness.x = 재질 거칠기, 접선 w 의 절댓값 = 미리 구운 주변광 가림.
 float Sway;           // 바람에 흔들리는 폭(가지·줄기), 0 = 끔
+float2 Bend;          // 풀과 덤불: x = 바람에 눕는 폭(0 = 끔), y = 1 이면 접선 x 가 뿌리에서 잰 높이, 0 이면 z 를 그대로 쓴다
+float4 Walkers[6];    // 풀을 헤치고 지나가는 이들: Tx, Ty, 세기
+
+// 돌풍(0~1). ForestWind.Gust 와 같은 식이다.
+static const float2 WindWay = float2(0.8762159, -0.4819187);
+float Gust(float2 p)
+{
+    float a = dot(p, WindWay)*.30 - SurfaceTime*1.15, b = (p.y*WindWay.x - p.x*WindWay.y)*.23;
+    float v = .5 + .5*sin(a + 1.4*sin(a*.37 + b));
+    return v*v*v*(.55 + .45*sin(SurfaceTime*.21 + b*.3));
+}
 texture Diffuse2;     // 땅의 둘째 질감(흙) — 첫째는 낙엽
 sampler2D Diffuse2Sampler = sampler_state
 {
@@ -142,6 +153,30 @@ VSOut MainVS(VSIn i)
         float reach = max(0, z - 1.2), at = tx*.21 + ty*.17;
         tx += Sway*reach*(sin(SurfaceTime*.7 + at) + .35*sin(SurfaceTime*1.9 + at*3.1));
         ty += Sway*reach*(.7*sin(SurfaceTime*.53 + at*1.3) + .3*sin(SurfaceTime*2.3 + at*2.7));
+    }
+    if (Bend.x > 0)
+    {
+        // 돌풍이 지나는 쪽으로 눕고, 끝은 저마다 다른 박자로 떤다
+        float h = clamp(Bend.y > .5 ? i.Tan.x : z, 0, 1.5), g = Gust(float2(tx, ty));
+        float2 lean = WindWay*(h*(.05 + .50*g + .035*sin(SurfaceTime*1.7 + tx*.8 + ty*.6)));
+        lean += float2(sin(SurfaceTime*7.3 + tx*9.1 + ty*4.3), cos(SurfaceTime*6.1 + ty*8.7 - tx*3.9))*(h*(.018 + .075*g));
+        lean *= Bend.x;
+        float press = 0;
+        if (Bend.y > .5)
+        {
+            // 발밑의 풀은 눌리고 둘레는 살짝 벌어진다. 미는 힘이 한가운데에서 0 이라 한 포기가 양쪽으로 찢어지지 않는다
+            for (int k = 0; k < 6; k++)
+            {
+                float2 off = float2(tx, ty) - Walkers[k].xy;
+                float near = saturate(1 - dot(off, off)/.36);
+                near *= near*Walkers[k].z;
+                lean += off*(h*.55*near);
+                press = max(press, near);
+            }
+        }
+        tx += lean.x;
+        ty += lean.y;
+        z -= dot(lean, lean)*.55/max(h, .1) + h*.55*press;
     }
     float sx = 32.0 * IsoN + 32.0 * (tx - ty);
     float sy = IsoH16 + 16.0 * (tx + ty) - 39.1918 * z;

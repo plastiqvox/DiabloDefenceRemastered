@@ -23,3 +23,5 @@
 2026-12-23: 층별 바닥(`tex/floor_2~4/`)은 imagegen이 아니라 Poly Haven의 CC0 질감을 `tools/Room3D/floor_tex.py`로 다시 구운 것이다. 원본 주소와 SHA-256은 `texture-manifest.json`에 있다. `RoomMesh.FloorTexture`가 방의 층에 맞춰 바닥에만 쓰고, 파일이 없으면 `tex/monastery_stone_floor/`로 돌아간다.
 
 2026-12-26: 바깥 배경(숲길 `forest_road/`·섬 `isle/`)이 쓰는 `wild/`의 색·법선 질감 18쌍은 Poly Haven의 CC0 자산(1K)을 바꾸지 않고 옮긴 것이다. 절벽·석상·그루터기·초롱 등은 같은 이름의 스캔 모형을 면을 줄여 방 메시에 넣었다. 원본 주소·만든 사람·SHA-256은 `texture-manifest.json`의 `wild/…` 항목에 있다. `stars/`의 은하와 별자리 그림은 외부 자산 없이 `tools/Room3D/stars.py`가 계산해 굽는다.
+
+2026-12-27: `wild/crow_diff.png`는 까마귀의 날개깃·비늘깃·부리·다리 색 질감이다. 외부 자산 없이 `tools/Room3D/crow.py`가 계산해 굽고 `Rendering/CrowBody.cs`가 자리를 나눠 쓴다.
