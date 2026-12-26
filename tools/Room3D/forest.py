@@ -2409,7 +2409,7 @@ snuff()
 g = S.game
 tilt = (g(*MOON[:2])[0] - S.c, g(*MOON[:2])[1] - S.c, MOON[2])
 SPAN = 38.0
-sky = {'moon': [round(v, 4) for v in tilt], 'moon_color': [4.3, 4.6, 5.3], 'fill': [0.215, 0.226, 0.250], 'under': [0, 0, 0],
+sky = {'moon': [round(v, 4) for v in tilt], 'moon_color': [0.95, 1.4, 2.55], 'fill': [0.032, 0.05, 0.097], 'under': [0, 0, 0],
        'mask': f'own/r3d/{NAME}/moon.png', 'span': SPAN, 'air': 0.004,
        # 주인공의 관 뚜껑: 누운 자리와 머리 쪽, 게임에서 놓일 때의 머리 쪽(LooseLid.cs 가 떼어 따로 움직인다)
        'lid': {'at': [51.42, 65.12, 0.0], 'head': [0.8075, 0.5899], 'rest': [-0.8075, -0.5899]},
