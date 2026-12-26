@@ -13,9 +13,11 @@ namespace DiabloDefenceRemastered.Rendering;
 internal sealed class Cinema : IDisposable
 {
     private const int W = 960, H = 540;
+    private const float GripBlend = .46f;
     private readonly TextureStore _art;
     private readonly Effect _fx;
     private readonly VertexPositionTexture[] _cloth = Cloth();
+    private readonly VertexPositionTexture[] _leaves = new VertexPositionTexture[9 * 12];
     private RenderTarget2D? _scene, _outgoing;
     private float _cut = -1f;
 
@@ -31,7 +33,7 @@ internal sealed class Cinema : IDisposable
         try
         {
             film = new Cinema(device, root);
-            string[] layers = ["grain", "moon", "grip", "climb", "heap", "rising", "awakening", "staff", "gate", "back"];
+            string[] layers = ["grain", "moon", "moon_clouds", "moon_trees", "grip", "climb", "heap", "rising", "awakening", "staff", "distant_gate", "back"];
             foreach (var name in layers) film._art.Prefetch(PathOf(name));
             foreach (var name in layers)
                 if (film._art.Load(PathOf(name)) is null) throw new FileNotFoundException(PathOf(name));
@@ -75,33 +77,96 @@ internal sealed class Cinema : IDisposable
         _fx.Parameters["CutTime"].SetValue(new XnaVector2(Ease(Climb, Rise, t), t - Gate));
         _fx.Parameters["Camera"].SetValue(camera);
         _fx.Parameters["Frame"].SetValue(frame);
+        // 손을 짚는 장면과 겹치는 동안에도 하늘의 바람이 멎지 않게 한다.
+        if (t >= Grip && t < Grip + GripBlend && _outgoing is not null)
+        {
+            device.SetRenderTarget(_outgoing);
+            Sky(batch, t - Open);
+        }
         device.SetRenderTarget(_scene);
         if (t < Grip)
         {
-            _fx.Parameters["Lid"].SetValue(Layer("grain"));
-            Plate(batch, "Inside", Layer("moon"));
+            if (t > Open) Sky(batch, t - Open);
+            Plate(batch, "Inside", Layer("grain"), t > Open ? BlendState.AlphaBlend : BlendState.Opaque);
         }
         else if (t < Climb) Plate(batch, "Brace", Layer("grip"));
         else if (t < Rise) Plate(batch, "Clamber", Layer("climb"));
         else if (t < Gate) Plate(batch, "Clearing", Layer("heap"));
-        else Plate(batch, "Road", Layer("gate"));
+        else Plate(batch, "Road", Layer("distant_gate"));
 
         if (t >= Rise) Figure(device, t);
         Dust(batch, pixel, t, frame);
         device.SetRenderTarget(world);
-        float blend = Ease(cut, cut + (cut == Gate ? .65f : cut == Grip ? .46f : .32f), t);
+        float blend = Ease(cut, cut + (cut == Gate ? .65f : cut == Grip ? GripBlend : .32f), t);
         _fx.Parameters["Blend"].SetValue(_outgoing is null ? 1f : blend);
         _fx.Parameters["Previous"].SetValue(_outgoing ?? _scene);
         Plate(batch, "Print", _scene);
     }
 
-    private void Plate(SpriteBatch batch, string name, Texture2D image)
+    private void Plate(SpriteBatch batch, string name, Texture2D image, BlendState? blend = null)
     {
         _fx.CurrentTechnique = _fx.Techniques[name];
         _fx.Parameters["Source"].SetValue(image);
-        batch.Begin(SpriteSortMode.Immediate, BlendState.Opaque, SamplerState.LinearClamp, DepthStencilState.None, RasterizerState.CullNone, _fx);
+        batch.Begin(SpriteSortMode.Immediate, blend ?? BlendState.Opaque, SamplerState.LinearClamp, DepthStencilState.None, RasterizerState.CullNone, _fx);
         batch.Draw(image, new Rectangle(0, 0, W, H), Color.White);
         batch.End();
+    }
+
+    // 관 안에서 위를 본다. 잎맥에서 접힌 양쪽 면을 돌리고 눈까지 남은 거리로 투영한다.
+    private void Sky(SpriteBatch batch, float age)
+    {
+        var moon = Layer("moon");
+        _fx.Parameters["CloudLayer"].SetValue(Layer("moon_clouds"));
+        _fx.Parameters["TreeLayer"].SetValue(Layer("moon_trees"));
+        Plate(batch, "Canopy", moon);
+        const float focal = 700;
+        float t = age - 2f;
+        int n = 0;
+        void Leaf(float x, float y, float depth, float phase, float size)
+        {
+            float flutter = phase + t * (2.7f + .5f * MathF.Cos(phase));
+            float drift = 112 * t + 27 * MathF.Sin(flutter);
+            var center = new Vector3((x - W / 2) * depth + drift, (y - H / 2) * depth + 39 * t + 23 * MathF.Cos(flutter),
+                focal * (depth - .22f * t));
+            var turn = Matrix4x4.CreateFromYawPitchRoll(.69f * MathF.Sin(flutter), flutter * 1.22f, phase + .61f * t);
+            var spine = Vector3.TransformNormal(Vector3.UnitX, turn);
+            var wing = Vector3.TransformNormal(Vector3.UnitY, turn);
+            var fold = Vector3.Cross(spine, wing);
+            VertexPositionTexture Point(int u, int v)
+            {
+                var p = center + size * (u * spine + v * .38f * wing + Math.Abs(v) * .17f * fold);
+                var screen = new XnaVector3(W / 2 + p.X * focal / p.Z, H / 2 + p.Y * focal / p.Z, .54f + .46f * Math.Abs(fold.Z));
+                // 큰 잎과 작은 잎의 잎맥을 각각 접힌 선에 맞춘다.
+                var uv = depth > 1.5f
+                    ? new XnaVector2(375 + 46 * u + 15 * v, 381 - 36 * u + 19 * v)
+                    : new XnaVector2(165 + 91 * u - 33 * v, 746 + 88 * u + 34 * v);
+                return new(screen, new XnaVector2(uv.X / moon.Width, uv.Y / moon.Height));
+            }
+            for (int v = -1; v <= 0; v++)
+            {
+                var a = Point(-1, v); var b = Point(1, v);
+                var c = Point(-1, v + 1); var d = Point(1, v + 1);
+                _leaves[n++] = a; _leaves[n++] = b; _leaves[n++] = c;
+                _leaves[n++] = c; _leaves[n++] = b; _leaves[n++] = d;
+            }
+        }
+        Leaf(765, 174, 2.9f, .7f, 26);
+        Leaf(452, 380, 2.6f, 2.3f, 25);
+        Leaf(278, 104, 2.4f, 4.6f, 19);
+        Leaf(855, 356, 2.1f, 3.8f, 33);
+        Leaf(486, 215, 1.7f, 5.1f, 27);
+        Leaf(306, 420, 1.4f, 3.1f, 27);
+        Leaf(700, 90, 1.1f, 1.2f, 30);
+        Leaf(182, 237, .85f, 2.7f, 37);
+        Leaf(676, 390, .76f, 6.1f, 39);
+        var device = batch.GraphicsDevice;
+        device.BlendState = BlendState.AlphaBlend;
+        _fx.CurrentTechnique = _fx.Techniques["Falling"];
+        foreach (var pass in _fx.CurrentTechnique.Passes)
+        {
+            pass.Apply();
+            device.DrawUserPrimitives(PrimitiveType.TriangleList, _leaves, 0, n / 3);
+        }
     }
 
     // 어깨 아래로 늘어지는 깃은 꼭짓점마다 바람이 닿는 시각이 다르다. 머리, 장갑, 발은 고정한다.
@@ -219,7 +284,7 @@ internal sealed class Cinema : IDisposable
                     Draw(292 + 310 * u + (v - .5f) * 440 * age, 308 - (140 + 320 * z) * age + 660 * age * age,
                         3 + 9 * u, age * 8 + i, new Color(148, 104, 63), .83f * (1 - Ease(.2f, .87f, age)), .52f);
             }
-            if (t < Open + .4f) continue;
+            if (t < Grip) continue;
             float drift = t * (.035f + .09f * z);
             float x = (u + drift) % 1f * 1080 - 60, y = (v + drift * .68f) % 1f * 620 - 40;
             if (i % 9 == 0)

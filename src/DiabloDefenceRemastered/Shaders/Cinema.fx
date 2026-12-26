@@ -14,14 +14,15 @@ float2 CutTime; // 관을 넘는 진행률, 성문 장면 경과 시간
 float3 Camera;
 float4 StageTime; // 뚜껑 밀기, 손 짚기, 지팡이 소환, 얼굴 장면 기준 경과 시간
 float3 Frame; // 주인공 원화의 가로 중심, 윗변, 높이
-texture Source, Lid, Body, Poses, Wand, Previous;
+texture Source, Body, Poses, Wand, Previous, CloudLayer, TreeLayer;
 #define PAINT(n,t) sampler2D n = sampler_state { Texture = <t>; MinFilter = Linear; MagFilter = Linear; MipFilter = Point; AddressU = Clamp; AddressV = Clamp; };
 PAINT(Paper, Source)
-PAINT(Boards, Lid)
 PAINT(Coat, Body)
 PAINT(Heads, Poses)
 PAINT(Staff, Wand)
 PAINT(LastShot, Previous)
+PAINT(Clouds, CloudLayer)
+PAINT(Branches, TreeLayer)
 
 struct QuadIn { float4 Pos : POSITION0; float4 Color : COLOR0; float2 UV : TEXCOORD0; };
 struct QuadOut { float4 Position : SV_POSITION; float2 UV : TEXCOORD0; float4 Color : COLOR0; };
@@ -51,6 +52,36 @@ float Pool(float2 uv, float2 at, float size)
 }
 float Flame(float t) { return .68 + .18*sin(t*11.3) + .13*sin(t*16.8 + sin(t*5.4)); }
 
+// moon.png의 달과 낙엽은 원화 좌표를 쓴다. 구름은 달과 나뭇가지 사이에서 흐른다.
+static const float2 SkySize = float2(1672,941);
+float4 CanopyPS(QuadOut i) : COLOR0
+{
+    // 시점은 관 안에 고정한다. 구름이 움직일 여백을 사방에 5%씩 남긴다.
+    float2 uv = .05 + .90*i.UV;
+    float2 p = uv*SkySize;
+    float2 d = p - float2(990,458);
+    float r = length(d);
+    float t = StageTime.x - 2.0;
+    float3 silver = float3(.62,.78,.96);
+
+    // 먼 구름이 지나가도 달과 달무리의 중심은 움직이지 않는다.
+    float3 c = tex2D(Clouds,(p-float2(23,3)*t)/SkySize).rgb;
+    float halo = exp(-r*.0056);
+    float glow = exp(-max(0,r-41)*.030);
+    c += silver*(.38*halo+.26*glow)*(1-c);
+    float disc = 1-smoothstep(40,42,r);
+    c = lerp(c,tex2D(Paper,uv).rgb,disc);
+
+    // 같은 구름 그림에서 은빛으로 물든 가장자리를 얇은 앞구름으로 쓴다.
+    float2 wisp = float2(1020,350) + d*.82 - float2(59,8)*t;
+    float veil = smoothstep(.28,.68,tex2D(Clouds,wisp/SkySize).g);
+    c = lerp(c,silver*(.32+.33*halo),veil*halo*.52);
+
+    // 잔가지 끝까지 투명도에 맞춰 합성한다. TextureStore가 이미 알파를 곱했다.
+    float4 trees = tex2D(Branches,uv);
+    return float4(trees.rgb*.91 + c*(1-trees.a),1);
+}
+
 float4 InsidePS(QuadOut i) : COLOR0
 {
     float2 uv = i.UV;
@@ -59,10 +90,6 @@ float4 InsidePS(QuadOut i) : COLOR0
     float strike = step(0,age)*step(age,2.20)*exp(-beat*6);
     float ageOpen = max(StageTime.x, 0);
     float open = .12*smoothstep(0,.36,ageOpen) + .88*smoothstep(.5,2.06,ageOpen);
-    float2 p = (uv-.5)*(.92-.06*open)+.5;
-    float clouds = Fog(p);
-    float3 sky = tex2D(Paper, p).rgb * (.72+.34*clouds);
-    sky += float3(.35,.47,.64)*Pool(p,float2(.59,.49),.34)*(.52-clouds);
     // 시점은 관 안. 왼쪽 가장자리를 축으로 들리는 널과 시선이 만나는 점을 찾는다.
     float angle = 2.13*open + .027*strike*abs(sin(beat*19)) + .04*sin(ageOpen*13)*open*(1-open);
     float2 ray = (uv-.5)*.987+.5 + .005*strike*float2(sin(Time*74),cos(Time*51));
@@ -70,7 +97,7 @@ float4 InsidePS(QuadOut i) : COLOR0
     ray.x += (ray.y-.5)*(.22*sin(angle)+.06*open) + .035*open;
     float x = ray.x / max(.001, cos(angle) - (ray.x-.5)*sin(angle));
     float2 oak = float2(x, .5 + (ray.y-.5)*.65*(1+x*sin(angle)));
-    float3 wood = tex2D(Boards,oak).rgb;
+    float3 wood = tex2D(Paper,oak).rgb;
     float seams = smoothstep(.08,.33,wood.b-wood.r);
     float leak = smoothstep(.70,1,x)*(.15+strike*.69+.41*open);
     float3 c = wood*(.43+.34*strike+.28*open) + wood.b*float3(.40,.60,.92)*(leak+seams*(.72+strike));
@@ -79,12 +106,12 @@ float4 InsidePS(QuadOut i) : COLOR0
     float cut = Noise(float2(uv.y*146,uv.y*12));
     side += (cut-.5)*.004*open;
     float width = .026*sin(angle);
-    float3 endGrain = tex2D(Boards,float2(.92+side,uv.y)).rgb*(.28+.62*cut);
+    float3 endGrain = tex2D(Paper,float2(.92+side,uv.y)).rgb*(.28+.62*cut);
     endGrain += float3(.09,.13,.17)*cut;
     c = lerp(c,endGrain,smoothstep(-.001,.001,side));
-    c = lerp(c,sky,smoothstep(-.001,.001,side-width));
-    c += float3(.26,.40,.60)*exp(-abs(side-width)*52)*smoothstep(.01,.4,open);
-    return float4(c,1);
+    float cover = 1-smoothstep(-.001,.001,side-width);
+    float3 leakLight = float3(.26,.40,.60)*exp(-abs(side-width)*52)*smoothstep(.01,.4,open);
+    return float4(c*cover+leakLight,cover);
 }
 
 float4 BracePS(QuadOut i) : COLOR0
@@ -165,13 +192,16 @@ float4 RoadPS(QuadOut i) : COLOR0
     float3 c = tex2D(Paper,p).rgb;
     float fog = Fog(p);
     c *= .81+.12*fog;
-    float veil = (1-smoothstep(0,.30,abs(p.y-.56))) * smoothstep(.19,.76,fog);
-    c = lerp(c,float3(.44,.53,.62),veil*.34);
+    // 비석이 선 골짜기에 안개가 흐른다. 능선 위 성문의 윤곽과 가까운 관 더미는 남긴다.
+    float valley = .57-.10*smoothstep(.54,.88,p.x);
+    float veil = (1-smoothstep(0,.18,abs(p.y-valley))) * smoothstep(.19,.76,fog);
+    c = lerp(c,float3(.44,.53,.62),veil*.24);
     float candle = smoothstep(.12,.40,c.r-c.b);
     c *= 1 + candle*(Flame(Time + p.x*2)-.55)*.8;
-    float2 q = (p-float2(.738,.562))*float2(1.78,1);
-    float beam = exp(-abs(q.x)*500 - abs(q.y+.038)*23)*step(q.y,.001);
-    c += float3(1,.60,.22)*(.48*beam + .32*exp(-16*length(q)))*(.44+.56*s);
+    // distant_gate.png의 먼 문턱. 문틈 서너 화소만 밝히고 길 위로 빛이 번지지 않게 한다.
+    float2 q = p*float2(1672,941)-float2(1230,383);
+    float beam = exp(-abs(q.x)*.82 - abs(q.y+2)*.34)*step(q.y,1);
+    c += float3(1,.60,.22)*(.45*beam + .28*exp(-.14*length(q)))*(.44+.56*s);
     float amber = smoothstep(2.7,5.65,CutTime.y);
     return float4(c*lerp(float3(1,1,1),float3(1.17,1.02,.86),amber),1);
 }
@@ -180,6 +210,25 @@ float Rear;
 float4 Anchors;
 struct CardIn { float3 Pos : POSITION0; float2 UV : TEXCOORD0; };
 struct CardOut { float4 Position : SV_POSITION; float2 UV : TEXCOORD0; float Wind : TEXCOORD1; };
+CardOut LeafVS(CardIn i)
+{
+    CardOut o;
+    o.Position = mul(float4(i.Pos.xy,0,1),MatrixTransform);
+    o.UV = i.UV;
+    o.Wind = i.Pos.z;
+    return o;
+}
+float4 LeafPS(CardOut i) : COLOR0
+{
+    float3 c = tex2D(Paper,i.UV).rgb;
+    float alpha = smoothstep(.003,.044,c.r-c.b);
+    // 큰 잎의 꼭지 옆에 걸친 갈색 나무껍질은 제외한다.
+    float2 d = i.UV*SkySize-float2(165,746);
+    float stem = step(.6,i.UV.y)*(1-smoothstep(-98,-56,d.x+d.y));
+    alpha *= 1-stem*smoothstep(7,12,abs(d.y-d.x-9));
+    return float4(c*i.Wind*alpha,alpha);
+}
+
 CardOut ClothVS(CardIn i)
 {
     CardOut o;
@@ -315,6 +364,8 @@ float4 PrintPS(QuadOut i) : COLOR0
 
 #define TECH(n,v,p) technique n { pass P0 { VertexShader = compile VS_SHADERMODEL v(); PixelShader = compile PS_SHADERMODEL p(); } };
 TECH(Inside,QuadVS,InsidePS)
+TECH(Canopy,QuadVS,CanopyPS)
+TECH(Falling,LeafVS,LeafPS)
 TECH(Brace,QuadVS,BracePS)
 TECH(Clamber,QuadVS,ClamberPS)
 TECH(Rising,ClothVS,RisingPS)
