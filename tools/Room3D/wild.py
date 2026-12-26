@@ -608,7 +608,7 @@ def pack(scene, p, o):
     me.loops.foreach_get('bitangent_sign', sign)
     me.uv_layers['uv'].data.foreach_get('uv', uv)
     me.color_attributes['ao'].data.foreach_get('color', ao)
-    shade = ao.reshape(-1, 4)[:, 0] if p.startswith('wild_') and p != 'wild_scratch' else np.ones(n, dtype=np.float32)
+    shade = ao.reshape(-1, 4)[:, 0] if p.startswith('wild_') and p not in ('wild_scratch', 'wild_gate_scratch') else np.ones(n, dtype=np.float32)
     if me.polygons[0].use_smooth:
         # 매끈한 면은 점마다 하나의 값으로 고른다. 모서리마다 다르면 점이 네 배로 갈라진다
         shade = (np.bincount(vi, shade, len(me.vertices)) / np.maximum(1, np.bincount(vi, minlength=len(me.vertices))))[vi]
