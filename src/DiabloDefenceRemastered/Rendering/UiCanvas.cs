@@ -179,7 +179,8 @@ public sealed class UiCanvas(AppServices app)
     }
 
     /// <summary>배경·추가 레이어를 합성하고 이전 텍스처·샘플러와 일반 UI 배치를 복구한다. 제목·메뉴에는 효과가 번지지 않는다.</summary>
-    public void EffectTexture(Texture2D tex, Effect effect, RectI source, RectF dest, Texture2D? layer1 = null, Texture2D? layer2 = null)
+    public void EffectTexture(Texture2D tex, Effect effect, RectI source, RectF dest, Texture2D? layer1 = null, Texture2D? layer2 = null, Texture2D? layer3 = null,
+                              Microsoft.Xna.Framework.Color? vertexColor = null)
     {
         var size = Present;
         effect.Parameters["MatrixTransform"]?.SetValue(
@@ -188,19 +189,25 @@ public sealed class UiCanvas(AppServices app)
         var device = tex.GraphicsDevice;
         var previous1 = device.Textures[1];
         var previous2 = device.Textures[2];
+        var previous3 = device.Textures[3];
         var sampler1 = device.SamplerStates[1];
         var sampler2 = device.SamplerStates[2];
+        var sampler3 = device.SamplerStates[3];
         device.Textures[1] = layer1;
         device.Textures[2] = layer2;
+        device.Textures[3] = layer3;
         device.SamplerStates[1] = SamplerState.LinearClamp;
         device.SamplerStates[2] = SamplerState.LinearClamp;
+        device.SamplerStates[3] = SamplerState.LinearClamp;
         Batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.LinearClamp, null, null, effect);
-        Batch.Draw(tex, ScreenRect(dest), new Rectangle(source.X0, source.Y0, source.Width, source.Height), Microsoft.Xna.Framework.Color.White);
+        Batch.Draw(tex, ScreenRect(dest), new Rectangle(source.X0, source.Y0, source.Width, source.Height), vertexColor ?? Microsoft.Xna.Framework.Color.White);
         Batch.End();
         device.Textures[1] = previous1;
         device.Textures[2] = previous2;
+        device.Textures[3] = previous3;
         device.SamplerStates[1] = sampler1;
         device.SamplerStates[2] = sampler2;
+        device.SamplerStates[3] = sampler3;
         Batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.LinearClamp);
     }
 
