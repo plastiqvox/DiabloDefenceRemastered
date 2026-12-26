@@ -1,7 +1,8 @@
 """숲길: 관에서 눈을 떠 별무덤의 성문까지 걸어가는 길 한 장(story.md 4절).
 
-blender -b --factory-startup --python-exit-code 1 -P tools/Room3D/forest.py -- <CC0 자산 폴더>
+blender -b --factory-startup --python-exit-code 1 -P tools/Room3D/forest.py -- <CC0 자산 폴더> [--water]
 
+--water 는 고인 물의 그림(water.png)만 다시 뽑는다. 방 메시는 이미 있는 것을 읽는다.
 자산 폴더에는 Poly Haven(CC0)의 tex/<이름>/diff.jpg·nor.jpg 와 model/<이름>/<이름>.gltf 를 둔다. 쓰는 이름은 아래 tex·scan 호출에 있다.
 
 화면 아래(y −)에서 위(y +)로: 관 빈터 A, 움푹 파인 숲길과 버려진 수레, 순례자 쉼터 B, 무너진 길가 사당 C, 초와 짐이 늘어선 오르막, 성문 앞 공터 D 와 성문.
@@ -64,7 +65,6 @@ mat('wild_stick', tex('dry_branches_medium_01', 'dry_branches_medium_01'), color
 moss = tex('forest_leaves_02')
 S.mat('wild_fern', diff=moss[0], nor='', color=(0.74, 0.72, 0.64), sat=0.46, rough=0.74)     # 고사리와 마른 풀. 질감의 이끼·낙엽 자리에서 색을 딴다
 mat('wild_face1', moss, color=(0.46, 0.47, 0.42), sat=0.42, rough=0.82)     # 이끼 방석. 이 이름은 높이 지도에서 빠져 둘레에 그림자를 지우지 않는다
-S.mat('wild_water', color=(0.070, 0.074, 0.082), rough=0.28)     # 움푹한 자리에 고인 물
 mat('wild_lantern', tex('wooden_lantern_01', 'wooden_lantern_01'), color=(0.80, 0.74, 0.70), sat=0.8, rough=0.5)
 mat('wild_bank', tex('root_cluster_01', 'root_cluster_01'), color=(0.50, 0.50, 0.54), sat=0.42, rough=0.75)
 mat('wild_crate', tex('wooden_crate_01', 'wooden_crate_01'), color=(0.52, 0.48, 0.46), sat=0.55, rough=0.62)
@@ -384,40 +384,174 @@ def terrain():
     return o
 
 
-def water():
-    """고인 물. 물 높이의 얇은 판이라 땅과 만나는 자리가 그대로 물가가 된다."""
-    step = 0.25
-    v, f, at = [], [], {}
+TEXEL, DEEP = 0.03, 0.0005     # 물 그림 한 점의 크기(칸), 밝기 한 단계의 깊이(칸)
+AFAR = 24.0                    # 물 그림이 담는 가장 먼 반사 거리(칸)
 
-    def corner(i, j):
-        if (i, j) not in at:
-            at[i, j] = len(v)
-            x, y = i * step, j * step
-            v.append((x, y, press(WATER - 0.09 * smooth(1.0, 1.8, pool(x, y)[0]))))
-        return at[i, j]
 
-    for j in range(int(-34 / step), int(30 / step)):
-        for i in range(int(-14 / step), int(14 / step)):
-            x, y = (i + 0.5) * step, (j + 0.5) * step
-            if edge(x, y) > -0.1 or pool(x, y)[0] > 1.7 or pit_gap(x, y) < 1.2:
-                continue
-            q = [corner(i, j), corner(i + 1, j), corner(i + 1, j + 1), corner(i, j + 1)]
-            low = min(ground(x + a * step, y + b * step)[0] for a in (-0.5, 0, 0.5) for b in (-0.5, 0, 0.5))
-            if low < max(v[k][2] for k in q):
-                f.append(tuple(q))
-    o = wild.mesh_obj('water', v, f, [(0, 0)] * 4 * len(f))
-    # 바람에 이는 잔물결. 군데군데 달빛 쪽으로 기울어 번들거린다
-    ripple = []
-    for x, y, _ in v:
-        a, b = (noise.noise(Vector((x * 1.7, y * 2.6, k))) + 0.5 * noise.noise(Vector((x * 4.7, y * 7.0, k + 5))) for k in (91, 92))
-        ripple.append(Vector((-0.17 + 0.30 * a, -0.14 + 0.30 * b, 1)).normalized())
-    o.data.normals_split_custom_set_from_vertices(ripple)
-    print(f'WATER quads={len(f)}')
-    return o
+def depth(p, x, y):
+    """웅덩이 p 의 물 깊이. 0 이 물가, 음수는 물보다 높은 땅.
 
+    파낸 모양과 바큇자국을 그대로 따르면 물이 칼날처럼 가늘고 뾰족하다. 짧은 쪽으로 더 번지게 하고 요철은 조금만 따르며, 가장자리는 따로 흐트러뜨린다.
+    """
+    dx, dy = x - p[0], y - p[1]
+    if math.hypot(dx, dy) > 2.6 or edge(x, y) > 0.1 or pit_gap(x, y) < 0.4:
+        return -0.06
+    c, s = math.cos(p[2]), math.sin(p[2])
+    far = math.hypot((dx * c + dy * s) / (p[3] * 0.98), (dy * c - dx * s) / (p[4] * 1.55))
+    far += 0.34 * noise.noise(Vector((x * 1.35, y * 1.35, 61))) + 0.16 * noise.noise(Vector((x * 3.3, y * 3.3, 62))) + 0.07 * noise.noise(Vector((x * 7.5, y * 7.5, 63)))
+    if far > 1.6:
+        return -0.06
+    near, deep = pool(x, y)
+    rest = ground(x, y)[3] + deep * (1 - smooth(0.35, 1.25, near))
+    return max(-0.06, p[5] * (1 - far * far) - 0.16 * rest)
+
+
+def shapes():
+    """웅덩이마다 (왼쪽, 위, 깊이). 떨어져 나간 작은 물 조각은 구멍처럼 보여 지운다."""
+    cuts = []
+    for p in POOLS:
+        px, py = p[:2]
+        n = round(2.7 / TEXEL)
+        d = np.array([[depth(p, px + (i + 0.5 - n) * TEXEL, py + (n - 0.5 - j) * TEXEL) for i in range(2 * n)] for j in range(2 * n)], dtype=np.float32)
+        wet, main = d > 0, np.zeros(d.shape, dtype=bool)
+        main[np.unravel_index(np.argmax(d), d.shape)] = True
+        while True:      # 가장 깊은 곳에서 이어진 물만 남긴다
+            grown = main.copy()
+            for a, b in ((slice(1, None), slice(None, -1)), (slice(None, -1), slice(1, None))):
+                grown[a] |= main[b]
+                grown[:, a] |= main[:, b]
+            grown &= wet
+            if (grown == main).all():
+                break
+            main = grown
+        d[wet & ~main] = -0.004
+        ys, xs = np.nonzero(main)
+        m = round(0.42 / TEXEL)       # 물결에 흔들린 반사와 젖은 둘레가 드는 여유
+        j0, i0, j1, i1 = max(ys.min() - m, 0), max(xs.min() - m, 0), min(ys.max() + m + 1, 2 * n), min(xs.max() + m + 1, 2 * n)
+        cuts.append((px + (i0 - n) * TEXEL, py + (n - j0) * TEXEL, d[j0:j1, i0:i1]))
+    return cuts
+
+
+def standing():
+    """이미 구운 방 메시(room.r3d)에서 물에 비칠 삼각형(지은 좌표)과 달빛을 받은 밝기."""
+    with open(os.path.join(OUT, 'room.r3d'), 'rb') as f:
+        raw = f.read()
+    at, tris, tone, k = 12, [], [], math.sqrt(0.5)
+    for _ in range(struct.unpack_from('<i', raw, 8)[0]):
+        names = []
+        for _ in range(3):
+            n = struct.unpack_from('<i', raw, at)[0]
+            names.append(raw[at + 4:at + 4 + n].decode('utf-8'))
+            at += 4 + n
+        color = struct.unpack_from('<3f', raw, at)
+        nv, ni = struct.unpack_from('<ii', raw, at + 20)
+        v = np.frombuffer(raw, '<f4', nv * 12, at + 28).reshape(-1, 12)
+        t = np.frombuffer(raw, '<i4', ni, at + 28 + nv * 48).reshape(-1, 3)
+        at += 28 + nv * 48 + ni * 4
+        if names[0] in ('wild_leaf', 'wild_water') or not names[0].startswith('wild_'):
+            continue
+        p, q = v[:, :3], v[:, 3:6]
+        built = np.stack([(p[:, 0] + p[:, 1]) * k, (2 * S.c - p[:, 0] + p[:, 1]) * k, p[:, 2]], 1)[t]
+        moon = np.clip(((q[:, 0] + q[:, 1]) * k * MOON[0] + (q[:, 1] - q[:, 0]) * k * MOON[1] + q[:, 2] * MOON[2]) / np.linalg.norm(MOON), 0, 1)
+        keep = built[:, :, 2].max(1) > 0.12
+        tris.append(built[keep])
+        tone.append(((0.35 + 0.65 * moon[t].mean(1)) * (sum(color) / 3))[keep])
+    return np.concatenate(tris), np.concatenate(tone)
+
+
+def backdrop(x, y):
+    """방 밖으로 이어지는 숲(1 = 하늘). 멀수록 촘촘하고 안개에 옅은 줄기 세 겹. x, y = 물낯의 자리(지은 좌표)."""
+    light = 0.86 + 0.14 * np.sin(x * 0.9 + 1.3 * np.sin(y * 0.7) + 0.4) * np.sin(y * 1.1 + 0.8 * np.sin(x * 0.6))
+    for layer, (gap, wide, tone) in enumerate(((1.15, 0.13, 0.76), (1.9, 0.20, 0.57), (3.1, 0.30, 0.40))):
+        for k in range(int(x.min() / gap) - 2, int(x.max() / gap) + 3):
+            r = random.Random(k * 31 + layer * 7919)
+            lean, girth, at = r.uniform(-0.10, 0.10), wide * r.uniform(0.6, 1.4), (k + r.uniform(0.1, 0.9)) * gap
+            row = y - y.mean()
+            mid = at + lean * row + 0.05 * np.sin(y * 2.1 + k)
+            light = np.where(np.abs(x - mid) < girth * (1 - 0.06 * row), tone, light)
+            for _ in range(4):
+                y0, a, span, side = r.uniform(y.min() - 1.5, y.max()), r.uniform(0.25, 1.0), r.uniform(0.9, 2.4) * gap, r.choice((-1, 1))
+                u, v = (x - at - lean * (y0 - y.mean())) * side, y - y0
+                along, off = u * math.cos(a) + v * math.sin(a), v * math.cos(a) - u * math.sin(a) + 0.07 * np.sin(u * 3 + k)
+                light = np.where((along > 0) & (np.abs(off) < 0.32 * girth * (1 - along / span)), tone, light)
+    return light
+
+
+def mirror(left, top, w, h, tris, tone, fine=3):
+    """물낯에 비치는 것 (밝기(하늘 = 1), 거리(AFAR = 1)). 등각 정사영이라 되비친 시선은 어디서나 북쪽 위 30°다.
+
+    높이 z 의 점은 남쪽으로 √3·z 내려온 물낯에 비치고 거리는 2z 다. 삼각형을 그렇게 눌러 고르게 점을 찍고 가까운 것을 남긴다.
+    """
+    cell = TEXEL / fine
+    gx, gy = (tris[:, :, 0] - left) / cell, (top - tris[:, :, 1] + math.sqrt(3) * tris[:, :, 2]) / cell
+    W, H = w * fine, h * fine
+    on = (gx.max(1) > 0) & (gx.min(1) < W) & (gy.max(1) > 0) & (gy.min(1) < H)
+    gx, gy, z, tone = gx[on], gy[on], tris[on][:, :, 2], tone[on]
+    area = np.abs((gx[:, 1] - gx[:, 0]) * (gy[:, 2] - gy[:, 0]) - (gx[:, 2] - gx[:, 0]) * (gy[:, 1] - gy[:, 0])) / 2
+    idx = np.repeat(np.arange(len(gx)), (area * 5 + 4).astype(int))
+    r = np.random.default_rng(7).random((len(idx), 2), dtype=np.float32)
+    swap = r.sum(1) > 1
+    r[swap] = 1 - r[swap]
+    x, y, z = (a[idx, 0] + (a[idx, 1] - a[idx, 0]) * r[:, 0] + (a[idx, 2] - a[idx, 0]) * r[:, 1] for a in (gx, gy, z))
+    ok = (x >= 0) & (y >= 0) & (x < W) & (y < H) & (z > 0.02)
+    spot, z, lum = y[ok].astype(int) * W + x[ok].astype(int), z[ok], tone[idx[ok]]
+    near = np.full(W * H, 1e9, dtype=np.float32)
+    np.minimum.at(near, spot, z)
+    front = z <= near[spot]
+    xs, ys = np.meshgrid(left + (np.arange(W) + 0.5) * cell, top - (np.arange(H) + 0.5) * cell)
+    light, away = backdrop(xs, ys).astype(np.float32).ravel(), np.ones(W * H, dtype=np.float32)
+    haze = 0.30 * (1 - np.exp(-2 * z[front] / 13))          # 먼 나무일수록 밤안개에 옅다
+    light[spot[front]] = 0.20 * lum[front] * (1 - haze) + haze
+    away[spot[front]] = np.minimum(1, 2 * z[front] / AFAR)
+    return (a.reshape(h, fine, w, fine).mean((1, 3)) for a in (light, away))
+
+
+def lay():
+    """웅덩이 그림을 한 장에 놓는 자리: (왼쪽, 위, u, v, 깊이)들과 그림 크기."""
+    cuts = shapes()
+    wide = max(c.shape[1] for *_, c in cuts) * 3 + 6
+    out, u, v, high = [], 0, 0, 0
+    for x, y, c in cuts:
+        if u + c.shape[1] > wide:
+            u, v, high = 0, v + high + 2, 0
+        out.append((x, y, u, v, c))
+        u, high = u + c.shape[1] + 2, max(high, c.shape[0])
+    return out, wide, v + high
+
+
+def water_note(spots):
+    return {'map': f'own/r3d/{NAME}/water.png', 'texel': TEXEL, 'depth': DEEP, 'afar': AFAR,
+            'pools': [{'at': [round(k, 3) for k in S.game(x, y)[:2]], 'cut': [u, v, c.shape[1], c.shape[0]]} for x, y, u, v, c in spots]}
+
+
+def water_sheet(spots, wide, high):
+    """고인 물의 그림(StillWater.cs). R = 깊이(128 이 물가, 밝을수록 깊고 어두울수록 물보다 높은 땅), G = 물낯에 비치는 밝기, B = 비치는 것까지의 거리."""
+    tris, tone = standing()
+    sheet = np.zeros((high, wide, 3), dtype=np.float32)
+    sky = []
+    for x, y, u, v, c in spots:
+        h, w = c.shape
+        light, away = mirror(x, y, w, h, tris, tone)
+        sheet[v:v + h, u:u + w] = np.stack([np.clip(np.round(128 + c / DEEP), 0, 255) / 255, light, away], 2)
+        sky.append(float((light[c > 0] > 0.6).mean()))
+    wild.save_image(sheet, os.path.join(OUT, 'water.png'))
+    print(f'WATER sheet={wide}x{high} deepest={max(c.max() for *_, c in spots):.3f} sky=' + ' '.join(f'{k:.2f}' for k in sky))
+
+
+if '--water' in sys.argv:
+    import json
+    note = os.path.join(OUT, 'sky.json')
+    with open(note, encoding='utf-8') as f:
+        kept = json.load(f)
+    spots = lay()
+    kept['water'] = water_note(spots[0])
+    water_sheet(*spots)
+    with open(note, 'w', encoding='utf-8') as f:
+        json.dump(kept, f, indent=1)
+    sys.exit()
+PUDDLES = lay()
 
 S.add('wild_ground', terrain())
-S.add('wild_water', water())
 
 
 def level(x, y):
@@ -2245,7 +2379,10 @@ g = S.game
 tilt = (g(*MOON[:2])[0] - S.c, g(*MOON[:2])[1] - S.c, MOON[2])
 SPAN = 38.0
 sky = {'moon': [round(v, 4) for v in tilt], 'moon_color': [4.3, 4.6, 5.3], 'fill': [0.215, 0.226, 0.250], 'under': [0, 0, 0],
-       'mask': f'own/r3d/{NAME}/moon.png', 'span': SPAN, 'air': 0.004}
+       'mask': f'own/r3d/{NAME}/moon.png', 'span': SPAN, 'air': 0.004,
+       # 주인공의 관 뚜껑: 누운 자리와 머리 쪽, 게임에서 놓일 때의 머리 쪽(LooseLid.cs 가 떼어 따로 움직인다)
+       'lid': {'at': [51.42, 65.12, 0.0], 'head': [0.8075, 0.5899], 'rest': [-0.8075, -0.5899]},
+       'water': water_note(PUDDLES[0])}
 
 
 def even_ground(path):
@@ -2284,6 +2421,7 @@ def even_ground(path):
 
 obs = wild.export(S, OUT, sky)
 even_ground(os.path.join(OUT, 'room.r3d'))
+water_sheet(*PUDDLES)
 moon_mask(obs, os.path.join(OUT, 'moon.png'))
 marks = [(f'walk_{k + 1}', tuple(p)) for k, p in enumerate(LINE[4:-1:6] + [LINE[-1]])]
 marks += [('fight_1', B), ('fight_2', C), ('boss', D), ('gate', (GATE[0], GATE[1] - 2.2))]

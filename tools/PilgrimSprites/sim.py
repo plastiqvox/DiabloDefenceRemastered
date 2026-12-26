@@ -219,7 +219,7 @@ def run(outfit, name, out):
     if name in ('hit', 'die'):      # 몸이 확 꺾이는 동작에서는 망토가 머리 위로 뒤집히지 않게 무겁게 끈다
         w.c['cloak'].drag = w.c['cape'].drag = 9.0
         w.cling = 0.75
-    if name == 'cast':                        # 손을 떨칠 때 망토가 어깨 위로 치솟지 않을 만큼만
+    if name in ('cast', 'swing'):             # 팔을 떨칠 때 망토가 어깨 위로 치솟지 않을 만큼만
         w.c['cloak'].drag = w.c['cape'].drag = 7.0
         w.cling = 0.6
     n, step = rig.FRAMES[name], rig.STEP[name]
@@ -242,7 +242,7 @@ def run(outfit, name, out):
     for i in range(turns * steps):
         t = (i + 1) * DT
         w.step(solve(before, t % span), wind(before, t))
-    if name == 'cast':                        # 짧은 어깨 깃은 뻣뻣하게 제 모양을 지킨다. 풀어 두면 목 위로 뒤집혀 말린 채 굳는다
+    if name in ('cast', 'swing'):             # 짧은 어깨 깃은 뻣뻣하게 제 모양을 지킨다. 풀어 두면 목 위로 뒤집혀 말린 채 굳는다
         w.held = (w.c['cape'].x - w.q['top']) @ w.q['C']
         w.c['cape'].drag = 16.0
         w.bell.damp = 14.0                    # 손을 떨칠 때 종이 손 위로 떠오르지 않게

@@ -112,6 +112,7 @@ public static class ActPreload
         foreach (var m in stage.RoomMaps.Normal) Add(m.Def);
         foreach (var m in stage.RoomMaps.Elite) Add(m.Def);
         if (stage.RoomMaps.Boss is { } boss) Add(boss.Def);
+        if (stage.RoomMaps.Passage is { } passage) Add(passage.Def);
         return maps;
     }
 
@@ -121,12 +122,13 @@ public static class ActPreload
             ? [SpriteMeta.MetaFile(use.Sprite.File), SpriteMeta.PageFile(use.Sprite.File, 0, use.Variant)]
             : [use.Sprite.File];
 
-    /// <summary>묶음의 클립 그림들(게임이 묶음 하나를 나중에 읽을 때).</summary>
+    /// <summary>묶음의 클립과 몸짓 그림들(게임이 묶음 하나를 나중에 읽을 때).</summary>
     public static IEnumerable<SpriteDef> SetSprites(SpriteSetDef set) => Clips(set).Distinct();
 
     private static IEnumerable<SpriteDef> Clips(SpriteSetDef set)
     {
         foreach (var kind in Enum.GetValues<ClipKind>())
             if (set.Clips.Get(kind) is { } clip) yield return clip.Sprite.Def;
+        foreach (var pose in set.Poses) yield return pose.Def;
     }
 }

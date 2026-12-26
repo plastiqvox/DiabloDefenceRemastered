@@ -23,8 +23,8 @@ python=$(ls "$BLENDER"/*/python/bin/python.exe "$BLENDER"/*/python/bin/python3.*
 faces='0 1 2 3 4 5 6 7'
 every=0,1,2,3,4,5,6,7
 keys=idle:0+attack:13+gaze:0+pray:0+die:15+walk:12
-cells=idle:0-11+walk:0-23+attack:0-23+cast:0-23+hit:0-5+gaze:0-11+notice:0-11+pray:0-11+rise:0-13+die:0-15
-total=1248
+cells=idle:0-11+walk:0-23+attack:0-23+cast:0-23+swing:0-31+hit:0-5+gaze:0-11+notice:0-11+pray:0-11+rise:0-13+die:0-15
+total=1504
 run='-b --factory-startup -t 5 --python-exit-code 1 -P'
 
 # 칠을 마친 열쇠가 방향마다 있는가. walk 가 마지막 열쇠다
@@ -37,7 +37,7 @@ keyed() {
 [ -f "$work/atlas.f32" ] || "$python" "$here/atlas.py" "$work/atlas.f32"
 [ -d "$work/brush/bin/brush/release" ] || dotnet build "$here/brush" -c Release --artifacts-path "$work/brush" --nologo -v q
 for o in "$@"; do
-    for a in idle walk hit die gaze pray notice rise cast; do
+    for a in idle walk hit die gaze pray notice rise cast swing; do
         [ -f "$work/sim/${o}_$a.npz" ] || "$python" "$here/sim.py" "$o" "$work" "$a"
     done
 done

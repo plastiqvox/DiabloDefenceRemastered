@@ -3270,9 +3270,10 @@ public sealed class ShopState
   - 조각·동작 모형·최종 장은 `G:/Workspace/art-previews/DiabloDefenceRemastered/zombie-maul-1225/`에 있다. 포장은 `tools/UnitScalePack/README.md`의 "좀비의 공격"을 본다.
 - **압축 그림 `.bc3`**(`BlockImage`): 그래픽 카드가 압축된 채로 읽는 DXT5 블록(알파를 미리 곱함)을 바이트 자리별로 모아 Brotli로 묶은 파일이다. 시트 정의의 파일 이름이 `.bc3`이면 `TextureStore`가 풀어서 `SurfaceFormat.Dxt5`로 올린다. 모르덴 시트는 그래픽 메모리가 617MB에서 157MB로, 저장소 파일이 275MB에서 53MB로 줄었다. 이셀라 시트는 아홉 쪽에 45MB다. 폭과 높이가 4의 배수여야 하고, 어두운 영역의 색 단계가 조금 거칠어지므로 새 시트에 쓸 때는 게임 화면에서 PNG 판과 견준다.
   - 스프라이트 정의(`Data/sprites`)의 시트도 `.bc3`일 수 있다. 메타(`SpriteMeta`)의 배율은 반드시 3(`AssetScale.Block`)이고, `LoadScale` 설정으로 줄이지 않는다. `ArtAssetValidator`가 배율과 쪽 크기를 검사한다.
-- **순례자의 몸**(2026-12-26, 숲길 미리보기 전용): `own/monsters/pilgrim_<차림>.bc3`(지팡이 노인 `staff`, 짐꾼 `bearer`, 앞장 `lantern`)에 열 동작 156장 × 8방향이 반전 없이 들어 있다. 3D 모형을 굽고 게임 원화의 붓질을 입혀 만들며(`tools/PilgrimSprites`), `tools/UnitScalePack --pilgrim`이 묶는다. 최종 칸과 천 풀이는 `G:/Workspace/art-previews/DiabloDefenceRemastered/pilgrims-1226/`에 있다. 차림마다 네댓 쪽이고, 셋을 합쳐 파일 53MB, 그래픽 메모리 211MB다. 칸은 160×192에 발 (80, 136)이고, 촉수가 멀리 나가는 `attack`·`die`만 240×208에 발 (120, 136)이다.
-  - `PilgrimBody.CastTip`은 시전하는 동안 촉수 끝의 바닥 자리와 높이다(방향 8 × 24장). 모으는 볼트(`WorldRenderer.HeldBolts`)와 쏘는 자리가 이 표를 함께 쓴다. 모형이나 동작을 바꾸면 `tools/PilgrimSprites/measure.py`로 다시 잰다.
-  - `Resident.Glow`는 손가락 촛불이 둘레를 비추는 세기다. 쓰러지면 그림 속 불꽃과 함께 꺼진다.
+- **순례자의 몸**(2026-12-26, 규칙은 6.21): `own/monsters/pilgrim_<차림>.bc3`(지팡이 노인 `staff`, 짐꾼 `bearer`, 앞장 `lantern`)에 열한 동작 188장 × 8방향이 반전 없이 들어 있다. 3D 모형을 굽고 게임 원화의 붓질을 입혀 만들며(`tools/PilgrimSprites`), `tools/UnitScalePack --pilgrim`이 묶는다. 최종 칸과 천 풀이는 `G:/Workspace/art-previews/DiabloDefenceRemastered/pilgrims-1226/`에 있다. 차림마다 다섯에서 일곱 쪽이고, 셋을 합쳐 파일 63MB, 그래픽 메모리 252MB다. 칸은 160×192에 발 (80, 136)이고, 지팡이나 촉수가 멀리 나가는 `swing`·`attack`·`die`만 240×208에 발 (120, 136)이다.
+  - 서기·걷기·후려치기·쓰러짐은 클립이고, 나머지 몸짓은 그림 묶음의 `poses`(`SpriteSetDef.Poses`)에 적는다. 어느 장을 그릴지는 `PilgrimBody.Pose`가 `ActionState`에서 고른다. `poses`에 적은 그림은 클립과 함께 미리 읽는다(`ActPreload`).
+  - `PilgrimBody.CastTip`은 시전하는 동안 촉수 끝의 바닥 자리와 높이다(방향 8 × 24장). 모으는 볼트(`PilgrimArt.Held`)와 쏘는 자리가 이 표를 함께 쓴다. `PilgrimBody.Staff`는 휘두르는 지팡이의 손과 끝(1/60초마다)이고, `Lunge`는 그동안 달려든 거리다. 지팡이와 촉수의 판정(`StaffTouches`·`LashTouches`)과 굴절 궤적(`GraveSweep`)이 같은 표를 읽는다. 모형이나 동작을 바꾸면 `tools/PilgrimSprites/measure.py`로 다시 잰다.
+  - `PilgrimArt.Glow`는 손가락 촛불이 둘레를 비추는 세기다. 쓰러지면 그림 속 불꽃과 함께 꺼진다.
 - 예전 이셀라 도약 사격의 기본 원화는 4자세 × 8방향이다(지금은 쓰지 않는다). `tools/PackBossMoves.ps1`에 `G:/Workspace/art-previews/DiabloDefenceRemastered/boss-six-1797663855038/`를 `-Source`, `src/DiabloDefenceRemastered/OwnAssets/bosses/boss_moves.png`를 `-Output`으로 전달한다. 384px 칸의 발 기준점은 (192, 330)이다.
 - `tools/PackOssuaryMotion.ps1 -Source G:/Workspace/art-previews/DiabloDefenceRemastered/motion-six-1797676100109`로 중간 자세 47개를 8방향으로 묶어 `OwnAssets/monsters/ossuary_motion.png`에 저장한다. 2배 그림을 19열로 배치하며 칸 크기는 208×204, 발 기준점은 (104, 170)이다. `OssuaryMotion.First`부터 이 시트를 사용한다.
 - 기존 공격·기절 시간에 맞춰 구울 벽 충돌과 기상은 12장, 공중 도약은 5장, 해골 궁수 단검은 10장으로 재생한다. 불타는 해골은 사망 마지막 장과 이후 시체에 같은 방향별 위치 보정을 적용한다.
@@ -3350,8 +3351,10 @@ public sealed class ShopState
 
 ⑪ **자동 조작 탄 피하기**(WP4 `AutoplayPolicy`, 기획 15절 v0.9.5 — 결정적, 난수 없음):
 - `Dodge(world)`: 주인공 200px 안 적 투사체 p 마다 v = p.Vel, r = 주인공 − p.Pos. 다가오면(v·r > 0) t* = clamp(v·r / |v|², 0, 0.8), 가까움 d = |r − v t*|. d < p.Radius + (HeroHitRadius ?? 몸 반경) + 10 이면 비킴 = normalize(r − v t*)(d ≈ 0 이면 v 의 왼쪽 수직) × (1 − t*/0.8) × 2.0 을 더함.
-- `BossOrbit(world)`: 방이 생존 단계이고 `rank: boss` 가 살아 있으면 거리 dist 를 [180, 280] 로 — dist < 180 이면 멀어지기, > 280 이면 다가가기(길 방향) × 0.6, 그리고 접선 × 0.4(도는 쪽 = 방 가운데 기준점에 가까워지는 쪽).
-- `Decide` 의 이동 합에 둘을 더한 뒤 정규화(지금 `Avoid`·보석·정리 쫓기·`EdgePull` 그대로). 탄·보스가 없으면 0 이라 지금 판과 같은 명령이다(기존 자동 조작 시험이 그대로 통과해야 함).
+- `BossOrbit(world)`: 방이 생존 단계이고 `rank: boss`(생성이 멈춘 정예 방이면 중간 보스)가 살아 있으면 거리 dist 를 [180, 280] 로 — dist < 180 이면 멀어지기, > 280 이거나 벽에 가리면 다가가기(길 방향) × 0.6(띠 끝 40px 에서 서서히), 그리고 접선 × 0.4. 도는 쪽(`_orbitSide`)은 처음에 방 가운데 기준점에 가까워지는 쪽으로 정하고 막힐 때만 바꾼다.
+- `Decide` 는 `Avoid`·보석·정리 쫓기·`EdgePull`·`BossOrbit` 의 합만 낸다. 탄은 그 다음 `Settle` 이 본다.
+- **발 붙들기**(2026-12-26): `Next` 의 마지막 이동은 `Settle`(예고 안이면 `Commit(WarningEscape)`)을 거친다. `Steady` = 합을 틱마다 15% 씩 따라가고(`SteadyRate`), 60도 넘게 꺾은 뒤 `HoldTicks`(30) 안에는 다시 꺾지 않으며, 합이 작으면 선다.
+  `Struck(dir)` 이면 떠난 쪽 → `Dodge` 에 가까운 안전한 16방향(`Slip`) 순으로 비키고, `Enters(dir)`(30px 앞이 예고 안)이면 선다. 예고가 둘 이상이면 `WayOut` 이 모두에서 벗어나는 가장 짧은 쪽을 고른다. 상태(`_drift`·`_held`·`_turnTick`·`_orbitSide`)는 `BeginWorld` 에서 비운다. 시험 `AutoplayStepsTests`.
 
 **B. 달리기와 회피 대시 (2026-12-13)**
 
@@ -3386,6 +3389,31 @@ public sealed class ShopState
   `StateHasher`는 스태미나·회복 대기·달리기·소진 여부와 대시 시간·거리·방향·무적 시간을 포함한다.
 
 - **결정성**: 탄막의 난수는 `World.Rng.Ai`(벽 빈틈·순간이동 자리)뿐이고, 파도 시각은 틱 정수, 순간이동은 시뮬레이션 안이다. 소리·그리기(판정 점·덧칠)는 시뮬레이션을 읽기만 한다.
+
+### 6.21 길 스테이지 `stages[].road` (2026-12-26, `docs/story.md` 4절의 숲길)
+
+방을 정리하며 나아가는 액트가 아니라, 긴 맵 하나를 걸어 지나며 구간마다 싸우는 스테이지다. 지금은 `stage_forest` 하나이고 타이틀의 `숲길`로 들어간다.
+
+| 칸 | 뜻 |
+|---|---|
+| `rooms`·`room_maps.passage` | 방은 `kind: passage` 하나, 맵도 하나 |
+| `road.spell` | 이 길에서 주인공이 지닌 하나뿐인 주문. 마나를 쓰는 주문이어야 한다 |
+| `road.end` | 다다르면 길이 끝나는 자리 |
+| `road.gifts[]` | 놓여 있는 물건(`pickup`, `at`) |
+| `road.legs[]` | 싸우는 구간. `in`·`out`(들어오고 나가는 길목), `wake`(이 구간에서 쓰러지면 깨어나는 자리), `folk[]`(`enemy`, `at`, `prays`) |
+
+- 자리는 모두 맵의 앵커 이름이다. 길목은 `이름`과 `이름_to`를 잇는 선이고, 무리는 `이름`에 서서 `이름_to`를 바라본다. 빠진 앵커, `next_act`, `spawn_intervals`는 데이터 검사가 막는다.
+- **액트가 아니다**: `RunPlanner.Root`와 액트 깊이를 셀 때 빠지므로 납골당 판의 번호·씨앗·기록이 바뀌지 않는다. 문·레벨업·영구 강화·판 기록·결과 화면이 없다.
+- **진행**(`Sim/Road/RoadFlow`, `RoomFlow`의 생존 단계가 부른다)
+  - 주인공이 나가는 길목 112px(땅 기준, 두 칸 반) 안에 들거나 구간 안에서 주문을 쓰면(맞지 않아도) 앞뒤 길목이 함께 막힌다. 0.33초 뒤 가까운 순례자부터 0.22초 간격으로 돌아본다.
+  - 안에 있던 무리가 모두 쓰러지면 0.83초 뒤 열리기 시작하고, 다시 1.28초 뒤에 지나갈 수 있다.
+  - 처음 겪는 휘두르기나 후려치기 앞에서 한 번만 시간이 느려진다(0.3초부터 1.1초 동안 0.35배).
+- **막힌 길목** `World.Barriers`(`Barrier` = 선분): 맵의 충돌 격자는 방을 만들 때 한 번 굳으므로 따로 둔다. 이동 뒤에 `Barrier.Hold`가 떠난 쪽으로 밀어내고, `NavWorld.Clearance`와 `ProjectileLineClear`가 선을 함께 본다. 플로우 필드는 선을 모르지만, 구간 안은 길이 트여 있어 문제가 없다.
+- **쓰러지면**: `PlayScene`이 화면을 어둡게 했다가 `RunSession.Rewake`로 같은 방을 새로 연다. 판은 이어지고, 쓰러뜨린 적과 마지막 구간은 `RunState.Road`(`RoadMemory`)가 기억한다. 물약은 다시 놓인다. 길 끝에 다다르면 타이틀로 돌아간다.
+- **순례자**(`Parts/Pilgrim`, 부품 이름 `pilgrim`): 깨어나기 전에는 비석을 보거나 빌기만 한다. 깨어나면 땅 기준 거리로 168px 안에서 지팡이를 휘두르고(`swing_cooldown`마다), 88px 안에서 촉수로 후려치고, 124~360px에서 `spell` 볼트를 쏜다(`bolt_cooldown`마다). 셋 중 하나만 휘두르거나 쏘고, 넷이 깨어 있으면 하나가 휘두르는 동안 다른 하나가 쏠 수 있다. 190px보다 멀면 최대 2.3배까지 서두른다. 공격을 시작하고 0.4초 안에 맞으면 멈추지만, 다음 공격까지 한 번뿐이다.
+- **그리기**: 막히는 모습은 `BrierGate`, 조작 안내는 `UI/RoadGuide`가 `World.Road`를 읽어 그린다. 안내는 한 번에 한 줄이고, 그 동작을 하면 다시 나오지 않는다.
+- **자동 조작**: `AutoplayPolicy.RoadWay`가 맵의 `walk_n`을 따라 걷는다. 첫 구간은 다가가서, 둘째 구간은 먼저 쏴서 싸움을 연다.
+- 시험은 `Run/RoadTests`에 있다.
 
 ---
 
@@ -3854,6 +3882,18 @@ public interface IWorldBound { void Attach(World world); }   // 새 World 를 �
   `WorldRenderer`(맵 그림 묶음·`FogRenderer` 텍스처·칸 바뀜 값 — WP5) → `FxSystem`(남은 항목 버림 — WP6) → `Hud`·미니맵(가 본 곳 배열·문 점 — WP6) → `IAudioServices`(개체 키 반복 소리 멈춤·쿨다운 비움, 곡은 액트가 같으면 이어 틂 — WP8).
   판을 처음 열 때도 같은 함수로 붙인다(첫 월드도 같은 길). 시험: WP6 의 `PlayScene` 통합 완료 기준에 "방 이동 뒤 첫 프레임에 옛 방 Fx 0·개체 키 소리 0" (10.2 "방 흐름").
 
+### 7.12 바깥 방 그리기 (2026-12-26, `docs/story.md` 4·5절의 숲길과 섬)
+
+- 방 메시 옆에 `sky.json` 이 있으면 바깥 방이다(`RoomMesh.Sky` = `RoomSky`). 시야 안개와 실내의 움직임(`AmbientLife`)은 그리지 않는다. 달빛은 `Moonlight` 가 빛 지도에 더하고, 섬 아래 은하수는 `StarSea` 가 메시 없는 자리에 그린다.
+- **고인 물** `StillWater`(`StillWater.fx`): 자리와 깊이, 물낯에 비치는 숲은 `sky.json` 의 `water` 와 물 그림이 준다(만드는 법과 그림의 세 채널은 `tools/Room3D/README.md`). 규칙에는 영향이 없다.
+  - 순서는 빛 지도 곱하기 → 빛줄기와 스스로 빛나는 면 → 녹은 얼음 웅덩이 → 고인 물 → 바닥 안개·빛줄기 → 표시 색 변환이다. 빛을 곱한 뒤라 바닥이 그대로 비치고, 표시 색 변환 앞이라 반사도 선형 값으로 섞인다.
+  - 바닥은 `HdrScene.Snapshot` 이 뜬 사본을 잔물결만큼 비틀어 읽는다. 표시 색 변환이 쓰는 대상을 빌리므로 렌더 타깃이 늘지 않는다. 사본은 바로 다음 그리기에서만 쓸 수 있다.
+  - 반사는 두 겹이다. 움직이지 않는 숲은 미리 구운 그림을 거리만큼 흔들어 읽고, 유닛처럼 화면에 보이는 것은 바닥 y 버퍼를 위로 훑어(`REFLECT_STEPS`) 덮는다. 발치 y 가 F 이고 화면 y 가 S 인 점은 2F − S 에 비친다. 시선이 겉면을 훨씬 지나쳤으면 공중에 뜬 가지를 비켜 간 것으로 본다.
+  - 물속에서 움직이는 유닛(`Observe`)과 가지에서 떨어지는 물방울(`Drip`)이 웅덩이마다 여덟까지 고리를 남긴다. 빛도 웅덩이마다 가깝고 밝은 여덟을 고른다. 난수는 `StableHash` 라 같은 자리에는 늘 같은 낙엽이 뜬다.
+  - 피 발자국처럼 물을 피해야 하는 표시는 `WorldRenderer.InWater` 로 묻는다.
+  - 먼저 구운 숲 메시에는 물이 납작한 판(`wild_water`)으로 들어 있다. `RoomMesh.Load` 가 읽을 때 버리고, 판 밑이라 까맣게 구워진 땅의 주변광 가림을 `Uncover` 로 걷는다. 숲을 다시 구우면 이 판은 생기지 않는다.
+  - 시험 `StillWaterSheetTests`(웅덩이 네모가 물 그림 안에서 겹치지 않는지, 걸을 수 있는 자리인지).
+
 ---
 
 ## 8. UI
@@ -3982,7 +4022,7 @@ public interface ISaveService
 | `--hero <id>` (v0.6) | 그 직업으로 시작(`AppOptions.HeroClass`, 직업 고르기 화면을 건너뜀 — 기획 15절). 없으면 저장의 `last_hero`(개발 옵션 실행은 저장을 안 읽으므로 `rules.hero.class` = `sorcerer`). 없는 ID 는 옵션 오류(64, 데이터를 읽은 뒤 판정), 꺼진 직업은 종료 코드 5 와 이유. 개발 옵션 판정(저장 보호)에 든다 |
 | `--autoplay-visit rooms` (v0.6) | `--autoplay` 와 함께만(아니면 옵션 오류). 자동 조작이 이동 규칙에 더해 맵의 방 기준점(`room_*`)을 이름 순으로 차례로 들른다(기준점 쪽 가중 0.8, 반경 60 안에 닿으면 다음 방, 끝나면 처음부터 — 기획 15절). **v0.6.1**: 기준점 쪽 방향은 직선이 아니라 **길 방향**(`INavWorld.TryPathStep(주인공, 기준점, 14)` 의 다음 꺾임점, 0.5초마다 다시 구함 — 문이 반대쪽 벽에 있는 방에서 벽에 붙어 미끄러지지 않게), 40초 안에 못 닿으면 다음 방으로 넘어간다. 정책 인스턴스가 기록(`Events` — 닿음·넘김 각각 방 ID·스테이지 틱, `RoomStats` — 방마다 들른 수·넘긴 수·방 안에 있던 틱·그동안 받은 피해)을 가지고, WP6 이 새 기록마다 로그 `VISIT room=<id> stage_tick=…` 또는 `VISIT_SKIP room=<id> stage_tick=…` 를, 판 끝에 방마다 `VISITS room=<id> visits=… skips=… inside_s=… damage=…` 를 쓴다(기획 15절). "방 안" 은 방 바닥 칸(v0.6.3: `World.Rooms.IndexAt(주인공 자리)` 가 그 방 — 방 체류 압박과 같은 계산, 6.11). `AppOptions.AutoplayVisit`(Core `AutoplayVisit` 열거형) → WP6 이 `new AutoplayPolicy(visit)` 로 판마다 하나 만듦. 기준점이 없는 맵이면 경고 한 줄 뒤 보통 자동 조작. 결정적이다(봇 입력이 시뮬레이션에 들어가므로 같은 씨앗·같은 옵션이면 같은 해시 — 방 번호 상태는 정책 인스턴스에, 시뮬레이션 상태가 아님). v0.6.3: 이 옵션과 상관없이 판 끝에 방마다 `ROOMS room=<id> doors=… inside_s=… damage=… supplies=…`(WP7, `World.RoomPresence` — 기획 10.1 첫 플레이 로그). **v0.7**: 방 하나가 1~2분이라 들르기는 **판 전체에서 그 판이 쓴 맵마다** 센다 — 정책은 `World` 가 바뀌어도 판마다 하나(`RoomStats` 키 = `(맵 ID, 기준점 ID)` — `RoomVisit`·`RoomVisitStats` 에 `MapId` 를 더함, `VISIT`·`VISIT_SKIP`·`VISITS` 줄에 `map=`), 기준점이 없는 방 맵에서는 이동 규칙만, 방 단계가 `Cleanup` 뒤(보상·문)면 들르기를 쉰다(기획 15절). `ROOMS` 줄은 방이 끝날 때마다 `act=`·`room=`(순번)·`map=` 을 붙이고 기준점은 `anchor=` 로 쓴다(6.12). **v0.7.1**: 줄 이름 `ROOMS` → `INNER_ROOMS`(판 단위 `ROOM` 줄과 한 글자 차이였다), 읽는 속성 `World.InnerRooms`·`World.InnerRoomPresence` |
 | `--autoplay-player novice\|average\|expert` (2026-12-25) | `--autoplay` 와 함께만(아니면 옵션 오류, 모르는 값도 옵션 오류). `AppOptions.AutoplayPlayer` → `AutoplayDriver` 가 `new AutoplayPolicy(visit, HumanSkill.Find(id))` 를 만든다. 정책은 상인 창·카드·문을 그대로 맡고, 싸움과 걷기는 `Sim/Autoplay/HumanPilot.cs` 가 맡는다. 솜씨 수치는 `HumanSkill.cs`. 월드 난수를 쓰지 않고 판 씨앗·솜씨·방 번호에서 만든 `RandomStream` 하나만 쓴다. 규칙은 기획 15절 |
-| 자동 조작의 방 규칙 (v0.7, 기획 15절) | `--autoplay` 의 정책(WP4 `AutoplayPolicy`)이 `World.Room.Phase` 를 본다: `Cleanup` 에서 남은 적 ≤ 10(v0.8: 정책 상수 — `remaining_marker` 키는 없앰, 6.10)이면 가장 가까운 남은 적 쪽 길 방향(`TryPathStep`)을 가중 0.8 로 더함, `Reward` 에서 보상 물체·`GatesExit` 상자로 길 방향, 보상 창은 `PickCard` 규칙(마법서·피의 서약 = 무기 순위 — v0.8: 축복 창 규칙 없앰), `Doors` 에서 **문 우선순위**(v0.8, 기획 v0.8.1 15절: 체력 < 50% 이고 허리띠가 비었으면 완전 회복 물약 > 마법서(무기 칸이 남았거나 진화 재료 무기가 Lv8 아님) > 보물 상자 > 성소(마법에 걸린 > 피의 서약 > 음산한) > 나머지 — 정예·보스 방 앞 문은 덤 보상으로 같은 순위, 같으면 화면 왼쪽 문 — `Exits` 순서가 아니라 문 틈 가운데의 화면 x, **그것도 같으면 화면 y 가 작은(위) 문, 그다음 `Exits` 순서**(v0.7.1 — 출구 셋일 때 `gate_nw`·`gate_sw` 는 마름모 대칭이라 화면 x 가 같다))로 고른 문의 나가는 자리로 길 방향. `Doors` 가 `rules.rooms.autoplay_door_skip`(20s) 안에 안 끝나면 `PlayerCommand` 에 `CommandButtons.Exit` 깃발 + `ExitIndex = 그 문 번호`(3.6 — 시뮬레이션이 받는 명령이라 결정적, 정책이 상태를 직접 바꾸지 않는다. v0.7.1: 기본값 `PlayerCommand.None`(= `default`)은 깃발이 없어 "안 나감" 이다)와 정책 기록 `DoorSkips`. WP6 이 새 기록마다 로그 `DOOR_SKIP act=<n> room=<n> stage_tick=<틱>`. **v0.7.1 멈추는 단계 덮기**: ① **정예 방**에서 `SpawningOpen` 이 거짓이 되면(2:30 뒤 — 남은 것은 중간 보스와 남은 적) 중간 보스 쪽 길 방향을 가중 0.8 로 더한다(`Cleanup` 규칙과 같게 — `kite` 중간 보스와 서로 멀어지기만 하지 않게). ② **보상 창**의 카드가 0장일 수는 없다(6.18 — 줍는 순간 `단련` 으로 처리, v0.8. v0.7.1 은 `skip`). ③ `Reward` 단계가 `autoplay_door_skip`(20s) 안에 안 끝나면 정책 기록 `RewardStalls` → 로그 `REWARD_STALL act=<n> room=<n> phase=<단계> stage_tick=<틱>`(한 번, 상태는 바꾸지 않음 — 원인을 드러내기만). 시험 기준은 `DOOR_SKIP`·`REWARD_STALL` 둘 다 0 |
+| 자동 조작의 방 규칙 (v0.7, 기획 15절) | `--autoplay` 의 정책(WP4 `AutoplayPolicy`)이 `World.Room.Phase` 를 본다: `Cleanup` 에서 남은 적 ≤ 10(v0.8: 정책 상수 — `remaining_marker` 키는 없앰, 6.10)이면 가장 가까운 남은 적 쪽 길 방향(`TryPathStep`)을 가중 0.8 로 더함, `Reward` 에서 보상 물체·`GatesExit` 상자로 길 방향, 보상 창은 `PickCard` 규칙(마법서·피의 서약 = 무기 순위 — v0.8: 축복 창 규칙 없앰), `Doors` 에서 **문 우선순위**(v0.8, 기획 v0.8.1 15절: 체력 < 50% 이고 허리띠가 비었으면 완전 회복 물약 > 마법서(무기 칸이 남았거나 진화 재료 무기가 Lv8 아님) > 보물 상자 > 성소(마법에 걸린 > 피의 서약 > 음산한) > 나머지 — 정예·보스 방 앞 문은 덤 보상으로 같은 순위, 같으면 화면 왼쪽 문 — `Exits` 순서가 아니라 문 틈 가운데의 화면 x, **그것도 같으면 화면 y 가 작은(위) 문, 그다음 `Exits` 순서**(v0.7.1 — 출구 셋일 때 `gate_nw`·`gate_sw` 는 마름모 대칭이라 화면 x 가 같다))로 고른 문의 나가는 자리로 길 방향. `Doors` 가 `rules.rooms.autoplay_door_skip`(20s) 안에 안 끝나면 `PlayerCommand` 에 `CommandButtons.Exit` 깃발 + `ExitIndex = 그 문 번호`(3.6 — 시뮬레이션이 받는 명령이라 결정적, 정책이 상태를 직접 바꾸지 않는다. v0.7.1: 기본값 `PlayerCommand.None`(= `default`)은 깃발이 없어 "안 나감" 이다)와 정책 기록 `DoorSkips`. WP6 이 새 기록마다 로그 `DOOR_SKIP act=<n> room=<n> stage_tick=<틱>`. **v0.7.1 멈추는 단계 덮기**: ① **정예 방**에서 `SpawningOpen` 이 거짓이 되면(2:30 뒤 — 남은 것은 중간 보스와 남은 적) 중간 보스와 보스 거리 띠를 지킨다(6.20 ⑪ `BossOrbit` — `kite` 중간 보스와 서로 멀어지기만 하지 않게. 방 들르기 모드는 길 방향 가중 0.8). ② **보상 창**의 카드가 0장일 수는 없다(6.18 — 줍는 순간 `단련` 으로 처리, v0.8. v0.7.1 은 `skip`). ③ `Reward` 단계가 `autoplay_door_skip`(20s) 안에 안 끝나면 정책 기록 `RewardStalls` → 로그 `REWARD_STALL act=<n> room=<n> phase=<단계> stage_tick=<틱>`(한 번, 상태는 바꾸지 않음 — 원인을 드러내기만). 시험 기준은 `DOOR_SKIP`·`REWARD_STALL` 둘 다 0 |
 | `--start-at <mm:ss>` | (v0.7) 시작 방의 **방 시계** 그 시각부터(`RunOptions.StartAt` → 첫 방 `RoomStart.StartClockTicks` — 3.6, 둘째 방부터는 쓰지 않음). 그 전 방 이벤트는 건너뜀 — 단 **상태형 이벤트(`light_change`)는 앞 방들 것과 그 시각 이전 것을 시간 순서로 차례로 적용한 뒤 시작**(v0.5.1 규칙 그대로, `RoomEvents.Schedule` 의 `Replay`). t·구간·배율은 그 시각 값. 보스 방이면 보스 등장(방 시계 0:03)보다 늦은 시각이면 보스를 바로 내보내고 광폭화 시계를 그만큼 흐른 것으로 친다. 시각 상한(v0.7.1 — 방 종류마다, `SurviveTicks` 는 정예·보스 방에서 0 이라 하나로 쓰면 그 방들이 모두 막힘): 일반 방 = 생존 길이, 정예 방 = `elite_spawn_cap`(2:30), 보스 방 = 상한 없음. 넘으면(같음 포함) 옵션 오류(64). v0.6 의 "판 시각 — 보스 시각 이후면 바로 보스" 는 `--room 1:9` 로 바뀜 |
 | `--time-scale <n>` | 실제 시간 n 배속. 결과는 n 과 상관없이 같다(3.4) `[해석]` |
 | `--god`, `--level <n>`, `--weapons <id:lv,…>`, `--passives <id:lv,…>` | 기획 15절. v0.6: 고른 직업이 고를 수 없는 무기(`classes`)는 옵션 오류(64, 데이터를 읽은 뒤). v0.8.1: 무기·패시브 수가 시작 액트의 열린 칸(`RunSlots.OpenAt` — 액트 1 은 4, 액트 2 는 5, 3.6 "계단 보상")보다 많으면 옵션 오류(64 — 조용히 자르지 않음) |
@@ -4005,6 +4045,8 @@ public interface ISaveService
 | `--sound-device default` (v0.4) | 개발 옵션 실행에서도 실제 기본 장치를 연다(`ALSOFT_DRIVERS` 를 두지 않음, `--sound` 를 함께 켬). 사용자 스피커로 소리가 나므로 **사용자 동의를 받고만** 쓴다 |
 | `--debug-nav [grid,flow,astar,shapes,entries,tiles,sight]` | 격자·막힌 칸(S/M 등급 색)·clearance 열지도·플로우 필드 화살표·A* 원 경로와 다듬은 경로·충돌 원·충돌 도형(평행사변형)·입구(시작점→진입점)·기준점 ID·**하위 칸 성질(걷기·투사체·시야 막힘 세 색, 8글자 6.11)** 을 덮어 그림. **`sight`**(v0.5): 시야 안 칸(초록 마름모, `ChangedTick` 이 9틱 안이면 밝게)·가 본 칸(회색)·시야 막힘 칸(테두리)·주인공 칸, 반경 R 과 R − edge 원, 화면 사각형을 `view_inset` 만큼 줄인 사각형, 또렷이 보이는 원거리 적에 점. 층은 옵션 값으로 고른다(기본 전부). 키 입력으로 바꾸지 않는다 |
 | `--reveal` (v0.5) | 안개를 **그리기에서만** 끈다(`AppOptions.Reveal` — `RunOptions` 가 아니라 Core 는 이 값을 모른다): 땅은 빛 지도만, 시야 밖 대상도 그림, 미니맵 전체(7.10·8.2). `World.Visibility` 와 그것을 쓰는 규칙(원거리·돌진)은 그대로라 같은 씨앗이면 `--log-hash` 가 같다(10.2 "재현"). 같은 뜻의 다른 이름(`--no-fog`)은 두지 않는다(기획 15절 이름 그대로). **개발 옵션 판정(저장 보호)에 든다**(v0.5.1 — 안개 없는 판의 기록이 사용자 저장에 남지 않게, 기획 15절 — v0.7: 해금은 없어짐) |
+| `--cutscene` (2026-12-26) | 자동 조작에서도 여는 컷신을 건너뛰지 않는다. 컷신 영상을 찍을 때 쓴다 |
+| `--preview walk --map <id>` (2026-12-26) | 바깥 맵을 규칙 없이 걸어 본다. 맵의 `walk_n` 자리를 차례로 지난다. 섬(`isle`)은 이것으로만 볼 수 있다 |
 | `--preview <sprites\|enemies\|effects\|tiles\|blend\|fog>` | 개발 화면. 그림 + 발 기준점 십자 + ID. 배치는 고정(6.13): 정의마다 한 행, 방향·프레임 고정 칸 + 방향을 도는 칸 하나. `tiles` = 맵 전체 축소 + 성질 겹침(7.6), `blend` = 무기 투사체·이펙트를 보통/가산 두 칸으로(기획 열린 질문 10). v0.2 의 `obstacles` 는 없앴다. **`fog`**(v0.5.1, WP5): `--stage` 의 실제 맵(v0.7: `--map` — 없으면 그 액트 보스 맵)에 **장면 여섯 개를 1초(60틱)씩 차례로** 놓는다 — 주인공 자리와 적 배치·동작 프레임을 코드에 고정하고 적 생각·이동은 멈춤(시야는 매 틱 계산, 바뀜 9틱이 장면 안에 끝남). ① 뒷벽 앞(벽 윗부분이 뒤 칸 자리에 걸침) ② 문 앞(문 틈 밖 입장 중 궁수 하나, 둘레 벽 뒤 맵 밖 적 하나) ③ 기둥 옆(기둥 뒤 적) ④ 시야 경계(머리가 R 에 걸친 적, 흐림 띠 안 적, 닿은 거리 안 적) ⑤ 앞 턱 앞(두 줄 턱 바깥 줄·모서리) ⑥ 어두운 바닥의 적·시체·보석(최소 밝기). 장면 k 는 앱 시간 k 초에 캡처하면 늘 같은 그림이다. 캡처마다 `FOG` 로그 줄을 쓰고, `--capture` 파일 옆에 그 프레임의 `LightRT`(7.7 ④ 뒤)를 `<이름>_light.png`(480×270)로 쓴다 — 빛 값을 그림 색 없이 대조한다(10.2) |
 | `--check` | 불변식 계측(10.1)을 켠다(`RunOptions.Check`). `--log-ticks` 에 열로, 종료 요약에 최댓값 |
 | `--validate-data` | 창 없이 데이터 검사만, 종료 코드 0/2(자원은 보지 않는다) |

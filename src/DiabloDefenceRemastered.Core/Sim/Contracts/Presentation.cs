@@ -132,6 +132,10 @@ public enum CueKind : byte
     PotionFalling,
     /// <summary>물약·엘릭서·마법서·피의 서약이 바닥에 처음 닿음. Subject = PickupDef.</summary>
     PickupLanded,
+    /// <summary>길목이 막히기 시작함 · 다시 열리기 시작함(<c>RoadFlow</c> — 길목마다 하나, Subject 없음).</summary>
+    RoadShut, RoadOpened,
+    /// <summary>비석을 보거나 빌던 순례자가 주인공을 알아챔.</summary>
+    PilgrimWake,
 }
 
 /// <summary>

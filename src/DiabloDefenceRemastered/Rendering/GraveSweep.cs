@@ -225,9 +225,58 @@ internal sealed class GraveSweep : IDisposable
         }
     }
 
+    // 순례자의 지팡이. 고꾸라지며 쓸고 간 자리(PilgrimBody.Staff)의 공기를 비틀고, 나무라 쇳빛 대신 옅은 흙먼지 빛만 한 겹 남긴다.
+    public void AddStaff(WorldFrame frame, GraphicsDevice device, Enemy e, Vector2 origin, float alpha, float interpolation)
+    {
+        const float life = .2f, on = PilgrimBody.SwingOn, off = PilgrimBody.SwingOff;
+        var action = e.Action;
+        // 앞머리는 그려진 장의 지팡이에 맞추고 뒤쪽만 매 화면 사그라든다.
+        float time = action.T - (1f - interpolation) * World.Dt, shown = MathF.Floor(action.T / PilgrimBody.FrameTime + 1e-3f) * PilgrimBody.FrameTime;
+        float end = MathF.Min(shown, off);
+        if (alpha <= 0f || end <= on || time > off + life * Haze) return;
+        _smear ??= Smear(device);
+        int column = FacingMath.ToColumn(action.Dir, 8);
+        var along = action.Dir / MathF.Max(1e-4f, new Vector2(action.Dir.X, action.Dir.Y * FacingMath.IsoYScale).Length());
+
+        const int segments = 24;
+        Span<Vector2> inner = stackalloc Vector2[segments + 1], outer = stackalloc Vector2[segments + 1];
+        Span<float> u = stackalloc float[segments + 1], lifts = stackalloc float[segments + 1];
+        int count = Trace(life * Haze, inner, outer, u, lifts);
+        Bend(inner[..count], outer[..count], u[..count], alpha * 1.25f * Math.Clamp((off + life * Haze - time) / life, 0f, 1f));
+        count = Trace(life, inner, outer, u, lifts);
+        if (count > 1)
+            _axe.AddBand(inner[..count], outer[..count], u[..count], lifts[..count], _smear, alpha * .75f * Math.Clamp((off + life - time) / (life * .7f), 0f, 1f), Dust, Core);
+
+        int Trace(float life, Span<Vector2> inner, Span<Vector2> outer, Span<float> u, Span<float> lifts)
+        {
+            float start = MathF.Max(on, time - life);
+            if (end - start < 1e-3f) return 0;
+            int count = 0;
+            for (int i = 0; i <= segments; i++)
+            {
+                float t = float.Lerp(start, end, (float)i / segments);
+                var staff = PilgrimBody.Staff(column, t);
+                // 달려드는 동안 지나온 자리에 남긴다.
+                var foot = origin - along * ((PilgrimBody.Lunge(MathF.Max(t, time)) - PilgrimBody.Lunge(t)) * action.DashLength);
+                if (!frame.World.Nav.ProjectileLineClear(e.Pos, foot + staff.Tip))
+                {
+                    count = 0;
+                    continue;
+                }
+                float age = Math.Clamp((time - t) / life, 0f, 1f), width = MathF.Pow(1f - age, .7f);
+                Vector2 hand = staff.Hand - new Vector2(0f, staff.HandHeight), tip = staff.Tip - new Vector2(0f, staff.TipHeight), reach = tip - hand;
+                inner[count] = foot + tip - reach * (.62f * width);
+                outer[count] = foot + tip + reach * (.24f * width);
+                u[count] = 1f - age;
+                lifts[count++] = staff.TipHeight;
+            }
+            return count;
+        }
+    }
+
     // Haze = 굴절이 쇳빛보다 오래 남는 배율, Core = 궤적 폭에서 밝은 심의 자리(날 끝 바로 바깥).
     private const float Haze = 1.5f, Core = .72f;
-    private static readonly Color Steel = new(236, 243, 255);
+    private static readonly Color Steel = new(236, 243, 255), Dust = new(196, 172, 140);
     private static readonly Rgb SteelLight = new(208, 220, 236);
 
     // 왜곡 지도에 넣을 띠. 꼭짓점 색이 미는 방향이고(네 채널 = +x, −x, +y, −y) 재질이 세기다. 날이 간 쪽으로 끌고, 바깥 테에서 밖으로 벌린다.
@@ -268,7 +317,7 @@ internal sealed class GraveSweep : IDisposable
         static Vector2 Unit(Vector2 v) => v / MathF.Max(v.Length(), 1e-3f);
     }
 
-    /// <summary>도끼날이 지나간 자리 뒤로 비치는 것을 비튼다(<see cref="Distortion"/> 의 왜곡 지도).</summary>
+    /// <summary>도끼날과 지팡이가 지나간 자리 뒤로 비치는 것을 비튼다(<see cref="Distortion"/> 의 왜곡 지도).</summary>
     public bool DrawBend(GraphicsDevice device, Matrix toMap)
     {
         if (_bends == 0) return false;

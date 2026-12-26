@@ -1,0 +1,27 @@
+// 숲길(docs/story.md 4절, docs/story-stage1.md). 관 빈터에서 성문 앞까지 한 장짜리 맵을 걸어 지나는 길 스테이지다. 액트 사슬 밖이라 문 보상·레벨업·기록이 없다.
+// 순례자는 두 구간에 머문다. 나가는 길목에 다가서거나 먼저 주문을 쏘면 앞뒤 길목이 덤불로 막히고, 모두 쓰러뜨리면 다시 열린다(Sim/Road/RoadFlow.cs).
+// 자리 이름은 모두 maps/forest_road.json 의 앵커다. 그 파일은 tools/Room3D/forest.py 가 굽는다.
+{
+  "stages": [
+    { "id": "stage_forest", "name": "숲길",
+      "room_maps": { "passage": "forest_road" },
+      "rooms": [ { "kind": "passage", "from": "00:00", "number": 1 } ],
+      "road": {
+        // 이 길의 주인공은 파이어 볼트 하나만 안다.
+        "spell": "firebolt", "end": "gate",
+        // 첫 싸움 뒤에 마나 물약 하나, 사당에 체력 물약 하나
+        "gifts": [ { "pickup": "mana_potion", "at": "walk_16" }, { "pickup": "healing_potion", "at": "walk_21" } ],
+        "legs": [
+          // 수레가 선 쉼터. 비석을 더듬는 셋
+          { "in": "bar_1", "out": "bar_2",
+            "folk": [ { "enemy": "pilgrim_lantern", "at": "pilgrim_1" }, { "enemy": "pilgrim_staff", "at": "pilgrim_2" }, { "enemy": "pilgrim_bearer", "at": "pilgrim_3" } ] },
+          // 사당. 둘은 제단 앞에 엎드려 빈다.
+          { "in": "bar_3", "out": "bar_4", "wake": "walk_17",
+            "folk": [ { "enemy": "pilgrim_lantern", "at": "pilgrim_4", "prays": true }, { "enemy": "pilgrim_staff", "at": "pilgrim_5", "prays": true },
+                      { "enemy": "pilgrim_bearer", "at": "pilgrim_6" }, { "enemy": "pilgrim_lantern", "at": "pilgrim_7" } ] } ] },
+      "lighting": { "ambient": [200, 200, 215], "darkness": 0.87,
+                    "hero_light": { "color": [255, 240, 220], "radius": 300, "draw_scale": 0.8 },
+                    "unit_min_light": 0.6, "enemy_min_light": 0.35 },
+      "scaling": { "hp": [1.0, 0], "damage": [1.0, 0] } }
+  ]
+}

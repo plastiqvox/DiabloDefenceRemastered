@@ -137,6 +137,7 @@ public static class Boot
         HeroClass = o.Hero,
         AutoplayVisit = o.AutoplayVisit,
         AutoplayPlayer = o.AutoplayPlayer,
+        Cutscene = o.Cutscene,
         Preview = o.Preview,
         MetaPreset = o.Meta,
         ExitOnResult = o.ExitOnResult,

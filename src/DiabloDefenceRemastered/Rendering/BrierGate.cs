@@ -56,6 +56,7 @@ public sealed class BrierGate : IDisposable
     private DynamicIndexBuffer? _indexBuffer;
     private RoomMesh.Part[] _parts = [];
     private Color[]? _ground, _raised;
+    private RoomMesh? _shaded;
     private Rectangle _patch;
     private float _closed = Never, _opened = Never, _drawn = -1f;
 
@@ -601,6 +602,7 @@ public sealed class BrierGate : IDisposable
     private void Shade(RoomMesh room, bool clear)
     {
         if (room.Heights is not { } map || _ground is null) return;
+        _shaded = clear ? null : room;
         Array.Copy(_ground, _raised!, _ground.Length);
         if (!clear)
             for (var i = 0; i < _vertexCount; i++)
@@ -617,8 +619,10 @@ public sealed class BrierGate : IDisposable
         map.SetData(0, _patch, _raised!, 0, _raised!.Length);
     }
 
+    /// <summary>막힌 채로 치워도 방의 높이 지도에 울타리 그늘이 남지 않게 되돌린다.</summary>
     public void Dispose()
     {
+        if (_shaded is { Heights.IsDisposed: false } room) Shade(room, clear: true);
         _vertexBuffer?.Dispose();
         _indexBuffer?.Dispose();
     }

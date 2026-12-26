@@ -51,7 +51,7 @@ public static class Wp4Data
         var sprites = new List<SpriteDef>();
         var sets = new List<SpriteSetDef>();
         // 일반 적·보스가 참조하는 재작화 묶음도 실제 데이터와 함께 연결한다.
-        foreach (var rel in new[] { "sprites/monsters.json", "sprites/hero.json", "sprites/monster_remaster.json", "sprites/boss_remaster.json" })
+        foreach (var rel in new[] { "sprites/monsters.json", "sprites/hero.json", "sprites/monster_remaster.json", "sprites/boss_remaster.json", "sprites/pilgrim.json" })
         {
             var o = RealData.Read(rel);
             if (o["sprites"] is JsonArray s) sprites.AddRange(s.Select(n => n!.Deserialize<SpriteDef>(Options)!));
@@ -317,6 +317,7 @@ public static class Wp4Data
                 def = new RewardDef { Id = id, Name = id, Kind = kind, Object = DefRef<PickupDef>.To(TestDefs.RewardObject("obj_" + id)) };
             }
             else if (t == typeof(DropTableDef)) def = new DropTableDef { Id = id };   // 드롭 표(WP3)는 빈 표 — 드롭 없이 돈다
+            else if (t == typeof(WeaponDef)) def = TestDefs.Weapon(id);                // 숲길의 하나뿐인 주문(stages/stage_forest.json)
             else if (t == typeof(SpriteDef)) def = TestDefs.Sprite(id);                // 투사체 그림(missiles.json — 읽지 않음)
             else throw new InvalidOperationException($"{t.Name} '{id}' 가 없다(대역을 만들지 않는 종류)");
             s[id] = def;

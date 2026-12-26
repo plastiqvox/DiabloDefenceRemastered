@@ -436,6 +436,16 @@
     { "id": "snd_bride_step", "files": ["own/sound/bride_step.wav"], "category": "monster", "volume": 0.5, "min_interval": 0.1, "max_instances": 2 },
     { "id": "snd_judgment_draw", "alert": true, "files": ["own/sound/judgment_draw.wav"], "category": "boss", "volume": 0.49, "min_interval": 0.55, "max_instances": 1 },
     { "id": "snd_arken_judgment", "files": ["own/sound/arken_judgment.wav"], "category": "boss", "volume": 1.19, "min_interval": 0.55, "max_instances": 1 },
+    // 숲길. 있는 녹음을 음높이만 바꿔 다시 쓴다.
+    { "id": "snd_road_shut", "alert": true, "files": ["own/sound/wall_crash.wav"], "category": "boss", "volume": 0.62, "pitch": 0.62, "min_interval": 0.3, "max_instances": 2 },
+    { "id": "snd_road_opened", "files": ["own/sound/effects/grave_dig.wav"], "category": "ambient", "volume": 0.95, "pitch": 0.68, "min_interval": 0.3, "max_instances": 2 },
+    { "id": "snd_pilgrim_wake", "files": ["own/sound/effects/zombie_raise1.wav", "own/sound/effects/zombie_raise4.wav"], "category": "monster", "volume": 0.72, "pitch": 1.12, "pitch_jitter": 0.06, "min_interval": 0.12, "max_instances": 3 },
+    { "id": "snd_pilgrim_swing", "alert": true, "files": ["own/sound/effects/grave_swing.wav", "own/sound/effects/grave_swing2.wav"], "category": "monster", "volume": 1.05, "pitch": 1.18, "pitch_jitter": 0.04, "min_interval": 0.1, "max_instances": 2 },
+    { "id": "snd_pilgrim_lash", "alert": true, "files": ["own/sound/arken_tendril_sweep.wav"], "category": "monster", "volume": 0.62, "pitch": 1.34, "pitch_jitter": 0.05, "min_interval": 0.1, "max_instances": 2 },
+    { "id": "snd_pilgrim_fire", "files": ["own/sound/effects/firebolt1.wav", "own/sound/effects/firebolt2.wav", "own/sound/effects/firebolt3.wav"], "category": "monster", "volume": 0.72, "pitch": 0.86, "pitch_jitter": 0.04, "max_instances": 2 },
+    { "id": "snd_pilgrim_ice", "files": ["own/sound/ossuary/cold_bolt_release1.wav", "own/sound/ossuary/cold_bolt_release2.wav", "own/sound/ossuary/cold_bolt_release3.wav"], "category": "monster", "volume": 0.8, "pitch": 0.88, "pitch_jitter": 0.04, "max_instances": 2 },
+    { "id": "snd_pilgrim_hit", "files": ["own/sound/effects/zombie_gethit1.wav", "own/sound/effects/zombie_gethit2.wav", "own/sound/effects/zombie_gethit3.wav"], "category": "monster", "volume": 0.85, "pitch": 1.16, "pitch_jitter": 0.05 },
+    { "id": "snd_pilgrim_death", "files": ["own/sound/effects/zombie_death1.wav", "own/sound/effects/zombie_death2.wav", "own/sound/effects/zombie_death3.wav"], "category": "monster", "pitch": 1.14, "pitch_jitter": 0.04 },
     { "id": "snd_acid_land", "category": "monster", "volume": 0.88, "max_instances": 3, "min_interval": 0.08,
       "files": ["own/sound/acid_land1.wav", "own/sound/acid_land2.wav", "own/sound/acid_land3.wav"] },
     // 물을 밟으면 갑옷별 돌바닥 발소리에 ElevenLabs의 얕은 물 튀는 소리를 겹친다.

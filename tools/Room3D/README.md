@@ -198,6 +198,10 @@ BLENDER=<blender 실행 파일> sh tools/Room3D/build_rooms.sh <질감 폴더> [
 ```
 
 - 자산 폴더에는 Poly Haven의 `tex/<이름>/diff.jpg`·`nor.jpg`와 `model/<이름>/<이름>.gltf`를 둔다. 쓰는 이름과 원본 주소는 `OwnAssets/r3d/texture-manifest.json`의 `wild/…` 항목에 있다.
+- `forest.py`에 `--water`를 붙이면 고인 물의 그림만 다시 뽑는다(약 7초). 이미 구운 `room.r3d`에서 비칠 나무를 읽으므로 방을 고쳤으면 방부터 굽는다. 물은 방 메시에 넣지 않고 게임이 `StillWater.fx`로 그린다.
+  - `water.png`: 빨강은 깊이(128이 물가이고 한 단계가 `sky.json`의 `water.depth`칸), 초록은 물낯에 비치는 둘레의 밝기(하늘이 1), 파랑은 비치는 것까지의 거리(`water.afar`칸이 1)다. 한 점은 바닥에서 `water.texel`칸이다.
+  - `mirror`가 숲 메시를 되비친 시선으로 눌러 비치는 그림을 만든다. 카메라가 30° 내려다보는 정사영이라 높이 z의 점은 남쪽으로 √3·z 내려온 물낯에 비친다. 방 밖은 `backdrop`이 안개 낀 줄기와 가지로 채운다.
+  - 웅덩이의 자리와 크기는 `POOLS`, 물가 모양은 `depth`에서 바꾼다.
 - 결과는 `OwnAssets/r3d/<맵 id>/`의 `room.r3d`·`sky.json`·`torches.json` 등과 `Data/maps/<맵 id>.json`의 걷는 칸·앵커다. 납골당 방과 달리 모두 직접 만든 자산이라 `OwnAssets`에 둔다.
 - `island.py`는 환경 변수 `AO`로 주변광 가림을 구울 때 쏘는 광선 수를 받는다. 기본 48이 최종 품질이고 `AO=10`은 배치를 볼 때 쓰는 초안이다.
 - 높이 지도는 위에서 본 칸마다 가장 높은 값 하나만 담는다. 홍예나 튀어나온 갓돌이 들어가면 그 아래 면이 모두 그늘에 묻히므로, 그런 돌은 높이 지도에서 빠지는 재질(`wild_vault`)로 짓는다.

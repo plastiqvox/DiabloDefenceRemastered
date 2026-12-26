@@ -34,10 +34,11 @@ public readonly record struct RewardStall(int Act, int Room, RoomPhase Phase, in
 /// 안개를 무시한다(월드의 시야 상태를 읽지 않는다 — 10.1 소스 검사). 메뉴 넘김은 WP6 AutoplayDriver.
 /// <list type="bullet">
 /// <item>이동: 반경 200 안 적에게서 멀어짐(거리 역수 가중 합) + 반경 300 안 가장 가까운 획득물 쪽 0.6 + 맵 가장자리에서 가운데 쪽.</item>
-/// <item>방(v0.7·v0.8): 정리 단계 남은 적 ≤ 10 이면 가장 가까운 적 쪽 길 방향 0.8, 정예 방 생성이 멈추면 중간 보스 쪽 0.8, 보상 단계는 보상 물체·<c>GatesExit</c> 상자로,
+/// <item>발 붙들기(2026-12-26, <see cref="Settle"/>): 합이 매 틱 뒤집혀도 가던 쪽을 잠깐 지킨다. 가던 쪽이 탄이나 예고에 걸릴 때만 바로 비킨다.</item>
+/// <item>방(v0.7·v0.8): 정리 단계 남은 적 ≤ 10 이면 가장 가까운 적 쪽 길 방향 0.8, 정예 방 생성이 멈추면 중간 보스와 보스 거리를 지킴, 보상 단계는 보상 물체·<c>GatesExit</c> 상자로,
 /// 문 단계는 문 우선순위로 고른 문의 나가는 자리로. 문 단계가 <c>autoplay_door_skip</c> 을 넘으면 <c>Exit</c> 명령 + <see cref="DoorSkips"/>, 보상 단계가 넘으면 <see cref="RewardStalls"/>.</item>
 /// <item>방마다 판단 상태는 월드가 바뀔 때 비운다(v0.8 — 계단 저장으로 끊고 이은 판이 같게).</item>
-/// <item>보스 탄막(v0.9.4, 6.20 ⑪ — 기획 15절): 다가오는 적 탄을 피해 탄 길에 수직으로 비킴(<see cref="Dodge"/>), 보스와 180~280 을 두고 둘레를 돎(<see cref="BossOrbit"/>). 탄·보스가 없으면 0.</item>
+/// <item>보스 탄막(v0.9.4, 6.20 ⑪ — 기획 15절): 다가오는 적 탄을 피해 탄 길에 수직으로 비킴(<see cref="Dodge"/>), 보스와 180~280 을 두고 한쪽으로 둘레를 돎(<see cref="BossOrbit"/>). 탄·보스가 없으면 0.</item>
 /// <item>회피 대시(보스 묶음 B, 6.20 ㉒ — 기획 15절): <see cref="ShouldBlink"/> 이면 그 틱에 <c>Blink</c> + 이동 = 그 방향(물약 <c>Drink</c> 와 같은 길).</item>
 /// </list>
 /// </summary>
@@ -54,6 +55,9 @@ public sealed class AutoplayPolicy
     public const float DodgeRadius = 200f, DodgeLookahead = 0.8f, DodgeMargin = 10f, DodgeWeight = 2f;
     /// <summary>보스 둘레 돌기(6.20 ⑪): 거리 띠(px)·띠 밖 가중·접선 가중.</summary>
     public const float OrbitMin = 180f, OrbitMax = 280f, OrbitRadialWeight = 0.6f, OrbitTangentWeight = 0.4f;
+    /// <summary>발 붙들기: 크게 꺾은 뒤 다시 크게 꺾기까지(틱, 0.5s)·이동 합을 따라가는 비율(틱마다)·걷기 시작하는 합·멈추는 합.</summary>
+    public const int HoldTicks = 30;
+    public const float SteadyRate = 0.15f, SteadyStart = 0.25f, SteadyStop = 0.1f;
 
     private readonly List<RoomVisit> _events = [];
     private readonly Dictionary<(string Map, string Room), (int Visits, int Skips, int Ticks, float Damage)> _stats = [];
@@ -71,6 +75,12 @@ public sealed class AutoplayPolicy
     private Vector2 _pathNext;
     private int _pathTick = int.MinValue;
     private int _blockedSince = -1;
+    // 발 붙들기: 다듬은 이동 합, 지금 딛는 쪽, 마지막으로 크게 꺾은 틱
+    private Vector2 _drift, _held;
+    private int _driftTick, _turnTick;
+    private bool _onPath;            // 이번 틱의 이동은 벽을 끼고 도는 길이라 그대로 간다
+    private float _orbitSide;        // 보스를 도는 쪽(+1·−1, 0 = 아직 안 정함)
+    private int _orbitTick;
 
     /// <param name="human">있으면 싸움을 사람처럼 한다(<see cref="HumanPilot"/>). 없으면 검증용 정책 그대로.</param>
     public AutoplayPolicy(AutoplayVisit visit, HumanSkill? human = null)
@@ -106,6 +116,7 @@ public sealed class AutoplayPolicy
         if (!ReferenceEquals(world, _world)) BeginWorld(world);
         if (world.Room?.Shop is { Open: true } open) return ShopCommand(world, open);   // 상인 창 앱 틱(v0.9 — 판 틱이 돌지 않음)
         if (_pilot is not null) return _pilot.Next(world);
+        if (RoadWay(world) is { } way) return way;
         var command = Decide(world);
         if (ShouldDrink(world)) command = command with { Buttons = command.Buttons | CommandButtons.Drink };
         if (ShouldDrinkMana(world)) command = command with { Buttons = command.Buttons | CommandButtons.DrinkMana };
@@ -113,15 +124,121 @@ public sealed class AutoplayPolicy
         command = command with { Buttons = command.Buttons | guard };
         // 2026-11-29 소프트 타깃: 달아나며 싸워 바라보는 쪽이 적 반대라, 조준은 가장 가까운 적 쪽(사람의 오른쪽 스틱 자리)
         var aim = NearestEnemyDir(world, out var distanceSq);
-        var escape = WarningEscape(world);
+        var escape = WarningEscape(world, _held);
         if (guard == CommandButtons.None && ShouldBlink(world, escape, out var blink))
-            return command with { Aim = aim, Move = blink, Buttons = command.Buttons | CommandButtons.Blink };
-        if (escape.Dir != Vector2.Zero) command = command with { Move = escape.Dir };
+            return command with { Aim = aim, Move = Swerve(world, blink), Buttons = command.Buttons | CommandButtons.Blink };
+        command = command with { Move = escape.Dir != Vector2.Zero ? Commit(world, escape.Dir, escape.Time > 0.35f ? HoldTicks : HoldTicks / 4) : Settle(world, command.Move) };
         if (ShouldSprint(world, command.Move, escape, aim, distanceSq))
             command = command with { Buttons = command.Buttons | CommandButtons.Sprint };
         // 새 시전은 발을 묶는다. 예고 범위에서 빠져나온 뒤 다시 공격한다.
         if (escape.Inside) return command with { Aim = aim };
         return command with { Aim = aim, Buttons = command.Buttons | SpellButtons(world, distanceSq, command.Move) };
+    }
+
+    /// <summary>
+    /// 발 붙들기(2026-12-26): 이동 합은 매 틱 다시 구해, 다가가는 힘과 물러나는 힘이 비기는 자리에서 방향이 뒤집힌다. 합을 조금씩 따라가고,
+    /// 크게 꺾은 뒤 <see cref="HoldTicks"/> 동안은 다시 크게 꺾지 않으며, 힘이 비기면 선다. 걷는 쪽이 탄에 걸리면 바로 비키고, 예고 안으로 들어가게 되면 터질 때까지 선다.
+    /// 싸움이 끝난 뒤의 길과 벽을 끼고 도는 길은 그대로 간다.
+    /// </summary>
+    private Vector2 Settle(World world, Vector2 want)
+    {
+        if (_onPath || world.Room is { Phase: >= RoomPhase.Reward }) return Swerve(world, want);
+        var before = _held;
+        var move = Steady(world, want);
+        if (!Struck(world, _held)) return _held != Vector2.Zero && Enters(world, _held) ? Vector2.Zero : move;
+        if (before != Vector2.Zero && before != _held && !Struck(world, before)) return Swerve(world, before);
+        var dodge = MathX.NormalizeOr(Dodge(world), Vector2.Zero);
+        return dodge == Vector2.Zero ? dodge : Commit(world, Slip(world, dodge, before), HoldTicks / 3);   // 서 있으면 비껴가는 탄은 서서 보낸다
+    }
+
+    private Vector2 Steady(World world, Vector2 want)
+    {
+        var passed = Math.Max(1, world.Tick - _driftTick);
+        _driftTick = world.Tick;
+        _drift = _held == Vector2.Zero && _drift == Vector2.Zero || passed > HoldTicks ? want : _drift + (want - _drift) * (1f - MathF.Pow(1f - SteadyRate, passed));
+        var len = _drift.Length();
+        if (len < (_held == Vector2.Zero ? SteadyStart : SteadyStop))
+        {
+            _held = Vector2.Zero;
+            return Vector2.Zero;
+        }
+        var dir = _drift / len;
+        if (_held != Vector2.Zero && Vector2.Dot(dir, _held) < 0.5f)
+        {
+            if (Holding(world, HoldTicks)) return _held * MathF.Min(1f, len);
+            _turnTick = world.Tick;
+        }
+        _held = dir;
+        return len > 1f ? dir : _drift;
+    }
+
+    private bool Holding(World world, int ticks) =>
+        world.Tick - _turnTick < ticks && (world.Nav is null || world.Nav.HasClearLine(world.Hero.Pos, world.Hero.Pos + _held * 24f, world.Hero.Radius));
+
+    /// <summary>비키되 방금 고른 쪽을 <paramref name="ticks"/> 동안 지킨다. 조준선은 주인공을 따라 돌아서, 매번 가까운 쪽을 고르면 그 위에서 떤다.</summary>
+    private Vector2 Commit(World world, Vector2 dir, int ticks) =>
+        Swerve(world, _held != Vector2.Zero && Vector2.Dot(dir, _held) < 0.7f && Holding(world, ticks) ? _held : dir);
+
+    /// <summary>붙들지 않고 바로 간다. 다음 걸음은 이 방향에서 이어진다.</summary>
+    private Vector2 Swerve(World world, Vector2 move)
+    {
+        var dir = MathX.NormalizeOr(move, Vector2.Zero);
+        if (Vector2.Dot(dir, _held) < 0.7f) _turnTick = world.Tick;
+        (_held, _drift, _driftTick) = (dir, move, world.Tick);
+        return move;
+    }
+
+    /// <summary><paramref name="dir"/> 로 걸으면(0 이면 서 있으면) <see cref="DodgeLookahead"/> 안에 적 탄에 맞는가. 넓은 날은 어느 쪽이든 <see cref="Dodge"/> 가 정한다.</summary>
+    private static bool Struck(World world, Vector2 dir)
+    {
+        var hero = world.Hero;
+        var step = dir * HeroStats.MoveSpeed(hero);
+        foreach (var p in world.Projectiles.Items)
+        {
+            if (p.Removed || p.Faction != Faction.Enemy || p.Motion == MotionKind.Orbit) continue;
+            if (p.Def.Wave is not null)
+            {
+                if (BladeWave.Approaches(p, hero.Pos, hero.Radius + DodgeMargin, out var reach, out _) && reach < DodgeLookahead) return true;
+                continue;
+            }
+            var r = hero.Pos - p.Pos;
+            if (r.LengthSquared() > DodgeRadius * DodgeRadius) continue;
+            var v = p.Vel - step;
+            var vv = v.LengthSquared();
+            var vr = Vector2.Dot(v, r);
+            if (vv < 1e-6f || vr <= 0f) continue;
+            var hit = p.Radius + (p.Def.HeroHitRadius ?? hero.Radius) + DodgeMargin * 0.5f;
+            if ((r - v * Math.Clamp(vr / vv, 0f, DodgeLookahead)).LengthSquared() < hit * hit) return true;
+        }
+        return false;
+    }
+
+    /// <summary>탄 사이로 빠지는 쪽: 맞지 않는 방향 가운데 비키는 쪽(<paramref name="dodge"/>)과 가던 쪽에 가까운 것. 없으면 비키는 쪽 그대로.</summary>
+    private static Vector2 Slip(World world, Vector2 dodge, Vector2 going)
+    {
+        var hero = world.Hero;
+        var best = dodge;
+        var score = Struck(world, dodge) ? -9f : 1f + 0.5f * Vector2.Dot(dodge, going) + 1e-3f;
+        for (var i = 0; i < 16; i++)
+        {
+            var dir = Compass(i);
+            var s = Vector2.Dot(dir, dodge) + 0.5f * Vector2.Dot(dir, going);
+            if (s <= score || Struck(world, dir) || !world.Nav.HasClearLine(hero.Pos, hero.Pos + dir * 40f, hero.Radius)) continue;
+            (best, score) = (dir, s);
+        }
+        return best;
+    }
+
+    private static Vector2 Compass(int sixteenth) => new(MathF.Cos(sixteenth * MathF.PI / 8f), MathF.Sin(sixteenth * MathF.PI / 8f));
+
+    /// <summary>예고 밖에 있다가 그쪽으로 걸으면 안으로 들어가는가.</summary>
+    private static bool Enters(World world, Vector2 dir)
+    {
+        var at = world.Hero.Pos + dir * 30f;
+        foreach (var t in world.Telegraphs.Items)
+            if (!t.Removed && t.Faction == Faction.Enemy && t.TimeLeft > 0f && TryDanger(world, t, out var from, out var end, out var reach)
+                && Vector2.Distance(at, Geo.ClosestOnSegment(at, from, end)) < reach + DodgeMargin) return true;
+        return false;
     }
 
     /// <summary>대상 범위 안 가장 가까운 조준 가능한 적 쪽 단위 방향(없으면 0).</summary>
@@ -148,7 +265,7 @@ public sealed class AutoplayPolicy
     public const float BlinkBulletTime = 0.3f, BlinkWaveTime = 0.09f, BlinkBulletMargin = 2f, BlinkMinDistance = 80f, BlinkLowHp = 0.5f;
     public const int BlinkTouching = 3;
 
-    private readonly record struct Escape(Vector2 Dir, bool Inside, bool Urgent);
+    private readonly record struct Escape(Vector2 Dir, bool Inside, bool Urgent, float Time);
 
     // Size는 그림용이라 무덤지기 투척에는 이미 주인공 반경이 포함된다.
     // 예약 폭발은 시전자가 사라져도 유효하다. 나머지는 현재 동작의 실제 사거리를 쓴다.
@@ -173,7 +290,7 @@ public sealed class AutoplayPolicy
         }
         var ctx = new EnemyCtx(world, e);
         var pattern = BossWarningArt.Current(e);
-        if (pattern == null || (e.Action.SightGated && !ctx.SeenClearly)) return false;
+        if (pattern == null || (e.Action.SightGated && !pattern.Sighted(ctx))) return false;
         from = end = e.Pos;
         switch (pattern.Actions)
         {
@@ -214,11 +331,13 @@ public sealed class AutoplayPolicy
                 }
                 reach = breach.Params.Swamp.Radius + hero.Radius;
                 break;
-            case [FistBlow { Params: { Radius: { } burst } blow }]:
-                from = end = MordenBody.Impact(blow.Motion, 1, e.Pos, e.Def.Scale, e.Action.Dir, drawn: false);
+            case [FistBlow { Params: { Radius: { } burst } blow } crush]:
+                from = end = MordenBody.Impact(blow.Motion, 1, crush.Footing(ctx, e.Action, Beat(e, pattern)), e.Def.Scale, e.Action.Dir, drawn: false);
                 reach = burst + hero.Radius;
                 break;
             case [FistBlow fist]:
+                // 내디딘 발이 닿을 자리에서 잰다.
+                from = end = fist.Footing(ctx, e.Action, Beat(e, pattern));
                 if (Vector2.Dot(hero.Pos - from, e.Action.Dir) < 0f) return false;
                 reach = fist.Reach(e, MathX.NormalizeOr(hero.Pos - from, e.Action.Dir), hero.Radius);
                 break;
@@ -245,7 +364,11 @@ public sealed class AutoplayPolicy
         return world.Nav.ProjectileLineClear(from, hero.Pos);
     }
 
-    private static Escape WarningEscape(World world)
+    // 맨손 공격의 시계. 0 은 첫 주먹이 떨어지는 순간이다.
+    private static float Beat(Enemy e, PatternAbility pattern) => e.Action.T - (e.Action.Stage == 0 ? pattern.Def.Telegraph?.Time ?? 0f : 0f);
+
+    /// <param name="going">지금 걷는 쪽. 그쪽으로도 제때 빠져나가면 뒤돌지 않는다.</param>
+    private static Escape WarningEscape(World world, Vector2 going = default)
     {
         var hero = world.Hero;
         if (hero.Dead || hero.DashTime > 0f || world.Outcome != RunOutcome.Running || world.Room is { Phase: >= RoomPhase.Reward })
@@ -254,10 +377,12 @@ public sealed class AutoplayPolicy
         // 피해 판정과 같은 선분·원 거리. 경계에서는 바로 되돌아가지 않도록 조금 더 벗어난다.
         var escape = default(Escape);
         var earliest = float.PositiveInfinity;
+        var dangers = 0;
         foreach (var t in world.Telegraphs.Items)
         {
             if (t.Removed || t.Faction != Faction.Enemy || t.TimeLeft <= 0f) continue;
             if (!TryDanger(world, t, out var from, out var end, out var reach)) continue;
+            dangers++;
             var line = from != end;
             var origin = line ? Geo.ClosestOnSegment(hero.Pos, from, end) : from;
             var away = hero.Pos - origin;
@@ -287,10 +412,64 @@ public sealed class AutoplayPolicy
                 else if (Clear(-side)) dir = -side;
                 else dir = -dir;
             }
-            escape = new Escape(dir, inside, urgent);
+            if (going != Vector2.Zero && !urgent && Vector2.Dot(going, dir) < 0.5f && Outlasts(world, from, end, reach + DodgeMargin, going, t.TimeLeft)) dir = going;
+            escape = new Escape(dir, inside, urgent, t.TimeLeft);
             earliest = t.TimeLeft;
         }
-        return escape;
+        return dangers > 1 && escape is { Urgent: false } && escape.Dir != Vector2.Zero ? escape with { Dir = WayOut(world, escape.Dir, going) } : escape;
+    }
+
+    /// <summary>
+    /// 예고가 여럿일 때 나가는 쪽. 하나만 보고 비키면 옆 예고 안으로 들어갔다 나오기를 되풀이한다 — 모든 예고에서 벗어날 때까지 가장 짧은 쪽을 고른다.
+    /// 그 길에서 맞는 쪽은 뒤로 미루고, 비슷하면 가던 쪽을 잇는다.
+    /// </summary>
+    private static Vector2 WayOut(World world, Vector2 dir, Vector2 going)
+    {
+        var hero = world.Hero;
+        var speed = HeroStats.MoveSpeed(hero);
+        var best = dir;
+        var score = float.PositiveInfinity;
+        for (var i = -2; i < 16; i++)
+        {
+            var d = i == -2 ? dir : i == -1 ? going : Compass(i);
+            if (d == Vector2.Zero) continue;
+            var cost = -20f * Vector2.Dot(d, going);
+            foreach (var t in world.Telegraphs.Items)
+            {
+                if (t.Removed || t.Faction != Faction.Enemy || t.TimeLeft <= 0f || !TryDanger(world, t, out var from, out var end, out var reach)) continue;
+                var at = hero.Pos + d * speed * t.TimeLeft;
+                if (Vector2.Distance(at, Geo.ClosestOnSegment(at, from, end)) < reach) cost += 300f;
+            }
+            var s = 8f;
+            for (; s < 240f; s += 8f)
+            {
+                var at = hero.Pos + d * s;
+                var free = true;
+                foreach (var t in world.Telegraphs.Items)
+                {
+                    if (t.Removed || t.Faction != Faction.Enemy || t.TimeLeft <= 0f || !TryDanger(world, t, out var from, out var end, out var reach)) continue;
+                    if (Vector2.Distance(at, Geo.ClosestOnSegment(at, from, end)) < reach + DodgeMargin) { free = false; break; }
+                }
+                if (free) break;
+            }
+            cost += s;
+            if (cost >= score || !world.Nav.HasClearLine(hero.Pos, hero.Pos + d * s, hero.Radius)) continue;
+            (best, score) = (d, cost);
+        }
+        return best;
+    }
+
+    /// <summary><paramref name="dir"/> 로 계속 걸어도 <paramref name="time"/> 초 안에 넉넉히 범위를 벗어나는가.</summary>
+    private static bool Outlasts(World world, Vector2 from, Vector2 end, float reach, Vector2 dir, float time)
+    {
+        var hero = world.Hero;
+        var far = MathF.Min(HeroStats.MoveSpeed(hero) * time * 0.8f, 240f);
+        for (var s = 12f; s <= far; s += 12f)
+        {
+            var at = hero.Pos + dir * s;
+            if (Vector2.DistanceSquared(at, Geo.ClosestOnSegment(at, from, end)) >= reach * reach) return world.Nav.HasClearLine(hero.Pos, at, hero.Radius);
+        }
+        return false;
     }
 
     private static bool ShouldSprint(World world, Vector2 move, Escape escape, Vector2 aim, float distanceSq)
@@ -482,13 +661,12 @@ public sealed class AutoplayPolicy
                 else move += chase * 0.8f;
             }
         }
-        else if (room is { Phase: RoomPhase.Survive } && room.Plan.Kind == RoomKind.Elite && !room.SpawningOpen && Miniboss(world, room) is { } mb)
-            move += PathDir(world, mb) * 0.8f;
+        else if (Visit == AutoplayVisit.Rooms && EliteBoss(world) is { } mb) move += PathDir(world, mb.Pos) * 0.8f;
         if (Visit == AutoplayVisit.Rooms && (room is null || room.Phase <= RoomPhase.Cleanup) && VisitTarget(world) is { } anchor)
             move += PathDir(world, anchor) * 0.8f;
-        move += Dodge(world);
+        _onPath = committedChase;
         move += BossOrbit(world);
-        // 벽을 끼고 도는 동안 중앙 복귀가 경로를 상쇄하지 않게 한다. 투사체 회피는 유지한다.
+        // 벽을 끼고 도는 동안 중앙 복귀가 경로를 상쇄하지 않게 한다.
         if (!committedChase) move += EdgePull(world);
         TrackInside(world);
         var len = move.Length();
@@ -621,7 +799,51 @@ public sealed class AutoplayPolicy
         _shopBought = false;
         _pathTick = int.MinValue;
         _blockedSince = -1;
+        _roadStep = -1;
+        _drift = _held = Vector2.Zero;
+        _driftTick = _orbitTick = world.Tick;
+        _turnTick = world.Tick - HoldTicks;
+        _onPath = false;
+        _orbitSide = 0f;
         _pilot?.Begin(world);
+    }
+
+    private int _roadStep;
+
+    /// <summary>
+    /// 길 스테이지에서 싸우지 않는 동안: 떨어진 물건을 줍고 맵의 <c>walk_n</c> 을 따라 끝까지 걷는다.
+    /// 둘째 구간부터는 하나씩 걸러 먼저 쏜다. 다가가 막히는 시작과 먼저 쏴서 막히는 시작을 모두 밟는다. 싸우는 중이거나 길이 아니면 null.
+    /// </summary>
+    internal PlayerCommand? RoadWay(World world)
+    {
+        if (world.Road is not { } road) return null;
+        if (road.Fighting is not null)
+        {
+            _roadStep = -1;
+            return null;
+        }
+        var hero = world.Hero;
+        if (hero.Dead || world.Outcome != RunOutcome.Running) return PlayerCommand.None;
+        if (NearestPickup(world, PickupRadius) is { } item) return new PlayerCommand(PathDir(world, item));
+        if (world.Barriers.Count > 0) return PlayerCommand.None;   // 덤불이 물러나기를 기다린다
+        foreach (var leg in road.Legs)
+        {
+            if (leg.Index % 2 == 0 || leg.ShutTick >= 0 || !leg.Holds(hero.Pos)) continue;
+            foreach (var folk in leg.Folk)
+                if (!folk.Fallen && Vector2.DistanceSquared(folk.At, hero.Pos) < 280f * 280f && world.Nav.ProjectileLineClear(hero.Pos, folk.At))
+                    return new PlayerCommand(Vector2.Zero, CommandButtons.Spell1) { Aim = MathX.NormalizeOr(folk.At - hero.Pos, hero.Facing) };
+        }
+        if (_roadStep < 0)
+        {
+            _roadStep = 1;
+            for (var i = 1; world.Map!.AnchorsTile.ContainsKey(Step(i)); i++)
+                if (Vector2.DistanceSquared(At(i), hero.Pos) < Vector2.DistanceSquared(At(_roadStep), hero.Pos)) _roadStep = i;
+        }
+        if (world.Map!.AnchorsTile.ContainsKey(Step(_roadStep)) && Vector2.DistanceSquared(At(_roadStep), hero.Pos) < 36f * 36f) _roadStep++;
+        return new PlayerCommand(PathDir(world, world.Map.AnchorsTile.ContainsKey(Step(_roadStep)) ? At(_roadStep) : road.End));
+
+        static string Step(int i) => $"walk_{i}";
+        Vector2 At(int i) => world.Arena!.Iso.ToWorld(world.Map!.AnchorsTile[Step(i)]);
     }
 
     /// <summary>
@@ -709,7 +931,7 @@ public sealed class AutoplayPolicy
         return b < a ? 1 : 0;
     }
 
-    /// <summary>반경 200 안 적에게서 멀어지는 방향(거리 역수 가중 합, 길이 ≤ 1).</summary>
+    /// <summary>반경 200 안 적에게서 멀어지는 방향(거리 역수 가중 합, 길이 ≤ 1). 경계에서 갑자기 생겼다 사라지지 않게 바깥 60 은 옅어진다.</summary>
     private static Vector2 Avoid(World world)
     {
         var hero = world.Hero.Pos;
@@ -720,7 +942,7 @@ public sealed class AutoplayPolicy
             var d = hero - e.Pos;
             var len = d.Length();
             if (len > AvoidRadius || len < 1e-3f) continue;
-            sum += d / (len * len) * 40f;
+            sum += d / (len * len) * 40f * MathF.Min(1f, (AvoidRadius - len) / 60f);
         }
         var l = sum.Length();
         return l > 1f ? sum / l : sum;
@@ -763,8 +985,9 @@ public sealed class AutoplayPolicy
     }
 
     /// <summary>
-    /// 보스 둘레 돌기(v0.9.4, 6.20 ⑪): 방이 생존 단계이고 정의 rank boss 가 들어와 살아 있으면 거리를 [180, 280] 으로 — 180 안이면 멀어지기, 280 밖이면 다가가기(길 방향) × 0.6,
-    /// 그리고 접선 × 0.4(도는 쪽 = 방 가운데 기준점에 가까워지는 쪽). 보스가 없으면 0. 방 들르기 모드(<see cref="AutoplayVisit.Rooms"/>)는 들르기가 목적이라 돌지 않는다.
+    /// 보스 둘레 돌기(v0.9.4, 6.20 ⑪): 방이 생존 단계이고 정의 rank boss 가 들어와 살아 있으면(2026-12-26: 생성이 멈춘 정예 방의 중간 보스도) 거리를 [180, 280] 으로 —
+    /// 180 안이면 멀어지기, 280 밖이거나 벽에 가리면 다가가기(길 방향) × 0.6(띠 끝 40px 에서 서서히 세짐), 그리고 접선 × 0.4. 도는 쪽은 처음에 방 가운데 기준점에 가까워지는 쪽으로 정하고 막힐 때만 바꾼다 —
+    /// 매 틱 다시 고르면 보스가 방 가운데일 때 좌우로 떤다. 보스가 없으면 0. 방 들르기 모드(<see cref="AutoplayVisit.Rooms"/>)는 들르기가 목적이라 돌지 않는다.
     /// </summary>
     private Vector2 BossOrbit(World world)
     {
@@ -772,6 +995,7 @@ public sealed class AutoplayPolicy
         Enemy? boss = null;
         foreach (var e in world.Enemies.Items)
             if (e.IsAlive && e.Life != LifeState.Entering && e.Def.Rank == DefRank.Boss) { boss = e; break; }
+        boss ??= EliteBoss(world);
         if (boss is null) return Vector2.Zero;
         var hero = world.Hero.Pos;
         var to = hero - boss.Pos;
@@ -779,12 +1003,22 @@ public sealed class AutoplayPolicy
         if (dist < 1e-3f) return Vector2.Zero;
         var radial = to / dist;
         var move = Vector2.Zero;
-        if (dist < OrbitMin) move += radial * OrbitRadialWeight;
-        else if (dist > OrbitMax) move += PathDir(world, boss.Pos) * OrbitRadialWeight;
+        if (dist < OrbitMin) move += radial * OrbitRadialWeight * MathF.Min(1f, (OrbitMin - dist) / 40f);
+        else if (!world.Nav.ProjectileLineClear(hero, boss.Pos)) return PathDir(world, boss.Pos) * OrbitRadialWeight;
+        else if (dist > OrbitMax) move += PathDir(world, boss.Pos) * OrbitRadialWeight * MathF.Min(1f, (dist - OrbitMax) / 40f);
         var tangent = new Vector2(-radial.Y, radial.X);
-        var center = world.Resolved is { } r && r.TryGetAnchor(RoomMapRules.CenterAnchor, out var a) ? a : world.MapSize * 0.5f;
-        if (Vector2.Dot(tangent, center - hero) < 0f) tangent = -tangent;
-        return move + tangent * OrbitTangentWeight;
+        if (_orbitSide == 0f)
+        {
+            var center = world.Resolved is { } r && r.TryGetAnchor(RoomMapRules.CenterAnchor, out var a) ? a : world.MapSize * 0.5f;
+            _orbitSide = Vector2.Dot(tangent, center - hero) < 0f ? -1f : 1f;
+            _orbitTick = world.Tick;
+        }
+        else if (world.Tick - _orbitTick > World.TicksPerSecond && !world.Nav.HasClearLine(hero, hero + tangent * _orbitSide * 60f, world.Hero.Radius))
+        {
+            _orbitSide = -_orbitSide;
+            _orbitTick = world.Tick;
+        }
+        return move + tangent * _orbitSide * OrbitTangentWeight;
     }
 
     /// <summary>맵 가장자리(경계까지 80px 안)에서 가운데 쪽으로.</summary>
@@ -852,11 +1086,12 @@ public sealed class AutoplayPolicy
         return (n, best);
     }
 
-    private static Vector2? Miniboss(World world, RoomState room)
+    /// <summary>생성이 멈춘 정예 방의 중간 보스.</summary>
+    private static Enemy? EliteBoss(World world)
     {
-        if (room.Plan.Def.Miniboss is not { } mb) return null;
+        if (world.Room is not { Phase: RoomPhase.Survive, SpawningOpen: false, Plan: { Kind: RoomKind.Elite, Def.Miniboss: { } mb } }) return null;
         foreach (var e in world.Enemies.Items)
-            if (e.IsAlive && string.Equals(e.Def.Id, mb.Id, StringComparison.Ordinal)) return e.Pos;
+            if (e.IsAlive && string.Equals(e.Def.Id, mb.Id, StringComparison.Ordinal)) return e;
         return null;
     }
 

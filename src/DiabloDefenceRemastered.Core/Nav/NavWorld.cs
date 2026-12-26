@@ -106,7 +106,11 @@ public sealed class NavWorld : INavWorld, INavDebugView
     public float Clearance(Vector2 p)
     {
         if (p.X < 0 || p.Y < 0 || p.X >= _box.X || p.Y >= _box.Y) return BoundaryDistance(p);
-        return Grid.Sample(p);
+        var clear = Grid.Sample(p);
+        // 막힌 길목은 격자에 없으므로 따로 잰다. 플로우 필드는 이것을 모르지만 막힌 구간 안에서는 길이 트여 있다.
+        if (_world is { Barriers.Count: > 0 } w)
+            foreach (var barrier in w.Barriers) clear = MathF.Min(clear, barrier.Distance(p));
+        return clear;
     }
 
     public bool HasClearLine(Vector2 a, Vector2 b, float radius)
@@ -119,7 +123,13 @@ public sealed class NavWorld : INavWorld, INavDebugView
         return true;
     }
 
-    public bool ProjectileLineClear(Vector2 a, Vector2 b) => Obstacles.ProjectileLineClear(a, b);
+    public bool ProjectileLineClear(Vector2 a, Vector2 b)
+    {
+        if (_world is { Barriers.Count: > 0 } w)
+            foreach (var barrier in w.Barriers)
+                if (barrier.Crosses(a, b)) return false;
+        return Obstacles.ProjectileLineClear(a, b);
+    }
 
     public bool IsInsideMap(Vector2 p) => _iso is { } iso
         ? iso.IsInsideMap(p)

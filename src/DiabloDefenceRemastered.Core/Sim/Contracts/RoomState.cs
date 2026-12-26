@@ -55,6 +55,7 @@ public sealed class RoomState
         Risk = start.Risk;
         Tag = start.Tag;
         HealOnEnter = Reward?.Kind == RewardKind.HealNextRoom;
+        if (def.Kind == RoomKind.Passage) Phase = RoomPhase.Survive;   // 길은 포탈로 들어오지 않아 도착 대기가 없다
     }
 
     public RoomPlan Plan { get; }
@@ -94,7 +95,7 @@ public sealed class RoomState
 
     /// <summary>감독이 생성·이벤트를 하는가: 생존 단계이고 유예가 지났고, 정예 방이면 방 시계 &lt; <c>elite_spawn_cap</c>.</summary>
     public bool SpawningOpen =>
-        Phase == RoomPhase.Survive && ClockTicks >= _graceTicks && (Plan.Kind != RoomKind.Elite || ClockTicks < _eliteCapTicks);
+        Phase == RoomPhase.Survive && ClockTicks >= _graceTicks && Plan.Kind != RoomKind.Passage && (Plan.Kind != RoomKind.Elite || ClockTicks < _eliteCapTicks);
 
     /// <summary>
     /// 주인공 시간 효과(버프·마력 폭주 — WP3)가 흐르는가(v0.8, 3.6 결정 1 "시간 효과 시계"): 생존·정리 단계에서만. 보상·문 단계와 들어옴(유예)은 멈춤.

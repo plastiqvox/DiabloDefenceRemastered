@@ -1,8 +1,10 @@
-"""게임이 쓰는 자리를 모형에서 잰다: python measure.py <작업 폴더> [차림…]
+"""게임이 쓰는 자리를 모형에서 잰다: python measure.py <작업 폴더> [차림…] [--reach]
 
-먼저 시전(cast) 때 볼트를 모으고 쏘는 촉수 끝을 PilgrimBody.cs 의 표 꼴로 쓴다(방향마다 한 줄, 장마다 바닥 x·바닥 y·높이, 0.1px).
-표는 고른 차림의 평균이고, 차림마다 거기서 얼마나 떨어지는지도 적는다.
-이어서 동작마다 몸이 발에서 어디까지 나가는지(1배 px)를 적는다. 시트의 칸을 정할 때 본다.
+PilgrimBody.cs 의 표 셋을 그 꼴대로 쓴다. 자리는 0.1px 이고, 고른 차림의 평균과 차림마다 거기서 얼마나 떨어지는지도 적는다.
+  시전(cast) 때 볼트를 모으고 쏘는 촉수 끝: 방향마다 한 줄, 장마다 바닥 x·바닥 y·높이
+  휘두르는(swing) 지팡이: 1/60초마다 쥔 손과 끝의 몸 좌표(오른쪽·앞·위). 달려든 거리는 따로 적는다
+  후려치는(attack) 촉수: 장마다 한 줄, 뿌리에서 끝까지 여섯 점의 몸 좌표
+--reach 를 붙이면 동작마다 몸이 발에서 어디까지 나가는지(1배 px)도 적는다. 시트의 칸을 정할 때 본다.
 """
 import math
 import os
@@ -15,6 +17,7 @@ sys.dont_write_bytecode = True
 import horror
 import keyframes
 import outfits
+import rig
 import sim
 
 FLAT, TALL = 0.5, math.cos(math.radians(30))        # 30도 내려다볼 때 바닥의 앞뒤와 높이가 화면에서 줄어드는 비율
@@ -34,6 +37,25 @@ def cast_tips(work, outfit):
     return np.array([faced(P, d) for d in range(8)])
 
 
+SWUNG = (0.80, 1.20)                                # 지팡이가 몸 뒤를 떠나 반대쪽에서 멈출 때까지(초)
+LASHED = (11, 17)                                   # 촉수가 앞으로 나가 있는 장
+
+
+def staff_sweep():
+    """시각 × (쥔 손, 지팡이 끝) × 몸 좌표. 세 차림이 같은 자세로 휘두른다."""
+    out = []
+    for i in range(round((SWUNG[1] - SWUNG[0]) * 60) + 1):
+        p = rig.pose('swing', SWUNG[0] + i / 60)
+        out.append([p['butt'] + p['axis'] * p['s'][0], p['butt'] + p['axis'] * sim.STAFF])
+    return np.array(out)
+
+
+def lash_points(work, outfit):
+    """장 × 여섯 점 × 몸 좌표."""
+    along = np.linspace(0.3, 1, 6) * (horror.RINGS - 1)
+    return np.array([horror.tentacle_path(keyframes.context(work, outfit, 'attack', f))[along.round().astype(int)] for f in range(*LASHED)])
+
+
 def reach(work, outfit, parts, name):
     """동작 하나에서 몸이 나가는 범위(왼쪽, 오른쪽, 위, 아래)와 가장 낮은 높이."""
     lo, hi, low = np.full(2, np.inf), np.full(2, -np.inf), np.inf
@@ -50,7 +72,7 @@ def reach(work, outfit, parts, name):
 
 if __name__ == '__main__':
     work = sys.argv[1]
-    chosen = sys.argv[2:] or list(sim.OUTFITS)
+    chosen = [a for a in sys.argv[2:] if a != '--reach'] or list(sim.OUTFITS)
     tips = {o: cast_tips(work, o) for o in chosen}
     mean = sum(tips.values()) / len(tips)
     print('시전 촉수 끝:', ' '.join(chosen))
@@ -58,7 +80,18 @@ if __name__ == '__main__':
         print('        ' + ', '.join(map(str, row.ravel())) + ',')
     for o in chosen:
         print(f'{o}: 평균에서 최대 {np.linalg.norm(tips[o] - mean, axis=-1).max():.2f}px')
+    print(f'지팡이 {SWUNG[0]}~{SWUNG[1]}초(손 x·y·z, 끝 x·y·z):')
+    for row in np.round(staff_sweep() * 10).astype(int):
+        print('        ' + ', '.join(map(str, row.ravel())) + ',')
+    print('달려든 거리(초, px):', ', '.join(f'{t:g} {x:g}' for t, x in rig.LUNGE))
+    lashes = {o: lash_points(work, o) for o in chosen}
+    lash = sum(lashes.values()) / len(lashes)
+    print(f'촉수 {LASHED[0]}~{LASHED[1] - 1}장:')
+    for row in np.round(lash * 10).astype(int):
+        print('        ' + ', '.join(map(str, row.ravel())) + ',')
     for o in chosen:
+        print(f'{o}: 촉수가 평균에서 최대 {np.linalg.norm(lashes[o] - lash, axis=-1).max():.2f}px')
+    for o in chosen if '--reach' in sys.argv else []:
         parts = outfits.build(o)
         for name in keyframes.USE:
             x0, x1, y0, y1, low = reach(work, o, parts, name)

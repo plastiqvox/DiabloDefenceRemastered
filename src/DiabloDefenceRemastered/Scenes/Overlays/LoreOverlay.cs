@@ -12,7 +12,7 @@ public sealed class LoreOverlay(GameFlow flow) : IScene
     private static readonly RectF Plate = new(250, 119, 527, 462);
     private static readonly RectF Gallery = new(60, 15, 900, 485);
     private static readonly IReadOnlyList<LoreChapter> Chapters = MonsterLore.Chapters;
-    private static RectF Tab(int i) => new(130 + i * 175, 66, 303 + i * 175, 98);
+    private static RectF Tab(int i) => new(65 + i * 166, 66, 229 + i * 166, 98);
     private static RectF Row(int i) => new(59, 128 + i * 25, 223, 153 + i * 25);
 
     private readonly int[] _pages = new int[Chapters.Count];
@@ -145,7 +145,7 @@ public sealed class LoreOverlay(GameFlow flow) : IScene
                 Ui.Rule(c, tab.X0, tab.X1, tab.Y1, Theme.Gold);
                 Ui.Stud(c, tab.Center.X, tab.Y1, Theme.Focus);
             }
-            Ui.Centered(c, $"{i + 1}장  {Chapters[i].Name}", tab.Center.X, 72, 15,
+            Ui.Centered(c, $"{(i == 0 ? "서장" : $"{i}장")}  {Chapters[i].Name}", tab.Center.X, 72, 15,
                 active || Hover(tab) ? Theme.Focus : Theme.TextDim);
         }
     }

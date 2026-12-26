@@ -64,6 +64,7 @@
       "pj_ice_blast":     { "bounce": "snd_cold_blast_bounce", "impact": "snd_cold_blast_break" },
       "pj_glacial_spike": { "impact": "snd_cold_spike_rise" },
       "pj_sentry_bolt":   { "fire": "snd_sentry_bolt" },
+      "pj_pilgrim_fire":  { "fire": "snd_pilgrim_fire" }, "pj_pilgrim_ice": { "fire": "snd_pilgrim_ice" },
       "pj_enemy_arrow": { "fire": "snd_d2_bfire" },
       "pj_fire_arrow":  { "fire": "snd_bfire" },
       "pj_boss_fireball": { "fire": "snd_boss_fireball" },
@@ -116,6 +117,9 @@
       "set_mourning_bride": {"attack":"snd_bride_wail","hit":"snd_bride_hit","death":"snd_bride_fade"},
       "set_archer_remaster": {"attack":"snd_d2_skelbow_attack","hit":"snd_d2_skelbow_hit","death":"snd_d2_skelbow_death","special":"snd_d2_skelbow_special"},
       "set_zombie_remaster": {"attack":"snd_zombie_attack","hit":"snd_zombie_hit","death":"snd_zombie_death","special":"snd_zombie_special"},
+      "set_pilgrim_staff": {"attack":"snd_pilgrim_swing","hit":"snd_pilgrim_hit","death":"snd_pilgrim_death","special":"snd_pilgrim_lash"},
+      "set_pilgrim_bearer": {"attack":"snd_pilgrim_swing","hit":"snd_pilgrim_hit","death":"snd_pilgrim_death","special":"snd_pilgrim_lash"},
+      "set_pilgrim_lantern": {"attack":"snd_pilgrim_swing","hit":"snd_pilgrim_hit","death":"snd_pilgrim_death","special":"snd_pilgrim_lash"},
       "set_rot_larva": {"attack":"snd_larva_bite","hit":"snd_larva_hit","death":"snd_larva_death","special":"snd_larva_rear"},
       "set_captain_remaster": {"attack":"snd_skelsd_attack","hit":"snd_skelsd_hit","death":"snd_skelsd_death","special":"snd_skelsd_special"},
       // 공통 소리 묶음. 보스별 피격음은 아래 enemies 항목이 우선한다.
@@ -250,6 +254,8 @@
       "bride_veil": "snd_bride_veil",
       "bride_step": "snd_bride_step",
       "judgment_draw": "snd_judgment_draw",
+      // 숲길: 길목이 덤불로 막힐 때·다시 열릴 때, 순례자가 돌아볼 때
+      "road_shut": "snd_road_shut", "road_opened": "snd_road_opened", "pilgrim_wake": "snd_pilgrim_wake",
       "step_light": "snd_step_light",
       "step_medium": "snd_step_medium",
       "step_heavy": "snd_step_heavy",
@@ -276,6 +282,7 @@
     "music": {
       "title": "mus_title",
       "stage_cathedral": "mus_cathedral",
+      "stage_forest": "mus_title",
       "morden_battle": "mus_morden",
       "isella_battle": "mus_isella",
       "arken_arrival": "mus_arken_battle",

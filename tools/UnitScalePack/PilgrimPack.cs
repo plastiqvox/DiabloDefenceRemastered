@@ -6,10 +6,10 @@ using static PixelOps;
 // 그림을 만드는 순서는 tools/PilgrimSprites/README.md 에 있다.
 internal static class PilgrimPack
 {
-    // 후려치기와 쓰러짐은 촉수가 멀리 나가 칸이 넓다. 발은 칸 가로 가운데, 위에서 136px
+    // 후려치기, 휘두르기, 쓰러짐은 팔다리가 멀리 나가 칸이 넓다. 발은 칸 가로 가운데, 위에서 136px
     private static readonly (string Name, int Count, bool Wide)[] Moves =
     [
-        ("idle", 12, false), ("walk", 24, false), ("attack", 24, true), ("cast", 24, false), ("hit", 6, false),
+        ("idle", 12, false), ("walk", 24, false), ("attack", 24, true), ("cast", 24, false), ("swing", 32, true), ("hit", 6, false),
         ("gaze", 12, false), ("notice", 12, false), ("pray", 12, false), ("rise", 14, false), ("die", 16, true),
     ];
     private const int Scale = AssetScale.Block, WideWidth = 240, WideHeight = 208, Width = 160, Height = 192;

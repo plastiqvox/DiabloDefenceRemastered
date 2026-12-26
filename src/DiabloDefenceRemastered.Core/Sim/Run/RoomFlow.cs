@@ -125,6 +125,9 @@ public static class RoomFlow
                     world.ApplyHealing(MathF.Min(world.Hero.MaxHp, world.Hero.Hp + world.Hero.MaxHp * rules.BossHeal));
                 BeginReward(world, room, rules);
                 break;
+            case RoomKind.Passage:
+                Road.RoadFlow.Step(world);
+                break;
         }
     }
 

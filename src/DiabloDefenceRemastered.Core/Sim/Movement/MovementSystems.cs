@@ -185,8 +185,10 @@ public sealed class CollisionSystem(NavWorld nav, SpatialHash hash) : ISimSystem
             var e = enemies[i];
             if (!e.IsAlive || e.Life == LifeState.Entering) continue;
             PushOut(ref e.Pos, e.Radius, e.PassThroughObstacles, e.Id);
+            foreach (var barrier in world.Barriers) e.Pos = barrier.Hold(e.PrevPos, e.Pos, e.Radius);
         }
         PushOut(ref world.Hero.Pos, world.Hero.Radius, false, EntityId.Hero);
+        foreach (var barrier in world.Barriers) world.Hero.Pos = barrier.Hold(world.Hero.PrevPos, world.Hero.Pos, world.Hero.Radius);
         HeroGateBlock(world);
         Heroes.HeroBlink.FinishMovement(world);
         UpdateBlocked(enemies);

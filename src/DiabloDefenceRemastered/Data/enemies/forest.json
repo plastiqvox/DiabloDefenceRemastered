@@ -1,0 +1,20 @@
+// 숲길의 순례자 셋(docs/story.md 4절). 길 스테이지(stage_forest)에만 세우고 무리로 생기지 않는다. 그림은 sprites/pilgrim.json, 움직임은 부품 pilgrim 하나가 맡는다.
+// 이 길에는 레벨업이 없어 경험치와 떨굼을 주지 않는다. 체력은 1레벨 파이어 볼트(피해 20)로 네 발, 짐꾼만 다섯 발이다.
+{
+  "enemies": [
+    { "id": "pilgrim_staff", "name": "늙은 순례자", "tags": ["pilgrim"],
+      "sprites": "set_pilgrim_staff", "variant": "", "elite_eligible": false,
+      "hp": 76, "speed": 30, "damage": 12, "armor": 0, "knockback_resist": 0.4, "xp": 0, "movement": "flow",
+      "behaviors": [ { "type": "pilgrim", "spell": "pj_pilgrim_ice" } ] },
+
+    { "id": "pilgrim_bearer", "name": "짐 진 순례자", "tags": ["pilgrim"],
+      "sprites": "set_pilgrim_bearer", "variant": "", "elite_eligible": false,
+      "hp": 96, "speed": 27, "damage": 13, "armor": 0, "knockback_resist": 0.6, "xp": 0, "movement": "flow",
+      "behaviors": [ { "type": "pilgrim", "spell": "pj_pilgrim_fire", "swing_cooldown": 5.2 } ] },
+
+    { "id": "pilgrim_lantern", "name": "길잡이 순례자", "tags": ["pilgrim"],
+      "sprites": "set_pilgrim_lantern", "variant": "", "elite_eligible": false,
+      "hp": 76, "speed": 32, "damage": 12, "armor": 0, "knockback_resist": 0.4, "xp": 0, "movement": "flow",
+      "behaviors": [ { "type": "pilgrim", "spell": "pj_pilgrim_fire", "bolt_cooldown": 6 } ] }
+  ]
+}

@@ -36,6 +36,10 @@ public sealed class PlayScene : IScene
     private AutoplayPolicy? _policy;
     private readonly IInputSource? _input;
     private StageDef? _musicAct;
+    /// <summary>길 스테이지의 조작 안내. 쓰러졌다 다시 깨어나도 익힌 것은 다시 묻지 않는다.</summary>
+    private readonly RoadGuide? _guide;
+    /// <summary>길 스테이지를 여는 컷신. 끝나거나 건너뛰면 null.</summary>
+    private AwakeningFilm? _film;
 
     private int _loggedRooms;
     private int _loggedDoorSkips;
@@ -54,6 +58,8 @@ public sealed class PlayScene : IScene
     private int _transitionTicks;
     private int _transitionAge = -1;
     private bool _advanced;
+    /// <summary>화면이 가장 어두울 때 할 일.</summary>
+    private Action? _between;
     private bool _finished;
     /// <summary>--cheat 명령을 실행했나(판의 첫 틱 한 번 — 2026-11-29).</summary>
     private bool _startCheatsRun;
@@ -71,6 +77,7 @@ public sealed class PlayScene : IScene
         _input = input;
         _hud = new Hud(flow.App);
         _shop = new ShopWindow(flow.App);
+        _guide = session.World.Road is null ? null : new RoadGuide();
         _loggedRooms = session.Run.Rooms.Count;   // 이어 하기면 앞 판의 방 줄은 이미 로그에 있다
         _killsBase = session.Run.Stats.Kills;
         _goldBase = session.Run.Stats.Gold;
@@ -105,6 +112,8 @@ public sealed class PlayScene : IScene
             else _keys = new KeyboardMouseSource(app) { Shop = _shop, MouseVirtual = _flow.MouseVirtual };
         }
         if (app.Art is not null) _renderer = new WorldRenderer(app);
+        if (_renderer is { } screen && _guide is not null && !_continued && (_policy is null || app.Options.Cutscene))
+            screen.Film = _film = new AwakeningFilm();
         _hud.Minimap.Visible = app.Save.Settings.ShowMinimap;
         _flow.SettingsChanged += OnSettings;
         AttachWorld();
@@ -131,6 +140,12 @@ public sealed class PlayScene : IScene
         if (_transitionAge >= 0)
         {
             TickTransition();
+            return;
+        }
+
+        if (_film is not null)
+        {
+            TickFilm(input);
             return;
         }
 
@@ -212,6 +227,7 @@ public sealed class PlayScene : IScene
         if (step == StageStep.Stepped)
         {
             Consume(world);
+            _guide?.Tick(world);
             _movementAudio.Tick(world, _flow.App.Audio, _renderer);
         }
         LogPolicy();
@@ -220,6 +236,9 @@ public sealed class PlayScene : IScene
 
         switch (step)
         {
+            case StageStep.Finished when world.Road is not null:
+                EndRoad(world);
+                return;
             case StageStep.Finished:
                 Conclude();
                 return;
@@ -240,6 +259,16 @@ public sealed class PlayScene : IScene
 
         // 선택 대기 — 이번 스텝이 켰든 앞에서 남았든 같은 앱 틱에 올린다(3.3)
         if (world.AwaitingChoice != ChoiceKind.None) OpenChoice(world);
+    }
+
+    /// <summary>컷신이 도는 동안 판은 명령 없이 흐른다(불빛·바람·낙엽이 이어지게). 아무 키나 누르면 바로 시작한다.</summary>
+    private void TickFilm(InputFrame input)
+    {
+        if (StageStepper.AppTick(World, default) == StageStep.Stepped) Consume(World);
+        _film!.Tick();
+        if (!_film.Done && !(_policy is null && ((input.Pressed & ~UiButtons.Fullscreen) != 0 || input.Typed.Length > 0))) return;
+        _film = null;
+        if (_renderer is not null) _renderer.Film = null;
     }
 
     private void OpenChoice(World world)
@@ -331,23 +360,57 @@ public sealed class PlayScene : IScene
     {
         var rules = world.Defs.Rules.Rooms ?? throw new InvalidOperationException("rules.rooms 없음");
         var floor = world.Room?.ChosenExitInfo is { NextFloor: not 0 };
-        var seconds = floor ? rules.TransitionFloor : rules.Transition;
+        Darken(floor ? rules.TransitionFloor : rules.Transition, Advance);
+    }
+
+    /// <summary>화면을 어둡게 했다가 되돌린다. 가장 어두울 때 <paramref name="between"/> 을 한 번 부른다.</summary>
+    private void Darken(float seconds, Action between)
+    {
         _transitionTicks = Math.Max(2, (int)MathF.Round(seconds * World.TicksPerSecond));
         _transitionAge = 0;
         _advanced = false;
+        _between = between;
         TickTransition();
+    }
+
+    /// <summary>길에서 쓰러졌다 깨어나기까지와 길이 끝나 화면이 닫히기까지(초).</summary>
+    private const float RoadDarkness = 2.4f;
+
+    /// <summary>
+    /// 길 스테이지의 끝. 쓰러졌으면 어두워졌다가 가까운 관에서 다시 깨어나고, 끝까지 갔거나 그만두었으면 타이틀로 돌아간다. 판 기록과 결과 화면은 없다.
+    /// </summary>
+    private void EndRoad(World world)
+    {
+        if (world.Outcome == RunOutcome.Defeat && world.Hero.Dead) Darken(RoadDarkness, Rewake);
+        else Darken(RoadDarkness, () =>
+        {
+            _finished = true;
+            _stack?.Reset(new TitleScene(_flow));
+        });
+    }
+
+    private void Rewake()
+    {
+        Consume(World);
+        _session.Rewake();
+        _flow.Log.Info(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"ROAD rewake leg={_session.Run.Road.Leg} fallen={_session.Run.Road.Fallen.Count}"));
+        _maxHpIn = World.Hero.MaxHp;
+        AttachWorld();
     }
 
     private void TickTransition()
     {
         _transitionAge++;
-        if (!_advanced && _transitionAge >= _transitionTicks / 2) Advance();
+        if (!_advanced && _transitionAge >= _transitionTicks / 2)
+        {
+            _advanced = true;
+            _between?.Invoke();
+        }
         if (_transitionAge >= _transitionTicks) _transitionAge = -1;
     }
 
     private void Advance()
     {
-        _advanced = true;
         var old = World;
         Consume(old);                    // 옛 월드의 남은 표시 이벤트(나감 틱 것)는 옛 월드 틱으로 소비하고 비운다(7.11)
         LogInnerRooms(old);
@@ -496,7 +559,7 @@ public sealed class PlayScene : IScene
             foreach (var p in drawn.StormStrikes) audio.PlayAt(Core.Audio.UiKeys.StormStrike, p);   // 먹구름 벼락 천둥(2026-12-06 사용자 "토네이도 번개 칠 때도 천둥소리")
             foreach (var (key, p) in drawn.LampSounds) audio.PlayAt(key, p);   // 촛불 주술진 촛불 붙음·켜짐(2026-12-06 사용자 "촛불 켜질 때·활성화될 때 효과음")
         }
-        if (_flow.Canvas is not { } c) return;
+        if (_flow.Canvas is not { } c || _film is not null) return;
         c.Begin(rc);
         var shopOpen = world.Room?.Shop is { Open: true };
         _hud.Minimap.PlayerFacing = _renderer?.HeroDrawFacing ?? world.Hero.Facing;
@@ -504,6 +567,7 @@ public sealed class PlayScene : IScene
         _hud.Draw(c, rc, _session.Run, tips: _stack?.Top == this && _transitionAge < 0 && !_finished && !shopOpen);
         if (world.Room?.Shop is { Open: true } shop)
             _shop.Draw(c, new ShopView(shop, world.Defs.Merchants.TryGet(shop.MerchantId, out var merchant) ? merchant : null, world.Hero, world.Defs));
+        if (_stack?.Top == this && _transitionAge < 0) _guide?.Draw(c);
         // 상인 인사와 보스 대사는 기술 칸 위에 표시한다. 상점을 닫아도 인사는 계속된다.
         DrawSubtitle(c, _flow.App.Audio?.Subtitle, 429f);
         if (_transitionAge >= 0 && _transitionTicks > 0)

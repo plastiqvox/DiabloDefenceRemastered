@@ -28,7 +28,8 @@ public static class HeroSetup
         if (world.HeroClass is { } cls)
         {
             var slot = 0;
-            foreach (var w in cls.StartWeapons)
+            // 길 스테이지는 주문 하나만 지니고 걷는다.
+            foreach (var w in world.Stage?.Road?.Spell is { } only ? [only] : cls.StartWeapons)
             {
                 if (slot >= WeaponSlots.SlotCount) break;
                 var def = w.Def;
@@ -47,7 +48,7 @@ public static class HeroSetup
                 }
         // 판 시작 주문 고르기(2026-11-18 사용자 결정): 새 판의 액트 1 의 1번 방(짐 없음)이면 rules.rooms.start_reward 를 보상 대기에 — 첫 틱에 창이 뜬다.
         // 개발 옵션 --room 으로 건너뛴 방은 빼고, --weapons 실행은 옵션 적용(HeroRunSetup — 이 뒤)에서 지운다
-        if (defs.Rules.Rooms?.StartReward is { } start && world.Room is { Plan: { Act: 1, Number: 1 } } && world.Run is { Rooms.Count: 0, Carry: null })
+        if (defs.Rules.Rooms?.StartReward is { } start && world.Road is null && world.Room is { Plan: { Act: 1, Number: 1 } } && world.Run is { Rooms.Count: 0, Carry: null })
             state.Rewards.Add(new PendingReward(start.Def, OfferSource.Tome));
         hero.MoveSpeed = HeroStats.MoveSpeed(hero);
         HeroBlink.Fill(world);   // 새 방에서는 스태미나를 가득 채운다.

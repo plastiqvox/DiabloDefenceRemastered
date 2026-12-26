@@ -73,6 +73,13 @@ public static class RunPlanner
 
             // ① 방 맵 — 보스 방은 (맵, 방향) 쌍, 일반·정예 방은 덱(v0.9)
             MapDef map;
+            if (def.Kind == RoomKind.Passage)
+            {
+                // 길은 맵이 하나이고 문이 없다. 앵커로 자리를 정하므로 거울판도 쓰지 않는다.
+                map = act.RoomMaps.Passage?.Def ?? throw new ArgumentException($"길 '{act.Id}' 에 맵(room_maps.passage)이 없다");
+                plans.Add(new RoomPlan(actNumber, i, def, map, "", [], [], RunSeeds.Room(runSeed, actNumber, def.Number)));
+                continue;
+            }
             if (def.Kind == RoomKind.Boss)
             {
                 var pairs = new List<MapDef>();
@@ -261,7 +268,7 @@ public static class RunPlanner
     }
 
     /// <summary>
-    /// 뿌리 액트 = 다른 액트의 <c>next_act</c> 가 아니고 <c>requires</c> 가 빈 액트(표 순서의 첫 번째 — 13.5-20 이 하나만 허용). 없으면 null.
+    /// 뿌리 액트 = 다른 액트의 <c>next_act</c> 가 아니고 <c>requires</c> 가 빈 액트(표 순서의 첫 번째 — 13.5-20 이 하나만 허용). 길 스테이지는 액트가 아니다. 없으면 null.
     /// </summary>
     public static StageDef? Root(GameDefs defs)
     {
@@ -269,7 +276,7 @@ public static class RunPlanner
         foreach (var s in defs.Stages.All)
             if (s.NextAct is { } next) pointed.Add(next.Id);
         foreach (var s in defs.Stages.All)
-            if (s.Requires.Count == 0 && !pointed.Contains(s.Id)) return s;
+            if (s.Requires.Count == 0 && s.Road is null && !pointed.Contains(s.Id)) return s;
         return null;
     }
 
@@ -295,6 +302,7 @@ public static class RunPlanner
     {
         RoomKind.Normal => "normal",
         RoomKind.Elite => "elite",
+        RoomKind.Passage => "passage",
         _ => "boss",
     };
 }

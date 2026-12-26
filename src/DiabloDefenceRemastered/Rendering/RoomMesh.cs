@@ -123,8 +123,12 @@ public sealed class RoomMesh : IDisposable
     public Texture2D? Heights { get; private init; }
     /// <summary>바깥 방의 하늘(<c>sky.json</c>). 실내 방은 null.</summary>
     public RoomSky? Sky { get; private init; }
+    /// <summary>바깥 방 땅의 흙 질감. 실내 방은 null.</summary>
+    internal Texture2D? Soil => _parts.Find(p => p.Name == "wild_ground")?.Diffuse2;
     /// <summary>높이 지도 값 1 의 높이(하위 칸).</summary>
     public float HeightMax => Sky?.Top ?? RoomHeightMap.MaxZ;
+    /// <summary>따로 움직이는 관 뚜껑. 없는 방은 null.</summary>
+    internal LooseLid? Lid { get; private init; }
     /// <summary>걷는 면의 높이. 평평한 방은 null.</summary>
     public RoomWalk? Walk { get; private init; }
     /// <summary>높이 지도가 덮는 하위 칸 수(한 변 — 메시가 닿는 가장 먼 칸까지).</summary>
@@ -199,6 +203,17 @@ public sealed class RoomMesh : IDisposable
             cache[rel] = t;
             return t;
         }
+        var folder = Path.GetDirectoryName(path) ?? "";
+        var sky = RoomSky.Read(Path.Combine(folder, "sky.json"), rel =>
+        {
+            var full = Path.Combine(assetRoot, rel.Replace('/', Path.DirectorySeparatorChar));
+            if (!File.Exists(full)) return null;
+            using var s = File.OpenRead(full);
+            var t = Texture2D.FromStream(device, s);
+            owned.Add(t);
+            return t;
+        });
+        var lid = sky?.Lid is { } mark ? new LooseLid(mark) : null;
         void Upload(string name, Texture2D? diffuse, Texture2D? normal, XnaVector4 color, RoomVertex[] verts, int[] idx, float rough = 0f, Texture2D? diffuse2 = null, Texture2D? normal2 = null)
         {
             if (verts.Length == 0 || idx.Length < 3) return;
@@ -214,6 +229,8 @@ public sealed class RoomMesh : IDisposable
             ib.SetData(idx);
             parts.Add(new Part(name, diffuse, normal, color, vb, ib, idx.Length / 3) { Rough = rough, Diffuse2 = diffuse2, Normal2 = normal2, Chunks = chunks });
         }
+        RoomVertex[]? earth = null;
+        Action? layEarth = null;
         for (var m = 0; m < count; m++)
         {
             var name = Str(r);
@@ -230,11 +247,29 @@ public sealed class RoomMesh : IDisposable
             if (nv < 0 || ni < 0 || nv * 48L + ni * 4L > r.BaseStream.Length - r.BaseStream.Position)
                 throw new InvalidDataException($"방 메시가 잘렸다: {path}");
             var (verts, idx) = carvings.ReadPart(r.BaseStream, name, nv, ni);
+            // 먼저 구운 숲 메시에는 고인 물이 납작한 판으로 들어 있다. 물은 StillWater 가 따로 그리므로 판은 버리고, 판 밑이라 까맣게 구워진 땅의 가림을 걷는다
+            if (name == "wild_water")
+            {
+                if (earth is not null) Uncover(earth, verts, idx);
+                continue;
+            }
+            if (name == "wild_ground")
+            {
+                earth = verts;
+                layEarth = () => Upload(name, diffuse, normal, color, verts, idx, rough, diffusePath.Length > 1 ? Tex(diffusePath[1]) : null, normalPath.Length > 1 ? Tex(normalPath[1]) : null);
+                continue;
+            }
+            if (lid?.Take(device, name, verts, ref idx) is { } loose)
+            {
+                parts.Add(new Part(name, diffuse, normal, color, loose.Vertices, loose.Indices, loose.Triangles) { Rough = rough });
+                CollectRaised(loose.Placed, loose.Order, raised);
+            }
             if (name == "floor" && overrides.Contains(FloorTexture(name, floor, "diff") ?? ""))
                 for (var i = 0; i < verts.Length; i++)
                     verts[i] = new RoomVertex(verts[i].Pos, verts[i].Normal, verts[i].Tangent, verts[i].Uv * FloorScale[floor]);
             Upload(name, diffuse, normal, color, verts, idx, rough, diffusePath.Length > 1 ? Tex(diffusePath[1]) : null, normalPath.Length > 1 ? Tex(normalPath[1]) : null);
         }
+        layEarth?.Invoke();
         foreach (var (name, texture, color, normal) in RoomCarvings.Finishes)
         {
             var (verts, idx) = carvings.ReadPart(Stream.Null, name, 0, 0);
@@ -245,22 +280,13 @@ public sealed class RoomMesh : IDisposable
         var cells = 1;
         foreach (var v in raised) cells = Math.Max(cells, (int)MathF.Ceiling(MathF.Max(v.X, -v.Y) + 0.5f));
         cells = Math.Min(cells, MaxHeightCells);
-        var folder = Path.GetDirectoryName(path) ?? "";
-        var sky = RoomSky.Read(Path.Combine(folder, "sky.json"), rel =>
-        {
-            var full = Path.Combine(assetRoot, rel.Replace('/', Path.DirectorySeparatorChar));
-            if (!File.Exists(full)) return null;
-            using var s = File.OpenRead(full);
-            var t = Texture2D.FromStream(device, s);
-            owned.Add(t);
-            return t;
-        });
         var heights = raised.Count > 0 ? RoomHeightMap.Build(device, raised, cells, sky?.Top ?? RoomHeightMap.MaxZ) : null;
         if (heights is not null) owned.Add(heights);
         return new RoomMesh(parts, owned, ReadTorches(Path.Combine(folder, "torches.json")), overrides.Count)
         {
             Heights = heights,
             Sky = sky,
+            Lid = lid,
             Walk = RoomWalk.Read(Path.Combine(folder, "walk.bin")),
             Floor = floor,
             HeightCells = cells,
@@ -276,6 +302,36 @@ public sealed class RoomMesh : IDisposable
 
     /// <summary>높이 지도 한 변 칸 수 상한(엇나간 정점 하나로 텍스처가 커지지 않게).</summary>
     private const int MaxHeightCells = 128;
+
+    /// <summary>납작한 판(<paramref name="plate"/>)에 덮인 땅 정점의 주변광 가림(접선 w)을 트인 땅만큼 올린다.</summary>
+    private static void Uncover(RoomVertex[] earth, RoomVertex[] plate, int[] idx)
+    {
+        const float Cell = 0.06f, Open = 0.92f;
+        var covered = new HashSet<(int, int)>();
+        for (var t = 0; t + 2 < idx.Length; t += 3)
+        {
+            XnaVector3 a = plate[idx[t]].Pos, b = plate[idx[t + 1]].Pos, c = plate[idx[t + 2]].Pos;
+            var turn = (b.X - a.X) * (c.Y - a.Y) - (b.Y - a.Y) * (c.X - a.X);
+            if (MathF.Abs(turn) < 1e-9f) continue;
+            var (x0, x1) = ((int)MathF.Floor(MathF.Min(a.X, MathF.Min(b.X, c.X)) / Cell), (int)MathF.Floor(MathF.Max(a.X, MathF.Max(b.X, c.X)) / Cell));
+            var (y0, y1) = ((int)MathF.Floor(MathF.Min(a.Y, MathF.Min(b.Y, c.Y)) / Cell), (int)MathF.Floor(MathF.Max(a.Y, MathF.Max(b.Y, c.Y)) / Cell));
+            for (var y = y0; y <= y1; y++)
+                for (var x = x0; x <= x1; x++)
+                {
+                    var (px, py) = ((x + 0.5f) * Cell - a.X, (y + 0.5f) * Cell - a.Y);
+                    var u = (px * (c.Y - a.Y) - py * (c.X - a.X)) / turn;
+                    var v = ((b.X - a.X) * py - (b.Y - a.Y) * px) / turn;
+                    if (u >= -0.05f && v >= -0.05f && u + v <= 1.05f) covered.Add((x, y));
+                }
+        }
+        for (var i = 0; i < earth.Length; i++)
+        {
+            ref var e = ref earth[i];
+            var (x, y) = ((int)MathF.Floor(e.Pos.X / Cell), (int)MathF.Floor(e.Pos.Y / Cell));
+            if (MathF.Abs(e.Tangent.W) >= Open || !(covered.Contains((x, y)) || covered.Contains((x - 1, y)) || covered.Contains((x + 1, y)) || covered.Contains((x, y - 1)) || covered.Contains((x, y + 1)))) continue;
+            e = new RoomVertex(e.Pos, e.Normal, new XnaVector4(e.Tangent.X, e.Tangent.Y, e.Tangent.Z, e.Tangent.W < 0f ? -Open : Open), e.Uv);
+        }
+    }
 
     /// <summary>바닥 위(<see cref="RoomHeightMap.FloorZ"/> 넘게 솟은) 삼각형을 모은다(높이 지도).</summary>
     private static void CollectRaised(RoomVertex[] verts, int[] idx, List<XnaVector3> into)

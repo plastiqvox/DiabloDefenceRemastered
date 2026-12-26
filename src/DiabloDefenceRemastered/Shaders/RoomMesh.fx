@@ -734,8 +734,11 @@ float4 WildGroundNormalPS(VSOut i) : COLOR0
     float3 n = normalize(i.Nrm);
     float3 t = normalize(float3(1, 0, 0) - n * n.x);
     float3 u = cross(n, t);
-    n = normalize(t * (ts.x * 1.25) + u * (ts.y * 1.25) + n * ts.z);
-    return WildNormal(n, lerp(Roughness.x, 0.80, s.Mix) - 0.25 * (1.0 - i.UV.y));
+    // 젖은 흙은 알갱이 사이를 물이 메워 매끈하다. 요철을 그대로 두고 윤기만 주면 서리처럼 희끗희끗하다
+    float wet = 1.0 - i.UV.y;
+    ts.xy *= 1.25 - 0.90 * wet;
+    n = normalize(t * ts.x + u * ts.y + n * ts.z);
+    return WildNormal(n, lerp(Roughness.x, 0.80, s.Mix) - 0.12 * wet);
 }
 
 // 스스로 빛나는 면(비석 틈, 켜진 글자). 빛을 곱한 뒤 더해 그린다.

@@ -11,7 +11,7 @@ from figure import bez, fbm, frames_along, limb_path, lump, ring_tube, ss, tube_
 from rig import V, smooth, unit
 
 GREY = '#808080'
-CYCLE = dict(idle=1.92, gaze=1.92, pray=1.92, walk=1.44, attack=1.6, cast=1.6, notice=0.8, rise=14 / 15)
+CYCLE = dict(idle=1.92, gaze=1.92, pray=1.92, walk=1.44, attack=1.6, cast=1.6, notice=0.8, rise=14 / 15, swing=32 / 15)
 
 
 def phase(ctx):
@@ -246,6 +246,12 @@ def tentacle_path(ctx):
         drag = lambda i: 1.5 * np.sin(2 * w - i * 1.1)
         rest[4:] = [to(o, -15, 9, 15), to(o, -19 + drag(0), 14, 6.0), to(o, -18 + drag(1), 23, 2.3), to(o, -10, 28.5 + drag(2), 1.8), to(o, -1, 29 + drag(3), 1.9),
                     to(o, 5.5, 25.5 + drag(4), 2.8), to(o, 6.5, 21.5 + drag(5) * 0.6, 5.0)]
+    if m == 'swing':                                    # 달려들 때는 왼쪽 뒤로 처져 질질 끌려간다
+        k = bump(t, 0.20, 0.52, 1.36, 1.84)
+        drag = lambda i: 2.4 * np.sin(14 * t - i * 1.2) * k
+        late = [to(o, -18, 2, 15), to(o, -22, -5, 6.5), to(o, -23 + drag(0), -14, 2.6), to(o, -19 + drag(1), -23, 2.0), to(o, -13 + drag(2), -30, 1.9), to(o, -9 + drag(3), -37, 2.2),
+                to(o, -11 + drag(4), -43, 3.0)]
+        rest[4:] = [p + (z - p) * k + V(0, 0, 7 * k * (1 - k) * (i > 1)) for i, (p, z) in enumerate(zip(rest[4:], late))]
     low = 1 - float(ss(9, 24, q['P'][2]))               # 몸이 낮아지면 땅에 붙는다
     for i in range(3, len(rest)):
         x, y, z = rest[i]

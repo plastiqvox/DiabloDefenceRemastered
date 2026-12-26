@@ -29,6 +29,7 @@ A = sys.argv[sys.argv.index('--') + 1:]
 option = lambda n, other: A[A.index(n) + 1] if n in A else other
 OUTFIT, WORK, JOB, FACES = A[0], A[1], A[2], [int(x) for x in A[3].split(',')]
 ZOOM, GREY_ONLY = int(option('--zoom', 12)), '--grey' in A
+PITCH, YAW = math.radians(float(option('--pitch', 60))), math.radians(float(option('--yaw', 0)))
 OUT = os.path.join(WORK, OUTFIT)
 WIDE, HIGH = keyframes.CELL[0] * ZOOM, keyframes.CELL[1] * ZOOM
 WAITING = 200                           # 칠하는 쪽이 밀리면 이만큼만 쌓고 기다린다(칸마다 수십 MB)
@@ -71,9 +72,9 @@ cam.parent = rig_
 cam.data.type = 'ORTHO'
 cam.data.ortho_scale = max(keyframes.CELL)
 cam.data.clip_end = 4000
-cam.rotation_euler = (math.radians(60), 0, 0)
-up = Vector((0, math.sin(math.radians(30)), math.cos(math.radians(30))))
-cam.location = Vector((0, -1500 * math.cos(math.radians(30)), 1500 * math.sin(math.radians(30)))) + (keyframes.FOOT - keyframes.CELL[1] / 2) * up
+cam.rotation_euler = (PITCH, 0, 0)
+up = Vector((0, math.cos(PITCH), math.sin(PITCH)))
+cam.location = Vector((0, -1500 * math.sin(PITCH), 1500 * math.cos(PITCH))) + (keyframes.FOOT - keyframes.CELL[1] / 2) * up
 
 
 def sun(toward, power, angle):
@@ -273,7 +274,7 @@ def mesh(cls, parts, P):
 
 
 def turn(d):
-    return math.radians(180 + 45 * d)
+    return math.radians(180 + 45 * d) + YAW
 
 
 def view(d):

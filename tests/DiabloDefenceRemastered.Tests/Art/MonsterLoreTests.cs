@@ -6,10 +6,9 @@ namespace DiabloDefenceRemastered.Tests.Art;
 public sealed class MonsterLoreTests
 {
     [Fact]
-    public void OssuaryCoversEnemiesAndSummonsOnce()
+    public void ChaptersCoverEnemiesAndSummonsOnce()
     {
-        var entries = MonsterLore.Chapters[0].Entries;
-        var ids = entries.Select(e => e.EnemyId).ToArray();
+        var ids = MonsterLore.Chapters.SelectMany(c => c.Entries).Select(e => e.EnemyId).ToArray();
         Assert.Equal(ids.Length, ids.Distinct().Count());
         Assert.Equal(RealArtDefs.Defs.Enemies.All.Select(e => e.Id).Order(), ids.Order());
     }

@@ -169,6 +169,8 @@ public sealed class RunState
     public bool NextRisk { get; internal set; }
     /// <summary>앞 방에서 고른 문의 원소 표시(2026-12-04 — 다음 방 <c>RoomState.Tag</c>). 계단 문은 보상이 없어 계단 저장에는 넣지 않는다.</summary>
     public Element? NextTag { get; internal set; }
+    /// <summary>길 스테이지에서 쓰러졌다 다시 깨어날 때 이어지는 것(<see cref="RunSession.Rewake"/>).</summary>
+    public Road.RoadMemory Road { get; } = new();
 
     // ── v0.9 문 보상 뽑기·상인(6.19 — 쓰기 RunSession, 읽기 RoomFlow 문 열기 RewardDraw) ──
 

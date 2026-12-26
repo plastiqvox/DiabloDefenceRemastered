@@ -141,12 +141,14 @@ public sealed class GameFlow : IAppSignals
     /// <summary>
     /// 판 시작 입력(3.6 — <see cref="AppOptions"/> 의 씨앗·<c>StageId</c>·<c>StartRoom</c>·직업·<c>Run</c>). 시작 액트가 없으면(데이터 오류) 예외.
     /// </summary>
-    public RunStart CreateRunStart(HeroClassDef? hero, ulong seed)
+    /// <param name="stage">옵션 대신 이 스테이지로 시작한다(타이틀에서 고른 길).</param>
+    public RunStart CreateRunStart(HeroClassDef? hero, ulong seed, StageDef? stage = null)
     {
         var o = App.Options;
         StageDef act;
         var index = 0;
-        if (o.StartRoom is { } room)
+        if (stage is not null) act = stage;
+        else if (o.StartRoom is { } room)
         {
             act = RunPlanner.ActAt(Defs, room.Act) ?? throw new InvalidOperationException($"--room {room}: 액트 {room.Act} 이 없다");
             index = -1;

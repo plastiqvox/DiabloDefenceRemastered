@@ -30,10 +30,10 @@ UPPER, FORE, THIGH, SHIN = 13.6, 12.8, 18.5, 17.5
 SHOULDER = 8.4
 SPEED = 30.0
 
-STEP = dict(idle=0.16, walk=0.06, hit=0.06, die=0.08, gaze=0.16, pray=0.16, notice=1 / 15, rise=1 / 15, cast=1 / 15)
-FRAMES = dict(idle=12, walk=24, hit=6, die=16, gaze=12, pray=12, notice=12, rise=14, cast=24)
+STEP = dict(idle=0.16, walk=0.06, hit=0.06, die=0.08, gaze=0.16, pray=0.16, notice=1 / 15, rise=1 / 15, cast=1 / 15, swing=1 / 15)
+FRAMES = dict(idle=12, walk=24, hit=6, die=16, gaze=12, pray=12, notice=12, rise=14, cast=24, swing=32)
 LOOP = ('idle', 'walk', 'gaze', 'pray')
-BEFORE = dict(hit='idle', die='idle', notice='gaze', rise='pray', cast='idle')   # 바로 앞에 이어지는 동작
+BEFORE = dict(hit='idle', die='idle', notice='gaze', rise='pray', cast='idle', swing='idle')   # 바로 앞에 이어지는 동작
 
 # ---------- 자세 값. butt·axis = 지팡이 밑동과 향(위쪽), gr·gl = 밑동에서 오른손·왼손까지, holdr·holdl = 쥠(0이면 rh·lh 자리),
 # hip·chest = 골반·어깨 돌림, tip = 골반 숙임, lean = 등 숙임, roll = 옆으로 기울임, head·look = 얼굴 숙임·돌림,
@@ -130,8 +130,41 @@ CAST = [
     key(1.46, lh=(-8.5, 13, 32.5), head=17, lean=36, tip=9, chest=4.5, pelvis=(0.2, -2.6, 33.1), fl=(-5.5, 4.4, 0, 0, -12)),
     key(1.60),
 ]
+
+
+def held(t, hand, axis, gr, **k):
+    """지팡이를 쥔 손의 자리로 적는 자세. 밑동은 거기서 정한다."""
+    a = unit(V(*axis))
+    return key(t, butt=tuple(V(*hand) - a * gr), axis=tuple(a), gr=gr, **k)
+
+
+# ---------- 달려들어 휘두르기: 지팡이를 오른쪽 뒤로 당기며 몸이 앞으로 기운다. 발이 몸을 못 따라가 고꾸라지듯 네 걸음을 달려들고,
+# 마지막 걸음에 허리 높이로 앞을 한 번 쓸고 지나간다(0.87~1.13초에 오른쪽 뒤에서 왼쪽까지). 제 힘에 끌려 휘청인 뒤 지팡이를 짚어 겨우 버티고, 숨을 고르고 선다.
+# 앞으로 나아가는 것은 게임이 한다. LUNGE 는 그때까지 나아간 거리이고 발은 그만큼 뒤로 흐른다
+LUNGE = np.array([(0, 0), (0.28, 0), (0.46, 11), (0.62, 33), (0.78, 59), (0.95, 86), (1.07, 99), (1.20, 106), (1.40, 110), (1.8667, 110), (2.1333, 110)], float)
+# 발마다 (떼는 때, 딛는 때, 딛는 자리, 옆, 발끝 돌림). 첫 줄은 처음 선 자리
+FALLS = dict(fr=[(0, 0, -3.5, 5.5, 14), (0.26, 0.45, 21, 6.0, 20), (0.59, 0.77, 69, 7.0, 24), (0.96, 1.18, 91, 6.6, 24), (1.80, 1.98, 106.5, 5.5, 14)],
+             fl=[(0, 0, 4, -5.5, -12), (0.43, 0.61, 44, -4.5, -8), (0.75, 0.95, 110, -6.0, -8), (1.56, 1.74, 114, -5.5, -12)])
+SWING = [
+    key(0.0),
+    held(0.18, (15.5, 8, 45), (0.20, -0.20, 1), 37, pelvis=(0.6, -5.4, 33.4), lean=22, tip=1, head=0, look=-8, chest=16, hip=4, roll=3, lh=(-10, 10, 36)),
+    held(0.36, (18, 3, 45), (0.58, -0.58, 0.58), 24, pelvis=(1.4, -0.6, 32.4), lean=42, tip=15, head=-8, look=-18, chest=26, hip=9, roll=6, lh=(-15, 10, 36)),
+    held(0.54, (17, 4, 38), (0.62, -0.76, 0.20), 18, pelvis=(-1.6, 4.2, 30.6), lean=59, tip=30, head=-10, look=-18, chest=24, hip=5, roll=-5, lh=(-19, 8, 34)),
+    held(0.70, (19, 7, 36), (0.66, -0.74, 0.16), 17, pelvis=(2.0, 6.4, 29.4), lean=64, tip=36, head=-8, look=-24, chest=33, hip=12, roll=7, lh=(-18, 10, 34)),
+    held(0.8667, (18.5, 5, 38), (0.70, -0.70, 0.22), 17, pelvis=(0.4, 5.0, 29.8), lean=54, tip=28, head=-10, look=-30, chest=44, hip=17, roll=8, lh=(-15, 16, 36)),
+    held(0.9333, (24, 20, 32), (0.985, 0.10, 0.04), 17, pelvis=(0.4, 4.4, 28.2), lean=59, tip=31, head=-2, look=-14, chest=24, hip=9, roll=4, lh=(-18, 12, 34)),
+    held(1.0, (12, 35, 26), (0.40, 0.91, -0.08), 17, pelvis=(-0.6, 4.6, 26.4), lean=64, tip=35, head=2, look=0, chest=-2, hip=0, roll=0, lh=(-20, 10, 34)),
+    held(1.0667, (-4.5, 34, 23.5), (-0.62, 0.78, -0.07), 17, pelvis=(-1.8, 4.6, 25.4), lean=67, tip=37, head=8, look=8, chest=-24, hip=-8, roll=-6, lh=(-20, 8, 35)),
+    held(1.1333, (-10, 29, 22), (-0.965, 0.24, -0.04), 17.5, pelvis=(-3.2, 4.0, 24.8), lean=68, tip=38, head=16, look=12, chest=-36, hip=-12, roll=-10, lh=(-20, 8, 34)),
+    held(1.24, (-11, 27, 20.5), (-0.99, 0.02, -0.08), 19, pelvis=(-4.0, 2.6, 23.6), lean=69, tip=37, head=30, look=10, chest=-37, hip=-13, roll=-12, lh=(-19, 12, 27)),
+    held(1.40, (3, 30, 25), (-0.50, 0.42, 0.76), 26, pelvis=(-2.0, 0.6, 24.0), lean=62, tip=31, head=34, look=4, chest=-14, hip=-7, roll=-5, lh=(-15, 15, 25)),
+    held(1.56, (12, 26, 32), (-0.10, -0.12, 1), 32, pelvis=(0.4, -0.8, 25.8), lean=55, tip=24, head=36, look=0, chest=6, hip=-2, roll=2, lh=(-10, 17, 26)),
+    held(1.74, (12, 23.5, 36), (-0.08, -0.14, 1), 36, pelvis=(0.6, -2.0, 29.0), lean=49, tip=17, head=31, look=0, chest=8, hip=-2, roll=2, lh=(-8, 16, 30)),
+    held(1.96, (11.8, 14, 43), (-0.05, -0.11, 1), 43, pelvis=(0.2, -2.8, 32.6), lean=39, tip=10, head=18, chest=5, hip=-4, roll=0.5, lh=(-7, 13.5, 34.5)),
+    key(2.1333),
+]
 TABLES = {}
-for _n, _k in dict(hit=HIT, die=DIE, notice=NOTICE, rise=RISE, cast=CAST).items():
+for _n, _k in dict(hit=HIT, die=DIE, notice=NOTICE, rise=RISE, cast=CAST, swing=SWING).items():
     TABLES[_n] = (np.array([k['t'] for k in _k]), {c: np.array([k[c] for k in _k]) for c in VECTORS + ('s',)})
 
 STANCE = 0.64
@@ -177,6 +210,27 @@ def walk(t):
     return key(0, s)
 
 
+def lunge(t):
+    """달려든 거리(땅 기준 px)."""
+    return float(pchip(LUNGE[:, 0], LUNGE[:, 1:], t)[0])
+
+
+def fall(side, t):
+    """달려드는 동안의 발 하나. 딛고 있으면 땅에 붙어 몸 뒤로 흐르고, 떼면 다음 자리로 간다."""
+    rows, x = FALLS[side], lunge(t)
+    i = max(k for k, r in enumerate(rows) if t >= r[0])
+    up, down, y, across, yaw = rows[i]
+    if t < down:
+        k = (t - up) / (down - up)
+        e = k * k * (3 - 2 * k)
+        _, _, y0, x0, yaw0 = rows[i - 1]
+        heel = 34 * (1 - smooth(0, 0.6, k)) - 7 * smooth(0.55, 1, k)
+        return V(x0 + (across - x0) * e, y0 + (y - y0) * e - x, (1.6 + 0.075 * (y - y0)) * math.sin(math.pi * k) ** 1.1, heel, yaw0 + (yaw - yaw0) * e)
+    leave = rows[i + 1][0] if i + 1 < len(rows) else 9
+    heel = 34 * smooth(leave - 0.12, leave, t) if leave < 9 else 0.0
+    return V(across, y - x, 0, max(heel, 30 * smooth(9, 22, x - y)) - 7 * (1 - smooth(down, down + 0.05, t)) * (i > 0), yaw)
+
+
 def pose(name, t):
     if name == 'walk':
         return walk(t)
@@ -184,6 +238,8 @@ def pose(name, t):
         ts, tr = TABLES[name]
         p = {c: pchip(ts, a, t) for c, a in tr.items()}
         p['axis'] = unit(p['axis'])
+        if name == 'swing':
+            p['fr'], p['fl'] = fall('fr', t), fall('fl', t)
         if name == 'cast':     # 모으는 손의 떨림
             k = smooth(0.25, 0.42, t) * (1 - smooth(0.64, 0.74, t))
             p['lh'] = p['lh'] + V(0.45 * math.sin(t * 43), 0, 0.4 * math.sin(t * 57)) * k

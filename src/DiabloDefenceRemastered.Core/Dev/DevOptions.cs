@@ -71,6 +71,8 @@ public sealed record DevOptions
     public AutoplayVisit AutoplayVisit { get; init; }
     /// <summary>--autoplay-player novice|average|expert: 자동 조작이 사람처럼 움직인다(<see cref="HumanSkill"/>). 없으면 보통 자동 조작.</summary>
     public string? AutoplayPlayer { get; init; }
+    /// <summary>--cutscene: 자동 조작에서도 여는 컷신을 건너뛰지 않는다(영상 확인).</summary>
+    public bool Cutscene { get; init; }
     /// <summary>--background(또는 --autoplay 가 함께 켬).</summary>
     public bool Background { get; init; }
     public string? Stage { get; init; }
@@ -243,6 +245,7 @@ public sealed record DevOptions
                 {
                     case "--seed": o = Value(name, s => ulong.TryParse(s, NumberStyles.None, CultureInfo.InvariantCulture, out var v) ? v : (ulong?)null, "0 이상의 정수") is { } seed ? o with { Seed = seed } : o; break;
                     case "--autoplay": o = o with { Autoplay = true }; break;
+                    case "--cutscene": o = o with { Cutscene = true }; break;
                     case "--autoplay-player":
                         if (Text(name) is { } player)
                         {

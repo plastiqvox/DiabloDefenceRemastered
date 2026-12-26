@@ -58,7 +58,7 @@ public sealed class RunSession
             : index == 0 ? FirstRoomReward(plan) : FirstOrNull(plan.Rooms[index - 1].RewardOrder);
         World = Enter(index, reward, startClock, start.Options, carry: null);
         // 영구 성장(2026-11-15): 새 판의 첫 방에 한 번 — 능력치·시작 물약·재추첨·죽음 거부. 그 뒤 방은 짐으로 넘어감
-        Progression.MetaProgress.ApplyStart(World);
+        if (World.Road is null) Progression.MetaProgress.ApplyStart(World);
     }
 
     /// <summary>
@@ -210,6 +210,18 @@ public sealed class RunSession
         CloseRoom(null);
         _concluded = true;
         return Run;
+    }
+
+    /// <summary>
+    /// 길 스테이지에서 쓰러진 주인공이 가까운 관에서 다시 깨어난다. 판은 이어지고, 쓰러뜨린 적은 다시 일어나지 않는다.
+    /// </summary>
+    public void Rewake()
+    {
+        if (World.Road is null) throw new InvalidOperationException("길 스테이지가 아니다");
+        if (_concluded || _suspended || World.Outcome != RunOutcome.Defeat) throw new InvalidOperationException($"다시 깨어날 때가 아니다({World.Outcome})");
+        World.Fairness.AddTo(Run.Fairness);
+        Run.ElapsedTicks += World.Tick;
+        World = Enter(Run.RoomIndex, null, 0, _nextOptions, carry: null);
     }
 
     /// <summary>
@@ -483,6 +495,7 @@ public sealed class RunSession
             foreach (var r in act.RoomMaps.Normal) Add(r.Def);
             foreach (var r in act.RoomMaps.Elite) Add(r.Def);
             if (act.RoomMaps.Boss is { } boss) Add(boss.Def);
+            if (act.RoomMaps.Passage is { } passage) Add(passage.Def);
         }
 
         void Add(MapDef map)

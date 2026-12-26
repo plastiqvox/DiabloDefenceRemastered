@@ -9,7 +9,8 @@ namespace DiabloDefenceRemastered.Core.Sim.Autoplay;
 /// 사람이 키보드로 하는 것처럼 싸우는 손(2026-12-25 — <c>--autoplay-player</c>, 밸런스 확인용 <c>tools/BalanceRun</c>). 카드·문·상인은 <see cref="AutoplayPolicy"/> 가 그대로 고른다.
 /// <list type="bullet">
 /// <item>눈: 화면 안이고 시야 안인 것만 안다. 예고·탄·공격 준비는 보인 때부터 <see cref="HumanSkill.Reaction"/> 이 지나야 알아차리고, 급한 <see cref="HumanSkill.Attention"/> 개만 챙긴다.</item>
-/// <item>발: 방향키 여덟 방향과 멈춤을 견줘 가장 덜 위험한 쪽을 고르고, <see cref="HumanSkill.Think"/> 동안 그 키를 붙든다.</item>
+/// <item>발: 방향키 여덟 방향과 멈춤을 견줘 가장 덜 위험한 쪽을 고르고, <see cref="HumanSkill.Think"/> 동안 그 키를 붙든다. 급하지 않으면 뒤돌거나 방금 떠난 쪽으로 되돌아가지 않는다.
+/// 싸우지 않을 때는 스틱을 민 것처럼 곧장 걷는다(아이소메트릭 길은 여덟 방향 사이로 뻗어, 키로 걸으면 계단처럼 꺾인다).</item>
 /// <item>손: 조준 입력을 쓰지 않는다(바라보는 쪽으로 저절로 잡히는 대상). 서서 쏴도 되겠다 싶을 때 주문을 누르고, 걸어서 못 피하면 대시한다. 누르는 때는 조금씩 어긋난다.</item>
 /// </list>
 /// 난수는 판 씨앗과 방에서 나온 자기 흐름 하나만 쓴다 — 월드 난수를 건드리지 않아 같은 씨앗이면 같은 판이다.
@@ -50,6 +51,13 @@ internal sealed class HumanPilot(HumanSkill skill, AutoplayPolicy policy)
     private float _escape;   // 지금 고른 발걸음에 남는 위험. 비켜도 나아지지 않으면 쏘면서 버틴다.
     private Vector2 _lastPos;
     private int _movedTick;
+    private Vector2 _left;   // 마지막으로 놓은 키와 그 틱
+    private int _leftTick;
+    private readonly float[] _whim = new float[Keys.Length + 1];
+    private int _whimAt;
+
+    /// <summary>놓은 지 이만큼(초) 안 된 쪽으로는 웬만하면 되돌아가지 않는다.</summary>
+    private const float Memory = 1f;
 
     public void Begin(World world)
     {
@@ -62,6 +70,9 @@ internal sealed class HumanPilot(HumanSkill skill, AutoplayPolicy policy)
         _thinkAt = _phaseTick = _movedTick = world.Tick;
         _castAt = _blinkAt = _drinkAt = _guardAt = -1;
         _blinkLock = _freeUntil = 0;
+        _left = Vector2.Zero;
+        _leftTick = 0;
+        _whimAt = world.Tick;
         _phase = world.Room?.Phase ?? RoomPhase.Survive;
         _potionAt = PotionLine();
         _lastPos = world.Hero.Pos;
@@ -91,10 +102,17 @@ internal sealed class HumanPilot(HumanSkill skill, AutoplayPolicy policy)
         }
         if (hero.Dead || world.Outcome != RunOutcome.Running) return PlayerCommand.None;
         if (phase >= RoomPhase.Reward) return Stroll(world);
+        if (policy.RoadWay(world) is { } way)
+        {
+            Travel(world, way.Move);
+            return way with { Move = _move };
+        }
 
         var alerted = Look(world);
         var buttons = Potions(world) | Guard(world);
-        if (world.Tick >= _thinkAt || (alerted && _thinkAt - world.Tick > 2))
+        // 새 위협이 잇따라 보여도 방금 바꾼 키는 손이 따라올 만큼 붙든다.
+        var settled = _leftTick + Ticks(MathF.Max(0.15f, skill.Think * 0.7f));
+        if (world.Tick >= _thinkAt || (alerted && world.Tick >= settled))
         {
             Think(world);
             _thinkAt = world.Tick + Math.Max(3, Delay(skill.Think));
@@ -106,7 +124,7 @@ internal sealed class HumanPilot(HumanSkill skill, AutoplayPolicy policy)
             {
                 _blinkLock = world.Tick + Ticks(0.35f);
                 _thinkAt = world.Tick + Ticks(0.2f);
-                _move = _blinkDir;
+                Press(world, _blinkDir);
                 return new PlayerCommand(_blinkDir, buttons | CommandButtons.Blink);
             }
         }
@@ -117,20 +135,26 @@ internal sealed class HumanPilot(HumanSkill skill, AutoplayPolicy policy)
 
     // ── 싸움이 끝난 뒤 ─────────────────────────────────────
 
-    /// <summary>한숨 돌리고 보상과 문으로 걷는다. 길은 정책이 고르고 발은 여덟 방향으로만 딛는다.</summary>
+    /// <summary>한숨 돌리고 보상과 문으로 걷는다. 길은 정책이 고른다.</summary>
     private PlayerCommand Stroll(World world)
     {
         var plan = policy.Decide(world);
         if ((plan.Buttons & CommandButtons.Exit) != 0) return plan;
         if (world.Tick < _phaseTick) return PlayerCommand.None;
-        if (world.Tick >= _thinkAt)
-        {
-            Walk(world, plan.Move);
-            _thinkAt = world.Tick + Ticks(0.1f);
-        }
+        Travel(world, plan.Move);
         return new PlayerCommand(_move);
     }
 
+    /// <summary>길을 따라 곧장 걷는다. 꺾이는 곳에서만 방향을 바꾼다.</summary>
+    private void Travel(World world, Vector2 want)
+    {
+        if (world.Tick < _thinkAt) return;
+        want = MathX.NormalizeOr(want, Vector2.Zero);
+        if (Vector2.Dot(want, _move) < 0.998f) Press(world, want);
+        _thinkAt = world.Tick + Ticks(0.1f);
+    }
+
+    /// <summary>싸우는 동안 목표 쪽으로 걷는다.</summary>
     private void Walk(World world, Vector2 want)
     {
         var hero = world.Hero;
@@ -141,7 +165,22 @@ internal sealed class HumanPilot(HumanSkill skill, AutoplayPolicy policy)
         }
         // 모서리에 걸리면 잠깐 정확한 각도로 빠져나온다(사람은 키를 번갈아 눌러 빠져나온다).
         if (world.Tick - _movedTick > World.TicksPerSecond / 2) _freeUntil = world.Tick + World.TicksPerSecond / 2;
-        _move = want == Vector2.Zero ? want : world.Tick < _freeUntil ? MathX.NormalizeOr(want, want) : Snap(want);
+        if (want == Vector2.Zero) Press(world, want);
+        else if (world.Tick < _freeUntil) Press(world, MathX.NormalizeOr(want, want));
+        else if (!Holds(world, want)) Press(world, Snap(want));
+    }
+
+    /// <summary>누른 키가 아직 쓸 만한가. 목표가 두 키 사이에 있으면 한 키로 쭉 가다가 한 번만 꺾는다 — 매번 가까운 키를 고르면 지그재그로 걷는다.</summary>
+    private bool Holds(World world, Vector2 want) =>
+        Array.IndexOf(Keys, _move) >= 0 && Vector2.Dot(_move, MathX.NormalizeOr(want, want)) > 0.76f
+        && world.Nav.HasClearLine(world.Hero.Pos, world.Hero.Pos + _move * 30f, world.Hero.Radius);
+
+    private void Press(World world, Vector2 dir)
+    {
+        if (dir == _move) return;
+        if (_move != Vector2.Zero) _left = _move;
+        _leftTick = world.Tick;
+        _move = dir;
     }
 
     private static Vector2 Snap(Vector2 want)
@@ -372,6 +411,14 @@ internal sealed class HumanPilot(HumanSkill skill, AutoplayPolicy policy)
         bool pickDash = false, run = false;
         // 달리기는 대시 한 번 분을 남기고 쓴다.
         var gaits = rules is not null && !hero.Exhausted && stamina > 8f ? 2 : 1;
+        // 마음이 끌리는 쪽은 천천히 바뀐다. 볼 때마다 새로 뽑으면 갈팡질팡한다.
+        if (tick >= _whimAt)
+        {
+            for (var i = 0; i < _whim.Length; i++) _whim[i] = _rng.NextFloat() * 0.18f;
+            _whimAt = tick + Ticks(0.9f);
+        }
+        var recent = tick - _leftTick < Ticks(Memory) ? _left : Vector2.Zero;
+        var going = _move != Vector2.Zero ? _move : recent;
         for (var gait = 0; gait < gaits; gait++)
         for (var i = gait == 0 ? -1 : 0; i < Keys.Length; i++)
         {
@@ -388,8 +435,9 @@ internal sealed class HumanPilot(HumanSkill skill, AutoplayPolicy policy)
                 if (free < 24f) cost += 1.6f;
                 if (world.Nav.Clearance(at) is < 60f and var room) cost += 0.7f * (1f - MathF.Max(0f, room) / 60f);
                 cost -= weight * Vector2.Dot(dir, goal);
-                var turn = _move == Vector2.Zero ? 0f : Vector2.Dot(dir, _move);
-                cost -= turn > 0.9f ? 0.3f : turn < -0.5f ? -0.25f : 0f;
+                var turn = Vector2.Dot(dir, going);
+                cost += turn > 0.9f ? -0.35f : turn < -0.5f ? 0.7f : 0f;
+                if (turn < 0.9f && Vector2.Dot(dir, recent) > 0.9f) cost += 0.5f;
                 if (gait == 1) cost += 0.3f + 0.5f * (1f - stamina / 70f) - (target is null && weight > 0f && stamina > 45f ? 0.4f : 0f);
             }
             else if (_move == Vector2.Zero) cost -= 0.15f;
@@ -399,7 +447,7 @@ internal sealed class HumanPilot(HumanSkill skill, AutoplayPolicy policy)
                 if (d < near) cost += (near - d) / 90f;
                 else if (d > far) cost += (d - far) / 110f;
             }
-            cost += _rng.NextFloat() * 0.18f;
+            cost += _whim[i + 1];
             if (cost >= best) continue;
             best = cost;
             pick = dir;
@@ -408,7 +456,11 @@ internal sealed class HumanPilot(HumanSkill skill, AutoplayPolicy policy)
             (pickHarm, pickSoon, pickDash, pickFree) = (harm, soon, dash, MathF.Min(free, v * 0.3f));
         }
         if (goal != Vector2.Zero && best < 1f && target is null) Walk(world, goal);
-        else _move = pick;
+        else
+        {
+            _movedTick = tick;   // 서서 쏜 시간은 모서리에 걸린 시간이 아니다
+            Press(world, pick);
+        }
         _sprint = run;
         // 걸어서는 휘두르는 거리를 못 벗어나는 적이 있으면 구른다.
         foreach (var e in _near)

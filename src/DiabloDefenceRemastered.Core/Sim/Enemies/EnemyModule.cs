@@ -37,6 +37,15 @@ public sealed class EnemyModule : IGameModule
             Positive(c, "slam_damage", p.SlamDamage);
             if (p.ThrowRange <= Gravedigger.ThrowMin) c.Error("throw_range", "투척 최소 거리보다 커야 한다");
         });
+        parts.Register<PilgrimParams>(B, "pilgrim", p => new Pilgrim(p), (p, c) =>
+        {
+            Positive(c, "swing", p.Swing);
+            Positive(c, "lash", p.Lash);
+            Positive(c, "bolt", p.Bolt);
+            Positive(c, "swing_cooldown", p.SwingCooldown);
+            Positive(c, "bolt_cooldown", p.BoltCooldown);
+            if (p.Rest < .8f) c.Error("rest", "숨을 고르는 .8초보다 짧을 수 없다");
+        });
         parts.Register<ChaseMeleeParams>(B, "chase_melee", p => new ChaseMelee(p), (p, c) =>
         {
             Positive(c, "cooldown", p.Cooldown);

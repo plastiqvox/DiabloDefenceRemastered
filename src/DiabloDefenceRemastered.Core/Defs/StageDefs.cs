@@ -17,6 +17,8 @@ public sealed record StageDef : IDef
     public IReadOnlyList<RoomDef> Rooms { get; init; } = [];
     /// <summary>방 종류별 맵 풀(v0.7). 고르기는 <c>RunPlanner</c>(3.6).</summary>
     public RoomMapPoolDef RoomMaps { get; init; } = new();
+    /// <summary>있으면 액트가 아니라 걸어서 지나는 길이다. 방은 <see cref="RoomKind.Passage"/> 하나이고 액트 사슬(<see cref="NextAct"/>)에 들지 않는다.</summary>
+    public RoadDef? Road { get; init; }
     /// <summary>문 보상 가중·1번 방 보상·금화 배율(v0.7, 6.18).</summary>
     public StageRewardsDef Rewards { get; init; } = new();
     /// <summary>
@@ -56,6 +58,8 @@ public sealed record RoomMapPoolDef
     public IReadOnlyList<DefRef<MapDef>> Elite { get; init; } = [];
     /// <summary>보스 방 맵 하나. <c>slice</c> 판(단계 1)은 없다.</summary>
     public DefRef<MapDef>? Boss { get; init; }
+    /// <summary>길 스테이지의 맵 하나(<see cref="StageDef.Road"/>).</summary>
+    public DefRef<MapDef>? Passage { get; init; }
 }
 
 /// <summary>문 보상(v0.7, 6.12·6.18).</summary>

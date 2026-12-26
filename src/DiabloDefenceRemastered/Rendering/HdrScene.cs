@@ -47,6 +47,18 @@ public sealed class HdrScene : IDisposable
         Pass(batch, _copy!, world, null);
     }
 
+    /// <summary>선형 월드 한 조각의 사본. 표시 색 변환과 같은 대상을 쓰므로 바로 다음 그리기에서만 읽는다. 끝나면 <paramref name="world"/> 가 걸려 있다.</summary>
+    public Texture2D Snapshot(SpriteBatch batch, RenderTarget2D world, Rectangle area)
+    {
+        Ensure(batch.GraphicsDevice, world.Width, world.Height);
+        batch.GraphicsDevice.SetRenderTarget(_copy);
+        batch.Begin(SpriteSortMode.Deferred, BlendState.Opaque, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone);
+        batch.Draw(world, area, area, Color.White);
+        batch.End();
+        batch.GraphicsDevice.SetRenderTarget(world);
+        return _copy!;
+    }
+
     public Effect LightEffect(RenderTarget2D world)
     {
         _scene.CurrentTechnique = _scene.Techniques["Light"];

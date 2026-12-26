@@ -858,7 +858,7 @@ public sealed class PreviewScene : IScene, IDisposable
     {
         var targets = new HashSet<string>(StringComparer.Ordinal);
         foreach (var s in defs.Stages.All) if (s.NextAct is { } n) targets.Add(n.Id);
-        foreach (var s in defs.Stages.All) if (!targets.Contains(s.Id)) return s;
+        foreach (var s in defs.Stages.All) if (s.Road is null && !targets.Contains(s.Id)) return s;
         return defs.Stages.Count > 0 ? defs.Stages[0] : null;
     }
 
@@ -1661,14 +1661,6 @@ public sealed class PreviewScene : IScene, IDisposable
         foreach (var m in w.Defs.Merchants.All)
             if (w.Arena is { } ground && m.Sprite?.Def is { } look && w.Map!.AnchorsTile.TryGetValue($"npc_{m.Id}", out var stand) && w.Map.AnchorsTile.TryGetValue($"npc_{m.Id}_to", out var toward))
                 _renderer!.Residents.Add(new(look, ground.Iso.ToWorld(stand), Vector2.Normalize(ground.Iso.ToWorld(toward) - ground.Iso.ToWorld(stand))));
-        SetupPilgrims(w);
-        // 맵 자리 bar_n 과 bar_n_to 를 잇는 선이 싸우는 동안 막히는 길목이다. 1·2 는 쉼터의 앞뒤, 3·4 는 사당의 앞뒤
-        for (var i = 1; w.Map!.AnchorsTile.TryGetValue($"bar_{i}", out var a) && w.Map.AnchorsTile.TryGetValue($"bar_{i}_to", out var b); i++) _gates.Add(new BrierGate(a, b, 40 + i));
-        if (_pilgrims.Count > 0)
-        {
-            w.Hero.Weapons[0] = new WeaponSlot { Def = w.Defs.Weapons.Get("firebolt"), Level = 1 };
-            _renderer!.RoomGates.AddRange(_gates);
-        }
         _renderer!.StarsLit = (_app.Options.Run.Level ?? 1) - 1;   // --level n: 섬에서 별자리 n − 1 개가 켜진 모습
         TickWalk(w);
     }
@@ -1678,9 +1670,7 @@ public sealed class PreviewScene : IScene, IDisposable
         w.Tick = (int)_now;
         _begin.Tick(w);
         var way = Vector2.Zero;
-        var dodge = false;
-        if (FightPilgrims(w, ref way, ref dodge)) { }
-        else if (_now >= WalkPause && _walkLeg + 1 < _walkPath.Length)
+        if (_now >= WalkPause && _walkLeg + 1 < _walkPath.Length)
         {
             way = _walkPath[_walkLeg + 1] - w.Hero.Pos;
             if (way.Length() < 3f)
@@ -1690,312 +1680,13 @@ public sealed class PreviewScene : IScene, IDisposable
                 if (_walkLeg + 1 == _walkPath.Length) _app.Log.Info($"WALK done tick={_now}");
             }
         }
-        if (!dodge && Sidestep(w) is var aside && aside != Vector2.Zero) way = aside;
-        // 싸우는 동안에는 가장 가까운 순례자를 보고 선다.
-        var foe = way != Vector2.Zero ? null : _fightAt >= 0 ? w.Tick - _fightAt > 46 || _strike is not null ? Foe(w) : null : _strike;
-        if (foe is not null) w.Hero.Facing = MathX.NormalizeOr(foe.Pos - w.Hero.Pos, w.Hero.Facing);
-        var shoot = foe is not null && (_fightAt < 0 ? w.Tick - _strikeAt > 40 : w.Tick - _fightAt > 90) && Lure(w) is null && w.Nav!.ProjectileLineClear(w.Hero.Pos, foe.Pos);
-        w.Command = way == Vector2.Zero ? new PlayerCommand(Vector2.Zero, shoot ? CommandButtons.Spell1 : CommandButtons.None)
-                                        : new PlayerCommand(Vector2.Normalize(way), dodge ? CommandButtons.Blink : CommandButtons.None);
+        w.Command = new PlayerCommand(way == Vector2.Zero ? way : Vector2.Normalize(way), CommandButtons.None);
         w.Hero.Mana = w.Hero.Stats[StatKey.MaxMana];
         _mobility.Tick(w);
-        if (_pilgrims.Count > 0) _spells.Tick(w);
         Core.Sim.Movement.LocomotionSystem.MoveHero(w.Hero);
         HeroBlink.FinishMovement(w);
-        TickPilgrims(w);
-        _boltProjectiles.Tick(w);
-        HitPilgrims(w);
-        w.Damage.Requests.Clear();
         _renderer!.Fx.Consume(w.Presentation, w.Tick);
         w.Presentation.Clear();
-    }
-
-    /// <summary>숲길의 순례자 하나. 주인공의 볼트에 맞으면 비틀거리다 쓰러진다. 주인공을 다치게 하지는 않는다.</summary>
-    private sealed class Pilgrim
-    {
-        public required SpriteSetDef Set;
-        public required string Look;
-        public required bool Prays;
-        public required int Group;
-        public Vector2 Pos, Facing, Mark;
-        public string Pose = "";
-        /// <summary>지금 동작을 시작한 틱과 알아챌 틱(−1 = 아직), 다시 볼트를 쏠 수 있는 틱.</summary>
-        public int Since, Wake = -1, NextCast;
-        /// <summary>더 버티는 볼트 수.</summary>
-        public int Life;
-        public int Resident;
-    }
-
-    private readonly List<Pilgrim> _pilgrims = [];
-    private readonly List<BrierGate> _gates = [];
-    private readonly WeaponsSystem _spells = new();
-    /// <summary>싸우는 구간(1 = 쉼터, 2 = 사당)과 싸움이 시작된 틱, 마지막 순례자가 쓰러진 틱(−1 = 아직).</summary>
-    private int _fight = 1, _fightAt = -1, _clearedAt = -1;
-    /// <summary>주인공이 먼저 쏠 순례자(null = 먼저 쏘지 않는다)와 겨누기 시작한 틱.</summary>
-    private Pilgrim? _strike;
-    private int _strikeAt;
-    /// <summary>나가는 길목이 막히기 시작하는 거리와 때리는 거리(땅 기준 px, 한 칸이 45px).</summary>
-    private const float GateSprings = 112f, PilgrimReach = 88f;
-    /// <summary>볼트를 쏘는 거리(땅 기준 px)와 다시 쏘기까지의 시간(틱). 볼트가 발 앞 75px 의 촉수 끝에서 떠나므로 그보다 멀어야 쏜다.</summary>
-    private const float PilgrimCastNear = 124f, PilgrimCastFar = 260f;
-    private const int PilgrimCastRest = 420;
-
-    /// <summary>맵 자리 <c>pilgrim_n</c> 에 순례자를 세운다. <c>pilgrim_n_to</c>(비석이나 제단)를 보고 있다. 1~3 은 쉼터, 4~7 은 사당이고 4·5 는 엎드려 빈다.</summary>
-    private void SetupPilgrims(World w)
-    {
-        string[] looks = ["lantern", "staff", "bearer"];
-        for (var i = 1; w.Arena is { } ground && w.Map!.AnchorsTile.TryGetValue($"pilgrim_{i}", out var stand) && w.Map.AnchorsTile.TryGetValue($"pilgrim_{i}_to", out var toward); i++)
-        {
-            var look = "set_pilgrim_" + looks[(i - 1) % looks.Length];
-            if (!w.Defs.SpriteSets.TryGet(look, out var set)) continue;
-            Art.EnsureSet(set);   // 순례자를 쓰는 적 정의가 아직 없어 미리 읽기 목록에 없다
-            var pos = ground.Iso.ToWorld(stand);
-            _pilgrims.Add(new Pilgrim { Set = set, Look = looks[(i - 1) % looks.Length], Prays = i is 4 or 5, Group = i <= 3 ? 1 : 2, Pos = pos, Facing = Vector2.Normalize(ground.Iso.ToWorld(toward) - pos), Pose = i is 4 or 5 ? "pray" : "gaze", Life = looks[(i - 1) % looks.Length] == "bearer" ? 3 : 2, Since = -37 * i, Resident = _renderer!.Residents.Count });
-            _renderer.Residents.Add(new(set, pos, _pilgrims[^1].Facing));
-        }
-    }
-
-    private Pilgrim? Foe(World w) => _pilgrims.Where(p => p.Group == _fight && p.Wake >= 0 && p.Life > 0 && p.Pose is not ("pray" or "rise")).MinBy(p => Ground(p.Pos - w.Hero.Pos));
-
-    /// <summary>
-    /// 순례자가 있는 두 구간(쉼터, 사당)의 싸움. 주인공이 나가는 길목에 다가서거나 먼저 주문을 쏘면 앞뒤 길목이 막히고, 그 구간의 순례자가 모두 돌아본다. 모두 쓰러지면 열린다.
-    /// 두 경우를 다 보이려고 쉼터에서는 그냥 지나가려 하고, 사당에서는 맵 자리 <c>fight_2</c> 에 멈춰 먼저 쏜다. 막힌 길목 앞에서는 <c>fight_n</c> 쪽으로 조금 돌아와 볼트를 쏘고, 촉수가 닿기 직전에 굴러 피한다. 길이 열릴 때까지 참을 돌려준다.
-    /// </summary>
-    private bool FightPilgrims(World w, ref Vector2 way, ref bool dodge)
-    {
-        if (w.Arena is not { } ground || !w.Map!.AnchorsTile.TryGetValue($"fight_{_fight}", out var spot) || !_pilgrims.Any(p => p.Group == _fight)) return false;
-        var now = w.Tick * World.Dt;
-        var ahead = Gates().Last();
-        var (left, right) = (ground.Iso.ToWorld(ahead.From), ground.Iso.ToWorld(ahead.To));
-        if (_fightAt < 0)
-        {
-            var leaving = MathX.DistanceSqToSegment(Flat(w.Hero.Pos), Flat(left), Flat(right)) < GateSprings * GateSprings;
-            if (_fight == 2 && _strike is null && Ground(ground.Iso.ToWorld(spot) - w.Hero.Pos) < 60f)
-                (_strike, _strikeAt) = (_pilgrims.Where(p => p.Group == _fight && !p.Prays && w.Nav!.ProjectileLineClear(w.Hero.Pos, p.Pos)).MinBy(p => Ground(p.Pos - w.Hero.Pos)), w.Tick);
-            var shot = false;
-            foreach (var p in w.Projectiles.Items) shot |= !p.Removed && p.Faction == Faction.Hero;
-            if (!leaving && !shot) return _strike is not null;
-            (_fightAt, _clearedAt, _lashed) = (w.Tick, -1, false);
-            foreach (var gate in Gates()) gate.Close(now);
-            // 흙이 들썩이는 소리를 듣고 돌아보는 만큼 늦다. 가까운 순례자부터 조금씩 어긋난다.
-            var order = 0;
-            foreach (var p in _pilgrims.Where(p => p.Group == _fight && p.Wake < 0).OrderBy(p => Ground(w.Hero.Pos - p.Pos)))
-                p.Wake = w.Tick + 20 + 13 * order++;
-            _app.Log.Info($"GATE close fight={_fight} tick={w.Tick}");
-        }
-        var center = Vector2.Lerp((left + right) * 0.5f, ground.Iso.ToWorld(spot), _strike is null ? 0.45f : 1f);
-        if (_pilgrims.All(p => p.Group != _fight || p.Life <= 0))
-        {
-            if (_clearedAt < 0) _clearedAt = w.Tick;
-            var since = w.Tick - _clearedAt;
-            if (since == 50)
-            {
-                foreach (var gate in Gates()) gate.Open(now);
-                _app.Log.Info($"GATE open fight={_fight} tick={w.Tick}");
-            }
-            if (since < 50 + (int)(BrierGate.OpenTime * 0.8f / World.Dt)) return true;
-            _fight++;
-            _fightAt = -1;
-            _strike = null;
-            // 싸우는 동안 지나온 자리는 건너뛰고 가장 가까운 길 자리부터 다시 걷는다.
-            for (var i = _walkLeg + 1; i < _walkPath.Length && i <= _walkLeg + 5; i++)
-                if (Ground(_walkPath[i] - w.Hero.Pos) < Ground(_walkPath[_walkLeg + 1] - w.Hero.Pos)) _walkLeg = i - 1;
-            return false;
-        }
-        // 24장 가운데 14번째 장에 촉수가 다 뻗는다. 11번째 장에 구르기 시작하면 아슬아슬하게 벗어난다.
-        if (_pilgrims.Any(p => p.Pose == "attack" && w.Tick - p.Since == PoseTicks(w, p) * 10 / 24))
-        {
-            HeroBlink.Fill(w);
-            dodge = true;
-            // 싸우는 자리를 멀리 벗어나지 않으면서 순례자들에게서 가장 떨어지는 쪽
-            var best = float.MinValue;
-            for (var i = 0; i < 16; i++)
-            {
-                var dir = Vector2.Normalize(new Vector2(MathF.Cos(i * MathF.Tau / 16f), MathF.Sin(i * MathF.Tau / 16f) * 0.5f));
-                var to = HeroBlink.Destination(w, w.Hero.Pos, dir, w.Defs.Rules.Hero!.Blink!);
-                var near = _pilgrims.Where(p => p.Life > 0 && p.Group == _fight).Min(p => Ground(p.Pos - to));
-                var score = MathF.Min(near, 150f) - 1.6f * MathF.Max(0f, Ground(to - center) - 70f) + 0.4f * Ground(to - w.Hero.Pos);
-                if (score > best) (best, way) = (score, dir);
-            }
-            return true;
-        }
-        // 솟는 뿌리 앞에 멈춰 섰다가 돌아선다.
-        if (w.Tick - _fightAt < 90) return true;
-        if (Lure(w) is { } last)
-        {
-            // 뻗는 촉수가 몸에 가리지 않게 옆에서 다가간다. 높이가 다르면 멀찍이서 맞춘 뒤 들어간다.
-            var off = w.Hero.Pos - last.Pos;
-            var stand = last.Pos + new Vector2(MathF.CopySign(Math.Clamp(MathF.Abs(off.Y) * 4f, PilgrimReach - 10f, 140f), off.X), 0f);
-            if (last.Pose is "walk" or "idle" && (stand - w.Hero.Pos).Length() > 4f) way = stand - w.Hero.Pos;
-            return true;
-        }
-        if (Ground(center - w.Hero.Pos) > 48f && w.Tick - _fightAt < 60 * 8 && !_pilgrims.Any(p => p.Life > 0 && Ground(p.Pos - w.Hero.Pos) < 90f) && w.Hero.SpellCast <= 0f && _arrived != _fight)
-            way = center - w.Hero.Pos;
-        else _arrived = _fight;
-        return true;
-
-        IEnumerable<BrierGate> Gates() => _gates.Skip(2 * (_fight - 1)).Take(2);
-    }
-
-    private int _arrived;
-
-    /// <summary>이 구간에서 촉수가 한 번이라도 다 뻗었는가.</summary>
-    private bool _lashed;
-
-    /// <summary>아직 아무도 후려치지 않았는데 하나만 남았으면 그 순례자. 쏘지 않고 촉수가 닿는 데까지 다가가 후려치게 한다.</summary>
-    private Pilgrim? Lure(World w) => _fightAt >= 0 && !_lashed && w.Tick - _fightAt < 60 * 20 && _pilgrims.Count(p => p.Group == _fight && p.Life > 0) == 1 ? _pilgrims.Find(p => p.Group == _fight && p.Life > 0) : null;
-
-    /// <summary>주인공의 볼트가 순례자에게 닿으면 사라지고, 닫힌 울타리에 닿은 볼트도 사라진다.</summary>
-    private void HitPilgrims(World w)
-    {
-        for (var i = 0; i < w.Projectiles.Count; i++)
-        {
-            var p = w.Projectiles[i];
-            if (p.Removed) continue;
-            var struck = p.Faction != Faction.Hero ? null : _pilgrims.Where(q => q.Life > 0 && MathX.DistanceSqToSegment(Flat(q.Pos), Flat(p.PrevPos), Flat(p.Pos)) < 18f * 18f).MinBy(q => Ground(q.Pos - p.PrevPos));
-            var fence = struck is null && _gates.Exists(g => g.Blocks && w.Arena is { } ground && Crosses(p.PrevPos, p.Pos, ground.Iso.ToWorld(g.From), ground.Iso.ToWorld(g.To)));
-            if (struck is null && !fence) continue;
-            var dir = MathX.NormalizeOr(p.Vel, Vector2.UnitX);
-            if (p.Def.HitEffect is { } fx) Core.Sim.Combat.CombatFx.Effect(w, fx, struck?.Pos ?? p.Pos, 0f, dir, p);
-            w.Projectiles.RemoveAt(i);
-            if (struck is null) continue;
-            struck.Life--;
-            if (struck.Wake < 0) struck.Wake = w.Tick;
-            // 후려치기 시작한 몸은 볼트 한 발에 멈추지 않고, 엎드린 몸은 맞아도 일어나던 동작을 잇는다.
-            if (struck.Life > 0 && struck.Pose is "pray" or "rise") continue;
-            if (struck.Life > 0 && struck.Pose == "attack" && w.Tick - struck.Since > PoseTicks(w, struck) * 6 / 24) continue;
-            struck.Facing = FacingMath.FromColumn(FacingMath.ToColumn(-dir, 8), 8);
-            (struck.Pose, struck.Since) = (struck.Life > 0 ? "hit" : "die", w.Tick);
-        }
-        w.Projectiles.Compact();
-    }
-
-    private static bool Crosses(Vector2 a, Vector2 b, Vector2 c, Vector2 d)
-    {
-        static float Side(Vector2 o, Vector2 u, Vector2 v) => (u.X - o.X) * (v.Y - o.Y) - (u.Y - o.Y) * (v.X - o.X);
-        return Side(a, b, c) * Side(a, b, d) < 0f && Side(c, d, a) * Side(c, d, b) < 0f;
-    }
-
-    private static Vector2 Flat(Vector2 p) => new(p.X, p.Y * FacingMath.IsoYScale);
-
-    /// <summary>날아오는 볼트의 길에서 옆으로 걸어 비켜선다. 쏜 것을 보고 움직이도록 조금 늦게 반응한다.</summary>
-    private static Vector2 Sidestep(World w)
-    {
-        foreach (var p in w.Projectiles.Items)
-        {
-            if (p.Removed || p.Faction != Faction.Enemy || p.Age < 0.2f) continue;
-            var dir = Vector2.Normalize(p.Vel);
-            var to = w.Hero.Pos - p.Pos;
-            var ahead = Vector2.Dot(to, dir);
-            var off = to - dir * ahead;
-            if (ahead < -8f || off.Length() > 26f) continue;
-            return off.LengthSquared() > 1f ? off : new Vector2(-dir.Y, dir.X);
-        }
-        return Vector2.Zero;
-    }
-
-    private static float Ground(Vector2 d) => Flat(d).Length();
-
-    private static float PoseTime(string pose) => pose switch { "gaze" or "pray" or "idle" => 0.16f, "walk" => 0.06f, "die" => 0.08f, "hit" => 0.06f, _ => 0.0667f };
-
-    private static SpriteDef? PoseSprite(World w, Pilgrim p) => w.Defs.Sprites.TryGet($"pilgrim_{p.Look}_{p.Pose}", out var s) ? s : null;
-
-    private static int PoseTicks(World w, Pilgrim p) => (int)MathF.Ceiling((PoseSprite(w, p)?.Frames ?? 1) * PoseTime(p.Pose) / World.Dt);
-
-    /// <summary>
-    /// 주인공이 곁을 지나가도 비석을 보거나 빌기만 한다. 길목이 막히면 그 구간의 순례자가 모두 고개를 들고 돌아서서 걸어온다. 멀면 파이어 볼트나 아이스 볼트를 쏘고 가까우면 소매의 촉수로 후려친다.
-    /// 한 번에 하나만 덤비고, 볼트는 차림마다 하나씩만 안다(지팡이 노인 = 얼음, 짐꾼과 앞장 = 불).
-    /// </summary>
-    private void TickPilgrims(World w)
-    {
-        _renderer!.HeldBolts.Clear();
-        foreach (var p in _pilgrims)
-        {
-            var to = w.Hero.Pos - p.Pos;
-            var far = Ground(to);
-            var time = w.Tick - p.Since;
-            void Begin(string pose) => (p.Pose, p.Since) = (pose, w.Tick);
-            switch (p.Pose)
-            {
-                case "gaze" or "pray":
-                    if (p.Wake >= 0 && w.Tick >= p.Wake) Begin(p.Prays ? "rise" : "notice");
-                    break;
-                case "die":
-                    break;
-                case "hit":
-                    if (time >= PoseTicks(w, p)) Begin("walk");
-                    break;
-                case "notice" or "rise":
-                    if (time >= 16 && time % 8 == 0) Turn(p, to);
-                    if (time >= PoseTicks(w, p)) Begin("walk");
-                    break;
-                case "walk":
-                    if (time % 8 == 0) Turn(p, to);
-                    var crowded = _pilgrims.Any(q => q != p && q.Wake >= 0 && q.Life > 0 && Ground(q.Pos - p.Pos) < 44f && Ground(w.Hero.Pos - q.Pos) < far);
-                    var turn = !_pilgrims.Any(q => q != p && q.Pose is "attack" or "cast");
-                    if (far <= PilgrimReach && turn) Begin("attack");
-                    else if (turn && far is >= PilgrimCastNear and <= PilgrimCastFar && w.Tick >= p.NextCast && w.Nav!.ProjectileLineClear(p.Pos, w.Hero.Pos)) Begin("cast");
-                    else if (crowded || far <= (turn ? PilgrimReach : 124f)) Begin("idle");
-                    else
-                    {
-                        var step = to / far * (p.Set.BaseSpeed * World.Dt);
-                        if (w.Arena is { } ground && ground.Iso.ToTile(p.Pos + step).Cell is var cell && ground.IsWalkable(cell.X, cell.Y)) p.Pos += step;
-                    }
-                    break;
-                case "attack":
-                    _lashed |= time >= PoseTicks(w, p) * 14 / 24;
-                    if (time >= PoseTicks(w, p)) Begin("idle");
-                    break;
-                case "cast":
-                    Cast(w, p, to, time);
-                    if (time >= PoseTicks(w, p)) Begin("idle");
-                    break;
-                default:
-                    if (time % 8 == 0) Turn(p, to);
-                    if (time >= 50) Begin("walk");
-                    break;
-            }
-            var sprite = PoseSprite(w, p);
-            var loops = p.Pose is "gaze" or "pray" or "idle" or "walk";
-            var at = (int)((w.Tick - p.Since) * World.Dt / PoseTime(p.Pose));
-            var frames = Math.Max(1, sprite?.Frames ?? 1);
-            _renderer!.Residents[p.Resident] = new(p.Set, p.Pos, p.Facing, sprite, 1 + (loops ? at % frames : Math.Min(at, frames - 1)),
-                Glow: (p.Look == "lantern" ? 1f : 0.7f) * (p.Pose == "die" ? Math.Clamp(1f - ((w.Tick - p.Since) * World.Dt - 0.25f) / 0.6f, 0f, 1f) : 1f));
-        }
-    }
-
-    private static void Turn(Pilgrim p, Vector2 to)
-    {
-        var (now, want) = (FacingMath.ToColumn(p.Facing, 8), FacingMath.ToColumn(to, 8));
-        if (now == want) return;
-        p.Facing = FacingMath.FromColumn((now + ((want - now + 8) % 8 <= 4 ? 1 : 7)) % 8, 8);
-    }
-
-    /// <summary>촉수 끝에 볼트를 모았다가 튕기는 장에 그 자리에서 쏜다. 겨눈 쪽은 쏘기 조금 전에 굳는다.</summary>
-    private void Cast(World w, Pilgrim p, Vector2 to, int time)
-    {
-        var cold = p.Look == "staff";
-        var release = (int)MathF.Ceiling(PilgrimBody.CastRelease * PoseTime("cast") / World.Dt);
-        if (time > release) return;
-        if (time < release - 24)
-        {
-            p.Mark = w.Hero.Pos;
-            if (time % 8 == 0) Turn(p, to);
-        }
-        var (tip, height) = PilgrimBody.CastTip(FacingMath.ToColumn(p.Facing, 8), (int)(time * World.Dt / PoseTime("cast")));
-        var from = p.Pos + tip;
-        var aim = MathX.NormalizeOr(p.Mark - from, p.Facing);
-        if (time < release)
-        {
-            const float gather = 0.3f;   // 촉수가 곧추선 뒤
-            var age = time * World.Dt - gather;
-            // 등을 보일 때만 촉수 끝이 몸에 가린다.
-            var depth = p.Facing.Y < -0.3f ? from.Y : MathF.Max(from.Y, p.Pos.Y + 2f);
-            if (age > 0f) _renderer!.HeldBolts.Add(new(from, height, depth, aim, Math.Clamp(age / (release * World.Dt - gather - 0.1f), 0f, 1f), age, cold, (uint)(p.Since * 31 + p.Resident)));
-            return;
-        }
-        p.NextCast = w.Tick + PilgrimCastRest;
-        new Core.Sim.Combat.CombatSpawner(w).SpawnProjectile(new EnemyProjectileSpawn(w.Defs.Projectiles.Get(cold ? "pj_pilgrim_ice" : "pj_pilgrim_fire"), from, aim, 0, default));
     }
 
     private void SetupLanternBuff(World w)

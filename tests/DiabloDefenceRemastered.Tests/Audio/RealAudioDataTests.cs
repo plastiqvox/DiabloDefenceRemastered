@@ -21,7 +21,7 @@ public class RealAudioDataTests
         var sprites = new List<SpriteDef>();
         var sets = new List<SpriteSetDef>();
         // 일반 적·보스 재작화 묶음도 기존 소리를 이어받는다.
-        foreach (var f in new[] { "sprites/monsters.json", "sprites/hero.json", "sprites/monster_remaster.json", "sprites/boss_remaster.json" })
+        foreach (var f in new[] { "sprites/monsters.json", "sprites/hero.json", "sprites/monster_remaster.json", "sprites/boss_remaster.json", "sprites/pilgrim.json" })
         {
             sprites.AddRange(RealData.Kind<SpriteDef>(f, "sprites"));
             sets.AddRange(RealData.Kind<SpriteSetDef>(f, "sprite_sets"));
@@ -128,13 +128,13 @@ public class RealAudioDataTests
             "$.sound_bindings.enemies.blackash", "$.sound_bindings.enemies.rotfeast", "$.sound_bindings.enemies.skeleton_king",
             "$.sound_bindings.hazard_loops.fx_blizzard", "$.sound_bindings.hazard_loops.fx_fire_wall", "$.sound_bindings.hazard_loops.fx_meteor_fire", "$.sound_bindings.hazard_loops.fx_poison_pool",
             "$.sound_bindings.hero.sorcerer",
-            "$.sound_bindings.music.stage_cathedral",
+            "$.sound_bindings.music.stage_cathedral", "$.sound_bindings.music.stage_forest",
             "$.sound_bindings.pickups.elite_chest", "$.sound_bindings.pickups.gem_blue", "$.sound_bindings.pickups.gem_green", "$.sound_bindings.pickups.gem_red",
             "$.sound_bindings.pickups.gold", "$.sound_bindings.pickups.healing_potion",
             "$.sound_bindings.pickups.mana_potion", "$.sound_bindings.pickups.obj_elixir", "$.sound_bindings.pickups.obj_shrine_fascinating", "$.sound_bindings.pickups.obj_tome", "$.sound_bindings.pickups.rejuv_potion",
             "$.sound_bindings.projectiles.pj_ash_arrow", "$.sound_bindings.projectiles.pj_ash_lance", "$.sound_bindings.projectiles.pj_boss_fireball", "$.sound_bindings.projectiles.pj_enemy_arrow",
             "$.sound_bindings.projectiles.pj_fire_arrow",
-            "$.sound_bindings.projectiles.pj_glacial_spike", "$.sound_bindings.projectiles.pj_ice_blast", "$.sound_bindings.projectiles.pj_ice_bolt", "$.sound_bindings.projectiles.pj_larva_spit", "$.sound_bindings.projectiles.pj_rot_glob", "$.sound_bindings.projectiles.pj_rot_shot", "$.sound_bindings.projectiles.pj_royal_rift", "$.sound_bindings.projectiles.pj_royal_ring", "$.sound_bindings.projectiles.pj_royal_slash", "$.sound_bindings.projectiles.pj_sentry_bolt", "$.sound_bindings.projectiles.pj_sk_orb", "$.sound_bindings.projectiles.pj_sk_orb_big",
+            "$.sound_bindings.projectiles.pj_glacial_spike", "$.sound_bindings.projectiles.pj_ice_blast", "$.sound_bindings.projectiles.pj_ice_bolt", "$.sound_bindings.projectiles.pj_larva_spit", "$.sound_bindings.projectiles.pj_pilgrim_fire", "$.sound_bindings.projectiles.pj_pilgrim_ice", "$.sound_bindings.projectiles.pj_rot_glob", "$.sound_bindings.projectiles.pj_rot_shot", "$.sound_bindings.projectiles.pj_royal_rift", "$.sound_bindings.projectiles.pj_royal_ring", "$.sound_bindings.projectiles.pj_royal_slash", "$.sound_bindings.projectiles.pj_sentry_bolt", "$.sound_bindings.projectiles.pj_sk_orb", "$.sound_bindings.projectiles.pj_sk_orb_big",
             "$.sound_bindings.rewards.reward_chest", "$.sound_bindings.rewards.reward_elixir",
             "$.sound_bindings.rewards.reward_peddler", "$.sound_bindings.rewards.reward_tome",
             "$.sound_bindings.weapons.amplify_damage", "$.sound_bindings.weapons.arcane_orbit", "$.sound_bindings.weapons.ball_lightning", "$.sound_bindings.weapons.blessed_hammer", "$.sound_bindings.weapons.blizzard", "$.sound_bindings.weapons.blood_star", "$.sound_bindings.weapons.bone_spear", "$.sound_bindings.weapons.bone_spirit", "$.sound_bindings.weapons.chain_lightning", "$.sound_bindings.weapons.charged_bolt", "$.sound_bindings.weapons.corpse_explosion", "$.sound_bindings.weapons.cyclone_armor", "$.sound_bindings.weapons.decrepify",
@@ -191,6 +191,7 @@ public class RealAudioDataTests
                     or "set_captain_remaster" or "set_skelsd" or "set_archer_remaster" or "set_skelbow"
                     or "set_zombie" or "set_flesh" => "d2/sound/",
                 "set_mourning_bride" => "own/sound/bride_",
+                "set_pilgrim_staff" or "set_pilgrim_bearer" or "set_pilgrim_lantern" => "own/sound/",   // 촉수는 아르켄의 촉수 소리를 높여 쓴다
                 _ => "own/sound/effects/"
             };
             foreach (var r in new[] { u.Attack, u.Hit, u.Death, u.Special }.Where(r => r is not null))
@@ -202,13 +203,14 @@ public class RealAudioDataTests
             Assert.Equal(s.Id switch
             {
                 "snd_grave_dig" => .048f,
-                "snd_swamp_step" or "snd_venom_spray" or "snd_sentry_bolt" => .05f,
+                "snd_swamp_step" or "snd_venom_spray" or "snd_sentry_bolt" or "snd_pilgrim_lash" or "snd_pilgrim_hit" => .05f,
                 "snd_grave_swing" or "snd_potion_land" => .035f,
                 "snd_potion_fall" => .025f,
                 "snd_egg_land" or "snd_egg_hatch" => .12f,
                 "snd_egg_burst" or "snd_larva_spit" => .1f,
-                "snd_larva_bite" or "snd_larva_rear" or "snd_larva_death" => .06f,
+                "snd_larva_bite" or "snd_larva_rear" or "snd_larva_death" or "snd_pilgrim_wake" => .06f,
                 "snd_grave_skull" or "snd_burning_step" or "snd_flippot" => .04f,
+                "snd_pilgrim_swing" or "snd_pilgrim_fire" or "snd_pilgrim_ice" or "snd_pilgrim_death" => .04f,
                 "snd_grave_chain" or "snd_tendril_pulse" or "snd_venom_slosh" or "snd_larva_crawl" or "snd_rally_armor" => .045f,
                 "snd_guard_block" or "snd_zombie_grab" or "snd_ash_impact" or "snd_soul_impact" => .045f,
                 _ => s.Category is "monster_hit" or "weapon_hit" ? .05f : 0f,
@@ -432,7 +434,7 @@ public class RealAudioDataTests
         Assert.Empty(index.Validate());
         var sounds = AudioReach.Sounds(defs, null)
             .Where(s => s.Files.Any(f => f.StartsWith("own/sound/ossuary/", StringComparison.Ordinal))).ToArray();
-        Assert.Equal(23, sounds.Length);
+        Assert.Equal(24, sounds.Length);   // 순례자의 아이스 볼트가 주인공 것과 같은 파일을 쓴다
         Assert.Equal(61, index.Files.Count);
         Assert.All(sounds.SelectMany(s => s.Files), path => Assert.True(index.TryGet(path, out _), path));
         foreach (var f in index.Files)

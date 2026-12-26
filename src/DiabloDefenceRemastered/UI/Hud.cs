@@ -81,8 +81,9 @@ public sealed record HudModel
         IReadOnlyList<RoomStripCell> strip = [];
         if (world.Room is { } room && run is not null)
         {
-            roomLine = RunText.RoomLine(run.Act.Act, room.Plan.Number);
-            strip = Strip(run);
+            // 길 스테이지에는 셀 방이 없다.
+            roomLine = world.Road is null ? RunText.RoomLine(run.Act.Act, room.Plan.Number) : RunText.ActName(run.Act.Act);
+            if (world.Road is null) strip = Strip(run);
         }
 
         return new HudModel

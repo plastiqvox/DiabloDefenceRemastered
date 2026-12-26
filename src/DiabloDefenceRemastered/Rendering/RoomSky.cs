@@ -16,6 +16,43 @@ public sealed class RoomSky
     /// <summary>화로의 불길: 숯 자리(Tx, Ty, 높이)와 크기(왕묘 화로 = 1). 빛은 <see cref="Lamps"/> 에 따로 둔다.</summary>
     public readonly record struct Fire(XnaVector3 At, float Size);
 
+    /// <summary>방에 함께 구워진 관 뚜껑 하나: 누운 자리와 머리 쪽, 게임에서 놓일 때의 머리 쪽(Tx, Ty). <see cref="LooseLid"/> 가 떼어 따로 움직인다.</summary>
+    public sealed record LidMark(XnaVector3 At, Vector2 Head, Vector2 Rest);
+
+    /// <summary>
+    /// 고인 물의 그림(<c>water.png</c>). R = 깊이(128 이 물가이고 한 단계가 <see cref="Step"/> 칸), G = 물낯에 비치는 둘레의 밝기(하늘 = 1),
+    /// B = 비치는 것까지의 거리(<see cref="Afar"/> 칸 = 1). 한 점은 바닥에서 <see cref="Texel"/> 칸.
+    /// 웅덩이마다 왼쪽 위 자리(Tx, Ty)와 그림에서 잘라 쓸 네모를 둔다. <see cref="StillWater"/> 가 그린다.
+    /// </summary>
+    public sealed class WaterSheet
+    {
+        private readonly byte[] _level;
+        public Texture2D Map { get; }
+        public float Texel { get; }
+        public float Step { get; }
+        public float Afar { get; }
+        public IReadOnlyList<(Vector2 At, Microsoft.Xna.Framework.Rectangle Cut)> Pools { get; }
+
+        internal WaterSheet(Texture2D map, JsonElement note)
+        {
+            Map = map;
+            Texel = note.GetProperty("texel").GetSingle();
+            Step = note.GetProperty("depth").GetSingle();
+            Afar = note.GetProperty("afar").GetSingle();
+            Pools = [.. note.GetProperty("pools").EnumerateArray().Select(p =>
+            {
+                var (at, cut) = (p.GetProperty("at"), p.GetProperty("cut"));
+                return (new Vector2(at[0].GetSingle(), at[1].GetSingle()), new Microsoft.Xna.Framework.Rectangle(cut[0].GetInt32(), cut[1].GetInt32(), cut[2].GetInt32(), cut[3].GetInt32()));
+            })];
+            var px = new Microsoft.Xna.Framework.Color[map.Width * map.Height];
+            map.GetData(px);
+            _level = Array.ConvertAll(px, c => c.R);
+        }
+
+        /// <summary>그림의 한 점의 깊이(칸). 음수는 물보다 높은 땅.</summary>
+        public float DepthAt(int x, int y) => (_level[Math.Clamp(y, 0, Map.Height - 1) * Map.Width + Math.Clamp(x, 0, Map.Width - 1)] - 128) * Step;
+    }
+
     /// <summary>달이 있는 쪽(Tx, Ty, 위).</summary>
     public required XnaVector3 Moon { get; init; }
     public required XnaVector3 MoonColor { get; init; }
@@ -33,6 +70,8 @@ public sealed class RoomSky
     public StarSea? Stars { get; init; }
     public IReadOnlyList<Lamp> Lamps { get; init; } = [];
     public IReadOnlyList<Fire> Fires { get; init; } = [];
+    public LidMark? Lid { get; init; }
+    public WaterSheet? Water { get; init; }
     /// <summary>높이 지도가 담는 가장 높은 곳(하위 칸). 층이 진 배경은 납골당 벽보다 높다.</summary>
     public float Top { get; init; } = RoomHeightMap.MaxZ;
 
@@ -66,6 +105,11 @@ public sealed class RoomSky
             Mask = texture(mask) ?? throw new FileNotFoundException($"달빛 그림이 없다: {mask}"), Span = Num("span"), Air = Num("air"),
             Sink = r.TryGetProperty("sink", out var sink) ? sink.GetSingle() : 1f,
             Stars = r.TryGetProperty("stars", out var s) && s.GetBoolean() && texture(StarSea.Galaxy) is { } galaxy && texture(StarSea.Signs) is { } signs ? new StarSea(galaxy, signs) : null,
+            Lid = r.TryGetProperty("lid", out var lid)
+                ? new LidMark(new(lid.GetProperty("at")[0].GetSingle(), lid.GetProperty("at")[1].GetSingle(), lid.GetProperty("at")[2].GetSingle()),
+                    new(lid.GetProperty("head")[0].GetSingle(), lid.GetProperty("head")[1].GetSingle()), new(lid.GetProperty("rest")[0].GetSingle(), lid.GetProperty("rest")[1].GetSingle()))
+                : null,
+            Water = r.TryGetProperty("water", out var water) && texture(water.GetProperty("map").GetString()!) is { } depth ? new WaterSheet(depth, water) : null,
             Lamps = lamps,
             Fires = fires,
             Top = r.TryGetProperty("top", out var top) ? top.GetSingle() : RoomHeightMap.MaxZ,
