@@ -131,6 +131,12 @@ public static class AssetScale
     /// <summary>메타·<c>arena.json</c> 이 가질 수 있는 배율인가(1·2·4).</summary>
     public static bool IsSupported(int scale) => scale is 1 or 2 or 4;
 
+    /// <summary>
+    /// 압축 그림(<see cref="BlockImage"/>) 시트의 배율. 압축된 채로 올리므로 렌더 배율에 맞춰 줄여 읽지 못한다.
+    /// 3배 압축 그림은 2배 PNG 보다도 메모리를 적게 쓰고 4K 화면에서도 뭉개지지 않는다.
+    /// </summary>
+    public const int Block = 3;
+
     /// <summary>그림 배율 <paramref name="artScale"/>(manifest 최대 배율) 안에 이 <paramref name="scale"/> 의 그림을 넣을 수 있는가.</summary>
     public static bool FitsArtScale(int scale, int artScale) =>
         IsSupported(scale) && IsSupported(artScale) && artScale % scale == 0;

@@ -3260,6 +3260,7 @@ public sealed class ShopState
   - 죽은 척하는 몸(`ZombieMaul.Feigning`)은 공포에 달아나지 않고, 포위 순서와 궁수의 퇴로 견제에서 전열로 치지 않는다.
   - 조각·동작 모형·최종 장은 `G:/Workspace/art-previews/DiabloDefenceRemastered/zombie-maul-1225/`에 있다. 포장은 `tools/UnitScalePack/README.md`의 "좀비의 공격"을 본다.
 - **압축 그림 `.bc3`**(`BlockImage`): 그래픽 카드가 압축된 채로 읽는 DXT5 블록(알파를 미리 곱함)을 바이트 자리별로 모아 Brotli로 묶은 파일이다. 시트 정의의 파일 이름이 `.bc3`이면 `TextureStore`가 풀어서 `SurfaceFormat.Dxt5`로 올린다. 모르덴 시트는 그래픽 메모리가 617MB에서 157MB로, 저장소 파일이 275MB에서 53MB로 줄었다. 이셀라 시트는 아홉 쪽에 45MB다. 폭과 높이가 4의 배수여야 하고, 어두운 영역의 색 단계가 조금 거칠어지므로 새 시트에 쓸 때는 게임 화면에서 PNG 판과 견준다.
+  - 스프라이트 정의(`Data/sprites`)의 시트도 `.bc3`일 수 있다. 메타(`SpriteMeta`)의 배율은 반드시 3(`AssetScale.Block`)이고, `LoadScale` 설정으로 줄이지 않는다. `ArtAssetValidator`가 배율과 쪽 크기를 검사한다.
 - 예전 이셀라 도약 사격의 기본 원화는 4자세 × 8방향이다(지금은 쓰지 않는다). `tools/PackBossMoves.ps1`에 `G:/Workspace/art-previews/DiabloDefenceRemastered/boss-six-1797663855038/`를 `-Source`, `src/DiabloDefenceRemastered/OwnAssets/bosses/boss_moves.png`를 `-Output`으로 전달한다. 384px 칸의 발 기준점은 (192, 330)이다.
 - `tools/PackOssuaryMotion.ps1 -Source G:/Workspace/art-previews/DiabloDefenceRemastered/motion-six-1797676100109`로 중간 자세 47개를 8방향으로 묶어 `OwnAssets/monsters/ossuary_motion.png`에 저장한다. 2배 그림을 19열로 배치하며 칸 크기는 208×204, 발 기준점은 (104, 170)이다. `OssuaryMotion.First`부터 이 시트를 사용한다.
 - 기존 공격·기절 시간에 맞춰 구울 벽 충돌과 기상은 12장, 공중 도약은 5장, 해골 궁수 단검은 10장으로 재생한다. 불타는 해골은 사망 마지막 장과 이후 시체에 같은 방향별 위치 보정을 적용한다.

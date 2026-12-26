@@ -40,6 +40,15 @@ public static class BlockImage
         return (Planes(planes, gather: false), width, height);
     }
 
+    /// <summary>파일의 폭·높이(머리만 읽는다).</summary>
+    public static Int2 ReadSize(string path)
+    {
+        using var file = File.OpenRead(path);
+        Span<byte> head = stackalloc byte[Header];
+        if (file.ReadAtLeast(head, Header, throwOnEndOfStream: false) < Header || BinaryPrimitives.ReadUInt32LittleEndian(head) != Magic) throw new InvalidDataException("압축 그림 표식이 없다");
+        return new Int2(BinaryPrimitives.ReadInt32LittleEndian(head[4..]), BinaryPrimitives.ReadInt32LittleEndian(head[8..]));
+    }
+
     private static byte[] Planes(byte[] data, bool gather)
     {
         var result = new byte[data.Length];

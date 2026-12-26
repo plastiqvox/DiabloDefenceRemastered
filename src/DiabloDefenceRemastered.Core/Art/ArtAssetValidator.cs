@@ -7,7 +7,7 @@ namespace DiabloDefenceRemastered.Core.Art;
 /// 형식 판이 다르면(낡음 — 시작 검사 ①, WP7 이 따로 막는다) 아무것도 하지 않는다. 판이 같을 때만 어긋남을 오류로 낸다(1.3 "코드 회귀와 다시 가져오기를 섞지 않는다").
 /// <list type="bullet">
 /// <item>atlas: 메타(<c>&lt;이름&gt;.json</c>)가 있고 <see cref="SpriteMeta.Validate"/> 통과, 그림 배율이 s 에 맞음(<see cref="AssetScale.FitsArtScale"/>),
-/// 정의의 <c>action</c> 이 있고 칸 ÷ 메타 <c>scale</c> = 정의 <c>frame</c>·방향·프레임 = 정의, 페이지마다 그 그림을 쓰는 묶음의 모든 변종 PNG IHDR = 메타 페이지.</item>
+/// 정의의 <c>action</c> 이 있고 칸 ÷ 메타 <c>scale</c> = 정의 <c>frame</c>·방향·프레임 = 정의, 페이지마다 그 그림을 쓰는 묶음의 모든 변종 그림 크기 = 메타 페이지. 압축 그림(<see cref="BlockImage"/>)은 배율이 <see cref="AssetScale.Block"/>.</item>
 /// <item>grid: PNG IHDR = <c>sheet</c> × manifest 의 그 파일 <c>scale</c>.</item>
 /// <item>맵: <c>arena.json</c> 이 <see cref="ArenaArt.Validate"/>(<c>layout_hash</c> = 저장소 배치) 통과, 배율이 s 에 맞음, 기둥 아틀라스 메타 통과. 거울판(<c>mirror: true</c>)이면 <c>&lt;art&gt;@m</c> 도.</item>
 /// </list>
@@ -87,7 +87,7 @@ public sealed class ArtAssetValidator(string assetRoot) : IDataValidator
         var metaRel = SpriteMeta.MetaFile(sprite.File);
         if (!metas.TryGetValue(metaRel, out var meta))
         {
-            meta = ReadMeta(metaRel, s, ctx);
+            meta = ReadMeta(metaRel, s, ctx, BlockImage.Matches(sprite.File));
             metas[metaRel] = meta;
         }
         if (meta is null) return;
@@ -115,7 +115,7 @@ public sealed class ArtAssetValidator(string assetRoot) : IDataValidator
             }
     }
 
-    private SpriteMeta? ReadMeta(string metaRel, int s, ValidationContext ctx)
+    private SpriteMeta? ReadMeta(string metaRel, int s, ValidationContext ctx, bool block = false)
     {
         var path = Path.Combine(AssetRoot, metaRel);
         if (!File.Exists(path)) { ctx.Add(metaRel, "$", "아틀라스 메타가 없다"); return null; }
@@ -127,8 +127,8 @@ public sealed class ArtAssetValidator(string assetRoot) : IDataValidator
             return null;
         }
         foreach (var error in meta.Validate()) ctx.Add(metaRel, "$", error);
-        if (!AssetScale.FitsArtScale(meta.Scale, s))
-            ctx.Add(metaRel, "$", $"그림 배율 scale {meta.Scale} 는 그림 배율 s = {s} 로 그릴 수 없다(1·2·4 중 s 를 나누는 배율이어야 — 7.1)");
+        if (block ? meta.Scale != AssetScale.Block : !AssetScale.FitsArtScale(meta.Scale, s))
+            ctx.Add(metaRel, "$", $"그림 배율 scale {meta.Scale} 는 그림 배율 s = {s} 로 그릴 수 없다(1·2·4 중 s 를 나누는 배율, 압축 그림은 {AssetScale.Block} — 7.1)");
         return meta;
     }
 
@@ -184,12 +184,12 @@ public sealed class ArtAssetValidator(string assetRoot) : IDataValidator
         var path = Path.Combine(AssetRoot, rel);
         if (!File.Exists(path)) { ctx.Add(rel, "$", "그림 파일이 없다"); return; }
         Int2 size;
-        try { size = PngHeader.Read(path); }
+        try { size = BlockImage.Matches(rel) ? BlockImage.ReadSize(path) : PngHeader.Read(path); }
         catch (Exception e) when (e is IOException or InvalidDataException)
         {
             ctx.Add(rel, "$", e.Message);
             return;
         }
-        if (size != expected) ctx.Add(rel, "$", $"PNG 크기 {size} ≠ 기대 {expected}");
+        if (size != expected) ctx.Add(rel, "$", $"그림 크기 {size} ≠ 기대 {expected}");
     }
 }
