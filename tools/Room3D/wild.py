@@ -360,13 +360,15 @@ def join(obs):
 
 
 def board(pts, z0, z1, rng, width=0.012, grain=1, scale=0.55):
-    ob = apply(bevel(prism(pts, z0, z1), width, 1, 30))
+    ob = prism(pts, z0, z1)
+    if width:
+        ob = apply(bevel(ob, width, 1, 30))
     box_uv(ob, scale, (rng.uniform(0, 1), rng.uniform(0, 1)), grain)
     return ob
 
 
-def coffin_box(rng, rotten=0.0):
-    """관 몸통 → (나무, 못과 띠, 안감)."""
+def coffin_box(rng, rotten=0.0, plain=False):
+    """관 몸통 → (나무, 못과 띠, 안감). plain = 수백 개를 쌓을 때 쓰는, 못과 모서리 다듬기를 뺀 것."""
     outer, inner = coffin_outline(0.0), coffin_outline(-0.052)
     wood, iron = [], []
     h = 0.52
@@ -378,7 +380,9 @@ def coffin_box(rng, rotten=0.0):
                 continue
             z0, z1 = h * r / rows + 0.006, h * (r + 1) / rows - 0.006
             dz = rng.uniform(-0.007, 0.007)
-            o = apply(bevel(prism([a, b, bi, ai], z0, z1 + dz), 0.011, 1, 30))
+            o = prism([a, b, bi, ai], z0, z1 + dz)
+            if not plain:
+                o = apply(bevel(o, 0.011, 1, 30))
             d = (b - a).normalized()
             layer = o.data.uv_layers.new(name='uv')
             su, sv = rng.uniform(0, 1), rng.uniform(0, 1)
@@ -388,7 +392,7 @@ def coffin_box(rng, rotten=0.0):
                     layer.data[li].uv = (c.z * 0.55 + (0.1 if abs(p.normal.z) > 0.7 else 0) + su, (c.x * d.x + c.y * d.y) * 0.55 + sv)
             wood.append(o)
         # 모서리 못
-        for r in range(rows):
+        for r in range(0 if plain else rows):
             z = h * (r + 0.5) / rows
             for t in (0.05, 0.95):
                 p = a.lerp(b, t)
@@ -396,11 +400,11 @@ def coffin_box(rng, rotten=0.0):
                 iron.append(stud((p.x + n.x * 0.002, p.y + n.y * 0.002, z), (n.x, n.y, 0), 0.016))
     for k in range(3):
         x0, x1 = -0.385 + 0.77 * k / 3 + 0.004, -0.385 + 0.77 * (k + 1) / 3 - 0.004
-        wood.append(board(clip_poly(inner, x0, x1), 0.02, 0.055, rng))
+        wood.append(board(clip_poly(inner, x0, x1), 0.02, 0.055, rng, 0 if plain else 0.012))
     # 누웠던 자리의 천: 가운데가 눌려 있다
     v, f, uv = [], [], []
     fold = rng.uniform(0, 50)
-    nx, ny = 10, 22
+    nx, ny = (4, 9) if plain else (10, 22)
     lim = coffin_outline(-0.06)
     for j in range(ny + 1):
         y = -COFFIN / 2 + 0.07 + (COFFIN - 0.14) * j / ny
@@ -418,7 +422,7 @@ def coffin_box(rng, rotten=0.0):
             q = (j * (nx + 1) + i, j * (nx + 1) + i + 1, (j + 1) * (nx + 1) + i + 1, (j + 1) * (nx + 1) + i)
             f.append(q)
             luv += [uv[k] for k in q]
-    return join(wood), join(iron), mesh_obj('lining', v, f, luv)
+    return join(wood), None if plain else join(iron), mesh_obj('lining', v, f, luv)
 
 
 def stud(at, normal, r):
@@ -438,18 +442,23 @@ def stud(at, normal, r):
     return mesh_obj('stud', v, f, [(0.3, 0.3)] * sum(len(x) for x in f))
 
 
-def coffin_lid(rng, scratched=True):
+def coffin_lid(rng, scratched=True, plain=False, rotten=0.0):
     """뚜껑 → (나무, 못과 띠, 손톱자국). 안쪽 면이 -z 다."""
     out = coffin_outline(0.035)
     wood, iron, marks = [], [], []
     for k in range(4):
         x0, x1 = -0.43 + 0.86 * k / 4 + 0.004, -0.43 + 0.86 * (k + 1) / 4 - 0.004
         dz = rng.uniform(-0.006, 0.006)
-        wood.append(board(clip_poly(out, x0, x1), dz, 0.05 + dz, rng))
+        pts = clip_poly(out, x0, x1)
+        if rotten and rng.random() < rotten:
+            # 삭아 부러진 널: 한쪽 끝만 남는다
+            cut = rng.uniform(-0.35, 0.45)
+            pts = [(b, a) for a, b in clip_poly([(q[1], q[0]) for q in pts], *((-9, cut) if rng.random() < 0.5 else (cut, 9)))][::-1]
+        wood.append(board(pts, dz, 0.05 + dz, rng, 0 if plain else 0.012))
     for y in (-0.62, 0.62):
         w = 0.24 if y < 0 else 0.28
-        wood.append(board([(-w, y - 0.05), (w, y - 0.05), (w, y + 0.05), (-w, y + 0.05)], -0.035, 0.0, rng, grain=0))
-    for y in (-0.62, 0.62):
+        wood.append(board([(-w, y - 0.05), (w, y - 0.05), (w, y + 0.05), (-w, y + 0.05)], -0.035, 0.0, rng, 0 if plain else 0.012, grain=0))
+    for y in () if plain else (-0.62, 0.62):
         for x in (-0.19, 0.0, 0.19):
             iron.append(stud((x, y, 0.052), (0, 0, 1), 0.019))
     if scratched:
@@ -466,7 +475,7 @@ def coffin_lid(rng, scratched=True):
             for i in range(n):
                 f.append((2 * i, 2 * i + 2, 2 * i + 3, 2 * i + 1))
             marks.append(mesh_obj('scratch', v, f, [(0.2, 0.2)] * 4 * n))
-    return join(wood), join(iron), join(marks) if marks else None
+    return join(wood), join(iron) if iron else None, join(marks) if marks else None
 
 
 # ── 내보내기 ─────────────────────────────────────────────────────
@@ -554,11 +563,8 @@ def write_walk(scene, folder, stand, res=4):
         f.write(struct.pack('<ii', scene.n, res) + z.tobytes())
 
 
-def export(scene, folder, sky, ao_dist=1.6, ao_samples=48):
-    """room.r3d · sky.json · torches.json 을 쓴다. 주변광 가림은 Cycles 로 정점에 굽는다."""
-    os.makedirs(folder, exist_ok=True)
-    bpy.context.view_layer.update()
-    obs = [(p, collect(scene, p)) for p in scene.parts if scene.parts[p]]
+def bake_shade(obs, ao_dist, ao_samples):
+    """모은 메시들만 장면에 놓고 주변광 가림을 정점에 굽는다."""
     for o in list(bpy.context.scene.collection.objects):
         bpy.context.scene.collection.objects.unlink(o)
     sc = bpy.context.scene
@@ -582,6 +588,43 @@ def export(scene, folder, sky, ao_dist=1.6, ao_samples=48):
     bpy.context.view_layer.objects.active = bake[0]
     bpy.ops.object.bake(type='AO', target='VERTEX_COLORS')
 
+
+def pack(scene, p, o):
+    """구운 메시 하나 → (정점 float 12개씩, 차례). RoomVertex 의 짜임이다."""
+    me = o.data
+    me.calc_tangents(uvmap='uv')
+    n = len(me.loops)
+    vi = np.empty(n, dtype=np.int32)
+    me.loops.foreach_get('vertex_index', vi)
+    co = np.empty(len(me.vertices) * 3, dtype=np.float32)
+    me.vertices.foreach_get('co', co)
+    nor, tan, sign, uv, ao = (np.empty(n * k, dtype=np.float32) for k in (3, 3, 1, 2, 4))
+    me.loops.foreach_get('normal', nor)
+    if len(scene.normals[p]) == n:
+        nor = scene.normals[p].astype(np.float32).ravel()
+    me.loops.foreach_get('tangent', tan)
+    me.loops.foreach_get('bitangent_sign', sign)
+    me.uv_layers['uv'].data.foreach_get('uv', uv)
+    me.color_attributes['ao'].data.foreach_get('color', ao)
+    shade = ao.reshape(-1, 4)[:, 0] if p.startswith('wild_') and p != 'wild_scratch' else np.ones(n, dtype=np.float32)
+    if me.polygons[0].use_smooth:
+        # 매끈한 면은 점마다 하나의 값으로 고른다. 모서리마다 다르면 점이 네 배로 갈라진다
+        shade = (np.bincount(vi, shade, len(me.vertices)) / np.maximum(1, np.bincount(vi, minlength=len(me.vertices))))[vi]
+    w = np.where(sign < 0, -1, 1) * np.clip(np.round(shade * 48) / 48, 0.03, 1)
+    rows = np.concatenate([co.reshape(-1, 3)[vi], np.round(nor.reshape(-1, 3) * 96) / 96, np.round(tan.reshape(-1, 3) * 24) / 24,
+                           w[:, None], uv.reshape(-1, 2)], 1).astype(np.float32) + 0.0
+    uniq, idx = np.unique(rows.view(np.dtype((np.void, rows.shape[1] * 4))), return_inverse=True)
+    verts = uniq.view(np.float32).reshape(-1, 12)
+    return verts, idx.astype(np.int32)
+
+
+def export(scene, folder, sky, ao_dist=1.6, ao_samples=48):
+    """room.r3d · sky.json · torches.json 을 쓴다. 주변광 가림은 Cycles 로 정점에 굽는다."""
+    os.makedirs(folder, exist_ok=True)
+    bpy.context.view_layer.update()
+    obs = [(p, collect(scene, p)) for p in scene.parts if scene.parts[p]]
+    bake_shade(obs, ao_dist, ao_samples)
+
     out = bytearray(b'R3D2' + struct.pack('<i', 0) + struct.pack('<i', len(obs)))
 
     def text(s):
@@ -590,30 +633,7 @@ def export(scene, folder, sky, ao_dist=1.6, ao_samples=48):
 
     total = 0
     for p, o in obs:
-        me = o.data
-        me.calc_tangents(uvmap='uv')
-        n = len(me.loops)
-        vi = np.empty(n, dtype=np.int32)
-        me.loops.foreach_get('vertex_index', vi)
-        co = np.empty(len(me.vertices) * 3, dtype=np.float32)
-        me.vertices.foreach_get('co', co)
-        nor, tan, sign, uv, ao = (np.empty(n * k, dtype=np.float32) for k in (3, 3, 1, 2, 4))
-        me.loops.foreach_get('normal', nor)
-        if len(scene.normals[p]) == n:
-            nor = scene.normals[p].astype(np.float32).ravel()
-        me.loops.foreach_get('tangent', tan)
-        me.loops.foreach_get('bitangent_sign', sign)
-        me.uv_layers['uv'].data.foreach_get('uv', uv)
-        me.color_attributes['ao'].data.foreach_get('color', ao)
-        shade = ao.reshape(-1, 4)[:, 0] if p.startswith('wild_') and p != 'wild_scratch' else np.ones(n, dtype=np.float32)
-        if me.polygons[0].use_smooth:
-            # 매끈한 면은 점마다 하나의 값으로 고른다. 모서리마다 다르면 점이 네 배로 갈라진다
-            shade = (np.bincount(vi, shade, len(me.vertices)) / np.maximum(1, np.bincount(vi, minlength=len(me.vertices))))[vi]
-        w = np.where(sign < 0, -1, 1) * np.clip(np.round(shade * 48) / 48, 0.03, 1)
-        rows = np.concatenate([co.reshape(-1, 3)[vi], np.round(nor.reshape(-1, 3) * 96) / 96, np.round(tan.reshape(-1, 3) * 24) / 24,
-                               w[:, None], uv.reshape(-1, 2)], 1).astype(np.float32) + 0.0
-        uniq, idx = np.unique(rows.view(np.dtype((np.void, rows.shape[1] * 4))), return_inverse=True)
-        verts = uniq.view(np.float32).reshape(-1, 12)
+        verts, idx = pack(scene, p, o)
         m = scene.mats[p]
         text(p)
         text(m.diff)
@@ -621,7 +641,7 @@ def export(scene, folder, sky, ao_dist=1.6, ao_samples=48):
         out.extend(struct.pack('<5f', *m.color, m.sat, m.rough))
         out.extend(struct.pack('<ii', len(verts), len(idx)))
         out.extend(verts.tobytes())
-        out.extend(idx.astype(np.int32).tobytes())
+        out.extend(idx.tobytes())
         total += len(idx) // 3
         print(f'PART {p} tris={len(idx) // 3} verts={len(verts)}')
     with open(os.path.join(folder, 'room.r3d'), 'wb') as f:

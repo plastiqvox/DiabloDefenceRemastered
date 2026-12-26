@@ -264,7 +264,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         if (world.Road is { } road && world.Map is { } roadMap)
             foreach (var leg in road.Legs)
                 foreach (var name in (ReadOnlySpan<string>)[leg.Def.In, leg.Def.Out])
-                    RoomGates.Add(new BrierGate(roadMap.AnchorsTile[name], roadMap.AnchorsTile[name + "_to"], 41 + RoomGates.Count));
+                    RoomGates.Add(new BrierGate(name, roadMap.AnchorsTile[name], roadMap.AnchorsTile[name + "_to"], 41 + RoomGates.Count));
         var art = Art;
         art.PreloadStage(world.Stage, world.HeroClass, HeroLook.Key(world.Hero.Equipment, world.Defs));
         // 3D 방 맵은 2D 바닥·기둥 그림 없이(메시가 그림). 셰이더를 못 띄운 것이 이미 드러났으면 2D 그림까지 — 첫 그리기에서 드러나면 그때 다시 읽는다(Draw)
@@ -3176,14 +3176,6 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             if (held.Cold) f.ShortLights.Add(new PointLight(held.Foot, 40f + 36f * held.Charge, IceCrystalArt.RootColor, 0.60f * held.Charge, held.Height + 5f));
             else AddCandle(f, new Vector2(held.Foot.X, held.Depth), new Vector2(held.Foot.X, held.Foot.Y - held.Height - 1f), held.Depth, 0.35f + 1.05f * held.Charge, 44f + 48f * held.Charge, 0.75f * held.Charge, Math.Clamp(held.Charge * 4f, 0f, 1f));
         }
-        // 길을 막은 뿌리에 꽂힌 초
-        if (_arena is not null)
-            foreach (var gate in RoomGates)
-                foreach (var (wick, glow) in gate.Flames)
-                {
-                    var floor = _arena.Iso.ToWorld(new TileCoord(wick.X, -wick.Y));
-                    AddCandle(f, floor, floor - Vector2.UnitY * (wick.Z * RoomHeightMap.ZPx), floor.Y, RoomCandleScale * (0.4f + 0.6f * glow), GateCandleRadius, GateCandleLight * glow, glow);
-                }
         // 날아가는 투사체 빛(2026-11-13): 바닥 자리 위 light.height 에 뜬 점 빛 — 셰이더 빛이 3D 거리로 바닥·벽에 비춘다
         foreach (var p in f.World.Projectiles.Items)
         {
@@ -3483,9 +3475,6 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
 
     /// <summary>방 촛불 불꽃 배율(주술진 촛불 판 크기 대비 — 방 초가 더 가늘다)·바닥 빛 반경·세기.</summary>
     private const float RoomCandleScale = 0.75f, RoomCandleLightRadius = 52f, RoomCandleLightIntensity = 0.55f;
-
-    /// <summary>길을 막은 뿌리의 초가 비추는 반경과 세기. 막힌 길목이 멀리서도 보이도록 방의 초보다 넓게 비춘다.</summary>
-    private const float GateCandleRadius = 118f, GateCandleLight = 0.50f;
 
     /// <summary>심지 끝은 고정하고 불꽃과 광원이 같은 박자로 기울고 밝아진다.</summary>
     private void AddCandle(WorldFrame f, Vector2 floor, Vector2 wick, float depthY, float scale, float radius, float intensity, float alpha = 1f)

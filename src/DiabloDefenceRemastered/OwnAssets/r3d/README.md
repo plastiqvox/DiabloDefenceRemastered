@@ -25,3 +25,5 @@
 2026-12-26: 바깥 배경(숲길 `forest_road/`·섬 `isle/`)이 쓰는 `wild/`의 색·법선 질감 18쌍은 Poly Haven의 CC0 자산(1K)을 바꾸지 않고 옮긴 것이다. 절벽·석상·그루터기·초롱 등은 같은 이름의 스캔 모형을 면을 줄여 방 메시에 넣었다. 원본 주소·만든 사람·SHA-256은 `texture-manifest.json`의 `wild/…` 항목에 있다. `stars/`의 은하와 별자리 그림은 외부 자산 없이 `tools/Room3D/stars.py`가 계산해 굽는다.
 
 2026-12-27: `wild/crow_diff.png`는 까마귀의 날개깃·비늘깃·부리·다리 색 질감이다. 외부 자산 없이 `tools/Room3D/crow.py`가 계산해 굽고 `Rendering/CrowBody.cs`가 자리를 나눠 쓴다.
+
+2026-12-27: `forest_road/brier.bin`은 싸우는 동안 길목을 막는 덤불 모양이다. `tools/Room3D/brier.py`가 지도의 `bar_n` 앵커에 맞춰 굽고 `Rendering/BrierGate.cs`가 읽는다. 앵커를 옮기면 다시 굽는다.

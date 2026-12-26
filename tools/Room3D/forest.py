@@ -17,7 +17,10 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import heap
+import remains
 import wild
+from thicket import GREEN, STRAW, bramble, fern, tuft
 from wild import Matrix, Vector, bpy, noise, smooth
 
 SRC = sys.argv[sys.argv.index('--') + 1]
@@ -56,6 +59,11 @@ S.mat('wild_leaf', diff=leaf_d, nor='', color=(1.00, 0.88, 0.74), sat=0.50, roug
 mat('wild_wood', planks, color=(1.02, 0.94, 0.90), sat=0.62, rough=0.66)
 mat('wild_iron', rust, color=(0.62, 0.55, 0.52), sat=0.7, rough=0.42)
 S.mat('wild_cloth', diff='r3d/tex/monastery_stone_floor/diff.jpg', nor='', color=(0.62, 0.52, 0.47), sat=0.5, rough=0.85)
+mat('wild_husk', own('bone_pile'), color=(0.84, 0.70, 0.58), sat=0.60, rough=0.60)      # 말라붙은 시체(remains.py)
+mat('wild_skull', own('bone_pile'), color=(0.98, 0.90, 0.79), sat=0.45, rough=0.62)
+mat('wild_shroud', own('burial_shroud'), color=(0.66, 0.64, 0.63), sat=0.22, rough=0.86)
+mat('wild_rag', own('burial_shroud'), color=(0.50, 0.42, 0.36), sat=0.32, rough=0.80)      # 흙물이 든 수의
+S.mat('wild_feather', color=(0.030, 0.030, 0.038), rough=0.45)
 S.mat('wild_scratch', color=(0.36, 0.29, 0.23), rough=0.85)
 mat('wild_rock', tex('rock_moss_set_02', 'rock_moss_set_02'), color=(0.72, 0.74, 0.76), sat=0.7, rough=0.66)
 mat('wild_log', tex('dead_tree_trunk_02', 'dead_tree_trunk_02'), color=(0.62, 0.60, 0.60), sat=0.6, rough=0.7)
@@ -72,7 +80,8 @@ mat('wild_statue', tex('gothic_statue', 'gothic_statue'), color=(0.62, 0.63, 0.6
 mat('wild_stone', cliff, color=(0.58, 0.58, 0.61), sat=0.18, rough=0.58)
 mat('wild_stone_old', tex('mossy_rock'), color=(0.60, 0.60, 0.63), sat=0.30, rough=0.62)
 mat('wild_door', planks, color=(1.55, 1.36, 1.24), sat=0.58, rough=0.60)
-mat('wild_newwood', planks, color=(1.62, 1.42, 1.24), sat=0.50, rough=0.62)     # 새로 짠 관
+mat('wild_oldwood', planks, color=(0.84, 0.82, 0.80), sat=0.38, rough=0.70)     # 오래 삭은 관(heap.py)
+mat('wild_newwood', planks, color=(1.24, 1.10, 0.98), sat=0.46, rough=0.66)     # 무덤지기가 새로 짠 관
 mat('wild_canvas', own('burial_shroud'), color=(0.40, 0.32, 0.27), sat=0.55, rough=0.85)
 mat('wild_robe', own('burial_shroud'), color=(0.40, 0.355, 0.345), sat=0.40, rough=0.88)
 mat('wild_wax', own('candle_wax'), color=(0.92, 0.84, 0.72), sat=0.6, rough=0.5)
@@ -204,13 +213,13 @@ def pool(x, y):
     return best, deep
 
 
-# 구덩이: 가운데, 기울기, 반폭, 반길이, 깊이. 첫째는 관이 끌려 내려간 자리, 나머지는 무덤지기가 새로 판 자리다
+# 구덩이: 가운데, 기울기, 반폭, 반길이, 깊이. 무덤지기가 새로 판 자리다.
+# 첫째는 빈터 한가운데에 있던 것으로 이제 파지 않는다(사용자 2026-12-26). 빼면 뒤따르는 배치의 난수가 밀려 숲 전체가 바뀌므로 자리만 비워 둔다
 PITS = [(A[0] + 0.35, A[1] + 0.55, 0.50, 0.62, 1.18, 1.25),
         (-8.1, 23.6, 0.22, 0.60, 1.20, 1.45), (-7.9, 28.0, -0.16, 0.60, 1.20, 1.45), (-5.6, 32.6, -0.85, 0.60, 1.20, 1.35),
         (11.4, 23.0, -0.30, 0.60, 1.20, 1.45), (11.0, 28.4, 0.30, 0.60, 1.20, 1.45)]
 # 파낸 흙더미: 자리, 반지름, 높이
 MOUNDS = [(-10.1, 24.4, 1.25, 0.80), (-10.0, 28.7, 1.35, 0.95), (-7.3, 34.0, 1.15, 0.75), (13.4, 23.9, 1.30, 0.85), (13.0, 29.4, 1.30, 0.90)]
-DRAGS = ((0.35, 0.055, 1.35), (0.72, 0.05, 1.5), (1.02, 0.05, 1.2), (-2.5, 0.05, 1.3), (-2.15, 0.055, 1.5), (-1.8, 0.05, 1.05), (2.5, 0.05, 0.9))
 
 
 def pit_local(p, x, y):
@@ -219,10 +228,10 @@ def pit_local(p, x, y):
     return dx * c + dy * s, -dx * s + dy * c      # (짧은 쪽, 긴 쪽)
 
 
-def pit_gap(x, y):
-    """가장 가까운 구덩이 벽까지의 거리(안이 음수)."""
+def pit_gap(x, y, pits=PITS):
+    """가장 가까운 구덩이 벽까지의 거리(안이 음수). 실제로 파인 것만 볼 때는 PITS[1:] 을 준다."""
     best = 99.0
-    for p in PITS:
+    for p in pits:
         if abs(x - p[0]) + abs(y - p[1]) < 6:
             u, v = pit_local(p, x, y)
             best = min(best, max(abs(u) - p[3], abs(v) - p[4]))
@@ -281,26 +290,18 @@ def relief(x, y):
         z -= deep * (1 - smooth(0.35, 1.25, d))
         soil = max(soil, 1 - smooth(1.0, 2.0, d))
         wet = max(wet, 1 - smooth(0.9, 2.2, d))
-    for i, p in enumerate(PITS):
+    for p in PITS[1:]:
         if abs(x - p[0]) + abs(y - p[1]) > 5.5:
             continue
         u, v = pit_local(p, x, y)
         rag = 0.10 * noise.noise(Vector((x * 2.1, y * 2.1, 1.7))) + 0.05 * noise.noise(Vector((x * 5, y * 5, 9)))
-        d = max(abs(u) - p[3], abs(v) - p[4]) + rag * (1.0 if i == 0 else 0.45)
+        d = max(abs(u) - p[3], abs(v) - p[4]) + rag * 0.45
         if d >= 1.6:
             continue
         rim = math.exp(-((d - 0.22) / 0.20) ** 2)
         z += 0.085 * rim * (0.7 + 0.8 * n2)
         z -= p[5] * (1 - smooth(-0.30, 0.03, d)) + (z if d < 0 else 0)
         soil = max(soil, 1 - smooth(0.25, 1.25, d + 0.35 * n2))
-        if i == 0 and d > -0.05:
-            # 여러 방향에서 구덩이로 끌려 들어간 고랑
-            ang = math.atan2(v / 1.4, u)
-            for k, (a0, w, reach) in enumerate(DRAGS):
-                da = (ang - a0 - 0.10 * math.sin(d * 4 + k) + math.pi) % math.tau - math.pi
-                g = math.exp(-(da * (1.0 + d) / w / 1.3) ** 2) * (1 - smooth(reach * 0.5, reach, d))
-                z -= 0.042 * g
-                soil = max(soil, g)
     for mx, my, r, h in MOUNDS:
         d = math.hypot((x - mx) / 1.15, y - my) / r
         if d < 1.5:
@@ -315,7 +316,7 @@ def relief(x, y):
 def ground(x, y):
     """(높이, 흙이 드러난 정도, 젖은 정도, 누르기 전 높이)."""
     z, soil, wet = relief(x, y)
-    flat = (1 - smooth(-0.1, 0.7, edge(x, y))) * smooth(0.45, 1.1, pit_gap(x, y))
+    flat = (1 - smooth(-0.1, 0.7, edge(x, y))) * smooth(0.45, 1.1, pit_gap(x, y, PITS[1:]))
     for mx, my, r, _ in MOUNDS:
         flat *= smooth(1.2, 1.7, math.hypot((x - mx) / 1.15, y - my) / r)
     return z + (press(z) - z) * flat, soil, wet, z
@@ -1979,27 +1980,6 @@ def stump(x, y):
     return True
 
 
-def bramble(seed):
-    """낮은 가시덤불."""
-    rng = random.Random(seed)
-    t = wild.Tubes()
-    for k in range(10):
-        a = math.tau * k / 10 + rng.uniform(-0.3, 0.3)
-        reach, up = rng.uniform(0.45, 0.95), rng.uniform(0.45, 0.95)
-        c, s = math.cos(a), math.sin(a)
-        path = []
-        for i in range(7):
-            u = i / 6
-            r = 0.08 + reach * u
-            path.append(Vector((c * r, s * r, -0.05 + up * math.sin(min(1, u * 1.25) * math.pi * 0.62)))
-                        + Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-1, 1))) * 0.055 * (u > 0))
-        t.tube(path, [0.024 * (1 - 0.72 * i / 6) + 0.003 for i in range(7)], 3, ureps=1, cap=False)
-        i = rng.randint(2, 4)
-        q = wild.wander(rng, path[i], (c + rng.uniform(-1, 1), s + rng.uniform(-1, 1), 0.7), rng.uniform(0.25, 0.5), 3, 0.3)
-        t.tube(q, [0.012, 0.010, 0.008, 0.004], 3, ureps=1, cap=False)
-    return t.obj('bramble')
-
-
 BRAMBLES = hide([bramble(700 + k) for k in range(5)])
 
 
@@ -2158,63 +2138,44 @@ for _ in range(3600):
         o = R.choice(sticks)
         S.add('wild_stick', wild.instance(o, (x, y, level(x, y) - 0.015), (R.uniform(-0.1, 0.1), R.uniform(-0.1, 0.1), R.uniform(0, 6.28)), R.uniform(0.6, 1.25)))
 
-GREEN, STRAW = ((0.19, 0.62), (0.20, 0.55), (0.75, 0.50), (0.86, 0.69)), ((0.92, 0.94), (0.60, 0.26), (0.78, 0.36), (0.14, 0.28))
-
-
-def lift_normals(o, out):
-    """얇은 잎이 새까만 가시로 보이지 않게, 법선을 포기의 바깥 위쪽으로 고른다."""
-    o.data.normals_split_custom_set_from_vertices([Vector((p.co.x * out, p.co.y * out, 0.55 + p.co.z * 0.3)).normalized() for p in o.data.vertices])
-    return o
-
-
-def fern(seed, tone):
-    """늘어진 잎줄기 예닐곱."""
-    rng = random.Random(seed)
-    v, f, uv = [], [], []
-    for k in range(7):
-        a = math.tau * k / 7 + rng.uniform(-0.35, 0.35)
-        length, up = rng.uniform(0.50, 0.85), rng.uniform(0.32, 0.55)
-        c, s = math.cos(a), math.sin(a)
-        at = lambda u: Vector((c * length * u, s * length * u, up * math.sin(min(1.0, u * 1.15) * math.pi * 0.78)))
-        base = rng.choice(tone)
-        for i in range(8):
-            u = 0.16 + 0.80 * i / 8
-            p, q = at(u), at(u + 0.085)
-            wide = 0.21 * (1 - u) ** 0.65 * smooth(0.0, 0.35, u) + 0.025
-            for side in (-1, 1):
-                tip = q + Vector((-s * side, c * side, -0.35 * wide)) * wide + Vector((c, s, 0)) * 0.05
-                m = len(v)
-                v += [tuple(p), tuple(q), tuple(tip)]
-                f.append((m, m + 1, m + 2) if side > 0 else (m + 1, m, m + 2))
-                w = base[0] + rng.uniform(-0.02, 0.02), base[1] + rng.uniform(-0.02, 0.02)
-                uv += [w, (w[0] + 0.012, w[1]), (w[0], w[1] + 0.03)]
-    return lift_normals(wild.mesh_obj('fern', v, f, uv), 0.7)
-
-
-def tuft(seed, tone):
-    """마른 풀 한 포기."""
-    rng = random.Random(seed)
-    v, f, uv = [], [], []
-    for k in range(13):
-        a = rng.uniform(0, math.tau)
-        c, s = math.cos(a), math.sin(a)
-        length, out = rng.uniform(0.24, 0.52), rng.uniform(0.15, 0.75)
-        r0, w = rng.uniform(0, 0.10), rng.uniform(0.010, 0.017)
-        m = len(v)
-        b = rng.choice(tone)
-        t = b[0] + rng.uniform(-0.02, 0.02), b[1] + rng.uniform(-0.02, 0.02)
-        for u, k_ in ((0.0, 1.0), (0.55, 0.8)):
-            p = Vector((c * (r0 + out * length * u * u), s * (r0 + out * length * u * u), length * u - 0.02))
-            v += [(p.x - s * w * k_, p.y + c * w * k_, p.z), (p.x + s * w * k_, p.y - c * w * k_, p.z)]
-        v.append((c * (r0 + out * length), s * (r0 + out * length), length * (1 - 0.35 * out)))
-        for tri in ((0, 1, 3), (0, 3, 2), (2, 3, 4)):
-            f.append(tuple(m + i for i in tri))
-            uv += [(t[0] + 0.01 * (i % 2), t[1] + 0.012 * (i // 2)) for i in tri]
-    return lift_normals(wild.mesh_obj('tuft', v, f, uv), 0.5)
-
-
 FERNS = hide([fern(800 + k, GREEN if k % 2 else STRAW) for k in range(6)])
 TUFTS = hide([tuft(820 + k, GREEN[:2] + STRAW if k % 3 else STRAW) for k in range(8)])
+
+
+def fallen():
+    """시체의 자리(remains.py). 길가에는 둘뿐이고, 성문 앞에는 문으로 기어가다 멎은 이들이 몰려 있다. 싸우는 한가운데는 비운다."""
+    rng = random.Random(57)
+    out = []
+
+    def fits(x, y, gap):
+        return not near_blocks(x, y, 0.42) and pit_gap(x, y, PITS[1:]) > 0.9 and pool(x, y)[0] > 1.3 and all(math.hypot(x - p[0], y - p[1]) > gap for p in out)
+
+    for ax, ay in ((9.3, -14.2), (1.0, 13.6)):
+        best = None
+        for _ in range(1500):
+            x, y = ax + rng.uniform(-3, 3), ay + rng.uniform(-3, 3)
+            if -0.75 < edge(x, y) < -0.25 and road(x, y) > 1.15 and fits(x, y, 1.0) and (best is None or math.dist((x, y), (ax, ay)) < math.dist(best, (ax, ay))):
+                best = (x, y)
+        if best is None:
+            raise SystemExit(f'길가 시체의 자리가 없다: {ax}, {ay}')
+        out.append((*best, rng.uniform(0, math.tau), 'curl' if ay < 0 else 'reach', 0.03))
+    # 문기둥 아래에 기대앉은 둘
+    for dx in (-2.75, 2.80):
+        out.append((GATE[0] + dx, GATE[1] - 1.55, rng.uniform(-0.25, 0.25), 'sit', 0.01))
+    for _ in range(9000):
+        if len(out) >= 21:
+            break
+        x, y = rng.uniform(-9.5, 12.5), rng.uniform(19.5, GATE[1] - 1.3)
+        close = smooth(24, 35, y)
+        if not -3.1 < edge(x, y) < -0.45 or road(x, y) < 2.0 - 0.35 * close or rng.random() > 0.12 + 0.88 * close or not fits(x, y, 0.85):
+            continue
+        # 머리는 문을 향한다
+        turn = math.atan2(x - GATE[0], GATE[1] - y) + rng.gauss(0, 0.55)
+        out.append((x, y, turn, rng.choice(('reach', 'reach', 'crawl', 'crawl', 'supine', 'curl')), rng.choice((0.0, 0.02, 0.05, 0.08))))
+    return out
+
+
+FALLEN = fallen()
 
 
 def pad(x, y, r):
@@ -2251,7 +2212,13 @@ for _ in range(2600):
     if -5 < e < 4 and damp(x, y) > (0.12 if e > -1.2 else 0.22) and road(x, y) > 2.0 and pit_gap(x, y) > 1.6 and Q.random() < 0.5 and all(math.hypot(x - p[0], y - p[1]) > 0.8 for p in pads):
         pads.append((x, y, Q.uniform(0.35, 0.85)))
 for x, y, r in pads:
-    pad(x, y, r)
+    if edge(x, y) > -0.4:
+        pad(x, y, r)
+        continue
+    # 트인 땅에서는 큰 방석이 오려 붙인 천처럼 보인다. 잔 이끼로 흩어 놓는다
+    for _ in range(int(5 + r * 16)):
+        a, d = Q.uniform(0, math.tau), abs(Q.gauss(0, 0.55)) * r
+        pad(x + math.cos(a) * d * 1.3, y + math.sin(a) * d, Q.uniform(0.05, 0.17) * (1.25 - 0.5 * min(1, d / r)))
 grown = [0, 0]
 for _ in range(9000):
     x, y = Q.uniform(-22, 22), Q.uniform(-45, 38)
@@ -2259,7 +2226,7 @@ for _ in range(9000):
     if e > 5 or road(x, y) < 1.75 or not clear(x, y, 0.10) or (abs(x - GATE[0]) < 5.0 and y > GATE[1] - 2.2) or pool(x, y)[0] < 1.1:
         continue
     w = damp(x, y)
-    if e > -1.3 and w > -0.05 and grown[0] < 250 and Q.random() < 0.28:
+    if e > -1.3 and w > -0.05 and grown[0] < 250 and Q.random() < 0.28 and all(math.hypot(x - p[0], y - p[1] + 0.35) > 1.25 for p in FALLEN):
         k = Q.uniform(0.60, 1.15)
         S.add('wild_fern', wild.instance(FERNS[Q.randrange(3) * 2 + (1 if w > 0.10 else 0)], (x, y, level(x, y) - 0.03), (Q.uniform(-0.12, 0.12), Q.uniform(-0.12, 0.12), Q.uniform(0, 6.28)), k))
         grown[0] += 1
@@ -2279,7 +2246,7 @@ def leaves(count):
     while n < count:
         x, y = Q.uniform(-20, 20), Q.uniform(-44, 40)
         e = edge(x, y)
-        if e > 3.2 or pit_gap(x, y) < 0.05:
+        if e > 3.2 or pit_gap(x, y, PITS[1:]) < 0.05:
             continue
         z, soil, wet, deep = ground(x, y)
         want = 0.30 + 0.70 * smooth(0.08, 0.30, soil) * (1 - smooth(0.45, 0.92, soil)) - 0.22 * smooth(0.7, 0.98, soil)
@@ -2308,6 +2275,21 @@ def leaves(count):
 
 
 S.add('wild_leaf', leaves(14000))
+
+# ── 관의 산 ──────────────────────────────────────────────────────
+# 다른 배치가 모두 끝난 뒤에 얹는다. 앞에서 난수를 쓰면 숲 전체의 자리가 바뀐다
+heap.build(S, A, level, GREEN, sticks, BRAMBLES, FERNS + TUFTS)
+put_lantern(A[0] - 3.35, A[1] + 2.15, turn=1.9, radius=210, power=0.95)
+# 달이 산 너머에서 비춰 이쪽 면은 그늘이다. 하늘에서 되비친 찬 빛으로 앞면을 받친다
+for dx, dy, z, r, k in ((-9.6, 1.6, 4.2, 330, 0.95), (-4.4, 3.0, 5.4, 360, 1.00), (-1.0, 6.4, 5.0, 300, 0.85), (-7.4, 6.2, 7.0, 340, 0.90)):
+    lamp(A[0] + dx, A[1] + dy, z, r, k, (128, 158, 214), 0.0)
+
+
+# ── 앞서 간 이들 ─────────────────────────────────────────────────
+remains.scatter(S, FALLEN, level, TUFTS)
+# 문 앞의 시체가 숲 그늘에 묻히지 않게 양쪽에서 찬 하늘빛으로 받친다
+for dx in (-5.6, 5.6):
+    lamp(GATE[0] + dx, GATE[1] - 5.2, 3.2, 270, 0.80, (128, 158, 214), 0.0)
 
 # ── 쓰기 ─────────────────────────────────────────────────────────
 
@@ -2349,6 +2331,9 @@ def moon_mask(obs, path, size=1600):
     leaf = wild.project(obs, ('wild_bough',), tilt, S.c, SPAN, size, ((0.25, 3.5, 1.4, 1.1), (3.5, 6.5, 2.8, 1.0), (6.5, 99.0, 5.0, 0.85)))
     stem = wild.project(obs, ('wild_trunk',), tilt, S.c, SPAN, size, ((0.25, 1.6, 1.1, 1.2), (1.6, 4.0, 1.9, 0.95), (4.0, 99.0, 3.4, 0.55)))
     moon = (0.26 + 0.74 * leaf) * (0.16 + 0.84 * glades(x, y)) * falloff(x, y, 3.0, 13.0, 0.50)
+    # 관의 산은 하늘이 트여 능선까지 달빛을 받는다
+    over = np.exp(-(((x - A[0] + 6.0) / 5.4) ** 2 + ((y - A[1] - 7.0) / 5.0) ** 2) ** 2)
+    moon = np.maximum(moon, over * (0.45 + 0.55 * leaf) * 0.98)
     wild.save_image(np.stack([moon, falloff(x, y, 1.0, 13.0, 0.62), 0.22 + 0.78 * stem], 2), path)
 
 
@@ -2438,7 +2423,7 @@ def walkable():
         for tx in range(n):
             a, b = tx - S.c, ty - S.c
             x, y = (a - b) * h, -(a + b) * h
-            free[ty, tx] = edge(x, y) < 0 and pit_gap(x, y) > 0.1 and y < GATE[1] and not any((x - q[0]) ** 2 + (y - q[1]) ** 2 < (q[2] + 0.18) ** 2 for q in S.walk)
+            free[ty, tx] = edge(x, y) < 0 and pit_gap(x, y, PITS[1:]) > 0.1 and y < GATE[1] and not any((x - q[0]) ** 2 + (y - q[1]) ** 2 < (q[2] + 0.18) ** 2 for q in S.walk)
     wide = free[:-1, :-1] & free[1:, :-1] & free[:-1, 1:] & free[1:, 1:]
     sx, sy = (int(v) for v in S.game(A[0] + START[0], A[1] + START[1])[:2])
     todo = [(sx + i, sy + j) for i in (-1, 0, 1) for j in (-1, 0, 1) if wide[sy + j, sx + i]]

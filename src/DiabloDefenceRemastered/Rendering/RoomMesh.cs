@@ -129,6 +129,8 @@ public sealed class RoomMesh : IDisposable
     public float HeightMax => Sky?.Top ?? RoomHeightMap.MaxZ;
     /// <summary>따로 움직이는 관 뚜껑. 없는 방은 null.</summary>
     internal LooseLid? Lid { get; private init; }
+    /// <summary>길목을 막는 울타리들의 모양(<see cref="BrierGate"/>), 앵커 이름마다. 없는 방은 비어 있다.</summary>
+    internal IReadOnlyDictionary<string, BrierShape> Briers { get; private init; } = new Dictionary<string, BrierShape>();
     /// <summary>바깥 방에서 새가 내려앉을 만한 자리: 길섶의 그루터기와 쓰러진 줄기의 윗면(메시 좌표).</summary>
     internal IReadOnlyList<Vector3> Perches { get; private init; } = [];
     /// <summary>수의를 덮은 시체의 볼록한 데(한 칸에 하나). 까마귀가 앉고 파리가 꼬인다.</summary>
@@ -369,6 +371,7 @@ public sealed class RoomMesh : IDisposable
             _earth = land,
             Perches = [.. perches.Values],
             Carrion = [.. carrion.Values],
+            Briers = BrierShape.Read(Path.Combine(folder, "brier.bin")),
             Floor = floor,
             HeightCells = cells,
         };
