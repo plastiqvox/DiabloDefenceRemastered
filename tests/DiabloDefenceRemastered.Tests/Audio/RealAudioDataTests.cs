@@ -867,6 +867,11 @@ public class RealAudioDataTests
         Check(CueKind.PickupDropped, "cork");
         Check(CueKind.PotionFalling, "slosh");
         Check(CueKind.PickupLanded, "glass");
+        if (id != "obj_elixir")
+        {
+            Assert.True(router.TryCue(new CueEvent(0, CueKind.PickupCollected, Vector2.One, bottle), null, out var collect));
+            Assert.Equal("snd_invpot", collect.Def.Id);
+        }
     }
 
     [Theory]

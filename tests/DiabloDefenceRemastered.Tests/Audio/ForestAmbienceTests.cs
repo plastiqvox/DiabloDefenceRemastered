@@ -36,8 +36,8 @@ public sealed class ForestAmbienceTests
         var index = Index();
         Assert.Empty(index.Validate());
         var forest = AudioReach.Sounds(Defs, Defs.Stages.Get(ForestAmbience.Stage))
-            .Where(s => s.Id.StartsWith("snd_forest_", StringComparison.Ordinal)).ToArray();
-        Assert.Equal(8, forest.Length);
+            .Where(s => s.Files.Any(f => f.StartsWith("own/sound/forest/", StringComparison.Ordinal))).ToArray();
+        Assert.Equal(14, forest.Length);
         Assert.Equal("snd_forest_wind", Assert.Single(forest, s => s.Loop).Id);
         Assert.Equal(6, Assert.Single(forest, s => s.Id == "snd_forest_step").Files.Count);
         Assert.Equal(index.Files.Select(f => f.Path), AudioReach.Files(forest));
@@ -63,17 +63,25 @@ public sealed class ForestAmbienceTests
         {
             world.Tick = tick;
             audio.Consume(world.Presentation, world, tick);
-            if (tick == 744) audio.PlayUiAt(UiKeys.ForestDig, world.Road!.End, tick, world.ViewRect, world);
+            if (tick == 882) audio.PlayUi(UiKeys.ForestSummon, tick, world.ViewRect);
+            if (tick == 1152) audio.PlayUiAt(UiKeys.ForestDigThree, world.Road!.End, tick, world.ViewRect, world);
         }
         Assert.Equal(1, sink.Starts);
-        Assert.Equal(744, Assert.Single(sink.Plays).StartTick);
+        Assert.Collection(sink.Plays,
+            p => Assert.Equal(("snd_forest_summon", 882L), (p.Def.Id, p.StartTick)),
+            p =>
+            {
+                Assert.Equal(("snd_forest_dig_three", 1152L), (p.Def.Id, p.StartTick));
+                Assert.Equal(world.Road!.End, p.Pos);
+                Assert.InRange(p.Gain, .35f, .95f);
+            });
         audio.ForestOpening = false;
         for (int tick = world.Tick + 1; tick <= 30 * World.TicksPerSecond; tick++)
         {
             world.Tick = tick;
             audio.Consume(world.Presentation, world, tick);
         }
-        Assert.True(sink.Plays.Count > 1);
+        Assert.True(sink.Plays.Count > 2);
         audio.ForestOpening = true;
         audio.Attach();
         Assert.False(audio.ForestOpening);

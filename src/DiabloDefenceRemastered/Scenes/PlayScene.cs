@@ -38,6 +38,8 @@ public sealed class PlayScene : IScene
     private StageDef? _musicAct;
     /// <summary>길 스테이지의 조작 안내. 쓰러졌다 다시 깨어나도 익힌 것은 다시 묻지 않는다.</summary>
     private readonly RoadGuide? _guide;
+    /// <summary>숲길 슬로모션 중 판 틱 사이에 누른 대시 방향. 다음 판 틱에 한 번만 넘긴다.</summary>
+    private Vector2? _pendingRoadDash;
     /// <summary>길 스테이지를 여는 컷신. 끝나거나 건너뛰면 null.</summary>
     private AwakeningFilm? _film;
 
@@ -135,6 +137,8 @@ public sealed class PlayScene : IScene
 
     public void FixedTick(in AppTick t, InputFrame input)
     {
+        var pendingDash = _pendingRoadDash;
+        _pendingRoadDash = null;
         _flow.Now = t;
         _hud.Mouse = _keys is not null ? _flow.MouseVirtual(input) : null;   // 스킬 설명(사람 판만)
         if (_finished) return;
@@ -214,6 +218,8 @@ public sealed class PlayScene : IScene
         {
             _keys!.Frame = input;
             command = _keys.Next(world);
+            if (pendingDash is { } dir && !input.IsPressed(UiButtons.Blink))
+                command = command with { Move = dir, Buttons = command.Buttons | CommandButtons.Blink };
         }
 
         // 콘솔 mana(2026-12-03): 판 틱 앞에 마나를 가득 — 시전·채널이 마나로 막히지 않는다
@@ -225,6 +231,9 @@ public sealed class PlayScene : IScene
             world.SlowMoAppTicks = Math.Max(world.SlowMoAppTicks, 2);
         }
         var step = StageStepper.AppTick(world, command);
+        // FrameLoop은 판이 쉬는 앱 틱에도 Space 눌림을 비운다. 입력한 방향까지 함께 보존한다.
+        if (step == StageStep.Stretched && _guide is not null && _keys is not null && (command.Buttons & CommandButtons.Blink) != 0)
+            _pendingRoadDash = command.Move;
         if (step == StageStep.Stepped)
         {
             Consume(world);
@@ -268,7 +277,7 @@ public sealed class PlayScene : IScene
         if (StageStepper.AppTick(World, default) == StageStep.Stepped) Consume(World);
         var audio = _flow.App.Audio;
         var cue = _film!.Tick(_policy is null && input.SpaceHeld, input.IsPressed(UiButtons.Blink));
-        if (cue == UiKeys.ForestDig && World.Road is { } road) audio?.PlayAt(cue, road.End);
+        if (cue == UiKeys.ForestDigThree && World.Road is { } road) audio?.PlayAt(cue, road.End);
         else if (cue is not null) audio?.PlayUi(cue);
         if (!_film.Done && _renderer?.Film is not null) return;
         audio?.SetForestOpening(false);
@@ -588,7 +597,7 @@ public sealed class PlayScene : IScene
         _hud.Draw(c, rc, _session.Run, tips: _stack?.Top == this && _transitionAge < 0 && !_finished && !shopOpen);
         if (world.Room?.Shop is { Open: true } shop)
             _shop.Draw(c, new ShopView(shop, world.Defs.Merchants.TryGet(shop.MerchantId, out var merchant) ? merchant : null, world.Hero, world.Defs));
-        if (_stack?.Top == this && _transitionAge < 0) _guide?.Draw(c);
+        if (_stack?.Top == this && _transitionAge < 0) _guide?.Draw(c, _flow.App);
         // 상인 인사와 보스 대사는 기술 칸 위에 표시한다. 상점을 닫아도 인사는 계속된다.
         DrawSubtitle(c, _flow.App.Audio?.Subtitle, 429f);
         if (_transitionAge >= 0 && _transitionTicks > 0)

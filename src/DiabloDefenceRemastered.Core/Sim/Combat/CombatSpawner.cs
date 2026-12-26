@@ -1,3 +1,4 @@
+using DiabloDefenceRemastered.Core.Art;
 using DiabloDefenceRemastered.Core.Sim.Progression;
 using DiabloDefenceRemastered.Core.Sim.Projectiles;
 
@@ -113,7 +114,8 @@ public sealed class CombatSpawner(World world) : ICombatSpawner
         p.Reward = s.Reward;
         p.GatesExit = s.Reward is not null;
         if (s.Reward is not null) (world.Progression as ProgressionService)?.FillChest(p);
-        world.Presentation.Cue(new CueEvent(world.Tick, CueKind.PickupDropped, s.Pos, s.Def));
+        if (s.OnGround) p.Age = PickupArt.LandTime;
+        else world.Presentation.Cue(new CueEvent(world.Tick, CueKind.PickupDropped, s.Pos, s.Def));
         return p.Id;
     }
 

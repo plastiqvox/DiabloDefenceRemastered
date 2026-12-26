@@ -45,7 +45,7 @@ public static class RoadFlow
                 e.Intent = MoveIntent.Hold;
                 folk.Id = e.Id;
             }
-        foreach (var (pickup, at) in road.Gifts) world.Spawner.SpawnPickup(new PickupSpawn(pickup, at, 1));
+        foreach (var (pickup, at) in road.Gifts) world.Spawner.SpawnPickup(new PickupSpawn(pickup, at, 1, OnGround: true));
     }
 
     /// <summary>주인공에게 닿을 만한 첫 휘두르기나 후려치기의 전조를 한 번만 느리게 보여 준다. 무엇을 보고 피해야 하는지 여기서 익힌다.</summary>

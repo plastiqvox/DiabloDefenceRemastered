@@ -35,9 +35,9 @@ public sealed class AwakeningFilm
             (int)(Grip * World.TicksPerSecond) + 14 => UiKeys.BreathHard,
             (int)(Climb * World.TicksPerSecond) => UiKeys.ForestLeaves,
             (int)(Rise * World.TicksPerSecond) + 2 => UiKeys.ForestStep,
-            (int)(Summon * World.TicksPerSecond) => UiKeys.PassiveSeal,
-            (int)(Summon * World.TicksPerSecond) + 100 => UiKeys.EquipStaff,
-            (int)(Dig * World.TicksPerSecond) => UiKeys.ForestDig,
+            // 소환음의 타격이 1.67초 뒤 장갑이 닫히는 장에 맞는다.
+            (int)(Summon * World.TicksPerSecond) => UiKeys.ForestSummon,
+            (int)(Dig * World.TicksPerSecond) => UiKeys.ForestDigThree,
             _ => null,
         };
     }

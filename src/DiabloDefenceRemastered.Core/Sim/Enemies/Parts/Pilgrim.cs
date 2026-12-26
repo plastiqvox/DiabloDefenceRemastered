@@ -113,11 +113,13 @@ public sealed class Pilgrim(PilgrimParams p) : IAbilityPart, IPositioningPart, I
                 if (now >= 2 * TurnEvery * ctx.Dt) Turn(ctx, ref action, now);
                 break;
             case PilgrimMove.Swing:
+                // 녹음에서 가장 세게 스치는 순간을 판정 시작에 맞춘다. 두 소리 모두 경직으로 취소할 수 있는 구간 뒤에 낸다.
+                if (Passed(PilgrimBody.SwingOn - .23f)) Sound(ctx, CueKind.EnemyAttack);
                 Swing(ctx, ref action, before, now);
                 break;
             case PilgrimMove.Lash:
                 if (now < PilgrimBody.LashOn - .22f) Turn(ctx, ref action, now);
-                if (Passed(PilgrimBody.LashOn)) Sound(ctx, CueKind.EnemySpecial);
+                if (Passed(PilgrimBody.LashOn - .12f)) Sound(ctx, CueKind.EnemySpecial);
                 if (!action.Hit && PilgrimBody.LashTouches(ctx.Self.Pos, Column(action), now, ctx.HeroPos, Body(ctx))) Hit(ctx, ref action, p.Lash);
                 break;
             case PilgrimMove.Cast:
@@ -152,8 +154,6 @@ public sealed class Pilgrim(PilgrimParams p) : IAbilityPart, IPositioningPart, I
         float ahead = Vector2.Dot(ctx.HeroPos - self.Pos, action.Dir);
         if (step > 0f && (ahead <= 0f || ctx.DistToHero - step > ctx.Contact))
             self.Intent = MoveIntent.Straight(action.Dir, step / ctx.Dt / MathF.Max(1f, self.BaseMoveSpeed));
-        // 헛쳐도 휘두르는 소리는 난다.
-        if (before < PilgrimBody.SwingOn && now >= PilgrimBody.SwingOn) Sound(ctx, CueKind.EnemyAttack);
         if (!action.Hit && PilgrimBody.StaffTouches(self.Pos, Column(action), before, now, ctx.HeroPos, Body(ctx))) Hit(ctx, ref action, p.Swing);
     }
 

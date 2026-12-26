@@ -477,7 +477,7 @@ public static class UiKeys
     public const string VeilReturn = "bride_step";
     public const string JudgmentDraw = "judgment_draw";
     /// <summary>길목의 덤불이 솟아 막음 · 도로 땅속으로 물러남 · 순례자가 돌아봄.</summary>
-    public const string RoadShut = "road_shut", RoadOpened = "road_opened", PilgrimWake = "pilgrim_wake";
+    public const string RoadShut = "forest_road_shut", RoadOpened = "forest_road_opened", PilgrimWake = "forest_pilgrim_wake";
     public const string CryptDrip = "crypt_drip";
     public const string ForestWind = "forest_wind", ForestWood = "forest_wood", ForestLeaves = "forest_leaves";
     public const string ForestBrush = "forest_brush", ForestCrow = "forest_crow", ForestDrop = "forest_drop";
@@ -485,6 +485,7 @@ public static class UiKeys
     public const string TorchLow = "torch_low";
     public const string CoffinKnock = "coffin_knock";
     public const string LidKnock = "forest_lid_knock";
+    public const string ForestSummon = "forest_summon", ForestDigThree = "forest_dig_three";
     public const string BoneStep = "bone_step";
     public const string ShardGain = "shard_gain";
     public const string PassiveSeal = "passive_seal";
@@ -534,7 +535,7 @@ public static class UiKeys
     [
         MenuMove, MenuSelect, LevelUp, ChestOpen, ElitePack, DoorOpen, RoomClear, PotionDrink,
         CryptDrip, TorchLow, CoffinKnock, LidKnock, BoneStep, ShardGain, PassiveSeal,
-        ForestWind, ForestWood, ForestLeaves, ForestBrush, ForestCrow, ForestDrop, ForestDig, ForestStep,
+        ForestWind, ForestWood, ForestLeaves, ForestBrush, ForestCrow, ForestDrop, ForestDig, ForestStep, ForestSummon, ForestDigThree,
         StepLight, StepMedium, StepHeavy, StepWater, BreathLight, BreathHard,
         KnifeDraw, WallCrash, RallyCry, BellyRupture, TendrilSever, TendrilHit,
         BurningStep, BurningFuse, GuardBlock, ZombieGrab, GraveFlight, LancePass, DevourHeal, DeathDefiance,

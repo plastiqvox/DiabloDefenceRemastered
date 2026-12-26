@@ -1,6 +1,7 @@
 using DiabloDefenceRemastered.Core.Art;
 using DiabloDefenceRemastered.Core.Modules;
 using DiabloDefenceRemastered.Core.Sim.Autoplay;
+using DiabloDefenceRemastered.Core.Sim.Enemies;
 using DiabloDefenceRemastered.Core.Sim.Enemies.Parts;
 using DiabloDefenceRemastered.Core.Sim.Road;
 using DiabloDefenceRemastered.Tests.Art;
@@ -71,6 +72,19 @@ public sealed class RoadTests
         for (var i = 1; i < WeaponSlots.SlotCount; i++) Assert.True(w.Hero.Weapons[i].IsEmpty);
         Assert.Equal(ChoiceKind.None, w.AwaitingChoice);
         Assert.Equal(7, w.Enemies.Items.Length);
+    }
+
+    [Fact]
+    public void RoadGifts_AreAlreadyOnTheGroundAtTheOpening()
+    {
+        var w = Start().World;
+        for (var i = 0; i < World.TicksPerSecond; i++)
+        {
+            w.Simulation!.Step();
+            Assert.DoesNotContain(w.Presentation.Cues.AsSpan().ToArray(), c => c.Kind is CueKind.PickupDropped or CueKind.PotionFalling or CueKind.PickupLanded);
+            w.Presentation.Clear();
+        }
+        Assert.Equal(2, w.Pickups.Items.Length);
     }
 
     [Fact]
@@ -172,6 +186,29 @@ public sealed class RoadTests
         }
         Assert.Equal(1, slowed);
         Assert.True(w.Road!.SlowedTick >= 0);
+    }
+
+    [Theory]
+    [InlineData(PilgrimMove.Swing, CueKind.EnemyAttack, PilgrimBody.SwingOn, .23f)]
+    [InlineData(PilgrimMove.Lash, CueKind.EnemySpecial, PilgrimBody.LashOn, .12f)]
+    public void Pilgrim_WhooshPeaksAtContactEvenOnMiss(PilgrimMove move, CueKind kind, float contact, float peak)
+    {
+        var w = Start().World;
+        Step(w);
+        var e = Folk(w, w.Road!.Legs[0])[0];
+        var attack = Assert.Single(e.Def.Behaviors.Select(b => b.Instance).OfType<Pilgrim>());
+        var ctx = new EnemyCtx(w, e);
+        var slot = new PartSlot();
+        e.Action = ActionState.None with { Stage = (byte)move, Dir = ctx.DirToHero, DashLength = 1f };
+        var start = w.Tick;
+        for (int i = 0; i < PilgrimBody.Length(move) * World.TicksPerSecond; i++)
+        {
+            w.Tick++;
+            if (attack.Tick(ctx, ref slot, ref e.Action) == ActionStatus.Done) break;
+        }
+        var sound = Assert.Single(w.Presentation.Cues.AsSpan().ToArray(), c => c.Source == e.Id);
+        Assert.Equal(kind, sound.Kind);
+        Assert.InRange((sound.Tick - start) * World.Dt + peak, contact, contact + World.Dt);
     }
 
     [Fact]

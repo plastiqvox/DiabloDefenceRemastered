@@ -20,6 +20,12 @@
       "channels": 1
     },
     {
+      "path": "own/sound/forest/dig_three.wav",
+      "samples": 112455,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
       "path": "own/sound/forest/drop.wav",
       "samples": 29679,
       "rate": 44100,
@@ -28,6 +34,24 @@
     {
       "path": "own/sound/forest/leaves.wav",
       "samples": 105399,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/pilgrim_swing.wav",
+      "samples": 30191,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/pilgrim_wake.wav",
+      "samples": 37651,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/staff_summon.wav",
+      "samples": 149940,
       "rate": 44100,
       "channels": 1
     },
@@ -64,6 +88,18 @@
     {
       "path": "own/sound/forest/step6.wav",
       "samples": 17155,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/thorns_retreat.wav",
+      "samples": 60051,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/thorns_rise.wav",
+      "samples": 67120,
       "rate": 44100,
       "channels": 1
     },
