@@ -570,6 +570,29 @@ public class RealAudioDataTests
     }
 
     [Fact]
+    public void GateKnight_MusicPlaysOnlyForTheFightOnTheSilentRoad()
+    {
+        var defs = RealAudioDefs();
+        var music = new MusicChoice(new SoundRouter(defs), _ => true);
+        var arrival = new CueEvent(0, CueKind.BossArrived, Vector2.One, Sim.Wp4Data.Defs.Enemies.Get("gate_knight"));
+        Assert.False(music.TryChange("stage_forest", out _, out _, out _));
+        Assert.Null(SoundRouter.BossMusicKey(arrival with { Kind = CueKind.KnightStir }, null));
+        Assert.True(music.TryChange(SoundRouter.BossMusicKey(arrival, null)!, out var battle, out _, out _));
+        Assert.Equal("own/sound/gate_knight_battle.wav", battle!.File);
+        Assert.True(battle.Loop);
+        Assert.True(music.TryChange(SoundRouter.BossMusicKey(arrival with { Kind = CueKind.KnightBurst }, null)!, out var unhelm, out _, out _));
+        Assert.Equal("own/sound/gate_knight_unhelm.wav", unhelm!.File);
+        Assert.True(unhelm.Loop);
+        Assert.True(music.TryChange("stage_forest", out var silence, out _, out _));
+        Assert.Null(silence);
+        foreach (var track in new[] { battle, unhelm })
+        {
+            var wav = WavFile.Read(File.ReadAllBytes(Path.Combine(RealData.RepoRoot(), "src", "DiabloDefenceRemastered", "OwnAssets", track.File["own/".Length..])));
+            Assert.Equal((44100, 2), (wav.Rate, wav.Channels));
+        }
+    }
+
+    [Fact]
     public void Stage2_Bindings_MatchDesign()
     {
         var defs = RealAudioDefs();

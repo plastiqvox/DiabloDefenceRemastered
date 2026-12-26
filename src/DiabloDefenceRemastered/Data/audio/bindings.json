@@ -289,11 +289,13 @@
     "music": {
       "title": "mus_title",
       "stage_cathedral": "mus_cathedral",
-      // 줄이 없는 스테이지는 음악 없이 간다: stage_forest(숲길)
+      // 줄이 없는 스테이지는 음악 없이 간다: stage_forest(숲길). 문지기 기사와 싸우는 동안만 아래 gate_knight 두 곡을 튼다.
       "morden_battle": "mus_morden",
       "isella_battle": "mus_isella",
       "arken_arrival": "mus_arken_battle",
-      "arken_phase": "mus_arken_ruin"
+      "arken_phase": "mus_arken_ruin",
+      "gate_knight_battle": "mus_gate_knight",
+      "gate_knight_unhelm": "mus_gate_knight_unhelm"
     }
   }
 }

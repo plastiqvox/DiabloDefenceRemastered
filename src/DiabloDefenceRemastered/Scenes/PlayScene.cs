@@ -267,6 +267,9 @@ public sealed class PlayScene : IScene
             if (phase == RoomPhase.Doors) _flow.Signal("doors");
         }
 
+        // 길에는 음악이 없다. 문지기 기사가 쓰러져 체력 막대가 사라지면 전용곡을 끈다.
+        if (world is { Road: not null, BossBars.Count: 0 }) StartActAudio();
+
         // 선택 대기 — 이번 스텝이 켰든 앞에서 남았든 같은 앱 틱에 올린다(3.3)
         if (world.AwaitingChoice != ChoiceKind.None) OpenChoice(world);
     }
@@ -308,7 +311,7 @@ public sealed class PlayScene : IScene
         {
             if (cue.Kind == CueKind.BossArrived) boss = true;
             else if (cue.Kind == CueKind.PotionDrink) _hud.OnPotionDrink(cue.Tick);
-            if (cue.Kind is CueKind.BossArrived or CueKind.BossPhase &&
+            if (cue.Kind is CueKind.BossArrived or CueKind.BossPhase or CueKind.KnightBurst &&
                 SoundRouter.BossMusicKey(cue, world.Options.BossHp) is { } key)
             {
                 _flow.App.Audio?.PlayMusic(key);

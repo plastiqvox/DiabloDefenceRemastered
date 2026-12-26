@@ -28,6 +28,8 @@ public sealed class SoundRouter(GameDefs defs)
     public const string IsellaMusic = "isella_battle";
     public const string ArkenArrivalMusic = "arken_arrival";
     public const string ArkenPhaseMusic = "arken_phase";
+    public const string GateKnightMusic = "gate_knight_battle";
+    public const string GateKnightUnhelmMusic = "gate_knight_unhelm";
 
     /// <summary><see cref="TryUi"/> 의 보상 소리 키 머리(<c>rewards.&lt;보상 ID&gt;.open</c> / <c>.collect</c>).</summary>
     public const string RewardKeyPrefix = "rewards.";
@@ -331,7 +333,7 @@ public sealed class SoundRouter(GameDefs defs)
     private static bool StartsInPhaseTwo(EnemyDef boss, float? hp) =>
         boss.Phases is [{ Voice: true } first, ..] && hp < first.HpBelow;
 
-    /// <summary>대사 재생 여부와 무관하게 등장·전환 신호로 전용곡을 바꾼다. 중간 보스는 페이즈 전환에도 같은 곡을 이어 튼다.</summary>
+    /// <summary>대사 재생 여부와 무관하게 등장·전환 신호로 전용곡을 바꾼다. 중간 보스는 페이즈 전환에도 같은 곡을 이어 튼다. 문지기 기사는 칼을 뽑을 때와 투구가 떨어질 때 바꾼다.</summary>
     public static string? BossMusicKey(in CueEvent cue, float? startingHp)
     {
         if (cue.Subject is not EnemyDef boss) return null;
@@ -341,6 +343,8 @@ public sealed class SoundRouter(GameDefs defs)
             ("blackash", CueKind.BossArrived) => IsellaMusic,
             ("skeleton_king", CueKind.BossArrived) when !StartsInPhaseTwo(boss, startingHp) => ArkenArrivalMusic,
             ("skeleton_king", CueKind.BossArrived or CueKind.BossPhase) => ArkenPhaseMusic,
+            ("gate_knight", CueKind.BossArrived) => GateKnightMusic,
+            ("gate_knight", CueKind.KnightBurst) => GateKnightUnhelmMusic,
             _ => null,
         };
     }

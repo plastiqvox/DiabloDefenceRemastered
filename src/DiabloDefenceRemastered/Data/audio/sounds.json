@@ -498,6 +498,8 @@
     { "id": "mus_morden",    "file": "own/sound/ossuary_morden.wav" },
     { "id": "mus_isella",    "file": "own/sound/ossuary_isella.wav" },
     { "id": "mus_arken_battle", "file": "own/sound/arken_battle.wav" },
-    { "id": "mus_arken_ruin",   "file": "own/sound/arken_ruin.wav" }
+    { "id": "mus_arken_ruin",   "file": "own/sound/arken_ruin.wav" },
+    { "id": "mus_gate_knight",        "file": "own/sound/gate_knight_battle.wav" },
+    { "id": "mus_gate_knight_unhelm", "file": "own/sound/gate_knight_unhelm.wav" }
   ]
 }

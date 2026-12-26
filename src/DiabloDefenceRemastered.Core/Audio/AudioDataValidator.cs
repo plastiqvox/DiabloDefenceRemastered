@@ -180,7 +180,7 @@ public sealed class AudioDataValidator : IDataValidator
         {
             var p = $"{root}.music.{k}";
             if (k is not (TitleMusicKey or SoundRouter.MordenMusic or SoundRouter.IsellaMusic or
-                SoundRouter.ArkenArrivalMusic or SoundRouter.ArkenPhaseMusic))
+                SoundRouter.ArkenArrivalMusic or SoundRouter.ArkenPhaseMusic or SoundRouter.GateKnightMusic or SoundRouter.GateKnightUnhelmMusic))
                 Target(k, defs.Stages, "스테이지", p);
             if (!defs.Music.TryGet(v.Id, out _)) ctx.Add(BindingsFile, p, $"음악 '{v.Id}' 가 없다{Suggest(v.Id, defs.Music)}");
         }
