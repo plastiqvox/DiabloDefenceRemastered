@@ -45,6 +45,7 @@
 | [docs/architecture.md](docs/architecture.md) | 설계서 — 코드 구조와 형식 |
 | [docs/brief.md](docs/brief.md) | 처음 요구사항, 원작 분석, 그림 자원 표 |
 | [docs/skill-icon-art.md](docs/skill-icon-art.md) | 주문·패시브 아이콘 만드는 방법 |
+| [원소 마법 레퍼런스](docs/references/spell-benchmark.md) · [시전 자료실](docs/references/spell-benchmark.html) | 패스 오브 엑자일 1·2와 디아블로 3·4 비교. 전투 방식별 주문 후보 60개와 원작 출처는 마크다운, 캡처·영상은 HTML에서 확인 |
 | [tools/BalanceRun/README.md](tools/BalanceRun/README.md) | 화면 없이 여러 판을 돌려 밸런스를 재는 도구 |
 
 ## 그림·소리 자원
