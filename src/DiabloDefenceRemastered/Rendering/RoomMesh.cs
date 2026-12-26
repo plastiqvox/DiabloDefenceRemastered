@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Text;
+using DiabloDefenceRemastered.Core.Assets;
 using DiabloDefenceRemastered.Core.Map;
 using Microsoft.Xna.Framework.Graphics;
 using Color = Microsoft.Xna.Framework.Color;
@@ -30,7 +31,7 @@ public readonly struct RoomVertex(XnaVector3 pos, XnaVector3 normal, XnaVector4 
 /// <summary>
 /// 실시간 3D 배경 시험판(2026-11-22 사용자 결정 "FHD·QHD·UHD 지원 — 3D 배경"): 맵 그림 폴더의 <c>room.r3d</c>(Blender 가 지은 방 — <c>export_room.py</c>)를 읽어
 /// 재질별 정점·인덱스 버퍼와 질감(밉맵을 직접 만듦 — 1k 질감이 화면에서 크게 줄어 밉맵 없이는 반짝임)으로 둔다.
-/// R3D2는 R3D1의 재질 목록 앞에 공유 조각 배치(이름·위치·크기·회전)를 둔다.
+/// R3D2는 R3D1의 재질 목록 앞에 공유 조각 배치(이름·위치·크기·회전)를 둔다. R3D3은 R3D2의 정점과 인덱스를 재질마다 줄여 담는다(<see cref="RoomPack"/>).
 /// </summary>
 public sealed class RoomMesh : IDisposable
 {
@@ -241,8 +242,9 @@ public sealed class RoomMesh : IDisposable
     {
         using var r = new BinaryReader(File.OpenRead(path), Encoding.UTF8);
         var format = Encoding.ASCII.GetString(r.ReadBytes(4));
-        if (format is not ("R3D1" or "R3D2")) throw new InvalidDataException($"방 메시 형식이 아니다: {path}");
-        carvings.Prepare(r, assetRoot, format == "R3D2" ? r.ReadInt32() : 0);
+        if (format is not ("R3D1" or "R3D2" or "R3D3")) throw new InvalidDataException($"방 메시 형식이 아니다: {path}");
+        carvings.Prepare(r, assetRoot, format != "R3D1" ? r.ReadInt32() : 0);
+        var packed = format == "R3D3";
         if (floor is >= 1 and <= 4 && map is not null) carvings.Dress(assetRoot, floor, map);
         var count = r.ReadInt32();
         var parts = new List<Part>(count);
@@ -320,9 +322,10 @@ public sealed class RoomMesh : IDisposable
             var nv = r.ReadInt32();
             var ni = r.ReadInt32();
             // 정점(float 12 = RoomVertex 48바이트, 작은 끝)·인덱스를 한 번에 읽는다 — float 하나씩 읽으면 큰 방(정점 수십만)에서 수 초 걸렸음
-            if (nv < 0 || ni < 0 || nv * 48L + ni * 4L > r.BaseStream.Length - r.BaseStream.Position)
+            // 줄여 담은 재질은 풀린 크기가 남은 길이보다 크다. zlib 은 1032배까지 줄이므로 그보다 크면 깨진 파일이다
+            if (nv < 0 || ni < 0 || nv * 48L + ni * 4L > (r.BaseStream.Length - r.BaseStream.Position) * (packed ? 1032L : 1L))
                 throw new InvalidDataException($"방 메시가 잘렸다: {path}");
-            var (verts, idx) = carvings.ReadPart(r.BaseStream, name, nv, ni);
+            var (verts, idx) = carvings.ReadPart(r.BaseStream, name, nv, ni, packed);
             // 먼저 구운 숲 메시에는 고인 물이 납작한 판으로 들어 있다. 물은 StillWater 가 따로 그리므로 판은 버리고, 판 밑이라 까맣게 구워진 땅의 가림을 걷는다
             if (name == "wild_water")
             {

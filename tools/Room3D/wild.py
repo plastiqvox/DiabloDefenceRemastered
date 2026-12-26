@@ -18,6 +18,8 @@ import bpy
 import numpy as np
 from mathutils import Euler, Matrix, Vector, noise
 
+import roompack
+
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
 OWN = os.path.join(ROOT, 'src', 'DiabloDefenceRemastered', 'OwnAssets')
 
@@ -644,8 +646,7 @@ def export(scene, folder, sky, ao_dist=1.6, ao_samples=48):
         out.extend(idx.tobytes())
         total += len(idx) // 3
         print(f'PART {p} tris={len(idx) // 3} verts={len(verts)}')
-    with open(os.path.join(folder, 'room.r3d'), 'wb') as f:
-        f.write(out)
+    size = roompack.save(os.path.join(folder, 'room.r3d'), out)
     with open(os.path.join(folder, 'torches.json'), 'w', encoding='utf-8') as f:
         json.dump({'torches': [], 'candles': [[round(v, 3) for v in scene.game(*c)] for c in scene.candles]}, f)
     sky = dict(sky)
@@ -654,7 +655,7 @@ def export(scene, folder, sky, ao_dist=1.6, ao_samples=48):
         sky['fires'] = [dict(l, at=[round(v, 3) for v in scene.game(*l['at'])]) for l in scene.fires]
     with open(os.path.join(folder, 'sky.json'), 'w', encoding='utf-8') as f:
         json.dump(sky, f, indent=1)
-    print(f'EXPORT {folder} tris={total} bytes={len(out)}')
+    print(f'EXPORT {folder} tris={total} bytes={size}')
     return obs
 
 

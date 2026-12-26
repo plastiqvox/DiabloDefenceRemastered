@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using DiabloDefenceRemastered.Core.Assets;
 using Matrix = Microsoft.Xna.Framework.Matrix;
 using V3 = Microsoft.Xna.Framework.Vector3;
 using V4 = Microsoft.Xna.Framework.Vector4;
@@ -163,7 +164,7 @@ internal sealed class RoomCarvings
     }
 
     // 기존 재질 버퍼에 합쳐서 기둥 수가 늘어도 그리기 호출 수는 늘지 않는다.
-    public (RoomVertex[], int[]) ReadPart(Stream stream, string material, int v, int k)
+    public (RoomVertex[], int[]) ReadPart(Stream stream, string material, int v, int k, bool packed = false)
     {
         var nv = v;
         var ni = k;
@@ -171,8 +172,14 @@ internal sealed class RoomCarvings
             if (s.Material == material) { nv += s.Vertices.Length; ni += s.Indices.Length; }
         var verts = new RoomVertex[nv];
         var idx = new int[ni];
-        stream.ReadExactly(MemoryMarshal.AsBytes(verts.AsSpan(0, v)));
-        stream.ReadExactly(MemoryMarshal.AsBytes(idx.AsSpan(0, k)));
+        var ownVerts = MemoryMarshal.AsBytes(verts.AsSpan(0, v));
+        var ownIdx = MemoryMarshal.AsBytes(idx.AsSpan(0, k));
+        if (packed) RoomPack.ReadPart(stream, ownVerts, ownIdx);
+        else
+        {
+            stream.ReadExactly(ownVerts);
+            stream.ReadExactly(ownIdx);
+        }
         foreach (var (s, model, normal) in _placements)
         {
             if (s.Material != material) continue;

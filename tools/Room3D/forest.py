@@ -19,6 +19,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import heap
 import remains
+import roompack
 import wild
 from thicket import GREEN, STRAW, bramble, fern, tuft
 from wild import Matrix, Vector, bpy, noise, smooth
@@ -435,8 +436,7 @@ def shapes():
 
 def standing():
     """이미 구운 방 메시(room.r3d)에서 물에 비칠 삼각형(지은 좌표)과 달빛을 받은 밝기."""
-    with open(os.path.join(OUT, 'room.r3d'), 'rb') as f:
-        raw = f.read()
+    raw = roompack.load(os.path.join(OUT, 'room.r3d'))
     at, tris, tone, k = 12, [], [], math.sqrt(0.5)
     for _ in range(struct.unpack_from('<i', raw, 8)[0]):
         names = []
@@ -2376,8 +2376,7 @@ def even_ground(path):
     땅의 UV 는 자리가 아니라 (흙, 젖음)이라 접선의 부호가 삼각형 안에서도 뒤집힌다. 셰이더는 그 부호 붙은 값의 크기를
     주변광 가림으로 읽으므로, 부호가 섞인 삼각형 가운데가 0 을 지나 까만 줄이 된다. 땅 셰이더는 접선을 쓰지 않는다.
     """
-    with open(path, 'rb') as f:
-        raw = f.read()
+    raw = roompack.load(path)
     at, count = 12, struct.unpack_from('<i', raw, 8)[0]
     out = bytearray(raw[:12])
     for _ in range(count):
@@ -2400,8 +2399,7 @@ def even_ground(path):
         else:
             out += raw[head:end]
         at = end
-    with open(path, 'wb') as f:
-        f.write(out)
+    roompack.save(path, out)
 
 
 obs = wild.export(S, OUT, sky)
