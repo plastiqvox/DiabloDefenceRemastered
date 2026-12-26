@@ -495,40 +495,40 @@ public sealed class IceCrystalArt : IDisposable
         }
     }
 
-    /// <summary>아이스 블라스트: 착지점에 왕관처럼 박힌 가시는 차례로 부러진다. 판정 반경까지 낮게 날아가는 긴 조각과 별개다.</summary>
+    /// <summary>아이스 블라스트의 파편이 판정과 함께 퍼진 뒤 바닥에 누워 저마다 다른 속도로 녹는다.</summary>
     private void Splinters(IsoMath iso, in FxEvent fx, float age, uint key, INavWorld? nav)
     {
-        const float delay = 0.02f, hold = 0.30f, stagger = 0.22f;
-        if (age >= delay + hold + stagger + SnapTime) return;
-        var scatter = SpikeScatter(nav, fx.Pos);
-        var foot = IceShardMesh.ToIso(iso, fx.Pos, 0f);
+        const float life = 1.45f;
+        if (age >= life) return;
         var turn = StableHash.ToUnit(key) * MathF.Tau;
-        for (uint i = 0; i < 20; i++)
+        for (uint i = 0; i < 12; i++)
         {
             var seed = StableHash.Of(key, i, 91u);
             float R(uint salt) => StableHash.ToUnit(StableHash.Of(seed, salt));
+            var size = R(3);
+            var land = 0.18f + 0.14f * R(2);
+            var melt = Smooth((age - land - 0.20f - 0.15f * R(5)) / (0.45f + 0.33f * size));
+            if (melt >= 1f) continue;
             var angle = i * 2.39996f + R(1) * 0.28f + turn;
             var (s, c) = MathF.SinCos(angle);
-            var radial = Vector3.Normalize(new Vector3(c + 2f * s, 2f * s - c, 0f));
-            if (i < 8)
-            {
-                var axis = Vector3.Normalize(radial + Vector3.UnitZ * (0.45f + 0.9f * R(2)));
-                var length = 0.42f + 0.50f * R(3);
-                _any |= Erupt(foot + radial * (0.10f + 0.16f * R(4)), axis, length, 0.028f + 0.085f * length,
-                              age - delay * R(5), hold + stagger * R(6), seed, 1, scatter);
-                continue;
-            }
-            const float flight = 0.26f;
-            if (age >= flight) continue;
-            var at = fx.Pos + new Vector2(c, s) * (fx.Radius * Math.Min(1f, age / IceBurst.ShardTime) * (0.86f + 0.14f * age / flight));
+            // 파편 피해는 화면 거리 기준이다. 일부는 안쪽에 떨어져 둥근 테두리가 생기지 않는다.
+            var dir = new Vector2(c, s);
+            var reach = i % 3 == 0 ? 1f : 0.35f + 0.62f * R(6);
+            var t = Math.Min(1f, age / land);
+            var travel = Math.Min(1f, age / IceBurst.ShardTime) * (0.88f + 0.12f * t);
+            var at = fx.Pos + dir * (fx.Radius * reach * travel);
             if (nav is not null && !nav.ProjectileLineClear(fx.Pos, at)) continue;
-            var height = Math.Max(2f, 9f + age * (50f + R(2) * 100f - 480f * age));
-            var fly = Vector3.Normalize(radial + Vector3.UnitZ * (0.25f - 1.6f * age));
-            _mesh.AddCrystal(IceShardMesh.ToIso(iso, at, height), fly, 0.26f + R(3) * 0.36f, 0.030f + 0.022f * R(4), 5, seed, angle + age * 9f, Math.Clamp((flight - age) / 0.10f, 0f, 1f), prism: false);
+            var height = (1f - t) * (9f + 0.5f * Gravity * IceShardMesh.PxPerZ * land * land * t);
+            var axis = Vector3.Normalize(Push(dir) + Vector3.UnitZ * ((0.5f - t) * (1f - t)));
+            var length = (0.18f + 0.30f * size) * (1f - melt);
+            var width = length * (0.23f + 0.14f * R(4)) * (1f - 0.6f * melt);
+            var center = IceShardMesh.ToIso(iso, at, height + width * IceShardMesh.PxPerZ * 0.5f);
+            _mesh.AddChip(center, axis, length, width, seed, angle + t * 3f, 1f - melt);
+            _any = true;
         }
     }
 
-    /// <summary>터진 아이스 블라스트가 사방으로 쏟아 내는 안개. 가운데는 두껍게 고였다가 늦게 걷힌다.</summary>
+    /// <summary>착탄 직후 김이 바깥으로 밀려나며 가운데 파편과 서리 무늬가 먼저 드러난다.</summary>
     private void Gush(in FxEvent fx, float age, uint key, INavWorld? nav)
     {
         const int count = 15;
@@ -539,7 +539,7 @@ public sealed class IceCrystalArt : IDisposable
             var out2 = new Vector2(c, 0.5f * s) * fx.Radius;
             var core = i < 4;
             Pour(fx.Pos, fx.Pos + out2 * (core ? 0.18f : 0.30f + 0.25f * R(2)), out2 * (core ? 0.2f : 0.7f + 0.9f * R(3)), 26f + 16f * R(4),
-                 core ? 26f : 15f + 8f * R(5), core ? 1.3f : 0.75f + 0.5f * R(6), age - 0.03f * R(7), core ? 2.8f : 1.9f + 1.0f * R(8), nav);
+                 core ? 12f : 15f + 8f * R(5), core ? 0.65f : 0.60f + 0.35f * R(6), age - 0.03f * R(7), core ? 0.65f : 1.2f + 0.65f * R(8), nav);
         }
     }
 
@@ -583,15 +583,18 @@ public sealed class IceCrystalArt : IDisposable
         return true;
     }
 
-    /// <summary>솟은 결정이 서 있는 동안 둘레 바닥을 비추는 냉기 빛.</summary>
+    /// <summary>글레이셜 스파이크의 가시와 아이스 블라스트의 녹는 파편이 바닥을 비추는 냉기 빛.</summary>
     public void AddLights(List<PointLight> lights)
     {
         if (_iso is null) return;
         foreach (var (fx, _) in _bursts)
         {
-            if (fx.ProjectileId != "pj_glacial_spike") continue;
+            var blast = fx.ProjectileId == "pj_ice_blast";
+            if (!blast && fx.ProjectileId != "pj_glacial_spike") continue;
             var age = _now - fx.Tick * World.Dt;
-            lights.Add(new PointLight(fx.Pos, 60f + fx.Radius, RootColor, 0.24f * Smooth(age / 0.12f) * (1f - Smooth((age - 0.45f) / 0.5f)), 22f));
+            var fade = blast ? Smooth((age - 0.60f) / 1.05f) : Smooth((age - 0.45f) / 0.5f);
+            if (fade < 1f)
+                lights.Add(new PointLight(fx.Pos, 60f + fx.Radius, RootColor, 0.24f * Smooth(age / 0.12f) * (1f - fade), 22f));
         }
     }
 
@@ -614,7 +617,8 @@ public sealed class IceCrystalArt : IDisposable
                 Splinters(iso, fx, age, key, nav);
             }
             if (age >= BurstLife) continue;
-            Frost(fx.Pos, born, orb ? 2.0f : 2.6f, orb ? 54f : MathF.Max(34f, fx.Radius * 1.12f), key);
+            var frostRadius = orb ? 54f : MathF.Max(34f, spike ? fx.Radius * 1.12f : SpellSurface.FrostRadius(fx));
+            Frost(fx.Pos, born, orb ? 2.0f : 2.6f, frostRadius, key);
             var height = orb ? StaffLaunch.HandHeight : 9f;
             if (age < 0.16f) Halos.Add((fx.Pos - Vector2.UnitY * height, (orb ? 58f : 41f) * (1f - age / 0.16f)));
             const float life = 0.85f;

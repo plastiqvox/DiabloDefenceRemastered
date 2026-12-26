@@ -104,6 +104,9 @@ public sealed class SpellSurface : IDisposable
         }
     }
 
+    // 서리 셰이더가 가장자리를 깎으므로, 블라스트는 떨어진 파편 아래까지 성에와 젖은 흔적을 함께 넓힌다.
+    internal static float FrostRadius(in FxEvent fx) => fx.ProjectileId == "pj_ice_blast" ? fx.Radius * 1.65f : fx.Radius;
+
     public void Impact(in FxEvent fx)
     {
         // 폭발의 밀려난 안개만 남긴다. 화면 굴절이나 먼지의 수명은 늘리지 않는다.
@@ -111,7 +114,7 @@ public sealed class SpellSurface : IDisposable
             PushAir(new Draft(fx.Pos, Vector2.Zero, fx.Tick * World.Dt, Math.Clamp(fx.Radius, 52f, 145f), 0.88f));
         if (fx.Def.Procedural != FrostNovaArt.Impact && fx.Def.Id is not ("fx_ice_hit" or "fx_glacial_explode" or "fx_frostnova_hit" or "fx_iceorb_explode")) return;
         var pos = fx.Pos;
-        var radius = Math.Clamp(fx.Radius, 27f, fx.Def.Id == "fx_glacial_explode" ? 116f : 76f);
+        var radius = Math.Clamp(FrostRadius(fx), 27f, fx.Def.Id == "fx_glacial_explode" ? 116f : 76f);
         var time = fx.Tick * World.Dt;
         foreach (var mark in Ice)
             if (time - mark.Born < 0.4f && Vector2.DistanceSquared(mark.Pos, pos) < 14f * 14f && mark.Radius >= radius) return;
