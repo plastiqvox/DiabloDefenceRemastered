@@ -1,0 +1,206 @@
+namespace DiabloDefenceRemastered.Core.Art;
+
+/// <summary>
+/// 어깨에 걸린 깃 망토의 천 풀이(XPBD). 줄(위 → 끝단) × 칸(둘레) 격자이고 맨 위 몇 줄은 몸을 따라간다. 자리는 몸 좌표(x 오른쪽, y 앞, z 위, 월드 px)이다.
+/// 그림에만 쓰고 판의 규칙에는 쓰지 않는다. 난수가 없어 같은 움직임에는 같은 결과가 나온다. 원본은 <c>tools/PilgrimSprites/cloth.py</c>.
+/// </summary>
+public sealed class CapeCloth
+{
+    /// <summary>한 번에 나아가는 시간(초).</summary>
+    public const float Dt = 1f / 60f;
+
+    private const float Gravity = 520f, Drag = 3.4f, Light = .84f;             // Light: 깃이라 가벼워 중력에서 덜어 내는 몫
+    private const float Stretch = 2e-6f, Shear = 8e-5f, Bend = 4e-5f;          // 잡아당김·비틀림·접힘의 무름
+    private const float Thick = .7f, Floor = .35f, TopSpeed = 300f;
+    private const int Sub = 8;
+
+    private readonly record struct Link(int A, int B, float Length, float Soft);
+
+    private readonly int _rows, _cols, _pinned;
+    private readonly Vector3[] _rest, _x, _v, _old, _pull, _from;
+    private readonly float[] _reach, _hold, _ride;
+    private readonly Link[] _links;
+
+    /// <param name="rest">펼친 모양. 이은 길이의 기준이다.</param>
+    /// <param name="pinned">몸에 붙은 줄 수.</param>
+    public CapeCloth(Vector3[] rest, int rows, int cols, int pinned)
+    {
+        if (rest.Length != rows * cols || pinned < 1 || pinned >= rows) throw new ArgumentException("망토 격자의 크기가 맞지 않다");
+        (_rest, _rows, _cols, _pinned) = (rest, rows, cols, pinned);
+        int n = rest.Length;
+        (_x, _v, _old, _pull, _from) = ((Vector3[])rest.Clone(), new Vector3[n], new Vector3[n], new Vector3[n], new Vector3[cols * pinned]);
+        (_reach, _hold, _ride) = (new float[n], new float[n], new float[n]);
+        for (int r = 0; r < rows; r++)
+            for (int c = 0; c < cols; c++)
+            {
+                int i = r * cols + c;
+                _reach[i] = r < pinned ? 0f : _reach[i - cols] + 1.02f * Vector3.Distance(rest[i], rest[i - cols]);
+                // 깃대가 있어 접히지 않고 제 모양으로 돌아가려 한다. 위쪽은 어깨를 거의 따라가고 끝단은 늦게 온다
+                _hold[i] = 6f + 9f * Smooth(20f, 58f, rest[i].Z);
+                _ride[i] = .25f + .6f * Smooth(30f, 62f, rest[i].Z);
+            }
+        var links = new List<Link>();
+        // 이웃한 이음을 잇따라 풀면 한쪽으로 쏠리므로 하나씩 걸러 두 번에 나눈다
+        void Join(int step, int down, float soft)
+        {
+            for (int part = 0; part < 2; part++)
+                for (int r = 0; r + down < rows; r++)
+                    for (int c = Math.Max(0, -step); c + Math.Max(0, step) < cols; c++)
+                    {
+                        if ((down > 0 ? r / down : c / step) % 2 != part || r + down < pinned) continue;
+                        int a = r * cols + c, b = (r + down) * cols + c + step;
+                        links.Add(new Link(a, b, Vector3.Distance(rest[a], rest[b]), soft));
+                    }
+        }
+        Join(1, 0, Stretch);
+        Join(0, 1, Stretch);
+        Join(1, 1, Shear);
+        Join(-1, 1, Shear);
+        Join(2, 0, Bend);
+        Join(0, 2, Bend);
+        _links = [.. links];
+    }
+
+    public ReadOnlySpan<Vector3> Points => _x;
+    public ReadOnlySpan<Vector3> Rest => _rest;
+
+    private static float Smooth(float a, float b, float x) { x = Math.Clamp((x - a) / (b - a), 0f, 1f); return x * x * (3f - 2f * x); }
+
+    /// <summary>몸에 붙어 간 자리에서 다시 시작한다.</summary>
+    public void Reset(CapeBody body)
+    {
+        for (int i = 0; i < _x.Length; i++) _x[i] = body.Carry(_rest[i]);
+        Array.Clear(_v);
+    }
+
+    /// <summary>몸이 <paramref name="angle"/>(라디안)만큼 돌았다. 천은 세상에 남으려 하므로 몸에서 보면 거꾸로 돈다.</summary>
+    public void Turn(float angle)
+    {
+        var (sin, cos) = MathF.SinCos(-angle);
+        for (int i = 0; i < _x.Length; i++)
+        {
+            var (p, v) = (_x[i], _v[i]);
+            _x[i] = new(p.X * cos - p.Y * sin, p.X * sin + p.Y * cos, p.Z);
+            _v[i] = new(v.X * cos - v.Y * sin, v.X * sin + v.Y * cos, v.Z);
+        }
+    }
+
+    /// <summary>한 걸음(<see cref="Dt"/>). 몸은 <paramref name="from"/> 에서 <paramref name="to"/> 로 가고, <paramref name="wind"/> 는 몸에서 본 바람(px/초)이다.</summary>
+    public void Step(CapeBody from, CapeBody to, Vector3 wind)
+    {
+        const float h = Dt / Sub, damp = Drag * h;
+        int pins = _pinned * _cols;
+        _x.AsSpan(0, pins).CopyTo(_from);
+        wind.Z += Gravity * Light / Drag;
+        for (int i = pins; i < _x.Length; i++)
+        {
+            var goal = to.Carry(_rest[i]);
+            _pull[i] = wind + (goal - from.Carry(_rest[i])) * (_ride[i] / Dt) + (goal - _x[i]) * _hold[i];
+        }
+        for (int s = 0; s < Sub; s++)
+        {
+            float u = (s + 1f) / Sub;
+            for (int i = 0; i < pins; i++)
+            {
+                _old[i] = _x[i];
+                _x[i] = Vector3.Lerp(_from[i], to.Carry(_rest[i]), u);
+            }
+            for (int i = pins; i < _x.Length; i++)
+            {
+                var v = _v[i];
+                v.Z -= Gravity * h;
+                v += (_pull[i] - v) * damp;
+                _old[i] = _x[i];
+                _x[i] += v * h;
+            }
+            foreach (ref readonly var link in _links.AsSpan())
+            {
+                ref var a = ref _x[link.A];
+                ref var b = ref _x[link.B];
+                float wa = link.A < pins ? 0f : 1f, wb = link.B < pins ? 0f : 1f;
+                var d = a - b;
+                float n = d.Length() + 1e-9f;
+                d *= (n - link.Length) / (n * (wa + wb + link.Soft / (h * h)));
+                a -= d * wa;
+                b += d * wb;
+            }
+            for (int i = pins; i < _x.Length; i++)
+            {
+                // 위에서부터 잰 길이보다 멀어지지 않는다
+                var root = _x[(_pinned - 1) * _cols + i % _cols];
+                var d = _x[i] - root;
+                float far = d.LengthSquared();
+                if (far > _reach[i] * _reach[i]) _x[i] = root + d * (_reach[i] / MathF.Sqrt(far));
+            }
+            Collide(from, to, u, h, pins);
+        }
+    }
+
+    private void Collide(CapeBody from, CapeBody to, float u, float h, int pins)
+    {
+        Span<Vector3> root = stackalloc Vector3[CapeBody.Capsules], axis = stackalloc Vector3[CapeBody.Capsules];
+        Span<float> square = stackalloc float[CapeBody.Capsules];
+        for (int k = 0; k < CapeBody.Capsules; k++)
+        {
+            root[k] = Vector3.Lerp(from.A[k], to.A[k], u);
+            axis[k] = Vector3.Lerp(from.B[k], to.B[k], u) - root[k];
+            square[k] = 1f / MathF.Max(1e-6f, axis[k].LengthSquared());
+        }
+        for (int i = pins; i < _x.Length; i++)
+        {
+            var p = _x[i];
+            bool touch = false;
+            for (int k = 0; k < CapeBody.Capsules; k++)
+            {
+                float t = Math.Clamp(Vector3.Dot(p - root[k], axis[k]) * square[k], 0f, 1f);
+                var d = p - root[k] - axis[k] * t;
+                float r = to.Ra[k] + (to.Rb[k] - to.Ra[k]) * t + Thick;
+                if (d.LengthSquared() >= r * r) continue;
+                // 팔과 지팡이 안쪽에 걸린 자락은 바깥으로 넘겨, 든 팔이 망토를 들어 올리게 한다
+                var on = p - d;
+                d += to.Out[k] * MathF.Max(0f, .12f * r - Vector3.Dot(d, to.Out[k]));
+                p = on + d * (r / (d.Length() + 1e-9f));
+                touch = true;
+            }
+            bool low = p.Z < Floor;
+            if (low)
+            {
+                // 땅에 닿은 자락은 쉽게 끌리지 않는다
+                p = new Vector3(p.X - .7f * (p.X - _old[i].X), p.Y - .7f * (p.Y - _old[i].Y), Floor);
+            }
+            _x[i] = p;
+            var v = (p - _old[i]) / h;
+            if (low) v *= new Vector3(.55f, .55f, 0f);
+            if (touch) v *= .985f;
+            float speed = v.LengthSquared();
+            _v[i] = speed > TopSpeed * TopSpeed ? v * (TopSpeed / MathF.Sqrt(speed)) : v;
+        }
+    }
+}
+
+/// <summary>망토가 걸리고 부딪히는 몸의 한 자세. 펼친 자리를 어깨로 옮기는 변환과, 몸통·다리·팔·지팡이를 감싼 캡슐이다.</summary>
+public sealed class CapeBody
+{
+    public const int Capsules = 13;
+
+    /// <summary>펼친 자리 → 몸에 붙어 간 자리(열 벡터 셋과 옮김).</summary>
+    public Vector3 X = Vector3.UnitX, Y = Vector3.UnitY, Z = Vector3.UnitZ, At;
+    public readonly Vector3[] A = new Vector3[Capsules], B = new Vector3[Capsules];
+    public readonly float[] Ra = new float[Capsules], Rb = new float[Capsules];
+    /// <summary>캡슐에서 망토가 있어야 할 쪽. 팔과 지팡이에만 있고 몸통과 다리는 0이다.</summary>
+    public readonly Vector3[] Out = new Vector3[Capsules];
+
+    public Vector3 Carry(Vector3 p) => X * p.X + Y * p.Y + Z * p.Z + At;
+
+    /// <summary>두 자세 사이.</summary>
+    public void Blend(CapeBody a, CapeBody b, float t)
+    {
+        (X, Y, Z, At) = (Vector3.Lerp(a.X, b.X, t), Vector3.Lerp(a.Y, b.Y, t), Vector3.Lerp(a.Z, b.Z, t), Vector3.Lerp(a.At, b.At, t));
+        for (int i = 0; i < Capsules; i++)
+        {
+            (A[i], B[i]) = (Vector3.Lerp(a.A[i], b.A[i], t), Vector3.Lerp(a.B[i], b.B[i], t));
+            (Ra[i], Rb[i]) = (a.Ra[i] + (b.Ra[i] - a.Ra[i]) * t, a.Rb[i] + (b.Rb[i] - a.Rb[i]) * t);
+            Out[i] = Vector3.Lerp(a.Out[i], b.Out[i], t);
+        }
+    }
+}

@@ -43,6 +43,18 @@ public readonly record struct HeroResponse(int Frame, Vector2 Facing)
         return null;
     }
 
+    /// <summary>
+    /// 맞는 자세의 장을 제 몸에서 본 쪽으로 바꾼다. 판은 화면에서 밀리는 쪽(남·서·북·동)으로 고르고 스프라이트도 그렇게 그렸지만,
+    /// 3D 주인공의 장은 제 몸 기준(앞·오른쪽·뒤·왼쪽)이라 보는 방향마다 어느 장인지가 달라진다.
+    /// </summary>
+    public static int OnBody(int frame, int dir)
+    {
+        if (frame is < Recoil or > Count) return frame;
+        int side = Math.DivRem(frame - Recoil, Steps, out int step);
+        int body = ((2 * side - dir + 8) % 8) switch { 7 or 0 or 1 => 0, 2 => 1, 6 => 3, _ => 2 };
+        return Recoil + body * Steps + step;
+    }
+
     // 원래 방향으로 힘을 받은 뒤 두 자세에 걸쳐 다음 걸음 쪽으로 몸을 돌린다.
     private static Vector2 Turn(Vector2 from, Vector2 to, int i)
     {

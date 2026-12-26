@@ -17,6 +17,23 @@ public class HeroResponseTests
     }
 
     [Theory]
+    [InlineData(0, 0, 0)]   // 남쪽을 보다 남쪽으로 밀리면 앞으로
+    [InlineData(0, 1, 1)]   // 서쪽은 남쪽을 보는 몸의 오른쪽
+    [InlineData(0, 2, 2)]
+    [InlineData(0, 3, 3)]
+    [InlineData(2, 1, 0)]   // 서쪽을 보다 서쪽으로
+    [InlineData(4, 1, 3)]   // 등을 보일 때의 서쪽은 왼쪽
+    [InlineData(6, 0, 1)]
+    [InlineData(7, 0, 0)]   // 비스듬히 볼 때는 가까운 앞이나 뒤로 친다
+    [InlineData(5, 0, 2)]
+    public void Hit_SideAsSeenFromTheBody(int dir, int push, int body)
+    {
+        for (int step = 0; step < HeroResponse.Steps; step++)
+            Assert.Equal(HeroResponse.Recoil + body * HeroResponse.Steps + step, HeroResponse.OnBody(HeroResponse.Recoil + push * HeroResponse.Steps + step, dir));
+        for (int frame = 1; frame < HeroResponse.Recoil; frame++) Assert.Equal(frame, HeroResponse.OnBody(frame, dir));
+    }
+
+    [Theory]
     [InlineData(ClipKind.Walk, 1)]
     [InlineData(ClipKind.Run, 5)]
     public void Release_HoldThenRecoverWithoutDelayingTheStride(ClipKind clip, int first)

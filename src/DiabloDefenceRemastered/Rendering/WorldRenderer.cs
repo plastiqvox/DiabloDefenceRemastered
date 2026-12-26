@@ -58,6 +58,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private PoisonCloudArt? _poisonCloud;
     private RotAcidArt? _rotAcid;
     private LarvaArt? _larva;
+    private LiveHero? _liveHero;
     private readonly EnemyMagic _enemyMagic = new();
     private readonly LanternAura _lanternAura = new();
     private MeteorArt? _meteors;
@@ -417,6 +418,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _cinders?.Update(f, _alphaInterp);
         _ringTex = prim.Ring;
         _larva?.Prepare(device, batch, f, Fx, _alphaInterp, s);
+        if (_liveHero is { } body && HeroFrame(world) is { } posed)
+            body.Prepare(device, batch, posed.Sprite.Action, posed.Dir, posed.Frame, Vector2.Lerp(world.Hero.PrevPos, world.Hero.Pos, _alphaInterp), (f.StageTick + _alphaInterp) * World.Dt, s);
 
         // ── 0~5층 ───────────────────────────────────────────────
         device.SetRenderTarget(_worldRT);
@@ -909,6 +912,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _poisonCloud = PoisonCloudArt.TryLoad(device, _app.Log);
             _rotAcid = RotAcidArt.TryLoad(device, _app.Log);
             _larva = LarvaArt.TryLoad(device, Art.Store.AssetRoot, _app.Log);
+            _liveHero = LiveHero.TryLoad(device, Art.Store.AssetRoot, _app.Log);
             _volumeFire = VolumeFireArt.TryLoad(device, _app.Log);
             _rim = RimLight.TryLoad(device, _app.Log, _volumeFire?.NoiseVolume);
             _tendril.Kindle(_volumeFire?.NoiseVolume);
@@ -1050,8 +1054,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
 
     private Vector2? HeroTip(World w, Vector2 heroDraw)
     {
-        if (w.Hero.Dead || HeroFrame(w) is not { } f || f.Handle.Action is not { } action) return null;
-        return action.TryTip(f.Dir, f.Frame, out var tip) ? heroDraw + tip - new Vector2(0f, _frame.HeroLift) : null;
+        if (w.Hero.Dead || HeroFrame(w) is not { } f) return null;
+        if (_liveHero?.Tip(f.Sprite.Action, f.Dir, f.Frame) is not { } tip && (f.Handle.Action is not { } action || !action.TryTip(f.Dir, f.Frame, out tip))) return null;
+        return heroDraw + tip - new Vector2(0f, _frame.HeroLift);
     }
 
     /// <summary>그 자리의 걷는 면 높이(월드 px). 평평한 방은 0.</summary>
@@ -1071,6 +1076,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         var h = pose.Handle;
         if (!Art.Source(pose.Sprite, h, pose.Dir, pose.Frame, out var page, out var src, out var dest,
             ArtScale.RoundToTarget(f.HeroDraw - new Vector2(0f, f.HeroLift), _scale), 1f)) return;
+        var tex = h.Pages[page];
+        _liveHero?.Apply(ArtScale.RoundToTarget(f.HeroDraw - new Vector2(0f, f.HeroLift), _scale), ref tex, ref src, ref dest);
         if (hero.DashTime > 0f && !hero.Dead)
         {
             var stride = hero.Pos - hero.PrevPos;
@@ -1079,24 +1086,24 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             {
                 var offset = stride * (i * 0.72f);
                 var trail = new RectF(dest.X0 - offset.X, dest.Y0 - offset.Y, dest.X1 - offset.X, dest.Y1 - offset.Y);
-                DrawUnit(batch, h.Pages[page], src, trail, Rgb.White, alpha * opacity * (4 - i) * 0.045f, f.HeroDraw.Y);
+                DrawUnit(batch, tex, src, trail, Rgb.White, alpha * opacity * (4 - i) * 0.045f, f.HeroDraw.Y);
             }
         }
-        DrawUnit(batch, h.Pages[page], src, dest, Rgb.White, alpha, f.HeroDraw.Y);
+        DrawUnit(batch, tex, src, dest, Rgb.White, alpha, f.HeroDraw.Y);
         if (alpha >= 1f)
         {
             // 나타나는 중(반투명)에는 테두리·가림 버퍼·윤곽을 빼 포탈 막이 몸 위에 덮인다 — "포탈 안에 있다"
-            _rim?.Add(h.Pages[page], new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, f.HeroDraw, 1f);
-            _shaderLight?.AddGround(h.Pages[page], new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, f.HeroDraw.Y, unit: true, hero: true);
+            _rim?.Add(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, f.HeroDraw, 1f);
+            _shaderLight?.AddGround(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, f.HeroDraw.Y, normal: _liveHero?.Relief, unit: true, hero: true);
             if (_arena is not null)
-                _outlines.Add(h.Pages[page], new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, DrawOrder.UnitSortY(_arena.Table, _arena.Iso, f.HeroDraw), f.HeroDraw.Y, f.View, UnitOutlines.Kind.Hero);
+                _outlines.Add(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, DrawOrder.UnitSortY(_arena.Table, _arena.Iso, f.HeroDraw), f.HeroDraw.Y, f.View, UnitOutlines.Kind.Hero);
         }
-        var shape = new ShapeDraw(h.Pages[page], new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, f.HeroDraw, alpha, Forced: true, MinLight: !FrontWallCovers(dest), FogShape: false, Caster: !hero.Dead) { Lift = f.HeroLift };
+        var shape = new ShapeDraw(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, f.HeroDraw, alpha, Forced: true, MinLight: !FrontWallCovers(dest), FogShape: false, Caster: !hero.Dead) { Lift = f.HeroLift };
         f.Shapes.Add(shape);
         if (_emerge is { Glow: > 0.01f } glowing)
         {
             // 포탈 빛을 두르고 나와 걸으며 식음
-            _glows.Add(new GlowDraw(h.Pages[page], src, dest, BlinkGlow, glowing.Glow * EmergeGlowAlpha));
+            _glows.Add(new GlowDraw(tex, src, dest, BlinkGlow, glowing.Glow * EmergeGlowAlpha));
             if (_lightTex is { } emergeLight)
             {
                 var c = f.HeroDraw + new Vector2(0f, -set.BodyHeight * CastHaloRise);
@@ -1105,14 +1112,14 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             }
             return;
         }
-        CastFrost(f, h.Pages[page], src, dest);
+        CastFrost(f, tex, src, dest);
         // 키 주문 시전(2026-11-15 사용자 결정 "강한 상위 마법일수록 모션이 크게"): 시전이 끝나 갈수록 몸 덧칠·둘레 빛이 차오르고,
         // 둘레 빛의 최대 크기는 시전 시간(센 주문일수록 김)에 비례 — 원소 색(불 주황·번개 파랑·그 밖 보라)
         if (!hero.Dead && hero.SpellCast > 0f && hero.SpellCastTotal > 0f)
         {
             var (color, p, size) = CastGlow(hero);
             var focusedCast = HasCastLight(hero);
-            if (!focusedCast) _glows.Add(new GlowDraw(h.Pages[page], src, dest, color, 0.08f + 0.2f * p));
+            if (!focusedCast) _glows.Add(new GlowDraw(tex, src, dest, color, 0.08f + 0.2f * p));
             if (!focusedCast && _lightTex is { } light)
             {
                 // 2026-11-29 사용자 "그림자가 발끝과 떨어져 공중부양한 느낌": 이 덧칠은 빛·그림자를 곱한 뒤 더해져 발 둘레 바닥의 등불 그림자를 지웠다 —
@@ -1123,16 +1130,16 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 _additive.Add(new GlowDraw(light, new RectI(0, 0, light.Width, light.Height), new RectF(c.X - half, c.Y - half, c.X + half, c.Y + half), color, 0.2f + 0.35f * p));
             }
         }
-        else if (hero.HitFlashTime > 0f) _glows.Add(new GlowDraw(h.Pages[page], src, dest, HitTint, 0.25f * HitFade(hero.HitFlashTime)));
+        else if (hero.HitFlashTime > 0f) _glows.Add(new GlowDraw(tex, src, dest, HitTint, 0.25f * HitFade(hero.HitFlashTime)));
         // 수호자 보호막(2026-11-15): 금빛 덧칠
         // 사이클론 아머(2026-12-04)도 같은 막(Hero.Shield)이지만 금빛 대신 바람 띠(DrawLayer7)로 그린다
-        else if (!hero.Dead && hero.Shield > 0f && !Core.Sim.Weapons.WardPattern.Active(hero)) _glows.Add(new GlowDraw(h.Pages[page], src, dest, ShieldTint, 0.4f));
+        else if (!hero.Dead && hero.Shield > 0f && !Core.Sim.Weapons.WardPattern.Active(hero)) _glows.Add(new GlowDraw(tex, src, dest, ShieldTint, 0.4f));
         else if (!hero.Dead && hero.GrabTime > 0f)
-            _glows.Add(new GlowDraw(h.Pages[page], src, dest, new Rgb(207, 99, 54), .48f * MathF.Min(1f, hero.GrabTime * 4)));
+            _glows.Add(new GlowDraw(tex, src, dest, new Rgb(207, 99, 54), .48f * MathF.Min(1f, hero.GrabTime * 4)));
         // 냉기 둔화(2026-11-14, 기획 9.3): 둔화 동안 몸에 하늘색 덧칠 + 둘레 빛(붉은 옷 위에서도 보이게)
         else if (!hero.Dead && hero.ChillTime > 0f && f.World.Defs.Rules.Hero?.Chill is { } chill)
         {
-            _glows.Add(new GlowDraw(h.Pages[page], src, dest, chill.Tint, ChillGlowAlpha));
+            _glows.Add(new GlowDraw(tex, src, dest, chill.Tint, ChillGlowAlpha));
             if (_lightTex is { } light)
             {
                 // 시전 빛과 같이 가슴께·몸 높이 안(2026-11-29 — 발 둘레 바닥의 등불 그림자를 지우지 않게)
@@ -5129,6 +5136,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _poisonCloud?.Dispose();
         _rotAcid?.Dispose();
         _larva?.Dispose();
+        _liveHero?.Dispose();
         _enemyMagic.Dispose();
         _lanternAura.Dispose();
         _meteors?.Dispose();

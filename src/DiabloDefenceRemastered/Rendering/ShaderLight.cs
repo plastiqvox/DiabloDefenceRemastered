@@ -57,7 +57,7 @@ public sealed class ShaderLight : IDisposable
     /// <summary>벽 바닥선 조각 폭(월드 px).</summary>
     public const float SliceWidth = 2f;
 
-    /// <param name="Normal">구운 법선 그림(같은 자리·같은 원본 사각형 — 2026-11-22 3D 배경 A). null 이면 Unit에 따라 명암 기반 법선을 만들거나 그 픽셀을 지운다.</param>
+    /// <param name="Normal">구운 법선 그림(같은 자리·같은 원본 사각형 — 2026-11-22 3D 배경 A). null 이면 Unit에 따라 명암 기반 법선을 만들거나 그 픽셀을 지운다. 유닛이면 3D 로 그린 몸의 면 방향(<see cref="LiveHero.Relief"/>)이다.</param>
     private readonly record struct GroundDraw(Texture2D Texture, Rectangle Source, RectF Dest, float GroundY, Texture2D? Normal = null, bool Unit = false, SpriteEffects Effects = SpriteEffects.None, Enemy? Enemy = null, bool Hero = false, bool Cloth = false);
 
     /// <summary>법선 빛 세기·높이 0 인 빛을 볼 높이(월드 px)·배율 상한(2026-11-22 3D 배경 A).</summary>
@@ -225,11 +225,12 @@ public sealed class ShaderLight : IDisposable
         batch.Begin(SpriteSortMode.Immediate, BlendState.Opaque, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone, _normalWrite);
         foreach (var d in _draws)
         {
-            _normalWrite.CurrentTechnique = d.Normal is not null ? write : d.Unit ? _normalWrite.Techniques["Unit"] : erase;
+            _normalWrite.CurrentTechnique = d.Unit ? _normalWrite.Techniques[d.Normal is null ? "Unit" : "Body"] : d.Normal is not null ? write : erase;
             _normalWrite.Parameters["FrameUV"]?.SetValue(new Microsoft.Xna.Framework.Vector4(d.Source.Left / (float)d.Texture.Width, d.Source.Top / (float)d.Texture.Height, d.Source.Right / (float)d.Texture.Width, d.Source.Bottom / (float)d.Texture.Height));
             _normalWrite.Parameters["Texel"]?.SetValue(new XnaVector2(1f / d.Texture.Width, 1f / d.Texture.Height));
             if (d.Unit)
             {
+                if (d.Normal is not null) _normalWrite.Parameters["BodyTexture"]?.SetValue(d.Normal);
                 // xy = 월드 3px에 해당하는 UV, z = 재질, w = 개체별 마모도.
                 _normalWrite.Parameters["UnitSurface"]?.SetValue(d.Enemy is not null || d.Hero || d.Cloth
                     ? new Microsoft.Xna.Framework.Vector4(3f * d.Source.Width / Math.Max(1f, d.Dest.Width) / d.Texture.Width,
@@ -237,7 +238,7 @@ public sealed class ShaderLight : IDisposable
                         d.Hero ? 5f : d.Enemy is { } foe ? Material(foe.Def) : ClothMaterial, d.Enemy is { } worn ? Wear(worn) : 0f)
                     : Microsoft.Xna.Framework.Vector4.Zero);
             }
-            BatchX.Blit(batch, d.Normal ?? d.Texture, d.Dest, d.Source, Color.White, effects: d.Effects);
+            BatchX.Blit(batch, d.Unit ? d.Texture : d.Normal ?? d.Texture, d.Dest, d.Source, Color.White, effects: d.Effects);
         }
         batch.End();
         Growth?.DrawBodyNormal(_device);

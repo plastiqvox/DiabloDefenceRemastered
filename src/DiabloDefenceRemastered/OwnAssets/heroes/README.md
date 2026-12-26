@@ -1,5 +1,9 @@
 # 주인공 리마스터
 
+## 까마귀 깃 망토의 3D 주인공 (2026-12-26)
+
+지금 게임에 보이는 주인공은 `crow.mesh`와 `crow_atlas.png`이다. 여덟 방향, 아래 시트와 같은 장 수로 실시간으로 그린다. 만드는 도구는 `tools/HeroModel/`, 작업 원본은 저장소 바깥 `../art-previews/DiabloDefenceRemastered/hero-crow-1226/`에 있다. 아래의 `staff_*` 시트는 메시를 못 읽을 때 대신 쓰고, 동작의 장 수와 시간을 정하는 기준으로 남긴다.
+
 ## 디딤과 원소별 시전 (2026-12-20)
 
 아홉 외형이 `staff_action`을 공유한다. 8방향마다 달리기 출발·급반전·정지·자세 정리 네 칸과 화염·냉기·번개 시전 각 네 칸을 쓴다. 원화 위치와 재생성 방법은 `tools/HeroSpritePack/README.md`의 `action` 명령을 참고한다.

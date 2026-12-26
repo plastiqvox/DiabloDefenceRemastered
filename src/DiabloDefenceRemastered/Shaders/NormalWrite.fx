@@ -1,6 +1,8 @@
 // 법선 버퍼 쓰기 (2026-11-22 3D 배경 A — 법선 빛). 바닥 y 버퍼와 같은 차례로 그린다.
 //  Write: 구운 법선 그림(premultiplied)의 불투명 픽셀에 법선(RGB = n × 0.5 + 0.5, 화면 오른쪽·화면 아래(바닥)·위)과 A = 1 을 쓴다.
 //  Erase: 법선 없는 그림(유닛·원작 그림)의 불투명 픽셀을 0 으로 — 빛은 그 픽셀에서 법선을 쓰지 않는다(예전 그대로).
+//  Unit: 유닛 그림의 명암과 윤곽에서 요철을 짐작한다.
+//  Body: 3D 로 그린 주인공(LiveHero.cs). 면 방향을 모형에서 그대로 받고 그림의 명암은 붓 자국만큼만 더한다.
 #if OPENGL
     #define SV_POSITION POSITION
     #define VS_SHADERMODEL vs_3_0
@@ -19,6 +21,14 @@ texture SpriteTexture;
 sampler2D SpriteSampler = sampler_state
 {
     Texture = <SpriteTexture>;
+    MinFilter = Point; MagFilter = Point; MipFilter = Point;
+    AddressU = Clamp; AddressV = Clamp;
+};
+
+texture BodyTexture;
+sampler2D BodySampler = sampler_state
+{
+    Texture = <BodyTexture>;
     MinFilter = Point; MagFilter = Point; MipFilter = Point;
     AddressU = Clamp; AddressV = Clamp;
 };
@@ -63,6 +73,8 @@ float SpriteHeight(float2 uv, float body)
 #define BODY_TAPS 32
 #define BODY_RADIUS 18.0   // 몸을 둥글게 보는 거리(월드 px)
 #define BODY_SLOPE 3.0      // 윤곽에서의 기울기
+#define BRUSH 0.35          // 3D 몸에 더하는 붓 자국의 요철
+#define FEATHER_SHINE 0.34  // 깃의 윤기
 
 // 실루엣을 부풀린 몸의 기울기(화면 오른쪽·아래로 두꺼워지는 정도). 둘레를 나선으로 훑어 몸이 있는 쪽을 찾는다.
 // 윤곽에서 가장 가파르고 몸 가운데로 갈수록 0 이 된다. px = 월드 1px 의 UV.
@@ -78,6 +90,17 @@ float2 BodySlope(float2 uv, float2 px)
         g+=dir*(tex2Dlod(SpriteSampler,float4(at,0,0)).a*inside.x*inside.y);
     }
     return g*(3.14159265/BODY_TAPS);
+}
+// 주인공의 모든 동작에서 같은 색 기준을 쓴다. 보라색 수정과 밝은 금속은 좁은 반사광,
+// 따뜻한 가죽은 완만한 광택, 어두운 로브는 큰 주름만 남긴다. 돌려주는 값 = (광택, 잔요철의 몫)
+float2 Attire(float4 c, float luminance, float relief, float pale)
+{
+    float3 dye = c.rgb / max(c.a,0.01);
+    float gem = smoothstep(0.045,0.22,dye.b-max(dye.r*0.82,dye.g));
+    float leather = smoothstep(0.04,0.20,dye.r-dye.b)*smoothstep(0.12,0.38,luminance);
+    float clasp = smoothstep(0.34,0.68,luminance)*saturate(0.25+pale*0.52+relief*0.56);
+    float cloth = 0.025+0.05*smoothstep(0.18,0.66,luminance)*(0.4+0.6*pale);
+    return float2(lerp(lerp(lerp(cloth,0.29,leather),0.77,clasp),0.96,gem), lerp(0.32,0.68,leather)+0.42*max(clasp,gem));
 }
 float4 UnitPS(VSOut input):COLOR0
 {
@@ -115,20 +138,30 @@ float4 UnitPS(VSOut input):COLOR0
         else if (UnitSurface.z<4.5) { shine=lerp(cloth,bone,edge); detail=0.38; }
         else
         {
-            // 주인공의 모든 동작에서 같은 색 기준을 쓴다. 보라색 수정과 밝은 금속은 좁은 반사광,
-            // 따뜻한 가죽은 완만한 광택, 어두운 로브는 큰 주름만 남긴다.
-            float3 dye = c.rgb / max(c.a,0.01);
-            float gem = smoothstep(0.045,0.22,dye.b-max(dye.r*0.82,dye.g));
-            float leather = smoothstep(0.04,0.20,dye.r-dye.b)*smoothstep(0.12,0.38,luminance);
-            float clasp = smoothstep(0.34,0.68,luminance)*saturate(0.25+pale*0.52+relief*0.56);
-            shine = lerp(lerp(lerp(cloth,0.29,leather),0.77,clasp),0.96,gem);
-            detail = lerp(0.32,0.68,leather)+0.42*max(clasp,gem);
+            float2 attire=Attire(c,luminance,relief,pale);
+            shine=attire.x; detail=attire.y;
         }
         slope=float2(bx,by)*1.85+float2(dx,dy)*detail+BodySlope(input.Tex,UnitSurface.xy/3)*BODY_SLOPE;
     }
     // 오른쪽으로 두꺼워지는 면은 왼쪽을, 아래로 두꺼워지는 면(머리·어깨 윗면)은 위를 본다.
     float3 n=normalize(float3(0,0.8660254,0.5)+float3(-slope.x,-slope.y*0.5,slope.y*0.8660254));
     // 길이 절반으로 적는다 = 유닛 표시(2026-12-02) — LightAdd 가 유닛만 감싸는 빛으로(뒤에서 오는 횃불에 새까매지지 않게), Ao 는 유닛을 건너뜀
+    return float4(n*0.25+0.5,1-0.4*shine);
+}
+
+float4 BodyPS(VSOut input):COLOR0
+{
+    float4 c=tex2D(SpriteSampler,input.Tex); clip(c.a-0.5);
+    float luminance=dot(c.rgb,float3(0.2126,0.7152,0.0722))/max(c.a,0.001);
+    float dx=SpriteHeight(input.Tex+float2(Texel.x,0),luminance)-SpriteHeight(input.Tex-float2(Texel.x,0),luminance);
+    float dy=SpriteHeight(input.Tex+float2(0,Texel.y),luminance)-SpriteHeight(input.Tex-float2(0,Texel.y),luminance);
+    float4 face=tex2D(BodySampler,input.Tex);
+    float pale=1-smoothstep(0.07,0.34,(max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b)))/max(c.a,0.01));
+    float shine=lerp(Attire(c,luminance,saturate(length(float2(dx,dy))*2.8),pale).x,FEATHER_SHINE,face.b);
+    float2 side=face.a>0?face.rg*2-1:0;
+    float3 n=normalize(float3(side.x-dx*BRUSH,side.y+dy*BRUSH,sqrt(saturate(1-dot(side,side)))+0.001));
+    // 화면 오른쪽, 화면 위, 카메라 쪽 → 화면 오른쪽, 바닥 아래쪽, 위
+    n=float3(n.x,0.8660254*n.z-0.5*n.y,0.5*n.z+0.8660254*n.y);
     return float4(n*0.25+0.5,1-0.4*shine);
 }
 
@@ -150,3 +183,4 @@ technique Erase
     }
 };
 technique Unit { pass P0 { VertexShader=compile VS_SHADERMODEL MainVS(); PixelShader=compile PS_SHADERMODEL UnitPS(); } };
+technique Body { pass P0 { VertexShader=compile VS_SHADERMODEL MainVS(); PixelShader=compile PS_SHADERMODEL BodyPS(); } };
