@@ -136,7 +136,7 @@ internal static class Importer
 
             // ── 맵: 묶음을 건너뛴 타일셋의 맵은 굽지 않는다 ───────────
             var arenas = new List<ArenaGrid>();
-            foreach (var map in data.Maps.OrderBy(m => m.Id, StringComparer.Ordinal))
+            foreach (var map in data.Maps.Where(ImportTable.Imports).OrderBy(m => m.Id, StringComparer.Ordinal))
             {
                 arenas.Add(ArenaLayout.Expand(map));
                 if (map.Mirrored is { } mm) arenas.Add(ArenaLayout.Expand(mm, mm.Tileset.Def));

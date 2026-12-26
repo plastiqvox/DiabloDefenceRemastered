@@ -26,7 +26,7 @@ public class ImportNamesTests
     {
         Assert.Empty(RealData.Maps.Errors);
         var arenas = new List<ArenaGrid>();
-        foreach (var m in RealData.Maps.Maps)
+        foreach (var m in RealData.Maps.Maps.Where(ImportTable.Imports))
         {
             arenas.Add(ArenaLayout.Expand(m));
             if (m.Mirrored is { } mm) arenas.Add(ArenaLayout.Expand(mm, mm.Tileset.Def));

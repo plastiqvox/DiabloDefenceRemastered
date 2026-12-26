@@ -195,6 +195,79 @@ float4 WetDisplayPS(VSOut i):COLOR0
     scene.rgb = lerp(scene.rgb,water,depth*visibility);
     return DisplayColor(scene);
 }
+// 섬 아래 은하수(StarSea). 메시가 없는 자리에만 그린다. 은하는 섬과 같은 등각으로 누운 판이라 세로를 두 배로 펴서 읽는다.
+texture StarGalaxy, StarSigns;
+float4 StarAt;      // 화면 왼쪽 위의 자리(월드 px, 시차를 곱함): 은하 xy, 별자리 zw
+float2 StarIsle;    // 화면 왼쪽 위에서 본 섬 한가운데
+float StarTime, StarLit, StarPixel;   // 초, 켜진 별자리 수, 화면 한 점의 크기(월드 px)
+#define STAR_SPAN 900.0
+sampler2D GalaxySampler : register(s5) = sampler_state
+{
+    Texture=<StarGalaxy>; MinFilter=Linear; MagFilter=Linear; MipFilter=Linear; AddressU=Clamp; AddressV=Clamp;
+};
+sampler2D SignSampler : register(s6) = sampler_state
+{
+    Texture=<StarSigns>; MinFilter=Linear; MagFilter=Linear; MipFilter=Linear; AddressU=Clamp; AddressV=Clamp;
+};
+
+float3 StarHash(float2 c)
+{
+    float3 h = frac(c.xyx*float3(0.1031,0.1030,0.0973));
+    h += dot(h,h.yzx+33.33);
+    return frac((h.xxy+h.yzz)*h.zyx);
+}
+
+// 칸마다 별 하나. 은하와 함께 돌되 화면에서는 늘 둥글다. 한 점보다 작아지지 않게 해 움직여도 깜박이지 않는다.
+float StarLayer(float2 q, float2 spin, float cell, float size, float rare)
+{
+    float2 id = floor(q/cell);
+    float3 h = StarHash(id+cell*7.0);
+    float2 d = q-(id+0.2+0.6*h.xy)*cell;
+    d = float2(d.x*spin.x+d.y*spin.y, (d.y*spin.x-d.x*spin.y)*0.5);
+    float r = max(size,StarPixel*0.62);
+    float twinkle = 0.78+0.22*sin(StarTime*(0.8+2.1*h.x)+h.y*44.0);
+    return pow(h.z,rare)*twinkle*exp(-dot(d,d)/(r*r))*min(1.0,(size*size)/(r*r)*1.6);
+}
+
+float3 StarColor(float2 uv)
+{
+    float2 p = StarAt.xy+uv*ViewSize;
+    p.y *= 2.0;
+    float2 spin;
+    sincos(StarTime*0.0032,spin.y,spin.x);
+    float2 q = float2(p.x*spin.x-p.y*spin.y,p.x*spin.y+p.y*spin.x);
+    float3 dust = tex2Dlod(GalaxySampler,float4(q/(2.0*STAR_SPAN)+0.5,0,0)).rgb;
+    float lum = dot(dust,float3(0.299,0.587,0.114));
+    // 섬 둘레는 별이 비어 있다
+    float2 isle = StarIsle+uv*ViewSize;
+    float away = smoothstep(330.0,690.0,length(float2(isle.x,isle.y*2.0)));
+    // 은하가 밝은 자리일수록 빽빽하다. 구름이 아니라 별무리로 읽히는 것은 이 알갱이 덕이다
+    float crowd = 0.10+5.2*lum*lum+1.3*lum;
+    float stars = (StarLayer(q,spin,4.6,0.36,2.0) + StarLayer(q+19.0,spin,7.0,0.42,3.2)*1.5)*crowd
+                + StarLayer(q+41.0,spin,19.0,0.55,3.0)*1.5*(0.55+1.6*lum);
+    float big = StarLayer(q+97.0,spin,71.0,0.90,3.2)*1.6;
+    float halo = StarLayer(q+97.0,spin,71.0,4.2,3.2)*1.6;
+    float3 h = StarHash(floor(q/7.0));
+    float3 tint = lerp(float3(0.78,0.88,1.0),float3(1.0,0.86,0.70),h.x);
+    float3 c = dust*lerp(0.30,0.62,away) + (stars*tint + big*float3(0.95,0.97,1.0) + halo*0.10*float3(0.6,0.75,1.0))*lerp(0.35,1.0,away);
+    // 잠든 이들의 별자리
+    float2 s = StarAt.zw+uv*ViewSize;
+    s.y *= 2.0;
+    float2 mark = tex2Dlod(SignSampler,float4(s/(2.0*STAR_SPAN)+0.5,0,0)).rg;
+    float on = step(mark.g*255.0/20.0,StarLit);
+    float breath = 0.88+0.12*sin(StarTime*0.9+floor(mark.g*12.75)*2.3);
+    c += on*mark.r*breath*float3(1.0,0.90,0.72);
+    // 8비트 화면에 층이 지지 않게 흩는다
+    float2 cellPx = floor(uv*ViewSize/StarPixel);
+    return max(0,c+(frac(52.9829189*frac(dot(cellPx,float2(0.06711056,0.00583715))))-0.5)/255.0);
+}
+
+float4 StarDisplayPS(VSOut i):COLOR0
+{
+    float4 c = DisplayColor(tex2D(Source,i.UV));
+    if (tex2D(FloorSampler,i.UV).a == 0 && tex2D(GroundSampler,i.UV).a == 0) c.rgb += StarColor(i.UV);
+    return c;
+}
 float4 FromDisplayPS(VSOut i):COLOR0
 {
     float4 s=tex2D(Source,i.UV);
@@ -204,6 +277,7 @@ float4 FromDisplayPS(VSOut i):COLOR0
 }
 technique ToDisplay { pass P0 { VertexShader=compile VS_SHADERMODEL MainVS(); PixelShader=compile PS_SHADERMODEL ToDisplayPS(); } };
 technique WetDisplay { pass P0 { VertexShader=compile VS_SHADERMODEL MainVS(); PixelShader=compile PS_SHADERMODEL WetDisplayPS(); } };
+technique StarDisplay { pass P0 { VertexShader=compile VS_SHADERMODEL MainVS(); PixelShader=compile PS_SHADERMODEL StarDisplayPS(); } };
 technique FromDisplay { pass P0 { VertexShader=compile VS_SHADERMODEL MainVS(); PixelShader=compile PS_SHADERMODEL FromDisplayPS(); } };
 technique Light { pass P0 { VertexShader=compile VS_SHADERMODEL MainVS(); PixelShader=compile PS_SHADERMODEL LightPS(); } };
 technique Decode { pass P0 { VertexShader=compile VS_SHADERMODEL MainVS(); PixelShader=compile PS_SHADERMODEL DecodePS(); } };

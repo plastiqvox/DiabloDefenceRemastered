@@ -103,6 +103,16 @@ public sealed class HdrScene : IDisposable
         Convert(batch, world, "WetDisplay");
     }
 
+    /// <summary>섬의 표시 색 구간 시작: 메시가 없는 자리에 은하수를 깐다.</summary>
+    public void ToStarDisplay(SpriteBatch batch, RenderTarget2D world, Texture2D normals, Texture2D ground, Vector2 viewSize, StarSea sea, Vector2 camera, IsoMath iso, float time)
+    {
+        _scene.Parameters["FloorNormals"].SetValue(normals);
+        _scene.Parameters["GroundTexture"].SetValue(ground);
+        _scene.Parameters["ViewSize"].SetValue(viewSize.ToXna());
+        sea.Apply(_scene.Parameters, camera, viewSize, iso, time, viewSize.X / world.Width);
+        Convert(batch, world, "StarDisplay");
+    }
+
     /// <summary>표시 색 구간 끝. 겹친 효과의 밝은 부분을 완만하게 눌러 색을 보존한 뒤 선형으로 되돌린다.</summary>
     public void FromDisplay(SpriteBatch batch, RenderTarget2D world) => Convert(batch, world, "FromDisplay");
 

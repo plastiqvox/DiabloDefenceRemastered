@@ -261,6 +261,256 @@
                        },
                        "albedo_sha256": "65C244B901916A76C547ED9D4874003A014E20D89A4D7126EDE3B88D44702D62",
                        "normal_sha256": "31D9E9FE419BD1065C62BF42D725836AA3BE544CF7CDD382F677179FC1321618"
+                   },
+                   {
+                       "id": "wild/bark_willow_02",
+                       "use": "숲길·섬의 나무껍질",
+                       "width": 1024,
+                       "height": 1024,
+                       "source": "https://polyhaven.com/a/bark_willow_02",
+                       "authors": [
+                           "Charlotte Baglioni"
+                       ],
+                       "license": "CC0",
+                       "albedo_sha256": "95E1380566834AAB220BD8EA9A5287F3BFFF46910C18017FCB46EBBBE832024F",
+                       "normal_sha256": "7D6F905FE7225D96741D191F6EE61C0681603570D28F14E7678DF6A3019BC48D"
+                   },
+                   {
+                       "id": "wild/dead_tree_trunk_02",
+                       "use": "숲길의 쓰러진 줄기(스캔 모형)",
+                       "width": 1024,
+                       "height": 1024,
+                       "source": "https://polyhaven.com/a/dead_tree_trunk_02",
+                       "authors": [
+                           "Jenelle van Heerden",
+                           "Rico Cilliers"
+                       ],
+                       "license": "CC0",
+                       "model_sha256": "2B1B7CA07D98396DDC1987E367DCFF9734DF16B62E997C14837512D134687DED",
+                       "albedo_sha256": "FAC23E81AB5639DCDE93DB605E5DD94C65E0AA2B1FB4A303F37DE9AFBB9AF5B4",
+                       "normal_sha256": "9B26C29B89AFCED0DDB91DBE6F917E59038BED5BA6076DFCEB8D1B4B00CA04F7"
+                   },
+                   {
+                       "id": "wild/dry_branches_medium_01",
+                       "use": "숲길의 마른 가지(스캔 모형)",
+                       "width": 1024,
+                       "height": 1024,
+                       "source": "https://polyhaven.com/a/dry_branches_medium_01",
+                       "authors": [
+                           "Rico Cilliers"
+                       ],
+                       "license": "CC0",
+                       "model_sha256": "969DA1E8CBB2D8201E7FA0FC0DAC5B19EF354B32C3D8C62DD9FAA7CB3833D8CA",
+                       "albedo_sha256": "1FBAF810A9CA29D2FAF0A179834E8DCE10CF4854BAFE13F63AF111030B3EC660",
+                       "normal_sha256": "62F5205BFEC599000BB7A430E003BBADA939BC8D7976A7D3AB7709FD5893413C"
+                   },
+                   {
+                       "id": "wild/dry_decay_leaves",
+                       "use": "숲길의 썩은 낙엽",
+                       "width": 1024,
+                       "height": 1024,
+                       "source": "https://polyhaven.com/a/dry_decay_leaves",
+                       "authors": [
+                           "Amal Kumar"
+                       ],
+                       "license": "CC0",
+                       "albedo_sha256": "0DFDB176DFF08D921391852AC150DA7DDC82920035914FD667B3CAB456FDF7A0",
+                       "normal_sha256": "836A3A8C6D885E16B42C8D270235481EBEA166E024941E81931EE8A7B7485C83"
+                   },
+                   {
+                       "id": "wild/forest_ground_04",
+                       "use": "숲길·섬의 흙바닥",
+                       "width": 1024,
+                       "height": 1024,
+                       "source": "https://polyhaven.com/a/forest_ground_04",
+                       "authors": [
+                           "Rob Tuytel",
+                           "Rico Cilliers"
+                       ],
+                       "license": "CC0",
+                       "albedo_sha256": "50A4DDA30875020C64385261AA7E00E2155B592302FA6794165F58FAE73CBD2C",
+                       "normal_sha256": "9C3A0200E02CE40EDFFBBF9F5F623EF08EA9B1B7812B556182EC978F88887151"
+                   },
+                   {
+                       "id": "wild/forest_leaves_02",
+                       "use": "숲길의 흩어진 낙엽",
+                       "width": 1024,
+                       "height": 1024,
+                       "source": "https://polyhaven.com/a/forest_leaves_02",
+                       "authors": [
+                           "Rob Tuytel"
+                       ],
+                       "license": "CC0",
+                       "albedo_sha256": "2BAC85CDC76927FA7DC311037BBBC4DFA2633EA56EB0A24C9CABE163A68C9AA5",
+                       "normal_sha256": "CF6A40AB24F44D3E891A92A1C252416ED1192AF54AC92A5704BDFBDA0805E290"
+                   },
+                   {
+                       "id": "wild/forrest_ground_01",
+                       "use": "섬의 이끼 낀 풀밭",
+                       "width": 1024,
+                       "height": 1024,
+                       "source": "https://polyhaven.com/a/forrest_ground_01",
+                       "authors": [
+                           "Rob Tuytel"
+                       ],
+                       "license": "CC0",
+                       "albedo_sha256": "3DD6875CB3908E022A3C45EBBFFA5E84C670FF2691FBBB6DC9EA4BFF88523800",
+                       "normal_sha256": "32528A7CDEE962CC0B248EE4023A74D0DF175737EA90E1EB425122351E0BDAB4"
+                   },
+                   {
+                       "id": "wild/gothic_statue",
+                       "use": "숲길의 석상(스캔 모형)",
+                       "width": 1024,
+                       "height": 1024,
+                       "source": "https://polyhaven.com/a/gothic_statue",
+                       "authors": [
+                           "Benny Weimer"
+                       ],
+                       "license": "CC0",
+                       "model_sha256": "8608701ECFF6B56E9FD9CDDD130541F831FF8131A7758D54E7964AF3D0152B9C",
+                       "albedo_sha256": "7C74E5A4E5AF689D5C7556BB8B0BD60C8CC6C0CAC9D8445FBD9F153ABD1EDDF1",
+                       "normal_sha256": "F0D1DE09CB49F38EA5DE9FB3B0AF80834837616188D0504F07EE0CFC39A1CA91"
+                   },
+                   {
+                       "id": "wild/mossy_rock",
+                       "use": "숲길·섬의 이끼 낀 바위",
+                       "width": 1024,
+                       "height": 1024,
+                       "source": "https://polyhaven.com/a/mossy_rock",
+                       "authors": [
+                           "Rob Tuytel"
+                       ],
+                       "license": "CC0",
+                       "albedo_sha256": "4DBF37F1B0465C9C8914213163923BE159716F5B97FB6946437B6C5E143EF540",
+                       "normal_sha256": "232CDD6A9FDFD01BB8BB1F8F604C53DBCA79FA0D3D7995EDF85C9945757AA8DF"
+                   },
+                   {
+                       "id": "wild/rock_face_01",
+                       "use": "섬 둘레 절벽(스캔 모형)",
+                       "width": 1024,
+                       "height": 1024,
+                       "source": "https://polyhaven.com/a/rock_face_01",
+                       "authors": [
+                           "Dario Barresi"
+                       ],
+                       "license": "CC0",
+                       "model_sha256": "873EAC0319333E92BC96DDEEDF8EBF69DC3C68FF1DFE32D8C14DDC165CDB20AC",
+                       "albedo_sha256": "41BD26ED2DB1332B1EBB4B1326FD8AF4D21F0F0EB57B8EA385033115C722CFDB",
+                       "normal_sha256": "9A9D85B9A01F4E24FC9CEEC8BAF96C019F552BCA69591FF544C7A725E28B1D97"
+                   },
+                   {
+                       "id": "wild/rock_face_02",
+                       "use": "섬 둘레 절벽(스캔 모형)",
+                       "width": 1024,
+                       "height": 1024,
+                       "source": "https://polyhaven.com/a/rock_face_02",
+                       "authors": [
+                           "Dario Barresi",
+                           "Rico Cilliers"
+                       ],
+                       "license": "CC0",
+                       "model_sha256": "CFA3DEA8F0F91525B5DFE93D889ACACF961D20F7174AAE100EAE2C6E101EDF31",
+                       "albedo_sha256": "D777F2C9B598773C2143751C34913CF5EEF0AE392AF31FB73C28B98AFAB6FB7B",
+                       "normal_sha256": "A9DC200810F5488395FDC928B5A9441C007C33047D0375D946F33DCD2FF1C853"
+                   },
+                   {
+                       "id": "wild/rock_face_03",
+                       "use": "숲길·섬의 절벽 바위",
+                       "width": 1024,
+                       "height": 1024,
+                       "source": "https://polyhaven.com/a/rock_face_03",
+                       "authors": [
+                           "Dario Barresi",
+                           "Rico Cilliers"
+                       ],
+                       "license": "CC0",
+                       "albedo_sha256": "EA48E0E47AD42C8BD312476178B1248EC66F0EB19156A26A1C222F2A40CAAF2D",
+                       "normal_sha256": "C6423169583F31715CF0636954BAD524E806848A5F2861FCEA6794275F726FF0"
+                   },
+                   {
+                       "id": "wild/rock_moss_set_02",
+                       "use": "숲길·섬의 돌무더기(스캔 모형)",
+                       "width": 1024,
+                       "height": 1024,
+                       "source": "https://polyhaven.com/a/rock_moss_set_02",
+                       "authors": [
+                           "Kless Gyzen"
+                       ],
+                       "license": "CC0",
+                       "model_sha256": "2DF9D8EAACA4207529B0F613D4886D3962D0B9FFC0CDFD2BC4BF35DBCD391CB5",
+                       "albedo_sha256": "91DD2CC77D5198B067D77E5BDB3FA8EE7B8950AEFF5AEC2C1CCADDB76DCCA481",
+                       "normal_sha256": "DD2503789089FB72EF469EFD14364D393E769C0DE8781A251475CAC7E0B6F51D"
+                   },
+                   {
+                       "id": "wild/root_cluster_01",
+                       "use": "숲길 둔덕의 뿌리(스캔 모형)",
+                       "width": 1024,
+                       "height": 1024,
+                       "source": "https://polyhaven.com/a/root_cluster_01",
+                       "authors": [
+                           "Jenelle van Heerden",
+                           "Rico Cilliers"
+                       ],
+                       "license": "CC0",
+                       "model_sha256": "8F91654C0B72EDF978082E8EDF97BF3F0CDE72027A8A4D8D5E6C1B84231B5F93",
+                       "albedo_sha256": "3F4DBB0864982D228D37EE283125B8F8EB442B019FA5469249B332CB7B9D6D62",
+                       "normal_sha256": "4E16CA657A47112137CFBB2985E4473C1F2554631739826985FD61FC49C25E5B"
+                   },
+                   {
+                       "id": "wild/tree_stump_01",
+                       "use": "숲길의 그루터기(스캔 모형)",
+                       "width": 1024,
+                       "height": 1024,
+                       "source": "https://polyhaven.com/a/tree_stump_01",
+                       "authors": [
+                           "Rob Tuytel"
+                       ],
+                       "license": "CC0",
+                       "model_sha256": "B4D9CA70B3C908C4A638FBD6A23ED96C84055BBBF14CF44B89E31AD59FA21E0A",
+                       "albedo_sha256": "781EBE420AC4D84F2E44B9E9937A596E3D5D90711D978A1392F8BF3771B5BF31",
+                       "normal_sha256": "425117514B0386BB6DF41CB64A61A624D2596472E05777483D4021B3285E3CEB"
+                   },
+                   {
+                       "id": "wild/tree_stump_02",
+                       "use": "숲길의 그루터기(스캔 모형)",
+                       "width": 1024,
+                       "height": 1024,
+                       "source": "https://polyhaven.com/a/tree_stump_02",
+                       "authors": [
+                           "Rob Tuytel"
+                       ],
+                       "license": "CC0",
+                       "model_sha256": "DB5E85D08BEB889F0CC5BE3B9BDFBCB1AE6DF47E8E242AF3C355766422F49D1D",
+                       "albedo_sha256": "318DBE92494887D137607144EF20BC170CBDA1796DAD15364ECF40683A79B8A2",
+                       "normal_sha256": "24C07761BBDFD43B5342690B4F8DD7FC0773F9E4B966DD310BB77FA5C5EDE77A"
+                   },
+                   {
+                       "id": "wild/wooden_crate_01",
+                       "use": "숲길의 나무 궤짝(스캔 모형)",
+                       "width": 1024,
+                       "height": 1024,
+                       "source": "https://polyhaven.com/a/wooden_crate_01",
+                       "authors": [
+                           "James Ray Cock"
+                       ],
+                       "license": "CC0",
+                       "model_sha256": "85F381F8035F7A6F2F3B848640894C6D3333B261946DD8A338C0FE19E0BEA21E",
+                       "albedo_sha256": "16653F4ABAF4C1D9BCA94BDE3BD8C54D0EA9A5298D1648ABCF57DE1F7ECC34CC",
+                       "normal_sha256": "F4EA44C7DC1686123D337039CB713D74E8A2DBC6D1BD2BEEAC276D06F5DF3FAB"
+                   },
+                   {
+                       "id": "wild/wooden_lantern_01",
+                       "use": "숲길·섬의 나무 초롱(스캔 모형)",
+                       "width": 1024,
+                       "height": 1024,
+                       "source": "https://polyhaven.com/a/wooden_lantern_01",
+                       "authors": [
+                           "James Ray Cock"
+                       ],
+                       "license": "CC0",
+                       "model_sha256": "65C6B1A776C66D4170DAB3657F0809B1A8A88219507589D6C9AAD70FFBE687A3",
+                       "albedo_sha256": "5A346E7E3335E9502EB4E25178D16BA29AE49786B75853D7BD36B386EDF7A30D",
+                       "normal_sha256": "06A7D3BB7342B5AA96D8C22D46883153DF8948B59CAB26E19F0E91BA82DBA9EF"
                    }
                ]
 }

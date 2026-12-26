@@ -26,7 +26,8 @@ public static class RoomHeightMap
     /// 바닥 위 삼각형(정점 셋씩, Blender 좌표 — X = Tx, Y = −Ty, Z = 위)을 칸 수 <paramref name="cells"/> 지도에 찍은 텍스처.
     /// 삼각형마다 3D 변 길이에 맞춘 무게중심 격자(반 텍셀 간격)로 점을 찍어 그 텍셀의 높이를 최대로 — 세로 벽면도 바닥 자리 선으로 남는다.
     /// </summary>
-    public static Texture2D Build(GraphicsDevice device, List<XnaVector3> tris, int cells)
+    /// <param name="top">텍셀 값 1 의 높이(<see cref="MaxZ"/> 또는 바깥 방의 <see cref="RoomSky.Top"/>).</param>
+    public static Texture2D Build(GraphicsDevice device, List<XnaVector3> tris, int cells, float top = MaxZ)
     {
         var n = cells * Res;
         var h = new float[n * n];
@@ -54,7 +55,7 @@ public static class RoomHeightMap
         var data = new Color[n * n];
         for (var i = 0; i < data.Length; i++)
         {
-            var v = (byte)Math.Clamp((int)MathF.Round(h[i] / MaxZ * 255f), 0, 255);
+            var v = (byte)Math.Clamp((int)MathF.Round(h[i] / top * 255f), 0, 255);
             data[i] = new Color(v, v, v, (byte)255);
         }
         var tex = new Texture2D(device, n, n, false, SurfaceFormat.Color);

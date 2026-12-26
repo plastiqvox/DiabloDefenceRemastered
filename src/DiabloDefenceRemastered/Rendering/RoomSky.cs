@@ -1,0 +1,74 @@
+using System.Text.Json;
+using Microsoft.Xna.Framework.Graphics;
+using XnaVector3 = Microsoft.Xna.Framework.Vector3;
+
+namespace DiabloDefenceRemastered.Rendering;
+
+/// <summary>
+/// 벽도 천장도 없는 바깥 방(숲·섬)의 하늘: 방 메시 옆 <c>sky.json</c>(<c>tools/Room3D/wild.py</c> 가 씀). 없으면 납골당 같은 실내 방이다.
+/// 달빛은 <see cref="Moonlight"/>, 섬 아래 은하수는 <see cref="StarSea"/> 가 그린다.
+/// </summary>
+public sealed class RoomSky
+{
+    /// <summary>방에 놓인 등불 하나: 자리(Tx, Ty, 높이 — 하위 칸), 바닥 빛 반경(월드 px), 색, 세기, 일렁임.</summary>
+    public readonly record struct Lamp(XnaVector3 At, float Radius, Rgb Color, float Power, float Flicker);
+
+    /// <summary>화로의 불길: 숯 자리(Tx, Ty, 높이)와 크기(왕묘 화로 = 1). 빛은 <see cref="Lamps"/> 에 따로 둔다.</summary>
+    public readonly record struct Fire(XnaVector3 At, float Size);
+
+    /// <summary>달이 있는 쪽(Tx, Ty, 위).</summary>
+    public required XnaVector3 Moon { get; init; }
+    public required XnaVector3 MoonColor { get; init; }
+    /// <summary>하늘에서 고르게 내리는 빛과, 아래에서 올라오는 빛(섬 아래 은하수).</summary>
+    public required XnaVector3 Fill { get; init; }
+    public required XnaVector3 Under { get; init; }
+    /// <summary>R = 가지 사이로 새는 달빛, G = 하늘빛, B = 줄기 그림자. 맵 가운데에서 <see cref="Span"/> 칸씩 덮는다.</summary>
+    public required Texture2D Mask { get; init; }
+    public required float Span { get; init; }
+    /// <summary>가지 사이로 떨어지는 빛줄기의 세기(0 = 없음).</summary>
+    public float Air { get; init; }
+    /// <summary>바닥보다 낮은 면이 깊을수록 어두워지는 빠르기(구덩이 = 1, 아래가 트인 섬의 절벽은 거의 0).</summary>
+    public float Sink { get; init; } = 1f;
+    /// <summary>허공(메시가 없는 자리)에 그리는 은하수. 없으면 그대로 어둠이다.</summary>
+    public StarSea? Stars { get; init; }
+    public IReadOnlyList<Lamp> Lamps { get; init; } = [];
+    public IReadOnlyList<Fire> Fires { get; init; } = [];
+    /// <summary>높이 지도가 담는 가장 높은 곳(하위 칸). 층이 진 배경은 납골당 벽보다 높다.</summary>
+    public float Top { get; init; } = RoomHeightMap.MaxZ;
+
+    internal static RoomSky? Read(string file, Func<string, Texture2D?> texture)
+    {
+        if (!File.Exists(file)) return null;
+        using var doc = JsonDocument.Parse(File.ReadAllText(file));
+        var r = doc.RootElement;
+        XnaVector3 Vec(string name) => r.TryGetProperty(name, out var a) ? new(a[0].GetSingle(), a[1].GetSingle(), a[2].GetSingle()) : default;
+        float Num(string name) => r.TryGetProperty(name, out var v) ? v.GetSingle() : 0f;
+        var mask = r.GetProperty("mask").GetString()!;
+        var lamps = new List<Lamp>();
+        if (r.TryGetProperty("lamps", out var list))
+            foreach (var l in list.EnumerateArray())
+            {
+                var at = l.GetProperty("at");
+                var c = l.GetProperty("color");
+                lamps.Add(new Lamp(new(at[0].GetSingle(), at[1].GetSingle(), at[2].GetSingle()), l.GetProperty("radius").GetSingle(),
+                    new Rgb(c[0].GetByte(), c[1].GetByte(), c[2].GetByte()), l.GetProperty("power").GetSingle(), l.GetProperty("flicker").GetSingle()));
+            }
+        var fires = new List<Fire>();
+        if (r.TryGetProperty("fires", out var hearths))
+            foreach (var h in hearths.EnumerateArray())
+            {
+                var at = h.GetProperty("at");
+                fires.Add(new Fire(new(at[0].GetSingle(), at[1].GetSingle(), at[2].GetSingle()), h.GetProperty("size").GetSingle()));
+            }
+        return new RoomSky
+        {
+            Moon = XnaVector3.Normalize(Vec("moon")), MoonColor = Vec("moon_color"), Fill = Vec("fill"), Under = Vec("under"),
+            Mask = texture(mask) ?? throw new FileNotFoundException($"달빛 그림이 없다: {mask}"), Span = Num("span"), Air = Num("air"),
+            Sink = r.TryGetProperty("sink", out var sink) ? sink.GetSingle() : 1f,
+            Stars = r.TryGetProperty("stars", out var s) && s.GetBoolean() && texture(StarSea.Galaxy) is { } galaxy && texture(StarSea.Signs) is { } signs ? new StarSea(galaxy, signs) : null,
+            Lamps = lamps,
+            Fires = fires,
+            Top = r.TryGetProperty("top", out var top) ? top.GetSingle() : RoomHeightMap.MaxZ,
+        };
+    }
+}

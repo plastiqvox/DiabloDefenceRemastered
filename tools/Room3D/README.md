@@ -186,6 +186,21 @@ BLENDER=<blender 실행 파일> sh tools/Room3D/build_rooms.sh <질감 폴더> [
 
 4시·7시 앞벽(`front`, 2026-11-29)은 `OwnAssets/r3d/tex/front_wall_stone/diff.png`가 있으면 그 전용 색상 질감을 먼저 쓴다. 박리·균열·거친 석재 입자가 앞벽의 작은 돌에서도 보이도록 만든 1254×1254 albedo다. 프롬프트·생성 출처·해시는 같은 폴더에 둔다. UV·높이·그림자는 그대로다(돌 쌓기·법선 빛은 2026-12-03 바뀜 — 위 앞 두 변 항목). 다른 재질의 `rock_surface`는 바꾸지 않으며, 파일이 없으면 앞벽도 메시의 기존 색상 질감으로 돌아간다. `texture_overrides=11`로 전용 색상 질감 하나가 추가로 읽힌 것을 확인한다(2026-12-03 앞 턱을 없앤 뒤로는 `stone_block_wall` 한 쌍을 안 읽어 9). 기존 17개 원판·거울판에 공통 적용되어 Blender 재출력은 필요 없다.
 
+## 바깥 배경: 숲길과 섬 (2026-12-26)
+
+벽으로 둘러싼 방이 아닌 배경은 맵 하나를 스크립트 하나가 통째로 짓는다. `wild.py`가 공통 부품(바위·나무·돌길·주변광 가림 굽기·내보내기·걷는 칸 계산)을 맡는다.
+
+```sh
+<blender> -b --factory-startup --python-exit-code 1 -P tools/Room3D/forest.py -- <CC0 자산 폴더>
+<blender> -b --factory-startup --python-exit-code 1 -P tools/Room3D/island.py -- <CC0 자산 폴더>
+<blender> -b --factory-startup --python-exit-code 1 -P tools/Room3D/stars.py
+```
+
+- 자산 폴더에는 Poly Haven의 `tex/<이름>/diff.jpg`·`nor.jpg`와 `model/<이름>/<이름>.gltf`를 둔다. 쓰는 이름과 원본 주소는 `OwnAssets/r3d/texture-manifest.json`의 `wild/…` 항목에 있다.
+- 결과는 `OwnAssets/r3d/<맵 id>/`의 `room.r3d`·`sky.json`·`torches.json` 등과 `Data/maps/<맵 id>.json`의 걷는 칸·앵커다. 납골당 방과 달리 모두 직접 만든 자산이라 `OwnAssets`에 둔다.
+- `island.py`는 환경 변수 `AO`로 주변광 가림을 구울 때 쏘는 광선 수를 받는다. 기본 48이 최종 품질이고 `AO=10`은 배치를 볼 때 쓰는 초안이다.
+- 높이 지도는 위에서 본 칸마다 가장 높은 값 하나만 담는다. 홍예나 튀어나온 갓돌이 들어가면 그 아래 면이 모두 그늘에 묻히므로, 그런 돌은 높이 지도에서 빠지는 재질(`wild_vault`)로 짓는다.
+
 ## room.r3d 형식
 
 `R3D2`는 서명 바로 뒤에 배치 수(int)와 각 원형의 이름, 위치, 크기, 회전각(XYZ 라디안, 각각 float3)을 쓴다. 이후 재질 목록은 R3D1과 같다. `CRY1` 원형 파일에는 표면 수와 표면별 재질 번호(0 돌, 1 금속 상감, 2 철), 정점 수, 인덱스 수, 정점과 인덱스를 담는다.

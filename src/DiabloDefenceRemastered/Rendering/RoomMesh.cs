@@ -34,7 +34,64 @@ public readonly struct RoomVertex(XnaVector3 pos, XnaVector3 normal, XnaVector4 
 /// </summary>
 public sealed class RoomMesh : IDisposable
 {
-    public sealed record Part(string Name, Texture2D? Diffuse, Texture2D? Normal, XnaVector4 Color, VertexBuffer Vertices, IndexBuffer Indices, int Triangles);
+    /// <summary>한 재질의 삼각형 가운데 화면의 한 조각에 놓인 것들: 화면 범위(맵 가운데 세로줄·칸 (0, 0) 의 중심이 원점인 월드 px)와 인덱스 구간.</summary>
+    public readonly record struct Chunk(RectF Bounds, int Start, int Triangles)
+    {
+        private const float Width = 240f, Height = 160f;
+
+        /// <summary>삼각형을 조각 차례로 다시 늘어놓고(<paramref name="idx"/> 를 바꿈) 조각 목록을 만든다. 같은 줄의 조각은 이어져 있어 한 번에 그려진다.</summary>
+        internal static Chunk[] Split(RoomVertex[] verts, ref int[] idx)
+        {
+            static (float X, float Y) Screen(XnaVector3 p) => (32f * (p.X + p.Y), 16f * (p.X - p.Y) - RoomHeightMap.ZPx * p.Z);
+            var n = idx.Length / 3;
+            var keys = new long[n];
+            var order = new int[n];
+            for (var t = 0; t < n; t++)
+            {
+                var (x, y) = Screen((verts[idx[t * 3]].Pos + verts[idx[t * 3 + 1]].Pos + verts[idx[t * 3 + 2]].Pos) / 3f);
+                keys[t] = ((long)MathF.Floor(y / Height) + 4096) << 32 | (uint)((int)MathF.Floor(x / Width) + 4096);
+                order[t] = t;
+            }
+            Array.Sort(keys, order);
+            var sorted = new int[n * 3];
+            var chunks = new List<Chunk>();
+            var from = 0;
+            RectF box = default;
+            for (var i = 0; i < n; i++)
+            {
+                if (i > from && keys[i] != keys[i - 1])
+                {
+                    chunks.Add(new Chunk(box, from * 3, i - from));
+                    from = i;
+                }
+                for (var k = 0; k < 3; k++)
+                {
+                    var v = sorted[i * 3 + k] = idx[order[i] * 3 + k];
+                    var (x, y) = Screen(verts[v].Pos);
+                    box = i == from && k == 0 ? new RectF(x, y, x, y)
+                        : new RectF(MathF.Min(box.X0, x), MathF.Min(box.Y0, y), MathF.Max(box.X1, x), MathF.Max(box.Y1, y));
+                }
+            }
+            if (n > 0) chunks.Add(new Chunk(box, from * 3, n - from));
+            idx = sorted;
+            return [.. chunks];
+        }
+    }
+
+    public sealed record Part(string Name, Texture2D? Diffuse, Texture2D? Normal, XnaVector4 Color, VertexBuffer Vertices, IndexBuffer Indices, int Triangles)
+    {
+        /// <summary>바깥 방 재질의 화면 조각들. 비어 있으면 통째로 그린다.</summary>
+        internal Chunk[] Chunks { get; init; } = [];
+        /// <summary>바깥 방의 땅은 두 질감(낙엽·흙)을 섞는다.</summary>
+        public Texture2D? Diffuse2 { get; init; }
+        public Texture2D? Normal2 { get; init; }
+        /// <summary>바깥 방 재질의 거칠기(실내 재질은 <see cref="RoomMeshRenderer"/> 의 표를 쓴다).</summary>
+        public float Rough { get; init; }
+        /// <summary><c>wild_</c> = 바깥 방 재질(<c>tools/Room3D/wild.py</c>), <c>glow_</c> = 빛을 곱한 뒤 더해 그리는 스스로 빛나는 면.</summary>
+        public bool Wild { get; } = Name.StartsWith("wild_", StringComparison.Ordinal);
+        public bool Glow { get; } = Name.StartsWith("glow_", StringComparison.Ordinal);
+        public bool Uses(Texture2D texture) => Diffuse == texture || Normal == texture || Diffuse2 == texture || Normal2 == texture;
+    }
 
     /// <summary>앞벽 새는 빛 자리 하나: 가운데(Tx, Ty, 높이 — 하위 칸), 폭·높이 폭(하위 칸), 벽이 Tx 를 따라 서면 참, 창살 창이면 참(아니면 빠진 돌 틈).</summary>
     public readonly record struct WallLeak(XnaVector3 At, float Width, float Height, bool AlongX, bool Window);
@@ -64,6 +121,12 @@ public sealed class RoomMesh : IDisposable
     /// 빛 셰이더가 칸 막힘 지도 대신 쓴다. 바닥 위 삼각형이 없으면 null.
     /// </summary>
     public Texture2D? Heights { get; private init; }
+    /// <summary>바깥 방의 하늘(<c>sky.json</c>). 실내 방은 null.</summary>
+    public RoomSky? Sky { get; private init; }
+    /// <summary>높이 지도 값 1 의 높이(하위 칸).</summary>
+    public float HeightMax => Sky?.Top ?? RoomHeightMap.MaxZ;
+    /// <summary>걷는 면의 높이. 평평한 방은 null.</summary>
+    public RoomWalk? Walk { get; private init; }
     /// <summary>높이 지도가 덮는 하위 칸 수(한 변 — 메시가 닿는 가장 먼 칸까지).</summary>
     public int HeightCells { get; private init; }
 
@@ -136,25 +199,31 @@ public sealed class RoomMesh : IDisposable
             cache[rel] = t;
             return t;
         }
-        void Upload(string name, Texture2D? diffuse, Texture2D? normal, XnaVector4 color, RoomVertex[] verts, int[] idx)
+        void Upload(string name, Texture2D? diffuse, Texture2D? normal, XnaVector4 color, RoomVertex[] verts, int[] idx, float rough = 0f, Texture2D? diffuse2 = null, Texture2D? normal2 = null)
         {
             if (verts.Length == 0 || idx.Length < 3) return;
             // 매달린 물체를 바닥부터 찬 벽으로 해석하면 아래 촛불까지 차단된다. 천장 그림자는 VolumeLight에서 투영한다.
-            if (name is not ("runner" or "pall" or "emblem" or "vault") && !(floor == 2 && name is ("effigy" or "ormolu" or "links")))
+            // 바깥 방에서는 머리 위 가지와 얇은 잎, 벽 밖으로 튀어나온 돌과 벽감의 천장(wild_vault), 절벽, 땅 자체도 뺀다(가지 그림자는 Moonlight 가 미리 구운 그림으로 드리운다).
+            if (name is not ("runner" or "pall" or "emblem" or "vault" or "wild_ground" or "wild_bough" or "wild_leaf" or "wild_fern" or "wild_stick" or "wild_cliff" or "wild_face1" or "wild_face2" or "wild_vault") && !name.StartsWith("glow_", StringComparison.Ordinal) && !(floor == 2 && name is ("effigy" or "ormolu" or "links")))
                 CollectRaised(verts, idx, raised);
             var vb = new VertexBuffer(device, RoomVertex.Declaration, verts.Length, BufferUsage.WriteOnly);
             vb.SetData(verts);
+            // 바깥 방은 화면보다 몇 배 넓다. 화면 조각마다 모아 두고 보이는 조각만 그린다.
+            var chunks = name.StartsWith("wild_", StringComparison.Ordinal) ? Chunk.Split(verts, ref idx) : [];
             var ib = new IndexBuffer(device, IndexElementSize.ThirtyTwoBits, idx.Length, BufferUsage.WriteOnly);
             ib.SetData(idx);
-            parts.Add(new Part(name, diffuse, normal, color, vb, ib, idx.Length / 3));
+            parts.Add(new Part(name, diffuse, normal, color, vb, ib, idx.Length / 3) { Rough = rough, Diffuse2 = diffuse2, Normal2 = normal2, Chunks = chunks });
         }
         for (var m = 0; m < count; m++)
         {
             var name = Str(r);
-            var diffuse = Tex(Str(r), name == "front" ? "own/r3d/tex/front_wall_stone/diff.png" : FloorTexture(name, floor, "diff"));
-            var normal = Tex(Str(r), FloorTexture(name, floor, "nor"));
+            // 두 질감을 섞는 재질은 경로 둘을 | 로 잇는다
+            var diffusePath = Str(r).Split('|');
+            var normalPath = Str(r).Split('|');
+            var diffuse = Tex(diffusePath[0], name == "front" ? "own/r3d/tex/front_wall_stone/diff.png" : FloorTexture(name, floor, "diff"));
+            var normal = Tex(normalPath[0], FloorTexture(name, floor, "nor"));
             var color = new XnaVector4(r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
-            r.ReadSingle();   // 거칠기(시험판은 쓰지 않음)
+            var rough = r.ReadSingle();   // 바깥 방 재질만 쓴다
             var nv = r.ReadInt32();
             var ni = r.ReadInt32();
             // 정점(float 12 = RoomVertex 48바이트, 작은 끝)·인덱스를 한 번에 읽는다 — float 하나씩 읽으면 큰 방(정점 수십만)에서 수 초 걸렸음
@@ -164,7 +233,7 @@ public sealed class RoomMesh : IDisposable
             if (name == "floor" && overrides.Contains(FloorTexture(name, floor, "diff") ?? ""))
                 for (var i = 0; i < verts.Length; i++)
                     verts[i] = new RoomVertex(verts[i].Pos, verts[i].Normal, verts[i].Tangent, verts[i].Uv * FloorScale[floor]);
-            Upload(name, diffuse, normal, color, verts, idx);
+            Upload(name, diffuse, normal, color, verts, idx, rough, diffusePath.Length > 1 ? Tex(diffusePath[1]) : null, normalPath.Length > 1 ? Tex(normalPath[1]) : null);
         }
         foreach (var (name, texture, color, normal) in RoomCarvings.Finishes)
         {
@@ -176,11 +245,23 @@ public sealed class RoomMesh : IDisposable
         var cells = 1;
         foreach (var v in raised) cells = Math.Max(cells, (int)MathF.Ceiling(MathF.Max(v.X, -v.Y) + 0.5f));
         cells = Math.Min(cells, MaxHeightCells);
-        var heights = raised.Count > 0 ? RoomHeightMap.Build(device, raised, cells) : null;
+        var folder = Path.GetDirectoryName(path) ?? "";
+        var sky = RoomSky.Read(Path.Combine(folder, "sky.json"), rel =>
+        {
+            var full = Path.Combine(assetRoot, rel.Replace('/', Path.DirectorySeparatorChar));
+            if (!File.Exists(full)) return null;
+            using var s = File.OpenRead(full);
+            var t = Texture2D.FromStream(device, s);
+            owned.Add(t);
+            return t;
+        });
+        var heights = raised.Count > 0 ? RoomHeightMap.Build(device, raised, cells, sky?.Top ?? RoomHeightMap.MaxZ) : null;
         if (heights is not null) owned.Add(heights);
-        return new RoomMesh(parts, owned, ReadTorches(Path.Combine(Path.GetDirectoryName(path) ?? "", "torches.json")), overrides.Count)
+        return new RoomMesh(parts, owned, ReadTorches(Path.Combine(folder, "torches.json")), overrides.Count)
         {
             Heights = heights,
+            Sky = sky,
+            Walk = RoomWalk.Read(Path.Combine(folder, "walk.bin")),
             Floor = floor,
             HeightCells = cells,
         };
@@ -382,19 +463,27 @@ public sealed class RoomMeshRenderer : IDisposable
     /// 프레임마다 그리기 전에 <see cref="SetCutaway"/> 로 넣는다.
     /// </summary>
     private Vector2? _cutFoot;
+    private float _cutLift;
     private XnaVector3 _cutPx;
 
     /// <param name="foot">주인공 발(월드 px), 없으면 끔.</param>
     /// <param name="camera">대상 왼쪽 위의 월드 px(카메라).</param>
     /// <param name="scale">렌더 배율(월드 px → 대상 px) — 무늬가 대상 픽셀마다라 카메라가 움직여도 흔들리지 않는다.</param>
-    public void SetCutaway(Vector2? foot, Vector2 camera, float scale)
+    /// <param name="lift">주인공이 올라선 높이(월드 px). 제 발밑의 단은 걷어 내지 않는다.</param>
+    public void SetCutaway(Vector2? foot, Vector2 camera, float scale, float lift = 0f)
     {
+        _cutLift = lift / RoomHeightMap.ZPx;
         _cutFoot = foot;
         _cutPx = new XnaVector3(camera.X, camera.Y, scale);
     }
 
+    /// <summary>화면에 보이는 월드 범위. 바깥 방은 이 안의 조각만 그린다.</summary>
+    public RectF View { get; set; }
+    private float _originX, _originY;   // 칸 (0, 0) 의 중심(월드 px) — 조각 범위의 원점
+
     public void Draw(GraphicsDevice device, RoomMesh mesh, Pass pass, Matrix toClip, IsoMath iso, float cameraY, float sealRed = 0f)
     {
+        (_originX, _originY) = (32f * iso.N, iso.H + 16f);
         var p = _fx.Parameters;
         p["ToClip"]?.SetValue(toClip);
         p["IsoN"]?.SetValue((float)iso.N);
@@ -407,6 +496,7 @@ public sealed class RoomMeshRenderer : IDisposable
         p["NormalStrength"]?.SetValue(NormalStrength);
         p["ParallaxRange"]?.SetValue(new Microsoft.Xna.Framework.Vector2(ParallaxLow, ParallaxHigh));
         p["CutPos"]?.SetValue(_cutFoot is { } cf ? new XnaVector3(cf.X, cf.Y, 1f) : XnaVector3.Zero);
+        p["CutLift"]?.SetValue(_cutLift);
         p["CutPx"]?.SetValue(_cutPx);
         var technique = _fx.Techniques[pass.ToString()];
         device.BlendState = BlendState.Opaque;
@@ -416,6 +506,12 @@ public sealed class RoomMeshRenderer : IDisposable
         device.SamplerStates[1] = SamplerState.AnisotropicWrap;
         foreach (var part in mesh.Parts)
         {
+            if (part.Glow) continue;
+            if (part.Wild)
+            {
+                DrawWild(device, part, pass);
+                continue;
+            }
             // 융단과 상감의 무늬는 평평하고 바닥 두개골의 눈은 이미 파여 있다. 색으로 높이를 다시 추정하지 않는다.
             p["ParallaxScale"]?.SetValue(part.Name is "royal_velvet" or "royal_seal" or "front_velvet" or "front_seal" or "loose_bones" or "pall" or "emblem" or "runner" or "mourner" ? 0f : ParallaxScale);
             p["Swing"]?.SetValue(mesh.Floor == 2 && part.Name is ("effigy" or "ormolu" or "links") ? 1f : 0f);
@@ -459,10 +555,104 @@ public sealed class RoomMeshRenderer : IDisposable
                 device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, 0, part.Triangles);
             }
         }
+        foreach (var gate in Gates)
+            foreach (var part in gate.At(device, mesh, SurfaceTime))
+                DrawWild(device, part, pass);
+    }
+
+    /// <summary>방과 함께 세 패스에 그리는 가시 울타리들.</summary>
+    public IReadOnlyList<BrierGate> Gates { get; set; } = [];
+
+    /// <summary>바깥 방 재질 하나. 매개변수와 상태는 <see cref="Draw"/> 가 이미 넣었다.</summary>
+    private void DrawWild(GraphicsDevice device, RoomMesh.Part part, Pass pass)
+    {
+        var p = _fx.Parameters;
+        var ground = part.Name == "wild_ground";
+        _fx.CurrentTechnique = _fx.Techniques[pass switch
+        {
+            Pass.Color => ground ? "WildGround" : "Wild",
+            Pass.Ground => "WildDepth",
+            _ => ground ? "WildGroundNormals" : "WildNormals",
+        }];
+        p["Swing"]?.SetValue(0f);
+        p["Writhe"]?.SetValue(0f);
+        p["Sway"]?.SetValue(part.Name is "wild_bough" or "wild_trunk" ? WindSway : 0f);
+        p["NormalLength"]?.SetValue(1f);
+        p["Roughness"]?.SetValue(new XnaVector4(part.Rough, part.Rough, 0f, 1f));
+        p["MatColor"]?.SetValue(part.Color);
+        p["HasDiffuse"]?.SetValue(part.Diffuse is null ? 0f : 1f);
+        p["HasNormal"]?.SetValue(part.Normal is null ? 0f : 1f);
+        if (part.Diffuse is not null) p["DiffuseTexture"]?.SetValue(part.Diffuse);
+        if (part.Normal is not null) p["NormalTexture"]?.SetValue(part.Normal);
+        if (part.Diffuse2 is not null) p["Diffuse2"]?.SetValue(part.Diffuse2);
+        if (part.Normal2 is not null) p["Normal2"]?.SetValue(part.Normal2);
+        Submit(device, part);
+        p["Sway"]?.SetValue(0f);
+    }
+
+    /// <summary>나무가 밤바람에 흔들리는 폭(높이 한 칸마다).</summary>
+    private const float WindSway = 0.0045f;
+
+    private static readonly BlendState GlowAdd = new()
+    {
+        Name = "RoomGlowAdd",
+        ColorSourceBlend = Blend.One, ColorDestinationBlend = Blend.One, AlphaSourceBlend = Blend.Zero, AlphaDestinationBlend = Blend.One,
+    };
+
+    /// <summary>스스로 빛나는 면(<c>glow_*</c>)을 빛을 곱한 뒤의 월드에 더한다. 방과 캐릭터의 깊이로 가린다. <paramref name="power"/> = 재질 이름마다의 세기.</summary>
+    public void DrawGlow(GraphicsDevice device, RoomMesh mesh, Matrix toClip, IsoMath iso, DepthStencilState depth, Func<string, float> power)
+    {
+        var p = _fx.Parameters;
+        device.BlendState = GlowAdd;
+        device.DepthStencilState = depth;
+        device.RasterizerState = RasterizerState.CullNone;
+        p["ToClip"]?.SetValue(toClip);
+        p["IsoN"]?.SetValue((float)iso.N);
+        p["IsoH16"]?.SetValue(iso.H + 16f);
+        p["Swing"]?.SetValue(0f);
+        p["Writhe"]?.SetValue(0f);
+        _fx.CurrentTechnique = _fx.Techniques["Glow"];
+        foreach (var part in mesh.Parts)
+        {
+            if (!part.Glow || power(part.Name) is not (> 0f and var k)) continue;
+            p["MatColor"]?.SetValue(part.Color);
+            p["GlowPower"]?.SetValue(k);
+            Submit(device, part);
+        }
+    }
+
+    private void Submit(GraphicsDevice device, RoomMesh.Part part)
+    {
+        device.SetVertexBuffer(part.Vertices);
+        device.Indices = part.Indices;
+        foreach (var ep in _fx.CurrentTechnique.Passes)
+        {
+            ep.Apply();
+            if (part.Chunks.Length == 0)
+            {
+                device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, 0, part.Triangles);
+                continue;
+            }
+            // 이어진 조각은 한 번에. 바람에 흔들리는 가지가 가장자리에서 끊기지 않게 조금 넓게 본다
+            var seen = View.Inflate(12f);
+            int start = 0, triangles = 0;
+            foreach (var c in part.Chunks)
+            {
+                if (c.Bounds.X1 + _originX < seen.X0 || c.Bounds.X0 + _originX > seen.X1 || c.Bounds.Y1 + _originY < seen.Y0 || c.Bounds.Y0 + _originY > seen.Y1) continue;
+                if (triangles > 0 && start + triangles * 3 == c.Start) triangles += c.Triangles;
+                else
+                {
+                    if (triangles > 0) device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, start, triangles);
+                    (start, triangles) = (c.Start, c.Triangles);
+                }
+            }
+            if (triangles > 0) device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, start, triangles);
+        }
     }
 
     public void Dispose()
     {
+        foreach (var gate in Gates) gate.Dispose();
         _floorWear?.Dispose();
         _royalVeins?.Dispose();
         _fx.Dispose();

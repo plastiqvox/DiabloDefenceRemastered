@@ -45,7 +45,7 @@ namespace DiabloDefenceRemastered.Scenes;
 /// </summary>
 public sealed class PreviewScene : IScene, IDisposable
 {
-    public static readonly string[] Targets = ["sprites", "enemies", "effects", "tiles", "blend", "fog", "loot", "monsters", "bosses", "hero", "cast-lightning", "lightning-bolts", "charged-bolts", "nova", "teleport", "teleport-spell", "loading", "lantern-buff", "minimap", "hero-staff", "fire-spells", "fireball", "meteor", "fire-wall", "inferno", "hydra", "fire-cast", "poison-explosion"];
+    public static readonly string[] Targets = ["sprites", "enemies", "effects", "tiles", "blend", "fog", "loot", "monsters", "bosses", "hero", "cast-lightning", "lightning-bolts", "charged-bolts", "nova", "teleport", "teleport-spell", "loading", "lantern-buff", "minimap", "hero-staff", "fire-spells", "fireball", "meteor", "fire-wall", "inferno", "hydra", "fire-cast", "poison-explosion", "walk"];
     public const int PageTicks = 240;
     public const int SceneTicks = 60;
 
@@ -119,11 +119,11 @@ public sealed class PreviewScene : IScene, IDisposable
 
     public void Enter(SceneStack stack)
     {
-        if (_target is not ("cast-lightning" or "lightning-bolts" or "charged-bolts" or "nova" or "loading" or "lantern-buff" or "minimap" or "hero-staff" or "fire-spells" or "fireball" or "meteor" or "fire-wall" or "inferno" or "hydra" or "fire-cast" or "poison-explosion" or "teleport" or "teleport-spell")) Art.PreloadAll();
-        if (_target is "tiles" or "fog" or "loot" or "cast-lightning" or "lightning-bolts" or "charged-bolts" or "nova" or "lantern-buff" or "hero-staff" or "fire-spells" or "fireball" or "meteor" or "fire-wall" or "inferno" or "hydra" or "fire-cast" or "poison-explosion" or "teleport" or "teleport-spell") _world = CreateWorld();
+        if (_target is not ("cast-lightning" or "lightning-bolts" or "charged-bolts" or "nova" or "loading" or "lantern-buff" or "minimap" or "hero-staff" or "fire-spells" or "fireball" or "meteor" or "fire-wall" or "inferno" or "hydra" or "fire-cast" or "poison-explosion" or "walk" or "teleport" or "teleport-spell")) Art.PreloadAll();
+        if (_target is "tiles" or "fog" or "loot" or "cast-lightning" or "lightning-bolts" or "charged-bolts" or "nova" or "lantern-buff" or "hero-staff" or "fire-spells" or "fireball" or "meteor" or "fire-wall" or "inferno" or "hydra" or "fire-cast" or "poison-explosion" or "walk" or "teleport" or "teleport-spell") _world = CreateWorld();
         if (_target == "hero-staff" && _world is not null) SetupHeroStaff(_world);
         if (_target == "fire-spells" && _world is not null) SetupFireSpells(_world);
-        if (_target is "fog" or "loot" or "cast-lightning" or "lightning-bolts" or "charged-bolts" or "nova" or "lantern-buff" or "hero-staff" or "fire-spells" or "fireball" or "meteor" or "fire-wall" or "inferno" or "hydra" or "fire-cast" or "poison-explosion" or "teleport" or "teleport-spell" && _world is not null)
+        if (_target is "fog" or "loot" or "cast-lightning" or "lightning-bolts" or "charged-bolts" or "nova" or "lantern-buff" or "hero-staff" or "fire-spells" or "fireball" or "meteor" or "fire-wall" or "inferno" or "hydra" or "fire-cast" or "poison-explosion" or "walk" or "teleport" or "teleport-spell" && _world is not null)
         {
             _renderer = new WorldRenderer(_app);
             _renderer.Attach(_world);
@@ -135,6 +135,7 @@ public sealed class PreviewScene : IScene, IDisposable
             if (_target == "fire-cast") SetupFireCast(_world);
             if (_target == "poison-explosion") SetupPoisonExplosion(_world);
             if (_target == "loot") SetupLoot(_world);
+            if (_target == "walk") SetupWalk(_world);
             if (_target == "cast-lightning") SetupCastLightning(_world);
             if (_target is ("lightning-bolts" or "charged-bolts" or "nova" or "fireball"))
             {
@@ -170,6 +171,11 @@ public sealed class PreviewScene : IScene, IDisposable
         if (_target is ("lightning-bolts" or "charged-bolts" or "nova" or "fireball") && _world is { } bolts)
         {
             TickLightningBolts(bolts);
+            return;
+        }
+        if (_target == "walk" && _world is { } stroll)
+        {
+            TickWalk(stroll);
             return;
         }
         if (_target == "poison-explosion" && _world is { } poison)
@@ -268,6 +274,9 @@ public sealed class PreviewScene : IScene, IDisposable
             case "lightning-bolts":
                 if (_world is not null && _renderer is not null) _renderer.Draw(_world, rc, 1f);
                 DrawTitle(rc, $"{_boltSpell?.Name} Lv{_world?.Hero.Weapons[0].Level} — 관통·적 사이 연쇄 / 8방향");
+                break;
+            case "walk":
+                if (_world is not null) _renderer!.Draw(_world, rc, alpha);
                 break;
             case "poison-explosion":
                 if (_world is not null && _renderer is not null) _renderer.Draw(_world, rc, 1f);
@@ -1629,6 +1638,55 @@ public sealed class PreviewScene : IScene, IDisposable
         w.Hero.Equipment[(int)EquipSlot.Body] = new EquipItem(item.Id, null, null, 0);
         w.Tick = (int)_now;
         _begin.Tick(w);
+    }
+
+    private Vector2[] _walkPath = [];
+    private int _walkLeg;
+    private const int WalkPause = 90;
+
+    /// <summary>맵 자리 <c>walk_1</c>·<c>walk_2</c>… 를 차례로 걸어 배경을 보인다. 자리가 없으면 시작 자리에 서 있는다.</summary>
+    private void SetupWalk(World w)
+    {
+        w.Enemies.Clear(); w.Pickups.Clear(); w.Lamps.Clear(); w.LampsPlaced = true;
+        w.Nav = Core.Nav.NavWorld.Build(w);
+        w.Spatial = new Core.Spatial.SpatialHash(w);
+        HeroStats.Recompute(w);
+        w.Hero.Hp = w.Hero.Stats[StatKey.MaxHp];
+        var path = new List<Vector2> { w.Hero.Pos };
+        for (var i = 1; w.Arena is { } grid && w.Map!.AnchorsTile.TryGetValue($"walk_{i}", out var at); i++) path.Add(grid.Iso.ToWorld(at));
+        _walkPath = [.. path];
+        if (w.Defs.ItemBases.All.FirstOrDefault(b => b.Kind == EquipKind.Staff) is { } staff)
+            w.Hero.Equipment[(int)EquipSlot.Staff] = new EquipItem(staff.Id, null, null, 0);
+        // 맵 자리 npc_<상인 ID> 에 그 상인을 세운다. 보는 쪽은 npc_<상인 ID>_to
+        foreach (var m in w.Defs.Merchants.All)
+            if (w.Arena is { } ground && m.Sprite?.Def is { } look && w.Map!.AnchorsTile.TryGetValue($"npc_{m.Id}", out var stand) && w.Map.AnchorsTile.TryGetValue($"npc_{m.Id}_to", out var toward))
+                _renderer!.Residents.Add(new(look, ground.Iso.ToWorld(stand), Vector2.Normalize(ground.Iso.ToWorld(toward) - ground.Iso.ToWorld(stand))));
+        _renderer!.StarsLit = (_app.Options.Run.Level ?? 1) - 1;   // --level n: 섬에서 별자리 n − 1 개가 켜진 모습
+        TickWalk(w);
+    }
+
+    private void TickWalk(World w)
+    {
+        w.Tick = (int)_now;
+        _begin.Tick(w);
+        var way = Vector2.Zero;
+        if (_now >= WalkPause && _walkLeg + 1 < _walkPath.Length)
+        {
+            way = _walkPath[_walkLeg + 1] - w.Hero.Pos;
+            if (way.Length() < 3f)
+            {
+                _walkLeg++;
+                way = Vector2.Zero;
+                if (_walkLeg + 1 == _walkPath.Length) _app.Log.Info($"WALK done tick={_now}");
+            }
+        }
+        w.Command = new PlayerCommand(way == Vector2.Zero ? way : Vector2.Normalize(way), CommandButtons.None);
+        _mobility.Tick(w);
+        Core.Sim.Movement.LocomotionSystem.MoveHero(w.Hero);
+        HeroBlink.FinishMovement(w);
+        w.Damage.Requests.Clear();
+        _renderer!.Fx.Consume(w.Presentation, w.Tick);
+        w.Presentation.Clear();
     }
 
     private void SetupLanternBuff(World w)

@@ -12,7 +12,11 @@ namespace DiabloDefenceRemastered.Rendering;
 /// <see cref="Enemy"/> = 최소 밝기로 <c>enemy_min_light</c> 를 쓰는 적.
 /// <see cref="Caster"/> = 셰이더 그림자를 드리우는 모양(주인공·맵 안 적 — 2026-11-13, 기둥·석관 — 2026-11-29, <see cref="ShaderLight.DrawShadows"/>).
 /// </summary>
-public readonly record struct ShapeDraw(Texture2D Texture, Rectangle Source, RectF Dest, Vector2 Foot, float Alpha, bool Forced, bool MinLight, bool FogShape, bool Caster = false, float ShadowOpacity = 1f, bool Enemy = false);
+public readonly record struct ShapeDraw(Texture2D Texture, Rectangle Source, RectF Dest, Vector2 Foot, float Alpha, bool Forced, bool MinLight, bool FogShape, bool Caster = false, float ShadowOpacity = 1f, bool Enemy = false)
+{
+    /// <summary>발이 평면 자리에서 올라선 높이(월드 px — <see cref="RoomWalk"/>). <see cref="Dest"/> 는 이미 올린 자리, <see cref="Foot"/> 는 평면 자리다.</summary>
+    public float Lift { get; init; }
+}
 
 /// <summary>
 /// 점 빛 하나: 바닥 자리(월드 px)·반경·색·세기, <see cref="Height"/> = 바닥에서 뜬 높이(월드 px, 2026-11-13 — 날아가는 투사체 빛).
@@ -46,8 +50,10 @@ public sealed class WorldFrame
     public World World = null!;
     /// <summary>카메라 왼쪽 위(월드 px, 흔들림 포함 — 그리는 값).</summary>
     public Vector2 Camera;
-    /// <summary>보간된 주인공 발.</summary>
+    /// <summary>보간된 주인공 발(평면 자리).</summary>
     public Vector2 HeroDraw;
+    /// <summary>주인공이 올라선 높이(월드 px). 평평한 방은 0.</summary>
+    public float HeroLift;
     /// <summary>지팡이 끝(월드 px — 원화 메타 tips 가 있는 그림만, 2026-12-03). 없으면 null.</summary>
     public Vector2? HeroTip;
     public int StageTick;
@@ -134,6 +140,10 @@ public sealed class LightRenderer : IDisposable
 
     /// <summary>예고 불빛 셰이더(2026-11-15 — WorldRenderer 가 넣음, 없으면 모양 텍스처).</summary>
     public GroundGlowRenderer? Glow { get; set; }
+    /// <summary>바깥 방의 달빛. 방에 하늘(<see cref="RoomMesh.Sky"/>)이 있으면 천장 채광 대신 쓴다.</summary>
+    public Moonlight? Moon { get; set; }
+    /// <summary>바깥 방의 바탕 밝기. 나무 뒤의 어둠이 새까맣게 뭉치지 않을 만큼만.</summary>
+    private static readonly Color OutdoorBase = new(0.010f, 0.013f, 0.019f, 1f);
     /// <summary>안개 기억 정도(7.10).</summary>
     public RenderTarget2D MemRT { get; }
     public FogRenderer Fog { get; }
@@ -175,7 +185,8 @@ public sealed class LightRenderer : IDisposable
         // ① 바탕
         _device.SetRenderTarget(LightRT);
         var b = LightMath.Base(lighting.Ambient, lighting.Darkness);
-        _device.Clear(new Color(b.X, b.Y, b.Z, 1f));
+        var outdoors = Moon is not null && _shader?.Room is { Sky: not null, Heights: not null };
+        _device.Clear(outdoors ? OutdoorBase : new Color(b.X, b.Y, b.Z, 1f));
 
         // ② 빛 가산(주인공·점 빛 먼저, 짧은 빛은 주인공에게 가까운 순)
         // 주인공 빛 = 허리 등불(2026-11-29 사용자 "허리에 등불이 있다고 생각하고 — 이 광원에 의해 그림자"): 발 옆 허리 높이, 바라보는 쪽 오른쪽으로 따라감, 은은한 일렁임
@@ -184,7 +195,7 @@ public sealed class LightRenderer : IDisposable
         {
             _lanternSide = Vector2.Lerp(_lanternSide, HeroLantern.SideDir(w.Hero.Facing), HeroLantern.Follow);
             Put(ref n, LightKind.Hero, HeroLantern.Pos(f.HeroDraw, _lanternSide), lighting.HeroLightRadius * lighting.HeroLightDrawScale, lighting.HeroLightColor,
-                HeroLantern.Flicker(f.StageTick), HeroLantern.Height, lantern: true);
+                HeroLantern.Flicker(f.StageTick), HeroLantern.Height + f.HeroLift, lantern: true);
         }
         foreach (var p in lighting.Lights)
         {
@@ -213,7 +224,9 @@ public sealed class LightRenderer : IDisposable
             _shader.AddLights(batch, _pickedLights.AsSpan(0, LightCount), LightSize, toLight, f.Camera, w.ViewSize, arena.Iso, _prim.Pixel);
             if (_specRT is not null) _device.SetRenderTarget(LightRT);
             Specular = _specRT;
-            if (shafts is not null && _shader.Room?.Heights is { } heights && _shader.GroundRT is { } ground)
+            if (outdoors && _shader.GroundRT is { } land && _shader.NormalRT is { } normals)
+                Moon!.Light(batch, _prim.Pixel, LightRT, _specRT, _shader.Room!, arena.Iso, f.Camera, w.ViewSize, land, normals, f.StageTick * World.Dt);
+            else if (shafts is not null && _shader.Room?.Heights is { } heights && _shader.GroundRT is { } ground)
                 shafts.DrawSkylight(batch, toLight, LightSize, f.Camera, w.ViewSize, arena.Iso, heights, _shader.Room.HeightCells, ground, _prim.Pixel);
             // 직접광에 비친 표면색을 한 번만 되비춘다. 그림자·주변광 가림·시야 처리는 합친 빛에 적용한다.
             _shader.BounceLight(batch, LightRT, albedo, f.Camera, w.ViewSize, arena.Iso);

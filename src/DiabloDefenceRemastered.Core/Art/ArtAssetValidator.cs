@@ -143,6 +143,12 @@ public sealed class ArtAssetValidator(string assetRoot) : IDataValidator
     {
         if (string.IsNullOrEmpty(map.Art)) return;
         var art = map.Art.TrimEnd('/');
+        // 벽 없는 바깥 방(숲·섬)은 방 메시가 모두 그린다. 2D 바닥 조각·기둥 목록이 없다
+        if (File.Exists(Path.Combine(AssetRoot, $"{art}/sky.json")))
+        {
+            if (!File.Exists(Path.Combine(AssetRoot, $"{art}/room.r3d"))) ctx.Add($"{art}/room.r3d", "$", $"맵 '{map.Id}' 의 방 메시가 없다");
+            return;
+        }
         var arenaRel = $"{art}/{ArenaArt.FileName}";
         var path = Path.Combine(AssetRoot, arenaRel);
         if (!File.Exists(path)) { ctx.Add(arenaRel, "$", $"맵 '{map.Id}' 의 그림 목록이 없다"); return; }

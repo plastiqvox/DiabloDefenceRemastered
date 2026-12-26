@@ -50,6 +50,7 @@ float AoStrength;        // 바닥 주변광 가림 세기(사방이 다 막히�
 float AoWall;            // 방 메시 밑동 어둡게 세기
 float AoWallHeight;      // 밑동 어둡게가 닿는 높이(월드 px)
 float AoWide;            // 넓은 범위 바닥 가림 세기(사방 먼 데까지 높은 벽이면 이만큼 더 어둡게)
+float AoTops;            // 1 = 낮은 윗면도 밑동처럼 어둡게(실내), 0 = 층이 진 바닥이라 그대로
 float AoCorner;          // 벽 안쪽 모서리 어둡게 세기
 
 texture AlbedoTexture;
@@ -358,6 +359,7 @@ float4 AoPS(VSOut input) : COLOR0
         {
             float h = max(0.0, GroundY(g) - world.y);
             float k = 1.0 - saturate(h / AoWallHeight);
+            k *= max(AoTops, 1.0 - smoothstep(0.5, 0.8, normalize(raw).z));
             ao = 1.0 - AoWall * k * k * (1.45 - 0.25 * k);
             // 안쪽 모서리: 법선의 바닥 성분(법선 틀은 바닥 y × 2 — 월드로는 세로 반)이 있는 면만. 바닥 자리에서 벽 앞으로 6px 나가 좌우를 본다
             float2 nf = normalize(raw).xy;

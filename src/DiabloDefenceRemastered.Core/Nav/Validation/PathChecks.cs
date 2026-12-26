@@ -19,7 +19,8 @@ public static class PathChecks
         var errors = new List<string>();
         var nav = new NavWorld(arena, arena.Iso.BoxSize);
         var resolved = ResolvedMap.Resolve(map, arena.Iso);
-        ShapeGaps(nav, errors);
+        // 적이 들어오는 입구가 없는 맵(숲 빈터·섬)은 큰 적이 지날 틈을 요구하지 않는다. 주인공이 지날 수 있는지는 Paths 가 본다
+        if (map.Entries.Count > 0) ShapeGaps(nav, errors);
         var reach = HeroReach(nav, resolved.HeroStart);
         Paths(map, arena, nav, resolved, reach, errors);
         Entries(map, arena, nav, resolved, errors);

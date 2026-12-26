@@ -333,6 +333,9 @@ public sealed class ArtServices : IArtServices, IDisposable
         _roomTextures.Clear();
     }
 
+    /// <summary>벽도 천장도 없는 바깥 방인가(숲·섬 — <see cref="Rendering.RoomSky"/>). 시야 안개를 칠하지 않는다.</summary>
+    public bool Outdoors(MapDef? map) => map is not null && !string.IsNullOrEmpty(map.Art) && Store.Exists($"{map.Art.TrimEnd('/')}/sky.json");
+
     /// <summary>한 방의 메시만 유지한다. 질감과 조각 원형은 같은 층에서 재사용한다.</summary>
     public Rendering.RoomMesh? RoomFor(MapDef? map)
     {
@@ -347,7 +350,7 @@ public sealed class ArtServices : IArtServices, IDisposable
         // 공통 석재는 밉맵까지 재사용하고 이번 방에서 쓰지 않는 이전 층의 천·문양만 내려놓는다.
         foreach (var (key, texture) in _roomTextures.ToArray())
         {
-            if (texture is not null && _room.Parts.Any(p => p.Diffuse == texture || p.Normal == texture)) continue;
+            if (texture is not null && _room.Parts.Any(p => p.Uses(texture))) continue;
             _roomTextures.Remove(key);
             texture?.Dispose();
         }

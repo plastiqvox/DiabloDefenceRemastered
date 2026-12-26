@@ -44,6 +44,10 @@ public sealed class LightShafts : IDisposable
         new(0f, 0f, 82f, 1f, AirPower: 0.72f), new(-0.39f, -0.20f, 51f, 0.68f), new(0.34f, -0.28f, 63f, 0.78f),
         new(-0.39f, 0.29f, 60f, 0.76f), new(0.15f, 0.54f, 52f, 0.64f),
     ];
+    /// <summary>바깥 방에는 천장 틈이 없다(달빛은 <see cref="Moonlight"/>).</summary>
+    internal bool Outdoors { get; set; }
+    /// <summary>지금 방의 높이 지도 값 1 의 높이(하위 칸).</summary>
+    internal float HeightMax { get; set; } = RoomHeightMap.MaxZ;
     private static readonly Opening[] VaultOpenings =
     [
         new(-.113f,.16f,180,1.12f,1.00f),
@@ -132,7 +136,7 @@ public sealed class LightShafts : IDisposable
         _roomCenter = _roomRadius + new Vector2(0f, iso.H);
         var p = _effect.Parameters;
         p["Iso"]?.SetValue(new Microsoft.Xna.Framework.Vector4(32f * iso.N, iso.H + 16f, iso.N, heightCells));
-        p["OccHeight"]?.SetValue(RoomHeightMap.MaxZ * RoomHeightMap.ZPx);
+        p["OccHeight"]?.SetValue(HeightMax * RoomHeightMap.ZPx);
         p["OccTexture"]?.SetValue(heights);
         p["SkySlope"]?.SetValue(SkySlope);
         p["SkyHeight"]?.SetValue(SkyHeight);
@@ -154,7 +158,7 @@ public sealed class LightShafts : IDisposable
         var p = _effect.Parameters;
         batch.Begin(SpriteSortMode.Immediate, Add, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone, _effect);
         p["FloorIndex"]?.SetValue((float)_floor);
-        foreach (var opening in _floor == 0 ? Openings : VaultOpenings)
+        foreach (var opening in Outdoors ? [] : _floor == 0 ? Openings : VaultOpenings)
         {
             var power = air ? opening.AirPower : opening.Power;
             if (power <= 0f) continue;
@@ -243,7 +247,7 @@ public sealed class LightShafts : IDisposable
             float r = 0f, gc = 0f, b = 0f;
             foreach (var opening in Openings)
             {
-                if (opening.AirPower <= 0f) continue;
+                if (opening.AirPower <= 0f || Outdoors) continue;
                 var offset = (g + new Vector2(hgt * SkySlope, 0f) - Foot(opening)) / opening.Radius;
                 var v = MathF.Max(0f, 1f - offset.X * offset.X - 4f * offset.Y * offset.Y) * opening.AirPower;
                 r += v * 0.20f; gc += v * 0.28f; b += v * 0.38f;

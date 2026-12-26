@@ -45,6 +45,7 @@ float Writhe;         // 벽과 바닥을 파고든 뿌리(briar)가 꿈틀거�
 float ParallaxScale;  // 바닥 입체감(패럴랙스) 깊이 — 질감 UV 단위(0 = 끔). 2026-11-29
 float2 ParallaxRange; // 색 질감 밝기 → 높이: x 이하 = 가장 깊음(틈), y 이상 = 돌 윗면
 float3 CutPos;        // 주인공 발(월드 px x, y), z = 켜짐(1)
+float CutLift;        // 주인공이 올라선 높이(하위 칸)
 float3 CutPx;         // 대상 픽셀 = (월드 px − (x, y)) × z — 카메라 왼쪽 위·렌더 배율
 #define CUT_RX 74.0   // 몸 둘레 타원 반지름(월드 px)
 #define CUT_RY 92.0
@@ -80,6 +81,19 @@ sampler2D FlakeSampler = sampler_state
     Texture = <FlakeTexture>;
     MinFilter = Linear; MagFilter = Linear; MipFilter = Linear;
     AddressU = Wrap; AddressV = Wrap;
+};
+
+// ── 바깥 방(숲·섬, tools/Room3D/wild.py). 재질 색의 w = 채도, Roughness.x = 재질 거칠기, 접선 w 의 절댓값 = 미리 구운 주변광 가림.
+float Sway;           // 바람에 흔들리는 폭(가지·줄기), 0 = 끔
+texture Diffuse2;     // 땅의 둘째 질감(흙) — 첫째는 낙엽
+sampler2D Diffuse2Sampler = sampler_state
+{
+    Texture = <Diffuse2>; MinFilter = Anisotropic; MagFilter = Linear; MipFilter = Linear; MaxAnisotropy = 8; AddressU = Wrap; AddressV = Wrap;
+};
+texture Normal2;
+sampler2D Normal2Sampler = sampler_state
+{
+    Texture = <Normal2>; MinFilter = Anisotropic; MagFilter = Linear; MipFilter = Linear; MaxAnisotropy = 8; AddressU = Wrap; AddressV = Wrap;
 };
 
 struct VSIn
@@ -123,6 +137,12 @@ VSOut MainVS(VSIn i)
         tx += Writhe*(wave.x + .46*gulp*i.Nrm.x);
         ty += Writhe*(wave.y - .46*gulp*i.Nrm.y);
     }
+    if (Sway > 0)
+    {
+        float reach = max(0, z - 1.2), at = tx*.21 + ty*.17;
+        tx += Sway*reach*(sin(SurfaceTime*.7 + at) + .35*sin(SurfaceTime*1.9 + at*3.1));
+        ty += Sway*reach*(.7*sin(SurfaceTime*.53 + at*1.3) + .3*sin(SurfaceTime*2.3 + at*2.7));
+    }
     float sx = 32.0 * IsoN + 32.0 * (tx - ty);
     float sy = IsoH16 + 16.0 * (tx + ty) - 39.1918 * z;
     // 깊이 0..1 을 입력 z 로 넣고 z 를 그대로 통과시키는 직교 행렬로 곱한다(클립 z 를 곱한 뒤 덮어쓰지 않음). 범위는 N 으로 — RoomMeshRenderer.DepthRange 와 같은 식
@@ -153,12 +173,12 @@ void Cutaway(float3 iso)
         float crack = iso.x-(IsoN-1)*.5 + .083*sin(iso.z*11)+.047*sin(iso.z*26);
         clip(abs(crack)-Rupture.y*(.044+iso.z*.064));
     }
-    if (CutPos.z < 0.5 || iso.z < 0.25) return;
+    if (CutPos.z < 0.5 || iso.z < CutLift + 0.25) return;
     float sx = 32.0 * IsoN + 32.0 * (iso.x - iso.y);
     float sy = IsoH16 + 16.0 * (iso.x + iso.y) - 39.1918 * iso.z;
     float heroSum = (CutPos.y - IsoH16) / 16.0;
     float front = smoothstep(0.15, 0.9, iso.x + iso.y - heroSum);
-    float r = length(float2((sx - CutPos.x) / CUT_RX, (sy - CutPos.y + CUT_UP) / CUT_RY));
+    float r = length(float2((sx - CutPos.x) / CUT_RX, (sy - CutPos.y + CUT_UP + 39.1918 * CutLift) / CUT_RY));
     float fade = front * (1.0 - smoothstep(0.65, 1.0, r)) * CUT_MAX;
     if (fade <= 0.0) return;
     float2 px = floor((float2(sx, sy) - CutPx.xy) * CutPx.z);
@@ -625,6 +645,112 @@ float4 NormalPS(VSOut i) : COLOR0
     // 젖은 바닥만 길이 0.92~1로 기록한다. 앞벽 0.75와 유닛 0.5 영역은 건드리지 않는다.
     return float4(f * (0.5 * (NormalLength - 0.08*wetness)) + 0.5, 1.0 - 0.4 * shine);
 }
+
+// ── 바깥 방 ──────────────────────────────────────────────────────
+
+static const float3 Luma = float3(0.299, 0.587, 0.114);
+
+float3 WildTint(float3 c, float ao)
+{
+    c = lerp(dot(c, Luma).xxx, c, MatColor.w) * MatColor.rgb;
+    return c * (0.30 + 0.70 * ao);
+}
+
+float4 WildPS(VSOut i) : COLOR0
+{
+    Cutaway(i.Iso);
+    float3 c = HasDiffuse > 0.5 ? tex2D(DiffuseSampler, i.UV).rgb : float3(1, 1, 1);
+    return float4(WildTint(c, abs(i.Tan.w)), 1);
+}
+
+// 땅: 낙엽과 흙. 같은 무늬가 되풀이돼 보이지 않게 낙엽은 방향과 크기가 다른 두 장을 큰 얼룩으로 섞는다.
+struct Soil { float2 A, B, C; float Turn, Mix; };
+
+Soil GroundLayers(VSOut i)
+{
+    Soil s;
+    float2 p = float2(i.Iso.x, i.Iso.y);
+    s.A = p * 0.37;
+    s.B = float2(0.7986 * p.x - 0.6018 * p.y, 0.6018 * p.x + 0.7986 * p.y) * 0.29 + 0.37;
+    s.C = float2(0.9553 * p.x + 0.2955 * p.y, -0.2955 * p.x + 0.9553 * p.y) * 0.46;
+    s.Turn = smoothstep(0.38, 0.62, BasinNoise(p * 0.31 + 7.3));
+    float leaf = dot(lerp(tex2D(DiffuseSampler, s.A).rgb, tex2D(DiffuseSampler, s.B).rgb, s.Turn), Luma);
+    float soil = dot(tex2D(Diffuse2Sampler, s.C).rgb, Luma);
+    s.Mix = saturate((i.UV.x * 1.25 - 0.12 + (soil - leaf) * 0.9 - 0.5) * 3.5 + 0.5);
+    return s;
+}
+
+float4 WildGroundPS(VSOut i) : COLOR0
+{
+    Soil s = GroundLayers(i);
+    float3 leaf = lerp(tex2D(DiffuseSampler, s.A).rgb, tex2D(DiffuseSampler, s.B).rgb, s.Turn);
+    float3 c = lerp(leaf, tex2D(Diffuse2Sampler, s.C).rgb * float3(0.80, 0.76, 0.74), s.Mix);
+    return float4(WildTint(c, abs(i.Tan.w)), 1);
+}
+
+float4 WildDepthPS(VSOut i) : COLOR0
+{
+    Cutaway(i.Iso);
+    // 구덩이와 절벽처럼 바닥보다 낮은 면도 서 있는 자리를 적는다
+    if (abs(i.Iso.z) < 0.03) return float4(0, 0, 0, 0);
+    float v = clamp((IsoH16 + 16.0 * (i.Iso.x + i.Iso.y) - CameraY + 512.0) * 16.0, 0.0, 65535.0);
+    float hi = floor(v / 256.0);
+    return float4(hi / 255.0, (v - hi * 256.0) / 255.0, 0, 1);
+}
+
+float4 WildNormal(float3 n, float roughness)
+{
+    // 얇은 잎은 어느 쪽에서 봐도 보이는 면이 앞이다
+    if (dot(n, float3(0.6123724, -0.6123724, 0.5)) < 0) n = -n;
+    float3 f = float3((n.x + n.y) * 0.7071068, (n.x - n.y) * 0.7071068, n.z);
+    return float4(f * (0.5 * NormalLength) + 0.5, 1.0 - 0.4 * saturate((0.85 - roughness) / (0.85 - 0.16)));
+}
+
+float4 WildNormalPS(VSOut i) : COLOR0
+{
+    Cutaway(i.Iso);
+    float3 n = normalize(i.Nrm);
+    float luma = HasDiffuse > 0.5 ? dot(tex2D(DiffuseSampler, i.UV).rgb, Luma) : 0.4;
+    if (HasNormal > 0.5)
+    {
+        float3 t = normalize(i.Tan.xyz - n * dot(i.Tan.xyz, n));
+        float3 b = cross(n, t) * sign(i.Tan.w);
+        float3 ts = tex2D(NormalSampler, i.UV).rgb * 2.0 - 1.0;
+        n = normalize(t * (ts.x * NormalStrength) + b * (ts.y * NormalStrength) + n * ts.z);
+    }
+    return WildNormal(n, Roughness.x + 0.22 * (0.45 - luma));
+}
+
+float4 WildGroundNormalPS(VSOut i) : COLOR0
+{
+    Soil s = GroundLayers(i);
+    float3 a = tex2D(NormalSampler, s.A).rgb * 2.0 - 1.0;
+    float3 b = tex2D(NormalSampler, s.B).rgb * 2.0 - 1.0;
+    // 돌려 붙인 질감은 법선도 되돌려 놓는다. 질감의 세로는 화면 아래로 가는 Ty, 법선의 y 는 그 반대
+    b.xy = float2(0.7986 * b.x - 0.6018 * b.y, 0.6018 * b.x + 0.7986 * b.y);
+    float3 c = tex2D(Normal2Sampler, s.C).rgb * 2.0 - 1.0;
+    c.xy = float2(0.9553 * c.x + 0.2955 * c.y, -0.2955 * c.x + 0.9553 * c.y);
+    float3 ts = lerp(lerp(a, b, s.Turn), c, s.Mix);
+    float3 n = normalize(i.Nrm);
+    float3 t = normalize(float3(1, 0, 0) - n * n.x);
+    float3 u = cross(n, t);
+    n = normalize(t * (ts.x * 1.25) + u * (ts.y * 1.25) + n * ts.z);
+    return WildNormal(n, lerp(Roughness.x, 0.80, s.Mix) - 0.25 * (1.0 - i.UV.y));
+}
+
+// 스스로 빛나는 면(비석 틈, 켜진 글자). 빛을 곱한 뒤 더해 그린다.
+float GlowPower;
+float4 GlowPS(VSOut i) : COLOR0
+{
+    return float4(MatColor.rgb * (GlowPower * i.UV.x), 0);
+}
+
+technique Wild { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL WildPS(); } };
+technique WildGround { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL WildGroundPS(); } };
+technique WildDepth { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL WildDepthPS(); } };
+technique WildNormals { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL WildNormalPS(); } };
+technique WildGroundNormals { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL WildGroundNormalPS(); } };
+technique Glow { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL GlowPS(); } };
 
 technique Color
 {

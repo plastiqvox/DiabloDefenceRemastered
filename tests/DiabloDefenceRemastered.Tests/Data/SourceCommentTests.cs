@@ -27,7 +27,8 @@ public class SourceCommentTests
             foreach (var (key, line) in FindKeys(File.ReadAllText(file), keys, problems, Path.GetRelativePath(root, file)))
                 seen[key] = seen.GetValueOrDefault(key) + 1;
         }
-        foreach (var f in tilesets) Check(f, "props", "sol_known_diffs");
+        // wild.json(숲·섬)의 성질은 직접 지은 배경에서 나온 막힘 표라 원작 출처가 없다
+        foreach (var f in tilesets.Where(f => Path.GetFileName(f) != "wild.json")) Check(f, "props", "sol_known_diffs");
         // monster_remaster·boss_remaster는 패커가 만든 JSON이다. 원작에서 이어받은 프레임·이벤트 출처는 monsters.json에 있고 걷기 재생 시간 조정은 기획서에 기록한다.
         // peddler.json(2026-11-28 구울 넝마주이)은 원작 값이 아니라 직접 제작한 그림의 재생 속도라 출처 주석 대상이 아니다
         foreach (var f in sprites.Where(f => Path.GetFileName(f) is not ("monster_remaster.json" or "boss_remaster.json" or "peddler.json"))) Check(f, "frame_time", "event_frame");
