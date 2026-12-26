@@ -43,7 +43,7 @@ public sealed record SoundDef : IDef
     public float Start { get; init; }
     /// <summary>
     /// 장판 반복 소리의 들리는 거리(월드 px, 2026-12-02 사용자 "파이어월 주변에 가면 불 타는 소리"): 있으면 주인공과 가장 가까운 장판 가장자리 사이 거리가
-    /// 0 이면 다 들리고 이 거리에서 0(부드럽게). 없으면 거리에 따라 줄이지 않는다(<c>HazardLoops</c>).
+    /// 0 이면 다 들리고 이 거리에서 0(부드럽게). 숲길의 단발 환경음은 소리가 난 지점부터 바닥 거리로 잰다.
     /// </summary>
     public float? HearRadius { get; init; }
     /// <summary>녹음에 박힌 짧은 '딱' 소리를 읽을 때 누른다(<see cref="Audio.ClickSoftener"/>). 원본 파일은 바꾸지 않는다.</summary>

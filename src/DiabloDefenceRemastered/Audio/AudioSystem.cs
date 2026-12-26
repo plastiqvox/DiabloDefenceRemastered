@@ -115,6 +115,8 @@ public sealed class AudioSystem : IAudioServices
 
     public void PlayMusic(string key) => _music.Play(key, _now);
 
+    public void SetForestOpening(bool playing) => _pipeline.ForestOpening = playing;
+
     public void SetPaused(bool paused)
     {
         _paused = paused;

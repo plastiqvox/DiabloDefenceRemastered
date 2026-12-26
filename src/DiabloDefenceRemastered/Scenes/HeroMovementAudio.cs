@@ -43,8 +43,9 @@ internal sealed class HeroMovementAudio
 
         var walking = hero.DashTime <= 0f && hero.Anim.Clip is ClipKind.Walk or ClipKind.Run;
         if (!_footsteps.Advance(hero.Pos - hero.PrevPos, walking)) return;
-        var weight = Core.Sim.Items.HeroLook.BodyWeight(hero.Equipment, world.Defs);
-        audio.PlayAt(UiKeys.Step(weight), hero.Pos);
+        var ground = world.Stage?.Id == ForestAmbience.Stage ? UiKeys.ForestStep
+            : UiKeys.Step(Core.Sim.Items.HeroLook.BodyWeight(hero.Equipment, world.Defs));
+        audio.PlayAt(ground, hero.Pos);
         if (renderer?.InWater(hero.Pos, world.StageTime) == true)
             audio.PlayAt(UiKeys.StepWater, hero.Pos);
         else if (renderer?.OnBones(hero.Pos) == true && _ambient.Next(3) == 0)

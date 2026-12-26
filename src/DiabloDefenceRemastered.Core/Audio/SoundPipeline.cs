@@ -4,6 +4,7 @@ namespace DiabloDefenceRemastered.Core.Audio;
 public interface ISoundSink
 {
     void Play(in SoundPlay play);
+    void StopOneShot(int id) { }
     void StopFuse(EntityId source) { }
     void SetCombatMix(float monsters, float effects, float dialogue) { }
     void StopDialogue() { }
@@ -30,6 +31,7 @@ public sealed class SoundPipeline
     private readonly SoundRouter _router;
     private readonly SoundMixer _mixer;
     private readonly CreatureSounds _creatures = new();
+    private readonly ForestAmbience _forest;
     private readonly HazardLoops _loops;
     private readonly SoundFollow _follow;
     private readonly ISoundSink? _sink;
@@ -41,6 +43,7 @@ public sealed class SoundPipeline
         _router = new SoundRouter(defs);
         _dialogue = new BossDialogue(_router);
         _mixer = new SoundMixer(rules, durations, seed);
+        _forest = new ForestAmbience(seed);
         _loops = new HazardLoops(_router);
         _follow = new SoundFollow(_mixer);
         Muted = muted || sink is null;
@@ -50,6 +53,7 @@ public sealed class SoundPipeline
     public bool Muted { get; }
     public SoundRouter Router => _router;
     public SoundMixer Mixer => _mixer;
+    public bool ForestOpening { get; set; }
     public AudioCounts Counts => _mixer.Counts;
     public int ActiveLoops => _loops.Count;
 
@@ -99,10 +103,13 @@ public sealed class SoundPipeline
         if (!Muted)
             foreach (var s in _stopped) _sink!.StopLoop(s);
         _mixer.StopInactiveFuses(null, Muted ? null : _sink);
+        _mixer.StopFieldSounds(Muted ? null : _sink);
         _warningUntil = _lockUntil = 0;
         _monsters = _effects = _speech = 1f;
         if (!Muted) _sink!.SetCombatMix(1f, 1f, 1f);
         _creatures.Reset();
+        _forest.Reset();
+        ForestOpening = false;
         _follow.Clear();   // 새 방의 좌표와 섞이지 않게 남은 소리는 마지막 자리에 둔다
         _mixer.ResetCooldowns();
     }
@@ -117,6 +124,8 @@ public sealed class SoundPipeline
         _router.Route(buffer, world, _mixer, skipBossVoices: true);
         if (_dialogue.Select(buffer, world) is { } line) _mixer.Request(line);
         _creatures.Update(buffer, world, _router, _mixer);
+        // 도입부에는 삽질과 낙엽을 장면에 맞춘다. 바람은 재생을 이어 간다.
+        if (!ForestOpening) _forest.Update(world, _router, _mixer);
         _mixer.StopInactiveFuses(world, Muted ? null : _sink);
         Flush(now, world.ViewRect, world);
         UpdateCombatMix(now);
@@ -129,7 +138,7 @@ public sealed class SoundPipeline
         // 첫 프레임부터 거리 감쇠와 좌우를 적용한다.
         foreach (var s in _loops.Active)
         {
-            if (s.HearRadius is not null || s.HazardFadeOut > 0f) _sink!.SetLoopGain(s, _loops.Gain(s.Id));
+            _sink!.SetLoopGain(s, _loops.Gain(s.Id));
             _sink!.SetLoopPan(s, _loops.Pan(s.Id));
         }
         foreach (var s in _started) _sink!.StartLoop(s);

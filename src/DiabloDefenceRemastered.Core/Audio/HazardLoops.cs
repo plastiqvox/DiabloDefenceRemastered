@@ -16,6 +16,7 @@ public sealed class HazardLoops(SoundRouter router)
     private readonly Dictionary<string, float> _gain = new(StringComparer.Ordinal);
     private readonly Dictionary<string, (float Sum, float Weight)> _sides = new(StringComparer.Ordinal);
     private readonly Dictionary<string, float> _pan = new(StringComparer.Ordinal);
+    private float _windGain = 1f;
 
     /// <summary>켜 둔 반복 소리의 크기 배율(0..1 — 거리·남은 시간에 따른 감쇠가 없으면 1).</summary>
     public float Gain(string soundId) => _gain.TryGetValue(soundId, out var g) ? g : 1f;
@@ -45,6 +46,14 @@ public sealed class HazardLoops(SoundRouter router)
         _want.Clear();
         _gain.Clear();
         _sides.Clear();
+        // 숲 바람은 싸움 중 약 5dB 낮춘다. 길목이 열려도 처음부터 다시 틀지 않는다.
+        if (world.Stage?.Id == ForestAmbience.Stage && router.Ui(UiKeys.ForestWind) is { } wind)
+        {
+            _windGain = SoundFollow.Approach(_windGain, ForestAmbience.Gain(world));
+            _gain[wind.Id] = _windGain;
+            _want.Add(wind.Id);
+            if (_active.TryAdd(wind.Id, wind)) started.Add(wind);
+        }
         if (loops.Count > 0)
         {
             var hero = world.Hero.Pos;
@@ -125,6 +134,7 @@ public sealed class HazardLoops(SoundRouter router)
     {
         stopped.AddRange(_active.Values);
         _active.Clear();
+        _windGain = 1f;
         _pan.Clear();
     }
 }

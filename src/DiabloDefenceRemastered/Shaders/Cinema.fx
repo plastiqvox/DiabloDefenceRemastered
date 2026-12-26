@@ -1,8 +1,4 @@
-// 컷신(Cinema.cs): 바깥 방 메시를 원근 카메라로 그린다. 좌표는 방 메시와 같다(X = Tx, Y = -Ty, Z = 위, 단위 = 하위 칸).
-//  Cast: 달에서 본 깊이(가까운 물건의 또렷한 그림자). 먼 가지와 줄기의 그림자는 게임과 같은 달빛 그림(Mask)을 쓴다.
-//  Wild·Ground: 재질 색에 달빛·하늘빛·등불을 곱한 선형 색. 알파에는 카메라에서 잰 거리를 적는다.
-//  Sky: 메시가 없는 자리의 밤하늘과 먼 숲. Card: 주인공 그림. Flame: 촛불과 등불.
-//  Shafts: 가지 사이로 떨어지는 빛줄기(반 해상도). Air: 공기 속 거리감과 빛줄기를 더한다. Lens: 초점 밖을 흐린다. Print: 띠·가장자리·필름 결.
+// 숲길 도입부. 일러스트의 물감 색을 유지하고 마지막 단계에서만 암전과 필름 결을 더한다.
 #if OPENGL
     #define SV_POSITION POSITION
     #define VS_SHADERMODEL vs_3_0
@@ -12,437 +8,319 @@
     #define PS_SHADERMODEL ps_4_0
 #endif
 
-float4x4 ViewProj, MoonProj;
-float3 Eye, Right, Up, Ahead;
-float Time;
+float4x4 MatrixTransform;
+float Time, Light, Blend;
+float2 CutTime; // 관을 넘는 진행률, 성문 장면 경과 시간
+float3 Camera;
+float4 StageTime; // 뚜껑 밀기, 손 짚기, 지팡이 소환, 얼굴 장면 기준 경과 시간
+float3 Frame; // 주인공 원화의 가로 중심, 윗변, 높이
+texture Source, Lid, Body, Poses, Wand, Previous;
+#define PAINT(n,t) sampler2D n = sampler_state { Texture = <t>; MinFilter = Linear; MagFilter = Linear; MipFilter = Point; AddressU = Clamp; AddressV = Clamp; };
+PAINT(Paper, Source)
+PAINT(Boards, Lid)
+PAINT(Coat, Body)
+PAINT(Heads, Poses)
+PAINT(Staff, Wand)
+PAINT(LastShot, Previous)
 
-float4 MatColor;          // w = 채도
-float Rough, HasDiffuse, HasNormal, Bend;
-float3 Moon, MoonColor, Fill;
-float2 Span;              // 달빛 그림이 덮는 가운데 칸 좌표, 반폭
-#define LAMPS 6
-float4 LampAt[LAMPS];     // xyz 자리, w 반경(칸)
-float3 LampColor[LAMPS];
+struct QuadIn { float4 Pos : POSITION0; float4 Color : COLOR0; float2 UV : TEXCOORD0; };
+struct QuadOut { float4 Position : SV_POSITION; float2 UV : TEXCOORD0; float4 Color : COLOR0; };
+QuadOut QuadVS(QuadIn i) { QuadOut o; o.Position = mul(i.Pos, MatrixTransform); o.UV = i.UV; o.Color = i.Color; return o; }
 
-texture Diffuse;
-sampler2D DiffuseSampler = sampler_state { Texture = <Diffuse>; MinFilter = Anisotropic; MagFilter = Linear; MipFilter = Linear; MaxAnisotropy = 8; AddressU = Wrap; AddressV = Wrap; };
-texture Normal;
-sampler2D NormalSampler = sampler_state { Texture = <Normal>; MinFilter = Anisotropic; MagFilter = Linear; MipFilter = Linear; MaxAnisotropy = 8; AddressU = Wrap; AddressV = Wrap; };
-texture Diffuse2;
-sampler2D Diffuse2Sampler = sampler_state { Texture = <Diffuse2>; MinFilter = Anisotropic; MagFilter = Linear; MipFilter = Linear; MaxAnisotropy = 8; AddressU = Wrap; AddressV = Wrap; };
-texture Normal2;
-sampler2D Normal2Sampler = sampler_state { Texture = <Normal2>; MinFilter = Anisotropic; MagFilter = Linear; MipFilter = Linear; MaxAnisotropy = 8; AddressU = Wrap; AddressV = Wrap; };
-texture Mask;
-sampler2D MaskSampler = sampler_state { Texture = <Mask>; MinFilter = Linear; MagFilter = Linear; MipFilter = Point; AddressU = Clamp; AddressV = Clamp; };
-texture Shadow;
-sampler2D ShadowSampler = sampler_state { Texture = <Shadow>; MinFilter = Point; MagFilter = Point; MipFilter = Point; AddressU = Clamp; AddressV = Clamp; };
-
-struct VSIn
+float Hash(float2 p)
 {
-    float3 Pos : POSITION0;
-    float3 Nrm : NORMAL0;
-    float4 Tan : TANGENT0;
-    float2 UV : TEXCOORD0;
-};
-
-struct VSOut
-{
-    float4 Position : SV_POSITION;
-    float2 UV : TEXCOORD0;
-    float3 Nrm : TEXCOORD1;
-    float4 Tan : TEXCOORD2;
-    float3 At : TEXCOORD3;
-};
-
-// 게임의 바람(RoomMesh.fx 의 Sway)과 같은 식이라 이어질 때 가지가 튀지 않는다
-float3 Blown(float3 p)
-{
-    float reach = max(0, p.z - 1.2), at = p.x*.21 - p.y*.17;
-    p.x += Bend*reach*(sin(Time*.7 + at) + .35*sin(Time*1.9 + at*3.1));
-    p.y -= Bend*reach*(.7*sin(Time*.53 + at*1.3) + .3*sin(Time*2.3 + at*2.7));
-    return p;
+    float3 s = frac(p.xyx * float3(.1031, .1030, .0973));
+    s += dot(s, s.yzx + 33.33);
+    return frac((s.x+s.y)*s.z);
 }
-
-VSOut SolidVS(VSIn i)
-{
-    VSOut o;
-    o.At = Blown(i.Pos);
-    o.Position = mul(float4(o.At, 1), ViewProj);
-    o.UV = float2(i.UV.x, 1.0 - i.UV.y);
-    o.Nrm = i.Nrm;
-    o.Tan = i.Tan;
-    return o;
-}
-
-struct CastOut { float4 Position : SV_POSITION; float Depth : TEXCOORD0; };
-CastOut CastVS(VSIn i)
-{
-    CastOut o;
-    o.Position = mul(float4(Blown(i.Pos), 1), MoonProj);
-    o.Depth = o.Position.z;
-    return o;
-}
-float4 CastPS(CastOut i) : COLOR0 { return float4(i.Depth, 0, 0, 1); }
-
-float Hash(float2 p) { return frac(sin(dot(p, float2(12.9898, 78.233))) * 43758.5453); }
 float Noise(float2 p)
 {
     float2 i = floor(p), f = frac(p);
     f = f*f*(3 - 2*f);
-    return lerp(lerp(Hash(i), Hash(i + float2(1,0)), f.x), lerp(Hash(i + float2(0,1)), Hash(i + float2(1,1)), f.x), f.y);
+    return lerp(lerp(Hash(i), Hash(i+float2(1,0)), f.x), lerp(Hash(i+float2(0,1)), Hash(i+1), f.x), f.y);
 }
-float Fbm(float2 p) { return Noise(p)*.5 + Noise(p*2.03 + 7.1)*.27 + Noise(p*4.1 + 3.7)*.15 + Noise(p*8.3)*.08; }
-float Ign(float2 p) { return frac(52.9829189 * frac(dot(floor(p), float2(0.06711056, 0.00583715)))); }
-
-float3 Decode(float3 c) { return lerp(c/12.92, pow(max(0, (c + .055)/1.055), 2.4), step(.04045, c)); }
-
-float3 Mottle(float3 at)
+float Fog(float2 uv)
 {
-    float2 cell = float2(at.x, -at.y) - float2(Moon.x, -Moon.y)/Moon.z * max(at.z, 0);
-    float2 sway = float2(sin(Time*.7 + cell.x*.21 + cell.y*.17), sin(Time*.53 + cell.y*.26))*.05;
-    float2 q = (cell - Span.x)/(2*Span.y) + .5;
-    float3 still = tex2Dlod(MaskSampler, float4(q, 0, 0)).rgb;
-    return float3(tex2Dlod(MaskSampler, float4(q + sway/(2*Span.y), 0, 0)).r, still.gb);
+    float2 p = uv*float2(4,9) - float2(Time*.24, .07*Time);
+    return .56*Noise(p) + .28*Noise(p*2.1 + Time*.19) + .16*Noise(p*5.9);
 }
-
-static const float2 Taps[8] =
+float Pool(float2 uv, float2 at, float size)
 {
-    float2(-.326,-.406), float2(-.840,-.074), float2(-.696,.457), float2(-.203,.621),
-    float2(.962,-.195), float2(.473,-.480), float2(.519,.767), float2(.185,-.893)
-};
-
-// 그림자 지도 밖은 가리지 않는다. 문턱을 부드럽게 나눠 반그늘을 만든다.
-float Lit(float3 at, float2 seed, float wide)
-{
-    float4 p = mul(float4(at, 1), MoonProj);
-    float2 uv = p.xy*float2(.5, -.5) + .5;
-    float2 edge = saturate((.5 - abs(uv - .5))*20);
-    float a = Ign(seed)*6.2832, lit = 0;
-    float2x2 turn = float2x2(cos(a), -sin(a), sin(a), cos(a));
-    [unroll] for (int k = 0; k < 8; k++)
-        lit += step(p.z - .0009, tex2Dlod(ShadowSampler, float4(uv + mul(Taps[k], turn)*wide, 0, 0)).r);
-    return lerp(1, lit/8, edge.x*edge.y);
+    float2 q = (uv-at)*float2(1.778,1)/size;
+    return exp(-dot(q,q));
 }
+float Flame(float t) { return .68 + .18*sin(t*11.3) + .13*sin(t*16.8 + sin(t*5.4)); }
 
-// 바깥 방의 빛. n = 카메라 쪽으로 세운 법선
-float3 Shade(float3 albedo, float3 n, float rough, float3 at, float ao, float2 seed)
+float4 InsidePS(QuadOut i) : COLOR0
 {
-    float3 v = normalize(Eye - at), h = normalize(v + Moon);
-    float3 m = Mottle(at);
-    float leaf = lerp(m.r, .72, smoothstep(1.6, 3.6, at.z));
-    float stem = lerp(m.b, 1, smoothstep(.10, 2.2, at.z));
-    float ndl = dot(n, Moon);
-    float k = leaf*stem*Lit(at + n*.012, seed, .0011);
-    float gloss = saturate((.85 - rough)/.69);
-    float spec = pow(saturate(dot(n, h)), lerp(10, 90, gloss))*(.10 + .9*gloss*gloss);
-    float rim = pow(1 - saturate(dot(n, v)), 4)*saturate(dot(-v, Moon)*.5 + .5);
-    float3 light = MoonColor*k*(saturate(ndl*.92 + .08) + rim*.55) + Fill*m.g*(.25 + .75*(.5 + .5*n.z))*(.72 + .28*leaf);
-    float3 shine = MoonColor*k*spec*step(0, ndl)*.55;
-    [unroll] for (int i = 0; i < LAMPS; i++)
-    {
-        float3 d = LampAt[i].xyz - at;
-        float r = length(d);
-        float3 l = d/max(r, .001);
-        float fade = saturate(1 - r/max(LampAt[i].w, .001));
-        fade = fade*fade/(.18 + r*r*.55);
-        float s = pow(saturate(dot(n, normalize(l + v))), lerp(8, 60, gloss))*(.08 + .6*gloss*gloss);
-        light += LampColor[i]*fade*saturate(dot(n, l)*.8 + .2);
-        shine += LampColor[i]*fade*s;
-    }
-    return (albedo*light + shine*.35)*lerp(.45, 1, ao);
+    float2 uv = i.UV;
+    float age = Time - 1.35;
+    float beat = frac(age/.75)*.75;
+    float strike = step(0,age)*step(age,2.20)*exp(-beat*6);
+    float ageOpen = max(StageTime.x, 0);
+    float open = .12*smoothstep(0,.36,ageOpen) + .88*smoothstep(.5,2.06,ageOpen);
+    float2 p = (uv-.5)*(.92-.06*open)+.5;
+    float clouds = Fog(p);
+    float3 sky = tex2D(Paper, p).rgb * (.72+.34*clouds);
+    sky += float3(.35,.47,.64)*Pool(p,float2(.59,.49),.34)*(.52-clouds);
+    // 시점은 관 안. 왼쪽 가장자리를 축으로 들리는 널과 시선이 만나는 점을 찾는다.
+    float angle = 2.13*open + .027*strike*abs(sin(beat*19)) + .04*sin(ageOpen*13)*open*(1-open);
+    float2 ray = (uv-.5)*.987+.5 + .005*strike*float2(sin(Time*74),cos(Time*51));
+    // 먼저 들리는 위쪽 모서리와 뒤늦게 따라오는 아래쪽. 널 옆면의 두께와 거친 단면을 남긴다.
+    ray.x += (ray.y-.5)*(.22*sin(angle)+.06*open) + .035*open;
+    float x = ray.x / max(.001, cos(angle) - (ray.x-.5)*sin(angle));
+    float2 oak = float2(x, .5 + (ray.y-.5)*.65*(1+x*sin(angle)));
+    float3 wood = tex2D(Boards,oak).rgb;
+    float seams = smoothstep(.08,.33,wood.b-wood.r);
+    float leak = smoothstep(.70,1,x)*(.15+strike*.69+.41*open);
+    float3 c = wood*(.43+.34*strike+.28*open) + wood.b*float3(.40,.60,.92)*(leak+seams*(.72+strike));
+    c += float3(.18,.30,.48)*strike*seams;
+    float side = ray.x - (cos(angle)+.5*sin(angle))/(1+sin(angle));
+    float cut = Noise(float2(uv.y*146,uv.y*12));
+    side += (cut-.5)*.004*open;
+    float width = .026*sin(angle);
+    float3 endGrain = tex2D(Boards,float2(.92+side,uv.y)).rgb*(.28+.62*cut);
+    endGrain += float3(.09,.13,.17)*cut;
+    c = lerp(c,endGrain,smoothstep(-.001,.001,side));
+    c = lerp(c,sky,smoothstep(-.001,.001,side-width));
+    c += float3(.26,.40,.60)*exp(-abs(side-width)*52)*smoothstep(.01,.4,open);
+    return float4(c,1);
 }
 
-float3 Tint(float3 c, float ao)
+float4 BracePS(QuadOut i) : COLOR0
 {
-    c = lerp(dot(c, float3(.299,.587,.114)).xxx, c, MatColor.w)*MatColor.rgb;
-    return Decode(saturate(c*(.30 + .70*ao)));
+    float t = StageTime.y;
+    float move = smoothstep(0,2.16,t);
+    float2 p = (i.UV-.5)*(.855+.10*move) + float2(.46+.04*move,.51);
+    p += exp(-t*5)*.014*float2(sin(38*t),sin(34*t));
+    float3 c = tex2D(Paper,p).rgb;
+    float lamp = Flame(Time);
+    c *= float3(.79,.83,.92) + lamp*Pool(p,float2(.921,.39),.28)*float3(.50,.24,.08);
+    c += float3(.37,.45,.56)*Fog(p)*.39*(1-smoothstep(.20,.61,p.y))*smoothstep(.22,.58,p.x);
+    // 손가락 끝에 고인 물방울이 잇달아 떨어진다.
+    float2 drop = (p-float2(.283,.842+.46*pow(max(0,t-.48),2)))*float2(2.3,1);
+    float2 second = (p-float2(.348,.89+.42*pow(max(0,t-1.24),2)))*float2(2.3,1);
+    c += .50*(1-smoothstep(.002,.008,min(length(drop),length(second))));
+    return float4(c,1);
 }
 
-float4 WildPS(VSOut i, float2 pixel : VPOS) : COLOR0
+float4 ClamberPS(QuadOut i) : COLOR0
 {
-    float3 c = HasDiffuse > .5 ? tex2D(DiffuseSampler, i.UV).rgb : 1;
-    float3 n = normalize(i.Nrm);
-    if (HasNormal > .5)
-    {
-        float3 t = normalize(i.Tan.xyz - n*dot(i.Tan.xyz, n) + 1e-5), b = cross(n, t)*sign(i.Tan.w);
-        float3 s = tex2D(NormalSampler, i.UV).rgb*2 - 1;
-        n = normalize(t*s.x*1.2 + b*s.y*1.2 + n*s.z);
-    }
-    float3 v = Eye - i.At;
-    if (dot(n, v) < 0) n = -n;
-    float ao = abs(i.Tan.w), luma = dot(c, float3(.299,.587,.114));
-    return float4(Shade(Tint(c, ao), n, Rough + .22*(.45 - luma), i.At, ao, pixel), length(v));
+    // 낙엽에 발을 디디면 관을 짚은 손에서 가면까지 시선을 올린다.
+    float s = CutTime.x;
+    float2 p = (i.UV-.5)*lerp(.92,.95,s)+lerp(float2(.482,.54),float2(.515,.475),s);
+    float3 c = tex2D(Paper,p).rgb;
+    float lamp = Pool(p,float2(.92,.804),.34)*Flame(Time);
+    float mist = Fog(p);
+    float edge = smoothstep(.68,.81,p.x)*(1-smoothstep(.48,.76,p.y));
+    c *= float3(.61,.67,.78)+float3(.61,.31,.086)*lamp;
+    c = lerp(c,float3(.48,.55,.66),edge*mist*.42);
+    float mask = Pool(p,float2(.586,.23),.18);
+    c += float3(.43,.46,.51)*mask*s*c;
+    return float4(c,1);
 }
 
-float BasinNoise(float2 q)
+float4 ClearingPS(QuadOut i) : COLOR0
 {
-    float2 i = floor(q), f = frac(q);
-    f = f*f*(3 - 2*f);
-    return lerp(lerp(Hash(i), Hash(i + float2(1,0)), f.x), lerp(Hash(i + float2(0,1)), Hash(i + float2(1,1)), f.x), f.y);
+    float2 p = (i.UV-.5)*Camera.z + Camera.xy;
+    // 관이 닿는 땅은 발과 같은 속도로 움직이고, 먼 나무와 달은 덜 움직인다.
+    float far = 1-smoothstep(.21,.73,p.y);
+    p += far*(.98-Camera.z)*(i.UV-.5)*.20;
+    // 1672×941 원화에서 한 화소 이내의 이웃을 쓴다. 멀리 떨어진 표본은 나뭇가지를 여러 겹으로 만든다.
+    float2 texel = far*smoothstep(0,.31,.98-Camera.z)/float2(1672,941);
+    float3 c = tex2D(Paper,p).rgb;
+    float3 row = tex2D(Paper,p+float2(texel.x,0)).rgb + tex2D(Paper,p-float2(texel.x,0)).rgb;
+    float3 col = tex2D(Paper,p+float2(0,texel.y)).rgb + tex2D(Paper,p-float2(0,texel.y)).rgb;
+    float3 diagonals = tex2D(Paper,p+texel).rgb + tex2D(Paper,p-texel).rgb;
+    diagonals += tex2D(Paper,p+texel*float2(1,-1)).rgb + tex2D(Paper,p-texel*float2(1,-1)).rgb;
+    c = (4*c+2*(row+col)+diagonals)/16;
+    float mist = Fog(p);
+    float rim = Pool(p,float2(.78,.143),.31);
+    float wick = Pool(p,float2(.904,.80),.24) + Pool(p,float2(.08,.86),.17);
+    float veil = (1-smoothstep(.01,.28,abs(p.y-.65)))*(.45*mist+.12);
+    c *= .69 + .25*mist + float3(.52,.32,.16)*wick*Flame(Time);
+    c = lerp(c,float3(.53,.64,.74),veil);
+    c += float3(.17,.24,.34)*rim*(.86-mist);
+    c += .095*Pool(p,float2(.50,.48),.42);
+    float2 foot = (i.UV*float2(960,540)-Frame.xy)/Frame.z;
+    float2 low = (foot-float2(-.055,.934))*float2(4,24);
+    float2 boot = (foot-float2(-.165,.944))*float2(13,81);
+    float2 other = (foot-float2(.119,.944))*float2(13,81);
+    float contact = max(exp(-dot(boot,boot)),exp(-dot(other,other)));
+    float2 shadow = (foot-float2(-.164,.969))*float2(3.7,18);
+    shadow.y += .39*shadow.x;
+    c *= 1 - .34*exp(-dot(shadow,shadow)) - .31*exp(-dot(low,low)) - .49*contact;
+    float s = StageTime.z;
+    float magic = smoothstep(.15,1,s)*(1-smoothstep(1.05,2.5,s));
+    float flash = smoothstep(1.86,2.31,s)*exp(-max(0,s-2.31)*2.6);
+    float glow = Pool(foot,float2(-.216,.242),.45)*magic + Pool(foot,float2(-.21,.08),.54)*flash;
+    c += float3(.26,.14,.46)*glow*(.10+c.b);
+    return float4(c,1);
 }
 
-// 땅: RoomMesh.fx 의 WildGround 와 같은 두 겹
-float4 GroundPS(VSOut i, float2 pixel : VPOS) : COLOR0
+float4 RoadPS(QuadOut i) : COLOR0
 {
-    float2 p = float2(i.At.x, -i.At.y);
-    float2 a = p*.37, b = float2(.7986*p.x - .6018*p.y, .6018*p.x + .7986*p.y)*.29 + .37, c = float2(.9553*p.x + .2955*p.y, -.2955*p.x + .9553*p.y)*.46;
-    float turn = smoothstep(.38, .62, BasinNoise(p*.31 + 7.3));
-    float3 leaf = lerp(tex2D(DiffuseSampler, a).rgb, tex2D(DiffuseSampler, b).rgb, turn), soil = tex2D(Diffuse2Sampler, c).rgb;
-    float mix = saturate((i.UV.x*1.25 - .12 + (dot(soil, float3(.299,.587,.114)) - dot(leaf, float3(.299,.587,.114)))*.9 - .5)*3.5 + .5);
-    float3 na = tex2D(NormalSampler, a).rgb*2 - 1, nb = tex2D(NormalSampler, b).rgb*2 - 1, nc = tex2D(Normal2Sampler, c).rgb*2 - 1;
-    nb.xy = float2(.7986*nb.x - .6018*nb.y, .6018*nb.x + .7986*nb.y);
-    nc.xy = float2(.9553*nc.x + .2955*nc.y, -.2955*nc.x + .9553*nc.y);
-    float3 s = lerp(lerp(na, nb, turn), nc, mix), n = normalize(i.Nrm);
-    float3 t = normalize(float3(1,0,0) - n*n.x);
-    n = normalize(t*s.x*1.25 + cross(n, t)*s.y*1.25 + n*s.z);
-    float ao = abs(i.Tan.w);
-    float3 albedo = Tint(lerp(leaf, soil*float3(.80,.76,.74), mix), ao);
-    return float4(Shade(albedo, n, lerp(Rough, .80, mix) - .25*(1 - i.UV.y), i.At, ao, pixel), length(Eye - i.At));
+    float s = smoothstep(0,4.65,CutTime.y);
+    float2 p = (i.UV-.5)*Camera.z + Camera.xy;
+    float3 c = tex2D(Paper,p).rgb;
+    float fog = Fog(p);
+    c *= .81+.12*fog;
+    float veil = (1-smoothstep(0,.30,abs(p.y-.56))) * smoothstep(.19,.76,fog);
+    c = lerp(c,float3(.44,.53,.62),veil*.34);
+    float candle = smoothstep(.12,.40,c.r-c.b);
+    c *= 1 + candle*(Flame(Time + p.x*2)-.55)*.8;
+    float2 q = (p-float2(.738,.562))*float2(1.78,1);
+    float beam = exp(-abs(q.x)*500 - abs(q.y+.038)*23)*step(q.y,.001);
+    c += float3(1,.60,.22)*(.48*beam + .32*exp(-16*length(q)))*(.44+.56*s);
+    float amber = smoothstep(2.7,5.65,CutTime.y);
+    return float4(c*lerp(float3(1,1,1),float3(1.17,1.02,.86),amber),1);
 }
 
-// ── 밤하늘 ───────────────────────────────────────────────────────
-float3 DiscAt;            // 화면에 보일 달의 방향
-float DiscSize;           // 달의 반지름(라디안)
-float3 SkyLow, SkyHigh;   // 지평선과 머리 위의 색(선형)
-float2 Lens2;             // 화면 반폭·반높이의 탄젠트
-
-struct QuadIn { float4 Pos : POSITION0; float4 Color : COLOR0; float2 UV : TEXCOORD0; };
-struct QuadOut { float4 Position : SV_POSITION; float2 UV : TEXCOORD0; float4 Color : COLOR0; };
-float4x4 MatrixTransform;
-QuadOut QuadVS(QuadIn i) { QuadOut o; o.Position = mul(i.Pos, MatrixTransform); o.UV = i.UV; o.Color = i.Color; return o; }
-
-float3 Ray(float2 uv) { return normalize(Ahead + Right*((uv.x*2 - 1)*Lens2.x) + Up*((1 - uv.y*2)*Lens2.y)); }
-
-float3 SkyColor(float3 d)
-{
-    float to = dot(d, DiscAt);
-    float3 c = lerp(SkyLow, SkyHigh, smoothstep(-.05, .75, d.z));
-    float2 q = d.xy/max(d.z + .25, .12);
-    float cloud = smoothstep(.38, .80, Fbm(q*1.5 + float2(Time*.012, 0))), wisp = Fbm(q*4.3 - float2(Time*.02, 3));
-    float halo = pow(saturate(to), 26);
-    c += MoonColor*(halo*.050 + pow(saturate(to), 420)*.22);
-    c = lerp(c, SkyLow*1.5 + MoonColor*halo*.085, cloud*(.55 + .35*wisp));
-    float star = Hash(floor(d.xy/max(d.z + .4, .2)*170));
-    c += step(.9965, star)*(1 - cloud)*smoothstep(.15, .5, d.z)*.10;
-    // 달: 둥근 원반에 옅은 얼룩, 가장자리가 구름에 살짝 묻힌다
-    float r = acos(clamp(to, -1, 1))/DiscSize;
-    float3 side = normalize(cross(DiscAt, float3(0,0,1))), rise = cross(side, DiscAt);
-    float2 face = float2(dot(d, side), dot(d, rise))/DiscSize;
-    float disc = 1 - smoothstep(.93, 1.0, r);
-    c = lerp(c, MoonColor*float3(1.08,1.02,.92)*(.62 - .30*Fbm(face*2.1 + 4))*(1 - .30*r*r), disc*(1 - .6*cloud*wisp));
-    return c;
-}
-
-// 메시가 끝난 뒤의 먼 숲: 세 겹의 줄기 그림자. 멀수록 하늘빛에 묻힌다.
-float3 FarWood(float3 d, float3 sky)
-{
-    float turn = atan2(d.y, d.x), tall = d.z/max(length(d.xy), .001);
-    float3 c = sky;
-    [unroll] for (int k = 0; k < 3; k++)
-    {
-        float dens = 11 + 9*k, x = turn*dens*(1 + .3*k) + k*17.3 + tall*(Noise(float2(floor(turn*dens), k))*1.6 - .8);
-        float id = floor(x), wide = .10 + .22*Hash(float2(id, k)), at = abs(frac(x) - .5);
-        float stem = 1 - smoothstep(wide*.7, wide, at + tall*.05);
-        float top = .55 + .55*Hash(float2(id, k + 9));
-        float brush = smoothstep(.18, -.08, tall - .16*Fbm(float2(turn*dens*1.7, k*3.1)));
-        float mass = max(stem*(1 - smoothstep(top*.6, top, tall)), brush);
-        c = lerp(c, SkyLow*(.62 - .16*k)*.55, mass*(.35 + .22*k));
-    }
-    return c;
-}
-
-// 곧장 올려다볼 때 가장자리에서 가운데로 뻗어 드는 우듬지. 끝으로 갈수록 가늘고 잔가지가 비껴 난다
-float Boughs(float2 p, float count, float seed, float thick)
-{
-    float r = length(p), a = atan2(p.y, p.x)/6.28319*count, dark = 0;
-    [unroll] for (int k = -1; k <= 1; k++)
-    {
-        float id = floor(a) + k, key = fmod(id + count*2, count) + seed;
-        float bend = (Noise(float2(key*7.13, r*3.1)) - .5)*1.5 + (Noise(float2(key*3.37, r*10)) - .5)*.38 + (Noise(float2(key*5.9, r*31)) - .5)*.10;
-        float off = abs(a - id - .5 - bend)*6.28319/count*r, tip = .10 + .62*Hash(float2(key, seed));
-        float wide = max(0, r - tip)*thick;
-        dark = max(dark, smoothstep(wide + .0035, wide*.7, off)*step(.0008, wide));
-    }
-    return dark;
-}
-float4 SkyPS(QuadOut i) : COLOR0
-{
-    float3 d = Ray(i.UV);
-    float3 c = SkyColor(d);
-    if (d.z > .4)
-    {
-        float2 p = d.xy/d.z;
-        float wood = max(Boughs(p, 11, 3, .055), max(Boughs(p + .06, 23, 11, .022), Boughs(p*1.1 - .05, 41, 29, .011)));
-        c *= 1 - .93*wood*smoothstep(.4, .55, d.z);
-    }
-    return float4(FarWood(d, c), 120);
-}
-
-// ── 주인공 그림 ───────────────────────────────────────────────────
-texture Figure;
-sampler2D FigureSampler = sampler_state { Texture = <Figure>; MinFilter = Linear; MagFilter = Linear; MipFilter = Linear; AddressU = Clamp; AddressV = Clamp; };
-float3 CardBase, CardGlowA, CardGlowB, CardFront;   // 고른 빛, 왼쪽·오른쪽 테두리 빛, 얼굴 쪽 빛
-float2 CardDirA, CardDirB, CardTexel;               // 테두리 빛이 오는 쪽(그림 좌표), 한 점의 크기
-float4 CardKey;                                     // 얼굴 쪽 빛의 자리(그림 좌표)와 크기, 세기
-
+float Rear;
+float4 Anchors;
 struct CardIn { float3 Pos : POSITION0; float2 UV : TEXCOORD0; };
-struct CardOut { float4 Position : SV_POSITION; float2 UV : TEXCOORD0; float3 At : TEXCOORD1; };
-CardOut CardVS(CardIn i) { CardOut o; o.Position = mul(float4(i.Pos, 1), ViewProj); o.UV = i.UV; o.At = i.Pos; return o; }
-CardOut CardCastVS(CardIn i) { CardOut o; o.Position = mul(float4(i.Pos, 1), MoonProj); o.UV = i.UV; o.At = o.Position.zzz; return o; }
-float4 CardCastPS(CardOut i) : COLOR0 { clip(tex2D(FigureSampler, i.UV).a - .5); return float4(i.At.x, 0, 0, 1); }
-
-// 바깥쪽 알파가 비어 있는 만큼 테두리에 빛이 걸린다. 안쪽 결을 따라 스며 띠처럼 보이지 않게 한다.
-float Edge(float2 uv, float2 dir)
+struct CardOut { float4 Position : SV_POSITION; float2 UV : TEXCOORD0; float Wind : TEXCOORD1; };
+CardOut ClothVS(CardIn i)
 {
-    float open = 0;
-    [unroll] for (int k = 1; k <= 6; k++) open += (1 - tex2Dlod(FigureSampler, float4(uv + dir*CardTexel*k*k*.75, 0, 0)).a)/k;
-    return saturate(open/2.45);
+    CardOut o;
+    float2 uv = i.UV;
+    float2 p = float2((uv.x-.5)*.666667,uv.y);
+    // 36열 중 정면은 오른쪽 7열, 뒷면은 왼쪽 12열만 깃 끝이다.
+    // 관에서 몸을 일으킬 때 무릎을 짚은 손도 고정 영역 안에 둔다.
+    float side = 1-2*Rear;
+    float width = lerp(7,12,Rear)/36;
+    float reach = max(0, width-lerp(1-uv.x,uv.x,Rear));
+    float weight = smoothstep(.16,.30,uv.y)*(1-smoothstep(.59,.74,uv.y));
+    weight *= smoothstep(0,.65,reach/width);
+    // 깃이 붙은 곳을 축으로 바람에 들렸다 돌아온다. 원근 배율은 카메라만 정한다.
+    float phase = Time*2.1 - uv.y*8 - reach*4;
+    float wind = weight*(.76*sin(phase)+.24*sin(Time*3.37-uv.y*14));
+    float angle = wind*lerp(.078,.049,Rear);
+    p += reach*.666667*float2(side*(cos(angle)-1),sin(angle));
+    p = Frame.xy + p*Frame.z;
+    o.Position = mul(float4(p,0,1),MatrixTransform);
+    o.UV = uv;
+    o.Wind = wind;
+    return o;
 }
 
-float4 CardPS(CardOut i) : COLOR0
+float4 Over(float4 a, float4 b) { return a + b*(1-a.a); }
+
+// 마지막 자세를 소환 장면 끝까지 그대로 사용한다. 네 자세 모두 같은 배율과 발바닥 높이다.
+float4 StandingBody(float2 pixel, float2 pivot, float2 limits)
 {
-    float4 c = tex2D(FigureSampler, i.UV);
-    clip(c.a - .02);
-    float3 paint = Decode(c.rgb/max(c.a, .001));
-    float luma = dot(paint, float3(.299,.587,.114));
-    float a = Edge(i.UV, CardDirA), b = Edge(i.UV, CardDirB);
-    float key = exp(-dot((i.UV - CardKey.xy)*float2(.67, 1)/CardKey.z, (i.UV - CardKey.xy)*float2(.67, 1)/CardKey.z))*CardKey.w;
-    float3 light = CardBase + CardFront*key;
-    float3 o = paint*light + (paint*.9 + .020 + luma*.4)*(CardGlowA*a*a + CardGlowB*b*b);
-    return float4(o*c.a, c.a);
+    float2 p = (pixel-float2(492,1448))*.526 + pivot;
+    float4 figure = tex2D(Coat,p/float2(1881,836));
+    return figure*step(limits.x,p.x)*(1-smoothstep(limits.y-4,limits.y,p.x));
 }
 
-float4 CardDepthPS(CardOut i) : COLOR0 { clip(tex2D(FigureSampler, i.UV).a - .5); return float4(0, 0, 0, length(Eye - i.At)); }
-
-// ── 불꽃 ─────────────────────────────────────────────────────────
-struct FlameIn { float3 Pos : POSITION0; float4 Color : COLOR0; float2 UV : TEXCOORD0; };
-struct FlameOut { float4 Position : SV_POSITION; float4 Color : COLOR0; float2 UV : TEXCOORD0; };
-FlameOut FlameVS(FlameIn i) { FlameOut o; o.Position = mul(float4(i.Pos, 1), ViewProj); o.Color = i.Color; o.UV = i.UV; return o; }
-float4 FlamePS(FlameOut i) : COLOR0
+float4 RisingPS(CardOut i) : COLOR0
 {
-    // UV: 심지가 (0, 0), 위가 +y. 색의 알파 = 불꽃마다의 때
-    float t = Time*5.1 + i.Color.a*61;
-    float y = i.UV.y, x = i.UV.x + .10*max(y, 0)*(sin(t) + .5*sin(t*2.3 + 1));
-    float body = .23*sqrt(saturate(y*3.2 + .25))*saturate(1.12 - y);
-    float core = smoothstep(body, body*.25, abs(x))*step(-.08, y)*step(y, 1.12);
-    float halo = exp(-dot(i.UV - float2(0,.42), i.UV - float2(0,.42))*2.6);
-    float3 hot = lerp(float3(1,.50,.14), float3(1,.86,.55), core*saturate(1.2 - y));
-    return float4(i.Color.rgb*(hot*core*3.2 + float3(1,.52,.20)*halo*halo*.16)*saturate(1 - length(i.UV - float2(0,.42))*.42), 0);
+    float4 figure = StandingBody(i.UV*float2(1024,1536), Anchors.xw, Anchors.yz);
+    figure.rgb *= float3(.52,.61,.75)+.16*i.Wind;
+    return figure;
 }
 
-// ── 화면 단계 ────────────────────────────────────────────────────
-texture Source;
-sampler2D SourceSampler : register(s0) = sampler_state { Texture = <Source>; MinFilter = Linear; MagFilter = Linear; MipFilter = Point; AddressU = Clamp; AddressV = Clamp; };
-texture Beams;
-sampler2D BeamSampler = sampler_state { Texture = <Beams>; MinFilter = Linear; MagFilter = Linear; MipFilter = Point; AddressU = Clamp; AddressV = Clamp; };
-float2 Texel;             // 원본 한 점
-float4 AirAt;             // 시작 거리, 짙기, 낮게 깔린 짙기, 깔린 높이
-float3 AirColor;
-float ShaftPower, ShaftReach, Focus, Blur, Aspect;
-
-float4 ShaftPS(QuadOut i, float2 pixel : VPOS) : COLOR0
+float4 FrontPS(CardOut i) : COLOR0
 {
-    float depth = tex2Dlod(SourceSampler, float4(i.UV, 0, 0)).a;
-    float3 d = Ray(i.UV);
-    float far = min(depth, AirAt.x + ShaftReach), near = max(AirAt.x, .15), j = Ign(pixel), sum = 0;
-    [loop] for (int k = 0; k < 28; k++)
-    {
-        float s = (k + j)/28, r = lerp(near, far, s);
-        float3 at = Eye + d*r;
-        float3 m = Mottle(at);
-        float4 p = mul(float4(at, 1), MoonProj);
-        float2 uv = p.xy*float2(.5, -.5) + .5;
-        float inside = step(abs(uv.x - .5), .49)*step(abs(uv.y - .5), .49);
-        float open = lerp(1, step(p.z, tex2Dlod(ShadowSampler, float4(uv, 0, 0)).r), inside);
-        float dust = .55 + .9*Noise(at.xy*1.3 + at.z*.9 + float2(Time*.10, Time*.04));
-        sum += smoothstep(.30, .92, m.r)*m.b*open*dust*step(0, at.z)*(1 - smoothstep(6, 11, at.z));
-    }
-    float to = .35 + .65*pow(saturate(dot(d, DiscAt)*.5 + .5), 3);
-    return float4(MoonColor*(sum/28*max(0, far - near)*ShaftPower*to), 1);
+    float2 p = i.UV*float2(1024,1536);
+    float s = StageTime.z;
+    // 손을 펴고 들어 올렸다가 자루가 잡히면 팔꿈치에 무게가 실린다.
+    float load = smoothstep(1.48,1.78,s)*(1-smoothstep(1.78,2.36,s));
+    float angle = .014*load;
+    float2 shift = float2(angle*(1416-p.y), (1-smoothstep(-1.48,-.13,s))*19+15*load);
+    float2 sleeve = p-shift*(1-smoothstep(224,335,p.x))*(1-smoothstep(393,539,p.y));
+    float4 base = StandingBody(sleeve,float2(1606,785),float2(1410,1881));
+    float closed = step(0,Anchors.w);
+    // 빈손과 두건을 빼고, 목과 손목의 고정점에 그 시각의 원화 한 장만 얹는다.
+    float2 h = (p - float2(454,285))/.925;
+    float2 g = (p - shift - float2(184,345))/.49;
+    float4 hood = tex2D(Heads,(h+Anchors.xy)/1254);
+    hood *= step(abs(h.x),147)*step(-285,h.y)*step(h.y,16);
+    float4 palm = tex2D(Heads,(g+Anchors.zw)/1254);
+    palm *= closed*step(abs(g.x),144)*smoothstep(-116,-102,g.y)*(1-smoothstep(95,129,g.y));
+    // 원래 두건의 밑단과 장갑 소매를 따라 경계를 비스듬히 둬서 어깨 깃을 자르지 않는다.
+    float seam = 227 - .14*(p.x-350) + 22*(1-smoothstep(311,368,p.x));
+    base *= 1-step(300,p.x)*step(p.x,598)*(1-smoothstep(seam-4,seam+3,p.y));
+    float cuff = 381 + .46*(sleeve.x-185);
+    base *= 1-closed*step(sleeve.x, 239)*(1-smoothstep(cuff-9,cuff+8,sleeve.y));
+    base = Over(hood,base);
+
+    // 지팡이가 손바닥에서 양 끝으로 자라면서 불규칙한 보랏빛 가장자리가 앞서 간다.
+    float2 wandPos = p - shift - float2(184,345);
+    float4 wood = tex2D(Staff,(p-shift+float2(322,0))/float2(1024,1448));
+    float reach = abs(wandPos.y) / (wandPos.y<0 ? 352 : 1090);
+    float fill = smoothstep(.68,2.45,s)*1.18 - reach + (Noise(p*.056)-.5)*.13;
+    float fringe = exp(-abs(fill)*22)*smoothstep(.57,.89,s);
+    wood *= smoothstep(.02,.10,fill);
+    float4 figure = Over(palm, Over(wood,base));
+    float2 focus = (p-float2(450,144))/143;
+    float reveal = smoothstep(-.10,.70,StageTime.w);
+    float glint = exp(-abs(focus.x+.55*focus.y+1.1-1.55*StageTime.w)*5);
+    float key = exp(-dot(focus,focus));
+    float3 light = float3(.52,.61,.75) + float3(.34,.33,.26)*key*(.49+reveal);
+    light += float3(.33,.39,.46)*glint*key + float3(.19,.22,.29)*i.Wind;
+    float3 c = light*figure.rgb;
+
+    float gathering = smoothstep(0,.81,s)*(1-smoothstep(.91,1.31,s));
+    float2 q = wandPos/90;
+    float core = exp(-dot(q,q)*4.8)*gathering;
+    float2 orbit = float2(sin(8*s+q.y*3),cos(7*s+q.x*2));
+    float arcs = exp(-abs(length(q+.10*orbit)-.58)*36)*gathering;
+    float2 tip = (p-shift-float2(194,84))/89;
+    float pulse = smoothstep(1.93,2.36,s)*(.51+.13*sin(s*3.5)+.76*exp(-abs(s-2.37)*6));
+    float gem = exp(-dot(tip,tip)*1.6)*pulse;
+    float vein = saturate((wood.b-wood.g)*5);
+    float bounce = exp(-length(q)*.34)*gathering + exp(-length(tip)*.4)*pulse;
+    c += float3(.38,.17,.58)*bounce*figure.a*(.18+figure.r);
+    // 달빛은 두건과 망토 오른쪽, 푸른 지표 안개는 발목 앞까지 이어진다.
+    float rim = max(0,base.a-StandingBody(sleeve+float2(5,-5),float2(1606,785),float2(1410,1881)).a);
+    float mist = smoothstep(.71,.96,i.UV.y)*(.5+.5*sin(p.x*.024+Time*1.4));
+    c += float3(.20,.31,.44)*rim*smoothstep(.42,.78,i.UV.x);
+    c += float3(.035,.055,.08)*mist*figure.a;
+    c += float3(.54,.31,.96)*(core+arcs*.56+fringe*(.4+wood.a)*exp(-abs(q.x)*2) + gem*(.56+vein));
+    c += float3(.48,.59,.83)*core*core;
+    return float4(c,figure.a);
 }
 
-float4 SoftPS(QuadOut i) : COLOR0
+float4 AwayPS(CardOut i) : COLOR0
 {
-    float3 c = 0;
-    [unroll] for (int k = 0; k < 8; k++) c += tex2Dlod(SourceSampler, float4(i.UV + Taps[k]*Texel*2.2, 0, 0)).rgb;
-    return float4(c/8, 1);
+    float4 c = tex2D(Coat,i.UV);
+    float2 tip = (i.UV-float2(.868,.062))*float2(13,19);
+    c.rgb *= float3(.49,.54,.68)+.16*i.Wind;
+    c.rgb += float3(.36,.17,.66)*exp(-dot(tip,tip))*(.67+.30*sin(Time*4.4));
+    return c;
 }
 
-float4 AirPS(QuadOut i) : COLOR0
+float4 SpeckPS(QuadOut i) : COLOR0
 {
-    float4 s = tex2Dlod(SourceSampler, float4(i.UV, 0, 0));
-    float3 d = Ray(i.UV);
-    float run = max(0, min(s.a, 60) - AirAt.x);
-    // 낮게 깔린 공기는 시선이 지나는 높이의 평균으로 잰다
-    float low = AirAt.w*(1 - exp(-abs(d.z)*run/AirAt.w))/max(abs(d.z), .02)*exp(-max(0, Eye.z)/AirAt.w);
-    float veil = 1 - exp(-run*AirAt.y - max(0, low)*AirAt.z);
-    float to = pow(saturate(dot(d, DiscAt)*.5 + .5), 6);
-    float3 c = lerp(s.rgb, AirColor*(1 + 3.2*to), s.a > 100 ? veil*.55 : veil);
-    return float4(c + tex2Dlod(BeamSampler, float4(i.UV, 0, 0)).rgb, s.a);
+    float2 p = 2*i.UV-1;
+    float edge = abs(p.y+.19*sin(p.x*4))+.84*abs(p.x);
+    float ridge = 1-smoothstep(.015,.14,abs(p.y+.12*sin(4*p.x)));
+    float4 c = i.Color*(1-smoothstep(.63,1,edge));
+    c.rgb *= .82+.44*ridge;
+    return c;
 }
 
-float Coc(float depth) { return clamp(abs(depth - Focus)/max(depth, .05)*Blur, 0, 1); }
-
-float4 LensPS(QuadOut i, float2 pixel : VPOS) : COLOR0
+float4 PrintPS(QuadOut i) : COLOR0
 {
-    float4 mid = tex2Dlod(SourceSampler, float4(i.UV, 0, 0));
-    float own = Coc(mid.a), a = Ign(pixel)*6.2832, w = 1;
-    float3 sum = mid.rgb;
-    [loop] for (int k = 1; k < 40; k++)
-    {
-        float r = sqrt(k/40.0), t = a + k*2.39996;
-        float4 s = tex2Dlod(SourceSampler, float4(i.UV + float2(cos(t)/Aspect, sin(t))*r*.030, 0, 0));
-        // 앞에 있는 흐린 것은 뒤를 덮고, 또렷한 것은 흐린 자리로 새지 않는다
-        float c = s.a > mid.a + .15 ? min(Coc(s.a), own) : Coc(s.a);
-        float k0 = saturate((c - r)*10 + .5)*step(.002, c);
-        sum += s.rgb*k0;
-        w += k0;
-    }
-    return float4(sum/w, mid.a);
+    float3 c = tex2D(Paper,i.UV).rgb;
+    if (Blend < 1) c = lerp(tex2D(LastShot,i.UV).rgb,c,Blend);
+    float2 p = (i.UV-.5)*float2(1.14,1);
+    float shade = 1 - .48*smoothstep(.04,.50,dot(p,p));
+    float grain = Hash(floor(i.UV*float2(1920,1080))+floor(Time*16))-.5;
+    float crop = step(.085, min(i.UV.y,1-i.UV.y));
+    return float4((c*shade + .015*grain)*Light*crop,1);
 }
 
-// 흐린 자리에 남은 점무늬를 이웃과 섞어 재운다. 또렷한 자리는 그대로 둔다
-float4 CalmPS(QuadOut i) : COLOR0
-{
-    float4 mid = tex2Dlod(SourceSampler, float4(i.UV, 0, 0));
-    float own = Coc(mid.a), w = 1;
-    float3 sum = mid.rgb;
-    [unroll] for (int y = -1; y <= 1; y++)
-    [unroll] for (int x = -1; x <= 1; x++)
-    {
-        float4 s = tex2Dlod(SourceSampler, float4(i.UV + float2(x, y)*Texel*1.5, 0, 0));
-        float k = saturate(min(own, Coc(s.a))*14 - .2);
-        sum += s.rgb*k;
-        w += k;
-    }
-    return float4(sum/w, mid.a);
-}
-float4 PlainPS(QuadOut i) : COLOR0 { return tex2D(SourceSampler, i.UV); }
-
-float2 Bars;              // 위아래 띠의 두께(0..1), 밝기
-float4 PrintPS(QuadOut i, float2 pixel : VPOS) : COLOR0
-{
-    float3 c = tex2D(SourceSampler, i.UV).rgb;
-    float2 q = (i.UV - .5)*float2(1.05, 1.0);
-    c *= 1 - smoothstep(.20, .62, dot(q, q)*1.6)*.62;
-    c *= Bars.y;
-    c += (Ign(pixel + frac(Time*7.3)*61) - .5)*.016;
-    float bar = step(Bars.x, i.UV.y)*step(i.UV.y, 1 - Bars.x);
-    return float4(saturate(c)*bar, 1);
-}
-
-technique Cast { pass P0 { VertexShader = compile VS_SHADERMODEL CastVS(); PixelShader = compile PS_SHADERMODEL CastPS(); } };
-technique CardCast { pass P0 { VertexShader = compile VS_SHADERMODEL CardCastVS(); PixelShader = compile PS_SHADERMODEL CardCastPS(); } };
-technique Wild { pass P0 { VertexShader = compile VS_SHADERMODEL SolidVS(); PixelShader = compile PS_SHADERMODEL WildPS(); } };
-technique Ground { pass P0 { VertexShader = compile VS_SHADERMODEL SolidVS(); PixelShader = compile PS_SHADERMODEL GroundPS(); } };
-technique CardDepth { pass P0 { VertexShader = compile VS_SHADERMODEL CardVS(); PixelShader = compile PS_SHADERMODEL CardDepthPS(); } };
-technique Card { pass P0 { VertexShader = compile VS_SHADERMODEL CardVS(); PixelShader = compile PS_SHADERMODEL CardPS(); } };
-technique Flame { pass P0 { VertexShader = compile VS_SHADERMODEL FlameVS(); PixelShader = compile PS_SHADERMODEL FlamePS(); } };
-technique Sky { pass P0 { VertexShader = compile VS_SHADERMODEL QuadVS(); PixelShader = compile PS_SHADERMODEL SkyPS(); } };
-technique Shafts { pass P0 { VertexShader = compile VS_SHADERMODEL QuadVS(); PixelShader = compile PS_SHADERMODEL ShaftPS(); } };
-technique Soft { pass P0 { VertexShader = compile VS_SHADERMODEL QuadVS(); PixelShader = compile PS_SHADERMODEL SoftPS(); } };
-technique Air { pass P0 { VertexShader = compile VS_SHADERMODEL QuadVS(); PixelShader = compile PS_SHADERMODEL AirPS(); } };
-technique Lens { pass P0 { VertexShader = compile VS_SHADERMODEL QuadVS(); PixelShader = compile PS_SHADERMODEL LensPS(); } };
-technique Calm { pass P0 { VertexShader = compile VS_SHADERMODEL QuadVS(); PixelShader = compile PS_SHADERMODEL CalmPS(); } };
-technique Plain { pass P0 { VertexShader = compile VS_SHADERMODEL QuadVS(); PixelShader = compile PS_SHADERMODEL PlainPS(); } };
-technique Print { pass P0 { VertexShader = compile VS_SHADERMODEL QuadVS(); PixelShader = compile PS_SHADERMODEL PrintPS(); } };
+#define TECH(n,v,p) technique n { pass P0 { VertexShader = compile VS_SHADERMODEL v(); PixelShader = compile PS_SHADERMODEL p(); } };
+TECH(Inside,QuadVS,InsidePS)
+TECH(Brace,QuadVS,BracePS)
+TECH(Clamber,QuadVS,ClamberPS)
+TECH(Rising,ClothVS,RisingPS)
+TECH(Clearing,QuadVS,ClearingPS)
+TECH(Road,QuadVS,RoadPS)
+TECH(Front,ClothVS,FrontPS)
+TECH(Away,ClothVS,AwayPS)
+TECH(Speck,QuadVS,SpeckPS)
+TECH(Print,QuadVS,PrintPS)

@@ -6,6 +6,8 @@
     {"id": "snd_crypt_drip", "files": ["own/sound/ossuary/crypt_drip1.wav", "own/sound/ossuary/crypt_drip2.wav", "own/sound/ossuary/crypt_drip3.wav", "own/sound/ossuary/crypt_drip4.wav"], "category": "ambient", "volume": 0.29, "min_interval": 1.65, "max_instances": 1},
     {"id": "snd_torch_low", "files": ["own/sound/ossuary/torch_low1.wav", "own/sound/ossuary/torch_low2.wav"], "category": "ambient", "volume": 0.145, "loop": true, "hear_radius": 200},
     {"id": "snd_coffin_knock", "files": ["own/sound/ossuary/coffin_knock1.wav", "own/sound/ossuary/coffin_knock2.wav", "own/sound/ossuary/coffin_knock3.wav"], "category": "ambient", "volume": 0.36, "min_interval": 24, "max_instances": 1},
+    // 관 안에서 두드리는 세 박자. 마지막 타격만 잘라 뚜껑이 들썩일 때마다 한 번씩 튼다.
+    {"id": "snd_lid_knock", "files": ["own/sound/ossuary/coffin_knock3.wav"], "start": 0.425, "category": "ambient", "volume": 0.91, "pitch": 0.85, "pitch_jitter": 0.035, "max_instances": 2},
     {"id": "snd_bone_step", "files": ["own/sound/ossuary/bone_step1.wav", "own/sound/ossuary/bone_step2.wav", "own/sound/ossuary/bone_step3.wav"], "category": "ambient", "volume": 0.22, "min_interval": 0.6, "max_instances": 1},
     {"id": "snd_drink", "files": ["own/sound/ossuary/drink1.wav", "own/sound/ossuary/drink2.wav"], "category": "ui", "volume": 0.71, "max_instances": 2},
     {"id": "snd_shard_gain", "files": ["own/sound/ossuary/shard_gain1.wav", "own/sound/ossuary/shard_gain2.wav"], "category": "ui", "volume": 0.76},
@@ -436,7 +438,17 @@
     { "id": "snd_bride_step", "files": ["own/sound/bride_step.wav"], "category": "monster", "volume": 0.5, "min_interval": 0.1, "max_instances": 2 },
     { "id": "snd_judgment_draw", "alert": true, "files": ["own/sound/judgment_draw.wav"], "category": "boss", "volume": 0.49, "min_interval": 0.55, "max_instances": 1 },
     { "id": "snd_arken_judgment", "files": ["own/sound/arken_judgment.wav"], "category": "boss", "volume": 1.19, "min_interval": 0.55, "max_instances": 1 },
-    // 숲길. 있는 녹음을 음높이만 바꿔 다시 쓴다.
+    // 숲길 환경음. 바람만 반복한다. 단발음의 hear_radius는 땅 위 거리이며, 삽질은 관 빈터까지 닿는다.
+    { "id": "snd_forest_wind", "files": ["own/sound/forest/wind.wav"], "category": "ambient", "loop": true, "volume": 0.34 },
+    { "id": "snd_forest_wood", "files": ["own/sound/forest/wood.wav"], "category": "ambient", "volume": 0.43, "hear_radius": 710, "pitch_jitter": 0.08, "min_interval": 12 },
+    { "id": "snd_forest_leaves", "files": ["own/sound/forest/leaves.wav"], "category": "ambient", "volume": 0.49, "hear_radius": 670, "pitch_jitter": 0.08, "min_interval": 8 },
+    { "id": "snd_forest_brush", "files": ["own/sound/forest/brush.wav"], "category": "ambient", "volume": 0.56, "hear_radius": 750, "pitch_jitter": 0.07, "min_interval": 14 },
+    { "id": "snd_forest_crow", "files": ["own/sound/forest/crow.wav"], "category": "ambient", "volume": 0.43, "hear_radius": 1100, "pitch_jitter": 0.05, "min_interval": 30 },
+    { "id": "snd_forest_drop", "files": ["own/sound/forest/drop.wav"], "category": "ambient", "volume": 0.27, "hear_radius": 365, "pitch": 0.89, "pitch_jitter": 0.09, "min_interval": 2.8 },
+    { "id": "snd_forest_dig", "files": ["own/sound/forest/dig.wav"], "category": "ambient", "volume": 0.74, "hear_radius": 4500, "pitch": 0.9, "pitch_jitter": 0.05, "min_interval": 6 },
+    { "id": "snd_forest_step", "category": "ambient", "volume": 0.55, "max_instances": 2, "pitch_jitter": 0.045,
+      "files": ["own/sound/forest/step1.wav", "own/sound/forest/step2.wav", "own/sound/forest/step3.wav", "own/sound/forest/step4.wav", "own/sound/forest/step5.wav", "own/sound/forest/step6.wav"] },
+    // 길목과 순례자. 있는 녹음을 음높이만 바꿔 다시 쓴다.
     { "id": "snd_road_shut", "alert": true, "files": ["own/sound/wall_crash.wav"], "category": "boss", "volume": 0.62, "pitch": 0.62, "min_interval": 0.3, "max_instances": 2 },
     { "id": "snd_road_opened", "files": ["own/sound/effects/grave_dig.wav"], "category": "ambient", "volume": 0.95, "pitch": 0.68, "min_interval": 0.3, "max_instances": 2 },
     { "id": "snd_pilgrim_wake", "files": ["own/sound/effects/zombie_raise1.wav", "own/sound/effects/zombie_raise4.wav"], "category": "monster", "volume": 0.72, "pitch": 1.12, "pitch_jitter": 0.06, "min_interval": 0.12, "max_instances": 3 },

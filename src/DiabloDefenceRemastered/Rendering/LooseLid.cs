@@ -6,7 +6,7 @@ using XnaVector4 = Microsoft.Xna.Framework.Vector4;
 namespace DiabloDefenceRemastered.Rendering;
 
 /// <summary>
-/// 방 메시에 함께 구워진 관 뚜껑을 떼어 낸 것(2026-12-26 깨어나는 컷신). 평소에는 관 옆에 누워 있고, 컷신이 <see cref="Pose"/> 로 닫힌 자리부터 움직인다.
+/// 방 메시에 함께 구워진 관 뚜껑을 떼어 관 옆에 둔다. 뚜껑이 열리는 장면은 컷신 원화에서 따로 그린다.
 /// 모형 좌표는 x = 폭, y = 머리 쪽, z = 손톱자국이 있는 안쪽 면이 보는 쪽이다.
 /// </summary>
 internal sealed class LooseLid

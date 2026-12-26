@@ -94,6 +94,12 @@ public sealed class SoundBank : ISoundSink, IDisposable
             if (_voices[i].Fuse == source) StopVoice(i);
     }
 
+    public void StopOneShot(int id)
+    {
+        for (var i = 0; i < _voices.Length; i++)
+            if (_voices[i].Id == id) StopVoice(i);
+    }
+
     // 파형 중간에서 끊으면 딱 소리가 나므로 짧게 잦아들게 한다. 멈춰 둔 소리는 다시 들리지 않게 바로 끊는다
     private void StopVoice(int index)
     {

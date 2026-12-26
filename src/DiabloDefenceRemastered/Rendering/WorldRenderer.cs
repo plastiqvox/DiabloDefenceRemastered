@@ -209,6 +209,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private readonly List<Vector2> _torchSpots = [];
 
     internal Vector2? DripAt(Vector2 hero, float time) => Outdoors ? null : _ambient?.DripAt(hero, time);
+    internal Vector2? ForestDrop { get; private set; }
     /// <summary>벽 없는 바깥 방(숲·섬)이면 낙수·사슬·거미줄·쥐 같은 실내 기척을 두지 않는다.</summary>
     private bool Outdoors => _room?.Sky is not null;
     /// <summary>섬 아래 은하수에 켜진 별자리 수.</summary>
@@ -235,7 +236,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
 
     public bool InWater(Vector2 pos, float now)
     {
-        if (_puddles?.Contains(pos, now) == true || _stillWater?.DepthAt(pos) > 0f) return true;
+        if (Outdoors) return _stillWater?.DepthAt(pos) > 0f;
+        if (_puddles?.Contains(pos, now) == true) return true;
         if (_room is null || _arena is null) return false;
         var tile = _arena.Iso.ToTile(pos);
         return Core.Audio.Footsteps.OnWetStone(tile.Tx, tile.Ty, _room.Floor == 2);
@@ -362,7 +364,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         EnsureTargets(device, g.Primitives, s, world);
         var metricsBefore = device.Metrics.DrawCount;
         _alphaInterp = Math.Clamp(alpha, 0f, 1f);
-        if (Film is { } film && DrawFilm(g, world, film, s) is { Game: <= 0f }) return;
+        float filmTime = Film?.Time(_alphaInterp) ?? 0f;
+        float gameLight = Film is null ? 1f : AwakeningFilm.Handover(filmTime);
+        if (gameLight <= 0f && DrawFilm(g, filmTime, s)) return;
 
         var f = _frame;
         // ── 카메라(7.2): 보간된 주인공, 생성 띠와 같은 함수, 타깃 픽셀로 내림, 흔들림은 정수 px ──
@@ -662,6 +666,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             puddles.Draw(batch, prim.Pixel, _worldRT!, toTarget, _shaderLight?.GroundRT, cam, world.ViewSize, puddleTime);
         }
         // 바깥 방의 고인 물: 빛 곱한 바닥이 비치고 하늘·나무·유닛·등불이 되비친다
+        ForestDrop = null;
         if (_stillWater is not null && _hdr is not null && _room?.Sky?.Water is not null && _arena is not null && _shaderLight?.GroundRT is { } shoreGround)
         {
             var waterTime = (f.StageTick + _alphaInterp) * World.Dt;
@@ -669,6 +674,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             foreach (var e in world.Enemies.Items)
                 if (e.IsAlive) _stillWater.Observe(waterTime, e.Pos, e.PrevPos);
             _stillWater.Draw(batch, _hdr, _worldRT!, toTarget, _room, _arena.Iso, shoreGround, _light.LightRT, _light.PickedLights, ShaderLight.FlatLightHeight, cam, world.ViewSize, waterTime);
+            ForestDrop = _stillWater.Drop;
         }
         // 바닥 안개(기본 끔, 콘솔 fog on) — 빛 곱한 뒤·빛줄기 앞, 색은 빛 지도라 횃불 둘레만 물듦
         if (_groundFogEnabled && _groundFog is not null && _shaderLight?.GroundRT is { } fogGround)
@@ -825,12 +831,13 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         // 계단 줄이기(FXAA, 2026-11-29 — 월드 그림 마지막, UI 앞): 3D 방 테두리·패럴랙스 틈 가장자리의 계단
         if (gfx.Fxaa) _fxaa?.Apply(batch, _worldRT!);
 
-        if (Film is not null && _filmGame > 0f && _filmRT is not null)
+        if (Film is not null && gameLight < 1f)
         {
-            // 컷신의 마지막 각도는 게임과 같다. 그 위에서 게임 화면으로 겹쳐 넘어간다.
             device.SetRenderTarget(_worldRT);
             batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp);
-            batch.Draw(_filmRT, new Rectangle(0, 0, _worldRT!.Width, _worldRT.Height), Color.White * (1f - _filmGame));
+            // 성문의 청회색 달빛을 남겼다가 숲의 등불 색으로 돌려준다.
+            var night = Color.Lerp(Color.Black, new Color(15, 32, 55), gameLight * .85f);
+            batch.Draw(prim.Pixel, new Rectangle(0, 0, _worldRT!.Width, _worldRT.Height), night * (1f - gameLight));
             batch.End();
         }
 
@@ -859,50 +866,32 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                                        CountInSight(field), field.ExploredCount);
     }
 
-    /// <summary>상영 중인 컷신. 끝나면 <c>PlayScene</c> 이 비운다.</summary>
-    public AwakeningFilm? Film { get; set; }
     private Cinema? _cinema;
-    private bool _cinemaTried;
-    private RenderTarget2D? _filmRT;
-    private float _filmGame;
-
-    /// <summary>컷신 한 장. 게임 화면이 비치기 시작하면 <see cref="_filmRT"/> 에 남겨 두고 게임을 마저 그리게 한다. 못 그리면 null.</summary>
-    private CinemaFrame? DrawFilm(GameRenderContext g, World world, AwakeningFilm film, int s)
+    private AwakeningFilm? _film;
+    public AwakeningFilm? Film
     {
-        if (world.Arena is not { } grid || world.Map is not { } map || Art.RoomFor(map) is not { Sky: not null } room) return null;
-        if (!_cinemaTried)
+        get => _film;
+        set
         {
-            _cinemaTried = true;
-            _cinema = Cinema.TryLoad(g.Device, room, grid.Iso.N, _app.Log);
+            _film = value;
+            if (value is not null) return;
+            _cinema?.Dispose();
+            _cinema = null;
         }
-        if (_cinema is null) return null;
-        var foot = world.Hero.Pos;
-        var view = CameraMath.ViewRect(foot - new Vector2(0f, LiftAt(world, foot)), world.MapSize, world.ViewSize);
-        var middle = grid.Iso.ToTile(new Vector2((view.X0 + view.X1) * 0.5f, (view.Y0 + view.Y1) * 0.5f));
-        var frame = film.At(_alphaInterp, new Microsoft.Xna.Framework.Vector3(middle.Tx, -middle.Ty, 0f), room.Lid?.Rest ?? Microsoft.Xna.Framework.Matrix.Identity, Art.Store.Load("own/cutscene/hero.png"));
-        var time = (world.Tick + _alphaInterp) * World.Dt;
-        _cinema.Draw(g.Batch, g.Primitives.Pixel, _worldRT!, frame, time);
-        if (_app.Save.Settings.Bloom > 0) _hdr?.Bloom(g.Batch, _worldRT!, 1f);
-        _hdr?.ToneMap(g.Batch, _worldRT!);
-        _cinema.Print(g.Batch, _worldRT!, frame, time);
-        if (_app.Save.Settings.Fxaa) _fxaa?.Apply(g.Batch, _worldRT!);
-        _filmGame = frame.Game;
-        if (frame.Game <= 0f)
+    }
+
+    private bool DrawFilm(GameRenderContext g, float time, int scale)
+    {
+        _cinema ??= Cinema.TryLoad(g.Device, Art.Store.AssetRoot, _app.Log);
+        if (_cinema is null)
         {
-            _aberration = _vignette = 0f;
-            Present(g, s);
-            return frame;
+            Film = null;
+            return false;
         }
-        if (_filmRT is null || _filmRT.Width != _worldRT!.Width)
-        {
-            _filmRT?.Dispose();
-            _filmRT = new RenderTarget2D(g.Device, _worldRT!.Width, _worldRT.Height, false, SurfaceFormat.HalfVector4, DepthFormat.None, 0, RenderTargetUsage.PreserveContents);
-        }
-        g.Device.SetRenderTarget(_filmRT);
-        g.Batch.Begin(SpriteSortMode.Deferred, BlendState.Opaque, SamplerState.PointClamp);
-        g.Batch.Draw(_worldRT, new Rectangle(0, 0, _filmRT.Width, _filmRT.Height), Color.White);
-        g.Batch.End();
-        return frame;
+        _cinema.Draw(g.Batch, g.Primitives.Pixel, _worldRT!, time);
+        _aberration = _vignette = 0f;
+        Present(g, scale);
+        return true;
     }
 
     private void EnsureTargets(GraphicsDevice device, Primitives prim, int s, World world)
@@ -5202,7 +5191,6 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _stillWater?.Dispose();
         _forestLife?.Dispose();
         _cinema?.Dispose();
-        _filmRT?.Dispose();
         _groundFog?.Dispose();
         _rim?.Dispose();
         _distortion?.Dispose();

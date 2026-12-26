@@ -182,6 +182,7 @@ public interface IAudioServices : IWorldBound, IDisposable
     /// <summary>무음에서도 실제 고른 파일에 맞춰 표시하는 대사.</summary>
     string? Subtitle => null;
     void StopDialogue() { }
+    void SetForestOpening(bool playing) { }
     /// <summary>PlayScene 이 액트를 시작할 때만(v0.7 — 방마다가 아님): 그 액트에 쓸 소리·곡을 미리 읽는다.</summary>
     void PreloadStage(StageDef stage);
     /// <summary>PlayScene 프레임 끝: <c>FxSystem.Consume</c> 다음, <c>buffer.Clear</c> 전.</summary>

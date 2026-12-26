@@ -1,0 +1,83 @@
+{
+  "format": 1,
+  "files": [
+    {
+      "path": "own/sound/forest/brush.wav",
+      "samples": 78278,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/crow.wav",
+      "samples": 135387,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/dig.wav",
+      "samples": 180369,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/drop.wav",
+      "samples": 29679,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/leaves.wav",
+      "samples": 105399,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/step1.wav",
+      "samples": 13098,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/step2.wav",
+      "samples": 12436,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/step3.wav",
+      "samples": 11598,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/step4.wav",
+      "samples": 12921,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/step5.wav",
+      "samples": 15170,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/step6.wav",
+      "samples": 17155,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/wind.wav",
+      "samples": 938448,
+      "rate": 44100,
+      "channels": 2
+    },
+    {
+      "path": "own/sound/forest/wood.wav",
+      "samples": 104958,
+      "rate": 44100,
+      "channels": 1
+    }
+  ]
+}

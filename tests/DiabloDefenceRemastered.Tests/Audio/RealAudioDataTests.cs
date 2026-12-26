@@ -128,7 +128,7 @@ public class RealAudioDataTests
             "$.sound_bindings.enemies.blackash", "$.sound_bindings.enemies.rotfeast", "$.sound_bindings.enemies.skeleton_king",
             "$.sound_bindings.hazard_loops.fx_blizzard", "$.sound_bindings.hazard_loops.fx_fire_wall", "$.sound_bindings.hazard_loops.fx_meteor_fire", "$.sound_bindings.hazard_loops.fx_poison_pool",
             "$.sound_bindings.hero.sorcerer",
-            "$.sound_bindings.music.stage_cathedral", "$.sound_bindings.music.stage_forest",
+            "$.sound_bindings.music.stage_cathedral",
             "$.sound_bindings.pickups.elite_chest", "$.sound_bindings.pickups.gem_blue", "$.sound_bindings.pickups.gem_green", "$.sound_bindings.pickups.gem_red",
             "$.sound_bindings.pickups.gold", "$.sound_bindings.pickups.healing_potion",
             "$.sound_bindings.pickups.mana_potion", "$.sound_bindings.pickups.obj_elixir", "$.sound_bindings.pickups.obj_shrine_fascinating", "$.sound_bindings.pickups.obj_tome", "$.sound_bindings.pickups.rejuv_potion",
@@ -198,13 +198,18 @@ public class RealAudioDataTests
                 Assert.All(defs.Sounds.Get(r!.Id).Files, f => Assert.StartsWith(prefix, f));
         }
 
-        // 반복 충돌과 몬스터 동작음, 물약 낙하음에 변주를 준다. 회피 신호의 음높이는 고정한다.
+        // 반복 충돌과 몬스터 동작음, 물약 낙하음, 숲길 기척에 변주를 준다. 회피 신호의 음높이는 고정한다.
         foreach (var s in defs.Sounds.All)
             Assert.Equal(s.Id switch
             {
                 "snd_grave_dig" => .048f,
+                "snd_forest_wood" or "snd_forest_leaves" => .08f,
+                "snd_forest_brush" => .07f,
+                "snd_forest_drop" => .09f,
+                "snd_forest_dig" or "snd_forest_crow" => .05f,
+                "snd_forest_step" => .045f,
                 "snd_swamp_step" or "snd_venom_spray" or "snd_sentry_bolt" or "snd_pilgrim_lash" or "snd_pilgrim_hit" => .05f,
-                "snd_grave_swing" or "snd_potion_land" => .035f,
+                "snd_grave_swing" or "snd_potion_land" or "snd_lid_knock" => .035f,
                 "snd_potion_fall" => .025f,
                 "snd_egg_land" or "snd_egg_hatch" => .12f,
                 "snd_egg_burst" or "snd_larva_spit" => .1f,
@@ -434,7 +439,10 @@ public class RealAudioDataTests
         Assert.Empty(index.Validate());
         var sounds = AudioReach.Sounds(defs, null)
             .Where(s => s.Files.Any(f => f.StartsWith("own/sound/ossuary/", StringComparison.Ordinal))).ToArray();
-        Assert.Equal(24, sounds.Length);   // 순례자의 아이스 볼트가 주인공 것과 같은 파일을 쓴다
+        Assert.Equal(25, sounds.Length);   // 숲길 도입부는 납골당 녹음의 마지막 타격을 한 박자씩 쓴다.
+        var knock = defs.Sounds.Get(defs.SoundBindings.Ui[UiKeys.LidKnock].Id);
+        Assert.Contains(Assert.Single(knock.Files), defs.Sounds.Get(defs.SoundBindings.Ui[UiKeys.CoffinKnock].Id).Files);
+        Assert.Equal(.425f, knock.Start);
         Assert.Equal(61, index.Files.Count);
         Assert.All(sounds.SelectMany(s => s.Files), path => Assert.True(index.TryGet(path, out _), path));
         foreach (var f in index.Files)
@@ -888,7 +896,7 @@ public class RealAudioDataTests
     }
 
     [Fact]
-    public void Effects_IndexCoversActiveOwnEffectsOutsideOssuary()
+    public void Effects_IndexesCoverActiveOwnEffectsOutsideOssuary()
     {
         var defs = RealAudioDefs();
         var root = Path.Combine(RealData.RepoRoot(), "src", "DiabloDefenceRemastered", "OwnAssets", "sound");
@@ -900,7 +908,8 @@ public class RealAudioDataTests
             .Where(path => path.StartsWith("own/sound/", StringComparison.Ordinal)
                 && !path.StartsWith("own/sound/ossuary/", StringComparison.Ordinal));
         Assert.Equal(235, index.Files.Count);
-        Assert.All(paths, path => Assert.True(index.TryGet(path, out _), path));
+        var all = SoundIndex.Merge(index, SoundIndex.Read(Path.Combine(root, "forest", "index.json")));
+        Assert.All(paths, path => Assert.True(all.TryGet(path, out _), path));
         foreach (var f in index.Files)
         {
             Assert.Equal(44100, f.Rate);

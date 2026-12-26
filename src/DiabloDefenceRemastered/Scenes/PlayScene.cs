@@ -126,6 +126,7 @@ public sealed class PlayScene : IScene
     public void Exit()
     {
         _flow.SettingsChanged -= OnSettings;
+        if (_film is not null) _flow.App.Audio?.SetForestOpening(false);
         _flow.App.Audio?.StopWorldAudio();
     }
 
@@ -261,12 +262,16 @@ public sealed class PlayScene : IScene
         if (world.AwaitingChoice != ChoiceKind.None) OpenChoice(world);
     }
 
-    /// <summary>컷신이 도는 동안 판은 명령 없이 흐른다(불빛·바람·낙엽이 이어지게). 아무 키나 누르면 바로 시작한다.</summary>
+    /// <summary>상영 중엔 판에 명령을 보내지 않는다. Space를 1초간 누르면 건너뛴다.</summary>
     private void TickFilm(InputFrame input)
     {
         if (StageStepper.AppTick(World, default) == StageStep.Stepped) Consume(World);
-        _film!.Tick();
-        if (!_film.Done && !(_policy is null && ((input.Pressed & ~UiButtons.Fullscreen) != 0 || input.Typed.Length > 0))) return;
+        var audio = _flow.App.Audio;
+        var cue = _film!.Tick(_policy is null && input.SpaceHeld, input.IsPressed(UiButtons.Blink));
+        if (cue == UiKeys.ForestDig && World.Road is { } road) audio?.PlayAt(cue, road.End);
+        else if (cue is not null) audio?.PlayUi(cue);
+        if (!_film.Done && _renderer?.Film is not null) return;
+        audio?.SetForestOpening(false);
         _film = null;
         if (_renderer is not null) _renderer.Film = null;
     }
@@ -340,6 +345,7 @@ public sealed class PlayScene : IScene
         LoadingScene.Run(_flow, _stack, job, () =>
         {
             AttachAll(World);
+            if (_film is not null) _flow.App.Audio?.SetForestOpening(true);
             StartActAudio();
             _lastPhase = World.Room?.Phase ?? RoomPhase.Enter;
         });
@@ -556,10 +562,25 @@ public sealed class PlayScene : IScene
         if (_renderer is { } drawn && _flow.App.Audio is { } audio)
         {
             foreach (var p in drawn.BlizzardImpacts) audio.PlayAt(Core.Audio.UiKeys.BlizzardImpact, p);
+            if (world.Stage?.Id == Core.Audio.ForestAmbience.Stage && drawn.ForestDrop is { } drop)
+                audio.PlayAt(Core.Audio.UiKeys.ForestDrop, drop);
             foreach (var p in drawn.StormStrikes) audio.PlayAt(Core.Audio.UiKeys.StormStrike, p);   // 먹구름 벼락 천둥(2026-12-06 사용자 "토네이도 번개 칠 때도 천둥소리")
             foreach (var (key, p) in drawn.LampSounds) audio.PlayAt(key, p);   // 촛불 주술진 촛불 붙음·켜짐(2026-12-06 사용자 "촛불 켜질 때·활성화될 때 효과음")
         }
-        if (_flow.Canvas is not { } c || _film is not null) return;
+        if (_flow.Canvas is not { } c) return;
+        if (_film is { } film)
+        {
+            if (_policy is not null || film.Hint <= 0) return;
+            c.Begin(rc);
+            const string label = "Space  길게 눌러 건너뛰기";
+            float width = c.MeasureText(label, Theme.SmallText).X, left = Theme.Width - 24f - width;
+            c.Text(label, new Vector2(left, 501), Theme.SmallText, Theme.Text, film.Hint);
+            c.Fill(new RectF(left, 522, left + width, 523), Theme.Bronze, film.Hint);
+            if (film.Progress > 0)
+                c.Fill(new RectF(left, 521, left + width * film.Progress, 523), Theme.Focus);
+            c.End();
+            return;
+        }
         c.Begin(rc);
         var shopOpen = world.Room?.Shop is { Open: true };
         _hud.Minimap.PlayerFacing = _renderer?.HeroDrawFacing ?? world.Hero.Facing;

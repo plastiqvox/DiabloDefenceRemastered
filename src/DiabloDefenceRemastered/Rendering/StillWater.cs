@@ -45,6 +45,8 @@ public sealed class StillWater : IDisposable
     private readonly List<Pool> _pools = [];
     private RoomSky.WaterSheet? _sheet;
     private float _last = -1f;
+    /// <summary>이번 화면에서 가지의 물방울이 만든 파문. 발걸음 물결은 제외한다.</summary>
+    public Vector2? Drop { get; private set; }
     private readonly XnaVector4[] _a = new XnaVector4[2], _b = new XnaVector4[2], _c = new XnaVector4[2], _d = new XnaVector4[2], _e = new XnaVector4[2], _f = new XnaVector4[2], _g = new XnaVector4[2];
 
     private StillWater(GraphicsDevice device, Effect fx)
@@ -134,6 +136,7 @@ public sealed class StillWater : IDisposable
     public void Draw(SpriteBatch batch, HdrScene hdr, RenderTarget2D world, Matrix toTarget, RoomMesh room, IsoMath iso, Texture2D ground, Texture2D light,
                      ReadOnlySpan<PointLight> lights, float flatHeight, Vector2 camera, Vector2 viewSize, float now)
     {
+        Drop = null;
         if (_sheet is not { } sheet || room.Sky is not { } sky) return;
         if (now < _last - 0.5f)
             foreach (var pool in _pools)
@@ -219,7 +222,9 @@ public sealed class StillWater : IDisposable
         {
             var (u, v) = (StableHash.ToUnit(StableHash.Of(h, t, 1u)), StableHash.ToUnit(StableHash.Of(h, t, 2u)));
             if (_sheet!.DepthAt(p.Cut.X + (int)(u * p.Cut.Width), p.Cut.Y + (int)(v * p.Cut.Height)) < 0.012f) continue;
-            Put(p, new Ring(p.At + new Vector2(u * p.Size.X, v * p.Size.Y), now, 0.34f + 0.30f * StableHash.ToUnit(StableHash.Of(h, 3u))));
+            var at = p.At + new Vector2(u * p.Size.X, v * p.Size.Y);
+            Put(p, new Ring(at, now, 0.34f + 0.30f * StableHash.ToUnit(StableHash.Of(h, 3u))));
+            Drop = at;
             return;
         }
     }

@@ -61,6 +61,7 @@ public sealed class InputFrame
     /// <summary>대상 키(F)를 누르고 있나(2026-11-29 — 짧게 = 잠금·다음, 길게 = 잠금 해제, <c>KeyboardMouseSource</c> 가 가름).</summary>
     public bool TargetHeld { get; set; }
     public bool SprintHeld { get; set; }
+    public bool SpaceHeld { get; set; }
 
     /// <summary>이번 프레임에 새로 친 글자(영문 소문자·숫자·띄어쓰기 — 치트 콘솔용). 한 번만 일어나는 값이라 <see cref="ClearPressed"/> 가 같이 비운다.</summary>
     public string Typed { get; set; } = "";
@@ -80,6 +81,7 @@ public sealed class InputFrame
         Pressed = UiButtons.None;
         SpellsHeld = 0;
         SprintHeld = false;
+        SpaceHeld = false;
         Typed = "";
     }
 }

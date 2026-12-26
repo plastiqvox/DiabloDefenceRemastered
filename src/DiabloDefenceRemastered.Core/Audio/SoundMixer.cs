@@ -186,6 +186,17 @@ public sealed class SoundMixer
 
     public void StopDialogue() => _voices.RemoveAll(static v => v.Dialogue);
 
+    // 다음 장면에 성문 쪽 삽질이나 숲의 기척이 남지 않도록 짧게 잦아들게 한다.
+    internal void StopFieldSounds(ISoundSink? sink)
+    {
+        for (int i = _voices.Count - 1; i >= 0; i--)
+        {
+            if (_voices[i].FieldId == 0) continue;
+            sink?.StopOneShot(_voices[i].FieldId);
+            _voices.RemoveAt(i);
+        }
+    }
+
     private void Consider(in SoundRequest r, long now, RectF view, RectF wide, World? world)
     {
         var def = r.Def;
@@ -194,7 +205,9 @@ public sealed class SoundMixer
 
         // ① 화면 밖. 분류를 덮어쓴 요청(보스 몬스터 소리)은 그 분류 값을 따른다 — 정의 덮어쓰기는 정의 분류일 때만
         var offscreenOk = r.Category is null ? def.Offscreen ?? category?.Offscreen ?? true : category?.Offscreen ?? true;
-        if (!offscreenOk && r.Pos is { } pos && !wide.Contains(pos))
+        bool field = IsFieldSound(def);
+        if (r.Pos is { } pos && ((!offscreenOk && !wide.Contains(pos)) ||
+            (field && world is not null && GroundDistance(pos, world.Hero.Pos) >= def.HearRadius)))
         {
             _droppedOffscreen++;
             return;
@@ -211,19 +224,21 @@ public sealed class SoundMixer
 
         // ③ 자리
         var maxSame = def.MaxInstances ?? _rules.SameSound;
-        int same = 0, deaths = 0, effects = 0;
+        // 바람은 반복 칸에서, 발자국은 평소처럼 따로 센다. 숲의 단발 환경음만 두 자리까지.
+        int same = 0, deaths = 0, effects = 0, fields = 0;
         foreach (var v in _voices)
         {
             if (v.Dialogue) continue;
             effects++;
             if (string.Equals(v.SoundId, def.Id, StringComparison.Ordinal)) same++;
             if (v.Death) deaths++;
+            if (v.FieldId != 0) fields++;
         }
         // 대사에는 별도 한 자리를 보장한다. 이전 대사는 실제 재생 쪽에서도 동시에 중단한다.
         var dialogue = categoryId == SoundRouter.BossVoiceCategory;
         if (dialogue) StopDialogue();
         if (!dialogue && (effects >= _rules.Voices + (def.Alert ? AlertReserve : 0) || same >= maxSame
-            || (r.Limit == SoundLimit.MonsterDeath && deaths >= _rules.MonsterDeath.Voices)))
+            || (field && fields >= 2) || (r.Limit == SoundLimit.MonsterDeath && deaths >= _rules.MonsterDeath.Voices)))
         {
             _droppedCap++;
             return;
@@ -247,28 +262,34 @@ public sealed class SoundMixer
 
         var dry = (category?.Volume ?? 1f) * def.Volume;
         var inRoom = world != null && r.Pos != null;
-        var (gain, pan, tone) = inRoom ? Place(world!, view, r.Pos!.Value, categoryId, def.Alert) : (1f, Pan(r.Pos, view), RoomTone.Dry);
+        var (gain, pan, tone) = inRoom ? Place(world!, view, r.Pos!.Value, categoryId, def) : (1f, Pan(r.Pos, view), RoomTone.Dry);
         var end = now + ticks;
-        _voices.Add(new Voice(def.Id, end, r.Limit == SoundLimit.MonsterDeath, dialogue, r.Fuse));
+        int id = ++_plays;
+        _voices.Add(new Voice(def.Id, end, r.Limit == SoundLimit.MonsterDeath, dialogue, r.Fuse, field ? id : 0));
         _lastById[def.Id] = now;
         if (r.Limit == SoundLimit.MonsterHit) _lastMonsterHit = now;
         if (r.Limit == SoundLimit.MonsterDeath) _lastDeathByGroup[r.Group ?? def.Id] = now;
         _played.Add(new SoundPlay(def, file, categoryId, dry * gain, pan, pitch, now, end, tone, r.Fuse)
         {
-            Id = ++_plays, Pos = r.Pos, Source = r.Source, Dry = dry, Gain = gain, Send = inRoom && !def.Alert ? category?.Send ?? 0f : 0f,
+            Id = id, Pos = r.Pos, Source = r.Source, Dry = dry, Gain = gain, Send = inRoom && !def.Alert && !field ? category?.Send ?? 0f : 0f,
         });
         _playedCount++;
     }
 
     /// <summary>자리에 따른 크기와 좌우. 소리가 난 순간과 따라가는 동안(<see cref="SoundFollow"/>) 같은 식을 쓴다.</summary>
-    internal (float Gain, float Pan, RoomTone Tone) Place(World world, RectF view, Vector2 at, string category, bool alert)
+    internal (float Gain, float Pan, RoomTone Tone) Place(World world, RectF view, Vector2 at, string category, SoundDef def)
     {
         var pan = Pan(at, view);
         if (category is not ("monster" or "monster_hit" or "boss" or "weapon_hit" or "weapon_fire" or "ambient")) return (1f, pan, RoomTone.Dry);
         var listener = world.Hero.Pos;
+        if (IsFieldSound(def))
+        {
+            // 숲에서는 길을 막는 나무를 석벽으로 보지 않는다. 세로로 눌린 화면을 실제 바닥 거리로 돌린다.
+            return (HazardLoops.GainAt(GroundDistance(at, listener), def.HearRadius!.Value) * ForestAmbience.Gain(world), pan, RoomTone.Dry);
+        }
         var distance = Vector2.Distance(listener, at);
         var blocked = distance > 8f && world.Nav != null && !world.Nav.ProjectileLineClear(listener, at);
-        var (gain, tone) = RoomAcoustics.At(distance, blocked, alert);
+        var (gain, tone) = RoomAcoustics.At(distance, blocked, def.Alert);
         return (gain, pan, tone);
     }
 
@@ -299,5 +320,8 @@ public sealed class SoundMixer
 
     private readonly record struct Pending(SoundRequest Request, int Priority, int Sequence);
 
-    private readonly record struct Voice(string SoundId, long EndTick, bool Death, bool Dialogue, EntityId Fuse);
+    private static bool IsFieldSound(SoundDef sound) => sound is { Category: "ambient", Loop: false, HearRadius: > 0f };
+    private static float GroundDistance(Vector2 a, Vector2 b) => new Vector2(a.X - b.X, (a.Y - b.Y) * FacingMath.IsoYScale).Length();
+
+    private readonly record struct Voice(string SoundId, long EndTick, bool Death, bool Dialogue, EntityId Fuse, int FieldId);
 }

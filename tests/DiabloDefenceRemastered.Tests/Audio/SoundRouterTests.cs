@@ -172,8 +172,13 @@ public class SoundRouterTests
         // 같은 액트의 방 이동: 같은 키 → 바꾸지 않음, 로그 없음(액트마다 AUDIO music= 한 줄)
         Assert.False(noHf.TryChange(TestDefs.StageId, out m, out log, out var warn));
         Assert.Equal(((MusicDef?)null, (string?)null, (string?)null), (m, log, warn));
-        Assert.False(noHf.TryChange("stage_none", out _, out _, out warn));
-        Assert.StartsWith("AUDIO music 키 'stage_none'", warn);
+        // 곡을 잇지 않은 스테이지(숲길): 앞 곡을 끄고, 끈 채로 또 부르면 그대로. 다른 곡은 다시 튼다
+        Assert.True(noHf.TryChange("stage_none", out m, out log, out warn));
+        Assert.Equal(((MusicDef?)null, "AUDIO music=none", (string?)null), (m, log, warn));
+        Assert.Null(noHf.Current);
+        Assert.False(noHf.TryChange("stage_none", out _, out log, out _));
+        Assert.Null(log);
+        Assert.True(noHf.TryChange("title", out _, out _, out _));
 
         // 묶음이 없는 곡은 대체 곡 — 이미 그 곡이면 이어 틂
         var bindings = D.SoundBindings with

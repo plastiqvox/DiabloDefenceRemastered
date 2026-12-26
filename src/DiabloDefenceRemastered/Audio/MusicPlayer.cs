@@ -67,7 +67,7 @@ public sealed class MusicPlayer : IDisposable
         if (!_choice.TryChange(key, out var music, out var line, out var warning))
         {
             if (warning is not null) _log.Warn(warning);
-            return;   // 같은 곡 — 이어 틂
+            return;   // 같은 곡 — 이어 틂. 끈 채로 또 부르면 그대로 조용하다
         }
         _log.Info(line!);
         if (_muted) return;
@@ -77,8 +77,9 @@ public sealed class MusicPlayer : IDisposable
         _fading = _current;
         _current = null;
         _fadeStart = now.Value;
-        _pending = music!;
-        StartRead(music!.File);
+        _pending = music;
+        if (music is null) return;   // 음악 없는 스테이지: 옛 곡만 줄여 끈다
+        StartRead(music.File);
         TrimReads(music.File);
     }
 

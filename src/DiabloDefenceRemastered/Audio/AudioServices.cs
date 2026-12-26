@@ -46,6 +46,7 @@ public static class AudioServices
             ReadSoundIndex(assetRoot, AssetFormat.D2SoundIndexPath, log, warnMissing: false),
             ReadSoundIndex(assetRoot, "own/sound/effects.json", log, warnMissing: true),
             ReadSoundIndex(assetRoot, "own/sound/boss_voices.json", log, warnMissing: false),
+            ReadSoundIndex(assetRoot, "own/sound/forest/index.json", log, warnMissing: true),
             ReadSoundIndex(assetRoot, "own/sound/ossuary/index.json", log, warnMissing: false));
         var availability = ReadAvailability(assetRoot, log);
         return new AudioSystem(app.Defs, rules, assetRoot, new SoundIndexDurations(index), availability, app.Options.Seed, muted, log);

@@ -199,6 +199,11 @@
       "crypt_drip": "snd_crypt_drip",
       "torch_low": "snd_torch_low",
       "coffin_knock": "snd_coffin_knock",
+      "forest_lid_knock": "snd_lid_knock",
+      "forest_wind": "snd_forest_wind", "forest_wood": "snd_forest_wood",
+      "forest_leaves": "snd_forest_leaves", "forest_brush": "snd_forest_brush",
+      "forest_crow": "snd_forest_crow", "forest_drop": "snd_forest_drop",
+      "forest_dig": "snd_forest_dig", "forest_step": "snd_forest_step",
       "bone_step": "snd_bone_step",
       "shard_gain": "snd_shard_gain",
       "passive_seal": "snd_passive_seal",
@@ -282,7 +287,7 @@
     "music": {
       "title": "mus_title",
       "stage_cathedral": "mus_cathedral",
-      "stage_forest": "mus_title",
+      // 줄이 없는 스테이지는 음악 없이 간다: stage_forest(숲길)
       "morden_battle": "mus_morden",
       "isella_battle": "mus_isella",
       "arken_arrival": "mus_arken_battle",

@@ -479,8 +479,12 @@ public static class UiKeys
     /// <summary>길목의 덤불이 솟아 막음 · 도로 땅속으로 물러남 · 순례자가 돌아봄.</summary>
     public const string RoadShut = "road_shut", RoadOpened = "road_opened", PilgrimWake = "pilgrim_wake";
     public const string CryptDrip = "crypt_drip";
+    public const string ForestWind = "forest_wind", ForestWood = "forest_wood", ForestLeaves = "forest_leaves";
+    public const string ForestBrush = "forest_brush", ForestCrow = "forest_crow", ForestDrop = "forest_drop";
+    public const string ForestDig = "forest_dig", ForestStep = "forest_step";
     public const string TorchLow = "torch_low";
     public const string CoffinKnock = "coffin_knock";
+    public const string LidKnock = "forest_lid_knock";
     public const string BoneStep = "bone_step";
     public const string ShardGain = "shard_gain";
     public const string PassiveSeal = "passive_seal";
@@ -529,7 +533,8 @@ public static class UiKeys
     public static IReadOnlyList<string> All { get; } =
     [
         MenuMove, MenuSelect, LevelUp, ChestOpen, ElitePack, DoorOpen, RoomClear, PotionDrink,
-        CryptDrip, TorchLow, CoffinKnock, BoneStep, ShardGain, PassiveSeal,
+        CryptDrip, TorchLow, CoffinKnock, LidKnock, BoneStep, ShardGain, PassiveSeal,
+        ForestWind, ForestWood, ForestLeaves, ForestBrush, ForestCrow, ForestDrop, ForestDig, ForestStep,
         StepLight, StepMedium, StepHeavy, StepWater, BreathLight, BreathHard,
         KnifeDraw, WallCrash, RallyCry, BellyRupture, TendrilSever, TendrilHit,
         BurningStep, BurningFuse, GuardBlock, ZombieGrab, GraveFlight, LancePass, DevourHeal, DeathDefiance,
