@@ -136,6 +136,8 @@ public enum CueKind : byte
     RoadShut, RoadOpened,
     /// <summary>비석을 보거나 빌던 순례자가 주인공을 알아챔.</summary>
     PilgrimWake,
+    /// <summary>순례자가 지팡이를 휘두르기 직전 힘을 짜낸다.</summary>
+    PilgrimEffort,
 }
 
 /// <summary>

@@ -79,6 +79,7 @@ public sealed class SoundMixer
 {
     public const int TicksPerSecond = 60;
     public const int AlertReserve = 3;
+    private const int MaxFieldSounds = 2;
 
     // 간격 비교의 부동소수 여유(0.05s = 3틱이 정확히 3틱 뒤에 통과하게)
     private const double IntervalEpsilon = 1e-6;
@@ -93,6 +94,7 @@ public sealed class SoundMixer
     private readonly List<SoundPlay> _played = [];
     private readonly List<Voice> _voices = [];
     private readonly Dictionary<string, long> _lastById = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _lastVariant = new(StringComparer.Ordinal);
     private readonly Dictionary<string, long> _lastDeathByGroup = new(StringComparer.Ordinal);
     private long _lastMonsterHit = long.MinValue;
     private int _sequence, _plays;
@@ -119,6 +121,8 @@ public sealed class SoundMixer
 
     /// <summary>아직 고르지 않은 요청 수(이번 프레임).</summary>
     public int PendingCount => _pending.Count;
+
+    internal bool FieldSoundsFull => _voices.Count(static voice => voice.FieldId != 0) >= MaxFieldSounds;
 
     /// <summary>이번 프레임에 요청을 쌓는다. 고르기는 <see cref="Mix"/>.</summary>
     public void Request(in SoundRequest request)
@@ -168,6 +172,7 @@ public sealed class SoundMixer
     public void ResetCooldowns()
     {
         _lastById.Clear();
+        _lastVariant.Clear();
         _lastDeathByGroup.Clear();
         _lastMonsterHit = long.MinValue;
     }
@@ -187,14 +192,24 @@ public sealed class SoundMixer
     public void StopDialogue() => _voices.RemoveAll(static v => v.Dialogue);
 
     // 다음 장면에 성문 쪽 삽질이나 숲의 기척이 남지 않도록 짧게 잦아들게 한다.
-    internal void StopFieldSounds(ISoundSink? sink)
+    internal void StopFieldSounds(ISoundSink? sink, string? soundId = null)
     {
         for (int i = _voices.Count - 1; i >= 0; i--)
         {
-            if (_voices[i].FieldId == 0) continue;
+            if (_voices[i].FieldId == 0 || (soundId != null && _voices[i].SoundId != soundId)) continue;
             sink?.StopOneShot(_voices[i].FieldId);
             _voices.RemoveAt(i);
         }
+    }
+
+    private string NextVariant(SoundDef def)
+    {
+        int count = def.Files.Count;
+        int next = _lastVariant.TryGetValue(def.Id, out int previous)
+            ? (previous + 1 + _random.Index(count - 1)) % count
+            : _random.Index(count);
+        _lastVariant[def.Id] = next;
+        return def.Files[next];
     }
 
     private void Consider(in SoundRequest r, long now, RectF view, RectF wide, World? world)
@@ -238,7 +253,7 @@ public sealed class SoundMixer
         var dialogue = categoryId == SoundRouter.BossVoiceCategory;
         if (dialogue) StopDialogue();
         if (!dialogue && (effects >= _rules.Voices + (def.Alert ? AlertReserve : 0) || same >= maxSame
-            || (field && fields >= 2) || (r.Limit == SoundLimit.MonsterDeath && deaths >= _rules.MonsterDeath.Voices)))
+            || (field && fields >= MaxFieldSounds) || (r.Limit == SoundLimit.MonsterDeath && deaths >= _rules.MonsterDeath.Voices)))
         {
             _droppedCap++;
             return;
@@ -249,6 +264,7 @@ public sealed class SoundMixer
         {
             0 => "",
             1 => def.Files[0],
+            _ when def.AvoidRepeat => NextVariant(def),
             _ => def.Files[_random.Index(def.Files.Count)],
         };
         var pitch = def.Pitch * (def.PitchJitter > 0f ? 1f + _random.Range(-def.PitchJitter, def.PitchJitter) : 1f);
@@ -321,7 +337,7 @@ public sealed class SoundMixer
     private readonly record struct Pending(SoundRequest Request, int Priority, int Sequence);
 
     private static bool IsFieldSound(SoundDef sound) => sound is { Category: "ambient", Loop: false, HearRadius: > 0f };
-    private static float GroundDistance(Vector2 a, Vector2 b) => new Vector2(a.X - b.X, (a.Y - b.Y) * FacingMath.IsoYScale).Length();
+    internal static float GroundDistance(Vector2 a, Vector2 b) => new Vector2(a.X - b.X, (a.Y - b.Y) * FacingMath.IsoYScale).Length();
 
     private readonly record struct Voice(string SoundId, long EndTick, bool Death, bool Dialogue, EntityId Fuse, int FieldId);
 }

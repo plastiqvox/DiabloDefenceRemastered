@@ -113,7 +113,8 @@ public sealed class Pilgrim(PilgrimParams p) : IAbilityPart, IPositioningPart, I
                 if (now >= 2 * TurnEvery * ctx.Dt) Turn(ctx, ref action, now);
                 break;
             case PilgrimMove.Swing:
-                // 녹음에서 가장 세게 스치는 순간을 판정 시작에 맞춘다. 두 소리 모두 경직으로 취소할 수 있는 구간 뒤에 낸다.
+                // 경직으로 취소되는 구간이 끝나면 먼저 힘을 주고, 지팡이가 가장 세게 스치는 순간을 판정 시작에 맞춘다.
+                if (Passed(PilgrimBody.SwingOn - .38f)) Sound(ctx, CueKind.PilgrimEffort);
                 if (Passed(PilgrimBody.SwingOn - .23f)) Sound(ctx, CueKind.EnemyAttack);
                 Swing(ctx, ref action, before, now);
                 break;

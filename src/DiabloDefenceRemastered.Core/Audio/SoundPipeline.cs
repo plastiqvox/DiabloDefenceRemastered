@@ -125,7 +125,7 @@ public sealed class SoundPipeline
         if (_dialogue.Select(buffer, world) is { } line) _mixer.Request(line);
         _creatures.Update(buffer, world, _router, _mixer);
         // 도입부에는 삽질과 낙엽을 장면에 맞춘다. 바람은 재생을 이어 간다.
-        if (!ForestOpening) _forest.Update(world, _router, _mixer);
+        _forest.Update(world, _router, _mixer, Muted ? null : _sink, ForestOpening);
         _mixer.StopInactiveFuses(world, Muted ? null : _sink);
         Flush(now, world.ViewRect, world);
         UpdateCombatMix(now);

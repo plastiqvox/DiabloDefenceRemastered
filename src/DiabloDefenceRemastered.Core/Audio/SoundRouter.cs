@@ -108,6 +108,7 @@ public sealed class SoundRouter(GameDefs defs)
             case CueKind.RoadShut: sound = Ui(UiKeys.RoadShut); break;
             case CueKind.RoadOpened: sound = Ui(UiKeys.RoadOpened); break;
             case CueKind.PilgrimWake: sound = Ui(UiKeys.PilgrimWake); break;
+            case CueKind.PilgrimEffort: sound = Ui(UiKeys.PilgrimEffort); break;
             case CueKind.WeaponFired:
                 if (cue.Subject is WeaponDef w && b.Weapons.TryGetValue(w.Id, out var wf)) sound = Resolve(wf.Fire);
                 break;
@@ -478,10 +479,11 @@ public static class UiKeys
     public const string JudgmentDraw = "judgment_draw";
     /// <summary>길목의 덤불이 솟아 막음 · 도로 땅속으로 물러남 · 순례자가 돌아봄.</summary>
     public const string RoadShut = "forest_road_shut", RoadOpened = "forest_road_opened", PilgrimWake = "forest_pilgrim_wake";
+    public const string PilgrimEffort = "forest_pilgrim_effort";
     public const string CryptDrip = "crypt_drip";
     public const string ForestWind = "forest_wind", ForestWood = "forest_wood", ForestLeaves = "forest_leaves";
     public const string ForestBrush = "forest_brush", ForestCrow = "forest_crow", ForestDrop = "forest_drop";
-    public const string ForestDig = "forest_dig", ForestStep = "forest_step";
+    public const string ForestDig = "forest_dig", ForestStep = "forest_step", ForestMurmur = "forest_murmur";
     public const string TorchLow = "torch_low";
     public const string CoffinKnock = "coffin_knock";
     public const string LidKnock = "forest_lid_knock";
@@ -535,14 +537,14 @@ public static class UiKeys
     [
         MenuMove, MenuSelect, LevelUp, ChestOpen, ElitePack, DoorOpen, RoomClear, PotionDrink,
         CryptDrip, TorchLow, CoffinKnock, LidKnock, BoneStep, ShardGain, PassiveSeal,
-        ForestWind, ForestWood, ForestLeaves, ForestBrush, ForestCrow, ForestDrop, ForestDig, ForestStep, ForestSummon, ForestDigThree,
+        ForestWind, ForestWood, ForestLeaves, ForestBrush, ForestCrow, ForestDrop, ForestDig, ForestStep, ForestMurmur, ForestSummon, ForestDigThree,
         StepLight, StepMedium, StepHeavy, StepWater, BreathLight, BreathHard,
         KnifeDraw, WallCrash, RallyCry, BellyRupture, TendrilSever, TendrilHit,
         BurningStep, BurningFuse, GuardBlock, ZombieGrab, GraveFlight, LancePass, DevourHeal, DeathDefiance,
         LavaIgnition, WallArc, MorgDoor, SwampRise, SwampStep,
         ArkenShift, TendrilPulse, ArkenEye, VenomSlosh, LarvaSpawn, LarvaCrawl, EggLand, EggHatch, EggHit, EggBurst, GraveChain, BrideWeep, RallyArmor,
         IsellaDraw, IsellaLock, GhoulPounce, GhoulStep, GhoulLeap, GuardBreak, TendrilSweep, TendrilSnap, StaffArc, VeilVanish, VeilReturn, JudgmentDraw,
-        RoadShut, RoadOpened, PilgrimWake,
+        RoadShut, RoadOpened, PilgrimWake, PilgrimEffort,
         ShieldHold, ShieldShatter, Parry, PotionDenied, HealOnEnter, ShopBuy, ShopDenied, ChestDrop, Blink, EnemyShatter, BlizzardImpact, StormStrike, LampCandle, LampLit, LampCursed, PortalClose, PortalRedClose, PortalRedOpen, EquipOther, EquipHead, EquipBody, EquipBodyHeavy, EquipShield, EquipStaff, EquipRing,
     ];
 }

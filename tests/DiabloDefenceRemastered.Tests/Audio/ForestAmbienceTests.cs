@@ -1,6 +1,7 @@
 using DiabloDefenceRemastered.Core.Assets;
 using DiabloDefenceRemastered.Core.Audio;
 using DiabloDefenceRemastered.Core.Modules;
+using DiabloDefenceRemastered.Core.Sim.Autoplay;
 using DiabloDefenceRemastered.Tests.Art;
 using DiabloDefenceRemastered.Tests.Data;
 
@@ -37,7 +38,7 @@ public sealed class ForestAmbienceTests
         Assert.Empty(index.Validate());
         var forest = AudioReach.Sounds(Defs, Defs.Stages.Get(ForestAmbience.Stage))
             .Where(s => s.Files.Any(f => f.StartsWith("own/sound/forest/", StringComparison.Ordinal))).ToArray();
-        Assert.Equal(14, forest.Length);
+        Assert.Equal(18, forest.Length);
         Assert.Equal("snd_forest_wind", Assert.Single(forest, s => s.Loop).Id);
         Assert.Equal(6, Assert.Single(forest, s => s.Id == "snd_forest_step").Files.Count);
         Assert.Equal(index.Files.Select(f => f.Path), AudioReach.Files(forest));
@@ -49,6 +50,200 @@ public sealed class ForestAmbienceTests
             Assert.Equal(item.Channels, wav.Channels);
             Assert.Equal(item.Samples, wav.Samples.Length / wav.Channels);
         }
+    }
+
+    [Theory]
+    [InlineData("pilgrim_staff")]
+    [InlineData("pilgrim_bearer")]
+    [InlineData("pilgrim_lantern")]
+    public void PilgrimHits_UseShortForestImpactsAndLeaveSpaceBetweenBlows(string enemy)
+    {
+        var world = Start();
+        var sink = new Sink();
+        var audio = Audio(sink);
+        audio.Attach();
+        foreach (int tick in new[] { 1, 7, 13, 16 })
+        {
+            world.Tick = tick;
+            world.Presentation.Cue(new CueEvent(tick, CueKind.EnemyHit, world.Hero.Pos, Defs.Enemies.Get(enemy)));
+            audio.Consume(world.Presentation, world, tick);
+            world.Presentation.Clear();
+        }
+        Assert.Equal([1L, 16L], sink.Plays.Select(p => p.StartTick));
+        var hit = sink.Plays[0].Def;
+        Assert.Equal("monster_hit", hit.Category);
+        Assert.Equal(3, hit.Files.Distinct().Count());
+        Assert.All(hit.Files, file => Assert.StartsWith("own/sound/forest/pilgrim_hit", file));
+        Assert.True(sink.Plays[0].EndTick <= sink.Plays[1].StartTick);
+        Assert.Equal(0, audio.Counts.MissingLength);
+    }
+
+    [Theory]
+    [InlineData("pilgrim_staff")]
+    [InlineData("pilgrim_bearer")]
+    [InlineData("pilgrim_lantern")]
+    public void PilgrimVoice_HasSeparateEffortAndDeathClips(string enemy)
+    {
+        var w = WithReaders();
+        var sink = new Sink();
+        var audio = Audio(sink);
+        var reader = w.Road!.Legs[0].Folk.Single(f => f.Def.Enemy.Id == enemy);
+        var def = Defs.Enemies.Get(enemy);
+        var pos = w.Hero.Pos;
+        w.Presentation.Cue(new CueEvent(w.Tick, CueKind.PilgrimEffort, pos, def, reader.Id));
+        audio.Consume(w.Presentation, w, w.Tick);
+        var effort = Assert.Single(sink.Plays);
+        Assert.Equal(reader.Id, effort.Source);
+        Assert.Equal(pos, effort.Pos);
+        Assert.Equal(3, effort.Def.Files.Distinct().Count());
+        Assert.All(effort.Def.Files, f => Assert.StartsWith("own/sound/forest/pilgrim_effort", f));
+
+        var corpse = SoundRouterTests.Corpse(def, w.Tick) with { Pos = pos };
+        Assert.True(audio.Router.TryCorpse(corpse, out var death));
+        Assert.Equal(SoundLimit.MonsterDeath, death.Limit);
+        Assert.Equal(3, death.Def.Files.Distinct().Count());
+        Assert.All(death.Def.Files, f => Assert.StartsWith("own/sound/forest/pilgrim_death", f));
+        Assert.True(audio.Router.TryCorpse(corpse with { Mark = DeathMark.Shatter }, out var ice));
+        Assert.Equal(audio.Router.Ui(UiKeys.EnemyShatter), ice.Def);
+    }
+
+    [Fact]
+    public void PilgrimVoice_InterleavedEffortsAndDeathsDoNotRepeat()
+    {
+        var w = WithReaders();
+        var sink = new Sink();
+        var audio = Audio(sink);
+        var reader = w.Road!.Legs[0].Folk[0];
+        var def = reader.Def.Enemy.Def;
+        string? lastEffort = null, lastDeath = null;
+        for (int i = 0; i < 12; i++)
+        {
+            w.Tick += 3 * World.TicksPerSecond;
+            w.Presentation.Cue(new CueEvent(w.Tick, CueKind.PilgrimEffort, w.Hero.Pos, def, reader.Id));
+            w.Presentation.Corpse(SoundRouterTests.Corpse(def, w.Tick) with { Pos = w.Hero.Pos });
+            audio.Consume(w.Presentation, w, w.Tick);
+            var effort = Assert.Single(sink.Plays, p => p.Def.Id == "snd_pilgrim_effort");
+            var death = Assert.Single(sink.Plays, p => p.Def.Id == "snd_pilgrim_death");
+            Assert.NotEqual(lastEffort, effort.File);
+            Assert.NotEqual(lastDeath, death.File);
+            (lastEffort, lastDeath) = (effort.File, death.File);
+            w.Presentation.Clear();
+            sink.Plays.Clear();
+        }
+    }
+
+    private static World WithReaders()
+    {
+        var w = Start();
+        for (int i = 0; i < 4; i++) w.Simulation!.Step();
+        w.Presentation.Clear();
+        return w;
+    }
+
+    [Fact]
+    public void Murmur_WalkingPastTheStonesHearsAFullLineBeforeCombat()
+    {
+        var w = Start();
+        var policy = new AutoplayPolicy(AutoplayVisit.None);
+        var sink = new Sink();
+        var audio = Audio(sink);
+        audio.Attach();
+        for (int i = 0; i < 1200 && w.Road!.Fighting == null; i++)
+        {
+            StageStepper.AppTick(w, policy.Next(w));
+            audio.Consume(w.Presentation, w, i);
+            w.Presentation.Clear();
+        }
+        Assert.NotNull(w.Road!.Fighting);
+        Assert.Contains(sink.Plays, p => p.Def.Id == "snd_pilgrim_murmur" && p.EndTick < w.Tick);
+    }
+
+    [Fact]
+    public void Murmur_WaitsForAFieldSlotWithoutLosingTheLine()
+    {
+        var w = WithReaders();
+        var sink = new Sink();
+        var audio = Audio(sink);
+        audio.Attach();
+        w.Hero.Pos = w.Road!.Legs[0].Folk[1].At;
+        audio.PlayUiAt(UiKeys.ForestDrop, w.Hero.Pos, w.Tick, w.ViewRect, w);
+        audio.PlayUiAt(UiKeys.ForestDig, w.Hero.Pos, w.Tick, w.ViewRect, w);
+        audio.Consume(w.Presentation, w, w.Tick);
+        Assert.Equal(2, sink.Plays.Count);
+        var free = sink.Plays.Min(p => p.EndTick);
+        while (w.Tick < free + 15) audio.Consume(w.Presentation, w, ++w.Tick);
+        var voice = Assert.Single(sink.Plays, p => p.Def.Id == "snd_pilgrim_murmur");
+        Assert.InRange(voice.StartTick, free, free + 15);
+    }
+
+    [Fact]
+    public void Murmur_NearestReaderSpeaksAloneAndVariesTheLine()
+    {
+        var w = WithReaders();
+        var sink = new Sink();
+        var audio = Audio(sink);
+        audio.Attach();
+        var reader = w.Road!.Legs[0].Folk[1];
+        var at = w.Enemies.Get(reader.Id)!.Pos;
+        audio.Consume(w.Presentation, w, w.Tick);
+        Assert.Empty(sink.Plays);
+        w.Hero.Pos = at;
+        audio.ForestOpening = true;
+        audio.Consume(w.Presentation, w, ++w.Tick);
+        Assert.Empty(sink.Plays);
+        audio.ForestOpening = false;
+        for (int i = 0; i < 12 * World.TicksPerSecond; i++)
+            audio.Consume(w.Presentation, w, ++w.Tick);
+
+        var lines = sink.Plays.Where(p => p.Def.Id == "snd_pilgrim_murmur").ToArray();
+        Assert.Equal(2, lines.Length);
+        Assert.All(lines, p =>
+        {
+            Assert.Equal(reader.Id, p.Source);
+            Assert.Equal(at, p.Pos);
+            Assert.Equal(4, p.Def.Files.Count);
+            Assert.Equal(1f, p.Gain);
+            Assert.NotEqual(p.StartTick + 1, p.EndTick);
+        });
+        Assert.NotEqual(lines[0].File, lines[1].File);
+        Assert.InRange(lines[1].StartTick - lines[0].StartTick, 7 * World.TicksPerSecond, 11 * World.TicksPerSecond);
+    }
+
+    [Fact]
+    public void Murmur_PrayingAndFallenPilgrimsStaySilent()
+    {
+        var w = WithReaders();
+        var sink = new Sink();
+        var audio = Audio(sink);
+        var leg = w.Road!.Legs[1];
+        w.Hero.Pos = leg.Folk.First(f => f.Prays).At;
+        foreach (var folk in leg.Folk.Where(f => !f.Prays)) folk.Fallen = true;
+        audio.Consume(w.Presentation, w, w.Tick);
+        Assert.Empty(sink.Plays);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Murmur_StopsOnlyTheVoiceOnAlarmOrHit(bool alarm)
+    {
+        var w = WithReaders();
+        var sink = new Sink();
+        var audio = Audio(sink);
+        audio.Attach();
+        var leg = w.Road!.Legs[0];
+        var reader = leg.Folk[0];
+        w.Hero.Pos = reader.At;
+        audio.Consume(w.Presentation, w, w.Tick);
+        var voice = Assert.Single(sink.Plays);
+        Assert.Equal("snd_pilgrim_murmur", voice.Def.Id);
+        audio.PlayUiAt(UiKeys.ForestDrop, reader.At, w.Tick, w.ViewRect, w);
+        Assert.Equal(2, sink.Plays.Count);
+        if (alarm) leg.ShutTick = w.Tick;
+        else reader.WakeTick = w.Tick;
+        audio.Consume(w.Presentation, w, ++w.Tick);
+        Assert.Equal([voice.Id], sink.Stopped);
+        Assert.Equal(1, audio.Mixer.ActiveVoices(w.Tick));
     }
 
     [Fact]

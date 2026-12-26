@@ -262,6 +262,7 @@
       "judgment_draw": "snd_judgment_draw",
       // 숲길: 길목이 덤불로 막힐 때·다시 열릴 때, 순례자가 돌아볼 때
       "forest_road_shut": "snd_road_shut", "forest_road_opened": "snd_road_opened", "forest_pilgrim_wake": "snd_pilgrim_wake",
+      "forest_pilgrim_effort": "snd_pilgrim_effort", "forest_murmur": "snd_pilgrim_murmur",
       "step_light": "snd_step_light",
       "step_medium": "snd_step_medium",
       "step_heavy": "snd_step_heavy",

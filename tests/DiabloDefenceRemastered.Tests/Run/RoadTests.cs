@@ -206,9 +206,16 @@ public sealed class RoadTests
             w.Tick++;
             if (attack.Tick(ctx, ref slot, ref e.Action) == ActionStatus.Done) break;
         }
-        var sound = Assert.Single(w.Presentation.Cues.AsSpan().ToArray(), c => c.Source == e.Id);
-        Assert.Equal(kind, sound.Kind);
+        var cues = w.Presentation.Cues.AsSpan().ToArray().Where(c => c.Source == e.Id).ToArray();
+        var sound = Assert.Single(cues, c => c.Kind == kind);
         Assert.InRange((sound.Tick - start) * World.Dt + peak, contact, contact + World.Dt);
+        if (move == PilgrimMove.Swing)
+        {
+            var effort = Assert.Single(cues, c => c.Kind == CueKind.PilgrimEffort);
+            Assert.Equal(9, sound.Tick - effort.Tick);
+            Assert.Equal(2, cues.Length);
+        }
+        else Assert.Single(cues);
     }
 
     [Fact]

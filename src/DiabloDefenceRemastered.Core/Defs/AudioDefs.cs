@@ -14,6 +14,8 @@ public sealed record SoundDef : IDef
     public required string Id { get; init; }
     /// <summary>여럿이면 무작위(게임 쪽 난수 — 시뮬레이션 난수와 따로).</summary>
     public IReadOnlyList<string> Files { get; init; } = [];
+    /// <summary>파일이 여럿이면 직전에 실제로 재생된 파일을 다음 추첨에서 뺀다.</summary>
+    public bool AvoidRepeat { get; init; }
     /// <summary>재생 파일 경로별 한국어 자막. 파일 순서가 바뀌어도 대사와 함께 간다.</summary>
     public IReadOnlyDictionary<string, string>? Subtitles { get; init; }
     public IReadOnlyList<DialogueCaption> Captions { get; init; } = [];

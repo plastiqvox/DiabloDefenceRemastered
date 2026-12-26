@@ -38,6 +38,84 @@
       "channels": 1
     },
     {
+      "path": "own/sound/forest/pilgrim_death1.wav",
+      "samples": 71001,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/pilgrim_death2.wav",
+      "samples": 40660,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/pilgrim_death3.wav",
+      "samples": 94594,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/pilgrim_effort1.wav",
+      "samples": 30208,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/pilgrim_effort2.wav",
+      "samples": 31752,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/pilgrim_effort3.wav",
+      "samples": 40572,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/pilgrim_hit1.wav",
+      "samples": 8378,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/pilgrim_hit2.wav",
+      "samples": 10099,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/pilgrim_hit3.wav",
+      "samples": 9613,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/pilgrim_murmur1.wav",
+      "samples": 72544,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/pilgrim_murmur2.wav",
+      "samples": 86744,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/pilgrim_murmur3.wav",
+      "samples": 93932,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/pilgrim_murmur4.wav",
+      "samples": 55786,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
       "path": "own/sound/forest/pilgrim_swing.wav",
       "samples": 30191,
       "rate": 44100,
