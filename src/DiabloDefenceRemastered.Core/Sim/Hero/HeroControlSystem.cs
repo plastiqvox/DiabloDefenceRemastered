@@ -105,11 +105,20 @@ public sealed class HeroControlSystem : ISimSystem
     {
         if (hero.Anim.Clip != clip || (hero.Anim.Done && loop))
         {
-            // 두 보행 클립의 발 교대 시점이 같다. Shift 전환에서 디딘 발을 유지한다.
-            var keepPhase = clip is ClipKind.Walk or ClipKind.Run && hero.Anim.Clip is ClipKind.Walk or ClipKind.Run;
-            var time = keepPhase ? hero.Anim.Time : 0f;
+            var (from, time) = (hero.Anim.Clip, hero.Anim.Time);
             hero.Anim.Play(clip, loop);
-            hero.Anim.Time = time;
+            if (clip is ClipKind.Walk or ClipKind.Run)
+            {
+                // 두 보행 클립의 발 교대 시점이 같다. Shift 전환에서 디딘 발을 유지한다(한 장의 시간이 서로 달라 장 번호로 옮긴다).
+                // 서 있다가 나서면 앞에 둔 발이 이미 디디고 있는 장부터 걷는다.
+                float Step(ClipKind c) => world.HeroClass?.Sprites is { IsBound: true } art ? art.Def.Clips.Get(c)?.FrameTime ?? art.Def.FrameTime : 0f;
+                hero.Anim.Time = from switch
+                {
+                    ClipKind.Walk or ClipKind.Run => Step(from) > 0f ? time / Step(from) * Step(clip) : time,
+                    ClipKind.Idle => (clip == ClipKind.Run ? Art.HeroBlend.RunFrom : Art.HeroBlend.WalkFrom) * Step(clip),
+                    _ => 0f,
+                };
+            }
         }
         if (world.HeroClass?.Sprites is not { IsBound: true } setRef) return;
         var set = setRef.Def;

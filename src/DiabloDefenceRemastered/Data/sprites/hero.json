@@ -7,7 +7,7 @@
 // 리마스터 적용 항목은 칸 160×192·8방향이고 다섯 동작에 중간 자세를 추가했다. 사망은 갑옷별 맨손 벌(sln·smn·shn)의 die를 공유한다.
 // set_sorcerer(slt 한 벌)는 직업 정의 sprites 그대로 — 시뮬레이션(시전 프레임·걷기 재생)과 소리 연결(hero.<직업>)이 이 묶음을 본다. 동작 시간이 아홉 벌과 같아 그림만 바뀐다.
 // 아래 CL2 경로·칸 크기는 원래 동작의 출처 기록이다. 갑옷별 맨손 사망(die)을 공유한다.
-// 기준 재생 시간은 대기 100ms, 나머지 50ms. 대시는 이동 지속 시간에 맞춘다.
+// 기준 재생 시간은 대기 100ms, 달리기 65ms(그림의 보폭과 나아가는 거리를 맞춘 값), 나머지 50ms. 대시는 이동 지속 시간에 맞춘다.
 // 리마스터 origin = (80,136), body_height = 76 유지. 원본 CL2의 칸 크기는 아래 출처 기록이고 실제 그림은 직접 제작 팩을 쓴다.
 {
   "sprites": [
@@ -75,11 +75,11 @@
   ],
   "sprite_sets": [
     { "id": "set_sorcerer", "base_speed": 95, "base_radius": 14, "body_height": 76,
-      "frame_time": 0.05,                                                                  // 출처: DevilutionX 참고(기본·시전 50ms). 걷기와 달리기는 16프레임 × 50ms
+      "frame_time": 0.05,                                                                  // 출처: DevilutionX 참고(기본·시전 50ms). 걷기는 16프레임 × 50ms, 달리기는 16프레임 × 65ms
       "variants": [""],
       "clips": {
         "idle":           { "sprite": "slt_idle", "frame_time": 0.1 },                     // 출처: DevilutionX 참고(기존 서기 주기 유지) · 대기 한 주기 1.6초
-        "walk":           { "sprite": "slt_walk", "frame_time": 0.05 }, "run": { "sprite": "staff_run", "frame_time": 0.05 },                    // 출처: 원본 확인(걷기 8장에 중간 자세 추가) · 기준 속도에서 두 걸음에 0.8초
+        "walk":           { "sprite": "slt_walk", "frame_time": 0.05 }, "run": { "sprite": "staff_run", "frame_time": 0.065 },                    // 출처: 원본 확인(걷기 8장에 중간 자세 추가) · 기준 속도에서 두 걸음에 0.8초
         "dash": { "sprite": "staff_dash" },
         "cast_fire":      { "sprite": "slt_cast_fire", "phases": { "windup": [1, 4], "charge": [5, 8], "release": 10, "recover": [11, 16] }, "event_frame": 8 },                 // 출처: DevilutionX 참고(마법사 시전 프레임 8)
         "cast_lightning": { "sprite": "slt_cast_lightning", "phases": { "windup": [1, 4], "charge": [5, 8], "release": 10, "recover": [11, 16] }, "event_frame": 8 },            // 출처: DevilutionX 참고(마법사 시전 프레임 8)
@@ -87,47 +87,47 @@
         "die":            { "sprite": "sln_die", "frame_time": 0.05 }, "channel": { "sprite": "staff_channel", "frame_time": 0.05 } } },                  // 출처: DevilutionX 참고(사망 20장 × 2틱 유지) · 사망 2초, 채널 반복 0.6초
     // 겉모습 아홉 벌 — 프레임 시간·시전 프레임은 set_sorcerer 와 같다(출처: DevilutionX 참고, 위). 다르면 시험(Art/HeroLookArtTests)이 떨어진다
     { "id": "set_sorcerer_ln", "base_speed": 95, "base_radius": 14, "body_height": 76, "frame_time": 0.05, "variants": [""],   // 출처: DevilutionX 참고
-      "clips": { "idle": { "sprite": "sln_idle", "frame_time": 0.1 }, "walk": { "sprite": "sln_walk", "frame_time": 0.05 }, "run": { "sprite": "staff_run", "frame_time": 0.05 },   // 출처: DevilutionX 참고
+      "clips": { "idle": { "sprite": "sln_idle", "frame_time": 0.1 }, "walk": { "sprite": "sln_walk", "frame_time": 0.05 }, "run": { "sprite": "staff_run", "frame_time": 0.065 },   // 출처: DevilutionX 참고
         "dash": { "sprite": "staff_dash" },
                  "cast_fire": { "sprite": "sln_cast_fire", "phases": { "windup": [1, 4], "charge": [5, 8], "release": 10, "recover": [11, 16] }, "event_frame": 8 }, "cast_lightning": { "sprite": "sln_cast_lightning", "phases": { "windup": [1, 4], "charge": [5, 8], "release": 10, "recover": [11, 16] }, "event_frame": 8 },   // 출처: DevilutionX 참고
                  "cast_magic": { "sprite": "sln_cast_magic", "phases": { "windup": [1, 4], "charge": [5, 8], "release": 10, "recover": [11, 16] }, "event_frame": 8 }, "die": { "sprite": "sln_die", "frame_time": 0.05 }, "channel": { "sprite": "staff_channel", "frame_time": 0.05 } } },   // 출처: DevilutionX 참고
     { "id": "set_sorcerer_lu", "base_speed": 95, "base_radius": 14, "body_height": 76, "frame_time": 0.05, "variants": [""],   // 출처: DevilutionX 참고
-      "clips": { "idle": { "sprite": "slu_idle", "frame_time": 0.1 }, "walk": { "sprite": "slu_walk", "frame_time": 0.05 }, "run": { "sprite": "staff_run", "frame_time": 0.05 },   // 출처: DevilutionX 참고
+      "clips": { "idle": { "sprite": "slu_idle", "frame_time": 0.1 }, "walk": { "sprite": "slu_walk", "frame_time": 0.05 }, "run": { "sprite": "staff_run", "frame_time": 0.065 },   // 출처: DevilutionX 참고
         "dash": { "sprite": "staff_dash" },
                  "cast_fire": { "sprite": "slu_cast_fire", "phases": { "windup": [1, 4], "charge": [5, 8], "release": 10, "recover": [11, 16] }, "event_frame": 8 }, "cast_lightning": { "sprite": "slu_cast_lightning", "phases": { "windup": [1, 4], "charge": [5, 8], "release": 10, "recover": [11, 16] }, "event_frame": 8 },   // 출처: DevilutionX 참고
                  "cast_magic": { "sprite": "slu_cast_magic", "phases": { "windup": [1, 4], "charge": [5, 8], "release": 10, "recover": [11, 16] }, "event_frame": 8 }, "die": { "sprite": "slu_die", "frame_time": 0.05 }, "channel": { "sprite": "staff_channel", "frame_time": 0.05 } } },   // 출처: DevilutionX 참고
     { "id": "set_sorcerer_lt", "base_speed": 95, "base_radius": 14, "body_height": 76, "frame_time": 0.05, "variants": [""],   // 출처: DevilutionX 참고
-      "clips": { "idle": { "sprite": "slt_idle", "frame_time": 0.1 }, "walk": { "sprite": "slt_walk", "frame_time": 0.05 }, "run": { "sprite": "staff_run", "frame_time": 0.05 },   // 출처: DevilutionX 참고
+      "clips": { "idle": { "sprite": "slt_idle", "frame_time": 0.1 }, "walk": { "sprite": "slt_walk", "frame_time": 0.05 }, "run": { "sprite": "staff_run", "frame_time": 0.065 },   // 출처: DevilutionX 참고
         "dash": { "sprite": "staff_dash" },
                  "cast_fire": { "sprite": "slt_cast_fire", "phases": { "windup": [1, 4], "charge": [5, 8], "release": 10, "recover": [11, 16] }, "event_frame": 8 }, "cast_lightning": { "sprite": "slt_cast_lightning", "phases": { "windup": [1, 4], "charge": [5, 8], "release": 10, "recover": [11, 16] }, "event_frame": 8 },   // 출처: DevilutionX 참고
                  "cast_magic": { "sprite": "slt_cast_magic", "phases": { "windup": [1, 4], "charge": [5, 8], "release": 10, "recover": [11, 16] }, "event_frame": 8 }, "die": { "sprite": "sln_die", "frame_time": 0.05 }, "channel": { "sprite": "staff_channel", "frame_time": 0.05 } } },   // 출처: DevilutionX 참고
     { "id": "set_sorcerer_mn", "base_speed": 95, "base_radius": 14, "body_height": 76, "frame_time": 0.05, "variants": [""],   // 출처: DevilutionX 참고
-      "clips": { "idle": { "sprite": "smn_idle", "frame_time": 0.1 }, "walk": { "sprite": "smn_walk", "frame_time": 0.05 }, "run": { "sprite": "staff_run", "frame_time": 0.05 },   // 출처: DevilutionX 참고
+      "clips": { "idle": { "sprite": "smn_idle", "frame_time": 0.1 }, "walk": { "sprite": "smn_walk", "frame_time": 0.05 }, "run": { "sprite": "staff_run", "frame_time": 0.065 },   // 출처: DevilutionX 참고
         "dash": { "sprite": "staff_dash" },
                  "cast_fire": { "sprite": "smn_cast_fire", "phases": { "windup": [1, 4], "charge": [5, 8], "release": 10, "recover": [11, 16] }, "event_frame": 8 }, "cast_lightning": { "sprite": "smn_cast_lightning", "phases": { "windup": [1, 4], "charge": [5, 8], "release": 10, "recover": [11, 16] }, "event_frame": 8 },   // 출처: DevilutionX 참고
                  "cast_magic": { "sprite": "smn_cast_magic", "phases": { "windup": [1, 4], "charge": [5, 8], "release": 10, "recover": [11, 16] }, "event_frame": 8 }, "die": { "sprite": "smn_die", "frame_time": 0.05 }, "channel": { "sprite": "staff_channel", "frame_time": 0.05 } } },   // 출처: DevilutionX 참고
     { "id": "set_sorcerer_mu", "base_speed": 95, "base_radius": 14, "body_height": 76, "frame_time": 0.05, "variants": [""],   // 출처: DevilutionX 참고
-      "clips": { "idle": { "sprite": "smu_idle", "frame_time": 0.1 }, "walk": { "sprite": "smu_walk", "frame_time": 0.05 }, "run": { "sprite": "staff_run", "frame_time": 0.05 },   // 출처: DevilutionX 참고
+      "clips": { "idle": { "sprite": "smu_idle", "frame_time": 0.1 }, "walk": { "sprite": "smu_walk", "frame_time": 0.05 }, "run": { "sprite": "staff_run", "frame_time": 0.065 },   // 출처: DevilutionX 참고
         "dash": { "sprite": "staff_dash" },
                  "cast_fire": { "sprite": "smu_cast_fire", "phases": { "windup": [1, 4], "charge": [5, 8], "release": 10, "recover": [11, 16] }, "event_frame": 8 }, "cast_lightning": { "sprite": "smu_cast_lightning", "phases": { "windup": [1, 4], "charge": [5, 8], "release": 10, "recover": [11, 16] }, "event_frame": 8 },   // 출처: DevilutionX 참고
                  "cast_magic": { "sprite": "smu_cast_magic", "phases": { "windup": [1, 4], "charge": [5, 8], "release": 10, "recover": [11, 16] }, "event_frame": 8 }, "die": { "sprite": "smu_die", "frame_time": 0.05 }, "channel": { "sprite": "staff_channel", "frame_time": 0.05 } } },   // 출처: DevilutionX 참고
     { "id": "set_sorcerer_mt", "base_speed": 95, "base_radius": 14, "body_height": 76, "frame_time": 0.05, "variants": [""],   // 출처: DevilutionX 참고
-      "clips": { "idle": { "sprite": "smt_idle", "frame_time": 0.1 }, "walk": { "sprite": "smt_walk", "frame_time": 0.05 }, "run": { "sprite": "staff_run", "frame_time": 0.05 },   // 출처: DevilutionX 참고
+      "clips": { "idle": { "sprite": "smt_idle", "frame_time": 0.1 }, "walk": { "sprite": "smt_walk", "frame_time": 0.05 }, "run": { "sprite": "staff_run", "frame_time": 0.065 },   // 출처: DevilutionX 참고
         "dash": { "sprite": "staff_dash" },
                  "cast_fire": { "sprite": "smt_cast_fire", "phases": { "windup": [1, 4], "charge": [5, 8], "release": 10, "recover": [11, 16] }, "event_frame": 8 }, "cast_lightning": { "sprite": "smt_cast_lightning", "phases": { "windup": [1, 4], "charge": [5, 8], "release": 10, "recover": [11, 16] }, "event_frame": 8 },   // 출처: DevilutionX 참고
                  "cast_magic": { "sprite": "smt_cast_magic", "phases": { "windup": [1, 4], "charge": [5, 8], "release": 10, "recover": [11, 16] }, "event_frame": 8 }, "die": { "sprite": "smt_die", "frame_time": 0.05 }, "channel": { "sprite": "staff_channel", "frame_time": 0.05 } } },   // 출처: DevilutionX 참고
     { "id": "set_sorcerer_hn", "base_speed": 95, "base_radius": 14, "body_height": 76, "frame_time": 0.05, "variants": [""],   // 출처: DevilutionX 참고
-      "clips": { "idle": { "sprite": "shn_idle", "frame_time": 0.1 }, "walk": { "sprite": "shn_walk", "frame_time": 0.05 }, "run": { "sprite": "staff_run", "frame_time": 0.05 },   // 출처: DevilutionX 참고
+      "clips": { "idle": { "sprite": "shn_idle", "frame_time": 0.1 }, "walk": { "sprite": "shn_walk", "frame_time": 0.05 }, "run": { "sprite": "staff_run", "frame_time": 0.065 },   // 출처: DevilutionX 참고
         "dash": { "sprite": "staff_dash" },
                  "cast_fire": { "sprite": "shn_cast_fire", "phases": { "windup": [1, 4], "charge": [5, 8], "release": 10, "recover": [11, 16] }, "event_frame": 8 }, "cast_lightning": { "sprite": "shn_cast_lightning", "phases": { "windup": [1, 4], "charge": [5, 8], "release": 10, "recover": [11, 16] }, "event_frame": 8 },   // 출처: DevilutionX 참고
                  "cast_magic": { "sprite": "shn_cast_magic", "phases": { "windup": [1, 4], "charge": [5, 8], "release": 10, "recover": [11, 16] }, "event_frame": 8 }, "die": { "sprite": "shn_die", "frame_time": 0.05 }, "channel": { "sprite": "staff_channel", "frame_time": 0.05 } } },   // 출처: DevilutionX 참고
     { "id": "set_sorcerer_hu", "base_speed": 95, "base_radius": 14, "body_height": 76, "frame_time": 0.05, "variants": [""],   // 출처: DevilutionX 참고
-      "clips": { "idle": { "sprite": "shu_idle", "frame_time": 0.1 }, "walk": { "sprite": "shu_walk", "frame_time": 0.05 }, "run": { "sprite": "staff_run", "frame_time": 0.05 },   // 출처: DevilutionX 참고
+      "clips": { "idle": { "sprite": "shu_idle", "frame_time": 0.1 }, "walk": { "sprite": "shu_walk", "frame_time": 0.05 }, "run": { "sprite": "staff_run", "frame_time": 0.065 },   // 출처: DevilutionX 참고
         "dash": { "sprite": "staff_dash" },
                  "cast_fire": { "sprite": "shu_cast_fire", "phases": { "windup": [1, 4], "charge": [5, 8], "release": 10, "recover": [11, 16] }, "event_frame": 8 }, "cast_lightning": { "sprite": "shu_cast_lightning", "phases": { "windup": [1, 4], "charge": [5, 8], "release": 10, "recover": [11, 16] }, "event_frame": 8 },   // 출처: DevilutionX 참고
                  "cast_magic": { "sprite": "shu_cast_magic", "phases": { "windup": [1, 4], "charge": [5, 8], "release": 10, "recover": [11, 16] }, "event_frame": 8 }, "die": { "sprite": "shu_die", "frame_time": 0.05 }, "channel": { "sprite": "staff_channel", "frame_time": 0.05 } } },   // 출처: DevilutionX 참고
     { "id": "set_sorcerer_ht", "base_speed": 95, "base_radius": 14, "body_height": 76, "frame_time": 0.05, "variants": [""],   // 출처: DevilutionX 참고
-      "clips": { "idle": { "sprite": "sht_idle", "frame_time": 0.1 }, "walk": { "sprite": "sht_walk", "frame_time": 0.05 }, "run": { "sprite": "staff_run", "frame_time": 0.05 },   // 출처: DevilutionX 참고
+      "clips": { "idle": { "sprite": "sht_idle", "frame_time": 0.1 }, "walk": { "sprite": "sht_walk", "frame_time": 0.05 }, "run": { "sprite": "staff_run", "frame_time": 0.065 },   // 출처: DevilutionX 참고
         "dash": { "sprite": "staff_dash" },
                  "cast_fire": { "sprite": "sht_cast_fire", "phases": { "windup": [1, 4], "charge": [5, 8], "release": 10, "recover": [11, 16] }, "event_frame": 8 }, "cast_lightning": { "sprite": "sht_cast_lightning", "phases": { "windup": [1, 4], "charge": [5, 8], "release": 10, "recover": [11, 16] }, "event_frame": 8 },   // 출처: DevilutionX 참고
                  "cast_magic": { "sprite": "sht_cast_magic", "phases": { "windup": [1, 4], "charge": [5, 8], "release": 10, "recover": [11, 16] }, "event_frame": 8 }, "die": { "sprite": "sht_die", "frame_time": 0.05 }, "channel": { "sprite": "staff_channel", "frame_time": 0.05 } } }   // 출처: DevilutionX 참고

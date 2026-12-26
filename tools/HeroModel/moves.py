@@ -7,20 +7,21 @@ import numpy as np
 import body as h
 from body import V,rig,rad,rot,unit,ss,HIP
 C,S,PI=math.cos,math.sin,math.pi
-STEP=dict(run=.05,dash=.3/8,cast=.05,channel=.05,die=.05,action=1/30,response=1/30); FRAMES=dict(run=16,dash=8,cast=16,channel=12,die=40,action=16,response=37)
+BEAT=.065          # 달리기 한 장의 시간(Data/sprites/hero.json 의 run frame_time). 게임은 여기에 '속도 ÷ 95'를 곱해 빨리 돌리므로 한 바퀴에 95×BEAT×장 수만큼 나아간다
+STEP=dict(run=BEAT*h.rig.SPEED/148,dash=.3/8,cast=.05,channel=.05,die=.05,action=1/30,response=1/30); FRAMES=dict(run=16,dash=8,cast=16,channel=12,die=40,action=16,response=37)
 MOTION=dict(run=dict(m=2,wave=1.0,flap=.9,trail=0,sweep=0),dash=dict(m=1,wave=.8,flap=.8,trail=0,sweep=0),cast=dict(m=1,wave=.5,flap=.5,trail=0,sweep=0),channel=dict(m=1,wave=.8,flap=.8,trail=0,sweep=0),
             die=dict(m=1,wave=.25,flap=.25,trail=0,sweep=0),action=dict(m=1,wave=.6,flap=.6,trail=0,sweep=0,steps=False),response=dict(m=1,wave=.6,flap=.6,trail=0,sweep=0,steps=False))
 # 날 선 깃을 함께 켜고 끌 장들(mesh.py)
 GROUPS=dict(die=[range(0,12),range(12,24),range(24,40)],action=[range(0,1),range(1,2),range(2,3),range(3,4),range(4,8),range(8,12),range(12,16)],
             response=[range(0,4),range(4,8),range(8,9),range(9,13),range(13,17),range(17,21)]+[range(21+4*i,25+4*i) for i in range(4)])
-REST=dict(h.STAND,pelvis=(0,0,37.9),butt=(19.7,2.4,.7),lh=(-15.3,4.2,43.0),fr=(9.5,-6.0,0,0,52),fl=(-12,5.5,0,0,-30))
+REST=dict(h.STAND,pelvis=(0,0,37.9),butt=(19.7,2.4,.7),lh=(-15.3,4.2,43.0),fr=(9.5,-6.0,0,0,52),fl=(-12,5.5,0,0,-30),hip=4,chest=-8,roll=2,lean=2)
 def key(t,**k): return rig.key(t,REST,**k)
 def held(t,hand,axis,gr,**k):
     """지팡이를 쥔 손의 자리로 적는 자세"""
     a=unit(V(*axis)); return rig.key(t,REST,butt=tuple(V(*hand)-a*gr),axis=tuple(a),gr=gr,**k)
 
 # ---------- 달리기. 걷기와 같은 위상(왼발이 0 에서 닿는다). 디딘 동안 발은 땅과 같은 빠르기로 물러나고 앞뒤로 뜨는 때가 있다
-STRIDE=148/h.SIZE*STEP['run']*FRAMES['run']; HOLD=.30; FRONT=13.5; PUSH=64
+STRIDE=h.rig.SPEED*BEAT*FRAMES['run']/h.SIZE; HOLD=.33; FRONT=13.5; PUSH=64
 def planted(u): return FRONT-STRIDE*u,-7*(1-float(ss(0,.05,u)))+PUSH*max(0,(u-.07)/(HOLD-.07))**1.5
 _y=lambda u:h.roll_foot(*planted(u))[0]; _z=lambda u:h.roll_foot(*planted(u))[1]; _p=lambda u:planted(u)[1]
 _t=[HOLD,.42,.54,.68,.82,.92,1.0]; (y0,yv),(z0,zv),(p0,pv)=(h.ends(f,HOLD) for f in (_y,_z,_p)); y1,z1=_y(0),_z(0)
@@ -31,9 +32,9 @@ def foot(x,u,yaw):
     else: ay,az,p=(f(u) for f in SWING); toe=max(0,p)*(1-float(ss(HOLD,.40,u)))
     a,b=h.roll_foot(0,p); return (x,ay-a,az-b,p,yaw),toe
 def run(u):
-    w=2*PI*u; fl,tl=foot(-4.6,u,-4); fr,tr=foot(4.8,u+.5,5); beat=C(2*w-1.9); chest=-13*C(w-.35); hand=V(15.5-.6*C(w),18.5+1.6*C(w-.3),48.0-1.1*C(2*w-1.5)); ax=unit(V(-.02,.10+.03*C(w),1))
-    p=held(0,hand,ax,45,pelvis=(-.9*S(w-.35),1.0,33.7-1.45*beat),lh=(-12.6-1.6*C(w-.1),8.5-13.5*C(w-.15),46.0-4.6*C(w-.15)),fl=fl,fr=fr,hip=12*C(w-.1),chest=chest,tip=12,lean=22+1.6*C(2*w-1.0),roll=-1.8*S(w-.35),head=-3+1.4*C(2*w-2.0),look=-.3*chest,curl=.95)
-    p['toe']=(tl,tr); p['list']=3.0*S(w-.25); return p
+    w=2*PI*u; fl,tl=foot(-4.6,u,-4); fr,tr=foot(4.8,u+.5,5); beat=C(2*w-1.9); chest=-20*C(w-.55); hand=V(15.5-.6*C(w),18.5+1.6*C(w-.3),48.0-1.1*C(2*w-1.5)); ax=unit(V(-.02,.10+.03*C(w),1))
+    p=held(0,hand,ax,45,pelvis=(-.9*S(w-.35),1.0,33.7-1.45*beat),lh=(-12.6-1.6*C(w-.1),8.5-13.5*C(w-.15),46.0-4.6*C(w-.15)),fl=fl,fr=fr,hip=16*C(w-.1),chest=chest,tip=14+4.6*C(2*w-.4),lean=24+5.6*C(2*w-1.7),roll=-8.0*S(w-.5),head=-3+1.4*C(2*w-2.0),look=-.3*chest,curl=.95)
+    p['toe']=(tl,tr); p['list']=7.0*S(w-.25); return p
 
 # ---------- 구르기: 웅크려 밀어내고, 몸을 눕혀 낮게 뛰었다가, 앞발로 받아 일어선다. 나아가는 것은 게임이 한다
 DASH=[
@@ -43,8 +44,8 @@ DASH=[
     held(3,(14.0,43,44),(-.05,.60,1),47,pelvis=(0,8,25.5),tip=52,lean=64,chest=-10,head=-12,look=0,lh=(-22,14,40),fl=(-6,37,6.5,-20,-6),fr=(7,-34,9.5,82,12)),
     held(4,(14.6,38,45),(-.04,.42,1),46,pelvis=(0,9,25.5),tip=42,lean=55,chest=-8,head=-9,look=0,lh=(-21,10,39),fl=(-6.5,25,0,0,-6),fr=(7,-29,7,80,12)),
     held(5,(15.6,28,45),(-.02,.18,1),44,pelvis=(0,6,24),tip=28,lean=44,chest=-4,head=-5,look=0,lh=(-19,5,33),fl=(-7,15,0,0,-8),fr=(7.5,-22,0,56,14)),
-    held(6,(16.2,20,50),(-.02,.08,1),48,pelvis=(0,3,30),tip=14,lean=29,chest=0,head=-4,look=0,lh=(-17,4,38),fl=(-8,9,0,0,-12),fr=(8,-14,0,34,22)),
-    held(7,(17.6,11,56),(-.03,.03,1),55,pelvis=(0,1,35.2),tip=5,lean=13,chest=-3,head=-4,look=1,lh=(-16,5,42),fl=(-10,4,0,0,-22),fr=(9,-7,0,12,36)),
+    held(6,(15.7,26.5,45.6),(-.02,.15,1),44.6,pelvis=(0,5.4,24.3),tip=26,lean=42,chest=-3.4,head=-5,look=0,lh=(-18.7,4.8,33.8),fl=(-7.1,14,0,0,-8.6),fr=(7.6,-21,0,53,15)),
+    held(7,(15.8,25.2,46.8),(-.02,.145,1),45.4,pelvis=(0,5.0,26.1),tip=23,lean=38.8,chest=-2.6,head=-4.7,look=0,lh=(-18.3,4.6,34.8),fl=(-7.3,13,0,0,-9.4),fr=(7.7,-19.2,0,48,16.8)),          # 여기서 일어서지 않는다. 다음은 착지(response 9번)이고 일어서는 것은 그 뒤의 동작이 맡는다
 ]
 # ---------- 시전: 왼손을 들어 모으고(다섯~여덟째 장은 되풀이된다) 지팡이를 앞으로 기울여 떨친 뒤 거둔다
 CAST=[
@@ -87,7 +88,7 @@ ACTION=[
     held(15,(15.4,15.0,58.0),(.02,.70,1),50,pelvis=(0,.6,35.4),tip=2,lean=6,chest=-7,head=-3,lh=(-15,11,48),**GUARD),
 ]
 # ---------- 죽음: 휘청이고, 배를 움켜쥔 채 지팡이를 짚고 무너져 무릎을 꿇은 뒤, 지팡이를 쥔 채 앞으로 엎어진다
-FLAT=dict(curl=.75)
+FLAT=dict(curl=.75,hip=0)
 DIE=[
     key(0,pelvis=(0,-1.6,38.0),lean=-7,tip=-2,head=9,chest=4,lh=(-20,8,48),curl=.2),
     held(.12,(17.2,5,58),(-.03,.05,1),57,pelvis=(-.6,-2.4,37.0),lean=-3,head=14,chest=8,lh=(-12,13,50),curl=.4),
@@ -123,7 +124,7 @@ def flinch(side,k):
     return mix(base,hit,k)
 def response(i):
     """이어 주는 자세 37장. 차례는 HeroResponse 와 같다"""
-    down=mix(at('dash',5),at('dash',6),.35); rest=key(0); back=at('cast',11)
+    down=at('dash',7); rest=key(0); back=at('cast',11)
     if i<4: return mix(back,h.walk(.02+.042*i),(.18,.45,.72,.92)[i])
     if i<8: return mix(back,run(.02+.042*(i-4)),(.20,.48,.75,.93)[i-4])
     if i==8: return down

@@ -35,7 +35,9 @@ def pose(name,t):
     w=2*math.pi*t/(rig.STEP[name]*rig.FRAMES[name])
     if name=='idle':
         b=math.sin(w); c=1-math.cos(w)
-        return key(pelvis=(0.25*b,0,38.6-.7*BUILD-0.22*c),lean=1+0.8*b,head=-4+1.0*b,lh=(-12.3-3.0*BUILD,4.2+0.3*b,43.0+0.45*b),chest=-6+0.7*b,butt=(17.9+1.8*BUILD,2.4,.7),fr=(8.9+.6*BUILD,-1.5-4.5*BUILD,0,0,52),fl=(-11.4-.6*BUILD,.5+5.0*BUILD,0,0,-38+8*BUILD))          # 그림에서는 두 발이 나란하지만, 게임에서는 옆에서 봐도 다리가 겹치지 않게 왼발을 조금 내딛는다
+        late=math.sin(w-.7)          # 숨이 골반에서 가슴으로 늦게 올라온다
+        p=key(pelvis=(0.25*b+(1.5+.25*b)*BUILD,-.6*BUILD,38.6-.8*BUILD-0.22*c),hip=7*BUILD,tip=(2.5-1.2*b)*BUILD,roll=(3.6+1.0*late)*BUILD,lean=1+0.8*b+(1.2+1.0*late)*BUILD,head=-4+1.0*b,look=2+2*BUILD,lh=(-12.3-3.0*BUILD,4.2+0.3*b,43.0+0.45*b),chest=-6+0.7*b-(4-.8*late)*BUILD,butt=(17.9+1.8*BUILD,2.4,.7),fr=(8.9+.6*BUILD,-1.5-4.5*BUILD,0,0,52),fl=(-11.4-.6*BUILD,.5+5.0*BUILD,0,0,-38+8*BUILD)); p['list']=-4.2*BUILD; return p          # 여기까지의 BUILD 몫은 그림의 차렷 자세에 없던 것이다. 뒷발에 무게를 싣고 골반과 어깨를 엇갈려 뻣뻣하지 않게 선다.
+        # 그림에서는 두 발이 나란하지만, 게임에서는 옆에서 봐도 다리가 겹치지 않게 왼발을 조금 내딛는다
     return walk(t/(rig.STEP[name]*rig.FRAMES[name]))
 
 # ---------- 걸음. u = 한 바퀴 0~1, 왼발이 0 에서 닿고 오른발이 .5 에서 닿는다.
@@ -80,12 +82,12 @@ def _pole():
     (a0,av),(a1,aw)=ends(A,POLE),ends(A,0); (h0,hv),(h1,hw)=ends(Z,POLE),ends(Z,0); return spline([POLE,.55,.77,1],[a0,a0*.86,a1*.35,a1],av*.4,aw),spline([POLE,.55,.77,1],[h0,h0+3.6,h1+3.2,h1],hv,hw-8)
 POLEUP=_pole()
 def walk(u):
-    w=2*math.pi*u; c=math.cos; s=math.sin; x=HIP-1.1*BUILD; fl,tl=put(-x,u,-8); fr,tr=put(x,u+.5,10); hy,hz,a=pole(u); chest=-10.5*c(w-.3)
+    w=2*math.pi*u; c=math.cos; s=math.sin; x=HIP-1.1*BUILD; fl,tl=put(-x,u,-8); fr,tr=put(x,u+.5,10); hy,hz,a=pole(u); chest=-17*c(w-.5)
     ax=unit(V(-.02+.02*s(w),s(a),c(a))); hand=V(16.6+.6*BUILD,hy,hz)
-    p=key(pelvis=(-1.5*s(w-.35),.4+.5*c(2*w-.6),36.75-1.4*c(2*w-.45)),butt=hand-ax*GRIP,axis=ax,gr=GRIP,
+    p=key(pelvis=(-1.9*s(w-.35),.4+.5*c(2*w-.6),36.75-1.4*c(2*w-.45)),butt=hand-ax*GRIP,axis=ax,gr=GRIP,
           lh=(-11.6-3.0*BUILD+1.6*c(w),1.8-10.0*c(w-.2),42.2-2.1*c(w-.2)+1.0*c(2*w-.4)),fl=fl,fr=fr,
-          hip=10*c(w-.1),chest=chest,tip=4,lean=8.0+1.3*c(2*w-.9),roll=-1.4*s(w-.35),head=-1.5+1.1*c(2*w-1.8),look=-.3*chest,curl=0.8)
-    p['toe']=(tl,tr); p['list']=3.6*s(w-.25); return p
+          hip=14*c(w-.1),chest=chest,tip=5.5+3.4*c(2*w-.3),lean=9.5+4.2*c(2*w-1.6),roll=-7.0*s(w-.5),head=-1.5+1.1*c(2*w-1.8),look=-.3*chest,curl=0.8)
+    p['toe']=(tl,tr); p['list']=6.6*s(w-.25); return p
 rig.pose=pose
 def limb(a,b,hint):
     """a→b 를 아래로 보는 축. y 는 hint 쪽."""
@@ -178,9 +180,13 @@ def at_y(name,pts):
     P=np.array(pts); return P
 
 # ---------- 둥근 띠: 그림의 폭이 곧 굵기
-def ringed(name,ydepth,W,deep=.92,power=2.0,m=26,static=False,tint=1.0,ident=None,lay=0.0,back=.62,show=None,tex=None,cap=0.0,taper=None):
+def ringed(name,ydepth,W,deep=.92,power=2.0,m=26,static=False,tint=1.0,ident=None,lay=0.0,back=.62,show=None,tex=None,cap=0.0,taper=None,wrap=None,fit=None,shade=None,rows=0):
     """ydepth(x,z) = 가운데의 앞뒤, W(s,x,z) = 뼈의 몫."""
-    c,L,w=G[name+'_c'],G[name+'_L'],G[name+'_w']/K; n=len(c); x,z=GX(c[:,0]),GZ(c[:,1]); s=np.linspace(0,1,n)
+    c,L,w=G[name+'_c'],G[name+'_L'],G[name+'_w']/K
+    if rows: i=np.linspace(0,len(c)-1,rows); c,L=[np.stack([np.interp(i,np.arange(len(q)),q[:,k]) for k in (0,1)],1) for q in (c,L)]; w=np.interp(i,np.arange(len(w)),w)
+    n=len(c); x,z=GX(c[:,0]),GZ(c[:,1]); s=np.linspace(0,1,n)
+    if fit: w=fit(s,w)
+    if shade: tint=((tint*shade(s,z))[:,None]*np.ones((1,m+1))).ravel()
     y=ydepth(x,z) if callable(ydepth) else np.interp(s,np.linspace(0,1,len(ydepth)),ydepth)
     L3=np.stack([-L[:,0],0*x,-L[:,1]],1); a=np.linspace(-np.pi,np.pi,m+1)          # 이음매는 등 쪽
     if taper: w=w*np.interp(z,*taper)
@@ -192,8 +198,9 @@ def ringed(name,ydepth,W,deep=.92,power=2.0,m=26,static=False,tint=1.0,ident=Non
     place=lambda c_:skin(c_,P,w_).reshape(-1,3)
     v=np.broadcast_to(s[:,None],(n,m+1))
     if static:
-        uv=np.stack([np.broadcast_to(.5+.5*sn[None]*.985,(n,m+1)),v],-1).reshape(-1,2)
-        add(name,name,quads(n,m+1,False),place,uv,tint=(np.where(cs<0,back,1.0)[None]*np.ones((n,1))*tint).ravel(),ident=ident); return
+        u=.5+.5*sn*.985 if wrap is None else wrap(a); sh=np.where(cs<0,back,1.0) if wrap is None else np.interp(np.abs(a),[1.2,3.1],[1,back])          # wrap: 정면 그림을 옆구리까지 고르게 두른다. 옆에서 볼 때 가장자리 한 줄이 늘어나지 않는다
+        uv=np.stack([np.broadcast_to(u[None],(n,m+1)),v if wrap is None or name!='belt' else .2+.52*v],-1).reshape(-1,2)
+        add(name+('' if wrap is None else 'W'),name,quads(n,m+1,False),place,uv,tint=(sh[None]*np.ones((n,1))*tint).ravel(),ident=ident,show=show); return
     def uvat(c_,p):
         p=p.reshape(n,m+1,3); o=p[:,:-1].mean(1); t=nm(np.gradient(o,axis=0)); l=np.cross(c_['D'],t); k=np.linalg.norm(l,axis=1,keepdims=True); l=l/np.maximum(k,1e-6)
         u=((p-o[:,None])*l[:,None]).sum(-1); r=np.abs(u).max(1,keepdims=True)+1e-6
@@ -220,9 +227,11 @@ two=lambda a,b,p,q:(lambda s,x,z:[(a,1-ss(p,q,s)),(b,ss(p,q,s))])
 def seat():
     """바지의 엉덩이. 외투 자락 밑에서 허리와 허벅지를 잇는다"""
     m=30; a=np.linspace(-np.pi,np.pi,m+1); z=np.linspace(32.5,51.5,14); u=lambda *v:np.interp(z,[32.5,34.5,39,45,51.5],v)[:,None]; fo=1+.035*np.sin(z*1.7)[:,None]+.02*np.sin(4*a+z[:,None]*.6)
-    P=np.stack([np.sin(a)[None]*u(2.0,5.6,8.0,7.0,5.6)*fo,np.cos(a)[None]*u(1.4,3.9,5.3,4.9,4.4)*fo-.5,z[:,None]+0*a[None]],-1); k=ss(40,33,z)[:,None]*.35; sd=np.sin(a)[None]*np.ones((14,1))
+    k=ss(40,33,z)[:,None]*.35; sd=np.sin(a)[None]*np.ones((14,1))
     uv=np.stack([.5+.42*np.sin(a)[None]*np.ones((14,1)),(.60-.38*(z-32.5)/19)[:,None]*np.ones((1,m+1))],-1).reshape(-1,2)
-    add('seat','lleg',quads(14,m+1,False),lambda c:skin(c,P,[('H',1-k*np.ones((1,m+1))),('TR',k*(.5+.5*sd)),('TL',k*(.5-.5*sd))]).reshape(-1,3),uv,tint=(np.interp(z,[33,40,51],[.62,.66,.5])[:,None]*np.ones((1,m+1))).ravel(),ident='legR')
+    for vis,wide_,deep_,y0 in ((lambda c:not mid(c),1.0,1.0,-.5),(mid,.82,.68,1.4)):          # 옆에서는 허리에 맞춰 줄인 옆자락(side 의 lame) 안에 들어가게 작다
+     P=np.stack([np.sin(a)[None]*u(2.0,5.6,8.0,7.0,5.6)*fo*wide_,np.cos(a)[None]*u(1.4,3.9,5.3,4.9,4.4)*fo*deep_+y0,z[:,None]+0*a[None]],-1)
+     add('seat','lleg',quads(14,m+1,False),lambda c,P=P:skin(c,P,[('H',1-k*np.ones((1,m+1))),('TR',k*(.5+.5*sd)),('TL',k*(.5-.5*sd))]).reshape(-1,3),uv,tint=(np.interp(z,[33,40,51],[.62,.66,.5])[:,None]*np.ones((1,m+1))).ravel(),ident='legR',show=vis)
 def body():
     for vis,a,b in ((lambda c:not mid(c),None,None),(mid,'lsleeve','lbracer')):
         for vs,tp,tn in ((lambda c,vis=vis:vis(c) and azim(c)<60,None,1.0),(lambda c,vis=vis:vis(c) and azim(c)>=60,([50,54],[1,.02]),1.0)) if a else ((front,None,1.0),(rear,None,.30)): ringed('sleeveL',along('SL','EL','WL'),two('UL','VL',.62,.95),deep=.95,show=vs,tex=a,cap=.16,taper=tp,tint=tn)          # 뒤에서는 깃 사이로 비쳐도 눈에 띄지 않게 어둡게
@@ -239,13 +248,18 @@ def body():
      pipe('armR'+sf,sl,lambda q,c,high=high:(lambda k:[lp(q['SR'],q['ER'],-.22+k)+q['C'][:,0]*-1.2,lp(q['SR'],q['ER'],max(.12,k)),lp(q['SR'],q['ER'],max(.5,k+.18)),lp(q['SR'],q['ER'],.92)+V(0,0,-.3),lp(q['ER'],q['WR'],.18),lp(q['ER'],q['WR'],.42)])(high(c)),[.6,2.6,3.7,4.3,4.6,4.7,4.6,4.2,3.1],tint=(np.interp(np.linspace(0,1,22),[0,.12,.30],[.12,.42,1])[:,None]*np.ones((1,25))).ravel(),ident='sleeveR',show=lambda c,vis=vis:vis(c) and not(mid(c) and azim(c)<0 and c['motion'] in ('idle','walk')),rough=.03,slim=lambda c:.74 if azim(c)>60 else 1.0)          # 뒤와 오른쪽에서는 소매가 망토에 덮인다
      pipe('cuffarmR'+sf,br,lambda q,c:[lp(q['ER'],q['WR'],.30),lp(q['ER'],q['WR'],.6),lp(q['ER'],q['WR'],.96)],[3.45,3.25,2.9,2.55],ident='bracerR',show=vis,v=(.05,.95))
     ringed('handR',[Q0['butt'][1]]*3,lambda s,x,z:[('grip',1.0)],deep=.95,show=fore); ringed('handR',[Q0['butt'][1]]*3,lambda s,x,z:[('grip',1.0)],deep=.95,show=rear,tex='bhandR')
-    ringed('torso',lambda x,z:np.full(len(z),.1),lambda s,x,z:[('H',1-ss(45,52,z)),('M',ss(45,52,z)*(1-ss(53,60,z))),('C',ss(53,60,z))],deep=[4.6,4.9,4.6,4.9],static=True,m=48)
-    ringed('belt',lambda x,z:np.full(len(z),.1),lambda s,x,z:[('H',1.0)],deep=[5.5,5.6],static=True,m=48,tint=1.0)
+    # 옆에서는 배를 앞판(side 의 front) 쪽으로 조금 옮겨, 걸을 때 앞판과 몸통 사이가 비지 않게 한다. 깊이로 메우면 배가 나와 보이므로 허리는 가슴보다 깊지 않게 둔다
+    for vis,y,dt,db,wt,wb in ((lambda c:not mid(c),[.1,.1],[4.6,4.9,4.6,4.9],[5.5,5.6],None,None),(mid,[.1,.2,.9,1.7,2.0],[4.5,4.7,4.8,4.7,4.8],[5.0,5.1],lambda a:.5+a/np.pi*.44,lambda a:.915+.07*np.sin(a*3))):
+        ringed('torso',y,lambda s,x,z:[('H',1-ss(45,52,z)),('M',ss(45,52,z)*(1-ss(53,60,z))),('C',ss(53,60,z))],deep=dt,static=True,m=48,show=vis,wrap=wt)
+        ringed('belt',y[-1:]*2,lambda s,x,z:[('H',1.0)],deep=db,static=True,m=48,tint=1.0,show=vis,wrap=wb)
+    # 접단은 원화처럼 바지보다 벌어진 띠다. 위아래 가장자리는 도톰하게 말려 빛을 받고, 바지는 그 안으로 좁아 들며 그늘진다. 그래야 바지와 장화가 한 덩어리로 보이지 않는다
+    band=lambda s,w:w.max()*np.interp(s,[0,.05,.12,.25,.85,.94,1],[.80,1.02,1.09,1.05,1.0,1.03,.86]); lit=lambda s,z:np.interp(s,[0,.05,.10,.17,.28,.80,.88,.95,1],[.22,.6,1.5,1.45,1.14,1.05,1.32,1.1,.3])
+    dim=lambda s,z:np.interp(z,[17.5,19,21,24],[.25,.38,.80,1]); under=lambda s,z:np.interp(z,[10.6,13.6],[1.08,.38])
     for t in 'RL':
-        for vis,tx in ((lambda c:not mid(c),None),(mid,'lleg')): ringed('leg'+t,along('J'+t,'K'+t,'A'+t),lambda s,x,z,t=t:[('T'+t,1-ss(27.5,19,z)),('S'+t,ss(27.5,19,z))],deep=.95,show=vis,tex=tx,taper=([17,20,23,27,32,39],[.88,.90,.93,1.0,1.05,1.05]))
+        for vis,tx in ((lambda c:not mid(c),None),(mid,'lleg')): ringed('leg'+t,along('J'+t,'K'+t,'A'+t),lambda s,x,z,t=t:[('T'+t,1-ss(27.5,19,z)),('S'+t,ss(27.5,19,z))],deep=.95,show=vis,tex=tx,taper=([16,18,20,22.5,26,32,39],[.70,.74,.82,.92,1.0,1.05,1.05]),shade=dim)
         for vis,b in ((front,None),(rear,'b'),(mid,'r')):
-            ringed('shaft'+t,along('J'+t,'K'+t,'A'+t),lambda s,x,z,t=t:[('S'+t,1-ss(.6,1,s)*.6),('O'+t,ss(.6,1,s)*.6)],deep=.95,show=vis,tex={None:None,'b':'bshaft'+t,'r':dict(R='rshaft',L='lshaft')[t]}[b])
-            ringed('cuff'+t,along('J'+t,'K'+t,'A'+t),lambda s,x,z,t=t:[('S'+t,1.0)],deep=.98,show=vis,tex={None:None,'b':'bcuff'+t,'r':dict(R='rcuff',L='lcuff')[t]}[b])
+            ringed('shaft'+t,along('J'+t,'K'+t,'A'+t),lambda s,x,z,t=t:[('S'+t,1-ss(.6,1,s)*.6),('O'+t,ss(.6,1,s)*.6)],deep=.95,show=vis,tex={None:None,'b':'bshaft'+t,'r':dict(R='rshaft',L='lshaft')[t]}[b],shade=under)
+            ringed('cuff'+t,along('J'+t,'K'+t,'A'+t),lambda s,x,z,t=t:[('S'+t,1.0)],deep=.98,show=vis,tex={None:None,'b':'bcuff'+t,'r':dict(R='rcuff',L='lcuff')[t]}[b],fit=band,shade=lit,rows=24)
 
 # ---------- 발: 장화 그림의 발목 아래를 발 방향으로 눕혀 부풀린다. 그림에서는 위에서 살짝 내려다본 발이라 바닥 줄이 기울었다. 그만큼 내려 땅에 붙인다
 FOOT=dict(R=dict(toe=(186,1424),heel=(353,1410),yt=5.6,yh=-2.6,cut=1326,half=2.35),L=dict(toe=(758,1466),heel=(640,1424),yt=8.2,yh=-1.8,cut=1352,half=2.5))
@@ -291,7 +305,9 @@ def turned_feet():
                 k_,flip=pick(c)
                 if k_!=im: return np.zeros((p.shape[0],2))
                 # 세로줄마다 화면의 위아래 끝을 그림의 위아래 끝에 맞춘다
-                up=np.cross(c['D'],c['right']); x,y=p@c['right'],-(p@up); x=(x-x.min())/np.ptp(x); ix=np.clip((x*23).round().astype(int),0,23); lo=np.array([y[abs(ix-i)<=1].min() for i in range(24)]); hi=np.array([y[abs(ix-i)<=1].max() for i in range(24)]); g=np.linspace(0,1,24); v=np.clip((y-np.interp(x,g,lo))/np.maximum(np.interp(x,g,hi-lo),.3),0,1); x=1-x if flip else x
+                up=np.cross(c['D'],c['right']); x,y=p@c['right'],-(p@up)
+                if im=='S': g=(P*girth('O'+t)).reshape(-1,3); s_=-1 if flip else 1; x,y=s_*g[:,1],.5*s_*g[:,0]-.97*g[:,2]          # 옆모습은 발에 붙은 그림이다. 뒤꿈치를 들어 발이 서도 그림이 함께 돌아 뭉개지지 않는다. 평평히 디딘 발을 이 카메라로 본 자리다
+                x= (x-x.min())/np.ptp(x); ix=np.clip((x*23).round().astype(int),0,23); lo=np.array([y[abs(ix-i)<=1].min() for i in range(24)]); hi=np.array([y[abs(ix-i)<=1].max() for i in range(24)]); g=np.linspace(0,1,24); v=np.clip((y-np.interp(x,g,lo))/np.maximum(np.interp(x,g,hi-lo),.3),0,1); x=1-x if flip else x
                 X=ar[0]+5+x*(ar[1]-ar[0]-10); t_,b_=[np.interp(X,ar[4],ar[k]) for k in (5,6)]; return np.stack([(X-b[0])/(b[2]-b[0]),(t_+3+v*(b_-t_-7)-b[1])/(b[3]-b[1])],-1)
             add('turn'+t+im,fn,quads(n,m+1,False),place,uvat=uvat,n=n*(m+1),ident='shaft'+t); PARTS[-1].foot=dict(t=t,im=im,P=P*girth('O'+t),ar=ar,box=b,pick=pick)
     return pick
@@ -472,13 +488,21 @@ def shell(s,y,z):
 def side(s):
     sg=1 if s=='R' else -1; p=s.lower(); vis=lambda c:mid(c) and azim(c)*sg>0; near=lambda c:20<azim(c)*sg<160 or sg>0 and abs(azim(c))>175          # 깃은 비스듬한 방향에서도 가까운 쪽 옆구리를 덮는다
     ys=YS[s]; t=np.array([-1,-.5,0,.5,1.])
-    def plate(name,x,W,power=2.2,depth=0.0,poly=None,step=5,move=None):
-        x0,y0,x1,y1=G[name+'_box']; X,Y=np.meshgrid(np.linspace(x0,x1,int((x1-x0)/step)+2),np.linspace(y0,y1,int((y1-y0)/step)+2)); y,z=ys(X),ZS(Y); o=x(y,z) if callable(x) else x+0*y
+    def plate(name,x,W,power=2.2,depth=0.0,poly=None,step=5,move=None,pull=None):
+        x0,y0,x1,y1=G[name+'_box']; X,Y=np.meshgrid(np.linspace(x0,x1,int((x1-x0)/step)+2),np.linspace(y0,y1,int((y1-y0)/step)+2)); y,z=ys(X),ZS(Y); o=x(y,z) if callable(x) else x+0*y; y=pull(y,z) if pull else y
         if depth: d=edge(np.array(TS.POLY[s][name],float),X,Y); r=np.clip(d/max(d.max(),1),0,1); o=o+depth*(1-(1-r)**power)**(1/power)
         P=np.stack([sg*o,y,z],-1); w_=W(y,z) if callable(W) else W; add(name,name,quads(*X.shape,False),(lambda c:move(c,P)) if move else (lambda c:skin(c,P,w_)),np.stack([(X-x0)/(x1-x0),(Y-y0)/(y1-y0)],-1).reshape(-1,2),alpha=True,show=vis)
         PARTS[-1].place=(lambda f:lambda c:f(c).reshape(-1,3))(PARTS[-1].place)
     plate(p+'bust',0.5,lambda y,z:[('F',1-ss(ZS(200),ZS(275),z)),('C',ss(ZS(200),ZS(275),z)*0+ss(-ZS(200),-ZS(275),-z)*0+(1-(1-ss(ZS(200),ZS(275),z))))],depth=5.2)
-    plate(p+'front',lambda y,z:7.4-.02*(y-6)**2,lambda y,z:[('C',ss(53,60,z)),('M',ss(45,52,z)*(1-ss(53,60,z))),('H',(1-ss(45,52,z))*(1-.45*ss(-38,-24,-z))),('T'+s,(1-ss(45,52,z))*.45*ss(-38,-24,-z))])
+    hem=lambda z:.62*ss(-43,-26,-z)          # 자락 밑단은 허벅지를 따라 흔들린다. 골반에만 매달면 허리 아래가 상자처럼 굳어 보인다
+    tuck=(2.3,5.3,.78) if s=='L' else (3.0,5.1,.84)          # 그림의 앞판은 가방과 건너편 자락까지 담아 몸보다 앞으로 나와 있다. 가슴 앞줄에 맞춰 당겨야 배가 나와 보이지 않는다
+    plate(p+'front',lambda y,z:8.0-.02*(y-6)**2,lambda y,z:[('C',ss(53,60,z)),('M',ss(45,52,z)*(1-ss(53,60,z))),('H',(1-ss(45,52,z))*(1-hem(z))),('T'+s,(1-ss(45,52,z))*hem(z))],pull=lambda y,z:y+(tuck[0]+(y-tuck[1])*tuck[2]-y)*(1-.6*ss(54,60,z)))
+    # 옆자락: 가죽 겹판을 앞에서 등까지 이어 둘러 앞판 뒤의 빈자리를 메운다
+    n_=13; z=np.linspace(50.5,31.5,n_); k=(50.5-z)/19; under=np.interp(k,[0,.12,.4,1],[.55,.7,1,.92])[:,None]          # 망토 밑 허리와 등 쪽으로 어두워져야 넓은 한 판으로 보이지 않는다
+    for i,(a0,a1) in enumerate(((2,38),(34,72),(68,108),(104,142),(138,178))):
+        a=np.radians(np.linspace(a0,a1,9)); lift=np.linspace(0,.35,9); P=np.stack([sg*np.sin(a)[None]*((7.3+1.9*k**.7+1.1*np.sin(np.pi*k))[:,None]+lift),2.0+np.cos(a)[None]*((4.1+1.3*k)[:,None]+lift),z[:,None]+0*a[None]],-1)
+        w_=[('H',1-hem(P[...,2])),('T'+s,hem(P[...,2]))]; u=np.linspace(.36,.97,9)[::sg]
+        add(f'{p}lame{i}','tassetR',quads(n_,9,False),lambda c,P=P,w_=w_:skin(c,P,w_).reshape(-1,3),np.stack([np.broadcast_to(u[None],(n_,9)),np.broadcast_to(np.linspace(.01,.99,n_)[:,None],(n_,9))],-1).reshape(-1,2),alpha=True,tint=(under*np.interp(np.degrees(a),[0,55,95,135,180],[.95,.95,.78,.52,.4])[None]).ravel(),show=vis)
     if s=='L':
         plate('lhand',-Q0['WL'][0],[('WL',1.0)],depth=1.4); plate('lbrooch',5.5,[('C',1.0)],depth=.8)
     for k,f in TS.F[s].items():
@@ -492,7 +516,6 @@ def side(s):
             if len(fs): add('f_'+nm_,nm_,fs,lambda c_,P=P:blow(c_,P).reshape(-1,3),np.stack([(X-x0)/(x1-x0),(Y-y0)/(y1-y0)],-1).reshape(-1,2),alpha=True,tint=tn,show=sh)
 body(); seat(); feet(); turned_feet(); skirts(); gear(); head(); cowl(); feathers(); drape(); feathers_b()
 for p in PARTS:
-    if '_' in p.name[2:] and p.name[:3]=='tas': continue          # 돌려 건 옆자락은 옆에서도 보인다
     if p.name[:3] in ('tas','tai','tab','shr','pou','boo','loo','buc','but','bro','han','hoo','mas','sca','thr','und') and p.name[:5]!='handR' or p.name[:2]=='f_': p.show=(lambda f:lambda c:not mid(c) and (f is None or f(c)))(p.show)
 side('R'); side('L')
 for p in PARTS:
@@ -503,6 +526,9 @@ def solve(name,t):
     p=pose(name,t); q=rig.solve(p); v=dict(zip(rig.SCALARS,p['s'])); q['toeL'],q['toeR']=p.get('toe',(0,0))
     # 골반은 넓히고, 걸을 때는 들린 발 쪽으로 조금 처진다. 다리는 그 자리에서 다시 푼다
     H=q['H']=rot(v['hip'],v['tip'],v['roll']*.35+p.get('list',0))
+    # 허리는 골반과 가슴의 가운데로 휜다. 골반이 처지면 허리뼈의 밑동도 함께 기울고, 가슴은 그 위에서 반대로 선다
+    M=q['M']=rot((v['hip']+v['chest'])/2,v['tip']*.45+v['lean']*.42,(v['roll']*1.35+p.get('list',0))*.5); old=q['mid']; q['waist']=q['P']+H@V(0,.2,5); q['mid']=q['waist']+M@V(0,0,9.5)
+    for k in ('top','skull','SR','SL','ER','EL'): q[k]=q[k]+q['mid']-old
     for k,s,f in (('R',1,p['fr']),('L',-1,p['fl'])):
         R,o=q['foot'+k]; J=q['P']+H@V(HIP*s,0,-.5); A=o-(q['A'+k]-(q['A'+k]))+R@V(0,0,ANKLE)
         T_=rot(f[4],f[3]); piv=V(0,BALL,0) if f[3]>0 else V(0,-2.5,0); flat=f[:3]+rot(f[4])@piv; A=flat+T_@(V(0,0,ANKLE)-piv); o=flat-T_@piv

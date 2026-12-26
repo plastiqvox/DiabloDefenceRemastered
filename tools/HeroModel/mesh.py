@@ -63,6 +63,7 @@ def image(tex,alpha):
         s=np.zeros_like(c); n=np.zeros(ok.shape)
         for dy,dx in ((0,1),(0,-1),(1,0),(-1,0)): m=np.roll(ok,(dy,dx),(0,1)); s+=np.roll(c,(dy,dx),(0,1))*m[...,None]; n+=m
         fill=~ok&(n>0); c[fill]=s[fill]/n[fill][:,None]; ok=ok|fill
+    if tex in ('lleg','legL','legR'): c=c*np.array([.82,.90,.88])          # 바지는 장화보다 푸른 기가 도는 천이다. 작게 그려도 둘이 갈려 보이게 조금 더 벌린다
     if tex=='staff':          # 수정의 속빛: 원화에서 갈라진 틈이 빛나는 자리를 가운데로 번진다. 작게 그려도 빛나는 돌로 보이게 한다
         y,x=np.mgrid[:H2,:W2].astype(float); v=(c[...,2]>c[...,1]*1.4)&(y<106); q=v.astype(float)
         for _ in range(4): q=(q+np.roll(q,1,0)+np.roll(q,-1,0)+np.roll(q,1,1)+np.roll(q,-1,1))/5
@@ -208,7 +209,7 @@ for x in parts:
         for a,s in T: arr(a,'<f4'); w('f',s)
     if x['kind']=='pole': z=p.pole; w('2i',x['rows'],x['cols']); arr(np.stack([z['al'],z['off'],z['w']],1)[x['ri']],'<f4'); arr(z['t'][x['ci']],'<f4')
     if x['kind']=='foot':
-        z=p.foot; w('B','RL'.index(z['t'])); arr(z['P'].reshape(-1,3),'<f4'); ar,bx=z['ar'],z['box']; s=np.linspace(0,1,64); X_=ar[0]+5+s*(ar[1]-ar[0]-10); t_,b_=[np.interp(X_,ar[4],ar[j]) for j in (5,6)]
+        z=p.foot; w('B','RL'.index(z['t'])|(2 if z['im']=='S' else 0)); arr(z['P'].reshape(-1,3),'<f4'); ar,bx=z['ar'],z['box']; s=np.linspace(0,1,64); X_=ar[0]+5+s*(ar[1]-ar[0]-10); t_,b_=[np.interp(X_,ar[4],ar[j]) for j in (5,6)]
         top=place_uv(np.stack([(X_-bx[0])/(bx[2]-bx[0]),(t_+3-bx[1])/(bx[3]-bx[1])],1),x['img']); low=place_uv(np.stack([(X_-bx[0])/(bx[2]-bx[0]),(b_-4-bx[1])/(bx[3]-bx[1])],1),x['img']); arr(np.stack([top[:,0],top[:,1],low[:,1]],1),'<f4')
     if x['cape']:
         P,a,seed,N=x['cape']; P=np.asarray(P).reshape(-1,3)[k]; Wd=h.wide(P); d2=((Wd[:,None]-RG[None])**2*np.array([1,.55,1])).sum(-1); i=np.argsort(d2,1)[:,:NEAR]; d=np.take_along_axis(d2,i,1); q=np.exp(-(d-d[:,:1])/14); q/=q.sum(1,keepdims=True)

@@ -456,7 +456,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _ringTex = prim.Ring;
         _larva?.Prepare(device, batch, f, Fx, _alphaInterp, s);
         if (_liveHero is { } body && HeroFrame(world) is { } posed)
-            body.Prepare(device, batch, posed.Sprite.Action, posed.Dir, posed.Frame, Vector2.Lerp(world.Hero.PrevPos, world.Hero.Pos, _alphaInterp), (f.StageTick + _alphaInterp) * World.Dt, s);
+            body.Prepare(device, batch, posed.Sprite.Action, posed.Dir, posed.Frame, Vector2.Lerp(world.Hero.PrevPos, world.Hero.Pos, _alphaInterp), (f.StageTick + _alphaInterp) * World.Dt, s, posed.Hit);
 
         // ── 0~5층 ───────────────────────────────────────────────
         device.SetRenderTarget(_worldRT);
@@ -1053,18 +1053,31 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private Vector2 _castFacing = new(0f, 1f);
 
     // 광원과 본체가 같은 칸을 읽어야 지팡이 보석과 주문 시작점이 분리되지 않는다.
-    private (SpriteDef Sprite, SpriteHandle Handle, int Dir, int Frame, Vector2 Facing, float Alpha)? HeroFrame(World w)
+    private (SpriteDef Sprite, SpriteHandle Handle, int Dir, int Frame, Vector2 Facing, float Alpha, int Hit)? HeroFrame(World w)
     {
         if (_heroSet is not { } set || HeroPose(w, set) is not { } pose) return null;
+        int hit = 0;
         if (_emerge is null && set.Clips.Dash?.Sprite.Id == "staff_dash")
         {
             float tick = w.Tick + _alphaInterp;
-            var response = HeroResponse.Sample(w.Hero, tick, _castFacing);
-            var action = HeroAction.Sample(w.Hero, pose.Clip, pose.Frame, pose.Facing, tick, response);
+            HeroResponse? response, action;
+            if (_liveHero is not null)
+            {
+                // 3D 몸은 자세를 이어 가므로 사이 그림 대신 걸음의 시계를 그대로 보인다
+                var chosen = HeroBlend.Choose(w.Hero, pose.Clip, pose.Frame, pose.Facing, tick, _castFacing);
+                response = chosen.Action ? null : chosen.Extra;
+                action = chosen.Action ? chosen.Extra : null;
+                (pose.Facing, hit) = (chosen.Facing, chosen.Hit);
+            }
+            else
+            {
+                response = HeroResponse.Sample(w.Hero, tick, _castFacing);
+                action = HeroAction.Sample(w.Hero, pose.Clip, pose.Frame, pose.Facing, tick, response);
+            }
             if ((action ?? response) is { } pick
                 && w.Defs.Sprites.TryGet(action.HasValue ? HeroAction.Sprite : HeroResponse.Sprite, out var extra)
                 && Art.TryGetSprite(extra, "", out var sheet))
-                return (extra, sheet, FacingMath.ToColumn(pick.Facing, extra.Directions), pick.Frame, pick.Facing, pose.Alpha);
+                return (extra, sheet, FacingMath.ToColumn(pick.Facing, extra.Directions), pick.Frame, pick.Facing, pose.Alpha, hit);
         }
 
         var c = set.Clips.Get(pose.Clip) ?? set.Clips.Idle ?? set.Clips.Walk;
@@ -1072,7 +1085,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         var sprite = c.Sprite.Def;
         var frame = pose.Frame >= 1 ? Math.Min(pose.Frame, sprite.Frames) : pose.Anim.Frame(c.FrameTime ?? set.FrameTime, sprite.Frames) + 1;
         var dir = sprite.Directions > 1 ? FacingMath.ToColumn(pose.Facing, sprite.Directions) : 0;
-        return (sprite, handle, dir, frame, pose.Facing, pose.Alpha);
+        return (sprite, handle, dir, frame, pose.Facing, pose.Alpha, hit);
     }
 
     private Vector2? HeroTip(World w, Vector2 heroDraw)

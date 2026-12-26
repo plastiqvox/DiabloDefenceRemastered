@@ -1,4 +1,5 @@
 using System.Text.Json;
+using DiabloDefenceRemastered.Core.Art;
 using DiabloDefenceRemastered.Core.Sim.Heroes;
 using DiabloDefenceRemastered.Core.Sim.Progression;
 using DiabloDefenceRemastered.Tests.Combat;
@@ -130,6 +131,9 @@ public class HeroTests
         Assert.True(w.RunStats.DamageByWeapon[0] >= 50 * 20f);
     }
 
+    /// <summary>걷기 한 장의 시간. 서 있다가 나서면 첫 장이 아니라 앞발이 이미 디디고 있는 장(<see cref="HeroBlend.WalkFrom"/>)부터 걷는다.</summary>
+    private static float StepTime(TestWorld t) => t.World.HeroClass!.Sprites.Def is var set ? set.Clips.Walk!.FrameTime ?? set.FrameTime : 0f;
+
     [Theory]
     [InlineData(1f, 0f)]
     [InlineData(-1f, 0f)]
@@ -154,7 +158,7 @@ public class HeroTests
         var expectedRate = t.Hero.MoveSpeed / t.World.HeroClass!.Sprites.Def.BaseSpeed;
         Assert.Equal(ClipKind.Walk, t.Hero.Anim.Clip);
         Assert.Equal(expectedRate, t.Hero.Anim.Rate, 5);
-        Assert.Equal(World.Dt * expectedRate, t.Hero.Anim.Time, 5);
+        Assert.Equal(HeroBlend.WalkFrom * StepTime(t) + World.Dt * expectedRate, t.Hero.Anim.Time, 5);
         Assert.Equal(direction.X, t.Hero.Intent.Dir.X, 5);
         Assert.Equal(direction.Y, t.Hero.Intent.Dir.Y, 5);
         Assert.Equal(1f, t.Hero.Intent.SpeedMul, 5);
@@ -208,7 +212,7 @@ public class HeroTests
         var walk = set.Clips.Walk!;
         var length = walk.Sprite.Def.Frames * (walk.FrameTime ?? set.FrameTime);
         var seconds = 48 * World.Dt;
-        var expectedPhase = seconds * t.Hero.MoveSpeed / set.BaseSpeed % length;
+        var expectedPhase = (HeroBlend.WalkFrom * StepTime(t) + seconds * t.Hero.MoveSpeed / set.BaseSpeed) % length;
         Assert.Equal(95f * seconds, distance, 2);
         Assert.Equal(95f, t.Hero.Vel.Length(), 4);
         Assert.Equal(expectedPhase, t.Hero.Anim.Time, 4);
@@ -237,7 +241,7 @@ public class HeroTests
         CombatKit.ClearWeapons(t.World);
         foreach (var direction in new[] { Vector2.UnitX, Vector2.UnitY, Vector2.Normalize(new Vector2(-1f, -1f)) })
         {
-            var before = t.Hero.Anim.Clip == ClipKind.Walk ? t.Hero.Anim.Time : 0f;
+            var before = t.Hero.Anim.Clip == ClipKind.Walk ? t.Hero.Anim.Time : HeroBlend.WalkFrom * StepTime(t);
             t.World.Command = new PlayerCommand(direction);
             t.Step();
             var expectedRate = t.Hero.MoveSpeed / t.World.HeroClass!.Sprites.Def.BaseSpeed;

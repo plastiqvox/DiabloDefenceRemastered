@@ -10,7 +10,8 @@ namespace DiabloDefenceRemastered.Rendering;
 
 /// <summary>
 /// 실시간 3D 주인공. 보이는 방향(여덟)과 장은 스프라이트와 똑같이 끊고, 망토와 자락만 그 사이에도 쉬지 않고 물리로 푼다(<see cref="CapeCloth"/>).
-/// 칸 하나에 그려 스프라이트의 칸을 대신하므로 그림자·빛·테두리·가림은 스프라이트 때와 같다. 장이나 방향이 바뀔 때만 다시 그린다.
+/// 다른 동작으로 넘어갈 때만은 장을 갈아끼우지 않고 지금 자세에서 이어 간다(<see cref="HeroBlend"/>).
+/// 칸 하나에 그려 스프라이트의 칸을 대신하므로 그림자·빛·테두리·가림은 스프라이트 때와 같다. 장이나 방향이 바뀔 때, 자세를 이어 가는 동안, 그리고 망토가 끊겨 보이지 않게 <see cref="Beat"/>마다 다시 그린다.
 /// 메시(<see cref="HeroMesh"/>)가 없거나 메시에 없는 동작이면 스프라이트로 그린다.
 /// </summary>
 internal sealed class LiveHero : IDisposable
@@ -20,7 +21,9 @@ internal sealed class LiveHero : IDisposable
     private const int Width = 160, Height = 192, FootX = 80, FootY = 136;   // 칸(월드 px) — 스프라이트와 같다
     private const int Fine = 8;                                            // 월드 px 하나에 그리는 화소
     private const float Turn = 11f;                                        // 망토가 걸린 몸이 도는 빠르기
-    private const float Cross = .12f, Quick = .05f;                        // 다른 동작으로, 차례가 없는 자세끼리 넘어가는 시간(초)
+    private const float Skip = .05f;                                       // 같은 동작에서 장을 건너뛸 때 이어 가는 시간(초)
+    private const float Beat = .05f;                                       // 같은 장이라도 망토를 다시 그리는 간격(초). 걷기 한 장과 같다
+    private const float Struck = 45f;                                      // 맞은 상체가 젖혀지고 돌아오는 빠르기
     private const float AirDrag = .52f, TopWind = 240f;                    // 나아가는 빠르기 가운데 맞바람이 되는 몫. 더 크면 걷기만 해도 망토가 날개처럼 뜬다
     private const float Spring = 5.5f, Damp = 2f * .45f * Spring;          // 허리에서 늘어진 자락이 돌아오는 빠르기와 가라앉는 빠르기
     private const float Trail = .08f, MostTrail = 8f, MostSway = 9f;       // 맞바람에 뒤로 밀리는 몫과 그 끝, 출렁임의 끝
@@ -55,7 +58,11 @@ internal sealed class LiveHero : IDisposable
     private CapeBody _was = new(), _now = new();
     private readonly CapeBody _held = new(), _aim = new();
     private int _cell = -1, _drawnCell = -1, _drawnDir = -1, _scale;
-    private float _since, _mix, _yaw, _owed, _phase;
+    private float _since, _mix, _over = Skip, _yaw, _owed, _phase;
+    private int _hit = -1;                                                 // 상체에 겹친 맞은 자세의 장
+    private float _struck;
+    private bool _moving;                                                  // 지난번에 그린 뒤로 자세가 움직였나
+    private double _drawnAt;
     private Vector2 _pos, _speed;
     private Vector3 _sway, _swaySpeed, _waist, _waistSpeed;
     private double _last = double.NaN;
@@ -95,7 +102,8 @@ internal sealed class LiveHero : IDisposable
     /// <param name="frame">보일 장(1부터).</param>
     /// <param name="at">발 자리(월드 px).</param>
     /// <param name="now">판의 시각(초).</param>
-    public void Prepare(GraphicsDevice device, SpriteBatch batch, string? action, int dir, int frame, Vector2 at, double now, int scale)
+    /// <param name="hit">움직이다 맞았을 때 상체에만 겹칠 <see cref="HeroResponse"/>의 장. 없으면 0.</param>
+    public void Prepare(GraphicsDevice device, SpriteBatch batch, string? action, int dir, int frame, Vector2 at, double now, int scale, int hit = 0)
     {
         Shown = false;
         if (_mesh.Find(action) is not { } motion) { _cell = -1; return; }
@@ -104,9 +112,31 @@ internal sealed class LiveHero : IDisposable
         bool fresh = _cell < 0 || !(dt is >= -.25f and < .5f);
         dt = fresh ? 0f : Math.Clamp(dt, 0f, .1f);
         _last = now;
-        Move(motion, cell, dir, at, dt, fresh, (float)(now % 600d));
-        if (_drawnCell != cell || _drawnDir != dir || _scale != scale || fresh || _sheet is null) Draw(device, batch, cell, dir, scale);
+        Move(motion, cell, frame, dir, at, dt, fresh, (float)(now % 600d));
+        Hit(hit, dir, dt, fresh);
+        _moving |= _mix > 0f || _struck > 0f;
+        _mesh.Follow(cell, 1f - Ease(_mix), _hit, _struck);
+        if (_drawnCell != cell || _drawnDir != dir || _scale != scale || fresh || _moving || now - _drawnAt is < 0d or >= Beat - .001f || _sheet is null)
+        {
+            Draw(device, batch, cell, dir, scale);
+            (_drawnAt, _moving) = (now, _mix > 0f || _struck > 0f);
+        }
         Shown = true;
+    }
+
+    /// <summary>상체에 겹친 맞은 자세. 갑자기 젖혀지거나 돌아오지 않게 따라간다.</summary>
+    private void Hit(int frame, int dir, float dt, bool fresh)
+    {
+        if (fresh) (_hit, _struck) = (-1, 0f);
+        float goal = 0f;
+        if (frame >= HeroResponse.Recoil && _mesh.Find(Response) is { } motion)
+        {
+            int body = HeroResponse.OnBody(frame, dir) - HeroResponse.Recoil;
+            _hit = motion.First + HeroResponse.Recoil + body / HeroResponse.Steps * HeroResponse.Steps;     // 가장 크게 젖힌 둘째 장(1부터 센 번호라 하나를 빼고 하나를 더한다)
+            goal = HeroBlend.HitShare(frame);
+        }
+        _struck += (goal - _struck) * (1f - MathF.Exp(-Struck * dt));
+        if (goal == 0f && _struck < .01f) _struck = 0f;
     }
 
     public bool Shown { get; private set; }
@@ -130,7 +160,8 @@ internal sealed class LiveHero : IDisposable
     public Vector2? Tip(string? action, int dir, int frame)
     {
         if (_mesh.Find(action) is not { } motion) return null;
-        var at = _mesh.ToScreen(_mesh.Gem(Cell(motion, dir, frame)), dir);
+        int cell = Cell(motion, dir, frame);
+        var at = _mesh.ToScreen(Shown && cell == _cell ? _mesh.LiveGem : _mesh.Gem(cell), dir);
         return new Vector2(at.X, -at.Y);
     }
 
@@ -139,7 +170,7 @@ internal sealed class LiveHero : IDisposable
     private static float Ease(float x) { x = Math.Clamp(x, 0f, 1f); return x * x * (3f - 2f * x); }
     private static Vector3 Limit(Vector3 v, float most) => v.Length() is var n && n > most ? v * (most / n) : v;
 
-    private void Move(HeroMesh.Motion motion, int cell, int dir, Vector2 at, float dt, bool fresh, float clock)
+    private void Move(HeroMesh.Motion motion, int cell, int frame, int dir, Vector2 at, float dt, bool fresh, float clock)
     {
         bool posed = motion.Step <= 0f;      // 차례가 없는 자세 모음. 다음 장을 미리 알 수 없어 바뀔 때마다 이어 간다
         if (fresh)
@@ -153,11 +184,14 @@ internal sealed class LiveHero : IDisposable
         }
         else if (cell != _cell)
         {
-            if (posed || cell < motion.First || _cell < motion.First || _cell >= motion.First + motion.Frames)
+            // 다른 동작으로 넘어가거나 장을 건너뛰면 지금 자세에서 이어 간다
+            bool other = posed || _cell < motion.First || _cell >= motion.First + motion.Frames;
+            int step = cell - _cell;
+            if (other || step != 1 && !(motion.Loop && step == 1 - motion.Frames))
             {
-                // 다른 동작으로 넘어가면 지금 자세에서 잠깐 이어 간다
                 _held.Blend(_now, _now, 0f);
-                _mix = 1f;
+                _mesh.Hold();
+                (_mix, _over) = (1f, other ? HeroBlend.Time(motion.Name, frame) : Skip);
             }
             _cell = cell;
             _since = 0f;
@@ -176,7 +210,7 @@ internal sealed class LiveHero : IDisposable
         {
             _owed -= CapeCloth.Dt;
             _since += CapeCloth.Dt;
-            _mix = MathF.Max(0f, _mix - CapeCloth.Dt / (posed ? Quick : Cross));
+            _mix = MathF.Max(0f, _mix - CapeCloth.Dt / _over);
             int next = _cell - motion.First + 1;
             next = posed ? _cell : motion.First + (next < motion.Frames ? next : motion.Loop ? 0 : motion.Frames - 1);
             _aim.Blend(_mesh.Body(_cell), _mesh.Body(next), posed ? 0f : Math.Clamp(_since / motion.Step, 0f, 1f));
@@ -218,7 +252,7 @@ internal sealed class LiveHero : IDisposable
         var points = _cape.Points;
         var rest = _cape.Rest;
         for (int i = 0; i < _drift.Length; i++) _drift[i] = points[i] - _now.Carry(rest[i]);
-        var (count, corners) = _mesh.Pose(cell, dir, _drift, _sway, _phase);
+        var (count, corners) = _mesh.Pose(cell, dir, _drift, _sway, _phase, live: true);
         var place = _mesh.Points[..count];
         var uv = _mesh.Pictures;
         var kind = _mesh.Kinds;
