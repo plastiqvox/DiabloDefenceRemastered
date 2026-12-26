@@ -66,19 +66,19 @@ def foot(u):
     if u<HOLD: y,p=planted(u); return *roll_foot(y,p),p,max(0,p)
     y,z,p=(f(u) for f in SWING); return y,z,p,max(0,p)*(1-float(ss(HOLD,.68,u)))
 def put(x,u,yaw):
-    y,z,p,toe=foot(u); a,b=roll_foot(0,p); s=math.sin(math.pi*max(0,(u%1.0)-HOLD)/(1-HOLD)); return (x*(1+.16*s),y-a,z-b,p,yaw),toe
+    y,z,p,toe=foot(u); a,b=roll_foot(0,p); s=math.sin(math.pi*max(0,(u%1.0)-HOLD)/(1-HOLD)); return (x*(1-.10*s),y-a,z-b,p,yaw),toe
 # 지팡이는 땅에서 조금 띄워 세워 들고 간다. 한쪽 발에만 맞춰 짚으면 손이 한 바퀴에 한 번 꺼져 목발을 짚고 저는 것처럼 보인다
 GRIP=49.0
 def carry(u):
     """(손의 앞뒤·높이, 지팡이가 앞으로 기운 각). 높이는 걸음마다 똑같이 흔들린다"""
     w=2*math.pi*u; return 7.6+2.6*math.cos(w-.35),52.6+.55*math.cos(2*w-2.2),rad(4.5+2.6*math.cos(w-.8))
 def walk(u):
-    w=2*math.pi*u; c=math.cos; s=math.sin; x=HIP-.45*BUILD; fl,tl=put(-x,u,-8); fr,tr=put(x,u+.5,10); hy,hz,a=carry(u); chest=-13.5*c(w-.45)
-    ax=unit(V(-.02+.02*s(w),s(a),c(a))); hand=V(16.6+.6*BUILD,hy,hz)
-    p=key(pelvis=(-1.4*s(w-.35),.4+.5*c(2*w-.6),36.95-.75*c(2*w+.75)),butt=hand-ax*GRIP,axis=ax,gr=GRIP,
-          lh=(-11.6-3.0*BUILD+1.6*c(w),1.8-8.4*c(w-.2),42.6-1.7*c(w-.2)+1.0*c(2*w-.4)),fl=fl,fr=fr,
-          hip=11*c(w-.1),chest=chest,tip=4.6+1.2*c(2*w-.3),lean=8.6+1.8*c(2*w-1.4),roll=-2.4*s(w-.45),head=-1.5+1.1*c(2*w-1.8),look=-.3*chest,curl=0.8)
-    p['toe']=(tl,tr); p['list']=3.8*s(w-.25); return p
+    w=2*math.pi*u; c=math.cos; s=math.sin; x=HIP-.45*BUILD; high=37.4-1.2*c(2*w+1.7); up=high-(36.95-.75*c(2*w+.75)); fl,tl=put(-x,u,-8); fr,tr=put(x,u+.5,10); hy,hz,a=carry(u); chest=-7.5*c(w-.45)
+    ax=unit(V(-.02+.02*s(w),s(a),c(a))); hand=V(16.6+.6*BUILD,hy,hz+up)
+    p=key(pelvis=(-1.2*s(w-.35),.4+.5*c(2*w-.6),high),butt=hand-ax*GRIP,axis=ax,gr=GRIP,
+          lh=(-11.6-3.0*BUILD+1.6*c(w),1.8-8.4*c(w-.2),42.6-1.7*c(w-.2)+1.0*c(2*w-.4)+up),fl=fl,fr=fr,
+          hip=12.5*c(w-.1),chest=chest,tip=4.6+1.2*c(2*w-.3),lean=8.6+1.8*c(2*w-1.4),roll=-1.4*s(w-.45),head=-1.5+1.1*c(2*w-1.8),look=-.3*chest,curl=0.8)
+    p['toe']=(tl,tr); p['list']=4.8*s(w-.25); return p
 rig.pose=pose
 def limb(a,b,hint):
     """a→b 를 아래로 보는 축. y 는 hint 쪽."""
@@ -216,6 +216,16 @@ def carried(t,C):
     y=C[:,1] if abs(t[0]@C[:,1])<.8 else C[:,2]; o=[]
     for d in t: y=unit(y-d*(y@d)); o.append(y)
     return np.array(o)
+def centered(t):
+    """다리의 띠를 뼈 위에 바로 세운다. 원화의 왼다리는 비스듬히 서 있어 그대로 매달면 허벅지는 안으로, 무릎은 밖으로 어긋나 접을 때 꺾인 것처럼 보인다. 접단의 자리와 길이도 두 다리가 같다"""
+    P=np.array([Q0[k+t] for k in 'AKJ']); d=P[1:]-P[:-1]; lean=np.arctan(d[:,0]/d[:,2])          # 종아리, 허벅지가 바깥으로 누운 각
+    top,low=(np.mean([GZ(G['cuff'+k+'_c'][i,1]) for k in 'RL']) for i in (0,-1)) if t=='R' else CUFF; CUFF[:]=top,low
+    for n in ('leg','cuff','shaft'):
+        n+=t; c=np.array(G[n+'_c'],float); z=GZ(c[:,1])
+        if n[:4]=='cuff': z=np.interp(z,[z.min(),z.max()],[low,top])
+        x=np.interp(z,P[:,2],P[:,0]); r=np.interp(z,[P[1,2]-4,P[1,2]+4],lean)
+        G[n+'_c']=np.stack([465-x*K,1455-z*K],1); G[n+'_L']=np.stack([np.cos(r),-np.sin(r)],1)
+CUFF=[0,0]
 def along(*names):
     """뼈마디 선에서 높이로 앞뒤를 찾는다"""
     P=np.array([Q0[k] for k in names]); i=np.argsort(P[:,2]); return lambda x,z:np.interp(z,P[i,2],P[i,1])
@@ -251,6 +261,7 @@ def body():
     # 접단은 원화처럼 바지보다 벌어진 띠다. 위아래 가장자리는 도톰하게 말려 빛을 받고, 바지는 그 안으로 좁아 들며 그늘진다. 그래야 바지와 장화가 한 덩어리로 보이지 않는다
     band=lambda s,w:w.max()*np.interp(s,[0,.05,.12,.25,.85,.94,1],[.80,1.02,1.09,1.05,1.0,1.03,.86]); lit=lambda s,z:np.interp(s,[0,.05,.10,.17,.28,.80,.88,.95,1],[.22,.6,1.5,1.45,1.14,1.05,1.32,1.1,.3])
     dim=lambda s,z:np.interp(z,[17.5,19,21,24],[.25,.38,.80,1]); under=lambda s,z:np.interp(z,[10.6,13.6],[1.08,.38])
+    for t in 'RL': centered(t)
     for t in 'RL':
         for vis,tx in ((lambda c:not mid(c),None),(mid,'lleg')): ringed('leg'+t,along('J'+t,'K'+t,'A'+t),lambda s,x,z,t=t:[('T'+t,1-ss(27.5,19,z)),('S'+t,ss(27.5,19,z))],deep=.95,show=vis,tex=tx,taper=([16,18,20,22.5,26,32,39],[.70,.74,.82,.92,1.0,1.05,1.05]),shade=dim)
         for vis,b in ((front,None),(rear,'b'),(mid,'r')):

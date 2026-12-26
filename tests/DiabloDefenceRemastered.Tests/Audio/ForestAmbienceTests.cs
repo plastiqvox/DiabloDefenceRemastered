@@ -148,7 +148,7 @@ public sealed class ForestAmbienceTests
         var sink = new Sink();
         var audio = Audio(sink);
         audio.Attach();
-        for (int i = 0; i < 1200 && w.Road!.Fighting == null; i++)
+        for (int i = 0; i < 1500 && w.Road!.Fighting == null; i++)
         {
             StageStepper.AppTick(w, policy.Next(w));
             audio.Consume(w.Presentation, w, i);

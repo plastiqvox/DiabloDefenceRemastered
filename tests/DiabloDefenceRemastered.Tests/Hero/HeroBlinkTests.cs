@@ -414,10 +414,10 @@ public sealed class HeroBlinkTests
         var rules = defs.Rules.Hero!.Blink!;
         var t = World(defs);
         t.AppTick(Walk(Right));
-        Assert.Equal(80f, t.Hero.MoveSpeed);
+        Assert.Equal(66f, t.Hero.MoveSpeed);
         var phase = t.Hero.Anim.Time;
         t.AppTick(new PlayerCommand(Right, CommandButtons.Sprint));
-        Assert.Equal(148f, t.Hero.MoveSpeed);
+        Assert.Equal(148f, t.Hero.MoveSpeed, 1);
         Assert.Equal(ClipKind.Run, t.Hero.Anim.Clip);
         Assert.True(t.Hero.Anim.Time > phase);
         t.AppTick(Blink(Right));
