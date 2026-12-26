@@ -130,7 +130,7 @@ public class MilestoneTests
         Assert.Equal(["ms_blackash", "ms_rotfeast"], b.Milestones.Order());
         Assert.Equal(2, b.Data.Milestones["ms_rotfeast"]);
         Assert.Equal(SaveData.CurrentVersion, (int)JsonNode.Parse(File.ReadAllText(b.SavePath!))!["version"]!);
-        Assert.Equal(5, SaveData.CurrentVersion);
+        Assert.Equal(6, SaveData.CurrentVersion);
     }
 
     [Theory]

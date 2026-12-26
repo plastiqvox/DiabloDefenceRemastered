@@ -222,6 +222,8 @@ public sealed partial class World
     /// </summary>
     public RunStats RunStats { get; }
     public string? FatalEnemy { get; internal set; }
+    /// <summary>죽인 적의 정의 ID(2026-12-26 — 죽은 판 기록은 바뀔 수 있는 이름 대신 이것을 남긴다).</summary>
+    public string? FatalEnemyId { get; internal set; }
     public DamageCause FatalCause { get; internal set; }
 
     /// <summary>회복 후 체력을 적용하고 실제 증가분만 센다. 시작 체력과 장비 교체는 제외한다.</summary>

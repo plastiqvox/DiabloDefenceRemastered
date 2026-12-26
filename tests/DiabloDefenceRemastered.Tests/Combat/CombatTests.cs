@@ -1,3 +1,5 @@
+using DiabloDefenceRemastered.Core.Save;
+
 namespace DiabloDefenceRemastered.Tests.Combat;
 
 /// <summary>10.1 <c>Combat</c> — 피격 무적·<c>--god</c>·승리 대기·입장 중 적·<c>on_end</c> 장판 세 경우·신호(WP3 완료 기준).</summary>
@@ -497,11 +499,26 @@ public class CombatTests
         w.Damage.ToHero(enemy.Id, 200, cause: DamageCause.Projectile);
         t.Step();
         Assert.Null(w.FatalEnemy);
+        Assert.Null(FallenData.From(w, "act", 1, 1));
         Assert.Equal(40f, w.RunStats.Healing);
         w.Damage.ToHero(enemy.Id, 90, flags: DamageFlags.IgnoreInvuln, cause: DamageCause.Charge);
         t.Step();
         Assert.Equal(enemy.Def.Name, w.FatalEnemy);
         Assert.Equal(DamageCause.Charge, w.FatalCause);
+        var fallen = FallenData.From(w, "act", 3, 7)!;
+        Assert.Equal((enemy.Def.Id, "act", 3, 7), (fallen.Killer, fallen.Act, fallen.Room, fallen.Level));
+        Assert.Equal(HeroLook.Key(w.Hero.Equipment, w.Defs), fallen.Look);
+        Assert.Empty(fallen.Spells);
+    }
+
+    [Fact]
+    public void FallenData_KeepsSpellsInSlotOrder()
+    {
+        var w = CombatKit.World().World;
+        var held = Enumerable.Range(0, WeaponSlots.SlotCount).Select(i => w.Hero.Weapons[i]).Where(s => s.Def is not null).ToArray();
+        Assert.NotEmpty(held);
+        w.Hero.Dead = true;
+        Assert.Equal(held.Select(s => new FallenSpell(s.Def!.Id, s.Level)), FallenData.From(w, "act", 1, 1)!.Spells);
     }
 
     [Fact]

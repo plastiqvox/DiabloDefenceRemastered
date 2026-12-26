@@ -105,7 +105,8 @@ public sealed class SaveStore : ISaveService
     public WeaponDef[] PendingSpells => _book.PendingSpells;
     public bool ChooseSpell(string id) => _book.ChooseSpell(id);
     public bool ResetProgression() => _book.ResetProgression();
-    public RunEndSaved RecordRunEnd(int shards, string? clearedActId, IReadOnlyList<string>? milestones = null) => _book.RecordRunEnd(shards, clearedActId, milestones);
+    public RunEndSaved RecordRunEnd(int shards, string? clearedActId, IReadOnlyList<string>? milestones = null, FallenData? fallen = null) =>
+        _book.RecordRunEnd(shards, clearedActId, milestones, fallen);
 
     public RunRecord? BestRecord(string startActId, string heroClassId) =>
         _book.BestRecord(startActId, heroClassId) is { } r ? new RunRecord(r.BestDepth, r.Victory, r.BestTime, r.Level, r.Kills) : null;

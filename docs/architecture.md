@@ -3910,6 +3910,7 @@ public interface IAutoplayDriver { AppTick Now { get; } bool Ready(IScene scene)
 ### 8.3 저장 (기획 열린 질문 3)
 
 - 위치: `%LOCALAPPDATA%\DiabloDefenceRemastered\save.json`(기록·누적 금화·설정 한 파일, `version` 필드 — v0.7: 해금 없음). 쓰기는 임시 파일 → 바꿔치기.
+- **죽은 판 기록**(2026-12-26, 판 6 — story.md 7절의 시체): `deaths`(전체 죽은 횟수), `fallen`(최근 24판, 오래된 것부터 — `nth`·`look`(`HeroLook` 키)·`spells`(ID·레벨)·`killer`(적 ID, 모르면 없음)·`act`·`room`·`level`), `tutorial_done`. 결과 화면이 파편·이정표와 함께 `RecordRunEnd` 한 번에 쓴다. 이긴 판·포기한 판·개발 옵션 실행(자동 조작 포함)은 남기지 않는다. 깨진 줄은 그 줄만 버리고, 끝난 판 기록이 있는 저장은 튜토리얼을 마친 것으로 읽는다.
 - **기록은 시작 액트 × 직업**(v0.6 의 스테이지 × 직업 모양 그대로, 기획 2.5·4.5): `"records": { "<시작 액트 ID>": { "<직업 ID>": { "best_depth": { … }, "victory", "best_time", "level", "kills" } } }`, `"last_hero": "<직업 ID>"`.
   **깊이 모양**(v0.7.1): `"best_depth": { "act": "<액트 ID>", "act_number": 2, "room": 11, "kind": "boss", "rooms_hash": "<그 액트 rooms 표의 StableHash>" }` — 숫자 둘(`[액트, 순번]`)만 두면 방 수 바꾸기(기획 2.5 — 액트 2 일반 방 7 → 6)·순번 흔들기(열린 질문 37)·헬파이어 액트 잇기(38) 뒤에
   옛 `[2,11]` 이 없는 방·다른 방을 뜻해 새 판이 그보다 깊어질 수 없거나 엉뚱하게 비교된다. 읽을 때 `act` 가 지금 사슬에 없거나 `rooms_hash` 가 지금 표와 다르면 **깊이만 비우고**(그 기록의 `victory`·`best_time`·`level`·`kills` 는 남김, 로그 한 줄) 다음 판이 새 깊이를 쓴다.

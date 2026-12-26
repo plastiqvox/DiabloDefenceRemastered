@@ -151,7 +151,8 @@ public sealed class SaveBook
     /// 돌려주는 값: 몇 번째 클리어(못 이겼으면 0)·덩이·파일에 남았는가(읽기 전용 저장이면 거짓 — 메모리 저장은 참).
     /// </summary>
     /// <remarks>2026-12-04: <paramref name="milestones"/> = 이 판이 넘은 해금 이정표(<c>MetaProgress.Reached</c>) — 넘은 판 수를 세고, 처음 넘은 것을 돌려준다(같이 한 번에 씀).</remarks>
-    public RunEndSaved RecordRunEnd(int shards, string? clearedActId, IReadOnlyList<string>? milestones = null)
+    /// <remarks>2026-12-26: <paramref name="fallen"/> = 죽은 판 한 줄. 죽음을 세고 최근 <see cref="SaveData.FallenLimit"/>개만 남긴다(같이 한 번에 씀).</remarks>
+    public RunEndSaved RecordRunEnd(int shards, string? clearedActId, IReadOnlyList<string>? milestones = null, FallenData? fallen = null)
     {
         var fresh = new List<string>();
         var bossShards = 0;
@@ -186,6 +187,11 @@ public sealed class SaveBook
             bonus = _defs.Stages.TryGet(clearedActId, out var act) ? act.Rewards.ClearShardsFor(nth) : 0;
         }
         _data = _data with { ActClears = clears, Milestones = passed, MetaShards = _data.MetaShards + Math.Max(0, shards) + bonus + bossShards };
+        if (fallen is not null)
+        {
+            var deaths = _data.Deaths + 1;
+            _data = _data with { Deaths = deaths, Fallen = [.. _data.Fallen.TakeLast(SaveData.FallenLimit - 1), fallen with { Nth = deaths }] };
+        }
         Write();
         return new RunEndSaved(nth, bonus, !ReadOnly, fresh.Count > 0 ? fresh : null, bossShards);
     }
@@ -410,6 +416,14 @@ public sealed class SaveBook
                 records[actId] = map;
             }
 
+        var fallen = new List<FallenData>();
+        if (root["fallen"] is JsonArray fa)
+            foreach (var node in fa)
+            {
+                try { if (node?.Deserialize<FallenData>(SaveData.ReadOptions) is { } f) fallen.Add(f); }
+                catch (JsonException ex) { _log($"SAVE 죽은 판 한 줄이 깨져 버렸다: {ex.Message}"); }
+            }
+
         var ranks = ReadRanks(root["meta_ranks"]);
         var shards = Math.Max(0, Int(root, "meta_shards") ?? 0);
         if (version < 5)
@@ -427,6 +441,10 @@ public sealed class SaveBook
             MetaRanks = ranks,
             ActClears = ReadRanks(root["act_clears"]),   // 판 2(2026-11-18) — 판 1 저장에는 없음 = 빈 표
             Milestones = ReadRanks(root["milestones"]),   // 판 3(2026-12-04) — 앞 판 저장에는 없음 = 빈 표
+            // 판 6(2026-12-26) — 앞 판 저장에는 없음 = 0·빈 목록. 이미 끝난 판이 있으면 튜토리얼을 다시 시키지 않는다
+            Deaths = Math.Max(fallen.Count, Int(root, "deaths") ?? 0),
+            Fallen = [.. fallen.TakeLast(SaveData.FallenLimit)],
+            TutorialDone = records.Count > 0 || root["tutorial_done"] is JsonValue td && td.TryGetValue<bool>(out var done) && done,
             LastHero = root["last_hero"] is JsonValue lh && lh.TryGetValue<string>(out var s) ? s : null,
             Settings = settings,
             Records = Freeze(records),

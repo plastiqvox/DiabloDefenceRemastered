@@ -18,6 +18,8 @@ public sealed record ResultSummary(RunResult Result, ulong Seed, StageDef StartA
 {
     public int GoldSpent => Stats.GoldSpent;
     public int Shards => Stats.Shards;
+    /// <summary>죽은 판이면 저장에 남길 한 줄, 이겼거나 포기했으면 null.</summary>
+    public Core.Save.FallenData? Fallen { get; init; }
 
     public static List<PassiveLine> PassiveLines(World world)
     {
@@ -68,7 +70,10 @@ public sealed record ResultSummary(RunResult Result, ulong Seed, StageDef StartA
         var previous = heroId.Length > 0 ? flow.App.Save.BestRecord(run.StartAct.Id, heroId) : null;
         return new ResultSummary(result, run.Seed, run.StartAct, hero, run.Act.Act, [.. run.Rooms], weapons, previous,
                                  run.Stats, PassiveLines(lastWorld), victory ? null : Death(lastWorld), [.. lastWorld.Hero.Equipment],
-                                 Forfeited: !victory && !lastWorld.Hero.Dead);
+                                 Forfeited: !victory && !lastWorld.Hero.Dead)
+        {
+            Fallen = victory ? null : Core.Save.FallenData.From(lastWorld, run.Act.Act.Id, run.Depth.Room, level),
+        };
     }
 
     public bool NewRecord => RunText.IsNewRecord(Previous, Result);
@@ -141,7 +146,9 @@ public sealed partial class ResultScene(GameFlow flow, ResultSummary summary) : 
         // 도달 깊이로 넘은 이정표를 같이 쓰고 이번에 해금된 항목을 보인다.
         var reached = Core.Sim.Progression.MetaProgress.Reached(flow.Defs, summary.ReachedAct.Id, summary.Result.Reached, summary.Result.Victory,
             summary.Rooms.Any(room => room.Act == summary.Result.Reached.Act && room.Number == summary.Result.Reached.Room && room.ClearTick >= 0));
-        var saved = flow.App.Save.RecordRunEnd(summary.Shards, summary.Result.Victory ? summary.ReachedAct.Id : null, reached);
+        // 심연에 놓일 시체는 사람이 실제로 죽은 판이어야 한다: 자동 조작·개발 옵션 실행은 남기지 않는다
+        var saved = flow.App.Save.RecordRunEnd(summary.Shards, summary.Result.Victory ? summary.ReachedAct.Id : null, reached,
+            flow.App.Options.DevRun ? null : summary.Fallen);
         NewMilestones = saved.NewMilestones ?? [];
         foreach (var id in NewMilestones) flow.Log.Info($"META milestone={id}");
         ClearNth = saved.ClearNth;

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using DiabloDefenceRemastered.Core.Sim.Items;
 using DiabloDefenceRemastered.Core.Sim.Run;
 
 namespace DiabloDefenceRemastered.Core.Save;
@@ -15,7 +16,7 @@ public sealed record SaveData
     /// 지금 저장 모양의 판. 파일의 판이 이보다 높으면 읽기 전용. 2(2026-11-18): <see cref="ActClears"/> 더함 — 판 1 파일은 그대로 읽고(빈 표) 쓸 때 2 로 올린다.
     /// 3(2026-12-04): <see cref="Milestones"/> 더함 — 옛 판이 이 파일을 덮어써 이정표를 지우지 않게 올린다.
     /// </summary>
-    public const int CurrentVersion = 5;   // 4: 주문 선택 이정표와 새 영구 강화 ID, 5: 마력 강화 가격 차액 정산
+    public const int CurrentVersion = 6;   // 4: 주문 선택 이정표와 새 영구 강화 ID, 5: 마력 강화 가격 차액 정산, 6: 죽은 판 기록
 
     public int Version { get; init; } = CurrentVersion;
     public int TotalGold { get; init; }
@@ -27,6 +28,13 @@ public sealed record SaveData
     public IReadOnlyDictionary<string, int> ActClears { get; init; } = new Dictionary<string, int>(StringComparer.Ordinal);
     /// <summary>해금 이정표 ID → 넘은 판 수(2026-12-04 — <c>rules.meta.milestones</c>, <c>SaveBook.RecordRunEnd</c>). 쓸 때 서수 정렬.</summary>
     public IReadOnlyDictionary<string, int> Milestones { get; init; } = new Dictionary<string, int>(StringComparer.Ordinal);
+    /// <summary>지금까지 죽은 판 수(2026-12-26). 포기한 판과 개발 옵션 실행은 세지 않는다.</summary>
+    public int Deaths { get; init; }
+    /// <summary>최근에 죽은 판 <see cref="FallenLimit"/>개, 오래된 것부터(2026-12-26, story.md 7절 — 심연에 놓일 주인공의 시체).</summary>
+    public IReadOnlyList<FallenData> Fallen { get; init; } = [];
+    /// <summary>숲의 튜토리얼을 마쳤나(2026-12-26). 끝난 판 기록이 있는 저장은 마친 것으로 읽는다.</summary>
+    public bool TutorialDone { get; init; }
+    public const int FallenLimit = 24;
     public string? LastHero { get; init; }
     public SettingsData Settings { get; init; } = new();
     /// <summary><c>records.&lt;시작 액트&gt;.&lt;직업&gt;</c>. 키 순서는 쓸 때 서수 정렬(같은 내용 같은 바이트).</summary>
@@ -107,6 +115,40 @@ public sealed record RecordData
     public int Level { get; init; }
     public int Kills { get; init; }
 }
+
+/// <summary>죽은 판 하나(2026-12-26). 이름은 바뀔 수 있으므로 ID 만 남긴다.</summary>
+public sealed record FallenData
+{
+    /// <summary>몇 번째 죽음인가(1부터 — <c>SaveBook.RecordRunEnd</c> 가 매긴다).</summary>
+    public int Nth { get; init; }
+    /// <summary>죽을 때의 겉모습(<see cref="HeroLook"/> 키).</summary>
+    public string Look { get; init; } = HeroLook.Start;
+    /// <summary>주문 칸 순서대로. 빈 칸은 넣지 않는다.</summary>
+    public IReadOnlyList<FallenSpell> Spells { get; init; } = [];
+    /// <summary>죽인 적 ID. null = 적이 이미 사라졌거나 적이 아닌 것에 죽음.</summary>
+    public string? Killer { get; init; }
+    public string Act { get; init; } = "";
+    public int Room { get; init; }
+    public int Level { get; init; }
+
+    /// <summary>주인공이 죽은 월드에서 한 줄을 만든다. 살아 있으면(승리·포기) null.</summary>
+    public static FallenData? From(World world, string actId, int room, int level)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        if (!world.Hero.Dead) return null;
+        var spells = new List<FallenSpell>();
+        for (var i = 0; i < WeaponSlots.SlotCount; i++)
+            if (world.Hero.Weapons[i] is { Def: { } def } slot) spells.Add(new FallenSpell(def.Id, slot.Level));
+        return new FallenData
+        {
+            Look = HeroLook.Key(world.Hero.Equipment, world.Defs), Spells = spells, Killer = world.FatalEnemyId,
+            Act = actId, Room = room, Level = level,
+        };
+    }
+}
+
+/// <summary>죽은 판이 갖고 있던 주문 하나.</summary>
+public sealed record FallenSpell(string Id, int Level);
 
 /// <summary>판 끝 영구 재화 저장 결과(2026-11-18 — <c>SaveBook.RecordRunEnd</c>): 몇 번째 클리어(못 이겼으면 0)·클리어 파편 덩이·파일에 남았는가.</summary>
 /// <remarks>2026-12-04: <paramref name="NewMilestones"/> = 이 판에서 처음 넘은 해금 이정표(결과 화면 "새로 열림"). 없으면 빈 목록.</remarks>

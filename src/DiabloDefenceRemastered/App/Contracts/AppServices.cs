@@ -114,7 +114,8 @@ public interface ISaveService
     /// 기본 구현 = 파편만 더하고 클리어는 세지 않음(시험용 가짜 저장).
     /// </summary>
     /// <remarks>2026-12-04: <paramref name="milestones"/> = 이 판이 넘은 해금 이정표(저장 <c>milestones</c>). 기본 구현은 세지 않음.</remarks>
-    Core.Save.RunEndSaved RecordRunEnd(int shards, string? clearedActId, IReadOnlyList<string>? milestones = null)
+    /// <remarks>2026-12-26: <paramref name="fallen"/> = 죽은 판 한 줄(저장 <c>deaths</c>·<c>fallen</c>). 기본 구현은 남기지 않음.</remarks>
+    Core.Save.RunEndSaved RecordRunEnd(int shards, string? clearedActId, IReadOnlyList<string>? milestones = null, Core.Save.FallenData? fallen = null)
     {
         AddMetaShards(shards);
         return new Core.Save.RunEndSaved(0, 0, true);

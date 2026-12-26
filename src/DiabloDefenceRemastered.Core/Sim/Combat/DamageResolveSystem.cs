@@ -292,7 +292,9 @@ public sealed class DamageResolveSystem : ISimSystem
             {
                 hero.Hp = 0f;
                 hero.Dead = true;
-                world.FatalEnemy = world.Enemies.TryGet(r.Attacker, out var killer) ? killer.Def.Name : null;
+                var killer = world.Enemies.TryGet(r.Attacker, out var by) ? by.Def : null;
+                world.FatalEnemy = killer?.Name;
+                world.FatalEnemyId = killer?.Id;
                 world.FatalCause = r.Cause;
                 hero.Intent = MoveIntent.Hold;
                 hero.Anim.Play(ClipKind.Die, loop: false);
