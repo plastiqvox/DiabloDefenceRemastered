@@ -8,7 +8,7 @@ import numpy as np
 import OpenImageIO as oiio
 
 # 재질 번호. 원화 조각(atlas)과 구운 자료(bake)가 같은 번호를 쓴다
-CLASS = dict(rag=1, linen=2, skin=3, flesh=4, band=5, wood=6, rope=7, hair=8, wax=9, metal=10, dark=11, flame=12, boil=13)
+CLASS = dict(rag=1, linen=2, skin=3, flesh=4, band=5, wood=6, rope=7, hair=8, wax=9, metal=10, dark=11, flame=12, boil=13, glass=14, bronze=15)
 LUMA = np.array([0.3, 0.59, 0.11], np.float32)
 
 

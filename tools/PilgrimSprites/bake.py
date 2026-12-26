@@ -196,7 +196,7 @@ def data():
 
 cloth = grey('cloth', 0.95, 0.1, 0.55, 0.9)
 skin = grey('skin', 0.5, 0.45, 0.4, 1.1)
-MATERIAL = dict(rag=cloth, linen=cloth, band=cloth, wood=cloth, rope=cloth, hair=cloth, dark=cloth, flame=cloth, skin=skin, wax=skin, metal=skin,
+MATERIAL = dict(rag=cloth, linen=cloth, band=cloth, wood=cloth, rope=cloth, hair=cloth, dark=cloth, flame=cloth, glass=cloth, skin=skin, wax=skin, metal=skin, bronze=skin,
                 flesh=grey('flesh', 0.28, 0.8, 0.5, 1.3), boil=grey('boil', 0.25, 0.9, 0.5, 1.3))
 light = S.view_layers[0]
 facts = S.view_layers.new('data')

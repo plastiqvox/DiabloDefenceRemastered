@@ -9,7 +9,7 @@ import numpy as np
 
 import figure
 import rig
-from figure import BOARD, fbm, load_frame, ss, tube_part
+from figure import CANDLES, HEAD, fbm, load_frame, tube_part
 from horror import GREY, Arm, arms, back, back_arms, dying, face, flame, flicker, hump, level, phase, skull, tentacle, turned
 from rig import V, unit
 
@@ -25,33 +25,33 @@ def robes(outfit):
         parts = figure.build(outfit)
     finally:
         figure.tattered = plain
-    drop = ('beard', 'palmL', 'fingerL', 'armL', 'last', 'sash') + (('lglass',) if outfit == 'lantern' else ())
-    parts = [p for p in parts if not p.name.startswith(drop)]
     for p in parts:
-        p.cls = material(p)
+        p.cls = material(p, outfit)
     return parts
 
 
-def material(p):
+def material(p, outfit):
     n = p.name
-    if n in ('cape', 'hood', 'cloak', 'sack') or n.startswith('sleeve'):
+    if n == 'sleeveR' and outfit != 'staff':            # 짐꾼과 앞장의 오른소매는 속옷의 것이다
+        return 'linen'
+    if n.startswith(('cape', 'hood', 'cloak', 'sleeve')):
         return 'rag'
-    if n in ('skirt', 'trunk', 'veil', 'roll') or n.startswith('rag') or p.kind == 'wax':
+    if n.startswith(('skirt', 'trunk', 'veil', 'patch')) and p.kind == 'cloth':
         return 'linen'
     if n.startswith(('arm', 'leg', 'foot')):
         return 'band'
-    return {'rope': 'rope', 'wood': 'wood', 'metal': 'metal', 'flame': 'flame', 'ember': 'flame'}.get(p.kind, 'skin')
+    return p.kind
 
 
 def staff():
     parts = robes('staff')
     for p in parts:                                     # 등에는 혹이 뚫고 나온 구멍
-        if p.name in ('cape', 'cloak'):
+        if p.name.startswith(('cape', 'cloak')):
             x, y = p.uvw[:, 0], p.uvw[:, 1]
-            oy, rx, ry = (11.0, 7.0, 6.0) if p.name == 'cape' else (11.5, 8.0, 6.5)
+            oy, rx, ry = (11.0, 7.0, 6.0) if p.name.startswith('cape') else (11.5, 8.0, 6.5)
             d = np.hypot((x - x.max() * 0.5) / rx, (y - oy) / ry)
             p.edge = np.minimum(p.edge, ((d - 0.72 - 0.55 * fbm(x * 0.6, y * 0.6, 77, 3)) * ry).astype(np.float32))
-    return parts + back_arms() + [hump()] + tentacle()
+    return parts + back_arms() + [hump()] + tentacle(3)
 
 
 # ---------- 짐꾼
@@ -64,23 +64,13 @@ def on_load(*a):    # 널에 붙은 자리
 
 def bearer():
     parts = robes('bearer')
-    for p in parts:
-        if p.name == 'board':                           # 널을 깊이가 있는 관으로
-            flat = p.place
-
-            def coffin(ctx):
-                o, A = load_frame(ctx['q'])
-                l = (flat(ctx) - o) @ A
-                l[:, 1] = np.where(l[:, 1] < 0, l[:, 1] * 7.5, l[:, 1])
-                return o + l @ A.T
-            p.place = coffin
-    for i, (x, height, z) in enumerate(((-3.9, 2.0, BOARD - 25.2), (-1.7, 6.2, BOARD - 25.2), (0.9, 1.3, BOARD - 25.2), (2.7, 4.4, BOARD - 25.2), (4.5, 0.9, BOARD - 25.4))):
-        def at(ctx, i=i, x=x, height=height, z=z):      # 관 위의 초마다 불꽃
+    for i, (x, y, height, _) in enumerate(CANDLES):
+        def at(ctx, i=i, x=x, y=y, height=height):      # 관 위의 초마다 불꽃
             o, A = load_frame(ctx['q'])
             s = (0.95 + 0.15 * np.sin(flicker(ctx) * 3 + i * 2)) * max(1e-3, 1 - dying(ctx, 0.30 + 0.05 * i, 0.62 + 0.05 * i))
             up = V(0, 0, 1)
             side = unit(np.cross(up, V(0.3, 1, 0)))
-            return o + A @ V(x, 0, z) + unit(A @ V(0.06 * (i - 2), 0, 1)) * (height + 0.9) + up * 1.4 * s, np.stack([side * 0.8, np.cross(up, side) * 0.8, up * 2.2 * s], 1)
+            return o + A @ V(x, y, HEAD - 0.2) + unit(A @ V(0.05 * (i % 3 - 1), 0, 1)) * (height + 0.9) + up * 1.4 * s, np.stack([side * 0.8, np.cross(up, side) * 0.8, up * 2.2 * s], 1)
         parts.append(flame(f'fl{i}', at, 400 + i))
     return parts + arms([
         # 고개를 앞으로 떠미는 손들
@@ -97,7 +87,7 @@ def bearer():
             (0.9, 0.6, 0.75, 1.1, 0.6), drop=(-1, -0.45)),
         Arm('b4', 461, 1.00, on_load(1, -5, -8), on_load(3, -15, -7), on_load(6, -20, -14), level(0.2, -0.7, -0.8), level(1, 0.1, 0.1), level(0, -0.2, -1),
             (1.1, 0.8, 0.9, 1.3, 0.8), spread=1.1, drop=(1, -0.5)),
-    ]) + tentacle()
+    ]) + tentacle(6)
 
 
 # ---------- 앞장
@@ -118,19 +108,19 @@ def halo():
 
 
 def feelers():
-    """베일 밑에서 흘러내린 가는 촉수 여섯."""
+    """베일 밑에서 가슴으로 흘러내린 촉수 여덟."""
     out = []
     n = 46
     u = np.linspace(0, 1, n)
-    r = np.interp(u, (0, 0.2, 0.7, 1), (1.0, 1.15, 0.75, 0.12))
-    for i, length in enumerate((17, 24, 21, 27, 19, 15)):
-        a = (i - 2.5) / 2.5
+    r = np.interp(u, (0, 0.2, 0.7, 1), (1.25, 1.5, 1.0, 0.12))
+    for i, length in enumerate((16, 22, 26, 20, 28, 24, 19, 15)):
+        a = (i - 3.5) / 3.5
 
         def path(ctx, i=i, a=a, length=length):
             q = ctx['q']
             w = phase(ctx)
             T = turned(q)
-            o = q['skull'] + q['F'] @ V(2.9 * a, 3.6 - 0.8 * abs(a), -3.5)
+            o = q['skull'] + q['F'] @ V(3.4 * a, 3.6 - 0.8 * abs(a) + 0.9 * (i % 2), -3.5)
             curl = 3.2 * u ** 4 if i % 2 else 0
             P = o + np.stack([1.8 * a * u + 1.5 * np.sin(u * 5 + w + i * 1.7) * u, 1.5 * np.sin(u * 3.2 + i) + 2.5 * u, -length * u + curl], 1) @ T.T
             sink = np.maximum(0, r * 0.9 - P[:, 2])[:, None]                                          # 땅에 닿으면 앞으로 흘러 눕는다
@@ -142,7 +132,7 @@ def feelers():
 
 
 def lantern():
-    return robes('lantern') + halo() + feelers() + tentacle()
+    return robes('lantern') + halo() + feelers() + tentacle(5)
 
 
 def build(outfit):

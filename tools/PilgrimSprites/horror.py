@@ -220,7 +220,7 @@ def hump():
     return p
 
 
-# ---------- 왼소매에서 나온 촉수: 꼬인 힘줄 셋이 끝에서 손가락처럼 갈라진다
+# ---------- 왼소매에서 나온 촉수
 RINGS, ROUND = 110, 30
 ALONG = np.linspace(0, 1, RINGS)
 THICK = np.interp(ALONG, (0, 0.12, 0.30, 0.6, 0.85, 0.95, 1), (2.0, 2.5, 2.75, 2.2, 1.35, 0.95, 0.55))
@@ -294,40 +294,51 @@ def bolt_point(ctx):
     return P[-6] + unit(P[-1] - P[-8]) * 6.2
 
 
-def tentacle():
+def tentacle(strands):
+    """힘줄 여러 가닥이 꼬인 촉수. 끝에서 세 가닥이 갈라져 뾰족하게 휜다. strands = 가닥 수(적으면 굵고 미끈하다)."""
     a = np.arange(ROUND)[None] / ROUND * 2 * np.pi
     k = ALONG[:, None]
-    cords = 0.20 * np.cos(3 * a + k * 24) + 0.07 * np.cos(7 * a - k * 37) + 0.05 * (vn(a * 3, k * 40, 9) - 0.5)
+    cords = 0.07 * np.cos(5 * a - k * 37) + 0.05 * (vn(a * 3, k * 40, 9) - 0.5)
+    TIP, SPLIT = 3, RINGS - 14                          # 갈라지는 가닥 수와 갈라지는 자리
 
-    def trunk(ctx):
-        r = tentacle_girth(ctx)
+    def core(ctx):
+        r = tentacle_girth(ctx) * 0.72
         return ring_tube(tentacle_path(ctx), r, r, ROUND, BENT, cords)
     out = [tube_part('tent', 'skin', RINGS, ROUND, lambda ctx: (tentacle_path(ctx), THICK, THICK), GREY, 371, hint=BENT)]
-    out[0].place = trunk
-    for i in range(4):                                  # 끝에서 갈라진 손가락
-        u = np.linspace(0, 1, 18)[:, None]
-        r = np.interp(u[:, 0], (0, 0.5, 1), (0.75, 0.5, 0.08))
+    out[0].place = core
+    thin = {3: 0.66, 5: 0.52, 6: 0.46}[strands]         # 촉수 굵기에 대한 가닥 굵기
+    twist = 10 if strands == 3 else 13
+    for i in range(strands):
+        own = 0.62 + 0.80 * vn(ALONG * 3.5 + i * 5.1, i + 0.5, 33)
+        wander = 2.2 * (vn(ALONG * 4, i * 3 + 0.5, 35) - 0.5)
+        end = np.interp(ALONG, (0, 0.80, 0.90, 1), (1, 1, 0.75, 0.05))
+
+        def path(ctx, i=i, own=own, wander=wander, end=end):
+            P = tentacle_path(ctx)
+            _, N, B = frames_along(P, BENT)
+            r = tentacle_girth(ctx)
+            g = i * 2 * np.pi / strands + ALONG * twist + wander
+            rr = r * thin * own * end
+            d = r * 1.10 - rr * 0.86
+            Q = P + N * (np.cos(g) * d)[:, None] + B * (np.sin(g) * d)[:, None]
+            Q[:, 2] = np.maximum(Q[:, 2], rr * 0.9)
+            return Q, rr, rr
+        out.append(tube_part(f'tent{i}', 'skin', RINGS, 16, path, GREY, 391 + i, rough=0.10, freq=(0.9, 0.12), tone=0.25))
+    for i in range(TIP):                                # 끝에서 갈라진 발톱 같은 가닥
+        u = np.linspace(0, 1, 30)[:, None]
+        r = np.interp(u[:, 0], (0, 0.35, 0.75, 1), (0.98, 0.86, 0.42, 0.05))
 
         def path(ctx, i=i, u=u, r=r):
             P = tentacle_path(ctx)
             T, N, B = frames_along(P, BENT)
-            g = i * np.pi / 2 + 0.5
-            side = N[-6] * np.cos(g) + B[-6] * np.sin(g)
+            g = i * 2 * np.pi / TIP + 0.5
+            side = N[SPLIT] * np.cos(g) + B[SPLIT] * np.sin(g)
             open_ = bump(ctx['t'], 0.10, 0.34, 0.80, 0.8667) if ctx['motion'] == 'cast' else 0.0      # 볼트를 모을 때는 꽃받침처럼 벌린다
-            Q = P[-6] + T[-6] * (7.5, 6.2, 8.2, 5.4)[i] * u + side * ((2.6 + 1.9 * open_) * np.sin(u * (2.4 - 0.5 * open_)) * 1.1 + 0.3) + B[-6] * 0.6 * np.sin(u * 5 + phase(ctx) + i)
-            Q[:, 2] = np.maximum(Q[:, 2], 0.7)
+            x = P[SPLIT] + (P[-1] - P[SPLIT]) * np.minimum(u * 1.7, 1)
+            Q = x + T[-6] * (6.6, 5.4, 7.2)[i] * np.maximum(u - 0.45, 0) + side * ((3.0 + 1.9 * open_) * np.sin(u * (2.5 - 0.5 * open_)) * 1.1 + 0.35) + B[-6] * 0.6 * np.sin(u * 5 + phase(ctx) + i)
+            Q[:, 2] = np.maximum(Q[:, 2], 0.8)
             return Q, r, r
-        out.append(tube_part(f'tf{i}', 'skin', 18, 9, path, GREY, 381 + i, tone=0.2))
-    j = np.arange(8, RINGS - 8)
-    r = 0.34 * np.sin(np.linspace(0.1, np.pi - 0.1, len(j))) ** 0.4
-    for i in range(3):                                  # 겉을 감은 힘줄
-        def path(ctx, i=i):
-            P = tentacle_path(ctx)
-            _, N, B = frames_along(P, BENT)
-            g = i * 2.1 + ALONG[j] * (-15 if i else 19)
-            d = tentacle_girth(ctx)[j] * 1.10
-            return P[j] + N[j] * (np.cos(g) * d)[:, None] + B[j] * (np.sin(g) * d)[:, None], r, r
-        out.append(tube_part(f'ts{i}', 'skin', len(j), 7, path, GREY, 391 + i, tone=0.2))
+        out.append(tube_part(f'tf{i}', 'skin', 30, 12, path, GREY, 381 + i, tone=0.2))
     for p in out:
         p.cls = 'flesh'
     return out

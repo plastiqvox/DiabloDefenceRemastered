@@ -16,6 +16,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.dont_write_bytecode = True
 import keyframes
+import rig
 from image import CLASS, LUMA, background, box, rank, read, read_f32, read_layers, shift, soft, soft_in, write, write_f32
 
 PAD = 48                                # 붓질과 불빛이 번질 여백. 줄이는 배(SHRINK)의 배수
@@ -51,6 +52,14 @@ class Brush:
         return o
 
 
+def ember(name):
+    """등불 유리가 밝은 정도. 쓰러질 때 손끝의 촛불과 함께 꺼진다. 보이는 불꽃으로 켜고 끄면 유리가 장마다 깜박인다."""
+    if not name.startswith('die'):
+        return 1.0
+    k = float(np.clip((int(name[3:5]) * rig.STEP['die'] - 0.28) / 0.46, 0, 1))
+    return 1 - k * k * (3 - 2 * k)
+
+
 class Cell:
     """구운 칸 하나."""
     def __init__(self, path):
@@ -60,6 +69,7 @@ class Cell:
         b = pad(read(path + '_b.exr'))
         self.layers = d = {k: pad(v[..., :3]) for k, v in read_layers(path + '_d.exr').items() if k != 'Combined'}
         self.org = j['box'][0] - PAD, j['box'][2] - PAD
+        self.ember = ember(os.path.basename(path))
         self.R, self.t, self.keys = np.array(j['R']), np.array(j['t']), j['keys']
         self.alpha = np.clip(b[..., 3], 0, 1)
         self.cls = np.round(d['id'][..., 0]).astype(int)
@@ -76,11 +86,11 @@ class Cell:
 
 
 def wanted(c):
-    """붓질 도구에 줄 그림. 불꽃은 칠하지 않는다."""
+    """붓질 도구에 줄 그림. 불꽃과 등불 유리는 칠하지 않는다."""
     f = c.layers['flow']
     th = np.arctan2(-f[..., 1], f[..., 0])
     grain = 0.5 * np.arctan2(soft(np.sin(2 * th) * c.solid, 4), soft(np.cos(2 * th) * c.solid, 4))
-    kind = np.where(c.cls == CLASS['flame'], 0, c.cls)
+    kind = np.where(np.isin(c.cls, cls_of('flame', 'glass')), 0, c.cls)
     g = (c.lit * np.clip(c.stain @ LUMA, 0.15, 1.3) ** 0.8).astype(np.float32)
     want = np.zeros(c.cls.shape + (4,), np.float32)
     for v in np.unique(kind):
@@ -125,10 +135,12 @@ def inherit(c, folder, d, before):
 
 
 # 재질마다 명암을 얹는 세기와 밝기
-SHADE = np.full(14, 0.66)
+SHADE = np.full(16, 0.66)
 SHADE[cls_of('flesh', 'boil')] = 0.56
-TONE = np.ones(14, np.float32)
-TONE[cls_of('linen', 'skin', 'flesh', 'band', 'wood', 'rope')] = 0.86, 1.10, 1.04, 0.92, 0.94, 0.90
+TONE = np.ones(16, np.float32)
+TONE[cls_of('rag', 'linen', 'skin', 'flesh', 'band', 'rope', 'wax', 'boil', 'metal')] = 0.94, 1.02, 0.86, 1.10, 1.04, 0.95, 0.60, 0.72, 0.68
+HUE = np.ones((16, 3), np.float32)       # 붉은 누더기가 보랏빛으로 뜨지 않게 푸른 기를 뺀다
+HUE[CLASS['rag']] = 1.05, 0.95, 0.92
 
 
 def finish(c, o):
@@ -146,7 +158,7 @@ def finish(c, o):
         if v and m.any():
             s[m] = lit[m] / np.median(lit[m])
     p *= (np.clip(soft_in(s, solid, 1), 0.12, 1.7) ** SHADE[cls])[..., None]
-    p *= TONE[cls][..., None]
+    p *= TONE[cls][..., None] * HUE[cls]
     # 얼룩과 진흙
     k = np.clip(stain, 0.2, 1.5)
     k = k * 0.38 + (k @ LUMA)[..., None] * 0.62
@@ -164,19 +176,24 @@ def finish(c, o):
         line = np.maximum(line, ((q != part) & both).astype(np.float32))
         line = np.maximum(line, (((shift(nor, dy, dx) * nor).sum(2) < 0.25) & both).astype(np.float32) * 0.5)
     p *= (1 - 0.42 * np.clip(box(line, 1) * 1.5, 0, 1))[..., None]
+    # 젖은 촉수의 번들거림: 빛을 마주 보는 등줄기에 끊긴 줄로
+    wet = np.isin(cls, cls_of('flesh'))
+    if wet.any():
+        up = np.clip(nor @ np.array([-0.38, 0.52, 0.765], np.float32), 0, 1) ** 26
+        p += (np.where(wet, up, 0) * np.clip((o @ LUMA) * 3.2 - 0.15, 0.1, 1))[..., None] * np.array([0.62, 0.50, 0.47])
     # 해진 천 끝: 풀린 올이 밝고 바로 안쪽은 어둡다
     cloth = np.isin(cls, cls_of('rag', 'linen'))
-    p = np.where((cloth & (edge < 0.30))[..., None], p * 1.18 + np.array([0.055, 0.048, 0.038]), p)
-    p *= np.where(cloth & (edge >= 0.30) & (edge < 1.1), 0.74 + 0.26 * np.clip((edge - 0.30) / 0.8, 0, 1), 1)[..., None]
+    p = np.where((cloth & (edge < 0.36))[..., None], p * 1.30 + np.array([0.085, 0.066, 0.052]), p)
+    p *= np.where(cloth & (edge >= 0.36) & (edge < 1.2), 0.70 + 0.30 * np.clip((edge - 0.36) / 0.8, 0, 1), 1)[..., None]
     # 테두리 빛: 오른쪽 위는 차갑게, 왼쪽 위는 따뜻하게
     rim = np.clip((1 - soft(w, 3)) * 2.2, 0, 1) * w
     nx, ny = nor[..., 0], nor[..., 1]
     p += (rim * np.clip(nx * 0.8 + ny * 0.5, 0, 1) ** 1.2)[..., None] * np.array([0.23, 0.27, 0.36]) * 0.75
     p += (rim * np.clip(-nx * 0.7 + ny * 0.5, 0, 1) ** 1.4)[..., None] * np.array([0.36, 0.27, 0.17]) * 0.55
     p *= (0.52 + 0.48 * np.clip((soft(w, 2) - 0.50) / 0.35, 0, 1))[..., None]
-    fire = cls == CLASS['flame']
-    if fire.any():
-        p, al = burn(p, al, fire)
+    fire, glass = cls == CLASS['flame'], cls == CLASS['glass']
+    if fire.any() or (c.ember > 0 and glass.any()):
+        p, al = burn(p, al, fire, glass, cls == CLASS['wax'], c.ember)
     p = np.clip(p, 0, 1)
     l = (p @ LUMA)[..., None]
     p = np.clip(l + (p - l) * (1.0 + 0.2 * np.clip((p.max(-1, keepdims=True) - 0.7) / 0.2, 0, 1)), 0, 1)
@@ -184,11 +201,12 @@ def finish(c, o):
     return np.concatenate([p, al[..., None]], 2).astype(np.float32)
 
 
-def burn(p, al, fire):
-    """심지는 희고 끝은 주황인 불꽃, 둘레를 비추는 불빛, 옅은 빛무리."""
-    F = fire.astype(np.float32)
+def burn(p, al, fire, glass, wax, ember):
+    """심지는 희고 끝은 주황인 불꽃, 호박빛 등불 유리, 둘레를 비추는 불빛, 옅은 빛무리."""
+    F = np.where(fire, 1, glass * ember).astype(np.float32)
     g = np.stack([soft(F, r) for r in (10, 26, 60)], 0)
-    glow = np.clip(g[0] * 1.1 + g[1] * 1.5 + g[2] * 1.6, 0, 0.75) * np.clip(0.45 + 0.55 * (p @ LUMA) * 2, 0, 1.2)
+    glow = np.clip(g[0] * 1.1 + g[1] * 1.5 + g[2] * 1.6, 0, 0.42) * np.clip(0.45 + 0.55 * (p @ LUMA) * 2, 0, 1.2)
+    glow = np.where(wax, glow * 0.45, glow)     # 초는 제 불빛에 하얗게 날아가지 않게
     p = p + glow[..., None] * np.array([1.0, 0.50, 0.16]) * 0.85
     low = np.roll(F, -9, 0)
     low[-9:] = 0
@@ -197,6 +215,12 @@ def burn(p, al, fire):
     c = np.array([0.93, 0.30, 0.05]) * (1 - mid ** 2) + np.array([1.0, 0.62, 0.16]) * mid ** 2
     c = c * (1 - heart ** 2.2) + np.array([1.0, 0.80, 0.56]) * heart ** 2.2
     p = np.where(fire[..., None], c, p)
+    if ember > 0 and glass.any():
+        ys = np.where(glass.any(1))[0]
+        up = np.clip(1 - np.abs((np.arange(len(p)) - ys.mean()) / max(1, np.ptp(ys))) * 1.7, 0, 1)[:, None]      # 가운데의 불꽃 자리가 밝다
+        k = (np.clip(soft(glass.astype(np.float32), 9) * 1.5 - 0.35, 0, 1) * up)[..., None]
+        lamp = np.array([0.72, 0.29, 0.05]) * (1 - k) + np.array([1.0, 0.76, 0.32]) * k
+        p = np.where(glass[..., None], p * (1 - ember) + lamp * ember, p)
     halo = np.clip(g[0] * 0.55 + g[1] * 0.55, 0, 0.42) * (1 - al)
     p = (p * al[..., None] + np.array([1.0, 0.46, 0.12]) * halo[..., None]) / np.maximum(al + halo, 1e-4)[..., None]
     return p, al + halo

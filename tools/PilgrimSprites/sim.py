@@ -16,9 +16,9 @@ from rig import V, rad, rot, smooth, unit
 DT = 1 / 60
 # 차림마다 다른 것: 망토 길이, 등에 진 짐 때문에 굽는 각, 두건 모양
 OUTFITS = {
-    'staff': dict(cloak=52, load=0, cape=15.5),
-    'bearer': dict(cloak=25, load=9, cape=14),
-    'lantern': dict(cloak=38, load=-6, cape=19),
+    'staff': dict(cloak=52, load=0, cape=17),
+    'bearer': dict(cloak=44, load=9, cape=16),
+    'lantern': dict(cloak=50, load=-6, cape=20),
 }
 
 
@@ -142,7 +142,7 @@ class Wardrobe:
         self.sleeve = sleeve_rest()
         self.c = dict(skirt=cloth.Cloth(self.skirt, True, 2), cloak=cloth.Cloth(self.cloak, False, YOKE, thick=0.7, drag=3.4), cape=cloth.Cloth(self.cape, True, YOKE, thick=1.2, drag=3.4),
                       sleeveR=cloth.Cloth(self.sleeve, True, 2, thick=0.35, bend=6e-4), sleeveL=cloth.Cloth(self.sleeve, True, 2, thick=0.35, bend=6e-4))
-        self.lantern, self.bell, self.peak = Pendulum(9.0, 1.6), Pendulum(6.0, 2.0), Lag()
+        self.lantern, self.peak = Pendulum(9.0, 1.6), Lag()
 
     def place(self, q):
         """몸에 붙은 채의 천 자리(처음 놓을 때와 맨 위 고정 줄에 쓴다)."""
@@ -187,12 +187,12 @@ class Wardrobe:
                 pick = [4, 5, 8, 9] if n == 'sleeveR' else [4, 5, 10, 11]
                 c.step(DT, self.pin[n][:k], pin[n][:k], tuple(x[pick] for x in a), tuple(x[pick] for x in b), wind)
         self.q, self.pin = q, pin
-        self.swing, self.ring = self.lantern.step(hook(q)), self.bell.step(q['WL'])
+        self.swing = self.lantern.step(hook(q))
         self.drop = self.peak.step(q['skull'] + q['N'] @ V(0, -10, 2))
 
     def state(self):
         s = {n: c.grid() for n, c in self.c.items()}
-        s['swing'], s['ring'], s['drop'] = self.swing, self.ring, self.drop
+        s['swing'], s['drop'] = self.swing, self.drop
         return s
 
 
@@ -245,7 +245,6 @@ def run(outfit, name, out):
     if name in ('cast', 'swing'):             # 짧은 어깨 깃은 뻣뻣하게 제 모양을 지킨다. 풀어 두면 목 위로 뒤집혀 말린 채 굳는다
         w.held = (w.c['cape'].x - w.q['top']) @ w.q['C']
         w.c['cape'].drag = 16.0
-        w.bell.damp = 14.0                    # 손을 떨칠 때 종이 손 위로 떠오르지 않게
     frames = []
     total = n + 1 if name in rig.LOOP else n
     if name not in rig.BEFORE:
