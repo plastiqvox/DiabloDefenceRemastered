@@ -23,7 +23,7 @@ public static class RotfeastArt
         var e = ctx.Self;
         ref readonly var a = ref e.Action;
         if (e.Def.Id != "rotfeast" || BossWarningArt.Current(e) is not { Def.Telegraph.Time: > 0f } pattern) return false;
-        if (a.SightGated && !ctx.SeenClearly) return false;
+        if (a.SightGated && !pattern.Sighted(ctx)) return false;
         var dash = pattern.Actions is [Dash d] ? d : null;
         HeaveKind kind;
         if (dash is not null) kind = HeaveKind.Rush;

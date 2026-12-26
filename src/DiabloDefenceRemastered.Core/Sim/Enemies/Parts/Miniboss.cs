@@ -4,12 +4,12 @@ namespace DiabloDefenceRemastered.Core.Sim.Enemies.Parts;
 
 internal static class MinibossTactics
 {
-    // 후보를 살펴볼 때는 쿨다운이나 한 번뿐인 소환을 소비하지 않는다. 동점은 정의 순서다.
+    // 후보를 살펴볼 때는 쿨다운이나 한 번뿐인 소환을 소비하지 않는다. 동점이면 가장 오래 쓰지 않은 공격이다.
     public static int PickPattern(in EnemyCtx ctx, int[] abilities)
     {
         var self = ctx.Self;
         var distance = ctx.DistToHero;
-        int best = -1, high = int.MinValue;
+        int best = -1, high = int.MinValue, oldest = 0;
         foreach (int i in abilities)
         {
             if (self.Kit.Part(self.PhaseIdx, i) is not PatternAbility p || !p.CanBegin(ctx, self.Parts[i])) continue;
@@ -20,13 +20,15 @@ internal static class MinibossTactics
             // 벌레가 줄었으면 알부터 토한다. 배가 터지며 쏟아진 첫 무리 뒤에는 한 주기를 기다린다.
             if (p.Actions is [Vomit vomit, ..] && self.RuptureTick >= 0 && (ctx.Tick - self.RuptureTick) * World.Dt >= p.Def.Cooldown && vomit.Hungry(ctx)) return i;
             if (self.Tactics is not null && p.Actions is [Dash dash] && BossTactics.Blocked(ctx, dash)) continue;
-            if (p.Actions is [Pounce] && !Pounce.Clear(ctx) || p.Actions is [Submerge] && !Submerge.Clear(ctx) || p.Actions is [CinderDrop drop] && !drop.Clear(ctx)) continue;
+            if (p.Actions is [Pounce leap] && !leap.Clear(ctx) || p.Actions is [Submerge] && !Submerge.Clear(ctx) || p.Actions is [CinderDrop drop] && !drop.Clear(ctx)) continue;
             // 번갈아 내려치기와 담즙 내려찍기는 같은 자세로 시작한다. 순서를 섞어야 몸을 보고 피하게 된다.
-            var score = p.Actions is [FistBlow] ? self.Tactics?.Fist(p.Def.Id, i) ?? 0 : self.Tactics?.Priority(p.Def.Id) ?? 0;
+            var score = p.Actions is [FistBlow] ? self.Tactics?.Fist(p.Def.Id, i) ?? 0 : self.Tactics?.Priority(p.Def.Id, ctx) ?? 0;
             if (p.Def.PreferredRange is [var near, var far] && distance >= near && distance <= far) score += 4;
-            if (score <= high) continue;
+            int used = self.Tactics?.LastUsed(p.Def.Id) ?? -1;
+            if (score < high || score == high && used >= oldest) continue;
             best = i;
             high = score;
+            oldest = used;
         }
         return best;
     }
@@ -126,7 +128,7 @@ public sealed class RetreatShot(RetreatShotParams p) : IEnemyAction, IDamageInfo
 
     internal static ActionStatus BreakAway(in EnemyCtx ctx, ref ActionState action)
     {
-        if (!ctx.SeenClearly) return ActionStatus.Done;
+        if (!ctx.ShotOpen) return ActionStatus.Done;
         action.Point = EscapeDirection(ctx, -ctx.DirToHero, diagonal: true);
         if (action.Point == Vector2.Zero) return ActionStatus.Done;
         action.Stage = EscapeStage;
@@ -176,7 +178,7 @@ public sealed class RetreatShot(RetreatShotParams p) : IEnemyAction, IDamageInfo
         // 발이 닿은 뒤에는 남은 기세로 짧게 미끄러진다.
         float slide = action.T < Duration ? 1f : MathF.Pow(Math.Clamp(1f - (action.T - Duration) / .2f, 0f, 1f), 2f) * .7f;
         self.Intent = slide > 0f ? MoveIntent.Straight(action.Point, slide * Speed / MathF.Max(1f, self.MoveSpeed)) : MoveIntent.Hold;
-        if (!action.Hit && ctx.SeenClearly)
+        if (!action.Hit && ctx.ShotOpen)
         {
             action.Dir = ctx.DirToHero;
             if (action.T >= Shot && action.T < Duration && ctx.World.Nav.ProjectileLineClear(self.Pos, ctx.HeroPos))

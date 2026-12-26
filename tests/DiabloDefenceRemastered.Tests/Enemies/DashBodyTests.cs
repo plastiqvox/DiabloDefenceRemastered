@@ -110,7 +110,7 @@ public sealed class DashBodyTests
 
     [Theory]
     [InlineData("ghoul", 250, 80)]
-    [InlineData("skeleton_king", 280, 96)]
+    [InlineData("skeleton_king", 340, 96)]   // 재촉해 다가온 뒤에도 기본 길이(253px)로 못 닿는 자리에서 출발한다
     public void Charge_crosses_the_hero_without_pushing_or_stopping_in_real_collision(string id, int range, int overrun)
     {
         var modules = new ModuleContext();

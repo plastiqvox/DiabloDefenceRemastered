@@ -12,6 +12,11 @@ public sealed record PounceParams
     /// <summary>한 번에 뛰어 닿는 거리(px). 이보다 멀면 못 미친다.</summary>
     public float Reach { get; init; } = 340f;
     public float Recovery { get; init; } = .933f;
+    /// <summary>이어 뛰는 횟수. 찍고 나서도 표적이 <see cref="ChainFrom"/> 보다 멀면 주먹을 뽑자마자 다시 웅크려 뛴다.</summary>
+    public int Chain { get; init; } = 1;
+    public float ChainFrom { get; init; } = 150f;
+    /// <summary>표적이 이보다 가까우면 자세를 다 되찾기 전에(<see cref="MordenBody.Regain"/>) 다음 공격으로 넘어간다. 0 이면 늘 다 되찾는다.</summary>
+    public float FollowRange { get; init; }
     public EffectRef? Impact { get; init; }
     public ShakeDef? Shake { get; init; }
 }
@@ -19,11 +24,12 @@ public sealed record PounceParams
 /// <summary>
 /// 모르덴이 멀어진 거리를 한 번에 좁히는 도약(2026-12-24 사용자 "뛰어서 점프해서 덮치는 건?", "거리 좁히는 수단이 필요할 듯").
 /// 웅크리는 동안에는 표적을 따라 돌고, 발이 떨어지는 순간 표적이 선 자리로 뛴다. 뜬 뒤에는 따라가지 않으므로 그 자리를 벗어나면 맞지 않는다.
-/// 바닥에 떨어질 자리를 긋지 않는다. 뜬 몸과 그 아래를 따라가는 그림자가 예고다. 착지한 뒤에는 돌진보다 빨리 일어나 붙어서 싸운다.
+/// 한 번에 못 미치면 붙을 때까지 이어 뛴다(2026-12-26 "거리 좁히는 패턴을 너무 안 씀"). 뛸 때마다 다시 웅크리는 몸이 예고다.
+/// 바닥에 떨어질 자리를 긋지 않는다. 뜬 몸과 그 아래를 따라가는 그림자가 예고다. 마지막으로 착지한 뒤에는 돌진보다 빨리 일어나 붙어서 싸운다.
 /// </summary>
 public sealed class Pounce(PounceParams p) : IEnemyAction, IDamageInfo
 {
-    public const byte Airborne = 1, Landed = 2;
+    public const byte Airborne = 1, Landed = 2, Crouching = 3;
     private const float TurnSpeed = 4f;   // 라디안/초
 
     public PounceParams Params => p;
@@ -36,8 +42,9 @@ public sealed class Pounce(PounceParams p) : IEnemyAction, IDamageInfo
     public static void Aim(in EnemyCtx ctx, ref ActionState action) =>
         action.Dir = RoyalCombo.Turn(action.Dir, ctx.DirToHero, TurnSpeed * ctx.Dt);
 
-    /// <summary>뛰어 넘을 길이 벽에 막히지 않았는지.</summary>
-    public static bool Clear(in EnemyCtx ctx) => ctx.World.Nav.HasClearLine(ctx.Self.Pos, ctx.Self.Pos + ctx.DirToHero * MathF.Max(1f, ctx.DistToHero - ctx.Contact), ctx.Self.Radius);
+    /// <summary>다음 한 번에 뛰어 넘을 길이 벽에 막히지 않았는지.</summary>
+    public bool Clear(in EnemyCtx ctx) => ctx.World.Nav.HasClearLine(ctx.Self.Pos,
+        ctx.Self.Pos + ctx.DirToHero * Math.Clamp(ctx.DistToHero - ctx.Contact, 1f, MathF.Max(1f, p.Reach)), ctx.Self.Radius);
 
     // 주먹은 발보다 앞을 찍는다. DashLength 는 발이 나아갈 거리다.
     private static float Speed(in ActionState action) => action.DashLength / MordenBody.Air;
@@ -49,9 +56,17 @@ public sealed class Pounce(PounceParams p) : IEnemyAction, IDamageInfo
         return MordenBody.Crash(Dash.Reach(ctx, ctx.Self.Pos, action.Dir, left), ctx.Self.Def.Scale, action.Dir, drawn: false);
     }
 
+    // Count 는 몇 번째 도약인지(1부터).
     public void Begin(in EnemyCtx ctx, ref ActionState action)
     {
+        action.Count = 0;
+        Jump(ctx, ref action);
+    }
+
+    private void Jump(in EnemyCtx ctx, ref ActionState action)
+    {
         var self = ctx.Self;
+        action.Count++;
         action.T = 0f;
         action.Sub = Airborne;
         action.Dir = ctx.DirToHero;
@@ -70,9 +85,23 @@ public sealed class Pounce(PounceParams p) : IEnemyAction, IDamageInfo
     public ActionStatus Tick(in EnemyCtx ctx, ref ActionState action)
     {
         var self = ctx.Self;
+        float before = action.T;
         action.T += ctx.Dt;
         self.Intent = MoveIntent.Hold;
-        if (action.Sub == Landed) return action.T >= p.Recovery ? ActionStatus.Done : ActionStatus.Running;
+        if (action.Sub == Landed)
+        {
+            // 박힌 주먹을 뽑는 순간 한 번만 정한다. 되찾은 자세로 서 있는 동안에는 뛰지 않는다.
+            if (before < MordenBody.Pry && action.T >= MordenBody.Pry && action.Count < p.Chain && ctx.DistToHero > p.ChainFrom && Clear(ctx))
+                action.Sub = Crouching;
+            bool follow = action.T + 1e-4f >= MordenBody.Regain && ctx.DistToHero <= p.FollowRange;
+            return follow || action.T >= p.Recovery ? ActionStatus.Done : ActionStatus.Running;
+        }
+        if (action.Sub == Crouching)
+        {
+            action.Dir = RoyalCombo.Turn(action.Dir, ctx.DirToHero, 2f * TurnSpeed * ctx.Dt);
+            if (action.T + 1e-4f >= MordenBody.Rebound) Jump(ctx, ref action);
+            return ActionStatus.Running;
+        }
         if (action.T + 1e-4f < MordenBody.Air)
         {
             Fly(self, action);

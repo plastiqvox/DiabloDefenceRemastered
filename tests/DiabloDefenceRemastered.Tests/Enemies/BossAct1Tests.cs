@@ -14,7 +14,7 @@ namespace DiabloDefenceRemastered.Tests.Enemies;
 /// 액트 1 중간 보스·보스·해골 대장 (기획 8.2·8.3·9.4·9.5, 설계 6.5·6.6 — 단계 2 wp4): 실제 <c>Data/enemies</c>(<see cref="Wp4Data"/> — 페이즈는 로더와 같은 풀기)를
 /// 가짜 이웃 월드(<see cref="FakeArena"/> — 투사체·장판·예고는 기록만)에서 돌린다.
 /// 아르켄의 연격·반격 시간·탄막·페이즈 전환, 모르덴의 맨손 공격·돌진과 배로 덮치기·분사·토하기·복부 파열과 공격 고르기를 검증한다(동작별 판정은 MordenFistTests·MordenLeapTests·MordenVomitTests).
-/// 이셀라(<c>blackash</c>)의 kite 띠(220~320, 2페이즈는 바짝)·불화살 부채 5발 ±30°·연사 3발 × 5번은 또렷이 보일 때만(<c>clear_sight</c>, 탄 <c>pj_ash_arrow</c>, 내려찍기와 옮겨 다니는 저격은 IsellaCinderTests); 해골 대장 지휘 오라가 반경 안 해골(호위 포함)에 걸리고 보스·자신에는 안 걸림.
+/// 이셀라(<c>blackash</c>)의 kite 띠(220~320, 2페이즈는 바짝)·불화살 부채 5발 ±30°·연사 3발 × 5번은 화면 안에서 길이 트였을 때만(<c>clear_sight</c>, 탄 <c>pj_ash_arrow</c>, 방 전체를 보고 거리를 좁히는 규칙은 BossApproachTests, 내려찍기와 옮겨 다니는 저격은 IsellaCinderTests); 해골 대장 지휘 오라가 반경 안 해골(호위 포함)에 걸리고 보스·자신에는 안 걸림.
 /// </summary>
 public sealed class BossAct1Tests
 {
@@ -673,6 +673,21 @@ public sealed class BossAct1Tests
         }
     }
 
+    /// <summary>걸어서 못 닿는 상대에게 몸을 던졌는데도 다시 멀어져, 낙인을 찍기 시작한 순간까지 돌린다. 주인공은 다치지 않는다.</summary>
+    private static Enemy StartMark(TestWorld t, int step, bool second = false)
+    {
+        var king = StartStep(t, step, second, distance: 400f);
+        Assert.True(BossKit.StepUntil(t, () => BossWarningArt.Current(king)?.Def.Id == "lunge", 60));
+        Assert.True(BossKit.StepUntil(t, () => king.Action.Stage == 1, 60));
+        t.PlaceHero(king.Pos + new Vector2(0f, 240f));
+        Assert.True(BossKit.StepUntil(t, () => !king.Action.Active, 90));
+        t.PlaceHero(king.Pos - new Vector2(400f, 0f));
+        Assert.True(BossKit.StepUntil(t, () => king.Action.Active, 30));
+        Assert.Equal(1000f, t.Hero.Hp);
+        Assert.Equal(second ? "sentence_2" : "sentence", BossWarningArt.Current(king)?.Def.Id);
+        return king;
+    }
+
     [Theory]
     [InlineData(false, false)]
     [InlineData(false, true)]
@@ -683,13 +698,9 @@ public sealed class BossAct1Tests
         var t = new TestWorldBuilder().WithDefs(Defs).WithModules(FakeArena.Modules(weapons: false))
             .WithSystem(SimPhase.Hazards, new HazardsSystem()).Build();
         t.World.Spawner = new CombatSpawner(t.World);
+        var king = StartMark(t, second ? 3 : 1, second);
         var pos = t.Hero.Pos;
-        var king = StartStep(t, second ? 3 : 1, second, distance: 400f);
         t.World.Presentation.Enabled = true;
-        t.Step(40);
-        Assert.False(king.Action.Active);
-        t.Step(14);
-        Assert.Equal(second ? "sentence_2" : "sentence", BossWarningArt.Current(king)?.Def.Id);
         t.Step(20);
         var damage = Boss(t, second ? 19 : 17);
         var marks = t.World.Telegraphs.Items.ToArray();
@@ -932,8 +943,8 @@ public sealed class BossAct1Tests
         var t = new TestWorldBuilder().WithDefs(Defs).WithModules(FakeArena.Modules(weapons: false))
             .WithSystem(SimPhase.Hazards, new HazardsSystem()).Build();
         t.World.Spawner = new CombatSpawner(t.World);
-        var king = StartStep(t, 1, distance: 400f);
-        t.Step(74);
+        var king = StartMark(t, 1);
+        t.Step(20);
         var mark = Assert.Single(t.World.Telegraphs.Items.ToArray());
         Assert.True(mark.Blast.Damage > 0);
         var other = t.World.Telegraphs.Add();
@@ -1036,7 +1047,7 @@ public sealed class BossAct1Tests
     public void Rotfeast_answers_repeated_dodges_with_a_stream_that_follows(bool dodging, string expected)
     {
         var t = World();
-        var rot = Spawn(t, "rotfeast", t.Hero.Pos + new Vector2(215, 0), SpawnSource.Miniboss);
+        var rot = Spawn(t, "rotfeast", t.Hero.Pos + new Vector2(145, 0), SpawnSource.Miniboss);
         foreach (var i in rot.Kit.Abilities[0]) rot.Parts[i].Cooldown = 3f;
         t.Step(2);
         t.Hero.BlinkDir = Vector2.UnitY;
@@ -1045,6 +1056,7 @@ public sealed class BossAct1Tests
         Assert.Equal(Vector2.Zero, rot.Tactics!.Dodge);
         if (dodging) t.Hero.LandingTick = t.World.Tick;
         foreach (var i in rot.Kit.Abilities[0]) rot.Parts[i].Cooldown = 0f;
+        t.PlaceHero(rot.Pos - new Vector2(145, 0));   // 거리부터 좁힐 만큼 멀지도, 사방 분사가 제격일 만큼 가깝지도 않은 자리
         t.Step();
         Assert.Equal(expected, BossWarningArt.Current(rot)?.Def.Id);
     }
@@ -1126,50 +1138,84 @@ public sealed class BossAct1Tests
         Assert.Contains(Rec(t).Telegraphs, m => m.Blast.Damage > 0 && Vector2.Distance(m.Pos, t.Hero.Pos + new Vector2(0, 98)) < 1f);
     }
 
+    /// <summary>보스는 방 전체를 본다(2026-12-26). 벽 너머에서 한 회피와 물약도 기억하고, 오래된 회피는 잊는다.</summary>
     [Fact]
-    public void Blackash_does_not_learn_hidden_dodges_or_react_to_hidden_drinks()
+    public void Blackash_reads_dodges_and_drinks_even_across_a_wall_then_forgets()
     {
         var t = World();
         var ash = Spawn(t, "blackash", t.Hero.Pos + new Vector2(160, 0), SpawnSource.Miniboss);
         foreach (var i in ash.Kit.Abilities[0]) ash.Parts[i].Cooldown = 10f;
         t.Step(2);
-        var nav = t.World.Nav;
-        t.World.Nav = new Combat.WallNav(nav, t.Hero.Pos.X + 60);
+        t.World.Nav = new Combat.WallNav(t.World.Nav, t.Hero.Pos.X + 60);
         t.Hero.BlinkDir = Vector2.UnitY;
         t.Hero.LandingTick = t.World.Tick;
         t.World.RunStats.PotionsDrunk++;
         t.Step(20);
-        t.World.Nav = nav;
-        t.Hero.LandingTick = t.World.Tick;
-        t.Step();
-        Assert.Equal(Vector2.Zero, ash.Tactics!.Dodge);
-        Assert.False(ash.Tactics.Opening);
-        t.Step(20);
+        Assert.Equal(Vector2.Zero, ash.Tactics!.Dodge);   // 한 번은 버릇이 아니다
+        Assert.True(ash.Tactics.Opening);
         t.Hero.LandingTick = t.World.Tick;
         t.Step();
         Assert.Equal(Vector2.UnitY, ash.Tactics.Dodge);
         t.Step(301);
         Assert.Equal(Vector2.Zero, ash.Tactics.Dodge);
+        Assert.False(ash.Tactics.Opening);
     }
 
-    [Fact]
-    public void Arken_shortens_pursuit_only_before_the_mark_and_does_not_repeat_it()
+    /// <summary>걸어서 못 닿으면 칸마다 한 번 몸을 던지고, 그래도 멀면 낙인을 찍는다. 회복하는 상대에게는 더 일찍 던진다. 낙인을 두 번 잇지는 않는다.</summary>
+    [Theory]
+    [InlineData(false, 25, 28)]
+    [InlineData(true, 14, 18)]
+    public void Arken_throws_himself_once_per_step_then_marks_and_does_not_repeat_the_mark(bool drink, int early, int late)
     {
         var t = World();
-        var king = StartStep(t, 3, distance: 230f);
-        t.World.RunStats.PotionsDrunk++;
-        t.Step(15);
-        Assert.False(king.Action.Active);
-        t.Step(8);
+        var king = StartStep(t, 3, distance: 300f);
+        if (drink) t.World.RunStats.PotionsDrunk++;
+        int waited = 0;
+        while (!king.Action.Active && waited < 60) { t.Step(); waited++; }
+        Assert.Equal("lunge", BossWarningArt.Current(king)?.Def.Id);
+        Assert.InRange(waited, early, late);
+
+        void Slip(float distance)
+        {
+            Assert.True(BossKit.StepUntil(t, () => king.Action.Stage == 1, 60));
+            t.PlaceHero(king.Pos + new Vector2(0f, 240f));
+            Assert.True(BossKit.StepUntil(t, () => !king.Action.Active, 90));
+            t.PlaceHero(king.Pos - new Vector2(distance, 0f));
+        }
+
+        Slip(300f);
+        ref var slot = ref king.Parts[king.Kit.SequencerSlot];
+        Assert.Equal(3, slot.Counter);                 // 미뤄 둔 칸이 그대로 남는다
+        Assert.True(BossKit.StepUntil(t, () => king.Action.Active, 30));
         Assert.Equal("sentence", BossWarningArt.Current(king)?.Def.Id);
         Assert.True(BossKit.StepUntil(t, () => !king.Action.Active));
-        ref var slot = ref king.Parts[king.Kit.SequencerSlot];
         Assert.True(slot.LastRanged);
         Assert.Equal(4, slot.Counter);
         Assert.InRange(slot.Cooldown, .79f, .81f);
+
         t.PlaceHero(king.Pos - new Vector2(420, 0));   // 쫓아와도 검기로 연타를 시작하지 않는 거리
         Assert.True(BossKit.StepUntil(t, () => king.Action.Active));
+        Assert.Equal("lunge", BossWarningArt.Current(king)?.Def.Id);
+        Slip(420f);
+        Assert.True(BossKit.StepUntil(t, () => king.Action.Active));
         Assert.Equal("charge", BossWarningArt.Current(king)?.Def.Id);
+        Assert.Equal(1000f, t.Hero.Hp);
+    }
+
+    /// <summary>몸을 던져 붙었으면 미뤄 둔 칸을 바로 잇는다.</summary>
+    [Fact]
+    public void Arken_follows_the_lunge_with_the_step_he_could_not_reach()
+    {
+        var t = World();
+        var king = StartStep(t, 3, distance: 260f);
+        Assert.True(BossKit.StepUntil(t, () => king.Action.Active, 40));
+        Assert.Equal("lunge", BossWarningArt.Current(king)?.Def.Id);
+        Assert.True(BossKit.StepUntil(t, () => !king.Action.Active, 90));
+        Assert.True(t.Hero.Hp < 1000f);
+        int gap = 0;
+        while (!king.Action.Active && gap < 30) { t.Step(); gap++; }
+        Assert.Equal("judgment", BossWarningArt.Current(king)?.Def.Id);
+        Assert.InRange(gap, 1, 12);
     }
 
     [Fact]
@@ -1225,7 +1271,8 @@ public sealed class BossAct1Tests
 
     [Theory]
     [InlineData("rotfeast", 80, "belly_spray")]
-    [InlineData("rotfeast", 230, "belly_spray")]
+    [InlineData("rotfeast", 230, "belly_rush")]
+    [InlineData("rotfeast", 420, "pounce")]
     [InlineData("blackash", 90, "backstep")]
     [InlineData("blackash", 180, "ambush")]
     [InlineData("blackash", 255, "ambush")]
@@ -1245,11 +1292,12 @@ public sealed class BossAct1Tests
         if (id == "blackash") Assert.True(next >= 0);
     }
 
-    /// <summary>독을 뿌린 뒤 쉬는 동안에는 거리에 맞는 몸놀림을 고른다. 닿으면 주먹, 조금 떨어지면 도약, 멀면 돌진.</summary>
+    /// <summary>독을 뿌린 뒤 쉬는 동안에는 거리에 맞는 몸놀림을 고른다. 닿으면 주먹, 조금 떨어지면 도약이나 돌진, 방 건너편이면 도약.</summary>
     [Theory]
-    [InlineData(100, "crush")]
+    [InlineData(100, "fist")]
     [InlineData(150, "pounce")]
     [InlineData(190, "belly_rush")]
+    [InlineData(600, "pounce")]
     public void Rotfeast_closes_the_gap_by_distance_while_his_venom_rests(int range, string expected)
     {
         var t = World();
@@ -1257,12 +1305,13 @@ public sealed class BossAct1Tests
         foreach (var i in rot.Kit.Abilities[0])
             if (rot.Kit.Part(0, i) is PatternAbility { Def.Id: "spit" or "belly_spray" }) rot.Parts[i].Cooldown = 5f;
         t.Step(2);
-        Assert.Equal(expected, BossWarningArt.Current(rot)?.Def.Id);
+        var pattern = BossWarningArt.Current(rot);
+        Assert.Equal(expected, pattern?.Actions is [FistBlow] ? "fist" : pattern?.Def.Id);
     }
 
     [Theory]
     [InlineData(false, 78, "royal_cuts")]
-    [InlineData(false, 310, "sentence")]
+    [InlineData(false, 310, "lunge")]
     [InlineData(true, 180, "last_judgment")]
     [InlineData(true, 310, "eclipse")]
     public void Arken_links_only_the_final_dash_to_a_range_appropriate_attack(bool second, int range, string expected)
@@ -2409,16 +2458,17 @@ public sealed class BossAct1Tests
     }
 
     [Fact]
-    public void Blackash_fire_fan_five_arrows_only_when_seen_clearly()
+    public void Blackash_fire_fan_five_arrows_only_from_inside_the_screen()
     {
-        // 안 보이는 자리: 주인공 바로 위 300px(띠 안·거리 ≤ 340 이지만 몸 위 끝이 화면 위 밖 — 또렷이 보이지 않음) → 1초 동안 불화살 없음
+        // 화면 밖(주인공 바로 위 300px): 1초 동안 불화살은 없고, 기다리는 대신 머리 위로 건너온다
         var hidden = World();
         Assert.True(hidden.World.Visibility.Enabled);
         var up = Spawn(hidden, "blackash", hidden.Hero.Pos + new Vector2(0f, -300f), SpawnSource.Miniboss);
-        hidden.Step(60);
-        Assert.False(hidden.World.Visibility.IsClearlyVisible(up.Pos, up.BodyTop));
+        hidden.Step(2);
+        Assert.False(hidden.World.Visibility.InView(up.Pos, up.BodyTop * .5f));
+        Assert.Equal("ambush", BossWarningArt.Current(up)?.Def.Id);
+        hidden.Step(58);
         Assert.DoesNotContain(Rec(hidden).Projectiles, p => p.Def.Id == "pj_ash_arrow");
-        Assert.DoesNotContain(Rec(hidden).Telegraphs, _ => true);               // 불비(clear_sight)도 없음
 
         var t = World();
         var ash = Spawn(t, "blackash", t.Hero.Pos + new Vector2(260f, 0f), SpawnSource.Miniboss);
@@ -2443,7 +2493,7 @@ public sealed class BossAct1Tests
         Assert.Equal(Boss(t, 10), fan![0].Damage);
         Assert.Equal(6f, fan[0].Def.HeroHitRadius);                             // 블랙애시 전용 불화살(판정 6, 열린 질문 57)
 
-        // 패턴 정의가 겨누는 둘(불비·불화살 부채)에 clear_sight 를 단다 — 시야 조건 자체는 PatternAbility(SightWallTests·EnemyRulesTests 가 본다)
+        // 패턴 정의가 겨누는 둘(불비·불화살 부채)에 clear_sight 를 단다 — 시야 조건 자체는 PatternAbility(SightWallTests·EnemyRulesTests·BossApproachTests 가 본다)
         var def = Defs.Enemies.Get("blackash");
         Assert.True(def.Patterns.Single(p => p.Id == "fire_fan").ClearSight);
         Assert.True(def.Patterns.Single(p => p.Id == "fire_rain").ClearSight);

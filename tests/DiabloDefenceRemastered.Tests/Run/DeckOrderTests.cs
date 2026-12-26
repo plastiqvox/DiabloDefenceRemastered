@@ -3,8 +3,9 @@ using DiabloDefenceRemastered.Tests.Sim;
 namespace DiabloDefenceRemastered.Tests.Run;
 
 /// <summary>
-/// 방 맵 덱 순서 (기획 10.8 v0.9 "고르기"·설계 13.23 33-6 — WP4 <c>RunPlanner</c> ①): 액트 시작 때 섞은 순서를 차례로 쓰고, 풀을 다 쓰기 전에는 같은 맵을 다시 쓰지 않으며,
-/// 다시 섞은 첫 장은 바로 앞 방 맵이 아니다. 같은 씨앗이면 같은 순서. 실제 <c>stage_cathedral</c>(작은 방 다섯 × 거울판)과, 같은 풀로 방을 늘린 액트로 본다.
+/// 방 맵 덱 순서 (기획 10.8 v0.9 "고르기"·설계 13.23 33-6 — WP4 <c>RunPlanner</c> ①): 섞은 순서를 차례로 쓰고, 풀을 다 쓰기 전에는 같은 맵을 다시 쓰지 않으며,
+/// 다시 섞은 첫 장은 바로 앞 방 맵이 아니다. 방 종류마다 자기 풀의 장만 다시 섞는다. 같은 씨앗이면 같은 순서.
+/// 실제 <c>stage_cathedral</c>(일반 방 여덟 × 거울판, 중간 보스 방 하나)과, 같은 풀로 방을 늘린 액트로 본다.
 /// </summary>
 public sealed class DeckOrderTests
 {
@@ -33,27 +34,32 @@ public sealed class DeckOrderTests
     }
 
     [Fact]
-    public void No_repeat_before_pool_is_used_up_and_boss_room_keeps_arena()
+    public void Normal_rooms_never_repeat_and_boss_rooms_keep_their_open_maps()
     {
-        var poolSize = Act.RoomMaps.Normal.Select(r => r.Id).Union(Act.RoomMaps.Elite.Select(r => r.Id)).Count();
-        Assert.Equal(8, poolSize);   // 2026-11-13: 방 F·G·H 를 더해 다섯 → 여덟
+        Assert.Equal(8, Act.RoomMaps.Normal.Count);   // 2026-11-13: 방 F·G·H 를 더해 다섯 → 여덟
         for (ulong seed = 1; seed <= 50; seed++)
         {
             var rooms = RunPlanner.PlanAct(Act, 1, seed, Rules).Rooms;
-            var small = rooms.Where(r => r.Kind != RoomKind.Boss).Select(Base).ToList();
-            Assert.Equal(8, small.Count);
-            // 앞 다섯 장은 서로 다르고(풀을 다 씀), 같은 맵은 액트에서 많아야 두 번(기획 10.8 "풀 5장이면 같은 맵은 많아야 두 번")
-            Assert.Equal(poolSize, small.Take(poolSize).Distinct().Count());
-            Assert.All(small.GroupBy(m => m), g => Assert.True(g.Count() <= 2, $"씨앗 {seed}: {g.Key} 가 {g.Count()} 번"));
+            // 일반 방 여섯은 풀 여덟 장 안에서 모두 다르다. 사이에 중간 보스 방이 끼어 한 장짜리 풀이 떨어져도 일반 방의 남은 장은 그대로다
+            var normal = rooms.Where(r => r.Kind == RoomKind.Normal).Select(Base).ToList();
+            Assert.Equal(6, normal.Count);
+            Assert.Equal(6, normal.Distinct().Count());
+            Assert.All(normal, m => Assert.Contains(Act.RoomMaps.Normal, r => r.Id == m));
+            // 중간 보스 방 둘은 같은 묘정을 원판과 거울판으로 한 번씩
+            var elite = rooms.Where(r => r.Kind == RoomKind.Elite).ToList();
+            Assert.Equal(["cathedral_court", "cathedral_court"], elite.Select(Base));
+            Assert.NotEqual(elite[0].Mirrored, elite[1].Mirrored);
             Assert.Equal("cathedral_arena", rooms[^1].MapId);
         }
+        // 어느 쪽이 먼저 나올지는 판마다 다르다
+        Assert.Equal(2, Enumerable.Range(1, 50).Select(s => RunPlanner.PlanAct(Act, 1, (ulong)s, Rules).Rooms.First(r => r.Kind == RoomKind.Elite).Mirrored).Distinct().Count());
     }
 
     [Fact]
     public void Reshuffled_first_card_is_not_previous_room_map_and_both_orientations_appear()
     {
         var act = LongAct(31);   // 여덟 장 덱을 세 번 넘게 섞는다
-        var deck = act.RoomMaps.Normal.Select(r => r.Id).Union(act.RoomMaps.Elite.Select(r => r.Id)).Count();
+        var deck = act.RoomMaps.Normal.Count;
         var mirrored = 0;
         var total = 0;
         for (ulong seed = 1; seed <= 40; seed++)
@@ -76,7 +82,7 @@ public sealed class DeckOrderTests
     [Fact]
     public void Reshuffle_avoids_previous_map_when_normal_and_elite_pools_differ()
     {
-        // 일반 풀 셋 + 정예 전용 맵 둘 — 덱 다섯 장 중 일반 방이 뽑을 수 있는 것은 셋뿐이라, 다시 섞은 순서의 맨 앞이 정예 전용 맵일 수 있다
+        // 일반 풀 셋 + 정예 전용 맵 여럿 — 일반 방은 자기 풀 셋만 돌려 쓰고, 다시 섞어도 바로 앞 방 맵이 이어 나오지 않는다
         var normal = Act.RoomMaps.Normal.Take(3).ToList();
         var eliteOnly = Act.RoomMaps.Normal.Skip(3).Concat(Act.RoomMaps.Elite).Where(r => normal.All(n => n.Id != r.Id)).DistinctBy(r => r.Id).ToList();
         Assert.NotEmpty(eliteOnly);

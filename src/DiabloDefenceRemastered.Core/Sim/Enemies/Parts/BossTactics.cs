@@ -2,9 +2,10 @@ using DiabloDefenceRemastered.Core.Nav;
 
 namespace DiabloDefenceRemastered.Core.Sim.Enemies.Parts;
 
-// 개체별 전투 기억. 입력과 남은 자원은 보지 않고 시야 안에서 끝난 회피와 진행 중인 동작만 센다.
+// 개체별 전투 기억. 방 전체를 보지만 입력과 남은 자원은 보지 않는다. 끝난 회피와 진행 중인 동작, 둘 사이의 거리만 센다.
 internal sealed class BossTactics(int drinks)
 {
+    private readonly Dictionary<string, int> _used = new(StringComparer.Ordinal);
     private int _drinks = drinks, _drinkTick = -1000, _dashTick = -1000;
     private int _casting, _far, _nextScan, _shotTick = -1000, _pressureUntil;
     private Vector2 _lastDash;
@@ -30,7 +31,7 @@ internal sealed class BossTactics(int drinks)
         Wounded = ctx.Self.Hp <= ctx.Self.MaxHp * .3f;
         bool drank = w.RunStats.PotionsDrunk > _drinks;
         _drinks = w.RunStats.PotionsDrunk;
-        if (ctx.Decoy is not null || !ctx.SeenClearly || !w.Nav.ProjectileLineClear(ctx.Self.Pos, hero.Pos))
+        if (ctx.Decoy is not null)
         {
             _casting = _far = 0;
             Opening = Trapped = Kiting = false;
@@ -89,29 +90,44 @@ internal sealed class BossTactics(int drinks)
     public void Remember(string? pattern, int tick)
     {
         (_previous, _last, _lastTick) = (_last, pattern, tick);
+        if (pattern is null) return;
+        _used[pattern] = tick;
         if (pattern is "spit" or "belly_spray") _venom = pattern;
     }
 
-    /// <summary>붙었을 때 다음에 쓸 맨손 공격의 점수. 직전 공격을 시작한 틱으로 정해 순서를 외울 수 없고, 살펴보기만 해서는 바뀌지 않는다.</summary>
-    public int Fist(string? id, int slot) => (int)(StableHash.Of((uint)_lastTick, (uint)slot, 0xC7u) % 5u) - (id == _last ? 3 : 0);
+    /// <summary>거리를 좁히는 공격. 이것으로 붙었으면 주먹이 닿는 동안 주먹부터 잇는다.</summary>
+    private static bool Closes(string? id) => id is "pounce" or "belly_rush" or "submerge";
 
-    public int Priority(string? id)
+    /// <summary>붙었을 때 다음에 쓸 맨손 공격의 점수. 직전 공격을 시작한 틱으로 정해 순서를 외울 수 없고, 살펴보기만 해서는 바뀌지 않는다.</summary>
+    public int Fist(string? id, int slot) =>
+        (int)(StableHash.Of((uint)_lastTick, (uint)slot, 0xC7u) % 5u) - (id == _last ? 3 : 0) + (Closes(_last) ? 12 : 0);
+
+    /// <summary>마지막으로 그 공격을 시작한 틱. 아직 쓰지 않았으면 −1. 점수가 같으면 더 오래 묵힌 쪽을 쓴다.</summary>
+    public int LastUsed(string? id) => id is not null && _used.TryGetValue(id, out int at) ? at : -1;
+
+    // 오래 묵힌 공격부터 꺼낸다. 가진 공격을 고루 보여 주고 순서를 외울 수 없게 한다.
+    private int Rested(string id, int tick) => _used.TryGetValue(id, out int at) ? Math.Min(4, (tick - at) / (4 * World.TicksPerSecond)) : 4;
+
+    /// <summary>다음 공격의 점수. 멀면 거리를 좁히는 공격이 앞서고, 방금 쓴 공격은 미루고, 오래 묵힌 공격은 앞당긴다.</summary>
+    public int Priority(string? id, in EnemyCtx ctx)
     {
         if (id is null) return 0;
-        int score = id == _last ? -6 : id == _previous ? -2 : 0;
+        // 걸음이 느린 모르덴은 주먹이 닿지 않으면 곧 먼 것이다(2026-12-26 사용자 "거리 좁히는 패턴을 너무 안 씀").
+        float distance = ctx.DistToHero;
+        bool away = distance > 150f;
+        int score = (id == _last ? -6 : id == _previous ? -2 : 0) + Rested(id, ctx.Tick);
         return score + (id switch
         {
             "backstep" => 25,
-            "belly_rush" => (Trapped || Opening ? 8 : 0) + (Wounded ? 4 : 0),
+            "pounce" => away ? 10 : 1,
+            "belly_rush" => (away ? 9 : 0) + (Trapped || Opening ? 8 : 0) + (Wounded ? 2 : 0),
+            "submerge" => (away ? 10 : 2) + (Dodge != default ? 2 : 0),
             // 발 디딜 곳을 줄이는 공격이다. 이미 장판에 갇혀 있으면 아낀다.
             // 장판과 탄막은 섞지 않고 번갈아 쓴다. 앞의 것이 걷힌 짧은 틈에만 나올 수 있으니 제 차례에는 먼저 고른다.
             "spit" => Trapped ? 0 : (Dodge != default || Kiting || Supported ? 6 : 3) + (_venom == "belly_spray" ? 4 : 0),
             "belly_spray" => _venom == "belly_spray" ? 1 : 6,
-            // 걸음이 느려 멀리서 쏘기만 하면 따라붙지 못한다. 떨어져 있으면 뛰거나 늪으로 건너간다.
-            "pounce" => Kiting || Opening ? 8 : 2,
-            "submerge" => Kiting || Dodge != default ? 9 : 3,
-            // 멀리서 쏘기만 하거나 같은 쪽으로 피하면 머리 위로 건너간다.
-            "ambush" => Kiting || Dodge != default ? 9 : 4,
+            // 제 거리보다 멀거나 멀리서 쏘기만 하거나 같은 쪽으로 피하면 머리 위로 건너간다.
+            "ambush" => Kiting || Dodge != default || distance > (ctx.Self.PhaseIdx == 0 ? 320f : 170f) ? 9 : 4,
             "fire_rain" when Opening || Kiting => 9,
             "fire_trap" when Supported || Dodge != default => 8,
             "blazing_volley" when Wounded => 6,

@@ -153,7 +153,7 @@ public sealed class Barrage(BarrageParams p) : IEnemyAction, IDamageInfo
     private void Wave(in EnemyCtx ctx, ref ActionState action, int k)
     {
         // 재조준 연사는 매번 시야를 확인한다. 첫 발은 이벤트 프레임에서 확인했다.
-        if (!Enabled(ctx) || (WaveOffset(k) > 0 && action.SightGated && !ctx.SeenClearly)) return;
+        if (!Enabled(ctx) || (WaveOffset(k) > 0 && action.SightGated && !ctx.ShotOpen)) return;
         var self = ctx.Self;
         var def = p.Projectile.Def;
         var damage = ctx.FinalDamage(p.Damage);

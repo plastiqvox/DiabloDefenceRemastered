@@ -743,6 +743,7 @@ public sealed record RoomPlan(int Act, int Index, RoomDef Def, MapDef Map, strin
 - `actNumber` = 시작 액트(기본 액트 사슬의 뿌리 = 앞 액트가 없고 `requires` 가 빈 액트)부터 `next_act` 를 따라 센 번호(1부터). `--stage stage_catacombs` 로 시작해도 액트 2 다 — 깊이 기록·`--room 2:n` 이 같은 번호를 쓴다.
 - 방마다 판 흐름 씨앗 `Flow(씨앗, 액트, 방 번호)` 으로 `SimRandom` 하나를 만들어 **이 순서로** 뽑는다(순서를 바꾸면 계약 변경):
   ① **방 맵** — 후보 = (맵, 방향) 쌍(v0.8, 기획 v0.8.1 10.8 "거울판"): 보스 방은 `room_maps.boss`, 아니면 그 종류의 풀. 맵마다 원판, 그 맵이 `mirror: true` 면 바로 뒤에 거울판(풀 순서 → 원판 → 거울판).
+  v0.9 부터 쌍 뽑기는 보스 방에만 남고, 일반·정예 방은 카드 덱 `RunPlanner.MapDeck`(기획 10.8 "고르기")에서 뽑는다. 장마다 방향도 덱이 정한다. 섞을 때는 그 방 종류 풀의 장만 섞고, 바로 앞 방 맵이 첫 장이 되지 않게 한다. 정예 풀이 한 장뿐이어도 일반 방 덱은 그대로 이어지므로 일반 방 여섯은 서로 다른 맵이다. 풀이 한 장이면 원판과 거울판이 번갈아 나온다.
   후보가 둘 이상이면 **바로 앞 방(배열 바로 앞 원소)과 같은 쌍(같은 맵·같은 방향)을 빼고** 균등(앞 방 맵도 씨앗만으로 정해지므로 플레이와 무관). v0.7 의 "앞 방과 같은 맵을 뺀다" 는 풀 2장이면 A·B·A·B 로 굳어 씨앗이 첫 맵만 골랐다 —
   v0.8 은 같은 맵의 다른 방향은 바로 이어 나올 수 있고, 풀이 1장(단계 1·2 의 대성당)이어도 거울판이 있으면 원판·거울판이 번갈아 나온다. 보스 방도 같은 규칙(보스 맵 원판·거울판)이다.
   그래서 방 n 의 **맵은 앞 방들의 계획에 이어지고**, ②~④ 는 `Flow(n)` 만의 함수다(v0.7.1 — 시험 문구도 이대로, 10.1 `Run`). 난수는 v0.7.2 대로 단계마다 하나(①)다.
@@ -1267,8 +1268,10 @@ public sealed class VisibilityField              // Core Sim/Visibility (계약�
     public bool IsVisible(Vector2 pos);           // 보임: |pos − HeroPos| ≤ R 이고 pos 의 칸이 InSight
     public bool IsClearlyVisible(Vector2 pos, float top);   // 또렷이 보임: 보임 + |pos − HeroPos| ≤ R − rules.sight.edge(40)
                                                   //   + 발 pos 와 몸 위 끝 (pos.x, pos.y − top) 이 둘 다 ViewRect 를 rules.sight.view_inset(16)만큼 줄인 사각형 안. top = 몸 높이(BodyTop, 아래)
+    public bool InView(Vector2 pos, float top);   // 화면 안: 위의 사각형 조건만(빛과 벽은 보지 않음). 방 전체를 보는 보스가 쏠 자리를 잴 때 쓴다(6.6)
     public float ClearReach(Vector2 dir, float top);        // L: HeroPos 에서 방향 dir 로 "또렷이 보임" 의 거리·화면 조건(벽 가림 제외)을 지키는 가장 먼 거리
                                                   //   = min(R − edge, 그 방향 반직선이 위 안쪽 사각형(위 변은 top 만큼 아래로)을 나가는 거리). kite 띠 당기기(6.6)
+    public float ViewReach(Vector2 dir, float top);         // ClearReach 에서 빛 조건(R − edge)을 뺀 것. 중간 보스의 kite 가 쓴다
     public bool InSight(int tx, int ty);   public int ChangedTick(int tx, int ty);              // 확장 격자(맵 밖 포함) — 그리기·디버그
     public bool IsExplored(int tx, int ty);   public int ExploredCount { get; }   public ulong ExploredHash { get; }   public int ExploredVersion { get; }   // N×N 만
     internal void Update(World world);            // BeginTick
@@ -1295,7 +1298,7 @@ public static class FogMath                       // Core Sim/Visibility (구현
 - **쓰는 곳**: 원거리 사격·`kite`·돌진 시작(또렷이 보임, 6.6), 그리기(7.10)·미니맵 점(8.2), 공정성 계측(10.1), `--debug-nav sight`(9절).
   **쓰지 않는 곳**: 일반 생성 자리(v0.5.1 에서 뺌 — 6.12), 주인공 무기 조준(기획 5.1 — 시야와 상관없음, 열린 질문 23), 상한 정리(화면 밖 기준 그대로, 기획 2.3), 소리(7.9), 자동 조작 `AutoplayPolicy`(봇은 안개 무시), `--stress` 채우기(개발 옵션).
   조준을 "보임" 인 적으로 줄이기로 하면(기획 열린 질문 23) WP3 의 조준 후보 거르기에 `IsVisible` 하나를 더한다.
-- 중간 보스·보스, 주인공에 닿은 적, 자폭 점화 중인 적이 "늘 보임" 인 것은 **그리기 규칙**이다(7.10). 시야 질의는 등급을 모른다 — 보스 패턴에 시야 조건이 없는 것은 부품 쪽 규칙이다(6.6).
+- 중간 보스·보스, 주인공에 닿은 적, 자폭 점화 중인 적이 "늘 보임" 인 것은 **그리기 규칙**이다(7.10). 시야 질의는 등급을 모른다. 보스가 방 전체를 보는 것은 부품 쪽 규칙이다(6.6 `SeenClearly`·`ShotOpen`).
   "닿은 거리" 는 적마다 `Enemy.TouchReach`(두 반경에 더하는 값 = max(`rules.sight.touch_margin`, 그 적의 단일 대상 근접 사거리 여분 + 타격 여유 10), 생성 때 WP4)다 —
   근접 사거리가 몸 반경 합 + 6 보다 긴 적(13.5-13 은 + 50 까지 허용)이 1칸 벽(두께 약 28.6px) 너머에서 숨은 채 때리지 않게(v0.5.1).
 - 결정성: 정수 선분·고정 순회 순서, 사전 없음. `StateHasher`(3.4)에 `ExploredHash`(가 본 칸 비트맵의 `StableHash`)를 넣는다(WP7) — 시야가 실행마다 달라지면 해시가 갈린다.
@@ -1854,7 +1857,7 @@ public interface IDataValidator { string Name { get; } void Validate(GameDefs de
 { "type": "split_on_death", "spawn": "mud_man", "count": 3, "throw": 80, "delay": 0.3 }
 ```
 
-- **`clear_sight`**(패턴 조건, v0.5.3 — 기획 13.3 "또렷이 보임"): `true` 면 `PatternAbility.TryBegin` 이 다른 조건에 더해 `EnemyCtx.SeenClearly` 를 보고, 이벤트 프레임에 한 번 더 본다(6.6). 직선 예고가 있는 몸통 돌진은 꼬리 탄과 끝 내려찍기가 없으면 시작할 때만 검사한다. 단독 탄막 중 `commit_on_warning`을 켠 모르덴의 사방 분사와 이셀라 관통 저격(뒤따르는 길 폭발과 `CinderSnipe` 포함), 모르덴의 토하기(`Vomit`)는 예고를 시작하면 시야가 끊겨도 취소하지 않는다. 조준은 시야 안에서 `aim_lock_lead`초 전까지 갱신한다. 관통 저격은 이동 속도로 화살 도착 위치를 예측하며 벽 뒤로 숨으면 마지막 사선을 유지한다. `ActionState.Dir`과 `Point`가 예고와 실제 발사의 방향 및 사거리를 함께 결정한다.
+- **`clear_sight`**(패턴 조건, v0.5.3 — 기획 13.3 "또렷이 보임"): `true` 면 `PatternAbility.TryBegin` 이 다른 조건에 더해 `PatternAbility.Sighted` 를 보고, 이벤트 프레임에 한 번 더 본다(6.6). 일반 적은 또렷이 보일 때만 참이다. 중간 보스와 보스는 방 전체를 보므로 도약·돌진·솟구치기를 어디서든 시작하고, 곧게 쏘는 공격(`Barrage`·`Vomit`·`RetreatShot`)만 화면 안이고 길이 트였는지(`ShotOpen`)를 본다. 직선 예고가 있는 몸통 돌진은 꼬리 탄과 끝 내려찍기가 없으면 시작할 때만 검사한다. 단독 탄막 중 `commit_on_warning`을 켠 모르덴의 사방 분사와 이셀라 관통 저격(뒤따르는 길 폭발과 `CinderSnipe` 포함), 모르덴의 토하기(`Vomit`)는 예고를 시작하면 시야가 끊겨도 취소하지 않는다. 조준은 시야 안에서 `aim_lock_lead`초 전까지 갱신한다. 관통 저격은 이동 속도로 화살 도착 위치를 예측하며 벽 뒤로 숨으면 마지막 사선을 유지한다. `ActionState.Dir`과 `Point`가 예고와 실제 발사의 방향 및 사거리를 함께 결정한다.
   원거리 사격과 모르덴의 토하기·사방 분사·도약·돌진·독늪 솟구치기에 사용한다. 계약 `PatternDef.ClearSight`(WP1d).
 - 중간 보스도 `behaviors` 와 `patterns` 를 함께 가진다(정의 형이 이미 둘을 따로 가진다). 슬롯 = 정의 부품 + 패턴 합집합: 이셀라 11(`kite` + 두 페이즈의 패턴 10), 데스스핏 3, 슬러지 남작 3(패턴 2 + 죽음 훅) — 12 안.
   `kite` 의 "다가감"(`SeekHero`)은 정의 `movement` 대로 A* 를 탄다(4.4 `MoveIntent`), 물러남(`Away`)·멈춤(`Hold`)은 일반 궁수와 같다.
@@ -1905,7 +1908,7 @@ public interface IEnemyAction
 [InlineArray(12)] public struct PartSlots { private PartSlot _e0; }
 public struct PartSlot    { public float Cooldown, Timer; public int Counter; public bool Fired; public EntityId Ref; }
 public struct ActionState { public sbyte PartIndex, ActionIndex; public byte Stage; public float T; public Vector2 Dir, Point; public EntityId Target; }
-public readonly struct EnemyCtx(World world, Enemy self) { /* 거리·길 트임·SeenClearly·난수(Ai)·적대 대상 질의·ICombatSpawner·피해 요청·버프 붙이기·PlacementResolver 도우미 */ }
+public readonly struct EnemyCtx(World world, Enemy self) { /* 거리·길 트임·SeenClearly·ShotOpen·Pace·난수(Ai)·적대 대상 질의·ICombatSpawner·피해 요청·버프 붙이기·PlacementResolver 도우미 */ }
 ```
 
 - `EnemyThinkSystem`은 매 틱 모든 적의 기절 시간을 갱신한 뒤 `PackTactics.Prepare`에서 `MeleeFormation`으로 근접 공격 차례와 방패 위치를 정한다. 사격·돌진·점화·투척은 같은 방에서 주인공을 노리는 적끼리 준비 시작을 분산한다. 실제로 `TryBegin`이 성공해야 다음 시작 시각을 기록한다. 대기 중에는 쿨다운을 소비하지 않고 기존 이동 명령과 골렘 유인을 우선한다. `barrage.keep_distance`가 켜진 단독 연사는 후퇴 중 `BeginTick`도 미뤄 다음 파도까지 남은 틱을 보존한다.
@@ -1913,13 +1916,13 @@ public readonly struct EnemyCtx(World world, Enemy self) { /* 거리·길 트임
 - `GroundPoolPattern`이 생성 시 `Hazard.SpellWall`에 줄 배치 여부를 기록한다. `PackTactics.Prepare`에서 활성 칸을 모아 `SpellWallTactics`가 적 반경을 포함한 원별 경로 검사를 한다. 이탈은 진행 중인 행동과 호위 지시 다음에, 우회는 이동 목표를 정한 뒤에 적용한다. 시전 틱과 무기 칸이 같은 줄의 양 끝만 우회 후보로 쓴다. 장판의 실제 타격과 수명은 `HazardsSystem`에서 처리한다.
 - `AutoplayPolicy`는 폭발 반경에 주인공 반경을 한 번만 더한다. 돌진 폭과 내려찍기 반경은 해당 공격의 설정을 읽고 피해가 없는 순간이동 예고는 회피 대상에서 제외한다.
 - 방패가 깨지면 `Enemy.CurrentSprites`가 생존 및 사망 그림을 `broken_guard_sprites`로 바꾼다. 공격 판정은 기존 클립 기준이며 파괴를 일으킨 한 번의 피해에만 `DamageNumber.GuardBreak`를 기록한다.
-- **시야 조건**(v0.5, 기획 10.7 공정성): `EnemyCtx.SeenClearly` = `World.Visibility.IsClearlyVisible(self.Pos, self.BodyTop)`(4.11 — v0.5.1: 몸 위 끝까지).
-  v0.5.3: v0.5 의 "정의 `rank` 가 `miniboss`·`boss` 면 늘 참" 을 없앴다 — 등급과 상관없이 실제 시야다(기획 v0.6.2 25절 넘긴 것 1). 보스가 시야를 안 보는 것은 **패턴에 조건이 없어서**이고,
-  보스 패턴은 `clear_sight` 를 단 것만 본다(6.5). MVP 의 다른 중간 보스·보스는 `shoot_projectile`·`kite`·`charge` 를 쓰지 않아 바뀌는 것이 없다. `[해석]` 이것을 쓰는 곳은 넷이다.
+- **시야 조건**(v0.5, 기획 10.7 공정성): 일반 적의 `EnemyCtx.SeenClearly` = `World.Visibility.IsClearlyVisible(self.Pos, self.BodyTop)`(4.11 — v0.5.1: 몸 위 끝까지).
+  2026-12-26: 중간 보스와 보스(`rank`)는 방 전체를 본다(사용자 "보스는 전맵을 다 본다고 생각하고 싸워야 할 듯", 기획 9.4 "방 전체를 봄"). `SeenClearly` 가 늘 참이라 등불 밖에서도 패턴과 추격을 시작한다. 보스는 안개와 상관없이 늘 그려지므로(7.10) 안 보이는 데서 시작하는 공격은 없다.
+  곧게 쏘는 공격만 `EnemyCtx.ShotOpen` = `Visibility.InView(self.Pos, BodyTop × 0.5)` + `Nav.ProjectileLineClear` 를 본다. 화면 밖이나 벽 너머에서는 쏘지 않고 다가온다. v0.5.3 의 "등급과 상관없이 실제 시야" 는 이 결정으로 버렸다. 이 조건을 쓰는 곳은 넷이다.
   - `shoot_projectile.TryBegin`: 거리·쿨·`ProjectileLineClear` 에 더해 `SeenClearly`. v0.5.3: **이벤트(발사) 프레임에 `SeenClearly` 를 한 번 더 보고, 거짓이면 그 발사만 버린다**(클립은 끝까지, 쿨은 씀).
     시작과 발사 사이(활 클립 약 0.5s)에 주인공이 움직여 안 보이게 될 수 있는데, 공정성 `unseen_shots`(10.1)는 투사체가 생기는 순간을 센다 — 기획 8.1 "또렷이 보일 때만 쏜다" 를 쏘는 순간에 맞춘다. `[해석]`
-  - `PatternAbility`(v0.5.3): 패턴에 `clear_sight` 가 있으면 `TryBegin` 조건에 `SeenClearly`, `ActionState.SightGated`가 참일 때만 이벤트 프레임에 다시 보고 거짓이면 그 패턴의 `actions` 를 하나도 `Begin` 하지 않는다(위와 같은 규칙).
-    `clear_sight` 패턴이 만드는 투사체는 `EnemyProjectileSpawn.SightGated = true`(WP1d) — 공정성 계측이 이 발사를 보스 제외에서 빼고 센다(10.1).
+  - `PatternAbility`(v0.5.3): 패턴에 `clear_sight` 가 있으면 `TryBegin` 조건에 `Sighted`(탄막·토하기·도약 사격이 든 패턴은 `ShotOpen`, 그 밖은 `SeenClearly`), `ActionState.SightGated`가 참일 때만 이벤트 프레임에 다시 보고 거짓이면 그 패턴의 `actions` 를 하나도 `Begin` 하지 않는다(위와 같은 규칙).
+    `clear_sight` 패턴이 만드는 투사체는 `EnemyProjectileSpawn.SightGated = true`(WP1d) — 공정성 계측이 이 발사를 보스 제외에서 빼고 센다(10.1). 보스의 발사는 화면 밖에서 나갔을 때만 센다.
   - `kite.TryPosition`(v0.5.1 — 기획 v0.6.1 8.3 "띠 당기기", 떨림 막기 R29): L = `World.Visibility.ClearReach(normalize(self.Pos − HeroPos), self.BodyTop)`(그 방향으로 또렷이 보이는 가장 먼 거리, 벽 제외).
     쓰는 띠 = 최대' = min(최대, L − 10), 최소' = min(최소, 최대' − 40). ① `SeenClearly` 가 거짓이거나 거리 > 최대' → `SeekHero`(다가감). ② 거리 < 최소' → 물러남. ③ 그 밖 → 멈추고 쏨.
     v0.9 플레이 관찰: 거리 < 최소' 인데 `SeenClearly` 가 거짓이면(벽 모서리 뒤) ① 보다 먼저 **멈춤** — ① 을 먼저 따르면 1px 다가가 보임 → ② 물러남 → 안 보임을 매 틱 되풀이했다(액트 1 씨앗 7, `kite_switches` 3921 > kite 적 초 2577). 안 보이니 쏘지도 않는다.
@@ -1927,7 +1930,7 @@ public readonly struct EnemyCtx(World world, Enemy self) { /* 거리·길 트임
     L 은 틱마다 그 적 방향으로 한 번(사각형 네 변과 원 하나의 교점 — 할당 없음). 물러날 수 없을 때(0.5s 못 움직임) 제자리 사격은 그대로이고 `shoot_projectile` 쪽 조건을 탄다.
     `kite` 상태가 바뀔 때마다 `World.Fairness.KiteSwitches` 를 1 늘린다(계측, 10.1).
   - `charge.TryBegin`: 길 트임(`HasClearLine`)·거리 ≤ 260 에 더해 `SeenClearly`. 돌진 중에 안 보이게 되어도 끊지 않는다(시작 조건일 뿐).
-  `kite` 는 등급과 상관없이 위 규칙 그대로다 — 중간 보스 이셀라(기획 9.4)도 안 보이면 다가가고 띠를 당긴다(`BodyTop` = `body_height` × 최종 크기 1.5). `later_band`가 있으면 `PhaseIdx > 0`부터 그 띠를 쓴다. 화살을 만들지 않는 48px(`spawn_clear`)보다 넉넉히 멀어야 한다.
+  중간 보스 이셀라(기획 9.4)의 `kite` 는 같은 규칙에서 빛만 뺀다. `SeenClearly` 대신 `ShotOpen` 으로 다가갈지 정하고, `ClearReach` 대신 `ViewReach`(몸 높이의 절반)로 띠를 당긴다. `later_band`가 있으면 `PhaseIdx > 0`부터 그 띠를 쓴다. 화살을 만들지 않는 48px(`spawn_clear`)보다 넉넉히 멀어야 한다.
   `clear_sight` 가 없는 보스 패턴(`PatternAbility`)·근접(`chase_melee`·`melee_slam`)·`self_destruct`·오라·함성에는 시야 조건이 없다(기획 9.5 — 보스는 늘 보이고, 근접·자폭은 닿아야 맞는다).
   대신 그리기가 닿는 적을 늘 보인다: 근접은 `Enemy.TouchReach`(4.11), 자폭은 **점화 중 `Visual.ForceShown = true`**(v0.5.1 — 점화 뒤 주인공이 벽 모서리를 돌아도 반경 60 폭발 전에 번쩍임 예고가 보인다, 기획 12.6).
   E 단계에 멀리서 때리는 새 부품을 만들면 같은 `SeenClearly` 를 쓴다(6.13 "새 부품" 규칙). 시험은 10.1 `Enemies`, 전체 계측은 10.1 `InvariantChecker` 의 공정성 열.
@@ -1973,8 +1976,8 @@ public struct MoveOrder { public OrderKind Kind; public Vector2 Dir; public Enti
 3. 버프 만료 정리, 지속 효과 부품 `Tick`(오라는 대상에게 2틱짜리 버프를 다시 붙인다 — 범위를 벗어나면 저절로 사라짐).
 4. 이동 지시가 `Flee` 면 `Away(주인공)` 의도만 내고 8번으로(능력 안 씀).
 5. 독점 행동이 진행 중이면 그 부품의 `Tick` 만(끝나면 `Active` 로).
-6. 아니면 능력 부품을 슬롯 순서대로 `TryBegin`한다. 중간 보스는 `MinibossTactics.PickPattern`이 고른 패턴만 시도한다. 체력 문턱을 먼저 처리하고 나머지는 선호 거리와 전황을 합산한다. 후보를 검토하는 동안 쿨다운을 소비하지 않는다. 납골당의 세 보스는 개체별 `BossTactics`에 관찰한 회피·시전·물약 사용과 공격 이력을 기록한다. 소환수와 독늪은 12틱 간격으로 확인한다. 아르켄의 순서 변경은 짝지은 공격 안에서만 허용하고 지연 2타는 준비 시점에 `ActionState.Sub`에 고정한다. 피해와 그림이 같은 `RoyalStaff.Clock`을 읽는다.
-7. 독점 행동이 없으면 이동 의도: 이동 지시(`March` → `Heading`, `Follow` → `SeekPoint(대장 + 자리)`)가 있으면 그것, 없으면 위치 잡기 부품, 없으면 `SeekHero`.
+6. 아니면 능력 부품을 슬롯 순서대로 `TryBegin`한다. 중간 보스는 `MinibossTactics.PickPattern`이 고른 패턴만 시도한다. 체력 문턱을 먼저 처리하고 나머지는 선호 거리와 전황을 합산한다. 점수가 같으면 가장 오래 쓰지 않은 공격(`BossTactics.LastUsed`)을 고른다. 정의 순서로 고르면 뒤에 적힌 공격이 끝내 나오지 않을 수 있었다. 후보를 검토하는 동안 쿨다운을 소비하지 않는다. 납골당의 세 보스는 개체별 `BossTactics`에 관찰한 회피·시전·물약 사용과 공격 이력을 기록한다. 소환수와 독늪은 12틱 간격으로 확인한다. 아르켄의 순서 변경은 짝지은 공격 안에서만 허용하고 지연 2타는 준비 시점에 `ActionState.Sub`에 고정한다. 피해와 그림이 같은 `RoyalStaff.Clock`을 읽는다.
+7. 독점 행동이 없으면 이동 의도: 이동 지시(`March` → `Heading`, `Follow` → `SeekPoint(대장 + 자리)`)가 있으면 그것, 없으면 위치 잡기 부품, 없으면 `SeekHero(ctx.Pace)`(보스의 `hurry` 는 주인공이 멀거나 벽을 돌아가야 할 때 걸음을 재촉한다).
 8. 이동 속도(`MoveSpeed` = 정의 × 등급 × (1 + 접두사·버프 `speed_pct` 합) × 광폭화)와 표시 상태(`Visual`, 아래)를 쓴다. 애니메이션 시계(`AnimClock`) 진행.
 
 - 죽음(`DeathHooks`): `Cause == Damage` 면 진행 중 행동에 `Interrupt(Death)` → `self_destruct` 는 여기서 폭발하지 않고 `fx_spark` 만(기획 8.3) → 죽음 훅들 → 호위 공포.
@@ -2314,7 +2317,8 @@ v0.2 의 `maps`(배경 그림 `Dungeon1` + 손 좌표 충돌)와 `obstacle_kinds
   `ArenaGrid.Prop(tx, ty)` 는 위 글자(격자 밖 `#`)를 돌려준다(미리보기·로그).
 
 ```json
-// Data/maps/cathedral_arena.json (WP5)
+// 안쪽 방이 있는 맵의 예. 2026-12-25 까지의 cathedral_arena 이고 지금은 합성 시험 맵 ④ TestDefs.RoomMapExample 로 남아 있다. 아래 주석의 "실제" 는 그때의 파일이다.
+// 지금의 Data/maps/cathedral_arena.json 은 안쪽 방과 짧은 벽이 없는 열린 방이다(아래 "열린 보스 방", 기획 10.3).
 {
   "maps": [
     { "id": "cathedral_arena", "tileset": "l1", "palette": "l1_1", "size": 20,
@@ -2449,11 +2453,12 @@ v0.2 의 `maps`(배경 그림 `Dungeon1` + 손 좌표 충돌)와 `obstacle_kinds
 **방 맵** (v0.7, 사용자 결정 R, 기획 10.8) — 방 맵도 지금의 `maps` 정의·배치·성질 표 그대로이고 위 규칙을 모두 따른다. 더하는 것만 적는다.
 
 - **`room_kinds`**(계약 `MapDef.RoomKinds` = `IReadOnlyList<RoomKind>`, 기본 빈 목록): 그 맵을 쓸 수 있는 방 종류(`normal`·`elite`·`boss`). 비어 있으면 방 맵이 아니다(방 없는 월드·`--map` 미리보기에만). 액트의 방 맵 풀(6.12)에 든 맵은 그 종류를 담아야 한다(13.5-23).
-- **크기 둘**: 작은 방 = 메가 16(N 32, 외곽 상자 2048×1152 — 일반·정예 방, 액트마다 MVP 2장), 큰 방 = 지금 아레나(`cathedral_arena` 40·`catacombs_arena` 44 — 보스 방). 크기는 `size` 그대로이고 따로 적지 않는다.
+- **크기 둘**: 작은 방 = 메가 16(N 32, 외곽 상자 2048×1152 — 일반·정예 방, 액트 1 은 일반 8장과 정예 `cathedral_court` 1장), 큰 방 = 지금 아레나(`cathedral_arena` 40·`catacombs_arena` 44 — 보스 방). 크기는 `size` 그대로이고 따로 적지 않는다.
   격자·해시·시야 확장 격자 배열은 맵 크기로 잡으므로(4.2·4.8·4.11) 작은 방은 그만큼 작다.
-- **`cathedral_arena` 의 새 역할**(사용자 결정 R — 버리지 않음): 액트 1 **보스 방**(해골왕)이고, 작은 방 맵이 생기기 전인 **단계 1 의 모든 일반 방**이다(들어오는 문만 바뀜). `room_kinds: ["normal", "boss"]`.
+- **열린 보스 방**(2026-12-26, 기획 10.3): 5·7번 방(모르덴·이셀라)은 `cathedral_court`(메가 16, 거울판 있음), 9번 방(아르켄)은 `cathedral_arena`(메가 20) 하나씩만 쓴다. 안쪽 벽이 없고 기둥과 석관은 가장자리에만 있어 돌진·도약·화살이 벽에 걸리지 않는다. `cathedral_arena` 에는 `room_*` 기준점이 없으므로 방 체류 압박과 `--autoplay-visit rooms` 가 이 맵에서 할 일이 없다.
+- **`cathedral_arena` 의 역할**(사용자 결정 R — 버리지 않음): 액트 1 **보스 방**(해골왕)이고, 작은 방 맵이 생기기 전인 **단계 1 의 모든 일반 방**이었다(들어오는 문만 바뀜). `room_kinds: ["normal", "boss"]`.
   정예 방에는 쓰지 않는다(기획 10.8 — 같은 큰 방을 한 액트에서 두 번 이상 보지 않게). 단계 2 에 대성당 작은 방 2장이 생기면 그 스테이지의 일반 풀에서 빠진다(맵의 `room_kinds` 는 그대로 둬도 됨 — 풀이 정한다).
-  피 방·창살 방(문 하나)·방 보급·방 체류 압박은 이 큰 방에서만 일한다(작은 방에는 문 하나인 방이 없다, 아래).
+  문 하나인 방(피 방·창살 방)과 방 체류 압박은 2026-12-25 까지 이 큰 방에서만 일했다(작은 방에는 문 하나인 방이 없다, 아래). 규칙과 코드는 남아 있고 지금은 합성 시험 맵이 지킨다.
 - **문 넷과 `center` 필수**: `room_kinds` 가 빈 목록이 아니면 `gates` 가 정확히 `gate_nw`(nw)·`gate_ne`(ne)·`gate_se`(se)·`gate_sw`(sw) 넷이고 `entries` 도 그 넷, 기준점 `center` 가 있다(v0.7 은 보상 자리 — v0.8 부터는 큰 적 길 검사 13.5-5 의 목적지로만, 보상 자리는 주인공 앞 3.6). 이벤트의 `entry:` 이름이 맵이 바뀌어도 같게 하려는 것이다(13.5-23).
   **입구와 문이 같은 자리**(v0.8.1, 13.5-23 ③ — `ValidateRooms`, 원판·거울판 모두): 입구마다 `inside` 에서 가장 가까운(칸 마름모 중심 거리) 문 틈 칸(`GateZones.Compute` 의 `Cells`)이 **같은 ID 문**의 칸이어야 한다. 아니면 `입구 gate_nw 가 문 gate_ne 앞에 있음` 오류 — ID 넷이 있는지만 보던 검사는 입구 좌표가 다른 문 앞에 있어도 통과했다.
 - **문 틈 칸·맞은편 문** `Map/GateZones`(계약·구현 WP1e, 결정적): `GateZones.Compute(MapDef, ArenaGrid) → IReadOnlyDictionary<string, GateZone>`,
@@ -2486,7 +2491,7 @@ v0.2 의 `maps`(배경 그림 `Dungeon1` + 손 좌표 충돌)와 `obstacle_kinds
   `RoomFloors`·`GateZones`·`MapArea` 도 거울판 `MapDef` 를 그대로 받는다 — 거울판을 아는 코드는 `MapMirror`·`RunPlanner` ①·`RoomState.RemapEntry`/`RemapMarch` 셋뿐이다.
 - **쓰는 곳**: `RunPlanner` ① 의 (맵, 방향) 뽑기(3.6), `ROOM` 로그 `map=<원판 ID> mirror=1`, `--map <id>@m`(미리보기 — 9절), 가져오기 굽기 목록(원판 + `mirror: true` 인 맵의 거울판), 시작 검사 ③·13.5-10 의 맵 그림 이름(거울판 `art` 포함), 넓이 배율(`AreaScaleOf` — 거울판은 원판 값).
   점 빛 `[tx,ty]` 는 거울판에서 엉뚱한 자리가 되므로 거울판을 쓰는 액트도 점 빛은 기준점 ID 만 쓴다(13.5-23 ⑤ — "방 맵이 둘 이상" 조건에 "거울판이 있는 맵이 하나라도" 를 더함).
-- `cathedral_arena` 는 L1 짝 표가 그 맵의 조각(창살 `grate_h`·닫힌 문 `door_closed` 포함)을 다 덮은 뒤에 `mirror: true` 를 단다(WP0 이 짝 조각 번호·성질을 확인 → WP5). 그 전의 단계 1 은 들어오는 문만 바뀐다.
+- `cathedral_arena` 는 `mirror` 를 달지 않는다. 배치가 대각선에 대칭이라 거울판을 만들어도 같은 방이다. 정예 방 `cathedral_court` 는 거울판이 있다.
 
 
 #### 6.11 변 규칙 `joins`·별칭 `aliases`·맵 끝 흐림 (2026-11-15)
@@ -2515,7 +2520,7 @@ v0.7(사용자 결정 R, 기획 2.5·13.1): 스테이지 정의 하나가 **액�
 {
   "stages": [
     { "id": "stage_cathedral", "name": "대성당", "next_act": "stage_catacombs",
-      "room_maps": { "normal": ["cathedral_room_a", "cathedral_room_b"], "elite": ["cathedral_room_a", "cathedral_room_b"], "boss": "cathedral_arena" },
+      "room_maps": { "normal": ["cathedral_room_a", "…", "cathedral_room_h"], "elite": ["cathedral_court"], "boss": "cathedral_arena" },
       "rooms": [                                                       // 순번 = 배열 순서(1부터 보임). t 범위는 0:00 부터 빈틈 없이(13.5-23)
         { "kind": "normal", "from": "00:00", "to": "01:00", "floor": 1 },          // 일반 방 생존 시간 = to − from. floor(v0.8) = 원작 층(방 문구·계단 문)
         { "kind": "normal", "from": "01:00", "to": "02:15", "floor": 1 },
@@ -2609,7 +2614,7 @@ v0.7(사용자 결정 R, 기획 2.5·13.1): 스테이지 정의 하나가 **액�
   기본 액트의 방 맵 풀에 묶음 타일셋 맵이 있어도 오류(13.5-10 묶음판 귀속 — 맵 그림 → 그 맵을 풀에 둔 스테이지). 헬파이어 액트를 어디에 잇는지(계단 둘 / 따로 판)는 기획 열린 질문 38 — 계단 둘이면 `next_act` 를 목록으로 바꾼다(계약 변경).
 - **안쪽 방과 생성**(v0.6, 기획 2.4·10.1): 일반 생성 자리 규칙은 그대로다(생성 띠·걸을 수 있음·여유 거리) — 방 안도 후보다. 갇힌 바닥 칸이 없으므로(13.5-5) 방 안에서 생긴 적은 문으로 나와 플로우 필드를 따라온다.
   포위 고리·`summon`·`telegraphed_blast` 지점은 4.10 의 길 거리 조건을 쓴다(벽 너머 방 안 자리 버림).
-- **방 보급 `room_supply`**(v0.6.3, 기획 10.1·10.3·10.4·13.4 — v0.7: 시각은 보스 방의 t, 액트 1 10:40·11:40·12:40·13:40, 기준점은 그 보스 방 맵의 `room_*`. 작은 방에는 문 하나인 방이 없어 보급도 없다): `{ "at": "10:40", "type": "room_supply", "anchor": "room_blood", "pickup": "potion_health" }` — 이벤트 부품(WP4). 그 시각에
+- **방 보급 `room_supply`**(v0.6.3, 기획 10.1·10.3·10.4·13.4 — v0.7: 시각은 보스 방의 t, 액트 1 10:40·12:40·13:40, 기준점은 그 보스 방 맵의 `supply_west`·`supply_east`. 작은 방에는 보급이 없다): `{ "at": "10:40", "type": "room_supply", "anchor": "supply_west", "pickup": "healing_potion" }` — 이벤트 부품(WP4). 그 시각에
   `World.Spawner.SpawnPickup(new PickupSpawn(정의, World.Resolved.Anchor(anchor), SupplyRoom: anchor))` 로 기준점 자리에 획득물 하나를 놓는다.
   같은 기준점에 **살아 있는 보급**(`World.Pickups` 중 `SupplyRoom == anchor`)이 있으면 생략한다(쌓이지 않음) — "안 주운 보급" 상태는 이 필드 하나이고 따로 표를 두지 않는다.
   씨앗을 쓰지 않는다(같은 시각·같은 자리). 보급은 수명·상한 정리에서 빠지고(WP3) 미니맵에 흰 점으로 늘 보인다(WP6 — 가 본 곳이 아니어도, 8.2). 주우면 WP3 가 틱 이벤트 `SupplyCollected(방 ID, 정의, 자리)` 를 낸다.
@@ -3236,6 +3241,7 @@ public sealed class ShopState
 - 순서가 가리키는 패턴 ID 는 그 페이즈의 완성 목록(`PhaseDef.Patterns`, 정의 `patterns`)에 있어야 한다. **순서 패턴은 조건 키(`cooldown`·`hp_once`·`range_band`·`clear_sight`)를 두지 않는다**(로딩 오류). 조건 키가 하나도 없는 패턴은 어느 순서엔가 들어 있어야 한다(아니면 오류 — 쉼 없이 되풀이되는 일을 막음).
 - 순서 패턴은 개별 슬롯을 쓰지 않는다. `PatternSequence` 하나가 모든 페이즈에서 슬롯 하나를 공유한다. 아르켄은 내려찍기도 순서에 포함하므로 보스 슬롯은 총 하나다.
 - `Counter`는 다음 칸, `Cooldown`은 남은 대기 시간이다. `approach`가 있으면 거리와 시야를 확인하고 `Timer`로 추격 시간을 잰다. `sequence.ranged`가 있으면 0.85초 뒤 그 칸을 원거리 패턴으로 대체하고 해당 패턴의 `wait`와 `rest`를 쓴다. 없으면 2.4초 뒤 다음 칸으로 넘어간다. 완료 시 `rest`를 `Fired`에 기록해 대기 중 이동을 막는다.
+- `sequence.pursuit`(2026-12-26)는 걸어서 따라붙지 못한 근접 칸 앞에 끼우는 돌진이다. 추격한 시간이 원거리로 바꿀 때(0.85초, 전황에 따라 0.35초나 0.55초)의 절반에 이르면 칸마다 한 번 쓴다(`PartSlot.Pursued`). 끝나도 칸을 넘기지 않으므로 붙었으면 미뤄 둔 근접 공격을 바로 잇고, 그래도 닿지 않으면 곧 `ranged`로 바꾼다. 돌진할 길이 막혔으면 건너뛴다. 지금 대신 쓰는 공격은 `PartSlot.Stead`(`SequenceStead`)에 적어 예고·실행·중단이 같은 패턴을 읽는다. 아르켄이 두 페이즈에서 같은 `lunge` 패턴을 쓴다.
 - 아르켄의 `summon`은 `replenish`를 켜서 같은 소환자의 생존 수를 병종별로 뺀 뒤 `alive_cap` 안에서 보충한다. 소환은 즉시 끝나므로 여러 틱에 걸친 돌진·순간이동·탄막 앞에 둔다. 2페이즈 전환 시 `clear_summons`로 자신이 부른 해골만 `Collapse` 처리해 새 호위대 자리를 비운다.
 - `DeathHooksSystem`은 피해로 사망한 보스의 직속 소환수를 개별 죽음 훅보다 먼저 정리한다. 피해 판정에서 결정한 `WeakPoint`를 숫자와 타격 연출에 함께 전달한다. 절단 위치는 보스가 이동해도 고정한다.
 - `OssuaryPose`는 행동 시간과 방향으로 궁수·구울의 전용 동작을 고른다. `tools/PackOssuaryActions.ps1`로 5방향 원화와 좌우 반전 3방향을 발 위치에 맞춰 묶는다. 원화·프롬프트·검수 자료는 `G:/Workspace/art-previews/DiabloDefenceRemastered/ossuary-actions-1797540102417/`에 보관한다. 전용 효과음은 `tools/make_ossuary_sounds.py`로 생성한다.
@@ -3243,6 +3249,9 @@ public sealed class ShopState
 - **모르덴의 몸**(2026-12-25): `CryptSheet.Morden`(`own/bosses/morden_body.bc3`) 한 시트에 대기·걷기·모든 공격·죽음이 1/15초 간격으로 489장 × 8방향 들어 있다. 뿔이 왼쪽 어깨에만 있어 좌우 반전 없이 여덟 방향을 모두 그렸다. `MordenBody.Frame`이 행동 시계로 장을 고르고, 주먹·입·배·발의 자리는 동작 모형에서 뽑은 `MordenBodyTable`에서 읽는다. 판정(`FistBlow`·`Pounce`·`Submerge`·`Vomit`·`Dash`)과 이펙트(`RotAcidArt`)가 같은 표를 쓰므로 그림과 맞는 자리가 어긋나지 않는다. 판정은 실제로 겨눈 쪽(`drawn: false`), 이펙트는 그림의 여덟 방향(`drawn: true`)을 쓴다. 뛰어오른 높이는 그림에만 더하고 그림자·깊이·판정은 바닥에 남는다.
   - 원화·동작 모형·프롬프트·최종 장은 `G:/Workspace/art-previews/DiabloDefenceRemastered/morden-moves-1225/`에 있다. 포장은 `tools/UnitScalePack/README.md`의 "모르덴"을 본다.
   - 예전 모르덴의 `rotfeast_actions`, `morden_spray` 원화와 `boss_moves`의 내려치기·포식 줄, `ossuary_motion`의 앞 25자세는 게임이 더는 쓰지 않는다.
+- **거리 좁히기**(2026-12-26, 기획 9.4): `hurry`(`EnemyDef.Hurry` — `speed_mul`·`from`·`full`)는 추격하는 걸음을 `from` 부터 `full` 까지 서서히 빠르게 한다. 벽이 가로막으면 거리와 상관없이 가장 빠른 값이다.
+  `pounce` 의 `chain` 은 이어 뛰는 횟수다. 박힌 주먹을 뽑는 순간 주인공이 `chain_from` 보다 멀면 다시 웅크려 뛰고, `follow_range` 안이면 자세를 다 되찾기 전에 끝내 주먹을 잇는다.
+  `fist_blow` 의 `lunge` 는 겨누기를 멈춘 뒤 내딛는 거리다. `FistBlow.StartRange` 가 그만큼 먼 곳에서 시작하게 하고, `Footing` 이 판정과 그림에 같은 발자리를 준다.
 - **이셀라의 몸**(2026-12-25): `CryptSheet.Isella`(`own/bosses/isella_body.bc3`) 한 시트에 대기부터 죽음까지 1/15초 간격으로 349장 × 8방향 들어 있다. 활은 늘 오른손, 뼈팔은 왼쪽이라 좌우 반전 없이 여덟 방향을 모두 그렸다. `IsellaBody.Frame`이 행동 시계로 장을 고른다. 시각 0은 화살이 나가는 순간이고, 내려찍기는 베인 자리가 터지는 순간이다. 활·시위·촉·칼끝·눈의 자리는 동작 모형에서 뽑은 `IsellaBodyTable`에서 읽어 화살의 출발점과 이펙트(`EnemyMagic`·`CinderArt`)가 같은 표를 쓴다. 데이터의 예고·간격·회복 시간은 모두 1/15초의 배수로 맞췄다. 연사가 다섯 발보다 많으면 `Paced`가 가운데의 당김을 되풀이한다. 뛰어오른 높이는 그림에만 더하고 그림자·깊이·판정은 바닥에 남는다.
   - `CinderArt`(`CinderCut.fx`)가 베인 자리와 폭발, 저격의 길, 꽂힌 화살, 활에 모이는 불, 광란 뒤의 잔상을 그린다. 셰이더를 못 읽으면 입자와 바닥 표시로 돌아간다. 검기와 고리는 `BladeWaveArt`·`ShockRingArt`에 `wave.ember`를 켜서 불빛으로 그린다.
   - 원화·동작 모형·프롬프트·최종 장은 `G:/Workspace/art-previews/DiabloDefenceRemastered/isella-moves-1225/`에 있다. 포장은 `tools/UnitScalePack/README.md`의 "이셀라"를 본다.
@@ -4076,12 +4085,13 @@ $p.ExitCode
   `stuck`(입장·공포·기절·`Hold`·독점 행동이 아니고 주인공까지 거리 > 공격 사거리 + 32 인데 3초 동안 8px 미만 이동), `over_cap`(상한 초과).
   기준: `nan = out_of_map = over_cap = 0`, `in_obstacle` 이 같은 적에서 1초 넘게 이어지지 않음, `stuck` 최댓값 ≤ 살아 있는 적의 2%. 시나리오 시험은 늘 켜고, 게임은 `--check`(`RunOptions.Check`)로 켠다.
 - **공정성 열**(v0.5.1, 기획 10.7 공정성 1~5 — 부품마다 단위 시험만으로는 새 부품·접두사·소환 경로에서 깨져도 못 잡는다). `World.Fairness`(계약 WP1c, 누적 수)를 쓰는 곳이 세고 `InvariantChecker` 가 열로 낸다. 기준은 셋 다 **0**.
-  - `unseen_shots`: 적 진영 투사체를 만드는 순간(`ICombatSpawner` 한 곳, WP3) 쏜 적이 보스·중간 보스가 아니거나 **`SightGated` 인 발사**이고(v0.5.3 — `clear_sight` 패턴, 기획 10.7 "세지 않는 것" 의 예외), `IsClearlyVisible(발, BodyTop)` 이 거짓.
+  - `unseen_shots`: 적 진영 투사체를 만드는 순간(`ICombatSpawner` 한 곳, WP3) 쏜 적이 보스·중간 보스가 아니거나 **`SightGated` 인 발사**이고(v0.5.3 — `clear_sight` 패턴, 기획 10.7 "세지 않는 것" 의 예외), `IsClearlyVisible(발, BodyTop)` 이 거짓. 중간 보스와 보스는 방 전체를 보므로 화면 밖(`InView` 거짓)에서 쐈을 때만 센다(2026-12-26).
     발사 프레임에 다시 보는 규칙(6.6)이 있어 기준 0 이 지켜진다.
   - `unseen_charges`: 돌진(`charge`)을 시작하는 순간(WP4) 같은 조건.
   - `hidden_hits`: `DamageResolve`(WP3)가 주인공 피해를 적용할 때(`--god`·피격 무적으로 피해를 버리기 전에 센다 — `--god` 시나리오에서도 셈) 원인이 적 본체(근접·자폭·돌진 — 적 투사체·장판·예고 패턴은 뺌)이고 보스·중간 보스가 아니며 그 순간 `FogMath.EnemyAlpha`(틱 값) = 0.
     자폭은 점화 중 `ForceShown` 이라 폭발 순간 1 이다 — 점화를 시야 밖에서 시작해도 번쩍임이 보이므로 맞다.
   - `kite_switches`: `kite` 상태 전환 수(6.6). 기준은 살아 있는 `kite` 적 하나당 초당 ≤ 1(떨림이면 수십). 10.2 "안개 흐름" 실행의 `--log-ticks` 에서도 숫자로 본다.
+  - 2026-12-26: `cathedral_arena` 의 안쪽 방을 걷어 내 실제 맵에는 `room_*` 기준점이 없다. 아래 방 들르기 실행은 합성 시험 맵(`TestDefs.RoomMapExample`)으로 `Stage1ScenarioTests` 가 대신한다.
   - v0.6: 스테이지 1 에 안쪽 방이 생겨 실제 맵에서도 벽 가림이 생긴다(기획 10.7). `stage_cathedral` 10분(v0.7: 액트 1 실행) `Scenario` 를 **방 들르기 자동 조작**(`AutoplayPolicy` 의 rooms 모드 = `--autoplay-visit rooms`)으로 한 번 더 돌려 세 열 0 을 본다. 창살 너머 원거리 적 시나리오 하나(궁수를 창살 방 안에 두고 주인공이 창살 앞 — 쏘고 `unseen_shots` 0, 주인공 투사체도 창살을 지나 맞음).
     **v0.6.1 — 빈 통과 막기**: 세 열 0 이 "벽 가림 경우가 생기지 않아서" 나온 것이 아님을 같이 본다. ① 그 실행에서 정책의 `RoomStats` 가 **모든 `room_*` 를 2번 이상**(넘김 수·방 안 시간·받은 피해는 따로 보고), ② `InvariantChecker` 의 새 열 `occluded`(60틱마다 표본: 입장 중이 아닌 일반 적(보스·중간 보스 아님) 중 주인공에서 시야 반경 R 안인데 `Visibility.IsVisible` 이 거짓인 적 수, 합계) **> 0** — 실제로 벽 너머 적이 있었다는 증거. 둘 중 하나라도 못 미치면 통과가 아니다.
     **v0.7**: "`stage_cathedral` 10분" 은 **액트 1 실행**(`RunSession`, 기획 10.7)이다. ① 의 "2번 이상" 은 판 전체에서 **그 판이 쓴 맵마다** 센다(같은 맵을 여러 방이 쓰면 합침 — 단계 1 은 `cathedral_arena` 하나라 여섯 방의 합), 공정성 세 열·`occluded` 는 `RunState.Fairness`·방마다 열의 합이다.
@@ -4101,14 +4111,14 @@ $p.ExitCode
 | 타이틀 | `--autoplay --capture-at 1` | 로고 애니메이션·메뉴·한글이 보임(네모 없음) |
 | 그림 규칙 | `--preview enemies`, `--preview sprites` | 걷는 방향이 칸의 방향과 맞음(8방향, 등각 대각선), 발 기준점 십자가 발바닥 ±4px, 그림자가 반투명, 같은 스테이지 적끼리 구별됨(변종 색) |
 | 타일 아레나 | `--preview tiles` + `--stage stage_cathedral --capture-at 3` | 벽·아치·기둥이 원작처럼 맞물림, 성질 겹침이 벽 줄·기둥 칸과 맞음, 바닥 조각 경계에 틈 없음, 마름모 밖은 어둠 |
-| 벽 가림·정렬 | `--room 1:1 --autoplay --god --capture-at 5,10,15,20` (v0.7 — 단계 1 의 방은 모두 `cathedral_arena`, 단계 2 부터는 `--room 1:9`. 자동 조작이 기둥 둘레를 지남) | 기둥 뒤 주인공 위 벽이 반투명, 주인공보다 앞이고 빛 반경 안인 벽·앞 턱도 반투명(뒤쪽 벽은 불투명), 기둥 앞 유닛이 기둥 위에 그려짐, 기둥 오른쪽 아래에 붙은 유닛이 벽 뒤로 들어가지 않음 |
+| 벽 가림·정렬 | `--room 1:1 --autoplay --god --capture-at 5,10,15,20` (자동 조작이 기둥 둘레를 지남) | 기둥 뒤 주인공 위 벽이 반투명, 주인공보다 앞이고 빛 반경 안인 벽·앞 턱도 반투명(뒤쪽 벽은 불투명), 기둥 앞 유닛이 기둥 위에 그려짐, 기둥 오른쪽 아래에 붙은 유닛이 벽 뒤로 들어가지 않음 |
 | 뒷벽·앞 턱·아치 | `--room 1:4 --start-at 00:30 --autoplay --god --capture-at 10,30,60`(v0.7 — 옛 4:00 = 4번 방 t 3:30 + 0:30. 무리가 뒷벽을 타고 돎) + `--debug-nav entries` | **뒷벽에 붙어 선 적의 무기·팔이 다음 벽 칸에 잘리지 않음**, 앞둘레 턱이 그 앞 유닛을 덮음(주인공이면 반투명), 아치 문 아래 유닛은 아치 앞면에 덮이고 문 앞 칸 유닛은 아치 위에 그려짐, 뒤쪽 문으로 들어오는 적이 뒷벽 위에 떠 보이지 않음 |
 | 예고·빛 | `--room 1:6 --start-at 01:00 --autoplay --god --capture-at 5,15`(v0.7 — 옛 7:00) | 벽 뒤쪽에 생긴 예고의 테두리가 벽 위로 보임(7층), `unit_min_light` 0.6(두 스테이지 모두)으로 시야 안 가장자리 적의 몸통·시체·보석이 보이고 바닥은 어두움 |
 | 안개 고정 장면 (v0.5.1) | `--preview fog --map cathedral_arena --capture <png> --capture-at 1,2,3,4,5,6`(v0.7: `--stage` 대신 `--map`) 과 같은 명령에 `--reveal` 을 더한 실행(장면 ①~⑥, 9절) | 그림과 `FOG` 줄·`_light.png` 를 같이 본다. ① **보이는 뒷벽 윗부분이 검게도 어둡게도 잘리지 않음**: `_light.png` 에서 그 벽 그림 자리의 빛 값 = `--reveal` 실행의 같은 자리 값(±2/255 — 벽이 시야 원 R − 40 안이면 V = 1 이라 같아야 한다. 벽 그림 색과 무관) ② 문 틈 밖 입장 중 궁수는 보이고 둘레 벽 뒤 맵 밖 적은 안 보임(`enemies_hidden` = 1) ③ 기둥(`x`) 뒤 적이 보임 ④ 머리가 R 에 걸친 적이 검게 잘리지 않음, 흐림 띠 적 둘레에 **밝은 바닥 실루엣이 없음**(`_light.png` 에서 그 적 모양 안 값 ≤ 둘레 땅 + 안개 알파 × (m − 둘레) + 2/255), 닿은 거리 안 적은 시야와 상관없이 보임 ⑤ **앞 턱 바깥 줄·모서리가 검게 잘리지 않음**(바깥 줄 그림 자리 빛 값 = `--reveal` 실행의 같은 자리 값, ±2/255) ⑥ **어두운 그림 픽셀도 하한**: `_light.png` 에서 적·시체·보석 모양 안 값 ≥ m(0.6, −2/255) — 그림의 어두운 픽셀 자리 포함. `--reveal` 캡처는 안개 없음·`enemies_hidden=0`, 두 실행의 `FOG` 줄 `in_sight`·`explored` 같음 |
 | 안개 흐름 (v0.5.1) | `--room 1:1 --autoplay --god --seed 7 --check --log-ticks <csv> --capture-at 1,20,60`(v0.7 — 1번 방 1:00 안) 과 같은 명령에 `--reveal` 을 더한 실행 + `--debug-nav sight` 한 장 | 1초: 방 가운데 원만 보이고 둘레가 검정. 20·60초: 지나온 자리가 흐린 기억(바닥·벽만, 적·시체·보석 없음), 보이는 곳 경계가 칸 계단 없이 부드러움, 예고·적 투사체·적 장판이 안개 위에 보임. 숨김이 맞는지는 그림 대신 `FOG` 줄로 대조(그린 적 + 숨긴 적 = `--reveal` 실행의 그린 적). `--log-ticks` 의 공정성 열 0·`kite_switches` 기준(10.1). `--reveal` 캡처는 안개 없음 |
 | 안개 재현 | 위 두 실행(`--reveal` 유무)의 `--log-hash`·`AUDIO` 줄 | CSV 같음, `AUDIO` 수 같음(안개는 그리기만 바꾼다) |
 | 미니맵 기억 (v0.5.1, WP6·단계 2) | "안개 흐름" 과 같은 명령, `--capture-at 20,60` | 미니맵이 가 본 곳만(앞 턱 바깥 줄 포함 — 두 줄 벽 규칙), `--reveal` 이면 전체. 점 규칙(8.2) |
-| 안쪽 방 (v0.6) | `--preview tiles --map cathedral_arena` + `--autoplay --autoplay-visit rooms --god --seed 7 --check --log-ticks <csv> --capture-at 20,60,120`(v0.7: 판 처음부터 — 단계 1 의 방은 모두 이 맵. 단계 2 부터는 `--room 1:9`) + `--debug-nav entries,tiles` 한 장 | 피 방·창살 방·짧은 벽이 원작처럼 맞물리고 둘레에 겹친 바깥 벽에 틈·겹침 그림 없음, 방 문 틈 끝이 벽 끝 기둥으로 마무리, 성질 겹침의 창살 칸이 걷기만 색, 방 안·벽 뒤가 안개로 가려지고 창살 너머는 보임, 자동 조작이 방 안까지 들어갔다 나옴(v0.6.1: 캡처가 아니라 로그 `VISIT` 줄로 판정 — 120초 안에 모든 `room_*` 가 한 번 이상, `VISIT_SKIP` 이 있으면 그 방 이름을 적음), `--log-ticks` 의 공정성 세 열 0·`occluded` > 0·`stuck`·`in_obstacle` 기준 통과 |
+| 안쪽 방 (v0.6 — 2026-12-26 부터 실제 맵에 안쪽 방이 없어 쓰지 않음) | `--preview tiles --map cathedral_arena` + `--autoplay --autoplay-visit rooms --god --seed 7 --check --log-ticks <csv> --capture-at 20,60,120`(v0.7: 판 처음부터 — 단계 1 의 방은 모두 이 맵. 단계 2 부터는 `--room 1:9`) + `--debug-nav entries,tiles` 한 장 | 피 방·창살 방·짧은 벽이 원작처럼 맞물리고 둘레에 겹친 바깥 벽에 틈·겹침 그림 없음, 방 문 틈 끝이 벽 끝 기둥으로 마무리, 성질 겹침의 창살 칸이 걷기만 색, 방 안·벽 뒤가 안개로 가려지고 창살 너머는 보임, 자동 조작이 방 안까지 들어갔다 나옴(v0.6.1: 캡처가 아니라 로그 `VISIT` 줄로 판정 — 120초 안에 모든 `room_*` 가 한 번 이상, `VISIT_SKIP` 이 있으면 그 방 이름을 적음), `--log-ticks` 의 공정성 세 열 0·`occluded` > 0·`stuck`·`in_obstacle` 기준 통과 |
 | 헬파이어 없음 (v0.6) | 도구 `import --skip-bundles all --out <저장소 밖 임시 폴더>`(원작 exe PNG 는 지금 `Assets` 뿌리에서 그 폴더로 복사) → 그 폴더로 빌드한 exe(`-p:DdrAssetDir=<그 폴더> -o <임시>`)로 `--autoplay --stage stage_cathedral --quit-after 30` 과 `--capture-at 1 --quit-after 2` | 가져오기 종료 코드 0·`import.log` 에 묶음 넷 "건너뜀", 게임 종료 코드 0(꺼짐만 있으면 안내 화면 아님), `ASSETS … skipped=hellfire,hfmonk,hfmusic,hfvoice disabled=`(MVP 는 꺼질 정의 없음), 같은 씨앗의 묶음 있는 실행과 `--log-hash` CSV 같음. 헬파이어 정의가 생긴 뒤에는 타이틀 한 줄·꺼진 카드 캡처를 더함 |
 | 혼합 비교 | `--preview blend` | 무기마다 보통/가산 두 칸이 나란히 보임 — 판정은 기획 담당(열린 질문 10) |
 | 길찾기 | `--room 2:11 --stress 180 --debug-nav flow,shapes --god --check --capture-at 5,20`(v0.7 — 협로는 보스 방 `catacombs_arena`, 단계 3. 작은 방은 `--room 2:2 --stress 120` 한 번 더 — 문 넷·짧은 벽 둘레) | 앞쪽 협로로 몰리는 흐름, 큰 유닛 우회, 로그의 `stuck`·`in_obstacle` 기준(10.1) 통과 |
@@ -4238,7 +4248,7 @@ $p.ExitCode
 | 13.1 안개 값 자리 | 스테이지마다 또는 모든 스테이지 같은 값이면 공통 규칙에 한 번 | 공통 `rules.sight` 한 곳(+ 시야 쪽 값 `refresh_ticks`·`view_inset`·`touch_margin`·`ranged_margin`), 키별 소유(시뮬레이션 값은 메인 세션 합의, v0.5.1) | 두 스테이지 값이 같다. 달라질 때 스테이지 `lighting.fog` 덮어쓰기를 더한다(6.10) |
 | 10.7·12.6 닿은 적·자폭 (v0.5.1) | 주인공에 닿은 적은 늘 보임, 근접·자폭은 닿아야 맞음 | 닿은 거리는 적마다 `TouchReach`(최소 `touch_margin`, 근접 사거리 여분 + 10 까지), 자폭 점화 중 적은 늘 그림 | 근접 사거리가 긴 적이 1칸 벽 너머에서, 점화한 자폭 적이 벽 모서리 너머에서 숨은 채 때리지 않게(공정성 3·5) |
 | 10.7 피해 숫자·표시 이펙트 | 피해 숫자는 시야 밖 적이면 숨김, 주인공 무기 이펙트는 늘 | 피해 숫자는 대상의 안개 알파, 표시 이펙트(`FxSystem`)는 적 쪽도 늘 그림(적 등장 연출·죽는 그림·시체만 숨김) | 적 쪽 이펙트는 위험(폭발·강타)이라 안개에 가리지 않는 쪽이 공정성(기획 10.7)에 맞다. `FxSystem` 이 이펙트 주인을 몰라도 된다(7.10) |
-| 9.4·10.7·25절 `clear_sight` (v0.5.3) | 이 조건을 단 패턴과 그 적의 `kite` 는 등급과 상관없이 실제 시야 | `SeenClearly` 의 등급 예외를 통째로 없앰 — 시야 조건이 있는 일반 부품(`shoot_projectile`·`kite`·`charge`)은 어느 등급이든 실제 시야, 보스 패턴은 `clear_sight` 만 | 규칙 하나로 같은 결과. MVP 의 다른 중간 보스·보스는 이 부품을 쓰지 않는다. E 단계에 보스가 일반 원거리·돌진 부품을 쓰면 그것도 시야를 본다(기획 10.7 공정성과 같은 방향) `[해석]` |
+| 9.4·10.7 보스의 시야 (2026-12-26) | 중간 보스와 보스는 방 전체를 본다. 곧게 쏘는 공격만 화면 안이고 길이 트였을 때 시작 | `SeenClearly` 는 등급이 보스면 늘 참, 발사는 `ShotOpen`(`InView` + `ProjectileLineClear`), `kite` 는 `ViewReach` | 등불 밖에서 걷기만 하던 시간을 없앤다. v0.5.3 의 "등급과 상관없이 실제 시야" 를 되돌린 것이고, 화면 밖에서 날아오는 탄은 여전히 없다 |
 | 4.5·13.1 시전 맞춤 자리 (v0.6) | 직업 정의에 시전 길이·발동 프레임 | 그 직업 그림 묶음의 시전 클립(`frames`·`event_frame`, 출처 주석 — 6.3) | 원본 유래 수치는 그림 묶음 클립 한 곳에 둔다(1.4·13.5-16). 규칙은 쓰지 않는 그림 맞춤 값이라 직업 정의의 칸이 되면 두 곳이 어긋날 수 있다 `[해석]` |
 | 4.1·4.5 기본 능력치 자리 (v0.6) | `rules.hero` 에서 `stats` 를 직업 정의로 옮기고 `rules.hero` 는 공통 규칙과 고른 직업만 | `rules.hero.stats` = 모든 직업의 기본값(기획 4.1 표)으로 남기고, 직업 `stats` 는 덮어쓸 키만 | 기획 4.1 "다른 직업은 몇 키를 덮어쓴다" 와 같은 모양. 직업마다 키 열다섯 개를 다 적지 않아도 된다(마법사는 빈 객체) `[해석]` |
 | 5.1·13.1 근접 시전 그림 `at` (v0.6) | `cast_clip: at` | `"cast_clip": "attack"`(`ClipKind.Attack`) | 클립 이름은 정의 전체가 `idle`·`walk`·`attack`… 으로 통일돼 있고 원작 글자(`at`)는 가져오기 표만 안다(6.3) |

@@ -88,7 +88,7 @@ public static class BossWarningArt
         var pattern = Current(e);
         if (pattern?.Def.Telegraph is not { Time: > 0f }) return;
         var ctx = new EnemyCtx(world, e);
-        if (a.SightGated && !ctx.SeenClearly) return;
+        if (a.SightGated && !pattern.Sighted(ctx)) return;
 
         // 조준이 끝난 공격은 고정된 방향을 보여 준다.
         var progress = Math.Clamp(a.T / Duration(ctx, pattern), 0f, 1f);
@@ -103,8 +103,8 @@ public static class BossWarningArt
                 case MeleeSlam { Params.Radius: { } radius } when a.Stage == 0:
                     marks.Add(new(BossMarkKind.Blast, e.Pos, e.Pos, radius + world.Hero.Radius, progress, magic));
                     break;
-                case FistBlow { Params: { Radius: { } burst } blow } when a.Stage == 0:
-                    var under = MordenBody.Impact(blow.Motion, 1, e.Pos, e.Def.Scale, a.Dir, drawn: false);
+                case FistBlow { Params: { Radius: { } burst } blow } fist when a.Stage == 0:
+                    var under = MordenBody.Impact(blow.Motion, 1, fist.Footing(ctx, a, a.T - pattern.Def.Telegraph.Time), e.Def.Scale, a.Dir, drawn: false);
                     marks.Add(new(BossMarkKind.Blast, under, under, burst + world.Hero.Radius, progress, magic));
                     break;
                 case Barrage b when a.Stage == 0 && b.Params.Delay <= 0f && b.Enabled(ctx):

@@ -94,65 +94,61 @@ public class RealMapTests
         Assert.True(grid.IsWalkable(map.HeroStart.Tile.Cell.X, map.HeroStart.Tile.Cell.Y));
         foreach (var (id, at) in map.AnchorsTile) Assert.True(grid.IsWalkable(at.Cell.X, at.Cell.Y), id);
 
-        // open_center [6..12] 안은 바닥과 기둥 둘
+        // open_center [7..12] 안은 바닥뿐이고, 화로를 얹는 기둥 둘은 그 바깥 좌우에 선다
         var oc = map.OpenCenter!.Value;
-        Assert.Equal(new RectI(6, 6, 13, 13), oc);
-        var pillars = 0;
-        for (var my = oc.Y0; my < oc.Y1; my++)
-            for (var mx = oc.X0; mx < oc.X1; mx++)
-                if (grid.MegaTile(mx, my) == RealData.L1.Pieces["pillar"]) pillars++;
-                else Assert.Contains(grid.MegaTile(mx, my), ArenaLayout.FloorTiles(RealData.L1));   // 바닥 변형 장식판 포함
-        Assert.Equal(2, pillars);
+        Assert.Equal(new RectI(7, 7, 13, 13), oc);
+        var pillars = new List<Int2>();
+        for (var my = 0; my < grid.Size / 2; my++)
+            for (var mx = 0; mx < grid.Size / 2; mx++)
+                if (grid.MegaTile(mx, my) == RealData.L1.Pieces["pillar"]) pillars.Add(new Int2(mx, my));
+                else if (mx >= oc.X0 && mx < oc.X1 && my >= oc.Y0 && my < oc.Y1)
+                    Assert.Contains(grid.MegaTile(mx, my), ArenaLayout.FloorTiles(RealData.L1));   // 바닥 변형 장식판 포함
+        Assert.Equal([new Int2(13, 6), new Int2(6, 13)], pillars);
     }
 
-    [Fact]
-    public void RoomFloors_TwoOneDoorRooms_TwoTwoDoorAreas()
+    /// <summary>
+    /// 보스 방은 개활지다(2026-12-26 사용자 "보스가 있는 맵은 개활지에서 시작하면 좋겠다"): 안쪽 벽과 방이 없고, 가운데에 반지름 12칸이 넘는 빈 원이 있으며,
+    /// 가운데에서 네 문까지 가장 큰 보스(반지름 40)가 곧게 달릴 수 있다. 기둥과 석관은 걷기만 막아 보스의 눈과 투사체를 가리지 않는다.
+    /// </summary>
+    [Theory]
+    [InlineData("cathedral_court")]    // 5번 모르덴·7번 이셀라
+    [InlineData("cathedral_arena")]    // 9번 아르켄
+    public void BossRooms_AreOpenGround(string id)
     {
-        // 기획 10.3: 피 방·창살 방 = 문 하나(방 체류 압박·방 보급 대상), ㄱ 안·Γ 안 = 출입구 둘
-        var map = RealData.Cathedral;
-        var floors = RoomFloors.Compute(map, ArenaLayout.Expand(map));
-        Assert.Equal(["room_blood", "room_grate", "room_south", "room_west"], floors.Rooms.Select(r => r.Id));
-        Assert.Equal([1, 1, 2, 2], floors.Rooms.Select(r => r.Doors));
-        Assert.True(floors.TryGet("room_blood", out var blood));
-        Assert.Equal(81, blood.Cells.Count);   // 하위 (1..9, 1..9)
-    }
-
-    [Fact]
-    public void Placement_IsDesignExampleShape_ArtOnlyDifferences()
-    {
-        // 6.11 예(합성 이름 ④)와 하위 칸 성질이 칸마다 같다 — 실제 맵에서 바꾼 것은 그림 번호(같은 성질 조각)뿐(13장 처리 표).
-        // 단 아래 목록의 칸은 일부러 다르다(설계서 13.16 — 예를 고칠 때 합성 ④ 도 같이 고치면 목록에서 뺀다)
-        var known = new Dictionary<(int, int), (char Real, char Example)>
+        var map = RealData.Map(id);
+        foreach (var m in map.Mirrored is { } mirror ? new[] { map, mirror } : [map])
         {
-            // 피 방 [5,5] ┘: 예는 가로 벽(위 줄 둘 다 막힘)이라 벽이 오른쪽 벽 선(tx 10) 너머로 한 메가 더 나간다 → 실제는 작은 모서리 기둥(위-왼 칸만)
-            [(11, 10)] = ('.', 'X'),
-            // 짧은 벽 열린 끝(2026-11-13): 끝 칸을 작은 모서리 기둥으로 바꿔 마감 — L1 에 아래·오른쪽 끝 조각이 없어 벽 단면이 잘려 보였다(사용자 지적)
-            // 끝 칸은 벽 방향 머릿돌을 얹은 끝 기둥(L1 16·17, W... — 걷기·시야만, 투사체 통과)
-            [(12, 32)] = ('W', 'X'), [(12, 33)] = ('.', 'X'),   // 서쪽 벽 [6,16] 아래 끝
-            [(32, 26)] = ('W', 'X'), [(33, 26)] = ('.', 'X'),   // 남쪽 벽 [16,13] 오른쪽 끝
-            [(26, 32)] = ('W', 'X'), [(26, 33)] = ('.', 'X'),   // 남쪽 벽 [13,16] 아래 끝
-            // 변 규칙(2026-11-15): 틈 위 세로 벽 끝 칸을 끝 기둥으로(벽 단면이 틈에 드러나지 않게) — 틈이 하위 1칸 넓어짐
-            [(10, 4)] = ('W', 'X'), [(10, 5)] = ('.', 'X'),     // 피 방 오른쪽 벽 [5,2]
-            [(26, 4)] = ('W', 'X'), [(26, 5)] = ('.', 'X'),     // 창살 방 왼쪽 벽 [13,2]
-            [(10, 10)] = ('W', 'X'),                            // 피 방 [5,5] ┘ 기둥(3) → 가로 벽 끝 기둥(17) — 위로 벽이 없어 머리가 잘려 보였다
-        };
-        var real = ArenaLayout.Expand(RealData.Cathedral);
-        var example = TestDefs.RoomMapExample();
-        var synth = ArenaLayout.Expand(example, example.Tileset.Def);
-        for (var ty = 0; ty < 40; ty++)
-            for (var tx = 0; tx < 40; tx++)
+            var grid = ArenaLayout.Expand(m);
+            Assert.Empty(RoomFloors.Compute(m, grid).Rooms);
+            for (var ty = 0; ty < grid.Size; ty++)
+                for (var tx = 0; tx < grid.Size; tx++)
+                    if (!grid.IsBoundary(tx, ty)) Assert.False(grid.BlocksSight(tx, ty), $"{m.Id} ({tx},{ty}) 안쪽 벽");
+
+            var (radius, at) = WidestCircle(grid);
+            Assert.True(radius >= 12f, $"{m.Id} 가장 넓은 빈 원 {radius:0.0}칸");
+            Assert.True(Math.Max(Math.Abs(at.X - grid.Size / 2), Math.Abs(at.Y - grid.Size / 2)) <= 5, $"{m.Id} 빈 원이 가운데가 아님 {at}");
+
+            var nav = new Core.Nav.NavWorld(grid, default);
+            var r = ResolvedMap.Resolve(m);
+            foreach (var e in r.Entries) Assert.True(nav.HasClearLine(r.HeroStart, e.Inside, 40f), $"{m.Id} {e.Id} 로 가는 길이 막힘");
+        }
+    }
+
+    /// <summary>막힌 칸에 닿지 않는 가장 큰 원의 반지름(하위 칸)과 그 가운데 칸.</summary>
+    private static (float Radius, Int2 At) WidestCircle(ArenaGrid grid)
+    {
+        var blocked = new List<Int2>();
+        for (var ty = 0; ty < grid.Size; ty++)
+            for (var tx = 0; tx < grid.Size; tx++)
+                if (!grid.IsWalkable(tx, ty)) blocked.Add(new Int2(tx, ty));
+        var best = (Radius: 0f, At: default(Int2));
+        for (var ty = 0; ty < grid.Size; ty++)
+            for (var tx = 0; tx < grid.Size; tx++)
             {
-                // 2026-11-15 포탈 문: 실제 맵은 둘레에 문 틈이 없다 — 예의 문 틈 칸(둘레 메가, 예에서만 걸을 수 있음)은 건너뜀
-                if ((tx < 2 || ty < 2 || tx >= 38 || ty >= 38) && synth.IsWalkable(tx, ty)) continue;
-                if (known.TryGetValue((tx, ty), out var k))
-                {
-                    Assert.Equal(k, (real.Prop(tx, ty), synth.Prop(tx, ty)));   // 목록이 낡지 않게 — 정말 다른 칸이어야 한다
-                    continue;
-                }
-                Assert.True(real.Flags(tx, ty) == synth.Flags(tx, ty), $"({tx},{ty}) 실제 {real.Prop(tx, ty)} / 예 {synth.Prop(tx, ty)}");
+                var near = float.MaxValue;
+                foreach (var b in blocked) near = Math.Min(near, new Vector2(Math.Max(Math.Abs(b.X - tx) - .5f, 0f), Math.Max(Math.Abs(b.Y - ty) - .5f, 0f)).Length());
+                if (near > best.Radius) best = (near, new Int2(tx, ty));
             }
-        Assert.Equal(example.OpenCenter, RealData.Cathedral.OpenCenter);
-        Assert.Equal(example.AnchorsTile.OrderBy(a => a.Key), RealData.Cathedral.AnchorsTile.OrderBy(a => a.Key));
-        Assert.Equal(example.RoomAreas.OrderBy(a => a.Key), RealData.Cathedral.RoomAreas.OrderBy(a => a.Key));
+        return best;
     }
 }

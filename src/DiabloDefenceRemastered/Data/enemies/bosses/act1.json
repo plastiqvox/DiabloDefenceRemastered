@@ -1,6 +1,6 @@
 // 액트 1 중간 보스·보스 (설계서 6.5·6.13, 기획 9.4·9.5 표 값 — 단계 2). 소유 WP4.
 // 본체 체력·피해는 시간 배율을 받지 않는다(time_scaling false, 기획 2.3). 부른 적은 부른 순간의 배율을 받는다. 늘 보인다(rank miniboss·boss, 기획 10.7).
-// 겨누는 패턴은 clear_sight(이셀라 불비·불화살 부채 — 기획 9.4), 보스 패턴에는 시야 조건이 없다(기획 9.5).
+// 보스는 방 전체를 본다(기획 9.4). 겨누는 패턴의 clear_sight 는 곧게 쏘는 공격(탄막·토하기·도약 사격)을 화면 안이고 길이 트였을 때만 시작하게 한다. 도약과 돌진은 어디서든 시작한다.
 // 액트 보스 드롭 dt_boss(정예 상자 3회 + 금화 100 — 기획 11.7 v0.9)는 그 적만 쓰는 표라 이 파일에 둔다(6.1). 중간 보스는 WP3 드롭 표 dt_miniboss.
 // 아르켄의 지팡이는 5번째 프레임에 타격한다. 원거리 낙인은 시전 3번째 프레임에 위치를 고정한다.
 // 모르덴·이셀라는 기존 좀비·해골 궁수의 클립 시간과 판정을 이어받고, 소환(special)은 이벤트 프레임 없이 클립 끝.
@@ -21,7 +21,7 @@
     // 2026-11-26: 승인한 썩은 살·독 물집 시안으로 동작별 원본 프레임 수만큼 새로 그림(tools/BossSpritePack). 기존 공격 판정·클립 시간은 유지.
     { "id": "rotfeast", "name": "탐식의 옥지기 모르덴", "resist": { "lightning": -0.25, "cold": 0.25, "poison": 0.75, "wind": 0.25 }, "tags": ["undead"], "rank": "miniboss",
       "sprites": "set_rotfeast_remaster", "variant": "", "glow": { "color": [150, 210, 70], "alpha": 0.15 }, "scale": 1.6, "radius": 22,
-      "hp": 1800, "speed": 38, "damage": 20, "armor": 2, "knockback_resist": 0.9, "xp": 100, "movement": "astar",
+      "hp": 1800, "speed": 38, "hurry": { "speed_mul": 1.8, "from": 130, "full": 250 }, "damage": 20, "armor": 2, "knockback_resist": 0.9, "xp": 100, "movement": "astar",
       "immunities": ["slow"], "show_boss_bar": true, "time_scaling": false, "elite_eligible": false, "drop_table": "dt_miniboss",
       "arrival": { "banner": "탐식의 옥지기 모르덴이 나타났다", "time": 2.0, "shake": { "px": 3, "duration": 0.3 } },
       "behaviors": [
@@ -29,18 +29,19 @@
       "patterns": [
         // 맨손 공격 셋(2026-12-24 사용자 "모형으로 패턴을 다시 만들어보고"). 바닥 표시 없이 몸이 예고이고, 주먹과 팔뚝이 실제로 지나간 몸만 맞는다(MordenBody).
         // 준비 앞부분에만 천천히 겨누고, 끝나면 자세를 되찾을 때까지 서 있다. 순서는 공격을 마칠 때마다 새로 섞는다(BossTactics.Fist).
+        // 셋 다 겨누기를 멈춘 뒤 들었던 발을 크게 내디디며 친다(lunge, 0.2s). 표적에 닿을 만큼만 나가고, 이미 정한 방향과 거리는 바꾸지 않는다.
         // 번갈아 내려치기: 오른주먹(0.6s 전조) → 한 걸음 내디디며 왼주먹(0.67s 뒤, 조금 더 멀리).
-        { "id": "slam", "range_band": [0, 120], "cooldown": 2.2, "clip": "attack",
+        { "id": "slam", "range_band": [0, 200], "cooldown": 2.2, "clip": "attack",
           "telegraph": { "effect": "fx_warning_circle", "time": 0.6 },
-          "actions": [ { "type": "fist_blow", "motion": "hammer", "damage": 16, "knockback": 24, "impact": "fx_grave_earth", "shake": { "px": 2.5, "duration": 0.15 } } ] },
+          "actions": [ { "type": "fist_blow", "motion": "hammer", "lunge": 70, "damage": 16, "knockback": 24, "impact": "fx_grave_earth", "shake": { "px": 2.5, "duration": 0.15 } } ] },
         // 크게 후려치기: 팔을 등 뒤로 뺐다가 앞을 옆으로 휩쓴다. 뒤로 물러나거나 등 뒤로 돌면 제 힘에 끌려가 비틀거린다.
-        { "id": "sweep", "range_band": [0, 110], "cooldown": 2.2, "clip": "attack",
+        { "id": "sweep", "range_band": [0, 200], "cooldown": 2.2, "clip": "attack",
           "telegraph": { "effect": "fx_warning_circle", "time": 0.8 },
-          "actions": [ { "type": "fist_blow", "motion": "sweep", "damage": 20, "knockback": 42 } ] },
+          "actions": [ { "type": "fist_blow", "motion": "sweep", "lunge": 75, "damage": 20, "knockback": 42 } ] },
         // 담즙 내려찍기: 시작은 내려치기와 같고 주먹에 담즙이 엉긴다. 두 손을 모아 버티다 앞 바닥을 찍고, 박힌 주먹을 뽑느라 크게 빈다.
-        { "id": "crush", "range_band": [0, 125], "cooldown": 5, "clip": "attack",
+        { "id": "crush", "range_band": [0, 220], "cooldown": 5, "clip": "attack",
           "telegraph": { "effect": "fx_warning_circle", "time": 1.0 },
-          "actions": [ { "type": "fist_blow", "motion": "crush", "radius": 66, "damage": 24, "knockback": 36,
+          "actions": [ { "type": "fist_blow", "motion": "crush", "lunge": 75, "radius": 66, "damage": 24, "knockback": 36,
                          "impact": "fx_venom_crush", "shake": { "px": 4, "duration": 0.22 } } ] },
         // 토하기(2026-12-25 사용자 "독장판 깔 때 입에서 토하는 게 독장판이 깔리는 걸로"): 0.53s 동안 배를 쥐고 헛구역질한 뒤 1.07s 동안 주인공에게 토한다("토사물 주인공을 향하게").
         // 몸을 돌려 주인공을 따라가되(135px/s) 달리기보다 느리고, 줄기는 입에서 0.42s 만에 바닥에 닿는다. 떨어진 자리마다 장판이 고여 이어진다(80~510px — 예고를 보고 달아난 주인공까지 닿는다). 걷는 몫은 앞질러 겨누므로 걷기만 해서는 벗어나지 못한다. 줄기에 닿으면 12. 저절로 깔리는 장판은 없다.
@@ -51,14 +52,14 @@
                          "pool": { "effect": "fx_poison_pool", "radius": 36, "duration": 4.0, "tick": 0.5, "damage": 5, "cap_group": "rot_glob", "cap": 7 } },
                        { "type": "linger", "time": 1.85 } ] },
         // 도약(2026-12-24 사용자 "뛰어서 점프해서 덮치는 건?", "거리 좁히는 수단이 필요할 듯"): 0.67s 웅크렸다가 표적이 선 자리로 0.67s 동안 높이 뛰어 두 주먹으로 찍는다.
-        // 뜬 뒤에는 따라가지 않는다. 0.93s 만에 자세를 되찾아 바로 붙어서 싸운다.
-        { "id": "pounce", "range_band": [140, 360], "cooldown": 6, "clear_sight": true, "clip": "attack",
+        // 뜬 뒤에는 따라가지 않는다. 0.93s 만에 자세를 되찾아 바로 붙어서 싸운다. 찍고도 멀면 0.53s 만에 주먹을 뽑고 다시 웅크려 이어 뛴다(1페이즈 2번, 2페이즈 3번).
+        { "id": "pounce", "range_band": [140, 900], "preferred_range": [300, 900], "cooldown": 5, "clear_sight": true, "clip": "attack",
           "telegraph": { "effect": "fx_warning_circle", "time": 0.667 },
-          "actions": [ { "type": "pounce", "damage": 22, "knockback": 40, "radius": 60, "reach": 340, "recovery": 0.933,
+          "actions": [ { "id": "leap", "type": "pounce", "damage": 22, "knockback": 40, "radius": 60, "reach": 340, "recovery": 0.933, "chain": 2, "chain_from": 190, "follow_range": 180,
                          "impact": "fx_grave_earth", "shake": { "px": 5, "duration": 0.25 } } ] },
         // 돌진: 뒷발로 바닥을 긁다가 달려들어 표적 앞에서 발을 박고 뛰어올라 배로 덮친다. 빗나가면 엎어진 채 한참 일어나지 못한다. 벽에 막히면 뛰지 못하고 엎어진다.
         // 배 밑에서 독물이 0.38s 동안 112px 까지 밀려 나간다(spill, 2026-12-25 사용자 "배치기할 때 독 퍼짐을 좀 더 넓혀줘"). 몸에 깔리면 20, 번지는 독물에만 닿으면 8.
-        { "id": "belly_rush", "range_band": [110, 330], "preferred_range": [165, 300], "cooldown": 8.5, "clear_sight": true, "clip": "attack",
+        { "id": "belly_rush", "range_band": [110, 560], "preferred_range": [165, 300], "cooldown": 7.5, "clear_sight": true, "clip": "attack",
           "telegraph": { "effect": "fx_warning_line", "time": 0.866, "shape": "line" },
           "actions": [ { "id": "rush", "type": "dash", "speed": 345, "time": 0.65, "overrun": 88, "turn_degrees": 32, "damage": 22, "recovery": 1.93,
                          "leap": 150, "follow_up_time": 0.667, "follow_up_brace": 0.133, "spill": { "radius": 112, "damage": 8, "knockback": 16 }, "follow_up": { "radius": 66, "damage": 20, "knockback": 40,
@@ -83,7 +84,8 @@
             "actions_patch": { "spray": { "count": 8, "interval": 0.3, "turn": 11 }, "pant": { "time": 2.96 } },
             "actions_add": [ { "id": "counter", "type": "barrage", "commit_on_warning": true, "shape": "ring", "projectile": "pj_rot_shot", "count": 8, "speed": 110,
                                "damage": 6, "angle": 22.5, "delay": 0.15, "waves": 7, "interval": 0.3, "turn": -11 } ] },
-            "belly_rush": { "cooldown": 9.5, "actions_patch": {
+            "pounce": { "actions_patch": { "leap": { "chain": 3, "chain_from": 150 } } },
+            "belly_rush": { "cooldown": 8.5, "actions_patch": {
             "rush": { "chain": 2, "chain_pause": 0.733, "stop_chain_on_block": true, "damage": 19,
                       "telegraph": { "effect": "fx_warning_line", "time": 0.733, "shape": "line" },
                       "swamp": { "effect": "fx_poison_pool", "radius": 26, "duration": 2.4, "tick": 0.5,
@@ -103,7 +105,7 @@
                    // 가라앉기(2026-12-24 사용자 "캐릭터 주변에 독늪 생기면서 독늪에서 튀어나오는 패턴도"): 제 발밑 독물로 가라앉고(0.6s + 0.53s) 표적 둘레에 늪이 1s 동안 차오른 뒤
                    // 그 한가운데에서 솟구치며 표적에게 몸을 날려(2026-12-25 "솟구치면서 캐릭터에게 돌진", 0.53s·200~330px) 두 주먹으로 찍는다.
                    // 방향은 솟는 순간 정해져 꺾이지 않으므로 옆으로 비키면 벗어난다. 늪은 생긴 자리에 머무르고 차오르는 동안에는 다치지 않는다.
-                   { "id": "submerge", "range_band": [100, 520], "cooldown": 12, "clear_sight": true, "clip": "special",
+                   { "id": "submerge", "range_band": [100, 900], "cooldown": 10, "clear_sight": true, "clip": "special",
                      "telegraph": { "effect": "fx_warning_circle", "time": 0.6 },
                      "actions": [ { "type": "submerge", "damage": 22, "knockback": 60, "radius": 58, "body": 32, "reach": 330, "rise": 1.0, "puddle": 46, "recovery": 1.4,
                                     "swamp": { "effect": "fx_poison_pool", "radius": 78, "duration": 2.6, "tick": 0.5, "damage": 3, "cap_group": "rot_trail", "cap": 8 },
@@ -111,11 +113,11 @@
                                     "impact": "fx_venom_crush", "shake": { "px": 5, "duration": 0.25 } } ] } ] } ] },
 
     // 왕의 마지막 화살 이셀라(기획 9.4): 온몸 시트(IsellaBody) + 발광 ×1.5, 반경 18, HP 3400. 1페이즈는 원거리 — kite 220~320(다가갈 때 A*),
-    // 2페이즈는 72~150 까지 붙는다(later_band). 겨누는 공격은 모두 또렷이 보일 때만(clear_sight), HP 75%·50% 에 불타는 해골 4 씩. 몸이 닿아도 피해 없음(damage 0)
+    // 2페이즈는 72~150 까지 붙는다(later_band). HP 75%·50% 에 불타는 해골 4 씩. 몸이 닿아도 피해 없음(damage 0)
     // 붙으면 도약 사격, 멀리 있으면 사라졌다가 머리 위에서 내려찍는다. 부채와 연사는 준비하거나 쏘는 도중에도 최소 사거리까지 물러난다.
     { "id": "blackash", "bleeds": false, "name": "왕의 마지막 화살 이셀라", "resist": { "fire": 0.38, "cold": -0.25 }, "tags": ["undead", "fire"], "rank": "miniboss",
       "sprites": "set_blackash_remaster", "variant": "", "glow": { "color": [255, 120, 40], "alpha": 0.2 }, "scale": 1.5, "radius": 18,
-      "hp": 3400, "speed": 62, "damage": 0, "armor": 1, "knockback_resist": 0.9, "xp": 150, "movement": "astar",
+      "hp": 3400, "speed": 62, "hurry": { "speed_mul": 1.5, "from": 200, "full": 340 }, "damage": 0, "armor": 1, "knockback_resist": 0.9, "xp": 150, "movement": "astar",
       "immunities": ["slow"], "show_boss_bar": true, "time_scaling": false, "elite_eligible": false, "drop_table": "dt_miniboss",
       "arrival": { "banner": "왕의 마지막 화살 이셀라가 나타났다", "time": 2.0, "shake": { "px": 3, "duration": 0.3 } },
       "behaviors": [ { "type": "kite", "range_band": [220, 320], "later_band": [72, 150] } ],
@@ -125,7 +127,7 @@
           "actions": [ { "type": "summon", "spawns": [ { "enemy": "burning_dead", "count": 4 } ], "radius": 140, "alive_cap": 12 }, { "type": "linger", "time": 0.933 } ] },
         { "id": "backstep", "range_band": [0, 135], "cooldown": 5, "clip": "attack", "event_frame": 2, "clear_sight": true, "telegraph": { "effect": "fx_warning_circle", "time": 0.2 },
           "actions": [ { "type": "retreat_shot", "projectile": "pj_ash_arrow", "damage": 10 } ] },
-        { "id": "ambush", "range_band": [80, 520], "cooldown": 12, "clip": "special", "event_frame": 4, "clear_sight": true, "telegraph": { "effect": "fx_warning_circle", "time": 0.667 },
+        { "id": "ambush", "range_band": [80, 900], "cooldown": 10, "clip": "special", "event_frame": 4, "clear_sight": true, "telegraph": { "effect": "fx_warning_circle", "time": 0.667 },
           "actions": [ { "type": "cinder_drop", "damage": 26, "knockback": 40, "radius": 92, "hide": 0.5, "shake": { "px": 5, "duration": 0.26 } } ] },
         { "id": "fire_rain", "cooldown": 8.0, "clip": "attack", "event_frame": 4, "clear_sight": true, "telegraph": { "effect": "fx_warning_circle", "time": 0.667 },
           "actions": [ { "type": "telegraphed_blast", "points": { "hero": true, "around": 3, "radius": 110 }, "stagger": 0.07,
@@ -152,7 +154,7 @@
                            { "type": "barrage", "shape": "ring", "projectile": "pj_ash_arrow", "count": 20, "speed": 215, "damage": 10 },
                            { "type": "summon", "spawns": [ { "enemy": "burning_dead", "count": 4 } ], "radius": 140, "alive_cap": 12 }, { "type": "linger", "time": 1.0 } ] },
             // 세 번 모두 다른 쪽에서 내려오고, 마지막에 베인 자리는 세 갈래 검기로 날아간다.
-            { "id": "ambush", "cooldown": 10, "clip": "special", "event_frame": 4, "clear_sight": true, "telegraph": { "effect": "fx_warning_circle", "time": 0.667 },
+            { "id": "ambush", "cooldown": 8.5, "clip": "special", "event_frame": 4, "clear_sight": true, "telegraph": { "effect": "fx_warning_circle", "time": 0.667 },
               "actions": [ { "type": "cinder_drop", "damage": 22, "knockback": 40, "radius": 92, "hide": 0.44, "chain": 3, "chain_hide": 0.32, "pace": 1.3,
                              "finish": "pj_ember_slash", "finish_count": 3, "finish_arc": 88, "finish_damage": 18, "shake": { "px": 5, "duration": 0.26 } } ] },
             { "id": "fire_rain", "cooldown": 8.5, "clip": "attack", "event_frame": 4, "clear_sight": true, "telegraph": { "effect": "fx_warning_circle", "time": 0.667 },
@@ -166,18 +168,18 @@
             // 화살이 지나간 길이 가까운 곳부터 줄줄이 터진다. 쏘고 나면 불티로 흩어져 다른 쪽에 나타나 두 번 더 쏜다(cinder_snipe 가 앞의 두 동작을 되풀이).
             { "id": "piercing_shot", "aim_lock_lead": 0.2267, "range_band": [100, 450], "cooldown": 8, "clip": "attack", "event_frame": 4, "clear_sight": true,
               "telegraph": { "effect": "fx_warning_line", "time": 1.133, "shape": "line", "length": 520 },
-              "actions": [ { "type": "barrage", "commit_on_warning": true, "shape": "fan", "projectile": "pj_ash_lance", "count": 1, "lock_aim": true, "damage": 32 },
+              "actions": [ { "type": "barrage", "commit_on_warning": true, "shape": "fan", "projectile": "pj_ash_lance", "count": 1, "lock_aim": true, "damage": 26 },
                            { "type": "telegraphed_blast", "points": { "line": 8, "radius": 60 }, "stagger": 0.07,
-                             "telegraph": { "effect": "fx_warning_circle", "time": 0.5 }, "radius": 46, "damage": 18, "effect": "fx_ember_wake" },
+                             "telegraph": { "effect": "fx_warning_circle", "time": 0.5 }, "radius": 46, "damage": 12, "effect": "fx_ember_wake" },
                            { "type": "cinder_snipe", "shots": 2, "hide": 0.26, "draw": 0.667, "distance": [180, 250], "recovery": 1.067 } ] },
             { "id": "fire_trap", "cooldown": 11, "clip": "attack", "event_frame": 4, "clear_sight": true, "telegraph": { "effect": "fx_warning_circle", "time": 0.733 },
               "actions": [ { "type": "telegraphed_blast", "points": { "hero": true, "around": 4, "radius": 104 },
                              "telegraph": { "effect": "fx_warning_circle", "time": 1.75 }, "radius": 47, "damage": 16, "effect": "fx_ash_rain_burst" }, { "type": "linger", "time": 0.533 } ] } ] } ] },
 
-    // 아르켄. 추격이 길어지면 해당 근접 공격을 낙인으로 대체한다. 반격 시간에는 새 패턴을 시작하지 않는다.
+    // 아르켄. 걸어서 따라붙지 못하면 먼저 몸을 던지고(lunge), 그래도 닿지 않으면 해당 근접 공격을 낙인으로 대체한다. 반격 시간에는 새 패턴을 시작하지 않는다.
     { "id": "skeleton_king", "bleeds": false, "name": "몰락한 현왕 아르켄", "resist": { "fire": 0.25, "lightning": 0.10, "cold": 0.25, "poison": 0.5, "wind": 0.25 }, "tags": ["undead", "boss"], "rank": "boss",
       "sprites": "set_skeleton_king_remaster", "variant": "", "radius": 30,
-      "hp": 17500, "speed": 82, "damage": 30, "armor": 0, "knockback_resist": 1.0, "xp": 0, "movement": "astar",
+      "hp": 17500, "speed": 82, "hurry": { "speed_mul": 1.35, "from": 140, "full": 280 }, "damage": 30, "armor": 0, "knockback_resist": 1.0, "xp": 0, "movement": "astar",
       "immunities": ["knockback", "slow"], "show_boss_bar": true, "time_scaling": false, "elite_eligible": false, "drop_table": "dt_boss",
       "enrage": { "after": "03:00", "damage_mul": 2, "speed_mul": 1.3 },
       "arrival": { "banner": "몰락한 현왕 아르켄", "time": 2.5, "shake": { "px": 4, "duration": 0.5 } },
@@ -189,24 +191,28 @@
         // 3타 뒤 1.2초의 후딜이 동작 안에 들어 있어 순서표의 wait 는 짧다. 1·2타의 궤적은 지팡이보다 길게(arc_reach) 뻗고 2페이즈에는 검기도 날아간다. 찍은 바닥은 균열(rift)과 파장(ring)이 번갈아 나온다.
         { "id": "royal_cuts", "clip": "attack", "event_frame": 5,
           "telegraph": { "effect": "fx_warning_line", "time": 0.583, "shape": "line" },
-          "actions": [ { "type": "royal_combo", "damage": 16, "impact": "fx_staff_slam", "shake": { "px": 3.5, "duration": 0.2 },
+          "actions": [ { "type": "royal_combo", "damage": 15, "impact": "fx_staff_slam", "shake": { "px": 3.5, "duration": 0.2 },
                          "arc_reach": 300, "rift": "pj_royal_rift", "ring": "pj_royal_ring", "wave_damage": 0.6 } ] },
         { "id": "judgment", "clip": "attack", "event_frame": 5,
           "telegraph": { "effect": "fx_warning_circle", "time": 1.05 },
-          "actions": [ { "type": "melee_slam", "radius": 148, "damage": 29, "knockback": 48, "impact": "fx_royal_judgment", "shake": { "px": 4, "duration": 0.22 } } ] },
+          "actions": [ { "type": "melee_slam", "radius": 148, "damage": 26, "knockback": 48, "impact": "fx_royal_judgment", "shake": { "px": 4, "duration": 0.22 } } ] },
         { "id": "charge", "clip": "attack", "event_frame": 5,
           "telegraph": { "effect": "fx_warning_line", "time": 0.64, "shape": "line" },
           "actions": [ { "type": "summon", "spawns": [ { "enemy": "skeleton", "count": 3 } ], "replenish": true, "alive_cap": 3, "radius": 112 },
-                       { "type": "dash", "speed": 460, "time": 0.55, "overrun": 96, "turn_degrees": 30, "damage": 22 } ] },
+                       { "type": "dash", "speed": 460, "time": 0.55, "overrun": 96, "turn_degrees": 30, "damage": 20 } ] },
+        // 걸어서 닿지 못한 근접 칸 앞에 끼우는 짧은 돌진(sequence.pursuit). 표적 앞에서 멈춰 그 칸을 바로 잇는다. 두 페이즈가 함께 쓴다.
+        { "id": "lunge", "clip": "attack", "event_frame": 5,
+          "telegraph": { "effect": "fx_warning_line", "time": 0.5, "shape": "line" },
+          "actions": [ { "type": "dash", "speed": 500, "time": 0.3, "overrun": 4, "turn_degrees": 24, "damage": 12 } ] },
         // 두 번째 고리는 첫 번째 고리의 빈틈으로 지나간다.
         { "id": "crown", "clip": "special", "event_frame": 4,
           "telegraph": { "effect": "fx_warning_circle", "time": 0.8 },
           "actions": [ { "type": "summon", "spawns": [ { "enemy": "skeleton", "count": 3 } ], "replenish": true, "alive_cap": 3, "radius": 112 },
                        { "type": "barrage", "shape": "ring", "projectile": "pj_sk_orb", "count": 12, "speed": 145, "damage": 13,
                          "waves": 2, "interval": 0.56, "turn": 15 } ] } ],
-      "sequence": { "start": 1.4, "ranged": { "pattern": "sentence", "wait": 0.8 }, "steps": [
+      "sequence": { "start": 1.4, "pursuit": { "pattern": "lunge", "wait": 0.05 }, "ranged": { "pattern": "sentence", "wait": 0.8 }, "steps": [
         { "pattern": "charge", "wait": 0.28 }, { "pattern": "royal_cuts", "approach": 260, "wait": 0.5, "rest": true },
-        { "pattern": "crown", "pair_next": true, "wait": 0.68 }, { "pattern": "judgment", "approach": 115, "wait": 1.65, "rest": true },
+        { "pattern": "crown", "pair_next": true, "wait": 0.68 }, { "pattern": "judgment", "approach": 130, "wait": 1.65, "rest": true },
         { "pattern": "royal_cuts", "approach": 260, "wait": 0.45, "rest": true } ] },
       "phases": [
         { "id": "p2", "hp_below": 0.5, "voice": true, "invulnerable": 1.3, "shake": { "px": 5, "duration": 0.3 },
@@ -218,7 +224,7 @@
                              "telegraph": { "effect": "fx_warning_circle", "time": 0.82 }, "radius": 54, "damage": 19, "effect": "fx_royal_sentence" } ] },
             { "id": "cursed_cuts", "clip": "attack", "event_frame": 5,
               "telegraph": { "effect": "fx_warning_line", "time": 0.533, "shape": "line" },
-              "actions": [ { "type": "royal_combo", "damage": 18, "impact": "fx_staff_slam", "shake": { "px": 3.5, "duration": 0.2 },
+              "actions": [ { "type": "royal_combo", "damage": 16, "impact": "fx_staff_slam", "shake": { "px": 3.5, "duration": 0.2 },
                              "arc_reach": 170, "slash": "pj_royal_slash", "rift": "pj_royal_rift", "ring": "pj_royal_ring", "wave_damage": 0.6,
                              "brood": { "enemy": "rot_larva", "count": 4, "alive_cap": 6, "damage_mul": 0.64 } } ] },
             { "id": "last_judgment", "clip": "attack", "event_frame": 5,
@@ -227,7 +233,7 @@
             { "id": "cross_charge", "clip": "attack", "event_frame": 5,
               "telegraph": { "effect": "fx_warning_line", "time": 0.56, "shape": "line" },
               "actions": [ { "type": "summon", "spawns": [ { "enemy": "gravedigger", "count": 3 }, { "enemy": "mourning_bride", "count": 2 } ], "replenish": true, "alive_cap": 11, "radius": 130, "damage_mul": 0.64 },
-                           { "type": "dash", "speed": 490, "time": 0.47, "overrun": 96, "turn_degrees": 34, "damage": 23, "chain": 2, "chain_pause": 0.58, "reaim": true,
+                           { "type": "dash", "speed": 490, "time": 0.47, "overrun": 96, "turn_degrees": 34, "damage": 21, "chain": 2, "chain_pause": 0.58, "reaim": true,
                              "telegraph": { "effect": "fx_warning_line", "time": 0.58 } } ] },
             { "id": "broken_crown", "clip": "special", "event_frame": 4,
               "telegraph": { "effect": "fx_warning_circle", "time": 0.75 },
@@ -252,7 +258,7 @@
               "telegraph": { "effect": "fx_warning_circle", "time": 0.85 },
               "actions": [ { "type": "barrage", "shape": "ring", "projectile": "pj_sk_orb_big", "count": 3, "speed": 122, "damage": 16,
                              "waves": 12, "interval": 0.23, "turn": -17 } ] } ],
-          "sequence": { "start": 1.65, "ranged": { "pattern": "sentence_2", "wait": 0.72 }, "steps": [
+          "sequence": { "start": 1.65, "pursuit": { "pattern": "lunge", "wait": 0.05 }, "ranged": { "pattern": "sentence_2", "wait": 0.72 }, "steps": [
             { "pattern": "veil", "wait": 0.12 }, { "pattern": "lash", "wait": 1, "rest": true },
             { "pattern": "venom", "wait": 1.25, "rest": true },
             { "pattern": "cursed_cuts", "pair_next": true, "approach": 260, "wait": 0.6, "rest": true },

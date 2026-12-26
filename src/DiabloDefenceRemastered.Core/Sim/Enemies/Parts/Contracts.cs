@@ -96,6 +96,9 @@ public interface IDamageInfo
 
 public enum PairOrder : byte { Normal, SecondFirst, DeferredFirst }
 
+/// <summary>순서의 칸 대신 쓰는 공격: 없음, 따라붙는 돌진, 원거리 대체.</summary>
+public enum SequenceStead : byte { None, Pursuit, Ranged }
+
 /// <summary>부품 슬롯 하나(적마다 12칸).</summary>
 public struct PartSlot
 {
@@ -104,6 +107,9 @@ public struct PartSlot
     public int Counter;
     public bool Fired;
     public bool LastRanged;
+    /// <summary>이 칸 앞에서 이미 따라붙는 돌진을 썼다.</summary>
+    public bool Pursued;
+    public SequenceStead Stead;
     public PairOrder Pair;
     public EntityId Ref;
 }

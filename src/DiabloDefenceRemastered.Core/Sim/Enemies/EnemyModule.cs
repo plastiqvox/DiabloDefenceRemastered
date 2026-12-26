@@ -125,6 +125,7 @@ public sealed class EnemyModule : IGameModule
             Positive(c, "damage", p.Damage);
             if (p.Radius is { } r) Positive(c, "radius", r);
             if (p.Radius is null && p.Motion == Art.FistMotion.Crush) c.Error("radius", "crush 는 터지는 반경이 있어야 한다");
+            if (p.Lunge < 0f) c.Error("lunge", "0 이상이어야 한다");
         });
         parts.Register<PounceParams>(A, "pounce", p => new Pounce(p), (p, c) =>
         {
@@ -132,6 +133,8 @@ public sealed class EnemyModule : IGameModule
             Positive(c, "radius", p.Radius);
             Positive(c, "reach", p.Reach);
             Positive(c, "recovery", p.Recovery);
+            Positive(c, "chain_from", p.ChainFrom);
+            if (p.Chain < 1) c.Error("chain", "1 이상이어야 한다");
         });
         parts.Register<SubmergeParams>(A, "submerge", p => new Submerge(p), (p, c) =>
         {

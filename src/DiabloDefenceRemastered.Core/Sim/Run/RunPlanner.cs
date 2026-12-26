@@ -171,11 +171,14 @@ public static class RunPlanner
     /// <summary>
     /// 일반·정예 방 맵 덱(v0.9, 기획 10.8 "고르기" — 카드 덱처럼). 장 = 서로 다른 원판 맵(일반 풀 순서 → 정예 풀에만 있는 맵), 섞기·방향은 덱 흐름 하나.
     /// 섞기는 Fisher–Yates(뒤에서부터, 장마다 난수 하나) 뒤 장마다 방향 난수 하나(거울판이 없는 맵도 써서 수가 고정). 같은 씨앗·같은 액트면 같은 순서.
+    /// 섞을 때는 그 방 종류 풀의 장만 섞는다 — 정예 풀이 한 장뿐이라 금방 떨어져도 아직 안 나온 일반 방 맵은 덱에 남는다.
     /// </summary>
     private sealed class MapDeck
     {
         private readonly List<MapDef> _cards = [];
         private readonly List<MapDef> _left = [];
+        /// <summary>맵마다 마지막으로 낸 방향(한 장짜리 풀이 원판과 거울판을 번갈아 내려고 본다).</summary>
+        private readonly Dictionary<string, bool> _mirrored = new(StringComparer.Ordinal);
         private readonly RandomStream _rng;
 
         public MapDeck(StageDef act, int actNumber, ulong runSeed)
@@ -197,33 +200,25 @@ public static class RunPlanner
             }
             var card = _left[k];
             _left.RemoveAt(k);
-            // 덱이 한 장이고 바로 앞 방도 그 맵이면 반대 방향(풀 1장 — 원판·거울판이 번갈아, v0.8.1)
+            // 풀이 한 장이면 지난번과 반대 방향(원판·거울판이 번갈아, v0.8.1) — 사이에 다른 종류의 방이 끼어도 같다
             var id = BaseId(card);
-            if (_cards.Count == 1 && previous is not null && _cards[0].Mirror && string.Equals(BaseId(previous), id, StringComparison.Ordinal))
-                return previous.IsMirror ? _cards[0] : MirrorOf(_cards[0]);
+            var original = _cards.Find(m => string.Equals(m.Id, id, StringComparison.Ordinal))!;
+            if (pool.Count == 1 && original.Mirror && _mirrored.TryGetValue(id, out var was)) card = was ? original : MirrorOf(original);
+            _mirrored[id] = card.IsMirror;
             return card;
         }
 
         private void Shuffle(IReadOnlyList<DefRef<MapDef>> pool, MapDef? previous)
         {
-            var order = new List<MapDef>(_cards);
+            var order = _cards.FindAll(m => InPool(pool, m));
             for (var n = order.Count - 1; n > 0; n--)
             {
                 var j = (int)((ulong)_rng.NextUInt() * (uint)(n + 1) >> 32);
                 (order[n], order[j]) = (order[j], order[n]);
             }
-            // 바로 앞 방 맵이 이 방 종류 풀에서 처음 뽑힐 장이면 그 풀의 다음 장과 바꾼다 — order[0] 만 보면 일반·정예 풀이 다를 때
-            // [정예 전용 맵, 바로 앞 방 맵, …] 에서 같은 맵이 연달아 나온다. 두 풀이 같으면(액트 1) order[0]·order[1] 바꾸기와 같다.
-            if (previous is not null)
-            {
-                var first = order.FindIndex(m => InPool(pool, m));
-                if (first >= 0 && string.Equals(order[first].Id, BaseId(previous), StringComparison.Ordinal))
-                {
-                    var next = order.FindIndex(first + 1, m => InPool(pool, m));
-                    if (next >= 0) (order[first], order[next]) = (order[next], order[first]);
-                }
-            }
-            _left.Clear();
+            // 바로 앞 방 맵이 처음 뽑힐 장이면 다음 장과 바꾼다
+            if (previous is not null && order.Count > 1 && string.Equals(order[0].Id, BaseId(previous), StringComparison.Ordinal))
+                (order[0], order[1]) = (order[1], order[0]);
             foreach (var m in order) _left.Add(_rng.NextUInt() >= 0x80000000u && m.Mirror ? MirrorOf(m) : m);   // 위 비트로(아래 비트는 약한 생성기가 있다)
         }
 

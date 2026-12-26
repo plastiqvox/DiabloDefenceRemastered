@@ -3,14 +3,14 @@ using DiabloDefenceRemastered.Tests.Data;
 namespace DiabloDefenceRemastered.Tests.Visibility;
 
 /// <summary>
-/// 실제 <c>cathedral_arena</c>(WP0a 첫 판)로 만든 <see cref="VisibilityField"/> (설계서 11.1 WP0a 완료 기준 v0.5·v0.6, 기획 10.3 "시야").
-/// 빛 반경 420(스테이지 1), <c>rules.sight</c> 는 실제 <c>rules/sight.json</c>. 하위 칸 좌표, 주인공 시작 = (19.5,19.5) → 칸 (20,20).
+/// 실제 맵으로 만든 <see cref="VisibilityField"/> (설계서 11.1 WP0a 완료 기준 v0.5·v0.6, 기획 10.3 "시야"). 열린 바닥과 맵 밖은 보스 방 <c>cathedral_arena</c>,
+/// 벽 뒤는 무덤실 <c>cathedral_room_g</c>, 창살은 긴 회랑 <c>cathedral_room_b</c> 로 본다. 빛 반경 420, <c>rules.sight</c> 는 실제 <c>rules/sight.json</c>. 하위 칸 좌표.
 /// </summary>
 public class RealMapVisibilityTests
 {
-    private static (TestWorld T, VisibilityField F, ArenaGrid A) At(int? tx = null, int? ty = null)
+    private static (TestWorld T, VisibilityField F, ArenaGrid A) At(int? tx = null, int? ty = null, string map = "cathedral_arena")
     {
-        var t = RealData.CathedralWorld();
+        var t = RealData.World(RealData.Map(map));
         if (tx is { } x && ty is { } y) t.PlaceHero(t.CellCenter(x, y));
         t.Step();
         return (t, t.World.Visibility, t.World.Arena!);
@@ -26,66 +26,63 @@ public class RealMapVisibilityTests
         Assert.True(f.Enabled);
         Assert.Equal(new Int2(20, 20), f.CellOf(t.Hero.Pos));
 
-        // 시작 자리에서 빛 반경 안 열린 바닥(open_center 메가 [6..12] = 하위 12..25)은 모두 보인다 — 가운데에는 기둥(x, 시야 통과)뿐
-        for (var ty = 12; ty < 26; ty++)
-            for (var tx = 12; tx < 26; tx++)
+        // 안쪽 벽이 없으므로 시작 자리에서 빛 반경 안의 바닥은 모두 보인다
+        for (var ty = 1; ty < 38; ty++)
+            for (var tx = 1; tx < 38; tx++)
                 if (CellDist(tx - 20, ty - 20) <= 420f) Assert.True(f.InSight(tx, ty), $"({tx},{ty})");
-        // 기둥 칸은 걷기만 막고 그 뒤도 보인다(기획 열린 질문 22 기본 — 원본대로)
-        Assert.True(a.BlocksWalk(24, 18));
-        Assert.False(a.BlocksSight(24, 18));
-        Assert.True(f.InSight(28, 16));
-        Assert.True(f.InSight(10, 17));    // 기둥 (14,18) 너머
 
         // 맵 가운데에서는 둘레 너머(맵 밖)까지 반경이 닿지 않는다 — 보이는 칸은 모두 격자 안
         for (var ty = -VisibilityField.Pad; ty < 40 + VisibilityField.Pad; ty++)
             for (var tx = -VisibilityField.Pad; tx < 40 + VisibilityField.Pad; tx++)
                 if (f.InSight(tx, ty)) Assert.True(a.IsInside(tx, ty), $"({tx},{ty})");
+
+        // 화로 기둥 칸은 걷기만 막고 그 뒤도 보인다(기획 열린 질문 22 기본 — 원본대로)
+        var (_, near, _) = At(23, 15);
+        Assert.True(a.BlocksWalk(26, 12));
+        Assert.False(a.BlocksSight(26, 12));
+        Assert.True(near.InSight(26, 12));
+        Assert.True(near.InSight(28, 10));
     }
 
     [Fact]
-    public void Start_BloodRoomAndGrateRoomInsidesHidden()
+    public void InnerRoomWalls_HideOutsideExceptThroughDoors()
     {
-        var (_, f, a) = At();
-        var map = RealData.Cathedral;
-        var floors = RoomFloors.Compute(map, a);
+        // 무덤실 한가운데(칸 (16,16)): 안쪽 방(메가 [5..10] = 벽 하위 10·20 줄)의 벽 너머는 가려지고 네 변의 문 틈으로만 내다보인다
+        var (t, f, a) = At(map: "cathedral_room_g");
+        Assert.Equal(new Int2(16, 16), f.CellOf(t.Hero.Pos));
+        Assert.True(a.BlocksSight(11, 10));
 
-        // 피 방: 문 틈 [5,3..4] 으로 들어오는 좁은 쐐기만 보이고 나머지는 가려진다(기준점 포함)
-        Assert.True(floors.TryGet("room_blood", out var blood));
-        var bloodSeen = blood.Cells.Count(c => f.InSight(c.X, c.Y));
-        Assert.InRange(bloodSeen, 1, 10);   // 81칸 중 문 쐐기(2026-11-15 변 규칙으로 틈 위 벽 끝이 기둥이 되어 하위 1칸 넓어짐)
-        Assert.False(f.InSight(5, 5));
-        Assert.False(f.InSight(3, 8));
-        Assert.True(f.InSight(10, 7));      // 문 틈 칸 자체
-
-        // 창살 방: 가운데에서는 안이 하나도 안 보인다(문 틈은 반대쪽, 창살은 반경 밖)
-        Assert.True(floors.TryGet("room_grate", out var grate));
-        Assert.DoesNotContain(grate.Cells, c => f.InSight(c.X, c.Y));
-        Assert.False(f.InSight(32, 7));
+        foreach (var (tx, ty) in new[] { (15, 8), (8, 15), (15, 22), (23, 15) }) Assert.True(f.InSight(tx, ty), $"문 너머 ({tx},{ty})");
+        foreach (var (tx, ty) in new[] { (11, 8), (8, 11), (19, 8), (8, 19) }) Assert.False(f.InSight(tx, ty), $"벽 뒤 ({tx},{ty})");
+        // 바깥 회랑의 네 귀퉁이는 하나도 안 보인다
+        foreach (var (x0, y0) in new[] { (1, 1), (22, 1), (1, 22), (22, 22) })
+            for (var ty = y0; ty < y0 + 7; ty++)
+                for (var tx = x0; tx < x0 + 7; tx++)
+                    Assert.False(f.InSight(tx, ty), $"귀퉁이 ({tx},{ty})");
     }
 
     [Fact]
     public void InFrontOfGrate_SeesThroughGrateCellsOnly()
     {
-        // 창살 방 아래 벽(ty 12) 바로 앞 (32,16). 창살 36 = "Xw.." → (30,12)·(32,12) 기둥 X, (31,12)·(33,12) 걷기만 w
-        var (_, f, a) = At(32, 16);
-        Assert.True(a.BlocksWalk(31, 12));
-        Assert.False(a.BlocksSight(31, 12));
-        Assert.False(a.BlocksProjectiles(31, 12));
-        Assert.True(a.BlocksSight(32, 12));
+        // 긴 회랑의 위쪽 벽(ty 10) 바로 아래 (15,14). 창살 36 = "Xw.." → (14,10)·(16,10) 기둥 X, (15,10)·(17,10) 걷기만 w
+        var (_, f, a) = At(15, 14, "cathedral_room_b");
+        Assert.True(a.BlocksWalk(15, 10));
+        Assert.False(a.BlocksSight(15, 10));
+        Assert.False(a.BlocksProjectiles(15, 10));
+        Assert.True(a.BlocksSight(16, 10));
 
-        Assert.True(f.InSight(31, 12));
-        Assert.True(f.InSight(33, 12));
-        Assert.True(f.InSight(31, 11));     // 창살 칸 너머
-        Assert.True(f.InSight(33, 11));
-        Assert.False(f.InSight(32, 11));    // 기둥 칸 뒤
-        Assert.False(f.InSight(32, 7));     // 방 기준점은 쐐기 사이
-        Assert.False(f.InSight(27, 8));
-        Assert.False(f.InSight(36, 4));
+        Assert.True(f.InSight(15, 10));
+        Assert.True(f.InSight(17, 10));
+        Assert.True(f.InSight(15, 9));      // 창살 칸 너머
+        Assert.True(f.InSight(18, 8));      // 비스듬히 본 옆 창살 너머
+        Assert.False(f.InSight(16, 9));     // 기둥 칸 뒤
+        Assert.False(f.InSight(12, 8));     // 벽 뒤
 
-        var floors = RoomFloors.Compute(RealData.Cathedral, a);
-        Assert.True(floors.TryGet("room_grate", out var grate));
-        var seen = grate.Cells.Count(c => f.InSight(c.X, c.Y));
-        Assert.InRange(seen, 4, grate.Cells.Count / 3);   // 창 너머 쐐기만
+        var seen = 0;
+        for (var ty = 4; ty < 10; ty++)
+            for (var tx = 10; tx < 20; tx++)
+                if (f.InSight(tx, ty)) seen++;
+        Assert.InRange(seen, 4, 20);        // 벽 너머 60칸 가운데 창으로 보이는 쐐기만
     }
 
     [Fact]

@@ -65,8 +65,8 @@ public class RealMapNavTests
     [Fact]
     public void RealMap_GrateCells_WalkOnly()
     {
-        // 걷기만 막고 투사체는 통과하는 칸: 창살 w(시야 통과)·벽 끝 기둥 W(시야 막힘 — 2026-11-13 wall_cap)
-        var nav = Nav.Value;
+        // 걷기만 막고 투사체는 통과하는 칸: 창살 w(시야 통과)·벽 끝 기둥 W(시야 막힘 — 2026-11-13 wall_cap). 창살은 긴 회랑(방 B)에 있다
+        var nav = new NavWorld(ArenaLayout.Expand(RealData.Map("cathedral_room_b")), default);
         var grid = nav.Arena!;
         var walkOnly = nav.Collision.Where(s => s.BlocksWalk && !s.BlocksProjectiles).ToList();
         Assert.NotEmpty(walkOnly);
@@ -87,11 +87,13 @@ public class RealMapNavTests
     [Fact]
     public void RoomEnemies_FlowOutThroughDoors_ToHero()
     {
-        // 안쪽 방 기준점마다 작은 몸(12)·큰 몸(24 — M 필드) 적을 두면 문으로 나와 주인공에게 온다(갇힌 바닥 칸 없음의 실제 결과, 6.12 끝). 불변식 기준 통과
-        var t = Movement.MovementPerfTests.CathedralNavWorld();
+        // 안쪽 방 기준점마다 작은 몸(12)·큰 몸(24 — M 필드) 적을 두면 문으로 나와 주인공에게 온다(갇힌 바닥 칸 없음의 실제 결과, 6.12 끝). 불변식 기준 통과.
+        // 실제 맵에는 문 달린 안쪽 방이 없어(2026-12-26 보스 방을 튼 뒤) 합성 방 맵 ④ 로 본다
+        var map = TestDefs.RoomMapExample();
+        var t = Movement.MovementPerfTests.NavWorldOf(map);
         var basic = t.World.Defs;
         var big = TestDefs.Enemy(basic.SpriteSets[0], "test_big", radius: 24f);
-        var anchors = ResolvedMap.Resolve(RealData.Cathedral).Anchors
+        var anchors = ResolvedMap.Resolve(map).Anchors
             .Where(a => a.Key.StartsWith("room_", StringComparison.Ordinal)).OrderBy(a => a.Key, StringComparer.Ordinal).ToList();
         Assert.Equal(4, anchors.Count);
         var list = new List<Enemy>();

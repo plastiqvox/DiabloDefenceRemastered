@@ -81,14 +81,14 @@ public class RenderMathTests
         var n = grid.Size;
 
         // 뒷벽(ne 변 메가 [7,0]·nw 변 메가 [0,7] — 반만 막는 벽)은 뒷둘레, 앞 턱(se 변 [19,7]·sw 변 [7,19] — 두 줄 XXXX)은 두 줄 다 앞둘레,
-        // 가운데 기둥(메가 [7,9] 의 위-왼 칸)은 안쪽. 문 틈(변 가운데)·안쪽 방이 덮은 자리는 피했다
+        // 화로를 얹는 기둥(메가 [6,13] 의 위-왼 칸)은 안쪽
         Assert.Equal(WallGroup.Back, t.Group(14, 0));
         Assert.Equal(WallGroup.Back, t.Group(0, 14));
         Assert.Equal(WallGroup.Front, t.Group(39, 14));             // 바깥 줄(뒤·앞 이웃 모두 막힘 — 맵 앞 반)
         Assert.Equal(WallGroup.Front, t.Group(38, 14));             // 안쪽 줄
         Assert.Equal(WallGroup.Front, t.Group(14, 39));
         Assert.Equal(WallGroup.Front, t.Group(14, 38));
-        Assert.Equal(WallGroup.Inner, t.Group(14, 18));             // 기둥 [7,9] → 하위 (14,18)
+        Assert.Equal(WallGroup.Inner, t.Group(12, 26));             // 기둥 [6,13] → 하위 (12,26)
         Assert.Equal(WallGroup.None, t.Group(n / 2, n / 2));        // 가운데 바닥
         Assert.Equal(WallGroup.None, t.Group(-1, 0));               // 격자 밖
 

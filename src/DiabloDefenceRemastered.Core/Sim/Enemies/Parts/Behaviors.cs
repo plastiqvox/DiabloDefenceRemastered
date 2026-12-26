@@ -263,7 +263,9 @@ public sealed class Kite(KiteParams p) : IPositioningPart
         var self = ctx.Self;
         var w = ctx.World;
         var d = ctx.DistToHero;
-        var reach = w.Visibility.ClearReach(self.Pos - ctx.HeroPos, self.BodyTop);
+        // 방 전체를 보는 보스는 빛에 묶이지 않는다. 화면 안에서 겨눌 거리만 지킨다.
+        var reach = self.Def.Rank == DefRank.Normal ? w.Visibility.ClearReach(self.Pos - ctx.HeroPos, self.BodyTop)
+            : w.Visibility.ViewReach(self.Pos - ctx.HeroPos, self.BodyTop * .5f);
         var band = BandOf(self);
         var maxP = MathF.Min(band[^1], reach - 10f);
         var minP = MathF.Min(band[0], maxP - 40f);
@@ -279,7 +281,7 @@ public sealed class Kite(KiteParams p) : IPositioningPart
         // 블랙애시가 창살 벽 너머 200px 에서 영원히 서 있고 자동 조작 주인공은 회피 반경 200 에서 떨었다. 중간 보스가 안 죽으니 방이 끝나지 않음).
         // 지금: 안 보인 채 BlindHoldSeconds 멈춘 뒤 보일 때까지 다가가고(Regain), 보이면 RegainHoldSeconds 동안 물러나지 않고 버틴다(쏘기는 능력 부품) — 떨림 대신 몇 초 주기.
         // 슬롯 Cooldown = 이 두 버팀 시간(EnemyThinkSystem 이 매 틱 줄인다).
-        var seen = ctx.SeenClearly;
+        var seen = ctx.ShotOpen;
         int state;
         if (slot.Counter == Regain) state = seen ? Hold : Regain;
         else if (d < awayTo && slot.Timer <= 0f)
@@ -297,7 +299,7 @@ public sealed class Kite(KiteParams p) : IPositioningPart
         slot.Counter = state;
         intent = state switch
         {
-            Seek or Regain => MoveIntent.SeekHero(),
+            Seek or Regain => MoveIntent.SeekHero(ctx.Pace),
             Away => MoveIntent.Away(ctx.HeroPos),
             _ => MoveIntent.Hold,
         };

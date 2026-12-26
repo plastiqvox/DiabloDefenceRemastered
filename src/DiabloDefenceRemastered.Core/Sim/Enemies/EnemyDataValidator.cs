@@ -79,6 +79,8 @@ public sealed class EnemyDataValidator : IDataValidator
         void Warn(string msg) => ctx.Add("", path, $"적 '{def.Id}': {msg}", DataSeverity.Warning);
 
         if (def.FrontGuard is < 0 or > 1) Err("front_guard는 0~1이어야 한다");
+        if (def.Hurry is { } hurry && (hurry.SpeedMul < 1f || hurry.From < 0f || hurry.Full <= hurry.From))
+            Err("hurry는 speed_mul이 1 이상, 0 ≤ from < full이어야 한다");
         // 13.5-14 크기
         var maxScale = defs.Rules.Ranks?.MaxScale ?? 1.6f;
         if (def.Scale is < 0.65f or > 1.6f) Warn($"scale {def.Scale} 이 0.65~1.6 밖이다(13.5-14)");
@@ -246,10 +248,12 @@ public sealed class EnemyDataValidator : IDataValidator
             {
                 if (seq.Steps.Count == 0) err($"{where}: steps 가 비었다");
                 if (seq.Ranged is { Approach: not 0f }) err($"{where}.ranged: 원거리 대체 공격에는 approach를 두지 않는다");
+                if (seq.Pursuit is { } chase && (chase.Approach != 0f || list.FirstOrDefault(x => x.Id == chase.Pattern) is { } lunge && lunge.Actions.LastOrDefault()?.Instance is not Dash))
+                    err($"{where}.pursuit: approach 없이 dash로 끝나는 패턴이어야 한다");
                 var i = 0;
                 foreach (var step in seq.AllSteps())
                 {
-                    var path = i < seq.Steps.Count ? $"{where}.steps[{i}]" : $"{where}.ranged";
+                    var path = i < seq.Steps.Count ? $"{where}.steps[{i}]" : ReferenceEquals(step, seq.Pursuit) ? $"{where}.pursuit" : $"{where}.ranged";
                     i++;
                     var id = step.Pattern;
                     inSeq.Add(id);

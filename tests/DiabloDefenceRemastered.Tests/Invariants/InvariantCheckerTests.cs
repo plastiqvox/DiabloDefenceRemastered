@@ -70,8 +70,8 @@ public class InvariantCheckerTests
     [Fact]
     public void Occluded_RealMap_CountsNormalEnemiesBehindRoomWalls()
     {
-        // 실제 cathedral_arena(안쪽 방 벽 = 시야 막힘): 반경 R 안인데 안 보이는 일반 적만 센다. 입장 중·보이는 적은 안 셈
-        var t = Data.RealData.CathedralWorld();
+        // 실제 cathedral_room_g(무덤실 — 안쪽 방 벽 = 시야 막힘): 반경 R 안인데 안 보이는 일반 적만 센다. 입장 중·보이는 적은 안 셈
+        var t = Data.RealData.World(Data.RealData.Map("cathedral_room_g"));
         var c = new InvariantChecker(t.World, new NavWorld(t.World.Arena, t.World.MapSize));
         t.Step();   // 첫 BeginTick 이 시야 계산
         var vis = t.World.Visibility;

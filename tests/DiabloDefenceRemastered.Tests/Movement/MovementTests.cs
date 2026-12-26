@@ -215,10 +215,10 @@ public class MovementTests
     [InlineData(MovementKind.Flow, 20, 46, 32, 7, 31, 31)]
     [InlineData(MovementKind.Astar, 22, 38, 6, 32, 5, 5)]
     [InlineData(MovementKind.Astar, 30, 82, 31, 31, 6, 32)]
-    public void Cathedral_ChaseBetweenRooms_DoesNotHugWalls(MovementKind movement, int radius, int speed,
-                                                           int fromX, int fromY, int toX, int toY)
+    public void ChaseBetweenRooms_DoesNotHugWalls(MovementKind movement, int radius, int speed,
+                                                  int fromX, int fromY, int toX, int toY)
     {
-        var t = MovementPerfTests.CathedralNavWorld();
+        var t = MovementPerfTests.NavWorldOf(TestDefs.RoomMapExample());   // 모서리 방 둘과 ㄱ 자 벽 둘이 있는 배치
         t.PlaceHero(t.CellCenter(toX, toY));
         var enemy = t.World.Defs.Enemies[0] with { Movement = movement, Radius = radius, Speed = speed };
         var e = t.AddEnemy(enemy, t.CellCenter(fromX, fromY));

@@ -298,7 +298,8 @@ public static class TestDefs
     ], id: "test_room_border_notch");
 
     /// <summary>
-    /// 합성 방 맵 ④ — 설계서 6.11 예 배치(<c>cathedral_arena</c>, 기획 v0.7.1 10.3) 좌표 그대로, 이름은 <see cref="RoomTileset"/> 의 합성 이름.
+    /// 합성 방 맵 ④ — 문 달린 안쪽 방 둘과 ㄱ 자 벽 둘이 있는 예(설계서 6.11). 이름은 <see cref="RoomTileset"/> 의 합성 이름.
+    /// 2026-12-26 까지 <c>cathedral_arena</c> 의 배치였다. 보스 방을 튼 뒤로 실제 맵에는 안쪽 방(<c>room_*</c>)이 없어, 안쪽 방 규칙과 길·시야·들르기 시험은 이 맵으로 본다.
     /// 13.5-19 전체(open_center·방 기준점·방 영역·하위 칸 ①②·over_border 막힘)를 통과해야 한다 — 예와 검사가 다시 어긋나지 않게(10.1 <c>Map</c>).
     /// 방 영역(v0.6.3)은 6.11 예의 <c>room_areas</c> 그대로 — 문 수: 피 방·창살 방 1, ㄱ 안·Γ 안 2.
     /// </summary>

@@ -1,13 +1,13 @@
 // 스테이지 1 = 액트 1 대성당 — 단계 2 전체 판 (설계서 6.12, 기획 2.5·10.3·14.1 단계 2). 소유 WP4. 단계 1 slice 판은 지웠다(두 판을 같이 두지 않는다).
 // 방 아홉: 1~4 일반, 5 정예(로트피스트), 6 일반, 7 정예(블랙애시), 8 일반, 9 보스(해골왕 — 맵 cathedral_arena). 마지막 액트라 해골왕 처치 = 승리(계단·next_act 는 단계 3).
-// 일반·정예 방은 8개 맵 덱을 섞어 쓴다. 동시 최대는 맵 넓이 배율을 곱한다.
+// 일반 방은 8개 맵 덱을 섞어 쓴다. 중간 보스 방은 안쪽 벽이 없는 cathedral_court 하나다(2026-12-26 사용자 "보스 맵은 개활지에서"). 동시 최대는 맵 넓이 배율을 곱한다.
 // 2번 방 궁수는 행진으로 처음 만난다. 5·7번 방은 중간 보스의 공격과 겹치는 지원 병종을 줄인다.
 // 문 보상 가중은 기획 11.4(v0.9 — 회복 문 15·상인 8·8·6), 1번 방 보상 = 마법서 고정, 정예·보스 방 앞 문은 덤 보상(같은 가중 — 3.6 ③).
 {
   "stages": [
     { "id": "stage_cathedral", "name": "납골당",
       "room_maps": { "normal": ["cathedral_room_a", "cathedral_room_b", "cathedral_room_c", "cathedral_room_d", "cathedral_room_e", "cathedral_room_f", "cathedral_room_g", "cathedral_room_h"],
-                     "elite":  ["cathedral_room_a", "cathedral_room_b", "cathedral_room_c", "cathedral_room_d", "cathedral_room_e", "cathedral_room_f", "cathedral_room_g", "cathedral_room_h"],
+                     "elite":  ["cathedral_court"],
                      "boss": "cathedral_arena" },
       "rooms": [
         { "kind": "normal", "from": "00:00", "to": "01:00", "number": 1, "floor": 1 },
@@ -76,8 +76,8 @@
         { "at": "09:25", "type": "ring", "enemy": "zombie", "count": 12, "radius": 420 },
         { "at": "09:30", "type": "banner", "text": "땅이 울린다…", "duration": 3, "shake": { "px": 1, "duration": 30 } },
         { "at": "10:00", "type": "boss", "enemy": "skeleton_king", "at_entry": "gate_ne" },
-        { "at": "10:40", "type": "room_supply", "anchor": "room_blood", "pickup": "healing_potion" },
-        { "at": "12:40", "type": "room_supply", "anchor": "room_blood", "pickup": "magnet_rune" },
-        { "at": "13:40", "type": "room_supply", "anchor": "room_grate", "pickup": "healing_potion" } ] }
+        { "at": "10:40", "type": "room_supply", "anchor": "supply_west", "pickup": "healing_potion" },
+        { "at": "12:40", "type": "room_supply", "anchor": "supply_west", "pickup": "magnet_rune" },
+        { "at": "13:40", "type": "room_supply", "anchor": "supply_east", "pickup": "healing_potion" } ] }
   ]
 }

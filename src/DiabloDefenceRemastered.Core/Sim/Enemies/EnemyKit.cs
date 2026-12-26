@@ -137,7 +137,7 @@ public sealed class EnemyKit
                 throw new InvalidOperationException($"적 '{def.Id}' 페이즈 {phase} 순서 패턴 '{id}' 가 그 페이즈 패턴 목록에 없다(6.20 ③)");
             return new PatternAbility(found);
         }
-        return new PatternSequence(seq, seq.Steps.Select(Bind).ToArray(), seq.Ranged is null ? null : Bind(seq.Ranged));
+        return new PatternSequence(seq, seq.Steps.Select(Bind).ToArray(), seq.Ranged is null ? null : Bind(seq.Ranged), seq.Pursuit is null ? null : Bind(seq.Pursuit));
     }
 
     private static int[] Indices<T>(IEnemyBehavior?[] row, int count)

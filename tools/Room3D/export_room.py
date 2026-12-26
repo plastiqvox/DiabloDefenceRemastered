@@ -630,7 +630,7 @@ for i, t in enumerate(sorted(set(pil))):
     masonry(f'pa{t}', (0, 0, 0), Vector((0, -1, 0)), Vector((1, 0, 0)), t - 0.28, t + 0.28, 0.1, 0.42, WH, TRIM, courses=courses_a, top_loss=0.15, holes=0.0)
     masonry(f'pb{t}', (0, 0, 0), Vector((1, 0, 0)), Vector((0, -1, 0)), t - 0.28, t + 0.28, 0.1, 0.42, WH, TRIM, courses=courses_b, top_loss=0.15, holes=0.0)
     # 문 양옆은 기존 벽돌 대신 붙임기둥. 쌓기 난수를 유지해 횃불과 앞벽의 틈을 움직이지 않는다.
-    if abs(t-GATE_AT) <= 2.5 or theme in ('f', 'g') and i % 2 == 1:
+    if abs(t-GATE_AT) <= 2.5 or theme in ('f', 'g', 'court') and i % 2 == 1:
         for prefix in ('pa', 'pb'):
             for suffix in ('', '_mortar'):
                 sc.objects[f'{prefix}{t}{suffix}'].hide_render = True
@@ -643,7 +643,7 @@ for i, t in enumerate(sorted(set(pil))):
     if ROYAL and abs(t-GATE_AT) < 4: lit = abs(t-GATE_AT) > 3
     if lit:
         torch(0.42, -t, Vector((1, 0, 0))); torch(t, -0.42, Vector((0, -1, 0)))
-    elif theme in ('c','d','g','h') and 5 < abs(t-GATE_AT) < 11:
+    elif theme in ('c','d','g','h','court') and 5 < abs(t-GATE_AT) < 11:
         carving('censer', (.39,-t,0), rot=(0,0,math.pi/2))
         carving('censer', (t,-.39,0))
 for k, m in (('wood', WOOD), ('iron', IRON)):
@@ -1305,7 +1305,7 @@ for (piece, mx, my) in places:
     tx, ty = 2 * mx, 2 * my
     if piece == 'pillar':
         covered |= set(sub_cells(mx, my))
-        if first_pillar: first_pillar = False; broken_pillar(tx, ty); continue
+        if first_pillar and not ROYAL: first_pillar = False; broken_pillar(tx, ty); continue
         memorials.append((tx, ty))
         continue
     if piece == 'sarcophagus':
@@ -2378,7 +2378,7 @@ def royal_hall():
             brazier(p + up*1.76)
 
     for tx, ty in memorials:
-        if math.hypot(tx-GATE_AT, ty-GATE_AT) < 6:   # 중앙 문장 양옆 두 기둥
+        if math.hypot(tx-GATE_AT, ty-GATE_AT) < 12:   # 중앙 문장 좌우로 멀리 선 두 기둥(화면 양끝)
             p = Vector((tx,-ty,0))
             for w, z, h in ((0.96,0.1,0.2), (0.83,0.27,0.14), (0.72,0.86,1.04), (0.95,1.46,0.16)):
                 ashlar(p + up*z, (w,w,h))

@@ -60,10 +60,10 @@ blender -b --factory-startup --python-exit-code 1 -P tools/Room3D/floor_sculpt.p
 
 왕묘의 융단과 깃발은 방 메시에 해진 가장자리를 만들고, 중앙 문장 둘레의 황동 띠에는 받침돌이 드러나는 틈을 둔다. `RoomMesh.fx`의 `Relic`에서 직물의 탈색과 금박 마모를 계산한 뒤 `PhaseColor`에서 아르켄의 남은 체력과 페이즈에 따라 문장과 균열을 물들인다.
 
-기존 방을 갱신할 때는 위 원형 생성 명령을 먼저 실행하고, 다음 명령으로 기둥이 있는 일반 방 네 곳과 거울판, 왕묘를 다시 굽는다. 한 번 갱신하면 원형 조형만 바꿀 때는 해당 `.bin`만 다시 굽는다.
+기존 방을 갱신할 때는 위 원형 생성 명령을 먼저 실행하고, 다음 명령으로 기둥이 있는 일반 방 네 곳과 중간 보스 방, 그 거울판, 왕묘를 다시 굽는다. 한 번 갱신하면 원형 조형만 바꿀 때는 해당 `.bin`만 다시 굽는다.
 
 ```sh
-BLENDER=blender sh tools/Room3D/build_rooms.sh src/DiabloDefenceRemastered/Assets/r3d/tex cathedral_room_a cathedral_room_b cathedral_room_e cathedral_room_f cathedral_arena
+BLENDER=blender sh tools/Room3D/build_rooms.sh src/DiabloDefenceRemastered/Assets/r3d/tex cathedral_room_a cathedral_room_b cathedral_room_e cathedral_room_f cathedral_court cathedral_arena
 ```
 
 ## 납골당 조각과 방 이동 (2026-12-14)
@@ -80,6 +80,7 @@ BLENDER=blender sh tools/Room3D/build_rooms.sh src/DiabloDefenceRemastered/Asset
 | f | 열두 잎 | 첨탑 열주, 석관 덮개 |
 | g | 휘어진 여덟 갈래 | 붙임기둥, 사슬 향로 |
 | h | 네 잎 클로버 | 사슬 향로, 석관 덮개 |
+| court | 휘어진 열 잎 | 붙임기둥, 사슬 향로, 석관 덮개 |
 
 `crypt_detail.py`는 BMesh로 단면과 잎맥을 빚은 뒤 Subdivision Surface 3단계, Bevel, Displace(Clouds 또는 Voronoi)를 순서대로 적용한다. 기둥의 받침돌과 몸통은 세분한 정점을 파서 깨진 귀와 갈라진 홈을 만든다. 평평한 부분을 정리한 뒤 조립된 원형 하나당 삼각형 10,000개 미만이면 내보내기를 중단한다.
 
@@ -102,7 +103,7 @@ blender -b --factory-startup --python-exit-code 1 -P tools/Room3D/crypt_detail.p
 - 벽과 유골 더미의 두개골은 안쪽 마감까지 삼각형 854개에 남은 치아당 26개를 더한다(최대 6개). 바닥에 따로 놓인 두개골은 눈과 코 안쪽에 한 단을 더 두고 뒤통수까지 64개 점을 네 단으로 잇는다. 삼각형 1,390개에 남은 치아당 60개를 더한다(최대 8개).
 - 긴 뼈는 가운데를 휘고 양끝 마디를 두껍게 만든다.
 - `bone_stack`의 색상과 법선 질감을 얼굴별로 나누어 입히고 두개골마다 기울기와 앞뒤 위치를 바꾼다. 질감 배열을 바꿀 때에는 `FACE_CENTERS`와 `sculpt_skull`의 얼굴 범위, `bone`·`fragments`의 뼈 조각 범위를 함께 조정한다.
-- `scatter_bones`는 벽과 석관 주변 빈칸에 두개골과 긴 뼈를 놓는다. 바닥용 `loose_bones`는 선반과 같은 조각을 쓰되 뒤통수를 더 촘촘하게 만들고 기울어진 두개골의 최저점을 바닥에 맞춘다. 눈과 코 안쪽은 `mortar`에 들어간다. 원판과 거울판을 포함한 17개 방을 다시 내보내야 반영된다.
+- `scatter_bones`는 벽과 석관 주변 빈칸에 두개골과 긴 뼈를 놓는다. 바닥용 `loose_bones`는 선반과 같은 조각을 쓰되 뒤통수를 더 촘촘하게 만들고 기울어진 두개골의 최저점을 바닥에 맞춘다. 눈과 코 안쪽은 `mortar`에 들어간다. 원판과 거울판을 포함한 19개 방을 다시 내보내야 반영된다.
 - 앞벽은 기존 `front_bones` 조명을 유지한다. 벽감마다 별도의 난수를 사용한다. 눈썹뼈와 눈구멍이 뭉개지지 않도록 두개골은 별도 메시로 모으고 긴 뼈와 잔뼈만 배치 후 면을 줄인다. 방 전체를 다시 내보낼 때 `torches.json`의 좌표가 바뀌지 않는지 확인한다.
 - `cathedral_room_d`의 `tp 2 11`에서 뒤쪽 아치, `tp 4 12`에서 두 단짜리 선반, `cathedral_room_a`의 `tp 28 24`에서 앞벽을 볼 수 있다.
 
@@ -123,18 +124,18 @@ blender -b --factory-startup -P tools/Room3D/export_room.py -- "$game/Assets/d1/
 - 유골 더미의 윗면은 질감 좌표를 한 방향으로 이어 붙인다. 표면을 세분화해 굴곡을 만든 뒤 높이를 샘플링해 두개골과 긴 뼈를 얹는다. 부위별 세부 모양을 만든 뒤 평평한 부분의 면을 줄인다. `pile_details`는 별도 난수를 쓰므로 뼈 개수와 방향을 바꿔도 방 배치가 바뀌지 않는다.
 - 유골 더미의 두개골도 벽감과 같은 얼굴 모델과 `OwnAssets/r3d/tex/bone_stack/diff.png` 첫 줄을 쓴다. `pile_details`에서 표면 위치와 방향을 정하고, 더미와 긴 뼈의 면을 줄인 뒤 얼굴을 따로 얹는다. 수의는 천이 묶인 부분과 접힌 자국을 입체로 만들고, 촛농과 벽감의 뼈는 곡면에 맞춰 빛이 이어지게 한다.
 - 선반 양끝과 기둥에 돌림띠를 두고 바닥 철살과 돌틀은 양쪽 모서리를 깎는다. 철격자의 가장 높은 지점은 0.028칸으로 높이 지도 기준인 0.03칸보다 낮다.
-- 적용할 때는 아래 방법으로 원판·거울판 17개를 내보낸 뒤 게임을 빌드한다. `cathedral_room_d`의 `tp 4 12`에서 유골 더미와 선반·철격자를, `cathedral_room_a`의 `tp 3 12`에서 수의와 유골 더미를 한 화면에서 확인할 수 있다.
+- 적용할 때는 아래 방법으로 원판·거울판 19개를 내보낸 뒤 게임을 빌드한다. `cathedral_room_d`의 `tp 4 12`에서 유골 더미와 선반·철격자를, `cathedral_room_a`의 `tp 3 12`에서 수의와 유골 더미를 한 화면에서 확인할 수 있다.
 
 ## 납골당 회랑 (2026-12-12)
 
 - 첫 번째 무너진 기둥을 남기고 나머지는 받침돌, 주초, 세로 홈이 파인 몸통, 아칸서스 주두에 유골함이나 첨탑을 올린다. 뒤 벽에는 문과 벽감의 두 원호를 따라 쐐기돌을 쌓고, 관 위에는 유골을 채웠다.
 - 안쪽 벽은 무너지지 않은 부분에만 선반을 붙인다. 앞벽 선반은 기존 창과 빛이 새는 틈을 피한다. `RoomMeshRenderer`가 앞벽과 그 선반의 `front_bones`에 같은 조명을 쓴다.
 - 네 통로 양쪽에는 묘판과 철격자를 놓고, 중앙에는 가장 가까운 장애물까지 거리에 맞춰 둥근 납골 공간을 만든다. 바닥 장식은 높이 지도의 기준인 0.03칸보다 낮다. 중앙과 앞벽, 기둥의 촛불 위치도 `torches.json`으로 내보낸다.
-- `OwnAssets/r3d/tex/grave_slab/`의 왼쪽은 수의 부조, 오른쪽은 날개 달린 해골 묘판이다. 원화와 법선의 생성 기록은 `OwnAssets/r3d/texture-manifest.json`에 있다. 기존 방에서 갱신할 때는 아래 명령으로 원판과 거울판 17개를 다시 내보내고 게임을 빌드한다. 작은 방의 적용 로그는 `texture_overrides=19`다.
+- `OwnAssets/r3d/tex/grave_slab/`의 왼쪽은 수의 부조, 오른쪽은 날개 달린 해골 묘판이다. 원화와 법선의 생성 기록은 `OwnAssets/r3d/texture-manifest.json`에 있다. 기존 방에서 갱신할 때는 아래 명령으로 원판과 거울판 19개를 다시 내보내고 게임을 빌드한다. 작은 방의 적용 로그는 `texture_overrides=19`다.
 
 ### 9번 방 왕의 묘실
 
-`cathedral_arena`만 중앙 납골 띠를 왕관 문장으로 바꾸고 네 문까지 진홍색 융단을 깐다. 주인공이 들어오는 남서쪽 앞벽에는 화로와 깃발 한 쌍이 있고, 해골왕이 등장하는 북동쪽 아치에는 왕좌가 있다. 뒷문 중심은 방 크기에 맞춰 작은 방 15.5칸, 보스 방 19.5칸이다. 문과 기둥의 충돌 칸은 맵 데이터가 정한 그대로다.
+`cathedral_arena`만 중앙 납골 띠를 왕관 문장으로 바꾸고 네 문까지 진홍색 융단을 깐다. 주인공이 들어오는 남서쪽 앞벽에는 화로와 깃발 한 쌍이 있고, 해골왕이 등장하는 북동쪽 아치에는 왕좌가 있다. 방 가운데의 기둥 둘은 화로를 얹어 문장 좌우를 밝힌다. 뒷문 중심은 방 크기에 맞춰 작은 방 15.5칸, 보스 방 19.5칸이다. 문과 기둥의 충돌 칸은 맵 데이터가 정한 그대로다.
 
 `royal_seal`과 `royal_velvet`은 색 질감만 쓴다. 앞벽 깃발은 같은 질감을 공유하며 뒤에서 오는 빛을 받도록 `front_seal`과 `front_velvet`으로 구분한다. 화로의 불은 `torches.json`의 횃불 위치로 그린다. 이 방만 갱신할 때는 아래 명령의 맵 id에 `cathedral_arena`를 주고, 게임 로그에서 `texture_overrides=21`을 확인한다.
 

@@ -30,7 +30,10 @@ public sealed class MordenVomitTests
         };
     }
 
-    /// <summary>"독장판이랑 독방울 탄막을 동시에 하진 말고": 둘 다 자주 나오되 바닥에 장판이 남아 있는 동안에는 탄막이 없다.</summary>
+    /// <summary>
+    /// "독장판이랑 독방울 탄막을 동시에 하진 말고": 바닥에 장판이 남아 있는 동안에는 탄막이 없다. 늘 떨어져 있는 상대에게는 거리를 좁히는 공격이
+    /// 먼저지만, 그 사이에도 둘 다 거르지 않고 쓴다.
+    /// </summary>
     [Theory]
     [InlineData(1f, 120f)]
     [InlineData(1f, 210f)]
@@ -60,7 +63,7 @@ public sealed class MordenVomitTests
             bool shots = t.World.Projectiles.Items.ToArray().Any(p => p.Def.Id == "pj_rot_shot" && p.Owner == boss.Id);
             if (pools && shots) both++;
         }
-        Assert.True(vomits >= 4 && sprays >= 3 && both <= 30, $"토하기 {vomits}, 분사 {sprays}, 겹침 {both}틱");
+        Assert.True(vomits >= 3 && sprays >= 3 && both <= 30, $"토하기 {vomits}, 분사 {sprays}, 겹침 {both}틱");
     }
 
     /// <summary>그림은 틱 사이를 앞질러 그린다. 막 나온 토사물도 주인공 쪽을 향해야 입에서 끊기지 않는다.</summary>

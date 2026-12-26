@@ -69,6 +69,7 @@ public sealed class PatternAbility : IAbilityPart
     private readonly int[] _multi;
     private readonly bool _owns;
     private readonly bool _committedShots;
+    private readonly bool _shoots;
 
     public PatternAbility(PatternDef def)
     {
@@ -85,6 +86,7 @@ public sealed class PatternAbility : IAbilityPart
         _committedShots = Def.Telegraph is { Time: > 0f } && _actions.Length > 0 &&
             _actions[0] is Barrage or Vomit && _actions.All(a => a is Barrage { Params.CommitOnWarning: true } or Vomit or Linger or CinderSnipe or TelegraphedBlast { Params.Points.Line: > 0 });
         _owns = _actions.Length > 0 && _actions[^1].OwnsState;
+        _shoots = _actions.Any(a => a is Barrage or Vomit or RetreatShot);
     }
 
     public PatternDef Def { get; }
@@ -92,6 +94,9 @@ public sealed class PatternAbility : IAbilityPart
     public ClipKind Clip => Def.Clip ?? ClipKind.Attack;
     /// <summary>조건 키(<c>cooldown</c>·<c>hp_once</c>·<c>range_band</c>·<c>clear_sight</c>)가 하나도 없음 — 순서(<c>sequence</c>)에만 둘 수 있다(6.20 ③).</summary>
     public static bool Unconditioned(PatternDef def) => def.Cooldown is null && def.HpOnce is null && def.RangeBand is null && !def.ClearSight;
+
+    /// <summary>겨누는 공격(<c>clear_sight</c>)이 지금 통하는지. 보스는 방 어디에 있는 주인공이든 노리지만, 곧게 쏘는 공격은 벽 너머나 화면 밖에서 시작하지 않는다.</summary>
+    internal bool Sighted(in EnemyCtx ctx) => _shoots ? ctx.ShotOpen : ctx.SeenClearly;
 
     internal bool CanBegin(in EnemyCtx ctx, in PartSlot slot)
     {
@@ -110,7 +115,7 @@ public sealed class PatternAbility : IAbilityPart
             if (_actions is [FistBlow fist] && (d > fist.StartRange(ctx) || !ctx.World.Nav.ProjectileLineClear(self.Pos, ctx.HeroPos)))
                 return false;
         }
-        return !Def.ClearSight || ctx.SeenClearly;
+        return !Def.ClearSight || Sighted(ctx);
     }
 
     public bool TryBegin(in EnemyCtx ctx, ref PartSlot slot, ref ActionState action)
@@ -233,7 +238,7 @@ public sealed class PatternAbility : IAbilityPart
                 if (_actions is [Pounce]) Pounce.Aim(ctx, ref action);
                 // 확정된 탄막은 고정 시점까지만 추적한다. 시야를 잃어도 마지막으로 보인 사선에 발사한다.
                 if (_committedShots && Def.Telegraph is { } aim && action.T < aim.Time - Def.AimLockLead &&
-                    (!Def.ClearSight || ctx.SeenClearly) &&
+                    (!Def.ClearSight || Sighted(ctx)) &&
                     (Def.Id != "piercing_shot" || ctx.World.Nav.ProjectileLineClear(self.Pos, ctx.HeroPos)))
                 {
                     AimShot(ctx, ref action);
@@ -260,7 +265,7 @@ public sealed class PatternAbility : IAbilityPart
                 var fire = hasEvent ? (step & AnimStep.EventFrame) != 0 : (step & AnimStep.Finished) != 0;
                 if (fire)
                 {
-                    if (action.SightGated && !ctx.SeenClearly)
+                    if (action.SightGated && !Sighted(ctx))
                     {
                         action.Stage = 2;
                     }
@@ -317,18 +322,22 @@ public sealed class PatternAbility : IAbilityPart
 /// <summary>
 /// 정해진 순서(v0.9.4, 6.20 ③ — 기획 9.5): 페이즈마다 하나, 순서가 있는 페이즈의 능력 목록 맨 뒤에 붙고 모든 페이즈의 시퀀서가 슬롯 하나를 나눠 쓴다
 /// (순서 패턴은 능력 목록·슬롯에 들지 않는다). 슬롯 <c>Counter</c> = 다음 칸, <c>Cooldown</c> = 남은 쉼(쿨 배율 없음 — 정해진 박자).
-/// <see cref="TryBegin"/>은 접근 거리와 시야를 확인하고 추격 시간이 지나면 원거리 공격으로 바꾸거나 다음 칸으로 넘어간다.
+/// <see cref="TryBegin"/>은 접근 거리와 사선을 확인하고, 걸어서 닿지 못하면 돌진으로 한 번 따라붙은 뒤(<c>pursuit</c>) 같은 칸을 다시 시도한다. 그래도 멀면 원거리 공격으로 바꾸거나 다음 칸으로 넘어간다.
 /// 완료 시 <c>wait</c> 동안 대기하며 <c>rest</c>가 켜진 칸은 이동도 멈춘다.
 /// </summary>
-public sealed class PatternSequence(SequenceDef def, PatternAbility[] steps, PatternAbility? ranged = null) : IAbilityPart
+public sealed class PatternSequence(SequenceDef def, PatternAbility[] steps, PatternAbility? ranged = null, PatternAbility? pursuit = null) : IAbilityPart
 {
     public const float ChaseLimit = 2.4f;
     private const float RangedDelay = .85f;
     public SequenceDef Def => def;
     public IReadOnlyList<PatternAbility> Steps => steps;
     // 공격 도중에 거리가 바뀌어도 예고·실행·중단은 시작할 때 고른 동작을 따른다.
-    internal PatternAbility Current(in PartSlot slot) =>
-        ranged is not null && slot.Timer >= RangedDelay ? ranged : steps[Index(slot)];
+    internal PatternAbility Current(in PartSlot slot) => slot.Stead switch
+    {
+        SequenceStead.Pursuit when pursuit is not null => pursuit,
+        SequenceStead.Ranged when ranged is not null => ranged,
+        _ => steps[Index(slot)]
+    };
 
     public bool TryBegin(in EnemyCtx ctx, ref PartSlot slot, ref ActionState action)
     {
@@ -350,6 +359,13 @@ public sealed class PatternSequence(SequenceDef def, PatternAbility[] steps, Pat
                 { Kiting: true } or { Wounded: true } => .55f,
                 _ => RangedDelay,
             };
+            // 걸어서 못 따라붙으면 몸부터 던진다. 칸마다 한 번이고, 그래도 닿지 않으면 원거리 공격으로 대신한다.
+            if (approach > 0f && !slot.Pursued && pursuit is { Actions: [.., Dash lunge] } && slot.Timer >= delay * .5f && !BossTactics.Blocked(ctx, lunge))
+            {
+                slot.Pursued = true;
+                slot.Stead = SequenceStead.Pursuit;
+                return pursuit.TryBegin(ctx, ref inner, ref action);
+            }
             if (ranged is not null && slot.Timer >= delay)
             {
                 if (slot.LastRanged)
@@ -358,7 +374,7 @@ public sealed class PatternSequence(SequenceDef def, PatternAbility[] steps, Pat
                     Next(ref slot, k, ctx);
                     return false;
                 }
-                slot.Timer = RangedDelay;
+                slot.Stead = SequenceStead.Ranged;
                 return ranged.TryBegin(ctx, ref inner, ref action);
             }
             if (slot.Timer >= ChaseLimit)
@@ -369,6 +385,7 @@ public sealed class PatternSequence(SequenceDef def, PatternAbility[] steps, Pat
             return false;
         }
         slot.Timer = 0f;
+        slot.Stead = SequenceStead.None;
         return steps[k].TryBegin(ctx, ref inner, ref action);
     }
 
@@ -378,11 +395,19 @@ public sealed class PatternSequence(SequenceDef def, PatternAbility[] steps, Pat
         var inner = new PartSlot();
         var active = Current(slot);
         if (active.Tick(ctx, ref inner, ref action) == ActionStatus.Running) return ActionStatus.Running;
-        var completed = active == ranged ? def.Ranged! : def.Steps[k];
+        var stead = slot.Stead;
+        var completed = stead switch { SequenceStead.Pursuit => def.Pursuit!, SequenceStead.Ranged => def.Ranged!, _ => def.Steps[k] };
+        slot.Stead = SequenceStead.None;
         slot.Timer = 0f;
         slot.Cooldown = completed.Wait;
         slot.Fired = completed.Rest;
-        slot.LastRanged = active == ranged;
+        if (stead == SequenceStead.Pursuit)
+        {
+            // 붙었으면 미뤄 둔 칸을 바로 잇고, 피했으면 오래 쫓지 않는다.
+            slot.Timer = RangedDelay - .15f;
+            return ActionStatus.Done;
+        }
+        slot.LastRanged = stead == SequenceStead.Ranged;
         Next(ref slot, k, ctx);
         // 돌진 직후 비어 있는 사거리를 오래 쫓지 않는다. 근접권에 돌아오면 원래 연격을 쓴다.
         if (active.Actions is [.., Dash] && ranged is not null && def.Steps[slot.Counter] is { Approach: > 0f, PairNext: false })
@@ -393,6 +418,7 @@ public sealed class PatternSequence(SequenceDef def, PatternAbility[] steps, Pat
     // 짝지은 두 공격만 바꾼다. 미뤄 둔 칸도 반드시 소진해 연계기와 반격 시간을 보존한다.
     private void Next(ref PartSlot slot, int k, in EnemyCtx ctx)
     {
+        slot.Pursued = false;
         if (slot.Pair == PairOrder.SecondFirst)
         {
             slot.Counter = k - 1;
@@ -423,6 +449,7 @@ public sealed class PatternSequence(SequenceDef def, PatternAbility[] steps, Pat
         var inner = new PartSlot();
         Current(slot).Interrupt(ctx, ref inner, ref action, why);
         slot.Timer = 0f;
+        slot.Stead = SequenceStead.None;
     }
 
     private int Index(in PartSlot slot) => steps.Length == 0 ? 0 : ((slot.Counter % steps.Length) + steps.Length) % steps.Length;

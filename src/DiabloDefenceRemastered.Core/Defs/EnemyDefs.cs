@@ -49,6 +49,9 @@ public sealed record EnemyDef : IDef
     /// <summary>첫 페이즈의 정해진 순서(v0.9.4, 6.20 ③ — 계약). 페이즈마다 따로 적는다(<see cref="PhaseDef.Sequence"/>, 물려받지 않음).</summary>
     public SequenceDef? Sequence { get; init; }
 
+    /// <summary>멀어진 주인공을 쫓을 때 재촉하는 걸음(보스). 없으면 늘 제 속도로 걷는다.</summary>
+    public HurryDef? Hurry { get; init; }
+
     public DeathStyle Death { get; init; } = DeathStyle.Anim;
     /// <summary>큰 타격에 바닥 피 자국을 남기나(2026-11-29 그을음·피 자국 — 표시 전용). 해골·불타는 시체는 거짓.</summary>
     public bool Bleeds { get; init; } = true;
@@ -100,7 +103,8 @@ public sealed record PatternDef
     /// <summary>예고 후 반드시 발사하는 탄막이 조준을 멈추는 시점(발사 전 초).</summary>
     public float AimLockLead { get; init; } = .18f;
     /// <summary>
-    /// 패턴 조건(<c>clear_sight</c>): 시작·이벤트 프레임에 <c>SeenClearly</c>를 본다.
+    /// 패턴 조건(<c>clear_sight</c>): 시작·이벤트 프레임에 표적이 보이는지 본다(<c>PatternAbility.Sighted</c>). 일반 적은 또렷이 보일 때만이고,
+    /// 방 전체를 보는 보스는 곧게 쏘는 공격만 벽과 화면 밖에 막힌다.
     /// 직선 예고가 있는 단발 몸통 돌진은 시작할 때만 본다. 꼬리 탄·끝 내려찍기가 붙으면 두 번 모두 검사한다.
     /// 이 패턴이 만드는 투사체는 <see cref="EnemyProjectileSpawn.SightGated"/> 가 참(공정성 <c>unseen_shots</c> 가 센다, 10.1).
     /// </summary>
@@ -152,10 +156,17 @@ public sealed record SequenceDef
 {
     public float Start { get; init; }
     public IReadOnlyList<SequenceStepDef> Steps { get; init; } = [];
+    /// <summary>걸어서 근접 사거리에 닿지 못할 때 그 칸 앞에 끼우는 돌진. 붙으면 미뤄 둔 칸을 바로 잇는다.</summary>
+    public SequenceStepDef? Pursuit { get; init; }
     /// <summary>근접 사거리까지 접근하지 못할 때 해당 칸을 대신하는 공격.</summary>
     public SequenceStepDef? Ranged { get; init; }
 
-    public IEnumerable<SequenceStepDef> AllSteps() => Ranged is null ? Steps : Steps.Append(Ranged);
+    public IEnumerable<SequenceStepDef> AllSteps()
+    {
+        foreach (var step in Steps) yield return step;
+        if (Pursuit is not null) yield return Pursuit;
+        if (Ranged is not null) yield return Ranged;
+    }
 }
 
 /// <summary>순서 한 칸: 패턴 ID(그 페이즈 완성 목록 안) + 끝나고 쉬는 초.</summary>
@@ -169,6 +180,14 @@ public sealed record SequenceStepDef
     public float Approach { get; init; }
     /// <summary>동작을 끝낸 뒤 wait 동안 추격도 멈춘다.</summary>
     public bool Rest { get; init; }
+}
+
+/// <summary>재촉하는 걸음 <c>{ "speed_mul", "from", "full" }</c>: 거리가 <see cref="From"/>을 넘으면 빨라지기 시작해 <see cref="Full"/>부터 <see cref="SpeedMul"/>배다. 벽을 돌아가야 하면 가까워도 재촉한다.</summary>
+public sealed record HurryDef
+{
+    public float SpeedMul { get; init; } = 1f;
+    public float From { get; init; }
+    public float Full { get; init; }
 }
 
 /// <summary>광폭화. after 는 등장 시각부터 센다.</summary>

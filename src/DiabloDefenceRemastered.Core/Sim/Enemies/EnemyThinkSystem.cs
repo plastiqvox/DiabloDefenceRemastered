@@ -334,7 +334,7 @@ public sealed class EnemyThinkSystem : ISimSystem
         foreach (var s in kit.Positioning)
             if (kit.Part(e.PhaseIdx, s) is IPositioningPart pos && (!hunting || pos is not Kite) &&
                 pos.TryPosition(ctx, ref e.Parts[s], out var intent)) return intent;
-        return MoveIntent.SeekHero();
+        return MoveIntent.SeekHero(ctx.Pace);
     }
 
     /// <summary>진행 중 행동을 끊는다(공포·죽음).</summary>

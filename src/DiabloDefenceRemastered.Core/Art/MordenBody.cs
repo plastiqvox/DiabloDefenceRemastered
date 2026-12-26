@@ -32,6 +32,12 @@ public static partial class MordenBody
     public const float Brace = 2 * F, Fall = 10 * F;
     /// <summary>도약해서 떠 있는 시간.</summary>
     public const float Air = 10 * F;
+    /// <summary>찍고 나서 박힌 주먹을 뽑기까지와, 그대로 다시 웅크려 발이 떨어지기까지.</summary>
+    public const float Pry = 3 * F, Rebound = 8 * F;
+    /// <summary>찍고 나서 허리를 펴 주먹을 들 수 있게 되는 때.</summary>
+    public const float Regain = 10 * F;
+    // 이어 뛸 때 주먹을 뽑아 팔을 뒤로 젖히는 자세. 도약 시트의 착지와 웅크림에서 골라 잇는다.
+    private static ReadOnlySpan<byte> Rebounding => [26, 3, 4, 7, 9];
     /// <summary>독물에 다 잠기기까지.</summary>
     public const float Sunk = 8 * F;
     /// <summary>수면을 뚫고 몸을 날리기까지와, 날아가 두 주먹으로 내리찍기까지.</summary>
@@ -68,6 +74,8 @@ public static partial class MordenBody
                     Dash.WindingUp => Dive.At(MathF.Min(a.T, Fall - .002f)),
                     _ => Dive.At(Fall + a.T)
                 };
+            case [Pounce] when a.Stage == 1 && a.Sub == Pounce.Crouching:
+                return Leap.Start + Rebounding[Math.Clamp((int)MathF.Floor((a.T - Pry) / F + 1e-3f), 0, Rebounding.Length - 1)];
             case [Pounce]:
                 return Leap.At(a.Stage == 0 ? windup - Air : a.Sub == Pounce.Airborne ? MathF.Min(a.T, Air - .002f) - Air : a.T);
             case [Submerge]:
@@ -212,6 +220,10 @@ public static partial class MordenBody
     /// <summary>주먹이 바닥을 찍는 순간(0 = 아님, 1 = 오른쪽 또는 두 손, 2 = 왼쪽).</summary>
     public static int Lands(FistMotion motion, float before, float now) => motion == FistMotion.Sweep ? 0
         : Crosses(before, now, 0f) ? 1 : motion == FistMotion.Hammer && Crosses(before, now, SecondFist) ? 2 : 0;
+
+    /// <summary>들었던 발을 앞으로 내디디는 동안과, 그것이 시작되는 때. 발은 주먹과 함께 바닥에 닿는다.</summary>
+    public const float StepTime = 3 * F;
+    public static float StepStart(int blow) => (blow == 2 ? SecondFist : 0f) - StepTime;
 
     /// <summary>겨눈 쪽을 따라 도는 때. 치켜든 주먹이 떨어지기 전에 멈춘다.</summary>
     public static bool Aiming(FistMotion motion, float t) => motion switch

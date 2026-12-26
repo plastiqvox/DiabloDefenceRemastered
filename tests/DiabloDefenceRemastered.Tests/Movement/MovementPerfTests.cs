@@ -7,7 +7,7 @@ namespace DiabloDefenceRemastered.Tests.Movement;
 /// <summary>
 /// 그래픽 없는 측정 (설계서 4.9·10.3, 11.1 WP2 완료 기준). <c>Perf</c> 분류 — <c>DDR_RUN=Perf</c> 일 때만 돈다. 합격 숫자는 Release 기준이다
 /// (Debug 로 돌리면 숫자만 적고 한계를 4배로 본다).
-/// ① 실제 <c>cathedral_arena</c>(안쪽 방 배치)에 적 500 을 흩어 플로우로 주인공에게 모으는 3,600틱(워밍업 600틱 뒤): Navigation+Locomotion+Collision 평균 ≤ 1.0ms, 할당 0, 불변식 기준.
+/// ① 실제 <c>cathedral_arena</c>(열린 보스 방)에 적 500 을 흩어 플로우로 주인공에게 모으는 3,600틱(워밍업 600틱 뒤): Navigation+Locomotion+Collision 평균 ≤ 1.0ms, 할당 0, 불변식 기준.
 /// ② NavModule 설치(충돌 도형·색인·clearance·첫 필드): 큰 방(N 40)·작은 방(N 32 합성) 각 ≤ 150ms 중 내비 몫.
 /// </summary>
 public class MovementPerfTests
@@ -22,18 +22,19 @@ public class MovementPerfTests
 
     public MovementPerfTests(ITestOutputHelper output) => _out = output;
 
-    /// <summary>실제 맵 + NavModule 시험 월드(합성 적·직업, 실제 rules.sight, 빛 420).</summary>
-    internal static TestWorld CathedralNavWorld()
+    /// <summary>실제 보스 방 맵 + NavModule 시험 월드(합성 적·직업, 실제 rules.sight, 빛 420).</summary>
+    internal static TestWorld CathedralNavWorld() => NavWorldOf(RealData.Cathedral);
+
+    internal static TestWorld NavWorldOf(MapDef map)
     {
         var basic = TestDefs.Basic();
-        var map = RealData.Cathedral;
         var stage = TestDefs.Stage(map, lighting: new LightingDef { HeroLight = new HeroLightDef { Radius = 420f } });
         var defs = new GameDefs
         {
             Rules = basic.Rules with { Sight = RealData.Sight() },
             Sprites = basic.Sprites, SpriteSets = basic.SpriteSets, Weapons = basic.Weapons, Passives = basic.Passives,
             HeroClasses = basic.HeroClasses, Enemies = basic.Enemies,
-            Tilesets = new DefTable<TilesetDef>([RealData.L1]), Maps = new DefTable<MapDef>([map]), Stages = new DefTable<StageDef>([stage]),
+            Tilesets = new DefTable<TilesetDef>([map.Tileset.Def]), Maps = new DefTable<MapDef>([map]), Stages = new DefTable<StageDef>([stage]),
         };
         var ctx = new ModuleContext();
         new NavModule().Register(ctx);
