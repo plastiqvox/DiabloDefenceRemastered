@@ -22,7 +22,7 @@ ss=lambda a,b,x:(lambda t:t*t*(3-2*t))(np.clip((np.asarray(x,float)-a)/(b-a),0,1
 # ---------- 뼈대와 동작
 rig.UPPER,rig.FORE,rig.THIGH,rig.SHIN=11.2,11.0,15.8,19.6          # 무릎은 원화의 바지 주름이 모이는 자리(높이 23)다. 장화 접단은 그 밑이다
 rig.SPEED=95.0
-rig.STEP=dict(idle=0.1,walk=0.05); rig.FRAMES=dict(idle=16,walk=16); rig.LOOP=('idle','walk'); rig.BEFORE={}; rig.STANCE=0.48
+rig.STEP=dict(idle=0.1,walk=0.058); rig.FRAMES=dict(idle=16,walk=16); rig.LOOP=('idle','walk'); rig.BEFORE={}; rig.STANCE=0.48
 STAND=dict(pelvis=(0,0,38.6),butt=(17.9,2.4,0.7),axis=(-0.0368,0.0,1),gr=61.8,gl=33,holdr=1,holdl=0,rh=(14,10,40),lh=(-12.3,4.2,43.0),
            fr=(8.9,-1.5,0,0,52),fl=(-11.4,0.5,0,0,-38),hip=0,chest=-6,tip=0,lean=1,roll=0,head=-4,look=2,curl=0.55,palm=0)
 def key(**k): return rig.key(0,dict(STAND,**k))
@@ -43,7 +43,7 @@ def pose(name,t):
 # ---------- 걸음. u = 한 바퀴 0~1, 왼발이 0 에서 닿고 오른발이 .5 에서 닿는다.
 # 디딘 발은 땅과 똑같은 빠르기로 물러나므로 미끄러지지 않는다: 뒤꿈치로 닿아 발바닥을 붙이고, 뒤꿈치를 들어 발끝으로 민다.
 # 나가는 발 쪽 골반이 앞서고 어깨와 팔은 그 반대로 돈다. 몸무게는 디딘 발 위로 실린다.
-HOLD=.50; FRONT=18.2; PUSH=62; HEEL=.241; STRIDE=rig.SPEED/SIZE*rig.STEP['walk']*rig.FRAMES['walk']; BALL=7.0; ANKLE=3.4
+HOLD=.39; FRONT=15.0; PUSH=52; HEEL=.205; STRIDE=rig.SPEED/SIZE*rig.STEP['walk']*rig.FRAMES['walk']; BALL=7.0; ANKLE=3.4
 def spline(x,y,a,b):
     """양 끝의 기울기까지 맞춘 3차 곡선"""
     x,y=np.array(x,float),np.array(y,float); h=np.diff(x); n=len(x); M=np.zeros((n,n)); r=np.zeros(n); M[0,0]=M[-1,-1]=1; r[0],r[-1]=a,b
@@ -55,50 +55,46 @@ def spline(x,y,a,b):
 def roll_foot(y,p):
     """땅에 붙은 발 자리와 발의 각(+ = 뒤꿈치 들림) → 발목의 앞뒤·높이"""
     a=rad(p); k=BALL if p>0 else -2.5; return y+k-k*math.cos(a)+ANKLE*math.sin(a),k*math.sin(a)+ANKLE*math.cos(a)
-def planted(u): return FRONT-STRIDE*u,-17*(1-float(ss(0,.075,u)))+PUSH*max(0,(u-HEEL)/(HOLD-HEEL))**1.7
+def planted(u): return FRONT-STRIDE*u,-15*(1-float(ss(0,.085,u)))+PUSH*max(0,(u-HEEL)/(HOLD-HEEL))**1.7
 def ends(f,u,e=1e-4): return f(u),(f(u+e)-f(u-e))/(2*e)
 _y=lambda u:roll_foot(*planted(u))[0]; _z=lambda u:roll_foot(*planted(u))[1]; _p=lambda u:planted(u)[1]
-_t=[HOLD,.59,.70,.807,.92,1.0]; (y0,yv),(z0,zv),(p0,pv)=(ends(f,HOLD) for f in (_y,_z,_p)); y1=_y(0); z1=_z(0)
-SWING=(spline(_t,[y0,-13.2,-1.6,9.6,16.6,y1],yv,-STRIDE*.9),spline(_t,[z0,10.4,9.9,7.1,5.1,z1],zv,-14),spline(_t,[p0,55,29,4,-13,-17],pv*.35,10))
+_t=[HOLD,.50,.63,.76,.885,1.0]; (y0,yv),(z0,zv),(p0,pv)=(ends(f,HOLD) for f in (_y,_z,_p)); y1=_y(0); z1=_z(0)
+SWING=(spline(_t,[y0,-13.2,-3.2,6.6,12.4,y1],yv,-STRIDE*.9),spline(_t,[z0,9.6,8.4,5.9,4.6,z1],zv,-8),spline(_t,[p0,50,25,2,-12,-15],pv*.35,8))
 def foot(u):
     """(발목 앞뒤, 발목 높이, 발의 각, 발가락 굽힘)"""
     u%=1.0
     if u<HOLD: y,p=planted(u); return *roll_foot(y,p),p,max(0,p)
-    y,z,p=(f(u) for f in SWING); return y,z,p,max(0,p)*(1-float(ss(HOLD,.72,u)))
+    y,z,p=(f(u) for f in SWING); return y,z,p,max(0,p)*(1-float(ss(HOLD,.68,u)))
 def put(x,u,yaw):
     y,z,p,toe=foot(u); a,b=roll_foot(0,p); s=math.sin(math.pi*max(0,(u%1.0)-HOLD)/(1-HOLD)); return (x*(1+.16*s),y-a,z-b,p,yaw),toe
-# 지팡이는 왼발과 함께 땅을 짚고, 몸이 지나가면 들어 앞으로 옮긴다. 쥔 자리는 그대로다
-GRIP=49.0; POLE=.41; LEAD=.03; SET=16.5
-def pole(u):
-    """(손의 앞뒤·높이, 지팡이가 앞으로 기운 각)"""
-    hy=lambda c:4.6+4.6*math.cos(2*math.pi*(c-LEAD)-.25)
-    def on(c): b=SET-STRIDE*c; a=math.asin((hy(c)-b)/GRIP); return a,.4+GRIP*math.cos(a)
-    c=(u+LEAD)%1.0
-    if c<POLE: a,z=on(c)
-    else: a,z=POLEUP[0](c),POLEUP[1](c)
-    return hy(c),z,a
-def _pole():
-    hy=lambda c:4.6+4.6*math.cos(2*math.pi*(c-LEAD)-.25); A=lambda c:math.asin((hy(c)-SET+STRIDE*c)/GRIP); Z=lambda c:.4+GRIP*math.cos(A(c))
-    (a0,av),(a1,aw)=ends(A,POLE),ends(A,0); (h0,hv),(h1,hw)=ends(Z,POLE),ends(Z,0); return spline([POLE,.55,.77,1],[a0,a0*.86,a1*.35,a1],av*.4,aw),spline([POLE,.55,.77,1],[h0,h0+3.6,h1+3.2,h1],hv,hw-8)
-POLEUP=_pole()
+# 지팡이는 땅에서 조금 띄워 세워 들고 간다. 한쪽 발에만 맞춰 짚으면 손이 한 바퀴에 한 번 꺼져 목발을 짚고 저는 것처럼 보인다
+GRIP=49.0
+def carry(u):
+    """(손의 앞뒤·높이, 지팡이가 앞으로 기운 각). 높이는 걸음마다 똑같이 흔들린다"""
+    w=2*math.pi*u; return 7.6+2.6*math.cos(w-.35),52.6+.55*math.cos(2*w-2.2),rad(4.5+2.6*math.cos(w-.8))
 def walk(u):
-    w=2*math.pi*u; c=math.cos; s=math.sin; x=HIP-1.1*BUILD; fl,tl=put(-x,u,-8); fr,tr=put(x,u+.5,10); hy,hz,a=pole(u); chest=-17*c(w-.5)
+    w=2*math.pi*u; c=math.cos; s=math.sin; x=HIP-.45*BUILD; fl,tl=put(-x,u,-8); fr,tr=put(x,u+.5,10); hy,hz,a=carry(u); chest=-13.5*c(w-.45)
     ax=unit(V(-.02+.02*s(w),s(a),c(a))); hand=V(16.6+.6*BUILD,hy,hz)
-    p=key(pelvis=(-1.9*s(w-.35),.4+.5*c(2*w-.6),36.75-1.4*c(2*w-.45)),butt=hand-ax*GRIP,axis=ax,gr=GRIP,
-          lh=(-11.6-3.0*BUILD+1.6*c(w),1.8-10.0*c(w-.2),42.2-2.1*c(w-.2)+1.0*c(2*w-.4)),fl=fl,fr=fr,
-          hip=14*c(w-.1),chest=chest,tip=5.5+3.4*c(2*w-.3),lean=9.5+4.2*c(2*w-1.6),roll=-7.0*s(w-.5),head=-1.5+1.1*c(2*w-1.8),look=-.3*chest,curl=0.8)
-    p['toe']=(tl,tr); p['list']=6.6*s(w-.25); return p
+    p=key(pelvis=(-1.4*s(w-.35),.4+.5*c(2*w-.6),36.95-.75*c(2*w+.75)),butt=hand-ax*GRIP,axis=ax,gr=GRIP,
+          lh=(-11.6-3.0*BUILD+1.6*c(w),1.8-8.4*c(w-.2),42.6-1.7*c(w-.2)+1.0*c(2*w-.4)),fl=fl,fr=fr,
+          hip=11*c(w-.1),chest=chest,tip=4.6+1.2*c(2*w-.3),lean=8.6+1.8*c(2*w-1.4),roll=-2.4*s(w-.45),head=-1.5+1.1*c(2*w-1.8),look=-.3*chest,curl=0.8)
+    p['toe']=(tl,tr); p['list']=3.8*s(w-.25); return p
 rig.pose=pose
 def limb(a,b,hint):
     """a→b 를 아래로 보는 축. y 는 hint 쪽."""
     z=unit(a-b); y=unit(hint-z*float(hint@z)); return np.stack([np.cross(y,z),y,z],1)
+def shank(J,K,A,side):
+    """허벅지와 종아리의 축. 둘이 같은 무릎 축(경첩)을 쓴다. 앞쪽을 기준으로 삼으면 허벅지가 앞으로 누울 때 축이 뒤집혀 무릎에서 틀어진다"""
+    t,s=unit(J-K),unit(K-A); n=np.cross(s,t); k=float(np.linalg.norm(n)); w=float(ss(.25,.7,k)); x=side if w==0 else unit(side*(1-w)+n/k*math.copysign(w,float(n@side)))
+    def on(z): r=unit(x-z*float(x@z)); return np.stack([r,np.cross(z,r),z],1)
+    return on(t),on(s)
 def sleeve(a,b,C):
     d=C.T@unit(b-a); y=V(0,1,0)-(V(d[0],d[1],d[2]-1))*(d[1]/max(.02,1-d[2])); return limb(a,b,C@unit(y))
 def frames(q):
     C=q['C']; f=C[:,1]; B=dict(H=(q['P'],q['H']),M=(q['waist'],q['M']),C=(q['mid'],C),K=(q['mid'],C),N=(q['top'],q['N']),F=(q['skull'],q['F']))
     for t in 'RL':
-        S,E,W,J,KN,A=(q[k+t] for k in 'SEWJKA'); g=q['foot'+t][0][:,1]; g=unit(V(g[0],g[1],0)*.6+q['H'][:,1]*.4)
-        B['U'+t]=(S,sleeve(S,E,C)); B['V'+t]=(E,sleeve(E,W,C)); B['T'+t]=(J,limb(J,KN,g)); B['S'+t]=(KN,limb(KN,A,g)); B['O'+t]=(q['foot'+t][1],q['foot'+t][0]); B['W'+t]=(W,sleeve(E,W,C))
+        S,E,W,J,KN,A=(q[k+t] for k in 'SEWJKA'); thigh,shin=shank(J,KN,A,unit(q['foot'+t][0][:,0]*.6+q['H'][:,0]*.4))
+        B['U'+t]=(S,sleeve(S,E,C)); B['V'+t]=(E,sleeve(E,W,C)); B['T'+t]=(J,thigh); B['S'+t]=(KN,shin); B['O'+t]=(q['foot'+t][1],q['foot'+t][0]); B['W'+t]=(W,sleeve(E,W,C))
     a=q['axis']; B['staff']=(q['butt'],limb(q['butt']+a,q['butt'],f)); B['grip']=(q['butt']+a*q['grip'],B['staff'][1])
     return B
 Q0=rig.solve(pose('idle',0)); B0=frames(Q0)
@@ -532,7 +528,7 @@ def solve(name,t):
     for k,s,f in (('R',1,p['fr']),('L',-1,p['fl'])):
         R,o=q['foot'+k]; J=q['P']+H@V(HIP*s,0,-.5); A=o-(q['A'+k]-(q['A'+k]))+R@V(0,0,ANKLE)
         T_=rot(f[4],f[3]); piv=V(0,BALL,0) if f[3]>0 else V(0,-2.5,0); flat=f[:3]+rot(f[4])@piv; A=flat+T_@(V(0,0,ANKLE)-piv); o=flat-T_@piv
-        q['K'+k],A2=rig.bone2(J,A,rig.THIGH,rig.SHIN,rot(v['hip']*.4+f[4]*.8)@V(0,1,.05)); q['J'+k],q['A'+k]=J,A2; q['foot'+k]=(T_,o+A2-A)
+        q['K'+k],A2=rig.bone2(J,A,rig.THIGH,rig.SHIN,rot(v['hip']*.25+f[4]*.8)@V(0,1,.05)); q['J'+k],q['A'+k]=J,A2; q['foot'+k]=(T_,o+A2-A)
     if name!='idle': q['ER'],q['WR']=rig.bone2(q['SR'],q['WR'],rig.UPPER,rig.FORE,q['C']@V(.46,-.45,-.75)); q['EL'],q['WL']=rig.bone2(q['SL'],q['WL'],rig.UPPER,rig.FORE,q['C']@V(-.42,-.62,-.66))
     return q
 import moves          # 달리기·구르기·시전·죽음(moves.py)

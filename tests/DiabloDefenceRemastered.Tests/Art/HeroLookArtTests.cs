@@ -12,7 +12,7 @@ public class HeroLookArtTests
 
     [Theory]
     [InlineData(ClipKind.Idle, 16, 1.6f)]
-    [InlineData(ClipKind.Walk, 16, .8f)]
+    [InlineData(ClipKind.Walk, 16, .928f)]
     [InlineData(ClipKind.Run, 16, 1.04f)]
     [InlineData(ClipKind.Channel, 12, .6f)]
     [InlineData(ClipKind.Die, 40, 2f)]

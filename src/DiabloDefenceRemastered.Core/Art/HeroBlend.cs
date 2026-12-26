@@ -10,7 +10,7 @@ public static class HeroBlend
     /// <summary>쏘는 자세로 먼저 넘어가는 시간(초). 주문이 나가는 순간에는 지팡이가 이미 다 나가 있다.</summary>
     public const float Lead = .08f;
     /// <summary>서 있다가 걷거나 달리기 시작하는 장(0부터). 앞에 둔 왼발이 이미 그 자리를 디디고 있고 뒤의 오른발이 막 떠 있는 때다.</summary>
-    public const float WalkFrom = 2.2f, RunFrom = 1.06f;
+    public const float WalkFrom = 1.4f, RunFrom = 1.06f;
 
     /// <param name="Extra">동작 대신 보일 자세. 없으면 동작의 시계대로 보인다.</param>
     /// <param name="Action"><paramref name="Extra"/>가 <see cref="HeroAction"/>의 자세인가. 아니면 <see cref="HeroResponse"/>의 자세다.</param>

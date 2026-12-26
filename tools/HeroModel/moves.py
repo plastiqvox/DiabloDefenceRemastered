@@ -22,19 +22,19 @@ def held(t,hand,axis,gr,**k):
 
 # ---------- 달리기. 걷기와 같은 위상(왼발이 0 에서 닿는다). 디딘 동안 발은 땅과 같은 빠르기로 물러나고 앞뒤로 뜨는 때가 있다
 STRIDE=h.rig.SPEED*BEAT*FRAMES['run']/h.SIZE; HOLD=.33; FRONT=13.5; PUSH=64
-def planted(u): return FRONT-STRIDE*u,-7*(1-float(ss(0,.05,u)))+PUSH*max(0,(u-.07)/(HOLD-.07))**1.5
+def planted(u): return FRONT-STRIDE*u,-7*(1-float(ss(0,.05,u)))+PUSH*max(0,(u-.12)/(HOLD-.12))**1.5
 _y=lambda u:h.roll_foot(*planted(u))[0]; _z=lambda u:h.roll_foot(*planted(u))[1]; _p=lambda u:planted(u)[1]
 _t=[HOLD,.42,.54,.68,.82,.92,1.0]; (y0,yv),(z0,zv),(p0,pv)=(h.ends(f,HOLD) for f in (_y,_z,_p)); y1,z1=_y(0),_z(0)
-SWING=(h.spline(_t,[y0,-26.5,-15.5,3.5,18.0,19.6,y1],yv*.8,-STRIDE*.8),h.spline(_t,[z0,16.0,19.0,14.5,8.6,5.6,z1],zv*.6,-12),h.spline(_t,[p0,88,78,38,2,-9,-7],pv*.3,6))
+SWING=(h.spline(_t,[y0,-26.5,-15.5,3.2,16.9,18.0,y1],yv*.8,-STRIDE*.8),h.spline(_t,[z0,16.0,19.0,14.5,8.6,5.6,z1],zv*.6,-12),h.spline(_t,[p0,88,78,38,2,-9,-7],pv*.3,6))
 def foot(x,u,yaw):
     u%=1.0
     if u<HOLD: y,p=planted(u); ay,az=h.roll_foot(y,p); toe=max(0,p)
     else: ay,az,p=(f(u) for f in SWING); toe=max(0,p)*(1-float(ss(HOLD,.40,u)))
     a,b=h.roll_foot(0,p); return (x,ay-a,az-b,p,yaw),toe
 def run(u):
-    w=2*PI*u; fl,tl=foot(-4.6,u,-4); fr,tr=foot(4.8,u+.5,5); beat=C(2*w-1.9); chest=-20*C(w-.55); hand=V(15.5-.6*C(w),18.5+1.6*C(w-.3),48.0-1.1*C(2*w-1.5)); ax=unit(V(-.02,.10+.03*C(w),1))
-    p=held(0,hand,ax,45,pelvis=(-.9*S(w-.35),1.0,33.7-1.45*beat),lh=(-12.6-1.6*C(w-.1),8.5-13.5*C(w-.15),46.0-4.6*C(w-.15)),fl=fl,fr=fr,hip=16*C(w-.1),chest=chest,tip=14+4.6*C(2*w-.4),lean=24+5.6*C(2*w-1.7),roll=-8.0*S(w-.5),head=-3+1.4*C(2*w-2.0),look=-.3*chest,curl=.95)
-    p['toe']=(tl,tr); p['list']=7.0*S(w-.25); return p
+    w=2*PI*u; fl,tl=foot(-4.6,u,-4); fr,tr=foot(4.8,u+.5,5); beat=C(2*w-1.45); chest=-16*C(w-.5); hand=V(15.5-.6*C(w),18.5+1.6*C(w-.3),49.6-1.1*C(2*w-1.5)); ax=unit(V(-.02,.10+.03*C(w),1))
+    p=held(0,hand,ax,45,pelvis=(-.9*S(w-.35),1.0,36.35-1.15*beat),lh=(-12.6-1.6*C(w-.1),8.5-13.5*C(w-.15),47.6-4.6*C(w-.15)),fl=fl,fr=fr,hip=13*C(w-.1),chest=chest,tip=13+1.8*C(2*w-.4),lean=23+2.6*C(2*w-1.5),roll=-3.0*S(w-.45),head=-3+1.4*C(2*w-2.0),look=-.3*chest,curl=.95)
+    p['toe']=(tl,tr); p['list']=4.2*S(w-.25); return p
 
 # ---------- 구르기: 웅크려 밀어내고, 몸을 눕혀 낮게 뛰었다가, 앞발로 받아 일어선다. 나아가는 것은 게임이 한다
 DASH=[
