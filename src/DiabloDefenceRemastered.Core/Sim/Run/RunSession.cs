@@ -214,6 +214,7 @@ public sealed class RunSession
 
     /// <summary>
     /// 길 스테이지에서 쓰러진 주인공이 가까운 관에서 다시 깨어난다. 판은 이어지고, 쓰러뜨린 적은 다시 일어나지 않는다.
+    /// 지니던 것은 남지 않지만 체력 물약 하나를 쥐고 깨어난다.
     /// </summary>
     public void Rewake()
     {
@@ -223,6 +224,7 @@ public sealed class RunSession
         Run.ElapsedTicks += World.Tick;
         Run.Road.Falls++;
         World = Enter(Run.RoomIndex, null, 0, _nextOptions, carry: null);
+        Heroes.HeroPotions.Add(World, 1);
     }
 
     /// <summary>

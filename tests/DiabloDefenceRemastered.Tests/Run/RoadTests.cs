@@ -195,6 +195,12 @@ public sealed class RoadTests
         Assert.Empty(again.Barriers);
         Assert.True(Vector2.Distance(again.Hero.Pos, Anchor(again, leg.Def.Wake!)) < 4f);
         Assert.Equal(again.Hero.MaxHp, again.Hero.Hp);
+        Assert.Equal(1, again.Hero.Potions);
+
+        // 거듭 쓰러져도 쌓이지 않는다.
+        (again.Hero.Hp, again.Hero.Dead, again.Outcome) = (0f, true, RunOutcome.Defeat);
+        session.Rewake();
+        Assert.Equal(1, session.World.Hero.Potions);
     }
 
     [Fact]

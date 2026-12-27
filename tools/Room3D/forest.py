@@ -1,8 +1,9 @@
 """숲길: 관에서 눈을 떠 별무덤의 성문까지 걸어가는 길 한 장(story.md 4절).
 
-blender -b --factory-startup --python-exit-code 1 -P tools/Room3D/forest.py -- <CC0 자산 폴더> [--water]
+blender -b --factory-startup --python-exit-code 1 -P tools/Room3D/forest.py -- <CC0 자산 폴더> [--water | --map]
 
 --water 는 고인 물의 그림(water.png)만 다시 뽑는다. 방 메시는 이미 있는 것을 읽는다.
+--map 은 막힌 칸과 자리(Data/maps/forest_road.json)만 다시 쓴다. 방은 굽지 않는다.
 자산 폴더에는 Poly Haven(CC0)의 tex/<이름>/diff.jpg·nor.jpg 와 model/<이름>/<이름>.gltf 를 둔다. 쓰는 이름은 아래 tex·scan 호출에 있다.
 
 화면 아래(y −)에서 위(y +)로: 관 빈터 A, 움푹 파인 숲길과 버려진 수레, 순례자 쉼터 B, 무너진 길가 사당 C, 초와 짐이 늘어선 오르막, 성문 앞 공터 D 와 성문.
@@ -2448,10 +2449,11 @@ def even_ground(path):
     roompack.save(path, out)
 
 
-obs = wild.export(S, OUT, sky)
-even_ground(os.path.join(OUT, 'room.r3d'))
-water_sheet(*PUDDLES)
-moon_mask(obs, os.path.join(OUT, 'moon.png'))
+if '--map' not in sys.argv:
+    obs = wild.export(S, OUT, sky)
+    even_ground(os.path.join(OUT, 'room.r3d'))
+    water_sheet(*PUDDLES)
+    moon_mask(obs, os.path.join(OUT, 'moon.png'))
 marks = [(f'walk_{k + 1}', tuple(p)) for k, p in enumerate(LINE[4:-1:6] + [LINE[-1]])]
 marks += [('fight_1', B), ('fight_2', C), ('boss', D), ('gate', (GATE[0], GATE[1] - 2.2))]
 # 싸우는 동안 뿌리와 가시덩굴이 솟아 막는 길목(BrierGate.cs). 두 끝을 잇는 선이 길을 가로지른다. 1·2 는 쉼터의 앞뒤, 3·4 는 사당의 앞뒤, 5 는 성문 앞 공터로 들어서는 길
@@ -2459,6 +2461,12 @@ for k, (a, b) in enumerate((((8.20, -16.83), (10.75, -19.37)), ((0.57, -2.97), (
     marks += [(f'bar_{k + 1}', a), (f'bar_{k + 1}_to', b)]
 # 성문 양옆의 기사 석상. 게임이 실시간 모형으로 세우고(GateKnightArt.cs) 오른쪽(2)만 깨어난다
 marks += [('statue_1', (-0.60, 31.60)), ('statue_1_to', (-0.60, 30.18)), ('statue_2', (3.60, 31.60)), ('statue_2_to', (3.60, 30.18))]
+
+
+# 성문 앞 공터로 들어서는 길의 오른쪽: 평평한 낙엽 바닥인데 길 가장자리 곡선에 걸려 막히던 자리(가운데, 반지름).
+# 앞에 놓인 낮은 촛불 돌도 막지 않는다. 뒤의 가시덤불과 그루터기는 그대로 막는다
+OPEN = (7.3, 20.2, 1.18)
+S.walk[:] = [w for w in S.walk if math.dist(w[:2], (6.8, 19.5)) > 0.3]
 
 
 def walkable():
@@ -2469,7 +2477,7 @@ def walkable():
         for tx in range(n):
             a, b = tx - S.c, ty - S.c
             x, y = (a - b) * h, -(a + b) * h
-            free[ty, tx] = edge(x, y) < 0 and pit_gap(x, y, PITS[1:]) > 0.1 and y < GATE[1] and not any((x - q[0]) ** 2 + (y - q[1]) ** 2 < (q[2] + 0.18) ** 2 for q in S.walk)
+            free[ty, tx] = (edge(x, y) < 0 or math.dist((x, y), OPEN[:2]) < OPEN[2]) and pit_gap(x, y, PITS[1:]) > 0.1 and y < GATE[1] and not any((x - q[0]) ** 2 + (y - q[1]) ** 2 < (q[2] + 0.18) ** 2 for q in S.walk)
     wide = free[:-1, :-1] & free[1:, :-1] & free[:-1, 1:] & free[1:, 1:]
     sx, sy = (int(v) for v in S.game(A[0] + START[0], A[1] + START[1])[:2])
     todo = [(sx + i, sy + j) for i in (-1, 0, 1) for j in (-1, 0, 1) if wide[sy + j, sx + i]]

@@ -203,6 +203,7 @@ BLENDER=<blender 실행 파일> sh tools/Room3D/build_rooms.sh <질감 폴더> [
   - `water.png`: 빨강은 깊이(128이 물가이고 한 단계가 `sky.json`의 `water.depth`칸), 초록은 물낯에 비치는 둘레의 밝기(하늘이 1), 파랑은 비치는 것까지의 거리(`water.afar`칸이 1)다. 한 점은 바닥에서 `water.texel`칸이다.
   - `mirror`가 숲 메시를 되비친 시선으로 눌러 비치는 그림을 만든다. 카메라가 30° 내려다보는 정사영이라 높이 z의 점은 남쪽으로 √3·z 내려온 물낯에 비친다. 방 밖은 `backdrop`이 안개 낀 줄기와 가지로 채운다.
   - 웅덩이의 자리와 크기는 `POOLS`, 물가 모양은 `depth`에서 바꾼다.
+- `forest.py`에 `--map`을 붙이면 막힌 칸과 자리(`Data/maps/forest_road.json`)만 다시 쓴다(약 40초). 겉보기에 빈 땅인데 길 가장자리 곡선에 걸려 막힌 자리는 `OPEN`에서 연다. 길의 모양(`edge_np`)을 고치면 숲 전체의 배치가 바뀐다.
 - `heap.py`는 빈터 뒤의 관 산이다. 관과 뚜껑을 물리로 쏟아 얻은 자세를 `coffin_heap.json`에 저장하고 `forest.py`는 그 자세로 짓는다. 봉우리(`PEAKS`)나 관 수를 바꿨을 때만 `heap.py`를 따로 돌려 다시 쏟는다.
 - `remains.py`는 말라붙은 시체다. 자세 다섯과 천 시뮬레이션으로 덮은 수의를 `remains.npz`에 저장한다. 놓는 자리는 `forest.py`의 `fallen`이 고른다. 주인공의 모형이나 옷은 쓰지 않는다(`docs/story.md` 2.0).
 - 관 산과 시체는 다른 배치가 끝난 뒤 저마다의 난수로 얹는다. 앞에서 난수를 쓰면 숲 전체의 자리가 바뀐다.
