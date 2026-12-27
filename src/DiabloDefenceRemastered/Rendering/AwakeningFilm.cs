@@ -37,18 +37,17 @@ public sealed class AwakeningFilm(bool atGate = false)
         if (AtGate) return _ticks switch
         {
             55 => UiKeys.ForestGust,
-            (int)(Unlock * World.TicksPerSecond) => UiKeys.GraveChain,
-            (int)(Unseal * World.TicksPerSecond) => UiKeys.KnightStir,
-            (int)((Unseal + .48f) * World.TicksPerSecond) => UiKeys.ForestWood,
+            (int)(Unlock * World.TicksPerSecond) => UiKeys.GateChest,
             (int)((Withdraw + .25f) * World.TicksPerSecond) => UiKeys.GraveChain,
             (int)((Offer - 1.16f) * World.TicksPerSecond) => UiKeys.GateChuckle,
-            (int)(Take * World.TicksPerSecond) => UiKeys.ForestGlove,
-            (int)((Take + .5f) * World.TicksPerSecond) => UiKeys.KnightDraw,
+            (int)(Take * World.TicksPerSecond) => UiKeys.GateTake,
             int tick when tick >= (int)(FirstStep * World.TicksPerSecond) && tick < (int)(Match * World.TicksPerSecond)
                 && (tick - (int)(FirstStep * World.TicksPerSecond)) % (int)(Stride * World.TicksPerSecond) == 0 => UiKeys.ForestStep,
-            (int)(Insert * World.TicksPerSecond) => UiKeys.GuardBlock,
-            (int)(Click * World.TicksPerSecond) or (int)((Click + Beat) * World.TicksPerSecond) => UiKeys.GraveChain,
-            (int)((Click + Beat * 2) * World.TicksPerSecond) => UiKeys.KnightPlant,
+            // 쇠가 스치는 소리부터 재생한다. 삽입음은 38틱 뒤, 걸쇠는 18틱 뒤에 맞물린다.
+            (int)(Insert * World.TicksPerSecond) - 38 => UiKeys.GateInsert,
+            (int)(Click * World.TicksPerSecond) - 18 or (int)((Click + Beat) * World.TicksPerSecond) - 18 => UiKeys.GateTurn,
+            (int)((Click + Beat * 2) * World.TicksPerSecond) - 18 => UiKeys.GateBolt,
+            (int)((Pocket - 1.4f) * World.TicksPerSecond) => UiKeys.GatePull,
             (int)(BraceLeft * World.TicksPerSecond) or (int)(BraceRight * World.TicksPerSecond) => UiKeys.ForestGlove,
             (int)(Swing * World.TicksPerSecond) => UiKeys.GatePush,
             (int)((Catch + .13f) * World.TicksPerSecond) => UiKeys.BreathHard,

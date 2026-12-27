@@ -38,8 +38,26 @@
       "channels": 1
     },
     {
+      "path": "own/sound/forest/gate_bolt.wav",
+      "samples": 49392,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/gate_chest.wav",
+      "samples": 168462,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
       "path": "own/sound/forest/gate_chuckle.wav",
       "samples": 111617,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/gate_insert.wav",
+      "samples": 49392,
       "rate": 44100,
       "channels": 1
     },
@@ -50,8 +68,32 @@
       "channels": 1
     },
     {
+      "path": "own/sound/forest/gate_pull.wav",
+      "samples": 61299,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
       "path": "own/sound/forest/gate_push.wav",
       "samples": 76734,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/gate_take.wav",
+      "samples": 38808,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/gate_turn1.wav",
+      "samples": 29988,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/gate_turn2.wav",
+      "samples": 30429,
       "rate": 44100,
       "channels": 1
     },

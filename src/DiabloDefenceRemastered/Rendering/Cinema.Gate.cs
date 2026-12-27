@@ -101,14 +101,17 @@ internal sealed partial class Cinema
         // 자루를 밀어 넣은 뒤 정면으로 자른다. 손잡이를 옆에서 본 원화는 돌리지 않는다.
         bool turning = t >= Insert + .12f && t < Pocket - .88f;
         float roll = (turn * .328f + .024f * kick) * (1 - reset);
-        float wide = Ease(Pocket - .39f, Pocket + .36f, t);
+        // 열쇠와 소매가 아래로 빠진 뒤 정면으로 컷을 바꾼다. 문을 가로로 펴지 않는다.
+        bool front = turning || t >= Pocket;
+        float wide = Ease(Pocket, Pocket + .48f, t);
         float travel = Ease(Release - .25f, Pass, t), opening = DoorOpening(t);
         var camera = turning ? new XnaVector3(849, 497 + kick, .232f - .006f * turn) : t >= Behind
             ? FollowThrough(t, travel)
-            : new XnaVector3(933 - 58 * slide + 44 * pull - 85 * wide,
-                497 + 1.35f * kick - 7 * wide, .323f - .086f * slide + .212f * wide);
+            : front ? new XnaVector3(834, 490, .409f + .04f * wide)
+            : new XnaVector3(933 - 58 * slide + 44 * pull, 497 + 16 * lower,
+                .323f - .086f * slide + .068f * pull);
         _fx.Parameters["Camera"].SetValue(camera);
-        _fx.Parameters["KeyPose"].SetValue(new XnaVector4(453 * (slide - pull), 1 - aim + clear, lower, turning ? 1f : wide));
+        _fx.Parameters["KeyPose"].SetValue(new XnaVector4(453 * (slide - pull), 1 - aim + clear, lower, front ? 1f : 0f));
         _fx.Parameters["LockTime"].SetValue(new XnaVector4(roll, kick, t - Swing, opening));
         _fx.Parameters["IslandLayer"].SetValue(Layer("cliff_shrine"));
         Plate(batch, "Passage", Layer("portal"));

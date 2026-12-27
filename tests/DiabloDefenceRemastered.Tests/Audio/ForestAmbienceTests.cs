@@ -38,7 +38,7 @@ public sealed class ForestAmbienceTests
         Assert.Empty(index.Validate());
         var forest = AudioReach.Sounds(Defs, Defs.Stages.Get(ForestAmbience.Stage))
             .Where(s => s.Files.Any(f => f.StartsWith("own/sound/forest/", StringComparison.Ordinal))).ToArray();
-        Assert.Equal(31, forest.Length);
+        Assert.Equal(37, forest.Length);
         Assert.Equal("snd_forest_wind", Assert.Single(forest, s => s.Loop).Id);
         Assert.Equal(6, Assert.Single(forest, s => s.Id == "snd_forest_step").Files.Count);
         Assert.Equal(index.Files.Select(f => f.Path), AudioReach.Files(forest));
@@ -247,19 +247,29 @@ public sealed class ForestAmbienceTests
     }
 
     [Fact]
-    public void Gate_BothPalmsAndBothPushesPlayInOrder()
+    public void Gate_KeyTurnsBothPalmsAndBothPushesPlayInOrder()
     {
         var world = Start();
         var sink = new Sink();
         var audio = Audio(sink);
         audio.Attach();
-        audio.PlayUi(UiKeys.GateChuckle, 596, world.ViewRect);
+        audio.PlayUi(UiKeys.GateChest, 297, world.ViewRect);
+        audio.PlayUi(UiKeys.GateChuckle, 613, world.ViewRect);
+        audio.PlayUi(UiKeys.GateTake, 765, world.ViewRect);
+        audio.PlayUi(UiKeys.GateInsert, 1219, world.ViewRect);
+        audio.PlayUi(UiKeys.GateTurn, 1287, world.ViewRect);
+        audio.PlayUi(UiKeys.GateTurn, 1332, world.ViewRect);
+        audio.PlayUi(UiKeys.GateBolt, 1377, world.ViewRect);
+        audio.PlayUi(UiKeys.GatePull, 1410, world.ViewRect);
         audio.PlayUi(UiKeys.ForestGlove, 1539, world.ViewRect);
         audio.PlayUi(UiKeys.ForestGlove, 1561, world.ViewRect);
         audio.PlayUi(UiKeys.GatePush, 1641, world.ViewRect);
         audio.PlayUi(UiKeys.GateOpen, 1785, world.ViewRect);
-        Assert.Equal(["snd_forest_gate_chuckle", "snd_forest_glove", "snd_forest_glove",
+        Assert.Equal(["snd_forest_gate_chest", "snd_forest_gate_chuckle", "snd_forest_gate_take",
+            "snd_forest_gate_insert", "snd_forest_gate_turn", "snd_forest_gate_turn", "snd_forest_gate_bolt",
+            "snd_forest_gate_pull", "snd_forest_glove", "snd_forest_glove",
             "snd_forest_gate_push", "snd_forest_gate_open"], sink.Plays.Select(p => p.Def.Id));
+        Assert.NotEqual(sink.Plays[4].File, sink.Plays[5].File);
         Assert.Equal(0, audio.Counts.MissingLength);
     }
 

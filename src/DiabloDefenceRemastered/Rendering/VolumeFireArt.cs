@@ -154,6 +154,17 @@ public sealed class VolumeFireArt : IDisposable
     public void AddBrazier(Vector2 bed, Vector2 size, float lean, float seed, float groundY, float depthY) =>
         _flames.Add(new Flame(bed, size, 1f, 1f, seed, groundY, depthY, FlameKind.Brazier, lean));
 
+    // TitleArt의 손불과 같은 씨앗, 흐르는 속도와 기울기. 컷신에서 문 뒤에 합성할 투명 판 한 장만 그린다.
+    internal void DrawShrineFire(SpriteBatch batch, Texture2D pixel, RenderTarget2D target, float time)
+    {
+        Common(Matrix.Identity, new Int2(target.Width, target.Height), null, null, Vector2.Zero, Vector2.One, time * .76f);
+        _effect.CurrentTechnique = _effect.Techniques["Brazier"];
+        int tilt = 128 + (int)(28 * MathF.Sin(time * 2.1f));
+        batch.Begin(SpriteSortMode.Deferred, BlendState.Opaque, SamplerState.LinearClamp, DepthStencilState.None, RasterizerState.CullNone, _effect);
+        batch.Draw(pixel, target.Bounds, new Color(141, 255, tilt, 255));
+        batch.End();
+    }
+
     /// <summary>벽 횃불은 밑동이 하나인 불길. 기울기(-1~1)를 꼭짓점의 파란 채널로 보낸다.</summary>
     public void AddWallTorch(Vector2 foot, float height, float lean, float seed, float groundY, float depthY) =>
         _flames.Add(new Flame(foot, new Vector2(24f, height), 1f, 1f, seed, groundY, depthY, FlameKind.Torch, lean));

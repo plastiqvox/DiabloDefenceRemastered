@@ -19,7 +19,7 @@ internal sealed partial class Cinema : IDisposable
     private readonly bool _atGate;
     private readonly VertexPositionTexture[] _grid = Grid();
     private readonly VertexPositionTexture[] _leaves = new VertexPositionTexture[9 * 12];
-    private RenderTarget2D? _scene, _outgoing;
+    private RenderTarget2D? _scene, _outgoing, _shrineFire;
 
     private Cinema(GraphicsDevice device, string root, bool atGate)
     {
@@ -54,7 +54,7 @@ internal sealed partial class Cinema : IDisposable
     private static string PathOf(string name) => $"own/cutscene/{name}.png";
     private Texture2D Layer(string name) => _art.Peek(PathOf(name))!;
 
-    internal void Draw(SpriteBatch batch, Texture2D pixel, RenderTarget2D world, float t)
+    internal void Draw(SpriteBatch batch, Texture2D pixel, RenderTarget2D world, float t, VolumeFireArt? fire)
     {
         var device = batch.GraphicsDevice;
         float cut = t < Grip ? 0 : t < Climb ? Grip : t < Rise ? Climb : t < Gate ? Rise : Gate;
@@ -71,6 +71,15 @@ internal sealed partial class Cinema : IDisposable
         _fx.Parameters["CloudLayer"].SetValue(Layer("moon_clouds"));
         if (_atGate)
         {
+            if (t >= Swing)
+            {
+                // 손불 원본 크기(86×108)의 두 배로 그려 카메라가 다가와도 불끝이 뭉개지지 않게 한다.
+                _shrineFire ??= new RenderTarget2D(device, 172, 216);
+                device.SetRenderTarget(_shrineFire);
+                if (fire is null) device.Clear(Color.Transparent);
+                else fire.DrawShrineFire(batch, pixel, _shrineFire, t);
+                _fx.Parameters["ShrineLayer"].SetValue(_shrineFire);
+            }
             DrawGate(batch, world, t);
             return;
         }
@@ -329,6 +338,7 @@ internal sealed partial class Cinema : IDisposable
 
     public void Dispose()
     {
+        _shrineFire?.Dispose();
         _scene?.Dispose();
         _outgoing?.Dispose();
         _fx.Dispose();

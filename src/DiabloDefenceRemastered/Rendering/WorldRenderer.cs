@@ -901,7 +901,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             Film = null;
             return false;
         }
-        _cinema.Draw(g.Batch, g.Primitives.Pixel, _worldRT!, time);
+        _cinema.Draw(g.Batch, g.Primitives.Pixel, _worldRT!, time, _volumeFire);
         _aberration = _vignette = 0f;
         Present(g, scale);
         return true;
