@@ -106,9 +106,21 @@ public sealed class SoundRouter(GameDefs defs)
                 sound = Ui(UiKeys.EnemyFrozen);
                 break;
             case CueKind.Parry: sound = Ui(UiKeys.Parry); break;
-            case CueKind.StrikeSwing: sound = Ui(cue.Pattern == "heavy" ? UiKeys.StrikeHeavy : UiKeys.StrikeSwing); break;
-            case CueKind.StrikeBurst: sound = Ui(UiKeys.StrikeBurst); break;
-            case CueKind.StrikeMelt: sound = Ui(UiKeys.StrikeMelt); break;
+            case CueKind.StrikeReady: sound = Ui(UiKeys.StrikeReady); break;
+            case CueKind.StrikeCarry: sound = Ui(UiKeys.StrikeCarry); break;
+            case CueKind.StrikeStep: sound = Ui(cue.Pattern == "heavy" ? UiKeys.StrikeStomp : UiKeys.StrikeStep); break;
+            case CueKind.StrikeSwing:
+                sound = Ui(cue.Pattern switch
+                {
+                    "return" => UiKeys.StrikeReturn,
+                    "heavy" => UiKeys.StrikeHeavy,
+                    _ => UiKeys.StrikeSwing,
+                });
+                break;
+            case CueKind.StrikeWave: sound = Ui(cue.Pattern == "heavy" ? UiKeys.StrikeGale : UiKeys.StrikeWave); break;
+            case CueKind.StrikeHit: sound = Ui(UiKeys.StrikeHit); break;
+            case CueKind.StrikeBurst: sound = Ui(cue.Pattern == "chilled" ? UiKeys.StrikeChilled : UiKeys.StrikeBurst); break;
+            case CueKind.StrikeMelt: sound = Ui(cue.Pattern == "hasty" ? UiKeys.StrikeSnap : UiKeys.StrikeMelt); break;
             case CueKind.LavaIgnition: sound = Ui(UiKeys.LavaIgnition); break;
             case CueKind.WallArc: sound = Ui(UiKeys.WallArc); break;
             case CueKind.MorgDoor: sound = Ui(UiKeys.MorgDoor); break;
@@ -305,7 +317,8 @@ public sealed class SoundRouter(GameDefs defs)
         if (sound is null) return false;
         var source = cue.Kind switch
         {
-            CueKind.WeaponFired or CueKind.ShieldHold or CueKind.ShieldShatter or CueKind.Parry or CueKind.StrikeSwing or CueKind.StrikeMelt or CueKind.HeroHurt or CueKind.HeroDied or CueKind.DeathDefiance => EntityId.Hero,
+            CueKind.StrikeReady or CueKind.StrikeCarry or CueKind.StrikeSwing or CueKind.StrikeMelt => EntityId.Hero,
+            CueKind.WeaponFired or CueKind.ShieldHold or CueKind.ShieldShatter or CueKind.Parry or CueKind.HeroHurt or CueKind.HeroDied or CueKind.DeathDefiance => EntityId.Hero,
             CueKind.ProjectileLanded => default,   // 쏜 쪽이 아니라 떨어진 자리에서 난다
             CueKind.KnightSlam or CueKind.KnightSwell or CueKind.KnightSpike => default,   // 지면의 소리는 기사를 따라가지 않는다
             _ => cue.Source.IsHero ? default : cue.Source,
@@ -560,8 +573,11 @@ public static class UiKeys
     public const string EggBurst = "egg_burst";
     /// <summary>방패(2026-12-24): 얼음이 한 번 막음·다 막고 터짐·번개로 받아침.</summary>
     public const string ShieldHold = "shield_hold", ShieldShatter = "shield_shatter", Parry = "parry";
-    /// <summary>프리징 스트라이크(2026-12-27): 휘두르기(1·2타)·크게 휘두르기(3타)·언 적이 터짐·얼음 검이 부서져 지팡이로 돌아옴. 검이 맺히는 소리는 주문의 시전 소리다.</summary>
-    public const string StrikeSwing = "strike_swing", StrikeHeavy = "strike_heavy", StrikeBurst = "strike_burst", StrikeMelt = "strike_melt";
+    /// <summary>프리징 스트라이크. 검이 자라기 시작하는 소리는 주문의 시전 소리다.</summary>
+    public const string StrikeReady = "strike_ready", StrikeCarry = "strike_carry", StrikeStep = "strike_step", StrikeStomp = "strike_stomp";
+    public const string StrikeSwing = "strike_swing", StrikeReturn = "strike_return", StrikeHeavy = "strike_heavy";
+    public const string StrikeWave = "strike_wave", StrikeGale = "strike_gale", StrikeHit = "strike_hit";
+    public const string StrikeBurst = "strike_burst", StrikeChilled = "strike_chilled", StrikeMelt = "strike_melt", StrikeSnap = "strike_snap";
     public const string GraveChain = "grave_chain";
     public const string BrideWeep = "bride_weep";
     public const string LavaIgnition = "lava_ignition";
@@ -690,7 +706,8 @@ public static class UiKeys
         KnightStir, KnightDraw, KnightSwing, KnightSlam, KnightBurst, KnightSwell, KnightSpike, KnightStep,
         KnightDrag, KnightLash, KnightPlant, KnightStomp, KnightHelm,
         KnightThrust, KnightCleave,
-        StrikeSwing, StrikeHeavy, StrikeBurst, StrikeMelt,
+        StrikeReady, StrikeCarry, StrikeStep, StrikeStomp, StrikeSwing, StrikeReturn, StrikeHeavy,
+        StrikeWave, StrikeGale, StrikeHit, StrikeBurst, StrikeChilled, StrikeMelt, StrikeSnap,
         ShieldHold, ShieldShatter, Parry, PotionDenied, HealOnEnter, ShopBuy, ShopDenied, ChestDrop, Blink, EnemyFrozen, EnemyShatter, BlizzardImpact, StormStrike, LampCandle, LampLit, LampCursed, PortalClose, PortalRedClose, PortalRedOpen, EquipOther, EquipHead, EquipBody, EquipBodyHeavy, EquipShield, EquipStaff, EquipRing,
     ];
 }

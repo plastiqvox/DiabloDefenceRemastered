@@ -234,7 +234,7 @@ public class RealAudioDataTests
                 "snd_swamp_step" or "snd_venom_spray" or "snd_sentry_bolt" or "snd_pilgrim_lash" => .05f,
                 "snd_grave_swing" or "snd_potion_land" or "snd_lid_knock" => .035f,
                 "snd_potion_fall" => .025f,
-                "snd_strike_swing" => .03f,
+                "snd_strike_swing" or "snd_strike_return" => .03f,
                 "snd_egg_land" or "snd_egg_hatch" => .12f,
                 "snd_egg_burst" or "snd_larva_spit" => .1f,
                 "snd_larva_bite" or "snd_larva_rear" or "snd_larva_death" or "snd_pilgrim_wake" => .06f,
@@ -557,11 +557,11 @@ public class RealAudioDataTests
         Assert.Empty(index.Validate());
         var sounds = AudioReach.Sounds(defs, null)
             .Where(s => s.Files.Any(f => f.StartsWith("own/sound/ossuary/", StringComparison.Ordinal))).ToArray();
-        Assert.Equal(36, sounds.Length);
+        Assert.Equal(46, sounds.Length);
         var knock = defs.Sounds.Get(defs.SoundBindings.Ui[UiKeys.LidKnock].Id);
         Assert.Contains(Assert.Single(knock.Files), defs.Sounds.Get(defs.SoundBindings.Ui[UiKeys.CoffinKnock].Id).Files);
         Assert.Equal(.425f, knock.Start);
-        Assert.Equal(74, index.Files.Count);
+        Assert.Equal(83, index.Files.Count);
         Assert.All(sounds.SelectMany(s => s.Files), path => Assert.True(index.TryGet(path, out _), path));
         foreach (var f in index.Files)
         {
@@ -891,18 +891,32 @@ public class RealAudioDataTests
     }
 
     [Fact]
-    public void FreezingStrike_SwingsBurstAndMeltAreFourSeparateSounds()
+    public void FreezingStrike_OnlyTheBladeFollowsTheHero()
     {
         var defs = RealAudioDefs();
         var router = new SoundRouter(defs);
         string Sound(CueKind kind, string? pattern = null)
         {
             Assert.True(router.TryCue(new CueEvent(0, kind, Vector2.One, null, Pattern: pattern), null, out var request));
-            Assert.Equal(kind != CueKind.StrikeBurst, request.Source.IsHero);   // 휘두르는 소리는 주인공을, 터지는 소리는 터진 자리를 따른다
+            Assert.Equal(kind is CueKind.StrikeReady or CueKind.StrikeCarry or CueKind.StrikeSwing or CueKind.StrikeMelt, request.Source.IsHero);
+            Assert.Equal(Vector2.One, request.Pos);
             return request.Def.Id;
         }
-        string[] ids = [Sound(CueKind.StrikeSwing), Sound(CueKind.StrikeSwing, "heavy"), Sound(CueKind.StrikeBurst), Sound(CueKind.StrikeMelt), defs.SoundBindings.Weapons["freezing_strike"].Fire!.Id];
-        Assert.Equal(["snd_strike_swing", "snd_strike_heavy", "snd_strike_burst", "snd_strike_melt", "snd_strike_form"], ids);
+        Assert.Equal("snd_strike_form", defs.SoundBindings.Weapons["freezing_strike"].Fire!.Id);
+        Assert.Equal("snd_strike_ready", Sound(CueKind.StrikeReady));
+        Assert.Equal("snd_strike_carry", Sound(CueKind.StrikeCarry));
+        Assert.Equal("snd_strike_step", Sound(CueKind.StrikeStep));
+        Assert.Equal("snd_strike_stomp", Sound(CueKind.StrikeStep, "heavy"));
+        Assert.Equal("snd_strike_swing", Sound(CueKind.StrikeSwing));
+        Assert.Equal("snd_strike_return", Sound(CueKind.StrikeSwing, "return"));
+        Assert.Equal("snd_strike_heavy", Sound(CueKind.StrikeSwing, "heavy"));
+        Assert.Equal("snd_strike_wave", Sound(CueKind.StrikeWave));
+        Assert.Equal("snd_strike_gale", Sound(CueKind.StrikeWave, "heavy"));
+        Assert.Equal("snd_strike_hit", Sound(CueKind.StrikeHit));
+        Assert.Equal("snd_strike_burst", Sound(CueKind.StrikeBurst));
+        Assert.Equal("snd_strike_chilled", Sound(CueKind.StrikeBurst, "chilled"));
+        Assert.Equal("snd_strike_melt", Sound(CueKind.StrikeMelt));
+        Assert.Equal("snd_strike_snap", Sound(CueKind.StrikeMelt, "hasty"));
     }
 
     [Theory]

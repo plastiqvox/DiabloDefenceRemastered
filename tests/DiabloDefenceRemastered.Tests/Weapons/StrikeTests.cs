@@ -1,3 +1,5 @@
+using DiabloDefenceRemastered.Core.Assets;
+using DiabloDefenceRemastered.Core.Audio;
 using DiabloDefenceRemastered.Core.Data.Loading;
 using DiabloDefenceRemastered.Core.Modules;
 using DiabloDefenceRemastered.Core.Sim.Progression;
@@ -70,6 +72,84 @@ public class StrikeTests
     private static void Hold(TestWorld t) => t.World.Command = new PlayerCommand(Vector2.Zero, CommandButtons.Spell1);
 
     private static int Cues(TestWorld t, CueKind kind) => t.World.Presentation.Cues.AsSpan().ToArray().Count(c => c.Kind == kind);
+
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(.07f)]
+    public void AirCombo_CuesFollowTheFeetBladeAndWave(float haste)
+    {
+        var t = Setup();
+        t.Hero.Stats[StatKey.CastTimePct] = haste;
+        Press(t);
+        for (var step = 1; step <= 3; step++)
+        {
+            Press(t);
+            var cues = t.World.Presentation.Cues.AsSpan().ToArray();
+            var swing = cues.Last(c => c.Kind == CueKind.StrikeSwing);
+            var wave = cues.Last(c => c.Kind == CueKind.StrikeWave);
+            var foot = cues.Last(c => c.Kind == CueKind.StrikeStep);
+            Assert.Equal(step switch { 2 => "return", 3 => "heavy", _ => null }, swing.Pattern);
+            Assert.Equal(step == 3 ? "heavy" : null, wave.Pattern);
+            Assert.Equal(wave.Pattern, foot.Pattern);
+            Assert.True(foot.Tick <= wave.Tick && swing.Tick < wave.Tick);
+            Assert.True(wave.Pos.X > swing.Pos.X);
+            var release = (t.Hero.Strike.Wind + HeroStrike.WaveOf(step).Cue) * (1f - haste);
+            Assert.InRange((wave.Tick - t.Hero.Strike.StartTick) * World.Dt, release - .001f, release + World.Dt);
+        }
+        Assert.Equal(1, Cues(t, CueKind.StrikeReady));
+        Assert.Equal(3, Cues(t, CueKind.StrikeStep));
+        Assert.Equal(3, Cues(t, CueKind.StrikeWave));
+        Assert.Equal(0, Cues(t, CueKind.StrikeHit));
+        Assert.Equal(0, Cues(t, CueKind.StrikeBurst));
+        Assert.Null(t.World.Presentation.Cues.AsSpan().ToArray().Single(c => c.Kind == CueKind.StrikeMelt).Pattern);
+    }
+
+    [Fact]
+    public void OneCut_OnlyOneContactEvenInACrowd()
+    {
+        var t = Setup();
+        Foe(t, 45f);
+        Foe(t, 55f);
+        Swing(t);
+        Assert.Equal(2, t.Hero.StrikeHits.Count);
+        Assert.Equal(1, Cues(t, CueKind.StrikeHit));
+        Assert.Equal(0, Cues(t, CueKind.StrikeStep));
+    }
+
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(.07f)]
+    public void FrozenCombo_MixerKeepsAllThreeBursts(float haste)
+    {
+        var t = Setup();
+        t.Hero.Stats[StatKey.CastTimePct] = haste;
+        var foe = Foe(t, 60f);
+        foe.FrozenTime = foe.StunTime = 5f;
+        Press(t);
+        for (var step = 1; step <= 3; step++) Press(t);
+        Assert.Equal(0, Cues(t, CueKind.StrikeHit));
+        var index = SoundIndex.Read(Path.Combine(RealData.RepoRoot(), "src", "DiabloDefenceRemastered", "OwnAssets", "sound", "ossuary", "index.json"));
+        var router = new SoundRouter(Defs.Value);
+        var view = new RectF(t.Hero.Pos.X - 560, t.Hero.Pos.Y - 420, t.Hero.Pos.X + 560, t.Hero.Pos.Y + 420);
+        var ticks = t.World.Presentation.Cues.AsSpan().ToArray().Where(c => c.Subject is WeaponDef { Strike: true }).GroupBy(c => c.Tick).ToArray();
+        for (ulong seed = 0; seed < 128; seed++)
+        {
+            var mixer = new SoundMixer(Defs.Value.Rules.Audio!, new SoundIndexDurations(index), seed);
+            var bursts = 0;
+            foreach (var tick in ticks)
+            {
+                foreach (var cue in tick)
+                {
+                    Assert.True(router.TryCue(cue, t.World, out var request));
+                    mixer.Request(request);
+                }
+                var played = mixer.Mix(tick.Key, view);
+                Assert.True(tick.Count() == played.Count, $"{tick.Key}틱 {tick.First().Kind} {mixer.Counts}");
+                bursts += played.Count(p => p.Def.Id == "snd_strike_burst");
+            }
+            Assert.Equal(3, bursts);
+        }
+    }
 
     [Fact]
     public void OnePress_IsOneSwing_AndManaIsPaidOnce()
@@ -171,9 +251,11 @@ public class StrikeTests
         Assert.Equal(-1, HeroStrike.HeldSlot(t.Hero));
         Assert.Equal(1, Cues(t, CueKind.StrikeMelt));
         Assert.Equal((0, false), (t.Hero.Strike.Step, t.Hero.Strike.Forging));
+        Assert.Equal("hasty", t.World.Presentation.Cues.AsSpan().ToArray().Single(c => c.Kind == CueKind.StrikeMelt).Pattern);
         t.Step(Ticks(.6f));                                     // 깨뜨린 키를 누르고 있어도 다시 맺지 않는다
         Assert.Equal(-1, HeroStrike.HeldSlot(t.Hero));
         Assert.Equal(1, Cues(t, CueKind.WeaponFired));
+        Assert.Equal(swings == 0 ? 0 : 1, Cues(t, CueKind.StrikeReady));
         Assert.True(t.Hero.Weapons[0].Cooldown <= Stats(t).Cooldown * swings / HeroStrike.Swings);
     }
 
@@ -238,6 +320,7 @@ public class StrikeTests
         for (var i = 0; i < Ticks(wait); i++) t.Step();
         Tap(t);
         Assert.Equal((2, 2), (t.Hero.Strike.Step, t.Hero.Strike.Cut));
+        Assert.Equal(wait == 0f ? 0 : 1, Cues(t, CueKind.StrikeCarry));
         var swing = HeroStrike.Of(1);
         Assert.Equal(HeroStrike.Carry * MathF.Min(1f, (wait + World.Dt) / (swing.Length - swing.Chain)), t.Hero.Strike.Wind, 1.5f * World.Dt);
         Assert.InRange(t.Hero.Strike.Time, -t.Hero.Strike.Wind, -t.Hero.Strike.Wind + World.Dt);
@@ -430,12 +513,14 @@ public class StrikeTests
         var t = Setup();
         Press(t);
         Tap(t);
-        t.Step(3);
+        t.Step(Ticks(HeroStrike.Of(1).HitFrom) - 1);
         Assert.Equal(2, HeroStrike.Left(t.Hero.Weapons[0]));
         t.World.Command = new PlayerCommand(-Vector2.UnitX, CommandButtons.Blink);
         t.Step();
         Assert.Equal(0, t.Hero.Strike.Step);
         Assert.Equal(3, HeroStrike.Left(t.Hero.Weapons[0]));
+        Assert.Equal(0, Cues(t, CueKind.StrikeSwing));
+        Assert.Equal(0, Cues(t, CueKind.StrikeWave));
     }
 
     /// <summary>세 번째를 맞힌 뒤 대시로 끊어도 검은 부서지고 잠금이 풀린다. 네 번째는 없다.</summary>
@@ -506,6 +591,7 @@ public class StrikeTests
         for (var i = 0; i < 30 && t.Hero.Strike.Step == 0; i++) t.Step();
         Assert.Equal(1, t.Hero.Strike.Step);
         Assert.InRange((t.World.Tick - began) * World.Dt, HeroStrike.Draw - 2f * World.Dt, HeroStrike.Draw + 4f * World.Dt);
+        Assert.Equal(1, Cues(t, CueKind.StrikeReady));
         Assert.True(t.Hero.Mana >= mana);
     }
 
@@ -526,6 +612,7 @@ public class StrikeTests
         var before = boss.Hp;
         Swing(t);
         Assert.Equal(1, Cues(t, CueKind.StrikeBurst));
+        Assert.Equal("chilled", t.World.Presentation.Cues.AsSpan().ToArray().Single(c => c.Kind == CueKind.StrikeBurst).Pattern);
         var mul = HeroStrike.Of(3).DamageMul;
         Assert.Equal(MathF.Round(stats.Damage * mul) + MathF.Round(stats.BurstDamage * mul * HeroStrike.ChilledDamage), before - boss.Hp, 2f);
         var fx = Assert.Single(t.World.Presentation.Effects.AsSpan().ToArray(), f => f.Def.Id == "fx_freezing_strike");

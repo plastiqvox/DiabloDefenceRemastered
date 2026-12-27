@@ -3726,7 +3726,9 @@ public readonly record struct CueEvent(int Tick, CueKind Kind, Vector2 Pos, IDef
 | `EnemyToppled` | 좀비가 죽지 않고 쓰러질 때. 정말 죽은 줄 알게 죽는 소리를 낸다 | `EnemyDef` | `enemies.<id>` → 없으면 `sprite_sets.<묶음>` 의 `death` | monster |
 | `EggHit` | 같음(깨지 않은 알이 맞고 버팀. 터뜨린 타격은 `EggBurst`만) | `EnemyDef` | `ui.egg_hit` | monster |
 | `ProjectileReleased` | 아이스 볼트 개별 발사·프로즌 오브 비행 중 파편 방출 | `ProjectileDef` | `projectiles.<id>.fire` | weapon_fire |
-| `StrikeSwing` / `StrikeBurst` / `StrikeMelt` | 프리징 스트라이크의 휘두르기(세 번째는 `Pattern = "heavy"`) / 언 적과 느려진 적의 폭발(틱마다 한 번) / 검을 거둠 | `WeaponDef` | `ui.strike_swing`·`ui.strike_heavy` / `ui.strike_burst` / `ui.strike_melt` | weapon_fire·weapon_hit |
+| `StrikeReady` / `StrikeCarry` / `StrikeStep` | 얼음 검 완성 / 늦은 2타 준비 / 내디딤(3타는 발구르기) | `WeaponDef` | `ui.strike_ready` / `ui.strike_carry` / `ui.strike_step`·`ui.strike_stomp` | weapon_fire |
+| `StrikeSwing` / `StrikeWave` | 베기(2타 return, 3타 heavy) / 칼끝에서 분리되는 검기(3타 heavy) | `WeaponDef` | `ui.strike_swing`·`ui.strike_return`·`ui.strike_heavy` / `ui.strike_wave`·`ui.strike_gale` | weapon_fire |
+| `StrikeHit` / `StrikeBurst` / `StrikeMelt` | 첫 접촉 / 빙결·둔화 폭발(틱마다 한 번) / 검을 거둠·이른 입력으로 부러짐 | `WeaponDef` | `ui.strike_hit` / `ui.strike_burst`·`ui.strike_chilled` / `ui.strike_melt`·`ui.strike_snap` | weapon_hit·weapon_fire |
 | `ProjectileBounced` | 아이스 블라스트 첫 착지 | `ProjectileDef` | `projectiles.<id>.bounce` | weapon_hit |
 | `EnemyShot` | WP4 `shoot_projectile`·`projectile_spread` | `ProjectileDef` | `projectiles.<id>.fire` | monster(보스면 boss) |
 | `HeroHurt` / `HeroDied` | WP3 `DamageResolve`(피격 무적이 아닐 때 한 번) / 죽음 처리 | — | `hero.<World.HeroClass.Id>.hurt` / `.death`(v0.6) | hero |
@@ -3757,6 +3759,7 @@ public readonly record struct CueEvent(int Tick, CueKind Kind, Vector2 Pos, IDef
 - 시간 기준은 앱 틱(벽시계가 아님) — 같은 실행이면 같은 고르기 결과(로그 수까지 재현). 무음과 소리 켬도 같은 길이 색인을 쓰므로 `AUDIO` 수가 같다(10.1 `Audio` 시험).
 
 **재생**(게임 `Audio/`)
+- 프리징 스트라이크는 검을 맺기 시작할 때 `WeaponFired`를 내고, 실제로 굳을 때 `StrikeReady`를 낸다. 발 디딤은 `tools/HeroModel/swings.py`의 앞발 착지, 칼바람은 `HitFrom`, 검기는 `WaveOf(step).Cue`를 따른다. 검기 소리는 칼끝에서 검기가 나아갈 거리의 절반만큼 앞에 둔다. 재편집용 원음과 배합은 `G:/Workspace/art-previews/DiabloDefenceRemastered/freezing-strike-1227/sound/`의 `raw/`와 `blade/mix.py`에 보관한다.
 - `SoundBank`: `WavTrim`이 WAV 를 다듬어 `SoundEffect`로 만든다(파이프라인 없이, 16비트 PCM — 가져오기가 바꿔 둠). 스테이지 시작 때 연결 표에서 그 스테이지에 쓸 소리만 읽는다(`TextureStore` 와 같은 "나올 수 있는 것" 계산 = `StageReach.Enemies` — v0.6: 고른 직업의 `hero.<id>` 포함). 효과음 전부 수 MB.
   v0.6: 꺼진 스테이지·직업은 시작되지 않으므로 건너뛴 묶음의 소리를 읽을 일이 없다. 음악은 `MusicPlayer` 가 그 곡의 `requires` 를 `ContentAvailability` 로 보고 없으면 `fallback` 을 튼다(6.15, 로그 `AUDIO music=… fallback=…`).
 - 단발음은 일반 24자리와 경보 여분 3자리를 쓰며 보스 대사는 따로 보장한다. 장치의 재생 종료 지연에 대비해 `SoundBank`에 여유 칸을 둔다.

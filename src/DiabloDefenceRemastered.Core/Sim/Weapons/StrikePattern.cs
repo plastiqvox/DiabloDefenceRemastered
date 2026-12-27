@@ -159,6 +159,10 @@ public static class HeroStrike
             s.Next = true;      // 몸이 풀리면 벤다
         }
 
+        // 대시로 맺는 자세를 끊어도 얼음은 자란다. 그 전에 깨졌다면 굳는 소리도 없다.
+        var formed = Forming(world, s);
+        if (slot.Pattern.Active && formed >= -1e-4f && formed < World.Dt * s.Rate - 1e-4f)
+            world.Presentation.Cue(new CueEvent(world.Tick, CueKind.StrikeReady, hero.Pos, def));
         if (s.Forging) Forge(world, hero, stats);
         else if (s.Step > 0)
         {
@@ -256,6 +260,8 @@ public static class HeroStrike
         s.Slot = i;
         s.Rate = Pace(hero);
         s.Time = -s.Wind;
+        if (s.Wind >= .09f)
+            world.Presentation.Cue(new CueEvent(world.Tick, CueKind.StrikeCarry, hero.Pos, slot.Def));
         s.Next = false;
         s.StartTick = world.Tick;
         s.WaveTime = -1f;
@@ -334,11 +340,20 @@ public static class HeroStrike
         ref readonly var w = ref Of(s.Cut);
         var before = s.Time;
         s.Time += World.Dt * s.Rate;
-        // 바람 소리는 칼이 몸 앞으로 넘어오기 직전에 난다
-        var whoosh = MathF.Max(0f, w.HitFrom - .05f);
-        if (before <= whoosh && s.Time > whoosh)
-            world.Presentation.Cue(new CueEvent(world.Tick, CueKind.StrikeSwing, hero.Pos, def, Pattern: s.Step == Swings ? "heavy" : null));
-        if (WaveOf(s.Cut).Cue is var cue && before < cue && s.Time >= cue) (s.WaveTime, s.WaveStep, s.WaveFrom, s.WaveDir) = (0f, s.Step, hero.Pos, s.Dir);
+        // swings.py 에서 앞발을 디디는 때. 제자리에서 짧게 베어도 세 번째 발구르기는 남는다.
+        var plant = s.Step switch { 1 => .28f, 2 => .25f, _ => .24f };
+        if (before < plant && s.Time >= plant && (s.Step == Swings || s.Lunge >= w.Lunge * .25f))
+            world.Presentation.Cue(new CueEvent(world.Tick, CueKind.StrikeStep, hero.Pos, def, Pattern: s.Step == Swings ? "heavy" : null));
+        // 베기 전에 구르면 타수를 돌려받는다. 그때는 칼바람도 내지 않는다.
+        if (before <= w.HitFrom && s.Time > w.HitFrom)
+            world.Presentation.Cue(new CueEvent(world.Tick, CueKind.StrikeSwing, hero.Pos, def, Pattern: s.Step switch { 2 => "return", Swings => "heavy", _ => null }));
+        ref readonly var gust = ref WaveOf(s.Cut);
+        if (before < gust.Cue && s.Time >= gust.Cue)
+        {
+            (s.WaveTime, s.WaveStep, s.WaveFrom, s.WaveDir) = (0f, s.Step, hero.Pos, s.Dir);
+            var at = s.WaveFrom + Along(s.WaveDir) * (Reach(stats, s.Step) + gust.Run * .5f);
+            world.Presentation.Cue(new CueEvent(world.Tick, CueKind.StrikeWave, at, def, Pattern: s.Step == Swings ? "heavy" : null));
+        }
         if (s.Time <= w.HitFrom || before >= w.HitTo) return;
         Cut(world, hero, i, def, stats, Angle(s.Cut, before), Angle(s.Cut, s.Time));
     }
@@ -363,10 +378,9 @@ public static class HeroStrike
             if (dist > reach + e.Radius) continue;
             var slack = MathF.Asin(MathF.Min(1f, (e.Radius + 6f) / MathF.Max(1f, dist)));
             if (!Between(MathF.Atan2(d.Y * 2f, d.X) - front, lo - slack, hi + slack) || !Clear(world, hero.Pos, e.Pos)) continue;
-            hero.StrikeHits.Add(e.Id);
             var dir = FirePatterns.Dir(hero.Pos, e.Pos, s.Dir);
             // 언 적을 치면 몸을 감싼 얼음이 터진다. 이 타격으로 새로 얼거나 느려지는 것은 다음 타부터다(피해는 이 뒤 단계에서 들어간다).
-            var blast = Blast(e, s.Step);
+            var blast = Contact(world, hero, def, e, s.Step);
             world.Damage.ToEnemy(e.Id, stats.Damage * w.DamageMul, stats.DamagePct, stats.CritChance, (sbyte)i, dir, stats.Knockback * w.DamageMul);
             if (blast > 0f) Burst(world, hero, i, def, stats, e, w.DamageMul, blast);
         }
@@ -395,12 +409,21 @@ public static class HeroStrike
             if (dist > reach + e.Radius || dist < reach - g.Band - (gone - back) - e.Radius) continue;
             var slack = MathF.Asin(MathF.Min(1f, e.Radius / MathF.Max(1f, dist)));
             if (!Between(MathF.Atan2(d.Y * 2f, d.X) - front, -spread - slack, spread + slack) || !Clear(world, s.WaveFrom, e.Pos)) continue;
-            hero.StrikeHits.Add(e.Id);
-            var blast = Blast(e, s.WaveStep);
+            var blast = Contact(world, hero, def, e, s.WaveStep);
             world.Damage.ToEnemy(e.Id, stats.Damage * g.DamageMul, stats.DamagePct, stats.CritChance, (sbyte)i, s.WaveDir, stats.Knockback * g.DamageMul);
             if (blast > 0f) Burst(world, hero, i, def, stats, e, g.DamageMul, blast);
         }
         if (s.WaveTime >= g.Life) s.WaveTime = -1f;
+    }
+
+    // 칼과 검기를 합쳐 첫 접촉에만 타격음을 낸다. 얼음이 터지면 그 소리로 대신한다.
+    private static float Contact(World world, Hero hero, WeaponDef def, Enemy e, int step)
+    {
+        hero.StrikeHits.Add(e.Id);
+        var blast = Blast(e, step);
+        if (hero.StrikeHits.Count == 1 && blast == 0f)
+            world.Presentation.Cue(new CueEvent(world.Tick, CueKind.StrikeHit, e.Pos, def));
+        return blast;
     }
 
     /// <summary>
@@ -426,7 +449,8 @@ public static class HeroStrike
         }
         // 몸이 큰 적은 얼음이 몸 안에 묻히지 않게 그만큼 크게 그린다(판정은 그대로)
         if (def.Effect is { } fx) CombatFx.Effect(world, from.Radius > BodyRadius ? fx with { Scale = MathF.Min(2.5f, from.Radius / BodyRadius) } : fx, from.Pos, radius, s.Dir);
-        if (s.BurstTick != world.Tick) world.Presentation.Cue(new CueEvent(world.Tick, CueKind.StrikeBurst, from.Pos, def));
+        if (s.BurstTick != world.Tick)
+            world.Presentation.Cue(new CueEvent(world.Tick, CueKind.StrikeBurst, from.Pos, def, Pattern: blast < 1f ? "chilled" : null));
         s.BurstTick = world.Tick;
     }
 
@@ -437,24 +461,24 @@ public static class HeroStrike
         if (s.Forging) Settle(hero);
         End(hero);
         s.Cut = 0;
-        Close(world, hero, ref slot, stats);
+        Close(world, hero, ref slot, stats, hasty: true);
     }
 
     /// <summary>검을 거두고 쓴 횟수만큼 쿨다운을 돌린다.</summary>
-    private static void Close(World world, Hero hero, ref WeaponSlot slot, in WeaponStats stats)
+    private static void Close(World world, Hero hero, ref WeaponSlot slot, in WeaponStats stats, bool hasty = false)
     {
         slot.Cooldown = stats.HasCooldown ? stats.Cooldown * Math.Min(Swings, slot.Pattern.Counter) / Swings : 0f;
         slot.Pattern.Active = false;
         slot.Pattern.Timer = 0f;
         slot.Pattern.Counter = 0;
         hero.Strike.Next = false;
-        Melt(world, hero, slot.Def!);
+        Melt(world, hero, slot.Def!, hasty);
     }
 
-    private static void Melt(World world, Hero hero, WeaponDef def)
+    private static void Melt(World world, Hero hero, WeaponDef def, bool hasty = false)
     {
         hero.Strike.MeltTick = world.Tick;
-        world.Presentation.Cue(new CueEvent(world.Tick, CueKind.StrikeMelt, hero.Pos, def));
+        world.Presentation.Cue(new CueEvent(world.Tick, CueKind.StrikeMelt, hero.Pos, def, Pattern: hasty ? "hasty" : null));
     }
 
     /// <summary>휘두르는 동작만 끝낸다. 검은 그대로 들고, 상체는 검을 마저 되돌린다(<see cref="StrikeState.Cut"/>).</summary>
