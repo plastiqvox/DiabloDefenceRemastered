@@ -74,7 +74,7 @@ public sealed class Pounce(PounceParams p) : IEnemyAction, IDamageInfo
         action.DashLength = MathF.Max(1f, MathF.Min(p.Reach, ctx.DistToHero) - ahead);
         Fly(self, action);
         var w = ctx.World;
-        w.Presentation.Cue(new CueEvent(ctx.Tick, CueKind.EnemyAttack, self.Pos, self.Def, self.Id));
+        w.Presentation.Cue(new CueEvent(ctx.Tick, CueKind.EnemyAttack, self.Pos, self.Def, self.Id, "pounce"));
         var at = LandingPoint(ctx, action);
         w.Spawner.SpawnTelegraph(new TelegraphSpawn(null, TelegraphShape.Circle, at, at, p.Radius, MordenBody.Air, Faction.Enemy, self.Id));
     }
@@ -200,7 +200,8 @@ public sealed class Submerge(SubmergeParams p) : IEnemyAction, IDamageInfo
         var span = new Vector2(radius * .42f, 0f);
         ctx.World.Spawner.SpawnHazard(new HazardSpawn(p.Swamp.Effect, at - span * .5f, radius, duration, p.Swamp.Tick, ctx.FinalDamage(p.Swamp.Damage),
                                                       Faction.Enemy, ctx.Self.Id, CapGroup: group, Cap: p.Swamp.Cap, Span: span, Rise: rise));
-        ctx.World.Presentation.Cue(new CueEvent(ctx.Tick, CueKind.SwampRise, at, ctx.Self.Def, ctx.Self.Id));
+        var sound = group == Breach ? CueKind.MordenRise : CueKind.SwampRise;
+        ctx.World.Presentation.Cue(new CueEvent(ctx.Tick, sound, at, ctx.Self.Def, ctx.Self.Id));
     }
 
     public void Begin(in EnemyCtx ctx, ref ActionState action)
@@ -210,7 +211,7 @@ public sealed class Submerge(SubmergeParams p) : IEnemyAction, IDamageInfo
         action.Hit = false;
         ctx.Self.Intent = MoveIntent.Hold;
         ctx.Self.InvulnUntilTick = Math.Max(ctx.Self.InvulnUntilTick, ctx.Tick + MathX.SecondsToTicks(MordenBody.Sunk + p.Rise, World.Dt) + 1);
-        ctx.World.Presentation.Cue(new CueEvent(ctx.Tick, CueKind.SwampStep, ctx.Self.Pos, ctx.Self.Def, ctx.Self.Id));
+        ctx.World.Presentation.Cue(new CueEvent(ctx.Tick, CueKind.MordenDive, ctx.Self.Pos, ctx.Self.Def, ctx.Self.Id));
     }
 
     public ActionStatus Tick(in EnemyCtx ctx, ref ActionState action)
@@ -265,8 +266,7 @@ public sealed class Submerge(SubmergeParams p) : IEnemyAction, IDamageInfo
     {
         var self = ctx.Self;
         var w = ctx.World;
-        w.Presentation.Cue(new CueEvent(ctx.Tick, CueKind.SwampStep, self.Pos, self.Def, self.Id));
-        w.Presentation.Cue(new CueEvent(ctx.Tick, CueKind.EnemyAttack, self.Pos, self.Def, self.Id));
+        w.Presentation.Cue(new CueEvent(ctx.Tick, CueKind.MordenBreach, self.Pos, self.Def, self.Id));
         if (p.Shake is { } s) w.Presentation.Shake(new ShakeEvent(ctx.Tick, s.Px * .7f, s.Duration));
         action.Hit = Pounce.Strike(ctx, self.Pos, p.Radius, p.Damage, p.Knockback);
         if (p.Splash is not { Projectile.IsBound: true } spray) return;

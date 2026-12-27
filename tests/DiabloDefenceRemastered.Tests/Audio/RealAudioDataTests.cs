@@ -124,7 +124,7 @@ public class RealAudioDataTests
             "$.sound_bindings.effects.fx_ash_impact",
             "$.sound_bindings.effects.fx_ash_rain_burst",
             "$.sound_bindings.effects.fx_axe_chop", "$.sound_bindings.effects.fx_ball_burst",
-            "$.sound_bindings.effects.fx_bolt_hit", "$.sound_bindings.effects.fx_burning_dead_burst", "$.sound_bindings.effects.fx_electrocute", "$.sound_bindings.effects.fx_ember_wake", "$.sound_bindings.effects.fx_fire_explosion", "$.sound_bindings.effects.fx_fireball_explosion", "$.sound_bindings.effects.fx_grave_earth", "$.sound_bindings.effects.fx_grave_skull", "$.sound_bindings.effects.fx_lightning_arc_hit", "$.sound_bindings.effects.fx_meteor_explode", "$.sound_bindings.effects.fx_poison_pool", "$.sound_bindings.effects.fx_portal_red", "$.sound_bindings.effects.fx_royal_judgment", "$.sound_bindings.effects.fx_royal_sentence", "$.sound_bindings.effects.fx_soul_impact", "$.sound_bindings.effects.fx_staff_slam", "$.sound_bindings.effects.fx_thunder_strike", "$.sound_bindings.effects.fx_venom_crush", "$.sound_bindings.effects.fx_whirl_burst",
+            "$.sound_bindings.effects.fx_bolt_hit", "$.sound_bindings.effects.fx_burning_dead_burst", "$.sound_bindings.effects.fx_electrocute", "$.sound_bindings.effects.fx_ember_wake", "$.sound_bindings.effects.fx_fire_explosion", "$.sound_bindings.effects.fx_fireball_explosion", "$.sound_bindings.effects.fx_grave_earth", "$.sound_bindings.effects.fx_grave_skull", "$.sound_bindings.effects.fx_lightning_arc_hit", "$.sound_bindings.effects.fx_meteor_explode", "$.sound_bindings.effects.fx_morden_slam", "$.sound_bindings.effects.fx_poison_pool", "$.sound_bindings.effects.fx_portal_red", "$.sound_bindings.effects.fx_royal_judgment", "$.sound_bindings.effects.fx_royal_sentence", "$.sound_bindings.effects.fx_soul_impact", "$.sound_bindings.effects.fx_staff_slam", "$.sound_bindings.effects.fx_thunder_strike", "$.sound_bindings.effects.fx_venom_crush", "$.sound_bindings.effects.fx_whirl_burst",
             "$.sound_bindings.enemies.blackash", "$.sound_bindings.enemies.rotfeast", "$.sound_bindings.enemies.skeleton_king",
             "$.sound_bindings.hazard_loops.fx_blizzard", "$.sound_bindings.hazard_loops.fx_fire_wall", "$.sound_bindings.hazard_loops.fx_meteor_fire", "$.sound_bindings.hazard_loops.fx_poison_pool",
             "$.sound_bindings.hero.sorcerer",
@@ -186,6 +186,14 @@ public class RealAudioDataTests
                 Assert.Equal("snd_skelaxe_death", u.Death!.Id);
                 continue;
             }
+            if (setId == "set_rotfeast_remaster")
+            {
+                Assert.Equal("snd_morden_swing", u.Attack!.Id);
+                Assert.Equal("snd_morden_gather", u.Special!.Id);
+                Assert.Equal("snd_zombie_hit", u.Hit!.Id);
+                Assert.Equal("snd_zombie_death", u.Death!.Id);
+                continue;
+            }
             var prefix = setId switch
             {
                 "set_bone" or "set_guard" or "set_guard_broken" or "set_axe_remaster" or "set_skelaxe"
@@ -203,6 +211,11 @@ public class RealAudioDataTests
         foreach (var s in defs.Sounds.All)
             Assert.Equal(s.Id switch
             {
+                "snd_morden_swing" or "snd_morden_charge" => .045f,
+                "snd_morden_sweep" or "snd_morden_slam" => .04f,
+                "snd_morden_jump" => .035f,
+                "snd_morden_brace" => .025f,
+                "snd_morden_breach" => .03f,
                 "snd_isella_volley" => .03f,
                 "snd_isella_fan" => .026f,
                 "snd_isella_rain" or "snd_isella_land" => .048f,
@@ -804,6 +817,11 @@ public class RealAudioDataTests
     [InlineData(CueKind.SwampRise, "snd_swamp_rise")]
     [InlineData(CueKind.SwampStep, "snd_swamp_step")]
     [InlineData(CueKind.RallyArmor, "snd_rally_armor")]
+    [InlineData(CueKind.MordenCharge, "snd_morden_charge")]
+    [InlineData(CueKind.MordenDive, "snd_morden_dive")]
+    [InlineData(CueKind.MordenRise, "snd_morden_rise")]
+    [InlineData(CueKind.MordenBreach, "snd_morden_breach")]
+    [InlineData(CueKind.MordenPour, "snd_morden_pour")]
     [InlineData(CueKind.IsellaDraw, "snd_isella_draw")]
     [InlineData(CueKind.IsellaRedraw, "snd_isella_redraw")]
     [InlineData(CueKind.IsellaIncoming, "snd_isella_incoming")]
@@ -838,6 +856,37 @@ public class RealAudioDataTests
         Assert.True(router.TryCue(new CueEvent(15, CueKind.EnemyToppled, Vector2.UnitX, Sim.Wp4Data.Defs.Enemies.Get("zombie")), null, out var sound));
         Assert.Equal("snd_d2_zombie_death", sound.Def.Id);
         Assert.Equal(Vector2.UnitX, sound.Pos);
+    }
+
+    [Theory]
+    [InlineData(CueKind.EnemyAttack, null, "snd_morden_swing")]
+    [InlineData(CueKind.EnemyAttack, "sweep", "snd_morden_sweep")]
+    [InlineData(CueKind.EnemyAttack, "pounce", "snd_morden_jump")]
+    [InlineData(CueKind.EnemyAttack, "belly_flop", "snd_morden_jump")]
+    [InlineData(CueKind.EnemyAttack, "belly_rush", "snd_morden_brace")]
+    [InlineData(CueKind.EnemyAttack, "spit", "snd_morden_spit")]
+    [InlineData(CueKind.EnemyAttack, "belly_spray", "snd_morden_gather")]
+    [InlineData(CueKind.EnemySpecial, "rupture", "snd_morden_roar")]
+    [InlineData(CueKind.EnemySpecial, "devour", "snd_morden_gather")]
+    public void Morden_has_a_distinct_sound_for_each_action(CueKind kind, string? pattern, string expected)
+    {
+        var boss = Sim.Wp4Data.Defs.Enemies.Get("rotfeast");
+        var cue = new CueEvent(21, kind, Vector2.UnitY, boss, Pattern: pattern);
+        Assert.True(new SoundRouter(RealAudioDefs()).TryCue(cue, null, out var sound));
+        Assert.Equal(expected, sound.Def.Id);
+        Assert.Equal("boss", sound.Def.Category);
+        Assert.Equal(Vector2.UnitY, sound.Pos);
+    }
+
+    [Fact]
+    public void Morden_spray_does_not_repeat_swamp_footsteps_or_stack_counterwaves()
+    {
+        var defs = RealAudioDefs();
+        var spray = defs.Sounds.Get("snd_venom_spray");
+        Assert.All(spray.Files, path => Assert.StartsWith("own/sound/morden_spray", path));
+        Assert.Equal(2, spray.Files.Count());
+        Assert.InRange(spray.MinInterval ?? 0f, .16f, .23f);
+        Assert.Equal(2, spray.MaxInstances);
     }
 
     [Theory]
@@ -890,6 +939,7 @@ public class RealAudioDataTests
     [InlineData("fx_royal_sentence", "snd_arken_sentence")]
     [InlineData("fx_royal_judgment", "snd_arken_judgment")]
     [InlineData("fx_venom_crush", "snd_venom_crush")]
+    [InlineData("fx_morden_slam", "snd_morden_slam", 2)]
     public void BossSpell_PlaysAtImpact(string id, string soundId, int maxInstances = 1)
     {
         var router = new SoundRouter(RealAudioDefs());
@@ -968,7 +1018,7 @@ public class RealAudioDataTests
             .SelectMany(s => s.Files).Distinct()
             .Where(path => path.StartsWith("own/sound/", StringComparison.Ordinal)
                 && !path.StartsWith("own/sound/ossuary/", StringComparison.Ordinal));
-        Assert.Equal(283, index.Files.Count);
+        Assert.Equal(297, index.Files.Count);
         var all = SoundIndex.Merge(index, SoundIndex.Read(Path.Combine(root, "forest", "index.json")));
         Assert.All(paths, path => Assert.True(all.TryGet(path, out _), path));
         foreach (var f in index.Files)

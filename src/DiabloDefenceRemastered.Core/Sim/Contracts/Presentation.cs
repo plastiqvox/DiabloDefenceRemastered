@@ -147,6 +147,8 @@ public enum CueKind : byte
     KnightThrust, KnightCleave,
     /// <summary>이셀라의 재장전·불비 낙하·기습·두 번째 페이즈 점화. 착지와 칼자국 폭발은 별개다.</summary>
     IsellaRedraw, IsellaIncoming, IsellaVanish, IsellaFall, IsellaCut, IsellaLand, IsellaBurst, IsellaPhase,
+    /// <summary>모르덴의 돌진 시작, 잠수, 표적 밑에서 독늪이 차오르는 순간, 수면 돌파, 토사물 분출.</summary>
+    MordenCharge, MordenDive, MordenRise, MordenBreach, MordenPour,
 }
 
 /// <summary>

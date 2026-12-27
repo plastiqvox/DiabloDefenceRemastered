@@ -209,7 +209,14 @@ public sealed class Dash(DashParams p) : IEnemyAction, IDamageInfo
         action.T = 0f;
         action.Dir = MathX.NormalizeOr(action.Dir, ctx.DirToHero);
         action.Point = ctx.Self.Pos;
+        StartRun(ctx, ref action);
+    }
+
+    private void StartRun(in EnemyCtx ctx, ref ActionState action)
+    {
         DashBody.Start(ctx, ref action, p.EndSlam is null ? p.TurnDegrees : 0f);
+        if (ctx.Self.Def.Id == "rotfeast")
+            ctx.World.Presentation.Cue(new CueEvent(ctx.Tick, CueKind.MordenCharge, ctx.Self.Pos, ctx.Self.Def, ctx.Self.Id));
     }
 
     public ActionStatus Tick(in EnemyCtx ctx, ref ActionState action)
@@ -243,7 +250,7 @@ public sealed class Dash(DashParams p) : IEnemyAction, IDamageInfo
             action.Sub = 1;
             action.T = 0f;
             action.Point = self.Pos;
-            DashBody.Start(ctx, ref action, p.EndSlam is null ? p.TurnDegrees : 0f);
+            StartRun(ctx, ref action);
             return ActionStatus.Running;
         }
 
@@ -265,7 +272,7 @@ public sealed class Dash(DashParams p) : IEnemyAction, IDamageInfo
             action.Sub = WindingUp;
             action.T = 0f;
             self.Intent = p.FollowUpBrace > 0f ? MoveIntent.Hold : MoveIntent.Straight(action.Dir, LeapSpeed(self, action) / MathF.Max(1f, self.MoveSpeed));
-            ctx.PlayClip(ClipKind.Attack);
+            ctx.PlayClip(ClipKind.Attack, pattern: self.Def.Id == "rotfeast" ? "belly_flop" : null);
             var fall = LandingPoint(ctx, action);
             ctx.World.Spawner.SpawnTelegraph(new TelegraphSpawn(null, TelegraphShape.Circle, fall, fall,
                 p.FollowUp!.Radius ?? 0f, p.FollowUpTime, Faction.Enemy, self.Id));

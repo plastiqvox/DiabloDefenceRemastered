@@ -99,6 +99,11 @@ public sealed class SoundRouter(GameDefs defs)
             case CueKind.SwampRise: sound = Ui(UiKeys.SwampRise); break;
             case CueKind.SwampStep: sound = Ui(UiKeys.SwampStep); break;
             case CueKind.RallyArmor: sound = Ui(UiKeys.RallyArmor); break;
+            case CueKind.MordenCharge: sound = Ui(UiKeys.MordenCharge); break;
+            case CueKind.MordenDive: sound = Ui(UiKeys.MordenDive); break;
+            case CueKind.MordenRise: sound = Ui(UiKeys.MordenRise); break;
+            case CueKind.MordenBreach: sound = Ui(UiKeys.MordenBreach); break;
+            case CueKind.MordenPour: sound = Ui(UiKeys.MordenPour); break;
             case CueKind.IsellaDraw: sound = Ui(UiKeys.IsellaDraw); break;
             case CueKind.IsellaRedraw: sound = Ui(UiKeys.IsellaRedraw); break;
             case CueKind.IsellaIncoming: sound = Ui(UiKeys.IsellaIncoming); break;
@@ -156,7 +161,18 @@ public sealed class SoundRouter(GameDefs defs)
                         CueKind.EnemyToppled => UnitRole.Death,
                         _ => UnitRole.Hit,
                     };
-                    sound = EnemySound(e, role);
+                    // 모르덴의 준비 동작은 같은 클립을 공유한다. 잠수 전조는 발밑의 늪에서 이미 소리가 난다.
+                    sound = (e.Id, cue.Kind, cue.Pattern) switch
+                    {
+                        ("rotfeast", CueKind.EnemyAttack, "sweep") => Ui(UiKeys.MordenSweep),
+                        ("rotfeast", CueKind.EnemyAttack, "pounce" or "belly_flop") => Ui(UiKeys.MordenJump),
+                        ("rotfeast", CueKind.EnemyAttack, "belly_rush") => Ui(UiKeys.MordenBrace),
+                        ("rotfeast", CueKind.EnemyAttack, "spit") => Ui(UiKeys.MordenSpit),
+                        ("rotfeast", CueKind.EnemyAttack, "belly_spray") => Ui(UiKeys.MordenGather),
+                        ("rotfeast", CueKind.EnemySpecial, "rupture") => Ui(UiKeys.MordenRoar),
+                        ("rotfeast", CueKind.EnemySpecial, "submerge") => null,
+                        _ => EnemySound(e, role),
+                    };
                     if (e.Rank != DefRank.Normal) category = BossCategory;
                     else if (role == UnitRole.Hit) limit = SoundLimit.MonsterHit;
                 }
@@ -533,6 +549,17 @@ public static class UiKeys
     public const string SwampRise = "swamp_rise";
     public const string SwampStep = "swamp_step";
     public const string RallyArmor = "rally_armor";
+    public const string MordenSweep = "morden_sweep";
+    public const string MordenJump = "morden_jump";
+    public const string MordenBrace = "morden_brace";
+    public const string MordenRoar = "morden_roar";
+    public const string MordenSpit = "morden_spit";
+    public const string MordenGather = "morden_gather";
+    public const string MordenCharge = "morden_charge";
+    public const string MordenDive = "morden_dive";
+    public const string MordenRise = "morden_rise";
+    public const string MordenBreach = "morden_breach";
+    public const string MordenPour = "morden_pour";
     public const string IsellaDraw = "isella_draw";
     public const string IsellaFan = "isella_fan";
     public const string IsellaRedraw = "isella_redraw";
@@ -633,6 +660,7 @@ public static class UiKeys
         BurningStep, BurningFuse, GuardBlock, ZombieGrab, GraveFlight, LancePass, DevourHeal, DeathDefiance,
         LavaIgnition, WallArc, MorgDoor, SwampRise, SwampStep,
         ArkenShift, TendrilPulse, ArkenEye, VenomSlosh, LarvaSpawn, LarvaCrawl, EggLand, EggHatch, EggHit, EggBurst, GraveChain, BrideWeep, RallyArmor,
+        MordenSweep, MordenJump, MordenBrace, MordenRoar, MordenSpit, MordenGather, MordenCharge, MordenDive, MordenRise, MordenBreach, MordenPour,
         IsellaFan, IsellaRedraw, IsellaIncoming, IsellaVanish, IsellaFall, IsellaCut, IsellaLand, IsellaBurst, IsellaPhase,
         IsellaDraw, IsellaLock, GhoulPounce, GhoulStep, GhoulLeap, GuardBreak, TendrilSweep, TendrilSnap, StaffArc, VeilVanish, VeilReturn, JudgmentDraw,
         RoadShut, RoadOpened, PilgrimWake, PilgrimEffort,

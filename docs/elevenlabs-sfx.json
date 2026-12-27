@@ -2023,6 +2023,16 @@
       ]
     },
     {
+      "path": "own/sound/morden_charge.wav",
+      "generation_id": "6LXTd6jJJnFLDV1nOqiS",
+      "sha256": "11ce8681a201ad9ac477d3ffd2cb7c3f7ef2785123d9b8a1642b2a2bb6b8a5fe"
+    },
+    {
+      "path": "own/sound/morden_roar.wav",
+      "generation_id": "tN3JfGjiK22QW9Ti1v80",
+      "sha256": "83f08c05a090d195dde0c7789d5db8139fc1f1f44fc3bf4bd6f87757413c475b"
+    },
+    {
       "path": "own/sound/venom_crush.wav",
       "generation_id": "1ZvJyWtjoesxXWYf9Ckl",
       "sha256": "7012d74a28e1bb71cd3c347eb5c77111ccf20b453d7fd699a7a179712199d9ef",

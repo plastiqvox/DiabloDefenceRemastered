@@ -1616,6 +1616,90 @@
       "channels": 1
     },
     {
+      "path": "own/sound/morden_brace.wav",
+      "samples": 35810,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/morden_breach.wav",
+      "samples": 47099,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/morden_charge.wav",
+      "samples": 33869,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/morden_dive.wav",
+      "samples": 29988,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/morden_gather.wav",
+      "samples": 42072,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/morden_jump.wav",
+      "samples": 29371,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/morden_pour.wav",
+      "samples": 63945,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/morden_rise.wav",
+      "samples": 43659,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/morden_roar.wav",
+      "samples": 74309,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/morden_spit.wav",
+      "samples": 23373,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/morden_spray1.wav",
+      "samples": 12834,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/morden_spray2.wav",
+      "samples": 14774,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/morden_sweep.wav",
+      "samples": 35280,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/morden_swing.wav",
+      "samples": 20154,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
       "path": "own/sound/peddler_greet1.wav",
       "samples": 179928,
       "rate": 44100,

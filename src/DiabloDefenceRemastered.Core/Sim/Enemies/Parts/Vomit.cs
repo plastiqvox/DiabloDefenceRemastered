@@ -153,7 +153,7 @@ public sealed class Vomit(VomitParams p) : IEnemyAction, IDamageInfo
         // 앞서 토한 줄기를 아직 그리고 있을 수 있어 새로 만든다.
         ctx.Self.VomitAims = new Vector2[MathX.SecondsToTicks(MordenBody.Pour, World.Dt) + 1];
         Array.Fill(ctx.Self.VomitAims, ctx.World.Nav.ProjectileLineClear(ctx.Self.Pos, ctx.HeroPos) ? ctx.HeroPos + Lead(ctx) : action.Point);
-        ctx.World.Presentation.Cue(new CueEvent(ctx.Tick, CueKind.SwampRise, ctx.Self.Pos, ctx.Self.Def, ctx.Self.Id));
+        ctx.World.Presentation.Cue(new CueEvent(ctx.Tick, CueKind.MordenPour, ctx.Self.Pos, ctx.Self.Def, ctx.Self.Id));
     }
 
     public ActionStatus Tick(in EnemyCtx ctx, ref ActionState action)

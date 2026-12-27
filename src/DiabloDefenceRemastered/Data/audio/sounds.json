@@ -407,9 +407,23 @@
     { "id": "snd_swamp_rise", "alert": true, "files": ["own/sound/effects/swamp_rise.wav"], "category": "boss", "volume": 1.35, "min_interval": 0.5, "max_instances": 1 },
     { "id": "snd_swamp_step", "alert": true, "files": ["own/sound/effects/swamp_step1.wav", "own/sound/effects/swamp_step2.wav", "own/sound/effects/swamp_step3.wav", "own/sound/effects/swamp_step4.wav"],
       "category": "boss", "volume": 0.92, "min_interval": 0.09, "max_instances": 3, "pitch_jitter": 0.05 },
-    // 모르덴이 뿌리는 탄막: 파도마다 짧게 쏟아지는 물소리
-    { "id": "snd_venom_spray", "files": ["own/sound/effects/swamp_step1.wav", "own/sound/effects/swamp_step2.wav", "own/sound/effects/swamp_step3.wav", "own/sound/effects/swamp_step4.wav"],
-      "category": "boss", "volume": 0.62, "min_interval": 0.12, "max_instances": 2, "pitch_jitter": 0.05 },
+    // 모르덴. 팔이 움직일 때와 주먹이 닿을 때를 나눈다. 바닥 충격음은 이펙트에 연결돼 있다.
+    {"id": "snd_morden_swing", "files": ["own/sound/morden_swing.wav"], "category": "boss", "volume": 0.94, "min_interval": 0.19, "max_instances": 2, "pitch_jitter": 0.045},
+    {"id": "snd_morden_sweep", "files": ["own/sound/morden_sweep.wav"], "category": "boss", "volume": 1.06, "min_interval": 0.35, "max_instances": 1, "pitch_jitter": 0.04},
+    {"id": "snd_morden_jump", "files": ["own/sound/morden_jump.wav"], "category": "boss", "volume": 0.91, "min_interval": 0.39, "max_instances": 1, "pitch_jitter": 0.035},
+    {"id": "snd_morden_brace", "files": ["own/sound/morden_brace.wav"], "category": "boss", "volume": 0.85, "min_interval": 0.48, "max_instances": 1, "pitch_jitter": 0.025},
+    {"id": "snd_morden_charge", "files": ["own/sound/morden_charge.wav"], "category": "boss", "volume": 0.99, "min_interval": 0.31, "max_instances": 1, "pitch_jitter": 0.045},
+    {"id": "snd_morden_roar", "files": ["own/sound/morden_roar.wav"], "category": "boss", "volume": 0.88, "min_interval": 2, "max_instances": 1},
+    {"id": "snd_morden_dive", "files": ["own/sound/morden_dive.wav"], "category": "boss", "volume": 0.91, "min_interval": 0.35, "max_instances": 1},
+    {"id": "snd_morden_rise", "alert": true, "files": ["own/sound/morden_rise.wav"], "category": "boss", "volume": 1.08, "min_interval": 0.55, "max_instances": 1},
+    {"id": "snd_morden_breach", "files": ["own/sound/morden_breach.wav"], "category": "boss", "volume": 1.06, "min_interval": 0.46, "max_instances": 1, "pitch_jitter": 0.03},
+    {"id": "snd_morden_spit", "files": ["own/sound/morden_spit.wav"], "category": "boss", "volume": 0.88, "min_interval": 0.45, "max_instances": 1},
+    {"id": "snd_morden_pour", "files": ["own/sound/morden_pour.wav"], "category": "boss", "volume": 0.98, "min_interval": 0.85, "max_instances": 1},
+    {"id": "snd_morden_gather", "files": ["own/sound/morden_gather.wav"], "category": "boss", "volume": 0.84, "min_interval": 0.5, "max_instances": 1},
+    { "id": "snd_morden_slam", "files": ["own/sound/wall_crash.wav"], "category": "boss", "volume": 1.11, "pitch": 0.82, "pitch_jitter": 0.04, "min_interval": 0.31, "max_instances": 2 },
+    // 역회전 탄막이 끼어드는 2페이즈에도 분사음은 0.2초 이상 띄운다.
+    { "id": "snd_venom_spray", "files": ["own/sound/morden_spray1.wav", "own/sound/morden_spray2.wav"],
+      "category": "boss", "volume": 0.89, "min_interval": 0.2, "max_instances": 2, "pitch_jitter": 0.05 },
     { "id": "snd_larva_spawn", "files": ["own/sound/effects/larva_spawn.wav"], "category": "monster", "volume": 1.04, "min_interval": 0.65, "max_instances": 1 },
     // 부패 기생체와 알(2026-12-23). 알이 떨어지고 부화하고 터지는 소리와 벌레가 물고 뱉고 맞고 죽는 소리를 세 가지씩 돌려 쓴다.
     // 부화에는 larva_spawn 을, 알 터짐에는 acid_land 를 작게 겹쳤다. 물기 파일은 이빨이 닿는 0.35초에 딱 소리가 난다. 한꺼번에 여럿이라 겹치는 수를 묶는다.

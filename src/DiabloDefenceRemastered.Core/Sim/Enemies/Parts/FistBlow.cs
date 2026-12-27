@@ -92,7 +92,8 @@ public sealed class FistBlow(FistBlowParams p) : IEnemyAction, IDamageInfo
         if (MordenBody.Aiming(p.Motion, now) && Vector2.Dot(action.Dir, ctx.DirToHero) > 0f)
             action.Dir = RoyalCombo.Turn(action.Dir, ctx.DirToHero, TurnSpeed * ctx.Dt);
         if (MordenBody.Swings(p.Motion, before, now))
-            ctx.World.Presentation.Cue(new CueEvent(ctx.Tick, CueKind.EnemyAttack, ctx.Self.Pos, ctx.Self.Def, ctx.Self.Id));
+            ctx.World.Presentation.Cue(new CueEvent(ctx.Tick, CueKind.EnemyAttack, ctx.Self.Pos, ctx.Self.Def, ctx.Self.Id,
+                p.Motion == FistMotion.Sweep ? "sweep" : null));
     }
 
     private void Strike(in EnemyCtx ctx, ref ActionState action, float before, float now)
