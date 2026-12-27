@@ -405,6 +405,27 @@ public sealed class HeroBlinkTests
     }
 
     [Fact]
+    public void RealData_EmptyMeterRecoversOneDashAfterDelayAndFiftyTwoTicks()
+    {
+        var ctx = GameModules.CreateContext();
+        var data = DataLoader.Load(RealData.Dir, ctx.Parts, ctx.Validators);
+        Assert.False(data.HasErrors, string.Join("\n", data.Errors));
+        var t = World(data.Defs);
+        t.Hero.Stamina = 30f;
+        t.AppTick(Blink(Right));
+        Assert.Equal(0f, t.Hero.Stamina, 3);
+        for (var i = 0; i < 39; i++) t.AppTick(); // 소모 뒤 0.65초
+        Assert.Equal(0f, t.Hero.Stamina, 3);
+        for (var i = 0; i < 51; i++) t.AppTick();
+        Assert.Equal(29.75f, t.Hero.Stamina, 3);
+        t.AppTick();
+        Assert.Equal(30.333f, t.Hero.Stamina, 3);
+        t.AppTick(Blink(-Right));
+        Assert.True(t.Hero.DashTime > 0f);
+        Assert.Equal(0.333f, t.Hero.Stamina, 3);
+    }
+
+    [Fact]
     public void RealData_LoadsDashAndMastery()
     {
         var ctx = GameModules.CreateContext();

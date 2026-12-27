@@ -63,7 +63,7 @@ public class StatCardTests
         Assert.Equal(["최대 스태미나 +30", "스태미나 회복 속도 +20%"], rare.Lines);
         Build.Apply(w, rare);
         Assert.Equal(130f, HeroBlink.MaxStamina(w));
-        Assert.Equal(30f, HeroBlink.Regen(w.Hero, blink), 3);
+        Assert.Equal(42f, HeroBlink.Regen(w.Hero, blink), 3);
         Assert.Equal(134f, HeroBlink.Distance(w.Hero, blink));
     }
 
