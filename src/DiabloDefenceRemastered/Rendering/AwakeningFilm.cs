@@ -2,9 +2,15 @@ using DiabloDefenceRemastered.Core.Audio;
 
 namespace DiabloDefenceRemastered.Rendering;
 
-/// <summary>숲길 도입부의 고정 틱 시간표. 입력과 효과음은 한 번만 처리하고, 그림만 프레임 사이를 이어 그린다.</summary>
-public sealed class AwakeningFilm
+/// <summary>숲길 양끝의 고정 틱 시간표. 입력과 효과음은 한 번만 처리하고, 그림만 프레임 사이를 이어 그린다.</summary>
+public sealed class AwakeningFilm(bool atGate = false)
 {
+    internal bool AtGate { get; } = atGate;
+    internal const float Unseal = .88f, Take = 5.05f, Carry = 6.60f, Match = 10.60f;
+    internal const float FirstStep = 7.05f, Stride = .60f;
+    internal const float Insert = 11.65f, Click = 12.25f, Beat = .75f, Pocket = 15f;
+    internal const float BraceLeft = 15.65f, BraceRight = 15.88f, Behind = 16.12f;
+    internal const float Swing = 16.70f, Heave = 18.45f, Release = 19.48f, Pass = 23.65f, GateEnd = 26f;
     internal const float Open = 3.5f, Grip = 6.55f, Climb = 8.85f, Rise = 11.65f;
     internal const float Summon = 14.7f, Lift = 17.3f, Dig = 19.2f, Turn = Dig + .4f, Gate = 21.9f;
     internal const float Fade = 26.55f;
@@ -14,7 +20,7 @@ public sealed class AwakeningFilm
     private bool _armed;
     private float _hintUntil = 3.4f;
 
-    public bool Done => _held >= HoldTicks || _ticks >= (int)(End * World.TicksPerSecond);
+    public bool Done => _held >= HoldTicks || _ticks >= (int)((AtGate ? GateEnd : End) * World.TicksPerSecond);
     public float Progress => _held / (float)HoldTicks;
     public float Hint => _held > 0 ? 1f : Math.Clamp((_hintUntil - Time(0)) * 3, 0, 1);
     internal float Time(float alpha) => (_ticks + alpha) / World.TicksPerSecond;
@@ -27,6 +33,25 @@ public sealed class AwakeningFilm
         if (space || pressed) _hintUntil = Time(0) + 1.5f;
         _ticks++;
         if (Done) return null;
+        if (AtGate) return _ticks switch
+        {
+            (int)(Unseal * World.TicksPerSecond) => UiKeys.KnightStir,
+            144 => UiKeys.GraveChain,
+            (int)(Take * World.TicksPerSecond) => UiKeys.ForestGlove,
+            333 => UiKeys.KnightDraw,
+            int tick when tick >= (int)(FirstStep * World.TicksPerSecond) && tick < (int)(Match * World.TicksPerSecond)
+                && (tick - (int)(FirstStep * World.TicksPerSecond)) % (int)(Stride * World.TicksPerSecond) == 0 => UiKeys.ForestStep,
+            (int)(Insert * World.TicksPerSecond) => UiKeys.GuardBlock,
+            (int)(Click * World.TicksPerSecond) or (int)((Click + Beat) * World.TicksPerSecond) => UiKeys.GraveChain,
+            (int)((Click + Beat * 2) * World.TicksPerSecond) => UiKeys.KnightPlant,
+            (int)(BraceLeft * World.TicksPerSecond) or (int)(BraceRight * World.TicksPerSecond) => UiKeys.ForestGlove,
+            (int)(Swing * World.TicksPerSecond) => UiKeys.ForestWood,
+            (int)((Swing + .90f) * World.TicksPerSecond) => UiKeys.BreathHard,
+            (int)(Heave * World.TicksPerSecond) => UiKeys.MorgDoor,
+            (int)(Release * World.TicksPerSecond) => UiKeys.ForestGust,
+            (int)((Release + .45f) * World.TicksPerSecond) => UiKeys.ForestFeathers,
+            _ => null,
+        };
         return _ticks switch
         {
             15 => UiKeys.ForestWaking,

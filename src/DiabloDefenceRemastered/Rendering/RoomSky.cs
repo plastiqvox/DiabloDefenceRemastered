@@ -6,7 +6,7 @@ namespace DiabloDefenceRemastered.Rendering;
 
 /// <summary>
 /// 벽도 천장도 없는 바깥 방(숲·섬)의 하늘: 방 메시 옆 <c>sky.json</c>(<c>tools/Room3D/wild.py</c> 가 씀). 없으면 납골당 같은 실내 방이다.
-/// 달빛은 <see cref="Moonlight"/>, 섬 아래 은하수는 <see cref="StarSea"/> 가 그린다.
+/// 달빛은 <see cref="Moonlight"/>, 절벽 아래의 원경은 <see cref="HdrScene"/>이 그린다.
 /// </summary>
 public sealed class RoomSky
 {
@@ -56,7 +56,7 @@ public sealed class RoomSky
     /// <summary>달이 있는 쪽(Tx, Ty, 위).</summary>
     public required XnaVector3 Moon { get; init; }
     public required XnaVector3 MoonColor { get; init; }
-    /// <summary>하늘에서 고르게 내리는 빛과, 아래에서 올라오는 빛(섬 아래 은하수).</summary>
+    /// <summary>하늘에서 고르게 내리는 빛과 아래에서 올라오는 반사광.</summary>
     public required XnaVector3 Fill { get; init; }
     public required XnaVector3 Under { get; init; }
     /// <summary>R = 가지 사이로 새는 달빛, G = 하늘빛, B = 줄기 그림자. 맵 가운데에서 <see cref="Span"/> 칸씩 덮는다.</summary>
@@ -68,6 +68,8 @@ public sealed class RoomSky
     public float Sink { get; init; } = 1f;
     /// <summary>허공(메시가 없는 자리)에 그리는 은하수. 없으면 그대로 어둠이다.</summary>
     public StarSea? Stars { get; init; }
+    /// <summary>절벽 아래의 숲과 호수. 지형이 없는 곳에만 보인다.</summary>
+    public Texture2D? Valley { get; init; }
     public IReadOnlyList<Lamp> Lamps { get; init; } = [];
     public IReadOnlyList<Fire> Fires { get; init; } = [];
     public LidMark? Lid { get; init; }
@@ -104,6 +106,7 @@ public sealed class RoomSky
             Moon = XnaVector3.Normalize(Vec("moon")), MoonColor = Vec("moon_color"), Fill = Vec("fill"), Under = Vec("under"),
             Mask = texture(mask) ?? throw new FileNotFoundException($"달빛 그림이 없다: {mask}"), Span = Num("span"), Air = Num("air"),
             Sink = r.TryGetProperty("sink", out var sink) ? sink.GetSingle() : 1f,
+            Valley = r.TryGetProperty("valley", out var valley) ? texture(valley.GetString()!) : null,
             Stars = r.TryGetProperty("stars", out var s) && s.GetBoolean() && texture(StarSea.Galaxy) is { } galaxy && texture(StarSea.Signs) is { } signs ? new StarSea(galaxy, signs) : null,
             Lid = r.TryGetProperty("lid", out var lid)
                 ? new LidMark(new(lid.GetProperty("at")[0].GetSingle(), lid.GetProperty("at")[1].GetSingle(), lid.GetProperty("at")[2].GetSingle()),

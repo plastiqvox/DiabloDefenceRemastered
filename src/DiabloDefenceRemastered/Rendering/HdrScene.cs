@@ -115,7 +115,24 @@ public sealed class HdrScene : IDisposable
         Convert(batch, world, "WetDisplay");
     }
 
-    /// <summary>섬의 표시 색 구간 시작: 메시가 없는 자리에 은하수를 깐다.</summary>
+    /// <summary>절벽에서 내려다보는 호수. 먼 숲은 카메라 이동의 일부만 따라간다.</summary>
+    public void ToValleyDisplay(SpriteBatch batch, RenderTarget2D world, Texture2D normals, Texture2D ground,
+        Vector2 viewSize, Texture2D valley, Vector2 camera, IsoMath iso, float time)
+    {
+        var center = new Vector2(32f * iso.N, iso.H + 16f * iso.N);
+        var offset = camera + viewSize * .5f - center;
+        var span = new Vector2(16, 9) * MathF.Max(76, MathF.Max(viewSize.X / 16, viewSize.Y / 9));
+        var start = Vector2.Clamp((span - viewSize) * .5f + offset * .18f, Vector2.Zero, span - viewSize);
+        var p = _scene.Parameters;
+        p["FloorNormals"].SetValue(normals);
+        p["GroundTexture"].SetValue(ground);
+        p["Vista"].SetValue(valley);
+        p["VistaUV"].SetValue(new Microsoft.Xna.Framework.Vector4(start.X / span.X, start.Y / span.Y, viewSize.X / span.X, viewSize.Y / span.Y));
+        p["VistaTime"].SetValue(time);
+        Convert(batch, world, "ValleyDisplay");
+    }
+
+    /// <summary>별자리 원경을 사용하는 방의 표시 색 구간.</summary>
     public void ToStarDisplay(SpriteBatch batch, RenderTarget2D world, Texture2D normals, Texture2D ground, Vector2 viewSize, StarSea sea, Vector2 camera, IsoMath iso, float time)
     {
         _scene.Parameters["FloorNormals"].SetValue(normals);

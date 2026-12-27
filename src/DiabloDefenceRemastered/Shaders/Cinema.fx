@@ -406,6 +406,355 @@ float4 AwayPS(CardOut i) : COLOR0
     return c;
 }
 
+// 성문. 가슴의 쇠붙이와 성문 자물쇠를 같은 원화 좌표계에서 맞춘다.
+texture KeyLayer, IslandLayer, CageLayer, PalmLayer;
+PAINT(KeyHand, KeyLayer)
+PAINT(Beyond, IslandLayer)
+PAINT(Cage, CageLayer)
+PAINT(Palm, PalmLayer)
+// 흉갑 장면의 자세는 원점, 배율, 기울기다. 성문에서는 삽입 길이와 손을 거두는 진행률을 쓴다.
+float4 KeyPose, PalmPose, LockTime;
+
+float2 Rotate(float2 d, float a)
+{
+    return float2(d.x*cos(a)-d.y*sin(a), d.x*sin(a)+d.y*cos(a));
+}
+
+// 두 문짝의 경첩은 가슴 양 끝에 고정한다. 가운데 틈으로 드러나는 창살은 문짝과 따로 그린다.
+float3 Chest(float2 p, float opening)
+{
+    float2 uv = p/SkySize;
+    float3 prison = tex2D(Cage,uv).rgb;
+    float x = p.x - 794;
+    float hinge = x < 0 ? 290 : 225;
+    float angle = 1.59*opening;
+    float span = (hinge-abs(x))/max(.01,cos(angle));
+    float depth = saturate(span/hinge)*sin(angle);
+    float2 wood = float2(794+sign(x)*(hinge-span),510+(p.y-510)*(1-.12*depth));
+    float3 panel = tex2D(Paper,wood/SkySize).rgb;
+    float side = 1-smoothstep(hinge,hinge+2,abs(x));
+    float mask = side*smoothstep(239,337,p.y)*(1-smoothstep(740,776,p.y));
+    float gap = hinge*(1-cos(angle));
+    float visible = smoothstep(gap-1,gap+1,abs(x))*(1-smoothstep(1.49,1.56,angle));
+    float rim = exp(-abs(abs(x)-gap)*.21)*sin(angle);
+    panel = panel*(1-.69*depth)+float3(.73,.48,.23)*rim;
+    float3 closed = tex2D(Paper,uv).rgb;
+    float3 armor = lerp(closed,prison,smoothstep(0,.46,opening));
+    float breath = Fog(uv)*Pool(uv,float2(.46,.56),.21);
+    float3 inside = prison*(.21+.79*opening)+float3(.06,.09,.13)*breath*opening;
+    return lerp(armor,lerp(inside,panel,visible),mask);
+}
+
+float2 Local(float2 p, float4 pose)
+{
+    return Rotate(p-pose.xy,-pose.w)/pose.z;
+}
+
+float4 Iron(float2 q)
+{
+    float2 uv = (q+float2(0,435))/SkySize;
+    return tex2D(KeyHand,uv)*step(0,uv.x)*step(uv.x,1)*step(0,uv.y)*step(uv.y,1);
+}
+
+// 주인공이 잡기 전에는 손가락에 가려진 고리 오른쪽을 왼쪽 금속 테에서 읽는다.
+float4 OfferedKey(float2 q)
+{
+    float2 metal = q;
+    metal.x = min(q.x,1730-q.x);
+    float4 key = Iron(metal);
+    key *= 1-smoothstep(1090,1104,q.x);
+    return key;
+}
+
+float4 RelicPS(QuadOut i) : COLOR0
+{
+    float2 p = (i.UV-.5)*SkySize*Camera.z+Camera.xy;
+    float2 uv = p/SkySize;
+    float open = LockTime.x, reach = LockTime.y, take = LockTime.z, retreat = LockTime.w;
+    float3 c = Chest(p,open);
+    float light = exp(-length(p-float2(773,513))*.003);
+    c *= float3(.59,.68,.84) + light*float3(.46,.26,.10)*(.81+.26*Flame(Time));
+    float mist = smoothstep(1315,1430,p.x)*(1-smoothstep(601,763,p.y))*Fog(uv);
+    c += float3(.27,.38,.54)*mist;
+    c += Candle(uv,float2(192,866),30)+Candle(uv,float2(1555,763),18);
+    // 손목의 사슬은 손이 멎은 뒤에도 흔들린다. 소매는 부러진 창살 안쪽 어둠에 잠긴다.
+    float2 arm = Local(p,PalmPose)/.72+float2(895,237);
+    arm.x -= max(0,arm.y-554)*.17*sin(Time*5.6)*exp(-max(0,Time-4));
+    float4 palm = tex2D(Palm,arm/SkySize);
+    palm *= smoothstep(155,539,arm.x)*smoothstep(597,690,p.x)*(1-smoothstep(926,941,arm.y));
+    float emerge = smoothstep(.003,.25,reach);
+    float moonlight = (.75*smoothstep(277,1070,arm.x)+.46*smoothstep(345,539,arm.x))*(.26+.74*reach)*(1-retreat);
+    float2 q = Local(p,KeyPose);
+    float shade = OfferedKey(q-float2(-12,24)).a;
+    palm.rgb *= float3(.69,.76,.93)*moonlight*(1-.54*shade*(1-retreat));
+    palm *= emerge*(1-retreat);
+    c = palm.rgb+c*(1-palm.a);
+    float4 key = OfferedKey(q);
+    key *= emerge*(.25+.75*reach);
+    float glint = exp(-abs(q.x+.52*q.y-1270*(Time-3.62))*.014);
+    key.rgb *= float3(.80,.87,1.03) + glint*float3(.68,.63,.47);
+    // 오른손이 다가와 엄지와 손가락 사이에 고리를 끼운다. 접촉한 순간부터 한 묶음으로 움직인다.
+    float2 grip = q-float2(950,145)*(1-take);
+    float4 hand = Iron(grip);
+    float finger = 907 + .13*(grip.y+130) + 44*smoothstep(90,210,grip.y);
+    hand *= smoothstep(finger-5,finger+1,grip.x)*smoothstep(0,.24,take);
+    hand.rgb *= float3(.73,.81,.96);
+    float4 held = Iron(q);
+    held.rgb *= float3(.73,.81,.96);
+    float4 pair = lerp(hand+key*(1-hand.a),held,smoothstep(.972,1,take));
+    return float4(pair.rgb+c*(1-pair.a),1);
+}
+
+float4 ApproachPS(QuadOut i) : COLOR0
+{
+    // 계단 아래 돌길은 수평면이다. 지평선에서 멀수록 발밑을 빨리 지나간다.
+    float2 screen = i.UV*SkySize;
+    float2 ray = screen-SkySize*.5;
+    float2 p = Camera.xy+ray*Camera.z;
+    float ground = max(1,(p.y-438)/258);
+    float perspective = 1+(1-Camera.z)*(ground-1)/Camera.z;
+    p = float2(833,438)+(p-float2(833,438))/perspective;
+    float2 uv = p/SkySize;
+    float3 c = tex2D(Paper,uv).rgb*float3(.80,.85,.96);
+    float mist = smoothstep(258,421,abs(p.x-833))*(1-smoothstep(552,711,p.y));
+    c += float3(.18,.27,.38)*mist*Fog(uv);
+    c += Candle(uv,float2(582,588),16)+Candle(uv,float2(1080,584),16);
+    float wet = smoothstep(650,768,p.y)*smoothstep(.08,.42,c.r-c.b);
+    c *= 1+wet*(.18*Flame(Time)+.08*sin(p.y*.57+Time*2));
+    float4 hand = Iron(Local(screen,KeyPose));
+    hand.rgb *= float3(.68,.79,.96)+float3(.36,.18,.04)*Flame(Time)*smoothstep(.30,.79,Camera.z);
+    return float4(hand.rgb+c*(1-hand.a),1);
+}
+
+// 자물쇠의 원형 구멍을 원점으로 잡는다. 문의 가로축과 열쇠의 길이축은 서로 직각이다.
+static const float2 Socket = float2(834,493);
+static const float WallCos = .66;
+static const float AxisSin = .751266;
+struct KeyOut { float4 Position : SV_POSITION; float2 UV : TEXCOORD0; float2 Surface : TEXCOORD1; };
+KeyOut ProjectKey(CardIn i, float shadow)
+{
+    KeyOut o;
+    float2 local = i.UV*SkySize-float2(0,435);
+    float axial = local.x-KeyPose.x;
+    float angle = LockTime.x;
+    // 둥근 쇠 자루는 같은 굵기를 유지한다. 손잡이와 장갑은 자루 둘레를 함께 돈다.
+    float grip = smoothstep(858,1270,local.x);
+    float2 crossSection = Rotate(float2(0,local.y),angle*smoothstep(555,654,local.x));
+    // 쥔 손목은 두께가 있다. 손등은 위로 넘어가고 팔뚝에 가까워질수록 비틀림이 줄어든다.
+    float wrist = grip*(1-.83*smoothstep(1170,1580,local.x));
+    crossSection.x *= 1-.59*grip;
+    crossSection.y = lerp(crossSection.y,local.y,grip)-54*wrist*sin(angle);
+    float2 xy = float2(AxisSin*axial+WallCos*crossSection.x,crossSection.y);
+    float away = KeyPose.y;
+    float2 pos = Socket+.275*xy+float2(41,-9)*away+float2(110,358)*KeyPose.z;
+    pos += shadow*float2(-.017,.032)*max(0,axial+155*away);
+    float2 clipXY = (pos-Camera.xy)/Camera.z/SkySize;
+    float depth = .75-.00034*(WallCos*axial-AxisSin*crossSection.x);
+    o.Position = mul(float4((clipXY+.5)*float2(960,540),depth,1),MatrixTransform);
+    o.UV = i.UV;
+    o.Surface = float2(axial,grip);
+    return o;
+}
+KeyOut KeyVS(CardIn i) { return ProjectKey(i,0); }
+KeyOut ShadowVS(CardIn i) { return ProjectKey(i,1); }
+float4 ShadowPS(KeyOut i) : COLOR0
+{
+    float a = tex2D(KeyHand,i.UV).a*smoothstep(0,4,i.Surface.x);
+    return float4(0,0,0,a*.48*exp(-max(0,i.Surface.x)*.0024));
+}
+float4 KeyPS(KeyOut i) : COLOR0
+{
+    float4 art = tex2D(KeyHand,i.UV);
+    clip(min(art.a-.015,i.Surface.x+8*saturate(1-abs(i.UV.y*941-435)/28)));
+    float2 q = i.UV*SkySize-float2(0,435);
+    float shine = exp(-abs(q.y+19-34*LockTime.x)*.14)*(1-smoothstep(528,648,q.x));
+    float edge = exp(-abs(q.x+.39*q.y-1120+494*LockTime.x)*.018);
+    art.rgb *= float3(.75,.84,1)+float3(.62,.50,.33)*(shine+edge*(1-.65*i.Surface.y));
+    art.rgb *= .25+.75*smoothstep(-6,41,i.Surface.x);
+    return art;
+}
+
+float3 Sanctuary(float2 screen)
+{
+    // 달 위 여백을 남긴 채 다리를 따라 전진한다. 물결과 안개는 절벽 바깥으로 한정한다.
+    float push = smoothstep(2.55,7.65,LockTime.z);
+    float2 uv = (screen-.5) * (.996-.092*push) + float2(.5,.418-.038*push);
+    float3 c = tex2D(Beyond,uv).rgb;
+    float forest = max(smoothstep(.803,.823,uv.x),1-smoothstep(.01,.37,uv.x+.69*(.85-uv.y)));
+    forest *= smoothstep(.18,.32,uv.y);
+    float moon = Pool(uv,float2(.795,.089),.20);
+    float veil = tex2D(Clouds,uv*.74+float2(.23-.024*LockTime.z,.13)).g;
+    float reflection = smoothstep(.812,.841,uv.x)*smoothstep(.26,.59,c.g)*smoothstep(.26,.35,uv.y);
+    float ripple = sin(uv.y*588+Time*3+8*Fog(uv));
+    c *= .80+.13*LockTime.w+.15*reflection*ripple;
+    c = lerp(c,float3(.49,.68,.83),.31*forest*Haze(uv));
+    c += float3(.32,.48,.61)*moon*(.39-veil*.61);
+    c += Candle(uv,float2(852,486),27)+Candle(uv,float2(718,620),14)+Candle(uv,float2(943,620),14);
+    c += Candle(uv,float2(255,356),13)+Candle(uv,float2(388,356),13);
+    return c;
+}
+
+float Arch(float x)
+{
+    return 40+.29*x+.00060*x*x+96*pow(saturate(x/384),9);
+}
+
+float4 PassagePS(QuadOut i) : COLOR0
+{
+    float2 p = (i.UV-.5)*SkySize*Camera.z+Camera.xy;
+    p.x = Socket.x+(p.x-Socket.x)/lerp(WallCos,1,KeyPose.w);
+    float2 uv = p/SkySize;
+    float x = p.x-834, u = abs(x);
+    float aperture = (1-smoothstep(382,385,u)) * smoothstep(-1,2,p.y-Arch(u)) * (1-smoothstep(816,819,p.y));
+    float3 frame = tex2D(Paper,uv).rgb;
+    // 양쪽 경첩에서 문 끝까지 384px. 경첩에서 멀수록 문 안쪽으로 더 깊이 들어간다.
+    // 화면의 광선과 돌아간 문짝이 만나는 점을 구해 원래 나뭇결과 철물을 읽는다.
+    float open = LockTime.w;
+    float angle = open*1.78;
+    float gap = 384-384*cos(angle)/(1+384*sin(angle)/1080);
+    float dist = (384-u)/max(.03,cos(angle)+u*sin(angle)/1080);
+    float depth = dist*sin(angle);
+    float2 door = float2(834+sign(x)*(384-dist),455+(p.y-455)*(1+depth/1080));
+    float leaf = (1-smoothstep(383,385,dist)) * smoothstep(-1,2,door.y-Arch(abs(door.x-834))) * (1-smoothstep(816,819,door.y));
+    leaf = lerp(1,leaf,smoothstep(0,.014,open));
+    // 장식판과 나사는 고정한다. 열쇠 구멍의 중심을 축으로 안쪽 실린더만 돌아간다.
+    float2 delta = door-Socket;
+    float ring = 1-smoothstep(40,41,length(delta));
+    float2 latch = Rotate(delta,-LockTime.x);
+    float3 wood = tex2D(Paper,door/SkySize).rgb;
+    float3 cylinder = tex2D(Paper,(Socket+latch)/SkySize).rgb;
+    wood = lerp(wood,cylinder,ring);
+    float glint = exp(-abs(latch.y+.42*latch.x-23)*.17)*ring;
+    wood *= float3(.87,.92,1.03) + float3(.53,.33,.11)*glint + .27*abs(LockTime.y)*ring;
+    wood *= 1-.45*open;
+    float edge = exp(-abs(384-dist)*.12)*smoothstep(0,.03,open);
+    wood += float3(.46,.72,1)*edge;
+    // 열리는 문짝 아래에는 문턱의 돌이 이어진다.
+    float3 sill = tex2D(Paper,float2(uv.x,(828+abs(817-p.y)*.42)/941)).rgb;
+    float floorMask = smoothstep(721,813,p.y)*smoothstep(gap,gap+65,u);
+    float3 through = lerp(lerp(Sanctuary(i.UV),sill,floorMask),wood,leaf);
+    float3 c = lerp(frame,through,aperture);
+    float candle = Pool(uv,float2(.217,.812),.24)+Pool(uv,float2(.779,.812),.24);
+    c *= .88+float3(.42,.23,.07)*Flame(Time)*candle;
+    c += Candle(uv,float2(354,769),21)+Candle(uv,float2(1312,768),21);
+    c += float3(.26,.35,.49)*Fog(uv)*smoothstep(533,693,u)*(1-smoothstep(.54,.85,uv.y));
+    // 문틈으로 새어 나온 빛이 문턱을 따라 넓어지고 계단에 번진다.
+    float spill = exp(-max(0,u-gap)*.013)*smoothstep(0,.19,open);
+    float ray = exp(-u*.014)*exp(-abs(LockTime.z-.86)*2.4);
+    float haze = smoothstep(720,884,p.y)*spill*(.28+Fog(uv)*.52);
+    c += float3(.39,.62,.98)*(.49*ray+haze+.12*spill*(1-smoothstep(2,5,LockTime.z)));
+    float feet = Pool(uv,float2(.447,.910),.056)+Pool(uv,float2(.568,.943),.043);
+    c *= 1-.82*saturate(feet)*smoothstep(720,823,p.y);
+    return float4(c,1);
+}
+
+texture PushLayer;
+PAINT(Gloves, PushLayer)
+float2 PushPose;
+
+// PassagePS에서 나뭇결을 찾는 식의 정방향 투영. 손바닥은 문에 붙고 팔꿈치는 몸 쪽에 남는다.
+CardOut PressDoor(CardIn i, float shadow)
+{
+    CardOut o;
+    float2 q = i.UV*SkySize;
+    float right = step(.5,i.UV.x);
+    float side = 2*right-1;
+    float reach = lerp(PushPose.x,PushPose.y,right);
+    float wrist = smoothstep(414+right*59,930,q.y);
+    float2 palm = lerp(float2(438,294),float2(1242,354),right);
+    float2 contact = (q-palm)*.30+float2(side*136,495+right*16);
+    float free = 1-reach;
+    contact += float2(side*54,331)*free+shadow*float2(-4,6)*(1+free*6);
+    float hinge = 384-side*contact.x;
+    float angle = LockTime.w*1.78;
+    float depth = hinge*sin(angle);
+    float2 leaf = float2(side*(384-hinge*cos(angle)),contact.y-455)/(1+depth/1080);
+    float2 elbow = float2(side*248,contact.y-388);
+    float2 p = float2(834,455)+lerp(leaf,elbow,wrist);
+    float2 screen = .5+(p-Camera.xy)/Camera.z/SkySize;
+    o.Position = mul(float4(screen*float2(960,540),0,1),MatrixTransform);
+    o.UV = i.UV;
+    o.Wind = (1-free)*(1-.70*wrist);
+    return o;
+}
+CardOut PushVS(CardIn i) { return PressDoor(i,0); }
+CardOut PushShadowVS(CardIn i) { return PressDoor(i,1); }
+float4 PushShadowPS(CardOut i) : COLOR0
+{
+    return float4(0,0,0,.69*i.Wind*tex2D(Gloves,i.UV).a);
+}
+float4 PushPS(CardOut i) : COLOR0
+{
+    float4 c = tex2D(Gloves,i.UV);
+    float rim = max(0,c.a-tex2D(Gloves,i.UV+float2(.004*sign(.5-i.UV.x),-.003)).a);
+    float light = smoothstep(0,.28,LockTime.w);
+    c.rgb *= float3(.65,.72,.91)*(1-.32*light);
+    c.rgb += light*float3(.49,.74,1.0)*rim;
+    return c;
+}
+
+float3 Thrust; // 힘, 손을 뗀 정도, 카메라 전진
+float3 Shoulders, LeftWrist, RightWrist, LeftElbow, RightElbow;
+
+CardOut HeaveVS(CardIn i)
+{
+    CardOut o;
+    float2 q = i.UV*float2(1024,1536);
+    float side = sign(q.x-512);
+    float right = step(512,q.x);
+    float effort = Thrust.x, rest = Thrust.y, travel = Thrust.z;
+    float2 bind = (q-float2(512,280))*.269+float2(0,55);
+    // 발끝에서 어깨까지 체중을 싣는다. 무릎은 따로 굽히고 허리띠보다 위는 상체를 따라간다.
+    float trunk = 1-smoothstep(490,1360,q.y);
+    float knee = smoothstep(720,1060,q.y)*(1-smoothstep(1060,1350,q.y));
+    float3 p = float3(bind,-95-34*right);
+    p += trunk*(Shoulders-float3(0,78,p.z));
+    p.x += side*effort*knee*8;
+    p.z += (16+17*effort)*knee;
+    float hood = (1-smoothstep(264,365,q.y))*(1-smoothstep(90,170,abs(q.x-512)));
+    p.y += hood*(12*effort-6*rest);
+    p.z += 13*hood*effort;
+
+    // 손은 문에 고정하고 손목과 어깨 사이만 팔꿈치 방향으로 접는다.
+    float3 wrist = lerp(LeftWrist,RightWrist,right);
+    float3 elbow = lerp(LeftElbow,RightElbow,right);
+    // 손바닥은 문을 따라 돌아가다가 놓는 순간 손끝부터 앞으로 숙인다.
+    float yaw = min(.434,1.78*LockTime.w)*(1-rest);
+    float2 palm = bind-float2(side*105,55);
+    float pitch = 1.30*rest;
+    float3 forearm = wrist+float3(palm.x*cos(yaw),palm.y*cos(pitch),-side*palm.x*sin(yaw)-palm.y*sin(pitch));
+    float3 joint = elbow+float3(bind-float2(side*101,89),0);
+    float arm = smoothstep(188,332,abs(q.x-512))*(1-smoothstep(445,530,q.y));
+    float hand = (1-smoothstep(271,402,q.y))*smoothstep(208,296,abs(q.x-512));
+    p = lerp(p,lerp(joint,forearm,hand),arm);
+
+    // 왼쪽 어깨에 매인 망토의 늘어진 깃에만 문틈의 바람이 닿는다.
+    float tail = smoothstep(393,860,q.y)*(1-smoothstep(935,1140,q.y));
+    tail *= 1-smoothstep(360,610,q.x+.21*(q.y-600));
+    float gust = smoothstep(.07,.37,LockTime.w);
+    float wave = sin(7*Time-q.y*.008)+.33*sin(12*Time+q.x*.019-q.y*.014);
+    float flutter = tail*gust*(.64+.26*wave);
+    p += float3(-19,-10,-24)*flutter;
+
+    // 가까운 주인공을 먼저 통과한다. 장갑을 짚은 동안 문짝과 같은 초점거리로 투영한다.
+    float2 projected = float2(834,455)+p.xy/(1+p.z/1080);
+    float2 screen = .5+(projected-Camera.xy)/(Camera.z*SkySize*(1-.89*travel));
+    o.Position = mul(float4(screen*float2(960,540),0,1),MatrixTransform);
+    o.UV = i.UV;
+    o.Wind = flutter;
+    return o;
+}
+
+float4 HeavePS(CardOut i) : COLOR0
+{
+    float4 c = tex2D(Coat,i.UV);
+    float rim = max(0,c.a-tex2D(Coat,i.UV+float2(.003*sign(.5-i.UV.x),-.002)).a);
+    float light = smoothstep(.04,.41,LockTime.w);
+    c.rgb *= float3(.58,.66,.81)*(.85-.34*light+.17*i.Wind);
+    c.rgb += float3(.46,.71,1)*rim*(.24+.65*light);
+    return c;
+}
+
 float4 SpeckPS(QuadOut i) : COLOR0
 {
     float2 p = 2*i.UV-1;
@@ -438,5 +787,13 @@ TECH(Clearing,QuadVS,ClearingPS)
 TECH(Road,QuadVS,RoadPS)
 TECH(Front,ClothVS,FrontPS)
 TECH(Away,ClothVS,AwayPS)
+TECH(Relic,QuadVS,RelicPS)
+TECH(Approach,QuadVS,ApproachPS)
+TECH(Passage,QuadVS,PassagePS)
+TECH(PushShadow,PushShadowVS,PushShadowPS)
+TECH(Push,PushVS,PushPS)
+TECH(KeyShadow,ShadowVS,ShadowPS)
+TECH(KeyTurn,KeyVS,KeyPS)
+TECH(Heave,HeaveVS,HeavePS)
 TECH(Speck,QuadVS,SpeckPS)
 TECH(Print,QuadVS,PrintPS)

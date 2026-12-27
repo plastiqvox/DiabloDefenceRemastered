@@ -1,12 +1,11 @@
-"""섬: 별무덤, 판과 판 사이에 돌아오는 자리(story.md 5절).
+"""절벽 위 제사장. 판과 판 사이에 돌아오는 자리(story.md 5절).
 
 blender -b --factory-startup --python-exit-code 1 -P tools/Room3D/island.py -- <CC0 자산 폴더>
 
-무너진 둥근 성소 하나가 은하수 위에 떠 있다. 가운데 낮은 뜰에 어둠 제단이 있고, 계단 셋을 올라선 본바닥에는 주민들이 머문다
-(서쪽 모르그의 좌판, 북서쪽 화로, 북쪽 벽감의 작업대, 동쪽 넋의 돌의자, 남동쪽 쓰러진 기둥). 벽을 따라 나선 계단이 남서쪽에서 시계 방향으로 오르고,
-층참 넷에 챕터 1~4의 비석이 셋씩 서 있다. 계단은 동쪽 둥근 탑 위에서 끝나고 거기 신부의 문이 있다. 남쪽은 끊긴 다리다.
-카메라는 늘 남쪽 위에서 보므로 앞쪽 절벽과 남쪽을 보는 벽, 윗면만 공들인다.
-은하수는 여기에 없다(stars.py 가 그림을, HdrScene.fx 의 StarDisplay 가 화면을 맡는다).
+낮은 뜰의 어둠 제단을 동심 계단이 감싼다. 서쪽에 묘지 입구, 북서쪽에 화로, 북쪽 벽감에 작업대가 있다.
+벽을 따라 나선 계단이 남서쪽에서 시계 방향으로 오르고 층참 넷에 챕터 1~4의 비석이 셋씩 서 있다.
+계단 끝 동쪽 둥근 탑에는 신부의 문이 있다. 남쪽은 끊긴 다리다.
+카메라는 남쪽 위에서 내려다본다. 절벽 아래의 숲과 호수는 HdrScene.fx의 ValleyDisplay가 그린다.
 """
 import math
 import os
@@ -86,12 +85,9 @@ S.mat('wild_scratch', color=(0.42, 0.355, 0.295), rough=0.85)
 mat('wild_canvas', own('burial_shroud'), color=(0.36, 0.255, 0.225), sat=0.62, rough=0.85)
 mat('wild_wax', own('candle_wax'), color=(0.92, 0.84, 0.72), sat=0.6, rough=0.5)
 mat('wild_clay', smooth_rock, color=(0.62, 0.47, 0.39), sat=0.8, rough=0.55)
-S.mat('wild_glass', color=(0.05, 0.065, 0.06), rough=0.16)
 mat('wild_lantern', tex('wooden_lantern_01', 'wooden_lantern_01'), color=(0.80, 0.74, 0.70), sat=0.8, rough=0.5)
 S.mat('glow_name', color=(2.7, 0.88, 0.15))          # 열린 비석의 글자 틈(납골당 호박빛)
 S.mat('glow_altar', color=(0.20, 0.23, 0.44))        # 제단 틈
-S.mat('glow_red', color=(0.95, 0.10, 0.06))          # 좌판의 물약
-S.mat('glow_blue', color=(0.10, 0.26, 0.95))
 S.mat('glow_ember', color=(3.0, 0.58, 0.07))         # 화로의 숯
 bark = tex('bark_willow_02')
 mat('wild_trunk', bark, color=(0.50, 0.49, 0.50), sat=0.45, rough=0.72)
@@ -288,7 +284,7 @@ def top():
 
 
 def under():
-    """가장자리에서 아래로 좁아지는 바위 뿌리. 층진 결이 옆으로 흐른다."""
+    """가장자리에서 안개 아래까지 이어지는 절벽. 층진 결이 옆으로 흐른다."""
     v, f, luv = [], [], []
     rows = 84
     for j in range(rows + 1):
@@ -296,11 +292,11 @@ def under():
         for i in range(ANG):
             a = math.tau * i / ANG
             ca, sa = math.cos(a), math.sin(a)
-            deep = 13.5 + 2.6 * noise.noise(Vector((ca * 1.6, sa * 1.6, 9))) + 1.8 * noise.noise(Vector((ca * 4, sa * 4, 3)))
+            deep = 28.0 + 2.6 * noise.noise(Vector((ca * 1.6, sa * 1.6, 9))) + 1.8 * noise.noise(Vector((ca * 4, sa * 4, 3)))
             r = rim(a)
             z = -deep * t
             # 위쪽은 곧거나 조금 불룩하다. 처음부터 좁아지면 앞면이 모두 아래를 보아 달빛이 닿지 않는다
-            body = 1 + 0.040 * math.sin(math.pi * min(1, t / 0.36)) - 0.84 * max(0.0, (t - 0.20) / 0.80) ** 1.35
+            body = 1 + 0.040 * math.sin(math.pi * min(1, t / 0.36)) - 0.07 * t
             p = Vector((ca * r * body, sa * r * body, z))
             k = smooth(0.0, 0.08, t)
             rock = 0.95 * noise.noise(Vector((p.x * 0.36, p.y * 0.36, z * 0.50))) + 0.46 * noise.noise(Vector((p.x * 1.0, p.y * 1.0, z * 2.0)))
@@ -452,11 +448,6 @@ def bridge():
                 place(R.choice(('wild_stone', 'wild_slab_old')), cuboid(0.30, d - 0.03, h), (side * 1.76, y - d / 2, LOW - 0.05), (R.uniform(-0.03, 0.03), R.uniform(-0.04, 0.04), R.uniform(-0.05, 0.05)))
             S.block(side * 1.84, y - d / 2, 0.20)
             y -= d
-    # 끝에서 떨어져 나가 떠 있는 디딤돌
-    for x, y, z, s in ((0.30, -19.1, 0.55, 1.15), (-0.55, -20.9, 0.05, 0.95), (0.65, -22.6, -0.35, 0.8), (-0.2, -24.5, -1.0, 0.62), (1.9, -19.6, -0.7, 0.5), (-2.1, -18.6, -0.2, 0.55)):
-        for _ in range(4 if s > 0.7 else 1):
-            w = R.uniform(0.5, 0.8) * s
-            place(R.choice(('wild_stone', 'wild_slab_old')), cuboid(w, w * R.uniform(0.7, 1.0), 0.34 * s), (x + R.uniform(-0.42, 0.42) * s, y + R.uniform(-0.40, 0.40) * s, z + R.uniform(-0.10, 0.04)), (R.uniform(-0.16, 0.16), R.uniform(-0.16, 0.16), R.uniform(-0.5, 0.5)))
 
 
 bridge()
@@ -813,7 +804,7 @@ for s, nxt in zip(posts, posts[1:] + [None]):
 for s in np.arange(0.5, 11.0, 1.4):
     S.block(*on(float(s), R_IN + 0.12), 0.34)
 
-# 바깥 난간벽: 낮게 허물어져 은하수가 보인다
+# 바깥 난간벽: 낮게 허물어져 호수가 보인다
 for row in range(4):
     s = 0.0
     while s < LAST - 10:
@@ -957,6 +948,27 @@ for k in (-0.07, 0.08):
     candle(x + k, y, 3.0, h=0.2 + k)
 S.lamps.append({'at': (*ring_at(-1.92, TR + 0.35), 3.5), 'radius': 120, 'color': [255, 160, 80], 'power': 0.6, 'flicker': 0.2})
 
+def arch_stones(items, inner, outer):
+    # 기둥 돌과 홍예석
+    for side in (-1, 1):
+        z = -0.1
+        while z < 1.72:
+            h = min(R.uniform(0.30, 0.44), 1.80 - z)
+            o = worn(wild.prism([(-0.19, -0.30), (0.19, -0.30), (0.19, 0.26), (-0.19, 0.26)], 0, h - 0.012), 0.04, 0.008, 4, 0.14, 700)
+            wild.move(o, (side * 0.95 + R.uniform(-0.012, 0.012), R.uniform(-0.015, 0.015), z), (0, 0, R.uniform(-0.03, 0.03)))
+            items.append(('wild_stone', o))
+            z += h
+    n = len(inner)
+    arch = list(range(2, n))
+    for a, b in zip(arch, arch[1:]):
+        if a % 2:
+            continue
+        b2 = min(b + 1, n - 1)
+        pts = [inner[a], inner[b], inner[b2], outer[b2], outer[b], outer[a]]
+        o = worn(upright(wild.prism(pts[::-1], -0.26, 0.30)), 0.04, 0.008, 4, 0.14, 800)
+        items.append(('wild_vault', o))   # 홍예가 높이 지도에 들어가면 문짝이 통째로 그늘에 묻힌다
+
+
 # ── 신부의 문(탑 위) ──────────────────────────────────────────────
 
 
@@ -985,24 +997,7 @@ def bride_door(x, y, base, turn):
         t = wild.Tubes()
         t.tube([(side * 0.15 + 0.085 * math.sin(math.tau * k / 14), -0.075 - 0.02 * (1 - math.cos(math.tau * k / 14)) / 2, 1.02 + 0.085 * math.cos(math.tau * k / 14)) for k in range(15)], [0.014] * 15, 6, cap=False)
         items.append(('wild_iron', t.obj('pull')))
-    # 기둥 돌과 홍예석
-    for side in (-1, 1):
-        z = -0.1
-        while z < 1.72:
-            h = min(R.uniform(0.30, 0.44), 1.80 - z)
-            o = worn(wild.prism([(-0.19, -0.30), (0.19, -0.30), (0.19, 0.26), (-0.19, 0.26)], 0, h - 0.012), 0.04, 0.008, 4, 0.14, 700)
-            wild.move(o, (side * 0.95 + R.uniform(-0.012, 0.012), R.uniform(-0.015, 0.015), z), (0, 0, R.uniform(-0.03, 0.03)))
-            items.append(('wild_stone', o))
-            z += h
-    n = len(inner)
-    arch = list(range(2, n))
-    for a, b in zip(arch, arch[1:]):
-        if a % 2:
-            continue
-        b2 = min(b + 1, n - 1)
-        pts = [inner[a], inner[b], inner[b2], outer[b2], outer[b], outer[a]]
-        o = worn(upright(wild.prism(pts[::-1], -0.26, 0.30)), 0.04, 0.008, 4, 0.14, 800)
-        items.append(('wild_vault', o))   # 홍예가 높이 지도에 들어가면 문짝이 통째로 그늘에 묻힌다
+    arch_stones(items, inner, outer)
     # 문턱
     for k, (w, d, zt) in enumerate(((2.7, 1.25, 0.05), (2.3, 0.75, 0.14))):
         items.append(('wild_slab', worn(wild.prism([(-w / 2, -d), (w / 2, -d), (w / 2, 0.35), (-w / 2, 0.35)], -0.2, zt), 0.05, 0.010, 3, 0.14, 1500)))
@@ -1015,11 +1010,6 @@ DOOR = (15.15, 0.95)
 bride_door(*DOOR, TOP + 0.02, -0.52)
 for u, v, n in ((-1.35, -0.75, 5), (1.30, -0.80, 4), (-1.05, -1.25, 2)):
     cluster(DOOR[0] + math.cos(-0.52) * u - math.sin(-0.52) * v, DOOR[1] + math.sin(-0.52) * u + math.cos(-0.52) * v, TOP + 0.01, n, 0.20, 0.75)
-# 탑 너머로 떠올라 간 계단 조각
-for x, y, z, s in ((18.2, 1.0, 5.75, 0.95), (19.5, 1.9, 6.25, 0.78), (20.6, 3.0, 6.8, 0.6), (21.4, 4.3, 7.4, 0.42)):
-    for _ in range(4 if s > 0.7 else 2):
-        w = R.uniform(0.6, 0.9) * s
-        place(masonry(), cuboid(w, w * R.uniform(0.7, 1.0), 0.30 * s, seg=2), (x + R.uniform(-0.40, 0.40) * s, y + R.uniform(-0.40, 0.40) * s, z + R.uniform(-0.08, 0.04)), (R.uniform(-0.12, 0.12), R.uniform(-0.12, 0.12), R.uniform(-0.5, 0.5)))
 
 # ── 옹벽의 벽감 ───────────────────────────────────────────────────
 
@@ -1264,97 +1254,43 @@ S.add('wild_canvas', wild.move(drape(0.62, 0.95, 3.0, 1.0, 0.465), (-7.18, 6.18,
 x, y, _ = KEEPER(-0.35, -0.72, 0)
 sit(chair(), x, y, 2.75, 0.0)
 
-# ── 모르그의 좌판(서쪽) ───────────────────────────────────────────
+# ── 서쪽 묘지 입구 ───────────────────────────────────────────────
 
 
-def stall(x, y, turn):
+def cemetery(x, y, turn):
     items = []
-    # 관 널로 짠 긴 상
-    for k in range(4):
-        o = wild.board([(-1.02 + R.uniform(-0.03, 0.03), -0.37 + 0.185 * k + 0.004), (1.02 + R.uniform(-0.03, 0.03), -0.37 + 0.185 * k + 0.004), (1.02, -0.37 + 0.185 * (k + 1) - 0.004), (-1.02, -0.37 + 0.185 * (k + 1) - 0.004)], 0.80, 0.85 + R.uniform(-0.006, 0.006), R, grain=0)
-        items.append(('wild_wood', o))
-    for sx in (-0.88, 0.88):
-        for sy in (-0.28, 0.28):
-            items.append(('wild_wood', wild.board([(sx - 0.05, sy - 0.05), (sx + 0.05, sy - 0.05), (sx + 0.05, sy + 0.05), (sx - 0.05, sy + 0.05)], -0.08, 0.80, R, grain=2)))
-        items.append(('wild_wood', wild.board([(sx - 0.035, -0.28), (sx + 0.035, -0.28), (sx + 0.035, 0.28), (sx - 0.035, 0.28)], 0.62, 0.72, R)))
-    # 앞으로 늘어진 천
-    v, f, uv, luv = [], [], [], []
-    nx, nz = 26, 9
-    for j in range(nz + 1):
-        for i in range(nx + 1):
-            u, t = i / nx, j / nz
-            fold = 0.022 * math.sin(u * 34 + 1.3 * math.sin(u * 7)) * t
-            v.append((-0.82 + 1.5 * u, -0.385 - 0.012 - fold - 0.03 * t, 0.862 - 0.50 * t * (1 + 0.22 * noise.noise(Vector((u * 7, 0, 3))))))
-            uv.append((u * 1.6, t * 0.6))
-    for j in range(nz):
-        for i in range(nx):
-            q = (j * (nx + 1) + i, (j + 1) * (nx + 1) + i, (j + 1) * (nx + 1) + i + 1, j * (nx + 1) + i + 1)
-            f.append(q)
-            luv += [uv[k] for k in q]
-    items.append(('wild_canvas', wild.mesh_obj('drape', v, f, luv)))
-    # 뒤에 세운 장대 둘과 앞으로 기운 찢어진 차양
-    poles = ((-1.18, 0.52, 2.35), (1.16, 0.55, 2.28), (-1.22, -0.62, 1.86), (1.20, -0.60, 1.78))
-    t = wild.Tubes()
-    for px, py, h in poles:
-        t.tube([(px, py, -0.1), (px + 0.02, py, h * 0.5), (px, py + 0.01, h + 0.08)], [0.040, 0.036, 0.030], 7, vscale=0.8, rough=0.2, seed=px)
-    items.append(('wild_root', t.obj('poles')))
-    v, f, uv, luv = [], [], [], []
-    n = 22
-    for j in range(n + 1):
-        for i in range(n + 1):
-            u, w = i / n, j / n
-            back, front = poles[0][2] * (1 - u) + poles[1][2] * u, poles[2][2] * (1 - u) + poles[3][2] * u
-            z = back * (1 - w) + front * w - 0.20 * math.sin(math.pi * u) * (0.5 + 0.5 * w) - 0.07 * math.sin(math.pi * w)
-            z += 0.022 * noise.noise(Vector((u * 6, w * 6, 1)))
-            hang = max(0, w - 0.90) * 10
-            z -= hang * (0.12 + 0.10 * abs(math.sin(u * 19)))
-            v.append((-1.24 + 2.46 * u, 0.56 - 1.20 * min(w, 0.94), z))
-            uv.append((u * 1.6, w * 0.9))
-    for j in range(n):
-        for i in range(n):
-            q = (j * (n + 1) + i, (j + 1) * (n + 1) + i, (j + 1) * (n + 1) + i + 1, j * (n + 1) + i + 1)
-            if noise.noise(Vector((i * 0.31, j * 0.31, 8))) > 0.46:
-                continue        # 해진 구멍
-            f.append(q)
-            luv += [uv[k] for k in q]
-    items.append(('wild_canvas', wild.mesh_obj('awning', v, f, luv)))
-    # 물약
-    for k in range(9):
-        bx, by = -0.80 + 0.19 * k + R.uniform(-0.04, 0.04), R.uniform(-0.20, 0.12)
-        s = R.uniform(0.85, 1.25)
-        round_ = k % 3 != 1
-        prof = [(0.055, 0), (0.078, 0.03), (0.080, 0.08), (0.055, 0.125), (0.024, 0.15), (0.022, 0.20), (0.030, 0.205), (0.028, 0.22)] if round_ else [(0.050, 0), (0.054, 0.02), (0.054, 0.15), (0.030, 0.18), (0.020, 0.20), (0.020, 0.25), (0.027, 0.26)]
-        o = lathe(prof, 12)
-        wild.move(o, (bx, by, 0.855), (0, 0, 0), s)
-        items.append(('wild_glass', o))
-        fill = prof[1:4] if round_ else prof[1:3]
-        g = lathe([(r * 1.02, z) for r, z in fill], 12)
-        g.data.uv_layers['uv'].data.foreach_set('uv', np.repeat(np.array([[R.uniform(0.05, 0.12), 0]], dtype=np.float32), len(g.data.loops), 0).ravel())
-        wild.move(g, (bx, by, 0.855), (0, 0, 0), s)
-        items.append(('glow_red' if k % 4 != 2 else 'glow_blue', g))
-    # 부장품을 담은 항아리와 궤짝
-    for ux, uy, s in ((-1.50, -0.15, 1.0), (-1.62, 0.42, 1.25), (1.52, 0.30, 1.1), (0.35, 0.62, 1.15)):
-        o = lathe([(0.10, 0), (0.17, 0.06), (0.215, 0.20), (0.19, 0.33), (0.11, 0.41), (0.10, 0.45), (0.13, 0.48), (0.10, 0.475), (0.05, 0.40)], 16)
-        wild.move(o, (ux, uy, -0.06), (R.uniform(-0.06, 0.06), R.uniform(-0.06, 0.06), 0), s)
-        items.append(('wild_clay', o))
-    for ux, uy, w, d, h in ((1.60, -0.28, 0.55, 0.42, 0.36), (-0.55, 0.72, 0.70, 0.46, 0.42)):
-        for k in range(3):
-            items.append(('wild_wood', wild.board([(ux - w / 2, uy - d / 2), (ux + w / 2, uy - d / 2), (ux + w / 2, uy + d / 2), (ux - w / 2, uy + d / 2)], -0.05 + h * k / 3 + 0.004, -0.05 + h * (k + 1) / 3 - 0.004, R, grain=0)))
-    for o in wild.scan(MODEL, 'wooden_lantern_01', 2600):
-        items.append(('wild_lantern', wild.instance(o, (0.86, -0.02, 0.855), (0, 0, 0.4), 0.62)))
-    group(items, (x, y, height(x, y)), turn)
+    arch_stones(items, gothic(1.56, 1.75, 1.15, 12), gothic(2.20, 1.75, 1.56, 12))
     c, s = math.cos(turn), math.sin(turn)
-    put = lambda ux, uy: (x + c * ux - s * uy, y + s * ux + c * uy)
-    S.candles.append((*put(0.86, -0.02), LOW + 0.855 + 0.14))
-    S.lamps.append({'at': (*put(0.70, -0.30), LOW + 1.05), 'radius': 200, 'color': [255, 172, 96], 'power': 0.95, 'flicker': 0.16})
-    for ux in (-1.5, -1.05, -0.6, -0.2, 0.2, 0.6, 1.05, 1.5):
-        for uy in (-0.15, 0.35):
-            S.block(*put(ux, uy), 0.36)
+    point = lambda u, v: (x + c * u - s * v, y + s * u + c * v)
+    for side in (-1, 1):
+        # 양쪽 철문이 묘지 안쪽으로 열려 있다. 중앙 통로는 비워 둔다.
+        bar = wild.Tubes()
+        edge = lambda t, z: (side * (0.78 - 0.24 * t), 0.70 * t, z)
+        for k in range(6):
+            t = k / 5
+            h = 1.55 + t * 0.38
+            bar.tube([edge(t, z) for z in (0.04, h, h + 0.06, h + 0.19)], [0.021, 0.021, 0.055, 0.002], 6)
+        for z in (0.20, 0.44, 1.32):
+            bar.tube([edge(0, z), edge(1, z)], [0.033, 0.033], 6)
+        items.append(('wild_iron', bar.obj('gate')))
+        # 문기둥 바깥 면을 막아 열린 철문 사이로 바닥 두 칸을 잇는다.
+        S.block(*point(side * 1.14, 0), 0.34)
+        items.append(('wild_stone', wild.move(cuboid(0.36, 0.36, 0.91), (side * 0.96, -0.44, -0.07))))
+        lantern(items, (side * 0.96, -0.44, 0.84))
+        lamp = (*point(side * 0.96, -0.44), LOW + 0.98)
+        S.candles.append(lamp)
+        S.lamps.append({'at': lamp, 'radius': 125, 'color': [255, 170, 89], 'power': 0.66, 'flicker': 0.12})
+    group(items, (x, y, LOW), turn)
+    for u, v, h, lean in ((-1.31, 1.12, 0.77, -0.16), (1.36, 1.15, 1.05, 0.10), (-1.42, 2.08, 0.68, -0.08), (1.64, 2.24, 0.83, 0.16)):
+        gx, gy = point(u, v)
+        o = worn(upright(wild.prism(gothic(0.53, h, 0.22), -0.09, 0.09)), 0.04, 0.01, 3, 0.15, 900)
+        place('wild_slab_old', o, (gx, gy, LOW - 0.05), (0, lean, turn + lean))
+        S.block(gx, gy, 0.28)
 
 
-STALL = (-7.75, -1.0)
-stall(*STALL, 0.24)
-sit(chair(), -9.55, -2.35, 0.9, 0.0)
+# 문 중앙이 지도 (19, 29.5)에 오도록 두 줄의 경계와 맞춘다.
+CEMETERY = (-10.5 * math.sqrt(0.5), -1.5 * math.sqrt(0.5))
+cemetery(*CEMETERY, math.pi / 4)
 
 # ── 넋의 빈자리 넷(동쪽) ──────────────────────────────────────────
 
@@ -1490,34 +1426,6 @@ for s in (8, 34, 58, 112, 152, 190):
         place(masonry(), cuboid(w, w * R.uniform(0.6, 1), w * R.uniform(0.5, 0.8), seg=2), (x, y, LOW - 0.03), (R.uniform(-0.4, 0.4), R.uniform(-0.4, 0.4), R.uniform(0, 6)))
 
 
-def chunk(seed, size, flat=0.35):
-    """떠 있는 바윗덩이."""
-    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=5, radius=1)
-    o = bpy.context.object
-    for v in o.data.vertices:
-        p = v.co.copy()
-        q = p * 1.3 + Vector((seed * 7.1, 0, 0))
-        d = 1 + 0.42 * noise.noise(q) + 0.20 * noise.noise(q * 2.4) + 0.10 * abs(noise.noise(q * 5.0))
-        p = p * d
-        if p.z > flat:
-            p.z = flat + (p.z - flat) * 0.18
-        p.z *= 1.15 if p.z < 0 else 0.8
-        v.co = p * size
-    wild.decimate(o, 2600)
-    o.data.polygons.foreach_set('use_smooth', np.ones(len(o.data.polygons), dtype=bool))
-    o.data.uv_layers[0].name = 'uv'
-    wild.box_uv(o, 0.35, (seed * 0.37, seed * 0.11))
-    return o
-
-
-FLOAT = ((-17.2, -6.2, -1.4, 0.95), (-18.4, 1.0, -0.4, 0.65), (-17.0, 7.5, 0.3, 0.48), (17.4, -8.0, -1.8, 1.05), (19.2, -3.4, 0.6, 0.6), (17.6, 9.0, 1.0, 0.45), (-16.2, 12.4, 1.2, 0.55),
-         (-10.8, -14.6, -2.8, 0.9), (10.6, -14.9, -2.4, 1.15), (-6.4, -17.6, -4.0, 0.6), (19.6, -12.6, -4.2, 0.8), (-20.2, -11.0, -4.6, 0.9), (6.2, -18.4, -3.6, 0.46), (-20.4, -3.4, -3.0, 0.42), (14.2, 14.6, 0.8, 0.5))
-for k, (x, y, z, s) in enumerate(FLOAT):
-    o = chunk(k + 1, s)
-    place('wild_cliff', o, (x, y, z), (R.uniform(-0.2, 0.2), R.uniform(-0.2, 0.2), R.uniform(0, 6)))
-    for _ in range(5):
-        rock(x + R.uniform(-1.9, 1.9) * s, y + R.uniform(-1.6, 1.6) * s, z + R.uniform(-1.6, 0.9) * s, R.uniform(0.08, 0.30) * (0.6 + s))
-
 # 가장자리에서 늘어진 뿌리
 t = wild.Tubes()
 for k in range(84):
@@ -1569,7 +1477,7 @@ S.add('wild_blade', blades(2300))
 g = S.game
 moon = (g(*MOON[:2])[0] - S.c, g(*MOON[:2])[1] - S.c, MOON[2])
 sky = {'moon': [round(v, 4) for v in moon], 'moon_color': [1.78, 2.00, 2.46], 'fill': [0.158, 0.188, 0.262], 'under': [0.34, 0.44, 0.72],
-       'mask': f'own/r3d/{NAME}/moon.png', 'span': 23.5, 'air': 0, 'sink': 0.08, 'stars': True, 'top': 10.2}
+       'mask': f'own/r3d/{NAME}/moon.png', 'span': 23.5, 'air': 0, 'sink': 0.08, 'valley': f'own/r3d/{NAME}/moon_valley.png', 'top': 10.2}
 for part in S.parts.values():
     for o in part:
         bpy.context.scene.collection.objects.link(o)
@@ -1579,7 +1487,7 @@ wild.write_walk(S, OUT, stand)
 climb = [on(float(s), 12.55) for s in np.arange(-6.0, 204.0, 10.0)]
 walk = [(-1.2, -3.4), (-6.6, -5.2), (-10.0, -8.1)] + climb + [(13.6, -0.55)]
 seats = [('hearth_1', (-6.75, 5.95)), ('hearth_2', (-3.6, 7.6)), ('keeper', KEEPER(-0.35, -1.25, 0)[:2]), ('rest', (REST[0] - 0.4, REST[1] - 0.6))] + [(f'soul_{k + 1}', p) for k, p in enumerate(SOULS)]
-anchors = [(f'walk_{k + 1}', p) for k, p in enumerate(walk)] + [('npc_peddler', (-5.95, -1.55)), ('npc_peddler_to', (-3.0, -4.6))] + [('seat_' + k, p) for k, p in seats]
+anchors = [(f'walk_{k + 1}', p) for k, p in enumerate(walk)] + [('cemetery', CEMETERY)] + [('seat_' + k, p) for k, p in seats]
 anchors += [('altar', (0.0, -2.6)), ('door', (14.4, -0.35))] + [(f'stone_{k + 1}', (x + math.sin(t) * 1.0, y - math.cos(t) * 1.0)) for k, (x, y, t, z) in enumerate(STONES)]
 
 
@@ -1587,4 +1495,4 @@ def inside(x, y):
     return gap(x, y) > 0.55 or in_tower(x, y, -0.45) or (abs(x) < 1.55 and END + 0.5 < y < -10)
 
 
-wild.write_map(S, NAME, '섬: 별무덤(story.md 5절)', inside, START, 'north', anchors, f'own/r3d/{NAME}', stand)
+wild.write_map(S, NAME, '절벽 위 제사장(story.md 5절)', inside, START, 'north', anchors, f'own/r3d/{NAME}', stand)

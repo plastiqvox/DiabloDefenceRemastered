@@ -9,30 +9,34 @@ using static DiabloDefenceRemastered.Rendering.AwakeningFilm;
 
 namespace DiabloDefenceRemastered.Rendering;
 
-/// <summary>숲길의 여는 그림. 배경, 주인공, 날리는 잎을 따로 그린 뒤 한 번만 색과 화면비를 맞춘다.</summary>
-internal sealed class Cinema : IDisposable
+/// <summary>숲길의 관과 성문. 배경, 주인공, 날리는 잎을 따로 그린 뒤 한 번만 색과 화면비를 맞춘다.</summary>
+internal sealed partial class Cinema : IDisposable
 {
     private const int W = 960, H = 540;
     private const float GripBlend = .46f;
     private readonly TextureStore _art;
     private readonly Effect _fx;
-    private readonly VertexPositionTexture[] _cloth = Cloth();
+    private readonly bool _atGate;
+    private readonly VertexPositionTexture[] _grid = Grid();
     private readonly VertexPositionTexture[] _leaves = new VertexPositionTexture[9 * 12];
     private RenderTarget2D? _scene, _outgoing;
 
-    private Cinema(GraphicsDevice device, string root)
+    private Cinema(GraphicsDevice device, string root, bool atGate)
     {
+        _atGate = atGate;
         _fx = new Effect(device, File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Shaders", "Cinema.mgfxo")));
         _art = new TextureStore(device, root);
     }
 
-    internal static Cinema? TryLoad(GraphicsDevice device, string root, IAppLog log)
+    internal static Cinema? TryLoad(GraphicsDevice device, string root, IAppLog log, bool atGate)
     {
         Cinema? film = null;
         try
         {
-            film = new Cinema(device, root);
-            string[] layers = ["grain", "moon", "moon_clouds", "moon_trees", "grip", "climb", "heap",
+            film = new Cinema(device, root, atGate);
+            string[] layers = atGate
+                ? ["sentinel", "cage", "offering", "ironhand", "gate_path", "portal", "push_hands", "heave", "cliff_shrine", "moon_clouds"]
+                : ["grain", "moon", "moon_clouds", "moon_trees", "grip", "climb", "heap",
                 "grip_depth", "climb_depth", "heap_depth", "road_depth", "rising", "awakening", "staff", "distant_gate", "back"];
             foreach (var name in layers) film._art.Prefetch(PathOf(name));
             foreach (var name in layers)
@@ -59,14 +63,20 @@ internal sealed class Cinema : IDisposable
             _scene?.Dispose();
             _outgoing?.Dispose();
             _outgoing = null;
-            _scene = new RenderTarget2D(device, world.Width, world.Height);
+            _scene = new RenderTarget2D(device, world.Width, world.Height, false, SurfaceFormat.Color,
+                _atGate ? DepthFormat.Depth24 : DepthFormat.None);
         }
         _fx.Parameters["MatrixTransform"].SetValue(Matrix.CreateOrthographicOffCenter(0, W, H, 0, 0, -1));
         _fx.Parameters["Time"].SetValue(t);
+        _fx.Parameters["CloudLayer"].SetValue(Layer("moon_clouds"));
+        if (_atGate)
+        {
+            DrawGate(batch, world, t);
+            return;
+        }
         _fx.Parameters["Light"].SetValue(Light(t));
         _fx.Parameters["StageTime"].SetValue(new XnaVector4(t - Open, t - Grip, t - Summon, t - Lift));
         _fx.Parameters["CutTime"].SetValue(new XnaVector2(Ease(Climb, Rise, t), t - Gate));
-        _fx.Parameters["CloudLayer"].SetValue(Layer("moon_clouds"));
         float blend = Ease(cut, cut + (cut == Gate ? .65f : cut == Grip ? GripBlend : .32f), t);
         // 전환 중에도 양쪽의 구름과 안개는 같은 시계로 흐른다. 앞 장면의 카메라와 자세만 마지막에 고정한다.
         if (cut > 0 && blend < 1)
@@ -189,8 +199,8 @@ internal sealed class Cinema : IDisposable
         }
     }
 
-    // 어깨 아래로 늘어지는 깃은 꼭짓점마다 바람이 닿는 시각이 다르다. 머리, 장갑, 발은 고정한다.
-    private static VertexPositionTexture[] Cloth()
+    // 깃의 바람과 손목의 비틀림을 계산할 때 같은 격자의 꼭짓점을 각각 투영한다.
+    private static VertexPositionTexture[] Grid()
     {
         const int cols = 36, rows = 48;
         var mesh = new VertexPositionTexture[cols * rows * 6];
@@ -242,14 +252,19 @@ internal sealed class Cinema : IDisposable
             _ => new XnaVector4(head % 4 * 313.5f + 157, head / 4 * 313.5f + 290,
                 hand switch { 0 => 174, 1 => 485, 2 => 797, _ => 1110 }, hand < 0 ? -500 : 1093),
         });
-        _fx.CurrentTechnique = _fx.Techniques[rear ? "Away" : pose < 3 ? "Rising" : "Front"];
+        DrawGrid(device, rear ? "Away" : pose < 3 ? "Rising" : "Front");
+    }
+
+    private void DrawGrid(GraphicsDevice device, string technique, bool depth = false)
+    {
+        _fx.CurrentTechnique = _fx.Techniques[technique];
         device.BlendState = BlendState.AlphaBlend;
         device.RasterizerState = RasterizerState.CullNone;
-        device.DepthStencilState = DepthStencilState.None;
+        device.DepthStencilState = depth ? DepthStencilState.Default : DepthStencilState.None;
         foreach (var pass in _fx.CurrentTechnique.Passes)
         {
             pass.Apply();
-            device.DrawUserPrimitives(PrimitiveType.TriangleList, _cloth, 0, _cloth.Length / 3);
+            device.DrawUserPrimitives(PrimitiveType.TriangleList, _grid, 0, _grid.Length / 3);
         }
     }
 

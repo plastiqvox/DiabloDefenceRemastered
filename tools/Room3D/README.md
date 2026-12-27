@@ -187,17 +187,17 @@ BLENDER=<blender 실행 파일> sh tools/Room3D/build_rooms.sh <질감 폴더> [
 
 4시·7시 앞벽(`front`, 2026-11-29)은 `OwnAssets/r3d/tex/front_wall_stone/diff.png`가 있으면 그 전용 색상 질감을 먼저 쓴다. 박리·균열·거친 석재 입자가 앞벽의 작은 돌에서도 보이도록 만든 1254×1254 albedo다. 프롬프트·생성 출처·해시는 같은 폴더에 둔다. UV·높이·그림자는 그대로다(돌 쌓기·법선 빛은 2026-12-03 바뀜 — 위 앞 두 변 항목). 다른 재질의 `rock_surface`는 바꾸지 않으며, 파일이 없으면 앞벽도 메시의 기존 색상 질감으로 돌아간다. `texture_overrides=11`로 전용 색상 질감 하나가 추가로 읽힌 것을 확인한다(2026-12-03 앞 턱을 없앤 뒤로는 `stone_block_wall` 한 쌍을 안 읽어 9). 기존 17개 원판·거울판에 공통 적용되어 Blender 재출력은 필요 없다.
 
-## 바깥 배경: 숲길과 섬 (2026-12-26)
+## 바깥 배경: 숲길과 절벽 위 제사장
 
 벽으로 둘러싼 방이 아닌 배경은 맵 하나를 스크립트 하나가 통째로 짓는다. `wild.py`가 공통 부품(바위·나무·돌길·주변광 가림 굽기·내보내기·걷는 칸 계산)을 맡는다.
 
 ```sh
 <blender> -b --factory-startup --python-exit-code 1 -P tools/Room3D/forest.py -- <CC0 자산 폴더>
 <blender> -b --factory-startup --python-exit-code 1 -P tools/Room3D/island.py -- <CC0 자산 폴더>
-<blender> -b --factory-startup --python-exit-code 1 -P tools/Room3D/stars.py
 <blender> -b --factory-startup --python-exit-code 1 -P tools/Room3D/brier.py -- <CC0 자산 폴더>
 ```
 
+- `island.py`는 제사장(`isle`)과 서쪽 묘지 입구를 만든다. 절벽 아래에는 `OwnAssets/r3d/isle/moon_valley.png`를 쓴다. 이 그림은 다시 구울 때도 보존한다. `sky.json`의 `valley` 경로로 읽어 호수 반사광과 물안개를 그린다.
 - 자산 폴더에는 Poly Haven의 `tex/<이름>/diff.jpg`·`nor.jpg`와 `model/<이름>/<이름>.gltf`를 둔다. 쓰는 이름과 원본 주소는 `OwnAssets/r3d/texture-manifest.json`의 `wild/…` 항목에 있다.
 - `forest.py`에 `--water`를 붙이면 고인 물의 그림만 다시 뽑는다(약 7초). 이미 구운 `room.r3d`에서 비칠 나무를 읽으므로 방을 고쳤으면 방부터 굽는다. 물은 방 메시에 넣지 않고 게임이 `StillWater.fx`로 그린다.
   - `water.png`: 빨강은 깊이(128이 물가이고 한 단계가 `sky.json`의 `water.depth`칸), 초록은 물낯에 비치는 둘레의 밝기(하늘이 1), 파랑은 비치는 것까지의 거리(`water.afar`칸이 1)다. 한 점은 바닥에서 `water.texel`칸이다.

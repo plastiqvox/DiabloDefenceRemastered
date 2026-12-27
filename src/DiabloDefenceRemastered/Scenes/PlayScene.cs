@@ -40,7 +40,7 @@ public sealed class PlayScene : IScene
     private readonly RoadGuide? _guide;
     /// <summary>숲길 슬로모션 중 판 틱 사이에 누른 대시 방향. 다음 판 틱에 한 번만 넘긴다.</summary>
     private Vector2? _pendingRoadDash;
-    /// <summary>길 스테이지를 여는 컷신. 끝나거나 건너뛰면 null.</summary>
+    /// <summary>관에서 눈을 뜨거나 성문을 여는 컷신. 끝나거나 건너뛰면 null.</summary>
     private AwakeningFilm? _film;
 
     private int _loggedRooms;
@@ -277,15 +277,18 @@ public sealed class PlayScene : IScene
     /// <summary>상영 중엔 판에 명령을 보내지 않는다. Space를 1초간 누르면 건너뛴다.</summary>
     private void TickFilm(InputFrame input)
     {
-        if (StageStepper.AppTick(World, default) == StageStep.Stepped) Consume(World);
+        // 성문에 닿은 판은 이미 끝났다. 컷신 시계와 건너뛰기만 진행한다.
+        bool atGate = _film!.AtGate;
+        if (!atGate && StageStepper.AppTick(World, default) == StageStep.Stepped) Consume(World);
         var audio = _flow.App.Audio;
-        var cue = _film!.Tick(_policy is null && input.SpaceHeld, input.IsPressed(UiButtons.Blink));
+        var cue = _film.Tick(_policy is null && input.SpaceHeld, input.IsPressed(UiButtons.Blink));
         if (cue == UiKeys.ForestDigThree && World.Road is { } road) audio?.PlayAt(cue, road.End);
         else if (cue is not null) audio?.PlayUi(cue);
         if (!_film.Done && _renderer?.Film is not null) return;
         audio?.SetForestOpening(false);
         _film = null;
         if (_renderer is not null) _renderer.Film = null;
+        if (atGate) ReturnToTitle();
     }
 
     private void OpenChoice(World world)
@@ -401,11 +404,23 @@ public sealed class PlayScene : IScene
     private void EndRoad(World world)
     {
         if (world.Outcome == RunOutcome.Defeat && world.Hero.Dead) Darken(RoadDarkness, Rewake);
-        else Darken(RoadDarkness, () =>
+        else if (world.Outcome == RunOutcome.Victory && world.Stage?.Id == ForestAmbience.Stage &&
+                 _renderer is { } screen && (_policy is null || _flow.App.Options.Cutscene))
         {
-            _finished = true;
-            _stack?.Reset(new TitleScene(_flow));
-        });
+            Darken(RoadDarkness, () =>
+            {
+                _transitionAge = -1;
+                screen.Film = _film = new AwakeningFilm(atGate: true);
+                _flow.Log.Info($"ROAD gate film app_tick={_flow.Now.Value}");
+            });
+        }
+        else Darken(RoadDarkness, ReturnToTitle);
+    }
+
+    private void ReturnToTitle()
+    {
+        _finished = true;
+        _stack?.Reset(new TitleScene(_flow));
     }
 
     private void Rewake()

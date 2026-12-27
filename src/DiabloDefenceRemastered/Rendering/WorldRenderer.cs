@@ -217,7 +217,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     internal IReadOnlyList<Vector2> KnightSteps => _knight?.Steps ?? [];
     /// <summary>벽 없는 바깥 방(숲·섬)이면 낙수·사슬·거미줄·쥐 같은 실내 기척을 두지 않는다.</summary>
     private bool Outdoors => _room?.Sky is not null;
-    /// <summary>섬 아래 은하수에 켜진 별자리 수.</summary>
+    /// <summary>은하수 배경을 쓰는 방에서 켜진 별자리 수.</summary>
     internal int StarsLit { get; set; }
 
     /// <summary>싸우지 않고 머무는 주민 하나: 그림 묶음(서기 반복), 발 자리(월드 px), 보는 쪽.</summary>
@@ -372,7 +372,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         var metricsBefore = device.Metrics.DrawCount;
         _alphaInterp = Math.Clamp(alpha, 0f, 1f);
         float filmTime = Film?.Time(_alphaInterp) ?? 0f;
-        float gameLight = Film is null ? 1f : AwakeningFilm.Handover(filmTime);
+        float gameLight = Film is null ? 1f : Film.AtGate ? 0f : AwakeningFilm.Handover(filmTime);
         if (gameLight <= 0f && DrawFilm(g, filmTime, s)) return;
 
         var f = _frame;
@@ -700,7 +700,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _shafts.DrawMotes(batch, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), lights, cam, world.ViewSize, groundRt, shaftTime, ShaderLight.FlatLightHeight, Fx.Reactions);
         }
         // ── 표시 색 구간(2026-12-02, HdrScene.ToDisplay): 여기부터 7층 끝까지는 HDR 전처럼 표시 색 기준으로 그린다(선형 월드에 그대로 그리면 옅고 뿌옇고 블룸을 잃었다) ───
-        if (_hdr is not null && _arena is not null && _room?.Sky?.Stars is { } sea && _shaderLight is { NormalRT: { } voidNormals, GroundRT: { } voidGround })
+        if (_hdr is not null && _arena is not null && _room?.Sky?.Valley is { } valley && _shaderLight is { NormalRT: { } valleyNormals, GroundRT: { } valleyGround })
+            _hdr.ToValleyDisplay(batch, _worldRT!, valleyNormals, valleyGround, world.ViewSize, valley, cam, _arena.Iso, (f.StageTick + _alphaInterp) * World.Dt);
+        else if (_hdr is not null && _arena is not null && _room?.Sky?.Stars is { } sea && _shaderLight is { NormalRT: { } voidNormals, GroundRT: { } voidGround })
         {
             sea.Lit = StarsLit;
             _hdr.ToStarDisplay(batch, _worldRT!, voidNormals, voidGround, world.ViewSize, sea, cam, _arena.Iso, (f.StageTick + _alphaInterp) * World.Dt);
@@ -893,7 +895,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
 
     private bool DrawFilm(GameRenderContext g, float time, int scale)
     {
-        _cinema ??= Cinema.TryLoad(g.Device, Art.Store.AssetRoot, _app.Log);
+        _cinema ??= Cinema.TryLoad(g.Device, Art.Store.AssetRoot, _app.Log, Film!.AtGate);
         if (_cinema is null)
         {
             Film = null;

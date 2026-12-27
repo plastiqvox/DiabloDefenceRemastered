@@ -195,7 +195,22 @@ float4 WetDisplayPS(VSOut i):COLOR0
     scene.rgb = lerp(scene.rgb,water,depth*visibility);
     return DisplayColor(scene);
 }
-// 섬 아래 은하수(StarSea). 메시가 없는 자리에만 그린다. 은하는 섬과 같은 등각으로 누운 판이라 세로를 두 배로 펴서 읽는다.
+// 절벽 아래 멀리 있는 숲은 고정하고 밝은 수면의 반사광과 능선을 따라 흐르는 안개만 움직인다.
+float4 ValleyDisplayPS(VSOut i):COLOR0
+{
+    float4 c = DisplayColor(tex2D(Source,i.UV));
+    if (tex2D(FloorSampler,i.UV).a != 0 || tex2D(GroundSampler,i.UV).a != 0) return c;
+    float2 uv = VistaUV.xy+i.UV*VistaUV.zw;
+    float3 lake = tex2Dlod(VistaSampler,float4(uv,0,0)).rgb;
+    float reflection = smoothstep(.56,.83,lake.g)*smoothstep(.50,.73,uv.x);
+    float ripple = sin(uv.y*874+VistaTime*3.6+3*sin(uv.x*101+uv.y*72-VistaTime));
+    float band = uv.y*28+sin(uv.x*14-VistaTime*.31)+.4*sin(uv.x*32-VistaTime*.47);
+    float mist = smoothstep(-.2,1,sin(band+VistaTime*.26)) * smoothstep(.14,.42,lake.b);
+    c.rgb += lake*float3(.44,.54,.61)*(.93+.21*ripple*reflection)+float3(.033,.055,.072)*mist;
+    return c;
+}
+
+// 은하수(StarSea). 메시가 없는 자리에만 그린다. 은하는 섬과 같은 등각으로 누운 판이라 세로를 두 배로 펴서 읽는다.
 texture StarGalaxy, StarSigns;
 float4 StarAt;      // 화면 왼쪽 위의 자리(월드 px, 시차를 곱함): 은하 xy, 별자리 zw
 float2 StarIsle;    // 화면 왼쪽 위에서 본 섬 한가운데
@@ -278,6 +293,7 @@ float4 FromDisplayPS(VSOut i):COLOR0
 technique ToDisplay { pass P0 { VertexShader=compile VS_SHADERMODEL MainVS(); PixelShader=compile PS_SHADERMODEL ToDisplayPS(); } };
 technique WetDisplay { pass P0 { VertexShader=compile VS_SHADERMODEL MainVS(); PixelShader=compile PS_SHADERMODEL WetDisplayPS(); } };
 technique StarDisplay { pass P0 { VertexShader=compile VS_SHADERMODEL MainVS(); PixelShader=compile PS_SHADERMODEL StarDisplayPS(); } };
+technique ValleyDisplay { pass P0 { VertexShader=compile VS_SHADERMODEL MainVS(); PixelShader=compile PS_SHADERMODEL ValleyDisplayPS(); } };
 technique FromDisplay { pass P0 { VertexShader=compile VS_SHADERMODEL MainVS(); PixelShader=compile PS_SHADERMODEL FromDisplayPS(); } };
 technique Light { pass P0 { VertexShader=compile VS_SHADERMODEL MainVS(); PixelShader=compile PS_SHADERMODEL LightPS(); } };
 technique Decode { pass P0 { VertexShader=compile VS_SHADERMODEL MainVS(); PixelShader=compile PS_SHADERMODEL DecodePS(); } };

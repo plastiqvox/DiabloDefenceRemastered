@@ -4,7 +4,7 @@ using XnaVector4 = Microsoft.Xna.Framework.Vector4;
 namespace DiabloDefenceRemastered.Rendering;
 
 /// <summary>
-/// 섬 아래의 은하수(story.md 5절): 방 메시가 없는 자리에 <c>HdrScene.fx</c> 의 <c>StarDisplay</c> 가 그린다.
+/// sky.json에 stars를 지정한 방에서 메시가 없는 자리에 <c>HdrScene.fx</c>의 <c>StarDisplay</c>가 그린다.
 /// 별은 제대로 잠든 망자라서 섬 둘레는 성기고, 켜진 별자리 수(<see cref="Lit"/>)만큼 채워진다. 그림은 <c>tools/Room3D/stars.py</c>.
 /// </summary>
 public sealed class StarSea(Texture2D galaxy, Texture2D signs)
