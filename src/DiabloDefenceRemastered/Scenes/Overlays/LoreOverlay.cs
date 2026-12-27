@@ -179,12 +179,15 @@ public sealed class LoreOverlay(GameFlow flow) : IScene
         c.Text(enemy.Name, new(554, 151), 23, Theme.Focus);
         Ui.Rule(c, 555, 811, 193, Theme.Brass);
         Ui.Stud(c, 555, 193, Theme.Brass);
-        for (var i = 0; i < entry.Lines.Length; i++)
-            c.Text(entry.Lines[i], new(555, 210 + i * 25), 16, Theme.Text);
-        Ui.Right(c, $"—  {entry.Source}", 798, 317, 13, Theme.Brass);
+        var y = 208;
+        foreach (var line in entry.Lines)
+        {
+            c.Text(line, new(555, y), 16, Theme.Text);
+            y += line.Length > 0 ? 24 : 12;
+        }
         Ui.Rule(c, 555, 811, 348, Theme.Brass);
         c.Text("전투 요령", new(555, 365), 14, Theme.Brass);
-        var y = 389;
+        y = 389;
         foreach (var line in _tactic ??= Ui.Wrap(c, entry.Tactic, 14, 245))
         {
             c.Text(line, new(555, y), 14, Theme.Text);

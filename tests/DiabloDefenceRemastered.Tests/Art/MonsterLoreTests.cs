@@ -20,9 +20,11 @@ public sealed class MonsterLoreTests
         {
             var path = Path.Combine(RealData.Dir, "..", "OwnAssets", "ui", "lore", entry.EnemyId + ".png");
             Assert.True(File.Exists(path), path);
-            Assert.InRange(entry.Lines.Length, 1, 4);
-            Assert.All(entry.Lines, line => Assert.False(string.IsNullOrWhiteSpace(line)));
-            Assert.False(string.IsNullOrWhiteSpace(entry.Source));
+            // 두 문단, 다섯 줄까지가 전투 요령 위 칸에 들어간다. 빈 줄은 문단 사이 하나뿐이다.
+            Assert.InRange(entry.Lines.Count(line => line.Length > 0), 1, 5);
+            Assert.Single(entry.Lines, string.IsNullOrWhiteSpace);
+            Assert.NotEqual("", entry.Lines[0]);
+            Assert.NotEqual("", entry.Lines[^1]);
             Assert.False(string.IsNullOrWhiteSpace(entry.Tactic));
         }
     }
