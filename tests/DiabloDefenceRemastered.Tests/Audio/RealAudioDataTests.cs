@@ -318,11 +318,61 @@ public class RealAudioDataTests
                 f => Assert.StartsWith(dedicated ? "own/sound/" : "d2/sound/", f));
         }
         Assert.Equal("snd_fbolt", b.Weapons["firebolt"].Fire!.Id);
-        Assert.Equal("snd_fbolt", b.Weapons["fireball"].Fire!.Id);
+        Assert.Equal("snd_fireball", b.Weapons["fireball"].Fire!.Id);
         Assert.Equal("snd_boss_fireball", b.Projectiles["pj_boss_fireball"].Fire!.Id);
         Assert.Equal("d2/sound/fireloop.wav", defs.Sounds.Get(b.HazardLoops["fx_fire_wall"].Id).Files.Single());
         Assert.Equal("own/sound/effects/fireloop.wav", defs.Sounds.Get(b.HazardLoops["fx_meteor_fire"].Id).Files.Single());
         Assert.All(defs.Sounds.Get(b.Effects["fx_meteor_explode"].Id).Files, f => Assert.StartsWith("own/sound/", f));
+    }
+
+    [Fact]
+    public void Firebolt_RapidFireReleasesTailSlotsAndLeavesFireballIntact()
+    {
+        var defs = RealAudioDefs();
+        var bolt = defs.Sounds.Get(defs.SoundBindings.Weapons["firebolt"].Fire!.Id);
+        var ball = defs.Sounds.Get(defs.SoundBindings.Weapons["fireball"].Fire!.Id);
+        Assert.Equal(ball.Files.ToArray(), bolt.Files.ToArray());
+        var mixer = AudioTestDefs.Mixer(seconds: 3, rules: defs.Rules.Audio);
+        mixer.Request(new SoundRequest(ball, 0));
+        Assert.Equal(180L, Assert.Single(mixer.Mix(0, AudioTestDefs.View)).EndTick);
+        string? previous = null;
+        for (var tick = 0; tick < 24 * 41; tick += 41)
+        {
+            mixer.Request(new SoundRequest(bolt, tick));
+            var shot = Assert.Single(mixer.Mix(tick, AudioTestDefs.View));
+            Assert.Equal(90L, shot.EndTick - tick);
+            Assert.NotEqual(previous, shot.File);
+            previous = shot.File;
+        }
+    }
+
+    [Fact]
+    public void FrozenDeath_MutesOnlyTheSameEnemysHitInThatTick()
+    {
+        var defs = RealArtDefs.Defs;
+        var t = Wp4Defs.World(defs, presentation: true);
+        var pos = AudioTestDefs.View.Center;
+        var enemy = Wp4Defs.Spawn(t, "skeleton", pos);
+        var other = Wp4Defs.Spawn(t, "skeleton", pos);
+        var b = t.World.Presentation;
+        var router = new SoundRouter(defs);
+        var mixer = AudioTestDefs.Mixer();
+        var hit = new CueEvent(11, CueKind.EnemyHit, pos, enemy.Def, enemy.Id);
+        var dead = new CorpseSpawned(11, enemy.Def, enemy.CurrentSprites, enemy.Def.Variant, pos, enemy.Facing,
+            enemy.Def.Tint, 1, 1, default, 0, enemy.Def.Death, Mark: DeathMark.Shatter, Id: enemy.Id);
+        b.Cue(hit);
+        b.Cue(hit with { Source = other.Id });
+        b.Corpse(dead);
+        router.Route(b, t.World, mixer);
+        var plays = mixer.Mix(11, AudioTestDefs.View);
+        Assert.Contains(plays, p => p.Def.Id == "snd_d2_shatter");
+        Assert.Equal(other.Id, Assert.Single(plays, p => p.Category == "monster_hit").Source);
+
+        b.Clear();
+        b.Cue(hit with { Tick = 10 });
+        b.Corpse(dead);
+        router.Route(b, t.World, mixer);
+        Assert.Contains(mixer.Mix(40, AudioTestDefs.View), p => p.Source == enemy.Id);
     }
 
     [Fact]
@@ -370,6 +420,8 @@ public class RealAudioDataTests
         Assert.Equal(2, sounds.Count);
         Assert.True(sounds[0].Tick < sounds[1].Tick);
         Assert.Equal(new[] { "d2/sound/bowpull1.wav", "d2/sound/bowpull2.wav" }, sounds[0].Sound.Files);
+        Assert.InRange(sounds[0].Sound.Envelope.TargetPeak, 0.7f, 0.95f);
+        Assert.Equal(default, sounds[1].Sound.Envelope);
         Assert.Equal(new[] { "d2/sound/bow1.wav", "d2/sound/bow2.wav", "d2/sound/bow3.wav" }, sounds[1].Sound.Files);
         var b = defs.SoundBindings;
         Assert.All(defs.Sounds.Get(b.Projectiles["pj_fire_arrow"].Fire!.Id).Files, f => Assert.StartsWith("own/sound/effects/", f));
@@ -401,6 +453,8 @@ public class RealAudioDataTests
         Assert.True(launch.MinInterval < 0.1f);
         Assert.True(launch.MaxInstances >= 5);
         Assert.True(launch.AvoidRepeat);
+        Assert.InRange(launch.Envelope.FadeEnd, .3f, .45f);
+        Assert.True(defs.Sounds.Get(defs.SoundBindings.Projectiles["pj_ice_bolt"].Impact!.Id).Volume > 1f);
     }
 
     [Fact]
@@ -420,6 +474,23 @@ public class RealAudioDataTests
         Assert.True(frozen.MinInterval >= 0.15f && frozen.MaxInstances <= 2);
         Assert.True(shatter.MinInterval >= 0.15f && shatter.MaxInstances <= 2);
         Assert.True(shatter.Volume < spike.Volume);
+    }
+
+    [Fact]
+    public void Isella_CutsVaryWithoutLosingHits()
+    {
+        var defs = RealAudioDefs();
+        var cut = defs.Sounds.Get("snd_isella_cut");
+        Assert.True(cut.Files.Distinct().Count() >= 3);
+        var mixer = AudioTestDefs.Mixer(seconds: .26, rules: defs.Rules.Audio);
+        string? previous = null;
+        for (var tick = 0; tick < 36; tick += 6)
+        {
+            mixer.Request(new SoundRequest(cut, tick));
+            var play = Assert.Single(mixer.Mix(tick, AudioTestDefs.View));
+            Assert.NotEqual(previous, play.File);
+            previous = play.File;
+        }
     }
 
     [Fact]

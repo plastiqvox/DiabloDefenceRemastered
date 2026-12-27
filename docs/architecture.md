@@ -2771,7 +2771,7 @@ public static class StageReach
 // Data/audio/bindings.json — 무엇이 일어나면 어느 소리를 내나
 {
   "sound_bindings": {
-    "weapons":      { "magic_missile": { "fire": "snd_cbolt" }, "fireball": { "fire": "snd_fbolt" } },
+    "weapons":      { "magic_missile": { "fire": "snd_cbolt" }, "firebolt": { "fire": "snd_fbolt" }, "fireball": { "fire": "snd_fireball" } },
     "projectiles":  { "pj_enemy_arrow": { "fire": "snd_bfire" }, "pj_acid": { "fire": "snd_acids" } },
     "effects":      { "fx_fire_explosion": "snd_firimp", "fx_bolt_hit": "snd_elecimp", "fx_acid_pool": "snd_puddle" },
     "hazard_loops": { "fx_hellfire_pool": "snd_wallloop" },
@@ -3751,6 +3751,7 @@ public readonly record struct CueEvent(int Tick, CueKind Kind, Vector2 Pos, IDef
 - **'딱' 소리 누르기 `ClickSoftener`**(Core, 2026-12-22 사용자 "해골궁수가 활 쏠 때도 딱딱소리"): `soften_clicks` 를 켠 소리는 읽을 때 2kHz 위 고역이 앞뒤 25ms 보다 갑자기 튀는 1ms 칸만 주변 크기로 줄인다. 원본 파일과 소리 길이는 그대로다. 디아블로 II 활 당김(`bowpull1`·`2`)과 인페르노 반복음에만 켰다.
 - 녹화는 `AudioTape`가 장치 대신 다시 섞고 `PeakLimiter`(5ms 앞을 보고 0.97 을 넘는 구간만 줄임)로 마무리한다. 로그 `RECORD audio … peak_db=` 는 리미터 전 피크다. 좌우(`StereoPan`)와 잔향(`ReverbTail`)은 장치 출력을 재어 맞춘 근삿값이다.
 - **틀기 전 다듬기 `SoundShaping`**(Core, 2026-12-22 사용자 "인페르노 한틱 쏠 때도 딱딱소리 … 이런 게 많을 것 같은데"): `WavTrim`(실시간)과 `AudioTape`(녹화)가 같은 순서로 다듬는다. 원본 파일은 바꾸지 않는다.
+  단발음은 `envelope.fade_end`(앞을 자른 뒤 초)로 원음보다 짧게 끝낼 때 뒤 절반을 부드럽게 줄인다. `SoundMixer`도 이 길이에 맞춰 재생 칸을 돌려준다. `envelope.target_peak`(0~1)는 클릭을 누른 뒤의 최대 진폭을 맞춘다. 두 값은 0이면 적용하지 않고 실시간·녹화의 캐시 키에 함께 넣는다.
   읽기는 `WavFile` 하나다. 덩어리를 차례로 찾아(`LIST`·`bext`·홀수 길이 채움 바이트 포함) 8·16·24비트 PCM 과 32비트 float 를 표본으로 바꾸고, MonoGame 에는 16비트로 넘긴다.
   파형 중간에서 시작하면 1ms, 크게 울리는 중에 잘려 끝나면 5~60ms 를 0 으로 잇는다. 모든 소리의 시작을 5ms 씩 줄이면 처음부터 세게 치는 139개 중 67개의 첫 타격이 3dB 넘게 약해지므로 필요한 소리만 짧게 다듬는다. 반복음은 끝과 시작의 크기가 12dB 넘게 다를 때만 0.1초를 겹쳐 잇는다(인페르노·독 끓는 소리).
   MonoGame 3.8.6 의 `SoundEffect(buffer, offset, …)` 는 OpenAL 에서 `offset` 을 무시한다. WAV 전체를 넘기면 머리글 44바이트가 소리로 나므로 표본만 담은 배열을 넘긴다. 이 때문에 효과음 295개 중 179개가 원본에 없던 '딱' 소리로 시작했다.

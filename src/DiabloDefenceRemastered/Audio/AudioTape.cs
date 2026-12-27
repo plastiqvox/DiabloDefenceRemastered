@@ -31,9 +31,9 @@ public sealed class AudioTape(Func<long> clock)
     public int Voices => _all.Count;
 
     /// <summary>인스턴스를 틀었다. <paramref name="trimStart"/> = 앞에서 잘라 낸 초(소리 정의 <c>start</c>). <paramref name="shape"/> = 효과음처럼 다듬은 소리(<see cref="SoundShaping"/>), 음악은 파일 그대로.</summary>
-    public void Start(object instance, string path, float trimStart, float volume, float pan, float pitchOctaves, bool looped, RoomTone tone = RoomTone.Dry, bool shape = false, bool soften = false)
+    public void Start(object instance, string path, float trimStart, float volume, float pan, float pitchOctaves, bool looped, RoomTone tone = RoomTone.Dry, bool shape = false, bool soften = false, SoundEnvelope envelope = default)
     {
-        var v = new Voice(path, trimStart, clock(), MathF.Pow(2f, pitchOctaves), looped, tone, shape, soften);
+        var v = new Voice(path, trimStart, clock(), MathF.Pow(2f, pitchOctaves), looped, tone, shape, soften) { Envelope = envelope };
         v.Points.Add(new Point(v.StartTick, volume, pan, 0f));
         _live[instance] = v;
         _all.Add(v);
@@ -78,11 +78,11 @@ public sealed class AudioTape(Func<long> clock)
         var total = (int)Math.Ceiling(seconds * Rate);
         var mix = new float[total * 2];
         var send = new float[_reverb is null ? 0 : total];
-        var cache = new Dictionary<(string, RoomTone, float, bool, bool, bool), Pcm?>();
+        var cache = new Dictionary<(string, RoomTone, float, bool, bool, bool, SoundEnvelope), Pcm?>();
         var mixed = 0;
         foreach (var v in _all)
         {
-            var key = (v.Path, v.Tone, v.TrimStart, v.Shape, v.Soften, v.Looped);
+            var key = (v.Path, v.Tone, v.TrimStart, v.Shape, v.Soften, v.Looped, v.Envelope);
             if (!cache.TryGetValue(key, out var pcm))
             {
                 try { pcm = Pcm.Load(v); }
@@ -191,6 +191,7 @@ public sealed class AudioTape(Func<long> clock)
     private sealed class Voice(string path, float trimStart, long startTick, float pitch, bool looped, RoomTone tone, bool shape, bool soften)
     {
         public bool Shape { get; } = shape;
+        public SoundEnvelope Envelope { get; init; }
         public bool Soften { get; } = soften;
         public RoomTone Tone { get; } = tone;
         public string Path { get; } = path;
@@ -223,7 +224,7 @@ public sealed class AudioTape(Func<long> clock)
             var wav = WavFile.Read(File.ReadAllBytes(voice.Path));
             var (rate, channels, data) = (wav.Rate, wav.Channels, wav.Samples);
             if (voice.Shape)
-                data = Array.ConvertAll(SoundShaping.Prepare(wav.ToPcm16(), rate, channels, voice.TrimStart, voice.Tone, voice.Soften, voice.Looped), v => v / 32768f);
+                data = Array.ConvertAll(SoundShaping.Prepare(wav.ToPcm16(), rate, channels, voice.TrimStart, voice.Tone, voice.Soften, voice.Looped, voice.Envelope), v => v / 32768f);
             return rate < 32000
                 ? new Pcm { Rate = rate * 2, Channels = channels, Data = Double(data, channels) }
                 : new Pcm { Rate = rate, Channels = channels, Data = data };

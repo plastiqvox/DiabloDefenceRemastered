@@ -2,6 +2,9 @@ namespace DiabloDefenceRemastered.Core.Defs;
 
 public sealed record DialogueCaption(float At, string Text);
 
+/// <summary>단발음의 재생 끝(앞을 자른 뒤 초)과 최대 진폭. 0인 항목은 원음을 유지한다.</summary>
+public readonly record struct SoundEnvelope(float FadeEnd, float TargetPeak);
+
 // 소리 데이터 (설계서 6.15, 계약 WP1b, 데이터·검사기·재생은 WP8). 시뮬레이션(Core Sim/)은 이 형들을 쓰지 않는다 —
 // 시뮬레이션은 신호(CueEvent)만 내고, 게임 AudioSystem 이 연결 표로 소리를 고른다(7.9).
 
@@ -43,6 +46,7 @@ public sealed record SoundDef : IDef
     /// 최고조가 착지 뒤에 와 충돌음을 덮었다 — 앞을 잘라 끝이 착지와 맞게 한다. 길이 계산(<c>SoundMixer</c>)도 그만큼 줄인다.
     /// </summary>
     public float Start { get; init; }
+    public SoundEnvelope Envelope { get; init; }
     /// <summary>
     /// 장판 반복 소리의 들리는 거리(월드 px, 2026-12-02 사용자 "파이어월 주변에 가면 불 타는 소리"): 있으면 주인공과 가장 가까운 장판 가장자리 사이 거리가
     /// 0 이면 다 들리고 이 거리에서 0(부드럽게). 숲길의 단발 환경음은 소리가 난 지점부터 바닥 거리로 잰다.

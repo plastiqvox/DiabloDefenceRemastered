@@ -23,7 +23,7 @@ public sealed class SoundBank : ISoundSink, IDisposable
     private readonly AudioRulesDef _rules;
     private readonly IAppLog _log;
     private readonly MixBalance _mix;
-    private readonly Dictionary<(string File, float Start, RoomTone Tone, bool Soften, bool Loop), Clip?> _effects = [];
+    private readonly Dictionary<(string File, float Start, RoomTone Tone, bool Soften, bool Loop, SoundEnvelope Envelope), Clip?> _effects = [];
     private readonly Voice[] _voices;
     private readonly Dictionary<string, Loop> _loops = new(StringComparer.Ordinal);
     /// <summary>끄는 중이라 잦아드는 반복 소리.</summary>
@@ -142,7 +142,7 @@ public sealed class SoundBank : ISoundSink, IDisposable
             instance.Play();   // 일시정지 중에 고른 소리(메뉴 이동 등 UI)는 멈추지 않는다
             DeviceSource.Prepare(instance);
             _voices[slot] = voice;
-            AudioTape.Active?.Start(instance, Path.Combine(_root, play.File), play.Def.Start, instance.Volume, instance.Pan, instance.Pitch, looped: false, tone: play.Tone, shape: true, soften: play.Def.SoftenClicks);
+            AudioTape.Active?.Start(instance, Path.Combine(_root, play.File), play.Def.Start, instance.Volume, instance.Pan, instance.Pitch, looped: false, tone: play.Tone, shape: true, soften: play.Def.SoftenClicks, envelope: play.Def.Envelope);
             if (play.Send > 0f)
             {
                 AudioTape.Active?.Room(_rules.Reverb, _decay);
@@ -366,11 +366,11 @@ public sealed class SoundBank : ISoundSink, IDisposable
     /// <summary>정의대로 다듬은 소리. 못 읽으면 null(경고 한 번).</summary>
     private Clip? Load(SoundDef sound, string file, RoomTone tone = RoomTone.Dry)
     {
-        var key = (file, sound.Start, tone, sound.SoftenClicks, sound.Loop);
+        var key = (file, sound.Start, tone, sound.SoftenClicks, sound.Loop, sound.Envelope);
         if (_effects.TryGetValue(key, out var e)) return e;
         try
         {
-            var (effect, levels, mono) = WavTrim.Load(Path.Combine(_root, file), sound.Start, tone, sound.SoftenClicks, sound.Loop);
+            var (effect, levels, mono) = WavTrim.Load(Path.Combine(_root, file), sound.Start, tone, sound.SoftenClicks, sound.Loop, sound.Envelope);
             e = new Clip(effect, levels, mono);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException or NotSupportedException or NoAudioHardwareException or InvalidDataException)

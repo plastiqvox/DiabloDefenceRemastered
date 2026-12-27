@@ -37,6 +37,7 @@ public sealed class SoundRouter(GameDefs defs)
     public const string RewardKeyPrefix = "rewards.";
 
     private SoundBindingsDef Bindings => defs.SoundBindings;
+    private readonly HashSet<(int Tick, EntityId Id)> _shattered = [];
 
     public GameDefs Defs => defs;
 
@@ -46,8 +47,15 @@ public sealed class SoundRouter(GameDefs defs)
     /// </summary>
     public void Route(PresentationBuffer buffer, World world, SoundMixer mixer, bool skipBossVoices = false)
     {
+        // 한 프레임에 여러 틱이 모이고 같은 자리에 여러 적이 설 수 있다. 깨진 개체의 막타 피격음만 제외한다.
+        _shattered.Clear();
+        foreach (ref readonly var corpse in buffer.Corpses.AsSpan())
+            if (!corpse.Vanish && corpse.Mark == DeathMark.Shatter && !corpse.Id.IsNone)
+                _shattered.Add((corpse.Tick, corpse.Id));
+
         foreach (ref readonly var cue in buffer.Cues.AsSpan())
         {
+            if (cue.Kind == CueKind.EnemyHit && _shattered.Contains((cue.Tick, cue.Source))) continue;
             if (skipBossVoices && cue.Kind is CueKind.BossArrived or CueKind.BossPhase) continue;
             if (cue.Kind == CueKind.BurningFuse && world.Enemies.Get(cue.Source) is not { Igniting: true, Dead: false }) continue;
             if (TryCue(cue, world, out var r)) mixer.Request(r);

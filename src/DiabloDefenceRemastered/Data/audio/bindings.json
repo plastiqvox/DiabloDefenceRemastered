@@ -5,7 +5,7 @@
 {
   "sound_bindings": {
     "weapons": {
-      "fireball":      { "fire": "snd_fbolt" },
+      "fireball":      { "fire": "snd_fireball" },
       "firebolt":      { "fire": "snd_fbolt" },
       "arcane_orbit":  { "fire": "snd_holybolt" },
       // 새 주문(2026-11-15). 가디언은 세울 때 한 번(포탑 불 탄은 맞음 소리 fx_fire_explosion 만)

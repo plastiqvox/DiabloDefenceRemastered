@@ -103,6 +103,8 @@ public sealed class AudioDataValidator : IDataValidator
             if (s.MinInterval is < 0f) ctx.Add(SoundsFile, $"{at}.min_interval", $"소리 '{s.Id}' min_interval < 0");
             if (s.Pitch is < 0.5f or > 2f) ctx.Add(SoundsFile, $"{at}.pitch", $"소리 '{s.Id}' pitch {s.Pitch} 는 0.5~2 여야 한다(재생은 ±1 옥타브)");
             if (s.Start < 0f) ctx.Add(SoundsFile, $"{at}.start", $"소리 '{s.Id}' start {s.Start} < 0");
+            if (s.Envelope.FadeEnd < 0f || s.Envelope.TargetPeak is < 0f or > 1f || (s.Loop && s.Envelope != default))
+                ctx.Add(SoundsFile, $"{at}.envelope", $"소리 '{s.Id}'의 envelope는 단발음에만 쓴다. fade_end는 0 이상, target_peak는 0~1이어야 한다");
             if (s.HazardFadeOut < 0f || (s.HazardFadeOut > 0f && !s.Loop))
                 ctx.Add(SoundsFile, $"{at}.hazard_fade_out", $"소리 '{s.Id}' 의 hazard_fade_out은 반복음에만 0 이상의 값으로 지정한다");
             if (s.Start > 0f && s.Loop) ctx.Add(SoundsFile, $"{at}.start", $"반복 소리 '{s.Id}' 는 start 를 쓸 수 없다");

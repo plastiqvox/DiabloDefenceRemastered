@@ -14,8 +14,9 @@
     {"id": "snd_passive_seal", "files": ["own/sound/ossuary/passive_seal1.wav", "own/sound/ossuary/passive_seal2.wav"], "category": "ui", "volume": 0.71},
     // 무기 발사(발동 한 번에 하나, 기획 12.7)
     {"id": "snd_cbolt", "files": ["d2/sound/chargedbolt1.wav"], "category": "weapon_fire"},
-    // 파이어 볼트와 파이어 볼은 같은 원작 발사음을 쓰고 적 화염탄은 분리한다.
-    {"id": "snd_fbolt", "files": ["d2/sound/firebolt1.wav", "d2/sound/firebolt2.wav", "d2/sound/firebolt3.wav"], "category": "weapon_fire"},
+    // 파이어 볼트는 타는 소리를 살린 채 0.75초부터 줄인다. 파이어 볼은 원래 길이와 재생 칸을 따로 유지한다.
+    {"id": "snd_fbolt", "files": ["d2/sound/firebolt1.wav", "d2/sound/firebolt2.wav", "d2/sound/firebolt3.wav"], "category": "weapon_fire", "envelope": {"fade_end": 1.5}, "max_instances": 4, "avoid_repeat": true},
+    {"id": "snd_fireball", "files": ["d2/sound/firebolt1.wav", "d2/sound/firebolt2.wav", "d2/sound/firebolt3.wav"], "category": "weapon_fire"},
     {"id": "snd_boss_fireball", "files": ["own/sound/effects/firebolt1.wav", "own/sound/effects/firebolt2.wav", "own/sound/effects/firebolt3.wav"], "category": "weapon_fire", "volume": 1.2},
     {"id": "snd_holybolt", "files": ["d2/sound/holybolt1.wav", "d2/sound/holybolt2.wav", "d2/sound/holybolt3.wav"], "category": "weapon_fire", "volume": 1.5},
     // 텔레포트는 라이트닝과 시전음을 공유한다.
@@ -32,14 +33,14 @@
     {"id": "snd_flame_wave", "files": ["d2/sound/firecast.wav"], "category": "weapon_fire"},
     {"id": "snd_stone_curse", "files": ["d2/sound/cursecast.wav"], "category": "weapon_fire"},
     {"id": "snd_d2_nova", "files": ["d2/sound/novaelec.wav"], "category": "weapon_fire"},
-    // 아이스 볼트는 소환 시 원작 얼음 시전음, 각 발이 출발할 때 원작 발사음("쏴")의 앞 0.8초를 낸다. 다섯 발이 0.1초 간격으로 겹치므로 여섯까지 허용한다.
-    {"id": "snd_cold_bolt_release", "files": ["d2/sound/icebolt_launch1.wav", "d2/sound/icebolt_launch2.wav", "d2/sound/icebolt_launch3.wav"], "category": "weapon_fire", "volume": 0.52, "avoid_repeat": true, "min_interval": 0.07, "max_instances": 6},
-    {"id": "snd_cold_bolt_hit", "files": ["own/sound/ossuary/cold_bolt_hit1.wav", "own/sound/ossuary/cold_bolt_hit2.wav"], "category": "weapon_hit", "volume": 0.9, "min_interval": 0.12, "max_instances": 2, "avoid_repeat": true, "pitch_jitter": 0.05},
+    // 소환음은 그대로 두고 0.1초 간격으로 이어지는 발사음은 앞부분을 살려 적중음과 구분한다.
+    {"id": "snd_cold_bolt_release", "files": ["d2/sound/icebolt_launch1.wav", "d2/sound/icebolt_launch2.wav", "d2/sound/icebolt_launch3.wav"], "category": "weapon_fire", "volume": 0.46, "envelope": {"fade_end": 0.38}, "avoid_repeat": true, "min_interval": 0.07, "max_instances": 6},
+    {"id": "snd_cold_bolt_hit", "files": ["own/sound/ossuary/cold_bolt_hit1.wav", "own/sound/ossuary/cold_bolt_hit2.wav"], "category": "weapon_hit", "volume": 1.32, "min_interval": 0.12, "max_instances": 3, "avoid_repeat": true, "pitch_jitter": 0.05},
     {"id": "snd_d2_icebolt", "files": ["d2/sound/coldcast.wav"], "category": "weapon_fire", "volume": 0.6},
     {"id": "snd_d2_frostnova", "files": ["d2/sound/novaice.wav"], "category": "weapon_fire"},
     {"id": "snd_d2_frozen_orb", "files": ["d2/sound/icebolt1.wav"], "category": "weapon_fire"},
     // 파편은 0.052초마다 방출된다. 회전음은 약 네 발에 한 번, 파편 적중음은 한 무리에서 하나만 낸다.
-    {"id": "snd_cold_orb_swirl", "files": ["own/sound/ossuary/cold_orb_swirl1.wav", "own/sound/ossuary/cold_orb_swirl2.wav", "own/sound/ossuary/cold_orb_swirl3.wav"], "category": "weapon_fire", "volume": 0.48, "min_interval": 0.19, "max_instances": 2, "avoid_repeat": true},
+    {"id": "snd_cold_orb_swirl", "files": ["own/sound/ossuary/cold_orb_swirl1.wav", "own/sound/ossuary/cold_orb_swirl2.wav", "own/sound/ossuary/cold_orb_swirl3.wav"], "category": "weapon_fire", "volume": 0.69, "min_interval": 0.19, "max_instances": 2, "avoid_repeat": true},
     {"id": "snd_cold_orb_hit", "files": ["own/sound/ossuary/cold_orb_hit.wav"], "category": "weapon_hit", "volume": 0.54, "min_interval": 0.2, "max_instances": 2, "pitch_jitter": 0.05},
     {"id": "snd_cold_orb_burst", "files": ["own/sound/ossuary/cold_orb_burst.wav"], "category": "weapon_hit", "volume": 1.09, "min_interval": 0.12, "max_instances": 2, "pitch_jitter": 0.05},
     {"id": "snd_cold_nova_hit", "files": ["own/sound/ossuary/cold_nova_hit.wav"], "category": "weapon_hit", "volume": 0.84, "min_interval": 0.5, "max_instances": 1, "pitch_jitter": 0.05},
@@ -96,7 +97,7 @@
     {"id": "snd_d2_storm_thunder", "files": ["d2/sound/thunder_norm_1.wav", "d2/sound/thunder_norm_2.wav"], "category": "weapon_hit", "volume": 0.7, "max_instances": 2, "min_interval": 1.2, "pitch_jitter": 0.05},
     // 일반 해골 궁수와 좀비만 원작을 쓴다. 이셀라·모르덴·구울 등은 기존 소리를 유지한다.
     {"id": "snd_d2_bfire", "files": ["d2/sound/bow1.wav", "d2/sound/bow2.wav", "d2/sound/bow3.wav"], "category": "monster"},
-    {"id": "snd_d2_skelbow_attack", "files": ["d2/sound/bowpull1.wav", "d2/sound/bowpull2.wav"], "category": "monster", "soften_clicks": true},
+    {"id": "snd_d2_skelbow_attack", "files": ["d2/sound/bowpull1.wav", "d2/sound/bowpull2.wav"], "category": "monster", "soften_clicks": true, "envelope": {"target_peak": 0.82}, "volume": 2.35, "avoid_repeat": true},
     {"id": "snd_d2_skelbow_hit", "files": ["d2/sound/skeleton_gethit1.wav", "d2/sound/skeleton_gethit2.wav", "d2/sound/skeleton_gethit3.wav"], "category": "monster_hit", "pitch_jitter": 0.05},
     {"id": "snd_d2_skelbow_death", "files": ["d2/sound/skeleton_death1.wav", "d2/sound/skeleton_death2.wav", "d2/sound/skeleton_death3.wav"], "category": "monster"},
     {"id": "snd_d2_zombie_attack", "files": ["d2/sound/zombie_attack1.wav", "d2/sound/zombie_attack2.wav", "d2/sound/zombie_attack3.wav"], "category": "monster"},
@@ -322,10 +323,10 @@
     { "id": "snd_venom_brew", "files": ["own/sound/venom_brew.wav"], "category": "ambient", "loop": true,
       "volume": 0.61, "hear_radius": 255, "hazard_fade_out": 0.52 },
     { "id": "snd_blizzard_wind", "files": ["own/sound/ossuary/blizzard_wind.wav"], "category": "ambient", "loop": true,
-      "volume": 0.39, "hear_radius": 620, "hazard_fade_out": 0.45 },
+      "volume": 0.68, "hear_radius": 620, "hazard_fade_out": 0.45 },
     { "id": "snd_blizzard_impact", "files": ["own/sound/ossuary/blizzard_ice1.wav", "own/sound/ossuary/blizzard_ice2.wav",
       "own/sound/ossuary/blizzard_ice3.wav", "own/sound/ossuary/blizzard_ice4.wav", "own/sound/ossuary/blizzard_ice5.wav"],
-      "category": "weapon_hit", "volume": 0.51, "max_instances": 3, "min_interval": 0.14, "pitch_jitter": 0.05 },
+      "category": "weapon_hit", "volume": 0.84, "max_instances": 3, "min_interval": 0.14, "pitch_jitter": 0.05, "avoid_repeat": true },
     // 촛불에 불이 붙을 때.
     // 다 켜져 버프가 걸릴 때 = 성소 발동, 저주 불이면 저주 시전. 그림 쪽(촛불 수 바뀜)이 자리와 함께 튼다
     { "id": "snd_d2_candle", "files": ["own/sound/effects/waypointignite2.wav"], "category": "ui", "pitch": 1.4, "volume": 0.5, "max_instances": 2 },
@@ -389,7 +390,7 @@
     { "id": "snd_isella_wake", "files": ["own/sound/isella_wake.wav"], "category": "boss", "volume": 0.89, "min_interval": 0.19, "max_instances": 2, "pitch_jitter": 0.06 },
     { "id": "snd_isella_vanish", "files": ["own/sound/isella_vanish.wav"], "category": "boss", "volume": 0.86, "min_interval": 0.22, "max_instances": 1, "pitch_jitter": 0.045 },
     { "id": "snd_isella_fall", "files": ["own/sound/isella_fall.wav"], "category": "boss", "volume": 0.8, "min_interval": 0.35, "max_instances": 1, "pitch_jitter": 0.035 },
-    { "id": "snd_isella_cut", "files": ["own/sound/isella_cut.wav"], "category": "boss", "volume": 0.71, "min_interval": 0.095, "max_instances": 2, "pitch_jitter": 0.095 },
+    { "id": "snd_isella_cut", "files": ["own/sound/isella_cut.wav", "own/sound/effects/swing_small01.wav", "own/sound/effects/swing_small02.wav"], "category": "boss", "envelope": {"target_peak": 0.47}, "volume": 0.69, "min_interval": 0.095, "max_instances": 3, "pitch_jitter": 0.095, "avoid_repeat": true },
     { "id": "snd_isella_land", "files": ["own/sound/isella_land.wav"], "category": "boss", "volume": 1.06, "min_interval": 0.38, "max_instances": 1, "pitch_jitter": 0.048 },
     { "id": "snd_isella_burst", "files": ["own/sound/isella_burst.wav"], "category": "boss", "volume": 1.05, "min_interval": 0.49, "max_instances": 1, "pitch_jitter": 0.043 },
     { "id": "snd_isella_phase", "files": ["own/sound/isella_phase.wav"], "category": "boss", "volume": 1.02, "min_interval": 1, "max_instances": 1 },
