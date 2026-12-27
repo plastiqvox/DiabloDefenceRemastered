@@ -80,6 +80,8 @@ internal sealed class ForestLife(string assetRoot) : IDisposable
     private static float Smooth(float v) => (v = Math.Clamp(v, 0f, 1f)) * v * (3f - 2f * v);
 
     /// <summary>한 프레임 나아가고 정점을 다시 짓는다. <paramref name="time"/> = 스테이지 초, <paramref name="alarms"/> = 까마귀가 겁낼 자리들(Tx, Ty), <paramref name="walk"/> = 걷는 칸인가.</summary>
+    public Vector2? Takeoff { get; private set; }
+
     public void Update(GraphicsDevice device, RoomMesh room, IsoMath iso, RectF view, float time, ReadOnlySpan<Vector2> alarms, Func<int, int, bool> walk)
     {
         if (!ReferenceEquals(room, _room))
@@ -98,7 +100,15 @@ internal sealed class ForestLife(string assetRoot) : IDisposable
         var air = view.Inflate(70f);
         MoveLeaves(room, iso, air, time, dt, fresh);
         Lay(room, "wild_leaf", null, () => { foreach (ref var l in _leaves.AsSpan()) DrawLeaf(l, time); });
-        for (var i = 0; i < _crows.Length; i++) MoveCrow(ref _crows[i], i, time, dt, alarms);
+        Takeoff = null;
+        for (var i = 0; i < _crows.Length; i++)
+        {
+            ref var crow = ref _crows[i];
+            bool perched = !crow.Flying;
+            MoveCrow(ref crow, i, time, dt, alarms);
+            if (perched && crow.Flying && Seen(crow.At, view, iso))
+                Takeoff ??= iso.ToWorld(new TileCoord(crow.At.X, -crow.At.Y));
+        }
         MoveFeathers(room, time, dt);
         _plumage ??= RoomMesh.LoadMipmapped(device, Path.Combine(assetRoot, "own", "r3d", "wild", "crow_diff.png"));
         Lay(room, "wild_crow", new Coat(new XnaVector4(1.16f, 1.07f, 1.00f, 1f), 0.54f, _plumage), () =>

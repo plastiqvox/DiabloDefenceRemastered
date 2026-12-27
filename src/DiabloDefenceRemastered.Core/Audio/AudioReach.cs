@@ -33,7 +33,8 @@ public static class AudioReach
         foreach (var h in b.HazardLoops.Values) Add(h);
         foreach (var p in b.Pickups.Values) { Add(p.Collect); Add(p.Drop); Add(p.Fall); Add(p.Land); }
         foreach (var (key, u) in b.Ui)
-            if (stage is null || stage.Id == ForestAmbience.Stage || !key.StartsWith("forest_", StringComparison.Ordinal))
+            if (stage is null || stage.Id == ForestAmbience.Stage ||
+                !(key.StartsWith("forest_", StringComparison.Ordinal) || key.StartsWith("knight_", StringComparison.Ordinal)))
                 Add(u);
         foreach (var r in b.Rewards.Values) { Add(r.Collect); Add(r.Open); }
         foreach (var h in b.Hero.Values) { Add(h.Hurt); Add(h.Death); }

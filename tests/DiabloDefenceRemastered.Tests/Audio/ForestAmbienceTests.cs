@@ -38,7 +38,7 @@ public sealed class ForestAmbienceTests
         Assert.Empty(index.Validate());
         var forest = AudioReach.Sounds(Defs, Defs.Stages.Get(ForestAmbience.Stage))
             .Where(s => s.Files.Any(f => f.StartsWith("own/sound/forest/", StringComparison.Ordinal))).ToArray();
-        Assert.Equal(18, forest.Length);
+        Assert.Equal(28, forest.Length);
         Assert.Equal("snd_forest_wind", Assert.Single(forest, s => s.Loop).Id);
         Assert.Equal(6, Assert.Single(forest, s => s.Id == "snd_forest_step").Files.Count);
         Assert.Equal(index.Files.Select(f => f.Path), AudioReach.Files(forest));
@@ -280,6 +280,28 @@ public sealed class ForestAmbienceTests
         audio.ForestOpening = true;
         audio.Attach();
         Assert.False(audio.ForestOpening);
+    }
+
+    [Fact]
+    public void Opening_LeavesOneSettleAtSpawnAndOneSlowMotionCue()
+    {
+        var w = Start();
+        var sink = new Sink();
+        var audio = Audio(sink);
+        audio.Attach();
+        audio.ForestOpening = true;
+        for (int t = 1; t <= 360; t++)
+        {
+            w.Tick = t;
+            if (t == 115) audio.ForestOpening = false;
+            if (t == 217) w.Road!.SlowedTick = t;
+            audio.Consume(w.Presentation, w, t);
+        }
+        var pile = Assert.Single(sink.Plays, p => p.Def.Id == "snd_forest_pile");
+        Assert.Equal(w.Road!.Start, pile.Pos);
+        Assert.Equal(115L + World.TicksPerSecond, pile.StartTick);
+        Assert.Equal(217L, Assert.Single(sink.Plays, p => p.Def.Id == "snd_forest_slow").StartTick);
+        Assert.Equal(0, audio.Counts.MissingLength);
     }
 
     [Fact]

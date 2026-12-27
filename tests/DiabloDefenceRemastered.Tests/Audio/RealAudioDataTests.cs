@@ -137,6 +137,7 @@ public class RealAudioDataTests
             "$.sound_bindings.projectiles.pj_glacial_spike", "$.sound_bindings.projectiles.pj_ice_blast", "$.sound_bindings.projectiles.pj_ice_bolt", "$.sound_bindings.projectiles.pj_larva_spit", "$.sound_bindings.projectiles.pj_pilgrim_fire", "$.sound_bindings.projectiles.pj_pilgrim_ice", "$.sound_bindings.projectiles.pj_rot_glob", "$.sound_bindings.projectiles.pj_rot_shot", "$.sound_bindings.projectiles.pj_royal_rift", "$.sound_bindings.projectiles.pj_royal_ring", "$.sound_bindings.projectiles.pj_royal_slash", "$.sound_bindings.projectiles.pj_sentry_bolt", "$.sound_bindings.projectiles.pj_sk_orb", "$.sound_bindings.projectiles.pj_sk_orb_big",
             "$.sound_bindings.rewards.reward_chest", "$.sound_bindings.rewards.reward_elixir",
             "$.sound_bindings.rewards.reward_peddler", "$.sound_bindings.rewards.reward_tome",
+            "$.sound_bindings.rewards.shrine_fascinating",
             "$.sound_bindings.weapons.amplify_damage", "$.sound_bindings.weapons.arcane_orbit", "$.sound_bindings.weapons.ball_lightning", "$.sound_bindings.weapons.blessed_hammer", "$.sound_bindings.weapons.blizzard", "$.sound_bindings.weapons.blood_star", "$.sound_bindings.weapons.bone_spear", "$.sound_bindings.weapons.bone_spirit", "$.sound_bindings.weapons.chain_lightning", "$.sound_bindings.weapons.charged_bolt", "$.sound_bindings.weapons.corpse_explosion", "$.sound_bindings.weapons.cyclone_armor", "$.sound_bindings.weapons.decrepify",
             "$.sound_bindings.weapons.fire_wall", "$.sound_bindings.weapons.fireball", "$.sound_bindings.weapons.firebolt", "$.sound_bindings.weapons.flame_wave", "$.sound_bindings.weapons.frost_nova", "$.sound_bindings.weapons.frost_shield", "$.sound_bindings.weapons.frozen_orb", "$.sound_bindings.weapons.glacial_spike", "$.sound_bindings.weapons.golem",
             "$.sound_bindings.weapons.hurricane", "$.sound_bindings.weapons.hydra", "$.sound_bindings.weapons.ice_blast", "$.sound_bindings.weapons.ice_bolt", "$.sound_bindings.weapons.inferno",
@@ -612,7 +613,7 @@ public class RealAudioDataTests
         Assert.Equal("own/sound/effects/item_flippy.wav", File(b.Ui[UiKeys.ChestDrop]));
         Assert.Equal("own/sound/effects/item_ring.wav", File(b.Ui[UiKeys.EquipRing]));
         Assert.Equal("own/sound/effects/cursor_pickup.wav", File(b.Ui[UiKeys.EquipOther]));
-        Assert.False(b.Ui.ContainsKey(UiKeys.PotionDenied));
+        Assert.Equal("own/sound/effects/potion_denied.wav", File(b.Ui[UiKeys.PotionDenied]));
         Assert.False(b.Ui.ContainsKey(UiKeys.ShopDenied));
         Assert.All(b.Ui.Keys, k => Assert.Contains(k, UiKeys.All));
         foreach (var set in new[] { "set_zombie", "set_skelbow", "set_skelsd", "set_sking" }) Assert.NotNull(b.SpriteSets[set].Special);
@@ -938,7 +939,7 @@ public class RealAudioDataTests
             .SelectMany(s => s.Files).Distinct()
             .Where(path => path.StartsWith("own/sound/", StringComparison.Ordinal)
                 && !path.StartsWith("own/sound/ossuary/", StringComparison.Ordinal));
-        Assert.Equal(235, index.Files.Count);
+        Assert.Equal(271, index.Files.Count);
         var all = SoundIndex.Merge(index, SoundIndex.Read(Path.Combine(root, "forest", "index.json")));
         Assert.All(paths, path => Assert.True(all.TryGet(path, out _), path));
         foreach (var f in index.Files)

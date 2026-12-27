@@ -378,6 +378,7 @@ public sealed class PlayScene : IScene
     {
         var rules = world.Defs.Rules.Rooms ?? throw new InvalidOperationException("rules.rooms 없음");
         var floor = world.Room?.ChosenExitInfo is { NextFloor: not 0 };
+        if (world.Room?.ChosenExitInfo is { Stairs: false }) _flow.App.Audio?.PlayUi(UiKeys.PortalEnter);
         Darken(floor ? rules.TransitionFloor : rules.Transition, Advance);
     }
 
@@ -576,6 +577,8 @@ public sealed class PlayScene : IScene
             foreach (var p in drawn.BlizzardImpacts) audio.PlayAt(Core.Audio.UiKeys.BlizzardImpact, p);
             if (world.Stage?.Id == Core.Audio.ForestAmbience.Stage && drawn.ForestDrop is { } drop)
                 audio.PlayAt(Core.Audio.UiKeys.ForestDrop, drop);
+            if (_film is null && world.Stage?.Id == ForestAmbience.Stage && drawn.ForestTakeoff is { } wing)
+                audio.PlayAt(UiKeys.ForestWings, wing);
             foreach (var p in drawn.KnightSteps) audio.PlayAt(UiKeys.KnightStep, p);
             foreach (var p in drawn.StormStrikes) audio.PlayAt(Core.Audio.UiKeys.StormStrike, p);   // 먹구름 벼락 천둥(2026-12-06 사용자 "토네이도 번개 칠 때도 천둥소리")
             foreach (var (key, p) in drawn.LampSounds) audio.PlayAt(key, p);   // 촛불 주술진 촛불 붙음·켜짐(2026-12-06 사용자 "촛불 켜질 때·활성화될 때 효과음")

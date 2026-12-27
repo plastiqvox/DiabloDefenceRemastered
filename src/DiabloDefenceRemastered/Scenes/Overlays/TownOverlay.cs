@@ -158,7 +158,7 @@ public sealed class TownOverlay(GameFlow flow) : IScene
             return false;
         }
         save.SetMeta(ranks, shards);
-        flow.App.Audio?.PlayUi("menu_select");
+        flow.App.Audio?.PlayUi(Core.Audio.UiKeys.ShardSpend);
         flow.Log.Info($"META buy={u.Id} rank={ranks[u.Id]} shards={shards}");
         _notice = $"{u.Name} {ranks[u.Id]}단계";
         return true;

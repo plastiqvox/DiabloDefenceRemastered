@@ -188,6 +188,12 @@
       "channels": 1
     },
     {
+      "path": "own/sound/effects/bone_fall.wav",
+      "samples": 46746,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
       "path": "own/sound/effects/bonespear1.wav",
       "samples": 55213,
       "rate": 44100,
@@ -278,6 +284,18 @@
       "channels": 1
     },
     {
+      "path": "own/sound/effects/critical_hit.wav",
+      "samples": 14994,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/crypt_chains.wav",
+      "samples": 193158,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
       "path": "own/sound/effects/cursecast.wav",
       "samples": 65136,
       "rate": 44100,
@@ -298,6 +316,18 @@
     {
       "path": "own/sound/effects/cyclonearmor.wav",
       "samples": 70957,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/dash_land.wav",
+      "samples": 13583,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/dash_tired.wav",
+      "samples": 19845,
       "rate": 44100,
       "channels": 1
     },
@@ -370,6 +400,12 @@
     {
       "path": "own/sound/effects/egg_land3.wav",
       "samples": 13043,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/fine_equip.wav",
+      "samples": 90846,
       "rate": 44100,
       "channels": 1
     },
@@ -460,6 +496,12 @@
     {
       "path": "own/sound/effects/hammerlaunch1.wav",
       "samples": 74617,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/heavy_hit.wav",
+      "samples": 22050,
       "rate": 44100,
       "channels": 1
     },
@@ -574,6 +616,120 @@
     {
       "path": "own/sound/effects/item_staff.wav",
       "samples": 17287,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/knight_death.wav",
+      "samples": 109355,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/knight_drag.wav",
+      "samples": 32119,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/knight_draw.wav",
+      "samples": 40270,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/knight_helm.wav",
+      "samples": 45444,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/knight_hit1.wav",
+      "samples": 16576,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/knight_hit2.wav",
+      "samples": 17805,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/knight_lash.wav",
+      "samples": 19903,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/knight_plant.wav",
+      "samples": 32116,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/knight_slam.wav",
+      "samples": 46081,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/knight_spike.wav",
+      "samples": 19929,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/knight_step1.wav",
+      "samples": 27122,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/knight_step2.wav",
+      "samples": 28732,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/knight_stir.wav",
+      "samples": 86927,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/knight_stomp.wav",
+      "samples": 35398,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/knight_swell.wav",
+      "samples": 18955,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/knight_swing1.wav",
+      "samples": 26973,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/knight_swing2.wav",
+      "samples": 24236,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/lamp_heal.wav",
+      "samples": 86877,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/lamp_out.wav",
+      "samples": 40131,
       "rate": 44100,
       "channels": 1
     },
@@ -728,6 +884,18 @@
       "channels": 1
     },
     {
+      "path": "own/sound/effects/low_pulse.wav",
+      "samples": 25226,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/mana_short.wav",
+      "samples": 20375,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
       "path": "own/sound/effects/meteorimpact.wav",
       "samples": 54155,
       "rate": 44100,
@@ -788,14 +956,38 @@
       "channels": 1
     },
     {
+      "path": "own/sound/effects/oath_pages.wav",
+      "samples": 45864,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/oath_paid.wav",
+      "samples": 53802,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
       "path": "own/sound/effects/poisonnova.wav",
       "samples": 78366,
       "rate": 44100,
       "channels": 1
     },
     {
+      "path": "own/sound/effects/portal_enter.wav",
+      "samples": 26901,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
       "path": "own/sound/effects/potion_cork.wav",
       "samples": 12753,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/potion_denied.wav",
+      "samples": 14553,
       "rate": 44100,
       "channels": 1
     },
@@ -814,6 +1006,12 @@
     {
       "path": "own/sound/effects/rally_armor.wav",
       "samples": 49216,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/shard_spend.wav",
+      "samples": 52700,
       "rate": 44100,
       "channels": 1
     },
@@ -1106,7 +1304,25 @@
       "channels": 1
     },
     {
+      "path": "own/sound/effects/tome_cold.wav",
+      "samples": 50274,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/tome_fire.wav",
+      "samples": 72765,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
       "path": "own/sound/effects/tome_land.wav",
+      "samples": 53802,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/tome_lightning.wav",
       "samples": 53802,
       "rate": 44100,
       "channels": 1

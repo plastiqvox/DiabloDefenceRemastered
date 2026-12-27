@@ -153,6 +153,7 @@ public sealed class GateKnight(GateKnightParams p) : IAbilityPart, IPositioningP
         float stretch = action.DashLength;
         if (GateKnightBody.Aim(move, now) is > 0f and var rate) action.Dir = RoyalCombo.Turn(action.Dir, ctx.DirToHero, rate * ctx.Dt);
         Advance(ctx, action, move, before, now, stretch);
+        if (move == KnightMove.Rush && Passed(.21f)) Cue(ctx, CueKind.KnightDrag, self.Pos);
 
         var blows = GateKnightBody.Blows(move);
         for (var i = 0; i < blows.Length; i++)
@@ -167,7 +168,7 @@ public sealed class GateKnight(GateKnightParams p) : IAbilityPart, IPositioningP
         {
             if (!Passed(slam.T)) continue;
             var at = Spot(self.Pos, action.Dir, move, slam.T, slam.X, slam.Y, stretch);
-            Slam(ctx, at, slam.Burst > 0f ? 3f : 2f);
+            Slam(ctx, move, at, slam.Burst > 0f ? 3f : 2f);
             if (slam.Burst > 0f && Within(ctx, at, slam.Burst)) Hit(ctx, .7f, 22f);
         }
         switch (move)
@@ -181,7 +182,7 @@ public sealed class GateKnight(GateKnightParams p) : IAbilityPart, IPositioningP
                 ctx.World.Presentation.Shake(new ShakeEvent(ctx.Tick, 3f, .5f));
                 break;
             case KnightMove.Sweep:
-                if (Passed(GateKnightBody.LashAt - .1f)) Cue(ctx, CueKind.KnightSwing, self.Pos);
+                if (Passed(GateKnightBody.LashAt - .1f)) Cue(ctx, CueKind.KnightLash, self.Pos);
                 if (!action.Hit && GateKnightBody.LashTouches(before, now, self.Pos, action.Dir, ctx.HeroPos, Body(ctx)))
                 {
                     action.Hit = true;
@@ -189,7 +190,7 @@ public sealed class GateKnight(GateKnightParams p) : IAbilityPart, IPositioningP
                 }
                 break;
             case KnightMove.Flail:
-                if (Passed(GateKnightBody.FlailAt - .2f)) Cue(ctx, CueKind.KnightSwing, self.Pos);
+                if (Passed(GateKnightBody.FlailAt - .2f)) Cue(ctx, CueKind.KnightLash, self.Pos);
                 if (Passed(GateKnightBody.FlailAt) && Within(ctx, Landing(self.Pos, action), FlailRadius)) Hit(ctx, 1.3f, 24f);
                 break;
             case KnightMove.Burrow:
@@ -311,9 +312,17 @@ public sealed class GateKnight(GateKnightParams p) : IAbilityPart, IPositioningP
         ? foot + GateKnightBody.Floor(GateKnightBody.Thrown(stretch), dir)
         : foot + GateKnightBody.Floor(new(x, y + GateKnightBody.Way(move, t)), dir);
 
-    private static void Slam(in EnemyCtx ctx, Vector2 at, float shake)
+    private static void Slam(in EnemyCtx ctx, KnightMove move, Vector2 at, float shake)
     {
-        Cue(ctx, CueKind.KnightSlam, at);
+        // 땅을 찍는 순간의 동작을 보존한다. 틱이 끝나면 이미 다음 동작으로 넘어갈 수 있다.
+        var pattern = move switch
+        {
+            KnightMove.Wake => nameof(KnightMove.Wake),
+            KnightMove.Stomp => nameof(KnightMove.Stomp),
+            KnightMove.Flail => nameof(KnightMove.Flail),
+            _ => null,
+        };
+        Cue(ctx, CueKind.KnightSlam, at, pattern);
         ctx.World.Presentation.Shake(new ShakeEvent(ctx.Tick, shake, .16f));
     }
 
@@ -335,7 +344,8 @@ public sealed class GateKnight(GateKnightParams p) : IAbilityPart, IPositioningP
 
     private static bool Within(in EnemyCtx ctx, Vector2 at, float radius) => Ground(ctx.HeroPos - at).Length() < radius + Body(ctx);
 
-    private static void Cue(in EnemyCtx ctx, CueKind kind, Vector2 at) => ctx.World.Presentation.Cue(new CueEvent(ctx.Tick, kind, at, ctx.Self.Def, ctx.Self.Id));
+    private static void Cue(in EnemyCtx ctx, CueKind kind, Vector2 at, string? pattern = null) =>
+        ctx.World.Presentation.Cue(new CueEvent(ctx.Tick, kind, at, ctx.Self.Def, ctx.Self.Id, pattern));
 
     private static float Body(in EnemyCtx ctx) => ctx.Decoy is { } decoy ? decoy.Radius * .5f : ctx.World.Hero.Radius;
 

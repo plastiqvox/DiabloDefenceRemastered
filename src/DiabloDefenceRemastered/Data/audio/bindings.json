@@ -197,6 +197,33 @@
       "sorcerer": { "hurt": "snd_sorcerer_hurt", "death": "snd_sorcerer_death" }
     },
     "ui": {
+      "forest_waking": "snd_forest_waking",
+      "forest_lid": "snd_forest_lid",
+      "forest_gust": "snd_forest_gust",
+      "forest_glove": "snd_forest_glove",
+      "forest_landing": "snd_forest_landing",
+      "forest_feathers": "snd_forest_feathers",
+      "forest_wings": "snd_forest_wings",
+      "forest_pile": "snd_forest_pile",
+      "forest_pilgrim_gear": "snd_forest_pilgrim_gear",
+      "forest_slow": "snd_forest_slow",
+      "dash_land": "snd_dash_land",
+      "dash_tired": "snd_dash_tired",
+      "mana_short": "snd_mana_short",
+      "low_pulse": "snd_low_pulse",
+      "heavy_hit": "snd_heavy_hit",
+      "critical_hit": "snd_critical_hit",
+      "potion_denied": "snd_potion_denied",
+      "lamp_heal": "snd_lamp_heal",
+      "portal_enter": "snd_portal_enter",
+      "tome_fire": "snd_tome_fire",
+      "tome_cold": "snd_tome_cold",
+      "tome_lightning": "snd_tome_lightning",
+      "shard_spend": "snd_shard_spend",
+      "bone_fall": "snd_bone_fall",
+      "crypt_chains": "snd_crypt_chains",
+      "lamp_out": "snd_lamp_out",
+      "fine_equip": "snd_fine_equip",
       "crypt_drip": "snd_crypt_drip",
       "torch_low": "snd_torch_low",
       "coffin_knock": "snd_coffin_knock",
@@ -212,11 +239,11 @@
       "menu_move": "snd_titlemov", "menu_select": "snd_titlslct", "level_up": "snd_magic", "chest_open": "snd_chest",
       "elite_pack": "snd_magic1", "door_open": "snd_portal_blue", "potion_drink": "snd_drink",
       // 단계 2(wp4): 회복 문 들어옴 = 물약 소리(기획 12.7 물약 보상 invpot), 사기 = 금화, 상자 → 책 = flipbook, 장비 끼우기 = 칸마다.
-      // potion_denied·shop_denied 는 걸지 않는다 — 기획 11.7 "원작 '못 함' 소리 sfx\items\ 중, 없으면 무음" 인데 sfx\items 에 그런 소리가 없다(cantdoit 없음, 원본 확인)
+      // 상점 구매 실패는 무음. 물약 사용 실패는 빈 병 소리.
       "heal_on_enter": "snd_invpot", "shop_buy": "snd_shop_gold", "chest_drop": "snd_flipbook",
       "equip": "snd_invgrab", "equip_head": "snd_invcap", "equip_body": "snd_invlarm", "equip_body_heavy": "snd_invharm",
       "equip_shield": "snd_invshiel", "equip_staff": "snd_invstaf", "equip_ring": "snd_invring",
-      // 회피 대시 시작. 거절될 때는 HUD에만 알린다.
+      // 회피 대시 시작. 스태미나 부족과 착지는 별도 신호.
       "blink": "snd_blink",
       // 방패(2026-12-24): 프로스트 실드가 막을 때·다 깨질 때, 라이트닝 실드가 탄을 받아칠 때
       "shield_hold": "snd_shield_hold", "shield_shatter": "snd_shield_shatter", "parry": "snd_parry",
@@ -266,6 +293,8 @@
       "forest_pilgrim_effort": "snd_pilgrim_effort", "forest_murmur": "snd_pilgrim_murmur",
       // 문지기 기사: 석상이 갈라질 때, 칼을 뽑을 때, 칼이 지나갈 때, 땅을 칠 때, 투구가 떨어질 때, 촉수가 솟기 전과 솟을 때, 쇠 발을 디딜 때
       "knight_stir": "snd_knight_stir", "knight_draw": "snd_knight_draw", "knight_swing": "snd_knight_swing", "knight_slam": "snd_knight_slam",
+      "knight_plant": "snd_knight_plant", "knight_drag": "snd_knight_drag", "knight_stomp": "snd_knight_stomp",
+      "knight_lash": "snd_knight_lash", "knight_helm": "snd_knight_helm",
       "knight_burst": "snd_knight_burst", "knight_swell": "snd_knight_swell", "knight_spike": "snd_knight_spike", "knight_step": "snd_knight_step",
       "step_light": "snd_step_light",
       "step_medium": "snd_step_medium",
@@ -284,6 +313,7 @@
       "fx_poison_pool": "snd_venom_brew"
     },
     "rewards": {
+      "shrine_fascinating": { "collect": "snd_oath_paid", "open": "snd_oath_pages" },
       "reward_tome":  { "collect": "snd_invbook", "open": "snd_readbook" },
       "reward_elixir": { "collect": "snd_invpot" },
       "reward_chest": { "collect": "snd_chest" },

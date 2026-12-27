@@ -13,6 +13,8 @@ public sealed class ForestAmbience(ulong seed)
     private readonly RandomStream _whispers = new(seed ^ 0xF0E5_7A12UL);
     private EntityId _speaker;
     private int _murmur;
+    private int _settle;
+    private bool _slowed;
 
     public const string Stage = "stage_forest";
     public static float Gain(World world) => world.Road?.Fighting is null ? 1f : .56f;
@@ -21,6 +23,8 @@ public sealed class ForestAmbience(ulong seed)
     {
         _speaker = default;
         _murmur = 0;
+        _settle = 0;
+        _slowed = false;
         _last = -1;
         _next = 0;
         _woods = Delay(2, 4);
@@ -73,6 +77,22 @@ public sealed class ForestAmbience(ulong seed)
         Murmur(world, road, router, mixer, sink, quiet && road.Fighting is null);
         if (!quiet) return;
         int now = world.Tick;
+        if (!_slowed && road.SlowedTick >= 0)
+        {
+            _slowed = true;
+            Play(UiKeys.ForestSlow, world.Hero.Pos);
+        }
+        // 컷신을 건너뛰어도 조작을 돌려받은 뒤 한 번만, 처음 눈을 뜨는 관에서.
+        if (_settle == 0) _settle = now + World.TicksPerSecond;
+        if (_settle > 0 && now >= _settle)
+        {
+            _settle = -1;
+            if (road.Memory.Leg == 0 && road.Fighting is null && SoundMixer.GroundDistance(road.Start, world.Hero.Pos) < 400)
+            {
+                Play(UiKeys.ForestPile, road.Start);
+                _next = Math.Max(_next, now + 2 * World.TicksPerSecond);
+            }
+        }
         // 앞 소리의 꼬리가 끝날 때까지 나머지 순서를 미룬다. 물방울이 들어올 한 자리는 남긴다.
         if (now < _next) return;
         if (now >= _crow)

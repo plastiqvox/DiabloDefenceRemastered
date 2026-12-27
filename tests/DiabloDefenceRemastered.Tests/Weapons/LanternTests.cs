@@ -238,6 +238,7 @@ public class LanternTests
     public void Buff_InZone_LingersAfterLeaving_AddsStats()
     {
         var (_, w) = LampWorld(TestLamps with { Burn = 99f });
+        w.Presentation.Enabled = true;
         HeroStats.Recompute(w);
         var baseDamage = w.Hero.Stats[StatKey.DamagePct];
         var lamp = new Lamp { Pos = w.Hero.Pos + new Vector2(100f, 0f), Burn = 99f, Buff = 0 };
@@ -253,8 +254,10 @@ public class LanternTests
         for (var i = 0; i < Core.Sim.World.TicksPerSecond / 2; i++) Lantern.Tick(w);    // 0.5초 — 아직 남음(linger 1초)
         Assert.Equal(0, w.Hero.LampBuff);
         Assert.Null(Lantern.HeroLamp(w));
+        Assert.DoesNotContain(w.Presentation.Cues.AsSpan().ToArray(), c => c.Kind == CueKind.LampExpired);
         for (var i = 0; i < Core.Sim.World.TicksPerSecond / 2 + 2; i++) Lantern.Tick(w);
         Assert.Equal(-1, w.Hero.LampBuff);
+        Assert.Single(w.Presentation.Cues.AsSpan().ToArray(), c => c.Kind == CueKind.LampExpired);
         Assert.True(w.Combat.StatsDirty);
         HeroStats.Recompute(w);
         Assert.Equal(baseDamage, w.Hero.Stats[StatKey.DamagePct], 4);
@@ -431,6 +434,7 @@ public class LanternTests
     public void Ogden_HealingRanksMatchPreviewAndNeverGateTheBuff(int rank, float expected)
     {
         var (t, w) = LampWorld(TestLamps with { KindleHealPct = 0f }, OgdenRules());
+        w.Presentation.Enabled = true;
         w.Options = w.Options with { MetaRanks = new Dictionary<string, int>
         {
             ["growth_lamp_count"] = Math.Max(1, rank), ["growth_lamp_heal"] = rank,
@@ -450,6 +454,7 @@ public class LanternTests
         Assert.Equal(82f + expected, w.Hero.Hp);
         Assert.Equal(expected, lamp.LastHeal);
         Assert.Equal(expected, w.RunStats.Healing);
+        Assert.Equal(expected > 0 ? 1 : 0, w.Presentation.Cues.AsSpan().ToArray().Count(c => c.Kind == CueKind.LampRestored));
         Assert.Equal(rank == 0 ? 10f : 40f, w.Hero.Stamina);
     }
 

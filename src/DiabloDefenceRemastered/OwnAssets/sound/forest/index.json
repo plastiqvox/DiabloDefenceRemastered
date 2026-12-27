@@ -32,8 +32,44 @@
       "channels": 1
     },
     {
+      "path": "own/sound/forest/feathers.wav",
+      "samples": 26460,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/glove.wav",
+      "samples": 20727,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/gust.wav",
+      "samples": 150381,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/landing.wav",
+      "samples": 21829,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
       "path": "own/sound/forest/leaves.wav",
       "samples": 105399,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/lid.wav",
+      "samples": 62622,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/pile.wav",
+      "samples": 97020,
       "rate": 44100,
       "channels": 1
     },
@@ -70,6 +106,12 @@
     {
       "path": "own/sound/forest/pilgrim_effort3.wav",
       "samples": 40572,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/pilgrim_gear.wav",
+      "samples": 20286,
       "rate": 44100,
       "channels": 1
     },
@@ -128,6 +170,12 @@
       "channels": 1
     },
     {
+      "path": "own/sound/forest/slow.wav",
+      "samples": 41895,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
       "path": "own/sound/forest/staff_summon.wav",
       "samples": 149940,
       "rate": 44100,
@@ -182,10 +230,22 @@
       "channels": 1
     },
     {
+      "path": "own/sound/forest/waking.wav",
+      "samples": 22491,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
       "path": "own/sound/forest/wind.wav",
       "samples": 938448,
       "rate": 44100,
       "channels": 2
+    },
+    {
+      "path": "own/sound/forest/wings.wav",
+      "samples": 82908,
+      "rate": 44100,
+      "channels": 1
     },
     {
       "path": "own/sound/forest/wood.wav",

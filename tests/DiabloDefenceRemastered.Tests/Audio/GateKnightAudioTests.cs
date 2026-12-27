@@ -1,0 +1,83 @@
+using DiabloDefenceRemastered.Core.Art;
+using DiabloDefenceRemastered.Core.Audio;
+using DiabloDefenceRemastered.Core.Modules;
+using DiabloDefenceRemastered.Tests.Art;
+
+namespace DiabloDefenceRemastered.Tests.Audio;
+
+public sealed class GateKnightAudioTests
+{
+    private static World AtGate()
+    {
+        var defs = RealArtDefs.Defs;
+        var run = new RunSession(defs, GameModules.CreateContext(), new RunStart(7, defs.Stages.Get("stage_forest"),
+            defs.HeroClasses.Get("sorcerer"), RunOptions.Default with { God = true }, 0));
+        var world = run.World;
+        world.Simulation!.Step();
+        world.Presentation.Clear();
+        world.Hero.Pos = world.Hero.PrevPos = world.Road!.End;
+        return world;
+    }
+
+    private static List<SoundRequest> Listen(World world, float seconds)
+    {
+        var router = new SoundRouter(world.Defs);
+        var sounds = new List<SoundRequest>();
+        for (int i = 0; i < World.TicksPerSecond * seconds; i++)
+        {
+            world.Simulation!.Step();
+            foreach (var cue in world.Presentation.Cues.AsSpan())
+            {
+                if (cue.Subject is not EnemyDef { Id: "gate_knight" } || !router.TryCue(cue, world, out var request)) continue;
+                if (!request.Def.Id.StartsWith("snd_knight_", StringComparison.Ordinal)) continue;
+                Assert.Equal(cue.Pos, request.Pos);
+                bool fixedPosition = cue.Kind is CueKind.KnightSlam or CueKind.KnightSwell or CueKind.KnightSpike;
+                Assert.Equal(fixedPosition ? default : cue.Source, request.Source);
+                sounds.Add(request);
+            }
+            world.Presentation.Clear();
+        }
+        return sounds;
+    }
+
+    [Fact]
+    public void Wake_PlaysStoneSheathAndDrawOnceOnTheirFrames()
+    {
+        var sounds = Listen(AtGate(), GateKnightBody.Length(KnightMove.Wake));
+        Assert.Equal(["snd_knight_stir", "snd_knight_plant", "snd_knight_draw"], sounds.Select(s => s.Def.Id));
+        Assert.InRange(Math.Abs(sounds[1].Tick - sounds[0].Tick - GateKnightBody.PlantAt * World.TicksPerSecond), 0f, 2f);
+        Assert.InRange(Math.Abs(sounds[2].Tick - sounds[0].Tick - GateKnightBody.DrawAt * World.TicksPerSecond), 0f, 2f);
+    }
+
+    [Theory]
+    [InlineData(KnightMove.Rush, 1f, "drag swing")]
+    [InlineData(KnightMove.Leap, 1.1f, "swing slam")]
+    [InlineData(KnightMove.Stomp, 1f, "stomp swing")]
+    [InlineData(KnightMove.Sweep, 1.5f, "swing lash")]
+    [InlineData(KnightMove.Flail, 1.3f, "lash helm")]
+    [InlineData(KnightMove.Burrow, 3.2f, "slam swell spike swell spike swell spike swell spike")]
+    public void Move_PlaysItsOwnSoundsInOrder(KnightMove move, float seconds, string expected)
+    {
+        var world = AtGate();
+        // 석상이 깨어나는 순간의 활성 행동에 원하는 동작만 지정한다. 무작위 선택과 거리에 의존하지 않는다.
+        Listen(world, .1f);
+        var knight = world.Enemies.Get(world.Road!.Legs[^1].Folk[0].Id)!;
+        Assert.True(knight.Action.Active);
+        knight.Action.Stage = (byte)move;
+        knight.Action.T = 0f;
+        knight.Action.Point = world.Hero.Pos;
+        var sounds = Listen(world, seconds);
+        Assert.Equal(expected.Split(' ').Select(key => "snd_knight_" + key), sounds.Select(s => s.Def.Id));
+    }
+
+    [Fact]
+    public void KnightSamples_LoadOnlyOnForestRoad()
+    {
+        var defs = RealArtDefs.Defs;
+        static bool Knight(string path) => path.StartsWith("own/sound/effects/knight_", StringComparison.Ordinal);
+        var all = AudioReach.Files(AudioReach.Sounds(defs, null)).Where(Knight).ToArray();
+        Assert.NotEmpty(all);
+        Assert.Equal(all, AudioReach.Files(AudioReach.Sounds(defs, defs.Stages.Get("stage_forest"))).Where(Knight));
+        Assert.DoesNotContain(AudioReach.Files(AudioReach.Sounds(defs, defs.Stages.Get("stage_cathedral"))), Knight);
+    }
+}

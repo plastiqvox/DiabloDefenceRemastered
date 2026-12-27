@@ -31,6 +31,7 @@ public sealed class SoundPipeline
     private readonly SoundRouter _router;
     private readonly SoundMixer _mixer;
     private readonly CreatureSounds _creatures = new();
+    private readonly HeroSounds _heroSounds = new();
     private readonly ForestAmbience _forest;
     private readonly HazardLoops _loops;
     private readonly SoundFollow _follow;
@@ -108,6 +109,7 @@ public sealed class SoundPipeline
         _monsters = _effects = _speech = 1f;
         if (!Muted) _sink!.SetCombatMix(1f, 1f, 1f);
         _creatures.Reset();
+        _heroSounds.Reset();
         _forest.Reset();
         ForestOpening = false;
         _follow.Clear();   // 새 방의 좌표와 섞이지 않게 남은 소리는 마지막 자리에 둔다
@@ -124,6 +126,7 @@ public sealed class SoundPipeline
         _router.Route(buffer, world, _mixer, skipBossVoices: true);
         if (_dialogue.Select(buffer, world) is { } line) _mixer.Request(line);
         _creatures.Update(buffer, world, _router, _mixer);
+        if (!ForestOpening) _heroSounds.Update(buffer, world, _router, _mixer);
         // 도입부에는 삽질과 낙엽을 장면에 맞춘다. 바람은 재생을 이어 간다.
         _forest.Update(world, _router, _mixer, Muted ? null : _sink, ForestOpening);
         _mixer.StopInactiveFuses(world, Muted ? null : _sink);

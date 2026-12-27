@@ -123,6 +123,7 @@ public static class Lantern
         var heal = PendingHeal(w, lamp, rules);
         if (heal > 0f) w.ApplyHealing(MathF.Min(hero.MaxHp, before + heal));
         lamp.LastHeal = hero.Hp - before;
+        if (lamp.LastHeal > 0) w.Presentation.Cue(new CueEvent(w.Tick, CueKind.LampRestored, hero.Pos, null));
         lamp.KindleDamage = 0;
         if (rules.KindleHealPct <= 0f || w.Defs.Rules.Hero?.Blink is not { } blink) return;
         var max = HeroBlink.MaxStamina(w);
@@ -143,7 +144,12 @@ public static class Lantern
         else if (hero.LampBuff >= 0)
         {
             hero.LampBuffTime -= World.Dt;
-            if (hero.LampBuffTime <= 0f) { hero.LampBuffTime = 0f; hero.LampBuff = -1; }
+            if (hero.LampBuffTime <= 0f)
+            {
+                hero.LampBuffTime = 0f;
+                hero.LampBuff = -1;
+                w.Presentation.Cue(new CueEvent(w.Tick, CueKind.LampExpired, hero.Pos, null));
+            }
         }
         if (hero.LampBuff != before) w.Combat.StatsDirty = true;
     }

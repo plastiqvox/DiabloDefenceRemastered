@@ -72,6 +72,8 @@ public sealed class LevelUpOverlay(GameFlow flow, World world, bool reward) : IS
         if (!_signaled && Age >= RiseTicks)
         {
             _signaled = true;
+            if (_offer.Source == OfferSource.Shrine && (_offer.Reward ?? world.Room?.Reward) is { } shrine)
+                flow.App.Audio?.PlayUi($"rewards.{shrine.Id}.open");
             flow.Signal(reward ? "reward" : "levelup");
         }
         if (Age < LockTicks) return;
@@ -182,10 +184,24 @@ public sealed class LevelUpOverlay(GameFlow flow, World world, bool reward) : IS
     private void Close(int chosen = -1)
     {
         _done = true;
-        var passive = (uint)chosen < (uint)_offer.Cards.Count &&
-            _offer.Cards[chosen].Kind is CardKind.NewPassive or CardKind.PassiveUpgrade;
-        flow.App.Audio?.PlayUi(passive ? Core.Audio.UiKeys.PassiveSeal : "menu_select");
+        flow.App.Audio?.PlayUi(ChoiceSound(chosen));
         _stack?.Pop();
+    }
+
+    private string ChoiceSound(int chosen)
+    {
+        if ((uint)chosen >= (uint)_offer.Cards.Count) return Core.Audio.UiKeys.MenuSelect;
+        var card = _offer.Cards[chosen];
+        if (card.Kind is CardKind.NewPassive or CardKind.PassiveUpgrade) return Core.Audio.UiKeys.PassiveSeal;
+        if (_offer.Source != OfferSource.Tome || card.Kind is not (CardKind.NewWeapon or CardKind.WeaponUpgrade) ||
+            !world.Defs.Weapons.TryGet(card.Id, out var spell)) return Core.Audio.UiKeys.MenuSelect;
+        return spell.Element switch
+        {
+            Element.Fire => Core.Audio.UiKeys.TomeFire,
+            Element.Cold => Core.Audio.UiKeys.TomeCold,
+            Element.Lightning => Core.Audio.UiKeys.TomeLightning,
+            _ => Core.Audio.UiKeys.MenuSelect,
+        };
     }
 
     /// <summary>

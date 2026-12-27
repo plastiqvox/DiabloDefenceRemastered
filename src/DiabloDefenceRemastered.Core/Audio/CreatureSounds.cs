@@ -8,12 +8,12 @@ namespace DiabloDefenceRemastered.Core.Audio;
 /// </summary>
 internal sealed class CreatureSounds
 {
-    private int _chain, _crawl, _weep, _slosh, _pulse;
+    private int _chain, _crawl, _weep, _slosh, _pulse, _gear;
     private readonly Dictionary<EntityId, int> _charge = [];   // 돌진 중인 구울이 마지막으로 보인 프레임
 
     public void Reset()
     {
-        _chain = _crawl = _weep = _slosh = _pulse = 0;
+        _chain = _crawl = _weep = _slosh = _pulse = _gear = 0;
         _charge.Clear();
     }
 
@@ -28,13 +28,16 @@ internal sealed class CreatureSounds
             _pulse = cue.Tick + PulseInterval;
         }
 
-        Enemy? chain = null, crawl = null, weep = null, slosh = null, pulse = null, burning = null;
+        Enemy? chain = null, crawl = null, weep = null, slosh = null, pulse = null, burning = null, pilgrim = null;
         var listener = world.Hero.Pos;
         foreach (var e in world.Enemies.Items)
         {
             if (!e.IsAlive || e.Life != LifeState.Active || e.WakeTick > tick || e.Stunned || e.FrozenTime > 0) continue;
             switch (e.Def.Id)
             {
+                case "pilgrim_staff" or "pilgrim_bearer" or "pilgrim_lantern" when tick >= _gear && Walking(e):
+                    Nearest(ref pilgrim, e, listener, 280);
+                    break;
                 case "gravedigger" when tick >= _chain && Walking(e):
                     Nearest(ref chain, e, listener, 320);
                     break;
@@ -61,6 +64,7 @@ internal sealed class CreatureSounds
         }
 
         Play(chain, UiKeys.GraveChain, ref _chain, 36, 17);
+        Play(pilgrim, UiKeys.PilgrimGear, ref _gear, 74, 40);
         Play(crawl, UiKeys.LarvaCrawl, ref _crawl, 104, 49);
         Play(weep, UiKeys.BrideWeep, ref _weep, 630, 282);
         Play(slosh, UiKeys.VenomSlosh, ref _slosh, 119, 54);

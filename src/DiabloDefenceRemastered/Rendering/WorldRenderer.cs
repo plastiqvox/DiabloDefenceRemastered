@@ -211,6 +211,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
 
     internal Vector2? DripAt(Vector2 hero, float time) => Outdoors ? null : _ambient?.DripAt(hero, time);
     internal Vector2? ForestDrop { get; private set; }
+    internal Vector2? ForestTakeoff { get; private set; }
     /// <summary>이번 프레임에 문지기 기사가 디딘 발.</summary>
     internal IReadOnlyList<Vector2> KnightSteps => _knight?.Steps ?? [];
     /// <summary>벽 없는 바깥 방(숲·섬)이면 낙수·사슬·거미줄·쥐 같은 실내 기척을 두지 않는다.</summary>
@@ -333,6 +334,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         renderer.Life = _forestLife ??= new ForestLife(Art.Store.AssetRoot);
         _walkable ??= (x, y) => _world?.Arena?.IsWalkable(x, y) == true;
         _forestLife.Update(device, room, iso, f.View, (f.StageTick + _alphaInterp) * World.Dt, alarms[..a], _walkable);
+        ForestTakeoff = _forestLife.Takeoff;
     }
 
     /// <summary>길목이 막히고 열린 틱을 울타리에 알린다.</summary>
@@ -353,6 +355,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
 
     public void Draw(World world, RenderContext rc, float alpha)
     {
+        ForestTakeoff = null;
         HeroDrawFacing = world.Hero.Facing;
         BossScreenBounds = null;
         var g = rc as GameRenderContext ?? throw new InvalidOperationException("WorldRenderer 는 RenderServices.CreateContext 의 맥락에서만 그린다");

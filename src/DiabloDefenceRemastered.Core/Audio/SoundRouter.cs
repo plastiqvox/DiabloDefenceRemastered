@@ -1,3 +1,5 @@
+using DiabloDefenceRemastered.Core.Art;
+
 namespace DiabloDefenceRemastered.Core.Audio;
 
 /// <summary>
@@ -114,7 +116,17 @@ public sealed class SoundRouter(GameDefs defs)
             case CueKind.KnightStir: sound = Ui(UiKeys.KnightStir); break;
             case CueKind.KnightDraw: sound = Ui(UiKeys.KnightDraw); break;
             case CueKind.KnightSwing: sound = Ui(UiKeys.KnightSwing); break;
-            case CueKind.KnightSlam: sound = Ui(UiKeys.KnightSlam); break;
+            case CueKind.KnightDrag: sound = Ui(UiKeys.KnightDrag); break;
+            case CueKind.KnightLash: sound = Ui(UiKeys.KnightLash); break;
+            case CueKind.KnightSlam:
+                sound = Ui(cue.Pattern switch
+                {
+                    nameof(KnightMove.Wake) => UiKeys.KnightPlant,
+                    nameof(KnightMove.Stomp) => UiKeys.KnightStomp,
+                    nameof(KnightMove.Flail) => UiKeys.KnightHelm,
+                    _ => UiKeys.KnightSlam,
+                });
+                break;
             case CueKind.KnightBurst: sound = Ui(UiKeys.KnightBurst); break;
             case CueKind.KnightSwell: sound = Ui(UiKeys.KnightSwell); break;
             case CueKind.KnightSpike: sound = Ui(UiKeys.KnightSpike); break;
@@ -221,7 +233,8 @@ public sealed class SoundRouter(GameDefs defs)
                 pos = null;
                 break;
             case CueKind.ShopBuy:
-                if (cue.Subject is ItemBaseDef or MerchantDef) sound = Ui(UiKeys.ShopBuy);
+                if (cue.Subject is ItemBaseDef or MerchantDef)
+                    sound = cue.Pattern == "double_affix" ? Ui(UiKeys.FineEquip) ?? Ui(UiKeys.ShopBuy) : Ui(UiKeys.ShopBuy);
                 pos = null;
                 break;
             case CueKind.ShopDenied:
@@ -231,7 +244,15 @@ public sealed class SoundRouter(GameDefs defs)
             case CueKind.ChestDrop:
                 if (cue.Subject is RewardDef) sound = Ui(UiKeys.ChestDrop);
                 break;
-            // 대시 시작은 한 번만 재생한다. 스태미나가 모자라면 HUD에서만 알린다.
+            // 벽에 막히거나 회피가 진행 중이면 탈진음을 내지 않는다.
+            case CueKind.BlinkDenied when world?.Defs.Rules.Hero?.Blink is { } rules &&
+                world.Hero.DashTime <= 0 && world.Hero.Stamina + Sim.Heroes.HeroBlink.Eps < Sim.Heroes.HeroBlink.Cost(world.Hero, rules):
+                sound = Ui(UiKeys.DashTired);
+                pos = null;
+                break;
+            case CueKind.DashLanded: sound = Ui(UiKeys.DashLand); break;
+            case CueKind.LampRestored: sound = Ui(UiKeys.LampHeal); break;
+            case CueKind.LampExpired: sound = Ui(UiKeys.LampOut); break;
             case CueKind.Blink:
                 sound = Ui(UiKeys.Blink);
                 pos = null;
@@ -243,6 +264,7 @@ public sealed class SoundRouter(GameDefs defs)
         {
             CueKind.WeaponFired or CueKind.ShieldHold or CueKind.ShieldShatter or CueKind.Parry or CueKind.HeroHurt or CueKind.HeroDied or CueKind.DeathDefiance => EntityId.Hero,
             CueKind.ProjectileLanded => default,   // 쏜 쪽이 아니라 떨어진 자리에서 난다
+            CueKind.KnightSlam or CueKind.KnightSwell or CueKind.KnightSpike => default,   // 지면의 소리는 기사를 따라가지 않는다
             _ => cue.Source.IsHero ? default : cue.Source,
         };
         request = new SoundRequest(sound, cue.Tick, pos, category, limit,
@@ -410,6 +432,32 @@ public enum UnitRole : byte { Attack, Hit, Death, Special }
 public static class UiKeys
 {
     public const string MenuMove = "menu_move";
+    public const string ForestWaking = "forest_waking";
+    public const string ForestLid = "forest_lid";
+    public const string ForestGust = "forest_gust";
+    public const string ForestGlove = "forest_glove";
+    public const string ForestLanding = "forest_landing";
+    public const string ForestFeathers = "forest_feathers";
+    public const string ForestWings = "forest_wings";
+    public const string ForestPile = "forest_pile";
+    public const string PilgrimGear = "forest_pilgrim_gear";
+    public const string ForestSlow = "forest_slow";
+    public const string DashLand = "dash_land";
+    public const string DashTired = "dash_tired";
+    public const string ManaShort = "mana_short";
+    public const string LowPulse = "low_pulse";
+    public const string HeavyHit = "heavy_hit";
+    public const string CriticalHit = "critical_hit";
+    public const string LampHeal = "lamp_heal";
+    public const string PortalEnter = "portal_enter";
+    public const string TomeFire = "tome_fire";
+    public const string TomeCold = "tome_cold";
+    public const string TomeLightning = "tome_lightning";
+    public const string ShardSpend = "shard_spend";
+    public const string BoneFall = "bone_fall";
+    public const string CryptChains = "crypt_chains";
+    public const string LampOut = "lamp_out";
+    public const string FineEquip = "fine_equip";
     public const string MenuSelect = "menu_select";
     public const string LevelUp = "level_up";
     public const string ChestOpen = "chest_open";
@@ -494,6 +542,8 @@ public static class UiKeys
     /// <summary>문지기 기사: 석상이 갈라짐 · 칼을 뽑음 · 칼이나 촉수가 바람을 가름 · 땅을 침 · 투구가 떨어지고 촉수가 나옴 · 땅이 들썩임 · 촉수가 솟음 · 쇠 발을 디딤(그림 쪽 시간표).</summary>
     public const string KnightStir = "knight_stir", KnightDraw = "knight_draw", KnightSwing = "knight_swing", KnightSlam = "knight_slam";
     public const string KnightBurst = "knight_burst", KnightSwell = "knight_swell", KnightSpike = "knight_spike", KnightStep = "knight_step";
+    public const string KnightDrag = "knight_drag", KnightLash = "knight_lash", KnightPlant = "knight_plant";
+    public const string KnightStomp = "knight_stomp", KnightHelm = "knight_helm";
     public const string CryptDrip = "crypt_drip";
     public const string ForestWind = "forest_wind", ForestWood = "forest_wood", ForestLeaves = "forest_leaves";
     public const string ForestBrush = "forest_brush", ForestCrow = "forest_crow", ForestDrop = "forest_drop";
@@ -550,6 +600,11 @@ public static class UiKeys
     public static IReadOnlyList<string> All { get; } =
     [
         MenuMove, MenuSelect, LevelUp, ChestOpen, ElitePack, DoorOpen, RoomClear, PotionDrink,
+        ForestWaking, ForestLid, ForestGust, ForestGlove, ForestLanding,
+        ForestFeathers, ForestWings, ForestPile, PilgrimGear, ForestSlow,
+        DashLand, DashTired, ManaShort, LowPulse, HeavyHit,
+        CriticalHit, LampHeal, PortalEnter, TomeFire, TomeCold,
+        TomeLightning, ShardSpend, BoneFall, CryptChains, LampOut, FineEquip,
         CryptDrip, TorchLow, CoffinKnock, LidKnock, BoneStep, ShardGain, PassiveSeal,
         ForestWind, ForestWood, ForestLeaves, ForestBrush, ForestCrow, ForestDrop, ForestDig, ForestStep, ForestMurmur, ForestSummon, ForestDigThree,
         StepLight, StepMedium, StepHeavy, StepWater, BreathLight, BreathHard,
@@ -560,6 +615,7 @@ public static class UiKeys
         IsellaDraw, IsellaLock, GhoulPounce, GhoulStep, GhoulLeap, GuardBreak, TendrilSweep, TendrilSnap, StaffArc, VeilVanish, VeilReturn, JudgmentDraw,
         RoadShut, RoadOpened, PilgrimWake, PilgrimEffort,
         KnightStir, KnightDraw, KnightSwing, KnightSlam, KnightBurst, KnightSwell, KnightSpike, KnightStep,
+        KnightDrag, KnightLash, KnightPlant, KnightStomp, KnightHelm,
         ShieldHold, ShieldShatter, Parry, PotionDenied, HealOnEnter, ShopBuy, ShopDenied, ChestDrop, Blink, EnemyShatter, BlizzardImpact, StormStrike, LampCandle, LampLit, LampCursed, PortalClose, PortalRedClose, PortalRedOpen, EquipOther, EquipHead, EquipBody, EquipBodyHeavy, EquipShield, EquipStaff, EquipRing,
     ];
 }

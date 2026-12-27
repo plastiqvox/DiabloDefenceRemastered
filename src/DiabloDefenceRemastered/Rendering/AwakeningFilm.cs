@@ -29,12 +29,17 @@ public sealed class AwakeningFilm
         if (Done) return null;
         return _ticks switch
         {
+            15 => UiKeys.ForestWaking,
             // 녹음에서 첫 타격까지 약 2틱 걸린다.
             79 or 124 or 169 => UiKeys.LidKnock,
-            (int)(Open * World.TicksPerSecond) => UiKeys.ForestWood,
+            (int)(Open * World.TicksPerSecond) => UiKeys.ForestLid,
+            (int)(Open * World.TicksPerSecond) + 66 => UiKeys.ForestGust,
+            (int)(Grip * World.TicksPerSecond) => UiKeys.ForestGlove,
             (int)(Grip * World.TicksPerSecond) + 14 => UiKeys.BreathHard,
             (int)(Climb * World.TicksPerSecond) => UiKeys.ForestLeaves,
+            (int)(Rise * World.TicksPerSecond) => UiKeys.ForestLanding,
             (int)(Rise * World.TicksPerSecond) + 2 => UiKeys.ForestStep,
+            (int)(Rise * World.TicksPerSecond) + 54 => UiKeys.ForestFeathers,
             // 소환음의 타격이 1.67초 뒤 장갑이 닫히는 장에 맞는다.
             (int)(Summon * World.TicksPerSecond) => UiKeys.ForestSummon,
             (int)(Dig * World.TicksPerSecond) => UiKeys.ForestDigThree,
