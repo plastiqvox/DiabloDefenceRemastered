@@ -49,7 +49,7 @@ public static class BlockImage
         return new Int2(BinaryPrimitives.ReadInt32LittleEndian(head[4..]), BinaryPrimitives.ReadInt32LittleEndian(head[8..]));
     }
 
-    private static byte[] Planes(byte[] data, bool gather)
+    internal static byte[] Planes(byte[] data, bool gather)
     {
         var result = new byte[data.Length];
         for (int plane = 0, at = 0; plane < BlockBytes; plane++)

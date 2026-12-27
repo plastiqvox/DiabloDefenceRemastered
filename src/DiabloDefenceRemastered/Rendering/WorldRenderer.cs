@@ -59,6 +59,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private RotAcidArt? _rotAcid;
     private LarvaArt? _larva;
     private GateKnightArt? _knight;
+    private MordenFleshArt? _morden;   // 주인은 ArtServices 다
     private LiveHero? _liveHero;
     private readonly EnemyMagic _enemyMagic = new();
     private readonly LanternAura _lanternAura = new();
@@ -462,6 +463,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _ringTex = prim.Ring;
         _larva?.Prepare(device, batch, f, Fx, _alphaInterp, s);
         _knight?.Prepare(device, f, Fx, _alphaInterp, s);
+        _morden = Art.Morden(wake: MordenFleshArt.Present(world));
+        _morden?.Prepare(device, batch, f, Fx, _alphaInterp, s);
         if (_liveHero is { } body && HeroFrame(world) is { } posed)
             body.Prepare(device, batch, posed.Sprite.Action, posed.Dir, posed.Frame, Vector2.Lerp(world.Hero.PrevPos, world.Hero.Pos, _alphaInterp), (f.StageTick + _alphaInterp) * World.Dt, s, posed.Hit);
 
@@ -1368,17 +1371,20 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         int cadence = pose < 0 && frame == 0 ? OssuaryCadence.Sample(e, clip) : -1;
         var marks = lifted;
         var floorY = draw.Y;
-        if (combat.Sheet is { } layout && Art.Store.Meta(layout.MetaFile) is { } meta &&
+        Texture2D? relief = null;
+        if (combat.Sheet == CryptSheet.Morden)
+        {
+            _morden?.Apply(e.Id.Key, anchor, def.Scale, ref tex, ref src, ref dest, ref relief);
+            pose = combat.Index;
+            marks += OssuaryPose.MarkOffset(combat) * def.Scale;
+            // 엎드리거나 짚은 손은 발보다 앞에 놓인다. 바닥의 독물이 그 위를 덮지 않게 한다.
+            floorY = MathF.Max(floorY, dest.Y1 - 2f);
+        }
+        else if (combat.Sheet is { } layout && Art.Store.Meta(layout.MetaFile) is { } meta &&
             meta.Actions["combat"].Rect(FacingMath.ToColumn(combat.Direction, 8), combat.Index + 1) is var rect &&
             Art.FloorSheet(layout.Page(rect.Page)) is { } combatSheet)
         {
             OssuaryPose.ApplyCombat(combatSheet, layout, rect, anchor, def.Scale, ref tex, ref src, ref dest);
-            if (layout == CryptSheet.Morden)
-            {
-                pose = combat.Index;
-                // 엎드리거나 짚은 손은 발보다 앞에 놓인다. 바닥의 독물이 그 위를 덮지 않게 한다.
-                floorY = MathF.Max(floorY, dest.Y1 - 2f);
-            }
             marks += OssuaryPose.MarkOffset(combat) * def.Scale;
             if (layout == CryptSheet.Combo)
                 _staff.Add(RoyalStaff.Clock(e.Action, bossPattern?.Def.Telegraph?.Time ?? 0f, (1f - _alphaInterp) * World.Dt),
@@ -1403,7 +1409,6 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         }
         if (def.Id == LarvaArt.EnemyId && _larva?.Apply(e, anchor, ref tex, ref src, ref dest, out var eggGlow) == true && eggGlow > 0f)
             _glows.Add(new GlowDraw(tex, src, dest, EggGlow, 0.42f * eggGlow * a));
-        Texture2D? relief = null;
         if (def.Id == GateKnight.Id)
         {
             _knight?.Apply(e, anchor, ref tex, ref src, ref dest, out relief);
@@ -1877,11 +1882,13 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var tint = c.Tint == default ? Rgb.White : c.Tint;
             var elapsed = anim.Time + _alphaInterp * World.Dt;
             var corpseTex = h.Pages[page];
-            if (c.Enemy.Id is "rotfeast" or "blackash")
+            Texture2D? relief = null;
+            if (c.Enemy.Id == MordenFleshArt.Boss) _morden?.Apply(c.Id.Key, foot, c.Scale, ref corpseTex, ref src, ref dest, ref relief);
+            else if (c.Enemy.Id == "blackash")
             {
-                var (body, die) = c.Enemy.Id == "rotfeast" ? (CryptSheet.Morden, MordenBody.Die) : (CryptSheet.Isella, IsellaBody.Die);
+                var body = CryptSheet.Isella;
                 if (Art.Store.Meta(body.MetaFile) is { } meta &&
-                    meta.Actions["combat"].Rect(FacingMath.ToColumn(c.Facing, 8), die.At(elapsed) + 1) is var rect &&
+                    meta.Actions["combat"].Rect(FacingMath.ToColumn(c.Facing, 8), IsellaBody.Die.At(elapsed) + 1) is var rect &&
                     Art.FloorSheet(body.Page(rect.Page)) is { } sheet)
                     OssuaryPose.ApplyCombat(sheet, body, rect, c.Pos, c.Scale, ref corpseTex, ref src, ref dest);
             }
@@ -1983,7 +1990,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var corpseSrc = new Rectangle(src.X0, src.Y0, src.Width, src.Height);
             // 시체는 바닥으로 쳐서 돌바닥의 결과 젖은 반사를 받는다. 모르덴은 서서 무너지고 누워도 높이가 있어, 그대로 두면 바닥이 몸에 비쳐 유령처럼 보인다.
             if (c.Enemy.Id is "rotfeast" or "blackash" || _bladeWaves?.Covers(c.Pos, c.Tick * World.Dt) == true)
-                _shaderLight?.AddGround(corpseTex, corpseSrc, dest, c.Pos.Y, unit: true);
+                _shaderLight?.AddGround(corpseTex, corpseSrc, dest, c.Pos.Y, relief, unit: true, flesh: relief is not null);
             f.Shapes.Add(new ShapeDraw(corpseTex, corpseSrc, dest, c.Pos, a * (1f - front.Z), false, false, FogShape: true));
             // 시체는 바닥과 같은 빛을 받는다. 숨진 순간 갑자기 어두워지지 않도록 적의 최소 밝기를 쓰러지는 동안 서서히 뺀다.
             var dim = 1f - MathF.Min(1f, elapsed / CorpseDimTime);

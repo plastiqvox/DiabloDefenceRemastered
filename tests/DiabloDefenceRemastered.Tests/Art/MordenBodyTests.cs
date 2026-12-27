@@ -1,20 +1,15 @@
 using DiabloDefenceRemastered.Core.Art;
-using DiabloDefenceRemastered.Core.Assets;
 using DiabloDefenceRemastered.Core.Sim.Enemies;
 using DiabloDefenceRemastered.Core.Sim.Enemies.Parts;
-using DiabloDefenceRemastered.Tests.Data;
 using DiabloDefenceRemastered.Tests.Enemies;
 
 namespace DiabloDefenceRemastered.Tests.Art;
 
-/// <summary>모르덴의 몸 그림(한 시트 489장 × 여덟 방향)이 시뮬레이션 시계와 맞물려 빠짐없이, 거꾸로 돌지 않고 나오는지.</summary>
+/// <summary>모르덴의 동작 489장이 시뮬레이션 시계와 맞물려 빠짐없이, 거꾸로 돌지 않고 나오는지.</summary>
 public sealed class MordenBodyTests
 {
-    private static readonly string Own = Path.Combine(RealData.RepoRoot(), "src", "DiabloDefenceRemastered", "OwnAssets");
-    private static string Disk(string file) => Path.Combine(Own, file["own/".Length..]);
-
     [Fact]
-    public void Clips_fill_the_sheet_without_gaps_or_overlaps()
+    public void Clips_fill_every_frame_without_gaps_or_overlaps()
     {
         int at = 0;
         foreach (var clip in new[]
@@ -28,21 +23,6 @@ public sealed class MordenBodyTests
         }
         Assert.Equal(MordenBody.Frames, at);
         Assert.Equal(MordenBody.Frames, CryptSheet.Morden.Frames);
-    }
-
-    /// <summary>압축은 4×4 픽셀 단위다. 칸이 그 경계에 놓여야 옆 그림이 묻어나지 않는다.</summary>
-    [Fact]
-    public void Every_frame_is_drawn_in_all_eight_directions_on_block_boundaries()
-    {
-        var sheet = CryptSheet.Morden;
-        var meta = SpriteMeta.Read(Disk(sheet.MetaFile));
-        Assert.Empty(meta.Validate());
-        var body = meta.Actions["combat"];
-        Assert.Equal((8, sheet.Frames, new Int2(sheet.Width, sheet.Height)), (body.Directions, body.Frames, body.Cell));
-        Assert.All(body.Rects, r => Assert.True(!r.IsEmpty && (r.X | r.Y | r.W | r.H) % 4 == 0, $"{r}"));
-        for (int i = 0; i < meta.Pages.Count; i++) Assert.True(File.Exists(Disk(sheet.Page(i))), sheet.Page(i));
-        var (_, width, height) = BlockImage.Unpack(File.ReadAllBytes(Disk(sheet.Page(meta.Pages.Count - 1))));
-        Assert.Equal(meta.Pages[^1], new Int2(width, height));
     }
 
     [Theory]

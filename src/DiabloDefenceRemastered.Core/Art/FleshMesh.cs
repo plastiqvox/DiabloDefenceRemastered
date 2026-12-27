@@ -1,0 +1,272 @@
+using System.IO.Compression;
+using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
+
+namespace DiabloDefenceRemastered.Core.Art;
+
+/// <summary>
+/// 모르덴의 3D 몸(<c>own/bosses/morden.flesh</c>, 2026-12-27). <see cref="MordenBody"/> 의 장마다 자세 하나를 주성분의 합으로 줄여 담고, 그림의 여덟 방향마다 원화 윤곽에 맞춘 밀림과 자세마다의 밝기를 따로 둔다.
+/// 여기에는 변하지 않는 자료만 있다. 지금 자세는 <see cref="FleshPose"/> 가 푼다. 굽는 법은 tools/UnitScalePack README "모르덴의 3D 몸".
+/// </summary>
+public sealed class FleshMesh
+{
+    public const string File = "own/bosses/morden.flesh";
+    public const int Directions = 8;
+    /// <summary>몸의 한 단위가 월드 px 로 몇인지.</summary>
+    public const float Size = .97f;
+    /// <summary>밝기를 바이트로 적을 때의 끝.</summary>
+    public const float Bright = 1.75f;
+    private const uint Magic = 0x314C464D;   // MFL1
+
+    internal sealed class Part
+    {
+        public int Start, Count, Wide, Terms;
+        public short[] Coarse = [];
+        public sbyte[] Fine = [];
+        public float[] Weights = [];
+    }
+
+    internal sealed class Side
+    {
+        public short[] Push = [];
+        public sbyte[] Face = [], Glow = [];
+        public byte[] Mean = [];
+        public float[] Weights = [];
+    }
+
+    /// <summary>푸는 점, 그리는 점(그림이 갈라지는 자리에서 겹친다), 구운 자세, 밝기 성분의 수.</summary>
+    public int Points { get; private init; }
+    public int Shown { get; private init; }
+    public int Poses { get; private init; }
+    internal int GlowTerms { get; private init; }
+    /// <summary>몸, 뿔, 수염, 허리천의 면 꼭짓점 수.</summary>
+    public IReadOnlyList<int> Corners { get; private init; } = [];
+    public ushort[] Facets { get; private init; } = [];
+    /// <summary>그리는 점이 가리키는 푸는 점, 그림 자리(u/16000, v/60000), 부품 번호(1 몸, 2 뿔, 3 수염, 4 허리천).</summary>
+    public ushort[] Source { get; private init; } = [];
+    public ushort[] Pictures { get; private init; } = [];
+    public byte[] Parts { get; private init; } = [];
+    /// <summary>대기 자세의 자리(1/100 단위). 살 위를 흐르는 물기를 여기에 붙인다.</summary>
+    public short[] Rest { get; private init; } = [];
+    internal byte[] Belly { get; private init; } = [];
+    internal ushort[] Near { get; private init; } = [];
+    internal ushort[] Proxy { get; private init; } = [];
+    internal int[] Faces { get; private init; } = [];
+    internal int[] FacesAt { get; private init; } = [];
+    internal short[] Mean { get; private init; } = [];
+    internal Part[] Bodies { get; private init; } = [];
+    internal Side[] Sides { get; private init; } = [];
+    internal Vector3[] Views { get; private init; } = [];
+
+    public static FleshMesh Read(Stream packed)
+    {
+        using var brotli = new BrotliStream(packed, CompressionMode.Decompress);
+        using var memory = new MemoryStream(48 << 20);
+        brotli.CopyTo(memory);
+        ReadOnlySpan<byte> rest = memory.GetBuffer().AsSpan(0, (int)memory.Length);
+        if (MemoryMarshal.Read<uint>(rest) != Magic) throw new InvalidDataException("모르덴의 몸 파일이 아니다");
+        rest = rest[4..];
+        var head = Take<int>(ref rest, 14);
+        int points = head[0], hard = head[1], shown = head[2], poses = head[3], glow = head[6], wide = head[7];
+        var mean = Take<short>(ref rest, points * 3);
+        var bodies = new Part[2];
+        for (int i = 0; i < 2; i++)
+        {
+            int terms = head[4 + i], count = (i == 0 ? hard : points - hard) * 3;
+            bodies[i] = new Part
+            {
+                Start = i == 0 ? 0 : hard * 3, Count = count, Wide = wide, Terms = terms,
+                Coarse = Take<short>(ref rest, wide * count), Fine = Take<sbyte>(ref rest, (terms - wide) * count), Weights = Take<float>(ref rest, poses * terms),
+            };
+        }
+        var near = Take<ushort>(ref rest, points);
+        var proxy = Take<ushort>(ref rest, points);
+        var source = Take<ushort>(ref rest, shown);
+        var pictures = Take<ushort>(ref rest, shown * 2);
+        int corners = head[8] + head[9] + head[10] + head[11];
+        var facets = Take<ushort>(ref rest, corners);
+        var parts = Take<byte>(ref rest, shown);
+        var belly = Take<byte>(ref rest, points);
+        var idle = Take<short>(ref rest, points * 3);
+        var views = Take<Vector3>(ref rest, Directions * 3);
+        var sides = new Side[Directions];
+        for (int d = 0; d < Directions; d++)
+            sides[d] = new Side
+            {
+                Push = Take<short>(ref rest, points * 3), Face = Take<sbyte>(ref rest, points * 3), Mean = Take<byte>(ref rest, points),
+                Glow = Take<sbyte>(ref rest, glow * points), Weights = Take<float>(ref rest, poses * glow),
+            };
+        if (rest.Length != 0) throw new InvalidDataException($"모르덴의 몸 파일이 {rest.Length}바이트 남는다");
+
+        // 점마다 닿은 면의 목록. 법선을 여러 줄기에서 한꺼번에 모은다.
+        var at = new int[points + 1];
+        foreach (ushort c in facets) at[source[c] + 1]++;
+        for (int i = 0; i < points; i++) at[i + 1] += at[i];
+        var fill = at.AsSpan(0, points).ToArray();
+        var faces = new int[corners];
+        for (int i = 0; i < corners; i++) faces[fill[source[facets[i]]]++] = i / 3;
+        return new FleshMesh
+        {
+            Points = points, Shown = shown, Poses = poses, GlowTerms = glow, Corners = [head[8], head[9], head[10], head[11]], Facets = facets, Source = source, Pictures = pictures,
+            Parts = parts, Rest = idle, Belly = belly, Near = near, Proxy = proxy, Faces = faces, FacesAt = at, Mean = mean, Bodies = bodies, Sides = sides, Views = views,
+        };
+
+        static T[] Take<T>(ref ReadOnlySpan<byte> from, int count) where T : unmanaged
+        {
+            int size = count * Marshal.SizeOf<T>();
+            var taken = new T[count];
+            from[..size].CopyTo(MemoryMarshal.AsBytes(taken.AsSpan()));
+            from = from[size..];
+            return taken;
+        }
+    }
+
+    internal static void Add(Span<float> to, ReadOnlySpan<sbyte> from, float by)
+    {
+        int i = 0;
+        if (Vector256.IsHardwareAccelerated)
+        {
+            ref float t = ref MemoryMarshal.GetReference(to);
+            ref sbyte f = ref MemoryMarshal.GetReference(from);
+            var m = Vector256.Create(by);
+            for (; i <= to.Length - 32; i += 32)
+            {
+                var (low, high) = Vector256.Widen(Vector256.LoadUnsafe(ref f, (nuint)i));
+                Four(ref t, i, low, m);
+                Four(ref t, i + 16, high, m);
+            }
+        }
+        for (; i < to.Length; i++) to[i] += from[i] * by;
+    }
+
+    internal static void Add(Span<float> to, ReadOnlySpan<short> from, float by)
+    {
+        int i = 0;
+        if (Vector256.IsHardwareAccelerated)
+        {
+            ref float t = ref MemoryMarshal.GetReference(to);
+            ref short f = ref MemoryMarshal.GetReference(from);
+            var m = Vector256.Create(by);
+            for (; i <= to.Length - 16; i += 16) Four(ref t, i, Vector256.LoadUnsafe(ref f, (nuint)i), m);
+        }
+        for (; i < to.Length; i++) to[i] += from[i] * by;
+    }
+
+    private static void Four(ref float to, int at, Vector256<short> from, Vector256<float> by)
+    {
+        var (low, high) = Vector256.Widen(from);
+        (Vector256.LoadUnsafe(ref to, (nuint)at) + Vector256.ConvertToSingle(low) * by).StoreUnsafe(ref to, (nuint)at);
+        (Vector256.LoadUnsafe(ref to, (nuint)at + 8) + Vector256.ConvertToSingle(high) * by).StoreUnsafe(ref to, (nuint)at + 8);
+    }
+}
+
+/// <summary>지금 보이는 자세 하나. 장이나 방향이 바뀔 때 <see cref="Solve"/> 가 몸을 풀고, 그림을 그릴 때마다 <see cref="Shake"/> 가 배의 밀림을 얹는다.</summary>
+public sealed class FleshPose(FleshMesh mesh)
+{
+    private const int Block = 6144;           // 한 줄기가 한 번에 푸는 수(셋의 배수)
+    private readonly float[] _at = new float[mesh.Points * 3], _glow = new float[mesh.Points];
+    private readonly Vector3[] _face = new Vector3[mesh.Facets.Length / 3], _out = new Vector3[mesh.Points], _along = new Vector3[mesh.Points];
+    private readonly Vector3[] _shape = new Vector3[mesh.Points], _place = new Vector3[mesh.Points], _normal = new Vector3[mesh.Points];
+    private int _frame = -1, _direction;
+
+    /// <summary>푸는 점의 자리(발에서 잰 월드 px: 화면 오른쪽, 위, 보는 이 쪽)와 같은 틀의 법선, 밝기(<see cref="FleshMesh.Bright"/> 가 1).</summary>
+    public ReadOnlySpan<Vector3> Place => _place;
+    public ReadOnlySpan<Vector3> Normal => _normal;
+    public ReadOnlySpan<float> Glow => _glow;
+
+    /// <summary>자세를 풀고 법선을 세우고 보는 방향의 밀림과 밝기를 얹는다. 장과 방향이 그대로면 아무것도 하지 않는다.</summary>
+    /// <param name="frame">몇 번째 장(<see cref="MordenBody.Frame"/>).</param>
+    public void Solve(int frame, int direction)
+    {
+        if (frame == _frame && direction == _direction) return;
+        (_frame, _direction) = (frame, direction);
+        var side = mesh.Sides[direction];
+        for (int b = 0; b < mesh.Bodies.Length; b++)
+        {
+            var body = mesh.Bodies[b];
+            int by = frame * body.Terms;
+            Parallel.For(0, (body.Count + Block - 1) / Block, n =>
+            {
+                int from = n * Block, count = Math.Min(Block, body.Count - from);
+                var to = _at.AsSpan(body.Start + from, count);
+                var mean = mesh.Mean.AsSpan(body.Start + from, count);
+                for (int i = 0; i < count; i++) to[i] = mean[i] * .005f;
+                for (int k = 0; k < body.Terms; k++)
+                    if (k < body.Wide) FleshMesh.Add(to, body.Coarse.AsSpan(k * body.Count + from, count), body.Weights[by + k]);
+                    else FleshMesh.Add(to, body.Fine.AsSpan((k - body.Wide) * body.Count + from, count), body.Weights[by + k]);
+            });
+        }
+        const int step = 4096;
+        Parallel.For(0, (_glow.Length + step - 1) / step, n =>
+        {
+            int from = n * step, count = Math.Min(step, _glow.Length - from);
+            var to = _glow.AsSpan(from, count);
+            for (int i = 0; i < count; i++) to[i] = side.Mean[from + i] * (FleshMesh.Bright / 255f);
+            for (int k = 0; k < mesh.GlowTerms; k++) FleshMesh.Add(to, side.Glow.AsSpan(k * _glow.Length + from, count), side.Weights[frame * mesh.GlowTerms + k]);
+        });
+        Parallel.For(0, (_face.Length + step - 1) / step, n =>
+        {
+            var at = MemoryMarshal.Cast<float, Vector3>(_at);
+            for (int f = n * step; f < Math.Min((n + 1) * step, _face.Length); f++)
+            {
+                var a = at[mesh.Source[mesh.Facets[f * 3]]];
+                _face[f] = Vector3.Cross(at[mesh.Source[mesh.Facets[f * 3 + 1]]] - a, at[mesh.Source[mesh.Facets[f * 3 + 2]]] - a);
+            }
+        });
+        int blocks = (_out.Length + step - 1) / step;
+        Parallel.For(0, blocks, n =>
+        {
+            var at = MemoryMarshal.Cast<float, Vector3>(_at);
+            for (int v = n * step; v < Math.Min((n + 1) * step, _out.Length); v++)
+            {
+                var sum = Vector3.Zero;
+                for (int j = mesh.FacesAt[v]; j < mesh.FacesAt[v + 1]; j++) sum += _face[mesh.Faces[j]];
+                sum = _out[v] = Unit(sum);
+                var edge = at[mesh.Near[v]] - at[v];
+                _along[v] = Unit(edge - sum * Vector3.Dot(edge, sum));
+            }
+        });
+        Vector3 right = mesh.Views[direction * 3], up = mesh.Views[direction * 3 + 1], near = mesh.Views[direction * 3 + 2];
+        Parallel.For(0, blocks, n =>
+        {
+            var at = MemoryMarshal.Cast<float, Vector3>(_at);
+            for (int v = n * step; v < Math.Min((n + 1) * step, _out.Length); v++)
+            {
+                int p = mesh.Proxy[v];
+                Vector3 o = _out[p], t = _along[p], c = Vector3.Cross(o, t);
+                var push = side.Push.AsSpan(v * 3, 3);
+                var face = side.Face.AsSpan(v * 3, 3);
+                var place = at[v] + (o * push[0] + t * push[1] + c * push[2]) * .005f;
+                var normal = o * face[0] + t * face[1] + c * face[2];
+                _shape[v] = new Vector3(Vector3.Dot(place, right), Vector3.Dot(place, up), Vector3.Dot(place, near)) * FleshMesh.Size;
+                _normal[v] = Unit(new Vector3(Vector3.Dot(normal, right), Vector3.Dot(normal, up), Vector3.Dot(normal, near)));
+            }
+        });
+    }
+
+    /// <summary>푼 자세에 출렁이는 배(<see cref="BellyJelly.Warp"/>)의 밀림을 얹어 <see cref="Place"/> 를 채운다. 배에 붙은 점만 움직인다.</summary>
+    /// <param name="centre">시트 칸 안의 배 가운데(px). <paramref name="origin"/> 은 몸의 원점이 놓인 자리, <paramref name="density"/> 는 월드 px 하나에 든 시트 px.</param>
+    public void Shake(ReadOnlyMemory<Vector2> warp, Vector2 centre, float reach, Vector2 origin, float density)
+    {
+        const int n = BellyJelly.Points, step = 8192;
+        Parallel.For(0, (_place.Length + step - 1) / step, k =>
+        {
+            var net = warp.Span;
+            for (int v = k * step; v < Math.Min((k + 1) * step, _place.Length); v++)
+            {
+                _place[v] = _shape[v];
+                float loose = Math.Min(1f, mesh.Belly[v] * (1.6f / 255f));
+                if (loose <= .01f) continue;
+                ref var p = ref _place[v];
+                float x = ((origin.X + p.X * density - centre.X) / reach + 1f) * .5f * (n - 1), y = ((origin.Y - p.Y * density - centre.Y) / reach + 1f) * .5f * (n - 1);
+                if (!(x >= 0f && y >= 0f && x < n - 1 && y < n - 1)) continue;
+                int i = (int)x, j = (int)y;
+                var push = Vector2.Lerp(Vector2.Lerp(net[j * n + i], net[j * n + i + 1], x - i), Vector2.Lerp(net[(j + 1) * n + i], net[(j + 1) * n + i + 1], x - i), y - j) * (loose / density);
+                p.X += push.X;
+                p.Y -= push.Y;
+            }
+        });
+    }
+
+    private static Vector3 Unit(Vector3 v) => v / (v.Length() + 1e-9f);
+}

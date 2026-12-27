@@ -1,11 +1,12 @@
 using System.Numerics;
 using DiabloAssetImporter.Imaging;
 
-// 4×4 픽셀 블록 압축(BC3). 색은 알파를 곱한 값으로 맞춘다. 두 끝 색을 주축에서 잡고, 고른 단계에 맞춰 끝 색을 다시 풀고, 한 칸씩 움직여 오차가 줄지 않을 때까지 다듬는다.
+// 4×4 픽셀 블록 압축(BC3). 스프라이트의 색은 알파를 곱한 값으로 맞춘다. 두 끝 색을 주축에서 잡고, 고른 단계에 맞춰 끝 색을 다시 풀고, 한 칸씩 움직여 오차가 줄지 않을 때까지 다듬는다.
 internal static class BlockEncoder
 {
     /// <summary>블록과, 비지 않은 블록의 채널당 제곱 오차 평균.</summary>
-    public static (byte[] Blocks, double Error) Encode(RgbaImage image)
+    /// <param name="straight">색에 알파를 곱하지 않는다(알파가 투명도가 아니거나 셰이더가 직접 뚫는 그림).</param>
+    public static (byte[] Blocks, double Error) Encode(RgbaImage image, bool straight = false)
     {
         int across = image.Width / 4, down = image.Height / 4;
         var blocks = new byte[across * down * BlockImage.BlockBytes];
@@ -24,6 +25,12 @@ internal static class BlockEncoder
                     int a = image.Pixels[p + 3];
                     any |= a > 0;
                     alpha[i] = (byte)a;
+                    if (straight)
+                    {
+                        any = true;
+                        color[i] = new(image.Pixels[p], image.Pixels[p + 1], image.Pixels[p + 2]);
+                        continue;
+                    }
                     // TextureStore.Premultiply 와 같은 반올림
                     color[i] = new((image.Pixels[p] * a + 127) / 255, (image.Pixels[p + 1] * a + 127) / 255, (image.Pixels[p + 2] * a + 127) / 255);
                 }

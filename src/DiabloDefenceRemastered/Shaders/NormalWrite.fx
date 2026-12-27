@@ -75,6 +75,7 @@ float SpriteHeight(float2 uv, float body)
 #define BODY_SLOPE 3.0      // 윤곽에서의 기울기
 #define BRUSH 0.35          // 3D 몸에 더하는 붓 자국의 요철
 #define FEATHER_SHINE 0.34  // 깃의 윤기
+#define WET_SHINE 0.42      // 흠뻑 젖은 살의 윤기
 
 // 실루엣을 부풀린 몸의 기울기(화면 오른쪽·아래로 두꺼워지는 정도). 둘레를 나선으로 훑어 몸이 있는 쪽을 찾는다.
 // 윤곽에서 가장 가파르고 몸 가운데로 갈수록 0 이 된다. px = 월드 1px 의 UV.
@@ -160,6 +161,8 @@ float4 BodyPS(VSOut input):COLOR0
     face.rgb/=max(face.a,0.001);
     float pale=1-smoothstep(0.07,0.34,(max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b)))/max(c.a,0.01));
     float shine=lerp(Attire(c,luminance,saturate(length(float2(dx,dy))*2.8),pale).x,FEATHER_SHINE,face.b);
+    // 살은 옷이나 쇠가 아니다. 젖은 만큼만 번들거린다(Flesh.fx).
+    if (abs(UnitSurface.z-1)<0.5) shine=lerp(0.06,WET_SHINE,face.b);
     float2 side=face.a>0?face.rg*2-1:0;
     float3 n=normalize(float3(side.x-dx*BRUSH,side.y+dy*BRUSH,sqrt(saturate(1-dot(side,side)))+0.001));
     // 화면 오른쪽, 화면 위, 카메라 쪽 → 화면 오른쪽, 바닥 아래쪽, 위

@@ -6,16 +6,16 @@ namespace DiabloDefenceRemastered.Core.Art;
 /// <summary>맨손으로 치는 세 동작. 번갈아 내려치기와 담즙 내려찍기는 시작이 같다.</summary>
 public enum FistMotion : byte { Hammer, Sweep, Crush }
 
-/// <summary>모르덴의 몸. 대기부터 죽음까지 한 시트(<see cref="CryptSheet.Morden"/>)를 시뮬레이션 시계로 읽고, 충돌과 이펙트도 같은 자리표를 쓴다.</summary>
+/// <summary>모르덴의 몸. 대기부터 죽음까지의 장을 시뮬레이션 시계로 고르고(3D 몸 <see cref="FleshMesh"/> 이 그 장의 자세를 푼다), 충돌과 이펙트도 같은 자리표를 쓴다.</summary>
 /// <remarks>
-/// 자리는 몸 좌표(오른쪽, 앞, 위)이고 바라보는 쪽으로 돌려 쓴다. 뿔이 왼쪽 어깨에만 있어 좌우 반전 없이 여덟 방향을 모두 그렸다.
+/// 자리는 몸 좌표(오른쪽, 앞, 위)이고 바라보는 쪽으로 돌려 쓴다. 뿔이 왼쪽 어깨에만 있어 좌우 반전 없이 여덟 방향을 모두 따로 둔다.
 /// 시각 0 은 맞는 순간(뿌리기와 분출은 나가는 순간, 돌진은 달리기 시작)이다.
 /// </remarks>
 public static partial class MordenBody
 {
     private const float F = 1f / 15f;
 
-    /// <summary>시트의 한 구간. 첫 장이 <paramref name="From"/> 초의 자세다.</summary>
+    /// <summary>동작 하나가 쓰는 장의 구간. 첫 장이 <paramref name="From"/> 초의 자세다.</summary>
     public readonly record struct Clip(int Start, int Count, float From, float Step = F)
     {
         public int At(float t) => Start + Math.Clamp((int)MathF.Floor((t - From) / Step + 1e-3f), 0, Count - 1);

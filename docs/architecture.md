@@ -2657,7 +2657,7 @@ v0.7(사용자 결정 R, 기획 2.5·13.1): 스테이지 정의 하나가 **액�
 | `mud_man` | `set_fat` · `blue`, ×1.15 | 패턴 `melee_slam` + 예고(6.5) | — |
 | `fire_clan` | `set_goatmace` · `red` + 발광 | `charge`, `spawn_group [5,7]` | — |
 | `corpse_spawn` | `set_zombie` · `grey`, ×0.65 | `chase_melee`(분열로만) | — |
-| `rotfeast` / `steelmace` | `set_rotfeast_remaster` ×1.6 + `MordenBody` 온몸 시트 / `set_goatmace` · `bhsm` ×1.4 + 붉은 발광 | 중간 보스 패턴(기획 v0.3 의 썩은 거인·타락한 기사 대장 그대로). 모르덴은 2026-12-25에 온몸 그림과 패턴을 새로 만들었다(아래 "모르덴의 몸") | — |
+| `rotfeast` / `steelmace` | `set_rotfeast_remaster` ×1.6 + `MordenFleshArt` 3D 몸 / `set_goatmace` · `bhsm` ×1.4 + 붉은 발광 | 중간 보스 패턴(기획 v0.3 의 썩은 거인·타락한 기사 대장 그대로). 모르덴은 2026-12-25에 온몸 그림과 패턴을 새로 만들었다(아래 "모르덴의 몸") | — |
 | `blackash` | `set_blackash_remaster` ×1.5 + `IsellaBody` 온몸 시트 + 발광 | `kite` + 1페이즈 패턴 8, 2페이즈 7(기획 9.4). 2026-12-25에 온몸 그림과 패턴을 새로 만들었다(아래 "이셀라의 몸") | `CinderDrop`·`CinderSnipe`, `points.line`·`stagger` |
 | `deathspit` (v0.5.3) | `set_acid` · `bfds` ×1.5 | `ground_hazard(trigger: cooldown)` + 패턴 `projectile_spread(pj_acid)` 둘(사방 / 부채 `clear_sight`) | — |
 | `baron_sludge` (v0.5.3) | `set_fat` · `bsm` ×1.5 | 패턴 `summon(mud_man)`·`melee_slam` + 예고, `split_on_death(mud_man)` | — |
@@ -3246,8 +3246,16 @@ public sealed class ShopState
 - `DeathHooksSystem`은 피해로 사망한 보스의 직속 소환수를 개별 죽음 훅보다 먼저 정리한다. 피해 판정에서 결정한 `WeakPoint`를 숫자와 타격 연출에 함께 전달한다. 절단 위치는 보스가 이동해도 고정한다.
 - `OssuaryPose`는 행동 시간과 방향으로 궁수·구울의 전용 동작을 고른다. `tools/PackOssuaryActions.ps1`로 5방향 원화와 좌우 반전 3방향을 발 위치에 맞춰 묶는다. 원화·프롬프트·검수 자료는 `G:/Workspace/art-previews/DiabloDefenceRemastered/ossuary-actions-1797540102417/`에 보관한다. 전용 효과음은 `tools/make_ossuary_sounds.py`로 생성한다.
 - `-TroopsOnly`는 이 폴더의 `knife.png`와 `roll.png`로 단검 4장과 벽 충돌 5장을 방향별로 묶는다. 2배 그림의 칸은 256×256, 기준점은 (128, 200)이다. 각 방향은 대기 자세의 발 위치를 따른다. 대장 집결은 검과 방패가 바뀌지 않도록 기존 공격 그림을 집결 시간에 맞춰 재생한다. 불타는 해골과 대장의 사망 첫 장은 `origin_by_dir`로 대기 자세에 맞춘다.
-- **모르덴의 몸**(2026-12-25): `CryptSheet.Morden`(`own/bosses/morden_body.bc3`) 한 시트에 대기·걷기·모든 공격·죽음이 1/15초 간격으로 489장 × 8방향 들어 있다. 뿔이 왼쪽 어깨에만 있어 좌우 반전 없이 여덟 방향을 모두 그렸다. `MordenBody.Frame`이 행동 시계로 장을 고르고, 주먹·입·배·발의 자리는 동작 모형에서 뽑은 `MordenBodyTable`에서 읽는다. 판정(`FistBlow`·`Pounce`·`Submerge`·`Vomit`·`Dash`)과 이펙트(`RotAcidArt`)가 같은 표를 쓰므로 그림과 맞는 자리가 어긋나지 않는다. 판정은 실제로 겨눈 쪽(`drawn: false`), 이펙트는 그림의 여덟 방향(`drawn: true`)을 쓴다. 뛰어오른 높이는 그림에만 더하고 그림자·깊이·판정은 바닥에 남는다.
+- **모르덴의 몸**(2026-12-25, 3D는 2026-12-27): 대기·걷기·모든 공격·죽음이 1/15초 간격으로 489장이고, 게임은 `MordenFleshArt`의 실시간 3D 몸을 그린다. 뿔이 왼쪽 어깨에만 있어 좌우 반전은 하지 않는다. `MordenBody.Frame`이 행동 시계로 장을 고르고, 주먹·입·배·발의 자리는 동작 모형에서 뽑은 `MordenBodyTable`에서 읽는다. 판정(`FistBlow`·`Pounce`·`Submerge`·`Vomit`·`Dash`)과 이펙트(`RotAcidArt`)가 같은 표를 쓰므로 그림과 맞는 자리가 어긋나지 않는다. 판정은 실제로 겨눈 쪽(`drawn: false`), 이펙트는 그림의 여덟 방향(`drawn: true`)을 쓴다. 뛰어오른 높이는 그림에만 더하고 그림자·깊이·판정은 바닥에 남는다.
   - 원화·동작 모형·프롬프트·최종 장은 `G:/Workspace/art-previews/DiabloDefenceRemastered/morden-moves-1225/`에 있다. 포장은 `tools/UnitScalePack/README.md`의 "모르덴"을 본다.
+  - **3D 몸**(2026-12-27): 스프라이트처럼 여덟 방향으로 끊고 장마다 자세 하나만 보인다. 장과 장 사이를 잇는 판도 만들어 견줬으나 사용자가 끊어 보이는 쪽을 골랐다.
+    `own/bosses/morden.flesh`(`FleshMesh`)에 54,258점·107,600면의 자세 489개가 주성분의 합으로 들어 있고, 방향마다 원화 윤곽에 맞춘 밀림과 자세마다의 밝기가 따로 있다. `FleshPose.Solve`는 장이나 방향이 바뀔 때만 몸을 풀고, `Shake`는 그릴 때마다 배의 밀림을 얹는다.
+    살결은 `own/bosses/morden.skins`(`FleshSkin`)에 방향마다 한 장, 수염과 허리천이 한 장씩이다. 줄인 그림까지 BC3로 담아 그래픽 메모리에 그대로 올린다(12.8MB). 살결의 알파는 젖은 정도라 색에 곱하지 않는다.
+    `Flesh.fx`가 월드 타깃을 걸기 전에 화면 화소와 1:1인 판에 두 곱으로 그려 줄이고, 먹선과 앞의 것이 드리우는 그늘과 젖은 반사를 얹는다. 유닛 그림 대신 이 판을 쓰므로 그림자·테두리·가림·시체는 다른 적과 같다. 면이 보는 쪽과 젖은 정도는 `NormalWrite.fx`의 `Body`로 넘겨 방의 빛을 받는다.
+    `ArtServices`가 모르덴이 나오는 층에서만 들고 있다. 로딩 화면이 다른 그림을 푸는 동안 뒤에서 읽고, 그가 없는 층으로 가면 내린다. 콘솔로 다른 층에 부르면 그 자리에서 읽는다. 파일이나 셰이더를 못 읽으면 `FLESH mesh=off`를 남기고 `set_rotfeast_remaster`의 기본 그림으로 그린다.
+  - **배의 출렁임**(2026-12-27): 몸은 장마다 끊기지만 배와 허리 뒤 살은 매 프레임 흔들린다.
+    얼마나 휘는지는 `BellyJelly`(15×15 점, 2.5Hz, 감쇠 0.15)가 고정 틱마다 푼다. 흔드는 힘은 동작 모형에서 뽑은 배의 가속도와 걸음·도약의 속도 변화다. 밀리는 거리는 배 반지름의 1/4을 넘지 않고, 얼면 굳는다. 세기는 `BellyJelly.Sway`이고 2가 사용자가 고른 "보통"이다.
+    살이 밀려도 되는 자리는 `own/bosses/morden_belly.map`(`BellyMap`)에 장과 방향마다 들어 있다. 팔·머리·수염은 0이다. 판정과 `MordenBodyTable`에는 영향이 없다.
   - 예전 모르덴의 `rotfeast_actions`, `morden_spray` 원화와 `boss_moves`의 내려치기·포식 줄, `ossuary_motion`의 앞 25자세는 게임이 더는 쓰지 않는다.
 - **거리 좁히기**(2026-12-26, 기획 9.4): `hurry`(`EnemyDef.Hurry` — `speed_mul`·`from`·`full`)는 추격하는 걸음을 `from` 부터 `full` 까지 서서히 빠르게 한다. 벽이 가로막으면 거리와 상관없이 가장 빠른 값이다.
   `pounce` 의 `chain` 은 이어 뛰는 횟수다. 박힌 주먹을 뽑는 순간 주인공이 `chain_from` 보다 멀면 다시 웅크려 뛰고, `follow_range` 안이면 자세를 다 되찾기 전에 끝내 주먹을 잇는다.
@@ -3268,7 +3276,7 @@ public sealed class ShopState
   - 기는 몸의 그림은 시간이 아니라 실제로 나아간 거리(`Enemy.Haul`, 팔 한 바퀴에 40px)로 넘긴다. 팔을 당길 때만 나아가므로 짚은 손이 미끄러지지 않는다. 기던 몸이 숨지면 `CorpseSpawned`의 `PoseFrom`·`PoseTo`가 엎드린 시체의 장을 넘기고, 얼어 깨지거나 숯이 되는 연출도 그 장을 쓴다. 끌린 핏자국은 다른 바닥 자국을 밀어내지 않게 `FloorMarks.Drags`에 따로 둔다.
   - 죽은 척하는 몸(`ZombieMaul.Feigning`)은 공포에 달아나지 않고, 포위 순서와 궁수의 퇴로 견제에서 전열로 치지 않는다.
   - 조각·동작 모형·최종 장은 `G:/Workspace/art-previews/DiabloDefenceRemastered/zombie-maul-1225/`에 있다. 포장은 `tools/UnitScalePack/README.md`의 "좀비의 공격"을 본다.
-- **압축 그림 `.bc3`**(`BlockImage`): 그래픽 카드가 압축된 채로 읽는 DXT5 블록(알파를 미리 곱함)을 바이트 자리별로 모아 Brotli로 묶은 파일이다. 시트 정의의 파일 이름이 `.bc3`이면 `TextureStore`가 풀어서 `SurfaceFormat.Dxt5`로 올린다. 모르덴 시트는 그래픽 메모리가 617MB에서 157MB로, 저장소 파일이 275MB에서 53MB로 줄었다. 이셀라 시트는 아홉 쪽에 45MB다. 폭과 높이가 4의 배수여야 하고, 어두운 영역의 색 단계가 조금 거칠어지므로 새 시트에 쓸 때는 게임 화면에서 PNG 판과 견준다.
+- **압축 그림 `.bc3`**(`BlockImage`): 그래픽 카드가 압축된 채로 읽는 DXT5 블록(알파를 미리 곱함)을 바이트 자리별로 모아 Brotli로 묶은 파일이다. 시트 정의의 파일 이름이 `.bc3`이면 `TextureStore`가 풀어서 `SurfaceFormat.Dxt5`로 올린다. 처음 쓴 모르덴 시트는 그래픽 메모리가 617MB에서 157MB로 줄었다(2026-12-27에 3D 몸으로 바꾸며 시트를 지웠다). 이셀라 시트는 아홉 쪽에 45MB다. 폭과 높이가 4의 배수여야 하고, 어두운 영역의 색 단계가 조금 거칠어지므로 새 시트에 쓸 때는 게임 화면에서 PNG 판과 견준다.
   - 스프라이트 정의(`Data/sprites`)의 시트도 `.bc3`일 수 있다. 메타(`SpriteMeta`)의 배율은 반드시 3(`AssetScale.Block`)이고, `LoadScale` 설정으로 줄이지 않는다. `ArtAssetValidator`가 배율과 쪽 크기를 검사한다.
 - **순례자의 몸**(2026-12-26, 규칙은 6.21): `own/monsters/pilgrim_<차림>.bc3`(지팡이 노인 `staff`, 짐꾼 `bearer`, 앞장 `lantern`)에 열한 동작 188장 × 8방향이 반전 없이 들어 있다. 3D 모형을 굽고 게임 원화의 붓질을 입혀 만들며(`tools/PilgrimSprites`), `tools/UnitScalePack --pilgrim`이 묶는다. 최종 칸과 천 풀이는 `G:/Workspace/art-previews/DiabloDefenceRemastered/pilgrims-1227/`에 있다. 차림마다 다섯에서 일곱 쪽이고, 셋을 합쳐 파일 65MB, 그래픽 메모리 257MB다. 칸은 160×192에 발 (80, 136)이고, 지팡이나 촉수가 멀리 나가는 `swing`·`attack`·`die`만 240×208에 발 (120, 136)이다.
   - 서기·걷기·후려치기·쓰러짐은 클립이고, 나머지 몸짓은 그림 묶음의 `poses`(`SpriteSetDef.Poses`)에 적는다. 어느 장을 그릴지는 `PilgrimBody.Pose`가 `ActionState`에서 고른다. `poses`에 적은 그림은 클립과 함께 미리 읽는다(`ActPreload`).
