@@ -18,6 +18,7 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import door
 import heap
 import paving
 import remains
@@ -83,12 +84,13 @@ mat('wild_statue', tex('gothic_statue', 'gothic_statue'), color=(0.62, 0.63, 0.6
 mat('wild_stone', cliff, color=(0.58, 0.58, 0.61), sat=0.18, rough=0.58)
 mat('wild_pave', own('gate_flag'), color=(0.63, 0.615, 0.61), sat=0.42, rough=0.58)      # 성문 앞 포석과 문턱(paving.py)
 mat('wild_stone_old', tex('mossy_rock'), color=(0.60, 0.60, 0.63), sat=0.30, rough=0.62)
-mat('wild_door', own('forest_gate'), color=(1.51, 1.48, 1.47), sat=0.99, rough=0.54)
+mat('wild_door', own('forest_gate'), color=(0.88, 0.77, 0.71), sat=0.72, rough=0.56)
 gate_arch = ('own/r3d/tex/forest_gate/arch_diff.png', 'own/r3d/tex/forest_gate/arch_nor.png')
 mat('wild_gate_arch', gate_arch, color=(0.56, 0.57, 0.61), sat=0.34, rough=0.65)
 mat('wild_gate_strap', rust, color=(0.74, 0.74, 0.75), sat=0.39, rough=0.38)
 S.mat('wild_gate_brass', diff=rust[0], color=(1.49, 1.32, 1.03), sat=0.18, rough=0.34)
-S.mat('wild_gate_scratch', diff=rust[0], color=(1.14, 0.89, 0.75), sat=0.22, rough=0.85)
+S.mat('wild_gate_lock', diff=rust[0], color=(1.10, 1.00, 0.74), sat=0.12, rough=0.40)
+S.mat('wild_gate_scratch', color=(0.33, 0.272, 0.225), rough=0.85)
 mat('wild_oldwood', planks, color=(0.84, 0.82, 0.80), sat=0.38, rough=0.70)     # 오래 삭은 관(heap.py)
 mat('wild_newwood', planks, color=(1.24, 1.10, 0.98), sat=0.46, rough=0.66)     # 무덤지기가 새로 짠 관
 mat('wild_canvas', own('burial_shroud'), color=(0.40, 0.32, 0.27), sat=0.55, rough=0.85)
@@ -1577,47 +1579,6 @@ print(f'WAYSIDE lamps={lit}')
 # ── 성문 ─────────────────────────────────────────────────────────
 
 
-def scratches(w, z0, z1, front, count, clear_x=0.0):
-    """문 바깥쪽을 긁어 댄 손톱자국. 서너 줄이 한 손이다."""
-    v, f, laid = [], [], []
-    got = tries = 0
-    while got < count and tries < 9000:
-        tries += 1
-        x, z = R.gauss(0, w * 0.30), z0 + (z1 - z0) * R.betavariate(1.9, 2.1)
-        # 손자국끼리는 거의 겹치지 않고, 자물쇠 판 둘레는 비운다
-        if abs(x) > w / 2 - 0.16 or (abs(x) < 0.30 and 1.30 < z < 2.35) or any(abs(x - q[0]) < 0.21 and abs(z - q[1]) < 0.30 for q in laid):
-            continue
-        laid.append((x, z))
-        slant, length = R.gauss(-0.25 if x > 0 else 0.25, 0.30), R.uniform(0.20, 0.50)
-        gap = R.uniform(0.046, 0.062)
-        for k in range(R.choice((3, 4, 4))):
-            n, m = 6, len(v)
-            lx, lz, ll = x + (k - 1.5) * gap, z + R.uniform(-0.03, 0.03) - 0.02 * abs(k - 1.5), length * R.uniform(0.65, 1.05)
-            for i in range(n + 1):
-                t = i / n
-                half = 0.0100 * math.sin(math.pi * min(1, t * 1.15 + 0.06)) * (0.8 + 0.35 * math.sin(t * 11 + k * 2 + got)) + 0.0020
-                cx, cz = lx + slant * ll * t + 0.010 * math.sin(t * 7 + got), lz - ll * t
-                v += [(cx - half, front, cz), (cx + half, front, cz)]
-            f += [(m + 2 * i, m + 2 * i + 2, m + 2 * i + 3, m + 2 * i + 1) for i in range(n)]
-        got += 1
-    return wild.mesh_obj('claws', v, f, [(0.2, 0.2)] * 4 * len(f))
-
-
-def gate_board(ob, width, height):
-    """옆면은 널결을 남기고, 앞뒷면은 열두 장을 한 번에 펼쳐 왕관을 문틈에 맞춘다."""
-    lumber(ob, 2, 0.36)
-    me = ob.data
-    uv = me.uv_layers['uv'].data
-    for face in me.polygons:
-        if abs(face.normal.y) < 0.49:
-            continue
-        for i in face.loop_indices:
-            x, _, z = me.vertices[me.loops[i].vertex_index].co
-            # 홍예가 위를 덮으므로 왕관은 맨 위 경첩 바로 위까지 내린다.
-            uv[i].uv = (0.5 + 0.99 * x / width, 0.12 + 0.92 * z / height)
-    return ob
-
-
 def gate_moulding(ob, spring):
     """문설주에서 홍예 꼭대기까지 가시덩굴 띠를 잇는다. 좌우는 거울상이다."""
     me = ob.data
@@ -1643,49 +1604,9 @@ def great_gate(x, y):
     items = []
     W, SPRING, RISE = 3.30, 2.45, 2.05
     inner, outer, crown = gothic(W, SPRING, RISE, 12), gothic(W + 1.05, SPRING, RISE + 0.62, 12), gothic(W + 1.75, SPRING, RISE + 1.02, 12)
-    # 문짝: 한 짝에 널 여섯
-    for k in range(12):
-        x0, x1 = -W / 2 + W * k / 12, -W / 2 + W * (k + 1) / 12
-        a, b = (0.004, 0.004) if k not in (5, 6) else ((0.004, 0.016) if k == 5 else (0.016, 0.004))
-        pts = wild.clip_poly(inner, x0 + a, x1 - b)
-        foot = R.uniform(0.0, 0.05)
-        pts = [(px, max(py, foot)) for px, py in pts]
-        o = upright(wild.apply(wild.bevel(wild.prism(pts, -0.07, 0.03 + R.uniform(-0.005, 0.005)), 0.012, 1, 30)))
-        items.append(('wild_door', gate_board(o, W, SPRING + RISE)))
-    # 쇠 띠: 끝이 창날처럼 벌어진 경첩띠 넷과 못
-    for z in (0.42, 1.28, 2.14, 2.98):
-        lim = W / 2 - 0.05 if z < SPRING else W / 2 - 0.30
-        for side in (-1, 1):
-            pts = [(side * 0.10, z - 0.035), (side * 0.20, z - 0.085), (side * 0.30, z - 0.050), (side * lim, z - 0.062), (side * lim, z + 0.062), (side * 0.30, z + 0.050), (side * 0.20, z + 0.085), (side * 0.10, z + 0.035)]
-            o = upright(wild.apply(wild.bevel(wild.prism(pts if side > 0 else pts[::-1], 0.030, 0.062), 0.010, 1, 30)))
-            wild.box_uv(o, 0.6, (R.random(), R.random()))
-            items.append(('wild_gate_strap', o))
-            for k in range(6):
-                items.append(('wild_gate_brass', wild.stud((side * (0.32 + (lim - 0.40) * k / 5), -0.064, z), (0, -1, 0), 0.034)))
-    # 띠 사이의 못 줄
-    for z in (0.85, 1.71, 2.56):
-        for k in range(12):
-            px = -W / 2 + W * (k + 0.5) / 12
-            if abs(px) < W / 2 - (0.05 if z < SPRING else 0.25):
-                items.append(('wild_gate_brass', wild.stud((px, -0.034, z), (0, -1, 0), 0.022)))
-    # 자물쇠 판과 손잡이 고리
-    o = upright(wild.apply(wild.bevel(wild.prism([(-0.17, 1.36), (0.17, 1.36), (0.20, 1.62), (0.14, 1.92), (-0.14, 1.92), (-0.20, 1.62)], 0.030, 0.078), 0.014, 2, 30)))
-    wild.box_uv(o, 0.8)
-    items.append(('wild_gate_strap', o))
-    hole = [(math.cos(a) * 0.036, 1.665 + math.sin(a) * 0.036) for a in np.linspace(-0.9, math.pi + 0.9, 9)] + [(-0.040, 1.54), (0.040, 1.54)]
-    items.append(('wild_void', upright(wild.prism(hole, 0.070, 0.0800))))
-    for sx, sz in ((-0.13, 1.42), (0.13, 1.42), (-0.10, 1.86), (0.10, 1.86)):
-        items.append(('wild_gate_brass', wild.stud((sx, -0.079, sz), (0, -1, 0), 0.022)))
-    t = wild.Tubes()
-    for side in (-1, 1):
-        c = Vector((side * 0.52, -0.105, 1.52))
-        t.tube([c + Vector((0.135 * math.sin(math.tau * k / 18), -0.030 * (1 - math.cos(math.tau * k / 18)) / 2, 0.135 * math.cos(math.tau * k / 18))) for k in range(19)], [0.020] * 19, 7, cap=False)
-        items.append(('wild_gate_brass', wild.stud((side * 0.52, -0.036, 1.655), (0, -1, 0), 0.062)))
-    items.append(('wild_gate_brass', t.obj('ring')))
-    marks = scratches(W, 0.62, 3.0, -0.0375, 62)
-    wild.box_uv(marks, 0.8)
-    items.append(('wild_gate_scratch', marks))
-    items.append(('wild_void', upright(wild.prism([(px * 0.99, py) for px, py in inner], -0.16, -0.10))))
+    # 문짝(door.py)
+    R.getrandbits(32 * 109700)   # 예전 문짝이 쓰던 난수
+    items.extend(door.leaves(W, inner, SPRING + RISE))
     # 문틀: 안쪽 홍예, 한 단 물러난 바깥 홍예
     for ring0, ring1, y0, y1, tris in ((inner, outer, -0.34, 0.34, 900), (outer, crown, -0.40, 0.20, 700)):
         first = len(items)
