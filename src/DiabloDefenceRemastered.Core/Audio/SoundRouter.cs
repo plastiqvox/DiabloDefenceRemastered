@@ -100,6 +100,14 @@ public sealed class SoundRouter(GameDefs defs)
             case CueKind.SwampStep: sound = Ui(UiKeys.SwampStep); break;
             case CueKind.RallyArmor: sound = Ui(UiKeys.RallyArmor); break;
             case CueKind.IsellaDraw: sound = Ui(UiKeys.IsellaDraw); break;
+            case CueKind.IsellaRedraw: sound = Ui(UiKeys.IsellaRedraw); break;
+            case CueKind.IsellaIncoming: sound = Ui(UiKeys.IsellaIncoming); break;
+            case CueKind.IsellaVanish: sound = Ui(UiKeys.IsellaVanish); break;
+            case CueKind.IsellaFall: sound = Ui(UiKeys.IsellaFall); break;
+            case CueKind.IsellaCut: sound = Ui(UiKeys.IsellaCut); break;
+            case CueKind.IsellaLand: sound = Ui(UiKeys.IsellaLand); break;
+            case CueKind.IsellaBurst: sound = Ui(UiKeys.IsellaBurst); break;
+            case CueKind.IsellaPhase: sound = Ui(UiKeys.IsellaPhase); break;
             case CueKind.IsellaLock: sound = Ui(UiKeys.IsellaLock); break;
             case CueKind.GhoulPounce: sound = Ui(UiKeys.GhoulPounce); break;
             case CueKind.GuardBreak: sound = Ui(UiKeys.GuardBreak); break;
@@ -165,7 +173,8 @@ public sealed class SoundRouter(GameDefs defs)
             case CueKind.EnemyShot:
                 if (cue.Subject is ProjectileDef p && b.Projectiles.TryGetValue(p.Id, out var pf))
                 {
-                    sound = Resolve(pf.Fire);
+                    sound = p.Id == "pj_ash_arrow" && cue.Pattern is "fire_fan" or "frenzy"
+                        ? Ui(UiKeys.IsellaFan) ?? Resolve(pf.Fire) : Resolve(pf.Fire);
                     if (world is not null && world.Enemies.Get(cue.Source) is { } shooter && shooter.Def is { Rank: not DefRank.Normal }) category = BossCategory;
                 }
                 break;
@@ -525,6 +534,15 @@ public static class UiKeys
     public const string SwampStep = "swamp_step";
     public const string RallyArmor = "rally_armor";
     public const string IsellaDraw = "isella_draw";
+    public const string IsellaFan = "isella_fan";
+    public const string IsellaRedraw = "isella_redraw";
+    public const string IsellaIncoming = "isella_incoming";
+    public const string IsellaVanish = "isella_vanish";
+    public const string IsellaFall = "isella_fall";
+    public const string IsellaCut = "isella_cut";
+    public const string IsellaLand = "isella_land";
+    public const string IsellaBurst = "isella_burst";
+    public const string IsellaPhase = "isella_phase";
     public const string IsellaLock = "isella_lock";
     /// <summary>구울 돌진: 웅크리며 으르렁(<see cref="CueKind.GhoulPounce"/>) · 네 발로 달리는 맨발 · 뛰어오르며 포효(뒤의 둘은 <see cref="CreatureSounds"/>).</summary>
     public const string GhoulPounce = "ghoul_pounce";
@@ -615,6 +633,7 @@ public static class UiKeys
         BurningStep, BurningFuse, GuardBlock, ZombieGrab, GraveFlight, LancePass, DevourHeal, DeathDefiance,
         LavaIgnition, WallArc, MorgDoor, SwampRise, SwampStep,
         ArkenShift, TendrilPulse, ArkenEye, VenomSlosh, LarvaSpawn, LarvaCrawl, EggLand, EggHatch, EggHit, EggBurst, GraveChain, BrideWeep, RallyArmor,
+        IsellaFan, IsellaRedraw, IsellaIncoming, IsellaVanish, IsellaFall, IsellaCut, IsellaLand, IsellaBurst, IsellaPhase,
         IsellaDraw, IsellaLock, GhoulPounce, GhoulStep, GhoulLeap, GuardBreak, TendrilSweep, TendrilSnap, StaffArc, VeilVanish, VeilReturn, JudgmentDraw,
         RoadShut, RoadOpened, PilgrimWake, PilgrimEffort,
         KnightStir, KnightDraw, KnightSwing, KnightSlam, KnightBurst, KnightSwell, KnightSpike, KnightStep,

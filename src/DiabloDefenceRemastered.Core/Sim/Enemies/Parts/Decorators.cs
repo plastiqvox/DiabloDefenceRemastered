@@ -276,6 +276,8 @@ public sealed class PatternAbility : IAbilityPart
                         if (_actions.Length == 0 || _actions[^1] is not (Dash or RoyalCombo or FistBlow or Submerge or CinderDrop or CinderSnipe or Linger or Tendril or MeleeSlam { Params.Radius: not null }
                             or TelegraphedBlast { Params.Points.Line: > 0 } or Barrage { Params.LockAim: true } or Barrage { Params.CommitOnWarning: true } or Barrage { LockBeforeRelease: true }))
                             action.Dir = ctx.DirToHero;
+                        if (self.Def.Id == "blackash" && Def.Id == "fire_rain")
+                            ctx.World.Presentation.Cue(new CueEvent(ctx.Tick, CueKind.IsellaIncoming, ctx.HeroPos, self.Def, self.Id));
                         for (var i = 0; i < _actions.Length; i++)
                         {
                             action.ActionIndex = (sbyte)i;
@@ -495,6 +497,8 @@ public static class PhaseController
             if (ph.Shake is { } s) w.Presentation.Shake(new ShakeEvent(w.Tick, s.Px, s.Duration));
             if (ph.Glow is { } g) self.PhaseGlow = g;
             if (ph.Speed is { } sp) self.PhaseSpeed = sp;
+            if (self.Def.Id == "blackash")
+                w.Presentation.Cue(new CueEvent(w.Tick, CueKind.IsellaPhase, self.Pos, self.Def, self.Id));
             if (ph.Voice) w.Presentation.Cue(new CueEvent(w.Tick, CueKind.BossPhase, self.Pos, self.Def, self.Id));
         }
     }

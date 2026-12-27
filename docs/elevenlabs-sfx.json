@@ -1454,55 +1454,9 @@
       ]
     },
     {
-      "path": "own/sound/isella_draw.wav",
-      "generation_id": "Yd6YcCWOzmUuwUJMuEi0",
-      "sha256": "26a56304fc0fd4a299b689014e4572e0e0db8f48973246f71c40f251170e9642",
-      "additional_generation_ids": [
-        "NyDSknkn6u7iggTtDhI1"
-      ]
-    },
-    {
-      "path": "own/sound/isella_lance.wav",
-      "generation_id": "LDIutwrwR0nRRr0hYKbB",
-      "sha256": "f977c51709e7c5db9e8c0ff451f4341396818fc1cbd943fdaa2c3c7258a970fd",
-      "additional_generation_ids": [
-        "iXGY2hZUHegz911ZC8AH",
-        "t6weV4RAFgcLeFSO9DrW",
-        "jPaKqGXBBmZTwnvle92h"
-      ]
-    },
-    {
       "path": "own/sound/isella_lock.wav",
       "generation_id": "fxljzZXK9CunyT0QgFmj",
       "sha256": "d1c42ed28560bcfc709610fa02efac9c7cc0c5cada09bde7bd7694a613d44380"
-    },
-    {
-      "path": "own/sound/isella_rain.wav",
-      "generation_id": "jPaKqGXBBmZTwnvle92h",
-      "sha256": "47abad15381c9a4521948cbe474f041109d0c45b39c77b96a82a0fc3dae66bff",
-      "additional_generation_ids": [
-        "t6weV4RAFgcLeFSO9DrW",
-        "LDIutwrwR0nRRr0hYKbB",
-        "iUarIXCgg6LcnVvr0r1O"
-      ]
-    },
-    {
-      "path": "own/sound/isella_volley.wav",
-      "generation_id": "iXGY2hZUHegz911ZC8AH",
-      "sha256": "4ae52324974e21715ee54dbd4c10c793fa90b39c6e58c5820c1fd66db56cb226",
-      "additional_generation_ids": [
-        "LDIutwrwR0nRRr0hYKbB",
-        "gs2t4amErQjpU8jfA6xn"
-      ]
-    },
-    {
-      "path": "own/sound/isella_volley2.wav",
-      "generation_id": "iXGY2hZUHegz911ZC8AH",
-      "sha256": "081d8ea7000dccffef493698a4e195a0634b1841d8768eaf796de3870ec71d8d",
-      "additional_generation_ids": [
-        "LDIutwrwR0nRRr0hYKbB",
-        "gs2t4amErQjpU8jfA6xn"
-      ]
     },
     {
       "path": "own/sound/judgment_draw.wav",

@@ -217,10 +217,10 @@ public static class EnemyShots
     }
 
     /// <summary>신호 <c>EnemyShot</c>(투사체 <c>fire</c> 소리).</summary>
-    public static void Cue(in EnemyCtx ctx, ProjectileDef def)
+    public static void Cue(in EnemyCtx ctx, ProjectileDef def, string? pattern = null)
     {
         var w = ctx.World;
-        w.Presentation.Cue(new CueEvent(w.Tick, CueKind.EnemyShot, ctx.Self.Pos, def, ctx.Self.Id));
+        w.Presentation.Cue(new CueEvent(w.Tick, CueKind.EnemyShot, ctx.Self.Pos, def, ctx.Self.Id, pattern));
     }
 
     internal static bool CanSpawn(World world, Vector2 pos)

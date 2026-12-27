@@ -1508,14 +1508,50 @@
       "channels": 1
     },
     {
+      "path": "own/sound/isella_burst.wav",
+      "samples": 49172,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/isella_cut.wav",
+      "samples": 10055,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
       "path": "own/sound/isella_draw.wav",
-      "samples": 44100,
+      "samples": 40131,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/isella_fall.wav",
+      "samples": 14245,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/isella_fan.wav",
+      "samples": 39029,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/isella_incoming.wav",
+      "samples": 36471,
       "rate": 44100,
       "channels": 1
     },
     {
       "path": "own/sound/isella_lance.wav",
-      "samples": 50714,
+      "samples": 72765,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/isella_land.wav",
+      "samples": 29988,
       "rate": 44100,
       "channels": 1
     },
@@ -1526,20 +1562,44 @@
       "channels": 1
     },
     {
+      "path": "own/sound/isella_phase.wav",
+      "samples": 101430,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
       "path": "own/sound/isella_rain.wav",
-      "samples": 54684,
+      "samples": 56889,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/isella_redraw.wav",
+      "samples": 19537,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/isella_vanish.wav",
+      "samples": 19625,
       "rate": 44100,
       "channels": 1
     },
     {
       "path": "own/sound/isella_volley.wav",
-      "samples": 15126,
+      "samples": 15965,
       "rate": 44100,
       "channels": 1
     },
     {
       "path": "own/sound/isella_volley2.wav",
-      "samples": 14200,
+      "samples": 16009,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/isella_wake.wav",
+      "samples": 21389,
       "rate": 44100,
       "channels": 1
     },

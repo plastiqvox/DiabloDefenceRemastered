@@ -145,6 +145,8 @@ public enum CueKind : byte
     KnightDrag, KnightLash,
     /// <summary>문지기 기사의 대검 찌르기와 내려베기. 바닥에 닿는 소리는 KnightSlam이 맡는다.</summary>
     KnightThrust, KnightCleave,
+    /// <summary>이셀라의 재장전·불비 낙하·기습·두 번째 페이즈 점화. 착지와 칼자국 폭발은 별개다.</summary>
+    IsellaRedraw, IsellaIncoming, IsellaVanish, IsellaFall, IsellaCut, IsellaLand, IsellaBurst, IsellaPhase,
 }
 
 /// <summary>

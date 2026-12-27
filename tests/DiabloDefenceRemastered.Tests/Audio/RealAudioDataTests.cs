@@ -124,7 +124,7 @@ public class RealAudioDataTests
             "$.sound_bindings.effects.fx_ash_impact",
             "$.sound_bindings.effects.fx_ash_rain_burst",
             "$.sound_bindings.effects.fx_axe_chop", "$.sound_bindings.effects.fx_ball_burst",
-            "$.sound_bindings.effects.fx_bolt_hit", "$.sound_bindings.effects.fx_burning_dead_burst", "$.sound_bindings.effects.fx_electrocute", "$.sound_bindings.effects.fx_fire_explosion", "$.sound_bindings.effects.fx_fireball_explosion", "$.sound_bindings.effects.fx_grave_earth", "$.sound_bindings.effects.fx_grave_skull", "$.sound_bindings.effects.fx_lightning_arc_hit", "$.sound_bindings.effects.fx_meteor_explode", "$.sound_bindings.effects.fx_poison_pool", "$.sound_bindings.effects.fx_portal_red", "$.sound_bindings.effects.fx_royal_judgment", "$.sound_bindings.effects.fx_royal_sentence", "$.sound_bindings.effects.fx_soul_impact", "$.sound_bindings.effects.fx_staff_slam", "$.sound_bindings.effects.fx_thunder_strike", "$.sound_bindings.effects.fx_venom_crush", "$.sound_bindings.effects.fx_whirl_burst",
+            "$.sound_bindings.effects.fx_bolt_hit", "$.sound_bindings.effects.fx_burning_dead_burst", "$.sound_bindings.effects.fx_electrocute", "$.sound_bindings.effects.fx_ember_wake", "$.sound_bindings.effects.fx_fire_explosion", "$.sound_bindings.effects.fx_fireball_explosion", "$.sound_bindings.effects.fx_grave_earth", "$.sound_bindings.effects.fx_grave_skull", "$.sound_bindings.effects.fx_lightning_arc_hit", "$.sound_bindings.effects.fx_meteor_explode", "$.sound_bindings.effects.fx_poison_pool", "$.sound_bindings.effects.fx_portal_red", "$.sound_bindings.effects.fx_royal_judgment", "$.sound_bindings.effects.fx_royal_sentence", "$.sound_bindings.effects.fx_soul_impact", "$.sound_bindings.effects.fx_staff_slam", "$.sound_bindings.effects.fx_thunder_strike", "$.sound_bindings.effects.fx_venom_crush", "$.sound_bindings.effects.fx_whirl_burst",
             "$.sound_bindings.enemies.blackash", "$.sound_bindings.enemies.rotfeast", "$.sound_bindings.enemies.skeleton_king",
             "$.sound_bindings.hazard_loops.fx_blizzard", "$.sound_bindings.hazard_loops.fx_fire_wall", "$.sound_bindings.hazard_loops.fx_meteor_fire", "$.sound_bindings.hazard_loops.fx_poison_pool",
             "$.sound_bindings.hero.sorcerer",
@@ -203,6 +203,14 @@ public class RealAudioDataTests
         foreach (var s in defs.Sounds.All)
             Assert.Equal(s.Id switch
             {
+                "snd_isella_volley" => .03f,
+                "snd_isella_fan" => .026f,
+                "snd_isella_rain" or "snd_isella_land" => .048f,
+                "snd_isella_wake" => .06f,
+                "snd_isella_vanish" => .045f,
+                "snd_isella_fall" => .035f,
+                "snd_isella_cut" => .095f,
+                "snd_isella_burst" => .043f,
                 "snd_grave_dig" => .048f,
                 "snd_forest_wood" or "snd_forest_leaves" => .08f,
                 "snd_forest_brush" => .07f,
@@ -797,6 +805,14 @@ public class RealAudioDataTests
     [InlineData(CueKind.SwampStep, "snd_swamp_step")]
     [InlineData(CueKind.RallyArmor, "snd_rally_armor")]
     [InlineData(CueKind.IsellaDraw, "snd_isella_draw")]
+    [InlineData(CueKind.IsellaRedraw, "snd_isella_redraw")]
+    [InlineData(CueKind.IsellaIncoming, "snd_isella_incoming")]
+    [InlineData(CueKind.IsellaVanish, "snd_isella_vanish")]
+    [InlineData(CueKind.IsellaFall, "snd_isella_fall")]
+    [InlineData(CueKind.IsellaCut, "snd_isella_cut")]
+    [InlineData(CueKind.IsellaLand, "snd_isella_land")]
+    [InlineData(CueKind.IsellaBurst, "snd_isella_burst")]
+    [InlineData(CueKind.IsellaPhase, "snd_isella_phase")]
     [InlineData(CueKind.IsellaLock, "snd_isella_lock")]
     [InlineData(CueKind.GhoulPounce, "snd_ghoul_pounce")]
     [InlineData(CueKind.GuardBreak, "snd_guard_break")]
@@ -822,6 +838,18 @@ public class RealAudioDataTests
         Assert.True(router.TryCue(new CueEvent(15, CueKind.EnemyToppled, Vector2.UnitX, Sim.Wp4Data.Defs.Enemies.Get("zombie")), null, out var sound));
         Assert.Equal("snd_d2_zombie_death", sound.Def.Id);
         Assert.Equal(Vector2.UnitX, sound.Pos);
+    }
+
+    [Theory]
+    [InlineData("fire_fan", "snd_isella_fan")]
+    [InlineData("frenzy", "snd_isella_fan")]
+    [InlineData("blazing_volley", "snd_isella_volley")]
+    public void Isella_shoots_one_salvo_per_fan(string pattern, string expected)
+    {
+        var shot = Sim.Wp4Data.Defs.Projectiles.Get("pj_ash_arrow");
+        var cue = new CueEvent(21, CueKind.EnemyShot, Vector2.UnitY, shot, Pattern: pattern);
+        Assert.True(new SoundRouter(RealAudioDefs()).TryCue(cue, null, out var sound));
+        Assert.Equal(expected, sound.Def.Id);
     }
 
     [Theory]
@@ -857,6 +885,7 @@ public class RealAudioDataTests
     [Theory]
     [InlineData("fx_ash_impact", "snd_ash_impact", 2)]
     [InlineData("fx_soul_impact", "snd_soul_impact", 2)]
+    [InlineData("fx_ember_wake", "snd_isella_wake", 2)]
     [InlineData("fx_ash_rain_burst", "snd_isella_rain")]
     [InlineData("fx_royal_sentence", "snd_arken_sentence")]
     [InlineData("fx_royal_judgment", "snd_arken_judgment")]
@@ -939,7 +968,7 @@ public class RealAudioDataTests
             .SelectMany(s => s.Files).Distinct()
             .Where(path => path.StartsWith("own/sound/", StringComparison.Ordinal)
                 && !path.StartsWith("own/sound/ossuary/", StringComparison.Ordinal));
-        Assert.Equal(273, index.Files.Count);
+        Assert.Equal(283, index.Files.Count);
         var all = SoundIndex.Merge(index, SoundIndex.Read(Path.Combine(root, "forest", "index.json")));
         Assert.All(paths, path => Assert.True(all.TryGet(path, out _), path));
         foreach (var f in index.Files)

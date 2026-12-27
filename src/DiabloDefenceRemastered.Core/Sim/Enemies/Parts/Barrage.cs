@@ -182,7 +182,9 @@ public sealed class Barrage(BarrageParams p) : IEnemyAction, IDamageInfo
         // 실제로 발사한 파도만 기록한다.
         if (self.Def.Id == "rotfeast" && !p.Rupture && def.Id is "pj_rot_shot" or "pj_rot_glob")
             self.Beat = new(BodyCue.Spray, ctx.Tick, self.Facing);
-        EnemyShots.Cue(ctx, def);
+        // 같은 불화살도 연사와 일제 사격을 구별한다. 막혀서 한 발도 안 나간 파도는 위에서 걸렀다.
+        var pattern = self.Def.Id == "blackash" && action.Active && self.Kit.Part(self.PhaseIdx, action.PartIndex) is PatternAbility part ? part.Def.Id : null;
+        EnemyShots.Cue(ctx, def, pattern);
     }
 
     /// <summary>벽 한 파도: 가운데 C = 주인공(첫 파도 틱) − 기준 × distance, 수직 줄에 spacing 간격, 빈틈 가운데에 가까운 gap 발을 뺌.</summary>

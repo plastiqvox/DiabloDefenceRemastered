@@ -86,7 +86,7 @@ public sealed class CinderDrop(CinderDropParams p) : IEnemyAction, IDamageInfo
         action.BeginTick = ctx.Tick;
         self.Intent = MoveIntent.Hold;
         self.InvulnUntilTick = Math.Max(self.InvulnUntilTick, ctx.Tick + MathX.SecondsToTicks(IsellaBody.F + HideTime(action) + IsellaBody.Land / p.Pace, World.Dt) + 1);
-        ctx.World.Presentation.Cue(new CueEvent(ctx.Tick, CueKind.VeilVanish, self.Pos, self.Def, self.Id));
+        ctx.World.Presentation.Cue(new CueEvent(ctx.Tick, CueKind.IsellaVanish, self.Pos, self.Def, self.Id));
     }
 
     public ActionStatus Tick(in EnemyCtx ctx, ref ActionState action)
@@ -117,9 +117,12 @@ public sealed class CinderDrop(CinderDropParams p) : IEnemyAction, IDamageInfo
         float from = before - IsellaBody.Lead, now = action.T - IsellaBody.Lead;
         foreach (float cut in IsellaBody.CutTimes)
             if (from < cut - .03f && now >= cut - .03f)
-                ctx.World.Presentation.Cue(new CueEvent(ctx.Tick, CueKind.StaffArc, self.Pos, self.Def, self.Id));
+                ctx.World.Presentation.Cue(new CueEvent(ctx.Tick, CueKind.IsellaCut, self.Pos, self.Def, self.Id));
         if (before < IsellaBody.Land && action.T >= IsellaBody.Land)
+        {
+            ctx.World.Presentation.Cue(new CueEvent(ctx.Tick, CueKind.IsellaLand, self.Pos, self.Def, self.Id));
             ctx.World.Presentation.Shake(new ShakeEvent(ctx.Tick, 2.5f, .14f));
+        }
         if (from < 0f && now >= -1e-4f && !action.Hit) Burst(ctx, ref action);
         if (action.Count + 1 < p.Chain && now >= Again)
         {
@@ -144,7 +147,7 @@ public sealed class CinderDrop(CinderDropParams p) : IEnemyAction, IDamageInfo
         action.Point = ctx.HeroPos;
         action.Sub = Dropping;
         action.T = 0f;
-        ctx.World.Presentation.Cue(new CueEvent(ctx.Tick, CueKind.VeilReturn, self.Pos, self.Def, self.Id));
+        ctx.World.Presentation.Cue(new CueEvent(ctx.Tick, CueKind.IsellaFall, self.Pos, self.Def, self.Id));
         ctx.World.Spawner.SpawnTelegraph(new TelegraphSpawn(null, TelegraphShape.Circle, action.Point, action.Point, p.Radius, IsellaBody.Lead / p.Pace, Faction.Enemy, self.Id));
     }
 
@@ -152,6 +155,7 @@ public sealed class CinderDrop(CinderDropParams p) : IEnemyAction, IDamageInfo
     {
         action.Hit = true;
         var w = ctx.World;
+        w.Presentation.Cue(new CueEvent(ctx.Tick, CueKind.IsellaBurst, action.Point, ctx.Self.Def, ctx.Self.Id));
         EnemyFx.Effect(w, p.Impact, action.Point, p.Radius, action.Dir);
         if (p.Shake is { } s) w.Presentation.Shake(new ShakeEvent(ctx.Tick, s.Px, s.Duration));
         float body = ctx.Decoy is { } decoy ? decoy.Radius * .5f : w.Hero.Radius;
