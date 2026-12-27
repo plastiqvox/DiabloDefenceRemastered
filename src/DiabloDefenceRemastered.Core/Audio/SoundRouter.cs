@@ -476,6 +476,7 @@ public static class UiKeys
     public const string ForestLid = "forest_lid";
     public const string ForestGust = "forest_gust";
     public const string ForestGlove = "forest_glove";
+    public const string GateChuckle = "forest_gate_chuckle", GatePush = "forest_gate_push", GateOpen = "forest_gate_open";
     public const string ForestLanding = "forest_landing";
     public const string ForestFeathers = "forest_feathers";
     public const string ForestWings = "forest_wings";
@@ -662,7 +663,7 @@ public static class UiKeys
     public static IReadOnlyList<string> All { get; } =
     [
         MenuMove, MenuSelect, LevelUp, ChestOpen, ElitePack, DoorOpen, RoomClear, PotionDrink,
-        ForestWaking, ForestLid, ForestGust, ForestGlove, ForestLanding,
+        ForestWaking, ForestLid, ForestGust, ForestGlove, ForestLanding, GateChuckle, GatePush, GateOpen,
         ForestFeathers, ForestWings, ForestPile, PilgrimGear, ForestSlow,
         DashLand, DashTired, ManaShort, LowPulse, HeavyHit,
         CriticalHit, LampHeal, PortalEnter, TomeFire, TomeCold,

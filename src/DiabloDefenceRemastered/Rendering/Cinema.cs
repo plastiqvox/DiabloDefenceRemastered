@@ -35,7 +35,7 @@ internal sealed partial class Cinema : IDisposable
         {
             film = new Cinema(device, root, atGate);
             string[] layers = atGate
-                ? ["sentinel", "cage", "offering", "ironhand", "gate_path", "portal", "push_hands", "heave", "cliff_shrine", "moon_clouds"]
+                ? ["fallen", "sentinel", "cage", "offering", "ironhand", "twist", "gate_path", "portal", "push_hands", "heave", "cliff_shrine", "moon_clouds"]
                 : ["grain", "moon", "moon_clouds", "moon_trees", "grip", "climb", "heap",
                 "grip_depth", "climb_depth", "heap_depth", "road_depth", "rising", "awakening", "staff", "distant_gate", "back"];
             foreach (var name in layers) film._art.Prefetch(PathOf(name));

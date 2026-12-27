@@ -6,11 +6,12 @@ namespace DiabloDefenceRemastered.Rendering;
 public sealed class AwakeningFilm(bool atGate = false)
 {
     internal bool AtGate { get; } = atGate;
-    internal const float Unseal = .88f, Take = 5.05f, Carry = 6.60f, Match = 10.60f;
-    internal const float FirstStep = 7.05f, Stride = .60f;
-    internal const float Insert = 11.65f, Click = 12.25f, Beat = .75f, Pocket = 15f;
-    internal const float BraceLeft = 15.65f, BraceRight = 15.88f, Behind = 16.12f;
-    internal const float Swing = 16.70f, Heave = 18.45f, Release = 19.48f, Pass = 23.65f, GateEnd = 26f;
+    internal const float Unlock = 4.95f, Unseal = 5.95f, Withdraw = 8.65f, Reach = 9.67f, Offer = 11.38f, Take = 12.75f;
+    internal const float Carry = 14.5f, FirstStep = 15.2f, Stride = .75f, Match = 19.6f;
+    internal const float Insert = 20.95f, Click = 21.75f, Beat = .75f, Pocket = 24.9f;
+    internal const float BraceLeft = 25.65f, BraceRight = 26.02f, Behind = 26.5f;
+    internal const float Swing = 27.35f, Catch = Swing + 1.03f, Heave = 29.75f, Release = 30.9f;
+    internal const float Pass = 36f, GateEnd = 40f;
     internal const float Open = 3.5f, Grip = 6.55f, Climb = 8.85f, Rise = 11.65f;
     internal const float Summon = 14.7f, Lift = 17.3f, Dig = 19.2f, Turn = Dig + .4f, Gate = 21.9f;
     internal const float Fade = 26.55f;
@@ -35,19 +36,23 @@ public sealed class AwakeningFilm(bool atGate = false)
         if (Done) return null;
         if (AtGate) return _ticks switch
         {
+            55 => UiKeys.ForestGust,
+            (int)(Unlock * World.TicksPerSecond) => UiKeys.GraveChain,
             (int)(Unseal * World.TicksPerSecond) => UiKeys.KnightStir,
-            144 => UiKeys.GraveChain,
+            (int)((Unseal + .48f) * World.TicksPerSecond) => UiKeys.ForestWood,
+            (int)((Withdraw + .25f) * World.TicksPerSecond) => UiKeys.GraveChain,
+            (int)((Offer - 1.16f) * World.TicksPerSecond) => UiKeys.GateChuckle,
             (int)(Take * World.TicksPerSecond) => UiKeys.ForestGlove,
-            333 => UiKeys.KnightDraw,
+            (int)((Take + .5f) * World.TicksPerSecond) => UiKeys.KnightDraw,
             int tick when tick >= (int)(FirstStep * World.TicksPerSecond) && tick < (int)(Match * World.TicksPerSecond)
                 && (tick - (int)(FirstStep * World.TicksPerSecond)) % (int)(Stride * World.TicksPerSecond) == 0 => UiKeys.ForestStep,
             (int)(Insert * World.TicksPerSecond) => UiKeys.GuardBlock,
             (int)(Click * World.TicksPerSecond) or (int)((Click + Beat) * World.TicksPerSecond) => UiKeys.GraveChain,
             (int)((Click + Beat * 2) * World.TicksPerSecond) => UiKeys.KnightPlant,
             (int)(BraceLeft * World.TicksPerSecond) or (int)(BraceRight * World.TicksPerSecond) => UiKeys.ForestGlove,
-            (int)(Swing * World.TicksPerSecond) => UiKeys.ForestWood,
-            (int)((Swing + .90f) * World.TicksPerSecond) => UiKeys.BreathHard,
-            (int)(Heave * World.TicksPerSecond) => UiKeys.MorgDoor,
+            (int)(Swing * World.TicksPerSecond) => UiKeys.GatePush,
+            (int)((Catch + .13f) * World.TicksPerSecond) => UiKeys.BreathHard,
+            (int)(Heave * World.TicksPerSecond) => UiKeys.GateOpen,
             (int)(Release * World.TicksPerSecond) => UiKeys.ForestGust,
             (int)((Release + .45f) * World.TicksPerSecond) => UiKeys.ForestFeathers,
             _ => null,

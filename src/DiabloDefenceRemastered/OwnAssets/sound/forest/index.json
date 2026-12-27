@@ -38,6 +38,24 @@
       "channels": 1
     },
     {
+      "path": "own/sound/forest/gate_chuckle.wav",
+      "samples": 111617,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/gate_open.wav",
+      "samples": 218295,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/gate_push.wav",
+      "samples": 76734,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
       "path": "own/sound/forest/glove.wav",
       "samples": 20727,
       "rate": 44100,
