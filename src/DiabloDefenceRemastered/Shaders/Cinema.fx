@@ -14,7 +14,7 @@ float2 CutTime; // 관을 넘는 진행률, 성문 장면 경과 시간
 float3 Camera;
 float4 StageTime; // 뚜껑 밀기, 손 짚기, 지팡이 소환, 얼굴 장면 기준 경과 시간
 float3 Frame; // 주인공 원화의 가로 중심, 윗변, 높이
-texture Source, Body, Poses, Wand, Previous, CloudLayer, TreeLayer;
+texture Source, Body, Poses, Wand, Previous, CloudLayer, TreeLayer, DepthLayer;
 #define PAINT(n,t) sampler2D n = sampler_state { Texture = <t>; MinFilter = Linear; MagFilter = Linear; MipFilter = Point; AddressU = Clamp; AddressV = Clamp; };
 PAINT(Paper, Source)
 PAINT(Coat, Body)
@@ -23,6 +23,7 @@ PAINT(Staff, Wand)
 PAINT(LastShot, Previous)
 PAINT(Clouds, CloudLayer)
 PAINT(Branches, TreeLayer)
+PAINT(DepthMap, DepthLayer)
 
 struct QuadIn { float4 Pos : POSITION0; float4 Color : COLOR0; float2 UV : TEXCOORD0; };
 struct QuadOut { float4 Position : SV_POSITION; float2 UV : TEXCOORD0; float4 Color : COLOR0; };
@@ -114,16 +115,67 @@ float4 InsidePS(QuadOut i) : COLOR0
     return float4(c*cover+leakLight,cover);
 }
 
+float2 HighCloud(float2 d)
+{
+    return float2(.67,.31)+(d*.82-float2(57,7)*(Time-13))/SkySize;
+}
+
+// *_depth.png의 R은 능선 위 하늘, G는 안개가 지나는 골, B는 앞에서 가리는 물체다.
+// 가지 사이의 작은 틈은 원화에서 한 번 더 가른다. 달 원반만 원화에서 읽고 구름은 두 거리에서 흘린다.
+float3 Night(float3 paint, float sky, float2 uv, float2 moon, float radius)
+{
+    float aperture = sky*smoothstep(.17,.32,paint.b);
+    float2 d = uv*SkySize-moon;
+    float r = length(d)/radius;
+    float2 farUV = float2(.651,.255)+(d*1.02-float2(24,3)*(Time-13))/SkySize;
+    float cloud = tex2D(Clouds,farUV).g;
+    float veil = smoothstep(.32,.59,tex2D(Clouds,HighCloud(d)).g);
+    float halo = exp(-max(0,r-1)*.64);
+    float3 silver = float3(.65,.80,.99);
+    float3 skyColor = float3(.075,.11,.18)+silver*max(0,cloud-.19)*1.55;
+    skyColor += silver*(.45*halo+.20*exp(-abs(1-r)*3))*(1-skyColor);
+    float3 disc = tex2D(Paper,uv).rgb*1.23;
+    skyColor = lerp(skyColor,disc,1-smoothstep(.96,1.03,r));
+    skyColor = lerp(skyColor,silver*(.34+.29*halo),veil*.75);
+    return lerp(paint,skyColor,aperture);
+}
+
+// 안개 윗결은 천천히, 지면에 붙은 가는 결은 더 빨리 골을 따라 흐른다.
+float Haze(float2 p)
+{
+    float2 uv = float2(.61,.10)+p*float2(.51,1.03)-float2(.0215,.005)*Time;
+    float wisps = tex2D(Clouds,uv).g;
+    return smoothstep(.23,.79,.58*Fog(p)+.70*wisps);
+}
+
+// 심지 아래는 고정하고 불꽃 끝만 바람이 부는 쪽으로 기울인다.
+float3 Candle(float2 p, float2 wick, float height)
+{
+    float2 q = (p*SkySize-wick)/height;
+    float t = Time+wick.x;
+    float fire = Flame(t);
+    float tip = saturate(-q.y);
+    q.x -= tip*tip*(.28+.18*sin(t*8)+.13*sin(t*13));
+    q.y += .4*fire;
+    float core = exp(-q.x*q.x*32-q.y*q.y*4);
+    return float3(1,.55,.16)*fire*(.92*core+.18*exp(-dot(q,q)*.37));
+}
+
 float4 BracePS(QuadOut i) : COLOR0
 {
     float t = StageTime.y;
     float move = smoothstep(0,2.16,t);
     float2 p = (i.UV-.5)*(.855+.10*move) + float2(.46+.04*move,.51);
     p += exp(-t*5)*.014*float2(sin(38*t),sin(34*t));
-    float3 c = tex2D(Paper,p).rgb;
+    float front = tex2D(DepthMap,p).b;
+    float2 far = p-float2(.012,.035)*(1-move);
+    float3 depth = tex2D(DepthMap,far).rgb;
+    float3 c = Night(tex2D(Paper,far).rgb,depth.r,far-float2(0,.067),float2(1083,81),70);
+    c = lerp(c,float3(.48,.57,.70),depth.g*(1-depth.r)*.34*Haze(far));
+    c = lerp(c,tex2D(Paper,p).rgb,front);
     float lamp = Flame(Time);
-    c *= float3(.79,.83,.92) + lamp*Pool(p,float2(.921,.39),.28)*float3(.50,.24,.08);
-    c += float3(.37,.45,.56)*Fog(p)*.39*(1-smoothstep(.20,.61,p.y))*smoothstep(.22,.58,p.x);
+    c *= float3(.79,.83,.92) + lamp*Pool(far,float2(.921,.39),.28)*float3(.50,.24,.08);
+    c += Candle(far,float2(1541,374),24)*(1-front);
     // 손가락 끝에 고인 물방울이 잇달아 떨어진다.
     float2 drop = (p-float2(.283,.842+.46*pow(max(0,t-.48),2)))*float2(2.3,1);
     float2 second = (p-float2(.348,.89+.42*pow(max(0,t-1.24),2)))*float2(2.3,1);
@@ -136,12 +188,16 @@ float4 ClamberPS(QuadOut i) : COLOR0
     // 낙엽에 발을 디디면 관을 짚은 손에서 가면까지 시선을 올린다.
     float s = CutTime.x;
     float2 p = (i.UV-.5)*lerp(.92,.95,s)+lerp(float2(.482,.54),float2(.515,.475),s);
-    float3 c = tex2D(Paper,p).rgb;
+    float front = tex2D(DepthMap,p).b;
+    // 발을 기준으로 먼 배경의 시야를 더 넓게 잡는다. 어깨 너머로 같은 팔이 두 번 나타나지 않게 한다.
+    float2 far = p+(p-float2(.47,.72))*.065*(1-s);
+    float3 depth = tex2D(DepthMap,far).rgb;
+    float3 c = Night(tex2D(Paper,far).rgb,depth.r,far-float2(0,.082-.026*s),float2(1436,89),63);
+    c = lerp(c,float3(.53,.64,.76),depth.g*(1-depth.r)*.40*Haze(far));
+    c = lerp(c,tex2D(Paper,p).rgb,front);
     float lamp = Pool(p,float2(.92,.804),.34)*Flame(Time);
-    float mist = Fog(p);
-    float edge = smoothstep(.68,.81,p.x)*(1-smoothstep(.48,.76,p.y));
     c *= float3(.61,.67,.78)+float3(.61,.31,.086)*lamp;
-    c = lerp(c,float3(.48,.55,.66),edge*mist*.42);
+    c += Candle(p,float2(1538,786),36);
     float mask = Pool(p,float2(.586,.23),.18);
     c += float3(.43,.46,.51)*mask*s*c;
     return float4(c,1);
@@ -150,7 +206,8 @@ float4 ClamberPS(QuadOut i) : COLOR0
 float4 ClearingPS(QuadOut i) : COLOR0
 {
     float2 p = (i.UV-.5)*Camera.z + Camera.xy;
-    // 관이 닿는 땅은 발과 같은 속도로 움직이고, 먼 나무와 달은 덜 움직인다.
+    // 발과 땅은 같은 카메라를 쓴다. 능선보다 멀리 있는 달은 화면 가장자리로 더 천천히 밀려난다.
+    float2 sky = p+(.98-Camera.z)*(i.UV-.5)*.49-float2(0,.014);
     float far = 1-smoothstep(.21,.73,p.y);
     p += far*(.98-Camera.z)*(i.UV-.5)*.20;
     // 1672×941 원화에서 한 화소 이내의 이웃을 쓴다. 멀리 떨어진 표본은 나뭇가지를 여러 겹으로 만든다.
@@ -161,13 +218,17 @@ float4 ClearingPS(QuadOut i) : COLOR0
     float3 diagonals = tex2D(Paper,p+texel).rgb + tex2D(Paper,p-texel).rgb;
     diagonals += tex2D(Paper,p+texel*float2(1,-1)).rgb + tex2D(Paper,p-texel*float2(1,-1)).rgb;
     c = (4*c+2*(row+col)+diagonals)/16;
-    float mist = Fog(p);
-    float rim = Pool(p,float2(.78,.143),.31);
+    float3 depth = tex2D(DepthMap,p).rgb;
+    float mist = Haze(p);
+    float rim = Pool(sky,float2(.78,.143),.31);
     float wick = Pool(p,float2(.904,.80),.24) + Pool(p,float2(.08,.86),.17);
-    float veil = (1-smoothstep(.01,.28,abs(p.y-.65)))*(.45*mist+.12);
-    c *= .69 + .25*mist + float3(.52,.32,.16)*wick*Flame(Time);
-    c = lerp(c,float3(.53,.64,.74),veil);
-    c += float3(.17,.24,.34)*rim*(.86-mist);
+    float veil = depth.g*(1-depth.b)*smoothstep(.21,.60,p.y)*(.06+.48*mist);
+    float light = tex2D(Clouds,HighCloud(float2(0,0))).g;
+    c = Night(c,depth.r,sky,float2(1307,135),72);
+    c *= .88 - .23*light + .18*depth.r + float3(.52,.32,.16)*wick*Flame(Time);
+    c = lerp(c,float3(.53,.64,.76),veil);
+    c += float3(.17,.24,.34)*rim*(.79-light);
+    c += Candle(p,float2(107,804),21)+Candle(p,float2(171,831),20)+Candle(p,float2(1510,782),34);
     c += .095*Pool(p,float2(.50,.48),.42);
     float2 foot = (i.UV*float2(960,540)-Frame.xy)/Frame.z;
     float2 low = (foot-float2(-.055,.934))*float2(4,24);
@@ -190,12 +251,16 @@ float4 RoadPS(QuadOut i) : COLOR0
     float s = smoothstep(0,4.65,CutTime.y);
     float2 p = (i.UV-.5)*Camera.z + Camera.xy;
     float3 c = tex2D(Paper,p).rgb;
-    float fog = Fog(p);
-    c *= .81+.12*fog;
+    float3 depth = tex2D(DepthMap,p).rgb;
+    float fog = Haze(p);
+    float gap = depth.r*(1-depth.b)*smoothstep(.19,.42,c.b);
+    float3 bank = tex2D(Clouds,p*.71+float2(.21,.17)-float2(.031,.004)*CutTime.y).rgb;
+    c = lerp(c,float3(.16,.21,.28)+bank.g*float3(.67,.78,.94),gap*.65);
+    c *= .84+.10*fog;
     // 비석이 선 골짜기에 안개가 흐른다. 능선 위 성문의 윤곽과 가까운 관 더미는 남긴다.
-    float valley = .57-.10*smoothstep(.54,.88,p.x);
-    float veil = (1-smoothstep(0,.18,abs(p.y-valley))) * smoothstep(.19,.76,fog);
-    c = lerp(c,float3(.44,.53,.62),veil*.24);
+    float veil = depth.g*(1-depth.b)*fog;
+    c = lerp(c,float3(.49,.58,.68),veil*.51);
+    c += Candle(p,float2(691,754),24)+Candle(p,float2(727,785),19);
     float candle = smoothstep(.12,.40,c.r-c.b);
     c *= 1 + candle*(Flame(Time + p.x*2)-.55)*.8;
     // distant_gate.png의 먼 문턱. 문틈 서너 화소만 밝히고 길 위로 빛이 번지지 않게 한다.

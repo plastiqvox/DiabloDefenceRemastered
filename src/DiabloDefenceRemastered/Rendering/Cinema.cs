@@ -19,7 +19,6 @@ internal sealed class Cinema : IDisposable
     private readonly VertexPositionTexture[] _cloth = Cloth();
     private readonly VertexPositionTexture[] _leaves = new VertexPositionTexture[9 * 12];
     private RenderTarget2D? _scene, _outgoing;
-    private float _cut = -1f;
 
     private Cinema(GraphicsDevice device, string root)
     {
@@ -33,7 +32,8 @@ internal sealed class Cinema : IDisposable
         try
         {
             film = new Cinema(device, root);
-            string[] layers = ["grain", "moon", "moon_clouds", "moon_trees", "grip", "climb", "heap", "rising", "awakening", "staff", "distant_gate", "back"];
+            string[] layers = ["grain", "moon", "moon_clouds", "moon_trees", "grip", "climb", "heap",
+                "grip_depth", "climb_depth", "heap_depth", "road_depth", "rising", "awakening", "staff", "distant_gate", "back"];
             foreach (var name in layers) film._art.Prefetch(PathOf(name));
             foreach (var name in layers)
                 if (film._art.Load(PathOf(name)) is null) throw new FileNotFoundException(PathOf(name));
@@ -61,46 +61,54 @@ internal sealed class Cinema : IDisposable
             _outgoing = null;
             _scene = new RenderTarget2D(device, world.Width, world.Height);
         }
-        else if (cut != _cut)
-        {
-            // 전환할 때만 직전 그림을 보존한다. 고개와 손의 원화끼리는 겹치지 않는다.
-            _outgoing ??= new RenderTarget2D(device, world.Width, world.Height);
-            (_scene, _outgoing) = (_outgoing, _scene);
-        }
-        _cut = cut;
-        var camera = Camera(t);
-        var frame = Framing(t, camera);
         _fx.Parameters["MatrixTransform"].SetValue(Matrix.CreateOrthographicOffCenter(0, W, H, 0, 0, -1));
         _fx.Parameters["Time"].SetValue(t);
         _fx.Parameters["Light"].SetValue(Light(t));
         _fx.Parameters["StageTime"].SetValue(new XnaVector4(t - Open, t - Grip, t - Summon, t - Lift));
         _fx.Parameters["CutTime"].SetValue(new XnaVector2(Ease(Climb, Rise, t), t - Gate));
-        _fx.Parameters["Camera"].SetValue(camera);
-        _fx.Parameters["Frame"].SetValue(frame);
-        // 손을 짚는 장면과 겹치는 동안에도 하늘의 바람이 멎지 않게 한다.
-        if (t >= Grip && t < Grip + GripBlend && _outgoing is not null)
+        _fx.Parameters["CloudLayer"].SetValue(Layer("moon_clouds"));
+        float blend = Ease(cut, cut + (cut == Gate ? .65f : cut == Grip ? GripBlend : .32f), t);
+        // 전환 중에도 양쪽의 구름과 안개는 같은 시계로 흐른다. 앞 장면의 카메라와 자세만 마지막에 고정한다.
+        if (cut > 0 && blend < 1)
         {
+            _outgoing ??= new RenderTarget2D(device, world.Width, world.Height);
             device.SetRenderTarget(_outgoing);
-            Sky(batch, t - Open);
+            if (cut == Grip) Sky(batch, t - Open);
+            else Shot(batch, pixel, MathF.BitDecrement(cut), t);
         }
         device.SetRenderTarget(_scene);
+        Shot(batch, pixel, t, t);
+        device.SetRenderTarget(world);
+        _fx.Parameters["Blend"].SetValue(cut == 0 ? 1f : blend);
+        _fx.Parameters["Previous"].SetValue(_outgoing ?? _scene);
+        Plate(batch, "Print", _scene);
+    }
+
+    private void Shot(SpriteBatch batch, Texture2D pixel, float t, float windTime)
+    {
+        var camera = Camera(t);
+        var frame = Framing(t, camera);
+        _fx.Parameters["Camera"].SetValue(camera);
+        _fx.Parameters["Frame"].SetValue(frame);
         if (t < Grip)
         {
             if (t > Open) Sky(batch, t - Open);
             Plate(batch, "Inside", Layer("grain"), t > Open ? BlendState.AlphaBlend : BlendState.Opaque);
         }
-        else if (t < Climb) Plate(batch, "Brace", Layer("grip"));
-        else if (t < Rise) Plate(batch, "Clamber", Layer("climb"));
-        else if (t < Gate) Plate(batch, "Clearing", Layer("heap"));
-        else Plate(batch, "Road", Layer("distant_gate"));
+        else if (t < Climb) Landscape("Brace", "grip", "grip_depth");
+        else if (t < Rise) Landscape("Clamber", "climb", "climb_depth");
+        else if (t < Gate) Landscape("Clearing", "heap", "heap_depth");
+        else Landscape("Road", "distant_gate", "road_depth");
 
-        if (t >= Rise) Figure(device, t);
-        Dust(batch, pixel, t, frame);
-        device.SetRenderTarget(world);
-        float blend = Ease(cut, cut + (cut == Gate ? .65f : cut == Grip ? GripBlend : .32f), t);
-        _fx.Parameters["Blend"].SetValue(_outgoing is null ? 1f : blend);
-        _fx.Parameters["Previous"].SetValue(_outgoing ?? _scene);
-        Plate(batch, "Print", _scene);
+        if (t >= Grip) Leaves(batch.GraphicsDevice, windTime - Grip, false);
+        if (t >= Rise) Figure(batch.GraphicsDevice, t);
+        Dust(batch, pixel, windTime, frame);
+
+        void Landscape(string technique, string art, string depth)
+        {
+            _fx.Parameters["DepthLayer"].SetValue(Layer(depth));
+            Plate(batch, technique, Layer(art));
+        }
     }
 
     private void Plate(SpriteBatch batch, string name, Texture2D image, BlendState? blend = null)
@@ -112,22 +120,34 @@ internal sealed class Cinema : IDisposable
         batch.End();
     }
 
-    // 관 안에서 위를 본다. 잎맥에서 접힌 양쪽 면을 돌리고 눈까지 남은 거리로 투영한다.
     private void Sky(SpriteBatch batch, float age)
     {
-        var moon = Layer("moon");
-        _fx.Parameters["CloudLayer"].SetValue(Layer("moon_clouds"));
         _fx.Parameters["TreeLayer"].SetValue(Layer("moon_trees"));
-        Plate(batch, "Canopy", moon);
+        Plate(batch, "Canopy", Layer("moon"));
+        Leaves(batch.GraphicsDevice, age - 2f, true);
+    }
+
+    // 관 안에서는 시점 쪽으로 떨어지고, 밖에서는 인물 뒤를 가로지른다. 잎맥을 따라 접은 두 면을 투영한다.
+    private void Leaves(GraphicsDevice device, float t, bool overhead)
+    {
+        var moon = Layer("moon");
         const float focal = 700;
-        float t = age - 2f;
         int n = 0;
         void Leaf(float x, float y, float depth, float phase, float size)
         {
             float flutter = phase + t * (2.7f + .5f * MathF.Cos(phase));
             float drift = 112 * t + 27 * MathF.Sin(flutter);
-            var center = new Vector3((x - W / 2) * depth + drift, (y - H / 2) * depth + 39 * t + 23 * MathF.Cos(flutter),
-                focal * (depth - .22f * t));
+            float fall = 39 * t + 23 * MathF.Cos(flutter);
+            if (!overhead)
+            {
+                // 화면 밖에서만 다음 잎으로 이어진다. 가까운 잎일수록 빠르게 지난다.
+                x = (x + 60 + (drift + 29 * t) / depth) % (W + 120) - 60;
+                y = (y + 60 + (fall + 45 * t) / depth) % (H + 120) - 60;
+                drift = fall = 0;
+                size *= .47f;
+            }
+            var center = new Vector3((x - W / 2) * depth + drift, (y - H / 2) * depth + fall,
+                focal * (overhead ? depth - .22f * t : depth));
             var turn = Matrix4x4.CreateFromYawPitchRoll(.69f * MathF.Sin(flutter), flutter * 1.22f, phase + .61f * t);
             var spine = Vector3.TransformNormal(Vector3.UnitX, turn);
             var wing = Vector3.TransformNormal(Vector3.UnitY, turn);
@@ -159,8 +179,8 @@ internal sealed class Cinema : IDisposable
         Leaf(700, 90, 1.1f, 1.2f, 30);
         Leaf(182, 237, .85f, 2.7f, 37);
         Leaf(676, 390, .76f, 6.1f, 39);
-        var device = batch.GraphicsDevice;
         device.BlendState = BlendState.AlphaBlend;
+        _fx.Parameters["Source"].SetValue(moon);
         _fx.CurrentTechnique = _fx.Techniques["Falling"];
         foreach (var pass in _fx.CurrentTechnique.Passes)
         {
@@ -287,10 +307,7 @@ internal sealed class Cinema : IDisposable
             if (t < Grip) continue;
             float drift = t * (.035f + .09f * z);
             float x = (u + drift) % 1f * 1080 - 60, y = (v + drift * .68f) % 1f * 620 - 40;
-            if (i % 9 == 0)
-                Draw(x + 27 * MathF.Sin(i + t * 1.3f), y + 42 * MathF.Cos(t * 1.6f + v * 8), 11 + 22 * z, i + t * 1.8f,
-                    new Color(82, 51, 32), .86f, .13f + .4f * MathF.Abs(MathF.Sin(i + t * 2.6f)));
-            else Draw(x, y + 9 * MathF.Cos(t + i), 1 + 3 * z, i, new Color(225, 229, 238), .20f + .18f * MathF.Sin(3 * t + i));
+            Draw(x, y + 9 * MathF.Cos(t + i), 1 + 3 * z, i, new Color(225, 229, 238), .20f + .18f * MathF.Sin(3 * t + i));
         }
         batch.End();
     }
