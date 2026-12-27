@@ -102,8 +102,8 @@ public sealed class GateKnightTests
 
     // ── 길 끝의 싸움 ─────────────────────────────────────
 
-    private static RunSession Start(bool god = true) =>
-        new(RealArtDefs.Defs, GameModules.CreateContext(), new RunStart(7, RealArtDefs.Defs.Stages.Get("stage_forest"), RealArtDefs.Defs.HeroClasses.Get("sorcerer"), RunOptions.Default with { God = god }, 0));
+    private static RunSession Start(bool god = true, ulong seed = 7) =>
+        new(RealArtDefs.Defs, GameModules.CreateContext(), new RunStart(seed, RealArtDefs.Defs.Stages.Get("stage_forest"), RealArtDefs.Defs.HeroClasses.Get("sorcerer"), RunOptions.Default with { God = god }, 0));
 
     private static void Step(World w)
     {
@@ -167,6 +167,52 @@ public sealed class GateKnightTests
         Assert.Equal(1, falls);
         Assert.True(later);
         Assert.True(GateKnight.Unhelmed(knight));
+    }
+
+    // 기사에게서 그만큼 떨어진, 기사가 곧장 걸어올 수 있는 자리. 보는 쪽부터 찾는다.
+    private static Vector2 Spot(World w, Enemy knight, float ground)
+    {
+        for (var turn = 0; turn < 16; turn++)
+        {
+            var (sin, cos) = MathF.SinCos(turn * MathF.PI / 8f);
+            var at = knight.Pos + Ahead(new(knight.Facing.X * cos - knight.Facing.Y * sin, knight.Facing.X * sin + knight.Facing.Y * cos), ground);
+            if (w.Nav.Clearance(at) >= knight.Radius && w.Nav.HasClearLine(knight.Pos, at, knight.Radius)) return at;
+        }
+        throw new InvalidOperationException($"기사 둘레 {ground}px 에 설 자리가 없다");
+    }
+
+    // 투구를 떨어뜨리고 그다음 첫 공격을 본다. 달아나면(away) 그 뒤에도 같은 거리를 지킨다.
+    private static KnightMove StrikeAfterTheFall(ulong seed, float ground, bool away)
+    {
+        var w = Start(seed: seed).World;
+        var (_, knight) = Meet(w);
+        for (var i = 0; i < 60 * 6; i++) Step(w);
+        knight.Hp = knight.MaxHp * .4f;
+        for (var (i, fell) = (0, false); i < 60 * 20; i++)
+        {
+            var move = knight.Action.Active ? (KnightMove)knight.Action.Stage : KnightMove.None;
+            if (move == KnightMove.Unhelm && !fell || fell && away) w.Hero.Pos = w.Hero.PrevPos = Spot(w, knight, ground);
+            fell |= move == KnightMove.Unhelm;
+            Step(w);
+            move = knight.Action.Active ? (KnightMove)knight.Action.Stage : KnightMove.None;
+            if (fell && move is not (KnightMove.None or KnightMove.Unhelm)) return move;
+        }
+        return KnightMove.None;
+    }
+
+    [Theory]
+    [InlineData(60f, KnightMove.Sweep)]
+    [InlineData(150f, KnightMove.Flail)]
+    [InlineData(300f, KnightMove.Flail)]
+    public void FirstStrike_AfterTheHelmetFalls_IsAlwaysTheNewWeapon(float ground, KnightMove expected)
+    {
+        for (var seed = 1ul; seed <= 6; seed++) Assert.Equal(expected, StrikeAfterTheFall(seed, ground, away: false));
+    }
+
+    [Fact]
+    public void FirstStrike_IsNotAwaitedForever_WhenTheHeroKeepsAway()
+    {
+        for (var seed = 1ul; seed <= 3; seed++) Assert.NotEqual(KnightMove.None, StrikeAfterTheFall(seed, 260f, away: true));
     }
 
     [Fact]

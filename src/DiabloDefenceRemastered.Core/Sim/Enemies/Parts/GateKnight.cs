@@ -27,7 +27,7 @@ public sealed record GateKnightParams
 /// 멀면 달려와 덮치고, 쉬는 동안에는 상대를 보며 옆으로 돈다. 가까이 붙으면 옆으로 빠지거나 뒤로 물러섰다가 파고든다. 때리기 직전에는 몸이 굳어 그때 비켜나면 놓친다.
 /// </summary>
 /// <remarks>
-/// 슬롯: <c>Fired</c> 깨어났다, <c>Cooldown</c> 쉬는 시간, <c>Pursued</c> 투구가 떨어졌다, <c>Counter</c> 지난 두 동작(아래 8비트가 마지막)과 이어 가는 중인지(<see cref="Chaining"/>), 달리는 중인지(<see cref="Running"/>), 이은 수, <c>LastRanged</c> 왼쪽으로 돈다, <c>Timer</c> 도는 쪽을 바꾼 틱.
+/// 슬롯: <c>Fired</c> 깨어났다, <c>Cooldown</c> 쉬는 시간, <c>Pursued</c> 투구가 떨어졌다, <c>Counter</c> 지난 두 동작(아래 8비트가 마지막, 투구가 떨어진 것도 적어 그다음 첫 공격을 정한다)과 이어 가는 중인지(<see cref="Chaining"/>), 달리는 중인지(<see cref="Running"/>), 이은 수, <c>LastRanged</c> 왼쪽으로 돈다, <c>Timer</c> 도는 쪽을 바꾼 틱이나 투구가 떨어지기 시작한 틱.
 /// 행동: <c>Stage</c> 는 <see cref="KnightMove"/>(0 이면 길에서 상대를 기다린다), <c>DashLength</c> 는 뛰어드는 길이나 투구를 던지는 거리의 배율(옆으로 빠질 때는 부호가 쪽), <c>Count</c> 는 이미 맞힌 타격(비트), <c>Point</c> 는 다음 촉수가 솟을 자리다.
 /// </remarks>
 public sealed class GateKnight(GateKnightParams p) : IAbilityPart, IPositioningPart
@@ -48,6 +48,10 @@ public sealed class GateKnight(GateKnightParams p) : IAbilityPart, IPositioningP
     private const float FledRest = .7f;
     /// <summary>헛친 뒤 상대가 이보다 멀어졌으면 자세를 되찾지 않고 바로 쫓는다(땅 기준 px).</summary>
     private const float Fled = 236f;
+    /// <summary>투구가 떨어진 뒤의 첫 공격은 늘 투구 휘두르기다. 상대가 이보다 가까우면 투구가 머리 위로 넘어가므로 베고 촉수로 훑는다(땅 기준 px).</summary>
+    private const float FlailFrom = 104f;
+    /// <summary>첫 공격이 닿는 데까지 다가가 보는 시간(초). 상대가 계속 달아나거나 다가갈 수 없는 자리에 있으면 평소처럼 고른다.</summary>
+    private const float OpeningWait = 4f;
 
     private const int Chaining = 1 << 16, Running = 1 << 17, Chained = 1 << 18;
 
@@ -66,7 +70,7 @@ public sealed class GateKnight(GateKnightParams p) : IAbilityPart, IPositioningP
         new(KnightMove.Cuts, 0f, 172f, .8f, .9f), new(KnightMove.Late, 0f, 172f, .5f, .6f), new(KnightMove.Stomp, 0f, 78f, 1.6f, 3.2f),
         new(KnightMove.Triple, 0f, 172f, .5f, .7f, true), new(KnightMove.Slip, 40f, 190f, 1.1f, 1.2f), new(KnightMove.Sweep, 0f, 160f, 1.2f, .8f, true),
         new(KnightMove.Thrust, 60f, 268f, .6f, .6f), new(KnightMove.Leap, 170f, 330f, .5f, .5f), new(KnightMove.Rush, 196f, 430f, 1f, .5f),
-        new(KnightMove.Flail, 104f, 206f, .9f, .6f), new(KnightMove.Flips, 110f, 330f, .8f, .6f, true), new(KnightMove.Burrow, 120f, 420f, .4f, 1.2f, true),
+        new(KnightMove.Flail, FlailFrom, 206f, .9f, .6f), new(KnightMove.Flips, 110f, 330f, .8f, .6f, true), new(KnightMove.Burrow, 120f, 420f, .4f, 1.2f, true),
     ];
 
     /// <summary>투구가 떨어져 목이 드러났는가.</summary>
@@ -92,6 +96,8 @@ public sealed class GateKnight(GateKnightParams p) : IAbilityPart, IPositioningP
         if (!slot.Pursued && self.Hp < self.MaxHp * p.Unhelm)
         {
             slot.Pursued = true;
+            slot.Counter = (int)KnightMove.Unhelm;
+            slot.Timer = ctx.Tick;
             action.Stage = (byte)KnightMove.Unhelm;
             return true;
         }
@@ -104,10 +110,12 @@ public sealed class GateKnight(GateKnightParams p) : IAbilityPart, IPositioningP
         if (!ctx.World.Nav.ProjectileLineClear(self.Pos, ctx.HeroPos)) return false;
         var choices = slot.Pursued ? Later : First;
         var (last, before) = ((KnightMove)(slot.Counter & 255), (KnightMove)(slot.Counter >> 8 & 255));
+        // 새 무기를 바로 알아보고 다음 판에는 미리 피하도록 2페이즈의 첫 공격은 정해 둔다. 닿는 거리에 들면 곧바로 한다.
+        var opening = last != KnightMove.Unhelm || ctx.Tick - slot.Timer > (GateKnightBody.Length(KnightMove.Unhelm) + OpeningWait) * World.TicksPerSecond ? KnightMove.None : far < FlailFrom ? KnightMove.Sweep : KnightMove.Flail;
         float sum = 0f;
         foreach (var c in choices) sum += Rate(c);
         if (chain && sum <= 0f) slot.Cooldown = ctx.Cooldown(Rest(slot)) * .6f;
-        float roll = ctx.Rng.NextFloat() * (chain ? sum : 1f / ctx.Dt);
+        float roll = ctx.Rng.NextFloat() * (chain || opening != KnightMove.None ? sum : 1f / ctx.Dt);
         if (roll >= sum) return false;
         foreach (var c in choices)
         {
@@ -122,7 +130,7 @@ public sealed class GateKnight(GateKnightParams p) : IAbilityPart, IPositioningP
         return false;
 
         // 같은 동작을 거듭하지 않고, 긴 동작 둘을 잇달아 하지 않는다.
-        float Rate(in Choice c) => far < c.Near || far > c.Far || off > c.Wide || c.Long && (IsLong(last) || IsLong(before)) ? 0f : c.Rate * (c.Move == last ? .2f : c.Move == before ? .7f : 1f);
+        float Rate(in Choice c) => opening != KnightMove.None && c.Move != opening || far < c.Near || far > c.Far || off > c.Wide || c.Long && (IsLong(last) || IsLong(before)) ? 0f : c.Rate * (c.Move == last ? .2f : c.Move == before ? .7f : 1f);
         static bool IsLong(KnightMove m) => m is KnightMove.Triple or KnightMove.Sweep or KnightMove.Burrow or KnightMove.Flips;
     }
 
